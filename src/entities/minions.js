@@ -23,6 +23,7 @@ import { createExplosion } from '../effects/effects.js';
 import { difficulty } from '../core/settings.js';
 import { showNotification } from '../ui/notifications.js';
 import { runHooks } from '../game/hooks.js';
+import { playScreech } from '../audio.js';
 
 export const MINION = Object.freeze({ max: 8, speed: 1.15, turn: 0.045, life: 720, drain: 0.12, latch: 360, bites: 12, shakeRate: 0.7, shakeFrames: 45, hp: 3 });
 
@@ -143,6 +144,7 @@ export function updateMinions(dt) {
                 m.phase = 'latched'; m.life = MINION.latch;
                 m.offset = new THREE.Vector3((Math.random() - 0.5) * 8, 0.8, (Math.random() - 0.5) * 3);
                 // One notice per wave: not again while another is already biting (the warning bar counts them)
+                if (m.target.local) playScreech(m.kind);
                 if (m.target.local && !minions.some(o => o !== m && o.phase === 'latched' && o.target?.local)) showNotification(`⚠ A ${MINION_NAMES[m.kind] ?? 'PARASITE'} LATCHED ON — ROLL HARD!`, true, { local: true });
             }
         } else {
@@ -193,7 +195,9 @@ export function applyMinionSnapshot(list, mine) {
         seen.add(id);
         let gh = ghosts.get(id);
         if (!gh) { const { group, animate } = MODELS[kind](); group.scale.setScalar(1.6); scene.add(group); gh = { group, anim: animate, offset: new THREE.Vector3((Math.random() - 0.5) * 8, 0.8, (Math.random() - 0.5) * 3), t: Math.random() * 5 }; ghosts.set(id, gh); }
+        const was = gh.mine;
         gh.latched = !!latched; gh.mine = latched && mine(targetId); gh.to = new THREE.Vector3(x, y, z);
+        if (gh.mine && !was) playScreech(kind); // the host's minion just latched on us
     }
     for (const [id, gh] of ghosts) if (!seen.has(id)) { createExplosion(gh.group.position, 0.5); scene.remove(gh.group); ghosts.delete(id); }
 }

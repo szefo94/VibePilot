@@ -26,15 +26,6 @@ Small, checkable tasks that take the game from "it works" to "it feels finished"
   - The dragon, sea serpent, kraken and golem still cost the bench player more than the 30–70 % band.
   - After Marcin has played them (H2), tune their projectile pressure (fireballs, tentacles, lava) or their HP.
   - Re-run `tests/boss-balance.mjs`. The bench player never dodges ordinary projectiles, so it overstates HP lost; use it for comparisons, not absolutes.
-- [ ] **P1.6 Sounds for the new boss attacks.**
-  - Use the existing Web Audio synthesis in `src/audio.js` to add:
-    - fire breath: a roaring hiss while it fires
-    - nova: a rising whoosh at release
-    - phoenix rebirth: a flare of rising tones
-    - wyrmling: a screech when one latches on
-    - serpent water jet: a hiss
-  - Respect mute and volume.
-  - *Done when:* each sound plays once per event (checked by a probe counting calls), and the sounds are listed for review in **Review for Marcin**.
 - [ ] **P1.7 Multiplayer safe spawns.**
   - A spawn or respawn can face a sea stack or a hill on some maps (`MULTIPLAYER.md`).
   - The client knows the terrain: on spawn, if the next 3 s of straight flight hits terrain or an obstacle, turn the heading to the clearest direction.
@@ -113,6 +104,14 @@ Small, checkable tasks that take the game from "it works" to "it feels finished"
   - Which bosses feel unfair or dull?
 
   Your notes drive P1.2b.
+- **New boss sounds (P1.6, H4):** summon bosses with K and listen:
+  - kaiju, robot or zombot beam: hum
+  - dragon: fire breath; also latch a wyrmling to hear its screech
+  - sea serpent: water jet
+  - phoenix: nova, plus the rebirth when you shoot it down the first time
+  - kraken: squidling squelch
+
+  Too loud, too quiet, or wrong in character?
 - **Portrait on phones (P1.4):** the game asks you to turn the phone sideways. Played upright anyway, the HUD still overlaps: the ammo panel over the pause and tilt buttons, the boss frame over the minimap and the Ace Hunt panel. All menus are usable upright.
   - Should portrait be a supported way to fly (a separate compact HUD), or is the rotate prompt enough?
 
@@ -126,6 +125,25 @@ Small, checkable tasks that take the game from "it works" to "it feels finished"
 ## Done
 
 *(Ticked items move here with their one-line result and commit.)*
+
+- [x] **P1.6 Sounds for the new boss attacks.**
+  - Use the existing Web Audio synthesis in `src/audio.js` to add:
+    - fire breath: a roaring hiss while it fires
+    - nova: a rising whoosh at release
+    - phoenix rebirth: a flare of rising tones
+    - wyrmling: a screech when one latches on
+    - serpent water jet: a hiss
+  - Respect mute and volume.
+  - *Done when:* each sound plays once per event (checked by a probe counting calls), and the sounds are listed for review in **Review for Marcin**.
+  - **Result:** new sounds in `src/audio.js`, quieter with distance (`bossVolume`), each counted in `soundCounts`:
+    - fire breath: roaring hiss over a rumble
+    - serpent water jet: high hiss
+    - beam hum: kaiju, robot and zombot beams were silent before
+    - nova whoosh
+    - rebirth: rising tones
+    - minion screech: a squelch for squidlings
+  - The new `bossSounds` probe checks each fires once (35/35 probes pass).
+
 
 - [x] **P1.5 Reliable tests.**
   - `tests/mp-browser.mjs` sometimes times out in `page.waitForURL` while the second player joins.

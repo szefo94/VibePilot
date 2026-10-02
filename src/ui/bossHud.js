@@ -10,7 +10,7 @@ import { onHook } from '../game/hooks.js';
 import { bossStatus } from '../entities/bosses.js';
 import { plane } from '../player/plane.js';
 import { state } from '../state.js';
-import { playBossRoar, playSiren } from '../audio.js';
+import { playBossRoar, playRebirth, playSiren } from '../audio.js';
 
 const frame = document.createElement('div');
 frame.id = 'boss-frame'; frame.hidden = true; frame.setAttribute('role', 'status');
@@ -67,7 +67,7 @@ onHook('bossEvent', (event, au) => {
         showAlert('enrage', `<div class="ba-name">${d.name} IS ENRAGED</div><div class="ba-line">faster attacks · finish it!</div>`, d.color, 2.8);
         pulseVignette(d.color, 1.8);
     } else if (event === 'reborn') {
-        playBossRoar(); playSiren();
+        playRebirth(); setTimeout(playBossRoar, 450);
         showAlert('enrage', `<div class="ba-kicker">🔥 FROM THE ASHES 🔥</div><div class="ba-name">${d.name} IS REBORN</div><div class="ba-line">it will not rise a third time — finish it!</div>`, d.color, 3.5);
         pulseVignette(d.color, 2.4);
         lagPct = 100;
