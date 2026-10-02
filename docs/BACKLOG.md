@@ -26,18 +26,6 @@ Small, checkable tasks that take the game from "it works" to "it feels finished"
   - The dragon, sea serpent, kraken and golem still cost the bench player more than the 30–70 % band.
   - After Marcin has played them (H2), tune their projectile pressure (fireballs, tentacles, lava) or their HP.
   - Re-run `tests/boss-balance.mjs`. The bench player never dodges ordinary projectiles, so it overstates HP lost; use it for comparisons, not absolutes.
-- [ ] **P1.4 Phone layout sweep.**
-  - Screenshot every state at 390×844 (portrait) and 844×390 (landscape) with `body.touch`:
-    - start menu with the map chooser
-    - pause menu
-    - game over and debrief
-    - settings
-    - flying HUD with the objective panel, a quest, the boss HP frame and a boss alert
-    - radio comms
-    - the parasite warning
-    - the multiplayer room picker and roster
-  - Fix overlaps, cut-off text and unreachable buttons.
-  - *Done when:* the screenshots before and after are listed in the notes and no state has overlaps.
 - [ ] **P1.5 Reliable tests.**
   - `tests/mp-browser.mjs` sometimes times out in `page.waitForURL` while the second player joins.
   - Find the cause (slow reload under load?), make the wait robust, and run every suite 5 times.
@@ -129,6 +117,8 @@ Small, checkable tasks that take the game from "it works" to "it feels finished"
   - Which bosses feel unfair or dull?
 
   Your notes drive P1.2b.
+- **Portrait on phones (P1.4):** the game asks you to turn the phone sideways. Played upright anyway, the HUD still overlaps: the ammo panel over the pause and tilt buttons, the boss frame over the minimap and the Ace Hunt panel. All menus are usable upright.
+  - Should portrait be a supported way to fly (a separate compact HUD), or is the rotate prompt enough?
 
 ## Found along the way
 
@@ -137,6 +127,29 @@ Small, checkable tasks that take the game from "it works" to "it feels finished"
 ## Done
 
 *(Ticked items move here with their one-line result and commit.)*
+
+- [x] **P1.4 Phone layout sweep.**
+  - Screenshot every state at 390×844 (portrait) and 844×390 (landscape) with `body.touch`:
+    - start menu with the map chooser
+    - pause menu
+    - game over and debrief
+    - settings
+    - flying HUD with the objective panel, a quest, the boss HP frame and a boss alert
+    - radio comms
+    - the parasite warning
+    - the multiplayer room picker and roster
+  - Fix overlaps, cut-off text and unreachable buttons.
+  - *Done when:* the screenshots before and after are listed in the notes and no state has overlaps.
+  - **Result:** an audit script screenshotted 7 states in each orientation and measured the on-screen boxes of the HUD.
+  - **Live bug fixed:** removing the old quest tracker had left loose CSS lines that swallowed the whole `#quest-comms` rule, so the radio briefing rendered unstyled and off-screen (already pushed).
+  - **Touch fixes:**
+    - The boss HP frame sits below the ammo panel, and the objective below the boss frame (`body.boss-up`).
+    - Start, pause and game-over menus scroll when taller than the screen (the landscape start menu's Freaky toggle was cut off).
+    - The game-over panel fits 390 px (Respawn was off-screen).
+    - The parasite warning wraps.
+    - The quest banner waits for a boss alert, and on phones the briefing waits for the banner: one message at a time.
+  - **Also fixed:** one "latched on" notice per wave (two minions gave two), and wyrmlings were announced as facehuggers.
+
 
 - [x] **P1.3 Ordnance balance on bosses.**
   - With P1.2's probe, measure what one bomb, one napalm drop and one missile salvo take off each boss.

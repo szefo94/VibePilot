@@ -88,6 +88,7 @@ function wyrmling() { // the dragon's brood: a small red drake on flapping wings
     return { group: g, animate: (t, latched) => { const f = Math.sin(t * (latched ? 26 : 14)); wings.forEach(w => { w.rotation.z = -w.userData.side * f * 0.7; }); tail.rotation.y = Math.sin(t * 5) * 0.3; } };
 }
 const MODELS = { squid: squidling, hugger: facehugger, wyrmling };
+const MINION_NAMES = { squid: 'SQUIDLING', hugger: 'FACEHUGGER', wyrmling: 'WYRMLING' };
 
 // --- Behaviour -----------------------------------------------------------------------------------------------------
 
@@ -141,7 +142,8 @@ export function updateMinions(dt) {
             if (m.target && m.target.position.distanceTo(g.position) < 5) { // it latches on
                 m.phase = 'latched'; m.life = MINION.latch;
                 m.offset = new THREE.Vector3((Math.random() - 0.5) * 8, 0.8, (Math.random() - 0.5) * 3);
-                if (m.target.local) showNotification(m.kind === 'squid' ? '⚠ A SQUIDLING LATCHED ON — ROLL HARD!' : '⚠ A FACEHUGGER LATCHED ON — ROLL HARD!', true, { local: true });
+                // One notice per wave: not again while another is already biting (the warning bar counts them)
+                if (m.target.local && !minions.some(o => o !== m && o.phase === 'latched' && o.target?.local)) showNotification(`⚠ A ${MINION_NAMES[m.kind] ?? 'PARASITE'} LATCHED ON — ROLL HARD!`, true, { local: true });
             }
         } else {
             const t = m.target;
