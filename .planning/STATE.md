@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 1
 current_phase_name: Server-Run Bots in TDM
 status: executing
-stopped_at: Completed 01-04-PLAN.md
-last_updated: "2026-10-02T20:24:10.173Z"
+stopped_at: Completed 01-05-PLAN.md
+last_updated: "2026-10-02T20:41:26.992Z"
 last_activity: 2026-10-02
 last_activity_desc: Phase 1 execution started
-state_head: cf5c58e1c906c9c1506a7d1ef3795d12145b2d4d
+state_head: 2b35a62ebf53e74d67964ade72fe0fd3c9a90522
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 9
-  completed_plans: 4
+  completed_plans: 5
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-10-02)
 ## Current Position
 
 Phase: 1 (Server-Run Bots in TDM) — EXECUTING
-Plan: 5 of 9
+Plan: 6 of 9
 Status: Ready to execute
 Last activity: 2026-10-02 — Phase 1 execution started
 
@@ -60,6 +60,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 1 P02 | 9min | 2 tasks | 9 files |
 | Phase 1 P03 | 119min | 3 tasks | 8 files |
 | Phase 1 P04 | 73min | 2 tasks | 8 files |
+| Phase 1 P05 | 11min | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -84,6 +85,10 @@ Recent decisions affecting current work:
 - [Phase 1]: 01-04: World Manifest upload: single-use token per room+client; any failed upload burns it and the server tick re-offers WORLD_NEED (prefers another client)
 - [Phase 1]: 01-04: Manifest hash canonical string runs every number (incl. field x0/z0) through toFixed(2); unit hp = spawn maxHp and collectibles = spawn origin so live play can't change a hash
 - [Phase 1]: 01-04: createRoomWorld expect {seed, mode}: an upload for another map/mode is 400
+- [Phase 1]: 01-05: RoomSim world adapter around src/sim/ace.js; exact 60 Hz accumulator in 1/60 ms units (bit-identical to a dt=1 loop), MAX_CATCHUP 6, no stepping without humans or manifest
+- [Phase 1]: 01-05: MAX_CHASERS = 2, counted live when a bot looks (holds within a step); a chasing bot keeps its human
+- [Phase 1]: 01-05: BOT_HIT caps from peak player damage (x8.75 at level 45) x1.5: bullet 14, missile 1050, bomb 525, napalm 197; budget 3746/s; tolerance = bot shape 19 + splash + 15; reach includes shooter dive travel
+- [Phase 1]: 01-05: Spawn clearance 90 applies to the first fill too; after 12 redraws fixed rings 300/380/460, then the roomiest point
 
 ### Pending Todos
 
@@ -106,6 +111,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-02T20:24:10.126Z
-Stopped at: Completed 01-04-PLAN.md
+Last session: 2026-10-02T20:41:26.948Z
+Stopped at: Completed 01-05-PLAN.md
 Resume file: None
