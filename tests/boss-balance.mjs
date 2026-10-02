@@ -67,7 +67,7 @@ if (ORDNANCE) {
                 above();
                 const bomb = measure(() => W.dropBomb(), 150);
                 const napalm = measure(() => W.dropNapalm(), 480);
-                const salvo = measure(() => { plane.position.set(g.x + 200, g.y + 20, g.z); plane.lookAt(g); plane.updateMatrixWorld(true); W.fireMissile(); }, 200);
+                const salvo = measure(() => { plane.position.set(g.x + 200, g.y + 50, g.z); /* high enough that the missiles' first drop clears the sea */ plane.lookAt(g); plane.updateMatrixWorld(true); W.fireMissile(); }, 200);
                 const maxHp = au.maxHp;
                 const { beginHits } = await import('./src/combat/hits.js');
                 for (let k = 0; k < 2 && airUnits.includes(au); k++) { const h = beginHits('missile'); h.damage(au, au.hp + 1); h.finish(); state.isGameOver = false; simulate(1); }

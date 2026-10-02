@@ -6,7 +6,7 @@ import { _bombDroop, _bombOffset, _missileLTip, _missileRTip, _sv1, _sv2, _sv3, 
 import { _playBombDrop, _playGunShot, _playMissileLaunch, _playNapalmDrop } from '../audio.js';
 import { _playerMuzzleLight, plane } from '../player/plane.js';
 import { bombs, bullets, flareParticles, missiles, napalmBombs } from '../entities/registry.js';
-import { entityPosition, isAlive, missileTargets, nearestAlive } from '../entities/contract.js';
+import { entityPosition, isAlive, lockTarget } from '../entities/contract.js';
 import { _bombBodyGeo, _bombFinGeo, _bombNoseGeo, _createMissileMesh, _flarePGeo, _flarePMatBase, _napClusterOrbGeo, _napClusterOrbMat, bombMaterial, bombRadius } from './resources.js';
 import { _tracerMat } from '../effects/effects.js';
 import { markShared } from '../core/utils.js';
@@ -80,8 +80,9 @@ export function dropBomb() {
     runHooks('playerFired', 'bomb', { p: b.position, v: b.velocity });
 }
 export function fireMissile() {
-    // Home on the nearest living missile target — the same rule the lock-on reticle shows (entities/contract.js)
-    const entity = nearestAlive(plane.position, missileTargets());
+    // Home on what the lock-on reticle shows: the target nearest the nose, else the nearest (entities/contract.js)
+    plane.getWorldDirection(_sv1);
+    const entity = lockTarget(plane.position, _sv1);
     const target = entity && { pos: () => entityPosition(entity), alive: () => isAlive(entity) };
     plane.getWorldDirection(_sv1); // forward
     // World positions of wing-tip barrels — reuse pre-allocated vectors (§3.2)

@@ -3,7 +3,8 @@ import { state } from '../state.js';
 import { camera } from '../core/scene.js';
 import { _sv1, _sv2 } from '../core/scratch.js';
 import { plane } from '../player/plane.js';
-import { entityPosition, isAlive, isHostile, missileTargets, nearestAlive } from '../entities/contract.js';
+import { entityPosition, isAlive, isHostile, lockTarget } from '../entities/contract.js';
+const _reticleFwd = new THREE.Vector3();
 
 // G20: lock-on reticle overlay canvas
 const _reticleCanvas = document.createElement('canvas');
@@ -25,7 +26,7 @@ export function _drawReticle() {
     // Refresh target every 3 frames
     if (++_reticleFrame >= 3) {
         _reticleFrame = 0;
-        const entity = nearestAlive(plane.position, missileTargets()); // same rule as missile homing
+        const entity = lockTarget(plane.position, plane.getWorldDirection(_reticleFwd)); // same rule as missile homing
         _reticleTarget = entity && { pos: () => entityPosition(entity), alive: () => isAlive(entity), hostile: isHostile(entity) };
     }
     if (!_reticleTarget || !_reticleTarget.alive()) { _reticleTarget = null; return; }

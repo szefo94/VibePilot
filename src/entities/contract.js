@@ -50,6 +50,25 @@ export function* missileTargets() {
 }
 
 /** Nearest living entity to `from`, or null. @param {THREE.Vector3} from @param {Iterable<Entity>} candidates */
+/** Missile lock: within this range, the target nearest the nose inside the cone wins (the one you are aiming at). */
+export const LOCK = Object.freeze({ range: 1200, cone: Math.cos(0.55) });
+const _lockTo = new THREE.Vector3();
+/**
+ * What a missile salvo (and the lock-on reticle) goes for: the live target nearest the nose within LOCK.range and the
+ * LOCK.cone, so a boss straight ahead beats a closer escort off to the side; with nothing ahead, the nearest target.
+ */
+export function lockTarget(from, forward, candidates = missileTargets()) {
+    let best = null, bestCos = LOCK.cone;
+    for (const e of candidates) {
+        if (!isAlive(e)) continue;
+        _lockTo.copy(entityPosition(e)).sub(from);
+        const d = _lockTo.length();
+        if (d > LOCK.range || d < 1) continue;
+        const c = forward.dot(_lockTo.divideScalar(d));
+        if (c > bestCos) { bestCos = c; best = e; }
+    }
+    return best ?? nearestAlive(from, candidates);
+}
 export function nearestAlive(from, candidates) {
     let best = null, bestSq = Infinity;
     for (const e of candidates) {

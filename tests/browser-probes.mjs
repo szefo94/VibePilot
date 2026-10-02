@@ -751,6 +751,29 @@ const probes = {
             return { crashes, turned, pass: crashes === 0 };
         });
     }, { query: '?autostart' }),
+    // Missile lock: a boss straight ahead wins over a closer hostile off to the side, and the salvo hits the boss
+    missileLock: Object.assign(async page => {
+        await worldReady(page);
+        return page.evaluate(async () => {
+            const B = await import('./src/entities/bosses.js'), W = await import('./src/combat/weapons.js'), C = await import('./src/entities/contract.js');
+            const { simulate } = await import('./src/game/simulation.js'), { plane } = await import('./src/player/plane.js'), { airUnits } = await import('./src/entities/registry.js');
+            const au = B.spawnBoss('golem') ?? B.spawnBoss('robot') ?? B.spawnBoss();
+            if (!au) return { pass: false, why: 'no spot' };
+            for (let f = 0; f < 260; f++) simulate(1);
+            au.boss.attackIn = 1e9;
+            const g = au.group.position, from = g.clone().add(new THREE.Vector3(0, 25, -400));
+            const decoy = airUnits.find(a => a !== au && a.isHostile && a.hp > 0 && !a.isBoss);
+            const hold = () => { plane.position.copy(from); plane.lookAt(g); plane.updateMatrixWorld(true); if (decoy) { decoy.group.position.copy(from).add(new THREE.Vector3(150, 0, 0)); decoy.group.updateMatrixWorld(true); } };
+            hold();
+            const fwd = plane.getWorldDirection(new THREE.Vector3());
+            const locked = C.lockTarget(plane.position, fwd), nearest = C.nearestAlive(plane.position, C.missileTargets());
+            const hp0 = au.hp;
+            W.fireMissile();
+            for (let f = 0; f < 240; f++) { hold(); simulate(1); }
+            const hit = hp0 - au.hp;
+            return { decoy: !!decoy, lockedBoss: locked === au, oldRuleWouldMiss: nearest !== au, hit, pass: locked === au && hit > 0 };
+        });
+    }, { query: '?autostart&invulnerable' }),
     // The one objective panel shows the Freaky mode quest; the minimap's terrain layer is baked with its landmarks;
     // challenge tubes (solid) and free tubes (fly-through) look different
     async questPanelMapTubes(page) {
