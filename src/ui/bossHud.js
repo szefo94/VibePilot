@@ -85,7 +85,7 @@ export function updateBossHud(rawDelta) {
     if (alertTimer > 0 && (alertTimer -= rawDelta) <= 0) alertEl.hidden = true;
     const s = bossStatus();
     const visible = !!s && s.phase !== 'leave' && !state.isGameOver;
-    if (frame.hidden === visible) frame.hidden = !visible;
+    if (frame.hidden === visible) { frame.hidden = !visible; document.body.classList.toggle('boss-up', visible); } // touch layout moves the objective below it
     if (!visible) return;
     if (shown !== s.name) { shown = s.name; nameEl.textContent = s.name; titleEl.textContent = s.title; frame.style.setProperty('--boss', s.color); }
     const pct = Math.max(0, (s.hp / s.maxHp) * 100);

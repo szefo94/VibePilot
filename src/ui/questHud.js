@@ -20,20 +20,25 @@ const $ = (root, s) => root.querySelector(s);
 let typed = '', typeAt = 0, commsTimer = 0, bannerTimer = 0;
 const COMMS_MIN = 9, COMMS_CPS = 14; // the briefing stays up for COMMS_MIN s + its length at COMMS_CPS chars a second
 
+let pendingSay = null; // on a phone the briefing waits for a banner or boss alert: one message at a time
 function say(speaker, text) {
+    if (document.body.classList.contains('touch') && (bossAlertUp() || !banner.hidden)) { pendingSay = [speaker, text]; return; }
     comms.style.setProperty('--speaker', speaker.color);
     $(comms, '.qc-name').textContent = speaker.name; $(comms, '.qc-role').textContent = speaker.role;
     typed = text; typeAt = 0; $(comms, '.qc-text').textContent = '';
     comms.hidden = false; commsTimer = COMMS_MIN + text.length / COMMS_CPS; // long enough to read twice
     _playCollectCyan();
 }
+let pending = null; // a banner waiting for a boss alert to clear
+const bossAlertUp = () => document.getElementById('boss-alert')?.hidden === false;
 function shout(html, kind, seconds = 3.5) {
+    if (bossAlertUp()) { pending = [html, kind, seconds]; return; }
     banner.className = kind; banner.innerHTML = html; banner.hidden = false; bannerTimer = seconds;
     banner.style.animation = 'none'; void banner.offsetWidth; banner.style.animation = '';
 }
 
 onHook('questEvent', (event, q) => {
-    if (event === 'start') { say(q.speaker, q.text); shout(`<div class="qb-kicker">☣ ${q.arc.toUpperCase()} · ${q.step + 1}/${q.steps}</div><div class="qb-name">${q.title}</div><div class="qb-line">${q.objective ?? questStatus()?.objective ?? ''}</div>`, 'start', 6); }
+    if (event === 'start') { shout(`<div class="qb-kicker">☣ ${q.arc.toUpperCase()} · ${q.step + 1}/${q.steps}</div><div class="qb-name">${q.title}</div><div class="qb-line">${q.objective ?? questStatus()?.objective ?? ''}</div>`, 'start', 6); say(q.speaker, q.text); } // the banner first: on a phone the briefing follows it
     else if (event === 'complete') { _playKillConfirm(); shout(`<div class="qb-name">✔ QUEST COMPLETE</div><div class="qb-line">${q.title} · +${q.xp} XP</div>`, 'done', 5); }
     else if (event === 'arcComplete') shout(`<div class="qb-kicker">★ ARC COMPLETE ★</div><div class="qb-name">${q.arc}</div><div class="qb-line">+${q.xp} XP bonus</div>`, 'arc', 5);
     else if (event === 'bossReturn') shout('<div class="qb-name">IT\'S BACK!</div>', 'done', 2.5);
@@ -47,4 +52,6 @@ export function updateQuestHud(rawDelta) {
         if ((commsTimer -= rawDelta) <= 0) comms.hidden = true;
     }
     if (bannerTimer > 0 && (bannerTimer -= rawDelta) <= 0) banner.hidden = true;
+    if (pending && !bossAlertUp()) { const p = pending; pending = null; shout(...p); }
+    if (pendingSay && !bossAlertUp() && banner.hidden) { const p = pendingSay; pendingSay = null; say(...p); }
 }

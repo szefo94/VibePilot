@@ -403,6 +403,7 @@ canvas {
     box-shadow: var(--hud-glow);
     text-shadow: var(--text-glow);
 }
+@media (max-width: 560px) { #game-over { width: 94vw; box-sizing: border-box; padding: 18px 12px; font-size: 26px; letter-spacing: 0.08em; } #game-over .menu-row { flex-wrap: wrap; justify-content: center; } }
 #game-over {
     position: absolute;
     top: 50%;
@@ -625,6 +626,10 @@ body.menu-open button, body.menu-open summary, body.menu-open input { cursor: po
     text-shadow: var(--text-glow);
 }
 #settings-dialog { z-index: 900; background: rgba(0, 8, 4, 0.92); overflow-y: auto; justify-content: flex-start; }
+/* Menus taller than the screen (a phone held sideways) scroll instead of losing their top and bottom */
+.menu-screen { overflow-y: auto; justify-content: flex-start; }
+.menu-screen > :first-child { margin-top: auto; }
+.menu-screen > :last-child { margin-bottom: auto; }
 /* Centred while it fits, scrollable when it does not (phones in landscape) */
 #settings-dialog > :first-child { margin-top: auto; }
 #settings-dialog > :last-child { margin-bottom: auto; }
@@ -912,7 +917,8 @@ body.menu-open #combo-meter, body.menu-open #lead-marker { display: none; }
 #boss-vignette.on { animation: boss-vignette 1.2s ease-in-out infinite; }
 @keyframes boss-vignette { 0%, 100% { opacity: 0; } 50% { opacity: 0.75; } }
 body.menu-open #boss-frame, body.menu-open #boss-alert, body.menu-open #boss-vignette { display: none; }
-body.touch #boss-frame { top: 52px; width: min(420px, 56vw); padding: 4px 8px; }
+body.touch #boss-frame { top: 66px; width: min(420px, 56vw); padding: 4px 8px; } /* below the ammo panel */
+body.touch.boss-up #objective { top: 142px; } /* and the objective below the boss frame */
 body.touch #boss-frame .bf-title { display: none; }
 @media (prefers-reduced-motion: reduce) { #boss-vignette.on, #boss-frame.enraged, #boss-alert { animation: none; } #boss-vignette.on { opacity: 0.4; } }
 
@@ -922,10 +928,9 @@ body.touch #boss-frame .bf-title { display: none; }
     animation: flight-warning-blink 0.35s steps(1) infinite; }
 #parasite-warning[hidden] { display: none; }
 body.menu-open #parasite-warning { display: none; }
+body.touch #parasite-warning { white-space: normal; width: min(420px, 60vw); text-align: center; font-size: 13px; }
 
-/* Freaky mode quests (ui/questHud.js): tracker, radio comms, banners */
-    font: 12px 'Share Tech Mono', 'Courier New', monospace; color: #fff; background: rgba(12, 10, 0, 0.72);
-    border: 1px solid rgba(255, 210, 58, 0.55); border-left: 3px solid #ffd23a; border-radius: 3px; box-shadow: 0 0 14px rgba(255, 210, 58, 0.25); }
+/* Freaky mode quests (ui/questHud.js): radio comms and banners (the objective is in #objective) */
 #quest-comms { --speaker: #9fe8ff; position: fixed; left: 50%; bottom: 215px; transform: translateX(-50%); z-index: 115; width: min(560px, 80vw); pointer-events: none;
     padding: 8px 12px; background: rgba(0, 8, 12, 0.82); border: 1px solid var(--speaker); border-left-width: 4px; border-radius: 3px;
     font: 14px 'Share Tech Mono', 'Courier New', monospace; color: #e8f6ff; box-shadow: 0 0 16px color-mix(in srgb, var(--speaker) 35%, transparent); }
@@ -942,4 +947,5 @@ body.menu-open #parasite-warning { display: none; }
 #quest-banner .qb-line { font-size: 14px; letter-spacing: 0.15em; color: #fff; text-shadow: 0 0 6px #000; }
 #quest-banner.done .qb-name { color: #9cff6a; text-shadow: 0 0 12px #2a8a00, 0 2px 0 #000; }
 #quest-banner.arc .qb-name { color: #ffd23a; font-size: clamp(24px, 5vw, 44px); }
-body.menu-open body.touch body.touch body.touch #quest-comms { bottom: auto; top: 30%; font-size: 12px; }
+body.menu-open #quest-comms, body.menu-open #quest-banner { display: none; }
+body.touch #quest-comms { bottom: auto; top: 30%; width: min(440px, 62vw); font-size: 12px; }
