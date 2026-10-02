@@ -12,6 +12,9 @@
     "bench": "node tests/perf-bench.mjs",
     "balance": "node tests/boss-balance.mjs"
   },
+  "engines": {
+    "node": ">=24"
+  },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "eslint": "^10.10.0",
