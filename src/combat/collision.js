@@ -217,6 +217,9 @@ export function resolveCollisions() {
         const { t, d } = _nearestTubeT(tube.curve, tubeLocal(tube, plane.position, _tubeP)); // in the tube's (moving) frame
         const inside   = d < tube.tubeRadius - planeSphereRadius;
         const nearEnd  = t < 0.12 || t > 0.88;
+        // Put inside a tube by a (re)spawn: the tube ignores the plane until it has flown out of it
+        if (tube.state === 'idle' && inside && state._graceTimer > 0) tube.ghost = true;
+        if (tube.ghost) { if (!inside) tube.ghost = false; continue; }
         if (tube.state === 'idle') {
             if (inside && nearEnd) {
                 // Valid entry through a cap
@@ -298,12 +301,14 @@ export function resolveCollisions() {
             if (boxes && nearPartBoxes(boxes, plane.position, PLANE_REACH) && boxes.some(upb => planePartBoxes.some(ppb => boxHitsPart(ppb, upb)))) { triggerGameOver(); break; }
         }
     }
-    if (!state.isGameOver) {
+    // Spawn protection also covers mid-air contact (what flies into you, or what a spawn put you next to)
+    const protectedSpawn = state._graceTimer > 0;
+    if (!state.isGameOver && !protectedSpawn) {
         for (const e of enemies) {
             if (e.boundingBox && planePartBoxes.some(pb => pb.intersectsBox(e.boundingBox))) { triggerGameOver(); break; }
         }
     }
-    if (!state.isGameOver) {
+    if (!state.isGameOver && !protectedSpawn) {
         for (const au of airUnits) {
             if (au.hp > 0 && pointsHit(au.group, planePts)) { // nose, tail, fin and wingtips against its real shape
                 // Direct impact: the other aircraft goes down too (a proxy is owned elsewhere: tell its owner)

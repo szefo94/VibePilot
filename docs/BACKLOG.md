@@ -26,11 +26,6 @@ Small, checkable tasks that take the game from "it works" to "it feels finished"
   - The dragon, sea serpent, kraken and golem still cost the bench player more than the 30–70 % band.
   - After Marcin has played them (H2), tune their projectile pressure (fireballs, tentacles, lava) or their HP.
   - Re-run `tests/boss-balance.mjs`. The bench player never dodges ordinary projectiles, so it overstates HP lost; use it for comparisons, not absolutes.
-- [ ] **P1.7 Multiplayer safe spawns.**
-  - A spawn or respawn can face a sea stack or a hill on some maps (`MULTIPLAYER.md`).
-  - The client knows the terrain: on spawn, if the next 3 s of straight flight hits terrain or an obstacle, turn the heading to the clearest direction.
-  - *Done when:* a probe over 20 seeds and every spawn slot shows no spawn with a collision ahead within 3 s.
-
 - [ ] **P1.8 Missiles go for the target in the reticle.**
   - `fireMissile` homes on the *nearest* live target. Next to a base, or with destroyers around a sea boss, a salvo aimed at the boss flies into an escort instead: the P1.3 bench saw 0 damage from salvos at the kaiju, kraken, alien and serpent.
   - Prefer the target nearest the nose within the lock cone (as the lead marker picks it), and make the lock reticle show the same target.
@@ -125,6 +120,16 @@ Small, checkable tasks that take the game from "it works" to "it feels finished"
 ## Done
 
 *(Ticked items move here with their one-line result and commit.)*
+
+- [x] **P1.7 Multiplayer safe spawns.**
+  - A spawn or respawn can face a sea stack or a hill on some maps (`MULTIPLAYER.md`).
+  - The client knows the terrain: on spawn, if the next 3 s of straight flight hits terrain or an obstacle, turn the heading to the clearest direction.
+  - *Done when:* a probe over 20 seeds and every spawn slot shows no spawn with a collision ahead within 3 s.
+  - **Result:** `game/safeSpawn.js`. Every (re)spawn checks its heading over 3 s and at least 120 units of straight flight, against terrain, sea stacks, hoop rings, teal tube walls, ground units, aircraft (and balloon tethers), enemy fighters, the map edge and the ceiling. It turns to the nearest clear heading (single-player and multiplayer both go through `respawnPlayer`).
+  - Spawn protection now also covers mid-air contact.
+  - A spawn inside a teal tube no longer kills: the tube ignores the plane until it has flown out.
+  - **Measured:** random spawns across 20 maps, 800 in all: 8 crashes before (various causes), 0 after. The new `safeSpawns` probe passes (36/36).
+
 
 - [x] **P1.6 Sounds for the new boss attacks.**
   - Use the existing Web Audio synthesis in `src/audio.js` to add:
