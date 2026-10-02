@@ -186,6 +186,16 @@ try {
     }
     check('tdmRamDownsBot', !!ram && rammed && kills() === 1, { ram, rammed, kills: kills() }); // a death for the bot, no kill for Bravo
 
+    // D-14: Bravo's missiles locked on an enemy bot tell the server (FIRE tb); it keeps ghosts of them for that bot's brain
+    const target = [...room().sim.bots.values()].find(x => x.team === 0 && x.alive)?.id;
+    await B.evaluate(async id => {
+        const { runHooks } = await import('./src/game/hooks.js'), { airUnits } = await import('./src/entities/registry.js'), { plane } = await import('./src/player/plane.js');
+        const d = new THREE.Vector3(0, 0, 1).applyQuaternion(plane.quaternion);
+        runHooks('playerFired', 'missile', { origins: [plane.position.clone(), plane.position.clone()], d, target: airUnits.find(x => x.id === `bot-${id}`) });
+    }, target);
+    const ghosted = await untilHere(() => room().sim.combat.ghosts.some(g => g.shooter === b.id && g.bot === target), 3000);
+    check('tdmMissileGhostOnServer', !!target && ghosted, { target, ghosts: room().sim.combat.ghosts.map(g => [g.shooter, g.bot]) });
+
     // BOT-01: the host (Alpha, first in the room) leaves; the bots fly on, a bot takes Alpha's place and Bravo still scores
     await A.context().close();
     await untilHere(() => room().players.size === 1 && room().sim.bots.size === 9, 10000);

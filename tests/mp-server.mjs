@@ -468,6 +468,14 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
     const me = (lastSnap(red)?.m ?? []).find(e => e[0] === msl.id);
     check('snapCarriesMissiles', me?.length === 5 && me[4] === red.first.id && me.slice(1, 4).every(Number.isFinite) && Math.abs(me[1] - msl.position.x) < 30, me);
 
+    // A player's missiles locked on an enemy bot (FIRE tb) become ghosts that bot's brain sees; at its own team's bot, none
+    const sp = red.first.spawn.p, p2 = [sp[0] + 4, sp[1], sp[2]];
+    red.ws.send(encode(MSG.FIRE, { w: 'missile', p: sp, p2, d: [0, 0, 1], tb: redBot.id }));
+    red.ws.send(encode(MSG.FIRE, { w: 'missile', p: sp, p2, d: [0, 0, 1], tb: blueBot.id }));
+    await until(() => sim.combat.ghosts.length >= 2);
+    const gh = sim.combat.ghosts.map(g => ({ shooter: g.shooter, bot: g.bot }));
+    check('fireTbMakesGhosts', gh.length === 2 && gh.every(g => g.shooter === red.first.id && g.bot === blueBot.id) && sim.adapter.incoming(blueBot.ace).length === 2, gh);
+
     // Flares: three in one reload window burn on the server; a fourth doesn't extend them (flare spam ≠ immunity)
     const cRed = room().players.get(red.first.id), until3 = [];
     for (let k = 0; k < 4; k++) {

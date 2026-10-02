@@ -20,7 +20,8 @@
 // The bots' guns are the server's too (sim/combat.mjs): their bullets are flown and checked against the players' reported
 // poses; a hit goes to its victim alone as BOT_FIRE, every SNAP carries the bullets fired since the last one (sh) for the
 // tracers, and a player's DOWN is credited from the server's own last-hit record, not the client's hint. Their missiles
-// home on the server too (SNAP.m); a player's flares (FIRE flare, within a flare budget) decoy them there.
+// home on the server too (SNAP.m); a player's flares (FIRE flare, within a flare budget) decoy them there. A player's
+// missiles locked on a bot (FIRE tb) become ghosts the bot's brain reacts to (flares, a break), as in single-player.
 // One default room per mode ('lobby') is always listed; a room starts running when its first player joins. Only the game's own files are served over HTTP.
 // When its last player leaves, a room is kept emptyRoomTtlMs (paused: its bots don't fly, nothing scores) with its seed,
 // manifest, score and bots, so a player who rejoins carries on; after that it is deleted (0: at once).
@@ -325,6 +326,11 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
                 if (Number.isInteger(m.tg) && room.players.has(m.tg)) shot.tg = m.tg;
                 broadcast(room, MSG.FIRE, shot, c);
                 if (m.w === 'flare' && room.sim) flare(c, performance.now());
+                if (m.w === 'missile' && room.sim && typeof m.tb === 'string') { // locked on a server bot: it can see them coming (D-14)
+                    for (const p of [m.p, m.p2].filter(v => isVec(v, 3) && Math.hypot(v[0] - c.p[0], v[1] - c.p[1], v[2] - c.p[2]) <= 60)) {
+                        room.sim.playerMissile(c.id, p, isVec(m.d, 3) ? m.d : [0, 0, 1], m.tb.slice(0, 16), performance.now());
+                    }
+                }
                 break;
             }
             case MSG.HIT: {

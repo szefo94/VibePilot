@@ -10,7 +10,7 @@
 //     onEvent   called synchronously with { type: 'botDown', bot, name, team, lvl, by, crash? }
 //     onEvent   also gets { type: 'playerHit', victim, dmg, w, bot, name, team } when a bot's shot lands on a player (combat.mjs)
 //   → { bots, humans, world, adapter, combat, frame, clock, addBot, removeBot, respawnBot, restartBot, downBot, creditKill, setHumans,
-//       updateHuman, step, advance, playerHit, snapshot, roster, takeShots }
+//       updateHuman, step, advance, playerHit, playerMissile, snapshot, roster, takeShots }
 //
 // Time (BOT-04, BOT-07): advance(now) runs the 60 Hz fixed steps that fit since the last call (dt is always exactly 1
 // frame, like the browser's MAX_SIM_STEP), at most MAX_CATCHUP per call after a stall. With no humans in the room, or
@@ -37,8 +37,11 @@
 // stamped with server ms (updateHuman), plus graceUntil / flareUntil.
 // launchMissile flies the bot's missile on the server (combat.mjs); a bot's flares are its ace.wpn.flareTimer (set by
 // the shared popFlares), which decoys missiles aimed at it and sets the SNAP flares bit.
-// Seams that stay no-ops here and are filled by later plans without changing the adapter shape: incoming (Plan 07,
-// Task 3), farmUnits / unitHit / dropBomb (enemy units, Plan 08).
+// Player missiles (D-14): playerMissile(shooterId, p, d, botId, now) keeps a ghost of a missile a player fired at an
+// enemy bot (combat.mjs); the incoming seam hands a bot the ghosts after it, so the shared brain pops flares and breaks
+// as in single-player, and decoy removes a ghost its flares spoofed.
+// Seams that stay no-ops here and are filled by later plans without changing the adapter shape: farmUnits / unitHit /
+// dropBomb (enemy units, Plan 08).
 import { Object3D, Quaternion, Vector3 } from '../../three.module.min.js';
 import { createAce, rewardAce, stepAce } from '../../src/sim/ace.js';
 import { DIFFICULTY_PRESETS, MISSILE_FINAL_SPEED, NAPALM_DURATION, NAPALM_TICK_INTERVAL, RIVAL, RIVAL_SKILL, bombAoERadius, bombCooldownTime, bombDamage,
@@ -209,10 +212,10 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
         targets: ace => targetsFor(botOf(ace)),
         targetById: (id, ace) => targetById(id, botOf(ace)),
         traffic: ace => trafficFor(botOf(ace)),
-        incoming: () => NONE,               // seam: player missile ghosts (Plan 07)
+        incoming: ace => combat.incoming(ace.id), // the player missiles after this bot (ghosts, combat.mjs)
         pickups,
         farmUnits: () => NONE,              // seam: enemy units from the World Manifest (Plan 08)
-        decoy() {},
+        decoy: m => combat.decoy(m),        // its flares spoofed a ghost
         fireGun(ace, target, muzzle, aim, damage) { // a real bullet, flown and checked by the server (combat.mjs)
             const b = botOf(ace);
             b.shots++; b.firedAt = frame;
@@ -424,6 +427,18 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
         return { down: true, bot: bot.id, by: shooterId, dmg };
     }
 
+    /**
+     * A living human fired a missile locked on bot `botId` (FIRE tb): a ghost from `p` along `d` for that bot's brain
+     * (D-14). Only at a living enemy bot; → the ghost, or null (unknown or friendly bot, dead shooter, bad vectors, cap).
+     */
+    function playerMissile(shooterId, p, d, botId, now = clock) {
+        const h = humans.get(shooterId), bot = typeof botId === 'string' ? bots.get(botId) : null;
+        if (!h || !h.alive || !h.posed || !bot || !bot.alive || bot.team === h.team) return null;
+        const vec = v => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
+        if (!vec(p) || !vec(d)) return null;
+        return combat.playerMissile(shooterId, p, d, botId, now);
+    }
+
     /** SNAP.bots: [[id, x, y, z, qx, qy, qz, qw, s, hp, f]] for the living bots (f: BOT_FLAGS bits). */
     function snapshot() {
         const out = [];
@@ -443,7 +458,7 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
         bots, humans, world, adapter, combat,
         get frame() { return frame; },
         get clock() { return clock; },
-        addBot, removeBot, respawnBot, restartBot, downBot, creditKill, setHumans, updateHuman, step, advance, playerHit, snapshot, roster,
+        addBot, removeBot, respawnBot, restartBot, downBot, creditKill, setHumans, updateHuman, step, advance, playerHit, playerMissile, snapshot, roster,
         takeShots: () => combat.takeShots(),
     };
 }

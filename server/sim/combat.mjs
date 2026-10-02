@@ -10,7 +10,8 @@
 //     enemyDamage  the difficulty's damage multiplier (missile damage; normal = 1)
 //     windowMs     the target-favouring window (default BOT_HIT_WINDOW_MS; 0 = a single sample, for measurements)
 //     playerHitR   bullet vs player radius (default PLAYER_HIT_R; for measurements)
-//   → { bullets, spawnBullet, spawnMissile, missiles, step, lastHitBy, takeShots, recordHit, poseAt }
+//   → { bullets, ghosts, spawnBullet, spawnMissile, missiles, playerMissile, incoming, decoy, step, lastHitBy, takeShots,
+//       recordHit, poseAt }
 //
 // Missiles (D-07): each homes on the server with stepAceMissile against where its target is — a player at poseAt(now)
 // with its flares (burning until flareUntil, which server.mjs grants within the flare budget), a bot at its current
@@ -18,6 +19,12 @@
 // player counts only when the missile's path this step is within RIVAL.mslFuse of the player's pose now and
 // BOT_HIT_WINDOW_MS earlier; otherwise it bursts harmlessly (it favours the target, D-06). missiles() lists them for
 // SNAP.m as [id, x, y, z, targetId] (targetId null once decoyed).
+//
+// Player missile ghosts (D-14): a player who fires missiles locked on a bot reports it (FIRE tb); the server keeps a
+// coarse copy of each — the player's missile constants (drop phase, launch speed, acceleration, homing, life) — homing
+// on the bot. incoming(botId) hands them to the shared brain (world.incoming), so the bot pops flares and breaks as a
+// single-player ace does. A ghost never does damage (the shooter's own BOT_HIT does); it is gone when its life ends,
+// when it passes or reaches the bot, or when the bot's flares decoy it (within RIVAL.mslFlareRange, or world.decoy).
 //
 // Fair to the target under lag (D-06): a player is hit only when the bullet's path this step passes within
 // PLAYER_HIT_R of where the player reported being now AND BOT_HIT_WINDOW_MS earlier (poseAt over the player's pose
@@ -32,7 +39,8 @@
 import { Vector3 } from '../../three.module.min.js';
 import { aimEnemyBullet } from '../../src/sim/combatRules.js';
 import { createAceMissile, missileDamage, stepAceMissile } from '../../src/sim/aceMissile.js';
-import { MAP_BOUNDARY, RIVAL, enemyBulletLife, groundLevel } from '../../src/config.js';
+import { MAP_BOUNDARY, MISSILE_ACCEL, MISSILE_DROP_PHASE, MISSILE_FINAL_SPEED, MISSILE_INITIAL_SPEED, RIVAL, enemyBulletLife, groundLevel,
+    missileHomingStr, missileLife } from '../../src/config.js';
 
 /** How far back the second pose of the target-favouring window is (D-06 "~100 ms"). */
 export const BOT_HIT_WINDOW_MS = 100;
@@ -50,6 +58,11 @@ export const POSE_RING = 12;
 const STEP_MS = 1000 / 60;
 const MAX_SHOTS = 512; // undrained shot queue bound (a room nobody reads)
 const MAX_MISSILES = 40; // bot missiles in flight per room (10 bots × a pair, twice over)
+/** Live player-missile ghosts one player may have (a pair, twice: two salvos in flight); more are refused (T-01-25). */
+export const GHOSTS_PER_PLAYER = 4;
+const MAX_GHOSTS = 40;          // per room
+const GHOST_FUSE = 8;           // reached the bot: gone (the shooter's BOT_HIT carries any damage)
+const GHOST_PASS = 60;          // this close with the bot behind it: it went past
 const r2 = v => +v.toFixed(2), r3 = v => +v.toFixed(3);
 
 /**
@@ -94,7 +107,8 @@ export function createCombat({ rng, onEvent = () => {}, hitBot = () => {}, enemy
     let shots = [];       // SNAP.sh queue
     const lastHits = new Map(); // victim id → { bot, name, team, at }
     const flying = [];          // bot missiles: aceMissile state + { id, bot, name, team, prev }
-    let nextMissile = 1;
+    const ghosts = [];          // player missiles at bots: { id, shooter, bot, position, velocity, speed, dropPhase, life }
+    let nextMissile = 1, nextGhost = 1;
     const _dir = new Vector3(), _a = new Vector3(), _z = new Vector3();
 
     // What a missile homes on this step (stepAceMissile's world): players at poseAt(now), bots as they are
@@ -138,6 +152,46 @@ export function createCombat({ rng, onEvent = () => {}, hitBot = () => {}, enemy
     /** SNAP.m: [[id, x, y, z, targetId]] for the missiles in flight (targetId null once decoyed). */
     const missiles = () => flying.map(m => [m.id, r2(m.position.x), r2(m.position.y), r2(m.position.z), m.decoyed ? null : m.targetId]);
 
+    /**
+     * A player's missile at bot `botId` (FIRE tb; the caller checked shooter and bot): a ghost from `p` along `d` as the
+     * player's launch (slow, dropping). → the ghost, or null past GHOSTS_PER_PLAYER live for this player or the room's cap.
+     */
+    function playerMissile(shooterId, p, d, botId) {
+        if (ghosts.length >= MAX_GHOSTS || ghosts.filter(g => g.shooter === shooterId).length >= GHOSTS_PER_PLAYER) return null;
+        const dir = new Vector3(d[0], d[1], d[2]);
+        if (!(dir.lengthSq() > 1e-9)) return null;
+        const velocity = dir.normalize().multiplyScalar(MISSILE_INITIAL_SPEED);
+        velocity.y -= 0.18; // weapons.js: slow forward + downward drop
+        const g = { id: nextGhost++, shooter: shooterId, bot: botId, position: new Vector3(p[0], p[1], p[2]), velocity, speed: MISSILE_INITIAL_SPEED,
+            dropPhase: MISSILE_DROP_PHASE, life: missileLife };
+        ghosts.push(g);
+        return g;
+    }
+    const _to = new Vector3();
+    /** world.incoming(ace): the ghosts after this bot (a fresh list: the brain may decoy one while going through it). */
+    const incoming = botId => ghosts.filter(g => g.bot === botId);
+    /** world.decoy(m): the bot's flares spoofed this ghost — it's gone. */
+    function decoy(m) { const i = ghosts.indexOf(m); if (i >= 0) ghosts.splice(i, 1); }
+
+    /** Ghosts fly as the player's missile does (projectiles.js): drop, then speed up and home on the bot. */
+    function stepGhosts(dt, bots) {
+        for (let i = ghosts.length - 1; i >= 0; i--) {
+            const g = ghosts[i], o = bots.get(g.bot), p = g.position;
+            if (!o?.alive) { ghosts.splice(i, 1); continue; }
+            const target = o.ace.group.position;
+            if (g.dropPhase > 0) { g.dropPhase = Math.max(0, g.dropPhase - dt); g.velocity.y -= 0.045 * dt; }
+            else {
+                g.speed = Math.min(MISSILE_FINAL_SPEED, g.speed + MISSILE_ACCEL * dt);
+                g.velocity.lerp(_dir.subVectors(target, p).normalize().multiplyScalar(g.speed), Math.min(1, missileHomingStr * dt));
+            }
+            p.addScaledVector(g.velocity, dt);
+            g.life -= dt;
+            const d = p.distanceTo(target), passed = d < GHOST_PASS && g.velocity.dot(_to.subVectors(target, p)) < 0;
+            const out = p.y < groundLevel || Math.abs(p.x) > MAP_BOUNDARY || Math.abs(p.z) > MAP_BOUNDARY;
+            if (g.life <= 0 || out || d < GHOST_FUSE || passed || (o.ace.wpn.flareTimer > 0 && d < RIVAL.mslFlareRange)) ghosts.splice(i, 1);
+        }
+    }
+
     /** A missile reached its fuse: confirm it on a player across the window, or hit a bot. */
     function missileHit(m, nowMs) {
         const h = ctx.humans.get(m.targetId);
@@ -177,6 +231,7 @@ export function createCombat({ rng, onEvent = () => {}, hitBot = () => {}, enemy
      * players (`humans`: the sim's map — { id, team, alive, posed, history, graceUntil, flareUntil }) and bots.
      */
     function step(dt, nowMs, humans, bots) {
+        if (ghosts.length) stepGhosts(dt, bots);
         if (flying.length) {
             ctx.humans = humans; ctx.bots = bots; ctx.now = nowMs; ctx.seen.clear();
             for (let i = flying.length - 1; i >= 0; i--) {
@@ -222,5 +277,5 @@ export function createCombat({ rng, onEvent = () => {}, hitBot = () => {}, enemy
         }
     }
 
-    return { bullets, spawnBullet, spawnMissile, missiles, step, lastHitBy, takeShots, recordHit, poseAt };
+    return { bullets, ghosts, spawnBullet, spawnMissile, missiles, playerMissile, incoming, decoy, step, lastHitBy, takeShots, recordHit, poseAt };
 }

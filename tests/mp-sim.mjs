@@ -529,7 +529,7 @@ function ghostRoom(seed) {
                 if (bot.ace.wpn.flareTimer > 0) flares = true;
                 if (bot.ace.ai.mode === 'evade') evade = true;
             }
-            out[ghost ? 'ghost' : 'none'] = { made: ghost ? !!made : null, flares, evade, incoming: ghost ? !!made : null };
+            out[ghost ? 'ghost' : 'none'] = { made: ghost ? !!made : null, flares, evade };
         }
         return { seed, ...out };
     });

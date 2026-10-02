@@ -84,7 +84,9 @@ if (net.enabled) {
         if (weapon === 'gun') { lastGunAt = performance.now(); return; }
         if (weapon === 'missile') {
             const tg = typeof d.target?.id === 'string' && d.target.id.startsWith('peer-') ? Number(d.target.id.slice(5)) : undefined;
-            netSend(MSG.FIRE, { w: weapon, p: vec(d.origins[0]), p2: vec(d.origins[1]), d: vec(d.d), tg });
+            // Locked on a server bot (tdm): tb tells the server, so the bot sees the missiles coming and can flare / break
+            const tb = MODES[net.mode].serverBots && typeof d.target?.id === 'string' && d.target.id.startsWith('bot-') ? d.target.id.slice(4) : undefined;
+            netSend(MSG.FIRE, { w: weapon, p: vec(d.origins[0]), p2: vec(d.origins[1]), d: vec(d.d), tg, tb });
         } else if (weapon === 'flare') netSend(MSG.FIRE, { w: weapon, p: vec(d.p) });
         else if (weapon === 'bomb') netSend(MSG.FIRE, { w: weapon, p: vec(d.p), v: vec(d.v) });
         else if (weapon === 'napalm') netSend(MSG.FIRE, { w: weapon, p: vec(d.p), v: vec(d.d.clone().setY(0).normalize().multiplyScalar(d.speed)) });
