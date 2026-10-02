@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 1
 current_phase_name: Server-Run Bots in TDM
 status: executing
-stopped_at: Completed 01-05-PLAN.md
-last_updated: "2026-10-02T20:41:26.992Z"
+stopped_at: Completed 01-06-PLAN.md
+last_updated: "2026-10-02T21:56:04.670Z"
 last_activity: 2026-10-02
 last_activity_desc: Phase 1 execution started
-state_head: 2b35a62ebf53e74d67964ade72fe0fd3c9a90522
+state_head: 9ac2c89752571a609543d2a340004f835b880438
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 9
-  completed_plans: 5
+  completed_plans: 6
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-10-02)
 ## Current Position
 
 Phase: 1 (Server-Run Bots in TDM) — EXECUTING
-Plan: 6 of 9
+Plan: 7 of 9
 Status: Ready to execute
 Last activity: 2026-10-02 — Phase 1 execution started
 
@@ -61,6 +61,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 1 P03 | 119min | 3 tasks | 8 files |
 | Phase 1 P04 | 73min | 2 tasks | 8 files |
 | Phase 1 P05 | 11min | 3 tasks | 6 files |
+| Phase 1 P06 | 72min | 3 tasks | 12 files |
 
 ## Accumulated Context
 
@@ -89,6 +90,11 @@ Recent decisions affecting current work:
 - [Phase 1]: 01-05: MAX_CHASERS = 2, counted live when a bot looks (holds within a step); a chasing bot keeps its human
 - [Phase 1]: 01-05: BOT_HIT caps from peak player damage (x8.75 at level 45) x1.5: bullet 14, missile 1050, bomb 525, napalm 197; budget 3746/s; tolerance = bot shape 19 + splash + 15; reach includes shooter dive travel
 - [Phase 1]: 01-05: Spawn clearance 90 applies to the first fill too; after 12 redraws fixed rings 300/380/460, then the roomiest point
+- [Phase 1]: 01-06: TDM bots are the server's: sim + director start on the World Manifest upload; tick runs director.tick + sim.advance(performance.now()); SNAP.bots, WELCOME.bots, BOT_ROSTER on change; BOT_HIT -> playerHit, server-only BOT_DOWN scores; client BOT/BOT_DOWN ignored
+- [Phase 1]: 01-06: one sim clock: advance, director.tick and playerHit all use performance.now() (pose history and respawn times in one domain)
+- [Phase 1]: 01-06: emptyRoomTtlMs = 30000: an empty room pauses (no steps) keeping seed, manifest, score and bots for a rejoin, then is deleted; 0 deletes at once
+- [Phase 1]: 01-06: bot-vs-bot mid-air uses the ace airframe as five boxes (server/sim/airframe.mjs), not a 16-unit sphere; head-on merges remain until bots shoot (Plan 07)
+- [Phase 1]: 01-06: a fresh match restarts every server bot at level 1 near its team start (roomSim.restartBot, director.restart)
 
 ### Pending Todos
 
@@ -111,6 +117,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-02T20:41:26.948Z
-Stopped at: Completed 01-05-PLAN.md
+Last session: 2026-10-02T21:55:54.431Z
+Stopped at: Completed 01-06-PLAN.md
 Resume file: None

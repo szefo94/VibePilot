@@ -15,13 +15,13 @@ Requirements for this milestone. Each maps to exactly one roadmap phase.
 
 ### Server Bots
 
-- [ ] **BOT-01**: In TDM, bots are simulated by the server; a room keeps its bots when the host (or any player) leaves
-- [ ] **BOT-02**: Player hits on bots are checked by the server (damage caps, no friendly fire, against a short history of bot positions); the server announces the bot's death and credits the kill
+- [x] **BOT-01**: In TDM, bots are simulated by the server; a room keeps its bots when the host (or any player) leaves
+- [x] **BOT-02**: Player hits on bots are checked by the server (damage caps, no friendly fire, against a short history of bot positions); the server announces the bot's death and credits the kill
 - [ ] **BOT-03**: Bot hits on players are resolved by the server, and kill credit comes from the server's last-hit record
 - [x] **BOT-04**: Bots behave the same on the server as in the browser (60 Hz fixed sub-steps; a parity test compares them)
-- [ ] **BOT-05**: Each team's bots have a skill spread (1 ace, 2 average, 2 weak) and are labelled as bots on name tags and the scoreboard
+- [x] **BOT-05**: Each team's bots have a skill spread (1 ace, 2 average, 2 weak) and are labelled as bots on name tags and the scoreboard
 - [x] **BOT-06**: No more than a set number of bots chase the same human at once
-- [ ] **BOT-07**: Rooms with no human players pause their simulation
+- [x] **BOT-07**: Rooms with no human players pause their simulation
 - [ ] **BOT-08**: The server owns enemy-base unit HP, so all players see the same unit damage and bots farm units again
 - [x] **BOT-09**: The server knows the room's terrain (World Manifest from the first client, verified by hash from every client); a mismatch is detected and reported
 
@@ -143,13 +143,13 @@ Which phases cover which requirements. Updated during roadmap creation.
 | SIM-01 | Phase 1 | Complete |
 | SIM-02 | Phase 1 | Complete |
 | SIM-03 | Phase 1 | Complete |
-| BOT-01 | Phase 1 | Pending |
-| BOT-02 | Phase 1 | Pending |
+| BOT-01 | Phase 1 | Complete |
+| BOT-02 | Phase 1 | Complete |
 | BOT-03 | Phase 1 | Pending |
 | BOT-04 | Phase 1 | Complete |
-| BOT-05 | Phase 1 | Pending |
+| BOT-05 | Phase 1 | Complete |
 | BOT-06 | Phase 1 | Complete |
-| BOT-07 | Phase 1 | Pending |
+| BOT-07 | Phase 1 | Complete |
 | BOT-08 | Phase 1 | Pending |
 | BOT-09 | Phase 1 | Complete |
 | HOST-01 | Phase 2 | Pending |
