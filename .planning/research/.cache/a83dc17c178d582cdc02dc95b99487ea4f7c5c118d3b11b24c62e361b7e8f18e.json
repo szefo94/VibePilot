@@ -1,0 +1,1 @@
+{"content":"Tailscale Funnel supports WebSockets but traffic is relayed via DERP with unpublished, non-configurable bandwidth limits; fine for demos, risky for sustained game traffic.","source":"web","provider":"websearch","confidence":"MEDIUM","fetched_at":"2026-10-02T10:17:35.962Z","ttl":86400000,"kind":"web"}

@@ -1,0 +1,1 @@
+{"content":"Chrome Local Network Access: fetch restrictions from Chrome 142, WebSocket restrictions from ~Chrome 147; a public-origin page opening a WebSocket to a private/loopback IP or .local needs a user permission prompt.","source":"web","provider":"websearch","confidence":"MEDIUM","fetched_at":"2026-10-02T10:17:36.374Z","ttl":86400000,"kind":"web"}

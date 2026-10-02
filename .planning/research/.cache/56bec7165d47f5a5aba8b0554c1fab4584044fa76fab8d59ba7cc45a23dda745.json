@@ -1,0 +1,1 @@
+{"content":"iOS Safari 26: no screen.orientation.lock, no navigator.vibrate; DeviceMotion/DeviceOrientation require requestPermission() from a user gesture and a secure context.","source":"web","provider":"websearch","confidence":"MEDIUM","fetched_at":"2026-10-02T10:19:06.111Z","ttl":86400000,"kind":"web"}
