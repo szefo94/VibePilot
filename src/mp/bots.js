@@ -30,7 +30,7 @@ import { FLARE_DURATION } from '../config.js';
 import { state } from '../state.js';
 import { plane } from '../player/plane.js';
 import { showNotification } from '../ui/notifications.js';
-import { BOT_FLAGS, MODES, MSG, PVP_KILL_XP, TEAMS } from '../net/protocol.js';
+import { BOT_FLAGS, BOT_STARS, MODES, MSG, PVP_KILL_XP, TEAMS } from '../net/protocol.js';
 import { isHost, net, netSend, onNet, serverNow } from '../net/net.js';
 import { buildLabel, drawLabel, remoteViews, sampleAt } from './remotePlanes.js';
 import { onRemoteFire } from './remoteFx.js';
@@ -125,7 +125,8 @@ function botFor(m) {
         const team = m.team === 0 || m.team === 1 ? m.team : null;
         b = { id: m.id, name: String(m.name ?? 'Ace').slice(0, 24), lvl: m.lvl | 0, team, tier: m.tier ?? null, samples: [], hp: 1, mh: 1, shown: false, firing: false, speed: 0, unit: null,
             group: createRivalVisual(team === null ? undefined : TEAMS[team].bot) };
-        b.label = buildLabel(b.name, team === null ? 'ace' : `t${team}`); b.label.sprite.scale.multiplyScalar(1.6);
+        b.label = buildLabel(b.name, team === null ? 'ace' : `t${team}`, team === null ? {} : { bot: true, stars: BOT_STARS[b.tier] ?? 0 }); // team bots: BOT badge + tier stars
+        b.label.sprite.scale.multiplyScalar(1.6);
         b.group.visible = b.label.sprite.visible = false;
         scene.add(b.group, b.label.sprite);
         if (team === null || team !== net.team) {
@@ -320,9 +321,9 @@ export function updateBots(rawDelta) {
 /** Bots whose gunfire remoteFx.js draws: the host's aces (at remote pilots) or the bots this browser draws. */
 export const botViews = () => (hosting ? hostViews.values() : bots.values());
 
-/** Roster rows: every bot in the room { name, lvl, hp, team, tier, target, down }. */
+/** Roster rows: every bot in the room { name, lvl, hp, team, tier, stars, target, down } (stars: BOT_STARS of its tier, 0 for aces). */
 export function botRoster() {
-    if (serverBots) return [...roster.values()].map(r => { const b = bots.get(r.id); return { name: r.name, lvl: r.lvl, hp: b?.shown ? b.hp : 0, team: r.team, tier: r.tier, down: !b?.shown }; });
+    if (serverBots) return [...roster.values()].map(r => { const b = bots.get(r.id); return { name: r.name, lvl: r.lvl, hp: b?.shown ? b.hp : 0, team: r.team, tier: r.tier, stars: BOT_STARS[r.tier] ?? 0, down: !b?.shown }; });
     if (!hosting) return [...bots.values()].filter(b => b.shown).map(b => ({ name: b.name, lvl: b.lvl, hp: b.hp, team: b.team, target: b.target }));
     return rivalList().filter(r => r.hp > 0).map(r => ({ name: displayName(r), lvl: r.level ?? Math.max(1, Math.round(r.xpValue / 400)), hp: Math.round(r.hp), team: null, target: r.ai.targetId === 'local' ? net.id : r.ai.targetId }));
 }
@@ -339,4 +340,5 @@ export function botKiller() {
 
 /** For tests and debugging. */
 export const botStats = () => ({ hosting, serverBots, roster: [...roster.values()], aces: rivalList().filter(r => !r.gone).length, missiles: missiles.size,
-    bots: [...bots.values()].map(b => ({ id: b.id, name: b.name, team: b.team, tier: b.tier, hp: b.hp, shown: b.shown, proxy: !!b.unit, p: b.group.position.toArray().map(r2) })) });
+    bots: [...bots.values()].map(b => ({ id: b.id, name: b.name, team: b.team, tier: b.tier, hp: b.hp, shown: b.shown, proxy: !!b.unit, p: b.group.position.toArray().map(r2),
+        label: { name: b.label.name, bot: b.label.bot, stars: b.label.stars } })) });

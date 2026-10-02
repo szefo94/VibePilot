@@ -58,7 +58,7 @@ try {
     check('tdmBotsRallyToFlag', rally.length === 9 && rally.every(Boolean), rally);
     await until(A, async () => { // the server's bots have arrived and the roster shows them
         const s = (await import('./src/mp/bots.js')).botStats();
-        return s.serverBots && s.roster.length === 9 && s.bots.filter(x => x.shown).length === 9 && /· bot/.test(document.getElementById('net-status').innerText);
+        return s.serverBots && s.roster.length === 9 && s.bots.filter(x => x.shown).length === 9 && /BOT/.test(document.getElementById('net-status').innerText);
     }, undefined, 30000);
     const client = await A.evaluate(async () => {
         const { heightAt } = await import('./src/world/terrain.js'), { MAP_BOUNDARY, waterLevel } = await import('./src/config.js');
@@ -85,7 +85,14 @@ try {
         return { pole: !!pole, top: pole?.userData.coneApex.y };
     });
     check('tdmFlagPoleIsSolid', flag.pole && flag.top > 0, flag);
-    check('tdmScoreboard', /RED \d+ : BLUE \d+/.test(a.roster) && (a.roster.match(/· bot/g) ?? []).length === 9 && /\dK\/\dD/.test(a.roster), a.roster);
+    { // the roster chip: every bot tagged BOT with its stars, each team led by its ace (★★★); no player tagged
+        const [red, blue] = a.roster.split(/BLUE TEAM/);
+        check('tdmScoreboard', /RED \d+ : BLUE \d+/.test(a.roster) && (a.roster.match(/ BOT ★/g) ?? []).length === 9 && !/· bot/.test(a.roster) && /\dK\/\dD/.test(a.roster)
+            && /BOT ★★★ /.test(red) && /BOT ★★★ /.test(blue ?? '') && !/Alpha.*BOT/.test(a.roster), a.roster);
+    }
+    // Name tags: every bot's label has the BOT badge and its tier's stars
+    const tags = a.bots.bots.map(x => ({ tier: x.tier, ...x.label }));
+    check('tdmBotNameTag', tags.length === 9 && tags.every(t => t.bot === true && t.stars === ({ hard: 3, medium: 2, easy: 1 })[t.tier]), tags);
     // Matches: the limit from the server is on the scoreboard; the end-of-match screen shows the winner and the best pilots
     const matchUi = await A.evaluate(async () => {
         const { net } = await import('./src/net/net.js'), M = await import('./src/mp/match.js');
@@ -99,10 +106,25 @@ try {
     // Hold Tab: the full-screen scoreboard, both teams with their pilots and bots; let go: it closes
     await A.keyboard.down('Tab');
     await until(A, () => document.getElementById('scoreboard')?.hidden === false, undefined, 5000);
-    const sb = await A.evaluate(() => { const el = document.getElementById('scoreboard'); return { open: !el.hidden, teams: el.querySelectorAll('section').length, rows: el.querySelectorAll('tbody tr').length, you: !!el.querySelector('.sb-you'), text: el.innerText.replace(/\s+/g, ' ').slice(0, 160) }; });
+    const sb = await A.evaluate(() => {
+        const el = document.getElementById('scoreboard');
+        const teams = [...el.querySelectorAll('section')].map(sec => [...sec.querySelectorAll('tbody tr')].map(tr => ({
+            name: tr.cells[0].innerText.trim(), badge: tr.cells[0].querySelector('.sb-bot')?.innerText ?? null, k: +tr.cells[1].innerText, d: +tr.cells[2].innerText, you: tr.classList.contains('sb-you') })));
+        // kills first, then fewer deaths, then the name (the badge is not part of the name)
+        const plain = r => r.name.replace(/\s*BOT[\s★]*$/, '');
+        const ordered = teams.every(rows => rows.every((r, i) => i === 0 || rows[i - 1].k > r.k || (rows[i - 1].k === r.k && (rows[i - 1].d < r.d || (rows[i - 1].d === r.d && plain(rows[i - 1]).localeCompare(plain(r)) <= 0)))));
+        return { open: !el.hidden, teams: teams.length, rows: el.querySelectorAll('tbody tr').length, you: !!el.querySelector('.sb-you'), text: el.innerText.replace(/\s+/g, ' ').slice(0, 160), list: teams, ordered };
+    });
     await A.keyboard.up('Tab');
     const closed = await until(A, () => document.getElementById('scoreboard')?.hidden === true, undefined, 5000);
-    check('tdmTabScoreboard', sb.open && sb.teams === 2 && sb.rows >= 10 && sb.you && /first to 25/i.test(sb.text) && closed, sb);
+    check('tdmTabScoreboard', sb.open && sb.teams === 2 && sb.rows >= 10 && sb.you && /first to 25/i.test(sb.text) && closed, { ...sb, list: undefined });
+    { // BOT badge + stars on every bot row, none on a player's; Blue (no players) has one ace, two average, two weak; one list per team by score
+        const starCount = r => (r.badge?.match(/★/g) ?? []).length;
+        const bots = sb.list.flat().filter(r => r.badge !== null), humans = sb.list.flat().filter(r => r.badge === null);
+        const blue = (sb.list[1] ?? []).map(starCount).sort().join(''), red = (sb.list[0] ?? []).filter(r => r.badge !== null).map(starCount).sort().join('');
+        check('tdmBotBadges', bots.length === 9 && bots.every(r => /^BOT ★{1,3}$/.test(r.badge) && r.name.includes('BOT')) && humans.length === 1 && humans.every(r => r.you && !/BOT/.test(r.name))
+            && blue === '11223' && red === '1223' && sb.ordered, { blue, red, ordered: sb.ordered, rows: sb.list });
+    }
 
     // Spawns are clear of other aircraft and the terrain: 10 s after the bots appeared none has gone down (opposing bots
     // first meet at the flag about 20 s in; they don't shoot yet, so a head-on pass there can end in a mid-air collision)

@@ -13,7 +13,8 @@
  * fighters stay off (they spawn at random, so they can't be shared yet).
  * Notifications: every gameplay notification is also shown to the others with the player's name (EVENT).
  *
- * Team deathmatch (default mode, tdm): Red against Blue, five a side; the host's bots fill the empty places (bots.js).
+ * Team deathmatch (default mode, tdm): Red against Blue, five a side; the server's bots fill the empty places (bots.js),
+ * each listed with a BOT badge and its tier stars.
  * No damage between teammates; the server keeps the score (kills of the other team), shown in the roster.
  * Every pilot, player or bot, has kills and deaths (K/D, kept by the server) in the roster; each team is sorted by kills.
  *
@@ -52,7 +53,7 @@ if (net.enabled) {
     setRules({ enemies, roamingFighters: false, interceptors: false, ace: false, bosses: false, mission: enemies, respawn: true }); // bosses: on for the host (plot.js)
     if (enemies) startCoop();
     startWorldManifest(); // every mode: the room's terrain for the server (BOT-09), and a warning if our map differs
-    startBots(net.mode); // tdm: team bots on the host; pvp/coop: Ace Hunt on the host (RULES.ace)
+    startBots(net.mode); // tdm: the server's team bots, drawn here; pvp/coop: Ace Hunt on the host (RULES.ace)
     if (MODES[net.mode].teams) { startFlag(); startMatches(); } // tdm: the flag in the middle (the bots' first waypoint); matches to a score limit
     if (enemies) startPlot(); // Freaky mode: the host's quests, bosses and minions for the whole room
     hideMapPicker(); // the room decides the map
@@ -140,6 +141,9 @@ if (net.enabled) {
         if ((chipTimer -= rawDelta) <= 0) { chipTimer = 0.25; renderChip(); }
     });
 
+    // A team bot's tag in the roster: BOT and its tier's stars (★ weak … ★★★ ace), remembered for a bot between lives
+    const botStars = new Map();
+    const botTag = name => `BOT${botStars.get(name) ? ` ${'★'.repeat(botStars.get(name))}` : ''}`;
     /** Status line plus the roster: you first, then everyone else in their colour. */
     function renderChip() {
         chip.dataset.status = net.status;
@@ -167,14 +171,15 @@ if (net.enabled) {
                 add(peer.team, `p${peer.id}`, peer.name, colorKey(peer), last && !last.alive ? ' (down)' : last ? ` · ${last.hp} HP` : '');
             }
             const listed = new Set();
-            for (const b of botRoster()) { // the host's bots
+            for (const b of botRoster()) { // the server's team bots (tdm) or the host's aces
                 const key = b.team === null ? 'ace' : `t${b.team}`, target = b.target != null && b.team === null ? ` → ${nameOf(b.target)}` : '';
                 listed.add(b.name);
-                add(b.team, `b:${b.name}`, b.team === null ? `☠ ${b.name}` : `${b.name} · bot`, key, b.down ? ' (down)' : ` · LV ${b.lvl} · ${b.hp} HP${target}`);
+                if (b.stars) botStars.set(b.name, b.stars);
+                add(b.team, `b:${b.name}`, b.team === null ? `☠ ${b.name}` : `${b.name} ${botTag(b.name)}`, key, b.down ? ' (down)' : ` · LV ${b.lvl} · ${b.hp} HP${target}`);
             }
             if (MODES[net.mode].teams) { // team bots between lives: the server still has their record
                 for (const [key, s] of Object.entries(net.stats ?? {})) {
-                    if (key.startsWith('b:') && !listed.has(key.slice(2)) && (s.team === 0 || s.team === 1)) add(s.team, key, `${key.slice(2)} · bot`, `t${s.team}`, ' (down)');
+                    if (key.startsWith('b:') && !listed.has(key.slice(2)) && (s.team === 0 || s.team === 1)) add(s.team, key, `${key.slice(2)} ${botTag(key.slice(2))}`, `t${s.team}`, ' (down)');
                 }
             }
             pilots.sort((a, b) => b.k - a.k || a.d - b.d); // best first

@@ -1,7 +1,9 @@
 /**
  * Full-screen scoreboard: hold Tab (or tap ⊞ next to pause on a phone). Teams side by side in team deathmatch
  * (the score and the limit on top), one list in the other modes; every pilot and bot with kills, deaths, K/D and how
- * they are doing (HP, level for bots, down), best first. Your own row is marked, with your ping in the header.
+ * they are doing (HP, level for bots, down). Players and bots share one list per team, best first: kills, then fewer
+ * deaths, then the name (D-04); a bot's row carries a small grey BOT badge and its tier stars (★ weak … ★★★ ace).
+ * Your own row is marked, with your ping in the header.
  */
 import { MODES, TEAMS } from '../net/protocol.js';
 import { net } from '../net/net.js';
@@ -14,18 +16,22 @@ board.id = 'scoreboard'; board.hidden = true; board.setAttribute('role', 'dialog
 document.body.appendChild(board);
 let open = false, timer = null;
 const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
+const starsOf = new Map(); // bot name → its tier's stars, remembered for a bot between lives
 
-/** Every pilot and bot the room knows: { key, name, team, k, d, note, you }. */
+/** Every pilot and bot the room knows: { key, name, team, k, d, note, you, bot, stars }. */
 export function scoreboardRows() {
     const kd = key => ({ k: net.stats?.[key]?.k ?? 0, d: net.stats?.[key]?.d ?? 0 });
     const rows = [], seen = new Set();
-    const add = (key, name, team, note, you = false) => { seen.add(key); rows.push({ key, name, team, note, you, ...kd(key) }); };
+    const add = (key, name, team, note, you = false) => { seen.add(key); rows.push({ key, name, team, note, you, bot: key.startsWith('b:'), stars: starsOf.get(key.slice(2)) ?? 0, ...kd(key) }); };
     add(`p${net.id}`, net.name, net.team, state._playerDown ? 'down' : `${Math.max(0, state.planeHP)} HP`, true);
     for (const peer of net.peers.values()) {
         const last = peer.samples[peer.samples.length - 1];
         add(`p${peer.id}`, peer.name, peer.team, last && !last.alive ? 'down' : last ? `${last.hp} HP` : '');
     }
-    for (const b of botRoster()) add(`b:${b.name}`, b.team === null ? `☠ ${b.name}` : b.name, b.team, b.down ? 'down' : `LV ${b.lvl} · ${b.hp} HP`);
+    for (const b of botRoster()) {
+        if (b.stars) starsOf.set(b.name, b.stars);
+        add(`b:${b.name}`, b.team === null ? `☠ ${b.name}` : b.name, b.team, b.down ? 'down' : `LV ${b.lvl} · ${b.hp} HP`);
+    }
     for (const [key, s] of Object.entries(net.stats ?? {})) if (key.startsWith('b:') && !seen.has(key)) add(key, key.slice(2), s.team, 'down'); // bots between lives
     return rows.sort((a, b) => b.k - a.k || a.d - b.d || a.name.localeCompare(b.name));
 }
@@ -33,7 +39,7 @@ export function scoreboardRows() {
 function render() {
     const teams = MODES[net.mode]?.teams, rows = scoreboardRows();
     const table = list => `<table><thead><tr><th>Pilot</th><th>K</th><th>D</th><th>K/D</th><th></th></tr></thead><tbody>${list.map(r =>
-        `<tr class="${r.you ? 'sb-you' : ''}"><td>${esc(r.name)}${r.key.startsWith('b:') ? ' <span class="sb-bot">bot</span>' : ''}</td><td>${r.k}</td><td>${r.d}</td><td>${(r.k / Math.max(1, r.d)).toFixed(1)}</td><td class="sb-note">${esc(r.note)}</td></tr>`).join('')}</tbody></table>`;
+        `<tr class="${r.you ? 'sb-you' : ''}"><td>${esc(r.name)}${r.bot ? ` <span class="sb-bot">BOT${r.stars ? ` ${'★'.repeat(r.stars)}` : ''}</span>` : ''}</td><td>${r.k}</td><td>${r.d}</td><td>${(r.k / Math.max(1, r.d)).toFixed(1)}</td><td class="sb-note">${esc(r.note)}</td></tr>`).join('')}</tbody></table>`;
     const head = `<div class="sb-head">${esc(MODES[net.mode]?.label ?? 'Multiplayer')} · room ${esc(net.room)} · ${net.rtt} ms</div>`;
     board.innerHTML = teams
         ? `${head}<div class="sb-score">${TEAMS.map((t, i) => `<span style="color:${t.css}">${t.name.toUpperCase()} ${net.score?.[i] ?? 0}</span>`).join(' : ')}${net.scoreLimit ? ` <span class="sb-limit">first to ${net.scoreLimit}</span>` : ''}</div>

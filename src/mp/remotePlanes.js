@@ -46,13 +46,17 @@ function buildPlane(slot) {
     return g;
 }
 
-/** Name tag + HP bar above the plane (bots.js reuses it for aces), a little wider than its 12-unit wingspan; it shrinks with distance like the plane. */
-export function buildLabel(name, slot) {
+/**
+ * Name tag + HP bar above the plane (bots.js reuses it for bots and aces), a little wider than its 12-unit wingspan; it
+ * shrinks with distance like the plane. `bot`: a small grey BOT badge after the name, then `stars` (its tier: ★ weak,
+ * ★★ average, ★★★ ace) — a bot is never shown as a player (BOT-05).
+ */
+export function buildLabel(name, slot, { bot = false, stars = 0 } = {}) {
     const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 160;
     const texture = new THREE.CanvasTexture(canvas);
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false, fog: false }));
     sprite.scale.set(14, 4.4, 1); sprite.renderOrder = 2;
-    const label = { sprite, canvas, texture, name, slot, hp: -1 };
+    const label = { sprite, canvas, texture, name, slot, hp: -1, bot: !!bot, stars: Math.max(0, Math.min(3, stars | 0)) };
     drawLabel(label, 100);
     return label;
 }
@@ -64,13 +68,29 @@ export function drawLabel(label, hp, maxHp = 100) {
     ctx.clearRect(0, 0, 512, 160);
     ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, 0, 512, 160);
     ctx.fillStyle = cssColor(label.slot); ctx.fillRect(0, 0, 14, 160);
-    ctx.font = 'bold 64px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff';
-    ctx.fillText(label.name, 263, 52, 470);
+    drawName(ctx, label);
     const x = 34, y = 100, w = 458, h = 40;
     ctx.fillStyle = 'rgba(255,68,68,0.45)'; ctx.fillRect(x, y, w, h);
     ctx.fillStyle = hp > 50 ? '#00ff88' : hp > 25 ? '#ffcc00' : '#ff4444'; ctx.fillRect(x, y, w * hp / 100, h);
     ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 4; ctx.strokeRect(x, y, w, h);
     label.texture.needsUpdate = true;
+}
+
+/** The name line: centred; a bot's name is followed by its grey BOT badge and gold tier stars (clear, not shouting). */
+function drawName(ctx, label) {
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 64px monospace'; ctx.fillStyle = '#fff';
+    if (!label.bot) { ctx.textAlign = 'center'; ctx.fillText(label.name, 263, 52, 470); return; }
+    const stars = '★'.repeat(label.stars);
+    ctx.font = 'bold 28px sans-serif'; const badgeW = ctx.measureText('BOT').width + 16;
+    ctx.font = '34px sans-serif'; const starsW = stars ? ctx.measureText(stars).width + 10 : 0;
+    ctx.font = 'bold 64px monospace';
+    const extra = 14 + badgeW + starsW, nameW = Math.min(ctx.measureText(label.name).width, 470 - extra);
+    let x = 263 - (nameW + extra) / 2;
+    ctx.textAlign = 'left'; ctx.fillText(label.name, x, 52, nameW); x += nameW + 14;
+    ctx.fillStyle = 'rgba(150,150,150,0.35)'; ctx.fillRect(x, 34, badgeW, 36);
+    ctx.font = 'bold 28px sans-serif'; ctx.fillStyle = '#bdbdbd'; ctx.fillText('BOT', x + 8, 53); x += badgeW + 10;
+    if (stars) { ctx.font = '34px sans-serif'; ctx.fillStyle = '#e6c25a'; ctx.fillText(stars, x, 53); }
 }
 
 const views = new Map(); // peer id → { group, label, alive, name, slot, unit }
