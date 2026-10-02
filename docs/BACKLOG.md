@@ -22,10 +22,10 @@ Small, checkable tasks that take the game from "it works" to "it feels finished"
 
 ## P1: correctness and feel
 
-- [ ] **P1.2 Boss time-to-kill.**
-  - Write a probe that, for each of the ten bosses, fights it with guns plus missiles from a fixed stand-off, as an average player of level 1 and of level 5, and records the seconds to kill and the HP lost.
-  - Tune `hp` and attack damage in `BOSS_TYPES` / `RAYS` toward 60–120 s to kill and 30–70 % HP lost on Normal.
-  - *Done when:* the table of results is in the notes, and every boss is inside the band or its outlier is explained.
+- [ ] **P1.2b Second boss tuning pass, after H2.**
+  - The dragon, sea serpent, kraken and golem still cost the bench player more than the 30–70 % band.
+  - After Marcin has played them (H2), tune their projectile pressure (fireballs, tentacles, lava) or their HP.
+  - Re-run `tests/boss-balance.mjs`. The bench player never dodges ordinary projectiles, so it overstates HP lost; use it for comparisons, not absolutes.
 - [ ] **P1.3 Ordnance balance on bosses.**
   - With P1.2's probe, measure what one bomb, one napalm drop and one missile salvo take off each boss.
   - Napalm should be worth carrying but not trivialise a boss (one drop ≤ 15 % of boss HP at the same level).
@@ -123,6 +123,12 @@ Small, checkable tasks that take the game from "it works" to "it feels finished"
 
 *(Runs add things here that need a human eye, ear or decision: screenshots to look at, sounds to hear, balance choices.)*
 
+- **Boss balance (P1.2):** play each boss once on Normal (H2). The bench says the **dragon**, **sea serpent** and **kraken** are the hardest, and every boss takes about 45–75 s, the serpent about 115 s.
+  - Are the escapable beams and the gentler breath right?
+  - Which bosses feel unfair or dull?
+
+  Your notes drive P1.2b.
+
 ## Found along the way
 
 *(Runs add bugs and ideas they notice but don't fix in the same run; a later run promotes them into P1–P3.)*
@@ -130,6 +136,33 @@ Small, checkable tasks that take the game from "it works" to "it feels finished"
 ## Done
 
 *(Ticked items move here with their one-line result and commit.)*
+
+- [x] **P1.2 Boss time-to-kill.**
+  - Write a probe that, for each of the ten bosses, fights it with guns plus missiles from a fixed stand-off, as an average player of level 1 and of level 5, and records the seconds to kill and the HP lost.
+  - Tune `hp` and attack damage in `BOSS_TYPES` / `RAYS` toward 60–120 s to kill and 30–70 % HP lost on Normal.
+  - *Done when:* the table of results is in the notes, and every boss is inside the band or its outlier is explained.
+  - **Result:** `tests/boss-balance.mjs` added (an "average player" bench). Rays made escapable; projectile, tentacle and HP tuning.
+  - **Time to kill, level 1, Normal (3 fights each):**
+
+    | Boss | s | Boss | s |
+    |---|---|---|---|
+    | kaiju | 63 | zombot | 62 |
+    | kraken | 73 | dragon | 72 |
+    | golem | 56 | serpent | 114 |
+    | robot | 58 | phoenix | 62 |
+    | alien | 45 | hydra | 62 |
+
+  - **HP lost in band:** kaiju, robot, alien, zombot, phoenix, hydra (9–82 %).
+  - **HP lost still above band:** dragon 171 %, serpent 168 %, kraken 118 %, golem 93 % (follow-up P1.2b).
+  - **Design fixes:**
+    - Beams and fire breath swept at 0.25 rad/s, faster than a plane can cross them. They now sweep at 0.09 rad/s, and flying bosses hover while one fires.
+    - Tentacles hit up to 3 times per strike. Now one hit per strike (12 damage), 2 strikes per attack, with a longer warning.
+  - **Tuning:**
+    - beam 7 → 4 per tick; breath 5 → 3 every 10 frames
+    - dragon: fireballs 2 salvos of 5 damage; 2–4 wyrmlings
+    - golem: lava 11 damage, 3–5 bombs
+    - more HP for the quick bosses (+20–30 %); serpent 1400 → 1100
+
 
 - [x] **P1.1 Performance budget.**
   - Profile with `npm run bench` (`tests/perf-bench.mjs`) and `?perf`, at 1440×900 and at a phone size (390×844, device scale 3).

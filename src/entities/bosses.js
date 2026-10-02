@@ -46,7 +46,7 @@ export const BOSS = Object.freeze({
     attackEvery: 170, enragedFactor: 0.62,
     // Turning (rad per frame): a boss only attacks along where its mouth points, so it has to turn to you first.
     // Slower while an attack charges, slowest while the beam fires: the beam sweeps, and flying across it escapes.
-    turn: 0.018, turnAttack: 0.011, turnBeam: 0.0042, enragedTurn: 1.35,
+    turn: 0.018, turnAttack: 0.011, turnBeam: 0.0015, enragedTurn: 1.35, // turnBeam 0.09 rad/s: crossing at cruise speed outruns it within ~400 m
     faceCone: 0.35,                  // starts an attack only when facing the pilot within this (rad)
     shotCone: 0.3,                   // shots leave the mouth at most this far off its aim (rad)
     range: 1500,                     // attacks only within this distance of the player
@@ -54,17 +54,17 @@ export const BOSS = Object.freeze({
 });
 
 export const BOSS_TYPES = Object.freeze({
-    kaiju: { name: 'GORGAZON', title: 'Kaiju of the Deep', verb: 'rises from the sea', where: 'sea', build: buildKaiju, hp: 1500, xp: 900, radius: 42, color: '#59c8ff', shot: 0x8fe4ff, attacks: ['beam', 'volley'], speed: 0.16 },
-    kraken: { name: 'KRAKOTH', title: 'Terror of the Tides', verb: 'surfaces from the deep', where: 'sea', build: buildKraken, hp: 1300, xp: 850, radius: 40, color: '#ff5c9a', shot: 0xff7ab8, attacks: ['tentacles', 'volley', 'minions'], speed: 0.1, minion: 'squid' },
-    golem: { name: 'MAGMAROK', title: 'Heart of the Volcano', verb: 'erupts from the volcano', where: 'peak', build: buildGolem, hp: 1600, xp: 950, radius: 44, color: '#ff7a1a', shot: 0xff5a10, attacks: ['lava', 'volley'], speed: 0 },
-    robot: { name: 'TITAN-9', title: 'Rampaging Mech', verb: 'awakens in a village', where: 'village', build: buildRobot, hp: 1400, xp: 900, radius: 46, color: '#ff4848', shot: 0xff4a3a, attacks: ['missiles', 'beam'], speed: 0.12 },
+    kaiju: { name: 'GORGAZON', title: 'Kaiju of the Deep', verb: 'rises from the sea', where: 'sea', build: buildKaiju, hp: 1750, xp: 900, radius: 42, color: '#59c8ff', shot: 0x8fe4ff, attacks: ['beam', 'volley'], speed: 0.16 },
+    kraken: { name: 'KRAKOTH', title: 'Terror of the Tides', verb: 'surfaces from the deep', where: 'sea', build: buildKraken, hp: 1550, xp: 850, radius: 40, color: '#ff5c9a', shot: 0xff7ab8, attacks: ['tentacles', 'volley', 'minions'], speed: 0.1, minion: 'squid' },
+    golem: { name: 'MAGMAROK', title: 'Heart of the Volcano', verb: 'erupts from the volcano', where: 'peak', build: buildGolem, hp: 1850, xp: 950, radius: 44, color: '#ff7a1a', shot: 0xff5a10, attacks: ['lava', 'volley'], speed: 0 },
+    robot: { name: 'TITAN-9', title: 'Rampaging Mech', verb: 'awakens in a village', where: 'village', build: buildRobot, hp: 1850, xp: 900, radius: 46, color: '#ff4848', shot: 0xff4a3a, attacks: ['missiles', 'beam'], speed: 0.12 },
     alien: { name: 'SPECIMEN 47', title: 'Escaped from a military facility', verb: 'breaks out of the base', where: 'base', build: buildAlien, hp: 1100, xp: 850, radius: 36, color: '#66ff55', shot: 0x66ff55, attacks: ['acid', 'volley', 'minions'], speed: 0.28, minion: 'hugger' },
-    zombot: { name: 'STAHLMOND ZOMBOT', title: 'Iron robo-zombie from the dark side of the Moon', verb: 'descends from the Moon', where: 'sky', build: buildZombot, hp: 1200, xp: 950, radius: 36, color: '#ff3a3a', shot: 0xff3a3a, attacks: ['plasma', 'beam'], speed: 0.6, flies: true, orbit: 280 },
+    zombot: { name: 'STAHLMOND ZOMBOT', title: 'Iron robo-zombie from the dark side of the Moon', verb: 'descends from the Moon', where: 'sky', build: buildZombot, hp: 1550, xp: 950, radius: 36, color: '#ff3a3a', shot: 0xff3a3a, attacks: ['plasma', 'beam'], speed: 0.6, flies: true, orbit: 280 },
     // Mythical creatures (entities/mythModels.js). flies: circles the pilot at `orbit`; from: 'below' climbs out of
     // its spot (the dragon from its mountain) instead of descending; rebirth: rises again once at that share of HP
-    dragon: { name: 'VYRMATHRAX', title: 'The Ember Wyrm', verb: 'wakes in its mountain lair', where: 'peak', build: buildDragon, hp: 1500, xp: 1000, radius: 40, color: '#ff6a2a', shot: 0xff7a1a, attacks: ['breath', 'fireballs', 'minions'], speed: 0.9, flies: true, orbit: 300, from: 'below', minion: 'wyrmling' },
-    serpent: { name: 'LEVIATHAN', title: 'Serpent of the Abyss', verb: 'coils up from the abyss', where: 'sea', build: buildSerpent, hp: 1400, xp: 900, radius: 38, color: '#3ff0d8', shot: 0x7af7ff, attacks: ['beam', 'tentacles', 'volley'], speed: 0.22 },
-    phoenix: { name: 'PYRRHAX', title: 'The Undying Phoenix', verb: 'blazes down from the sun', where: 'sky', build: buildPhoenix, hp: 1000, xp: 1000, radius: 34, color: '#ffb020', shot: 0xffa21a, attacks: ['nova', 'fireballs', 'breath'], speed: 1.0, flies: true, orbit: 240, rebirth: 0.5 },
+    dragon: { name: 'VYRMATHRAX', title: 'The Ember Wyrm', verb: 'wakes in its mountain lair', where: 'peak', build: buildDragon, hp: 1650, xp: 1000, radius: 40, color: '#ff6a2a', shot: 0xff7a1a, attacks: ['breath', 'fireballs', 'minions'], speed: 0.9, flies: true, orbit: 300, from: 'below', minion: 'wyrmling' },
+    serpent: { name: 'LEVIATHAN', title: 'Serpent of the Abyss', verb: 'coils up from the abyss', where: 'sea', build: buildSerpent, hp: 1100, xp: 900, radius: 38, color: '#3ff0d8', shot: 0x7af7ff, attacks: ['beam', 'tentacles', 'volley'], speed: 0.22 },
+    phoenix: { name: 'PYRRHAX', title: 'The Undying Phoenix', verb: 'blazes down from the sun', where: 'sky', build: buildPhoenix, hp: 1350, xp: 1000, radius: 34, color: '#ffb020', shot: 0xffa21a, attacks: ['nova', 'fireballs', 'breath'], speed: 1.0, flies: true, orbit: 240, rebirth: 0.5 },
     hydra: { name: 'THE HYDRA', title: 'Three Heads of the Marsh', verb: 'rises from the marsh by a village', where: 'village', build: buildHydra, hp: 1700, xp: 1000, radius: 44, color: '#9cff3a', shot: 0x9cff3a, attacks: ['acid', 'plasma', 'volley'], speed: 0.1 },
 });
 
@@ -305,7 +305,9 @@ function move(au, dt) {
     const b = au.boss, g = au.group, p = g.position, def = b.def;
     const dist = Math.hypot(T.position.x - p.x, T.position.z - p.z);
     b.walking = false;
-    if (def.flies) { // circles the player at a distance, bobbing
+    if (def.flies && b.beam?.mesh.visible) { // hovers while its beam or breath fires: the sweep is escapable
+        p.y += Math.sin(b.t * 1.3) * 0.05 * dt;
+    } else if (def.flies) { // circles the player at a distance, bobbing
         const a = Math.atan2(p.z - T.position.z, p.x - T.position.x) + 0.004 * dt, R = def.orbit ?? 280;
         const tx = T.position.x + Math.cos(a) * R, tz = T.position.z + Math.sin(a) * R;
         _v.set(tx - p.x, 0, tz - p.z);
@@ -370,8 +372,8 @@ function aimAt(b, from, to, out) {
 }
 /** Rays from the mouth: the beam (long, thin) and the breath (short, a widening cone of fire). Frames, world units. */
 const RAYS = Object.freeze({
-    beam: { len: 1300, r: 5, charge: 85, fire: [100, 130], every: 12, dmg: 7, cone: false },
-    breath: { len: 430, r: 12, charge: 50, fire: [90, 120], every: 8, dmg: 5, cone: true },
+    beam: { len: 1300, r: 5, charge: 85, fire: [100, 130], every: 12, dmg: 4, cone: false },  // tuned with tests/boss-balance.mjs
+    breath: { len: 430, r: 12, charge: 50, fire: [90, 120], every: 10, dmg: 3, cone: true },
 });
 /** A ray attack: a warning line while it charges, then it fires along where the head points — the boss turns slowly
  *  while it fires (BOSS.turnBeam), so it sweeps after the pilot and flying across it escapes. */
@@ -441,11 +443,11 @@ const ATTACKS = {
     lava(au, b, dt) {
         b.charge = Math.min(1, b.attackT / 50);
         if (!crossed(b, dt, 50)) return b.attackT > 70;
-        const from = emitterPos(b, new THREE.Vector3()).add(_w.set(0, 10, 0)), n = b.enraged ? 6 : 4, T = 110, G = 0.02;
+        const from = emitterPos(b, new THREE.Vector3()).add(_w.set(0, 10, 0)), n = b.enraged ? 5 : 3, T = 110, G = 0.02;
         for (let i = 0; i < n; i++) {
             const to = predict(T, new THREE.Vector3()).add(_w.set((Math.random() - 0.5) * 70, 0, (Math.random() - 0.5) * 70));
             const v = to.sub(from).divideScalar(T); v.y += 0.5 * G * T;
-            fire(from, v, { dmg: 14, r: 4.5, color: b.def.shot, gravity: G, aoe: 26, look: 'lava' });
+            fire(from, v, { dmg: 11, r: 4.5, color: b.def.shot, gravity: G, aoe: 26, look: 'lava' });
         }
         return false;
     },
@@ -464,10 +466,10 @@ const ATTACKS = {
     // Fireballs in three salvos at where the pilot is going; they burst where they land
     fireballs(au, b, dt) {
         b.charge = Math.min(1, b.attackT / 35);
-        for (const at of [35, 55, 75]) if (crossed(b, dt, at)) {
+        for (const at of [35, 65]) if (crossed(b, dt, at)) {
             const from = emitterPos(b, new THREE.Vector3()), n = b.enraged ? 3 : 2;
             const to = predict(from.distanceTo(T.position) / 1.6, new THREE.Vector3());
-            for (let i = 0; i < n; i++) { aimAt(b, from, to, _v).applyAxisAngle(_up, (i - (n - 1) / 2) * 0.06).multiplyScalar(1.6); fire(from, _v, { dmg: 10, r: 4, color: b.def.shot, aoe: 20, look: 'lava' }); }
+            for (let i = 0; i < n; i++) { aimAt(b, from, to, _v).applyAxisAngle(_up, (i - (n - 1) / 2) * 0.06).multiplyScalar(1.6); fire(from, _v, { dmg: 5, r: 4, color: b.def.shot, aoe: 16, look: 'lava' }); }
         }
         return b.attackT > 90;
     },
@@ -488,13 +490,13 @@ const ATTACKS = {
     // A brood of minions that latch on and bite (entities/minions.js)
     minions(au, b, dt) {
         b.charge = Math.min(1, b.attackT / 50);
-        if (crossed(b, dt, 50)) spawnMinions(b.def.minion, emitterPos(b, new THREE.Vector3()), b.enraged ? 5 : 3);
+        if (crossed(b, dt, 50)) spawnMinions(b.def.minion, emitterPos(b, new THREE.Vector3()), (b.enraged ? 4 : 2) + (b.def.minion === 'wyrmling' ? 0 : 1)); // the dragon's brood is smaller: it also breathes fire
         return b.attackT > 70;
     },
     // Tentacles burst from the water under the player, after a warning ring
     tentacles(au, b, dt) {
         b.charge = 1;
-        for (const at of [0.5, 40, 80]) if (crossed(b, dt, at)) {
+        for (const at of [0.5, 60]) if (crossed(b, dt, at)) {
             const spot = predict(70, new THREE.Vector3());
             if (heightAt(spot.x, spot.z) < waterLevel) { effects.push(tentacleStrike(spot, b.def.shot)); fxOut?.push(['tentacle', +spot.x.toFixed(1), +spot.z.toFixed(1), b.def.shot]); }
         }
@@ -559,6 +561,7 @@ function updateShots(dt) {
 }
 
 /** A warning ring on the water, then a tentacle shoots up there and sinks back. */
+const TENTACLE = Object.freeze({ warn: 80, dmg: 12 }); // frames of warning ring, damage of one strike (tuned with tests/boss-balance.mjs)
 function tentacleStrike(spot, color, visual = false) {
     const group = new THREE.Group();
     group.position.set(spot.x, waterLevel + 0.3, spot.z);
@@ -570,21 +573,22 @@ function tentacleStrike(spot, color, visual = false) {
     arm.scale.y = 0.01; arm.visible = false;
     scene.add(group);
     let t = 0;
+    const struck = new Set(), W = TENTACLE.warn; // each pilot is struck once per tentacle
     return {
         mesh: group,
         update(dt) {
             t += dt;
-            ring.material.opacity = t < 70 ? 0.35 + 0.35 * Math.abs(Math.sin(t * 0.25)) : 0;
-            if (t >= 70) {
+            ring.material.opacity = t < W ? 0.35 + 0.35 * Math.abs(Math.sin(t * 0.25)) : 0;
+            if (t >= W) {
                 arm.visible = true;
-                arm.scale.y = t < 82 ? (t - 70) / 12 : t < 130 ? 1 : Math.max(0.01, 1 - (t - 130) / 30);
+                arm.scale.y = t < W + 12 ? (t - W) / 12 : t < W + 60 ? 1 : Math.max(0.01, 1 - (t - W - 60) / 30);
                 arm.rotation.y = t * 0.05;
-                if (!visual && t < 95 && Math.floor(t / 10) !== Math.floor((t - dt) / 10)) for (const p of pilots()) {
-                    if (Math.hypot(p.position.x - spot.x, p.position.z - spot.z) < 28 && p.position.y < waterLevel + 110 * arm.scale.y) hitPilot(p, dmg(18), group.position);
+                if (!visual && t < W + 25) for (const p of pilots()) {
+                    if (!struck.has(p.id) && Math.hypot(p.position.x - spot.x, p.position.z - spot.z) < 28 && p.position.y < waterLevel + 110 * arm.scale.y) { struck.add(p.id); hitPilot(p, dmg(TENTACLE.dmg), group.position); }
                 }
-                if (t >= 70 && t - dt < 70) createExplosion(group.position, 1.6);
+                if (t >= W && t - dt < W) createExplosion(group.position, 1.6);
             }
-            return t < 160;
+            return t < W + 90;
         },
     };
 }
