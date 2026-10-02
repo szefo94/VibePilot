@@ -124,6 +124,9 @@ Small, checkable tasks that take the game from "it works" to "it feels finished"
 
 *(Runs add bugs and ideas they notice but don't fix in the same run; a later run promotes them into P1–P3.)*
 
+- **P1.4 follow-up:** the multiplayer room picker and roster chip were not audited at phone size: needs a server, so do it on `multiplayer`.
+  - Also, the radio briefing CSS bug fixed in P1.4 is live on GitHub Pages until the next push.
+
 ## Done
 
 *(Ticked items move here with their one-line result and commit.)*
