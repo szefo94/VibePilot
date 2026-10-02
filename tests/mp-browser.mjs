@@ -153,6 +153,7 @@ try {
     // --- Room picker: the bare address lists a room per mode with players and bots; joining one goes there ----
     const P = await (await browser.newContext({ viewport: { width: 1100, height: 700 } })).newPage();
     P.on('pageerror', e => errors.push(`P: ${e.message}`));
+    P.setDefaultTimeout(120000); // every wait and click on this page, not just the ones given a timeout (slow under load)
     await P.goto(`http://127.0.0.1:${PORT}/`, { timeout: 120000 });
     await P.waitForSelector('#mp-rooms .mp-room', { timeout: 120000 });
     const rows = await P.$$eval('#mp-rooms .mp-room', els => els.map(e => e.innerText.replace(/\s+/g, ' ')));
