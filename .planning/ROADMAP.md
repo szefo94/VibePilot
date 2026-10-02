@@ -22,6 +22,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 ## Phase Details
 
 ### Phase 1: Server-Run Bots in TDM
+
 **Goal**: In a TDM room, the server flies and fights the bots that fill each team, using the same ace brain as single-player. The match keeps going when the host leaves.
 **Mode:** mvp
 **Depends on**: Nothing (first phase)
@@ -32,11 +33,38 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. Single-player Ace Hunt plays as before: the same-seed regression check and all existing suites pass. A plain Node test steps an ace from `src/sim/` through a dogfight with no DOM shims, and ESLint fails on any browser-only import in `src/sim/`.
   4. A parity test shows that server bots, stepped at 60 Hz fixed sub-steps, behave like the browser ace. No more than the set number of bots chase one human at a time. A room with no humans stops simulating until someone joins.
   5. The server holds the room's terrain from the World Manifest and reports any client whose terrain hash doesn't match. On the dev PC, the browser suites run on Node 24 without the playwright-core workaround.
-**Plans**: TBD
+
+**Plans**: 9 plans
+
+Plans:
+**Wave 1**
+- [ ] 01-01-PLAN.md — [master] Node 24 on the dev PC (owner checkpoint) + golden single-player ace trace before the extraction
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 01-02-PLAN.md — [master] src/sim height field, RNG and combat rules + ESLint boundary + headless Node test
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 01-03-PLAN.md — [master → multiplayer] ace brain and missile in src/sim, rival.js as SP adapter (golden exact), merge master into multiplayer
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 01-04-PLAN.md — [mp] protocol v12 contract + World Manifest upload, hash check and mismatch report
+- [ ] 01-05-PLAN.md — [mp] headless RoomSim + BotDirector: tiers, names, respawn, chaser cap, 60 Hz parity, pause, BOT_HIT validation
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 01-06-PLAN.md — [mp] TDM rooms switch to server bots; host-leave and empty-room lifecycle; BOT badge + stars
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 01-07-PLAN.md — [mp] server-simulated bot bullets/missiles/flares, real tracers, kill credit from last-hit record
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [ ] 01-08-PLAN.md — [mp] server-owned base-unit HP, bots farm again, two-branch phase gate
+- [ ] 01-09-PLAN.md — [mp] multiplayer docs for server-run TDM bots, protocol v12 and Node 24 (same wave as 01-08)
+
 **Branch**: The `src/sim/` extraction, the thin `rival.js` adapter and the Node 24 test setup land on `master` first (worktree `C:\Programowanie\VibePilot-master`) and are then merged into `multiplayer`. Server bots, protocol v12 and the World Manifest are `multiplayer`-only.
 **Research flag**: Untangling the `rival.js` singletons and imports without changing single-player behaviour; lag-compensated hit checks; tick parity.
 
 ### Phase 2: Live on the Pi
+
 **Goal**: Anyone who opens the GitHub Pages site with `?mp` plays server-bot TDM on the owner's Raspberry Pi over a trusted `wss://` connection. The Pi's limits on rooms, players and bots come from measurements, not guesses.
 **Mode:** mvp
 **Depends on**: Phase 1
@@ -46,6 +74,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   2. The Pi server (systemd, Node 24) restarts by itself after it is killed and after a reboot. One IP address can't open more than the allowed number of connections.
   3. A swarm run from another machine drives many rooms of real WebSocket clients against the Pi for at least 15 minutes. During the run, bench mode reports event-loop utilisation, p99 tick time, CPU, memory, outgoing bandwidth per room, Pi temperature and throttling.
   4. The maximum rooms, players and bots the Pi holds are written down, and the server's bot and room caps are set from those numbers. A table estimates 2, 4, 8 and 16 GB VPS tiers as the minimum of the CPU, RAM and bandwidth limits. It is calibrated by a micro-benchmark run on the PC, the Pi and a rented VPS.
+
 **Plans**: TBD
 **First step**: Record the Pi's RAM and Node version, the real upload bandwidth, and whether the line is behind CGNAT. Behind CGNAT, DuckDNS + Caddy can't be reached from outside. In that case, switch to a tunnel (Cloudflare Tunnel or Tailscale Funnel) and revise HOST-02 before continuing.
 **Branch**: The Pi setup and server work happen on `multiplayer`. HOST-04 needs an explicit step that merges the multiplayer client code into `master` so Pages can serve it behind `?mp`. This **reverses the current one-way master → multiplayer merge**. Before merging, agree on the branch rule for later phases. For example, `master` becomes the trunk for all client code, and `multiplayer` either keeps server-only work or is retired. Then confirm that single-player without `?mp` is unchanged. Commit locally only: pushing `master` updates the live game, so the owner reviews and pushes.
@@ -53,6 +82,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 **Research flag**: Depends on the actual connection type (static/dynamic/CGNAT) and upload speed.
 
 ### Phase 3: Pilot Career and Match Loop
+
 **Goal**: Every flight, from a single-player sortie to a multiplayer match, adds to one saved pilot career. TDM matches run back-to-back by themselves, with a results screen worth reading.
 **Mode:** mvp
 **Depends on**: Phase 2 (multiplayer is served from Pages, so match XP lands in the same save as single-player)
@@ -63,11 +93,13 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. The results screen lists itemised XP for each player (the losing side earns some too) and the medals each player earned. Afterwards, that XP shows in the pilot's rank and on the lifetime stats screen.
   4. Ranking up unlocks paints, decals and titles. In a multiplayer match, other players see the cosmetic each pilot picked.
   5. The ace that has shot the player down most often returns by name as a nemesis and is called out when it appears.
+
 **Plans**: TBD
 **UI hint**: yes
 **Branch**: The profile store, rank, cosmetics and nemesis are shared code on `master`. The server match state machine and medals follow the branch rule agreed in Phase 2.
 
 ### Phase 4: Capture the Flag, Co-op Waves and Rotation
+
 **Goal**: Players can play capture the flag and co-op wave runs against server bots, even a lone player with bots on both sides. A rotation room keeps cycling TDM → CTF → co-op.
 **Mode:** mvp
 **Depends on**: Phase 3
@@ -77,12 +109,14 @@ Decimal phases appear between their surrounding integers in numeric order.
   2. Shooting down a carrier drops the flag. It falls, another pilot can catch it mid-air, and it returns home after 30 s untouched. Bots go for the enemy flag, guard home and chase enemy carriers, so one human with bots on both teams gets a full match.
   3. A co-op run is 5–8 waves of server bots with a short breather between waves, and it gets harder with more players. Respawns come from a shared team pool, and the run is lost when the pool is empty. The run finishes with a Freaky boss wave and ends with a grade.
   4. A rotation room cycles TDM → CTF → co-op. Players keep their slot, team and stats across each switch.
+
 **Plans**: TBD
 **UI hint**: yes
 **Research flag**: How bots play the CTF objectives.
 **Notes**: The Freaky boss in the last co-op wave stays host-run (a documented limit; server-run bosses are out of scope this milestone).
 
 ### Phase 5: Single-Player Campaign
+
 **Goal**: A solo player can follow a three-chapter campaign of story missions from the first sortie to the last. Progress is saved, and every boss is a fair fight.
 **Mode:** mvp
 **Depends on**: Phase 3 (campaign progress and XP are stored in the profile save). Independent of Phase 4, so the two can run side by side.
@@ -92,11 +126,13 @@ Decimal phases appear between their surrounding integers in numeric order.
   2. Each mission ends with a 1–3 star grade and can be retried. It has a mid-mission checkpoint to resume from, and after repeated failures it offers "Retry on Easy?".
   3. Against every boss, the bench player loses 30–70 % of their HP.
   4. Boss heads have tapered snouts, brow ridges and nostrils, and stay within the triangle budget.
+
 **Plans**: TBD
 **UI hint**: yes
 **Branch**: `master` only.
 
 ### Phase 6: Controls and First-Run Polish
+
 **Goal**: On a phone or a PC, the game feels right from the first minute. Controls suit the device in one tap, keys can be rebound, settings just work, and the first flight starts fast.
 **Mode:** mvp
 **Depends on**: Phase 2 (HTTPS host for testing tilt and the iOS permission on real phones), Phase 3 (presets and key bindings are stored in the profile save). Touches only `master`, so it can run alongside Phases 4–5.
@@ -107,6 +143,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. On a PC, the player can rebind keyboard keys. Conflicts are flagged, bindings survive a reload, and a reset restores the defaults.
   4. With reduced motion on, drifting and swirling effects stop, and speed FOV, vignettes and boss alerts are checked against it. Time to first frame and to playable is measured and shorter than before. A one-time, dismissible first-flight hint shows the controls for the input in use.
   5. Every setting applies immediately, persists and has a sensible default. The settings dialog fits on a phone screen.
+
 **Plans**: TBD
 **UI hint**: yes
 **Branch**: `master` only.
@@ -120,7 +157,7 @@ Phases run in numeric order: 1 → 2 → 3 → 4 → 5 → 6. Phases 5 and 6 tou
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Server-Run Bots in TDM | 0/TBD | Not started | - |
+| 1. Server-Run Bots in TDM | 0/9 | Planned | - |
 | 2. Live on the Pi | 0/TBD | Not started | - |
 | 3. Pilot Career and Match Loop | 0/TBD | Not started | - |
 | 4. Capture the Flag, Co-op Waves and Rotation | 0/TBD | Not started | - |

@@ -35,6 +35,12 @@
 - Protocol v12 message shapes, server tick structure (60 Hz fixed sub-steps inside the 20 Hz broadcast), World Manifest transport.
 - How the server simulation stays DOM-free while single-player keeps identical behaviour.
 
+### Follow-up decisions (added to CONTEXT.md after this research; they answer the Open Questions below)
+- **D-13:** Only TDM bots move to the server in Phase 1; PvP and Co-op Ace Hunt aces stay host-run until Phase 4 (Open Q1).
+- **D-14:** Server bots keep single-player missile awareness via server copies of player missiles (Open Q2).
+- **D-15:** Players see the real server bullets; the server sends each bot burst (Open Q3 — overrides the cosmetic-tracer recommendation).
+- **D-16:** A shot-down bot keeps its level when it respawns (Open Q4 — overrides the reset recommendation).
+
 ### Deferred Ideas (OUT OF SCOPE)
 - Room-level bot difficulty option (Easy/Normal/Hard shifting all bots) — declined for now; revisit after playtests.
 </user_constraints>
@@ -126,7 +132,7 @@ The `rival.js` brain is already close to pure. Every flight and AI function (`st
 | HTTP POST `/world` | Chunked WS messages under the 8 KB cap | WS needs reassembly, eats the 60 msg/s budget, and can't stream; raising `maxPayload` widens DoS for every message type |
 | Sync adapter callbacks | Deferred intent queue (`out.push({k:'gun'…})`) as in ARCHITECTURE.md Pattern 1 | Intents reorder side effects relative to later brain `Math.random` draws (e.g. `popFlares` → `createExplosion` happens mid-brain), so SP traces stop being bit-exact and SIM-03 can only be checked statistically |
 | `Object3D` body on server | Plain `{pos, quat}` state object (PITFALLS #2) | A plain object re-implements `rotateX/Y/Z` and `localToWorld`, which risks float differences and breaks BOT-04 parity. Object3D is cheap at ≤10 bots/room |
-| FNV-1a hash in `src/sim/hash.js` | `crypto.subtle.digest('SHA-256')` | `crypto.subtle` exists only in secure contexts; LAN testing over `http://192.168.x.x:8787` is not one. The hash checks consistency, not adversarial integrity |
+| FNV-1a hash (planned as `src/net/hash.js`, multiplayer-only) | `crypto.subtle.digest('SHA-256')` | `crypto.subtle` exists only in secure contexts; LAN testing over `http://192.168.x.x:8787` is not one. The hash checks consistency, not adversarial integrity |
 
 **Installation:** none (no new npm packages). Node 24 is installed by the owner (see Environment Availability).
 
@@ -193,7 +199,7 @@ src/sim/                     # NEW on master — pure; may import only ./*.js, .
 ├── rng.js                   # mulberry32(seed) factory (same algorithm as debug/seed-random.js)
 ├── heightField.js           # TERRAIN constants used by sampling, sample(), heightAt(fields, x, z)
 ├── combatRules.js           # canDamageUnit(), aimEnemyBullet() (pure part of spawnEnemyBullet), hit radii
-├── hash.js                  # fnv1a32 over strings / typed arrays
+├── (hash.js)                # PLANNED AS src/net/hash.js instead (multiplayer-only, pure) — only the manifest uses it; see Plan 01-04
 ├── ace.js                   # createAce, stepAce, rewardAce, clampAmmo, skillOf (+ farm/bomb logic)
 └── aceMissile.js            # createAceMissile, stepAceMissile
 src/entities/rival.js        # master: SP adapter — same public exports as today
@@ -201,7 +207,7 @@ src/world/terrain.js         # master: heightAt delegates to sim/heightField.js;
 src/combat/enemyBullets.js   # master: uses aimEnemyBullet() (same draw order)
 src/combat/damage.js         # master: canDamageGround delegates to canDamageUnit
 src/mp/worldManifest.js      # multiplayer: build, quantise, hash, upload
-src/mp/bots.js               # multiplayer: TDM view/proxy only (pvp/coop host aces — see Open Question 1)
+src/mp/bots.js               # multiplayer: TDM view/proxy only (pvp/coop host aces stay — D-13)
 server/world.mjs             # multiplayer: manifest validation/store, heightAt, unit table, hash
 server/sim/roomSim.mjs       # multiplayer: fixed-step bots, bullets, missiles, unit HP
 server/sim/botDirector.mjs   # multiplayer: team fill, tiers, names, respawn, chaser cap
@@ -310,8 +316,8 @@ The server builds the unit table from the manifest. Pure rule `canDamageUnit(uni
 ### Pattern 10: BotDirector (BOT-01, 05, 06, 07; D-03, D-10, D-12)
 - **Slots per team:** `['hard','medium','medium','easy','easy']`, `TEAM_SIZE = 5` [VERIFIED: protocol.js:75]. Bots = `TEAM_SIZE − humans(team)`; keep the first n, so the weakest leave first and the team's ace stays (discretion recommendation). A leaving bot sends `BOT_DOWN {gone:true}`; its stats key is deleted, as server.mjs:281-283 does today.
 - **Names (D-03):** move `FIRST`/`SECOND` [VERIFIED: src/mp/callsigns.js:7-8, 20 × 20 = 400 combos] into a pure module (callsigns.js imports `storage.js`, so it can't be shared as is). Draw with the room RNG, unique in the room, never equal to a human's name. Keep the name across respawns, because stats keys are `` `b:${name}` `` (server.mjs:290).
-- **Respawn** 3 s (D-12) instead of `BOT_RESPAWN_MS = 8000` [VERIFIED: src/mp/bots.js:47]. Spawn: `teamRespawn(team, room.rng)` (already takes a `random` param, protocol.js:88), then rally to a `flagWaypoint` via room rng. The flag top needs `heightAt(0,0)` from the manifest: move `FLAG` geometry and a `flagWaypoint(rng, groundY)` into `protocol.js` (`flag.js` uses a DOM canvas).
-- **Level:** a respawned bot starts at level 1 today (`spawnAce` default `level = 1`, bots.js:127 passes none) [VERIFIED: src/entities/rival.js:168; src/mp/bots.js:127]. D-11 growth is per life; kill XP as today: `BOT_XP = 100` × victim level for bot kills, `PVP_KILL_XP = 150` for player kills (bots.js:318, 322).
+- **Respawn** 3 s (D-12) instead of `BOT_RESPAWN_MS = 8000` [VERIFIED: src/mp/bots.js:47]. Spawn: `teamRespawn(team, room.rng)` (already takes a `random` param, protocol.js:88), then rally to a `flagWaypoint` via room rng. The flag top needs `heightAt(0,0)` from the manifest: move `FLAG` geometry and a `flagWaypoint(rng, groundY)` into a pure shared module (`flag.js` uses a DOM canvas) — planned as `src/net/teamFlag.js` (Plan 01-05), with the pure callsign words in `src/net/callsigns.js`, so Plan 01-05 does not touch `protocol.js` while Plan 01-04 edits it in parallel.
+- **Level:** today a respawned host bot starts at level 1 (`spawnAce` default `level = 1`, bots.js:127 passes none) [VERIFIED: src/entities/rival.js:168; src/mp/bots.js:127]. **D-16 changes this:** a server bot keeps its level, max HP growth and XP across respawns for the whole match (reset only when a fresh match starts); D-11 growth therefore accumulates over the match. Kill XP as today: `BOT_XP = 100` × victim level for bot kills, `PVP_KILL_XP = 150` for player kills (bots.js:318, 322).
 - **Chaser cap (BOT-06):** `MAX_CHASERS = 2` **[ASSUMED value; discretion]**. The server `world.targets(ace)` drops a human whose current chaser count (other bots with `ai.targetId === human.id`) is ≥ cap, unless this bot already targets them. `acquire` keeps its current target first, so this only limits new acquisitions.
 - **Pause / empty rooms (BOT-07):** sim steps only while humans > 0. Today the room is deleted the moment it empties (`if (!room.players.size) rooms.delete(room.key);` [VERIFIED: server/server.mjs:154]). Recommend `emptyRoomTtlMs` (default about 30 s; a `startMpServer` option so tests can use 0). The paused room keeps its manifest and score for a rejoin. **Note:** the existing `roomsCleanedUp` check (tests/mp-server.mjs:238) expects deletion 150 ms after the last close; pass a 0 TTL there.
 
@@ -328,7 +334,8 @@ The server builds the unit table from the manifest. Pure rule `canDamageUnit(uni
 | `WELCOME` | S→C | + `bots` roster, + `unitHp`, + `world: 'ready' \| 'pending'` |
 | `SNAP` | S→C | + `bots`, + `m` (bot missiles), + `fx` (drops). Encoded once per room (as server.mjs:359) |
 | `BOT_ROSTER` | S→C | new; on change |
-| `BOT` | host→S | not used for TDM (kept for pvp/coop if Open Question 1 keeps host aces) |
+| `BOT` | host→S | not used for TDM; kept for pvp/coop host aces (Open Question 1 RESOLVED → D-13) |
+| `SNAP.sh` | S→C | **added per D-15:** `[[bot, t, x, y, z, vx, vy, vz]]` — every bot bullet (server time, origin, velocity) so clients draw the real server bullets |
 | `BOT_HIT` | C→S | handled by the server; + `p` hit point |
 | `BOT_DOWN` | S→C | originated by the server only |
 | `BOT_FIRE` | S→C | unchanged shape; source is RoomSim |
@@ -396,7 +403,7 @@ The server builds the unit table from the manifest. Pure rule `canDamageUnit(uni
 **How to avoid:** BotDirector checks `room.world.ready`. A test proves no bot appears before the manifest.
 
 ### Pitfall 8: Bots ignore player missiles
-**What goes wrong:** `checkThreats` reacts to the `missiles` registry (rival.js:396). The server has no player missiles, so bots never pop flares or break against them, and on guests flares never decoyed missiles anyway (proxy bots have no `wpn`). **How to avoid:** see Open Question 2.
+**What goes wrong:** `checkThreats` reacts to the `missiles` registry (rival.js:396). The server has no player missiles, so bots never pop flares or break against them, and on guests flares never decoyed missiles anyway (proxy bots have no `wpn`). **How to avoid:** Open Question 2 RESOLVED → D-14 (player-missile ghosts on the server feed `world.incoming(ace)`; Plan 01-07 Task 3).
 
 ### Pitfall 9: Unit HP drift between shooter and server
 **What goes wrong:** A rejected or clamped `UNIT_HIT` leaves the shooter's local HP lower than the server's. **How to avoid:** the relay carries `hp` and goes to everyone including the shooter; `coop.js` sets local HP to the server value.
@@ -526,23 +533,28 @@ function stepRoom(room, now) {
 | A9 | Per-message `BOT_HIT` caps of about `{bullet 10, missile 400, bomb 240, napalm 60}` | Pattern 8 | High-level players' legit damage clamped, or cheats allowed |
 | A10 | Node 24 runs the existing code unchanged (pure-JS deps; engines fields allow it) | Environment | An unexpected break in a suite; low risk |
 | A11 | No other code in `simulate()` uses wall-clock time in a way that affects the ace trace | Pitfall 2 | Golden trace flaky; fall back to a tolerance + statistics comparison |
-| A12 | Tracers stay cosmetic (drawn from the bot's nose while `f` is set) | Open Q3 | "Invisible bullets" complaint |
-| A13 | Bot level resets to 1 on respawn (as today) satisfies D-11 | Pattern 10 | User may expect level kept across lives |
+| A12 | ~~Tracers stay cosmetic~~ — **superseded by D-15:** clients draw the real server bullets from `SNAP.sh` | Open Q3 (RESOLVED) | n/a (decided) |
+| A13 | ~~Bot level resets to 1 on respawn~~ — **superseded by D-16:** a bot keeps its level across respawns for the whole match | Pattern 10, Open Q4 (RESOLVED) | n/a (decided) |
 | A14 | Manifest content (fields + units + pickups) is enough for bots (heal/XP on static pickups; tube hearts move) | Pattern 4 | Minor heal-path differences |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **pvp/coop Ace Hunt: keep host-run in Phase 1?**
+All five questions were answered by the user after this research (CONTEXT.md D-13..D-16, 2026-10-02). Where a resolution overrides the original recommendation, the decision wins; the original recommendation is kept struck through for the record only — do not implement it.
+
+1. **pvp/coop Ace Hunt: keep host-run in Phase 1?** — **RESOLVED → D-13.**
    - What we know: BOT-01 says "In TDM". pvp/coop Ace Hunt aces use the same rival.js through `setRivalTargets` on the host, and mp-browser covers it (`pvpAceSharedWithGuest`). Phase 4 replaces co-op with server waves.
-   - Recommendation: keep pvp/coop host aces this phase (rival.js adapter still supports `remoteHit`); delete only the TDM host path. Confirm with the user.
-2. **Player missiles vs server bots (evasion, flares).**
+   - Resolution (matches the recommendation): only TDM bots move to the server in Phase 1; pvp and co-op Ace Hunt aces stay host-run until Phase 4 (rival.js adapter keeps `setRivalTargets` / `remoteHit`); only the TDM host bot path is deleted. Implemented in Plans 01-03 (adapter) and 01-06.
+2. **Player missiles vs server bots (evasion, flares).** — **RESOLVED → D-14.**
    - What we know: server bots can't see player missiles; SP aces flare and break against them (rival.js:396-411).
-   - Recommendation: v12 `FIRE {w:'missile', tb: <botId>}` lets the server run a coarse "ghost" missile (the player-missile constants from config.js) only for `world.incoming(ace)`. When a bot pops flares, SNAP `f` flares bit → the shooter's client decoys its own missile in `bots.js` (MP code). The alternative is to defer and accept bots that don't react to missiles (a visible behaviour change from SP).
-3. **Tracer fidelity for server bullets.**
+   - Resolution (matches the recommendation): players report missiles they fire at a bot (v12 `FIRE {w:'missile', tb: <botId>}`); the server keeps a coarse "ghost" copy for `world.incoming(ace)` so bots pop flares / break as in single-player; the bot's flares bit in SNAP lets the shooter's client decoy its own missile. Implemented in Plan 01-07 (Tasks 2-3).
+3. **Tracer fidelity for server bullets.** — **RESOLVED → D-15 (overrides the recommendation).**
    - What we know: remoteFx draws tracers from the nose of any view with `firing` set (remoteFx.js:42).
-   - Recommendation: keep cosmetic tracers in Phase 1. If playtests say bullets feel invisible, send the targeted player only a per-burst `BOT_SHOT {bot, p, v}`.
-4. **Bot level across respawns** (A13). Recommend as today (reset), consistent with PITFALLS #17's per-life cap.
-5. **WebKit/Firefox terrain-hash drift.** Not testable here (no Playwright WebKit). Mismatch reporting (BOT-09) surfaces it; cross-engine testing is deferred.
+   - ~~Recommendation: keep cosmetic tracers in Phase 1.~~ Overridden.
+   - Resolution: players see the real server bullets. The server sends every bot burst (each bullet's origin, velocity and server time) in `SNAP.sh`, and clients launch those tracers on the same `serverNow() − 100 ms` clock they draw the bot with, so the tracers on screen are the bullets the server checks. No cosmetic firing-flag tracers for server bots. Implemented in Plans 01-04 (contract) and 01-07 (Task 1).
+4. **Bot level across respawns** (A13). — **RESOLVED → D-16 (overrides the recommendation).**
+   - ~~Recommend as today (reset), consistent with PITFALLS #17's per-life cap.~~ Overridden.
+   - Resolution: a bot that is shot down keeps its level, max HP growth and XP when it respawns, so it grows over the whole match; Phase 3's in-match level cap (MATCH-06) limits it. Levels reset only when a fresh match starts. Implemented in Plan 01-05 (Task 2) and 01-06 (match restart).
+5. **WebKit/Firefox terrain-hash drift.** — **RESOLVED → deferred, covered by BOT-09 mismatch reporting.** Not testable here (no Playwright WebKit). Any drift shows up as WORLD_BAD + a server mismatch counter (Plan 01-04); cross-engine testing is out of scope for Phase 1.
 
 ## Environment Availability
 
