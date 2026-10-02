@@ -26,11 +26,6 @@ Small, checkable tasks that take the game from "it works" to "it feels finished"
   - The dragon, sea serpent, kraken and golem still cost the bench player more than the 30–70 % band.
   - After Marcin has played them (H2), tune their projectile pressure (fireballs, tentacles, lava) or their HP.
   - Re-run `tests/boss-balance.mjs`. The bench player never dodges ordinary projectiles, so it overstates HP lost; use it for comparisons, not absolutes.
-- [ ] **P1.8 Missiles go for the target in the reticle.**
-  - `fireMissile` homes on the *nearest* live target. Next to a base, or with destroyers around a sea boss, a salvo aimed at the boss flies into an escort instead: the P1.3 bench saw 0 damage from salvos at the kaiju, kraken, alien and serpent.
-  - Prefer the target nearest the nose within the lock cone (as the lead marker picks it), and make the lock reticle show the same target.
-  - *Done when:* a probe with a boss straight ahead and a closer unit off to the side sees the salvo hit the boss, and the existing missile probes still pass.
-
 ## P2: polish
 
 - [ ] **P2.1 Team deathmatch match end.**
@@ -107,6 +102,7 @@ Small, checkable tasks that take the game from "it works" to "it feels finished"
   - kraken: squidling squelch
 
   Too loud, too quiet, or wrong in character?
+- **Missiles from low over the sea (P1.8):** a salvo fired within about 30 m of the water falls into it before it ignites. Is that a fair skill rule (climb before firing), or should missiles keep clear of the surface?
 - **Portrait on phones (P1.4):** the game asks you to turn the phone sideways. Played upright anyway, the HUD still overlaps: the ammo panel over the pause and tilt buttons, the boss frame over the minimap and the Ace Hunt panel. All menus are usable upright.
   - Should portrait be a supported way to fly (a separate compact HUD), or is the rotate prompt enough?
 
@@ -114,12 +110,25 @@ Small, checkable tasks that take the game from "it works" to "it feels finished"
 
 *(Runs add bugs and ideas they notice but don't fix in the same run; a later run promotes them into P1–P3.)*
 
+- **Missiles skimming the sea (P1.8):** fired within about 30 m of the water, missiles dive into it during their initial drop and are wasted.
+  - Candidate fix: keep the drop phase above the surface.
+  - It's a feel decision, so it's also listed for Marcin.
+
 - **P1.4 follow-up:** the multiplayer room picker and roster chip were not audited at phone size: needs a server, so do it on `multiplayer`.
   - Also, the radio briefing CSS bug fixed in P1.4 is live on GitHub Pages until the next push.
 
 ## Done
 
 *(Ticked items move here with their one-line result and commit.)*
+
+- [x] **P1.8 Missiles go for the target in the reticle.**
+  - `fireMissile` homes on the *nearest* live target. Next to a base, or with destroyers around a sea boss, a salvo aimed at the boss flies into an escort instead: the P1.3 bench saw 0 damage from salvos at the kaiju, kraken, alien and serpent.
+  - Prefer the target nearest the nose within the lock cone (as the lead marker picks it), and make the lock reticle show the same target.
+  - *Done when:* a probe with a boss straight ahead and a closer unit off to the side sees the salvo hit the boss, and the existing missile probes still pass.
+  - **Result:** `lockTarget()` (entities/contract.js) is shared by missiles and the lock reticle: the live target nearest the nose within 1200 and about 31°, else the nearest.
+  - **Measured:** salvos now hit every boss for 160 (they did 0 on the kaiju, kraken, alien and serpent).
+  - The `missileLock` probe (boss ahead, a closer hostile off to the side) passes (37/37).
+
 
 - [x] **P1.7 Multiplayer safe spawns.**
   - A spawn or respawn can face a sea stack or a hill on some maps (`MULTIPLAYER.md`).
