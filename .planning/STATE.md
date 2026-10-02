@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 1
 current_phase_name: Server-Run Bots in TDM
 status: executing
-stopped_at: Completed 01-01-PLAN.md
-last_updated: "2026-10-02T16:51:54.080Z"
+stopped_at: Completed 01-02-PLAN.md
+last_updated: "2026-10-02T17:02:56.056Z"
 last_activity: 2026-10-02
 last_activity_desc: Phase 1 execution started
-state_head: 074616f550b945ae0e72466a7b9f76f07018c22a
+state_head: 754269c81ffb7fa00f7de4fb11e0d7b8532f5c54
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 9
-  completed_plans: 1
+  completed_plans: 2
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-10-02)
 ## Current Position
 
 Phase: 1 (Server-Run Bots in TDM) — EXECUTING
-Plan: 2 of 9
+Plan: 3 of 9
 Status: Ready to execute
 Last activity: 2026-10-02 — Phase 1 execution started
 
@@ -57,6 +57,7 @@ Progress: [░░░░░░░░░░] 0%
 | Plan | Duration | Tasks | Files |
 |------|----------|-------|-------|
 | Phase 1 P01 | 18min | 3 tasks | 5 files |
+| Phase 1 P02 | 9min | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -72,6 +73,8 @@ Recent decisions affecting current work:
 - [Roadmap]: HOST-05 (Node 24 on the dev PC) moved into Phase 1 so every phase's quality gate runs without the playwright-core workaround
 - [Phase 1]: [01-01]: aceTrace golden flies 5400 steps (90 s) per tier, not 1800, so gun bursts and missile launches are covered in every tier; exact === compare incl. per-window Math.random draw counts
 - [Phase 1]: [01-01]: Node 24 LTS is the dev baseline (engines.node >=24 on master); browser suites run with BROWSER_PATH, no playwright-core copy
+- [Phase 1]: [01-02]: src/sim boundary is an ESLint import allow-list (./*.js, ../config.js, ../../three.module.min.js) plus no browser globals; SP terrain/damage/enemy-bullet aim delegate to src/sim with bit-identical results (aceTrace exact)
+- [Phase 1]: [01-02]: SP passes a () => Math.random() wrapper as the rng to shared sim functions, so probes that swap Math.random still drive the draws
 
 ### Pending Todos
 
@@ -94,6 +97,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-02T16:51:39.341Z
-Stopped at: Completed 01-01-PLAN.md
+Last session: 2026-10-02T17:02:56.032Z
+Stopped at: Completed 01-02-PLAN.md
 Resume file: None
