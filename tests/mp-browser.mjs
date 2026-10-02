@@ -26,7 +26,7 @@ async function player(query, tag, joinsExisting) {
     page.setDefaultTimeout(120000);
     page.on('pageerror', e => errors.push(`${tag}: ${e.message}`));
     await page.goto(`http://127.0.0.1:${PORT}/${query}`, { timeout: 120000 });
-    if (joinsExisting) await page.waitForURL(/seed=/); // a later player reloads onto the room's map
+    if (joinsExisting) await page.waitForURL(/seed=/, { timeout: 120000 }); // a later player reloads onto the room's map (slow under load)
     await until(page, async () => (await import('./src/net/net.js')).net.status === 'online'
         && (await import('./src/entities/registry.js')).groundUnits.some(u => u.userData.netId));
     return page;
@@ -156,7 +156,7 @@ try {
     check('pickerCountsPlayersAndBots', rows.some(r => r.includes('PvP · probe') && r.includes('2 / 10 players') && r.includes('1 bot')), rows.filter(r => r.includes('probe')));
     if (process.env.SHOT) await P.screenshot({ path: process.env.SHOT });
     await P.click('#mp-rooms .mp-room:has-text("Shared skies · lobby")');
-    await P.waitForURL(/room=lobby/);
+    await P.waitForURL(/room=lobby/, { timeout: 120000 }); // joining reloads the page: slow under load
     const joined = await until(P, async () => { const { net } = await import('./src/net/net.js'); return net.status === 'online' && net.mode === 'skies' && net.room === 'lobby'; }, undefined, 60000);
     check('pickerJoinsRoom', joined);
 } catch (e) {
