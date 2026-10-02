@@ -41,7 +41,7 @@ npm run serve            # or: python3 -m http.server 8000
 
 The `master` branch is deployed to GitHub Pages as-is; there is no build step. Three.js is vendored as `three.module.min.js` (r164, ES module build) and is not an npm dependency; `src/core/three.js` publishes it as the global `THREE` and keeps the r128 colours and lighting.
 
-Development checks (Node 18+, run `npm install` once for ESLint and the browser test driver):
+Development checks (Node 24 LTS, run `npm install` once for ESLint and the browser test driver; the browser suites need `BROWSER_PATH` pointing to Chrome/Edge, or `npx playwright-core install chromium` once):
 
 | Command | What it does |
 |---|---|

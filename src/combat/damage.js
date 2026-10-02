@@ -1,4 +1,5 @@
 /** Shared damage rules for ground units: weapon eligibility and world-space position. */
+import { canDamageUnit } from '../sim/combatRules.js';
 
 /**
  * World-space position of a ground unit. Airport turrets are parented to their airport, so their
@@ -13,6 +14,8 @@ export function refreshGroundUnitWorldPos(u) {
     return u.getWorldPosition(u.userData.worldPos);
 }
 
+const _unit = { hp: 0, bombOnly: false, protector: null }; // scratch: no allocation per call
+
 /**
  * Whether `weapon` ('bullet' | 'bomb' | 'missile' | 'napalm') can damage ground unit `gu` right now:
  * dead units take no damage, units with a living protector (airport turrets) are immune, and
@@ -20,8 +23,10 @@ export function refreshGroundUnitWorldPos(u) {
  */
 export function canDamageGround(gu, weapon) {
     const ud = gu.userData;
-    if (!(ud.hp > 0)) return false;
-    if (ud.protector && ud.protector.userData.hp > 0) return false;
-    if (ud.bombOnly && weapon !== 'bomb' && weapon !== 'napalm') return false; // napalm burns buildings down
-    return true;
+    _unit.hp = ud.hp;
+    _unit.bombOnly = ud.bombOnly;
+    _unit.protector = ud.protector ? ud.protector.userData : null;
+    const ok = canDamageUnit(_unit, weapon); // the rules live in src/sim/combatRules.js
+    _unit.protector = null; // don't keep a destroyed unit alive through the scratch
+    return ok;
 }

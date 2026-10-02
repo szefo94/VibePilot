@@ -13,7 +13,7 @@ Small, checkable tasks that take the game from "it works" to "it feels finished"
    - single-player: `tests/browser-probes.mjs`
    - multiplayer: `npm run test:mp` and `tests/mp-browser.mjs`
 
-   The browser suites need `BROWSER_PATH` pointing to Chrome. With Node 18 the repo's Playwright refuses to start, so run them through a Node-18-compatible `playwright-core` copy or upgrade Node (see H1).
+   The browser suites run directly on Node 24 with `BROWSER_PATH` set (pointing to Chrome).
 4. **Measure, don't guess.** For anything tuned (performance, balance, layout), record the before and after numbers or screenshots in the item's notes.
 5. **Commit locally. Never push.** Marcin reviews the local build and pushes himself. Pushing `master` updates the live game on GitHub Pages.
 6. **Untouched files:** leave `VibePilot.7z` and `backup/` alone.
@@ -72,7 +72,8 @@ Small, checkable tasks that take the game from "it works" to "it feels finished"
 
 ## Human-only items (H)
 
-- [ ] **H1** *(human)* Upgrade Node to 20+ so `npm run test:browser` works without a workaround.
+- [x] **H1** *(human)* Upgrade Node to 20+ so `npm run test:browser` works without a workaround.
+  - **Result:** Node 24 installed; suites run without the workaround.
 - [ ] **H2** *(human)* Play each boss once and note any that feel unfair or dull. Feeds P1.2.
 - [ ] **H3** *(human)* Try tilt steering and the touch wheels on a real phone (`MULTIPLAYER.md`).
 - [ ] **H4** *(human)* Listen to the new sounds from P1.6.
