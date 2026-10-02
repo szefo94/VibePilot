@@ -1,14 +1,23 @@
-// Bot weapons on the server (D-05..D-08, D-15): the bullets the room's bots fire are flown here, and they alone decide
-// what a bot hits — players and other bots. No flight math: the aim is the single-player enemy-bullet aim
-// (src/sim/combatRules.js aimEnemyBullet), the rest is straight-line ballistics and hit tests.
+// Bot weapons on the server (D-05..D-08, D-15): the bullets and missiles the room's bots fire are flown here, and they
+// alone decide what a bot hits — players and other bots. No flight math of its own: the aim is the single-player
+// enemy-bullet aim (src/sim/combatRules.js aimEnemyBullet), missiles are the single-player ace missile
+// (src/sim/aceMissile.js), the rest is straight-line ballistics and hit tests.
 //
-//   createCombat({ rng, onEvent, hitBot, windowMs, playerHitR })
-//     rng       the room's random source (the 3 aim-spread draws per bullet come from it, in step order)
-//     onEvent   { type: 'playerHit', victim, dmg, w, bot, name, team } when a bot's shot lands on a player
-//     hitBot    (victimBot, dmg, byBotId, nowMs) → the sim applies a bot's hit on another bot (HP, down, kill XP)
-//     windowMs  the target-favouring window (default BOT_HIT_WINDOW_MS; 0 = a single sample, for measurements)
-//     playerHitR  bullet vs player radius (default PLAYER_HIT_R; for measurements)
-//   → { bullets, spawnBullet, step, lastHitBy, takeShots, recordHit, poseAt }
+//   createCombat({ rng, onEvent, hitBot, enemyDamage, windowMs, playerHitR })
+//     rng          the room's random source (the 3 aim-spread draws per bullet come from it, in step order)
+//     onEvent      { type: 'playerHit', victim, dmg, w: 'gun' | 'missile', bot, name, team } when a bot's shot lands on a player
+//     hitBot       (victimBot, dmg, byBotId, nowMs) → the sim applies a bot's hit on another bot (HP, down, kill XP)
+//     enemyDamage  the difficulty's damage multiplier (missile damage; normal = 1)
+//     windowMs     the target-favouring window (default BOT_HIT_WINDOW_MS; 0 = a single sample, for measurements)
+//     playerHitR   bullet vs player radius (default PLAYER_HIT_R; for measurements)
+//   → { bullets, spawnBullet, spawnMissile, missiles, step, lastHitBy, takeShots, recordHit, poseAt }
+//
+// Missiles (D-07): each homes on the server with stepAceMissile against where its target is — a player at poseAt(now)
+// with its flares (burning until flareUntil, which server.mjs grants within the flare budget), a bot at its current
+// pose with its own flares — so the shared decoy rule (flares within RIVAL.mslFlareRange) spoofs it here. A fuse on a
+// player counts only when the missile's path this step is within RIVAL.mslFuse of the player's pose now and
+// BOT_HIT_WINDOW_MS earlier; otherwise it bursts harmlessly (it favours the target, D-06). missiles() lists them for
+// SNAP.m as [id, x, y, z, targetId] (targetId null once decoyed).
 //
 // Fair to the target under lag (D-06): a player is hit only when the bullet's path this step passes within
 // PLAYER_HIT_R of where the player reported being now AND BOT_HIT_WINDOW_MS earlier (poseAt over the player's pose
@@ -22,6 +31,7 @@
 // velocity (units per frame, 3 dp) — so each browser draws the very bullets checked here.
 import { Vector3 } from '../../three.module.min.js';
 import { aimEnemyBullet } from '../../src/sim/combatRules.js';
+import { createAceMissile, missileDamage, stepAceMissile } from '../../src/sim/aceMissile.js';
 import { MAP_BOUNDARY, RIVAL, enemyBulletLife, groundLevel } from '../../src/config.js';
 
 /** How far back the second pose of the target-favouring window is (D-06 "~100 ms"). */
@@ -39,6 +49,7 @@ export const POSE_RING = 12;
 
 const STEP_MS = 1000 / 60;
 const MAX_SHOTS = 512; // undrained shot queue bound (a room nobody reads)
+const MAX_MISSILES = 40; // bot missiles in flight per room (10 bots × a pair, twice over)
 const r2 = v => +v.toFixed(2), r3 = v => +v.toFixed(3);
 
 /**
@@ -78,11 +89,31 @@ function segDistSq(a, b, p) {
     return _rel.addScaledVector(_seg, -k).lengthSq();
 }
 
-export function createCombat({ rng, onEvent = () => {}, hitBot = () => {}, windowMs = BOT_HIT_WINDOW_MS, playerHitR = PLAYER_HIT_R }) {
+export function createCombat({ rng, onEvent = () => {}, hitBot = () => {}, enemyDamage = 1, windowMs = BOT_HIT_WINDOW_MS, playerHitR = PLAYER_HIT_R }) {
     const bullets = [];   // { bot, name, team, p, prev, v, life, dmg }
     let shots = [];       // SNAP.sh queue
     const lastHits = new Map(); // victim id → { bot, name, team, at }
-    const _dir = new Vector3();
+    const flying = [];          // bot missiles: aceMissile state + { id, bot, name, team, prev }
+    let nextMissile = 1;
+    const _dir = new Vector3(), _a = new Vector3(), _z = new Vector3();
+
+    // What a missile homes on this step (stepAceMissile's world): players at poseAt(now), bots as they are
+    const ctx = { humans: new Map(), bots: new Map(), now: 0, seen: new Map() };
+    const missileWorld = {
+        gameOver: false,
+        enemyDamage: () => enemyDamage,
+        targetById(id) {
+            if (ctx.seen.has(id)) return ctx.seen.get(id);
+            let t = null;
+            const h = ctx.humans.get(id), o = h ? null : ctx.bots.get(id);
+            if (h) {
+                const p = poseAt(h.history, ctx.now, new Vector3()) ?? h.position.clone();
+                t = { id, local: false, position: p, alive: h.alive && h.posed, flares: ctx.now < (h.flareUntil ?? -Infinity) };
+            } else if (o) t = o.target;
+            ctx.seen.set(id, t);
+            return t;
+        },
+    };
 
     /** A bot's round (world.fireGun): the single-player enemy-bullet aim at `aim`, the bot's muzzle velocity + its own speed. */
     function spawnBullet(ace, target, muzzle, aim, damage, nowMs) {
@@ -93,6 +124,33 @@ export function createCombat({ rng, onEvent = () => {}, hitBot = () => {}, windo
         shots.push([b.bot, nowMs, r2(b.p.x), r2(b.p.y), r2(b.p.z), r3(v.x), r3(v.y), r3(v.z)]);
         if (shots.length > MAX_SHOTS) shots.shift();
         return b;
+    }
+
+    /** A bot's missile (world.launchMissile; side 1 right wingtip, -1 left) at `target`; null when the room has too many in flight. */
+    function spawnMissile(ace, side, target) {
+        if (flying.length >= MAX_MISSILES) return null;
+        const m = createAceMissile(ace, side, target.id, new Vector3());
+        Object.assign(m, { id: nextMissile++, bot: ace.id, name: ace.callsign, team: ace.team, prev: m.position.clone() });
+        flying.push(m);
+        return m;
+    }
+
+    /** SNAP.m: [[id, x, y, z, targetId]] for the missiles in flight (targetId null once decoyed). */
+    const missiles = () => flying.map(m => [m.id, r2(m.position.x), r2(m.position.y), r2(m.position.z), m.decoyed ? null : m.targetId]);
+
+    /** A missile reached its fuse: confirm it on a player across the window, or hit a bot. */
+    function missileHit(m, nowMs) {
+        const h = ctx.humans.get(m.targetId);
+        if (h) {
+            const fuse = RIVAL.mslFuse * RIVAL.mslFuse;
+            const a = poseAt(h.history, nowMs, _a), z = a && poseAt(h.history, nowMs - windowMs, _z);
+            if (!a || !z || segDistSq(m.prev, m.position, a) >= fuse || segDistSq(m.prev, m.position, z) >= fuse) return; // not across the window: a harmless burst
+            if (!h.alive || nowMs < (h.graceUntil ?? -Infinity)) return;
+            recordHit(h.id, missileDamage(missileWorld), 'missile', m, nowMs);
+            return;
+        }
+        const o = ctx.bots.get(m.targetId);
+        if (o?.alive && o.team !== m.team) hitBot(o, missileDamage(missileWorld), m.bot, nowMs);
     }
 
     /** A bot's shot landed on player `victim`: remembered for the kill credit, and reported (BOT_FIRE to that player). */
@@ -119,6 +177,17 @@ export function createCombat({ rng, onEvent = () => {}, hitBot = () => {}, windo
      * players (`humans`: the sim's map — { id, team, alive, posed, history, graceUntil, flareUntil }) and bots.
      */
     function step(dt, nowMs, humans, bots) {
+        if (flying.length) {
+            ctx.humans = humans; ctx.bots = bots; ctx.now = nowMs; ctx.seen.clear();
+            for (let i = flying.length - 1; i >= 0; i--) {
+                const m = flying[i];
+                m.prev.copy(m.position);
+                const res = stepAceMissile(m, dt, missileWorld);
+                if (!res) continue;
+                flying.splice(i, 1);
+                if (res === 'hit') missileHit(m, nowMs);
+            }
+        }
         if (!bullets.length) return;
         // Each player's two window poses, once per step (null: unknown → can't be hit)
         const targets = [];
@@ -153,5 +222,5 @@ export function createCombat({ rng, onEvent = () => {}, hitBot = () => {}, windo
         }
     }
 
-    return { bullets, spawnBullet, step, lastHitBy, takeShots, recordHit, poseAt };
+    return { bullets, spawnBullet, spawnMissile, missiles, step, lastHitBy, takeShots, recordHit, poseAt };
 }

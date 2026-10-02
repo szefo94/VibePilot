@@ -2,7 +2,7 @@
 //   npm run test:mp
 import { WebSocket } from 'ws';
 import { startMpServer } from '../server/server.mjs';
-import { LIMITS, MSG, PROTOCOL_VERSION, PVP_DAMAGE, RESPAWN, WORLD, encode, spawnSlot, teamSpawn } from '../src/net/protocol.js';
+import { LIMITS, MSG, PROTOCOL_VERSION, PVP_DAMAGE, PVP_KILL_XP, RESPAWN, WORLD, encode, spawnSlot, teamSpawn } from '../src/net/protocol.js';
 import { manifestHash } from '../src/net/hash.js';
 import { heightAt as simHeightAt } from '../src/sim/heightField.js';
 import { BOT_SLOTS } from '../server/sim/botDirector.mjs';
@@ -430,6 +430,56 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
     await wait(550);
     check('emptyRoomTtlDeletes', bsrv.debugRoom('tdm:bots') === null && !bsrv.stats().rooms.some(r => r.room === 'bots'), bsrv.stats().rooms);
     await bsrv.close();
+}
+
+// Server bots fire (BOT-03, D-06, D-07, D-11): a bot's hit goes to its victim only (BOT_FIRE); the victim's DOWN is credited
+// from the server's own last-hit record whatever the client claims; flares are budgeted; bot missiles ride in SNAP.m
+{
+    const fsrv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0 });
+    const url = `ws://127.0.0.1:${fsrv.port}`, http = `http://127.0.0.1:${fsrv.port}`, SEED = 778;
+    const hello = name => ({ mode: 'tdm', room: 'fire', name, seed: SEED });
+    const M = manifest(SEED, 'tdm', [field(-150, -150, 26, 26, (i, j) => 20 + i * 0.1 + j * 0.05)], []), H = manifestHash(M);
+    const room = () => fsrv.debugRoom('tdm:fire');
+    const red = await client(hello('Red'), url), blue = await client(hello('Blue'), url);
+    red.ws.send(encode(MSG.WORLD_HASH, { h: H }));
+    await postWorld(http, 'tdm:fire', await nextToken(red, 0), JSON.stringify(M));
+    await until(() => room()?.sim && got(blue, MSG.BOT_ROSTER).length > 0);
+    const sim = room().sim, redBot = [...sim.bots.values()].find(b => b.team === 0), blueBot = [...sim.bots.values()].find(b => b.team === 1);
+
+    // A recorded bot hit (the path combat.step takes when a bullet lands) → BOT_FIRE to the victim alone
+    sim.combat.recordHit(blue.first.id, 7, 'gun', { bot: redBot.id, name: redBot.name, team: 0 }, performance.now());
+    await until(() => got(blue, MSG.BOT_FIRE).some(f => f.dmg === 7));
+    await wait(80);
+    const fire = got(blue, MSG.BOT_FIRE).find(f => f.dmg === 7);
+    check('botFireToVictimOnly', fire?.w === 'gun' && fire.bot === redBot.name && fire.team === 0 && !got(red, MSG.BOT_FIRE).some(f => f.dmg === 7), { fire, red: got(red, MSG.BOT_FIRE) });
+
+    // Blue goes down claiming its own team and a made-up bot: the server credits the bot that really hit it
+    const xp0 = redBot.ace.xp;
+    blue.ws.send(encode(MSG.DOWN, { by: null, byTeam: 1, bot: 'Fake' }));
+    await until(() => got(red, MSG.DOWN).some(d => d.id === blue.first.id));
+    await wait(80);
+    const dn = got(red, MSG.DOWN).find(d => d.id === blue.first.id), sc = got(red, MSG.SCORE).at(-1);
+    check('downAttributedFromLastHit', dn?.bot === redBot.name && dn.byTeam === 0 && dn.by === null && JSON.stringify(sc?.score) === '[1,0]'
+        && sc.stats[`b:${redBot.name}`]?.k === 1 && sc.stats[`p${blue.first.id}`]?.d === 1 && !sc.stats['b:Fake'] && redBot.ace.xp >= xp0 + PVP_KILL_XP, { dn, score: sc?.score, stats: sc?.stats, xp: [xp0, redBot.ace.xp] });
+
+    // A missile a bot launches (world.launchMissile → combat.spawnMissile) is in the next SNAP.m with its target
+    const msl = sim.combat.spawnMissile(blueBot.ace, 1, sim.humans.get(red.first.id).target);
+    await until(() => (lastSnap(red)?.m ?? []).some(e => e[0] === msl.id));
+    const me = (lastSnap(red)?.m ?? []).find(e => e[0] === msl.id);
+    check('snapCarriesMissiles', me?.length === 5 && me[4] === red.first.id && me.slice(1, 4).every(Number.isFinite) && Math.abs(me[1] - msl.position.x) < 30, me);
+
+    // Flares: three in one reload window burn on the server; a fourth doesn't extend them (flare spam ≠ immunity)
+    const cRed = room().players.get(red.first.id), until3 = [];
+    for (let k = 0; k < 4; k++) {
+        red.ws.send(encode(MSG.FIRE, { w: 'flare', p: red.first.spawn.p }));
+        await until(() => (cRed.flareTimes?.length ?? 0) >= Math.min(k + 1, 3) && (k < 3 || got(blue, MSG.FIRE).filter(f => f.w === 'flare').length >= 4));
+        until3.push(cRed.flareUntil);
+        await wait(30);
+    }
+    check('flareRateLimited', until3[1] > until3[0] && until3[2] > until3[1] && until3[3] === until3[2] && sim.humans.get(red.first.id).flareUntil === until3[2]
+        && until3[2] - performance.now() > 2000, until3);
+    for (const c of [red, blue]) c.ws.close();
+    await fsrv.close();
 }
 
 // Limits and validation

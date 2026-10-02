@@ -358,7 +358,7 @@ const HEADING_X = [0, Math.SQRT1_2, 0, Math.SQRT1_2]; // nose along +X
 /**
  * A straight-flying human (+X at `s` units/frame, reporting at 20 Hz with server stamps) chased by one enemy bot that
  * starts 150-300 behind it, up to 60 above or below and 100 to either side (drawn from the seed).
- * → { hits, shots, sim, events } over `steps` frames; windowMs: the hit window (0 = one sample).
+ * → { hits (gun), missileHits, shots, sim, events (gun) } over `steps` frames; windowMs: the hit window (0 = one sample).
  */
 function chase({ seed, tier = 'medium', windowMs, steps = 1800, s = 0.6 }) {
     const hits = [];
@@ -374,7 +374,8 @@ function chase({ seed, tier = 'medium', windowMs, steps = 1800, s = 0.6 }) {
         sim.step(1);
         shots += sim.takeShots().length;
     }
-    return { hits: hits.length, shots, sim, events: hits };
+    const gun = hits.filter(e => e.w === 'gun');
+    return { hits: gun.length, missileHits: hits.length - gun.length, shots, sim, events: gun };
 }
 
 {   // botBulletsHitSteadyTarget: an ace-tier bot behind a straight-flying human lands hits within 30 s; BOT_FIRE-shaped events
@@ -478,6 +479,29 @@ function bulletAt({ ring, from, v, team = 1, h = {}, now }) {
     const win = sum(BOT_HIT_WINDOW_MS), one = sum(0);
     const fWin = win.hits / win.shots, fOne = one.hits / one.shots;
     check('hitFraction', fOne > 0 && fWin >= fOne / 3, { windowed: { ...win, fraction: +fWin.toFixed(3) }, single: { ...one, fraction: +fOne.toFixed(3) }, ratio: +(fWin / fOne).toFixed(3) });
+}
+
+{   // botMissilesHome (D-07): the bots' missiles fly on the server and hit a straight-flying player (35 each); with its
+    // flares burning all the while the same missiles are decoyed and never hit
+    const count = flares => {
+        const hits = [];
+        for (const seed of [1, 2, 3, 4, 5, 6]) {
+            const sim = createRoomSim({ world: hillyWorld(), rng: mulberry32(seed), onEvent: e => { if (e.type === 'playerHit' && e.w === 'missile') hits.push(e); } });
+            sim.setHumans([{ id: 1, team: 0, name: 'Target' }]);
+            const at = i => [-600 + 0.6 * i, 150, 0];
+            sim.updateHuman(1, { p: at(0), q: HEADING_X, s: 0.6, t: sim.clock, flareUntil: flares ? 1e12 : -Infinity });
+            const g = mulberry32(seed * 977);
+            sim.addBot({ name: 'Chaser', team: 1, tierName: 'hard', p: [-750 - 150 * g(), 150 + (g() - 0.5) * 120, (g() - 0.5) * 200], q: HEADING_X, rally: false });
+            for (let i = 1; i <= 1800; i++) {
+                if (i % 3 === 0) sim.updateHuman(1, { p: at(i), q: HEADING_X, s: 0.6, t: sim.clock + STEP_MS });
+                sim.step(1);
+            }
+        }
+        return hits;
+    };
+    const open = count(false), flared = count(true);
+    check('botMissilesHome', open.length >= 1 && flared.length === 0 && open.every(e => e.dmg === RIVAL.mslDamage && e.victim === 1 && e.team === 1),
+        { open: open.length, flared: flared.length, first: open[0] });
 }
 
 process.exit(failures ? 1 : 0);

@@ -35,8 +35,10 @@
 // decide hits on players (fair to the target across the pose window, D-06) and on other bots (D-08). A bot downed by
 // a bot is credited to the shooter (BOT_XP × the victim's level). Each human keeps a ring of its accepted poses
 // stamped with server ms (updateHuman), plus graceUntil / flareUntil.
-// Seams that stay no-ops here and are filled by later plans without changing the adapter shape: launchMissile and
-// incoming (Plan 07, Tasks 2-3), farmUnits / unitHit / dropBomb (enemy units, Plan 08).
+// launchMissile flies the bot's missile on the server (combat.mjs); a bot's flares are its ace.wpn.flareTimer (set by
+// the shared popFlares), which decoys missiles aimed at it and sets the SNAP flares bit.
+// Seams that stay no-ops here and are filled by later plans without changing the adapter shape: incoming (Plan 07,
+// Task 3), farmUnits / unitHit / dropBomb (enemy units, Plan 08).
 import { Object3D, Quaternion, Vector3 } from '../../three.module.min.js';
 import { createAce, rewardAce, stepAce } from '../../src/sim/ace.js';
 import { DIFFICULTY_PRESETS, MISSILE_FINAL_SPEED, NAPALM_DURATION, NAPALM_TICK_INTERVAL, RIVAL, RIVAL_SKILL, bombAoERadius, bombCooldownTime, bombDamage,
@@ -216,7 +218,7 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
             b.shots++; b.firedAt = frame;
             combat.spawnBullet(ace, target, muzzle, aim, damage, clock);
         },
-        launchMissile() {},                 // seam: server missiles (Plan 07)
+        launchMissile: (ace, side, target) => { combat.spawnMissile(ace, side, target); }, // homes on the server (combat.mjs)
         dropBomb() {},                      // seam: bombs on enemy units (Plan 08)
         unitHit() {},                       // seam: unit HP authority (Plan 08)
         crash: ace => { downBot(ace.id, null, { crash: true }); },
@@ -233,7 +235,7 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
         downBot(victim.id, byBotId, { now });
         creditKill(byBotId, BOT_XP * lvl);
     }
-    const combat = createCombat({ rng, onEvent: ev => onEvent(ev), hitBot, windowMs: hitWindowMs, playerHitR });
+    const combat = createCombat({ rng, onEvent: ev => onEvent(ev), hitBot, enemyDamage: DIFFICULTY.enemyDamage, windowMs: hitWindowMs, playerHitR });
 
     /** A new bot: { name, team, tierName, p, q, waypoint?, rally? } → the bot record. */
     function addBot(spec) {

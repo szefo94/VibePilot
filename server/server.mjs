@@ -19,7 +19,8 @@
 // BOT_DOWN and BOT_ROSTER and scores bot kills. Clients' BOT / BOT_DOWN are ignored there (pvp/coop keep their host aces).
 // The bots' guns are the server's too (sim/combat.mjs): their bullets are flown and checked against the players' reported
 // poses; a hit goes to its victim alone as BOT_FIRE, every SNAP carries the bullets fired since the last one (sh) for the
-// tracers, and a player's DOWN is credited from the server's own last-hit record, not the client's hint.
+// tracers, and a player's DOWN is credited from the server's own last-hit record, not the client's hint. Their missiles
+// home on the server too (SNAP.m); a player's flares (FIRE flare, within a flare budget) decoy them there.
 // One default room per mode ('lobby') is always listed; a room starts running when its first player joins. Only the game's own files are served over HTTP.
 // When its last player leaves, a room is kept emptyRoomTtlMs (paused: its bots don't fly, nothing scores) with its seed,
 // manifest, score and bots, so a player who rejoins carries on; after that it is deleted (0: at once).
@@ -41,7 +42,7 @@ import { createRoomWorld } from './world.mjs';
 import { BOT_XP, createRoomSim } from './sim/roomSim.mjs';
 import { createBotDirector } from './sim/botDirector.mjs';
 import { mulberry32 } from '../src/sim/rng.js';
-import { GRACE_PERIOD } from '../src/config.js';
+import { FLARE_DURATION, FLARE_MAX_AMMO, FLARE_RELOAD_TIME, GRACE_PERIOD } from '../src/config.js';
 import { cleanName, cleanRoom, decode, DEFAULT_MODE, MATCH, DEFAULT_PORT, DEFAULT_ROOM, encode, EVENT_TEXT_MAX, FIRE_WEAPONS, LIMITS, MAX_REPORTED_HP, MODES, MSG, PROTOCOL_VERSION, PVP_DAMAGE, PVP_KILL_XP, respawnPoint, spawnSlot, TEAM_SIZE, teamRespawn, teamSpawn, UNIT_ID, UNIT_WEAPONS, VALIDATION, WORLD } from '../src/net/protocol.js';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -52,6 +53,9 @@ const PUBLIC = /^\/(index\.html|style\.css|three\.module\.min\.js|src\/[\w/.-]+\
 const isVec = (a, n) => Array.isArray(a) && a.length === n && a.every(Number.isFinite);
 const HASH_RE = /^[0-9a-f]{8}$/; // a WORLD_HASH (src/net/hash.js)
 const round = (a, d) => a.map(v => +v.toFixed(d));
+// A player's flares against the server's bot missiles: 3 s each, at most FLARE_MAX_AMMO + 1 per reload time (15 s) — the
+// game's own magazine plus one of slack — so flare spam can't make a player immune
+const FLARE_MS = FLARE_DURATION / 60 * 1000, FLARE_WINDOW_MS = FLARE_RELOAD_TIME / 60 * 1000, FLARES_PER_WINDOW = FLARE_MAX_AMMO + 1;
 
 /** Start the server; resolves with { port, close(), stats() }. `port: 0` picks a free port (tests). */
 /** `tls: { cert, key }` (PEM strings) serves https:// and wss:// instead of http:// and ws://. */
@@ -205,6 +209,15 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
     }
 
     // --- Server bots (serverBots modes) ---
+    /** A player's flares (FIRE flare) burn on the server — c.flareUntil, so bot missiles are decoyed — within the flare budget. */
+    function flare(c, now) {
+        c.flareTimes = (c.flareTimes ?? []).filter(t => now - t < FLARE_WINDOW_MS);
+        if (c.flareTimes.length >= FLARES_PER_WINDOW) return false;
+        c.flareTimes.push(now);
+        c.flareUntil = now + FLARE_MS;
+        c.room.sim?.updateHuman(c.id, { flareUntil: c.flareUntil });
+        return true;
+    }
     /** The room's World Manifest is in: start its sim and director (once), then fill the teams. */
     function startSim(room) {
         if (!MODES[room.mode].serverBots || room.sim || !room.world.ready) return;
@@ -311,6 +324,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
                 for (const k of ['p2', 'd', 'v']) if (isVec(m[k], 3)) shot[k] = round(m[k], 3);
                 if (Number.isInteger(m.tg) && room.players.has(m.tg)) shot.tg = m.tg;
                 broadcast(room, MSG.FIRE, shot, c);
+                if (m.w === 'flare' && room.sim) flare(c, performance.now());
                 break;
             }
             case MSG.HIT: {
@@ -550,6 +564,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
                 snap.bots = room.sim.snapshot();
                 const toSnapTime = now - performance.now(); // shots are stamped on the sim's clock; SNAP time is Date.now()
                 snap.sh = room.sim.takeShots().map(s => { s[1] = Math.round(s[1] + toSnapTime); return s; });
+                snap.m = room.sim.combat.missiles();
             }
             const msg = encode(MSG.SNAP, snap);
             for (const c of room.players.values()) if (c.ws.readyState === c.ws.OPEN) sendRaw(c, msg);

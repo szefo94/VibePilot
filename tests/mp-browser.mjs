@@ -143,6 +143,11 @@ try {
     const bw = await B.evaluate(async () => (await import('./src/mp/worldManifest.js')).worldManifestState());
     check('worldHashMatches', bravoWorld && bw.ok && !bw.bad && !bw.uploaded && bw.h === mp.debugRoom('tdm:probe')?.world.hash && mp.stats().worldMismatches === 0, bw);
     check('tdmGuestSeesBots', b.bots.bots.length >= 8 && b.bots.bots.every(x => x.proxy === (x.team !== b.team)) && !b.bots.hosting, b.bots.bots);
+    // D-15: the bots' bullets are the server's; every browser draws them from SNAP.sh as tracers (not from the firing flag)
+    const drew = await until(A, async () => (await import('./src/mp/bots.js')).botStats().shotsDrawn > 0, undefined, 60000);
+    const fx = await A.evaluate(async () => { const s = (await import('./src/mp/bots.js')).botStats(); return { shotsDrawn: s.shotsDrawn, tracers: s.tracers, firingFlag: s.bots.some(x => x.firing) }; });
+    const fired = [...mp.debugRoom('tdm:probe').sim.bots.values()].reduce((n, x) => n + x.shots, 0);
+    check('tdmBotTracersFromServer', drew && fired > 0 && !fx.firingFlag, { fired, ...fx });
 
     // Bring a server bot (as if it had flown there) in front of a player's accepted position on the server
     const room = () => mp.debugRoom('tdm:probe');
@@ -153,9 +158,11 @@ try {
         return bot.id;
     };
     // Bravo shoots down a Red bot: the hit goes through the server, Blue scores, Bravo gets the kill and the XP
+    // (the bots shoot each other too, so the team score may move on its own: Bravo's own kill is what counts here)
     const xp0 = await B.evaluate(async () => { const { state } = await import('./src/state.js'); return state.xp + state.level * 1000; });
+    const kills = () => room().stats[`p${b.id}`]?.k ?? 0;
     let shotId = null;
-    for (let tries = 0; tries < 3 && !(room().score[1] >= 1); tries++) {
+    for (let tries = 0; tries < 3 && kills() < 1; tries++) {
         shotId = parkNear(b.id, 0, 0, 120);
         await wait(700); // Bravo draws it there (and the server's pose history has it there)
         await B.evaluate(async id => {
@@ -163,7 +170,7 @@ try {
             const u = airUnits.find(x => x.id === `bot-${id}` && x.hp > 0);
             if (u) { const hits = beginHits('missile'); hits.damage(u, 999); hits.finish(); }
         }, shotId);
-        await until(B, async () => (await import('./src/net/net.js')).net.score[1] >= 1, undefined, 5000);
+        await until(B, async () => { const { net } = await import('./src/net/net.js'); return (net.stats[`p${net.id}`]?.k ?? 0) >= 1; }, undefined, 5000);
     }
     const after = await stats(B);
     const gained = await B.evaluate(async x => { const { state } = await import('./src/state.js'); return state.xp + state.level * 1000 - x; }, xp0);
@@ -177,7 +184,7 @@ try {
         await B.evaluate(async id => { const { airUnits } = await import('./src/entities/registry.js'); airUnits.find(x => x.id === `bot-${id}`)?.proxy.ram(); }, ram);
         rammed = await untilHere(() => room().sim.bots.get(ram)?.alive === false, 3000);
     }
-    check('tdmRamDownsBot', !!ram && rammed && room().score[1] === after.score[1], { ram, rammed, score: room().score });
+    check('tdmRamDownsBot', !!ram && rammed && kills() === 1, { ram, rammed, kills: kills() }); // a death for the bot, no kill for Bravo
 
     // BOT-01: the host (Alpha, first in the room) leaves; the bots fly on, a bot takes Alpha's place and Bravo still scores
     await A.context().close();
@@ -186,8 +193,8 @@ try {
     await wait(2000);
     const seen1 = await B.evaluate(async () => (await import('./src/mp/bots.js')).botStats().bots.filter(x => x.shown).map(x => [x.id, x.p]));
     const movedOnB = seen1.filter(([id, p]) => { const q = seen0.find(e => e[0] === id)?.[1]; return q && Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) > 20; }).length;
-    const blue0 = room().score[1];
-    for (let tries = 0; tries < 3 && room().score[1] === blue0; tries++) {
+    const blue0 = room().score[1], k0 = kills();
+    for (let tries = 0; tries < 3 && kills() === k0; tries++) {
         const id = parkNear(b.id, 0, 0, 120);
         await wait(700);
         await B.evaluate(async bid => {
@@ -195,11 +202,11 @@ try {
             const u = airUnits.find(x => x.id === `bot-${bid}` && x.hp > 0);
             if (u) { const hits = beginHits('missile'); hits.damage(u, 999); hits.finish(); }
         }, id);
-        await until(B, async s0 => (await import('./src/net/net.js')).net.score[1] > s0, blue0, 5000);
+        await until(B, async n => { const { net } = await import('./src/net/net.js'); return (net.stats[`p${net.id}`]?.k ?? 0) > n; }, k0, 5000);
     }
     const left = await stats(B);
     check('botsSurviveHostLeave', room().players.size === 1 && room().sim.bots.size === 9 && teamCount([...room().sim.bots.values()], 0) === 5 && seen0.length >= 5 && movedOnB >= seen0.length - 2
-        && left.score[1] > blue0 && teamCount(left.bots.roster, 0) === 5, { bots: room().sim.bots.size, seen: seen0.length, movedOnB, blue0, score: left.score });
+        && left.score[1] > blue0 && left.kd[`p${left.id}`]?.k > k0 && teamCount(left.bots.roster, 0) === 5, { bots: room().sim.bots.size, seen: seen0.length, movedOnB, blue0, k0, score: left.score });
     await B.context().close();
 
     // --- PvP: Ace Hunt aces are shared ---------------------------------------------------------------------------

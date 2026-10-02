@@ -11,6 +11,9 @@
  *             Their guns are the server's: every SNAP lists the bullets fired since the last one (sh: origin, velocity,
  *             server time), and each is drawn as a tracer once serverNow() − 100 ms reaches its time — the same clock the
  *             bots are drawn on, so the tracers on screen are the bullets the server checks. Only BOT_FIRE does damage.
+ *             Their missiles home on the server (SNAP.m, drawn on the same clock with a smoke trail; "missile inbound" when
+ *             one is after this player); the server decides whether flares decoyed it, so BOT_FIRE missile damage is applied
+ *             as it comes.
  *   pvp/coop  Ace Hunt as in single player (RULES.ace on the host), but its aces hunt every player:
  *     host    shares every ace ten times a second (BOT) with their missiles and bomb / napalm drops; hits on remote
  *             players ride along (BOT.hits, the server hands each to its target as BOT_FIRE). Hits other players land on
@@ -31,7 +34,8 @@ import { onHook } from '../game/hooks.js';
 import { setRules } from '../game/rules.js';
 import { FLARE_DURATION, enemyBulletLife, waterLevel } from '../config.js';
 import { _up3 } from '../core/scratch.js';
-import { tracer } from '../effects/projectileModels.js';
+import { missile as missileModel, tracer } from '../effects/projectileModels.js';
+import { _missileTrailGeo, _missileTrailMat } from '../combat/resources.js';
 import { state } from '../state.js';
 import { plane } from '../player/plane.js';
 import { showNotification } from '../ui/notifications.js';
@@ -168,6 +172,8 @@ function clearGuestBots() {
     for (const id of [...bots.keys()]) removeBot(id);
     for (const x of missiles.values()) scene.remove(x.mesh);
     missiles.clear(); outgoing.clear();
+    for (const f of puffs) { scene.remove(f.mesh); f.mesh.material.dispose(); }
+    puffs.length = 0;
     clearTracers();
     setWarning('');
 }
@@ -209,6 +215,72 @@ function onSnapBots(m) {
     }
     for (const id of [...bots.keys()]) if (!seen.has(id)) removeBot(id); // between lives (its BOT_DOWN came first)
     queueShots(m.sh);
+    onSnapMissiles(m.m, m.time);
+}
+
+// --- tdm: the server's missiles (SNAP.m), drawn on the server clock -------------------------------------------------
+const MAX_MISSILES = 40;
+const puffs = []; // smoke trail: { mesh, life }
+/** SNAP.m: [[id, x, y, z, targetId]] stamped with the SNAP's server time; one that is no longer listed ends at its last sample. */
+function onSnapMissiles(list, time) {
+    if (!Array.isArray(list)) return;
+    const seen = new Set();
+    for (const e of list.slice(0, MAX_MISSILES)) {
+        if (!Array.isArray(e) || e.length < 5) continue;
+        const [id, x, y, z, target] = e;
+        if (![x, y, z].every(Number.isFinite)) continue;
+        seen.add(id);
+        let s = missiles.get(id);
+        if (!s) {
+            s = { mesh: missileModel(0xff2233, 'y'), samples: [], trail: 0, endAt: null, server: true }; // the single-player ace missile
+            s.mesh.position.set(x, y, z);
+            s.mesh.visible = false; // until the server clock reaches its first sample
+            scene.add(s.mesh); missiles.set(id, s);
+        }
+        const last = s.samples[s.samples.length - 1];
+        if (!last || last.t < time) { s.samples.push({ t: time, p: [x, y, z] }); if (s.samples.length > 6) s.samples.shift(); }
+        s.target = target ?? null;
+    }
+    for (const [id, s] of missiles) if (s.server && !seen.has(id) && s.endAt === null) s.endAt = s.samples[s.samples.length - 1]?.t ?? 0;
+}
+const _mp = new THREE.Vector3(), _mv = new THREE.Vector3();
+/** Where a server missile is at server time t (between its samples; carried on along the last leg for up to 150 ms past them). */
+function missileAt(s, t, out) {
+    const sm = s.samples, n = sm.length;
+    if (!n) return null;
+    if (t <= sm[0].t) return out.fromArray(sm[0].p);
+    for (let i = n - 1; i > 0; i--) {
+        const a = sm[i - 1], b = sm[i];
+        if (t >= a.t && t <= b.t) { const k = (t - a.t) / Math.max(1, b.t - a.t); return out.set(a.p[0] + (b.p[0] - a.p[0]) * k, a.p[1] + (b.p[1] - a.p[1]) * k, a.p[2] + (b.p[2] - a.p[2]) * k); }
+    }
+    const b = sm[n - 1], a = sm[n - 2] ?? b, k = Math.min(t - b.t, 150) / Math.max(1, b.t - a.t);
+    return out.set(b.p[0] + (b.p[0] - a.p[0]) * k, b.p[1] + (b.p[1] - a.p[1]) * k, b.p[2] + (b.p[2] - a.p[2]) * k);
+}
+/** Per frame (tdm): move every server missile to the server clock, trail smoke; one past its end bursts. → nearest inbound at this player. */
+function updateServerMissiles(dt, t) {
+    let nearest = Infinity;
+    for (const [id, s] of missiles) {
+        if (!s.server) continue;
+        if (s.endAt !== null && t >= s.endAt) { if (s.mesh.visible) createExplosion(s.mesh.position, 0.6); scene.remove(s.mesh); missiles.delete(id); continue; }
+        if (!missileAt(s, t, _mp)) continue;
+        s.mesh.visible = t >= s.samples[0].t;
+        if (_mv.subVectors(_mp, s.mesh.position).lengthSq() > 1e-6) s.mesh.quaternion.setFromUnitVectors(_up3, _mv.normalize());
+        s.mesh.position.copy(_mp);
+        s.mesh.userData.animate?.(t * 0.003);
+        if (s.mesh.visible && (s.trail -= dt) <= 0) {
+            s.trail = 2.5;
+            const puff = new THREE.Mesh(_missileTrailGeo, _missileTrailMat.clone());
+            puff.position.copy(_mp); scene.add(puff); puffs.push({ mesh: puff, life: 20 });
+        }
+        if (s.mesh.visible && s.target === net.id) nearest = Math.min(nearest, _mp.distanceTo(plane.position));
+    }
+    for (let i = puffs.length - 1; i >= 0; i--) {
+        const f = puffs[i];
+        f.life -= dt;
+        f.mesh.material.opacity = Math.max(0, f.life / 20);
+        if (f.life <= 0) { scene.remove(f.mesh); f.mesh.material.dispose(); puffs.splice(i, 1); }
+    }
+    return nearest;
 }
 
 // --- tdm: the server's bullets (SNAP.sh), drawn on the server clock -------------------------------------------------
@@ -292,8 +364,9 @@ function updateGuestBots(dt) {
         b.label.sprite.visible = b.shown && d < LABEL_RANGE;
         if (b.label.sprite.visible) { b.label.sprite.position.copy(b.group.position).y += 10; drawLabel(b.label, b.hp, b.mh); }
     }
-    let threat = false, nearest = Infinity;
-    for (const s of missiles.values()) { // between updates: carry on along the last velocity
+    let nearest = serverBots ? updateServerMissiles(dt, t) : Infinity, threat = nearest < Infinity;
+    for (const s of missiles.values()) { // pvp/coop guests: between updates, carry on along the last velocity
+        if (s.server) continue;
         s.mesh.position.copy(s.p).addScaledVector(s.v, Math.min(now - s.at, 200));
         if (s.v.lengthSq() > 0) s.mesh.lookAt(s.mesh.position.clone().add(s.v));
         if (s.target === net.id) { threat = true; nearest = Math.min(nearest, s.mesh.position.distanceTo(plane.position)); }
@@ -342,7 +415,7 @@ export function startBots(mode) {
     }
     onNet(MSG.BOT_FIRE, m => {
         if (hosting || state._playerDown || state.isGameOver) return;
-        if (state.flareTimer > 0 && m.w === 'missile') return; // flares decoy it, like any enemy missile
+        if (!serverBots && state.flareTimer > 0 && m.w === 'missile') return; // flares decoy it, like any enemy missile (tdm: the server decided)
         lastBotHit = { bot: m.bot, byTeam: m.team ?? null, at: performance.now() };
         const src = [...bots.values()].find(b => b.name === m.bot)?.group.position;
         damagePlayer(m.dmg, src ?? camera.position);
@@ -393,5 +466,5 @@ export function botKiller() {
 
 /** For tests and debugging. */
 export const botStats = () => ({ hosting, serverBots, roster: [...roster.values()], aces: rivalList().filter(r => !r.gone).length, missiles: missiles.size, tracers: tracers.length, shotsDrawn,
-    bots: [...bots.values()].map(b => ({ id: b.id, name: b.name, team: b.team, tier: b.tier, hp: b.hp, shown: b.shown, proxy: !!b.unit, p: b.group.position.toArray().map(r2),
+    bots: [...bots.values()].map(b => ({ id: b.id, name: b.name, team: b.team, tier: b.tier, hp: b.hp, shown: b.shown, proxy: !!b.unit, firing: b.firing, p: b.group.position.toArray().map(r2),
         label: { name: b.label.name, bot: b.label.bot, stars: b.label.stars } })) });
