@@ -140,13 +140,66 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| (filled by roadmap) | | |
+| SIM-01 | Phase 1 | Pending |
+| SIM-02 | Phase 1 | Pending |
+| SIM-03 | Phase 1 | Pending |
+| BOT-01 | Phase 1 | Pending |
+| BOT-02 | Phase 1 | Pending |
+| BOT-03 | Phase 1 | Pending |
+| BOT-04 | Phase 1 | Pending |
+| BOT-05 | Phase 1 | Pending |
+| BOT-06 | Phase 1 | Pending |
+| BOT-07 | Phase 1 | Pending |
+| BOT-08 | Phase 1 | Pending |
+| BOT-09 | Phase 1 | Pending |
+| HOST-01 | Phase 2 | Pending |
+| HOST-02 | Phase 2 | Pending |
+| HOST-03 | Phase 2 | Pending |
+| HOST-04 | Phase 2 | Pending |
+| HOST-05 | Phase 1 | Pending |
+| CAP-01 | Phase 2 | Pending |
+| CAP-02 | Phase 2 | Pending |
+| CAP-03 | Phase 2 | Pending |
+| CAP-04 | Phase 2 | Pending |
+| MATCH-01 | Phase 3 | Pending |
+| MATCH-02 | Phase 3 | Pending |
+| MATCH-03 | Phase 3 | Pending |
+| MATCH-04 | Phase 3 | Pending |
+| MATCH-05 | Phase 4 | Pending |
+| MATCH-06 | Phase 3 | Pending |
+| CTF-01 | Phase 4 | Pending |
+| CTF-02 | Phase 4 | Pending |
+| CTF-03 | Phase 4 | Pending |
+| CTF-04 | Phase 4 | Pending |
+| COOP-01 | Phase 4 | Pending |
+| COOP-02 | Phase 4 | Pending |
+| COOP-03 | Phase 4 | Pending |
+| COOP-04 | Phase 4 | Pending |
+| PROF-01 | Phase 3 | Pending |
+| PROF-02 | Phase 3 | Pending |
+| PROF-03 | Phase 3 | Pending |
+| PROF-04 | Phase 3 | Pending |
+| PROF-05 | Phase 3 | Pending |
+| CAMP-01 | Phase 5 | Pending |
+| CAMP-02 | Phase 5 | Pending |
+| CAMP-03 | Phase 5 | Pending |
+| CAMP-04 | Phase 5 | Pending |
+| MOB-01 | Phase 6 | Pending |
+| MOB-02 | Phase 6 | Pending |
+| MOB-03 | Phase 6 | Pending |
+| PC-01 | Phase 6 | Pending |
+| POL-01 | Phase 6 | Pending |
+| POL-02 | Phase 6 | Pending |
+| POL-03 | Phase 6 | Pending |
+| POL-04 | Phase 5 | Pending |
 
 **Coverage:**
 - v1 requirements: 52 total
-- Mapped to phases: 0
-- Unmapped: 52 ⚠️
+- Mapped to phases: 52
+- Unmapped: 0 ✓
+
+**By phase:** Phase 1: 13 · Phase 2: 8 · Phase 3: 10 · Phase 4: 9 · Phase 5: 5 · Phase 6: 7
 
 ---
 *Requirements defined: 2026-10-02*
-*Last updated: 2026-10-02 after initial definition*
+*Last updated: 2026-10-02 after roadmap creation (traceability filled)*
