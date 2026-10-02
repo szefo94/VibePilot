@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 1
 current_phase_name: Server-Run Bots in TDM
 status: executing
-stopped_at: Completed 01-06-PLAN.md
-last_updated: "2026-10-02T21:56:04.670Z"
+stopped_at: Completed 01-07-PLAN.md
+last_updated: "2026-10-02T22:47:03.243Z"
 last_activity: 2026-10-02
 last_activity_desc: Phase 1 execution started
-state_head: 9ac2c89752571a609543d2a340004f835b880438
+state_head: 7f92493e54f725e77c971632a2e0d824ebedd835
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 9
-  completed_plans: 6
+  completed_plans: 7
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-10-02)
 ## Current Position
 
 Phase: 1 (Server-Run Bots in TDM) — EXECUTING
-Plan: 7 of 9
+Plan: 8 of 9
 Status: Ready to execute
 Last activity: 2026-10-02 — Phase 1 execution started
 
@@ -62,6 +62,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 1 P04 | 73min | 2 tasks | 8 files |
 | Phase 1 P05 | 11min | 3 tasks | 6 files |
 | Phase 1 P06 | 72min | 3 tasks | 12 files |
+| Phase 1 P07 | 36min | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -95,6 +96,10 @@ Recent decisions affecting current work:
 - [Phase 1]: 01-06: emptyRoomTtlMs = 30000: an empty room pauses (no steps) keeping seed, manifest, score and bots for a rejoin, then is deleted; 0 deletes at once
 - [Phase 1]: 01-06: bot-vs-bot mid-air uses the ace airframe as five boxes (server/sim/airframe.mjs), not a 16-unit sphere; head-on merges remain until bots shoot (Plan 07)
 - [Phase 1]: 01-06: a fresh match restarts every server bot at level 1 near its team start (roomSim.restartBot, director.restart)
+- [Phase 1]: [01-07]: Bot hit window kept at 100 ms / PLAYER_HIT_R 5.3 (SP parity): measured gun hit fraction 0.040 windowed vs 0.094 single sample (ratio 0.43, floor 1/3) over 24 start geometries x 3 speeds
+- [Phase 1]: [01-07]: Player pose ring is carried along the reported velocity for <=150 ms past the newest STATE (sim steps are stamped up to the tick); older = unknown = no hit
+- [Phase 1]: [01-07]: serverBots DOWN credit comes from combat.lastHitBy (<=10 s), client hint ignored; a later server-relayed PvP HIT keeps the kill with the player
+- [Phase 1]: [01-07]: Flare budget 3 per 15 s window (FLARE_MAX_AMMO + 1 per FLARE_RELOAD_TIME); ghosts capped 4 live per player, 40 per room, 2 per FIRE
 
 ### Pending Todos
 
@@ -117,6 +122,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-02T21:55:54.431Z
-Stopped at: Completed 01-06-PLAN.md
+Last session: 2026-10-02T22:46:53.265Z
+Stopped at: Completed 01-07-PLAN.md
 Resume file: None

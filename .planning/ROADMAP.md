@@ -34,7 +34,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   4. A parity test shows that server bots, stepped at 60 Hz fixed sub-steps, behave like the browser ace. No more than the set number of bots chase one human at a time. A room with no humans stops simulating until someone joins.
   5. The server holds the room's terrain from the World Manifest and reports any client whose terrain hash doesn't match. On the dev PC, the browser suites run on Node 24 without the playwright-core workaround.
 
-**Plans**: 6/9 plans executed
+**Plans**: 7/9 plans executed
 
 Plans:
 **Wave 1**
@@ -54,7 +54,7 @@ Plans:
 - [x] 01-06-PLAN.md — [mp] TDM rooms switch to server bots; host-leave and empty-room lifecycle; BOT badge + stars
 
 **Wave 6** *(blocked on Wave 5 completion)*
-- [ ] 01-07-PLAN.md — [mp] server-simulated bot bullets/missiles/flares, real tracers, kill credit from last-hit record
+- [x] 01-07-PLAN.md — [mp] server-simulated bot bullets/missiles/flares, real tracers, kill credit from last-hit record
 
 **Wave 7** *(blocked on Wave 6 completion)*
 - [ ] 01-08-PLAN.md — [mp] server-owned base-unit HP, bots farm again, two-branch phase gate
@@ -157,7 +157,7 @@ Phases run in numeric order: 1 → 2 → 3 → 4 → 5 → 6. Phases 5 and 6 tou
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Server-Run Bots in TDM | 6/9 | In Progress|  |
+| 1. Server-Run Bots in TDM | 7/9 | In Progress|  |
 | 2. Live on the Pi | 0/TBD | Not started | - |
 | 3. Pilot Career and Match Loop | 0/TBD | Not started | - |
 | 4. Capture the Flag, Co-op Waves and Rotation | 0/TBD | Not started | - |
