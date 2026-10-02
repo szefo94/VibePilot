@@ -25,6 +25,8 @@
 // Enemy-base units (BOT-08): once the World Manifest is in, the server's unit table owns their HP. A UNIT_HIT is checked
 // with the shared rule (protector, bombOnly, dead) and the cap, applied, and relayed with the resulting hp to everyone,
 // the shooter included; WELCOME carries unitHp for the damaged ones. Ids the manifest doesn't list keep the old relay.
+// The server's bots farm those units too: their hits (sim unitHit events) go through the same table and are relayed as
+// UNIT_HIT from 'b:<name>'; a unit a bot destroys pays it the unit's XP; their bomb and napalm drops ride in SNAP.fx.
 // One default room per mode ('lobby') is always listed; a room starts running when its first player joins. Only the game's own files are served over HTTP.
 // When its last player leaves, a room is kept emptyRoomTtlMs (paused: its bots don't fly, nothing scores) with its seed,
 // manifest, score and bots, so a player who rejoins carries on; after that it is deleted (0: at once).
@@ -267,6 +269,13 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         if (ev.type === 'playerHit') {
             const victim = room.players.get(ev.victim);
             if (victim?.alive) send(victim, MSG.BOT_FIRE, { dmg: ev.dmg, w: ev.w, bot: ev.name, team: ev.team });
+            return;
+        }
+        if (ev.type === 'unitHit') { // a bot farming the enemy base (BOT-08): the unit table decides, everyone sees the hp
+            const hp = room.world.damageUnit(ev.n, ev.dmg, ev.w);
+            if (hp === null) return;
+            broadcast(room, MSG.UNIT_HIT, { from: `b:${ev.name}`, n: ev.n, dmg: ev.dmg, w: ev.w, hp });
+            if (hp === 0) room.sim.farmKill(ev.bot, ev.n); // the bot that destroyed it is paid its XP (D-11)
             return;
         }
         if (ev.type !== 'botDown') return;
@@ -583,6 +592,8 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
                 const toSnapTime = now - performance.now(); // shots are stamped on the sim's clock; SNAP time is Date.now()
                 snap.sh = room.sim.takeShots().map(s => { s[1] = Math.round(s[1] + toSnapTime); return s; });
                 snap.m = room.sim.combat.missiles();
+                const fx = room.sim.takeFx(); // bombs and napalm the bots dropped (≤ FX_PER_SNAP per tick, as BOT.fx; the rest next tick)
+                if (fx.length) snap.fx = fx;
             }
             const msg = encode(MSG.SNAP, snap);
             for (const c of room.players.values()) if (c.ws.readyState === c.ws.OPEN) sendRaw(c, msg);

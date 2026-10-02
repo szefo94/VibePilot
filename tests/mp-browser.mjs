@@ -196,6 +196,28 @@ try {
     const ghosted = await untilHere(() => room().sim.combat.ghosts.some(g => g.shooter === b.id && g.bot === target), 3000);
     check('tdmMissileGhostOnServer', !!target && ghosted, { target, ghosts: room().sim.combat.ghosts.map(g => [g.shooter, g.bot]) });
 
+    // BOT-08: a server bot's bomb on an enemy-base unit (the sim's unitHit and dropBomb seams, as its brain calls them) —
+    // the server applies it, Bravo's copy of the unit takes the server's hp and Bravo draws the falling bomb (SNAP.fx)
+    {
+        const w = room().world, farmer = [...room().sim.bots.values()].find(x => x.alive);
+        const unit = w.units.find(u => u.hostile && !u.air && u.hp > 30 && w.canDamage(u.n, 'bomb'));
+        const hp0 = unit?.hp, drops0 = (await stats(B)).bots.dropsDrawn;
+        if (farmer && unit) {
+            room().sim.adapter.dropBomb(farmer.ace, 'bomb', unit.position.clone().setY(unit.position.y + 150), unit.position.clone().set(0.5, 0, 0));
+            room().sim.adapter.unitHit(farmer.ace, { id: unit.n }, 15, 'bomb');
+        }
+        let seen = null;
+        for (const end = Date.now() + 8000; unit && Date.now() < end; await wait(300)) {
+            seen = await B.evaluate(async n => {
+                const { groundUnits } = await import('./src/entities/registry.js'), { botStats } = await import('./src/mp/bots.js');
+                return { hp: groundUnits.find(g => g.userData.netId === n)?.userData.hp ?? null, drops: botStats().dropsDrawn };
+            }, unit.n);
+            if (seen.hp !== null && Math.abs(seen.hp - unit.hp) < 0.01 && seen.drops > drops0) break; // the server's hp now (other bots may farm it too)
+        }
+        check('tdmBotFarmSeen', !!farmer && !!unit && unit.hp < hp0 && seen && Math.abs(seen.hp - unit.hp) < 0.01 && seen.drops > drops0,
+            { unit: unit?.n, hp0, server: unit?.hp, seen, drops0 });
+    }
+
     // BOT-01: the host (Alpha, first in the room) leaves; the bots fly on, a bot takes Alpha's place and Bravo still scores
     await A.context().close();
     await untilHere(() => room().players.size === 1 && room().sim.bots.size === 9, 10000);

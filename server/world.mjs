@@ -8,7 +8,7 @@
 //            (a __proto__ key, extra fields) reaches the stored world; every count, size and number is bounded
 //
 // The RoomWorld contract RoomSim reads: { ready, heightAt(x, z), units: [{ n, kind, position, r, hp, maxHp, xp,
-// hostile, bombOnly, protector, air }], pickups: { collectibles: Vector3[], markers: Vector3[] } }.
+// hostile, bombOnly, protector, air }], pickups: { collectibles: Vector3[], markers: Vector3[] }, unit(n), canDamage(n, w) }.
 //
 // Unit HP (BOT-08): once ready, the units table is the room's truth. damageUnit(n, dmg, w) checks a hit with the shared
 // rule (src/sim/combatRules.js canDamageUnit: dead, a living protector, bombOnly) and applies it; server.mjs relays the
@@ -85,13 +85,74 @@ export function validateManifest(obj) {
     return out;
 }
 
+/**
+ * The enemy units' HP (BOT-08) over `units` (RoomWorld.units entries: { n, hp, maxHp, bombOnly, protector, ... }), which it
+ * changes in place. The room world uses one; headless tests can put one on a stand-in world.
+ *   unit(n)                  the entry for net id n, or null (an id it doesn't list, e.g. a quest spawn g5000+)
+ *   canDamage(n, w)          src/sim/combatRules.js canDamageUnit with the protector's live hp; false for unknown ids
+ *   damageUnit(n, dmg, w)    a hit, checked and applied in arrival order → hp after it (0 = destroyed), or null (dropped:
+ *                            unknown id, already dead, a living protector, bombOnly vs a gun)
+ *   unitHp()                 { n: hp } for every damaged unit (WELCOME.unitHp)
+ *   applyDamageLog(log)      damage logged before the manifest (server.mjs room.units: { n: { weapon: total } }), applied once
+ */
+export function createUnitTable(units) {
+    const byId = new Map(units.map(u => [u.n, u]));
+    const view = { hp: 0, bombOnly: false, protector: null }; // canDamageUnit's argument, reused
+    const table = {
+        unit: n => byId.get(n) ?? null,
+        canDamage(n, w) {
+            const u = byId.get(n);
+            if (!u) return false;
+            view.hp = u.hp; view.bombOnly = u.bombOnly; view.protector = u.protector ? byId.get(u.protector) ?? null : null;
+            const ok = canDamageUnit(view, w);
+            view.protector = null;
+            return ok;
+        },
+        damageUnit(n, dmg, w) {
+            if (!table.canDamage(n, w) || !(dmg > 0)) return null;
+            const u = byId.get(n);
+            u.hp = Math.max(0, Math.round((u.hp - dmg) * 100) / 100);
+            return u.hp;
+        },
+        unitHp() {
+            const out = {};
+            for (const u of units) if (u.hp < u.maxHp) out[u.n] = u.hp;
+            return out;
+        },
+        /**
+         * Passes repeat while any entry still applies, so a protected unit's damage counts once its protector's has taken
+         * it down, whatever order the log lists them in; what never applies (dead, protected, wrong weapon) is dropped.
+         * → the ids of the log the table lists (it owns their HP from now on).
+         */
+        applyDamageLog(log) {
+            const left = [];
+            for (const [n, byWeapon] of Object.entries(log ?? {})) {
+                if (!byId.has(n)) continue;
+                for (const [w, total] of Object.entries(byWeapon)) if (total > 0) left.push([n, w, total]);
+            }
+            const ids = new Set(left.map(e => e[0]));
+            for (let progress = true; progress && left.length;) {
+                progress = false;
+                for (let i = left.length - 1; i >= 0; i--) {
+                    const [n, w, total] = left[i];
+                    if (!table.canDamage(n, w)) continue;
+                    table.damageUnit(n, total, w);
+                    left.splice(i, 1);
+                    progress = true;
+                }
+            }
+            return [...ids];
+        },
+    };
+    return table;
+}
+
 /** One room's world: empty until a client uploads the manifest, then ready (see the module comment). */
 /** `expect: { seed, mode }` (optional): an upload for another map or mode is refused (400). */
 export function createRoomWorld({ key = '', log = () => {}, expect = null } = {}) {
     let token = null; // { id, clientId, expires }: the one live upload token, or null
-    let byId = new Map(); // unit net id → table entry (once ready)
+    let table = createUnitTable([]); // the units' HP (BOT-08), once ready
     const live = now => !!token && now < token.expires;
-    const view = { hp: 0, bombOnly: false, protector: null }; // canDamageUnit's argument, reused
     const world = {
         key,
         ready: false,
@@ -136,7 +197,7 @@ export function createRoomWorld({ key = '', log = () => {}, expect = null } = {}
             world.fields = m.fields.map(f => ({ x0: f.x0, z0: f.z0, nx: f.nx, nz: f.nz, h: f.heights }));
             world.units = m.units.map(u => ({ n: u.n, kind: u.kind, position: new Vector3(u.p[0], u.p[1], u.p[2]), r: u.r, hp: u.hp, maxHp: u.hp, xp: u.xp,
                 hostile: u.hostile, bombOnly: u.bombOnly, protector: u.protector, air: u.air }));
-            byId = new Map(world.units.map(u => [u.n, u]));
+            table = createUnitTable(world.units);
             world.pickups = { collectibles: m.pickups.collectibles.map(p => new Vector3(p[0], p[1], p[2])), markers: m.pickups.markers.map(p => new Vector3(p[0], p[1], p[2])) };
             world.seed = m.seed;
             world.hash = h;
@@ -146,57 +207,12 @@ export function createRoomWorld({ key = '', log = () => {}, expect = null } = {}
         },
         /** A client's reported hash against the room's: 'ok', 'bad' or 'pending' (no manifest yet). */
         checkHash: h => (!world.ready ? 'pending' : h === world.hash ? 'ok' : 'bad'),
-        /** The table entry for unit `n`, or null (no manifest yet, or an id it doesn't list, e.g. a quest spawn g5000+). */
-        unit: n => byId.get(n) ?? null,
-        /** Whether `w` can damage unit `n` right now (canDamageUnit with its protector's live hp); false for unknown ids. */
-        canDamage(n, w) {
-            const u = byId.get(n);
-            if (!u) return false;
-            view.hp = u.hp; view.bombOnly = u.bombOnly; view.protector = u.protector ? byId.get(u.protector) ?? null : null;
-            const ok = canDamageUnit(view, w);
-            view.protector = null;
-            return ok;
-        },
-        /**
-         * A hit on unit `n` by weapon `w`: checked with the shared rule, applied in arrival order. → the unit's hp after
-         * it (0 = destroyed), or null when dropped (unknown id, already dead, a living protector, bombOnly vs a gun).
-         */
-        damageUnit(n, dmg, w) {
-            if (!world.canDamage(n, w) || !(dmg > 0)) return null;
-            const u = byId.get(n);
-            u.hp = Math.max(0, Math.round((u.hp - dmg) * 100) / 100);
-            return u.hp;
-        },
-        /** { n: hp } for every damaged unit (a late joiner's WELCOME.unitHp). */
-        unitHp() {
-            const out = {};
-            for (const u of world.units) if (u.hp < u.maxHp) out[u.n] = u.hp;
-            return out;
-        },
-        /**
-         * The damage logged before the manifest arrived (server.mjs room.units: { n: { weapon: total } }), applied once
-         * to the table. Passes repeat while any entry still applies, so a protected unit's damage counts once its
-         * protector's has taken it down, whatever order the log lists them in. → the ids applied (now in the table).
-         */
-        applyDamageLog(log) {
-            const left = [];
-            for (const [n, byWeapon] of Object.entries(log ?? {})) {
-                if (!byId.has(n)) continue;
-                for (const [w, total] of Object.entries(byWeapon)) if (total > 0) left.push([n, w, total]);
-            }
-            const ids = new Set(left.map(e => e[0]));
-            for (let progress = true; progress && left.length;) {
-                progress = false;
-                for (let i = left.length - 1; i >= 0; i--) {
-                    const [n, w, total] = left[i];
-                    if (!world.canDamage(n, w)) continue;
-                    world.damageUnit(n, total, w);
-                    left.splice(i, 1);
-                    progress = true;
-                }
-            }
-            return [...ids];
-        },
+        // The unit table (BOT-08): see createUnitTable; empty until the upload
+        unit: n => table.unit(n),
+        canDamage: (n, w) => table.canDamage(n, w),
+        damageUnit: (n, dmg, w) => table.damageUnit(n, dmg, w),
+        unitHp: () => table.unitHp(),
+        applyDamageLog: log => table.applyDamageLog(log),
     };
     return world;
 }

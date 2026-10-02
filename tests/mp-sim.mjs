@@ -1,13 +1,13 @@
 // Headless room simulation tests (server/sim/roomSim.mjs + botDirector.mjs over src/sim). No sockets, no browser.
 //   node tests/mp-sim.mjs   (part of npm run test:mp)
 import { Vector3 } from '../three.module.min.js';
-import { GRACE_PERIOD, RIVAL, RIVAL_SKILL, missileLife } from '../src/config.js';
+import { GRACE_PERIOD, RIVAL, RIVAL_SKILL, missileLife, waterLevel } from '../src/config.js';
 import { LIMITS, cleanName } from '../src/net/protocol.js';
 import { CALLSIGN_FIRST, CALLSIGN_SECOND } from '../src/net/callsigns.js';
 import { FLAG, flagTopY } from '../src/net/teamFlag.js';
 import { TERRAIN_SAMPLING, heightAt } from '../src/sim/heightField.js';
 import { mulberry32 } from '../src/sim/rng.js';
-import { BOT_HIT_BUDGET_PER_S, BOT_HIT_CAPS, BOT_HIT_TOLERANCE, BOT_XP, MAX_CATCHUP, MAX_CHASERS, STEP_MS, createRoomSim } from '../server/sim/roomSim.mjs';
+import { BOT_HIT_BUDGET_PER_S, BOT_HIT_CAPS, BOT_HIT_TOLERANCE, BOT_XP, FX_PER_SNAP, MAX_CATCHUP, MAX_CHASERS, STEP_MS, createRoomSim } from '../server/sim/roomSim.mjs';
 import { BOT_SLOTS, SPAWN_CLEARANCE, createBotDirector } from '../server/sim/botDirector.mjs';
 import { BOT_HIT_WINDOW_MS, GHOSTS_PER_PLAYER, LAST_HIT_MS, PLAYER_HIT_R, createCombat } from '../server/sim/combat.mjs';
 import { createUnitTable } from '../server/world.mjs';
@@ -590,7 +590,7 @@ function ghostRoom(seed) {
  * plays server.mjs: each unitHit event goes through damageUnit, and a unit taken to 0 pays the bot (sim.farmKill).
  */
 function farmRoom(seed) {
-    const world = hillyWorld(), at = (x, z) => new Vector3(FLAG.x + x, 4, FLAG.z + z);
+    const world = hillyWorld(), at = (x, z) => new Vector3(FLAG.x + x, Math.max(world.heightAt(FLAG.x + x, FLAG.z + z), waterLevel), FLAG.z + z); // on the surface
     const unit = (n, kind, p, hp, xp, extra = {}) => ({ n, kind, position: p, r: 6, hp, maxHp: hp, xp, hostile: true, bombOnly: false, protector: null, air: false, ...extra });
     world.units = [
         unit('g0', 'tank', at(120, 0), 120, 60),
@@ -640,11 +640,12 @@ const totalXp = ace => (ace.xp ?? 0) + Array.from({ length: (ace.level ?? 1) - 1
         protectedHit: applied.filter(e => e.n === 'g2' && e.protectorHp > 0).length,
         untouchable: hits.filter(e => e.n === 'g5' || e.n === 'a0').length,
         shape: hits.every(e => typeof e.bot === 'string' && sim.bots.has(e.bot) && e.dmg > 0 && ['bullet', 'bomb', 'napalm'].includes(e.w)),
-        fx: sim.takeFx(),
+        fx: [], batches: [],
     };
-    const fxOk = r.fx.length >= 1 && r.fx.every(f => f.length === 7 && (f[0] === 'bomb' || f[0] === 'napalm') && f.slice(1).every(Number.isFinite)) && sim.takeFx().length === 0;
+    for (let k; (k = sim.takeFx()).length;) { r.fx.push(...k); r.batches.push(k.length); } // drained FX_PER_SNAP at a time
+    const fxOk = r.fx.length >= 1 && r.fx.every(f => f.length === 7 && (f[0] === 'bomb' || f[0] === 'napalm') && f.slice(1).every(Number.isFinite)) && r.batches.every(n => n <= FX_PER_SNAP);
     check('botsFarmUnits', r.lowered >= 1 && r.gunOnHangar === 0 && r.protectedHit === 0 && r.untouchable === 0 && r.shape && fxOk && world.unit('g3').hp > 0,
-        { ...r, fx: r.fx.length, hpLeft: Object.fromEntries(world.units.map(u => [u.n, u.hp])) });
+        { ...r, fx: r.fx.length, batches: r.batches, hpLeft: Object.fromEntries(world.units.map(u => [u.n, u.hp])) });
 }
 
 {   // farmXp: the bot whose hit takes a unit to 0 is paid the unit's XP × RIVAL.farmXp (and only once per unit)

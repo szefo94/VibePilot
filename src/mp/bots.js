@@ -13,7 +13,9 @@
  *             bots are drawn on, so the tracers on screen are the bullets the server checks. Only BOT_FIRE does damage.
  *             Their missiles home on the server (SNAP.m, drawn on the same clock with a smoke trail; "missile inbound" when
  *             one is after this player); the server decides whether flares decoyed it, so BOT_FIRE missile damage is applied
- *             as it comes.
+ *             as it comes. With no enemy pilot close they farm the enemy bases: the server applies their hits and relays
+ *             them as UNIT_HIT from 'b:<name>' with the unit's hp (coop.js), and their bomb and napalm drops come in
+ *             SNAP.fx, drawn falling and bursting as the host's BOT.fx drops are.
  *   pvp/coop  Ace Hunt as in single player (RULES.ace on the host), but its aces hunt every player:
  *     host    shares every ace ten times a second (BOT) with their missiles and bomb / napalm drops; hits on remote
  *             players ride along (BOT.hits, the server hands each to its target as BOT_FIRE). Hits other players land on
@@ -216,6 +218,16 @@ function onSnapBots(m) {
     for (const id of [...bots.keys()]) if (!seen.has(id)) removeBot(id); // between lives (its BOT_DOWN came first)
     queueShots(m.sh);
     onSnapMissiles(m.m, m.time);
+    drawDrops(m.fx); // bombs and napalm the server's bots dropped on an enemy base (their damage comes as UNIT_HIT)
+}
+
+/** Bombs and napalm aces dropped (BOT.fx, SNAP.fx: [weapon, x, y, z, vx, vy, vz]): drawn falling and bursting like another player's (remoteFx.js). */
+function drawDrops(list) {
+    for (const e of Array.isArray(list) ? list.slice(0, 8) : []) {
+        if (!Array.isArray(e)) continue;
+        const [w, x, y, z, vx, vy, vz] = e;
+        if ((w === 'bomb' || w === 'napalm') && [x, y, z, vx, vy, vz].every(Number.isFinite)) { onRemoteFire({ w, p: [x, y, z], v: [vx, vy, vz] }); dropsDrawn++; }
+    }
 }
 
 // --- tdm: the server's missiles (SNAP.m), drawn on the server clock -------------------------------------------------
@@ -288,7 +300,7 @@ const FRAME_MS = 1000 / 60, MAX_SHOTS = 200;
 const shotQueue = [];  // { t, p, v } waiting for serverNow() − SERVER_DELAY to reach t (server ms)
 const tracers = [];    // { mesh, v, life } in flight
 const tracerPool = [];
-let shotsDrawn = 0;
+let shotsDrawn = 0, dropsDrawn = 0; // for botStats: tracers launched, bomb / napalm drops drawn
 const _dir = new THREE.Vector3();
 /** SNAP.sh: [[bot, t, x, y, z, vx, vy, vz]] — each bullet once, in the SNAP after it was fired. */
 function queueShots(sh) {
@@ -337,10 +349,7 @@ function onBots(m) {
         if (b.samples.length > 10) b.samples.shift();
         Object.assign(b, { hp: +e.hp || 0, mh: +e.mh || 1, lvl: e.lvl | 0, speed: +e.s || 0, firing: !!e.f, target: e.tg ?? null, seenAt: now });
     }
-    // Bombs and napalm the aces dropped: drawn falling and bursting like another player's (remoteFx.js)
-    for (const [w, x, y, z, vx, vy, vz] of Array.isArray(m.fx) ? m.fx.slice(0, 8) : []) {
-        if ((w === 'bomb' || w === 'napalm') && [x, y, z, vx, vy, vz].every(Number.isFinite)) onRemoteFire({ w, p: [x, y, z], v: [vx, vy, vz] });
-    }
+    drawDrops(m.fx);
     const seen = new Set();
     for (const [id, x, y, z, target] of Array.isArray(m.m) ? m.m.slice(0, MAX_BOTS) : []) {
         seen.add(id);
@@ -465,6 +474,6 @@ export function botKiller() {
 }
 
 /** For tests and debugging. */
-export const botStats = () => ({ hosting, serverBots, roster: [...roster.values()], aces: rivalList().filter(r => !r.gone).length, missiles: missiles.size, tracers: tracers.length, shotsDrawn,
+export const botStats = () => ({ hosting, serverBots, roster: [...roster.values()], aces: rivalList().filter(r => !r.gone).length, missiles: missiles.size, tracers: tracers.length, shotsDrawn, dropsDrawn,
     bots: [...bots.values()].map(b => ({ id: b.id, name: b.name, team: b.team, tier: b.tier, hp: b.hp, shown: b.shown, proxy: !!b.unit, firing: b.firing, p: b.group.position.toArray().map(r2),
         label: { name: b.label.name, bot: b.label.bot, stars: b.label.stars } })) });

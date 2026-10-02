@@ -9,8 +9,9 @@
 //     rng       the room's random source (src/sim/rng.js mulberry32): every bot draw comes from it, in step order
 //     onEvent   called synchronously with { type: 'botDown', bot, name, team, lvl, by, crash? }
 //     onEvent   also gets { type: 'playerHit', victim, dmg, w, bot, name, team } when a bot's shot lands on a player (combat.mjs)
+//     onEvent   and { type: 'unitHit', n, dmg, w, bot, name } when a bot's gun, bomb or napalm hits an enemy unit (the server applies it)
 //   → { bots, humans, world, adapter, combat, frame, clock, addBot, removeBot, respawnBot, restartBot, downBot, creditKill, setHumans,
-//       updateHuman, step, advance, playerHit, playerMissile, snapshot, roster, takeShots }
+//       updateHuman, step, advance, playerHit, playerMissile, farmKill, snapshot, roster, takeShots, takeFx }
 //
 // Time (BOT-04, BOT-07): advance(now) runs the 60 Hz fixed steps that fit since the last call (dt is always exactly 1
 // frame, like the browser's MAX_SIM_STEP), at most MAX_CATCHUP per call after a stall. With no humans in the room, or
@@ -40,10 +41,14 @@
 // Player missiles (D-14): playerMissile(shooterId, p, d, botId, now) keeps a ghost of a missile a player fired at an
 // enemy bot (combat.mjs); the incoming seam hands a bot the ghosts after it, so the shared brain pops flares and breaks
 // as in single-player, and decoy removes a ghost its flares spoofed.
-// Seams that stay no-ops here and are filled by later plans without changing the adapter shape: farmUnits / unitHit /
-// dropBomb (enemy units, Plan 08).
+// Farming (BOT-08, D-11): with no enemy pilot close, the shared brain attacks the World Manifest's hostile ground units
+// (farmUnits; air units are the host's, so they are left out). A gun round at a unit flies as a real tracer, and its hit is
+// the single-player roll (0.3 + 0.5 × skill); bombs and napalm fall on the server (stepAceBomb) and burst through bombBlast.
+// Every hit is an event { type: 'unitHit', n, dmg, w, bot, name } that server.mjs applies to the world's unit table and
+// relays; a unit it takes to 0 is paid with farmKill(bot, n) (the unit's XP × RIVAL.farmXp). Each drop is queued for
+// SNAP.fx ([weapon, x, y, z, vx, vy, vz], takeFx) so every browser draws it falling.
 import { Object3D, Quaternion, Vector3 } from '../../three.module.min.js';
-import { createAce, rewardAce, stepAce } from '../../src/sim/ace.js';
+import { bombBlast, createAce, rewardAce, skillOf, stepAce, stepAceBomb } from '../../src/sim/ace.js';
 import { DIFFICULTY_PRESETS, MISSILE_FINAL_SPEED, NAPALM_DURATION, NAPALM_TICK_INTERVAL, RIVAL, RIVAL_SKILL, bombAoERadius, bombCooldownTime, bombDamage,
     bulletDamage, bulletLife, bulletSpeed, ceilingLevel, gravity, groundLevel, maxSpeed, missileAoERadius, missileDamage, missileLife, napalmDamage,
     napalmRadius, shootCooldownTime } from '../../src/config.js';
@@ -60,6 +65,10 @@ export const MAX_CATCHUP = 6;
 export const BOT_XP = 100;
 /** Most bots that may chase one human at a time (BOT-06): two keeps a human busy without a pile-on of five. */
 export const MAX_CHASERS = 2;
+/** Bots' bombs and napalm falling at once in a room (more drops are skipped), and drops queued for SNAP.fx. */
+export const MAX_BOMBS = 40, MAX_FX = 32;
+/** Drops one SNAP carries (SNAP.fx, as the host's BOT.fx did); more wait for the next. */
+export const FX_PER_SNAP = 8;
 
 // --- Player hits on bots (BOT-02): limits derived from the player's own weapons ----------------------------------
 // The player's damage multiplier at its peak: game/progression.js adds .25 per level, .01 less per level above 20,
@@ -132,6 +141,24 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
         return items;
     }
     const flagGround = () => world.heightAt(FLAG.x, FLAG.z);
+
+    // Farming (BOT-08): the manifest's units as the brain's farm entries, one stable entry per unit
+    const farmEntries = new WeakMap();
+    function farmEntry(u) {
+        let e = farmEntries.get(u);
+        if (!e) {
+            e = { id: u.n, air: false, hostile: true, position: u.position, quaternion: null, speed: 0, collisionRadius: u.r,
+                alive: weapon => (world.canDamage ? world.canDamage(u.n, weapon) : u.hp > 0) }; // the unit table's rule (server/world.mjs)
+            farmEntries.set(u, e);
+        }
+        return e;
+    }
+    /** The hostile ground units still standing (A5: moving air units are the host's, so bots leave them alone). */
+    function* farmUnits() {
+        for (const u of world.units ?? NONE) if (u.hostile && !u.air && u.hp > 0) yield farmEntry(u);
+    }
+    const bombs = []; // falling: { position, v, weapon, owner } (stepAceBomb)
+    let fx = [];      // SNAP.fx queue
 
     /** A fresh body and brain for `bot` (spawn or respawn): level, max HP and XP carry over when given. */
     function makeAce(bot, { p, q, level = 1, maxHp = null, xp = 0, rally = true, waypoint = null }) {
@@ -214,16 +241,25 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
         traffic: ace => trafficFor(botOf(ace)),
         incoming: ace => combat.incoming(ace.id), // the player missiles after this bot (ghosts, combat.mjs)
         pickups,
-        farmUnits: () => NONE,              // seam: enemy units from the World Manifest (Plan 08)
+        farmUnits,                          // the World Manifest's hostile ground units
         decoy: m => combat.decoy(m),        // its flares spoofed a ghost
         fireGun(ace, target, muzzle, aim, damage) { // a real bullet, flown and checked by the server (combat.mjs)
             const b = botOf(ace);
             b.shots++; b.firedAt = frame;
             combat.spawnBullet(ace, target, muzzle, aim, damage, clock);
+            // At an enemy unit: the bullet is the tracer everyone sees; its hit is single-player's roll by skill (rival.js)
+            if (target.unit && rng() < 0.3 + 0.5 * skillOf(ace, adapter) && target.unit.alive('bullet')) adapter.unitHit(ace, target.unit, damage, 'bullet');
         },
         launchMissile: (ace, side, target) => { combat.spawnMissile(ace, side, target); }, // homes on the server (combat.mjs)
-        dropBomb() {},                      // seam: bombs on enemy units (Plan 08)
-        unitHit() {},                       // seam: unit HP authority (Plan 08)
+        dropBomb(ace, weapon, pos, vel) {   // falls on the server (step); every browser draws it from SNAP.fx
+            if (bombs.length >= MAX_BOMBS) return;
+            bombs.push({ position: pos.clone(), v: vel.clone(), weapon, owner: ace });
+            fx.push([weapon, r2(pos.x), r2(pos.y), r2(pos.z), r4(vel.x), r4(vel.y), r4(vel.z)]);
+            if (fx.length > MAX_FX) fx.shift();
+        },
+        unitHit(ace, unit, dmg, weapon) {   // server.mjs applies it to the unit table and relays it
+            onEvent({ type: 'unitHit', n: unit.id, dmg: Math.round(dmg * 100) / 100, w: weapon, bot: ace.id, name: ace.callsign });
+        },
         crash: ace => { downBot(ace.id, null, { crash: true }); },
         collide: ace => collideWith(botOf(ace)),
         midAir: (ace, other) => { downBot(ace.id, null, { crash: true }); downBot(other.id, null, { crash: true }); }, // both go down, no credit
@@ -285,10 +321,19 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
         return true;
     }
 
-    /** XP for a bot's kill (D-11): rewardAce levels it — HP, skill and a full load, as in single-player. */
+    /** XP for a bot's kill (D-11): rewardAce levels it — HP, skill and a full load, as in single-player. → whether it was paid. */
     function creditKill(botId, xp) {
         const bot = bots.get(botId);
-        if (bot?.alive) rewardAce(bot.ace, xp, adapter);
+        if (!bot?.alive) return false;
+        rewardAce(bot.ace, xp, adapter);
+        return true;
+    }
+
+    /** The server took unit `n` to 0 with bot `botId`'s hit: the bot is paid its XP × RIVAL.farmXp. → XP paid (0: none). */
+    function farmKill(botId, n) {
+        const u = world.unit?.(n);
+        const xp = u ? Math.round(u.xp * RIVAL.farmXp) : 0;
+        return xp > 0 && creditKill(botId, xp) ? xp : 0;
     }
 
     /** Mark a bot down (shot, crashed, rammed) and report it; false when it was not alive. */
@@ -363,6 +408,11 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
             if (bot.history.length > HISTORY) bot.history.shift();
         }
         combat.step(dt, clock, humans, bots); // the bots' bullets fly and hit after everyone has moved
+        for (let i = 0; i < bombs.length; i++) { // bombs and napalm: burst on the ground or water, hitting the units around
+            if (!stepAceBomb(bombs[i], dt, adapter)) continue;
+            const [b] = bombs.splice(i--, 1);
+            bombBlast(b, adapter);
+        }
     }
 
     /**
@@ -458,7 +508,9 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
         bots, humans, world, adapter, combat,
         get frame() { return frame; },
         get clock() { return clock; },
-        addBot, removeBot, respawnBot, restartBot, downBot, creditKill, setHumans, updateHuman, step, advance, playerHit, playerMissile, snapshot, roster,
+        addBot, removeBot, respawnBot, restartBot, downBot, creditKill, farmKill, setHumans, updateHuman, step, advance, playerHit, playerMissile, snapshot, roster,
         takeShots: () => combat.takeShots(),
+        /** SNAP.fx: the oldest FX_PER_SNAP bombs and napalm dropped and not yet taken (the rest wait for the next call). */
+        takeFx: () => fx.splice(0, FX_PER_SNAP),
     };
 }
