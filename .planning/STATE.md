@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 1
 current_phase_name: Server-Run Bots in TDM
 status: executing
-stopped_at: Completed 01-07-PLAN.md
-last_updated: "2026-10-02T22:47:03.243Z"
+stopped_at: Completed 01-08-PLAN.md
+last_updated: "2026-10-02T23:21:01.435Z"
 last_activity: 2026-10-02
 last_activity_desc: Phase 1 execution started
-state_head: 7f92493e54f725e77c971632a2e0d824ebedd835
+state_head: 099c98f11dec21db13ccde50dfc6bc076ddbcc41
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 9
-  completed_plans: 7
+  completed_plans: 8
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-10-02)
 ## Current Position
 
 Phase: 1 (Server-Run Bots in TDM) — EXECUTING
-Plan: 8 of 9
+Plan: 9 of 9
 Status: Ready to execute
 Last activity: 2026-10-02 — Phase 1 execution started
 
@@ -63,6 +63,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 1 P05 | 11min | 3 tasks | 6 files |
 | Phase 1 P06 | 72min | 3 tasks | 12 files |
 | Phase 1 P07 | 36min | 3 tasks | 8 files |
+| Phase 1 P08 | 31min | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -100,6 +101,8 @@ Recent decisions affecting current work:
 - [Phase 1]: [01-07]: Player pose ring is carried along the reported velocity for <=150 ms past the newest STATE (sim steps are stamped up to the tick); older = unknown = no hit
 - [Phase 1]: [01-07]: serverBots DOWN credit comes from combat.lastHitBy (<=10 s), client hint ignored; a later server-relayed PvP HIT keeps the kill with the player
 - [Phase 1]: [01-07]: Flare budget 3 per 15 s window (FLARE_MAX_AMMO + 1 per FLARE_RELOAD_TIME); ghosts capped 4 live per player, 40 per room, 2 per FIRE
+- [Phase 1]: [01-08]: The server's unit table owns enemy-base HP once the manifest is in (all rooms with enemies); every UNIT_HIT relay carries the post-hit hp to everyone incl. the shooter; clients take a higher server hp only 1 s after their own last hit on that unit
+- [Phase 1]: [01-08]: Server bots farm ground units only; a gun round at a unit is a real tracer with single-player's hit roll; bombs/napalm fall on the server and ride SNAP.fx (8 per tick)
 
 ### Pending Todos
 
@@ -122,6 +125,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-02T22:46:53.265Z
-Stopped at: Completed 01-07-PLAN.md
+Last session: 2026-10-02T23:21:01.406Z
+Stopped at: Completed 01-08-PLAN.md
 Resume file: None
