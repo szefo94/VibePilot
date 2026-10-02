@@ -4,12 +4,13 @@
 // sends snapshot() in SNAP and roster() in BOT_ROSTER. Everything that flies or decides lives in src/sim; this
 // module is only the world adapter around it (what a bot can see, hit and collide with) and the room's bookkeeping.
 //
-//   createRoomSim({ world, rng, onEvent })
+//   createRoomSim({ world, rng, onEvent, hitWindowMs?, playerHitR? })   (the last two: combat.mjs measurement knobs)
 //     world     the RoomWorld (server/world.mjs): { ready, heightAt(x, z), pickups: { collectibles, markers }, units }
 //     rng       the room's random source (src/sim/rng.js mulberry32): every bot draw comes from it, in step order
 //     onEvent   called synchronously with { type: 'botDown', bot, name, team, lvl, by, crash? }
-//   → { bots, humans, world, adapter, frame, clock, addBot, removeBot, respawnBot, restartBot, downBot, creditKill, setHumans,
-//       updateHuman, step, advance, playerHit, snapshot, roster }
+//     onEvent   also gets { type: 'playerHit', victim, dmg, w, bot, name, team } when a bot's shot lands on a player (combat.mjs)
+//   → { bots, humans, world, adapter, combat, frame, clock, addBot, removeBot, respawnBot, restartBot, downBot, creditKill, setHumans,
+//       updateHuman, step, advance, playerHit, snapshot, roster, takeShots }
 //
 // Time (BOT-04, BOT-07): advance(now) runs the 60 Hz fixed steps that fit since the last call (dt is always exactly 1
 // frame, like the browser's MAX_SIM_STEP), at most MAX_CATCHUP per call after a stall. With no humans in the room, or
@@ -30,9 +31,12 @@
 // step see the earlier ones' picks) number MAX_CHASERS or more is left out of a bot's targets — unless that bot
 // already chases them, so a chaser is never pulled off. Enemy bots are always in view.
 //
-// Seams that stay no-ops here and are filled by later plans without changing the adapter shape: fireGun and
-// launchMissile (bullets and missiles, Plan 07; fireGun already records that the bot is firing), incoming (player
-// missile ghosts, Plan 07), farmUnits / unitHit / dropBomb (enemy units, Plan 08).
+// Bot weapons (Plan 07, combat.mjs): fireGun spawns a real server bullet with the single-player aim; the bullets
+// decide hits on players (fair to the target across the pose window, D-06) and on other bots (D-08). A bot downed by
+// a bot is credited to the shooter (BOT_XP × the victim's level). Each human keeps a ring of its accepted poses
+// stamped with server ms (updateHuman), plus graceUntil / flareUntil.
+// Seams that stay no-ops here and are filled by later plans without changing the adapter shape: launchMissile and
+// incoming (Plan 07, Tasks 2-3), farmUnits / unitHit / dropBomb (enemy units, Plan 08).
 import { Object3D, Quaternion, Vector3 } from '../../three.module.min.js';
 import { createAce, rewardAce, stepAce } from '../../src/sim/ace.js';
 import { DIFFICULTY_PRESETS, MISSILE_FINAL_SPEED, NAPALM_DURATION, NAPALM_TICK_INTERVAL, RIVAL, RIVAL_SKILL, bombAoERadius, bombCooldownTime, bombDamage,
@@ -41,6 +45,7 @@ import { DIFFICULTY_PRESETS, MISSILE_FINAL_SPEED, NAPALM_DURATION, NAPALM_TICK_I
 import { BOT_FLAGS, UNIT_WEAPONS } from '../../src/net/protocol.js';
 import { FLAG, flagPatrol, flagWaypoint } from '../../src/net/teamFlag.js';
 import { airframeHit } from './airframe.mjs';
+import { POSE_RING, createCombat, poseEntry } from './combat.mjs';
 
 /** One sim step in ms (dt = 1 frame at 60 fps, as the browser's MAX_SIM_STEP). */
 export const STEP_MS = 1000 / 60;
@@ -103,7 +108,7 @@ const HISTORY = 24;                                  // bot poses kept (one per 
 const NONE = Object.freeze([]);
 const r2 = v => +v.toFixed(2), r3 = v => +v.toFixed(3), r4 = v => +v.toFixed(4);
 
-export function createRoomSim({ world, rng, onEvent = () => {} }) {
+export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = undefined, playerHitR = undefined }) {
     const bots = new Map();   // id → bot, in id order (ids only grow)
     const humans = new Map(); // id → { id, team, name, alive, posed, position, quaternion, speed, target }
     let nextId = 1, frame = 0, t = 0, clock = 0;
@@ -134,6 +139,7 @@ export function createRoomSim({ world, rng, onEvent = () => {} }) {
         const ace = createAce({ id: bot.id, callsign: bot.name, group, hp, xp: BOT_XP, level, tier, lastKnown: group.position.clone(),
             waypoint: waypoint ?? flagWaypoint(rng, ground), patrol: flagPatrol(ground), farms: true, rally, quiet: true });
         ace.tier = tier;
+        ace.team = bot.team; // its bullets never hit its own team (combat.mjs)
         ace.xp = xp;
         return ace;
     }
@@ -205,7 +211,11 @@ export function createRoomSim({ world, rng, onEvent = () => {} }) {
         pickups,
         farmUnits: () => NONE,              // seam: enemy units from the World Manifest (Plan 08)
         decoy() {},
-        fireGun(ace) { const b = botOf(ace); b.shots++; b.firedAt = frame; }, // seam: real bullets (Plan 07)
+        fireGun(ace, target, muzzle, aim, damage) { // a real bullet, flown and checked by the server (combat.mjs)
+            const b = botOf(ace);
+            b.shots++; b.firedAt = frame;
+            combat.spawnBullet(ace, target, muzzle, aim, damage, clock);
+        },
         launchMissile() {},                 // seam: server missiles (Plan 07)
         dropBomb() {},                      // seam: bombs on enemy units (Plan 08)
         unitHit() {},                       // seam: unit HP authority (Plan 08)
@@ -213,6 +223,17 @@ export function createRoomSim({ world, rng, onEvent = () => {} }) {
         collide: ace => collideWith(botOf(ace)),
         midAir: (ace, other) => { downBot(ace.id, null, { crash: true }); downBot(other.id, null, { crash: true }); }, // both go down, no credit
     };
+
+    /** A bot's bullet hit bot `victim` (D-08): at 0 HP it goes down, credited to the shooter, who gets BOT_XP × its level (D-11). */
+    function hitBot(victim, dmg, byBotId, now) {
+        if (!victim.alive) return;
+        victim.ace.hp -= dmg;
+        if (victim.ace.hp > 0) return;
+        const lvl = victim.ace.level ?? 1;
+        downBot(victim.id, byBotId, { now });
+        creditKill(byBotId, BOT_XP * lvl);
+    }
+    const combat = createCombat({ rng, onEvent: ev => onEvent(ev), hitBot, windowMs: hitWindowMs, playerHitR });
 
     /** A new bot: { name, team, tierName, p, q, waypoint?, rally? } → the bot record. */
     function addBot(spec) {
@@ -286,7 +307,7 @@ export function createRoomSim({ world, rng, onEvent = () => {} }) {
             let h = humans.get(e.id);
             if (!h) {
                 h = { id: e.id, team: e.team, name: e.name ?? '', alive: true, posed: false, position: new Vector3(), quaternion: new Quaternion(), speed: 0,
-                    budget: { start: -Infinity, used: 0 } };
+                    budget: { start: -Infinity, used: 0 }, history: [], graceUntil: -Infinity, flareUntil: -Infinity };
                 h.target = { id: e.id, local: false, unit: null, position: h.position, quaternion: h.quaternion, flares: false,
                     get speed() { return h.speed; }, get alive() { return h.alive && h.posed; } };
             }
@@ -298,7 +319,11 @@ export function createRoomSim({ world, rng, onEvent = () => {} }) {
         for (const [id, h] of keep) humans.set(id, h);
     }
 
-    /** A human's accepted pose: { p: [x, y, z], q: [x, y, z, w], s, alive? }. */
+    /**
+     * A human's accepted pose: { p: [x, y, z], q: [x, y, z, w], s, alive?, t?, spawn?, graceUntil?, flareUntil? } (t: server
+     * ms of the report, default the sim clock; spawn: a fresh start, so the pose ring restarts). Each new position goes
+     * into the human's pose ring (POSE_RING, oldest first) with its velocity, for the target-favouring hit window.
+     */
     function updateHuman(id, pose) {
         const h = humans.get(id);
         if (!h || !pose) return;
@@ -306,6 +331,18 @@ export function createRoomSim({ world, rng, onEvent = () => {} }) {
         if (Array.isArray(pose.q)) h.quaternion.set(pose.q[0], pose.q[1], pose.q[2], pose.q[3]);
         if (Number.isFinite(pose.s)) h.speed = pose.s;
         if (pose.alive !== undefined) h.alive = !!pose.alive;
+        if (Number.isFinite(pose.graceUntil)) h.graceUntil = pose.graceUntil;
+        if (Number.isFinite(pose.flareUntil)) h.flareUntil = pose.flareUntil;
+        if (pose.spawn) h.history.length = 0;
+        if (Array.isArray(pose.p)) {
+            const t = Number.isFinite(pose.t) ? pose.t : clock, ring = h.history, last = ring[ring.length - 1], p = h.position;
+            const moved = !last || last.x !== p.x || last.y !== p.y || last.z !== p.z;
+            if (moved && (!last || t >= last.t)) {
+                const e = poseEntry(t, p, h.quaternion, h.speed);
+                if (last && t === last.t) ring[ring.length - 1] = e; else ring.push(e);
+                if (ring.length > POSE_RING) ring.shift();
+            }
+        }
         h.posed = true;
     }
 
@@ -320,6 +357,7 @@ export function createRoomSim({ world, rng, onEvent = () => {} }) {
             bot.history.push({ t: clock, x: pos.x, y: pos.y, z: pos.z });
             if (bot.history.length > HISTORY) bot.history.shift();
         }
+        combat.step(dt, clock, humans, bots); // the bots' bullets fly and hit after everyone has moved
     }
 
     /**
@@ -400,9 +438,10 @@ export function createRoomSim({ world, rng, onEvent = () => {} }) {
     const roster = () => [...bots.values()].map(b => ({ id: b.id, name: b.name, team: b.team, tier: b.tierName, lvl: b.ace.level, mh: b.ace.maxHp }));
 
     return {
-        bots, humans, world, adapter,
+        bots, humans, world, adapter, combat,
         get frame() { return frame; },
         get clock() { return clock; },
         addBot, removeBot, respawnBot, restartBot, downBot, creditKill, setHumans, updateHuman, step, advance, playerHit, snapshot, roster,
+        takeShots: () => combat.takeShots(),
     };
 }

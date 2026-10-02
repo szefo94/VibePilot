@@ -1,7 +1,7 @@
 // Headless room simulation tests (server/sim/roomSim.mjs + botDirector.mjs over src/sim). No sockets, no browser.
 //   node tests/mp-sim.mjs   (part of npm run test:mp)
 import { Vector3 } from '../three.module.min.js';
-import { RIVAL, RIVAL_SKILL } from '../src/config.js';
+import { GRACE_PERIOD, RIVAL, RIVAL_SKILL } from '../src/config.js';
 import { LIMITS, cleanName } from '../src/net/protocol.js';
 import { CALLSIGN_FIRST, CALLSIGN_SECOND } from '../src/net/callsigns.js';
 import { FLAG, flagTopY } from '../src/net/teamFlag.js';
@@ -9,6 +9,7 @@ import { TERRAIN_SAMPLING, heightAt } from '../src/sim/heightField.js';
 import { mulberry32 } from '../src/sim/rng.js';
 import { BOT_HIT_BUDGET_PER_S, BOT_HIT_CAPS, BOT_HIT_TOLERANCE, BOT_XP, MAX_CATCHUP, MAX_CHASERS, STEP_MS, createRoomSim } from '../server/sim/roomSim.mjs';
 import { BOT_SLOTS, SPAWN_CLEARANCE, createBotDirector } from '../server/sim/botDirector.mjs';
+import { BOT_HIT_WINDOW_MS, LAST_HIT_MS, PLAYER_HIT_R, createCombat } from '../server/sim/combat.mjs';
 
 let failures = 0;
 const check = (name, ok, info = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info !== '' ? ' ' + JSON.stringify(info) : ''}`); if (!ok) failures++; };
@@ -349,6 +350,134 @@ function steppingRoom(seed) {
     r.kill = kill?.down === true && kill.by === 1 && !victim.alive && killEv?.type === 'botDown' && killEv.by === 1 && killEv.team === 1;
     r.deadAfterKill = sim.playerHit(1, { bot: victim.id, dmg: 4, w: 'bullet', p: at(victim) }, now + 1000) === null;
     check('botHitValidation', Object.values(r).every(Boolean), r);
+}
+
+// --- Plan 07 Task 1: bot gunfire on the server (D-05, D-06, D-08, D-15) ---------------------------------------------
+
+const HEADING_X = [0, Math.SQRT1_2, 0, Math.SQRT1_2]; // nose along +X
+/**
+ * A straight-flying human (+X at `s` units/frame, reporting at 20 Hz with server stamps) chased by one enemy bot that
+ * starts 150-300 behind it, up to 60 above or below and 100 to either side (drawn from the seed).
+ * → { hits, shots, sim, events } over `steps` frames; windowMs: the hit window (0 = one sample).
+ */
+function chase({ seed, tier = 'medium', windowMs, steps = 1800, s = 0.6 }) {
+    const hits = [];
+    const sim = createRoomSim({ world: hillyWorld(), rng: mulberry32(seed), onEvent: e => { if (e.type === 'playerHit') hits.push(e); }, hitWindowMs: windowMs });
+    sim.setHumans([{ id: 1, team: 0, name: 'Target' }]);
+    const at = i => [-600 + s * i, 150, 0];
+    sim.updateHuman(1, { p: at(0), q: HEADING_X, s, t: sim.clock });
+    const g = mulberry32(seed * 977);
+    sim.addBot({ name: 'Chaser', team: 1, tierName: tier, p: [-750 - 150 * g(), 150 + (g() - 0.5) * 120, (g() - 0.5) * 200], q: HEADING_X, rally: false });
+    let shots = 0;
+    for (let i = 1; i <= steps; i++) {
+        if (i % 3 === 0) sim.updateHuman(1, { p: at(i), q: HEADING_X, s, t: sim.clock + STEP_MS }); // the pose of the coming step
+        sim.step(1);
+        shots += sim.takeShots().length;
+    }
+    return { hits: hits.length, shots, sim, events: hits };
+}
+
+{   // botBulletsHitSteadyTarget: an ace-tier bot behind a straight-flying human lands hits within 30 s; BOT_FIRE-shaped events
+    const r = chase({ seed: 8, tier: 'hard', s: 0.45 });
+    const e = r.events[0];
+    check('botBulletsHitSteadyTarget', r.shots > 0 && r.hits >= 1 && e?.victim === 1 && e.w === 'gun' && e.dmg === Math.round(RIVAL.gunDamage * RIVAL_SKILL.hard.gunDamage)
+        && e.name === 'Chaser' && e.team === 1 && typeof e.bot === 'string', { shots: r.shots, hits: r.hits, first: e });
+}
+
+/** A bare combat with one human (id 1, team 0) whose pose ring is `ring` ([[t, x, y, z]]), and a bullet of `team` flying `from` → +v. */
+function bulletAt({ ring, from, v, team = 1, h = {}, now }) {
+    const events = [], combat = createCombat({ rng: mulberry32(1), onEvent: e => events.push(e) });
+    const human = { id: 1, team: 0, alive: true, posed: true, graceUntil: -Infinity, flareUntil: -Infinity, ...h,
+        history: ring.map(([t, x, y, z]) => ({ t, x, y, z, vx: 0, vy: 0, vz: 0 })) };
+    const p = new Vector3(...from);
+    combat.bullets.push({ bot: 'b9', name: 'Shooter', team, p, prev: p.clone(), v: new Vector3(...v), life: 200, dmg: 5 });
+    combat.step(1, now, new Map([[1, human]]), new Map());
+    return { events, left: combat.bullets.length };
+}
+
+{   // windowFavoursTarget: a bullet through where the player is now, but not where it was 100 ms ago, misses (D-06);
+    // the same bullet hits a player that was there across the whole window
+    const now = 1000, through = { from: [20, 99, 0], v: [0, 2.6, 0], now }; // crosses (20, 100, 0) this step
+    const moved = bulletAt({ ...through, ring: [[now - 150, -10, 100, 0], [now - BOT_HIT_WINDOW_MS, 0, 100, 0], [now, 20, 100, 0]] });
+    const steady = bulletAt({ ...through, ring: [[now - 150, 20, 100, 0], [now, 20, 100, 0]] });
+    const stale = bulletAt({ ...through, ring: [[now - 400, 20, 100, 0], [now - 300, 20, 100, 0]] }); // no report for 300 ms: unknown → miss
+    check('windowFavoursTarget', BOT_HIT_WINDOW_MS === 100 && PLAYER_HIT_R === 5.3 && moved.events.length === 0 && moved.left === 1 && steady.events.length === 1 && stale.events.length === 0,
+        { moved: moved.events.length, steady: steady.events.length, stale: stale.events.length });
+}
+
+{   // flaresBlockBullets: burning flares deflect the bullet — spent, no damage
+    const now = 1000, ring = [[now - 150, 20, 100, 0], [now, 20, 100, 0]], shot = { from: [20, 99, 0], v: [0, 2.6, 0], now, ring };
+    const r = bulletAt({ ...shot, h: { flareUntil: now + 500 } }), after = bulletAt({ ...shot, h: { flareUntil: now - 1 } });
+    check('flaresBlockBullets', r.events.length === 0 && r.left === 0 && after.events.length === 1, { flared: r.events.length, spent: r.left === 0, after: after.events.length });
+}
+
+{   // graceBlocksBullets: inside the spawn grace a bullet flies on through; the server sets graceUntil on spawn
+    const now = 1000, ring = [[now - 150, 20, 100, 0], [now, 20, 100, 0]], shot = { from: [20, 99, 0], v: [0, 2.6, 0], now, ring };
+    const r = bulletAt({ ...shot, h: { graceUntil: now + 1 } });
+    const { sim } = makeRoom(83);
+    sim.setHumans([{ id: 1, team: 0, name: 'New' }]);
+    sim.updateHuman(1, { p: [0, 100, 0], q: [0, 0, 0, 1], s: 0.5, t: 50, spawn: true, graceUntil: 50 + GRACE_PERIOD * 1000 });
+    const h = sim.humans.get(1);
+    check('graceBlocksBullets', r.events.length === 0 && r.left === 1 && h.graceUntil === 5050 && h.history.length === 1, { hit: r.events.length, grace: h.graceUntil });
+}
+
+{   // teammateNotHit: a bot's bullet passes through its own team's player
+    const now = 1000, ring = [[now - 150, 20, 100, 0], [now, 20, 100, 0]];
+    const r = bulletAt({ ring, from: [20, 99, 0], v: [0, 2.6, 0], now, team: 0 });
+    check('teammateNotHit', r.events.length === 0 && r.left === 1, r);
+}
+
+{   // botVsBotKill: two enemy bots duel with real bullets until one goes down; the killer is the other bot, paid BOT_XP × level.
+    // A hard bot starts behind an easy one; both have 15 HP so the duel ends before they tangle (mid-airs end it with no credit)
+    const results = [];
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+        const events = [];
+        const sim = createRoomSim({ world: hillyWorld(), rng: mulberry32(seed), onEvent: e => events.push(e) });
+        const a = sim.addBot({ name: 'Red Ace', team: 0, tierName: 'hard', p: [-400, 150, 0], q: HEADING_X, rally: false });
+        const b = sim.addBot({ name: 'Blue Ace', team: 1, tierName: 'easy', p: [-200, 160, 20], q: HEADING_X, rally: false });
+        a.ace.hp = b.ace.hp = a.ace.maxHp = b.ace.maxHp = 15; // full health at 15: not hurt, so no detour to the pickups
+        let down = null;
+        for (let i = 0; i < 3600 && !down; i++) { sim.step(1); down = events.find(e => e.type === 'botDown'); }
+        if (!down || down.crash) { results.push({ seed, down: down ? 'crash' : null }); continue; }
+        const killer = down.by === a.id ? a : down.by === b.id ? b : null, victim = down.bot === a.id ? a : b;
+        results.push({ seed, by: down.by, ok: !!killer && killer !== victim && killer.alive && !victim.alive && killer.ace.xp === BOT_XP * down.lvl, xp: killer?.ace.xp });
+    }
+    const kills = results.filter(r => r.by !== undefined);
+    check('botVsBotKill', kills.length >= 1 && kills.every(r => r.ok), results);
+}
+
+{   // shotsRecorded: every bullet the bots fire is in takeShots() exactly once, stamped with the server time of its step
+    const { sim } = makeRoom(89);
+    let fired = 0, recorded = 0, stampsOk = true, shapeOk = true;
+    const shotsOf = () => [...sim.bots.values()].reduce((n, b) => n + b.shots, 0);
+    for (let i = 0; i < 2400; i++) {
+        const before = shotsOf();
+        sim.step(1);
+        const sh = sim.takeShots();
+        fired += shotsOf() - before; recorded += sh.length;
+        if (sh.length !== shotsOf() - before) stampsOk = false;
+        for (const e of sh) {
+            if (e[1] !== sim.clock) stampsOk = false;
+            if (e.length !== 8 || !sim.bots.has(e[0]) || !e.slice(1).every(Number.isFinite)) shapeOk = false;
+        }
+    }
+    check('shotsRecorded', fired > 50 && recorded === fired && stampsOk && shapeOk && sim.takeShots().length === 0, { fired, recorded, stampsOk, shapeOk });
+}
+
+{   // lastHitByWindow: a bot's hit on a player is its kill for LAST_HIT_MS (10 s), not after
+    const combat = createCombat({ rng: mulberry32(2) });
+    combat.recordHit(7, 5, 'gun', { bot: 'b3', name: 'Grim Viper', team: 1 }, 1000);
+    const at9 = combat.lastHitBy(7, 10000), at11 = combat.lastHitBy(7, 12000);
+    check('lastHitByWindow', LAST_HIT_MS === 10000 && at9?.bot === 'b3' && at9.name === 'Grim Viper' && at9.team === 1 && at11 === null && combat.lastHitBy(8, 1000) === null, { at9, at11 });
+}
+
+{   // hitFraction (RESEARCH Pitfall 6): a medium bot vs a straight-flying target (24 start geometries × 3 speeds), with the
+    // 100 ms window and with one sample; the window may cost hits, but not more than two thirds of them
+    const runs = [0.45, 0.6, 0.8].flatMap(s => Array.from({ length: 24 }, (_, k) => ({ seed: k + 1, s })));
+    const sum = windowMs => runs.map(r => chase({ ...r, windowMs })).reduce((a, r) => ({ hits: a.hits + r.hits, shots: a.shots + r.shots }), { hits: 0, shots: 0 });
+    const win = sum(BOT_HIT_WINDOW_MS), one = sum(0);
+    const fWin = win.hits / win.shots, fOne = one.hits / one.shots;
+    check('hitFraction', fOne > 0 && fWin >= fOne / 3, { windowed: { ...win, fraction: +fWin.toFixed(3) }, single: { ...one, fraction: +fOne.toFixed(3) }, ratio: +(fWin / fOne).toFixed(3) });
 }
 
 process.exit(failures ? 1 : 0);

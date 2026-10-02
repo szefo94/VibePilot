@@ -17,6 +17,9 @@
 // and a BotDirector (sim/botDirector.mjs) that fill both teams with the server's own bots; the 20 Hz tick runs the sim's
 // 60 Hz steps and sends the bots in SNAP. Players' hits on them (BOT_HIT) are checked by the sim; the server alone sends
 // BOT_DOWN and BOT_ROSTER and scores bot kills. Clients' BOT / BOT_DOWN are ignored there (pvp/coop keep their host aces).
+// The bots' guns are the server's too (sim/combat.mjs): their bullets are flown and checked against the players' reported
+// poses; a hit goes to its victim alone as BOT_FIRE, every SNAP carries the bullets fired since the last one (sh) for the
+// tracers, and a player's DOWN is credited from the server's own last-hit record, not the client's hint.
 // One default room per mode ('lobby') is always listed; a room starts running when its first player joins. Only the game's own files are served over HTTP.
 // When its last player leaves, a room is kept emptyRoomTtlMs (paused: its bots don't fly, nothing scores) with its seed,
 // manifest, score and bots, so a player who rejoins carries on; after that it is deleted (0: at once).
@@ -38,7 +41,8 @@ import { createRoomWorld } from './world.mjs';
 import { BOT_XP, createRoomSim } from './sim/roomSim.mjs';
 import { createBotDirector } from './sim/botDirector.mjs';
 import { mulberry32 } from '../src/sim/rng.js';
-import { cleanName, cleanRoom, decode, DEFAULT_MODE, MATCH, DEFAULT_PORT, DEFAULT_ROOM, encode, EVENT_TEXT_MAX, FIRE_WEAPONS, LIMITS, MAX_REPORTED_HP, MODES, MSG, PROTOCOL_VERSION, PVP_DAMAGE, respawnPoint, spawnSlot, TEAM_SIZE, teamRespawn, teamSpawn, UNIT_ID, UNIT_WEAPONS, VALIDATION, WORLD } from '../src/net/protocol.js';
+import { GRACE_PERIOD } from '../src/config.js';
+import { cleanName, cleanRoom, decode, DEFAULT_MODE, MATCH, DEFAULT_PORT, DEFAULT_ROOM, encode, EVENT_TEXT_MAX, FIRE_WEAPONS, LIMITS, MAX_REPORTED_HP, MODES, MSG, PROTOCOL_VERSION, PVP_DAMAGE, PVP_KILL_XP, respawnPoint, spawnSlot, TEAM_SIZE, teamRespawn, teamSpawn, UNIT_ID, UNIT_WEAPONS, VALIDATION, WORLD } from '../src/net/protocol.js';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
@@ -122,7 +126,8 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         const s = c.team === null ? (respawn ? respawnPoint(c.slot) : spawnSlot(c.slot))
             : respawn ? teamRespawn(c.team) : teamSpawn(c.team, [...c.room.players.values()].filter(p => p.team === c.team).indexOf(c));
         Object.assign(c, { p: s.p, q: s.q, s: 0.3, hp: c.mh ?? 100, f: 0, alive: true, at: Date.now(), strikes: 0, respawnAt: 0 });
-        c.room.sim?.updateHuman(c.id, { p: c.p, q: c.q, s: c.s, alive: true });
+        const now = performance.now(); // the sim's clock: bot fire can't hurt a fresh spawn for GRACE_PERIOD
+        c.room.sim?.updateHuman(c.id, { p: c.p, q: c.q, s: c.s, alive: true, t: now, spawn: true, graceUntil: now + GRACE_PERIOD * 1000 });
         return s;
     }
 
@@ -196,7 +201,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             return;
         }
         Object.assign(c, { p: round(m.p, 2), q: round(m.q, 4), s: +m.s || 0, mh: Math.max(1, Math.min(MAX_REPORTED_HP, +m.mh || 100)), hp: Math.max(0, Math.min(MAX_REPORTED_HP, +m.hp || 0)), f: (m.f | 0) & 3, at: now, strikes: 0 });
-        c.room.sim?.updateHuman(c.id, { p: c.p, q: c.q, s: c.s }); // what the server's bots see of this player
+        c.room.sim?.updateHuman(c.id, { p: c.p, q: c.q, s: c.s, t: performance.now() }); // what the server's bots see and shoot at
     }
 
     // --- Server bots (serverBots modes) ---
@@ -217,7 +222,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         if (!sim) return;
         const humans = [...room.players.values()];
         sim.setHumans(humans.map(c => ({ id: c.id, team: c.team, name: c.name, alive: c.alive })));
-        for (const c of humans) sim.updateHuman(c.id, { p: c.p, q: c.q, s: c.s, alive: c.alive });
+        for (const c of humans) sim.updateHuman(c.id, { p: c.p, q: c.q, s: c.s, alive: c.alive, t: performance.now() });
         const before = new Map(sim.bots);
         room.director.sync([0, 1].map(t => humans.filter(c => c.team === t).length), performance.now(), humans.map(c => c.name));
         let statsChanged = false;
@@ -236,16 +241,26 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         room.rosterKey = key;
         broadcast(room, MSG.BOT_ROSTER, { bots });
     }
-    /** The sim's events: a bot went down — shot by a player (kill credit, score for the shooter's team), rammed or crashed (a death). */
+    /**
+     * The sim's events: a bot's shot hit a player (BOT_FIRE to that player only); a bot went down — shot by a player
+     * (kill credit, score for the shooter's team) or by another bot (credit and score for the bot's team; the sim already
+     * paid it its XP), rammed or crashed (a death).
+     */
     function simEvent(room, ev) {
+        if (ev.type === 'playerHit') {
+            const victim = room.players.get(ev.victim);
+            if (victim?.alive) send(victim, MSG.BOT_FIRE, { dmg: ev.dmg, w: ev.w, bot: ev.name, team: ev.team });
+            return;
+        }
         if (ev.type !== 'botDown') return;
         const killer = ev.by !== null && ev.by !== undefined ? room.players.get(ev.by) ?? null : null;
-        const byTeam = killer && killer.team !== ev.team ? killer.team : null;
-        const xp = killer ? room.sim.bots.get(ev.bot)?.ace.xpValue ?? BOT_XP : 0;
-        broadcast(room, MSG.BOT_DOWN, { bot: ev.bot, name: ev.name, team: ev.team, by: killer ? killer.id : null, byBot: null, byTeam, xp, crash: ev.crash ? true : undefined });
+        const killerBot = !killer && typeof ev.by === 'string' ? room.sim.bots.get(ev.by) ?? null : null;
+        const byTeam = killer && killer.team !== ev.team ? killer.team : killerBot && killerBot.team !== ev.team ? killerBot.team : null;
+        const xp = killer ? room.sim.bots.get(ev.bot)?.ace.xpValue ?? BOT_XP : killerBot ? BOT_XP * (ev.lvl ?? 1) : 0;
+        broadcast(room, MSG.BOT_DOWN, { bot: ev.bot, name: ev.name, team: ev.team, by: killer ? killer.id : null, byBot: killerBot ? killerBot.name : null, byTeam, xp, crash: ev.crash ? true : undefined });
         if (!room.match) { // between matches nothing scores
             if (byTeam !== null) room.score[byTeam]++;
-            tally(room, `b:${ev.name}`, ev.team, killer ? `p${killer.id}` : null, byTeam);
+            tally(room, `b:${ev.name}`, ev.team, killer ? `p${killer.id}` : killerBot ? `b:${killerBot.name}` : null, byTeam);
             checkMatch(room);
         }
         if (killer) log(paint('33', `☠ ${killer.name}#${killer.id} ➜ ${ev.name} (bot)`) + paint('2', ` · ${room.key}`)); // players' kills only
@@ -268,10 +283,18 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
                 if (!c.alive) break;
                 let killer = mode.pvp && m.by !== c.id ? room.players.get(m.by) : null;
                 if (killer && mode.teams && killer.team === c.team) killer = null; // no friendly fire, so no teamkill credit
-                const byTeam = mode.teams ? (killer ? killer.team : (m.byTeam === 0 || m.byTeam === 1) && m.byTeam !== c.team ? m.byTeam : null) : null;
+                // Server bots: the server's own record of the last bot hit (<= LAST_HIT_MS) decides, and the client's bot /
+                // byTeam hint is ignored - unless a player's hit the server relayed (HIT) came later: then it's that player's kill
+                const now = performance.now();
+                let shot = mode.serverBots ? room.sim?.combat.lastHitBy(c.id, now) ?? null : null;
+                if (shot && killer && c.lastPvpHit?.by === killer.id && c.lastPvpHit.at > shot.at) shot = null;
+                if (shot) killer = null;
+                const byTeam = shot ? (shot.team !== c.team ? shot.team : null)
+                    : mode.teams ? (killer ? killer.team : (m.byTeam === 0 || m.byTeam === 1) && m.byTeam !== c.team ? m.byTeam : null) : null;
                 c.alive = false; c.hp = 0; c.respawnAt = Date.now() + LIMITS.respawnMs;
                 room.sim?.updateHuman(c.id, { alive: false });
-                const bot = !killer && (byTeam !== null || (!mode.teams && m.bot)) ? String(m.bot ?? '').slice(0, 24) : null;
+                const bot = shot ? shot.name : !killer && (byTeam !== null || (!mode.teams && m.bot)) ? String(m.bot ?? '').slice(0, 24) : null;
+                if (shot && byTeam !== null) room.sim.creditKill(shot.bot, PVP_KILL_XP); // the bot levels up from its kill (D-11)
                 broadcast(room, MSG.DOWN, { id: c.id, by: killer ? killer.id : null, byTeam, bot });
                 if (!room.match) { // between matches nothing scores
                     if (byTeam !== null) room.score[byTeam]++;
@@ -296,6 +319,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
                 if (!target || target === c || !target.alive || !c.alive || !cap) return;
                 if (mode.teams && target.team === c.team) return; // no friendly fire
                 send(target, MSG.HIT, { from: c.id, dmg: Math.min(cap, Math.max(0, +m.dmg || 0)), w: m.w });
+                target.lastPvpHit = { by: c.id, at: performance.now() }; // DOWN weighs it against the server bots' last hit
                 break;
             }
             case MSG.UNIT_HIT: {
@@ -522,7 +546,11 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             if (!room.players.size) continue;
             const players = [...room.players.values()].map(c => ({ id: c.id, p: c.p, q: c.q, s: c.s, hp: c.hp, mh: c.mh ?? 100, f: c.alive ? c.f : 0, alive: c.alive }));
             const snap = { tick: room.tick, time: now, players };
-            if (room.sim) snap.bots = room.sim.snapshot();
+            if (room.sim) {
+                snap.bots = room.sim.snapshot();
+                const toSnapTime = now - performance.now(); // shots are stamped on the sim's clock; SNAP time is Date.now()
+                snap.sh = room.sim.takeShots().map(s => { s[1] = Math.round(s[1] + toSnapTime); return s; });
+            }
             const msg = encode(MSG.SNAP, snap);
             for (const c of room.players.values()) if (c.ws.readyState === c.ws.OPEN) sendRaw(c, msg);
         }

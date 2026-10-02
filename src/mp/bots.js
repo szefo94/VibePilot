@@ -8,6 +8,9 @@
  *             weapon, the lock-on and missile homing treat them like targets; a hit goes to the server as BOT_HIT with
  *             the bot's position at that moment (p), and the server checks it, downs the bot and scores the kill
  *             (BOT_DOWN pays the shooter its XP). Flying into a bot downs it too (BOT_HIT ram).
+ *             Their guns are the server's: every SNAP lists the bullets fired since the last one (sh: origin, velocity,
+ *             server time), and each is drawn as a tracer once serverNow() − 100 ms reaches its time — the same clock the
+ *             bots are drawn on, so the tracers on screen are the bullets the server checks. Only BOT_FIRE does damage.
  *   pvp/coop  Ace Hunt as in single player (RULES.ace on the host), but its aces hunt every player:
  *     host    shares every ace ten times a second (BOT) with their missiles and bomb / napalm drops; hits on remote
  *             players ride along (BOT.hits, the server hands each to its target as BOT_FIRE). Hits other players land on
@@ -26,7 +29,9 @@ import { damagePlayer } from '../combat/collision.js';
 import { awardKill } from '../game/progression.js';
 import { onHook } from '../game/hooks.js';
 import { setRules } from '../game/rules.js';
-import { FLARE_DURATION } from '../config.js';
+import { FLARE_DURATION, enemyBulletLife, waterLevel } from '../config.js';
+import { _up3 } from '../core/scratch.js';
+import { tracer } from '../effects/projectileModels.js';
 import { state } from '../state.js';
 import { plane } from '../player/plane.js';
 import { showNotification } from '../ui/notifications.js';
@@ -163,6 +168,7 @@ function clearGuestBots() {
     for (const id of [...bots.keys()]) removeBot(id);
     for (const x of missiles.values()) scene.remove(x.mesh);
     missiles.clear(); outgoing.clear();
+    clearTracers();
     setWarning('');
 }
 function setWarning(text) {
@@ -198,9 +204,55 @@ function onSnapBots(m) {
             b.samples.push({ t: m.time, p: [x, y, z], q: [qx, qy, qz, qw], alive: true });
             if (b.samples.length > 10) b.samples.shift();
         }
-        Object.assign(b, { hp: +hp || 0, mh: r.mh, lvl: r.lvl, speed: +s || 0, firing: ((f | 0) & BOT_FLAGS.firing) !== 0, seenAt: now });
+        // No cosmetic tracers from the firing flag (remoteFx gunfire): the real bullets come in SNAP.sh
+        Object.assign(b, { hp: +hp || 0, mh: r.mh, lvl: r.lvl, speed: +s || 0, firing: false, gunOn: ((f | 0) & BOT_FLAGS.firing) !== 0, seenAt: now });
     }
     for (const id of [...bots.keys()]) if (!seen.has(id)) removeBot(id); // between lives (its BOT_DOWN came first)
+    queueShots(m.sh);
+}
+
+// --- tdm: the server's bullets (SNAP.sh), drawn on the server clock -------------------------------------------------
+const FRAME_MS = 1000 / 60, MAX_SHOTS = 200;
+const shotQueue = [];  // { t, p, v } waiting for serverNow() − SERVER_DELAY to reach t (server ms)
+const tracers = [];    // { mesh, v, life } in flight
+const tracerPool = [];
+let shotsDrawn = 0;
+const _dir = new THREE.Vector3();
+/** SNAP.sh: [[bot, t, x, y, z, vx, vy, vz]] — each bullet once, in the SNAP after it was fired. */
+function queueShots(sh) {
+    if (!Array.isArray(sh)) return;
+    for (const e of sh.slice(0, MAX_SHOTS)) {
+        if (!Array.isArray(e) || e.length < 8) continue;
+        const [, t, x, y, z, vx, vy, vz] = e;
+        if ([t, x, y, z, vx, vy, vz].every(Number.isFinite)) shotQueue.push({ t, p: [x, y, z], v: [vx, vy, vz] });
+    }
+    if (shotQueue.length > MAX_SHOTS) shotQueue.splice(0, shotQueue.length - MAX_SHOTS);
+}
+/** Launch the bullets whose time has come (from their origin, advanced for the frames since), fly the rest straight. dt: frames. */
+function updateTracers(dt, tNow) {
+    for (let i = shotQueue.length - 1; i >= 0; i--) {
+        const s = shotQueue[i];
+        if (tNow < s.t) continue;
+        shotQueue.splice(i, 1);
+        const age = (tNow - s.t) / FRAME_MS;
+        if (age >= enemyBulletLife) continue;
+        const mesh = tracerPool.pop() ?? tracer(0xff4a12), v = new THREE.Vector3().fromArray(s.v); // the single-player enemy bullet's look
+        mesh.position.fromArray(s.p).addScaledVector(v, age);
+        if (v.lengthSq() > 0) mesh.quaternion.setFromUnitVectors(_up3, _dir.copy(v).normalize());
+        scene.add(mesh);
+        tracers.push({ mesh, v, life: enemyBulletLife - age });
+        shotsDrawn++;
+    }
+    for (let i = tracers.length - 1; i >= 0; i--) {
+        const f = tracers[i];
+        f.mesh.position.addScaledVector(f.v, dt);
+        f.life -= dt;
+        if (f.life <= 0 || f.mesh.position.y < waterLevel) { scene.remove(f.mesh); tracerPool.push(f.mesh); tracers.splice(i, 1); }
+    }
+}
+function clearTracers() {
+    for (const f of tracers) { scene.remove(f.mesh); tracerPool.push(f.mesh); }
+    tracers.length = 0; shotQueue.length = 0;
 }
 /** pvp/coop guests: the host's aces (BOT), on local receive time. */
 function onBots(m) {
@@ -227,8 +279,9 @@ function onBots(m) {
     }
     for (const [id, s] of missiles) if (!seen.has(id)) { scene.remove(s.mesh); missiles.delete(id); }
 }
-function updateGuestBots() {
+function updateGuestBots(dt) {
     const now = performance.now(), t = serverBots ? serverNow() - SERVER_DELAY : now - INTERP_DELAY; // tdm: the players' clock
+    if (serverBots) updateTracers(dt, t);
     for (const [id, b] of bots) {
         if (now - b.seenAt > STALE_MS) { removeBot(id); continue; }
         sampleAt(b.samples, t, b.group);
@@ -315,7 +368,7 @@ export function updateBots(rawDelta) {
     if (hosting) {
         updateHostViews();
         if ((sendTimer -= rawDelta * 1000) <= 0) { sendTimer = SEND_MS; if (net.peers.size) shareBots(); else { hitsOwed.clear(); drops.length = 0; if ((idleShare = (idleShare + 1) % 20) === 0) shareBots(); } } // alone: every 2 s, so the room picker can count the aces
-    } else if (net.status === 'online') updateGuestBots();
+    } else if (net.status === 'online') updateGuestBots(rawDelta * 60);
 }
 
 /** Bots whose gunfire remoteFx.js draws: the host's aces (at remote pilots) or the bots this browser draws. */
@@ -339,6 +392,6 @@ export function botKiller() {
 }
 
 /** For tests and debugging. */
-export const botStats = () => ({ hosting, serverBots, roster: [...roster.values()], aces: rivalList().filter(r => !r.gone).length, missiles: missiles.size,
+export const botStats = () => ({ hosting, serverBots, roster: [...roster.values()], aces: rivalList().filter(r => !r.gone).length, missiles: missiles.size, tracers: tracers.length, shotsDrawn,
     bots: [...bots.values()].map(b => ({ id: b.id, name: b.name, team: b.team, tier: b.tier, hp: b.hp, shown: b.shown, proxy: !!b.unit, p: b.group.position.toArray().map(r2),
         label: { name: b.label.name, bot: b.label.bot, stars: b.label.stars } })) });

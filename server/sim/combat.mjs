@@ -1,0 +1,157 @@
+// Bot weapons on the server (D-05..D-08, D-15): the bullets the room's bots fire are flown here, and they alone decide
+// what a bot hits — players and other bots. No flight math: the aim is the single-player enemy-bullet aim
+// (src/sim/combatRules.js aimEnemyBullet), the rest is straight-line ballistics and hit tests.
+//
+//   createCombat({ rng, onEvent, hitBot, windowMs, playerHitR })
+//     rng       the room's random source (the 3 aim-spread draws per bullet come from it, in step order)
+//     onEvent   { type: 'playerHit', victim, dmg, w, bot, name, team } when a bot's shot lands on a player
+//     hitBot    (victimBot, dmg, byBotId, nowMs) → the sim applies a bot's hit on another bot (HP, down, kill XP)
+//     windowMs  the target-favouring window (default BOT_HIT_WINDOW_MS; 0 = a single sample, for measurements)
+//     playerHitR  bullet vs player radius (default PLAYER_HIT_R; for measurements)
+//   → { bullets, spawnBullet, step, lastHitBy, takeShots, recordHit, poseAt }
+//
+// Fair to the target under lag (D-06): a player is hit only when the bullet's path this step passes within
+// PLAYER_HIT_R of where the player reported being now AND BOT_HIT_WINDOW_MS earlier (poseAt over the player's pose
+// ring). A shot that would only have hit one of the two is a miss, so a dodge on the player's own screen is never
+// turned into a hit by the server. No bot damage reaches a player inside the spawn grace, behind burning flares (the
+// bullet is spent, as single-player's flares deflect it) or on the bot's own team.
+//
+// Bot-vs-bot (D-08): the same bullets, against a sphere of BOT_BULLET_HIT_R round the other bot's current pose.
+//
+// Every bullet is queued once for SNAP.sh (D-15) as [bot, t, x, y, z, vx, vy, vz] — server ms, origin (2 dp) and
+// velocity (units per frame, 3 dp) — so each browser draws the very bullets checked here.
+import { Vector3 } from '../../three.module.min.js';
+import { aimEnemyBullet } from '../../src/sim/combatRules.js';
+import { MAP_BOUNDARY, RIVAL, enemyBulletLife, groundLevel } from '../../src/config.js';
+
+/** How far back the second pose of the target-favouring window is (D-06 "~100 ms"). */
+export const BOT_HIT_WINDOW_MS = 100;
+/** Bullet vs player: the player's hit sphere (plane.js planeSphereRadius 2.5) + the enemy bullet's 2.8 — single-player parity. */
+export const PLAYER_HIT_R = 2.5 + 2.8;
+/** Bullet vs bot: the ace's collision radius + the enemy bullet's 2.8 (RESEARCH A2). */
+export const BOT_BULLET_HIT_R = RIVAL.collisionRadius + 2.8;
+/** A bot's last hit on a player is credited for that player's death up to this long after it (DOWN). */
+export const LAST_HIT_MS = 10000;
+/** Past the newest reported pose, the player is carried along its reported velocity this long; later → unknown (a miss). */
+export const POSE_EXTRAPOLATE_MS = 150;
+/** Poses kept per player (one per accepted STATE, 20 Hz): 600 ms, enough for the window plus a late step. */
+export const POSE_RING = 12;
+
+const STEP_MS = 1000 / 60;
+const MAX_SHOTS = 512; // undrained shot queue bound (a room nobody reads)
+const r2 = v => +v.toFixed(2), r3 = v => +v.toFixed(3);
+
+/**
+ * Where a player was at server time `t`, from its pose ring [{ t, x, y, z, vx, vy, vz }] (oldest first; v in units
+ * per frame): interpolated between reports, carried along the newest report's velocity for POSE_EXTRAPOLATE_MS past
+ * it, else null (before the ring, or no recent report). Writes into `out`.
+ */
+export function poseAt(history, t, out) {
+    const n = history.length;
+    if (!n || t < history[0].t) return null;
+    const last = history[n - 1];
+    if (t >= last.t) {
+        const ahead = t - last.t;
+        if (ahead > POSE_EXTRAPOLATE_MS) return null;
+        const f = ahead / STEP_MS;
+        return out.set(last.x + last.vx * f, last.y + last.vy * f, last.z + last.vz * f);
+    }
+    let i = n - 2;
+    while (i > 0 && history[i].t > t) i--;
+    const a = history[i], b = history[i + 1], span = b.t - a.t, k = span > 0 ? (t - a.t) / span : 1;
+    return out.set(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, a.z + (b.z - a.z) * k);
+}
+
+const _v = new Vector3();
+/** A pose ring entry: where a player is at server ms `t` and its velocity (units per frame along its nose). */
+export function poseEntry(t, p, q, speed) {
+    _v.set(0, 0, 1).applyQuaternion(q).multiplyScalar(speed);
+    return { t, x: p.x, y: p.y, z: p.z, vx: _v.x, vy: _v.y, vz: _v.z };
+}
+
+const _seg = new Vector3(), _rel = new Vector3();
+/** Squared distance from point `p` to the segment a → b. */
+function segDistSq(a, b, p) {
+    _seg.subVectors(b, a);
+    _rel.subVectors(p, a);
+    const len = _seg.lengthSq(), k = len > 0 ? Math.max(0, Math.min(1, _rel.dot(_seg) / len)) : 0;
+    return _rel.addScaledVector(_seg, -k).lengthSq();
+}
+
+export function createCombat({ rng, onEvent = () => {}, hitBot = () => {}, windowMs = BOT_HIT_WINDOW_MS, playerHitR = PLAYER_HIT_R }) {
+    const bullets = [];   // { bot, name, team, p, prev, v, life, dmg }
+    let shots = [];       // SNAP.sh queue
+    const lastHits = new Map(); // victim id → { bot, name, team, at }
+    const _dir = new Vector3();
+
+    /** A bot's round (world.fireGun): the single-player enemy-bullet aim at `aim`, the bot's muzzle velocity + its own speed. */
+    function spawnBullet(ace, target, muzzle, aim, damage, nowMs) {
+        aimEnemyBullet(muzzle, aim, target.quaternion, target.speed, rng, _dir);
+        const v = _dir.clone().multiplyScalar(RIVAL.bulletSpeed + ace.fl.speed);
+        const b = { bot: ace.id, name: ace.callsign, team: ace.team, p: muzzle.clone(), prev: muzzle.clone(), v, life: enemyBulletLife, dmg: damage };
+        bullets.push(b);
+        shots.push([b.bot, nowMs, r2(b.p.x), r2(b.p.y), r2(b.p.z), r3(v.x), r3(v.y), r3(v.z)]);
+        if (shots.length > MAX_SHOTS) shots.shift();
+        return b;
+    }
+
+    /** A bot's shot landed on player `victim`: remembered for the kill credit, and reported (BOT_FIRE to that player). */
+    function recordHit(victim, dmg, w, by, nowMs) {
+        lastHits.set(victim, { bot: by.bot, name: by.name, team: by.team, at: nowMs });
+        onEvent({ type: 'playerHit', victim, dmg, w, bot: by.bot, name: by.name, team: by.team });
+    }
+
+    /** The bot whose shot last hit `victimId`, if within LAST_HIT_MS of `nowMs`: { bot, name, team, at }, else null. */
+    function lastHitBy(victimId, nowMs) {
+        const h = lastHits.get(victimId);
+        return h && nowMs - h.at <= LAST_HIT_MS && nowMs >= h.at ? h : null;
+    }
+
+    /** SNAP.sh: the shots queued since the last call. */
+    function takeShots() {
+        const out = shots;
+        shots = [];
+        return out;
+    }
+
+    /**
+     * One step of dt frames at server time `nowMs`: every bullet moves, then is tested along its path against the
+     * players (`humans`: the sim's map — { id, team, alive, posed, history, graceUntil, flareUntil }) and bots.
+     */
+    function step(dt, nowMs, humans, bots) {
+        if (!bullets.length) return;
+        // Each player's two window poses, once per step (null: unknown → can't be hit)
+        const targets = [];
+        for (const h of humans.values()) {
+            if (!h.alive || !h.posed) continue;
+            const a = poseAt(h.history, nowMs, new Vector3()), z = a && poseAt(h.history, nowMs - windowMs, new Vector3());
+            if (a && z) targets.push({ h, a, z });
+        }
+        const rh = playerHitR * playerHitR, rb = BOT_BULLET_HIT_R * BOT_BULLET_HIT_R;
+        for (let i = bullets.length - 1; i >= 0; i--) {
+            const b = bullets[i], p = b.p;
+            b.prev.copy(p);
+            p.addScaledVector(b.v, dt);
+            b.life -= dt;
+            let spent = b.life <= 0 || p.y < groundLevel || Math.abs(p.x) > MAP_BOUNDARY || Math.abs(p.z) > MAP_BOUNDARY;
+            if (!spent) for (const { h, a, z } of targets) {
+                if (h.team === b.team) continue;
+                if (segDistSq(b.prev, p, a) >= rh || segDistSq(b.prev, p, z) >= rh) continue; // must hit across the whole window
+                if (nowMs < (h.graceUntil ?? -Infinity)) continue;                              // spawn grace: it flies on
+                spent = true;
+                if (nowMs >= (h.flareUntil ?? -Infinity)) recordHit(h.id, b.dmg, 'gun', b, nowMs); // flares deflect it
+                break;
+            }
+            if (!spent) for (const o of bots.values()) {
+                if (!o.alive || o.team === b.team || o.id === b.bot) continue;
+                if (segDistSq(b.prev, p, o.ace.group.position) >= rb) continue;
+                spent = true;
+                hitBot(o, b.dmg, b.bot, nowMs);
+                break;
+            }
+            if (spent) bullets.splice(i, 1);
+        }
+    }
+
+    return { bullets, spawnBullet, step, lastHitBy, takeShots, recordHit, poseAt };
+}
