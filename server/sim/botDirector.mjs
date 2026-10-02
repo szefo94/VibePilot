@@ -1,6 +1,6 @@
 // The bot director: keeps each TDM team at TEAM_SIZE pilots — humans first, server bots (roomSim.mjs) fill the rest.
 //
-//   createBotDirector(sim, rng) → { slots, sync(humansPerTeam, now, humanNames) }
+//   createBotDirector(sim, rng) → { slots, sync(humansPerTeam, now, humanNames), tick(now) }
 //
 // Slots (D-09, D-10): each team's bots fill BOT_SLOTS in order — slot 0 is the team's ace (RIVAL_SKILL.hard), then
 // two average (medium) and two weak (easy) pilots. With n humans on a team it keeps the first TEAM_SIZE − n slots,
@@ -11,11 +11,16 @@
 // Names (D-03): drawn with the room rng from the shared callsign pool (src/net/callsigns.js), unique in the room and
 // never a human's name (case-insensitive, after cleanName). A bot keeps its name for as long as it holds its slot.
 //
+// Respawn (D-12, D-16): a downed bot comes back LIMITS.respawnMs after it went down — the players' delay — at a
+// clear point near its team's start, with the same id, name, tier, level and XP (roomSim respawnBot). A bot removed
+// for a joining human is dropped for good (server.mjs deletes its b:<name> stats).
+//
 // Spawns: teamRespawn(team, rng), redrawn up to SPAWN_TRIES times until it is SPAWN_CLEARANCE from every other
 // aircraft (they would collide at once) and clears the terrain by RIVAL.groundMargin (TEAM_Y alone does not clear the
-// highest peaks); a point still too low after that is lifted clear of the terrain.
+// highest peaks). When every draw is blocked (a crowded spawn area) it tries fixed rings just outside the 250-unit
+// respawn disk (no rng draws), then settles for the roomiest point it saw; a point still too low is lifted.
 import { RIVAL } from '../../src/config.js';
-import { TEAM_SIZE, cleanName, teamRespawn } from '../../src/net/protocol.js';
+import { LIMITS, TEAM_SIZE, cleanName, teamRespawn, teamSpawn } from '../../src/net/protocol.js';
 import { pickCallsign } from '../../src/net/callsigns.js';
 
 /** Tier of each team slot, strongest first: 1 ace, 2 average, 2 weak. */
@@ -23,6 +28,7 @@ export const BOT_SLOTS = Object.freeze(['hard', 'medium', 'medium', 'easy', 'eas
 /** A bot spawns at least this far from every other aircraft. */
 export const SPAWN_CLEARANCE = 90;
 const SPAWN_TRIES = 12;
+const RINGS = [300, 380, 460], RING_STEPS = 16;   // fallback spawn points around the team's start
 
 export function createBotDirector(sim, rng) {
     const slots = [[], []]; // team → bot ids, in slot order
@@ -35,13 +41,27 @@ export function createBotDirector(sim, rng) {
         for (const h of sim.humans.values()) if (h.posed && h.alive) list.push(h.position);
         return list;
     }
-    const clearOf = (s, others) => s.p[1] >= floorAt(s.p) && others.every(o => Math.hypot(o.x - s.p[0], o.y - s.p[1], o.z - s.p[2]) >= SPAWN_CLEARANCE);
+    const room = (p, others) => others.reduce((m, o) => Math.min(m, Math.hypot(o.x - p[0], o.y - p[1], o.z - p[2])), Infinity);
+    const clearOf = (s, others) => s.p[1] >= floorAt(s.p) && room(s.p, others) >= SPAWN_CLEARANCE;
 
-    /** A spawn point for `team` clear of other aircraft and the terrain (bounded redraws, then lifted). */
+    /** A spawn point for `team` clear of other aircraft and the terrain (bounded redraws, fixed rings, then the roomiest). */
     function spawnPoint(team) {
         const others = busy();
-        let s = teamRespawn(team, rng);
-        for (let i = 0; i < SPAWN_TRIES && !clearOf(s, others); i++) s = teamRespawn(team, rng);
+        let s = teamRespawn(team, rng), best = s;
+        for (let i = 0; i < SPAWN_TRIES && !clearOf(s, others); i++) {
+            s = teamRespawn(team, rng);
+            if (room(s.p, others) > room(best.p, others)) best = s;
+        }
+        if (!clearOf(s, others)) {
+            const [cx, cy, cz] = teamSpawn(team, (TEAM_SIZE - 1) / 2).p;
+            s = best;
+            ring: for (const d of RINGS) {
+                for (let k = 0; k < RING_STEPS; k++) {
+                    const a = (k / RING_STEPS) * Math.PI * 2, p = [+(cx + Math.cos(a) * d).toFixed(2), cy, +(cz + Math.sin(a) * d).toFixed(2)];
+                    if (clearOf({ p }, others)) { s = { p, q: best.q }; break ring; }
+                }
+            }
+        }
         if (s.p[1] < floorAt(s.p)) s.p[1] = Math.ceil(floorAt(s.p) * 100) / 100;
         return s;
     }
@@ -72,5 +92,22 @@ export function createBotDirector(sim, rng) {
         return true;
     }
 
-    return { slots, sync };
+    /** Respawn every downed bot whose LIMITS.respawnMs is up (server ms, the clock downBot stamped). */
+    function tick(now) {
+        if (!sim.world.ready) return 0;
+        let n = 0;
+        for (const team of [0, 1]) {
+            for (const id of slots[team]) {
+                const bot = sim.bots.get(id);
+                if (!bot || bot.alive) continue;
+                bot.respawnAt ??= bot.downAt + LIMITS.respawnMs;
+                if (now < bot.respawnAt) continue;
+                const s = spawnPoint(team);
+                if (sim.respawnBot(id, s)) n++;
+            }
+        }
+        return n;
+    }
+
+    return { slots, sync, tick };
 }

@@ -8,17 +8,23 @@
 //     world     the RoomWorld (server/world.mjs): { ready, heightAt(x, z), pickups: { collectibles, markers }, units }
 //     rng       the room's random source (src/sim/rng.js mulberry32): every bot draw comes from it, in step order
 //     onEvent   called synchronously with { type: 'botDown', bot, name, team, lvl, by, crash? }
-//   → { bots, humans, world, adapter, frame, clock, addBot, removeBot, setHumans, updateHuman, step, snapshot, roster }
+//   → { bots, humans, world, adapter, frame, clock, addBot, removeBot, respawnBot, downBot, creditKill, setHumans, updateHuman,
+//       step, snapshot, roster }
 //
 // Bots are { id: 'b<n>', name, team, tierName, ace, alive }; ace = createAce(...) with a bare Object3D body, its tier
 // stored on it (ace.tier = RIVAL_SKILL[tierName]) and read through adapter.tier(ace) — never from browser settings.
 // Bots step in stable id order, so one seed gives one match.
 //
+// Chaser cap (BOT-06): at most MAX_CHASERS bots newly take the same human as their target. A human whose chasers
+// (other living bots with ai.targetId === that id, counted at the moment a bot looks, so bots later in the same
+// step see the earlier ones' picks) number MAX_CHASERS or more is left out of a bot's targets — unless that bot
+// already chases them, so a chaser is never pulled off. Enemy bots are always in view.
+//
 // Seams that stay no-ops here and are filled by later plans without changing the adapter shape: fireGun and
 // launchMissile (bullets and missiles, Plan 07; fireGun already records that the bot is firing), incoming (player
 // missile ghosts, Plan 07), farmUnits / unitHit / dropBomb (enemy units, Plan 08).
 import { Object3D, Quaternion, Vector3 } from '../../three.module.min.js';
-import { createAce, stepAce } from '../../src/sim/ace.js';
+import { createAce, rewardAce, stepAce } from '../../src/sim/ace.js';
 import { DIFFICULTY_PRESETS, RIVAL, RIVAL_SKILL } from '../../src/config.js';
 import { BOT_FLAGS } from '../../src/net/protocol.js';
 import { FLAG, flagPatrol, flagWaypoint } from '../../src/net/teamFlag.js';
@@ -27,6 +33,8 @@ import { FLAG, flagPatrol, flagWaypoint } from '../../src/net/teamFlag.js';
 export const STEP_MS = 1000 / 60;
 /** XP a bot is worth (× its level when another bot shoots it down, as the host bots did). */
 export const BOT_XP = 100;
+/** Most bots that may chase one human at a time (BOT-06): two keeps a human busy without a pile-on of five. */
+export const MAX_CHASERS = 2;
 
 const DIFFICULTY = DIFFICULTY_PRESETS.normal;        // D-10: one fixed difficulty; the tier scales the bot itself
 const COLLIDE_SQ = (RIVAL.collisionRadius * 2 * RIVAL.collisionScale) ** 2;
@@ -65,7 +73,7 @@ export function createRoomSim({ world, rng, onEvent = () => {} }) {
         const ace = createAce({ id: bot.id, callsign: bot.name, group, hp, xp: BOT_XP, level, tier, lastKnown: group.position.clone(),
             waypoint: waypoint ?? flagWaypoint(rng, ground), patrol: flagPatrol(ground), farms: true, rally, quiet: true });
         ace.tier = tier;
-        if (xp) ace.xp = xp;
+        ace.xp = xp;
         return ace;
     }
 
@@ -81,10 +89,21 @@ export function createRoomSim({ world, rng, onEvent = () => {} }) {
         };
     }
 
-    /** Who `bot` may hunt: living humans and living bots of the other team. */
+    /** Living bots other than `bot` chasing human `id` right now. */
+    function chasers(id, bot) {
+        let n = 0;
+        for (const o of bots.values()) if (o !== bot && o.alive && o.ace.ai.targetId === id) n++;
+        return n;
+    }
+
+    /** Who `bot` may hunt: living humans of the other team (under the chaser cap) and living enemy bots. */
     function targetsFor(bot) {
         const list = [];
-        for (const h of humans.values()) if (h.team !== bot.team && h.target.alive) list.push(h.target);
+        for (const h of humans.values()) {
+            if (h.team === bot.team || !h.target.alive) continue;
+            if (bot.ace.ai.targetId !== h.id && chasers(h.id, bot) >= MAX_CHASERS) continue; // enough bots on this one already
+            list.push(h.target);
+        }
         for (const o of bots.values()) if (o.team !== bot.team && o.alive) list.push(o.target);
         return list;
     }
@@ -151,6 +170,27 @@ export function createRoomSim({ world, rng, onEvent = () => {} }) {
         bots.delete(id);
         bot.alive = false;
         return bot;
+    }
+
+    /**
+     * Bring a downed bot back at { p, q } (D-16): the same id, name and tier, its level, max HP and XP kept, full HP and
+     * ammo, a fresh brain rallying to a new flag waypoint. False when the bot is unknown or alive.
+     */
+    function respawnBot(id, { p, q }) {
+        const bot = bots.get(id);
+        if (!bot || bot.alive) return false;
+        const old = bot.ace;
+        bot.ace = makeAce(bot, { p, q, level: old.level, maxHp: old.maxHp, xp: old.xp ?? 0 });
+        bot.alive = true;
+        bot.downAt = bot.respawnAt = null;
+        bot.history.length = 0;
+        return true;
+    }
+
+    /** XP for a bot's kill (D-11): rewardAce levels it — HP, skill and a full load, as in single-player. */
+    function creditKill(botId, xp) {
+        const bot = bots.get(botId);
+        if (bot?.alive) rewardAce(bot.ace, xp, adapter);
     }
 
     /** Mark a bot down (shot, crashed, rammed) and report it; false when it was not alive. */
@@ -228,6 +268,6 @@ export function createRoomSim({ world, rng, onEvent = () => {} }) {
         bots, humans, world, adapter,
         get frame() { return frame; },
         get clock() { return clock; },
-        addBot, removeBot, downBot, setHumans, updateHuman, step, snapshot, roster,
+        addBot, removeBot, respawnBot, downBot, creditKill, setHumans, updateHuman, step, snapshot, roster,
     };
 }
