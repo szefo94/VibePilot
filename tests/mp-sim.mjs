@@ -7,7 +7,7 @@ import { CALLSIGN_FIRST, CALLSIGN_SECOND } from '../src/net/callsigns.js';
 import { FLAG, flagTopY } from '../src/net/teamFlag.js';
 import { TERRAIN_SAMPLING, heightAt } from '../src/sim/heightField.js';
 import { mulberry32 } from '../src/sim/rng.js';
-import { BOT_XP, MAX_CHASERS, createRoomSim } from '../server/sim/roomSim.mjs';
+import { BOT_HIT_BUDGET_PER_S, BOT_HIT_CAPS, BOT_HIT_TOLERANCE, BOT_XP, MAX_CATCHUP, MAX_CHASERS, STEP_MS, createRoomSim } from '../server/sim/roomSim.mjs';
 import { BOT_SLOTS, SPAWN_CLEARANCE, createBotDirector } from '../server/sim/botDirector.mjs';
 
 let failures = 0;
@@ -217,6 +217,138 @@ const finitePose = b => [b.ace.group.position.x, b.ace.group.position.y, b.ace.g
         }
     }
     check('chaserCap', MAX_CHASERS === 2 && max <= MAX_CHASERS && atCap > 0 && unitOk && kept, { max, atCap, unitOk, kept, alive: living(sim).length });
+}
+
+// --- Task 3: 60 Hz fixed steps, pause without humans, player hits on bots -------------------------------------
+
+const poses = sim => [...sim.bots.values()].map(b => [b.id, b.alive, ...b.ace.group.position.toArray(), ...b.ace.group.quaternion.toArray()]);
+const samePoses = (a, b) => a.length === b.length && a.every((row, i) => row.length === b[i].length && row.every((v, k) => Object.is(v, b[i][k])));
+/** A room with one far-off human (so it may step), for the stepping checks. */
+function steppingRoom(seed) {
+    const r = makeRoom(seed);
+    r.sim.setHumans([{ id: 1, team: 0, name: 'Watcher' }]);
+    r.sim.updateHuman(1, { p: [1500, 100, 0], q: [0, 0, 0, 1], s: 0.5 });
+    return r;
+}
+
+{   // accumulatorParity: advance() at a steady 20 Hz ≡ a plain step(1) loop of the same length, bit for bit
+    const A = steppingRoom(51).sim, B = steppingRoom(51).sim;
+    let now = 1000, steps = 0;
+    A.advance(now);
+    for (let i = 0; i < 600; i++) steps += A.advance(now += 50);
+    for (let i = 0; i < steps; i++) B.step(1);
+    check('accumulatorParity', steps === 1800 && A.frame === B.frame && samePoses(poses(A), poses(B)), { steps, frames: [A.frame, B.frame] });
+}
+
+{   // jitterParity: 20-80 ms calls step exactly floor(elapsed / STEP_MS) times, with the same poses as a plain loop
+    const A = steppingRoom(53).sim, B = steppingRoom(53).sim, jitter = mulberry32(9);
+    let now = 0, steps = 0;
+    A.advance(now);
+    for (let i = 0; i < 300; i++) steps += A.advance(now += 20 + Math.floor(jitter() * 61));
+    const expected = Math.floor(now * 60 / 1000); // = floor(elapsed / STEP_MS), in exact integer arithmetic
+    for (let i = 0; i < steps; i++) B.step(1);
+    check('jitterParity', steps === expected && samePoses(poses(A), poses(B)) && Math.abs(STEP_MS - 1000 / 60) < 1e-12, { steps, expected, elapsed: now });
+}
+
+{   // maxCatchup: a 2 s stall catches up at most MAX_CATCHUP steps, and the next call is back to normal
+    const { sim } = steppingRoom(57);
+    sim.advance(0);
+    const normal = sim.advance(50), stall = sim.advance(2050), after = sim.advance(2100);
+    check('maxCatchup', MAX_CATCHUP === 6 && normal === 3 && stall === MAX_CATCHUP && after === 3, { normal, stall, after });
+}
+
+{   // browserLikeBand: dt = 60/144 partial steps (a 144 Hz browser) over the same sim time stay within ±5 % mean speed
+    // and ±30 % gunfire of the dt = 1 server run (summed over six matches: one fight is too chaotic to compare)
+    const run = (seed, dt, frames) => {
+        const { sim, director } = makeRoom(seed);
+        let speed = 0, weight = 0;
+        for (let i = 0, n = Math.round(frames / dt); i < n; i++) {
+            sim.step(dt);
+            director.tick(sim.clock);
+            for (const b of living(sim)) { speed += b.ace.fl.speed * dt; weight += dt; }
+        }
+        return { speed, weight, shots: [...sim.bots.values()].reduce((s, b) => s + b.shots, 0) };
+    };
+    const sum = rs => rs.reduce((a, r) => ({ speed: a.speed + r.speed, weight: a.weight + r.weight, shots: a.shots + r.shots }), { speed: 0, weight: 0, shots: 0 });
+    const seeds = [61, 62, 63, 64, 65, 66];
+    const server = sum(seeds.map(s => run(s, 1, 3600))), browser = sum(seeds.map(s => run(s, 60 / 144, 3600)));
+    const vS = server.speed / server.weight, vB = browser.speed / browser.weight;
+    const speedRatio = vB / vS, shotRatio = browser.shots / server.shots;
+    check('browserLikeBand', server.shots > 100 && Math.abs(speedRatio - 1) <= 0.05 && Math.abs(shotRatio - 1) <= 0.3,
+        { meanSpeed: [+vS.toFixed(4), +vB.toFixed(4)], shots: [server.shots, browser.shots], speedRatio: +speedRatio.toFixed(3), shotRatio: +shotRatio.toFixed(3) });
+}
+
+{   // pausedWithoutHumans: no humans → no steps, nothing moves; a human joins → no catch-up burst
+    const { sim } = makeRoom(59);
+    const before = poses(sim);
+    let now = 0, steps = 0;
+    for (let i = 0; i < 100; i++) steps += sim.advance(now += 50);
+    const frozen = steps === 0 && sim.frame === 0 && samePoses(before, poses(sim));
+    sim.setHumans([{ id: 1, team: 0, name: 'Late' }]);
+    const first = sim.advance(now + 50);
+    const notReady = makeRoom(59).sim;
+    notReady.world.ready = false;
+    notReady.setHumans([{ id: 1, team: 0, name: 'Early' }]);
+    notReady.advance(0);
+    const waits = notReady.advance(500) === 0 && notReady.frame === 0;
+    check('pausedWithoutHumans', frozen && first >= 1 && first <= 3 && waits, { steps, frame: sim.frame, frozen, first, waits });
+}
+
+{   // botHitValidation (BOT-02): team, alive, weapon, caps, per-second budget, hit point vs bot history, reach, ram, kill
+    const events = [];
+    const { sim, director } = makeRoom(71, [0, 0], [], e => events.push(e));
+    sim.setHumans([{ id: 1, team: 0, name: 'Red' }, { id: 2, team: 1, name: 'Blue' }, { id: 3, team: 0, name: 'Far' }]);
+    const [victim, tank, deadBot, rammed] = [2, 0, 3, 4].map(k => sim.bots.get(director.slots[1][k]));
+    const at = b => b.ace.group.position.toArray();
+    const near = (b, dz) => { const [x, y, z] = at(b); return [x, y, z + dz]; };
+    let now = 1000;
+    sim.advance(now);
+    const pose = () => {
+        sim.updateHuman(1, { p: near(victim, -150), q: [0, 0, 0, 1], s: 0.6 });
+        sim.updateHuman(2, { p: near(victim, 150), q: [0, 0, 0, 1], s: 0.6 });
+        sim.updateHuman(3, { p: near(victim, 2400), q: [0, 0, 0, 1], s: 0.6 });
+    };
+    for (let i = 0; i < 20; i++) { pose(); sim.advance(now += 50); }
+    pose();
+    const hit = (who, msg) => sim.playerHit(who, msg, now);
+    const r = {};
+    r.friendly = hit(2, { bot: victim.id, dmg: 4, w: 'bullet', p: at(victim) }) === null;
+    r.unknownBot = hit(1, { bot: 'b999', dmg: 4, w: 'bullet', p: at(victim) }) === null;
+    sim.downBot(deadBot.id, null, { now });
+    r.deadBot = hit(1, { bot: deadBot.id, dmg: 4, w: 'bullet', p: at(deadBot) }) === null;
+    r.unknownWeapon = hit(1, { bot: victim.id, dmg: 4, w: 'laser', p: at(victim) }) === null;
+    r.notAShooter = hit(99, { bot: victim.id, dmg: 4, w: 'bullet', p: at(victim) }) === null;
+    const hp0 = victim.ace.hp, clamped = hit(1, { bot: victim.id, dmg: 1000, w: 'bullet', p: at(victim) });
+    r.clamped = clamped?.applied === BOT_HIT_CAPS.bullet && victim.ace.hp === hp0 - BOT_HIT_CAPS.bullet;
+    const off = at(victim); off[0] += BOT_HIT_TOLERANCE.bullet + 60;
+    r.farPoint = hit(1, { bot: victim.id, dmg: 4, w: 'bullet', p: off }) === null;
+    r.badPoint = hit(1, { bot: victim.id, dmg: 4, w: 'bullet', p: [0, 'x', 0] }) === null;
+    r.outOfReach = hit(3, { bot: victim.id, dmg: 4, w: 'bullet', p: at(victim) }) === null;
+    // Budget: a bot that can take it all; hits within one second stop at BOT_HIT_BUDGET_PER_S, the next second is fresh
+    tank.ace.hp = 1e7;
+    sim.updateHuman(1, { p: near(tank, -300), q: [0, 0, 0, 1], s: 0.6 });
+    let spent = 0, refused = false;
+    for (let i = 0; i < 10 && !refused; i++) {
+        const res = hit(1, { bot: tank.id, dmg: BOT_HIT_CAPS.missile, w: 'missile', p: at(tank) });
+        if (res === null) refused = true; else spent += res.applied;
+    }
+    r.budget = refused && spent <= BOT_HIT_BUDGET_PER_S && spent > BOT_HIT_BUDGET_PER_S - BOT_HIT_CAPS.missile;
+    r.budgetResets = sim.playerHit(1, { bot: tank.id, dmg: 4, w: 'bullet', p: at(tank) }, now + 1000)?.applied === 4;
+    // Ram: only from close by; the bot goes down, nobody is credited
+    sim.updateHuman(1, { p: near(rammed, 300), q: [0, 0, 0, 1], s: 0.6 });
+    r.ramFar = hit(1, { bot: rammed.id, ram: true }) === null && rammed.alive;
+    sim.updateHuman(1, { p: near(rammed, 25), q: [0, 0, 0, 1], s: 0.6 });
+    const ram = hit(1, { bot: rammed.id, ram: true });
+    const ramEv = events.find(e => e.bot === rammed.id);
+    r.ram = ram?.down === true && ram.by === null && !rammed.alive && ramEv?.by === null;
+    // A lethal hit reports the kill with the shooter as killer
+    sim.updateHuman(1, { p: near(victim, -150), q: [0, 0, 0, 1], s: 0.6 });
+    victim.ace.hp = 3;
+    const kill = sim.playerHit(1, { bot: victim.id, dmg: 4, w: 'bullet', p: at(victim) }, now + 1000);
+    const killEv = events.find(e => e.bot === victim.id);
+    r.kill = kill?.down === true && kill.by === 1 && !victim.alive && killEv?.type === 'botDown' && killEv.by === 1 && killEv.team === 1;
+    r.deadAfterKill = sim.playerHit(1, { bot: victim.id, dmg: 4, w: 'bullet', p: at(victim) }, now + 1000) === null;
+    check('botHitValidation', Object.values(r).every(Boolean), r);
 }
 
 process.exit(failures ? 1 : 0);

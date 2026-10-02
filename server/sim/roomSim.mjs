@@ -9,7 +9,17 @@
 //     rng       the room's random source (src/sim/rng.js mulberry32): every bot draw comes from it, in step order
 //     onEvent   called synchronously with { type: 'botDown', bot, name, team, lvl, by, crash? }
 //   → { bots, humans, world, adapter, frame, clock, addBot, removeBot, respawnBot, downBot, creditKill, setHumans, updateHuman,
-//       step, snapshot, roster }
+//       step, advance, playerHit, snapshot, roster }
+//
+// Time (BOT-04, BOT-07): advance(now) runs the 60 Hz fixed steps that fit since the last call (dt is always exactly 1
+// frame, like the browser's MAX_SIM_STEP), at most MAX_CATCHUP per call after a stall. With no humans in the room, or
+// no World Manifest yet, it does not step at all and does not catch up later.
+//
+// Player hits on bots (BOT-02): playerHit(shooterId, BOT_HIT, now) applies a client's claimed hit only when the shooter
+// is a living human of the other team, the bot is alive, the weapon is known, the claimed point lies near where the
+// bot was in the last BOT_HIT_HISTORY_MS and the shooter is within the weapon's reach. Damage is clamped per message
+// (BOT_HIT_CAPS) and per shooter per second (BOT_HIT_BUDGET_PER_S); a lethal hit downs the bot with the shooter as
+// killer. A ram (the player flew into the bot) downs it with no credit.
 //
 // Bots are { id: 'b<n>', name, team, tierName, ace, alive }; ace = createAce(...) with a bare Object3D body, its tier
 // stored on it (ace.tier = RIVAL_SKILL[tierName]) and read through adapter.tier(ace) — never from browser settings.
@@ -25,16 +35,66 @@
 // missile ghosts, Plan 07), farmUnits / unitHit / dropBomb (enemy units, Plan 08).
 import { Object3D, Quaternion, Vector3 } from '../../three.module.min.js';
 import { createAce, rewardAce, stepAce } from '../../src/sim/ace.js';
-import { DIFFICULTY_PRESETS, RIVAL, RIVAL_SKILL } from '../../src/config.js';
-import { BOT_FLAGS } from '../../src/net/protocol.js';
+import { DIFFICULTY_PRESETS, MISSILE_FINAL_SPEED, NAPALM_DURATION, NAPALM_TICK_INTERVAL, RIVAL, RIVAL_SKILL, bombAoERadius, bombCooldownTime, bombDamage,
+    bulletDamage, bulletLife, bulletSpeed, ceilingLevel, gravity, groundLevel, maxSpeed, missileAoERadius, missileDamage, missileLife, napalmDamage,
+    napalmRadius, shootCooldownTime } from '../../src/config.js';
+import { BOT_FLAGS, UNIT_WEAPONS } from '../../src/net/protocol.js';
 import { FLAG, flagPatrol, flagWaypoint } from '../../src/net/teamFlag.js';
 
 /** One sim step in ms (dt = 1 frame at 60 fps, as the browser's MAX_SIM_STEP). */
 export const STEP_MS = 1000 / 60;
+/** Most steps one advance() may run: a stalled server catches up 100 ms, not the whole stall (CPU, T-01-16). */
+export const MAX_CATCHUP = 6;
 /** XP a bot is worth (× its level when another bot shoots it down, as the host bots did). */
 export const BOT_XP = 100;
 /** Most bots that may chase one human at a time (BOT-06): two keeps a human busy without a pile-on of five. */
 export const MAX_CHASERS = 2;
+
+// --- Player hits on bots (BOT-02): limits derived from the player's own weapons ----------------------------------
+// The player's damage multiplier at its peak: game/progression.js adds .25 per level, .01 less per level above 20,
+// so it stops growing at level 45 (1 + 19 × .25 + .24 + .23 + … + .01 = 8.75). Same formula; progression.js itself
+// cannot be imported here (DOM).
+function peakDamageMultiplier() {
+    let m = 1;
+    for (let level = 2; ; level++) {
+        const gain = Math.max(0, .25 - .01 * Math.max(0, level - 20));
+        if (gain <= 0) return m;
+        m += gain;
+    }
+}
+const PEAK = peakDamageMultiplier();
+/** One hit of each weapon from a player at peak level (combat/weapons.js, combat/projectiles.js rounding). */
+const PEAK_HIT = Object.freeze({
+    bullet: Math.round(bulletDamage * PEAK), missile: Math.round(missileDamage * PEAK),
+    bomb: Math.round(bombDamage * PEAK), napalm: Math.max(1, Math.round(napalmDamage * PEAK)),
+});
+/** Damage one BOT_HIT may claim, by weapon: a peak-level hit × 1.5 → { bullet: 14, missile: 1050, bomb: 525, napalm: 197 }. */
+export const BOT_HIT_CAPS = Object.freeze(Object.fromEntries(UNIT_WEAPONS.map(w => [w, Math.ceil(PEAK_HIT[w] * 1.5)])));
+/**
+ * Damage one shooter may deal to bots per second: everything a peak-level player can land in a second × 1.5 — a full
+ * second of gunfire, a missile pair, two bombs (bombCooldownTime) and napalm ticks → 3746.
+ */
+export const BOT_HIT_BUDGET_PER_S = Math.round(1.5 * (60 / shootCooldownTime * PEAK_HIT.bullet + 2 * PEAK_HIT.missile
+    + Math.ceil(60 / bombCooldownTime) * PEAK_HIT.bomb + 60 / NAPALM_TICK_INTERVAL * PEAK_HIT.napalm));
+/** How far back the bot poses go that a claimed hit point is checked against (the client draws bots ~100 ms late, plus lag). */
+export const BOT_HIT_HISTORY_MS = 300;
+const BOT_SPAN = RIVAL.wingHalfSpan + RIVAL.wingRadius, HIT_SLACK = 15; // a bot's hit shape reaches 19 from its centre
+/** Claimed hit point → nearest recent bot pose, by weapon: the hit shape plus the weapon's splash, plus slack. */
+export const BOT_HIT_TOLERANCE = Object.freeze({
+    bullet: BOT_SPAN + HIT_SLACK, missile: BOT_SPAN + missileAoERadius + HIT_SLACK,
+    bomb: BOT_SPAN + bombAoERadius + HIT_SLACK, napalm: BOT_SPAN + napalmRadius + HIT_SLACK,
+});
+// Shooter (latest pose) → hit point: how far the weapon travels in its life plus how far the shooter can fly meanwhile
+// (dive speed, VALIDATION), + 50. Bombs fall at most from the ceiling; napalm then burns NAPALM_DURATION.
+const PLANE_MAX = maxSpeed * 1.8, FALL = Math.sqrt(2 * (ceilingLevel - groundLevel) / gravity);
+export const BOT_HIT_REACH = Object.freeze({
+    bullet: Math.round((bulletSpeed + PLANE_MAX) * bulletLife + 50),
+    missile: Math.round((MISSILE_FINAL_SPEED + PLANE_MAX) * missileLife + 50),
+    bomb: Math.round(2 * PLANE_MAX * FALL + 50),
+    napalm: Math.round(2 * PLANE_MAX * FALL + PLANE_MAX * NAPALM_DURATION + 50),
+});
+/** A ram counts when the player was this close to the bot. */
+export const RAM_RANGE = 40;
 
 const DIFFICULTY = DIFFICULTY_PRESETS.normal;        // D-10: one fixed difficulty; the tier scales the bot itself
 const COLLIDE_SQ = (RIVAL.collisionRadius * 2 * RIVAL.collisionScale) ** 2;
@@ -47,6 +107,7 @@ export function createRoomSim({ world, rng, onEvent = () => {} }) {
     const bots = new Map();   // id → bot, in id order (ids only grow)
     const humans = new Map(); // id → { id, team, name, alive, posed, position, quaternion, speed, target }
     let nextId = 1, frame = 0, t = 0, clock = 0;
+    let last = null, acc = 0; // advance(): the previous call's server ms; time owed, in 1/60 ms (one step = 1000)
 
     const botOf = ace => bots.get(ace.id);
     // The RoomWorld lists pickups as bare points; the brain wants items with .position, stable per item (cooldowns)
@@ -213,7 +274,8 @@ export function createRoomSim({ world, rng, onEvent = () => {} }) {
         for (const e of list) {
             let h = humans.get(e.id);
             if (!h) {
-                h = { id: e.id, team: e.team, name: e.name ?? '', alive: true, posed: false, position: new Vector3(), quaternion: new Quaternion(), speed: 0 };
+                h = { id: e.id, team: e.team, name: e.name ?? '', alive: true, posed: false, position: new Vector3(), quaternion: new Quaternion(), speed: 0,
+                    budget: { start: -Infinity, used: 0 } };
                 h.target = { id: e.id, local: false, unit: null, position: h.position, quaternion: h.quaternion, flares: false,
                     get speed() { return h.speed; }, get alive() { return h.alive && h.posed; } };
             }
@@ -249,6 +311,68 @@ export function createRoomSim({ world, rng, onEvent = () => {} }) {
         }
     }
 
+    /**
+     * Run the 60 Hz steps owed since the last call (server ms); returns how many ran. Paused — no steps, nothing owed
+     * — while the room has no humans or no World Manifest (BOT-07). Steps are stamped evenly between the two calls.
+     */
+    function advance(now) {
+        if (!humans.size || !world.ready) { last = now; return 0; }
+        const from = last ?? now, span = now - from;
+        last = now;
+        acc = Math.min(acc + Math.max(0, span) * 60, 1000 * MAX_CATCHUP);
+        let n = 0;
+        while (acc >= 1000) { acc -= 1000; n++; }
+        for (let i = 1; i <= n; i++) step(1, from + span * i / n);
+        return n;
+    }
+
+    /** Where a bot has been in the last BOT_HIT_HISTORY_MS before `now`, its current pose included. */
+    function recentPoses(bot, now) {
+        const p = bot.ace.group.position, out = [[p.x, p.y, p.z]];
+        for (const e of bot.history) if (e.t >= now - BOT_HIT_HISTORY_MS && e.t <= now + BOT_HIT_HISTORY_MS) out.push([e.x, e.y, e.z]);
+        return out;
+    }
+    const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    const nearest = (list, p) => list.reduce((m, q) => Math.min(m, dist(q, p)), Infinity);
+
+    /**
+     * A human's claimed hit on a bot — BOT_HIT { bot, dmg, w, p?, ram? } — checked and applied (RESEARCH Pattern 8).
+     * → null (rejected) · { applied: dmg } · { down: true, bot, by, dmg } · { down: true, bot, by: null, ram: true }.
+     */
+    function playerHit(shooterId, msg, now = clock) {
+        const h = humans.get(shooterId);
+        if (!h || !h.alive || !h.posed || !msg || typeof msg !== 'object') return null;  // 1. a living human with a pose
+        const bot = typeof msg.bot === 'string' ? bots.get(msg.bot) : null;
+        if (!bot || !bot.alive) return null;                                            // 2. the bot exists and is alive
+        const recent = recentPoses(bot, now), me = [h.position.x, h.position.y, h.position.z];
+        if (msg.ram === true) {                                                         // flew into it: both go down
+            if (nearest(recent, me) > RAM_RANGE) return null;
+            downBot(bot.id, null, { crash: true, now });
+            return { down: true, bot: bot.id, by: null, ram: true };
+        }
+        if (h.team === bot.team) return null;                                           // 3. no friendly fire
+        const w = msg.w;
+        if (!UNIT_WEAPONS.includes(w)) return null;                                     // 4. a known weapon
+        let dmg = Number(msg.dmg);
+        if (!(dmg > 0) || !Number.isFinite(dmg)) return null;
+        dmg = Math.min(dmg, BOT_HIT_CAPS[w]);                                           // 5. per-message cap
+        if (msg.p !== undefined) {                                                      // 6. hit point vs the bot's recent poses
+            const p = msg.p;
+            if (!Array.isArray(p) || p.length !== 3 || !p.every(Number.isFinite)) return null;
+            if (nearest(recent, p) > BOT_HIT_TOLERANCE[w] || dist(me, p) > BOT_HIT_REACH[w]) return null;
+        } else if (nearest(recent, me) > BOT_HIT_REACH[w]) return null;                 //    and the shooter within reach
+        const b = h.budget;                                                             // 5. per-shooter, per-second budget
+        if (now - b.start >= 1000 || now < b.start) { b.start = now; b.used = 0; }
+        const left = BOT_HIT_BUDGET_PER_S - b.used;
+        if (left <= 0) return null;
+        dmg = Math.round(Math.min(dmg, left) * 100) / 100;
+        b.used += dmg;
+        bot.ace.hp -= dmg;
+        if (bot.ace.hp > 0) return { applied: dmg };
+        downBot(bot.id, shooterId, { now });
+        return { down: true, bot: bot.id, by: shooterId, dmg };
+    }
+
     /** SNAP.bots: [[id, x, y, z, qx, qy, qz, qw, s, hp, f]] for the living bots (f: BOT_FLAGS bits). */
     function snapshot() {
         const out = [];
@@ -268,6 +392,6 @@ export function createRoomSim({ world, rng, onEvent = () => {} }) {
         bots, humans, world, adapter,
         get frame() { return frame; },
         get clock() { return clock; },
-        addBot, removeBot, respawnBot, downBot, creditKill, setHumans, updateHuman, step, snapshot, roster,
+        addBot, removeBot, respawnBot, downBot, creditKill, setHumans, updateHuman, step, advance, playerHit, snapshot, roster,
     };
 }
