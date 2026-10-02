@@ -26,10 +26,6 @@ Small, checkable tasks that take the game from "it works" to "it feels finished"
   - The dragon, sea serpent, kraken and golem still cost the bench player more than the 30–70 % band.
   - After Marcin has played them (H2), tune their projectile pressure (fireballs, tentacles, lava) or their HP.
   - Re-run `tests/boss-balance.mjs`. The bench player never dodges ordinary projectiles, so it overstates HP lost; use it for comparisons, not absolutes.
-- [ ] **P1.5 Reliable tests.**
-  - `tests/mp-browser.mjs` sometimes times out in `page.waitForURL` while the second player joins.
-  - Find the cause (slow reload under load?), make the wait robust, and run every suite 5 times.
-  - *Done when:* browser-probes, mp-server and mp-browser each pass 5 runs out of 5.
 - [ ] **P1.6 Sounds for the new boss attacks.**
   - Use the existing Web Audio synthesis in `src/audio.js` to add:
     - fire breath: a roaring hiss while it fires
@@ -130,6 +126,14 @@ Small, checkable tasks that take the game from "it works" to "it feels finished"
 ## Done
 
 *(Ticked items move here with their one-line result and commit.)*
+
+- [x] **P1.5 Reliable tests.**
+  - `tests/mp-browser.mjs` sometimes times out in `page.waitForURL` while the second player joins.
+  - Find the cause (slow reload under load?), make the wait robust, and run every suite 5 times.
+  - *Done when:* browser-probes, mp-server and mp-browser each pass 5 runs out of 5.
+  - **Result:** the flake was the room picker's `waitForURL` on the 30 s default timeout (its page never got the 120 s default). Both reload waits now take 120 s explicitly (on `multiplayer`).
+  - **5 runs each:** mp-server 5/5, mp-browser 5/5, browser-probes 5/5 (34 probes).
+
 
 - [x] **P1.4 Phone layout sweep.**
   - Screenshot every state at 390×844 (portrait) and 844×390 (landscape) with `body.touch`:
