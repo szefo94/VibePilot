@@ -34,11 +34,11 @@ Decimal phases appear between their surrounding integers in numeric order.
   4. A parity test shows that server bots, stepped at 60 Hz fixed sub-steps, behave like the browser ace. No more than the set number of bots chase one human at a time. A room with no humans stops simulating until someone joins.
   5. The server holds the room's terrain from the World Manifest and reports any client whose terrain hash doesn't match. On the dev PC, the browser suites run on Node 24 without the playwright-core workaround.
 
-**Plans**: 9 plans
+**Plans**: 1/9 plans executed
 
 Plans:
 **Wave 1**
-- [ ] 01-01-PLAN.md — [master] Node 24 on the dev PC (owner checkpoint) + golden single-player ace trace before the extraction
+- [x] 01-01-PLAN.md — [master] Node 24 on the dev PC (owner checkpoint) + golden single-player ace trace before the extraction
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 01-02-PLAN.md — [master] src/sim height field, RNG and combat rules + ESLint boundary + headless Node test
@@ -157,7 +157,7 @@ Phases run in numeric order: 1 → 2 → 3 → 4 → 5 → 6. Phases 5 and 6 tou
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Server-Run Bots in TDM | 0/9 | Planned | - |
+| 1. Server-Run Bots in TDM | 1/9 | In Progress|  |
 | 2. Live on the Pi | 0/TBD | Not started | - |
 | 3. Pilot Career and Match Loop | 0/TBD | Not started | - |
 | 4. Capture the Flag, Co-op Waves and Rotation | 0/TBD | Not started | - |
