@@ -2,7 +2,10 @@
 // whatever the multiplayer server imports from src/sim must load and run here as-is.
 //   npm run test:sim
 import { fileURLToPath } from 'node:url';
+import { readFile } from 'node:fs/promises';
+import { webcrypto } from 'node:crypto';
 import path from 'node:path';
+import vm from 'node:vm';
 import { ESLint } from 'eslint';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -76,6 +79,75 @@ check('noDomShims', domBefore.document === 'undefined' && domBefore.window === '
     const results = await eslint.lintFiles(['src/sim/**/*.js']);
     const errors = results.flatMap(r => r.messages.filter(m => m.severity === 2).map(m => `${path.relative(ROOT, r.filePath)}:${m.line} ${m.ruleId}`));
     check('simLintClean', results.length > 0 && errors.length === 0, errors.length ? errors : { files: results.length });
+}
+
+// --- Per-room RNG: same sequence as the seeded Math.random of src/debug/seed-random.js ---
+const tryImport = async (spec) => { try { return await import(spec); } catch (e) { return { _error: String(e && e.message || e) }; } };
+const rngMod = await tryImport('../src/sim/rng.js');
+{
+    if (rngMod._error) check('rngParity', false, rngMod._error);
+    else {
+        const source = await readFile(path.join(ROOT, 'src/debug/seed-random.js'), 'utf8');
+        const DRAWS = 1000, mismatches = [];
+        for (const seed of [1, 42, 4242, 4294967295, 0]) {
+            // the classic script as the page runs it: its own global, location.search = ?seed=<seed>
+            const ctx = vm.createContext({ location: { search: `?seed=${seed}` }, URLSearchParams, crypto: webcrypto, window: {}, console: { info() {} } });
+            vm.runInContext(source, ctx);
+            const ours = rngMod.mulberry32(seed);
+            for (let i = 0; i < DRAWS; i++) {
+                const want = vm.runInContext('Math.random()', ctx), got = ours();
+                if (got !== want) { mismatches.push({ seed, draw: i, want, got }); break; }
+            }
+        }
+        check('rngParity', mismatches.length === 0, mismatches.length ? mismatches : { seeds: 5, draws: DRAWS });
+    }
+}
+
+// --- Combat rules: unit damage eligibility and the enemy bullet aim ---
+const rulesMod = await tryImport('../src/sim/combatRules.js');
+{
+    if (rulesMod._error) check('canDamageUnitRules', false, rulesMod._error);
+    else {
+        const { canDamageUnit } = rulesMod, WEAPONS = ['bullet', 'missile', 'bomb', 'napalm'], errs = [];
+        const expect = (label, unit, weapon, want) => { const got = canDamageUnit(unit, weapon); if (got !== want) errs.push({ label, weapon, got, want }); };
+        for (const w of WEAPONS) {
+            expect('dead', { hp: 0, bombOnly: false, protector: null }, w, false);
+            expect('protected', { hp: 10, bombOnly: false, protector: { hp: 5 } }, w, false);
+            expect('protector down', { hp: 10, bombOnly: false, protector: { hp: 0 } }, w, true);
+            expect('plain', { hp: 10, bombOnly: false, protector: null }, w, true);
+            expect('bombOnly', { hp: 10, bombOnly: true, protector: null }, w, w === 'bomb' || w === 'napalm');
+        }
+        check('canDamageUnitRules', errs.length === 0, errs);
+    }
+}
+{
+    if (rulesMod._error || rngMod._error) check('aimDrawsThree', false, rulesMod._error || rngMod._error);
+    else {
+        const { Vector3, Quaternion } = await import('../three.module.min.js');
+        const { ENEMY_AIM_ACCURACY, enemyBulletSpeed } = await import('../src/config.js');
+        const from = new Vector3(12.5, 40, -300), target = new Vector3(220, 95.25, 410);
+        const quat = new Quaternion().setFromAxisAngle(new Vector3(0.3, 1, -0.2).normalize(), 1.1), speed = 1.7;
+        const aim = (seed) => {
+            const r = rngMod.mulberry32(seed); let draws = 0;
+            const out = rulesMod.aimEnemyBullet(from, target, quat, speed, () => { draws++; return r(); }, new Vector3());
+            return { out, draws };
+        };
+        const a = aim(99), b = aim(99);
+        // the pre-extraction formula of spawnEnemyBullet, inlined with the same stream: must be bit-identical
+        const r = rngMod.mulberry32(99), legacy = new Vector3();
+        const dist = Math.sqrt(from.distanceToSquared(target)), travelTime = dist / enemyBulletSpeed;
+        legacy.set(0, 0, 1).applyQuaternion(quat).multiplyScalar(speed * travelTime * ENEMY_AIM_ACCURACY).add(target);
+        const spread = dist * (1 - ENEMY_AIM_ACCURACY) * 0.4;
+        legacy.x += (r() * 2 - 1) * spread;
+        legacy.y += (r() * 2 - 1) * spread * 0.5;
+        legacy.z += (r() * 2 - 1) * spread;
+        legacy.subVectors(legacy, from).normalize();
+        const info = { draws: a.draws, length: a.out.length(), dir: a.out.toArray() };
+        check('aimDrawsThree',
+            a.draws === 3 && Math.abs(a.out.length() - 1) < 1e-12 && a.out.equals(b.out) && a.out.equals(legacy)
+            && from.equals(new Vector3(12.5, 40, -300)) && target.equals(new Vector3(220, 95.25, 410)),
+            { ...info, legacy: legacy.toArray() });
+    }
 }
 
 process.exit(failures ? 1 : 0);
