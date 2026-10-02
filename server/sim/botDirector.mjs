@@ -1,0 +1,76 @@
+// The bot director: keeps each TDM team at TEAM_SIZE pilots — humans first, server bots (roomSim.mjs) fill the rest.
+//
+//   createBotDirector(sim, rng) → { slots, sync(humansPerTeam, now, humanNames) }
+//
+// Slots (D-09, D-10): each team's bots fill BOT_SLOTS in order — slot 0 is the team's ace (RIVAL_SKILL.hard), then
+// two average (medium) and two weak (easy) pilots. With n humans on a team it keeps the first TEAM_SIZE − n slots,
+// so a joining human takes the weakest bot's place and the team's ace stays. There is no room difficulty option
+// and nothing here reacts to how well the humans play (no rubber-banding): a bot's strength is its slot's tier plus
+// the levels it earns from its own kills.
+//
+// Names (D-03): drawn with the room rng from the shared callsign pool (src/net/callsigns.js), unique in the room and
+// never a human's name (case-insensitive, after cleanName). A bot keeps its name for as long as it holds its slot.
+//
+// Spawns: teamRespawn(team, rng), redrawn up to SPAWN_TRIES times until it is SPAWN_CLEARANCE from every other
+// aircraft (they would collide at once) and clears the terrain by RIVAL.groundMargin (TEAM_Y alone does not clear the
+// highest peaks); a point still too low after that is lifted clear of the terrain.
+import { RIVAL } from '../../src/config.js';
+import { TEAM_SIZE, cleanName, teamRespawn } from '../../src/net/protocol.js';
+import { pickCallsign } from '../../src/net/callsigns.js';
+
+/** Tier of each team slot, strongest first: 1 ace, 2 average, 2 weak. */
+export const BOT_SLOTS = Object.freeze(['hard', 'medium', 'medium', 'easy', 'easy']);
+/** A bot spawns at least this far from every other aircraft. */
+export const SPAWN_CLEARANCE = 90;
+const SPAWN_TRIES = 12;
+
+export function createBotDirector(sim, rng) {
+    const slots = [[], []]; // team → bot ids, in slot order
+    const floorAt = p => sim.world.heightAt(p[0], p[2]) + RIVAL.groundMargin;
+
+    /** Every aircraft in the room a spawn must keep clear of: living bots and humans with a pose. */
+    function busy() {
+        const list = [];
+        for (const b of sim.bots.values()) if (b.alive) list.push(b.ace.group.position);
+        for (const h of sim.humans.values()) if (h.posed && h.alive) list.push(h.position);
+        return list;
+    }
+    const clearOf = (s, others) => s.p[1] >= floorAt(s.p) && others.every(o => Math.hypot(o.x - s.p[0], o.y - s.p[1], o.z - s.p[2]) >= SPAWN_CLEARANCE);
+
+    /** A spawn point for `team` clear of other aircraft and the terrain (bounded redraws, then lifted). */
+    function spawnPoint(team) {
+        const others = busy();
+        let s = teamRespawn(team, rng);
+        for (let i = 0; i < SPAWN_TRIES && !clearOf(s, others); i++) s = teamRespawn(team, rng);
+        if (s.p[1] < floorAt(s.p)) s.p[1] = Math.ceil(floorAt(s.p) * 100) / 100;
+        return s;
+    }
+
+    /** Names a new bot must not take: every bot's and every human's (lowercased). */
+    function takenNames(humanNames) {
+        const taken = new Set(humanNames.map(n => cleanName(n).toLowerCase()));
+        for (const b of sim.bots.values()) taken.add(b.name.toLowerCase());
+        return taken;
+    }
+
+    /**
+     * Fill or trim every team for `humansPerTeam` ([red, blue] human counts). Does nothing until the room's world
+     * is ready (bots need the terrain). `humanNames`: the room's human names (bots never take one).
+     */
+    function sync(humansPerTeam, now, humanNames = []) {
+        if (!sim.world.ready) return false;
+        for (const team of [0, 1]) {
+            const want = Math.max(0, Math.min(TEAM_SIZE, TEAM_SIZE - (humansPerTeam[team] | 0)));
+            const mine = slots[team];
+            while (mine.length > want) sim.removeBot(mine.pop()); // the weakest slot leaves first
+            while (mine.length < want) {
+                const s = spawnPoint(team);
+                const name = pickCallsign(rng, takenNames(humanNames)) ?? `Bot ${sim.bots.size + 1}`;
+                mine.push(sim.addBot({ name, team, tierName: BOT_SLOTS[mine.length], p: s.p, q: s.q }).id);
+            }
+        }
+        return true;
+    }
+
+    return { slots, sync };
+}
