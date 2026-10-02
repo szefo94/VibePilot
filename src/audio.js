@@ -252,6 +252,61 @@ export function playBossRoar() {
     });
 }
 
+// --- Boss attack sounds (entities/bosses.js, entities/minions.js, ui/bossHud.js) -------------------------------------
+// `vol` (0…1) is how loud at the player: far bosses are quieter (bossVolume). Every call is counted in soundCounts —
+// even when muted or before the audio unlocks — so tests can check each event plays its sound once.
+export const soundCounts = {};
+const counted = name => { soundCounts[name] = (soundCounts[name] ?? 0) + 1; };
+/** Loudness of something `dist` world units from the player. */
+export const bossVolume = dist => Math.max(0.25, Math.min(1, 1 - dist / 1600));
+/** A held noise band (breath, jet) with a soft attack and release; returns the source. */
+function heldNoise(t, seconds, vol, type, f0, f1, q, peak) {
+    const src = noiseSource(Math.max(0.3, seconds), 0), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.linearRampToValueAtTime(f1, t + seconds);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak * vol, t + 0.12);
+    g.gain.setValueAtTime(peak * vol, t + Math.max(0.15, seconds - 0.3)); g.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
+    src.connect(f); f.connect(g); g.connect(master); src.start(t); src.stop(t + seconds);
+    return src;
+}
+/** Fire breath: a roaring hiss over a low rumble, held while it fires. */
+export function playFireBreath(seconds, vol = 1) {
+    counted('fireBreath');
+    play(t => { sweep(t, 'sawtooth', 75, 55, seconds, 0.07 * vol, seconds); return heldNoise(t, seconds, vol, 'bandpass', 700, 1100, 0.8, 0.3); });
+}
+/** The sea serpent's water jet: a sharp, high hiss. */
+export function playWaterJet(seconds, vol = 1) {
+    counted('waterJet');
+    play(t => heldNoise(t, seconds, vol, 'highpass', 1800, 2600, 0.7, 0.18));
+}
+/** A beam (kaiju, robot, zombot): a low, buzzing hum. */
+export function playBeamHum(seconds, vol = 1) {
+    counted('beamHum');
+    play(t => {
+        const lp = ctx.createBiquadFilter(), g = ctx.createGain(); lp.type = 'lowpass'; lp.frequency.value = 900;
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.09 * vol, t + 0.1);
+        g.gain.setValueAtTime(0.09 * vol, t + Math.max(0.12, seconds - 0.25)); g.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
+        lp.connect(g); g.connect(master);
+        let last = null;
+        for (const [type, f] of [['sawtooth', 92], ['square', 184.6]]) { const o = ctx.createOscillator(); o.type = type; o.frequency.value = f; o.connect(lp); o.start(t); o.stop(t + seconds); last = o; }
+        return last;
+    });
+}
+/** The phoenix's nova: a rising whoosh as the ring of fire bursts out. */
+export function playNova(vol = 1) {
+    counted('nova');
+    play(t => heldNoise(t, 0.7, vol, 'bandpass', 300, 2600, 1.4, 0.35));
+}
+/** The phoenix reborn: a quick flare of rising tones. */
+export function playRebirth() {
+    counted('rebirth');
+    play(t => { let last = null; [330, 440, 554, 659, 880, 1109].forEach((f, i) => { last = sweep(t + i * 0.07, 'triangle', f, f * 1.02, 0.4, 0.12, 0.5); }); return last; });
+}
+/** A minion latching on: a screech (a squelch for the kraken's squidlings). */
+export function playScreech(kind) {
+    counted('screech');
+    play(t => (kind === 'squid' ? sweep(t, 'sawtooth', 620, 180, 0.25, 0.1, 0.3) : sweep(t, 'sawtooth', 1900, 850, 0.22, 0.09, 0.3)));
+}
+
 // --- Missile warning tone (ui/threatTone.js): 0 off · 1 slow beeps · 2 fast beeps · 3 solid tone ---
 let warn = null;
 function createWarn() {

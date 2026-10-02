@@ -704,6 +704,32 @@ const probes = {
             return { kind: au.boss.kind, bomb, napalm, heat, pass: bomb > 0 && napalm > 0 && heat > 0 };
         });
     }, { query: '?autostart&invulnerable' }),
+    // Boss attack sounds: each event asks for its sound once (counted even with no audio output)
+    bossSounds: Object.assign(async page => {
+        await worldReady(page);
+        return page.evaluate(async () => {
+            const B = await import('./src/entities/bosses.js'), M = await import('./src/entities/minions.js'), { soundCounts } = await import('./src/audio.js');
+            const { simulate } = await import('./src/game/simulation.js'), { plane } = await import('./src/player/plane.js'), { airUnits } = await import('./src/entities/registry.js');
+            const { beginHits } = await import('./src/combat/hits.js');
+            const delta = (fn) => { const before = { ...soundCounts }; fn(); return Object.fromEntries(Object.entries(soundCounts).map(([k, v]) => [k, v - (before[k] ?? 0)]).filter(([, v]) => v)); };
+            const kill = au => { for (let k = 0; k < 2 && airUnits.includes(au); k++) { const h = beginHits('missile'); h.damage(au, au.hp + 1); h.finish(); simulate(1); } for (let f = 0; f < 60; f++) simulate(1); };
+            const fight = (kind, attack, frames) => {
+                const au = B.spawnBoss(kind); if (!au) return { skipped: 'no spot' };
+                for (let f = 0; f < 260; f++) simulate(1);
+                const d = delta(() => { au.boss.attack = attack; au.boss.attackT = 0; au.boss.facing = 0; for (let f = 0; f < frames && au.boss.attack === attack; f++) { plane.position.copy(au.group.position).add(new THREE.Vector3(0, 30, 250)); simulate(1); } });
+                return { d, au };
+            };
+            const out = {};
+            let r = fight('kaiju', 'beam', 240); out.beam = r.d; if (r.au) kill(r.au);
+            r = fight('dragon', 'breath', 240); out.breath = r.d; if (r.au) kill(r.au);
+            r = fight('serpent', 'beam', 240); out.jet = r.d; if (r.au) kill(r.au);
+            r = fight('phoenix', 'nova', 120); out.nova = r.d;
+            if (r.au) { out.rebirth = delta(() => { const h = beginHits('missile'); h.damage(r.au, r.au.hp + 1); h.finish(); simulate(1); }); kill(r.au); }
+            out.screech = delta(() => { M.spawnMinions('squid', plane.position.clone().add(new THREE.Vector3(0, 4, 8)), 1); for (let f = 0; f < 120; f++) simulate(1); });
+            const once = (d, k) => d && (d.skipped || d[k] === 1);
+            return { out, pass: once(out.beam, 'beamHum') && once(out.breath, 'fireBreath') && once(out.jet, 'waterJet') && (out.nova?.skipped || out.nova?.nova === 2) && (!out.rebirth || out.rebirth.rebirth === 1) && out.screech?.screech === 1 };
+        });
+    }, { query: '?autostart&invulnerable' }),
     // The one objective panel shows the Freaky mode quest; the minimap's terrain layer is baked with its landmarks;
     // challenge tubes (solid) and free tubes (fly-through) look different
     async questPanelMapTubes(page) {

@@ -37,6 +37,7 @@ import { clearMinions, spawnMinions, updateMinions } from './minions.js';
 import { buildAlien, buildGolem, buildKaiju, buildKraken, buildRobot, buildZombot } from './bossModels.js';
 import { buildDragon, buildHydra, buildPhoenix, buildSerpent } from './mythModels.js';
 import { updateUnitLabel } from '../ui/labels.js';
+import { bossVolume, playBeamHum, playFireBreath, playNova, playWaterJet } from '../audio.js';
 import { acidBlob, lavaRock, missile as missileModel, orb, plasmaBolt } from '../effects/projectileModels.js';
 
 /** Times in frames at 60 fps, distances in world units. */
@@ -371,6 +372,11 @@ function aimAt(b, from, to, out) {
     return out;
 }
 /** Rays from the mouth: the beam (long, thin) and the breath (short, a widening cone of fire). Frames, world units. */
+/** A ray's sound, as it starts firing: fire breath roars, the serpent's jet hisses, beams hum. */
+export function rayStarts(b, R, from) {
+    const seconds = (R.fire[b.enraged ? 1 : 0]) / 60, vol = bossVolume(from.distanceTo(plane.position));
+    if (R.cone) playFireBreath(seconds, vol); else if (b.kind === 'serpent') playWaterJet(seconds, vol); else playBeamHum(seconds, vol);
+}
 const RAYS = Object.freeze({
     beam: { len: 1300, r: 5, charge: 85, fire: [100, 130], every: 12, dmg: 4, cone: false },  // tuned with tests/boss-balance.mjs
     breath: { len: 430, r: 12, charge: 50, fire: [90, 120], every: 10, dmg: 3, cone: true },
@@ -387,6 +393,7 @@ function ray(au, b, dt, R) {
     }
     const firing = b.attackT > R.charge;
     b.charge = firing ? 1 : b.attackT / R.charge;
+    if (crossed(b, dt, R.charge)) rayStarts(b, R, from); // its sound, once as it starts firing
     for (const m of [b.beam.warn, b.beam.mesh]) {
         m.position.copy(from).addScaledVector(b.aim, R.len / 2);
         m.quaternion.setFromUnitVectors(_up, b.aim);
@@ -478,6 +485,7 @@ const ATTACKS = {
         b.charge = Math.min(1, b.attackT / 45);
         for (const [k, at] of [45, 70].entries()) if (crossed(b, dt, at)) {
             const from = au.group.position.clone(), n = b.enraged ? 18 : 14;
+            playNova(bossVolume(from.distanceTo(plane.position)));
             const tilt = THREE.MathUtils.clamp((T.position.y - from.y) / Math.max(60, T.position.distanceTo(from)), -0.5, 0.5);
             for (let i = 0; i < n; i++) {
                 const a = (i / n) * Math.PI * 2 + k * Math.PI / n;
