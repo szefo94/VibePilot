@@ -37,6 +37,7 @@ import { showNotification } from '../ui/notifications.js';
 import { askName } from './lobby.js';
 import { defaultCallsign, saveCallsign } from './callsigns.js';
 import { startCoop, updateCoop } from './coop.js';
+import { startWorldManifest } from './worldManifest.js';
 import { botKiller, botRoster, startBots, updateBots } from './bots.js';
 import { startFlag } from './flag.js';
 import { openRoomPicker } from './rooms.js';
@@ -50,6 +51,7 @@ if (net.enabled) {
     const enemies = MODES[net.mode].enemies;
     setRules({ enemies, roamingFighters: false, interceptors: false, ace: false, bosses: false, mission: enemies, respawn: true }); // bosses: on for the host (plot.js)
     if (enemies) startCoop();
+    startWorldManifest(); // every mode: the room's terrain for the server (BOT-09), and a warning if our map differs
     startBots(net.mode); // tdm: team bots on the host; pvp/coop: Ace Hunt on the host (RULES.ace)
     if (MODES[net.mode].teams) { startFlag(); startMatches(); } // tdm: the flag in the middle (the bots' first waypoint); matches to a score limit
     if (enemies) startPlot(); // Freaky mode: the host's quests, bosses and minions for the whole room

@@ -14,6 +14,11 @@ const check = (name, pass, detail) => {
     console.log(`${pass ? 'PASS' : 'FAIL'} ${name}${detail === undefined ? '' : ` ${JSON.stringify(detail)}`}`);
 };
 const wait = ms => new Promise(r => setTimeout(r, ms));
+/** Poll a check on the test side (the server) until it is true. */
+async function untilHere(fn, timeout = 60000) {
+    for (const end = Date.now() + timeout; Date.now() < end; await wait(200)) if (fn()) return true;
+    return false;
+}
 /** Poll an async check in the page until it is true (waitForFunction does not await async predicates). */
 async function until(page, fn, arg, timeout = 120000) {
     for (const end = Date.now() + timeout; Date.now() < end; await wait(400)) if (await page.evaluate(fn, arg).catch(() => false)) return true;
@@ -44,6 +49,23 @@ try {
         const s = (await import('./src/mp/bots.js')).botStats();
         return s.hosting && s.aces === 9 && s.teamBots.length === 9 && /Viper · bot/.test(document.getElementById('net-status').innerText);
     });
+    // World Manifest (BOT-09): Alpha, first in the room, uploads its world; the server's terrain and unit table match it
+    const uploaded = await untilHere(() => mp.debugRoom('tdm:probe')?.world.ready);
+    const client = await A.evaluate(async () => {
+        const { heightAt } = await import('./src/world/terrain.js'), { MAP_BOUNDARY, waterLevel } = await import('./src/config.js');
+        const { terrainFields } = await import('./src/world/terrain.js'), { coopStats } = await import('./src/mp/coop.js');
+        const pts = [];
+        for (let j = 0; j < 20; j++) for (let i = 0; i < 20; i++) pts.push([-MAP_BOUNDARY + i * 2 * MAP_BOUNDARY / 19, -MAP_BOUNDARY + j * 2 * MAP_BOUNDARY / 19]);
+        for (const f of terrainFields()) pts.push([f.x0 + (f.nx - 1) * 6, f.z0 + (f.nz - 1) * 6]); // every islet's middle: land, not just sea
+        return { pts: pts.map(([x, z]) => [x, z, heightAt(x, z)]), land: pts.filter(([x, z]) => heightAt(x, z) > waterLevel + 1).length, units: coopStats().units, state: (await import('./src/mp/worldManifest.js')).worldManifestState() };
+    });
+    {
+        const w = mp.debugRoom('tdm:probe')?.world;
+        const diff = w ? Math.max(...client.pts.map(([x, z, y]) => Math.abs(w.heightAt(x, z) - y))) : Infinity;
+        const land = client.land; // samples above the sea: the check covers the islets, not just the sea floor
+        check('worldManifestUploaded', uploaded && diff <= 0.06 && land > 0 && w.units.length === client.units && client.units > 0 && client.state.uploaded && client.state.ok && w.hash === client.state.h,
+            { uploaded, diff, land, server: w?.units.length, client: client.units, state: client.state });
+    }
     let a = await stats(A);
     check('tdmHostFillsTeams', a.team === 0 && a.bots.hosting && a.bots.teamBots.filter(e => e.team === 0).length === 4 && a.bots.teamBots.filter(e => e.team === 1).length === 5, a.bots.teamBots);
     const rally = await A.evaluate(async () => { const { rivalList } = await import('./src/entities/rival.js'); return rivalList().filter(r => !r.gone).map(r => !!r.ai.rally); });
@@ -81,6 +103,9 @@ try {
     const spawnDeaths = Object.entries(a.kd ?? {}).filter(([k, v]) => k.startsWith('b:') && v.d > 0).map(([k]) => k);
     check('tdmBotsSurviveSpawning', spawnDeaths.length === 0, spawnDeaths);
     check('tdmGuestJoinsOtherTeam', b.team === 1 && a.bots.teamBots.filter(e => e.team === 1).length === 4, { team: b.team, blue: a.bots.teamBots.filter(e => e.team === 1).length });
+    const bravoWorld = await until(B, async () => (await import('./src/mp/worldManifest.js')).worldManifestState().ok, undefined, 30000);
+    const bw = await B.evaluate(async () => (await import('./src/mp/worldManifest.js')).worldManifestState());
+    check('worldHashMatches', bravoWorld && bw.ok && !bw.bad && !bw.uploaded && bw.h === mp.debugRoom('tdm:probe')?.world.hash && mp.stats().worldMismatches === 0, bw);
     check('tdmGuestSeesBots', b.bots.bots.length >= 8 && b.bots.bots.every(x => x.proxy === (x.team !== b.team)), b.bots.bots);
 
     // Bravo shoots down a Red bot: Blue scores, Bravo gets the kill and the XP
