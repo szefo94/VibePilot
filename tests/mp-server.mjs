@@ -7,7 +7,7 @@ import { manifestHash } from '../src/net/hash.js';
 import { heightAt as simHeightAt } from '../src/sim/heightField.js';
 import { BOT_SLOTS } from '../server/sim/botDirector.mjs';
 
-const srv = await startMpServer({ port: 0, log: () => {} });
+const srv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0 }); // rooms go as soon as they empty (roomsCleanedUp)
 const WS = `ws://127.0.0.1:${srv.port}`, HTTP = `http://127.0.0.1:${srv.port}`;
 const wait = ms => new Promise(r => setTimeout(r, ms));
 let failures = 0;
@@ -319,7 +319,7 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
 // Server bots (BOT-01, BOT-02): once a TDM room's World Manifest is in, the server fills both teams with its own bots,
 // flies them, checks players' hits on them and scores their kills; clients' BOT / BOT_DOWN are ignored there
 {
-    const bsrv = await startMpServer({ port: 0, log: () => {}, match: { scoreLimit: 2, restartMs: 300 } });
+    const bsrv = await startMpServer({ port: 0, log: () => {}, match: { scoreLimit: 2, restartMs: 300 }, emptyRoomTtlMs: 400 });
     const url = `ws://127.0.0.1:${bsrv.port}`, http = `http://127.0.0.1:${bsrv.port}`, SEED = 777;
     const hello = name => ({ mode: 'tdm', room: 'bots', name, seed: SEED });
     const M = manifest(SEED, 'tdm', [field(-150, -150, 26, 26, (i, j) => 20 + i * 0.1 + j * 0.05)], []), H = manifestHash(M);
@@ -406,7 +406,29 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
     check('matchRestartsBots', lvlUp > 1 && got(red, MSG.MATCH)[0]?.phase === 'end' && fresh.length === 7 && fresh.every(b => b.alive && b.ace.level === 1)
         && fresh.every(b => Math.abs(b.ace.group.position.z - (b.team ? 1 : -1) * 1100) < 600) && (got(red, MSG.BOT_ROSTER).at(-1)?.bots ?? []).every(b => b.lvl === 1), { lvlUp, levels: fresh.map(b => b.ace.level) });
 
+    // The fresh match scores again
+    const target = [...room().sim.bots.values()].find(x => x.team === 1 && x.alive);
+    park(target.id, near(red, -70));
+    red.ws.send(encode(MSG.BOT_HIT, { bot: target.id, dmg: 1000, w: 'missile', p: near(red, -70) }));
+    await until(() => JSON.stringify(room().score) === '[1,0]');
+
+    // BOT-07: everyone leaves — the room stays (paused: no steps, the bots hold still) for emptyRoomTtlMs; a rejoin resumes it
+    const kept = room();
     for (const c of [red, blue, red2]) c.ws.close();
+    await until(() => kept.players.size === 0 && kept.emptySince !== null);
+    await wait(60);
+    const frame0 = kept.sim.frame, poses0 = JSON.stringify(kept.sim.snapshot());
+    await wait(160); // three ticks
+    check('emptyRoomPausesBots', room() === kept && kept.sim.frame === frame0 && JSON.stringify(kept.sim.snapshot()) === poses0 && kept.sim.bots.size === 10
+        && bsrv.stats().rooms.some(r => r.room === 'bots' && r.players === 0), { frame0, frame: kept.sim.frame, bots: kept.sim.bots.size });
+    const rejoin = await client(hello('Back'), url);
+    await wait(200);
+    check('rejoinResumes', room() === kept && kept.emptySince === null && rejoin.first.seed === SEED && JSON.stringify(rejoin.first.score) === '[1,0]' && rejoin.first.world === 'ready'
+        && rejoin.first.bots?.length === 10 && kept.sim.frame > frame0 && snapBots(rejoin).length > 0, { seed: rejoin.first.seed, score: rejoin.first.score, frame0, frame: kept.sim.frame });
+    rejoin.ws.close();
+    await until(() => kept.emptySince !== null);
+    await wait(550);
+    check('emptyRoomTtlDeletes', bsrv.debugRoom('tdm:bots') === null && !bsrv.stats().rooms.some(r => r.room === 'bots'), bsrv.stats().rooms);
     await bsrv.close();
 }
 

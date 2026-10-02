@@ -18,6 +18,8 @@
 // 60 Hz steps and sends the bots in SNAP. Players' hits on them (BOT_HIT) are checked by the sim; the server alone sends
 // BOT_DOWN and BOT_ROSTER and scores bot kills. Clients' BOT / BOT_DOWN are ignored there (pvp/coop keep their host aces).
 // One default room per mode ('lobby') is always listed; a room starts running when its first player joins. Only the game's own files are served over HTTP.
+// When its last player leaves, a room is kept emptyRoomTtlMs (paused: its bots don't fly, nothing scores) with its seed,
+// manifest, score and bots, so a player who rejoins carries on; after that it is deleted (0: at once).
 // The log names each player's IP address and rough location (geo.mjs; --no-geo turns the location lookup off).
 // A live memory line sits under the log in an interactive terminal (memwatch.mjs; --no-mem turns it off).
 import { createServer } from 'node:http';
@@ -49,7 +51,9 @@ const round = (a, d) => a.map(v => +v.toFixed(d));
 
 /** Start the server; resolves with { port, close(), stats() }. `port: 0` picks a free port (tests). */
 /** `tls: { cert, key }` (PEM strings) serves https:// and wss:// instead of http:// and ws://. */
-export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowedOrigins = [], serveGame = true, tls = null, log = console.log, geo = false, trustProxy = false, fancy = false, match = MATCH } = {}) {
+/** `emptyRoomTtlMs`: how long a room with no players is kept (paused) for a rejoin before it is deleted; 0 deletes it at once. */
+export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowedOrigins = [], serveGame = true, tls = null, log = console.log, geo = false, trustProxy = false, fancy = false, match = MATCH,
+    emptyRoomTtlMs = 30000 } = {}) {
     const rooms = new Map();   // `${mode}:${room}` → { key, mode, name, seed, hostId, tick, players: Map<id, client> }
     const clients = new Set(); // every connection, joined or not
     let nextId = 1, worldMismatches = 0; // worldMismatches: clients whose terrain differed from their room's, since start
@@ -133,11 +137,13 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             if (rooms.size >= LIMITS.maxRooms) return reject(c, 'server full');
             const seed = Number.isInteger(m.seed) && m.seed > 0 ? m.seed >>> 0 : 1;
             room = { key, mode: m.mode, name, seed, hostId: null, tick: 0, players: new Map(), units: {}, score: [0, 0], stats: {}, quest: null, spawns: [], botPos: [], bossPos: null, match: null, // botPos, bossPos: for the dashboard; units: damage log for late joiners; stats: kills/deaths per pilot; quest + spawns: the Freaky mode plot
-                sim: null, director: null, rosterKey: '[]' }; // server bots (serverBots modes, once the world is ready); rosterKey: the last BOT_ROSTER sent
+                sim: null, director: null, rosterKey: '[]', // server bots (serverBots modes, once the world is ready); rosterKey: the last BOT_ROSTER sent
+                emptySince: null }; // when its last player left (kept emptyRoomTtlMs for a rejoin)
             room.world = createRoomWorld({ key, log, expect: { seed, mode: m.mode } }); // the room's terrain and units, once a client uploads them
             rooms.set(key, room);
         }
         if (room.players.size >= LIMITS.maxPlayers) return reject(c, 'room full');
+        if (room.emptySince !== null) { room.emptySince = null; log(`↺ ${key} resumes (seed ${room.seed}, score ${room.score.join(' : ')})`); } // a rejoin: carry on
         const taken = new Set([...room.players.values()].map(p => p.slot));
         c.slot = 0; while (taken.has(c.slot)) c.slot++;
         c.room = room; c.name = cleanName(m.name);
@@ -170,7 +176,10 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             if (room.hostId !== null) broadcast(room, MSG.HOST, { hostId: room.hostId });
         }
         syncBots(room); // a bot takes the leaver's place
-        if (!room.players.size) rooms.delete(room.key);
+        if (!room.players.size) { // the last one out: keep the room (paused) for a rejoin, or delete it now
+            if (emptyRoomTtlMs > 0) room.emptySince = Date.now();
+            else rooms.delete(room.key);
+        }
         log(`- ${c.name}#${c.id} ← ${room.key} (${room.players.size}) ${c.ip}`);
     }
 
@@ -501,6 +510,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
     function tick() {
         const now = Date.now();
         for (const room of rooms.values()) {
+            if (room.emptySince !== null && now - room.emptySince >= emptyRoomTtlMs) { rooms.delete(room.key); log(`✕ ${room.key} closed (empty)`); continue; }
             room.tick++;
             if (!room.world.ready) offerUpload(room, now); // the uploader left, its token expired or its upload failed: ask again
             for (const c of room.players.values()) if (!c.alive && now >= c.respawnAt) send(c, MSG.SPAWN, placeAtSpawn(c, true));

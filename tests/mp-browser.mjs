@@ -156,7 +156,29 @@ try {
         rammed = await untilHere(() => room().sim.bots.get(ram)?.alive === false, 3000);
     }
     check('tdmRamDownsBot', !!ram && rammed && room().score[1] === after.score[1], { ram, rammed, score: room().score });
-    await A.context().close(); await B.context().close();
+
+    // BOT-01: the host (Alpha, first in the room) leaves; the bots fly on, a bot takes Alpha's place and Bravo still scores
+    await A.context().close();
+    await untilHere(() => room().players.size === 1 && room().sim.bots.size === 9, 10000);
+    const seen0 = await B.evaluate(async () => (await import('./src/mp/bots.js')).botStats().bots.filter(x => x.shown).map(x => [x.id, x.p]));
+    await wait(2000);
+    const seen1 = await B.evaluate(async () => (await import('./src/mp/bots.js')).botStats().bots.filter(x => x.shown).map(x => [x.id, x.p]));
+    const movedOnB = seen1.filter(([id, p]) => { const q = seen0.find(e => e[0] === id)?.[1]; return q && Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) > 20; }).length;
+    const blue0 = room().score[1];
+    for (let tries = 0; tries < 3 && room().score[1] === blue0; tries++) {
+        const id = parkNear(b.id, 0, 0, 120);
+        await wait(700);
+        await B.evaluate(async bid => {
+            const { airUnits } = await import('./src/entities/registry.js'), { beginHits } = await import('./src/combat/hits.js');
+            const u = airUnits.find(x => x.id === `bot-${bid}` && x.hp > 0);
+            if (u) { const hits = beginHits('missile'); hits.damage(u, 999); hits.finish(); }
+        }, id);
+        await until(B, async s0 => (await import('./src/net/net.js')).net.score[1] > s0, blue0, 5000);
+    }
+    const left = await stats(B);
+    check('botsSurviveHostLeave', room().players.size === 1 && room().sim.bots.size === 9 && teamCount([...room().sim.bots.values()], 0) === 5 && seen0.length >= 5 && movedOnB >= seen0.length - 2
+        && left.score[1] > blue0 && teamCount(left.bots.roster, 0) === 5, { bots: room().sim.bots.size, seen: seen0.length, movedOnB, blue0, score: left.score });
+    await B.context().close();
 
     // --- PvP: Ace Hunt aces are shared ---------------------------------------------------------------------------
     const H = await player('?mp=pvp&room=probe&name=Host&autostart&invulnerable', 'H', false);
