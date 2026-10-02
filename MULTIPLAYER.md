@@ -173,7 +173,7 @@ git merge master           # bring single-player changes in (conflicts: only the
 
 **Next**
 - [x] Team deathmatch score limit and end of match: first to 25, an end screen, a fresh match 15 s later (`MATCH`, protocol 11).
-- [ ] Full-screen scoreboard on Tab (the roster already shows score and K/D).
+- [x] Full-screen scoreboard: hold Tab, or tap ⊞ on a phone (`src/mp/scoreboard.js`).
 
 **Later**
 - Binary encoding.
@@ -244,6 +244,7 @@ The browser tests need a Chromium-based browser (`BROWSER_PATH`) and a Node vers
 | `src/mp/coop.js` | Shared enemy bases |
 | `src/mp/bots.js` | Bots: Ace Hunt aces and team bots, on the host and as seen by everyone else |
 | `src/mp/flag.js` | Team deathmatch flag |
+| `src/mp/scoreboard.js` | Full-screen scoreboard (Tab, or ⊞ on a phone) |
 | `src/mp/match.js` | Team deathmatch match end screen (the server ends and restarts matches) |
 | `src/mp/plot.js` | Freaky mode plot: the host's quests, bosses, minions and quest-spawned units, shared with everyone |
 | `src/mp/rooms.js` | Room picker |

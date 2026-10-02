@@ -78,3 +78,28 @@ body.touch .mp-room-list { grid-template-columns: repeat(auto-fit, minmax(190px,
 #match-end .me-next { font-size: 13px; opacity: 0.85; }
 body.menu-open #match-end { display: none; }
 body.touch #match-end { top: 12%; padding: 10px 14px; font-size: 12px; }
+
+/* Scoreboard: hold Tab / ⊞ on a phone (src/mp/scoreboard.js) */
+#scoreboard { position: fixed; inset: 6% 8%; z-index: 540; overflow-y: auto; padding: 14px 18px; background: rgba(0, 6, 10, 0.9);
+    border: 1px solid var(--hud-border-bright, #2f8); border-radius: 6px; font-family: 'Share Tech Mono', 'Courier New', monospace; color: #e8f6ff; }
+#scoreboard[hidden] { display: none; }
+#scoreboard .sb-head { font-size: 12px; letter-spacing: 0.2em; text-transform: uppercase; opacity: 0.75; margin-bottom: 6px; }
+#scoreboard .sb-score { font-size: 26px; font-weight: bold; text-align: center; margin: 2px 0 10px; }
+#scoreboard .sb-limit { font-size: 13px; opacity: 0.7; font-weight: normal; }
+#scoreboard .sb-teams { display: flex; gap: 18px; }
+#scoreboard section { flex: 1; min-width: 0; }
+#scoreboard h3 { margin: 0 0 4px; color: var(--team); letter-spacing: 0.15em; text-transform: uppercase; font-size: 15px; border-bottom: 2px solid var(--team); }
+#scoreboard table { width: 100%; border-collapse: collapse; font-size: 14px; }
+#scoreboard th { text-align: left; font-weight: normal; opacity: 0.6; font-size: 11px; padding: 2px 4px; }
+#scoreboard td { padding: 3px 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.07); white-space: nowrap; }
+#scoreboard td:first-child { overflow: hidden; text-overflow: ellipsis; max-width: 18ch; }
+#scoreboard .sb-you td { color: #ffd23a; }
+#scoreboard .sb-bot { font-size: 10px; opacity: 0.55; }
+#scoreboard .sb-note { opacity: 0.7; font-size: 12px; }
+body.menu-open #scoreboard { display: none; }
+body.touch #scoreboard { inset: 4% 3%; padding: 8px 10px; }
+body.touch #scoreboard .sb-teams { gap: 10px; }
+body.touch #scoreboard table { font-size: 11px; }
+body.touch #scoreboard .sb-note { display: none; }
+.sb-open { display: none; }
+body.touch .sb-open { display: inline-block; }

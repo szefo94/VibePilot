@@ -65,6 +65,13 @@ try {
         return r;
     });
     check('tdmMatchScreen', matchUi.limit === 25 && matchUi.limitShown && matchUi.shown && /BLUE WINS/.test(matchUi.text) && /Next match in \d+ s/.test(matchUi.text), matchUi);
+    // Hold Tab: the full-screen scoreboard, both teams with their pilots and bots; let go: it closes
+    await A.keyboard.down('Tab');
+    await until(A, () => document.getElementById('scoreboard')?.hidden === false, undefined, 5000);
+    const sb = await A.evaluate(() => { const el = document.getElementById('scoreboard'); return { open: !el.hidden, teams: el.querySelectorAll('section').length, rows: el.querySelectorAll('tbody tr').length, you: !!el.querySelector('.sb-you'), text: el.innerText.replace(/\s+/g, ' ').slice(0, 160) }; });
+    await A.keyboard.up('Tab');
+    const closed = await until(A, () => document.getElementById('scoreboard')?.hidden === true, undefined, 5000);
+    check('tdmTabScoreboard', sb.open && sb.teams === 2 && sb.rows >= 10 && sb.you && /first to 25/i.test(sb.text) && closed, sb);
 
     const B = await player('?mp=tdm&room=probe&name=Bravo&autostart&invulnerable', 'B', true);
     await until(B, async () => (await import('./src/mp/bots.js')).botStats().bots.length >= 8); // the host's bots have arrived

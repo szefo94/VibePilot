@@ -43,6 +43,7 @@ import { openRoomPicker } from './rooms.js';
 import { startPlot, updatePlot } from './plot.js';
 import { setMainMenuAction } from '../game/session.js';
 import { startMatches } from './match.js';
+import { startScoreboard } from './scoreboard.js';
 import { hideMapPicker } from '../ui/mapPicker.js';
 
 if (net.enabled) {
@@ -53,6 +54,7 @@ if (net.enabled) {
     if (MODES[net.mode].teams) { startFlag(); startMatches(); } // tdm: the flag in the middle (the bots' first waypoint); matches to a score limit
     if (enemies) startPlot(); // Freaky mode: the host's quests, bosses and minions for the whole room
     hideMapPicker(); // the room decides the map
+    startScoreboard(); // Tab (⊞ on a phone): everyone's kills and deaths
     setMainMenuAction(() => openRoomPicker({ canClose: net.status !== 'picking' }), 'Rooms'); // "Main menu" (pause, debrief): the room picker
     if (!new URLSearchParams(location.search).get('name')) net.name = defaultCallsign();
 

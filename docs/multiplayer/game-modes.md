@@ -47,6 +47,7 @@ Each mode keeps its own rooms, so `?mp=pvp&room=x` and `?mp=coop&room=x` are two
 - **The flag:** a big red-and-blue flag stands in the middle of the map, with a white ⚑ marker on the minimap. After every spawn a bot flies straight to the flag, ignoring targets on the way unless an enemy is right on top of it. From the flag it looks for targets and patrols around it, so the fighting starts in the middle. Its pole is solid: flying into it crashes you.
 - **Teams:** you can't hit or lock onto your teammates, players or bots, and they can't hit you. Teammates are drawn in your team's colour.
 - **Score:** each kill of the other team scores for the killer's team, whoever makes it: a player, a bot, or a bot shooting a bot.
+- **Scoreboard:** hold **Tab** (on a phone, tap **⊞** next to pause) for every pilot and bot in both teams, with kills, deaths and K/D. It works in the other modes too, as one list.
 - **Matches:** the first team to **25** wins.
   - **Match end:** a screen shows the winner, the final score and the five best pilots by kills and deaths. Nothing scores during it.
   - **Restart:** 15 s later a fresh match starts: scores and kills/deaths are reset, and everyone is put back at their team's start.
