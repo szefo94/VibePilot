@@ -23,7 +23,7 @@ Requirements for this milestone. Each maps to exactly one roadmap phase.
 - [ ] **BOT-06**: No more than a set number of bots chase the same human at once
 - [ ] **BOT-07**: Rooms with no human players pause their simulation
 - [ ] **BOT-08**: The server owns enemy-base unit HP, so all players see the same unit damage and bots farm units again
-- [ ] **BOT-09**: The server knows the room's terrain (World Manifest from the first client, verified by hash from every client); a mismatch is detected and reported
+- [x] **BOT-09**: The server knows the room's terrain (World Manifest from the first client, verified by hash from every client); a mismatch is detected and reported
 
 ### Hosting
 
@@ -151,7 +151,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | BOT-06 | Phase 1 | Pending |
 | BOT-07 | Phase 1 | Pending |
 | BOT-08 | Phase 1 | Pending |
-| BOT-09 | Phase 1 | Pending |
+| BOT-09 | Phase 1 | Complete |
 | HOST-01 | Phase 2 | Pending |
 | HOST-02 | Phase 2 | Pending |
 | HOST-03 | Phase 2 | Pending |

@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 1
 current_phase_name: Server-Run Bots in TDM
 status: executing
-stopped_at: Completed 01-03-PLAN.md
-last_updated: "2026-10-02T19:07:34.206Z"
+stopped_at: Completed 01-04-PLAN.md
+last_updated: "2026-10-02T20:24:10.173Z"
 last_activity: 2026-10-02
 last_activity_desc: Phase 1 execution started
-state_head: ae74fe469f3d48238337d180bc7fcf1196960063
+state_head: cf5c58e1c906c9c1506a7d1ef3795d12145b2d4d
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 9
-  completed_plans: 3
+  completed_plans: 4
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-10-02)
 ## Current Position
 
 Phase: 1 (Server-Run Bots in TDM) — EXECUTING
-Plan: 4 of 9
+Plan: 5 of 9
 Status: Ready to execute
 Last activity: 2026-10-02 — Phase 1 execution started
 
@@ -59,6 +59,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 1 P01 | 18min | 3 tasks | 5 files |
 | Phase 1 P02 | 9min | 2 tasks | 9 files |
 | Phase 1 P03 | 119min | 3 tasks | 8 files |
+| Phase 1 P04 | 73min | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -80,6 +81,9 @@ Recent decisions affecting current work:
 - [Phase 1]: 01-03: Bomb flight (stepAceBomb) split from bomb damage (bombBlast via world.unitHit) to keep SP hit batching
 - [Phase 1]: 01-03: Optional world members fallbackTarget/onMoved keep SP bit-exact; server may omit them
 - [Phase 1]: 01-03: Multiplayer-only modules must not build three.js geometries/materials at module load (uuid draws shift ?seed= maps vs master)
+- [Phase 1]: 01-04: World Manifest upload: single-use token per room+client; any failed upload burns it and the server tick re-offers WORLD_NEED (prefers another client)
+- [Phase 1]: 01-04: Manifest hash canonical string runs every number (incl. field x0/z0) through toFixed(2); unit hp = spawn maxHp and collectibles = spawn origin so live play can't change a hash
+- [Phase 1]: 01-04: createRoomWorld expect {seed, mode}: an upload for another map/mode is 400
 
 ### Pending Todos
 
@@ -102,6 +106,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-02T19:07:34.168Z
-Stopped at: Completed 01-03-PLAN.md
+Last session: 2026-10-02T20:24:10.126Z
+Stopped at: Completed 01-04-PLAN.md
 Resume file: None
