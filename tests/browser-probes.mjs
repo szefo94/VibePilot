@@ -6,6 +6,7 @@
 //
 // Browser: set BROWSER_PATH to a Chromium-based executable (Chrome, Brave, Edge), or install
 // Playwright's Chromium once with `npx playwright-core install chromium`.
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
 import { startServer } from '../scripts/serve.mjs';
 
@@ -16,6 +17,98 @@ const worldReady = page => page.waitForFunction(async () => {
     const { groundUnits } = await import('./src/entities/registry.js');
     return groundUnits.length > 20;
 }, null, { timeout: 60000 });
+
+// --- Golden ace trace (aceTrace probe) ---
+// A same-seed Ace Hunt flight per difficulty tier, sampled every TRACE_EVERY simulation steps. The fixture was
+// recorded before the ace brain moved out of src/entities/rival.js; any change in the ace's behaviour, or in the
+// order of Math.random draws during the simulation, shows up as the first differing number.
+//   ACE_TRACE_RECORD=1 npm run test:browser -- aceTrace   # re-record the fixture (only when a change is intended)
+const TRACE_FIXTURE = new URL('./fixtures/ace-trace.json', import.meta.url);
+const TRACE_MAP_SEED = 4242;   // ?seed= of the page: the map
+const TRACE_SEED = 777;        // mulberry32 seed of Math.random for the traced flight itself
+const TRACE_STEPS = 5400;      // simulate(1) calls per tier (90 s of game time: long enough for gun bursts and missiles in every tier)
+const TRACE_EVERY = 30;        // steps per sample
+const TRACE_TIERS = ['easy', 'normal', 'hard'];
+const TRACE_MIN_SAMPLES = 60;  // a shorter tier can never pass
+
+/** One traced flight on a fresh load of `url` (settings cleared first, so every load builds the same world). */
+async function recordAceTrace(page, url, tier) {
+    await page.evaluate(() => localStorage.clear());
+    await page.goto(url, { waitUntil: 'load' });
+    await worldReady(page);
+    await page.waitForTimeout(1200); // as the runner does after a load: deferred init settles
+    return page.evaluate(async ({ tier, traceSeed, steps, every }) => {
+        const { state } = await import('./src/state.js');
+        const { simulate } = await import('./src/game/simulation.js');
+        const { plane } = await import('./src/player/plane.js');
+        const { keys } = await import('./src/input.js');
+        const { setSetting } = await import('./src/core/settings.js');
+        const { airUnits, enemyBullets } = await import('./src/entities/registry.js');
+        const R = await import('./src/entities/rival.js');
+        // Everything below is synchronous: no animation frame can interleave with the traced flight
+        state.isPaused = true; state.awaitingStart = false;
+        setSetting('difficulty', tier);
+        for (const k of Object.keys(keys)) keys[k] = false;
+        const start = { pos: plane.position.clone(), quat: plane.quaternion.clone() };
+        plane.position.copy(start.pos); plane.quaternion.copy(start.quat);
+        Object.assign(state, { speed: 0.5, pitchRate: 0, rollRate: 0, yawRate: 0, _graceTimer: 1000 });
+        state._mouseNDC.x = state._mouseNDC.y = 0;
+        // mulberry32, the same arithmetic as src/debug/seed-random.js, with a draw counter
+        const original = Math.random;
+        let s = traceSeed >>> 0, draws = 0;
+        Math.random = () => {
+            draws++;
+            s = (s + 0x6D2B79F5) >>> 0;
+            let t = s;
+            t = Math.imul(t ^ (t >>> 15), t | 1);
+            t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+        try {
+            const ace = R.spawnRival();
+            if (!ace) return { error: 'spawnRival returned null' };
+            const samples = [];
+            const sample = step => {
+                const p = ace.group.position, q = ace.group.quaternion, w = ace.wpn;
+                samples.push({
+                    step, x: p.x, y: p.y, z: p.z, qx: q.x, qy: q.y, qz: q.z, qw: q.w,
+                    hp: ace.hp, speed: ace.fl.speed, gunAmmo: w.gunAmmo, mslAmmo: w.mslAmmo, flareAmmo: w.flareAmmo,
+                    mode: ace.ai.mode, alive: airUnits.includes(ace) ? 1 : 0, aces: R.rivalList().length, downed: R.acesShotDown(),
+                    enemyBullets: enemyBullets.length, rivalMissiles: R.rivalMissilesInFlight().length,
+                    draws, // Math.random draws in this window (the first sample: the spawn's)
+                });
+                draws = 0;
+            };
+            sample(0);
+            for (let i = 1; i <= steps; i++) {
+                simulate(1);
+                if (i % every === 0) sample(i);
+            }
+            return { samples, gameOver: state.isGameOver };
+        } finally {
+            Math.random = original;
+        }
+    }, { tier, traceSeed: TRACE_SEED, steps: TRACE_STEPS, every: TRACE_EVERY });
+}
+
+/** First difference between two sample lists, compared with === after a JSON round trip, or null. */
+function traceDiff(expected, got) {
+    const a = JSON.parse(JSON.stringify(expected)), b = JSON.parse(JSON.stringify(got));
+    if (a.length !== b.length) return { field: 'length', expected: a.length, got: b.length };
+    for (let i = 0; i < a.length; i++) {
+        for (const field of new Set([...Object.keys(a[i]), ...Object.keys(b[i])])) {
+            if (a[i][field] !== b[i][field]) return { sample: i, field, expected: a[i][field], got: b[i][field] };
+        }
+    }
+    return null;
+}
+
+/** The fixture as JSON with one sample per line (readable diffs). */
+function formatTrace(trace) {
+    const head = Object.entries(trace).filter(([k]) => k !== 'tiers').map(([k, v]) => `  ${JSON.stringify(k)}: ${JSON.stringify(v)},`);
+    const tiers = Object.entries(trace.tiers).map(([tier, samples]) => `    ${JSON.stringify(tier)}: [\n${samples.map(s => `      ${JSON.stringify(s)}`).join(',\n')}\n    ]`);
+    return `{\n${head.join('\n')}\n  "tiers": {\n${tiers.join(',\n')}\n  }\n}\n`;
+}
 
 const probes = {
     // Startup: no uncaught errors, world populated, HUD attached
@@ -816,6 +909,38 @@ const probes = {
         });
         return { during, after, pass: during.active && during.held && during.overlay && !after.active && !after.overlay && !after.paused && after.elapsed > during.heldAt };
     },
+    // SIM-03: single-player Ace Hunt flies exactly as recorded in tests/fixtures/ace-trace.json (same seed, every
+    // tier). Each tier is flown twice on fresh loads first: the harness must be deterministic before it is a gate.
+    aceTrace: Object.assign(async page => {
+        const url = page.url();
+        const tiers = {};
+        for (const tier of TRACE_TIERS) {
+            const first = await recordAceTrace(page, url, tier), second = await recordAceTrace(page, url, tier);
+            if (!first.samples || !second.samples) return { tier, error: first.error ?? second.error, pass: false };
+            const unstable = traceDiff(first.samples, second.samples);
+            if (unstable) return { tier, nondeterministic: unstable, pass: false };
+            tiers[tier] = first.samples;
+        }
+        const counts = Object.fromEntries(Object.entries(tiers).map(([t, s]) => [t, s.length]));
+        if (process.env.ACE_TRACE_RECORD === '1') {
+            await mkdir(new URL('.', TRACE_FIXTURE), { recursive: true });
+            await writeFile(TRACE_FIXTURE, formatTrace({ seed: TRACE_MAP_SEED, traceSeed: TRACE_SEED, steps: TRACE_STEPS, every: TRACE_EVERY, tiers }));
+            return { recorded: counts, pass: true };
+        }
+        let golden;
+        try { golden = JSON.parse(await readFile(TRACE_FIXTURE, 'utf8')); } catch (e) { return { error: `fixture missing or unreadable: ${e.message}`, pass: false }; }
+        if (golden.seed !== TRACE_MAP_SEED || golden.traceSeed !== TRACE_SEED || golden.steps !== TRACE_STEPS || golden.every !== TRACE_EVERY) {
+            return { error: 'fixture recorded with other trace settings', fixture: { seed: golden.seed, traceSeed: golden.traceSeed, steps: golden.steps, every: golden.every }, pass: false };
+        }
+        for (const tier of TRACE_TIERS) {
+            const expected = golden.tiers?.[tier];
+            if (!Array.isArray(expected)) return { tier, error: 'tier missing from the fixture', pass: false };
+            if (expected.length < TRACE_MIN_SAMPLES) return { tier, error: `fixture tier has ${expected.length} samples (< ${TRACE_MIN_SAMPLES})`, pass: false };
+            const diff = traceDiff(expected, tiers[tier]);
+            if (diff) return { tier, ...diff, pass: false };
+        }
+        return { samples: counts, pass: true };
+    }, { query: '?seed=4242&invulnerable' }), // = TRACE_MAP_SEED; no autostart: the world waits for Start until the probe drives it
 };
 
 const unknown = only.filter(name => !probes[name]);
