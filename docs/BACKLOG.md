@@ -28,9 +28,6 @@ Small, checkable tasks that take the game from "it works" to "it feels finished"
   - Re-run `tests/boss-balance.mjs`. The bench player never dodges ordinary projectiles, so it overstates HP lost; use it for comparisons, not absolutes.
 ## P2: polish
 
-- [ ] **P2.2 Tab scoreboard.**
-  - Hold Tab for a full-screen scoreboard (teams, players and bots, K/D, level, ping). On touch it opens from the roster chip.
-  - *Done when:* a browser test opens it and checks the rows.
 - [ ] **P2.3 Boss model detail pass.**
   - The dragon's and hydra's heads are two boxes, and the serpent's jaw is a plain cone.
   - Give them tapered snouts, brow ridges and nostrils, in the same flat-shaded style, under the boss triangle budget (match the existing bosses' counts).
@@ -117,6 +114,17 @@ Small, checkable tasks that take the game from "it works" to "it feels finished"
 ## Done
 
 *(Ticked items move here with their one-line result and commit.)*
+
+- [x] **P2.2 Tab scoreboard.**
+  - Hold Tab for a full-screen scoreboard (teams, players and bots, K/D, level, ping). On touch it opens from the roster chip.
+  - *Done when:* a browser test opens it and checks the rows.
+  - **Result (on `multiplayer`):** `src/mp/scoreboard.js`.
+    - Hold Tab, or tap ⊞ in the phone's top bar.
+    - Team deathmatch: both teams side by side with the score and limit. Other modes: one list.
+    - Every pilot and bot with K, D, K/D and status; your row in yellow.
+  - Browser check `tdmTabScoreboard` passes; also checked on a 844×390 touch screen.
+  - Ping per pilot isn't shown: the server doesn't share others' pings, only yours (in the header).
+
 
 - [x] **P2.1 Team deathmatch match end.**
   - Add a score limit (default 25, a room option later) and an end-of-match screen with the winning team, the best pilots and K/D, then a fresh match after 15 s.
