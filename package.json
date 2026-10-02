@@ -9,7 +9,8 @@
     "check": "node scripts/check.mjs",
     "lint": "eslint src scripts tests",
     "test:browser": "node tests/browser-probes.mjs",
-    "bench": "node tests/perf-bench.mjs"
+    "bench": "node tests/perf-bench.mjs",
+    "balance": "node tests/boss-balance.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
