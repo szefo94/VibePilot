@@ -15,10 +15,11 @@
 import { groundLevel, waterLevel } from '../config.js';
 import { scene } from '../core/scene.js';
 import { markShared } from '../core/utils.js';
+import { TERRAIN_SAMPLING, heightAt as heightAtFields, sampleField } from '../sim/heightField.js';
 
 export const TERRAIN = Object.freeze({
-    cell: 12,            // grid spacing (world units)
-    surface: groundLevel + 1, // height of a flat plateau / the old flat islet surface
+    cell: TERRAIN_SAMPLING.cell,       // grid spacing (world units) — shared with src/sim/heightField.js
+    surface: TERRAIN_SAMPLING.surface, // height of a flat plateau / the old flat islet surface
     beachWidth: 26,      // units of sand slope from the shoreline
     beachHeight: 2.2,
     hillAmp: 22,         // rolling hills
@@ -126,22 +127,13 @@ export function addTerrainPad(x, z, r, blend = 60) {
     if (finalized) console.warn('addTerrainPad after finalizeTerrain has no effect');
 }
 
-function sample(f, x, z) {
-    const gx = (x - f.x0) / TERRAIN.cell, gz = (z - f.z0) / TERRAIN.cell;
-    if (gx < 0 || gz < 0 || gx > f.nx - 1 || gz > f.nz - 1) return null;
-    const i = Math.min(f.nx - 2, Math.floor(gx)), j = Math.min(f.nz - 2, Math.floor(gz)), tx = gx - i, tz = gz - j, n = f.nx;
-    return lerp(lerp(f.h[j * n + i], f.h[j * n + i + 1], tx), lerp(f.h[(j + 1) * n + i], f.h[(j + 1) * n + i + 1], tx), tz);
-}
-
 /** Ground height (world y) at (x, z): terrain on islets, the sea floor elsewhere. What the plane crashes into. */
 export function heightAt(x, z) {
-    let best = -Infinity;
-    for (const f of fields) {
-        const v = sample(f, x, z);
-        if (v !== null && v > best) best = v;
-    }
-    return best === -Infinity ? groundLevel : Math.max(groundLevel, TERRAIN.surface + best);
+    return heightAtFields(fields, x, z);
 }
+
+/** The islet height fields (read-only — do not mutate): the multiplayer World Manifest builder reads them after worldReady. */
+export const terrainFields = () => fields;
 
 /** Ground heights (world y, as heightAt) on a grid of nx × nz samples from (x0, z0) every `step` — the minimap's relief. */
 export function heightGrid(x0, z0, step, nx, nz) {
@@ -150,7 +142,7 @@ export function heightGrid(x0, z0, step, nx, nz) {
         const i0 = Math.max(0, Math.ceil((f.x0 - x0) / step)), i1 = Math.min(nx - 1, Math.floor((f.x0 + (f.nx - 1) * TERRAIN.cell - x0) / step));
         const j0 = Math.max(0, Math.ceil((f.z0 - z0) / step)), j1 = Math.min(nz - 1, Math.floor((f.z0 + (f.nz - 1) * TERRAIN.cell - z0) / step));
         for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-            const v = sample(f, x0 + i * step, z0 + j * step), k = j * nx + i;
+            const v = sampleField(f, x0 + i * step, z0 + j * step), k = j * nx + i;
             if (v !== null && v > out[k]) out[k] = v;
         }
     }

@@ -9,6 +9,7 @@
     "check": "node scripts/check.mjs",
     "lint": "eslint src scripts tests",
     "test:browser": "node tests/browser-probes.mjs",
+    "test:sim": "node tests/sim-headless.mjs",
     "bench": "node tests/perf-bench.mjs",
     "balance": "node tests/boss-balance.mjs"
   },
