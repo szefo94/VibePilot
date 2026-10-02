@@ -30,14 +30,16 @@ export const cssColor = slot => `#${colorOf(slot).toString(16).padStart(6, '0')}
 // The player's own model (entities/models.js), tinted in each player's colour: the kit material's colour multiplies
 // the model's white-and-grey vertex colours
 const bodyMats = new Map(); // colour → material
-const laserGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 2), new THREE.Vector3(0, 0, 1500)]); // as player/plane.js
-const laserMat = new THREE.LineBasicMaterial({ color: 0x00ff00 });
+// Made with the first remote plane, not at module load (a uuid draw there would shift the seeded ?seed= map stream)
+let laserGeo = null, laserMat = null;
 
 function buildPlane(slot) {
     const color = colorOf(slot);
     if (!bodyMats.has(color)) bodyMats.set(color, kitMaterial({ color, metalness: 0.25, roughness: 0.6 }));
     const mat = bodyMats.get(color), g = new THREE.Group();
     for (const geo of [playerFuselageGeo, playerWingGeo(-1), playerWingGeo(1), playerTailGeo]) g.add(new THREE.Mesh(geo, mat));
+    laserGeo ??= new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 2), new THREE.Vector3(0, 0, 1500)]); // as player/plane.js
+    laserMat ??= new THREE.LineBasicMaterial({ color: 0x00ff00 });
     const laser = new THREE.Line(laserGeo, laserMat); laser.visible = false;
     g.add(laser);
     g.userData.laser = laser;

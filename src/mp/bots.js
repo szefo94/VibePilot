@@ -182,8 +182,10 @@ function hostKiller() {
 const bots = new Map();     // bot id → { id, name, lvl, team, group, label, unit, samples, hp, mh, firing, speed, shown, seenAt }
 const missiles = new Map(); // missile id → { mesh, p, v, at, target }
 const outgoing = new Map(); // `${bot}|${weapon}` → damage to send to the host
-const mslGeo = new THREE.CylinderGeometry(0.3, 0.3, 3, 6).rotateX(Math.PI / 2);
-const mslMat = new THREE.MeshBasicMaterial({ color: 0xff2233 });
+// Made on first use: a three.js geometry/material draws Math.random for its uuid, and doing that at module load would
+// shift the seeded (?seed=) map stream away from master's single-player game (and its golden aceTrace)
+let mslGeo = null, mslMat = null;
+const mslMesh = () => new THREE.Mesh(mslGeo ??= new THREE.CylinderGeometry(0.3, 0.3, 3, 6).rotateX(Math.PI / 2), mslMat ??= new THREE.MeshBasicMaterial({ color: 0xff2233 }));
 const warnEl = document.getElementById('rival-warning');
 let lastBotHit = null, warned = '';
 
@@ -251,7 +253,7 @@ function onBots(m) {
     for (const [id, x, y, z, target] of Array.isArray(m.m) ? m.m.slice(0, MAX_BOTS) : []) {
         seen.add(id);
         let s = missiles.get(id);
-        if (!s) { s = { mesh: new THREE.Mesh(mslGeo, mslMat), p: new THREE.Vector3(x, y, z), v: new THREE.Vector3(), at: now }; scene.add(s.mesh); s.mesh.position.copy(s.p); missiles.set(id, s); }
+        if (!s) { s = { mesh: mslMesh(), p: new THREE.Vector3(x, y, z), v: new THREE.Vector3(), at: now }; scene.add(s.mesh); s.mesh.position.copy(s.p); missiles.set(id, s); }
         else { s.v.set(x, y, z).sub(s.p).divideScalar(Math.max(1, now - s.at)); s.p.set(x, y, z); s.at = now; }
         s.target = target;
     }

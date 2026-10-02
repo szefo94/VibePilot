@@ -20,8 +20,9 @@ import { peerPosition, remoteViews } from './remotePlanes.js';
 import { botViews } from './bots.js';
 
 const TRACER_LIFE = 90;                                   // frames
-const tracerGeo = new THREE.CylinderGeometry(0.12, 0.12, 3, 5); // Y-aligned; oriented along the velocity
-const tracerMat = new THREE.MeshBasicMaterial({ color: 0xffcc44 });
+// Made on first use, not at module load (a uuid draw there would shift the seeded ?seed= map stream)
+let tracerGeo = null, tracerMat = null;
+const tracerMesh = () => new THREE.Mesh(tracerGeo ??= new THREE.CylinderGeometry(0.12, 0.12, 3, 5), tracerMat ??= new THREE.MeshBasicMaterial({ color: 0xffcc44 })); // Y-aligned; oriented along the velocity
 const fx = [];        // { mesh, vel, life, kind, … }
 const tracerPool = [];
 const _v = new THREE.Vector3(), _fwd = new THREE.Vector3(), _to = new THREE.Vector3();
@@ -44,7 +45,7 @@ function gunfire(dt) {
         let t = (gunTimers.get(v) ?? 0) - dt;
         for (let n = 0; t <= 0 && n < 3; n++, t += shootCooldownTime) {
             _fwd.set(0, 0, 1).applyQuaternion(v.group.quaternion);
-            const m = tracerPool.pop() || new THREE.Mesh(tracerGeo, tracerMat);
+            const m = tracerPool.pop() || tracerMesh();
             m.position.copy(v.group.position).addScaledVector(_fwd, 3);
             m.quaternion.setFromUnitVectors(_up3, _fwd);
             add(m, { kind: 'tracer', vel: _fwd.clone().multiplyScalar(bulletSpeed + v.speed), life: TRACER_LIFE });
