@@ -5,29 +5,59 @@
  *   damage   a hit you land is sent as UNIT_HIT; the others apply it with beginHits(…, { remote: true }) — no
  *            rewards, no notifications (the shooter's notification arrives as an EVENT instead). HP and deaths
  *            therefore match everywhere; the kill reward goes to the player who landed the killing hit.
+ *   authority once the room's World Manifest is in, the server owns the HP of the units it lists (BOT-08): it checks
+ *            each hit, and its relay (to everyone, the shooter too, and for the server's bots' hits) carries the
+ *            unit's hp after it. That value is taken here: lower → the difference goes through the damage pipeline
+ *            (remote), so labels, fire and the death look as usual; higher → only when no hit of ours on it can still
+ *            be on its way (OWN_ECHO_MS), since the server hasn't counted those yet. Every copy ends on the server's hp.
  *   joining  the server keeps each unit's damage totals and sends them in WELCOME; a late joiner (or someone who
- *            reconnects) applies whatever it hasn't applied yet
+ *            reconnects) applies whatever it hasn't applied yet. Units of the manifest come as WELCOME.unitHp instead.
  *   movement ground units never move. Air units follow the same rules everywhere, but frame timing drifts them
  *            apart slowly, so the room's host sends their positions twice a second (WORLD) and the others snap to them.
  *   fire     each player's copy of an enemy shoots at that player, so everyone gets shot at by the same units.
  */
 import { airUnits, groundUnits } from '../entities/registry.js';
 import { beginHits } from '../combat/hits.js';
+import { entityHp, entityKind } from '../entities/contract.js';
+import { killGroundUnit } from '../entities/groundUnits.js';
+import { destroyAirUnit } from '../entities/airUnits.js';
 import { onHook } from '../game/hooks.js';
+import { updateUnitLabel } from '../ui/labels.js';
+import { quietly } from '../ui/notifications.js';
 import { MSG } from '../net/protocol.js';
 import { isHost, net, netSend, onNet } from '../net/net.js';
 
 const units = new Map();   // net id → unit
 const applied = new Map(); // `${id}|${weapon}` → damage already applied here (ours and others')
-const pending = [];        // damage that arrived before the world existed
+const pending = [];        // damage that arrived before the world existed (thunks)
 const orphans = new Map(); // net id → [[weapon, damage]] for units not spawned here yet
+const ownHitAt = new Map(); // net id → performance.now() of our last hit on it
+/** How long after our own hit a server hp above ours is not taken: that hit may not have reached the server yet. */
+const OWN_ECHO_MS = 1000;
 let ready = false, worldTimer = 0;
 
 const idOf = u => u.userData?.netId ?? u.netId;
 const r = (v, d) => +v.toFixed(d);
 
+/** The server's hp for unit `id` after a hit by `weapon` (a relay or WELCOME.unitHp): this copy takes it. */
+function setHp(id, weapon, hp) {
+    if (!ready) { pending.push(() => setHp(id, weapon, hp)); return; }
+    const unit = units.get(id);
+    if (!unit || entityKind(unit) === 'fighter') return;
+    const cur = entityHp(unit);
+    if (!(cur > 0) || Math.abs(cur - hp) < 0.01) return; // gone here already, or already there (our own hit's echo)
+    if (hp < cur) { // damage this copy hasn't had (another player's hit, a server bot's): the usual pipeline, no rewards
+        const hits = beginHits(weapon, { remote: true });
+        if (hits.damage(unit, cur - hp)) { hits.finish(); return; }
+    } else if (performance.now() - (ownHitAt.get(id) ?? -Infinity) < OWN_ECHO_MS) return; // our later hits aren't in it yet
+    // The server's value wins as it is: a hit it clamped or dropped, or a local rule that disagreed
+    const ground = entityKind(unit) === 'ground', left = Math.max(0, hp);
+    if (ground) { unit.userData.hp = left; updateUnitLabel(unit.userData.label, left); } else { unit.hp = left; updateUnitLabel(unit.label, left); }
+    if (left <= 0) quietly(() => (ground ? killGroundUnit(unit, { reward: false }) : destroyAirUnit(unit, { reward: false })));
+}
+
 function apply(id, weapon, dmg) {
-    if (!ready) { pending.push([id, weapon, dmg]); return; }
+    if (!ready) { pending.push(() => apply(id, weapon, dmg)); return; }
     const key = `${id}|${weapon}`;
     applied.set(key, (applied.get(key) ?? 0) + dmg);
     const unit = units.get(id);
@@ -42,7 +72,7 @@ export function startCoop() {
         groundUnits.forEach((u, i) => { u.userData.netId = `g${i}`; units.set(`g${i}`, u); });
         airUnits.filter(a => !a.proxy).forEach((a, i) => { a.netId = `a${i}`; units.set(`a${i}`, a); });
         ready = true;
-        for (const p of pending.splice(0)) apply(...p);
+        for (const p of pending.splice(0)) p();
     });
     // Our hits → everyone else
     onHook('unitHit', (unit, amount, weapon) => {
@@ -50,9 +80,11 @@ export function startCoop() {
         if (!id) return;
         const key = `${id}|${weapon}`;
         applied.set(key, (applied.get(key) ?? 0) + amount);
+        ownHitAt.set(id, performance.now());
         netSend(MSG.UNIT_HIT, { n: id, dmg: r(amount, 2), w: weapon });
     });
-    onNet(MSG.UNIT_HIT, m => apply(m.n, m.w, m.dmg));
+    // With hp: the server's table decided (ours echo back too); without: the old relay of someone else's hit
+    onNet(MSG.UNIT_HIT, m => (Number.isFinite(m.hp) ? setHp(m.n, m.w, m.hp) : apply(m.n, m.w, m.dmg)));
     // Joining: catch up on everything the room has done (only the part not applied here yet)
     onNet('online', m => {
         for (const [id, byWeapon] of Object.entries(m.units ?? {})) {
@@ -61,6 +93,8 @@ export function startCoop() {
                 if (missing > 0.01) apply(id, weapon, missing);
             }
         }
+        // Units of the room's manifest: the server's hp for each damaged one ('bomb' passes the bombOnly rule)
+        for (const [id, hp] of Object.entries(m.unitHp ?? {})) if (Number.isFinite(hp)) setHp(id, 'bomb', hp);
     });
     // Moving air units: the host's positions win
     onNet(MSG.WORLD, m => {

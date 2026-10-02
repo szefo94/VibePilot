@@ -9,9 +9,14 @@
 //
 // The RoomWorld contract RoomSim reads: { ready, heightAt(x, z), units: [{ n, kind, position, r, hp, maxHp, xp,
 // hostile, bombOnly, protector, air }], pickups: { collectibles: Vector3[], markers: Vector3[] } }.
+//
+// Unit HP (BOT-08): once ready, the units table is the room's truth. damageUnit(n, dmg, w) checks a hit with the shared
+// rule (src/sim/combatRules.js canDamageUnit: dead, a living protector, bombOnly) and applies it; server.mjs relays the
+// resulting hp to every player. Damage logged before the manifest arrived is applied once, by applyDamageLog.
 import { randomUUID } from 'node:crypto';
 import { Vector3 } from '../three.module.min.js';
 import { heightAt as heightAtFields } from '../src/sim/heightField.js';
+import { canDamageUnit } from '../src/sim/combatRules.js';
 import { MODES, UNIT_ID, VALIDATION, WORLD } from '../src/net/protocol.js';
 import { manifestHash } from '../src/net/hash.js';
 
@@ -84,7 +89,9 @@ export function validateManifest(obj) {
 /** `expect: { seed, mode }` (optional): an upload for another map or mode is refused (400). */
 export function createRoomWorld({ key = '', log = () => {}, expect = null } = {}) {
     let token = null; // { id, clientId, expires }: the one live upload token, or null
+    let byId = new Map(); // unit net id → table entry (once ready)
     const live = now => !!token && now < token.expires;
+    const view = { hp: 0, bombOnly: false, protector: null }; // canDamageUnit's argument, reused
     const world = {
         key,
         ready: false,
@@ -129,6 +136,7 @@ export function createRoomWorld({ key = '', log = () => {}, expect = null } = {}
             world.fields = m.fields.map(f => ({ x0: f.x0, z0: f.z0, nx: f.nx, nz: f.nz, h: f.heights }));
             world.units = m.units.map(u => ({ n: u.n, kind: u.kind, position: new Vector3(u.p[0], u.p[1], u.p[2]), r: u.r, hp: u.hp, maxHp: u.hp, xp: u.xp,
                 hostile: u.hostile, bombOnly: u.bombOnly, protector: u.protector, air: u.air }));
+            byId = new Map(world.units.map(u => [u.n, u]));
             world.pickups = { collectibles: m.pickups.collectibles.map(p => new Vector3(p[0], p[1], p[2])), markers: m.pickups.markers.map(p => new Vector3(p[0], p[1], p[2])) };
             world.seed = m.seed;
             world.hash = h;
@@ -138,6 +146,57 @@ export function createRoomWorld({ key = '', log = () => {}, expect = null } = {}
         },
         /** A client's reported hash against the room's: 'ok', 'bad' or 'pending' (no manifest yet). */
         checkHash: h => (!world.ready ? 'pending' : h === world.hash ? 'ok' : 'bad'),
+        /** The table entry for unit `n`, or null (no manifest yet, or an id it doesn't list, e.g. a quest spawn g5000+). */
+        unit: n => byId.get(n) ?? null,
+        /** Whether `w` can damage unit `n` right now (canDamageUnit with its protector's live hp); false for unknown ids. */
+        canDamage(n, w) {
+            const u = byId.get(n);
+            if (!u) return false;
+            view.hp = u.hp; view.bombOnly = u.bombOnly; view.protector = u.protector ? byId.get(u.protector) ?? null : null;
+            const ok = canDamageUnit(view, w);
+            view.protector = null;
+            return ok;
+        },
+        /**
+         * A hit on unit `n` by weapon `w`: checked with the shared rule, applied in arrival order. → the unit's hp after
+         * it (0 = destroyed), or null when dropped (unknown id, already dead, a living protector, bombOnly vs a gun).
+         */
+        damageUnit(n, dmg, w) {
+            if (!world.canDamage(n, w) || !(dmg > 0)) return null;
+            const u = byId.get(n);
+            u.hp = Math.max(0, Math.round((u.hp - dmg) * 100) / 100);
+            return u.hp;
+        },
+        /** { n: hp } for every damaged unit (a late joiner's WELCOME.unitHp). */
+        unitHp() {
+            const out = {};
+            for (const u of world.units) if (u.hp < u.maxHp) out[u.n] = u.hp;
+            return out;
+        },
+        /**
+         * The damage logged before the manifest arrived (server.mjs room.units: { n: { weapon: total } }), applied once
+         * to the table. Passes repeat while any entry still applies, so a protected unit's damage counts once its
+         * protector's has taken it down, whatever order the log lists them in. → the ids applied (now in the table).
+         */
+        applyDamageLog(log) {
+            const left = [];
+            for (const [n, byWeapon] of Object.entries(log ?? {})) {
+                if (!byId.has(n)) continue;
+                for (const [w, total] of Object.entries(byWeapon)) if (total > 0) left.push([n, w, total]);
+            }
+            const ids = new Set(left.map(e => e[0]));
+            for (let progress = true; progress && left.length;) {
+                progress = false;
+                for (let i = left.length - 1; i >= 0; i--) {
+                    const [n, w, total] = left[i];
+                    if (!world.canDamage(n, w)) continue;
+                    world.damageUnit(n, total, w);
+                    left.splice(i, 1);
+                    progress = true;
+                }
+            }
+            return [...ids];
+        },
     };
     return world;
 }

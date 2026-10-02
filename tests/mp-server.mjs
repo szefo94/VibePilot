@@ -316,6 +316,77 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
     await wsrv.close();
 }
 
+// Enemy-base unit HP (BOT-08): once a room's World Manifest is in, the server's unit table decides every UNIT_HIT and
+// relays the hp after it to everyone, the shooter too; ids the manifest doesn't list keep the old relay
+{
+    const usrv = await startMpServer({ port: 0, log: () => {} }), url = `ws://127.0.0.1:${usrv.port}`, http = `http://127.0.0.1:${usrv.port}`, SEED = 4343;
+    const hello = name => ({ mode: 'coop', room: 'units', name, seed: SEED });
+    const units = [
+        { n: 'g0', kind: 'turret', p: [10, 20, 30], r: 4, hp: 100, xp: 50, hostile: true, bombOnly: false, protector: 'g1' },
+        { n: 'g1', kind: 'hangar', p: [20, 20, 30], r: 12, hp: 400, xp: 200, hostile: true, bombOnly: true, protector: null },
+        { n: 'g2', kind: 'tank', p: [30, 20, 30], r: 6, hp: 600, xp: 80, hostile: true, bombOnly: false, protector: null },
+        { n: 'g3', kind: 'truck', p: [40, 20, 30], r: 5, hp: 50, xp: 20, hostile: true, bombOnly: false, protector: null },
+        { n: 'a0', kind: 'helicopter', p: [0, 120, 0], r: 8, hp: 80, xp: 100, hostile: true, bombOnly: false, protector: null, air: true },
+    ];
+    const M = manifest(SEED, 'coop', [field(-150, -150, 26, 26, (i, j) => 20 + i * 0.1 + j * 0.05)], units), H = manifestHash(M);
+    const room = () => usrv.debugRoom('coop:units');
+    const u1 = await client(hello('U1'), url), u2 = await client(hello('U2'), url);
+    const hits = (c, n) => got(c, MSG.UNIT_HIT).filter(h => h.n === n);
+
+    // Before the manifest: the old relay (no hp), logged; the upload then applies the log to the table
+    u1.ws.send(encode(MSG.UNIT_HIT, { n: 'g2', dmg: 30, w: 'bullet' }));
+    await until(() => hits(u2, 'g2').length === 1);
+    const pre = hits(u2, 'g2')[0];
+    u1.ws.send(encode(MSG.WORLD_HASH, { h: H }));
+    const up = await postWorld(http, 'coop:units', await nextToken(u1, 0), JSON.stringify(M));
+    await until(() => room().world.ready);
+    const g2 = room().world.unit('g2');
+    check('logAppliedOnReady', up.status === 200 && pre && !('hp' in pre) && hits(u1, 'g2').length === 0 && g2.hp === 570 && g2.maxHp === 600 && !room().units.g2,
+        { status: up.status, pre, hp: g2?.hp, log: room().units });
+
+    // The shared rule and the cap on the server; the hp after each hit goes to the shooter and everyone else
+    u1.ws.send(encode(MSG.UNIT_HIT, { n: 'g0', dmg: 10, w: 'bullet' }));  // its protector (g1) lives: dropped
+    u1.ws.send(encode(MSG.UNIT_HIT, { n: 'g1', dmg: 10, w: 'bullet' }));  // bombOnly vs a gun: dropped
+    u1.ws.send(encode(MSG.UNIT_HIT, { n: 'g1', dmg: 100, w: 'bomb' }));   // applied: 300
+    u1.ws.send(encode(MSG.UNIT_HIT, { n: 'g2', dmg: 900, w: 'missile' })); // capped at 500: 70
+    u1.ws.send(encode(MSG.UNIT_HIT, { n: 'g1', dmg: 300, w: 'napalm' })); // the protector burns down: 0
+    u1.ws.send(encode(MSG.UNIT_HIT, { n: 'g0', dmg: 10, w: 'bullet' }));  // now it can be hit: 90
+    await until(() => hits(u1, 'g0').length >= 1 && hits(u2, 'g0').length >= 1);
+    await wait(60);
+    const seen = c => got(c, MSG.UNIT_HIT).filter(h => 'hp' in h).map(h => [h.from, h.n, h.w, h.dmg, h.hp]);
+    const want = [[u1.first.id, 'g1', 'bomb', 100, 300], [u1.first.id, 'g2', 'missile', 500, 70], [u1.first.id, 'g1', 'napalm', 300, 0], [u1.first.id, 'g0', 'bullet', 10, 90]];
+    check('unitHpAuthority', JSON.stringify(seen(u1)) === JSON.stringify(want) && JSON.stringify(seen(u2)) === JSON.stringify(want)
+        && room().world.unit('g1').hp === 0 && room().world.unit('g0').hp === 90, { u1: seen(u1), u2: seen(u2) });
+
+    // Exactly 0 destroys it everywhere; a later hit on it is dropped. Hits from two players apply in arrival order
+    u2.ws.send(encode(MSG.UNIT_HIT, { n: 'g3', dmg: 20, w: 'bullet' }));
+    await until(() => hits(u1, 'g3').length === 1);
+    u1.ws.send(encode(MSG.UNIT_HIT, { n: 'g3', dmg: 30, w: 'bullet' }));
+    await until(() => hits(u2, 'g3').length === 2);
+    u2.ws.send(encode(MSG.UNIT_HIT, { n: 'g3', dmg: 5, w: 'bomb' }));
+    await wait(120);
+    const g3 = c => hits(c, 'g3').map(h => [h.from, h.hp]);
+    const want3 = [[u2.first.id, 30], [u1.first.id, 0]];
+    check('unitDiesAtZero', JSON.stringify(g3(u1)) === JSON.stringify(want3) && JSON.stringify(g3(u2)) === JSON.stringify(want3) && room().world.unit('g3').hp === 0,
+        { u1: g3(u1), u2: g3(u2) });
+
+    // A late joiner gets the server's hp of every damaged unit (and nothing for the untouched ones)
+    const u3 = await client(hello('U3'), url);
+    check('lateJoinerUnitHp', JSON.stringify(u3.first.unitHp) === JSON.stringify({ g0: 90, g1: 0, g2: 70, g3: 0 }) && Object.keys(u3.first.units ?? {}).length === 0,
+        { unitHp: u3.first.unitHp, units: u3.first.units });
+
+    // A quest-spawned unit (not in the manifest): the old relay to the others, no hp, logged for late joiners
+    u1.ws.send(encode(MSG.UNIT_HIT, { n: 'g5000', dmg: 7, w: 'bullet' }));
+    await until(() => hits(u2, 'g5000').length === 1);
+    await wait(60);
+    const u4 = await client(hello('U4'), url);
+    const q = hits(u2, 'g5000')[0];
+    check('questUnitLegacy', q?.from === u1.first.id && q.dmg === 7 && !('hp' in q) && hits(u1, 'g5000').length === 0 && u4.first.units?.g5000?.bullet === 7
+        && !('g5000' in (u4.first.unitHp ?? {})), { q, units: u4.first.units });
+    for (const c of [u1, u2, u3, u4]) c.ws.close();
+    await usrv.close();
+}
+
 // Server bots (BOT-01, BOT-02): once a TDM room's World Manifest is in, the server fills both teams with its own bots,
 // flies them, checks players' hits on them and scores their kills; clients' BOT / BOT_DOWN are ignored there
 {

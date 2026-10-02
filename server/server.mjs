@@ -22,6 +22,9 @@
 // tracers, and a player's DOWN is credited from the server's own last-hit record, not the client's hint. Their missiles
 // home on the server too (SNAP.m); a player's flares (FIRE flare, within a flare budget) decoy them there. A player's
 // missiles locked on a bot (FIRE tb) become ghosts the bot's brain reacts to (flares, a break), as in single-player.
+// Enemy-base units (BOT-08): once the World Manifest is in, the server's unit table owns their HP. A UNIT_HIT is checked
+// with the shared rule (protector, bombOnly, dead) and the cap, applied, and relayed with the resulting hp to everyone,
+// the shooter included; WELCOME carries unitHp for the damaged ones. Ids the manifest doesn't list keep the old relay.
 // One default room per mode ('lobby') is always listed; a room starts running when its first player joins. Only the game's own files are served over HTTP.
 // When its last player leaves, a room is kept emptyRoomTtlMs (paused: its bots don't fly, nothing scores) with its seed,
 // manifest, score and bots, so a player who rejoins carries on; after that it is deleted (0: at once).
@@ -166,7 +169,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         room.players.set(c.id, c);
         if (MODES[room.mode].hostAuthority && room.hostId === null) room.hostId = c.id;
         const spawn = placeAtSpawn(c);
-        send(c, MSG.WELCOME, { units: room.units, quest: room.quest, spawns: room.spawns, match: room.match && matchEnd(room), scoreLimit: MODES[room.mode].teams ? match.scoreLimit : undefined, id: c.id, slot: c.slot, team: c.team, score: room.score, stats: room.stats, mode: room.mode, room: room.name, seed: room.seed, hostId: room.hostId, spawn,
+        send(c, MSG.WELCOME, { units: room.units, unitHp: room.world.ready ? room.world.unitHp() : undefined, quest: room.quest, spawns: room.spawns, match: room.match && matchEnd(room), scoreLimit: MODES[room.mode].teams ? match.scoreLimit : undefined, id: c.id, slot: c.slot, team: c.team, score: room.score, stats: room.stats, mode: room.mode, room: room.name, seed: room.seed, hostId: room.hostId, spawn,
             world: room.world.ready ? 'ready' : 'pending', bots: room.sim?.roster() ?? [],
             players: [...room.players.values()].filter(p => p !== c).map(p => ({ id: p.id, name: p.name, slot: p.slot, team: p.team })) });
         broadcast(room, MSG.JOIN, { id: c.id, name: c.name, slot: c.slot, team: c.team }, c);
@@ -343,10 +346,18 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
                 break;
             }
             case MSG.UNIT_HIT: {
-                // Shared enemies: keep the damage totals (a late joiner replays them) and pass the hit on
                 if (!mode.enemies || typeof m.n !== 'string' || !UNIT_ID.test(m.n) || !UNIT_WEAPONS.includes(m.w)) return;
                 const dmg = Math.min(500, Math.max(0, +m.dmg || 0));
                 if (!dmg) return;
+                // A unit of the room's World Manifest: the server's table decides (BOT-08) — the shared rule, applied in
+                // arrival order, and the hp after it goes to everyone, the shooter too, so every copy ends on the same value
+                if (room.world.unit(m.n)) {
+                    const hp = room.world.damageUnit(m.n, dmg, m.w);
+                    if (hp !== null) broadcast(room, MSG.UNIT_HIT, { from: c.id, n: m.n, dmg, w: m.w, hp });
+                    break;
+                }
+                // No manifest yet, or a unit it doesn't list (a quest spawn): keep the damage totals (a late joiner
+                // replays them; the manifest takes them over when it arrives) and pass the hit on
                 const log = room.units[m.n] ??= {};
                 if (!log[m.w] && Object.keys(room.units).length > 2000) return; // bounded
                 log[m.w] = Math.min(1e6, (log[m.w] ?? 0) + dmg);
@@ -543,6 +554,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             const r = room.world.acceptUpload(token, Buffer.concat(chunks).toString('utf8'), uploader.worldHash, Date.now());
             if (r.code !== 200) return finish(r.code, { error: r.why }, r.why);
             finish(200, { h: r.h });
+            for (const n of room.world.applyDamageLog(room.units)) delete room.units[n]; // the table owns these units' HP now
             for (const c of room.players.values()) if (c.worldHash) judgeWorld(room, c);
             startSim(room); // serverBots: the bots can fly now that the server knows the terrain
         });
