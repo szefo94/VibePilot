@@ -10,6 +10,7 @@ import { mulberry32 } from '../src/sim/rng.js';
 import { BOT_HIT_BUDGET_PER_S, BOT_HIT_CAPS, BOT_HIT_TOLERANCE, BOT_XP, MAX_CATCHUP, MAX_CHASERS, STEP_MS, createRoomSim } from '../server/sim/roomSim.mjs';
 import { BOT_SLOTS, SPAWN_CLEARANCE, createBotDirector } from '../server/sim/botDirector.mjs';
 import { BOT_HIT_WINDOW_MS, GHOSTS_PER_PLAYER, LAST_HIT_MS, PLAYER_HIT_R, createCombat } from '../server/sim/combat.mjs';
+import { createUnitTable } from '../server/world.mjs';
 
 let failures = 0;
 const check = (name, ok, info = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info !== '' ? ' ' + JSON.stringify(info) : ''}`); if (!ok) failures++; };
@@ -580,6 +581,78 @@ function ghostRoom(seed) {
         r.deadShooter = sim.playerMissile(1, [-100, 150, 0], [1, 0, 0], bot.id, sim.clock) === null;
     }
     check('ghostExpires', Object.values(r).every(Boolean), r);
+}
+
+// --- Plan 08: bots farm the enemy bases (BOT-08, D-11) -----------------------------------------------------------
+
+/**
+ * hillyWorld with an enemy base by the flag and the server's unit table (server/world.mjs createUnitTable). The test
+ * plays server.mjs: each unitHit event goes through damageUnit, and a unit taken to 0 pays the bot (sim.farmKill).
+ */
+function farmRoom(seed) {
+    const world = hillyWorld(), at = (x, z) => new Vector3(FLAG.x + x, 4, FLAG.z + z);
+    const unit = (n, kind, p, hp, xp, extra = {}) => ({ n, kind, position: p, r: 6, hp, maxHp: hp, xp, hostile: true, bombOnly: false, protector: null, air: false, ...extra });
+    world.units = [
+        unit('g0', 'tank', at(120, 0), 120, 60),
+        unit('g1', 'hangar', at(-120, 60), 400, 200, { bombOnly: true, r: 12 }),
+        unit('g2', 'turret', at(0, 160), 100, 50, { protector: 'g3' }),
+        unit('g3', 'bunker', at(40, 260), 100000, 300),
+        unit('g4', 'truck', at(60, -120), 80, 20),
+        unit('g5', 'house', at(-60, -140), 80, 20, { hostile: false }),
+        unit('a0', 'helicopter', at(0, -40).setY(140), 80, 100, { air: true }),
+    ];
+    Object.assign(world, createUnitTable(world.units));
+    const events = [], applied = [], kills = [];
+    const sim = createRoomSim({ world, rng: mulberry32(seed), onEvent: ev => {
+        events.push(ev);
+        if (ev.type !== 'unitHit') return;
+        const before = world.unit(ev.n)?.hp, hp = world.damageUnit(ev.n, ev.dmg, ev.w);
+        if (hp === null) return;
+        applied.push({ ...ev, before, hp, protectorHp: world.unit(world.unit(ev.n).protector)?.hp ?? null });
+        if (hp === 0) {
+            const bot = sim.bots.get(ev.bot), xp0 = bot ? totalXp(bot.ace) : null;
+            const paid = sim.farmKill(ev.bot, ev.n);
+            kills.push({ n: ev.n, bot: ev.bot, paid, gained: bot ? totalXp(bot.ace) - xp0 : null });
+        }
+    } });
+    sim.setHumans([{ id: 1, team: 1, name: 'Far' }]); // one human far away: no pilot near the base, so the bots farm it
+    sim.updateHuman(1, { p: [1900, 400, 1900], q: [0, 0, 0, 1], s: 0.5, t: 0 });
+    for (const [k, tierName] of ['hard', 'hard', 'medium'].entries()) {
+        sim.addBot({ name: `Farmer ${k}`, team: 0, tierName, p: [FLAG.x - 300 + 300 * k, 170, FLAG.z - 500], q: [0, 0, 0, 1], rally: false });
+    }
+    return { sim, world, events, applied, kills };
+}
+/** Every XP point an ace has earned (rewardAce spends XP on levels). */
+const totalXp = ace => (ace.xp ?? 0) + Array.from({ length: (ace.level ?? 1) - 1 }, (_, i) => RIVAL.xpPerLevel * (i + 1)).reduce((a, b) => a + b, 0);
+
+{   // botsFarmUnits: with no enemy pilot close, the bots attack the hostile ground units (guns, bombs, napalm) and the
+    // table takes the damage; guns never hurt the hangar, nothing hurts the turret while its bunker stands, and the
+    // friendly house and the helicopter (air units are the host's) are never hit
+    const { sim, world, events, applied } = farmRoom(21);
+    for (let i = 0; i < 3600; i++) sim.step(1);
+    const hits = events.filter(e => e.type === 'unitHit');
+    const weapons = [...new Set(applied.map(e => e.w))].sort();
+    const r = {
+        lowered: applied.filter(e => e.hp < e.before).length,
+        units: [...new Set(applied.map(e => e.n))].sort(),
+        weapons,
+        gunOnHangar: hits.filter(e => e.n === 'g1' && e.w === 'bullet').length,
+        protectedHit: applied.filter(e => e.n === 'g2' && e.protectorHp > 0).length,
+        untouchable: hits.filter(e => e.n === 'g5' || e.n === 'a0').length,
+        shape: hits.every(e => typeof e.bot === 'string' && sim.bots.has(e.bot) && e.dmg > 0 && ['bullet', 'bomb', 'napalm'].includes(e.w)),
+        fx: sim.takeFx(),
+    };
+    const fxOk = r.fx.length >= 1 && r.fx.every(f => f.length === 7 && (f[0] === 'bomb' || f[0] === 'napalm') && f.slice(1).every(Number.isFinite)) && sim.takeFx().length === 0;
+    check('botsFarmUnits', r.lowered >= 1 && r.gunOnHangar === 0 && r.protectedHit === 0 && r.untouchable === 0 && r.shape && fxOk && world.unit('g3').hp > 0,
+        { ...r, fx: r.fx.length, hpLeft: Object.fromEntries(world.units.map(u => [u.n, u.hp])) });
+}
+
+{   // farmXp: the bot whose hit takes a unit to 0 is paid the unit's XP × RIVAL.farmXp (and only once per unit)
+    const { sim, kills } = farmRoom(22);
+    for (let i = 0; i < 3600 && !kills.length; i++) sim.step(1);
+    const k = kills[0], xp = { g0: 60, g1: 200, g2: 50, g4: 20 }[k?.n];
+    const again = k ? sim.farmKill(k.bot, 'zz9') : null; // a unit the world doesn't list: nothing paid
+    check('farmXp', !!k && k.paid === Math.round(xp * RIVAL.farmXp) && k.gained === k.paid && again === 0, { kill: k, again });
 }
 
 process.exit(failures ? 1 : 0);

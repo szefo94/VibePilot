@@ -6,6 +6,7 @@ import { LIMITS, MSG, PROTOCOL_VERSION, PVP_DAMAGE, PVP_KILL_XP, RESPAWN, WORLD,
 import { manifestHash } from '../src/net/hash.js';
 import { heightAt as simHeightAt } from '../src/sim/heightField.js';
 import { BOT_SLOTS } from '../server/sim/botDirector.mjs';
+import { RIVAL } from '../src/config.js';
 
 const srv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0 }); // rooms go as soon as they empty (roomsCleanedUp)
 const WS = `ws://127.0.0.1:${srv.port}`, HTTP = `http://127.0.0.1:${srv.port}`;
@@ -557,6 +558,33 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
     }
     check('flareRateLimited', until3[1] > until3[0] && until3[2] > until3[1] && until3[3] === until3[2] && sim.humans.get(red.first.id).flareUntil === until3[2]
         && until3[2] - performance.now() > 2000, until3);
+    for (const c of [red, blue]) c.ws.close();
+    await fsrv.close();
+}
+
+// Server bots farm the enemy bases (BOT-08, D-11): a bot's hit on a unit is applied by the server's table and relayed to
+// every player as UNIT_HIT from 'b:<name>' with the hp; a unit it takes to 0 pays the bot its XP × RIVAL.farmXp
+{
+    const fsrv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0 });
+    const url = `ws://127.0.0.1:${fsrv.port}`, http = `http://127.0.0.1:${fsrv.port}`, SEED = 779;
+    const hello = name => ({ mode: 'tdm', room: 'farm', name, seed: SEED });
+    const far = (n, x, hp, xp) => ({ n, kind: 'tank', p: [x, 20, 2900], r: 6, hp, xp, hostile: true, bombOnly: false, protector: null }); // out of the bots' farm range
+    const M = manifest(SEED, 'tdm', [field(-150, -150, 26, 26, (i, j) => 20 + i * 0.1 + j * 0.05)], [far('g0', 2900, 100, 60), far('g1', 2800, 50, 40)]), H = manifestHash(M);
+    const room = () => fsrv.debugRoom('tdm:farm');
+    const red = await client(hello('Red'), url), blue = await client(hello('Blue'), url);
+    red.ws.send(encode(MSG.WORLD_HASH, { h: H }));
+    await postWorld(http, 'tdm:farm', await nextToken(red, 0), JSON.stringify(M));
+    await until(() => room()?.sim && got(blue, MSG.BOT_ROSTER).length > 0);
+    const sim = room().sim, bot = [...sim.bots.values()].find(b => b.team === 0);
+    const xp0 = bot.ace.xp + RIVAL.xpPerLevel * ((bot.ace.level - 1) * bot.ace.level) / 2;
+    sim.adapter.unitHit(bot.ace, { id: 'g0' }, 25, 'bullet');  // the brain's gun hit (fireGun) on a unit
+    sim.adapter.unitHit(bot.ace, { id: 'g1' }, 60, 'bomb');    // a bomb burst that destroys one
+    const mine = c => got(c, MSG.UNIT_HIT).filter(h => h.from === `b:${bot.name}`).map(h => [h.n, h.dmg, h.w, h.hp]);
+    await until(() => mine(red).length === 2 && mine(blue).length === 2);
+    const xp1 = bot.ace.xp + RIVAL.xpPerLevel * ((bot.ace.level - 1) * bot.ace.level) / 2;
+    const want = [['g0', 25, 'bullet', 75], ['g1', 60, 'bomb', 0]];
+    check('botUnitHitRelayed', JSON.stringify(mine(red)) === JSON.stringify(want) && JSON.stringify(mine(blue)) === JSON.stringify(want)
+        && room().world.unit('g1').hp === 0 && xp1 - xp0 === Math.round(40 * RIVAL.farmXp), { red: mine(red), blue: mine(blue), xp: [xp0, xp1] });
     for (const c of [red, blue]) c.ws.close();
     await fsrv.close();
 }
