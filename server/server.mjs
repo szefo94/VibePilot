@@ -11,6 +11,8 @@
 //   life      DOWN marks a player dead; SPAWN puts them back at their slot after LIMITS.respawnMs
 // PvP hits are routed to their target; in co-op the server tracks the host and hands it over (phases 2–3).
 // GET /health returns room and player counts as JSON; GET /rooms lists the rooms for the room picker (src/mp/rooms.js).
+// World Manifest (world.mjs): the first client to report its terrain hash (WORLD_HASH) is asked (WORLD_NEED) to upload
+// its world with POST /world?room=<mode:room>&token=<t>; every client's hash is then checked against the room's.
 // One default room per mode ('lobby') is always listed; a room starts running when its first player joins. Only the game's own files are served over HTTP.
 // The log names each player's IP address and rough location (geo.mjs; --no-geo turns the location lookup off).
 // A live memory line sits under the log in an interactive terminal (memwatch.mjs; --no-mem turns it off).
@@ -26,7 +28,8 @@ import { clientIp, locate } from './geo.mjs';
 import { startMemWatch } from './memwatch.mjs';
 import { createDashboard } from './dashboard.mjs';
 import { WebSocketServer } from 'ws';
-import { cleanName, cleanRoom, decode, DEFAULT_MODE, MATCH, DEFAULT_PORT, DEFAULT_ROOM, encode, EVENT_TEXT_MAX, FIRE_WEAPONS, LIMITS, MAX_REPORTED_HP, MODES, MSG, PROTOCOL_VERSION, PVP_DAMAGE, respawnPoint, spawnSlot, TEAM_SIZE, teamRespawn, teamSpawn, UNIT_ID, UNIT_WEAPONS, VALIDATION } from '../src/net/protocol.js';
+import { createRoomWorld } from './world.mjs';
+import { cleanName, cleanRoom, decode, DEFAULT_MODE, MATCH, DEFAULT_PORT, DEFAULT_ROOM, encode, EVENT_TEXT_MAX, FIRE_WEAPONS, LIMITS, MAX_REPORTED_HP, MODES, MSG, PROTOCOL_VERSION, PVP_DAMAGE, respawnPoint, spawnSlot, TEAM_SIZE, teamRespawn, teamSpawn, UNIT_ID, UNIT_WEAPONS, VALIDATION, WORLD } from '../src/net/protocol.js';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
@@ -34,6 +37,7 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 const PUBLIC = /^\/(index\.html|style\.css|three\.module\.min\.js|src\/[\w/.-]+\.(js|css))$/;
 
 const isVec = (a, n) => Array.isArray(a) && a.length === n && a.every(Number.isFinite);
+const HASH_RE = /^[0-9a-f]{8}$/; // a WORLD_HASH (src/net/hash.js)
 const round = (a, d) => a.map(v => +v.toFixed(d));
 
 /** Start the server; resolves with { port, close(), stats() }. `port: 0` picks a free port (tests). */
@@ -41,7 +45,7 @@ const round = (a, d) => a.map(v => +v.toFixed(d));
 export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowedOrigins = [], serveGame = true, tls = null, log = console.log, geo = false, trustProxy = false, fancy = false, match = MATCH } = {}) {
     const rooms = new Map();   // `${mode}:${room}` → { key, mode, name, seed, hostId, tick, players: Map<id, client> }
     const clients = new Set(); // every connection, joined or not
-    let nextId = 1;
+    let nextId = 1, worldMismatches = 0; // worldMismatches: clients whose terrain differed from their room's, since start
     const started = Date.now();
 
     /** Bots in a running room: tdm fills both teams to TEAM_SIZE; elsewhere what the host last reported (BOT). */
@@ -59,6 +63,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         uptimeS: Math.round((Date.now() - started) / 1000),
         rooms: [...rooms.values()].map(r => ({ mode: r.mode, room: r.name, seed: r.seed, players: r.players.size })),
         players: [...rooms.values()].reduce((n, r) => n + r.players.size, 0),
+        worldMismatches,
     });
 
     const handler = async (req, res) => {
@@ -71,6 +76,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         }
         if (path === '/rooms') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }).end(JSON.stringify({ rooms: roomList(), modes: Object.keys(MODES) })); return; }
         if (path === '/health') { res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }).end(JSON.stringify(stats())); return; }
+        if (path === '/world') { uploadWorld(req, res, reqUrl); return; }
         const rel = path === '/' ? '/index.html' : path;
         if (serveGame && PUBLIC.test(rel) && !rel.includes('..')) {
             const file = normalize(joinPath(ROOT, rel));
@@ -119,6 +125,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             if (rooms.size >= LIMITS.maxRooms) return reject(c, 'server full');
             const seed = Number.isInteger(m.seed) && m.seed > 0 ? m.seed >>> 0 : 1;
             room = { key, mode: m.mode, name, seed, hostId: null, tick: 0, players: new Map(), units: {}, score: [0, 0], stats: {}, quest: null, spawns: [], botPos: [], bossPos: null, match: null }; // botPos, bossPos: for the dashboard; units: damage log for late joiners; stats: kills/deaths per pilot; quest + spawns: the Freaky mode plot
+            room.world = createRoomWorld({ key, log, expect: { seed, mode: m.mode } }); // the room's terrain and units, once a client uploads them
             rooms.set(key, room);
         }
         if (room.players.size >= LIMITS.maxPlayers) return reject(c, 'room full');
@@ -135,6 +142,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         if (MODES[room.mode].hostAuthority && room.hostId === null) room.hostId = c.id;
         const spawn = placeAtSpawn(c);
         send(c, MSG.WELCOME, { units: room.units, quest: room.quest, spawns: room.spawns, match: room.match && matchEnd(room), scoreLimit: MODES[room.mode].teams ? match.scoreLimit : undefined, id: c.id, slot: c.slot, team: c.team, score: room.score, stats: room.stats, mode: room.mode, room: room.name, seed: room.seed, hostId: room.hostId, spawn,
+            world: room.world.ready ? 'ready' : 'pending',
             players: [...room.players.values()].filter(p => p !== c).map(p => ({ id: p.id, name: p.name, slot: p.slot, team: p.team })) });
         broadcast(room, MSG.JOIN, { id: c.id, name: c.name, slot: c.slot, team: c.team }, c);
         log(`+ ${c.name}#${c.id} → ${key} slot ${c.slot}${c.team === null ? '' : ` team ${c.team ? 'Blue' : 'Red'}`} (${room.players.size}) from ${where(c)}`);
@@ -176,6 +184,12 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         const mode = MODES[room.mode];
         switch (m.t) {
             case MSG.PING: send(c, MSG.PONG, { c: m.c }); break;
+            case MSG.WORLD_HASH: // my terrain's hash: checked against the room's, or (no manifest yet) the room asks for it
+                if (typeof m.h !== 'string' || !HASH_RE.test(m.h)) return;
+                c.worldHash = m.h;
+                if (room.world.ready) judgeWorld(room, c);
+                else offerUpload(room, Date.now(), c);
+                break;
             case MSG.STATE: acceptState(c, m); break;
             case MSG.DOWN: {
                 if (!c.alive) break;
@@ -349,11 +363,78 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         }
     }
 
+    // --- World Manifest (world.mjs) ---
+    /** Tell `c` whether its terrain matches the room's (WORLD_OK / WORLD_BAD); a mismatch is logged and counted once per hash. */
+    function judgeWorld(room, c) {
+        if (room.world.checkHash(c.worldHash) === 'ok') send(c, MSG.WORLD_OK, { h: c.worldHash });
+        else {
+            if (c.worldJudged !== c.worldHash) {
+                room.world.mismatches++; worldMismatches++;
+                log(paint('33', `⚠ terrain mismatch: ${c.name}#${c.id} ${c.worldHash} ≠ room ${room.world.hash}`) + paint('2', ` · ${room.key}`));
+            }
+            send(c, MSG.WORLD_BAD, { h: c.worldHash, room: room.world.hash });
+        }
+        c.worldJudged = c.worldHash;
+    }
+    /** No manifest and no live token held by a player in the room: ask a client that reported a hash (`first` if given, else preferably not the last one asked). */
+    function offerUpload(room, now, first = null) {
+        const w = room.world;
+        if (w.ready || w.uploading) return;
+        const holder = w.tokenHolder(now);
+        if (holder !== null && room.players.has(holder)) return;
+        const reported = [...room.players.values()].filter(p => p.worldHash);
+        const pick = (first?.worldHash && first.id !== w.lastHolder ? first : null) ?? reported.find(p => p.id !== w.lastHolder) ?? reported[0];
+        if (pick) send(pick, MSG.WORLD_NEED, { token: w.requestUpload(pick.id, now) });
+    }
+    /**
+     * POST /world?room=<mode:room>&token=<t>: the World Manifest from the client holding the room's token. The body is
+     * streamed and counted (413 past WORLD.maxBytes), cut off after WORLD.uploadTimeoutMs (408), one at a time per room;
+     * 403 without a live token, 400 for bad JSON, an invalid manifest or a hash other than the uploader's WORLD_HASH.
+     * Any failure uses the token up; the next tick asks again. Answered as JSON with Access-Control-Allow-Origin: *
+     * (a text/plain POST is a CORS simple request: no preflight).
+     */
+    function uploadWorld(req, res, url) {
+        const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' };
+        if (req.method !== 'POST') { res.writeHead(405, { ...headers, Allow: 'POST' }).end('{}'); req.resume(); return; }
+        const room = rooms.get(String(url.searchParams.get('room') ?? '')), token = url.searchParams.get('token') ?? '';
+        const holderId = room && !room.world.uploading ? room.world.checkToken(token, Date.now()) : null;
+        const uploader = holderId !== null ? room.players.get(holderId) : undefined; // the token's client must still be in the room
+        if (uploader) room.world.uploading = true;
+        const chunks = [];
+        let bytes = 0, done = false;
+        const release = ok => { if (uploader) { room.world.uploading = false; if (!ok) room.world.dropToken(); } };
+        const finish = (code, body, why, cut = false) => {
+            if (done) return;
+            done = true; clearTimeout(timer); release(code === 200);
+            if (why) log(paint('33', `⚠ world upload ${code}: ${why}`) + paint('2', ` · ${room?.key ?? 'no such room'}${uploader ? ` from ${uploader.name}#${uploader.id}` : ''}`));
+            res.writeHead(code, cut ? { ...headers, Connection: 'close' } : headers).end(JSON.stringify(body), () => { if (cut) req.destroy(); });
+        };
+        const timer = setTimeout(() => finish(408, { error: 'upload too slow' }, 'too slow', true), WORLD.uploadTimeoutMs);
+        req.on('data', chunk => {
+            if (done) return;
+            bytes += chunk.length;
+            if (bytes > WORLD.maxBytes * 4) finish(413, { error: 'too big' }, `over ${WORLD.maxBytes} bytes`, true); // stop reading a flood
+            else if (bytes <= WORLD.maxBytes && uploader) chunks.push(chunk);
+        });
+        req.on('end', () => {
+            if (done) return;
+            if (!uploader) return finish(403, { error: 'no upload token' }, room ? 'bad, used or expired token' : 'unknown room');
+            if (bytes > WORLD.maxBytes) return finish(413, { error: 'too big' }, `over ${WORLD.maxBytes} bytes`);
+            const r = room.world.acceptUpload(token, Buffer.concat(chunks).toString('utf8'), uploader.worldHash, Date.now());
+            if (r.code !== 200) return finish(r.code, { error: r.why }, r.why);
+            finish(200, { h: r.h });
+            for (const c of room.players.values()) if (c.worldHash) judgeWorld(room, c);
+        });
+        req.on('error', () => {});
+        req.on('close', () => { if (!done) { done = true; clearTimeout(timer); release(false); } }); // the uploader went away mid-upload
+    }
+
     /** One server tick: respawns due, then one snapshot of every room. */
     function tick() {
         const now = Date.now();
         for (const room of rooms.values()) {
             room.tick++;
+            if (!room.world.ready) offerUpload(room, now); // the uploader left, its token expired or its upload failed: ask again
             for (const c of room.players.values()) if (!c.alive && now >= c.respawnAt) send(c, MSG.SPAWN, placeAtSpawn(c, true));
             const players = [...room.players.values()].map(c => ({ id: c.id, p: c.p, q: c.q, s: c.s, hp: c.hp, mh: c.mh ?? 100, f: c.alive ? c.f : 0, alive: c.alive }));
             const msg = encode(MSG.SNAP, { tick: room.tick, time: now, players });
@@ -397,6 +478,8 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         http.listen(port, host, () => done({
             port: http.address().port,
             stats, roomList,
+            /** For tests: the live room object (`mode:room`), or null. */
+            debugRoom: key => rooms.get(key) ?? null,
             /** For the terminal dashboard: traffic counters (cumulative), the tick load since the last call (then reset), rooms. */
             load: () => {
                 const t = { avg: tickLoad.n ? tickLoad.sum / tickLoad.n : 0, max: tickLoad.max, n: tickLoad.n, budget: 1000 / LIMITS.tickHz };

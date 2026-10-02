@@ -2,7 +2,9 @@
 //   npm run test:mp
 import { WebSocket } from 'ws';
 import { startMpServer } from '../server/server.mjs';
-import { LIMITS, MSG, PROTOCOL_VERSION, PVP_DAMAGE, RESPAWN, encode, spawnSlot, teamSpawn } from '../src/net/protocol.js';
+import { LIMITS, MSG, PROTOCOL_VERSION, PVP_DAMAGE, RESPAWN, WORLD, encode, spawnSlot, teamSpawn } from '../src/net/protocol.js';
+import { manifestHash } from '../src/net/hash.js';
+import { heightAt as simHeightAt } from '../src/sim/heightField.js';
 
 const srv = await startMpServer({ port: 0, log: () => {} });
 const WS = `ws://127.0.0.1:${srv.port}`, HTTP = `http://127.0.0.1:${srv.port}`;
@@ -212,6 +214,102 @@ check('tdmBotKillScores', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) === '
     check('freshMatchScores', JSON.stringify(got(mr1, MSG.SCORE).at(-1)?.score) === '[1,0]', got(mr1, MSG.SCORE).at(-1));
     for (const c of [mr1, mb1, mr2, mb2, late]) c.ws.close();
     await msrv.close();
+}
+
+// World Manifest (BOT-09): the first client to report its hash uploads its world; later clients are checked against it
+{
+    const wsrv = await startMpServer({ port: 0, log: () => {} }), url = `ws://127.0.0.1:${wsrv.port}`, http = `http://127.0.0.1:${wsrv.port}`;
+    /** A height field as the client sends it (Int16 decimetres, base64) and as the client samples it (Float32). */
+    const field = (x0, z0, nx, nz, fn) => {
+        const h = new Float32Array(nx * nz), buf = Buffer.alloc(nx * nz * 2);
+        for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const k = j * nx + i; h[k] = fn(i, j); buf.writeInt16LE(Math.round(h[k] * WORLD.heightScale), k * 2); }
+        return { wire: { x0, z0, nx, nz, h: buf.toString('base64') }, float: { x0, z0, nx, nz, h } };
+    };
+    const fA = field(-500.37, -400.11, 60, 50, (i, j) => 30 * Math.sin(i * 0.31) * Math.cos(j * 0.23) + 12.345 + i * 0.017);
+    const fB = field(300.5, 200.25, 40, 40, (i, j) => -6.2 + 40 * Math.exp(-((i - 20) ** 2 + (j - 20) ** 2) / 90) + 0.033 * j);
+    const manifest = (seed, mode, fields, units) => ({ v: WORLD.version, seed, mode, fields: fields.map(f => f.wire), units,
+        pickups: { collectibles: [[1.25, 40, -3.5], [100, 60.4, 220]], markers: [[-5, 6, 7]] } });
+    const units = [
+        { n: 'g0', kind: 'tank', p: [-400.12, 13.5, -300.4], r: 6, hp: 100, xp: 50, hostile: true, bombOnly: false, protector: 'g1' },
+        { n: 'g1', kind: 'bunker', p: [-380, 14, -290], r: 10, hp: 400, xp: 200, hostile: true, bombOnly: true, protector: null },
+        { n: 'a0', kind: 'helicopter', p: [320, 120.75, 260], r: 8, hp: 80, xp: 100, hostile: true, bombOnly: false, protector: null, air: true },
+    ];
+    const M = manifest(4242, 'tdm', [fA, fB], units), H = manifestHash(M);
+    const post = (room, token, body) => fetch(`${http}/world?room=${encodeURIComponent(room)}${token === undefined ? '' : `&token=${token}`}`,
+        { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body }).then(async r => ({ status: r.status, cors: r.headers.get('access-control-allow-origin'), body: await r.json().catch(() => null) }));
+    const until = async (fn, ms = 2000) => { for (const end = Date.now() + ms; Date.now() < end; await wait(20)) if (fn()) return true; return false; };
+    /** The next WORLD_NEED token after the n already received. */
+    const nextToken = async (c, n) => { await until(() => got(c, MSG.WORLD_NEED).length > n); return got(c, MSG.WORLD_NEED)[n]?.token; };
+
+    const w1 = await client({ mode: 'tdm', room: 'w', name: 'W1', seed: 4242 }, url);
+    w1.ws.send(encode(MSG.WORLD_HASH, { h: 'NOT-A-HASH' }));                // malformed: dropped
+    w1.ws.send(encode(MSG.WORLD_HASH, { h: H }));
+    const t1 = await nextToken(w1, 0);
+    check('worldNeed', w1.first.world === 'pending' && typeof t1 === 'string' && t1.length >= 16 && got(w1, MSG.WORLD_NEED).length === 1, { welcome: w1.first.world, t1 });
+
+    // Rejected uploads: each uses the token up and the server asks again with a fresh one
+    const badJson = await post('tdm:w', t1, '{"v":1, oops');
+    const t2 = await nextToken(w1, 1);
+    const zeroDim = await post('tdm:w', t2, JSON.stringify({ ...M, fields: [{ ...fA.wire, nx: 0 }] }));
+    const t3 = await nextToken(w1, 2);
+    const noFields = await post('tdm:w', t3, JSON.stringify({ ...M, fields: [] }));
+    const t4 = await nextToken(w1, 3);
+    const otherHash = await post('tdm:w', t4, JSON.stringify(manifest(4242, 'tdm', [fA, fB], units.map(u => ({ ...u, hp: u.hp + 1 })))));
+    check('worldMalformed', [badJson, zeroDim, noFields, otherHash].every(r => r.status === 400 && r.cors === '*') && !wsrv.debugRoom('tdm:w').world.ready,
+        [badJson, zeroDim, noFields, otherHash].map(r => r.status));
+    const t5 = await nextToken(w1, 4);
+    const big = await post('tdm:w', t5, 'x'.repeat(WORLD.maxBytes + 1));
+    check('worldTooBig', big.status === 413 && !wsrv.debugRoom('tdm:w').world.ready, big.status);
+    const t6 = await nextToken(w1, 5);
+    const wrong = await post('tdm:w', 'not-the-token', JSON.stringify(M)), missing = await post('tdm:w', undefined, JSON.stringify(M)), noRoom = await post('tdm:nowhere', t6, JSON.stringify(M));
+
+    // The upload: the server now holds the room's terrain and units
+    const ok = await post('tdm:w', t6, JSON.stringify(M));
+    await until(() => got(w1, MSG.WORLD_OK).length > 0);
+    const world = wsrv.debugRoom('tdm:w')?.world;
+    let maxDiff = 0, samples = 0;
+    for (let j = 0; j < 20; j++) for (let i = 0; i < 20; i++) {
+        const x = -540 + i * 1400 / 19, z = -440 + j * 1200 / 19;
+        maxDiff = Math.max(maxDiff, Math.abs(world.heightAt(x, z) - simHeightAt([fA.float, fB.float], x, z))); samples++;
+    }
+    const u0 = world.units[0];
+    check('worldUploadOk', ok.status === 200 && ok.body?.h === H && ok.cors === '*' && got(w1, MSG.WORLD_OK)[0]?.h === H && world.ready && world.status === 'ready' && world.hash === H
+        && maxDiff <= 0.06 && samples === 400 && world.units.length === 3 && u0.n === 'g0' && u0.position.x === -400.12 && u0.maxHp === 100 && u0.protector === 'g1'
+        && world.units[1].bombOnly && world.units[2].air && !u0.air && world.pickups.collectibles.length === 2 && world.pickups.markers[0].z === 7,
+    { status: ok.status, maxDiff, units: world?.units.length });
+    const reused = await post('tdm:w', t6, JSON.stringify(M));
+    check('worldTokenRejected', [wrong, missing, noRoom, reused].every(r => r.status === 403 && r.cors === '*'), [wrong, missing, noRoom, reused].map(r => r.status));
+
+    // A later client with another map is told and counted; one with the same map is fine
+    const w2 = await client({ mode: 'tdm', room: 'w', name: 'W2', seed: 4242 }, url), w3 = await client({ mode: 'tdm', room: 'w', name: 'W3', seed: 4242 }, url);
+    w2.ws.send(encode(MSG.WORLD_HASH, { h: 'deadbeef' }));
+    w3.ws.send(encode(MSG.WORLD_HASH, { h: H }));
+    await until(() => got(w2, MSG.WORLD_BAD).length > 0 && got(w3, MSG.WORLD_OK).length > 0);
+    const bad = got(w2, MSG.WORLD_BAD)[0];
+    check('worldBadHash', w2.first.world === 'ready' && bad?.h === 'deadbeef' && bad.room === H && got(w2, MSG.WORLD_NEED).length === 0 && got(w3, MSG.WORLD_OK)[0]?.h === H
+        && world.mismatches === 1 && wsrv.stats().worldMismatches === 1, { bad, mismatches: world.mismatches });
+
+    // Shared skies has no enemy units: a manifest with zero units is fine
+    const z1 = await client({ mode: 'skies', room: 'z', name: 'Z1', seed: 7 }, url);
+    const M0 = { v: WORLD.version, seed: 7, mode: 'skies', fields: [fB.wire], units: [], pickups: { collectibles: [], markers: [] } };
+    z1.ws.send(encode(MSG.WORLD_HASH, { h: manifestHash(M0) }));
+    const zero = await post('skies:z', await nextToken(z1, 0), JSON.stringify(M0));
+    check('worldZeroUnitsOk', zero.status === 200 && wsrv.debugRoom('skies:z').world.ready && wsrv.debugRoom('skies:z').world.units.length === 0, zero.status);
+
+    // A __proto__ key in the body never reaches Object.prototype (nor the stored units)
+    const pp = await client({ mode: 'skies', room: 'pp', name: 'PP', seed: 8 }, url);
+    const MP = manifest(8, 'skies', [fB], [{ n: 'g0', kind: 'tank', p: [1, 2, 3], r: 6, hp: 100, xp: 50, hostile: true, bombOnly: false, protector: null }]);
+    pp.ws.send(encode(MSG.WORLD_HASH, { h: manifestHash(MP) }));
+    const poisoned = JSON.stringify(MP).replace('{"v":1', '{"__proto__":{"polluted":"yes"},"v":1').replace('{"n":"g0"', '{"__proto__":{"polluted":"yes"},"n":"g0"');
+    const ppRes = await post('skies:pp', await nextToken(pp, 0), poisoned);
+    const ppUnit = wsrv.debugRoom('skies:pp')?.world.units[0];
+    check('worldNoProtoPollution', poisoned.includes('__proto__') && ppRes.status === 200 && ({}).polluted === undefined && Object.prototype.polluted === undefined && ppUnit && ppUnit.polluted === undefined, ppRes.status);
+
+    // Protocol 12: an old client is told to reload
+    const v11 = await client({ v: 11, mode: 'tdm', room: 'w', name: 'Old' }, url);
+    check('protocolV11Rejected', PROTOCOL_VERSION === 12 && v11.first.t === MSG.REJECT && /reload the page/.test(v11.first.reason), v11.first);
+    for (const c of [w1, w2, w3, z1, pp]) c.ws.close();
+    await wsrv.close();
 }
 
 // Limits and validation

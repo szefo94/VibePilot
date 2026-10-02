@@ -18,13 +18,14 @@
  */
 import { MAP_BOUNDARY, ceilingLevel, groundLevel, maxSpeed } from '../config.js';
 
-export const PROTOCOL_VERSION = 11; // 11: team deathmatch matches (MATCH, score limit)
+export const PROTOCOL_VERSION = 12; // 12: server-run TDM bots, World Manifest
 export const DEFAULT_PORT = 8787;
 
 // pvp: players damage each other · enemies: shared enemy bases (kills synced, the host keeps moving units in step)
 // teams: two teams, no friendly fire, bots fill the teams, the server keeps the score
+// serverBots: the server flies and fights the bots (RoomSim) instead of the host; it checks BOT_HIT and originates BOT_DOWN
 export const MODES = Object.freeze({
-    tdm:   { label: 'Team deathmatch', pvp: true, enemies: true, hostAuthority: true, teams: true },
+    tdm:   { label: 'Team deathmatch', pvp: true, enemies: true, hostAuthority: true, teams: true, serverBots: true },
     pvp:   { label: 'PvP',         pvp: true,  enemies: true,  hostAuthority: true },
     coop:  { label: 'Co-op',       pvp: false, enemies: true,  hostAuthority: true },
     skies: { label: 'Shared skies', pvp: false, enemies: false, hostAuthority: false },
@@ -108,28 +109,66 @@ export const FLAGS = Object.freeze({ gun: 1, laser: 2 });
 /** Weapons shown on other players' screens via FIRE (the gun travels as STATE.f instead). */
 export const FIRE_WEAPONS = Object.freeze(['missile', 'bomb', 'napalm', 'flare']);
 
+/**
+ * World Manifest (BOT-09): the room's terrain height fields, enemy unit table and pickup points, built by the first
+ * client after worldReady and uploaded once over HTTP (POST /world, too big for one WebSocket message). Heights travel
+ * as little-endian Int16 decimetres (÷ heightScale), so the server's heights differ from the client's by ≤ 0.05.
+ * Every client reports manifestHash() of its own world (src/net/hash.js); a different hash means a different map.
+ */
+export const WORLD = Object.freeze({
+    version: 1,            // manifest format (WORLD_MANIFEST.v)
+    maxBytes: 1048576,     // POST /world body cap (1 MB, counted while streaming) → 413
+    maxFields: 32,         // height fields (one per islet)
+    maxDim: 256,           // nx, nz per field
+    maxUnits: 2000,        // enemy units in the table
+    maxPickups: 500,       // points per pickup list
+    heightScale: 10,       // Int16 units per world unit (decimetres)
+    tokenTtlMs: 30000,     // a WORLD_NEED upload token expires after this
+    uploadTimeoutMs: 15000, // a slower upload is cut off → 408
+});
+
+/** SNAP.bots f bits: what a server bot is doing. */
+export const BOT_FLAGS = Object.freeze({ firing: 1, flares: 2 });
+/** Stars shown next to a bot's name, by tier. */
+export const BOT_STARS = Object.freeze({ hard: 3, medium: 2, easy: 1 });
+
 /** Message types. C→S client to server, S→C server to client. */
 export const MSG = Object.freeze({
     HELLO: 'hello',       // C→S  { v, mode, room, name, seed }
-    WELCOME: 'welcome',   // S→C  { units: { n: { weapon: damage } }, id, slot, team, score, mode, room, seed, hostId, spawn: {p, q}, players: [{ id, name, slot, team }] }
+    WELCOME: 'welcome',   // S→C  { units: { n: { weapon: damage } }, id, slot, team, score, mode, room, seed, hostId, spawn: {p, q}, players: [{ id, name, slot, team }],
+                          //        world: 'ready' | 'pending' (the room's World Manifest), bots: BOT_ROSTER.bots (serverBots), unitHp: { n: hp } (damaged units, server unit authority) }
     REJECT: 'reject',     // S→C  { reason } then close
     JOIN: 'join',         // S→C  { id, name, slot, team } (team: 0/1 in tdm, else null)
     LEAVE: 'leave',       // S→C  { id }
     HOST: 'host',         // S→C  { hostId } — co-op authority moved (host left)
     STATE: 'state',       // C→S  { p:[x,y,z], q:[x,y,z,w], s:speed, hp, mh: max hp, f } — own plane (f: FLAGS bits), validated
-    SNAP: 'snap',         // S→C  { tick, time, players: [{ id, p, q, s, hp, mh, f, alive }] } — the room, every tick
+    SNAP: 'snap',         // S→C  { tick, time, players: [{ id, p, q, s, hp, mh, f, alive }] } — the room, every tick; where serverBots also
+                          //   bots: [[id, x, y, z, qx, qy, qz, qw, s, hp, f]] (f: BOT_FLAGS bits), m: [[id, x, y, z, targetId]] bot missiles,
+                          //   sh: [[bot, t, x, y, z, vx, vy, vz]] the real bot bullets fired since the last SNAP (server time t, origin, velocity; drawn as tracers),
+                          //   fx: [[weapon, x, y, z, vx, vy, vz]] bot bomb / napalm drops
     CORRECT: 'correct',   // S→C  { p, q } — your reports were rejected; you are back at your last accepted pose
     DOWN: 'down',         // C→S  { by, byTeam?, bot? } — shot down by a player (by = id), a bot (byTeam, bot = its name) or crashed; S→C { id, by, byTeam, bot } to the room
+                          //   (by / byTeam / bot are hints only when the server has a last-hit record for you: its record wins)
     SPAWN: 'spawn',       // S→C  { p, q } — respawn here (random point near your slot, respawnPoint())
-    FIRE: 'fire',         // relay { w: FIRE_WEAPONS, p, p2?, d?, v?, tg? } → others get { from, … } — shots to draw (src/mp/remoteFx.js)
+    FIRE: 'fire',         // relay { w: FIRE_WEAPONS, p, p2?, d?, v?, tg?, tb? } → others get { from, … } — shots to draw (src/mp/remoteFx.js);
+                          //   tb: id of the server bot a player missile is locked on (so the bot can react to it)
     HIT: 'hit',           // pvp:  C→S { target, dmg, w } → S→C to `target` only { from, dmg, w }; dmg ≤ PVP_DAMAGE[w]
-    UNIT_HIT: 'uhit',     // enemies: C→S { n: unit net id, dmg, w } → others { from, n, dmg, w }; the server keeps the totals
+    UNIT_HIT: 'uhit',     // enemies: C→S { n: unit net id, dmg, w } → others { from, n, dmg, w, hp? }; the server keeps the totals
+                          //   (hp: the unit's HP on the server once it holds the unit table; from may be 'b:<bot name>' for a bot's hit)
     WORLD: 'world',       // enemies: host → others { u: [[n, x, y, z, vx, vy, vz] | [n, orbitAngle]] } — moving units, 2 Hz
     BOT: 'bot',           // enemies: host → others { bots: [{ id, name, lvl, team, p, q, s, hp, mh, f, tg }], m: [[id, x, y, z, target]], fx: [[weapon, x, y, z, vx, vy, vz]] } — the host's aces / team bots, their missiles and bomb / napalm drops, 10 Hz;
                           //   its hits: [{ target, dmg, w, bot, team }] go to each target only, as BOT_FIRE
-    BOT_HIT: 'bothit',    // enemies: C→host { bot, dmg, w, ram? } — a guest hit a bot (the host applies it); ram: flew into it, both go down
-    BOT_FIRE: 'botfire',  // enemies: S→C { dmg, w, bot, team } — a bot hit you (from BOT.hits; never from a bot's teammate)
-    BOT_DOWN: 'botdown',  // enemies: host → others { bot, name, team, by, byBot, byTeam, xp, gone } — shot down (by player id / by a bot), crashed, or gone (removed)
+    BOT_HIT: 'bothit',    // enemies: C→host { bot, dmg, w, ram?, p? } — a guest hit a bot (the host applies it); ram: flew into it, both go down;
+                          //   where serverBots the server checks it (alive, other team, caps, p: the claimed hit point against the bot's recent poses)
+    BOT_FIRE: 'botfire',  // enemies: S→C { dmg, w, bot, team } — a bot hit you (from BOT.hits, or the server's bots; never from a bot's teammate)
+    BOT_DOWN: 'botdown',  // enemies: host → others { bot, name, team, by, byBot, byTeam, xp, gone } — shot down (by player id / by a bot), crashed, or gone (removed);
+                          //   where serverBots only the server sends it
+    BOT_ROSTER: 'roster', // S→C serverBots: { bots: [{ id, name, team, tier, lvl, mh }] } — the room's server bots, whenever the roster changes
+    // World Manifest (WORLD; src/mp/worldManifest.js ↔ server/world.mjs)
+    WORLD_HASH: 'whash',  // C→S  { h } — manifestHash() of my world (8 hex), once per connection after worldReady
+    WORLD_NEED: 'wneed',  // S→C  { token } — the room has no manifest yet: POST yours to /world?room=<mode:room>&token=<token> (single use, WORLD.tokenTtlMs)
+    WORLD_OK: 'wok',      // S→C  { h } — your world matches the room's
+    WORLD_BAD: 'wbad',    // S→C  { h, room } — your world's hash h differs from the room's: a different map (the server logs and counts it)
     SCORE: 'score',       // S→C { score: [red, blue], stats: { 'p<id>' | 'b:<bot name>': { k, d, team } } } — after every shoot-down (also in WELCOME)
     MATCH: 'match',       // S→C tdm: { phase: 'end', winner: 0 | 1, score, stats, restartIn (ms) } when a team reaches the limit, then
                           // { phase: 'start', limit } as the fresh match begins (scores and kills/deaths reset; WELCOME has match + scoreLimit)

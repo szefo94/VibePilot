@@ -1,0 +1,143 @@
+// A room's World Manifest (BOT-09): the terrain, enemy units and pickup points the first client built from the room's
+// map seed, uploaded once over HTTP (server.mjs POST /world) and then held by the server for its bots (heightAt).
+//
+//   upload   the server asks one client (WORLD_NEED) with a single-use token bound to the room and that client,
+//            valid WORLD.tokenTtlMs; the upload must hash (src/net/hash.js) to what that client reported (WORLD_HASH)
+//   check    every client's reported hash is compared with the room's: 'ok', 'bad' (counted) or 'pending'
+//   validate validateManifest() builds a fresh object field by field from the parsed JSON, so nothing from the body
+//            (a __proto__ key, extra fields) reaches the stored world; every count, size and number is bounded
+//
+// The RoomWorld contract RoomSim reads: { ready, heightAt(x, z), units: [{ n, kind, position, r, hp, maxHp, xp,
+// hostile, bombOnly, protector, air }], pickups: { collectibles: Vector3[], markers: Vector3[] } }.
+import { randomUUID } from 'node:crypto';
+import { Vector3 } from '../three.module.min.js';
+import { heightAt as heightAtFields } from '../src/sim/heightField.js';
+import { MODES, UNIT_ID, VALIDATION, WORLD } from '../src/net/protocol.js';
+import { manifestHash } from '../src/net/hash.js';
+
+const XZ_LIMIT = VALIDATION.maxX + 1000;                                // ±(MAP_BOUNDARY + 1000)
+const Y_MIN = VALIDATION.minY - 1000, Y_MAX = VALIDATION.maxY + 1000;
+const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
+const KIND = /^[\w .-]{1,24}$/;
+
+const isObj = o => o !== null && typeof o === 'object' && !Array.isArray(o);
+const finite = v => typeof v === 'number' && Number.isFinite(v);
+const inXZ = v => finite(v) && Math.abs(v) <= XZ_LIMIT;
+const okPoint = p => Array.isArray(p) && p.length === 3 && inXZ(p[0]) && finite(p[1]) && p[1] >= Y_MIN && p[1] <= Y_MAX && inXZ(p[2]);
+const okAmount = v => finite(v) && v >= 0 && v <= 1e6;
+
+function validField(f) {
+    if (!isObj(f)) return null;
+    const { x0, z0, nx, nz, h } = f;
+    if (!inXZ(x0) || !inXZ(z0) || !Number.isInteger(nx) || !Number.isInteger(nz) || nx < 2 || nz < 2 || nx > WORLD.maxDim || nz > WORLD.maxDim) return null;
+    const bytes = nx * nz * 2;
+    if (typeof h !== 'string' || h.length !== 4 * Math.ceil(bytes / 3) || !BASE64.test(h)) return null;
+    const raw = Buffer.from(h, 'base64');
+    if (raw.length !== bytes) return null;
+    const heights = new Float32Array(nx * nz);
+    for (let k = 0; k < heights.length; k++) heights[k] = raw.readInt16LE(k * 2) / WORLD.heightScale;
+    return { x0, z0, nx, nz, h, heights };
+}
+
+function validUnit(u) {
+    if (!isObj(u)) return null;
+    const { n, kind, p, r, hp, xp, hostile, bombOnly, protector } = u;
+    if (typeof n !== 'string' || !UNIT_ID.test(n) || typeof kind !== 'string' || !KIND.test(kind) || !okPoint(p)) return null;
+    if (!okAmount(r) || !okAmount(hp) || !okAmount(xp) || typeof hostile !== 'boolean' || typeof bombOnly !== 'boolean') return null;
+    if (protector !== null && (typeof protector !== 'string' || !UNIT_ID.test(protector))) return null;
+    return { n, kind, p: [p[0], p[1], p[2]], r, hp, xp, hostile, bombOnly, protector, air: n[0] === 'a' };
+}
+
+function validPoints(list) {
+    if (list === undefined) return [];
+    if (!Array.isArray(list) || list.length > WORLD.maxPickups || !list.every(okPoint)) return null;
+    return list.map(p => [p[0], p[1], p[2]]);
+}
+
+/**
+ * A checked copy of a parsed manifest, or null. Built field by field (never spread or assigned from `obj`):
+ * { v, seed, mode, fields: [{ x0, z0, nx, nz, h (base64), heights: Float32Array }], units: [...], pickups: { collectibles, markers } }.
+ * Zero fields is invalid; zero units is fine (shared skies has no enemies).
+ */
+export function validateManifest(obj) {
+    if (!isObj(obj) || obj.v !== WORLD.version) return null;
+    const { seed, mode, fields, units, pickups } = obj;
+    if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff || typeof mode !== 'string' || !Object.hasOwn(MODES, mode)) return null;
+    if (!Array.isArray(fields) || fields.length < 1 || fields.length > WORLD.maxFields) return null;
+    if (units !== undefined && (!Array.isArray(units) || units.length > WORLD.maxUnits)) return null;
+    if (pickups !== undefined && !isObj(pickups)) return null;
+    const out = { v: WORLD.version, seed, mode, fields: [], units: [], pickups: { collectibles: [], markers: [] } };
+    for (const f of fields) { const v = validField(f); if (!v) return null; out.fields.push(v); }
+    const ids = new Set();
+    for (const u of units ?? []) {
+        const v = validUnit(u);
+        if (!v || ids.has(v.n)) return null;
+        ids.add(v.n); out.units.push(v);
+    }
+    const collectibles = validPoints(pickups?.collectibles), markers = validPoints(pickups?.markers);
+    if (!collectibles || !markers) return null;
+    out.pickups.collectibles = collectibles; out.pickups.markers = markers;
+    return out;
+}
+
+/** One room's world: empty until a client uploads the manifest, then ready (see the module comment). */
+/** `expect: { seed, mode }` (optional): an upload for another map or mode is refused (400). */
+export function createRoomWorld({ key = '', log = () => {}, expect = null } = {}) {
+    let token = null; // { id, clientId, expires }: the one live upload token, or null
+    const live = now => !!token && now < token.expires;
+    const world = {
+        key,
+        ready: false,
+        hash: null,
+        /** Height fields for heightAt: [{ x0, z0, nx, nz, h: Float32Array }]. */
+        fields: [],
+        units: [],
+        pickups: { collectibles: [], markers: [] },
+        seed: null,
+        mismatches: 0,   // clients whose hash differed from the room's
+        uploading: false, // a POST /world is being read (one at a time per room)
+        lastHolder: null, // the client last asked to upload (the next ask prefers someone else)
+        get status() { return world.ready ? 'ready' : live(Date.now()) ? 'pending' : 'empty'; },
+        heightAt: (x, z) => heightAtFields(world.fields, x, z),
+        /** A fresh single-use upload token for `clientId` (replaces any older one). */
+        requestUpload(clientId, now = Date.now()) {
+            token = { id: randomUUID(), clientId, expires: now + WORLD.tokenTtlMs };
+            world.lastHolder = clientId;
+            return token.id;
+        },
+        /** The client holding a live token, or null (none, used or expired). */
+        tokenHolder: (now = Date.now()) => (live(now) ? token.clientId : null),
+        /** The client `t` was issued to if it is the live token, else null (does not use it up). */
+        checkToken: (t, now = Date.now()) => (typeof t === 'string' && live(now) && t === token.id ? token.clientId : null),
+        /** Forget the live token (an upload with it failed): the next WORLD_NEED goes out with a new one. */
+        dropToken() { token = null; },
+        /**
+         * Take an upload: uses the token up whatever the outcome. `claimedHash` is the uploader's WORLD_HASH.
+         * → { code: 200, h } stored; 403 bad / expired / used token; 409 already ready; 400 bad JSON, invalid, or a hash ≠ claimedHash.
+         */
+        acceptUpload(t, body, claimedHash, now = Date.now()) {
+            if (world.checkToken(t, now) === null) return { code: 403, why: 'token' };
+            token = null;
+            if (world.ready) return { code: 409, why: 'already ready' };
+            let parsed;
+            try { parsed = JSON.parse(body); } catch { return { code: 400, why: 'bad JSON' }; }
+            const m = validateManifest(parsed);
+            if (!m) return { code: 400, why: 'invalid manifest' };
+            if (expect && (m.seed !== expect.seed || m.mode !== expect.mode)) return { code: 400, why: `map ${m.mode}/${m.seed} ≠ room ${expect.mode}/${expect.seed}` };
+            const h = manifestHash(m);
+            if (h !== claimedHash) return { code: 400, why: `hash ${h} ≠ reported ${claimedHash}` };
+            world.fields = m.fields.map(f => ({ x0: f.x0, z0: f.z0, nx: f.nx, nz: f.nz, h: f.heights }));
+            world.units = m.units.map(u => ({ n: u.n, kind: u.kind, position: new Vector3(u.p[0], u.p[1], u.p[2]), r: u.r, hp: u.hp, maxHp: u.hp, xp: u.xp,
+                hostile: u.hostile, bombOnly: u.bombOnly, protector: u.protector, air: u.air }));
+            world.pickups = { collectibles: m.pickups.collectibles.map(p => new Vector3(p[0], p[1], p[2])), markers: m.pickups.markers.map(p => new Vector3(p[0], p[1], p[2])) };
+            world.seed = m.seed;
+            world.hash = h;
+            world.ready = true;
+            log(`world ${key}: ${h} (${m.fields.length} fields, ${m.units.length} units)`);
+            return { code: 200, h };
+        },
+        /** A client's reported hash against the room's: 'ok', 'bad' or 'pending' (no manifest yet). */
+        checkHash: h => (!world.ready ? 'pending' : h === world.hash ? 'ok' : 'bad'),
+    };
+    return world;
+}
