@@ -13,6 +13,10 @@
 // GET /health returns room and player counts as JSON; GET /rooms lists the rooms for the room picker (src/mp/rooms.js).
 // World Manifest (world.mjs): the first client to report its terrain hash (WORLD_HASH) is asked (WORLD_NEED) to upload
 // its world with POST /world?room=<mode:room>&token=<t>; every client's hash is then checked against the room's.
+// Server bots (MODES[mode].serverBots, tdm): once the room's World Manifest is in, the room gets a RoomSim (sim/roomSim.mjs)
+// and a BotDirector (sim/botDirector.mjs) that fill both teams with the server's own bots; the 20 Hz tick runs the sim's
+// 60 Hz steps and sends the bots in SNAP. Players' hits on them (BOT_HIT) are checked by the sim; the server alone sends
+// BOT_DOWN and BOT_ROSTER and scores bot kills. Clients' BOT / BOT_DOWN are ignored there (pvp/coop keep their host aces).
 // One default room per mode ('lobby') is always listed; a room starts running when its first player joins. Only the game's own files are served over HTTP.
 // The log names each player's IP address and rough location (geo.mjs; --no-geo turns the location lookup off).
 // A live memory line sits under the log in an interactive terminal (memwatch.mjs; --no-mem turns it off).
@@ -29,6 +33,9 @@ import { startMemWatch } from './memwatch.mjs';
 import { createDashboard } from './dashboard.mjs';
 import { WebSocketServer } from 'ws';
 import { createRoomWorld } from './world.mjs';
+import { BOT_XP, createRoomSim } from './sim/roomSim.mjs';
+import { createBotDirector } from './sim/botDirector.mjs';
+import { mulberry32 } from '../src/sim/rng.js';
 import { cleanName, cleanRoom, decode, DEFAULT_MODE, MATCH, DEFAULT_PORT, DEFAULT_ROOM, encode, EVENT_TEXT_MAX, FIRE_WEAPONS, LIMITS, MAX_REPORTED_HP, MODES, MSG, PROTOCOL_VERSION, PVP_DAMAGE, respawnPoint, spawnSlot, TEAM_SIZE, teamRespawn, teamSpawn, UNIT_ID, UNIT_WEAPONS, VALIDATION, WORLD } from '../src/net/protocol.js';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -48,8 +55,8 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
     let nextId = 1, worldMismatches = 0; // worldMismatches: clients whose terrain differed from their room's, since start
     const started = Date.now();
 
-    /** Bots in a running room: tdm fills both teams to TEAM_SIZE; elsewhere what the host last reported (BOT). */
-    const botCount = room => (MODES[room.mode].teams ? Math.max(0, TEAM_SIZE * 2 - room.players.size) : room.bots ?? 0);
+    /** Bots in a running room: the server's (up or between lives); tdm before its manifest: the places players leave; else what the host last reported (BOT). */
+    const botCount = room => (room.sim ? room.sim.bots.size : MODES[room.mode].teams ? Math.max(0, TEAM_SIZE * 2 - room.players.size) : room.bots ?? 0);
     /** The room picker's list: the default room of every mode (running or not), then every other running room. */
     const roomList = () => {
         const row = (mode, name, room) => ({ mode, label: MODES[mode].label, room: name, players: room ? room.players.size : 0, bots: room ? botCount(room) : 0,
@@ -111,6 +118,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         const s = c.team === null ? (respawn ? respawnPoint(c.slot) : spawnSlot(c.slot))
             : respawn ? teamRespawn(c.team) : teamSpawn(c.team, [...c.room.players.values()].filter(p => p.team === c.team).indexOf(c));
         Object.assign(c, { p: s.p, q: s.q, s: 0.3, hp: c.mh ?? 100, f: 0, alive: true, at: Date.now(), strikes: 0, respawnAt: 0 });
+        c.room.sim?.updateHuman(c.id, { p: c.p, q: c.q, s: c.s, alive: true });
         return s;
     }
 
@@ -124,7 +132,8 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         if (!room) {
             if (rooms.size >= LIMITS.maxRooms) return reject(c, 'server full');
             const seed = Number.isInteger(m.seed) && m.seed > 0 ? m.seed >>> 0 : 1;
-            room = { key, mode: m.mode, name, seed, hostId: null, tick: 0, players: new Map(), units: {}, score: [0, 0], stats: {}, quest: null, spawns: [], botPos: [], bossPos: null, match: null }; // botPos, bossPos: for the dashboard; units: damage log for late joiners; stats: kills/deaths per pilot; quest + spawns: the Freaky mode plot
+            room = { key, mode: m.mode, name, seed, hostId: null, tick: 0, players: new Map(), units: {}, score: [0, 0], stats: {}, quest: null, spawns: [], botPos: [], bossPos: null, match: null, // botPos, bossPos: for the dashboard; units: damage log for late joiners; stats: kills/deaths per pilot; quest + spawns: the Freaky mode plot
+                sim: null, director: null, rosterKey: '[]' }; // server bots (serverBots modes, once the world is ready); rosterKey: the last BOT_ROSTER sent
             room.world = createRoomWorld({ key, log, expect: { seed, mode: m.mode } }); // the room's terrain and units, once a client uploads them
             rooms.set(key, room);
         }
@@ -142,9 +151,10 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         if (MODES[room.mode].hostAuthority && room.hostId === null) room.hostId = c.id;
         const spawn = placeAtSpawn(c);
         send(c, MSG.WELCOME, { units: room.units, quest: room.quest, spawns: room.spawns, match: room.match && matchEnd(room), scoreLimit: MODES[room.mode].teams ? match.scoreLimit : undefined, id: c.id, slot: c.slot, team: c.team, score: room.score, stats: room.stats, mode: room.mode, room: room.name, seed: room.seed, hostId: room.hostId, spawn,
-            world: room.world.ready ? 'ready' : 'pending',
+            world: room.world.ready ? 'ready' : 'pending', bots: room.sim?.roster() ?? [],
             players: [...room.players.values()].filter(p => p !== c).map(p => ({ id: p.id, name: p.name, slot: p.slot, team: p.team })) });
         broadcast(room, MSG.JOIN, { id: c.id, name: c.name, slot: c.slot, team: c.team }, c);
+        syncBots(room); // a bot makes room for the new player
         log(`+ ${c.name}#${c.id} → ${key} slot ${c.slot}${c.team === null ? '' : ` team ${c.team ? 'Blue' : 'Red'}`} (${room.players.size}) from ${where(c)}`);
         if (geo && !c.place) c.locating.then(() => { if (c.room) log(`  ${c.name}#${c.id} is at ${where(c)}`); }); // lookup still running at join
     }
@@ -159,6 +169,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             room.hostId = room.players.size ? room.players.keys().next().value : null; // oldest remaining player
             if (room.hostId !== null) broadcast(room, MSG.HOST, { hostId: room.hostId });
         }
+        syncBots(room); // a bot takes the leaver's place
         if (!room.players.size) rooms.delete(room.key);
         log(`- ${c.name}#${c.id} ← ${room.key} (${room.players.size}) ${c.ip}`);
     }
@@ -176,6 +187,59 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             return;
         }
         Object.assign(c, { p: round(m.p, 2), q: round(m.q, 4), s: +m.s || 0, mh: Math.max(1, Math.min(MAX_REPORTED_HP, +m.mh || 100)), hp: Math.max(0, Math.min(MAX_REPORTED_HP, +m.hp || 0)), f: (m.f | 0) & 3, at: now, strikes: 0 });
+        c.room.sim?.updateHuman(c.id, { p: c.p, q: c.q, s: c.s }); // what the server's bots see of this player
+    }
+
+    // --- Server bots (serverBots modes) ---
+    /** The room's World Manifest is in: start its sim and director (once), then fill the teams. */
+    function startSim(room) {
+        if (!MODES[room.mode].serverBots || room.sim || !room.world.ready) return;
+        const rng = mulberry32((room.seed ^ 0x5eed) >>> 0); // one seed, one match: every bot draw comes from the room's own stream
+        room.sim = createRoomSim({ world: room.world, rng, onEvent: ev => simEvent(room, ev) });
+        room.director = createBotDirector(room.sim, rng);
+        syncBots(room);
+    }
+    /**
+     * The room's humans changed (join, leave, team): tell the sim who is there and let the director fill or trim the
+     * teams. A bot that leaves for a player is gone for good: BOT_DOWN { gone } and its record goes with it.
+     */
+    function syncBots(room) {
+        const sim = room.sim;
+        if (!sim) return;
+        const humans = [...room.players.values()];
+        sim.setHumans(humans.map(c => ({ id: c.id, team: c.team, name: c.name, alive: c.alive })));
+        for (const c of humans) sim.updateHuman(c.id, { p: c.p, q: c.q, s: c.s, alive: c.alive });
+        const before = new Map(sim.bots);
+        room.director.sync([0, 1].map(t => humans.filter(c => c.team === t).length), performance.now(), humans.map(c => c.name));
+        let statsChanged = false;
+        for (const [id, bot] of before) {
+            if (sim.bots.has(id)) continue;
+            broadcast(room, MSG.BOT_DOWN, { bot: id, name: bot.name, team: bot.team, gone: true });
+            if (delete room.stats[`b:${bot.name}`]) statsChanged = true;
+        }
+        if (statsChanged) broadcast(room, MSG.SCORE, { score: room.score, stats: room.stats });
+        sendRoster(room);
+    }
+    /** BOT_ROSTER to the room whenever a bot is added or removed or its level or max HP changes. */
+    function sendRoster(room) {
+        const bots = room.sim.roster(), key = JSON.stringify(bots);
+        if (key === room.rosterKey) return;
+        room.rosterKey = key;
+        broadcast(room, MSG.BOT_ROSTER, { bots });
+    }
+    /** The sim's events: a bot went down — shot by a player (kill credit, score for the shooter's team), rammed or crashed (a death). */
+    function simEvent(room, ev) {
+        if (ev.type !== 'botDown') return;
+        const killer = ev.by !== null && ev.by !== undefined ? room.players.get(ev.by) ?? null : null;
+        const byTeam = killer && killer.team !== ev.team ? killer.team : null;
+        const xp = killer ? room.sim.bots.get(ev.bot)?.ace.xpValue ?? BOT_XP : 0;
+        broadcast(room, MSG.BOT_DOWN, { bot: ev.bot, name: ev.name, team: ev.team, by: killer ? killer.id : null, byBot: null, byTeam, xp, crash: ev.crash ? true : undefined });
+        if (!room.match) { // between matches nothing scores
+            if (byTeam !== null) room.score[byTeam]++;
+            tally(room, `b:${ev.name}`, ev.team, killer ? `p${killer.id}` : null, byTeam);
+            checkMatch(room);
+        }
+        if (killer) log(paint('33', `☠ ${killer.name}#${killer.id} ➜ ${ev.name} (bot)`) + paint('2', ` · ${room.key}`)); // players' kills only
     }
 
     function handle(c, m) {
@@ -197,6 +261,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
                 if (killer && mode.teams && killer.team === c.team) killer = null; // no friendly fire, so no teamkill credit
                 const byTeam = mode.teams ? (killer ? killer.team : (m.byTeam === 0 || m.byTeam === 1) && m.byTeam !== c.team ? m.byTeam : null) : null;
                 c.alive = false; c.hp = 0; c.respawnAt = Date.now() + LIMITS.respawnMs;
+                room.sim?.updateHuman(c.id, { alive: false });
                 const bot = !killer && (byTeam !== null || (!mode.teams && m.bot)) ? String(m.bot ?? '').slice(0, 24) : null;
                 broadcast(room, MSG.DOWN, { id: c.id, by: killer ? killer.id : null, byTeam, bot });
                 if (!room.match) { // between matches nothing scores
@@ -243,7 +308,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             // Aces (bots) belong to the host's game: it shares them, is told of hits on them, and reports theirs
             case MSG.BOT: {
                 // The host's bots: shared with everyone; their hits on players go to each target only (as BOT_FIRE)
-                if (!mode.enemies || room.hostId !== c.id || !Array.isArray(m.bots) || m.bots.length > 12 || (m.m !== undefined && (!Array.isArray(m.m) || m.m.length > 12))) return;
+                if (!mode.enemies || mode.serverBots || room.hostId !== c.id || !Array.isArray(m.bots) || m.bots.length > 12 || (m.m !== undefined && (!Array.isArray(m.m) || m.m.length > 12))) return;
                 routeHits(room, c, mode, m.hits, ['gun', 'missile']);
                 room.bots = m.bots.length; // for the room picker
                 room.botPos = m.bots.map(b => ({ name: String(b?.name ?? 'bot').slice(0, 24), team: b?.team === 0 || b?.team === 1 ? b.team : null, x: +b?.p?.[0] || 0, z: +b?.p?.[2] || 0, ace: /^ACE/i.test(String(b?.name ?? '')) }));
@@ -288,8 +353,8 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
                 broadcast(room, MSG.UNIT_SPAWN, spawn, c);
                 break;
             }
-            case MSG.BOT_DOWN:
-                if (!mode.enemies || room.hostId !== c.id) return;
+            case MSG.BOT_DOWN: // the host's aces (pvp/coop); where serverBots only the server sends BOT_DOWN
+                if (!mode.enemies || mode.serverBots || room.hostId !== c.id) return;
                 broadcast(room, MSG.BOT_DOWN, { ...m, t: undefined, from: c.id }, c);
                 if (typeof m.name !== 'string') break;
                 if (m.gone) { // a player took this bot's place: its record goes with it
@@ -308,6 +373,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
                 }
                 break;
             case MSG.BOT_HIT: {
+                if (mode.serverBots) { room.sim?.playerHit(c.id, m, performance.now()); break; } // checked by the sim (caps, budget, team, recent poses, reach)
                 const host = mode.enemies && room.players.get(room.hostId);
                 if (host && host !== c && c.alive && typeof m.bot === 'string' && UNIT_WEAPONS.includes(m.w)) send(host, MSG.BOT_HIT, { from: c.id, bot: m.bot.slice(0, 16), dmg: Math.min(200, Math.max(0, +m.dmg || 0)), w: m.w, ram: !!m.ram });
                 break;
@@ -339,6 +405,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             matchTimers.delete(timer);
             if (rooms.get(room.key) !== room) return; // the room emptied meanwhile
             room.match = null; room.score = [0, 0]; room.stats = {};
+            room.director?.restart(); // the server's bots start over too: level 1, back near their team's start
             broadcast(room, MSG.SCORE, { score: room.score, stats: room.stats });
             broadcast(room, MSG.MATCH, { phase: 'start', limit: match.scoreLimit });
             for (const c of room.players.values()) { c.alive = true; send(c, MSG.SPAWN, placeAtSpawn(c)); } // everyone back at their team's start
@@ -424,6 +491,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             if (r.code !== 200) return finish(r.code, { error: r.why }, r.why);
             finish(200, { h: r.h });
             for (const c of room.players.values()) if (c.worldHash) judgeWorld(room, c);
+            startSim(room); // serverBots: the bots can fly now that the server knows the terrain
         });
         req.on('error', () => {});
         req.on('close', () => { if (!done) { done = true; clearTimeout(timer); release(false); } }); // the uploader went away mid-upload
@@ -436,8 +504,16 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             room.tick++;
             if (!room.world.ready) offerUpload(room, now); // the uploader left, its token expired or its upload failed: ask again
             for (const c of room.players.values()) if (!c.alive && now >= c.respawnAt) send(c, MSG.SPAWN, placeAtSpawn(c, true));
+            if (room.sim) { // the server's bots: respawns due, then the 60 Hz steps owed (none while no human is in the room)
+                if (room.players.size) room.director.tick(performance.now());
+                room.sim.advance(performance.now());
+                sendRoster(room);
+            }
+            if (!room.players.size) continue;
             const players = [...room.players.values()].map(c => ({ id: c.id, p: c.p, q: c.q, s: c.s, hp: c.hp, mh: c.mh ?? 100, f: c.alive ? c.f : 0, alive: c.alive }));
-            const msg = encode(MSG.SNAP, { tick: room.tick, time: now, players });
+            const snap = { tick: room.tick, time: now, players };
+            if (room.sim) snap.bots = room.sim.snapshot();
+            const msg = encode(MSG.SNAP, snap);
             for (const c of room.players.values()) if (c.ws.readyState === c.ws.OPEN) sendRaw(c, msg);
         }
     }

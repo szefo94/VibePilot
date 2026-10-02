@@ -1,5 +1,5 @@
 // Multiplayer browser checks: a real server and two headless players (host + guest), driven through the live ES
-// modules with dynamic import(). Covers team deathmatch (teams, bots, the flag, kills/deaths, score) and Ace Hunt
+// modules with dynamic import(). Covers team deathmatch (teams, the server's bots, the flag, kills/deaths, score) and Ace Hunt
 // in PvP, the co-op Freaky mode plot (quest, spawned units, boss, minions, shared reward) and the room picker. Run with `npm run test:mp-browser`; set BROWSER_PATH to a Chromium-based browser (see browser-probes.mjs).
 import { chromium } from 'playwright-core';
 import { startMpServer } from '../server/server.mjs';
@@ -43,14 +43,23 @@ const stats = page => page.evaluate(async () => {
 });
 
 try {
-    // --- Team deathmatch ---------------------------------------------------------------------------------------
-    const A = await player('?mp=tdm&room=probe&name=Alpha&autostart&invulnerable', 'A', false);
-    await until(A, async () => { // the host has spawned all its bots and drawn the roster with them
-        const s = (await import('./src/mp/bots.js')).botStats();
-        return s.hosting && s.aces === 9 && s.teamBots.length === 9 && /Viper · bot/.test(document.getElementById('net-status').innerText);
-    });
+    // --- Team deathmatch: the server flies the bots, the browsers draw them -------------------------------------
+    // A fixed map (seed): bot spawns and the terrain they fly over are the same every run
+    const A = await player('?mp=tdm&room=probe&name=Alpha&seed=4242&autostart&invulnerable', 'A', false);
     // World Manifest (BOT-09): Alpha, first in the room, uploads its world; the server's terrain and unit table match it
     const uploaded = await untilHere(() => mp.debugRoom('tdm:probe')?.world.ready);
+    // Right as the server's bots appear: each one is on its first leg, to its own spot around and above the flag
+    await untilHere(() => mp.debugRoom('tdm:probe')?.sim?.bots.size === 9, 15000);
+    const simStart = Date.now();
+    const rally = [...(mp.debugRoom('tdm:probe')?.sim?.bots.values() ?? [])].map(bot => {
+        const r = bot.ace.ai.rally;
+        return !!r && Math.abs(r.x) <= 150 && Math.abs(r.z) <= 150 && bot.ace.ai.waypoint?.equals(r);
+    });
+    check('tdmBotsRallyToFlag', rally.length === 9 && rally.every(Boolean), rally);
+    await until(A, async () => { // the server's bots have arrived and the roster shows them
+        const s = (await import('./src/mp/bots.js')).botStats();
+        return s.serverBots && s.roster.length === 9 && s.bots.filter(x => x.shown).length === 9 && /· bot/.test(document.getElementById('net-status').innerText);
+    }, undefined, 30000);
     const client = await A.evaluate(async () => {
         const { heightAt } = await import('./src/world/terrain.js'), { MAP_BOUNDARY, waterLevel } = await import('./src/config.js');
         const { terrainFields } = await import('./src/world/terrain.js'), { coopStats } = await import('./src/mp/coop.js');
@@ -67,16 +76,16 @@ try {
             { uploaded, diff, land, server: w?.units.length, client: client.units, state: client.state });
     }
     let a = await stats(A);
-    check('tdmHostFillsTeams', a.team === 0 && a.bots.hosting && a.bots.teamBots.filter(e => e.team === 0).length === 4 && a.bots.teamBots.filter(e => e.team === 1).length === 5, a.bots.teamBots);
-    const rally = await A.evaluate(async () => { const { rivalList } = await import('./src/entities/rival.js'); return rivalList().filter(r => !r.gone).map(r => !!r.ai.rally); });
-    check('tdmBotsRallyToFlag', rally.length === 9 && rally.every(Boolean), rally);
+    const teamCount = (list, t) => list.filter(e => e.team === t).length;
+    check('tdmServerFillsTeams', a.team === 0 && !a.bots.hosting && a.bots.serverBots && a.bots.aces === 0 && teamCount(a.bots.roster, 0) === 4 && teamCount(a.bots.roster, 1) === 5
+        && a.bots.bots.length === 9 && a.bots.bots.every(x => x.proxy === (x.team !== 0)) && mp.debugRoom('tdm:probe').sim.bots.size === 9, { roster: a.bots.roster, hosting: a.bots.hosting, aces: a.bots.aces });
     const flag = await A.evaluate(async () => {
         const { obstacles } = await import('./src/entities/registry.js');
         const pole = obstacles.find(o => o.userData.coneBase?.x === 0 && o.userData.coneBase?.z === 0);
         return { pole: !!pole, top: pole?.userData.coneApex.y };
     });
     check('tdmFlagPoleIsSolid', flag.pole && flag.top > 0, flag);
-    check('tdmScoreboard', /RED \d+ : BLUE \d+/.test(a.roster) && /Viper · bot/.test(a.roster) && /\dK\/\dD/.test(a.roster), a.roster);
+    check('tdmScoreboard', /RED \d+ : BLUE \d+/.test(a.roster) && (a.roster.match(/· bot/g) ?? []).length === 9 && /\dK\/\dD/.test(a.roster), a.roster);
     // Matches: the limit from the server is on the scoreboard; the end-of-match screen shows the winner and the best pilots
     const matchUi = await A.evaluate(async () => {
         const { net } = await import('./src/net/net.js'), M = await import('./src/mp/match.js');
@@ -95,48 +104,58 @@ try {
     const closed = await until(A, () => document.getElementById('scoreboard')?.hidden === true, undefined, 5000);
     check('tdmTabScoreboard', sb.open && sb.teams === 2 && sb.rows >= 10 && sb.you && /first to 25/i.test(sb.text) && closed, sb);
 
+    // Spawns are clear of other aircraft and the terrain: 10 s after the bots appeared none has gone down (opposing bots
+    // first meet at the flag about 20 s in; they don't shoot yet, so a head-on pass there can end in a mid-air collision)
+    await wait(Math.max(0, simStart + 10000 - Date.now()));
+    const spawnDeaths = Object.entries(mp.debugRoom('tdm:probe').stats).filter(([k, v]) => k.startsWith('b:') && v.d > 0).map(([k]) => k);
+    check('tdmBotsSurviveSpawning', spawnDeaths.length === 0, spawnDeaths);
+
     const B = await player('?mp=tdm&room=probe&name=Bravo&autostart&invulnerable', 'B', true);
-    await until(B, async () => (await import('./src/mp/bots.js')).botStats().bots.length >= 8); // the host's bots have arrived
-    await until(A, async () => (await import('./src/mp/bots.js')).botStats().teamBots.filter(e => e.team === 1).length === 4, undefined, 15000); // one Blue bot made room
+    await until(B, async () => (await import('./src/mp/bots.js')).botStats().bots.filter(x => x.shown).length >= 8, undefined, 30000); // the server's bots have arrived
+    await until(A, async () => (await import('./src/mp/bots.js')).botStats().roster.filter(e => e.team === 1).length === 4, undefined, 15000); // one Blue bot made room
     a = await stats(A);
     const b = await stats(B);
-    const spawnDeaths = Object.entries(a.kd ?? {}).filter(([k, v]) => k.startsWith('b:') && v.d > 0).map(([k]) => k);
-    check('tdmBotsSurviveSpawning', spawnDeaths.length === 0, spawnDeaths);
-    check('tdmGuestJoinsOtherTeam', b.team === 1 && a.bots.teamBots.filter(e => e.team === 1).length === 4, { team: b.team, blue: a.bots.teamBots.filter(e => e.team === 1).length });
+    const serverBlue = [...mp.debugRoom('tdm:probe').sim.bots.values()].filter(x => x.team === 1).length;
+    check('tdmGuestJoinsOtherTeam', b.team === 1 && teamCount(a.bots.roster, 1) === 4 && teamCount(b.bots.roster, 1) === 4 && serverBlue === 4, { team: b.team, blue: teamCount(a.bots.roster, 1), serverBlue });
     const bravoWorld = await until(B, async () => (await import('./src/mp/worldManifest.js')).worldManifestState().ok, undefined, 30000);
     const bw = await B.evaluate(async () => (await import('./src/mp/worldManifest.js')).worldManifestState());
     check('worldHashMatches', bravoWorld && bw.ok && !bw.bad && !bw.uploaded && bw.h === mp.debugRoom('tdm:probe')?.world.hash && mp.stats().worldMismatches === 0, bw);
-    check('tdmGuestSeesBots', b.bots.bots.length >= 8 && b.bots.bots.every(x => x.proxy === (x.team !== b.team)), b.bots.bots);
+    check('tdmGuestSeesBots', b.bots.bots.length >= 8 && b.bots.bots.every(x => x.proxy === (x.team !== b.team)) && !b.bots.hosting, b.bots.bots);
 
-    // Bravo shoots down a Red bot: Blue scores, Bravo gets the kill and the XP
-    // (a bot can be between lives at that moment: wait for a live one, and shoot another if the first kill didn't count)
-    const shootBot = () => B.evaluate(async () => {
-        const { airUnits } = await import('./src/entities/registry.js');
-        const { beginHits } = await import('./src/combat/hits.js');
-        const { state } = await import('./src/state.js');
-        const u = airUnits.find(x => x.id?.startsWith('bot-') && x.hp > 0);
-        const xp0 = state.xp + state.level * 1000;
-        if (u) { const hits = beginHits('missile'); hits.damage(u, 999); hits.finish(); }
-        return { id: u?.id, xp0 };
-    });
-    await until(B, async () => (await import('./src/entities/registry.js')).airUnits.some(x => x.id?.startsWith('bot-') && x.hp > 0), undefined, 30000);
-    const shot = await shootBot();
-    if (!await until(B, async () => (await import('./src/net/net.js')).net.score[1] >= 1, undefined, 15000)) await shootBot();
-    await until(B, async () => (await import('./src/net/net.js')).net.score[1] >= 1, undefined, 15000);
+    // Bring a server bot (as if it had flown there) in front of a player's accepted position on the server
+    const room = () => mp.debugRoom('tdm:probe');
+    const parkNear = (playerId, team, dx, dz) => {
+        const c = room().players.get(playerId), bot = [...room().sim.bots.values()].find(x => x.team === team && x.alive);
+        if (!c || !bot) return null;
+        bot.ace.group.position.set(c.p[0] + dx, c.p[1], c.p[2] + dz); bot.history.length = 0;
+        return bot.id;
+    };
+    // Bravo shoots down a Red bot: the hit goes through the server, Blue scores, Bravo gets the kill and the XP
+    const xp0 = await B.evaluate(async () => { const { state } = await import('./src/state.js'); return state.xp + state.level * 1000; });
+    let shotId = null;
+    for (let tries = 0; tries < 3 && !(room().score[1] >= 1); tries++) {
+        shotId = parkNear(b.id, 0, 0, 120);
+        await wait(700); // Bravo draws it there (and the server's pose history has it there)
+        await B.evaluate(async id => {
+            const { airUnits } = await import('./src/entities/registry.js'), { beginHits } = await import('./src/combat/hits.js');
+            const u = airUnits.find(x => x.id === `bot-${id}` && x.hp > 0);
+            if (u) { const hits = beginHits('missile'); hits.damage(u, 999); hits.finish(); }
+        }, shotId);
+        await until(B, async () => (await import('./src/net/net.js')).net.score[1] >= 1, undefined, 5000);
+    }
     const after = await stats(B);
-    const gained = await B.evaluate(async x => { const { state } = await import('./src/state.js'); return state.xp + state.level * 1000 - x; }, shot.xp0);
-    check('tdmBotKillScores', after.score[1] >= 1 && after.kd[`p${after.id}`]?.k === 1 && gained > 0, { score: after.score, kd: after.kd[`p${after.id}`], gained });
+    const gained = await B.evaluate(async x => { const { state } = await import('./src/state.js'); return state.xp + state.level * 1000 - x; }, xp0);
+    const shotName = room().sim.bots.get(shotId)?.name; // the server's own record of that bot: one death (it may be back up already)
+    check('tdmBotKillScores', after.score[1] >= 1 && after.kd[`p${after.id}`]?.k === 1 && gained > 0 && room().stats[`b:${shotName}`]?.d >= 1, { score: after.score, kd: after.kd[`p${after.id}`], gained, shotId, shotName });
 
-    // Ramming a bot takes it down (crash: a death, no kill)
-    const ram = await B.evaluate(async () => {
-        const { airUnits } = await import('./src/entities/registry.js');
-        const u = airUnits.find(x => x.id?.startsWith('bot-') && x.hp > 0);
-        u?.proxy.ram();
-        return u?.id.slice(4);
-    });
-    await until(A, async id => { const { rivalList } = await import('./src/entities/rival.js'); return !rivalList().some(r => r.netBot === id && !r.gone && r.hp > 0); }, ram, 15000);
-    const rammed = await A.evaluate(async id => { const { rivalList } = await import('./src/entities/rival.js'); return rivalList().some(r => r.netBot === id && !r.gone && r.hp > 0); }, ram);
-    check('tdmRamDownsBot', !!ram && !rammed, ram);
+    // Ramming a bot takes it down on the server (a death, no kill)
+    let ram = null, rammed = false;
+    for (let tries = 0; tries < 3 && !rammed; tries++) {
+        ram = parkNear(b.id, 0, 0, 12);
+        await B.evaluate(async id => { const { airUnits } = await import('./src/entities/registry.js'); airUnits.find(x => x.id === `bot-${id}`)?.proxy.ram(); }, ram);
+        rammed = await untilHere(() => room().sim.bots.get(ram)?.alive === false, 3000);
+    }
+    check('tdmRamDownsBot', !!ram && rammed && room().score[1] === after.score[1], { ram, rammed, score: room().score });
     await A.context().close(); await B.context().close();
 
     // --- PvP: Ace Hunt aces are shared ---------------------------------------------------------------------------

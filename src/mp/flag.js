@@ -1,7 +1,7 @@
 /**
  * Team deathmatch: a big flag in the middle of the map, the contested ground between Red (south) and Blue (north).
- * Every player builds it the same way. The bots fly to it first after every spawn and then patrol around it
- * (bots.js), so that is where the fighting starts. The pole is solid (a 'stalagmite' cone in combat/collision.js)
+ * Every player builds it the same way. The server's bots fly to it first after every spawn and then patrol around
+ * it (server/sim, with the shared geometry in src/net/teamFlag.js), so that is where the fighting starts. The pole is solid (a 'stalagmite' cone in combat/collision.js)
  * and the flag has a minimap marker.
  */
 import { scene } from '../core/scene.js';
@@ -10,15 +10,9 @@ import { onHook } from '../game/hooks.js';
 import { heightAt } from '../world/terrain.js';
 import { waterLevel } from '../config.js';
 import { TEAMS } from '../net/protocol.js';
+import { FLAG, flagTopY } from '../net/teamFlag.js';
 
-export const FLAG = Object.freeze({ x: 0, z: 0, pole: 110, clothW: 44, clothH: 26, patrolRadius: 700 });
-const flagTop = new THREE.Vector3(FLAG.x, 0, FLAG.z); // y set when built
 let cloth = null, time = 0;
-
-/** Where a bot flies first: a spot of its own around and above the flag (they would collide at one point). */
-export const flagWaypoint = () => flagTop.clone().add(new THREE.Vector3((Math.random() - 0.5) * 300, 30 + Math.random() * 40, (Math.random() - 0.5) * 300));
-/** The patrol area around the flag. */
-export const flagPatrol = () => ({ center: flagTop, radius: FLAG.patrolRadius });
 
 function clothTexture() {
     const c = document.createElement('canvas'); c.width = 256; c.height = 152;
@@ -50,9 +44,9 @@ function build() {
     cloth.position.set(1.2, FLAG.pole + 4 - FLAG.clothH / 2 - 1, 0);
     g.add(plinth, pole, finial, cloth);
     scene.add(g);
-    flagTop.set(FLAG.x, ground + FLAG.pole + 6, FLAG.z);
+    const top = new THREE.Vector3(FLAG.x, flagTopY(ground), FLAG.z); // ground already sits on the water: the same top
     // Solid pole: the cone test the sea stacks use
-    pole.userData = { type: 'stalagmite', coneApex: flagTop.clone(), coneBase: new THREE.Vector3(FLAG.x, ground, FLAG.z), coneBaseRadius: 2.5 };
+    pole.userData = { type: 'stalagmite', coneApex: top, coneBase: new THREE.Vector3(FLAG.x, ground, FLAG.z), coneBaseRadius: 2.5 };
     pole.updateMatrixWorld(true);
     pole.userData.boundingBox = new THREE.Box3().setFromObject(pole);
     obstacles.push(pole);

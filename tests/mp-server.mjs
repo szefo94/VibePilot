@@ -5,6 +5,7 @@ import { startMpServer } from '../server/server.mjs';
 import { LIMITS, MSG, PROTOCOL_VERSION, PVP_DAMAGE, RESPAWN, WORLD, encode, spawnSlot, teamSpawn } from '../src/net/protocol.js';
 import { manifestHash } from '../src/net/hash.js';
 import { heightAt as simHeightAt } from '../src/sim/heightField.js';
+import { BOT_SLOTS } from '../server/sim/botDirector.mjs';
 
 const srv = await startMpServer({ port: 0, log: () => {} });
 const WS = `ws://127.0.0.1:${srv.port}`, HTTP = `http://127.0.0.1:${srv.port}`;
@@ -24,6 +25,21 @@ function client(hello, url = WS) {
     });
 }
 const got = (c, t) => c.inbox.filter(m => m.t === t);
+const until = async (fn, ms = 2000) => { for (const end = Date.now() + ms; Date.now() < end; await wait(20)) if (fn()) return true; return false; };
+/** The next WORLD_NEED token after the n already received. */
+const nextToken = async (c, n) => { await until(() => got(c, MSG.WORLD_NEED).length > n); return got(c, MSG.WORLD_NEED)[n]?.token; };
+/** A height field as the client sends it (Int16 decimetres, base64) and as the client samples it (Float32). */
+const field = (x0, z0, nx, nz, fn) => {
+    const h = new Float32Array(nx * nz), buf = Buffer.alloc(nx * nz * 2);
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const k = j * nx + i; h[k] = fn(i, j); buf.writeInt16LE(Math.round(h[k] * WORLD.heightScale), k * 2); }
+    return { wire: { x0, z0, nx, nz, h: buf.toString('base64') }, float: { x0, z0, nx, nz, h } };
+};
+/** A World Manifest for a room (the shape src/mp/worldManifest.js uploads). */
+const manifest = (seed, mode, fields, units) => ({ v: WORLD.version, seed, mode, fields: fields.map(f => f.wire), units,
+    pickups: { collectibles: [[1.25, 40, -3.5], [100, 60.4, 220]], markers: [[-5, 6, 7]] } });
+/** POST /world on the server at `http`. */
+const postWorld = (http, room, token, body) => fetch(`${http}/world?room=${encodeURIComponent(room)}${token === undefined ? '' : `&token=${token}`}`,
+    { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body }).then(async r => ({ status: r.status, cors: r.headers.get('access-control-allow-origin'), body: await r.json().catch(() => null) }));
 const lastSnap = c => got(c, MSG.SNAP).at(-1);
 const inSnap = (c, id) => lastSnap(c)?.players.find(p => p.id === id);
 
@@ -179,14 +195,14 @@ b1.ws.send(encode(MSG.DOWN, { by: r1.first.id }));                           // 
 r2.ws.send(encode(MSG.DOWN, { by: null, byTeam: 1, bot: 'Viper' }));         // shot down by a Blue bot: Blue scores
 await wait(80);
 check('tdmScore', JSON.stringify(got(r1, MSG.SCORE).at(-1)?.score) === '[1,1]' && got(b1, MSG.DOWN).find(d => d.id === r2.first.id)?.bot === 'Viper', got(r1, MSG.SCORE));
-r1.ws.send(encode(MSG.BOT_DOWN, { bot: 'r3', name: 'Hawk', team: 1, by: r1.first.id, byTeam: 0, xp: 100 })); // host (first in) reports a bot kill
-b1.ws.send(encode(MSG.BOT_DOWN, { bot: 'r4', name: 'Hawk', team: 0, byTeam: 1 }));                          // not the host: dropped
+r1.ws.send(encode(MSG.BOT_DOWN, { bot: 'r3', name: 'Hawk', team: 1, by: r1.first.id, byTeam: 0, xp: 100 })); // the host's bot kill: the server's bots only
+b1.ws.send(encode(MSG.BOT_DOWN, { bot: 'r4', name: 'Hawk', team: 0, byTeam: 1 }));
 await wait(80);
-check('tdmBotKillScores', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) === '[2,1]' && got(b1, MSG.BOT_DOWN).length === 1);
+check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) === '[1,1]' && got(b1, MSG.BOT_DOWN).length === 0 && got(r2, MSG.BOT_DOWN).length === 0);
 {
     const st = got(r2, MSG.SCORE).at(-1)?.stats ?? {};
-    check('tdmKillsDeaths', st[`p${r1.first.id}`]?.k === 2 && st[`p${b1.first.id}`]?.d === 1 && st[`p${r2.first.id}`]?.d === 1
-        && st['b:Viper']?.k === 1 && st['b:Viper']?.team === 1 && st['b:Hawk']?.d === 1 && st['b:Hawk']?.team === 1, st);
+    check('tdmKillsDeaths', st[`p${r1.first.id}`]?.k === 1 && st[`p${b1.first.id}`]?.d === 1 && st[`p${r2.first.id}`]?.d === 1
+        && st['b:Viper']?.k === 1 && st['b:Viper']?.team === 1 && !st['b:Hawk'], st);
 }
 
 // Team deathmatch matches: first to the limit wins, nothing scores in between, a fresh match restarts everyone
@@ -219,27 +235,15 @@ check('tdmBotKillScores', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) === '
 // World Manifest (BOT-09): the first client to report its hash uploads its world; later clients are checked against it
 {
     const wsrv = await startMpServer({ port: 0, log: () => {} }), url = `ws://127.0.0.1:${wsrv.port}`, http = `http://127.0.0.1:${wsrv.port}`;
-    /** A height field as the client sends it (Int16 decimetres, base64) and as the client samples it (Float32). */
-    const field = (x0, z0, nx, nz, fn) => {
-        const h = new Float32Array(nx * nz), buf = Buffer.alloc(nx * nz * 2);
-        for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const k = j * nx + i; h[k] = fn(i, j); buf.writeInt16LE(Math.round(h[k] * WORLD.heightScale), k * 2); }
-        return { wire: { x0, z0, nx, nz, h: buf.toString('base64') }, float: { x0, z0, nx, nz, h } };
-    };
     const fA = field(-500.37, -400.11, 60, 50, (i, j) => 30 * Math.sin(i * 0.31) * Math.cos(j * 0.23) + 12.345 + i * 0.017);
     const fB = field(300.5, 200.25, 40, 40, (i, j) => -6.2 + 40 * Math.exp(-((i - 20) ** 2 + (j - 20) ** 2) / 90) + 0.033 * j);
-    const manifest = (seed, mode, fields, units) => ({ v: WORLD.version, seed, mode, fields: fields.map(f => f.wire), units,
-        pickups: { collectibles: [[1.25, 40, -3.5], [100, 60.4, 220]], markers: [[-5, 6, 7]] } });
     const units = [
         { n: 'g0', kind: 'tank', p: [-400.12, 13.5, -300.4], r: 6, hp: 100, xp: 50, hostile: true, bombOnly: false, protector: 'g1' },
         { n: 'g1', kind: 'bunker', p: [-380, 14, -290], r: 10, hp: 400, xp: 200, hostile: true, bombOnly: true, protector: null },
         { n: 'a0', kind: 'helicopter', p: [320, 120.75, 260], r: 8, hp: 80, xp: 100, hostile: true, bombOnly: false, protector: null, air: true },
     ];
     const M = manifest(4242, 'tdm', [fA, fB], units), H = manifestHash(M);
-    const post = (room, token, body) => fetch(`${http}/world?room=${encodeURIComponent(room)}${token === undefined ? '' : `&token=${token}`}`,
-        { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body }).then(async r => ({ status: r.status, cors: r.headers.get('access-control-allow-origin'), body: await r.json().catch(() => null) }));
-    const until = async (fn, ms = 2000) => { for (const end = Date.now() + ms; Date.now() < end; await wait(20)) if (fn()) return true; return false; };
-    /** The next WORLD_NEED token after the n already received. */
-    const nextToken = async (c, n) => { await until(() => got(c, MSG.WORLD_NEED).length > n); return got(c, MSG.WORLD_NEED)[n]?.token; };
+    const post = (room, token, body) => postWorld(http, room, token, body);
 
     const w1 = await client({ mode: 'tdm', room: 'w', name: 'W1', seed: 4242 }, url);
     w1.ws.send(encode(MSG.WORLD_HASH, { h: 'NOT-A-HASH' }));                // malformed: dropped
@@ -310,6 +314,100 @@ check('tdmBotKillScores', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) === '
     check('protocolV11Rejected', PROTOCOL_VERSION === 12 && v11.first.t === MSG.REJECT && /reload the page/.test(v11.first.reason), v11.first);
     for (const c of [w1, w2, w3, z1, pp]) c.ws.close();
     await wsrv.close();
+}
+
+// Server bots (BOT-01, BOT-02): once a TDM room's World Manifest is in, the server fills both teams with its own bots,
+// flies them, checks players' hits on them and scores their kills; clients' BOT / BOT_DOWN are ignored there
+{
+    const bsrv = await startMpServer({ port: 0, log: () => {}, match: { scoreLimit: 2, restartMs: 300 } });
+    const url = `ws://127.0.0.1:${bsrv.port}`, http = `http://127.0.0.1:${bsrv.port}`, SEED = 777;
+    const hello = name => ({ mode: 'tdm', room: 'bots', name, seed: SEED });
+    const M = manifest(SEED, 'tdm', [field(-150, -150, 26, 26, (i, j) => 20 + i * 0.1 + j * 0.05)], []), H = manifestHash(M);
+    const room = () => bsrv.debugRoom('tdm:bots');
+    const snapBots = c => lastSnap(c)?.bots ?? [];
+    /** Put a server bot at p (as if it had flown there): the tests' shooter is at its spawn. */
+    const park = (id, p) => { const bot = room().sim.bots.get(id); bot.ace.group.position.set(p[0], p[1], p[2]); bot.history.length = 0; return bot; };
+    const near = (c, dx) => [c.first.spawn.p[0] + dx, c.first.spawn.p[1], c.first.spawn.p[2]];
+
+    const red = await client(hello('Red'), url), blue = await client(hello('Blue'), url);
+    await wait(200);
+    check('tdmBotsWaitForWorld', got(red, MSG.SNAP).length >= 2 && got(red, MSG.SNAP).every(s => !s.bots?.length) && red.first.bots?.length === 0 && red.first.world === 'pending'
+        && room().sim === null && got(red, MSG.BOT_ROSTER).length === 0 && blue.first.team === 1, { snaps: got(red, MSG.SNAP).length, sim: !!room().sim });
+
+    // The upload: the server's bots appear (5 − humans per team), tiers by BOT_SLOTS, names from the callsign pool
+    red.ws.send(encode(MSG.WORLD_HASH, { h: H }));
+    const up = await postWorld(http, 'tdm:bots', await nextToken(red, 0), JSON.stringify(M));
+    await until(() => got(blue, MSG.BOT_ROSTER).length > 0 && snapBots(blue).length > 0);
+    const roster = got(blue, MSG.BOT_ROSTER).at(-1)?.bots ?? [];
+    const tiers = t => roster.filter(b => b.team === t).map(b => b.tier);
+    const names = roster.map(b => b.name);
+    check('tdmServerBots', up.status === 200 && snapBots(blue).length === 8 && roster.length === 8 && [0, 1].every(t => JSON.stringify(tiers(t)) === JSON.stringify(BOT_SLOTS.slice(0, 4)))
+        && new Set(names).size === 8 && names.every(n => n !== 'Red' && n !== 'Blue' && /^\S+ \S+$/.test(n)) && roster.every(b => b.lvl === 1 && b.mh > 0)
+        && snapBots(blue).every(e => Array.isArray(e) && e.length === 11 && roster.some(b => b.id === e[0])), { status: up.status, snap: snapBots(blue).length, roster });
+
+    // They fly: every bot moves between snapshots
+    const at = new Map(snapBots(red).map(e => [e[0], e.slice(1, 4)]));
+    await wait(400);
+    const moved = snapBots(red).filter(e => at.has(e[0])).map(e => Math.hypot(...e.slice(1, 4).map((v, i) => v - at.get(e[0])[i])));
+    check('tdmBotsMove', moved.length === 8 && moved.every(d => d > 5), moved.map(d => +d.toFixed(1)));
+
+    // A late joiner gets the roster in WELCOME; the weakest bot of its team makes room (BOT_DOWN gone)
+    const red2 = await client(hello('Red2'), url);
+    await until(() => got(blue, MSG.BOT_DOWN).some(d => d.gone));
+    const gone = got(blue, MSG.BOT_DOWN).find(d => d.gone), roster2 = got(blue, MSG.BOT_ROSTER).at(-1)?.bots ?? [];
+    check('botLeavesForPlayer', red2.first.team === 0 && red2.first.bots?.length === 8 && gone?.team === 0 && roster.find(b => b.id === gone.bot)?.tier === 'easy'
+        && roster2.length === 7 && roster2.filter(b => b.team === 0).length === 3 && !roster2.some(b => b.id === gone.bot), { gone, n: roster2.length });
+
+    // Players' hits on bots go to the server: a teammate's hit does nothing, an enemy's lethal hit downs the bot for the shooter
+    const redBot = roster2.find(b => b.team === 0), blueBot = roster2.find(b => b.team === 1 && b.tier === 'easy'), blueBot2 = roster2.find(b => b.team === 1 && b.tier === 'medium');
+    const friend = park(redBot.id, near(red, 70)), hp0 = friend.ace.hp;
+    red.ws.send(encode(MSG.BOT_HIT, { bot: redBot.id, dmg: 1000, w: 'missile', p: near(red, 70) }));
+    await wait(120);
+    check('botHitFriendlyDropped', friend.alive && friend.ace.hp === hp0 && !got(blue, MSG.BOT_DOWN).some(d => d.bot === redBot.id), { hp: friend.ace.hp, hp0 });
+
+    park(blueBot.id, near(red, -70));
+    red.ws.send(encode(MSG.BOT_HIT, { bot: blueBot.id, dmg: 1000, w: 'missile', p: near(red, -70) }));
+    await until(() => got(blue, MSG.BOT_DOWN).some(d => d.bot === blueBot.id));
+    await wait(80);
+    const down = got(blue, MSG.BOT_DOWN).find(d => d.bot === blueBot.id), sc = got(blue, MSG.SCORE).at(-1);
+    check('botHitKills', down?.by === red.first.id && down.byTeam === 0 && down.team === 1 && down.name === blueBot.name && down.xp > 0 && !down.gone
+        && sc?.stats[`p${red.first.id}`]?.k === 1 && sc.stats[`b:${blueBot.name}`]?.d >= 1 && sc.stats[`b:${blueBot.name}`]?.team === 1 && !room().sim.bots.get(blueBot.id).alive, { down, stats: sc?.stats });
+    check('tdmBotKillScores', JSON.stringify(sc?.score) === '[1,0]', sc?.score);
+
+    // Clients can't speak for the server's bots: the host's BOT / BOT_DOWN are dropped, BOT_HIT never goes to the host
+    const bots0 = got(blue, MSG.BOT).length, downs0 = got(blue, MSG.BOT_DOWN).length;
+    red.ws.send(encode(MSG.BOT, { bots: [{ id: 'x1', name: 'Fake', p: [0, 100, 0], q: [0, 0, 0, 1], hp: 90 }] }));
+    red.ws.send(encode(MSG.BOT_DOWN, { bot: blueBot2.id, name: blueBot2.name, team: 1, by: red.first.id, byTeam: 0, xp: 100 }));
+    blue.ws.send(encode(MSG.BOT_HIT, { bot: redBot.id, dmg: 5, w: 'bullet' }));
+    await wait(150);
+    check('botMsgIgnoredInTdm', got(blue, MSG.BOT).length === bots0 && got(blue, MSG.BOT_DOWN).length === downs0 && got(red, MSG.BOT_HIT).length === 0
+        && JSON.stringify(got(blue, MSG.SCORE).at(-1)?.score) === '[1,0]' && room().sim.bots.get(blueBot2.id).alive && !room().sim.bots.has('x1'));
+
+    // Flying into a bot downs it: a death, no kill
+    park(redBot.id, near(blue, 25));
+    blue.ws.send(encode(MSG.BOT_HIT, { bot: redBot.id, dmg: 0, w: 'missile', ram: true }));
+    await until(() => got(red, MSG.BOT_DOWN).some(d => d.bot === redBot.id));
+    const rammed = got(red, MSG.BOT_DOWN).find(d => d.bot === redBot.id);
+    check('botRamDowns', rammed?.by === null && rammed.byTeam === null && rammed.crash === true && JSON.stringify(got(red, MSG.SCORE).at(-1)?.score) === '[1,0]', rammed);
+
+    // A downed bot is back LIMITS.respawnMs later, same name, level kept
+    await until(() => snapBots(red).some(e => e[0] === blueBot.id), LIMITS.respawnMs + 1500);
+    const back = room().sim.bots.get(blueBot.id);
+    check('botRespawns', back?.alive && back.name === blueBot.name && back.tierName === 'easy' && snapBots(red).some(e => e[0] === blueBot.id), { alive: back?.alive, downAt: back?.downAt });
+
+    // A fresh match: every bot starts over at level 1 (one levelled up first), back near its team's start
+    room().sim.creditKill(blueBot2.id, 5000);
+    const lvlUp = room().sim.bots.get(blueBot2.id).ace.level;
+    park(blueBot2.id, near(red, -70));
+    red.ws.send(encode(MSG.BOT_HIT, { bot: blueBot2.id, dmg: 1000, w: 'missile', p: near(red, -70) })); // Red reaches the limit (2)
+    await until(() => got(red, MSG.MATCH).some(m => m.phase === 'start'), 3000);
+    await wait(120);
+    const fresh = [...room().sim.bots.values()];
+    check('matchRestartsBots', lvlUp > 1 && got(red, MSG.MATCH)[0]?.phase === 'end' && fresh.length === 7 && fresh.every(b => b.alive && b.ace.level === 1)
+        && fresh.every(b => Math.abs(b.ace.group.position.z - (b.team ? 1 : -1) * 1100) < 600) && (got(red, MSG.BOT_ROSTER).at(-1)?.bots ?? []).every(b => b.lvl === 1), { lvlUp, levels: fresh.map(b => b.ace.level) });
+
+    for (const c of [red, blue, red2]) c.ws.close();
+    await bsrv.close();
 }
 
 // Limits and validation

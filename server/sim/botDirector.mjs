@@ -1,6 +1,6 @@
 // The bot director: keeps each TDM team at TEAM_SIZE pilots — humans first, server bots (roomSim.mjs) fill the rest.
 //
-//   createBotDirector(sim, rng) → { slots, sync(humansPerTeam, now, humanNames), tick(now) }
+//   createBotDirector(sim, rng) → { slots, sync(humansPerTeam, now, humanNames), tick(now), restart() }
 //
 // Slots (D-09, D-10): each team's bots fill BOT_SLOTS in order — slot 0 is the team's ace (RIVAL_SKILL.hard), then
 // two average (medium) and two weak (easy) pilots. With n humans on a team it keeps the first TEAM_SIZE − n slots,
@@ -109,5 +109,13 @@ export function createBotDirector(sim, rng) {
         return n;
     }
 
-    return { slots, sync, tick };
+    /** A fresh match: every bot starts over (level 1, full HP) at a clear point near its team's start. */
+    function restart() {
+        if (!sim.world.ready) return 0;
+        let n = 0;
+        for (const team of [0, 1]) for (const id of slots[team]) if (sim.restartBot(id, spawnPoint(team))) n++;
+        return n;
+    }
+
+    return { slots, sync, tick, restart };
 }

@@ -8,8 +8,8 @@
 //     world     the RoomWorld (server/world.mjs): { ready, heightAt(x, z), pickups: { collectibles, markers }, units }
 //     rng       the room's random source (src/sim/rng.js mulberry32): every bot draw comes from it, in step order
 //     onEvent   called synchronously with { type: 'botDown', bot, name, team, lvl, by, crash? }
-//   → { bots, humans, world, adapter, frame, clock, addBot, removeBot, respawnBot, downBot, creditKill, setHumans, updateHuman,
-//       step, advance, playerHit, snapshot, roster }
+//   → { bots, humans, world, adapter, frame, clock, addBot, removeBot, respawnBot, restartBot, downBot, creditKill, setHumans,
+//       updateHuman, step, advance, playerHit, snapshot, roster }
 //
 // Time (BOT-04, BOT-07): advance(now) runs the 60 Hz fixed steps that fit since the last call (dt is always exactly 1
 // frame, like the browser's MAX_SIM_STEP), at most MAX_CATCHUP per call after a stall. With no humans in the room, or
@@ -40,6 +40,7 @@ import { DIFFICULTY_PRESETS, MISSILE_FINAL_SPEED, NAPALM_DURATION, NAPALM_TICK_I
     napalmRadius, shootCooldownTime } from '../../src/config.js';
 import { BOT_FLAGS, UNIT_WEAPONS } from '../../src/net/protocol.js';
 import { FLAG, flagPatrol, flagWaypoint } from '../../src/net/teamFlag.js';
+import { airframeHit } from './airframe.mjs';
 
 /** One sim step in ms (dt = 1 frame at 60 fps, as the browser's MAX_SIM_STEP). */
 export const STEP_MS = 1000 / 60;
@@ -97,7 +98,6 @@ export const BOT_HIT_REACH = Object.freeze({
 export const RAM_RANGE = 40;
 
 const DIFFICULTY = DIFFICULTY_PRESETS.normal;        // D-10: one fixed difficulty; the tier scales the bot itself
-const COLLIDE_SQ = (RIVAL.collisionRadius * 2 * RIVAL.collisionScale) ** 2;
 const FIRING_FRAMES = 15;                            // SNAP firing bit: fired within the last 250 ms
 const HISTORY = 24;                                  // bot poses kept (one per step: 400 ms)
 const NONE = Object.freeze([]);
@@ -182,10 +182,10 @@ export function createRoomSim({ world, rng, onEvent = () => {} }) {
         for (const o of bots.values()) if (o !== bot && o.alive) yield o.ace.group.position;
     }
 
-    /** Bot-vs-bot mid-air: sphere test with RIVAL.collisionRadius × collisionScale. */
+    /** Bot-vs-bot mid-air, as single-player tests it: this bot's centre and wingtips against the other's airframe (airframe.mjs). */
     function collideWith(bot) {
-        const pos = bot.ace.group.position;
-        for (const o of bots.values()) if (o !== bot && o.alive && o.ace.group.position.distanceToSquared(pos) < COLLIDE_SQ) return o.ace;
+        const me = bot.ace.group;
+        for (const o of bots.values()) if (o !== bot && o.alive && airframeHit(me, o.ace.group)) return o.ace;
         return null;
     }
 
@@ -242,6 +242,17 @@ export function createRoomSim({ world, rng, onEvent = () => {} }) {
         if (!bot || bot.alive) return false;
         const old = bot.ace;
         bot.ace = makeAce(bot, { p, q, level: old.level, maxHp: old.maxHp, xp: old.xp ?? 0 });
+        bot.alive = true;
+        bot.downAt = bot.respawnAt = null;
+        bot.history.length = 0;
+        return true;
+    }
+
+    /** A fresh match (server.mjs): the bot starts over at { p, q } — level 1, base HP, no XP — whether it was up or down. */
+    function restartBot(id, { p, q }) {
+        const bot = bots.get(id);
+        if (!bot) return false;
+        bot.ace = makeAce(bot, { p, q });
         bot.alive = true;
         bot.downAt = bot.respawnAt = null;
         bot.history.length = 0;
@@ -392,6 +403,6 @@ export function createRoomSim({ world, rng, onEvent = () => {} }) {
         bots, humans, world, adapter,
         get frame() { return frame; },
         get clock() { return clock; },
-        addBot, removeBot, respawnBot, downBot, creditKill, setHumans, updateHuman, step, advance, playerHit, snapshot, roster,
+        addBot, removeBot, respawnBot, restartBot, downBot, creditKill, setHumans, updateHuman, step, advance, playerHit, snapshot, roster,
     };
 }
