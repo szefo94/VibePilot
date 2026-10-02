@@ -1,1 +1,0 @@
-{"content":"iPhone Safari has no element Fullscreen API (iPad has) and never implemented screen.orientation.lock; feature-detect and use a rotate-device overlay instead.","source":"web","provider":"websearch","confidence":"MEDIUM","fetched_at":"2026-10-02T10:17:36.784Z","ttl":86400000,"kind":"web"}
