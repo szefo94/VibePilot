@@ -1,7 +1,7 @@
 // Headless room simulation tests (server/sim/roomSim.mjs + botDirector.mjs over src/sim). No sockets, no browser.
 //   node tests/mp-sim.mjs   (part of npm run test:mp)
 import { Vector3 } from '../three.module.min.js';
-import { GRACE_PERIOD, RIVAL, RIVAL_SKILL } from '../src/config.js';
+import { GRACE_PERIOD, RIVAL, RIVAL_SKILL, missileLife } from '../src/config.js';
 import { LIMITS, cleanName } from '../src/net/protocol.js';
 import { CALLSIGN_FIRST, CALLSIGN_SECOND } from '../src/net/callsigns.js';
 import { FLAG, flagTopY } from '../src/net/teamFlag.js';
@@ -9,7 +9,7 @@ import { TERRAIN_SAMPLING, heightAt } from '../src/sim/heightField.js';
 import { mulberry32 } from '../src/sim/rng.js';
 import { BOT_HIT_BUDGET_PER_S, BOT_HIT_CAPS, BOT_HIT_TOLERANCE, BOT_XP, MAX_CATCHUP, MAX_CHASERS, STEP_MS, createRoomSim } from '../server/sim/roomSim.mjs';
 import { BOT_SLOTS, SPAWN_CLEARANCE, createBotDirector } from '../server/sim/botDirector.mjs';
-import { BOT_HIT_WINDOW_MS, LAST_HIT_MS, PLAYER_HIT_R, createCombat } from '../server/sim/combat.mjs';
+import { BOT_HIT_WINDOW_MS, GHOSTS_PER_PLAYER, LAST_HIT_MS, PLAYER_HIT_R, createCombat } from '../server/sim/combat.mjs';
 
 let failures = 0;
 const check = (name, ok, info = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info !== '' ? ' ' + JSON.stringify(info) : ''}`); if (!ok) failures++; };
@@ -502,6 +502,84 @@ function bulletAt({ ring, from, v, team = 1, h = {}, now }) {
     const open = count(false), flared = count(true);
     check('botMissilesHome', open.length >= 1 && flared.length === 0 && open.every(e => e.dmg === RIVAL.mslDamage && e.victim === 1 && e.team === 1),
         { open: open.length, flared: flared.length, first: open[0] });
+}
+
+// --- Plan 07 Task 3: server bots see the missiles players fire at them (D-14) ------------------------------------------
+
+/** One hard bot (team 1) flying +X at y 150 and its shooter (team 0) far out of sight. */
+function ghostRoom(seed) {
+    const events = [];
+    const sim = createRoomSim({ world: hillyWorld(), rng: mulberry32(seed), onEvent: e => events.push(e) });
+    sim.setHumans([{ id: 1, team: 0, name: 'Shooter' }]);
+    sim.updateHuman(1, { p: [-1900, 200, 0], q: HEADING_X, s: 0.6 });
+    const bot = sim.addBot({ name: 'Target', team: 1, tierName: 'hard', p: [0, 150, 0], q: HEADING_X, rally: false });
+    return { sim, bot, events };
+}
+
+{   // botReactsToMissile: a player missile ghost inbound from behind makes a hard bot pop flares or break within 120 frames
+    // (seeds 1..5, at least once); without a ghost the same seeds pop no flares in that window
+    const runs = [1, 2, 3, 4, 5].map(seed => {
+        const out = {};
+        for (const ghost of [true, false]) {
+            const { sim, bot } = ghostRoom(seed);
+            const made = ghost ? sim.playerMissile(1, [-150, 150, 0], [1, 0, 0], bot.id, sim.clock) : null;
+            let flares = false, evade = false;
+            for (let i = 0; i < 120; i++) {
+                sim.step(1);
+                if (bot.ace.wpn.flareTimer > 0) flares = true;
+                if (bot.ace.ai.mode === 'evade') evade = true;
+            }
+            out[ghost ? 'ghost' : 'none'] = { made: ghost ? !!made : null, flares, evade, incoming: ghost ? !!made : null };
+        }
+        return { seed, ...out };
+    });
+    check('botReactsToMissile', runs.every(r => r.ghost.made) && runs.some(r => r.ghost.flares || r.ghost.evade) && runs.every(r => !r.none.flares), runs);
+}
+
+{   // ghostExpires: a ghost goes when its life ends, when it passes its target, or when the target's flares decoy it — and
+    // it never damages anything (the shooter's BOT_HIT does that)
+    const r = {};
+    {   // life: fired at a bot 2600 away, it runs out of missileLife frames on the way
+        const { sim, bot } = ghostRoom(11);
+        bot.ace.group.position.set(1000, 150, 0);
+        sim.playerMissile(1, [-1600, 150, 0], [1, 0, 0], bot.id, sim.clock);
+        let lastSeen = 0;
+        for (let i = 1; i <= missileLife + 5; i++) { sim.step(1); if (sim.combat.ghosts.length) lastSeen = i; }
+        r.life = lastSeen >= missileLife - 2 && lastSeen <= missileLife;
+    }
+    {   // passes: fired alongside the bot (50 to its side, same heading), it falls away in its drop phase and is gone
+        const { sim, bot } = ghostRoom(12);
+        sim.playerMissile(1, [0, 150, 50], [1, 0, 0], bot.id, sim.clock);
+        let gone = -1;
+        for (let i = 1; i <= 60 && gone < 0; i++) { sim.step(1); if (!sim.combat.ghosts.length) gone = i; }
+        r.passes = gone > 0 && gone < 40;
+    }
+    {   // decoy: the bot's flares are burning and the ghost is inside RIVAL.mslFlareRange → gone at once
+        const { sim, bot } = ghostRoom(13);
+        sim.playerMissile(1, [-100, 150, 0], [1, 0, 0], bot.id, sim.clock);
+        bot.ace.wpn.flareTimer = 100;
+        sim.step(1);
+        r.decoy = sim.combat.ghosts.length === 0;
+    }
+    {   // harmless: a ghost flown right into the bot hurts nobody
+        const { sim, bot, events } = ghostRoom(14);
+        const hp = bot.ace.hp;
+        sim.playerMissile(1, [-40, 150, 0], [1, 0, 0], bot.id, sim.clock);
+        for (let i = 0; i < 120; i++) sim.step(1);
+        r.harmless = bot.alive && bot.ace.hp === hp && events.length === 0 && sim.combat.ghosts.length === 0;
+    }
+    {   // refused: an unknown bot, a teammate's bot, a dead shooter; at most GHOSTS_PER_PLAYER live per player
+        const { sim, bot } = ghostRoom(15);
+        const mate = sim.addBot({ name: 'Mate', team: 0, tierName: 'easy', p: [0, 150, 400], q: HEADING_X, rally: false });
+        r.unknown = sim.playerMissile(1, [-100, 150, 0], [1, 0, 0], 'b99', sim.clock) === null;
+        r.teammate = sim.playerMissile(1, [-100, 150, 400], [1, 0, 0], mate.id, sim.clock) === null;
+        let made = 0;
+        for (let k = 0; k < GHOSTS_PER_PLAYER + 3; k++) if (sim.playerMissile(1, [-300 - k, 150, 0], [1, 0, 0], bot.id, sim.clock)) made++;
+        r.capped = made === GHOSTS_PER_PLAYER;
+        sim.updateHuman(1, { alive: false });
+        r.deadShooter = sim.playerMissile(1, [-100, 150, 0], [1, 0, 0], bot.id, sim.clock) === null;
+    }
+    check('ghostExpires', Object.values(r).every(Boolean), r);
 }
 
 process.exit(failures ? 1 : 0);
