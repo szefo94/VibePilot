@@ -13,6 +13,8 @@
  * Freaky mode follows the host's setting. If the host leaves, the next host starts the story again.
  */
 import { scene } from '../core/scene.js';
+import { bossVolume, playBeamHum, playFireBreath, playWaterJet } from '../audio.js';
+const _v2 = new THREE.Vector3();
 import { plane } from '../player/plane.js';
 import { state } from '../state.js';
 import { airUnits } from '../entities/registry.js';
@@ -130,6 +132,10 @@ function animateProxy(dt) {
     if (bs && proxy.beam) {
         _v.fromArray(bs.aim);
         for (const m of [proxy.beam.warn, proxy.beam.mesh]) { m.position.fromArray(bs.from).addScaledVector(_v, bs.len / 2); m.quaternion.setFromUnitVectors(_up, _v); m.scale.set(1, bs.len, 1); }
+        if (bs.firing && !proxy.beam.mesh.visible) { // starts firing: its sound, as the host hears it
+            const sec = 1.8, vol = bossVolume(_v2.fromArray(bs.from).distanceTo(plane.position));
+            if (bs.cone) playFireBreath(sec, vol); else if (proxy.kind === 'serpent') playWaterJet(sec, vol); else playBeamHum(sec, vol);
+        }
         proxy.beam.warn.visible = !bs.firing; proxy.beam.mesh.visible = bs.firing;
         if (bs.firing) proxy.beam.mesh.scale.x = proxy.beam.mesh.scale.z = bs.cone ? 0.75 + 0.35 * Math.abs(Math.sin(proxy.t * 23)) : 0.8 + 0.3 * Math.sin(proxy.t * 40);
     }
