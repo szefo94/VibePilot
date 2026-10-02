@@ -28,10 +28,6 @@ Small, checkable tasks that take the game from "it works" to "it feels finished"
   - Re-run `tests/boss-balance.mjs`. The bench player never dodges ordinary projectiles, so it overstates HP lost; use it for comparisons, not absolutes.
 ## P2: polish
 
-- [ ] **P2.1 Team deathmatch match end.**
-  - Add a score limit (default 25, a room option later) and an end-of-match screen with the winning team, the best pilots and K/D, then a fresh match after 15 s.
-  - The server owns the score.
-  - *Done when:* covered by `tests/mp-server.mjs` and `tests/mp-browser.mjs`.
 - [ ] **P2.2 Tab scoreboard.**
   - Hold Tab for a full-screen scoreboard (teams, players and bots, K/D, level, ping). On touch it opens from the roster chip.
   - *Done when:* a browser test opens it and checks the rows.
@@ -102,6 +98,7 @@ Small, checkable tasks that take the game from "it works" to "it feels finished"
   - kraken: squidling squelch
 
   Too loud, too quiet, or wrong in character?
+- **Team deathmatch match length (P2.1):** first to 25, with 15 s between matches. Is 25 right for 5 v 5 with bots (most kills are bots shooting bots), or should it be higher, or time-limited?
 - **Missiles from low over the sea (P1.8):** a salvo fired within about 30 m of the water falls into it before it ignites. Is that a fair skill rule (climb before firing), or should missiles keep clear of the surface?
 - **Portrait on phones (P1.4):** the game asks you to turn the phone sideways. Played upright anyway, the HUD still overlaps: the ammo panel over the pause and tilt buttons, the boss frame over the minimap and the Ace Hunt panel. All menus are usable upright.
   - Should portrait be a supported way to fly (a separate compact HUD), or is the rotate prompt enough?
@@ -120,6 +117,18 @@ Small, checkable tasks that take the game from "it works" to "it feels finished"
 ## Done
 
 *(Ticked items move here with their one-line result and commit.)*
+
+- [x] **P2.1 Team deathmatch match end.**
+  - Add a score limit (default 25, a room option later) and an end-of-match screen with the winning team, the best pilots and K/D, then a fresh match after 15 s.
+  - The server owns the score.
+  - *Done when:* covered by `tests/mp-server.mjs` and `tests/mp-browser.mjs`.
+  - **Result (on `multiplayer`, protocol 11):**
+    - First to 25 (`MATCH` in protocol.js).
+    - The server ends the match, ignores scoring for 15 s, then resets the score and kills/deaths and respawns everyone at their team start.
+    - `src/mp/match.js` shows the winner, the score, the top 5 pilots and a countdown.
+    - The roster shows "first to 25".
+  - **Tests:** 6 server tests (matchEnds, noScoreBetweenMatches, lateJoinerSeesMatchEnd, matchRestarts, freshMatchScores, matchLimitInWelcome) and a browser check (tdmMatchScreen).
+
 
 - [x] **P1.8 Missiles go for the target in the reticle.**
   - `fireMissile` homes on the *nearest* live target. Next to a base, or with destroyers around a sea boss, a salvo aimed at the boss flies into an escort instead: the P1.3 bench saw 0 damage from salvos at the kaiju, kraken, alien and serpent.
