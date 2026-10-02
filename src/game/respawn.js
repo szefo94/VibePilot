@@ -10,6 +10,7 @@ import { plane } from '../player/plane.js';
 import { createExplosion } from '../effects/effects.js';
 import { _gameOverPos } from '../player/camera.js';
 import { runHooks } from './hooks.js';
+import { safeHeading } from './safeSpawn.js';
 
 export function playerDown() {
     if (state._playerDown) return;
@@ -22,13 +23,15 @@ export function playerDown() {
     runHooks('playerDown');
 }
 
-/** Put the player back in the air at `position` facing `quaternion`, full HP (state.maxHP), with spawn protection. */
+/** Put the player back in the air at `position` facing `quaternion` (turned if a hill, sea stack or base is straight
+ *  ahead: game/safeSpawn.js), full HP (state.maxHP), with spawn protection. */
 export function respawnPlayer(position, quaternion) {
+    const speed = Math.max(minSpeed, 0.3);
     plane.position.copy(position);
-    plane.quaternion.copy(quaternion);
+    plane.quaternion.copy(safeHeading(position, quaternion, speed));
     plane.updateMatrixWorld(true);
     state.planeHP = state.maxHP; hpElement.textContent = state.planeHP;
-    state.speed = Math.max(minSpeed, 0.3);
+    state.speed = speed;
     state.pitchRate = state.rollRate = state.yawRate = 0;
     state._graceTimer = GRACE_PERIOD;
     plane.visible = true;

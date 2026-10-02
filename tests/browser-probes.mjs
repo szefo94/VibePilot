@@ -730,6 +730,27 @@ const probes = {
             return { out, pass: once(out.beam, 'beamHum') && once(out.breath, 'fireBreath') && once(out.jet, 'waterJet') && (out.nova?.skipped || out.nova?.nova === 2) && (!out.rebirth || out.rebirth.rebirth === 1) && out.screech?.screech === 1 };
         });
     }, { query: '?autostart&invulnerable' }),
+    // Safe spawns: 40 random spawn points with random headings — none crashes within 3 s of straight flight
+    safeSpawns: Object.assign(async page => {
+        await worldReady(page);
+        return page.evaluate(async () => {
+            const { respawnPlayer } = await import('./src/game/respawn.js'), { simulate } = await import('./src/game/simulation.js');
+            const { state } = await import('./src/state.js'), { MAP_BOUNDARY, groundLevel } = await import('./src/config.js');
+            let crashes = 0, turned = 0;
+            const { plane } = await import('./src/player/plane.js');
+            for (let i = 0; i < 40; i++) {
+                const pos = new THREE.Vector3((Math.random() - 0.5) * MAP_BOUNDARY * 1.6, groundLevel + 95 + Math.random() * 25, (Math.random() - 0.5) * MAP_BOUNDARY * 1.6);
+                const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * Math.PI * 2);
+                state.isGameOver = false; state._playerDown = false;
+                respawnPlayer(pos, q);
+                if (plane.quaternion.angleTo(q) > 0.01) turned++;
+                for (let f = 0; f < 180 && !state.isGameOver; f++) simulate(1);
+                if (state.isGameOver) crashes++;
+            }
+            state.isGameOver = false;
+            return { crashes, turned, pass: crashes === 0 };
+        });
+    }, { query: '?autostart' }),
     // The one objective panel shows the Freaky mode quest; the minimap's terrain layer is baked with its landmarks;
     // challenge tubes (solid) and free tubes (fly-through) look different
     async questPanelMapTubes(page) {
