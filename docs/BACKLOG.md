@@ -1,0 +1,135 @@
+# VibePilot polish backlog
+
+Small, checkable tasks that take the game from "it works" to "it feels finished". Work the list top to bottom, one item per run, following the rules below. Anything that needs a human eye or ear goes to **Review for Marcin** instead of being guessed.
+
+## Rules for every run
+
+1. **Pick:** take the first unchecked item in the highest open priority. Skip items marked *(human)*.
+2. **Branch:**
+   - Single-player and shared code: commit on `master` (worktree `C:\Programowanie\VibePilot-master`), then merge `master` into `multiplayer` (main folder `C:\Programowanie\VibePilot`).
+   - Multiplayer-only code (`src/mp`, `src/net`, `server/`): commit on `multiplayer`.
+3. **Verify before committing.** The relevant suites must pass:
+   - always: `npx eslint src server tests` (`server` exists on `multiplayer` only)
+   - single-player: `tests/browser-probes.mjs`
+   - multiplayer: `npm run test:mp` and `tests/mp-browser.mjs`
+
+   The browser suites need `BROWSER_PATH` pointing to Chrome. With Node 18 the repo's Playwright refuses to start, so run them through a Node-18-compatible `playwright-core` copy or upgrade Node (see H1).
+4. **Measure, don't guess.** For anything tuned (performance, balance, layout), record the before and after numbers or screenshots in the item's notes.
+5. **Commit locally. Never push.** Marcin reviews the local build and pushes himself. Pushing `master` updates the live game on GitHub Pages.
+6. **Untouched files:** leave `VibePilot.7z` and `backup/` alone.
+7. **Close out:** tick the item, add a one-line result under it, and append new findings to **Found along the way**.
+8. **Stuck:** if an item is bigger than one run, split it into sub-items here and do the first.
+
+## P1: correctness and feel
+
+- [ ] **P1.1 Performance budget.**
+  - Profile with `npm run bench` (`tests/perf-bench.mjs`) and `?perf`, at 1440×900 and at a phone size (390×844, device scale 3).
+  - In the headless browser, collisions measure about 30 ms a frame. Find out what in `src/combat/collision.js` costs that (part boxes, tube checks, unit loops) and cut it without changing behaviour.
+  - *Done when:* the collision and render times are recorded before and after, and the collision time is at least halved, or the notes explain why it can't be.
+- [ ] **P1.2 Boss time-to-kill.**
+  - Write a probe that, for each of the ten bosses, fights it with guns plus missiles from a fixed stand-off, as an average player of level 1 and of level 5, and records the seconds to kill and the HP lost.
+  - Tune `hp` and attack damage in `BOSS_TYPES` / `RAYS` toward 60–120 s to kill and 30–70 % HP lost on Normal.
+  - *Done when:* the table of results is in the notes, and every boss is inside the band or its outlier is explained.
+- [ ] **P1.3 Ordnance balance on bosses.**
+  - With P1.2's probe, measure what one bomb, one napalm drop and one missile salvo take off each boss.
+  - Napalm should be worth carrying but not trivialise a boss (one drop ≤ 15 % of boss HP at the same level).
+  - *Done when:* the numbers are recorded and `BOSS_BURN` / bomb damage are tuned if needed.
+- [ ] **P1.4 Phone layout sweep.**
+  - Screenshot every state at 390×844 (portrait) and 844×390 (landscape) with `body.touch`:
+    - start menu with the map chooser
+    - pause menu
+    - game over and debrief
+    - settings
+    - flying HUD with the objective panel, a quest, the boss HP frame and a boss alert
+    - radio comms
+    - the parasite warning
+    - the multiplayer room picker and roster
+  - Fix overlaps, cut-off text and unreachable buttons.
+  - *Done when:* the screenshots before and after are listed in the notes and no state has overlaps.
+- [ ] **P1.5 Reliable tests.**
+  - `tests/mp-browser.mjs` sometimes times out in `page.waitForURL` while the second player joins.
+  - Find the cause (slow reload under load?), make the wait robust, and run every suite 5 times.
+  - *Done when:* browser-probes, mp-server and mp-browser each pass 5 runs out of 5.
+- [ ] **P1.6 Sounds for the new boss attacks.**
+  - Use the existing Web Audio synthesis in `src/audio.js` to add:
+    - fire breath: a roaring hiss while it fires
+    - nova: a rising whoosh at release
+    - phoenix rebirth: a flare of rising tones
+    - wyrmling: a screech when one latches on
+    - serpent water jet: a hiss
+  - Respect mute and volume.
+  - *Done when:* each sound plays once per event (checked by a probe counting calls), and the sounds are listed for review in **Review for Marcin**.
+- [ ] **P1.7 Multiplayer safe spawns.**
+  - A spawn or respawn can face a sea stack or a hill on some maps (`MULTIPLAYER.md`).
+  - The client knows the terrain: on spawn, if the next 3 s of straight flight hits terrain or an obstacle, turn the heading to the clearest direction.
+  - *Done when:* a probe over 20 seeds and every spawn slot shows no spawn with a collision ahead within 3 s.
+
+## P2: polish
+
+- [ ] **P2.1 Team deathmatch match end.**
+  - Add a score limit (default 25, a room option later) and an end-of-match screen with the winning team, the best pilots and K/D, then a fresh match after 15 s.
+  - The server owns the score.
+  - *Done when:* covered by `tests/mp-server.mjs` and `tests/mp-browser.mjs`.
+- [ ] **P2.2 Tab scoreboard.**
+  - Hold Tab for a full-screen scoreboard (teams, players and bots, K/D, level, ping). On touch it opens from the roster chip.
+  - *Done when:* a browser test opens it and checks the rows.
+- [ ] **P2.3 Boss model detail pass.**
+  - The dragon's and hydra's heads are two boxes, and the serpent's jaw is a plain cone.
+  - Give them tapered snouts, brow ridges and nostrils, in the same flat-shaded style, under the boss triangle budget (match the existing bosses' counts).
+  - *Done when:* close-up renders before and after are listed for review.
+- [ ] **P2.4 Reduced motion.**
+  - With the reduced-motion setting on, tubes stop drifting and hearts stop swirling (they still bob).
+  - Also check the speed FOV, the vignettes and the boss alerts.
+  - *Done when:* a probe toggles the setting and checks the motion.
+- [ ] **P2.5 Loading and first run.**
+  - Measure the time to first frame and to playable.
+  - Defer what isn't needed for the start menu.
+  - Add a one-time "first flight" controls hint (keyboard, mouse or touch, whichever is in use) that can be dismissed.
+  - *Done when:* the timings are recorded before and after, and the hint shows once.
+- [ ] **P2.6 Sharing basics.**
+  - Page title, description, Open Graph / Twitter preview image (a rendered screenshot), favicon check.
+  - `package.json` still says Three.js r128: it is r164.
+  - *Done when:* the meta tags are present and a preview image is committed.
+- [ ] **P2.7 Settings audit.**
+  - Every setting applies immediately, persists, and has a sensible default, and the settings dialog fits on a phone.
+  - *Done when:* the existing settings probe is extended to every setting.
+
+## P3: code health and docs
+
+- [ ] **P3.1 Split the big files** where it helps reading:
+  - `src/combat/collision.js` (player vs world, tubes, units)
+  - `src/entities/bosses.js` (attacks into `bossAttacks.js`)
+  - `tests/browser-probes.mjs` (probes grouped by area)
+
+  Behaviour unchanged.
+  - *Done when:* all suites pass and line counts are recorded before and after.
+- [ ] **P3.2 Docs sync.**
+  - README sections (controls, Freaky mode, menus, minimap), `MULTIPLAYER.md` and `docs/multiplayer/*` match the code.
+  - The in-game controls list matches `input.js`.
+  - *Done when:* every mismatch found is fixed and listed.
+- [ ] **P3.3 Dead code and leftovers.**
+  - Remove unused exports, functions and CSS rules (check with grep and lint).
+  - Remove the old r128 references.
+  - *Done when:* the list of removals is in the notes and all suites pass.
+- [ ] **P3.4 Test coverage gaps.**
+  - Probes for: moving tubes (enter, exit, abort while moving), heart pickup while swirling, the map chooser (prev, next, typed seed), the multiplayer "Rooms" button, the server dashboard lines (unit test of `createDashboard`).
+  - *Done when:* the new probes pass 5 out of 5.
+
+## Human-only items (H)
+
+- [ ] **H1** *(human)* Upgrade Node to 20+ so `npm run test:browser` works without a workaround.
+- [ ] **H2** *(human)* Play each boss once and note any that feel unfair or dull. Feeds P1.2.
+- [ ] **H3** *(human)* Try tilt steering and the touch wheels on a real phone (`MULTIPLAYER.md`).
+- [ ] **H4** *(human)* Listen to the new sounds from P1.6.
+
+## Review for Marcin
+
+*(Runs add things here that need a human eye, ear or decision: screenshots to look at, sounds to hear, balance choices.)*
+
+## Found along the way
+
+*(Runs add bugs and ideas they notice but don't fix in the same run; a later run promotes them into P1–P3.)*
+
+## Done
+
+*(Ticked items move here with their one-line result and commit.)*
