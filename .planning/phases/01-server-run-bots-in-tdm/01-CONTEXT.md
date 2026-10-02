@@ -34,6 +34,12 @@ Not in this phase: Pi deployment and capacity numbers (Phase 2), match lifecycle
 - **D-11:** Bots keep levelling up from kills during a match (existing `rewardAce` growth: HP, skill, ammo); the in-match level cap arrives in Phase 3 (MATCH-06) and applies to bots the same way as players.
 - **D-12:** Bot respawn delay equals the players' (3 s, `LIMITS.respawnMs`) instead of today's 8 s `BOT_RESPAWN_MS`.
 
+### Follow-up decisions (after phase research, 2026-10-02)
+- **D-13:** Only TDM bots move to the server in Phase 1. PvP and Co-op Ace Hunt aces stay host-run until Phase 4; only the TDM host bot path is deleted.
+- **D-14:** Server bots keep single-player missile awareness: players report missiles they fire at a bot, the server keeps a coarse copy, and bots pop flares / break against it as aces do in single-player.
+- **D-15:** Players see the real server bullets: the server sends each bot burst so the tracers on screen are the bullets the server checks.
+- **D-16:** A bot that is shot down keeps its level when it respawns (grows over the whole match; the Phase 3 cap limits it). This changes today's reset-to-level-1.
+
 ### Claude's Discretion
 - Empty-room handling beyond BOT-07 (pause when no humans; whether/when to reset the match later).
 - The maximum number of bots chasing one human (BOT-06) — pick a sensible value (e.g. 2) and make it a constant.
