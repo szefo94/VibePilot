@@ -33,8 +33,14 @@ export function bakePartBoxes(unit) {
             out.push({ half, world, inv: world.clone().invert() });
         }
     });
+    // Broad phase: one sphere around every box's corners (the unit never moves), tested before any box
+    const all = new THREE.Box3(), corner = new THREE.Vector3();
+    for (const { half, world } of out) for (let i = 0; i < 8; i++) all.expandByPoint(corner.set(i & 1 ? half.x : -half.x, i & 2 ? half.y : -half.y, i & 4 ? half.z : -half.z).applyMatrix4(world));
+    out.sphere = all.isEmpty() ? null : all.getBoundingSphere(new THREE.Sphere());
     return out;
 }
+/** Can anything within `r` of `pos` touch the baked boxes? (cheap; false means certainly not) */
+export const nearPartBoxes = (boxes, pos, r) => !boxes.sphere || boxes.sphere.center.distanceToSquared(pos) < (boxes.sphere.radius + r) ** 2;
 
 /** Does a world AABB (a plane part) touch an oriented box? The AABB is taken as its bounding sphere. */
 export function boxHitsPart(aabb, part) {

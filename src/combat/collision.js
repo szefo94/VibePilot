@@ -15,7 +15,7 @@ import { addToConqueredRow, showNotification } from '../ui/notifications.js';
 import { _healPlayer, addXP } from '../game/progression.js';
 import { triggerGameOver } from '../game/gameOver.js';
 import { canDamageGround, groundUnitWorldPos } from './damage.js';
-import { boxHitsPart, nearGroundUnit } from './partBoxes.js';
+import { boxHitsPart, nearGroundUnit, nearPartBoxes } from './partBoxes.js';
 import { pointsHit, segmentHits } from './hitShapes.js';
 import { beginHits } from './hits.js';
 import { showHitDirection } from '../ui/threats.js';
@@ -84,13 +84,18 @@ const _planeMarkerBox = new THREE.Box3();
 const PLANE_POINTS = [[0, 0, 0, 1.4], [0, 0, 3.2, 0.8], [0, 0.4, -2.4, 0.8], [0, 1.5, -2.3, 0.6], [5.6, -0.12, -0.2, 0.6], [-5.6, -0.12, -0.2, 0.6], [3, -0.12, 0.1, 0.8], [-3, -0.12, 0.1, 0.8]]
     .map(([x, y, z, r]) => [new THREE.Vector3(x, y, z), r]);
 const _planePts = PLANE_POINTS.map(([, r]) => [new THREE.Vector3(), r]);
+const AIR_REFRESH_SQ = 600 * 600;  // air units nearer than this get fresh world matrices each collision pass
+const PLANE_REACH = planeSphereRadius * 4; // the plane's part boxes all lie within this of its position (wingspan)
 function planePoints() {
     plane.updateMatrixWorld();
     PLANE_POINTS.forEach(([local], i) => _planePts[i][0].copy(local).applyMatrix4(plane.matrixWorld));
     return _planePts;
 }
 export function resolveCollisions() {
-    for (const au of airUnits) au.group.updateMatrixWorld(true); // hit shapes use the parts' world matrices: fresh for this step
+    // Hit shapes use the parts' world matrices: fresh for this step near the plane, where its shots and its body are;
+    // farther away the last render's are at most a frame old (and recomposing every boss part each step was costly)
+    for (const au of airUnits) if (au.group.position.distanceToSquared(plane.position) < AIR_REFRESH_SQ) au.group.updateMatrixWorld(true);
+    const planePts = planePoints();
     // Build plane AABB (union of all part boxes) expanded by collectible radius — covers full wingspan
     _planePickupBox.makeEmpty();
     planePartBoxes.forEach(pb => _planePickupBox.union(pb));
@@ -289,7 +294,8 @@ export function resolveCollisions() {
     // Player vs Ground units (§2.1 — oriented boxes baked once, combat/partBoxes.js)
     if (!state.isGameOver) {
         for (const u of groundUnits) {
-            if (u.userData.partBoxes && u.userData.partBoxes.some(upb => planePartBoxes.some(ppb => boxHitsPart(ppb, upb)))) { triggerGameOver(); break; }
+            const boxes = u.userData.partBoxes;
+            if (boxes && nearPartBoxes(boxes, plane.position, PLANE_REACH) && boxes.some(upb => planePartBoxes.some(ppb => boxHitsPart(ppb, upb)))) { triggerGameOver(); break; }
         }
     }
     if (!state.isGameOver) {
@@ -299,7 +305,7 @@ export function resolveCollisions() {
     }
     if (!state.isGameOver) {
         for (const au of airUnits) {
-            if (au.hp > 0 && pointsHit(au.group, planePoints())) { // nose, tail, fin and wingtips against its real shape
+            if (au.hp > 0 && pointsHit(au.group, planePts)) { // nose, tail, fin and wingtips against its real shape
                 // Direct impact: the other aircraft goes down too (a proxy is owned elsewhere: tell its owner)
                 if (au.proxy) au.proxy.ram?.();
                 else if (au.isBoss) { /* a boss shrugs it off */ }

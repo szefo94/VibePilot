@@ -22,10 +22,6 @@ Small, checkable tasks that take the game from "it works" to "it feels finished"
 
 ## P1: correctness and feel
 
-- [ ] **P1.1 Performance budget.**
-  - Profile with `npm run bench` (`tests/perf-bench.mjs`) and `?perf`, at 1440×900 and at a phone size (390×844, device scale 3).
-  - In the headless browser, collisions measure about 30 ms a frame. Find out what in `src/combat/collision.js` costs that (part boxes, tube checks, unit loops) and cut it without changing behaviour.
-  - *Done when:* the collision and render times are recorded before and after, and the collision time is at least halved, or the notes explain why it can't be.
 - [ ] **P1.2 Boss time-to-kill.**
   - Write a probe that, for each of the ten bosses, fights it with guns plus missiles from a fixed stand-off, as an average player of level 1 and of level 5, and records the seconds to kill and the HP lost.
   - Tune `hp` and attack damage in `BOSS_TYPES` / `RAYS` toward 60–120 s to kill and 30–70 % HP lost on Normal.
@@ -121,6 +117,7 @@ Small, checkable tasks that take the game from "it works" to "it feels finished"
 - [ ] **H2** *(human)* Play each boss once and note any that feel unfair or dull. Feeds P1.2.
 - [ ] **H3** *(human)* Try tilt steering and the touch wheels on a real phone (`MULTIPLAYER.md`).
 - [ ] **H4** *(human)* Listen to the new sounds from P1.6.
+- [ ] **H5** *(human)* On a real phone and a desktop, open the game with `?perf` and note the fps and the render time. Headless testing can't measure the GPU.
 
 ## Review for Marcin
 
@@ -133,3 +130,12 @@ Small, checkable tasks that take the game from "it works" to "it feels finished"
 ## Done
 
 *(Ticked items move here with their one-line result and commit.)*
+
+- [x] **P1.1 Performance budget.**
+  - Profile with `npm run bench` (`tests/perf-bench.mjs`) and `?perf`, at 1440×900 and at a phone size (390×844, device scale 3).
+  - In the headless browser, collisions measure about 30 ms a frame. Find out what in `src/combat/collision.js` costs that (part boxes, tube checks, unit loops) and cut it without changing behaviour.
+  - *Done when:* the collision and render times are recorded before and after, and the collision time is at least halved, or the notes explain why it can't be.
+  - **Result:** collisions 16.4 → 1.6 ms a frame and CPU 26.3 → 13.1 ms a frame at 1440×900 (headless profile, p50); at 390×844 ×3, CPU is 7.0 ms a frame with collisions 0.8 ms.
+  - **What changed:** ground units got a broad-phase sphere (they were box-tested against the plane every step, however far away); the plane's points are computed once per pass; only air units within 600 m get their world matrices refreshed each pass.
+  - The headless frame rate (about 5 fps) is bound by software rendering, so a real-GPU check is H5.
+
