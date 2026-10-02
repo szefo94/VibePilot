@@ -67,7 +67,8 @@ try {
     check('tdmGuestSeesBots', b.bots.bots.length >= 8 && b.bots.bots.every(x => x.proxy === (x.team !== b.team)), b.bots.bots);
 
     // Bravo shoots down a Red bot: Blue scores, Bravo gets the kill and the XP
-    const shot = await B.evaluate(async () => {
+    // (a bot can be between lives at that moment: wait for a live one, and shoot another if the first kill didn't count)
+    const shootBot = () => B.evaluate(async () => {
         const { airUnits } = await import('./src/entities/registry.js');
         const { beginHits } = await import('./src/combat/hits.js');
         const { state } = await import('./src/state.js');
@@ -76,6 +77,9 @@ try {
         if (u) { const hits = beginHits('missile'); hits.damage(u, 999); hits.finish(); }
         return { id: u?.id, xp0 };
     });
+    await until(B, async () => (await import('./src/entities/registry.js')).airUnits.some(x => x.id?.startsWith('bot-') && x.hp > 0), undefined, 30000);
+    const shot = await shootBot();
+    if (!await until(B, async () => (await import('./src/net/net.js')).net.score[1] >= 1, undefined, 15000)) await shootBot();
     await until(B, async () => (await import('./src/net/net.js')).net.score[1] >= 1, undefined, 15000);
     const after = await stats(B);
     const gained = await B.evaluate(async x => { const { state } = await import('./src/state.js'); return state.xp + state.level * 1000 - x; }, shot.xp0);
