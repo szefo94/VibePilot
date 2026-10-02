@@ -150,4 +150,38 @@ const rulesMod = await tryImport('../src/sim/combatRules.js');
     }
 }
 
+// --- The ace missile: homes on a moving target; flares in its terminal phase decoy it ---
+const missileMod = await tryImport('../src/sim/aceMissile.js');
+{
+    if (missileMod._error) check('missileHomes', false, missileMod._error);
+    else {
+        const { Object3D, Vector3 } = await import('../three.module.min.js');
+        const { RIVAL } = await import('../src/config.js');
+        const fly = (flares) => {
+            const owner = { group: new Object3D() };
+            owner.group.position.set(0, 50, 0);
+            owner.group.updateMatrixWorld(true);
+            const target = { id: 'tgt', local: false, position: new Vector3(60, 60, 500), alive: true, flares };
+            const world = { targetById: (id) => (id === target.id ? target : null), gameOver: false, enemyDamage: () => 1 };
+            const m = missileMod.createAceMissile(owner, 1, target.id, new Vector3());
+            const out = { result: null, step: -1, decoyed: false, minDist: Infinity };
+            for (let i = 0; i < 300; i++) {
+                target.position.x += 0.6; // a straight line across the missile's path
+                const r = missileMod.stepAceMissile(m, 1, world);
+                out.minDist = Math.min(out.minDist, m.position.distanceTo(target.position));
+                if (r) { out.result = r; out.step = i; break; }
+            }
+            out.decoyed = m.decoyed;
+            out.finite = [m.position.x, m.position.y, m.position.z, m.dir.x, m.dir.y, m.dir.z].every(Number.isFinite);
+            return out;
+        };
+        const homing = fly(false), spoofed = fly(true);
+        check('missileHomes',
+            homing.result === 'hit' && !homing.decoyed && homing.finite
+            && spoofed.decoyed && spoofed.result !== 'hit' && spoofed.finite
+            && missileMod.missileDamage({ enemyDamage: () => 1 }) === RIVAL.mslDamage,
+            { homing, spoofed });
+    }
+}
+
 process.exit(failures ? 1 : 0);

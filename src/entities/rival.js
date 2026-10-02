@@ -45,6 +45,7 @@ import { kitMaterial } from '../core/meshkit.js';
 import { markShared } from '../core/utils.js';
 import { MISSILE_CLOSE, THREAT, reportThreat } from '../ui/threatTone.js';
 import { runHooks } from '../game/hooks.js';
+import { createAceMissile, missileDamage, stepAceMissile } from '../sim/aceMissile.js';
 
 // --- Targets: who the aces hunt ----------------------------------------------------------------------------
 // By default only the local player. Multiplayer's host adds the other players (setRivalTargets): an ace hunts the
@@ -513,44 +514,30 @@ function updateMissileLock(au, dist, offBore, dt) {
 function launchMissile(au, side) {
     const m = missileModel(0xff2233, 'y'); // Y-aligned, oriented with setFromUnitVectors(_up3, dir)
     const anim = m.userData.animate;
-    au.group.localToWorld(m.position.set(side * 5.9, -0.3, 0.5));
-    const dir = new THREE.Vector3(0, 0, 1).applyQuaternion(au.group.quaternion);
-    m.userData = { dir, speed: RIVAL.mslLaunchSpeed, life: RIVAL.mslLife, decoyed: false, targetId: T.id, owner: au, animate: anim };
-    m.quaternion.setFromUnitVectors(_up3, dir);
+    m.userData = Object.assign(createAceMissile(au, side, T.id, m.position), { animate: anim }); // src/sim/aceMissile.js
+    m.quaternion.setFromUnitVectors(_up3, m.userData.dir);
     scene.add(m); rivalMissiles.push(m);
 }
 
-function turnToward(dir, desired, maxAngle) {
-    const ang = dir.angleTo(desired);
-    if (ang <= maxAngle) { dir.copy(desired); return; }
-    dir.lerp(desired, maxAngle / ang);
-    if (dir.lengthSq() < 1e-8) dir.copy(desired);
-    dir.normalize();
-}
+// The single-player world the shared missile flies in (src/sim/aceMissile.js)
+const spWorld = {
+    targetById: (id, au) => targetById(id, au),
+    get gameOver() { return state.isGameOver; },
+    enemyDamage: () => difficulty().enemyDamage,
+};
 
 function updateRivalMissiles(dt) {
-    const fuseSq = RIVAL.mslFuse ** 2, flareSq = RIVAL.mslFlareRange ** 2;
     for (let i = rivalMissiles.length - 1; i >= 0; i--) {
         const m = rivalMissiles[i], d = m.userData;
-        d.life -= dt;
-        d.animate?.(d.life * 0.05); // engine flicker
-        d.speed = Math.min(RIVAL.mslMaxSpeed, d.speed + RIVAL.mslAccel * dt);
-        const t = targetById(d.targetId, d.owner);
-        // Its target's flares only spoof it in the terminal phase → timing matters, not spamming
-        if (!d.decoyed && (!t || !t.alive || (t.local && state.isGameOver) || (t.flares && m.position.distanceToSquared(t.position) < flareSq))) d.decoyed = true;
-        // Turn rate is capped: a hard break perpendicular to the missile makes it overshoot
-        if (!d.decoyed) turnToward(d.dir, _tmp.subVectors(t.position, m.position).normalize(), RIVAL.mslTurnRate * dt);
-        m.position.addScaledVector(d.dir, d.speed * dt);
+        d.animate?.((d.life - dt) * 0.05); // engine flicker (the life left after this step)
+        const res = stepAceMissile(d, dt, spWorld);
         m.quaternion.setFromUnitVectors(_up3, d.dir);
-        let hit = false;
-        if (!d.decoyed && m.position.distanceToSquared(t.position) < fuseSq) {
-            const damage = Math.max(1, Math.round(RIVAL.mslDamage * difficulty().enemyDamage));
+        const hit = res === 'hit';
+        if (hit) {
+            const t = targetById(d.targetId, d.owner), damage = missileDamage(spWorld);
             if (t.local) damagePlayer(damage, m.position); else remoteHit?.(t.id, damage, 'missile', d.owner);
-            hit = true;
         }
-        const out = d.life <= 0 || m.position.y < groundLevel || m.position.y > ceilingLevel
-            || Math.abs(m.position.x) > MAP_BOUNDARY || Math.abs(m.position.z) > MAP_BOUNDARY;
-        if (hit || out) { createExplosion(m.position, hit ? 0.6 : 0.3); scene.remove(m); rivalMissiles.splice(i, 1); }
+        if (res) { createExplosion(m.position, hit ? 0.6 : 0.3); scene.remove(m); rivalMissiles.splice(i, 1); }
     }
 }
 
