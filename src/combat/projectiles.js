@@ -12,6 +12,7 @@ import { nearGroundUnit } from './partBoxes.js';
 import { shapeHits } from './hitShapes.js';
 import { igniteAirUnit } from '../effects/fire.js';
 const _bossAt = new THREE.Vector3();
+const BOMB_ON_BOSS = 2; // a bomb that bursts on a boss's body hits it twice as hard: the reward for flying over it
 /** A live boss whose body (its hit shape) is within `r` of `p` — bombs and napalm strike bosses, not just the ground. */
 const bossAt = (p, r) => airUnits.find(au => au.type === 'boss' && au.hp > 0 && !au.friendly && shapeHits(au.group, p, r)) ?? null;
 import { beginHits } from './hits.js';
@@ -62,7 +63,7 @@ export function updateProjectiles(dt) {
             const R = b.userData.aoERadius, hits = beginHits('bomb'), rSq = R * R;
             for (const gu of groundUnits) if (groundUnitWorldPos(gu).distanceToSquared(b.position) < rSq) hits.damage(gu, b.userData.damage);
             // Air units by their centre; a boss (or, in multiplayer, the host's boss as the others see it) by its body, so a blast at its feet or on its back reaches it
-            for (const au of airUnits) if (au === onBoss || (au.type === 'boss' ? au.hp > 0 && shapeHits(au.group, b.position, R) : au.group.position.distanceToSquared(b.position) < rSq)) hits.damage(au, b.userData.damage);
+            for (const au of airUnits) if (au === onBoss || (au.type === 'boss' ? au.hp > 0 && shapeHits(au.group, b.position, R) : au.group.position.distanceToSquared(b.position) < rSq)) hits.damage(au, b.userData.damage * (au === onBoss ? BOMB_ON_BOSS : 1));
             for (const en of enemies) if (en.parts.some(p => p.position.distanceToSquared(b.position) < rSq)) hits.damage(en, b.userData.damage);
             hits.finish();
             _damageFenceNear(b.position, b.userData.aoERadius); // F5

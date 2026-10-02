@@ -10,6 +10,8 @@
 // bursts with AIM.jitter of aim error per round while it has the boss in its sights (AIM.on s of every AIM.on + AIM.off)
 // and launches missiles then whenever they are loaded. It takes every real
 // boss attack (nothing else shoots: aces, waves and ground fire are held); HP lost is summed (the plane is refilled so it never goes down) and shown as a share of its max HP.
+// --ordnance instead measures, per boss and level, what one bomb, one napalm drop and one missile salvo take off it
+// (dropped from straight above / fired from 200 m, the boss holding its fire), as a share of its HP.
 // Set BROWSER_PATH to a Chromium-based browser (see browser-probes.mjs). Difficulty: Normal (the default).
 import { chromium } from 'playwright-core';
 import { startServer } from '../scripts/serve.mjs';
@@ -29,6 +31,7 @@ await page.goto(`http://127.0.0.1:${web.address().port}/index.html?autostart&see
 await page.waitForFunction(async () => (await import('./src/entities/registry.js')).groundUnits.length > 20, null, { timeout: 120000 });
 await page.waitForTimeout(1000);
 
+const ORDNANCE = process.argv.includes('--ordnance');
 const kinds = ONLY ? ONLY.split(',') : await page.evaluate(async () => Object.keys((await import('./src/entities/bosses.js')).BOSS_TYPES));
 await page.evaluate(async () => { // the level-1 baseline every level starts from; only the boss fights (no aces, waves or ground fire)
     const { state } = await import('./src/state.js');
@@ -37,6 +40,46 @@ await page.evaluate(async () => { // the level-1 baseline every level starts fro
     window.__base = Object.fromEntries(keys.map(k => [k, state[k]]));
 });
 const rows = [];
+if (ORDNANCE) {
+    console.log('boss      level  boss HP   bomb   napalm drop   missile salvo   (share of the boss HP)');
+    for (const level of LEVELS) {
+        await page.evaluate(async level => {
+            const { addXP } = await import('./src/game/progression.js'), { state } = await import('./src/state.js');
+            Object.assign(state, window.__base);
+            while (state.level < level) addXP(state.xpToNextLevel - state.xp);
+            window.__progress = { level: state.level, playerDamageMultiplier: state.playerDamageMultiplier };
+        }, level);
+        for (const kind of kinds) {
+            const r = await page.evaluate(async kind => {
+                const B = await import('./src/entities/bosses.js'), W = await import('./src/combat/weapons.js');
+                const { simulate } = await import('./src/game/simulation.js'), { plane } = await import('./src/player/plane.js');
+                const { state } = await import('./src/state.js'), { airUnits } = await import('./src/entities/registry.js');
+                const { ceilingLevel } = await import('./src/config.js');
+                Object.assign(state, window.__progress); state.isGameOver = false; state._playerDown = false;
+                plane.position.set(0, 100, 0);
+                const au = B.spawnBoss(kind);
+                if (!au) return { kind, note: 'no spot on this map' };
+                for (let f = 0; f < 260; f++) { plane.position.set(au.group.position.x + 900, 140, au.group.position.z); simulate(1); }
+                au.boss.attackIn = 1e9; au.boss.def = { ...au.boss.def, speed: 0 }; // holds still and holds its fire
+                const g = au.group.position;
+                const above = () => { plane.position.set(g.x, Math.min(ceilingLevel - 6, g.y + 45), g.z); plane.quaternion.identity(); state.speed = 0.05; plane.updateMatrixWorld(true); };
+                const measure = (fire, frames) => { const hp = au.hp; fire(); for (let f = 0; f < frames; f++) { above(); simulate(1); state.isGameOver = false; } return hp - au.hp; };
+                above();
+                const bomb = measure(() => W.dropBomb(), 150);
+                const napalm = measure(() => W.dropNapalm(), 480);
+                const salvo = measure(() => { plane.position.set(g.x + 200, g.y + 20, g.z); plane.lookAt(g); plane.updateMatrixWorld(true); W.fireMissile(); }, 200);
+                const maxHp = au.maxHp;
+                const { beginHits } = await import('./src/combat/hits.js');
+                for (let k = 0; k < 2 && airUnits.includes(au); k++) { const h = beginHits('missile'); h.damage(au, au.hp + 1); h.finish(); state.isGameOver = false; simulate(1); }
+                for (let f = 0; f < 60; f++) { state.isGameOver = false; simulate(1); } // a crash must not stop the boss being cleared
+                return { kind, level: window.__progress.level, maxHp, bomb, napalm, salvo };
+            }, kind);
+            const pct = v => `${v} (${(v / r.maxHp * 100).toFixed(1)}%)`;
+            console.log(r.note ? `${kind.padEnd(9)} ${String(level).padStart(5)}  ${r.note}` : `${kind.padEnd(9)} ${String(r.level).padStart(5)}  ${String(r.maxHp).padStart(7)}   ${pct(r.bomb).padEnd(13)}  ${pct(r.napalm).padEnd(14)}  ${pct(r.salvo)}`);
+        }
+    }
+    await browser.close(); web.close(); process.exit(0);
+}
 for (const level of LEVELS) {
     await page.evaluate(async level => { // level up the real way
         const { addXP } = await import('./src/game/progression.js'); const { state } = await import('./src/state.js');
