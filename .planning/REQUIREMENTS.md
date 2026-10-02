@@ -9,9 +9,9 @@ Requirements for this milestone. Each maps to exactly one roadmap phase.
 
 ### Shared Sim Core
 
-- [ ] **SIM-01**: The ace brain, ace missile, combat rules, terrain height field and per-room random generator live in `src/sim/` with no DOM, WebGL, audio, settings or shared-registry imports; an ESLint rule fails on any browser-only import there
-- [ ] **SIM-02**: A Node test imports `src/sim/` without DOM shims and steps an ace through a dogfight
-- [ ] **SIM-03**: Single-player Ace Hunt plays the same after the extraction (same-seed regression check passes; all existing suites pass)
+- [x] **SIM-01**: The ace brain, ace missile, combat rules, terrain height field and per-room random generator live in `src/sim/` with no DOM, WebGL, audio, settings or shared-registry imports; an ESLint rule fails on any browser-only import there
+- [x] **SIM-02**: A Node test imports `src/sim/` without DOM shims and steps an ace through a dogfight
+- [x] **SIM-03**: Single-player Ace Hunt plays the same after the extraction (same-seed regression check passes; all existing suites pass)
 
 ### Server Bots
 
@@ -140,9 +140,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| SIM-01 | Phase 1 | Pending |
-| SIM-02 | Phase 1 | Pending |
-| SIM-03 | Phase 1 | Pending |
+| SIM-01 | Phase 1 | Complete |
+| SIM-02 | Phase 1 | Complete |
+| SIM-03 | Phase 1 | Complete |
 | BOT-01 | Phase 1 | Pending |
 | BOT-02 | Phase 1 | Pending |
 | BOT-03 | Phase 1 | Pending |

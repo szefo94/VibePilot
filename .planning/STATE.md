@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 1
 current_phase_name: Server-Run Bots in TDM
 status: executing
-stopped_at: Completed 01-02-PLAN.md
-last_updated: "2026-10-02T17:02:56.056Z"
+stopped_at: Completed 01-03-PLAN.md
+last_updated: "2026-10-02T19:07:34.206Z"
 last_activity: 2026-10-02
 last_activity_desc: Phase 1 execution started
-state_head: 754269c81ffb7fa00f7de4fb11e0d7b8532f5c54
+state_head: ae74fe469f3d48238337d180bc7fcf1196960063
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 9
-  completed_plans: 2
+  completed_plans: 3
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-10-02)
 ## Current Position
 
 Phase: 1 (Server-Run Bots in TDM) — EXECUTING
-Plan: 3 of 9
+Plan: 4 of 9
 Status: Ready to execute
 Last activity: 2026-10-02 — Phase 1 execution started
 
@@ -58,6 +58,7 @@ Progress: [░░░░░░░░░░] 0%
 |------|----------|-------|-------|
 | Phase 1 P01 | 18min | 3 tasks | 5 files |
 | Phase 1 P02 | 9min | 2 tasks | 9 files |
+| Phase 1 P03 | 119min | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -75,6 +76,10 @@ Recent decisions affecting current work:
 - [Phase 1]: [01-01]: Node 24 LTS is the dev baseline (engines.node >=24 on master); browser suites run with BROWSER_PATH, no playwright-core copy
 - [Phase 1]: [01-02]: src/sim boundary is an ESLint import allow-list (./*.js, ../config.js, ../../three.module.min.js) plus no browser globals; SP terrain/damage/enemy-bullet aim delegate to src/sim with bit-identical results (aceTrace exact)
 - [Phase 1]: [01-02]: SP passes a () => Math.random() wrapper as the rng to shared sim functions, so probes that swap Math.random still drive the draws
+- [Phase 1]: 01-03: Ace brain shared as src/sim/ace.js behind a world adapter; rival.js is the SP adapter (spWorld), golden aceTrace exact
+- [Phase 1]: 01-03: Bomb flight (stepAceBomb) split from bomb damage (bombBlast via world.unitHit) to keep SP hit batching
+- [Phase 1]: 01-03: Optional world members fallbackTarget/onMoved keep SP bit-exact; server may omit them
+- [Phase 1]: 01-03: Multiplayer-only modules must not build three.js geometries/materials at module load (uuid draws shift ?seed= maps vs master)
 
 ### Pending Todos
 
@@ -97,6 +102,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-02T17:02:56.032Z
-Stopped at: Completed 01-02-PLAN.md
+Last session: 2026-10-02T19:07:34.168Z
+Stopped at: Completed 01-03-PLAN.md
 Resume file: None
