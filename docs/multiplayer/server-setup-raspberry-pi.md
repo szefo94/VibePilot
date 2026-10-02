@@ -78,7 +78,7 @@ Log in from a second terminal before closing the first one, to make sure SSH sti
 ```sh
 curl -fsSL https://deb.nodesource.com/setup_lts.x | sudo -E bash -
 sudo apt install -y nodejs git
-node -v        # v22 or newer
+node -v        # v24 or newer (Node.js 24 LTS)
 ```
 
 ## Step 5: Install the game server

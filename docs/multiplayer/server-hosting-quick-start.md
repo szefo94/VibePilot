@@ -10,7 +10,7 @@ More detail:
 
 ## 1. Start in 3 steps
 
-**Needs:** Node.js 18 or newer and a copy of the `multiplayer` branch.
+**Needs:** Node.js 24 LTS (24 or newer; check with `node -v`) and a copy of the `multiplayer` branch.
 
 ```sh
 git switch multiplayer      # 1. the multiplayer code
@@ -18,7 +18,7 @@ npm ci                      # 2. dependencies (once, and after pulling updates)
 npm run mp-server           # 3. start on the default port 8787
 ```
 
-Open `http://localhost:8787/`. The bare address goes straight into multiplayer: team deathmatch (`?mp=tdm`, room `lobby`), Red against Blue with five pilots a side, where bots fill any place a player hasn't taken. Other modes are `?mp=pvp` (everyone for themselves), `?mp=coop` and `?mp=skies`; [game-modes.md](game-modes.md) explains each mode and every address. You play under a random callsign such as "Ghost Hornet" (remembered); change it with **Callsign** in the start or pause menu. Stop the server with **Ctrl+C**.
+Open `http://localhost:8787/`. The bare address goes straight into multiplayer: team deathmatch (`?mp=tdm`, room `lobby`), Red against Blue with five pilots a side, where bots fill any place a player hasn't taken. The server itself flies those bots, so they keep fighting when the first player leaves. Other modes are `?mp=pvp` (everyone for themselves), `?mp=coop` and `?mp=skies`; [game-modes.md](game-modes.md) explains each mode and every address. You play under a random callsign such as "Ghost Hornet" (remembered); change it with **Callsign** in the start or pause menu. Stop the server with **Ctrl+C**.
 
 The server window logs every player who joins or leaves, with their IP address and rough location, for example `+ Ghost Hornet#3 → tdm:lobby slot 1 team Blue (2) from 88.1.2.3 (Wroclaw, Lower Silesia, Poland · Vectra S.A)`. The location comes from ip-api.com: each new public IP is sent there once. To log IPs only, start with `--no-geo`. Under the log, a live line shows the server's memory:
 
@@ -189,6 +189,7 @@ Then run `sudo systemctl daemon-reload && sudo systemctl restart vibepilot-mp cl
 | Check | Expected |
 |---|---|
 | `http://localhost:<port>/health` | `{"uptimeS":…,"rooms":[…],"players":N}` |
+| Team deathmatch has bots | The first player's browser sends the room's map to the server (`POST /world`, automatic). Only a failure is logged: `⚠ world upload …`. |
 | Server terminal | `+ Name#id → skies:room slot n (count)` for each player that joins |
 | In the game | The roster panel under Targets says `● SHARED SKIES · ROOM … · N MS` |
 

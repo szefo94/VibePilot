@@ -14,7 +14,7 @@ last_mapped_at: 2026-10-02
 ## Runtime
 
 **Environment:**
-- Node.js 18+ (required for multiplayer server)
+- Node.js 24 LTS (`engines: ">=24"`; required for the multiplayer server and every test suite)
 
 **Package Manager:**
 - npm
@@ -70,7 +70,7 @@ last_mapped_at: 2026-10-02
 ## Platform Requirements
 
 **Development:**
-- Node.js 18 or newer
+- Node.js 24 LTS (24 or newer)
 - npm (or compatible package manager)
 - Bash or PowerShell for scripts
 
@@ -82,7 +82,7 @@ last_mapped_at: 2026-10-02
 - Fetch API (client-side, for room picker)
 
 **Production (Server):**
-- Node.js 18+ runtime
+- Node.js 24 LTS runtime
 - Port availability (default 8787)
 - Optional: public IP/hostname for HTTPS certificates
 - Optional: network reachability for multiplayer
