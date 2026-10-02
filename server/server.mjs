@@ -26,7 +26,7 @@ import { clientIp, locate } from './geo.mjs';
 import { startMemWatch } from './memwatch.mjs';
 import { createDashboard } from './dashboard.mjs';
 import { WebSocketServer } from 'ws';
-import { cleanName, cleanRoom, decode, DEFAULT_MODE, DEFAULT_PORT, DEFAULT_ROOM, encode, EVENT_TEXT_MAX, FIRE_WEAPONS, LIMITS, MAX_REPORTED_HP, MODES, MSG, PROTOCOL_VERSION, PVP_DAMAGE, respawnPoint, spawnSlot, TEAM_SIZE, teamRespawn, teamSpawn, UNIT_ID, UNIT_WEAPONS, VALIDATION } from '../src/net/protocol.js';
+import { cleanName, cleanRoom, decode, DEFAULT_MODE, MATCH, DEFAULT_PORT, DEFAULT_ROOM, encode, EVENT_TEXT_MAX, FIRE_WEAPONS, LIMITS, MAX_REPORTED_HP, MODES, MSG, PROTOCOL_VERSION, PVP_DAMAGE, respawnPoint, spawnSlot, TEAM_SIZE, teamRespawn, teamSpawn, UNIT_ID, UNIT_WEAPONS, VALIDATION } from '../src/net/protocol.js';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
@@ -38,7 +38,7 @@ const round = (a, d) => a.map(v => +v.toFixed(d));
 
 /** Start the server; resolves with { port, close(), stats() }. `port: 0` picks a free port (tests). */
 /** `tls: { cert, key }` (PEM strings) serves https:// and wss:// instead of http:// and ws://. */
-export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowedOrigins = [], serveGame = true, tls = null, log = console.log, geo = false, trustProxy = false, fancy = false } = {}) {
+export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowedOrigins = [], serveGame = true, tls = null, log = console.log, geo = false, trustProxy = false, fancy = false, match = MATCH } = {}) {
     const rooms = new Map();   // `${mode}:${room}` → { key, mode, name, seed, hostId, tick, players: Map<id, client> }
     const clients = new Set(); // every connection, joined or not
     let nextId = 1;
@@ -118,7 +118,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         if (!room) {
             if (rooms.size >= LIMITS.maxRooms) return reject(c, 'server full');
             const seed = Number.isInteger(m.seed) && m.seed > 0 ? m.seed >>> 0 : 1;
-            room = { key, mode: m.mode, name, seed, hostId: null, tick: 0, players: new Map(), units: {}, score: [0, 0], stats: {}, quest: null, spawns: [], botPos: [], bossPos: null }; // botPos, bossPos: for the dashboard; units: damage log for late joiners; stats: kills/deaths per pilot; quest + spawns: the Freaky mode plot
+            room = { key, mode: m.mode, name, seed, hostId: null, tick: 0, players: new Map(), units: {}, score: [0, 0], stats: {}, quest: null, spawns: [], botPos: [], bossPos: null, match: null }; // botPos, bossPos: for the dashboard; units: damage log for late joiners; stats: kills/deaths per pilot; quest + spawns: the Freaky mode plot
             rooms.set(key, room);
         }
         if (room.players.size >= LIMITS.maxPlayers) return reject(c, 'room full');
@@ -134,7 +134,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         room.players.set(c.id, c);
         if (MODES[room.mode].hostAuthority && room.hostId === null) room.hostId = c.id;
         const spawn = placeAtSpawn(c);
-        send(c, MSG.WELCOME, { units: room.units, quest: room.quest, spawns: room.spawns, id: c.id, slot: c.slot, team: c.team, score: room.score, stats: room.stats, mode: room.mode, room: room.name, seed: room.seed, hostId: room.hostId, spawn,
+        send(c, MSG.WELCOME, { units: room.units, quest: room.quest, spawns: room.spawns, match: room.match && matchEnd(room), scoreLimit: MODES[room.mode].teams ? match.scoreLimit : undefined, id: c.id, slot: c.slot, team: c.team, score: room.score, stats: room.stats, mode: room.mode, room: room.name, seed: room.seed, hostId: room.hostId, spawn,
             players: [...room.players.values()].filter(p => p !== c).map(p => ({ id: p.id, name: p.name, slot: p.slot, team: p.team })) });
         broadcast(room, MSG.JOIN, { id: c.id, name: c.name, slot: c.slot, team: c.team }, c);
         log(`+ ${c.name}#${c.id} → ${key} slot ${c.slot}${c.team === null ? '' : ` team ${c.team ? 'Blue' : 'Red'}`} (${room.players.size}) from ${where(c)}`);
@@ -185,8 +185,11 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
                 c.alive = false; c.hp = 0; c.respawnAt = Date.now() + LIMITS.respawnMs;
                 const bot = !killer && (byTeam !== null || (!mode.teams && m.bot)) ? String(m.bot ?? '').slice(0, 24) : null;
                 broadcast(room, MSG.DOWN, { id: c.id, by: killer ? killer.id : null, byTeam, bot });
-                if (byTeam !== null) room.score[byTeam]++;
-                tally(room, `p${c.id}`, c.team, killer ? `p${killer.id}` : bot ? `b:${bot}` : null, byTeam);
+                if (!room.match) { // between matches nothing scores
+                    if (byTeam !== null) room.score[byTeam]++;
+                    tally(room, `p${c.id}`, c.team, killer ? `p${killer.id}` : bot ? `b:${bot}` : null, byTeam);
+                    checkMatch(room);
+                }
                 log(paint('31', `☠ ${killer ? `${killer.name}#${killer.id} ➜ ` : bot ? `${bot} (bot) ➜ ` : ''}${c.name}#${c.id} down`) + paint('2', ` · ${room.key}`));
                 break;
             }
@@ -282,8 +285,10 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
                 {
                     const team = m.team === 0 || m.team === 1 ? m.team : null, byTeam = m.byTeam === 0 || m.byTeam === 1 ? m.byTeam : null;
                     const killer = room.players.has(m.by) ? `p${m.by}` : typeof m.byBot === 'string' && m.byBot ? `b:${m.byBot.slice(0, 24)}` : null;
+                    if (room.match) break; // between matches nothing scores
                     if (mode.teams && byTeam !== null && byTeam !== team) room.score[byTeam]++;
                     tally(room, `b:${m.name.slice(0, 24)}`, team, killer, byTeam);
+                    checkMatch(room);
                     const by = room.players.get(m.by);
                     if (by) log(paint('33', `☠ ${by.name}#${by.id} ➜ ${m.name.slice(0, 24)} (bot)`) + paint('2', ` · ${room.key}`)); // players' kills only: bots trade kills all the time
                 }
@@ -308,6 +313,25 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
      * A pilot went down: one death for `victim`, one kill for `killer` (keys: 'p<id>' players, 'b:<name>' bots; a
      * teamkill or a crash gives no kill). Everyone gets the team score and every pilot's kills and deaths.
      */
+    // Team deathmatch matches: the first team to match.scoreLimit wins; restartMs later a fresh match starts
+    const matchTimers = new Set();
+    const matchEnd = room => ({ phase: 'end', winner: room.match.winner, score: room.match.score, stats: room.match.stats, restartIn: Math.max(0, room.match.restartAt - Date.now()) });
+    function checkMatch(room) {
+        if (!MODES[room.mode].teams || room.match || Math.max(...room.score) < match.scoreLimit) return;
+        room.match = { winner: room.score[0] >= match.scoreLimit ? 0 : 1, score: [...room.score], stats: { ...room.stats }, restartAt: Date.now() + match.restartMs };
+        broadcast(room, MSG.MATCH, matchEnd(room));
+        log(paint('1;33', `★ ${room.match.winner ? 'Blue' : 'Red'} wins ${room.score.join(' : ')}`) + paint('2', ` · ${room.key}`));
+        const timer = setTimeout(() => {
+            matchTimers.delete(timer);
+            if (rooms.get(room.key) !== room) return; // the room emptied meanwhile
+            room.match = null; room.score = [0, 0]; room.stats = {};
+            broadcast(room, MSG.SCORE, { score: room.score, stats: room.stats });
+            broadcast(room, MSG.MATCH, { phase: 'start', limit: match.scoreLimit });
+            for (const c of room.players.values()) { c.alive = true; send(c, MSG.SPAWN, placeAtSpawn(c)); } // everyone back at their team's start
+        }, match.restartMs);
+        matchTimers.add(timer);
+    }
+
     function tally(room, victim, victimTeam, killer, killerTeam) {
         const rec = (key, team) => (room.stats[key] ??= { k: 0, d: 0, team: team ?? null });
         if (Object.keys(room.stats).length < 64 || room.stats[victim]) rec(victim, victimTeam).d++;
@@ -379,7 +403,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
                 tickLoad.sum = 0; tickLoad.max = 0; tickLoad.n = 0;
                 return { traffic: { ...traffic }, tick: t, rooms: [...rooms.values()].map(r => ({ key: r.key, players: r.players.size, bots: r.botPos.length || botCount(r), max: LIMITS.maxPlayers, boss: r.bossPos?.name ?? null })) };
             },
-            close: () => new Promise(r => { clearInterval(tickTimer); clearInterval(heartbeat); for (const ws of wss.clients) ws.terminate(); wss.close(); http.close(() => r()); }),
+            close: () => new Promise(r => { clearInterval(tickTimer); clearInterval(heartbeat); for (const t of matchTimers) clearTimeout(t); for (const ws of wss.clients) ws.terminate(); wss.close(); http.close(() => r()); }),
         }));
     });
 }

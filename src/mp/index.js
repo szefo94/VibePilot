@@ -42,6 +42,7 @@ import { startFlag } from './flag.js';
 import { openRoomPicker } from './rooms.js';
 import { startPlot, updatePlot } from './plot.js';
 import { setMainMenuAction } from '../game/session.js';
+import { startMatches } from './match.js';
 import { hideMapPicker } from '../ui/mapPicker.js';
 
 if (net.enabled) {
@@ -49,7 +50,7 @@ if (net.enabled) {
     setRules({ enemies, roamingFighters: false, interceptors: false, ace: false, bosses: false, mission: enemies, respawn: true }); // bosses: on for the host (plot.js)
     if (enemies) startCoop();
     startBots(net.mode); // tdm: team bots on the host; pvp/coop: Ace Hunt on the host (RULES.ace)
-    if (MODES[net.mode].teams) startFlag(); // tdm: the flag in the middle, the bots' first waypoint
+    if (MODES[net.mode].teams) { startFlag(); startMatches(); } // tdm: the flag in the middle (the bots' first waypoint); matches to a score limit
     if (enemies) startPlot(); // Freaky mode: the host's quests, bosses and minions for the whole room
     hideMapPicker(); // the room decides the map
     setMainMenuAction(() => openRoomPicker({ canClose: net.status !== 'picking' }), 'Rooms'); // "Main menu" (pause, debrief): the room picker
@@ -175,7 +176,7 @@ if (net.enabled) {
             pilots.sort((a, b) => b.k - a.k || a.d - b.d); // best first
             if (MODES[net.mode].teams) { // scoreboard, then each team
                 const board = document.createElement('div'); board.className = 'net-score';
-                board.innerHTML = TEAMS.map((t, i) => `<span style="color:${t.css}">${t.name.toUpperCase()} ${net.score?.[i] ?? 0}</span>`).join(' : ');
+                board.innerHTML = TEAMS.map((t, i) => `<span style="color:${t.css}">${t.name.toUpperCase()} ${net.score?.[i] ?? 0}</span>`).join(' : ') + (net.scoreLimit ? `<span class="net-limit"> · first to ${net.scoreLimit}</span>` : '');
                 rows.push(board);
                 for (const team of [0, 1]) {
                     const h = document.createElement('div'); h.className = 'net-team'; h.style.color = TEAMS[team].css;

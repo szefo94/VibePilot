@@ -18,7 +18,7 @@
  */
 import { MAP_BOUNDARY, ceilingLevel, groundLevel, maxSpeed } from '../config.js';
 
-export const PROTOCOL_VERSION = 10; // 10: Freaky mode plot shared (QUEST, BOSS, BOSS_HIT, MINION_ACT, UNIT_SPAWN)
+export const PROTOCOL_VERSION = 11; // 11: team deathmatch matches (MATCH, score limit)
 export const DEFAULT_PORT = 8787;
 
 // pvp: players damage each other · enemies: shared enemy bases (kills synced, the host keeps moving units in step)
@@ -73,6 +73,8 @@ export const DEFAULT_MODE = 'tdm';
 /** Every mode has a default room of this name, always listed by the room picker (GET /rooms). */
 export const DEFAULT_ROOM = 'lobby';
 export const TEAM_SIZE = 5;
+/** Team deathmatch matches: the first team to scoreLimit wins; a fresh match starts restartMs later (the server owns both). */
+export const MATCH = Object.freeze({ scoreLimit: 25, restartMs: 15000 });
 export const TEAMS = Object.freeze([
     { name: 'Red', color: 0xff4d4d, css: '#ff4d4d', bot: 0x8c1a1a },
     { name: 'Blue', color: 0x4da6ff, css: '#4da6ff', bot: 0x1a4d8c },
@@ -129,6 +131,8 @@ export const MSG = Object.freeze({
     BOT_FIRE: 'botfire',  // enemies: S→C { dmg, w, bot, team } — a bot hit you (from BOT.hits; never from a bot's teammate)
     BOT_DOWN: 'botdown',  // enemies: host → others { bot, name, team, by, byBot, byTeam, xp, gone } — shot down (by player id / by a bot), crashed, or gone (removed)
     SCORE: 'score',       // S→C { score: [red, blue], stats: { 'p<id>' | 'b:<bot name>': { k, d, team } } } — after every shoot-down (also in WELCOME)
+    MATCH: 'match',       // S→C tdm: { phase: 'end', winner: 0 | 1, score, stats, restartIn (ms) } when a team reaches the limit, then
+                          // { phase: 'start', limit } as the fresh match begins (scores and kills/deaths reset; WELCOME has match + scoreLimit)
     // Freaky mode plot (src/mp/plot.js): the host runs the story, bosses and minions; the others show and join in
     QUEST: 'quest',       // host → others { q: snapshot | null, event?, xp? } — the quest (the server keeps the last for late joiners)
     BOSS: 'boss',         // host → others { s: boss snapshot | null, fx: [...], m: minions, ev: [events], hits: [{ target, dmg, w }] } — 10 Hz; hits go to each target only (BOT_FIRE)

@@ -11,9 +11,9 @@ let failures = 0;
 const check = (name, ok, info = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info !== '' ? ' ' + JSON.stringify(info) : ''}`); if (!ok) failures++; };
 
 /** Connect and say hello; resolves with { ws, inbox, first } once WELCOME or REJECT arrives. */
-function client(hello) {
+function client(hello, url = WS) {
     return new Promise(done => {
-        const ws = new WebSocket(WS), inbox = [];
+        const ws = new WebSocket(url), inbox = [];
         ws.on('message', raw => {
             const m = JSON.parse(raw); inbox.push(m);
             if (m.t === MSG.WELCOME || m.t === MSG.REJECT) done({ ws, inbox, first: m });
@@ -185,6 +185,33 @@ check('tdmBotKillScores', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) === '
     const st = got(r2, MSG.SCORE).at(-1)?.stats ?? {};
     check('tdmKillsDeaths', st[`p${r1.first.id}`]?.k === 2 && st[`p${b1.first.id}`]?.d === 1 && st[`p${r2.first.id}`]?.d === 1
         && st['b:Viper']?.k === 1 && st['b:Viper']?.team === 1 && st['b:Hawk']?.d === 1 && st['b:Hawk']?.team === 1, st);
+}
+
+// Team deathmatch matches: first to the limit wins, nothing scores in between, a fresh match restarts everyone
+{
+    const msrv = await startMpServer({ port: 0, log: () => {}, match: { scoreLimit: 2, restartMs: 300 } }), url = `ws://127.0.0.1:${msrv.port}`;
+    const hello = name => ({ mode: 'tdm', room: 'm', name });
+    const mr1 = await client(hello('R1'), url), mb1 = await client(hello('B1'), url), mr2 = await client(hello('R2'), url), mb2 = await client(hello('B2'), url);
+    check('matchLimitInWelcome', mr1.first.scoreLimit === 2 && mr1.first.match === null && mb1.first.team === 1 && mb2.first.team === 1);
+    mb1.ws.send(encode(MSG.DOWN, { by: mr1.first.id }));
+    mb2.ws.send(encode(MSG.DOWN, { by: mr1.first.id }));                     // Red reaches 2
+    await wait(80);
+    mr2.ws.send(encode(MSG.DOWN, { by: mb1.first.id }));                     // between matches: no score
+    await wait(80);
+    const end = got(mr2, MSG.MATCH)[0];
+    check('matchEnds', end?.phase === 'end' && end.winner === 0 && JSON.stringify(end.score) === '[2,0]' && end.stats[`p${mr1.first.id}`]?.k === 2 && end.restartIn > 0, end);
+    check('noScoreBetweenMatches', JSON.stringify(got(mr1, MSG.SCORE).at(-1)?.score) === '[2,0]', got(mr1, MSG.SCORE).at(-1));
+    const late = await client(hello('Late'), url);
+    check('lateJoinerSeesMatchEnd', late.first.match?.phase === 'end' && late.first.match.winner === 0);
+    await wait(400);
+    const spawns = [mr1, mb1, mr2, mb2].map(c => got(c, MSG.SPAWN).length);
+    check('matchRestarts', got(mr1, MSG.MATCH).at(-1)?.phase === 'start' && got(mr1, MSG.MATCH).at(-1).limit === 2 && JSON.stringify(got(mr1, MSG.SCORE).at(-1)?.score) === '[0,0]'
+        && Object.keys(got(mr1, MSG.SCORE).at(-1).stats).length === 0 && spawns.every(n => n >= 1), { last: got(mr1, MSG.MATCH).at(-1), spawns });
+    mb1.ws.send(encode(MSG.DOWN, { by: mr2.first.id }));                     // the fresh match scores again
+    await wait(80);
+    check('freshMatchScores', JSON.stringify(got(mr1, MSG.SCORE).at(-1)?.score) === '[1,0]', got(mr1, MSG.SCORE).at(-1));
+    for (const c of [mr1, mb1, mr2, mb2, late]) c.ws.close();
+    await msrv.close();
 }
 
 // Limits and validation

@@ -55,6 +55,16 @@ try {
     });
     check('tdmFlagPoleIsSolid', flag.pole && flag.top > 0, flag);
     check('tdmScoreboard', /RED \d+ : BLUE \d+/.test(a.roster) && /Viper · bot/.test(a.roster) && /\dK\/\dD/.test(a.roster), a.roster);
+    // Matches: the limit from the server is on the scoreboard; the end-of-match screen shows the winner and the best pilots
+    const matchUi = await A.evaluate(async () => {
+        const { net } = await import('./src/net/net.js'), M = await import('./src/mp/match.js');
+        const limitShown = document.getElementById("net-status").innerText.toLowerCase().includes(`first to ${net.scoreLimit}`); // the roster is upper-cased by CSS
+        M.showMatchEnd({ winner: 1, score: [18, 25], stats: net.stats, restartIn: 3000 });
+        const el = document.getElementById('match-end'), r = { limit: net.scoreLimit, limitShown, shown: !el.hidden, text: el.innerText.replace(/\s+/g, ' ').slice(0, 120) };
+        M.hideMatchEnd();
+        return r;
+    });
+    check('tdmMatchScreen', matchUi.limit === 25 && matchUi.limitShown && matchUi.shown && /BLUE WINS/.test(matchUi.text) && /Next match in \d+ s/.test(matchUi.text), matchUi);
 
     const B = await player('?mp=tdm&room=probe&name=Bravo&autostart&invulnerable', 'B', true);
     await until(B, async () => (await import('./src/mp/bots.js')).botStats().bots.length >= 8); // the host's bots have arrived

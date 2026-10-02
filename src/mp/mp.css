@@ -64,3 +64,17 @@ body.touch .mp-room-list { grid-template-columns: repeat(auto-fit, minmax(190px,
     border: 1px solid var(--hud-border-bright); border-radius: 4px; padding: 5px 10px; cursor: pointer;
 }
 #mp-rooms .mp-rename:hover, .mp-new-room button:hover, #mp-rooms .mp-rename:focus-visible, .mp-new-room button:focus-visible { border-color: var(--hud-amber); color: var(--hud-amber); outline: none; }
+
+/* Team deathmatch match end (src/mp/match.js) */
+#match-end { --team: #ff5555; position: fixed; top: 18%; left: 50%; transform: translateX(-50%); z-index: 530; pointer-events: none; text-align: center;
+    min-width: min(420px, 90vw); padding: 16px 22px; background: rgba(0, 6, 10, 0.86); border: 1px solid var(--team); border-top-width: 3px; border-radius: 4px;
+    font-family: 'Share Tech Mono', 'Courier New', monospace; color: #e8f6ff; box-shadow: 0 0 24px color-mix(in srgb, var(--team) 40%, transparent); }
+#match-end[hidden] { display: none; }
+#match-end .me-kicker { font-size: 12px; letter-spacing: 0.3em; opacity: 0.8; }
+#match-end .me-winner { font: 900 clamp(24px, 5vw, 40px) 'Orbitron', 'Share Tech Mono', sans-serif; color: var(--team); text-shadow: 0 0 14px var(--team); margin: 4px 0; }
+#match-end .me-score { font-size: 26px; font-weight: bold; letter-spacing: 0.1em; }
+#match-end .me-best { list-style: none; margin: 10px 0 6px; padding: 0; text-align: left; font-size: 14px; }
+#match-end .me-best li { display: flex; justify-content: space-between; gap: 18px; padding: 2px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+#match-end .me-next { font-size: 13px; opacity: 0.85; }
+body.menu-open #match-end { display: none; }
+body.touch #match-end { top: 12%; padding: 10px 14px; font-size: 12px; }

@@ -172,7 +172,7 @@ git merge master           # bring single-player changes in (conflicts: only the
 - [ ] Check tilt steering on a real phone (untested on hardware).
 
 **Next**
-- [ ] Team deathmatch score limit and end of match (unlimited for now).
+- [x] Team deathmatch score limit and end of match: first to 25, an end screen, a fresh match 15 s later (`MATCH`, protocol 11).
 - [ ] Full-screen scoreboard on Tab (the roster already shows score and K/D).
 
 **Later**
@@ -216,7 +216,7 @@ The browser tests need a Chromium-based browser (`BROWSER_PATH`) and a Node vers
 | `name=` | Your callsign, up to 16 characters | Remembered, or a random one; change it with **Callsign** in the menus |
 | `mode=` | Same as the `?mp=` value, when `?mp=` holds a server address | `tdm` |
 
-**Messages** (`src/net/protocol.js`, version 10): `HELLO` · `WELCOME` · `REJECT` · `JOIN` · `LEAVE` · `HOST` · `STATE` · `SNAP` · `CORRECT` · `DOWN` · `SPAWN` · `FIRE` · `HIT` · `UNIT_HIT` · `WORLD` · `BOT` · `BOT_HIT` · `BOT_FIRE` · `BOT_DOWN` · `SCORE` · `QUEST` · `BOSS` · `BOSS_HIT` · `MINION_ACT` · `UNIT_SPAWN` · `EVENT` · `ACTION` · `PING` · `PONG`. Each is documented where it is defined.
+**Messages** (`src/net/protocol.js`, version 11): `HELLO` · `WELCOME` · `REJECT` · `JOIN` · `LEAVE` · `HOST` · `STATE` · `SNAP` · `CORRECT` · `DOWN` · `SPAWN` · `FIRE` · `HIT` · `UNIT_HIT` · `WORLD` · `BOT` · `BOT_HIT` · `BOT_FIRE` · `BOT_DOWN` · `SCORE` · `MATCH` · `QUEST` · `BOSS` · `BOSS_HIT` · `MINION_ACT` · `UNIT_SPAWN` · `EVENT` · `ACTION` · `PING` · `PONG`. Each is documented where it is defined.
 
 **Limits:**
 - 10 players per room (two teams of five in tdm), 32 rooms per server.
@@ -244,6 +244,7 @@ The browser tests need a Chromium-based browser (`BROWSER_PATH`) and a Node vers
 | `src/mp/coop.js` | Shared enemy bases |
 | `src/mp/bots.js` | Bots: Ace Hunt aces and team bots, on the host and as seen by everyone else |
 | `src/mp/flag.js` | Team deathmatch flag |
+| `src/mp/match.js` | Team deathmatch match end screen (the server ends and restarts matches) |
 | `src/mp/plot.js` | Freaky mode plot: the host's quests, bosses, minions and quest-spawned units, shared with everyone |
 | `src/mp/rooms.js` | Room picker |
 | `src/mp/lobby.js`, `src/mp/callsigns.js` | Callsign prompt and random callsigns |
@@ -254,6 +255,7 @@ The browser tests need a Chromium-based browser (`BROWSER_PATH`) and a Node vers
 
 ## 8. Log
 
+- **Team deathmatch matches (protocol v11):** first to 25 wins. An end screen shows the winner and the best pilots, and a fresh match starts 15 s later. The server owns the score and the restart.
 - **Terminal dashboard and menus:**
   - The server window shows animated room bars, traffic sparklines and tick load, and logs kills, bosses and quests in colour.
   - In the game, the pause menu's Rooms button opens the room picker; the start menu has one too.
