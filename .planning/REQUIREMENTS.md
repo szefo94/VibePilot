@@ -1,0 +1,152 @@
+# Requirements: VibePilot
+
+**Defined:** 2026-10-02
+**Core Value:** A player — alone or with others, on PC or phone — always has a full, satisfying match or mission to play, and a reason to come back for the next one.
+
+## v1 Requirements
+
+Requirements for this milestone. Each maps to exactly one roadmap phase.
+
+### Shared Sim Core
+
+- [ ] **SIM-01**: The ace brain, ace missile, combat rules, terrain height field and per-room random generator live in `src/sim/` with no DOM, WebGL, audio, settings or shared-registry imports; an ESLint rule fails on any browser-only import there
+- [ ] **SIM-02**: A Node test imports `src/sim/` without DOM shims and steps an ace through a dogfight
+- [ ] **SIM-03**: Single-player Ace Hunt plays the same after the extraction (same-seed regression check passes; all existing suites pass)
+
+### Server Bots
+
+- [ ] **BOT-01**: In TDM, bots are simulated by the server; a room keeps its bots when the host (or any player) leaves
+- [ ] **BOT-02**: Player hits on bots are checked by the server (damage caps, no friendly fire, against a short history of bot positions); the server announces the bot's death and credits the kill
+- [ ] **BOT-03**: Bot hits on players are resolved by the server, and kill credit comes from the server's last-hit record
+- [ ] **BOT-04**: Bots behave the same on the server as in the browser (60 Hz fixed sub-steps; a parity test compares them)
+- [ ] **BOT-05**: Each team's bots have a skill spread (1 ace, 2 average, 2 weak) and are labelled as bots on name tags and the scoreboard
+- [ ] **BOT-06**: No more than a set number of bots chase the same human at once
+- [ ] **BOT-07**: Rooms with no human players pause their simulation
+- [ ] **BOT-08**: The server owns enemy-base unit HP, so all players see the same unit damage and bots farm units again
+- [ ] **BOT-09**: The server knows the room's terrain (World Manifest from the first client, verified by hash from every client); a mismatch is detected and reported
+
+### Hosting
+
+- [ ] **HOST-01**: The server runs on the Raspberry Pi 5 on Node 24 LTS under systemd, restarting on crash and boot
+- [ ] **HOST-02**: Players connect over `wss://` to a DuckDNS hostname with a valid certificate (Caddy), from the HTTPS GitHub Pages site, with no certificate warnings
+- [ ] **HOST-03**: The server caps connections per IP address
+- [ ] **HOST-04**: The multiplayer client is served from GitHub Pages behind `?mp` and connects to the Pi, so single-player and multiplayer share one save (the multiplayer code reaches `master`)
+- [ ] **HOST-05**: The dev PC runs Node 24 and the browser suites run without the playwright-core workaround
+
+### Capacity
+
+- [ ] **CAP-01**: A swarm load-test tool drives many rooms of real WebSocket clients from another machine using the real protocol module
+- [ ] **CAP-02**: A server bench mode reports event-loop utilisation, p99 tick time, CPU, memory and outgoing bandwidth per room, plus Pi temperature and throttling
+- [ ] **CAP-03**: A 15-minute-plus run on the Pi documents the maximum rooms, players and bots it holds, and the bot and room caps are set from that data
+- [ ] **CAP-04**: A table estimates rooms / players / bots for 2, 4, 8 and 16 GB VPS tiers, as the minimum of CPU, RAM and bandwidth limits, calibrated by a CPU micro-benchmark run on the PC, the Pi and a rented VPS
+
+### Match Loop
+
+- [ ] **MATCH-01**: Every multiplayer mode runs warmup → live → results → next match automatically
+- [ ] **MATCH-02**: A TDM match ends at 30 kills or 8 minutes, whichever comes first; a tie goes to sudden death
+- [ ] **MATCH-03**: The results screen shows itemised XP (a loss still pays), and the XP is added to the saved profile
+- [ ] **MATCH-04**: Players earn medals (8–12 types) during a match, shown on the results screen
+- [ ] **MATCH-05**: A rotation room cycles TDM → CTF → co-op; players keep their slot, team and stats across the switch
+- [ ] **MATCH-06**: The in-match level boost (HP, damage, ammo) is capped in TDM and CTF
+
+### Capture the Flag
+
+- [ ] **CTF-01**: Each team has a server-owned flag; flying through the enemy flag picks it up, and bringing it home while your own flag is home scores
+- [ ] **CTF-02**: A CTF match ends at 3 captures or 10 minutes, with a rule that breaks the both-flags-taken stalemate
+- [ ] **CTF-03**: A carrier who is shot down drops the flag; it falls, can be caught mid-air, and returns home after 30 s untouched
+- [ ] **CTF-04**: Bots play the flag simply: some go for the enemy flag, some guard home, and all chase an enemy carrier
+
+### Co-op vs Bots
+
+- [ ] **COOP-01**: A co-op run is 5–8 waves of server bots with a short breather between waves
+- [ ] **COOP-02**: The team shares a respawn pool; the run is lost when it is empty
+- [ ] **COOP-03**: Wave strength scales with the number of players, and the run ends with a grade
+- [ ] **COOP-04**: The last wave is a Freaky boss (still run by the host — a documented limit)
+
+### Progression
+
+- [ ] **PROF-01**: Progress is stored in one versioned save with migrations, a backup copy and `navigator.storage.persist()`, and survives reloads
+- [ ] **PROF-02**: The player can export the save as a code and import it on another browser or device
+- [ ] **PROF-03**: A pilot rank grows from lifetime XP earned in single-player and multiplayer; a stats screen shows lifetime stats
+- [ ] **PROF-04**: Rank unlocks about 15–20 cosmetics (paints, decals, titles); the chosen cosmetic is visible to other players in multiplayer
+- [ ] **PROF-05**: The ace that shot the player down most often returns by name as a nemesis and is called out when it appears
+
+### Campaign
+
+- [ ] **CAMP-01**: Campaign missions are scripts run by the quest system on fixed map seeds, with mixed objective types
+- [ ] **CAMP-02**: The campaign has 3 chapters of 3–4 missions joined by a placeholder radio-text story; finishing a mission unlocks the next, and progress is saved
+- [ ] **CAMP-03**: Each mission gives a 3-star grade, can be retried, has a mid-mission checkpoint, and offers "Retry on Easy?" after repeated failures
+- [ ] **CAMP-04**: Boss tuning (backlog P1.2b): the bench player loses 30–70 % HP against every boss
+
+### Mobile Controls
+
+- [ ] **MOB-01**: The player can choose an Arcade stick, Tilt or Pro dual-wheel preset in one tap; the choice is saved, and a sensible default is set
+- [ ] **MOB-02**: Each preset has sliders for sensitivity, dead zone, invert, and button size and opacity
+- [ ] **MOB-03**: Phones are hardened: iOS motion permission asked from the Play tap, safe areas and notch respected, back-swipe guarded, landscape prompt, Low Power Mode frame rate handled
+
+### PC Controls
+
+- [ ] **PC-01**: The player can rebind keyboard keys; bindings are saved, conflicts are flagged, and there is a reset to defaults
+
+### Polish
+
+- [ ] **POL-01**: With reduced motion on, drifting and swirling effects stop (tubes, hearts), and speed FOV, vignettes and boss alerts are checked (backlog P2.4)
+- [ ] **POL-02**: Time to first frame and to playable are measured and improved, and a one-time dismissible first-flight controls hint shows for the input in use (backlog P2.5)
+- [ ] **POL-03**: Every setting applies immediately, persists, has a sensible default, and the settings dialog fits on a phone (backlog P2.7)
+- [ ] **POL-04**: Boss heads get tapered snouts, brow ridges and nostrils within the triangle budget (backlog P2.3)
+
+## v2 Requirements
+
+Deferred. Tracked but not in this roadmap.
+
+### Controls
+
+- **CTRL-01**: Default mobile preset picked from tests on several real iOS and Android phones
+- **CTRL-02**: War Thunder-style point-and-fly mouse mode
+- **CTRL-03**: Gamepad sensitivity, dead zone and invert sliders
+- **CTRL-04**: Drag-to-place touch layout editor
+
+### Modes
+
+- **MODE-01**: CTF carrier handicap (no dive boost, guns only, shown on radar)
+- **MODE-02**: Full CTF bot roles (attack, defend, escort, chase) with tuning
+- **MODE-03**: Mode vote on the results screen
+- **MODE-04**: Quick-chat / radio wheel
+- **MODE-05**: More modes (Keep Away, Base Defence, FFA)
+- **MODE-06**: Co-op campaign missions (mission scripts on the server)
+
+### Content and Health
+
+- **CONT-01**: Daily sortie
+- **CONT-02**: Sidegrade airframes (3–5 planes with different handling)
+- **CONT-03**: Sharing basics: title, description, preview image, favicon (backlog P2.6)
+- **CONT-04**: Code health: file splits, docs sync, dead code, test gaps (backlog P3.1–P3.4)
+
+## Out of Scope
+
+| Feature | Reason |
+|---------|--------|
+| Accounts / cloud save | Browser storage plus export code is enough; revisit only if players report lost progress |
+| Persistent stat-boosting levels | Unfair in MP, breaks boss tuning, trivially cheatable via localStorage |
+| Silent rubber-banding of difficulty | Players notice and resent it; balance through bot make-up and explicit "Easy" offers instead |
+| Portrait-mode HUD | Landscape only; the rotate prompt stays |
+| Native app store builds | The game stays a web app |
+| Server-run Freaky plot and bosses | Stays host-run this milestone; documented limit |
+| Crafted campaign narrative | Placeholder story is enough for now |
+
+## Traceability
+
+Which phases cover which requirements. Updated during roadmap creation.
+
+| Requirement | Phase | Status |
+|-------------|-------|--------|
+| (filled by roadmap) | | |
+
+**Coverage:**
+- v1 requirements: 52 total
+- Mapped to phases: 0
+- Unmapped: 52 ⚠️
+
+---
+*Requirements defined: 2026-10-02*
+*Last updated: 2026-10-02 after initial definition*
