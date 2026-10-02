@@ -26,10 +26,6 @@ Small, checkable tasks that take the game from "it works" to "it feels finished"
   - The dragon, sea serpent, kraken and golem still cost the bench player more than the 30–70 % band.
   - After Marcin has played them (H2), tune their projectile pressure (fireballs, tentacles, lava) or their HP.
   - Re-run `tests/boss-balance.mjs`. The bench player never dodges ordinary projectiles, so it overstates HP lost; use it for comparisons, not absolutes.
-- [ ] **P1.3 Ordnance balance on bosses.**
-  - With P1.2's probe, measure what one bomb, one napalm drop and one missile salvo take off each boss.
-  - Napalm should be worth carrying but not trivialise a boss (one drop ≤ 15 % of boss HP at the same level).
-  - *Done when:* the numbers are recorded and `BOSS_BURN` / bomb damage are tuned if needed.
 - [ ] **P1.4 Phone layout sweep.**
   - Screenshot every state at 390×844 (portrait) and 844×390 (landscape) with `body.touch`:
     - start menu with the map chooser
@@ -59,6 +55,11 @@ Small, checkable tasks that take the game from "it works" to "it feels finished"
   - A spawn or respawn can face a sea stack or a hill on some maps (`MULTIPLAYER.md`).
   - The client knows the terrain: on spawn, if the next 3 s of straight flight hits terrain or an obstacle, turn the heading to the clearest direction.
   - *Done when:* a probe over 20 seeds and every spawn slot shows no spawn with a collision ahead within 3 s.
+
+- [ ] **P1.8 Missiles go for the target in the reticle.**
+  - `fireMissile` homes on the *nearest* live target. Next to a base, or with destroyers around a sea boss, a salvo aimed at the boss flies into an escort instead: the P1.3 bench saw 0 damage from salvos at the kaiju, kraken, alien and serpent.
+  - Prefer the target nearest the nose within the lock cone (as the lead marker picks it), and make the lock reticle show the same target.
+  - *Done when:* a probe with a boss straight ahead and a closer unit off to the side sees the salvo hit the boss, and the existing missile probes still pass.
 
 ## P2: polish
 
@@ -136,6 +137,19 @@ Small, checkable tasks that take the game from "it works" to "it feels finished"
 ## Done
 
 *(Ticked items move here with their one-line result and commit.)*
+
+- [x] **P1.3 Ordnance balance on bosses.**
+  - With P1.2's probe, measure what one bomb, one napalm drop and one missile salvo take off each boss.
+  - Napalm should be worth carrying but not trivialise a boss (one drop ≤ 15 % of boss HP at the same level).
+  - *Done when:* the numbers are recorded and `BOSS_BURN` / bomb damage are tuned if needed.
+  - **Result:** `node tests/boss-balance.mjs --ordnance` added.
+  - **At level 1, as a share of boss HP:**
+    - one napalm drop: 7–14 % (cap met; at most 13.6 % on the alien)
+    - one bomb: 4–7 %
+    - one missile salvo (2 × 80): 9–12 %
+  - **Tuning:** napalm burn on bosses 12 → 8 per tick; a bomb that bursts on a boss's body now hits it ×2 (bombs did only 2–4 %).
+  - **Found:** salvos often go to escorts, not the boss (new item P1.8).
+
 
 - [x] **P1.2 Boss time-to-kill.**
   - Write a probe that, for each of the ten bosses, fights it with guns plus missiles from a fixed stand-off, as an average player of level 1 and of level 5, and records the seconds to kill and the HP lost.

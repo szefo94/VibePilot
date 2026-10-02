@@ -86,7 +86,7 @@ export function onUnitDamaged(unit, weapon, remote = false) {
 // --- Bosses on fire ---------------------------------------------------------------------------------------------------
 // Napalm that splashes on a boss (or a boss standing in a burning patch) sticks: flames on its body where it hit,
 // moving with it, and damage every BOSS_BURN.tick frames; every splash refreshes the fire and makes it hotter.
-export const BOSS_BURN = Object.freeze({ frames: 6 * 60, tick: 30, damage: 12, maxHeat: 12, anchors: 10 });
+export const BOSS_BURN = Object.freeze({ frames: 6 * 60, tick: 30, damage: 8, maxHeat: 12, anchors: 10 }); // a full drop ≈ 7–14 % of a boss (tests/boss-balance.mjs --ordnance)
 const burningAir = new Map(); // air unit → { frames, heat, tick, anchors: [points in its own frame] }
 const _a = new THREE.Vector3();
 /** Napalm on air unit `au` (a boss) at world point `at`. */
