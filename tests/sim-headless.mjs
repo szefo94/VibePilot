@@ -184,4 +184,87 @@ const missileMod = await tryImport('../src/sim/aceMissile.js');
     }
 }
 
+// --- The ace brain (src/sim/ace.js) in plain Node: a dogfight, a lonely patrol, still no DOM ---
+const aceMod = await tryImport('../src/sim/ace.js');
+{
+    const NAMES = ['dogfight', 'lonelyAce', 'simNoDom'];
+    if (aceMod._error) for (const n of NAMES) check(n, false, aceMod._error);
+    else {
+        const { Object3D } = await import('../three.module.min.js');
+        const { RIVAL, RIVAL_SKILL, maxSpeed } = await import('../src/config.js');
+        const { mulberry32 } = await import('../src/sim/rng.js');
+        // a flat synthetic height field over the whole map (heights 0 → TERRAIN_SAMPLING.surface)
+        const cell = TERRAIN_SAMPLING.cell, n = Math.ceil(4200 / cell) + 1;
+        const fields = [{ x0: -2100, z0: -2100, nx: n, nz: n, h: new Float32Array(n * n) }];
+        const finite = ace => [...ace.group.position.toArray(), ...ace.group.quaternion.toArray()].every(Number.isFinite);
+        const makeWorld = (targetsOf) => {
+            const calls = { fireGun: 0, launchMissile: 0, crash: 0, midAir: 0, flares: 0, contact: 0 };
+            let step = 0;
+            const world = {
+                calls, tick() { step++; },
+                rng: mulberry32(7), tier: () => RIVAL_SKILL.medium, enemyDamage: () => 1, enemyFireInterval: () => 1,
+                heightAt: (x, z) => heightAt(fields, x, z), now: () => step, gameOver: false,
+                targets: ace => targetsOf(ace), targetById: (id, ace) => targetsOf(ace).find(t => t.id === id) || null,
+                traffic: ace => targetsOf(ace).map(t => t.position), incoming: () => [],
+                pickups: () => ({ collectibles: [], markers: [] }), farmUnits: () => [],
+                decoy() {}, onContact() { calls.contact++; }, onFlares() { calls.flares++; },
+                fireGun() { calls.fireGun++; }, launchMissile() { calls.launchMissile++; }, dropBomb() {}, unitHit() {},
+                crash() { calls.crash++; }, collide: () => null, midAir() { calls.midAir++; }, onChanged() {}, onLevelUp() {},
+            };
+            return world;
+        };
+        const spawn = (id, x, z, heading, opts = {}) => {
+            const group = new Object3D();
+            group.position.set(x, 50, z); group.rotation.set(0, heading, 0); group.updateMatrixWorld(true);
+            return aceMod.createAce({ id, callsign: id, group, hp: 100, xp: RIVAL.xpPerAce, level: 1, tier: RIVAL_SKILL.medium, ...opts });
+        };
+        const asTarget = ace => ({ id: ace.id, local: false, position: ace.group.position, quaternion: ace.group.quaternion,
+            get speed() { return ace.fl.speed; }, get alive() { return ace.hp > 0 && !ace.crashed; }, get flares() { return ace.wpn.flareTimer > 0; } });
+
+        // dogfight: two aces hunting each other for 1800 steps
+        {
+            const a = spawn('red', -250, 0, Math.PI / 2), b = spawn('blue', 250, 0, -Math.PI / 2);
+            const ta = asTarget(a), tb = asTarget(b);
+            const world = makeWorld(ace => (ace === a ? [tb] : [ta]));
+            const travelled = [0, 0], prev = [a.group.position.clone(), b.group.position.clone()], modes = new Set();
+            let threw = null, allFinite = true;
+            try {
+                for (let i = 0; i < 1800; i++) {
+                    world.tick();
+                    [a, b].forEach((ace, k) => {
+                        if (ace.crashed) return;
+                        aceMod.stepAce(ace, 1, world);
+                        travelled[k] += ace.group.position.distanceTo(prev[k]); prev[k].copy(ace.group.position);
+                        allFinite &&= finite(ace) && Number.isFinite(ace.fl.speed);
+                        modes.add(ace.ai.mode);
+                    });
+                }
+            } catch (e) { threw = String(e && e.stack || e); }
+            const c = world.calls;
+            check('dogfight', !threw && allFinite && travelled.every(d => d > 500) && c.fireGun > 0 && c.crash === 0,
+                { threw, allFinite, travelled: travelled.map(Math.round), calls: c, modes: [...modes], maxSpeed });
+        }
+        // lonelyAce: nothing to hunt at all — it patrols
+        {
+            const ace = spawn('solo', 0, 0, 0.3, { quiet: true });
+            const world = makeWorld(() => []);
+            const start = ace.group.position.clone();
+            let threw = null, allFinite = true, travelled = 0;
+            const prev = start.clone();
+            try {
+                for (let i = 0; i < 600; i++) {
+                    world.tick();
+                    aceMod.stepAce(ace, 1, world);
+                    travelled += ace.group.position.distanceTo(prev); prev.copy(ace.group.position);
+                    allFinite &&= finite(ace);
+                }
+            } catch (e) { threw = String(e && e.stack || e); }
+            check('lonelyAce', !threw && allFinite && travelled > 200 && !ace.crashed && world.calls.fireGun === 0,
+                { threw, allFinite, travelled: Math.round(travelled), mode: ace.ai.mode, crashed: ace.crashed });
+        }
+        check('simNoDom', typeof document === 'undefined' && typeof window === 'undefined' && typeof aceMod.stepAce === 'function',
+            { document: typeof document, window: typeof window });
+    }
+}
+
 process.exit(failures ? 1 : 0);
