@@ -34,7 +34,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   4. A parity test shows that server bots, stepped at 60 Hz fixed sub-steps, behave like the browser ace. No more than the set number of bots chase one human at a time. A room with no humans stops simulating until someone joins.
   5. The server holds the room's terrain from the World Manifest and reports any client whose terrain hash doesn't match. On the dev PC, the browser suites run on Node 24 without the playwright-core workaround.
 
-**Plans**: 9/9 plans executed
+**Plans**: 9/10 plans executed (01-10 gap closure planned)
 
 Plans:
 **Wave 1**
@@ -59,6 +59,7 @@ Plans:
 **Wave 7** *(blocked on Wave 6 completion)*
 - [x] 01-08-PLAN.md — [mp] server-owned base-unit HP, bots farm again, two-branch phase gate
 - [x] 01-09-PLAN.md — [mp] multiplayer docs for server-run TDM bots, protocol v12 and Node 24 (same wave as 01-08)
+- [ ] 01-10-PLAN.md — [mp] gap closure: BOT badge and tier stars in kill-feed lines (UAT gap 1, BOT-05)
 
 **Branch**: The `src/sim/` extraction, the thin `rival.js` adapter and the Node 24 test setup land on `master` first (worktree `C:\Programowanie\VibePilot-master`) and are then merged into `multiplayer`. Server bots, protocol v12 and the World Manifest are `multiplayer`-only.
 **Research flag**: Untangling the `rival.js` singletons and imports without changing single-player behaviour; lag-compensated hit checks; tick parity.
@@ -157,7 +158,7 @@ Phases run in numeric order: 1 → 2 → 3 → 4 → 5 → 6. Phases 5 and 6 tou
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Server-Run Bots in TDM | 9/9 | In Progress|  |
+| 1. Server-Run Bots in TDM | 9/10 | In Progress|  |
 | 2. Live on the Pi | 0/TBD | Not started | - |
 | 3. Pilot Career and Match Loop | 0/TBD | Not started | - |
 | 4. Capture the Flag, Co-op Waves and Rotation | 0/TBD | Not started | - |
