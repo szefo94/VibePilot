@@ -42,7 +42,7 @@ import { askName } from './lobby.js';
 import { defaultCallsign, saveCallsign } from './callsigns.js';
 import { startCoop, updateCoop } from './coop.js';
 import { startWorldManifest } from './worldManifest.js';
-import { COLLISION_MARK, botKiller, botRoster, startBots, updateBots } from './bots.js';
+import { COLLISION_MARK, botKiller, botRoster, botTag, startBots, updateBots } from './bots.js';
 import { startFlag } from './flag.js';
 import { openRoomPicker } from './rooms.js';
 import { startPlot, updatePlot } from './plot.js';
@@ -155,9 +155,6 @@ if (net.enabled) {
         if ((chipTimer -= rawDelta) <= 0) { chipTimer = 0.25; renderChip(); }
     });
 
-    // A team bot's tag in the roster: BOT and its tier's stars (★ weak … ★★★ ace), remembered for a bot between lives
-    const botStars = new Map();
-    const botTag = name => `BOT${botStars.get(name) ? ` ${'★'.repeat(botStars.get(name))}` : ''}`;
     /** Status line plus the roster: you first, then everyone else in their colour. */
     function renderChip() {
         chip.dataset.status = net.status;
@@ -185,10 +182,9 @@ if (net.enabled) {
                 add(peer.team, `p${peer.id}`, peer.name, colorKey(peer), last && !last.alive ? ' (down)' : last ? ` · ${last.hp} HP` : '');
             }
             const listed = new Set();
-            for (const b of botRoster()) { // the server's team bots (tdm) or the host's aces
+            for (const b of botRoster()) { // the server's team bots (tdm, tagged BOT and their tier's stars by botTag) or the host's aces
                 const key = b.team === null ? 'ace' : `t${b.team}`, target = b.target != null && b.team === null ? ` → ${nameOf(b.target)}` : '';
                 listed.add(b.name);
-                if (b.stars) botStars.set(b.name, b.stars);
                 add(b.team, `b:${b.name}`, b.team === null ? `☠ ${b.name}` : `${b.name} ${botTag(b.name)}`, key, b.down ? ' (down)' : ` · LV ${b.lvl} · ${b.hp} HP${target}`);
             }
             if (MODES[net.mode].teams) { // team bots between lives: the server still has their record

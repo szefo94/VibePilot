@@ -103,3 +103,8 @@ body.touch #scoreboard table { font-size: 11px; }
 body.touch #scoreboard .sb-note { display: none; }
 .sb-open { display: none; }
 body.touch .sb-open { display: inline-block; }
+
+/* Kill feed: a bot's callsign is followed by a small grey BOT badge and its gold tier stars, as on its name tag (src/mp/bots.js feedLine) */
+.kill-notif .feed-bot { display: inline-block; background: rgba(150, 150, 150, 0.35); color: #bdbdbd; font-size: 0.7em; padding: 0 0.4em;
+    border-radius: 3px; vertical-align: middle; letter-spacing: 0.05em; text-shadow: none; }
+.kill-notif .feed-stars { color: #e6c25a; text-shadow: none; }

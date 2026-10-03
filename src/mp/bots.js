@@ -132,6 +132,49 @@ let mslGeo = null, mslMat = null;
 const mslMesh = () => new THREE.Mesh(mslGeo ??= new THREE.CylinderGeometry(0.3, 0.3, 3, 6).rotateX(Math.PI / 2), mslMat ??= new THREE.MeshBasicMaterial({ color: 0xff2233 }));
 const warnEl = document.getElementById('rival-warning');
 let lastBotHit = null, warned = '';
+// tdm: a server bot's callsign → its tier's stars, from the roster; never cleared, so a bot between lives keeps them
+const starsByName = new Map();
+const tagFor = stars => (stars > 0 ? `BOT ${'★'.repeat(stars)}` : 'BOT');
+
+/** A team bot's tag after its callsign: BOT and its tier's stars (★ weak … ★★★ ace) when known — the roster chip and the kill feed (D-01, D-02). */
+export function botTag(name) { return tagFor(starsByName.get(name) ?? 0); }
+
+/**
+ * A kill-feed token for a name taken from a message's bot field (BOT_DOWN name / byBot, DOWN bot) — never a player's name.
+ * Only the server's team bots (tdm) are badged; the pvp/coop aces keep their plain text.
+ * @returns {{ name: string, bot: boolean, stars: number }}
+ */
+export function botRef(name) {
+    const n = String(name);
+    return { name: n, bot: serverBots, stars: starsByName.get(n) ?? 0 };
+}
+
+/**
+ * A kill-feed line from parts — strings and botRef tokens: a bot's callsign is followed by a small grey BOT badge and its
+ * gold tier stars. The line goes out as plain text (showNotification), then its children are rebuilt from text nodes and
+ * spans, so a callsign is never parsed as markup and the line's textContent stays the plain text.
+ */
+export function feedLine(parts, hl = false) {
+    const text = parts.map(p => (p && typeof p === 'object' ? (p.bot ? `${p.name} ${tagFor(p.stars)}` : p.name) : String(p ?? ''))).join('');
+    feed(text, hl);
+    const el = document.body.lastElementChild; // showNotification appends synchronously (nothing when it returned early)
+    if (!el?.classList.contains('kill-notif') || el.textContent !== text) return;
+    const nodes = [];
+    for (const p of parts) {
+        if (!(p && typeof p === 'object')) { nodes.push(String(p ?? '')); continue; }
+        nodes.push(p.name);
+        if (!p.bot) continue;
+        const badge = document.createElement('span');
+        badge.className = 'feed-bot'; badge.textContent = 'BOT';
+        nodes.push(' ', badge);
+        if (p.stars > 0) {
+            const stars = document.createElement('span');
+            stars.className = 'feed-stars'; stars.textContent = '★'.repeat(p.stars);
+            nodes.push(' ', stars);
+        }
+    }
+    el.replaceChildren(...nodes);
+}
 
 function botFor(m) {
     let b = bots.get(m.id);
@@ -193,7 +236,9 @@ function setRoster(list) {
     roster.clear();
     for (const e of list.slice(0, MAX_BOTS)) {
         if (typeof e?.id !== 'string' || (e.team !== 0 && e.team !== 1)) continue;
-        roster.set(e.id, { id: e.id, name: String(e.name ?? 'Bot').slice(0, 24), team: e.team, tier: typeof e.tier === 'string' ? e.tier : null, lvl: e.lvl | 0, mh: +e.mh || 1 });
+        const r = { id: e.id, name: String(e.name ?? 'Bot').slice(0, 24), team: e.team, tier: typeof e.tier === 'string' ? e.tier : null, lvl: e.lvl | 0, mh: +e.mh || 1 };
+        roster.set(e.id, r);
+        if (BOT_STARS[r.tier]) starsByName.set(r.name, BOT_STARS[r.tier]);
     }
     for (const [id, b] of bots) {
         const r = roster.get(id);
@@ -438,7 +483,7 @@ export function startBots(mode) {
         if (m.gone) return;
         if (m.by === net.id) { // our kill: shot down, or rammed (a collision, BOT-10: we went down too)
             awardKill(+m.xp || 0);
-            feed(m.col ? `${COLLISION_MARK} You rammed ${m.name}  +${+m.xp || 0} XP` : `★ You shot down ${m.name}  +${m.xp} XP`, true);
+            feedLine(m.col ? [`${COLLISION_MARK} You rammed `, botRef(m.name), `  +${+m.xp || 0} XP`] : ['★ You shot down ', botRef(m.name), `  +${m.xp} XP`], true);
         } else feed(downText(m.name, m.by, m.byBot, m.col), false);
     });
     onHook('radarBlips', blips => {

@@ -3,7 +3,7 @@
 // in PvP, the co-op Freaky mode plot (quest, spawned units, boss, minions, shared reward) and the room picker. Run with `npm run test:mp-browser`; set BROWSER_PATH to a Chromium-based browser (see browser-probes.mjs).
 import { chromium } from 'playwright-core';
 import { startMpServer } from '../server/server.mjs';
-import { MSG } from '../src/net/protocol.js';
+import { BOT_STARS, MSG } from '../src/net/protocol.js';
 
 const PORT = 8790;
 const mp = await startMpServer({ port: PORT, log: () => {} });
@@ -191,10 +191,10 @@ try {
     await B.evaluate(async () => { const { onHook } = await import('./src/game/hooks.js'); window.__downs = 0; onHook('playerDown', () => { window.__downs++; }); });
     const deaths = () => room().stats[`p${b.id}`]?.d ?? 0, d0 = deaths();
     const botKills = id => room().stats[`b:${room().sim.bots.get(id)?.name}`]?.k ?? 0;
-    let ram = null, rammed = false, ramName = null, botK0 = 0;
+    let ram = null, rammed = false, ramName = null, ramStars = 0, botK0 = 0;
     for (let tries = 0; tries < 3 && !rammed; tries++) {
         ram = parkNear(b.id, 0, 0, 12);
-        ramName = room().sim.bots.get(ram)?.name; botK0 = botKills(ram);
+        ramName = room().sim.bots.get(ram)?.name; ramStars = BOT_STARS[room().sim.bots.get(ram)?.tierName] ?? 0; botK0 = botKills(ram);
         await B.evaluate(async id => { const { airUnits } = await import('./src/entities/registry.js'); airUnits.find(x => x.id === `bot-${id}`)?.proxy.ram(); }, ram);
         rammed = await untilHere(() => room().sim.bots.get(ram)?.alive === false, 3000);
     }
@@ -205,11 +205,25 @@ try {
         const lines = [...document.querySelectorAll('.kill-notif')].map(el => el.textContent).filter(t => t.includes(COLLISION_MARK) && t.includes(name));
         return lines.some(t => /You rammed/.test(t)) && lines.some(t => /Collided with/.test(t)); // BOT_DOWN (our kill) and DOWN (our death)
     }, ramName, 3000);
+    // BOT-05: the rammed bot's feed line carries one grey BOT badge and its tier's stars after its callsign (lines stay 8.5 s)
+    const badged = await until(B, async ({ name, stars }) => {
+        const { COLLISION_MARK } = await import('./src/mp/bots.js');
+        const starText = '★'.repeat(stars);
+        const ok = el => {
+            const bots = el.querySelectorAll('.feed-bot'), st = el.querySelectorAll('.feed-stars');
+            return bots.length === 1 && bots[0].textContent === 'BOT' && st.length === 1 && st[0].textContent === starText && el.textContent.includes(`${name} BOT ${starText}`);
+        };
+        const lines = [...document.querySelectorAll('.kill-notif')].filter(el => el.textContent.includes(COLLISION_MARK) && el.textContent.includes(name));
+        return ['You rammed'].every(kind => lines.some(el => el.textContent.includes(kind) && ok(el)));
+    }, { name: ramName, stars: ramStars }, 3000);
+    const lines = await B.evaluate(name => [...document.querySelectorAll('.kill-notif')].filter(el => el.textContent.includes(name))
+        .map(el => ({ text: el.textContent, bot: [...el.querySelectorAll('.feed-bot')].map(x => x.textContent), stars: [...el.querySelectorAll('.feed-stars')].map(x => x.textContent) })), ramName);
     const respawned = await untilHere(() => room().players.get(b.id)?.alive, 8000);
     await wait(1000); // Bravo's page has taken its SPAWN (its shots are checked against the new position)
     const backUp = await B.evaluate(async () => (await import('./src/state.js')).state._playerDown === false);
     check('tdmRamDownsBot', !!ram && rammed && kills() === 2 && rammerDown && botKill && pageDown && feedShown && respawned && backUp,
         { ram, rammed, kills: kills(), rammerDown, botKill, pageDown, feedShown, respawned, backUp }); // a kill and a death each
+    check('tdmKillFeedBotBadge', ramStars > 0 && badged, { ramName, ramStars, lines });
 
     // BOT-10: Bravo flying into Alpha's plane sends the ram claim (HIT ram) to the server, which checks it (tests/mp-server.mjs
     // covers acceptance; the two planes are far apart here, so this one is refused — this checks the browser's wiring)
