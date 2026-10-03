@@ -1,28 +1,33 @@
 /**
  * Multiplayer client: connection, room membership, peer table and message hooks (see MULTIPLAYER.md).
- * Off unless the page is opened with ?mp — the single-player game never touches the network.
+ * Off unless the page is opened with ?mp — the single-player game never loads this module (src/main.js imports
+ * src/mp/ only with ?mp).
  *
- *   ?mp=tdm                connect to the server that served this page in that mode (tdm · pvp · coop · skies);
- *                          a bare ?mp means pvp. The multiplayer server sends its bare address here.
- *   ?mp=wss://host/        …or to another server (&mode= picks the mode then)
- *   &room=name             default "lobby"; without it, a page served by the multiplayer server shows the room picker
- *                          first (src/mp/rooms.js)
+ * The server is resolved in one place, src/net/servers.js resolveServer():
+ *   1. ?mp=wss://host/&mode=<mode>   an explicit server wins (the Pi's own address redirects to Pages with one);
+ *   2. a page on *.github.io         PUBLIC_SERVER (empty until the owner sets it: then "no server" is shown);
+ *   3. any other page                the server that served it.
+ *   ?mp=tdm                picks the mode (tdm · pvp · coop · skies); a bare ?mp means tdm (DEFAULT_MODE)
+ *   &room=name             default "lobby"; without it the room picker shows first (src/mp/rooms.js), for any server
  *   &name=Pilot            shown to other players; without it src/mp/ uses the remembered or a random callsign
+ *
+ * Every HTTP call to the server (/rooms, POST /world) goes to httpOrigin(), derived from net.url.
  *
  * Joining a room whose map seed differs from ours reloads the page onto the room's seed, so everyone flies the
  * same world. Peers are updated from the server's room snapshots (SNAP); src/mp/ renders them.
  */
 import { cleanName, cleanRoom, decode, DEFAULT_MODE, DEFAULT_ROOM, encode, LIMITS, MODES, MSG, PROTOCOL_VERSION } from './protocol.js';
+import { resolveServer } from './servers.js';
 
 const params = new URLSearchParams(location.search);
-const sameHost = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/`;
 const mpParam = params.get('mp');
-const url = mpParam === null ? '' : /^wss?:\/\//.test(mpParam) ? mpParam : sameHost;
+const { url, source } = resolveServer({ mpParam, protocol: location.protocol, host: location.host, hostname: location.hostname });
 const modeParam = Object.hasOwn(MODES, params.get('mode')) ? params.get('mode') : Object.hasOwn(MODES, mpParam) ? mpParam : DEFAULT_MODE;
 
 export const net = {
-    enabled: !!url,
+    enabled: mpParam !== null,
     url,
+    source, // explicit · public · same · none (?mp but no server for this page) · off
     mode: modeParam,
     room: cleanRoom(params.get('room')) || DEFAULT_ROOM,
     name: cleanName(params.get('name')),
@@ -34,8 +39,13 @@ export const net = {
     peers: new Map(), // id → { id, name, slot, samples: [{ t, p, q, hp, alive }] (server time, oldest first) }
     clockOffset: Infinity, // min(local receive time − server time): local ms = server ms + clockOffset
 };
-/** Opened from the multiplayer server without a room: show the room picker before connecting. */
-export const needsRoomPick = () => !!url && url === sameHost && !params.has('room');
+/** Opened without a room (any server: explicit, public or same): show the room picker before connecting. */
+export const needsRoomPick = () => !!url && !params.has('room');
+/** The server's HTTP origin from net.url (ws → http, wss → https, path dropped): /rooms and POST /world go here. */
+export function httpOrigin() {
+    const u = new URL(net.url, location.href);
+    return `${u.protocol === 'wss:' ? 'https:' : u.protocol === 'ws:' ? 'http:' : u.protocol}//${u.host}`;
+}
 export const isHost = () => net.status === 'online' && net.hostId === net.id;
 /** Server time now, estimated from snapshot arrival (lowest observed delay). */
 export const serverNow = () => performance.now() - net.clockOffset;
@@ -122,4 +132,8 @@ export function updateNet(rawDelta, report) {
     if (pingTimer <= 0) { pingTimer = 2; netSend(MSG.PING, { c: performance.now() }); }
 }
 
-export function startNet() { if (net.enabled) connect(); }
+export function startNet() {
+    if (!net.enabled) return;
+    if (!url) { fail('No multiplayer server for this page — open your server\'s link'); return; } // ?mp on Pages, PUBLIC_SERVER unset
+    connect();
+}

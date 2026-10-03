@@ -1,12 +1,13 @@
 /**
- * Room picker: the first screen when the multiplayer server is opened without a room (and "Rooms" in the start and
- * pause menus). It lists the server's rooms (GET /rooms, refreshed every 2 s): the default room of every mode —
- * always there, it starts running when its first pilot joins — and any other room players have opened, each with
- * its players and bots counted separately. A pilot can also open a new room of any mode by name.
- * Joining reloads the page onto that room (?mp=<mode>&room=<name>), where net.js connects.
+ * Room picker: the first screen when a multiplayer page is opened without a room (and "Rooms" in the start and
+ * pause menus). It lists the server's rooms (GET <server>/rooms, cross-origin from Pages, refreshed every 2 s): the
+ * default room of every mode — always there, it starts running when its first pilot joins — and any other room
+ * players have opened, each with its players and bots counted separately. A pilot can also open a new room of any
+ * mode by name. Joining reloads the page, on its own path, onto that room (?mp=<mode>&room=<name>, or
+ * ?mp=<server>&mode=<mode>&room=<name> when the server came from the link), where net.js connects.
  */
 import { cleanRoom, MODES } from '../net/protocol.js';
-import { net } from '../net/net.js';
+import { httpOrigin, net } from '../net/net.js';
 import { askName } from './lobby.js';
 import { saveCallsign } from './callsigns.js';
 
@@ -18,10 +19,14 @@ const MODE_HINT = Object.freeze({
     skies: 'Just flying together · no enemies',
 });
 
-/** Where a room link goes: this page's server, that mode and room, the current callsign, straight into the flight. */
+/**
+ * Where a room link goes: this page's path (Pages serves the game under /VibePilot/), the same server — kept in the
+ * link when it was explicit (?mp=wss://…&mode=…) — that mode and room, the current callsign, straight into the flight.
+ */
 function roomUrl(mode, room) {
-    const u = new URL('/', location.href);
-    u.searchParams.set('mp', mode);
+    const u = new URL(location.pathname, location.href); // no old query
+    if (net.source === 'explicit') { u.searchParams.set('mp', net.url); u.searchParams.set('mode', mode); }
+    else u.searchParams.set('mp', mode);
     u.searchParams.set('room', room);
     if (net.name) u.searchParams.set('name', net.name);
     u.searchParams.set('autostart', '');
@@ -76,7 +81,7 @@ export function openRoomPicker({ canClose = false } = {}) {
         let timer = 0, first = true;
         const refresh = async () => {
             try {
-                const res = await fetch('/rooms', { cache: 'no-store' });
+                const res = await fetch(`${httpOrigin()}/rooms`, { cache: 'no-store' }); // the WebSocket server's, maybe cross-origin
                 const { rooms } = await res.json();
                 const focused = document.activeElement?.closest?.('.mp-room') ? [...list.children].indexOf(document.activeElement) : -1;
                 list.replaceChildren(...rooms.map(row));
@@ -97,7 +102,7 @@ export function openRoomPicker({ canClose = false } = {}) {
         };
         dialog.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape' && canClose) close(); }); // typing must not reach game shortcuts
         dialog.querySelector('.mp-back')?.addEventListener('click', close);
-        dialog.querySelector('.mp-sp').addEventListener('click', () => location.assign(new URL('/?sp', location.href).href));
+        dialog.querySelector('.mp-sp').addEventListener('click', () => location.assign(new URL(`${location.pathname}?sp`, location.href).href)); // same path; ?sp keeps an MP server's / from redirecting
         dialog.querySelector('.mp-rename').addEventListener('click', async () => {
             const name = await askName({ room: net.room, mode: net.mode, current: net.name });
             if (name) { net.name = name; saveCallsign(name); pilot.textContent = name; }

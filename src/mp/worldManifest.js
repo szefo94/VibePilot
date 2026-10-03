@@ -16,7 +16,7 @@ import { terrainFields } from '../world/terrain.js';
 import { showNotification } from '../ui/notifications.js';
 import { MSG, WORLD } from '../net/protocol.js';
 import { manifestHash } from '../net/hash.js';
-import { net, netSend, onNet } from '../net/net.js';
+import { httpOrigin, net, netSend, onNet } from '../net/net.js';
 
 let manifest = null, hash = null;
 const st = { sent: false, uploaded: false, ok: false, bad: false };
@@ -55,12 +55,6 @@ export function buildManifest() {
     };
     const m = { v: WORLD.version, seed: window.__vpSeed >>> 0, mode: net.mode, fields, units, pickups };
     return { manifest: m, h: manifestHash(m) };
-}
-
-/** The server's HTTP origin from net.url: ws → http, wss → https, path dropped. */
-function httpOrigin() {
-    const u = new URL(net.url, location.href);
-    return `${u.protocol === 'wss:' ? 'https:' : u.protocol === 'ws:' ? 'http:' : u.protocol}//${u.host}`;
 }
 
 function report() {

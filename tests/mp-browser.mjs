@@ -1,9 +1,15 @@
 // Multiplayer browser checks: a real server and two headless players (host + guest), driven through the live ES
 // modules with dynamic import(). Covers team deathmatch (teams, the server's bots, the flag, kills/deaths, score) and Ace Hunt
-// in PvP, the co-op Freaky mode plot (quest, spawned units, boss, minions, shared reward) and the room picker. Run with `npm run test:mp-browser`; set BROWSER_PATH to a Chromium-based browser (see browser-probes.mjs).
+// in PvP, the co-op Freaky mode plot (quest, spawned units, boss, minions, shared reward), the room picker and the client served
+// like GitHub Pages (another origin, under /VibePilot/) with ?mp=ws://<server>/. Run with `npm run test:mp-browser`; set BROWSER_PATH to a Chromium-based browser (see browser-probes.mjs).
+import { createServer } from 'node:http';
+import { readFile, stat } from 'node:fs/promises';
+import { extname, join, normalize, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { startMpServer } from '../server/server.mjs';
 import { BOT_STARS, MSG } from '../src/net/protocol.js';
+import { resolveServer } from '../src/net/servers.js';
 
 const PORT = 8790;
 const mp = await startMpServer({ port: PORT, log: () => {} });
@@ -26,6 +32,46 @@ async function until(page, fn, arg, timeout = 120000) {
     return false;
 }
 
+// --- Which server a page connects to (src/net/servers.js): pure, checked in Node --------------------------------
+{
+    const pages = { protocol: 'https:', host: 'szefo94.github.io', hostname: 'szefo94.github.io' };
+    const local = { protocol: 'http:', host: '127.0.0.1:8787', hostname: '127.0.0.1' };
+    const tls = { protocol: 'https:', host: 'mp.example.test', hostname: 'mp.example.test' };
+    const pub = 'wss://mp.example.test/';
+    const r = (page, mpParam, p) => resolveServer({ ...page, mpParam }, p);
+    const same = (a, b) => a.url === b.url && a.source === b.source;
+    check('serverPickExplicitWins', same(r(pages, 'ws://127.0.0.1:9/', pub), { url: 'ws://127.0.0.1:9/', source: 'explicit' })
+        && same(r(local, 'wss://other.example/', ''), { url: 'wss://other.example/', source: 'explicit' }) && same(r(local, null, pub), { url: '', source: 'off' }));
+    check('serverPickPagesPublic', same(r(pages, null, pub), { url: '', source: 'off' }) && same(r(pages, 'tdm', pub), { url: pub, source: 'public' })
+        && same(r({ ...pages, hostname: 'SZEFO94.GitHub.IO' }, 'coop', pub), { url: pub, source: 'public' }));
+    check('serverPickPagesNone', same(r(pages, 'tdm', ''), { url: '', source: 'none' }) && same(r(pages, 'tdm'), { url: '', source: 'none' }));
+    check('serverPickSameHost', same(r(local, 'tdm', pub), { url: 'ws://127.0.0.1:8787/', source: 'same' }));
+    check('serverPickSameHostTls', same(r(tls, 'pvp', ''), { url: 'wss://mp.example.test/', source: 'same' }));
+    // ?mp= (empty, e.g. a redirect whose Host failed the check) behaves exactly like a bare ?mp (URLSearchParams gives '' for both)
+    check('serverPickEmptyParam', same(r(local, '', pub), { url: 'ws://127.0.0.1:8787/', source: 'same' }) && same(r(pages, '', pub), { url: pub, source: 'public' })
+        && same(r(pages, '', ''), { url: '', source: 'none' }) && new URLSearchParams('?mp=').get('mp') === new URLSearchParams('?mp').get('mp'));
+}
+
+/** A static host like GitHub Pages: the project root under /VibePilot/ on its own origin (port 0: any free port). */
+function pagesHost() {
+    const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
+    const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json' };
+    const server = createServer(async (req, res) => {
+        try {
+            let path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+            if (!path.startsWith('/VibePilot/') || path.split('/').includes('..')) throw new Error('outside');
+            path = path.slice('/VibePilot'.length);
+            if (path.endsWith('/')) path += 'index.html';
+            const file = normalize(join(root, path));
+            if (!file.startsWith(root + sep) || !(await stat(file)).isFile()) throw new Error('not a file');
+            res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' }).end(await readFile(file));
+        } catch {
+            res.writeHead(404).end('Not found');
+        }
+    });
+    return new Promise((done, fail) => { server.once('error', fail); server.listen(0, '127.0.0.1', () => done(server)); });
+}
+
 /** A player in its own browser context; resolves once online with the room's map and enemies built. */
 async function player(query, tag, joinsExisting) {
     const page = await (await browser.newContext({ viewport: { width: 900, height: 600 } })).newPage();
@@ -43,6 +89,7 @@ const stats = page => page.evaluate(async () => {
     return { id: net.id, team: net.team, score: net.score, kd: net.stats, bots: b.botStats(), roster: document.getElementById('net-status').innerText };
 });
 
+let pages = null, mp2 = null; // the Pages case's static host and second server (closed at the end)
 try {
     // --- Team deathmatch: the server flies the bots, the browsers draw them -------------------------------------
     // A fixed map (seed): bot spawns and the terrain they fly over are the same every run
@@ -355,6 +402,30 @@ try {
     await P.waitForURL(/room=lobby/, { timeout: 120000 }); // joining reloads the page: slow under load
     const joined = await until(P, async () => { const { net } = await import('./src/net/net.js'); return net.status === 'online' && net.mode === 'skies' && net.room === 'lobby'; }, undefined, 60000);
     check('pickerJoinsRoom', joined);
+    await P.context().close();
+
+    // --- Pages: a page from another origin under /VibePilot/, opened with ?mp=ws://<server>/ (HOST-04, D-09) ----------
+    // The picker lists that server's rooms, its links keep the path and the server, the page joins and uploads its world
+    pages = await pagesHost();
+    const pagesOrigin = `http://127.0.0.1:${pages.address().port}`;
+    mp2 = await startMpServer({ port: 0, log: () => {}, allowedOrigins: [pagesOrigin] });
+    const server2 = `ws://127.0.0.1:${mp2.port}/`;
+    const W = await (await browser.newContext({ viewport: { width: 1100, height: 700 } })).newPage();
+    W.on('pageerror', e => errors.push(`W: ${e.message}`));
+    W.setDefaultTimeout(120000);
+    await W.goto(`${pagesOrigin}/VibePilot/index.html?mp=${server2}`, { timeout: 120000 });
+    const listed = await W.waitForFunction(() => document.querySelectorAll('#mp-rooms .mp-room').length >= 4, undefined, { timeout: 120000 }).then(() => true, () => false);
+    const gRows = listed ? await W.$$eval('#mp-rooms .mp-room', els => els.map(e => e.innerText.replace(/\s+/g, ' '))) : [];
+    check('pagesRoomPickerCrossOrigin', listed && gRows.some(r => r.includes('Team deathmatch · lobby')), gRows);
+    await W.click('#mp-rooms .mp-room:has-text("Team deathmatch · lobby")');
+    await W.waitForURL(/room=lobby/, { timeout: 120000 });
+    const link = new URL(W.url());
+    check('pagesRoomLinkKeepsPath', link.origin === pagesOrigin && link.pathname === '/VibePilot/index.html' && link.searchParams.get('mp') === server2
+        && link.searchParams.get('mode') === 'tdm' && link.searchParams.get('room') === 'lobby', link.href);
+    const gOnline = await until(W, async () => { const { net } = await import('./src/net/net.js'); return net.status === 'online' && net.mode === 'tdm' && net.room === 'lobby'; }, undefined, 120000);
+    check('pagesJoinsCrossOrigin', gOnline && new URL(W.url()).pathname === '/VibePilot/index.html', W.url());
+    check('pagesManifestCrossOrigin', await untilHere(() => mp2.debugRoom('tdm:lobby')?.world.ready, 60000));
+    await W.context().close();
 } catch (e) {
     failures++;
     console.log(`FAIL exception ${e.message}`);
@@ -362,6 +433,8 @@ try {
 check('noPageErrors', errors.length === 0, errors.slice(0, 5));
 await browser.close();
 await mp.close();
+await mp2?.close();
+await new Promise(r => pages ? pages.close(r) : r());
 console.log(failures ? `${failures} failure(s)` : 'all passed');
 process.exit(failures ? 1 : 0);
 
