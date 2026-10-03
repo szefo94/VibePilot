@@ -439,6 +439,10 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
     const gone = got(blue, MSG.BOT_DOWN).find(d => d.gone), roster2 = got(blue, MSG.BOT_ROSTER).at(-1)?.bots ?? [];
     check('botLeavesForPlayer', red2.first.team === 0 && red2.first.bots?.length === 8 && gone?.team === 0 && roster.find(b => b.id === gone.bot)?.tier === 'easy'
         && roster2.length === 7 && roster2.filter(b => b.team === 0).length === 3 && !roster2.some(b => b.id === gone.bot), { gone, n: roster2.length });
+    {   // WR-01: the joiner's first spawn has its grace in the sim too (the sim learns of it only after placeAtSpawn)
+        const grace = room().sim.humans.get(red2.first.id)?.graceUntil ?? -Infinity, left = grace - performance.now();
+        check('joinSpawnGrace', left > 1000 && left <= 5000, { left });
+    }
 
     // Players' hits on bots go to the server: a teammate's hit does nothing, an enemy's lethal hit downs the bot for the shooter
     const redBot = roster2.find(b => b.team === 0), blueBot = roster2.find(b => b.team === 1 && b.tier === 'easy'), blueBot2 = roster2.find(b => b.team === 1 && b.tier === 'medium');

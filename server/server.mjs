@@ -140,7 +140,8 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         Object.assign(c, { p: s.p, q: s.q, s: 0.3, hp: c.mh ?? 100, f: 0, alive: true, at: Date.now(), strikes: 0, respawnAt: 0, lastPvpHit: null });
         c.room.sim?.combat.clearHit(c.id); // a new life: no kill credit carries over from the last one (CR-03)
         const now = performance.now(); // the sim's clock: bot fire can't hurt a fresh spawn for GRACE_PERIOD
-        c.room.sim?.updateHuman(c.id, { p: c.p, q: c.q, s: c.s, alive: true, t: now, spawn: true, graceUntil: now + GRACE_PERIOD * 1000 });
+        c.graceUntil = now + GRACE_PERIOD * 1000; // kept for syncBots: on join the sim doesn't know this human yet (WR-01)
+        c.room.sim?.updateHuman(c.id, { p: c.p, q: c.q, s: c.s, alive: true, t: now, spawn: true, graceUntil: c.graceUntil });
         return s;
     }
 
@@ -248,7 +249,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         if (!sim) return;
         const humans = [...room.players.values()];
         sim.setHumans(humans.map(c => ({ id: c.id, team: c.team, name: c.name, alive: c.alive })));
-        for (const c of humans) sim.updateHuman(c.id, { p: c.p, q: c.q, s: c.s, alive: c.alive, t: performance.now() });
+        for (const c of humans) sim.updateHuman(c.id, { p: c.p, q: c.q, s: c.s, alive: c.alive, t: performance.now(), graceUntil: c.graceUntil });
         const before = new Map(sim.bots);
         room.director.sync([0, 1].map(t => humans.filter(c => c.team === t).length), performance.now(), humans.map(c => c.name));
         let statsChanged = false;
