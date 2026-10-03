@@ -43,7 +43,9 @@ TICK ♥  0.53 ms ▅▇▃▅▃▃▄█  max 2.2 ms of 50 ms
 - **TICK:** how long one server tick takes, against its 50 ms budget. It turns yellow and then red as the load rises. The heart beats with every redraw, showing that the server is alive.
 - **Coloured log lines:** kills (`☠ Ghost#3 ➜ Hawk#5 down`), bosses (`@ BOSS KRAKEN appears`, `★ BOSS defeated`) and quests (`☣ quest: Sonar Ghost`, `✔ quest done: …`) appear in the log in colour. Written to a file, they are plain text.
 
-A server whose rss keeps climbing while the player count stays flat is leaking memory. `--no-mem` hides the line. When the output goes to a file, it is written there once a minute instead. Behind a tunnel or reverse proxy (Cloudflare, nginx), add `--trust-proxy` to log the players' IPs rather than the proxy's.
+A server whose rss keeps climbing while the player count stays flat is leaking memory. `--no-mem` hides the line. When the output goes to a file, it is written there once a minute instead.
+
+Behind a tunnel or reverse proxy on the same machine, every connection arrives from `127.0.0.1`. Tell the server which header carries the player's real address with `--trust-proxy cloudflare` (Cloudflare Tunnel: `CF-Connecting-IP`) or `--trust-proxy xff` (Caddy, nginx: the last `X-Forwarded-For` entry). The header is believed only when the connection comes from this machine (loopback), so a player can't pick their own address. The per-IP connection limit uses that address. Without the option, everyone behind the tunnel shares one address and the server fills up after `--max-per-ip` connections; the server prints a warning about this at start.
 
 Address options:
 
@@ -72,13 +74,20 @@ npm run mp-server -- --help
 | `--tls` | off | Serve `https://` with a self-signed certificate (see [HTTPS](#https)) |
 | `--public <hosts>` | – | Public IPs or names to include in that certificate, e.g. your public IP such as `203.0.113.7` |
 | `--tls-cert <file>` + `--tls-key <file>` | – | Use your own certificate instead |
-| `--origins <list>` | any | Extra websites allowed to connect, comma-separated (only needed if the game is served from somewhere else) |
+| `--origins <list>` | any | Extra websites allowed to connect, comma-separated (only needed if the game is served from somewhere else). Any other page is refused (403). |
+| `--trust-proxy <mode>` | none | `cloudflare` or `xff`: take the player's IP from the tunnel's / proxy's header, believed only from this machine (see above). Any other value stops the start. |
+| `--max-per-ip <n>` | `6` | WebSocket connections from one player address; one more is refused (429). `0` = no limit (e.g. a load test from one machine). |
+| `--max-clients <n>` | `384` | WebSocket connections in total, handshakes included (every room full + 20 %). `0` = no limit. |
+| `--max-rooms <n>` | `32` | Rooms open at once; a new room past it gets "server full". |
+| `--client-url <url>` | – | The game's own site, ending in `/` (e.g. `https://<user>.github.io/VibePilot/`). The server then serves **no game files**: its bare address redirects there with `?mp=wss://<this server>/` in the link, so everyone plays from one site with one save. |
+| `--no-geo` | off | Log IP addresses only; don't send them to ip-api.com for a location |
 | `--help` (`-h`) | – | Show the options |
 
 **Environment variables** do the same (for services and scripts); command-line options win:
 
 | Shell | Example |
 |---|---|
+| Any option | `PORT`, `HOST`, `ALLOWED_ORIGINS`, `TRUST_PROXY`, `MAX_PER_IP`, `MAX_CLIENTS`, `MAX_ROOMS`, `CLIENT_URL`, `TLS_CERT` / `TLS_KEY` |
 | PowerShell | `$env:PORT=9000; $env:HOST='0.0.0.0'; npm run mp-server` |
 | bash | `PORT=9000 HOST=0.0.0.0 npm run mp-server` |
 | systemd | `Environment=PORT=9000` in the unit file |
@@ -169,26 +178,45 @@ npm run mp-server -- --port 8787
 cloudflared tunnel --url http://localhost:8787      # second terminal
 ```
 
-`cloudflared` prints `https://<random>.trycloudflare.com`. Friends open that address. The address changes on every start, so it suits a one-evening session. Install `cloudflared` with `winget install Cloudflare.cloudflared` on Windows, or see the Pi guide.
+`cloudflared` prints `https://<random>.trycloudflare.com`. Friends open that address. The address changes on every start, so it suits a one-evening session. Install `cloudflared` with `winget install Cloudflare.cloudflared` on Windows, or see the Pi guide. Add `--trust-proxy cloudflare` to the server command if more than six people (or tabs) will play, so each player is counted by their own address.
 
-### E. The internet: permanent (Raspberry Pi or another always-on machine)
+### E. The internet: permanent (Raspberry Pi behind a Cloudflare named tunnel)
 
-Run it as a service behind a Cloudflare Tunnel or Tailscale Funnel. The full walkthrough is in [server-setup-raspberry-pi.md](server-setup-raspberry-pi.md). To use a port other than 8787 there, change it in **both** places:
+The production setup: the server runs as a systemd service on the Pi, bound to `127.0.0.1`, and a **Cloudflare named tunnel** on your own domain carries `wss://mp.<your-domain>/` to it. No router ports are opened and your home IP is never published. The full walkthrough is in [server-setup-raspberry-pi.md](server-setup-raspberry-pi.md); the files are in `server/deploy/`.
+
+The service starts the server with the production flags (from `server/deploy/vibepilot-mp.service`):
+
+```sh
+node server/server.mjs --origins https://<user>.github.io --trust-proxy cloudflare \
+  --client-url https://<user>.github.io/VibePilot/ --max-per-ip 6 --no-geo --no-mem
+```
+
+| Flag | Why |
+|---|---|
+| `--origins https://<user>.github.io` | Only the Pages site may open a connection |
+| `--trust-proxy cloudflare` | Each player is counted by the `CF-Connecting-IP` the tunnel sets, not the tunnel's `127.0.0.1` |
+| `--client-url https://<user>.github.io/VibePilot/` | `https://mp.<your-domain>/` redirects to the Pages site with the server in the link; the Pi serves only the WebSocket, `/rooms`, `/health` and `POST /world` |
+| `--max-per-ip 6` | One address can't take the whole server |
+| `--no-geo` | Players' IPs are not sent to a lookup service |
+| `--no-mem` | No live memory line in the journal (a line a minute instead) |
+
+To use a port other than 8787, change it in **both** places:
 
 | Where | Setting |
 |---|---|
 | `/etc/systemd/system/vibepilot-mp.service` | `Environment=PORT=9000` |
-| `/etc/cloudflared/config.yml` | `service: http://localhost:9000`, or `tailscale funnel --bg 9000` |
+| `/etc/cloudflared/config.yml` | `service: http://127.0.0.1:9000` (the address, not `localhost`, which may resolve to IPv6 `::1`) |
 
 Then run `sudo systemctl daemon-reload && sudo systemctl restart vibepilot-mp cloudflared`.
 
-> Don't expose the port directly with router port forwarding. Browsers on the `https` internet need `wss://`, which the tunnel provides.
+> Don't expose the port directly with router port forwarding, and don't run a directly reachable server with `--trust-proxy`: the header is only trusted from loopback, so it would do nothing useful there. Browsers on the `https` internet need `wss://`, which the tunnel provides.
 
 ## 4. Check that it runs
 
 | Check | Expected |
 |---|---|
-| `http://localhost:<port>/health` | `{"uptimeS":…,"rooms":[…],"players":N}` |
+| `http://localhost:<port>/health` (on the server machine) | `{"uptimeS":…,"rooms":[…],"players":N,"worldMismatches":0}` with each room's name and seed |
+| `https://mp.<your-domain>/health` (through the tunnel) | Counts only: `{"uptimeS":…,"rooms":2,"players":5}` |
 | Team deathmatch has bots | The first player's browser sends the room's map to the server (`POST /world`, automatic). Only a failure is logged: `⚠ world upload …`. |
 | Server terminal | `+ Name#id → skies:room slot n (count)` for each player that joins |
 | In the game | The roster panel under Targets says `● SHARED SKIES · ROOM … · N MS` |
@@ -200,6 +228,8 @@ Then run `sudo systemctl daemon-reload && sudo systemctl restart vibepilot-mp cl
 | `Port 8787 is already in use` | Another server is running: close it, or use the suggested `--port`. |
 | `No permission to use port 80` | Ports below 1024 need admin rights. Use 8787 (or similar), plus a tunnel for a clean address. |
 | `Invalid port "…"` | Use a whole number from 1 to 65535. |
+| `Invalid --trust-proxy "…"` / `argument missing` | `--trust-proxy` now takes a mode: `--trust-proxy cloudflare` or `--trust-proxy xff`. |
+| Several players get "server busy" / can't connect at once behind a tunnel | The server counts them all as `127.0.0.1`: add `--trust-proxy cloudflare` (the start warning says so). |
 | Works on the phone, not on a PC with a VPN | The VPN drops plain HTTP on port 443: start with `--tls` and use `https://`. |
 | Other devices can't open the page | Use `--host 0.0.0.0`, the `network:` address (not `localhost`), and the firewall rule from B or C. On Windows, check that the rule exists: `Get-NetFirewallRule -DisplayName "VibePilot MP"`. |
 | Roster says `✕ MULTIPLAYER: protocol …` | The browser has old files cached: hard refresh (Ctrl+F5). |

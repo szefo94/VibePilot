@@ -1090,7 +1090,7 @@ await tlsSrv.close();
     // Phase 1 Observation: a DOWN's `by` is a kill only when the server relayed that player's hit to the victim
     {
         const R = await client({ mode: 'tdm', room: 'credit', name: 'R' }, url), B1 = await client({ mode: 'tdm', room: 'credit', name: 'B1' }, url);
-        const B2 = await client({ mode: 'tdm', room: 'credit', name: 'B2' }, url);
+        const R2 = await client({ mode: 'tdm', room: 'credit', name: 'R2' }, url), B2 = await client({ mode: 'tdm', room: 'credit', name: 'B2' }, url);
         const stats = () => psrv.debugRoom('tdm:credit').stats;
         B1.ws.send(encode(MSG.DOWN, { by: R.first.id })); // no hit from R: a gift, not a kill
         await until(() => got(R, MSG.DOWN).some(d => d.id === B1.first.id));
@@ -1102,7 +1102,7 @@ await tlsSrv.close();
         const earned = got(R, MSG.DOWN).find(d => d.id === B2.first.id);
         check('downCreditNeedsHit', R.first.team === 0 && B1.first.team === 1 && B2.first.team === 1 && gifted?.by === null && kAfterGift === 0
             && earned?.by === R.first.id && stats()[`p${R.first.id}`]?.k === 1, { gifted, kAfterGift, earned, stats: stats() });
-        for (const c of [R, B1, B2]) c.ws.close();
+        for (const c of [R, B1, R2, B2]) c.ws.close();
     }
 
     // /health: counts only through the tunnel (forwarded headers); the full form only to a direct local request

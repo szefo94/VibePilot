@@ -10,7 +10,9 @@
 //   clock     one SNAP of the whole room per tick (LIMITS.tickHz) with the server time, for interpolation
 //   life      DOWN marks a player dead; SPAWN puts them back at their slot after LIMITS.respawnMs
 // PvP hits are routed to their target; in co-op the server tracks the host and hands it over (phases 2–3).
-// GET /health returns room and player counts as JSON; GET /rooms lists the rooms for the room picker (src/mp/rooms.js).
+// GET /health returns room and player counts as JSON (room keys and seeds too, but only to a direct local request without
+// proxy headers); GET /rooms lists the rooms for the room picker (src/mp/rooms.js). With clientUrl (production, D-09) no game
+// files are served: '/' redirects to the game's own site with this server in the link.
 // World Manifest (world.mjs): the first client to report its terrain hash (WORLD_HASH) is asked (WORLD_NEED) to upload
 // its world with POST /world?room=<mode:room>&token=<t>; every client's hash is then checked against the room's. A manifest
 // most of the room disagrees with (or whose uploader left with nobody else on that map) is dropped and asked for again.
@@ -43,7 +45,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { networkInterfaces } from 'node:os';
 import { CERT_DIR, certHosts, ensureSelfSignedCert } from './cert.mjs';
-import { clientIp, locate } from './geo.mjs';
+import { clientIp, isLoopback, locate } from './geo.mjs';
 import { startMemWatch } from './memwatch.mjs';
 import { createDashboard } from './dashboard.mjs';
 import { WebSocketServer } from 'ws';
@@ -67,15 +69,27 @@ const MAX_PLANE_SPEED = VALIDATION.maxUnitsPerSec / 60;
 // A player's flares against the server's bot missiles: 3 s each, at most FLARE_MAX_AMMO + 1 per reload time (15 s) — the
 // game's own magazine plus one of slack — so flare spam can't make a player immune
 const FLARE_MS = FLARE_DURATION / 60 * 1000, FLARE_WINDOW_MS = FLARE_RELOAD_TIME / 60 * 1000, FLARES_PER_WINDOW = FLARE_MAX_AMMO + 1;
+/** World Manifest uploads read at once, all rooms together; one more gets 503 + Retry-After (IN-03). */
+const MAX_CONCURRENT_UPLOADS = 4;
+/** A Host header fit to name this server in the redirect's ?mp= link: a hostname, optionally with a port. */
+const HOST_RE = /^[a-z0-9.-]+(:\d+)?$/i;
+/** An http(s) URL ending in '/' (the --client-url form). */
+export const isClientUrl = u => typeof u === 'string' && /^https?:\/\/[^\s?#]+\/$/i.test(u) && URL.canParse(u);
 
 /** Start the server; resolves with { port, close(), stats() }. `port: 0` picks a free port (tests). */
 /** `tls: { cert, key }` (PEM strings) serves https:// and wss:// instead of http:// and ws://. */
 /** `emptyRoomTtlMs`: how long a room with no players is kept (paused) for a rejoin before it is deleted; 0 deletes it at once. */
 /** `trustProxy`: 'cloudflare' | 'xff' | null — which forwarded-IP header to believe from a loopback peer (geo.mjs clientIp). */
 /** `maxPerIp` / `maxClients`: WebSocket connections per client IP / in total, refused with 429 at the upgrade; 0 = no limit. */
+/** `maxRooms`: rooms open at once (a new one past it: REJECT 'server full'). */
+/** `clientUrl`: the game's own site (an http(s) URL ending in '/', e.g. the Pages site). Set, the server serves no game files:
+ * '/' redirects there with this server in the link (?mp=wss://<host>/) — D-09: one site, one save for everyone. */
 export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowedOrigins = [], serveGame = true, tls = null, log = console.log, geo = false, trustProxy = null, fancy = false, match = MATCH,
-    emptyRoomTtlMs = 30000, maxPerIp = 0, maxClients = 0 } = {}) {
+    emptyRoomTtlMs = 30000, maxPerIp = 0, maxClients = 0, maxRooms = LIMITS.maxRooms, clientUrl = null } = {}) {
     if (trustProxy !== 'cloudflare' && trustProxy !== 'xff') trustProxy = null; // anything else trusts no header
+    if (!isClientUrl(clientUrl)) clientUrl = null;
+    if (clientUrl) serveGame = false;
+    let uploadsInFlight = 0; // POST /world bodies being read right now, every room together (≤ MAX_CONCURRENT_UPLOADS)
     const rooms = new Map();   // `${mode}:${room}` → { key, mode, name, seed, hostId, tick, players: Map<id, client> }
     const clients = new Set(); // every connection, joined or not
     const perIp = new Map();   // client IP → its sockets, counted from the upgrade (handshake included) until they close
@@ -103,14 +117,26 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
 
     const handler = async (req, res) => {
         const reqUrl = new URL(req.url, 'http://x'), path = reqUrl.pathname;
+        if (clientUrl && (path === '/' || path === '/index.html')) { // D-09: the game lives on its own site; this server is named in the link
+            const q = new URLSearchParams(reqUrl.search), hostHeader = String(req.headers.host ?? '');
+            q.set('mp', HOST_RE.test(hostHeader) ? `${trustProxy || tls ? 'wss' : 'ws'}://${hostHeader.toLowerCase()}/` : ''); // never a Location built from Host
+            res.writeHead(302, { Location: `${clientUrl}?${q}`, 'Cache-Control': 'no-store' }).end();
+            return;
+        }
         // The bare address opens multiplayer (?sp keeps the single-player game reachable)
-        if ((path === '/' || path === '/index.html') && !reqUrl.searchParams.has('mp') && !reqUrl.searchParams.has('sp')) {
+        if (!clientUrl && (path === '/' || path === '/index.html') && !reqUrl.searchParams.has('mp') && !reqUrl.searchParams.has('sp')) {
             const q = new URLSearchParams(reqUrl.search); q.set('mp', DEFAULT_MODE);
             res.writeHead(302, { Location: `/?${q}` }).end();
             return;
         }
         if (path === '/rooms') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }).end(JSON.stringify({ rooms: roomList(), modes: Object.keys(MODES) })); return; }
-        if (path === '/health') { res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }).end(JSON.stringify(stats())); return; }
+        if (path === '/health') { // room keys and seeds only to a direct local request (update.sh on the Pi); through the tunnel, counts
+            const local = isLoopback(req.socket.remoteAddress) && req.headers['cf-connecting-ip'] === undefined && req.headers['x-forwarded-for'] === undefined;
+            const s = stats();
+            res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' })
+                .end(JSON.stringify(local ? s : { uptimeS: s.uptimeS, rooms: s.rooms.length, players: s.players }));
+            return;
+        }
         if (path === '/world') { uploadWorld(req, res, reqUrl); return; }
         const rel = path === '/' ? '/index.html' : path;
         if (serveGame && PUBLIC.test(rel) && !rel.includes('..')) {
@@ -125,6 +151,15 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         res.writeHead(404).end('Not found');
     };
     const http = tls ? createTlsServer({ cert: tls.cert, key: tls.key }, handler) : createServer(handler);
+    // Refusals anyone can trigger (a capped upgrade, an untokened upload) are logged at most once a minute per key (IN-02 lesson)
+    const refusalLogged = new Map(); // key → when its last refusal was logged
+    const logRefusal = (key, line) => {
+        const now = Date.now();
+        if (now - (refusalLogged.get(key) ?? -Infinity) < 60000) return;
+        if (refusalLogged.size > 1000) for (const [k, at] of refusalLogged) if (now - at >= 60000) refusalLogged.delete(k);
+        refusalLogged.set(key, now);
+        log(line);
+    };
     const wss = new WebSocketServer({ noServer: true, maxPayload: LIMITS.maxMsgBytes });
     wss.on('error', () => {}); // the http 'error' handler below reports listen errors (EADDRINUSE…)
 
@@ -132,15 +167,10 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
     // per-IP cap and the server-wide cap are all decided here, before the handshake. The IP's count is taken synchronously,
     // so upgrades arriving together can't race past the cap, and given back exactly once when the socket closes (a refused
     // handshake included). The IP is clientIp()'s: behind the tunnel, the real player's, not the tunnel's 127.0.0.1.
-    const refusalLogged = new Map(); // ip → when its last refusal was logged (at most one line per IP a minute)
     const refuse = (socket, status, ip, why) => {
         socket.once('finish', () => socket.destroy());
         socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
-        const now = Date.now();
-        if (now - (refusalLogged.get(ip) ?? -Infinity) < 60000) return;
-        if (refusalLogged.size > 1000) for (const [k, at] of refusalLogged) if (now - at >= 60000) refusalLogged.delete(k);
-        refusalLogged.set(ip, now);
-        log(paint('33', `⚠ connection refused (${why}) from ${ip}`));
+        logRefusal(`ws ${ip}`, paint('33', `⚠ connection refused (${why}) from ${ip}`));
     };
     http.on('upgrade', (req, socket, head) => {
         socket.on('error', () => {}); // http no longer listens for errors on an upgraded socket; a reset must not end the process
@@ -201,7 +231,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         const key = `${m.mode}:${name}`;
         let room = rooms.get(key);
         if (!room) {
-            if (rooms.size >= LIMITS.maxRooms) return reject(c, 'server full');
+            if (rooms.size >= maxRooms) return reject(c, 'server full');
             const seed = Number.isInteger(m.seed) && m.seed > 0 ? m.seed >>> 0 : 1;
             room = { key, mode: m.mode, name, seed, hostId: null, tick: 0, players: new Map(), units: {}, score: [0, 0], stats: {}, quest: null, spawns: [], botPos: [], bossPos: null, match: null, // botPos, bossPos: for the dashboard; units: damage log for late joiners; stats: kills/deaths per pilot; quest + spawns: the Freaky mode plot
                 sim: null, director: null, rosterKey: '[]', // server bots (serverBots modes, once the world is ready); rosterKey: the last BOT_ROSTER sent
@@ -365,7 +395,8 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         const room = c.room, mode = MODES[room.mode];
         if (!c.alive) return;
         if (collision) { downInCollision(c, collision); return; }
-        let killer = mode.pvp && m.by !== c.id ? room.players.get(m.by) : null;
+        // The client's `by` names its killer only if the server relayed that player's hit to it (no gifted credit)
+        let killer = mode.pvp && m.by !== c.id && c.lastPvpHit?.by === m.by ? room.players.get(m.by) ?? null : null;
         if (killer && mode.teams && killer.team === c.team) killer = null; // no friendly fire, so no teamkill credit
         // Server bots: the server's own record of the last bot hit (<= LAST_HIT_MS) decides, and the client's bot /
         // byTeam hint is ignored - unless a player's hit the server relayed (HIT) came later: then it's that player's kill
@@ -432,6 +463,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             case MSG.PING: send(c, MSG.PONG, { c: m.c }); break;
             case MSG.WORLD_HASH: // my terrain's hash: checked against the room's, or (no manifest yet) the room asks for it
                 if (typeof m.h !== 'string' || !HASH_RE.test(m.h)) return;
+                if (c.worldHash) return; // one per connection (the client reports once): a flipped hash can't flood the log or vote twice (IN-02)
                 c.worldHash = m.h;
                 if (room.world.ready) { judgeWorld(room, c); reconsiderWorld(room); }
                 else offerUpload(room, Date.now(), c);
@@ -695,6 +727,8 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
      * 403 without a live token, 400 for bad JSON, an invalid manifest or a hash other than the uploader's WORLD_HASH.
      * Any failure uses the token up; the next tick asks again. Answered as JSON with Access-Control-Allow-Origin: *
      * (a text/plain POST is a CORS simple request: no preflight).
+     * IN-03: without a live token the 403 goes out at once and the connection is closed, the body never read; at most
+     * MAX_CONCURRENT_UPLOADS bodies are read at once (all rooms), one more gets 503 + Retry-After: 2 and its token back.
      */
     function uploadWorld(req, res, url) {
         const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' };
@@ -702,14 +736,31 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         const room = rooms.get(String(url.searchParams.get('room') ?? '')), token = url.searchParams.get('token') ?? '';
         const holderId = room && !room.world.uploading ? room.world.checkToken(token, Date.now()) : null;
         const uploader = holderId !== null ? room.players.get(holderId) : undefined; // the token's client must still be in the room
-        if (uploader) room.world.uploading = true;
+        const refuseNow = (code, extra, body) => {
+            res.writeHead(code, { ...headers, ...extra, Connection: 'close' }).end(JSON.stringify(body), () => req.destroy());
+            req.on('error', () => {});
+        };
+        if (!uploader) { // no live token: answer now, never read the body
+            logRefusal(`world ${clientIp(req, trustProxy)}`, paint('33', `⚠ world upload 403: ${room ? 'bad, used or expired token' : 'unknown room'}`) + paint('2', ` · ${room?.key ?? 'no such room'}`));
+            refuseNow(403, {}, { error: 'no upload token' });
+            return;
+        }
+        if (uploadsInFlight >= MAX_CONCURRENT_UPLOADS) { // busy: the token is given back like a failed upload, so the tick offers it again
+            room.world.dropToken();
+            log(paint('33', `⚠ world upload 503: ${uploadsInFlight} uploads in flight`) + paint('2', ` · ${room.key} from ${uploader.name}#${uploader.id}`));
+            refuseNow(503, { 'Retry-After': '2' }, { error: 'busy, try again' });
+            return;
+        }
+        room.world.uploading = true;
+        uploadsInFlight++;
         const chunks = [];
-        let bytes = 0, done = false;
-        const release = ok => { if (uploader) { room.world.uploading = false; if (!ok) room.world.dropToken(); } };
+        let bytes = 0, done = false, counted = true;
+        const uncount = () => { if (counted) { counted = false; uploadsInFlight--; } }; // exactly once: finish() or 'close'
+        const release = ok => { room.world.uploading = false; if (!ok) room.world.dropToken(); };
         const finish = (code, body, why, cut = false) => {
             if (done) return;
-            done = true; clearTimeout(timer); release(code === 200);
-            if (why) log(paint('33', `⚠ world upload ${code}: ${why}`) + paint('2', ` · ${room?.key ?? 'no such room'}${uploader ? ` from ${uploader.name}#${uploader.id}` : ''}`));
+            done = true; clearTimeout(timer); uncount(); release(code === 200);
+            if (why) log(paint('33', `⚠ world upload ${code}: ${why}`) + paint('2', ` · ${room.key} from ${uploader.name}#${uploader.id}`));
             res.writeHead(code, cut ? { ...headers, Connection: 'close' } : headers).end(JSON.stringify(body), () => { if (cut) req.destroy(); });
         };
         const timer = setTimeout(() => finish(408, { error: 'upload too slow' }, 'too slow', true), WORLD.uploadTimeoutMs);
@@ -717,12 +768,11 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             if (done) return;
             bytes += chunk.length;
             if (bytes > WORLD.maxBytes * 4) finish(413, { error: 'too big' }, `over ${WORLD.maxBytes} bytes`, true); // stop reading a flood
-            else if (bytes <= WORLD.maxBytes && uploader) chunks.push(chunk);
+            else if (bytes <= WORLD.maxBytes) chunks.push(chunk);
         });
         req.on('end', () => {
             if (done) return;
             try { // its own event callback: a throw here would be uncaught and end the process (CR-02)
-                if (!uploader) return finish(403, { error: 'no upload token' }, room ? 'bad, used or expired token' : 'unknown room');
                 if (bytes > WORLD.maxBytes) return finish(413, { error: 'too big' }, `over ${WORLD.maxBytes} bytes`);
                 const r = room.world.acceptUpload(token, Buffer.concat(chunks).toString('utf8'), uploader.worldHash, Date.now());
                 if (r.code !== 200) return finish(r.code, { error: r.why }, r.why);
@@ -733,7 +783,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             } catch (e) { finish(500, { error: 'server error' }, e.message); }
         });
         req.on('error', () => {});
-        req.on('close', () => { if (!done) { done = true; clearTimeout(timer); release(false); } }); // the uploader went away mid-upload
+        req.on('close', () => { uncount(); if (!done) { done = true; clearTimeout(timer); release(false); } }); // the uploader went away mid-upload
     }
 
     /** One server tick: respawns due, then one snapshot of every room. */
@@ -817,6 +867,10 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
     });
 }
 
+/** CLI defaults for the public server: 6 sockets per IP (a household or a mobile carrier's shared IP, a reconnecting tab),
+ * and every room full plus 20 % for handshakes in flight. startMpServer itself defaults to no limit (tests, embedding). */
+const DEFAULT_MAX_PER_IP = 6, DEFAULT_MAX_CLIENTS = Math.ceil(LIMITS.maxRooms * LIMITS.maxPlayers * 1.2);
+
 const USAGE = `Usage: npm run mp-server -- [options]      (or: node server/server.mjs [options])
 
   --port <n>          port for the game and WebSocket (default ${DEFAULT_PORT}; env PORT)
@@ -828,7 +882,16 @@ const USAGE = `Usage: npm run mp-server -- [options]      (or: node server/serve
   --origins <list>    comma-separated extra page origins allowed to connect (env ALLOWED_ORIGINS)
   --no-geo            log players' IP addresses only; by default each new public IP is also sent once to
                       ip-api.com to log a rough location (city, country, network)
-  --trust-proxy       behind a reverse proxy or tunnel (Cloudflare, nginx): log the IP it forwards, not the proxy's
+  --trust-proxy <mode> behind a tunnel or reverse proxy on this machine: take each player's IP from the header it sets,
+                      believed only from a loopback peer (env TRUST_PROXY):
+                        cloudflare  CF-Connecting-IP (Cloudflare Tunnel / cloudflared)
+                        xff         the last X-Forwarded-For entry (Caddy, nginx)
+                      Without it every player behind a tunnel looks like 127.0.0.1 and shares one per-IP limit.
+  --max-per-ip <n>    WebSocket connections per player IP (default ${DEFAULT_MAX_PER_IP}; 0 = no limit; env MAX_PER_IP)
+  --max-clients <n>   WebSocket connections in total (default ${DEFAULT_MAX_CLIENTS}; 0 = no limit; env MAX_CLIENTS)
+  --max-rooms <n>     rooms open at once (default ${LIMITS.maxRooms}, at least 1; env MAX_ROOMS)
+  --client-url <url>  the game's own site, e.g. https://<user>.github.io/VibePilot/ (http/https, ending in /; env CLIENT_URL):
+                      this server then serves no game files, and / redirects there with ?mp=<this server> in the link
   --no-mem            no live memory line under the log (when the output goes to a file it is written once a minute)
   In the terminal, D hides / shows the dashboard (rooms, traffic, tick load) above the memory line
   --help              show this help
@@ -840,13 +903,27 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         ({ values: args } = parseArgs({ options: {
             port: { type: 'string', short: 'p' }, host: { type: 'string' }, origins: { type: 'string' },
             tls: { type: 'boolean' }, public: { type: 'string' }, 'tls-cert': { type: 'string' }, 'tls-key': { type: 'string' },
-            'no-geo': { type: 'boolean' }, 'trust-proxy': { type: 'boolean' }, 'no-mem': { type: 'boolean' },
+            'no-geo': { type: 'boolean' }, 'trust-proxy': { type: 'string' }, 'no-mem': { type: 'boolean' },
+            'max-per-ip': { type: 'string' }, 'max-clients': { type: 'string' }, 'max-rooms': { type: 'string' }, 'client-url': { type: 'string' },
             help: { type: 'boolean', short: 'h' },
         } }));
     } catch (e) { console.error(`${e.message}\n\n${USAGE}`); process.exit(1); }
     if (args.help) { console.log(USAGE); process.exit(0); }
     const port = Number(args.port ?? process.env.PORT ?? DEFAULT_PORT);
     if (!Number.isInteger(port) || port < 1 || port > 65535) { console.error(`Invalid port "${args.port ?? process.env.PORT}" — use a number from 1 to 65535.`); process.exit(1); }
+    /** A whole-number option (command line, then env, then default), at least `min`; anything else ends the start. */
+    const count = (flag, env, def, min = 0) => {
+        const raw = args[flag] ?? process.env[env];
+        const n = raw === undefined || raw === '' ? def : Number(raw);
+        if (!Number.isInteger(n) || n < min) { console.error(`Invalid --${flag} "${raw}" — use a whole number, ${min} or more${min === 0 ? ' (0 = no limit)' : ''}.`); process.exit(1); }
+        return n;
+    };
+    const maxPerIp = count('max-per-ip', 'MAX_PER_IP', DEFAULT_MAX_PER_IP), maxClients = count('max-clients', 'MAX_CLIENTS', DEFAULT_MAX_CLIENTS);
+    const maxRooms = count('max-rooms', 'MAX_ROOMS', LIMITS.maxRooms, 1);
+    const trustProxy = args['trust-proxy'] ?? process.env.TRUST_PROXY ?? null;
+    if (trustProxy !== null && trustProxy !== 'cloudflare' && trustProxy !== 'xff') { console.error(`Invalid --trust-proxy "${trustProxy}" — use cloudflare (Cloudflare Tunnel) or xff (Caddy, nginx).`); process.exit(1); }
+    const clientUrl = args['client-url'] ?? process.env.CLIENT_URL ?? null;
+    if (clientUrl !== null && !isClientUrl(clientUrl)) { console.error(`Invalid --client-url "${clientUrl}" — use an http:// or https:// address ending in /, e.g. https://<user>.github.io/VibePilot/`); process.exit(1); }
     const host = args.host ?? process.env.HOST ?? '127.0.0.1';
     const allowedOrigins = (args.origins ?? process.env.ALLOWED_ORIGINS ?? '').split(',').map(s => s.trim()).filter(Boolean);
     const publicHosts = (args.public ?? '').split(',').map(s => s.trim()).filter(Boolean);
@@ -868,7 +945,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
 
     let srv, mem = null;
     const log = (...parts) => (mem ? mem.log(...parts) : console.log(...parts)); // log lines go above the memory line
-    try { srv = await startMpServer({ port, host, allowedOrigins, tls, geo: !args['no-geo'], trustProxy: !!args['trust-proxy'], log, fancy: !!process.stdout.isTTY && !args['no-mem'] }); } catch (e) {
+    try {
+        srv = await startMpServer({ port, host, allowedOrigins, tls, geo: !args['no-geo'], trustProxy, maxPerIp, maxClients, maxRooms, clientUrl, log,
+            fancy: !!process.stdout.isTTY && !args['no-mem'] });
+    } catch (e) {
         console.error(e.code === 'EADDRINUSE' ? `Port ${port} is already in use — stop the other program or choose another port: --port ${port + 1}`
             : e.code === 'EACCES' ? `No permission to use port ${port} — use a port above 1024, e.g. --port 8787` : e.message);
         process.exit(1);
@@ -879,12 +959,18 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const shown = everywhere ? 'localhost' : host;
     console.log([
         `VibePilot multiplayer server — ${scheme}, port ${srv.port}, ${everywhere ? 'reachable from your network' : `listening on ${host} only`}`,
-        `  game:     ${scheme}://${shown}:${srv.port}/`,
-        ...lan.map(ip => `  network:  ${scheme}://${ip}:${srv.port}/`),
+        clientUrl ? `  game:     ${clientUrl}   (/ redirects there with this server in the link; no game files served here)`
+            : `  game:     ${scheme}://${shown}:${srv.port}/`,
+        ...(clientUrl ? [] : lan.map(ip => `  network:  ${scheme}://${ip}:${srv.port}/`)),
         ...publicHosts.map(h => `  internet: ${scheme}://${h}/   (if your router forwards public port ${tls ? 443 : 80} to ${srv.port}; otherwise add :<public port>)`),
         `  health:   ${scheme}://${shown}:${srv.port}/health`,
         ...(tlsNote ? [`  tls:      ${tlsNote}`] : []),
         `  origins:  ${allowedOrigins.length ? `this host + ${allowedOrigins.join(', ')}` : 'any (use --origins to restrict)'}`,
+        `  proxy:    ${trustProxy === 'cloudflare' ? 'trust CF-Connecting-IP from loopback (Cloudflare Tunnel)' : trustProxy === 'xff' ? 'trust X-Forwarded-For from loopback' : 'none (players\' own addresses)'}`,
+        `  caps:     ${maxPerIp || 'no limit'} per IP · ${maxClients || 'no limit'} connections · ${maxRooms} rooms`,
+        ...(!everywhere && !trustProxy && maxPerIp && (host === 'localhost' || isLoopback(host))
+            ? [`  ⚠ listening on ${host} without --trust-proxy: behind a tunnel every player shares one address, so ${maxPerIp} connections would fill the server — add --trust-proxy cloudflare (fine as is for play on this computer)`]
+            : []),
         'Stop with Ctrl+C.',
     ].join('\n'));
     // The dashboard (dashboard.mjs: rooms, traffic, tick load), pinned above the memory line, redrawn twice a second
