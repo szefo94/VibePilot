@@ -31,6 +31,10 @@ Not in this phase: room-creator match rules and the tier-capped player/bot limit
 - **D-08:** No "Multiplayer" button in the single-player menu for now; MP is reached via the `?mp` link. Single-player must stay unchanged (prefer a dynamic import of the MP code only when `?mp` is present).
 - **D-09:** Visiting the Pi's own address **redirects to the Pages site** (one save for everyone); the Pi serves only the WebSocket, `/rooms`, `/health` and `POST /world`.
 
+### Owner direction on caps (2026-10-03)
+- **D-10:** Production caps are set at **mid consumption**, not at the Pi's maximum: the room/human/bot caps (and MATCH-08's suggested max) are about **50 % of the highest load that held** in the stress test, and outgoing bandwidth is budgeted at about 50 % of the home upload, leaving headroom for the owner's own use. The stress test still runs (it is how "the maximum" is known), but caps never sit at the edge.
+- **D-11:** Pi and line facts as given by the owner: **"mid specs" Pi** (exact RAM/Node not provided — treat RAM as not the limiting factor; the plan reads RAM/Node from the Pi itself at go-live) and a **~100 Mbit/s internet line** (assume 100 Mbit/s upload unless the speed test at go-live shows less). Cooler/PSU answers are not required: the throttle flags recorded by bench mode show directly whether the Pi slowed down.
+
 ### Claude's Discretion
 - **Public exposure limits:** sensible defaults for connections per IP, max rooms, whether `/rooms` and `/health` stay public, and what is logged about players; include the IN-03 `/world` fix (reject untokened uploads before reading the body, global concurrent-upload cap) since this phase exposes the server publicly.
 - Swarm tool design (reuse `src/net/protocol.js`), bench-mode metrics plumbing, Pi temperature/throttle source (`vcgencmd`), report format.
