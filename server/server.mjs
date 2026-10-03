@@ -303,6 +303,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
     /**
      * Player `c` went down (its DOWN, or a ram the server applied): dead until LIMITS.respawnMs, and the death scored —
      * to a player's relayed hit, the server's last bot hit, or (no server bots) the client's hints `m` { by, byTeam, bot }.
+     * Where serverBots (tdm) no client runs bots, so its bot / byTeam hints are never trusted (WR-04): no record, no bot kill.
      */
     function downPlayer(c, m) {
         const room = c.room, mode = MODES[room.mode];
@@ -316,11 +317,12 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         room.sim?.combat.clearHit(c.id); // used up: one hit credits one death (CR-03)
         if (shot && killer && c.lastPvpHit?.by === killer.id && c.lastPvpHit.at > shot.at) shot = null;
         if (shot) killer = null;
+        const hints = !mode.serverBots;
         const byTeam = shot ? (shot.team !== c.team ? shot.team : null)
-            : mode.teams ? (killer ? killer.team : (m.byTeam === 0 || m.byTeam === 1) && m.byTeam !== c.team ? m.byTeam : null) : null;
+            : mode.teams ? (killer ? killer.team : hints && (m.byTeam === 0 || m.byTeam === 1) && m.byTeam !== c.team ? m.byTeam : null) : null;
         c.alive = false; c.hp = 0; c.respawnAt = Date.now() + LIMITS.respawnMs;
         room.sim?.updateHuman(c.id, { alive: false });
-        const bot = shot ? shot.name : !killer && (byTeam !== null || (!mode.teams && m.bot)) ? String(m.bot ?? '').slice(0, 24) : null;
+        const bot = shot ? shot.name : hints && !killer && (byTeam !== null || (!mode.teams && m.bot)) ? String(m.bot ?? '').slice(0, 24) : null;
         if (shot && byTeam !== null) room.sim.creditKill(shot.bot, PVP_KILL_XP); // the bot levels up from its kill (D-11)
         broadcast(room, MSG.DOWN, { id: c.id, by: killer ? killer.id : null, byTeam, bot });
         if (!room.match) { // between matches nothing scores

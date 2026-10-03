@@ -148,7 +148,7 @@ export const MSG = Object.freeze({
                           //   fx: [[weapon, x, y, z, vx, vy, vz]] bot bomb / napalm drops
     CORRECT: 'correct',   // S→C  { p, q } — your reports were rejected; you are back at your last accepted pose
     DOWN: 'down',         // C→S  { by, byTeam?, bot? } — shot down by a player (by = id), a bot (byTeam, bot = its name) or crashed; S→C { id, by, byTeam, bot } to the room
-                          //   (by / byTeam / bot are hints only when the server has a last-hit record for you: its record wins)
+                          //   (where serverBots the server's last-hit record decides and byTeam / bot are ignored; by counts unless a bot hit came later)
     SPAWN: 'spawn',       // S→C  { p, q } — respawn here (random point near your slot, respawnPoint())
     FIRE: 'fire',         // relay { w: FIRE_WEAPONS, p, p2?, d?, v?, tg?, tb? } → others get { from, … } — shots to draw (src/mp/remoteFx.js);
                           //   tb: id of the server bot a player missile is locked on (so the bot can react to it)

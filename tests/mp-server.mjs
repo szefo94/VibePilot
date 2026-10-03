@@ -203,17 +203,20 @@ r1.ws.send(encode(MSG.HIT, { target: b1.first.id, dmg: 4, w: 'bullet' }));   // 
 await wait(80);
 check('tdmNoFriendlyFire', got(r2, MSG.HIT).length === 0 && got(b1, MSG.HIT).length === 1);
 b1.ws.send(encode(MSG.DOWN, { by: r1.first.id }));                           // Red scores
-r2.ws.send(encode(MSG.DOWN, { by: null, byTeam: 1, bot: 'Viper' }));         // shot down by a Blue bot: Blue scores
+r2.ws.send(encode(MSG.DOWN, { by: null, byTeam: 1, bot: 'Viper' }));         // a made-up bot kill: tdm's bots are the server's, so it's ignored (WR-04)
 await wait(80);
-check('tdmScore', JSON.stringify(got(r1, MSG.SCORE).at(-1)?.score) === '[1,1]' && got(b1, MSG.DOWN).find(d => d.id === r2.first.id)?.bot === 'Viper', got(r1, MSG.SCORE));
+{
+    const d = got(b1, MSG.DOWN).find(x => x.id === r2.first.id);
+    check('tdmScore', JSON.stringify(got(r1, MSG.SCORE).at(-1)?.score) === '[1,0]' && d?.bot === null && d.byTeam === null, { score: got(r1, MSG.SCORE).at(-1)?.score, d });
+}
 r1.ws.send(encode(MSG.BOT_DOWN, { bot: 'r3', name: 'Hawk', team: 1, by: r1.first.id, byTeam: 0, xp: 100 })); // the host's bot kill: the server's bots only
 b1.ws.send(encode(MSG.BOT_DOWN, { bot: 'r4', name: 'Hawk', team: 0, byTeam: 1 }));
 await wait(80);
-check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) === '[1,1]' && got(b1, MSG.BOT_DOWN).length === 0 && got(r2, MSG.BOT_DOWN).length === 0);
+check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) === '[1,0]' && got(b1, MSG.BOT_DOWN).length === 0 && got(r2, MSG.BOT_DOWN).length === 0);
 {
     const st = got(r2, MSG.SCORE).at(-1)?.stats ?? {};
     check('tdmKillsDeaths', st[`p${r1.first.id}`]?.k === 1 && st[`p${b1.first.id}`]?.d === 1 && st[`p${r2.first.id}`]?.d === 1
-        && st['b:Viper']?.k === 1 && st['b:Viper']?.team === 1 && !st['b:Hawk'], st);
+        && !st['b:Viper'] && !st['b:Hawk'], st);
 }
 
 // Team deathmatch matches: first to the limit wins, nothing scores in between, a fresh match restarts everyone
@@ -587,12 +590,12 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
     // CR-03: the bot's record doesn't outlive Blue's life — after the respawn, a crash (no new hit) is nobody's kill
     await until(() => got(blue, MSG.SPAWN).length > 0, LIMITS.respawnMs + 1500);
     const freshLife = sim.combat.lastHitBy(blue.first.id, performance.now()) === null;
-    blue.ws.send(encode(MSG.DOWN, {}));
+    blue.ws.send(encode(MSG.DOWN, { by: null, byTeam: 0, bot: 'Fake' })); // and with no record, its hints don't count either (WR-04)
     await until(() => got(red, MSG.DOWN).filter(d => d.id === blue.first.id).length === 2);
     await wait(80);
     const dn2 = got(red, MSG.DOWN).filter(d => d.id === blue.first.id)[1];
     check('lastHitOneLifeOnly', usedUp && freshLife && dn2?.bot === null && dn2.byTeam === null && JSON.stringify(got(red, MSG.SCORE).at(-1)?.score) === '[1,0]'
-        && got(red, MSG.SCORE).at(-1)?.stats[`b:${redBot.name}`]?.k === 1, { usedUp, freshLife, dn2, score: got(red, MSG.SCORE).at(-1)?.score });
+        && got(red, MSG.SCORE).at(-1)?.stats[`b:${redBot.name}`]?.k === 1 && !got(red, MSG.SCORE).at(-1)?.stats['b:Fake'], { usedUp, freshLife, dn2, score: got(red, MSG.SCORE).at(-1)?.score });
     for (const c of [red, blue]) c.ws.close();
     await fsrv.close();
 }
