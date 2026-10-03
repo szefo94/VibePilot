@@ -4,6 +4,7 @@
 //   upload   the server asks one client (WORLD_NEED) with a single-use token bound to the room and that client,
 //            valid WORLD.tokenTtlMs; the upload must hash (src/net/hash.js) to what that client reported (WORLD_HASH)
 //   check    every client's reported hash is compared with the room's: 'ok', 'bad' (counted) or 'pending'
+//   reset    server.mjs drops a manifest most of the room disagrees with (reset(wanted)) and asks again (WR-06)
 //   validate validateManifest() builds a fresh object field by field from the parsed JSON, so nothing from the body
 //            (a __proto__ key, extra fields) reaches the stored world; every count, size and number is bounded
 //
@@ -165,6 +166,8 @@ export function createRoomWorld({ key = '', log = () => {}, expect = null } = {}
         mismatches: 0,   // clients whose hash differed from the room's
         uploading: false, // a POST /world is being read (one at a time per room)
         lastHolder: null, // the client last asked to upload (the next ask prefers someone else)
+        uploader: null,   // the client whose upload is the room's world
+        wanted: null,     // after a reset: the hash the next upload should come from (server.mjs offerUpload)
         get status() { return world.ready ? 'ready' : live(Date.now()) ? 'pending' : 'empty'; },
         heightAt: (x, z) => heightAtFields(world.fields, x, z),
         /** A fresh single-use upload token for `clientId` (replaces any older one). */
@@ -185,6 +188,7 @@ export function createRoomWorld({ key = '', log = () => {}, expect = null } = {}
          */
         acceptUpload(t, body, claimedHash, now = Date.now()) {
             if (world.checkToken(t, now) === null) return { code: 403, why: 'token' };
+            const uploaderId = token.clientId;
             token = null;
             if (world.ready) return { code: 409, why: 'already ready' };
             let parsed;
@@ -201,9 +205,20 @@ export function createRoomWorld({ key = '', log = () => {}, expect = null } = {}
             world.pickups = { collectibles: m.pickups.collectibles.map(p => new Vector3(p[0], p[1], p[2])), markers: m.pickups.markers.map(p => new Vector3(p[0], p[1], p[2])) };
             world.seed = m.seed;
             world.hash = h;
+            world.uploader = uploaderId;
+            world.wanted = null;
             world.ready = true;
             log(`world ${key}: ${h} (${m.fields.length} fields, ${m.units.length} units)`);
             return { code: 200, h };
+        },
+        /**
+         * Drop the manifest (WR-06: most of the room has another map): no terrain, units or pickups until the next upload,
+         * which should hash to `wanted`. The unit table starts again from that upload.
+         */
+        reset(wanted = null) {
+            Object.assign(world, { ready: false, hash: null, fields: [], units: [], pickups: { collectibles: [], markers: [] }, seed: null, uploader: null, wanted });
+            table = createUnitTable([]);
+            token = null;
         },
         /** A client's reported hash against the room's: 'ok', 'bad' or 'pending' (no manifest yet). */
         checkHash: h => (!world.ready ? 'pending' : h === world.hash ? 'ok' : 'bad'),

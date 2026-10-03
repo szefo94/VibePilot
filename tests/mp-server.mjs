@@ -333,6 +333,54 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
     await wsrv.close();
 }
 
+// WR-06: the room's map is one client's upload — when most of the room has another map, or its uploader left with nobody
+// else on that map, the server drops it and asks a client with the most reported map for a new one
+{
+    const msrv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0 }), url = `ws://127.0.0.1:${msrv.port}`, http = `http://127.0.0.1:${msrv.port}`, SEED = 4545;
+    const fld = field(-150, -150, 26, 26, (i, j) => 20 + i * 0.1 + j * 0.05);
+    const unit = xp => ({ n: 'g0', kind: 'tank', p: [10, 20, 30], r: 6, hp: 100, xp, hostile: true, bombOnly: false, protector: null });
+    const M = manifest(SEED, 'tdm', [fld], [unit(50)]), H = manifestHash(M);
+    const MX = manifest(SEED, 'tdm', [fld], [unit(1e6)]), HX = manifestHash(MX); // a doctored copy: one farm kill, max level
+    const room = key => msrv.debugRoom(key);
+    const hello = (r, name) => ({ mode: 'tdm', room: r, name, seed: SEED });
+    const askFor = cs => cs.find(c => got(c, MSG.WORLD_NEED).length);
+
+    // Majority: the doctored upload goes first; two honest players then outvote it
+    const ev = await client(hello('maj', 'Evil'), url);
+    ev.ws.send(encode(MSG.WORLD_HASH, { h: HX }));
+    await postWorld(http, 'tdm:maj', await nextToken(ev, 0), JSON.stringify(MX));
+    await until(() => room('tdm:maj').world.hash === HX);
+    const h1 = await client(hello('maj', 'H1'), url), h2 = await client(hello('maj', 'H2'), url);
+    h1.ws.send(encode(MSG.WORLD_HASH, { h: H }));
+    await until(() => got(h1, MSG.WORLD_BAD).length > 0);
+    const keptOneToOne = room('tdm:maj').world.hash === HX && !got(h1, MSG.WORLD_NEED).length; // 1 of 3: no majority yet
+    h2.ws.send(encode(MSG.WORLD_HASH, { h: H }));
+    await until(() => askFor([h1, h2]));
+    const asked = askFor([h1, h2]), dropped = !room('tdm:maj').world.ready && !got(ev, MSG.WORLD_NEED).slice(1).length;
+    const up = await postWorld(http, 'tdm:maj', got(asked, MSG.WORLD_NEED)[0].token, JSON.stringify(M));
+    await until(() => got(h2, MSG.WORLD_OK).length > 0 && got(ev, MSG.WORLD_BAD).length > 0);
+    const w = room('tdm:maj').world;
+    check('worldMajorityReplaces', keptOneToOne && dropped && up.status === 200 && w.ready && w.hash === H && w.unit('g0').xp === 50 && room('tdm:maj').sim
+        && got(h1, MSG.WORLD_OK).length > 0 && got(ev, MSG.WORLD_BAD)[0]?.room === H, { keptOneToOne, dropped, up: up.status, hash: w.hash });
+
+    // Orphaned: the uploader leaves and nobody left has its map
+    const ev2 = await client(hello('orph', 'Evil2'), url);
+    ev2.ws.send(encode(MSG.WORLD_HASH, { h: HX }));
+    await postWorld(http, 'tdm:orph', await nextToken(ev2, 0), JSON.stringify(MX));
+    await until(() => room('tdm:orph').world.hash === HX);
+    const h3 = await client(hello('orph', 'H3'), url);
+    h3.ws.send(encode(MSG.WORLD_HASH, { h: H }));
+    await until(() => got(h3, MSG.WORLD_BAD).length > 0);
+    const kept = room('tdm:orph').world.hash === HX; // 1 of 2, the uploader still here
+    ev2.ws.close();
+    const t3 = await nextToken(h3, 0);
+    const up3 = await postWorld(http, 'tdm:orph', t3, JSON.stringify(M));
+    await until(() => got(h3, MSG.WORLD_OK).length > 0);
+    check('worldOrphanReplaced', kept && up3.status === 200 && room('tdm:orph').world.hash === H, { kept, up3: up3.status, hash: room('tdm:orph').world.hash });
+    for (const c of [ev, h1, h2, h3]) c.ws.close();
+    await msrv.close();
+}
+
 // Enemy-base unit HP (BOT-08): once a room's World Manifest is in, the server's unit table decides every UNIT_HIT and
 // relays the hp after it to everyone, the shooter too; ids the manifest doesn't list keep the old relay
 {

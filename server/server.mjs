@@ -12,7 +12,8 @@
 // PvP hits are routed to their target; in co-op the server tracks the host and hands it over (phases 2–3).
 // GET /health returns room and player counts as JSON; GET /rooms lists the rooms for the room picker (src/mp/rooms.js).
 // World Manifest (world.mjs): the first client to report its terrain hash (WORLD_HASH) is asked (WORLD_NEED) to upload
-// its world with POST /world?room=<mode:room>&token=<t>; every client's hash is then checked against the room's.
+// its world with POST /world?room=<mode:room>&token=<t>; every client's hash is then checked against the room's. A manifest
+// most of the room disagrees with (or whose uploader left with nobody else on that map) is dropped and asked for again.
 // Server bots (MODES[mode].serverBots, tdm): once the room's World Manifest is in, the room gets a RoomSim (sim/roomSim.mjs)
 // and a BotDirector (sim/botDirector.mjs) that fill both teams with the server's own bots; the 20 Hz tick runs the sim's
 // 60 Hz steps and sends the bots in SNAP. Players' hits on them (BOT_HIT) are checked by the sim; the server alone sends
@@ -195,6 +196,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             if (room.hostId !== null) broadcast(room, MSG.HOST, { hostId: room.hostId });
         }
         syncBots(room); // a bot takes the leaver's place
+        reconsiderWorld(room); // the uploader may have been the only one with the room's map
         if (!room.players.size) { // the last one out: keep the room (paused) for a rejoin, or delete it now
             if (emptyRoomTtlMs > 0) room.emptySince = Date.now();
             else rooms.delete(room.key);
@@ -342,7 +344,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             case MSG.WORLD_HASH: // my terrain's hash: checked against the room's, or (no manifest yet) the room asks for it
                 if (typeof m.h !== 'string' || !HASH_RE.test(m.h)) return;
                 c.worldHash = m.h;
-                if (room.world.ready) judgeWorld(room, c);
+                if (room.world.ready) { judgeWorld(room, c); reconsiderWorld(room); }
                 else offerUpload(room, Date.now(), c);
                 break;
             case MSG.STATE: acceptState(c, m); break;
@@ -538,16 +540,41 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         }
         c.worldJudged = c.worldHash;
     }
-    /** No manifest and no live token held by a player in the room: ask a client that reported a hash (`first` if given, else preferably not the last one asked). */
+    /**
+     * No manifest and no live token held by a player in the room: ask a client that reported a hash (`first` if given, else
+     * preferably not the last one asked) — after a reset, one with the hash the room wants (world.wanted) if any is left.
+     */
     function offerUpload(room, now, first = null) {
         const w = room.world;
         if (w.ready || w.uploading) return;
         const holder = w.tokenHolder(now);
         if (holder !== null && room.players.has(holder)) return;
-        const reported = [...room.players.values()].filter(p => p.worldHash);
+        const all = [...room.players.values()].filter(p => p.worldHash), wanted = all.filter(p => p.worldHash === w.wanted);
+        const reported = wanted.length ? wanted : all;
+        if (first && !reported.includes(first)) first = null;
         const pick = (first?.worldHash && first.id !== w.lastHolder ? first : null) ?? reported.find(p => p.id !== w.lastHolder) ?? reported[0];
         if (pick) send(pick, MSG.WORLD_NEED, { token: w.requestUpload(pick.id, now) });
     }
+    /**
+     * WR-06: the room's World Manifest is one client's. When a strict majority of the room's players report another hash, or
+     * its uploader has left and nobody left has its hash, it is dropped and a client with the most reported hash is asked for
+     * a new one. Meanwhile the bots pause (no world) and unit hits are logged as before a manifest; the new upload replaces the
+     * terrain, units (full HP again) and pickups, and everyone is told WORLD_OK / WORLD_BAD again.
+     */
+    function reconsiderWorld(room) {
+        const w = room.world;
+        if (!w.ready) return;
+        const counts = new Map();
+        for (const p of room.players.values()) if (p.worldHash) counts.set(p.worldHash, (counts.get(p.worldHash) ?? 0) + 1);
+        if (!counts.size) return;
+        const [top, n] = [...counts].reduce((a, b) => (b[1] > a[1] ? b : a));
+        const orphaned = !room.players.has(w.uploader) && !counts.has(w.hash);
+        if (top === w.hash || !(n * 2 > room.players.size || orphaned)) return;
+        log(paint('33', `⚠ world ${w.hash} dropped: ${n} of ${room.players.size} players have ${top}${orphaned ? ', its uploader left' : ''}`) + paint('2', ` · ${room.key}`));
+        w.reset(top);
+        offerUpload(room, Date.now());
+    }
+
     /**
      * POST /world?room=<mode:room>&token=<t>: the World Manifest from the client holding the room's token. The body is
      * streamed and counted (413 past WORLD.maxBytes), cut off after WORLD.uploadTimeoutMs (408), one at a time per room;
