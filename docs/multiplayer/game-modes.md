@@ -14,7 +14,7 @@ Replace `SERVER` with your server's address, for example `https://88.156.90.62` 
 
 | Mode | Address | In short |
 |---|---|---|
-| **Team deathmatch** | `SERVER/?mp=tdm&room=lobby` | Red against Blue, five a side; bots fill the empty places |
+| **Team deathmatch** | `SERVER/?mp=tdm&room=lobby` | Red against Blue, five a side; the server's bots fill the empty places |
 | **PvP** | `SERVER/?mp=pvp&room=lobby` | Everyone for themselves, plus the enemy bases and Ace Hunt |
 | **Co-op** | `SERVER/?mp=coop&room=lobby` | Everyone together against the enemy bases and Ace Hunt |
 | **Shared skies** | `SERVER/?mp=skies&room=lobby` | Just flying together: no enemies, no damage |
@@ -35,7 +35,7 @@ Each mode keeps its own rooms, so `?mp=pvp&room=x` and `?mp=coop&room=x` are two
 |---|---|---|---|---|
 | Players hit each other | Only the other team | Yes, everyone | No | No |
 | Teams | Red and Blue, 5 a side; the server puts each new player on the smaller team | — | — | — |
-| Bots | Up to 9: they fill each team to 5 and leave when a player takes their place | Ace Hunt aces | Ace Hunt aces | — |
+| Bots | Up to 9, flown by the server: they fill each team to 5 and leave when a player takes their place | Ace Hunt aces, flown by the host | Ace Hunt aces, flown by the host | — |
 | Enemy bases (XP, objectives) | Yes, shared | Yes, shared | Yes, shared | No |
 | Score | Team kills in the roster (`RED 3 : BLUE 1 · first to 25`); a match ends at 25 | — | — | — |
 | Kills / deaths | Every player and bot (`3K/1D`), best first in each team | Every player and ace | Every player and ace | — |
@@ -53,19 +53,25 @@ Each mode keeps its own rooms, so `?mp=pvp&room=x` and `?mp=coop&room=x` are two
   - **Restart:** 15 s later a fresh match starts: scores and kills/deaths are reset, and everyone is put back at their team's start.
   - The server keeps the score, so a player who joins at that moment sees the end screen too.
 - **Kills and deaths:** every pilot, player or bot, shows `kills K / deaths D` in the roster. The server keeps the records, so every player sees the same numbers. A crash or collision counts as a death with no kill. A bot keeps its record between lives; it drops off the list when a player takes its place, and a player's record is dropped when they leave.
-- **Bots:**
+- **Bots (server-run):**
+  - **The server flies them**, not a player's browser, with the same ace brain as single-player's Ace Hunt. Every player sees the same bots, and they keep flying, shooting and scoring when the host or anyone else leaves.
+  - **Five a side:** each team's bots are **1 ace, 2 average and 2 weak**. A player takes the place of a weak bot first; the ace stays.
+  - **How to tell them apart:** every bot has a random callsign (never a player's name), a small grey **BOT** badge after its name and gold tier stars: **★★★** ace, **★★** average, **★** weak. You see the badge and stars on its name tag, in the roster (`Viper Kite BOT ★★ · LV 3 · …`) and on the Tab scoreboard.
   - They must **see** an enemy before they attack. Until then they patrol around the flag.
-  - When no enemy pilot is close, they attack the enemy bases' units to level up: guns, plus bombs and napalm from level runs over ground units, on every difficulty. Those units are shared, so everyone sees them destroyed, and the bot keeps the XP, not a player.
+  - **At most 2 bots** chase the same player at a time, so you won't have the whole enemy team on your tail.
+  - Their bullets, missiles, bombs and napalm are simulated on the server, and everyone sees the same tracers and missiles. Your flares decoy their missiles. A bullet only hits you if it would have hit both where you were and where you were 100 ms earlier, so lag works in your favour.
+  - When no enemy pilot is close, they attack the enemy bases' ground units to level up: guns, plus bombs and napalm. The server keeps those units' HP, so every player sees the same damage, and the bot keeps the XP, not a player.
   - They level up from kills of pilots and units: more HP, sharper, full ammo. They heal on collectibles.
-  - A bot comes back about 8 s after it goes down.
+  - A bot comes back **about 3 s** after it goes down, near its team's start, at the level it had. A fresh match starts every bot again at level 1.
   - Flying into any aircraft, a bot included, destroys both planes.
+- **Empty rooms:** when the last player leaves, the server keeps the room for 30 s, paused (the bots don't fly, nothing scores). Come back within that time and the match carries on; after it, the room closes and the next player starts a fresh one.
 - **XP:** the enemy bases work as in single-player, so every player can earn XP on them.
 
 ### Difficulty
-Each player's **Difficulty** (Settings or the start menu: Easy, Normal or Hard) sets how hard the enemy bases hit that player. The bots and aces fly with the **host's** difficulty.
+Each player's **Difficulty** (Settings or the start menu: Easy, Normal or Hard) sets how hard the enemy bases hit that player. Team deathmatch bots always fly at Normal; their tier (★ to ★★★) makes them easier or harder. The pvp and co-op aces fly with the **host's** difficulty.
 
 ### PvP and co-op: Ace Hunt
-- **The ace:** the room's host (the first player in) runs Ace Hunt. An ace launches about 90 s into the host's flight, or when the host presses H.
+- **The ace:** the room's host (the first player in) runs Ace Hunt. Unlike the team deathmatch bots, these aces are still flown by the host's browser; they move to the server in a later update. An ace launches about 90 s into the host's flight, or when the host presses H.
 - **Behaviour:** it hunts the players using a rough radar fix, but only attacks once it has seen you.
 - **Rewards:** anyone can shoot it down, and the XP goes to whoever lands the killing hit.
 
@@ -80,5 +86,7 @@ Each player's **Difficulty** (Settings or the start menu: Easy, Normal or Hard) 
 - **Other features:** the missile warning tones, the lead marker, the combo meter and the wider view at speed all work in multiplayer.
 
 ### The host
-- **Who hosts:** the first player in a room hosts it. The host's game flies the bots and the aces and keeps the moving enemy units in step for everyone. If the host leaves, the next player takes over and starts fresh bots.
-- **Keep the host flying:** bots and aces only move while the host is flying, not while the host sits in a menu.
+- **Who hosts:** the first player in a room hosts it. The host's game flies the pvp and co-op aces, runs the Freaky mode story and keeps the moving enemy units in step for everyone. If the host leaves, the next player takes over and starts fresh aces.
+- **Keep the host flying:** the aces only move while the host is flying, not while the host sits in a menu.
+- **Not in team deathmatch bots:** the server flies those, so they don't depend on the host at all.
+- **The room's map:** the first player's game also sends the room's map (terrain, enemy units, pickups) to the server once, automatically. Anyone whose map differs sees "Your map differs from the room's — reload the page".

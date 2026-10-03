@@ -22,7 +22,7 @@ Multiplayer development happens on the **`multiplayer`** branch. This file is th
 
 | Mode | What players share | Status |
 |---|---|---|
-| **Team deathmatch** | Red against Blue, five a side; the host's bots fill the empty places. No friendly fire; a server-kept score and kills/deaths. A flag in the middle where the bots gather. (`?mp=tdm`) | **Default: working** |
+| **Team deathmatch** | Red against Blue, five a side; **the server's own bots** fill the empty places and keep fighting when the host leaves. No friendly fire; a server-kept score and kills/deaths. A flag in the middle where the bots gather. (`?mp=tdm`) | **Default: working** |
 | **PvP** | Shared enemy bases and mission, **and** every weapon hits every other player; 0 HP → respawn nearby. Ace Hunt aces hunt everyone. (`?mp=pvp`) | Working |
 | **Co-op** | The same shared war and aces, no damage between players (`?mp=coop`) | Working |
 | **Shared skies** | One map; everyone sees everyone's plane. No enemies. (`?mp=skies`) | Done |
@@ -55,6 +55,7 @@ multiplayer   master + src/mp/, src/net/, server/, docs/multiplayer/
    | `eslint.config.js` | Lints `server/` |
 
 4. If multiplayer needs a new hook point in the game, add it to `master` as a neutral seam (see §3), then merge.
+5. `src/sim/`, `src/entities/`, `src/world/` and `src/combat/` change on `master` only. The server imports `src/sim/` as-is, so a change there must keep single-player's golden ace trace (`npm run test:browser`, `aceTrace`) exact.
 
 **Day to day**
 
@@ -73,7 +74,8 @@ git merge master           # bring single-player changes in (conflicts: only the
 | `playerDown()` / `respawnPlayer()` | `src/game/respawn.js` | Showing a wreck instead of game over; respawning where the server says |
 | Proxy air units (`au.proxy`: `damage`, `ram`) | `src/combat/hits.js`, `combat/collision.js` | Other players and the host's bots as targets: hits and rams are handed to their owner |
 | `beginHits(weapon, { remote, shooter })` | `src/combat/hits.js` | Applying synced damage quietly; damage by a bot (the bot is paid, not the player) |
-| `setRivalTargets(targets, onRemoteHit, traffic)`, `spawnAce({ … })`, `rewardAce()`, `rivalList()` | `src/entities/rival.js` | Bots that hunt other players and bots, team colours, allies, rally point, patrol area, farming |
+| `setRivalTargets(targets, onRemoteHit, traffic)`, `spawnAce({ … })`, `rewardAce()`, `rivalList()` | `src/entities/rival.js` | The host's Ace Hunt aces in pvp and coop: hunting other players, farming |
+| The shared sim: `createAce` / `stepAce` / `rewardAce` behind a `world` adapter, the ace missile, `heightAt`, `mulberry32`, the enemy-bullet aim and unit-damage rules | `src/sim/ace.js`, `aceMissile.js`, `heightField.js`, `rng.js`, `combatRules.js` | The server's TDM bots fly with exactly the single-player ace brain (no DOM, no scene: only `config.js` and Three's math classes, so plain Node runs it) |
 | `notifications.quietly()`, `showNotification(…, { local })` | `src/ui/notifications.js` | Sharing gameplay notifications; keeping device messages local |
 
 ## 3. Architecture
@@ -89,6 +91,13 @@ git merge master           # bring single-player changes in (conflicts: only the
  crash → wreck ──────────DOWN──────────────▶ marks dead, after 3 s:
  respawn at slot ◀───────SPAWN────────────── puts you back at your slot
  teleported back ◀───────CORRECT─────────── after 3 impossible reports in a row
+
+ team deathmatch (protocol v12), server-run bots:
+ first client's map ─────POST /world───────▶ World Manifest: room terrain, unit table, pickups
+ draws the bots     ◀──SNAP bots/m/sh/fx──── RoomSim: 60 Hz fixed steps inside each 20 Hz tick
+ hits a bot ─────────────BOT_HIT {p}───────▶ checks it; BOT_DOWN, kill credit, team score
+ hit by a bot       ◀──────BOT_FIRE───────── (to the victim only)
+ hits a base unit ───────UNIT_HIT──────────▶ unit table decides; { hp } to everyone
 ```
 
 **The server decides:**
@@ -109,7 +118,7 @@ git merge master           # bring single-player changes in (conflicts: only the
 | Setting | Value |
 |---|---|
 | `enemies`, `mission` | On in tdm, pvp and coop (shared, see `src/mp/coop.js`); off in shared skies |
-| `ace` | Ace Hunt on the host only, in pvp and coop; tdm has team bots instead |
+| `ace` | Ace Hunt on the host only, in pvp and coop; tdm has the server's team bots instead |
 | `interceptors`, `roamingFighters` | Off (they spawn at random, so they can't be shared yet) |
 | `respawn` | On: a crash leaves a wreck with an orbit camera, and you respawn 3 s later near your start with full HP and spawn protection |
 | Collisions between players | Ramming counts as a crash for both |
@@ -120,17 +129,53 @@ git merge master           # bring single-player changes in (conflicts: only the
 - Planes are drawn 100 ms behind server time, blending between two snapshots (position lerp, rotation slerp).
 - If snapshots are late, a plane keeps moving along its last velocity for up to 250 ms, then holds. It is hidden after 3 s without data.
 
+### Server-run bots (team deathmatch, protocol v12)
+
+In `tdm` (`MODES.tdm.serverBots`) the server flies and fights the bots. In `pvp` and `coop` the host's browser still runs the Ace Hunt aces (`src/mp/bots.js`); they move to the server in a later phase.
+
+**One brain for both games.** The ace brain lives in `src/sim/` (`ace.js`, `aceMissile.js`) behind an injected `world` adapter. Single-player's `src/entities/rival.js` is a thin adapter around it, and the server's `server/sim/roomSim.mjs` is another. The same code flies a single-player ace and a server bot, and a golden same-seed trace (`aceTrace` in `npm run test:browser`) proves single-player's aces are unchanged.
+
+**The World Manifest.** The server has no map of its own. The first client in a room builds a manifest after `worldReady` (`src/mp/worldManifest.js`): the terrain height fields (Int16 decimetres), the enemy unit table and the pickup points.
+
+1. Every client reports `manifestHash()` of its own world (`WORLD_HASH`; FNV-1a over a canonical string, `src/net/hash.js`).
+2. While the room has no manifest, the server sends one client a single-use token (`WORLD_NEED`). That client uploads the manifest with `POST /world` (too big for one WebSocket message).
+3. `server/world.mjs` validates it field by field, checks the room's seed and mode, and stores it as the room's world: `heightAt(x, z)` within 0.05 of the client, the units and the pickups. A failed upload uses the token up, and the next tick asks again.
+4. Later clients get `WORLD_OK`, or `WORLD_BAD` plus a "your map differs" notification. The server logs and counts mismatches.
+
+**`server/sim/`**
+
+| File | What it does |
+|---|---|
+| `roomSim.mjs` | `createRoomSim`: the room's bots, the server world adapter around `stepAce`, the fixed-step clock, the human pose ring, player-hit validation (`playerHit`), kill credit and XP, server bombs and napalm, `snapshot()` / `roster()` / `takeShots()` / `takeFx()` |
+| `botDirector.mjs` | `createBotDirector`: team slots (`BOT_SLOTS` = 1 ace / 2 average / 2 weak), random callsigns from the shared pool (`src/net/callsigns.js`), spawn points clear of aircraft and terrain, 3 s respawns that keep the level, a fresh match back to level 1 |
+| `combat.mjs` | `createCombat`: bot bullets and missiles, the target-favouring hit window, the last-hit record, the tracer queue, and ghosts of players' missiles locked on a bot |
+| `airframe.mjs` | The ace airframe as five boxes, for bot-vs-bot mid-air collisions |
+
+**Timing.** The room still ticks at 20 Hz. Inside each tick, `sim.advance(performance.now())` runs exact 60 Hz fixed steps (`STEP_MS` = 1000 / 60, `dt = 1`, the single-player frame), on average three per tick and at most `MAX_CATCHUP` = 6 owed. Then the tick puts `sim.snapshot()` into the one SNAP. The sim doesn't step before the manifest is in or while the room has no players, and it doesn't burst to catch up when a player arrives.
+
+**What the bots do.** Each team is filled to five: one ace (`hard`, ★★★), two average (`medium`, ★★) and two weak (`easy`, ★). The weakest bot leaves first when a player joins, and a bot comes back when a player leaves. Bots fly at normal difficulty, at most `MAX_CHASERS` = 2 chase one human, and a downed bot respawns 3 s later near its team's start with its level kept. Bots fire real server bullets with the single-player aim, launch missiles that home on the server, drop bombs and napalm on enemy-base ground units, pop flares and break away from players' missiles.
+
+**Fairness (bot fire on players).** A bot's bullet hits a player only when its swept path is within `PLAYER_HIT_R` = 5.3 of where that player reported being at that step **and** `BOT_HIT_WINDOW_MS` = 100 ms earlier, so lag favours the target. Spawn grace and burning flares stop bullets. Bot missiles are decoyed by the player's flares on the server, within a flare budget. When a player goes down, the server's own last-hit record (≤ 10 s) decides who scores, not the client.
+
+**What browsers do.** In `tdm` a browser only draws the bots: the roster comes from `WELCOME.bots` / `BOT_ROSTER`, and poses, bullets (`sh`), missiles (`m`) and drops (`fx`) come from SNAP, drawn at `serverNow() − 100` like other players. A player's hit on a bot goes to the server as `BOT_HIT` with the claimed hit point `p`. A missile locked on a bot carries `tb` so the bot can react. Every bot shows a grey **BOT** badge and its tier stars on its name tag, the Tab scoreboard and the roster.
+
+**Empty rooms.** When the last player leaves, a room is kept for `emptyRoomTtlMs` (default 30 s), paused: its bots don't fly and nothing scores. A rejoin resumes it with the same seed, score and bots; after the TTL the room is deleted.
+
 ## 4. Where the state lives
 
 **The server keeps everything in memory.** There is no database and nothing is written to disk while it runs. A restart (or a crash) starts every room from scratch: players reconnect by themselves and get a new room, and the score, kills/deaths and destroyed enemy units are reset.
 
 | What | Where | Lost on a server restart? |
 |---|---|---|
-| Rooms: mode, name, map seed, host, players | `rooms` map in `server/server.mjs` | Yes; a room is also deleted when its last player leaves |
+| Rooms: mode, name, map seed, host, players | `rooms` map in `server/server.mjs` | Yes; a room is also deleted `emptyRoomTtlMs` (30 s) after its last player leaves |
 | Each player: name, slot, team, alive, accepted position, HP | The player's entry in its room (`room.players`) | Yes |
-| Damage done to the shared enemy units (for late joiners) | `room.units` | Yes |
+| The room's terrain, enemy unit table and pickup points (World Manifest) | `room.world` (`server/world.mjs`), uploaded by the first client | Yes (the next first client uploads it again) |
+| HP of the enemy-base units listed in the manifest | The server's unit table in `room.world`: it decides every hit, a player's or a bot's | Yes |
+| Damage done to units the manifest doesn't list (quest spawns), and damage before the manifest arrived | `room.units` (the pre-manifest part moves into the unit table on upload) | Yes |
 | Team score and kills/deaths of every player and bot | `room.score`, `room.stats` | Yes |
-| The bots themselves (position, HP, level, XP) | The **host's browser**, not the server (`src/mp/bots.js`, `src/entities/rival.js`) | Yes, and also when the host leaves |
+| TDM bots: position, HP, tier, level, XP, their bullets, missiles and bombs | **The server**: `room.sim` and `room.director` (`server/sim/`). They keep flying when the host leaves | Yes |
+| Who last hit each player (kill credit for bots) | The server's last-hit record (`combat.lastHitBy`, 10 s) | Yes |
+| Ace Hunt aces in pvp and coop | The **host's browser** (`src/mp/bots.js`, `src/entities/rival.js`), until they move to the server in a later phase | Yes, and also when the host leaves |
 | Location lookups for the log | A cache in `server/geo.mjs` | Yes (looked up again) |
 | TLS certificate (self-signed, `--tls`) | `~/.vibepilot/certs/` on the server computer (on Windows `C:\Users\<you>\.vibepilot\certs`) | **No**, it is reused |
 | Server log (joins and leaves with IP and location) | Only the server's terminal window; redirect it to keep it, e.g. `npm run mp-server -- … > mp.log` | Yes, unless redirected |
@@ -164,8 +209,19 @@ git merge master           # bring single-player changes in (conflicts: only the
 - [x] **Team deathmatch** (default): two teams of five, bots fill them (`src/mp/bots.js`), no friendly fire, server-kept team score and kills/deaths (`SCORE`), team spawns north and south, the flag in the middle (`src/mp/flag.js`).
 - [x] Bots: must see a target before attacking, rally at the flag after every spawn, keep clear of other aircraft, farm the enemy bases with guns, bombs and napalm for XP, level up, heal on pickups, die in mid-air collisions.
 - [ ] Share the remaining random spawners (interceptor waves, roaming fighters).
-- [ ] Authority for enemies: today every player's copy of the bases runs its own AI (only damage and aircraft positions are synced), and a base only shoots at the local player.
-- [ ] Later option: the server runs the simulation itself. That needs the game logic separated from THREE and the page (a headless core), a large refactor. A Pi 5 has the CPU for it.
+- [ ] Authority for enemies: every player's copy of the bases runs its own AI, and a base only shoots at the local player. Since protocol v12 the server owns the HP of every unit in the World Manifest (see below); positions of moving air units are still host-driven.
+- [x] The server runs part of the simulation itself: the TDM bots, on the headless `src/sim/` core (see below).
+
+**Server-run bots (roadmap Phase 1, protocol v12) ✅**
+- [x] Node.js 24 LTS for the server and every test suite (`engines: ">=24"`).
+- [x] The ace brain, terrain sampling, rng and combat rules moved to the DOM-free `src/sim/` on master, guarded by the golden `aceTrace`.
+- [x] World Manifest: the first client uploads the room's terrain, units and pickups (`POST /world`); every client's map is checked by hash.
+- [x] `server/sim/`: TDM bots flown by the server in 60 Hz fixed steps, five a side (1 ace / 2 average / 2 weak), random callsigns, 3 s respawn keeping the level, at most 2 on one human, BOT badge and ★ stars.
+- [x] Bot gunfire, missiles and flares on the server, with a 100 ms target-favouring hit window; kill credit from the server's last-hit record; bots react to players' missiles.
+- [x] The server owns enemy-base unit HP; bots farm the bases again (guns, bombs, napalm).
+- [x] The match goes on when the host leaves; an empty room is kept 30 s, paused.
+- [ ] Human checks still open: the BOT badge's look, how bot fire feels, bots working over a base.
+- [ ] pvp and coop Ace Hunt aces are still run by the host (a later phase).
 
 **Phones and tablets** (on master, so single-player too)
 - [x] Touch overlay with two wheels (any axis on any direction, Settings → Touch wheels), weapons, pause, tilt steering, LEVEL, fullscreen; compact objective; motion indicator.
@@ -186,7 +242,7 @@ Each stage must pass before moving to the next.
 
 | # | Stage | Setup | Pass when |
 |---|---|---|---|
-| 1 | **Two tabs, one computer** | `npm run mp-server`, then two tabs on `localhost:8787` | Both tabs are on the same map with no enemies; each sees the other's plane move smoothly; a crash respawns you; the roster and minimap show both players |
+| 1 | **Two tabs, one computer** | `npm run mp-server`, then two tabs on `localhost:8787` | Shared skies: both tabs are on the same map with no enemies; each sees the other's plane move smoothly; a crash respawns you; the roster and minimap show both players. Team deathmatch: both see the same server bots, and they keep flying and scoring after the first tab closes |
 | 2 | **Two devices on your home network** | Server with `HOST=0.0.0.0`; the second device opens `http://<pc-ip>:8787/?mp` | As stage 1, with real Wi-Fi jitter; ping under 20 ms |
 | 3 | **Through the Raspberry Pi** | The Pi runs the server behind a tunnel; everyone opens `https://<your-address>/?mp` | Works over `https`/`wss`; the server restarts by itself after a reboot; `/health` responds |
 | 4 | **Friends over the internet** | 3–8 players on different networks | Smooth at 50–150 ms ping; reconnects after a network drop; 8 players stay stable for 15 minutes |
@@ -196,12 +252,14 @@ Each stage must pass before moving to the next.
 ```sh
 npm run check           # every module parses, every import resolves
 npm run lint
-npm run test:mp         # 49 server checks: rooms, seeds, slots, snapshots, validation, respawn, limits, static files, PvP, co-op, bots, teams, score
-npm run test:mp-browser # two headless players: team deathmatch (teams, bots, flag, kills/deaths, score, ramming) and shared aces
-npm run test:browser    # 27 single-player browser tests
+npm run test:sim        # the shared src/sim modules, headless
+npm run test:mp         # server checks (tests/mp-server.mjs: rooms, World Manifest, POST /world, PvP, co-op, server bots, unit HP, score)
+                        #   then headless room-sim checks (tests/mp-sim.mjs: bot tiers, chaser cap, fixed steps, hit validation, bot fire, farming)
+npm run test:mp-browser # two headless players: team deathmatch against server bots (badges, kills, ramming, host leave, tracers, farming) and shared aces
+npm run test:browser    # single-player browser tests, including the golden aceTrace
 ```
 
-The browser tests need a Chromium-based browser (`BROWSER_PATH`) and a Node version the installed `playwright-core` supports.
+Every suite runs on Node.js 24. The browser tests need a Chromium-based browser (`BROWSER_PATH`, e.g. the installed Chrome).
 
 ## 7. Reference
 
@@ -216,21 +274,73 @@ The browser tests need a Chromium-based browser (`BROWSER_PATH`) and a Node vers
 | `name=` | Your callsign, up to 16 characters | Remembered, or a random one; change it with **Callsign** in the menus |
 | `mode=` | Same as the `?mp=` value, when `?mp=` holds a server address | `tdm` |
 
-**Messages** (`src/net/protocol.js`, version 11): `HELLO` · `WELCOME` · `REJECT` · `JOIN` · `LEAVE` · `HOST` · `STATE` · `SNAP` · `CORRECT` · `DOWN` · `SPAWN` · `FIRE` · `HIT` · `UNIT_HIT` · `WORLD` · `BOT` · `BOT_HIT` · `BOT_FIRE` · `BOT_DOWN` · `SCORE` · `MATCH` · `QUEST` · `BOSS` · `BOSS_HIT` · `MINION_ACT` · `UNIT_SPAWN` · `EVENT` · `ACTION` · `PING` · `PONG`. Each is documented where it is defined.
+**Messages** (`src/net/protocol.js`, `PROTOCOL_VERSION` 12): `HELLO` · `WELCOME` · `REJECT` · `JOIN` · `LEAVE` · `HOST` · `STATE` · `SNAP` · `CORRECT` · `DOWN` · `SPAWN` · `FIRE` · `HIT` · `UNIT_HIT` · `WORLD` · `BOT` · `BOT_HIT` · `BOT_FIRE` · `BOT_DOWN` · `BOT_ROSTER` · `WORLD_HASH` · `WORLD_NEED` · `WORLD_OK` · `WORLD_BAD` · `SCORE` · `MATCH` · `QUEST` · `BOSS` · `BOSS_HIT` · `MINION_ACT` · `UNIT_SPAWN` · `EVENT` · `ACTION` · `PING` · `PONG`. Each is documented where it is defined. A client with another version is turned away with `protocol N ≠ server 12 — reload the page`.
+
+**What protocol v12 added or changed** (server-run TDM bots and the World Manifest):
+
+| Message | v12 shape and rule |
+|---|---|
+| `WORLD_HASH` | C→S `{ h }`: `manifestHash()` of my world (8 hex), once per connection after `worldReady` |
+| `WORLD_NEED` | S→C `{ token }`: the room has no manifest yet; POST yours to `/world?room=<mode:room>&token=<token>` |
+| `WORLD_OK` / `WORLD_BAD` | S→C `{ h }` / `{ h, room }`: your world matches the room's, or it is a different map (the server logs and counts it) |
+| `BOT_ROSTER` | S→C `{ bots: [{ id, name, team, tier, lvl, mh }] }`: the room's server bots, sent whenever the roster changes |
+| `SNAP` | Adds, where `serverBots`: `bots: [[id, x, y, z, qx, qy, qz, qw, s, hp, f]]` (`f`: `BOT_FLAGS` firing 1, flares 2), `m: [[id, x, y, z, targetId]]` bot missiles, `sh: [[bot, t, x, y, z, vx, vy, vz]]` the real bot bullets since the last SNAP (`t` on the SNAP clock; drawn as tracers), `fx: [[weapon, x, y, z, vx, vy, vz]]` bot bomb and napalm drops (at most `FX_PER_SNAP` = 8 per tick; the rest wait for the next) |
+| `WELCOME` | Adds `world: 'ready'` or `'pending'`, `bots` (the `BOT_ROSTER` list) and `unitHp: { n: hp }` (damaged manifest units). `units` now holds only ids the manifest doesn't list (quest spawns `g5000+`) |
+| `BOT_HIT` | C→S `{ bot, dmg, w, ram?, p? }`. Where `serverBots` the **server** checks it (`sim.playerHit`): shooter alive, other team (a ram counts from any team), weapon, per-message cap, per-second budget, `p` (the claimed hit point) against the bot's poses of the last 300 ms, and weapon reach. It never reaches a host |
+| `BOT_FIRE` | S→C `{ dmg, w, bot, team }`: from the server's bots, sent to the victim only |
+| `BOT_DOWN` | `{ bot, name, team, by, byBot, byTeam, xp, gone, crash }`. Where `serverBots` only the server sends it; a client's `BOT` and `BOT_DOWN` are ignored there |
+| `DOWN` | Where `serverBots` the server's last-hit record (≤ 10 s) decides the killer, and the client's `bot` / `byTeam` hint is ignored, unless a PvP `HIT` the server relayed to that player is later than the bot's hit |
+| `UNIT_HIT` | C→S `{ n, dmg, w }` (`dmg` capped at 500). For a unit in the manifest the server's unit table decides, with the shared rule (`canDamageUnit`: protector alive, bomb-only, already dead) in arrival order. A refused hit is not relayed; otherwise **everyone, the shooter too**, gets `{ from, n, dmg, w, hp }` and sets its copy to `hp`. A server bot's hit is relayed with `from: 'b:<bot name>'`. Units the manifest doesn't list keep the old log and relay (to the others, no `hp`) |
+| `FIRE` | Adds `tb`: the server bot a player's missile is locked on; the server keeps a harmless "ghost" of it so the bot can flare or break |
+
+**HTTP endpoints** (same port as the game):
+
+| Endpoint | What it does |
+|---|---|
+| `GET /health` | Uptime, rooms, players, world mismatches (JSON) |
+| `GET /rooms` | The room list for the room picker |
+| `POST /world?room=<mode:room>&token=<token>` | The World Manifest upload, sent by the game itself after `WORLD_NEED`. The token is single use, bound to the room and the client, and expires after 30 s (`WORLD.tokenTtlMs`). The body is at most 1 MB (`WORLD.maxBytes`, counted while streaming; the connection is cut past 4 MB) and must arrive within 15 s (`WORLD.uploadTimeoutMs`). Answers: 403 bad, used or missing token · 413 too big · 408 too slow · 400 bad JSON, an invalid manifest, another seed or mode, or a hash that doesn't match · 409 the room already has its world · 405 not a POST. Manifest limits: 32 height fields of up to 256 × 256, 2000 units, 500 points per pickup list. CORS `*` |
+
+**Server-bot constants** (as built and measured in Phase 1; the defining module in brackets):
+
+| Constant | Value | Why |
+|---|---|---|
+| `STEP_MS`, `MAX_CATCHUP` (`roomSim`) | 1000 / 60 ms; 6 steps | The single-player frame (`dt = 1`); bounded catch-up |
+| `BOT_SLOTS` (`botDirector`) | `hard, medium, medium, easy, easy` | 1 ace / 2 average / 2 weak per team; the weakest leaves first |
+| `SPAWN_CLEARANCE` (`botDirector`) | 90 | A bot spawns at least this far from every aircraft |
+| `LIMITS.respawnMs` (`protocol`) | 3000 ms | Bots respawn on the players' delay, keeping level and XP |
+| `MAX_CHASERS` (`roomSim`) | 2 | Two bots keep a human busy without five piling on; a chaser keeps its target |
+| `BOT_HIT_CAPS` (`roomSim`) | bullet 14, missile 1050, bomb 525, napalm 197 | One hit at the peak player damage multiplier (8.75, level 45) × 1.5 |
+| `BOT_HIT_BUDGET_PER_S` (`roomSim`) | 3746 | What a peak-level player can land in one second × 1.5, per shooter |
+| `BOT_HIT_TOLERANCE` (`roomSim`) | bullet 34, missile 59, bomb 84, napalm 89 | Bot hit shape (19) + splash radius + 15 |
+| `BOT_HIT_REACH` (`roomSim`) | bullet 536, missile 1562, bomb 694, napalm 1126 | (weapon speed + the shooter's dive speed) × weapon life + 50 |
+| `BOT_HIT_HISTORY_MS`, `RAM_RANGE` (`roomSim`) | 300 ms; 40 | Bot pose history for hit points; a ram must be this close |
+| `BOT_HIT_WINDOW_MS` (`combat`) | 100 ms | Bot bullets must hit at now **and** now − 100 ms. Measured: hit fraction 0.040 vs 0.094 with one sample (ratio 0.43), not tuned |
+| `PLAYER_HIT_R` (`combat`) | 5.3 | Single-player parity |
+| `POSE_EXTRAPOLATE_MS` (`combat`) | 150 ms | A player's pose is carried past its last report this long, then unknown (a miss) |
+| `LAST_HIT_MS` (`combat`) | 10 000 ms | How long a bot's hit on a player decides the kill credit |
+| Flare budget (`server.mjs`) | 3 flares per 15 s, 3 s each | Decoys bot missiles and stops bot bullets on the server |
+| `GHOSTS_PER_PLAYER` (`combat`) | 4 (40 per room, 2 per `FIRE`) | Ghosts of players' missiles locked on a bot; they never deal damage |
+| `MAX_BOMBS`, `FX_PER_SNAP` (`roomSim`) | 40 per room; 8 per SNAP | Falling server bombs; drops sent per tick |
+| `UNIT_HIT` cap (`server.mjs`) | 500 | Per message, as before |
+| `BOT_XP` (`roomSim`) | 100 | A bot's kill value. A bot is paid `BOT_XP` × the victim's level for a bot kill, `PVP_KILL_XP` (150) for a player, and the unit's XP × `RIVAL.farmXp` for a base unit |
+| `emptyRoomTtlMs` (`startMpServer` option) | 30 000 ms | An empty room is kept this long, paused, for a rejoin; 0 deletes it at once |
 
 **Limits:**
 - 10 players per room (two teams of five in tdm), 32 rooms per server.
-- Reports and snapshots at 20 Hz; the host shares its bots at 10 Hz.
+- Reports and snapshots at 20 Hz; the server's TDM bots ride in every snapshot; the host shares its pvp/coop aces at 10 Hz.
 - 60 messages per second per client.
 - 8 KB per message.
 
-**Server options:** `--port`, `--host`, `--tls`, `--public`, `--tls-cert` / `--tls-key`, `--origins`, `--no-geo` (log IPs without the location lookup), `--trust-proxy` (behind a tunnel or reverse proxy), `--no-mem` (no live memory line, `server/memwatch.mjs`). The terminal also shows an animated dashboard (`server/dashboard.mjs`: room bars, traffic sparklines, tick load; **D** toggles it), and kills, bosses and quests appear in the log in colour. `npm run mp-server -- --help` lists them.
+**Server options:** `--port`, `--host`, `--tls`, `--public`, `--tls-cert` / `--tls-key`, `--origins`, `--no-geo` (log IPs without the location lookup), `--trust-proxy` (behind a tunnel or reverse proxy), `--no-mem` (no live memory line, `server/memwatch.mjs`). The terminal also shows an animated dashboard (`server/dashboard.mjs`: room bars, traffic sparklines, tick load; **D** toggles it), and kills, bosses and quests appear in the log in colour. `npm run mp-server -- --help` lists them. `startMpServer({ emptyRoomTtlMs })` (default 30000) sets how long an empty room is kept, paused, before it is deleted; it has no command-line flag, and the tests pass 0.
 
 **Files:**
 
 | Path | What it is |
 |---|---|
-| `server/server.mjs` | The server: game files, rooms, state, validation, team score. Run it with `npm run mp-server -- --port <n> --host <addr>` |
+| `server/server.mjs` | The server: game files, rooms, state, validation, team score, `POST /world`, the room sim in the tick. Run it with `npm run mp-server -- --port <n> --host <addr>` |
+| `server/world.mjs` | World Manifest validation, the room's world (`heightAt`, units, pickups) and the unit HP table |
+| `server/sim/roomSim.mjs`, `botDirector.mjs`, `combat.mjs`, `airframe.mjs` | The server-run TDM bots (§3) |
 | `server/cert.mjs` | Self-signed certificate for `--tls` |
 | `server/geo.mjs` | Player IP and location for the log |
 | `server/memwatch.mjs` | Live memory line under the log (and the dashboard pinned above it) |
@@ -238,11 +348,15 @@ The browser tests need a Chromium-based browser (`BROWSER_PATH`) and a Node vers
 | `server/deploy/` | systemd unit and `update.sh` for the Pi |
 | `src/net/protocol.js` | Protocol shared by browser and server: modes, limits, teams, spawns, messages |
 | `src/net/net.js` | Connection, peers, clock, score |
+| `src/net/hash.js` | FNV-1a manifest hash, the same in the browser and on the server |
+| `src/net/teamFlag.js`, `src/net/callsigns.js` | Flag geometry and the callsign pool, shared by the browser and the server |
+| `src/sim/` (from master) | The shared, DOM-free ace brain, missile, height field, rng and combat rules |
 | `src/mp/index.js` | Entry point: rules, hooks, PvP, kill feed, roster |
 | `src/mp/remotePlanes.js` | Other players' planes |
 | `src/mp/remoteFx.js` | Other players' (and bots') shots |
 | `src/mp/coop.js` | Shared enemy bases |
-| `src/mp/bots.js` | Bots: Ace Hunt aces and team bots, on the host and as seen by everyone else |
+| `src/mp/bots.js` | Bots: draws the server's TDM bots (roster, SNAP poses, tracers, missiles, drops); runs the host's pvp/coop aces |
+| `src/mp/worldManifest.js` | Builds, hashes and uploads the World Manifest |
 | `src/mp/flag.js` | Team deathmatch flag |
 | `src/mp/scoreboard.js` | Full-screen scoreboard (Tab, or ⊞ on a phone) |
 | `src/mp/match.js` | Team deathmatch match end screen (the server ends and restarts matches) |
@@ -250,12 +364,13 @@ The browser tests need a Chromium-based browser (`BROWSER_PATH`) and a Node vers
 | `src/mp/rooms.js` | Room picker |
 | `src/mp/lobby.js`, `src/mp/callsigns.js` | Callsign prompt and random callsigns |
 | `src/mp/mp.css` | Multiplayer HUD styles |
-| `tests/mp-server.mjs`, `tests/mp-browser.mjs` | Server tests; two-player browser tests |
+| `tests/mp-server.mjs`, `tests/mp-sim.mjs`, `tests/mp-browser.mjs` | Server tests; headless room-sim tests; two-player browser tests |
 
 **Capacity** (measured on the relay, estimated for a Pi 5): an 8-player room uses about 1–2 Mbit/s of upload and a few percent of one Pi 5 core. Your home upload speed limits the number of rooms long before the Pi does.
 
 ## 8. Log
 
+- **2026-10-03, server-run TDM bots (roadmap Phase 1, protocol v12):** Node.js 24 LTS. The ace brain moved to the shared `src/sim/` on master (golden `aceTrace`). Rooms get a World Manifest (`POST /world`, `WORLD_HASH` / `NEED` / `OK` / `BAD`). The server flies the TDM bots (`server/sim/`: 60 Hz fixed steps in the 20 Hz tick, 1 ace / 2 average / 2 weak a team, BOT badge and ★ stars, 3 s respawn, `MAX_CHASERS` = 2). Bots shoot, fire missiles and farm the bases on the server, with a 100 ms target-favouring hit window and server kill credit. The server owns base-unit HP (`UNIT_HIT` `hp` to everyone). Matches go on when the host leaves; an empty room is kept 30 s. pvp/coop aces stay with the host for now.
 - **Team deathmatch matches (protocol v11):** first to 25 wins. An end screen shows the winner and the best pilots, and a fresh match starts 15 s later. The server owns the score and the restart.
 - **Terminal dashboard and menus:**
   - The server window shows animated room bars, traffic sparklines and tick load, and logs kills, bosses and quests in colour.
