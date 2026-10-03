@@ -32,6 +32,8 @@
 // When its last player leaves, a room is kept emptyRoomTtlMs (paused: its bots don't fly, nothing scores) with its seed,
 // manifest, score and bots, so a player who rejoins carries on; after that it is deleted (0: at once).
 // The log names each player's IP address and rough location (geo.mjs; --no-geo turns the location lookup off).
+// Connections are admitted at the HTTP upgrade: the Origin allow-list (403), then the per-IP and server-wide caps (429),
+// counted by the real client IP (clientIp: behind the tunnel, the CF-Connecting-IP header, trusted only from loopback).
 // A live memory line sits under the log in an interactive terminal (memwatch.mjs; --no-mem turns it off).
 import { createServer } from 'node:http';
 import { createServer as createTlsServer } from 'node:https';
@@ -69,10 +71,15 @@ const FLARE_MS = FLARE_DURATION / 60 * 1000, FLARE_WINDOW_MS = FLARE_RELOAD_TIME
 /** Start the server; resolves with { port, close(), stats() }. `port: 0` picks a free port (tests). */
 /** `tls: { cert, key }` (PEM strings) serves https:// and wss:// instead of http:// and ws://. */
 /** `emptyRoomTtlMs`: how long a room with no players is kept (paused) for a rejoin before it is deleted; 0 deletes it at once. */
-export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowedOrigins = [], serveGame = true, tls = null, log = console.log, geo = false, trustProxy = false, fancy = false, match = MATCH,
-    emptyRoomTtlMs = 30000 } = {}) {
+/** `trustProxy`: 'cloudflare' | 'xff' | null — which forwarded-IP header to believe from a loopback peer (geo.mjs clientIp). */
+/** `maxPerIp` / `maxClients`: WebSocket connections per client IP / in total, refused with 429 at the upgrade; 0 = no limit. */
+export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowedOrigins = [], serveGame = true, tls = null, log = console.log, geo = false, trustProxy = null, fancy = false, match = MATCH,
+    emptyRoomTtlMs = 30000, maxPerIp = 0, maxClients = 0 } = {}) {
+    if (trustProxy !== 'cloudflare' && trustProxy !== 'xff') trustProxy = null; // anything else trusts no header
     const rooms = new Map();   // `${mode}:${room}` → { key, mode, name, seed, hostId, tick, players: Map<id, client> }
     const clients = new Set(); // every connection, joined or not
+    const perIp = new Map();   // client IP → its sockets, counted from the upgrade (handshake included) until they close
+    let pending = 0;           // upgrades accepted whose WebSocket handshake hasn't finished yet (they count toward maxClients)
     let nextId = 1, worldMismatches = 0; // worldMismatches: clients whose terrain differed from their room's, since start
     const started = Date.now();
 
@@ -118,13 +125,53 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         res.writeHead(404).end('Not found');
     };
     const http = tls ? createTlsServer({ cert: tls.cert, key: tls.key }, handler) : createServer(handler);
-    const wss = new WebSocketServer({
-        server: http,
-        maxPayload: LIMITS.maxMsgBytes,
-        verifyClient: ({ origin, req }) => !allowedOrigins.length || allowedOrigins.includes(origin) || origin === `http://${req.headers.host}` || origin === `https://${req.headers.host}`,
-    });
+    const wss = new WebSocketServer({ noServer: true, maxPayload: LIMITS.maxMsgBytes });
+    wss.on('error', () => {}); // the http 'error' handler below reports listen errors (EADDRINUSE…)
 
-    wss.on('error', () => {}); // ws re-emits listen errors (EADDRINUSE…); the http 'error' handler below reports them
+    // Every WebSocket starts as an HTTP upgrade (the https server emits it the same way). The Origin allow-list, the
+    // per-IP cap and the server-wide cap are all decided here, before the handshake. The IP's count is taken synchronously,
+    // so upgrades arriving together can't race past the cap, and given back exactly once when the socket closes (a refused
+    // handshake included). The IP is clientIp()'s: behind the tunnel, the real player's, not the tunnel's 127.0.0.1.
+    const refusalLogged = new Map(); // ip → when its last refusal was logged (at most one line per IP a minute)
+    const refuse = (socket, status, ip, why) => {
+        socket.once('finish', () => socket.destroy());
+        socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
+        const now = Date.now();
+        if (now - (refusalLogged.get(ip) ?? -Infinity) < 60000) return;
+        if (refusalLogged.size > 1000) for (const [k, at] of refusalLogged) if (now - at >= 60000) refusalLogged.delete(k);
+        refusalLogged.set(ip, now);
+        log(paint('33', `⚠ connection refused (${why}) from ${ip}`));
+    };
+    http.on('upgrade', (req, socket, head) => {
+        socket.on('error', () => {}); // http no longer listens for errors on an upgraded socket; a reset must not end the process
+        const ip = clientIp(req, trustProxy), origin = req.headers.origin;
+        if (!(!allowedOrigins.length || allowedOrigins.includes(origin) || origin === `http://${req.headers.host}` || origin === `https://${req.headers.host}`)) {
+            refuse(socket, '403 Forbidden', ip, `origin ${String(origin ?? 'none').slice(0, 80)}`);
+            return;
+        }
+        const n = perIp.get(ip) ?? 0;
+        if ((maxPerIp && n >= maxPerIp) || (maxClients && pending + clients.size >= maxClients)) {
+            refuse(socket, '429 Too Many Requests', ip, maxPerIp && n >= maxPerIp ? `${n} connections from this address` : `${maxClients} connections in total`);
+            return;
+        }
+        perIp.set(ip, n + 1); // counted before the handshake
+        pending++;
+        let handshaking = true, released = false;
+        const settle = () => { if (handshaking) { handshaking = false; pending--; } };
+        const release = () => {
+            settle();
+            if (released) return;
+            released = true;
+            const k = (perIp.get(ip) ?? 1) - 1;
+            if (k > 0) perIp.set(ip, k); else perIp.delete(ip);
+        };
+        socket.once('close', release);
+        wss.handleUpgrade(req, socket, head, ws => {
+            settle();
+            ws.once('close', release);
+            wss.emit('connection', ws, req);
+        });
+    });
 
     // Traffic and tick load for the terminal dashboard (dashboard.mjs): cumulative counters, tick times since last read
     const traffic = { inBytes: 0, outBytes: 0, inMsgs: 0, outMsgs: 0 }, tickLoad = { sum: 0, max: 0, n: 0 };
@@ -757,6 +804,8 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             stats, roomList,
             /** For tests: the live room object (`mode:room`), or null. */
             debugRoom: key => rooms.get(key) ?? null,
+            /** For tests: open connections, handshakes in flight, and the per-IP counts the caps use. */
+            connections: () => ({ clients: clients.size, pending, perIp: Object.fromEntries(perIp) }),
             /** For the terminal dashboard: traffic counters (cumulative), the tick load since the last call (then reset), rooms. */
             load: () => {
                 const t = { avg: tickLoad.n ? tickLoad.sum / tickLoad.n : 0, max: tickLoad.max, n: tickLoad.n, budget: 1000 / LIMITS.tickHz };

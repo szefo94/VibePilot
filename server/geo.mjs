@@ -3,11 +3,26 @@
 // The location comes from ip-api.com (free, no key, up to 45 lookups a minute; its free tier is plain HTTP), so
 // each new public IP is sent to that service once and cached for the server's lifetime. Local-network addresses
 // are never looked up. Start the server with --no-geo to keep IPs to yourself.
+// clientIp() is also the key of the server's per-IP connection cap, so a forwarded header counts only from the local proxy.
 
-/** The client's IP: the socket's, or behind a reverse proxy / tunnel (trustProxy) the one it forwards. */
-export function clientIp(req, trustProxy = false) {
-    const forwarded = trustProxy && (req.headers['cf-connecting-ip'] || String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim());
-    const ip = forwarded || req.socket.remoteAddress || '?';
+/** A loopback address (127.x, ::1, or 127.x seen through an IPv6 socket): on the Pi, only the local tunnel / proxy. */
+export function isLoopback(addr) {
+    return typeof addr === 'string' && (addr === '::1' || /^(::ffff:)?127\./.test(addr));
+}
+
+/**
+ * The client's IP: the socket's, or behind a tunnel / reverse proxy the one it forwards — trusted only when the TCP peer
+ * is loopback (the local cloudflared or Caddy) and only from the header of `trust`: 'cloudflare' → CF-Connecting-IP,
+ * 'xff' → the last X-Forwarded-For entry (the peer the proxy saw). Any other `trust`, or any other peer: the socket's.
+ */
+export function clientIp(req, trust = null) {
+    const peer = req.socket?.remoteAddress || '?';
+    let ip = peer;
+    if ((trust === 'cloudflare' || trust === 'xff') && isLoopback(peer)) {
+        const raw = trust === 'cloudflare' ? req.headers['cf-connecting-ip'] : req.headers['x-forwarded-for'];
+        const h = typeof raw === 'string' ? (trust === 'xff' ? raw.split(',').at(-1) : raw).trim() : '';
+        if (h) ip = h;
+    }
     return ip.startsWith('::ffff:') ? ip.slice(7) : ip; // IPv4 seen through an IPv6 socket
 }
 

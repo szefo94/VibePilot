@@ -2,6 +2,7 @@
 //   npm run test:mp
 import { WebSocket } from 'ws';
 import { startMpServer } from '../server/server.mjs';
+import { clientIp } from '../server/geo.mjs';
 import { LIMITS, MSG, PROTOCOL_VERSION, PVP_DAMAGE, PVP_KILL_XP, RESPAWN, WORLD, decode, encode, spawnSlot, teamSpawn } from '../src/net/protocol.js';
 import { manifestHash } from '../src/net/hash.js';
 import { heightAt as simHeightAt } from '../src/sim/heightField.js';
@@ -919,5 +920,88 @@ const tlsWelcome = await new Promise((done, fail) => {
 });
 check('tlsWss', tlsWelcome.t === MSG.WELCOME && tlsWelcome.seed === 7);
 await tlsSrv.close();
+
+// Real client IP behind the tunnel, and the connection caps at the HTTP upgrade (HOST-03)
+{
+    const fake = (peer, headers) => ({ socket: { remoteAddress: peer }, headers });
+    const cf = { 'cf-connecting-ip': '203.0.113.5' };
+    const r = {
+        cfLoopback: clientIp(fake('127.0.0.1', cf), 'cloudflare'),
+        cfRemotePeer: clientIp(fake('198.51.100.7', cf), 'cloudflare'),
+        noTrust: clientIp(fake('127.0.0.1', cf), null),
+        xffLast: clientIp(fake('127.0.0.1', { 'x-forwarded-for': '198.51.100.1, 198.51.100.2' }), 'xff'),
+        mapped: clientIp(fake('::ffff:10.0.0.2', {}), null),
+        cfIgnoresXff: clientIp(fake('127.0.0.1', { 'x-forwarded-for': '198.51.100.9' }), 'cloudflare'),
+        xffIgnoresCf: clientIp(fake('127.0.0.1', cf), 'xff'),
+        v6Loopback: clientIp(fake('::1', cf), 'cloudflare'),
+        mappedLoopback: clientIp(fake('::ffff:127.0.0.1', cf), 'cloudflare'),
+        unknownMode: clientIp(fake('127.0.0.1', cf), true),
+        blankHeader: clientIp(fake('127.0.0.1', { 'cf-connecting-ip': '  ' }), 'cloudflare'),
+    };
+    check('clientIpTrustModes', r.cfLoopback === '203.0.113.5' && r.cfRemotePeer === '198.51.100.7' && r.noTrust === '127.0.0.1' && r.xffLast === '198.51.100.2'
+        && r.mapped === '10.0.0.2' && r.cfIgnoresXff === '127.0.0.1' && r.xffIgnoresCf === '127.0.0.1' && r.v6Loopback === '203.0.113.5'
+        && r.mappedLoopback === '203.0.113.5' && r.unknownMode === '127.0.0.1' && r.blankHeader === '127.0.0.1', r);
+
+    /** Open a WebSocket without saying hello: { ws, open: true }, or { open: false, status } when the upgrade is refused. */
+    const dial = (url, opts = {}) => new Promise(done => {
+        const ws = new WebSocket(url, opts);
+        ws.on('open', () => done({ ws, open: true }));
+        ws.on('unexpected-response', (req, res) => { done({ ws, open: false, status: res.statusCode }); res.resume(); req.destroy(); });
+        ws.on('error', e => done({ ws, open: false, error: e.message }));
+    });
+    const as = ip => ({ headers: { 'cf-connecting-ip': ip } });
+    const closeAll = async list => { for (const d of list) if (d.open) d.ws.close(); };
+
+    const capSrv = await startMpServer({ port: 0, log: () => {}, trustProxy: 'cloudflare', maxPerIp: 2 });
+    const capUrl = `ws://127.0.0.1:${capSrv.port}`;
+    const same = [await dial(capUrl, as('203.0.113.10')), await dial(capUrl, as('203.0.113.10')), await dial(capUrl, as('203.0.113.10'))];
+    check('perIpCapRefuses', same[0].open && same[1].open && !same[2].open && same[2].status === 429, same.map(d => d.open || d.status));
+    const other = await dial(capUrl, as('203.0.113.11'));
+    check('perIpCapPerRealIp', other.open && capSrv.connections().perIp['203.0.113.10'] === 2 && capSrv.connections().perIp['203.0.113.11'] === 1, capSrv.connections());
+    await closeAll([...same, other]);
+    await until(() => Object.keys(capSrv.connections().perIp).length === 0);
+
+    const burst = await Promise.all(Array.from({ length: 10 }, () => dial(capUrl, as('203.0.113.20'))));
+    const opened = burst.filter(d => d.open), refused = burst.filter(d => !d.open && d.status === 429);
+    check('perIpCapParallel', opened.length === 2 && refused.length === 8 && capSrv.connections().perIp['203.0.113.20'] === 2,
+        { opened: opened.length, refused: refused.length, conn: capSrv.connections() });
+    opened[0].ws.close();
+    await until(() => capSrv.connections().perIp['203.0.113.20'] === 1);
+    const again = await dial(capUrl, as('203.0.113.20'));
+    const afterOne = capSrv.connections().perIp['203.0.113.20'];
+    await closeAll([opened[1], again]);
+    const drained = await until(() => Object.keys(capSrv.connections().perIp).length === 0 && capSrv.connections().clients === 0 && capSrv.connections().pending === 0);
+    check('perIpCapReleases', again.open && afterOne === 2 && drained, { again: again.open || again.status, afterOne, conn: capSrv.connections() });
+    await capSrv.close();
+
+    const plainSrv = await startMpServer({ port: 0, log: () => {}, maxPerIp: 2 }); // no trust mode: every header is ignored
+    const plainUrl = `ws://127.0.0.1:${plainSrv.port}`;
+    const spoof = [await dial(plainUrl, as('198.51.100.1')), await dial(plainUrl, as('198.51.100.2')), await dial(plainUrl, as('198.51.100.3'))];
+    check('perIpCapSpoofIgnoredWithoutTrust', spoof[0].open && spoof[1].open && spoof[2].status === 429 && plainSrv.connections().perIp['127.0.0.1'] === 2,
+        { results: spoof.map(d => d.open || d.status), conn: plainSrv.connections() });
+    await closeAll(spoof);
+    await plainSrv.close();
+
+    const globalSrv = await startMpServer({ port: 0, log: () => {}, trustProxy: 'cloudflare', maxClients: 3 });
+    const globalUrl = `ws://127.0.0.1:${globalSrv.port}`;
+    const four = [];
+    for (let i = 0; i < 4; i++) four.push(await dial(globalUrl, as(`203.0.113.${30 + i}`)));
+    check('globalCapRefuses', four.slice(0, 3).every(d => d.open) && four[3].status === 429, four.map(d => d.open || d.status));
+    await closeAll(four);
+    await globalSrv.close();
+
+    const PAGES = 'https://szefo94.github.io';
+    const originSrv = await startMpServer({ port: 0, log: () => {}, allowedOrigins: [PAGES] });
+    const originUrl = `ws://127.0.0.1:${originSrv.port}`;
+    const foreign = await dial(originUrl, { origin: 'https://example.invalid' }), none = await dial(originUrl);
+    const listed = await dial(originUrl, { origin: PAGES });
+    const welcome = listed.open && await new Promise(done => {
+        listed.ws.on('message', raw => done(JSON.parse(raw)));
+        listed.ws.send(encode(MSG.HELLO, { v: PROTOCOL_VERSION, mode: 'skies', room: 'origin', name: 'O', seed: 5 }));
+    });
+    check('originRejected', foreign.status === 403 && none.status === 403 && welcome?.t === MSG.WELCOME, { foreign: foreign.status, none: none.status, listed: welcome?.t });
+    await closeAll([listed]);
+    await originSrv.close();
+}
 console.log(failures ? `${failures} failure(s)` : 'all passed');
 process.exit(failures ? 1 : 0);
