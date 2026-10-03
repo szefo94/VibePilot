@@ -46,7 +46,7 @@ import { startMemWatch } from './memwatch.mjs';
 import { createDashboard } from './dashboard.mjs';
 import { WebSocketServer } from 'ws';
 import { createRoomWorld } from './world.mjs';
-import { BOT_HIT_BUDGET_PER_S, BOT_HIT_REACH, BOT_XP, createRoomSim } from './sim/roomSim.mjs';
+import { BOT_HIT_BUDGET_PER_S, BOT_HIT_REACH, BOT_XP, RAM_RANGE, createRoomSim } from './sim/roomSim.mjs';
 import { createBotDirector } from './sim/botDirector.mjs';
 import { mulberry32 } from '../src/sim/rng.js';
 import { FLARE_DURATION, FLARE_MAX_AMMO, FLARE_RELOAD_TIME, GRACE_PERIOD } from '../src/config.js';
@@ -362,6 +362,21 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         log(paint('31', `☠ ${c.name}#${c.id} collided with ${other}`) + paint('2', ` · ${room.key}`));
     }
 
+    /**
+     * HIT { target, ram: true } (BOT-10): `c` says it flew into player `t`. The server checks the claim — a teams mode,
+     * an enemy, both alive, neither in its spawn grace, their accepted positions within RAM_RANGE — and downs both, the
+     * rammed plane first, each credited with the other's kill. Anything else is dropped silently: the rammer's own DOWN
+     * that follows scores its crash (the other team's point). The rammer goes down too, so one ram per life (T-adz-02).
+     */
+    function ramPlayer(c, t) {
+        const room = c.room, now = performance.now();
+        if (!MODES[room.mode].teams || !t || t === c || !c.alive || !t.alive || t.team === c.team) return;
+        if (!(now >= (c.graceUntil ?? -Infinity)) || !(now >= (t.graceUntil ?? -Infinity))) return;
+        if (!(Math.hypot(c.p[0] - t.p[0], c.p[1] - t.p[1], c.p[2] - t.p[2]) <= RAM_RANGE)) return;
+        downPlayer(t, {}, { player: c });
+        downPlayer(c, {}, { player: t });
+    }
+
     function handle(c, m) {
         const room = c.room;
         if (!room) { if (m.t === MSG.HELLO) join(c, m); return; }
@@ -394,6 +409,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             }
             case MSG.HIT: {
                 if (!mode.pvp) return;
+                if (m.ram === true) { ramPlayer(c, room.players.get(m.target)); break; } // a collision claim: no damage to cap (BOT-10)
                 const target = room.players.get(m.target), cap = PVP_DAMAGE[m.w];
                 if (!target || target === c || !target.alive || !c.alive || !cap) return;
                 if (mode.teams && target.team === c.team) return; // no friendly fire

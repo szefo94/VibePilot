@@ -357,6 +357,7 @@ function steppingRoom(seed) {
     const ram = hit(1, { bot: rammed.id, ram: true });
     const ramEv = events.find(e => e.bot === rammed.id);
     r.ram = ram?.down === true && ram.by === null && !rammed.alive && ramEv?.by === null && !sim.humans.get(1).alive; // the rammer is down too
+    r.ramCol = ramEv?.col === 1 && ramEv.crash === true; // a collision: the rammer is its partner, the server credits it (BOT-10)
     tank.ace.group.position.set(...near(rammed, 10)); tank.history.length = 0;
     r.oneRamPerLife = hit(1, { bot: tank.id, ram: true }) === null && tank.alive;
     sim.updateHuman(1, { alive: true }); // respawned
@@ -389,6 +390,48 @@ function steppingRoom(seed) {
     s2.step(1);
     r.nanCrashes = !bad.alive && events.some(e => e.type === 'botDown' && e.bot === bad.id && e.crash);
     check('nanProof', finite && r.botsFinite && h.speed <= 0.8 * 1.8 + 1e-9 && Math.abs(qLen - 1) < 1e-6 && r.nanCrashes, r);
+}
+
+{   // midAirCollision (BOT-10): a bot that flies into another downs both, the one it hit first, each with the other as its
+    // collision partner (col) and no shooter; enemies bank each other's kill XP (BOT_XP × the other's level), paid at the
+    // respawn, cleared by a fresh match; teammates get none
+    const events = [];
+    const sim = createRoomSim({ world: hillyWorld(), rng: mulberry32(5), onEvent: e => { if (e.type === 'botDown') events.push(e); } });
+    const spot = (x, z) => ({ p: [x, 150, z], q: [0, 0, 0, 1], rally: false });
+    const a = sim.addBot({ name: 'Red A', team: 0, tierName: 'hard', ...spot(-2000, -2000) });
+    const b = sim.addBot({ name: 'Blue B', team: 1, tierName: 'easy', ...spot(2000, -2000) });
+    const c = sim.addBot({ name: 'Red C', team: 0, tierName: 'medium', ...spot(-2000, 2000) });
+    const d = sim.addBot({ name: 'Red D', team: 0, tierName: 'medium', ...spot(2000, 2000) });
+    sim.creditKill(a.id, RIVAL.xpPerLevel); // a is level 2, b level 1
+    const lvA = a.ace.level, lvB = b.ace.level;
+    const total = ace => ace.xp + RIVAL.xpPerLevel * ((ace.level - 1) * ace.level) / 2;
+    sim.adapter.midAir(a.ace, b.ace); // a flew into b
+    const [e1, e2] = events;
+    const r = {
+        order: events.length === 2 && e1.bot === b.id && e2.bot === a.id,
+        fields: e1?.by === null && e1.crash === true && e1.col === a.id && e2?.by === null && e2.crash === true && e2.col === b.id,
+        down: !a.alive && !b.alive,
+        banked: lvA === 2 && lvB === 1 && a.owedXp === BOT_XP * lvB && b.owedXp === BOT_XP * lvA,
+    };
+    const before = total(a.ace);
+    sim.respawnBot(a.id, spot(-2000, -2000));
+    r.paidAtRespawn = a.alive && a.owedXp === 0 && total(a.ace) - before === BOT_XP * lvB;
+    sim.restartBot(b.id, spot(2000, -2000));
+    r.restartClears = b.alive && b.owedXp === 0 && b.ace.level === 1 && b.ace.xp === 0;
+    events.length = 0;
+    sim.adapter.midAir(c.ace, d.ace); // teammates
+    r.teammates = events.length === 2 && events[0].bot === d.id && events[0].col === c.id && events[1].bot === c.id && events[1].col === d.id
+        && events.every(e => e.by === null && e.crash) && c.owedXp === 0 && d.owedXp === 0;
+    check('midAirCollision', Object.values(r).every(Boolean), { ...r, events: [e1, e2], owed: [a.owedXp, b.owedXp] });
+}
+
+{   // crashNoCredit (BOT-10): a bot flying into the ground is a death with nobody to credit — no shooter, no col
+    const events = [];
+    const sim = createRoomSim({ world: hillyWorld(), rng: mulberry32(6), onEvent: e => { if (e.type === 'botDown') events.push(e); } });
+    const bot = sim.addBot({ name: 'Lone', team: 1, tierName: 'easy', p: [0, 150, 0], q: [0, 0, 0, 1], rally: false });
+    sim.adapter.crash(bot.ace);
+    const e = events[0];
+    check('crashNoCredit', events.length === 1 && e.bot === bot.id && e.by === null && e.crash === true && !('col' in e) && !bot.alive && bot.owedXp === 0, e);
 }
 
 // --- Plan 07 Task 1: bot gunfire on the server (D-05, D-06, D-08, D-15) ---------------------------------------------

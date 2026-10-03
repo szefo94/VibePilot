@@ -6,7 +6,7 @@ import { LIMITS, MSG, PROTOCOL_VERSION, PVP_DAMAGE, PVP_KILL_XP, RESPAWN, WORLD,
 import { manifestHash } from '../src/net/hash.js';
 import { heightAt as simHeightAt } from '../src/sim/heightField.js';
 import { BOT_SLOTS } from '../server/sim/botDirector.mjs';
-import { BOT_HIT_BUDGET_PER_S } from '../server/sim/roomSim.mjs';
+import { BOT_HIT_BUDGET_PER_S, BOT_XP, RAM_RANGE } from '../server/sim/roomSim.mjs';
 import { RIVAL } from '../src/config.js';
 
 const srv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0 }); // rooms go as soon as they empty (roomsCleanedUp)
@@ -728,6 +728,133 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
         && room().world.unit('g1').hp === 0 && xp1 - xp0 === Math.round(40 * RIVAL.farmXp), { red: mine(red), blue: mine(blue), xp: [xp0, xp1] });
     for (const c of [red, blue]) c.ws.close();
     await fsrv.close();
+}
+
+// BOT-10 collision scoring: enemy planes that collide both go down, each credited with the other's kill (each team +1);
+// a player's ram on another player is a claim the server checks; a death with no enemy credit scores for the other team
+{
+    const csrv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0 }), url = `ws://127.0.0.1:${csrv.port}`;
+    const hello = name => ({ mode: 'tdm', room: 'ram', name });
+    const room = () => csrv.debugRoom('tdm:ram');
+    const R1 = await client(hello('R1'), url), B1 = await client(hello('B1'), url), R2 = await client(hello('R2'), url);
+    const pl = c => room().players.get(c.first.id);
+    /** Put `c`'s accepted position at `p` and end its spawn grace (as if it had flown there a while ago). */
+    const put = (c, p) => Object.assign(pl(c), { p, graceUntil: 0 });
+    const ram = (c, target) => c.ws.send(encode(MSG.HIT, { target: target.first.id, ram: true }));
+    const downs = c => got(c, MSG.DOWN);
+    const kd = (key, k, d) => room().stats[key]?.k === k && room().stats[key]?.d === d;
+    put(R1, [0, 100, 0]); put(R2, [10, 100, 0]); put(B1, [0, 100, RAM_RANGE - 5]);
+    const noDowns = () => downs(R2).length === 0 && [R1, B1, R2].every(c => pl(c).alive) && JSON.stringify(room().score) === '[0,0]';
+
+    ram(R1, R2); // a teammate
+    await wait(150);
+    check('ramTeammateRefused', R1.first.team === 0 && R2.first.team === 0 && B1.first.team === 1 && noDowns(), { downs: downs(R2), score: room().score });
+    put(B1, [0, 100, RAM_RANGE + 30]);
+    ram(R1, B1); // too far apart
+    await wait(150);
+    check('ramFarRefused', noDowns(), { downs: downs(R2), score: room().score });
+    put(B1, [0, 100, RAM_RANGE - 5]);
+    pl(B1).graceUntil = performance.now() + 5000; // B1 just spawned
+    ram(R1, B1);
+    await wait(150);
+    const graceTarget = noDowns();
+    pl(B1).graceUntil = 0; pl(R1).graceUntil = performance.now() + 5000; // R1 just spawned
+    ram(R1, B1);
+    await wait(150);
+    check('ramGraceRefused', graceTarget && noDowns(), { downs: downs(R2), score: room().score });
+
+    pl(R1).graceUntil = 0;
+    ram(R1, B1); // accepted: the rammed plane first, then the rammer
+    await until(() => downs(R2).length >= 2);
+    await wait(60);
+    const [d1, d2] = downs(R2);
+    check('pvpRamScores', d1?.id === B1.first.id && d1.by === R1.first.id && d1.byTeam === 0 && d1.col === true && d1.bot === null
+        && d2?.id === R1.first.id && d2.by === B1.first.id && d2.byTeam === 1 && d2.col === true && d2.bot === null
+        && JSON.stringify(room().score) === '[1,1]' && kd(`p${R1.first.id}`, 1, 1) && kd(`p${B1.first.id}`, 1, 1) && !pl(R1).alive && !pl(B1).alive,
+    { d1, d2, score: room().score, stats: room().stats });
+
+    ram(R2, B1); // at a dead target
+    ram(B1, R2); // from a dead rammer
+    await wait(150);
+    check('ramWhileDeadRefused', downs(R2).length === 2 && pl(R2).alive && JSON.stringify(room().score) === '[1,1]', { downs: downs(R2).length, score: room().score });
+
+    R2.ws.send(encode(MSG.DOWN, { by: B1.first.id, col: true })); // a client can't claim a collision: it's the PvP kill it claims
+    await until(() => downs(R1).some(d => d.id === R2.first.id));
+    await wait(60);
+    const d3 = downs(R1).find(d => d.id === R2.first.id);
+    check('clientCannotClaimCollision', d3?.by === B1.first.id && d3.byTeam === 1 && !('col' in d3) && JSON.stringify(room().score) === '[1,2]'
+        && room().stats[`p${B1.first.id}`]?.k === 2, { d3, score: room().score });
+    for (const c of [R1, B1, R2]) c.ws.close();
+    await csrv.close();
+}
+
+// BOT-10: collision points go through the score limit like any kill — the rammed plane scores first, nothing after the end
+{
+    const msrv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0, match: { scoreLimit: 2, restartMs: 300 } }), url = `ws://127.0.0.1:${msrv.port}`;
+    const hello = name => ({ mode: 'tdm', room: 'end', name });
+    const room = () => msrv.debugRoom('tdm:end');
+    const R = await client(hello('R'), url), B = await client(hello('B'), url);
+    Object.assign(room().players.get(R.first.id), { p: [0, 100, 0], graceUntil: 0 });
+    Object.assign(room().players.get(B.first.id), { p: [0, 100, 10], graceUntil: 0 });
+    room().score = [1, 1];
+    R.ws.send(encode(MSG.HIT, { target: B.first.id, ram: true }));
+    await until(() => got(R, MSG.MATCH).length > 0 && got(R, MSG.DOWN).length >= 2);
+    await wait(60);
+    const end = got(R, MSG.MATCH)[0];
+    check('collisionEndsMatch', end?.phase === 'end' && end.winner === 0 && JSON.stringify(end.score) === '[2,1]' && got(R, MSG.DOWN).length === 2
+        && JSON.stringify(room().score) === '[2,1]', { end, score: room().score, downs: got(R, MSG.DOWN) });
+    for (const c of [R, B]) c.ws.close();
+    await msrv.close();
+}
+
+// BOT-10 with server bots: an enemy mid-air is a kill and a death for each bot (each team +1); a teammate mid-air and a
+// crash give the other team the points, nobody the kill
+{
+    const ssrv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0 });
+    const url = `ws://127.0.0.1:${ssrv.port}`, http = `http://127.0.0.1:${ssrv.port}`, SEED = 780;
+    const hello = name => ({ mode: 'tdm', room: 'air', name, seed: SEED });
+    const M = manifest(SEED, 'tdm', [field(-150, -150, 26, 26, (i, j) => 20 + i * 0.1 + j * 0.05)], []), H = manifestHash(M);
+    const room = () => ssrv.debugRoom('tdm:air');
+    const red = await client(hello('Red'), url), blue = await client(hello('Blue'), url);
+    red.ws.send(encode(MSG.WORLD_HASH, { h: H }));
+    await postWorld(http, 'tdm:air', await nextToken(red, 0), JSON.stringify(M));
+    await until(() => room()?.sim && got(blue, MSG.BOT_ROSTER).length > 0 && room().sim.frame > 0); // a sim that has stepped: its clock dates the downs
+    const sim = room().sim, alive = t => [...sim.bots.values()].filter(b => b.team === t && b.alive);
+    const kd = b => ({ k: room().stats[`b:${b.name}`]?.k ?? 0, d: room().stats[`b:${b.name}`]?.d ?? 0 });
+    const botDown = (c, b) => got(c, MSG.BOT_DOWN).find(d => d.bot === b.id);
+
+    // Enemies: a (Red) flies into b (Blue)
+    const [a] = alive(0), [b] = alive(1), lvA = a.ace.level, lvB = b.ace.level;
+    let s0 = [...room().score], kdA = kd(a), kdB = kd(b);
+    sim.adapter.midAir(a.ace, b.ace);
+    const enemyScore = JSON.stringify(room().score) === JSON.stringify([s0[0] + 1, s0[1] + 1]);
+    const enemyKd = kd(a).k === kdA.k + 1 && kd(a).d === kdA.d + 1 && kd(b).k === kdB.k + 1 && kd(b).d === kdB.d + 1;
+    await until(() => botDown(red, a) && botDown(red, b));
+    const [da, db] = [botDown(red, a), botDown(red, b)];
+    check('botMidAirScores', enemyScore && enemyKd && da?.col === true && da.byBot === b.name && da.byTeam === 1 && db?.col === true && db.byBot === a.name && db.byTeam === 0
+        && a.owedXp === BOT_XP * lvB && b.owedXp === BOT_XP * lvA, { s0, score: room().score, da, db, owed: [a.owedXp, b.owedXp] });
+
+    // Teammates: c and d (Blue) collide — Red +2, no kills
+    const [c, d] = alive(1);
+    s0 = [...room().score]; const kdC = kd(c), kdD = kd(d);
+    sim.adapter.midAir(c.ace, d.ace);
+    const mateScore = JSON.stringify(room().score) === JSON.stringify([s0[0] + 2, s0[1]]);
+    const mateKd = kd(c).k === kdC.k && kd(c).d === kdC.d + 1 && kd(d).k === kdD.k && kd(d).d === kdD.d + 1;
+    await until(() => botDown(red, c) && botDown(red, d));
+    const [dc, dd] = [botDown(red, c), botDown(red, d)];
+    check('botTeammateMidAirScoresForOtherTeam', mateScore && mateKd && dc?.col === true && dc.byBot === null && dc.by === null && dc.byTeam === null && dd?.col === true && dd.byBot === null
+        && c.owedXp === 0 && d.owedXp === 0, { s0, score: room().score, dc, dd });
+
+    // A crash: the other team +1, a death for the bot
+    const [e] = alive(0);
+    s0 = [...room().score]; const kdE = kd(e);
+    sim.adapter.crash(e.ace);
+    const crashScore = JSON.stringify(room().score) === JSON.stringify([s0[0], s0[1] + 1]) && kd(e).d === kdE.d + 1 && kd(e).k === kdE.k;
+    await until(() => botDown(red, e));
+    const de = botDown(red, e);
+    check('botCrashScoresForOtherTeam', crashScore && de?.crash === true && !('col' in de) && de.by === null && de.byBot === null && de.byTeam === null, { s0, score: room().score, de });
+    for (const cl of [red, blue]) cl.ws.close();
+    await ssrv.close();
 }
 
 // CR-02: an object with its own toString / valueOf where the server expects a string or number used to throw in the

@@ -9,9 +9,11 @@
  * report and broadcasts one SNAP of the whole room per tick. See MULTIPLAYER.md.
  *
  * Modes:
- *   tdm    the default: team deathmatch, Red against Blue, TEAM_SIZE a side — bots (flown by the host) fill the places
+ *   tdm    the default: team deathmatch, Red against Blue, TEAM_SIZE a side — the server's bots fill the places
  *          players don't take. No damage between teammates; the enemy bases fight everyone and give XP as usual.
- *          The server keeps the score (kills of the other team; unlimited for now).
+ *          The server keeps the score (BOT-10): an enemy kill or a collision between enemy planes credits the killer's
+ *          team (a collision: each team +1, each pilot a kill and a death); a death with no enemy credit (a crash, a
+ *          teammate collision, a DOWN with no server record) gives the other team a point. First to MATCH.scoreLimit wins.
  *   pvp    every player for themselves: the enemy bases fight everyone (co-op), and every weapon also hits other players
  *   coop   the same shared war, without damage between players
  *   skies  just flying together: no enemies, no damage
@@ -147,21 +149,27 @@ export const MSG = Object.freeze({
                           //   sh: [[bot, t, x, y, z, vx, vy, vz]] the real bot bullets fired since the last SNAP (server time t, origin, velocity; drawn as tracers),
                           //   fx: [[weapon, x, y, z, vx, vy, vz]] bot bomb / napalm drops
     CORRECT: 'correct',   // S→C  { p, q } — your reports were rejected; you are back at your last accepted pose
-    DOWN: 'down',         // C→S  { by, byTeam?, bot? } — shot down by a player (by = id), a bot (byTeam, bot = its name) or crashed; S→C { id, by, byTeam, bot } to the room
-                          //   (where serverBots the server's last-hit record decides and byTeam / bot are ignored; by counts unless a bot hit came later)
+    DOWN: 'down',         // C→S  { by, byTeam?, bot? } — shot down by a player (by = id), a bot (byTeam, bot = its name) or crashed; S→C { id, by, byTeam, bot, col? } to the room
+                          //   (where serverBots the server's last-hit record decides and byTeam / bot are ignored; by counts unless a bot hit came later;
+                          //   col: true — a collision the server checked, by / bot the other plane; a client's col is never taken. The server may
+                          //   send it for a player still flying, when it was rammed: that page goes down)
     SPAWN: 'spawn',       // S→C  { p, q } — respawn here (random point near your slot, respawnPoint())
     FIRE: 'fire',         // relay { w: FIRE_WEAPONS, p, p2?, d?, v?, tg?, tb? } → others get { from, … } — shots to draw (src/mp/remoteFx.js);
                           //   tb: id of the server bot a player missile is locked on (so the bot can react to it)
     HIT: 'hit',           // pvp:  C→S { target, dmg, w } → S→C to `target` only { from, dmg, w }; dmg ≤ PVP_DAMAGE[w]
+                          //   teams: C→S { target, ram: true } — I flew into that enemy player; checked (both alive, no spawn grace, RAM_RANGE),
+                          //   it downs both (DOWN col), each credited with the other's kill
     UNIT_HIT: 'uhit',     // enemies: C→S { n: unit net id, dmg, w } → others { from, n, dmg, w, hp? }; the server keeps the totals
                           //   (hp: the unit's HP on the server once it holds the unit table; from may be 'b:<bot name>' for a bot's hit)
     WORLD: 'world',       // enemies: host → others { u: [[n, x, y, z, vx, vy, vz] | [n, orbitAngle]] } — moving units, 2 Hz
     BOT: 'bot',           // enemies: host → others { bots: [{ id, name, lvl, team, p, q, s, hp, mh, f, tg }], m: [[id, x, y, z, target]], fx: [[weapon, x, y, z, vx, vy, vz]] } — the host's aces / team bots, their missiles and bomb / napalm drops, 10 Hz;
                           //   its hits: [{ target, dmg, w, bot, team }] go to each target only, as BOT_FIRE
     BOT_HIT: 'bothit',    // enemies: C→host { bot, dmg, w, ram?, p? } — a guest hit a bot (the host applies it); ram: flew into it, both go down;
-                          //   where serverBots the server checks it (alive, other team, caps, p: the claimed hit point against the bot's recent poses)
+                          //   where serverBots the server checks it (alive, other team, caps, p: the claimed hit point against the bot's recent poses);
+                          //   a ram there downs both, each credited with the other's kill (BOT-10)
     BOT_FIRE: 'botfire',  // enemies: S→C { dmg, w, bot, team } — a bot hit you (from BOT.hits, or the server's bots; never from a bot's teammate)
-    BOT_DOWN: 'botdown',  // enemies: host → others { bot, name, team, by, byBot, byTeam, xp, gone } — shot down (by player id / by a bot), crashed, or gone (removed);
+    BOT_DOWN: 'botdown',  // enemies: host → others { bot, name, team, by, byBot, byTeam, xp, gone, crash?, col? } — shot down (by player id / by a bot), crashed,
+                          //   collided (col: true; by / byBot the other plane when it was an enemy) or gone (removed);
                           //   where serverBots only the server sends it
     BOT_ROSTER: 'roster', // S→C serverBots: { bots: [{ id, name, team, tier, lvl, mh }] } — the room's server bots, whenever the roster changes
     // World Manifest (WORLD; src/mp/worldManifest.js ↔ server/world.mjs)

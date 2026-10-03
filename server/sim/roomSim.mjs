@@ -269,8 +269,22 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
         },
         crash: ace => { downBot(ace.id, null, { crash: true }); },
         collide: ace => collideWith(botOf(ace)),
-        midAir: (ace, other) => { downBot(ace.id, null, { crash: true }); downBot(other.id, null, { crash: true }); }, // both go down, no credit
+        midAir: (ace, other) => midAir(botOf(ace), botOf(other)),
     };
+
+    /**
+     * Bot `a` flew into bot `b` (BOT-10): both go down, `b` first (the rammed plane is scored first), each with the other
+     * as its collision partner (col) and no shooter — server.mjs credits an enemy partner with the kill. Enemies bank
+     * each other's kill XP (BOT_XP × the other's level, as a shot kill pays), paid at the respawn; teammates get none.
+     */
+    function midAir(a, b) {
+        if (!a || !b) return;
+        const lvA = a.ace.level ?? 1, lvB = b.ace.level ?? 1;
+        const downB = downBot(b.id, null, { crash: true, col: a.id }), downA = downBot(a.id, null, { crash: true, col: b.id });
+        if (a.team === b.team) return;
+        if (downB) creditKill(a.id, BOT_XP * lvB, { bank: true });
+        if (downA) creditKill(b.id, BOT_XP * lvA, { bank: true });
+    }
 
     /** A bot's bullet hit bot `victim` (D-08): at 0 HP it goes down, credited to the shooter, who gets BOT_XP × its level (D-11). */
     function hitBot(victim, dmg, byBotId, now) {
