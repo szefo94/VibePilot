@@ -37,6 +37,9 @@
 // Connections are admitted at the HTTP upgrade: the Origin allow-list (403), then the per-IP and server-wide caps (429),
 // counted by the real client IP (clientIp: behind the tunnel, the CF-Connecting-IP header, trusted only from loopback).
 // A live memory line sits under the log in an interactive terminal (memwatch.mjs; --no-mem turns it off).
+// Bench mode (--bench, bench.mjs; measurement only, never in production): one NDJSON row a second of event-loop, tick, CPU,
+// memory, bytes, Pi temperature/throttle and per-room load; GET /bench?since=<t> serves the recent rows to a direct request
+// only (never through the tunnel: a request with CF-Connecting-IP or X-Forwarded-For gets 404, as does any without --bench).
 import { createServer } from 'node:http';
 import { createServer as createTlsServer } from 'node:https';
 import { readFile, stat } from 'node:fs/promises';
@@ -47,6 +50,7 @@ import { networkInterfaces } from 'node:os';
 import { CERT_DIR, certHosts, ensureSelfSignedCert } from './cert.mjs';
 import { clientIp, isLoopback, locate } from './geo.mjs';
 import { startMemWatch } from './memwatch.mjs';
+import { startBench } from './bench.mjs';
 import { createDashboard } from './dashboard.mjs';
 import { WebSocketServer } from 'ws';
 import { createRoomWorld } from './world.mjs';
@@ -84,8 +88,10 @@ export const isClientUrl = u => typeof u === 'string' && /^https?:\/\/[^\s?#]+\/
 /** `maxRooms`: rooms open at once (a new one past it: REJECT 'server full'). */
 /** `clientUrl`: the game's own site (an http(s) URL ending in '/', e.g. the Pages site). Set, the server serves no game files:
  * '/' redirects there with this server in the link (?mp=wss://<host>/) — D-09: one site, one save for everyone. */
+/** `bench`: measurement only (bench.mjs) — a function (each row), '-' (stdout) or an NDJSON file path; null (default): off,
+ * every bench hook a no-op and GET /bench a 404. */
 export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowedOrigins = [], serveGame = true, tls = null, log = console.log, geo = false, trustProxy = null, fancy = false, match = MATCH,
-    emptyRoomTtlMs = 30000, maxPerIp = 0, maxClients = 0, maxRooms = LIMITS.maxRooms, clientUrl = null } = {}) {
+    emptyRoomTtlMs = 30000, maxPerIp = 0, maxClients = 0, maxRooms = LIMITS.maxRooms, clientUrl = null, bench: benchSink = null } = {}) {
     if (trustProxy !== 'cloudflare' && trustProxy !== 'xff') trustProxy = null; // anything else trusts no header
     if (!isClientUrl(clientUrl)) clientUrl = null;
     if (clientUrl) serveGame = false;
@@ -96,6 +102,11 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
     let pending = 0;           // upgrades accepted whose WebSocket handshake hasn't finished yet (they count toward maxClients)
     let nextId = 1, worldMismatches = 0; // worldMismatches: clients whose terrain differed from their room's, since start
     const started = Date.now();
+    /** Bench mode's sampler (bench.mjs), or null: the server's counts once a second, its tick, room and byte hooks below. */
+    const bench = benchSink ? startBench({ sink: benchSink, sample: () => {
+        const list = [...rooms.values()], perRoom = list.map(r => ({ key: r.key, humans: r.players.size, bots: r.sim?.bots.size ?? 0 }));
+        return { rooms: list.length, humans: perRoom.reduce((n, r) => n + r.humans, 0), bots: perRoom.reduce((n, r) => n + r.bots, 0), clients: clients.size, perRoom };
+    } }) : null;
 
     /** Bots in a running room: the server's (up or between lives); tdm before its manifest: the places players leave; else what the host last reported (BOT). */
     const botCount = room => (room.sim ? room.sim.bots.size : MODES[room.mode].teams ? Math.max(0, TEAM_SIZE * 2 - room.players.size) : room.bots ?? 0);
@@ -117,6 +128,13 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
 
     const handler = async (req, res) => {
         const reqUrl = new URL(req.url, 'http://x'), path = reqUrl.pathname;
+        if (path === '/bench') { // bench mode only, and only to a direct request: through the tunnel (proxy headers) it doesn't exist
+            const direct = req.headers['cf-connecting-ip'] === undefined && req.headers['x-forwarded-for'] === undefined;
+            if (!bench || !direct) { res.writeHead(404).end('Not found'); return; }
+            const since = Number(reqUrl.searchParams.get('since'));
+            res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify({ rows: bench.rows(Number.isFinite(since) ? since : 0) }));
+            return;
+        }
         if (clientUrl && (path === '/' || path === '/index.html')) { // D-09: the game lives on its own site; this server is named in the link
             const q = new URLSearchParams(reqUrl.search), hostHeader = String(req.headers.host ?? '');
             q.set('mp', HOST_RE.test(hostHeader) ? `${trustProxy || tls ? 'wss' : 'ws'}://${hostHeader.toLowerCase()}/` : ''); // never a Location built from Host
@@ -205,7 +223,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
 
     // Traffic and tick load for the terminal dashboard (dashboard.mjs): cumulative counters, tick times since last read
     const traffic = { inBytes: 0, outBytes: 0, inMsgs: 0, outMsgs: 0 }, tickLoad = { sum: 0, max: 0, n: 0 };
-    const sendRaw = (c, msg) => { c.ws.send(msg); traffic.outBytes += msg.length; traffic.outMsgs++; };
+    const sendRaw = (c, msg) => { c.ws.send(msg); traffic.outBytes += msg.length; traffic.outMsgs++; bench?.addRoomBytes(c.room?.key, msg.length); };
     const send = (c, t, data) => { if (c.ws.readyState === c.ws.OPEN) sendRaw(c, encode(t, data)); };
     // Gameplay events in the log: coloured in an interactive terminal (fancy), plain in a file
     const paint = (code, text) => (fancy ? `\x1b[${code}m${text}\x1b[0m` : text);
@@ -786,35 +804,41 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         req.on('close', () => { uncount(); if (!done) { done = true; clearTimeout(timer); release(false); } }); // the uploader went away mid-upload
     }
 
-    /** One server tick: respawns due, then one snapshot of every room. */
+    /** One server tick: respawns due, then one snapshot of every room (each room's share timed in bench mode). */
     function tick() {
         const now = Date.now();
         for (const room of rooms.values()) {
-            if (room.emptySince !== null && now - room.emptySince >= emptyRoomTtlMs) { rooms.delete(room.key); log(`✕ ${room.key} closed (empty)`); continue; }
-            room.tick++;
-            if (!room.world.ready) offerUpload(room, now); // the uploader left, its token expired or its upload failed: ask again
-            for (const c of room.players.values()) if (!c.alive && now >= c.respawnAt) send(c, MSG.SPAWN, placeAtSpawn(c, true));
-            if (room.sim) { // the server's bots: respawns due, then the 60 Hz steps owed (none while no human is in the room)
-                if (room.players.size) room.director.tick(performance.now());
-                room.sim.advance(performance.now());
-                sendRoster(room);
-            }
-            if (!room.players.size) continue;
-            const players = [...room.players.values()].map(c => ({ id: c.id, p: c.p, q: c.q, s: c.s, hp: c.hp, mh: c.mh ?? 100, f: c.alive ? c.f : 0, alive: c.alive }));
-            const snap = { tick: room.tick, time: now, players };
-            if (room.sim) {
-                snap.bots = room.sim.snapshot();
-                const toSnapTime = now - performance.now(); // shots are stamped on the sim's clock; SNAP time is Date.now()
-                snap.sh = room.sim.takeShots().map(s => { s[1] = Math.round(s[1] + toSnapTime); return s; });
-                snap.m = room.sim.combat.missiles();
-                const fx = room.sim.takeFx(); // bombs and napalm the bots dropped (≤ FX_PER_SNAP per tick, as BOT.fx; the rest next tick)
-                if (fx.length) snap.fx = fx;
-            }
-            const msg = encode(MSG.SNAP, snap);
-            for (const c of room.players.values()) if (c.ws.readyState === c.ws.OPEN) sendRaw(c, msg);
+            const r0 = bench && performance.now();
+            tickRoom(room, now);
+            bench?.recordRoom(room.key, performance.now() - r0);
         }
     }
-    const timedTick = () => { const t0 = performance.now(); tick(); const ms = performance.now() - t0; tickLoad.sum += ms; tickLoad.n++; tickLoad.max = Math.max(tickLoad.max, ms); };
+    /** One room's share of the tick: close it if it has been empty too long, respawns due, its bots' steps, then its SNAP. */
+    function tickRoom(room, now) {
+        if (room.emptySince !== null && now - room.emptySince >= emptyRoomTtlMs) { rooms.delete(room.key); log(`✕ ${room.key} closed (empty)`); return; }
+        room.tick++;
+        if (!room.world.ready) offerUpload(room, now); // the uploader left, its token expired or its upload failed: ask again
+        for (const c of room.players.values()) if (!c.alive && now >= c.respawnAt) send(c, MSG.SPAWN, placeAtSpawn(c, true));
+        if (room.sim) { // the server's bots: respawns due, then the 60 Hz steps owed (none while no human is in the room)
+            if (room.players.size) room.director.tick(performance.now());
+            room.sim.advance(performance.now());
+            sendRoster(room);
+        }
+        if (!room.players.size) return;
+        const players = [...room.players.values()].map(c => ({ id: c.id, p: c.p, q: c.q, s: c.s, hp: c.hp, mh: c.mh ?? 100, f: c.alive ? c.f : 0, alive: c.alive }));
+        const snap = { tick: room.tick, time: now, players };
+        if (room.sim) {
+            snap.bots = room.sim.snapshot();
+            const toSnapTime = now - performance.now(); // shots are stamped on the sim's clock; SNAP time is Date.now()
+            snap.sh = room.sim.takeShots().map(s => { s[1] = Math.round(s[1] + toSnapTime); return s; });
+            snap.m = room.sim.combat.missiles();
+            const fx = room.sim.takeFx(); // bombs and napalm the bots dropped (≤ FX_PER_SNAP per tick, as BOT.fx; the rest next tick)
+            if (fx.length) snap.fx = fx;
+        }
+        const msg = encode(MSG.SNAP, snap);
+        for (const c of room.players.values()) if (c.ws.readyState === c.ws.OPEN) sendRaw(c, msg);
+    }
+    const timedTick = () => { const t0 = performance.now(); tick(); const ms = performance.now() - t0; tickLoad.sum += ms; tickLoad.n++; tickLoad.max = Math.max(tickLoad.max, ms); bench?.recordTick(ms, t0); };
 
     /** "1.2.3.4 (Kraków, Lesser Poland, Poland · Orange)" — as much as is known yet. */
     const where = c => (c.place ? `${c.ip} (${c.place})` : c.ip);
@@ -862,7 +886,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
                 tickLoad.sum = 0; tickLoad.max = 0; tickLoad.n = 0;
                 return { traffic: { ...traffic }, tick: t, rooms: [...rooms.values()].map(r => ({ key: r.key, players: r.players.size, bots: r.botPos.length || botCount(r), max: LIMITS.maxPlayers, boss: r.bossPos?.name ?? null })) };
             },
-            close: () => new Promise(r => { clearInterval(tickTimer); clearInterval(heartbeat); for (const t of matchTimers) clearTimeout(t); for (const ws of wss.clients) ws.terminate(); wss.close(); http.close(() => r()); }),
+            close: () => new Promise(r => { bench?.stop(); clearInterval(tickTimer); clearInterval(heartbeat); for (const t of matchTimers) clearTimeout(t); for (const ws of wss.clients) ws.terminate(); wss.close(); http.close(() => r()); }),
         }));
     });
 }
@@ -893,6 +917,9 @@ const USAGE = `Usage: npm run mp-server -- [options]      (or: node server/serve
   --client-url <url>  the game's own site, e.g. https://<user>.github.io/VibePilot/ (http/https, ending in /; env CLIENT_URL):
                       this server then serves no game files, and / redirects there with ?mp=<this server> in the link
   --no-mem            no live memory line under the log (when the output goes to a file it is written once a minute)
+  --bench <file|->    measurement only — never in production: write one NDJSON row a second (event loop, ticks, CPU,
+                      memory, bytes, Pi temperature/throttle, per-room load) to <file> (appended; - = stdout, best with
+                      --no-mem) and answer GET /bench?since=<ms> to direct requests (never through a tunnel) (env BENCH)
   In the terminal, D hides / shows the dashboard (rooms, traffic, tick load) above the memory line
   --help              show this help
 Command-line options win over environment variables.`;
@@ -905,6 +932,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
             tls: { type: 'boolean' }, public: { type: 'string' }, 'tls-cert': { type: 'string' }, 'tls-key': { type: 'string' },
             'no-geo': { type: 'boolean' }, 'trust-proxy': { type: 'string' }, 'no-mem': { type: 'boolean' },
             'max-per-ip': { type: 'string' }, 'max-clients': { type: 'string' }, 'max-rooms': { type: 'string' }, 'client-url': { type: 'string' },
+            bench: { type: 'string' },
             help: { type: 'boolean', short: 'h' },
         } }));
     } catch (e) { console.error(`${e.message}\n\n${USAGE}`); process.exit(1); }
@@ -924,6 +952,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (trustProxy !== null && trustProxy !== 'cloudflare' && trustProxy !== 'xff') { console.error(`Invalid --trust-proxy "${trustProxy}" — use cloudflare (Cloudflare Tunnel) or xff (Caddy, nginx).`); process.exit(1); }
     const clientUrl = args['client-url'] ?? process.env.CLIENT_URL ?? null;
     if (clientUrl !== null && !isClientUrl(clientUrl)) { console.error(`Invalid --client-url "${clientUrl}" — use an http:// or https:// address ending in /, e.g. https://<user>.github.io/VibePilot/`); process.exit(1); }
+    const bench = args.bench ?? (process.env.BENCH || null); // measurement only: never set in the production unit
     const host = args.host ?? process.env.HOST ?? '127.0.0.1';
     const allowedOrigins = (args.origins ?? process.env.ALLOWED_ORIGINS ?? '').split(',').map(s => s.trim()).filter(Boolean);
     const publicHosts = (args.public ?? '').split(',').map(s => s.trim()).filter(Boolean);
@@ -946,7 +975,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     let srv, mem = null;
     const log = (...parts) => (mem ? mem.log(...parts) : console.log(...parts)); // log lines go above the memory line
     try {
-        srv = await startMpServer({ port, host, allowedOrigins, tls, geo: !args['no-geo'], trustProxy, maxPerIp, maxClients, maxRooms, clientUrl, log,
+        srv = await startMpServer({ port, host, allowedOrigins, tls, geo: !args['no-geo'], trustProxy, maxPerIp, maxClients, maxRooms, clientUrl, bench, log,
             fancy: !!process.stdout.isTTY && !args['no-mem'] });
     } catch (e) {
         console.error(e.code === 'EADDRINUSE' ? `Port ${port} is already in use — stop the other program or choose another port: --port ${port + 1}`
@@ -968,6 +997,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         `  origins:  ${allowedOrigins.length ? `this host + ${allowedOrigins.join(', ')}` : 'any (use --origins to restrict)'}`,
         `  proxy:    ${trustProxy === 'cloudflare' ? 'trust CF-Connecting-IP from loopback (Cloudflare Tunnel)' : trustProxy === 'xff' ? 'trust X-Forwarded-For from loopback' : 'none (players\' own addresses)'}`,
         `  caps:     ${maxPerIp || 'no limit'} per IP · ${maxClients || 'no limit'} connections · ${maxRooms} rooms`,
+        ...(bench ? [`  bench:    rows to ${bench === '-' ? 'stdout' : bench} · GET /bench?since=<ms> (direct requests only) — MEASUREMENT ONLY, never in production`] : []),
         ...(!everywhere && !trustProxy && maxPerIp && (host === 'localhost' || isLoopback(host))
             ? [`  ⚠ listening on ${host} without --trust-proxy: behind a tunnel every player shares one address, so ${maxPerIp} connections would fill the server — add --trust-proxy cloudflare (fine as is for play on this computer)`]
             : []),

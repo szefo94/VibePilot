@@ -1147,5 +1147,43 @@ await tlsSrv.close();
         await msrv.close();
     }
 }
+
+// Bench mode (CAP-02): a live TDM room's load lands in one row a second, and GET /bench serves them to direct requests only
+{
+    const rows = [], SEED = 919;
+    const bsrv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0, bench: row => rows.push(row) });
+    const url = `ws://127.0.0.1:${bsrv.port}`, http = `http://127.0.0.1:${bsrv.port}`;
+    const M = manifest(SEED, 'tdm', [field(-150, -150, 26, 26, (i, j) => 20 + i * 0.1 + j * 0.05)], []);
+    const pilot = await client({ mode: 'tdm', room: 'bench', name: 'Bencher', seed: SEED }, url);
+    pilot.ws.send(encode(MSG.WORLD_HASH, { h: manifestHash(M) }));
+    const up = await postWorld(http, 'tdm:bench', await nextToken(pilot, 0), JSON.stringify(M));
+    await until(() => (lastSnap(pilot)?.bots ?? []).length === 9);
+    const flying = setInterval(() => report(pilot), 50);
+    const from = rows.length;
+    await until(() => rows.length >= from + 3 && rows.at(-1).perRoom?.[0]?.bots === 9, 4500);
+    clearInterval(flying);
+    const r = rows.at(-1) ?? {}, pr = r.perRoom?.[0] ?? {};
+    const nullOrNum = v => v === null || Number.isFinite(v);
+    check('benchRowsReported', up.status === 200 && rows.length >= 2 && r.kind === 'server' && r.rooms === 1 && r.humans === 1 && r.bots === 9 && r.clients >= 1
+        && pr.key === 'tdm:bench' && pr.humans === 1 && pr.bots === 9 && pr.outBytes > 0 && pr.tickMs > 0 && r.appOutBytes >= pr.outBytes
+        && Array.isArray(r.ticks) && r.ticks.length >= 15 && r.ticks.length <= 25 && r.elu >= 0 && r.elu <= 1 && r.cpu >= 0
+        && r.tickP99Ms >= r.tickP50Ms && r.tickP50Ms >= 0 && r.tickMaxMs >= r.tickP99Ms && r.tickGapMaxMs > 0 && r.loopP99Ms >= 0 && r.rssMb > 0 && r.heapUsedMb > 0
+        && nullOrNum(r.tempC) && nullOrNum(r.throttled) && nullOrNum(r.nicTxBytes) && nullOrNum(r.cpuMHz) && Number.isFinite(r.t),
+    { up: up.status, n: rows.length, last: { ...r, ticks: r.ticks?.length } });
+
+    const direct = await fetch(`${http}/bench?since=0`), body = await direct.json().catch(() => null);
+    const later = await (await fetch(`${http}/bench?since=${rows.at(-1)?.t ?? 0}`)).json().catch(() => null);
+    const viaCf = await fetch(`${http}/bench?since=0`, { headers: { 'cf-connecting-ip': '203.0.113.9' } });
+    const viaXff = await fetch(`${http}/bench?since=0`, { headers: { 'x-forwarded-for': '203.0.113.9' } });
+    const nsrv = await startMpServer({ port: 0, log: () => {} }); // no bench: no /bench
+    const off = await fetch(`http://127.0.0.1:${nsrv.port}/bench?since=0`);
+    await nsrv.close();
+    check('benchEndpointLocalOnly', direct.status === 200 && Array.isArray(body?.rows) && body.rows.length >= 2 && body.rows.every(x => x.kind === 'server')
+        && Array.isArray(later?.rows) && later.rows.length === 0 && viaCf.status === 404 && viaXff.status === 404 && off.status === 404
+        && viaCf.headers.get('access-control-allow-origin') === null,
+    { direct: direct.status, rows: body?.rows?.length, later: later?.rows?.length, viaCf: viaCf.status, viaXff: viaXff.status, off: off.status });
+    pilot.ws.close();
+    await bsrv.close();
+}
 console.log(failures ? `${failures} failure(s)` : 'all passed');
 process.exit(failures ? 1 : 0);
