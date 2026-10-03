@@ -1,8 +1,8 @@
 ---
 phase: 01-server-run-bots-in-tdm
-verified: 2026-10-03T07:45:00Z
+verified: 2026-10-03T10:32:52Z
 status: human_needed
-score: 68/68 must-haves verified (5 roadmap success criteria + 63 plan truths)
+score: 75/75 must-haves verified (5 roadmap success criteria + 63 plan truths from 01-01..01-09 + 6 plan truths from 01-10 + 1 requirement truth for BOT-10)
 covered_files:
   - .planning/phases/01-server-run-bots-in-tdm/01-01-PLAN.md
   - .planning/phases/01-server-run-bots-in-tdm/01-01-SUMMARY.md
@@ -22,6 +22,8 @@ covered_files:
   - .planning/phases/01-server-run-bots-in-tdm/01-08-SUMMARY.md
   - .planning/phases/01-server-run-bots-in-tdm/01-09-PLAN.md
   - .planning/phases/01-server-run-bots-in-tdm/01-09-SUMMARY.md
+  - .planning/phases/01-server-run-bots-in-tdm/01-10-PLAN.md
+  - .planning/phases/01-server-run-bots-in-tdm/01-10-SUMMARY.md
   - MULTIPLAYER.md
   - README.md
   - docs/BACKLOG.md
@@ -45,6 +47,7 @@ covered_files:
   - src/mp/coop.js
   - src/mp/flag.js
   - src/mp/index.js
+  - src/mp/mp.css
   - src/mp/remoteFx.js
   - src/mp/remotePlanes.js
   - src/mp/scoreboard.js
@@ -65,233 +68,224 @@ covered_files:
   - tests/mp-server.mjs
   - tests/mp-sim.mjs
   - tests/sim-headless.mjs
-covered_digest: "v2:sha256:8ec51f3266ddee71325ec0e2bab190176cd808019e907d842bd66ecc90d2a925"
+covered_digest: "v2:sha256:00359a1d84b514c4c75d5dcc696fb25210b3a7863b7107ea018462cb8c96ca59"
 behavior_unverified: 0
 overrides_applied: 0
+re_verification:
+  previous_status: human_needed
+  previous_score: 68/68
+  gaps_closed:
+    - "Kill-feed lines that name a bot show the grey BOT badge and its tier stars, like name tags and the scoreboard (01-UAT gap 1, closed by plan 01-10)"
+    - "Prohibition 01-06 (BOT-05 transparency), kill-feed part: previously partly violated, now holds"
+    - "Previous human items 2-4 (prohibitions 01-01/01-05/01-07, two-tab test, goal wording vs MVP mode): resolved by the owner in 01-UAT tests 2-4 (pass)"
+  gaps_remaining: []
+  regressions: []
 coincidental_reliance_items:
   - truth: "BOT-04 / SC4: server bots stepped at 60 Hz fixed sub-steps behave like the browser ace (parity test)"
     reason: fixture-only
-    harden: "Both arms of browserLikeBand (tests/mp-sim.mjs) drive the server adapter (roomSim) at dt = 1 and dt = 60/144. Neither arm runs the browser's own adapter (rival.js spWorld). Parity with the real browser holds only because both adapters call the same src/sim/ace.js and SP simulate() caps sub-steps at one frame (aceTrace locks the SP side exactly). Write that down as a declared precondition, or add a test that steps one seed through spWorld-like and roomSim adapters side by side."
+    harden: "Carried forward, unchanged. Both arms of browserLikeBand (tests/mp-sim.mjs) drive the server adapter (roomSim) at dt = 1 and dt = 60/144. Neither arm runs the browser's own adapter (rival.js spWorld). Parity with the real browser holds only because both adapters call the same src/sim/ace.js and SP simulate() caps sub-steps at one frame (aceTrace locks the SP side exactly). Write that down as a declared precondition, or add a test that steps one seed through spWorld-like and roomSim adapters side by side."
 human_verification:
-  - test: "Prohibition 01-06 (BOT-05 transparency, judgment tier): look at the kill feed in a TDM room with server bots. Shoot a bot down, let a bot shoot you down, and watch the bot-vs-bot downs"
-    expected: "The plan prohibition says every place that names a bot, kill feed included, shows the BOT badge. The kill feed in the code does NOT show it: src/mp/bots.js downText() gives `Viper Kite shot down Rook Ash` / `✈ Viper Kite crashed` / `★ You shot down Viper Kite +N XP`, and src/mp/index.js DOWN gives `Shot down by Viper Kite — respawning`. Callsigns are two words, like human names. Decide: accept (the roadmap SC and BOT-05 only require name tags and the scoreboard), or add a BOT tag to the kill feed lines"
-    why_human: "A judgment-tier prohibition. My verdict is NON-AUTHORITATIVE: partly violated (kill feed only). The roadmap contract is met"
-  - test: "Prohibitions 01-01 (no push, leave VibePilot.7z and backup/ alone), 01-05 (no rubber-banding), 01-07 (lag never favours the bot): confirm my judgment verdicts"
-    expected: "01-01 holds: master is ahead of origin by 18 and multiplayer by 96, and VibePilot.7z and backup/ are untracked and unchanged in git. 01-05 holds: tiers are fixed per slot (BOT_SLOTS), DIFFICULTY is fixed at normal (roomSim.mjs:124), and nothing changes a tier during a match. 01-07 holds: bullet and missile hits need both window samples (combat.mjs:204, 276), NaN counts as a miss, and windowFavoursTarget passes. Residual from WR-05: a player who reports rarely can't be hit, and can't damage bots either. That residual favours the target, so it is consistent with the prohibition"
-    why_human: "Judgment-tier prohibitions with no test-tier enforcement. The verifier's verdict is advisory"
-  - test: "Run docs/multiplayer/test-1-two-tabs.md (Part 2, steps 1-11) by hand on Node 24: two Chrome tabs, TDM, then close the first tab (the host)"
-    expected: "Both tabs show the same bots with BOT badges and ★ stars on name tags, the roster chip and the Tab scoreboard. After the host tab closes, the bots keep flying, shooting and respawning in the second tab, the score keeps counting, and a Red bot takes the leaver's slot. Empty room: paused for 30 s, resumes on rejoin, closed after the TTL"
-    why_human: "Visual check of the labels and the real-time feel. The automated botsSurviveHostLeave and tdmBotBadges checks prove the data and the behaviour, not how the labels look"
-  - test: "MVP-mode goal format: ROADMAP marks Phase 1 `Mode: mvp`, but its goal is not a user story (user-story.validate: valid=false). Decide whether to reword the goal as `As a ..., I want to ..., so that ...` or drop `Mode: mvp`"
-    expected: "The goal format and the phase mode agree. I verified against the plain goal and the 5 success criteria, because the orchestrator asked for that"
-    why_human: "A planning-artifact decision. MVP-mode verification requires a user-story goal"
+  - test: "Plan 01-10 human-check (deferred to end of phase): run `npm run mp-server`, open http://127.0.0.1:8787/?mp=tdm&room=look in Chrome, shoot down a bot, ram another, and watch the feed while bots fight each other and shoot at you"
+    expected: "Every feed line that names a bot shows its callsign, then a small grey BOT plate and gold stars (e.g. `Golden Tomcat BOT ★★★ shot down Steel Tomcat BOT ★★`, `💥 Collided with Steel Tomcat BOT ★★ — respawning`). Your name and other players' names have no badge. The badge stays readable and grey on the orange lines and on the red highlighted lines. This also confirms the verifier's NON-AUTHORITATIVE verdict on the 01-10 judgment-tier prohibition (no bot shown as a human in the feed; no badge on a human): holds"
+    why_human: "Whether the badge is 'clear but not shouting' on the moving feed is a visual judgement (01-10-SUMMARY coverage D4, human_judgment: true). The DOM structure, text and classes are proven by tdmKillFeedBotBadge and the verifier's 11-shape spot-check; the look is not"
 ---
 
 # Phase 1: Server-Run Bots in TDM — Verification Report
 
 **Phase Goal:** In a TDM room, the server flies and fights the bots that fill each team, using the same ace brain as single-player. The match keeps going when the host leaves.
-**Verified:** 2026-10-03T07:45:00Z
-**Status:** human_needed
-**Re-verification:** No. This is the first verification. The code review findings (01-REVIEW.md) were fixed before it; I checked those fixes in the code below.
-**Heads verified:** master `3bf8612` (worktree C:/Programowanie/VibePilot-master) and multiplayer `ac8ff9a` (C:/Programowanie/VibePilot). Node v24.19.0.
+**Verified:** 2026-10-03T10:32:52Z
+**Status:** human_needed (one cosmetic visual check left from plan 01-10; every automated must-have is verified)
+**Re-verification:** Yes. This follows owner UAT (01-UAT.md: 4 pass, 1 cosmetic gap), gap-closure plan 01-10 (ba9f33e, 41c3a1a) and quick task 261003-adz, which added BOT-10 (7f51e3f, ca7b1f2, cea2d43).
+**Heads verified:** multiplayer `2a4bbcf` (C:/Programowanie/VibePilot) and master `3bf8612` (C:/Programowanie/VibePilot-master, unchanged since the first verification). Node v24.19.0.
 
-> MVP-mode note: ROADMAP gives Phase 1 `Mode: mvp`, but the goal is not a user story (`user-story.validate` → valid: false).
-> The orchestrator asked for verification, so I verified the plain goal and the 5 roadmap success criteria, and listed the
-> mismatch as a human decision. The User Flow Coverage table below follows SC1.
+> MVP-mode note: ROADMAP still gives Phase 1 `Mode: mvp` with a non-user-story goal. The owner accepted the plain goal in
+> 01-UAT test 4 (pass), so I verified against the plain goal and the 5 success criteria. It is no longer a human item.
+
+## What changed since the previous verification
+
+| Change | Commits | Files |
+|--------|---------|-------|
+| BOT-10 collision scoring (quick 261003-adz) | 7f51e3f, ca7b1f2, cea2d43 | server/server.mjs, server/sim/roomSim.mjs, src/mp/bots.js, src/mp/index.js, src/mp/remotePlanes.js, src/net/protocol.js, tests/mp-server.mjs, tests/mp-sim.mjs, tests/mp-browser.mjs, MULTIPLAYER.md, docs/multiplayer/* |
+| 01-10 BOT badge in the kill feed | ba9f33e, 41c3a1a | src/mp/bots.js, src/mp/index.js, src/mp/mp.css, tests/mp-browser.mjs |
+
+No file shared with master changed. `git diff --name-only master..HEAD` over src/sim, rival.js, terrain.js, damage.js, enemyBullets.js, tests/fixtures, browser-probes.mjs and sim-headless.mjs is empty, and master is still an ancestor of multiplayer.
 
 ## User Flow Coverage (from SC1)
 
 | Step | Expected | Evidence | Status |
 |------|----------|----------|--------|
-| Player opens a TDM room on a local server | Joins a team; the World Manifest is uploaded | `worldManifestUploaded`, `tdmServerFillsTeams` (mp-browser PASS) | ✓ |
-| Room is filled with server bots | 5 − humans per team, 1 ace / 2 average / 2 weak | `tdmServerBots`, `tiersPerTeam`, `botLeavesForPlayer` PASS; `BOT_SLOTS` in botDirector.mjs:27 | ✓ |
-| Bots labelled as bots | BOT badge + stars on name tags and the scoreboard | `tdmBotNameTag`, `tdmBotBadges`, `tdmScoreboard` PASS; remotePlanes.js:54-93, scoreboard.js:42 | ✓ (kill feed has no badge, see Human Verification) |
-| Host closes the tab | Bots and score carry on | `botsSurviveHostLeave` PASS (bots move on B, Blue score and B's kills go up after A's context closes) | ✓ |
+| Player opens a TDM room on a local server | Joins a team; the World Manifest is uploaded | `worldManifestUploaded`, `tdmServerFillsTeams` PASS (3 runs) | ✓ |
+| Room is filled with server bots | 5 − humans per team, 1 ace / 2 average / 2 weak | `tdmServerFillsTeams`, `tiersPerTeam`, `tdmBotBadges` (blue "11223", red "1223" after Bravo joined) PASS | ✓ |
+| Bots labelled as bots | BOT badge + stars on name tags, scoreboard **and kill feed** | `tdmBotNameTag`, `tdmBotBadges`, `tdmScoreboard`, `tdmKillFeedBotBadge` PASS; verifier spot-check 11/11 (below) | ✓ |
+| Host closes the tab | Bots and score carry on | `botsSurviveHostLeave` PASS (3 runs; 9 bots moving on B, score rising) | ✓ |
 
 ## Goal Achievement
 
-### Observable Truths: Roadmap Success Criteria (the contract)
+### Observable Truths: Roadmap Success Criteria (the contract), regression check
 
-| # | Truth | Status | Evidence |
-|---|-------|--------|----------|
-| SC1 | A player joins a local TDM room filled with server bots (1 ace / 2 average / 2 weak per team). Bots are labelled on name tags and the scoreboard. Bots and score carry on when the host closes the tab | ✓ VERIFIED | server.mjs startSim/syncBots (237-265) build RoomSim + BotDirector once the manifest is ready. botDirector.mjs BOT_SLOTS, weakest leaves first. leave() → syncBots + host handover (189-205). Tests: tdmServerBots, tiersPerTeam, tdmBotNameTag, tdmBotBadges, botsSurviveHostLeave all PASS in this run |
-| SC2 | The server decides player↔bot hits and enemy-base unit damage. Everyone sees the same unit HP and kill feed. Friendly fire and over-cap damage are rejected. Kill credit follows the last-hit record. Bots farm again | ✓ VERIFIED | BOT_HIT → roomSim.playerHit (server.mjs:480; roomSim.mjs:475-508: team, alive, weapon, cap, required point, reach, missile claim, budget). Bot fire: combat.mjs bullets/missiles. DOWN → combat.lastHitBy + clearHit (server.mjs:318-329). UNIT_HIT → world.damageUnit with canDamageUnit, relayed with hp to all (server.mjs:386-397). Farming: roomSim farmUnits/unitHit → simEvent (284-289). BOT_DOWN and DOWN are broadcast to everyone. Tests: botHitValidation, botHitFriendlyDropped, botHitKills, downAttributedFromLastHit, lastHitOneLifeOnly, unitHpAuthority, unitDiesAtZero, botsFarmUnits, farmXp, botUnitHitRelayed, tdmBotFarmSeen PASS |
-| SC3 | SP Ace Hunt plays as before (same-seed regression + all suites). A plain Node test steps a src/sim ace through a dogfight with no DOM shims. ESLint fails on browser-only imports in src/sim | ✓ VERIFIED | `aceTrace` PASS (exact ===, 181 samples × 3 tiers) on **both** master and multiplayer. Fixture committed at d87110f, before any rival.js change (0676d26, 3bf8612), and never re-recorded. test:sim 12/12 (noDomShims, dogfight, lonelyAce, simNoDom, lintBoundaryRejects). The eslint.config.js src/sim block has an import allow-list and no-restricted-globals. All 38 master probes pass apart from a flaky `bosses` (see Anti-Patterns) |
-| SC4 | Parity test: server bots at 60 Hz fixed sub-steps behave like the browser ace. Chasers per human are capped. A room with no humans stops simulating | ✓ VERIFIED (coincidental-reliance) | roomSim.advance (440-449): dt = 1, MAX_CATCHUP 6, returns 0 with no humans or no world. accumulatorParity / jitterParity (bit-identical), maxCatchup, browserLikeBand, chaserCap (MAX_CHASERS = 2, max ≤ 2 across 1800 steps), pausedWithoutHumans, emptyRoomPausesBots, rejoinResumes PASS. Advisory: see coincidental_reliance_items |
-| SC5 | The server holds the room terrain from the World Manifest and reports hash mismatches. Browser suites run on Node 24 with no playwright-core workaround | ✓ VERIFIED | server/world.mjs: heightAt via src/sim/heightField.js, validateManifest, token-gated POST /world. judgeWorld → WORLD_BAD + log + counter (server.mjs:543-553). The client shows a notification (worldManifest.js:89). worldManifestUploaded (Δ ≤ 0.06), worldBadHash, worldHashMatches PASS. `node --version` = v24.19.0; both browser suites import `playwright-core` from node_modules (1.63.0) and ran to completion |
+| # | Truth | Status | Evidence (this run) |
+|---|-------|--------|---------------------|
+| SC1 | Local TDM room filled with server bots (1/2/2 per team), labelled on name tags and the scoreboard; bots and score carry on when the host leaves | ✓ VERIFIED | tdmServerFillsTeams, tdmBotNameTag, tdmBotBadges, tdmTabScoreboard, botsSurviveHostLeave PASS in all 3 test:mp-browser runs. Owner UAT test 3 (two tabs, host leaves): pass |
+| SC2 | Server decides player↔bot hits and unit damage; same unit HP and kill feed for everyone; friendly fire and over-cap rejected; kill credit from the last-hit record; bots farm again | ✓ VERIFIED | test:mp all passed (155 PASS, 0 FAIL): botHitValidation, botHitFriendlyDropped, botHitKills, downAttributedFromLastHit, lastHitOneLifeOnly, unitHpAuthority, unitDiesAtZero, botsFarmUnits, farmXp. tdmBotFarmSeen PASS. The BOT-10 change kept `lastHitBy` + `clearHit` in downPlayer (server.mjs:326-327) and added only the server-internal collision path |
+| SC3 | SP Ace Hunt plays as before; plain Node test steps an ace through a dogfight; ESLint boundary on src/sim | ✓ VERIFIED | test:browser 38/38 with `aceTrace` exact (181 × 3) on **both** multiplayer and master. test:sim 12/12 on both. Lint exit 0 on both |
+| SC4 | Parity test at 60 Hz fixed sub-steps; chaser cap; empty room pauses | ✓ VERIFIED (coincidental-reliance) | accumulatorParity, jitterParity, maxCatchup, browserLikeBand, chaserCap (max 2), pausedWithoutHumans PASS in test:mp; emptyRoomPausesBots, rejoinResumes PASS. Advisory carried forward (see frontmatter) |
+| SC5 | Server holds the room terrain from the World Manifest and reports hash mismatches; browser suites on Node 24 without the workaround | ✓ VERIFIED | worldManifestUploaded (Δ 0.044), worldHashMatches, worldBadHash PASS. `node --version` = v24.19.0; both browser suites ran from node_modules playwright-core |
 
 **Score (roadmap):** 5/5
 
-### Observable Truths: Plan must_haves (63, merged)
+### Observable Truths: Plan 01-10 must_haves (gap closure, full 3-level check)
 
-| Plan | Truths | Status | Key evidence |
-|------|--------|--------|--------------|
-| 01-01 | 7 | ✓ 7/7 | Node v24.19.0. The aceTrace harness double-loads each tier (determinism), compares with ===, fails on a missing file, missing tier, fewer than 60 samples or other trace settings (browser-probes.mjs:914-942), and counts Math.random draws per window. Golden committed before the extraction. Suites green on both branches |
-| 01-02 | 6 | ✓ 6/6 | heightField/rng/combatRules import only config + three. lintBoundaryRejects/Allows, simLintClean, rngParity (5 seeds × 1000), aimDrawsThree (3 draws, bit-identical to the legacy formula), canDamageUnitRules. terrain.js, damage.js, enemyBullets.js delegate (key links grep-confirmed) |
-| 01-03 | 6 | ✓ 6/6 | src/sim/ace.js (500 lines) and aceMissile.js. The only module-level objects are per-call scratch vectors (documented), with no cross-call state. rival.js calls stepAce(au, dt, spWorld) and stepAceMissile. dogfight/lonelyAce PASS. Merge 013bb8e; `git log HEAD..master` is empty and master is an ancestor of multiplayer, so no multiplayer change went to master. The pvp/coop host aces still pass (pvpAceSharedWithGuest) |
-| 01-04 | 7 | ✓ 7/7 | PROTOCOL_VERSION = 12; protocolV11Rejected, worldNeed, worldMalformed, worldTooBig, worldTokenRejected, worldBadHash, worldZeroUnitsOk, worldNoProtoPollution, worldUploadOk PASS. hash.js is shared by client and server |
-| 01-05 | 9 | ✓ 9/9 | headlessMatchFlies, tiersPerTeam, weakestLeaves, namesUnique, respawnAfter3s, levelKeptOnRespawn, killCreditLevels, chaserCap, accumulatorParity, jitterParity, maxCatchup, pausedWithoutHumans, botHitValidation PASS |
-| 01-06 | 9 | ✓ 9/9 | tdmBotsWaitForWorld, tdmServerBots, botsSurviveHostLeave, botHitKills, emptyRoomPausesBots/rejoinResumes/emptyRoomTtlDeletes, tdmBotBadges, tdmTabScoreboard (sort scoreboard.js:36), pvpAceSharedWithGuest. bots.js draws at serverNow() − SERVER_DELAY |
-| 01-07 | 8 | ✓ 8/8 | combat.mjs spawnBullet uses aimEnemyBullet. Two-sample window (100 ms). Grace, flares and team checks. Missiles home on the server and flares decoy them. SNAP.sh/m feed tracers. BOT_FIRE goes to the victim only. botVsBotKill, botReactsToMissile, fireTbMakesGhosts, flareRateLimited, windowFavoursTarget, graceBlocksBullets, teammateNotHit PASS |
-| 01-08 | 7 | ✓ 7/7 | unitHpAuthority, unitDiesAtZero, questUnitLegacy, logAppliedOnReady, lateJoinerUnitHp, botsFarmUnits, farmXp. Branch rule: the only file the phase changed that also exists on master and differs is package.json (multiplayer scripts/deps). Every src/sim, rival.js, terrain/damage/enemyBullets and test-fixture file is byte-identical between the branches |
-| 01-09 | 4 | ✓ 4/4 | test-1-two-tabs.md Part 2 has the host-leave step (8) and Node.js 24. No "Node 18" in MULTIPLAYER.md, docs/multiplayer or STACK.md. MULTIPLAYER.md documents RoomSim/BotDirector/combat, 60 Hz in 20 Hz, POST /world, v12 messages, emptyRoomTtlMs, MAX_CHASERS, BOT_HIT_WINDOW_MS. game-modes.md covers server-run bots (★, 3 s, at most 2, host-run pvp/coop) |
+| # | Truth | Status | Evidence |
+|---|-------|--------|----------|
+| 1 | A kill-feed line naming a TDM server bot shows the callsign, then a small grey BOT badge and its tier stars | ✓ VERIFIED | bots.js:157-177 `feedLine` posts the plain text with showNotification, then rebuilds `document.body.lastElementChild` with text nodes, `span.feed-bot` ("BOT") and `span.feed-stars`. mp.css:108-110 styles them (grey plate rgba(150,150,150,0.35), #bdbdbd; stars #e6c25a), and index.js:68 loads mp.css. `tdmKillFeedBotBadge` PASS: `"💥 You rammed Steel Tomcat BOT ★★  +100 XP"` and `"💥 Collided with Steel Tomcat BOT ★★ — respawning"`, each with exactly one BOT span and one ★★ span |
+| 2 | Every kill-feed line naming a bot carries the badge (BOT_DOWN: own kill/ram, another pilot's kill, bot-vs-bot, crash, collision; DOWN: bot shot a player, collision with a bot) | ✓ VERIFIED | bots.js:486-487 (own kill/ram and every other BOT_DOWN line through feedLine), bots.js:495-500 (`downText` returns parts with `botRef` for the victim and the bot pilot), bots.js:468 (host rivalDown). index.js:120-129 (DOWN collision partner and the bot-shot-player lines through feedLine + botRef(bot)). The suite tests only the ram path, so I wrote a spot-check that injects each line shape into the page's real WebSocket handler (results under Behavioral Spot-Checks): all 11 PASS |
+| 3 | Human pilots' names never get the badge; pvp/coop aces keep plain text | ✓ VERIFIED | `botRef` is applied only to BOT_DOWN `name`/`byBot` and DOWN `bot`; `grep "botRef(nameOf"` is 0 in both files. `botRef.bot = serverBots`, so pvp/coop tokens render as plain names (identical text to before). Spot-check: a fake human named "Golden Tomcat" (a live bot's callsign) produced `Steel Tomcat BOT ★★ shot down Golden Tomcat`, `💥 Golden Tomcat collided with Steel Tomcat BOT ★★` and `Golden Tomcat shot down Steel Tomcat BOT ★★`, each with exactly one badge, on the bot. In TDM, the server ignores a client's BOT_DOWN (server.mjs:503) and builds DOWN.bot from its own records (server.mjs:326-338, 359) |
+| 4 | A callsign reaches the feed only as text, never parsed as HTML | ✓ VERIFIED | `grep -cE "innerHTML\|insertAdjacentHTML\|outerHTML" src/mp/bots.js` = 0; the DOWN handler in index.js has none either (the only innerHTML in index.js is the pre-existing team score at line 199, built from constants and numbers). Spot-check `markupNotParsed`: name `<img src=x onerror="window.__xss=1">` rendered as text, 0 `<img>` elements, `window.__xss` undefined |
+| 5 | Roster chip and kill feed share one helper, botTag in bots.js; chip still reads "Name BOT ★★" | ✓ VERIFIED | `export function botTag` in bots.js:140; index.js imports it (line 45). Local botStars/botTag removed (`grep "const botStars\|const botTag" src/mp/index.js` = 0). `starsByName` is filled in setRoster (bots.js:241). tdmScoreboard PASS: "Steel Tomcat BOT ★★ · LV 1 · 100 HP" |
+| 6 | Browser check tdmKillFeedBotBadge proves both the BOT_DOWN "You rammed" line and the DOWN "Collided with" line carry exactly one BOT badge with the rammed bot's stars | ✓ VERIFIED (flaky once, see Anti-Patterns) | Check present (mp-browser.mjs:208-226). PASS in 2 of 3 full runs. The failed run reported `lines: []`: by the time the check's diagnostic ran, the feed lines had already expired (8.5 s), although tdmRamDownsBot's `feedShown` had seen both lines moments earlier. Decoration is synchronous and nothing in src/ removes `.kill-notif` early, so a line that exists is already decorated. This is check timing under load, not product behaviour |
 
-**Score:** 68/68 verified. 0 present-but-behavior-unverified: every behaviour-dependent truth (host leave, pause/resume, chaser cap, fixed-step parity, one-life kill credit, lag window, respawn) has a named test that passed in this run.
+**Score (01-10):** 6/6
+
+### Observable Truths: Plans 01-01..01-09 (63), regression check
+
+| Plan | Truths | Status | Regression evidence (this run) |
+|------|--------|--------|--------------------------------|
+| 01-01 | 7 | ✓ 7/7 | Node v24.19.0; aceTrace exact on both branches; suites green |
+| 01-02 | 6 | ✓ 6/6 | test:sim 12/12 (lintBoundaryRejects/Allows, simLintClean, rngParity, aimDrawsThree, canDamageUnitRules); src/sim unchanged |
+| 01-03 | 6 | ✓ 6/6 | dogfight/lonelyAce PASS; rival.js and src/sim byte-identical to master; pvpAceSharedWithGuest PASS |
+| 01-04 | 7 | ✓ 7/7 | world* checks PASS in test:mp; PROTOCOL_VERSION still 12 (BOT-10 fields are additive) |
+| 01-05 | 9 | ✓ 9/9 | test:mp PASS (headlessMatchFlies, tiersPerTeam, weakestLeaves, respawnAfter3s, chaserCap, accumulatorParity, jitterParity, maxCatchup, pausedWithoutHumans, botHitValidation) |
+| 01-06 | 9 | ✓ 9/9 | tdmServerBots, botsSurviveHostLeave, tdmBotBadges, tdmTabScoreboard, pvpAceSharedWithGuest PASS. The 01-06 prohibition's kill-feed part now holds (01-10) |
+| 01-07 | 8 | ✓ 8/8 | botVsBotKill, windowFavoursTarget, graceBlocksBullets, teammateNotHit, flareRateLimited PASS; tdmBotTracersFromServer, tdmMissileGhostOnServer PASS |
+| 01-08 | 7 | ✓ 7/7 | unitHpAuthority, unitDiesAtZero, botsFarmUnits, farmXp, lateJoinerUnitHp PASS; tdmBotFarmSeen PASS |
+| 01-09 | 4 | ✓ 4/4 | Docs unchanged in substance; MULTIPLAYER.md gained the BOT-10 scoring section. protocol.js header (line 12) no longer says tdm bots are "flown by the host" (the old Info item is fixed) |
+
+### Observable Truth: BOT-10 (new phase requirement, from quick task 261003-adz)
+
+| Truth | Status | Evidence |
+|-------|--------|----------|
+| In TDM, a collision between enemy planes gives each team +1 and each pilot one kill and one death; a death with no enemy credit gives the other team +1; bot-vs-bot kills keep scoring | ✓ VERIFIED | `scoreDeath` (server.mjs:569-574) is the single scoring path: the killer's team scores, otherwise `1 - victimTeam`. `downInCollision` (348-363) credits only an enemy partner still in the room. `ramPlayer` (371-378) checks teams mode, enemy, alive, grace and RAM_RANGE, then downs the rammed plane first. A client's DOWN can't carry a collision: `handle(MSG.DOWN)` calls `downPlayer(c, m)` with no collision argument (line 393). The sim's `botDown` carries `col`, and simEvent credits an enemy partner (292-306). Tests PASS in this run: tdmScore, botVsBotScores, botRamDowns, lastHitOneLifeOnly, ramTeammateRefused, ramFarRefused, ramGraceRefused, pvpRamScores, ramWhileDeadRefused, clientCannotClaimCollision, collisionEndsMatch, botMidAirScores (+1 each team, k/d each), botTeammateMidAirScoresForOtherTeam (other team +2, no kills), botCrashScoresForOtherTeam, midAirCollision, crashNoCredit, botVsBotKill; browser: tdmRamDownsBot, tdmPvpRamClaimSent, tdmBotKillScores. Owner UAT test 5 (real players, ram each other and bots): pass |
+
+**Score:** 75/75 verified (5 + 63 + 6 + 1). 0 present-but-behavior-unverified.
 
 ### Prohibitions (must-NOT, judgment tier; verdicts are non-authoritative)
 
-| Plan | Statement (short) | Verifier verdict | Flag |
-|------|-------------------|------------------|------|
-| 01-01 | Don't push master/multiplayer; don't touch VibePilot.7z or backup/ | Holds: master ahead 18, multiplayer ahead 96 of origin; 7z/backup untracked | unverified-prohibition — human review recommended |
-| 01-05 | No silent rubber-banding of bot tier/skill | Holds: fixed BOT_SLOTS, fixed normal difficulty, tier only set in makeAce | unverified-prohibition — human review recommended |
-| 01-06 | Never present a bot as human: BOT badge everywhere incl. **kill feed**; no bot takes a human's name | **Partly violated:** name tag, scoreboard and roster chip have the badge, but the kill feed lines (bots.js:436-444, index.js:113-116) don't. Bots never take a human's name (botDirector takenNames). A human who joins later may use an existing bot's callsign (no check in join), which is outside the wording | unverified-prohibition — human decision needed |
-| 01-07 | Lag never resolves in the bot's favour | Holds: both window samples are required; NaN counts as a miss; a stale pose counts as a miss | unverified-prohibition — human review recommended |
+| Plan | Statement (short) | Verdict | Flag |
+|------|-------------------|---------|------|
+| 01-01 | Don't push; leave VibePilot.7z and backup/ alone | Holds. The owner confirmed it in UAT test 2. Re-checked: master 18 ahead of origin, multiplayer 111 ahead; 7z/backup untracked | resolved by owner |
+| 01-05 | No silent rubber-banding of bot tier/skill | Holds (UAT test 2) | resolved by owner |
+| 01-06 | Never present a bot as human: badge everywhere incl. kill feed | **Now holds.** It was partly violated in the kill feed; plan 01-10 fixed that (truths 1-3 above) | resolved by 01-10 + owner UAT test 1 decision |
+| 01-07 | Lag never resolves in the bot's favour | Holds (UAT test 2); BOT-10 left the hit windows unchanged | resolved by owner |
+| 01-10 | No bot shown as a human in the kill feed; no BOT badge on a human | Holds: spot-check 11/11, including a human using a bot's callsign | unverified-prohibition — included in the single human item below |
 
 ### Required Artifacts
 
-`verify.artifacts` ran over all 9 plans: 30/30 passed (exist, substantive, expected exports/contents).
+`verify.artifacts` on 01-10-PLAN.md: 4/4 passed. Earlier plans: unchanged since the previous run (30/30), and their files still exist.
 
 | Artifact | Status | Details |
 |----------|--------|---------|
-| `src/sim/{ace,aceMissile,combatRules,heightField,rng}.js` | ✓ VERIFIED | 652 lines in total. Imported by rival.js (SP), roomSim.mjs, combat.mjs and world.mjs (server). Lint boundary clean |
-| `src/entities/rival.js` | ✓ VERIFIED | Thin spWorld adapter; same exports |
-| `tests/fixtures/ace-trace.json` + aceTrace probe | ✓ VERIFIED | Golden, exact, on both branches |
-| `tests/sim-headless.mjs` | ✓ VERIFIED | 12 checks, plain Node |
-| `server/sim/roomSim.mjs`, `botDirector.mjs`, `combat.mjs` | ✓ VERIFIED | Wired into server.mjs tick/handle |
-| `server/world.mjs`, `src/net/hash.js`, `src/mp/worldManifest.js` | ✓ VERIFIED | Manifest upload, hash, unit table |
-| `src/net/protocol.js` (v12) | ✓ VERIFIED | serverBots on MODES.tdm. The header comment (line 12) still says tdm bots are "flown by the host" (deferred-items.md) |
-| `src/mp/bots.js`, `remotePlanes.js`, `scoreboard.js` | ✓ VERIFIED | View-only TDM bots, BOT badge + stars |
-| `MULTIPLAYER.md`, `docs/multiplayer/*.md` | ✓ VERIFIED | Content matches the code constants |
+| `src/mp/bots.js` (botTag, botRef, feedLine, starsByName, downText → parts) | ✓ VERIFIED | Exists, substantive (no stub), wired: BOT_DOWN handler and rivalDown hook call feedLine; index.js imports botRef/botTag/feedLine |
+| `src/mp/index.js` (DOWN lines via feedLine/botRef; chip via botTag) | ✓ VERIFIED | Lines 45, 120-129, 189 |
+| `src/mp/mp.css` (.kill-notif .feed-bot / .feed-stars) | ✓ VERIFIED | Lines 107-110; loaded by index.js:68 |
+| `tests/mp-browser.mjs` (tdmKillFeedBotBadge) | ✓ VERIFIED | Runs in the suite, PASS 2/3 (see Anti-Patterns) |
+| BOT-10: `server/server.mjs` scoreDeath/downInCollision/ramPlayer, `server/sim/roomSim.mjs` col/midAir/owedXp | ✓ VERIFIED | Wired into simEvent, downPlayer and the HIT/BOT_HIT routes |
 
 ### Key Link Verification
 
-The `verify.key-links` tool could not parse most `from:` fields, because they are descriptive rather than file paths. I checked every link by hand with the plan's pattern:
+`verify.key-links` on 01-10-PLAN.md: 4/4 verified. I also checked them by hand:
 
 | From | To | Via | Status |
 |------|----|-----|--------|
-| browser-probes aceTrace | ace-trace.json / simulate(1) | readFile + exact compare | ✓ WIRED |
-| terrain.js / enemyBullets.js / damage.js | src/sim/* | heightAt / aimEnemyBullet / canDamageUnit | ✓ WIRED |
-| rival.js | src/sim/ace.js, aceMissile.js | stepAce(au, dt, spWorld), stepAceMissile | ✓ WIRED |
-| multiplayer | master | Merge 013bb8e; master is an ancestor of HEAD | ✓ WIRED |
-| worldManifest.js | POST /world | fetch `/world?room=…&token=…` | ✓ WIRED |
-| world.mjs | src/sim/heightField.js, hash.js | import heightAt, manifestHash | ✓ WIRED |
-| roomSim.mjs | src/sim/ace.js | stepAce(bot.ace, dt, adapter) | ✓ WIRED |
-| botDirector.mjs | RIVAL_SKILL | BOT_SLOTS → roomSim makeAce RIVAL_SKILL[tierName] | ✓ WIRED |
-| package.json test:mp | tests/mp-sim.mjs | `node tests/mp-server.mjs && node tests/mp-sim.mjs` | ✓ WIRED |
-| server.mjs tick | roomSim.advance | `room.sim.advance(performance.now())` (646) | ✓ WIRED |
-| server.mjs BOT_HIT | roomSim.playerHit | 480-483 | ✓ WIRED |
-| roomSim fireGun | combat.spawnBullet | 255 | ✓ WIRED |
-| server.mjs DOWN | combat.lastHitBy | 318 | ✓ WIRED |
-| server.mjs SNAP | bots.js tracers | snap.sh → queueShots, drawn at serverNow() − delay | ✓ WIRED |
-| server.mjs UNIT_HIT | world.damageUnit | 393, and 285 for bots | ✓ WIRED |
-| roomSim farmUnits | world.units | 163-165 | ✓ WIRED |
-| coop.js | UNIT_HIT.hp / WELCOME.unitHp | local hp set to the server value | ✓ WIRED |
-| MULTIPLAYER.md | protocol.js | WORLD_HASH etc. documented | ✓ WIRED |
+| bots.js onNet(BOT_DOWN) | feedLine | own kill/ram line and `feedLine(downText(...))` (2 call sites) | ✓ WIRED |
+| index.js onNet(DOWN) | bots.js | `import { …botRef, botTag, feedLine… } from './bots.js'`; 4 feedLine calls, 3 botRef(bot) | ✓ WIRED |
+| bots.js setRoster | starsByName | `if (BOT_STARS[r.tier]) starsByName.set(r.name, …)` ← BOT_ROSTER / WELCOME.bots | ✓ WIRED |
+| mp.css | feedLine spans | `.kill-notif .feed-bot`, `.feed-stars` | ✓ WIRED |
+| server.mjs HIT ram | ramPlayer → downPlayer(collision) → scoreDeath | lines 412, 371-378, 348-363, 569 | ✓ WIRED |
+| roomSim botDown col | server simEvent → BOT_DOWN col + scoreDeath | lines 292-306 | ✓ WIRED |
 
 ### Data-Flow Trace (Level 4)
 
 | Artifact | Data | Source | Real data | Status |
 |----------|------|--------|-----------|--------|
-| bots.js (TDM view) | bot poses | SNAP.bots ← roomSim.snapshot() ← stepAce | Yes (tdmBotsMove, tdmGuestSeesBots) | ✓ FLOWING |
-| bots.js tracers | bullets | SNAP.sh ← combat.takeShots() ← spawnBullet | Yes (tdmBotTracersFromServer) | ✓ FLOWING |
-| scoreboard / roster chip | bot rows, stars | BOT_ROSTER / WELCOME.bots ← roomSim.roster(); SCORE stats | Yes (tdmBotBadges, tdmScoreboard) | ✓ FLOWING |
-| coop.js unit HP | hp | UNIT_HIT.hp ← world.damageUnit | Yes (unitHpAuthority, tdmBotFarmSeen) | ✓ FLOWING |
-| server heightAt | terrain | POST /world manifest ← client terrainFields() | Yes (Δ ≤ 0.06) | ✓ FLOWING |
+| Kill-feed badge stars | stars per callsign | BOT_ROSTER / WELCOME.bots ← server roomSim.roster() (tierName) → setRoster → starsByName | Yes: tdmKillFeedBotBadge expected stars come from the server's `tierName` (`BOT_STARS[...]` = 2) and matched the page's ★★ | ✓ FLOWING |
+| Kill-feed bot names | BOT_DOWN name/byBot, DOWN bot | server simEvent / downPlayer / downInCollision | Yes (tdmRamDownsBot, tdmKillFeedBotBadge) | ✓ FLOWING |
+| Team score | room.score | scoreDeath → SCORE broadcast | Yes (botMidAirScores etc., tdmBotKillScores) | ✓ FLOWING |
 
 ### Behavioral Spot-Checks (run by the verifier in this session)
 
 | Behavior | Command | Result | Status |
 |----------|---------|--------|--------|
 | Lint, multiplayer | `npm run lint` | exit 0 | ✓ PASS |
-| Lint, master | `npm run lint` (VibePilot-master) | exit 0 | ✓ PASS |
-| src/sim headless, both branches | `npm run test:sim` | 12/12 PASS on each | ✓ PASS |
-| Server + RoomSim | `npm run test:mp` (multiplayer) | 142 PASS, "all passed", exit 0 | ✓ PASS |
-| MP browser | `npm run test:mp-browser` (Chrome) | 29/29 PASS incl. botsSurviveHostLeave, plotMinionsBiteGuest; exit 0 | ✓ PASS |
-| SP browser, multiplayer | `npm run test:browser` | 38/38 PASS incl. aceTrace exact; exit 0 | ✓ PASS |
-| SP browser, master | `npm run test:browser` (VibePilot-master) | 37/38: aceTrace exact PASS; `bosses` FAIL once (hydra still `emerge`) | ⚠️ see below |
-| master `bosses` re-run | `node tests/browser-probes.mjs bosses` ×3 | 3/3 PASS | ✓ PASS (flaky) |
+| src/sim headless, multiplayer | `npm run test:sim` | 12/12, exit 0 | ✓ PASS |
+| Server + RoomSim + BOT-10 | `npm run test:mp` | 155 PASS, 0 FAIL, "all passed", exit 0 | ✓ PASS |
+| MP browser, run 1 | `npm run test:mp-browser` | 30/31: `tdmKillFeedBotBadge` FAIL (`lines: []`); every other check PASS, including tdmRamDownsBot (`feedShown: true`) | see re-runs |
+| MP browser, run 2 | same | 31/31, "all passed", exit 0 | ✓ PASS |
+| MP browser, run 3 | same | 31/31, "all passed", exit 0 | ✓ PASS |
+| SP browser, multiplayer | `npm run test:browser` | 38/38, aceTrace exact, exit 0 | ✓ PASS |
+| Master lint / sim / browser | in VibePilot-master @ 3bf8612 | lint exit 0; test:sim 12/12; test:browser 38/38, aceTrace exact, exit 0 (no flaky re-run needed) | ✓ PASS |
+| Kill-feed line shapes (verifier script, scratchpad/feedcheck.mjs: real server, TDM room, messages injected into the page's WebSocket onmessage) | `node feedcheck.mjs` | 11/11 PASS: botDownByPlayer, botVsBot (2 badges ★★★ + ★★), botCrash, botMidAir (2 badges), botMateCollision ("a teammate" unbadged), botShotHumanNamedLikeBot, humanNamedLikeBotCollidedWithBot, humanNamedLikeBotShotBot (1 badge each, never on the human), markupNotParsed, meShotDownByBot, noPageErrors. `realLinesBadged` saw 0 live bot lines in its 12 s window, so it proves nothing either way | ✓ PASS |
+
+The known score-limit race (bot crash points reaching 25 mid-suite, per 01-10-SUMMARY) did not happen in my three runs: scores stayed at or below [9,11] after the forced match end.
 
 ### Probe Execution
 
-The phase declares no `scripts/*/tests/probe-*.sh`. Its "probes" are the browser-probes.mjs checks, and I ran them myself (above).
+The phase declares no `scripts/*/tests/probe-*.sh`. Its probes are the browser-probes.mjs / mp-*.mjs checks, which I ran myself (above).
 
 ### Requirements Coverage
 
-| Requirement | Source Plan(s) | Status | Evidence |
-|-------------|---------------|--------|----------|
-| HOST-05 | 01-01, 01-09 | ✓ SATISFIED | Node v24.19.0; suites run on node_modules playwright-core; docs say Node 24 |
-| SIM-01 | 01-02, 01-03 | ✓ SATISFIED | src/sim modules + ESLint boundary (lintBoundaryRejects) |
-| SIM-02 | 01-02, 01-03 | ✓ SATISFIED | sim-headless dogfight, noDomShims |
-| SIM-03 | 01-01, 01-02, 01-03 | ✓ SATISFIED | aceTrace exact on both branches; suites green (bosses flake unrelated) |
-| BOT-01 | 01-06 | ✓ SATISFIED | tdmServerBots, botsSurviveHostLeave |
-| BOT-02 | 01-05, 01-06 | ✓ SATISFIED | playerHit validation, botHitValidation, botHitFriendlyDropped, botHitKills |
-| BOT-03 | 01-07 | ✓ SATISFIED | combat.mjs, downAttributedFromLastHit, lastHitOneLifeOnly |
+| Requirement | Source | Status | Evidence |
+|-------------|--------|--------|----------|
+| HOST-05 | 01-01, 01-09 | ✓ SATISFIED | Node v24.19.0; suites run on node_modules playwright-core |
+| SIM-01 | 01-02, 01-03 | ✓ SATISFIED | lintBoundaryRejects, simLintClean; lint exit 0 |
+| SIM-02 | 01-02, 01-03 | ✓ SATISFIED | test:sim dogfight, noDomShims, simNoDom |
+| SIM-03 | 01-01..01-03 | ✓ SATISFIED | aceTrace exact on both branches; all suites green |
+| BOT-01 | 01-06 | ✓ SATISFIED | tdmServerBots, botsSurviveHostLeave; owner UAT test 3 |
+| BOT-02 | 01-05, 01-06 | ✓ SATISFIED | botHitValidation, botHitFriendlyDropped, botHitKills |
+| BOT-03 | 01-07 | ✓ SATISFIED | downAttributedFromLastHit, lastHitOneLifeOnly |
 | BOT-04 | 01-05 | ✓ SATISFIED | accumulatorParity, jitterParity, browserLikeBand (advisory reliance note) |
-| BOT-05 | 01-05, 01-06 | ✓ SATISFIED | tiersPerTeam, tdmBotNameTag, tdmBotBadges (kill-feed prohibition flagged) |
-| BOT-06 | 01-05 | ✓ SATISFIED | chaserCap |
-| BOT-07 | 01-05, 01-06 | ✓ SATISFIED | pausedWithoutHumans, emptyRoomPausesBots |
+| BOT-05 | 01-05, 01-06, 01-10 | ✓ SATISFIED | tiersPerTeam, tdmBotNameTag, tdmBotBadges, tdmKillFeedBotBadge, verifier spot-check 11/11 |
+| BOT-06 | 01-05 | ✓ SATISFIED | chaserCap (max 2) |
+| BOT-07 | 01-05, 01-06 | ✓ SATISFIED | pausedWithoutHumans, emptyRoomPausesBots, rejoinResumes |
 | BOT-08 | 01-08 | ✓ SATISFIED | unitHpAuthority, botsFarmUnits, tdmBotFarmSeen |
 | BOT-09 | 01-04 | ✓ SATISFIED | worldManifestUploaded, worldBadHash, worldHashMatches |
+| BOT-10 | quick 261003-adz (no phase plan) | ✓ SATISFIED | See the BOT-10 truth above: 17 server/sim checks and 3 browser checks PASS; owner UAT test 5 pass |
 
-All 13 phase IDs are claimed by at least one plan. REQUIREMENTS.md maps no other IDs to Phase 1, so none are orphaned.
-
-### Code Review Fixes (01-REVIEW-DISPOSITION.md): checked in code
-
-| ID | Present in code | Test PASS in this run |
-|----|-----------------|-----------------------|
-| CR-01 | acceptState q-length/speed clamp (server.mjs:212-223); updateHuman clamp; NaN → miss (combat.mjs:204, 276); non-finite bot downed (roomSim.mjs:420) | nanProof, nonUnitRotationRejected, speedClampedRotationNormalised |
-| CR-02 | try/catch around handle (server.mjs:682) and the /world end handler (621-630) | decodeDropsPrimitiveOverrides, craftedValuesNoCrash |
-| CR-03 | clearHit in placeAtSpawn (142) and DOWN (319) | lastHitOneLifeOnly |
-| WR-01..WR-09 | grace kept for syncBots; ram team check + rammer down; p required + missile claim; hints ignored in serverBots; stale shooter refused; reconsiderWorld; setHumans prunes; UNIT_HIT reach/alive/budget; dropOwner | joinSpawnGrace, botRamDowns, botHitValidation, staleShooterRefused, worldMajorityReplaces, worldOrphanReplaced, lastHitsPruned, unitHitLimits, removedBotLeavesNothing |
-
-WR-05 and WR-06 are partial, and the disposition documents the residuals: a cheater can send a STATE just before each hit; a lone cheater in a 1:1 room keeps a forged map. IN-01..IN-03 are still open. None of these blocks the phase goal. They are trust-boundary hardening items for Phase 2 (public Pi).
+All 14 phase IDs are covered. BOT-10 is mapped to Phase 1 in REQUIREMENTS.md and ROADMAP.md, but no phase PLAN's `requirements:` lists it. It was delivered by quick task 261003-adz instead (requirements-completed: [BOT-10]). It is covered, not orphaned. REQUIREMENTS.md maps no other IDs to Phase 1.
 
 ### Anti-Patterns Found
 
 | File | Line | Pattern | Severity | Impact |
 |------|------|---------|----------|--------|
-| 41 phase-modified files | — | TBD / FIXME / XXX / TODO / HACK / placeholder | — | None found |
-| src/net/protocol.js | 12 | Stale comment: "bots (flown by the host)" for tdm | ℹ️ Info | Docs drift, already logged in deferred-items.md |
-| src/mp/bots.js / src/mp/index.js | 436-444 / 113-116 | Kill-feed lines name bots without a BOT tag | ⚠️ Warning | Plan-06 prohibition (see Human Verification) |
-| .claude/CLAUDE.md | Tech stack | Still says "Node.js 18+" (IN-01) | ℹ️ Info | Project instructions disagree with engines >=24 |
-| tests/browser-probes.mjs `bosses` | 700-723 | Random-map probe, flaky (hydra stuck in `emerge` once) | ℹ️ Info | Not in the known flaky list (plotMinionsBiteGuest, splash). The boss code is identical on both branches and untouched by the phase. It passed 3/3 alone and in the multiplayer full run |
+| 13 files changed since the last verification | — | TBD / FIXME / XXX / TODO / HACK / PLACEHOLDER | — | None found |
+| tests/mp-browser.mjs `tdmKillFeedBotBadge` | 208-226 | Timing-sensitive: it waits for the badge only after `pageDown` (≤ 2.5 s) and `feedShown` (≤ 3 s), while feed lines live 8.5 s. Under load the lines can expire before the check reads them. It failed once in 3 runs here, with `lines: []` | WARNING (test robustness, non-blocking) | Not a product defect. Hardening idea: assert the badge inside the `feedShown` predicate, or capture the lines' DOM when `feedShown` first passes |
+| tests/mp-browser.mjs (TDM sequence) | — | Known score-limit race: since BOT-10, bot crashes score, so the 25-point limit can be reached mid-suite and reset stats (01-10-SUMMARY: tdmRamDownsBot `kills: 0`, botsSurviveHostLeave and others failed once) | Info (non-blocking, not reproduced here) | Track it. One option is a higher score limit for the probe room in tests |
+| src/mp/bots.js | 241 | `BOT_STARS[r.tier]` does a plain object lookup, so a roster tier of `__proto__`/`constructor` would store a non-number. tagFor/feedLine compare `> 0`, so the result is just "BOT" with no stars. In TDM only the server sends the roster | Info | Harmless |
+| src/mp/match.js | 25-29 | Match-end screen builds HTML with innerHTML; bot names go through `esc` and show as "Name · bot" with no stars | Info | Out of scope here; Phase 3 MATCH-03 rebuilds the results screen |
+| .claude/CLAUDE.md | Tech stack | Still says "Node.js 18+" (IN-01) | Info | Project instructions disagree with engines >=24 |
 
 ### Human Verification Required
 
-#### 1. Kill-feed BOT labelling (prohibition 01-06)
+#### 1. Kill-feed badge look (plan 01-10 human-check; confirms the 01-10 prohibition verdict)
 
-**Test:** In a TDM room, watch the kill feed for bot kills, bot deaths and bot crashes.
-**Expected:** The prohibition requires a BOT badge in the kill feed. The code shows bare callsigns (`Viper Kite shot down …`, `Shot down by Viper Kite — respawning`). Decide whether to accept this or fix it.
-**Why human:** A judgment-tier prohibition. The roadmap and BOT-05 only require name tags and the scoreboard, and those are met.
-
-#### 2. Confirm the other three prohibition verdicts (01-01, 01-05, 01-07)
-
-**Test:** Review the verdicts in the Prohibitions table.
-**Expected:** All three hold.
-**Why human:** Judgment tier; the verifier's verdict is advisory.
-
-#### 3. Manual two-tab TDM test, host leaves
-
-**Test:** Follow docs/multiplayer/test-1-two-tabs.md Part 2 on Node 24.
-**Expected:** The labels look right; the bots and score carry on after the first tab closes; the empty room pauses and resumes.
-**Why human:** Visual look and real-time feel. The automated checks prove the data and the behaviour.
-
-#### 4. MVP-mode goal format
-
-**Test:** Reword the Phase 1 goal as a user story, or drop `Mode: mvp`.
-**Expected:** The goal format and the phase mode agree.
-**Why human:** A planning decision.
+**Test:** Run `npm run mp-server` and open http://127.0.0.1:8787/?mp=tdm&room=look in Chrome. Shoot down a bot, ram another, then watch the feed while bots fight each other and shoot at you.
+**Expected:** Every feed line that names a bot shows its callsign, then a small grey BOT plate and gold stars. Your name and other players' names have no badge. The badge stays readable and grey on the orange lines and on the red highlighted lines.
+**Why human:** "Clear but not shouting" on a moving feed is a visual judgement. The automated checks prove the DOM, the text and the classes, not how they look.
 
 ### Gaps Summary
 
-I found no blocking gaps. Each roadmap success criterion and requirement ID has code that exists, is substantive and is wired, and has a named test that passed when I ran it. I ran the full suites on both branch heads: lint, test:sim, test:mp, test:mp-browser, and test:browser with exact aceTrace. The shared code is byte-identical on master and multiplayer, and the merge went only from master to multiplayer. All 3 critical and 9 warning review findings are fixed in code, each with a regression test.
+There are no gaps. 01-UAT gap 1 is closed in code:
+- every kill-feed line that names a TDM server bot shows the BOT badge and its tier stars;
+- human names are never badged, even when a human uses a bot's callsign;
+- callsigns are rendered as text only.
 
-The status is `human_needed`, not `passed`, for three reasons:
-- the phase's judgment-tier prohibitions need a human decision, and one of them (01-06, kill-feed BOT badge) is partly violated in the code;
-- the manual two-tab test is a visual and real-time check;
-- the MVP-mode goal is not in user-story format.
+My own 11-shape spot-check covers the line shapes the suite doesn't. BOT-10 is implemented server-side through a single scoring path. 17 server/sim checks and 3 browser checks cover it, and the owner passed it in UAT test 5. Nothing regressed:
+- lint, test:sim, test:mp and test:browser (aceTrace exact) pass on multiplayer;
+- master is unchanged at 3bf8612 and passes lint, test:sim and test:browser;
+- test:mp-browser passed 2 of 3 runs. The one failure was the new tdmKillFeedBotBadge check's timing, recorded above as a non-blocking warning.
+
+The status is `human_needed` rather than `passed` for one reason. Plan 01-10 deferred a visual check of the new kill-feed badge to the end of the phase (`<human-check>` in Task 2), and the owner hasn't seen the badge yet: UAT test 1 asked for it, but before it existed. The same look also confirms the 01-10 judgment-tier prohibition. Once the owner confirms it, the phase can be marked passed. Every other previous human item was resolved in 01-UAT.md tests 2-5.
 
 ---
 
-_Verified: 2026-10-03T07:45:00Z_
+_Verified: 2026-10-03T10:32:52Z_
 _Verifier: Claude (gsd-verifier)_
