@@ -33,12 +33,16 @@ result: [pending]
 expected: Owner either accepts the plain goal (verified against it and the 5 success criteria) or rewords Phase 1 as a user story / drops `Mode: mvp`.
 result: [pending]
 
+### 5. Collision scoring (BOT-10) with real players
+expected: Ram an enemy bot and, with a second real player, ram each other: each team +1, each pilot a kill and a death, 💥 in the kill feed; a crash into terrain or a teammate gives the other team +1. Under real lag a player-vs-player ram may score as two crashes if the server last saw the planes more than 40 units apart — judge whether that happens too often.
+result: [pending]
+
 ## Summary
 
-total: 4
+total: 5
 passed: 0
 issues: 0
-pending: 4
+pending: 5
 skipped: 0
 blocked: 0
 

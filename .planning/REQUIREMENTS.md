@@ -24,7 +24,7 @@ Requirements for this milestone. Each maps to exactly one roadmap phase.
 - [x] **BOT-07**: Rooms with no human players pause their simulation
 - [x] **BOT-08**: The server owns enemy-base unit HP, so all players see the same unit damage and bots farm units again
 - [x] **BOT-09**: The server knows the room's terrain (World Manifest from the first client, verified by hash from every client); a mismatch is detected and reported
-- [ ] **BOT-10**: In TDM, a collision between enemy planes (ram, kamikaze or accident) gives each team +1 and each pilot one kill and one death; a death with no enemy credit (teammate collision, terrain or ground crash) gives the other team +1. Bot-vs-bot kills keep scoring as today
+- [x] **BOT-10**: In TDM, a collision between enemy planes (ram, kamikaze or accident) gives each team +1 and each pilot one kill and one death; a death with no enemy credit (teammate collision, terrain or ground crash) gives the other team +1. Bot-vs-bot kills keep scoring as today
 
 ### Hosting
 
@@ -155,7 +155,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | BOT-07 | Phase 1 | Complete |
 | BOT-08 | Phase 1 | Complete |
 | BOT-09 | Phase 1 | Complete |
-| BOT-10 | Phase 1 | Pending |
+| BOT-10 | Phase 1 | Complete |
 | HOST-01 | Phase 2 | Pending |
 | HOST-02 | Phase 2 | Pending |
 | HOST-03 | Phase 2 | Pending |

@@ -4,10 +4,10 @@ current_phase: 1
 current_phase_name: Server-Run Bots in TDM
 status: verifying
 stopped_at: Completed 01-09-PLAN.md
-last_updated: "2026-10-03T04:04:16.226Z"
-last_activity: 2026-10-02
+last_updated: "2026-10-03T08:53:49.071Z"
+last_activity: 2026-10-03
 last_activity_desc: Phase 1 execution started
-state_head: 182df8fbe9ffaea0c268ee0c6d8ff63a5d4d3170
+state_head: dbac246644e4554b20b70a32551445610b1ed8f8
 progress:
   total_phases: 6
   completed_phases: 0
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-10-02)
 Phase: 1 (Server-Run Bots in TDM) — EXECUTING
 Plan: 9 of 9
 Status: Phase complete — ready for verification
-Last activity: 2026-10-02 — Phase 1 execution started
+Last activity: 2026-10-03 - Completed quick task 261003-adz: BOT-10 collision scoring
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -117,6 +117,12 @@ None yet.
 - [Phase 2]: HOST-04 reverses the one-way master → multiplayer merge; agree the new branch rule before merging multiplayer client code into `master`
 - [Phase 2]: CAP-04 needs a short-lived rented VPS for the micro-benchmark (owner action)
 - [All]: Commit locally only, never push (pushing `master` updates the live game). Leave `VibePilot.7z` and `backup/` untouched
+
+### Quick Tasks Completed
+
+| # | Description | Date | Commit | Directory |
+|---|-------------|------|--------|-----------|
+| 261003-adz | BOT-10 collision scoring: enemy collisions score both teams (kill + death each), no-credit deaths score for the other team, 💥 kill feed | 2026-10-03 | dbac246 | [261003-adz-bot-10-collision-scoring](./quick/261003-adz-bot-10-collision-scoring/) |
 
 ## Deferred Items
 
