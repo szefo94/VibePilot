@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 1
 current_phase_name: Server-Run Bots in TDM
 status: verifying
-stopped_at: Completed 01-09-PLAN.md
-last_updated: "2026-10-03T08:53:49.071Z"
+stopped_at: Completed 01-10-PLAN.md
+last_updated: "2026-10-03T10:04:07.965Z"
 last_activity: 2026-10-03
 last_activity_desc: Phase 1 execution started
-state_head: dbac246644e4554b20b70a32551445610b1ed8f8
+state_head: a726e594464e6273cf2968a5e91ffc30fa1681a4
 progress:
   total_phases: 6
   completed_phases: 0
-  total_plans: 9
-  completed_plans: 9
+  total_plans: 10
+  completed_plans: 10
   percent: 0
 ---
 
@@ -65,6 +65,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 1 P07 | 36min | 3 tasks | 8 files |
 | Phase 1 P08 | 31min | 2 tasks | 8 files |
 | Phase 01 P09 | 281min | 2 tasks | 7 files |
+| Phase 01 P10 | 43 min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -106,6 +107,7 @@ Recent decisions affecting current work:
 - [Phase 1]: [01-08]: Server bots farm ground units only; a gun round at a unit is a real tracer with single-player's hit roll; bombs/napalm fall on the server and ride SNAP.fx (8 per tick)
 - [Phase 01]: 01-09: The two-tab test's shared-skies checklist uses ?mp=skies (a plain ?mp opens TDM); server-bot checks, including the host-leave step, have their own TDM section
 - [Phase 01]: 01-09: MULTIPLAYER.md section 7 holds the protocol v12 message table, the POST /world limits and the server-bot constants table (values copied from the defining modules)
+- [Phase 01]: 01-10: kill-feed BOT badge decided by message field (botRef on BOT_DOWN name/byBot, DOWN bot) and only when serverBots; feedLine rebuilds the .kill-notif from text nodes; botTag shared with the roster chip
 
 ### Pending Todos
 
@@ -134,6 +136,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-03T04:04:16.197Z
-Stopped at: Completed 01-09-PLAN.md
+Last session: 2026-10-03T10:04:07.880Z
+Stopped at: Completed 01-10-PLAN.md
 Resume file: None
