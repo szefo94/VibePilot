@@ -184,17 +184,25 @@ try {
     const shotName = room().sim.bots.get(shotId)?.name; // the server's own record of that bot: one death (it may be back up already)
     check('tdmBotKillScores', after.score[1] >= 1 && after.kd[`p${after.id}`]?.k === 1 && gained > 0 && room().stats[`b:${shotName}`]?.d >= 1, { score: after.score, kd: after.kd[`p${after.id}`], gained, shotId, shotName });
 
-    // Ramming a bot takes it down on the server (a death, no kill) — and Bravo with it (WR-02), back after the respawn
+    // Ramming a bot is a collision (BOT-10): both go down on the server (WR-02), a kill and a death each; Bravo's feed
+    // marks it with COLLISION_MARK, and Bravo is back after the respawn
     const deaths = () => room().stats[`p${b.id}`]?.d ?? 0, d0 = deaths();
-    let ram = null, rammed = false;
+    const botKills = id => room().stats[`b:${room().sim.bots.get(id)?.name}`]?.k ?? 0;
+    let ram = null, rammed = false, ramName = null, botK0 = 0;
     for (let tries = 0; tries < 3 && !rammed; tries++) {
         ram = parkNear(b.id, 0, 0, 12);
+        ramName = room().sim.bots.get(ram)?.name; botK0 = botKills(ram);
         await B.evaluate(async id => { const { airUnits } = await import('./src/entities/registry.js'); airUnits.find(x => x.id === `bot-${id}`)?.proxy.ram(); }, ram);
         rammed = await untilHere(() => room().sim.bots.get(ram)?.alive === false, 3000);
     }
-    const rammerDown = deaths() === d0 + 1, respawned = await untilHere(() => room().players.get(b.id)?.alive, 8000);
+    const rammerDown = deaths() === d0 + 1, botKill = botKills(ram) === botK0 + 1;
+    const feedShown = await until(B, async name => {
+        const { COLLISION_MARK } = await import('./src/mp/bots.js');
+        return [...document.querySelectorAll('.kill-notif')].some(el => el.textContent.includes(COLLISION_MARK) && el.textContent.includes(name));
+    }, ramName, 3000);
+    const respawned = await untilHere(() => room().players.get(b.id)?.alive, 8000);
     await wait(1000); // Bravo's page has taken its SPAWN (its shots are checked against the new position)
-    check('tdmRamDownsBot', !!ram && rammed && kills() === 1 && rammerDown && respawned, { ram, rammed, kills: kills(), rammerDown, respawned }); // a death for the bot, no kill for Bravo
+    check('tdmRamDownsBot', !!ram && rammed && kills() === 2 && rammerDown && botKill && feedShown && respawned, { ram, rammed, kills: kills(), rammerDown, botKill, feedShown, respawned }); // a kill and a death each
 
     // D-14: Bravo's missiles locked on an enemy bot tell the server (FIRE tb); it keeps ghosts of them for that bot's brain
     const target = [...room().sim.bots.values()].find(x => x.team === 0 && x.alive)?.id;

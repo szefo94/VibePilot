@@ -47,6 +47,9 @@ import { buildLabel, drawLabel, remoteViews, sampleAt } from './remotePlanes.js'
 import { onRemoteFire } from './remoteFx.js';
 import { MISSILE_CLOSE, THREAT, reportThreat } from '../ui/threatTone.js';
 
+/** The kill feed's mark for a collision death (BOT-10): both planes went down, each credited with the other. */
+export const COLLISION_MARK = '💥';
+
 const SEND_MS = 100, INTERP_DELAY = 150, SERVER_DELAY = 100, STALE_MS = 3000, LABEL_RANGE = 600, FIRING_MS = 250;
 const MAX_BOTS = 12;
 const r2 = v => +v.toFixed(2), r4 = v => +v.toFixed(4);
@@ -433,15 +436,21 @@ export function startBots(mode) {
         if (hosting) return;
         removeBot(m.bot, !m.gone);
         if (m.gone) return;
-        if (m.by === net.id) { awardKill(+m.xp || 0); feed(`★ You shot down ${m.name}  +${m.xp} XP`, true); }
-        else feed(downText(m.name, m.by, m.byBot), false);
+        if (m.by === net.id) { // our kill: shot down, or rammed (a collision, BOT-10: we went down too)
+            awardKill(+m.xp || 0);
+            feed(m.col ? `${COLLISION_MARK} You rammed ${m.name}  +${+m.xp || 0} XP` : `★ You shot down ${m.name}  +${m.xp} XP`, true);
+        } else feed(downText(m.name, m.by, m.byBot, m.col), false);
     });
     onHook('radarBlips', blips => {
         for (const b of bots.values()) if (b.shown) blips.push({ wx: b.group.position.x, wz: b.group.position.z, color: b.team === null ? '#ff33cc' : TEAMS[b.team].css, shape: 'ace', label: b.name });
     });
     onNet('offline', () => { if (hosting) setHosting(false); clearGuestBots(); roster.clear(); });
 }
-const downText = (name, by, byBot) => (by !== null && by !== undefined ? `${nameOf(by)} shot down ${name}` : byBot ? `${byBot} shot down ${name}` : `✈ ${name} crashed`);
+const downText = (name, by, byBot, col = false) => {
+    const pilot = by !== null && by !== undefined ? nameOf(by) : byBot || null;
+    if (col) return `${COLLISION_MARK} ${name} collided with ${pilot ?? 'a teammate'}`; // no enemy credited: a teammate (BOT-10)
+    return pilot ? `${pilot} shot down ${name}` : `✈ ${name} crashed`;
+};
 
 /** Per rendered frame. */
 export function updateBots(rawDelta) {

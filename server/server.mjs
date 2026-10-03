@@ -273,7 +273,8 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
     /**
      * The sim's events: a bot's shot hit a player (BOT_FIRE to that player only); a bot went down — shot by a player
      * (kill credit, score for the shooter's team) or by another bot (credit and score for the bot's team; the sim already
-     * paid it its XP), rammed or crashed (a death).
+     * paid it its XP), in a collision (ev.col: the other plane — an enemy is credited with the kill, BOT-10) or crashed
+     * (a death; scoreDeath gives the other team the point).
      */
     function simEvent(room, ev) {
         if (ev.type === 'playerHit') {
@@ -289,27 +290,34 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             return;
         }
         if (ev.type !== 'botDown') return;
-        const killer = ev.by !== null && ev.by !== undefined ? room.players.get(ev.by) ?? null : null;
-        const killerBot = !killer && typeof ev.by === 'string' ? room.sim.bots.get(ev.by) ?? null : null;
+        let killer = ev.by !== null && ev.by !== undefined ? room.players.get(ev.by) ?? null : null;
+        let killerBot = !killer && typeof ev.by === 'string' ? room.sim.bots.get(ev.by) ?? null : null;
+        const col = ev.col !== null && ev.col !== undefined;
+        if (col && !killer && !killerBot) { // a collision (BOT-10): the other plane gets the kill when it is an enemy
+            const player = room.players.get(ev.col) ?? null, bot = !player && typeof ev.col === 'string' ? room.sim.bots.get(ev.col) ?? null : null;
+            if (player && player.team !== ev.team) killer = player;
+            else if (bot && bot.team !== ev.team) killerBot = bot;
+        }
         const byTeam = killer && killer.team !== ev.team ? killer.team : killerBot && killerBot.team !== ev.team ? killerBot.team : null;
         const xp = killer ? room.sim.bots.get(ev.bot)?.ace.xpValue ?? BOT_XP : killerBot ? BOT_XP * (ev.lvl ?? 1) : 0;
-        broadcast(room, MSG.BOT_DOWN, { bot: ev.bot, name: ev.name, team: ev.team, by: killer ? killer.id : null, byBot: killerBot ? killerBot.name : null, byTeam, xp, crash: ev.crash ? true : undefined });
-        if (!room.match) { // between matches nothing scores
-            if (byTeam !== null) room.score[byTeam]++;
-            tally(room, `b:${ev.name}`, ev.team, killer ? `p${killer.id}` : killerBot ? `b:${killerBot.name}` : null, byTeam);
-            checkMatch(room);
-        }
-        if (killer) log(paint('33', `☠ ${killer.name}#${killer.id} ➜ ${ev.name} (bot)`) + paint('2', ` · ${room.key}`)); // players' kills only
+        broadcast(room, MSG.BOT_DOWN, { bot: ev.bot, name: ev.name, team: ev.team, by: killer ? killer.id : null, byBot: killerBot ? killerBot.name : null, byTeam, xp,
+            crash: ev.crash ? true : undefined, col: col ? true : undefined });
+        scoreDeath(room, `b:${ev.name}`, ev.team, killer ? `p${killer.id}` : killerBot ? `b:${killerBot.name}` : null, byTeam);
+        if (killer) log(paint('33', `☠ ${killer.name}#${killer.id} ➜ ${ev.name} (bot)${col ? ' collision' : ''}`) + paint('2', ` · ${room.key}`)); // players' kills only
     }
 
     /**
      * Player `c` went down (its DOWN, or a ram the server applied): dead until LIMITS.respawnMs, and the death scored —
      * to a player's relayed hit, the server's last bot hit, or (no server bots) the client's hints `m` { by, byTeam, bot }.
-     * Where serverBots (tdm) no client runs bots, so its bot / byTeam hints are never trusted (WR-04): no record, no bot kill.
+     * Where serverBots (tdm) no client runs bots, so its bot / byTeam hints are never trusted (WR-04): no record, no bot kill
+     * (scoreDeath then gives the other team the point, BOT-10).
+     * `collision` ({ bot } or { player }: the plane it collided with) is server-internal only — set by the ram paths the
+     * server checked, never from a client message (T-adz-01): the partner, when an enemy still in the room, gets the kill.
      */
-    function downPlayer(c, m) {
+    function downPlayer(c, m, collision = null) {
         const room = c.room, mode = MODES[room.mode];
         if (!c.alive) return;
+        if (collision) { downInCollision(c, collision); return; }
         let killer = mode.pvp && m.by !== c.id ? room.players.get(m.by) : null;
         if (killer && mode.teams && killer.team === c.team) killer = null; // no friendly fire, so no teamkill credit
         // Server bots: the server's own record of the last bot hit (<= LAST_HIT_MS) decides, and the client's bot /
@@ -328,12 +336,30 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         const bot = shot ? shot.name : hints && !killer && (byTeam !== null || (!mode.teams && m.bot)) ? String(m.bot ?? '').slice(0, 24) : null;
         if (shot && byTeam !== null) room.sim.creditKill(shot.bot, PVP_KILL_XP); // the bot levels up from its kill (D-11)
         broadcast(room, MSG.DOWN, { id: c.id, by: killer ? killer.id : null, byTeam, bot });
-        if (!room.match) { // between matches nothing scores
-            if (byTeam !== null) room.score[byTeam]++;
-            tally(room, `p${c.id}`, c.team, killer ? `p${killer.id}` : bot ? `b:${bot}` : null, byTeam);
-            checkMatch(room);
-        }
+        scoreDeath(room, `p${c.id}`, c.team, killer ? `p${killer.id}` : bot ? `b:${bot}` : null, byTeam);
         log(paint('31', `☠ ${killer ? `${killer.name}#${killer.id} ➜ ` : bot ? `${bot} (bot) ➜ ` : ''}${c.name}#${c.id} down`) + paint('2', ` · ${room.key}`));
+    }
+
+    /**
+     * downPlayer's collision case (BOT-10): `c` collided with `partner` — { bot } (a server bot record) or { player } (a
+     * client). Any last-hit record is used up and ignored, as are the client's hints; an enemy partner still in the room is
+     * credited with the kill (a bot is paid PVP_KILL_XP, banked if it is down too); DOWN carries col.
+     */
+    function downInCollision(c, { bot = null, player = null }) {
+        const room = c.room;
+        room.sim?.combat.clearHit(c.id); // used up, not used: the collision decides
+        const pBot = bot && room.sim?.bots.get(bot.id) === bot ? bot : null;
+        const pPlayer = !pBot && player && room.players.get(player.id) === player ? player : null;
+        const partner = pBot ?? pPlayer;
+        const enemy = partner && partner.team !== c.team ? partner : null;
+        const byTeam = enemy && (enemy.team === 0 || enemy.team === 1) ? enemy.team : null;
+        c.alive = false; c.hp = 0; c.respawnAt = Date.now() + LIMITS.respawnMs;
+        room.sim?.updateHuman(c.id, { alive: false });
+        if (enemy && pBot) room.sim.creditKill(pBot.id, PVP_KILL_XP, { bank: true }); // the bot is paid its kill (D-11), at its respawn if it is down
+        broadcast(room, MSG.DOWN, { id: c.id, by: enemy && pPlayer ? pPlayer.id : null, byTeam, bot: enemy && pBot ? pBot.name : null, col: true });
+        scoreDeath(room, `p${c.id}`, c.team, enemy ? (pBot ? `b:${pBot.name}` : `p${pPlayer.id}`) : null, byTeam);
+        const other = pBot ? `${pBot.name} (bot)` : pPlayer ? `${pPlayer.name}#${pPlayer.id}` : 'something';
+        log(paint('31', `☠ ${c.name}#${c.id} collided with ${other}`) + paint('2', ` · ${room.key}`));
     }
 
     function handle(c, m) {
@@ -479,7 +505,9 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             case MSG.BOT_HIT: {
                 if (mode.serverBots) { // checked by the sim (caps, budget, team, recent poses, reach)
                     const r = room.sim?.playerHit(c.id, m, performance.now());
-                    if (r?.ram) downPlayer(c, {}); // a ram downs the rammer too, on the server (WR-02): one ram per life
+                    // A ram downs the rammer too, on the server (WR-02): one ram per life. The bot's death was scored inside
+                    // playerHit, so the rammed plane scores first; each is credited with the other's kill (BOT-10)
+                    if (r?.ram) downPlayer(c, {}, { bot: room.sim.bots.get(r.bot) ?? null });
                     break;
                 }
                 const host = mode.enemies && room.players.get(room.hostId);
@@ -497,10 +525,6 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         }
     }
 
-    /**
-     * A pilot went down: one death for `victim`, one kill for `killer` (keys: 'p<id>' players, 'b:<name>' bots; a
-     * teamkill or a crash gives no kill). Everyone gets the team score and every pilot's kills and deaths.
-     */
     // Team deathmatch matches: the first team to match.scoreLimit wins; restartMs later a fresh match starts
     const matchTimers = new Set();
     const matchEnd = room => ({ phase: 'end', winner: room.match.winner, score: room.match.score, stats: room.match.stats, restartIn: Math.max(0, room.match.restartAt - Date.now()) });
@@ -521,6 +545,22 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         matchTimers.add(timer);
     }
 
+    /**
+     * A death in a running match (BOT-10): in a teams mode the killer's team scores (byTeam), and a death with no enemy
+     * credit — a crash, a teammate collision, a DOWN with no server record — gives the victim's other team the point.
+     * Then the kills and deaths (tally) and the score limit (checkMatch). Between matches nothing scores.
+     */
+    function scoreDeath(room, victimKey, victimTeam, killerKey, byTeam) {
+        if (room.match) return;
+        if (MODES[room.mode].teams && (victimTeam === 0 || victimTeam === 1)) room.score[byTeam === 0 || byTeam === 1 ? byTeam : 1 - victimTeam]++;
+        tally(room, victimKey, victimTeam, killerKey, byTeam);
+        checkMatch(room);
+    }
+
+    /**
+     * A pilot went down: one death for `victim`, one kill for `killer` (keys: 'p<id>' players, 'b:<name>' bots; a
+     * teamkill or a crash gives no kill). Everyone gets the team score and every pilot's kills and deaths.
+     */
     function tally(room, victim, victimTeam, killer, killerTeam) {
         const rec = (key, team) => (room.stats[key] ??= { k: 0, d: 0, team: team ?? null });
         if (Object.keys(room.stats).length < 64 || room.stats[victim]) rec(victim, victimTeam).d++;

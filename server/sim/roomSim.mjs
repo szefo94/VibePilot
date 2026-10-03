@@ -7,7 +7,8 @@
 //   createRoomSim({ world, rng, onEvent, hitWindowMs?, playerHitR? })   (the last two: combat.mjs measurement knobs)
 //     world     the RoomWorld (server/world.mjs): { ready, heightAt(x, z), pickups: { collectibles, markers }, units }
 //     rng       the room's random source (src/sim/rng.js mulberry32): every bot draw comes from it, in step order
-//     onEvent   called synchronously with { type: 'botDown', bot, name, team, lvl, by, crash? }
+//     onEvent   called synchronously with { type: 'botDown', bot, name, team, lvl, by, crash?, col? } (by: who shot it; col: the
+//               plane it collided with, a bot id or a human id — server.mjs credits that pilot when it is an enemy, BOT-10)
 //     onEvent   also gets { type: 'playerHit', victim, dmg, w, bot, name, team } when a bot's shot lands on a player (combat.mjs)
 //     onEvent   and { type: 'unitHit', n, dmg, w, bot, name } when a bot's gun, bomb or napalm hits an enemy unit (the server applies it)
 //   → { bots, humans, world, adapter, combat, frame, clock, addBot, removeBot, respawnBot, restartBot, downBot, creditKill, setHumans,
@@ -22,8 +23,8 @@
 // where the bot was in the last BOT_HIT_HISTORY_MS, the shooter is within the weapon's reach and, for a missile, fired
 // one (FIRE missile → missileAt) within MISSILE_CLAIM_MS. Damage is clamped per message
 // (BOT_HIT_CAPS) and per shooter per second (BOT_HIT_BUDGET_PER_S); a lethal hit downs the bot with the shooter as
-// killer. A ram (the player flew into an enemy bot) downs it with no credit, and the human with it (server.mjs scores
-// that death as any other). A damage claim from a shooter whose last pose report is too old for the bots to hit it is
+// killer. A ram (the player flew into an enemy bot) is a collision: the bot goes down with the human as its collision
+// partner (col), and the human with it; server.mjs credits each with the other's kill (BOT-10). A damage claim from a shooter whose last pose report is too old for the bots to hit it is
 // refused (reporting).
 //
 // Bots are { id: 'b<n>', name, team, tierName, ace, alive }; ace = createAce(...) with a bare Object3D body, its tier
@@ -285,7 +286,7 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
     /** A new bot: { name, team, tierName, p, q, waypoint?, rally? } → the bot record. */
     function addBot(spec) {
         const bot = { id: `b${nextId++}`, name: spec.name, team: spec.team, tierName: spec.tierName, ace: null, alive: true,
-            downAt: null, respawnAt: null, shots: 0, firedAt: -Infinity, moved: 0, history: [] };
+            downAt: null, respawnAt: null, shots: 0, firedAt: -Infinity, moved: 0, history: [], owedXp: 0 }; // owedXp: kill XP banked while down
         bot.target = botTarget(bot);
         bot.ace = makeAce(bot, spec);
         bots.set(bot.id, bot);
@@ -305,7 +306,8 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
 
     /**
      * Bring a downed bot back at { p, q } (D-16): the same id, name and tier, its level, max HP and XP kept, full HP and
-     * ammo, a fresh brain rallying to a new flag waypoint. False when the bot is unknown or alive.
+     * ammo, a fresh brain rallying to a new flag waypoint; kill XP banked while it was down (a collision kill) is paid
+     * now. False when the bot is unknown or alive.
      */
     function respawnBot(id, { p, q }) {
         const bot = bots.get(id);
@@ -315,6 +317,9 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
         bot.alive = true;
         bot.downAt = bot.respawnAt = null;
         bot.history.length = 0;
+        const owed = bot.owedXp;
+        bot.owedXp = 0;
+        if (owed > 0) rewardAce(bot.ace, owed, adapter);
         return true;
     }
 
@@ -326,14 +331,21 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
         bot.alive = true;
         bot.downAt = bot.respawnAt = null;
         bot.history.length = 0;
+        bot.owedXp = 0; // no XP carries into a fresh match
         return true;
     }
 
-    /** XP for a bot's kill (D-11): rewardAce levels it — HP, skill and a full load, as in single-player. → whether it was paid. */
-    function creditKill(botId, xp) {
+    /**
+     * XP for a bot's kill (D-11): rewardAce levels it — HP, skill and a full load, as in single-player. A downed bot can't
+     * be rewarded; with `bank` (a collision: both went down) the XP waits on its record (owedXp) for its respawn.
+     * → whether it was paid or banked.
+     */
+    function creditKill(botId, xp, { bank = false } = {}) {
         const bot = bots.get(botId);
-        if (!bot?.alive) return false;
-        rewardAce(bot.ace, xp, adapter);
+        if (!bot) return false;
+        if (bot.alive) { rewardAce(bot.ace, xp, adapter); return true; }
+        if (!bank || !(xp > 0)) return false;
+        bot.owedXp += xp;
         return true;
     }
 
@@ -344,8 +356,8 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
         return xp > 0 && creditKill(botId, xp) ? xp : 0;
     }
 
-    /** Mark a bot down (shot, crashed, rammed) and report it; false when it was not alive. */
-    function downBot(id, by = null, { crash = false, now = clock } = {}) {
+    /** Mark a bot down (shot, crashed, rammed) and report it; col: the collision partner's id (BOT-10). False when it was not alive. */
+    function downBot(id, by = null, { crash = false, now = clock, col = null } = {}) {
         const bot = bots.get(id);
         if (!bot || !bot.alive) return false;
         bot.alive = false;
@@ -354,6 +366,7 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
         bot.respawnAt = null;
         const ev = { type: 'botDown', bot: id, name: bot.name, team: bot.team, lvl: bot.ace.level, by };
         if (crash) ev.crash = true;
+        if (col !== null && col !== undefined) ev.col = col;
         onEvent(ev);
         return true;
     }
@@ -482,7 +495,7 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
         if (msg.ram === true) {                                                         // flew into it: both go down (server.mjs downs the human)
             if (nearest(recent, me) > RAM_RANGE) return null;
             h.alive = false; // no second ram before it respawns
-            downBot(bot.id, null, { crash: true, now });
+            downBot(bot.id, null, { crash: true, now, col: shooterId }); // a collision: server.mjs credits the rammer (BOT-10)
             return { down: true, bot: bot.id, by: null, ram: true };
         }
         if (!reporting(h, now)) return null;                                            // 4. one the bots could hit now (WR-05)
