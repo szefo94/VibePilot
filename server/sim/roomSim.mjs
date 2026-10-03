@@ -298,6 +298,8 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
         if (!bot) return null;
         bots.delete(id);
         bot.alive = false;
+        combat.dropOwner(id); // its shots in flight can't hit or credit it any more (WR-09)
+        for (let i = bombs.length - 1; i >= 0; i--) if (bombs[i].owner === bot.ace) bombs.splice(i, 1);
         return bot;
     }
 

@@ -524,6 +524,21 @@ function bulletAt({ ring, from, v, team = 1, h = {}, now }) {
     check('lastHitsPruned', sim.combat.lastHitBy(1, 1001)?.bot === 'b6' && sim.combat.lastHitBy(2, 1001) === null);
 }
 
+{   // removedBotLeavesNothing (WR-09): a bot that leaves for a player takes its bullets, missiles and hit records with it
+    const { sim, director } = makeRoom(101);
+    sim.setHumans([{ id: 1, team: 0, name: 'P' }]);
+    sim.updateHuman(1, { p: [0, 150, 0], q: [0, 0, 0, 1], s: 0.5 });
+    const bot = sim.bots.get(director.slots[1][4]), other = sim.bots.get(director.slots[1][3]), tgt = sim.humans.get(1).target;
+    for (const b of [bot, other]) sim.combat.spawnBullet(b.ace, tgt, b.ace.group.position.clone(), new Vector3(0, 150, 0), 5, sim.clock);
+    sim.combat.spawnMissile(bot.ace, 1, tgt);
+    sim.combat.recordHit(1, 5, 'gun', { bot: bot.id, name: bot.name, team: 1 }, 1000);
+    const before = { bullets: sim.combat.bullets.length, missiles: sim.combat.missiles().length };
+    sim.removeBot(bot.id);
+    const r = { before, mine: sim.combat.bullets.filter(b => b.bot === bot.id).length, others: sim.combat.bullets.filter(b => b.bot === other.id).length,
+        missiles: sim.combat.missiles().length, record: sim.combat.lastHitBy(1, 1001) };
+    check('removedBotLeavesNothing', before.bullets === 2 && before.missiles === 1 && r.mine === 0 && r.others === 1 && r.missiles === 0 && r.record === null, r);
+}
+
 {   // hitFraction (RESEARCH Pitfall 6): a medium bot vs a straight-flying target (24 start geometries × 3 speeds), with the
     // 100 ms window and with one sample; the window may cost hits, but not more than two thirds of them
     const runs = [0.45, 0.6, 0.8].flatMap(s => Array.from({ length: 24 }, (_, k) => ({ seed: k + 1, s })));

@@ -317,6 +317,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         const now = performance.now();
         let shot = mode.serverBots ? room.sim?.combat.lastHitBy(c.id, now) ?? null : null;
         room.sim?.combat.clearHit(c.id); // used up: one hit credits one death (CR-03)
+        if (shot && !room.sim.bots.has(shot.bot)) shot = null; // a bot gone from the room scores nothing (WR-09)
         if (shot && killer && c.lastPvpHit?.by === killer.id && c.lastPvpHit.at > shot.at) shot = null;
         if (shot) killer = null;
         const hints = !mode.serverBots;
