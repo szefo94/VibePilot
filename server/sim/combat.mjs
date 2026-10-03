@@ -10,8 +10,11 @@
 //     enemyDamage  the difficulty's damage multiplier (missile damage; normal = 1)
 //     windowMs     the target-favouring window (default BOT_HIT_WINDOW_MS; 0 = a single sample, for measurements)
 //     playerHitR   bullet vs player radius (default PLAYER_HIT_R; for measurements)
-//   → { bullets, ghosts, spawnBullet, spawnMissile, missiles, playerMissile, incoming, decoy, step, lastHitBy, takeShots,
-//       recordHit, poseAt }
+//   → { bullets, ghosts, spawnBullet, spawnMissile, missiles, playerMissile, incoming, decoy, step, lastHitBy, clearHit,
+//       takeShots, recordHit, poseAt }
+//
+// Kill credit: lastHits holds one record per player (the bot that last hit it), for one life only — server.mjs clears
+// it (clearHit) when the player's death is scored and when it spawns, so one hit can't credit a second death.
 //
 // Missiles (D-07): each homes on the server with stepAceMissile against where its target is — a player at poseAt(now)
 // with its flares (burning until flareUntil, which server.mjs grants within the flare budget), a bot at its current
@@ -219,6 +222,9 @@ export function createCombat({ rng, onEvent = () => {}, hitBot = () => {}, enemy
         return h && nowMs - h.at <= LAST_HIT_MS && nowMs >= h.at ? h : null;
     }
 
+    /** Forget the bot hit on `victimId` (its death was scored, it spawned, or it left the room). */
+    function clearHit(victimId) { lastHits.delete(victimId); }
+
     /** SNAP.sh: the shots queued since the last call. */
     function takeShots() {
         const out = shots;
@@ -277,5 +283,5 @@ export function createCombat({ rng, onEvent = () => {}, hitBot = () => {}, enemy
         }
     }
 
-    return { bullets, ghosts, spawnBullet, spawnMissile, missiles, playerMissile, incoming, decoy, step, lastHitBy, takeShots, recordHit, poseAt };
+    return { bullets, ghosts, spawnBullet, spawnMissile, missiles, playerMissile, incoming, decoy, step, lastHitBy, clearHit, takeShots, recordHit, poseAt };
 }

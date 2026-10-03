@@ -493,7 +493,10 @@ function bulletAt({ ring, from, v, team = 1, h = {}, now }) {
     const combat = createCombat({ rng: mulberry32(2) });
     combat.recordHit(7, 5, 'gun', { bot: 'b3', name: 'Grim Viper', team: 1 }, 1000);
     const at9 = combat.lastHitBy(7, 10000), at11 = combat.lastHitBy(7, 12000);
-    check('lastHitByWindow', LAST_HIT_MS === 10000 && at9?.bot === 'b3' && at9.name === 'Grim Viper' && at9.team === 1 && at11 === null && combat.lastHitBy(8, 1000) === null, { at9, at11 });
+    combat.recordHit(7, 5, 'gun', { bot: 'b3', name: 'Grim Viper', team: 1 }, 20000);
+    combat.clearHit(7); // CR-03: the death was scored (or the player spawned): the record is gone
+    const cleared = combat.lastHitBy(7, 20001) === null;
+    check('lastHitByWindow', LAST_HIT_MS === 10000 && at9?.bot === 'b3' && at9.name === 'Grim Viper' && at9.team === 1 && at11 === null && combat.lastHitBy(8, 1000) === null && cleared, { at9, at11, cleared });
 }
 
 {   // hitFraction (RESEARCH Pitfall 6): a medium bot vs a straight-flying target (24 start geometries × 3 speeds), with the

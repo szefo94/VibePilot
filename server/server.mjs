@@ -137,7 +137,8 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
     function placeAtSpawn(c, respawn = false) {
         const s = c.team === null ? (respawn ? respawnPoint(c.slot) : spawnSlot(c.slot))
             : respawn ? teamRespawn(c.team) : teamSpawn(c.team, [...c.room.players.values()].filter(p => p.team === c.team).indexOf(c));
-        Object.assign(c, { p: s.p, q: s.q, s: 0.3, hp: c.mh ?? 100, f: 0, alive: true, at: Date.now(), strikes: 0, respawnAt: 0 });
+        Object.assign(c, { p: s.p, q: s.q, s: 0.3, hp: c.mh ?? 100, f: 0, alive: true, at: Date.now(), strikes: 0, respawnAt: 0, lastPvpHit: null });
+        c.room.sim?.combat.clearHit(c.id); // a new life: no kill credit carries over from the last one (CR-03)
         const now = performance.now(); // the sim's clock: bot fire can't hurt a fresh spawn for GRACE_PERIOD
         c.room.sim?.updateHuman(c.id, { p: c.p, q: c.q, s: c.s, alive: true, t: now, spawn: true, graceUntil: now + GRACE_PERIOD * 1000 });
         return s;
@@ -319,6 +320,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
                 // byTeam hint is ignored - unless a player's hit the server relayed (HIT) came later: then it's that player's kill
                 const now = performance.now();
                 let shot = mode.serverBots ? room.sim?.combat.lastHitBy(c.id, now) ?? null : null;
+                room.sim?.combat.clearHit(c.id); // used up: one hit credits one death (CR-03)
                 if (shot && killer && c.lastPvpHit?.by === killer.id && c.lastPvpHit.at > shot.at) shot = null;
                 if (shot) killer = null;
                 const byTeam = shot ? (shot.team !== c.team ? shot.team : null)

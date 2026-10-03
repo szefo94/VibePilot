@@ -543,6 +543,8 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
     const dn = got(red, MSG.DOWN).find(d => d.id === blue.first.id), sc = got(red, MSG.SCORE).at(-1);
     check('downAttributedFromLastHit', dn?.bot === redBot.name && dn.byTeam === 0 && dn.by === null && JSON.stringify(sc?.score) === '[1,0]'
         && sc.stats[`b:${redBot.name}`]?.k === 1 && sc.stats[`p${blue.first.id}`]?.d === 1 && !sc.stats['b:Fake'] && redBot.ace.xp >= xp0 + PVP_KILL_XP, { dn, score: sc?.score, stats: sc?.stats, xp: [xp0, redBot.ace.xp] });
+    const usedUp = sim.combat.lastHitBy(blue.first.id, performance.now()) === null; // CR-03: one hit credits one death
+    sim.combat.recordHit(blue.first.id, 3, 'gun', { bot: redBot.id, name: redBot.name, team: 0 }, performance.now()); // a hit landing as it died
 
     // A missile a bot launches (world.launchMissile → combat.spawnMissile) is in the next SNAP.m with its target
     const msl = sim.combat.spawnMissile(blueBot.ace, 1, sim.humans.get(red.first.id).target);
@@ -568,6 +570,16 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
     }
     check('flareRateLimited', until3[1] > until3[0] && until3[2] > until3[1] && until3[3] === until3[2] && sim.humans.get(red.first.id).flareUntil === until3[2]
         && until3[2] - performance.now() > 2000, until3);
+
+    // CR-03: the bot's record doesn't outlive Blue's life — after the respawn, a crash (no new hit) is nobody's kill
+    await until(() => got(blue, MSG.SPAWN).length > 0, LIMITS.respawnMs + 1500);
+    const freshLife = sim.combat.lastHitBy(blue.first.id, performance.now()) === null;
+    blue.ws.send(encode(MSG.DOWN, {}));
+    await until(() => got(red, MSG.DOWN).filter(d => d.id === blue.first.id).length === 2);
+    await wait(80);
+    const dn2 = got(red, MSG.DOWN).filter(d => d.id === blue.first.id)[1];
+    check('lastHitOneLifeOnly', usedUp && freshLife && dn2?.bot === null && dn2.byTeam === null && JSON.stringify(got(red, MSG.SCORE).at(-1)?.score) === '[1,0]'
+        && got(red, MSG.SCORE).at(-1)?.stats[`b:${redBot.name}`]?.k === 1, { usedUp, freshLife, dn2, score: got(red, MSG.SCORE).at(-1)?.score });
     for (const c of [red, blue]) c.ws.close();
     await fsrv.close();
 }
