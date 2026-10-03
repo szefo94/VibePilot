@@ -43,6 +43,9 @@ const postWorld = (http, room, token, body) => fetch(`${http}/world?room=${encod
     { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body }).then(async r => ({ status: r.status, cors: r.headers.get('access-control-allow-origin'), body: await r.json().catch(() => null) }));
 const lastSnap = c => got(c, MSG.SNAP).at(-1);
 const inSnap = (c, id) => lastSnap(c)?.players.find(p => p.id === id);
+/** A STATE a hair further on from `c`'s spawn each call: a fresh report, without which the server bots can't hit `c`, so it
+ * can't hit them either (WR-05). */
+const report = c => { c.moves = (c.moves ?? 0) + 1; const [x, y, z] = c.first.spawn.p; c.ws.send(encode(MSG.STATE, { p: [x, y, z + 0.05 * c.moves], q: c.first.spawn.q, s: 0.5, hp: 100 })); };
 
 // Static game files: only the public ones
 const status = async path => (await fetch(HTTP + path)).status;
@@ -452,16 +455,24 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
     // Players' hits on bots go to the server: a teammate's hit does nothing, an enemy's lethal hit downs the bot for the shooter
     const redBot = roster2.find(b => b.team === 0), blueBot = roster2.find(b => b.team === 1 && b.tier === 'easy'), blueBot2 = roster2.find(b => b.team === 1 && b.tier === 'medium');
     const friend = park(redBot.id, near(red, 70)), hp0 = friend.ace.hp;
+    report(red); fireMissile(red);
     red.ws.send(encode(MSG.BOT_HIT, { bot: redBot.id, dmg: 1000, w: 'missile', p: near(red, 70) }));
     await wait(120);
     check('botHitFriendlyDropped', friend.alive && friend.ace.hp === hp0 && !got(blue, MSG.BOT_DOWN).some(d => d.bot === redBot.id), { hp: friend.ace.hp, hp0 });
 
     park(blueBot.id, near(red, -70));
+    await wait(200); // Red's last report is now too old for the bots to hit it: its hit is refused too (WR-05)
     fireMissile(red);
+    red.ws.send(encode(MSG.BOT_HIT, { bot: blueBot.id, dmg: 1000, w: 'missile', p: near(red, -70) }));
+    await wait(120);
+    const shielded = room().sim.bots.get(blueBot.id).alive && !got(blue, MSG.BOT_DOWN).some(d => d.bot === blueBot.id);
+    park(blueBot.id, near(red, -70));
+    report(red); fireMissile(red);
     red.ws.send(encode(MSG.BOT_HIT, { bot: blueBot.id, dmg: 1000, w: 'missile', p: near(red, -70) }));
     await until(() => got(blue, MSG.BOT_DOWN).some(d => d.bot === blueBot.id));
     await wait(80);
     const down = got(blue, MSG.BOT_DOWN).find(d => d.bot === blueBot.id), sc = got(blue, MSG.SCORE).at(-1);
+    check('staleShooterRefused', shielded);
     check('botHitKills', down?.by === red.first.id && down.byTeam === 0 && down.team === 1 && down.name === blueBot.name && down.xp > 0 && !down.gone
         && sc?.stats[`p${red.first.id}`]?.k === 1 && sc.stats[`b:${blueBot.name}`]?.d >= 1 && sc.stats[`b:${blueBot.name}`]?.team === 1 && !room().sim.bots.get(blueBot.id).alive, { down, stats: sc?.stats });
     check('tdmBotKillScores', JSON.stringify(sc?.score) === '[1,0]', sc?.score);
@@ -477,6 +488,7 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
 
     // Flying into an enemy bot downs it (a death, no kill) and the rammer with it; into a teammate's, nothing (WR-02)
     park(blueBot2.id, near(blue, 25));
+    report(blue);
     blue.ws.send(encode(MSG.BOT_HIT, { bot: blueBot2.id, dmg: 0, w: 'missile', ram: true }));
     park(redBot.id, near(blue, 25));
     blue.ws.send(encode(MSG.BOT_HIT, { bot: redBot.id, dmg: 0, w: 'missile', ram: true }));
@@ -495,7 +507,7 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
     room().sim.creditKill(blueBot2.id, 5000);
     const lvlUp = room().sim.bots.get(blueBot2.id).ace.level;
     park(blueBot2.id, near(red, -70));
-    fireMissile(red);
+    report(red); fireMissile(red);
     red.ws.send(encode(MSG.BOT_HIT, { bot: blueBot2.id, dmg: 1000, w: 'missile', p: near(red, -70) })); // Red reaches the limit (2)
     await until(() => got(red, MSG.MATCH).some(m => m.phase === 'start'), 3000);
     await wait(120);
@@ -506,7 +518,7 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
     // The fresh match scores again
     const target = [...room().sim.bots.values()].find(x => x.team === 1 && x.alive);
     park(target.id, near(red, -70));
-    fireMissile(red);
+    report(red); fireMissile(red);
     red.ws.send(encode(MSG.BOT_HIT, { bot: target.id, dmg: 1000, w: 'missile', p: near(red, -70) }));
     await until(() => JSON.stringify(room().score) === '[1,0]');
 
@@ -570,6 +582,7 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
 
     // A player's missiles locked on an enemy bot (FIRE tb) become ghosts that bot's brain sees; at its own team's bot, none
     const sp = red.first.spawn.p, p2 = [sp[0] + 4, sp[1], sp[2]];
+    report(red);
     red.ws.send(encode(MSG.FIRE, { w: 'missile', p: sp, p2, d: [0, 0, 1], tb: redBot.id }));
     red.ws.send(encode(MSG.FIRE, { w: 'missile', p: sp, p2, d: [0, 0, 1], tb: blueBot.id }));
     await until(() => sim.combat.ghosts.length >= 2);

@@ -23,7 +23,7 @@
 // one (FIRE missile → missileAt) within MISSILE_CLAIM_MS. Damage is clamped per message
 // (BOT_HIT_CAPS) and per shooter per second (BOT_HIT_BUDGET_PER_S); a lethal hit downs the bot with the shooter as
 // killer. A ram (the player flew into an enemy bot) downs it with no credit, and the human with it (server.mjs scores
-// that death as any other).
+// that death as any other). A shooter whose last pose report is too old for the bots to hit it is refused (reporting).
 //
 // Bots are { id: 'b<n>', name, team, tierName, ace, alive }; ace = createAce(...) with a bare Object3D body, its tier
 // stored on it (ace.tier = RIVAL_SKILL[tierName]) and read through adapter.tier(ace) — never from browser settings.
@@ -57,7 +57,7 @@ import { DIFFICULTY_PRESETS, MISSILE_FINAL_SPEED, NAPALM_DURATION, NAPALM_TICK_I
 import { BOT_FLAGS, UNIT_WEAPONS } from '../../src/net/protocol.js';
 import { FLAG, flagPatrol, flagWaypoint } from '../../src/net/teamFlag.js';
 import { airframeHit } from './airframe.mjs';
-import { POSE_RING, createCombat, poseEntry } from './combat.mjs';
+import { POSE_EXTRAPOLATE_MS, POSE_RING, createCombat, poseEntry } from './combat.mjs';
 
 /** One sim step in ms (dt = 1 frame at 60 fps, as the browser's MAX_SIM_STEP). */
 export const STEP_MS = 1000 / 60;
@@ -452,6 +452,15 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
     }
     const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
     const nearest = (list, p) => list.reduce((m, q) => Math.min(m, dist(q, p)), Infinity);
+    /**
+     * Whether human `h` is reporting: its newest pose is at most POSE_EXTRAPOLATE_MS old at `now`. Past that the bots'
+     * fire can't hit it (combat.mjs poseAt → unknown, a miss: lag favours the target, D-06), so it can't hit them either
+     * (WR-05): playerHit and playerMissile refuse it until it reports again — rare reports are no shield.
+     */
+    function reporting(h, now) {
+        const last = h.history[h.history.length - 1];
+        return !!last && now - last.t <= POSE_EXTRAPOLATE_MS;
+    }
 
     /**
      * A human's claimed hit on a bot — BOT_HIT { bot, dmg, w, p, ram? } (p: needed unless ram) — checked and applied (RESEARCH Pattern 8).
@@ -459,7 +468,8 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
      */
     function playerHit(shooterId, msg, now = clock) {
         const h = humans.get(shooterId);
-        if (!h || !h.alive || !h.posed || !msg || typeof msg !== 'object') return null;  // 1. a living human with a pose
+        if (!h || !h.alive || !h.posed || !msg || typeof msg !== 'object') return null;  // 1. a living human with a pose,
+        if (!reporting(h, now)) return null;                                            //    one the bots could hit now (WR-05)
         const bot = typeof msg.bot === 'string' ? bots.get(msg.bot) : null;
         if (!bot || !bot.alive) return null;                                            // 2. the bot exists and is alive
         const recent = recentPoses(bot, now), me = [h.position.x, h.position.y, h.position.z];
@@ -497,7 +507,7 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
      */
     function playerMissile(shooterId, p, d, botId, now = clock) {
         const h = humans.get(shooterId), bot = typeof botId === 'string' ? bots.get(botId) : null;
-        if (!h || !h.alive || !h.posed || !bot || !bot.alive || bot.team === h.team) return null;
+        if (!h || !h.alive || !h.posed || !reporting(h, now) || !bot || !bot.alive || bot.team === h.team) return null;
         const vec = v => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
         if (!vec(p) || !vec(d)) return null;
         return combat.playerMissile(shooterId, p, d, botId, now);
