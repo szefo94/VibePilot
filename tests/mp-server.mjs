@@ -6,6 +6,7 @@ import { LIMITS, MSG, PROTOCOL_VERSION, PVP_DAMAGE, PVP_KILL_XP, RESPAWN, WORLD,
 import { manifestHash } from '../src/net/hash.js';
 import { heightAt as simHeightAt } from '../src/sim/heightField.js';
 import { BOT_SLOTS } from '../server/sim/botDirector.mjs';
+import { BOT_HIT_BUDGET_PER_S } from '../server/sim/roomSim.mjs';
 import { RIVAL } from '../src/config.js';
 
 const srv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0 }); // rooms go as soon as they empty (roomsCleanedUp)
@@ -391,6 +392,8 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
         { n: 'g1', kind: 'hangar', p: [20, 20, 30], r: 12, hp: 400, xp: 200, hostile: true, bombOnly: true, protector: null },
         { n: 'g2', kind: 'tank', p: [30, 20, 30], r: 6, hp: 600, xp: 80, hostile: true, bombOnly: false, protector: null },
         { n: 'g3', kind: 'truck', p: [40, 20, 30], r: 5, hp: 50, xp: 20, hostile: true, bombOnly: false, protector: null },
+        { n: 'g4', kind: 'tank', p: [2900, 20, 2900], r: 6, hp: 600, xp: 80, hostile: true, bombOnly: false, protector: null },      // far from everyone
+        { n: 'g5', kind: 'bunker', p: [50, 20, 30], r: 10, hp: 100000, xp: 300, hostile: true, bombOnly: false, protector: null }, // takes a long time
         { n: 'a0', kind: 'helicopter', p: [0, 120, 0], r: 8, hp: 80, xp: 100, hostile: true, bombOnly: false, protector: null, air: true },
     ];
     const M = manifest(SEED, 'coop', [field(-150, -150, 26, 26, (i, j) => 20 + i * 0.1 + j * 0.05)], units), H = manifestHash(M);
@@ -448,6 +451,19 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
     const q = hits(u2, 'g5000')[0];
     check('questUnitLegacy', q?.from === u1.first.id && q.dmg === 7 && !('hp' in q) && hits(u1, 'g5000').length === 0 && u4.first.units?.g5000?.bullet === 7
         && !('g5000' in (u4.first.unitHp ?? {})), { q, units: u4.first.units });
+
+    // WR-08: the server's own unit HP has the server's own limits — out of reach or dead, a hit is dropped; per shooter a
+    // second, no more than BOT_HIT_BUDGET_PER_S lands
+    await wait(1100); // a fresh budget second for U1
+    for (let k = 0; k < 10; k++) u1.ws.send(encode(MSG.UNIT_HIT, { n: 'g5', dmg: 500, w: 'missile' }));
+    u1.ws.send(encode(MSG.UNIT_HIT, { n: 'g4', dmg: 50, w: 'missile' }));   // ~4000 away: out of reach
+    u3.ws.send(encode(MSG.DOWN, {}));
+    u3.ws.send(encode(MSG.UNIT_HIT, { n: 'g2', dmg: 10, w: 'bullet' }));    // a dead shooter
+    await until(() => hits(u4, 'g5').length > 0);
+    await wait(150);
+    const spent = 100000 - room().world.unit('g5').hp;
+    check('unitHitLimits', spent <= BOT_HIT_BUDGET_PER_S && spent > BOT_HIT_BUDGET_PER_S - 500 && room().world.unit('g4').hp === 600 && room().world.unit('g2').hp === 70
+        && hits(u4, 'g4').length === 0, { spent, g4: room().world.unit('g4').hp, g2: room().world.unit('g2').hp });
     for (const c of [u1, u2, u3, u4]) c.ws.close();
     await usrv.close();
 }

@@ -24,7 +24,7 @@
 // home on the server too (SNAP.m); a player's flares (FIRE flare, within a flare budget) decoy them there. A player's
 // missiles locked on a bot (FIRE tb) become ghosts the bot's brain reacts to (flares, a break), as in single-player.
 // Enemy-base units (BOT-08): once the World Manifest is in, the server's unit table owns their HP. A UNIT_HIT is checked
-// with the shared rule (protector, bombOnly, dead) and the cap, applied, and relayed with the resulting hp to everyone,
+// with the shared rule (protector, bombOnly, dead), the cap, a living shooter within reach and a per-second budget, applied, and relayed with the resulting hp to everyone,
 // the shooter included; WELCOME carries unitHp for the damaged ones. Ids the manifest doesn't list keep the old relay.
 // The server's bots farm those units too: their hits (sim unitHit events) go through the same table and are relayed as
 // UNIT_HIT from 'b:<name>'; a unit a bot destroys pays it the unit's XP; their bomb and napalm drops ride in SNAP.fx.
@@ -46,7 +46,7 @@ import { startMemWatch } from './memwatch.mjs';
 import { createDashboard } from './dashboard.mjs';
 import { WebSocketServer } from 'ws';
 import { createRoomWorld } from './world.mjs';
-import { BOT_XP, createRoomSim } from './sim/roomSim.mjs';
+import { BOT_HIT_BUDGET_PER_S, BOT_HIT_REACH, BOT_XP, createRoomSim } from './sim/roomSim.mjs';
 import { createBotDirector } from './sim/botDirector.mjs';
 import { mulberry32 } from '../src/sim/rng.js';
 import { FLARE_DURATION, FLARE_MAX_AMMO, FLARE_RELOAD_TIME, GRACE_PERIOD } from '../src/config.js';
@@ -379,10 +379,20 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
                 const dmg = Math.min(500, Math.max(0, +m.dmg || 0));
                 if (!dmg) return;
                 // A unit of the room's World Manifest: the server's table decides (BOT-08) — the shared rule, applied in
-                // arrival order, and the hp after it goes to everyone, the shooter too, so every copy ends on the same value
-                if (room.world.unit(m.n)) {
-                    const hp = room.world.damageUnit(m.n, dmg, m.w);
-                    if (hp !== null) broadcast(room, MSG.UNIT_HIT, { from: c.id, n: m.n, dmg, w: m.w, hp });
+                // arrival order, and the hp after it goes to everyone, the shooter too, so every copy ends on the same value.
+                // The server's own HP, so the server's own limits (WR-08): a living shooter within the weapon's reach of the
+                // unit (as for bots), and per shooter no more damage a second than a peak-level player deals to bots
+                const u = room.world.unit(m.n);
+                if (u) {
+                    if (!c.alive || Math.hypot(c.p[0] - u.position.x, c.p[1] - u.position.y, c.p[2] - u.position.z) > BOT_HIT_REACH[m.w] + u.r) return;
+                    const now = Date.now(), budget = c.unitBudget ??= { start: -Infinity, used: 0 };
+                    if (now - budget.start >= 1000 || now < budget.start) { budget.start = now; budget.used = 0; }
+                    const d = Math.round(Math.min(dmg, BOT_HIT_BUDGET_PER_S - budget.used) * 100) / 100;
+                    if (!(d > 0)) return;
+                    const hp = room.world.damageUnit(m.n, d, m.w);
+                    if (hp === null) break;
+                    budget.used += d;
+                    broadcast(room, MSG.UNIT_HIT, { from: c.id, n: m.n, dmg: d, w: m.w, hp });
                     break;
                 }
                 // No manifest yet, or a unit it doesn't list (a quest spawn): keep the damage totals (a late joiner
