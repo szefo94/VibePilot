@@ -19,8 +19,9 @@
 - **D-05:** CPU calibration for the VPS table uses a **real 1-hour rented VPS** (e.g. Hetzner hourly, ARM and/or x86) running the sim micro-benchmark — the **same rental** also runs the internet swarm (one rental). The owner provides the account; this is an owner action / checkpoint.
 
 ### Claude's Discretion
-- **Way into the Pi (HOST-02):** the roadmap/requirement says DuckDNS + Caddy (needs router ports 80/443 forwarded; the dynamic IP is resolvable from the DuckDNS name). The existing `docs/multiplayer/server-setup-raspberry-pi.md` instead recommends a Cloudflare Tunnel (no open ports, works behind CGNAT, hides the home IP — which matches the owner's wish to keep the public IP private). Researcher/planner should compare both against the phase's first-step facts (CGNAT? upload?) and the IP-privacy preference, and put the choice to the owner as a `checkpoint:decision` before implementing HOST-02. If the tunnel wins, HOST-02's wording must be revised.
-- **Branch rule after HOST-04:** suggested default — `master` becomes the trunk for all client code (SP + MP client behind `?mp`), `multiplayer` keeps server-only work or is retired; agree it with the owner at the merge checkpoint. Single-player without `?mp` must be unchanged; never push (owner pushes).
+- **Way into the Pi (HOST-02):** *(RESOLVED after research → D-06: Cloudflare named Tunnel on the owner's domain; DuckDNS + Caddy and Tailscale Funnel rejected; HOST-02 reworded.)* At research time this was open: the roadmap/requirement said DuckDNS + Caddy, the Pi guide recommended a Cloudflare Tunnel.
+- **Branch rule after HOST-04:** *(RESOLVED after research → D-07: single trunk — fast-forward `master`, retire `multiplayer`; the owner reviews and pushes.)* Single-player without `?mp` must be unchanged; never push (owner pushes).
+- *(Added after research: D-08 — no "Multiplayer" button, MP code imported only with `?mp`; D-09 — the Pi's own address redirects to Pages and serves only WS, `/rooms`, `/health`, `POST /world`.)*
 - **Public exposure limits:** sensible defaults for connections per IP, max rooms, whether `/rooms` and `/health` stay public, and what is logged about players; include the IN-03 `/world` fix (reject untokened uploads before reading the body, global concurrent-upload cap) since this phase exposes the server publicly.
 - Swarm tool design (reuse `src/net/protocol.js`), bench-mode metrics plumbing, Pi temperature/throttle source (`vcgencmd`), report format.
 
@@ -34,7 +35,7 @@ None — discussion stayed within phase scope.
 | ID | Description | Research Support |
 |----|-------------|------------------|
 | HOST-01 | Server runs on the Pi 5 on Node 24 LTS under systemd, restarting on crash and boot | § Pi service: NodeSource `setup_24.x` (not `setup_lts.x`, which jumps to Node 26 on 2026-10-28), unit file changes, `Restart=always`, `WantedBy=multi-user.target`, hardening list (no `MemoryDenyWriteExecute` for V8), journald limits |
-| HOST-02 | `wss://` with a valid certificate from the HTTPS Pages site, no warnings | § Way in: comparison table, recommendation (Cloudflare named tunnel + cheap domain), revised HOST-02 wording per option, `cloudflared` ingress to `127.0.0.1:8787` |
+| HOST-02 | `wss://` with a valid certificate from the HTTPS Pages site, no warnings | § Way in: comparison table, recommendation (Cloudflare named tunnel + cheap domain), decision D-06 (tunnel) and the reworded HOST-02, `cloudflared` ingress to `127.0.0.1:8787` |
 | HOST-03 | Server caps connections per IP | § Exposure: per-IP cap in an `upgrade` handler, real client IP from `CF-Connecting-IP` (tunnel) or `X-Forwarded-For` (Caddy) **only** when the peer is loopback; global connection cap; IN-03, IN-02 fixes |
 | HOST-04 | MP client served from Pages behind `?mp`, connects to the Pi; one save; MP code reaches `master` | § Pages → Pi: master is an ancestor of multiplayer (0 behind / 168 ahead, fast-forward), 4 client code changes needed (default server URL, cross-origin `/rooms`, room links keep `/VibePilot/` path, gated import), `--origins https://szefo94.github.io`, branch-rule options |
 | CAP-01 | Swarm tool drives many rooms of real WS clients from another machine using `protocol.js` | § Swarm design: per-client state machine (HELLO → WORLD_HASH → manifest upload → STATE 20 Hz / PING / FIRE / BOT_HIT / DOWN), real World Manifest fixture, `Origin` header, multi-process, generator self-check |
@@ -59,18 +60,18 @@ None — discussion stayed within phase scope.
 
 The code side of this phase is moderate and well-scoped; the operational side (owner actions on the Pi, router/domain, VPS) is where the risk is. Three facts found this session shape the plan:
 
-1. **The way in.** The owner wants the home IP private. DuckDNS + Caddy cannot do that: the DuckDNS name *is* a public lookup of the home IP, and the Pages client has to carry that name in committed code. A **Cloudflare named tunnel** hides the IP, needs no router ports, works behind CGNAT, overwrites `CF-Connecting-IP` with the real client IP (so HOST-03 works), and the server's 10 s heartbeat ping keeps WebSockets clear of Cloudflare's idle timeout. Its cost is a domain (~€10/year, owner action). Tailscale Funnel is free and hides the IP, but its bandwidth limits are unpublished and it is unclear whether the backend can see the real client IP. Without that, the per-IP cap would apply to everyone at once. **Recommend Cloudflare Tunnel; put it to the owner as `checkpoint:decision`.** If it wins, revise HOST-02.
+1. **The way in.** The owner wants the home IP private. DuckDNS + Caddy cannot do that: the DuckDNS name *is* a public lookup of the home IP, and the Pages client has to carry that name in committed code. A **Cloudflare named tunnel** hides the IP, needs no router ports, works behind CGNAT, overwrites `CF-Connecting-IP` with the real client IP (so HOST-03 works), and the server's 10 s heartbeat ping keeps WebSockets clear of Cloudflare's idle timeout. Its cost is a domain (~€10/year, owner action). Tailscale Funnel is free and hides the IP, but its bandwidth limits are unpublished and it is unclear whether the backend can see the real client IP. Without that, the per-IP cap would apply to everyone at once. **Recommended Cloudflare Tunnel — the owner chose it (D-06), and HOST-02 is reworded.**
 2. **Branch merge is a fast-forward.** `master` is a strict ancestor of `multiplayer` (`git rev-list --left-right --count master...multiplayer` → `0 168`). The client difference is one line in `src/main.js` plus 20 new files under `src/mp/` and `src/net/`. Pages builds from `master` root (legacy build, `.nojekyll`) at `https://szefo94.github.io/VibePilot/`. Four small client changes are needed before Pages can host the MP client. The bare `?mp` currently points at `wss://szefo94.github.io/`. The room picker fetches `/rooms` from the page origin. Room links rebuild the URL from `/`, which drops `/VibePilot/`. MP code is imported statically for single-player too.
 3. **Capacity tooling needs a real World Manifest.** Server bots step only once a room has a manifest and at least one human. The swarm must report a hash and upload a real manifest, captured once from the browser and stored as a fixture, or the bots never fly. Sweep B also needs more than `TEAM_SIZE` bots per team, but `BOT_SLOTS` has only 5 tiers, so the override must also map extra slots to tiers.
 
-**Primary recommendation:** Do the work in three groups. (a) Code on `multiplayer`: exposure hardening (trusted-proxy client IP, per-IP and global caps, IN-03, IN-02), bench mode plus a bot-cap override, swarm plus a manifest fixture plus a report script, the sim micro-bench, and the Pages client wiring with a gated MP import. (b) Owner checkpoints: first-step facts, way-in decision, branch rule, then the fast-forward of `master`. (c) Pi deployment and the two sweeps, ending in `server/capacity.mjs` and the CAP-04 table.
+**Primary recommendation:** Do the work in three groups. (a) Code on `multiplayer`: exposure hardening (trusted-proxy client IP, per-IP and global caps, IN-03, IN-02), bench mode plus a bot-cap override, swarm plus a manifest fixture plus a report script, the sim micro-bench, and the Pages client wiring with a gated MP import. (b) Owner checkpoints: first-step facts plus the domain and named tunnel (D-06), the go-ahead for the fast-forward of `master` (D-07), the Pi install, the VPS hour. (c) Pi deployment and the two sweeps, ending in `server/capacity.mjs` and the CAP-04 table.
 
 ## Architectural Responsibility Map
 
 | Capability | Primary Tier | Secondary Tier | Rationale |
 |------------|-------------|----------------|-----------|
-| TLS / public hostname / hiding home IP | Edge (Cloudflare tunnel, or Caddy on Pi) | Pi OS (`cloudflared`/`caddy` service) | Node never handles certificates; stays on `127.0.0.1:8787` |
-| Real client IP | Edge sets `CF-Connecting-IP` / Caddy sets `X-Forwarded-For` | Node server (trusts header only from loopback peer) | Behind a proxy every socket peer is 127.0.0.1 |
+| TLS / public hostname / hiding home IP | Edge (Cloudflare named tunnel, D-06) | Pi OS (`cloudflared` service) | Node never handles certificates; stays on `127.0.0.1:8787` |
+| Real client IP | Edge sets `CF-Connecting-IP` (the `xff` trust mode stays only for self-hosters behind their own reverse proxy) | Node server (trusts header only from loopback peer) | Behind a proxy every socket peer is 127.0.0.1 |
 | Per-IP + global connection caps (HOST-03) | Node server (`upgrade` handler) | Edge DDoS absorption (tunnel) | Only the app knows game connections; edge can't count WS per IP for us |
 | Origin allow-list | Node server (`verifyClient`/upgrade) | — | Stops random web pages from connecting; not an auth control |
 | MP client code, server URL choice, room picker | Browser (Pages, `master`) | — | One origin = one save (HOST-04) |
@@ -97,17 +98,13 @@ The code side of this phase is moderate and well-scoped; the operational side (o
 | LAN testing from home | Works (goes out to Cloudflare and back; no NAT hairpin needed) | Works | Needs router NAT loopback |
 | Owner effort | Buy domain, move NS to Cloudflare, `cloudflared tunnel create/route dns`, service install (already written in the Pi guide, Option A) | `tailscale up`, enable HTTPS + Funnel, `tailscale funnel --bg 8787` | DuckDNS token + 5-min updater timer, router forwards, Caddy apt install, Caddyfile |
 
-**Recommendation:** Cloudflare named tunnel with a cheap domain. It is the only option that satisfies IP privacy, CGNAT-independence and a trustworthy per-IP cap at once. The existing Pi guide already documents it (Option A). Fallbacks: if the owner won't buy a domain, use Tailscale Funnel, but only after a probe shows the client IP and enough throughput (see Open Questions). DuckDNS + Caddy is acceptable only if the owner drops the IP-privacy wish and the line is not behind CGNAT.
+**Decision (D-06):** Cloudflare named tunnel with the owner's own domain. It is the only option that satisfies IP privacy, CGNAT-independence and a trustworthy per-IP cap at once. The existing Pi guide already documents it (Option A). Tailscale Funnel and DuckDNS + Caddy are rejected; the table above is kept only as the evidence for the choice.
 
 Do **not** use a quick tunnel (`trycloudflare.com`) for production. It has a hard limit of 200 in-flight requests, and each open WebSocket is one. Its URL also changes on every restart. [CITED: Cloudflare quick-tunnel docs via search; MEDIUM]
 
-**HOST-02 wording per option:**
-- Tunnel: "Players connect over `wss://` to the server's public hostname (Cloudflare Tunnel) with a valid certificate, from the HTTPS GitHub Pages site, with no certificate warnings; the home IP address is not exposed."
-- Funnel: same, with "(Tailscale Funnel, `*.ts.net`)".
-- DuckDNS: unchanged.
-The roadmap's Phase 2 success criterion 1 ("at the DuckDNS hostname") and "First step" text need the same revision. The STATE.md decision "[Init]: Home IP is dynamic → DuckDNS hostname + Caddy" must be superseded in PROJECT.md's Key Decisions.
+**HOST-02 wording (done, D-06):** REQUIREMENTS.md now reads "Players connect over `wss://` through a Cloudflare named Tunnel on the owner's domain (valid certificate, no open router ports, home IP not published), from the HTTPS GitHub Pages site, with no certificate warnings". The roadmap's Phase 2 success criterion 1 and "First step" text are revised to the tunnel. The old STATE.md "[Init]" DuckDNS + Caddy decision is superseded by PROJECT.md's Key Decisions row for the Cloudflare named Tunnel.
 
-**First-step facts still matter for the bench, even with a tunnel:** Pi RAM (`free -h`), model (`cat /proc/device-tree/model`), OS (`cat /etc/os-release`), Node (`node -v`), real upload (Ookla `speedtest`, or `iperf3` against the rented VPS), CGNAT (router WAN IP ≠ `curl -4 ifconfig.me`, or WAN in `100.64.0.0/10`). Upload is the bandwidth limit. CGNAT only decides whether DuckDNS is possible at all.
+**First-step facts still matter for the bench, even with a tunnel:** Pi RAM (`free -h`), model (`cat /proc/device-tree/model`), OS (`cat /etc/os-release`), Node (`node -v`), real upload (Ookla `speedtest`, or `iperf3` against the rented VPS), CGNAT (router WAN IP ≠ `curl -4 ifconfig.me`, or WAN in `100.64.0.0/10`). Upload is the bandwidth limit. With the tunnel (D-06) CGNAT no longer affects the way in; it is recorded only to document the line.
 
 ## Pages → Pi (HOST-04)
 
@@ -138,7 +135,7 @@ The roadmap's Phase 2 success criterion 1 ("at the DuckDNS hostname") and "First
 ### Branch rule options (owner `checkpoint:decision` before the merge)
 | Option | How | Pros | Cons |
 |---|---|---|---|
-| **A. One trunk (recommended)** | `git checkout master && git merge --ff-only multiplayer`; all later phases commit on `master`; `multiplayer` retired (or kept pointing at master); Pi clones `master` | Trivial now (ff); no two-way merges; matches Phases 5/6 being master-only | `server/`, `tests/`, `.planning/`, `.claude/`, `MULTIPLAYER.md` become part of the Pages tree (repo is already public, so nothing new is exposed [VERIFIED: visibility public]; whether Pages serves dot-dirs is [ASSUMED]) |
+| **A. One trunk (chosen — D-07)** | `git checkout master && git merge --ff-only multiplayer`; all later phases commit on `master`; `multiplayer` retired (or kept pointing at master); Pi clones `master` | Trivial now (ff); no two-way merges; matches Phases 5/6 being master-only | `server/`, `tests/`, `.planning/`, `.claude/`, `MULTIPLAYER.md` become part of the Pages tree (repo is already public, so nothing new is exposed [VERIFIED: visibility public]; whether Pages serves dot-dirs is [ASSUMED]) |
 | B. Client trunk + server branch | master gets `src/mp`, `src/net`, main.js; server stays on `multiplayer`; merge master→multiplayer as today | Pages tree stays small | Two-way flow forever; protocol.js shared across both, so version skew is likely |
 | C. Periodic release merges | Keep working on `multiplayer`; ff `master` at each phase end | Pages updates only at checkpoints | Shared-code fixes for SP must still go master-first → same two-way problem |
 
@@ -266,7 +263,7 @@ Hetzner prices after the 2026-06-15 adjustment, Germany/Finland, EUR [CITED: doc
 
 Notes:
 - Hetzner Cloud has no 2 GB plan; the smallest is 4 GB. The "2 GB" row is a generic tier (other providers), estimated from the per-core ratio with 1 vCPU [ASSUMED mapping].
-- Rent **one CX23 and one CAX11 in the same hour**: a few cents in total. Per-vCPU speed within a family is assumed equal across sizes [ASSUMED].
+- Rent **one CX33 and one CAX11 in the same session** (plan 02-07: the CX33's 4 vCPU give the internet swarm more headroom than a CX23 for about half a cent more per hour; it also gives the x86 micro-benchmark): a few cents in total. Per-vCPU speed within a family is assumed equal across sizes [ASSUMED].
 - Delete the servers afterwards. Hetzner bills a server until it is deleted, even when stopped [ASSUMED].
 - 20 TB traffic is included per plan [CITED: search; MEDIUM].
 
@@ -302,13 +299,13 @@ For each tier T (vCPU `n`, RAM `R`):
 | `vcgencmd` | Throttle bits, temp, clock | Every bench run (login shell sampler) |
 | `iperf3` / Ookla `speedtest` | Upload bandwidth | First step + VPS hour |
 | `sysstat` (`pidstat`) | Optional cross-check of CPU per process (node, cloudflared) | Bench runs |
-| Caddy 2.11 | Only if DuckDNS is chosen | Alternative path |
+| Caddy 2.11 | Not used — DuckDNS + Caddy rejected (D-06) | — |
 
 ### Alternatives Considered
 | Instead of | Could Use | Tradeoff |
 |------------|-----------|----------|
-| Cloudflare tunnel | Tailscale Funnel | Free, no domain; unknown client IP + unpublished bandwidth |
-| Cloudflare tunnel | DuckDNS + Caddy | Free; exposes home IP, needs ports, fails under CGNAT |
+| Cloudflare tunnel | Tailscale Funnel | Rejected (D-06): free, no domain; unknown client IP + unpublished bandwidth |
+| Cloudflare tunnel | DuckDNS + Caddy | Rejected (D-06): free; exposes home IP, needs ports, fails under CGNAT |
 | Custom swarm | k6/Artillery WS | They can't speak the game protocol (manifest upload, hit claims) without re-implementing it; the custom tool reuses `protocol.js` (CAP-01 says "real protocol module") |
 | Single process | `worker_threads` shards | Only if the Pi result shows one core is the limit at the target load (STACK.md) — not this phase unless numbers demand |
 
@@ -333,7 +330,7 @@ Player browser (https://szefo94.github.io/VibePilot/?mp)
    │  loads static client from GitHub Pages (master)          ┌── SP (no ?mp): never imports src/mp, src/net
    │  net.js: ?mp → PUBLIC_SERVER (wss://mp.<domain>/)        │
    ▼                                                          
-Cloudflare edge (TLS, sets CF-Connecting-IP, absorbs floods)   [alt: Caddy on Pi :443 sets X-Forwarded-For]
+Cloudflare edge (TLS, sets CF-Connecting-IP, absorbs floods)
    │  outbound tunnel (QUIC/HTTP2) from the Pi
    ▼
 cloudflared (Pi) ──► http://127.0.0.1:8787 ──► Node server (systemd, Node 24)
@@ -384,7 +381,7 @@ docs/multiplayer/server-setup-raspberry-pi.md  # setup_24.x, 127.0.0.1 ingress, 
 
 | Problem | Don't Build | Use Instead | Why |
 |---------|-------------|-------------|-----|
-| TLS/ACME/cert renewal | Node `--tls-cert` + renew loop | Cloudflare edge (or Caddy) | 6-day certs, renewals, redirects |
+| TLS/ACME/cert renewal | Node `--tls-cert` + renew loop | Cloudflare edge (D-06) | 6-day certs, renewals, redirects |
 | Percentiles | Sorting arrays every second | `perf_hooks.createHistogram` / `monitorEventLoopDelay` | HdrHistogram, O(1) record, stable API |
 | Process supervision | pm2 / custom watchdog | systemd `Restart=always` | Already present; journald included |
 | Hiding the home IP / DDoS | Rate-limit proxy on the Pi | Cloudflare tunnel | The edge absorbs floods; the home line never gets them |
@@ -559,7 +556,7 @@ ingress:
 
 | # | Claim | Section | Risk if Wrong |
 |---|-------|---------|---------------|
-| A1 | Tailscale Funnel's backend may not see the real client IP (no XFF) | Way in | Per-IP cap unusable on Funnel; probe before choosing it |
+| A1 | Tailscale Funnel's backend may not see the real client IP (no XFF) | Way in | Moot — Funnel rejected (D-06) |
 | A2 | Cloudflare imposes no practical bandwidth cap on this WS traffic; game WS use is within the ToS | Way in | Throttled or policy issue; low |
 | A3 | A domain costs ~€10/year | Way in | Owner cost only |
 | A4 | Pages (legacy build, `.nojekyll`) serves dot-directories after the ff merge | Branch rule | Only `.planning/` visibility; repo is already public |
@@ -575,17 +572,18 @@ ingress:
 | A14 | `maxPerIp = 6`, journald 14-day retention, 200 MB cap are sensible defaults | Exposure | Owner preference |
 | A15 | Pi has 16 GB RAM (guide says so; not verified) | First step | RAM limit row; recorded in the first step |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Way in.** Will the owner buy a domain for the Cloudflare tunnel?
-   - Known: the tunnel meets every constraint; Funnel and DuckDNS each miss one (client IP and bandwidth unknown, or IP exposure).
-   - Recommendation: `checkpoint:decision` first. If Funnel is chosen, run a 10-minute probe: a tiny Node server that logs `req.headers` + `remoteAddress` behind `tailscale funnel`, plus an `iperf`-like WS throughput test. Proceed only if a real client IP arrives.
-2. **Branch rule.** One trunk (recommended) or keep `multiplayer`?
-   - Recommendation: `checkpoint:decision` before the ff merge; update ROADMAP's branch notes for Phases 3–4.
+   - **RESOLVED → D-06:** Cloudflare named Tunnel on the owner's own domain. Tailscale Funnel and DuckDNS + Caddy are rejected; no Funnel probe is needed. HOST-02 is reworded in REQUIREMENTS.md. Plans 02-01 (domain + tunnel), 02-02 (trust mode, ingress example) and 02-06 (go-live).
+2. **Branch rule.** One trunk or keep `multiplayer`?
+   - **RESOLVED → D-07:** single trunk. `master` is fast-forwarded to `multiplayer` behind an owner checkpoint, then `multiplayer` is retired; ROADMAP branch notes for later phases are updated (plan 02-06).
 3. **Humans per room in Sweep A.** D-02 says "spread over rooms" but not how many per room.
-   - Recommendation: `--per-room 2` (2 humans + 8 bots, the bot-heavy typical case). Optional second pass at 5 per room if time allows. Record the choice in the report.
-4. **A "Multiplayer" button in the SP start menu on Pages?** It would change SP without `?mp`, so it is not in scope (success criterion is "opens the site with `?mp`"). Ask the owner; default no.
-5. **Should the Pi keep serving the game?** Recommendation: keep it for LAN/dev, add the optional `--client-url` redirect so public players land on Pages (one save).
+   - **RESOLVED → plan 02-05** (`tests/swarm.mjs --per-room`, default 2: 2 humans + 8 bots, the bot-heavy typical case) **and plan 02-07** (Sweep A at 2 per room plus one step at 5 per room at the highest held human count, which gives the per-human cost). The report records the choice.
+4. **A "Multiplayer" button in the SP start menu on Pages?**
+   - **RESOLVED → D-08:** no button; MP is reached through the `?mp` link only, and the MP code is imported only when `?mp` is present (plan 02-03).
+5. **Should the Pi keep serving the game?**
+   - **RESOLVED → D-09:** no. Visiting the Pi's own address redirects to the Pages site (`--client-url`, with `mp=wss://<its host>/` in the link); the Pi serves only the WebSocket, `/rooms`, `/health` and `POST /world` (plan 02-02). Without `--client-url` (LAN/dev) the server still serves the game as before.
 
 ## Environment Availability
 
@@ -597,11 +595,11 @@ ingress:
 | gh CLI | (read-only checks) | ✓ | — | — |
 | ssh (to the Pi) | deployment | ✓ | — | — |
 | iperf3 (PC) | upload test | ✗ | — | run iperf3 on the Pi + VPS only, or Ookla speedtest on the Pi |
-| cloudflared (Pi) | HOST-02 | unknown (owner) | — | Funnel / Caddy per decision |
+| cloudflared (Pi) | HOST-02 | unknown (owner) | — | none — D-06 fixes the tunnel as the way in (owner installs it in 02-01 / 02-06) |
 | Node 24 on the Pi | HOST-01 | unknown (owner first step) | — | `setup_24.x` |
 | Raspberry Pi 5 + active cooler + 27 W PSU | CAP-03 | owner hardware (cooler/PSU unverified) | — | Without the cooler, D-01 fails by throttling |
 | Rented VPS (Hetzner) | CAP-04, internet swarm | owner account | — | No fallback: D-05 locks a real rental |
-| Domain on Cloudflare | Tunnel | owner decision | — | Funnel (if the probe passes) |
+| Domain on Cloudflare | Tunnel | owner action (D-06) | — | none — the owner buys it (plan 02-01) |
 
 **Missing with no fallback:** the owner's VPS hour (D-05), Pi access for the HOST-01/02 checkpoints.
 **Missing with fallback:** iperf3 on the PC (use speedtest on the Pi).
@@ -657,7 +655,7 @@ ingress:
 | V4 Access Control | yes | Origin allow-list; host-only/serverBots message gates (existing); upload token bound to client+room |
 | V5 Input Validation | yes | `decode` reviver + per-field checks (existing); trust-mode header parsing |
 | V7 Error handling & logging | yes | No IP geolocation in prod (`--no-geo`); journald retention + rate limit; IN-02 |
-| V9 Communications | yes | TLS at the Cloudflare edge (or Caddy); Node on loopback only |
+| V9 Communications | yes | TLS at the Cloudflare edge (D-06); Node on loopback only |
 | V11/V13 Business logic / API DoS | yes | Per-IP + global caps, msg budget 60/s, `maxPayload` 8192, IN-03 upload cap |
 | V14 Configuration | yes | systemd sandboxing, `ufw` SSH-only, no secrets in git (tunnel credentials JSON stays in `/etc/cloudflared`) |
 | V6 Cryptography | no | Nothing hand-rolled; TLS by the proxy |

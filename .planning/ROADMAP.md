@@ -71,16 +71,38 @@ Plans:
 **Depends on**: Phase 1
 **Requirements**: HOST-01, HOST-02, HOST-03, HOST-04, CAP-01, CAP-02, CAP-03, CAP-04
 **Success Criteria** (what must be TRUE):
-  1. A player on a PC or a phone opens the Pages site with `?mp` and joins a room on the Pi over `wss://` at the DuckDNS hostname, with no certificate warning. Single-player and multiplayer use the same save.
+  1. A player on a PC or a phone opens the Pages site with `?mp` and joins a room on the Pi over `wss://` through the Cloudflare named Tunnel on the owner's domain, with no certificate warning. Single-player and multiplayer use the same save.
   2. The Pi server (systemd, Node 24) restarts by itself after it is killed and after a reboot. One IP address can't open more than the allowed number of connections.
   3. A swarm run from another machine drives many rooms of real WebSocket clients against the Pi for at least 15 minutes. During the run, bench mode reports event-loop utilisation, p99 tick time, CPU, memory, outgoing bandwidth per room, Pi temperature and throttling.
   4. The maximum rooms, players and bots the Pi holds are written down, and the server's bot and room caps are set from those numbers. A table estimates 2, 4, 8 and 16 GB VPS tiers as the minimum of the CPU, RAM and bandwidth limits. It is calibrated by a micro-benchmark run on the PC, the Pi and a rented VPS.
 
-**Plans**: TBD
-**First step**: Record the Pi's RAM and Node version, the real upload bandwidth, and whether the line is behind CGNAT. Behind CGNAT, DuckDNS + Caddy can't be reached from outside. In that case, switch to a tunnel (Cloudflare Tunnel or Tailscale Funnel) and revise HOST-02 before continuing.
-**Branch**: The Pi setup and server work happen on `multiplayer`. HOST-04 needs an explicit step that merges the multiplayer client code into `master` so Pages can serve it behind `?mp`. This **reverses the current one-way master → multiplayer merge**. Before merging, agree on the branch rule for later phases. For example, `master` becomes the trunk for all client code, and `multiplayer` either keeps server-only work or is retired. Then confirm that single-player without `?mp` is unchanged. Commit locally only: pushing `master` updates the live game, so the owner reviews and pushes.
-**Owner actions**: Router port forwarding and DuckDNS token; a short-lived rented VPS for the CAP-04 micro-benchmark; reviewing and pushing `master`.
-**Research flag**: Depends on the actual connection type (static/dynamic/CGNAT) and upload speed.
+**Plans**: 8 plans
+
+Plans:
+**Wave 1**
+- [ ] 02-01-PLAN.md — [owner] First step: Pi facts (RAM, Node, upload, CGNAT) + domain on Cloudflare and the named tunnel created
+- [ ] 02-02-PLAN.md — [mp] Public exposure: real client IP behind the tunnel, per-IP and global caps, IN-03/IN-02 fixes, trimmed /health, D-09 redirect, Node 24 systemd unit + Pi guide
+- [ ] 02-03-PLAN.md — [mp] Pages client: server resolution, cross-origin /rooms and /world, path-preserving links, gated MP import (single-player unchanged)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 02-04-PLAN.md — [mp] Instruments: server bench mode + direct-only /bench, Sweep B bot override, CPU micro-benchmark
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 02-05-PLAN.md — [mp] Swarm load tool with a real manifest fixture, capacity report (D-01 verdicts, costs, caps, VPS rows), bench runbook + drop-in
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 02-06-PLAN.md — [mp → master] Owner go-ahead, fast-forward master (single trunk), owner push + Pi service + tunnel, live checks over wss://
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 02-07-PLAN.md — [master] Measure the Pi: LAN Sweeps A/B, 15-minute hold, one-hour VPS (internet swarm + micro-benchmark), upload
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 02-08-PLAN.md — [master] Caps from the data (server/capacity.mjs enforced + advertised on /rooms), unit memory/tier, results and the 2/4/8/16 GB VPS table
+
+**First step**: Record the Pi's RAM and Node version, the real upload bandwidth, and whether the line is behind CGNAT (documentation only: the Cloudflare named Tunnel, D-06, works either way).
+**Branch**: The Pi setup and server work happen on `multiplayer` until the HOST-04 merge. Branch rule (D-07): single trunk — after an explicit owner go-ahead, `master` is fast-forwarded to `multiplayer` (master is fully contained), then `master` is the only working branch (SP + MP client + server) and `multiplayer` is retired. Single-player without `?mp` must stay unchanged (D-08: MP code loads only with `?mp`). Commit locally only: pushing `master` updates the live game, so the owner reviews and pushes.
+**Owner actions**: Buying the domain and creating the Cloudflare named Tunnel + DNS route (D-06); installing the Pi service; a short-lived rented VPS for the CAP-04 micro-benchmark and the internet swarm (D-05); reviewing and pushing `master`.
+**Research flag**: Depends on the real upload speed and the Pi's thermal headroom (connection type no longer matters with the tunnel).
 
 ### Phase 3: Pilot Career and Match Loop
 
@@ -159,7 +181,7 @@ Phases run in numeric order: 1 → 2 → 3 → 4 → 5 → 6. Phases 5 and 6 tou
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Server-Run Bots in TDM | 10/10 | Complete    | 2026-10-03 |
-| 2. Live on the Pi | 0/TBD | Not started | - |
+| 2. Live on the Pi | 0/8 | Planned | - |
 | 3. Pilot Career and Match Loop | 0/TBD | Not started | - |
 | 4. Capture the Flag, Co-op Waves and Rotation | 0/TBD | Not started | - |
 | 5. Single-Player Campaign | 0/TBD | Not started | - |
