@@ -2,7 +2,7 @@
 //   npm run test:mp
 import { WebSocket } from 'ws';
 import { startMpServer } from '../server/server.mjs';
-import { LIMITS, MSG, PROTOCOL_VERSION, PVP_DAMAGE, PVP_KILL_XP, RESPAWN, WORLD, encode, spawnSlot, teamSpawn } from '../src/net/protocol.js';
+import { LIMITS, MSG, PROTOCOL_VERSION, PVP_DAMAGE, PVP_KILL_XP, RESPAWN, WORLD, decode, encode, spawnSlot, teamSpawn } from '../src/net/protocol.js';
 import { manifestHash } from '../src/net/hash.js';
 import { heightAt as simHeightAt } from '../src/sim/heightField.js';
 import { BOT_SLOTS } from '../server/sim/botDirector.mjs';
@@ -597,6 +597,32 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
         && room().world.unit('g1').hp === 0 && xp1 - xp0 === Math.round(40 * RIVAL.farmXp), { red: mine(red), blue: mine(blue), xp: [xp0, xp1] });
     for (const c of [red, blue]) c.ws.close();
     await fsrv.close();
+}
+
+// CR-02: an object with its own toString / valueOf where the server expects a string or number used to throw in the
+// message handler and end the process — before joining (HELLO's room) as well as after
+{
+    const esrv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0 }), url = `ws://127.0.0.1:${esrv.port}`;
+    const evil = { toString: 1 }, evil2 = { valueOf: {} };
+    const dec = decode(JSON.stringify({ t: MSG.HELLO, room: evil, name: { inner: evil2 }, list: [evil] }));
+    check('decodeDropsPrimitiveOverrides', dec && dec.room === undefined && dec.name.inner === undefined && dec.list[0] === undefined && decode('{"t":"ping","toString":1}') === null, dec);
+    const pre = await client({ mode: 'pvp', room: evil, name: evil2 }, url);
+    const e1 = await client({ mode: 'pvp', room: 'evil', name: 'E1' }, url), e2 = await client({ mode: 'pvp', room: 'evil', name: 'E2' }, url);
+    const sends = [
+        [MSG.STATE, { p: e1.first.spawn.p, q: [0, 0, 0, 1], s: evil, mh: evil2, hp: evil, f: evil }],
+        [MSG.EVENT, { text: evil }],
+        [MSG.HIT, { target: e2.first.id, dmg: evil, w: 'bullet' }],
+        [MSG.UNIT_HIT, { n: 'g1', dmg: evil2, w: 'bullet' }],
+        [MSG.BOT_HIT, { bot: 'b1', dmg: evil, w: 'missile' }],
+        [MSG.DOWN, { by: evil, byTeam: evil2, bot: evil }],
+    ];
+    for (const [t, m] of sends) e1.ws.send(encode(t, m));
+    await until(() => got(e2, MSG.DOWN).length > 0);
+    const after = await client({ mode: 'pvp', room: 'evil', name: 'E3' }, url);
+    check('craftedValuesNoCrash', pre.first.t === MSG.REJECT && after.first.t === MSG.WELCOME && got(e2, MSG.DOWN)[0]?.id === e1.first.id && got(e2, MSG.HIT)[0]?.dmg === 0,
+        { pre: pre.first.t, after: after.first.t, down: got(e2, MSG.DOWN)[0], hit: got(e2, MSG.HIT)[0] });
+    for (const c of [e1, e2, after]) c.ws.close();
+    await esrv.close();
 }
 
 // Limits and validation

@@ -564,14 +564,16 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         });
         req.on('end', () => {
             if (done) return;
-            if (!uploader) return finish(403, { error: 'no upload token' }, room ? 'bad, used or expired token' : 'unknown room');
-            if (bytes > WORLD.maxBytes) return finish(413, { error: 'too big' }, `over ${WORLD.maxBytes} bytes`);
-            const r = room.world.acceptUpload(token, Buffer.concat(chunks).toString('utf8'), uploader.worldHash, Date.now());
-            if (r.code !== 200) return finish(r.code, { error: r.why }, r.why);
-            finish(200, { h: r.h });
-            for (const n of room.world.applyDamageLog(room.units)) delete room.units[n]; // the table owns these units' HP now
-            for (const c of room.players.values()) if (c.worldHash) judgeWorld(room, c);
-            startSim(room); // serverBots: the bots can fly now that the server knows the terrain
+            try { // its own event callback: a throw here would be uncaught and end the process (CR-02)
+                if (!uploader) return finish(403, { error: 'no upload token' }, room ? 'bad, used or expired token' : 'unknown room');
+                if (bytes > WORLD.maxBytes) return finish(413, { error: 'too big' }, `over ${WORLD.maxBytes} bytes`);
+                const r = room.world.acceptUpload(token, Buffer.concat(chunks).toString('utf8'), uploader.worldHash, Date.now());
+                if (r.code !== 200) return finish(r.code, { error: r.why }, r.why);
+                finish(200, { h: r.h });
+                for (const n of room.world.applyDamageLog(room.units)) delete room.units[n]; // the table owns these units' HP now
+                for (const c of room.players.values()) if (c.worldHash) judgeWorld(room, c);
+                startSim(room); // serverBots: the bots can fly now that the server knows the terrain
+            } catch (e) { finish(500, { error: 'server error' }, e.message); }
         });
         req.on('error', () => {});
         req.on('close', () => { if (!done) { done = true; clearTimeout(timer); release(false); } }); // the uploader went away mid-upload
@@ -622,7 +624,8 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             if (now - c.budgetAt >= 1000) { c.budget = LIMITS.maxMsgPerSec; c.budgetAt = now; }
             if (--c.budget < 0) return; // flood: drop silently
             const m = decode(raw);
-            if (m) handle(c, m);
+            // A throw here would be uncaught and end the process (every room): a bad message is dropped instead (CR-02)
+            if (m) try { handle(c, m); } catch (e) { log(`bad message from ${c.name}#${c.id} (${String(m.t).slice(0, 16)}): ${e.message}`); }
         });
         ws.on('close', () => { clients.delete(c); leave(c); });
         ws.on('error', () => {});

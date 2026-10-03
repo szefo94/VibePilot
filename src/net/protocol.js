@@ -198,9 +198,16 @@ export function cleanName(name) {
 
 export const encode = (t, data = {}) => JSON.stringify({ ...data, t });
 
+/**
+ * JSON.parse reviver: drops any object with its own toString / valueOf. String(x), Number(x), +x or x | 0 on such an
+ * object throws ("Cannot convert object to primitive value"), and a throw in the server's message handler would end
+ * the whole process.
+ */
+const noPrimitiveOverride = (k, v) => (v && typeof v === 'object' && !Array.isArray(v) && (Object.hasOwn(v, 'toString') || Object.hasOwn(v, 'valueOf')) ? undefined : v);
+
 /** Parse one message; null when it is not a JSON object with a known type. */
 export function decode(raw) {
     let m;
-    try { m = JSON.parse(raw); } catch { return null; }
+    try { m = JSON.parse(raw, noPrimitiveOverride); } catch { return null; }
     return m && typeof m === 'object' && !Array.isArray(m) && Object.values(MSG).includes(m.t) ? m : null;
 }
