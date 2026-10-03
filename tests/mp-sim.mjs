@@ -516,6 +516,14 @@ function bulletAt({ ring, from, v, team = 1, h = {}, now }) {
     check('lastHitByWindow', LAST_HIT_MS === 10000 && at9?.bot === 'b3' && at9.name === 'Grim Viper' && at9.team === 1 && at11 === null && combat.lastHitBy(8, 1000) === null && cleared, { at9, at11, cleared });
 }
 
+{   // lastHitsPruned (WR-07): a player who leaves the room takes its kill-credit record with it
+    const { sim } = makeRoom(99);
+    sim.setHumans([{ id: 1, team: 0, name: 'Stays' }, { id: 2, team: 0, name: 'Leaves' }]);
+    for (const id of [1, 2]) sim.combat.recordHit(id, 5, 'gun', { bot: 'b6', name: 'Grim Viper', team: 1 }, 1000);
+    sim.setHumans([{ id: 1, team: 0, name: 'Stays' }]);
+    check('lastHitsPruned', sim.combat.lastHitBy(1, 1001)?.bot === 'b6' && sim.combat.lastHitBy(2, 1001) === null);
+}
+
 {   // hitFraction (RESEARCH Pitfall 6): a medium bot vs a straight-flying target (24 start geometries × 3 speeds), with the
     // 100 ms window and with one sample; the window may cost hits, but not more than two thirds of them
     const runs = [0.45, 0.6, 0.8].flatMap(s => Array.from({ length: 24 }, (_, k) => ({ seed: k + 1, s })));

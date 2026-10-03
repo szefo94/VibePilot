@@ -371,6 +371,7 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
             if (e.alive !== undefined) h.alive = !!e.alive;
             keep.set(e.id, h);
         }
+        for (const id of humans.keys()) if (!keep.has(id)) combat.clearHit(id); // a leaver's kill-credit record goes too (WR-07)
         humans.clear();
         for (const [id, h] of keep) humans.set(id, h);
     }
