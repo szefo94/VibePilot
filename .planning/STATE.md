@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 2
 current_phase_name: Live on the Pi
 status: executing
-stopped_at: Completed 02-03-PLAN.md
-last_updated: "2026-10-03T19:01:01.473Z"
+stopped_at: Completed 02-04-PLAN.md
+last_updated: "2026-10-03T19:15:37.953Z"
 last_activity: 2026-10-03
 last_activity_desc: Phase 2 execution started
-state_head: cf3fb4da82cb75a4e49ba9fbc95ef3c200adc98a
+state_head: 356f5eaef7e255d78df23df50e3f7557158c4e3c
 progress:
   total_phases: 6
   completed_phases: 1
   total_plans: 18
-  completed_plans: 12
+  completed_plans: 13
   percent: 17
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-10-02)
 ## Current Position
 
 Phase: 2 (Live on the Pi) — EXECUTING
-Plan: 3 of 8
+Plan: 4 of 8
 Status: Ready to execute
 Last activity: 2026-10-03 — Phase 2 execution started
 
@@ -68,6 +68,7 @@ Progress: [██░░░░░░░░] 17%
 | Phase 01 P10 | 43 min | 2 tasks | 4 files |
 | Phase 02 P02 | 24 min | 3 tasks | 9 files |
 | Phase 02 P03 | 198min | 2 tasks | 8 files |
+| Phase 02 P04 | 13 min | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -116,6 +117,9 @@ Recent decisions affecting current work:
 - [Phase 02]: 02-03: resolveServer (src/net/servers.js) is the single source of the MP server: explicit ?mp=wss:// > Pages PUBLIC_SERVER ('' until owner opts in) > same host; httpOrigin() for /rooms and /world
 - [Phase 02]: 02-03: src/main.js imports ./mp/index.js via top-level await only with ?mp; spNoMp probe proves SP fetches no src/mp or src/net
 - [Phase 02]: 02-03: net.enabled means ?mp present; a Pages page with no resolved server shows a no-server error in the MP chip
+- [Phase 02]: Bench mode (CAP-02): server/bench.mjs rows once a second; GET /bench direct-only (no proxy headers), 404 without --bench; unknown Pi readings null
+- [Phase 02]: Sweep B: bts on a bench room's first HELLO sets its team size (needs --bench AND --bench-team-size); tiers cycle BOT_SLOTS past five
+- [Phase 02]: tests/sim-bench.mjs is the CAP-04 instrument: same seeded workload on PC/Pi/VPS, median µs per room-step/bot-step/SNAP, pose checksum
 
 ### Pending Todos
 
@@ -144,6 +148,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-03T19:01:01.385Z
-Stopped at: Completed 02-03-PLAN.md
+Last session: 2026-10-03T19:15:37.876Z
+Stopped at: Completed 02-04-PLAN.md
 Resume file: None
