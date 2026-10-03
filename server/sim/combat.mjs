@@ -198,7 +198,7 @@ export function createCombat({ rng, onEvent = () => {}, hitBot = () => {}, enemy
         if (h) {
             const fuse = RIVAL.mslFuse * RIVAL.mslFuse;
             const a = poseAt(h.history, nowMs, _a), z = a && poseAt(h.history, nowMs - windowMs, _z);
-            if (!a || !z || segDistSq(m.prev, m.position, a) >= fuse || segDistSq(m.prev, m.position, z) >= fuse) return; // not across the window: a harmless burst
+            if (!a || !z || !(segDistSq(m.prev, m.position, a) < fuse) || !(segDistSq(m.prev, m.position, z) < fuse)) return; // not across the window (or NaN): a harmless burst
             if (!h.alive || nowMs < (h.graceUntil ?? -Infinity)) return;
             recordHit(h.id, missileDamage(missileWorld), 'missile', m, nowMs);
             return;
@@ -260,7 +260,7 @@ export function createCombat({ rng, onEvent = () => {}, hitBot = () => {}, enemy
             let spent = b.life <= 0 || p.y < groundLevel || Math.abs(p.x) > MAP_BOUNDARY || Math.abs(p.z) > MAP_BOUNDARY;
             if (!spent) for (const { h, a, z } of targets) {
                 if (h.team === b.team) continue;
-                if (segDistSq(b.prev, p, a) >= rh || segDistSq(b.prev, p, z) >= rh) continue; // must hit across the whole window
+                if (!(segDistSq(b.prev, p, a) < rh) || !(segDistSq(b.prev, p, z) < rh)) continue; // must hit across the whole window; NaN is a miss
                 if (nowMs < (h.graceUntil ?? -Infinity)) continue;                              // spawn grace: it flies on
                 spent = true;
                 if (nowMs >= (h.flareUntil ?? -Infinity)) recordHit(h.id, b.dmg, 'gun', b, nowMs); // flares deflect it
@@ -268,7 +268,7 @@ export function createCombat({ rng, onEvent = () => {}, hitBot = () => {}, enemy
             }
             if (!spent) for (const o of bots.values()) {
                 if (!o.alive || o.team === b.team || o.id === b.bot) continue;
-                if (segDistSq(b.prev, p, o.ace.group.position) >= rb) continue;
+                if (!(segDistSq(b.prev, p, o.ace.group.position) < rb)) continue;
                 spent = true;
                 hitBot(o, b.dmg, b.bot, nowMs);
                 break;

@@ -75,6 +75,16 @@ check('correctSent', got(a, MSG.CORRECT)[0]?.p[2] === sz + 5, got(a, MSG.CORRECT
 a.ws.send(encode(MSG.STATE, { p: [sx, sy, 99999], q: [0, 0, 0, 1] }));
 await wait(80);
 check('outOfBoundsRejected', inSnap(b, a.first.id)?.p[2] === sz + 5);
+// CR-01: the bots aim at accepted poses, so a rotation must be one and a speed a plane's
+a.ws.send(encode(MSG.STATE, { p: [sx, sy, sz + 6], q: [0, 0, 0, 1000], s: 0.5, hp: 90 }));  // not a rotation: dropped
+await wait(80);
+check('nonUnitRotationRejected', inSnap(b, a.first.id)?.p[2] === sz + 5, inSnap(b, a.first.id)?.p);
+a.ws.send(encode(MSG.STATE, { p: [sx, sy, sz + 6], q: [0, 0, 0, 1.25], s: 1e308, hp: 90 })); // speed clamped, rotation normalised
+await wait(120);
+{
+    const me = inSnap(b, a.first.id);
+    check('speedClampedRotationNormalised', me?.p[2] === sz + 6 && me.s > 0 && me.s <= 0.8 * 1.8 + 1e-9 && JSON.stringify(me.q) === '[0,0,0,1]', me);
+}
 
 // Shots for the others' screens: the gun flag rides in snapshots; FIRE is checked and relayed
 a.ws.send(encode(MSG.STATE, { p: [sx, sy, sz + 8], q: [0, 0, 0, 1], s: 0.5, hp: 90, f: 1 }));

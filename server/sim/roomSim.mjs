@@ -121,6 +121,7 @@ const FIRING_FRAMES = 15;                            // SNAP firing bit: fired w
 const HISTORY = 24;                                  // bot poses kept (one per step: 400 ms)
 const NONE = Object.freeze([]);
 const r2 = v => +v.toFixed(2), r3 = v => +v.toFixed(3), r4 = v => +v.toFixed(4);
+const okVec = (v, n) => Array.isArray(v) && v.length === n && v.every(Number.isFinite);
 
 export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = undefined, playerHitR = undefined }) {
     const bots = new Map();   // id → bot, in id order (ids only grow)
@@ -373,18 +374,21 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
      * A human's accepted pose: { p: [x, y, z], q: [x, y, z, w], s, alive?, t?, spawn?, graceUntil?, flareUntil? } (t: server
      * ms of the report, default the sim clock; spawn: a fresh start, so the pose ring restarts). Each new position goes
      * into the human's pose ring (POSE_RING, oldest first) with its velocity, for the target-favouring hit window.
+     * Non-finite points are ignored, q is normalised (ignored unless its length is 0.5-2) and s is clamped to 0-PLANE_MAX.
      */
     function updateHuman(id, pose) {
         const h = humans.get(id);
         if (!h || !pose) return;
-        if (Array.isArray(pose.p)) h.position.set(pose.p[0], pose.p[1], pose.p[2]);
-        if (Array.isArray(pose.q)) h.quaternion.set(pose.q[0], pose.q[1], pose.q[2], pose.q[3]);
-        if (Number.isFinite(pose.s)) h.speed = pose.s;
+        // What the bots aim at must stay sane (CR-01): finite points, a unit rotation, at most a diving plane's speed
+        const p = okVec(pose.p, 3) ? pose.p : null, q = okVec(pose.q, 4) ? pose.q : null, qLen = q ? Math.hypot(q[0], q[1], q[2], q[3]) : 0;
+        if (p) h.position.set(p[0], p[1], p[2]);
+        if (qLen > 0.5 && qLen < 2) h.quaternion.set(q[0] / qLen, q[1] / qLen, q[2] / qLen, q[3] / qLen);
+        if (Number.isFinite(pose.s)) h.speed = Math.max(0, Math.min(PLANE_MAX, pose.s));
         if (pose.alive !== undefined) h.alive = !!pose.alive;
         if (Number.isFinite(pose.graceUntil)) h.graceUntil = pose.graceUntil;
         if (Number.isFinite(pose.flareUntil)) h.flareUntil = pose.flareUntil;
         if (pose.spawn) h.history.length = 0;
-        if (Array.isArray(pose.p)) {
+        if (p) {
             const t = Number.isFinite(pose.t) ? pose.t : clock, ring = h.history, last = ring[ring.length - 1], p = h.position;
             const moved = !last || last.x !== p.x || last.y !== p.y || last.z !== p.z;
             if (moved && (!last || t >= last.t)) {
@@ -403,6 +407,11 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
             if (!bot.alive) continue;
             const pos = bot.ace.group.position, x = pos.x, y = pos.y, z = pos.z;
             stepAce(bot.ace, dt, adapter);
+            const q = bot.ace.group.quaternion;
+            if (bot.alive && !(Number.isFinite(pos.x + pos.y + pos.z) && Number.isFinite(q.x + q.y + q.z + q.w))) {
+                downBot(bot.id, null, { crash: true }); // a non-finite pose never crashes or respawns by itself: down it (CR-01)
+                continue;
+            }
             bot.moved += Math.hypot(pos.x - x, pos.y - y, pos.z - z);
             bot.history.push({ t: clock, x: pos.x, y: pos.y, z: pos.z });
             if (bot.history.length > HISTORY) bot.history.shift();

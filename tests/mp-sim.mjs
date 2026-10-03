@@ -353,6 +353,27 @@ function steppingRoom(seed) {
     check('botHitValidation', Object.values(r).every(Boolean), r);
 }
 
+{   // nanProof (CR-01): a human reporting an absurd speed (1e308) or a non-unit rotation every third step can't turn the
+    // bots' poses into NaN; the sim stores a clamped speed and a unit rotation, and a bot that does go non-finite crashes
+    const { sim } = makeRoom(97);
+    sim.setHumans([{ id: 1, team: 0, name: 'Evil' }]);
+    let finite = true;
+    for (let i = 0; i < 1800; i++) { // circling 300 north of the flag, where the bots meet it
+        if (i % 3 === 0) sim.updateHuman(1, { p: [Math.sin(i / 300) * 200, 150, 300 + Math.cos(i / 300) * 200], q: i % 6 ? [0, 0, 0, 1000] : [0, 0, 0, 1], s: 1e308 });
+        sim.step(1);
+        if (!living(sim).every(finitePose)) finite = false;
+    }
+    const h = sim.humans.get(1), qLen = h.quaternion.length();
+    const r = { finite, speed: h.speed, qLen, botsFinite: [...sim.bots.values()].every(finitePose) };
+    // A bot that goes non-finite anyway (a future bug) is downed as a crash, not left broken for the match
+    const events = [], { sim: s2 } = makeRoom(98, [0, 0], [], e => events.push(e));
+    const bad = [...s2.bots.values()][0];
+    bad.ace.group.position.set(NaN, NaN, NaN);
+    s2.step(1);
+    r.nanCrashes = !bad.alive && events.some(e => e.type === 'botDown' && e.bot === bad.id && e.crash);
+    check('nanProof', finite && r.botsFinite && h.speed <= 0.8 * 1.8 + 1e-9 && Math.abs(qLen - 1) < 1e-6 && r.nanCrashes, r);
+}
+
 // --- Plan 07 Task 1: bot gunfire on the server (D-05, D-06, D-08, D-15) ---------------------------------------------
 
 const HEADING_X = [0, Math.SQRT1_2, 0, Math.SQRT1_2]; // nose along +X
@@ -403,8 +424,10 @@ function bulletAt({ ring, from, v, team = 1, h = {}, now }) {
     const moved = bulletAt({ ...through, ring: [[now - 150, -10, 100, 0], [now - BOT_HIT_WINDOW_MS, 0, 100, 0], [now, 20, 100, 0]] });
     const steady = bulletAt({ ...through, ring: [[now - 150, 20, 100, 0], [now, 20, 100, 0]] });
     const stale = bulletAt({ ...through, ring: [[now - 400, 20, 100, 0], [now - 300, 20, 100, 0]] }); // no report for 300 ms: unknown → miss
-    check('windowFavoursTarget', BOT_HIT_WINDOW_MS === 100 && PLAYER_HIT_R === 5.3 && moved.events.length === 0 && moved.left === 1 && steady.events.length === 1 && stale.events.length === 0,
-        { moved: moved.events.length, steady: steady.events.length, stale: stale.events.length });
+    const nan = bulletAt({ ...through, ring: [[now - 150, NaN, NaN, NaN], [now, NaN, NaN, NaN]] }); // a NaN distance is a miss (CR-01)
+    check('windowFavoursTarget', BOT_HIT_WINDOW_MS === 100 && PLAYER_HIT_R === 5.3 && moved.events.length === 0 && moved.left === 1 && steady.events.length === 1 && stale.events.length === 0
+        && nan.events.length === 0 && nan.left === 1,
+        { moved: moved.events.length, steady: steady.events.length, stale: stale.events.length, nan: nan.events.length });
 }
 
 {   // flaresBlockBullets: burning flares deflect the bullet — spent, no damage

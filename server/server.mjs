@@ -59,6 +59,8 @@ const PUBLIC = /^\/(index\.html|style\.css|three\.module\.min\.js|src\/[\w/.-]+\
 const isVec = (a, n) => Array.isArray(a) && a.length === n && a.every(Number.isFinite);
 const HASH_RE = /^[0-9a-f]{8}$/; // a WORLD_HASH (src/net/hash.js)
 const round = (a, d) => a.map(v => +v.toFixed(d));
+/** Fastest a plane can report flying, in units per frame (dive boost: 1.8 × maxSpeed, as VALIDATION allows). */
+const MAX_PLANE_SPEED = VALIDATION.maxUnitsPerSec / 60;
 // A player's flares against the server's bot missiles: 3 s each, at most FLARE_MAX_AMMO + 1 per reload time (15 s) — the
 // game's own magazine plus one of slack — so flare spam can't make a player immune
 const FLARE_MS = FLARE_DURATION / 60 * 1000, FLARE_WINDOW_MS = FLARE_RELOAD_TIME / 60 * 1000, FLARES_PER_WINDOW = FLARE_MAX_AMMO + 1;
@@ -201,6 +203,10 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
     /** Accept a plane report if it is physically possible since the last accepted one. */
     function acceptState(c, m) {
         if (!c.alive || !isVec(m.p, 3) || !isVec(m.q, 4)) return;
+        // The server's bots fly and aim at this pose (CR-01): a rotation is a unit quaternion (normalised here), a speed
+        // at most a diving plane's — anything else would turn their aim, and then their poses, into NaN
+        const qLen = Math.hypot(...m.q);
+        if (!(qLen > 0.5 && qLen < 2)) return; // not a rotation
         const V = VALIDATION, now = Date.now(), [x, y, z] = m.p;
         const dt = Math.max(0.001, (now - c.at) / 1000);
         const moved = Math.hypot(x - c.p[0], y - c.p[1], z - c.p[2]);
@@ -210,7 +216,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             if (++c.strikes >= V.strikes) { c.strikes = 0; c.at = now; send(c, MSG.CORRECT, { p: c.p, q: c.q }); }
             return;
         }
-        Object.assign(c, { p: round(m.p, 2), q: round(m.q, 4), s: +m.s || 0, mh: Math.max(1, Math.min(MAX_REPORTED_HP, +m.mh || 100)), hp: Math.max(0, Math.min(MAX_REPORTED_HP, +m.hp || 0)), f: (m.f | 0) & 3, at: now, strikes: 0 });
+        Object.assign(c, { p: round(m.p, 2), q: round(m.q.map(v => v / qLen), 4), s: Math.max(0, Math.min(MAX_PLANE_SPEED, +m.s || 0)), mh: Math.max(1, Math.min(MAX_REPORTED_HP, +m.mh || 100)), hp: Math.max(0, Math.min(MAX_REPORTED_HP, +m.hp || 0)), f: (m.f | 0) & 3, at: now, strikes: 0 });
         c.room.sim?.updateHuman(c.id, { p: c.p, q: c.q, s: c.s, t: performance.now() }); // what the server's bots see and shoot at
     }
 
