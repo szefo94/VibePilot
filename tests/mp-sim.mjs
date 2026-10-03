@@ -73,6 +73,32 @@ const finitePose = b => [b.ace.group.position.x, b.ace.group.position.y, b.ace.g
     check('tiersPerTeam', tiers.every(t => JSON.stringify(t) === JSON.stringify(BOT_SLOTS)) && stored && teamsOk && hpOk, { tiers, stored, teamsOk, hpOk });
 }
 
+{   // directorDefaultTiers: no options = 5 a side in BOT_SLOTS order, and { teamSize: 5 } draws exactly the same bots
+    const build = opts => {
+        const rng = mulberry32(17), sim = createRoomSim({ world: hillyWorld(), rng });
+        const director = opts ? createBotDirector(sim, rng, opts) : createBotDirector(sim, rng);
+        director.sync([0, 0], 0);
+        return [...sim.bots.values()].map(b => [b.team, b.tierName, b.name, ...b.ace.group.position.toArray().map(v => +v.toFixed(3))]);
+    };
+    const plain = build(), five = build({ teamSize: 5 });
+    const order = [0, 1].every(t => JSON.stringify(plain.filter(b => b[0] === t).map(b => b[1])) === JSON.stringify(BOT_SLOTS));
+    check('directorDefaultTiers', plain.length === 10 && order && JSON.stringify(plain) === JSON.stringify(five), { plain: plain.length, five: five.length, order });
+}
+
+{   // directorTeamSize (bench rooms, Sweep B): teamSize 20 → 40 bots, tiers cycling BOT_SLOTS four times per team, unique names
+    const rng = mulberry32(19), sim = createRoomSim({ world: hillyWorld(), rng });
+    const director = createBotDirector(sim, rng, { teamSize: 20 });
+    director.sync([0, 0], 0);
+    const tiers = [0, 1].map(team => director.slots[team].map(id => sim.bots.get(id).tierName));
+    const cycle = [...BOT_SLOTS, ...BOT_SLOTS, ...BOT_SLOTS, ...BOT_SLOTS];
+    const names = [...sim.bots.values()].map(b => b.name.toLowerCase());
+    const defined = [...sim.bots.values()].every(b => b.tierName && b.ace.tier === RIVAL_SKILL[b.tierName] && b.ace.maxHp > 0);
+    director.sync([1, 0], 0); // a human on red: red keeps 19
+    check('directorTeamSize', sim.bots.size === 39 && director.slots[0].length === 19 && director.slots[1].length === 20
+        && tiers.every(t => JSON.stringify(t) === JSON.stringify(cycle)) && defined && new Set(names).size === 40,
+    { bots: sim.bots.size, tiers, defined, unique: new Set(names).size });
+}
+
 {   // namesUnique: 10 unique pool names, clean, never a human's (390 of the 400 names are "taken" by humans here)
     const pool = CALLSIGN_FIRST.flatMap(a => CALLSIGN_SECOND.map(b => `${a} ${b}`));
     const humanNames = pool.slice(0, 390).map((n, i) => (i % 2 ? n.toUpperCase() : n));

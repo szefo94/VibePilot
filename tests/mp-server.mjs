@@ -1185,5 +1185,31 @@ await tlsSrv.close();
     pilot.ws.close();
     await bsrv.close();
 }
+
+// Sweep B (D-02): a bench server lets a new room's first HELLO set its team size (bts, 1..benchTeamSize); production can't
+{
+    const SEED = 929, M = manifest(SEED, 'tdm', [field(-150, -150, 26, 26, (i, j) => 20 + i * 0.1 + j * 0.05)], []);
+    /** A tdm room opened with HELLO `extra`, its manifest uploaded: the bots in the opener's SNAP (and a second HELLO's room). */
+    const botsIn = async (opts, extra, room = 'sweep') => {
+        const s = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0, ...opts }), url = `ws://127.0.0.1:${s.port}`, http = `http://127.0.0.1:${s.port}`;
+        const c = await client({ mode: 'tdm', room, name: 'Opener', seed: SEED, ...extra }, url);
+        c.ws.send(encode(MSG.WORLD_HASH, { h: manifestHash(M) }));
+        const up = await postWorld(http, `tdm:${room}`, await nextToken(c, 0), JSON.stringify(M));
+        await until(() => (lastSnap(c)?.bots ?? []).length > 0, 3000);
+        await wait(150);
+        const bots = (lastSnap(c)?.bots ?? []).length;
+        const late = await client({ mode: 'tdm', room, name: 'Late', seed: SEED, bts: 3 }, url); // a later HELLO never resizes the room
+        await wait(250);
+        const out = { up: up.status, bots, afterLate: (lastSnap(c)?.bots ?? []).length, size: s.debugRoom(`tdm:${room}`)?.teamSize };
+        for (const x of [c, late]) x.ws.close();
+        await s.close();
+        return out;
+    };
+    const big = await botsIn({ bench: () => {}, benchTeamSize: 20 }, { bts: 20 });
+    const tooBig = await botsIn({ bench: () => {}, benchTeamSize: 20 }, { bts: 21 });
+    check('benchTeamSizeOverride', big.up === 200 && big.bots === 39 && big.size === 20 && big.afterLate === 38 && tooBig.bots === 9 && tooBig.size === undefined, { big, tooBig });
+    const prod = await botsIn({}, { bts: 20 }), noBench = await botsIn({ benchTeamSize: 20 }, { bts: 20 }), noSize = await botsIn({ bench: () => {} }, { bts: 20 });
+    check('benchTeamSizeNeedsBench', [prod, noBench, noSize].every(r => r.up === 200 && r.bots === 9 && r.afterLate === 8 && r.size === undefined), { prod, noBench, noSize });
+}
 console.log(failures ? `${failures} failure(s)` : 'all passed');
 process.exit(failures ? 1 : 0);
