@@ -34,6 +34,7 @@ A player — alone or with others, on PC or phone — always has a full, satisfy
 
 - [ ] Bots run on the server (authoritative), not on the host client; they survive host leave
 - [ ] Measured capacity: rooms / players / bots the Raspberry Pi 5 server handles, plus extrapolation to 2/4/8/16 GB VPS tiers; bot cap set from the numbers
+- [ ] Room creator sets score/time limits, pilots per team and max humans (capped by the measured tier)
 - [ ] Capture-the-flag mode for planes, playable with bots on both teams
 - [ ] Co-op vs bots as a proper mode (waves or missions, clear win/lose)
 - [ ] MP match loop: lobby → match → results → next match / mode rotation
@@ -78,6 +79,9 @@ A player — alone or with others, on PC or phone — always has a full, satisfy
 | Raspberry Pi 5 as the MP server | The owner's own hardware on a public IP | — Pending |
 | Placeholder campaign story | Story quality isn't the goal yet; structure and progression are | — Pending |
 | GSD replaces the BACKLOG.md /loop | One planning system; backlog items fold into the roadmap | — Pending |
+| Bot-vs-bot kills count toward the team score | Every kill matters; full matches even with few humans | ✓ Kept (owner, 2026-10-03) |
+| Collisions score: enemy collision = +1 each team and a kill + death each; teammate/terrain death = +1 to the other team | Kamikaze is a valid play; crashing is never free | — Pending (BOT-10) |
+| Room creator sets score/time limit, pilots per team and max humans, capped by the server's suggested tier max | Hosts tune match length and size to their server | — Pending (MATCH-07/08, Phase 3) |
 
 ## Evolution
 

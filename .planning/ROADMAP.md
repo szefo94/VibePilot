@@ -26,7 +26,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 **Goal**: In a TDM room, the server flies and fights the bots that fill each team, using the same ace brain as single-player. The match keeps going when the host leaves.
 **Mode:** mvp
 **Depends on**: Nothing (first phase)
-**Requirements**: HOST-05, SIM-01, SIM-02, SIM-03, BOT-01, BOT-02, BOT-03, BOT-04, BOT-05, BOT-06, BOT-07, BOT-08, BOT-09
+**Requirements**: HOST-05, SIM-01, SIM-02, SIM-03, BOT-01, BOT-02, BOT-03, BOT-04, BOT-05, BOT-06, BOT-07, BOT-08, BOT-09, BOT-10
 **Success Criteria** (what must be TRUE):
   1. On a local server, a player joins a TDM room filled with server-run bots (1 ace, 2 average, 2 weak per team). The bots are labelled as bots on name tags and the scoreboard. When the host closes the tab, the bots and the score carry on for everyone else.
   2. The server decides hits between players and bots, and damage to enemy-base units. Every player sees the same unit HP and kill feed. Friendly fire and over-cap damage are rejected, kill credit follows the server's last-hit record, and bots farm base units again.
@@ -86,7 +86,7 @@ Plans:
 **Goal**: Every flight, from a single-player sortie to a multiplayer match, adds to one saved pilot career. TDM matches run back-to-back by themselves, with a results screen worth reading.
 **Mode:** mvp
 **Depends on**: Phase 2 (multiplayer is served from Pages, so match XP lands in the same save as single-player)
-**Requirements**: PROF-01, PROF-02, PROF-03, PROF-04, PROF-05, MATCH-01, MATCH-02, MATCH-03, MATCH-04, MATCH-06
+**Requirements**: PROF-01, PROF-02, PROF-03, PROF-04, PROF-05, MATCH-01, MATCH-02, MATCH-03, MATCH-04, MATCH-06, MATCH-07, MATCH-08
 **Success Criteria** (what must be TRUE):
   1. A pilot's rank, lifetime stats and unlocks survive reloads, and survive a damaged main save (restored from the backup copy). The player can export the save as a code and import it in another browser or on a phone.
   2. Every multiplayer mode runs warmup → live → results → next match without anyone pressing anything. TDM ends at 30 kills or 8 minutes, with sudden death on a tie, and in-match level boosts stay within the cap.

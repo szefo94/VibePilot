@@ -24,6 +24,7 @@ Requirements for this milestone. Each maps to exactly one roadmap phase.
 - [x] **BOT-07**: Rooms with no human players pause their simulation
 - [x] **BOT-08**: The server owns enemy-base unit HP, so all players see the same unit damage and bots farm units again
 - [x] **BOT-09**: The server knows the room's terrain (World Manifest from the first client, verified by hash from every client); a mismatch is detected and reported
+- [ ] **BOT-10**: In TDM, a collision between enemy planes (ram, kamikaze or accident) gives each team +1 and each pilot one kill and one death; a death with no enemy credit (teammate collision, terrain or ground crash) gives the other team +1. Bot-vs-bot kills keep scoring as today
 
 ### Hosting
 
@@ -48,6 +49,8 @@ Requirements for this milestone. Each maps to exactly one roadmap phase.
 - [ ] **MATCH-04**: Players earn medals (8–12 types) during a match, shown on the results screen
 - [ ] **MATCH-05**: A rotation room cycles TDM → CTF → co-op; players keep their slot, team and stats across the switch
 - [ ] **MATCH-06**: The in-match level boost (HP, damage, ammo) is capped in TDM and CTF
+- [ ] **MATCH-07**: The room creator can set the match score limit and time limit (or no time limit); defaults are 30 kills / 8 minutes
+- [ ] **MATCH-08**: The room creator can set pilots per team (humans + bot fill) and the maximum number of human players, capped by the server's suggested maximum for its performance tier (from the capacity measurements)
 
 ### Capture the Flag
 
@@ -152,6 +155,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | BOT-07 | Phase 1 | Complete |
 | BOT-08 | Phase 1 | Complete |
 | BOT-09 | Phase 1 | Complete |
+| BOT-10 | Phase 1 | Pending |
 | HOST-01 | Phase 2 | Pending |
 | HOST-02 | Phase 2 | Pending |
 | HOST-03 | Phase 2 | Pending |
@@ -167,6 +171,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | MATCH-04 | Phase 3 | Pending |
 | MATCH-05 | Phase 4 | Pending |
 | MATCH-06 | Phase 3 | Pending |
+| MATCH-07 | Phase 3 | Pending |
+| MATCH-08 | Phase 3 | Pending |
 | CTF-01 | Phase 4 | Pending |
 | CTF-02 | Phase 4 | Pending |
 | CTF-03 | Phase 4 | Pending |
@@ -194,12 +200,12 @@ Which phases cover which requirements. Updated during roadmap creation.
 | POL-04 | Phase 5 | Pending |
 
 **Coverage:**
-- v1 requirements: 52 total
-- Mapped to phases: 52
+- v1 requirements: 55 total
+- Mapped to phases: 55
 - Unmapped: 0 ✓
 
 **By phase:** Phase 1: 13 · Phase 2: 8 · Phase 3: 10 · Phase 4: 9 · Phase 5: 5 · Phase 6: 7
 
 ---
 *Requirements defined: 2026-10-02*
-*Last updated: 2026-10-02 after roadmap creation (traceability filled)*
+*Last updated: 2026-10-03 after owner feedback (BOT-10, MATCH-07, MATCH-08)*
