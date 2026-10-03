@@ -39,7 +39,10 @@ import { updateSky } from './world/sky.js';
 import { updateMotionIndicator } from './ui/motionIndicator.js';
 import { updateCivilianCollisions } from './entities/civilians.js';
 import { runHooks } from './game/hooks.js';
-import './mp/index.js'; // multiplayer branch: the only core edit; everything else registers via game/hooks.js (no-op without ?mp)
+// Multiplayer: the only core edit; everything else registers via game/hooks.js. Imported only with ?mp, so
+// single-player never fetches or evaluates src/mp/ or src/net/. With ?mp it runs here, before this module's body,
+// exactly as a static import would (its hooks register first).
+if (new URLSearchParams(location.search).has('mp')) await import('./mp/index.js');
 
 // --- THREE.Clock for delta-time (§3.6) ---
 const clock = new THREE.Clock();

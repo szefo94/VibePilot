@@ -119,6 +119,22 @@ const probes = {
             return { ground: groundUnits.length, air: airUnits.length, fighters: enemies.length, pass: groundUnits.length > 20 && enemies.length > 0 && !!document.querySelector('canvas') };
         });
     },
+    // D-08 / HOST-04: single-player never fetches multiplayer code (src/main.js imports src/mp/ only with ?mp)
+    async spNoMp(page) {
+        const urls = [];
+        page.on('request', r => urls.push(r.url()));
+        await page.reload({ waitUntil: 'load' }); // the runner loaded the page before this listener; serve.mjs sends no-store, so every module is fetched again
+        await worldReady(page);
+        const path = u => new URL(u).pathname;
+        const spRequests = urls.filter(u => path(u).startsWith('/src/')).length;
+        const mpRequestsWithoutMp = urls.filter(u => /^\/src\/(mp|net)\//.test(path(u)));
+        // Positive control: with ?mp the gate opens (nothing listens on port 9; the client just shows connecting)
+        urls.length = 0;
+        await page.goto(page.url().replace(/\?.*$/, '?mp=ws://127.0.0.1:9/&room=probe'), { waitUntil: 'load' });
+        let mpIndexWithMp = false;
+        for (const end = Date.now() + 30000; !mpIndexWithMp && Date.now() < end; await wait(200)) mpIndexWithMp = urls.some(u => path(u) === '/src/mp/index.js');
+        return { spRequests, mpRequestsWithoutMp, mpIndexWithMp, pass: mpRequestsWithoutMp.length === 0 && spRequests > 20 && mpIndexWithMp };
+    },
     // #19 start menu holds the game until Start; Esc opens a focused pause menu with a visible cursor
     menus: Object.assign(async page => {
         await worldReady(page);

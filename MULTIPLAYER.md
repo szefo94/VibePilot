@@ -113,6 +113,21 @@ git merge master           # bring single-player changes in (conflicts: only the
 
 **One server does everything.** The multiplayer server serves the game files and handles WebSocket on **one port**. Players open `https://your-server/?mp`, so there are no cross-origin problems and nothing to configure in the client. It serves only public files (`index.html`, `style.css`, `three.module.min.js`, `src/**`), never `.git`, `server/` or `node_modules`.
 
+**Or the client from GitHub Pages.** The same client also runs from a static host on another origin and under a sub-path — the Pages site `https://szefo94.github.io/VibePilot/` — so single-player and multiplayer share one site and one save. The pieces:
+
+- **Which server** — decided in one place, `resolveServer()` in `src/net/servers.js`, in this order:
+  1. an explicit `?mp=wss://host/` (with `&mode=<mode>`) always wins;
+  2. a page on `*.github.io` uses `PUBLIC_SERVER` for a bare `?mp` or `?mp=<mode>`. `PUBLIC_SERVER` is committed **empty** until the owner opts in to naming the tunnel hostname in the client; while it is empty such a page shows "✕ Multiplayer: No multiplayer server for this page — open your server's link" and connects nowhere;
+  3. any other page uses the server that served it (`ws://` or `wss://` to the page's own host).
+  An empty `?mp=` behaves like a bare `?mp`.
+- **Links** (placeholders: use your own tunnel hostname):
+  - `https://szefo94.github.io/VibePilot/?mp=wss://mp.<your-domain>/` — the room picker for that server; `&mode=tdm&room=lobby` joins straight away.
+  - `https://mp.<your-domain>/` — the server's own address. With `--client-url https://szefo94.github.io/VibePilot/` it serves no game files and redirects `/` there with `mp=wss://mp.<your-domain>/` filled in (D-09), keeping the rest of the query.
+  - `https://szefo94.github.io/VibePilot/?mp` — a bare `?mp` on Pages: works only once `PUBLIC_SERVER` is set.
+- **Room picker** — shown whenever a room isn't given, for any server. It reads `<server>/rooms` (the WebSocket server's HTTP origin, `httpOrigin()` in `src/net/net.js`; the server answers with `Access-Control-Allow-Origin: *`), and the World Manifest is posted to `<server>/world` the same way. Its room links keep the page's path (`/VibePilot/…`) and, when the server came from the link, keep `mp=wss://…` with `mode=<mode>`; its **Single-player** button stays on the same path (`?sp`).
+- **Origins** — the server must admit the Pages origin: `--origins https://szefo94.github.io`.
+- **Single-player loads no multiplayer code.** `src/main.js` imports `./mp/index.js` with a top-level `await import()` only when the URL has `?mp`. Without it, no file under `src/mp/` or `src/net/` is even requested (the `spNoMp` browser probe checks this); with it, `src/mp/index.js` runs before `main.js`'s body exactly as a static import would.
+
 **Multiplayer rules:**
 
 | Setting | Value |
@@ -277,9 +292,9 @@ Every suite runs on Node.js 24. The browser tests need a Chromium-based browser 
 
 | Parameter | Meaning | Default |
 |---|---|---|
-| `?mp=tdm` | Enable multiplayer in that mode (`tdm`, `pvp`, `coop`, `skies`) on the server that served the page. Without `room=` the room picker comes first. The multiplayer server sends its bare address to `?mp=tdm`. | Off (on when served by the multiplayer server) |
+| `?mp=tdm` | Enable multiplayer in that mode (`tdm`, `pvp`, `coop`, `skies`) on the server that served the page — or, on GitHub Pages, on `PUBLIC_SERVER` (empty until the owner sets it; see §3). A bare `?mp` means `tdm`. Without `room=` the room picker comes first. The multiplayer server sends its bare address to `?mp=tdm` (or, with `--client-url`, to Pages with `mp=wss://<host>/`). | Off (on when served by the multiplayer server) |
 | `?sp` | Force single-player on the multiplayer server | – |
-| `?mp=wss://host/` | Connect to a different server | – |
+| `?mp=wss://host/` | Connect to that server, from any page (Pages included); it always wins | – |
 | `room=` | Room name, `[a-z0-9_-]`, up to 24 characters | `lobby` |
 | `name=` | Your callsign, up to 16 characters | Remembered, or a random one; change it with **Callsign** in the menus |
 | `mode=` | Same as the `?mp=` value, when `?mp=` holds a server address | `tdm` |
@@ -359,7 +374,8 @@ Every suite runs on Node.js 24. The browser tests need a Chromium-based browser 
 | `server/dashboard.mjs` | Animated terminal dashboard: rooms, traffic, tick load |
 | `server/deploy/` | systemd unit and `update.sh` for the Pi |
 | `src/net/protocol.js` | Protocol shared by browser and server: modes, limits, teams, spawns, messages |
-| `src/net/net.js` | Connection, peers, clock, score |
+| `src/net/servers.js` | `resolveServer()`: which server a page connects to; `PUBLIC_SERVER` (the Pages default, empty until set) |
+| `src/net/net.js` | Connection, peers, clock, score; `httpOrigin()` for `/rooms` and `/world` |
 | `src/net/hash.js` | FNV-1a manifest hash, the same in the browser and on the server |
 | `src/net/teamFlag.js`, `src/net/callsigns.js` | Flag geometry and the callsign pool, shared by the browser and the server |
 | `src/sim/` (from master) | The shared, DOM-free ace brain, missile, height field, rng and combat rules |
