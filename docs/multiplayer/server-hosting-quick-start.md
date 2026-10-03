@@ -70,7 +70,7 @@ npm run mp-server -- --help
 | `--port <n>` (`-p`) | `8787` | Port for the game page **and** the multiplayer connection (1–65535) |
 | `--host <addr>` | `127.0.0.1` | `127.0.0.1`: only this computer. `0.0.0.0`: every device on your network. |
 | `--tls` | off | Serve `https://` with a self-signed certificate (see [HTTPS](#https)) |
-| `--public <hosts>` | – | Public IPs or names to include in that certificate, e.g. `88.156.90.62` |
+| `--public <hosts>` | – | Public IPs or names to include in that certificate, e.g. your public IP such as `203.0.113.7` |
 | `--tls-cert <file>` + `--tls-key <file>` | – | Use your own certificate instead |
 | `--origins <list>` | any | Extra websites allowed to connect, comma-separated (only needed if the game is served from somewhere else) |
 | `--help` (`-h`) | – | Show the options |
@@ -126,7 +126,7 @@ npm run mp-server -- --port 8787 --host 0.0.0.0
 Plain `http://` works on home networks and most phones. But **VPNs, company networks and security software often allow only encrypted traffic on port 443**, and some browsers insist on `https://`. Serve HTTPS instead:
 
 ```sh
-npm run mp-server -- --port 8443 --host 0.0.0.0 --tls --public 88.156.90.62
+npm run mp-server -- --port 8443 --host 0.0.0.0 --tls --public 203.0.113.7   # your public IP
 ```
 
 - The certificate is generated **once** (including localhost, your LAN IPs and every `--public` address) and reused on later starts. It is stored in `~/.vibepilot/certs/`, outside the repo.
@@ -135,7 +135,7 @@ npm run mp-server -- --port 8443 --host 0.0.0.0 --tls --public 88.156.90.62
 
 ### C. The internet: port forwarding on your router (this PC)
 
-Use this if your router forwards a public port to this PC (e.g. public `88.156.90.62:443` → `192.168.0.16`).
+Use this if your router forwards a public port to this PC (e.g. public `203.0.113.7:443` (your public IP) → `192.168.0.16`).
 
 1. **Router:** forward TCP `443` to this PC's address (the `network:` line printed by the server), and give the PC a fixed address (DHCP reservation).
 2. **Windows firewall** (once, in an **administrator** PowerShell). It must include the **Public** profile if your Wi-Fi is set to Public:

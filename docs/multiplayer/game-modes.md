@@ -10,7 +10,7 @@ The simplest way is the server's bare address (`SERVER/`). It opens the **room p
 
 To skip the picker, use these addresses:
 
-Replace `SERVER` with your server's address, for example `https://88.156.90.62` or `http://localhost:8787`.
+Replace `SERVER` with your server's address, for example `https://203.0.113.7` (use your own public IP or hostname) or `http://localhost:8787`.
 
 | Mode | Address | In short |
 |---|---|---|

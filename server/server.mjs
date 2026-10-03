@@ -717,7 +717,7 @@ const USAGE = `Usage: npm run mp-server -- [options]      (or: node server/serve
   --port <n>          port for the game and WebSocket (default ${DEFAULT_PORT}; env PORT)
   --host <addr>       127.0.0.1 = this computer only (default), 0.0.0.0 = whole network (env HOST)
   --tls               serve https:// with a self-signed certificate (made once, kept in ${CERT_DIR})
-  --public <hosts>    comma-separated public IPs / names to put in that certificate, e.g. 88.156.90.62
+  --public <hosts>    comma-separated public IPs / names to put in that certificate, e.g. your public IP (203.0.113.7)
   --tls-cert <file>   use your own certificate instead (PEM; with --tls-key; env TLS_CERT / TLS_KEY)
   --tls-key <file>
   --origins <list>    comma-separated extra page origins allowed to connect (env ALLOWED_ORIGINS)
