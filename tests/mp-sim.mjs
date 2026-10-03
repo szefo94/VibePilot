@@ -342,10 +342,11 @@ function steppingRoom(seed) {
     r.budget = refused && spent <= BOT_HIT_BUDGET_PER_S && spent > BOT_HIT_BUDGET_PER_S - BOT_HIT_CAPS.missile;
     sim.updateHuman(1, { p: near(tank, -299), q: [0, 0, 0, 1], s: 0.6, t: now + 1000 }); // still reporting a second later
     r.budgetResets = sim.playerHit(1, { bot: tank.id, dmg: 4, w: 'bullet', p: at(tank) }, now + 1000)?.applied === 4;
-    // WR-05: past POSE_EXTRAPOLATE_MS without a report the bots can't hit it, so its hits and missiles are refused too
+    // WR-05: past POSE_EXTRAPOLATE_MS without a report the bots can't hit it, so its hits are refused too (its missile
+    // ghosts are not: they do no damage)
     const stale = now + 1000 + POSE_EXTRAPOLATE_MS + 1;
-    r.staleShooter = sim.playerHit(1, { bot: tank.id, dmg: 4, w: 'bullet', p: at(tank) }, stale) === null
-        && sim.playerMissile(1, near(tank, -299), [0, 0, 1], tank.id, stale) === null;
+    r.staleShooter = sim.playerHit(1, { bot: tank.id, dmg: 4, w: 'bullet', p: at(tank) }, stale) === null;
+    r.staleGhostKept = sim.playerMissile(1, near(tank, -299), [0, 0, 1], tank.id, stale) !== null;
     // Ram: only from close by; the bot goes down, nobody is credited
     sim.updateHuman(1, { p: near(rammed, 300), q: [0, 0, 0, 1], s: 0.6 });
     r.ramFar = hit(1, { bot: rammed.id, ram: true }) === null && rammed.alive;

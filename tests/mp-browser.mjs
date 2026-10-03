@@ -157,6 +157,17 @@ try {
         bot.ace.group.position.set(c.p[0] + dx, c.p[1], c.p[2] + dz); bot.history.length = 0;
         return bot.id;
     };
+    /** In Bravo's page: a missile launched at bot `id` (FIRE, as weapons.js reports one), then a lethal missile hit on it —
+     * the server takes a missile hit only from a shooter that fired one (WR-03). */
+    const missileKill = id => B.evaluate(async bid => {
+        const { airUnits } = await import('./src/entities/registry.js'), { beginHits } = await import('./src/combat/hits.js');
+        const { runHooks } = await import('./src/game/hooks.js'), { plane } = await import('./src/player/plane.js');
+        const u = airUnits.find(x => x.id === `bot-${bid}` && x.hp > 0);
+        if (!u) return;
+        const d = new THREE.Vector3(0, 0, 1).applyQuaternion(plane.quaternion);
+        runHooks('playerFired', 'missile', { origins: [plane.position.clone(), plane.position.clone()], d, target: u });
+        const hits = beginHits('missile'); hits.damage(u, 999); hits.finish();
+    }, id);
     // Bravo shoots down a Red bot: the hit goes through the server, Blue scores, Bravo gets the kill and the XP
     // (the bots shoot each other too, so the team score may move on its own: Bravo's own kill is what counts here)
     const xp0 = await B.evaluate(async () => { const { state } = await import('./src/state.js'); return state.xp + state.level * 1000; });
@@ -165,11 +176,7 @@ try {
     for (let tries = 0; tries < 3 && kills() < 1; tries++) {
         shotId = parkNear(b.id, 0, 0, 120);
         await wait(700); // Bravo draws it there (and the server's pose history has it there)
-        await B.evaluate(async id => {
-            const { airUnits } = await import('./src/entities/registry.js'), { beginHits } = await import('./src/combat/hits.js');
-            const u = airUnits.find(x => x.id === `bot-${id}` && x.hp > 0);
-            if (u) { const hits = beginHits('missile'); hits.damage(u, 999); hits.finish(); }
-        }, shotId);
+        await missileKill(shotId);
         await until(B, async () => { const { net } = await import('./src/net/net.js'); return (net.stats[`p${net.id}`]?.k ?? 0) >= 1; }, undefined, 5000);
     }
     const after = await stats(B);
@@ -177,14 +184,17 @@ try {
     const shotName = room().sim.bots.get(shotId)?.name; // the server's own record of that bot: one death (it may be back up already)
     check('tdmBotKillScores', after.score[1] >= 1 && after.kd[`p${after.id}`]?.k === 1 && gained > 0 && room().stats[`b:${shotName}`]?.d >= 1, { score: after.score, kd: after.kd[`p${after.id}`], gained, shotId, shotName });
 
-    // Ramming a bot takes it down on the server (a death, no kill)
+    // Ramming a bot takes it down on the server (a death, no kill) — and Bravo with it (WR-02), back after the respawn
+    const deaths = () => room().stats[`p${b.id}`]?.d ?? 0, d0 = deaths();
     let ram = null, rammed = false;
     for (let tries = 0; tries < 3 && !rammed; tries++) {
         ram = parkNear(b.id, 0, 0, 12);
         await B.evaluate(async id => { const { airUnits } = await import('./src/entities/registry.js'); airUnits.find(x => x.id === `bot-${id}`)?.proxy.ram(); }, ram);
         rammed = await untilHere(() => room().sim.bots.get(ram)?.alive === false, 3000);
     }
-    check('tdmRamDownsBot', !!ram && rammed && kills() === 1, { ram, rammed, kills: kills() }); // a death for the bot, no kill for Bravo
+    const rammerDown = deaths() === d0 + 1, respawned = await untilHere(() => room().players.get(b.id)?.alive, 8000);
+    await wait(1000); // Bravo's page has taken its SPAWN (its shots are checked against the new position)
+    check('tdmRamDownsBot', !!ram && rammed && kills() === 1 && rammerDown && respawned, { ram, rammed, kills: kills(), rammerDown, respawned }); // a death for the bot, no kill for Bravo
 
     // D-14: Bravo's missiles locked on an enemy bot tell the server (FIRE tb); it keeps ghosts of them for that bot's brain
     const target = [...room().sim.bots.values()].find(x => x.team === 0 && x.alive)?.id;
@@ -229,11 +239,7 @@ try {
     for (let tries = 0; tries < 3 && kills() === k0; tries++) {
         const id = parkNear(b.id, 0, 0, 120);
         await wait(700);
-        await B.evaluate(async bid => {
-            const { airUnits } = await import('./src/entities/registry.js'), { beginHits } = await import('./src/combat/hits.js');
-            const u = airUnits.find(x => x.id === `bot-${bid}` && x.hp > 0);
-            if (u) { const hits = beginHits('missile'); hits.damage(u, 999); hits.finish(); }
-        }, id);
+        await missileKill(id);
         await until(B, async n => { const { net } = await import('./src/net/net.js'); return (net.stats[`p${net.id}`]?.k ?? 0) > n; }, k0, 5000);
     }
     const left = await stats(B);

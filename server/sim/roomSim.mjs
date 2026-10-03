@@ -23,7 +23,8 @@
 // one (FIRE missile → missileAt) within MISSILE_CLAIM_MS. Damage is clamped per message
 // (BOT_HIT_CAPS) and per shooter per second (BOT_HIT_BUDGET_PER_S); a lethal hit downs the bot with the shooter as
 // killer. A ram (the player flew into an enemy bot) downs it with no credit, and the human with it (server.mjs scores
-// that death as any other). A shooter whose last pose report is too old for the bots to hit it is refused (reporting).
+// that death as any other). A damage claim from a shooter whose last pose report is too old for the bots to hit it is
+// refused (reporting).
 //
 // Bots are { id: 'b<n>', name, team, tierName, ace, alive }; ace = createAce(...) with a bare Object3D body, its tier
 // stored on it (ace.tier = RIVAL_SKILL[tierName]) and read through adapter.tier(ace) — never from browser settings.
@@ -455,7 +456,9 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
     /**
      * Whether human `h` is reporting: its newest pose is at most POSE_EXTRAPOLATE_MS old at `now`. Past that the bots'
      * fire can't hit it (combat.mjs poseAt → unknown, a miss: lag favours the target, D-06), so it can't hit them either
-     * (WR-05): playerHit and playerMissile refuse it until it reports again — rare reports are no shield.
+     * (WR-05): playerHit refuses its damage claims until it reports again — rare reports are no shield. Rams and missile
+     * ghosts are not refused: a ram costs the rammer its life and a ghost does no damage, so neither is a shield, and the
+     * client sends both mid-frame, before that frame's STATE (a slow device would lose them).
      */
     function reporting(h, now) {
         const last = h.history[h.history.length - 1];
@@ -468,8 +471,7 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
      */
     function playerHit(shooterId, msg, now = clock) {
         const h = humans.get(shooterId);
-        if (!h || !h.alive || !h.posed || !msg || typeof msg !== 'object') return null;  // 1. a living human with a pose,
-        if (!reporting(h, now)) return null;                                            //    one the bots could hit now (WR-05)
+        if (!h || !h.alive || !h.posed || !msg || typeof msg !== 'object') return null;  // 1. a living human with a pose
         const bot = typeof msg.bot === 'string' ? bots.get(msg.bot) : null;
         if (!bot || !bot.alive) return null;                                            // 2. the bot exists and is alive
         const recent = recentPoses(bot, now), me = [h.position.x, h.position.y, h.position.z];
@@ -480,16 +482,17 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
             downBot(bot.id, null, { crash: true, now });
             return { down: true, bot: bot.id, by: null, ram: true };
         }
+        if (!reporting(h, now)) return null;                                            // 4. one the bots could hit now (WR-05)
         const w = msg.w;
-        if (!UNIT_WEAPONS.includes(w)) return null;                                     // 4. a known weapon
+        if (!UNIT_WEAPONS.includes(w)) return null;                                     // 5. a known weapon
         let dmg = Number(msg.dmg);
         if (!(dmg > 0) || !Number.isFinite(dmg)) return null;
-        dmg = Math.min(dmg, BOT_HIT_CAPS[w]);                                           // 5. per-message cap
-        const p = msg.p;                                                                // 6. hit point (required, WR-03) vs the bot's
+        dmg = Math.min(dmg, BOT_HIT_CAPS[w]);                                           // 6. per-message cap
+        const p = msg.p;                                                                // 7. hit point (required, WR-03) vs the bot's
         if (!okVec(p, 3)) return null;                                                  //    recent poses, and the shooter within reach
         if (nearest(recent, p) > BOT_HIT_TOLERANCE[w] || dist(me, p) > BOT_HIT_REACH[w]) return null;
-        if (w === 'missile' && !(now >= h.missileAt && now - h.missileAt <= MISSILE_CLAIM_MS)) return null; // 7. it fired a missile lately
-        const b = h.budget;                                                             // 8. per-shooter, per-second budget
+        if (w === 'missile' && !(now >= h.missileAt && now - h.missileAt <= MISSILE_CLAIM_MS)) return null; // 8. it fired a missile lately
+        const b = h.budget;                                                             // 9. per-shooter, per-second budget
         if (now - b.start >= 1000 || now < b.start) { b.start = now; b.used = 0; }
         const left = BOT_HIT_BUDGET_PER_S - b.used;
         if (left <= 0) return null;
@@ -507,7 +510,7 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
      */
     function playerMissile(shooterId, p, d, botId, now = clock) {
         const h = humans.get(shooterId), bot = typeof botId === 'string' ? bots.get(botId) : null;
-        if (!h || !h.alive || !h.posed || !reporting(h, now) || !bot || !bot.alive || bot.team === h.team) return null;
+        if (!h || !h.alive || !h.posed || !bot || !bot.alive || bot.team === h.team) return null;
         const vec = v => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
         if (!vec(p) || !vec(d)) return null;
         return combat.playerMissile(shooterId, p, d, botId, now);
