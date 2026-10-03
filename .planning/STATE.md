@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 2
 current_phase_name: Live on the Pi
 status: executing
-stopped_at: Phase 2 context gathered
-last_updated: "2026-10-03T14:56:34.222Z"
+stopped_at: Completed 02-02-PLAN.md
+last_updated: "2026-10-03T15:40:19.462Z"
 last_activity: 2026-10-03
-last_activity_desc: Phase 1 complete, transitioned to Phase 2
-state_head: a0107aef6408a21d7812f66b088c7f0106caa1a7
+last_activity_desc: Phase 2 execution started
+state_head: 888f25e0f777a8b35a1a1b7e1635f4a85b4ae73d
 progress:
   total_phases: 6
   completed_phases: 1
   total_plans: 18
-  completed_plans: 10
+  completed_plans: 11
   percent: 17
 ---
 
@@ -23,14 +23,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-10-02)
 
 **Core value:** A player — alone or with others, on PC or phone — always has a full, satisfying match or mission to play, and a reason to come back for the next one.
-**Current focus:** Phase 1 — Server-Run Bots in TDM
+**Current focus:** Phase 2 — Live on the Pi
 
 ## Current Position
 
-Phase: 2 (Live on the Pi) — READY TO EXECUTE
-Plan: Not started
+Phase: 2 (Live on the Pi) — EXECUTING
+Plan: 2 of 8
 Status: Ready to execute
-Last activity: 2026-10-03 — Phase 1 complete, transitioned to Phase 2
+Last activity: 2026-10-03 — Phase 2 execution started
 
 Progress: [██░░░░░░░░] 17%
 
@@ -66,6 +66,7 @@ Progress: [██░░░░░░░░] 17%
 | Phase 1 P08 | 31min | 2 tasks | 8 files |
 | Phase 01 P09 | 281min | 2 tasks | 7 files |
 | Phase 01 P10 | 43 min | 2 tasks | 4 files |
+| Phase 02 P02 | 24 min | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -108,6 +109,9 @@ Recent decisions affecting current work:
 - [Phase 01]: 01-09: The two-tab test's shared-skies checklist uses ?mp=skies (a plain ?mp opens TDM); server-bot checks, including the host-leave step, have their own TDM section
 - [Phase 01]: 01-09: MULTIPLAYER.md section 7 holds the protocol v12 message table, the POST /world limits and the server-bot constants table (values copied from the defining modules)
 - [Phase 01]: 01-10: kill-feed BOT badge decided by message field (botRef on BOT_DOWN name/byBot, DOWN bot) and only when serverBots; feedLine rebuilds the .kill-notif from text nodes; botTag shared with the roster chip
+- [Phase 02]: 02-02: clientIp(req, trust) is the single source of a player's address; forwarded headers trusted only from loopback ('cloudflare' | 'xff'); caps decided at the http upgrade (ws noServer), counted before the handshake
+- [Phase 02]: 02-02: startMpServer defaults stay unlimited (maxPerIp/maxClients 0); the CLI sets public defaults (6 per IP, 384 clients, 32 rooms); uploadsInFlight is per server instance (MAX_CONCURRENT_UPLOADS 4)
+- [Phase 02]: 02-02: production Pi serves no game files (--client-url → Pages redirect with mp=wss://<host>/); /health is counts-only through the tunnel
 
 ### Pending Todos
 
@@ -136,6 +140,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-03T12:32:54.370Z
-Stopped at: Phase 2 context gathered
-Resume file: .planning/phases/02-live-on-the-pi/02-CONTEXT.md
+Last session: 2026-10-03T15:40:07.193Z
+Stopped at: Completed 02-02-PLAN.md
+Resume file: None

@@ -76,12 +76,12 @@ Plans:
   3. A swarm run from another machine drives many rooms of real WebSocket clients against the Pi for at least 15 minutes. During the run, bench mode reports event-loop utilisation, p99 tick time, CPU, memory, outgoing bandwidth per room, Pi temperature and throttling.
   4. The maximum rooms, players and bots the Pi holds are written down, and the server's bot and room caps are set from those numbers. A table estimates 2, 4, 8 and 16 GB VPS tiers as the minimum of the CPU, RAM and bandwidth limits. It is calibrated by a micro-benchmark run on the PC, the Pi and a rented VPS.
 
-**Plans**: 8 plans
+**Plans**: 1/8 plans executed
 
 Plans:
 **Wave 1**
 - [ ] 02-01-PLAN.md — [owner] First step: Pi facts (RAM, Node, upload, CGNAT) + domain on Cloudflare and the named tunnel created
-- [ ] 02-02-PLAN.md — [mp] Public exposure: real client IP behind the tunnel, per-IP and global caps, IN-03/IN-02 fixes, trimmed /health, D-09 redirect, Node 24 systemd unit + Pi guide
+- [x] 02-02-PLAN.md — [mp] Public exposure: real client IP behind the tunnel, per-IP and global caps, IN-03/IN-02 fixes, trimmed /health, D-09 redirect, Node 24 systemd unit + Pi guide
 - [ ] 02-03-PLAN.md — [mp] Pages client: server resolution, cross-origin /rooms and /world, path-preserving links, gated MP import (single-player unchanged)
 
 **Wave 2** *(blocked on Wave 1 completion)*
@@ -181,7 +181,7 @@ Phases run in numeric order: 1 → 2 → 3 → 4 → 5 → 6. Phases 5 and 6 tou
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Server-Run Bots in TDM | 10/10 | Complete    | 2026-10-03 |
-| 2. Live on the Pi | 0/8 | Planned | - |
+| 2. Live on the Pi | 1/8 | In Progress|  |
 | 3. Pilot Career and Match Loop | 0/TBD | Not started | - |
 | 4. Capture the Flag, Co-op Waves and Rotation | 0/TBD | Not started | - |
 | 5. Single-Player Campaign | 0/TBD | Not started | - |
