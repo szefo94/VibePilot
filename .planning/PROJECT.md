@@ -77,6 +77,8 @@ A player — alone or with others, on PC or phone — always has a full, satisfy
 | Bots move to the server | Bot count scales with the server, not the host's device; bots survive the host leaving | — Pending |
 | Browser-only persistence | No accounts/DB to run on the Pi; enough for now | — Pending |
 | Raspberry Pi 5 as the MP server | The owner's own hardware on a public IP | — Pending |
+| Cloudflare named Tunnel + own domain into the Pi | Keeps the home IP private, no open ports, works behind CGNAT, real client IPs | — Pending (Phase 2) |
+| Single trunk: master holds SP + MP + server, multiplayer retired after the Phase 2 merge | One branch for everything once MP ships on Pages | — Pending (Phase 2) |
 | Placeholder campaign story | Story quality isn't the goal yet; structure and progression are | — Pending |
 | GSD replaces the BACKLOG.md /loop | One planning system; backlog items fold into the roadmap | — Pending |
 | Bot-vs-bot kills count toward the team score | Every kill matters; full matches even with few humans | ✓ Kept (owner, 2026-10-03) |

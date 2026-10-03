@@ -29,7 +29,7 @@ Requirements for this milestone. Each maps to exactly one roadmap phase.
 ### Hosting
 
 - [ ] **HOST-01**: The server runs on the Raspberry Pi 5 on Node 24 LTS under systemd, restarting on crash and boot
-- [ ] **HOST-02**: Players connect over `wss://` to a DuckDNS hostname with a valid certificate (Caddy), from the HTTPS GitHub Pages site, with no certificate warnings
+- [ ] **HOST-02**: Players connect over `wss://` through a Cloudflare named Tunnel on the owner's domain (valid certificate, no open router ports, home IP not published), from the HTTPS GitHub Pages site, with no certificate warnings
 - [ ] **HOST-03**: The server caps connections per IP address
 - [ ] **HOST-04**: The multiplayer client is served from GitHub Pages behind `?mp` and connects to the Pi, so single-player and multiplayer share one save (the multiplayer code reaches `master`)
 - [x] **HOST-05**: The dev PC runs Node 24 and the browser suites run without the playwright-core workaround
