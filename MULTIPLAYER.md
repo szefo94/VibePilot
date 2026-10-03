@@ -141,6 +141,7 @@ In `tdm` (`MODES.tdm.serverBots`) the server flies and fights the bots. In `pvp`
 2. While the room has no manifest, the server sends one client a single-use token (`WORLD_NEED`). That client uploads the manifest with `POST /world` (too big for one WebSocket message).
 3. `server/world.mjs` validates it field by field, checks the room's seed and mode, and stores it as the room's world: `heightAt(x, z)` within 0.05 of the client, the units and the pickups. A failed upload uses the token up, and the next tick asks again.
 4. Later clients get `WORLD_OK`, or `WORLD_BAD` plus a "your map differs" notification. The server logs and counts mismatches.
+   When a strict majority of the room reports another map, or the uploader has left and nobody left has its map, the server drops the manifest and asks a client with the most reported map to upload again (the bots pause until it arrives).
 
 **`server/sim/`**
 
@@ -155,7 +156,7 @@ In `tdm` (`MODES.tdm.serverBots`) the server flies and fights the bots. In `pvp`
 
 **What the bots do.** Each team is filled to five: one ace (`hard`, ★★★), two average (`medium`, ★★) and two weak (`easy`, ★). The weakest bot leaves first when a player joins, and a bot comes back when a player leaves. Bots fly at normal difficulty, at most `MAX_CHASERS` = 2 chase one human, and a downed bot respawns 3 s later near its team's start with its level kept. Bots fire real server bullets with the single-player aim, launch missiles that home on the server, drop bombs and napalm on enemy-base ground units, pop flares and break away from players' missiles.
 
-**Fairness (bot fire on players).** A bot's bullet hits a player only when its swept path is within `PLAYER_HIT_R` = 5.3 of where that player reported being at that step **and** `BOT_HIT_WINDOW_MS` = 100 ms earlier, so lag favours the target. Spawn grace and burning flares stop bullets. Bot missiles are decoyed by the player's flares on the server, within a flare budget. When a player goes down, the server's own last-hit record (≤ 10 s) decides who scores, not the client.
+**Fairness (bot fire on players).** A bot's bullet hits a player only when its swept path is within `PLAYER_HIT_R` = 5.3 of where that player reported being at that step **and** `BOT_HIT_WINDOW_MS` = 100 ms earlier, so lag favours the target. Spawn grace and burning flares stop bullets. Bot missiles are decoyed by the player's flares on the server, within a flare budget. When a player goes down, the server's own last-hit record (≤ 10 s, for that life only) decides who scores, not the client. A player whose newest report is older than `POSE_EXTRAPOLATE_MS` can't be hit, so its own damage claims on bots are refused until it reports again.
 
 **What browsers do.** In `tdm` a browser only draws the bots: the roster comes from `WELCOME.bots` / `BOT_ROSTER`, and poses, bullets (`sh`), missiles (`m`) and drops (`fx`) come from SNAP, drawn at `serverNow() − 100` like other players. A player's hit on a bot goes to the server as `BOT_HIT` with the claimed hit point `p`. A missile locked on a bot carries `tb` so the bot can react. Every bot shows a grey **BOT** badge and its tier stars on its name tag, the Tab scoreboard and the roster.
 
@@ -286,11 +287,11 @@ Every suite runs on Node.js 24. The browser tests need a Chromium-based browser 
 | `BOT_ROSTER` | S→C `{ bots: [{ id, name, team, tier, lvl, mh }] }`: the room's server bots, sent whenever the roster changes |
 | `SNAP` | Adds, where `serverBots`: `bots: [[id, x, y, z, qx, qy, qz, qw, s, hp, f]]` (`f`: `BOT_FLAGS` firing 1, flares 2), `m: [[id, x, y, z, targetId]]` bot missiles, `sh: [[bot, t, x, y, z, vx, vy, vz]]` the real bot bullets since the last SNAP (`t` on the SNAP clock; drawn as tracers), `fx: [[weapon, x, y, z, vx, vy, vz]]` bot bomb and napalm drops (at most `FX_PER_SNAP` = 8 per tick; the rest wait for the next) |
 | `WELCOME` | Adds `world: 'ready'` or `'pending'`, `bots` (the `BOT_ROSTER` list) and `unitHp: { n: hp }` (damaged manifest units). `units` now holds only ids the manifest doesn't list (quest spawns `g5000+`) |
-| `BOT_HIT` | C→S `{ bot, dmg, w, ram?, p? }`. Where `serverBots` the **server** checks it (`sim.playerHit`): shooter alive, other team (a ram counts from any team), weapon, per-message cap, per-second budget, `p` (the claimed hit point) against the bot's poses of the last 300 ms, and weapon reach. It never reaches a host |
+| `BOT_HIT` | C→S `{ bot, dmg, w, p, ram? }`. Where `serverBots` the **server** checks it (`sim.playerHit`): shooter alive, other team (rams too), a fresh pose report (not for rams), weapon, per-message cap, per-second budget, `p` (required: the claimed hit point) against the bot's poses of the last 300 ms, weapon reach, and for a missile a `FIRE` missile from the shooter within `MISSILE_CLAIM_MS`. A ram downs the rammer too, on the server. It never reaches a host |
 | `BOT_FIRE` | S→C `{ dmg, w, bot, team }`: from the server's bots, sent to the victim only |
 | `BOT_DOWN` | `{ bot, name, team, by, byBot, byTeam, xp, gone, crash }`. Where `serverBots` only the server sends it; a client's `BOT` and `BOT_DOWN` are ignored there |
-| `DOWN` | Where `serverBots` the server's last-hit record (≤ 10 s) decides the killer, and the client's `bot` / `byTeam` hint is ignored, unless a PvP `HIT` the server relayed to that player is later than the bot's hit |
-| `UNIT_HIT` | C→S `{ n, dmg, w }` (`dmg` capped at 500). For a unit in the manifest the server's unit table decides, with the shared rule (`canDamageUnit`: protector alive, bomb-only, already dead) in arrival order. A refused hit is not relayed; otherwise **everyone, the shooter too**, gets `{ from, n, dmg, w, hp }` and sets its copy to `hp`. A server bot's hit is relayed with `from: 'b:<bot name>'`. Units the manifest doesn't list keep the old log and relay (to the others, no `hp`) |
+| `DOWN` | Where `serverBots` the client's `bot` / `byTeam` hint is always ignored: the server's last-hit record (≤ 10 s, this life only, a bot still in the room) decides the killer, unless a PvP `HIT` the server relayed to that player is later than the bot's hit. No record: nobody scores |
+| `UNIT_HIT` | C→S `{ n, dmg, w }` (`dmg` capped at 500). For a unit in the manifest the server's unit table decides, with the shared rule (`canDamageUnit`: protector alive, bomb-only, already dead) in arrival order. The shooter must be alive and within the weapon's reach of the unit (`BOT_HIT_REACH` + its radius), and at most `BOT_HIT_BUDGET_PER_S` a second per shooter lands. A refused hit is not relayed; otherwise **everyone, the shooter too**, gets `{ from, n, dmg, w, hp }` and sets its copy to `hp`. A server bot's hit is relayed with `from: 'b:<bot name>'`. Units the manifest doesn't list keep the old log and relay (to the others, no `hp`) |
 | `FIRE` | Adds `tb`: the server bot a player's missile is locked on; the server keeps a harmless "ghost" of it so the bot can flare or break |
 
 **HTTP endpoints** (same port as the game):
@@ -315,6 +316,7 @@ Every suite runs on Node.js 24. The browser tests need a Chromium-based browser 
 | `BOT_HIT_TOLERANCE` (`roomSim`) | bullet 34, missile 59, bomb 84, napalm 89 | Bot hit shape (19) + splash radius + 15 |
 | `BOT_HIT_REACH` (`roomSim`) | bullet 536, missile 1562, bomb 694, napalm 1126 | (weapon speed + the shooter's dive speed) × weapon life + 50 |
 | `BOT_HIT_HISTORY_MS`, `RAM_RANGE` (`roomSim`) | 300 ms; 40 | Bot pose history for hit points; a ram must be this close |
+| `MISSILE_CLAIM_MS` (`roomSim`) | 6000 ms | A missile hit on a bot needs a `FIRE` missile from the shooter this recently (missile life + 1 s) |
 | `BOT_HIT_WINDOW_MS` (`combat`) | 100 ms | Bot bullets must hit at now **and** now − 100 ms. Measured: hit fraction 0.040 vs 0.094 with one sample (ratio 0.43), not tuned |
 | `PLAYER_HIT_R` (`combat`) | 5.3 | Single-player parity |
 | `POSE_EXTRAPOLATE_MS` (`combat`) | 150 ms | A player's pose is carried past its last report this long, then unknown (a miss) |
@@ -322,7 +324,7 @@ Every suite runs on Node.js 24. The browser tests need a Chromium-based browser 
 | Flare budget (`server.mjs`) | 3 flares per 15 s, 3 s each | Decoys bot missiles and stops bot bullets on the server |
 | `GHOSTS_PER_PLAYER` (`combat`) | 4 (40 per room, 2 per `FIRE`) | Ghosts of players' missiles locked on a bot; they never deal damage |
 | `MAX_BOMBS`, `FX_PER_SNAP` (`roomSim`) | 40 per room; 8 per SNAP | Falling server bombs; drops sent per tick |
-| `UNIT_HIT` cap (`server.mjs`) | 500 | Per message, as before |
+| `UNIT_HIT` cap (`server.mjs`) | 500 | Per message, as before; per second, `BOT_HIT_BUDGET_PER_S` per shooter on manifest units |
 | `BOT_XP` (`roomSim`) | 100 | A bot's kill value. A bot is paid `BOT_XP` × the victim's level for a bot kill, `PVP_KILL_XP` (150) for a player, and the unit's XP × `RIVAL.farmXp` for a base unit |
 | `emptyRoomTtlMs` (`startMpServer` option) | 30 000 ms | An empty room is kept this long, paused, for a rejoin; 0 deletes it at once |
 
