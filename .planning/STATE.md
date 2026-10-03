@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 2
 current_phase_name: Live on the Pi
 status: executing
-stopped_at: Completed 02-04-PLAN.md
-last_updated: "2026-10-03T19:15:37.953Z"
+stopped_at: Completed 02-05-PLAN.md
+last_updated: "2026-10-03T19:42:06.672Z"
 last_activity: 2026-10-03
 last_activity_desc: Phase 2 execution started
-state_head: 356f5eaef7e255d78df23df50e3f7557158c4e3c
+state_head: fb5b093a88bc768e6c54689a7249e5901cffdf52
 progress:
   total_phases: 6
   completed_phases: 1
   total_plans: 18
-  completed_plans: 13
+  completed_plans: 14
   percent: 17
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-10-02)
 ## Current Position
 
 Phase: 2 (Live on the Pi) — EXECUTING
-Plan: 4 of 8
+Plan: 5 of 8
 Status: Ready to execute
 Last activity: 2026-10-03 — Phase 2 execution started
 
@@ -69,6 +69,7 @@ Progress: [██░░░░░░░░] 17%
 | Phase 02 P02 | 24 min | 3 tasks | 9 files |
 | Phase 02 P03 | 198min | 2 tasks | 8 files |
 | Phase 02 P04 | 13 min | 3 tasks | 8 files |
+| Phase 02 P05 | 24min | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -120,6 +121,10 @@ Recent decisions affecting current work:
 - [Phase 02]: Bench mode (CAP-02): server/bench.mjs rows once a second; GET /bench direct-only (no proxy headers), 404 without --bench; unknown Pi readings null
 - [Phase 02]: Sweep B: bts on a bench room's first HELLO sets its team size (needs --bench AND --bench-team-size); tiers cycle BOT_SLOTS past five
 - [Phase 02]: tests/sim-bench.mjs is the CAP-04 instrument: same seeded workload on PC/Pi/VPS, median µs per room-step/bot-step/SNAP, pose checksum
+- [Phase 02]: Swarm workers are forked per step and partitioned by room; per-second stats over IPC, every output line redacted to <server>
+- [Phase 02]: A hold run is its own invocation at a single --humans value (sweep 'hold'); /rooms is checked before every step and an unreadable /rooms also stops the sweep
+- [Phase 02]: judgeStep: no data -> generator-bound -> clients dropped -> broke rules; server and swarm rows for >= 80% of the window; caps only from a held hold of >= 15 min
+- [Phase 02]: Per-room costs fit held Sweep A/hold steps at the main per-room value; per-bot cost fits all non-invalid Sweep B steps; Sweep B load = measured mean bots
 
 ### Pending Todos
 
@@ -148,6 +153,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-03T19:15:37.876Z
-Stopped at: Completed 02-04-PLAN.md
+Last session: 2026-10-03T19:42:06.595Z
+Stopped at: Completed 02-05-PLAN.md
 Resume file: None
