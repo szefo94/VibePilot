@@ -465,7 +465,7 @@ export function startBots(mode) {
             const name = displayName(r), hit = r.crashed || !(r.hp <= 0) ? null : (r.lastHitBy ?? { player: net.id });
             const by = hit?.player ?? null;
             netSend(MSG.BOT_DOWN, { bot: r.netBot ?? '', name, team: null, by, byBot: null, byTeam: null, xp: r.xpValue });
-            if (by !== null && by !== net.id) feed(downText(name, by, null), false);
+            if (by !== null && by !== net.id) feedLine(downText(name, by, null), false);
         });
         // An ace shot a player down (DOWN comes to everyone, the host included): the ace gets the XP
         onNet(MSG.DOWN, m => { if (hosting && m.by === null && m.bot) rewardAce(aceNamed(m.bot), PVP_KILL_XP); });
@@ -484,17 +484,19 @@ export function startBots(mode) {
         if (m.by === net.id) { // our kill: shot down, or rammed (a collision, BOT-10: we went down too)
             awardKill(+m.xp || 0);
             feedLine(m.col ? [`${COLLISION_MARK} You rammed `, botRef(m.name), `  +${+m.xp || 0} XP`] : ['★ You shot down ', botRef(m.name), `  +${m.xp} XP`], true);
-        } else feed(downText(m.name, m.by, m.byBot, m.col), false);
+        } else feedLine(downText(m.name, m.by, m.byBot, m.col), false);
     });
     onHook('radarBlips', blips => {
         for (const b of bots.values()) if (b.shown) blips.push({ wx: b.group.position.x, wz: b.group.position.z, color: b.team === null ? '#ff33cc' : TEAMS[b.team].css, shape: 'ace', label: b.name });
     });
     onNet('offline', () => { if (hosting) setHosting(false); clearGuestBots(); roster.clear(); });
 }
+/** A bot's down line as feedLine parts: the bot (victim) and a bot pilot as botRef tokens, a player as plain text. */
 const downText = (name, by, byBot, col = false) => {
-    const pilot = by !== null && by !== undefined ? nameOf(by) : byBot || null;
-    if (col) return `${COLLISION_MARK} ${name} collided with ${pilot ?? 'a teammate'}`; // no enemy credited: a teammate (BOT-10)
-    return pilot ? `${pilot} shot down ${name}` : `✈ ${name} crashed`;
+    const pilot = by !== null && by !== undefined ? nameOf(by) : byBot ? botRef(byBot) : null;
+    const victim = botRef(name);
+    if (col) return [`${COLLISION_MARK} `, victim, ' collided with ', pilot ?? 'a teammate']; // no enemy credited: a teammate (BOT-10)
+    return pilot ? [pilot, ' shot down ', victim] : ['✈ ', victim, ' crashed'];
 };
 
 /** Per rendered frame. */

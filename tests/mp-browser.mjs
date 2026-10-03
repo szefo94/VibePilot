@@ -205,7 +205,7 @@ try {
         const lines = [...document.querySelectorAll('.kill-notif')].map(el => el.textContent).filter(t => t.includes(COLLISION_MARK) && t.includes(name));
         return lines.some(t => /You rammed/.test(t)) && lines.some(t => /Collided with/.test(t)); // BOT_DOWN (our kill) and DOWN (our death)
     }, ramName, 3000);
-    // BOT-05: the rammed bot's feed line carries one grey BOT badge and its tier's stars after its callsign (lines stay 8.5 s)
+    // BOT-05: both feed lines naming the rammed bot carry one grey BOT badge and its tier's stars after its callsign (lines stay 8.5 s)
     const badged = await until(B, async ({ name, stars }) => {
         const { COLLISION_MARK } = await import('./src/mp/bots.js');
         const starText = '★'.repeat(stars);
@@ -214,7 +214,7 @@ try {
             return bots.length === 1 && bots[0].textContent === 'BOT' && st.length === 1 && st[0].textContent === starText && el.textContent.includes(`${name} BOT ${starText}`);
         };
         const lines = [...document.querySelectorAll('.kill-notif')].filter(el => el.textContent.includes(COLLISION_MARK) && el.textContent.includes(name));
-        return ['You rammed'].every(kind => lines.some(el => el.textContent.includes(kind) && ok(el)));
+        return ['You rammed', 'Collided with'].every(kind => lines.some(el => el.textContent.includes(kind) && ok(el))); // BOT_DOWN (bots.js) and DOWN (index.js)
     }, { name: ramName, stars: ramStars }, 3000);
     const lines = await B.evaluate(name => [...document.querySelectorAll('.kill-notif')].filter(el => el.textContent.includes(name))
         .map(el => ({ text: el.textContent, bot: [...el.querySelectorAll('.feed-bot')].map(x => x.textContent), stars: [...el.querySelectorAll('.feed-stars')].map(x => x.textContent) })), ramName);

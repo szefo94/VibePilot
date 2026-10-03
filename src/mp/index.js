@@ -42,7 +42,7 @@ import { askName } from './lobby.js';
 import { defaultCallsign, saveCallsign } from './callsigns.js';
 import { startCoop, updateCoop } from './coop.js';
 import { startWorldManifest } from './worldManifest.js';
-import { COLLISION_MARK, botKiller, botRoster, botTag, startBots, updateBots } from './bots.js';
+import { COLLISION_MARK, botKiller, botRef, botRoster, botTag, feedLine, startBots, updateBots } from './bots.js';
 import { startFlag } from './flag.js';
 import { openRoomPicker } from './rooms.js';
 import { startPlot, updatePlot } from './plot.js';
@@ -117,14 +117,15 @@ if (net.enabled) {
     onNet(MSG.DOWN, ({ id, by, bot, col }) => {
         if (id === net.id && !state._playerDown) playerDown(); // the server downed this plane (a ram): not triggerGameOver, so ?invulnerable can't stay up
         if (col) { // a collision (BOT-10): both went down, each credited with the other (by / bot: the other plane, when an enemy)
-            const partner = by !== null && by !== undefined ? nameOf(by) : bot || 'another plane';
+            const partner = by !== null && by !== undefined ? nameOf(by) : bot ? botRef(bot) : 'another plane'; // a bot: badged (never a player's name)
             if (by === net.id) { awardKill(PVP_KILL_XP); showNotification(`${COLLISION_MARK} ${nameOf(id)} went down in a collision with you  +${PVP_KILL_XP}`, true, { local: true }); }
-            else if (id === net.id) showNotification(`${COLLISION_MARK} Collided with ${partner} — respawning`, false, { local: true });
-            else showNotification(`${COLLISION_MARK} ${nameOf(id)} collided with ${partner}`, false, { local: true });
+            else if (id === net.id) feedLine([`${COLLISION_MARK} Collided with `, partner, ' — respawning'], false);
+            else feedLine([`${COLLISION_MARK} `, nameOf(id), ' collided with ', partner], false);
             return;
         }
         if (by === null && bot) { // a bot got them
-            showNotification(id === net.id ? `Shot down by ${bot} — respawning` : `${bot} shot down ${nameOf(id)}`, false, { local: true });
+            if (id === net.id) feedLine(['Shot down by ', botRef(bot), ' — respawning'], false);
+            else feedLine([botRef(bot), ' shot down ', nameOf(id)], false);
             return;
         }
         const feed = (text, hl = false) => showNotification(text, hl, { local: true }); // everyone sees DOWN already
