@@ -34,7 +34,7 @@ Not in this phase: CTF, co-op waves, mode rotation (Phase 4), campaign (Phase 5)
 
 ### Match flow and room rules
 - **D-08:** **15 s warmup** (fly freely, no scoring, bots active) → live match → **20 s results** → next match starts by itself (MATCH-01).
-- **D-09:** In-match level boost **capped at level 5** in TDM (and CTF later): XP/levels keep counting, but HP/damage/ammo stop rising at level 5 (≈ +50 % over level 1). Applies to bots too (Phase 1 D-11).
+- **D-09:** In-match level boost **capped at level 3** in TDM (and CTF later): XP/levels keep counting, but HP/damage/ammo stop rising at level 3 (≈ 1.5× damage — revised 2026-10-03 after research showed level 5 = 2.0× damage, +20 % HP). Applies to bots too (Phase 1 D-11) via an optional cap in the shared ace brain that single-player does not set (golden aceTrace stays exact). Players' in-match level resets when a match goes live (today it carries over).
 - **D-10:** **Sudden death** on a tie at the time limit: the match continues until either team scores, capped at **+2 minutes**, then it is a draw.
 - **D-11:** The room creator sets rules in a **Create-room dialog** in the room picker: room name, mode, score limit, time limit (or none), pilots per team (humans + bot fill) and max humans — capped by the server's suggested maximum (MATCH-07/08). Joiners see the rules in the room list. Until Phase 2 measures the Pi, the server cap is a **placeholder of 5 v 5 / 10 humans per room**, from one constant that Phase 2 replaces.
 
@@ -42,6 +42,11 @@ Not in this phase: CTF, co-op waves, mode rotation (Phase 4), campaign (Phase 5)
 - **D-12:** **Combat medals only, 8–12 of them**, including tiers/variants: First Blood, Double Kill, Triple Kill, Killing Spree (5 without dying), Rampage (10), Ace Slayer (downed a ★★★ bot), Bot Hunter (10 bot kills), Pilot Hunter (5 human kills), Missile Ace (3 missile kills). Shown on the results screen; each pays XP.
 - **D-13:** The **nemesis** is whichever ace/bot callsign shot the pilot down most often (stored in the career). It applies to **single-player Ace Hunt aces and multiplayer server bots** (not human players).
 - **D-14:** Nemesis callout: **radio line** ("Your nemesis <callsign> is in the air!") + a **red skull marker** on its name tag + **bonus XP** for downing it.
+
+### Follow-up decisions after research (2026-10-03)
+- **D-15:** Match loop scope: **TDM gets the full loop** (warmup → live → sudden death → results → next); **PvP gets a time-limit match with results**; Co-op and Shared skies stay free flight until Phase 4. The server state machine is built generically so Phase 4 can plug modes in. (MATCH-01 reworded accordingly.)
+- **D-16:** A **draw** (sudden death times out) gives **both teams half the winner bonus**.
+- **D-17:** A player who **leaves mid-match keeps the personal XP** earned so far (kills, medals, saved as earned); only the end-of-match win/draw bonus requires being present at the end.
 
 ### Claude's Discretion
 - Exact MP bonus (+50 %) and winner bonus (+100 %) values, medal XP values, per-rank XP curve.

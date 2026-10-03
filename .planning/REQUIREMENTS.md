@@ -43,7 +43,7 @@ Requirements for this milestone. Each maps to exactly one roadmap phase.
 
 ### Match Loop
 
-- [ ] **MATCH-01**: Every multiplayer mode runs warmup → live → results → next match automatically
+- [ ] **MATCH-01**: TDM runs warmup → live → results → next match automatically, and PvP runs a timed match with results; Co-op and Shared skies get their match flow with the Phase 4 modes
 - [ ] **MATCH-02**: A TDM match ends at 30 kills or 8 minutes, whichever comes first; a tie goes to sudden death
 - [ ] **MATCH-03**: The results screen shows itemised XP (a loss still pays), and the XP is added to the saved profile
 - [ ] **MATCH-04**: Players earn medals (8–12 types) during a match, shown on the results screen
