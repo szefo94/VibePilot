@@ -2,17 +2,17 @@
 gsd_state_version: "1.0"
 current_phase: 1
 current_phase_name: Server-Run Bots in TDM
-status: executing
-stopped_at: Completed 01-08-PLAN.md
-last_updated: "2026-10-02T23:21:01.435Z"
+status: verifying
+stopped_at: Completed 01-09-PLAN.md
+last_updated: "2026-10-03T04:04:16.226Z"
 last_activity: 2026-10-02
 last_activity_desc: Phase 1 execution started
-state_head: 099c98f11dec21db13ccde50dfc6bc076ddbcc41
+state_head: 182df8fbe9ffaea0c268ee0c6d8ff63a5d4d3170
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 9
-  completed_plans: 8
+  completed_plans: 9
   percent: 0
 ---
 
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-10-02)
 
 Phase: 1 (Server-Run Bots in TDM) — EXECUTING
 Plan: 9 of 9
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-10-02 — Phase 1 execution started
 
 Progress: [░░░░░░░░░░] 0%
@@ -64,6 +64,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 1 P06 | 72min | 3 tasks | 12 files |
 | Phase 1 P07 | 36min | 3 tasks | 8 files |
 | Phase 1 P08 | 31min | 2 tasks | 8 files |
+| Phase 01 P09 | 281min | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -103,6 +104,8 @@ Recent decisions affecting current work:
 - [Phase 1]: [01-07]: Flare budget 3 per 15 s window (FLARE_MAX_AMMO + 1 per FLARE_RELOAD_TIME); ghosts capped 4 live per player, 40 per room, 2 per FIRE
 - [Phase 1]: [01-08]: The server's unit table owns enemy-base HP once the manifest is in (all rooms with enemies); every UNIT_HIT relay carries the post-hit hp to everyone incl. the shooter; clients take a higher server hp only 1 s after their own last hit on that unit
 - [Phase 1]: [01-08]: Server bots farm ground units only; a gun round at a unit is a real tracer with single-player's hit roll; bombs/napalm fall on the server and ride SNAP.fx (8 per tick)
+- [Phase 01]: 01-09: The two-tab test's shared-skies checklist uses ?mp=skies (a plain ?mp opens TDM); server-bot checks, including the host-leave step, have their own TDM section
+- [Phase 01]: 01-09: MULTIPLAYER.md section 7 holds the protocol v12 message table, the POST /world limits and the server-bot constants table (values copied from the defining modules)
 
 ### Pending Todos
 
@@ -125,6 +128,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-02T23:21:01.406Z
-Stopped at: Completed 01-08-PLAN.md
+Last session: 2026-10-03T04:04:16.197Z
+Stopped at: Completed 01-09-PLAN.md
 Resume file: None

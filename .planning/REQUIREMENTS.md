@@ -31,7 +31,7 @@ Requirements for this milestone. Each maps to exactly one roadmap phase.
 - [ ] **HOST-02**: Players connect over `wss://` to a DuckDNS hostname with a valid certificate (Caddy), from the HTTPS GitHub Pages site, with no certificate warnings
 - [ ] **HOST-03**: The server caps connections per IP address
 - [ ] **HOST-04**: The multiplayer client is served from GitHub Pages behind `?mp` and connects to the Pi, so single-player and multiplayer share one save (the multiplayer code reaches `master`)
-- [ ] **HOST-05**: The dev PC runs Node 24 and the browser suites run without the playwright-core workaround
+- [x] **HOST-05**: The dev PC runs Node 24 and the browser suites run without the playwright-core workaround
 
 ### Capacity
 
@@ -156,7 +156,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | HOST-02 | Phase 2 | Pending |
 | HOST-03 | Phase 2 | Pending |
 | HOST-04 | Phase 2 | Pending |
-| HOST-05 | Phase 1 | Pending |
+| HOST-05 | Phase 1 | Complete |
 | CAP-01 | Phase 2 | Pending |
 | CAP-02 | Phase 2 | Pending |
 | CAP-03 | Phase 2 | Pending |
