@@ -1,28 +1,62 @@
-# systemd unit for the VibePilot multiplayer server on a Raspberry Pi.
+# systemd unit for the VibePilot multiplayer server on a Raspberry Pi (Node.js 24, behind a Cloudflare named tunnel).
 # Guide: docs/multiplayer/server-setup-raspberry-pi.md
-#   sudo cp server/deploy/vibepilot-mp.service /etc/systemd/system/
+#   sudo install -m 644 server/deploy/vibepilot-mp.service /etc/systemd/system/vibepilot-mp.service
+#   sudo install -m 644 -D server/deploy/journald-vibepilot.conf /etc/systemd/journald.conf.d/vibepilot.conf
+#   sudo systemctl restart systemd-journald
 #   sudo systemctl daemon-reload && sudo systemctl enable --now vibepilot-mp
 #   journalctl -u vibepilot-mp -f
+#   systemd-analyze security vibepilot-mp     # review the sandboxing below (lower score = tighter)
+# Local changes (a LAN bench, another port) belong in a drop-in: sudo systemctl edit vibepilot-mp - update.sh never touches it.
 [Unit]
 Description=VibePilot multiplayer server
 After=network-online.target
 Wants=network-online.target
+# Restart forever: a crash loop backs off by RestartSec but never gives up for good
+StartLimitIntervalSec=0
 
 [Service]
 User=vibepilot
 WorkingDirectory=/opt/vibepilot/app
-ExecStart=/usr/bin/node server/server.mjs
+# --origins: only the Pages site may open a connection; --trust-proxy cloudflare: each player counted by the CF-Connecting-IP
+# the local tunnel sets; --client-url: / redirects to Pages with this server in the link (D-09); --max-per-ip 6: one address
+# can't take the server; --no-geo: players' IPs never go to a lookup service; --no-mem: one memory line a minute in the journal
+ExecStart=/usr/bin/node server/server.mjs --origins https://szefo94.github.io --trust-proxy cloudflare --client-url https://szefo94.github.io/VibePilot/ --max-per-ip 6 --no-geo --no-mem
 Environment=PORT=8787
-# 127.0.0.1: only the tunnel (cloudflared / Tailscale) reaches it. Use 0.0.0.0 for LAN testing without a tunnel.
+# 127.0.0.1: only the tunnel (cloudflared) reaches it. Use 0.0.0.0 in a drop-in for LAN testing without a tunnel.
 Environment=HOST=127.0.0.1
 Restart=always
 RestartSec=3
-# Hardening: the server only reads the game files and needs no privileges
+# Set from the measured load (phase 2 capacity run)
+MemoryMax=300M
+LimitNOFILE=65536
+# /var/lib/vibepilot, writable under ProtectSystem=strict (bench output)
+StateDirectory=vibepilot
+# The journal is the log; a flood of lines is cut, not stored
+LogRateLimitIntervalSec=30s
+LogRateLimitBurst=2000
+
+# Sandboxing: the server reads the game files and opens network sockets, nothing else.
+# Not set on purpose: the option that forbids writable+executable memory - Node's V8 JIT needs such pages and would not start.
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
-MemoryMax=300M
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+# AF_NETLINK: os.networkInterfaces() (the start lines list LAN addresses when a drop-in binds 0.0.0.0)
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+UMask=0077
 
 [Install]
 WantedBy=multi-user.target

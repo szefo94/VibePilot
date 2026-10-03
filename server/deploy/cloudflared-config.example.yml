@@ -1,0 +1,15 @@
+# Cloudflare named tunnel for the VibePilot server: https://mp.<your-domain>/ (and wss://) -> the Pi's 127.0.0.1:8787.
+# Guide: docs/multiplayer/server-setup-raspberry-pi.md, step 7 (option A)
+#   sudo install -m 644 server/deploy/cloudflared-config.example.yml /etc/cloudflared/config.yml
+#   sudo nano /etc/cloudflared/config.yml          # fill in the placeholders - on the Pi only, never in the repo
+#   sudo chmod 600 /etc/cloudflared/<TUNNEL-ID>.json # the tunnel credentials: root only
+#   sudo cloudflared service install
+# The server runs with --trust-proxy cloudflare: cloudflared reaches it from loopback and sets CF-Connecting-IP to the
+# player's address, which the per-IP connection cap counts.
+tunnel: <TUNNEL-ID>
+credentials-file: /etc/cloudflared/<TUNNEL-ID>.json
+ingress:
+  - hostname: mp.<your-domain>
+    # 127.0.0.1, not localhost: the server listens on IPv4 only, and localhost may resolve to ::1 first
+    service: http://127.0.0.1:8787
+  - service: http_status:404
