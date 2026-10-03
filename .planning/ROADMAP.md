@@ -119,7 +119,7 @@ Plans:
 
 **Plans**: TBD
 **UI hint**: yes
-**Branch**: The profile store, rank, cosmetics and nemesis are shared code on `master`. The server match state machine and medals follow the branch rule agreed in Phase 2.
+**Branch**: `master` only (single trunk since 2026-10-03).
 
 ### Phase 4: Capture the Flag, Co-op Waves and Rotation
 
