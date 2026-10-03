@@ -21,7 +21,8 @@
 // is a living human of the other team, the bot is alive, the weapon is known, the claimed point lies near where the
 // bot was in the last BOT_HIT_HISTORY_MS and the shooter is within the weapon's reach. Damage is clamped per message
 // (BOT_HIT_CAPS) and per shooter per second (BOT_HIT_BUDGET_PER_S); a lethal hit downs the bot with the shooter as
-// killer. A ram (the player flew into the bot) downs it with no credit.
+// killer. A ram (the player flew into an enemy bot) downs it with no credit, and the human with it (server.mjs scores
+// that death as any other).
 //
 // Bots are { id: 'b<n>', name, team, tierName, ace, alive }; ace = createAce(...) with a bare Object3D body, its tier
 // stored on it (ace.tier = RIVAL_SKILL[tierName]) and read through adapter.tier(ace) — never from browser settings.
@@ -458,12 +459,13 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
         const bot = typeof msg.bot === 'string' ? bots.get(msg.bot) : null;
         if (!bot || !bot.alive) return null;                                            // 2. the bot exists and is alive
         const recent = recentPoses(bot, now), me = [h.position.x, h.position.y, h.position.z];
-        if (msg.ram === true) {                                                         // flew into it: both go down
+        if (h.team === bot.team) return null;                                           // 3. no friendly fire (rams included: WR-02)
+        if (msg.ram === true) {                                                         // flew into it: both go down (server.mjs downs the human)
             if (nearest(recent, me) > RAM_RANGE) return null;
+            h.alive = false; // no second ram before it respawns
             downBot(bot.id, null, { crash: true, now });
             return { down: true, bot: bot.id, by: null, ram: true };
         }
-        if (h.team === bot.team) return null;                                           // 3. no friendly fire
         const w = msg.w;
         if (!UNIT_WEAPONS.includes(w)) return null;                                     // 4. a known weapon
         let dmg = Number(msg.dmg);

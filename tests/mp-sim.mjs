@@ -339,10 +339,16 @@ function steppingRoom(seed) {
     // Ram: only from close by; the bot goes down, nobody is credited
     sim.updateHuman(1, { p: near(rammed, 300), q: [0, 0, 0, 1], s: 0.6 });
     r.ramFar = hit(1, { bot: rammed.id, ram: true }) === null && rammed.alive;
+    const mate = sim.bots.get(director.slots[0][4]); // WR-02: a ram on its own team's bot does nothing
+    mate.ace.group.position.set(...near(rammed, 40)); mate.history.length = 0;
     sim.updateHuman(1, { p: near(rammed, 25), q: [0, 0, 0, 1], s: 0.6 });
+    r.ramFriendly = hit(1, { bot: mate.id, ram: true }) === null && mate.alive && sim.humans.get(1).alive;
     const ram = hit(1, { bot: rammed.id, ram: true });
     const ramEv = events.find(e => e.bot === rammed.id);
-    r.ram = ram?.down === true && ram.by === null && !rammed.alive && ramEv?.by === null;
+    r.ram = ram?.down === true && ram.by === null && !rammed.alive && ramEv?.by === null && !sim.humans.get(1).alive; // the rammer is down too
+    tank.ace.group.position.set(...near(rammed, 10)); tank.history.length = 0;
+    r.oneRamPerLife = hit(1, { bot: tank.id, ram: true }) === null && tank.alive;
+    sim.updateHuman(1, { alive: true }); // respawned
     // A lethal hit reports the kill with the shooter as killer
     sim.updateHuman(1, { p: near(victim, -150), q: [0, 0, 0, 1], s: 0.6 });
     victim.ace.hp = 3;

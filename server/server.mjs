@@ -300,6 +300,37 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         if (killer) log(paint('33', `☠ ${killer.name}#${killer.id} ➜ ${ev.name} (bot)`) + paint('2', ` · ${room.key}`)); // players' kills only
     }
 
+    /**
+     * Player `c` went down (its DOWN, or a ram the server applied): dead until LIMITS.respawnMs, and the death scored —
+     * to a player's relayed hit, the server's last bot hit, or (no server bots) the client's hints `m` { by, byTeam, bot }.
+     */
+    function downPlayer(c, m) {
+        const room = c.room, mode = MODES[room.mode];
+        if (!c.alive) return;
+        let killer = mode.pvp && m.by !== c.id ? room.players.get(m.by) : null;
+        if (killer && mode.teams && killer.team === c.team) killer = null; // no friendly fire, so no teamkill credit
+        // Server bots: the server's own record of the last bot hit (<= LAST_HIT_MS) decides, and the client's bot /
+        // byTeam hint is ignored - unless a player's hit the server relayed (HIT) came later: then it's that player's kill
+        const now = performance.now();
+        let shot = mode.serverBots ? room.sim?.combat.lastHitBy(c.id, now) ?? null : null;
+        room.sim?.combat.clearHit(c.id); // used up: one hit credits one death (CR-03)
+        if (shot && killer && c.lastPvpHit?.by === killer.id && c.lastPvpHit.at > shot.at) shot = null;
+        if (shot) killer = null;
+        const byTeam = shot ? (shot.team !== c.team ? shot.team : null)
+            : mode.teams ? (killer ? killer.team : (m.byTeam === 0 || m.byTeam === 1) && m.byTeam !== c.team ? m.byTeam : null) : null;
+        c.alive = false; c.hp = 0; c.respawnAt = Date.now() + LIMITS.respawnMs;
+        room.sim?.updateHuman(c.id, { alive: false });
+        const bot = shot ? shot.name : !killer && (byTeam !== null || (!mode.teams && m.bot)) ? String(m.bot ?? '').slice(0, 24) : null;
+        if (shot && byTeam !== null) room.sim.creditKill(shot.bot, PVP_KILL_XP); // the bot levels up from its kill (D-11)
+        broadcast(room, MSG.DOWN, { id: c.id, by: killer ? killer.id : null, byTeam, bot });
+        if (!room.match) { // between matches nothing scores
+            if (byTeam !== null) room.score[byTeam]++;
+            tally(room, `p${c.id}`, c.team, killer ? `p${killer.id}` : bot ? `b:${bot}` : null, byTeam);
+            checkMatch(room);
+        }
+        log(paint('31', `☠ ${killer ? `${killer.name}#${killer.id} ➜ ` : bot ? `${bot} (bot) ➜ ` : ''}${c.name}#${c.id} down`) + paint('2', ` · ${room.key}`));
+    }
+
     function handle(c, m) {
         const room = c.room;
         if (!room) { if (m.t === MSG.HELLO) join(c, m); return; }
@@ -313,32 +344,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
                 else offerUpload(room, Date.now(), c);
                 break;
             case MSG.STATE: acceptState(c, m); break;
-            case MSG.DOWN: {
-                if (!c.alive) break;
-                let killer = mode.pvp && m.by !== c.id ? room.players.get(m.by) : null;
-                if (killer && mode.teams && killer.team === c.team) killer = null; // no friendly fire, so no teamkill credit
-                // Server bots: the server's own record of the last bot hit (<= LAST_HIT_MS) decides, and the client's bot /
-                // byTeam hint is ignored - unless a player's hit the server relayed (HIT) came later: then it's that player's kill
-                const now = performance.now();
-                let shot = mode.serverBots ? room.sim?.combat.lastHitBy(c.id, now) ?? null : null;
-                room.sim?.combat.clearHit(c.id); // used up: one hit credits one death (CR-03)
-                if (shot && killer && c.lastPvpHit?.by === killer.id && c.lastPvpHit.at > shot.at) shot = null;
-                if (shot) killer = null;
-                const byTeam = shot ? (shot.team !== c.team ? shot.team : null)
-                    : mode.teams ? (killer ? killer.team : (m.byTeam === 0 || m.byTeam === 1) && m.byTeam !== c.team ? m.byTeam : null) : null;
-                c.alive = false; c.hp = 0; c.respawnAt = Date.now() + LIMITS.respawnMs;
-                room.sim?.updateHuman(c.id, { alive: false });
-                const bot = shot ? shot.name : !killer && (byTeam !== null || (!mode.teams && m.bot)) ? String(m.bot ?? '').slice(0, 24) : null;
-                if (shot && byTeam !== null) room.sim.creditKill(shot.bot, PVP_KILL_XP); // the bot levels up from its kill (D-11)
-                broadcast(room, MSG.DOWN, { id: c.id, by: killer ? killer.id : null, byTeam, bot });
-                if (!room.match) { // between matches nothing scores
-                    if (byTeam !== null) room.score[byTeam]++;
-                    tally(room, `p${c.id}`, c.team, killer ? `p${killer.id}` : bot ? `b:${bot}` : null, byTeam);
-                    checkMatch(room);
-                }
-                log(paint('31', `☠ ${killer ? `${killer.name}#${killer.id} ➜ ` : bot ? `${bot} (bot) ➜ ` : ''}${c.name}#${c.id} down`) + paint('2', ` · ${room.key}`));
-                break;
-            }
+            case MSG.DOWN: downPlayer(c, m); break;
             case MSG.FIRE: {
                 // Shots to draw on the others' screens: known weapon, from near the shooter's accepted position
                 if (!c.alive || !FIRE_WEAPONS.includes(m.w) || !isVec(m.p, 3) || Math.hypot(m.p[0] - c.p[0], m.p[1] - c.p[1], m.p[2] - c.p[2]) > 60) return;
@@ -455,7 +461,11 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
                 }
                 break;
             case MSG.BOT_HIT: {
-                if (mode.serverBots) { room.sim?.playerHit(c.id, m, performance.now()); break; } // checked by the sim (caps, budget, team, recent poses, reach)
+                if (mode.serverBots) { // checked by the sim (caps, budget, team, recent poses, reach)
+                    const r = room.sim?.playerHit(c.id, m, performance.now());
+                    if (r?.ram) downPlayer(c, {}); // a ram downs the rammer too, on the server (WR-02): one ram per life
+                    break;
+                }
                 const host = mode.enemies && room.players.get(room.hostId);
                 if (host && host !== c && c.alive && typeof m.bot === 'string' && UNIT_WEAPONS.includes(m.w)) send(host, MSG.BOT_HIT, { from: c.id, bot: m.bot.slice(0, 16), dmg: Math.min(200, Math.max(0, +m.dmg || 0)), w: m.w, ram: !!m.ram });
                 break;

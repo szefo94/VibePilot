@@ -469,12 +469,16 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
     check('botMsgIgnoredInTdm', got(blue, MSG.BOT).length === bots0 && got(blue, MSG.BOT_DOWN).length === downs0 && got(red, MSG.BOT_HIT).length === 0
         && JSON.stringify(got(blue, MSG.SCORE).at(-1)?.score) === '[1,0]' && room().sim.bots.get(blueBot2.id).alive && !room().sim.bots.has('x1'));
 
-    // Flying into a bot downs it: a death, no kill
+    // Flying into an enemy bot downs it (a death, no kill) and the rammer with it; into a teammate's, nothing (WR-02)
+    park(blueBot2.id, near(blue, 25));
+    blue.ws.send(encode(MSG.BOT_HIT, { bot: blueBot2.id, dmg: 0, w: 'missile', ram: true }));
     park(redBot.id, near(blue, 25));
     blue.ws.send(encode(MSG.BOT_HIT, { bot: redBot.id, dmg: 0, w: 'missile', ram: true }));
-    await until(() => got(red, MSG.BOT_DOWN).some(d => d.bot === redBot.id));
-    const rammed = got(red, MSG.BOT_DOWN).find(d => d.bot === redBot.id);
-    check('botRamDowns', rammed?.by === null && rammed.byTeam === null && rammed.crash === true && JSON.stringify(got(red, MSG.SCORE).at(-1)?.score) === '[1,0]', rammed);
+    await until(() => got(red, MSG.BOT_DOWN).some(d => d.bot === redBot.id) && got(red, MSG.DOWN).some(d => d.id === blue.first.id));
+    const rammed = got(red, MSG.BOT_DOWN).find(d => d.bot === redBot.id), rammer = got(red, MSG.DOWN).find(d => d.id === blue.first.id);
+    check('botRamDowns', rammed?.by === null && rammed.byTeam === null && rammed.crash === true && JSON.stringify(got(red, MSG.SCORE).at(-1)?.score) === '[1,0]'
+        && rammer?.by === null && rammer.byTeam === null && !room().players.get(blue.first.id).alive && room().sim.bots.get(blueBot2.id).alive
+        && !got(red, MSG.BOT_DOWN).some(d => d.bot === blueBot2.id), { rammed, rammer });
 
     // A downed bot is back LIMITS.respawnMs later, same name, level kept
     await until(() => snapBots(red).some(e => e[0] === blueBot.id), LIMITS.respawnMs + 1500);
