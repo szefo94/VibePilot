@@ -410,6 +410,8 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
     /** Put a server bot at p (as if it had flown there): the tests' shooter is at its spawn. */
     const park = (id, p) => { const bot = room().sim.bots.get(id); bot.ace.group.position.set(p[0], p[1], p[2]); bot.history.length = 0; return bot; };
     const near = (c, dx) => [c.first.spawn.p[0] + dx, c.first.spawn.p[1], c.first.spawn.p[2]];
+    /** FIRE a missile from `c`'s spawn: a missile hit on a bot needs a missile its shooter fired (WR-03). */
+    const fireMissile = c => c.ws.send(encode(MSG.FIRE, { w: 'missile', p: c.first.spawn.p, d: [0, 0, 1] }));
 
     const red = await client(hello('Red'), url), blue = await client(hello('Blue'), url);
     await wait(200);
@@ -452,6 +454,7 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
     check('botHitFriendlyDropped', friend.alive && friend.ace.hp === hp0 && !got(blue, MSG.BOT_DOWN).some(d => d.bot === redBot.id), { hp: friend.ace.hp, hp0 });
 
     park(blueBot.id, near(red, -70));
+    fireMissile(red);
     red.ws.send(encode(MSG.BOT_HIT, { bot: blueBot.id, dmg: 1000, w: 'missile', p: near(red, -70) }));
     await until(() => got(blue, MSG.BOT_DOWN).some(d => d.bot === blueBot.id));
     await wait(80);
@@ -489,6 +492,7 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
     room().sim.creditKill(blueBot2.id, 5000);
     const lvlUp = room().sim.bots.get(blueBot2.id).ace.level;
     park(blueBot2.id, near(red, -70));
+    fireMissile(red);
     red.ws.send(encode(MSG.BOT_HIT, { bot: blueBot2.id, dmg: 1000, w: 'missile', p: near(red, -70) })); // Red reaches the limit (2)
     await until(() => got(red, MSG.MATCH).some(m => m.phase === 'start'), 3000);
     await wait(120);
@@ -499,6 +503,7 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
     // The fresh match scores again
     const target = [...room().sim.bots.values()].find(x => x.team === 1 && x.alive);
     park(target.id, near(red, -70));
+    fireMissile(red);
     red.ws.send(encode(MSG.BOT_HIT, { bot: target.id, dmg: 1000, w: 'missile', p: near(red, -70) }));
     await until(() => JSON.stringify(room().score) === '[1,0]');
 

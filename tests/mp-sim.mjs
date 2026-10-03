@@ -7,7 +7,7 @@ import { CALLSIGN_FIRST, CALLSIGN_SECOND } from '../src/net/callsigns.js';
 import { FLAG, flagTopY } from '../src/net/teamFlag.js';
 import { TERRAIN_SAMPLING, heightAt } from '../src/sim/heightField.js';
 import { mulberry32 } from '../src/sim/rng.js';
-import { BOT_HIT_BUDGET_PER_S, BOT_HIT_CAPS, BOT_HIT_TOLERANCE, BOT_XP, FX_PER_SNAP, MAX_CATCHUP, MAX_CHASERS, STEP_MS, createRoomSim } from '../server/sim/roomSim.mjs';
+import { BOT_HIT_BUDGET_PER_S, BOT_HIT_CAPS, BOT_HIT_TOLERANCE, BOT_XP, FX_PER_SNAP, MAX_CATCHUP, MAX_CHASERS, MISSILE_CLAIM_MS, STEP_MS, createRoomSim } from '../server/sim/roomSim.mjs';
 import { BOT_SLOTS, SPAWN_CLEARANCE, createBotDirector } from '../server/sim/botDirector.mjs';
 import { BOT_HIT_WINDOW_MS, GHOSTS_PER_PLAYER, LAST_HIT_MS, PLAYER_HIT_R, createCombat } from '../server/sim/combat.mjs';
 import { createUnitTable } from '../server/world.mjs';
@@ -326,9 +326,14 @@ function steppingRoom(seed) {
     r.farPoint = hit(1, { bot: victim.id, dmg: 4, w: 'bullet', p: off }) === null;
     r.badPoint = hit(1, { bot: victim.id, dmg: 4, w: 'bullet', p: [0, 'x', 0] }) === null;
     r.outOfReach = hit(3, { bot: victim.id, dmg: 4, w: 'bullet', p: at(victim) }) === null;
+    // WR-03: no hit point, no hit; a missile hit needs a missile the shooter fired within MISSILE_CLAIM_MS
+    r.noPoint = hit(1, { bot: victim.id, dmg: 4, w: 'bullet' }) === null;
+    r.missileUnfired = hit(1, { bot: victim.id, dmg: 50, w: 'missile', p: at(victim) }) === null;
+    sim.updateHuman(1, { missileAt: now - MISSILE_CLAIM_MS - 1 });
+    r.missileTooOld = hit(1, { bot: victim.id, dmg: 50, w: 'missile', p: at(victim) }) === null;
     // Budget: a bot that can take it all; hits within one second stop at BOT_HIT_BUDGET_PER_S, the next second is fresh
     tank.ace.hp = 1e7;
-    sim.updateHuman(1, { p: near(tank, -300), q: [0, 0, 0, 1], s: 0.6 });
+    sim.updateHuman(1, { p: near(tank, -300), q: [0, 0, 0, 1], s: 0.6, missileAt: now });
     let spent = 0, refused = false;
     for (let i = 0; i < 10 && !refused; i++) {
         const res = hit(1, { bot: tank.id, dmg: BOT_HIT_CAPS.missile, w: 'missile', p: at(tank) });

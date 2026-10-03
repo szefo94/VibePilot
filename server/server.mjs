@@ -353,6 +353,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
                 if (Number.isInteger(m.tg) && room.players.has(m.tg)) shot.tg = m.tg;
                 broadcast(room, MSG.FIRE, shot, c);
                 if (m.w === 'flare' && room.sim) flare(c, performance.now());
+                if (m.w === 'missile' && room.sim) room.sim.updateHuman(c.id, { missileAt: performance.now() }); // its BOT_HIT missile claims need one (WR-03)
                 if (m.w === 'missile' && room.sim && typeof m.tb === 'string') { // locked on a server bot: it can see them coming (D-14)
                     for (const p of [m.p, m.p2].filter(v => isVec(v, 3) && Math.hypot(v[0] - c.p[0], v[1] - c.p[1], v[2] - c.p[2]) <= 60)) {
                         room.sim.playerMissile(c.id, p, isVec(m.d, 3) ? m.d : [0, 0, 1], m.tb.slice(0, 16), performance.now());

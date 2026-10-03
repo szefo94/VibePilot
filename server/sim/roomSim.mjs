@@ -18,8 +18,9 @@
 // no World Manifest yet, it does not step at all and does not catch up later.
 //
 // Player hits on bots (BOT-02): playerHit(shooterId, BOT_HIT, now) applies a client's claimed hit only when the shooter
-// is a living human of the other team, the bot is alive, the weapon is known, the claimed point lies near where the
-// bot was in the last BOT_HIT_HISTORY_MS and the shooter is within the weapon's reach. Damage is clamped per message
+// is a living human of the other team, the bot is alive, the weapon is known, the claimed point (required) lies near
+// where the bot was in the last BOT_HIT_HISTORY_MS, the shooter is within the weapon's reach and, for a missile, fired
+// one (FIRE missile → missileAt) within MISSILE_CLAIM_MS. Damage is clamped per message
 // (BOT_HIT_CAPS) and per shooter per second (BOT_HIT_BUDGET_PER_S); a lethal hit downs the bot with the shooter as
 // killer. A ram (the player flew into an enemy bot) downs it with no credit, and the human with it (server.mjs scores
 // that death as any other).
@@ -116,6 +117,8 @@ export const BOT_HIT_REACH = Object.freeze({
 });
 /** A ram counts when the player was this close to the bot. */
 export const RAM_RANGE = 40;
+/** A missile hit on a bot counts only this long after the shooter's last FIRE missile: a missile's life, plus 1 s of lag. */
+export const MISSILE_CLAIM_MS = Math.round(missileLife / 60 * 1000) + 1000;
 
 const DIFFICULTY = DIFFICULTY_PRESETS.normal;        // D-10: one fixed difficulty; the tier scales the bot itself
 const FIRING_FRAMES = 15;                            // SNAP firing bit: fired within the last 250 ms
@@ -359,7 +362,7 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
             let h = humans.get(e.id);
             if (!h) {
                 h = { id: e.id, team: e.team, name: e.name ?? '', alive: true, posed: false, position: new Vector3(), quaternion: new Quaternion(), speed: 0,
-                    budget: { start: -Infinity, used: 0 }, history: [], graceUntil: -Infinity, flareUntil: -Infinity };
+                    budget: { start: -Infinity, used: 0 }, history: [], graceUntil: -Infinity, flareUntil: -Infinity, missileAt: -Infinity };
                 h.target = { id: e.id, local: false, unit: null, position: h.position, quaternion: h.quaternion, flares: false,
                     get speed() { return h.speed; }, get alive() { return h.alive && h.posed; } };
             }
@@ -372,7 +375,7 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
     }
 
     /**
-     * A human's accepted pose: { p: [x, y, z], q: [x, y, z, w], s, alive?, t?, spawn?, graceUntil?, flareUntil? } (t: server
+     * A human's accepted pose: { p: [x, y, z], q: [x, y, z, w], s, alive?, t?, spawn?, graceUntil?, flareUntil?, missileAt? } (t: server
      * ms of the report, default the sim clock; spawn: a fresh start, so the pose ring restarts). Each new position goes
      * into the human's pose ring (POSE_RING, oldest first) with its velocity, for the target-favouring hit window.
      * Non-finite points are ignored, q is normalised (ignored unless its length is 0.5-2) and s is clamped to 0-PLANE_MAX.
@@ -388,6 +391,7 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
         if (pose.alive !== undefined) h.alive = !!pose.alive;
         if (Number.isFinite(pose.graceUntil)) h.graceUntil = pose.graceUntil;
         if (Number.isFinite(pose.flareUntil)) h.flareUntil = pose.flareUntil;
+        if (Number.isFinite(pose.missileAt)) h.missileAt = pose.missileAt;
         if (pose.spawn) h.history.length = 0;
         if (p) {
             const t = Number.isFinite(pose.t) ? pose.t : clock, ring = h.history, last = ring[ring.length - 1], p = h.position;
@@ -450,7 +454,7 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
     const nearest = (list, p) => list.reduce((m, q) => Math.min(m, dist(q, p)), Infinity);
 
     /**
-     * A human's claimed hit on a bot — BOT_HIT { bot, dmg, w, p?, ram? } — checked and applied (RESEARCH Pattern 8).
+     * A human's claimed hit on a bot — BOT_HIT { bot, dmg, w, p, ram? } (p: needed unless ram) — checked and applied (RESEARCH Pattern 8).
      * → null (rejected) · { applied: dmg } · { down: true, bot, by, dmg } · { down: true, bot, by: null, ram: true }.
      */
     function playerHit(shooterId, msg, now = clock) {
@@ -471,12 +475,11 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
         let dmg = Number(msg.dmg);
         if (!(dmg > 0) || !Number.isFinite(dmg)) return null;
         dmg = Math.min(dmg, BOT_HIT_CAPS[w]);                                           // 5. per-message cap
-        if (msg.p !== undefined) {                                                      // 6. hit point vs the bot's recent poses
-            const p = msg.p;
-            if (!Array.isArray(p) || p.length !== 3 || !p.every(Number.isFinite)) return null;
-            if (nearest(recent, p) > BOT_HIT_TOLERANCE[w] || dist(me, p) > BOT_HIT_REACH[w]) return null;
-        } else if (nearest(recent, me) > BOT_HIT_REACH[w]) return null;                 //    and the shooter within reach
-        const b = h.budget;                                                             // 5. per-shooter, per-second budget
+        const p = msg.p;                                                                // 6. hit point (required, WR-03) vs the bot's
+        if (!okVec(p, 3)) return null;                                                  //    recent poses, and the shooter within reach
+        if (nearest(recent, p) > BOT_HIT_TOLERANCE[w] || dist(me, p) > BOT_HIT_REACH[w]) return null;
+        if (w === 'missile' && !(now >= h.missileAt && now - h.missileAt <= MISSILE_CLAIM_MS)) return null; // 7. it fired a missile lately
+        const b = h.budget;                                                             // 8. per-shooter, per-second budget
         if (now - b.start >= 1000 || now < b.start) { b.start = now; b.used = 0; }
         const left = BOT_HIT_BUDGET_PER_S - b.used;
         if (left <= 0) return null;
