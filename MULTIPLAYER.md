@@ -72,7 +72,7 @@ git merge master           # bring single-player changes in (conflicts: only the
 | `RULES` + `setRules()` | `src/game/rules.js` | Turning interceptors and roaming fighters off, Ace Hunt on the host only, respawn on |
 | `onHook()` / `runHooks()` | `src/game/hooks.js` | `frame`, `playerDown`, `radarBlips`, `notification`, `worldReady`, `unitHit` (with the shooter), `playerFired`, `rivalDown`, `aceLevelUp`, `aceDropped`, `aceImpact` |
 | `playerDown()` / `respawnPlayer()` | `src/game/respawn.js` | Showing a wreck instead of game over; respawning where the server says |
-| Proxy air units (`au.proxy`: `damage`, `ram`) | `src/combat/hits.js`, `combat/collision.js` | Other players and the host's bots as targets: hits and rams are handed to their owner |
+| Proxy air units (`au.proxy`: `damage`, `ram`) | `src/combat/hits.js`, `combat/collision.js` | Other players and the host's bots as targets: hits and rams are handed to their owner (in tdm the server: `BOT_HIT ram` for a bot, `HIT ram` for a player) |
 | `beginHits(weapon, { remote, shooter })` | `src/combat/hits.js` | Applying synced damage quietly; damage by a bot (the bot is paid, not the player) |
 | `setRivalTargets(targets, onRemoteHit, traffic)`, `spawnAce({ … })`, `rewardAce()`, `rivalList()` | `src/entities/rival.js` | The host's Ace Hunt aces in pvp and coop: hunting other players, farming |
 | The shared sim: `createAce` / `stepAce` / `rewardAce` behind a `world` adapter, the ace missile, `heightAt`, `mulberry32`, the enemy-bullet aim and unit-damage rules | `src/sim/ace.js`, `aceMissile.js`, `heightField.js`, `rng.js`, `combatRules.js` | The server's TDM bots fly with exactly the single-player ace brain (no DOM, no scene: only `config.js` and Three's math classes, so plain Node runs it) |
@@ -121,7 +121,7 @@ git merge master           # bring single-player changes in (conflicts: only the
 | `ace` | Ace Hunt on the host only, in pvp and coop; tdm has the server's team bots instead |
 | `interceptors`, `roamingFighters` | Off (they spawn at random, so they can't be shared yet) |
 | `respawn` | On: a crash leaves a wreck with an orbit camera, and you respawn 3 s later near your start with full HP and spawn protection |
-| Collisions between players | Ramming counts as a crash for both |
+| Collisions between players | tdm: flying into an enemy player sends a ram claim (`HIT { target, ram: true }`); the server checks it and downs both, each credited with the other's kill (BOT-10). Elsewhere, and for a refused claim, it is the rammer's own crash. Planes pass through teammates |
 
 **Remote planes** (`src/mp/remotePlanes.js`):
 - Each other player is drawn as the player airframe in their slot colour, with a name tag that stays the same size on screen.
@@ -157,6 +157,15 @@ In `tdm` (`MODES.tdm.serverBots`) the server flies and fights the bots. In `pvp`
 **What the bots do.** Each team is filled to five: one ace (`hard`, ★★★), two average (`medium`, ★★) and two weak (`easy`, ★). The weakest bot leaves first when a player joins, and a bot comes back when a player leaves. Bots fly at normal difficulty, at most `MAX_CHASERS` = 2 chase one human, and a downed bot respawns 3 s later near its team's start with its level kept. Bots fire real server bullets with the single-player aim, launch missiles that home on the server, drop bombs and napalm on enemy-base ground units, pop flares and break away from players' missiles.
 
 **Fairness (bot fire on players).** A bot's bullet hits a player only when its swept path is within `PLAYER_HIT_R` = 5.3 of where that player reported being at that step **and** `BOT_HIT_WINDOW_MS` = 100 ms earlier, so lag favours the target. Spawn grace and burning flares stop bullets. Bot missiles are decoyed by the player's flares on the server, within a flare budget. When a player goes down, the server's own last-hit record (≤ 10 s, for that life only) decides who scores, not the client. A player whose newest report is older than `POSE_EXTRAPOLATE_MS` can't be hit, so its own damage claims on bots are refused until it reports again.
+
+**Scoring (team deathmatch, BOT-10).** Every death in a match counts for someone; the server decides each one (`scoreDeath` in `server/server.mjs`):
+
+- An enemy kill (a player's or a bot's shot, a bot's missile): the killer's team +1, a kill for the killer and a death for the victim. Bot-vs-bot kills score too.
+- A collision between enemy planes (a player rams a bot, two bots collide mid-air, a player rams a player): both go down, each team +1, each pilot one kill (the other plane) and one death. The kill feed marks it with 💥 (`COLLISION_MARK`, `DOWN` / `BOT_DOWN` `col`). Players get their usual kill XP; a bot is paid its kill XP (`PVP_KILL_XP` for a player, `BOT_XP` × level for a bot) when it respawns, since it is down too.
+- A death with no enemy credit (a crash into terrain, the ground or the water, a mid-air with a teammate bot, enemy-base fire, a `DOWN` with no server record): the victim's other team +1 and a death for the victim, no kill. A teammate mid-air between two bots gives the other team +2.
+- Collision points go through the same score limit as any kill. The rammed plane's death is scored first, so a ram can end a match; once it has ended, the rammer's death does not score (nothing scores between matches).
+- A player's ram on another player is a claim the server checks: a teams mode, an enemy, both alive, neither in spawn grace, their accepted positions within `RAM_RANGE` (40). Limitation: when lag puts the two accepted positions further apart than that, the collision scores as two crashes (each team still +1 if both browsers detect it, but no kills). A refused claim is the rammer's own crash. A client's own `DOWN` can never claim a collision.
+- Planes pass through teammates (players have no proxy for a teammate, so only bots can collide with their own team).
 
 **What browsers do.** In `tdm` a browser only draws the bots: the roster comes from `WELCOME.bots` / `BOT_ROSTER`, and poses, bullets (`sh`), missiles (`m`) and drops (`fx`) come from SNAP, drawn at `serverNow() − 100` like other players. A player's hit on a bot goes to the server as `BOT_HIT` with the claimed hit point `p`. A missile locked on a bot carries `tb` so the bot can react. Every bot shows a grey **BOT** badge and its tier stars on its name tag, the Tab scoreboard and the roster.
 
@@ -287,10 +296,11 @@ Every suite runs on Node.js 24. The browser tests need a Chromium-based browser 
 | `BOT_ROSTER` | S→C `{ bots: [{ id, name, team, tier, lvl, mh }] }`: the room's server bots, sent whenever the roster changes |
 | `SNAP` | Adds, where `serverBots`: `bots: [[id, x, y, z, qx, qy, qz, qw, s, hp, f]]` (`f`: `BOT_FLAGS` firing 1, flares 2), `m: [[id, x, y, z, targetId]]` bot missiles, `sh: [[bot, t, x, y, z, vx, vy, vz]]` the real bot bullets since the last SNAP (`t` on the SNAP clock; drawn as tracers), `fx: [[weapon, x, y, z, vx, vy, vz]]` bot bomb and napalm drops (at most `FX_PER_SNAP` = 8 per tick; the rest wait for the next) |
 | `WELCOME` | Adds `world: 'ready'` or `'pending'`, `bots` (the `BOT_ROSTER` list) and `unitHp: { n: hp }` (damaged manifest units). `units` now holds only ids the manifest doesn't list (quest spawns `g5000+`) |
-| `BOT_HIT` | C→S `{ bot, dmg, w, p, ram? }`. Where `serverBots` the **server** checks it (`sim.playerHit`): shooter alive, other team (rams too), a fresh pose report (not for rams), weapon, per-message cap, per-second budget, `p` (required: the claimed hit point) against the bot's poses of the last 300 ms, weapon reach, and for a missile a `FIRE` missile from the shooter within `MISSILE_CLAIM_MS`. A ram downs the rammer too, on the server. It never reaches a host |
+| `BOT_HIT` | C→S `{ bot, dmg, w, p, ram? }`. Where `serverBots` the **server** checks it (`sim.playerHit`): shooter alive, other team (rams too), a fresh pose report (not for rams), weapon, per-message cap, per-second budget, `p` (required: the claimed hit point) against the bot's poses of the last 300 ms, weapon reach, and for a missile a `FIRE` missile from the shooter within `MISSILE_CLAIM_MS`. A ram downs the rammer too, on the server: a collision, each credited with the other's kill (BOT-10). It never reaches a host |
+| `HIT` | Adds, in teams modes, C→S `{ target, ram: true }`: I flew into that enemy player. The server checks it (enemy, both alive, neither in spawn grace, accepted positions within `RAM_RANGE`) and downs both, the rammed player first; each gets the other's kill (`DOWN` `col`). A refused claim gets no reply |
 | `BOT_FIRE` | S→C `{ dmg, w, bot, team }`: from the server's bots, sent to the victim only |
-| `BOT_DOWN` | `{ bot, name, team, by, byBot, byTeam, xp, gone, crash }`. Where `serverBots` only the server sends it; a client's `BOT` and `BOT_DOWN` are ignored there |
-| `DOWN` | Where `serverBots` the client's `bot` / `byTeam` hint is always ignored: the server's last-hit record (≤ 10 s, this life only, a bot still in the room) decides the killer, unless a PvP `HIT` the server relayed to that player is later than the bot's hit. No record: nobody scores |
+| `BOT_DOWN` | `{ bot, name, team, by, byBot, byTeam, xp, gone, crash, col }`. Where `serverBots` only the server sends it; a client's `BOT` and `BOT_DOWN` are ignored there. `col: true`: a collision; `by` / `byBot` is the other plane when it was an enemy (its kill) |
+| `DOWN` | Where `serverBots` the client's `bot` / `byTeam` hint is always ignored: the server's last-hit record (≤ 10 s, this life only, a bot still in the room) decides the killer, unless a PvP `HIT` the server relayed to that player is later than the bot's hit. No record: the other team +1 (BOT-10), no kill. S→C adds `col: true` for a collision the server checked (`by` / `bot`: the other plane); a client's `col` is never taken. A `DOWN` naming a player that is still flying (it was rammed) puts that page down |
 | `UNIT_HIT` | C→S `{ n, dmg, w }` (`dmg` capped at 500). For a unit in the manifest the server's unit table decides, with the shared rule (`canDamageUnit`: protector alive, bomb-only, already dead) in arrival order. The shooter must be alive and within the weapon's reach of the unit (`BOT_HIT_REACH` + its radius), and at most `BOT_HIT_BUDGET_PER_S` a second per shooter lands. A refused hit is not relayed; otherwise **everyone, the shooter too**, gets `{ from, n, dmg, w, hp }` and sets its copy to `hp`. A server bot's hit is relayed with `from: 'b:<bot name>'`. Units the manifest doesn't list keep the old log and relay (to the others, no `hp`) |
 | `FIRE` | Adds `tb`: the server bot a player's missile is locked on; the server keeps a harmless "ghost" of it so the bot can flare or break |
 
@@ -315,7 +325,7 @@ Every suite runs on Node.js 24. The browser tests need a Chromium-based browser 
 | `BOT_HIT_BUDGET_PER_S` (`roomSim`) | 3746 | What a peak-level player can land in one second × 1.5, per shooter |
 | `BOT_HIT_TOLERANCE` (`roomSim`) | bullet 34, missile 59, bomb 84, napalm 89 | Bot hit shape (19) + splash radius + 15 |
 | `BOT_HIT_REACH` (`roomSim`) | bullet 536, missile 1562, bomb 694, napalm 1126 | (weapon speed + the shooter's dive speed) × weapon life + 50 |
-| `BOT_HIT_HISTORY_MS`, `RAM_RANGE` (`roomSim`) | 300 ms; 40 | Bot pose history for hit points; a ram must be this close |
+| `BOT_HIT_HISTORY_MS`, `RAM_RANGE` (`roomSim`) | 300 ms; 40 | Bot pose history for hit points; a ram must be this close — to the bot's recent poses (`BOT_HIT ram`), or between two players' accepted positions (`HIT ram`) |
 | `MISSILE_CLAIM_MS` (`roomSim`) | 6000 ms | A missile hit on a bot needs a `FIRE` missile from the shooter this recently (missile life + 1 s) |
 | `BOT_HIT_WINDOW_MS` (`combat`) | 100 ms | Bot bullets must hit at now **and** now − 100 ms. Measured: hit fraction 0.040 vs 0.094 with one sample (ratio 0.43), not tuned |
 | `PLAYER_HIT_R` (`combat`) | 5.3 | Single-player parity |
@@ -325,7 +335,7 @@ Every suite runs on Node.js 24. The browser tests need a Chromium-based browser 
 | `GHOSTS_PER_PLAYER` (`combat`) | 4 (40 per room, 2 per `FIRE`) | Ghosts of players' missiles locked on a bot; they never deal damage |
 | `MAX_BOMBS`, `FX_PER_SNAP` (`roomSim`) | 40 per room; 8 per SNAP | Falling server bombs; drops sent per tick |
 | `UNIT_HIT` cap (`server.mjs`) | 500 | Per message, as before; per second, `BOT_HIT_BUDGET_PER_S` per shooter on manifest units |
-| `BOT_XP` (`roomSim`) | 100 | A bot's kill value. A bot is paid `BOT_XP` × the victim's level for a bot kill, `PVP_KILL_XP` (150) for a player, and the unit's XP × `RIVAL.farmXp` for a base unit |
+| `BOT_XP` (`roomSim`) | 100 | A bot's kill value. A bot is paid `BOT_XP` × the victim's level for a bot kill, `PVP_KILL_XP` (150) for a player, and the unit's XP × `RIVAL.farmXp` for a base unit. A collision kill is paid the same, banked (`owedXp`) until the bot respawns; a fresh match clears it |
 | `emptyRoomTtlMs` (`startMpServer` option) | 30 000 ms | An empty room is kept this long, paused, for a rejoin; 0 deletes it at once |
 
 **Limits:**
@@ -372,6 +382,7 @@ Every suite runs on Node.js 24. The browser tests need a Chromium-based browser 
 
 ## 8. Log
 
+- **2026-10-03, collision scoring (BOT-10, protocol stays 12):** every TDM death scores. Enemy collisions (player-bot rams, bot-bot mid-airs, player-player rams) down both planes, each team +1, each pilot a kill and a death; bots are paid their kill XP at respawn. A death with no enemy credit (crash, teammate mid-air, a `DOWN` with no server record) gives the other team the point. Player-player rams are claims the server checks (`HIT ram`); a rammed player's browser goes down on the server's `DOWN`. The kill feed marks collisions with 💥. New optional fields only: `DOWN` / `BOT_DOWN` `col`, `HIT` `ram`.
 - **2026-10-03, server-run TDM bots (roadmap Phase 1, protocol v12):** Node.js 24 LTS. The ace brain moved to the shared `src/sim/` on master (golden `aceTrace`). Rooms get a World Manifest (`POST /world`, `WORLD_HASH` / `NEED` / `OK` / `BAD`). The server flies the TDM bots (`server/sim/`: 60 Hz fixed steps in the 20 Hz tick, 1 ace / 2 average / 2 weak a team, BOT badge and ★ stars, 3 s respawn, `MAX_CHASERS` = 2). Bots shoot, fire missiles and farm the bases on the server, with a 100 ms target-favouring hit window and server kill credit. The server owns base-unit HP (`UNIT_HIT` `hp` to everyone). Matches go on when the host leaves; an empty room is kept 30 s. pvp/coop aces stay with the host for now.
 - **Team deathmatch matches (protocol v11):** first to 25 wins. An end screen shows the winner and the best pilots, and a fresh match starts 15 s later. The server owns the score and the restart.
 - **Terminal dashboard and menus:**

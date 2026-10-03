@@ -22,10 +22,13 @@
  * the victim applies it with damagePlayer() — its flares still stop gun and missile hits, spawn protection still
  * applies — and at 0 HP reports DOWN with the attacker, which credits the kill. The server respawns the victim
  * at a random point near its start.
+ * Rams (tdm, BOT-10): flying into an enemy player's plane sends HIT { target, ram: true }; the server checks it and
+ * downs both, each credited with the other's kill (DOWN col, shown with COLLISION_MARK). A DOWN naming this player
+ * while it is still flying (it was rammed) puts it down here too: the server's word is final.
  */
 import { setRules } from '../game/rules.js';
 import { onHook } from '../game/hooks.js';
-import { respawnPlayer } from '../game/respawn.js';
+import { playerDown, respawnPlayer } from '../game/respawn.js';
 import { state } from '../state.js';
 import { aimingLaser, plane } from '../player/plane.js';
 import { FLAGS, MODES, MSG, PVP_DAMAGE, PVP_KILL_XP, TEAMS } from '../net/protocol.js';
@@ -39,7 +42,7 @@ import { askName } from './lobby.js';
 import { defaultCallsign, saveCallsign } from './callsigns.js';
 import { startCoop, updateCoop } from './coop.js';
 import { startWorldManifest } from './worldManifest.js';
-import { botKiller, botRoster, startBots, updateBots } from './bots.js';
+import { COLLISION_MARK, botKiller, botRoster, startBots, updateBots } from './bots.js';
 import { startFlag } from './flag.js';
 import { openRoomPicker } from './rooms.js';
 import { startPlot, updatePlot } from './plot.js';
@@ -97,7 +100,8 @@ if (net.enabled) {
     let lastHit = null; // { by, at } — who to credit if we go down soon after
     const nameOf = id => id === net.id ? net.name : net.peers.get(id)?.name ?? 'someone';
     if (pvp) {
-        enablePvpTargets((peerId, amount, weapon) => { if (PVP_DAMAGE[weapon]) netSend(MSG.HIT, { target: peerId, dmg: PVP_DAMAGE[weapon], w: weapon }); });
+        enablePvpTargets((peerId, amount, weapon) => { if (PVP_DAMAGE[weapon]) netSend(MSG.HIT, { target: peerId, dmg: PVP_DAMAGE[weapon], w: weapon }); },
+            MODES[net.mode].teams ? peerId => netSend(MSG.HIT, { target: peerId, ram: true }) : null); // a ram claim, checked by the server (BOT-10)
         onNet(MSG.HIT, m => {
             if (state._playerDown) return;
             if (state.flareTimer > 0 && (m.w === 'bullet' || m.w === 'missile')) return; // flares: like enemy fire
@@ -110,7 +114,15 @@ if (net.enabled) {
         lastHit = null;
         netSend(MSG.DOWN, { by, ...(by === null ? botKiller() ?? {} : {}) }); // a bot's kill scores for its team
     });
-    onNet(MSG.DOWN, ({ id, by, bot }) => {
+    onNet(MSG.DOWN, ({ id, by, bot, col }) => {
+        if (id === net.id && !state._playerDown) playerDown(); // the server downed this plane (a ram): not triggerGameOver, so ?invulnerable can't stay up
+        if (col) { // a collision (BOT-10): both went down, each credited with the other (by / bot: the other plane, when an enemy)
+            const partner = by !== null && by !== undefined ? nameOf(by) : bot || 'another plane';
+            if (by === net.id) { awardKill(PVP_KILL_XP); showNotification(`${COLLISION_MARK} ${nameOf(id)} went down in a collision with you  +${PVP_KILL_XP}`, true, { local: true }); }
+            else if (id === net.id) showNotification(`${COLLISION_MARK} Collided with ${partner} — respawning`, false, { local: true });
+            else showNotification(`${COLLISION_MARK} ${nameOf(id)} collided with ${partner}`, false, { local: true });
+            return;
+        }
         if (by === null && bot) { // a bot got them
             showNotification(id === net.id ? `Shot down by ${bot} — respawning` : `${bot} shot down ${nameOf(id)}`, false, { local: true });
             return;

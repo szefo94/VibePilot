@@ -6,7 +6,8 @@
  * Each plane carries a name tag with an HP bar, sized in the world like the plane and shown only within LABEL_RANGE
  * (faded out towards its end), and the aiming laser when its pilot has it on (STATE.f). In PvP a plane is also a proxy air unit in `airUnits`, so every
  * weapon, the lock-on reticle and missile homing treat it as a target (not a teammate's, in tdm); hits.js hands its hits to `onHit`
- * (which reports them to the server) instead of damaging it locally.
+ * (which reports them to the server) instead of damaging it locally, and flying into it calls `onRam` (in tdm a ram claim the
+ * server checks: both go down, each credited with the other's kill, BOT-10).
  */
 import { camera, scene } from '../core/scene.js';
 import { createExplosion } from '../effects/effects.js';
@@ -95,13 +96,14 @@ function drawName(ctx, label) {
 
 const views = new Map(); // peer id → { group, label, alive, name, slot, unit }
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion();
-let onHit = null, targetable = false;
+let onHit = null, onRam = null, targetable = false;
 
 /**
  * PvP: make remote planes targets. `hit(peerId, amount, weapon)` is called for every hit a weapon lands on one;
- * it reports the hit, and the damage is applied by that player and comes back in the next snapshots.
+ * it reports the hit, and the damage is applied by that player and comes back in the next snapshots. `ram(peerId)`
+ * (optional) is called when this player flies into one (combat/collision.js proxy.ram, before its own crash).
  */
-export function enablePvpTargets(hit) { onHit = hit; targetable = true; }
+export function enablePvpTargets(hit, ram = null) { onHit = hit; onRam = ram; targetable = true; }
 
 function viewFor(peer) {
     let v = views.get(peer.id);
@@ -116,7 +118,7 @@ function viewFor(peer) {
                 id: `peer-${peer.id}`, type: 'fighter', group: v.group, hp: 0, maxHp: 100, xpValue: 0,
                 collisionRadius: 5, wingHalfSpan: 5, wingR: 3, wingType: 'q', // the airframe spans 12 units
                 isHostile: true, baseId: null, label: null, userData: { baseId: null }, shootCooldown: 0,
-                proxy: { damage: (amount, weapon) => onHit?.(peer.id, amount, weapon) },
+                proxy: { damage: (amount, weapon) => onHit?.(peer.id, amount, weapon), ram: () => onRam?.(peer.id) },
             };
             airUnits.push(v.unit);
         }

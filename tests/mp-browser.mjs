@@ -3,6 +3,7 @@
 // in PvP, the co-op Freaky mode plot (quest, spawned units, boss, minions, shared reward) and the room picker. Run with `npm run test:mp-browser`; set BROWSER_PATH to a Chromium-based browser (see browser-probes.mjs).
 import { chromium } from 'playwright-core';
 import { startMpServer } from '../server/server.mjs';
+import { MSG } from '../src/net/protocol.js';
 
 const PORT = 8790;
 const mp = await startMpServer({ port: PORT, log: () => {} });
@@ -185,7 +186,9 @@ try {
     check('tdmBotKillScores', after.score[1] >= 1 && after.kd[`p${after.id}`]?.k === 1 && gained > 0 && room().stats[`b:${shotName}`]?.d >= 1, { score: after.score, kd: after.kd[`p${after.id}`], gained, shotId, shotName });
 
     // Ramming a bot is a collision (BOT-10): both go down on the server (WR-02), a kill and a death each; Bravo's feed
-    // marks it with COLLISION_MARK, and Bravo is back after the respawn
+    // marks it with COLLISION_MARK, and Bravo is back after the respawn. Bravo's page goes down on the server's DOWN alone:
+    // the test calls only the proxy's ram (no local crash), and the page is &invulnerable
+    await B.evaluate(async () => { const { onHook } = await import('./src/game/hooks.js'); window.__downs = 0; onHook('playerDown', () => { window.__downs++; }); });
     const deaths = () => room().stats[`p${b.id}`]?.d ?? 0, d0 = deaths();
     const botKills = id => room().stats[`b:${room().sim.bots.get(id)?.name}`]?.k ?? 0;
     let ram = null, rammed = false, ramName = null, botK0 = 0;
@@ -196,13 +199,29 @@ try {
         rammed = await untilHere(() => room().sim.bots.get(ram)?.alive === false, 3000);
     }
     const rammerDown = deaths() === d0 + 1, botKill = botKills(ram) === botK0 + 1;
+    const pageDown = await until(B, async () => (await import('./src/state.js')).state._playerDown === true || window.__downs > 0, undefined, 2500);
     const feedShown = await until(B, async name => {
         const { COLLISION_MARK } = await import('./src/mp/bots.js');
-        return [...document.querySelectorAll('.kill-notif')].some(el => el.textContent.includes(COLLISION_MARK) && el.textContent.includes(name));
+        const lines = [...document.querySelectorAll('.kill-notif')].map(el => el.textContent).filter(t => t.includes(COLLISION_MARK) && t.includes(name));
+        return lines.some(t => /You rammed/.test(t)) && lines.some(t => /Collided with/.test(t)); // BOT_DOWN (our kill) and DOWN (our death)
     }, ramName, 3000);
     const respawned = await untilHere(() => room().players.get(b.id)?.alive, 8000);
     await wait(1000); // Bravo's page has taken its SPAWN (its shots are checked against the new position)
-    check('tdmRamDownsBot', !!ram && rammed && kills() === 2 && rammerDown && botKill && feedShown && respawned, { ram, rammed, kills: kills(), rammerDown, botKill, feedShown, respawned }); // a kill and a death each
+    const backUp = await B.evaluate(async () => (await import('./src/state.js')).state._playerDown === false);
+    check('tdmRamDownsBot', !!ram && rammed && kills() === 2 && rammerDown && botKill && pageDown && feedShown && respawned && backUp,
+        { ram, rammed, kills: kills(), rammerDown, botKill, pageDown, feedShown, respawned, backUp }); // a kill and a death each
+
+    // BOT-10: Bravo flying into Alpha's plane sends the ram claim (HIT ram) to the server, which checks it (tests/mp-server.mjs
+    // covers acceptance; the two planes are far apart here, so this one is refused — this checks the browser's wiring)
+    {
+        const sock = room().players.get(b.id)?.ws, claims = [];
+        const listen = raw => { try { const m = JSON.parse(raw); if (m.t === MSG.HIT && m.ram === true) claims.push(m); } catch { /* not JSON */ } };
+        sock?.on('message', listen);
+        const proxied = await B.evaluate(async id => { const { airUnits } = await import('./src/entities/registry.js'); const u = airUnits.find(x => x.id === `peer-${id}`); u?.proxy.ram?.(); return !!u; }, a.id);
+        const sent = await untilHere(() => claims.length > 0, 3000);
+        sock?.off('message', listen);
+        check('tdmPvpRamClaimSent', proxied && sent && claims[0]?.target === a.id && room().players.get(a.id)?.alive, { proxied, claims });
+    }
 
     // D-14: Bravo's missiles locked on an enemy bot tell the server (FIRE tb); it keeps ghosts of them for that bot's brain
     const target = [...room().sim.bots.values()].find(x => x.team === 0 && x.alive)?.id;
