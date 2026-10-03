@@ -1,5 +1,6 @@
 // Multiplayer server tests (server/server.mjs + src/net/protocol.js). No browser needed.
 //   npm run test:mp
+import { request as httpRequest } from 'node:http';
 import { WebSocket } from 'ws';
 import { startMpServer } from '../server/server.mjs';
 import { clientIp } from '../server/geo.mjs';
@@ -230,6 +231,9 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
     const hello = name => ({ mode: 'tdm', room: 'm', name });
     const mr1 = await client(hello('R1'), url), mb1 = await client(hello('B1'), url), mr2 = await client(hello('R2'), url), mb2 = await client(hello('B2'), url);
     check('matchLimitInWelcome', mr1.first.scoreLimit === 2 && mr1.first.match === null && mb1.first.team === 1 && mb2.first.team === 1);
+    const shoot = (from, to) => from.ws.send(encode(MSG.HIT, { target: to.first.id, dmg: 4, w: 'bullet' })); // a DOWN credits only a relayed hit
+    shoot(mr1, mb1); shoot(mr1, mb2);
+    await wait(80);
     mb1.ws.send(encode(MSG.DOWN, { by: mr1.first.id }));
     mb2.ws.send(encode(MSG.DOWN, { by: mr1.first.id }));                     // Red reaches 2
     await wait(80);
@@ -244,6 +248,8 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
     const spawns = [mr1, mb1, mr2, mb2].map(c => got(c, MSG.SPAWN).length);
     check('matchRestarts', got(mr1, MSG.MATCH).at(-1)?.phase === 'start' && got(mr1, MSG.MATCH).at(-1).limit === 2 && JSON.stringify(got(mr1, MSG.SCORE).at(-1)?.score) === '[0,0]'
         && Object.keys(got(mr1, MSG.SCORE).at(-1).stats).length === 0 && spawns.every(n => n >= 1), { last: got(mr1, MSG.MATCH).at(-1), spawns });
+    shoot(mr2, mb1);
+    await wait(80);
     mb1.ws.send(encode(MSG.DOWN, { by: mr2.first.id }));                     // the fresh match scores again
     await wait(80);
     check('freshMatchScores', JSON.stringify(got(mr1, MSG.SCORE).at(-1)?.score) === '[1,0]', got(mr1, MSG.SCORE).at(-1));
@@ -765,6 +771,8 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
     check('ramGraceRefused', graceTarget && noDowns(), { downs: downs(R2), score: room().score });
 
     pl(R1).graceUntil = 0;
+    B1.ws.send(encode(MSG.HIT, { target: R2.first.id, dmg: 4, w: 'bullet' })); // relayed: R2's later DOWN { by: B1 } may credit B1
+    await wait(60);
     ram(R1, B1); // accepted: the rammed plane first, then the rammer
     await until(() => downs(R2).length >= 2);
     await wait(60);
@@ -1002,6 +1010,142 @@ await tlsSrv.close();
     check('originRejected', foreign.status === 403 && none.status === 403 && welcome?.t === MSG.WELCOME, { foreign: foreign.status, none: none.status, listed: welcome?.t });
     await closeAll([listed]);
     await originSrv.close();
+}
+
+// Public-server residuals (01-SECURITY IN-03, IN-02, DOWN credit), /health through the tunnel, the Pages redirect (D-09), maxRooms
+{
+    const lines = [];
+    const psrv = await startMpServer({ port: 0, log: line => lines.push(String(line)) });
+    const url = `ws://127.0.0.1:${psrv.port}`, http = `http://127.0.0.1:${psrv.port}`;
+
+    // IN-03: an untokened upload is answered at once and its socket closed, without reading the (large, slow) body
+    {
+        const TOTAL = 3_000_000, CHUNK = 16384;
+        const t0 = Date.now();
+        let sent = 0, sentAtClose = -1, pump = null;
+        const r = await new Promise(done => {
+            const req = httpRequest({ host: '127.0.0.1', port: psrv.port, method: 'POST', path: '/world?room=tdm%3Anowhere',
+                headers: { 'Content-Type': 'text/plain', 'Content-Length': TOTAL } });
+            req.on('error', () => {});
+            req.on('socket', s => s.on('close', () => { sentAtClose = sent; clearInterval(pump); }));
+            req.on('response', res => { res.resume(); done({ status: res.statusCode, ms: Date.now() - t0, connection: res.headers.connection }); });
+            pump = setInterval(() => { if (sent >= TOTAL || req.destroyed) return clearInterval(pump); req.write(Buffer.alloc(CHUNK)); sent += CHUNK; }, 20);
+        });
+        await until(() => sentAtClose >= 0, 3000);
+        clearInterval(pump);
+        check('worldUntokenedRefusedFast', r.status === 403 && r.ms < 1000 && r.connection === 'close' && sentAtClose >= 0 && sentAtClose < TOTAL,
+            { ...r, sentAtClose, TOTAL });
+    }
+
+    // IN-03: at most four uploads in flight; a fifth gets 503 + Retry-After and its token is offered again
+    {
+        const M0 = { v: WORLD.version, seed: 9, mode: 'tdm', fields: [field(0, 0, 8, 8, (i, j) => i + j).wire], units: [], pickups: { collectibles: [], markers: [] } };
+        const H0 = manifestHash(M0);
+        const up = [];
+        for (let i = 0; i < 5; i++) {
+            const c = await client({ mode: 'tdm', room: `up${i}`, name: `U${i}`, seed: 9 }, url);
+            c.ws.send(encode(MSG.WORLD_HASH, { h: H0 }));
+            up.push({ c, token: await nextToken(c, 0) });
+        }
+        const held = up.slice(0, 4).map(({ token }, i) => {
+            const req = httpRequest({ host: '127.0.0.1', port: psrv.port, method: 'POST', path: `/world?room=tdm%3Aup${i}&token=${token}`,
+                headers: { 'Content-Type': 'text/plain', 'Content-Length': 100000 } });
+            req.on('error', () => {});
+            req.write('{"v":1');
+            return req;
+        });
+        const inFlight = await until(() => [0, 1, 2, 3].every(i => psrv.debugRoom(`tdm:up${i}`).world.uploading));
+        const fifth = await fetch(`${http}/world?room=tdm%3Aup4&token=${up[4].token}`, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(M0) });
+        const reoffered = await until(() => got(up[4].c, MSG.WORLD_NEED).length >= 2);
+        const newToken = got(up[4].c, MSG.WORLD_NEED)[1]?.token;
+        for (const req of held) req.destroy();
+        await until(() => [0, 1, 2, 3].every(i => !psrv.debugRoom(`tdm:up${i}`).world.uploading));
+        const retry = await postWorld(http, 'tdm:up4', newToken, JSON.stringify(M0)); // the cap is free again
+        check('worldUploadsCapped', inFlight && fifth.status === 503 && fifth.headers.get('retry-after') === '2' && reoffered && newToken && newToken !== up[4].token && retry.status === 200,
+            { inFlight, status: fifth.status, retryAfter: fifth.headers.get('retry-after'), reoffered, retry: retry.status });
+        for (const { c } of up) c.ws.close();
+    }
+
+    // IN-02: only a connection's first WORLD_HASH counts — a flipped one is neither logged nor voted
+    {
+        const M1 = { v: WORLD.version, seed: 12, mode: 'skies', fields: [field(0, 0, 8, 8, (i, j) => i * j).wire], units: [], pickups: { collectibles: [], markers: [] } };
+        const H1 = manifestHash(M1);
+        const owner = await client({ mode: 'skies', room: 'flip', name: 'Owner', seed: 12 }, url);
+        owner.ws.send(encode(MSG.WORLD_HASH, { h: H1 }));
+        await postWorld(http, 'skies:flip', await nextToken(owner, 0), JSON.stringify(M1));
+        const flipper = await client({ mode: 'skies', room: 'flip', name: 'Flip', seed: 12 }, url);
+        flipper.ws.send(encode(MSG.WORLD_HASH, { h: 'deadbeef' }));
+        await until(() => got(flipper, MSG.WORLD_BAD).length > 0);
+        const mismatchLines = () => lines.filter(l => l.includes('terrain mismatch')).length;
+        const before = mismatchLines();
+        flipper.ws.send(encode(MSG.WORLD_HASH, { h: 'cafebabe' }));
+        flipper.ws.send(encode(MSG.WORLD_HASH, { h: 'abcdef01' }));
+        await wait(150);
+        const rec = psrv.debugRoom('skies:flip').players.get(flipper.first.id)?.worldHash;
+        check('worldHashFirstOnly', before === 1 && mismatchLines() === 1 && rec === 'deadbeef' && got(flipper, MSG.WORLD_BAD).length === 1,
+            { before, after: mismatchLines(), rec, bad: got(flipper, MSG.WORLD_BAD).length });
+        for (const c of [owner, flipper]) c.ws.close();
+    }
+
+    // Phase 1 Observation: a DOWN's `by` is a kill only when the server relayed that player's hit to the victim
+    {
+        const R = await client({ mode: 'tdm', room: 'credit', name: 'R' }, url), B1 = await client({ mode: 'tdm', room: 'credit', name: 'B1' }, url);
+        const B2 = await client({ mode: 'tdm', room: 'credit', name: 'B2' }, url);
+        const stats = () => psrv.debugRoom('tdm:credit').stats;
+        B1.ws.send(encode(MSG.DOWN, { by: R.first.id })); // no hit from R: a gift, not a kill
+        await until(() => got(R, MSG.DOWN).some(d => d.id === B1.first.id));
+        const gifted = got(R, MSG.DOWN).find(d => d.id === B1.first.id), kAfterGift = stats()[`p${R.first.id}`]?.k ?? 0;
+        R.ws.send(encode(MSG.HIT, { target: B2.first.id, dmg: 4, w: 'bullet' }));
+        await until(() => got(B2, MSG.HIT).length > 0);
+        B2.ws.send(encode(MSG.DOWN, { by: R.first.id }));
+        await until(() => got(R, MSG.DOWN).some(d => d.id === B2.first.id));
+        const earned = got(R, MSG.DOWN).find(d => d.id === B2.first.id);
+        check('downCreditNeedsHit', R.first.team === 0 && B1.first.team === 1 && B2.first.team === 1 && gifted?.by === null && kAfterGift === 0
+            && earned?.by === R.first.id && stats()[`p${R.first.id}`]?.k === 1, { gifted, kAfterGift, earned, stats: stats() });
+        for (const c of [R, B1, B2]) c.ws.close();
+    }
+
+    // /health: counts only through the tunnel (forwarded headers); the full form only to a direct local request
+    {
+        const hc = await client({ mode: 'skies', room: 'health', name: 'H' }, url);
+        const viaCf = await (await fetch(`${http}/health`, { headers: { 'cf-connecting-ip': '203.0.113.9' } })).json();
+        const viaXff = await (await fetch(`${http}/health`, { headers: { 'x-forwarded-for': '203.0.113.9' } })).json();
+        const trimmed = h => JSON.stringify(Object.keys(h).sort()) === '["players","rooms","uptimeS"]' && Object.values(h).every(Number.isFinite);
+        check('healthTrimmedForProxy', trimmed(viaCf) && trimmed(viaXff) && viaCf.rooms >= 1 && viaCf.players >= 1, { viaCf, viaXff });
+        const local = await (await fetch(`${http}/health`)).json();
+        check('healthFullLocal', Array.isArray(local.rooms) && local.rooms.some(r => r.room === 'health' && r.seed === 111) && Number.isFinite(local.worldMismatches), local);
+        hc.ws.close();
+    }
+    await psrv.close();
+
+    // D-09: with clientUrl the server serves no game; '/' sends the visitor to the Pages site with this server in the link
+    {
+        const PAGES = 'https://pages.example.test/VibePilot/';
+        const rsrv = await startMpServer({ port: 0, log: () => {}, trustProxy: 'cloudflare', clientUrl: PAGES });
+        const get = (path, host) => new Promise(done => {
+            const req = httpRequest({ host: '127.0.0.1', port: rsrv.port, path, headers: { Host: host } }, res => { res.resume(); done({ status: res.statusCode, location: res.headers.location }); });
+            req.on('error', e => done({ status: 0, error: e.message }));
+            req.end();
+        });
+        const MP = 'mp=wss%3A%2F%2Fmp.example.test%2F';
+        const root = await get('/', 'mp.example.test'), withRoom = await get('/?room=x', 'mp.example.test'), index = await get('/index.html', 'MP.Example.Test:8443');
+        const badHost = await get('/', 'evil.example/x?y=1'), game = await get('/src/main.js', 'mp.example.test'), roomsApi = await get('/rooms', 'mp.example.test');
+        check('clientUrlRedirect', root.status === 302 && root.location === `${PAGES}?${MP}` && withRoom.location === `${PAGES}?room=x&${MP}`
+            && index.status === 302 && index.location === `${PAGES}?mp=wss%3A%2F%2Fmp.example.test%3A8443%2F`
+            && badHost.status === 302 && badHost.location === `${PAGES}?mp=` && game.status === 404 && roomsApi.status === 200,
+        { root, withRoom, index, badHost, game: game.status, rooms: roomsApi.status });
+        await rsrv.close();
+    }
+
+    // maxRooms: a new room past the limit is refused like a full server
+    {
+        const msrv = await startMpServer({ port: 0, log: () => {}, maxRooms: 1 }), murl = `ws://127.0.0.1:${msrv.port}`;
+        const first = await client({ room: 'one' }, murl), second = await client({ room: 'two' }, murl), joinFirst = await client({ room: 'one', name: 'B' }, murl);
+        check('maxRoomsOption', first.first.t === MSG.WELCOME && second.first.t === MSG.REJECT && second.first.reason === 'server full' && joinFirst.first.t === MSG.WELCOME,
+            { first: first.first.t, second: second.first, joinFirst: joinFirst.first.t });
+        for (const c of [first, second, joinFirst]) c.ws.close();
+        await msrv.close();
+    }
 }
 console.log(failures ? `${failures} failure(s)` : 'all passed');
 process.exit(failures ? 1 : 0);
