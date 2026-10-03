@@ -5,34 +5,15 @@ import { GRACE_PERIOD, RIVAL, RIVAL_SKILL, missileLife, waterLevel } from '../sr
 import { LIMITS, cleanName } from '../src/net/protocol.js';
 import { CALLSIGN_FIRST, CALLSIGN_SECOND } from '../src/net/callsigns.js';
 import { FLAG, flagTopY } from '../src/net/teamFlag.js';
-import { TERRAIN_SAMPLING, heightAt } from '../src/sim/heightField.js';
 import { mulberry32 } from '../src/sim/rng.js';
 import { BOT_HIT_BUDGET_PER_S, BOT_HIT_CAPS, BOT_HIT_TOLERANCE, BOT_XP, FX_PER_SNAP, MAX_CATCHUP, MAX_CHASERS, MISSILE_CLAIM_MS, STEP_MS, createRoomSim } from '../server/sim/roomSim.mjs';
 import { BOT_SLOTS, SPAWN_CLEARANCE, createBotDirector } from '../server/sim/botDirector.mjs';
 import { BOT_HIT_WINDOW_MS, GHOSTS_PER_PLAYER, LAST_HIT_MS, PLAYER_HIT_R, POSE_EXTRAPOLATE_MS, createCombat } from '../server/sim/combat.mjs';
 import { createUnitTable } from '../server/world.mjs';
+import { hillyWorld } from './helpers/world.mjs';
 
 let failures = 0;
 const check = (name, ok, info = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info !== '' ? ' ' + JSON.stringify(info) : ''}`); if (!ok) failures++; };
-
-/** A RoomWorld stand-in: two hilly islets under the team spawns (peaks ≈ y 21), open sea around the flag. */
-function hillyWorld() {
-    const { cell } = TERRAIN_SAMPLING, nx = 84, nz = 84;
-    const islet = (x0, z0) => {
-        const h = new Float32Array(nx * nz);
-        for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-            const x = x0 + i * cell, z = z0 + j * cell;
-            h[j * nx + i] = Math.max(0, 35 + 35 * Math.sin(x / 140) * Math.cos(z / 160));
-        }
-        return { x0, z0, nx, nz, h };
-    };
-    const fields = [islet(-500, -1500), islet(-500, 504)];
-    return {
-        ready: true, fields, units: [],
-        heightAt: (x, z) => heightAt(fields, x, z),
-        pickups: { collectibles: [new Vector3(300, 20, -300), new Vector3(-300, 30, 300)], markers: [new Vector3(0, 60, 400)] },
-    };
-}
 
 /** A room with bots: its sim and director, teams filled for `humans` ([red, blue]). */
 function makeRoom(seed = 7, humans = [0, 0], humanNames = [], onEvent = undefined) {
