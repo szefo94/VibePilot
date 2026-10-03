@@ -1,5 +1,5 @@
 ---
-status: testing
+status: complete
 phase: 01-server-run-bots-in-tdm
 source: [01-VERIFICATION.md]
 started: 2026-10-03T00:00:00Z
@@ -8,11 +8,7 @@ updated: 2026-10-03T12:00:00Z
 
 ## Current Test
 
-number: 6
-name: Kill-feed BOT badge look (re-test after 01-10)
-expected: |
-  Every kill-feed line naming a bot shows callsign + grey BOT plate + gold stars; humans never badged; readable on orange and red lines.
-awaiting: user response
+[testing complete]
 
 ## Tests
 
@@ -41,21 +37,22 @@ result: pass
 
 ### 6. Kill-feed BOT badge look (re-test after 01-10)
 expected: npm run mp-server, open /?mp=tdm&room=look, shoot down a bot, ram another, watch bots fight: every kill-feed line naming a bot shows the callsign, a grey BOT plate and gold stars; human names have no badge; the badge is readable but not loud on orange and red-highlighted lines.
-result: [pending]
+result: pass
 
 ## Summary
 
 total: 6
-passed: 4
-issues: 1
-pending: 1
+passed: 5
+issues: 0
+resolved: 1
+pending: 0
 skipped: 0
 blocked: 0
 
 ## Gaps
 
 - truth: "Kill-feed lines that name a bot show the grey BOT badge and its tier stars, like name tags and the scoreboard"
-  status: fixed (01-10: ba9f33e, 41c3a1a) — awaiting look check in test 6
+  status: resolved (01-10: ba9f33e, 41c3a1a; owner confirmed look in test 6)
   reason: "User reported: yes they should award (kill feed should show the BOT badge)"
   severity: cosmetic
   test: 1

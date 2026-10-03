@@ -1,7 +1,7 @@
 ---
 phase: 01-server-run-bots-in-tdm
 verified: 2026-10-03T10:32:52Z
-status: human_needed
+status: passed
 score: 75/75 must-haves verified (5 roadmap success criteria + 63 plan truths from 01-01..01-09 + 6 plan truths from 01-10 + 1 requirement truth for BOT-10)
 covered_files:
   - .planning/phases/01-server-run-bots-in-tdm/01-01-PLAN.md
@@ -289,3 +289,8 @@ The status is `human_needed` rather than `passed` for one reason. Plan 01-10 def
 
 _Verified: 2026-10-03T10:32:52Z_
 _Verifier: Claude (gsd-verifier)_
+
+
+## Owner confirmation (2026-10-03)
+
+The one remaining human item (kill-feed BOT badge look) passed in 01-UAT test 6. Status set to passed.

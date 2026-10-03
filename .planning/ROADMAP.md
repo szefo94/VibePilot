@@ -12,7 +12,7 @@ This milestone takes VibePilot from a game that works to a game players come bac
 
 Decimal phases appear between their surrounding integers in numeric order.
 
-- [ ] **Phase 1: Server-Run Bots in TDM** - Shared `src/sim/` ace brain; the server flies and fights TDM bots that survive the host leaving
+- [x] **Phase 1: Server-Run Bots in TDM** - Shared `src/sim/` ace brain; the server flies and fights TDM bots that survive the host leaving (completed 2026-10-03)
 - [ ] **Phase 2: Live on the Pi** - Pages `?mp` client plays on the Raspberry Pi over `wss://`; rooms/players/bots capacity measured and capped
 - [ ] **Phase 3: Pilot Career and Match Loop** - One versioned save with rank, cosmetics and nemesis; TDM runs warmup → live → results → next with XP and medals
 - [ ] **Phase 4: Capture the Flag, Co-op Waves and Rotation** - CTF and co-op wave runs against server bots; a rotation room cycles TDM → CTF → co-op
@@ -34,7 +34,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   4. A parity test shows that server bots, stepped at 60 Hz fixed sub-steps, behave like the browser ace. No more than the set number of bots chase one human at a time. A room with no humans stops simulating until someone joins.
   5. The server holds the room's terrain from the World Manifest and reports any client whose terrain hash doesn't match. On the dev PC, the browser suites run on Node 24 without the playwright-core workaround.
 
-**Plans**: 10/10 plans executed (01-10 gap closure done)
+**Plans**: 10/10 plans complete (01-10 gap closure done)
 
 Plans:
 **Wave 1**
@@ -158,7 +158,7 @@ Phases run in numeric order: 1 → 2 → 3 → 4 → 5 → 6. Phases 5 and 6 tou
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Server-Run Bots in TDM | 10/10 | In Progress|  |
+| 1. Server-Run Bots in TDM | 10/10 | Complete    | 2026-10-03 |
 | 2. Live on the Pi | 0/TBD | Not started | - |
 | 3. Pilot Career and Match Loop | 0/TBD | Not started | - |
 | 4. Capture the Flag, Co-op Waves and Rotation | 0/TBD | Not started | - |
