@@ -90,8 +90,10 @@ export const isClientUrl = u => typeof u === 'string' && /^https?:\/\/[^\s?#]+\/
  * '/' redirects there with this server in the link (?mp=wss://<host>/) — D-09: one site, one save for everyone. */
 /** `bench`: measurement only (bench.mjs) — a function (each row), '-' (stdout) or an NDJSON file path; null (default): off,
  * every bench hook a no-op and GET /bench a 404. */
+/** `benchTeamSize`: test-only (Sweep B), honoured only with `bench` — a new room's first HELLO may carry bts (1..benchTeamSize),
+ * pilots per team for that room's bots; 0 (default) or no bench: every room is TEAM_SIZE a side and bts is ignored. */
 export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowedOrigins = [], serveGame = true, tls = null, log = console.log, geo = false, trustProxy = null, fancy = false, match = MATCH,
-    emptyRoomTtlMs = 30000, maxPerIp = 0, maxClients = 0, maxRooms = LIMITS.maxRooms, clientUrl = null, bench: benchSink = null } = {}) {
+    emptyRoomTtlMs = 30000, maxPerIp = 0, maxClients = 0, maxRooms = LIMITS.maxRooms, clientUrl = null, bench: benchSink = null, benchTeamSize = 0 } = {}) {
     if (trustProxy !== 'cloudflare' && trustProxy !== 'xff') trustProxy = null; // anything else trusts no header
     if (!isClientUrl(clientUrl)) clientUrl = null;
     if (clientUrl) serveGame = false;
@@ -109,7 +111,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
     } }) : null;
 
     /** Bots in a running room: the server's (up or between lives); tdm before its manifest: the places players leave; else what the host last reported (BOT). */
-    const botCount = room => (room.sim ? room.sim.bots.size : MODES[room.mode].teams ? Math.max(0, TEAM_SIZE * 2 - room.players.size) : room.bots ?? 0);
+    const botCount = room => (room.sim ? room.sim.bots.size : MODES[room.mode].teams ? Math.max(0, (room.teamSize ?? TEAM_SIZE) * 2 - room.players.size) : room.bots ?? 0);
     /** The room picker's list: the default room of every mode (running or not), then every other running room. */
     const roomList = () => {
         const row = (mode, name, room) => ({ mode, label: MODES[mode].label, room: name, players: room ? room.players.size : 0, bots: room ? botCount(room) : 0,
@@ -255,6 +257,8 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
                 sim: null, director: null, rosterKey: '[]', // server bots (serverBots modes, once the world is ready); rosterKey: the last BOT_ROSTER sent
                 emptySince: null }; // when its last player left (kept emptyRoomTtlMs for a rejoin)
             room.world = createRoomWorld({ key, log, expect: { seed, mode: m.mode } }); // the room's terrain and units, once a client uploads them
+            // Sweep B (test-only): a bench server lets the room's first HELLO size its teams; later HELLOs never change it
+            if (bench && benchTeamSize > 0 && Number.isInteger(m.bts) && m.bts >= 1 && m.bts <= benchTeamSize) room.teamSize = m.bts;
             rooms.set(key, room);
         }
         if (room.players.size >= LIMITS.maxPlayers) return reject(c, 'room full');
@@ -334,7 +338,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         if (!MODES[room.mode].serverBots || room.sim || !room.world.ready) return;
         const rng = mulberry32((room.seed ^ 0x5eed) >>> 0); // one seed, one match: every bot draw comes from the room's own stream
         room.sim = createRoomSim({ world: room.world, rng, onEvent: ev => simEvent(room, ev) });
-        room.director = createBotDirector(room.sim, rng);
+        room.director = createBotDirector(room.sim, rng, { teamSize: room.teamSize ?? TEAM_SIZE });
         syncBots(room);
     }
     /**
@@ -920,6 +924,9 @@ const USAGE = `Usage: npm run mp-server -- [options]      (or: node server/serve
   --bench <file|->    measurement only — never in production: write one NDJSON row a second (event loop, ticks, CPU,
                       memory, bytes, Pi temperature/throttle, per-room load) to <file> (appended; - = stdout, best with
                       --no-mem) and answer GET /bench?since=<ms> to direct requests (never through a tunnel) (env BENCH)
+  --bench-team-size <n> TEST ONLY, needs --bench: a new room's first HELLO may ask for up to <n> pilots a side
+                      (bts, 1..<n>; <n> from 1 to 64) — Sweep B's bot load; production rooms are always 5 v 5
+                      (env BENCH_TEAM_SIZE)
   In the terminal, D hides / shows the dashboard (rooms, traffic, tick load) above the memory line
   --help              show this help
 Command-line options win over environment variables.`;
@@ -932,7 +939,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
             tls: { type: 'boolean' }, public: { type: 'string' }, 'tls-cert': { type: 'string' }, 'tls-key': { type: 'string' },
             'no-geo': { type: 'boolean' }, 'trust-proxy': { type: 'string' }, 'no-mem': { type: 'boolean' },
             'max-per-ip': { type: 'string' }, 'max-clients': { type: 'string' }, 'max-rooms': { type: 'string' }, 'client-url': { type: 'string' },
-            bench: { type: 'string' },
+            bench: { type: 'string' }, 'bench-team-size': { type: 'string' },
             help: { type: 'boolean', short: 'h' },
         } }));
     } catch (e) { console.error(`${e.message}\n\n${USAGE}`); process.exit(1); }
@@ -953,6 +960,12 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const clientUrl = args['client-url'] ?? process.env.CLIENT_URL ?? null;
     if (clientUrl !== null && !isClientUrl(clientUrl)) { console.error(`Invalid --client-url "${clientUrl}" — use an http:// or https:// address ending in /, e.g. https://<user>.github.io/VibePilot/`); process.exit(1); }
     const bench = args.bench ?? (process.env.BENCH || null); // measurement only: never set in the production unit
+    const benchTeamRaw = args['bench-team-size'] ?? (process.env.BENCH_TEAM_SIZE || undefined);
+    if (benchTeamRaw !== undefined && !bench) { console.error('--bench-team-size is test-only and needs --bench <file|-> (never in production).'); process.exit(1); }
+    const benchTeamSize = benchTeamRaw === undefined ? 0 : Number(benchTeamRaw);
+    if (!Number.isInteger(benchTeamSize) || benchTeamSize < 0 || benchTeamSize > 64 || (benchTeamRaw !== undefined && benchTeamSize < 1)) {
+        console.error(`Invalid --bench-team-size "${benchTeamRaw}" — use a whole number from 1 to 64.`); process.exit(1);
+    }
     const host = args.host ?? process.env.HOST ?? '127.0.0.1';
     const allowedOrigins = (args.origins ?? process.env.ALLOWED_ORIGINS ?? '').split(',').map(s => s.trim()).filter(Boolean);
     const publicHosts = (args.public ?? '').split(',').map(s => s.trim()).filter(Boolean);
@@ -975,7 +988,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     let srv, mem = null;
     const log = (...parts) => (mem ? mem.log(...parts) : console.log(...parts)); // log lines go above the memory line
     try {
-        srv = await startMpServer({ port, host, allowedOrigins, tls, geo: !args['no-geo'], trustProxy, maxPerIp, maxClients, maxRooms, clientUrl, bench, log,
+        srv = await startMpServer({ port, host, allowedOrigins, tls, geo: !args['no-geo'], trustProxy, maxPerIp, maxClients, maxRooms, clientUrl, bench, benchTeamSize, log,
             fancy: !!process.stdout.isTTY && !args['no-mem'] });
     } catch (e) {
         console.error(e.code === 'EADDRINUSE' ? `Port ${port} is already in use — stop the other program or choose another port: --port ${port + 1}`
@@ -998,6 +1011,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         `  proxy:    ${trustProxy === 'cloudflare' ? 'trust CF-Connecting-IP from loopback (Cloudflare Tunnel)' : trustProxy === 'xff' ? 'trust X-Forwarded-For from loopback' : 'none (players\' own addresses)'}`,
         `  caps:     ${maxPerIp || 'no limit'} per IP · ${maxClients || 'no limit'} connections · ${maxRooms} rooms`,
         ...(bench ? [`  bench:    rows to ${bench === '-' ? 'stdout' : bench} · GET /bench?since=<ms> (direct requests only) — MEASUREMENT ONLY, never in production`] : []),
+        ...(benchTeamSize ? [`  bench:    a new room's first HELLO may ask for up to ${benchTeamSize} pilots a side (bts) — TEST ONLY`] : []),
         ...(!everywhere && !trustProxy && maxPerIp && (host === 'localhost' || isLoopback(host))
             ? [`  ⚠ listening on ${host} without --trust-proxy: behind a tunnel every player shares one address, so ${maxPerIp} connections would fill the server — add --trust-proxy cloudflare (fine as is for play on this computer)`]
             : []),

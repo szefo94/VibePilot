@@ -1,12 +1,14 @@
 // The bot director: keeps each TDM team at TEAM_SIZE pilots — humans first, server bots (roomSim.mjs) fill the rest.
 //
-//   createBotDirector(sim, rng) → { slots, sync(humansPerTeam, now, humanNames), tick(now), restart() }
+//   createBotDirector(sim, rng, { teamSize }) → { slots, sync(humansPerTeam, now, humanNames), tick(now), restart() }
 //
 // Slots (D-09, D-10): each team's bots fill BOT_SLOTS in order — slot 0 is the team's ace (RIVAL_SKILL.hard), then
 // two average (medium) and two weak (easy) pilots. With n humans on a team it keeps the first TEAM_SIZE − n slots,
 // so a joining human takes the weakest bot's place and the team's ace stays. There is no room difficulty option
 // and nothing here reacts to how well the humans play (no rubber-banding): a bot's strength is its slot's tier plus
 // the levels it earns from its own kills.
+// teamSize above TEAM_SIZE is for bench rooms only (Sweep B, --bench-team-size): slots past the fifth cycle the same tiers
+// (hard, medium, medium, easy, easy, hard, …), so every bot has one.
 //
 // Names (D-03): drawn with the room rng from the shared callsign pool (src/net/callsigns.js), unique in the room and
 // never a human's name (case-insensitive, after cleanName). A bot keeps its name for as long as it holds its slot.
@@ -30,7 +32,11 @@ export const SPAWN_CLEARANCE = 90;
 const SPAWN_TRIES = 12;
 const RINGS = [300, 380, 460], RING_STEPS = 16;   // fallback spawn points around the team's start
 
-export function createBotDirector(sim, rng) {
+/**
+ * The director of one room. `teamSize`: pilots per team (humans + bots), TEAM_SIZE in every real room; a larger value only
+ * in a bench room (server.mjs honours it only with --bench). The default draws exactly what it always did.
+ */
+export function createBotDirector(sim, rng, { teamSize = TEAM_SIZE } = {}) {
     const slots = [[], []]; // team → bot ids, in slot order
     const floorAt = p => sim.world.heightAt(p[0], p[2]) + RIVAL.groundMargin;
 
@@ -80,13 +86,13 @@ export function createBotDirector(sim, rng) {
     function sync(humansPerTeam, now, humanNames = []) {
         if (!sim.world.ready) return false;
         for (const team of [0, 1]) {
-            const want = Math.max(0, Math.min(TEAM_SIZE, TEAM_SIZE - (humansPerTeam[team] | 0)));
+            const want = Math.max(0, Math.min(teamSize, teamSize - (humansPerTeam[team] | 0)));
             const mine = slots[team];
             while (mine.length > want) sim.removeBot(mine.pop()); // the weakest slot leaves first
             while (mine.length < want) {
                 const s = spawnPoint(team);
                 const name = pickCallsign(rng, takenNames(humanNames)) ?? `Bot ${sim.bots.size + 1}`;
-                mine.push(sim.addBot({ name, team, tierName: BOT_SLOTS[mine.length], p: s.p, q: s.q }).id);
+                mine.push(sim.addBot({ name, team, tierName: BOT_SLOTS[mine.length % BOT_SLOTS.length], p: s.p, q: s.q }).id);
             }
         }
         return true;
