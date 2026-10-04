@@ -789,6 +789,8 @@ const probes = {
         const enabled = await page.evaluate(() => !document.querySelector('#start-menu [data-action="hangar"]').disabled);
         await page.evaluate(async () => { (await import('./src/game/progression.js')).addXP(7000, 'kill'); });
         await page.click('#start-menu [data-action="hangar"]');
+        const firstTab = await page.evaluate(() => document.querySelector('#hangar [role="tab"][aria-selected="true"]')?.textContent);
+        await page.click('#hangar-tab-pilot');
         const open = await page.evaluate(() => {
             const h = document.getElementById('hangar');
             return h && {
@@ -804,10 +806,10 @@ const probes = {
             startInert: document.getElementById('start-menu').inert, stored: JSON.parse(localStorage.getItem('vibepilot_career') ?? '{}').xp,
         }));
         await clearCareer();
-        const pass = enabled && !!open && open.text.includes('Aircraftman') && open.text.includes('Rank 2 of 20') && open.canvas
+        const pass = enabled && firstTab === 'Plane' && !!open && open.text.includes('Aircraftman') && open.text.includes('Rank 2 of 20') && open.canvas
             && open.modal === 'true' && open.tab === 'Pilot' && open.startInert
             && closed.gone && closed.awaiting && closed.focus === 'hangar' && !closed.startInert && closed.stored === 7000; // closing flushes
-        return { enabled, open: open && { ...open, text: open.text.slice(0, 160) }, closed, pass };
+        return { enabled, firstTab, open: open && { ...open, text: open.text.slice(0, 160) }, closed, pass };
     }, { query: '' }),
     // PROF-03: a single-player sortie feeds the lifetime stats — a rewarded kill (playerKill hook, hits.js) and a game
     // over (gameOver hook) — and the Pilot tab lists them
@@ -842,7 +844,7 @@ const probes = {
             const C = await import('./src/career/career.js');
             const { openHangar, closeHangar } = await import('./src/ui/hangar.js');
             const v = C.careerView();
-            openHangar();
+            openHangar({ tab: 'pilot' });
             const text = document.getElementById('hangar')?.textContent ?? '';
             closeHangar();
             return { unit: v.stats.kills.unit, missile: v.stats.weapons.missile, deaths: v.stats.deaths, bestScore: v.stats.bestScore, sorties: v.stats.sorties, text: text.replace(/\s+/g, ' ').slice(0, 600) };
@@ -875,6 +877,7 @@ const probes = {
             return { from: C.careerRank().name, to: rankInfo(20000).name };
         });
         await page.click('#start-menu [data-action="hangar"]');
+        await page.click('#hangar-tab-pilot');
         await page.click('#hangar .pilot-export');
         const code = await page.evaluate(() => document.querySelector('#hangar .pilot-export-code').value);
         // a tampered code: one payload character changed
@@ -909,6 +912,58 @@ const probes = {
             && !cancelled.confirm && cancelled.xp === 7000
             && replaced.xp === 20000 && replaced.stored === 20000 && replaced.backup === 7000 && replaced.header === names.to;
         return { codeStart: code.slice(0, 8), names, bad, asked, cancelled, replaced, pass };
+    }, { query: '' }),
+    // PROF-04 / D-06: the Hangar's Plane tab — paints locked by rank (the rank number and name shown), a rank-20 pilot
+    // picks Gold Leaf, Done saves it, the own plane wears it, the preview's WebGL context is released, a reload keeps it
+    hangar: Object.assign(async page => {
+        const clearCareer = () => page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('vibepilot_career')) localStorage.removeItem(k); });
+        const twoFrames = () => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+        const hangarReady = () => page.waitForFunction(() => !document.querySelector('#start-menu [data-action="hangar"]').disabled, null, { timeout: 10000 });
+        const paintButtons = () => page.evaluate(() => [...document.querySelectorAll('#hangar .cos-item[data-kind="paint"]')]
+            .map(b => ({ id: b.dataset.id, disabled: b.disabled, text: b.textContent, pressed: b.getAttribute('aria-pressed') })));
+        await clearCareer();
+        await page.reload({ waitUntil: 'load' });
+        await worldReady(page);
+        await hangarReady();
+        await page.click('#start-menu [data-action="hangar"]');
+        const fresh = { tab: await page.evaluate(() => document.querySelector('#hangar [role="tab"][aria-selected="true"]')?.textContent), paints: await paintButtons() };
+        const previewing = await page.evaluate(async () => (await import('./src/ui/hangar.js'))._hangarDebug());
+        await page.click('#hangar .hangar-done');
+        // a rank-20 pilot, through the export code path
+        await page.evaluate(async () => {
+            const C = await import('./src/career/career.js'), S = await import('./src/career/save.js'), { RANKS } = await import('./src/career/catalog.js');
+            const res = S.decodeCode(S.exportCode({ ...C.careerView(), xp: RANKS[19].xp + 1000 }));
+            C.applyImport(res.record);
+        });
+        await page.click('#start-menu [data-action="hangar"]');
+        const ranked = await paintButtons();
+        await page.click('#hangar .cos-item[data-kind="paint"][data-id="gold_leaf"]');
+        const pressed = await page.evaluate(() => document.querySelector('#hangar .cos-item[data-id="gold_leaf"]').getAttribute('aria-pressed'));
+        await page.click('#hangar .hangar-done');
+        const done = await page.evaluate(async () => {
+            const C = await import('./src/career/career.js'), { corePlaneComponents } = await import('./src/player/plane.js');
+            const M = await import('./src/entities/models.js'), H = await import('./src/ui/hangar.js');
+            return {
+                paint: C.careerView().cosmetics.paint, stored: JSON.parse(localStorage.getItem('vibepilot_career')).cosmetics.paint,
+                painted: corePlaneComponents[0].geometry !== M.playerFuselageGeo, debug: H._hangarDebug(), canvasLeft: !!document.querySelector('.plane-preview-canvas'),
+            };
+        });
+        await page.reload({ waitUntil: 'load' });
+        await worldReady(page);
+        await twoFrames();
+        const reloaded = await page.evaluate(async () => {
+            const { corePlaneComponents } = await import('./src/player/plane.js'), M = await import('./src/entities/models.js');
+            const P = await import('./src/player/paint.js');
+            return { painted: corePlaneComponents[0].geometry !== M.playerFuselageGeo, gold: corePlaneComponents[0].geometry === P.paintGeos('gold_leaf')[0] };
+        });
+        await clearCareer();
+        const pass = fresh.tab === 'Plane' && fresh.paints.length === 8
+            && fresh.paints.filter(p => p.disabled).length === 7 && fresh.paints.filter(p => p.disabled).every(p => p.text.includes('Rank'))
+            && fresh.paints.find(p => p.id === 'factory')?.pressed === 'true' && previewing.previewing
+            && ranked.length === 8 && ranked.every(p => !p.disabled) && pressed === 'true'
+            && done.paint === 'gold_leaf' && done.stored === 'gold_leaf' && done.painted && !done.debug.open && done.debug.contextLost === true && !done.canvasLeft
+            && reloaded.painted && reloaded.gold;
+        return { fresh: { tab: fresh.tab, locked: fresh.paints.filter(p => p.disabled).map(p => p.text) }, previewing, ranked: ranked.map(p => p.disabled), pressed, done, reloaded, pass };
     }, { query: '' }),
     // #21 an enabled splash holds the simulation until dismissed
     // Combo: kills close together raise the multiplier; a close gun kill pays 1.5×
