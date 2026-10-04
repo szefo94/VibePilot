@@ -178,13 +178,28 @@ In `tdm` (`MODES.tdm.serverBots`) the server flies and fights the bots. In `pvp`
 - An enemy kill (a player's or a bot's shot, a bot's missile): the killer's team +1, a kill for the killer and a death for the victim. Bot-vs-bot kills score too.
 - A collision between enemy planes (a player rams a bot, two bots collide mid-air, a player rams a player): both go down, each team +1, each pilot one kill (the other plane) and one death. The kill feed marks it with 💥 (`COLLISION_MARK`, `DOWN` / `BOT_DOWN` `col`). Players get their usual kill XP; a bot is paid its kill XP (`PVP_KILL_XP` for a player, `BOT_XP` × level for a bot) when it respawns, since it is down too.
 - A death with no enemy credit (a crash into terrain, the ground or the water, a mid-air with a teammate bot, enemy-base fire, a `DOWN` with no server record): the victim's other team +1 and a death for the victim, no kill. A teammate mid-air between two bots gives the other team +2.
-- Collision points go through the same score limit as any kill. The rammed plane's death is scored first, so a ram can end a match; once it has ended, the rammer's death does not score (nothing scores between matches).
+- Collision points go through the same score limit as any kill. The rammed plane's death is scored first, so a ram can end a match; once it has ended, the rammer's death does not score (nothing scores outside a live match).
 - A player's ram on another player is a claim the server checks: a teams mode, an enemy, both alive, neither in spawn grace, their accepted positions within `RAM_RANGE` (40). Limitation: when lag puts the two accepted positions further apart than that, the collision scores as two crashes (each team still +1 if both browsers detect it, but no kills). A refused claim is the rammer's own crash. A client's own `DOWN` can never claim a collision.
 - Planes pass through teammates (players have no proxy for a teammate, so only bots can collide with their own team).
 
 **What browsers do.** In `tdm` a browser only draws the bots: the roster comes from `WELCOME.bots` / `BOT_ROSTER`, and poses, bullets (`sh`), missiles (`m`) and drops (`fx`) come from SNAP, drawn at `serverNow() − 100` like other players. A player's hit on a bot goes to the server as `BOT_HIT` with the claimed hit point `p`. A missile locked on a bot carries `tb` so the bot can react. Every bot shows a grey **BOT** badge and its tier stars on its name tag, the Tab scoreboard and the roster.
 
-**Empty rooms.** When the last player leaves, a room is kept for `emptyRoomTtlMs` (default 30 s), paused: its bots don't fly and nothing scores. A rejoin resumes it with the same seed, score and bots; after the TTL the room is deleted.
+**Empty rooms.** When the last player leaves, a room is kept for `emptyRoomTtlMs` (default 30 s), paused: its bots don't fly, nothing scores and the match clock stops. A rejoin resumes it with the same seed, score, bots and match phase (the clock carries on where it stopped); after the TTL the room is deleted.
+
+### Match lifecycle (team deathmatch, PvP)
+
+Matches run back to back with nobody pressing anything. The server owns the clock: `advanceMatch` in the 20 Hz tick adds the time since the last tick (at most 1 s) to the room's phase clock, and only while the room has humans. There are no timers per match. Defaults (`MATCH` in `src/net/protocol.js`; the server's `match` option overrides any of them, and a room's own rules will override the limits through `limits(room)`):
+
+| Phase | Default | What happens |
+|---|---|---|
+| `warmup` | 15 s (`warmupMs`) | Free flight, bots active, **nothing scores**. Entering it resets the score and kills/deaths, restarts every server bot (level 1 near its team's start, `director.restart()`) and puts every player back at its team's start (`SPAWN`). |
+| `live` | first to 30 (`scoreLimit`) or 8 min (`timeLimitMs`, 0 = none) | Scores and kills/deaths reset again, then everything scores. TDM: a team's score reaching the limit (exactly the limit counts) ends it; when the time runs out the leader wins, a tie goes to sudden death. PvP: a pilot reaching the limit ends it; when the time runs out the human pilot with the most kills wins, a tie or no kills is a draw. |
+| `sudden` | up to 2 min (`suddenDeathMs`) | TDM only: the next score wins; still tied when it runs out: a **draw** (`winner: null`). With `suddenDeathMs` 0 a tie at the time limit is a draw at once. |
+| `end` | 20 s (`resultsMs`) | The results screen; **nothing scores**. Then the next warmup. |
+
+Every scoring path asks `scoring(room)` first (`scoreDeath`, the pvp/coop host's `BOT_DOWN`), and every phase change tells the room's sim whether kills count (`sim.setScoring`), so bots earn no XP in the warmup or the results. In TDM the in-match level boost is capped at level 3 (`MODES.tdm.levelCap`, for bots and players). Co-op and Shared skies have no match lifecycle: free flight, every death counts as it happens.
+
+Clients show the phase in a small banner at the top (`#match-hud`: the warmup countdown, "first to N · m:ss left", "SUDDEN DEATH — next kill wins") and the results screen (`#match-end`: the winner or DRAW, why it ended, the score, the best pilots by kills, then fewer deaths, then the name, and a countdown to the next match). A player who joins mid-match gets the current phase in `WELCOME.match`.
 
 ## 4. Where the state lives
 
@@ -253,7 +268,7 @@ In `tdm` (`MODES.tdm.serverBots`) the server flies and fights the bots. In `pvp`
 - [ ] Check tilt steering on a real phone (untested on hardware).
 
 **Next**
-- [x] Team deathmatch score limit and end of match: first to 25, an end screen, a fresh match 15 s later (`MATCH`, protocol 11).
+- [x] Match lifecycle (Phase 3): warmup 15 s → live (first to 30 or 8 min) → sudden death on a tie (≤ 2 min, then a draw) → results 20 s → the next warmup, on the server's clock; PvP timed matches; a phase banner and a results screen with draws (`MATCH`, protocol 12).
 - [x] Full-screen scoreboard: hold Tab, or tap ⊞ on a phone (`src/mp/scoreboard.js`).
 
 **Later**
@@ -298,6 +313,8 @@ Every suite runs on Node.js 24. The browser tests need a Chromium-based browser 
 | `room=` | Room name, `[a-z0-9_-]`, up to 24 characters | `lobby` |
 | `name=` | Your callsign, up to 16 characters | Remembered, or a random one; change it with **Callsign** in the menus |
 | `mode=` | Same as the `?mp=` value, when `?mp=` holds a server address | `tdm` |
+
+**`MATCH`** (S→C, match modes, at every phase change): `{ phase: 'warmup' | 'live' | 'sudden' | 'end', left, scoreLimit, timeLimitMs }` — `left` is the ms left in this phase, or null when it has no limit (a live match without a time limit). `'end'` adds `winner` (TDM `0 | 1 | null`, PvP a pilot key `'p<id>'` or null), `reason` (`'score' | 'time' | 'sudden' | 'draw'`), `score` and `stats` (the final kills/deaths). `WELCOME.match` is the current phase message (null in co-op and Shared skies), with `scoreLimit` and `timeLimitMs` beside it.
 
 **Messages** (`src/net/protocol.js`, `PROTOCOL_VERSION` 12): `HELLO` · `WELCOME` · `REJECT` · `JOIN` · `LEAVE` · `HOST` · `STATE` · `SNAP` · `CORRECT` · `DOWN` · `SPAWN` · `FIRE` · `HIT` · `UNIT_HIT` · `WORLD` · `BOT` · `BOT_HIT` · `BOT_FIRE` · `BOT_DOWN` · `BOT_ROSTER` · `WORLD_HASH` · `WORLD_NEED` · `WORLD_OK` · `WORLD_BAD` · `SCORE` · `MATCH` · `QUEST` · `BOSS` · `BOSS_HIT` · `MINION_ACT` · `UNIT_SPAWN` · `EVENT` · `ACTION` · `PING` · `PONG`. Each is documented where it is defined. A client with another version is turned away with `protocol N ≠ server 12 — reload the page`.
 
@@ -387,7 +404,7 @@ Every suite runs on Node.js 24. The browser tests need a Chromium-based browser 
 | `src/mp/worldManifest.js` | Builds, hashes and uploads the World Manifest |
 | `src/mp/flag.js` | Team deathmatch flag |
 | `src/mp/scoreboard.js` | Full-screen scoreboard (Tab, or ⊞ on a phone) |
-| `src/mp/match.js` | Team deathmatch match end screen (the server ends and restarts matches) |
+| `src/mp/match.js` | Match phase banner and results screen (win, loss, draw, PvP); the server runs the match lifecycle |
 | `src/mp/plot.js` | Freaky mode plot: the host's quests, bosses, minions and quest-spawned units, shared with everyone |
 | `src/mp/rooms.js` | Room picker |
 | `src/mp/lobby.js`, `src/mp/callsigns.js` | Callsign prompt and random callsigns |
@@ -398,6 +415,7 @@ Every suite runs on Node.js 24. The browser tests need a Chromium-based browser 
 
 ## 8. Log
 
+- **2026-10-04, match lifecycle (Phase 3, protocol stays 12):** TDM matches cycle by themselves: warmup 15 s (nothing scores, bots restart, everyone back at the team start) → live (first to 30 or 8 min) → sudden death on a tie (≤ 2 min, then a draw) → results 20 s → the next warmup. PvP gets timed matches (most kills wins, a tie is a draw). The clock lives in the server tick and pauses while a room is empty; the old one-shot first-to-25 end and its timer are gone. `MATCH` now carries every phase (`left`, `reason`, `winner` may be null); a phase banner and a results screen that handles a draw on every client. The two flaky browser checks are fixed: the main test server has no warmup and a score limit of 1000, and the kill-feed badge check reads a recorded feed log.
 - **2026-10-03, collision scoring (BOT-10, protocol stays 12):** every TDM death scores. Enemy collisions (player-bot rams, bot-bot mid-airs, player-player rams) down both planes, each team +1, each pilot a kill and a death; bots are paid their kill XP at respawn. A death with no enemy credit (crash, teammate mid-air, a `DOWN` with no server record) gives the other team the point. Player-player rams are claims the server checks (`HIT ram`); a rammed player's browser goes down on the server's `DOWN`. The kill feed marks collisions with 💥. New optional fields only: `DOWN` / `BOT_DOWN` `col`, `HIT` `ram`.
 - **2026-10-03, server-run TDM bots (roadmap Phase 1, protocol v12):** Node.js 24 LTS. The ace brain moved to the shared `src/sim/` on master (golden `aceTrace`). Rooms get a World Manifest (`POST /world`, `WORLD_HASH` / `NEED` / `OK` / `BAD`). The server flies the TDM bots (`server/sim/`: 60 Hz fixed steps in the 20 Hz tick, 1 ace / 2 average / 2 weak a team, BOT badge and ★ stars, 3 s respawn, `MAX_CHASERS` = 2). Bots shoot, fire missiles and farm the bases on the server, with a 100 ms target-favouring hit window and server kill credit. The server owns base-unit HP (`UNIT_HIT` `hp` to everyone). Matches go on when the host leaves; an empty room is kept 30 s. pvp/coop aces stay with the host for now.
 - **Team deathmatch matches (protocol v11):** first to 25 wins. An end screen shows the winner and the best pilots, and a fresh match starts 15 s later. The server owns the score and the restart.

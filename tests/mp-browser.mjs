@@ -12,7 +12,9 @@ import { BOT_STARS, MSG } from '../src/net/protocol.js';
 import { resolveServer } from '../src/net/servers.js';
 
 const PORT = 8790;
-const mp = await startMpServer({ port: PORT, log: () => {} });
+// No warmup, a score limit nobody reaches and no time limit: these checks are about teams, bots and the UI, not the match
+// lifecycle (tests/mp-server.mjs covers that) — and the bots can't end a match mid-check (the old score-limit race)
+const mp = await startMpServer({ port: PORT, log: () => {}, match: { warmupMs: 0, scoreLimit: 1000, timeLimitMs: 0 } });
 const browser = await chromium.launch({ executablePath: process.env.BROWSER_PATH, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const errors = [];
 let failures = 0;
@@ -141,16 +143,24 @@ try {
     // Name tags: every bot's label has the BOT badge and its tier's stars
     const tags = a.bots.bots.map(x => ({ tier: x.tier, ...x.label }));
     check('tdmBotNameTag', tags.length === 9 && tags.every(t => t.bot === true && t.stars === ({ hard: 3, medium: 2, easy: 1 })[t.tier]), tags);
-    // Matches: the limit from the server is on the scoreboard; the end-of-match screen shows the winner and the best pilots
+    // Matches: the limit from the server is on the roster; the results screen shows the winner (or a draw), the best pilots and
+    // the countdown; a live match puts the phase banner back
     const matchUi = await A.evaluate(async () => {
         const { net } = await import('./src/net/net.js'), M = await import('./src/mp/match.js');
-        const limitShown = document.getElementById("net-status").innerText.toLowerCase().includes(`first to ${net.scoreLimit}`); // the roster is upper-cased by CSS
-        M.showMatchEnd({ winner: 1, score: [18, 25], stats: net.stats, restartIn: 3000 });
-        const el = document.getElementById('match-end'), r = { limit: net.scoreLimit, limitShown, shown: !el.hidden, text: el.innerText.replace(/\s+/g, ' ').slice(0, 120) };
-        M.hideMatchEnd();
-        return r;
+        const end = document.getElementById('match-end'), hud = document.getElementById('match-hud'), text = e => e.innerText.replace(/\s+/g, ' ').slice(0, 160);
+        const chip = document.getElementById('net-status').innerText.toLowerCase(); // the roster is upper-cased by CSS
+        M.handleMatch({ phase: 'end', winner: 1, reason: 'score', score: [18, 30], stats: net.stats, left: 3000, scoreLimit: 30 });
+        const win = { shown: !end.hidden, text: text(end), hud: hud.hidden };
+        M.handleMatch({ phase: 'end', winner: null, reason: 'draw', score: [7, 7], stats: net.stats, left: 3000 });
+        const draw = { shown: !end.hidden, text: text(end) };
+        M.handleMatch({ phase: 'live', left: 60000, scoreLimit: 1000, timeLimitMs: 60000 });
+        const live = { endHidden: end.hidden, hud: hud.hidden ? null : text(hud) };
+        M.handleMatch({ phase: 'live', left: null, scoreLimit: 1000, timeLimitMs: 0 }); // back to what the server says
+        return { limit: net.scoreLimit, chip, win, draw, live };
     });
-    check('tdmMatchScreen', matchUi.limit === 25 && matchUi.limitShown && matchUi.shown && /BLUE WINS/.test(matchUi.text) && /Next match in \d+ s/.test(matchUi.text), matchUi);
+    check('tdmMatchScreen', matchUi.limit === 1000 && matchUi.chip.includes('first to 1000') && matchUi.win.shown && matchUi.win.hud && /BLUE WINS/.test(matchUi.win.text)
+        && /Next match in \d+ s/.test(matchUi.win.text) && matchUi.draw.shown && /DRAW/.test(matchUi.draw.text) && !/WINS/.test(matchUi.draw.text)
+        && matchUi.live.endHidden && /first to 1000/i.test(matchUi.live.hud ?? ''), matchUi);
     // Hold Tab: the full-screen scoreboard, both teams with their pilots and bots; let go: it closes
     await A.keyboard.down('Tab');
     await until(A, () => document.getElementById('scoreboard')?.hidden === false, undefined, 5000);
@@ -165,7 +175,7 @@ try {
     });
     await A.keyboard.up('Tab');
     const closed = await until(A, () => document.getElementById('scoreboard')?.hidden === true, undefined, 5000);
-    check('tdmTabScoreboard', sb.open && sb.teams === 2 && sb.rows >= 10 && sb.you && /first to 25/i.test(sb.text) && closed, { ...sb, list: undefined });
+    check('tdmTabScoreboard', sb.open && sb.teams === 2 && sb.rows >= 10 && sb.you && /first to 1000/i.test(sb.text) && closed, { ...sb, list: undefined });
     { // BOT badge + stars on every bot row, none on a player's; Blue (no players) has one ace, two average, two weak; one list per team by score
         const starCount = r => (r.badge?.match(/★/g) ?? []).length;
         const bots = sb.list.flat().filter(r => r.badge !== null), humans = sb.list.flat().filter(r => r.badge === null);
@@ -236,6 +246,16 @@ try {
     // marks it with COLLISION_MARK, and Bravo is back after the respawn. Bravo's page goes down on the server's DOWN alone:
     // the test calls only the proxy's ram (no local crash), and the page is &invulnerable
     await B.evaluate(async () => { const { onHook } = await import('./src/game/hooks.js'); window.__downs = 0; onHook('playerDown', () => { window.__downs++; }); });
+    // Every kill-feed line as it is added (text, BOT badges, stars): the checks read this log, not the live lines, which are
+    // removed NOTIF_DURATION_MS (8.5 s) later — reading the DOM raced that removal (the old tdmKillFeedBotBadge flake)
+    await B.evaluate(() => {
+        window.__feedLog = [];
+        new MutationObserver(records => { for (const r of records) for (const el of r.addedNodes) {
+            if (el.nodeType === 1 && el.classList.contains('kill-notif')) {
+                window.__feedLog.push({ text: el.textContent, bots: [...el.querySelectorAll('.feed-bot')].map(x => x.textContent), stars: [...el.querySelectorAll('.feed-stars')].map(x => x.textContent) });
+            }
+        } }).observe(document.body, { childList: true });
+    });
     const deaths = () => room().stats[`p${b.id}`]?.d ?? 0, d0 = deaths();
     const botKills = id => room().stats[`b:${room().sim.bots.get(id)?.name}`]?.k ?? 0;
     let ram = null, rammed = false, ramName = null, ramStars = 0, botK0 = 0;
@@ -249,22 +269,19 @@ try {
     const pageDown = await until(B, async () => (await import('./src/state.js')).state._playerDown === true || window.__downs > 0, undefined, 2500);
     const feedShown = await until(B, async name => {
         const { COLLISION_MARK } = await import('./src/mp/bots.js');
-        const lines = [...document.querySelectorAll('.kill-notif')].map(el => el.textContent).filter(t => t.includes(COLLISION_MARK) && t.includes(name));
+        const lines = window.__feedLog.map(l => l.text).filter(t => t.includes(COLLISION_MARK) && t.includes(name));
         return lines.some(t => /You rammed/.test(t)) && lines.some(t => /Collided with/.test(t)); // BOT_DOWN (our kill) and DOWN (our death)
-    }, ramName, 3000);
-    // BOT-05: both feed lines naming the rammed bot carry one grey BOT badge and its tier's stars after its callsign (lines stay 8.5 s)
+    }, ramName, 8000);
+    // BOT-05: both feed lines naming the rammed bot carry one grey BOT badge and its tier's stars after its callsign (read
+    // from window.__feedLog, so the lines' removal after 8.5 s can't race the check)
     const badged = await until(B, async ({ name, stars }) => {
         const { COLLISION_MARK } = await import('./src/mp/bots.js');
         const starText = '★'.repeat(stars);
-        const ok = el => {
-            const bots = el.querySelectorAll('.feed-bot'), st = el.querySelectorAll('.feed-stars');
-            return bots.length === 1 && bots[0].textContent === 'BOT' && st.length === 1 && st[0].textContent === starText && el.textContent.includes(`${name} BOT ${starText}`);
-        };
-        const lines = [...document.querySelectorAll('.kill-notif')].filter(el => el.textContent.includes(COLLISION_MARK) && el.textContent.includes(name));
-        return ['You rammed', 'Collided with'].every(kind => lines.some(el => el.textContent.includes(kind) && ok(el))); // BOT_DOWN (bots.js) and DOWN (index.js)
-    }, { name: ramName, stars: ramStars }, 3000);
-    const lines = await B.evaluate(name => [...document.querySelectorAll('.kill-notif')].filter(el => el.textContent.includes(name))
-        .map(el => ({ text: el.textContent, bot: [...el.querySelectorAll('.feed-bot')].map(x => x.textContent), stars: [...el.querySelectorAll('.feed-stars')].map(x => x.textContent) })), ramName);
+        const ok = l => l.bots.length === 1 && l.bots[0] === 'BOT' && l.stars.length === 1 && l.stars[0] === starText && l.text.includes(`${name} BOT ${starText}`);
+        const lines = window.__feedLog.filter(l => l.text.includes(COLLISION_MARK) && l.text.includes(name));
+        return ['You rammed', 'Collided with'].every(kind => lines.some(l => l.text.includes(kind) && ok(l))); // BOT_DOWN (bots.js) and DOWN (index.js)
+    }, { name: ramName, stars: ramStars }, 8000);
+    const lines = await B.evaluate(name => window.__feedLog.filter(l => l.text.includes(name)), ramName);
     const respawned = await untilHere(() => room().players.get(b.id)?.alive, 8000);
     await wait(1000); // Bravo's page has taken its SPAWN (its shots are checked against the new position)
     const backUp = await B.evaluate(async () => (await import('./src/state.js')).state._playerDown === false);
