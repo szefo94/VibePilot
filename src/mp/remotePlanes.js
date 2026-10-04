@@ -54,6 +54,54 @@ function buildPlane(slot, pilot) {
     return g;
 }
 
+// --- Remote wing trails: a pilot's catalog trail colour (none for 'off'), like player/wingTrails.js — two Points ribbons fed
+// from the plane's wing tips at most 60 times a second while it is shown; the colour ramp is filled once, nothing is
+// allocated per frame (T-03-24)
+const TRAIL_LENGTH = 70, TRAIL_STEP_MS = 1000 / 60;
+const _tip = new THREE.Vector3(), TIP_L = new THREE.Vector3(-6, 0, 0), TIP_R = new THREE.Vector3(6, 0, 0);
+let trailMat = null; // one shared material: the colours are vertex colours
+function buildTrail(rgb) {
+    const ribbon = () => {
+        const positions = new Float32Array(TRAIL_LENGTH * 3), colors = new Float32Array(TRAIL_LENGTH * 3), geo = new THREE.BufferGeometry();
+        for (let i = 0; i < TRAIL_LENGTH; i++) { // the same falloff as the own trail, by age
+            const t = Math.pow(1 - i / TRAIL_LENGTH, 1.8);
+            for (let c = 0; c < 3; c++) colors[i * 3 + c] = rgb[c] * t + 0.067;
+        }
+        geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+        geo.setDrawRange(0, 0);
+        trailMat ??= new THREE.PointsMaterial({ size: 0.55, vertexColors: true, sizeAttenuation: true });
+        const pts = new THREE.Points(geo, trailMat);
+        pts.frustumCulled = false; pts.visible = false;
+        scene.add(pts);
+        return { pts, positions, count: 0 };
+    };
+    return { l: ribbon(), r: ribbon(), at: 0 };
+}
+function feedRibbon(ribbon, group, tipLocal) {
+    _tip.copy(tipLocal); group.localToWorld(_tip);
+    const pos = ribbon.positions;
+    pos.copyWithin(3, 0, (TRAIL_LENGTH - 1) * 3);
+    pos[0] = _tip.x; pos[1] = _tip.y; pos[2] = _tip.z;
+    ribbon.count = Math.min(ribbon.count + 1, TRAIL_LENGTH);
+    ribbon.pts.geometry.attributes.position.needsUpdate = true;
+    ribbon.pts.geometry.setDrawRange(0, ribbon.count);
+}
+/** Per frame: extend a shown plane's trail; a hidden plane's trail is cleared (no streak across a respawn). */
+function updateTrail(v, now) {
+    const tr = v.trail;
+    if (!tr) return;
+    if (!v.shown) { if (tr.l.count) { tr.l.count = tr.r.count = 0; tr.l.pts.visible = tr.r.pts.visible = false; } return; }
+    tr.l.pts.visible = tr.r.pts.visible = true;
+    if (now - tr.at < TRAIL_STEP_MS) return;
+    tr.at = now;
+    v.group.updateMatrixWorld();
+    feedRibbon(tr.l, v.group, TIP_L); feedRibbon(tr.r, v.group, TIP_R);
+}
+function disposeTrail(tr) {
+    for (const ribbon of [tr.l, tr.r]) { scene.remove(ribbon.pts); ribbon.pts.geometry.dispose(); }
+}
+
 /** A title id → its catalog text ('' for none or unknown): a tag never shows text a client sent. */
 const titleText = id => COSMETICS.title.find(t => t.id === id)?.text ?? '';
 const LABEL_W = 512, LABEL_H = 200;
@@ -135,7 +183,9 @@ function viewFor(peer) {
     if (!v) {
         const key = colorKey(peer), pilot = peer.pilot ?? DEFAULT_PILOT;
         v = { id: peer.id, group: buildPlane(key, pilot), label: buildLabel(peer.name, key, { rank: pilot.rank, title: pilot.title }), alive: true, name: peer.name, slot: key, unit: null,
-            pilot, band: colorOf(key) };
+            pilot, band: colorOf(key), trail: null };
+        const rgb = COSMETICS.trail.find(t => t.id === pilot.trail)?.color; // 'off' (or unknown): no trail
+        if (rgb) v.trail = buildTrail(rgb);
         v.group.visible = v.label.sprite.visible = false;
         scene.add(v.group, v.label.sprite);
         if (targetable && !(peer.team !== null && peer.team === net.team)) { // teammates are never targets
@@ -155,6 +205,7 @@ function viewFor(peer) {
 function dispose(id, v) {
     scene.remove(v.group, v.label.sprite);
     v.label.texture.dispose(); v.label.sprite.material.dispose();
+    if (v.trail) disposeTrail(v.trail);
     if (v.unit) { const i = airUnits.indexOf(v.unit); if (i >= 0) airUnits.splice(i, 1); }
     views.delete(id);
 }
@@ -183,7 +234,7 @@ export function sampleAt(samples, t, group) {
 /** Once per rendered frame. */
 export function updateRemotePlanes() {
     if (!worldReady) return; // peers wait for the world (no view, no three.js object yet)
-    const now = serverNow(), t = now - INTERP_DELAY;
+    const now = serverNow(), t = now - INTERP_DELAY, wall = performance.now();
     for (const peer of net.peers.values()) {
         const v = viewFor(peer);
         const s = sampleAt(peer.samples, t, v.group);
@@ -201,6 +252,7 @@ export function updateRemotePlanes() {
         }
         if (v.unit) v.unit.hp = shown ? Math.max(1, newest.hp ?? 100) : 0; // hp 0 = not targetable (down, respawning, stale)
         v.shown = shown; v.firing = shown && ((newest.f ?? 0) & FLAGS.gun) !== 0; v.speed = newest?.s ?? 0; v.maxHp = newest?.mh ?? 100; // no snapshot yet for a player who just joined
+        updateTrail(v, wall);
     }
     for (const [id, v] of views) if (!net.peers.has(id)) dispose(id, v);
 }
@@ -221,7 +273,8 @@ export function remoteRadarBlips(blips) {
 /** Tests: what each remote plane shows — { id, paint, decal, trail, band (colour number), rank, title (id) }. */
 export function _remoteDebug() {
     return [...views.values()].map(v => ({ id: v.id, paint: v.pilot.paint, decal: v.pilot.decal, trail: v.pilot.trail, band: v.band, rank: v.label.rank, title: v.label.titleId,
-        tagTitle: v.label.title, decalMesh: !!v.group.getObjectByName('decal'), bandMesh: !!v.group.getObjectByName('band') }));
+        tagTitle: v.label.title, decalMesh: !!v.group.getObjectByName('decal'), bandMesh: !!v.group.getObjectByName('band'),
+        trailPoints: v.trail ? v.trail.l.count : -1, trailShown: !!v.trail?.l.pts.visible }));
 }
 
 /** Remove every remote plane (connection lost). */

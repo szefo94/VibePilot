@@ -3,7 +3,7 @@
  * (the score and the limit on top), one list in the other modes; every pilot and bot with kills, deaths, K/D and how
  * they are doing (HP, level for bots, down). Players and bots share one list per team, best first: kills, then fewer
  * deaths, then the name (D-04); a bot's row carries a small grey BOT badge and its tier stars (★ weak … ★★★ ace).
- * Your own row is marked, with your ping in the header.
+ * Your own row is marked, with your ping in the header. A player's name carries their rank insignia (D-04; bots have none).
  */
 import { MODES, TEAMS } from '../net/protocol.js';
 import { net } from '../net/net.js';
@@ -11,6 +11,8 @@ import { botRoster } from './bots.js';
 import { state } from '../state.js';
 import { menuOpen } from '../game/session.js';
 import { matchStatusText } from './match.js';
+import { insigniaCanvas } from '../ui/insignia.js';
+import { careerPilot } from '../career/career.js';
 
 const board = document.createElement('div');
 board.id = 'scoreboard'; board.hidden = true; board.setAttribute('role', 'dialog'); board.setAttribute('aria-label', 'Scoreboard');
@@ -18,16 +20,25 @@ document.body.appendChild(board);
 let open = false, timer = null;
 const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
 const starsOf = new Map(); // bot name → its tier's stars, remembered for a bot between lives
+const insignias = new Map(); // rank → data URL
+/** A rank's insignia as an image URL (drawn once per rank at 2× for sharp 18-px badges), or '' for no rank (a bot). */
+export function insigniaSrc(rank) {
+    const r = Number.isInteger(rank) && rank >= 1 && rank <= 20 ? rank : 0;
+    if (!r) return '';
+    if (!insignias.has(r)) insignias.set(r, insigniaCanvas(r, 36).toDataURL());
+    return insignias.get(r);
+}
+const insigniaTag = rank => { const src = insigniaSrc(rank); return src ? `<img class="mp-ins" src="${src}" alt="Rank ${rank}">` : ''; };
 
-/** Every pilot and bot the room knows: { key, name, team, k, d, note, you, bot, stars }. */
+/** Every pilot and bot the room knows: { key, name, team, k, d, note, you, bot, stars, rank } (rank: players only, 0 for bots). */
 export function scoreboardRows() {
     const kd = key => ({ k: net.stats?.[key]?.k ?? 0, d: net.stats?.[key]?.d ?? 0 });
     const rows = [], seen = new Set();
-    const add = (key, name, team, note, you = false) => { seen.add(key); rows.push({ key, name, team, note, you, bot: key.startsWith('b:'), stars: starsOf.get(key.slice(2)) ?? 0, ...kd(key) }); };
-    add(`p${net.id}`, net.name, net.team, state._playerDown ? 'down' : `${Math.max(0, state.planeHP)} HP`, true);
+    const add = (key, name, team, note, you = false, rank = 0) => { seen.add(key); rows.push({ key, name, team, note, you, bot: key.startsWith('b:'), stars: starsOf.get(key.slice(2)) ?? 0, rank, ...kd(key) }); };
+    add(`p${net.id}`, net.name, net.team, state._playerDown ? 'down' : `${Math.max(0, state.planeHP)} HP`, true, careerPilot().rank);
     for (const peer of net.peers.values()) {
         const last = peer.samples[peer.samples.length - 1];
-        add(`p${peer.id}`, peer.name, peer.team, last && !last.alive ? 'down' : last ? `${last.hp} HP` : '');
+        add(`p${peer.id}`, peer.name, peer.team, last && !last.alive ? 'down' : last ? `${last.hp} HP` : '', false, peer.pilot?.rank ?? 0);
     }
     for (const b of botRoster()) {
         if (b.stars) starsOf.set(b.name, b.stars);
@@ -40,7 +51,7 @@ export function scoreboardRows() {
 function render() {
     const teams = MODES[net.mode]?.teams, rows = scoreboardRows();
     const table = list => `<table><thead><tr><th>Pilot</th><th>K</th><th>D</th><th>K/D</th><th></th></tr></thead><tbody>${list.map(r =>
-        `<tr class="${r.you ? 'sb-you' : ''}"><td>${esc(r.name)}${r.bot ? ` <span class="sb-bot">BOT${r.stars ? ` ${'★'.repeat(r.stars)}` : ''}</span>` : ''}</td><td>${r.k}</td><td>${r.d}</td><td>${(r.k / Math.max(1, r.d)).toFixed(1)}</td><td class="sb-note">${esc(r.note)}</td></tr>`).join('')}</tbody></table>`;
+        `<tr class="${r.you ? 'sb-you' : ''}"><td>${r.bot ? '' : insigniaTag(r.rank)}${esc(r.name)}${r.bot ? ` <span class="sb-bot">BOT${r.stars ? ` ${'★'.repeat(r.stars)}` : ''}</span>` : ''}</td><td>${r.k}</td><td>${r.d}</td><td>${(r.k / Math.max(1, r.d)).toFixed(1)}</td><td class="sb-note">${esc(r.note)}</td></tr>`).join('')}</tbody></table>`;
     const status = MODES[net.mode]?.match ? matchStatusText(true) : '';
     const head = `<div class="sb-head">${esc(MODES[net.mode]?.label ?? 'Multiplayer')} · room ${esc(net.room)} · ${net.rtt} ms${!teams && status ? ` · ${esc(status)}` : ''}</div>`;
     board.innerHTML = teams

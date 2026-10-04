@@ -49,7 +49,8 @@ import { startPlot, updatePlot } from './plot.js';
 import { setMainMenuAction } from '../game/session.js';
 import { matchStatusText, startMatches } from './match.js';
 import { startCareerLink } from './careerLink.js';
-import { startScoreboard } from './scoreboard.js';
+import { insigniaSrc, startScoreboard } from './scoreboard.js';
+import { careerPilot } from '../career/career.js';
 import { hideMapPicker } from '../ui/mapPicker.js';
 
 if (net.enabled) {
@@ -170,21 +171,24 @@ if (net.enabled) {
             : net.status === 'error' ? `✕ Multiplayer: ${net.error}` : `○ ${mode} · connecting${net.error ? ` — ${net.error}` : '…'}`;
         const rows = [head];
         if (net.status === 'online') {
-            const row = (name, key, note) => {
+            const row = (name, key, note, rank = 0) => { // rank: a player's insignia before the name (D-04); bots have none
                 const el = document.createElement('div'); el.className = 'net-pilot';
                 const dot = document.createElement('span'); dot.className = 'net-dot'; dot.style.background = cssColor(key);
-                el.append(dot, `${name}${note}`);
+                el.append(dot);
+                const src = insigniaSrc(rank);
+                if (src) { const img = document.createElement('img'); img.className = 'mp-ins'; img.src = src; img.alt = `Rank ${rank}`; el.append(img); }
+                el.append(`${name}${note}`);
                 return el;
             };
             // Kills / deaths from the server (net.stats): 'p<id>' players, 'b:<name>' bots
             const kd = key => { const s = net.stats?.[key]; return { k: s?.k ?? 0, d: s?.d ?? 0 }; };
             const kdText = ({ k, d }) => ` · ${k}K/${d}D`;
             const pilots = [];
-            const add = (team, key, name, colour, note) => { const s = kd(key); pilots.push({ team, k: s.k, d: s.d, el: row(name, colour, `${note}${kdText(s)}`) }); };
-            add(net.team, `p${net.id}`, net.name, myKey, state._playerDown ? ' (you · down)' : ` (you) · ${Math.max(0, state.planeHP)} HP`);
+            const add = (team, key, name, colour, note, rank = 0) => { const s = kd(key); pilots.push({ team, k: s.k, d: s.d, el: row(name, colour, `${note}${kdText(s)}`, rank) }); };
+            add(net.team, `p${net.id}`, net.name, myKey, state._playerDown ? ' (you · down)' : ` (you) · ${Math.max(0, state.planeHP)} HP`, careerPilot().rank);
             for (const peer of net.peers.values()) {
                 const last = peer.samples[peer.samples.length - 1];
-                add(peer.team, `p${peer.id}`, peer.name, colorKey(peer), last && !last.alive ? ' (down)' : last ? ` · ${last.hp} HP` : '');
+                add(peer.team, `p${peer.id}`, peer.name, colorKey(peer), last && !last.alive ? ' (down)' : last ? ` · ${last.hp} HP` : '', peer.pilot?.rank ?? 0);
             }
             const listed = new Set();
             for (const b of botRoster()) { // the server's team bots (tdm, tagged BOT and their tier's stars by botTag) or the host's aces
@@ -218,6 +222,16 @@ if (net.enabled) {
     }
     renderChip();
 
+    /** Rejoin the room (a reload, with autostart when already flying): how a new callsign or look reaches the others. */
+    const rejoin = (name = net.name) => {
+        const u = new URL(location.href); u.searchParams.set('name', name);
+        if (!state.awaitingStart) u.searchParams.set('autostart', '');
+        location.assign(u.href);
+    };
+    // A new look saved in the Hangar (paint, decal, title, trail) reaches the room by rejoining it (HELLO.pilot, RESEARCH A9);
+    // not online yet: the next HELLO carries it anyway
+    onHook('cosmeticsChanged', () => { if (net.status === 'online') rejoin(); });
+
     // "Callsign" button in the start and pause menus: pick a new one, then rejoin under it
     for (const box of ['#start-menu', '#paused'].map(sel => document.querySelector(`${sel} .menu-buttons`)).filter(Boolean)) {
         const b = document.createElement('button');
@@ -226,9 +240,7 @@ if (net.enabled) {
             const name = await askName({ room: net.room, mode: net.mode, current: net.name });
             if (!name || name === net.name) return;
             saveCallsign(name);
-            const u = new URL(location.href); u.searchParams.set('name', name);
-            if (!state.awaitingStart) u.searchParams.set('autostart', '');
-            location.assign(u.href);
+            rejoin(name);
         });
         box.appendChild(b);
         // "Rooms": the room picker — the pause menu's Main menu button already is one (setMainMenuAction); the start menu gets its own

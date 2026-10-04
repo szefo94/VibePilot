@@ -142,3 +142,10 @@ body.touch .sb-open { display: inline-block; }
 .kill-notif .feed-bot { display: inline-block; background: rgba(150, 150, 150, 0.35); color: #bdbdbd; font-size: 0.7em; padding: 0 0.4em;
     border-radius: 3px; vertical-align: middle; letter-spacing: 0.05em; text-shadow: none; }
 .kill-notif .feed-stars { color: #e6c25a; text-shadow: none; }
+
+/* Rank insignia (D-04) before a player's name: roster chip, Tab scoreboard, results rows and the rank line */
+.mp-ins { display: inline-block; width: 18px; height: 18px; margin-right: 5px; vertical-align: -4px; }
+#net-status .net-pilot .mp-ins { width: 14px; height: 14px; margin-right: 4px; vertical-align: -3px; }
+#scoreboard .mp-ins { width: 18px; height: 18px; }
+#match-end .me-rank .mp-ins { width: 22px; height: 22px; margin-right: 0; vertical-align: middle; }
+body.touch #scoreboard .mp-ins { width: 16px; height: 16px; }

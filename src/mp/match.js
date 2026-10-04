@@ -8,6 +8,7 @@
  * career once per match (careerLink.js commitMatchEnd) and the results itemise the pilot's XP — kills, objectives, medals,
  * the bonus, the total and what it made in the career — list every pilot's total and show the rank after the commit.
  * The combat medals (MATCH-04) each pilot earned (MATCH end medals) show as chips under its row, the pilot's own in the itemised block.
+ * A player's row and the rank line carry the rank insignia (D-04): yours from the career, others' from their relayed pilot (no bot has one).
  */
 import { MODES, MSG, TEAMS } from '../net/protocol.js';
 import { net, onNet } from '../net/net.js';
@@ -16,6 +17,8 @@ import { resetProgression } from '../game/progression.js';
 import { showNotification } from '../ui/notifications.js';
 import { MEDALS, MP_BONUS, RANKS } from '../career/catalog.js';
 import { commitMatchEnd } from './careerLink.js';
+import { careerPilot } from '../career/career.js';
+import { insigniaCanvas } from '../ui/insignia.js';
 
 const hud = document.createElement('div');
 hud.id = 'match-hud'; hud.hidden = true; hud.setAttribute('aria-live', 'polite');
@@ -31,6 +34,19 @@ const pilotName = key => {
     return id === net.id ? net.name : net.peers.get(id)?.name ?? 'pilot';
 };
 const nameOf = key => (typeof key === 'string' && key.startsWith('b:') ? `${pilotName(key)} · bot` : key === `p${net.id}` ? `${net.name} (you)` : pilotName(key));
+const insignias = new Map(); // rank → data URL
+/** An insignia <img> for a rank 1..20 (drawn once per rank), or '' (a bot, a pilot who left). */
+const insignia = rank => {
+    if (!(Number.isInteger(rank) && rank >= 1 && rank <= 20)) return '';
+    if (!insignias.has(rank)) insignias.set(rank, insigniaCanvas(rank, 36).toDataURL());
+    return `<img class="mp-ins" src="${insignias.get(rank)}" alt="Rank ${rank}">`;
+};
+/** A player key's rank: yours from the career, a peer's from its pilot; null for a bot or someone no longer here. */
+const rankOf = key => {
+    if (typeof key !== 'string' || !key.startsWith('p')) return null;
+    const id = Number(key.slice(1));
+    return id === net.id ? careerPilot().rank : net.peers.get(id)?.pilot?.rank ?? null;
+};
 const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
 const num = v => (Number.isFinite(+v) ? +v : 0);
 const ffa = () => MODES[net.mode]?.match === 'ffa';
@@ -77,7 +93,7 @@ function careerLines(career, draw, medals = []) {
     const items = [part('Kills', l.kills), part('Objectives', l.objectives), part('Medals', l.medals), part(draw ? 'Draw bonus' : 'Win bonus', l.win)];
     const r = career.rank, next = r.next === null ? null : RANKS[r.rank]?.name;
     return `<div class="me-xp">${esc(items.join(' · '))} · <b>Total ${num(l.total)}</b> · Career +${num(career.careerXp)} (multiplayer +${Math.round((MP_BONUS - 1) * 100)} %)${medalChips(medals)}</div>
-        <div class="me-rank"><span class="me-rank-name">${esc(r.name)}</span><span class="me-rank-bar"><i style="width:${Math.round(num(r.progress) * 100)}%"></i></span>
+        <div class="me-rank">${insignia(r.rank)}<span class="me-rank-name">${esc(r.name)}</span><span class="me-rank-bar"><i style="width:${Math.round(num(r.progress) * 100)}%"></i></span>
         <span class="me-rank-next">${next ? `${num(r.toNext)} XP to ${esc(next)}` : 'top rank'}</span></div>`;
 }
 
@@ -105,7 +121,7 @@ export function showMatchEnd(m, career = null) {
         ${reason ? `<div class="me-reason">${esc(reason)}</div>` : ''}
         <div class="me-score">${score}</div>
         ${careerLines(career, draw, medalsOf(m, `p${net.id}`))}
-        <ol class="me-best">${best.map(r => `<li><span style="color:${TEAMS[r.team]?.css ?? '#fff'}">${esc(r.name)}</span><span>${r.k}K / ${r.d}D${xp[r.key] ? ` · ${num(xp[r.key].total)} XP` : ''}</span>${medalChips(medalsOf(m, r.key))}</li>`).join('')}</ol>
+        <ol class="me-best">${best.map(r => `<li><span style="color:${TEAMS[r.team]?.css ?? '#fff'}">${insignia(rankOf(r.key))}${esc(r.name)}</span><span>${r.k}K / ${r.d}D${xp[r.key] ? ` · ${num(xp[r.key].total)} XP` : ''}</span>${medalChips(medalsOf(m, r.key))}</li>`).join('')}</ol>
         <div class="me-next">Next match in <b></b> s</div>`;
     el.hidden = false;
     tick();

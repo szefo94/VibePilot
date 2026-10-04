@@ -265,6 +265,38 @@ try {
         check('tdmPeerCosmetics', seen && a.team === 0 && view?.paint === 'gold_leaf' && view.decal === 'skull' && view.trail === 'gold' && view.band === TEAMS[a.team].color
             && view.rank === 20 && view.title === 'living_legend' && view.tagTitle === 'Living Legend' && view.decalMesh && view.bandMesh
             && aWorld && mp.stats().worldMismatches === 0, { seen, team: a.team, view, aWorld, mismatches: mp.stats().worldMismatches });
+        // Alpha's gold trail follows its plane on Bravo's screen; the insignia sits before Alpha's name on Bravo's roster chip,
+        // Tab scoreboard and results rows (bots: none)
+        const trailed = await until(B, async id => (await import('./src/mp/remotePlanes.js'))._remoteDebug().some(v => v.id === id && v.trailShown && v.trailPoints > 10), a.id, 15000);
+        const ui = await B.evaluate(async id => {
+            const S = await import('./src/mp/scoreboard.js'), M = await import('./src/mp/match.js'), { net } = await import('./src/net/net.js');
+            const rows = S.scoreboardRows();
+            const chip = [...document.querySelectorAll('#net-status .net-pilot')].filter(el => el.querySelector('img.mp-ins')).map(el => ({ text: el.textContent, alt: el.querySelector('img.mp-ins').alt }));
+            M.showMatchEnd({ winner: 0, reason: 'score', score: [1, 0], left: 3000,
+                stats: { [`p${id}`]: { k: 3, d: 0, team: 0 }, [`p${net.id}`]: { k: 1, d: 1, team: 1 }, 'b:Botty': { k: 2, d: 0, team: 1 } } });
+            const results = [...document.querySelectorAll('#match-end .me-best li')].map(li => ({ text: li.textContent.slice(0, 40), alt: li.querySelector('img.mp-ins')?.alt ?? null }));
+            M.hideMatchEnd();
+            return { peerRank: rows.find(r => r.key === `p${id}`)?.rank, youRank: rows.find(r => r.you)?.rank, botRanks: [...new Set(rows.filter(r => r.bot).map(r => r.rank))], chip, results };
+        }, a.id);
+        const resRow = name => ui.results.find(r => r.text.includes(name));
+        check('peerInsigniaEverywhere', trailed && ui.peerRank === 20 && ui.youRank === 1 && ui.botRanks.join() === '0'
+            && ui.chip.some(c => c.text.startsWith('Alpha') && c.alt === 'Rank 20') && ui.chip.some(c => c.text.startsWith('Bravo') && c.alt === 'Rank 1') && ui.chip.length === 2
+            && resRow('Alpha')?.alt === 'Rank 20' && resRow('Bravo')?.alt === 'Rank 1' && resRow('Botty')?.alt === null, { trailed, ...ui });
+        // A look saved in the Hangar while online reaches the room by rejoining it (a reload with autostart under the same name)
+        const rejoined = A.waitForNavigation({ waitUntil: 'load', timeout: 120000 }); // poll only the loaded page (its modules need three.js first)
+        await A.evaluate(async () => {
+            const C = await import('./src/career/career.js'), { runHooks } = await import('./src/game/hooks.js');
+            window.__beforeRejoin = true;
+            C.setCosmetics({ paint: 'crimson' }); C.flush();
+            runHooks('cosmeticsChanged', C.careerView().cosmetics);
+        });
+        await rejoined;
+        await until(A, async () => !window.__beforeRejoin && (await import('./src/net/net.js')).net.status === 'online' && (await import('./src/entities/registry.js')).groundUnits.some(u => u.userData.netId), undefined, 120000);
+        a = await stats(A);
+        const url = new URL(A.url());
+        const repainted = await until(B, async id => (await import('./src/mp/remotePlanes.js'))._remoteDebug().some(v => v.id === id && v.paint === 'crimson'), a.id, 30000);
+        check('hangarChangeRejoins', repainted && url.searchParams.get('name') === 'Alpha' && url.searchParams.has('autostart') && url.searchParams.get('room') === 'probe' && a.team === 0,
+            { repainted, url: url.search, team: a.team });
         await A.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('vibepilot_career')) localStorage.removeItem(k); });
     }
 
