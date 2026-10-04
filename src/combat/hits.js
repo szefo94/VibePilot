@@ -69,6 +69,7 @@ export function beginHits(weapon, { remote = false, shooter = null } = {}) {
                     if (kind === 'ground') killGroundUnit(target, { reward });
                     else if (kind === 'air') destroyAirUnit(target, { reward });
                     else destroyLogicalEnemy(target.id, { reward });
+                    if (reward) runHooks('playerKill', target, weapon, target.isRival ? 'ace' : 'unit'); // career stats
                 }
                 markCloseKill(false);
             };

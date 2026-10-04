@@ -809,6 +809,51 @@ const probes = {
             && closed.gone && closed.awaiting && closed.focus === 'hangar' && !closed.startInert && closed.stored === 7000; // closing flushes
         return { enabled, open: open && { ...open, text: open.text.slice(0, 160) }, closed, pass };
     }, { query: '' }),
+    // PROF-03: a single-player sortie feeds the lifetime stats — a rewarded kill (playerKill hook, hits.js) and a game
+    // over (gameOver hook) — and the Pilot tab lists them
+    async careerStats(page) {
+        const clearCareer = () => page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('vibepilot_career')) localStorage.removeItem(k); });
+        const oldBest = await page.evaluate(() => localStorage.getItem('vibepilot_hs'));
+        await clearCareer();
+        await page.evaluate(() => localStorage.removeItem('vibepilot_hs')); // so 777 is a new best here too
+        await page.reload({ waitUntil: 'load' });
+        await worldReady(page);
+        const sortie = await page.evaluate(async () => {
+            const { state } = await import('./src/state.js');
+            const { groundUnits } = await import('./src/entities/registry.js');
+            const { canDamageGround } = await import('./src/combat/damage.js');
+            const { beginHits } = await import('./src/combat/hits.js');
+            const { triggerGameOver } = await import('./src/game/gameOver.js');
+            state.isPaused = true;
+            const unit = groundUnits.find(u => u.userData.hp > 0 && canDamageGround(u, 'missile'));
+            const hits = beginHits('missile');
+            const damaged = hits.damage(unit, 1e6);
+            const { kills } = hits.finish();
+            state.isPaused = false;
+            state.score = 777;
+            triggerGameOver();
+            return { damaged, kills, gameOver: state.isGameOver };
+        });
+        await page.evaluate(async () => (await import('./src/career/career.js')).flush());
+        await page.reload({ waitUntil: 'load' });
+        await worldReady(page);
+        const after = await page.evaluate(async () => {
+            (await import('./src/state.js')).state.isPaused = true;
+            const C = await import('./src/career/career.js');
+            const { openHangar, closeHangar } = await import('./src/ui/hangar.js');
+            const v = C.careerView();
+            openHangar();
+            const text = document.getElementById('hangar')?.textContent ?? '';
+            closeHangar();
+            return { unit: v.stats.kills.unit, missile: v.stats.weapons.missile, deaths: v.stats.deaths, bestScore: v.stats.bestScore, sorties: v.stats.sorties, text: text.replace(/\s+/g, ' ').slice(0, 600) };
+        });
+        await clearCareer();
+        await page.evaluate(hs => { if (hs === null) localStorage.removeItem('vibepilot_hs'); else localStorage.setItem('vibepilot_hs', hs); }, oldBest);
+        const pass = sortie.damaged && sortie.kills === 1 && sortie.gameOver
+            && after.unit >= 1 && after.missile >= 1 && after.deaths >= 1 && after.bestScore >= 777
+            && after.text.includes('Best score') && after.text.includes('777') && after.text.includes('Missile');
+        return { sortie, after, pass };
+    },
     // #21 an enabled splash holds the simulation until dismissed
     // Combo: kills close together raise the multiplier; a close gun kill pays 1.5×
     async combo(page) {

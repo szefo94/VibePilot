@@ -16,6 +16,7 @@ import { _gameOverPos } from '../player/camera.js';
 import { onGameOver, mainMenuLabel } from './session.js';
 import { missionProgress } from './mission.js';
 import { acesShotDown } from '../entities/rival.js';
+import { runHooks } from './hooks.js';
 import { RULES } from './rules.js';
 import { playerDown, respawnPlayer } from './respawn.js';
 import { onRespawnHere } from './session.js';
@@ -33,6 +34,7 @@ export function triggerGameOver({ victory = false } = {}) {
     state._goOrbitYaw = 0; state._goOrbitPitch = 0.3;
     if (victory) { state.score += MISSION_COMPLETE_BONUS; scoreElement.textContent = state.score; }
     if (state.score > state._highScore) { state._highScore = state.score; storageSet('vibepilot_hs', state.score); } // G5 — never throws
+    runHooks('gameOver', { victory, aces: acesShotDown() }); // the pilot career: best score, missions, deaths, aces
     const _isNewBest = state.score >= state._highScore;
     const { conquered, total } = missionProgress(), aces = acesShotDown();
     gameOverElement.classList.toggle('victory', victory);

@@ -699,10 +699,14 @@ body:has(#settings-dialog:not([hidden])) #paused { visibility: hidden; }
 .pilot-xp-bar { height: 8px; background: rgba(0, 255, 136, 0.12); border: 1px solid var(--hud-border); }
 .pilot-xp-fill { height: 100%; background: var(--hud-primary); box-shadow: 0 0 6px var(--hud-primary); }
 .pilot-xp-text { font-size: 12px; margin-top: 4px; opacity: 0.85; }
+.pilot-stats { display: grid; grid-template-columns: max-content 1fr; gap: 3px 14px; margin: 10px 0 0; font-size: 13px; }
+.pilot-stats dt { opacity: 0.75; text-transform: uppercase; font-size: 11px; letter-spacing: 0.08em; align-self: center; }
+.pilot-stats dd { margin: 0; color: #d8ffe9; overflow-wrap: anywhere; }
 @media (max-height: 500px) {
     #hangar { padding: 8px 12px; gap: 6px; }
     #hangar .menu-hint { display: none; }
     .pilot-rank { padding: 4px 8px; }
+    .pilot-stats { grid-template-columns: repeat(2, max-content 1fr); font-size: 12px; gap: 2px 10px; }
 }
 
 /* ── Mission objective (game/mission.js) ───────────────────────── */

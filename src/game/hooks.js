@@ -13,6 +13,12 @@
  *   bossEvent   (event, boss)        Freaky mode: 'spawn' · 'enrage' · 'leaving' · 'escape' · 'defeat' (entities/bosses.js)
  *   playerFired (weapon, detail)  the player fired: 'gun' | 'missile' | 'bomb' | 'napalm' | 'flare' (combat/weapons.js);
  *                            detail holds live/scratch vectors — read them immediately, don't keep them
+ *   playerKill  (target, weapon, kind)  a rewarded kill by this player, after it is applied: kind 'unit' | 'ace'
+ *                            (combat/hits.js; not for remote-applied hits or an ace's kills) — career stats listen
+ *   gameOver    ({ victory, aces })  a single-player run ended: shot down or mission complete; aces = aces downed
+ *                            on this page so far (game/gameOver.js)
+ *   cosmeticsChanged (cosmetics)  the Hangar saved a new look for the pilot (ui/hangar.js, 03-06)
+ *   matchPhase  (phase, m)   a multiplayer match changed phase: warmup · live · results (mp/match.js)
  */
 const lists = new Map();
 export function onHook(name, fn) { if (!lists.has(name)) lists.set(name, []); lists.get(name).push(fn); }
