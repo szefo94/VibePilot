@@ -47,7 +47,7 @@ import { startFlag } from './flag.js';
 import { openRoomPicker } from './rooms.js';
 import { startPlot, updatePlot } from './plot.js';
 import { setMainMenuAction } from '../game/session.js';
-import { startMatches } from './match.js';
+import { matchStatusText, startMatches } from './match.js';
 import { startScoreboard } from './scoreboard.js';
 import { hideMapPicker } from '../ui/mapPicker.js';
 
@@ -57,7 +57,8 @@ if (net.enabled) {
     if (enemies) startCoop();
     startWorldManifest(); // every mode: the room's terrain for the server (BOT-09), and a warning if our map differs
     startBots(net.mode); // tdm: the server's team bots, drawn here; pvp/coop: Ace Hunt on the host (RULES.ace)
-    if (MODES[net.mode].teams) { startFlag(); startMatches(); } // tdm: the flag in the middle (the bots' first waypoint); matches to a score limit
+    if (MODES[net.mode].teams) startFlag(); // tdm: the flag in the middle (the bots' first waypoint)
+    if (MODES[net.mode].match) startMatches(); // tdm, pvp: the server's match lifecycle (warmup, live, results, next)
     if (enemies) startPlot(); // Freaky mode: the host's quests, bosses and minions for the whole room
     hideMapPicker(); // the room decides the map
     startScoreboard(); // Tab (⊞ on a phone): everyone's kills and deaths
@@ -196,7 +197,7 @@ if (net.enabled) {
             pilots.sort((a, b) => b.k - a.k || a.d - b.d); // best first
             if (MODES[net.mode].teams) { // scoreboard, then each team
                 const board = document.createElement('div'); board.className = 'net-score';
-                board.innerHTML = TEAMS.map((t, i) => `<span style="color:${t.css}">${t.name.toUpperCase()} ${net.score?.[i] ?? 0}</span>`).join(' : ') + (net.scoreLimit ? `<span class="net-limit"> · first to ${net.scoreLimit}</span>` : '');
+                board.innerHTML = TEAMS.map((t, i) => `<span style="color:${t.css}">${t.name.toUpperCase()} ${net.score?.[i] ?? 0}</span>`).join(' : ') + (matchStatusText(true) ? `<span class="net-limit"> · ${matchStatusText(true)}</span>` : '');
                 rows.push(board);
                 for (const team of [0, 1]) {
                     const h = document.createElement('div'); h.className = 'net-team'; h.style.color = TEAMS[team].css;

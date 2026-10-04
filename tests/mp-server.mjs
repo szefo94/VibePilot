@@ -11,7 +11,9 @@ import { BOT_SLOTS } from '../server/sim/botDirector.mjs';
 import { BOT_HIT_BUDGET_PER_S, BOT_XP, RAM_RANGE } from '../server/sim/roomSim.mjs';
 import { RIVAL } from '../src/config.js';
 
-const srv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0 }); // rooms go as soon as they empty (roomsCleanedUp)
+/** Servers whose checks are not about the match lifecycle: no warmup, a score limit nobody reaches, no time limit (Pitfall 6). */
+const NO_LIFECYCLE = { warmupMs: 0, scoreLimit: 1000, timeLimitMs: 0 };
+const srv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0, match: NO_LIFECYCLE }); // rooms go as soon as they empty (roomsCleanedUp)
 const WS = `ws://127.0.0.1:${srv.port}`, HTTP = `http://127.0.0.1:${srv.port}`;
 const wait = ms => new Promise(r => setTimeout(r, ms));
 let failures = 0;
@@ -225,41 +227,56 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
         && !st['b:Viper'] && !st['b:Hawk'], st);
 }
 
-// Team deathmatch matches: first to the limit wins, nothing scores in between, a fresh match restarts everyone
+// Match lifecycle (MATCH-01): warmup (nothing scores) → live → first to the limit → results (nothing scores) → the next
+// warmup (everyone back at the team start, scores reset) → live again — all on the server's clock, nobody pressing anything
 {
-    const msrv = await startMpServer({ port: 0, log: () => {}, match: { scoreLimit: 2, restartMs: 300 } }), url = `ws://127.0.0.1:${msrv.port}`;
+    const msrv = await startMpServer({ port: 0, log: () => {}, match: { warmupMs: 300, scoreLimit: 2, timeLimitMs: 0, resultsMs: 400 } }), url = `ws://127.0.0.1:${msrv.port}`;
     const hello = name => ({ mode: 'tdm', room: 'm', name });
-    const mr1 = await client(hello('R1'), url), mb1 = await client(hello('B1'), url), mr2 = await client(hello('R2'), url), mb2 = await client(hello('B2'), url);
-    check('matchLimitInWelcome', mr1.first.scoreLimit === 2 && mr1.first.match === null && mb1.first.team === 1 && mb2.first.team === 1);
+    const room = () => msrv.debugRoom('tdm:m');
+    const mr1 = await client(hello('R1'), url), mb1 = await client(hello('B1'), url);
+    const w = mr1.first.match;
+    check('lifecycleWelcomeWarmup', w?.phase === 'warmup' && w.left > 0 && w.left <= 300 && w.scoreLimit === 2 && mr1.first.scoreLimit === 2 && mb1.first.team === 1, { w, limit: mr1.first.scoreLimit });
     const shoot = (from, to) => from.ws.send(encode(MSG.HIT, { target: to.first.id, dmg: 4, w: 'bullet' })); // a DOWN credits only a relayed hit
-    shoot(mr1, mb1); shoot(mr1, mb2);
+    shoot(mb1, mr1);
+    await wait(40);
+    mr1.ws.send(encode(MSG.DOWN, { by: mb1.first.id }));                     // in the warmup: no score, no kill, no death
+    await wait(60);
+    check('warmupNoScore', room().match.phase === 'warmup' && JSON.stringify(room().score) === '[0,0]' && Object.keys(room().stats).length === 0, { phase: room().match.phase, score: room().score, stats: room().stats });
+    await until(() => got(mb1, MSG.MATCH).some(m => m.phase === 'live'), 1500);
+    const live = got(mb1, MSG.MATCH).find(m => m.phase === 'live');
+    check('lifecycleGoesLive', live?.left === null && live.scoreLimit === 2 && room().match.phase === 'live', live);
+    const mr2 = await client(hello('R2'), url), mb2 = await client(hello('B2'), url);
+    shoot(mr2, mb1); shoot(mr2, mb2);
     await wait(80);
-    mb1.ws.send(encode(MSG.DOWN, { by: mr1.first.id }));
-    mb2.ws.send(encode(MSG.DOWN, { by: mr1.first.id }));                     // Red reaches 2
+    mb1.ws.send(encode(MSG.DOWN, { by: mr2.first.id }));
+    mb2.ws.send(encode(MSG.DOWN, { by: mr2.first.id }));                     // Red reaches exactly 2
+    await until(() => got(mr2, MSG.MATCH).some(m => m.phase === 'end'));
+    const end = got(mr2, MSG.MATCH).find(m => m.phase === 'end');
+    check('scoreLimitEnds', end?.winner === 0 && end.reason === 'score' && JSON.stringify(end.score) === '[2,0]' && end.stats[`p${mr2.first.id}`]?.k === 2 && end.left > 0 && end.left <= 400, end);
+    mr2.ws.send(encode(MSG.DOWN, {}));                                       // the results: a crash would give Blue a point
     await wait(80);
-    mr2.ws.send(encode(MSG.DOWN, { by: mb1.first.id }));                     // between matches: no score
-    await wait(80);
-    const end = got(mr2, MSG.MATCH)[0];
-    check('matchEnds', end?.phase === 'end' && end.winner === 0 && JSON.stringify(end.score) === '[2,0]' && end.stats[`p${mr1.first.id}`]?.k === 2 && end.restartIn > 0, end);
-    check('noScoreBetweenMatches', JSON.stringify(got(mr1, MSG.SCORE).at(-1)?.score) === '[2,0]', got(mr1, MSG.SCORE).at(-1));
+    check('noScoreAfterEnd', JSON.stringify(room().score) === '[2,0]' && JSON.stringify(got(mr1, MSG.SCORE).at(-1)?.score) === '[2,0]' && !room().stats[`p${mr2.first.id}`]?.d, { score: room().score, stats: room().stats });
     const late = await client(hello('Late'), url);
-    check('lateJoinerSeesMatchEnd', late.first.match?.phase === 'end' && late.first.match.winner === 0);
-    await wait(400);
-    const spawns = [mr1, mb1, mr2, mb2].map(c => got(c, MSG.SPAWN).length);
-    check('matchRestarts', got(mr1, MSG.MATCH).at(-1)?.phase === 'start' && got(mr1, MSG.MATCH).at(-1).limit === 2 && JSON.stringify(got(mr1, MSG.SCORE).at(-1)?.score) === '[0,0]'
-        && Object.keys(got(mr1, MSG.SCORE).at(-1).stats).length === 0 && spawns.every(n => n >= 1), { last: got(mr1, MSG.MATCH).at(-1), spawns });
-    shoot(mr2, mb1);
+    check('lateJoinerSeesPhase', late.first.match?.phase === 'end' && late.first.match.winner === 0 && late.first.match.reason === 'score' && late.first.match.left > 0, late.first.match);
+    const everyone = [mr1, mb1, mr2, mb2, late], spawns0 = everyone.map(c => got(c, MSG.SPAWN).length);
+    await until(() => got(mr1, MSG.MATCH).some(m => m.phase === 'warmup'), 1500);
+    await wait(60);
+    const warm = got(mr1, MSG.MATCH).find(m => m.phase === 'warmup'), lastScore = got(mr1, MSG.SCORE).at(-1);
+    check('resultsThenWarmup', warm?.left > 0 && JSON.stringify(lastScore?.score) === '[0,0]' && Object.keys(lastScore.stats).length === 0 && everyone.every((c, i) => got(c, MSG.SPAWN).length > spawns0[i])
+        && everyone.every(c => room().players.get(c.first.id)?.alive), { warm, lastScore, spawns: everyone.map(c => got(c, MSG.SPAWN).length) });
+    await until(() => got(mr1, MSG.MATCH).filter(m => m.phase === 'live').length >= 2, 1500);
+    shoot(mb1, mr1);
+    await wait(40);
+    mr1.ws.send(encode(MSG.DOWN, { by: mb1.first.id }));                     // the next match scores again
     await wait(80);
-    mb1.ws.send(encode(MSG.DOWN, { by: mr2.first.id }));                     // the fresh match scores again
-    await wait(80);
-    check('freshMatchScores', JSON.stringify(got(mr1, MSG.SCORE).at(-1)?.score) === '[1,0]', got(mr1, MSG.SCORE).at(-1));
-    for (const c of [mr1, mb1, mr2, mb2, late]) c.ws.close();
+    check('cyclesAgain', got(mr1, MSG.MATCH).map(m => m.phase).join() === 'live,end,warmup,live' && JSON.stringify(room().score) === '[0,1]', { phases: got(mr1, MSG.MATCH).map(m => m.phase), score: room().score });
+    for (const c of everyone) c.ws.close();
     await msrv.close();
 }
 
 // World Manifest (BOT-09): the first client to report its hash uploads its world; later clients are checked against it
 {
-    const wsrv = await startMpServer({ port: 0, log: () => {} }), url = `ws://127.0.0.1:${wsrv.port}`, http = `http://127.0.0.1:${wsrv.port}`;
+    const wsrv = await startMpServer({ port: 0, log: () => {}, match: NO_LIFECYCLE }), url = `ws://127.0.0.1:${wsrv.port}`, http = `http://127.0.0.1:${wsrv.port}`;
     const fA = field(-500.37, -400.11, 60, 50, (i, j) => 30 * Math.sin(i * 0.31) * Math.cos(j * 0.23) + 12.345 + i * 0.017);
     const fB = field(300.5, 200.25, 40, 40, (i, j) => -6.2 + 40 * Math.exp(-((i - 20) ** 2 + (j - 20) ** 2) / 90) + 0.033 * j);
     const units = [
@@ -344,7 +361,7 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
 // WR-06: the room's map is one client's upload — when most of the room has another map, or its uploader left with nobody
 // else on that map, the server drops it and asks a client with the most reported map for a new one
 {
-    const msrv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0 }), url = `ws://127.0.0.1:${msrv.port}`, http = `http://127.0.0.1:${msrv.port}`, SEED = 4545;
+    const msrv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0, match: NO_LIFECYCLE }), url = `ws://127.0.0.1:${msrv.port}`, http = `http://127.0.0.1:${msrv.port}`, SEED = 4545;
     const fld = field(-150, -150, 26, 26, (i, j) => 20 + i * 0.1 + j * 0.05);
     const unit = xp => ({ n: 'g0', kind: 'tank', p: [10, 20, 30], r: 6, hp: 100, xp, hostile: true, bombOnly: false, protector: null });
     const M = manifest(SEED, 'tdm', [fld], [unit(50)]), H = manifestHash(M);
@@ -392,7 +409,7 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
 // Enemy-base unit HP (BOT-08): once a room's World Manifest is in, the server's unit table decides every UNIT_HIT and
 // relays the hp after it to everyone, the shooter too; ids the manifest doesn't list keep the old relay
 {
-    const usrv = await startMpServer({ port: 0, log: () => {} }), url = `ws://127.0.0.1:${usrv.port}`, http = `http://127.0.0.1:${usrv.port}`, SEED = 4343;
+    const usrv = await startMpServer({ port: 0, log: () => {}, match: NO_LIFECYCLE }), url = `ws://127.0.0.1:${usrv.port}`, http = `http://127.0.0.1:${usrv.port}`, SEED = 4343;
     const hello = name => ({ mode: 'coop', room: 'units', name, seed: SEED });
     const units = [
         { n: 'g0', kind: 'turret', p: [10, 20, 30], r: 4, hp: 100, xp: 50, hostile: true, bombOnly: false, protector: 'g1' },
@@ -479,7 +496,7 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
 // flies them, checks players' hits on them and scores their kills; clients' BOT / BOT_DOWN are ignored there
 {
     const LIMIT = 3; // a ram scores for both teams (BOT-10): room for it before the deciding kill
-    const bsrv = await startMpServer({ port: 0, log: () => {}, match: { scoreLimit: LIMIT, restartMs: 300 }, emptyRoomTtlMs: 400 });
+    const bsrv = await startMpServer({ port: 0, log: () => {}, match: { warmupMs: 0, scoreLimit: LIMIT, timeLimitMs: 0, resultsMs: 300 }, emptyRoomTtlMs: 400 });
     const url = `ws://127.0.0.1:${bsrv.port}`, http = `http://127.0.0.1:${bsrv.port}`, SEED = 777;
     const hello = name => ({ mode: 'tdm', room: 'bots', name, seed: SEED });
     const M = manifest(SEED, 'tdm', [field(-150, -150, 26, 26, (i, j) => 20 + i * 0.1 + j * 0.05)], []), H = manifestHash(M);
@@ -606,7 +623,7 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
     report(red); fireMissile(red);
     room().score[0] = LIMIT - 1; room().score[1] = Math.min(room().score[1], LIMIT - 1); // whatever the bots' crashes added
     red.ws.send(encode(MSG.BOT_HIT, { bot: blueBot2.id, dmg: 1000, w: 'missile', p: near(red, -70) })); // Red reaches the limit
-    await until(() => got(red, MSG.MATCH).some(m => m.phase === 'start'), 3000);
+    await until(() => got(red, MSG.MATCH).some(m => m.phase === 'warmup'), 3000); // results, then the next match's warmup
     await wait(120);
     const fresh = [...room().sim.bots.values()];
     check('matchRestartsBots', lvlUp > 1 && got(red, MSG.MATCH)[0]?.phase === 'end' && got(red, MSG.MATCH)[0].winner === 0 && fresh.length === 7 && fresh.every(b => b.alive && b.ace.level === 1)
@@ -642,7 +659,7 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
 // Server bots fire (BOT-03, D-06, D-07, D-11): a bot's hit goes to its victim only (BOT_FIRE); the victim's DOWN is credited
 // from the server's own last-hit record whatever the client claims; flares are budgeted; bot missiles ride in SNAP.m
 {
-    const fsrv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0 });
+    const fsrv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0, match: NO_LIFECYCLE });
     const url = `ws://127.0.0.1:${fsrv.port}`, http = `http://127.0.0.1:${fsrv.port}`, SEED = 778;
     const hello = name => ({ mode: 'tdm', room: 'fire', name, seed: SEED });
     const M = manifest(SEED, 'tdm', [field(-150, -150, 26, 26, (i, j) => 20 + i * 0.1 + j * 0.05)], []), H = manifestHash(M);
@@ -713,7 +730,7 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
 // Server bots farm the enemy bases (BOT-08, D-11): a bot's hit on a unit is applied by the server's table and relayed to
 // every player as UNIT_HIT from 'b:<name>' with the hp; a unit it takes to 0 pays the bot its XP × RIVAL.farmXp
 {
-    const fsrv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0 });
+    const fsrv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0, match: NO_LIFECYCLE });
     const url = `ws://127.0.0.1:${fsrv.port}`, http = `http://127.0.0.1:${fsrv.port}`, SEED = 779;
     const hello = name => ({ mode: 'tdm', room: 'farm', name, seed: SEED });
     const far = (n, x, hp, xp) => ({ n, kind: 'tank', p: [x, 20, 2900], r: 6, hp, xp, hostile: true, bombOnly: false, protector: null }); // out of the bots' farm range
@@ -740,7 +757,7 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
 // BOT-10 collision scoring: enemy planes that collide both go down, each credited with the other's kill (each team +1);
 // a player's ram on another player is a claim the server checks; a death with no enemy credit scores for the other team
 {
-    const csrv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0 }), url = `ws://127.0.0.1:${csrv.port}`;
+    const csrv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0, match: NO_LIFECYCLE }), url = `ws://127.0.0.1:${csrv.port}`;
     const hello = name => ({ mode: 'tdm', room: 'ram', name });
     const room = () => csrv.debugRoom('tdm:ram');
     const R1 = await client(hello('R1'), url), B1 = await client(hello('B1'), url), R2 = await client(hello('R2'), url);
@@ -799,7 +816,7 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
 
 // BOT-10: collision points go through the score limit like any kill — the rammed plane scores first, nothing after the end
 {
-    const msrv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0, match: { scoreLimit: 2, restartMs: 300 } }), url = `ws://127.0.0.1:${msrv.port}`;
+    const msrv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0, match: { warmupMs: 0, scoreLimit: 2, timeLimitMs: 0, resultsMs: 300 } }), url = `ws://127.0.0.1:${msrv.port}`;
     const hello = name => ({ mode: 'tdm', room: 'end', name });
     const room = () => msrv.debugRoom('tdm:end');
     const R = await client(hello('R'), url), B = await client(hello('B'), url);
@@ -810,7 +827,7 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
     await until(() => got(R, MSG.MATCH).length > 0 && got(R, MSG.DOWN).length >= 2);
     await wait(60);
     const end = got(R, MSG.MATCH)[0];
-    check('collisionEndsMatch', end?.phase === 'end' && end.winner === 0 && JSON.stringify(end.score) === '[2,1]' && got(R, MSG.DOWN).length === 2
+    check('collisionEndsMatch', end?.phase === 'end' && end.reason === 'score' && end.winner === 0 && JSON.stringify(end.score) === '[2,1]' && got(R, MSG.DOWN).length === 2
         && JSON.stringify(room().score) === '[2,1]', { end, score: room().score, downs: got(R, MSG.DOWN) });
     for (const c of [R, B]) c.ws.close();
     await msrv.close();
@@ -819,7 +836,7 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
 // BOT-10 with server bots: an enemy mid-air is a kill and a death for each bot (each team +1); a teammate mid-air and a
 // crash give the other team the points, nobody the kill
 {
-    const ssrv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0 });
+    const ssrv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0, match: NO_LIFECYCLE });
     const url = `ws://127.0.0.1:${ssrv.port}`, http = `http://127.0.0.1:${ssrv.port}`, SEED = 780;
     const hello = name => ({ mode: 'tdm', room: 'air', name, seed: SEED });
     const M = manifest(SEED, 'tdm', [field(-150, -150, 26, 26, (i, j) => 20 + i * 0.1 + j * 0.05)], []), H = manifestHash(M);
@@ -869,7 +886,7 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
 // CR-02: an object with its own toString / valueOf where the server expects a string or number used to throw in the
 // message handler and end the process — before joining (HELLO's room) as well as after
 {
-    const esrv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0 }), url = `ws://127.0.0.1:${esrv.port}`;
+    const esrv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0, match: NO_LIFECYCLE }), url = `ws://127.0.0.1:${esrv.port}`;
     const evil = { toString: 1 }, evil2 = { valueOf: {} };
     const dec = decode(JSON.stringify({ t: MSG.HELLO, room: evil, name: { inner: evil2 }, list: [evil] }));
     check('decodeDropsPrimitiveOverrides', dec && dec.room === undefined && dec.name.inner === undefined && dec.list[0] === undefined && decode('{"t":"ping","toString":1}') === null, dec);
@@ -919,7 +936,7 @@ await srv.close();
 // TLS: https:// page and wss:// connection with a self-signed certificate
 const { default: selfsigned } = await import('selfsigned');
 const pems = await selfsigned.generate([{ name: 'commonName', value: 'test' }], { keySize: 2048, algorithm: 'sha256' });
-const tlsSrv = await startMpServer({ port: 0, log: () => {}, tls: { cert: pems.cert, key: pems.private } });
+const tlsSrv = await startMpServer({ port: 0, log: () => {}, match: NO_LIFECYCLE, tls: { cert: pems.cert, key: pems.private } });
 const tlsWelcome = await new Promise((done, fail) => {
     const ws = new WebSocket(`wss://127.0.0.1:${tlsSrv.port}`, { rejectUnauthorized: false });
     ws.on('open', () => ws.send(encode(MSG.HELLO, { v: PROTOCOL_VERSION, mode: 'skies', room: 'tls', name: 'T', seed: 7 })));
@@ -1015,7 +1032,7 @@ await tlsSrv.close();
 // Public-server residuals (01-SECURITY IN-03, IN-02, DOWN credit), /health through the tunnel, the Pages redirect (D-09), maxRooms
 {
     const lines = [];
-    const psrv = await startMpServer({ port: 0, log: line => lines.push(String(line)) });
+    const psrv = await startMpServer({ port: 0, log: line => lines.push(String(line)), match: NO_LIFECYCLE });
     const url = `ws://127.0.0.1:${psrv.port}`, http = `http://127.0.0.1:${psrv.port}`;
 
     // IN-03: an untokened upload is answered at once and its socket closed, without reading the (large, slow) body
@@ -1151,7 +1168,7 @@ await tlsSrv.close();
 // Bench mode (CAP-02): a live TDM room's load lands in one row a second, and GET /bench serves them to direct requests only
 {
     const rows = [], SEED = 919;
-    const bsrv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0, bench: row => rows.push(row) });
+    const bsrv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0, match: NO_LIFECYCLE, bench: row => rows.push(row) });
     const url = `ws://127.0.0.1:${bsrv.port}`, http = `http://127.0.0.1:${bsrv.port}`;
     const M = manifest(SEED, 'tdm', [field(-150, -150, 26, 26, (i, j) => 20 + i * 0.1 + j * 0.05)], []);
     const pilot = await client({ mode: 'tdm', room: 'bench', name: 'Bencher', seed: SEED }, url);
@@ -1191,7 +1208,7 @@ await tlsSrv.close();
     const SEED = 929, M = manifest(SEED, 'tdm', [field(-150, -150, 26, 26, (i, j) => 20 + i * 0.1 + j * 0.05)], []);
     /** A tdm room opened with HELLO `extra`, its manifest uploaded: the bots in the opener's SNAP (and a second HELLO's room). */
     const botsIn = async (opts, extra, room = 'sweep') => {
-        const s = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0, ...opts }), url = `ws://127.0.0.1:${s.port}`, http = `http://127.0.0.1:${s.port}`;
+        const s = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0, match: NO_LIFECYCLE, ...opts }), url = `ws://127.0.0.1:${s.port}`, http = `http://127.0.0.1:${s.port}`;
         const c = await client({ mode: 'tdm', room, name: 'Opener', seed: SEED, ...extra }, url);
         c.ws.send(encode(MSG.WORLD_HASH, { h: manifestHash(M) }));
         const up = await postWorld(http, `tdm:${room}`, await nextToken(c, 0), JSON.stringify(M));

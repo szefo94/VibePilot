@@ -10,6 +10,7 @@ import { net } from '../net/net.js';
 import { botRoster } from './bots.js';
 import { state } from '../state.js';
 import { menuOpen } from '../game/session.js';
+import { matchStatusText } from './match.js';
 
 const board = document.createElement('div');
 board.id = 'scoreboard'; board.hidden = true; board.setAttribute('role', 'dialog'); board.setAttribute('aria-label', 'Scoreboard');
@@ -40,9 +41,10 @@ function render() {
     const teams = MODES[net.mode]?.teams, rows = scoreboardRows();
     const table = list => `<table><thead><tr><th>Pilot</th><th>K</th><th>D</th><th>K/D</th><th></th></tr></thead><tbody>${list.map(r =>
         `<tr class="${r.you ? 'sb-you' : ''}"><td>${esc(r.name)}${r.bot ? ` <span class="sb-bot">BOT${r.stars ? ` ${'★'.repeat(r.stars)}` : ''}</span>` : ''}</td><td>${r.k}</td><td>${r.d}</td><td>${(r.k / Math.max(1, r.d)).toFixed(1)}</td><td class="sb-note">${esc(r.note)}</td></tr>`).join('')}</tbody></table>`;
-    const head = `<div class="sb-head">${esc(MODES[net.mode]?.label ?? 'Multiplayer')} · room ${esc(net.room)} · ${net.rtt} ms</div>`;
+    const status = MODES[net.mode]?.match ? matchStatusText(true) : '';
+    const head = `<div class="sb-head">${esc(MODES[net.mode]?.label ?? 'Multiplayer')} · room ${esc(net.room)} · ${net.rtt} ms${!teams && status ? ` · ${esc(status)}` : ''}</div>`;
     board.innerHTML = teams
-        ? `${head}<div class="sb-score">${TEAMS.map((t, i) => `<span style="color:${t.css}">${t.name.toUpperCase()} ${net.score?.[i] ?? 0}</span>`).join(' : ')}${net.scoreLimit ? ` <span class="sb-limit">first to ${net.scoreLimit}</span>` : ''}</div>
+        ? `${head}<div class="sb-score">${TEAMS.map((t, i) => `<span style="color:${t.css}">${t.name.toUpperCase()} ${net.score?.[i] ?? 0}</span>`).join(' : ')}${status ? ` <span class="sb-limit">${esc(status)}</span>` : ''}</div>
            <div class="sb-teams">${[0, 1].map(t => `<section style="--team:${TEAMS[t].css}"><h3>${TEAMS[t].name}${t === net.team ? ' (yours)' : ''}</h3>${table(rows.filter(r => r.team === t))}</section>`).join('')}</div>`
         : `${head}${table(rows)}`;
 }

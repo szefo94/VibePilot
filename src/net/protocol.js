@@ -13,8 +13,11 @@
  *          players don't take. No damage between teammates; the enemy bases fight everyone and give XP as usual.
  *          The server keeps the score (BOT-10): an enemy kill or a collision between enemy planes credits the killer's
  *          team (a collision: each team +1, each pilot a kill and a death); a death with no enemy credit (a crash, a
- *          teammate collision, a DOWN with no server record) gives the other team a point. First to MATCH.scoreLimit wins.
- *   pvp    every player for themselves: the enemy bases fight everyone (co-op), and every weapon also hits other players
+ *          teammate collision, a DOWN with no server record) gives the other team a point. Matches run back to back on
+ *          the server's clock (MATCH): warmup (nothing scores) → live (first to scoreLimit, or the lead when timeLimitMs
+ *          runs out) → sudden death on a tie (next score wins, a draw after suddenDeathMs) → results → the next warmup.
+ *   pvp    every player for themselves: the enemy bases fight everyone (co-op), and every weapon also hits other players;
+ *          timed matches with results (the most kills wins, a tie is a draw; a pilot reaching scoreLimit ends it early)
  *   coop   the same shared war, without damage between players
  *   skies  just flying together: no enemies, no damage
  */
@@ -26,9 +29,12 @@ export const DEFAULT_PORT = 8787;
 // pvp: players damage each other · enemies: shared enemy bases (kills synced, the host keeps moving units in step)
 // teams: two teams, no friendly fire, bots fill the teams, the server keeps the score
 // serverBots: the server flies and fights the bots (RoomSim) instead of the host; it checks BOT_HIT and originates BOT_DOWN
+// match: the server's match lifecycle (MATCH) — 'teams' (team score, sudden death on a tie) or 'ffa' (timed, the pilot with
+//   the most kills wins); none: free flight, everything scores as it happens (co-op, shared skies)
+// levelCap: in-match level boost stops at this level (HP, damage, ammo); XP and levels keep counting (D-09)
 export const MODES = Object.freeze({
-    tdm:   { label: 'Team deathmatch', pvp: true, enemies: true, hostAuthority: true, teams: true, serverBots: true },
-    pvp:   { label: 'PvP',         pvp: true,  enemies: true,  hostAuthority: true },
+    tdm:   { label: 'Team deathmatch', pvp: true, enemies: true, hostAuthority: true, teams: true, serverBots: true, match: 'teams', levelCap: 3 },
+    pvp:   { label: 'PvP',         pvp: true,  enemies: true,  hostAuthority: true, match: 'ffa' },
     coop:  { label: 'Co-op',       pvp: false, enemies: true,  hostAuthority: true },
     skies: { label: 'Shared skies', pvp: false, enemies: false, hostAuthority: false },
 });
@@ -76,8 +82,14 @@ export const DEFAULT_MODE = 'tdm';
 /** Every mode has a default room of this name, always listed by the room picker (GET /rooms). */
 export const DEFAULT_ROOM = 'lobby';
 export const TEAM_SIZE = 5;
-/** Team deathmatch matches: the first team to scoreLimit wins; a fresh match starts restartMs later (the server owns both). */
-export const MATCH = Object.freeze({ scoreLimit: 25, restartMs: 15000 });
+/**
+ * Match lifecycle defaults (modes with MODES[mode].match; the server's tick owns the clock, paused while a room is empty):
+ * warmupMs of free flight where nothing scores → live until scoreLimit (a team's score in tdm, a pilot's kills in pvp) or
+ * timeLimitMs (0: no time limit) → on a tdm tie at the time limit, sudden death until the next score or suddenDeathMs
+ * (0: a tie at the time limit is a draw at once) → resultsMs of results → the next warmup. A room's creator rules
+ * override scoreLimit / timeLimitMs (03-09); the server's `match` option overrides any of them (tests).
+ */
+export const MATCH = Object.freeze({ scoreLimit: 30, timeLimitMs: 480000, warmupMs: 15000, resultsMs: 20000, suddenDeathMs: 120000 });
 export const TEAMS = Object.freeze([
     { name: 'Red', color: 0xff4d4d, css: '#ff4d4d', bot: 0x8c1a1a },
     { name: 'Blue', color: 0x4da6ff, css: '#4da6ff', bot: 0x1a4d8c },
@@ -178,8 +190,10 @@ export const MSG = Object.freeze({
     WORLD_OK: 'wok',      // S→C  { h } — your world matches the room's
     WORLD_BAD: 'wbad',    // S→C  { h, room } — your world's hash h differs from the room's: a different map (the server logs and counts it)
     SCORE: 'score',       // S→C { score: [red, blue], stats: { 'p<id>' | 'b:<bot name>': { k, d, team } } } — after every shoot-down (also in WELCOME)
-    MATCH: 'match',       // S→C tdm: { phase: 'end', winner: 0 | 1, score, stats, restartIn (ms) } when a team reaches the limit, then
-                          // { phase: 'start', limit } as the fresh match begins (scores and kills/deaths reset; WELCOME has match + scoreLimit)
+    MATCH: 'match',       // S→C match modes (MODES.match), at every phase change: { phase: 'warmup' | 'live' | 'sudden' | 'end', left: ms left
+                          //   in this phase or null (no limit), scoreLimit, timeLimitMs }; 'end' adds winner (tdm 0 | 1 | null; pvp a pilot
+                          //   key 'p<id>' or null), reason ('score' | 'time' | 'sudden' | 'draw'), score, stats. Warmup resets scores and
+                          //   kills/deaths. WELCOME.match is the current phase message (null without a lifecycle), with scoreLimit + timeLimitMs
     // Freaky mode plot (src/mp/plot.js): the host runs the story, bosses and minions; the others show and join in
     QUEST: 'quest',       // host → others { q: snapshot | null, event?, xp? } — the quest (the server keeps the last for late joiners)
     BOSS: 'boss',         // host → others { s: boss snapshot | null, fx: [...], m: minions, ev: [events], hits: [{ target, dmg, w }] } — 10 Hz; hits go to each target only (BOT_FIRE)

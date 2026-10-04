@@ -92,9 +92,10 @@ export const isClientUrl = u => typeof u === 'string' && /^https?:\/\/[^\s?#]+\/
  * every bench hook a no-op and GET /bench a 404. */
 /** `benchTeamSize`: test-only (Sweep B), honoured only with `bench` — a new room's first HELLO may carry bts (1..benchTeamSize),
  * pilots per team for that room's bots; 0 (default) or no bench: every room is TEAM_SIZE a side and bts is ignored. */
-export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowedOrigins = [], serveGame = true, tls = null, log = console.log, geo = false, trustProxy = null, fancy = false, match = MATCH,
+export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowedOrigins = [], serveGame = true, tls = null, log = console.log, geo = false, trustProxy = null, fancy = false, match: matchOpt = {},
     emptyRoomTtlMs = 30000, maxPerIp = 0, maxClients = 0, maxRooms = LIMITS.maxRooms, clientUrl = null, bench: benchSink = null, benchTeamSize = 0 } = {}) {
     if (trustProxy !== 'cloudflare' && trustProxy !== 'xff') trustProxy = null; // anything else trusts no header
+    const match = { ...MATCH, ...matchOpt }; // the match lifecycle's timings and limits; tests pass partial objects
     if (!isClientUrl(clientUrl)) clientUrl = null;
     if (clientUrl) serveGame = false;
     let uploadsInFlight = 0; // POST /world bodies being read right now, every room together (≤ MAX_CONCURRENT_UPLOADS)
@@ -260,6 +261,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             // Sweep B (test-only): a bench server lets the room's first HELLO size its teams; later HELLOs never change it
             if (bench && benchTeamSize > 0 && Number.isInteger(m.bts) && m.bts >= 1 && m.bts <= benchTeamSize) room.teamSize = m.bts;
             rooms.set(key, room);
+            if (lifecycle(room)) enterPhase(room, 'warmup'); // a match mode starts with a warmup, before its first player is placed
         }
         if (room.players.size >= LIMITS.maxPlayers) return reject(c, 'room full');
         if (room.emptySince !== null) { room.emptySince = null; log(`↺ ${key} resumes (seed ${room.seed}, score ${room.score.join(' : ')})`); } // a rejoin: carry on
@@ -275,7 +277,8 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         room.players.set(c.id, c);
         if (MODES[room.mode].hostAuthority && room.hostId === null) room.hostId = c.id;
         const spawn = placeAtSpawn(c);
-        send(c, MSG.WELCOME, { units: room.units, unitHp: room.world.ready ? room.world.unitHp() : undefined, quest: room.quest, spawns: room.spawns, match: room.match && matchEnd(room), scoreLimit: MODES[room.mode].teams ? match.scoreLimit : undefined, id: c.id, slot: c.slot, team: c.team, score: room.score, stats: room.stats, mode: room.mode, room: room.name, seed: room.seed, hostId: room.hostId, spawn,
+        send(c, MSG.WELCOME, { units: room.units, unitHp: room.world.ready ? room.world.unitHp() : undefined, quest: room.quest, spawns: room.spawns, match: lifecycle(room) ? matchMsg(room) : null,
+            scoreLimit: lifecycle(room) ? limits(room).scoreLimit : undefined, timeLimitMs: lifecycle(room) ? limits(room).timeLimitMs : undefined, id: c.id, slot: c.slot, team: c.team, score: room.score, stats: room.stats, mode: room.mode, room: room.name, seed: room.seed, hostId: room.hostId, spawn,
             world: room.world.ready ? 'ready' : 'pending', bots: room.sim?.roster() ?? [],
             players: [...room.players.values()].filter(p => p !== c).map(p => ({ id: p.id, name: p.name, slot: p.slot, team: p.team })) });
         broadcast(room, MSG.JOIN, { id: c.id, name: c.name, slot: c.slot, team: c.team }, c);
@@ -337,7 +340,8 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
     function startSim(room) {
         if (!MODES[room.mode].serverBots || room.sim || !room.world.ready) return;
         const rng = mulberry32((room.seed ^ 0x5eed) >>> 0); // one seed, one match: every bot draw comes from the room's own stream
-        room.sim = createRoomSim({ world: room.world, rng, onEvent: ev => simEvent(room, ev) });
+        room.sim = createRoomSim({ world: room.world, rng, onEvent: ev => simEvent(room, ev), levelCap: MODES[room.mode].levelCap ?? null });
+        room.sim.setScoring?.(scoring(room)); // bots earn no XP outside a live match (the sim gates it, 03-03)
         room.director = createBotDirector(room.sim, rng, { teamSize: room.teamSize ?? TEAM_SIZE });
         syncBots(room);
     }
@@ -611,10 +615,10 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
                 {
                     const team = m.team === 0 || m.team === 1 ? m.team : null, byTeam = m.byTeam === 0 || m.byTeam === 1 ? m.byTeam : null;
                     const killer = room.players.has(m.by) ? `p${m.by}` : typeof m.byBot === 'string' && m.byBot ? `b:${m.byBot.slice(0, 24)}` : null;
-                    if (room.match) break; // between matches nothing scores
+                    if (!scoring(room)) break; // warmup and results: nothing scores
                     if (mode.teams && byTeam !== null && byTeam !== team) room.score[byTeam]++;
                     tally(room, `b:${m.name.slice(0, 24)}`, team, killer, byTeam);
-                    checkMatch(room);
+                    checkLimits(room, killer);
                     const by = room.players.get(m.by);
                     if (by) log(paint('33', `☠ ${by.name}#${by.id} ➜ ${m.name.slice(0, 24)} (bot)`) + paint('2', ` · ${room.key}`)); // players' kills only: bots trade kills all the time
                 }
@@ -642,36 +646,82 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         }
     }
 
-    // Team deathmatch matches: the first team to match.scoreLimit wins; restartMs later a fresh match starts
-    const matchTimers = new Set();
-    const matchEnd = room => ({ phase: 'end', winner: room.match.winner, score: room.match.score, stats: room.match.stats, restartIn: Math.max(0, room.match.restartAt - Date.now()) });
-    function checkMatch(room) {
-        if (!MODES[room.mode].teams || room.match || Math.max(...room.score) < match.scoreLimit) return;
-        room.match = { winner: room.score[0] >= match.scoreLimit ? 0 : 1, score: [...room.score], stats: { ...room.stats }, restartAt: Date.now() + match.restartMs };
-        broadcast(room, MSG.MATCH, matchEnd(room));
-        log(paint('1;33', `★ ${room.match.winner ? 'Blue' : 'Red'} wins ${room.score.join(' : ')}`) + paint('2', ` · ${room.key}`));
-        const timer = setTimeout(() => {
-            matchTimers.delete(timer);
-            if (rooms.get(room.key) !== room) return; // the room emptied meanwhile
-            room.match = null; room.score = [0, 0]; room.stats = {};
-            room.director?.restart(); // the server's bots start over too: level 1, back near their team's start
-            broadcast(room, MSG.SCORE, { score: room.score, stats: room.stats });
-            broadcast(room, MSG.MATCH, { phase: 'start', limit: match.scoreLimit });
+    // --- Match lifecycle (MODES[mode].match, MATCH) ---
+    // warmup (nothing scores) → live → [sudden] → end (results) → warmup … on the room's own clock: advanced by the tick,
+    // paused while the room has no humans. No timers: nothing to leak when a room closes or the server stops.
+    /** The room's kind of match: 'teams' | 'ffa', or null (free flight: co-op, shared skies). */
+    const lifecycle = room => MODES[room.mode].match ?? null;
+    /** The room's limits — the single source: the server's defaults, unless the room has its own rules (room.rules, 03-09). */
+    const limits = room => ({ scoreLimit: room.rules?.scoreLimit ?? match.scoreLimit, timeLimitMs: room.rules?.timeLimitMs ?? match.timeLimitMs });
+    /** Does a death score now? Always without a lifecycle; with one only while the match is live or in sudden death. */
+    const scoring = room => !lifecycle(room) || room.match?.phase === 'live' || room.match?.phase === 'sudden';
+    /** How long a phase lasts (0: no limit — a live match without a time limit). */
+    const phaseLength = (room, phase) => (phase === 'warmup' ? match.warmupMs : phase === 'live' ? limits(room).timeLimitMs
+        : phase === 'sudden' ? match.suddenDeathMs : match.resultsMs);
+    /** The MATCH message for the room's current phase (also WELCOME.match): 'end' carries the result. */
+    function matchMsg(room) {
+        const m = room.match, len = phaseLength(room, m.phase), { scoreLimit, timeLimitMs } = limits(room);
+        return { phase: m.phase, left: len > 0 ? Math.max(0, Math.round(len - m.ms)) : null, scoreLimit, timeLimitMs, ...(m.phase === 'end' ? m.end : {}) };
+    }
+    /** Scores and kills/deaths back to zero, and everyone told. */
+    function resetScore(room) {
+        room.score = [0, 0]; room.stats = {};
+        broadcast(room, MSG.SCORE, { score: room.score, stats: room.stats });
+    }
+    /**
+     * The room's match enters `phase`. Warmup: a fresh start — scores reset, the server's bots start over (level 1, near
+     * their team's start) and every human is put back at its team's start; with no warmup it goes straight on to live.
+     * Live: scores reset again (nothing scored in the warmup anyway). Every phase: the sim learns whether kills count,
+     * and the room gets MATCH.
+     */
+    function enterPhase(room, phase) {
+        room.match = { phase, ms: 0, lastAt: room.match?.lastAt ?? null, end: phase === 'end' ? room.match?.end ?? null : null };
+        if (phase === 'warmup') {
+            resetScore(room);
+            room.director?.restart();
             for (const c of room.players.values()) { c.alive = true; send(c, MSG.SPAWN, placeAtSpawn(c)); } // everyone back at their team's start
-        }, match.restartMs);
-        matchTimers.add(timer);
+        } else if (phase === 'live') resetScore(room);
+        room.sim?.setScoring?.(scoring(room));
+        broadcast(room, MSG.MATCH, matchMsg(room));
+        if (phase !== 'end') log(paint('2', `${phase === 'live' ? '▶ match live' : phase === 'sudden' ? '⚡ sudden death' : '… warmup'} · ${room.key}`));
+        if (phase === 'warmup' && match.warmupMs <= 0) enterPhase(room, 'live'); // no warmup (tests, instant rooms)
+    }
+    /** The match is over: the result is kept for the results screen (and late joiners), then results until the next warmup. */
+    function endMatch(room, reason, winner) {
+        room.match.end = { winner, reason, score: [...room.score], stats: { ...room.stats } };
+        enterPhase(room, 'end');
+        const pilot = typeof winner === 'string' ? room.players.get(Number(winner.slice(1))) : null;
+        const text = winner === null ? `= draw ${room.score.join(' : ')}`
+            : typeof winner === 'string' ? `★ ${pilot ? `${pilot.name}#${pilot.id}` : winner} wins` : `★ ${winner ? 'Blue' : 'Red'} wins ${room.score.join(' : ')}`;
+        log(paint('1;33', text) + paint('2', ` · ${reason} · ${room.key}`));
+    }
+    /** The tick's share of the match: its clock runs only while the room has humans (paused when empty, carried on at a rejoin). */
+    function advanceMatch(room, now) {
+        const m = room.match;
+        if (!m) return;
+        if (!room.players.size) { m.lastAt = null; return; }
+        m.ms += m.lastAt === null ? 0 : Math.max(0, Math.min(1000, now - m.lastAt)); // one long stall can't skip a phase
+        m.lastAt = now;
+        if (m.phase === 'warmup' && m.ms >= match.warmupMs) enterPhase(room, 'live');
+        else if (m.phase === 'end' && m.ms >= match.resultsMs) enterPhase(room, 'warmup');
+    }
+    /** After a scored death: has the match been decided? Team score at the limit (exactly the limit ends it). */
+    function checkLimits(room) {
+        const kind = lifecycle(room), phase = room.match?.phase;
+        if (kind === 'teams' && phase === 'live' && Math.max(...room.score) >= limits(room).scoreLimit) endMatch(room, 'score', room.score[1] > room.score[0] ? 1 : 0);
     }
 
     /**
      * A death in a running match (BOT-10): in a teams mode the killer's team scores (byTeam), and a death with no enemy
      * credit — a crash, a teammate collision, a DOWN with no server record — gives the victim's other team the point.
-     * Then the kills and deaths (tally) and the score limit (checkMatch). Between matches nothing scores.
+     * Then the kills and deaths (tally) and the match's limits (checkLimits). Outside a live match (warmup, results)
+     * nothing scores.
      */
     function scoreDeath(room, victimKey, victimTeam, killerKey, byTeam) {
-        if (room.match) return;
+        if (!scoring(room)) return;
         if (MODES[room.mode].teams && (victimTeam === 0 || victimTeam === 1)) room.score[byTeam === 0 || byTeam === 1 ? byTeam : 1 - victimTeam]++;
         tally(room, victimKey, victimTeam, killerKey, byTeam);
-        checkMatch(room);
+        checkLimits(room, killerKey);
     }
 
     /**
@@ -823,6 +873,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         room.tick++;
         if (!room.world.ready) offerUpload(room, now); // the uploader left, its token expired or its upload failed: ask again
         for (const c of room.players.values()) if (!c.alive && now >= c.respawnAt) send(c, MSG.SPAWN, placeAtSpawn(c, true));
+        advanceMatch(room, now); // the match clock (paused while the room is empty)
         if (room.sim) { // the server's bots: respawns due, then the 60 Hz steps owed (none while no human is in the room)
             if (room.players.size) room.director.tick(performance.now());
             room.sim.advance(performance.now());
@@ -890,7 +941,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
                 tickLoad.sum = 0; tickLoad.max = 0; tickLoad.n = 0;
                 return { traffic: { ...traffic }, tick: t, rooms: [...rooms.values()].map(r => ({ key: r.key, players: r.players.size, bots: r.botPos.length || botCount(r), max: LIMITS.maxPlayers, boss: r.bossPos?.name ?? null })) };
             },
-            close: () => new Promise(r => { bench?.stop(); clearInterval(tickTimer); clearInterval(heartbeat); for (const t of matchTimers) clearTimeout(t); for (const ws of wss.clients) ws.terminate(); wss.close(); http.close(() => r()); }),
+            close: () => new Promise(r => { bench?.stop(); clearInterval(tickTimer); clearInterval(heartbeat); for (const ws of wss.clients) ws.terminate(); wss.close(); http.close(() => r()); }),
         }));
     });
 }

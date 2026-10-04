@@ -65,13 +65,26 @@ body.touch .mp-room-list { grid-template-columns: repeat(auto-fit, minmax(190px,
 }
 #mp-rooms .mp-rename:hover, .mp-new-room button:hover, #mp-rooms .mp-rename:focus-visible, .mp-new-room button:focus-visible { border-color: var(--hud-amber); color: var(--hud-amber); outline: none; }
 
-/* Team deathmatch match end (src/mp/match.js) */
+/* Match phase banner (src/mp/match.js): top centre, small, well clear of the reticle; under the conquered panel when it shows */
+#match-hud { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 25; pointer-events: none; max-width: min(520px, 70vw);
+    padding: 4px 12px; font: 12px 'Share Tech Mono', 'Courier New', monospace; letter-spacing: 0.08em; text-transform: uppercase; text-align: center;
+    color: var(--hud-primary, #9fffcf); background: var(--hud-bg, rgba(0, 12, 6, 0.75)); border: 1px solid currentColor; border-radius: 3px; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; }
+#match-hud[hidden] { display: none; }
+#match-hud[data-phase="warmup"] { color: var(--hud-amber, #ffbf3c); }
+#match-hud[data-phase="sudden"] { color: var(--hud-red, #ff4d4d); font-weight: bold; }
+body:has(#conquered-panel .has-content) #match-hud { top: 64px; }
+body.menu-open #match-hud { display: none; }
+body.touch #match-hud { top: 6px; font-size: 10px; padding: 3px 8px; max-width: 46vw; }
+
+/* Match results (src/mp/match.js) */
 #match-end { --team: #ff5555; position: fixed; top: 18%; left: 50%; transform: translateX(-50%); z-index: 530; pointer-events: none; text-align: center;
     min-width: min(420px, 90vw); padding: 16px 22px; background: rgba(0, 6, 10, 0.86); border: 1px solid var(--team); border-top-width: 3px; border-radius: 4px;
     font-family: 'Share Tech Mono', 'Courier New', monospace; color: #e8f6ff; box-shadow: 0 0 24px color-mix(in srgb, var(--team) 40%, transparent); }
 #match-end[hidden] { display: none; }
 #match-end .me-kicker { font-size: 12px; letter-spacing: 0.3em; opacity: 0.8; }
 #match-end .me-winner { font: 900 clamp(24px, 5vw, 40px) 'Orbitron', 'Share Tech Mono', sans-serif; color: var(--team); text-shadow: 0 0 14px var(--team); margin: 4px 0; }
+#match-end .me-reason { font-size: 12px; letter-spacing: 0.2em; text-transform: uppercase; opacity: 0.75; margin-bottom: 4px; }
 #match-end .me-score { font-size: 26px; font-weight: bold; letter-spacing: 0.1em; }
 #match-end .me-best { list-style: none; margin: 10px 0 6px; padding: 0; text-align: left; font-size: 14px; }
 #match-end .me-best li { display: flex; justify-content: space-between; gap: 18px; padding: 2px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
