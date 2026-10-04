@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 3
 current_phase_name: Pilot Career and Match Loop
 status: executing
-stopped_at: Completed 03-07-PLAN.md
-last_updated: "2026-10-04T11:43:32.937Z"
+stopped_at: Completed 03-08-PLAN.md
+last_updated: "2026-10-04T16:56:23.261Z"
 last_activity: 2026-10-04
 last_activity_desc: Phase 3 execution started
-state_head: c6f797aeea039fb67f03a69562feb6467a7c916a
+state_head: 0c91728e9ecf0fb55c54f131607f62f6c3622f14
 progress:
   total_phases: 6
   completed_phases: 1
   total_plans: 28
-  completed_plans: 21
+  completed_plans: 22
   percent: 17
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-10-02)
 ## Current Position
 
 Phase: 3 (Pilot Career and Match Loop) — EXECUTING
-Plan: 8 of 10
+Plan: 9 of 10
 Status: Ready to execute
 Last activity: 2026-10-04 — Phase 3 execution started
 
@@ -77,6 +77,7 @@ Progress: [██░░░░░░░░] 17%
 | Phase 03 P05 | 33 min | 3 tasks | 10 files |
 | Phase 03 P06 | 30 min | 3 tasks | 6 files |
 | Phase 03 P07 | 18 min | 2 tasks | 9 files |
+| Phase 03 P08 | 12 min | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -152,6 +153,8 @@ Recent decisions affecting current work:
 - [Phase 03]: 03-06: UI previews own a short-lived WebGLRenderer, disposed with forceContextLoss on close; team colours in SP code are literal copies of protocol.js TEAMS
 - [Phase 03]: 03-07: medals come only from deaths the server scored (awardMedals in scoreDeath and the host BOT_DOWN path), paid via payXp before checkLimits; match rooms only
 - [Phase 03]: 03-07: Triple Kill slides (every quick kill after the 2nd, cap 3); spree/rampage at the 5th/10th kill of a life; Missile Ace counts weapon 'missile' only
+- [Phase 03]: 03-08: the last ace hit is consumed on game over (lastAceAttacker(600, true)) so a respawn-here run never tallies a stale hit; only the run's first SP ace takes the nemesis name
+- [Phase 03]: 03-08: the nemesis revenge bonus pays through addXP(NEMESIS_BONUS_XP, 'nemesis') so the run and the career (1:1 in sp) both get it
 
 ### Pending Todos
 
@@ -180,6 +183,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-04T11:43:32.853Z
-Stopped at: Completed 03-07-PLAN.md
+Last session: 2026-10-04T16:56:23.154Z
+Stopped at: Completed 03-08-PLAN.md
 Resume file: None
