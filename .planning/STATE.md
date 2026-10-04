@@ -2,17 +2,17 @@
 gsd_state_version: "1.0"
 current_phase: 3
 current_phase_name: Pilot Career and Match Loop
-status: executing
-stopped_at: Completed 03-09-PLAN.md
-last_updated: "2026-10-04T17:32:35.484Z"
+status: verifying
+stopped_at: Completed 03-10-PLAN.md
+last_updated: "2026-10-04T18:22:28.229Z"
 last_activity: 2026-10-04
 last_activity_desc: Phase 3 execution started
-state_head: 9208aae725f09d34ce24df48972cb4fd3e5032f9
+state_head: 5418a2b3b2fb7b6a7435ace69f324a0e278dff1d
 progress:
   total_phases: 6
   completed_phases: 1
   total_plans: 28
-  completed_plans: 23
+  completed_plans: 24
   percent: 17
 ---
 
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-10-02)
 
 Phase: 3 (Pilot Career and Match Loop) — EXECUTING
 Plan: 10 of 10
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-10-04 — Phase 3 execution started
 
 Progress: [██░░░░░░░░] 17%
@@ -79,6 +79,7 @@ Progress: [██░░░░░░░░] 17%
 | Phase 03 P07 | 18 min | 2 tasks | 9 files |
 | Phase 03 P08 | 12 min | 2 tasks | 8 files |
 | Phase 03 P09 | 34 min | 3 tasks | 13 files |
+| Phase 03 P10 | 47 min | 3 tasks | 13 files |
 
 ## Accumulated Context
 
@@ -160,6 +161,8 @@ Recent decisions affecting current work:
 - [Phase 03]: 03-09: ROOM_CAPS { teamSize: 5, humans: 10 } in src/net/protocol.js is the one cap constant (startMpServer roomCaps overrides, /rooms publishes caps); Phase 2's 02-08 replaces it
 - [Phase 03]: 03-09: in TDM 'both teams full' is checked before 'room full'; every room has room.teamSize from its rules (bench bts overrides after it)
 - [Phase 03]: 03-09: the MP nemesis (HELLO.nem, pool or SP ace callsign only, never a human's callsign) names the enemy ace slot at creation or the next warmup (director.restart renames before restarting)
+- [Phase 03]: 03-10: remote pilot looks are catalog ids cleaned on the server and again on the client; remote views are built only after worldReady
+- [Phase 03]: 03-10: the MP nemesis skull and callout apply only to enemy bots; the callout resets on a fresh warmup (or live after results) and re-checks the roster then; ramming the nemesis gives no bonus
 
 ### Pending Todos
 
@@ -188,6 +191,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-04T17:32:26.641Z
-Stopped at: Completed 03-09-PLAN.md
+Last session: 2026-10-04T18:22:28.133Z
+Stopped at: Completed 03-10-PLAN.md
 Resume file: None

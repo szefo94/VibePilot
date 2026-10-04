@@ -71,8 +71,8 @@ Requirements for this milestone. Each maps to exactly one roadmap phase.
 - [x] **PROF-01**: Progress is stored in one versioned save with migrations, a backup copy and `navigator.storage.persist()`, and survives reloads
 - [x] **PROF-02**: The player can export the save as a code and import it on another browser or device
 - [x] **PROF-03**: A pilot rank grows from lifetime XP earned in single-player and multiplayer; a stats screen shows lifetime stats
-- [ ] **PROF-04**: Rank unlocks about 15–20 cosmetics (paints, decals, titles); the chosen cosmetic is visible to other players in multiplayer
-- [ ] **PROF-05**: The ace that shot the player down most often returns by name as a nemesis and is called out when it appears
+- [x] **PROF-04**: Rank unlocks about 15–20 cosmetics (paints, decals, titles); the chosen cosmetic is visible to other players in multiplayer
+- [x] **PROF-05**: The ace that shot the player down most often returns by name as a nemesis and is called out when it appears
 
 ### Campaign
 
@@ -184,8 +184,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | PROF-01 | Phase 3 | Complete |
 | PROF-02 | Phase 3 | Complete |
 | PROF-03 | Phase 3 | Complete |
-| PROF-04 | Phase 3 | Pending |
-| PROF-05 | Phase 3 | Pending |
+| PROF-04 | Phase 3 | Complete |
+| PROF-05 | Phase 3 | Complete |
 | CAMP-01 | Phase 5 | Pending |
 | CAMP-02 | Phase 5 | Pending |
 | CAMP-03 | Phase 5 | Pending |
