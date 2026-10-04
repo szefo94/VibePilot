@@ -391,6 +391,100 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
     await xsrv.close();
 }
 
+// The end's bonuses (D-16, D-15): a draw gives every pilot half the win bonus on its own XP; in PvP the top pilot gets
+// the win bonus, the others nothing, and on a PvP draw the tied leaders get half
+{
+    const dsrv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0, match: { warmupMs: 0, scoreLimit: 50, timeLimitMs: 1500, suddenDeathMs: 300, resultsMs: 5000 } });
+    const url = `ws://127.0.0.1:${dsrv.port}`, hello = (mode, room, name) => ({ mode, room, name });
+    /** A relayed hit then the victim's DOWN naming the killer; either one still down is respawned first (no LIMITS.respawnMs wait). */
+    const kill = async (key, killer, victim) => {
+        for (const c of [killer, victim].map(p => dsrv.debugRoom(key).players.get(p.first.id))) if (!c.alive) { c.respawnAt = 0; await until(() => c.alive, 1000); }
+        killer.ws.send(encode(MSG.HIT, { target: victim.first.id, dmg: 4, w: 'bullet' }));
+        await wait(40);
+        victim.ws.send(encode(MSG.DOWN, { by: killer.first.id }));
+        await wait(60);
+    };
+    const endOf = c => got(c, MSG.MATCH).find(m => m.phase === 'end'), lineOf = (end, c) => end?.xp?.[`p${c.first.id}`];
+    const half = l => !!l && l.win === Math.round(0.5 * (l.kills + l.objectives + l.medals)) && l.total === l.kills + l.objectives + l.medals + l.win;
+
+    // TDM: one kill each, still tied when sudden death runs out → a draw, both pilots half their own XP
+    const dr = await client(hello('tdm', 'draw', 'DR'), url), db = await client(hello('tdm', 'draw', 'DB'), url);
+    await kill('tdm:draw', db, dr);
+    await kill('tdm:draw', dr, db);
+    // PvP: the pilot with the most kills wins on time; another room ties on kills (a draw)
+    const pa = await client(hello('pvp', 'win', 'PA'), url), pb = await client(hello('pvp', 'win', 'PB'), url), pc = await client(hello('pvp', 'win', 'PC'), url);
+    await kill('pvp:win', pa, pb);
+    await kill('pvp:win', pc, pb);
+    await kill('pvp:win', pa, pc);                                           // PA 2 kills, PC 1, PB 0
+    const qa = await client(hello('pvp', 'tie', 'QA'), url), qb = await client(hello('pvp', 'tie', 'QB'), url), qc = await client(hello('pvp', 'tie', 'QC'), url);
+    await kill('pvp:tie', qa, qb);
+    await kill('pvp:tie', qb, qa);                                           // QA 1, QB 1, QC 0
+    await until(() => endOf(dr) && endOf(pa) && endOf(qa), 4000);
+    const de = endOf(dr), dl = [lineOf(de, dr), lineOf(de, db)];
+    check('drawHalfBonus', de?.winner === null && de.reason === 'draw' && dl.every(l => half(l) && l.kills === PVP_KILL_XP && l.win === Math.round(0.5 * PVP_KILL_XP)), de?.xp);
+    const pe = endOf(pa), te = endOf(qa), [la, lb, lc] = [pa, pb, pc].map(c => lineOf(pe, c)), [ta, tb, tc] = [qa, qb, qc].map(c => lineOf(te, c));
+    check('pvpWinBonus', pe?.winner === `p${pa.first.id}` && la?.kills === 2 * PVP_KILL_XP && la.win === la.kills && la.total === 2 * la.kills
+        && lc?.kills === PVP_KILL_XP && lc.win === 0 && lc.total === PVP_KILL_XP && lb?.total === 0
+        && te?.winner === null && te.reason === 'draw' && half(ta) && half(tb) && ta.win === Math.round(0.5 * PVP_KILL_XP) && tc?.win === 0 && tc.total === 0, { win: pe?.xp, tie: te?.xp });
+    for (const c of [dr, db, pa, pb, pc, qa, qb, qc]) c.ws.close();
+    await dsrv.close();
+}
+
+// Objectives (MATCH-03): an enemy-base unit of the room's World Manifest that a player takes to 0 pays that player the
+// unit's XP, once. Nothing pays outside a live match (MATCH-06 with 03-03): in the warmup a pilot's credited kill sends no
+// XP, and with the server's bots up, a bot-vs-bot kill or a bot's kill of a player leaves every bot's level and XP as it was
+{
+    const osrv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0, match: { warmupMs: 0, scoreLimit: 1000, timeLimitMs: 0 } });
+    const url = `ws://127.0.0.1:${osrv.port}`, http = `http://127.0.0.1:${osrv.port}`, SEED = 919;
+    const hello = name => ({ mode: 'tdm', room: 'obj', name, seed: SEED });
+    const or = await client(hello('OR'), url), ob = await client(hello('OB'), url);
+    const [sx, sy, sz] = or.first.spawn.p;
+    const units = [{ n: 'g0', kind: 'tank', p: [sx + 20, sy - 30, sz + 20], r: 6, hp: 300, xp: 120, hostile: true, bombOnly: false, protector: null }];
+    const M = manifest(SEED, 'tdm', [field(-150, -150, 26, 26, (i, j) => 20 + i * 0.1 + j * 0.05)], units), H = manifestHash(M);
+    or.ws.send(encode(MSG.WORLD_HASH, { h: H }));
+    const up = await postWorld(http, 'tdm:obj', await nextToken(or, 0), JSON.stringify(M));
+    await until(() => osrv.debugRoom('tdm:obj')?.world.ready);
+    or.ws.send(encode(MSG.UNIT_HIT, { n: 'g0', dmg: 200, w: 'missile' }));   // 100 left
+    or.ws.send(encode(MSG.UNIT_HIT, { n: 'g0', dmg: 200, w: 'missile' }));   // destroyed: the unit's XP
+    or.ws.send(encode(MSG.UNIT_HIT, { n: 'g0', dmg: 200, w: 'missile' }));   // dead: dropped, nothing more
+    await until(() => got(or, MSG.UNIT_HIT).some(h => h.n === 'g0' && h.hp === 0));
+    await wait(100);
+    const obj = got(or, MSG.XP).filter(x => x.src === 'objective');
+    check('objectivesXp', up.status === 200 && obj.length === 1 && obj[0].xp === 120 && osrv.debugRoom('tdm:obj').world.unit('g0').hp === 0
+        && osrv.debugRoom('tdm:obj').ledger[`p${or.first.id}`]?.objectives === 120 && got(ob, MSG.XP).length === 0, { xp: got(or, MSG.XP), status: up.status });
+    for (const c of [or, ob]) c.ws.close();
+    await osrv.close();
+
+    // Warmup (a long one): a pilot's credited kill pays nothing; the server's bots earn nothing either
+    const wsrv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0, match: { warmupMs: 60000, scoreLimit: 1000, timeLimitMs: 0 } });
+    const wurl = `ws://127.0.0.1:${wsrv.port}`, whttp = `http://127.0.0.1:${wsrv.port}`, wroom = () => wsrv.debugRoom('tdm:warm');
+    const whello = name => ({ mode: 'tdm', room: 'warm', name, seed: SEED });
+    const wr = await client(whello('WR'), wurl), wb = await client(whello('WB'), wurl);
+    wr.ws.send(encode(MSG.HIT, { target: wb.first.id, dmg: 4, w: 'bullet' }));
+    await wait(40);
+    wb.ws.send(encode(MSG.DOWN, { by: wr.first.id }));
+    await wait(80);
+    const pilotsPaid = got(wr, MSG.XP).length + got(wb, MSG.XP).length;
+    const WM = manifest(SEED, 'tdm', [field(-150, -150, 26, 26, (i, j) => 20 + i * 0.1 + j * 0.05)], []);
+    wr.ws.send(encode(MSG.WORLD_HASH, { h: manifestHash(WM) }));
+    await postWorld(whttp, 'tdm:warm', await nextToken(wr, 0), JSON.stringify(WM));
+    await until(() => wroom()?.sim?.bots.size >= 8, 3000);
+    const sim = wroom().sim, levels = () => JSON.stringify([...sim.bots.values()].map(b => [b.id, b.ace.level, b.ace.xp ?? 0]));
+    await until(() => wroom().players.get(wb.first.id).alive, 4000);         // WB back from its warmup death
+    const before = levels();
+    const [killer, victim] = [[...sim.bots.values()].find(b => b.team === 1 && b.alive), [...sim.bots.values()].find(b => b.team === 0 && b.alive)];
+    sim.downBot(victim.id, killer.id);                                         // bot-vs-bot
+    const hunter = [...sim.bots.values()].find(b => b.team === 1 && b.alive);
+    sim.combat.recordHit(wr.first.id, 3, 'gun', { bot: hunter.id, name: hunter.name, team: hunter.team }, performance.now());
+    wr.ws.send(encode(MSG.DOWN, {}));                                          // a bot's kill of a player
+    await until(() => got(wb, MSG.DOWN).some(d => d.id === wr.first.id));
+    await wait(80);
+    check('noXpOutsideLive', wroom().match.phase === 'warmup' && pilotsPaid === 0 && Object.keys(wroom().ledger).length === 0 && got(wr, MSG.XP).length === 0
+        && levels() === before && got(wb, MSG.DOWN).find(d => d.id === wr.first.id)?.bot === hunter.name, { pilotsPaid, before, after: levels() });
+    for (const c of [wr, wb]) c.ws.close();
+    await wsrv.close();
+}
+
 // World Manifest (BOT-09): the first client to report its hash uploads its world; later clients are checked against it
 {
     const wsrv = await startMpServer({ port: 0, log: () => {}, match: NO_LIFECYCLE }), url = `ws://127.0.0.1:${wsrv.port}`, http = `http://127.0.0.1:${wsrv.port}`;

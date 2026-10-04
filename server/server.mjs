@@ -547,6 +547,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
                     if (hp === null) break;
                     budget.used += d;
                     broadcast(room, MSG.UNIT_HIT, { from: c.id, n: m.n, dmg: d, w: m.w, hp });
+                    if (hp === 0) payXp(room, `p${c.id}`, u.xp, 'objective'); // this blow destroyed it (a dead unit takes no more): the unit's XP (MATCH-03)
                     break;
                 }
                 // No manifest yet, or a unit it doesn't list (a quest spawn): keep the damage totals (a late joiner
