@@ -297,6 +297,39 @@ try {
         const repainted = await until(B, async id => (await import('./src/mp/remotePlanes.js'))._remoteDebug().some(v => v.id === id && v.paint === 'crimson'), a.id, 30000);
         check('hangarChangeRejoins', repainted && url.searchParams.get('name') === 'Alpha' && url.searchParams.has('autostart') && url.searchParams.get('room') === 'probe' && a.team === 0,
             { repainted, url: url.search, team: a.team });
+        // The nemesis in multiplayer (PROF-05, D-13, D-14): three downs by the same enemy bot make it Alpha's nemesis (a player
+        // killer or a collision is never tallied); with it in the enemy roster the radio calls it out once a match, its name tag
+        // gets a red skull, and shooting it down adds NEMESIS_BONUS_XP × 1.5 to the career
+        await until(A, async () => { const { net } = await import('./src/net/net.js'); return (await import('./src/mp/bots.js')).botStats().bots.some(x => x.shown && x.team !== net.team); }, undefined, 30000);
+        const nem = await A.evaluate(async otherId => {
+            const { net } = await import('./src/net/net.js'), L = await import('./src/mp/careerLink.js'), C = await import('./src/career/career.js'), Bt = await import('./src/mp/bots.js');
+            const enemy = Bt.botStats().bots.find(x => x.shown && x.team !== net.team), X = enemy.name;
+            const friend = Bt.botStats().bots.find(x => x.team === net.team)?.name ?? null;
+            const tally = () => C.careerView().nemesis.tally;
+            let said = 0;
+            new MutationObserver(r => { said += r.length; }).observe(document.querySelector('#quest-comms .qc-name'), { childList: true, characterData: true, subtree: true });
+            for (let i = 0; i < 3; i++) L.handleCareerDown({ id: net.id, by: null, bot: X });
+            L.handleCareerDown({ id: net.id, by: otherId, bot: null }); // a player: never a nemesis
+            L.handleCareerDown({ id: net.id, by: null, bot: 'Ram Bot', col: true }); // a collision
+            L.handleCareerDown({ id: otherId, by: null, bot: X }); // someone else went down
+            const afterDowns = { n: tally()[X]?.n ?? 0, keys: Object.keys(tally()), nemesis: C.nemesis()?.callsign };
+            L.checkNemesisRoster(Bt.botRoster());
+            for (let t = 0; t < 50 && !document.querySelector('#quest-comms .qc-text').textContent.endsWith('in the air!'); t++) await new Promise(r => setTimeout(r, 100));
+            const comms = { hidden: document.getElementById('quest-comms').hidden, name: document.querySelector('#quest-comms .qc-name').textContent, text: document.querySelector('#quest-comms .qc-text').textContent };
+            const saidOnce = said;
+            L.checkNemesisRoster(Bt.botRoster()); // the same match: no second callout
+            await new Promise(r => setTimeout(r, 300));
+            const tags = Bt.botStats().bots.map(x => ({ name: x.name, team: x.team, nemesis: x.label.nemesis }));
+            const xp0 = C.careerView().xp;
+            L.handleNemesisDown({ by: otherId, name: X, bot: enemy.id }); // someone else's kill: no bonus
+            L.handleNemesisDown({ by: net.id, name: X, bot: enemy.id });
+            const gained = C.careerView().xp - xp0;
+            return { X, friend, afterDowns, comms, saidOnce, saidTwice: said, tags, gained };
+        }, b.id);
+        const xTag = nem.tags.filter(t => t.name === nem.X);
+        check('mpNemesis', nem.afterDowns.n === 3 && nem.afterDowns.keys.length === 1 && nem.afterDowns.nemesis === nem.X
+            && !nem.comms.hidden && nem.comms.name === 'COMMAND' && nem.comms.text === `Your nemesis ${nem.X} is in the air!` && nem.saidOnce > 0 && nem.saidTwice === nem.saidOnce
+            && xTag.length >= 1 && xTag.every(t => t.nemesis === true) && nem.tags.filter(t => t.name !== nem.X).every(t => t.nemesis === false) && nem.gained === 375, nem);
         await A.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('vibepilot_career')) localStorage.removeItem(k); });
     }
 

@@ -110,16 +110,17 @@ const LABEL_W = 512, LABEL_H = 200;
  * Name tag + HP bar above the plane (bots.js reuses it for bots and aces), a little wider than its 12-unit wingspan; it
  * shrinks with distance like the plane. A player: `rank` (1..20) draws the insignia before the name, `title` (a catalog id)
  * a smaller italic line under it. `bot`: a small grey BOT badge after the name, then `stars` (its tier: ★ weak,
- * ★★ average, ★★★ ace) — a bot is never shown as a player (BOT-05).
+ * ★★ average, ★★★ ace) — a bot is never shown as a player (BOT-05). `nemesis`: the pilot's nemesis bot (bots.js; set
+ * label.nemesis and label.hp = -1 to redraw) — a red ☠ before the name.
  */
-export function buildLabel(name, slot, { bot = false, stars = 0, rank = 0, title = '' } = {}) {
+export function buildLabel(name, slot, { bot = false, stars = 0, rank = 0, title = '', nemesis = false } = {}) {
     const canvas = document.createElement('canvas'); canvas.width = LABEL_W; canvas.height = LABEL_H;
     const texture = new THREE.CanvasTexture(canvas);
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false, fog: false }));
     sprite.scale.set(14, 14 * LABEL_H / LABEL_W, 1); sprite.renderOrder = 2;
     const r = Number.isFinite(rank) ? Math.max(0, Math.min(20, Math.floor(rank))) : 0;
     const label = { sprite, canvas, texture, name, slot, hp: -1, bot: !!bot, stars: Math.max(0, Math.min(3, stars | 0)),
-        rank: bot ? 0 : r, title: bot ? '' : titleText(title), titleId: bot ? 'none' : (COSMETICS.title.some(t => t.id === title) ? title : 'none') };
+        rank: bot ? 0 : r, title: bot ? '' : titleText(title), titleId: bot ? 'none' : (COSMETICS.title.some(t => t.id === title) ? title : 'none'), nemesis: !!nemesis };
     drawLabel(label, 100);
     return label;
 }
@@ -143,28 +144,43 @@ export function drawLabel(label, hp, maxHp = 100) {
     label.texture.needsUpdate = true;
 }
 
-/** The name line: centred; a bot's name is followed by its grey BOT badge and gold tier stars (clear, not shouting). */
+/**
+ * The name line: centred; a bot's name is followed by its grey BOT badge and gold tier stars (clear, not shouting); the
+ * pilot's nemesis has a red skull before its name.
+ */
+const SKULL = '☠', SKULL_RED = '#ff3b3b';
 function drawName(ctx, label) {
     ctx.textBaseline = 'middle';
+    ctx.font = 'bold 56px sans-serif'; const skullW = label.nemesis ? ctx.measureText(SKULL).width + 12 : 0;
     ctx.font = 'bold 64px monospace'; ctx.fillStyle = '#fff';
     if (!label.bot) { // a player: the rank insignia, then the name, centred together
         const ins = label.rank >= 1 ? 64 : 0, gap = ins ? 14 : 0;
-        const nameW = Math.min(ctx.measureText(label.name).width, 470 - ins - gap);
-        let x = 263 - (ins + gap + nameW) / 2;
+        const nameW = Math.min(ctx.measureText(label.name).width, 470 - ins - gap - skullW);
+        let x = 263 - (skullW + ins + gap + nameW) / 2;
+        x = drawSkull(ctx, label, x, skullW);
         if (ins) { drawInsignia(ctx, label.rank, x, 20, ins); x += ins + gap; }
-        ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.fillText(label.name, x, 52, nameW);
+        ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.font = 'bold 64px monospace'; ctx.fillText(label.name, x, 52, nameW);
         return;
     }
     const stars = '★'.repeat(label.stars);
     ctx.font = 'bold 28px sans-serif'; const badgeW = ctx.measureText('BOT').width + 16;
     ctx.font = '34px sans-serif'; const starsW = stars ? ctx.measureText(stars).width + 10 : 0;
     ctx.font = 'bold 64px monospace';
-    const extra = 14 + badgeW + starsW, nameW = Math.min(ctx.measureText(label.name).width, 470 - extra);
-    let x = 263 - (nameW + extra) / 2;
+    const extra = 14 + badgeW + starsW, nameW = Math.min(ctx.measureText(label.name).width, 470 - extra - skullW);
+    let x = 263 - (skullW + nameW + extra) / 2;
+    x = drawSkull(ctx, label, x, skullW);
+    ctx.font = 'bold 64px monospace'; ctx.fillStyle = '#fff';
     ctx.textAlign = 'left'; ctx.fillText(label.name, x, 52, nameW); x += nameW + 14;
     ctx.fillStyle = 'rgba(150,150,150,0.35)'; ctx.fillRect(x, 34, badgeW, 36);
     ctx.font = 'bold 28px sans-serif'; ctx.fillStyle = '#bdbdbd'; ctx.fillText('BOT', x + 8, 53); x += badgeW + 10;
     if (stars) { ctx.font = '34px sans-serif'; ctx.fillStyle = '#e6c25a'; ctx.fillText(stars, x, 53); }
+}
+/** The nemesis skull at x (when the label has one); returns where the rest of the line starts. */
+function drawSkull(ctx, label, x, w) {
+    if (!label.nemesis) return x;
+    ctx.font = 'bold 56px sans-serif'; ctx.fillStyle = SKULL_RED; ctx.textAlign = 'left';
+    ctx.fillText(SKULL, x, 54);
+    return x + w;
 }
 
 const views = new Map(); // peer id → { group, label, alive, name, slot, unit }

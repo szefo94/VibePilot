@@ -46,6 +46,7 @@ import { isHost, net, netSend, onNet, serverNow } from '../net/net.js';
 import { buildLabel, drawLabel, remoteViews, sampleAt } from './remotePlanes.js';
 import { onRemoteFire } from './remoteFx.js';
 import { MISSILE_CLOSE, THREAT, reportThreat } from '../ui/threatTone.js';
+import { nemesis } from '../career/career.js';
 
 /** The kill feed's mark for a collision death (BOT-10): both planes went down, each credited with the other. */
 export const COLLISION_MARK = '💥';
@@ -176,13 +177,26 @@ export function feedLine(parts, hl = false) {
     el.replaceChildren(...nodes);
 }
 
+/** The pilot's nemesis (career) is this bot: same name, flying for the other side (D-13; never a player — bots only). */
+function isNemesis(b) {
+    const nem = nemesis()?.callsign;
+    return !!nem && b.name.toLowerCase() === nem.toLowerCase() && (b.team === null || b.team !== net.team);
+}
+/** Re-evaluate every bot's nemesis skull (roster change, a new tally); a changed tag is redrawn on its next frame. */
+export function refreshNemesisTags() {
+    for (const b of bots.values()) {
+        const on = isNemesis(b);
+        if (b.label.nemesis !== on) { b.label.nemesis = on; b.label.hp = -1; }
+    }
+}
+
 function botFor(m) {
     let b = bots.get(m.id);
     if (!b) {
         const team = m.team === 0 || m.team === 1 ? m.team : null;
         b = { id: m.id, name: String(m.name ?? 'Ace').slice(0, 24), lvl: m.lvl | 0, team, tier: m.tier ?? null, samples: [], hp: 1, mh: 1, shown: false, firing: false, speed: 0, unit: null,
             group: createRivalVisual(team === null ? undefined : TEAMS[team].bot) };
-        b.label = buildLabel(b.name, team === null ? 'ace' : `t${team}`, team === null ? {} : { bot: true, stars: BOT_STARS[b.tier] ?? 0 }); // team bots: BOT badge + tier stars
+        b.label = buildLabel(b.name, team === null ? 'ace' : `t${team}`, { ...(team === null ? {} : { bot: true, stars: BOT_STARS[b.tier] ?? 0 }), nemesis: isNemesis(b) }); // team bots: BOT badge + tier stars; the nemesis: a red skull
         b.label.sprite.scale.multiplyScalar(1.6);
         b.group.visible = b.label.sprite.visible = false;
         scene.add(b.group, b.label.sprite);
@@ -245,6 +259,7 @@ function setRoster(list) {
         if (!r || r.name !== b.name) removeBot(id); // gone, or renamed at a fresh match (a nemesis, D-13): redrawn with its new tag on the next SNAP
         else Object.assign(b, { lvl: r.lvl, mh: r.mh });
     }
+    refreshNemesisTags();
 }
 /** tdm: one SNAP's bots — [id, x, y, z, qx, qy, qz, qw, s, hp, f] — as samples on the server clock (the SNAP's time). */
 function onSnapBots(m) {
@@ -532,4 +547,4 @@ export function botKiller() {
 /** For tests and debugging. */
 export const botStats = () => ({ hosting, serverBots, roster: [...roster.values()], aces: rivalList().filter(r => !r.gone).length, missiles: missiles.size, tracers: tracers.length, shotsDrawn, dropsDrawn,
     bots: [...bots.values()].map(b => ({ id: b.id, name: b.name, team: b.team, tier: b.tier, hp: b.hp, shown: b.shown, proxy: !!b.unit, firing: b.firing, p: b.group.position.toArray().map(r2),
-        label: { name: b.label.name, bot: b.label.bot, stars: b.label.stars } })) });
+        label: { name: b.label.name, bot: b.label.bot, stars: b.label.stars, nemesis: b.label.nemesis } })) });

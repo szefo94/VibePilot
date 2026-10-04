@@ -7,12 +7,20 @@
  *   combat medal (D-12) comes as an XP message with its id: the career counts it and the pilot sees a toast.
  *   Free flight (co-op, shared skies): 'mp-free' — the in-game XP counts × MP_BONUS and kills through the playerKill hook
  *   (career.js does both); deaths come from DOWN here, as in a match.
+ * The multiplayer nemesis (PROF-05, D-13, D-14) — only ever a bot, never another player:
+ *   handleCareerDown    DOWN for this pilot with a bot as the killer (not a collision) → that bot's name is tallied
+ *   checkNemesisRoster  the nemesis is in the enemy roster (the server names the enemy ace after HELLO.nem) → one radio
+ *                       callout per match; its name tag carries a red skull (bots.js)
+ *   handleNemesisDown   this pilot shot the nemesis down (BOT_DOWN) → NEMESIS_BONUS_XP × MP_BONUS into the career
  */
 import { MODES, MSG } from '../net/protocol.js';
 import { net, onNet } from '../net/net.js';
-import { MEDALS, MP_BONUS } from '../career/catalog.js';
-import { addCareerXp, careerMode, careerRank, countDeath, countKill, countMedal, flush, recordMatch, scheduleFlush, setCareerMode } from '../career/career.js';
+import { MEDALS, MP_BONUS, NEMESIS_BONUS_XP } from '../career/catalog.js';
+import { addCareerXp, careerMode, careerRank, countDeath, countKill, countMedal, flush, nemesis, recordMatch, scheduleFlush, setCareerMode, tallyDowned } from '../career/career.js';
 import { showNotification } from '../ui/notifications.js';
+import { radioSay } from '../ui/questHud.js';
+import { onHook } from '../game/hooks.js';
+import { botRoster, refreshNemesisTags } from './bots.js';
 
 const committed = new Set(); // match ids whose end was committed on this page
 
@@ -49,6 +57,41 @@ export function commitMatchEnd(m) {
     return { line, careerXp: Math.round(total * MP_BONUS), rank: careerRank() };
 }
 
+// --- The nemesis in multiplayer ---
+const COMMAND = { name: 'COMMAND', role: 'Air control', color: '#ff4d4d' }; // as career/nemesis.js (single-player)
+let calledOut = false, lastPhase = null; // the callout was made in this match; the match phase seen last
+const sameName = (a, b) => typeof a === 'string' && typeof b === 'string' && a.toLowerCase() === b.toLowerCase();
+/** An enemy of this pilot: a bot on the other team, or a teamless ace (pvp). */
+const enemyTeam = team => team === null || team === undefined || team !== net.team;
+
+/** DOWN { id, by, bot, col }: this pilot shot down by a bot (by null, bot: its name; not a ram) → tallied. A player killer never is (D-13). */
+export function handleCareerDown(m) {
+    if (!m || m.id !== net.id || m.col || (m.by !== null && m.by !== undefined) || typeof m.bot !== 'string' || !m.bot) return;
+    tallyDowned(m.bot);
+    scheduleFlush();
+}
+
+/** A roster (WELCOME.bots, BOT_ROSTER, botRoster(): [{ name, team }]): the nemesis flying for the other side is called out once a match. */
+export function checkNemesisRoster(list) {
+    const nem = nemesis();
+    refreshNemesisTags(); // the skull follows the current nemesis
+    if (!nem || calledOut || !Array.isArray(list)) return;
+    const bot = list.find(b => sameName(b?.name, nem.callsign) && enemyTeam(b.team));
+    if (!bot) return;
+    calledOut = true;
+    radioSay(COMMAND, `Your nemesis ${bot.name} is in the air!`);
+}
+
+/** BOT_DOWN { by, name, col, gone }: this pilot shot its nemesis down (not a ram) → the revenge bonus in the career. */
+export function handleNemesisDown(m) {
+    const nem = nemesis();
+    if (!m || !nem || m.by !== net.id || m.gone || m.col || !sameName(m.name, nem.callsign)) return;
+    const xp = Math.round(NEMESIS_BONUS_XP * MP_BONUS);
+    addCareerXp(xp, 'nemesis');
+    scheduleFlush();
+    showNotification(`☠ Nemesis ${nem.callsign} down  +${xp} career XP`, true, { local: true });
+}
+
 /** Called once by src/mp/index.js with the room's mode. */
 export function startCareerLink(mode) {
     const match = !!MODES[mode]?.match;
@@ -57,6 +100,18 @@ export function startCareerLink(mode) {
     onNet(MSG.DOWN, ({ id, by, col, w }) => {
         if (id === net.id) countDeath();
         else if (match && by === net.id) countKill('pilot', col ? 'ram' : w);
+    });
+    onNet(MSG.DOWN, handleCareerDown);
+    onNet(MSG.BOT_DOWN, handleNemesisDown);
+    onNet('online', m => checkNemesisRoster(m?.bots));
+    onNet(MSG.BOT_ROSTER, m => checkNemesisRoster(m?.bots));
+    // One callout a match: a fresh warmup, or a match going live straight after the results (no warmup), starts a new one
+    onHook('matchPhase', phase => {
+        const fresh = (phase === 'warmup' && lastPhase !== 'warmup') || (phase === 'live' && lastPhase === 'end');
+        lastPhase = phase;
+        if (!fresh) return;
+        calledOut = false;
+        checkNemesisRoster(botRoster()); // an ace that kept its name sends no new roster; a rename comes in the next BOT_ROSTER
     });
     if (!match) return;
     onNet(MSG.XP, handleCareerXp);
