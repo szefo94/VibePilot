@@ -6,7 +6,8 @@ export default [
     js.configs.recommended,
     {
         files: ['src/**/*.js'],
-        ignores: ['src/sim/**'], // shared with the Node server: its own, stricter block below
+        // shared with the Node server: their own, stricter blocks below
+        ignores: ['src/sim/**', 'src/career/catalog.js', 'src/career/medals.js'],
         languageOptions: {
             ecmaVersion: 2022,
             sourceType: 'module',
@@ -31,6 +32,26 @@ export default [
                 patterns: [{
                     regex: '^(?!\\./[\\w-]+\\.js$|\\.\\./config\\.js$|\\.\\./\\.\\./three\\.module\\.min\\.js$)',
                     message: 'src/sim may import only ./*.js, ../config.js and ../../three.module.min.js',
+                }],
+            }],
+            'no-restricted-globals': ['error', 'document', 'window', 'localStorage', 'navigator', 'THREE', 'performance'],
+        },
+    },
+    {
+        // The pure career tables (ranks, cosmetics, medals) are imported by the server too: same rules as src/sim,
+        // and only sibling modules may be imported.
+        files: ['src/career/catalog.js', 'src/career/medals.js'],
+        languageOptions: {
+            ecmaVersion: 2022,
+            sourceType: 'module',
+            globals: {},
+        },
+        rules: {
+            'no-unused-vars': ['warn', { args: 'none', caughtErrors: 'none' }],
+            'no-restricted-imports': ['error', {
+                patterns: [{
+                    regex: '^(?!\\./[\\w-]+\\.js$)',
+                    message: 'pure career modules (shared with the server) may import only ./*.js',
                 }],
             }],
             'no-restricted-globals': ['error', 'document', 'window', 'localStorage', 'navigator', 'THREE', 'performance'],

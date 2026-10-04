@@ -701,10 +701,83 @@ const probes = {
             const v = C.careerView(), r = C.careerRank();
             return { xp: v.xp, rank: r.rank, name: r.name, seen: v.seen.rank, source: C._careerLoad.source };
         });
+        // Migration: no career yet → format 0 from the legacy best score
+        const oldBest = await page.evaluate(() => localStorage.getItem('vibepilot_hs'));
         await clearCareer();
+        await page.evaluate(() => localStorage.setItem('vibepilot_hs', '4321'));
+        await reload();
+        const migrated = await page.evaluate(async () => (await import('./src/career/career.js')).careerView().stats.bestScore);
+        // A damaged primary is restored from the backup, once, with a notification. Flush first (paused, so nothing
+        // whole is pending) so this page's pagehide flush writes nothing over the damaged primary.
+        await page.addInitScript(() => {
+            window.__notifs = [];
+            new MutationObserver(ms => {
+                for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && n.classList.contains('kill-notif')) window.__notifs.push(n.textContent);
+            }).observe(document, { childList: true, subtree: true });
+        });
+        await page.evaluate(async () => {
+            const C = await import('./src/career/career.js');
+            C.flush();
+            const good = { ...C.careerView(), xp: 3000 };
+            localStorage.setItem('vibepilot_career_bak', JSON.stringify(good));
+            localStorage.setItem('vibepilot_career', '{"v":1,"xp":');
+        });
+        await reload();
+        const restored = await page.evaluate(async () => {
+            const C = await import('./src/career/career.js');
+            return { xp: C.careerView().xp, source: C._careerLoad.source, notifs: window.__notifs, repaired: JSON.parse(localStorage.getItem('vibepilot_career')).xp };
+        });
+        // Two writers: this tab's pending XP and another tab's stored XP both survive the flush
+        const merged = await page.evaluate(async () => {
+            const C = await import('./src/career/career.js');
+            const base = JSON.parse(localStorage.getItem('vibepilot_career')).xp;
+            C.addCareerXp(100);
+            const other = JSON.parse(localStorage.getItem('vibepilot_career'));
+            other.xp += 200;
+            localStorage.setItem('vibepilot_career', JSON.stringify(other)); // the other tab's flush
+            C.flush();
+            return { base, stored: JSON.parse(localStorage.getItem('vibepilot_career')).xp, view: C.careerView().xp };
+        });
+        await clearCareer();
+        await page.evaluate(hs => { if (hs === null) localStorage.removeItem('vibepilot_hs'); else localStorage.setItem('vibepilot_hs', hs); }, oldBest);
         const pass = earned.before === 0 && earned.after === 7000
-            && reloaded.xp === 7000 && reloaded.rank === 2 && reloaded.name === 'Aircraftman' && reloaded.seen === 2 && reloaded.source === 'primary';
-        return { earned, reloaded, pass };
+            && reloaded.xp === 7000 && reloaded.rank === 2 && reloaded.name === 'Aircraftman' && reloaded.seen === 2 && reloaded.source === 'primary'
+            && migrated === 4321
+            && restored.xp === 3000 && restored.source === 'backup' && restored.repaired === 3000 && restored.notifs.some(t => t.includes('restored'))
+            && merged.stored === merged.base + 300 && merged.view === merged.stored;
+        return { earned, reloaded, migrated, restored, merged, pass };
+    },
+    // PROF-02: the career as a code and back; a tampered code changes nothing; an import keeps the old pilot as the backup
+    async careerExport(page) {
+        const clearCareer = () => page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('vibepilot_career')) localStorage.removeItem(k); });
+        await clearCareer();
+        await page.reload({ waitUntil: 'load' });
+        await worldReady(page);
+        const result = await page.evaluate(async () => {
+            (await import('./src/state.js')).state.isPaused = true;
+            const C = await import('./src/career/career.js');
+            const S = await import('./src/career/save.js');
+            C.tallyDowned('Żmij');
+            C.addCareerXp(500);
+            const code = C.exportCareerCode();
+            const read = C.readImportCode(code);
+            const roundTrip = read.ok && read.record.xp === 500 && read.record.nemesis.tally['Żmij']?.n === 1
+                && C.exportCareerCode() === code && read.from.rank === 1 && read.to.rank === 1;
+            // tampered: one payload character changed
+            const i = 10, tampered = code.slice(0, i) + (code[i] === 'A' ? 'B' : 'A') + code.slice(i + 1);
+            const before = { view: JSON.stringify(C.careerView()), stored: localStorage.getItem('vibepilot_career') };
+            const bad = C.readImportCode(tampered);
+            const unchanged = JSON.stringify(C.careerView()) === before.view && localStorage.getItem('vibepilot_career') === before.stored;
+            // apply an import of a rank-4 pilot
+            const incoming = C.readImportCode(S.exportCode({ ...read.record, xp: 50000 }));
+            C.applyImport(incoming.record);
+            const after = { xp: C.careerView().xp, rank: C.careerRank().rank, backupXp: JSON.parse(localStorage.getItem('vibepilot_career_bak')).xp, storedXp: JSON.parse(localStorage.getItem('vibepilot_career')).xp };
+            return { codeLength: code.length, roundTrip, bad, unchanged, incoming: { ok: incoming.ok, to: incoming.to?.rank }, after };
+        });
+        await clearCareer();
+        const pass = result.roundTrip && result.bad.ok === false && result.unchanged && result.incoming.ok && result.incoming.to === 4
+            && result.after.xp === 50000 && result.after.rank === 4 && result.after.storedXp === 50000 && result.after.backupXp === 500;
+        return { ...result, pass };
     },
     // #21 an enabled splash holds the simulation until dismissed
     // Combo: kills close together raise the multiplier; a close gun kill pays 1.5×

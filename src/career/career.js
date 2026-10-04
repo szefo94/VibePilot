@@ -8,6 +8,7 @@
  *   nemesis() · careerPilot() · setCosmetics(c)   the most-downed-by callsign, the public look, the Hangar choice
  *   setCareerMode('sp' | 'mp-match' | 'mp-free')  sp: XP 1:1 · mp-free: XP × MP_BONUS · mp-match: the server pays
  *   flush() · scheduleFlush() · requestPersist() · onCareerChange(fn)
+ *   exportCareerCode() · readImportCode(text) · applyImport(record)   the career as a code, and back
  * Flush points: every 60 s of flying, game over, pagehide and visibilitychange → hidden, rank-ups and cosmetics
  * (coalesced to one flush within 1 s).
  */
@@ -16,7 +17,7 @@ import { onHook } from '../game/hooks.js';
 import { onXp } from '../game/progression.js';
 import { showNotification } from '../ui/notifications.js';
 import { MEDALS, MP_BONUS, RANKS, cleanCosmetics, cleanPilot, rankForXp, rankInfo } from './catalog.js';
-import { CAREER_KEY, KILL_KINDS, WEAPON_KEYS, applyDelta, cleanCallsign, flushDelta, loadRecord, writePrimary } from './save.js';
+import { CAREER_KEY, KILL_KINDS, WEAPON_KEYS, applyDelta, cleanCallsign, decodeCode, exportCode, flushDelta, loadRecord, replaceRecord, writePrimary } from './save.js';
 
 const MODES = new Set(['sp', 'mp-match', 'mp-free']);
 const FLUSH_EVERY_S = 60, SCHEDULE_MS = 1000, MAX_FRAME_S = 0.25; // a frame after a tab switch counts at most 0.25 s
@@ -134,6 +135,26 @@ export function flush() {
 /** One flush within SCHEDULE_MS, however many calls. */
 export function scheduleFlush() {
     if (!flushTimer) flushTimer = setTimeout(() => { flushTimer = 0; flush(); }, SCHEDULE_MS);
+}
+
+// --- Moving the career between devices (the Pilot tab, 03-04, confirms before applyImport) ---
+/** The stored career as a code (pending progress is flushed first). */
+export function exportCareerCode() {
+    flush();
+    return exportCode(lastLoaded);
+}
+/** A pasted code → decodeCode's result; when ok, also { from, to } rank info for the confirmation. Changes nothing. */
+export function readImportCode(text) {
+    const res = decodeCode(text);
+    return res.ok ? { ...res, from: careerRank(), to: rankInfo(res.record.xp) } : res;
+}
+/** Replace the career with an imported record (the previous primary becomes the backup); pending deltas are dropped. */
+export function applyImport(record) {
+    if (flushTimer) { clearTimeout(flushTimer); flushTimer = 0; }
+    lastLoaded = replaceRecord(undefined, record);
+    pending = newDelta();
+    emit();
+    return careerView();
 }
 
 /**

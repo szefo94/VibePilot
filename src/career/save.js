@@ -5,6 +5,8 @@
  *   CORRUPT_KEY 'vibepilot_career_corrupt' a damaged primary kept for recovery when the backup is damaged too
  *   emptyRecord · migrate · sanitize · applyDelta   pure record logic (sanitize builds a fresh object, known keys only)
  *   loadRecord(store) · flushDelta(store, delta)    storage I/O; `store` = { get, set } (Node tests pass a fake)
+ *   writePrimary · replaceRecord                    repair a damaged primary · apply an import (old primary → backup)
+ *   exportCode(record) · decodeCode(text)           'VP1.<base64url UTF-8 JSON>.<fnv1a>' — only the record goes in
  * Rank is never stored: it is derived from xp (catalog.js rankForXp). Nothing here throws; storage failures warn.
  */
 import { storageGet, storageSet } from '../core/storage.js';
@@ -197,6 +199,17 @@ export function writePrimary(store = DEFAULT_STORE, record) {
 }
 
 /**
+ * Replace the career with another record (an import): the current primary, when it is a good record, becomes the
+ * backup first, so the previous pilot can still be recovered. Returns the record now stored.
+ */
+export function replaceRecord(store = DEFAULT_STORE, record) {
+    if (loadRecord(store).source === 'primary') write(store, BACKUP_KEY, store.get(CAREER_KEY));
+    const rec = sanitize(record);
+    rec.seen.rank = Math.max(rec.seen.rank, rankForXp(rec.xp)); // an imported rank is not announced as a rank-up
+    return writePrimary(store, rec);
+}
+
+/**
  * Commit a delta onto the LATEST stored record, synchronously (no await between the read and the write, so a
  * pagehide flush completes): read → apply → back up the previous good primary → write. Another tab's progress
  * stored meanwhile is kept, since only this delta is added. A delta that changes nothing writes nothing.
@@ -210,4 +223,57 @@ export function flushDelta(store = DEFAULT_STORE, delta) {
     if (loaded.source === 'primary') write(store, BACKUP_KEY, store.get(CAREER_KEY));
     write(store, CAREER_KEY, JSON.stringify(next));
     return next;
+}
+
+// --- Export / import code: 'VP1.' + base64url(UTF-8 JSON of the sanitized record) + '.' + FNV-1a 32 of the JSON ---
+const CODE_PREFIX = 'VP1.', CODE_MAX = 65536, CHUNK = 0x8000;
+
+function toBase64Url(text) {
+    const bytes = new TextEncoder().encode(text);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += CHUNK) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK));
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+/** base64url → UTF-8 text; throws on anything that is not valid base64url of valid UTF-8. */
+function fromBase64Url(text) {
+    if (!/^[A-Za-z0-9_-]*$/.test(text)) throw new Error('not base64url');
+    const bin = atob(text.replace(/-/g, '+').replace(/_/g, '/'));
+    return new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(bin, c => c.charCodeAt(0)));
+}
+
+/** The career as a code to copy to another device. Holds only the sanitized record — no other storage key. */
+export function exportCode(record) {
+    const json = JSON.stringify(sanitize(record)); // sanitize builds every object in a fixed key order: same record → same code
+    return `${CODE_PREFIX}${toBase64Url(json)}.${fnv1a32(json)}`;
+}
+
+/**
+ * A pasted code → { ok: true, record } or { ok: false, error }. Whitespace is ignored. Refused: over 64 KB, a wrong
+ * prefix, a checksum mismatch, JSON carrying prototype keys (__proto__ / constructor / prototype) or objects with
+ * their own toString / valueOf, a newer format. The record comes out migrated and sanitized into a fresh object.
+ */
+export function decodeCode(text) {
+    const fail = error => ({ ok: false, error });
+    if (typeof text !== 'string') return fail('not a VibePilot pilot code');
+    const code = text.replace(/\s+/g, '');
+    if (code.length > CODE_MAX) return fail('too long');
+    if (!code.startsWith(CODE_PREFIX)) return fail('not a VibePilot pilot code');
+    const parts = code.slice(CODE_PREFIX.length).split('.');
+    if (parts.length !== 2 || !/^[0-9a-f]{8}$/.test(parts[1])) return fail('damaged code');
+    let json;
+    try { json = fromBase64Url(parts[0]); } catch { return fail('damaged code'); }
+    if (fnv1a32(json) !== parts[1]) return fail('damaged code');
+    let unsafe = false;
+    const reviver = (k, v) => {
+        if (FORBIDDEN_KEYS.has(k) || (isObj(v) && (Object.hasOwn(v, 'toString') || Object.hasOwn(v, 'valueOf')))) { unsafe = true; return undefined; }
+        return v;
+    };
+    let raw;
+    try { raw = JSON.parse(json, reviver); } catch { return fail('damaged code'); }
+    if (unsafe) return fail('unsafe code');
+    if (!isObj(raw)) return fail('damaged code');
+    const rec = migrate(raw, { bestScore: 0 });
+    if (!rec) return fail('made by a newer version of VibePilot');
+    return { ok: true, record: sanitize(rec) };
 }
