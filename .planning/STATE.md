@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 3
 current_phase_name: Pilot Career and Match Loop
 status: executing
-stopped_at: Completed 03-05-PLAN.md
-last_updated: "2026-10-04T10:51:17.094Z"
+stopped_at: Completed 03-06-PLAN.md
+last_updated: "2026-10-04T11:23:11.144Z"
 last_activity: 2026-10-04
 last_activity_desc: Phase 3 execution started
-state_head: f0c65ae0319e55266beb6f66de99ed42071cfb4b
+state_head: fc0e81b8e2e3e8acc8fd6c64544d9c3c3ddc52c2
 progress:
   total_phases: 6
   completed_phases: 1
   total_plans: 28
-  completed_plans: 19
+  completed_plans: 20
   percent: 17
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-10-02)
 ## Current Position
 
 Phase: 3 (Pilot Career and Match Loop) — EXECUTING
-Plan: 6 of 10
+Plan: 7 of 10
 Status: Ready to execute
 Last activity: 2026-10-04 — Phase 3 execution started
 
@@ -75,6 +75,7 @@ Progress: [██░░░░░░░░] 17%
 | Phase 03 P03 | 3h 18m (incl. rate-limit pause) | 2 tasks | 3 files |
 | Phase 03 P04 | 31 min | 3 tasks | 10 files |
 | Phase 03 P05 | 33 min | 3 tasks | 10 files |
+| Phase 03 P06 | 30 min | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -146,6 +147,8 @@ Recent decisions affecting current work:
 - [Phase 03]: 03-05: XP is paid inside scoreDeath before checkLimits, so the deciding kill is on the ledger when endMatch itemises the match
 - [Phase 03]: 03-05: the client commits a match end once per server match id, and never from the WELCOME copy; personal XP was already committed as earned (D-17)
 - [Phase 03]: 03-05: PvP draw bonus goes to the human pilots tied on the most kills (kills > 0); a TDM draw gives every present pilot DRAW_BONUS
+- [Phase 03]: 03-06: the Hangar opens on the Plane tab; closing it (Done or Esc) saves a changed look; cosmetic three.js objects are built lazily after worldReady (own plane +1 frame) and the default look builds nothing
+- [Phase 03]: 03-06: UI previews own a short-lived WebGLRenderer, disposed with forceContextLoss on close; team colours in SP code are literal copies of protocol.js TEAMS
 
 ### Pending Todos
 
@@ -174,6 +177,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-04T10:51:16.994Z
-Stopped at: Completed 03-05-PLAN.md
+Last session: 2026-10-04T11:23:11.062Z
+Stopped at: Completed 03-06-PLAN.md
 Resume file: None
