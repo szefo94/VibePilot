@@ -86,6 +86,89 @@ guard('medalBotsGetNone', () => {
     check('medalBotsGetNone', bot.every(a => a.length === 0) && self.length === 0 && none.length === 0
         && JSON.stringify(human) === '["first_blood"]' && JSON.stringify(Object.keys(t.awards())) === '["p2"]', { bot, human, aw: t.awards() });
 });
+const bot = (tier = 'medium') => ({ victim: 'b:Bies', victimTier: tier, victimHuman: false });
+const count = (t, key, id) => (t.awards()[key] ?? []).find(e => e[0] === id)?.[1] ?? 0;
+/** n kills by p1 far apart in time (no multi-kills), each with `extra`; → the awards of each kill. */
+const spaced = (t, n, extra = {}, start = 100000) => Array.from({ length: n }, (_, i) => kill(t, 'p1', start + i * 60000, extra));
+guard('medalTriple', () => {
+    const t = M.createMedalTracker();
+    kill(t, 'p9', 0);
+    const k = [1000, 2000, 2000 + M.MULTI_KILL_MS].map(at => kill(t, 'p1', at));
+    const slow = kill(t, 'p1', 30000), quick = kill(t, 'p1', 31000);
+    check('medalTriple', k[0].length === 0 && JSON.stringify(k[1]) === '["double_kill"]' && JSON.stringify(k[2]) === '["triple_kill"]'
+        && slow.length === 0 && JSON.stringify(quick) === '["double_kill"]' && count(t, 'p1', 'triple_kill') === 1, { k, slow, quick });
+});
+guard('medalSpreeRampage', () => {
+    const t = M.createMedalTracker();
+    kill(t, 'p9', 0);
+    const k = spaced(t, 10);
+    check('medalSpreeRampage', k.slice(0, 4).every(a => a.length === 0) && JSON.stringify(k[4]) === '["killing_spree"]'
+        && k.slice(5, 9).every(a => !a.includes('killing_spree') && !a.includes('rampage')) && k[9].includes('rampage') && !k[9].includes('killing_spree')
+        && count(t, 'p1', 'killing_spree') === 1 && count(t, 'p1', 'rampage') === 1, k);
+});
+guard('medalStreakResets', () => {
+    const t = M.createMedalTracker();
+    kill(t, 'p9', 0);
+    const a = spaced(t, 4);
+    t.onDeath('p1');
+    const b = spaced(t, 4, {}, 1e6);
+    t.onDeath('p2'); // another pilot's death leaves p1's streak alone
+    const c = kill(t, 'p1', 2e6);
+    check('medalStreakResets', [...a, ...b].every(x => !x.includes('killing_spree')) && JSON.stringify(c) === '["killing_spree"]', { a, b, c });
+});
+guard('medalAceSlayer', () => {
+    const t = M.createMedalTracker();
+    kill(t, 'p9', 0);
+    const [hard, medium, human] = [kill(t, 'p1', 1e5, bot('hard')), kill(t, 'p1', 2e5, bot('medium')), kill(t, 'p1', 3e5, { victimTier: 'hard', victimHuman: true })];
+    check('medalAceSlayer', JSON.stringify(hard) === '["ace_slayer"]' && medium.length === 0 && human.length === 0, { hard, medium, human });
+});
+guard('medalHunters', () => {
+    const t = M.createMedalTracker();
+    kill(t, 'p9', 0);
+    t.onDeath('p1');
+    const bots = [];
+    for (let i = 0; i < 20; i++) { bots.push(kill(t, 'p1', 1e5 + i * 6e4, bot())); t.onDeath('p1'); } // a death after each: no streak medals
+    const t2 = M.createMedalTracker();
+    kill(t2, 'p9', 0);
+    const humans = [];
+    for (let i = 0; i < 10; i++) { humans.push(kill(t2, 'p1', 1e5 + i * 6e4)); t2.onDeath('p1'); }
+    const at = (list, id) => list.map((a, i) => (a.includes(id) ? i : -1)).filter(i => i >= 0);
+    check('medalHunters', JSON.stringify(at(bots, 'bot_hunter')) === '[9]' && JSON.stringify(at(humans, 'pilot_hunter')) === '[4]'
+        && at(bots, 'pilot_hunter').length === 0 && at(humans, 'bot_hunter').length === 0
+        && count(t, 'p1', 'bot_hunter') === 1 && count(t2, 'p1', 'pilot_hunter') === 1, { bots: at(bots, 'bot_hunter'), humans: at(humans, 'pilot_hunter') });
+});
+guard('medalMissileAce', () => {
+    const t = M.createMedalTracker();
+    kill(t, 'p9', 0);
+    const other = ['bullet', 'ram', undefined, null, 'bomb'].map((weapon, i) => { const a = kill(t, 'p1', 1e5 + i * 6e4, { weapon }); t.onDeath('p1'); return a; });
+    const missiles = [];
+    for (let i = 0; i < 6; i++) { missiles.push(kill(t, 'p1', 1e6 + i * 6e4, { weapon: 'missile' })); t.onDeath('p1'); }
+    check('medalMissileAce', other.every(a => !a.includes('missile_ace')) && missiles.map(a => a.includes('missile_ace')).join() === 'false,false,true,false,false,false'
+        && count(t, 'p1', 'missile_ace') === 1, { missiles });
+});
+guard('medalCaps', () => {
+    const t = M.createMedalTracker();
+    kill(t, 'p9', 0);
+    for (let i = 0; i < 8; i++) { kill(t, 'p1', 1e5 + i * 6e4); kill(t, 'p1', 1e5 + i * 6e4 + 100); t.onDeath('p1'); } // 8 doubles
+    for (let i = 0; i < 6; i++) kill(t, 'p1', 1e6 + i * 100);                                                 // a long chain: triples
+    t.onDeath('p1');
+    for (let i = 0; i < 8; i++) { kill(t, 'p1', 2e6 + i * 6e4, bot('hard')); }                              // 8 aces
+    const t2 = M.createMedalTracker();
+    for (let life = 0; life < 5; life++) { spaced(t2, 10, {}, 1e5 + life * 1e6); t2.onDeath('p1'); }          // 5 sprees, 5 rampages
+    const max = Object.fromEntries(K.MEDALS.map(m => [m.id, m.max]));
+    check('medalCaps', count(t, 'p1', 'double_kill') === max.double_kill && count(t, 'p1', 'triple_kill') === max.triple_kill
+        && count(t, 'p1', 'ace_slayer') === max.ace_slayer && count(t2, 'p1', 'killing_spree') === max.killing_spree
+        && count(t2, 'p1', 'rampage') === max.rampage && count(t2, 'p1', 'first_blood') === 1, { t: t.awards(), t2: t2.awards() });
+});
+guard('medalReset', () => {
+    const t = M.createMedalTracker();
+    spaced(t, 5, bot('hard'));
+    const before = Object.keys(t.awards()).length;
+    t.reset();
+    const after = JSON.stringify(t.awards()), again = kill(t, 'p2', 1);
+    const four = spaced(t, 4, {}, 1e7); // p1's streak started over too
+    check('medalReset', before === 1 && after === '{}' && JSON.stringify(again) === '["first_blood"]' && four.every(a => a.length === 0), { before, after, again });
+});
 
 // --- save: sanitize / migrate ---
 guard('sanitizeNumbers', () => {
