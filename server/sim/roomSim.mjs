@@ -387,8 +387,11 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
         return xp > 0 && creditKill(botId, xp) ? xp : 0;
     }
 
-    /** Mark a bot down (shot, crashed, rammed) and report it; col: the collision partner's id (BOT-10). False when it was not alive. */
-    function downBot(id, by = null, { crash = false, now = clock, col = null } = {}) {
+    /**
+     * Mark a bot down (shot, crashed, rammed) and report it; col: the collision partner's id (BOT-10); w: the weapon of a
+     * player's validated killing hit (the medals read it, 03-07). False when it was not alive.
+     */
+    function downBot(id, by = null, { crash = false, now = clock, col = null, w = null } = {}) {
         const bot = bots.get(id);
         if (!bot || !bot.alive) return false;
         bot.alive = false;
@@ -398,6 +401,7 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
         const ev = { type: 'botDown', bot: id, name: bot.name, team: bot.team, lvl: bot.ace.level, by };
         if (crash) ev.crash = true;
         if (col !== null && col !== undefined) ev.col = col;
+        if (typeof w === 'string') ev.w = w;
         onEvent(ev);
         return true;
     }
@@ -547,7 +551,7 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
         b.used += dmg;
         bot.ace.hp -= dmg;
         if (bot.ace.hp > 0) return { applied: dmg };
-        downBot(bot.id, shooterId, { now });
+        downBot(bot.id, shooterId, { now, w }); // w passed check 5: a known weapon
         return { down: true, bot: bot.id, by: shooterId, dmg };
     }
 

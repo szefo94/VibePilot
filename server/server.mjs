@@ -410,7 +410,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         const victim = room.sim.bots.get(ev.bot) ?? null;
         const xp = killer ? victim?.ace.xpValue ?? BOT_XP : killerBot ? BOT_XP * (ev.lvl ?? 1) : 0;
         broadcast(room, MSG.BOT_DOWN, { bot: ev.bot, name: ev.name, team: ev.team, by: killer ? killer.id : null, byBot: killerBot ? killerBot.name : null, byTeam, xp,
-            crash: ev.crash ? true : undefined, col: col ? true : undefined });
+            crash: ev.crash ? true : undefined, col: col ? true : undefined, w: killer && !col ? ev.w : undefined }); // w: the player's killing weapon (career stats)
         scoreDeath(room, `b:${ev.name}`, ev.team, killer ? `p${killer.id}` : killerBot ? `b:${killerBot.name}` : null, byTeam,
             { xp, weapon: col ? 'ram' : ev.w ?? null, victimTier: victim?.tierName ?? null, victimHuman: false });
         if (killer) log(paint('33', `☠ ${killer.name}#${killer.id} ➜ ${ev.name} (bot)${col ? ' collision' : ''}`) + paint('2', ` · ${room.key}`)); // players' kills only
@@ -446,7 +446,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         room.sim?.updateHuman(c.id, { alive: false });
         const bot = shot ? shot.name : hints && !killer && (byTeam !== null || (!mode.teams && m.bot)) ? String(m.bot ?? '').slice(0, 24) : null;
         if (shot && byTeam !== null) room.sim.creditKill(shot.bot, PVP_KILL_XP); // the bot levels up from its kill (D-11)
-        broadcast(room, MSG.DOWN, { id: c.id, by: killer ? killer.id : null, byTeam, bot });
+        broadcast(room, MSG.DOWN, { id: c.id, by: killer ? killer.id : null, byTeam, bot, w: killer ? c.lastPvpHit?.w : undefined }); // w: the killer's relayed weapon
         scoreDeath(room, `p${c.id}`, c.team, killer ? `p${killer.id}` : bot ? `b:${bot}` : null, byTeam,
             { xp: killer ? PVP_KILL_XP : 0, weapon: killer ? c.lastPvpHit?.w ?? null : null, victimTier: null, victimHuman: true });
         log(paint('31', `☠ ${killer ? `${killer.name}#${killer.id} ➜ ` : bot ? `${bot} (bot) ➜ ` : ''}${c.name}#${c.id} down`) + paint('2', ` · ${room.key}`));

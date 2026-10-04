@@ -61,6 +61,8 @@ guard('medalsCount', () => {
 });
 
 // --- medals (D-12): the server's tracker, fed its own kill stream ---
+/** A kill's awards without the hunter medals (the default victim is a pilot, so a 5th kill also brings Pilot Hunter). */
+const sans = a => a.filter(id => !id.endsWith('_hunter'));
 const kill = (t, killer, at, extra = {}) => t.onKill({ killer, victim: 'p99', victimTier: null, victimHuman: true, weapon: 'bullet', at, ...extra });
 guard('medalFirstBlood', () => {
     const t = M.createMedalTracker();
@@ -74,9 +76,9 @@ guard('medalDouble', () => {
     kill(t, 'p9', 0); // someone else takes first blood
     const one = kill(t, 'p1', 1000), two = kill(t, 'p1', 1000 + M.MULTI_KILL_MS), slow = kill(t, 'p1', 20000), late = kill(t, 'p1', 20000 + M.MULTI_KILL_MS + 1);
     t.onDeath('p1');
-    const afterDeath = kill(t, 'p1', 25000 + 200);
+    const afterDeath = sans(kill(t, 'p1', 25000 + 200));
     check('medalDouble', one.length === 0 && JSON.stringify(two) === '["double_kill"]' && slow.length === 0 && late.length === 0 && afterDeath.length === 0
-        && JSON.stringify(t.awards().p1) === '[["double_kill",1]]', { one, two, slow, late, afterDeath });
+        && JSON.stringify(t.awards().p1.filter(e => !e[0].endsWith('_hunter'))) === '[["double_kill",1]]', { one, two, slow, late, afterDeath });
 });
 guard('medalBotsGetNone', () => {
     const t = M.createMedalTracker();
@@ -94,14 +96,14 @@ guard('medalTriple', () => {
     const t = M.createMedalTracker();
     kill(t, 'p9', 0);
     const k = [1000, 2000, 2000 + M.MULTI_KILL_MS].map(at => kill(t, 'p1', at));
-    const slow = kill(t, 'p1', 30000), quick = kill(t, 'p1', 31000);
+    const slow = sans(kill(t, 'p1', 30000)), quick = sans(kill(t, 'p1', 31000)).filter(id => id !== 'killing_spree'); // the 5th kill is a spree too
     check('medalTriple', k[0].length === 0 && JSON.stringify(k[1]) === '["double_kill"]' && JSON.stringify(k[2]) === '["triple_kill"]'
         && slow.length === 0 && JSON.stringify(quick) === '["double_kill"]' && count(t, 'p1', 'triple_kill') === 1, { k, slow, quick });
 });
 guard('medalSpreeRampage', () => {
     const t = M.createMedalTracker();
     kill(t, 'p9', 0);
-    const k = spaced(t, 10);
+    const k = spaced(t, 10).map(sans);
     check('medalSpreeRampage', k.slice(0, 4).every(a => a.length === 0) && JSON.stringify(k[4]) === '["killing_spree"]'
         && k.slice(5, 9).every(a => !a.includes('killing_spree') && !a.includes('rampage')) && k[9].includes('rampage') && !k[9].includes('killing_spree')
         && count(t, 'p1', 'killing_spree') === 1 && count(t, 'p1', 'rampage') === 1, k);

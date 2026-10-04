@@ -163,7 +163,7 @@ export const MSG = Object.freeze({
                           //   sh: [[bot, t, x, y, z, vx, vy, vz]] the real bot bullets fired since the last SNAP (server time t, origin, velocity; drawn as tracers),
                           //   fx: [[weapon, x, y, z, vx, vy, vz]] bot bomb / napalm drops
     CORRECT: 'correct',   // S→C  { p, q } — your reports were rejected; you are back at your last accepted pose
-    DOWN: 'down',         // C→S  { by, byTeam?, bot? } — shot down by a player (by = id), a bot (byTeam, bot = its name) or crashed; S→C { id, by, byTeam, bot, col? } to the room
+    DOWN: 'down',         // C→S  { by, byTeam?, bot? } — shot down by a player (by = id), a bot (byTeam, bot = its name) or crashed; S→C { id, by, byTeam, bot, col?, w? } to the room
                           //   (where serverBots the server's last-hit record decides and byTeam / bot are ignored; by counts unless a bot hit came later;
                           //   col: true — a collision the server checked, by / bot the other plane; a client's col is never taken. The server may
                           //   send it for a player still flying, when it was rammed: that page goes down)
@@ -183,7 +183,8 @@ export const MSG = Object.freeze({
                           //   a ram there downs both, each credited with the other's kill (BOT-10)
     BOT_FIRE: 'botfire',  // enemies: S→C { dmg, w, bot, team } — a bot hit you (from BOT.hits, or the server's bots; never from a bot's teammate)
     BOT_DOWN: 'botdown',  // enemies: host → others { bot, name, team, by, byBot, byTeam, xp, gone, crash?, col? } — shot down (by player id / by a bot), crashed,
-                          //   collided (col: true; by / byBot the other plane when it was an enemy) or gone (removed);
+                          //   collided (col: true; by / byBot the other plane when it was an enemy) or gone (removed); w: a player's
+                          //   killing weapon (UNIT_WEAPONS) where the server checked the hit (serverBots); DOWN's w: the killer's relayed HIT weapon;
                           //   where serverBots only the server sends it
     BOT_ROSTER: 'roster', // S→C serverBots: { bots: [{ id, name, team, tier, lvl, mh }] } — the room's server bots, whenever the roster changes
     // World Manifest (WORLD; src/mp/worldManifest.js ↔ server/world.mjs)

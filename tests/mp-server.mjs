@@ -460,6 +460,35 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
     for (const c of [r1, b1]) c.ws.close();
     await msrv.close();
 }
+// Missile Ace from the server's own record of the weapon: the relayed HIT's w (lastPvpHit.w) reaches the medals; a third
+// missile kill pays it once (a fourth does not), and the DOWN broadcast names the weapon
+{
+    const msrv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0, match: { warmupMs: 0, scoreLimit: 10, timeLimitMs: 0, resultsMs: 5000 } });
+    const url = `ws://127.0.0.1:${msrv.port}`, hello = name => ({ mode: 'tdm', room: 'missiles', name });
+    const room = () => msrv.debugRoom('tdm:missiles');
+    const r1 = await client(hello('R1'), url), b1 = await client(hello('B1'), url), r2 = await client(hello('R2'), url), b2 = await client(hello('B2'), url);
+    const kill = async (killer, victim, w) => {
+        for (const c of [killer, victim].map(p => room().players.get(p.first.id))) if (!c.alive) { c.respawnAt = 0; await until(() => c.alive, 1000); }
+        killer.ws.send(encode(MSG.HIT, { target: victim.first.id, dmg: 40, w }));
+        await wait(40);
+        victim.ws.send(encode(MSG.DOWN, { by: killer.first.id }));
+        await wait(60);
+    };
+    const aces = c => got(c, MSG.XP).filter(m => m.src === 'medal' && m.medal === 'missile_ace');
+    await kill(r1, b1, 'bullet');                                            // a gun kill does not count
+    await kill(r1, b2, 'missile');
+    await kill(r1, b1, 'missile');
+    const afterTwo = aces(r1).length;
+    await kill(r1, b2, 'missile');                                           // the third missile kill
+    const afterThree = aces(r1).length;
+    await kill(r1, b1, 'missile');
+    const downs = got(r2, MSG.DOWN).filter(d => d.by === r1.first.id).map(d => d.w);
+    check('medalMissileAceServer', afterTwo === 0 && afterThree === 1 && aces(r1).length === 1 && aces(r1)[0].xp === 100
+        && JSON.stringify(downs) === '["bullet","missile","missile","missile","missile"]' && aces(b1).length + aces(b2).length === 0,
+    { afterTwo, afterThree, downs, medals: got(r1, MSG.XP).filter(m => m.src === 'medal').map(m => m.medal) });
+    for (const c of [r1, b1, r2, b2]) c.ws.close();
+    await msrv.close();
+}
 
 // Objectives (MATCH-03): an enemy-base unit of the room's World Manifest that a player takes to 0 pays that player the
 // unit's XP, once. Nothing pays outside a live match (MATCH-06 with 03-03): in the warmup a pilot's credited kill sends no
