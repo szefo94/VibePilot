@@ -161,6 +161,28 @@ try {
     check('tdmMatchScreen', matchUi.limit === 1000 && matchUi.chip.includes('first to 1000') && matchUi.win.shown && matchUi.win.hud && /BLUE WINS/.test(matchUi.win.text)
         && /Next match in \d+ s/.test(matchUi.win.text) && matchUi.draw.shown && /DRAW/.test(matchUi.draw.text) && !/WINS/.test(matchUi.draw.text)
         && matchUi.live.endHidden && /first to 1000/i.test(matchUi.live.hud ?? ''), matchUi);
+    // Match XP into the career (MATCH-03, D-02, D-17): an XP message adds × 1.5 at once; a live end with this pilot's line
+    // adds the win bonus × 1.5 and the match once, and itemises it on the results; the same end again changes nothing
+    const careerRes = await A.evaluate(async () => {
+        const { net } = await import('./src/net/net.js'), M = await import('./src/mp/match.js');
+        const L = await import('./src/mp/careerLink.js'), C = await import('./src/career/career.js');
+        const view = () => { const v = C.careerView(); return { xp: v.xp, played: v.stats.matches.played ?? 0, wins: v.stats.matches.wins ?? 0 }; };
+        const text = () => document.getElementById('match-end').innerText.replace(/\s+/g, ' ');
+        const v0 = view();
+        L.handleCareerXp({ xp: 150, src: 'kill' });
+        const v1 = view();
+        const end = { phase: 'end', id: 9001, winner: net.team, reason: 'score', score: [30, 12], stats: net.stats,
+            xp: { [`p${net.id}`]: { kills: 150, objectives: 0, medals: 0, win: 150, total: 300 } }, left: 3000 };
+        M.handleMatch(end);
+        const v2 = view(), t2 = text();
+        M.handleMatch(end);
+        const v3 = view(), t3 = text();
+        M.handleMatch({ phase: 'live', left: null, scoreLimit: 1000, timeLimitMs: 0 }); // back to what the server says
+        return { mode: C.careerMode(), v0, v1, v2, v3, t2, t3 };
+    });
+    { const { mode, v0, v1, v2, v3, t2, t3 } = careerRes;
+        check('resultsCommitsCareer', mode === 'mp-match' && v1.xp - v0.xp === 225 && v2.xp - v1.xp === 225 && v2.played === v0.played + 1 && v2.wins === v0.wins + 1
+            && /Kills \+150/.test(t2) && /Win bonus \+150/.test(t2) && /Total 300/.test(t2) && /Career \+450/.test(t2) && JSON.stringify(v3) === JSON.stringify(v2) && /Career \+450/.test(t3), careerRes); }
     // Hold Tab: the full-screen scoreboard, both teams with their pilots and bots; let go: it closes
     await A.keyboard.down('Tab');
     await until(A, () => document.getElementById('scoreboard')?.hidden === false, undefined, 5000);

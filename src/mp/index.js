@@ -48,6 +48,7 @@ import { openRoomPicker } from './rooms.js';
 import { startPlot, updatePlot } from './plot.js';
 import { setMainMenuAction } from '../game/session.js';
 import { matchStatusText, startMatches } from './match.js';
+import { startCareerLink } from './careerLink.js';
 import { startScoreboard } from './scoreboard.js';
 import { hideMapPicker } from '../ui/mapPicker.js';
 
@@ -59,6 +60,7 @@ if (net.enabled) {
     startBots(net.mode); // tdm: the server's team bots, drawn here; pvp/coop: Ace Hunt on the host (RULES.ace)
     if (MODES[net.mode].teams) startFlag(); // tdm: the flag in the middle (the bots' first waypoint)
     if (MODES[net.mode].match) startMatches(); // tdm, pvp: the server's match lifecycle (warmup, live, results, next)
+    startCareerLink(net.mode); // the career: match XP from the server (tdm, pvp) or the in-game XP × the MP bonus (co-op, skies)
     if (enemies) startPlot(); // Freaky mode: the host's quests, bosses and minions for the whole room
     hideMapPicker(); // the room decides the map
     startScoreboard(); // Tab (⊞ on a phone): everyone's kills and deaths

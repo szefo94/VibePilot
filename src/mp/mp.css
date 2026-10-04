@@ -89,6 +89,13 @@ body.touch #match-hud { top: 6px; font-size: 10px; padding: 3px 8px; max-width: 
 #match-end .me-best { list-style: none; margin: 10px 0 6px; padding: 0; text-align: left; font-size: 14px; }
 #match-end .me-best li { display: flex; justify-content: space-between; gap: 18px; padding: 2px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
 #match-end .me-next { font-size: 13px; opacity: 0.85; }
+#match-end .me-xp { margin: 8px 0 2px; font-size: 13px; line-height: 1.5; color: #ffe08a; }
+#match-end .me-xp b { color: #fff; }
+#match-end .me-rank { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 4px 0 2px; font-size: 12px; }
+#match-end .me-rank-name { font-weight: bold; letter-spacing: 0.08em; }
+#match-end .me-rank-bar { flex: 0 1 120px; height: 6px; background: rgba(255, 255, 255, 0.15); border-radius: 3px; overflow: hidden; }
+#match-end .me-rank-bar i { display: block; height: 100%; background: #ffd24d; }
+#match-end .me-rank-next { opacity: 0.75; }
 body.menu-open #match-end { display: none; }
 body.touch #match-end { top: 12%; padding: 10px 14px; font-size: 12px; }
 

@@ -192,8 +192,12 @@ export const MSG = Object.freeze({
     SCORE: 'score',       // S→C { score: [red, blue], stats: { 'p<id>' | 'b:<bot name>': { k, d, team } } } — after every shoot-down (also in WELCOME)
     MATCH: 'match',       // S→C match modes (MODES.match), at every phase change: { phase: 'warmup' | 'live' | 'sudden' | 'end', left: ms left
                           //   in this phase or null (no limit), scoreLimit, timeLimitMs }; 'end' adds winner (tdm 0 | 1 | null; pvp a pilot
-                          //   key 'p<id>' or null), reason ('score' | 'time' | 'sudden' | 'draw'), score, stats. Warmup resets scores and
-                          //   kills/deaths. WELCOME.match is the current phase message (null without a lifecycle), with scoreLimit + timeLimitMs
+                          //   key 'p<id>' or null), reason ('score' | 'time' | 'sudden' | 'draw'), score, stats, id (the match's number in
+                          //   the room) and xp: { 'p<id>': { kills, objectives, medals, win, total } } — every human present at the end
+                          //   (win: the win / draw bonus). Warmup resets scores and kills/deaths. WELCOME.match is the current phase
+                          //   message (null without a lifecycle), with scoreLimit + timeLimitMs
+    XP: 'xp',             // S→C match modes, to the earning pilot only: { xp, src: 'kill' | 'objective' | 'medal', medal? } — personal match
+                          //   XP as it is earned in a live match (D-17: the career keeps it even if the pilot leaves before the end)
     // Freaky mode plot (src/mp/plot.js): the host runs the story, bosses and minions; the others show and join in
     QUEST: 'quest',       // host → others { q: snapshot | null, event?, xp? } — the quest (the server keeps the last for late joiners)
     BOSS: 'boss',         // host → others { s: boss snapshot | null, fx: [...], m: minions, ev: [events], hits: [{ target, dmg, w }] } — 10 Hz; hits go to each target only (BOT_FIRE)

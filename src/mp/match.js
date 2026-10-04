@@ -4,19 +4,23 @@
  * (first to N / time left, or most kills in PvP), SUDDEN DEATH — and the results screen (#match-end) when a match ends:
  * the winner or DRAW, why it ended, the score, the best pilots (kills, then fewer deaths, then the name) and a countdown
  * to the next match, which starts by itself. Flying goes on underneath. Every phase change runs the matchPhase hook
- * (phase, message) for the career and the in-match level reset.
+ * (phase, message). At a live match end (MSG.MATCH, never the WELCOME copy) the pilot's win / draw bonus goes into the
+ * career once per match (careerLink.js commitMatchEnd) and the results itemise the pilot's XP — kills, objectives, medals,
+ * the bonus, the total and what it made in the career — list every pilot's total and show the rank after the commit.
  */
 import { MODES, MSG, TEAMS } from '../net/protocol.js';
 import { net, onNet } from '../net/net.js';
 import { runHooks } from '../game/hooks.js';
 import { showNotification } from '../ui/notifications.js';
+import { MP_BONUS, RANKS } from '../career/catalog.js';
+import { commitMatchEnd } from './careerLink.js';
 
 const hud = document.createElement('div');
 hud.id = 'match-hud'; hud.hidden = true; hud.setAttribute('aria-live', 'polite');
 const el = document.createElement('div');
 el.id = 'match-end'; el.hidden = true; el.setAttribute('role', 'status');
 document.body.append(hud, el);
-let current = null, endsAt = 0, timer = null;
+let current = null, endsAt = 0, timer = null, committed = null; // committed: { id, res } — the last end this page committed
 
 const pilotName = key => {
     if (typeof key !== 'string') return 'pilot';
@@ -55,12 +59,26 @@ export function matchStatusText(brief = false) {
     return '';
 }
 
-/** Show the end of a match: { winner (tdm 0 | 1 | null, pvp 'p<id>' | null), reason, score, stats, left }. */
-export function showMatchEnd(m) {
+/** The pilot's own XP line, itemised (career: commitMatchEnd's result), and the rank after the commit. */
+function careerLines(career, draw) {
+    if (!career) return '';
+    const l = career.line, part = (label, v) => `${label} ${num(v) > 0 ? `+${num(v)}` : '—'}`;
+    const items = [part('Kills', l.kills), part('Objectives', l.objectives), part('Medals', l.medals), part(draw ? 'Draw bonus' : 'Win bonus', l.win)];
+    const r = career.rank, next = r.next === null ? null : RANKS[r.rank]?.name;
+    return `<div class="me-xp">${esc(items.join(' · '))} · <b>Total ${num(l.total)}</b> · Career +${num(career.careerXp)} (multiplayer +${Math.round((MP_BONUS - 1) * 100)} %)</div>
+        <div class="me-rank"><span class="me-rank-name">${esc(r.name)}</span><span class="me-rank-bar"><i style="width:${Math.round(num(r.progress) * 100)}%"></i></span>
+        <span class="me-rank-next">${next ? `${num(r.toNext)} XP to ${esc(next)}` : 'top rank'}</span></div>`;
+}
+
+/**
+ * Show the end of a match: { winner (tdm 0 | 1 | null, pvp 'p<id>' | null), reason, score, stats, xp, left }; `career`:
+ * this pilot's committed line (commitMatchEnd), or null (no line: a late joiner, a WELCOME copy).
+ */
+export function showMatchEnd(m, career = null) {
     const draw = m.winner === null || m.winner === undefined;
     const pilotWin = !draw && typeof m.winner === 'string';
     const team = !draw && !pilotWin ? TEAMS[m.winner === 1 ? 1 : 0] : null; // never TEAMS[null]: a draw has no team
-    const stats = m.stats && typeof m.stats === 'object' ? m.stats : {};
+    const stats = m.stats && typeof m.stats === 'object' ? m.stats : {}, xp = m.xp && typeof m.xp === 'object' ? m.xp : {};
     const best = Object.entries(stats).map(([key, s]) => ({ key, name: nameOf(key), k: num(s?.k), d: num(s?.d), team: s?.team }))
         .sort((a, b) => b.k - a.k || a.d - b.d || a.name.localeCompare(b.name)).slice(0, 5);
     const yours = draw ? 'DRAW' : pilotWin ? (m.winner === `p${net.id}` ? 'YOU WIN' : '')
@@ -75,7 +93,8 @@ export function showMatchEnd(m) {
         <div class="me-winner">${esc(headline)}</div>
         ${reason ? `<div class="me-reason">${esc(reason)}</div>` : ''}
         <div class="me-score">${score}</div>
-        <ol class="me-best">${best.map(r => `<li><span style="color:${TEAMS[r.team]?.css ?? '#fff'}">${esc(r.name)}</span><span>${r.k}K / ${r.d}D</span></li>`).join('')}</ol>
+        ${careerLines(career, draw)}
+        <ol class="me-best">${best.map(r => `<li><span style="color:${TEAMS[r.team]?.css ?? '#fff'}">${esc(r.name)}</span><span>${r.k}K / ${r.d}D${xp[r.key] ? ` · ${num(xp[r.key].total)} XP` : ''}</span></li>`).join('')}</ol>
         <div class="me-next">Next match in <b></b> s</div>`;
     el.hidden = false;
     tick();
@@ -92,10 +111,10 @@ function tick() {
 }
 
 /**
- * A MATCH message (also WELCOME.match): { phase, left, scoreLimit, timeLimitMs } and, at 'end', the result. Shows the
- * phase and runs the matchPhase hook when the phase changes.
+ * A MATCH message (also WELCOME.match, `welcome`): { phase, left, scoreLimit, timeLimitMs, id } and, at 'end', the result
+ * and the XP. Shows the phase and runs the matchPhase hook when the phase changes; a live 'end' commits the career once.
  */
-export function handleMatch(m) {
+export function handleMatch(m, welcome = false) {
     if (!m || typeof m !== 'object' || !['warmup', 'live', 'sudden', 'end'].includes(m.phase)) return;
     const changed = current?.phase !== m.phase;
     current = { ...m, left: Number.isFinite(m.left) ? m.left : null };
@@ -103,7 +122,12 @@ export function handleMatch(m) {
     if (Number.isFinite(m.scoreLimit)) net.scoreLimit = m.scoreLimit;
     if (Number.isFinite(m.timeLimitMs)) net.timeLimitMs = m.timeLimitMs;
     hud.dataset.phase = m.phase;
-    if (m.phase === 'end') { hud.hidden = true; showMatchEnd(current); }
+    if (m.phase === 'end') {
+        hud.hidden = true;
+        const res = welcome ? null : commitMatchEnd(current);
+        if (res) committed = { id: current.id, res };
+        showMatchEnd(current, committed && committed.id === current.id ? committed.res : null);
+    }
     else { hideMatchEnd(); hud.hidden = false; }
     tick();
     if (!changed) return;
@@ -115,10 +139,10 @@ export function handleMatch(m) {
 export function startMatches() {
     onNet('online', w => {
         net.scoreLimit = w.scoreLimit ?? null; net.timeLimitMs = w.timeLimitMs ?? null;
-        if (w.match) handleMatch(w.match);
+        if (w.match) handleMatch(w.match, true);
         else { current = null; hud.hidden = true; hideMatchEnd(); }
     });
-    onNet(MSG.MATCH, handleMatch);
+    onNet(MSG.MATCH, m => handleMatch(m));
     clearInterval(timer);
     timer = setInterval(tick, 250);
 }

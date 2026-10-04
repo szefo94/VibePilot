@@ -349,6 +349,48 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
     await psrv.close();
 }
 
+// Match XP (MATCH-03, D-03, D-17): the server keeps a ledger per pilot — a kill's XP goes to the killer at once (MSG.XP),
+// the end itemises every pilot present with the win bonus on its own XP; a loss still pays; a pilot who left, or joined
+// during the results, has no line
+{
+    const xsrv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0, match: { warmupMs: 0, scoreLimit: 3, timeLimitMs: 0, resultsMs: 5000 } });
+    const url = `ws://127.0.0.1:${xsrv.port}`, hello = name => ({ mode: 'tdm', room: 'xp', name });
+    const room = () => xsrv.debugRoom('tdm:xp');
+    const xr1 = await client(hello('R1'), url), xb1 = await client(hello('B1'), url), xr2 = await client(hello('R2'), url), xb2 = await client(hello('B2'), url);
+    /** A relayed hit then the victim's DOWN naming the killer; a victim still down is respawned first (no LIMITS.respawnMs wait). */
+    const kill = async (killer, victim) => {
+        const v = room().players.get(victim.first.id);
+        if (!v.alive) { v.respawnAt = 0; await until(() => v.alive, 1000); }
+        killer.ws.send(encode(MSG.HIT, { target: victim.first.id, dmg: 4, w: 'bullet' }));
+        await wait(40);
+        victim.ws.send(encode(MSG.DOWN, { by: killer.first.id }));
+        await wait(60);
+    };
+    const xpOf = c => got(c, MSG.XP), endOf = c => got(c, MSG.MATCH).find(m => m.phase === 'end');
+    await kill(xb1, xr2);                                                    // Blue 1: 150
+    await kill(xb2, xr2);                                                    // Blue 2: 150, then it leaves
+    const leaverPaid = xpOf(xb2).length === 1 && xpOf(xb2)[0].xp === PVP_KILL_XP;
+    xb2.ws.close();
+    await until(() => !room().players.has(xb2.first.id));
+    const b1Msgs = xpOf(xb1).length;
+    await kill(xr1, xb1);
+    check('xpAsEarned', xpOf(xr1).length === 1 && xpOf(xr1)[0].xp === PVP_KILL_XP && xpOf(xr1)[0].src === 'kill' && b1Msgs === 1 && xpOf(xb1).length === 1 && xpOf(xr2).length === 0,
+        { r1: xpOf(xr1), b1: xpOf(xb1) });
+    await kill(xr1, xb1);
+    await kill(xr1, xb1);                                                    // Red reaches 3 (Blue has 2)
+    await until(() => endOf(xr1), 1500);
+    const end = endOf(xr1), xp = end?.xp ?? {}, line = xp[`p${xr1.first.id}`], lost = xp[`p${xb1.first.id}`];
+    const personal = line ? line.kills + line.objectives + line.medals : -1;
+    check('itemisedXp', end?.winner === 0 && end.id === 1 && line?.kills === 3 * PVP_KILL_XP && line.objectives === 0 && line.medals === 0 && line.win === personal && line.total === 2 * personal
+        && lost?.kills === PVP_KILL_XP && lost.win === 0 && lost.total === PVP_KILL_XP && xp[`p${xr2.first.id}`]?.total === 0, xp);
+    const late = await client(hello('Late'), url);
+    await wait(80);
+    check('leaverNoLine', leaverPaid && !(`p${xb2.first.id}` in xp) && Object.keys(xp).length === 3 && late.first.match?.phase === 'end' && late.first.match.id === 1
+        && !(`p${late.first.id}` in (late.first.match.xp ?? {})) && xpOf(late).length === 0, { keys: Object.keys(xp), late: late.first.match?.xp });
+    for (const c of [xr1, xb1, xr2, late]) c.ws.close();
+    await xsrv.close();
+}
+
 // World Manifest (BOT-09): the first client to report its hash uploads its world; later clients are checked against it
 {
     const wsrv = await startMpServer({ port: 0, log: () => {}, match: NO_LIFECYCLE }), url = `ws://127.0.0.1:${wsrv.port}`, http = `http://127.0.0.1:${wsrv.port}`;
