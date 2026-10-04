@@ -854,6 +854,62 @@ const probes = {
             && after.text.includes('Best score') && after.text.includes('777') && after.text.includes('Missile');
         return { sortie, after, pass };
     },
+    // PROF-02: export and import from the Pilot tab — a bad code shows an inline error and changes nothing; an import
+    // waits for a confirmation that names both ranks; Cancel changes nothing; Replace swaps the pilot
+    careerExportUi: Object.assign(async page => {
+        const clearCareer = () => page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('vibepilot_career')) localStorage.removeItem(k); });
+        const xpNow = () => page.evaluate(async () => (await import('./src/career/career.js')).careerView().xp);
+        const ui = () => page.evaluate(() => ({
+            msg: document.querySelector('#hangar .pilot-import-msg')?.textContent ?? null,
+            confirm: document.querySelector('#hangar .pilot-confirm')?.hidden === false,
+            confirmText: document.querySelector('#hangar .pilot-confirm-text')?.textContent ?? '',
+        }));
+        await clearCareer();
+        await page.reload({ waitUntil: 'load' });
+        await worldReady(page);
+        await page.waitForFunction(() => !document.querySelector('#start-menu [data-action="hangar"]').disabled, null, { timeout: 10000 });
+        const names = await page.evaluate(async () => {
+            const C = await import('./src/career/career.js');
+            const { rankInfo } = await import('./src/career/catalog.js');
+            C.addCareerXp(7000); C.flush();
+            return { from: C.careerRank().name, to: rankInfo(20000).name };
+        });
+        await page.click('#start-menu [data-action="hangar"]');
+        await page.click('#hangar .pilot-export');
+        const code = await page.evaluate(() => document.querySelector('#hangar .pilot-export-code').value);
+        // a tampered code: one payload character changed
+        const i = 10, tampered = code.slice(0, i) + (code[i] === 'A' ? 'B' : 'A') + code.slice(i + 1);
+        await page.fill('#hangar .pilot-import-code', tampered);
+        await page.click('#hangar .pilot-import');
+        const bad = { ...(await ui()), xp: await xpNow() };
+        // a valid code of a 20000-XP pilot
+        const good = await page.evaluate(async () => {
+            const C = await import('./src/career/career.js'), S = await import('./src/career/save.js');
+            return S.exportCode({ ...C.careerView(), xp: 20000 });
+        });
+        await page.fill('#hangar .pilot-import-code', good);
+        await page.click('#hangar .pilot-import');
+        const asked = { ...(await ui()), xp: await xpNow() };
+        await page.click('#hangar .pilot-cancel');
+        const cancelled = { ...(await ui()), xp: await xpNow() };
+        await page.click('#hangar .pilot-import');
+        await page.click('#hangar .pilot-replace');
+        const replaced = await page.evaluate(async () => {
+            const C = await import('./src/career/career.js');
+            return {
+                xp: C.careerView().xp, stored: JSON.parse(localStorage.getItem('vibepilot_career')).xp, backup: JSON.parse(localStorage.getItem('vibepilot_career_bak')).xp,
+                header: document.querySelector('#hangar .pilot-rank-name')?.textContent, msg: document.querySelector('#hangar .pilot-import-msg')?.textContent,
+            };
+        });
+        await page.keyboard.press('Escape');
+        await clearCareer();
+        const pass = code.startsWith('VP1.')
+            && bad.msg.includes('damaged code') && !bad.confirm && bad.xp === 7000
+            && asked.confirm && asked.confirmText.includes(names.from) && asked.confirmText.includes(names.to) && asked.confirmText.includes('20,000') && asked.xp === 7000
+            && !cancelled.confirm && cancelled.xp === 7000
+            && replaced.xp === 20000 && replaced.stored === 20000 && replaced.backup === 7000 && replaced.header === names.to;
+        return { codeStart: code.slice(0, 8), names, bad, asked, cancelled, replaced, pass };
+    }, { query: '' }),
     // #21 an enabled splash holds the simulation until dismissed
     // Combo: kills close together raise the multiplier; a close gun kill pays 1.5×
     async combo(page) {

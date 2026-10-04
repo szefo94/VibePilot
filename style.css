@@ -702,6 +702,26 @@ body:has(#settings-dialog:not([hidden])) #paused { visibility: hidden; }
 .pilot-stats { display: grid; grid-template-columns: max-content 1fr; gap: 3px 14px; margin: 10px 0 0; font-size: 13px; }
 .pilot-stats dt { opacity: 0.75; text-transform: uppercase; font-size: 11px; letter-spacing: 0.08em; align-self: center; }
 .pilot-stats dd { margin: 0; color: #d8ffe9; overflow-wrap: anywhere; }
+.pilot-transfer { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--hud-border); font-size: 13px; }
+.pilot-transfer-title { margin: 0 0 2px; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--hud-amber); }
+.pilot-transfer-hint { margin: 0 0 6px; font-size: 12px; opacity: 0.75; }
+.pilot-transfer-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-bottom: 6px; }
+.pilot-transfer textarea {
+    flex: 1 1 260px; min-width: 0; resize: vertical; font: 12px 'Share Tech Mono', 'Courier New', monospace;
+    color: var(--hud-primary); background: rgba(0, 0, 0, 0.45); border: 1px solid var(--hud-border); padding: 4px 6px;
+}
+.pilot-transfer button {
+    font: inherit; font-size: 13px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--hud-primary);
+    background: rgba(0, 30, 16, 0.9); border: 1px solid var(--hud-border-bright); padding: 6px 12px; min-height: 34px;
+}
+.pilot-transfer button:hover { background: rgba(0, 255, 136, 0.18); }
+.pilot-copy-status { font-size: 12px; opacity: 0.85; }
+.pilot-import-msg { margin: 0 0 6px; min-height: 1em; font-size: 12px; color: var(--hud-amber); }
+.pilot-import-msg:empty { display: none; }
+.pilot-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 6px 8px; border: 1px solid rgba(255, 204, 0, 0.6); background: rgba(40, 30, 0, 0.5); }
+.pilot-confirm[hidden] { display: none; }
+.pilot-confirm-text { flex: 1 1 100%; margin: 0; color: var(--hud-amber); }
+.pilot-transfer .pilot-replace { border-color: rgba(255, 204, 0, 0.8); color: var(--hud-amber); }
 @media (max-height: 500px) {
     #hangar { padding: 8px 12px; gap: 6px; }
     #hangar .menu-hint { display: none; }

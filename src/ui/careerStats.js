@@ -2,9 +2,12 @@
  * The Hangar's Pilot tab (PROF-03, D-04): the rank insignia with the full rank name, "Rank r of 20" and the XP bar
  * to the next rank, then the lifetime stats (a definition list). Every career string — rank and medal names,
  * nemesis callsigns — goes into the DOM through textContent. No src/mp or src/net import, no three.js object.
- *   renderPilotTab(el)   fill `el`; it re-renders on every career change while it stays in the document
+ * Export / import (PROF-02): the career as a code to copy, and a pasted code applied only after a confirmation
+ * that shows both pilots' ranks (a bad code shows an inline message and changes nothing).
+ *   renderPilotTab(el)   fill `el`; the rank and stats re-render on every career change while it stays in the document
+ *   statRows(view)       the lifetime stats as [label, value] rows
  */
-import { careerRank, careerView, nemesis, onCareerChange } from '../career/career.js';
+import { applyImport, careerRank, careerView, exportCareerCode, nemesis, onCareerChange, readImportCode } from '../career/career.js';
 import { MAX_RANK, MEDALS, RANKS } from '../career/catalog.js';
 import { insigniaCanvas } from './insignia.js';
 
@@ -71,6 +74,70 @@ function renderStats(dl) {
     dl.replaceChildren(...items);
 }
 
+const TRANSFER_HTML = `
+    <h3 class="pilot-transfer-title">Export / import</h3>
+    <p class="pilot-transfer-hint">Move this pilot to another browser: export a code here, import it there.</p>
+    <div class="pilot-transfer-row">
+        <button type="button" class="pilot-export">Export</button>
+        <textarea class="pilot-export-code" rows="2" readonly hidden aria-label="Your pilot code" spellcheck="false"></textarea>
+        <button type="button" class="pilot-copy" hidden>Copy</button>
+        <span class="pilot-copy-status" aria-live="polite"></span>
+    </div>
+    <div class="pilot-transfer-row">
+        <textarea class="pilot-import-code" rows="2" placeholder="Paste a pilot code" aria-label="Pilot code to import" spellcheck="false" autocomplete="off"></textarea>
+        <button type="button" class="pilot-import">Import</button>
+    </div>
+    <p class="pilot-import-msg" role="alert"></p>
+    <div class="pilot-confirm" role="group" aria-label="Confirm the import" hidden>
+        <p class="pilot-confirm-text"></p>
+        <button type="button" class="pilot-replace">Replace</button>
+        <button type="button" class="pilot-cancel">Cancel</button>
+    </div>`;
+
+/** The export / import section (its markup is static; every career-derived string is set through textContent). */
+function buildTransfer() {
+    const box = make('section', 'pilot-transfer');
+    box.setAttribute('aria-label', 'Export / import');
+    box.innerHTML = TRANSFER_HTML;
+    const $ = sel => box.querySelector(sel);
+    const exportCode = $('.pilot-export-code'), copy = $('.pilot-copy'), copyStatus = $('.pilot-copy-status');
+    const importCode = $('.pilot-import-code'), msg = $('.pilot-import-msg'), confirm = $('.pilot-confirm');
+    let incoming = null; // the decoded record waiting for Replace
+
+    const selectCode = () => { exportCode.focus(); exportCode.select(); copyStatus.textContent = 'Selected — press Ctrl+C to copy'; };
+    $('.pilot-export').addEventListener('click', () => {
+        exportCode.value = exportCareerCode();
+        exportCode.hidden = false; copy.hidden = false; copyStatus.textContent = '';
+    });
+    copy.addEventListener('click', () => {
+        const clip = globalThis.navigator?.clipboard;
+        if (!clip?.writeText) { selectCode(); return; }
+        clip.writeText(exportCode.value).then(() => { copyStatus.textContent = 'Copied'; }, selectCode);
+    });
+    const dropPending = () => { incoming = null; confirm.hidden = true; };
+    importCode.addEventListener('input', () => { dropPending(); msg.textContent = ''; });
+    $('.pilot-import').addEventListener('click', () => {
+        dropPending();
+        const res = readImportCode(importCode.value);
+        if (!res.ok) { msg.textContent = `Cannot import: ${res.error}. Your pilot is unchanged.`; return; }
+        msg.textContent = '';
+        incoming = res.record;
+        $('.pilot-confirm-text').textContent = `Replace your pilot (${res.from.name}, ${fmt(res.from.xp)} XP) with ${res.to.name}, ${fmt(res.to.xp)} XP?`;
+        confirm.hidden = false;
+        $('.pilot-cancel').focus();
+    });
+    $('.pilot-cancel').addEventListener('click', () => { dropPending(); msg.textContent = 'Import cancelled — your pilot is unchanged.'; importCode.focus(); });
+    $('.pilot-replace').addEventListener('click', () => {
+        if (!incoming) return;
+        applyImport(incoming); // the old pilot stays as the backup (career/save.js replaceRecord)
+        dropPending();
+        importCode.value = ''; exportCode.value = ''; exportCode.hidden = true; copy.hidden = true; copyStatus.textContent = '';
+        msg.textContent = `Pilot imported: ${careerRank().name}.`;
+        $('.pilot-import').focus();
+    });
+    return box;
+}
+
 function update(el) {
     renderRank(el.querySelector('.pilot-rank'));
     renderStats(el.querySelector('.pilot-stats'));
@@ -81,7 +148,7 @@ export function renderPilotTab(el) {
     const rank = make('div', 'pilot-rank');
     const stats = make('dl', 'pilot-stats');
     stats.setAttribute('aria-label', 'Lifetime stats');
-    el.replaceChildren(rank, stats);
+    el.replaceChildren(rank, stats, buildTransfer());
     mounted = el;
     update(el);
     if (!listening) {
