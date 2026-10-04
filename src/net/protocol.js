@@ -196,7 +196,8 @@ export const MSG = Object.freeze({
                           //   in this phase or null (no limit), scoreLimit, timeLimitMs }; 'end' adds winner (tdm 0 | 1 | null; pvp a pilot
                           //   key 'p<id>' or null), reason ('score' | 'time' | 'sudden' | 'draw'), score, stats, id (the match's number in
                           //   the room) and xp: { 'p<id>': { kills, objectives, medals, win, total } } — every human present at the end
-                          //   (win: the win / draw bonus). Warmup resets scores and kills/deaths. WELCOME.match is the current phase
+                          //   (win: the win / draw bonus) and medals: { 'p<id>': [[medal id, n], …] } — the combat medals (src/career/medals.js,
+                          //   catalog order) of every human present who earned any. Warmup resets scores and kills/deaths. WELCOME.match is the current phase
                           //   message (null without a lifecycle), with scoreLimit + timeLimitMs
     XP: 'xp',             // S→C match modes, to the earning pilot only: { xp, src: 'kill' | 'objective' | 'medal', medal? } — personal match
                           //   XP as it is earned in a live match (D-17: the career keeps it even if the pilot leaves before the end)

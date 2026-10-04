@@ -7,13 +7,14 @@
  * (phase, message). At a live match end (MSG.MATCH, never the WELCOME copy) the pilot's win / draw bonus goes into the
  * career once per match (careerLink.js commitMatchEnd) and the results itemise the pilot's XP — kills, objectives, medals,
  * the bonus, the total and what it made in the career — list every pilot's total and show the rank after the commit.
+ * The combat medals (MATCH-04) each pilot earned (MATCH end medals) show as chips under its row, the pilot's own in the itemised block.
  */
 import { MODES, MSG, TEAMS } from '../net/protocol.js';
 import { net, onNet } from '../net/net.js';
 import { runHooks } from '../game/hooks.js';
 import { resetProgression } from '../game/progression.js';
 import { showNotification } from '../ui/notifications.js';
-import { MP_BONUS, RANKS } from '../career/catalog.js';
+import { MEDALS, MP_BONUS, RANKS } from '../career/catalog.js';
 import { commitMatchEnd } from './careerLink.js';
 
 const hud = document.createElement('div');
@@ -38,6 +39,15 @@ const secondsLeft = () => (current && Number.isFinite(current.left) ? Math.max(0
 const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const REASONS = { score: 'score limit', time: 'time', sudden: 'sudden death' };
 
+/** A pilot's medals from the end message (server text: only catalog ids, whole counts ≥ 1) → [{ name, n }] in catalog order. */
+function medalsOf(m, key) {
+    const raw = m?.medals && typeof m.medals === 'object' && Array.isArray(m.medals[key]) ? m.medals[key] : [];
+    const n = new Map(raw.filter(e => Array.isArray(e) && Number.isInteger(e[1]) && e[1] > 0).map(e => [e[0], e[1]]));
+    return MEDALS.filter(md => n.has(md.id)).map(md => ({ name: md.name, n: n.get(md.id) }));
+}
+/** Medal chips ("Double Kill ×2"), or '' for none. */
+const medalChips = list => (list.length ? `<span class="me-medals">${list.map(md => `<i class="me-medal">${esc(md.name)}${md.n > 1 ? ` ×${md.n}` : ''}</i>`).join('')}</span>` : '');
+
 /**
  * The match's state in words, for the HUD banner (full) or the roster chip and the scoreboard (brief: tdm keeps
  * "first to N" in front). Empty without a match.
@@ -60,13 +70,13 @@ export function matchStatusText(brief = false) {
     return '';
 }
 
-/** The pilot's own XP line, itemised (career: commitMatchEnd's result), and the rank after the commit. */
-function careerLines(career, draw) {
+/** The pilot's own XP line, itemised (career: commitMatchEnd's result) with its medals, and the rank after the commit. */
+function careerLines(career, draw, medals = []) {
     if (!career) return '';
     const l = career.line, part = (label, v) => `${label} ${num(v) > 0 ? `+${num(v)}` : '—'}`;
     const items = [part('Kills', l.kills), part('Objectives', l.objectives), part('Medals', l.medals), part(draw ? 'Draw bonus' : 'Win bonus', l.win)];
     const r = career.rank, next = r.next === null ? null : RANKS[r.rank]?.name;
-    return `<div class="me-xp">${esc(items.join(' · '))} · <b>Total ${num(l.total)}</b> · Career +${num(career.careerXp)} (multiplayer +${Math.round((MP_BONUS - 1) * 100)} %)</div>
+    return `<div class="me-xp">${esc(items.join(' · '))} · <b>Total ${num(l.total)}</b> · Career +${num(career.careerXp)} (multiplayer +${Math.round((MP_BONUS - 1) * 100)} %)${medalChips(medals)}</div>
         <div class="me-rank"><span class="me-rank-name">${esc(r.name)}</span><span class="me-rank-bar"><i style="width:${Math.round(num(r.progress) * 100)}%"></i></span>
         <span class="me-rank-next">${next ? `${num(r.toNext)} XP to ${esc(next)}` : 'top rank'}</span></div>`;
 }
@@ -94,8 +104,8 @@ export function showMatchEnd(m, career = null) {
         <div class="me-winner">${esc(headline)}</div>
         ${reason ? `<div class="me-reason">${esc(reason)}</div>` : ''}
         <div class="me-score">${score}</div>
-        ${careerLines(career, draw)}
-        <ol class="me-best">${best.map(r => `<li><span style="color:${TEAMS[r.team]?.css ?? '#fff'}">${esc(r.name)}</span><span>${r.k}K / ${r.d}D${xp[r.key] ? ` · ${num(xp[r.key].total)} XP` : ''}</span></li>`).join('')}</ol>
+        ${careerLines(career, draw, medalsOf(m, `p${net.id}`))}
+        <ol class="me-best">${best.map(r => `<li><span style="color:${TEAMS[r.team]?.css ?? '#fff'}">${esc(r.name)}</span><span>${r.k}K / ${r.d}D${xp[r.key] ? ` · ${num(xp[r.key].total)} XP` : ''}</span>${medalChips(medalsOf(m, r.key))}</li>`).join('')}</ol>
         <div class="me-next">Next match in <b></b> s</div>`;
     el.hidden = false;
     tick();

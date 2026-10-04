@@ -3,6 +3,7 @@
 //   npm run test:sim   (runs after tests/sim-headless.mjs)
 import * as K from '../src/career/catalog.js';
 import * as S from '../src/career/save.js';
+import * as M from '../src/career/medals.js';
 
 let failures = 0;
 const check = (name, ok, info = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info !== '' ? ' ' + JSON.stringify(info) : ''}`); if (!ok) failures++; };
@@ -57,6 +58,33 @@ guard('medalsCount', () => {
     const ids = K.MEDALS.map(m => m.id);
     check('medalsCount', K.MEDALS.length >= 8 && K.MEDALS.length <= 12 && new Set(ids).size === ids.length
         && K.MEDALS.every(m => m.xp > 0 && m.max >= 1), ids);
+});
+
+// --- medals (D-12): the server's tracker, fed its own kill stream ---
+const kill = (t, killer, at, extra = {}) => t.onKill({ killer, victim: 'p99', victimTier: null, victimHuman: true, weapon: 'bullet', at, ...extra });
+guard('medalFirstBlood', () => {
+    const t = M.createMedalTracker();
+    const a = kill(t, 'p1', 1000), b = kill(t, 'p2', 20000), c = kill(t, 'p1', 40000);
+    const aw = t.awards();
+    check('medalFirstBlood', JSON.stringify(a) === '["first_blood"]' && b.length === 0 && !c.includes('first_blood')
+        && JSON.stringify(aw.p1) === '[["first_blood",1]]' && !('p2' in aw), { a, b, c, aw });
+});
+guard('medalDouble', () => {
+    const t = M.createMedalTracker();
+    kill(t, 'p9', 0); // someone else takes first blood
+    const one = kill(t, 'p1', 1000), two = kill(t, 'p1', 1000 + M.MULTI_KILL_MS), slow = kill(t, 'p1', 20000), late = kill(t, 'p1', 20000 + M.MULTI_KILL_MS + 1);
+    t.onDeath('p1');
+    const afterDeath = kill(t, 'p1', 25000 + 200);
+    check('medalDouble', one.length === 0 && JSON.stringify(two) === '["double_kill"]' && slow.length === 0 && late.length === 0 && afterDeath.length === 0
+        && JSON.stringify(t.awards().p1) === '[["double_kill",1]]', { one, two, slow, late, afterDeath });
+});
+guard('medalBotsGetNone', () => {
+    const t = M.createMedalTracker();
+    const bot = [kill(t, 'b:Żmij', 100), kill(t, 'b:Żmij', 200), kill(t, 'b:Żmij', 300, { victimTier: 'hard', weapon: 'missile' })];
+    const self = kill(t, 'p1', 400, { victim: 'p1' }), none = kill(t, null, 500);
+    const human = kill(t, 'p2', 600); // first blood is still there for the first pilot's kill
+    check('medalBotsGetNone', bot.every(a => a.length === 0) && self.length === 0 && none.length === 0
+        && JSON.stringify(human) === '["first_blood"]' && JSON.stringify(Object.keys(t.awards())) === '["p2"]', { bot, human, aw: t.awards() });
 });
 
 // --- save: sanitize / migrate ---

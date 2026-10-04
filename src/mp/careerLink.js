@@ -3,21 +3,31 @@
  *   Match modes (tdm, pvp; MODES[mode].match): career mode 'mp-match' — the server pays match XP. Each gain comes as it
  *   is earned (MSG.XP, D-17: a pilot who leaves keeps it) and goes into the career × MP_BONUS at once; the end of the
  *   match (MATCH 'end' xp line) adds only the win / draw bonus × MP_BONUS and the match result, once per match id.
- *   Kills and deaths for the lifetime stats come from DOWN / BOT_DOWN (the server's word).
+ *   Kills and deaths for the lifetime stats come from DOWN / BOT_DOWN (the server's word, with the killing weapon w). A
+ *   combat medal (D-12) comes as an XP message with its id: the career counts it and the pilot sees a toast.
  *   Free flight (co-op, shared skies): 'mp-free' — the in-game XP counts × MP_BONUS and kills through the playerKill hook
  *   (career.js does both); deaths come from DOWN here, as in a match.
  */
 import { MODES, MSG } from '../net/protocol.js';
 import { net, onNet } from '../net/net.js';
-import { MP_BONUS } from '../career/catalog.js';
-import { addCareerXp, careerMode, careerRank, countDeath, countKill, flush, recordMatch, scheduleFlush, setCareerMode } from '../career/career.js';
+import { MEDALS, MP_BONUS } from '../career/catalog.js';
+import { addCareerXp, careerMode, careerRank, countDeath, countKill, countMedal, flush, recordMatch, scheduleFlush, setCareerMode } from '../career/career.js';
+import { showNotification } from '../ui/notifications.js';
 
 const committed = new Set(); // match ids whose end was committed on this page
 
-/** Personal match XP the server sent as it was earned: { xp, src, medal? } → career XP × MP_BONUS, saved within a second. */
+/**
+ * Personal match XP the server sent as it was earned: { xp, src, medal? } → career XP × MP_BONUS, saved within a second.
+ * A medal (src 'medal', a catalog id) is also counted in the career and shown as a toast.
+ */
 export function handleCareerXp(m) {
     if (careerMode() !== 'mp-match' || !m || !(m.xp > 0) || !Number.isFinite(m.xp)) return;
     addCareerXp(Math.round(m.xp * MP_BONUS), `mp-${m.src}`);
+    const medal = m.src === 'medal' ? MEDALS.find(md => md.id === m.medal) : null;
+    if (medal) {
+        countMedal(medal.id);
+        showNotification(`🎖 ${medal.name} +${Math.round(m.xp)} XP`, true, { local: true });
+    }
     scheduleFlush();
 }
 
@@ -44,9 +54,9 @@ export function startCareerLink(mode) {
     const match = !!MODES[mode]?.match;
     setCareerMode(match ? 'mp-match' : 'mp-free');
     // Every mode: this pilot shot down (multiplayer has no game over, so career.js's gameOver hook never counts it)
-    onNet(MSG.DOWN, ({ id, by, col }) => {
+    onNet(MSG.DOWN, ({ id, by, col, w }) => {
         if (id === net.id) countDeath();
-        else if (match && by === net.id) countKill('pilot', col ? 'ram' : undefined);
+        else if (match && by === net.id) countKill('pilot', col ? 'ram' : w);
     });
     if (!match) return;
     onNet(MSG.XP, handleCareerXp);

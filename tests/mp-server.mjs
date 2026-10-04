@@ -366,7 +366,9 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
         victim.ws.send(encode(MSG.DOWN, { by: killer.first.id }));
         await wait(60);
     };
-    const xpOf = c => got(c, MSG.XP), endOf = c => got(c, MSG.MATCH).find(m => m.phase === 'end');
+    // kill XP (the medals that come with a kill are checked on their own, medalsInEnd); medalXp: what a pilot's medals paid
+    const xpOf = c => got(c, MSG.XP).filter(m => m.src === 'kill'), endOf = c => got(c, MSG.MATCH).find(m => m.phase === 'end');
+    const medalXp = c => got(c, MSG.XP).filter(m => m.src === 'medal').reduce((a, m) => a + m.xp, 0);
     await kill(xb1, xr2);                                                    // Blue 1: 150
     await kill(xb2, xr2);                                                    // Blue 2: 150, then it leaves
     const leaverPaid = xpOf(xb2).length === 1 && xpOf(xb2)[0].xp === PVP_KILL_XP;
@@ -381,8 +383,9 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
     await until(() => endOf(xr1), 1500);
     const end = endOf(xr1), xp = end?.xp ?? {}, line = xp[`p${xr1.first.id}`], lost = xp[`p${xb1.first.id}`];
     const personal = line ? line.kills + line.objectives + line.medals : -1;
-    check('itemisedXp', end?.winner === 0 && end.id === 1 && line?.kills === 3 * PVP_KILL_XP && line.objectives === 0 && line.medals === 0 && line.win === personal && line.total === 2 * personal
-        && lost?.kills === PVP_KILL_XP && lost.win === 0 && lost.total === PVP_KILL_XP && xp[`p${xr2.first.id}`]?.total === 0, xp);
+    check('itemisedXp', end?.winner === 0 && end.id === 1 && line?.kills === 3 * PVP_KILL_XP && line.objectives === 0 && line.medals === medalXp(xr1) && line.medals > 0
+        && line.win === personal && line.total === 2 * personal
+        && lost?.kills === PVP_KILL_XP && lost.medals === medalXp(xb1) && lost.win === 0 && lost.total === PVP_KILL_XP + lost.medals && xp[`p${xr2.first.id}`]?.total === 0, xp);
     const late = await client(hello('Late'), url);
     await wait(80);
     check('leaverNoLine', leaverPaid && !(`p${xb2.first.id}` in xp) && Object.keys(xp).length === 3 && late.first.match?.phase === 'end' && late.first.match.id === 1
@@ -421,13 +424,41 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
     await kill('pvp:tie', qb, qa);                                           // QA 1, QB 1, QC 0
     await until(() => endOf(dr) && endOf(pa) && endOf(qa), 4000);
     const de = endOf(dr), dl = [lineOf(de, dr), lineOf(de, db)];
-    check('drawHalfBonus', de?.winner === null && de.reason === 'draw' && dl.every(l => half(l) && l.kills === PVP_KILL_XP && l.win === Math.round(0.5 * PVP_KILL_XP)), de?.xp);
+    check('drawHalfBonus', de?.winner === null && de.reason === 'draw' && dl.every(l => half(l) && l.kills === PVP_KILL_XP && l.win > 0), de?.xp);
     const pe = endOf(pa), te = endOf(qa), [la, lb, lc] = [pa, pb, pc].map(c => lineOf(pe, c)), [ta, tb, tc] = [qa, qb, qc].map(c => lineOf(te, c));
-    check('pvpWinBonus', pe?.winner === `p${pa.first.id}` && la?.kills === 2 * PVP_KILL_XP && la.win === la.kills && la.total === 2 * la.kills
-        && lc?.kills === PVP_KILL_XP && lc.win === 0 && lc.total === PVP_KILL_XP && lb?.total === 0
-        && te?.winner === null && te.reason === 'draw' && half(ta) && half(tb) && ta.win === Math.round(0.5 * PVP_KILL_XP) && tc?.win === 0 && tc.total === 0, { win: pe?.xp, tie: te?.xp });
+    const own = l => l.kills + l.objectives + l.medals;
+    check('pvpWinBonus', pe?.winner === `p${pa.first.id}` && la?.kills === 2 * PVP_KILL_XP && la.win === own(la) && la.total === 2 * own(la)
+        && lc?.kills === PVP_KILL_XP && lc.win === 0 && lc.total === own(lc) && lb?.total === 0
+        && te?.winner === null && te.reason === 'draw' && half(ta) && half(tb) && ta.win > 0 && tc?.win === 0 && tc.total === 0, { win: pe?.xp, tie: te?.xp });
     for (const c of [dr, db, pa, pb, pc, qa, qb, qc]) c.ws.close();
     await dsrv.close();
+}
+
+// Combat medals (MATCH-04, D-12): computed by the server from the deaths it scores, each paid its catalog XP at once
+// (MSG.XP src 'medal') and listed per pilot in the MATCH end
+{
+    const msrv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0, match: { warmupMs: 0, scoreLimit: 2, timeLimitMs: 0, resultsMs: 5000 } });
+    const url = `ws://127.0.0.1:${msrv.port}`, hello = name => ({ mode: 'tdm', room: 'medals', name });
+    const room = () => msrv.debugRoom('tdm:medals');
+    const r1 = await client(hello('R1'), url), b1 = await client(hello('B1'), url);
+    const kill = async (killer, victim, w = 'bullet') => {
+        for (const c of [killer, victim].map(p => room().players.get(p.first.id))) if (!c.alive) { c.respawnAt = 0; await until(() => c.alive, 1000); }
+        killer.ws.send(encode(MSG.HIT, { target: victim.first.id, dmg: 4, w }));
+        await wait(40);
+        victim.ws.send(encode(MSG.DOWN, { by: killer.first.id }));
+        await wait(60);
+    };
+    await kill(r1, b1);
+    await kill(r1, b1);                                                      // two quick kills: first blood, double kill; Red reaches 2
+    await until(() => got(r1, MSG.MATCH).some(m => m.phase === 'end'), 1500);
+    const medalMsgs = c => got(c, MSG.XP).filter(m => m.src === 'medal'), ids = c => medalMsgs(c).map(m => m.medal);
+    const end = got(r1, MSG.MATCH).find(m => m.phase === 'end'), mine = end?.medals?.[`p${r1.first.id}`] ?? [];
+    const has = (list, id) => list.some(e => e[0] === id && e[1] === 1);
+    check('medalsInEnd', JSON.stringify(ids(r1)) === '["first_blood","double_kill"]' && medalMsgs(r1).every(m => m.xp === 50)
+        && has(mine, 'first_blood') && has(mine, 'double_kill') && ids(b1).length === 0 && !(`p${b1.first.id}` in (end?.medals ?? {}))
+        && end.xp?.[`p${r1.first.id}`]?.medals === 100, { r1: ids(r1), end: end?.medals, line: end?.xp });
+    for (const c of [r1, b1]) c.ws.close();
+    await msrv.close();
 }
 
 // Objectives (MATCH-03): an enemy-base unit of the room's World Manifest that a player takes to 0 pays that player the

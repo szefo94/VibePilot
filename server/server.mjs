@@ -57,7 +57,8 @@ import { createRoomWorld } from './world.mjs';
 import { BOT_HIT_BUDGET_PER_S, BOT_HIT_REACH, BOT_XP, RAM_RANGE, createRoomSim } from './sim/roomSim.mjs';
 import { createBotDirector } from './sim/botDirector.mjs';
 import { mulberry32 } from '../src/sim/rng.js';
-import { DRAW_BONUS, WIN_BONUS } from '../src/career/catalog.js';
+import { DRAW_BONUS, MEDALS, WIN_BONUS } from '../src/career/catalog.js';
+import { createMedalTracker } from '../src/career/medals.js';
 import { FLARE_DURATION, FLARE_MAX_AMMO, FLARE_RELOAD_TIME, GRACE_PERIOD } from '../src/config.js';
 import { cleanName, cleanRoom, decode, DEFAULT_MODE, MATCH, DEFAULT_PORT, DEFAULT_ROOM, encode, EVENT_TEXT_MAX, FIRE_WEAPONS, LIMITS, MAX_REPORTED_HP, maxHpAtLevel, MODES, MSG, PROTOCOL_VERSION, PVP_DAMAGE, PVP_KILL_XP, respawnPoint, spawnSlot, TEAM_SIZE, teamRespawn, teamSpawn, UNIT_ID, UNIT_WEAPONS, VALIDATION, WORLD } from '../src/net/protocol.js';
 
@@ -68,6 +69,7 @@ const PUBLIC = /^\/(index\.html|style\.css|three\.module\.min\.js|src\/[\w/.-]+\
 
 const isVec = (a, n) => Array.isArray(a) && a.length === n && a.every(Number.isFinite);
 const HASH_RE = /^[0-9a-f]{8}$/; // a WORLD_HASH (src/net/hash.js)
+const MEDAL_XP = Object.freeze(Object.fromEntries(MEDALS.map(m => [m.id, m.xp]))); // what each combat medal pays (D-12)
 const round = (a, d) => a.map(v => +v.toFixed(d));
 /** Fastest a plane can report flying, in units per frame (dive boost: 1.8 × maxSpeed, as VALIDATION allows). */
 const MAX_PLANE_SPEED = VALIDATION.maxUnitsPerSec / 60;
@@ -255,7 +257,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         if (!room) {
             if (rooms.size >= maxRooms) return reject(c, 'server full');
             const seed = Number.isInteger(m.seed) && m.seed > 0 ? m.seed >>> 0 : 1;
-            room = { key, mode: m.mode, name, seed, hostId: null, tick: 0, players: new Map(), units: {}, score: [0, 0], stats: {}, quest: null, spawns: [], botPos: [], bossPos: null, match: null, ledger: {}, matchNo: 0, // ledger: each human's match XP (payXp); matchNo: matches gone live; botPos, bossPos: for the dashboard; units: damage log for late joiners; stats: kills/deaths per pilot; quest + spawns: the Freaky mode plot
+            room = { key, mode: m.mode, name, seed, hostId: null, tick: 0, players: new Map(), units: {}, score: [0, 0], stats: {}, quest: null, spawns: [], botPos: [], bossPos: null, match: null, ledger: {}, medals: createMedalTracker(), matchNo: 0, // ledger: each human's match XP (payXp); medals: the match's combat medals (awardMedals); matchNo: matches gone live; botPos, bossPos: for the dashboard; units: damage log for late joiners; stats: kills/deaths per pilot; quest + spawns: the Freaky mode plot
                 sim: null, director: null, rosterKey: '[]', // server bots (serverBots modes, once the world is ready); rosterKey: the last BOT_ROSTER sent
                 emptySince: null }; // when its last player left (kept emptyRoomTtlMs for a rejoin)
             room.world = createRoomWorld({ key, log, expect: { seed, mode: m.mode } }); // the room's terrain and units, once a client uploads them
@@ -625,7 +627,9 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
                     const killer = room.players.has(m.by) ? `p${m.by}` : typeof m.byBot === 'string' && m.byBot ? `b:${m.byBot.slice(0, 24)}` : null;
                     if (!scoring(room)) break; // warmup and results: nothing scores
                     if (mode.teams && byTeam !== null && byTeam !== team) room.score[byTeam]++;
-                    if (tally(room, `b:${m.name.slice(0, 24)}`, team, killer, byTeam)) payXp(room, killer, Math.min(2000, Math.max(0, +m.xp || 0)), 'kill'); // the host's word, capped
+                    const victim = `b:${m.name.slice(0, 24)}`, credited = tally(room, victim, team, killer, byTeam);
+                    if (credited) payXp(room, killer, Math.min(2000, Math.max(0, +m.xp || 0)), 'kill'); // the host's word, capped
+                    awardMedals(room, victim, credited ? killer : null, { weapon: null, victimTier: null }); // no server word on the weapon or tier
                     checkLimits(room, killer);
                     const by = room.players.get(m.by);
                     if (by) log(paint('33', `☠ ${by.name}#${by.id} ➜ ${m.name.slice(0, 24)} (bot)`) + paint('2', ` · ${room.key}`)); // players' kills only: bots trade kills all the time
@@ -684,7 +688,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
      */
     function enterPhase(room, phase) {
         room.match = { phase, ms: 0, lastAt: room.match?.lastAt ?? null, end: phase === 'end' ? room.match?.end ?? null : null };
-        if (phase === 'warmup' || phase === 'live') room.ledger = {};
+        if (phase === 'warmup' || phase === 'live') { room.ledger = {}; room.medals.reset(); }
         if (phase === 'live') room.matchNo++;
         if (phase === 'warmup') {
             resetScore(room);
@@ -698,7 +702,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
     }
     /** The match is over: the result and every present pilot's XP are kept for the results screen (and late joiners), then results until the next warmup. */
     function endMatch(room, reason, winner) {
-        room.match.end = { winner, reason, score: [...room.score], stats: { ...room.stats }, xp: matchXp(room, winner) };
+        room.match.end = { winner, reason, score: [...room.score], stats: { ...room.stats }, xp: matchXp(room, winner), medals: matchMedals(room) };
         enterPhase(room, 'end');
         const pilot = typeof winner === 'string' ? room.players.get(Number(winner.slice(1))) : null;
         const text = winner === null ? `= draw ${room.score.join(' : ')}`
@@ -735,6 +739,12 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             const win = Math.round(factor * personal);
             out[key] = { kills: k, objectives: o, medals: md, win, total: personal + win };
         }
+        return out;
+    }
+    /** The end's medals, per human still in the room that earned any: { 'p<id>': [[medal id, n], …] } (catalog order). */
+    function matchMedals(room) {
+        const all = room.medals.awards(), out = {};
+        for (const c of room.players.values()) if (all[`p${c.id}`]) out[`p${c.id}`] = all[`p${c.id}`];
         return out;
     }
     /** The leading team (0 | 1), or null on a tie. */
@@ -777,8 +787,24 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
     function scoreDeath(room, victimKey, victimTeam, killerKey, byTeam, info = {}) {
         if (!scoring(room)) return;
         if (MODES[room.mode].teams && (victimTeam === 0 || victimTeam === 1)) room.score[byTeam === 0 || byTeam === 1 ? byTeam : 1 - victimTeam]++;
-        if (tally(room, victimKey, victimTeam, killerKey, byTeam)) payXp(room, killerKey, info.xp, 'kill');
+        const credited = tally(room, victimKey, victimTeam, killerKey, byTeam);
+        if (credited) payXp(room, killerKey, info.xp, 'kill');
+        awardMedals(room, victimKey, credited ? killerKey : null, info);
         checkLimits(room, killerKey);
+    }
+
+    /**
+     * Combat medals (MATCH-04, D-12) from a death the server has just scored in a live match: the victim's streak ends,
+     * and a credited human killer gets whatever medals the kill earns, each paid its catalog XP at once (payXp 'medal').
+     * `info`: { weapon, victimTier } as scoreDeath has them. Rooms without a match lifecycle have no medals.
+     */
+    function awardMedals(room, victimKey, killerKey, info = {}) {
+        if (!lifecycle(room) || !scoring(room)) return;
+        room.medals.onDeath(victimKey);
+        if (typeof killerKey !== 'string' || !killerKey.startsWith('p')) return;
+        const ids = room.medals.onKill({ killer: killerKey, victim: victimKey, victimTier: info.victimTier ?? null,
+            victimHuman: victimKey.startsWith('p'), weapon: info.weapon ?? null, at: Date.now() });
+        for (const id of ids) payXp(room, killerKey, MEDAL_XP[id], 'medal', id);
     }
 
     /**
