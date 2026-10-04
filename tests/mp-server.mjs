@@ -1538,6 +1538,47 @@ await tlsSrv.close();
     await rsrv.close();
 }
 
+// The nemesis returns (PROF-05, D-13): HELLO.nem — a pool or single-player ace callsign only — names the enemy team's ace
+// (★★★) when that bot is created or at the next warmup, never mid-match and never after a human
+{
+    const SEED = 616, M = manifest(SEED, 'tdm', [field(-150, -150, 26, 26, (i, j) => 20 + i * 0.1 + j * 0.05)], []), H = manifestHash(M);
+    const nsrv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0, match: { warmupMs: 0, scoreLimit: 1000, timeLimitMs: 3000, suddenDeathMs: 0, resultsMs: 300 } });
+    const url = `ws://127.0.0.1:${nsrv.port}`, http = `http://127.0.0.1:${nsrv.port}`, open = [];
+    const join = async (room, name, nem) => { const c = await client({ mode: 'tdm', room, name, seed: SEED, ...(nem === undefined ? {} : { nem }) }, url); open.push(c); return c; };
+    const upload = async (c, room) => { c.ws.send(encode(MSG.WORLD_HASH, { h: H })); const up = await postWorld(http, `tdm:${room}`, await nextToken(c, 0), JSON.stringify(M)); await until(() => !!nsrv.debugRoom(`tdm:${room}`)?.sim?.bots.size, 3000); return up.status; };
+    const aceOf = (room, team) => { const r = nsrv.debugRoom(`tdm:${room}`), id = r?.director?.slots[team][0]; return id ? r.sim.bots.get(id) : null; };
+
+    const red = await join('nem', 'Rnem', 'ghost hornet');
+    const st = await upload(red, 'nem');
+    await until(() => (got(red, MSG.BOT_ROSTER).at(-1)?.bots ?? []).some(b => b.name === 'Ghost Hornet'), 2000);
+    const listed = (got(red, MSG.BOT_ROSTER).at(-1)?.bots ?? []).find(b => b.name === 'Ghost Hornet');
+    check('nemesisName', st === 200 && aceOf('nem', 1)?.name === 'Ghost Hornet' && aceOf('nem', 1)?.tierName === 'hard' && listed?.team === 1 && listed?.tier === 'hard'
+        && aceOf('nem', 0)?.name !== 'Ghost Hornet', { st, blueAce: aceOf('nem', 1)?.name, listed });
+
+    // Free text, a non-pool name and a human's callsign never name a bot
+    const f1 = await join('nemfree', 'Ghost Hornet', '<b>Bad Word</b>'), f2 = await join('nemfree', 'Blue2', 'ghost hornet'), f3 = await join('nemfree', 'Red3', 'Pilot 7');
+    await upload(f1, 'nemfree');
+    const freeRoom = nsrv.debugRoom('tdm:nemfree'), names = [...freeRoom.sim.bots.values()].map(b => b.name);
+    const nems = [f1, f2, f3].map(c => freeRoom.players.get(c.first.id)?.nem ?? null);
+    check('nemesisRejectsFreeText', names.length === 7 && !names.some(n => /bad word|pilot 7|ghost hornet/i.test(n)) && names.every(n => /^\S+ \S+$/.test(n))
+        && nems[0] === null && nems[1] === 'Ghost Hornet' && nems[2] === null, { names, nems });
+
+    // A nem from a pilot joining mid-match waits for the next warmup (bots' stats are keyed by name)
+    const w1 = await join('nemwarm', 'Warm1');
+    await upload(w1, 'nemwarm');
+    const before = aceOf('nemwarm', 0)?.name;
+    const w2 = await join('nemwarm', 'Warm2', 'licho');
+    await wait(300);
+    const midMatch = aceOf('nemwarm', 0)?.name;
+    const warmed = await until(() => got(w1, MSG.MATCH).some(m => m.phase === 'warmup'), 10000);
+    await until(() => (got(w1, MSG.BOT_ROSTER).at(-1)?.bots ?? []).some(b => b.name === 'Licho'), 2000);
+    const after = aceOf('nemwarm', 0), rostered = (got(w2, MSG.BOT_ROSTER).at(-1)?.bots ?? []).find(b => b.id === after?.id);
+    check('nemesisAtWarmup', w2.first.team === 1 && before && midMatch === before && before !== 'Licho' && warmed && after?.name === 'Licho' && after?.ace.callsign === 'Licho'
+        && rostered?.name === 'Licho' && rostered?.tier === 'hard' && !nsrv.debugRoom('tdm:nemwarm').stats[`b:${before}`]?.k, { before, midMatch, warmed, after: after?.name, rostered });
+    for (const c of open) c.ws.close();
+    await nsrv.close();
+}
+
 // Sweep B (D-02): a bench server lets a new room's first HELLO set its team size (bts, 1..benchTeamSize); production can't
 {
     const SEED = 929, M = manifest(SEED, 'tdm', [field(-150, -150, 26, 26, (i, j) => 20 + i * 0.1 + j * 0.05)], []);

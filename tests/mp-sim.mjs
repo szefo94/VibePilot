@@ -81,6 +81,40 @@ const finitePose = b => [b.ace.group.position.x, b.ace.group.position.y, b.ace.g
     { bots: sim.bots.size, tiers, defined, unique: new Set(names).size });
 }
 
+{   // directorWantedNames (PROF-05, D-13): a wanted nemesis name goes to the team's ace slot when it is created, and to
+    // its ace at a restart; a wanted name another bot or a human already has is skipped
+    const rng = mulberry32(23), sim = createRoomSim({ world: hillyWorld(), rng });
+    const director = createBotDirector(sim, rng);
+    director.sync([0, 0], 0, ['Licho Pilot'], [[], ['Ghost Hornet']]);
+    const ace = team => sim.bots.get(director.slots[team][0]);
+    const created = { name: ace(1).name, tier: ace(1).tierName, callsign: ace(1).ace.callsign };
+    const red0 = ace(0).name, roster0 = sim.roster().find(b => b.id === ace(0).id)?.name;
+    director.restart([['Licho'], []]);
+    const renamed = { name: ace(0).name, callsign: ace(0).ace.callsign, roster: sim.roster().find(b => b.id === ace(0).id)?.name, blue: ace(1).name };
+    // Taken: by another bot (blue's ace is Ghost Hornet) and by a human ('Iron Wolf'); a free one after them is used
+    director.restart([['Ghost Hornet'], []]);
+    const keptForBot = ace(0).name;
+    const rng2 = mulberry32(23), sim2 = createRoomSim({ world: hillyWorld(), rng: rng2 }), d2 = createBotDirector(sim2, rng2);
+    d2.sync([0, 0], 0, ['Iron Wolf'], [['iron wolf', 'Bies'], []]);
+    const skipHuman = sim2.bots.get(d2.slots[0][0]).name;
+    check('directorWantedNames', created.name === 'Ghost Hornet' && created.tier === 'hard' && created.callsign === 'Ghost Hornet' && red0 === roster0 && red0 !== 'Licho'
+        && renamed.name === 'Licho' && renamed.callsign === 'Licho' && renamed.roster === 'Licho' && renamed.blue === 'Ghost Hornet' && keptForBot === 'Licho' && skipHuman === 'Bies',
+    { created, red0, renamed, keptForBot, skipHuman });
+}
+
+{   // directorNoWantedSameNames: empty wanted lists draw exactly what no argument draws (no extra rng draws)
+    const build = withWanted => {
+        const rng = mulberry32(29), sim = createRoomSim({ world: hillyWorld(), rng }), director = createBotDirector(sim, rng);
+        if (withWanted) director.sync([0, 0], 0, ['Red Baron'], [[], []]); else director.sync([0, 0], 0, ['Red Baron']);
+        if (withWanted) director.restart([[], []]); else director.restart();
+        director.sync([1, 1], 0, ['Red Baron', 'Sky Ace']);
+        director.sync([0, 0], 0, ['Red Baron']);
+        return { names: [...sim.bots.values()].map(b => b.name), next: rng() };
+    };
+    const a = build(true), b = build(false);
+    check('directorNoWantedSameNames', JSON.stringify(a) === JSON.stringify(b) && a.names.length === 10, { a, b });
+}
+
 {   // namesUnique: 10 unique pool names, clean, never a human's (390 of the 400 names are "taken" by humans here)
     const pool = CALLSIGN_FIRST.flatMap(a => CALLSIGN_SECOND.map(b => `${a} ${b}`));
     const humanNames = pool.slice(0, 390).map((n, i) => (i % 2 ? n.toUpperCase() : n));
