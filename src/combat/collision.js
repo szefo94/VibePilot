@@ -62,12 +62,17 @@ export function removeBullet(b, index) {
     scene.remove(b); _playerBulletPool.push(b); bullets.splice(index, 1);
 }
 
+// The last hostile ace whose bullet or missile hit the player: { callsign, at } (at = state._gameElapsed, frames)
+let lastAceHit = null;
+
 /**
  * Apply damage to the player (spawn grace and ?invulnerable block it): HP, red flash, blink, hit arc toward
- * `source`, sound, game over at 0 HP. Returns true when the hit ended the run.
+ * `source`, sound, game over at 0 HP. `attacker`: the ace that fired it, if any (the nemesis tally, career/nemesis.js).
+ * Returns true when the hit ended the run.
  */
-export function damagePlayer(amount, source) {
+export function damagePlayer(amount, source, attacker = null) {
     if (state.isGameOver || state._graceTimer > 0 || DEBUG_PARAMS.invulnerable) return false;
+    if (attacker?.callsign && !attacker.friendly) lastAceHit = { callsign: attacker.callsign, at: state._gameElapsed ?? 0 };
     state.planeHP -= amount; hpElement.textContent = Math.max(0, state.planeHP);
     document.body.style.backgroundColor = '#500'; setTimeout(() => document.body.style.backgroundColor = '#111', 100);
     state._playerBlinkTimer = 45; // idea 3: plane red-emissive blink on damage
@@ -75,6 +80,17 @@ export function damagePlayer(amount, source) {
     _playPlayerHit();
     if (state.planeHP <= 0) { triggerGameOver(); return true; }
     return false;
+}
+
+/**
+ * The callsign of the ace that last hit the player, when that hit was within `windowFrames` (600 = 10 s) of now;
+ * otherwise null. `consume`: forget it once read (a respawn starts a clean slate).
+ */
+export function lastAceAttacker(windowFrames = 600, consume = false) {
+    const hit = lastAceHit;
+    if (consume) lastAceHit = null;
+    if (!hit) return null;
+    return (state._gameElapsed ?? 0) - hit.at <= windowFrames ? hit.callsign : null;
 }
 
 // Scratch Box3 for plane pickup AABB (covers full wingspan, recomputed each resolveCollisions call)
@@ -327,7 +343,7 @@ export function resolveCollisions() {
                 createExplosion(b.position, 0.3); // small impact spark
                 scene.remove(b); _enemyBulletPool.push(b); enemyBullets.splice(i, 1);
                 if (state.flareTimer > 0) continue; // flares deflect bullets
-                if (damagePlayer(b.userData.damage, _sv1.copy(b.position).addScaledVector(b.velocity, -60))) break; // arc toward the shooter
+                if (damagePlayer(b.userData.damage, _sv1.copy(b.position).addScaledVector(b.velocity, -60), b.userData.shooter ?? null)) break; // arc toward the shooter
             }
         }
     }

@@ -29,6 +29,8 @@ function say(speaker, text) {
     comms.hidden = false; commsTimer = COMMS_MIN + text.length / COMMS_CPS; // long enough to read twice
     _playCollectCyan();
 }
+/** A radio line in the comms panel (speaker { name, role, color }); on a phone it waits behind a banner or boss alert. */
+export function radioSay(speaker, text) { say(speaker, text); }
 let pending = null; // a banner waiting for a boss alert to clear
 const bossAlertUp = () => document.getElementById('boss-alert')?.hidden === false;
 function shout(html, kind, seconds = 3.5) {

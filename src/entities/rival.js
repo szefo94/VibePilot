@@ -46,6 +46,9 @@ import { MISSILE_CLOSE, THREAT, reportThreat } from '../ui/threatTone.js';
 import { runHooks } from '../game/hooks.js';
 import { createAceMissile, missileDamage, stepAceMissile } from '../sim/aceMissile.js';
 import { bombBlast, clampAmmo, createAce, rewardAce as rewardAceSim, skillOf, stepAce, stepAceBomb } from '../sim/ace.js';
+import { ACE_CALLSIGNS } from '../career/catalog.js';
+import { nemesis } from '../career/career.js';
+import '../career/nemesis.js'; // the single-player nemesis: tally, radio callout, bonus (hooks only)
 
 // --- Targets: who the aces hunt ----------------------------------------------------------------------------
 // By default only the local player. Multiplayer's host adds the other players (setRivalTargets): an ace hunts the
@@ -63,7 +66,7 @@ const targetById = (id, au) => targetsFn(au).find(t => t.id === id) || null;
 /** Every ace in the air (multiplayer's host shares them with the other players). */
 export const rivalList = () => rivals;
 
-const CALLSIGNS = ['Strzyga', 'Upiór', 'Licho', 'Bies', 'Południca', 'Żmij', 'Wij'];
+const CALLSIGNS = ACE_CALLSIGNS; // career/catalog.js: the same seven names, same order
 const ENABLE_DELAY = 5 * 60; // Ace Hunt switched on mid-run (after firstDelay): launch this soon
 
 // Module-private scratch (never pass these into spawnEnemyBullet — it uses the shared _sv* scratch)
@@ -146,6 +149,7 @@ const spWorld = {
                 const b = enemyBullets[n];
                 b.velocity.setLength(RIVAL.bulletSpeed + au.fl.speed); // player-grade muzzle velocity + own speed (1.2 can't catch a fleeing player)
                 b.userData.damage = damage;
+                b.userData.shooter = au; // the nemesis tally: who hit the player (career/nemesis.js)
             }
         } else if (t.unit) { // an enemy base's unit: hit roll, and the bot is paid for the kill
             if (Math.random() < 0.3 + 0.5 * skillOf(au, spWorld)) {
@@ -196,7 +200,9 @@ const spWorld = {
 export function spawnRival() {
     if (!RULES.ace || state.isGameOver || state.awaitingStart) return null;
     aceLevel++;
-    const callsign = CALLSIGNS[(aceLevel - 1) % CALLSIGNS.length];
+    // The run's first ace in single-player is the pilot's nemesis, if there is one: a name only (career/nemesis.js)
+    const foe = aceLevel === 1 && !RULES.respawn ? nemesis() : null;
+    const callsign = foe ? foe.callsign : CALLSIGNS[(aceLevel - 1) % CALLSIGNS.length];
     const group = createRivalVisual();
     // Enter from the side of the map opposite the player, mid-altitude, nose toward the centre
     const ang = Math.atan2(plane.position.z, plane.position.x) + Math.PI + (Math.random() - 0.5);
@@ -210,8 +216,10 @@ export function spawnRival() {
     // the id is drawn here, at the same point as before the extraction (4 Math.random draws)
     const au = createAce({ id: THREE.MathUtils.generateUUID(), callsign, group, hp, xp: RIVAL.xpPerAce * aceLevel, level: aceLevel, tier, lastKnown: plane.position.clone() });
     au.label = label;
+    if (foe) au.nemesis = true;
     airUnits.push(au); rivals.push(au); activeRival = au;
     banner(`☠ ACE ${callsign.toUpperCase()} (LV ${aceLevel} · ${tier.label.toUpperCase()}) IS HUNTING YOU`, 'threat');
+    runHooks('aceSpawned', au);
     return au;
 }
 
@@ -297,7 +305,7 @@ function updateRivalMissiles(dt) {
         const hit = res === 'hit';
         if (hit) {
             const t = targetById(d.targetId, d.owner), damage = missileDamage(spWorld);
-            if (t.local) damagePlayer(damage, m.position); else remoteHit?.(t.id, damage, 'missile', d.owner);
+            if (t.local) damagePlayer(damage, m.position, d.owner); else remoteHit?.(t.id, damage, 'missile', d.owner);
         }
         if (res) { createExplosion(m.position, hit ? 0.6 : 0.3); scene.remove(m); rivalMissiles.splice(i, 1); }
     }

@@ -14,7 +14,7 @@ import { aimEnemyBullet } from '../sim/combatRules.js';
 // --- Enemy Bullet Pool (§2.4) ---
 function _createEnemyBulletMesh() {
     const b = tracer(0xff4a12); // white-hot core in a glowing sheath (effects/projectileModels.js)
-    b.userData = { type: 'enemy_bullet', collisionRadius: 2.8, damage: 0 };
+    b.userData = { type: 'enemy_bullet', collisionRadius: 2.8, damage: 0, shooter: null };
     return b;
 }
 // A wrapper, not Math.random itself, so a probe that swaps Math.random at runtime still drives the aim
@@ -32,6 +32,7 @@ export function spawnEnemyBullet(fromPos, targetPos) {
     b.velocity = _sv1.clone().multiplyScalar(enemyBulletSpeed);
     b.life = enemyBulletLife;
     b.userData.damage = Math.max(1, Math.round(enemyBulletDamage * difficulty().enemyDamage)); // Settings → Difficulty
+    b.userData.shooter = null; // pooled: an ace sets itself after the spawn (entities/rival.js), nothing else does
     enemyBullets.push(b); scene.add(b);
     // V4: muzzle flash at barrel origin
     const _mf = new THREE.Mesh(_muzzleFlashGeo, _muzzleFlashMat.clone());

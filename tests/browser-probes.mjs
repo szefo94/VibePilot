@@ -856,6 +856,71 @@ const probes = {
             && after.text.includes('Best score') && after.text.includes('777') && after.text.includes('Missile');
         return { sortie, after, pass };
     },
+    // PROF-05 (D-13, D-14): the single-player nemesis — with no tally the first ace is Strzyga and the radio says nothing;
+    // an ace's hit that ends the run tallies its callsign; the most-tallied callsign returns as the next run's first ace,
+    // by name, with a radio callout; a pooled enemy bullet starts with no shooter
+    async nemesisSp(page) {
+        const clearCareer = () => page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('vibepilot_career')) localStorage.removeItem(k); });
+        const reload = async () => {
+            await page.reload({ waitUntil: 'load' });
+            await worldReady(page);
+            await page.evaluate(async () => { (await import('./src/state.js')).state.isPaused = true; }); // the world holds still
+        };
+        const comms = () => page.evaluate(() => { const c = document.getElementById('quest-comms'); return c && !c.hidden ? c.textContent : ''; });
+        // An empty career: no nemesis, the first ace is named as before, nothing on the radio about it
+        await clearCareer();
+        await reload();
+        const empty = await page.evaluate(async () => {
+            const R = await import('./src/entities/rival.js'), C = await import('./src/career/career.js');
+            const ace = R.spawnRival();
+            return { nemesis: C.nemesis(), callsign: ace?.callsign ?? null, flagged: !!ace?.nemesis };
+        });
+        await wait(600);
+        empty.comms = await comms();
+        // Shot down by an ace: its callsign is tallied
+        await clearCareer();
+        await reload();
+        const downed = await page.evaluate(async () => {
+            const { state } = await import('./src/state.js');
+            const R = await import('./src/entities/rival.js'), C = await import('./src/career/career.js');
+            const { damagePlayer } = await import('./src/combat/collision.js');
+            const { plane } = await import('./src/player/plane.js');
+            const { spawnEnemyBullet, _enemyBulletPool } = await import('./src/combat/enemyBullets.js');
+            const { enemyBullets } = await import('./src/entities/registry.js');
+            const { scene } = await import('./src/core/scene.js');
+            // a pooled bullet that an ace once fired comes back with no shooter
+            const spare = _enemyBulletPool[_enemyBulletPool.length - 1];
+            if (spare) spare.userData.shooter = { callsign: 'Stale' };
+            spawnEnemyBullet(plane.position.clone().add(new THREE.Vector3(0, 0, 500)), plane.position);
+            const fresh = enemyBullets[enemyBullets.length - 1];
+            const shooterReset = fresh.userData.shooter === null;
+            scene.remove(fresh); enemyBullets.pop(); _enemyBulletPool.push(fresh);
+            state._graceTimer = 0;
+            const ace = R.spawnRival();
+            const ended = damagePlayer(10000, plane.position, ace);
+            C.flush();
+            return { callsign: ace?.callsign ?? null, ended, gameOver: state.isGameOver, n: C.careerView().nemesis.tally[ace?.callsign]?.n ?? 0, shooterReset };
+        });
+        // Licho downs the pilot twice more: Licho is the nemesis, and the next run's first ace
+        await page.evaluate(async () => {
+            const C = await import('./src/career/career.js');
+            C.tallyDowned('Licho'); C.tallyDowned('Licho'); C.flush();
+        });
+        await reload();
+        const back = await page.evaluate(async () => {
+            const R = await import('./src/entities/rival.js'), C = await import('./src/career/career.js');
+            const ace = R.spawnRival();
+            return { nemesis: C.nemesis(), callsign: ace?.callsign ?? null, flagged: !!ace?.nemesis, level: ace?.level, xp: ace?.xpValue };
+        });
+        await wait(2000); // the line types out
+        back.comms = await comms();
+        await clearCareer();
+        const pass = empty.nemesis === null && empty.callsign === 'Strzyga' && !empty.flagged && !/nemesis/i.test(empty.comms)
+            && downed.callsign === 'Strzyga' && downed.ended && downed.gameOver && downed.n === 1 && downed.shooterReset
+            && back.nemesis?.callsign === 'Licho' && back.callsign === 'Licho' && back.flagged && back.level === 1
+            && back.comms.includes('Your nemesis Licho is in the air!');
+        return { empty, downed, back, pass };
+    },
     // PROF-02: export and import from the Pilot tab — a bad code shows an inline error and changes nothing; an import
     // waits for a confirmation that names both ranks; Cancel changes nothing; Replace swaps the pilot
     careerExportUi: Object.assign(async page => {
