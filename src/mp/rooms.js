@@ -3,15 +3,19 @@
  * pause menus). It lists the server's rooms (GET <server>/rooms, cross-origin from Pages, refreshed every 2 s): the
  * default room of every mode — always there, it starts running when its first pilot joins — and any other room
  * players have opened, each with its players and bots counted separately. A pilot can also open a new room of any
- * mode by name. Joining reloads the page, on its own path, onto that room (?mp=<mode>&room=<name>, or
- * ?mp=<server>&mode=<mode>&room=<name> when the server came from the link), where net.js connects.
+ * mode by name, with its own rules (score limit, time limit or none) — joiners see them in the list. Joining reloads the page, on its own path, onto that room (?mp=<mode>&room=<name>, or
+ * ?mp=<server>&mode=<mode>&room=<name> when the server came from the link), where net.js connects; a new room's link
+ * also carries its rules (sl, tl, ts, mh), which net.js sends in HELLO.rules — the server reads them only when that HELLO
+ * creates the room.
  */
-import { cleanRoom, MODES } from '../net/protocol.js';
+import { cleanRoom, MATCH, MODES, RULE_BOUNDS } from '../net/protocol.js';
 import { httpOrigin, net } from '../net/net.js';
 import { askName } from './lobby.js';
 import { saveCallsign } from './callsigns.js';
 
 const REFRESH_MS = 2000;
+const TIME_CHOICES = Object.freeze([0, 3, 5, 8, 10, 15, 20, 30]); // minutes; 0: no time limit
+const DEFAULT_MINUTES = Math.round(MATCH.timeLimitMs / 60000);
 const MODE_HINT = Object.freeze({
     tdm: 'Red vs Blue, 5 a side · bots fill the teams',
     pvp: 'Everyone for themselves · bases and aces',
@@ -23,14 +27,28 @@ const MODE_HINT = Object.freeze({
  * Where a room link goes: this page's path (Pages serves the game under /VibePilot/), the same server — kept in the
  * link when it was explicit (?mp=wss://…&mode=…) — that mode and room, the current callsign, straight into the flight.
  */
-function roomUrl(mode, room) {
+function roomUrl(mode, room, rules = null) {
     const u = new URL(location.pathname, location.href); // no old query
     if (net.source === 'explicit') { u.searchParams.set('mp', net.url); u.searchParams.set('mode', mode); }
     else u.searchParams.set('mp', mode);
     u.searchParams.set('room', room);
+    if (rules) { // a new room's rules (the server clamps them again, and reads them only from the HELLO that creates the room)
+        if (Number.isFinite(rules.sl)) u.searchParams.set('sl', rules.sl);
+        if (Number.isFinite(rules.tl)) u.searchParams.set('tl', rules.tl);
+        if (Number.isFinite(rules.ts)) u.searchParams.set('ts', rules.ts);
+        if (Number.isFinite(rules.mh)) u.searchParams.set('mh', rules.mh);
+    }
     if (net.name) u.searchParams.set('name', net.name);
     u.searchParams.set('autostart', '');
     return u.href;
+}
+
+/** A room row's rules line: TDM '30 kills · 8 min', PvP '8 min · 30 kills' ('no time limit' for 0); nothing for co-op and skies. */
+function rulesLine(r) {
+    const x = r.rules;
+    if (!x || !MODES[r.mode]?.match) return '';
+    const kills = `${x.sl} kill${x.sl === 1 ? '' : 's'}`, time = x.tl > 0 ? `${x.tl} min` : 'no time limit';
+    return MODES[r.mode].teams ? `${kills} · ${time}` : `${time} · ${kills}`;
 }
 
 /**
@@ -52,15 +70,23 @@ export function openRoomPicker({ canClose = false } = {}) {
             <form class="mp-new-room">
                 <label for="mp-new-name">New room</label>
                 <input id="mp-new-name" maxlength="24" placeholder="room name" autocomplete="off" spellcheck="false" required>
-                <select aria-label="Game mode">${Object.entries(MODES).map(([k, m]) => `<option value="${k}">${m.label}</option>`).join('')}</select>
+                <select class="mp-new-mode" aria-label="Game mode">${Object.entries(MODES).map(([k, m]) => `<option value="${k}">${m.label}</option>`).join('')}</select>
+                <label class="mp-rule mp-rule-score">Score limit <input class="mp-new-sl" type="number" inputmode="numeric" min="${RULE_BOUNDS.scoreMin}" max="${RULE_BOUNDS.scoreMax}" step="1" value="${MATCH.scoreLimit}"></label>
+                <label class="mp-rule mp-rule-time">Time limit <select class="mp-new-tl">${TIME_CHOICES.map(m => `<option value="${m}"${m === DEFAULT_MINUTES ? ' selected' : ''}>${m ? `${m} min` : 'No limit'}</option>`).join('')}</select></label>
                 <button type="submit">Create &amp; join</button>
             </form>
             <div class="menu-buttons menu-row">${canClose ? '<button type="button" class="mp-back">Back to the flight</button>' : ''}<button type="button" class="mp-sp">Single-player</button></div>
             <div class="menu-hint">A room starts when its first pilot joins · the list refreshes every 2 s${canClose ? ' · Esc goes back' : ''}</div>`;
         const list = dialog.querySelector('.mp-room-list'), pilot = dialog.querySelector('.mp-pilot b');
-        const newName = dialog.querySelector('#mp-new-name'), newMode = dialog.querySelector('select');
+        const newName = dialog.querySelector('#mp-new-name'), newMode = dialog.querySelector('.mp-new-mode');
+        const newSl = dialog.querySelector('.mp-new-sl'), newTl = dialog.querySelector('.mp-new-tl');
         newMode.value = net.mode;
         pilot.textContent = net.name || 'Pilot';
+
+        /** The new room's rules from the form, clamped as the server will (it clamps again). */
+        const clampField = (input, lo, hi) => { const n = Math.round(Number(input.value)); const v = Number.isFinite(n) && input.value.trim() !== '' ? Math.min(hi, Math.max(lo, n)) : Number(input.defaultValue); input.value = v; return v; };
+        const formRules = () => ({ sl: clampField(newSl, RULE_BOUNDS.scoreMin, RULE_BOUNDS.scoreMax), tl: Number(newTl.value) });
+        newSl.addEventListener('change', () => clampField(newSl, RULE_BOUNDS.scoreMin, RULE_BOUNDS.scoreMax));
 
         const row = r => {
             const full = r.players >= r.max, here = canClose && r.mode === net.mode && r.room === net.room;
@@ -68,13 +94,15 @@ export function openRoomPicker({ canClose = false } = {}) {
             b.type = 'button'; b.className = `mp-room${r.running ? ' running' : ''}${here ? ' here' : ''}`; b.setAttribute('role', 'listitem');
             b.disabled = full || here;
             const players = `${r.players} / ${r.max} player${r.max === 1 ? '' : 's'}`, bots = `${r.bots} bot${r.bots === 1 ? '' : 's'}`;
-            b.innerHTML = '<span class="mp-room-title"></span><span class="mp-room-hint"></span><span class="mp-room-counts"><span class="mp-room-players"></span><span class="mp-room-bots"></span></span><span class="mp-room-state"></span>';
+            b.innerHTML = '<span class="mp-room-title"></span><span class="mp-room-hint"></span><span class="mp-room-rules"></span><span class="mp-room-counts"><span class="mp-room-players"></span><span class="mp-room-bots"></span></span><span class="mp-room-state"></span>';
             b.querySelector('.mp-room-title').textContent = `${r.label} · ${r.room}`;
             b.querySelector('.mp-room-hint').textContent = MODE_HINT[r.mode] ?? '';
+            const rules = rulesLine(r);
+            b.querySelector('.mp-room-rules').textContent = rules;
             b.querySelector('.mp-room-players').textContent = `👤 ${players}`;
             b.querySelector('.mp-room-bots').textContent = `🤖 ${bots}`;
             b.querySelector('.mp-room-state').textContent = here ? 'you are here' : full ? 'full' : r.running ? 'running · join' : 'empty · starts when you join';
-            b.setAttribute('aria-label', `${r.label}, room ${r.room}: ${players}, ${bots}, ${r.running ? 'running' : 'empty'}`);
+            b.setAttribute('aria-label', `${r.label}, room ${r.room}: ${rules ? `${rules}, ` : ''}${players}, ${bots}, ${r.running ? 'running' : 'empty'}`);
             b.addEventListener('click', () => location.assign(roomUrl(r.mode, r.room)));
             return b;
         };
@@ -111,7 +139,7 @@ export function openRoomPicker({ canClose = false } = {}) {
         dialog.querySelector('.mp-new-room').addEventListener('submit', e => {
             e.preventDefault();
             const room = cleanRoom(newName.value.toLowerCase().replace(/\s+/g, '-'));
-            if (room) location.assign(roomUrl(newMode.value, room));
+            if (room) location.assign(roomUrl(newMode.value, room, formRules()));
             else newName.setCustomValidity('Letters, digits, - and _ only'), newName.reportValidity();
         });
         newName.addEventListener('input', () => newName.setCustomValidity(''));

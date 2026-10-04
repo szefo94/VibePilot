@@ -90,6 +90,40 @@ export const TEAM_SIZE = 5;
  * override scoreLimit / timeLimitMs (03-09); the server's `match` option overrides any of them (tests).
  */
 export const MATCH = Object.freeze({ scoreLimit: 30, timeLimitMs: 480000, warmupMs: 15000, resultsMs: 20000, suddenDeathMs: 120000 });
+
+/**
+ * The server's suggested maximum per room (MATCH-08, D-11): pilots per team (humans + bot fill) and humans. The interim
+ * 5 v 5 / 10 humans until Phase 2 measures the Pi — 02-08 replaces this one constant (startMpServer({ roomCaps }) overrides
+ * it). The server publishes it on GET /rooms as `caps`, so the Create-room dialog clamps to the server it creates on.
+ */
+export const ROOM_CAPS = Object.freeze({ teamSize: 5, humans: 10 });
+/** Room rule bounds: score limit 1..200, time limit 0 (none) or 1..30 minutes. */
+export const RULE_BOUNDS = Object.freeze({ scoreMin: 1, scoreMax: 200, minutesMax: 30 });
+/** A wire number: a finite number or a numeric string, rounded; NaN for anything else (missing, null, '', objects). */
+const wireInt = v => (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '') ? Math.round(Number(v)) : NaN);
+const clampInt = (v, lo, hi, dflt) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : dflt);
+/**
+ * A room's rules from the creator's HELLO.rules wire fields { sl, tl (minutes), ts, mh } (MATCH-07/08):
+ * → { scoreLimit, timeLimitMs, teamSize, maxHumans }. Every value is Math.round-ed, then clamped; a missing or non-numeric
+ * one takes the default: sl 1..200 (default defaults.scoreLimit), tl 0 = no time limit or 1..30 min (default
+ * defaults.timeLimitMs), ts 1..caps.teamSize in TDM (other modes: caps.teamSize), mh 1..min(caps.humans, 2 × ts) in TDM and
+ * 1..caps.humans elsewhere (default: that maximum). Only the HELLO that creates a non-default room is read (server.mjs).
+ */
+export function cleanRules(raw, { caps = ROOM_CAPS, defaults = MATCH } = {}, mode) {
+    const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    const teams = !!MODES[mode]?.teams;
+    const scoreLimit = clampInt(wireInt(r.sl), RULE_BOUNDS.scoreMin, RULE_BOUNDS.scoreMax, defaults.scoreLimit);
+    const minutes = clampInt(wireInt(r.tl), 0, RULE_BOUNDS.minutesMax, null);
+    const timeLimitMs = minutes === null ? defaults.timeLimitMs : minutes * 60000;
+    const teamSize = teams ? clampInt(wireInt(r.ts), 1, caps.teamSize, caps.teamSize) : caps.teamSize;
+    const most = teams ? Math.min(caps.humans, 2 * teamSize) : caps.humans;
+    const maxHumans = clampInt(wireInt(r.mh), 1, most, most);
+    return { scoreLimit, timeLimitMs, teamSize, maxHumans };
+}
+/** A room's rules when its creator set none (and every default 'lobby' room): the defaults within the caps. */
+export const defaultRules = (caps = ROOM_CAPS, defaults = MATCH, mode) => cleanRules({}, { caps, defaults }, mode);
+/** GET /rooms row `rules`: the wire form { sl, tl (minutes, 0: none), ts, mh } of a room's rules. */
+export const rulesWire = rules => ({ sl: rules.scoreLimit, tl: Math.round(rules.timeLimitMs / 600) / 100, ts: rules.teamSize, mh: rules.maxHumans });
 export const TEAMS = Object.freeze([
     { name: 'Red', color: 0xff4d4d, css: '#ff4d4d', bot: 0x8c1a1a },
     { name: 'Blue', color: 0x4da6ff, css: '#4da6ff', bot: 0x1a4d8c },
@@ -150,8 +184,11 @@ export const BOT_STARS = Object.freeze({ hard: 3, medium: 2, easy: 1 });
 
 /** Message types. C→S client to server, S→C server to client. */
 export const MSG = Object.freeze({
-    HELLO: 'hello',       // C→S  { v, mode, room, name, seed }
+    HELLO: 'hello',       // C→S  { v, mode, room, name, seed, rules?: { sl, tl, ts, mh }, nem? } — rules (cleanRules; tl in minutes, 0: none)
+                          //   only count on the HELLO that creates a non-default room; nem: the pilot's nemesis callsign (career),
+                          //   honoured only when it is a pool or single-player ace callsign (callsigns.js cleanNemesis)
     WELCOME: 'welcome',   // S→C  { units: { n: { weapon: damage } }, id, slot, team, score, mode, room, seed, hostId, spawn: {p, q}, players: [{ id, name, slot, team }],
+                          //        rules: { scoreLimit, timeLimitMs, teamSize, maxHumans } (the room's, cleanRules),
                           //        world: 'ready' | 'pending' (the room's World Manifest), bots: BOT_ROSTER.bots (serverBots), unitHp: { n: hp } (damaged units, server unit authority) }
     REJECT: 'reject',     // S→C  { reason } then close
     JOIN: 'join',         // S→C  { id, name, slot, team } (team: 0/1 in tdm, else null)

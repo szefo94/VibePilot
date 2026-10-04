@@ -60,7 +60,7 @@ import { mulberry32 } from '../src/sim/rng.js';
 import { DRAW_BONUS, MEDALS, WIN_BONUS } from '../src/career/catalog.js';
 import { createMedalTracker } from '../src/career/medals.js';
 import { FLARE_DURATION, FLARE_MAX_AMMO, FLARE_RELOAD_TIME, GRACE_PERIOD } from '../src/config.js';
-import { cleanName, cleanRoom, decode, DEFAULT_MODE, MATCH, DEFAULT_PORT, DEFAULT_ROOM, encode, EVENT_TEXT_MAX, FIRE_WEAPONS, LIMITS, MAX_REPORTED_HP, maxHpAtLevel, MODES, MSG, PROTOCOL_VERSION, PVP_DAMAGE, PVP_KILL_XP, respawnPoint, spawnSlot, TEAM_SIZE, teamRespawn, teamSpawn, UNIT_ID, UNIT_WEAPONS, VALIDATION, WORLD } from '../src/net/protocol.js';
+import { cleanName, cleanRoom, cleanRules, decode, defaultRules, DEFAULT_MODE, MATCH, DEFAULT_PORT, DEFAULT_ROOM, encode, EVENT_TEXT_MAX, FIRE_WEAPONS, LIMITS, MAX_REPORTED_HP, maxHpAtLevel, MODES, MSG, PROTOCOL_VERSION, PVP_DAMAGE, PVP_KILL_XP, respawnPoint, ROOM_CAPS, rulesWire, spawnSlot, TEAM_SIZE, teamRespawn, teamSpawn, UNIT_ID, UNIT_WEAPONS, VALIDATION, WORLD } from '../src/net/protocol.js';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
@@ -95,10 +95,16 @@ export const isClientUrl = u => typeof u === 'string' && /^https?:\/\/[^\s?#]+\/
  * every bench hook a no-op and GET /bench a 404. */
 /** `benchTeamSize`: test-only (Sweep B), honoured only with `bench` — a new room's first HELLO may carry bts (1..benchTeamSize),
  * pilots per team for that room's bots; 0 (default) or no bench: every room is TEAM_SIZE a side and bts is ignored. */
+/** `roomCaps`: { teamSize, humans } — the suggested maximum per room (default ROOM_CAPS, 5 v 5 / 10 humans; Phase 2's 02-08
+ * replaces it from the Pi's measurements). A new non-default room's creator sets its rules (HELLO.rules) within it; GET /rooms
+ * publishes it as `caps`. */
 export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowedOrigins = [], serveGame = true, tls = null, log = console.log, geo = false, trustProxy = null, fancy = false, match: matchOpt = {},
-    emptyRoomTtlMs = 30000, maxPerIp = 0, maxClients = 0, maxRooms = LIMITS.maxRooms, clientUrl = null, bench: benchSink = null, benchTeamSize = 0 } = {}) {
+    emptyRoomTtlMs = 30000, maxPerIp = 0, maxClients = 0, maxRooms = LIMITS.maxRooms, clientUrl = null, bench: benchSink = null, benchTeamSize = 0, roomCaps: capsOpt = ROOM_CAPS } = {}) {
     if (trustProxy !== 'cloudflare' && trustProxy !== 'xff') trustProxy = null; // anything else trusts no header
     const match = { ...MATCH, ...matchOpt }; // the match lifecycle's timings and limits; tests pass partial objects
+    // The suggested maximum per room (MATCH-08): whole numbers, at least 1, humans never past the protocol's LIMITS.maxPlayers
+    const capInt = (v, hi, dflt) => (Number.isFinite(+v) && +v >= 1 ? Math.min(hi, Math.round(+v)) : dflt);
+    const roomCaps = Object.freeze({ teamSize: capInt(capsOpt?.teamSize, 64, ROOM_CAPS.teamSize), humans: capInt(capsOpt?.humans, LIMITS.maxPlayers, ROOM_CAPS.humans) });
     if (!isClientUrl(clientUrl)) clientUrl = null;
     if (clientUrl) serveGame = false;
     let uploadsInFlight = 0; // POST /world bodies being read right now, every room together (≤ MAX_CONCURRENT_UPLOADS)
@@ -118,8 +124,11 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
     const botCount = room => (room.sim ? room.sim.bots.size : MODES[room.mode].teams ? Math.max(0, (room.teamSize ?? TEAM_SIZE) * 2 - room.players.size) : room.bots ?? 0);
     /** The room picker's list: the default room of every mode (running or not), then every other running room. */
     const roomList = () => {
-        const row = (mode, name, room) => ({ mode, label: MODES[mode].label, room: name, players: room ? room.players.size : 0, bots: room ? botCount(room) : 0,
-            max: LIMITS.maxPlayers, running: !!room, isDefault: name === DEFAULT_ROOM });
+        const row = (mode, name, room) => {
+            const rules = room?.rules ?? defaultRules(roomCaps, match, mode); // a default room not running yet: the defaults
+            return { mode, label: MODES[mode].label, room: name, players: room ? room.players.size : 0, bots: room ? botCount(room) : 0,
+                max: rules.maxHumans, rules: rulesWire(rules), running: !!room, isDefault: name === DEFAULT_ROOM };
+        };
         const list = Object.keys(MODES).map(mode => row(mode, DEFAULT_ROOM, rooms.get(`${mode}:${DEFAULT_ROOM}`)));
         for (const room of rooms.values()) if (room.name !== DEFAULT_ROOM) list.push(row(room.mode, room.name, room));
         return list;
@@ -153,7 +162,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             res.writeHead(302, { Location: `/?${q}` }).end();
             return;
         }
-        if (path === '/rooms') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }).end(JSON.stringify({ rooms: roomList(), modes: Object.keys(MODES) })); return; }
+        if (path === '/rooms') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }).end(JSON.stringify({ rooms: roomList(), modes: Object.keys(MODES), caps: roomCaps })); return; }
         if (path === '/health') { // room keys and seeds only to a direct local request (update.sh on the Pi); through the tunnel, counts
             const local = isLoopback(req.socket.remoteAddress) && req.headers['cf-connecting-ip'] === undefined && req.headers['x-forwarded-for'] === undefined;
             const s = stats();
@@ -261,6 +270,12 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
                 sim: null, director: null, rosterKey: '[]', // server bots (serverBots modes, once the world is ready); rosterKey: the last BOT_ROSTER sent
                 emptySince: null }; // when its last player left (kept emptyRoomTtlMs for a rejoin)
             room.world = createRoomWorld({ key, log, expect: { seed, mode: m.mode } }); // the room's terrain and units, once a client uploads them
+            // The room's rules (MATCH-07/08, D-11): only the HELLO that creates a non-default room sets them, within the caps;
+            // every 'lobby' room and every later joiner's HELLO leave them alone (Pitfall 8)
+            const own = !!m.rules && typeof m.rules === 'object' && name !== DEFAULT_ROOM;
+            room.rules = own ? cleanRules(m.rules, { caps: roomCaps, defaults: match }, m.mode) : defaultRules(roomCaps, match, m.mode);
+            room.teamSize = room.rules.teamSize;
+            if (own) log(paint('2', `⚙ ${key} rules ${rulesText(room)}`));
             // Sweep B (test-only): a bench server lets the room's first HELLO size its teams; later HELLOs never change it
             if (bench && benchTeamSize > 0 && Number.isInteger(m.bts) && m.bts >= 1 && m.bts <= benchTeamSize) room.teamSize = m.bts;
             rooms.set(key, room);
@@ -281,7 +296,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         if (MODES[room.mode].hostAuthority && room.hostId === null) room.hostId = c.id;
         const spawn = placeAtSpawn(c);
         send(c, MSG.WELCOME, { units: room.units, unitHp: room.world.ready ? room.world.unitHp() : undefined, quest: room.quest, spawns: room.spawns, match: lifecycle(room) ? matchMsg(room) : null,
-            scoreLimit: lifecycle(room) ? limits(room).scoreLimit : undefined, timeLimitMs: lifecycle(room) ? limits(room).timeLimitMs : undefined, id: c.id, slot: c.slot, team: c.team, score: room.score, stats: room.stats, mode: room.mode, room: room.name, seed: room.seed, hostId: room.hostId, spawn,
+            scoreLimit: lifecycle(room) ? limits(room).scoreLimit : undefined, timeLimitMs: lifecycle(room) ? limits(room).timeLimitMs : undefined, rules: room.rules, id: c.id, slot: c.slot, team: c.team, score: room.score, stats: room.stats, mode: room.mode, room: room.name, seed: room.seed, hostId: room.hostId, spawn,
             world: room.world.ready ? 'ready' : 'pending', bots: room.sim?.roster() ?? [],
             players: [...room.players.values()].filter(p => p !== c).map(p => ({ id: p.id, name: p.name, slot: p.slot, team: p.team })) });
         broadcast(room, MSG.JOIN, { id: c.id, name: c.name, slot: c.slot, team: c.team }, c);
@@ -663,8 +678,13 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
     // paused while the room has no humans. No timers: nothing to leak when a room closes or the server stops.
     /** The room's kind of match: 'teams' | 'ffa', or null (free flight: co-op, shared skies). */
     const lifecycle = room => MODES[room.mode].match ?? null;
-    /** The room's limits — the single source: the server's defaults, unless the room has its own rules (room.rules, 03-09). */
-    const limits = room => ({ scoreLimit: room.rules?.scoreLimit ?? match.scoreLimit, timeLimitMs: room.rules?.timeLimitMs ?? match.timeLimitMs });
+    /** The room's limits — the single source: its rules (room.rules: the creator's, or the server's defaults within the caps). */
+    const limits = room => ({ scoreLimit: room.rules.scoreLimit, timeLimitMs: room.rules.timeLimitMs });
+    /** The log's line for a room's rules: "30 kills · 8 min · 5 v 5 · 10 humans". */
+    function rulesText(room) {
+        const r = room.rules, min = r.timeLimitMs / 60000;
+        return [`${r.scoreLimit} kills`, r.timeLimitMs > 0 ? `${+min.toFixed(2)} min` : 'no time limit', ...(MODES[room.mode].teams ? [`${r.teamSize} v ${r.teamSize}`] : []), `${r.maxHumans} humans`].join(' · ');
+    }
     /** Does a death score now? Always without a lifecycle; with one only while the match is live or in sudden death. */
     const scoring = room => !lifecycle(room) || room.match?.phase === 'live' || room.match?.phase === 'sudden';
     /** How long a phase lasts (0: no limit — a live match without a time limit). */
@@ -1040,7 +1060,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             load: () => {
                 const t = { avg: tickLoad.n ? tickLoad.sum / tickLoad.n : 0, max: tickLoad.max, n: tickLoad.n, budget: 1000 / LIMITS.tickHz };
                 tickLoad.sum = 0; tickLoad.max = 0; tickLoad.n = 0;
-                return { traffic: { ...traffic }, tick: t, rooms: [...rooms.values()].map(r => ({ key: r.key, players: r.players.size, bots: r.botPos.length || botCount(r), max: LIMITS.maxPlayers, boss: r.bossPos?.name ?? null })) };
+                return { traffic: { ...traffic }, tick: t, rooms: [...rooms.values()].map(r => ({ key: r.key, players: r.players.size, bots: r.botPos.length || botCount(r), max: r.rules.maxHumans, boss: r.bossPos?.name ?? null })) };
             },
             close: () => new Promise(r => { bench?.stop(); clearInterval(tickTimer); clearInterval(heartbeat); for (const ws of wss.clients) ws.terminate(); wss.close(); http.close(() => r()); }),
         }));

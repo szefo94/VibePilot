@@ -10,6 +10,9 @@
  *   ?mp=tdm                picks the mode (tdm · pvp · coop · skies); a bare ?mp means tdm (DEFAULT_MODE)
  *   &room=name             default "lobby"; without it the room picker shows first (src/mp/rooms.js), for any server
  *   &name=Pilot            shown to other players; without it src/mp/ uses the remembered or a random callsign
+ *   &sl= &tl= &ts= &mh=    a new room's rules (the Create-room dialog, src/mp/rooms.js): score limit, time limit in minutes
+ *                          (0: none), pilots per team, max humans — HELLO.rules; the server reads them only when this HELLO
+ *                          creates the room (never on a 'lobby' room or for a joiner) and clamps them to its caps
  *
  * Every HTTP call to the server (/rooms, POST /world) goes to httpOrigin(), derived from net.url.
  *
@@ -22,6 +25,10 @@ import { resolveServer } from './servers.js';
 const params = new URLSearchParams(location.search);
 const mpParam = params.get('mp');
 const { url, source } = resolveServer({ mpParam, protocol: location.protocol, host: location.host, hostname: location.hostname });
+/** HELLO.rules from the page's sl / tl / ts / mh (the numbers given; the server clamps them), or undefined without any. */
+const RULE_KEYS = ['sl', 'tl', 'ts', 'mh'];
+const rulesParam = RULE_KEYS.some(k => params.has(k))
+    ? Object.fromEntries(RULE_KEYS.filter(k => params.get(k)?.trim() && Number.isFinite(Number(params.get(k)))).map(k => [k, Number(params.get(k))])) : undefined;
 const modeParam = Object.hasOwn(MODES, params.get('mode')) ? params.get('mode') : Object.hasOwn(MODES, mpParam) ? mpParam : DEFAULT_MODE;
 
 export const net = {
@@ -67,7 +74,7 @@ function setStatus(status, error = '') { net.status = status; net.error = error;
 function connect() {
     setStatus('connecting', retry ? `reconnecting (${retry})…` : '');
     try { ws = new WebSocket(url); } catch { fail(`bad server URL: ${url}`); return; }
-    ws.onopen = () => ws.send(encode(MSG.HELLO, { v: PROTOCOL_VERSION, mode: net.mode, room: net.room, name: net.name, seed: window.__vpSeed }));
+    ws.onopen = () => ws.send(encode(MSG.HELLO, { v: PROTOCOL_VERSION, mode: net.mode, room: net.room, name: net.name, seed: window.__vpSeed, rules: rulesParam }));
     ws.onmessage = e => { const m = decode(e.data); if (m) receive(m); };
     ws.onclose = () => {
         const was = net.status;

@@ -1488,6 +1488,32 @@ await tlsSrv.close();
     await bsrv.close();
 }
 
+// Room rules (MATCH-07, D-11): the HELLO that creates a non-default room sets its score and time limits (clamped); the
+// lifecycle, WELCOME and /rooms use them; 'lobby' rooms and later joiners never change them (Pitfall 8)
+{
+    const rsrv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0, match: { warmupMs: 0, scoreLimit: 30, timeLimitMs: 480000 } });
+    const url = `ws://127.0.0.1:${rsrv.port}`, http = `http://127.0.0.1:${rsrv.port}`;
+    const open = [];
+    const join = async (room, rules, extra = {}) => { const c = await client({ mode: 'tdm', room, name: `R${open.length}`, seed: 5, ...(rules === undefined ? {} : { rules }), ...extra }, url); open.push(c); return c; };
+    const rowOf = async key => (await (await fetch(`${http}/rooms`)).json()).rooms.find(r => `${r.mode}:${r.room}` === key);
+    const custom = await join('custom', { sl: 5, tl: 3 });
+    const row = await rowOf('tdm:custom');
+    check('roomRules', custom.first.rules?.scoreLimit === 5 && custom.first.rules?.timeLimitMs === 180000 && custom.first.match?.scoreLimit === 5 && custom.first.match?.timeLimitMs === 180000
+        && custom.first.scoreLimit === 5 && row?.rules?.sl === 5 && row?.rules?.tl === 3, { rules: custom.first.rules, match: custom.first.match, row: row?.rules });
+    const low = await join('clamp-low', { sl: 0, tl: 31 }), high = await join('clamp-high', { sl: 201 }), junk = await join('clamp-junk', { sl: 'x', tl: 'y' });
+    const none = await join('clamp-none', { tl: 0 }), keep = await join('clamp-keep', { sl: 1, tl: 30 }), top = await join('clamp-top', { sl: 200, tl: 1 });
+    const r = c => c.first.rules ?? {};
+    check('rulesClampScoreTime', r(low).scoreLimit === 1 && r(low).timeLimitMs === 1800000 && r(high).scoreLimit === 200 && r(junk).scoreLimit === 30 && r(junk).timeLimitMs === 480000
+        && r(none).timeLimitMs === 0 && none.first.match?.left === null && none.first.match?.phase === 'live' && r(keep).scoreLimit === 1 && r(keep).timeLimitMs === 1800000
+        && r(top).scoreLimit === 200 && r(top).timeLimitMs === 60000, { low: r(low), high: r(high), junk: r(junk), none: [r(none), none.first.match], keep: r(keep), top: r(top) });
+    const lobby = await join('lobby', { sl: 3, tl: 1 });
+    check('rulesIgnoredOnLobby', r(lobby).scoreLimit === 30 && r(lobby).timeLimitMs === 480000 && (await rowOf('tdm:lobby'))?.rules?.sl === 30, r(lobby));
+    const joiner = await join('custom', { sl: 99, tl: 20 });
+    check('rulesIgnoredForJoiner', joiner.first.t === MSG.WELCOME && r(joiner).scoreLimit === 5 && r(joiner).timeLimitMs === 180000 && rsrv.debugRoom('tdm:custom').rules.scoreLimit === 5, r(joiner));
+    for (const c of open) c.ws.close();
+    await rsrv.close();
+}
+
 // Sweep B (D-02): a bench server lets a new room's first HELLO set its team size (bts, 1..benchTeamSize); production can't
 {
     const SEED = 929, M = manifest(SEED, 'tdm', [field(-150, -150, 26, 26, (i, j) => 20 + i * 0.1 + j * 0.05)], []);
@@ -1509,9 +1535,9 @@ await tlsSrv.close();
     };
     const big = await botsIn({ bench: () => {}, benchTeamSize: 20 }, { bts: 20 });
     const tooBig = await botsIn({ bench: () => {}, benchTeamSize: 20 }, { bts: 21 });
-    check('benchTeamSizeOverride', big.up === 200 && big.bots === 39 && big.size === 20 && big.afterLate === 38 && tooBig.bots === 9 && tooBig.size === undefined, { big, tooBig });
+    check('benchTeamSizeOverride', big.up === 200 && big.bots === 39 && big.size === 20 && big.afterLate === 38 && tooBig.bots === 9 && tooBig.size === 5, { big, tooBig });
     const prod = await botsIn({}, { bts: 20 }), noBench = await botsIn({ benchTeamSize: 20 }, { bts: 20 }), noSize = await botsIn({ bench: () => {} }, { bts: 20 });
-    check('benchTeamSizeNeedsBench', [prod, noBench, noSize].every(r => r.up === 200 && r.bots === 9 && r.afterLate === 8 && r.size === undefined), { prod, noBench, noSize });
+    check('benchTeamSizeNeedsBench', [prod, noBench, noSize].every(r => r.up === 200 && r.bots === 9 && r.afterLate === 8 && r.size === 5), { prod, noBench, noSize }); // size: the room's rules (ROOM_CAPS)
 }
 console.log(failures ? `${failures} failure(s)` : 'all passed');
 process.exit(failures ? 1 : 0);
