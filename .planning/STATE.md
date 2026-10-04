@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 3
 current_phase_name: Pilot Career and Match Loop
 status: executing
-stopped_at: Phase 3 context gathered (Phase 2 paused)
-last_updated: "2026-10-04T05:24:02.834Z"
-last_activity: 2026-10-03
-last_activity_desc: Phase 2 execution started
-state_head: 80d8c22415c8f55acbea91cd2c8516d77673d2b2
+stopped_at: Completed 03-01-PLAN.md
+last_updated: "2026-10-04T05:43:49.316Z"
+last_activity: 2026-10-04
+last_activity_desc: Phase 3 execution started
+state_head: 8dd952d6824e27bf0f1157f4b104f7ef31a2a46a
 progress:
   total_phases: 6
   completed_phases: 1
   total_plans: 28
-  completed_plans: 14
+  completed_plans: 15
   percent: 17
 ---
 
@@ -23,14 +23,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-10-02)
 
 **Core value:** A player — alone or with others, on PC or phone — always has a full, satisfying match or mission to play, and a reason to come back for the next one.
-**Current focus:** Phase 2 — Live on the Pi
+**Current focus:** Phase 3 — Pilot Career and Match Loop
 
 ## Current Position
 
-Phase: 3 (Pilot Career and Match Loop) — READY TO EXECUTE
-Plan: 5 of 8
+Phase: 3 (Pilot Career and Match Loop) — EXECUTING
+Plan: 2 of 10
 Status: Ready to execute
-Last activity: 2026-10-03 — Phase 2 execution started
+Last activity: 2026-10-04 — Phase 3 execution started
 
 Progress: [██░░░░░░░░] 17%
 
@@ -70,6 +70,7 @@ Progress: [██░░░░░░░░] 17%
 | Phase 02 P03 | 198min | 2 tasks | 8 files |
 | Phase 02 P04 | 13 min | 3 tasks | 8 files |
 | Phase 02 P05 | 24min | 2 tasks | 7 files |
+| Phase 03 P01 | 13 min | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -125,6 +126,10 @@ Recent decisions affecting current work:
 - [Phase 02]: A hold run is its own invocation at a single --humans value (sweep 'hold'); /rooms is checked before every step and an unreadable /rooms also stops the sweep
 - [Phase 02]: judgeStep: no data -> generator-bound -> clients dropped -> broke rules; server and swarm rows for >= 80% of the window; caps only from a held hold of >= 15 min
 - [Phase 02]: Per-room costs fit held Sweep A/hold steps at the main per-room value; per-bot cost fits all non-invalid Sweep B steps; Sweep B load = measured mean bots
+- [Phase 03]: Career save: a damaged primary is repaired once at load and never backed up over a good backup; no primary + good backup restores the backup
+- [Phase 03]: Import codes with prototype keys or own toString/valueOf objects are refused outright, not stripped
+- [Phase 03]: Career XP and flown seconds flush in whole units; fractions stay pending (MP_BONUS-safe)
+- [Phase 03]: Career mode stays 'sp' until 03-05 calls setCareerMode, so MP XP counts 1:1 meanwhile
 
 ### Pending Todos
 
@@ -153,6 +158,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-03T20:02:20.942Z
-Stopped at: Phase 3 context gathered (Phase 2 paused)
-Resume file: .planning/phases/03-pilot-career-and-match-loop/03-CONTEXT.md
+Last session: 2026-10-04T05:43:49.229Z
+Stopped at: Completed 03-01-PLAN.md
+Resume file: None
