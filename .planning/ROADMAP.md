@@ -117,7 +117,29 @@ Plans:
   4. Ranking up unlocks paints, decals and titles. In a multiplayer match, other players see the cosmetic each pilot picked.
   5. The ace that has shot the player down most often returns by name as a nemesis and is called out when it appears.
 
-**Plans**: TBD
+**Plans**: 10 plans
+
+Plans:
+**Wave 1**
+- [ ] 03-01-PLAN.md — Career record (SP tracer): versioned save + backup + migration, rank from lifetime XP, export/import code engine, SP XP saved
+- [ ] 03-02-PLAN.md — Match lifecycle: warmup → live → sudden death → results → next (TDM), PvP timed, HUD + results screen, flaky mp-browser checks fixed
+- [ ] 03-03-PLAN.md — Bots in the match: level cap 3 in the shared ace brain (SP exact), no bot XP outside a live match
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 03-04-PLAN.md — Pilot screen: Hangar button, rank insignia, lifetime stats, export/import UI
+- [ ] 03-05-PLAN.md — Match XP into the career (×1.5, saved as earned) + itemised results with win/draw bonuses + player level cap 3, reset per match
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 03-06-PLAN.md — Hangar Plane tab: paints, decals, titles, trails unlocked by rank, team-band preview, seeded map untouched
+- [ ] 03-07-PLAN.md — Combat medals (9) computed by the server, paid as XP, on the results screen and in the career
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 03-08-PLAN.md — Single-player nemesis: tally from ace hits, returns by name, radio callout, red skull, bonus XP
+- [ ] 03-09-PLAN.md — Create-room rules (score/time limit, pilots per team, max humans) within ROOM_CAPS; the nemesis returns as the enemy ace (server)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 03-10-PLAN.md — Pilot identity in MP: rank insignia, title, paint/decal/trail + team band seen by others; MP nemesis callout, skull, bonus
+
 **UI hint**: yes
 **Branch**: `master` only (single trunk since 2026-10-03).
 

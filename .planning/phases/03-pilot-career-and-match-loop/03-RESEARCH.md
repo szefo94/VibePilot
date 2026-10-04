@@ -28,7 +28,7 @@
 
 #### Match flow and room rules
 - **D-08:** **15 s warmup** (fly freely, no scoring, bots active) → live match → **20 s results** → next match starts by itself (MATCH-01).
-- **D-09:** In-match level boost **capped at level 5** in TDM (and CTF later): XP/levels keep counting, but HP/damage/ammo stop rising at level 5 (≈ +50 % over level 1). Applies to bots too (Phase 1 D-11).
+- **D-09:** In-match level boost **capped at level 3** in TDM (and CTF later): XP/levels keep counting, but HP/damage/ammo stop rising at level 3 (≈ 1.5× damage — revised 2026-10-03 after research showed level 5 = 2.0× damage, +20 % HP). Applies to bots too (Phase 1 D-11) via an optional cap in the shared ace brain that single-player does not set (golden aceTrace stays exact). Players' in-match level resets when a match goes live (today it carries over).
 - **D-10:** **Sudden death** on a tie at the time limit: the match continues until either team scores, capped at **+2 minutes**, then it is a draw.
 - **D-11:** The room creator sets rules in a **Create-room dialog** in the room picker: room name, mode, score limit, time limit (or none), pilots per team (humans + bot fill) and max humans — capped by the server's suggested maximum (MATCH-07/08). Joiners see the rules in the room list. Until Phase 2 measures the Pi, the server cap is a **placeholder of 5 v 5 / 10 humans per room**, from one constant that Phase 2 replaces.
 
@@ -36,6 +36,11 @@
 - **D-12:** **Combat medals only, 8–12 of them**, including tiers/variants: First Blood, Double Kill, Triple Kill, Killing Spree (5 without dying), Rampage (10), Ace Slayer (downed a ★★★ bot), Bot Hunter (10 bot kills), Pilot Hunter (5 human kills), Missile Ace (3 missile kills). Shown on the results screen; each pays XP.
 - **D-13:** The **nemesis** is whichever ace/bot callsign shot the pilot down most often (stored in the career). It applies to **single-player Ace Hunt aces and multiplayer server bots** (not human players).
 - **D-14:** Nemesis callout: **radio line** ("Your nemesis <callsign> is in the air!") + a **red skull marker** on its name tag + **bonus XP** for downing it.
+
+#### Follow-up decisions after research (2026-10-03)
+- **D-15:** Match loop scope: **TDM gets the full loop** (warmup → live → sudden death → results → next); **PvP gets a time-limit match with results**; Co-op and Shared skies stay free flight until Phase 4. The server state machine is built generically so Phase 4 can plug modes in. (MATCH-01 reworded accordingly.)
+- **D-16:** A **draw** (sudden death times out) gives **both teams half the winner bonus**.
+- **D-17:** A player who **leaves mid-match keeps the personal XP** earned so far (kills, medals, saved as earned); only the end-of-match win/draw bonus requires being present at the end.
 
 ### Claude's Discretion
 - Exact MP bonus (+50 %) and winner bonus (+100 %) values, medal XP values, per-rank XP curve.
@@ -60,7 +65,7 @@
 | PROF-03 | Rank grows from lifetime XP from SP and MP; a stats screen | Pattern 2 (career ledger hooked into `addXP`/`awardKill`), XP curve formula, MP bonus |
 | PROF-04 | Rank unlocks ~15–20 cosmetics; chosen cosmetic visible to others in MP | Pattern 5 (paint as baked geometry variants, team band, trails), Pattern 4 (`pilot` field in HELLO/JOIN/WELCOME), Pitfall 2 (uuid draws shift the seeded map) |
 | PROF-05 | The ace that shot the player down most returns by name and is called out | Pattern 6 (SP attribution via bullet `shooter` / missile `owner`; MP via `DOWN.bot`; return via SP first ace / MP enemy ace slot) |
-| MATCH-01 | Every MP mode runs warmup → live → results → next automatically | Pattern 3 (tick-driven server state machine replacing `checkMatch`'s `setTimeout`); Open Question 1 (pvp/coop/skies) |
+| MATCH-01 | TDM runs warmup → live → results → next automatically; PvP runs a timed match with results (reworded per D-15) | Pattern 3 (tick-driven server state machine replacing `checkMatch`'s `setTimeout`); Open Question 1 → RESOLVED by D-15 (coop/skies free flight until Phase 4) |
 | MATCH-02 | TDM ends at 30 kills or 8 min; tie → sudden death | Pattern 3 (live → sudden (≤ 2 min) → draw); Pitfall 4 (`TEAMS[null]` crash on a draw) |
 | MATCH-03 | Itemised XP on results (a loss still pays), added to the profile | Pattern 3b (server-side match ledger per pilot, itemised in `MATCH end`), client commits own line × MP bonus |
 | MATCH-04 | 8–12 medal types per match, on the results screen | Pattern 3c (pure medal rules module computed on the server from its own kill stream) |
@@ -234,7 +239,7 @@ Add an ESLint block for `src/career/catalog.js` and `src/career/medals.js` like 
 ### Pattern 2: Career ledger hooked into existing XP/kill paths (PROF-03)
 **What:** Count career XP and stats where they already happen, without changing SP numbers.
 - `addXP(a)` [VERIFIED: src/game/progression.js:20-34] gets an optional second parameter (`source = 'other'`). Callers keep working. The career listens through a tiny registered callback or hook (`progression → career` import is fine since both are SP-side), and ignores XP while `state.isGameOver`, as `addXP` does.
-- In SP, career XP = in-game XP × 1 (D-02). In MP, the career does **not** count in-match `addXP`. It takes the server's itemised `MATCH end` line for its own key × `MP_BONUS` (1.5). XP from a match left early is committed at `pagehide` from the server-known running ledger if available (see Open Question 4); otherwise it is lost — acceptable and documented.
+- In SP, career XP = in-game XP × 1 (D-02). In MP, the career does **not** count in-match `addXP`. It takes the server's XP for its own key × `MP_BONUS` (1.5). **Per D-17 (resolves Open Question 4):** personal XP (kills, objectives, medals) is sent by the server to the earning pilot as it is earned and committed to the career at once (a leaver keeps it); only the end-of-match win/draw bonus from the `MATCH end` line needs the pilot to be present at the end.
 - Kills: add a `playerKill` hook in `hits.js finish()` for rewarded kills (`reward = !remote && !shooter`), carrying the weapon (for "favourite weapon"). MP bot/PvP kills come from `BOT_DOWN.by === net.id` / `DOWN.by === net.id`.
 - Deaths: SP `triggerGameOver` (non-victory); MP `DOWN.id === net.id`.
 - Time flown: `state._gameElapsed` deltas (frame units at 60 fps) while not paused/awaiting start.
@@ -256,7 +261,7 @@ Add an ESLint block for `src/career/catalog.js` and `src/career/medals.js` like 
 - **Every `room.match` truthiness check must be converted:** WELCOME `match: room.match && matchEnd(room)` [server.mjs:278], the host `BOT_DOWN` path `if (room.match) break;` [server.mjs:614], `scoreDeath` [server.mjs:671]. Grep `room.match` and fix each.
 - **Server options:** keep `startMpServer({ match })` but extend the shape: `{ scoreLimit: 30, timeLimitMs: 480000, warmupMs: 15000, resultsMs: 20000, suddenDeathMs: 120000 }` (test-overridable). Today it is `MATCH = Object.freeze({ scoreLimit: 25, restartMs: 15000 })` [VERIFIED: src/net/protocol.js:80]. Map `restartMs` → `resultsMs` or update the tests.
 
-**3b — Itemised XP ledger (server):** per pilot key `p<id>` (humans; bots optional for display): `kills` (bot kill = the value `simEvent` already computes as `xp`; player kill / collision kill = `PVP_KILL_XP`), `objectives` (manifest unit taken to 0 by this player: the unit's `xp` from the server's unit table [VERIFIED: server/world.mjs:50-54 `return { n, kind, p: [p[0], p[1], p[2]], r, hp, xp, hostile, bombOnly, protector, air: n[0] === 'a' };`]), `medals` (sum of catalog medal XP), `win` (= `WIN_BONUS` × (kills+objectives+medals) for the winning team; 0 for losers and draws, or a small draw bonus, discretion), `total`. The client shows its own line itemised and the others' totals, then commits `total × MP_BONUS`.
+**3b — Itemised XP ledger (server):** per pilot key `p<id>` (humans; bots optional for display): `kills` (bot kill = the value `simEvent` already computes as `xp`; player kill / collision kill = `PVP_KILL_XP`), `objectives` (manifest unit taken to 0 by this player: the unit's `xp` from the server's unit table [VERIFIED: server/world.mjs:50-54 `return { n, kind, p: [p[0], p[1], p[2]], r, hp, xp, hostile, bombOnly, protector, air: n[0] === 'a' };`]), `medals` (sum of catalog medal XP), `win` (= `WIN_BONUS` × (kills+objectives+medals) for the winning team; 0 for losers; on a draw **`DRAW_BONUS` = half the winner bonus for both teams**, D-16), `total`. The client shows its own line itemised and the others' totals; personal lines were already committed as earned (D-17), so at the end it commits only `win × MP_BONUS`.
 
 **3c — Medals (server, pure module):** a tracker fed by `onKill({ killer, victim, victimTier, victimHuman, weapon, at })` and `onDeath(victim)`. It keeps per-pilot `streak`, `recentKillTimes`, `botKills`, `humanKills`, `missileKills` and room-wide `firstBloodGiven`. Recommended set (9, inside D-12's 8–12): First Blood (first kill of the live match), Double Kill (2 kills within 5 s — the client combo window is 5 s [VERIFIED: src/game/progression.js:10 `COMBO_WINDOW = 5000`]), Triple Kill (3 within 5 s chain), Killing Spree (5 without dying), Rampage (10 without dying), Ace Slayer (victim tier `hard`, the ★★★ slot [VERIFIED: server/sim/botDirector.mjs:29 `BOT_SLOTS = Object.freeze(['hard', 'medium', 'medium', 'easy', 'easy'])`]), Bot Hunter (10 bot kills), Pilot Hunter (5 human kills), Missile Ace (3 missile kills). Repeatable medals (multi-kills, sprees) count ×n with a per-type cap. Weapon of the killing blow:
 - player → bot: `playerHit` validates `msg.w` before `downBot` — add `w` to the `botDown` event (additive).
@@ -295,10 +300,10 @@ Keep `PROTOCOL_VERSION = 12` [VERIFIED: src/net/protocol.js:23] — nothing here
 - **Callout:** `radioSay({ name: 'COMMAND', … }, 'Your nemesis <callsign> is in the air!')` through an exported wrapper of the quest comms panel (`say()` is module-internal in `src/ui/questHud.js` today). The red skull goes on its tag (`createUnitLabel` for SP aces, `buildLabel` for MP bots). Bonus XP on the kill: SP → `rivalDown` hook with player credit; MP → `BOT_DOWN.by === net.id && name === nemesis`.
 
 ### Pattern 7: Level cap in TDM without touching SP (MATCH-06)
-- **Player:** `RULES.levelCap = null` by default; `src/mp/index.js` sets it from the mode (e.g. `MODES.tdm.levelCap = 5`). In `addXP`, levels and XP keep counting, but the stat block (damage multiplier, `gunMaxAmmo`, `maxHP`, bomb/missile/flare/napalm ammo) applies only while `state.level <= levelCap`. **Actual values at the cap** (D-09 says "≈ +50 %"): the damage multiplier is 1 + 4 × 0.25 = **2.0** (+100 %), max HP 100 + 4 × 5 = **120** (+20 %), gun ammo +20, bombs +1 at level 5 [VERIFIED: src/game/progression.js:25-29; src/config.js:20 `PLAYER_BASE_HP = 100, HP_PER_LEVEL = 5`]. See Open Question 2.
+- **Player:** `RULES.levelCap = null` by default; `src/mp/index.js` sets it from the mode (`MODES.tdm.levelCap = 3`, D-09). In `addXP`, levels and XP keep counting, but the stat block (damage multiplier, `gunMaxAmmo`, `maxHP`, bomb/missile/flare/napalm ammo) applies only while `state.level <= levelCap`. **Actual values at the cap (level 3, D-09 as revised 2026-10-03):** the damage multiplier is 1 + 2 × 0.25 = **1.5** (+50 %), max HP 100 + 2 × 5 = **110** (+10 %), gun ammo +10, no bomb/missile/flare/napalm increase (those start at levels 5 and 10) [VERIFIED: src/game/progression.js:25-29; src/config.js:20 `PLAYER_BASE_HP = 100, HP_PER_LEVEL = 5`]. (A level-5 cap would have been 2.0× damage and 120 HP — the reason the owner lowered it; Open Question 2 → RESOLVED by D-09.)
 - **Reset per match:** a new `resetProgression()` in `progression.js` (level 1, xp 0, xpToNextLevel 100, multiplier 1, base max HP/ammo), called by MP on `MATCH phase:'live'`.
 - **Bots:** `rewardAce` levels up to `RIVAL.maxLevel` (10) and adds +15 % max HP, refills ammo, and `skillOf` grows with level [VERIFIED: src/sim/ace.js:90-93, 489-500; src/config.js:124 `maxLevel: 10,`]. Add an **optional** world member `levelCap` (like the existing optional `fallbackTarget`/`onMoved`): levels count past it, but HP gain and skill growth use `min(level, cap)`. The SP world omits it, so SP stays bit-exact and `aceTrace` passes. `createRoomSim({ levelCap })` defaults to null so existing mp-sim checks keep their numbers; the server passes the mode's cap.
-- **Optional server hardening:** clamp `STATE.mh`/`hp` to the cap's max HP (120) in TDM instead of `MAX_REPORTED_HP = 1000` [VERIFIED: src/net/protocol.js:100]. `BOT_HIT_CAPS` assume a level-45 multiplier (8.75); they can stay (loose but safe) or be derived from the cap.
+- **Optional server hardening:** clamp `STATE.mh`/`hp` to the cap's max HP (110 at level 3) in TDM instead of `MAX_REPORTED_HP = 1000` [VERIFIED: src/net/protocol.js:100]. `BOT_HIT_CAPS` assume a level-45 multiplier (8.75); they can stay (loose but safe) or be derived from the cap.
 
 ### Anti-Patterns to Avoid
 - **Building three.js objects at module load in any new SP-loaded module** (career, hangar, paint, insignia, band): it shifts the seeded map (Pitfall 2).
@@ -446,7 +451,7 @@ For records past ~100 KB, use a chunked `String.fromCharCode` instead of spreadi
 | First to 25, end screen, `setTimeout` 15 s restart (protocol 11) | warmup 15 s → live (30 kills / 8 min) → sudden ≤ 2 min / draw → results 20 s → warmup, tick-driven | Phase 3 | Tests and the match UI are rewritten; `room.match` truthiness checks must go |
 | Remote planes tinted wholesale in team/slot colour | Paint variant + team-colour band + decal + trail | Phase 3 | `remotePlanes.buildPlane` gets a `pilot` argument |
 | Only best score persisted (`vibepilot_hs`) | Versioned career record + backup + export code | Phase 3 | v0 migration from legacy keys |
-| Player level carried across MP matches | Reset per match, stats capped at level 5 in TDM | Phase 3 | Fair matches; bots and players start equal |
+| Player level carried across MP matches | Reset per match, stats capped at level 3 in TDM (D-09) | Phase 3 | Fair matches; bots and players start equal |
 
 **Deprecated/outdated:**
 - `MATCH = { scoreLimit: 25, restartMs: 15000 }` → replaced by the full rules object (30 kills, 480000 ms, warmup/results/sudden values).
@@ -470,21 +475,20 @@ Proposed rank names (A7, D-01 ladder ending at Air Marshal): 1 Cadet, 2 Aircraft
 
 Proposed cosmetics (24): paints ×8 (Factory default, Olive Drab, Desert Sand, Arctic, Navy, Crimson, Midnight, Gold Leaf), decals ×6 (Roundel, Star, Lightning, Shark Mouth, Skull, Eagle), titles ×5, trails ×5 (off/white default, red, green, gold, violet). Unlock ranks spread over 2–20, with something new at most ranks.
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **"Every multiplayer mode" (MATCH-01, success criterion 2) vs. pvp/coop/skies today**
-   - What we know: the phase builds the TDM lifecycle; CTF and co-op waves are Phase 4; pvp/coop/skies exist now with no matches.
-   - What's unclear: whether pvp/coop/skies must cycle in Phase 3.
-   - Recommendation: make the state machine mode-generic (per-mode match config in `MODES`). Run TDM fully. Give pvp a time-limit-only lifecycle (top pilots by kills on results), and leave coop/skies as free flight until Phase 4 replaces coop. Confirm with the owner in plan-phase.
-2. **D-09 "≈ +50 %" vs. the code's level-5 numbers**
-   - What we know: at level 5 the damage multiplier is 2.0 (+100 %), HP is 120 (+20 %).
-   - Recommendation: keep the locked "cap at level 5". Note the real numbers in the plan. Offer a softer cap (level 3 ≈ +50 % damage) only if the owner asks.
-3. **Draw payout**
-   - Recommendation: no win bonus on a draw (or +25 %), discretion. Document it on the results screen.
-4. **XP when a player leaves mid-match**
-   - Recommendation: the server could send the running ledger line on request, but simplest is to commit only at `MATCH end`. A leaver loses that match's XP (as most arena games do). Confirm.
-5. **Hangar in MP pages**
-   - Recommendation: the Hangar button is static in `index.html`, so it shows in MP too. A change while connected reloads with `autostart` (like Callsign).
+All five were settled on 2026-10-03 (owner decisions D-09, D-15, D-16, D-17 in 03-CONTEXT.md; Q5 left to the planner). CONTEXT.md wins on any conflict with this file.
+
+1. **"Every multiplayer mode" (MATCH-01, success criterion 2) vs. pvp/coop/skies today** — **RESOLVED → D-15**
+   - Decision: TDM gets the full loop (warmup → live → sudden death → results → next); PvP gets a time-limit match with results; Co-op and Shared skies stay free flight until Phase 4. The server state machine is mode-generic so Phase 4 plugs modes in. MATCH-01 was reworded accordingly.
+2. **D-09 "≈ +50 %" vs. the code's level-5 numbers** — **RESOLVED → D-09 (revised): cap at level 3**
+   - Decision: the in-match level boost stops at level 3 (1.5× damage, 110 max HP, +10 gun ammo); levels and XP keep counting. Bots use the same cap through an optional `world.levelCap` that single-player never sets (golden aceTrace exact). Players' in-match level resets when a match goes live.
+3. **Draw payout** — **RESOLVED → D-16**
+   - Decision: a draw (sudden death times out) gives both teams half the winner bonus (`DRAW_BONUS = 0.5 × WIN_BONUS`). The results screen labels it "Draw bonus".
+4. **XP when a player leaves mid-match** — **RESOLVED → D-17**
+   - Decision: a leaver keeps the personal XP earned so far (kills, objectives, medals — sent by the server as earned and saved at once); only the end-of-match win/draw bonus requires being present at the end.
+5. **Hangar in MP pages** — **RESOLVED → planner / playtest tuning (Claude's discretion)**
+   - Decision (planner): the Hangar button is static in `index.html`, so it also shows on MP pages; a cosmetic change made while connected takes effect on the next connect (the Hangar's Done reloads with `autostart`, like Callsign). Tuning numbers (career XP per hour, MP/win bonus, medal XP) are first estimates set in `src/career/catalog.js` and re-tuned from a playtest.
 
 ## Environment Availability
 
@@ -521,9 +525,9 @@ Proposed cosmetics (24): paints ×8 (Factory default, Olive Drab, Desert Sand, A
 | PROF-05 | SP: ace bullet/missile kill tallies the callsign; nemesis callout + skull on the next spawn; bonus XP. MP: `DOWN.bot` tallies; server names the enemy ace slot from `nem` (pool names only) | browser probe (`nemesisSp`) + mp-server (`nemesisName`, `nemesisRejectsFreeText`) + mp-sim (director determinism without `nem`) | `npm run test:browser -- nemesisSp`; `npm run test:mp` | ❌ Wave 0 |
 | MATCH-01 | warmup → live → end → warmup cycles by itself with small timings; pauses while empty; WELCOME carries phase | mp-server (`lifecycleCycles`, `lifecyclePausesEmpty`, `lateJoinerSeesPhase`) | `node tests/mp-server.mjs` | ❌ Wave 0 (replaces `matchEnds`/`matchRestarts`) |
 | MATCH-02 | score limit ends; time out with a lead ends; tie → sudden; sudden score ends; sudden timeout → draw (`winner: null`) | mp-server (`timeLimitEnds`, `suddenDeath`, `suddenDraw`) + browser render of a draw | `node tests/mp-server.mjs`; `npm run test:mp-browser` | ❌ Wave 0 |
-| MATCH-03 | `MATCH end.xp` itemised per human; loser total > 0; winner gets the bonus; client commits own total × 1.5 to the career | mp-server (`itemisedXp`) + mp-browser (`resultsCommitsCareer`) | as above | ❌ Wave 0 |
+| MATCH-03 | `MATCH end.xp` itemised per human; loser total > 0; winner gets the bonus (draw: half, D-16); personal XP is committed × 1.5 as earned (D-17), the win/draw bonus × 1.5 at the end | mp-server (`itemisedXp`) + mp-browser (`resultsCommitsCareer`) | as above | ❌ Wave 0 |
 | MATCH-04 | Each medal rule fires on a scripted kill stream (first blood, multi-kills in 5 s, spree 5/10, ace slayer, bot/pilot hunter, missile ace) | Node unit test of the pure `src/career/medals.js` + mp-server (medals in `MATCH end`) | `npm run test:sim` (add a section) or a new `tests/career.mjs` | ❌ Wave 0 |
-| MATCH-06 | Player: level counts past 5, stats frozen at the level-5 values in TDM, unchanged in SP. Bots: `levelCap` freezes HP/skill; SP `aceTrace` exact | browser probe (`levelCapSp` unchanged, `aceTrace`) + mp-browser (`tdmLevelCap`) + mp-sim (`botLevelCap`) | `npm run test:browser -- aceTrace`; `npm run test:mp` | ❌ Wave 0 (aceTrace ✅ exists) |
+| MATCH-06 | Player: level counts past 3, stats frozen at the level-3 values (1.5× damage, 110 HP) in TDM, unchanged in SP. Bots: `levelCap` freezes HP/skill; SP `aceTrace` exact | browser probe (`levelCapSp` unchanged, `aceTrace`) + mp-browser (`tdmLevelCap`) + mp-sim (`botLevelCap`) | `npm run test:browser -- aceTrace`; `npm run test:mp` | ❌ Wave 0 (aceTrace ✅ exists) |
 | MATCH-07 | Creator `rules` honoured only on room creation (not `lobby`, not joiners); clamped; shown in `/rooms` | mp-server (`roomRules`, `rulesIgnoredOnLobby`, `rulesIgnoredForJoiner`) + mp-browser (Create-room dialog) | `node tests/mp-server.mjs` | ❌ Wave 0 |
 | MATCH-08 | `ts`/`mh` capped by `ROOM_CAPS`; join refusal uses the room's limits; bots fill to `ts`; `/rooms` publishes caps | mp-server (`roomCaps`, `teamSizeFill`) | `node tests/mp-server.mjs` | ❌ Wave 0 |
 
