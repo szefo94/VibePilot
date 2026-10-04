@@ -15,7 +15,11 @@
 //     onEvent   also gets { type: 'playerHit', victim, dmg, w, bot, name, team } when a bot's shot lands on a player (combat.mjs)
 //     onEvent   and { type: 'unitHit', n, dmg, w, bot, name } when a bot's gun, bomb or napalm hits an enemy unit (the server applies it)
 //   → { bots, humans, world, adapter, combat, frame, clock, addBot, removeBot, respawnBot, restartBot, downBot, creditKill, setHumans,
-//       updateHuman, step, advance, playerHit, playerMissile, farmKill, snapshot, roster, takeShots, takeFx }
+//       updateHuman, step, advance, playerHit, playerMissile, farmKill, setScoring, snapshot, roster, takeShots, takeFx }
+//
+// Scoring (MATCH-06, D-09): setScoring(on) — server.mjs's match phases call it (warmup and results: off; live and sudden
+// death: on). While off, creditKill pays nothing (bot-vs-bot kills, rams' banked kills and farmKill all go through it)
+// and the XP markers are left out of pickups(), so the bots start every match at level 1. On by default.
 //
 // Time (BOT-04, BOT-07): advance(now) runs the 60 Hz fixed steps that fit since the last call (dt is always exactly 1
 // frame, like the browser's MAX_SIM_STEP), at most MAX_CATCHUP per call after a stall. With no humans in the room, or
@@ -137,18 +141,23 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
     const humans = new Map(); // id → { id, team, name, alive, posed, position, quaternion, speed, target }
     let nextId = 1, frame = 0, t = 0, clock = 0;
     let last = null, acc = 0; // advance(): the previous call's server ms; time owed, in 1/60 ms (one step = 1000)
+    let scoring = true;       // setScoring: false while the match is not live (warmup, results) — no bot earns XP then
 
     const botOf = ace => bots.get(ace.id);
     // The RoomWorld lists pickups as bare points; the brain wants items with .position, stable per item (cooldowns)
+    // While scoring is off the XP markers are left out (the shared brain pays them through rewardAce, not creditKill);
+    // markers only ever give XP, and the collectibles stay the same objects (their cooldowns), so nothing else changes.
     const pickupItems = new WeakMap();
     function pickups() {
         const src = world.pickups;
         let items = pickupItems.get(src);
         if (!items) {
             const wrap = list => (list ?? []).map(p => ({ position: p }));
-            pickupItems.set(src, items = { collectibles: wrap(src.collectibles), markers: wrap(src.markers) });
+            items = { collectibles: wrap(src.collectibles), markers: wrap(src.markers) };
+            items.noXp = { collectibles: items.collectibles, markers: NONE };
+            pickupItems.set(src, items);
         }
-        return items;
+        return scoring ? items : items.noXp;
     }
     const flagGround = () => world.heightAt(FLAG.x, FLAG.z);
 
@@ -359,6 +368,7 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
      * → whether it was paid or banked.
      */
     function creditKill(botId, xp, { bank = false } = {}) {
+        if (!scoring) return false; // warmup or results: nothing scores, so every match starts with the bots at level 1
         const bot = bots.get(botId);
         if (!bot) return false;
         if (bot.alive) { rewardAce(bot.ace, xp, adapter); return true; }
@@ -366,6 +376,9 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
         bot.owedXp += xp;
         return true;
     }
+
+    /** Whether kills pay bot XP: server.mjs turns it off for warmup and results and on for a live match and sudden death (03-02). */
+    function setScoring(on) { scoring = !!on; }
 
     /** The server took unit `n` to 0 with bot `botId`'s hit: the bot is paid its XP × RIVAL.farmXp. → XP paid (0: none). */
     function farmKill(botId, n) {
@@ -569,7 +582,7 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
         bots, humans, world, adapter, combat,
         get frame() { return frame; },
         get clock() { return clock; },
-        addBot, removeBot, respawnBot, restartBot, downBot, creditKill, farmKill, setHumans, updateHuman, step, advance, playerHit, playerMissile, snapshot, roster,
+        addBot, removeBot, respawnBot, restartBot, downBot, creditKill, farmKill, setScoring, setHumans, updateHuman, step, advance, playerHit, playerMissile, snapshot, roster,
         takeShots: () => combat.takeShots(),
         /** SNAP.fx: the oldest FX_PER_SNAP bombs and napalm dropped and not yet taken (the rest wait for the next call). */
         takeFx: () => fx.splice(0, FX_PER_SNAP),
