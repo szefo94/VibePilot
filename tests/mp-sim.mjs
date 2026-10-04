@@ -800,4 +800,46 @@ const TO_LEVEL_3 = RIVAL.xpPerLevel * 1 + RIVAL.xpPerLevel * 2, LEVEL_3_TO_5 = R
     check('botLevelCap', ok, { capped: c, plain: p });
 }
 
+// --- 03-03: nothing scores outside a live match — setScoring (server.mjs calls it on every phase change) ----------
+
+{   // scoringOffNoXp: with scoring off a kill pays nothing (creditKill → false), and a ram's banked kill isn't banked
+    const { sim, bot } = capRoom();
+    sim.setScoring(false);
+    const paid = sim.creditKill(bot.id, 500), alive = { lvl: bot.ace.level, xp: bot.ace.xp };
+    sim.downBot(bot.id, null, { crash: true });
+    const banked = sim.creditKill(bot.id, 500, { bank: true });
+    check('scoringOffNoXp', paid === false && alive.lvl === 1 && alive.xp === 0 && banked === false && bot.owedXp === 0, { paid, alive, banked, owed: bot.owedXp });
+}
+
+{   // scoringOnAgain: setScoring(true) pays and levels the bot as before
+    const { sim, bot } = capRoom();
+    sim.setScoring(false);
+    sim.creditKill(bot.id, 500);
+    sim.setScoring(true);
+    const paid = sim.creditKill(bot.id, 500);
+    check('scoringOnAgain', paid === true && bot.ace.level === 2 && bot.ace.xp === 500 - RIVAL.xpPerLevel, { paid, lvl: bot.ace.level, xp: bot.ace.xp });
+}
+
+{   // farmOffNoXp: a unit a bot takes down while scoring is off pays 0; with scoring on the same unit pays its XP × farmXp
+    const { sim } = farmRoom(23);
+    sim.setScoring(false);
+    const off = sim.farmKill('b1', 'g0'), xpOff = sim.bots.get('b1').ace.xp;
+    sim.setScoring(true);
+    const on = sim.farmKill('b1', 'g0');
+    check('farmOffNoXp', off === 0 && xpOff === 0 && on === Math.round(60 * RIVAL.farmXp), { off, xpOff, on });
+}
+
+{   // markersOffNoXp: XP markers are out of a bot's reach while scoring is off (the shared brain pays them directly);
+    // collectibles (heal, a missile) stay, and the markers come back with scoring
+    const { sim } = capRoom();
+    sim.world.pickups = { collectibles: [new Vector3(0, 100, 0)], markers: [new Vector3(10, 100, 0), new Vector3(20, 100, 0)] };
+    const on = sim.adapter.pickups();
+    sim.setScoring(false);
+    const off = sim.adapter.pickups();
+    sim.setScoring(true);
+    const back = sim.adapter.pickups();
+    check('markersOffNoXp', on.markers.length === 2 && off.markers.length === 0 && off.collectibles === on.collectibles && back === on,
+        { on: on.markers.length, off: off.markers.length, sameCollectibles: off.collectibles === on.collectibles, back: back === on });
+}
+
 process.exit(failures ? 1 : 0);
