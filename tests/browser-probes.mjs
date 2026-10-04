@@ -913,8 +913,10 @@ const probes = {
             && replaced.xp === 20000 && replaced.stored === 20000 && replaced.backup === 7000 && replaced.header === names.to;
         return { codeStart: code.slice(0, 8), names, bad, asked, cancelled, replaced, pass };
     }, { query: '' }),
-    // PROF-04 / D-06: the Hangar's Plane tab — paints locked by rank (the rank number and name shown), a rank-20 pilot
-    // picks Gold Leaf, Done saves it, the own plane wears it, the preview's WebGL context is released, a reload keeps it
+    // PROF-04 / D-05 / D-06: the Hangar's Plane tab — paints locked by rank (the rank number and name shown), a rank-20
+    // pilot picks Gold Leaf, a skull decal, a title and a gold trail and previews the Red band; Done saves the look and
+    // runs cosmeticsChanged, the own plane wears paint, decal and trail, the preview's WebGL context is released, a reload
+    // keeps it; every decal stays under 200 triangles
     hangar: Object.assign(async page => {
         const clearCareer = () => page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('vibepilot_career')) localStorage.removeItem(k); });
         const twoFrames = () => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
@@ -938,15 +940,26 @@ const probes = {
         await page.click('#start-menu [data-action="hangar"]');
         const ranked = await paintButtons();
         await page.click('#hangar .cos-item[data-kind="paint"][data-id="gold_leaf"]');
-        const pressed = await page.evaluate(() => document.querySelector('#hangar .cos-item[data-id="gold_leaf"]').getAttribute('aria-pressed'));
+        await page.click('#hangar .cos-item[data-kind="decal"][data-id="skull"]');
+        await page.click('#hangar .cos-item[data-kind="title"][data-id="top_gun"]');
+        await page.click('#hangar .cos-item[data-kind="trail"][data-id="gold"]');
+        await page.click('#hangar .cos-band-btn[data-band="red"]');
+        const pressed = await page.evaluate(() => ['gold_leaf', 'skull', 'top_gun', 'gold'].every(id => document.querySelector(`#hangar .cos-item[data-id="${id}"]`).getAttribute('aria-pressed') === 'true')
+            && document.querySelector('#hangar .cos-band-btn[data-band="red"]').getAttribute('aria-pressed') === 'true');
+        await page.evaluate(async () => { (await import('./src/game/hooks.js')).onHook('cosmeticsChanged', c => { window.__cosmeticsChanged = c; }); });
         await page.click('#hangar .hangar-done');
         const done = await page.evaluate(async () => {
-            const C = await import('./src/career/career.js'), { corePlaneComponents } = await import('./src/player/plane.js');
-            const M = await import('./src/entities/models.js'), H = await import('./src/ui/hangar.js');
+            const C = await import('./src/career/career.js'), { corePlaneComponents, plane } = await import('./src/player/plane.js');
+            const M = await import('./src/entities/models.js'), H = await import('./src/ui/hangar.js'), W = await import('./src/player/wingTrails.js');
             return {
-                paint: C.careerView().cosmetics.paint, stored: JSON.parse(localStorage.getItem('vibepilot_career')).cosmetics.paint,
-                painted: corePlaneComponents[0].geometry !== M.playerFuselageGeo, debug: H._hangarDebug(), canvasLeft: !!document.querySelector('.plane-preview-canvas'),
+                look: C.careerView().cosmetics, stored: JSON.parse(localStorage.getItem('vibepilot_career')).cosmetics, hook: window.__cosmeticsChanged ?? null,
+                painted: corePlaneComponents[0].geometry !== M.playerFuselageGeo, decal: plane.children.filter(c => c.name === 'decal').length,
+                trails: W.wingTrailL.pts.visible && W.wingTrailR.pts.visible, debug: H._hangarDebug(), canvasLeft: !!document.querySelector('.plane-preview-canvas'),
             };
+        });
+        const decalTris = await page.evaluate(async () => {
+            const P = await import('./src/player/paint.js'), { COSMETICS } = await import('./src/career/catalog.js');
+            return Object.fromEntries(COSMETICS.decal.map(d => [d.id, (P.decalMesh(d.id)?.geometry.attributes.position.count ?? 0) / 3]));
         });
         await page.reload({ waitUntil: 'load' });
         await worldReady(page);
@@ -954,16 +967,23 @@ const probes = {
         const reloaded = await page.evaluate(async () => {
             const { corePlaneComponents } = await import('./src/player/plane.js'), M = await import('./src/entities/models.js');
             const P = await import('./src/player/paint.js');
-            return { painted: corePlaneComponents[0].geometry !== M.playerFuselageGeo, gold: corePlaneComponents[0].geometry === P.paintGeos('gold_leaf')[0] };
+            const { plane } = await import('./src/player/plane.js'), W = await import('./src/player/wingTrails.js');
+            return {
+                painted: corePlaneComponents[0].geometry !== M.playerFuselageGeo, gold: corePlaneComponents[0].geometry === P.paintGeos('gold_leaf')[0],
+                decal: plane.children.filter(c => c.name === 'decal').length, trails: W.wingTrailL.pts.visible,
+            };
         });
         await clearCareer();
         const pass = fresh.tab === 'Plane' && fresh.paints.length === 8
             && fresh.paints.filter(p => p.disabled).length === 7 && fresh.paints.filter(p => p.disabled).every(p => p.text.includes('Rank'))
             && fresh.paints.find(p => p.id === 'factory')?.pressed === 'true' && previewing.previewing
-            && ranked.length === 8 && ranked.every(p => !p.disabled) && pressed === 'true'
-            && done.paint === 'gold_leaf' && done.stored === 'gold_leaf' && done.painted && !done.debug.open && done.debug.contextLost === true && !done.canvasLeft
-            && reloaded.painted && reloaded.gold;
-        return { fresh: { tab: fresh.tab, locked: fresh.paints.filter(p => p.disabled).map(p => p.text) }, previewing, ranked: ranked.map(p => p.disabled), pressed, done, reloaded, pass };
+            && ranked.length === 8 && ranked.every(p => !p.disabled) && pressed
+            && done.look.paint === 'gold_leaf' && done.look.decal === 'skull' && done.look.title === 'top_gun' && done.look.trail === 'gold'
+            && done.stored.paint === 'gold_leaf' && done.stored.trail === 'gold' && done.hook?.decal === 'skull'
+            && done.painted && done.decal === 1 && done.trails && !done.debug.open && done.debug.contextLost === true && !done.canvasLeft
+            && decalTris.none === 0 && Object.entries(decalTris).every(([id, n]) => id === 'none' || (n > 0 && n < 200))
+            && reloaded.painted && reloaded.gold && reloaded.decal === 1 && reloaded.trails;
+        return { fresh: { tab: fresh.tab, locked: fresh.paints.filter(p => p.disabled).map(p => p.text) }, previewing, ranked: ranked.map(p => p.disabled), pressed, done, decalTris, reloaded, pass };
     }, { query: '' }),
     // #21 an enabled splash holds the simulation until dismissed
     // Combo: kills close together raise the multiplier; a close gun kill pays 1.5×

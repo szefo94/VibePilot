@@ -11,8 +11,7 @@
 import { COSMETICS, RANKS, cleanCosmetics } from '../career/catalog.js';
 import { careerRank, careerView, flush, requestPersist, setCosmetics } from '../career/career.js';
 import { runHooks } from '../game/hooks.js';
-import { kitMaterial } from '../core/meshkit.js';
-import { applyOwnCosmetics, paintGeos } from '../player/paint.js';
+import { applyOwnCosmetics, buildPaintedPlane } from '../player/paint.js';
 import { renderPilotTab } from './careerStats.js';
 
 // --- The look being chosen (Plane tab) ---
@@ -21,8 +20,16 @@ import { renderPilotTab } from './careerStats.js';
 let draft = null, dirty = false;
 const KINDS = [
     { kind: 'paint', label: 'Paint' },
+    { kind: 'decal', label: 'Decal' },
+    { kind: 'title', label: 'Title' },
+    { kind: 'trail', label: 'Trail' },
 ];
+// The team band preview (D-07). Colours copied from src/net/protocol.js TEAMS: single-player code must not import src/net
+const TEAM_BANDS = [{ name: 'Red', color: 0xff4d4d }, { name: 'Blue', color: 0x4da6ff }];
+let band = null; // null | index into TEAM_BANDS
 const sameLook = (a, b) => Object.keys(a).every(k => a[k] === b[k]);
+const css = hex => `#${hex.toString(16).padStart(6, '0')}`;
+const rgbCss = ([r, g, b]) => `rgb(${Math.round(r * 255)}, ${Math.round(g * 255)}, ${Math.round(b * 255)})`;
 
 /** Save a changed look: the career keeps it (cleanCosmetics checks the rank), the own plane wears it, others hear. */
 function commitDraft() {
@@ -40,7 +47,6 @@ function commitDraft() {
 // --- Preview: its own small renderer, scene and turntable, alive only while the Plane tab is shown ---
 let preview = null; // { renderer, canvas, scene, camera, turntable, raf, w, h }
 let lastGl = null;  // the last preview's context, so a probe can check it was really released
-let previewMat = null; // made on first use (a uuid draw); shared by every opening, never disposed
 
 function startPreview(host) {
     const canvas = document.createElement('canvas');
@@ -48,8 +54,8 @@ function startPreview(host) {
     canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', 'Your plane');
     let renderer;
     try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' }); }
-    catch (e) { console.warn('hangar preview:', e); host.textContent = 'Preview unavailable'; return; }
-    host.appendChild(canvas);
+    catch (e) { console.warn('hangar preview:', e); host.prepend('Preview unavailable'); return; }
+    host.prepend(canvas);
     renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // the game's look (core/scene.js)
     renderer.useLegacyLights = true;
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
@@ -58,7 +64,7 @@ function startPreview(host) {
     sun.position.set(5, 8, 6);
     scene.add(new THREE.AmbientLight(0xffffff, 0.3), new THREE.HemisphereLight(0xd4e6ff, 0x55633a, 0.75), sun);
     const camera = new THREE.PerspectiveCamera(30, 16 / 9, 0.5, 100);
-    camera.position.set(10, 5.5, 13); camera.lookAt(0, 0.1, 0.3);
+    camera.position.set(8.6, 4.7, 11.2); camera.lookAt(0, 0.1, 0.3); // the 12-unit span still fits broadside
     const turntable = new THREE.Group();
     scene.add(turntable);
     preview = { renderer, canvas, scene, camera, turntable, raf: 0, w: 0, h: 0 };
@@ -78,14 +84,11 @@ function startPreview(host) {
     };
     preview.raf = requestAnimationFrame(frame);
 }
-/** Put the draft's look on the turntable. */
+/** Put the draft's look (and the chosen team band) on the turntable. */
 function showModel() {
     if (!preview) return;
-    previewMat ??= kitMaterial({ metalness: 0.25, roughness: 0.6 });
-    const model = new THREE.Group();
-    for (const g of paintGeos(draft.paint)) model.add(new THREE.Mesh(g, previewMat));
     preview.turntable.clear();
-    preview.turntable.add(model);
+    preview.turntable.add(buildPaintedPlane(draft, { band: band === null ? null : TEAM_BANDS[band].color }));
 }
 function stopPreview() {
     if (!preview) return;
@@ -96,13 +99,52 @@ function stopPreview() {
     renderer.dispose();
     renderer.forceContextLoss(); // a phone allows few WebGL contexts: give this one back now
     canvas.remove();
-    // The paint geometries and the material stay cached: the own plane (and multiplayer, 03-10) reuse them
+    // The paint, decal and band geometries and materials stay cached: the own plane and multiplayer (03-10) reuse them
+}
+
+// --- Name tag sample: the title under the name, as other pilots will see it (2-D canvas) ---
+const TAG_W = 256, TAG_H = 64;
+function drawTag(canvas) {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (canvas.width !== TAG_W * dpr) { canvas.width = TAG_W * dpr; canvas.height = TAG_H * dpr; }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, TAG_W, TAG_H);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.55)'; ctx.fillRect(0, 0, TAG_W, TAG_H);
+    ctx.fillStyle = band === null ? '#00ff88' : css(TEAM_BANDS[band].color); ctx.fillRect(0, 0, 6, TAG_H);
+    const title = COSMETICS.title.find(t => t.id === draft.title)?.text ?? '';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ffffff'; ctx.font = "bold 22px 'Share Tech Mono', monospace";
+    ctx.fillText('Pilot', TAG_W / 2 + 3, title ? 22 : TAG_H / 2);
+    if (title) { ctx.fillStyle = '#ffcc33'; ctx.font = "italic 15px 'Share Tech Mono', monospace"; ctx.fillText(title, TAG_W / 2 + 3, 46); }
+    canvas.setAttribute('aria-label', title ? `Name tag: Pilot, ${title}` : 'Name tag: Pilot');
 }
 
 // --- Plane tab ---
-function lockText(unlock) { return `🔒 Rank ${unlock} — ${RANKS[unlock - 1].name}`; }
+const lockText = unlock => `🔒 Rank ${unlock} — ${RANKS[unlock - 1].name}`;
 
-function renderPickers(box) {
+function itemButton(kind, it, rank) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'cos-item'; b.dataset.kind = kind; b.dataset.id = it.id;
+    if (kind === 'trail') {
+        const sw = document.createElement('span');
+        sw.className = it.color ? 'cos-swatch' : 'cos-swatch cos-swatch-off';
+        if (it.color) sw.style.background = rgbCss(it.color);
+        b.appendChild(sw);
+    }
+    const name = document.createElement('span');
+    name.className = kind === 'title' && it.text ? 'cos-name cos-title-text' : 'cos-name';
+    name.textContent = kind === 'title' && it.text ? `“${it.text}”` : it.name;
+    b.appendChild(name);
+    if (it.unlock > rank) {
+        b.disabled = true; b.classList.add('locked');
+        const lock = document.createElement('span'); lock.className = 'cos-lock'; lock.textContent = lockText(it.unlock);
+        b.appendChild(lock);
+    }
+    b.setAttribute('aria-pressed', String(draft[kind] === it.id));
+    return b;
+}
+function renderPickers(box, onPick) {
     const rank = careerRank().rank;
     box.replaceChildren();
     for (const { kind, label } of KINDS) {
@@ -112,29 +154,33 @@ function renderPickers(box) {
         const items = document.createElement('div');
         items.className = 'cos-items'; items.setAttribute('role', 'group'); items.setAttribute('aria-label', label);
         for (const it of COSMETICS[kind]) {
-            const b = document.createElement('button');
-            b.type = 'button'; b.className = 'cos-item'; b.dataset.kind = kind; b.dataset.id = it.id;
-            const name = document.createElement('span'); name.className = 'cos-name'; name.textContent = it.name;
-            b.appendChild(name);
-            const locked = it.unlock > rank;
-            if (locked) {
-                b.disabled = true; b.classList.add('locked');
-                const lock = document.createElement('span'); lock.className = 'cos-lock'; lock.textContent = lockText(it.unlock);
-                b.appendChild(lock);
-            }
-            b.setAttribute('aria-pressed', String(draft[kind] === it.id));
-            b.addEventListener('click', () => pick(box, kind, it.id));
+            const b = itemButton(kind, it, rank);
+            b.addEventListener('click', () => onPick(kind, it.id));
             items.appendChild(b);
         }
         row.append(title, items);
         box.appendChild(row);
     }
 }
-function pick(box, kind, id) {
-    draft = { ...draft, [kind]: id };
-    dirty = true;
-    for (const b of box.querySelectorAll(`.cos-item[data-kind="${kind}"]`)) b.setAttribute('aria-pressed', String(b.dataset.id === id));
-    showModel();
+function renderBandToggle(box, onBand) {
+    const row = document.createElement('div');
+    row.className = 'cos-band'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Team colours preview');
+    const label = document.createElement('span'); label.className = 'cos-band-label'; label.textContent = 'Team colours';
+    row.appendChild(label);
+    for (const [i, t] of [[null, { name: 'None' }], ...TEAM_BANDS.map((t, k) => [k, t])]) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'cos-band-btn'; b.dataset.band = i === null ? 'none' : t.name.toLowerCase();
+        b.textContent = t.name;
+        if (t.color) b.style.setProperty('--band', css(t.color));
+        b.setAttribute('aria-pressed', String(band === i));
+        b.addEventListener('click', () => {
+            band = i;
+            for (const x of row.querySelectorAll('button')) x.setAttribute('aria-pressed', String(x === b));
+            onBand();
+        });
+        row.appendChild(b);
+    }
+    box.appendChild(row);
 }
 
 function renderPlaneTab(el) {
@@ -142,10 +188,20 @@ function renderPlaneTab(el) {
     draft = cleanCosmetics(draft, careerRank().rank);
     const wrap = document.createElement('div'); wrap.className = 'plane-tab';
     const stage = document.createElement('div'); stage.className = 'plane-preview';
+    const tag = document.createElement('canvas'); tag.className = 'plane-tag'; tag.setAttribute('role', 'img');
     const pickers = document.createElement('div'); pickers.className = 'plane-pickers';
+    stage.appendChild(tag);
     wrap.append(stage, pickers);
     el.replaceChildren(wrap);
-    renderPickers(pickers);
+    const refresh = () => { showModel(); drawTag(tag); };
+    renderBandToggle(stage, refresh);
+    renderPickers(pickers, (kind, id) => {
+        draft = { ...draft, [kind]: id };
+        dirty = true;
+        for (const b of pickers.querySelectorAll(`.cos-item[data-kind="${kind}"]`)) b.setAttribute('aria-pressed', String(b.dataset.id === id));
+        refresh();
+    });
+    drawTag(tag);
     startPreview(stage);
 }
 
@@ -165,7 +221,7 @@ export function _hangarDebug() {
 export function openHangar({ tab = 'plane' } = {}) {
     if (current) return Promise.resolve();
     requestPersist(); // a user gesture: Firefox may ask the player
-    draft = null; dirty = false;
+    draft = null; dirty = false; band = null;
     return new Promise(done => {
         const returnFocus = document.activeElement;
         const covered = [...document.querySelectorAll('#start-menu, #paused')].filter(el => !el.inert);

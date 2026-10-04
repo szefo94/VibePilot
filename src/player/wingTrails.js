@@ -20,6 +20,10 @@ function createWingTrail() {
     scene.add(pts);
     return { pts, positions, colors, count: 0 };
 }
+const CONTRAIL = [0.72, 0.90, 1.0]; // the default white-blue ramp
+let trailRgb = CONTRAIL;
+/** The trail's colour (a career cosmetic, player/paint.js): [r, g, b] 0..1 replaces the ramp's base, same falloff; null = the default. */
+export function setTrailColor(rgb) { trailRgb = Array.isArray(rgb) && rgb.length === 3 ? rgb.map(Number) : CONTRAIL; }
 export function updateWingTrail(trail, tipLocal) {
     _trailTip.copy(tipLocal);
     plane.localToWorld(_trailTip);
@@ -29,7 +33,7 @@ export function updateWingTrail(trail, tipLocal) {
     trail.count = Math.min(trail.count + 1, TRAIL_LENGTH);
     for (let i = 0; i < trail.count; i++) {
         const t = Math.pow(1 - i / TRAIL_LENGTH, 1.8);
-        col[i*3] = 0.72 * t + 0.067; col[i*3+1] = 0.90 * t + 0.067; col[i*3+2] = 1.0 * t + 0.067;
+        col[i*3] = trailRgb[0] * t + 0.067; col[i*3+1] = trailRgb[1] * t + 0.067; col[i*3+2] = trailRgb[2] * t + 0.067;
     }
     trail.pts.geometry.attributes.position.needsUpdate = true;
     trail.pts.geometry.attributes.color.needsUpdate = true;
