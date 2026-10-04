@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 3
 current_phase_name: Pilot Career and Match Loop
 status: executing
-stopped_at: Completed 03-03-PLAN.md
-last_updated: "2026-10-04T09:43:41.471Z"
+stopped_at: Completed 03-04-PLAN.md
+last_updated: "2026-10-04T10:15:34.878Z"
 last_activity: 2026-10-04
 last_activity_desc: Phase 3 execution started
-state_head: 086f0c855f1e45ed9f430c51796791e17be4402c
+state_head: 3410a9410781671c340e0387025e70fbdf5264c1
 progress:
   total_phases: 6
   completed_phases: 1
   total_plans: 28
-  completed_plans: 17
+  completed_plans: 18
   percent: 17
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-10-02)
 ## Current Position
 
 Phase: 3 (Pilot Career and Match Loop) — EXECUTING
-Plan: 4 of 10
+Plan: 5 of 10
 Status: Ready to execute
 Last activity: 2026-10-04 — Phase 3 execution started
 
@@ -73,6 +73,7 @@ Progress: [██░░░░░░░░] 17%
 | Phase 03 P01 | 13 min | 2 tasks | 9 files |
 | Phase 03 P02 | 36 min | 3 tasks | 9 files |
 | Phase 03 P03 | 3h 18m (incl. rate-limit pause) | 2 tasks | 3 files |
+| Phase 03 P04 | 31 min | 3 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -136,6 +137,10 @@ Recent decisions affecting current work:
 - [Phase 03]: 03-02: PvP ends on time with the human pilot with the most kills; a tie or no kills is a draw (winner null); bots never win a PvP match
 - [Phase 03]: 03-03: the bot level cap freezes max HP (and its level-up heal) and skill only; levels keep counting and still refill ammo; SP spWorld sets no cap (aceTrace exact)
 - [Phase 03]: 03-03: while scoring is off the room sim gates creditKill (kills, banked rams, farmKill) and leaves XP markers out of pickups(), since the shared brain pays markers through rewardAce directly
+- [Phase 03]: 03-04: Hangar tabs are a TABS array of { id, label, render(panel) }; 03-06 adds Plane by adding an entry
+- [Phase 03]: 03-04: while the Hangar is open, activeMenu() returns it (gamepad navigates it) and Start closes it before flying
+- [Phase 03]: 03-04: career-change re-renders touch only the rank header and stats, never the export/import section
+- [Phase 03]: 03-04: insignia = chevrons+bars for ranks 1-10, bars 11-16, stars 17-20
 
 ### Pending Todos
 
@@ -164,6 +169,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-04T09:43:41.320Z
-Stopped at: Completed 03-03-PLAN.md
+Last session: 2026-10-04T10:15:34.711Z
+Stopped at: Completed 03-04-PLAN.md
 Resume file: None

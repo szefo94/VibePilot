@@ -117,7 +117,7 @@ Plans:
   4. Ranking up unlocks paints, decals and titles. In a multiplayer match, other players see the cosmetic each pilot picked.
   5. The ace that has shot the player down most often returns by name as a nemesis and is called out when it appears.
 
-**Plans**: 3/10 plans executed
+**Plans**: 4/10 plans executed
 
 Plans:
 **Wave 1**
@@ -126,7 +126,7 @@ Plans:
 - [x] 03-03-PLAN.md — Bots in the match: level cap 3 in the shared ace brain (SP exact), no bot XP outside a live match
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 03-04-PLAN.md — Pilot screen: Hangar button, rank insignia, lifetime stats, export/import UI
+- [x] 03-04-PLAN.md — Pilot screen: Hangar button, rank insignia, lifetime stats, export/import UI
 - [ ] 03-05-PLAN.md — Match XP into the career (×1.5, saved as earned) + itemised results with win/draw bonuses + player level cap 3, reset per match
 
 **Wave 3** *(blocked on Wave 2 completion)*
@@ -204,7 +204,7 @@ Phases run in numeric order: 1 → 2 → 3 → 4 → 5 → 6. Phases 5 and 6 tou
 |-------|----------------|--------|-----------|
 | 1. Server-Run Bots in TDM | 10/10 | Complete    | 2026-10-03 |
 | 2. Live on the Pi | 4/8 | In Progress|  |
-| 3. Pilot Career and Match Loop | 3/10 | In Progress|  |
+| 3. Pilot Career and Match Loop | 4/10 | In Progress|  |
 | 4. Capture the Flag, Co-op Waves and Rotation | 0/TBD | Not started | - |
 | 5. Single-Player Campaign | 0/TBD | Not started | - |
 | 6. Controls and First-Run Polish | 0/TBD | Not started | - |
