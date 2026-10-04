@@ -117,7 +117,7 @@ Plans:
   4. Ranking up unlocks paints, decals and titles. In a multiplayer match, other players see the cosmetic each pilot picked.
   5. The ace that has shot the player down most often returns by name as a nemesis and is called out when it appears.
 
-**Plans**: 8/10 plans executed
+**Plans**: 9/10 plans executed
 
 Plans:
 **Wave 1**
@@ -135,7 +135,7 @@ Plans:
 
 **Wave 4** *(blocked on Wave 3 completion)*
 - [x] 03-08-PLAN.md — Single-player nemesis: tally from ace hits, returns by name, radio callout, red skull, bonus XP
-- [ ] 03-09-PLAN.md — Create-room rules (score/time limit, pilots per team, max humans) within ROOM_CAPS; the nemesis returns as the enemy ace (server)
+- [x] 03-09-PLAN.md — Create-room rules (score/time limit, pilots per team, max humans) within ROOM_CAPS; the nemesis returns as the enemy ace (server)
 
 **Wave 5** *(blocked on Wave 4 completion)*
 - [ ] 03-10-PLAN.md — Pilot identity in MP: rank insignia, title, paint/decal/trail + team band seen by others; MP nemesis callout, skull, bonus
@@ -204,7 +204,7 @@ Phases run in numeric order: 1 → 2 → 3 → 4 → 5 → 6. Phases 5 and 6 tou
 |-------|----------------|--------|-----------|
 | 1. Server-Run Bots in TDM | 10/10 | Complete    | 2026-10-03 |
 | 2. Live on the Pi | 4/8 | In Progress|  |
-| 3. Pilot Career and Match Loop | 8/10 | In Progress|  |
+| 3. Pilot Career and Match Loop | 9/10 | In Progress|  |
 | 4. Capture the Flag, Co-op Waves and Rotation | 0/TBD | Not started | - |
 | 5. Single-Player Campaign | 0/TBD | Not started | - |
 | 6. Controls and First-Run Polish | 0/TBD | Not started | - |

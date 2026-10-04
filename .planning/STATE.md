@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 3
 current_phase_name: Pilot Career and Match Loop
 status: executing
-stopped_at: Completed 03-08-PLAN.md
-last_updated: "2026-10-04T16:56:23.261Z"
+stopped_at: Completed 03-09-PLAN.md
+last_updated: "2026-10-04T17:32:35.484Z"
 last_activity: 2026-10-04
 last_activity_desc: Phase 3 execution started
-state_head: 0c91728e9ecf0fb55c54f131607f62f6c3622f14
+state_head: 9208aae725f09d34ce24df48972cb4fd3e5032f9
 progress:
   total_phases: 6
   completed_phases: 1
   total_plans: 28
-  completed_plans: 22
+  completed_plans: 23
   percent: 17
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-10-02)
 ## Current Position
 
 Phase: 3 (Pilot Career and Match Loop) — EXECUTING
-Plan: 9 of 10
+Plan: 10 of 10
 Status: Ready to execute
 Last activity: 2026-10-04 — Phase 3 execution started
 
@@ -78,6 +78,7 @@ Progress: [██░░░░░░░░] 17%
 | Phase 03 P06 | 30 min | 3 tasks | 6 files |
 | Phase 03 P07 | 18 min | 2 tasks | 9 files |
 | Phase 03 P08 | 12 min | 2 tasks | 8 files |
+| Phase 03 P09 | 34 min | 3 tasks | 13 files |
 
 ## Accumulated Context
 
@@ -155,6 +156,10 @@ Recent decisions affecting current work:
 - [Phase 03]: 03-07: Triple Kill slides (every quick kill after the 2nd, cap 3); spree/rampage at the 5th/10th kill of a life; Missile Ace counts weapon 'missile' only
 - [Phase 03]: 03-08: the last ace hit is consumed on game over (lastAceAttacker(600, true)) so a respawn-here run never tallies a stale hit; only the run's first SP ace takes the nemesis name
 - [Phase 03]: 03-08: the nemesis revenge bonus pays through addXP(NEMESIS_BONUS_XP, 'nemesis') so the run and the career (1:1 in sp) both get it
+- [Phase 03]: 03-09: only values a room creator sends are clamped (sl 1..200, tl 0/1..30 min, ts 1..caps.teamSize, mh 1..min(caps.humans, 2*ts)); missing ones take the server's defaults unchanged
+- [Phase 03]: 03-09: ROOM_CAPS { teamSize: 5, humans: 10 } in src/net/protocol.js is the one cap constant (startMpServer roomCaps overrides, /rooms publishes caps); Phase 2's 02-08 replaces it
+- [Phase 03]: 03-09: in TDM 'both teams full' is checked before 'room full'; every room has room.teamSize from its rules (bench bts overrides after it)
+- [Phase 03]: 03-09: the MP nemesis (HELLO.nem, pool or SP ace callsign only, never a human's callsign) names the enemy ace slot at creation or the next warmup (director.restart renames before restarting)
 
 ### Pending Todos
 
@@ -183,6 +188,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-04T16:56:23.154Z
-Stopped at: Completed 03-08-PLAN.md
+Last session: 2026-10-04T17:32:26.641Z
+Stopped at: Completed 03-09-PLAN.md
 Resume file: None
