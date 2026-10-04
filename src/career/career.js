@@ -7,7 +7,7 @@
  *   countKill · countDeath · countMedal · recordMatch · noteRun · tallyDowned   stats inputs
  *   nemesis() · careerPilot() · setCosmetics(c)   the most-downed-by callsign, the public look, the Hangar choice
  *   setCareerMode('sp' | 'mp-match' | 'mp-free')  sp: XP 1:1 · mp-free: XP × MP_BONUS · mp-match: the server pays
- *   flush() · scheduleFlush() · requestPersist() · onCareerChange(fn)
+ *   flush() · scheduleFlush() · requestPersist() · onCareerChange(fn) · careerReadOnly()
  *   exportCareerCode() · readImportCode(text) · applyImport(record)   the career as a code, and back
  * Flush points: every 60 s of flying, game over, pagehide and visibilitychange → hidden, rank-ups and cosmetics
  * (coalesced to one flush within 1 s).
@@ -17,7 +17,7 @@ import { onHook } from '../game/hooks.js';
 import { onXp } from '../game/progression.js';
 import { showNotification } from '../ui/notifications.js';
 import { MEDALS, MP_BONUS, RANKS, cleanCosmetics, cleanPilot, rankForXp, rankInfo } from './catalog.js';
-import { CAREER_KEY, KILL_KINDS, WEAPON_KEYS, applyDelta, cleanCallsign, decodeCode, exportCode, flushDelta, loadRecord, replaceRecord, writePrimary } from './save.js';
+import { CAREER_KEY, KILL_KINDS, NEWER_NOTICE, WEAPON_KEYS, applyDelta, cleanCallsign, decodeCode, exportCode, flushDelta, loadRecord, replaceRecord, writePrimary } from './save.js';
 
 const MODES = new Set(['sp', 'mp-match', 'mp-free']);
 const FLUSH_EVERY_S = 60, SCHEDULE_MS = 1000, MAX_FRAME_S = 0.25; // a frame after a tab switch counts at most 0.25 s
@@ -31,6 +31,9 @@ const newDelta = () => ({
 const loaded = loadRecord();
 let lastLoaded = loaded.record, pending = newDelta(), mode = 'sp';
 let flushTimer = 0, flightSinceFlush = 0, sortieCounted = false, acesNoted = 0, persistAsked = false;
+// A newer VibePilot saved this career (source 'newer'): this page shows a best-effort view and writes nothing —
+// progress stays in memory only — so the newer save is never overwritten (save.js also refuses every write).
+let readOnly = loaded.source === 'newer';
 const listeners = [];
 
 /** How the career loaded this page (for probes and diagnostics). */
@@ -39,6 +42,14 @@ export const _careerLoad = { source: loaded.source, notice: loaded.notice };
 // player sees the notice once rather than on every load.
 if (loaded.source === 'backup' || loaded.source === 'fresh') lastLoaded = writePrimary(undefined, lastLoaded);
 if (loaded.notice) showNotification(loaded.notice, true, { local: true });
+
+/** True while the stored career is from a newer save format: nothing is saved on this page. */
+export function careerReadOnly() { return readOnly; }
+function enterReadOnly() {
+    if (readOnly) return;
+    readOnly = true;
+    showNotification(NEWER_NOTICE, true, { local: true });
+}
 
 /** The career as it stands: the last loaded record plus everything earned since. */
 export function careerView() { return applyDelta(lastLoaded, pending); }
@@ -120,9 +131,19 @@ export function setCosmetics(c) {
     scheduleFlush();
 }
 
-/** Commit pending deltas onto the latest stored record (whole XP and seconds; fractions stay pending). */
+/**
+ * Commit pending deltas onto the latest stored record (whole XP and seconds; fractions stay pending). While the
+ * stored career is from a newer format nothing is written: the pending progress stays in this page's view only.
+ */
 export function flush() {
     if (flushTimer) { clearTimeout(flushTimer); flushTimer = 0; }
+    const now = loadRecord();
+    if (now.source === 'newer') {
+        enterReadOnly();
+        lastLoaded = now.record;
+        emit();
+        return careerView();
+    }
     const delta = pending;
     pending = newDelta();
     const xp = Math.floor(delta.xp), flown = Math.floor(delta.stats.flownS);
@@ -148,10 +169,15 @@ export function readImportCode(text) {
     const res = decodeCode(text);
     return res.ok ? { ...res, from: careerRank(), to: rankInfo(res.record.xp) } : res;
 }
-/** Replace the career with an imported record (the previous primary becomes the backup); pending deltas are dropped. */
+/**
+ * Replace the career with an imported record (the previous primary becomes the backup); pending deltas are dropped.
+ * Returns the new view, or null (nothing changed) while the stored career is from a newer format.
+ */
 export function applyImport(record) {
     if (flushTimer) { clearTimeout(flushTimer); flushTimer = 0; }
-    lastLoaded = replaceRecord(undefined, record);
+    const stored = replaceRecord(undefined, record);
+    if (!stored) { enterReadOnly(); return null; }
+    lastLoaded = stored;
     pending = newDelta();
     emit();
     return careerView();
@@ -200,9 +226,12 @@ onHook('gameOver', ({ victory = false, aces = 0 } = {}) => {
 
 addEventListener('pagehide', () => flush());
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
-// Another tab wrote the career: start from its record (this tab's pending deltas land on it at the next flush)
+// Another tab wrote the career: start from its record (this tab's pending deltas land on it at the next flush).
+// When that tab runs a newer VibePilot, this page turns read-only and never writes over its save.
 addEventListener('storage', e => {
     if (e.key !== CAREER_KEY && e.key !== null) return;
-    lastLoaded = loadRecord().record;
+    const now = loadRecord();
+    lastLoaded = now.record;
+    if (now.source === 'newer') enterReadOnly();
     emit();
 });

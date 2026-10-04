@@ -738,14 +738,31 @@ const probes = {
             C.flush();
             return { base, stored: JSON.parse(localStorage.getItem('vibepilot_career')).xp, view: C.careerView().xp };
         });
+        // CR-01: a save from a newer format loads read-only — progress shows on the page, but nothing is written
+        const v2 = await page.evaluate(() => {
+            const text = JSON.stringify({ ...JSON.parse(localStorage.getItem('vibepilot_career')), v: 2, xp: 9000 });
+            localStorage.setItem('vibepilot_career', text);
+            return text;
+        });
+        await reload();
+        const newer = await page.evaluate(async text => {
+            const C = await import('./src/career/career.js');
+            C.addCareerXp(100);
+            C.flush();
+            return {
+                source: C._careerLoad.source, readOnly: C.careerReadOnly(), view: C.careerView().xp,
+                kept: localStorage.getItem('vibepilot_career') === text, notifs: window.__notifs,
+            };
+        }, v2);
         await clearCareer();
         await page.evaluate(hs => { if (hs === null) localStorage.removeItem('vibepilot_hs'); else localStorage.setItem('vibepilot_hs', hs); }, oldBest);
         const pass = earned.before === 0 && earned.after === 7000
             && reloaded.xp === 7000 && reloaded.rank === 2 && reloaded.name === 'Aircraftman' && reloaded.seen === 2 && reloaded.source === 'primary'
             && migrated === 4321
             && restored.xp === 3000 && restored.source === 'backup' && restored.repaired === 3000 && restored.notifs.some(t => t.includes('restored'))
-            && merged.stored === merged.base + 300 && merged.view === merged.stored;
-        return { earned, reloaded, migrated, restored, merged, pass };
+            && merged.stored === merged.base + 300 && merged.view === merged.stored
+            && newer.source === 'newer' && newer.readOnly && newer.view === 9100 && newer.kept && newer.notifs.some(t => t.includes('newer VibePilot'));
+        return { earned, reloaded, migrated, restored, merged, newer, pass };
     },
     // PROF-02: the career as a code and back; a tampered code changes nothing; an import keeps the old pilot as the backup
     async careerExport(page) {

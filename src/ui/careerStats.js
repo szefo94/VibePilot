@@ -129,8 +129,9 @@ function buildTransfer() {
     $('.pilot-cancel').addEventListener('click', () => { dropPending(); msg.textContent = 'Import cancelled — your pilot is unchanged.'; importCode.focus(); });
     $('.pilot-replace').addEventListener('click', () => {
         if (!incoming) return;
-        applyImport(incoming); // the old pilot stays as the backup (career/save.js replaceRecord)
+        const applied = applyImport(incoming); // the old pilot stays as the backup (career/save.js replaceRecord)
         dropPending();
+        if (!applied) { msg.textContent = 'Cannot import: this pilot was saved by a newer VibePilot — reload to update. Your pilot is unchanged.'; return; }
         importCode.value = ''; exportCode.value = ''; exportCode.hidden = true; copy.hidden = true; copyStatus.textContent = '';
         msg.textContent = `Pilot imported: ${careerRank().name}.`;
         $('.pilot-import').focus();

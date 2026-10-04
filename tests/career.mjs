@@ -224,6 +224,40 @@ guard('corruptKept', () => {
         && JSON.parse(store2.get(S.BACKUP_KEY)).xp === 800 && JSON.parse(store2.get(S.CAREER_KEY)).xp === 801,
     { source: loaded.source });
 });
+// CR-01: a save from a newer format is never treated as damaged, and this client never writes over it
+guard('newerSaveKept', () => {
+    const v2 = JSON.stringify({ ...S.emptyRecord(), v: 2, xp: 9000, future: { a: 1 } });
+    const v1 = good(500);
+    // A: newer primary, older backup → read-only view of the newer save; every write path refuses
+    const a = fakeStore({ [S.CAREER_KEY]: v2, [S.BACKUP_KEY]: v1 });
+    const la = S.loadRecord(a);
+    const flushed = S.flushDelta(a, { xp: 50, stats: { kills: { bot: 3 } } });
+    const repaired = S.writePrimary(a, S.emptyRecord());
+    const replaced = S.replaceRecord(a, { ...S.emptyRecord(), xp: 77 });
+    const aKept = a.writes === 0 && a.get(S.CAREER_KEY) === v2 && a.get(S.BACKUP_KEY) === v1 && a.get(S.CORRUPT_KEY) === null;
+    // B: both newer → still 'newer', nothing moved to CORRUPT_KEY, no fresh pilot written
+    const b = fakeStore({ [S.CAREER_KEY]: v2, [S.BACKUP_KEY]: v2 });
+    const lb = S.loadRecord(b);
+    S.flushDelta(b, { xp: 1 });
+    // C: damaged primary, newer backup → read-only, the primary isn't "repaired" over the newer backup
+    const c = fakeStore({ [S.CAREER_KEY]: '{oops', [S.BACKUP_KEY]: v2 });
+    const lc = S.loadRecord(c);
+    S.flushDelta(c, { xp: 1 });
+    // D: good v1 primary, newer backup → the primary flushes, but the newer backup is not rotated away
+    const d = fakeStore({ [S.CAREER_KEY]: v1, [S.BACKUP_KEY]: v2 });
+    const ld = S.flushDelta(d, { xp: 5 });
+    // E: a damaged primary restored from the backup is also kept under CORRUPT_KEY
+    const e = fakeStore({ [S.CAREER_KEY]: '{"v":1,"xp":', [S.BACKUP_KEY]: v1 });
+    const le = S.loadRecord(e);
+    const ok = la.source === 'newer' && la.record.xp === 9000 && /newer VibePilot/.test(la.notice)
+        && flushed.xp === 9000 && repaired.xp === 9000 && replaced === null && aKept
+        && lb.source === 'newer' && b.writes === 0 && b.get(S.CORRUPT_KEY) === null
+        && lc.source === 'newer' && c.writes === 0 && c.get(S.CAREER_KEY) === '{oops'
+        && ld.xp === 505 && d.get(S.BACKUP_KEY) === v2 && JSON.parse(d.get(S.CAREER_KEY)).xp === 505
+        && le.source === 'backup' && e.get(S.CORRUPT_KEY) === '{"v":1,"xp":'
+        && S.isNewerFormat({ v: 2 }) && !S.isNewerFormat({ v: 1 }) && !S.isNewerFormat({ v: '2' }) && !S.isNewerFormat(null);
+    check('newerSaveKept', ok, { a: [la.source, a.writes, flushed.xp, replaced], b: [lb.source, b.writes], c: [lc.source, c.writes], d: ld.xp, e: le.source });
+});
 guard('emptyFlushNoWrite', () => {
     const store = fakeStore({ [S.CAREER_KEY]: good(1200) });
     const before = store.get(S.CAREER_KEY), writes = store.writes;

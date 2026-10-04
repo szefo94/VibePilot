@@ -2,10 +2,13 @@
  * The pilot career record: one versioned JSON object in browser storage, with a backup copy and a migration chain.
  *   CAREER_KEY 'vibepilot_career'          the record (format 1)
  *   BACKUP_KEY 'vibepilot_career_bak'      the previous good record, written before every primary write
- *   CORRUPT_KEY 'vibepilot_career_corrupt' a damaged primary kept for recovery when the backup is damaged too
+ *   CORRUPT_KEY 'vibepilot_career_corrupt' a damaged primary kept for recovery before it is repaired
  *   emptyRecord · migrate · sanitize · applyDelta   pure record logic (sanitize builds a fresh object, known keys only)
+ *   isNewerFormat(raw)                              a record written by a newer VibePilot (v > FORMAT)
  *   loadRecord(store) · flushDelta(store, delta)    storage I/O; `store` = { get, set } (Node tests pass a fake)
  *   writePrimary · replaceRecord                    repair a damaged primary · apply an import (old primary → backup)
+ * A save from a newer format is never treated as damaged: this client loads a best-effort view of it, read-only
+ * (source 'newer'), and writes no career key while it is there — the newer client's save stays intact.
  *   exportCode(record) · decodeCode(text)           'VP1.<base64url UTF-8 JSON>.<fnv1a>' — only the record goes in
  * Rank is never stored: it is derived from xp (catalog.js rankForXp). Nothing here throws; storage failures warn.
  */
@@ -105,8 +108,15 @@ export function sanitize(raw) {
     };
 }
 
+/** A parsed record from a newer save format than this client knows (its `v` is a number above FORMAT). */
+export function isNewerFormat(raw) {
+    const v = own(raw, 'v');
+    return typeof v === 'number' && v > FORMAT;
+}
+
 /**
- * Bring a parsed record to the current format; null when it can't be (not an object, or a newer/unknown version).
+ * Bring a parsed record to the current format; null when it can't be (not an object, or a newer/unknown version —
+ * check isNewerFormat first: a newer record is not damaged and must not be overwritten).
  * Format 0 (no `v`): only the legacy best score existed — seeded from `legacy.bestScore`.
  */
 export function migrate(raw, legacy = { bestScore: 0 }) {
@@ -162,37 +172,60 @@ function write(store, key, value) {
     } catch (e) { console.warn('career:', e); }
 }
 
+export const NEWER_NOTICE = 'This pilot was saved by a newer VibePilot — reload to update. Progress here is not saved until then';
+
+/** A stored string → { newer, record } (a newer format gets a best-effort read-only view), or null when damaged. */
+function parseStored(text, legacy) {
+    if (typeof text !== 'string') return null;
+    try {
+        const raw = JSON.parse(text);
+        if (isNewerFormat(raw)) return { newer: true, record: sanitize(raw) };
+        const rec = migrate(raw, legacy);
+        return rec ? { newer: false, record: sanitize(rec) } : null;
+    } catch { return null; }
+}
+
+const storedIsNewer = text => parseStored(text, { bestScore: 0 })?.newer === true;
+
 /**
- * The stored record → { record, source, notice }. source: 'primary' (it loaded), 'backup' (the primary was
- * damaged or missing and the backup loaded), 'fresh' (both damaged: the bad primary string is kept under
- * CORRUPT_KEY first), 'migrated' (no career yet: format 0 from the legacy best score). notice: a line for the
- * player, or null.
+ * The stored record → { record, source, notice }. source: 'primary' (it loaded), 'newer' (the primary — or, when
+ * the primary is damaged or missing, the backup — was written by a newer VibePilot: the record is a best-effort
+ * view and nothing may be written while this holds), 'backup' (the primary was damaged or missing and the backup
+ * loaded; a damaged primary string is kept under CORRUPT_KEY first), 'fresh' (both damaged: the bad primary string
+ * is kept under CORRUPT_KEY first), 'migrated' (no career yet: format 0 from the legacy best score). notice: a line
+ * for the player, or null.
  */
 export function loadRecord(store = DEFAULT_STORE) {
     const legacy = { bestScore: legacyBest(store) };
-    const parse = text => {
-        if (typeof text !== 'string') return null;
-        try {
-            const rec = migrate(JSON.parse(text), legacy);
-            return rec ? sanitize(rec) : null;
-        } catch { return null; }
-    };
     const primary = store.get(CAREER_KEY);
     const hasPrimary = typeof primary === 'string';
-    const fromPrimary = parse(primary);
-    if (fromPrimary) return { record: fromPrimary, source: 'primary', notice: null };
-    const fromBackup = parse(store.get(BACKUP_KEY));
+    const keepCorrupt = () => { if (hasPrimary && store.get(CORRUPT_KEY) !== primary) write(store, CORRUPT_KEY, primary); };
+    const fromPrimary = parseStored(primary, legacy);
+    if (fromPrimary) return { record: fromPrimary.record, source: fromPrimary.newer ? 'newer' : 'primary', notice: fromPrimary.newer ? NEWER_NOTICE : null };
+    const fromBackup = parseStored(store.get(BACKUP_KEY), legacy);
+    if (fromBackup?.newer) return { record: fromBackup.record, source: 'newer', notice: NEWER_NOTICE };
     if (fromBackup) {
-        return { record: fromBackup, source: 'backup', notice: hasPrimary ? 'Pilot save was damaged — restored from backup' : 'Pilot save was missing — restored from backup' };
+        keepCorrupt();
+        return { record: fromBackup.record, source: 'backup', notice: hasPrimary ? 'Pilot save was damaged — restored from backup' : 'Pilot save was missing — restored from backup' };
     }
     const fresh = sanitize(migrate({}, legacy));
     if (!hasPrimary) return { record: fresh, source: 'migrated', notice: null };
-    if (store.get(CORRUPT_KEY) !== primary) write(store, CORRUPT_KEY, primary);
+    keepCorrupt();
     return { record: fresh, source: 'fresh', notice: 'Pilot save was damaged — starting a new pilot; the damaged copy was kept' };
 }
 
-/** Write a record as the primary (no backup step): repairing a damaged primary after loadRecord, or an import. */
+/** The previous good primary becomes the backup — unless the backup holds a newer-format save (never overwritten). */
+function rotateBackup(store) {
+    if (!storedIsNewer(store.get(BACKUP_KEY))) write(store, BACKUP_KEY, store.get(CAREER_KEY));
+}
+
+/**
+ * Write a record as the primary (no backup step): repairing a damaged primary after loadRecord, or an import.
+ * Refused (returns the stored newer view, writes nothing) when the stored career is from a newer format.
+ */
 export function writePrimary(store = DEFAULT_STORE, record) {
+    const now = loadRecord(store);
+    if (now.source === 'newer') return now.record;
     const rec = sanitize(record);
     write(store, CAREER_KEY, JSON.stringify(rec));
     return rec;
@@ -200,10 +233,13 @@ export function writePrimary(store = DEFAULT_STORE, record) {
 
 /**
  * Replace the career with another record (an import): the current primary, when it is a good record, becomes the
- * backup first, so the previous pilot can still be recovered. Returns the record now stored.
+ * backup first, so the previous pilot can still be recovered. Returns the record now stored, or null (nothing
+ * written) when the stored career is from a newer format.
  */
 export function replaceRecord(store = DEFAULT_STORE, record) {
-    if (loadRecord(store).source === 'primary') write(store, BACKUP_KEY, store.get(CAREER_KEY));
+    const now = loadRecord(store);
+    if (now.source === 'newer') return null;
+    if (now.source === 'primary') rotateBackup(store);
     const rec = sanitize(record);
     rec.seen.rank = Math.max(rec.seen.rank, rankForXp(rec.xp)); // an imported rank is not announced as a rank-up
     return writePrimary(store, rec);
@@ -212,15 +248,17 @@ export function replaceRecord(store = DEFAULT_STORE, record) {
 /**
  * Commit a delta onto the LATEST stored record, synchronously (no await between the read and the write, so a
  * pagehide flush completes): read → apply → back up the previous good primary → write. Another tab's progress
- * stored meanwhile is kept, since only this delta is added. A delta that changes nothing writes nothing.
+ * stored meanwhile is kept, since only this delta is added. A delta that changes nothing writes nothing, and
+ * nothing is written over a newer-format save (source 'newer': the stored view comes back, the delta is not applied).
  * Returns the record now stored.
  */
 export function flushDelta(store = DEFAULT_STORE, delta) {
     const loaded = loadRecord(store);
+    if (loaded.source === 'newer') return loaded.record;
     const next = applyDelta(loaded.record, delta);
     if (JSON.stringify(next) === JSON.stringify(loaded.record)) return loaded.record;
     next.updatedAt = Date.now();
-    if (loaded.source === 'primary') write(store, BACKUP_KEY, store.get(CAREER_KEY));
+    if (loaded.source === 'primary') rotateBackup(store);
     write(store, CAREER_KEY, JSON.stringify(next));
     return next;
 }
@@ -273,7 +311,8 @@ export function decodeCode(text) {
     try { raw = JSON.parse(json, reviver); } catch { return fail('damaged code'); }
     if (unsafe) return fail('unsafe code');
     if (!isObj(raw)) return fail('damaged code');
+    if (isNewerFormat(raw)) return fail('made by a newer version of VibePilot');
     const rec = migrate(raw, { bestScore: 0 });
-    if (!rec) return fail('made by a newer version of VibePilot');
+    if (!rec) return fail('damaged code');
     return { ok: true, record: sanitize(rec) };
 }
