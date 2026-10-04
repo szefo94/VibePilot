@@ -702,13 +702,40 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         if (!room.players.size) { m.lastAt = null; return; }
         m.ms += m.lastAt === null ? 0 : Math.max(0, Math.min(1000, now - m.lastAt)); // one long stall can't skip a phase
         m.lastAt = now;
+        const { timeLimitMs } = limits(room);
         if (m.phase === 'warmup' && m.ms >= match.warmupMs) enterPhase(room, 'live');
+        else if (m.phase === 'live' && timeLimitMs > 0 && m.ms >= timeLimitMs) timeUp(room); // exactly at the limit
+        else if (m.phase === 'sudden' && m.ms >= match.suddenDeathMs) endMatch(room, 'draw', null); // still tied: a draw (D-10)
         else if (m.phase === 'end' && m.ms >= match.resultsMs) enterPhase(room, 'warmup');
     }
-    /** After a scored death: has the match been decided? Team score at the limit (exactly the limit ends it). */
-    function checkLimits(room) {
-        const kind = lifecycle(room), phase = room.match?.phase;
-        if (kind === 'teams' && phase === 'live' && Math.max(...room.score) >= limits(room).scoreLimit) endMatch(room, 'score', room.score[1] > room.score[0] ? 1 : 0);
+    /** The leading team (0 | 1), or null on a tie. */
+    const leader = room => (room.score[0] > room.score[1] ? 0 : room.score[1] > room.score[0] ? 1 : null);
+    /** PvP's winner: the human pilot still in the room with the most kills ('p<id>'), or null on a tie or with no kills. */
+    function topPilot(room) {
+        let best = null, bestK = 0, tie = false;
+        for (const c of room.players.values()) {
+            const k = room.stats[`p${c.id}`]?.k ?? 0;
+            if (k > bestK) { best = `p${c.id}`; bestK = k; tie = false; } else if (k > 0 && k === bestK) tie = true;
+        }
+        return tie ? null : best;
+    }
+    /** The live match's time is up: teams — the leader wins, a tie goes to sudden death (or a draw without one); PvP — the top pilot. */
+    function timeUp(room) {
+        if (lifecycle(room) === 'ffa') { const top = topPilot(room); endMatch(room, top === null ? 'draw' : 'time', top); return; }
+        const lead = leader(room);
+        if (lead !== null) endMatch(room, 'time', lead);
+        else if (match.suddenDeathMs > 0) enterPhase(room, 'sudden');
+        else endMatch(room, 'draw', null);
+    }
+    /**
+     * After a scored death: has the match been decided? Teams, live: a team's score at the limit (exactly the limit ends it);
+     * sudden death: any score that breaks the tie. PvP, live: the killer's kills at the limit.
+     */
+    function checkLimits(room, killerKey) {
+        const kind = lifecycle(room), phase = room.match?.phase, { scoreLimit } = limits(room);
+        if (kind === 'teams' && phase === 'live' && Math.max(...room.score) >= scoreLimit) endMatch(room, 'score', room.score[1] > room.score[0] ? 1 : 0);
+        else if (kind === 'teams' && phase === 'sudden' && leader(room) !== null) endMatch(room, 'sudden', leader(room));
+        else if (kind === 'ffa' && phase === 'live' && typeof killerKey === 'string' && killerKey.startsWith('p') && (room.stats[killerKey]?.k ?? 0) >= scoreLimit) endMatch(room, 'score', killerKey);
     }
 
     /**
