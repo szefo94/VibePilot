@@ -16,11 +16,15 @@
  *
  * Every HTTP call to the server (/rooms, POST /world) goes to httpOrigin(), derived from net.url.
  *
+ * HELLO also carries the career's nemesis callsign (nem; src/career/career.js nemesis()): the server names the enemy
+ * team's ace after it when it is a known bot / ace callsign (PROF-05).
+ *
  * Joining a room whose map seed differs from ours reloads the page onto the room's seed, so everyone flies the
  * same world. Peers are updated from the server's room snapshots (SNAP); src/mp/ renders them.
  */
 import { cleanName, cleanRoom, decode, DEFAULT_MODE, DEFAULT_ROOM, encode, LIMITS, MODES, MSG, PROTOCOL_VERSION } from './protocol.js';
 import { resolveServer } from './servers.js';
+import { nemesis } from '../career/career.js';
 
 const params = new URLSearchParams(location.search);
 const mpParam = params.get('mp');
@@ -74,7 +78,7 @@ function setStatus(status, error = '') { net.status = status; net.error = error;
 function connect() {
     setStatus('connecting', retry ? `reconnecting (${retry})…` : '');
     try { ws = new WebSocket(url); } catch { fail(`bad server URL: ${url}`); return; }
-    ws.onopen = () => ws.send(encode(MSG.HELLO, { v: PROTOCOL_VERSION, mode: net.mode, room: net.room, name: net.name, seed: window.__vpSeed, rules: rulesParam }));
+    ws.onopen = () => ws.send(encode(MSG.HELLO, { v: PROTOCOL_VERSION, mode: net.mode, room: net.room, name: net.name, seed: window.__vpSeed, rules: rulesParam, nem: nemesis()?.callsign }));
     ws.onmessage = e => { const m = decode(e.data); if (m) receive(m); };
     ws.onclose = () => {
         const was = net.status;

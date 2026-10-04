@@ -56,6 +56,7 @@ import { WebSocketServer } from 'ws';
 import { createRoomWorld } from './world.mjs';
 import { BOT_HIT_BUDGET_PER_S, BOT_HIT_REACH, BOT_XP, RAM_RANGE, createRoomSim } from './sim/roomSim.mjs';
 import { createBotDirector } from './sim/botDirector.mjs';
+import { cleanNemesis } from '../src/net/callsigns.js';
 import { mulberry32 } from '../src/sim/rng.js';
 import { DRAW_BONUS, MEDALS, WIN_BONUS } from '../src/career/catalog.js';
 import { createMedalTracker } from '../src/career/medals.js';
@@ -289,6 +290,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         const taken = new Set([...room.players.values()].map(p => p.slot));
         c.slot = 0; while (taken.has(c.slot)) c.slot++;
         c.room = room; c.name = cleanName(m.name);
+        c.nem = cleanNemesis(m.nem); // the pilot's nemesis: a pool or SP ace callsign, or null (PROF-05; never free text)
         c.team = null;
         if (MODES[room.mode].teams) { // the smaller team (Red on a tie), never one already at the room's teamSize
             c.team = onTeam(1) < onTeam(0) ? 1 : 0;
@@ -378,7 +380,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         sim.setHumans(humans.map(c => ({ id: c.id, team: c.team, name: c.name, alive: c.alive })));
         for (const c of humans) sim.updateHuman(c.id, { p: c.p, q: c.q, s: c.s, alive: c.alive, t: performance.now(), graceUntil: c.graceUntil });
         const before = new Map(sim.bots);
-        room.director.sync([0, 1].map(t => humans.filter(c => c.team === t).length), performance.now(), humans.map(c => c.name));
+        room.director.sync([0, 1].map(t => humans.filter(c => c.team === t).length), performance.now(), humans.map(c => c.name), wantedNames(room));
         let statsChanged = false;
         for (const [id, bot] of before) {
             if (sim.bots.has(id)) continue;
@@ -387,6 +389,16 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         }
         if (statsChanged) broadcast(room, MSG.SCORE, { score: room.score, stats: room.stats });
         sendRoster(room);
+    }
+    /**
+     * The names each team's ace (★★★) should carry (PROF-05, D-13): team 0's ace — the nemeses of team 1's humans, team 1's —
+     * those of team 0's, in join order; never a name a human in the room flies under. The director uses them only when
+     * the ace is created or at the next warmup.
+     */
+    function wantedNames(room) {
+        const humans = [...room.players.values()], flown = new Set(humans.map(c => c.name.toLowerCase()));
+        const of = team => [...new Set(humans.filter(c => c.team === team && c.nem && !flown.has(c.nem.toLowerCase())).map(c => c.nem))];
+        return [of(1), of(0)];
     }
     /** BOT_ROSTER to the room whenever a bot is added or removed or its level or max HP changes. */
     function sendRoster(room) {
@@ -714,7 +726,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         if (phase === 'live') room.matchNo++;
         if (phase === 'warmup') {
             resetScore(room);
-            room.director?.restart();
+            room.director?.restart(wantedNames(room), [...room.players.values()].map(c => c.name)); // a nemesis takes the enemy ace's slot now; stats were just reset
             for (const c of room.players.values()) { c.alive = true; send(c, MSG.SPAWN, placeAtSpawn(c)); } // everyone back at their team's start
         } else if (phase === 'live') resetScore(room);
         room.sim?.setScoring?.(scoring(room));

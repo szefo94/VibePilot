@@ -242,7 +242,7 @@ function setRoster(list) {
     }
     for (const [id, b] of bots) {
         const r = roster.get(id);
-        if (!r) removeBot(id);
+        if (!r || r.name !== b.name) removeBot(id); // gone, or renamed at a fresh match (a nemesis, D-13): redrawn with its new tag on the next SNAP
         else Object.assign(b, { lvl: r.lvl, mh: r.mh });
     }
 }

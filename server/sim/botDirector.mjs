@@ -1,6 +1,6 @@
 // The bot director: keeps each TDM team at TEAM_SIZE pilots — humans first, server bots (roomSim.mjs) fill the rest.
 //
-//   createBotDirector(sim, rng, { teamSize }) → { slots, sync(humansPerTeam, now, humanNames), tick(now), restart() }
+//   createBotDirector(sim, rng, { teamSize }) → { slots, sync(humansPerTeam, now, humanNames, wanted), tick(now), restart(wanted) }
 //
 // Slots (D-09, D-10): each team's bots fill BOT_SLOTS in order — slot 0 is the team's ace (RIVAL_SKILL.hard), then
 // two average (medium) and two weak (easy) pilots. With n humans on a team it keeps the first TEAM_SIZE − n slots,
@@ -12,6 +12,10 @@
 //
 // Names (D-03): drawn with the room rng from the shared callsign pool (src/net/callsigns.js), unique in the room and
 // never a human's name (case-insensitive, after cleanName). A bot keeps its name for as long as it holds its slot.
+// Nemesis naming (PROF-05, D-13): `wanted` = [team 0's, team 1's] names its ace (slot 0) should carry — the nemeses
+// of the other team's humans (server.mjs, validated by cleanNemesis). The ace takes the first one no other bot or human
+// has, only when it is created (sync, no rng draw for that bot) or at a fresh match (restart, before it starts over),
+// never mid-match: the room's stats are keyed by name. Empty lists (the default) draw exactly what they always did.
 //
 // Respawn (D-12, D-16): a downed bot comes back LIMITS.respawnMs after it went down — the players' delay — at a
 // clear point near its team's start, with the same id, name, tier, level and XP (roomSim respawnBot). A bot removed
@@ -79,11 +83,15 @@ export function createBotDirector(sim, rng, { teamSize = TEAM_SIZE } = {}) {
         return taken;
     }
 
+    /** The first of `names` not in `taken` (lowercased names), or null. */
+    const freeWanted = (names, taken) => (Array.isArray(names) ? names.find(n => typeof n === 'string' && n && !taken.has(n.toLowerCase())) : null) ?? null;
+
     /**
      * Fill or trim every team for `humansPerTeam` ([red, blue] human counts). Does nothing until the room's world
-     * is ready (bots need the terrain). `humanNames`: the room's human names (bots never take one).
+     * is ready (bots need the terrain). `humanNames`: the room's human names (bots never take one). `wanted`: per team,
+     * the names its ace may take when it is created (nemesis naming).
      */
-    function sync(humansPerTeam, now, humanNames = []) {
+    function sync(humansPerTeam, now, humanNames = [], wanted = [[], []]) {
         if (!sim.world.ready) return false;
         for (const team of [0, 1]) {
             const want = Math.max(0, Math.min(teamSize, teamSize - (humansPerTeam[team] | 0)));
@@ -91,7 +99,8 @@ export function createBotDirector(sim, rng, { teamSize = TEAM_SIZE } = {}) {
             while (mine.length > want) sim.removeBot(mine.pop()); // the weakest slot leaves first
             while (mine.length < want) {
                 const s = spawnPoint(team);
-                const name = pickCallsign(rng, takenNames(humanNames)) ?? `Bot ${sim.bots.size + 1}`;
+                const taken = takenNames(humanNames);
+                const name = (mine.length === 0 ? freeWanted(wanted?.[team], taken) : null) ?? pickCallsign(rng, taken) ?? `Bot ${sim.bots.size + 1}`;
                 mine.push(sim.addBot({ name, team, tierName: BOT_SLOTS[mine.length % BOT_SLOTS.length], p: s.p, q: s.q }).id);
             }
         }
@@ -115,9 +124,20 @@ export function createBotDirector(sim, rng, { teamSize = TEAM_SIZE } = {}) {
         return n;
     }
 
-    /** A fresh match: every bot starts over (level 1, full HP) at a clear point near its team's start. */
-    function restart() {
+    /**
+     * A fresh match: every bot starts over (level 1, full HP) at a clear point near its team's start. Before that, each
+     * team's ace takes the first free name of `wanted[team]` when it differs from its own (nemesis naming).
+     */
+    function restart(wanted = [[], []], humanNames = []) {
         if (!sim.world.ready) return 0;
+        for (const team of [0, 1]) {
+            const ace = sim.bots.get(slots[team][0]);
+            if (!ace || !wanted?.[team]?.length) continue;
+            const taken = takenNames(humanNames);
+            taken.delete(ace.name.toLowerCase()); // its own name is free to keep
+            const name = freeWanted(wanted[team], taken);
+            if (name && name !== ace.name) sim.renameBot(ace.id, name);
+        }
         let n = 0;
         for (const team of [0, 1]) for (const id of slots[team]) if (sim.restartBot(id, spawnPoint(team))) n++;
         return n;

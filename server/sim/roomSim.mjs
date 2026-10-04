@@ -14,7 +14,7 @@
 //               plane it collided with, a bot id or a human id — server.mjs credits that pilot when it is an enemy, BOT-10)
 //     onEvent   also gets { type: 'playerHit', victim, dmg, w, bot, name, team } when a bot's shot lands on a player (combat.mjs)
 //     onEvent   and { type: 'unitHit', n, dmg, w, bot, name } when a bot's gun, bomb or napalm hits an enemy unit (the server applies it)
-//   → { bots, humans, world, adapter, combat, frame, clock, addBot, removeBot, respawnBot, restartBot, downBot, creditKill, setHumans,
+//   → { bots, humans, world, adapter, combat, frame, clock, addBot, removeBot, respawnBot, restartBot, renameBot, downBot, creditKill, setHumans,
 //       updateHuman, step, advance, playerHit, playerMissile, farmKill, setScoring, snapshot, roster, takeShots, takeFx }
 //
 // Scoring (MATCH-06, D-09): setScoring(on) — server.mjs's match phases call it (warmup and results: off; live and sudden
@@ -362,6 +362,15 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
         return true;
     }
 
+    /** A new name for a bot (the director, at a fresh match only — stats are keyed by name): its record and its brain's callsign. */
+    function renameBot(id, name) {
+        const bot = bots.get(id);
+        if (!bot || typeof name !== 'string' || !name) return false;
+        bot.name = name;
+        bot.ace.callsign = name;
+        return true;
+    }
+
     /**
      * XP for a bot's kill (D-11): rewardAce levels it — HP, skill and a full load, as in single-player. A downed bot can't
      * be rewarded; with `bank` (a collision: both went down) the XP waits on its record (owedXp) for its respawn.
@@ -586,7 +595,7 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
         bots, humans, world, adapter, combat,
         get frame() { return frame; },
         get clock() { return clock; },
-        addBot, removeBot, respawnBot, restartBot, downBot, creditKill, farmKill, setScoring, setHumans, updateHuman, step, advance, playerHit, playerMissile, snapshot, roster,
+        addBot, removeBot, respawnBot, restartBot, renameBot, downBot, creditKill, farmKill, setScoring, setHumans, updateHuman, step, advance, playerHit, playerMissile, snapshot, roster,
         takeShots: () => combat.takeShots(),
         /** SNAP.fx: the oldest FX_PER_SNAP bombs and napalm dropped and not yet taken (the rest wait for the next call). */
         takeFx: () => fx.splice(0, FX_PER_SNAP),
