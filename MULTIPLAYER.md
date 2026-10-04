@@ -188,7 +188,7 @@ In `tdm` (`MODES.tdm.serverBots`) the server flies and fights the bots. In `pvp`
 
 ### Match lifecycle (team deathmatch, PvP)
 
-Matches run back to back with nobody pressing anything. The server owns the clock: `advanceMatch` in the 20 Hz tick adds the time since the last tick (at most 1 s) to the room's phase clock, and only while the room has humans. There are no timers per match. Defaults (`MATCH` in `src/net/protocol.js`; the server's `match` option overrides any of them, and a room's own rules will override the limits through `limits(room)`):
+Matches run back to back with nobody pressing anything. The server owns the clock: `advanceMatch` in the 20 Hz tick adds the time since the last tick (at most 1 s) to the room's phase clock, and only while the room has humans. There are no timers per match. Defaults (`MATCH` in `src/net/protocol.js`; the server's `match` option overrides any of them, and a room's own rules override the score and time limits through `limits(room)`, see Room rules below):
 
 | Phase | Default | What happens |
 |---|---|---|
@@ -200,6 +200,17 @@ Matches run back to back with nobody pressing anything. The server owns the cloc
 Every scoring path asks `scoring(room)` first (`scoreDeath`, the pvp/coop host's `BOT_DOWN`), and every phase change tells the room's sim whether kills count (`sim.setScoring`), so bots earn no XP in the warmup or the results. In TDM the in-match level boost is capped at level 3 (`MODES.tdm.levelCap`, for bots and players). Co-op and Shared skies have no match lifecycle: free flight, every death counts as it happens.
 
 Clients show the phase in a small banner at the top (`#match-hud`: the warmup countdown, "first to N · m:ss left", "SUDDEN DEATH — next kill wins") and the results screen (`#match-end`: the winner or DRAW, why it ended, the score, the best pilots by kills, then fewer deaths, then the name, and a countdown to the next match). A player who joins mid-match gets the current phase in `WELCOME.match`.
+
+### Room rules and the server's maximum (MATCH-07/08)
+
+Every room has its own rules, `room.rules = { scoreLimit, timeLimitMs, teamSize, maxHumans }`, and every limit check reads them: the lifecycle (`limits(room)`), the join checks and the bot fill.
+
+- **Who sets them:** only the pilot whose `HELLO` **creates a new, non-default room**. The room picker's **Create-room dialog** (`src/mp/rooms.js`) has the room name, the mode, a score limit (1–200, default 30), a time limit (No limit, 3, 5, 8, 10, 15, 20 or 30 min, default 8), pilots per team (TDM only: humans + bot fill) and max humans. TDM shows all four rule fields, PvP score, time and max humans, Co-op and Shared skies max humans only. The fields clamp to the server's caps (from `/rooms`) as they change and on submit, and a hint shows "Server maximum: 5 a side · 10 humans".
+- **On the wire:** the new room's link carries `sl`, `tl` (minutes, 0 = none), `ts` and `mh`; `src/net/net.js` sends them as `HELLO.rules`. The server reads them only when that `HELLO` creates the room. The default `lobby` rooms and every later joiner's `HELLO` never change a room's rules (a reload of the creator's link onto a room that still exists changes nothing either).
+- **Clamps** (`cleanRules` in `src/net/protocol.js`): every value is `Math.round`-ed, then clamped; a missing or non-numeric one takes the default. Score limit 1..200 (0 → 1, 201 → 200); time limit 0 = none or 1..30 min (31 → 30); pilots per team 1..`caps.teamSize` (other modes keep `caps.teamSize`); max humans 1..min(`caps.humans`, 2 × pilots per team) in TDM, 1..`caps.humans` elsewhere. Without rules a room gets the defaults: 30 kills, 8 min, `caps.teamSize` a side, the most humans allowed.
+- **The server's maximum:** one constant, `ROOM_CAPS = { teamSize: 5, humans: 10 }` in `src/net/protocol.js` (D-11's interim 5 v 5 / 10 humans). `startMpServer({ roomCaps })` overrides it (humans never past `LIMITS.maxPlayers`), and `GET /rooms` publishes it as `caps`, so the dialog clamps to the server it creates on. Phase 2's 02-08 replaces this one constant with the value measured on the Pi (at mid consumption, 02-CONTEXT D-10).
+- **Joins and bots:** a join is refused `'both teams full'` in TDM when both teams hold `teamSize` humans, otherwise `'room full'` when the room holds `maxHumans` (one fewer is accepted). The team pick stays "smaller team, Red on a tie" and never puts a pilot on a full team. Server bots fill each team to `teamSize` minus its humans. The bench-only `bts` (`--bench-team-size`) still resizes a bench room's teams on top.
+- **Shown to joiners:** each `/rooms` row carries `rules: { sl, tl, ts, mh }` and `max` = the room's max humans; the picker shows "30 kills · 8 min · 5 v 5" (TDM), "8 min · 30 kills" (PvP) and "n / max players". `WELCOME.rules` has the room's rules. The server logs a creator's rules once (`⚙ tdm:<room> rules 30 kills · 8 min · 5 v 5 · 10 humans`).
 
 ## 4. Where the state lives
 
@@ -235,6 +246,7 @@ Clients show the phase in a small banner at the top (`#match-hud`: the warmup co
 - [x] Configurable port and host; HTTPS (`--tls`, `--public`, own certificates); callsigns; the bare address opens multiplayer (`?sp` = single-player).
 - [x] Tested over the internet (router port 443 → 8443, phone and PC).
 - [x] Room picker (`src/mp/rooms.js`, `GET /rooms`): one default room per mode plus every open room, players and bots counted; new rooms by name; **Rooms** in the menus.
+- [x] Create-room dialog with room rules (score limit, time limit or none, pilots per team, max humans) within the server's `ROOM_CAPS`, shown in the list (Phase 3, MATCH-07/08).
 - [ ] Tuning from real play: interpolation delay, report rate, spawn layout (a spawn can face an obstacle on some maps).
 
 **Phase 2: PvP ✅**
@@ -313,8 +325,11 @@ Every suite runs on Node.js 24. The browser tests need a Chromium-based browser 
 | `room=` | Room name, `[a-z0-9_-]`, up to 24 characters | `lobby` |
 | `name=` | Your callsign, up to 16 characters | Remembered, or a random one; change it with **Callsign** in the menus |
 | `mode=` | Same as the `?mp=` value, when `?mp=` holds a server address | `tdm` |
+| `sl=` `tl=` `ts=` `mh=` | A new room's rules (the Create-room dialog writes them): score limit, time limit in minutes (0 = none), pilots per team, max humans. Sent as `HELLO.rules`; the server reads them only when that HELLO creates a non-default room, and clamps them (§3 Room rules) | The room's defaults |
 
 **`MATCH`** (S→C, match modes, at every phase change): `{ phase: 'warmup' | 'live' | 'sudden' | 'end', left, scoreLimit, timeLimitMs }` — `left` is the ms left in this phase, or null when it has no limit (a live match without a time limit). `'end'` adds `winner` (TDM `0 | 1 | null`, PvP a pilot key `'p<id>'` or null), `reason` (`'score' | 'time' | 'sudden' | 'draw'`), `score` and `stats` (the final kills/deaths). `WELCOME.match` is the current phase message (null in co-op and Shared skies), with `scoreLimit` and `timeLimitMs` beside it.
+
+**Room rules on the wire (Phase 3, additive, protocol stays 12):** `HELLO` may carry `rules: { sl, tl, ts, mh }` (read only on the HELLO that creates a non-default room) and `nem` (the pilot's nemesis callsign); `WELCOME` adds `rules: { scoreLimit, timeLimitMs, teamSize, maxHumans }`.
 
 **Messages** (`src/net/protocol.js`, `PROTOCOL_VERSION` 12): `HELLO` · `WELCOME` · `REJECT` · `JOIN` · `LEAVE` · `HOST` · `STATE` · `SNAP` · `CORRECT` · `DOWN` · `SPAWN` · `FIRE` · `HIT` · `UNIT_HIT` · `WORLD` · `BOT` · `BOT_HIT` · `BOT_FIRE` · `BOT_DOWN` · `BOT_ROSTER` · `WORLD_HASH` · `WORLD_NEED` · `WORLD_OK` · `WORLD_BAD` · `SCORE` · `MATCH` · `QUEST` · `BOSS` · `BOSS_HIT` · `MINION_ACT` · `UNIT_SPAWN` · `EVENT` · `ACTION` · `PING` · `PONG`. Each is documented where it is defined. A client with another version is turned away with `protocol N ≠ server 12 — reload the page`.
 
@@ -341,7 +356,7 @@ Every suite runs on Node.js 24. The browser tests need a Chromium-based browser 
 | Endpoint | What it does |
 |---|---|
 | `GET /health` | Uptime, rooms, players, world mismatches (JSON) |
-| `GET /rooms` | The room list for the room picker |
+| `GET /rooms` | The room list for the room picker: `{ rooms, modes, caps }`. Each row has `mode, label, room, players, bots, max` (the room's max humans), `rules: { sl, tl, ts, mh }` (tl in minutes, 0 = none), `running` and `isDefault`; `caps` is the server's `{ teamSize, humans }` maximum per room |
 | `POST /world?room=<mode:room>&token=<token>` | The World Manifest upload, sent by the game itself after `WORLD_NEED`. The token is single use, bound to the room and the client, and expires after 30 s (`WORLD.tokenTtlMs`). The body is at most 1 MB (`WORLD.maxBytes`, counted while streaming; the connection is cut past 4 MB) and must arrive within 15 s (`WORLD.uploadTimeoutMs`). Answers: 403 bad, used or missing token · 413 too big · 408 too slow · 400 bad JSON, an invalid manifest, another seed or mode, or a hash that doesn't match · 409 the room already has its world · 405 not a POST. Manifest limits: 32 height fields of up to 256 × 256, 2000 units, 500 points per pickup list. CORS `*` |
 
 **Server-bot constants** (as built and measured in Phase 1; the defining module in brackets):
@@ -415,6 +430,7 @@ Every suite runs on Node.js 24. The browser tests need a Chromium-based browser 
 
 ## 8. Log
 
+- **2026-10-04, room rules and caps (Phase 3, protocol stays 12):** the room picker's Create-room dialog sets a new room's score limit, time limit (or none), pilots per team and max humans, clamped to the server's maximum: one constant, `ROOM_CAPS` 5 v 5 / 10 humans, until Phase 2's 02-08 replaces it from the Pi's measurements (`startMpServer({ roomCaps })`, published on `/rooms` as `caps`). Only the HELLO that creates a non-default room sets them; joins, the bot fill and the match lifecycle read `room.rules`; the list shows them. New optional fields only: `HELLO.rules`, `WELCOME.rules`, `/rooms` `rules` and `caps`.
 - **2026-10-04, match lifecycle (Phase 3, protocol stays 12):** TDM matches cycle by themselves: warmup 15 s (nothing scores, bots restart, everyone back at the team start) → live (first to 30 or 8 min) → sudden death on a tie (≤ 2 min, then a draw) → results 20 s → the next warmup. PvP gets timed matches (most kills wins, a tie is a draw). The clock lives in the server tick and pauses while a room is empty; the old one-shot first-to-25 end and its timer are gone. `MATCH` now carries every phase (`left`, `reason`, `winner` may be null); a phase banner and a results screen that handles a draw on every client. The two flaky browser checks are fixed: the main test server has no warmup and a score limit of 1000, and the kill-feed badge check reads a recorded feed log.
 - **2026-10-03, collision scoring (BOT-10, protocol stays 12):** every TDM death scores. Enemy collisions (player-bot rams, bot-bot mid-airs, player-player rams) down both planes, each team +1, each pilot a kill and a death; bots are paid their kill XP at respawn. A death with no enemy credit (crash, teammate mid-air, a `DOWN` with no server record) gives the other team the point. Player-player rams are claims the server checks (`HIT ram`); a rammed player's browser goes down on the server's `DOWN`. The kill feed marks collisions with 💥. New optional fields only: `DOWN` / `BOT_DOWN` `col`, `HIT` `ram`.
 - **2026-10-03, server-run TDM bots (roadmap Phase 1, protocol v12):** Node.js 24 LTS. The ace brain moved to the shared `src/sim/` on master (golden `aceTrace`). Rooms get a World Manifest (`POST /world`, `WORLD_HASH` / `NEED` / `OK` / `BAD`). The server flies the TDM bots (`server/sim/`: 60 Hz fixed steps in the 20 Hz tick, 1 ace / 2 average / 2 weak a team, BOT badge and ★ stars, 3 s respawn, `MAX_CHASERS` = 2). Bots shoot, fire missiles and farm the bases on the server, with a 100 ms target-favouring hit window and server kill credit. The server owns base-unit HP (`UNIT_HIT` `hp` to everyone). Matches go on when the host leaves; an empty room is kept 30 s. pvp/coop aces stay with the host for now.

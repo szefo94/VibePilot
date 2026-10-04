@@ -477,6 +477,40 @@ try {
     check('pickerJoinsRoom', joined);
     await P.context().close();
 
+    // --- Create-room dialog (MATCH-07/08, D-11): the creator's rules ride on the link into HELLO.rules; the list shows them ----
+    {
+        const ctx = await browser.newContext({ viewport: { width: 1100, height: 700 } });
+        const C = await ctx.newPage();
+        C.on('pageerror', e => errors.push(`C: ${e.message}`));
+        C.setDefaultTimeout(120000);
+        await C.goto(`http://127.0.0.1:${PORT}/`, { timeout: 120000 });
+        await C.waitForSelector('#mp-rooms .mp-room', { timeout: 120000 });
+        await C.selectOption('#mp-rooms .mp-new-mode', 'tdm');
+        const shown = await C.$$eval('#mp-rooms .mp-rule', els => els.filter(e => !e.hidden).map(e => e.dataset.rule));
+        const hint = await C.textContent('#mp-rooms .mp-caps-hint');
+        await C.fill('#mp-new-name', 'uat-rules');
+        await C.fill('#mp-rooms .mp-new-sl', '12');
+        await C.selectOption('#mp-rooms .mp-new-tl', '5');
+        await C.fill('#mp-rooms .mp-new-ts', '3');
+        await C.fill('#mp-rooms .mp-new-mh', '6');
+        await C.click('#mp-rooms .mp-new-room button[type=submit]');
+        await C.waitForURL(/room=uat-rules/, { timeout: 120000 });
+        const u = new URL(C.url()), q = k => u.searchParams.get(k);
+        const made = await untilHere(() => !!mp.debugRoom('tdm:uat-rules')?.rules, 60000);
+        const rules = mp.debugRoom('tdm:uat-rules')?.rules;
+        const L = await ctx.newPage(); // the list, seen by a joiner while the creator is in the room
+        L.on('pageerror', e => errors.push(`L: ${e.message}`));
+        L.setDefaultTimeout(120000);
+        await L.goto(`http://127.0.0.1:${PORT}/`, { timeout: 120000 });
+        const listedRow = await L.waitForFunction(() => [...document.querySelectorAll('#mp-rooms .mp-room')].some(e => e.innerText.includes('uat-rules')), undefined, { timeout: 60000 }).then(() => true, () => false);
+        const row = listedRow ? await L.$$eval('#mp-rooms .mp-room', els => els.map(e => e.innerText.replace(/\s+/g, ' ')).find(t => t.includes('uat-rules'))) : '';
+        check('createRoomDialog', JSON.stringify(shown) === JSON.stringify(['sl', 'tl', 'ts', 'mh']) && /5 a side · 10 humans/.test(hint ?? '')
+            && q('mode') === null && q('mp') === 'tdm' && q('sl') === '12' && q('tl') === '5' && q('ts') === '3' && q('mh') === '6' && made
+            && JSON.stringify(rules) === JSON.stringify({ scoreLimit: 12, timeLimitMs: 300000, teamSize: 3, maxHumans: 6 })
+            && row.includes('12 kills') && row.includes('5 min') && row.includes('3 v 3') && row.includes('/ 6 players'), { shown, hint, url: u.search, rules, row });
+        await ctx.close();
+    }
+
     // --- Pages: a page from another origin under /VibePilot/, opened with ?mp=ws://<server>/ (HOST-04, D-09) ----------
     // The picker lists that server's rooms, its links keep the path and the server, the page joins and uploads its world
     pages = await pagesHost();

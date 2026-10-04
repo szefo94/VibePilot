@@ -50,12 +50,21 @@ body.touch #net-status.folded::after { content: '▾ tap for pilots'; display: b
 #mp-rooms .mp-room:disabled { cursor: default; opacity: 0.75; }
 .mp-room-title { font-size: 15px; color: #fff; letter-spacing: 0.04em; }
 .mp-room-hint { font-size: 11px; opacity: 0.7; }
+.mp-room-rules { font-size: 12px; color: var(--hud-amber); }
+.mp-room-rules:empty { display: none; }
 .mp-room-counts { display: flex; gap: 14px; margin-top: 2px; }
 .mp-room-players { color: var(--hud-primary); }
 .mp-room-bots { color: var(--hud-amber); }
 .mp-room-state { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.85; }
 #mp-rooms .mp-room.running .mp-room-state { color: var(--hud-primary); }
 .mp-new-room { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
+/* Create-room dialog: name, mode and the room's rules wrap onto one or two rows (a phone in landscape included) */
+.mp-new-room { width: min(980px, 94vw); row-gap: 6px; }
+.mp-new-room .mp-rule { display: inline-flex; align-items: center; gap: 6px; font: 12px 'Share Tech Mono', 'Courier New', monospace; color: var(--hud-primary); white-space: nowrap; }
+.mp-new-room .mp-rule[hidden] { display: none; }
+.mp-new-room .mp-rule input { width: 4.2em; }
+.mp-caps-hint { flex-basis: 100%; text-align: center; font-size: 11px; opacity: 0.7; }
+body.touch .mp-new-room input, body.touch .mp-new-room select { font-size: 13px; padding: 3px 6px; }
 .mp-new-room input, .mp-new-room select { font: 15px 'Share Tech Mono', 'Courier New', monospace; color: var(--hud-primary); background: rgba(0, 30, 16, 0.9); border: 1px solid var(--hud-border-bright); padding: 5px 8px; }
 body.touch #mp-rooms { gap: 8px; }
 body.touch .mp-room-list { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }

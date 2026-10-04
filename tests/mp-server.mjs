@@ -1510,6 +1510,30 @@ await tlsSrv.close();
     check('rulesIgnoredOnLobby', r(lobby).scoreLimit === 30 && r(lobby).timeLimitMs === 480000 && (await rowOf('tdm:lobby'))?.rules?.sl === 30, r(lobby));
     const joiner = await join('custom', { sl: 99, tl: 20 });
     check('rulesIgnoredForJoiner', joiner.first.t === MSG.WELCOME && r(joiner).scoreLimit === 5 && r(joiner).timeLimitMs === 180000 && rsrv.debugRoom('tdm:custom').rules.scoreLimit === 5, r(joiner));
+
+    // MATCH-08: pilots per team and max humans within the server's caps (ROOM_CAPS, or the roomCaps option)
+    const big = await join('caps-big', { ts: 9, mh: 50 }), small = await join('caps-small', { ts: 2, mh: 9 }), atCap = await join('caps-at', { ts: 5, mh: 10 });
+    const pvpBig = await join('caps-pvp', { ts: 2, mh: 50 }, { mode: 'pvp' });
+    const capsOf = async h => (await (await fetch(`${h}/rooms`)).json()).caps;
+    const csrv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0, match: NO_LIFECYCLE, roomCaps: { teamSize: 3, humans: 4 } });
+    const chttp = `http://127.0.0.1:${csrv.port}`, clamped = await client({ mode: 'tdm', room: 'capped', name: 'Cap', seed: 5, rules: { ts: 5, mh: 9 } }, `ws://127.0.0.1:${csrv.port}`);
+    const caps3 = await capsOf(chttp), capsDefault = await capsOf(http);
+    check('roomCapsClamp', r(big).teamSize === 5 && r(big).maxHumans === 10 && r(small).teamSize === 2 && r(small).maxHumans === 4 && r(atCap).teamSize === 5 && r(atCap).maxHumans === 10
+        && r(pvpBig).maxHumans === 10 && r(pvpBig).teamSize === 5 && JSON.stringify(caps3) === JSON.stringify({ teamSize: 3, humans: 4 }) && JSON.stringify(capsDefault) === JSON.stringify({ teamSize: 5, humans: 10 })
+        && r(clamped).teamSize === 3 && r(clamped).maxHumans === 4, { big: r(big), small: r(small), atCap: r(atCap), pvpBig: r(pvpBig), caps3, capsDefault, clamped: r(clamped) });
+    clamped.ws.close();
+    await csrv.close();
+
+    // Join limits use the room's numbers: maxHumans → 'room full' (one fewer is accepted)
+    const p1 = await join('max2', { mh: 2 }, { mode: 'pvp' }), p2 = await join('max2', undefined, { mode: 'pvp' }), p3 = await join('max2', undefined, { mode: 'pvp' });
+    check('joinRefusedAtRoomMax', r(p1).maxHumans === 2 && p2.first.t === MSG.WELCOME && p3.first.t === MSG.REJECT && p3.first.reason === 'room full', { p2: p2.first.t, p3: p3.first });
+    // Bots fill each team to teamSize minus its humans; the list's max is the room's maxHumans
+    const fill = await join('fill', { ts: 3, mh: 6 });
+    const fillRow = await rowOf('tdm:fill');
+    check('teamSizeFill', r(fill).teamSize === 3 && r(fill).maxHumans === 6 && fillRow?.bots === 5 && fillRow?.max === 6 && fillRow?.rules?.ts === 3 && fillRow?.rules?.mh === 6, fillRow);
+    // Both teams at teamSize humans → 'both teams full'
+    const t1 = await join('duel', { ts: 1, mh: 2 }), t2 = await join('duel'), t3 = await join('duel');
+    check('bothTeamsFull', t1.first.team === 0 && t2.first.team === 1 && t3.first.t === MSG.REJECT && t3.first.reason === 'both teams full', { t1: t1.first.team, t2: t2.first.team, t3: t3.first });
     for (const c of open) c.ws.close();
     await rsrv.close();
 }

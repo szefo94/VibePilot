@@ -94,7 +94,7 @@ export const isClientUrl = u => typeof u === 'string' && /^https?:\/\/[^\s?#]+\/
 /** `bench`: measurement only (bench.mjs) — a function (each row), '-' (stdout) or an NDJSON file path; null (default): off,
  * every bench hook a no-op and GET /bench a 404. */
 /** `benchTeamSize`: test-only (Sweep B), honoured only with `bench` — a new room's first HELLO may carry bts (1..benchTeamSize),
- * pilots per team for that room's bots; 0 (default) or no bench: every room is TEAM_SIZE a side and bts is ignored. */
+ * pilots per team for that room's bots; 0 (default) or no bench: bts is ignored and a room's team size is its rules' (roomCaps). */
 /** `roomCaps`: { teamSize, humans } — the suggested maximum per room (default ROOM_CAPS, 5 v 5 / 10 humans; Phase 2's 02-08
  * replaces it from the Pi's measurements). A new non-default room's creator sets its rules (HELLO.rules) within it; GET /rooms
  * publishes it as `caps`. */
@@ -281,16 +281,18 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             rooms.set(key, room);
             if (lifecycle(room)) enterPhase(room, 'warmup'); // a match mode starts with a warmup, before its first player is placed
         }
-        if (room.players.size >= LIMITS.maxPlayers) return reject(c, 'room full');
+        // The room's own numbers (MATCH-08): both teams at teamSize humans → 'both teams full', else maxHumans → 'room full'
+        const onTeam = t => [...room.players.values()].filter(p => p.team === t).length;
+        if (MODES[room.mode].teams && onTeam(0) >= room.teamSize && onTeam(1) >= room.teamSize) return reject(c, 'both teams full');
+        if (room.players.size >= room.rules.maxHumans) return reject(c, 'room full');
         if (room.emptySince !== null) { room.emptySince = null; log(`↺ ${key} resumes (seed ${room.seed}, score ${room.score.join(' : ')})`); } // a rejoin: carry on
         const taken = new Set([...room.players.values()].map(p => p.slot));
         c.slot = 0; while (taken.has(c.slot)) c.slot++;
         c.room = room; c.name = cleanName(m.name);
         c.team = null;
-        if (MODES[room.mode].teams) { // the smaller team (Red on a tie)
-            const n = t => [...room.players.values()].filter(p => p.team === t).length;
-            if (n(0) >= TEAM_SIZE && n(1) >= TEAM_SIZE) return reject(c, 'both teams full');
-            c.team = n(1) < n(0) ? 1 : 0;
+        if (MODES[room.mode].teams) { // the smaller team (Red on a tie), never one already at the room's teamSize
+            c.team = onTeam(1) < onTeam(0) ? 1 : 0;
+            if (onTeam(c.team) >= room.teamSize) c.team = 1 - c.team;
         }
         room.players.set(c.id, c);
         if (MODES[room.mode].hostAuthority && room.hostId === null) room.hostId = c.id;
