@@ -274,6 +274,81 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
     await msrv.close();
 }
 
+// Time limit, sudden death and the draw (MATCH-02, D-10); PvP timed matches (D-15); the clock pauses while a room is empty;
+// co-op has no match at all
+{
+    const tsrv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 10000, match: { warmupMs: 0, scoreLimit: 50, timeLimitMs: 500, suddenDeathMs: 500, resultsMs: 5000 } });
+    const url = `ws://127.0.0.1:${tsrv.port}`;
+    const hello = (room, name, mode = 'tdm') => ({ mode, room, name });
+    const room = key => tsrv.debugRoom(key);
+    const shoot = (from, to) => from.ws.send(encode(MSG.HIT, { target: to.first.id, dmg: 4, w: 'bullet' })); // a DOWN credits only a relayed hit
+    const kill = async (killer, victim) => { shoot(killer, victim); await wait(40); victim.ws.send(encode(MSG.DOWN, { by: killer.first.id })); await wait(40); };
+    const endOf = c => got(c, MSG.MATCH).find(m => m.phase === 'end');
+
+    // A lead when the time runs out wins on time
+    const r1 = await client(hello('t1', 'R'), url), b1 = await client(hello('t1', 'B'), url);
+    await kill(r1, b1);
+    await until(() => endOf(r1), 1500);
+    check('timeLimitEnds', endOf(r1)?.reason === 'time' && endOf(r1).winner === 0 && JSON.stringify(endOf(r1).score) === '[1,0]' && !got(r1, MSG.MATCH).some(m => m.phase === 'sudden'), got(r1, MSG.MATCH));
+
+    // A tie when the time runs out: sudden death, the next score wins
+    const r2 = await client(hello('t2', 'R'), url), b2 = await client(hello('t2', 'B'), url);
+    await until(() => got(r2, MSG.MATCH).some(m => m.phase === 'sudden'), 1500);
+    const sd = got(r2, MSG.MATCH).find(m => m.phase === 'sudden');
+    await kill(b2, r2);
+    await until(() => endOf(r2), 1000);
+    check('suddenDeath', sd?.left > 0 && sd.left <= 500 && endOf(r2)?.reason === 'sudden' && endOf(r2).winner === 1 && JSON.stringify(endOf(r2).score) === '[0,1]', { sd, end: endOf(r2) });
+
+    // Still tied when sudden death runs out: a draw (winner null), and the server carries on
+    const r3 = await client(hello('t3', 'R'), url), b3 = await client(hello('t3', 'B'), url);
+    await until(() => endOf(r3), 2500);
+    const after = await client(hello('t3', 'After'), url);
+    check('suddenDraw', endOf(r3)?.winner === null && endOf(r3).reason === 'draw' && got(r3, MSG.MATCH).map(m => m.phase).join() === 'sudden,end'
+        && after.first.t === MSG.WELCOME && after.first.match?.phase === 'end' && after.first.match.winner === null && tsrv.stats().players >= 3, { phases: got(r3, MSG.MATCH).map(m => m.phase), end: endOf(r3) });
+
+    // Everyone leaves mid-match: the clock stops, and carries on where it was when someone rejoins
+    const p4 = await client(hello('t4', 'Solo'), url);
+    await wait(120);
+    const kept = room('tdm:t4'), left0 = 500 - kept.match.ms;
+    p4.ws.close();
+    await until(() => kept.players.size === 0);
+    await wait(700); // longer than the time limit
+    const back = await client(hello('t4', 'Solo'), url);
+    check('lifecyclePausesEmpty', room('tdm:t4') === kept && back.first.match?.phase === 'live' && Math.abs(back.first.match.left - left0) <= 250, { left0, now: back.first.match });
+
+    // PvP: a timed match, the pilot with the most kills wins; no kills is a draw
+    const pa = await client(hello('p1', 'Ace', 'pvp'), url), pb = await client(hello('p1', 'Bandit', 'pvp'), url);
+    await kill(pa, pb);
+    await until(() => endOf(pa), 1500);
+    const pc = await client(hello('p2', 'Calm', 'pvp'), url), pd = await client(hello('p2', 'Dove', 'pvp'), url);
+    await until(() => endOf(pc), 1500);
+    check('pvpTimedMatch', pa.first.match?.phase === 'live' && endOf(pa)?.winner === `p${pa.first.id}` && endOf(pa).reason === 'time' && endOf(pa).stats[`p${pa.first.id}`]?.k === 1
+        && endOf(pc)?.winner === null && endOf(pc).reason === 'draw', { kill: endOf(pa), none: endOf(pc) });
+
+    // Co-op: no match lifecycle — WELCOME.match is null and every death counts as it happens
+    const ca = await client(hello('c1', 'Coop', 'coop'), url);
+    ca.ws.send(encode(MSG.DOWN, {}));
+    await until(() => got(ca, MSG.SCORE).length > 0, 1000);
+    check('coopNoLifecycle', ca.first.match === null && ca.first.scoreLimit === undefined && got(ca, MSG.SCORE).at(-1)?.stats[`p${ca.first.id}`]?.d === 1 && got(ca, MSG.MATCH).length === 0, { match: ca.first.match, score: got(ca, MSG.SCORE).at(-1) });
+
+    for (const c of [r1, b1, r2, b2, r3, b3, after, back, pa, pb, pc, pd, ca]) c.ws.close();
+    await tsrv.close();
+}
+// PvP: a pilot reaching the score limit ends the match at once
+{
+    const psrv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0, match: { warmupMs: 0, scoreLimit: 1, timeLimitMs: 0, resultsMs: 5000 } });
+    const url = `ws://127.0.0.1:${psrv.port}`, hello = name => ({ mode: 'pvp', room: 'fast', name });
+    const pa = await client(hello('Ace'), url), pb = await client(hello('Bandit'), url);
+    pa.ws.send(encode(MSG.HIT, { target: pb.first.id, dmg: 4, w: 'bullet' }));
+    await wait(40);
+    pb.ws.send(encode(MSG.DOWN, { by: pa.first.id }));
+    await until(() => got(pa, MSG.MATCH).some(m => m.phase === 'end'));
+    const end = got(pa, MSG.MATCH).find(m => m.phase === 'end');
+    check('pvpScoreLimitEnds', end?.reason === 'score' && end.winner === `p${pa.first.id}`, end);
+    for (const c of [pa, pb]) c.ws.close();
+    await psrv.close();
+}
+
 // World Manifest (BOT-09): the first client to report its hash uploads its world; later clients are checked against it
 {
     const wsrv = await startMpServer({ port: 0, log: () => {}, match: NO_LIFECYCLE }), url = `ws://127.0.0.1:${wsrv.port}`, http = `http://127.0.0.1:${wsrv.port}`;
