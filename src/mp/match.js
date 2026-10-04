@@ -11,6 +11,7 @@
 import { MODES, MSG, TEAMS } from '../net/protocol.js';
 import { net, onNet } from '../net/net.js';
 import { runHooks } from '../game/hooks.js';
+import { resetProgression } from '../game/progression.js';
 import { showNotification } from '../ui/notifications.js';
 import { MP_BONUS, RANKS } from '../career/catalog.js';
 import { commitMatchEnd } from './careerLink.js';
@@ -131,6 +132,7 @@ export function handleMatch(m, welcome = false) {
     else { hideMatchEnd(); hud.hidden = false; }
     tick();
     if (!changed) return;
+    if (m.phase === 'live') resetProgression(); // a fresh match: everyone starts at level 1, as the server's bots do (Pitfall 5)
     if (m.phase === 'live') showNotification(ffa() ? 'Match started — most kills wins' : `Match started — first to ${net.scoreLimit}`, true, { local: true });
     else if (m.phase === 'sudden') showNotification('SUDDEN DEATH — next kill wins', true, { local: true });
     runHooks('matchPhase', m.phase, current);

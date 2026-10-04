@@ -59,7 +59,7 @@ import { createBotDirector } from './sim/botDirector.mjs';
 import { mulberry32 } from '../src/sim/rng.js';
 import { DRAW_BONUS, WIN_BONUS } from '../src/career/catalog.js';
 import { FLARE_DURATION, FLARE_MAX_AMMO, FLARE_RELOAD_TIME, GRACE_PERIOD } from '../src/config.js';
-import { cleanName, cleanRoom, decode, DEFAULT_MODE, MATCH, DEFAULT_PORT, DEFAULT_ROOM, encode, EVENT_TEXT_MAX, FIRE_WEAPONS, LIMITS, MAX_REPORTED_HP, MODES, MSG, PROTOCOL_VERSION, PVP_DAMAGE, PVP_KILL_XP, respawnPoint, spawnSlot, TEAM_SIZE, teamRespawn, teamSpawn, UNIT_ID, UNIT_WEAPONS, VALIDATION, WORLD } from '../src/net/protocol.js';
+import { cleanName, cleanRoom, decode, DEFAULT_MODE, MATCH, DEFAULT_PORT, DEFAULT_ROOM, encode, EVENT_TEXT_MAX, FIRE_WEAPONS, LIMITS, MAX_REPORTED_HP, maxHpAtLevel, MODES, MSG, PROTOCOL_VERSION, PVP_DAMAGE, PVP_KILL_XP, respawnPoint, spawnSlot, TEAM_SIZE, teamRespawn, teamSpawn, UNIT_ID, UNIT_WEAPONS, VALIDATION, WORLD } from '../src/net/protocol.js';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
@@ -324,7 +324,8 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             if (++c.strikes >= V.strikes) { c.strikes = 0; c.at = now; send(c, MSG.CORRECT, { p: c.p, q: c.q }); }
             return;
         }
-        Object.assign(c, { p: round(m.p, 2), q: round(m.q.map(v => v / qLen), 4), s: Math.max(0, Math.min(MAX_PLANE_SPEED, +m.s || 0)), mh: Math.max(1, Math.min(MAX_REPORTED_HP, +m.mh || 100)), hp: Math.max(0, Math.min(MAX_REPORTED_HP, +m.hp || 0)), f: (m.f | 0) & 3, at: now, strikes: 0 });
+        const cap = MODES[c.room.mode].levelCap, maxHp = cap ? maxHpAtLevel(cap) : MAX_REPORTED_HP; // tdm: no more than level 3's HP (T-03-13)
+        Object.assign(c, { p: round(m.p, 2), q: round(m.q.map(v => v / qLen), 4), s: Math.max(0, Math.min(MAX_PLANE_SPEED, +m.s || 0)), mh: Math.max(1, Math.min(maxHp, +m.mh || 100)), hp: Math.max(0, Math.min(maxHp, +m.hp || 0)), f: (m.f | 0) & 3, at: now, strikes: 0 });
         c.room.sim?.updateHuman(c.id, { p: c.p, q: c.q, s: c.s, t: performance.now() }); // what the server's bots see and shoot at
     }
 

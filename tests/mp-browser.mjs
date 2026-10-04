@@ -183,6 +183,24 @@ try {
     { const { mode, v0, v1, v2, v3, t2, t3 } = careerRes;
         check('resultsCommitsCareer', mode === 'mp-match' && v1.xp - v0.xp === 225 && v2.xp - v1.xp === 225 && v2.played === v0.played + 1 && v2.wins === v0.wins + 1
             && /Kills \+150/.test(t2) && /Win bonus \+150/.test(t2) && /Total 300/.test(t2) && /Career \+450/.test(t2) && JSON.stringify(v3) === JSON.stringify(v2) && /Career \+450/.test(t3), careerRes); }
+    // The in-match level boost stops at level 3 in TDM (D-09: 1.5× damage, 110 max HP; levels keep counting), and a match
+    // going live puts the pilot back at level 1 with full base ammo (Pitfall 5)
+    const capRes = await A.evaluate(async () => {
+        const { state } = await import('./src/state.js'), { addXP } = await import('./src/game/progression.js');
+        const { RULES } = await import('./src/game/rules.js'), M = await import('./src/mp/match.js');
+        const pick = () => ({ level: state.level, mult: state.playerDamageMultiplier, maxHP: state.maxHP, gunMax: state.gunMaxAmmo, gun: state.gunAmmo, missile: state.missileAmmo, bomb: state.bombAmmo });
+        for (let i = 0; i < 20 && state.level < 6; i++) addXP(1000);
+        const capped = { ...pick(), cap: RULES.levelCap };
+        state.gunAmmo = 0; state.missileAmmo = 0; state.bombAmmo = 0;
+        M.handleMatch({ phase: 'warmup', left: 1000, scoreLimit: 1000, timeLimitMs: 60000 });
+        M.handleMatch({ phase: 'live', left: 60000, scoreLimit: 1000, timeLimitMs: 60000 });
+        const reset = pick();
+        M.handleMatch({ phase: 'live', left: null, scoreLimit: 1000, timeLimitMs: 0 }); // back to what the server says
+        return { capped, reset };
+    });
+    { const { capped: c, reset: r } = capRes;
+        check('tdmLevelCap', c.cap === 3 && c.level >= 6 && c.mult === 1.5 && c.maxHP === 110 && c.gunMax === 70
+            && r.level === 1 && r.mult === 1 && r.maxHP === 100 && r.gunMax === 60 && r.gun === 60 && r.missile === 3 && r.bomb === 4, capRes); }
     // Hold Tab: the full-screen scoreboard, both teams with their pilots and bots; let go: it closes
     await A.keyboard.down('Tab');
     await until(A, () => document.getElementById('scoreboard')?.hidden === false, undefined, 5000);
@@ -426,6 +444,22 @@ try {
     const xp2 = await Promise.all([Q1, Q2].map(p => p.evaluate(async () => (await import('./src/state.js')).state.score)));
     check('plotBossRewardShared', xp2[0] > xp[0] && xp2[1] > xp[1] && await Q2.evaluate(async () => !(await import('./src/entities/bosses.js')).bossStatus()), { xp, xp2 });
     await Q1.context().close(); await Q2.context().close();
+
+    // --- Single-player has no level cap (MATCH-06): the same levelling as ever, served by the same server (?sp) -------
+    {
+        const S = await (await browser.newContext({ viewport: { width: 900, height: 600 } })).newPage();
+        S.on('pageerror', e => errors.push(`S: ${e.message}`));
+        S.setDefaultTimeout(120000);
+        await S.goto(`http://127.0.0.1:${PORT}/?sp&autostart&invulnerable`, { timeout: 120000 });
+        await until(S, async () => !(await import('./src/state.js')).state.awaitingStart, undefined, 120000);
+        const sp = await S.evaluate(async () => {
+            const { state } = await import('./src/state.js'), { addXP } = await import('./src/game/progression.js'), { RULES } = await import('./src/game/rules.js');
+            for (let i = 0; i < 20 && state.level < 6; i++) addXP(state.xpToNextLevel - state.xp); // exactly one level each
+            return { level: state.level, mult: state.playerDamageMultiplier, maxHP: state.maxHP, cap: RULES.levelCap, mp: new URLSearchParams(location.search).has('mp') };
+        });
+        check('levelCapOffInSp', sp.cap === null && !sp.mp && sp.level === 6 && sp.mult === 2.25 && sp.maxHP === 125, sp);
+        await S.context().close();
+    }
 
     // --- Room picker: the bare address lists a room per mode with players and bots; joining one goes there ----
     const P = await (await browser.newContext({ viewport: { width: 1100, height: 700 } })).newPage();

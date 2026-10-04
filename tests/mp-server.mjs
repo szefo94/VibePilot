@@ -4,7 +4,7 @@ import { request as httpRequest } from 'node:http';
 import { WebSocket } from 'ws';
 import { startMpServer } from '../server/server.mjs';
 import { clientIp } from '../server/geo.mjs';
-import { LIMITS, MSG, PROTOCOL_VERSION, PVP_DAMAGE, PVP_KILL_XP, RESPAWN, WORLD, decode, encode, spawnSlot, teamSpawn } from '../src/net/protocol.js';
+import { LIMITS, MSG, PROTOCOL_VERSION, PVP_DAMAGE, PVP_KILL_XP, RESPAWN, WORLD, decode, encode, maxHpAtLevel, spawnSlot, teamSpawn } from '../src/net/protocol.js';
 import { manifestHash } from '../src/net/hash.js';
 import { heightAt as simHeightAt } from '../src/sim/heightField.js';
 import { BOT_SLOTS } from '../server/sim/botDirector.mjs';
@@ -483,6 +483,20 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
         && levels() === before && got(wb, MSG.DOWN).find(d => d.id === wr.first.id)?.bot === hunter.name, { pilotsPaid, before, after: levels() });
     for (const c of [wr, wb]) c.ws.close();
     await wsrv.close();
+}
+
+// The TDM level cap on the server (MATCH-06, T-03-13): a reported max HP / HP above level 3's (110) is cut to it; co-op,
+// which has no cap, keeps what it reports (up to MAX_REPORTED_HP)
+{
+    const hsrv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0, match: NO_LIFECYCLE }), url = `ws://127.0.0.1:${hsrv.port}`;
+    const tr = await client({ mode: 'tdm', room: 'hp', name: 'T' }, url), co = await client({ mode: 'coop', room: 'hp', name: 'C' }, url);
+    const tall = c => { const [x, y, z] = c.first.spawn.p; c.ws.send(encode(MSG.STATE, { p: [x, y, z + 0.5], q: c.first.spawn.q, s: 0.5, hp: 400, mh: 500 })); };
+    tall(tr); tall(co);
+    await until(() => [inSnap(tr, tr.first.id), inSnap(co, co.first.id)].every(p => p && p.mh !== 100), 1500);
+    const t = inSnap(tr, tr.first.id), c = inSnap(co, co.first.id);
+    check('hpClampedInTdm', maxHpAtLevel(3) === 110 && t?.mh === 110 && t.hp <= 110 && c?.mh === 500 && c.hp === 400, { tdm: t, coop: c });
+    for (const p of [tr, co]) p.ws.close();
+    await hsrv.close();
 }
 
 // World Manifest (BOT-09): the first client to report its hash uploads its world; later clients are checked against it

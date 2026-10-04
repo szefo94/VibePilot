@@ -10,5 +10,6 @@ export const RULES = {
     bosses: true,       // Freaky mode bosses and the K key (entities/bosses.js)
     mission: true,      // objective panel and "Mission complete" (game/mission.js)
     respawn: false,     // false: being shot down ends the run; true: game/respawn.js takes over
+    levelCap: null, // in-match level whose stats stop rising (null: no cap; multiplayer tdm sets 3, D-09)
 };
 export function setRules(patch) { Object.assign(RULES, patch); }

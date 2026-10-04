@@ -21,7 +21,7 @@
  *   coop   the same shared war, without damage between players
  *   skies  just flying together: no enemies, no damage
  */
-import { MAP_BOUNDARY, ceilingLevel, groundLevel, maxSpeed } from '../config.js';
+import { HP_PER_LEVEL, MAP_BOUNDARY, PLAYER_BASE_HP, ceilingLevel, groundLevel, maxSpeed } from '../config.js';
 
 export const PROTOCOL_VERSION = 12; // 12: server-run TDM bots, World Manifest
 export const DEFAULT_PORT = 8787;
@@ -110,6 +110,8 @@ export function teamRespawn(team, random = Math.random) {
 export const PVP_DAMAGE = Object.freeze({ bullet: 4, missile: 45, bomb: 60, napalm: 10 });
 /** Max HP a client may report (100 + 5 per level, game/progression.js); anything above is capped. */
 export const MAX_REPORTED_HP = 1000;
+/** A player's max HP at an in-match level (game/progression.js); with MODES[mode].levelCap the server caps reports at the cap's value. */
+export const maxHpAtLevel = level => PLAYER_BASE_HP + HP_PER_LEVEL * (level - 1);
 export const PVP_KILL_XP = 150;
 
 /** Enemy unit net ids: 'g<i>' ground units, 'a<i>' air units, in the order the seeded world creates them. */

@@ -54,7 +54,8 @@ import { hideMapPicker } from '../ui/mapPicker.js';
 
 if (net.enabled) {
     const enemies = MODES[net.mode].enemies;
-    setRules({ enemies, roamingFighters: false, interceptors: false, ace: false, bosses: false, mission: enemies, respawn: true }); // bosses: on for the host (plot.js)
+    setRules({ enemies, roamingFighters: false, interceptors: false, ace: false, bosses: false, mission: enemies, respawn: true, // bosses: on for the host (plot.js)
+        levelCap: MODES[net.mode].levelCap ?? null }); // tdm: the in-match level boost stops at level 3 (D-09)
     if (enemies) startCoop();
     startWorldManifest(); // every mode: the room's terrain for the server (BOT-09), and a warning if our map differs
     startBots(net.mode); // tdm: the server's team bots, drawn here; pvp/coop: Ace Hunt on the host (RULES.ace)
