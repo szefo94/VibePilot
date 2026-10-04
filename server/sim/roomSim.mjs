@@ -4,7 +4,10 @@
 // sends snapshot() in SNAP and roster() in BOT_ROSTER. Everything that flies or decides lives in src/sim; this
 // module is only the world adapter around it (what a bot can see, hit and collide with) and the room's bookkeeping.
 //
-//   createRoomSim({ world, rng, onEvent, hitWindowMs?, playerHitR? })   (the last two: combat.mjs measurement knobs)
+//   createRoomSim({ world, rng, onEvent, hitWindowMs?, playerHitR?, levelCap? })   (hitWindowMs, playerHitR: combat.mjs measurement knobs)
+//     levelCap  the mode's in-match level cap (MATCH-06, D-09; server.mjs passes MODES[mode].levelCap — TDM: 3) or null:
+//               a bot's level keeps counting past it, but its max HP and skill stop rising (the adapter's optional
+//               levelCap, read by the shared brain). Null (the default) leaves bots uncapped, as before
 //     world     the RoomWorld (server/world.mjs): { ready, heightAt(x, z), pickups: { collectibles, markers }, units }
 //     rng       the room's random source (src/sim/rng.js mulberry32): every bot draw comes from it, in step order
 //     onEvent   called synchronously with { type: 'botDown', bot, name, team, lvl, by, crash?, col? } (by: who shot it; col: the
@@ -129,7 +132,7 @@ const NONE = Object.freeze([]);
 const r2 = v => +v.toFixed(2), r3 = v => +v.toFixed(3), r4 = v => +v.toFixed(4);
 const okVec = (v, n) => Array.isArray(v) && v.length === n && v.every(Number.isFinite);
 
-export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = undefined, playerHitR = undefined }) {
+export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = undefined, playerHitR = undefined, levelCap = null }) {
     const bots = new Map();   // id → bot, in id order (ids only grow)
     const humans = new Map(); // id → { id, team, name, alive, posed, position, quaternion, speed, target }
     let nextId = 1, frame = 0, t = 0, clock = 0;
@@ -271,6 +274,7 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
         collide: ace => collideWith(botOf(ace)),
         midAir: (ace, other) => midAir(botOf(ace), botOf(other)),
     };
+    if (levelCap != null) adapter.levelCap = levelCap; // D-09: HP and skill stop rising here (src/sim/ace.js); absent = uncapped
 
     /**
      * Bot `a` flew into bot `b` (BOT-10): both go down, `b` first (the rammed plane is scored first), each with the other

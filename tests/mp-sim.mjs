@@ -6,6 +6,7 @@ import { LIMITS, cleanName } from '../src/net/protocol.js';
 import { CALLSIGN_FIRST, CALLSIGN_SECOND } from '../src/net/callsigns.js';
 import { FLAG, flagTopY } from '../src/net/teamFlag.js';
 import { mulberry32 } from '../src/sim/rng.js';
+import { rewardAce, skillOf } from '../src/sim/ace.js';
 import { BOT_HIT_BUDGET_PER_S, BOT_HIT_CAPS, BOT_HIT_TOLERANCE, BOT_XP, FX_PER_SNAP, MAX_CATCHUP, MAX_CHASERS, MISSILE_CLAIM_MS, STEP_MS, createRoomSim } from '../server/sim/roomSim.mjs';
 import { BOT_SLOTS, SPAWN_CLEARANCE, createBotDirector } from '../server/sim/botDirector.mjs';
 import { BOT_HIT_WINDOW_MS, GHOSTS_PER_PLAYER, LAST_HIT_MS, PLAYER_HIT_R, POSE_EXTRAPOLATE_MS, createCombat } from '../server/sim/combat.mjs';
@@ -770,6 +771,33 @@ const totalXp = ace => (ace.xp ?? 0) + Array.from({ length: (ace.level ?? 1) - 1
     const k = kills[0], xp = { g0: 60, g1: 200, g2: 50, g4: 20 }[k?.n];
     const again = k ? sim.farmKill(k.bot, 'zz9') : null; // a unit the world doesn't list: nothing paid
     check('farmXp', !!k && k.paid === Math.round(xp * RIVAL.farmXp) && k.gained === k.paid && again === 0, { kill: k, again });
+}
+
+// --- Phase 3 (03-03): bots in a match — the level-3 cap (MATCH-06, D-09) -----------------------------------------
+
+/** A room sim with one medium bot, created with `opts` (levelCap etc.); → { sim, bot }. */
+function capRoom(opts = {}) {
+    const sim = createRoomSim({ world: hillyWorld(), rng: mulberry32(41), ...opts });
+    const bot = sim.addBot({ name: 'Cap Test', team: 0, tierName: 'medium', p: [FLAG.x, 200, FLAG.z], q: [0, 0, 0, 1], rally: false });
+    return { sim, bot };
+}
+const TO_LEVEL_3 = RIVAL.xpPerLevel * 1 + RIVAL.xpPerLevel * 2, LEVEL_3_TO_5 = RIVAL.xpPerLevel * 3 + RIVAL.xpPerLevel * 4;
+
+{   // botLevelCap: with levelCap 3 the bot's level keeps counting past 3, but its max HP and skill stay at their level-3
+    // values (a level-up still refills the ammo); without a cap the same XP grows both as before
+    const capped = capRoom({ levelCap: 3 }), plain = capRoom();
+    const run = ({ sim, bot }) => {
+        rewardAce(bot.ace, TO_LEVEL_3, sim.adapter);
+        const at3 = { lvl: bot.ace.level, mh: bot.ace.maxHp, skill: skillOf(bot.ace, sim.adapter) };
+        bot.ace.wpn.gunAmmo = 3;
+        rewardAce(bot.ace, LEVEL_3_TO_5, sim.adapter);
+        return { at3, lvl: bot.ace.level, mh: bot.ace.maxHp, hp: bot.ace.hp, skill: skillOf(bot.ace, sim.adapter), gun: bot.ace.wpn.gunAmmo };
+    };
+    const c = run(capped), p = run(plain);
+    const ok = c.at3.lvl === 3 && c.lvl >= 5 && c.lvl > 3 && c.mh === c.at3.mh && c.skill === c.at3.skill && c.gun === RIVAL.gunAmmo && c.hp <= c.mh
+        && p.lvl === c.lvl && p.at3.mh === c.at3.mh && p.mh > c.at3.mh && p.skill > p.at3.skill
+        && capped.sim.adapter.levelCap === 3 && !('levelCap' in plain.sim.adapter);
+    check('botLevelCap', ok, { capped: c, plain: p });
 }
 
 process.exit(failures ? 1 : 0);

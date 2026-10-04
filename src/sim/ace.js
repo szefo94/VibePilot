@@ -5,7 +5,7 @@
  *
  *   createAce(opts)              a new ace's state (the caller makes the body and the id)
  *   stepAce(ace, dt, world)      one step: sensors, decisions, flight, hard limits, weapons
- *   rewardAce(ace, xp, world)    XP; each level adds HP, skill and a full load of ammo
+ *   rewardAce(ace, xp, world)    XP; each level adds HP, skill and a full load of ammo (HP and skill up to world.levelCap)
  *   skillOf(ace, world)          reaction/aim quality of its tier, growing with its level
  *   clampAmmo(w, tier)           keep magazines within a tier's (tier changed mid-fight)
  *   stepAceBomb(bomb, dt, world) a falling bomb or napalm canister → true once it bursts on the ground or water
@@ -37,6 +37,9 @@
  *   decoy(m) · onContact(ace, target) · onFlares(ace) · fireGun(ace, target, muzzle, aim, damage) ·
  *   launchMissile(ace, side, target) · dropBomb(ace, weapon, position, velocity) · unitHit(ace, unit, damage, weapon) ·
  *   crash(ace) · collide(ace) → other | null · midAir(ace, other) · onChanged(ace) · onLevelUp(ace) · onMoved?(ace)
+ *   levelCap?                optional (D-09): the level its HP and skill stop growing at; levels keep counting.
+ *                            The multiplayer room sim sets it for capped modes; single-player's spWorld never does, so its
+ *                            numbers and rng draws are unchanged
  * Vectors passed to callbacks are scratch: copy them, never keep them.
  */
 import { MAP_BOUNDARY, RIVAL, acceleration, bombAoERadius, bombDamage, ceilingLevel, deceleration, gravity, groundLevel, maxPitchRate, maxRollRate, maxSpeed, maxYawRate, minSpeed, napalmDamage, napalmRadius, rotAccel, waterLevel } from '../config.js';
@@ -86,10 +89,16 @@ export function createAce({ id, callsign, group, hp, xp, level = 1, tier, lastKn
     return ace;
 }
 
-/** Reaction/aim quality for its tier; grows with its level. The flight envelope is the tier's, not the skill's. */
+/**
+ * The level its stats grow with: its level, held at world.levelCap when the world sets one (D-09: a multiplayer match
+ * caps the in-match boost at level 3). Single-player's spWorld sets no cap, so this is exactly ace.level ?? 1 there.
+ */
+const statLevel = (ace, world) => Math.min(ace.level ?? 1, world.levelCap ?? Infinity);
+
+/** Reaction/aim quality for its tier; grows with its level (up to world.levelCap). The flight envelope is the tier's, not the skill's. */
 export function skillOf(ace, world) {
     const t = world.tier(ace);
-    return Math.min(t.skillMax, t.skill + t.skillPerAce * ((ace.level ?? 1) - 1));
+    return Math.min(t.skillMax, t.skill + t.skillPerAce * (statLevel(ace, world) - 1));
 }
 
 // --- Targets ---------------------------------------------------------------------------------------
@@ -485,15 +494,21 @@ function usePickups(ace, world) {
     for (const m of markers) if (fresh(m)) { used.set(m, now); rewardAce(ace, 15, world); }
 }
 
-/** XP for an ace (kills, markers): each level adds HP, skill and a full load of ammo. */
+/**
+ * XP for an ace (kills, markers): each level adds HP, skill and a full load of ammo. Past an optional world.levelCap
+ * (D-09) the level keeps counting and still refills the ammo, but max HP (and its level-up heal) and skill stop rising.
+ */
 export function rewardAce(ace, xp, world) {
     if (!ace || !(ace.hp > 0)) return;
     ace.xp = (ace.xp ?? 0) + xp;
     for (let need = RIVAL.xpPerLevel * (ace.level ?? 1); ace.xp >= need && (ace.level ?? 1) < RIVAL.maxLevel; need = RIVAL.xpPerLevel * ace.level) {
         ace.xp -= need;
         ace.level = (ace.level ?? 1) + 1;
-        const add = Math.round(ace.maxHp * 0.15), tier = world.tier(ace);
-        ace.maxHp += add; ace.hp = Math.min(ace.maxHp, ace.hp + add + Math.round(ace.maxHp * 0.2));
+        const tier = world.tier(ace);
+        if (ace.level <= (world.levelCap ?? Infinity)) {
+            const add = Math.round(ace.maxHp * 0.15);
+            ace.maxHp += add; ace.hp = Math.min(ace.maxHp, ace.hp + add + Math.round(ace.maxHp * 0.2));
+        }
         Object.assign(ace.wpn, { gunAmmo: RIVAL.gunAmmo, gunReload: 0, mslAmmo: tier.mslAmmo, mslReload: 0, flareAmmo: tier.flareAmmo, flareReload: 0 });
         world.onLevelUp?.(ace);
     }
