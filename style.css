@@ -679,6 +679,32 @@ body.hide-reference #instructions, body.hide-reference #debug-info, body.hide-re
 /* Settings opened from the pause menu: hide the panel underneath instead of showing it through */
 body:has(#settings-dialog:not([hidden])) #paused { visibility: hidden; }
 
+/* ── Hangar (ui/hangar.js): tabs; the Pilot tab (ui/careerStats.js) ── */
+#hangar { z-index: 850; background: rgba(0, 8, 4, 0.92); gap: 10px; max-height: 100vh; max-height: 100dvh; }
+#hangar h2 { margin: 0; letter-spacing: 0.15em; text-transform: uppercase; }
+.hangar-tabs { display: flex; justify-content: center; }
+.hangar-tabs button {
+    font: inherit; font-size: 14px; letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--hud-primary); background: rgba(0, 30, 16, 0.6);
+    border: 1px solid var(--hud-border); padding: 5px 16px; margin-left: -1px;
+}
+.hangar-tabs button[aria-selected="true"] { background: rgba(0, 255, 136, 0.18); border-color: var(--hud-border-bright); color: var(--hud-amber); }
+.hangar-tabs button:focus-visible, .hangar-panel button:focus-visible, .hangar-panel textarea:focus-visible { outline: 2px solid var(--hud-amber); outline-offset: 2px; }
+.hangar-panel { width: min(640px, 94vw); text-align: left; }
+.pilot-rank { display: flex; align-items: center; gap: 14px; padding: 8px 12px; border: 1px solid var(--hud-border); background: rgba(0, 20, 12, 0.55); }
+.pilot-rank .insignia { flex: none; }
+.pilot-rank-info { flex: 1; min-width: 0; }
+.pilot-rank-name { font: bold 18px 'Orbitron', 'Share Tech Mono', sans-serif; color: var(--hud-amber); letter-spacing: 0.05em; }
+.pilot-rank-sub { font-size: 12px; opacity: 0.8; margin: 2px 0 6px; }
+.pilot-xp-bar { height: 8px; background: rgba(0, 255, 136, 0.12); border: 1px solid var(--hud-border); }
+.pilot-xp-fill { height: 100%; background: var(--hud-primary); box-shadow: 0 0 6px var(--hud-primary); }
+.pilot-xp-text { font-size: 12px; margin-top: 4px; opacity: 0.85; }
+@media (max-height: 500px) {
+    #hangar { padding: 8px 12px; gap: 6px; }
+    #hangar .menu-hint { display: none; }
+    .pilot-rank { padding: 4px 8px; }
+}
+
 /* ── Mission objective (game/mission.js) ───────────────────────── */
 #objective { position: absolute; top: auto; left: 50%; bottom: 140px; height: auto; transform: translateX(-50%); padding: 6px 14px; text-align: center; white-space: nowrap; font-size: 13px; }
 #objective-arrow { display: inline-block; margin-right: 8px; color: var(--hud-amber); transition: transform 0.1s linear; }

@@ -13,6 +13,9 @@ import { DEBUG_PARAMS } from '../debug/params.js';
 import { onSettingChange, setSetting, settings } from '../core/settings.js';
 import { _steerCursorEl, gameOverElement, pausedElement } from '../ui/dom.js';
 import { _deathGraphEl } from '../ui/debrief.js';
+import { onHook } from './hooks.js';
+import { requestPersist } from '../career/career.js';
+import { closeHangar, openHangar } from '../ui/hangar.js';
 
 const startMenu = document.getElementById('start-menu');
 const settingsDialog = document.getElementById('settings-dialog');
@@ -28,6 +31,8 @@ export function sessionPhase() {
 
 function activeMenu() {
     if (!settingsDialog.hidden) return settingsDialog;
+    const hangar = document.getElementById('hangar'); // ui/hangar.js, over the start menu
+    if (hangar) return hangar;
     if (state.awaitingStart) return startMenu;
     if (state.isPaused) return pausedElement;
     if (state.isGameOver) return _deathGraphEl.style.display === 'block' ? _deathGraphEl : gameOverElement;
@@ -50,6 +55,8 @@ function refresh() {
 
 export function startGame() {
     if (!state.awaitingStart) return;
+    requestPersist(); // a user gesture: ask the browser to keep the pilot career (career/career.js)
+    closeHangar();
     state.awaitingStart = false;
     startMenu.hidden = true;
     closeSettings();
@@ -148,6 +155,7 @@ document.addEventListener('click', e => {
     else if (action === 'replay') restart({ sameMap: true });
     else if (action === 'menu') goToMainMenu();
     else if (action === 'settings') openSettings();
+    else if (action === 'hangar') openHangar();
     else if (action === 'close-settings') closeSettings();
     else if (action === 'difficulty') setSetting('difficulty', button.dataset.value);
     else if (action === 'freaky') setSetting('freakyMode', !settings.freakyMode);
@@ -173,6 +181,8 @@ applyReferencePanels();
 syncDifficultyToggle();
 syncFreakyToggle();
 document.getElementById('start-best').textContent = state._highScore;
+// The Hangar opens once the world exists (03-06 builds its plane preview then)
+onHook('worldReady', () => document.querySelectorAll('[data-action="hangar"]').forEach(b => { b.disabled = false; }));
 if (DEBUG_PARAMS.autostart) {
     state.awaitingStart = false;
     startMenu.hidden = true;

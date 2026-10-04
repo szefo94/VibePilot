@@ -779,6 +779,36 @@ const probes = {
             && result.after.xp === 50000 && result.after.rank === 4 && result.after.storedXp === 50000 && result.after.backupXp === 500;
         return { ...result, pass };
     },
+    // PROF-03 / D-04 / D-06: the start menu's Hangar button opens the Pilot tab — insignia, full rank name, XP bar
+    careerRank: Object.assign(async page => {
+        const clearCareer = () => page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('vibepilot_career')) localStorage.removeItem(k); });
+        await clearCareer();
+        await page.reload({ waitUntil: 'load' });
+        await worldReady(page);
+        await page.waitForFunction(() => !document.querySelector('#start-menu [data-action="hangar"]').disabled, null, { timeout: 10000 });
+        const enabled = await page.evaluate(() => !document.querySelector('#start-menu [data-action="hangar"]').disabled);
+        await page.evaluate(async () => { (await import('./src/game/progression.js')).addXP(7000, 'kill'); });
+        await page.click('#start-menu [data-action="hangar"]');
+        const open = await page.evaluate(() => {
+            const h = document.getElementById('hangar');
+            return h && {
+                text: h.textContent, canvas: !!h.querySelector('.pilot-rank canvas'), modal: h.getAttribute('aria-modal'),
+                tab: h.querySelector('[role="tab"][aria-selected="true"]')?.textContent, startInert: document.getElementById('start-menu').inert,
+                fill: h.querySelector('.pilot-xp-fill')?.style.width,
+            };
+        });
+        await page.keyboard.press('Escape'); await wait(200);
+        const closed = await page.evaluate(async () => ({
+            gone: !document.getElementById('hangar'), awaiting: (await import('./src/state.js')).state.awaitingStart,
+            focus: document.activeElement?.closest('#start-menu') ? document.activeElement.dataset.action ?? document.activeElement.tagName : null,
+            startInert: document.getElementById('start-menu').inert, stored: JSON.parse(localStorage.getItem('vibepilot_career') ?? '{}').xp,
+        }));
+        await clearCareer();
+        const pass = enabled && !!open && open.text.includes('Aircraftman') && open.text.includes('Rank 2 of 20') && open.canvas
+            && open.modal === 'true' && open.tab === 'Pilot' && open.startInert
+            && closed.gone && closed.awaiting && closed.focus === 'hangar' && !closed.startInert && closed.stored === 7000; // closing flushes
+        return { enabled, open: open && { ...open, text: open.text.slice(0, 160) }, closed, pass };
+    }, { query: '' }),
     // #21 an enabled splash holds the simulation until dismissed
     // Combo: kills close together raise the multiplier; a close gun kill pays 1.5×
     async combo(page) {
