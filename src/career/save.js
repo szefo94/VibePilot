@@ -1,0 +1,213 @@
+/**
+ * The pilot career record: one versioned JSON object in browser storage, with a backup copy and a migration chain.
+ *   CAREER_KEY 'vibepilot_career'          the record (format 1)
+ *   BACKUP_KEY 'vibepilot_career_bak'      the previous good record, written before every primary write
+ *   CORRUPT_KEY 'vibepilot_career_corrupt' a damaged primary kept for recovery when the backup is damaged too
+ *   emptyRecord · migrate · sanitize · applyDelta   pure record logic (sanitize builds a fresh object, known keys only)
+ *   loadRecord(store) · flushDelta(store, delta)    storage I/O; `store` = { get, set } (Node tests pass a fake)
+ * Rank is never stored: it is derived from xp (catalog.js rankForXp). Nothing here throws; storage failures warn.
+ */
+import { storageGet, storageSet } from '../core/storage.js';
+import { MAX_RANK, MEDALS, cleanCosmetics, rankForXp } from './catalog.js';
+
+export const CAREER_KEY = 'vibepilot_career', BACKUP_KEY = 'vibepilot_career_bak', CORRUPT_KEY = 'vibepilot_career_corrupt';
+const LEGACY_BEST_KEY = 'vibepilot_hs'; // format 0: only the best score existed (game/gameOver.js)
+const FORMAT = 1, XP_MAX = 1e9, TALLY_MAX = 50, CALLSIGN_MAX = 24;
+export const KILL_KINDS = Object.freeze(['unit', 'ace', 'bot', 'pilot']);
+export const WEAPON_KEYS = Object.freeze(['gun', 'missile', 'bomb', 'napalm', 'ram']);
+const MATCH_KEYS = ['played', 'wins', 'losses', 'draws'];
+const COUNTERS = ['flownS', 'sorties', 'missions', 'aces', 'deaths'];
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+const DEFAULT_STORE = Object.freeze({ get: storageGet, set: storageSet });
+
+/** FNV-1a 32 of a string (UTF-16 code units) as 8 lowercase hex characters — a copy of src/net/hash.js (SP never loads src/net). */
+export function fnv1a32(str) {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 0x01000193);
+    }
+    return (h >>> 0).toString(16).padStart(8, '0');
+}
+
+const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+const obj = v => (isObj(v) ? v : {});
+/** Own properties only: a damaged or hostile record can't reach anything through its prototype. */
+const own = (o, k) => (isObj(o) && Object.hasOwn(o, k) ? o[k] : undefined);
+/** A stored count: finite, ≥ 0, whole; anything else (NaN, strings, negatives) → 0. */
+const count = (v, max = Number.MAX_SAFE_INTEGER) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.floor(Math.max(0, v))) : 0);
+/** A delta amount: finite and > 0, else 0 (fractions allowed; sanitize floors the result). */
+const amount = v => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
+
+/** A nemesis callsign as stored: NFC, ≤ 24 printable characters (letters, digits, space, _ . ' -); else ''. */
+export function cleanCallsign(name) {
+    if (typeof name !== 'string') return '';
+    const n = name.normalize('NFC').trim();
+    return n.length <= CALLSIGN_MAX && /^[\p{L}\p{N} _.'-]+$/u.test(n) && !FORBIDDEN_KEYS.has(n) ? n : '';
+}
+
+export function emptyRecord() {
+    return {
+        v: FORMAT, xp: 0,
+        stats: {
+            flownS: 0, sorties: 0, bestScore: 0, missions: 0, aces: 0, deaths: 0,
+            kills: { unit: 0, ace: 0, bot: 0, pilot: 0 },
+            weapons: { gun: 0, missile: 0, bomb: 0, napalm: 0, ram: 0 },
+            matches: { played: 0, wins: 0, losses: 0, draws: 0 },
+            medals: {},
+        },
+        nemesis: { tally: {} },
+        cosmetics: cleanCosmetics(null, 1),
+        seen: { rank: 1 },
+        updatedAt: 0,
+    };
+}
+
+const pickCounts = (src, keys) => Object.fromEntries(keys.map(k => [k, count(own(src, k))]));
+
+function cleanTally(t) {
+    const merged = new Map();
+    for (const [k, e] of Object.entries(obj(t))) {
+        const name = cleanCallsign(k), n = count(own(e, 'n')), at = count(own(e, 'at'));
+        if (!name || n <= 0) continue;
+        const cur = merged.get(name);
+        merged.set(name, cur ? { n: cur.n + n, at: Math.max(cur.at, at) } : { n, at });
+    }
+    // keep the highest counts; a stable order so the same record always serialises the same way
+    const top = [...merged].sort((a, b) => b[1].n - a[1].n || b[1].at - a[1].at || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).slice(0, TALLY_MAX);
+    return Object.fromEntries(top);
+}
+
+/** A fresh record from known keys only: every number clamped, medal ids from MEDALS, locked cosmetics reset. */
+export function sanitize(raw) {
+    const r = obj(raw), s = obj(own(r, 'stats'));
+    const xp = count(own(r, 'xp'), XP_MAX);
+    const medals = {};
+    for (const m of MEDALS) { const n = count(own(own(s, 'medals'), m.id)); if (n > 0) medals[m.id] = n; }
+    const seenRank = count(own(own(r, 'seen'), 'rank'));
+    return {
+        v: FORMAT, xp,
+        stats: {
+            flownS: count(own(s, 'flownS')), sorties: count(own(s, 'sorties')), bestScore: count(own(s, 'bestScore')),
+            missions: count(own(s, 'missions')), aces: count(own(s, 'aces')), deaths: count(own(s, 'deaths')),
+            kills: pickCounts(own(s, 'kills'), KILL_KINDS),
+            weapons: pickCounts(own(s, 'weapons'), WEAPON_KEYS),
+            matches: pickCounts(own(s, 'matches'), MATCH_KEYS),
+            medals,
+        },
+        nemesis: { tally: cleanTally(own(own(r, 'nemesis'), 'tally')) },
+        cosmetics: cleanCosmetics(own(r, 'cosmetics'), rankForXp(xp)),
+        seen: { rank: Math.min(MAX_RANK, Math.max(1, seenRank)) },
+        updatedAt: count(own(r, 'updatedAt')),
+    };
+}
+
+/**
+ * Bring a parsed record to the current format; null when it can't be (not an object, or a newer/unknown version).
+ * Format 0 (no `v`): only the legacy best score existed — seeded from `legacy.bestScore`.
+ */
+export function migrate(raw, legacy = { bestScore: 0 }) {
+    if (!isObj(raw)) return null;
+    let rec = raw;
+    const v = own(rec, 'v');
+    if (v === undefined || v === 0) {
+        const s = obj(own(rec, 'stats'));
+        rec = { ...rec, v: 1, stats: { ...s, bestScore: Math.max(count(own(s, 'bestScore')), count(own(legacy, 'bestScore'))) } };
+    }
+    return own(rec, 'v') === FORMAT ? rec : null;
+}
+
+/**
+ * The record with a delta added (a fresh, sanitized object; the input is not changed). A delta may carry
+ * xp, bestScore (max), stats counters (kills/weapons/matches/medals sub-counts), tally ({ callsign: { n, at } }:
+ * n adds, at = max), cosmetics (replaces the given kinds) and seen ({ rank }: max).
+ */
+export function applyDelta(record, delta) {
+    const r = sanitize(record), d = obj(delta), ds = obj(own(d, 'stats'));
+    r.xp += amount(own(d, 'xp'));
+    r.stats.bestScore = Math.max(r.stats.bestScore, amount(own(d, 'bestScore')));
+    for (const k of COUNTERS) r.stats[k] += amount(own(ds, k));
+    for (const [group, keys] of [['kills', KILL_KINDS], ['weapons', WEAPON_KEYS], ['matches', MATCH_KEYS]]) {
+        for (const k of keys) r.stats[group][k] += amount(own(own(ds, group), k));
+    }
+    for (const m of MEDALS) {
+        const n = amount(own(own(ds, 'medals'), m.id));
+        if (n > 0) r.stats.medals[m.id] = (r.stats.medals[m.id] ?? 0) + n;
+    }
+    for (const [k, e] of Object.entries(obj(own(d, 'tally')))) {
+        const name = cleanCallsign(k), n = amount(own(e, 'n')), at = amount(own(e, 'at'));
+        if (!name || (!n && !at)) continue;
+        const cur = Object.hasOwn(r.nemesis.tally, name) ? r.nemesis.tally[name] : { n: 0, at: 0 };
+        r.nemesis.tally[name] = { n: cur.n + n, at: Math.max(cur.at, at) };
+    }
+    const cos = own(d, 'cosmetics');
+    if (isObj(cos)) for (const kind of Object.keys(r.cosmetics)) if (typeof own(cos, kind) === 'string') r.cosmetics[kind] = cos[kind];
+    const seen = own(own(d, 'seen'), 'rank');
+    if (typeof seen === 'number' && Number.isFinite(seen)) r.seen.rank = Math.max(r.seen.rank, seen);
+    return sanitize(r);
+}
+
+function legacyBest(store) {
+    const raw = store.get(LEGACY_BEST_KEY);
+    const n = typeof raw === 'string' && /^\d+$/.test(raw.trim()) ? Number(raw.trim()) : NaN;
+    return Number.isSafeInteger(n) ? n : 0;
+}
+
+function write(store, key, value) {
+    try {
+        if (store.set(key, value) === false) console.warn(`career: ${key} kept in memory only (storage unavailable)`);
+    } catch (e) { console.warn('career:', e); }
+}
+
+/**
+ * The stored record → { record, source, notice }. source: 'primary' (it loaded), 'backup' (the primary was
+ * damaged or missing and the backup loaded), 'fresh' (both damaged: the bad primary string is kept under
+ * CORRUPT_KEY first), 'migrated' (no career yet: format 0 from the legacy best score). notice: a line for the
+ * player, or null.
+ */
+export function loadRecord(store = DEFAULT_STORE) {
+    const legacy = { bestScore: legacyBest(store) };
+    const parse = text => {
+        if (typeof text !== 'string') return null;
+        try {
+            const rec = migrate(JSON.parse(text), legacy);
+            return rec ? sanitize(rec) : null;
+        } catch { return null; }
+    };
+    const primary = store.get(CAREER_KEY);
+    const hasPrimary = typeof primary === 'string';
+    const fromPrimary = parse(primary);
+    if (fromPrimary) return { record: fromPrimary, source: 'primary', notice: null };
+    const fromBackup = parse(store.get(BACKUP_KEY));
+    if (fromBackup) {
+        return { record: fromBackup, source: 'backup', notice: hasPrimary ? 'Pilot save was damaged — restored from backup' : 'Pilot save was missing — restored from backup' };
+    }
+    const fresh = sanitize(migrate({}, legacy));
+    if (!hasPrimary) return { record: fresh, source: 'migrated', notice: null };
+    if (store.get(CORRUPT_KEY) !== primary) write(store, CORRUPT_KEY, primary);
+    return { record: fresh, source: 'fresh', notice: 'Pilot save was damaged — starting a new pilot; the damaged copy was kept' };
+}
+
+/** Write a record as the primary (no backup step): repairing a damaged primary after loadRecord, or an import. */
+export function writePrimary(store = DEFAULT_STORE, record) {
+    const rec = sanitize(record);
+    write(store, CAREER_KEY, JSON.stringify(rec));
+    return rec;
+}
+
+/**
+ * Commit a delta onto the LATEST stored record, synchronously (no await between the read and the write, so a
+ * pagehide flush completes): read → apply → back up the previous good primary → write. Another tab's progress
+ * stored meanwhile is kept, since only this delta is added. A delta that changes nothing writes nothing.
+ * Returns the record now stored.
+ */
+export function flushDelta(store = DEFAULT_STORE, delta) {
+    const loaded = loadRecord(store);
+    const next = applyDelta(loaded.record, delta);
+    if (JSON.stringify(next) === JSON.stringify(loaded.record)) return loaded.record;
+    next.updatedAt = Date.now();
+    if (loaded.source === 'primary') write(store, BACKUP_KEY, store.get(CAREER_KEY));
+    write(store, CAREER_KEY, JSON.stringify(next));
+    return next;
+}

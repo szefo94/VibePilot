@@ -17,8 +17,14 @@ export function comboState() {
 /** combat/hits.js: the next rewarded kill was a gun kill up close (or not). */
 export function markCloseKill(close) { closeNext = close; }
 
-export function addXP(a) {
+/** Career listeners (src/career/career.js): called with (amount, source) for every XP gain that counts. */
+const xpListeners = [];
+export function onXp(fn) { xpListeners.push(fn); }
+
+/** In-flight XP and levelling; `source` tells listeners where it came from ('kill' from awardKill, else 'other'). */
+export function addXP(a, source = 'other') {
     if (state.isGameOver) return;
+    for (const fn of xpListeners) fn(a, source);
     state.xp += a;
     while (state.xp >= state.xpToNextLevel) {
         state.level++; state.xp -= state.xpToNextLevel; state.xpToNextLevel = Math.floor(state.xpToNextLevel * 1.5);
@@ -56,5 +62,5 @@ export function awardKill(xpValue) {
     if (close) closeAt = performance.now();
     state.score += Math.round(xpValue * _addKill() * bonus);
     scoreElement.textContent = state.score;
-    addXP(Math.round(xpValue * bonus));
+    addXP(Math.round(xpValue * bonus), 'kill');
 }

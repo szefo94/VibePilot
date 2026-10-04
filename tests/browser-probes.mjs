@@ -677,6 +677,35 @@ const probes = {
             return { highScore: state._highScore, shown, pass: state.isGameOver && shown === 'block' && state._highScore === 1234 };
         });
     }, { init: () => Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('denied', 'SecurityError'); } }) }),
+    // PROF-01/03: single-player XP lands in the saved career, survives a reload and gives a rank (src/career)
+    async careerSave(page) {
+        const clearCareer = () => page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('vibepilot_career')) localStorage.removeItem(k); });
+        const reload = async () => {
+            await page.reload({ waitUntil: 'load' });
+            await worldReady(page);
+            await page.evaluate(async () => { (await import('./src/state.js')).state.isPaused = true; }); // no stray flight XP
+        };
+        await clearCareer();
+        await reload();
+        const earned = await page.evaluate(async () => {
+            const { addXP } = await import('./src/game/progression.js');
+            const C = await import('./src/career/career.js');
+            const before = C.careerView().xp;
+            addXP(7000, 'kill');
+            C.flush();
+            return { before, after: C.careerView().xp };
+        });
+        await reload();
+        const reloaded = await page.evaluate(async () => {
+            const C = await import('./src/career/career.js');
+            const v = C.careerView(), r = C.careerRank();
+            return { xp: v.xp, rank: r.rank, name: r.name, seen: v.seen.rank, source: C._careerLoad.source };
+        });
+        await clearCareer();
+        const pass = earned.before === 0 && earned.after === 7000
+            && reloaded.xp === 7000 && reloaded.rank === 2 && reloaded.name === 'Aircraftman' && reloaded.seen === 2 && reloaded.source === 'primary';
+        return { earned, reloaded, pass };
+    },
     // #21 an enabled splash holds the simulation until dismissed
     // Combo: kills close together raise the multiplier; a close gun kill pays 1.5×
     async combo(page) {
