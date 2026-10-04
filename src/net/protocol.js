@@ -184,14 +184,16 @@ export const BOT_STARS = Object.freeze({ hard: 3, medium: 2, easy: 1 });
 
 /** Message types. C→S client to server, S→C server to client. */
 export const MSG = Object.freeze({
-    HELLO: 'hello',       // C→S  { v, mode, room, name, seed, rules?: { sl, tl, ts, mh }, nem? } — rules (cleanRules; tl in minutes, 0: none)
+    HELLO: 'hello',       // C→S  { v, mode, room, name, seed, rules?: { sl, tl, ts, mh }, nem?, pilot? } — rules (cleanRules; tl in minutes, 0: none)
                           //   only count on the HELLO that creates a non-default room; nem: the pilot's nemesis callsign (career),
-                          //   honoured only when it is a pool or single-player ace callsign (callsigns.js cleanNemesis)
-    WELCOME: 'welcome',   // S→C  { units: { n: { weapon: damage } }, id, slot, team, score, mode, room, seed, hostId, spawn: {p, q}, players: [{ id, name, slot, team }],
+                          //   honoured only when it is a pool or single-player ace callsign (callsigns.js cleanNemesis); pilot: the
+                          //   career's public look { rank, paint, decal, title, trail } (catalog.js cleanPilot on the server: rank 1..20,
+                          //   catalog ids unlocked at that rank, anything else the default) — relayed in JOIN and WELCOME.players
+    WELCOME: 'welcome',   // S→C  { units: { n: { weapon: damage } }, id, slot, team, score, mode, room, seed, hostId, spawn: {p, q}, players: [{ id, name, slot, team, pilot }],
                           //        rules: { scoreLimit, timeLimitMs, teamSize, maxHumans } (the room's, cleanRules),
                           //        world: 'ready' | 'pending' (the room's World Manifest), bots: BOT_ROSTER.bots (serverBots), unitHp: { n: hp } (damaged units, server unit authority) }
     REJECT: 'reject',     // S→C  { reason } then close
-    JOIN: 'join',         // S→C  { id, name, slot, team } (team: 0/1 in tdm, else null)
+    JOIN: 'join',         // S→C  { id, name, slot, team, pilot } (team: 0/1 in tdm, else null; pilot: the cleaned HELLO.pilot)
     LEAVE: 'leave',       // S→C  { id }
     HOST: 'host',         // S→C  { hostId } — co-op authority moved (host left)
     STATE: 'state',       // C→S  { p:[x,y,z], q:[x,y,z,w], s:speed, hp, mh: max hp, f } — own plane (f: FLAGS bits), validated

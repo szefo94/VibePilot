@@ -1579,6 +1579,42 @@ await tlsSrv.close();
     await nsrv.close();
 }
 
+// Pilot identity (PROF-04, D-04): HELLO.pilot { rank, paint, decal, title, trail } is cleaned by the server (catalog ids
+// unlocked at a rank clamped to 1..20; anything else the default) and relayed in JOIN and WELCOME.players — never free text
+{
+    const psrv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0, match: NO_LIFECYCLE }), url = `ws://127.0.0.1:${psrv.port}`, open = [];
+    const join = async (room, name, pilot) => { const c = await client({ room, name, ...(pilot === undefined ? {} : { pilot }) }, url); open.push(c); return c; };
+    const legend = { rank: 20, paint: 'gold_leaf', decal: 'skull', title: 'living_legend', trail: 'gold' };
+    const p0 = await join('pilots', 'Watcher');
+    const p1 = await join('pilots', 'Legend', legend);
+    const p2 = await join('pilots', 'Second');
+    await until(() => got(p1, MSG.JOIN).length >= 1);
+    const p3 = await join('pilots', 'Third');
+    const joinPilot = got(p1, MSG.JOIN).find(m => m.name === 'Second')?.pilot;
+    const seenBy2 = got(p2, MSG.WELCOME)[0]?.players.find(p => p.name === 'Legend')?.pilot;
+    const seenBy3 = p3.first.players.find(p => p.name === 'Legend')?.pilot;
+    await until(() => got(p2, MSG.JOIN).some(m => m.name === 'Third'));
+    const joinLegend = got(p0, MSG.JOIN).find(m => m.name === 'Legend')?.pilot;
+    const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+    check('pilotRelayed', same(joinLegend, legend) && same(seenBy2, legend) && same(seenBy3, legend) && same(joinPilot, { rank: 1, paint: 'factory', decal: 'none', title: 'none', trail: 'off' })
+        && same(got(p2, MSG.JOIN).find(m => m.name === 'Third')?.pilot, { rank: 1, paint: 'factory', decal: 'none', title: 'none', trail: 'off' }), { joinLegend, seenBy2, seenBy3, joinPilot });
+
+    const q1 = await join('pilotclean', 'Watcher');
+    await join('pilotclean', 'Cheat', { rank: 99, paint: 'nope', title: '<b>x</b>', decal: 'eagle', trail: { x: 1 }, extra: 'free text' });
+    await join('pilotclean', 'Rookie', { rank: 2, paint: 'gold_leaf', decal: 'roundel', trail: 'crimson' });
+    await join('pilotclean', 'Nothing');
+    await join('pilotclean', 'Junk', 'free text pilot');
+    await until(() => got(q1, MSG.JOIN).length >= 4);
+    const pil = n => got(q1, MSG.JOIN).find(m => m.name === n)?.pilot;
+    const def = { paint: 'factory', decal: 'none', title: 'none', trail: 'off' };
+    check('pilotCleaned', same(pil('Cheat'), { rank: 20, ...def, decal: 'eagle' }) && same(pil('Rookie'), { rank: 2, ...def })
+        && same(pil('Nothing'), { rank: 1, ...def }) && same(pil('Junk'), { rank: 1, ...def })
+        && !JSON.stringify(got(q1, MSG.JOIN)).includes('free text') && !JSON.stringify(got(q1, MSG.JOIN)).includes('<b>'),
+    { cheat: pil('Cheat'), rookie: pil('Rookie'), nothing: pil('Nothing'), junk: pil('Junk') });
+    for (const c of open) c.ws.close();
+    await psrv.close();
+}
+
 // Sweep B (D-02): a bench server lets a new room's first HELLO set its team size (bts, 1..benchTeamSize); production can't
 {
     const SEED = 929, M = manifest(SEED, 'tdm', [field(-150, -150, 26, 26, (i, j) => 20 + i * 0.1 + j * 0.05)], []);

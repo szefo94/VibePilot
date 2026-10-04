@@ -8,7 +8,7 @@ import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { startMpServer } from '../server/server.mjs';
-import { BOT_STARS, MSG } from '../src/net/protocol.js';
+import { BOT_STARS, MSG, TEAMS } from '../src/net/protocol.js';
 import { resolveServer } from '../src/net/servers.js';
 
 const PORT = 8790;
@@ -246,6 +246,27 @@ try {
     const fx = await A.evaluate(async () => { const s = (await import('./src/mp/bots.js')).botStats(); return { shotsDrawn: s.shotsDrawn, tracers: s.tracers, firingFlag: s.bots.some(x => x.firing) }; });
     const fired = [...mp.debugRoom('tdm:probe').sim.bots.values()].reduce((n, x) => n + x.shots, 0);
     check('tdmBotTracersFromServer', drew && fired > 0 && !fx.firingFlag, { fired, ...fx });
+
+    // Pilot identity (PROF-04, D-04, D-07): Alpha imports a rank-20 career in Gold Leaf with the skull, a gold trail and a title
+    // and rejoins (a reload, as after a Hangar change); Bravo's view of Alpha wears that paint and decal with Alpha's team band,
+    // and the name tag carries rank 20 and the catalog title. Painting after worldReady keeps every map hash equal
+    {
+        await A.evaluate(async () => {
+            const C = await import('./src/career/career.js'), S = await import('./src/career/save.js'), { RANKS } = await import('./src/career/catalog.js');
+            const look = { paint: 'gold_leaf', decal: 'skull', title: 'living_legend', trail: 'gold' };
+            C.applyImport(S.decodeCode(S.exportCode({ ...C.careerView(), xp: RANKS[19].xp, cosmetics: look })).record);
+        });
+        await A.reload({ waitUntil: 'load' });
+        await until(A, async () => (await import('./src/net/net.js')).net.status === 'online' && (await import('./src/entities/registry.js')).groundUnits.some(u => u.userData.netId));
+        a = await stats(A);
+        const seen = await until(B, async id => (await import('./src/mp/remotePlanes.js'))._remoteDebug().some(v => v.id === id && v.paint === 'gold_leaf'), a.id, 30000);
+        const view = await B.evaluate(async id => (await import('./src/mp/remotePlanes.js'))._remoteDebug().find(v => v.id === id) ?? null, a.id);
+        const aWorld = await until(A, async () => (await import('./src/mp/worldManifest.js')).worldManifestState().ok, undefined, 30000);
+        check('tdmPeerCosmetics', seen && a.team === 0 && view?.paint === 'gold_leaf' && view.decal === 'skull' && view.trail === 'gold' && view.band === TEAMS[a.team].color
+            && view.rank === 20 && view.title === 'living_legend' && view.tagTitle === 'Living Legend' && view.decalMesh && view.bandMesh
+            && aWorld && mp.stats().worldMismatches === 0, { seen, team: a.team, view, aWorld, mismatches: mp.stats().worldMismatches });
+        await A.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('vibepilot_career')) localStorage.removeItem(k); });
+    }
 
     // Bring a server bot (as if it had flown there) in front of a player's accepted position on the server
     const room = () => mp.debugRoom('tdm:probe');

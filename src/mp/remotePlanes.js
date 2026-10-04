@@ -8,14 +8,22 @@
  * weapon, the lock-on reticle and missile homing treat it as a target (not a teammate's, in tdm); hits.js hands its hits to `onHit`
  * (which reports them to the server) instead of damaging it locally, and flying into it calls `onRam` (in tdm a ram claim the
  * server checks: both go down, each credited with the other's kill, BOT-10).
+ *
+ * Pilot identity (PROF-04, D-04, D-07): a plane wears its pilot's paint and decal (player/paint.js buildPaintedPlane, from the
+ * server-cleaned peer.pilot catalog ids) with a band in its team colour on the wing tips and fin (TDM; the slot colour in other
+ * modes), and its name tag shows the rank insignia before the name and the title (catalog text, never client text) under it.
+ * Views are built only after worldReady: every three.js object draws Math.random for its uuid, and before the world exists
+ * that is the seeded map stream (Pitfall 2) — a paint built early would move the map and break the World Manifest hash.
  */
 import { camera, scene } from '../core/scene.js';
 import { createExplosion } from '../effects/effects.js';
 import { airUnits } from '../entities/registry.js';
 import { net, serverNow } from '../net/net.js';
 import { FLAGS, TEAMS } from '../net/protocol.js';
-import { kitMaterial } from '../core/meshkit.js';
-import { playerFuselageGeo, playerTailGeo, playerWingGeo } from '../entities/models.js';
+import { onHook } from '../game/hooks.js';
+import { buildPaintedPlane } from '../player/paint.js';
+import { COSMETICS, DEFAULT_COSMETICS } from '../career/catalog.js';
+import { drawInsignia } from '../ui/insignia.js';
 
 const INTERP_DELAY = 100;    // ms — two snapshots at 20 Hz, plus jitter
 const EXTRAPOLATE_MAX = 250; // ms
@@ -28,17 +36,16 @@ export const colorOf = slot => (slot === 'ace' ? 0xff33cc : slot === 't0' || slo
 export const colorKey = peer => (peer.team === 0 || peer.team === 1 ? `t${peer.team}` : peer.slot);
 export const cssColor = slot => `#${colorOf(slot).toString(16).padStart(6, '0')}`;
 
-// The player's own model (entities/models.js), tinted in each player's colour: the kit material's colour multiplies
-// the model's white-and-grey vertex colours
-const bodyMats = new Map(); // colour → material
+// The player's own model in the pilot's paint (player/paint.js: shared geometries and one shared material) with a band
+// in the pilot's colour key (team colour in tdm)
+const DEFAULT_PILOT = Object.freeze({ rank: 1, ...DEFAULT_COSMETICS });
 // Made with the first remote plane, not at module load (a uuid draw there would shift the seeded ?seed= map stream)
 let laserGeo = null, laserMat = null;
+let worldReady = false; // no view before the world exists (see the header)
+onHook('worldReady', () => { worldReady = true; });
 
-function buildPlane(slot) {
-    const color = colorOf(slot);
-    if (!bodyMats.has(color)) bodyMats.set(color, kitMaterial({ color, metalness: 0.25, roughness: 0.6 }));
-    const mat = bodyMats.get(color), g = new THREE.Group();
-    for (const geo of [playerFuselageGeo, playerWingGeo(-1), playerWingGeo(1), playerTailGeo]) g.add(new THREE.Mesh(geo, mat));
+function buildPlane(slot, pilot) {
+    const g = buildPaintedPlane(pilot ?? DEFAULT_PILOT, { band: colorOf(slot) });
     laserGeo ??= new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 2), new THREE.Vector3(0, 0, 1500)]); // as player/plane.js
     laserMat ??= new THREE.LineBasicMaterial({ color: 0x00ff00 });
     const laser = new THREE.Line(laserGeo, laserMat); laser.visible = false;
@@ -47,17 +54,24 @@ function buildPlane(slot) {
     return g;
 }
 
+/** A title id → its catalog text ('' for none or unknown): a tag never shows text a client sent. */
+const titleText = id => COSMETICS.title.find(t => t.id === id)?.text ?? '';
+const LABEL_W = 512, LABEL_H = 200;
+
 /**
  * Name tag + HP bar above the plane (bots.js reuses it for bots and aces), a little wider than its 12-unit wingspan; it
- * shrinks with distance like the plane. `bot`: a small grey BOT badge after the name, then `stars` (its tier: ★ weak,
+ * shrinks with distance like the plane. A player: `rank` (1..20) draws the insignia before the name, `title` (a catalog id)
+ * a smaller italic line under it. `bot`: a small grey BOT badge after the name, then `stars` (its tier: ★ weak,
  * ★★ average, ★★★ ace) — a bot is never shown as a player (BOT-05).
  */
-export function buildLabel(name, slot, { bot = false, stars = 0 } = {}) {
-    const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 160;
+export function buildLabel(name, slot, { bot = false, stars = 0, rank = 0, title = '' } = {}) {
+    const canvas = document.createElement('canvas'); canvas.width = LABEL_W; canvas.height = LABEL_H;
     const texture = new THREE.CanvasTexture(canvas);
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false, fog: false }));
-    sprite.scale.set(14, 4.4, 1); sprite.renderOrder = 2;
-    const label = { sprite, canvas, texture, name, slot, hp: -1, bot: !!bot, stars: Math.max(0, Math.min(3, stars | 0)) };
+    sprite.scale.set(14, 14 * LABEL_H / LABEL_W, 1); sprite.renderOrder = 2;
+    const r = Number.isFinite(rank) ? Math.max(0, Math.min(20, Math.floor(rank))) : 0;
+    const label = { sprite, canvas, texture, name, slot, hp: -1, bot: !!bot, stars: Math.max(0, Math.min(3, stars | 0)),
+        rank: bot ? 0 : r, title: bot ? '' : titleText(title), titleId: bot ? 'none' : (COSMETICS.title.some(t => t.id === title) ? title : 'none') };
     drawLabel(label, 100);
     return label;
 }
@@ -66,11 +80,15 @@ export function drawLabel(label, hp, maxHp = 100) {
     if (pct === label.hp) return;
     label.hp = pct; hp = pct;
     const ctx = label.canvas.getContext('2d');
-    ctx.clearRect(0, 0, 512, 160);
-    ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, 0, 512, 160);
-    ctx.fillStyle = cssColor(label.slot); ctx.fillRect(0, 0, 14, 160);
+    ctx.clearRect(0, 0, LABEL_W, LABEL_H);
+    ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, 0, LABEL_W, LABEL_H);
+    ctx.fillStyle = cssColor(label.slot); ctx.fillRect(0, 0, 14, LABEL_H);
     drawName(ctx, label);
-    const x = 34, y = 100, w = 458, h = 40;
+    if (label.title) { // the catalog title, smaller and in italics under the name
+        ctx.font = 'italic 34px sans-serif'; ctx.fillStyle = '#e6c25a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(label.title, 263, 112, 470);
+    }
+    const x = 34, y = 142, w = 458, h = 40;
     ctx.fillStyle = 'rgba(255,68,68,0.45)'; ctx.fillRect(x, y, w, h);
     ctx.fillStyle = hp > 50 ? '#00ff88' : hp > 25 ? '#ffcc00' : '#ff4444'; ctx.fillRect(x, y, w * hp / 100, h);
     ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 4; ctx.strokeRect(x, y, w, h);
@@ -81,7 +99,14 @@ export function drawLabel(label, hp, maxHp = 100) {
 function drawName(ctx, label) {
     ctx.textBaseline = 'middle';
     ctx.font = 'bold 64px monospace'; ctx.fillStyle = '#fff';
-    if (!label.bot) { ctx.textAlign = 'center'; ctx.fillText(label.name, 263, 52, 470); return; }
+    if (!label.bot) { // a player: the rank insignia, then the name, centred together
+        const ins = label.rank >= 1 ? 64 : 0, gap = ins ? 14 : 0;
+        const nameW = Math.min(ctx.measureText(label.name).width, 470 - ins - gap);
+        let x = 263 - (ins + gap + nameW) / 2;
+        if (ins) { drawInsignia(ctx, label.rank, x, 20, ins); x += ins + gap; }
+        ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.fillText(label.name, x, 52, nameW);
+        return;
+    }
     const stars = '★'.repeat(label.stars);
     ctx.font = 'bold 28px sans-serif'; const badgeW = ctx.measureText('BOT').width + 16;
     ctx.font = '34px sans-serif'; const starsW = stars ? ctx.measureText(stars).width + 10 : 0;
@@ -108,8 +133,9 @@ export function enablePvpTargets(hit, ram = null) { onHit = hit; onRam = ram; ta
 function viewFor(peer) {
     let v = views.get(peer.id);
     if (!v) {
-        const key = colorKey(peer);
-        v = { id: peer.id, group: buildPlane(key), label: buildLabel(peer.name, key), alive: true, name: peer.name, slot: key, unit: null };
+        const key = colorKey(peer), pilot = peer.pilot ?? DEFAULT_PILOT;
+        v = { id: peer.id, group: buildPlane(key, pilot), label: buildLabel(peer.name, key, { rank: pilot.rank, title: pilot.title }), alive: true, name: peer.name, slot: key, unit: null,
+            pilot, band: colorOf(key) };
         v.group.visible = v.label.sprite.visible = false;
         scene.add(v.group, v.label.sprite);
         if (targetable && !(peer.team !== null && peer.team === net.team)) { // teammates are never targets
@@ -156,6 +182,7 @@ export function sampleAt(samples, t, group) {
 
 /** Once per rendered frame. */
 export function updateRemotePlanes() {
+    if (!worldReady) return; // peers wait for the world (no view, no three.js object yet)
     const now = serverNow(), t = now - INTERP_DELAY;
     for (const peer of net.peers.values()) {
         const v = viewFor(peer);
@@ -189,6 +216,12 @@ export function remoteRadarBlips(blips) {
     for (const v of views.values()) {
         if (v.group.visible) blips.push({ wx: v.group.position.x, wz: v.group.position.z, color: cssColor(v.slot), shape: 'ace', label: v.name });
     }
+}
+
+/** Tests: what each remote plane shows — { id, paint, decal, trail, band (colour number), rank, title (id) }. */
+export function _remoteDebug() {
+    return [...views.values()].map(v => ({ id: v.id, paint: v.pilot.paint, decal: v.pilot.decal, trail: v.pilot.trail, band: v.band, rank: v.label.rank, title: v.label.titleId,
+        tagTitle: v.label.title, decalMesh: !!v.group.getObjectByName('decal'), bandMesh: !!v.group.getObjectByName('band') }));
 }
 
 /** Remove every remote plane (connection lost). */

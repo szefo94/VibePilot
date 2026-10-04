@@ -17,14 +17,16 @@
  * Every HTTP call to the server (/rooms, POST /world) goes to httpOrigin(), derived from net.url.
  *
  * HELLO also carries the career's nemesis callsign (nem; src/career/career.js nemesis()): the server names the enemy
- * team's ace after it when it is a known bot / ace callsign (PROF-05).
+ * team's ace after it when it is a known bot / ace callsign (PROF-05), and the pilot's public look (pilot: careerPilot() —
+ * rank and cosmetic ids), which the server cleans and relays to the room in JOIN / WELCOME.players (peer.pilot, PROF-04).
  *
  * Joining a room whose map seed differs from ours reloads the page onto the room's seed, so everyone flies the
  * same world. Peers are updated from the server's room snapshots (SNAP); src/mp/ renders them.
  */
 import { cleanName, cleanRoom, decode, DEFAULT_MODE, DEFAULT_ROOM, encode, LIMITS, MODES, MSG, PROTOCOL_VERSION } from './protocol.js';
 import { resolveServer } from './servers.js';
-import { nemesis } from '../career/career.js';
+import { careerPilot, nemesis } from '../career/career.js';
+import { cleanPilot } from '../career/catalog.js';
 
 const params = new URLSearchParams(location.search);
 const mpParam = params.get('mp');
@@ -47,7 +49,7 @@ export const net = {
     id: null,
     hostId: null,
     rtt: 0,           // ms
-    peers: new Map(), // id → { id, name, slot, samples: [{ t, p, q, hp, alive }] (server time, oldest first) }
+    peers: new Map(), // id → { id, name, slot, team, pilot, samples: [{ t, p, q, hp, alive }] (server time, oldest first) }
     clockOffset: Infinity, // min(local receive time − server time): local ms = server ms + clockOffset
 };
 /** Opened without a room (any server: explicit, public or same): show the room picker before connecting. */
@@ -78,7 +80,7 @@ function setStatus(status, error = '') { net.status = status; net.error = error;
 function connect() {
     setStatus('connecting', retry ? `reconnecting (${retry})…` : '');
     try { ws = new WebSocket(url); } catch { fail(`bad server URL: ${url}`); return; }
-    ws.onopen = () => ws.send(encode(MSG.HELLO, { v: PROTOCOL_VERSION, mode: net.mode, room: net.room, name: net.name, seed: window.__vpSeed, rules: rulesParam, nem: nemesis()?.callsign }));
+    ws.onopen = () => ws.send(encode(MSG.HELLO, { v: PROTOCOL_VERSION, mode: net.mode, room: net.room, name: net.name, seed: window.__vpSeed, rules: rulesParam, nem: nemesis()?.callsign, pilot: careerPilot() }));
     ws.onmessage = e => { const m = decode(e.data); if (m) receive(m); };
     ws.onclose = () => {
         const was = net.status;
@@ -93,7 +95,7 @@ function connect() {
 }
 function fail(reason) { rejected = true; setStatus('error', reason); }
 
-const addPeer = p => net.peers.set(p.id, { id: p.id, name: p.name, slot: p.slot, team: p.team ?? null, samples: [] });
+const addPeer = p => net.peers.set(p.id, { id: p.id, name: p.name, slot: p.slot, team: p.team ?? null, pilot: p.pilot ? cleanPilot(p.pilot) : null, samples: [] }); // cleaned again: ids only
 
 function receive(m) {
     switch (m.t) {

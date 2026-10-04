@@ -58,7 +58,7 @@ import { BOT_HIT_BUDGET_PER_S, BOT_HIT_REACH, BOT_XP, RAM_RANGE, createRoomSim }
 import { createBotDirector } from './sim/botDirector.mjs';
 import { cleanNemesis } from '../src/net/callsigns.js';
 import { mulberry32 } from '../src/sim/rng.js';
-import { DRAW_BONUS, MEDALS, WIN_BONUS } from '../src/career/catalog.js';
+import { cleanPilot, DRAW_BONUS, MEDALS, WIN_BONUS } from '../src/career/catalog.js';
 import { createMedalTracker } from '../src/career/medals.js';
 import { FLARE_DURATION, FLARE_MAX_AMMO, FLARE_RELOAD_TIME, GRACE_PERIOD } from '../src/config.js';
 import { cleanName, cleanRoom, cleanRules, decode, defaultRules, DEFAULT_MODE, MATCH, DEFAULT_PORT, DEFAULT_ROOM, encode, EVENT_TEXT_MAX, FIRE_WEAPONS, LIMITS, MAX_REPORTED_HP, maxHpAtLevel, MODES, MSG, PROTOCOL_VERSION, PVP_DAMAGE, PVP_KILL_XP, respawnPoint, ROOM_CAPS, rulesWire, spawnSlot, TEAM_SIZE, teamRespawn, teamSpawn, UNIT_ID, UNIT_WEAPONS, VALIDATION, WORLD } from '../src/net/protocol.js';
@@ -291,6 +291,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         c.slot = 0; while (taken.has(c.slot)) c.slot++;
         c.room = room; c.name = cleanName(m.name);
         c.nem = cleanNemesis(m.nem); // the pilot's nemesis: a pool or SP ace callsign, or null (PROF-05; never free text)
+        c.pilot = cleanPilot(m.pilot); // rank 1..20 and catalog cosmetic ids unlocked at that rank, never free text (PROF-04)
         c.team = null;
         if (MODES[room.mode].teams) { // the smaller team (Red on a tie), never one already at the room's teamSize
             c.team = onTeam(1) < onTeam(0) ? 1 : 0;
@@ -302,8 +303,8 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         send(c, MSG.WELCOME, { units: room.units, unitHp: room.world.ready ? room.world.unitHp() : undefined, quest: room.quest, spawns: room.spawns, match: lifecycle(room) ? matchMsg(room) : null,
             scoreLimit: lifecycle(room) ? limits(room).scoreLimit : undefined, timeLimitMs: lifecycle(room) ? limits(room).timeLimitMs : undefined, rules: room.rules, id: c.id, slot: c.slot, team: c.team, score: room.score, stats: room.stats, mode: room.mode, room: room.name, seed: room.seed, hostId: room.hostId, spawn,
             world: room.world.ready ? 'ready' : 'pending', bots: room.sim?.roster() ?? [],
-            players: [...room.players.values()].filter(p => p !== c).map(p => ({ id: p.id, name: p.name, slot: p.slot, team: p.team })) });
-        broadcast(room, MSG.JOIN, { id: c.id, name: c.name, slot: c.slot, team: c.team }, c);
+            players: [...room.players.values()].filter(p => p !== c).map(p => ({ id: p.id, name: p.name, slot: p.slot, team: p.team, pilot: p.pilot })) });
+        broadcast(room, MSG.JOIN, { id: c.id, name: c.name, slot: c.slot, team: c.team, pilot: c.pilot }, c);
         syncBots(room); // a bot makes room for the new player
         log(`+ ${c.name}#${c.id} → ${key} slot ${c.slot}${c.team === null ? '' : ` team ${c.team ? 'Blue' : 'Red'}`} (${room.players.size}) from ${where(c)}`);
         if (geo && !c.place) c.locating.then(() => { if (c.room) log(`  ${c.name}#${c.id} is at ${where(c)}`); }); // lookup still running at join
