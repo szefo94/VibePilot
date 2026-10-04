@@ -985,6 +985,56 @@ const probes = {
             && reloaded.painted && reloaded.gold && reloaded.decal === 1 && reloaded.trails;
         return { fresh: { tab: fresh.tab, locked: fresh.paints.filter(p => p.disabled).map(p => p.text) }, previewing, ranked: ranked.map(p => p.disabled), pressed, done, decalTris, reloaded, pass };
     }, { query: '' }),
+    // PROF-04 / T-03-12: a pilot's look never moves the seeded map and never changes how the plane fights — two loads of
+    // the same ?seed=, one with an empty career (the default look builds nothing) and one with a rank-20 career wearing
+    // Gold Leaf, a skull and a gold trail, have the same unit layout, the same stats and the same collision boxes.
+    // No autostart: the world waits for Start, so no unit moves between worldReady and the fingerprint.
+    cosmeticsKeepMap: Object.assign(async page => {
+        const clearCareer = () => page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('vibepilot_career')) localStorage.removeItem(k); });
+        const twoFrames = () => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+        const fingerprint = () => page.evaluate(async () => {
+            const { groundUnits, airUnits } = await import('./src/entities/registry.js');
+            const { state } = await import('./src/state.js');
+            const { corePlaneComponents, plane, planePartLocalBoxes } = await import('./src/player/plane.js');
+            const M = await import('./src/entities/models.js');
+            const units = groundUnits.slice(0, 200).map(u => { const p = u.position; return `${p.x.toFixed(2)},${p.y.toFixed(2)},${p.z.toFixed(2)}`; }).join(';');
+            const boxes = corePlaneComponents.map((m, i) => {
+                m.geometry.computeBoundingBox();
+                return m.geometry.boundingBox.equals(planePartLocalBoxes[i]);
+            });
+            return {
+                seed: window.__vpSeed, units, ground: groundUnits.length, air: airUnits.length,
+                stats: { maxHP: state.maxHP, playerDamageMultiplier: state.playerDamageMultiplier, gunMaxAmmo: state.gunMaxAmmo, missileMaxAmmo: state.missileMaxAmmo, bombMaxAmmo: state.bombMaxAmmo },
+                factory: corePlaneComponents[0].geometry === M.playerFuselageGeo, decal: plane.children.some(c => c.name === 'decal'), boxes,
+            };
+        });
+        // Load A: an empty career
+        await clearCareer();
+        await page.reload({ waitUntil: 'load' });
+        await worldReady(page);
+        await twoFrames();
+        const a = await fingerprint();
+        // Load B: a rank-20 career in Gold Leaf, skull, gold trail (through the export code, as an import would)
+        await page.evaluate(async () => {
+            const C = await import('./src/career/career.js'), S = await import('./src/career/save.js'), { RANKS } = await import('./src/career/catalog.js');
+            const look = { paint: 'gold_leaf', decal: 'skull', title: 'living_legend', trail: 'gold' };
+            C.applyImport(S.decodeCode(S.exportCode({ ...C.careerView(), xp: RANKS[19].xp, cosmetics: look })).record);
+        });
+        await page.reload({ waitUntil: 'load' });
+        await worldReady(page);
+        await twoFrames();
+        const b = await fingerprint();
+        const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('vibepilot_career') ?? '{}').cosmetics ?? null);
+        await clearCareer();
+        const sameMap = a.seed === b.seed && a.units === b.units && a.ground === b.ground && a.air === b.air && a.units.length > 0;
+        const sameStats = JSON.stringify(a.stats) === JSON.stringify(b.stats);
+        const pass = sameMap && sameStats && a.factory && !a.decal && !b.factory && b.decal && stored?.paint === 'gold_leaf'
+            && a.boxes.every(Boolean) && b.boxes.every(Boolean);
+        return {
+            sameMap, sameStats, ground: [a.ground, b.ground], air: [a.air, b.air], stats: [a.stats, b.stats],
+            defaultBuildsNothing: a.factory && !a.decal, paintedInB: !b.factory && b.decal, boxes: [a.boxes, b.boxes], stored, pass,
+        };
+    }, { query: '?seed=4242' }),
     // #21 an enabled splash holds the simulation until dismissed
     // Combo: kills close together raise the multiplier; a close gun kill pays 1.5×
     async combo(page) {
