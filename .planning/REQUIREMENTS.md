@@ -45,10 +45,10 @@ Requirements for this milestone. Each maps to exactly one roadmap phase.
 
 - [x] **MATCH-01**: TDM runs warmup → live → results → next match automatically, and PvP runs a timed match with results; Co-op and Shared skies get their match flow with the Phase 4 modes
 - [x] **MATCH-02**: A TDM match ends at 30 kills or 8 minutes, whichever comes first; a tie goes to sudden death
-- [ ] **MATCH-03**: The results screen shows itemised XP (a loss still pays), and the XP is added to the saved profile
+- [x] **MATCH-03**: The results screen shows itemised XP (a loss still pays), and the XP is added to the saved profile
 - [ ] **MATCH-04**: Players earn medals (8–12 types) during a match, shown on the results screen
 - [ ] **MATCH-05**: A rotation room cycles TDM → CTF → co-op; players keep their slot, team and stats across the switch
-- [ ] **MATCH-06**: The in-match level boost (HP, damage, ammo) is capped in TDM and CTF
+- [x] **MATCH-06**: The in-match level boost (HP, damage, ammo) is capped in TDM and CTF
 - [ ] **MATCH-07**: The room creator can set the match score limit and time limit (or no time limit); defaults are 30 kills / 8 minutes
 - [ ] **MATCH-08**: The room creator can set pilots per team (humans + bot fill) and the maximum number of human players, capped by the server's suggested maximum for its performance tier (from the capacity measurements)
 
@@ -167,10 +167,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | CAP-04 | Phase 2 | Pending |
 | MATCH-01 | Phase 3 | Complete |
 | MATCH-02 | Phase 3 | Complete |
-| MATCH-03 | Phase 3 | Pending |
+| MATCH-03 | Phase 3 | Complete |
 | MATCH-04 | Phase 3 | Pending |
 | MATCH-05 | Phase 4 | Pending |
-| MATCH-06 | Phase 3 | Pending |
+| MATCH-06 | Phase 3 | Complete |
 | MATCH-07 | Phase 3 | Pending |
 | MATCH-08 | Phase 3 | Pending |
 | CTF-01 | Phase 4 | Pending |
