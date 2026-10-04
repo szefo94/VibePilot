@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 3
 current_phase_name: Pilot Career and Match Loop
 status: executing
-stopped_at: Completed 03-06-PLAN.md
-last_updated: "2026-10-04T11:23:11.144Z"
+stopped_at: Completed 03-07-PLAN.md
+last_updated: "2026-10-04T11:43:32.937Z"
 last_activity: 2026-10-04
 last_activity_desc: Phase 3 execution started
-state_head: fc0e81b8e2e3e8acc8fd6c64544d9c3c3ddc52c2
+state_head: c6f797aeea039fb67f03a69562feb6467a7c916a
 progress:
   total_phases: 6
   completed_phases: 1
   total_plans: 28
-  completed_plans: 20
+  completed_plans: 21
   percent: 17
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-10-02)
 ## Current Position
 
 Phase: 3 (Pilot Career and Match Loop) — EXECUTING
-Plan: 7 of 10
+Plan: 8 of 10
 Status: Ready to execute
 Last activity: 2026-10-04 — Phase 3 execution started
 
@@ -76,6 +76,7 @@ Progress: [██░░░░░░░░] 17%
 | Phase 03 P04 | 31 min | 3 tasks | 10 files |
 | Phase 03 P05 | 33 min | 3 tasks | 10 files |
 | Phase 03 P06 | 30 min | 3 tasks | 6 files |
+| Phase 03 P07 | 18 min | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -149,6 +150,8 @@ Recent decisions affecting current work:
 - [Phase 03]: 03-05: PvP draw bonus goes to the human pilots tied on the most kills (kills > 0); a TDM draw gives every present pilot DRAW_BONUS
 - [Phase 03]: 03-06: the Hangar opens on the Plane tab; closing it (Done or Esc) saves a changed look; cosmetic three.js objects are built lazily after worldReady (own plane +1 frame) and the default look builds nothing
 - [Phase 03]: 03-06: UI previews own a short-lived WebGLRenderer, disposed with forceContextLoss on close; team colours in SP code are literal copies of protocol.js TEAMS
+- [Phase 03]: 03-07: medals come only from deaths the server scored (awardMedals in scoreDeath and the host BOT_DOWN path), paid via payXp before checkLimits; match rooms only
+- [Phase 03]: 03-07: Triple Kill slides (every quick kill after the 2nd, cap 3); spree/rampage at the 5th/10th kill of a life; Missile Ace counts weapon 'missile' only
 
 ### Pending Todos
 
@@ -177,6 +180,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-04T11:23:11.062Z
-Stopped at: Completed 03-06-PLAN.md
+Last session: 2026-10-04T11:43:32.853Z
+Stopped at: Completed 03-07-PLAN.md
 Resume file: None
