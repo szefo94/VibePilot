@@ -873,7 +873,7 @@ const probes = {
         const empty = await page.evaluate(async () => {
             const R = await import('./src/entities/rival.js'), C = await import('./src/career/career.js');
             const ace = R.spawnRival();
-            return { nemesis: C.nemesis(), callsign: ace?.callsign ?? null, flagged: !!ace?.nemesis };
+            return { nemesis: C.nemesis(), callsign: ace?.callsign ?? null, flagged: !!ace?.nemesis, marker: ace?.label?.marker ?? null };
         });
         await wait(600);
         empty.comms = await comms();
@@ -910,16 +910,42 @@ const probes = {
         const back = await page.evaluate(async () => {
             const R = await import('./src/entities/rival.js'), C = await import('./src/career/career.js');
             const ace = R.spawnRival();
-            return { nemesis: C.nemesis(), callsign: ace?.callsign ?? null, flagged: !!ace?.nemesis, level: ace?.level, xp: ace?.xpValue };
+            return { nemesis: C.nemesis(), callsign: ace?.callsign ?? null, flagged: !!ace?.nemesis, level: ace?.level, xp: ace?.xpValue, marker: ace?.label?.marker ?? null };
         });
         await wait(2000); // the line types out
         back.comms = await comms();
+        // Revenge: the player's missile downs the nemesis → its kill XP plus NEMESIS_BONUS_XP, in the run and the career
+        const revenge = await page.evaluate(async () => {
+            const R = await import('./src/entities/rival.js'), C = await import('./src/career/career.js');
+            const { onXp } = await import('./src/game/progression.js');
+            const { beginHits } = await import('./src/combat/hits.js');
+            const { NEMESIS_BONUS_XP } = await import('./src/career/catalog.js');
+            const ace = R.rivalList().find(r => r.nemesis);
+            if (!ace) return { error: 'no nemesis in the air' };
+            C.flush();
+            const careerBefore = C.careerView().xp;
+            let earned = 0;
+            const notes = [];
+            const seen = new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && n.classList.contains('kill-notif')) notes.push(n.textContent); });
+            seen.observe(document.body, { childList: true });
+            onXp(a => { earned += a; });
+            const hits = beginHits('missile');
+            hits.damage(ace, 1e9);
+            hits.finish();
+            R.updateRivalSystem(0); // the rivalDown bookkeeping (the world is paused)
+            await new Promise(r => setTimeout(r, 50));
+            seen.disconnect();
+            C.flush();
+            return { xpValue: ace.xpValue, bonus: NEMESIS_BONUS_XP, earned, career: C.careerView().xp - careerBefore, notes, down: ace.hp <= 0 };
+        });
         await clearCareer();
-        const pass = empty.nemesis === null && empty.callsign === 'Strzyga' && !empty.flagged && !/nemesis/i.test(empty.comms)
+        const pass = empty.nemesis === null && empty.callsign === 'Strzyga' && !empty.flagged && empty.marker === null && !/nemesis/i.test(empty.comms)
             && downed.callsign === 'Strzyga' && downed.ended && downed.gameOver && downed.n === 1 && downed.shooterReset
             && back.nemesis?.callsign === 'Licho' && back.callsign === 'Licho' && back.flagged && back.level === 1
-            && back.comms.includes('Your nemesis Licho is in the air!');
-        return { empty, downed, back, pass };
+            && back.comms.includes('Your nemesis Licho is in the air!') && back.marker === 'skull'
+            && revenge.down && revenge.bonus === 250 && revenge.earned >= revenge.xpValue + 250 && revenge.career >= revenge.xpValue + 250
+            && revenge.notes.some(t => t.includes('Nemesis'));
+        return { empty, downed, back, revenge, pass };
     },
     // PROF-02: export and import from the Pilot tab — a bad code shows an inline error and changes nothing; an import
     // waits for a confirmation that names both ranks; Cancel changes nothing; Replace swaps the pilot

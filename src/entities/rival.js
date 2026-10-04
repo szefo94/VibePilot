@@ -212,7 +212,7 @@ export function spawnRival() {
     scene.add(group);
     const tier = rivalSkill();
     const hp = Math.round(RIVAL.baseHp * tier.hp * (1 + RIVAL.hpPerAce * (aceLevel - 1)) * state.playerDamageMultiplier);
-    const label = createUnitLabel(`ACE ${callsign}`, aceLevel, hp, hp); scene.add(label.sprite);
+    const label = createUnitLabel(`ACE ${callsign}`, aceLevel, hp, hp, { marker: foe ? 'skull' : null }); scene.add(label.sprite);
     // the id is drawn here, at the same point as before the extraction (4 Math.random draws)
     const au = createAce({ id: THREE.MathUtils.generateUUID(), callsign, group, hp, xp: RIVAL.xpPerAce * aceLevel, level: aceLevel, tier, lastKnown: plane.position.clone() });
     au.label = label;
