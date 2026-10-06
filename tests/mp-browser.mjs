@@ -187,6 +187,27 @@ try {
         check('resultsCommitsCareer', mode === 'mp-match' && v1.xp - v0.xp === 225 && v2.xp - v1.xp === 225 && v2.played === v0.played + 1 && v2.wins === v0.wins + 1
             && /Kills \+150/.test(t2) && /Win bonus \+150/.test(t2) && /Total 300/.test(t2) && /Career \+450/.test(t2) && JSON.stringify(v3) === JSON.stringify(v2) && /Career \+450/.test(t3)
             && v4.xp - v3.xp === 150 && v4.played === v3.played + 1 && /Win bonus \+100/.test(t4) && /Career \+150/.test(t4), careerRes); }
+    // Unit kills in a match mode reach the lifetime stats (PROF-03, review IN-06), only while the match is live or in sudden
+    // death (WR-03); an ace kill never counts from the client hook (the server's DOWN / BOT_DOWN count pilots and bots)
+    const unitRes = await A.evaluate(async () => {
+        const C = await import('./src/career/career.js'), M = await import('./src/mp/match.js'), { runHooks } = await import('./src/game/hooks.js');
+        const snap = () => { const s = C.careerView().stats; return { unit: s.kills.unit ?? 0, ace: s.kills.ace ?? 0, bomb: s.weapons.bomb ?? 0, gun: s.weapons.gun ?? 0 }; };
+        const base = snap();
+        M.handleMatch({ phase: 'warmup', id: 8001, ep: 'in06', left: 15000, scoreLimit: 1000, timeLimitMs: 0 });
+        runHooks('playerKill', {}, 'bomb', 'unit');
+        const warmup = snap();
+        M.handleMatch({ phase: 'live', id: 8002, ep: 'in06', left: null, scoreLimit: 1000, timeLimitMs: 0 });
+        runHooks('playerKill', {}, 'bomb', 'unit'); runHooks('playerKill', {}, 'bullet', 'unit'); runHooks('playerKill', {}, 'missile', 'ace');
+        const live = snap();
+        M.handleMatch({ phase: 'end', id: 8002, ep: 'in06', winner: null, reason: 'draw', score: [0, 0], stats: {}, left: 3000 });
+        runHooks('playerKill', {}, 'bomb', 'unit');
+        const end = snap();
+        M.handleMatch({ phase: 'live', left: null, scoreLimit: 1000, timeLimitMs: 0 }); // back to what the server says
+        return { base, warmup, live, end };
+    });
+    { const { base: b, warmup: w, live: l, end: e } = unitRes;
+        check('unitKillsInMatch', JSON.stringify(w) === JSON.stringify(b) && l.unit === b.unit + 2 && l.bomb === b.bomb + 1 && l.gun === b.gun + 1 && l.ace === b.ace
+            && JSON.stringify(e) === JSON.stringify(l), unitRes); }
     // The in-match level boost stops at level 3 in TDM (D-09: 1.5× damage, 110 max HP; levels keep counting), and a match
     // going live puts the pilot back at level 1 with full base ammo (Pitfall 5)
     const capRes = await A.evaluate(async () => {
