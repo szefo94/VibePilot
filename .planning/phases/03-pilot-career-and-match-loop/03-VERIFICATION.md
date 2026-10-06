@@ -1,9 +1,9 @@
 ---
 phase: 03-pilot-career-and-match-loop
-verified: 2026-10-06T05:58:30Z
-verified_head: 2dd5b30
-status: gaps_found
-score: 68/73 must-haves verified
+verified: 2026-10-06T10:49:52Z
+verified_head: 0b23324
+status: human_needed
+score: 78/80 must-haves verified
 covered_files:
   - .planning/phases/03-pilot-career-and-match-loop/03-01-PLAN.md
   - .planning/phases/03-pilot-career-and-match-loop/03-01-SUMMARY.md
@@ -25,6 +25,8 @@ covered_files:
   - .planning/phases/03-pilot-career-and-match-loop/03-09-SUMMARY.md
   - .planning/phases/03-pilot-career-and-match-loop/03-10-PLAN.md
   - .planning/phases/03-pilot-career-and-match-loop/03-10-SUMMARY.md
+  - .planning/phases/03-pilot-career-and-match-loop/03-11-PLAN.md
+  - .planning/phases/03-pilot-career-and-match-loop/03-11-SUMMARY.md
   - MULTIPLAYER.md
   - eslint.config.js
   - index.html
@@ -73,31 +75,33 @@ covered_files:
   - tests/mp-browser.mjs
   - tests/mp-server.mjs
   - tests/mp-sim.mjs
-covered_digest: "v2:sha256:0dc579dec1a93324d5d23057d05e728f6593205f73b571062e98f12991439e9a"
+covered_digest: "v2:sha256:a16469077fe2b1f070746e1784dd0007ae73114e6cf1602eeb3b93d29ff7bdf6"
 behavior_unverified: 1
 insufficient_spec: 1
 overrides_applied: 0
-gaps:
-  - truth: "ROADMAP SC3: The results screen lists itemised XP for each player (the losing side earns some too) and the medals each player earned (also 03-05 truth 'every other pilot's total' and 03-07 truth 'the results screen shows each pilot's medals')"
-    status: partial
-    reason: >-
-      The pilot's own line is itemised and committed correctly (resultsCommitsCareer, itemisedXp, drawHalfBonus pass), but the
-      list of other pilots on the results screen is `best` = the top 5 rows of m.stats sorted by kills, bots included
-      (src/mp/match.js:111-112, `.slice(0, 5)`). Other pilots' XP totals and medal chips are only drawn inside that list
-      (match.js:124). So in a default 5 v 5 TDM, where server bots fill the teams, a human pilot who is not in the top 5 by
-      kills appears with no XP total and no medals. A human with no kill and no death has no stats row and never appears,
-      even when they earned objective XP. The plan truth "every other pilot's total" and the 03-05 SUMMARY claim
-      "every pilot's total" do not hold. 03-07's "each pilot's medals" fails for the same reason.
-    artifacts:
-      - path: "src/mp/match.js"
-        issue: "showMatchEnd builds the pilot list from m.stats only, sliced to 5 and including bots; m.xp (every present human's line) and m.medals are read only for those 5 rows"
-    missing:
-      - "List every human key in m.xp (the server sends a line for every human still in the room) with its total XP and its medal chips, even when it is outside the top 5 by kills or has no stats row. The best-pilots ranking can stay as it is."
-      - "An mp-browser assertion: a results payload with more than 5 stats rows, plus a human with only objective XP, still shows every human's total and medals"
+re_verification:
+  previous_status: gaps_found
+  previous_score: 68/73
+  previous_head: 2dd5b30
+  gap_closure_plan: 03-11 (commits cee99d1, e77c2f5, b40613f, 7a50612, c2fa303)
+  gaps_closed:
+    - "ROADMAP SC3: the results screen lists itemised XP for each player (a loss pays) and the medals each player earned. Every human key of the MATCH end xp/medals now gets a .me-pilots row with its XP total and medal chips, including a pilot outside the top 5 by kills and a pilot with objective XP only (match.js humanRows/pilotRow; mp-browser resultsListEveryPilot PASS)"
+    - "03-05 truth 4: every other pilot's total on the results (same fix)"
+    - "03-07 truth 3: the results screen shows each pilot's medals (same fix)"
+  gaps_remaining: []
+  regressions: []
+  also_resolved:
+    - "Info (previous report): rooms.js FALLBACK_CAPS literal now `FALLBACK_CAPS = ROOM_CAPS` (no number literals)"
+    - "Review IN-06: unit kills in TDM/PvP reach the lifetime stats, only while live or in sudden death (careerLink.js playerKill listener; unitKillsInMatch PASS)"
 deferred:
   - truth: "ROADMAP SC2 (part): 'Every multiplayer mode runs warmup → live → results → next match' — Co-op and Shared skies have no match lifecycle yet"
     addressed_in: "Phase 4"
     evidence: "D-15 (03-CONTEXT) and REQUIREMENTS MATCH-01: 'Co-op and Shared skies get their match flow with the Phase 4 modes'; Phase 4 SC1 (CTF match ends at 3 captures or 10 minutes) and SC3 (co-op run of 5–8 waves that ends with a grade). The server state machine is generic (MODES[mode].match). Shared skies has no enemies, so it has no match; this follows the requirement text, not a later SC."
+advisory:
+  - finding: "resultsFitTenPilots checks the panel and the .me-next countdown against the viewport, not .me-next against the panel's own bottom. #match-end now has max-height calc(100vh - 16px) with overflow: hidden, so a future, taller layout could clip rows inside a panel that still passes the viewport bounds"
+    category: other
+    reason: "Holds today: measured panel 59→541 px, countdown bottom 528 px, so nothing is clipped. Adding `next.bottom <= box.bottom` to the check would close the hole"
+    evidence_status: "none provided (no failing run; test-robustness note only)"
 behavior_unverified_items:
   - truth: "03-01: navigator.storage.persist() is requested only from requestPersist(), called by user gestures (Start, Hangar open), once per page and only when the API exists and persisted() is false"
     test: "Firefox, fresh profile: open the game, press Start, then open the Hangar twice"
@@ -117,14 +121,17 @@ human_verification:
   - test: "Pilot tab and export/import (03-04): fly a sortie, Hangar → Pilot, Export → Copy; import the code in another browser or a phone"
     expected: "Stats match the sortie, and the insignia sits next to the full rank name. The second browser shows the same rank, XP and stats after confirming. A code with one character changed is refused as 'damaged code'. The dialog fits a phone in landscape."
     why_human: "Clipboard, a second device, visual layout"
-  - test: "Match XP and results (03-05): play a TDM match to the results"
-    expected: "XP toasts as XP is earned. The results itemise Kills / Objectives / Medals / Win or Draw bonus / Total / Career +N. The rank line moves, and after a reload the Pilot tab shows the XP. Level resets to 1 when the next match goes live, and HP never exceeds 110."
-    why_human: "Whether the results screen is 'worth reading' is a judgment (see also the gap on other pilots' totals)"
+  - test: "Match XP and results (03-05, 03-11): play a TDM match to the results with two tabs; the second pilot scores no kill but hits a base unit"
+    expected: "XP toasts as XP is earned. The results itemise Kills / Objectives / Medals / Win or Draw bonus / Total / Career +N. Both pilots are listed under 'Pilots' with their XP total and medal chips, including the one with no kills; bots appear only in the short 'Best by kills' row. The rank line moves, and after a reload the Pilot tab shows the XP. Level resets to 1 when the next match goes live, and HP never exceeds 110."
+    why_human: "Whether the results screen is 'worth reading' is a judgment"
+  - test: "Full-room results panel (03-11): show a results screen with many pilots (a full room, or the resultsFitTenPilots payload from the console) on desktop and in a phone-sized landscape window or a real phone"
+    expected: "The wider, centred two-column panel fits the screen, names and medal chips stay readable at the compact sizes, and flying underneath still works (the panel takes no input)"
+    why_human: "Readability and phone layout are a visual judgment; the automated check only proves it fits 900×600"
   - test: "Hangar Plane tab and cosmetics art (03-06): import a rank-20 code, try every paint, decal, title and trail, plus the Red/Blue band; Done; fly; press N"
     expected: "Each paint is a distinct flat-shaded scheme. Decals sit on the fin (shark mouth on the nose) with no z-fighting. The band reads as Red or Blue. The trail shows its colour and N still toggles it. Locked items show the rank needed. Fits a phone in landscape."
     why_human: "Art quality, readability, phone layout"
   - test: "Medal toasts and chips (03-07): score quick kills in TDM, one with missiles"
-    expected: "Medal toasts appear as medals are earned. Chips show on the results screen. The Pilot tab counts the medals after a reload."
+    expected: "Medal toasts appear as medals are earned. Chips show on the results screen for every human pilot. The Pilot tab counts the medals after a reload."
     why_human: "Readability of chips on desktop and phone"
   - test: "Single-player nemesis (03-08): Ace Hunt until an ace shoots you down; Restart; wait for the first ace"
     expected: "The first ace has that callsign and a red skull on its tag. The radio says 'Your nemesis <callsign> is in the air!'. Downing it shows '+250 XP'. The Pilot tab lists the nemesis."
@@ -152,11 +159,21 @@ human_verification:
 # Phase 3: Pilot Career and Match Loop Verification Report
 
 **Phase Goal:** Every flight, from a single-player sortie to a multiplayer match, adds to one saved pilot career. TDM matches run back-to-back by themselves, with a results screen worth reading.
-**Verified:** 2026-10-06T05:58:30Z (HEAD 2dd5b30, after the review fix run)
-**Status:** gaps_found
-**Re-verification:** No (initial verification)
+**Verified:** 2026-10-06T10:49:52Z (HEAD 0b23324, after gap-closure plan 03-11)
+**Status:** human_needed
+**Re-verification:** Yes. The previous run (2026-10-06T05:58:30Z, HEAD 2dd5b30) found gaps (68/73). 03-11 closed the one gap, and nothing regressed.
 
-> **MVP-mode note:** ROADMAP marks Phase 3 `Mode: mvp`, but the goal is not a User Story (`user-story.validate` → `valid: false`: it has no "As a … / I want to … / so that …"). Verification went ahead goal-backward against the 5 roadmap success criteria and all 10 plans' must_haves, as the orchestrator asked. If MVP framing matters for later tooling, set a proper goal with `/gsd mvp-phase 3`.
+> **MVP-mode note:** ROADMAP marks Phase 3 `Mode: mvp`, but the goal is not a User Story (no "As a … / I want to … / so that …"). Verification went ahead goal-backward against the 5 roadmap success criteria and all 11 plans' must_haves. If MVP framing matters for later tooling, set a proper goal with `/gsd mvp-phase 3`.
+
+## Re-verification Summary
+
+| Item | Previous | Now | Evidence |
+| --- | --- | --- | --- |
+| ROADMAP SC3 (results list itemised XP and medals for each player) | ✗ partial | ✓ VERIFIED | `match.js humanRows` builds rows from the union of the end's `xp` and `medals` keys that match `HUMAN_KEY = /^p\d{1,9}$/`, capped at `LIMITS.maxPlayers` and sorted by total. `pilotRow` builds each row (insignia, name, K/D, XP total, medal chips) with `createElement`/`textContent`. The server's `matchXp` sends a line for every human in `room.players`, zeros included (server.mjs:798-811), so the data reaches every row. **resultsListEveryPilot PASS**: Alpha is 7th by kills behind 6 bots, and Bravo has objective XP only and no stats row. Both are listed (Bravo 240, Alpha 200 with chips `First Blood`, `Double Kill ×2`); the best-by-kills list has 5 bot rows; the hostile key draws nothing (no stray img, no "999", `__resultsXss` null) |
+| 03-05 truth 4 ("every other pilot's total") | ✗ | ✓ VERIFIED | Same fix and test |
+| 03-07 truth 3 ("each pilot's medals") | ✗ | ✓ VERIFIED | Same fix and test |
+| Info: `FALLBACK_CAPS` literal | ℹ️ | resolved | `rooms.js`: `const FALLBACK_CAPS = ROOM_CAPS;` (imported); `grep -cE "teamSize: *[0-9]" src/mp/rooms.js` = 0; createRoomDialog PASS |
+| Review IN-06 (unit kills uncounted in match modes) | ℹ️ open | resolved | `careerLink.js:137` `onHook('playerKill', …)` counts `kind === 'unit'` only while `scoringNow()`. It is registered once (startCareerLink runs once at module init, `mp/index.js:65`). Server-bot proxies never reach `dead` in hits.js (l.48 returns early), so a bot kill is never also counted as a unit. career.js is unchanged since f9cbba4. **unitKillsInMatch PASS**: warmup = base, live unit +2 / bomb +1 / gun +1 / ace +0, end = live |
 
 ## Goal Achievement
 
@@ -164,89 +181,92 @@ human_verification:
 
 | Goal outcome | Evidence | Status |
 | --- | --- | --- |
-| Single-player sorties add to one saved career | `progression.js addXP` → `onXp` → `career.js addCareerXp` (sp 1:1); flush every 60 s, on game over and on pagehide; probes careerSave (XP 7000 → reload → rank 2) and careerStats | ✓ |
-| Multiplayer matches add to the same career | `careerLink.js handleCareerXp` (MSG.XP × 1.5 at once), `commitMatchEnd` (win/draw bonus once per `ep:id`); mp-browser resultsCommitsCareer | ✓ |
-| TDM matches run back-to-back by themselves | Server tick `advanceMatch` (warmup → live → sudden → end → warmup), with no timers; mp-server cyclesAgain, resultsThenWarmup, lifecyclePausesEmpty | ✓ |
-| A results screen worth reading | Own itemised line, rank line, best pilots and medal chips are present. **Other pilots' totals and medals appear only for the top 5 rows by kills, bots included** | ✗ partial (gap) |
+| Single-player sorties add to one saved career | `progression.js addXP` → `onXp` → `career.js addCareerXp`; flush points; careerSave, careerStats PASS | ✓ |
+| Multiplayer matches add to the same career | `careerLink.js handleCareerXp`, `commitMatchEnd`; resultsCommitsCareer PASS; unit kills now also reach lifetime stats in match modes (unitKillsInMatch) | ✓ |
+| TDM matches run back-to-back by themselves | Server tick `advanceMatch`; mp-server cyclesAgain, resultsThenWarmup, lifecyclePausesEmpty PASS | ✓ |
+| A results screen worth reading | Own itemised line and rank line; **every human present** with XP total and medal chips; compact best-by-kills top 5; a full room fits 900×600 (resultsFitTenPilots: panel 59→541 px, countdown 528 px). Readability is a human judgment | ✓ (judgment → human) |
 
 ### Observable Truths: Roadmap Success Criteria (the contract)
 
 | # | Truth | Status | Evidence |
 | --- | --- | --- | --- |
-| SC1 | Rank, lifetime stats and unlocks survive reloads and a damaged main save (backup restore); export as a code and import elsewhere | ✓ VERIFIED | `save.js` loadRecord/flushDelta/backup/corrupt/newer-format; career.mjs backupRestore, corruptKept, newerSaveKept, importKeepsPrevious, exportRoundTrip, importRejects; probes careerSave, careerExport, careerExportUi (all PASS). Importing on a real second device is a human check |
-| SC2 | Every MP mode runs warmup → live → results → next with no input; TDM ends at 30 kills / 8 min, sudden death on a tie; level boosts within the cap | ✓ VERIFIED (TDM + PvP); co-op/skies DEFERRED | `MATCH` {30, 480000, 15000, 20000, 120000}; `advanceMatch`, `checkLimits`, `timeUp`; mp-server lifecycleGoesLive, scoreLimitEnds, timeLimitEnds, suddenDeath, suddenDraw, pvpTimedMatch, cyclesAgain; cap: botLevelCap (mp-sim), hpClampedInTdm, tdmLevelCap, levelCapOffInSp. Co-op/Shared skies: D-15 → Phase 4 |
-| SC3 | Results list itemised XP for each player (a loss pays), the medals each player earned; then XP shows in rank and lifetime stats | ✗ FAILED (partial) | Own line itemised and committed; a loss keeps personal XP (itemisedXp, drawHalfBonus, pvpWinBonus, resultsCommitsCareer). **But** `match.js:111-124` lists other pilots' totals and medals only for the top 5 stats rows by kills (bots included), so other humans can be missing. See Gaps |
-| SC4 | Ranking up unlocks paints, decals and titles; in MP others see each pilot's cosmetic | ✓ VERIFIED | `catalog.js` COSMETICS: 7 paints, 6 decals, 5 titles (18 unlockable) plus 4 trail colours, with every rank 2..20 unlocking something (cosmeticsUnlockEveryRank); hangar probe (locks, Done, reload); server `cleanPilot(m.pilot)`, pilotRelayed, pilotCleaned; mp-browser tdmPeerCosmetics, peerInsigniaEverywhere, hangarChangeRejoins |
-| SC5 | The ace that downed the player most returns by name as a nemesis and is called out | ✓ VERIFIED | SP: `collision.js lastAceAttacker` ← `rival.js userData.shooter / d.owner`; `nemesis.js` tally, callout, bonus; `rival.js` first ace takes `nemesis()`; probe nemesisSp (Licho returns, skull, radio line, aceTrace exact). MP: HELLO.nem → `cleanNemesis` → director names the enemy ace at warmup; nemesisName, nemesisRejectsFreeText, nemesisAtWarmup, directorWantedNames, mpNemesis |
+| SC1 | Rank, lifetime stats and unlocks survive reloads and a damaged main save (backup restore); export as a code and import elsewhere | ✓ VERIFIED | Regression: careerSave, careerExport, careerExportUi PASS; career.mjs "all career checks passed". Real second-device import is a human check |
+| SC2 | Every MP mode runs warmup → live → results → next with no input; TDM ends at 30 kills / 8 min, sudden death on a tie; level boosts within the cap | ✓ VERIFIED (TDM + PvP); co-op/skies DEFERRED | Regression: test:mp 219 PASS (lifecycle, sudden death, limits); tdmLevelCap, levelCapOffInSp PASS |
+| SC3 | Results list itemised XP for each player (a loss pays), the medals each player earned; then XP shows in rank and lifetime stats | ✓ VERIFIED (gap closed) | See Re-verification Summary; resultsCommitsCareer PASS (its text now also shows "PILOTS Alpha (you) 0K / 0D · 300 XP") |
+| SC4 | Ranking up unlocks paints, decals and titles; in MP others see each pilot's cosmetic | ✓ VERIFIED | Regression: hangar, cosmeticsKeepMap, tdmPeerCosmetics, peerInsigniaEverywhere, hangarChangeRejoins PASS |
+| SC5 | The ace that downed the player most returns by name as a nemesis and is called out | ✓ VERIFIED | Regression: nemesisSp, mpNemesis PASS; aceTrace exact |
 
-### Observable Truths: Plan must_haves (68)
+### Observable Truths: Plan must_haves (75)
 
 | Plan | Truths | Status | Evidence / notes |
 | --- | --- | --- | --- |
-| 03-01 Career record | 11 | 9 ✓ · 1 ⚠️ PBU · 1 insufficient_spec | SP XP 1:1 + reload (careerSave); versioned record + backup + corrupt kept (backupRestore, corruptKept, newerSaveKept); legacy migration (migrateFromBestScore); rank derived, never stored (ranksIncreasing, rankBoundaries); code format and refusals (exportRoundTrip, importRejects, noProtoPollution); idempotency (emptyFlushNoWrite, exportStable); concurrency (twoWritersMerge); no gameplay effect (aceTrace, cosmeticsKeepMap sameStats); no src/mp or net import (spNoMp). **⚠️ persist() once-per-page guard: present and wired, not exercised.** **XP pace: backstop → human** |
-| 03-02 Match lifecycle | 8 | 8 ✓ | All lifecycle mp-server checks PASS, incl. lifecyclePausesEmpty, lateJoinerSeesPhase, warmupNoScore, noScoreAfterEnd, coopNoLifecycle; tdmMatchScreen; tdmKillFeedBotBadge (MutationObserver) PASS |
-| 03-03 Bots in the match | 4 | 4 ✓ | `ace.js statLevel` / `world.levelCap`; roomSim `setScoring` gates `creditKill`; botLevelCap, scoringOffNoXp, farmOffNoXp, markersOffNoXp PASS; aceTrace exact |
-| 03-04 Pilot screen | 6 | 6 ✓ | Hangar button (index.html:148, enabled at worldReady); Pilot tab rank, XP bar and stats rows (`careerStats.js statRows`); playerKill hook (hits.js:72); gameOver hook (gameOver.js:37); export/import with confirmation (careerExportUi); textContent only; probes careerRank, careerStats, careerExportUi |
-| 03-05 Match XP | 8 | 7 ✓ · 1 ✗ | Ledger and MSG.XP (xpAsEarned); ×1.5 at once (resultsCommitsCareer); win/draw/PvP bonuses (itemisedXp, drawHalfBonus, pvpWinBonus); level cap 3 and reset at live (tdmLevelCap); HP clamp (hpClampedInTdm); nothing pays outside live (noXpOutsideLive, leaverNoLine). **✗ "every other pilot's total" on the results: top-5 by kills only** |
-| 03-06 Hangar cosmetics | 8 | 8 ✓ | Plane tab, pickers, locks, band preview, Done → setCosmetics + flush + applyOwnCosmetics + cosmeticsChanged; renderer dispose and context loss (hangar probe contextLost true); cosmeticsKeepMap (same map, same stats, same collision boxes); aceTrace |
-| 03-07 Combat medals | 4 | 3 ✓ · 1 ✗ | 9 medals (medalsCount); server-computed from its kill stream (medals.onKill in scoreDeath; medalMissileAceServer, medalsInEnd); caps, first blood, streak reset, no bot medals (medalCaps, medalFirstBlood, medalStreakResets, medalBotsGetNone); career counts (`careerLink countMedal`). **✗ "results screen shows each pilot's medals": only the top-5 rows get chips** |
-| 03-08 SP nemesis | 5 | 5 ✓ | nemesisSp probe covers empty → no nemesis and unchanged names; tally from an ace hit; return by name; skull; radio; +250; crash not tallied. Attribution only for non-friendly aces and only when `!RULES.respawn`; aceTrace exact |
-| 03-09 Room rules and caps | 7 | 7 ✓ | roomRules, rulesClampScoreTime, rulesIgnoredOnLobby, rulesIgnoredForJoiner, roomCapsClamp, joinRefusedAtRoomMax, teamSizeFill, bothTeamsFull, nemesisName, nemesisRejectsFreeText, nemesisAtWarmup; createRoomDialog (mp-browser). **MATCH-08 cap:** a single constant `ROOM_CAPS = { teamSize: 5, humans: 10 }` (protocol.js:99), documented as the interim value that 02-08 replaces (protocol.js:94-98, MULTIPLAYER.md:229/455), overridable via `startMpServer({ roomCaps })`, published on `/rooms` as `caps`. Not measured, by design |
-| 03-10 Pilot identity in MP | 7 | 7 ✓ | HELLO.pilot from careerPilot() → server cleanPilot → JOIN/WELCOME (pilotRelayed, pilotCleaned); remote paint/decal/band/trail/insignia/title (tdmPeerCosmetics, peerInsigniaEverywhere); rejoin on a cosmetic change (hangarChangeRejoins); MP nemesis tally, callout, skull and bonus, never a human (mpNemesis); built after worldReady (worldHashMatches, worldMismatches 0) |
+| 03-01 Career record | 11 | 9 ✓ · 1 ⚠️ PBU · 1 insufficient_spec | Unchanged since the previous run (no 03-01 file touched by 03-11). **⚠️ persist() once-per-page guard: present and wired, not exercised.** **XP pace: backstop → human** |
+| 03-02 Match lifecycle | 8 | 8 ✓ | Regression: test:mp lifecycle checks; tdmMatchScreen PASS (its log slice went from 160 to 600 characters, assertions unchanged; plan-sanctioned) |
+| 03-03 Bots in the match | 4 | 4 ✓ | test:sim/test:mp; aceTrace exact |
+| 03-04 Pilot screen | 6 | 6 ✓ | careerRank, careerStats, careerExportUi PASS |
+| 03-05 Match XP | 8 | 8 ✓ | **Truth 4 now ✓** (resultsListEveryPilot); xpAsEarned, itemisedXp, resultsCommitsCareer, tdmLevelCap, hpClampedInTdm PASS |
+| 03-06 Hangar cosmetics | 8 | 8 ✓ | hangar, cosmeticsKeepMap PASS |
+| 03-07 Combat medals | 4 | 4 ✓ | **Truth 3 now ✓** (chips on every human row); medal server checks PASS |
+| 03-08 SP nemesis | 5 | 5 ✓ | nemesisSp PASS; aceTrace exact |
+| 03-09 Room rules and caps | 7 | 7 ✓ | createRoomDialog PASS; fallback caps are now ROOM_CAPS itself |
+| 03-10 Pilot identity in MP | 7 | 7 ✓ | tdmPeerCosmetics, peerInsigniaEverywhere, hangarChangeRejoins, mpNemesis PASS |
+| 03-11 Gap closure | 7 | 7 ✓ | (1) every human key gets a row: resultsListEveryPilot. (2) compact best-by-kills top 5: same check (5 rows, no Alpha), peerInsigniaEverywhere (insignia in `.me-best`). (3) textContent only, HUMAN_KEY filter, catalog medal names: hostile-key assertions; the only remaining `innerHTML` (match.js:184) carries fixed text, `esc`'d reason, numbers and catalog names. (4) 10 pilots fit 900×600: resultsFitTenPilots. (5) unit kills only while live/sudden, no double count: unitKillsInMatch, plus code read of hits.js. (6) FALLBACK_CAPS = ROOM_CAPS: grep and createRoomDialog. (7) SP unchanged: aceTrace exact, spNoMp PASS |
 
-**Score:** 68/73 truths verified (1 present, behavior-unverified; 1 insufficient_spec / backstop; 3 failed, all from one root cause: the results list)
+**Score:** 78/80 truths verified (5 roadmap SCs + 75 plan truths). 1 present but behavior-unverified (persist), 1 insufficient_spec (XP-pace backstop), 0 failed.
 
 ### Deferred Items
 
 | # | Item | Addressed In | Evidence |
 | --- | --- | --- | --- |
-| 1 | Match lifecycle for Co-op (and Shared skies) | Phase 4 | D-15; MATCH-01 text "Co-op and Shared skies get their match flow with the Phase 4 modes"; Phase 4 SC1 and SC3 (CTF match limits, co-op wave runs with a grade) |
+| 1 | Match lifecycle for Co-op (and Shared skies) | Phase 4 | D-15; MATCH-01 text "Co-op and Shared skies get their match flow with the Phase 4 modes"; Phase 4 SC1 and SC3 |
+
+### Advisory (New Scope, Unevidenced)
+
+| # | Finding | Category | Why Advisory |
+| --- | --- | --- | --- |
+| 1 | resultsFitTenPilots does not assert `.me-next` bottom ≤ panel bottom. The panel now clips (`overflow: hidden`, `max-height: calc(100vh - 16px)`), so a taller future layout could hide rows while still passing. Today: countdown 528 px < panel bottom 541 px | other | new scope, no failing evidence; test-robustness note |
 
 ### Required Artifacts
 
 | Artifact | Expected | Status | Details |
 | --- | --- | --- | --- |
-| `src/career/catalog.js` | Ranks, cosmetics, medals, bonuses, cleanPilot | ✓ VERIFIED | 137 lines, pure; used by save, career, server, Hangar and MP |
-| `src/career/save.js` | Versioned record, backup, corrupt, newer-format, export/import code | ✓ VERIFIED | 338 lines; CR-01 and WR-01 fixes present (isNewerFormat, PREIMPORT_KEY) |
-| `src/career/career.js` | Live career API, flush points, modes | ✓ VERIFIED | Imported by main.js:42; all 20 planned exports present |
-| `src/career/medals.js` | Pure medal tracker | ✓ VERIFIED | Imported by server.mjs:62 |
-| `src/career/nemesis.js` | SP nemesis hooks | ✓ VERIFIED | Imported by rival.js:51 |
-| `src/ui/hangar.js`, `careerStats.js`, `insignia.js` | Hangar, Pilot tab, insignia | ✓ VERIFIED | session.js:18/158 opens the Hangar; insignia used by careerStats, match, scoreboard, remotePlanes |
-| `src/player/paint.js`, `wingTrails.js setTrailColor`, `models.js playerPlaneGeos` | Paint variants, decals, band, own look | ✓ VERIFIED | worldReady → rAF → applyOwnCosmetics; buildPaintedPlane used by Hangar and remotePlanes |
-| `server/server.mjs` | Lifecycle, ledger, medals, rules, caps, pilot | ✓ VERIFIED | advanceMatch, enterPhase, endMatch, matchXp, payXp, awardMedals, cleanRules, cleanPilot |
-| `server/sim/roomSim.mjs`, `botDirector.mjs`, `src/sim/ace.js` | levelCap, setScoring, renameBot, wanted names | ✓ VERIFIED | mp-sim botLevelCap, scoringOffNoXp, directorWantedNames |
-| `src/mp/match.js` | Phase HUD and results | ⚠️ PARTIAL | HUD and own itemised results correct; other pilots' list truncated (gap) |
-| `src/mp/careerLink.js` | MP ↔ career | ✓ VERIFIED | XP ×1.5, commit once per `ep:id`, nemesis tally, callout and bonus |
-| `src/net/protocol.js` | MATCH, MODES levelCap/match, ROOM_CAPS, cleanRules | ✓ VERIFIED | PROTOCOL_VERSION stays 12 |
-
-`gsd verify.artifacts`: 39/39 artifacts pass across the 10 plans.
+| `src/mp/match.js` | `.me-pilots` per human, compact `.me-best`, headline via textContent, `me-many` | ✓ VERIFIED | HUMAN_KEY (2 uses), humanRows, pilotRow, rowList; `esc(r.name)` 0, `esc(headline)` 0. Previously ⚠️ PARTIAL |
+| `src/mp/mp.css` | `.me-pilots`, `.me-cap`, `.me-you`, `.me-many` grid, `.me-wide`, `@media (max-height: 500px)`, `body.touch` | ✓ VERIFIED | All present (diff 2dd5b30..HEAD) |
+| `src/mp/careerLink.js` | match-mode `onHook('playerKill')` → `countKill('unit', …)` gated by `scoringNow()` | ✓ VERIFIED | l.137; one registration |
+| `src/mp/rooms.js` | `FALLBACK_CAPS = ROOM_CAPS` | ✓ VERIFIED | l.24, imported from protocol.js; read at both former readers |
+| `tests/mp-browser.mjs` | resultsListEveryPilot, resultsFitTenPilots, unitKillsInMatch | ✓ VERIFIED | All three run and PASS |
+| `MULTIPLAYER.md` | results paragraph, fallback sentence, change-log line | ✓ VERIFIED | "every human pilot present …", "falls back to `ROOM_CAPS` itself", 2026-10-06 log line |
+| All previous-run artifacts (catalog, save, career, medals, nemesis, Hangar, paint, server, sim, protocol) | — | ✓ VERIFIED (regression) | Untouched by 03-11 except the files above; all suites pass |
 
 ### Key Link Verification
 
-The `verify.key-links` tool could not resolve the plans' `from:` fields because they contain descriptors such as "addXP" and "tickRoom". All 25 link patterns were grepped by hand in their source files. **25/25 WIRED**:
-onXp( · flushDelta( · advanceMatch(room · if (!scoring(room)) · runHooks('matchPhase' · levelCap: MODES · roomSim levelCap · if (!scoring) · action === 'hangar' · runHooks('playerKill' · commitMatchEnd( · resetProgression( · setCosmetics( · corePlaneComponents · medals.onKill( · userData.shooter · rival nemesis() · searchParams.set('sl' · room.rules · net.js nemesis() · cleanPilot(m.pilot) · buildPaintedPlane( · bots.js nemesis · onHook('cosmeticsChanged' · world.levelCap
+| From | To | Via | Status | Details |
+| --- | --- | --- | --- | --- |
+| `match.js showMatchEnd` | `server.mjs matchXp / matchMedals` | every human key of `m.xp ∪ m.medals` → `.me-pilots` row | ✓ WIRED | humanRows reads both; server sends a line per `room.players` entry |
+| `careerLink.js startCareerLink` (match modes) | `career.js countKill` | `onHook('playerKill')`, kind 'unit', `scoringNow()` | ✓ WIRED | `hits.js:72` fires the hook for rewarded local kills only |
+| `rooms.js FALLBACK_CAPS` | `protocol.js ROOM_CAPS` | import | ✓ WIRED | no literals |
+| Previous 25 links | — | — | ✓ WIRED (regression) | Covered by the passing suites |
 
 ### Data-Flow Trace (Level 4)
 
 | Artifact | Data | Source | Real data | Status |
 | --- | --- | --- | --- | --- |
-| Pilot tab (careerStats.js) | rank, stats | careerView() = stored record + pending deltas | yes (careerStats probe: kills, deaths, best score after a real sortie) | ✓ FLOWING |
-| Results (match.js) own line | m.xp[p<id>] | server matchXp(room) from room.ledger | yes (resultsCommitsCareer) | ✓ FLOWING |
-| Results (match.js) other pilots | m.stats top 5 + m.xp/m.medals | server end message | data present for all humans but **filtered to 5 stats rows** | ⚠️ PARTIAL |
-| Remote planes | peer.pilot | HELLO.pilot → cleanPilot → JOIN/WELCOME | yes (tdmPeerCosmetics) | ✓ FLOWING |
-| Room list rules | /rooms rules + caps | room.rules / defaultRules(roomCaps) | yes (roomsListDefaults, createRoomDialog) | ✓ FLOWING |
+| Results (match.js) own line | m.xp[p<id>] | server matchXp | yes (resultsCommitsCareer) | ✓ FLOWING |
+| Results (match.js) every human | m.xp / m.medals keys, m.stats K/D, peer names and ranks | server end message + net.peers | yes, all humans (resultsListEveryPilot) | ✓ FLOWING (previously ⚠️ PARTIAL) |
+| Lifetime unit kills in match modes | playerKill hook | hits.js local kill | yes (unitKillsInMatch) | ✓ FLOWING |
+| Pilot tab, remote planes, room list | — | — | regression PASS | ✓ FLOWING |
 
-### Behavioral Spot-Checks (full suites, each run once at HEAD 2dd5b30)
+### Behavioral Spot-Checks (full suites, each run once at HEAD 0b23324, Node 24.19)
 
 | Behavior | Command | Result | Status |
 | --- | --- | --- | --- |
 | Lint | `npm run lint` | exit 0 | ✓ PASS |
 | Sim + career unit checks | `npm run test:sim` | 41 PASS, "all career checks passed", exit 0 | ✓ PASS |
-| Server + room sim | `npm run test:mp` | 219 PASS, exit 0 (incl. matchEpochUnique, hostBotDownBounded, downBotHintNeedsHost, lifecyclePausesEmpty) | ✓ PASS |
-| Single-player browser probes | `BROWSER_PATH=… npm run test:browser` | 49 PASS, exit 0 (careerSave, careerExport, careerRank, careerStats, nemesisSp, careerExportUi, hangar, cosmeticsKeepMap, aceTrace, spNoMp; known-flaky splash and bosses passed) | ✓ PASS |
-| MP browser | `BROWSER_PATH=… npm run test:mp-browser` | 49 PASS, exit 0 (tdmMatchScreen, resultsCommitsCareer, tdmLevelCap, tdmPeerCosmetics, peerInsigniaEverywhere, hangarChangeRejoins, mpNemesis, levelCapOffInSp, createRoomDialog; known-flaky tdmGuestSeesBots and plotMinionsBiteGuest passed) | ✓ PASS |
+| Server + room sim | `npm run test:mp` | 219 PASS, 0 FAIL, exit 0 | ✓ PASS |
+| MP browser | `BROWSER_PATH=… npm run test:mp-browser` | 52 PASS, 0 FAIL, exit 0. New: resultsListEveryPilot, resultsFitTenPilots, unitKillsInMatch. Regression: tdmMatchScreen, resultsCommitsCareer, peerInsigniaEverywhere, tdmPeerCosmetics, hangarChangeRejoins, mpNemesis, tdmLevelCap, levelCapOffInSp, createRoomDialog, noPageErrors. Known-flaky tdmGuestSeesBots, plotMinionsBiteGuest and createRoomDialog passed first time | ✓ PASS |
+| Single-player browser probes | `BROWSER_PATH=… npm run test:browser` | 47 PASS, 0 FAIL, exit 0. All 47 probes defined in tests/browser-probes.mjs ran (the file is unchanged since before 2dd5b30; the previous report's "49" was a miscount). aceTrace `pass: true` (exact golden trace, 181 samples per tier), spNoMp (no `src/mp` or `src/net` request without ?mp), careerSave, careerStats, nemesisSp, hangar, cosmeticsKeepMap; known-flaky splash and bosses passed | ✓ PASS |
 
-No failures, so no re-runs were needed.
+No failures, so no re-runs were needed. No process was left running; both background suites exited on their own.
 
 ### Probe Execution
 
@@ -256,20 +276,20 @@ Step 7c: no `scripts/*/tests/probe-*.sh` declared or present for this phase. The
 
 | Requirement | Source Plan | Description | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| PROF-01 | 03-01 | Versioned save, migrations, backup, persist(), survives reloads | ✓ SATISFIED | save.js and career.js; careerSave, backupRestore, corruptKept, newerSaveKept; persist() present (behavior human-checked) |
-| PROF-02 | 03-01, 03-04 | Export/import code across browsers | ✓ SATISFIED | exportCode/decodeCode; careerExport, careerExportUi; cross-device is a human check |
-| PROF-03 | 03-01, 03-04 | Rank from lifetime SP + MP XP; stats screen | ✓ SATISFIED | rankForXp; Pilot tab; careerRank, careerStats, resultsCommitsCareer |
-| PROF-04 | 03-06, 03-10 | ~15–20 cosmetics unlocked by rank; visible to others | ✓ SATISFIED | 18 paints/decals/titles (+4 trail colours); hangar, tdmPeerCosmetics |
+| PROF-01 | 03-01 | Versioned save, migrations, backup, persist(), survives reloads | ✓ SATISFIED | careerSave, backupRestore, corruptKept, newerSaveKept; persist() behavior is a human check |
+| PROF-02 | 03-01, 03-04 | Export/import code across browsers | ✓ SATISFIED | careerExport, careerExportUi; cross-device is a human check |
+| PROF-03 | 03-01, 03-04, 03-11 | Rank from lifetime SP + MP XP; stats screen | ✓ SATISFIED | careerRank, careerStats, resultsCommitsCareer; match-mode unit kills now counted (unitKillsInMatch) |
+| PROF-04 | 03-06, 03-10 | ~15–20 cosmetics unlocked by rank; visible to others | ✓ SATISFIED | hangar, tdmPeerCosmetics |
 | PROF-05 | 03-08, 03-09, 03-10 | Nemesis returns by name and is called out | ✓ SATISFIED | nemesisSp, mpNemesis, nemesisName, nemesisAtWarmup |
 | MATCH-01 | 03-02 | TDM auto loop; PvP timed; co-op/skies in Phase 4 | ✓ SATISFIED | lifecycle tests; coopNoLifecycle (as specified) |
 | MATCH-02 | 03-02 | 30 kills / 8 min; tie → sudden death | ✓ SATISFIED | scoreLimitEnds, timeLimitEnds, suddenDeath, suddenDraw |
-| MATCH-03 | 03-05 | Itemised XP on results (a loss pays); XP saved to profile | ⚠️ PARTIAL | Own itemised line and the save are verified; the list of other players is truncated (gap) |
-| MATCH-04 | 03-07 | 8–12 medal types, shown on the results screen | ⚠️ PARTIAL | 9 server-computed medals verified; results show chips only for the top-5 rows (same gap) |
+| MATCH-03 | 03-05, 03-11 | Itemised XP on results (a loss pays); XP saved to profile | ✓ SATISFIED (was ⚠️ PARTIAL) | Own itemised line + every human's total (resultsListEveryPilot, resultsFitTenPilots, resultsCommitsCareer) |
+| MATCH-04 | 03-07, 03-11 | 8–12 medal types, shown on the results screen | ✓ SATISFIED (was ⚠️ PARTIAL) | 9 server-computed medals; chips on every human row |
 | MATCH-06 | 03-03, 03-05 | In-match level boost capped in TDM | ✓ SATISFIED | botLevelCap, tdmLevelCap, hpClampedInTdm, levelCapOffInSp |
 | MATCH-07 | 03-09 | Creator sets score and time limits; defaults 30 / 8 | ✓ SATISFIED | roomRules, rulesClampScoreTime, rulesIgnoredForJoiner, createRoomDialog |
-| MATCH-08 | 03-09 | Pilots per team and max humans, capped by the server maximum | ✓ SATISFIED (interim cap) | `ROOM_CAPS` single constant (5 v 5 / 10), documented as the placeholder that 02-08 replaces; roomCapsClamp, joinRefusedAtRoomMax, bothTeamsFull |
+| MATCH-08 | 03-09, 03-11 | Pilots per team and max humans, capped by the server maximum | ✓ SATISFIED (interim cap) | `ROOM_CAPS` single constant, now also the client fallback; roomCapsClamp, joinRefusedAtRoomMax, bothTeamsFull |
 
-All 12 phase requirement IDs are claimed by at least one plan. REQUIREMENTS.md maps no other ID to Phase 3; MATCH-05 is Phase 4. **No orphaned requirements.** REQUIREMENTS.md marks MATCH-03 and MATCH-04 `[x] Complete`; given the gap, that is optimistic.
+All 12 phase requirement IDs are claimed by at least one plan. REQUIREMENTS.md maps no other ID to Phase 3; MATCH-05 is Phase 4. **No orphaned requirements.** REQUIREMENTS.md's `[x] Complete` for MATCH-03 and MATCH-04 is now backed by evidence.
 
 ### Prohibitions (must_haves.prohibitions)
 
@@ -280,49 +300,43 @@ All 12 phase requirement IDs are claimed by at least one plan. REQUIREMENTS.md m
 | 03-01 | Export code carries only the record | test | exportOnlyRecord | ✓ verified |
 | 03-02 | Nothing scores outside live | test | warmupNoScore, noScoreAfterEnd, noXpOutsideLive | ✓ verified |
 | 03-03 | No SP change from the brain cap | test | aceTrace exact | ✓ verified |
-| 03-04 | No import without a confirmation showing both ranks | test | careerExportUi (from/to names) | ✓ verified |
+| 03-04 | No import without a confirmation showing both ranks | test | careerExportUi | ✓ verified |
 | 03-05 | A loss still pays; leavers keep XP | test | xpAsEarned, itemisedXp, resultsCommitsCareer | ✓ verified |
 | 03-05 | No cap or reset in SP | test | levelCapOffInSp, aceTrace | ✓ verified |
-| 03-06 | No cosmetic gameplay effect | test | cosmeticsKeepMap (stats and boxes equal) | ✓ verified |
+| 03-06 | No cosmetic gameplay effect | test | cosmeticsKeepMap | ✓ verified |
 | 03-07 | No non-combat medals | judgment | LLM verdict: holds (9 combat medals) | ⚠️ flagged: human review recommended |
-| 03-08 | Nemesis changes nothing but name, skull, radio and bonus | test | nemesisSp (tier/HP/level same), aceTrace | ✓ verified |
+| 03-08 | Nemesis changes nothing but name, skull, radio and bonus | test | nemesisSp, aceTrace | ✓ verified |
 | 03-09 | Joiners and lobby rooms can't change rules | test | rulesIgnoredOnLobby, rulesIgnoredForJoiner | ✓ verified |
 | 03-09 | No room over the server maximum | test | roomCapsClamp, joinRefusedAtRoomMax, bothTeamsFull | ✓ verified |
 | 03-09 | No bot named from free text or after a human | test | nemesisRejectsFreeText, directorNoWantedSameNames | ✓ verified |
-| 03-10 | No client free text via cosmetics | test | pilotCleaned, tdmPeerCosmetics (catalog title text) | ✓ verified |
-| 03-10 | A human is never a nemesis | test | mpNemesis (a player kill is not tallied) | ✓ verified |
+| 03-10 | No client free text via cosmetics | test | pilotCleaned, tdmPeerCosmetics | ✓ verified |
+| 03-10 | A human is never a nemesis | test | mpNemesis | ✓ verified |
+| 03-11 | No present human left off the results | test | resultsListEveryPilot, resultsFitTenPilots | ✓ verified |
+| 03-11 | No player text on the results as HTML | test | resultsListEveryPilot (hostile key: stray img 0, no "999", onerror never fired) | ✓ verified |
+| 03-11 | No match-mode unit kill outside live/sudden; no client count of pilot/bot/ace kills | test | unitKillsInMatch (warmup and end flat, ace +0) | ✓ verified |
 
 ### Anti-Patterns Found
 
 | File | Line | Pattern | Severity | Impact |
 | --- | --- | --- | --- | --- |
-| (all 48 changed impl/test files) | — | TBD / FIXME / XXX / TODO / HACK / placeholder in added lines | none found | — |
-| `src/mp/match.js` | 111-112, 124 | Results list `.slice(0, 5)` over stats rows; other pilots' XP and medals read only there | 🛑 Blocker (goal truth SC3) | Other humans can be missing from the results |
-| `src/mp/rooms.js` | 21 | `FALLBACK_CAPS = { teamSize: 5, humans: 10 }` repeats ROOM_CAPS as a literal (client fallback until the first /rooms answer) | ℹ️ Info | When 02-08 changes ROOM_CAPS, the client fallback won't follow; the server stays authoritative (clamps in cleanRules) |
-| `src/career/career.js` | 31-41, 176-208 | Module-level side effects (review IN-07, open) | ℹ️ Info | Against the CLAUDE.md convention; works |
-| review IN-01..IN-09 | — | Open info items (03-REVIEW-DISPOSITION) | ℹ️ Info | Out of scope of the fix run. IN-06 (unit kills not counted in match modes) skews lifetime K/D and favourite weapon in MP |
+| (all files changed 2dd5b30..HEAD) | — | TBD / FIXME / XXX / TODO / HACK / placeholder in added lines | none found | — |
+| `src/mp/match.js` | 184 | `innerHTML` for the panel skeleton | ℹ️ Info | Carries only fixed text, the `esc`'d reason, numbers, team CSS constants and catalog names (careerLines). Player names and the PvP winner go through textContent |
+| `src/career/career.js` | 31-41, 176-208 | Module-level side effects (review IN-07, open) | ℹ️ Info | Against the CLAUDE.md convention; works; unchanged |
+| review IN-01..IN-05, IN-07..IN-09 | — | Open info items (03-REVIEW-DISPOSITION) | ℹ️ Info | IN-06 is now resolved by 03-11 |
+
+The previous blocker (`match.js` `.slice(0, 5)` as the only place other pilots' XP and medals appeared) is gone: the slice now feeds only the best-by-kills list, and XP and medals come from `humanRows`.
 
 ### Human Verification Required
 
-See the `human_verification` frontmatter (12 items): the HUD and results feel, the Pilot tab and cross-device import, match XP results, Hangar Plane tab art and phone fit, medal toasts and chips, SP nemesis skull and callout, the create-room dialog, MP pilot identity visuals, MP nemesis, the persist() prompt (behavior-unverified), the XP pace backstop, and the MATCH-04 judgment prohibition.
+See the `human_verification` frontmatter (13 items): the HUD and results feel; the Pilot tab and cross-device import; match XP results with a no-kill second pilot (03-05 and the 03-11 harvested check); the full-room results panel on desktop and phone landscape (03-11); Hangar Plane tab art and phone fit; medal toasts and chips; the SP nemesis skull and callout; the create-room dialog; MP pilot identity visuals; MP nemesis; the persist() prompt (behavior-unverified); the XP pace backstop; and the MATCH-04 judgment prohibition.
 
 ### Gaps Summary
 
-One root cause, three must-haves (roadmap SC3, 03-05 truth 4, 03-07 truth 3): **the results screen does not list every pilot.** `showMatchEnd` in `src/mp/match.js` ranks `m.stats` rows (humans and bots) by kills and keeps 5. Other pilots' XP totals and medal chips are drawn only on those rows. In the default TDM, bots fill 5 v 5, so a second or third human who is not top-5 by kills is not shown with their XP or medals. A human with no kill or death (objective XP only) never appears. The server already sends every present human's line (`m.xp`) and medals (`m.medals`). The fix is client-only: render every `p<id>` in `m.xp`, with a regression assertion in mp-browser. The 03-05 SUMMARY's "every pilot's total" is therefore inaccurate.
+None remain. The single root-cause gap from the previous run (the results screen showed other pilots' XP and medals only on the top 5 rows by kills, bots included) is closed. `showMatchEnd` now draws a DOM-built row for every human key in the match end's `xp`/`medals`, with K/D, XP total and catalog medal chips, and the best-by-kills top 5 sits beside it as a compact list. The new mp-browser checks prove that a pilot 7th by kills, an objective-only pilot with no stats row, and a hostile key are each handled. A 10-pilot room fits 900×600. Two owner-approved extras also hold: match-mode unit kills reach the lifetime stats only while live or in sudden death, and the dialog's fallback caps are `ROOM_CAPS`. All five gates pass at HEAD 0b23324, aceTrace is exact and spNoMp passes, so nothing regressed.
 
-Everything else in the goal holds at HEAD: one versioned career fed by SP and MP, backup/corrupt/newer-format safety, export/import, the server-run TDM loop with sudden death, the level cap, server medals, cosmetics seen by others, the nemesis in SP and MP, and room rules within a single documented `ROOM_CAPS` placeholder. All five suites pass.
-
-**If the owner considers a top-5 results list enough** (the pilot's own block already has the full itemisation and own medals), accept the deviation instead with:
-
-```yaml
-overrides:
-  - must_have: "The results screen lists itemised XP for each player and the medals each player earned"
-    reason: "Own line fully itemised with own medals; others shown as the top-5 best pilots (kills) with totals and medal chips — enough for a 5 v 5 room"
-    accepted_by: "Marcin"
-    accepted_at: "<ISO timestamp>"
-```
+Automated checks are complete. The status is `human_needed` because of the visual, feel and backstop items above.
 
 ---
 
-_Verified: 2026-10-06T05:58:30Z_
+_Verified: 2026-10-06T10:49:52Z_
 _Verifier: Claude (gsd-verifier)_
