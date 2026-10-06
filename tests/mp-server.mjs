@@ -1615,6 +1615,23 @@ await tlsSrv.close();
     await psrv.close();
 }
 
+// WR-02: a match is named by the room's epoch and its number (MATCH ep:id), so a rebuilt room or a restarted server never
+// reuses a name a client still open has seen (its career would skip that match's bonus and show the old results)
+{
+    const opts = { port: 0, log: () => {}, emptyRoomTtlMs: 0, match: { warmupMs: 0, scoreLimit: 1000, timeLimitMs: 0 } };
+    const s1 = await startMpServer(opts), url1 = `ws://127.0.0.1:${s1.port}`;
+    const a = await client({ mode: 'pvp', room: 'epoch', name: 'A' }, url1);
+    a.ws.close();
+    await until(() => s1.debugRoom('pvp:epoch') === null);
+    const b = await client({ mode: 'pvp', room: 'epoch', name: 'B' }, url1); // the same room, rebuilt
+    await s1.close();
+    const s2 = await startMpServer(opts), c = await client({ mode: 'pvp', room: 'epoch', name: 'C' }, `ws://127.0.0.1:${s2.port}`); // a restarted server
+    const ms = [a, b, c].map(x => x.first.match), eps = ms.map(m => m?.ep);
+    check('matchEpochUnique', ms.every(m => m?.id === 1 && typeof m.ep === 'string' && m.ep.length > 0) && new Set(eps).size === 3, ms.map(m => ({ id: m?.id, ep: m?.ep })));
+    for (const x of [b, c]) x.ws.close();
+    await s2.close();
+}
+
 // CR-02: a PvP host's BOT_DOWN scores only for a bot it listed, once per listed life, credits a guest only after that guest's
 // own BOT_HIT on the bot, pays at most a level-5 ace's XP, and a room credits one host-reported kill per ace respawn window
 {

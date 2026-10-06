@@ -2,7 +2,7 @@
  * Multiplayer ↔ the pilot career (src/career/career.js), one save for single-player and multiplayer.
  *   Match modes (tdm, pvp; MODES[mode].match): career mode 'mp-match' — the server pays match XP. Each gain comes as it
  *   is earned (MSG.XP, D-17: a pilot who leaves keeps it) and goes into the career × MP_BONUS at once; the end of the
- *   match (MATCH 'end' xp line) adds only the win / draw bonus × MP_BONUS and the match result, once per match id.
+ *   match (MATCH 'end' xp line) adds only the win / draw bonus × MP_BONUS and the match result, once per match (matchKey).
  *   Kills and deaths for the lifetime stats come from DOWN / BOT_DOWN (the server's word, with the killing weapon w). A
  *   combat medal (D-12) comes as an XP message with its id: the career counts it and the pilot sees a toast.
  *   Free flight (co-op, shared skies): 'mp-free' — the in-game XP counts × MP_BONUS and kills through the playerKill hook
@@ -22,7 +22,9 @@ import { radioSay } from '../ui/questHud.js';
 import { onHook } from '../game/hooks.js';
 import { botRoster, refreshNemesisTags } from './bots.js';
 
-const committed = new Set(); // match ids whose end was committed on this page
+const committed = new Set(); // matchKey()s whose end was committed on this page
+/** A match's name for good: the room's epoch (a server start and room creation) and the match number — 'ep:id', or null. */
+export const matchKey = m => (Number.isFinite(m?.id) ? `${typeof m.ep === 'string' ? m.ep.slice(0, 40) : ''}:${m.id}` : null);
 
 /**
  * Personal match XP the server sent as it was earned: { xp, src, medal? } → career XP × MP_BONUS, saved within a second.
@@ -41,13 +43,13 @@ export function handleCareerXp(m) {
 
 /**
  * The end of a live match (MATCH 'end' — never the WELCOME copy): commits this pilot's win / draw bonus × MP_BONUS and
- * the result, once per match id. → { line, careerXp: the whole match in career XP, rank: careerRank() after the commit },
+ * the result, once per match (matchKey: a match id seen before a server restart doesn't block a new one). → { line, careerXp: the whole match in career XP, rank: careerRank() after the commit },
  * or null when this match was committed already or has no line for this pilot (a late joiner).
  */
 export function commitMatchEnd(m) {
-    const line = m?.xp?.[`p${net.id}`];
-    if (!Number.isFinite(m?.id) || committed.has(m.id) || !line || typeof line !== 'object') return null;
-    committed.add(m.id);
+    const line = m?.xp?.[`p${net.id}`], key = matchKey(m);
+    if (key === null || committed.has(key) || !line || typeof line !== 'object') return null;
+    committed.add(key);
     const win = Number.isFinite(line.win) ? line.win : 0, total = Number.isFinite(line.total) ? line.total : 0;
     if (win > 0) addCareerXp(Math.round(win * MP_BONUS), 'mp-win');
     const draw = m.winner === null || m.winner === undefined;

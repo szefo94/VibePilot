@@ -235,7 +235,8 @@ export const MSG = Object.freeze({
     MATCH: 'match',       // S→C match modes (MODES.match), at every phase change: { phase: 'warmup' | 'live' | 'sudden' | 'end', left: ms left
                           //   in this phase or null (no limit), scoreLimit, timeLimitMs }; 'end' adds winner (tdm 0 | 1 | null; pvp a pilot
                           //   key 'p<id>' or null), reason ('score' | 'time' | 'sudden' | 'draw'), score, stats, id (the match's number in
-                          //   the room) and xp: { 'p<id>': { kills, objectives, medals, win, total } } — every human present at the end
+                          //   the room; every phase carries it with ep, the room's epoch — one server start and room creation — so ep:id
+                          //   names one match even after a server restart or a rebuilt room) and xp: { 'p<id>': { kills, objectives, medals, win, total } } — every human present at the end
                           //   (win: the win / draw bonus) and medals: { 'p<id>': [[medal id, n], …] } — the combat medals (src/career/medals.js,
                           //   catalog order) of every human present who earned any. Warmup resets scores and kills/deaths. WELCOME.match is the current phase
                           //   message (null without a lifecycle), with scoreLimit + timeLimitMs

@@ -177,12 +177,16 @@ try {
         const v2 = view(), t2 = text();
         M.handleMatch(end);
         const v3 = view(), t3 = text();
+        // WR-02: the same match number from a restarted server or a rebuilt room (another epoch) is a new match
+        M.handleMatch({ ...end, ep: 'restarted', xp: { [`p${net.id}`]: { kills: 0, objectives: 0, medals: 0, win: 100, total: 100 } } });
+        const v4 = view(), t4 = text();
         M.handleMatch({ phase: 'live', left: null, scoreLimit: 1000, timeLimitMs: 0 }); // back to what the server says
-        return { mode: C.careerMode(), v0, v1, v2, v3, t2, t3 };
+        return { mode: C.careerMode(), v0, v1, v2, v3, v4, t2, t3, t4 };
     });
-    { const { mode, v0, v1, v2, v3, t2, t3 } = careerRes;
+    { const { mode, v0, v1, v2, v3, v4, t2, t3, t4 } = careerRes;
         check('resultsCommitsCareer', mode === 'mp-match' && v1.xp - v0.xp === 225 && v2.xp - v1.xp === 225 && v2.played === v0.played + 1 && v2.wins === v0.wins + 1
-            && /Kills \+150/.test(t2) && /Win bonus \+150/.test(t2) && /Total 300/.test(t2) && /Career \+450/.test(t2) && JSON.stringify(v3) === JSON.stringify(v2) && /Career \+450/.test(t3), careerRes); }
+            && /Kills \+150/.test(t2) && /Win bonus \+150/.test(t2) && /Total 300/.test(t2) && /Career \+450/.test(t2) && JSON.stringify(v3) === JSON.stringify(v2) && /Career \+450/.test(t3)
+            && v4.xp - v3.xp === 150 && v4.played === v3.played + 1 && /Win bonus \+100/.test(t4) && /Career \+150/.test(t4), careerRes); }
     // The in-match level boost stops at level 3 in TDM (D-09: 1.5× damage, 110 max HP; levels keep counting), and a match
     // going live puts the pilot back at level 1 with full base ammo (Pitfall 5)
     const capRes = await A.evaluate(async () => {

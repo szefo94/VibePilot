@@ -117,6 +117,10 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
     if (clientUrl) serveGame = false;
     let uploadsInFlight = 0; // POST /world bodies being read right now, every room together (≤ MAX_CONCURRENT_UPLOADS)
     const rooms = new Map();   // `${mode}:${room}` → { key, mode, name, seed, hostId, tick, players: Map<id, client> }
+    // A room's epoch (WR-02): this server start and the room's creation — MATCH ep. With the match number it names one match
+    // for good, so a client still open across a server restart or a rebuilt room never takes a new match for one it saw
+    const bootId = `${Date.now().toString(36)}${Math.floor(Math.random() * 36 ** 4).toString(36)}`;
+    let roomSeq = 0;
     const clients = new Set(); // every connection, joined or not
     const perIp = new Map();   // client IP → its sockets, counted from the upgrade (handshake included) until they close
     let pending = 0;           // upgrades accepted whose WebSocket handshake hasn't finished yet (they count toward maxClients)
@@ -274,7 +278,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         if (!room) {
             if (rooms.size >= maxRooms) return reject(c, 'server full');
             const seed = Number.isInteger(m.seed) && m.seed > 0 ? m.seed >>> 0 : 1;
-            room = { key, mode: m.mode, name, seed, hostId: null, tick: 0, players: new Map(), units: {}, score: [0, 0], stats: {}, quest: null, spawns: [], botPos: [], bossPos: null, match: null, ledger: {}, medals: createMedalTracker(), matchNo: 0, // ledger: each human's match XP (payXp); medals: the match's combat medals (awardMedals); matchNo: matches gone live; botPos, bossPos: for the dashboard; units: damage log for late joiners; stats: kills/deaths per pilot; quest + spawns: the Freaky mode plot
+            room = { key, mode: m.mode, name, seed, hostId: null, tick: 0, players: new Map(), units: {}, score: [0, 0], stats: {}, quest: null, spawns: [], botPos: [], bossPos: null, match: null, ledger: {}, medals: createMedalTracker(), matchNo: 0, epoch: `${bootId}.${(++roomSeq).toString(36)}`, // ledger: each human's match XP (payXp); medals: the match's combat medals (awardMedals); matchNo: matches gone live; botPos, bossPos: for the dashboard; units: damage log for late joiners; stats: kills/deaths per pilot; quest + spawns: the Freaky mode plot
                 sim: null, director: null, rosterKey: '[]', // server bots (serverBots modes, once the world is ready); rosterKey: the last BOT_ROSTER sent
                 hostBots: new Map(), hostBotKillAt: -Infinity, // host-run aces (CR-02): bot id → { name, at } as BOT last listed it; the last credited host-reported kill
                 emptySince: null }; // when its last player left (kept emptyRoomTtlMs for a rejoin)
@@ -729,10 +733,10 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
     /** How long a phase lasts (0: no limit — a live match without a time limit). */
     const phaseLength = (room, phase) => (phase === 'warmup' ? match.warmupMs : phase === 'live' ? limits(room).timeLimitMs
         : phase === 'sudden' ? match.suddenDeathMs : match.resultsMs);
-    /** The MATCH message for the room's current phase (also WELCOME.match): id = the match's number; 'end' carries the result and the XP. */
+    /** The MATCH message for the room's current phase (also WELCOME.match): id = the match's number, ep = the room's epoch; 'end' carries the result and the XP. */
     function matchMsg(room) {
         const m = room.match, len = phaseLength(room, m.phase), { scoreLimit, timeLimitMs } = limits(room);
-        return { phase: m.phase, left: len > 0 ? Math.max(0, Math.round(len - m.ms)) : null, scoreLimit, timeLimitMs, id: room.matchNo, ...(m.phase === 'end' ? m.end : {}) };
+        return { phase: m.phase, left: len > 0 ? Math.max(0, Math.round(len - m.ms)) : null, scoreLimit, timeLimitMs, id: room.matchNo, ep: room.epoch, ...(m.phase === 'end' ? m.end : {}) };
     }
     /** Scores and kills/deaths back to zero, and everyone told. */
     function resetScore(room) {

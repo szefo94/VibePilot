@@ -16,7 +16,7 @@ import { runHooks } from '../game/hooks.js';
 import { resetProgression } from '../game/progression.js';
 import { showNotification } from '../ui/notifications.js';
 import { MEDALS, MP_BONUS, RANKS } from '../career/catalog.js';
-import { commitMatchEnd } from './careerLink.js';
+import { commitMatchEnd, matchKey } from './careerLink.js';
 import { careerPilot } from '../career/career.js';
 import { insigniaCanvas } from '../ui/insignia.js';
 
@@ -25,7 +25,7 @@ hud.id = 'match-hud'; hud.hidden = true; hud.setAttribute('aria-live', 'polite')
 const el = document.createElement('div');
 el.id = 'match-end'; el.hidden = true; el.setAttribute('role', 'status');
 document.body.append(hud, el);
-let current = null, endsAt = 0, timer = null, committed = null; // committed: { id, res } — the last end this page committed
+let current = null, endsAt = 0, timer = null, committed = null; // committed: { key, res } — the last end this page committed (matchKey)
 
 const pilotName = key => {
     if (typeof key !== 'string') return 'pilot';
@@ -151,9 +151,9 @@ export function handleMatch(m, welcome = false) {
     hud.dataset.phase = m.phase;
     if (m.phase === 'end') {
         hud.hidden = true;
-        const res = welcome ? null : commitMatchEnd(current);
-        if (res) committed = { id: current.id, res };
-        showMatchEnd(current, committed && committed.id === current.id ? committed.res : null);
+        const res = welcome ? null : commitMatchEnd(current), key = matchKey(current);
+        if (res) committed = { key, res };
+        showMatchEnd(current, committed && key !== null && committed.key === key ? committed.res : null);
     }
     else { hideMatchEnd(); hud.hidden = false; }
     tick();
