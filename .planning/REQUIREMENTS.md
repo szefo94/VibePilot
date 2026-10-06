@@ -83,8 +83,8 @@ Requirements for this milestone. Each maps to exactly one roadmap phase.
 
 ### Mobile Controls
 
-- [ ] **MOB-01**: The player can choose an Arcade stick, Tilt or Pro dual-wheel preset in one tap; the choice is saved, and a sensible default is set
-- [ ] **MOB-02**: Each preset has sliders for sensitivity, dead zone, invert, and button size and opacity
+- [x] **MOB-01**: The player can choose an Arcade stick, Tilt or Pro dual-wheel preset in one tap; the choice is saved, and a sensible default is set
+- [x] **MOB-02**: Each preset has sliders for sensitivity, dead zone, invert, and button size and opacity
 - [ ] **MOB-03**: Phones are hardened: iOS motion permission asked from the Play tap, safe areas and notch respected, back-swipe guarded, landscape prompt, Low Power Mode frame rate handled
 
 ### PC Controls
@@ -204,8 +204,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | CAMP-02 | Phase 5 | Pending |
 | CAMP-03 | Phase 5 | Pending |
 | CAMP-04 | Phase 5 | Pending |
-| MOB-01 | Phase 6 | Pending |
-| MOB-02 | Phase 6 | Pending |
+| MOB-01 | Phase 6 | Complete |
+| MOB-02 | Phase 6 | Complete |
 | MOB-03 | Phase 6 | Pending |
 | PC-01 | Phase 6 | Pending |
 | PAD-01 | Phase 6 | Pending |

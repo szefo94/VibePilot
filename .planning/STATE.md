@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 6
 current_phase_name: Controls and First-Run Polish
 status: executing
-stopped_at: Completed 06-01-PLAN.md
-last_updated: "2026-10-06T20:15:00.266Z"
+stopped_at: Completed 06-02-PLAN.md
+last_updated: "2026-10-06T21:08:22.081Z"
 last_activity: 2026-10-06
 last_activity_desc: Phase 6 execution started
-state_head: ce6381ffad36a6ea3af1dba666beda32f56161a1
+state_head: 3ff2ed2e6fb696e2d5c9fd328f59fc4a8638d8f4
 progress:
   total_phases: 7
   completed_phases: 2
   total_plans: 39
-  completed_plans: 26
+  completed_plans: 27
   percent: 29
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-10-02)
 ## Current Position
 
 Phase: 6 (Controls and First-Run Polish) — EXECUTING
-Plan: 2 of 10
+Plan: 3 of 10
 Status: Ready to execute
 Last activity: 2026-10-06 — Phase 6 execution started
 
@@ -83,6 +83,7 @@ Progress: [███░░░░░░░] 29%
 | Phase 03 P10 | 47 min | 3 tasks | 13 files |
 | Phase 03 P11 | 56 min | 3 tasks | 6 files |
 | Phase 06 P01 | 23 min | 2 tasks | 10 files |
+| Phase 06 P02 | 50 min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -173,6 +174,10 @@ Recent decisions affecting current work:
 - [Phase 06]: 06-01: Arcade automatic throttle (cruise 0.75 x maxSpeed, band 0.1) runs at once on a coarse-pointer device; elsewhere it waits for the first touch on an overlay control, so a stray tap on a touch-screen laptop never overrides the keyboard throttle
 - [Phase 06]: 06-01: src/controls/controls.js caches the career's controls when it loads, so career.js must run first — input.js imports entities/rival.js before ui/touch.js; input code reads the cache per frame, never careerView()
 - [Phase 06]: 06-01: touch.js applyPreset is the one overlay layout entry (root.dataset.preset; applyLayout is Pro only); stored tilt/hybrid presets fly the Arcade overlay until 06-02; browser probes may carry Playwright context options (probe.context)
+- [Phase 06]: 06-02: motion access is asked only through src/ui/motion.js askMotion(), called first in a click/touchend handler that needs tilt (chooser card, Start, pause switch, LEVEL, Pro TILT, Settings preset); touch.js never calls the permission API
+- [Phase 06]: 06-02: the overlay flies an effective preset — the saved one, or the Arcade stick while a tilt preset is not live (not asked, refused, insecure, or no sensor data for 3 s); a fallback never rewrites the saved preset, and LEVEL stays on screen to ask again
+- [Phase 06]: 06-02: per-preset button size and opacity are the CSS variables --tc-scale and --tc-opacity on #touch-controls (the preset being flown); Settings → Touch controls fields carry data-control touch.* names and edit the saved preset
+- [Phase 06]: 06-02: the first-launch chooser is offered only on touch-first devices (coarse pointer) at the start menu with no saved preset; closing it without a pick stores arcade; the pause switch is a no-op on the preset in use
 
 ### Pending Todos
 
@@ -201,6 +206,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-06T20:15:00.128Z
-Stopped at: Completed 06-01-PLAN.md
+Last session: 2026-10-06T21:08:21.944Z
+Stopped at: Completed 06-02-PLAN.md
 Resume file: None
