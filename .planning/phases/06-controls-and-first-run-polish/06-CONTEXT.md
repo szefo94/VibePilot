@@ -39,6 +39,7 @@ Not in this phase: the standalone desktop app (Phase 7), point-and-fly mouse mod
 - **D-10:** **Gamepad navigation extends to the multiplayer room picker, create-room dialog and lobby** (generic menu navigation), so Steam Deck players can join rooms without the touchscreen.
 - **D-11:** Button prompts: **auto-detect plus a manual "Button prompts" setting** (Auto / Xbox / PlayStation / Nintendo / Steam Deck), because detection is impossible in some setups (Windows XInput, Steam Input virtual pads).
 - **D-12:** Control choices are stored in the career save **within save format 1** (older clients simply drop the unknown section; no format bump).
+- **D-13:** D-pad in flight (confirmed by the owner 2026-10-06): **up/down = camera distance (close / normal / far), left/right = radar range** — two small new features saved as settings, also reachable from keyboard bindings and the settings dialog.
 - Keep `settings.invertPitch` for keyboard and mouse only; touch and pad invert come from their own preset/layout settings (avoid double inversion).
 
 ### Claude's Discretion (not discussed — sensible defaults)

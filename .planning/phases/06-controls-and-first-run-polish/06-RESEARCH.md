@@ -158,7 +158,7 @@ The application is a single static browser client. The server tier is irrelevant
 | Own family detection from `id` | A gamepad DB library (SDL `gamecontrollerdb` port) | Large data file, a build/vendoring burden, and it still can't see through XInput or Steam Input. Not worth it for 5 families. |
 | Touch Events | Pointer Events + `setPointerCapture` | PITFALLS.md recommends pointer capture. `touch.js` already tracks by `identifier` across `touchmove` on the wheel element (a finger sliding off still moves the knob, because touch targets stay on the original element). A rewrite is not needed for this phase. |
 | `modulepreload` list | A bundler | Forbidden (no build step). |
-| Career `controls` in FORMAT 1 (additive key) | Bump to FORMAT 2 | FORMAT 2 makes any older client (an open old tab, a lagging Phase 7 app) treat the save as "newer", which means read-only and import refused. An additive optional key degrades gracefully: an old client just drops `controls` on its next write. **Recommend additive in FORMAT 1** (see Open Question 1). |
+| Career `controls` in FORMAT 1 (additive key) | Bump to FORMAT 2 | FORMAT 2 makes any older client (an open old tab, a lagging Phase 7 app) treat the save as "newer", which means read-only and import refused. An additive optional key degrades gracefully: an old client just drops `controls` on its next write. **Decided: additive in FORMAT 1** (D-12; Open Question 1 RESOLVED). |
 
 **Installation:** none.
 
@@ -293,9 +293,11 @@ export const isSingleJoyCon = id => /joy-con/i.test(id) && !/l\+r|\(l\/r\)/i.tes
 | Missile | LT (6) edge (value > 0.5) | X (2) | SL (4) |
 | Flares | LB (4) | Y (3) | face button |
 | Bombs | RB (5) | A/B (0/1) | face button |
-| Napalm | planner: suggest South (0) | LB (4) | face button |
-| Laser toggle | planner: suggest West (2) | RB (5) | — |
-| Night/day | planner: suggest View/Select (8) or North (3) | — | — |
+| Napalm | South / bottom (0) — D-09 | LB (4) | face button |
+| Laser toggle | West / left (2) — D-09 | RB (5) | — |
+| Night/day | North / top (3) and View/Select (8) — D-09 | — | — |
+| East / right (1) | free in flight (it is "back" in menus on Xbox/PS/Deck) — D-09 | (bomb, as today) | — |
+| D-pad in flight | cycles the camera view (up/down) and the radar range (left/right) — D-09 | same (additive) | — |
 | Pause | Start/Menu/+ (9) | Start (9) | +/− (9 or 8) |
 
 - Chrome remaps a sideways single Joy-Con onto standard indices: D-pad/face → 0–3, SL/SR → 4/5, minus → 9 [VERIFIED: Chromium `nintendo_controller.cc` summary].
@@ -692,17 +694,22 @@ The existing `settings` probe covers only invertPitch, volume and showReferenceP
 | A10 | Auto-throttle cruise ≈ 0.75 × maxSpeed; Arcade yaw mix 0.2 | Pattern 3 | Tuning only. Adjust in UAT |
 | A11 | Steam's Deck env var `SteamDeck=1` for Phase 7 | Pattern 1 | Phase 7 only |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Career FORMAT bump for `controls`?**
-   - What we know: `sanitize` whitelists keys. FORMAT 2 makes older clients treat the save as "newer" (read-only, import refused).
-   - Recommendation: additive optional section in FORMAT 1. Document that an older client drops `controls` on write. The planner should confirm with the owner or record it as a decision.
-2. **Face-button and D-pad assignments for Arcade (D-05 leaves them to the planner).**
-   - Recommendation: South = napalm, West = laser, North = night/day (or View = night/day), East free (it is "back" on Xbox/PS, so avoid a weapon there to prevent accidental use near menus), Start = pause. The D-pad is free in flight (future: camera).
-3. **Where does the Controls UI live?** Recommendation: Settings → Controls section (Discretion default). The Hangar is a cosmetics and pilot screen and is not reachable from pause.
-4. **First-launch chooser trigger:** "phone" = `body.touch` set by `(pointer: coarse)` at load, and career `controls.touch.preset === null`. An imported career with a preset skips the chooser. Confirm this is the intended behaviour.
-5. **Gamepad support in MP dialogs** (room picker, lobby) comes for free with the generic `activeMenu()`. Planner: include it and add an `mp-browser` check, or scope it out explicitly.
-6. **Real-device verification** of iOS permission, safe areas, Low Power Mode, Deck Game Mode and Switch pads on Safari/Android cannot be automated. Plan an end-of-phase UAT list (`human_verify_mode: end-of-phase`).
+All six were settled after research (CONTEXT.md D-09..D-12, 2026-10-06) or by the planner within Claude's Discretion. CONTEXT.md wins on any conflict.
+
+1. **Career FORMAT bump for `controls`? (RESOLVED → D-12)**
+   - Control choices live in an additive, optional `controls` section of the career record **within save format 1** (no format bump). An older client simply drops the unknown section on its next write. Planned in 06-01.
+2. **Face-button and D-pad assignments for Arcade (RESOLVED → D-09)**
+   - Bottom (South, index 0) = napalm, left (West, 2) = laser, top (North, 3) and View/Select (8) = night/day, right (East, 1) left free in flight, Start (9) = pause; **the D-pad cycles the camera view (up/down) and the radar range (left/right) in flight**. In menus the bottom button confirms (the right button = Nintendo A on Switch controllers, per D-07). Planned in 06-05 (flight) and 06-06 (menus).
+3. **Where does the Controls UI live? (RESOLVED — planner, Claude's Discretion)**
+   - Settings → a Controls group (keyboard bindings, gamepad layout and tuning, touch preset sliders). The Hangar stays the cosmetics/pilot screen. Planned in 06-02 (touch), 06-04 (keyboard), 06-05 (gamepad), grouped for phones in 06-09.
+4. **First-launch chooser trigger (RESOLVED — planner, D-04)**
+   - "Phone" = `body.touch` at load and career `controls.touch.preset === null`; the chooser shows over the start menu. An imported career that already has a preset skips it; closing the chooser without a pick stores Arcade (no nagging). Planned in 06-02.
+5. **Gamepad support in MP dialogs (RESOLVED → D-10)**
+   - Included: gamepad navigation extends to the multiplayer room picker, create-room dialog and lobby through the generic `activeMenu()`, with an `mp-browser` check. Planned in 06-06.
+6. **Real-device verification (RESOLVED → end-of-phase UAT on the owner's devices)**
+   - iPhone Safari (motion permission, safe areas, back-swipe, Low Power Mode), Steam Deck in Game Mode and Desktop Mode, and Switch Pro / Joy-Cons on PC, Steam Deck and phone. Collected from the plans' `<human-check>` items at end of phase (`human_verify_mode: end-of-phase`); setup steps documented in README (06-10).
 
 ## Environment Availability
 

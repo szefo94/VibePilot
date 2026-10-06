@@ -194,7 +194,39 @@ Plans:
   5. Every setting applies immediately, persists and has a sensible default. The settings dialog fits on a phone screen.
   6. On a Steam Deck the built-in controls fly and navigate menus with Deck button prompts; a Switch Pro Controller or Joy-Cons work with Nintendo labels; prompts and the first-flight hint follow the controller in use; gamepad sensitivity, dead zone and invert are tunable and saved.
 
-**Plans**: TBD
+**Plans**: 10 plans
+
+Plans:
+**Wave 1**
+- [ ] 06-01-PLAN.md — Controls in the career save (format 1) + the Arcade stick: pure control schema, live controls store, shaping helpers, phone tracer
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 06-02-PLAN.md — Every phone preset in one tap: chooser, Tilt / Pro dual-wheels / Hybrid, per-preset sliders, pause switch, motion permission from the tap
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 06-03-PLAN.md — Phone hardening: back-swipe pauses, history-neutral restarts, safe areas (viewport-fit=cover), rotate prompt on top, Low Power Mode
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 06-04-PLAN.md — PC key rebinding: action-named input, Settings → Controls → Keyboard, conflicts, reset; invert pitch = keyboard and mouse only
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 06-05-PLAN.md — Gamepads fly right: Arcade / Classic layouts, controller families (Steam Deck, Switch, Joy-Con), most recent pad, per-type tuning, D-pad camera / radar
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 06-06-PLAN.md — Menus by gamepad: Nintendo confirm, every dialog incl. the multiplayer room picker, prompts that follow the input, Button prompts setting
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [ ] 06-07-PLAN.md — The one-time first-flight hint for the input in use (keyboard, touch preset, controller glyphs)
+
+**Wave 8** *(blocked on Wave 7 completion)*
+- [ ] 06-08-PLAN.md — Reduced motion: Auto / On / Off; tubes and hearts hold still, speed FOV, vignettes and boss alerts calmed
+
+**Wave 9** *(blocked on Wave 8 completion)*
+- [ ] 06-09-PLAN.md — Settings audit: every setting live, saved and defaulted (table-driven probe); mouse-steering session override; the dialog fits a phone
+
+**Wave 10** *(blocked on Wave 9 completion)*
+- [ ] 06-10-PLAN.md — Faster first frame: startup bench (before / after), generated modulepreload list, README (Steam Deck, Switch, gyro via Steam Input), full phase gate
+
 **UI hint**: yes
 **Branch**: `master` only.
 **Research flag**: iOS/Android motion APIs; preset tuning.
