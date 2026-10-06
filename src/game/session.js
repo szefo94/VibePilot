@@ -16,6 +16,9 @@ import { _deathGraphEl } from '../ui/debrief.js';
 import { onHook } from './hooks.js';
 import { requestPersist } from '../career/career.js';
 import { closeHangar, openHangar } from '../ui/hangar.js';
+import { controls } from '../controls/controls.js';
+import { askMotion, motionNeedsTap } from '../ui/motion.js';
+import { closePresetChooser } from '../ui/presetChooser.js';
 
 const startMenu = document.getElementById('start-menu');
 const settingsDialog = document.getElementById('settings-dialog');
@@ -31,8 +34,9 @@ export function sessionPhase() {
 
 function activeMenu() {
     if (!settingsDialog.hidden) return settingsDialog;
-    const hangar = document.getElementById('hangar'); // ui/hangar.js, over the start menu
-    if (hangar) return hangar;
+    // ui/presetChooser.js and ui/hangar.js, over the start menu
+    const modal = document.getElementById('preset-chooser') ?? document.getElementById('hangar');
+    if (modal) return modal;
     if (state.awaitingStart) return startMenu;
     if (state.isPaused) return pausedElement;
     if (state.isGameOver) return _deathGraphEl.style.display === 'block' ? _deathGraphEl : gameOverElement;
@@ -53,9 +57,15 @@ function refresh() {
     if (!playing) releaseHandlers.forEach(fn => fn());
 }
 
+/** A saved Tilt or Hybrid phone preset on a browser that hands motion data out only after a tap asked for it. */
+const tiltNeedsAsk = preset => document.body.classList.contains('touch') && (preset === 'tilt' || preset === 'hybrid') && motionNeedsTap();
+
 export function startGame() {
     if (!state.awaitingStart) return;
+    // The Start tap is the gesture a tilt preset needs: ask before anything else — the browser refuses a later ask
+    if (tiltNeedsAsk(controls().touch.preset)) askMotion();
     requestPersist(); // a user gesture: ask the browser to keep the pilot career (career/career.js)
+    closePresetChooser(); // Start on a gamepad while the chooser is up: fly the Arcade stick
     closeHangar();
     state.awaitingStart = false;
     startMenu.hidden = true;

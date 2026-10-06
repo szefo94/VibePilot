@@ -15,6 +15,8 @@ import { startServer } from '../scripts/serve.mjs';
 const only = process.argv.slice(2);
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
+const PHONE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }; // a phone held sideways (probe.context)
+
 const worldReady = page => page.waitForFunction(async () => {
     const { groundUnits } = await import('./src/entities/registry.js');
     return groundUnits.length > 20;
@@ -1487,6 +1489,71 @@ const probes = {
             && reloaded.savedPreset === 'arcade' && reloaded.overlay === 'arcade' && reloaded.v === 1 && reloaded.storedPreset === 'arcade';
         return { ...first, reloaded, pass };
     }, { query: '?autostart&invulnerable', context: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true } }),
+    // MOB-01, MOB-03 (D-01, D-02, D-04): a first-time phone player is offered four cards in a fixed order, Arcade
+    // first and focused. One tap on Tilt asks for motion access inside that tap, stores the preset in the career
+    // and goes back to the start menu with Start focused. Tilting the phone then steers; a reload never asks again.
+    phoneChooser: Object.assign(async page => {
+        await worldReady(page);
+        await page.waitForSelector('#preset-chooser', { timeout: 10000 });
+        const offered = await page.evaluate(async () => {
+            const { controls } = await import('./src/controls/controls.js');
+            const { chooserOpen } = await import('./src/ui/presetChooser.js');
+            const cards = [...document.querySelectorAll('#preset-chooser .preset-card')];
+            return {
+                open: chooserOpen(), order: cards.map(c => c.dataset.preset), titles: cards.map(c => c.querySelector('.preset-card-title').textContent),
+                focused: document.activeElement?.dataset?.preset ?? null, tags: cards.map(c => c.querySelector('.preset-card-tag')?.textContent ?? ''),
+                minHeight: Math.min(...cards.map(c => Math.round(c.getBoundingClientRect().height))),
+                startInert: document.getElementById('start-menu').inert, savedPreset: controls().touch.preset, asked: window.__perm.length,
+            };
+        });
+        await page.locator('#preset-chooser [data-preset="tilt"]').tap();
+        await wait(300);
+        const picked = await page.evaluate(async () => {
+            const { controls } = await import('./src/controls/controls.js');
+            const { chooserOpen } = await import('./src/ui/presetChooser.js');
+            return {
+                perm: [...window.__perm], savedPreset: controls().touch.preset, open: chooserOpen(), dialog: !!document.getElementById('preset-chooser'),
+                focused: document.activeElement?.dataset?.action ?? null, startInert: document.getElementById('start-menu').inert,
+            };
+        });
+        await page.locator('#start-menu [data-action="start"]').tap();
+        await wait(300);
+        const flying = await page.evaluate(async () => {
+            const { touchAxes, updateTouchAxes } = await import('./src/ui/touch.js');
+            const { state } = await import('./src/state.js');
+            const root = document.getElementById('touch-controls');
+            const shown = sel => { const el = root.querySelector(sel); return !!el && getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().width > 0; };
+            const gravity = (x, y, z) => window.dispatchEvent(new DeviceMotionEvent('devicemotion', { accelerationIncludingGravity: { x, y, z } }));
+            const axes = () => { updateTouchAxes(); return { ...touchAxes }; };
+            for (let i = 0; i < 8; i++) gravity(0, 0, 9.8); // the hold that becomes level
+            const level = axes();
+            for (let i = 0; i < 6; i++) gravity(4, 4, 8);   // tipped forward and to the side
+            const tilted = axes();
+            const WEAPONS = ['[data-hold="shoot"]', '[data-tap="missile"]', '[data-tap="flare"]', '[data-tap="bomb"]', '[data-tap="napalm"]', '[data-tap="laser"]'];
+            return {
+                perm: [...window.__perm], awaiting: state.awaitingStart, level, tilted, overlay: root.dataset.preset,
+                left: shown('.tc-left'), right: shown('.tc-right'), boost: shown('.tc-boost'), levelButton: shown('.tc-level'), tiltToggle: shown('[data-activate="tilt"]'),
+                weapons: WEAPONS.filter(shown).length,
+            };
+        });
+        await page.reload({ waitUntil: 'load' });
+        await worldReady(page);
+        await wait(800); // the chooser would have opened on the first frames
+        const reloaded = await page.evaluate(async () => {
+            const { controls } = await import('./src/controls/controls.js');
+            return { dialog: !!document.getElementById('preset-chooser'), savedPreset: controls().touch.preset, asked: window.__perm.length, startVisible: !document.getElementById('start-menu').hidden };
+        });
+        const pass = offered.open && offered.order.join() === 'arcade,tilt,pro,hybrid' && offered.titles.join() === 'Arcade stick,Tilt,Pro dual-wheels,Hybrid'
+            && offered.focused === 'arcade' && offered.tags.join() === 'Recommended,,,' && offered.minHeight >= 64 && offered.startInert
+            && offered.savedPreset === null && offered.asked === 0
+            && picked.perm.length === 1 && picked.perm[0] === true && picked.savedPreset === 'tilt' && !picked.open && !picked.dialog
+            && picked.focused === 'start' && !picked.startInert
+            && flying.perm.length === 1 && !flying.awaiting
+            && flying.level.pitch === 0 && flying.level.roll === 0 && flying.tilted.pitch !== 0 && flying.tilted.roll !== 0
+            && flying.overlay === 'tilt' && !flying.left && !flying.right && flying.boost && flying.levelButton && !flying.tiltToggle && flying.weapons === 6
+            && !reloaded.dialog && reloaded.savedPreset === 'tilt' && reloaded.asked === 0 && reloaded.startVisible;
+        return { offered, picked, flying, reloaded, pass };
+    }, { query: '?invulnerable', context: PHONE, init: () => { window.__perm = []; window.DeviceMotionEvent.requestPermission = () => { window.__perm.push(navigator.userActivation.isActive); return Promise.resolve('granted'); }; } }),
     // SIM-03: single-player Ace Hunt flies exactly as recorded in tests/fixtures/ace-trace.json (same seed, every
     // tier). Each tier is flown twice on fresh loads first: the harness must be deterministic before it is a gate.
     aceTrace: Object.assign(async page => {
