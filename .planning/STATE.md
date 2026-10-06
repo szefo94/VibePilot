@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 6
 current_phase_name: Controls and First-Run Polish
 status: executing
-stopped_at: Phase 6 context gathered
-last_updated: "2026-10-06T15:42:01.580Z"
+stopped_at: Completed 06-01-PLAN.md
+last_updated: "2026-10-06T20:15:00.266Z"
 last_activity: 2026-10-06
-last_activity_desc: Phase 3 complete, transitioned to Phase 2
-state_head: 86b88f6ede4f6f2b960b577f9c96b8dcad0f6eb0
+last_activity_desc: Phase 6 execution started
+state_head: ce6381ffad36a6ea3af1dba666beda32f56161a1
 progress:
   total_phases: 7
   completed_phases: 2
   total_plans: 39
-  completed_plans: 25
+  completed_plans: 26
   percent: 29
 ---
 
@@ -23,14 +23,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-10-02)
 
 **Core value:** A player — alone or with others, on PC or phone — always has a full, satisfying match or mission to play, and a reason to come back for the next one.
-**Current focus:** Phase 3 — Pilot Career and Match Loop
+**Current focus:** Phase 6 — Controls and First-Run Polish
 
 ## Current Position
 
-Phase: 6 (Controls and First-Run Polish) — READY TO EXECUTE
-Plan: Not started
+Phase: 6 (Controls and First-Run Polish) — EXECUTING
+Plan: 2 of 10
 Status: Ready to execute
-Last activity: 2026-10-06 — Phase 3 complete, transitioned to Phase 2
+Last activity: 2026-10-06 — Phase 6 execution started
 
 Progress: [███░░░░░░░] 29%
 
@@ -82,6 +82,7 @@ Progress: [███░░░░░░░] 29%
 | Phase 03 P09 | 34 min | 3 tasks | 13 files |
 | Phase 03 P10 | 47 min | 3 tasks | 13 files |
 | Phase 03 P11 | 56 min | 3 tasks | 6 files |
+| Phase 06 P01 | 23 min | 2 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -167,6 +168,11 @@ Recent decisions affecting current work:
 - [Phase 03]: 03-10: the MP nemesis skull and callout apply only to enemy bots; the callout resets on a fresh warmup (or live after results) and re-checks the roster then; ramming the nemesis gives no bonus
 - [Phase 03]: 03-11: results list every human pilot (p<id> keys of MATCH end xp/medals, DOM-built, textContent only); bots only in a compact best-by-kills top 5; full room uses a centred two-column panel
 - [Phase 03]: 03-11: match-mode unit kills count via careerLink playerKill (kind unit, scoringNow only); FALLBACK_CAPS = ROOM_CAPS
+- [Phase 06]: 06-01: control choices live in the career record's controls section inside save format 1 (src/controls/schema.js cleanControls is the whitelist; fixed key order touch, pad, keys); a controls delta is merged — the parts it names replace the current ones, the rest stay
+- [Phase 06]: 06-01: mergeControls ignores unusable patch values (unknown preset, NaN, a non-list for a key): the current choice stays; touch.preset null means not chosen yet and the Arcade stick is flown
+- [Phase 06]: 06-01: Arcade automatic throttle (cruise 0.75 x maxSpeed, band 0.1) runs at once on a coarse-pointer device; elsewhere it waits for the first touch on an overlay control, so a stray tap on a touch-screen laptop never overrides the keyboard throttle
+- [Phase 06]: 06-01: src/controls/controls.js caches the career's controls when it loads, so career.js must run first — input.js imports entities/rival.js before ui/touch.js; input code reads the cache per frame, never careerView()
+- [Phase 06]: 06-01: touch.js applyPreset is the one overlay layout entry (root.dataset.preset; applyLayout is Pro only); stored tilt/hybrid presets fly the Arcade overlay until 06-02; browser probes may carry Playwright context options (probe.context)
 
 ### Pending Todos
 
@@ -195,6 +201,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-06T11:15:31.950Z
-Stopped at: Phase 6 context gathered
-Resume file: .planning/phases/06-controls-and-first-run-polish/06-CONTEXT.md
+Last session: 2026-10-06T20:15:00.128Z
+Stopped at: Completed 06-01-PLAN.md
+Resume file: None
