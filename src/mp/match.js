@@ -156,10 +156,10 @@ function careerLines(career, draw, medals = []) {
     if (!career) return '';
     const l = career.line, part = (label, v) => `${label} ${num(v) > 0 ? `+${num(v)}` : '—'}`;
     const items = [part('Kills', l.kills), part('Objectives', l.objectives), part('Medals', l.medals), part(draw ? 'Draw bonus' : 'Win bonus', l.win)];
-    const r = career.rank, next = r.next === null ? null : RANKS[r.rank]?.name;
+    const rk = career.rank, next = rk.next === null ? null : RANKS[rk.rank]?.name;
     return `<div class="me-xp">${esc(items.join(' · '))} · <b>Total ${num(l.total)}</b> · Career +${num(career.careerXp)} (multiplayer +${Math.round((MP_BONUS - 1) * 100)} %)${medalChips(medals)}</div>
-        <div class="me-rank">${insignia(r.rank)}<span class="me-rank-name">${esc(r.name)}</span><span class="me-rank-bar"><i style="width:${Math.round(num(r.progress) * 100)}%"></i></span>
-        <span class="me-rank-next">${next ? `${num(r.toNext)} XP to ${esc(next)}` : 'top rank'}</span></div>`;
+        <div class="me-rank">${insignia(rk.rank)}<span class="me-rank-name">${esc(rk.name)}</span><span class="me-rank-bar"><i style="width:${Math.round(num(rk.progress) * 100)}%"></i></span>
+        <span class="me-rank-next">${next ? `${num(rk.toNext)} XP to ${esc(next)}` : 'top rank'}</span></div>`;
 }
 
 /**
