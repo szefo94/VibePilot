@@ -14,7 +14,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Server-Run Bots in TDM** - Shared `src/sim/` ace brain; the server flies and fights TDM bots that survive the host leaving (completed 2026-10-03)
 - [ ] **Phase 2: Live on the Pi** - Pages `?mp` client plays on the Raspberry Pi over `wss://`; rooms/players/bots capacity measured and capped
-- [ ] **Phase 3: Pilot Career and Match Loop** - One versioned save with rank, cosmetics and nemesis; TDM runs warmup → live → results → next with XP and medals
+- [x] **Phase 3: Pilot Career and Match Loop** - One versioned save with rank, cosmetics and nemesis; TDM runs warmup → live → results → next with XP and medals (completed 2026-10-06)
 - [ ] **Phase 4: Capture the Flag, Co-op Waves and Rotation** - CTF and co-op wave runs against server bots; a rotation room cycles TDM → CTF → co-op
 - [ ] **Phase 5: Single-Player Campaign** - Three chapters of scripted missions with radio-text story, stars, checkpoints and fair bosses
 - [ ] **Phase 6: Controls and First-Run Polish** - Mobile presets, PC key rebinding, reduced motion, fast first flight and a settings audit
@@ -117,7 +117,7 @@ Plans:
   4. Ranking up unlocks paints, decals and titles. In a multiplayer match, other players see the cosmetic each pilot picked.
   5. The ace that has shot the player down most often returns by name as a nemesis and is called out when it appears.
 
-**Plans**: 11/11 plans executed (03-11 gap closure done)
+**Plans**: 11/11 plans complete (03-11 gap closure done)
 
 Plans:
 **Wave 1**
@@ -207,7 +207,7 @@ Phases run in numeric order: 1 → 2 → 3 → 4 → 5 → 6. Phases 5 and 6 tou
 |-------|----------------|--------|-----------|
 | 1. Server-Run Bots in TDM | 10/10 | Complete    | 2026-10-03 |
 | 2. Live on the Pi | 4/8 | In Progress|  |
-| 3. Pilot Career and Match Loop | 11/11 | In Progress|  |
+| 3. Pilot Career and Match Loop | 11/11 | Complete    | 2026-10-06 |
 | 4. Capture the Flag, Co-op Waves and Rotation | 0/TBD | Not started | - |
 | 5. Single-Player Campaign | 0/TBD | Not started | - |
 | 6. Controls and First-Run Polish | 0/TBD | Not started | - |
