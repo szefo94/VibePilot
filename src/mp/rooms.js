@@ -9,7 +9,7 @@
  * also carries its rules (sl, tl, ts, mh), which net.js sends in HELLO.rules — the server reads them only when that HELLO
  * creates the room.
  */
-import { cleanRoom, MATCH, MODES, RULE_BOUNDS } from '../net/protocol.js';
+import { cleanRoom, MATCH, MODES, ROOM_CAPS, RULE_BOUNDS } from '../net/protocol.js';
 import { httpOrigin, net } from '../net/net.js';
 import { askName } from './lobby.js';
 import { saveCallsign } from './callsigns.js';
@@ -17,8 +17,11 @@ import { saveCallsign } from './callsigns.js';
 const REFRESH_MS = 2000;
 const TIME_CHOICES = Object.freeze([0, 3, 5, 8, 10, 15, 20, 30]); // minutes; 0: no time limit
 const DEFAULT_MINUTES = Math.round(MATCH.timeLimitMs / 60000);
-/** The server's suggested maximum per room until its first /rooms answer (then that answer's caps). */
-const FALLBACK_CAPS = Object.freeze({ teamSize: 5, humans: 10 });
+/**
+ * The server's maximum per room until its first /rooms answer (then that answer's caps): the server's own constant,
+ * ROOM_CAPS, so Phase 2's 02-08 change to it reaches the dialog with no second edit (D-11: one constant).
+ */
+const FALLBACK_CAPS = ROOM_CAPS;
 /** Which Create-room fields each mode uses: TDM all four; PvP score, time and max humans; co-op and skies max humans only. */
 const MODE_FIELDS = Object.freeze({ tdm: ['sl', 'tl', 'ts', 'mh'], pvp: ['sl', 'tl', 'mh'], coop: ['mh'], skies: ['mh'] });
 const MODE_HINT = Object.freeze({
