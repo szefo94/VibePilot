@@ -191,6 +191,9 @@ export function showMatchEnd(m, career = null) {
     const next = el.querySelector('.me-next');
     const pilots = rowList('me-pilots', 'Pilots', humanRows(m, stats, xp), true);
     if (pilots) next.before(pilots.box);
+    const many = !!pilots && pilots.ol.children.length > 4; // a long list: two columns in a wider, centred panel (it must fit the screen)
+    pilots?.ol.classList.toggle('me-many', many);
+    el.classList.toggle('me-wide', many);
     const bestList = rowList('me-best', 'Best by kills', best, false);
     if (bestList) next.before(bestList.box);
     el.hidden = false;

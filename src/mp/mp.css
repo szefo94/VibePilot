@@ -88,7 +88,7 @@ body.touch #match-hud { top: 6px; font-size: 10px; padding: 3px 8px; max-width: 
 
 /* Match results (src/mp/match.js) */
 #match-end { --team: #ff5555; position: fixed; top: 18%; left: 50%; transform: translateX(-50%); z-index: 530; pointer-events: none; text-align: center;
-    min-width: min(420px, 90vw); padding: 16px 22px; background: rgba(0, 6, 10, 0.86); border: 1px solid var(--team); border-top-width: 3px; border-radius: 4px;
+    min-width: min(420px, 90vw); max-width: 94vw; max-height: calc(100vh - 16px); overflow: hidden; box-sizing: border-box; padding: 16px 22px; background: rgba(0, 6, 10, 0.86); border: 1px solid var(--team); border-top-width: 3px; border-radius: 4px;
     font-family: 'Share Tech Mono', 'Courier New', monospace; color: #e8f6ff; box-shadow: 0 0 24px color-mix(in srgb, var(--team) 40%, transparent); }
 #match-end[hidden] { display: none; }
 #match-end .me-kicker { font-size: 12px; letter-spacing: 0.3em; opacity: 0.8; }
@@ -100,6 +100,22 @@ body.touch #match-hud { top: 6px; font-size: 10px; padding: 3px 8px; max-width: 
 #match-end .me-pilots, #match-end .me-best { list-style: none; margin: 0 0 6px; padding: 0; text-align: left; font-size: 14px; }
 #match-end .me-pilots li, #match-end .me-best li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 18px; padding: 2px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
 #match-end .me-you { background: rgba(255, 210, 77, 0.1); box-shadow: inset 2px 0 0 #ffd24d; padding-left: 4px !important; }
+/* best by kills: one compact wrapped row of "name nK / nD" items (still one li per pilot) */
+#match-end .me-best { display: flex; flex-wrap: wrap; gap: 0 14px; font-size: 12px; }
+#match-end .me-best li { display: inline-flex; gap: 6px; padding: 1px 0; border-bottom: 0; }
+#match-end .me-best li .me-line { opacity: 0.75; }
+/* a full room (more than 4 pilots, up to LIMITS.maxPlayers with medals): a wider panel, centred so it always fits the screen,
+   the pilots in two columns, smaller type and inline chips */
+#match-end.me-wide { top: 50%; transform: translate(-50%, -50%); width: min(640px, 94vw); padding: 12px 18px; }
+#match-end.me-wide .me-winner { font-size: clamp(20px, 3.6vw, 30px); margin: 2px 0; }
+#match-end.me-wide .me-score { font-size: 22px; }
+#match-end.me-wide .me-xp { font-size: 12px; line-height: 1.4; margin-top: 4px; }
+#match-end .me-pilots.me-many { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; font-size: 12px; }
+#match-end .me-pilots.me-many li { gap: 0 8px; }
+#match-end .me-pilots.me-many .me-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+#match-end .me-pilots.me-many .me-medals { gap: 3px; margin: 1px 0 2px; }
+#match-end .me-pilots.me-many .me-medal { font-size: 10px; line-height: 1.4; padding: 0 5px; }
+#match-end .me-pilots.me-many .mp-ins { width: 14px; height: 14px; margin-right: 4px; vertical-align: -3px; }
 #match-end .me-next { font-size: 13px; opacity: 0.85; }
 #match-end .me-xp { margin: 8px 0 2px; font-size: 13px; line-height: 1.5; color: #ffe08a; }
 #match-end .me-xp b { color: #fff; }
@@ -115,6 +131,22 @@ body.touch #match-hud { top: 6px; font-size: 10px; padding: 3px 8px; max-width: 
     color: #1a1400; background: #ffd24d; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25); }
 body.menu-open #match-end { display: none; }
 body.touch #match-end { top: 12%; padding: 10px 14px; font-size: 12px; }
+/* phones in landscape (and any short screen): a smaller offset and type */
+@media (max-height: 500px) {
+    #match-end { top: 8px; padding: 8px 12px; }
+    #match-end.me-wide { top: 50%; padding: 6px 12px; }
+    #match-end .me-winner, #match-end.me-wide .me-winner { font-size: 20px; margin: 0; }
+    #match-end .me-score, #match-end.me-wide .me-score { font-size: 16px; }
+    #match-end .me-kicker, #match-end .me-reason, #match-end .me-next { font-size: 10px; }
+    #match-end .me-xp, #match-end.me-wide .me-xp { font-size: 10px; line-height: 1.3; margin: 2px 0; }
+    #match-end .me-rank { margin: 2px 0; font-size: 10px; }
+    #match-end .me-cap { margin-top: 3px; font-size: 9px; }
+    #match-end .me-pilots, #match-end .me-pilots.me-many, #match-end .me-best { font-size: 10px; margin-bottom: 2px; }
+    #match-end .me-medal, #match-end .me-pilots.me-many .me-medal { font-size: 9px; line-height: 1.3; }
+}
+body.touch #match-end.me-wide { top: 50%; padding: 6px 12px; }
+body.touch #match-end .me-pilots, body.touch #match-end .me-best { font-size: 11px; }
+body.touch #match-end .me-medal { font-size: 9px; line-height: 1.3; padding: 0 4px; }
 
 /* Scoreboard: hold Tab / ⊞ on a phone (src/mp/scoreboard.js) */
 #scoreboard { position: fixed; inset: 6% 8%; z-index: 540; overflow-y: auto; padding: 14px 18px; background: rgba(0, 6, 10, 0.9);

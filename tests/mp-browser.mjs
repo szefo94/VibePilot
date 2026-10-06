@@ -312,6 +312,24 @@ try {
                 && p0.text.includes('Bravo (you)') && p0.text.includes('0K / 0D') && p0.text.includes('240 XP') && p0.alt === 'Rank 1' && p0.chips.length === 0
                 && p1.text.includes('Alpha') && p1.text.includes('1K / 3D') && p1.text.includes('200 XP') && p1.alt === 'Rank 20' && p1.chips.join('|') === 'First Blood|Double Kill ×2'
                 && every.best.length === 5 && !every.best.some(t => t.includes('Alpha')) && every.stray === 0 && !every.has999 && every.xss === null, every); }
+        // A full room's results fit the screen (T-03-32): 10 humans with three medals each, the pilot's own itemised block and
+        // rank line and the best-by-kills list stay inside the 900×600 viewport, countdown included
+        const fit = await B.evaluate(async id => {
+            const M = await import('./src/mp/match.js'), C = await import('./src/career/career.js'), { net } = await import('./src/net/net.js');
+            const own = `p${net.id}`, keys = [`p${id}`, own, ...Array.from({ length: 8 }, (_, i) => `p${9001 + i}`)];
+            const xp = {}, medals = {}, stats = { [`p${id}`]: { k: 4, d: 2, team: 0 }, [own]: { k: 2, d: 3, team: 1 } };
+            keys.forEach((k, i) => { xp[k] = { kills: 100 + i, objectives: 120, medals: 250, win: 120, total: 590 + 10 * i }; medals[k] = [['first_blood', 1], ['double_kill', 2], ['killing_spree', 1]]; });
+            for (let i = 1; i <= 6; i++) stats[`b:Gunner${i}`] = { k: 10 - i, d: i, team: i % 2 };
+            const payload = { winner: 1, reason: 'score', score: [21, 30], left: 3000, stats, xp, medals };
+            M.showMatchEnd(payload, { line: payload.xp[own], careerXp: 360, rank: C.careerRank() });
+            const end = document.getElementById('match-end'), box = end.getBoundingClientRect(), next = end.querySelector('.me-next').getBoundingClientRect();
+            const out = { rows: end.querySelectorAll('.me-pilots li').length, many: !!end.querySelector('.me-pilots.me-many'), own: !!end.querySelector('.me-xp'),
+                box: { top: box.top, left: box.left, right: box.right, bottom: box.bottom }, next: next.bottom, w: innerWidth, h: innerHeight };
+            M.hideMatchEnd();
+            return out;
+        }, a.id);
+        check('resultsFitTenPilots', fit.rows === 10 && fit.many && fit.own && fit.box.top >= 0 && fit.box.left >= 0 && fit.box.right <= fit.w && fit.box.bottom <= fit.h
+            && fit.next <= fit.h, fit);
         // A look saved in the Hangar while online reaches the room by rejoining it (a reload with autostart under the same name)
         const rejoined = A.waitForNavigation({ waitUntil: 'load', timeout: 120000 }); // poll only the loaded page (its modules need three.js first)
         await A.evaluate(async () => {
