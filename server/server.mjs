@@ -60,7 +60,7 @@ import { cleanNemesis } from '../src/net/callsigns.js';
 import { mulberry32 } from '../src/sim/rng.js';
 import { cleanPilot, DRAW_BONUS, MEDALS, WIN_BONUS } from '../src/career/catalog.js';
 import { createMedalTracker } from '../src/career/medals.js';
-import { FLARE_DURATION, FLARE_MAX_AMMO, FLARE_RELOAD_TIME, GRACE_PERIOD } from '../src/config.js';
+import { FLARE_DURATION, FLARE_MAX_AMMO, FLARE_RELOAD_TIME, GRACE_PERIOD, RIVAL } from '../src/config.js';
 import { cleanName, cleanRoom, cleanRules, decode, defaultRules, DEFAULT_MODE, MATCH, DEFAULT_PORT, DEFAULT_ROOM, encode, EVENT_TEXT_MAX, FIRE_WEAPONS, LIMITS, MAX_REPORTED_HP, maxHpAtLevel, MODES, MSG, PROTOCOL_VERSION, PVP_DAMAGE, PVP_KILL_XP, respawnPoint, ROOM_CAPS, rulesWire, spawnSlot, TEAM_SIZE, teamRespawn, teamSpawn, UNIT_ID, UNIT_WEAPONS, VALIDATION, WORLD } from '../src/net/protocol.js';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -77,6 +77,13 @@ const MAX_PLANE_SPEED = VALIDATION.maxUnitsPerSec / 60;
 // A player's flares against the server's bot missiles: 3 s each, at most FLARE_MAX_AMMO + 1 per reload time (15 s) — the
 // game's own magazine plus one of slack — so flare spam can't make a player immune
 const FLARE_MS = FLARE_DURATION / 60 * 1000, FLARE_WINDOW_MS = FLARE_RELOAD_TIME / 60 * 1000, FLARES_PER_WINDOW = FLARE_MAX_AMMO + 1;
+// Host-run aces (pvp/coop, CR-02): the server can't see them fly, so a host's BOT_DOWN scores only for a bot the host listed
+// in BOT within HOST_BOT_SEEN_MS, once per listed life; it credits a guest only after that guest's own BOT_HIT on the bot
+// within BOT_HIT_CREDIT_MS; and a room credits at most one host-reported kill per HOST_BOT_KILL_MS — Ace Hunt flies one
+// ace at a time and launches the next RIVAL.respawnDelay (25 s) after a kill, so honest play never meets the limit. The
+// kill's XP is the host's number capped at HOST_ACE_XP_MAX (a level-5 ace). HOST_BOTS_MAX bounds the listed-bot table.
+const HOST_BOT_SEEN_MS = 5000, BOT_HIT_CREDIT_MS = 15000, HOST_BOT_KILL_MS = RIVAL.respawnDelay / 60 * 1000 * 0.8;
+const HOST_ACE_XP_MAX = RIVAL.xpPerAce * 5, HOST_BOTS_MAX = 64, BOT_HITS_KEPT = 16;
 /** World Manifest uploads read at once, all rooms together; one more gets 503 + Retry-After (IN-03). */
 const MAX_CONCURRENT_UPLOADS = 4;
 /** A Host header fit to name this server in the redirect's ?mp= link: a hostname, optionally with a port. */
@@ -269,6 +276,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             const seed = Number.isInteger(m.seed) && m.seed > 0 ? m.seed >>> 0 : 1;
             room = { key, mode: m.mode, name, seed, hostId: null, tick: 0, players: new Map(), units: {}, score: [0, 0], stats: {}, quest: null, spawns: [], botPos: [], bossPos: null, match: null, ledger: {}, medals: createMedalTracker(), matchNo: 0, // ledger: each human's match XP (payXp); medals: the match's combat medals (awardMedals); matchNo: matches gone live; botPos, bossPos: for the dashboard; units: damage log for late joiners; stats: kills/deaths per pilot; quest + spawns: the Freaky mode plot
                 sim: null, director: null, rosterKey: '[]', // server bots (serverBots modes, once the world is ready); rosterKey: the last BOT_ROSTER sent
+                hostBots: new Map(), hostBotKillAt: -Infinity, // host-run aces (CR-02): bot id → { name, at } as BOT last listed it; the last credited host-reported kill
                 emptySince: null }; // when its last player left (kept emptyRoomTtlMs for a rejoin)
             room.world = createRoomWorld({ key, log, expect: { seed, mode: m.mode } }); // the room's terrain and units, once a client uploads them
             // The room's rules (MATCH-07/08, D-11): only the HELLO that creates a non-default room sets them, within the caps;
@@ -601,6 +609,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
                 // The host's bots: shared with everyone; their hits on players go to each target only (as BOT_FIRE)
                 if (!mode.enemies || mode.serverBots || room.hostId !== c.id || !Array.isArray(m.bots) || m.bots.length > 12 || (m.m !== undefined && (!Array.isArray(m.m) || m.m.length > 12))) return;
                 routeHits(room, c, mode, m.hits, ['gun', 'missile']);
+                noteHostBots(room, m.bots); // the bots a later BOT_DOWN may score (CR-02)
                 room.bots = m.bots.length; // for the room picker
                 room.botPos = m.bots.map(b => ({ name: String(b?.name ?? 'bot').slice(0, 24), team: b?.team === 0 || b?.team === 1 ? b.team : null, x: +b?.p?.[0] || 0, z: +b?.p?.[2] || 0, ace: /^ACE/i.test(String(b?.name ?? '')) }));
                 broadcast(room, MSG.BOT, { bots: m.bots, m: m.m, fx: Array.isArray(m.fx) ? m.fx.slice(0, 8) : undefined, from: c.id }, c);
@@ -654,15 +663,27 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
                 }
                 {
                     const team = m.team === 0 || m.team === 1 ? m.team : null, byTeam = m.byTeam === 0 || m.byTeam === 1 ? m.byTeam : null;
-                    const killer = room.players.has(m.by) ? `p${m.by}` : typeof m.byBot === 'string' && m.byBot ? `b:${m.byBot.slice(0, 24)}` : null;
+                    // CR-02: only a bot the host listed (BOT) lately, once per listed life
+                    const name = m.name.slice(0, 24), id = typeof m.bot === 'string' ? m.bot.slice(0, 16) : '', now = performance.now();
+                    const listed = room.hostBots.get(id), known = !!listed && listed.name === name && now - listed.at <= HOST_BOT_SEEN_MS;
+                    if (known) room.hostBots.delete(id);
                     if (!scoring(room)) break; // warmup and results: nothing scores
+                    if (!known) break; // a bot the host never listed, or one already downed: nothing scores
+                    // A player is credited only as the host itself or a guest whose own BOT_HIT on that bot the server relayed lately;
+                    // a bot killer only when the host lists it; and a room credits one host-reported kill per HOST_BOT_KILL_MS
+                    const by = room.players.get(m.by) ?? null;
+                    const shooter = by && (by === c || now - (by.botHits?.get(id) ?? -Infinity) <= BOT_HIT_CREDIT_MS) ? by : null;
+                    const byBot = !shooter && typeof m.byBot === 'string' && m.byBot ? m.byBot.slice(0, 24) : '';
+                    let killer = shooter ? `p${shooter.id}` : byBot && [...room.hostBots.values()].some(e => e.name === byBot) ? `b:${byBot}` : null;
+                    if (killer && killer.startsWith('p')) {
+                        if (now - room.hostBotKillAt < HOST_BOT_KILL_MS) killer = null; else room.hostBotKillAt = now;
+                    }
                     if (mode.teams && byTeam !== null && byTeam !== team) room.score[byTeam]++;
-                    const victim = `b:${m.name.slice(0, 24)}`, credited = tally(room, victim, team, killer, byTeam);
-                    if (credited) payXp(room, killer, Math.min(2000, Math.max(0, +m.xp || 0)), 'kill'); // the host's word, capped
+                    const victim = `b:${name}`, credited = tally(room, victim, team, killer, byTeam);
+                    if (credited) payXp(room, killer, Math.min(HOST_ACE_XP_MAX, Math.max(0, +m.xp || 0)), 'kill'); // the host's word, capped
                     awardMedals(room, victim, credited ? killer : null, { weapon: null, victimTier: null }); // no server word on the weapon or tier
                     checkLimits(room, killer);
-                    const by = room.players.get(m.by);
-                    if (by) log(paint('33', `☠ ${by.name}#${by.id} ➜ ${m.name.slice(0, 24)} (bot)`) + paint('2', ` · ${room.key}`)); // players' kills only: bots trade kills all the time
+                    if (credited && shooter) log(paint('33', `☠ ${shooter.name}#${shooter.id} ➜ ${name} (bot)`) + paint('2', ` · ${room.key}`)); // players' kills only: bots trade kills all the time
                 }
                 break;
             case MSG.BOT_HIT: {
@@ -674,7 +695,10 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
                     break;
                 }
                 const host = mode.enemies && room.players.get(room.hostId);
-                if (host && host !== c && c.alive && typeof m.bot === 'string' && UNIT_WEAPONS.includes(m.w)) send(host, MSG.BOT_HIT, { from: c.id, bot: m.bot.slice(0, 16), dmg: Math.min(200, Math.max(0, +m.dmg || 0)), w: m.w, ram: !!m.ram });
+                if (host && host !== c && c.alive && typeof m.bot === 'string' && UNIT_WEAPONS.includes(m.w)) {
+                    send(host, MSG.BOT_HIT, { from: c.id, bot: m.bot.slice(0, 16), dmg: Math.min(200, Math.max(0, +m.dmg || 0)), w: m.w, ram: !!m.ram });
+                    noteBotHit(c, m.bot.slice(0, 16)); // the host may credit this guest with that bot's kill (CR-02)
+                }
                 break;
             }
             case MSG.WORLD:
@@ -869,6 +893,28 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         if (credited && (Object.keys(room.stats).length < 64 || room.stats[killer])) rec(killer, killerTeam).k++;
         broadcast(room, MSG.SCORE, { score: room.score, stats: room.stats });
         return credited;
+    }
+
+    /**
+     * The host's BOT list (pvp/coop): each bot id with its name and when it was listed, so a later BOT_DOWN can be checked
+     * against it (CR-02). Entries older than HOST_BOT_SEEN_MS go; the table never holds more than HOST_BOTS_MAX ids.
+     */
+    function noteHostBots(room, list) {
+        const now = performance.now();
+        for (const [id, e] of room.hostBots) if (now - e.at > HOST_BOT_SEEN_MS) room.hostBots.delete(id);
+        for (const b of list) {
+            if (typeof b?.id !== 'string' || !b.id) continue;
+            const id = b.id.slice(0, 16);
+            if (!room.hostBots.has(id) && room.hostBots.size >= HOST_BOTS_MAX) continue;
+            room.hostBots.set(id, { name: String(b.name ?? 'bot').slice(0, 24), at: now });
+        }
+    }
+    /** Guest `c` hit host bot `bot` (its BOT_HIT was relayed): remembered for BOT_DOWN's kill credit, the latest BOT_HITS_KEPT bots. */
+    function noteBotHit(c, bot) {
+        const hits = c.botHits ??= new Map();
+        hits.delete(bot);
+        hits.set(bot, performance.now());
+        if (hits.size > BOT_HITS_KEPT) hits.delete(hits.keys().next().value);
     }
 
     /** Bots' and bosses' hits on players: each goes to its target only (BOT_FIRE), capped; never at the shooter's team. */

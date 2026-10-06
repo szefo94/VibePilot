@@ -1615,6 +1615,44 @@ await tlsSrv.close();
     await psrv.close();
 }
 
+// CR-02: a PvP host's BOT_DOWN scores only for a bot it listed, once per listed life, credits a guest only after that guest's
+// own BOT_HIT on the bot, pays at most a level-5 ace's XP, and a room credits one host-reported kill per ace respawn window
+{
+    const hsrv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0, match: NO_LIFECYCLE });
+    const url = `ws://127.0.0.1:${hsrv.port}`, room = () => hsrv.debugRoom('pvp:aces');
+    const H = await client({ mode: 'pvp', room: 'aces', name: 'Host' }, url), G = await client({ mode: 'pvp', room: 'aces', name: 'Guest' }, url);
+    let seq = 0;
+    /** Every message `c` sent before this has been handled once its PONG is back (one socket is handled in order). */
+    const barrier = async c => { const n = ++seq; c.ws.send(encode(MSG.PING, { c: n })); await until(() => got(c, MSG.PONG).some(p => p.c === n)); };
+    const list = (...bots) => H.ws.send(encode(MSG.BOT, { bots: bots.map(([id, name]) => ({ id, name, p: [0, 100, 0], q: [0, 0, 0, 1], hp: 90 })) }));
+    const down = (bot, name, by, xp = 400) => H.ws.send(encode(MSG.BOT_DOWN, { bot, name, team: null, by, byBot: null, byTeam: null, xp }));
+    const hit = async bot => { const n = got(H, MSG.BOT_HIT).length; G.ws.send(encode(MSG.BOT_HIT, { bot, dmg: 50, w: 'bullet' })); await until(() => got(H, MSG.BOT_HIT).length > n); };
+    const k = c => room().stats[`p${c.first.id}`]?.k ?? 0, xpOf = c => got(c, MSG.XP).filter(x => x.src === 'kill').map(x => x.xp);
+    const gid = G.first.id, hid = H.first.id;
+
+    down('b9', 'ACE Fake', hid);                         // never listed: nothing scores
+    await barrier(H);
+    const unlisted = { h: k(H), rows: Object.keys(room().stats).length };
+    list(['b1', 'ACE Licho']); down('b1', 'ACE Licho', gid); // listed, but the guest never hit it: no credit
+    await barrier(H);
+    const noHit = { g: k(G), botDeaths: room().stats['b:ACE Licho']?.d ?? 0 };
+    list(['b2', 'ACE Upior']); await hit('b2'); down('b2', 'ACE Upior', gid, 99999); // the guest hit it: credited, XP capped
+    await barrier(H);
+    const credited = { g: k(G), xp: xpOf(G) };
+    down('b2', 'ACE Upior', gid); list(['b3', 'ACE Bies']); await hit('b3'); down('b3', 'ACE Bies', gid); // a repeat; and a 2nd ace within the window
+    await barrier(H);
+    const limited = { g: k(G), xp: xpOf(G).length };
+    room().hostBotKillAt = -Infinity;                    // the next ace's respawn window has passed
+    list(['b4', 'ACE Zmij']); down('b4', 'ACE Zmij', hid);  // the host's own kill
+    await barrier(H);
+    const own = { h: k(H) };
+    check('hostBotDownBounded', unlisted.h === 0 && unlisted.rows === 0 && noHit.g === 0 && noHit.botDeaths === 1
+        && credited.g === 1 && JSON.stringify(credited.xp) === JSON.stringify([RIVAL.xpPerAce * 5])
+        && limited.g === 1 && limited.xp === 1 && own.h === 1, { unlisted, noHit, credited, limited, own });
+    for (const c of [H, G]) c.ws.close();
+    await hsrv.close();
+}
+
 // Sweep B (D-02): a bench server lets a new room's first HELLO set its team size (bts, 1..benchTeamSize); production can't
 {
     const SEED = 929, M = manifest(SEED, 'tdm', [field(-150, -150, 26, 26, (i, j) => 20 + i * 0.1 + j * 0.05)], []);
