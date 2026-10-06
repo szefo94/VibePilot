@@ -1,9 +1,12 @@
 // Node tests of the pilot career's pure parts: the catalog (ranks, cosmetics, medals) and the versioned save
-// (sanitize, migrate, backup/corrupt handling, delta flushes, the export/import code), with a fake storage.
+// (sanitize, migrate, backup/corrupt handling, delta flushes, the export/import code), with a fake storage —
+// and of the control choices the save carries (src/controls/schema.js) with the input shaping (assist.js).
 //   npm run test:sim   (runs after tests/sim-headless.mjs)
 import * as K from '../src/career/catalog.js';
 import * as S from '../src/career/save.js';
 import * as M from '../src/career/medals.js';
+import * as C from '../src/controls/schema.js';
+import * as A from '../src/controls/assist.js';
 
 let failures = 0;
 const check = (name, ok, info = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info !== '' ? ' ' + JSON.stringify(info) : ''}`); if (!ok) failures++; };
@@ -350,6 +353,201 @@ guard('exportOnlyRecord', () => {
     const keys = JSON.stringify(Object.keys(S.emptyRecord()));
     check('exportOnlyRecord', JSON.stringify(Object.keys(payload)) === keys && back.ok && JSON.stringify(Object.keys(back.record)) === keys
         && !/settings|vibepilot_|callsign/.test(JSON.stringify(payload)), Object.keys(payload));
+});
+
+// --- controls (06-01) ---
+// The career's `controls` section: cleaned from any input, one fixed key order, carried by the export code inside
+// save format 1 — and the shaping helpers at their boundaries.
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const keysOf = o => Object.keys(o).join();
+/** The same value with every object's keys in the opposite order. */
+const reverseKeys = v => (v === null || typeof v !== 'object' || Array.isArray(v) ? v : Object.fromEntries(Object.entries(v).reverse().map(([k, x]) => [k, reverseKeys(x)])));
+/** Controls a pilot has changed in every section. */
+const customControls = () => C.mergeControls(C.defaultControls(), {
+    touch: { preset: 'pro', tune: { arcade: { sensitivity: 1.5, invert: true }, pro: { size: 1.25, opacity: 0.6 } } },
+    pad: { switch: { layout: 'classic', invertPitch: true, deadzone: 0.2 }, steam: { swapSticks: true, sensitivity: 0.8 } },
+    keys: { fire: ['KeyJ', 'Enter'], missile: [], camera: ['KeyC'] },
+});
+const withControls = () => ({ ...sample(), controls: customControls() });
+
+guard('controlsDefaults', () => {
+    const def = C.defaultControls();
+    const allCodes = C.ACTIONS.flatMap(a => C.DEFAULT_BINDINGS[a]);
+    const ok = [undefined, null, [], 'x', 42].every(v => same(C.cleanControls(v), def))
+        && def.touch.preset === null && C.PAD_FAMILIES.every(f => def.pad[f].layout === 'arcade')
+        && C.TOUCH_PRESETS.join() === 'arcade,tilt,pro,hybrid' && C.TOUCH_PRESETS.every(p => same(def.touch.tune[p], C.DEFAULT_TOUCH_TUNE))
+        && C.PAD_FAMILIES.every(f => same(def.pad[f], C.DEFAULT_PAD_TUNE))
+        && same(C.ACTIONS, [...C.HELD_ACTIONS, ...C.TAP_ACTIONS]) && new Set(C.ACTIONS).size === 20 && C.ACTIONS.every(a => same(def.keys[a], C.DEFAULT_BINDINGS[a]))
+        && allCodes.length === 20 && new Set(allCodes).size === 20 && allCodes.every(c => C.CODE_RE.test(c)) // one key each, no two actions share one
+        && def.keys.fire[0] === 'Space' && def.keys.throttleUp[0] === 'KeyW' && def.keys.pitchUp[0] === 'ArrowUp'
+        && same(S.emptyRecord().controls, def) && same(S.sanitize({ v: 1 }).controls, def) && same(S.sanitize({ v: 1, controls: 'x' }).controls, def);
+    check('controlsDefaults', ok, { preset: def.touch.preset, actions: C.ACTIONS.length });
+});
+guard('controlsClamp', () => {
+    const c = C.cleanControls({
+        touch: { tune: { arcade: { sensitivity: 9, deadzone: -1, size: NaN, opacity: '0.5', invert: 'yes' }, tilt: { sensitivity: 0.5, deadzone: 0.35, size: 1.5, opacity: 0.3, invert: true }, pro: 'big', hybrid: [1] } },
+        pad: { xbox: { deadzone: 0.01, layout: 'joystick', sensitivity: Infinity, swapSticks: 1 }, switch: { layout: 'classic', deadzone: 9, sensitivity: 0.1, invertYaw: true } },
+    });
+    const t = c.touch.tune.arcade, p = c.pad.xbox, s = c.pad.switch;
+    const ok = t.sensitivity === 2 && t.deadzone === 0 && t.size === 1 && t.opacity === 1 && t.invert === false
+        && same(c.touch.tune.tilt, { sensitivity: 0.5, deadzone: 0.35, invert: true, size: 1.5, opacity: 0.3 })  // values at the limits are kept
+        && same(c.touch.tune.pro, C.DEFAULT_TOUCH_TUNE) && same(c.touch.tune.hybrid, C.DEFAULT_TOUCH_TUNE)
+        && p.deadzone === 0.05 && p.layout === 'arcade' && p.sensitivity === 1 && p.swapSticks === false
+        && s.layout === 'classic' && s.deadzone === 0.35 && s.sensitivity === 0.5 && s.invertYaw === true && s.invertPitch === false
+        && same(c.pad.generic, C.DEFAULT_PAD_TUNE);
+    check('controlsClamp', ok, { arcade: t, xbox: p, switch: s });
+});
+guard('controlsPresetEnum', () => {
+    const preset = v => C.cleanControls({ touch: { preset: v } }).touch.preset;
+    const bad = ['Tilt', '__proto__', 3, '', 'arcade ', true, {}, ['pro']].map(preset);
+    check('controlsPresetEnum', preset('tilt') === 'tilt' && C.TOUCH_PRESETS.every(p => preset(p) === p) && preset(null) === null
+        && bad.every(p => p === null), { bad });
+});
+guard('controlsKeyCodes', () => {
+    const fire = C.cleanControls({ keys: { fire: ['KeyY', 'KeyY', 'Key W', '<b>', 'A'.repeat(25), 'KeyU', 'KeyI'] } }).keys.fire;
+    // a huge list: only its first entries are ever read
+    let reads = 0;
+    const huge = new Proxy(Array.from({ length: 10000 }, (_, i) => `Key${i}`), { get(t, k, r) { if (typeof k === 'string' && /^\d+$/.test(k)) reads++; return Reflect.get(t, k, r); } });
+    const many = C.cleanControls({ keys: { fire: huge } }).keys.fire;
+    const late = C.cleanControls({ keys: { fire: [1, null, {}, [], '', 'a b', '<i>', 'é', 'KeyL'] } }).keys.fire; // the 9th entry is never read
+    const notLists = ['KeyJ', { 0: 'KeyJ', length: 1 }, null, 7].map(v => C.cleanControls({ keys: { fire: v } }).keys.fire);
+    check('controlsKeyCodes', same(fire, ['KeyY', 'KeyU']) && same(many, ['Key0', 'Key1']) && reads <= 8 && same(late, [])
+        && notLists.every(f => same(f, ['Space'])) && C.MAX_CODES === 2, { fire, many, reads, late });
+});
+guard('controlsEmptyVsMissing', () => {
+    const def = C.defaultControls();
+    const c = C.cleanControls({ keys: { missile: [] } });
+    const stored = S.sanitize(JSON.parse(JSON.stringify({ ...S.emptyRecord(), controls: c }))).controls; // survives storage
+    check('controlsEmptyVsMissing', same(c.keys.missile, []) && same(stored.keys.missile, [])
+        && C.ACTIONS.filter(a => a !== 'missile').every(a => same(c.keys[a], def.keys[a]) && same(stored.keys[a], def.keys[a])), { missile: c.keys.missile });
+});
+guard('controlsNoProto', () => {
+    const text = '{"__proto__":{"polluted":1},"keys":{"__proto__":["KeyZ"]},"pad":{"constructor":{}},"touch":{"tune":{"__proto__":{"sensitivity":2}}}}';
+    const c = C.cleanControls(JSON.parse(text)), viaRecord = S.sanitize({ v: 1, controls: JSON.parse(text) }).controls;
+    const code = S.decodeCode(codeFor(`{"v":1,"xp":5,"controls":${text}}`)); // a pasted code with prototype keys is refused outright
+    const ok = same(c, C.defaultControls()) && same(viaRecord, C.defaultControls()) && Object.prototype.polluted === undefined && ({}).polluted === undefined
+        && !Object.hasOwn(c.pad, 'constructor') && keysOf(c.pad) === C.PAD_FAMILIES.join() && keysOf(c.keys) === C.ACTIONS.join()
+        && [c, c.touch, c.touch.tune, c.pad, c.keys].every(o => Object.getPrototypeOf(o) === Object.prototype)
+        && code.ok === false;
+    check('controlsNoProto', ok, { pad: Object.keys(c.pad), code: code.error });
+});
+guard('controlsFixedOrder', () => {
+    const ordered = customControls(), shuffled = reverseKeys(ordered);
+    const a = C.cleanControls(ordered), b = C.cleanControls(shuffled);
+    const ok = JSON.stringify(shuffled) !== JSON.stringify(ordered) && JSON.stringify(a) === JSON.stringify(b)
+        && keysOf(b) === 'touch,pad,keys' && keysOf(b.touch) === 'preset,tune' && keysOf(b.touch.tune) === C.TOUCH_PRESETS.join()
+        && C.TOUCH_PRESETS.every(p => keysOf(b.touch.tune[p]) === keysOf(C.DEFAULT_TOUCH_TUNE))
+        && keysOf(b.pad) === C.PAD_FAMILIES.join() && C.PAD_FAMILIES.every(f => keysOf(b.pad[f]) === keysOf(C.DEFAULT_PAD_TUNE))
+        && keysOf(b.keys) === C.ACTIONS.join()
+        && same(b.keys.fire, ['KeyJ', 'Enter']); // a code list keeps the pilot's own order (first = primary)
+    check('controlsFixedOrder', ok, { keys: Object.keys(b) });
+});
+guard('controlsMerge', () => {
+    const def = C.defaultControls(), before = JSON.stringify(def);
+    const want = change => { const c = C.defaultControls(); change(c); return c; };
+    const pad = C.mergeControls(def, { pad: { xbox: { invertPitch: true } } });
+    const key = C.mergeControls(def, { keys: { fire: ['KeyJ'] } });
+    const tune = C.mergeControls(def, { touch: { tune: { tilt: { opacity: 0.5 } } } });
+    const custom = customControls();
+    const cleared = C.mergeControls(custom, { touch: { preset: null } });
+    // nothing usable in the patch: the current choices stay as they are
+    const junk = [null, 'x', [], { bogus: 1 }, { touch: { preset: 'Tilt' } }, { keys: { nope: ['KeyA'], fire: 'KeyJ' } }, { pad: { xbox: { sensitivity: NaN }, ps9: { layout: 'classic' } } }]
+        .map(p => C.mergeControls(custom, p));
+    const ok = same(pad, want(c => { c.pad.xbox.invertPitch = true; })) && same(key, want(c => { c.keys.fire = ['KeyJ']; }))
+        && same(tune, want(c => { c.touch.tune.tilt.opacity = 0.5; }))
+        && cleared.touch.preset === null && same({ ...cleared, touch: { ...cleared.touch, preset: 'pro' } }, custom)
+        && junk.every(c => same(c, custom)) && JSON.stringify(def) === before && custom.touch.preset === 'pro'
+        && custom.pad.switch.layout === 'classic' && same(custom.keys.missile, []);
+    check('controlsMerge', ok, { xbox: pad.pad.xbox.invertPitch, fire: key.keys.fire, junk: junk.filter(c => !same(c, custom)).length });
+});
+guard('controlsExportRoundTrip', () => {
+    const rec = withControls(), code = S.exportCode(rec), back = S.decodeCode(code);
+    check('controlsExportRoundTrip', back.ok === true && same(back.record.controls, customControls()) && same(back.record, S.sanitize(rec))
+        && back.record.xp === 12345 && back.record.stats.kills.ace === 2 && back.record.nemesis.tally['Żmij'].n === 4
+        && same(back.record.cosmetics, S.sanitize(rec).cosmetics) && code.length < 8192, { length: code.length });
+});
+guard('controlsExportStable', () => {
+    const rec = withControls();
+    const a = S.exportCode(rec), b = S.exportCode(JSON.parse(JSON.stringify(rec))), c = S.exportCode({ ...rec, controls: reverseKeys(rec.controls) });
+    const other = S.exportCode({ ...rec, controls: C.mergeControls(rec.controls, { keys: { fire: ['Enter', 'KeyJ'] } }) }); // a real change gives another code
+    check('controlsExportStable', a === b && a === c && other !== a);
+});
+guard('controlsFormatOne', () => {
+    const cases = [{}, { v: 1 }, withControls(), { v: 1, controls: null }, { v: 1, controls: { v: 2 } }].map(S.sanitize);
+    const keys = Object.keys(S.emptyRecord());
+    // a record stored before the controls section existed: every field it had comes back byte for byte
+    const old = S.sanitize(sample()); delete old.controls;
+    const oldJson = JSON.stringify(old), now = S.sanitize(JSON.parse(oldJson)), nowControls = now.controls;
+    delete now.controls;
+    // and loading it writes nothing by itself
+    const store = fakeStore({ [S.CAREER_KEY]: oldJson });
+    const loaded = S.loadRecord(store);
+    S.flushDelta(store, {});
+    check('controlsFormatOne', cases.every(r => r.v === 1 && same(Object.keys(r), keys)) && keys.indexOf('controls') === keys.indexOf('cosmetics') + 1
+        && JSON.stringify(now) === oldJson && same(nowControls, C.defaultControls())
+        && loaded.source === 'primary' && loaded.record.xp === 12345 && store.writes === 0 && store.get(S.CAREER_KEY) === oldJson
+        && S.migrate({ v: 1, controls: {} })?.v === 1 && !S.isNewerFormat(withControls()), { keys });
+});
+guard('controlsOldClientKeepsCareer', () => {
+    const decoded = S.decodeCode(S.exportCode(withControls())).record;
+    const old = JSON.parse(JSON.stringify(decoded)); delete old.controls; // what an older VibePilot writes back
+    const kept = S.sanitize(old);
+    check('controlsOldClientKeepsCareer', kept.v === 1 && kept.xp === decoded.xp && same(kept.stats, decoded.stats) && same(kept.nemesis, decoded.nemesis)
+        && same(kept.cosmetics, decoded.cosmetics) && same(kept.seen, decoded.seen) && same(kept.controls, C.defaultControls())
+        && decoded.controls.touch.preset === 'pro', { xp: kept.xp, preset: kept.controls.touch.preset });
+});
+guard('controlsApplyDelta', () => {
+    const base = S.sanitize(withControls());
+    const want = customControls(); want.touch.preset = 'tilt';
+    // a delta naming one choice changes that choice: xp and every other control choice stay
+    const a = S.applyDelta(base, { controls: { touch: { preset: 'tilt' } } });
+    const whole = S.applyDelta(base, { controls: C.defaultControls() }); // a whole section replaces all of it
+    const junk = ['x', [], null, 7].map(v => S.applyDelta(base, { controls: v }));
+    const store = fakeStore({ [S.CAREER_KEY]: JSON.stringify(base) });
+    const flushed = S.flushDelta(store, { controls: { touch: { preset: 'tilt' } } });
+    const stored = JSON.parse(store.get(S.CAREER_KEY)), writes = store.writes;
+    S.flushDelta(store, { controls: stored.controls }); // the same choices again: nothing to write
+    const ok = a.controls.touch.preset === 'tilt' && a.xp === base.xp && same(a.stats, base.stats) && same(a.controls, want)
+        && same(whole.controls, C.defaultControls()) && whole.xp === base.xp
+        && junk.every(r => same(r, base)) && base.controls.touch.preset === 'pro'
+        && flushed.controls.touch.preset === 'tilt' && stored.v === 1 && stored.xp === base.xp && same(stored.controls, want)
+        && JSON.parse(store.get(S.BACKUP_KEY)).controls.touch.preset === 'pro' && store.writes === writes;
+    check('controlsApplyDelta', ok, { preset: a.controls.touch.preset, fire: a.controls.keys.fire, switchLayout: a.controls.pad.switch.layout, stored: stored.controls.keys.fire });
+});
+
+// --- controls (06-01): input shaping (src/controls/assist.js) ---
+guard('assistAxisBoundary', () => {
+    const just = A.axis(0.13, 0.12, 1), eps = A.axis(0.12 + 1e-9, 0.12, 1);
+    const ok = A.axis(0.12, 0.12, 1) === 0 && A.axis(-0.12, 0.12, 1) === 0 && A.axis(0.05, 0.12, 1) === 0 && A.axis(0, 0, 1) === 0
+        && just > 0 && just < 0.02 && eps > 0 && eps < 1e-6                       // no jump at the edge of the dead zone
+        && A.axis(1, 0.12, 1) === 1 && A.axis(-1, 0.12, 1) === -1 && A.axis(1, 0.12, 2) === 1 && A.axis(-1, 0.12, 2) === -1
+        && A.axis(1, 0.12, 0.5) === 0.5 && A.axis(-0.5, 0, 1) === -0.5
+        && A.axis(NaN, 0.12, 1) === 0 && A.axis(0.5, 1, 1) === 0;
+    check('assistAxisBoundary', ok, { just, eps });
+});
+guard('assistStickRadial', () => {
+    const just = A.stickRadial(0.13, 0, 0.12, 1), diag = A.stickRadial(0.6, -0.6, 0.12, 1), over = A.stickRadial(1, 1, 0.12, 1), hot = A.stickRadial(-1, 1, 0.12, 2);
+    const out = [9, 9], back = A.stickRadial(1, 0, 0.1, 1, out);
+    const ok = same(A.stickRadial(0, 0, 0.12, 1), [0, 0]) && same(A.stickRadial(0, 0, 0, 1), [0, 0])
+        && same(A.stickRadial(0.12, 0, 0.12, 1), [0, 0]) && same(A.stickRadial(0, -0.12, 0.12, 1), [0, 0])  // exactly the dead zone
+        && just[0] > 0 && just[0] < 0.02 && just[1] === 0
+        && back === out && out[0] === 1 && out[1] === 0
+        && diag[0] > 0 && diag[0] === -diag[1]                                         // the direction is kept
+        && Math.abs(Math.hypot(over[0], over[1]) - 1) < 1e-9 && same(hot, [-1, 1])     // never more than full travel
+        && same(A.stickRadial(NaN, 0, 0.12, 1), [0, 0]);
+    check('assistStickRadial', ok, { just, diag, over, hot });
+});
+guard('assistAutoThrottle', () => {
+    const max = 0.8;
+    const cruise = A.autoThrottle(A.CRUISE * max, max), slow = A.autoThrottle(0.5 * max, max), fast = A.autoThrottle(0.8 * max, max), near = A.autoThrottle(0.7 * max, max);
+    const out = { up: 9, down: 9 }, back = A.autoThrottle(max, max, out);
+    const ok = same(cruise, { up: 0, down: 0 }) && same(slow, { up: 1, down: 0 })
+        && fast.up === 0 && Math.abs(fast.down - 0.5) < 1e-9 && near.down === 0 && Math.abs(near.up - 0.5) < 1e-9
+        && back === out && same(out, { up: 0, down: 1 })
+        && same(A.autoThrottle(0.3, 0), { up: 0, down: 0 }) && same(A.autoThrottle(NaN, max), { up: 0, down: 0 })
+        && A.CRUISE === 0.75 && A.THROTTLE_BAND === 0.1 && A.YAW_MIX === 0.2
+        && A.coordinatedYaw(0.5) === -0.1 && A.coordinatedYaw(-1) === 0.2 && Object.is(A.coordinatedYaw(0), 0); // a right roll yaws right (+yaw = left)
+    check('assistAutoThrottle', ok, { cruise, slow, fast, near });
 });
 
 console.log(failures ? `\n${failures} career check(s) failed` : '\nall career checks passed');
