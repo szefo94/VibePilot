@@ -3,11 +3,12 @@
  * to the next rank, then the lifetime stats (a definition list). Every career string — rank and medal names,
  * nemesis callsigns — goes into the DOM through textContent. No src/mp or src/net import, no three.js object.
  * Export / import (PROF-02): the career as a code to copy, and a pasted code applied only after a confirmation
- * that shows both pilots' ranks (a bad code shows an inline message and changes nothing).
+ * that shows both pilots' ranks (a bad code shows an inline message and changes nothing). The pilot an import
+ * replaced stays restorable here ("Restore previous pilot"), and restoring keeps the imported one restorable in turn.
  *   renderPilotTab(el)   fill `el`; the rank and stats re-render on every career change while it stays in the document
  *   statRows(view)       the lifetime stats as [label, value] rows
  */
-import { applyImport, careerRank, careerView, exportCareerCode, nemesis, onCareerChange, readImportCode } from '../career/career.js';
+import { applyImport, careerRank, careerView, exportCareerCode, nemesis, onCareerChange, previousPilot, readImportCode, restorePreviousPilot } from '../career/career.js';
 import { MAX_RANK, MEDALS, RANKS } from '../career/catalog.js';
 import { insigniaCanvas } from './insignia.js';
 
@@ -92,6 +93,10 @@ const TRANSFER_HTML = `
         <p class="pilot-confirm-text"></p>
         <button type="button" class="pilot-replace">Replace</button>
         <button type="button" class="pilot-cancel">Cancel</button>
+    </div>
+    <div class="pilot-transfer-row pilot-restore" hidden>
+        <span class="pilot-restore-text"></span>
+        <button type="button" class="pilot-restore-btn">Restore previous pilot</button>
     </div>`;
 
 /** The export / import section (its markup is static; every career-derived string is set through textContent). */
@@ -103,6 +108,13 @@ function buildTransfer() {
     const exportCode = $('.pilot-export-code'), copy = $('.pilot-copy'), copyStatus = $('.pilot-copy-status');
     const importCode = $('.pilot-import-code'), msg = $('.pilot-import-msg'), confirm = $('.pilot-confirm');
     let incoming = null; // the decoded record waiting for Replace
+    const restore = $('.pilot-restore');
+    const showRestore = () => {
+        const prev = previousPilot();
+        restore.hidden = !prev;
+        if (prev) $('.pilot-restore-text').textContent = `Previous pilot: ${prev.name}, ${fmt(prev.xp)} XP.`;
+    };
+    showRestore();
 
     const selectCode = () => { exportCode.focus(); exportCode.select(); copyStatus.textContent = 'Selected — press Ctrl+C to copy'; };
     $('.pilot-export').addEventListener('click', () => {
@@ -122,19 +134,27 @@ function buildTransfer() {
         if (!res.ok) { msg.textContent = `Cannot import: ${res.error}. Your pilot is unchanged.`; return; }
         msg.textContent = '';
         incoming = res.record;
-        $('.pilot-confirm-text').textContent = `Replace your pilot (${res.from.name}, ${fmt(res.from.xp)} XP) with ${res.to.name}, ${fmt(res.to.xp)} XP?`;
+        $('.pilot-confirm-text').textContent = `Replace your pilot (${res.from.name}, ${fmt(res.from.xp)} XP) with ${res.to.name}, ${fmt(res.to.xp)} XP? Your current pilot can be restored here afterwards.`;
         confirm.hidden = false;
         $('.pilot-cancel').focus();
     });
     $('.pilot-cancel').addEventListener('click', () => { dropPending(); msg.textContent = 'Import cancelled — your pilot is unchanged.'; importCode.focus(); });
     $('.pilot-replace').addEventListener('click', () => {
         if (!incoming) return;
-        const applied = applyImport(incoming); // the old pilot stays as the backup (career/save.js replaceRecord)
+        const applied = applyImport(incoming); // the old pilot is kept aside (career/save.js PREIMPORT_KEY) for "Restore previous pilot"
         dropPending();
         if (!applied) { msg.textContent = 'Cannot import: this pilot was saved by a newer VibePilot — reload to update. Your pilot is unchanged.'; return; }
         importCode.value = ''; exportCode.value = ''; exportCode.hidden = true; copy.hidden = true; copyStatus.textContent = '';
         msg.textContent = `Pilot imported: ${careerRank().name}.`;
+        showRestore();
         $('.pilot-import').focus();
+    });
+    $('.pilot-restore-btn').addEventListener('click', () => {
+        dropPending();
+        const restored = restorePreviousPilot();
+        msg.textContent = restored ? `Previous pilot restored: ${careerRank().name}. The pilot you replaced can be restored the same way.`
+            : 'Cannot restore: no previous pilot, or this pilot was saved by a newer VibePilot.';
+        showRestore();
     });
     return box;
 }

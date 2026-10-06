@@ -3,6 +3,8 @@
  *   CAREER_KEY 'vibepilot_career'          the record (format 1)
  *   BACKUP_KEY 'vibepilot_career_bak'      the previous good record, written before every primary write
  *   CORRUPT_KEY 'vibepilot_career_corrupt' a damaged primary kept for recovery before it is repaired
+ *   PREIMPORT_KEY 'vibepilot_career_preimport' the pilot the last import replaced — no save rotates it, so it can be restored
+ *   preImportRecord · restorePreImport              that pilot, and swapping it back in (the imported one is kept in turn)
  *   emptyRecord · migrate · sanitize · applyDelta   pure record logic (sanitize builds a fresh object, known keys only)
  *   isNewerFormat(raw)                              a record written by a newer VibePilot (v > FORMAT)
  *   loadRecord(store) · flushDelta(store, delta)    storage I/O; `store` = { get, set } (Node tests pass a fake)
@@ -16,6 +18,7 @@ import { storageGet, storageSet } from '../core/storage.js';
 import { MAX_RANK, MEDALS, cleanCosmetics, rankForXp } from './catalog.js';
 
 export const CAREER_KEY = 'vibepilot_career', BACKUP_KEY = 'vibepilot_career_bak', CORRUPT_KEY = 'vibepilot_career_corrupt';
+export const PREIMPORT_KEY = 'vibepilot_career_preimport';
 const LEGACY_BEST_KEY = 'vibepilot_hs'; // format 0: only the best score existed (game/gameOver.js)
 const FORMAT = 1, XP_MAX = 1e9, TALLY_MAX = 50, CALLSIGN_MAX = 24;
 export const KILL_KINDS = Object.freeze(['unit', 'ace', 'bot', 'pilot']);
@@ -232,17 +235,34 @@ export function writePrimary(store = DEFAULT_STORE, record) {
 }
 
 /**
- * Replace the career with another record (an import): the current primary, when it is a good record, becomes the
- * backup first, so the previous pilot can still be recovered. Returns the record now stored, or null (nothing
- * written) when the stored career is from a newer format.
+ * Replace the career with another record (an import): the career it replaces is kept under PREIMPORT_KEY, which no
+ * flush rotates, so it can be restored later (restorePreImport); a good primary also becomes the backup as usual.
+ * Returns the record now stored, or null (nothing written) when the stored career is from a newer format.
  */
 export function replaceRecord(store = DEFAULT_STORE, record) {
     const now = loadRecord(store);
     if (now.source === 'newer') return null;
+    if (!storedIsNewer(store.get(PREIMPORT_KEY))) write(store, PREIMPORT_KEY, JSON.stringify(now.record));
     if (now.source === 'primary') rotateBackup(store);
     const rec = sanitize(record);
     rec.seen.rank = Math.max(rec.seen.rank, rankForXp(rec.xp)); // an imported rank is not announced as a rank-up
     return writePrimary(store, rec);
+}
+
+/** The pilot the last import replaced (PREIMPORT_KEY), sanitized; null when there is none (or it can't be read). */
+export function preImportRecord(store = DEFAULT_STORE) {
+    const p = parseStored(store.get(PREIMPORT_KEY), { bestScore: 0 });
+    return p && !p.newer ? p.record : null;
+}
+
+/**
+ * Undo an import: the pilot it replaced becomes the career again, and the current one takes its place under
+ * PREIMPORT_KEY (so the undo can be undone the same way). Returns the record now stored, or null (nothing written)
+ * when there is no previous pilot or the stored career is from a newer format.
+ */
+export function restorePreImport(store = DEFAULT_STORE) {
+    const prev = preImportRecord(store);
+    return prev ? replaceRecord(store, prev) : null;
 }
 
 /**

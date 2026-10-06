@@ -9,6 +9,7 @@
  *   setCareerMode('sp' | 'mp-match' | 'mp-free')  sp: XP 1:1 · mp-free: XP × MP_BONUS · mp-match: the server pays
  *   flush() · scheduleFlush() · requestPersist() · onCareerChange(fn) · careerReadOnly()
  *   exportCareerCode() · readImportCode(text) · applyImport(record)   the career as a code, and back
+ *   previousPilot() · restorePreviousPilot()   the pilot the last import replaced, and undoing that import
  * Flush points: every 60 s of flying, game over, pagehide and visibilitychange → hidden, rank-ups and cosmetics
  * (coalesced to one flush within 1 s).
  */
@@ -17,7 +18,7 @@ import { onHook } from '../game/hooks.js';
 import { onXp } from '../game/progression.js';
 import { showNotification } from '../ui/notifications.js';
 import { MEDALS, MP_BONUS, RANKS, cleanCosmetics, cleanPilot, rankForXp, rankInfo } from './catalog.js';
-import { CAREER_KEY, KILL_KINDS, NEWER_NOTICE, WEAPON_KEYS, applyDelta, cleanCallsign, decodeCode, exportCode, flushDelta, loadRecord, replaceRecord, writePrimary } from './save.js';
+import { CAREER_KEY, KILL_KINDS, NEWER_NOTICE, WEAPON_KEYS, applyDelta, cleanCallsign, decodeCode, exportCode, flushDelta, loadRecord, preImportRecord, replaceRecord, restorePreImport, writePrimary } from './save.js';
 
 const MODES = new Set(['sp', 'mp-match', 'mp-free']);
 const FLUSH_EVERY_S = 60, SCHEDULE_MS = 1000, MAX_FRAME_S = 0.25; // a frame after a tab switch counts at most 0.25 s
@@ -170,13 +171,26 @@ export function readImportCode(text) {
     return res.ok ? { ...res, from: careerRank(), to: rankInfo(res.record.xp) } : res;
 }
 /**
- * Replace the career with an imported record (the previous primary becomes the backup); pending deltas are dropped.
- * Returns the new view, or null (nothing changed) while the stored career is from a newer format.
+ * Replace the career with an imported record. The current pilot's pending progress is saved first, then that pilot
+ * is kept aside (save.js PREIMPORT_KEY) for restorePreviousPilot. Returns the new view, or null (nothing changed)
+ * while the stored career is from a newer format.
  */
 export function applyImport(record) {
-    if (flushTimer) { clearTimeout(flushTimer); flushTimer = 0; }
-    const stored = replaceRecord(undefined, record);
-    if (!stored) { enterReadOnly(); return null; }
+    flush();
+    return swapIn(replaceRecord(undefined, record));
+}
+/** The pilot the last import replaced, as rank info ({ rank, name, xp, … }), or null when there is none. */
+export function previousPilot() {
+    const prev = preImportRecord();
+    return prev ? rankInfo(prev.xp) : null;
+}
+/** Undo the last import: the previous pilot flies again, and the current one is kept aside in turn. → the view, or null. */
+export function restorePreviousPilot() {
+    flush();
+    return swapIn(restorePreImport());
+}
+function swapIn(stored) {
+    if (!stored) { if (loadRecord().source === 'newer') enterReadOnly(); return null; }
     lastLoaded = stored;
     pending = newDelta();
     emit();

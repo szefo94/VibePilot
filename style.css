@@ -720,6 +720,8 @@ body:has(#settings-dialog:not([hidden])) #paused { visibility: hidden; }
 .pilot-import-msg:empty { display: none; }
 .pilot-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 6px 8px; border: 1px solid rgba(255, 204, 0, 0.6); background: rgba(40, 30, 0, 0.5); }
 .pilot-confirm[hidden] { display: none; }
+.pilot-restore[hidden] { display: none; }
+.pilot-restore-text { font-size: 12px; opacity: 0.85; }
 .pilot-confirm-text { flex: 1 1 100%; margin: 0; color: var(--hud-amber); }
 .pilot-transfer .pilot-replace { border-color: rgba(255, 204, 0, 0.8); color: var(--hud-amber); }
 /* Plane tab (ui/hangar.js): the rotating preview left, the pickers right; stacked on a narrow screen */

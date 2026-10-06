@@ -789,11 +789,18 @@ const probes = {
             const incoming = C.readImportCode(S.exportCode({ ...read.record, xp: 50000 }));
             C.applyImport(incoming.record);
             const after = { xp: C.careerView().xp, rank: C.careerRank().rank, backupXp: JSON.parse(localStorage.getItem('vibepilot_career_bak')).xp, storedXp: JSON.parse(localStorage.getItem('vibepilot_career')).xp };
-            return { codeLength: code.length, roundTrip, bad, unchanged, incoming: { ok: incoming.ok, to: incoming.to?.rank }, after };
+            // WR-01: two saves later (each rotates the backup) the replaced pilot is still there, and restoring it swaps them
+            C.addCareerXp(10); C.flush(); C.addCareerXp(10); C.flush();
+            const prev = C.previousPilot(), backupXp = JSON.parse(localStorage.getItem('vibepilot_career_bak')).xp; // the backup has moved on
+            const restored = C.restorePreviousPilot();
+            const undo = { prevXp: prev?.xp, backupXp, restoredXp: restored?.xp,
+                storedXp: JSON.parse(localStorage.getItem('vibepilot_career')).xp, asideXp: C.previousPilot()?.xp };
+            return { codeLength: code.length, roundTrip, bad, unchanged, incoming: { ok: incoming.ok, to: incoming.to?.rank }, after, undo };
         });
         await clearCareer();
         const pass = result.roundTrip && result.bad.ok === false && result.unchanged && result.incoming.ok && result.incoming.to === 4
-            && result.after.xp === 50000 && result.after.rank === 4 && result.after.storedXp === 50000 && result.after.backupXp === 500;
+            && result.after.xp === 50000 && result.after.rank === 4 && result.after.storedXp === 50000 && result.after.backupXp === 500
+            && result.undo.prevXp === 500 && result.undo.backupXp === 50010 && result.undo.restoredXp === 500 && result.undo.storedXp === 500 && result.undo.asideXp === 50020;
         return { ...result, pass };
     },
     // PROF-03 / D-04 / D-06: the start menu's Hangar button opens the Pilot tab — insignia, full rank name, XP bar
@@ -1010,6 +1017,16 @@ const probes = {
             return {
                 xp: C.careerView().xp, stored: JSON.parse(localStorage.getItem('vibepilot_career')).xp, backup: JSON.parse(localStorage.getItem('vibepilot_career_bak')).xp,
                 header: document.querySelector('#hangar .pilot-rank-name')?.textContent, msg: document.querySelector('#hangar .pilot-import-msg')?.textContent,
+                restoreShown: document.querySelector('#hangar .pilot-restore')?.hidden === false, restoreText: document.querySelector('#hangar .pilot-restore-text')?.textContent ?? '',
+            };
+        });
+        // WR-01: "Restore previous pilot" brings the replaced pilot back (and offers the imported one in turn)
+        await page.click('#hangar .pilot-restore-btn');
+        const restored = await page.evaluate(async () => {
+            const C = await import('./src/career/career.js');
+            return {
+                xp: C.careerView().xp, stored: JSON.parse(localStorage.getItem('vibepilot_career')).xp, header: document.querySelector('#hangar .pilot-rank-name')?.textContent,
+                msg: document.querySelector('#hangar .pilot-import-msg')?.textContent ?? '', restoreText: document.querySelector('#hangar .pilot-restore-text')?.textContent ?? '',
             };
         });
         await page.keyboard.press('Escape');
@@ -1018,8 +1035,10 @@ const probes = {
             && bad.msg.includes('damaged code') && !bad.confirm && bad.xp === 7000
             && asked.confirm && asked.confirmText.includes(names.from) && asked.confirmText.includes(names.to) && asked.confirmText.includes('20,000') && asked.xp === 7000
             && !cancelled.confirm && cancelled.xp === 7000
-            && replaced.xp === 20000 && replaced.stored === 20000 && replaced.backup === 7000 && replaced.header === names.to;
-        return { codeStart: code.slice(0, 8), names, bad, asked, cancelled, replaced, pass };
+            && replaced.xp === 20000 && replaced.stored === 20000 && replaced.backup === 7000 && replaced.header === names.to
+            && asked.confirmText.includes('restored') && replaced.restoreShown && replaced.restoreText.includes(names.from) && replaced.restoreText.includes('7,000')
+            && restored.xp === 7000 && restored.stored === 7000 && restored.header === names.from && restored.msg.includes('restored') && restored.restoreText.includes('20,000');
+        return { codeStart: code.slice(0, 8), names, bad, asked, cancelled, replaced, restored, pass };
     }, { query: '' }),
     // PROF-04 / D-05 / D-06: the Hangar's Plane tab — paints locked by rank (the rank number and name shown), a rank-20
     // pilot picks Gold Leaf, a skull decal, a title and a gold trail and previews the Red band; Done saves the look and

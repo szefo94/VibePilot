@@ -258,6 +258,25 @@ guard('newerSaveKept', () => {
         && S.isNewerFormat({ v: 2 }) && !S.isNewerFormat({ v: 1 }) && !S.isNewerFormat({ v: '2' }) && !S.isNewerFormat(null);
     check('newerSaveKept', ok, { a: [la.source, a.writes, flushed.xp, replaced], b: [lb.source, b.writes], c: [lc.source, c.writes], d: ld.xp, e: le.source });
 });
+// WR-01: the pilot an import replaced survives later saves, and restoring it keeps the imported one in turn
+guard('importKeepsPrevious', () => {
+    const store = fakeStore({ [S.CAREER_KEY]: good(500) });
+    const none = S.preImportRecord(store);
+    S.replaceRecord(store, { ...S.emptyRecord(), xp: 50000 });
+    for (let i = 0; i < 3; i++) S.flushDelta(store, { xp: 1 }); // the saves after an import rotate the backup, never the kept pilot
+    const kept = S.preImportRecord(store)?.xp, backup = JSON.parse(store.get(S.BACKUP_KEY)).xp;
+    const back = S.restorePreImport(store);
+    const swapped = { now: JSON.parse(store.get(S.CAREER_KEY)).xp, aside: S.preImportRecord(store)?.xp };
+    const again = S.restorePreImport(store)?.xp; // the undo can be undone
+    // a newer-format pilot under the key is never overwritten; nothing to restore → null
+    const v2 = JSON.stringify({ ...S.emptyRecord(), v: 2, xp: 7 });
+    const s2 = fakeStore({ [S.CAREER_KEY]: good(10), [S.PREIMPORT_KEY]: v2 });
+    S.replaceRecord(s2, { ...S.emptyRecord(), xp: 20 });
+    const empty = S.restorePreImport(fakeStore({ [S.CAREER_KEY]: good(10) }));
+    check('importKeepsPrevious', none === null && kept === 500 && backup === 50002 && back?.xp === 500 && swapped.now === 500
+        && swapped.aside === 50003 && again === 50003 && s2.get(S.PREIMPORT_KEY) === v2 && S.preImportRecord(s2) === null && empty === null,
+    { kept, backup, back: back?.xp, swapped, again });
+});
 guard('emptyFlushNoWrite', () => {
     const store = fakeStore({ [S.CAREER_KEY]: good(1200) });
     const before = store.get(S.CAREER_KEY), writes = store.writes;
