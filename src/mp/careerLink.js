@@ -11,7 +11,10 @@
  *   handleCareerDown    DOWN for this pilot with a bot as the killer (not a collision) → that bot's name is tallied
  *   checkNemesisRoster  the nemesis is in the enemy roster (the server names the enemy ace after HELLO.nem) → one radio
  *                       callout per match; its name tag carries a red skull (bots.js)
- *   handleNemesisDown   this pilot shot the nemesis down (BOT_DOWN) → NEMESIS_BONUS_XP × MP_BONUS into the career
+ *   handleNemesisDown   this pilot shot the nemesis down (BOT_DOWN) → NEMESIS_BONUS_XP × MP_BONUS into the career —
+ *                       in a match mode only while the match is live (or in sudden death), and once per match (WR-03)
+ * In a match mode the lifetime kills and deaths count only while the match is live or in sudden death, as the server
+ * scores them: warmup and results kills are free flight (WR-03).
  */
 import { MODES, MSG } from '../net/protocol.js';
 import { net, onNet } from '../net/net.js';
@@ -62,6 +65,9 @@ export function commitMatchEnd(m) {
 // --- The nemesis in multiplayer ---
 const COMMAND = { name: 'COMMAND', role: 'Air control', color: '#ff4d4d' }; // as career/nemesis.js (single-player)
 let calledOut = false, lastPhase = null; // the callout was made in this match; the match phase seen last
+let matchMode = false, phaseKey = null, bonusPaidIn = undefined; // a match mode; matchKey of the phase seen last; of the match whose nemesis bonus was paid
+/** Does a kill or death count now? Always in free flight; in a match mode only while it is live or in sudden death. */
+const scoringNow = () => !matchMode || lastPhase === 'live' || lastPhase === 'sudden';
 const sameName = (a, b) => typeof a === 'string' && typeof b === 'string' && a.toLowerCase() === b.toLowerCase();
 /** An enemy of this pilot: a bot on the other team, or a teamless ace (pvp). */
 const enemyTeam = team => team === null || team === undefined || team !== net.team;
@@ -87,7 +93,11 @@ export function checkNemesisRoster(list) {
 /** BOT_DOWN { by, name, col, gone }: this pilot shot its nemesis down (not a ram) → the revenge bonus in the career. */
 export function handleNemesisDown(m) {
     const nem = nemesis();
-    if (!m || !nem || m.by !== net.id || m.gone || m.col || !sameName(m.name, nem.callsign)) return;
+    if (!m || !nem || m.by !== net.id || m.gone || m.col || !sameName(m.name, nem.callsign) || !scoringNow()) return;
+    if (matchMode) {
+        if (bonusPaidIn === phaseKey) return; // once per match: a respawned nemesis is no bonus farm
+        bonusPaidIn = phaseKey;
+    }
     const xp = Math.round(NEMESIS_BONUS_XP * MP_BONUS);
     addCareerXp(xp, 'nemesis');
     scheduleFlush();
@@ -97,9 +107,11 @@ export function handleNemesisDown(m) {
 /** Called once by src/mp/index.js with the room's mode. */
 export function startCareerLink(mode) {
     const match = !!MODES[mode]?.match;
+    matchMode = match;
     setCareerMode(match ? 'mp-match' : 'mp-free');
     // Every mode: this pilot shot down (multiplayer has no game over, so career.js's gameOver hook never counts it)
     onNet(MSG.DOWN, ({ id, by, col, w }) => {
+        if (!scoringNow()) return;
         if (id === net.id) countDeath();
         else if (match && by === net.id) countKill('pilot', col ? 'ram' : w);
     });
@@ -108,7 +120,8 @@ export function startCareerLink(mode) {
     onNet('online', m => checkNemesisRoster(m?.bots));
     onNet(MSG.BOT_ROSTER, m => checkNemesisRoster(m?.bots));
     // One callout a match: a fresh warmup, or a match going live straight after the results (no warmup), starts a new one
-    onHook('matchPhase', phase => {
+    onHook('matchPhase', (phase, m) => {
+        phaseKey = matchKey(m);
         const fresh = (phase === 'warmup' && lastPhase !== 'warmup') || (phase === 'live' && lastPhase === 'end');
         lastPhase = phase;
         if (!fresh) return;
@@ -117,5 +130,5 @@ export function startCareerLink(mode) {
     });
     if (!match) return;
     onNet(MSG.XP, handleCareerXp);
-    onNet(MSG.BOT_DOWN, m => { if (!m.gone && m.by === net.id) countKill('bot', m.col ? 'ram' : m.w); });
+    onNet(MSG.BOT_DOWN, m => { if (!m.gone && m.by === net.id && scoringNow()) countKill('bot', m.col ? 'ram' : m.w); });
 }

@@ -328,12 +328,25 @@ try {
             L.handleNemesisDown({ by: otherId, name: X, bot: enemy.id }); // someone else's kill: no bonus
             L.handleNemesisDown({ by: net.id, name: X, bot: enemy.id });
             const gained = C.careerView().xp - xp0;
-            return { X, friend, afterDowns, comms, saidOnce, saidTwice: said, tags, gained };
+            // WR-03: once per match, and never in the warmup or the results; the next live match pays again
+            const M = await import('./src/mp/match.js'), xpNow = () => C.careerView().xp;
+            const x1 = xpNow();
+            L.handleNemesisDown({ by: net.id, name: X, bot: enemy.id });
+            const again = xpNow() - x1;
+            M.handleMatch({ phase: 'warmup', id: 7001, ep: 'probe', left: 15000, scoreLimit: 1000, timeLimitMs: 0 });
+            L.handleNemesisDown({ by: net.id, name: X, bot: enemy.id });
+            const warmup = xpNow() - x1;
+            M.handleMatch({ phase: 'live', id: 7002, ep: 'probe', left: null, scoreLimit: 1000, timeLimitMs: 0 });
+            L.handleNemesisDown({ by: net.id, name: X, bot: enemy.id });
+            const nextMatch = xpNow() - x1;
+            M.handleMatch({ phase: 'live', left: null, scoreLimit: 1000, timeLimitMs: 0 }); // back to what the server says
+            return { X, friend, afterDowns, comms, saidOnce, saidTwice: said, tags, gained, again, warmup, nextMatch };
         }, b.id);
         const xTag = nem.tags.filter(t => t.name === nem.X);
         check('mpNemesis', nem.afterDowns.n === 3 && nem.afterDowns.keys.length === 1 && nem.afterDowns.nemesis === nem.X
             && !nem.comms.hidden && nem.comms.name === 'COMMAND' && nem.comms.text === `Your nemesis ${nem.X} is in the air!` && nem.saidOnce > 0 && nem.saidTwice === nem.saidOnce
-            && xTag.length >= 1 && xTag.every(t => t.nemesis === true) && nem.tags.filter(t => t.name !== nem.X).every(t => t.nemesis === false) && nem.gained === 375, nem);
+            && xTag.length >= 1 && xTag.every(t => t.nemesis === true) && nem.tags.filter(t => t.name !== nem.X).every(t => t.nemesis === false) && nem.gained === 375
+            && nem.again === 0 && nem.warmup === 0 && nem.nextMatch === 375, nem);
         await A.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('vibepilot_career')) localStorage.removeItem(k); });
     }
 
