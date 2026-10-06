@@ -34,6 +34,13 @@ Not in this phase: the standalone desktop app (Phase 7), point-and-fly mouse mod
 - Steam Deck built-in controls (PAD-01) appear as an Xbox-style pad through Steam Input; prompts must show Steam Deck names (A/B/X/Y, L1/R1/L2/R2, View/Menu) when on a Deck.
 - Prompts and the first-flight hint follow the controller in use: keyboard/mouse, touch, Xbox, PlayStation, Switch, Steam Deck (PAD-03).
 
+### Follow-up decisions after research (2026-10-06)
+- **D-09:** Arcade gamepad face buttons / D-pad: **bottom = napalm, left = laser, top or View = night/day, right left free, Start = pause; D-pad cycles camera / map**. In menus the bottom button confirms (right button / Nintendo A on Switch, per D-07).
+- **D-10:** **Gamepad navigation extends to the multiplayer room picker, create-room dialog and lobby** (generic menu navigation), so Steam Deck players can join rooms without the touchscreen.
+- **D-11:** Button prompts: **auto-detect plus a manual "Button prompts" setting** (Auto / Xbox / PlayStation / Nintendo / Steam Deck), because detection is impossible in some setups (Windows XInput, Steam Input virtual pads).
+- **D-12:** Control choices are stored in the career save **within save format 1** (older clients simply drop the unknown section; no format bump).
+- Keep `settings.invertPitch` for keyboard and mouse only; touch and pad invert come from their own preset/layout settings (avoid double inversion).
+
 ### Claude's Discretion (not discussed — sensible defaults)
 - **Keyboard rebinding (PC-01):** every flight and weapon action rebindable, conflicts flagged, reset to defaults; place it in Settings (a Controls section) unless the planner finds the Hangar a better fit; mouse buttons optional.
 - **First run & loading (POL-02):** measure time to first frame and to playable before/after; defer what the start menu doesn't need; the one-time dismissible hint shows the controls for the input in use (and the chosen phone preset).
