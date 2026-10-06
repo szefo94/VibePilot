@@ -1822,6 +1822,95 @@ const probes = {
             new MutationObserver(list => { for (const m of list) for (const n of m.addedNodes) if (n.classList?.contains('kill-notif')) window.__notes.push(n.textContent); }).observe(document, { childList: true, subtree: true });
         },
     }),
+    // MOB-03: the page asks for the whole screen (viewport-fit=cover) and every HUD edge element, touch control and
+    // menu keeps clear of the notch and the home indicator — checked with emulated insets, and unchanged where
+    // there are none. A touch that starts within 24 px (plus the inset) of the left or right edge is cancelled while
+    // flying, exactly 24 px is not, and menus are never guarded. Held upright (or square), a touch device shows the
+    // rotate prompt above every menu.
+    phoneHardening: Object.assign(async page => {
+        await worldReady(page);
+        const SAFE = ['.menu-screen', '#player-stats', '#minimap-container', '#ammo-hud', '#objective', '.tc-system', '.tc-wheel', '.tc-weapons'];
+        const page0 = await page.evaluate(async selectors => {
+            const css = await (await fetch('style.css')).text();
+            const rule = sel => new RegExp(`${sel.replace(/[.#]/g, '\\$&')}[^{}]*\\{[^}]*safe-area-inset`).test(css);
+            return {
+                viewport: document.querySelector('meta[name="viewport"]').content, oldPrompt: document.querySelectorAll('.tc-rotate').length,
+                noRule: selectors.filter(sel => !rule(sel)),
+            };
+        }, SAFE);
+        /** Where the HUD and the controls sit, as px from each screen edge. */
+        const layout = () => page.evaluate(async () => {
+            window.dispatchEvent(new Event('resize')); // as a turned phone does: the edge guard reads the insets again
+            const { _phoneGuardState } = await import('./src/ui/phoneGuard.js');
+            const box = sel => { const r = document.querySelector(sel).getBoundingClientRect(); return { left: Math.round(r.left), top: Math.round(r.top), right: Math.round(innerWidth - r.right), bottom: Math.round(innerHeight - r.bottom) }; };
+            const HUD = ['#player-stats', '#minimap-container', '#ammo-hud', '#objective', '#rival-panel', '#motion-indicator', '.tc-system', '.tc-left', '.tc-boost', '.tc-weapons', '.tc-gun'];
+            return { guardInset: _phoneGuardState().inset, boxes: Object.fromEntries(HUD.map(sel => [sel, box(sel)])) };
+        });
+        /** A touch that starts at clientX on the page: was its default action cancelled? */
+        const cancelled = xs => page.evaluate(list => list.map(x => {
+            const t = new Touch({ identifier: 3, target: document.body, clientX: x, clientY: 200 });
+            const e = new TouchEvent('touchstart', { bubbles: true, cancelable: true, changedTouches: [t], touches: [t], targetTouches: [t] });
+            document.body.dispatchEvent(e);
+            return e.defaultPrevented;
+        }), xs);
+        const W = 844;
+
+        const plain = await layout();
+        const edges = await cancelled([5, 23, 24, 200, W - 24, W - 23, W - 5]);
+        const notTouch = await page.evaluate(() => { document.body.classList.remove('touch'); }).then(() => cancelled([5])).finally(() => page.evaluate(() => { document.body.classList.add('touch'); }));
+
+        // a phone with a notch on the left, a wider one on the right, and a home indicator
+        const insets = { top: 11, left: 47, bottom: 21, right: 59 };
+        const cdp = await page.context().newCDPSession(page);
+        const emulated = await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets }).then(() => true, () => false);
+        await wait(200);
+        const notched = emulated ? await layout() : null;
+        const notchedEdges = emulated ? await cancelled([insets.left + 23, insets.left + 24, W - insets.right - 24, W - insets.right - 23]) : null;
+        const menuPadding = await page.evaluate(async () => {
+            const { setPaused, openSettings } = await import('./src/game/session.js');
+            setPaused(true); openSettings();
+            const s = getComputedStyle(document.getElementById('settings-dialog'));
+            return [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft].map(parseFloat);
+        });
+        const inMenu = await cancelled([5, W - 5]); // paused, Settings open: nothing is guarded
+        if (emulated) await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: {} });
+
+        const prompt = () => page.evaluate(() => {
+            const el = document.getElementById('rotate-prompt'), s = getComputedStyle(el), r = el.getBoundingClientRect();
+            const z = sel => Number(getComputedStyle(document.querySelector(sel)).zIndex);
+            return {
+                shown: s.display !== 'none', text: el.textContent, z: Number(s.zIndex), settingsZ: z('#settings-dialog'), pausedOpen: !document.getElementById('settings-dialog').hidden,
+                clicksThrough: s.pointerEvents === 'none', onScreen: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight,
+                oneLine: r.height < 2 * parseFloat(s.fontSize) + 22, // 10px padding and a 1px border above and below the text
+            };
+        });
+        const sideways = await prompt();
+        await page.setViewportSize({ width: 390, height: 844 }); await wait(200);
+        const upright = await prompt();   // over the open Settings dialog
+        await page.setViewportSize({ width: 600, height: 600 }); await wait(200);
+        const square = await prompt();
+        await page.setViewportSize({ width: 844, height: 390 }); await wait(200);
+        const turnedBack = await prompt();
+
+        const at = (l, sel) => l.boxes[sel];
+        // without insets every offset is the one from before this change
+        const unchanged = at(plain, '#player-stats').left === 10 && at(plain, '#player-stats').top === 10 && at(plain, '#minimap-container').left === 8 && at(plain, '#minimap-container').top === 44
+            && at(plain, '#ammo-hud').top === 4 && at(plain, '#objective').top === 64 && at(plain, '#rival-panel').top === 60 && at(plain, '#rival-panel').right === 10
+            && at(plain, '.tc-system').top === 8 && at(plain, '.tc-system').right === 10 && at(plain, '.tc-left').left === 20 && at(plain, '.tc-left').bottom === 20
+            && at(plain, '.tc-boost').bottom === 30 && at(plain, '.tc-gun').bottom === 26 && at(plain, '.tc-weapons').bottom === 184 && at(plain, '.tc-weapons').right === 20
+            && at(plain, '#motion-indicator').bottom === 22 && plain.guardInset.left === 0 && plain.guardInset.right === 0;
+        // with insets nothing reaches into the notch or the home indicator
+        const outside = notched ? Object.entries(notched.boxes).filter(([, b]) => b.left < insets.left || b.right < insets.right || b.top < insets.top || b.bottom < insets.bottom).map(([sel]) => sel) : [];
+        const clear = !emulated || (outside.length === 0 && notched.guardInset.left === insets.left && notched.guardInset.right === insets.right
+            && notchedEdges.join() === 'true,false,false,true'
+            && menuPadding.join() === [20, insets.right, insets.bottom, insets.left].join());
+        const pass = page0.viewport.includes('viewport-fit=cover') && page0.oldPrompt === 0 && page0.noRule.length === 0
+            && unchanged && edges.join() === 'true,true,false,false,false,true,true' && notTouch.join() === 'false'
+            && clear && inMenu.join() === 'false,false'
+            && !sideways.shown && upright.shown && upright.pausedOpen && upright.z > upright.settingsZ && upright.z > 9999 && upright.clicksThrough && upright.onScreen && upright.oneLine
+            && upright.text === 'Turn your phone sideways ⟲' && square.shown && !turnedBack.shown;
+        return { page0, unchanged, plain, edges, notTouch, emulated, outside, notched, notchedEdges, menuPadding, inMenu, sideways, upright, square, turnedBack, pass };
+    }, { query: '?autostart&invulnerable', context: PHONE }),
     // SIM-03: single-player Ace Hunt flies exactly as recorded in tests/fixtures/ace-trace.json (same seed, every
     // tier). Each tier is flown twice on fresh loads first: the harness must be deterministic before it is a gate.
     aceTrace: Object.assign(async page => {

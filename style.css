@@ -123,8 +123,8 @@ canvas {
 }
 
 #player-stats {
-    left: 10px;
-    top: 10px;
+    left: max(10px, env(safe-area-inset-left));
+    top: max(10px, env(safe-area-inset-top));
     display: flex;
     align-items: center;
     white-space: nowrap;
@@ -229,8 +229,8 @@ canvas {
 
 #minimap-container {
     position: absolute;
-    bottom: 10px;
-    left: 10px;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    left: max(10px, env(safe-area-inset-left));
     width: min(400px, 42vmin);
     height: min(400px, 42vmin);
     background-color: rgba(0, 20, 10, 0.75);
@@ -248,7 +248,7 @@ canvas {
 
 #conquered-panel {
     position: absolute;
-    top: 10px;
+    top: max(10px, env(safe-area-inset-top));
     left: 50%;
     transform: translateX(-50%);
     width: fit-content;
@@ -326,7 +326,7 @@ canvas {
 /* ── Ammo HUD (bottom-center) ──────────────────────────────────── */
 #ammo-hud {
     position: absolute;
-    bottom: 18px;
+    bottom: max(18px, env(safe-area-inset-bottom));
     left: 50%;
     transform: translateX(-50%);
     display: flex;
@@ -428,7 +428,7 @@ canvas {
 
 .kill-notif {
     position: fixed;
-    right: 10px;
+    right: max(10px, env(safe-area-inset-right));
     background-color: var(--hud-bg);
     color: var(--hud-orange);
     padding: 10px 20px;
@@ -602,7 +602,7 @@ canvas {
     #target-info { font-size: 10px; }
     /* minimap takes the bottom-left corner; move ammo to the bottom-right */
     #minimap-container { width: min(400px, 38vmin); height: min(400px, 38vmin); }
-    #ammo-hud { left: auto; right: 10px; transform: scale(0.72); transform-origin: bottom right; }
+    #ammo-hud { left: auto; right: max(10px, env(safe-area-inset-right)); transform: scale(0.72); transform-origin: bottom right; }
 }
 
 /* ── Menus: start, pause, game over, settings ─────────────────── */
@@ -618,7 +618,8 @@ body.menu-open button, body.menu-open summary, body.menu-open input { cursor: po
     align-items: center;
     justify-content: center;
     gap: 14px;
-    padding: 20px;
+    /* clear of the notch and the home indicator (index.html: viewport-fit=cover); 20px where there is none */
+    padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
     background: rgba(0, 8, 4, 0.8);
     color: var(--hud-primary);
     font-family: 'Share Tech Mono', 'Courier New', monospace;
@@ -828,7 +829,7 @@ body.menu-open #flight-warning, body.menu-open #objective, body.menu-open #hit-i
 
 /* ── Ace rival (entities/rival.js, ui/rivalHud.js) ─────────────── */
 :root { --ace: #ff33cc; }
-#rival-panel { right: 10px; top: 124px; min-width: 210px; border-color: rgba(255, 51, 204, 0.35); border-top-color: rgba(255, 51, 204, 0.85); }
+#rival-panel { right: max(10px, env(safe-area-inset-right)); top: 124px; min-width: 210px; border-color: rgba(255, 51, 204, 0.35); border-top-color: rgba(255, 51, 204, 0.85); }
 #rival-panel.engaged { box-shadow: 0 0 14px rgba(255, 51, 204, 0.45); }
 .rival-head { color: var(--ace); text-shadow: 0 0 6px rgba(255, 51, 204, 0.7); white-space: nowrap; }
 .rival-tier { margin-left: 6px; padding: 0 5px; font-size: 10px; border: 1px solid currentColor; opacity: 0.85; }
@@ -904,7 +905,7 @@ body.touch #paused { padding: 14px 30px; font-size: 28px; box-sizing: border-box
 }
 #touch-controls button.held, #touch-controls button:active { background: rgba(0, 255, 136, 0.35); color: #000; }
 .tc-wheel {
-    position: absolute; bottom: 20px; width: calc(150px * var(--tc-scale, 1)); height: calc(150px * var(--tc-scale, 1)); border-radius: 50%;
+    position: absolute; bottom: max(20px, env(safe-area-inset-bottom)); width: calc(150px * var(--tc-scale, 1)); height: calc(150px * var(--tc-scale, 1)); border-radius: 50%;
     background: rgba(0, 20, 10, 0.35); border: 1.5px solid var(--hud-border);
 }
 .tc-left { left: max(20px, env(safe-area-inset-left)); }
@@ -920,25 +921,25 @@ body.touch #paused { padding: 14px 30px; font-size: 28px; box-sizing: border-box
 .tc-down { bottom: 6px; left: 50%; transform: translateX(-50%); }
 .tc-left-hint { left: 8px; top: 50%; transform: translateY(-50%); }
 /* Weapons sit above and beside the right wheel, where the right thumb can slide to them. At a large button size on a
-   short screen the row stops 60px from the top, so it never covers the pause and system buttons */
-.tc-weapons { position: absolute; right: max(20px, env(safe-area-inset-right)); bottom: min(20px + 164px * var(--tc-scale, 1), 100% - 60px - 50px * var(--tc-scale, 1)); display: flex; gap: 8px; }
+   short screen the row stops under the pause and system buttons (60px from the top), so it never covers them. Every
+   control keeps clear of the home indicator: the wheels' 20px from the bottom grows to the safe-area inset */
+.tc-weapons { position: absolute; right: max(20px, env(safe-area-inset-right)); bottom: min(max(20px, env(safe-area-inset-bottom)) + 164px * var(--tc-scale, 1), 100% - max(8px, env(safe-area-inset-top)) - 52px - 50px * var(--tc-scale, 1)); display: flex; gap: 8px; }
 .tc-weapons button { width: calc(50px * var(--tc-scale, 1)); height: calc(50px * var(--tc-scale, 1)); }
 .tc-weapons .tc-gun {
-    position: fixed; right: calc(max(20px, env(safe-area-inset-right)) + 150px * var(--tc-scale, 1) + 12px); bottom: 26px;
+    position: fixed; right: calc(max(20px, env(safe-area-inset-right)) + 150px * var(--tc-scale, 1) + 12px); bottom: calc(max(20px, env(safe-area-inset-bottom)) + 6px);
     width: calc(88px * var(--tc-scale, 1)); height: calc(88px * var(--tc-scale, 1)); font-size: 15px !important; border-width: 2px !important;
 }
 .tc-weapons [data-tap="laser"] { border-radius: 10px; width: calc(58px * var(--tc-scale, 1)); }
 #touch-controls .tc-weapons [aria-pressed="true"] { color: #000; background: rgba(0, 255, 136, 0.75); }
-.tc-system { position: absolute; top: 8px; right: max(10px, env(safe-area-inset-right)); display: flex; gap: 8px; }
+.tc-system { position: absolute; top: max(8px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); display: flex; gap: 8px; }
 .tc-system button { width: 44px; height: 44px; border-radius: 8px !important; font-size: 15px !important; }
 .tc-system [data-tap="tilt"] { width: 58px; font-size: 12px !important; }
 .tc-system [aria-pressed="true"] { background: var(--hud-primary) !important; color: #000 !important; }
-.tc-rotate { display: none; }
 /* Presets (ui/touch.js applyPreset). Arcade stick: the left wheel is the stick, and BOOST (hold) sits where the
    right wheel would be. Tilt: the phone steers, so no wheels — BOOST stays. The TILT toggle belongs to the Pro wheels */
 .tc-boost { display: none; }
 #touch-controls[data-preset="arcade"] .tc-boost, #touch-controls[data-preset="tilt"] .tc-boost {
-    display: block; position: absolute; right: calc(max(20px, env(safe-area-inset-right)) + 10px * var(--tc-scale, 1)); bottom: 30px;
+    display: block; position: absolute; right: calc(max(20px, env(safe-area-inset-right)) + 10px * var(--tc-scale, 1)); bottom: calc(max(20px, env(safe-area-inset-bottom)) + 10px);
     width: calc(130px * var(--tc-scale, 1)); height: calc(130px * var(--tc-scale, 1)); font-size: 17px; border-width: 2px; color: var(--hud-amber); border-color: var(--hud-amber);
 }
 #touch-controls .tc-boost.held { background: rgba(255, 204, 0, 0.45); color: #000; }
@@ -947,7 +948,7 @@ body.touch #paused { padding: 14px 30px; font-size: 28px; box-sizing: border-box
 #touch-controls[data-preset="hybrid"] .tc-left { display: none; }
 .tc-wheel.tc-small { width: calc(110px * var(--tc-scale, 1)); height: calc(110px * var(--tc-scale, 1)); }
 .tc-small .tc-knob { width: calc(46px * var(--tc-scale, 1)); height: calc(46px * var(--tc-scale, 1)); margin: calc(-23px * var(--tc-scale, 1)) 0 0 calc(-23px * var(--tc-scale, 1)); }
-#touch-controls[data-preset="hybrid"] .tc-weapons { bottom: min(20px + 124px * var(--tc-scale, 1), 100% - 60px - 50px * var(--tc-scale, 1)); }
+#touch-controls[data-preset="hybrid"] .tc-weapons { bottom: min(max(20px, env(safe-area-inset-bottom)) + 124px * var(--tc-scale, 1), 100% - max(8px, env(safe-area-inset-top)) - 52px - 50px * var(--tc-scale, 1)); }
 #touch-controls[data-preset="hybrid"] .tc-gun { right: calc(max(20px, env(safe-area-inset-right)) + 110px * var(--tc-scale, 1) + 12px); }
 #touch-controls:not([data-preset="pro"]) [data-activate="tilt"] { display: none; }
 /* Menus own the screen; the overlay only shows while flying */
@@ -965,7 +966,7 @@ body.tilt-on .tc-system .tc-level { display: block; }
 /* A saved tilt preset that still waits for motion access: LEVEL stays on screen, and its tap asks (ui/touch.js level) */
 #touch-controls[data-tilt-wanted] .tc-system .tc-level { display: block; }
 /* Motion indicator (ui/motionIndicator.js): ball = pitch/roll rate, bar = yaw rate, gauge = airspeed */
-#motion-indicator { position: absolute; left: calc(50% - 250px); bottom: 26px; z-index: 12; display: flex; align-items: flex-end; gap: 8px; pointer-events: none; opacity: 0.9; }
+#motion-indicator { position: absolute; left: calc(50% - 250px); bottom: max(26px, env(safe-area-inset-bottom)); z-index: 12; display: flex; align-items: flex-end; gap: 8px; pointer-events: none; opacity: 0.9; }
 .mi-ring { position: relative; width: 60px; height: 60px; border-radius: 50%; border: 1.5px solid var(--hud-border-bright); background: var(--hud-bg); }
 .mi-cross { position: absolute; inset: 29px 6px; border-top: 1px solid var(--hud-border); }
 .mi-cross::after { content: ''; position: absolute; left: 23px; top: -24px; height: 46px; border-left: 1px solid var(--hud-border); }
@@ -975,25 +976,29 @@ body.tilt-on .tc-system .tc-level { display: block; }
 .mi-thr { width: 8px; height: 60px; border: 1px solid var(--hud-amber); background: var(--hud-bg); display: flex; align-items: flex-end; }
 .mi-thr div { width: 100%; background: var(--hud-amber); }
 body.menu-open #motion-indicator { display: none; }
-body.touch #motion-indicator { left: 50%; bottom: 22px; transform: translateX(-50%); }
+body.touch #motion-indicator { left: 50%; bottom: max(22px, env(safe-area-inset-bottom)); transform: translateX(-50%); }
 @media (max-width: 900px) { body:not(.touch) #motion-indicator { left: 10px; bottom: auto; top: 50%; } }
 /* Declutter the HUD around the thumbs: stats + minimap top-left, ammo top-centre, no reference panels */
 body.touch { touch-action: none; overscroll-behavior: none; }
 body.touch #instructions, body.touch #debug-info, body.touch #map-constraints, body.touch #target-info { display: none; }
 body.touch #player-stats { font-size: 10px; padding: 4px 8px; max-width: 45vw; }
 body.touch #hp-display { margin-right: 12px; }
-body.touch #minimap-container { top: 44px; bottom: auto; left: 8px; width: 30vmin; height: 30vmin; }
-body.touch #ammo-hud { top: 4px; bottom: auto; left: 50%; right: auto; transform: translateX(-50%) scale(0.55); transform-origin: top center; }
-body.touch #objective { bottom: auto; top: 64px; font-size: 10px; pointer-events: auto; cursor: pointer; }
+body.touch #minimap-container { top: calc(max(10px, env(safe-area-inset-top)) + 34px); bottom: auto; left: max(8px, env(safe-area-inset-left)); width: 30vmin; height: 30vmin; }
+body.touch #ammo-hud { top: max(4px, env(safe-area-inset-top)); bottom: auto; left: 50%; right: auto; transform: translateX(-50%) scale(0.55); transform-origin: top center; }
+body.touch #objective { bottom: auto; top: calc(max(4px, env(safe-area-inset-top)) + 60px); font-size: 10px; pointer-events: auto; cursor: pointer; }
 /* Compact objective (phones): arrow, name, distance; tap to expand */
 body.touch #objective.compact { padding: 3px 10px; font-size: 9px; }
 body.touch #objective.compact .objective-label, body.touch #objective.compact #objective-units, body.touch #objective.compact .obj-sep, body.touch #objective.compact .objective-progress { display: none; }
 body.touch #objective.compact #objective-name { max-width: 30vw; overflow: hidden; text-overflow: ellipsis; display: inline-block; vertical-align: bottom; }
-body.touch #rival-panel { top: 60px; font-size: 10px; min-width: 0; }
+body.touch #rival-panel { top: calc(max(8px, env(safe-area-inset-top)) + 52px); font-size: 10px; min-width: 0; }
+/* Rotate prompt (ui/phoneGuard.js): a layer of its own above every menu, the chooser and the splash, so a phone held
+   upright is told to turn at the start menu too. A square screen counts as upright */
+#rotate-prompt { display: none; }
 @media (orientation: portrait) {
-    body.touch .tc-rotate {
-        display: block; position: fixed; left: 50%; top: 40%; transform: translateX(-50%); padding: 10px 18px;
-        font: 16px 'Share Tech Mono', 'Courier New', monospace; color: var(--hud-amber); background: var(--hud-bg); border: 1px solid currentColor;
+    body.touch #rotate-prompt {
+        display: block; position: fixed; left: 50%; top: 40%; transform: translateX(-50%); z-index: 10000; pointer-events: none;
+        width: max-content; max-width: 90vw; box-sizing: border-box; padding: 10px 18px; text-align: center;
+        font: 16px 'Share Tech Mono', 'Courier New', monospace; color: var(--hud-amber); background: rgba(0, 8, 4, 0.94); border: 1px solid currentColor;
     }
 }
 
@@ -1055,8 +1060,8 @@ body.menu-open #combo-meter, body.menu-open #lead-marker { display: none; }
 #boss-vignette.on { animation: boss-vignette 1.2s ease-in-out infinite; }
 @keyframes boss-vignette { 0%, 100% { opacity: 0; } 50% { opacity: 0.75; } }
 body.menu-open #boss-frame, body.menu-open #boss-alert, body.menu-open #boss-vignette { display: none; }
-body.touch #boss-frame { top: 66px; width: min(420px, 56vw); padding: 4px 8px; } /* below the ammo panel */
-body.touch.boss-up #objective { top: 142px; } /* and the objective below the boss frame */
+body.touch #boss-frame { top: calc(max(4px, env(safe-area-inset-top)) + 62px); width: min(420px, 56vw); padding: 4px 8px; } /* below the ammo panel */
+body.touch.boss-up #objective { top: calc(max(4px, env(safe-area-inset-top)) + 138px); } /* and the objective below the boss frame */
 body.touch #boss-frame .bf-title { display: none; }
 @media (prefers-reduced-motion: reduce) { #boss-vignette.on, #boss-frame.enraged, #boss-alert { animation: none; } #boss-vignette.on { opacity: 0.4; } }
 

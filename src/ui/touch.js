@@ -147,8 +147,7 @@ function enable() {
             <button type="button" data-activate="level" class="tc-level" aria-label="Recentre tilt">LEVEL</button>
             <button type="button" data-tap="daynight" aria-label="Day or night">☾</button>
             <button type="button" data-activate="fullscreen" aria-label="Fullscreen">⛶</button>
-        </div>
-        <div class="tc-rotate">Turn your phone sideways ⟲</div>`;
+        </div>`;
     document.body.appendChild(root);
     makeWheel('left', root.querySelector('.tc-left'));
     makeWheel('right', root.querySelector('.tc-right'));
