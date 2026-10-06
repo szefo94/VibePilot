@@ -5,6 +5,7 @@
  * reloads the page onto it and comes back to this menu. "Main menu" (pause, game over, debrief) returns here.
  */
 import { onHook } from '../game/hooks.js';
+import { offBackGuard } from '../game/session.js';
 import { islets } from '../world/world.js';
 import { baseMarkers } from '../entities/registry.js';
 import { drawMapPreview, highestSummit } from './terrainMap.js';
@@ -18,12 +19,12 @@ export function mapName(seed) {
 }
 
 const seed = () => window.__vpSeed >>> 0;
-/** Reload onto map `s` at the start menu. */
+/** Reload onto map `s` at the start menu, in place of this page (browsing maps leaves no trail to go back through). */
 export function goToMap(s) {
     const url = new URL(location.href);
     url.searchParams.set('seed', String((s >>> 0) || 1));
     url.searchParams.delete('autostart');
-    location.assign(url.href);
+    offBackGuard(() => location.replace(url.href));
 }
 
 const box = document.createElement('div');

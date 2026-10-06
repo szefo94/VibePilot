@@ -5,7 +5,8 @@
  * gamepad (D-pad to move, A to select, B to close settings, Start) all work. Restart reloads the page with
  * ?autostart (world init takes ~30 ms); "Replay this map" also keeps the current ?seed. "Main menu" goes back to the
  * start menu on the current map, where another can be chosen (ui/mapPicker.js); multiplayer replaces it with its
- * room picker (setMainMenuAction).
+ * room picker (setMainMenuAction). Each of these replaces the page's history entry (offBackGuard), so going back
+ * never lands on an earlier sortie.
  */
 import { respawnHere } from './gameOver.js';
 import { state } from '../state.js';
@@ -107,11 +108,36 @@ export function onRespawnHere() {
     refresh();
 }
 
+/**
+ * Run `go` — a location.replace — on the page's own history entry, so leaving for the next sortie, the menu or
+ * another map never adds a page to go back to. While flying, ui/phoneGuard.js keeps one extra entry on top of the
+ * page's own (history.state.vpFlight). Replacing that one would leave the page's own entry underneath, and every
+ * sortie would add another old game page to swipe back into; so step back off it first, then replace.
+ */
+let steppingOff = false;
+export function offBackGuard(go) {
+    if (steppingOff) return; // already on the way out
+    let onGuard = false;
+    try { onGuard = !!history.state?.vpFlight; } catch { /* no history access: just go */ }
+    if (!onGuard) { go(); return; }
+    steppingOff = true;
+    let gone = false;
+    const once = () => { if (!gone) { gone = true; go(); } };
+    window.addEventListener('popstate', once, { once: true });
+    setTimeout(once, 500); // the step back takes a few ms; if it never arrives, go anyway
+    try {
+        history.replaceState(null, ''); // the entry left ahead is no guard any more
+        history.back();
+    } catch {
+        once();
+    }
+}
+
 let mainMenuAction = () => { // back to the start menu, on this map
     const url = new URL(location.href);
     if (window.__vpSeed != null) url.searchParams.set('seed', window.__vpSeed);
     url.searchParams.delete('autostart');
-    location.assign(url.href);
+    offBackGuard(() => location.replace(url.href));
 };
 /** Multiplayer: what "Main menu" does instead (its room picker), and what the button says. */
 export function setMainMenuAction(fn, label) {
@@ -127,7 +153,7 @@ export function restart({ sameMap = false } = {}) {
     if (sameMap && window.__vpSeed != null) url.searchParams.set('seed', window.__vpSeed);
     else url.searchParams.delete('seed');
     url.searchParams.set('autostart', '');
-    location.assign(url.href);
+    offBackGuard(() => location.replace(url.href));
 }
 
 // --- Settings dialog ---

@@ -40,6 +40,7 @@ import { updateMotionIndicator } from './ui/motionIndicator.js';
 import { updateCivilianCollisions } from './entities/civilians.js';
 import { runHooks } from './game/hooks.js';
 import './career/career.js'; // the pilot career (src/career): hooks only, no three.js at load
+import './ui/phoneGuard.js'; // phone hardening: back guard, edge guard, low-power notice (no three.js at load)
 // Multiplayer: the only core edit; everything else registers via game/hooks.js. Imported only with ?mp, so
 // single-player never fetches or evaluates src/mp/ or src/net/. With ?mp it runs here, before this module's body,
 // exactly as a static import would (its hooks register first).

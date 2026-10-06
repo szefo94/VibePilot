@@ -199,6 +199,76 @@ const probes = {
         const sameMap = (await islets()) === before;
         return { seed, focused, after, sameMap, pass: after.seed === seed && sameMap && after.search.includes('autostart') && !after.awaiting && focused === 'respawn' }; // game over focuses Respawn (carry on), then Restart and Replay
     },
+    // MOB-03: going back while flying pauses on the same page (one guard history entry, added at a real input), and
+    // the next back leaves the game. Restart, a further sortie, a map change and Main menu replace the page, so
+    // history never grows past that one entry — there is no trail of old game pages to go back through.
+    backGuard: Object.assign(async page => {
+        const gameUrl = page.url();
+        // something to go back to, so that leaving can be seen (the runner's load may be the tab's only entry)
+        await page.goto(new URL('/style.css', gameUrl).href);
+        await page.goto(gameUrl, { waitUntil: 'load' });
+        await worldReady(page);
+        const read = () => page.evaluate(async () => {
+            const { state } = await import('./src/state.js');
+            const { _phoneGuardState } = await import('./src/ui/phoneGuard.js');
+            return {
+                length: history.length, guard: history.state?.vpFlight ?? null, armed: _phoneGuardState().armed, same: window.__same ?? null,
+                paused: state.isPaused, awaiting: state.awaitingStart, search: location.search,
+            };
+        });
+        const mark = () => page.evaluate(() => { window.__same = 1; }); // gone when the page is another document
+        const back = async () => { await page.evaluate(() => history.back()).catch(() => {}); await wait(300); };
+        /** Do something that loads a new document, and wait for its world. */
+        const reload = async action => { await Promise.all([page.waitForEvent('load'), action()]); await worldReady(page); };
+        const gameOver = () => page.evaluate(async () => { (await import('./src/game/gameOver.js')).triggerGameOver(); });
+
+        const menu = await read();
+        await mark();
+        await page.click('#start-menu [data-action="start"]');
+        const started = await read();
+        await back();
+        const paused = await read();     // the first back: paused, on the same page
+        await page.click('#paused [data-action="resume"]');
+        const resumed = await read();    // Resume is a real input: guarded again
+
+        await gameOver();
+        await reload(() => page.click('#game-over [data-action="restart"]'));
+        const sortie2 = await read();    // replaced, not added
+        await page.keyboard.press('ArrowUp'); // the first input of an ?autostart flight
+        const guarded2 = await read();
+        await gameOver();
+        await reload(() => page.click('#game-over [data-action="restart"]'));
+        const sortie3 = await read();    // a further sortie: still no growth
+        await reload(() => page.evaluate(async () => { (await import('./src/ui/mapPicker.js')).goToMap(7); }));
+        const map = await read();        // another map, at the start menu
+        await page.click('#start-menu [data-action="start"]');
+        await gameOver();
+        await reload(() => page.click('#game-over [data-action="menu"]'));
+        const mainMenu = await read();   // Main menu from a guarded flight
+
+        await mark();
+        await page.click('#start-menu [data-action="start"]');
+        const flying = await read();
+        await back();
+        const pausedAgain = await read();
+        await back();                    // the second back, from the pause menu: out of the game
+        const left = await page.waitForURL(/style\.css/, { timeout: 10000 }).then(() => true, () => false);
+
+        const L = menu.length + 1;       // the page's entries plus the one guard entry
+        const pass = menu.guard === null && !menu.armed && menu.awaiting
+            && started.guard === 1 && started.length === L && started.armed && !started.awaiting
+            && paused.paused && paused.same === 1 && !paused.armed && paused.guard === null && paused.length === L
+            && !resumed.paused && resumed.guard === 1 && resumed.length === L && resumed.armed
+            && sortie2.length === L && sortie2.same === null && sortie2.guard === null && !sortie2.armed && sortie2.search.includes('autostart') && !sortie2.awaiting
+            && guarded2.guard === 1 && guarded2.length === L
+            && sortie3.length === L && sortie3.guard === null
+            && map.length === L && map.guard === null && map.awaiting && map.search.includes('seed=7') && !map.search.includes('autostart')
+            && mainMenu.length === L && mainMenu.guard === null && mainMenu.awaiting && mainMenu.search.includes('seed=7')
+            && flying.guard === 1 && flying.length === L
+            && pausedAgain.paused && pausedAgain.same === 1 && pausedAgain.guard === null && pausedAgain.length === L
+            && left;
+        return { menu, started, paused, resumed, sortie2, guarded2, sortie3, map, mainMenu, flying, pausedAgain, left, pass };
+    }, { query: '' }),
     // #1 spawn protection counts down in simulated seconds (independent of how slow the headless frames are)
     async grace(page) {
         await worldReady(page);
