@@ -147,7 +147,7 @@ try {
     // the countdown; a live match puts the phase banner back
     const matchUi = await A.evaluate(async () => {
         const { net } = await import('./src/net/net.js'), M = await import('./src/mp/match.js');
-        const end = document.getElementById('match-end'), hud = document.getElementById('match-hud'), text = e => e.innerText.replace(/\s+/g, ' ').slice(0, 160);
+        const end = document.getElementById('match-end'), hud = document.getElementById('match-hud'), text = e => e.innerText.replace(/\s+/g, ' ').slice(0, 600);
         const chip = document.getElementById('net-status').innerText.toLowerCase(); // the roster is upper-cased by CSS
         M.handleMatch({ phase: 'end', winner: 1, reason: 'score', score: [18, 30], stats: net.stats, left: 3000, scoreLimit: 30 });
         const win = { shown: !end.hidden, text: text(end), hud: hud.hidden };
@@ -286,6 +286,32 @@ try {
         check('peerInsigniaEverywhere', trailed && ui.peerRank === 20 && ui.youRank === 1 && ui.botRanks.join() === '0'
             && ui.chip.some(c => c.text.startsWith('Alpha') && c.alt === 'Rank 20') && ui.chip.some(c => c.text.startsWith('Bravo') && c.alt === 'Rank 1') && ui.chip.length === 2
             && resRow('Alpha')?.alt === 'Rank 20' && resRow('Bravo')?.alt === 'Rank 1' && resRow('Botty')?.alt === null, { trailed, ...ui });
+        // The results list every human pilot present (MATCH-03, MATCH-04, D-12): Alpha is 7th by kills behind six bots and
+        // Bravo has only objective XP and no stats row; both get a row with the XP total and medal chips. Bots stay in the
+        // best-by-kills top 5, and a hostile key draws nothing (names and keys never go through HTML)
+        const every = await B.evaluate(async id => {
+            const M = await import('./src/mp/match.js'), { net } = await import('./src/net/net.js');
+            const own = `p${net.id}`, hostile = 'p1<img src=x onerror="window.__resultsXss=1">';
+            const stats = { [`p${id}`]: { k: 1, d: 3, team: 0 } };
+            for (let i = 1; i <= 6; i++) stats[`b:Gunner${i}`] = { k: 10 - i, d: 0, team: i % 2 };
+            M.showMatchEnd({ winner: 1, reason: 'score', score: [3, 30], left: 3000, stats,
+                xp: { [`p${id}`]: { kills: 100, objectives: 0, medals: 100, win: 0, total: 200 }, [own]: { kills: 0, objectives: 120, medals: 0, win: 120, total: 240 },
+                    [hostile]: { kills: 999, objectives: 0, medals: 0, win: 0, total: 999 } },
+                medals: { [`p${id}`]: [['first_blood', 1], ['double_kill', 2]] } });
+            await new Promise(r => setTimeout(r, 300)); // a hostile img would have fired its onerror by now
+            const end = document.getElementById('match-end');
+            const pilots = [...end.querySelectorAll('.me-pilots li')].map(li => ({ key: li.dataset.key, text: li.textContent, alt: li.querySelector('img.mp-ins')?.alt ?? null,
+                chips: [...li.querySelectorAll('.me-medal')].map(c => c.textContent) }));
+            const best = [...end.querySelectorAll('.me-best li')].map(li => li.textContent);
+            const out = { own, pilots, best, stray: end.querySelectorAll('img:not(.mp-ins)').length, has999: end.textContent.includes('999'), xss: window.__resultsXss ?? null };
+            M.hideMatchEnd();
+            return out;
+        }, a.id);
+        { const [p0, p1] = every.pilots;
+            check('resultsListEveryPilot', every.pilots.length === 2 && p0?.key === every.own && p1?.key === `p${a.id}`
+                && p0.text.includes('Bravo (you)') && p0.text.includes('0K / 0D') && p0.text.includes('240 XP') && p0.alt === 'Rank 1' && p0.chips.length === 0
+                && p1.text.includes('Alpha') && p1.text.includes('1K / 3D') && p1.text.includes('200 XP') && p1.alt === 'Rank 20' && p1.chips.join('|') === 'First Blood|Double Kill ×2'
+                && every.best.length === 5 && !every.best.some(t => t.includes('Alpha')) && every.stray === 0 && !every.has999 && every.xss === null, every); }
         // A look saved in the Hangar while online reaches the room by rejoining it (a reload with autostart under the same name)
         const rejoined = A.waitForNavigation({ waitUntil: 'load', timeout: 120000 }); // poll only the loaded page (its modules need three.js first)
         await A.evaluate(async () => {

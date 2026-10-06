@@ -95,8 +95,11 @@ body.touch #match-hud { top: 6px; font-size: 10px; padding: 3px 8px; max-width: 
 #match-end .me-winner { font: 900 clamp(24px, 5vw, 40px) 'Orbitron', 'Share Tech Mono', sans-serif; color: var(--team); text-shadow: 0 0 14px var(--team); margin: 4px 0; }
 #match-end .me-reason { font-size: 12px; letter-spacing: 0.2em; text-transform: uppercase; opacity: 0.75; margin-bottom: 4px; }
 #match-end .me-score { font-size: 26px; font-weight: bold; letter-spacing: 0.1em; }
-#match-end .me-best { list-style: none; margin: 10px 0 6px; padding: 0; text-align: left; font-size: 14px; }
-#match-end .me-best li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 18px; padding: 2px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+/* every human pilot present (.me-pilots: K/D, XP, medals) and the best by kills (.me-best: bots too) */
+#match-end .me-cap { margin: 8px 0 1px; font-size: 10px; letter-spacing: 0.25em; text-transform: uppercase; opacity: 0.6; text-align: left; }
+#match-end .me-pilots, #match-end .me-best { list-style: none; margin: 0 0 6px; padding: 0; text-align: left; font-size: 14px; }
+#match-end .me-pilots li, #match-end .me-best li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 18px; padding: 2px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+#match-end .me-you { background: rgba(255, 210, 77, 0.1); box-shadow: inset 2px 0 0 #ffd24d; padding-left: 4px !important; }
 #match-end .me-next { font-size: 13px; opacity: 0.85; }
 #match-end .me-xp { margin: 8px 0 2px; font-size: 13px; line-height: 1.5; color: #ffe08a; }
 #match-end .me-xp b { color: #fff; }

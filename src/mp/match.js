@@ -2,15 +2,18 @@
  * Matches (MODES[mode].match; the server owns the clock and sends MSG.MATCH at every phase change, WELCOME.match on join):
  * a small banner at the top (#match-hud) with the phase and its countdown — WARMUP (nothing scores), the live match
  * (first to N / time left, or most kills in PvP), SUDDEN DEATH — and the results screen (#match-end) when a match ends:
- * the winner or DRAW, why it ended, the score, the best pilots (kills, then fewer deaths, then the name) and a countdown
+ * the winner or DRAW, why it ended, the score, every human pilot present and the best pilots by kills, then a countdown
  * to the next match, which starts by itself. Flying goes on underneath. Every phase change runs the matchPhase hook
  * (phase, message). At a live match end (MSG.MATCH, never the WELCOME copy) the pilot's win / draw bonus goes into the
  * career once per match (careerLink.js commitMatchEnd) and the results itemise the pilot's XP — kills, objectives, medals,
- * the bonus, the total and what it made in the career — list every pilot's total and show the rank after the commit.
- * The combat medals (MATCH-04) each pilot earned (MATCH end medals) show as chips under its row, the pilot's own in the itemised block.
+ * the bonus, the total and what it made in the career — and show the rank after the commit.
+ * The pilots list (D-03, D-12) has a row for every human still in the room at the end (every 'p<id>' key of the end's xp
+ * and medals, also one with only objective XP and no stats row): K/D, XP total and the combat medals (MATCH-04) as chips.
+ * Bots appear only in the compact best-by-kills list (top 5: kills, then fewer deaths, then the name; humans too, K/D only).
  * A player's row and the rank line carry the rank insignia (D-04): yours from the career, others' from their relayed pilot (no bot has one).
+ * Player text (names, the PvP winner) reaches the DOM only through textContent; medal names come only from the catalog.
  */
-import { MODES, MSG, TEAMS } from '../net/protocol.js';
+import { LIMITS, MODES, MSG, TEAMS } from '../net/protocol.js';
 import { net, onNet } from '../net/net.js';
 import { runHooks } from '../game/hooks.js';
 import { resetProgression } from '../game/progression.js';
@@ -34,12 +37,24 @@ const pilotName = key => {
     return id === net.id ? net.name : net.peers.get(id)?.name ?? 'pilot';
 };
 const nameOf = key => (typeof key === 'string' && key.startsWith('b:') ? `${pilotName(key)} · bot` : key === `p${net.id}` ? `${net.name} (you)` : pilotName(key));
+/** A human pilot's key in a match end: 'p' and the id (anything else — a bot, a hostile key — is not a pilot row). */
+const HUMAN_KEY = /^p\d{1,9}$/;
 const insignias = new Map(); // rank → data URL
-/** An insignia <img> for a rank 1..20 (drawn once per rank), or '' (a bot, a pilot who left). */
-const insignia = rank => {
-    if (!(Number.isInteger(rank) && rank >= 1 && rank <= 20)) return '';
+/** The insignia's data URL for a rank 1..20 (drawn once per rank), or null (a bot, a pilot who left). */
+const insigniaSrc = rank => {
+    if (!(Number.isInteger(rank) && rank >= 1 && rank <= 20)) return null;
     if (!insignias.has(rank)) insignias.set(rank, insigniaCanvas(rank, 36).toDataURL());
-    return `<img class="mp-ins" src="${insignias.get(rank)}" alt="Rank ${rank}">`;
+    return insignias.get(rank);
+};
+/** An insignia <img> as HTML (the rank line), or ''. */
+const insignia = rank => { const src = insigniaSrc(rank); return src ? `<img class="mp-ins" src="${src}" alt="Rank ${rank}">` : ''; };
+/** The same insignia as an element (the pilot rows), or null. */
+const insigniaImg = rank => {
+    const src = insigniaSrc(rank);
+    if (!src) return null;
+    const img = document.createElement('img');
+    img.className = 'mp-ins'; img.src = src; img.alt = `Rank ${rank}`;
+    return img;
 };
 /** A player key's rank: yours from the career, a peer's from its pilot; null for a bot or someone no longer here. */
 const rankOf = key => {
@@ -61,8 +76,58 @@ function medalsOf(m, key) {
     const n = new Map(raw.filter(e => Array.isArray(e) && Number.isInteger(e[1]) && e[1] > 0).map(e => [e[0], e[1]]));
     return MEDALS.filter(md => n.has(md.id)).map(md => ({ name: md.name, n: n.get(md.id) }));
 }
-/** Medal chips ("Double Kill ×2"), or '' for none. */
+/** Medal chips ("Double Kill ×2"), or '' for none (HTML: the pilot's own itemised block). */
 const medalChips = list => (list.length ? `<span class="me-medals">${list.map(md => `<i class="me-medal">${esc(md.name)}${md.n > 1 ? ` ×${md.n}` : ''}</i>`).join('')}</span>` : '');
+/** One results row, built from DOM nodes: insignia + name (team colour), K/D (and the XP total with `xp`), then the medal chips with `xp`. */
+function pilotRow(r, { xp = false } = {}) {
+    const li = document.createElement('li');
+    li.dataset.key = r.key;
+    if (r.key === `p${net.id}`) li.className = 'me-you';
+    const name = document.createElement('span');
+    name.className = 'me-name';
+    name.style.color = TEAMS[r.team]?.css ?? '#fff';
+    const ins = insigniaImg(r.rank);
+    if (ins) name.append(ins);
+    name.append(document.createTextNode(r.name));
+    const line = document.createElement('span');
+    line.className = 'me-line';
+    line.textContent = `${r.k}K / ${r.d}D${xp ? ` · ${r.total} XP` : ''}`;
+    li.append(name, line);
+    if (xp && r.medals.length) {
+        const chips = document.createElement('span');
+        chips.className = 'me-medals';
+        for (const md of r.medals) {
+            const chip = document.createElement('i');
+            chip.className = 'me-medal';
+            chip.textContent = `${md.name}${md.n > 1 ? ` ×${md.n}` : ''}`;
+            chips.append(chip);
+        }
+        li.append(chips);
+    }
+    return li;
+}
+/** A captioned results list (`cls`) of rows, or null with none. */
+function rowList(cls, caption, rows, xp) {
+    if (!rows.length) return null;
+    const box = document.createElement('div'), cap = document.createElement('div'), ol = document.createElement('ol');
+    box.className = `me-list ${cls}-box`; cap.className = 'me-cap'; cap.textContent = caption; ol.className = cls;
+    for (const r of rows) ol.append(pilotRow(r, { xp }));
+    box.append(cap, ol);
+    return { box, ol };
+}
+/**
+ * Every human pilot in a match end: the 'p<id>' keys of its xp and medals (the server sends a line for each human still
+ * in the room, zeros included), at most LIMITS.maxPlayers, by XP total (then kills, then the name).
+ */
+function humanRows(m, stats, xp) {
+    const medals = m.medals && typeof m.medals === 'object' && !Array.isArray(m.medals) ? m.medals : {};
+    const keys = [...new Set([...Object.keys(xp), ...Object.keys(medals)])].filter(k => HUMAN_KEY.test(k)).slice(0, LIMITS.maxPlayers);
+    return keys.map(key => {
+        const id = Number(key.slice(1)), s = stats[key];
+        const team = s?.team ?? (id === net.id ? net.team : net.peers.get(id)?.team);
+        return { key, name: nameOf(key), team, k: num(s?.k), d: num(s?.d), total: num(xp[key]?.total), medals: medalsOf(m, key), rank: rankOf(key) };
+    }).sort((a, b) => b.total - a.total || b.k - a.k || a.name.localeCompare(b.name));
+}
 
 /**
  * The match's state in words, for the HUD banner (full) or the roster chip and the scoreboard (brief: tdm keeps
@@ -106,7 +171,7 @@ export function showMatchEnd(m, career = null) {
     const pilotWin = !draw && typeof m.winner === 'string';
     const team = !draw && !pilotWin ? TEAMS[m.winner === 1 ? 1 : 0] : null; // never TEAMS[null]: a draw has no team
     const stats = m.stats && typeof m.stats === 'object' ? m.stats : {}, xp = m.xp && typeof m.xp === 'object' ? m.xp : {};
-    const best = Object.entries(stats).map(([key, s]) => ({ key, name: nameOf(key), k: num(s?.k), d: num(s?.d), team: s?.team }))
+    const best = Object.entries(stats).map(([key, s]) => ({ key, name: nameOf(key), k: num(s?.k), d: num(s?.d), team: s?.team, rank: rankOf(key) }))
         .sort((a, b) => b.k - a.k || a.d - b.d || a.name.localeCompare(b.name)).slice(0, 5);
     const yours = draw ? 'DRAW' : pilotWin ? (m.winner === `p${net.id}` ? 'YOU WIN' : '')
         : net.team === 0 || net.team === 1 ? (net.team === m.winner ? 'YOUR TEAM WINS' : 'YOUR TEAM LOST') : '';
@@ -117,12 +182,17 @@ export function showMatchEnd(m, career = null) {
         : TEAMS.map((t, i) => `<span style="color:${t.css}">${num(m.score?.[i])}</span>`).join(' : ');
     el.style.setProperty('--team', team ? team.css : draw ? '#cfd8dc' : '#ffd24d');
     el.innerHTML = `<div class="me-kicker">MATCH OVER${yours ? ` · ${yours}` : ''}</div>
-        <div class="me-winner">${esc(headline)}</div>
+        <div class="me-winner"></div>
         ${reason ? `<div class="me-reason">${esc(reason)}</div>` : ''}
         <div class="me-score">${score}</div>
         ${careerLines(career, draw, medalsOf(m, `p${net.id}`))}
-        <ol class="me-best">${best.map(r => `<li><span style="color:${TEAMS[r.team]?.css ?? '#fff'}">${insignia(rankOf(r.key))}${esc(r.name)}</span><span>${r.k}K / ${r.d}D${xp[r.key] ? ` · ${num(xp[r.key].total)} XP` : ''}</span>${medalChips(medalsOf(m, r.key))}</li>`).join('')}</ol>
         <div class="me-next">Next match in <b></b> s</div>`;
+    el.querySelector('.me-winner').textContent = headline; // the PvP winner's name never goes through HTML
+    const next = el.querySelector('.me-next');
+    const pilots = rowList('me-pilots', 'Pilots', humanRows(m, stats, xp), true);
+    if (pilots) next.before(pilots.box);
+    const bestList = rowList('me-best', 'Best by kills', best, false);
+    if (bestList) next.before(bestList.box);
     el.hidden = false;
     tick();
 }
