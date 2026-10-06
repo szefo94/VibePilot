@@ -41,14 +41,15 @@ A player — alone or with others, on PC or phone — always has a full, satisfy
 - [ ] Pilot progression persists between sessions (browser storage) and carries across matches
 - [ ] Single-player campaign: ordered chapters/missions tied together by a light story, progress saved
 - [ ] Mobile controls polished: tilt and virtual pad, selectable presets, customisable, best preset as default (chosen by real-phone testing)
-- [ ] PC controls polished (keyboard, mouse, gamepad)
+- [ ] PC controls polished (keyboard, mouse, gamepad), Steam Deck built-in controls and Switch controllers
+- [ ] Standalone desktop app (Steam Deck AppImage, Windows) playing offline and online
 - [ ] Open docs/BACKLOG.md items folded in (boss tuning, reduced motion, loading/first run, sharing, settings audit, code health, docs sync, test gaps)
 
 ### Out of Scope
 
 - Accounts / server-side player profiles — browser storage is enough for now; revisit if players lose progress
 - Crafted campaign narrative — a simple placeholder story connecting the missions is enough for now
-- Native app store builds — the game stays a web app (PC and mobile browsers)
+- App-store builds and the Nintendo Switch console — the game is a web app plus a self-distributed desktop package (Steam Deck / Windows, Phase 7); no store submissions; Switch controllers are supported on other devices
 - Cloud VPS deployment — the target host is a Raspberry Pi 5 on the owner's public IP; VPS tiers are only estimated
 
 ## Context

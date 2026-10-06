@@ -17,7 +17,8 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 3: Pilot Career and Match Loop** - One versioned save with rank, cosmetics and nemesis; TDM runs warmup → live → results → next with XP and medals (completed 2026-10-06)
 - [ ] **Phase 4: Capture the Flag, Co-op Waves and Rotation** - CTF and co-op wave runs against server bots; a rotation room cycles TDM → CTF → co-op
 - [ ] **Phase 5: Single-Player Campaign** - Three chapters of scripted missions with radio-text story, stars, checkpoints and fair bosses
-- [ ] **Phase 6: Controls and First-Run Polish** - Mobile presets, PC key rebinding, reduced motion, fast first flight and a settings audit
+- [ ] **Phase 6: Controls and First-Run Polish** - Mobile presets, PC key rebinding, Steam Deck and Switch controllers, reduced motion, fast first flight and a settings audit
+- [ ] **Phase 7: Standalone App** - Installable desktop app (Steam Deck AppImage, Windows) playing offline and online, career shared via export code
 
 ## Phase Details
 
@@ -181,22 +182,40 @@ Plans:
 
 ### Phase 6: Controls and First-Run Polish
 
-**Goal**: On a phone or a PC, the game feels right from the first minute. Controls suit the device in one tap, keys can be rebound, settings just work, and the first flight starts fast.
+**Goal**: On a phone, a PC, a Steam Deck or with a Switch controller, the game feels right from the first minute. Controls suit the device in one tap, keys and pads can be tuned, settings just work, and the first flight starts fast.
 **Mode:** mvp
-**Depends on**: Phase 2 (HTTPS host for testing tilt and the iOS permission on real phones), Phase 3 (presets and key bindings are stored in the profile save). Touches only `master`, so it can run alongside Phases 4–5.
-**Requirements**: MOB-01, MOB-02, MOB-03, PC-01, POL-01, POL-02, POL-03
+**Depends on**: Phase 3 (presets and key bindings are stored in the profile save). Phase 2's public HTTPS host is not required: tilt and the iOS permission are tested over the LAN with the server's self-signed `--tls`. (Formerly listed Phase 2 as a dependency; dropped 2026-10-06.)  Touches only `master`, so it can run alongside Phases 4–5.
+**Requirements**: MOB-01, MOB-02, MOB-03, PC-01, PAD-01, PAD-02, PAD-03, PAD-04, POL-01, POL-02, POL-03
 **Success Criteria** (what must be TRUE):
   1. On a phone, the player picks Arcade stick, Tilt or Pro dual-wheel in one tap, then tunes sensitivity, dead zone, invert, and button size and opacity. The choice survives a reload, and a first-time player starts on a sensible default.
   2. On an iPhone, tapping Play asks for motion permission. On phones, the HUD stays clear of the notch and safe areas, a back-swipe doesn't drop the player out of a flight, portrait mode shows a rotate prompt, and Low Power Mode doesn't wreck the frame rate.
   3. On a PC, the player can rebind keyboard keys. Conflicts are flagged, bindings survive a reload, and a reset restores the defaults.
   4. With reduced motion on, drifting and swirling effects stop, and speed FOV, vignettes and boss alerts are checked against it. Time to first frame and to playable is measured and shorter than before. A one-time, dismissible first-flight hint shows the controls for the input in use.
   5. Every setting applies immediately, persists and has a sensible default. The settings dialog fits on a phone screen.
+  6. On a Steam Deck the built-in controls fly and navigate menus with Deck button prompts; a Switch Pro Controller or Joy-Cons work with Nintendo labels; prompts and the first-flight hint follow the controller in use; gamepad sensitivity, dead zone and invert are tunable and saved.
 
 **Plans**: TBD
 **UI hint**: yes
 **Branch**: `master` only.
 **Research flag**: iOS/Android motion APIs; preset tuning.
 **Notes**: Choosing the default preset from tests on several real phones is v2 (CTRL-01). This phase sets a sensible default.
+
+
+### Phase 7: Standalone App
+
+**Goal**: The same game installs as a standalone app on a Steam Deck (and Windows), runs full-screen from Steam's Game Mode, plays single-player offline and multiplayer online, and a career moves between the browser and the app.
+**Mode:** mvp
+**Depends on**: Phase 6 (Steam Deck / controller support). Multiplayer uses whatever server is configured (Phase 2's Pi once live).
+**Requirements**: APP-01, APP-02, APP-03, APP-04
+**Success Criteria** (what must be TRUE):
+  1. A Linux AppImage (and a Windows build) of the game starts full-screen with no browser; the web game itself still has no build step.
+  2. With no network the app plays single-player; with a network it joins multiplayer on the configured server.
+  3. On a Steam Deck the app is added as a non-Steam game and plays from Game Mode with Steam Input; install and update steps are documented.
+  4. A career exported from the browser imports into the app and back.
+
+**Plans**: TBD
+**Branch**: `master` only.
+**Research flag**: Electron (or equivalent) packaging for Linux/Steam Deck, offline asset bundling, Steam Input with non-Steam games.
 
 ## Progress
 
@@ -211,3 +230,4 @@ Phases run in numeric order: 1 → 2 → 3 → 4 → 5 → 6. Phases 5 and 6 tou
 | 4. Capture the Flag, Co-op Waves and Rotation | 0/TBD | Not started | - |
 | 5. Single-Player Campaign | 0/TBD | Not started | - |
 | 6. Controls and First-Run Polish | 0/TBD | Not started | - |
+| 7. Standalone App | 0/TBD | Not started | - |

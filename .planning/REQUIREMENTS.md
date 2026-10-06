@@ -91,6 +91,20 @@ Requirements for this milestone. Each maps to exactly one roadmap phase.
 
 - [ ] **PC-01**: The player can rebind keyboard keys; bindings are saved, conflicts are flagged, and there is a reset to defaults
 
+### Controllers
+
+- [ ] **PAD-01**: On a Steam Deck (browser or app), the built-in controls fly the plane with a sensible default mapping (sticks, triggers, bumpers, face buttons, D-pad), and on-screen prompts show Steam Deck button names
+- [ ] **PAD-02**: Nintendo Switch Pro Controller and Joy-Cons (on PC, Steam Deck or phone) are recognised, use a correct default mapping with Nintendo button labels (A/B and X/Y positions), and work in menus as well as in flight
+- [ ] **PAD-03**: Controller prompts and the first-flight hint show the glyphs of the controller in use (Xbox, PlayStation, Switch, Steam Deck)
+- [ ] **PAD-04**: Gamepad sensitivity, dead zone and invert sliders, saved per controller type (promoted from v2 CTRL-03)
+
+### Standalone App
+
+- [ ] **APP-01**: A desktop app package of the same game (Linux AppImage for Steam Deck, Windows build) starts full-screen without a browser; packaging is a separate step and the web game keeps no build step
+- [ ] **APP-02**: The app plays single-player offline and multiplayer when online, connecting to the configured server like the browser client
+- [ ] **APP-03**: On a Steam Deck the app can be added to Steam as a non-Steam game and played from Game Mode with Steam Input, with documented install and update steps
+- [ ] **APP-04**: The app keeps its own career save in the same format, and a career moves between browser and app with the export/import code
+
 ### Polish
 
 - [ ] **POL-01**: With reduced motion on, drifting and swirling effects stop (tubes, hearts), and speed FOV, vignettes and boss alerts are checked (backlog P2.4)
@@ -106,7 +120,6 @@ Deferred. Tracked but not in this roadmap.
 
 - **CTRL-01**: Default mobile preset picked from tests on several real iOS and Android phones
 - **CTRL-02**: War Thunder-style point-and-fly mouse mode
-- **CTRL-03**: Gamepad sensitivity, dead zone and invert sliders
 - **CTRL-04**: Drag-to-place touch layout editor
 
 ### Modes
@@ -129,6 +142,7 @@ Deferred. Tracked but not in this roadmap.
 
 | Feature | Reason |
 |---------|--------|
+| Running on the Nintendo Switch console | Needs Nintendo's developer programme; Switch controllers on other devices are supported instead (PAD-02) |
 | Accounts / cloud save | Browser storage plus export code is enough; revisit only if players report lost progress |
 | Persistent stat-boosting levels | Unfair in MP, breaks boss tuning, trivially cheatable via localStorage |
 | Silent rubber-banding of difficulty | Players notice and resent it; balance through bot make-up and explicit "Easy" offers instead |
@@ -194,18 +208,26 @@ Which phases cover which requirements. Updated during roadmap creation.
 | MOB-02 | Phase 6 | Pending |
 | MOB-03 | Phase 6 | Pending |
 | PC-01 | Phase 6 | Pending |
+| PAD-01 | Phase 6 | Pending |
+| PAD-02 | Phase 6 | Pending |
+| PAD-03 | Phase 6 | Pending |
+| PAD-04 | Phase 6 | Pending |
+| APP-01 | Phase 7 | Pending |
+| APP-02 | Phase 7 | Pending |
+| APP-03 | Phase 7 | Pending |
+| APP-04 | Phase 7 | Pending |
 | POL-01 | Phase 6 | Pending |
 | POL-02 | Phase 6 | Pending |
 | POL-03 | Phase 6 | Pending |
 | POL-04 | Phase 5 | Pending |
 
 **Coverage:**
-- v1 requirements: 55 total
-- Mapped to phases: 55
+- v1 requirements: 63 total
+- Mapped to phases: 63
 - Unmapped: 0 ✓
 
 **By phase:** Phase 1: 13 · Phase 2: 8 · Phase 3: 10 · Phase 4: 9 · Phase 5: 5 · Phase 6: 7
 
 ---
 *Requirements defined: 2026-10-02*
-*Last updated: 2026-10-03 after owner feedback (BOT-10, MATCH-07, MATCH-08)*
+*Last updated: 2026-10-06 after owner request (Steam Deck/Switch controls PAD-01..04, standalone app APP-01..04)*
