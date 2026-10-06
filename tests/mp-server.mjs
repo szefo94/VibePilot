@@ -32,6 +32,26 @@ function client(hello, url = WS) {
 }
 const got = (c, t) => c.inbox.filter(m => m.t === t);
 const until = async (fn, ms = 2000) => { for (const end = Date.now() + ms; Date.now() < end; await wait(20)) if (fn()) return true; return false; };
+let pingSeq = 0;
+/** Every message `c` sent before this has been handled once its PONG is back (the server handles one socket in order). */
+const barrier = async c => { const n = ++pingSeq; c.ws.send(encode(MSG.PING, { c: n })); return until(() => got(c, MSG.PONG).some(p => p.c === n), 5000); };
+/**
+ * `killer`'s HIT on `victim`, then `victim`'s DOWN naming `killer` — sent only once the HIT has been relayed to `victim` (the
+ * server holds it then: no race between the two sockets, WR-05); resolves once the DOWN has been handled.
+ */
+const hitThenDown = async (killer, victim, { w = 'bullet', dmg = 4 } = {}) => {
+    const n = got(victim, MSG.HIT).length;
+    killer.ws.send(encode(MSG.HIT, { target: victim.first.id, dmg, w }));
+    await until(() => got(victim, MSG.HIT).length > n, 5000);
+    victim.ws.send(encode(MSG.DOWN, { by: killer.first.id }));
+    await barrier(victim);
+};
+/** Players `cs` of a debug room alive again (their respawn timer cut short, no LIMITS.respawnMs wait). */
+const revive = async (room, ...cs) => {
+    for (const c of cs.map(p => room.players.get(p.first.id))) if (c && !c.alive) { c.respawnAt = 0; await until(() => c.alive, 3000); }
+};
+/** The room's current match phase runs out at its next tick: the tests drive long phases instead of racing a short clock (WR-05). */
+const expire = room => { room.match.ms = 1e9; };
 /** The next WORLD_NEED token after the n already received. */
 const nextToken = async (c, n) => { await until(() => got(c, MSG.WORLD_NEED).length > n); return got(c, MSG.WORLD_NEED)[n]?.token; };
 /** A height field as the client sends it (Int16 decimetres, base64) and as the client samples it (Float32). */
@@ -228,100 +248,109 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
 }
 
 // Match lifecycle (MATCH-01): warmup (nothing scores) → live → first to the limit → results (nothing scores) → the next
-// warmup (everyone back at the team start, scores reset) → live again — all on the server's clock, nobody pressing anything
+// warmup (everyone back at the team start, scores reset) → live again — all on the server's clock, nobody pressing anything.
+// The warmup and the results are long and the test ends them (expire): no check races the clock (WR-05)
 {
-    const msrv = await startMpServer({ port: 0, log: () => {}, match: { warmupMs: 300, scoreLimit: 2, timeLimitMs: 0, resultsMs: 400 } }), url = `ws://127.0.0.1:${msrv.port}`;
+    const WARMUP = 60000, RESULTS = 60000;
+    const msrv = await startMpServer({ port: 0, log: () => {}, match: { warmupMs: WARMUP, scoreLimit: 2, timeLimitMs: 0, resultsMs: RESULTS } }), url = `ws://127.0.0.1:${msrv.port}`;
     const hello = name => ({ mode: 'tdm', room: 'm', name });
     const room = () => msrv.debugRoom('tdm:m');
     const mr1 = await client(hello('R1'), url), mb1 = await client(hello('B1'), url);
     const w = mr1.first.match;
-    check('lifecycleWelcomeWarmup', w?.phase === 'warmup' && w.left > 0 && w.left <= 300 && w.scoreLimit === 2 && mr1.first.scoreLimit === 2 && mb1.first.team === 1, { w, limit: mr1.first.scoreLimit });
-    const shoot = (from, to) => from.ws.send(encode(MSG.HIT, { target: to.first.id, dmg: 4, w: 'bullet' })); // a DOWN credits only a relayed hit
-    shoot(mb1, mr1);
-    await wait(40);
-    mr1.ws.send(encode(MSG.DOWN, { by: mb1.first.id }));                     // in the warmup: no score, no kill, no death
-    await wait(60);
+    check('lifecycleWelcomeWarmup', w?.phase === 'warmup' && w.left > 0 && w.left <= WARMUP && w.scoreLimit === 2 && mr1.first.scoreLimit === 2 && mb1.first.team === 1, { w, limit: mr1.first.scoreLimit });
+    await hitThenDown(mb1, mr1);                                             // in the warmup: no score, no kill, no death
     check('warmupNoScore', room().match.phase === 'warmup' && JSON.stringify(room().score) === '[0,0]' && Object.keys(room().stats).length === 0, { phase: room().match.phase, score: room().score, stats: room().stats });
-    await until(() => got(mb1, MSG.MATCH).some(m => m.phase === 'live'), 1500);
+    expire(room());
+    await until(() => got(mb1, MSG.MATCH).some(m => m.phase === 'live'), 3000);
     const live = got(mb1, MSG.MATCH).find(m => m.phase === 'live');
     check('lifecycleGoesLive', live?.left === null && live.scoreLimit === 2 && room().match.phase === 'live', live);
     const mr2 = await client(hello('R2'), url), mb2 = await client(hello('B2'), url);
-    shoot(mr2, mb1); shoot(mr2, mb2);
-    await wait(80);
-    mb1.ws.send(encode(MSG.DOWN, { by: mr2.first.id }));
-    mb2.ws.send(encode(MSG.DOWN, { by: mr2.first.id }));                     // Red reaches exactly 2
+    await hitThenDown(mr2, mb1);
+    await hitThenDown(mr2, mb2);                                             // Red reaches exactly 2
     await until(() => got(mr2, MSG.MATCH).some(m => m.phase === 'end'));
     const end = got(mr2, MSG.MATCH).find(m => m.phase === 'end');
-    check('scoreLimitEnds', end?.winner === 0 && end.reason === 'score' && JSON.stringify(end.score) === '[2,0]' && end.stats[`p${mr2.first.id}`]?.k === 2 && end.left > 0 && end.left <= 400, end);
+    check('scoreLimitEnds', end?.winner === 0 && end.reason === 'score' && JSON.stringify(end.score) === '[2,0]' && end.stats[`p${mr2.first.id}`]?.k === 2 && end.left > 0 && end.left <= RESULTS, end);
     mr2.ws.send(encode(MSG.DOWN, {}));                                       // the results: a crash would give Blue a point
-    await wait(80);
+    await barrier(mr2);
     check('noScoreAfterEnd', JSON.stringify(room().score) === '[2,0]' && JSON.stringify(got(mr1, MSG.SCORE).at(-1)?.score) === '[2,0]' && !room().stats[`p${mr2.first.id}`]?.d, { score: room().score, stats: room().stats });
     const late = await client(hello('Late'), url);
     check('lateJoinerSeesPhase', late.first.match?.phase === 'end' && late.first.match.winner === 0 && late.first.match.reason === 'score' && late.first.match.left > 0, late.first.match);
     const everyone = [mr1, mb1, mr2, mb2, late], spawns0 = everyone.map(c => got(c, MSG.SPAWN).length);
-    await until(() => got(mr1, MSG.MATCH).some(m => m.phase === 'warmup'), 1500);
-    await wait(60);
+    expire(room());
+    await until(() => got(mr1, MSG.MATCH).some(m => m.phase === 'warmup'), 3000);
+    await until(() => everyone.every((c, i) => got(c, MSG.SPAWN).length > spawns0[i]), 3000); // the warmup's SPAWN reaches every pilot
     const warm = got(mr1, MSG.MATCH).find(m => m.phase === 'warmup'), lastScore = got(mr1, MSG.SCORE).at(-1);
     check('resultsThenWarmup', warm?.left > 0 && JSON.stringify(lastScore?.score) === '[0,0]' && Object.keys(lastScore.stats).length === 0 && everyone.every((c, i) => got(c, MSG.SPAWN).length > spawns0[i])
         && everyone.every(c => room().players.get(c.first.id)?.alive), { warm, lastScore, spawns: everyone.map(c => got(c, MSG.SPAWN).length) });
-    await until(() => got(mr1, MSG.MATCH).filter(m => m.phase === 'live').length >= 2, 1500);
-    shoot(mb1, mr1);
-    await wait(40);
-    mr1.ws.send(encode(MSG.DOWN, { by: mb1.first.id }));                     // the next match scores again
-    await wait(80);
+    expire(room());
+    await until(() => got(mr1, MSG.MATCH).filter(m => m.phase === 'live').length >= 2, 3000);
+    await hitThenDown(mb1, mr1);                                             // the next match scores again
     check('cyclesAgain', got(mr1, MSG.MATCH).map(m => m.phase).join() === 'live,end,warmup,live' && JSON.stringify(room().score) === '[0,1]', { phases: got(mr1, MSG.MATCH).map(m => m.phase), score: room().score });
     for (const c of everyone) c.ws.close();
     await msrv.close();
 }
 
 // Time limit, sudden death and the draw (MATCH-02, D-10); PvP timed matches (D-15); the clock pauses while a room is empty;
-// co-op has no match at all
+// co-op has no match at all. The limits are long and the test runs them out (expire) once the kills are in: no kill has to
+// beat the clock (WR-05)
 {
-    const tsrv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 10000, match: { warmupMs: 0, scoreLimit: 50, timeLimitMs: 500, suddenDeathMs: 500, resultsMs: 5000 } });
+    const LIMIT = 60000, SUDDEN = 60000;
+    const tsrv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 10000, match: { warmupMs: 0, scoreLimit: 50, timeLimitMs: LIMIT, suddenDeathMs: SUDDEN, resultsMs: 5000 } });
     const url = `ws://127.0.0.1:${tsrv.port}`;
     const hello = (room, name, mode = 'tdm') => ({ mode, room, name });
     const room = key => tsrv.debugRoom(key);
-    const shoot = (from, to) => from.ws.send(encode(MSG.HIT, { target: to.first.id, dmg: 4, w: 'bullet' })); // a DOWN credits only a relayed hit
-    const kill = async (killer, victim) => { shoot(killer, victim); await wait(40); victim.ws.send(encode(MSG.DOWN, { by: killer.first.id })); await wait(40); };
     const endOf = c => got(c, MSG.MATCH).find(m => m.phase === 'end');
+    const phaseIs = (key, phase) => room(key)?.match?.phase === phase;
 
     // A lead when the time runs out wins on time
     const r1 = await client(hello('t1', 'R'), url), b1 = await client(hello('t1', 'B'), url);
-    await kill(r1, b1);
-    await until(() => endOf(r1), 1500);
+    await hitThenDown(r1, b1);
+    expire(room('tdm:t1'));
+    await until(() => endOf(r1), 3000);
     check('timeLimitEnds', endOf(r1)?.reason === 'time' && endOf(r1).winner === 0 && JSON.stringify(endOf(r1).score) === '[1,0]' && !got(r1, MSG.MATCH).some(m => m.phase === 'sudden'), got(r1, MSG.MATCH));
 
     // A tie when the time runs out: sudden death, the next score wins
     const r2 = await client(hello('t2', 'R'), url), b2 = await client(hello('t2', 'B'), url);
-    await until(() => got(r2, MSG.MATCH).some(m => m.phase === 'sudden'), 1500);
+    expire(room('tdm:t2'));
+    await until(() => got(r2, MSG.MATCH).some(m => m.phase === 'sudden'), 3000);
     const sd = got(r2, MSG.MATCH).find(m => m.phase === 'sudden');
-    await kill(b2, r2);
-    await until(() => endOf(r2), 1000);
-    check('suddenDeath', sd?.left > 0 && sd.left <= 500 && endOf(r2)?.reason === 'sudden' && endOf(r2).winner === 1 && JSON.stringify(endOf(r2).score) === '[0,1]', { sd, end: endOf(r2) });
+    await hitThenDown(b2, r2);
+    await until(() => endOf(r2), 3000);
+    check('suddenDeath', sd?.left > 0 && sd.left <= SUDDEN && endOf(r2)?.reason === 'sudden' && endOf(r2).winner === 1 && JSON.stringify(endOf(r2).score) === '[0,1]', { sd, end: endOf(r2) });
 
     // Still tied when sudden death runs out: a draw (winner null), and the server carries on
     const r3 = await client(hello('t3', 'R'), url), b3 = await client(hello('t3', 'B'), url);
-    await until(() => endOf(r3), 2500);
+    expire(room('tdm:t3'));
+    await until(() => phaseIs('tdm:t3', 'sudden'), 3000);
+    expire(room('tdm:t3'));
+    await until(() => endOf(r3), 3000);
     const after = await client(hello('t3', 'After'), url);
     check('suddenDraw', endOf(r3)?.winner === null && endOf(r3).reason === 'draw' && got(r3, MSG.MATCH).map(m => m.phase).join() === 'sudden,end'
         && after.first.t === MSG.WELCOME && after.first.match?.phase === 'end' && after.first.match.winner === null && tsrv.stats().players >= 3, { phases: got(r3, MSG.MATCH).map(m => m.phase), end: endOf(r3) });
 
-    // Everyone leaves mid-match: the clock stops, and carries on where it was when someone rejoins
+    // Everyone leaves mid-match: the clock stops (not a millisecond passes while the room is empty), and carries on where
+    // it was when someone rejoins
     const p4 = await client(hello('t4', 'Solo'), url);
-    await wait(120);
-    const kept = room('tdm:t4'), left0 = 500 - kept.match.ms;
+    const kept = room('tdm:t4');
+    await until(() => kept.match.ms > 0, 3000);                              // the clock runs while someone is in
     p4.ws.close();
     await until(() => kept.players.size === 0);
-    await wait(700); // longer than the time limit
+    await until(() => kept.match.lastAt === null, 3000);                     // a tick has seen the room empty
+    const msEmpty = kept.match.ms;
+    await wait(300);                                                         // several ticks with nobody in (the time under test)
+    const msLater = kept.match.ms;
     const back = await client(hello('t4', 'Solo'), url);
-    check('lifecyclePausesEmpty', room('tdm:t4') === kept && back.first.match?.phase === 'live' && Math.abs(back.first.match.left - left0) <= 250, { left0, now: back.first.match });
+    check('lifecyclePausesEmpty', room('tdm:t4') === kept && msLater === msEmpty && back.first.match?.phase === 'live'
+        && back.first.match.left <= LIMIT - msEmpty + 1 && back.first.match.left >= LIMIT - msEmpty - 1000, { msEmpty, msLater, now: back.first.match });
 
     // PvP: a timed match, the pilot with the most kills wins; no kills is a draw
     const pa = await client(hello('p1', 'Ace', 'pvp'), url), pb = await client(hello('p1', 'Bandit', 'pvp'), url);
-    await kill(pa, pb);
-    await until(() => endOf(pa), 1500);
+    await hitThenDown(pa, pb);
+    expire(room('pvp:p1'));
+    await until(() => endOf(pa), 3000);
     const pc = await client(hello('p2', 'Calm', 'pvp'), url), pd = await client(hello('p2', 'Dove', 'pvp'), url);
-    await until(() => endOf(pc), 1500);
+    expire(room('pvp:p2'));
+    await until(() => endOf(pc), 3000);
     check('pvpTimedMatch', pa.first.match?.phase === 'live' && endOf(pa)?.winner === `p${pa.first.id}` && endOf(pa).reason === 'time' && endOf(pa).stats[`p${pa.first.id}`]?.k === 1
         && endOf(pc)?.winner === null && endOf(pc).reason === 'draw', { kill: endOf(pa), none: endOf(pc) });
 
@@ -339,9 +368,7 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
     const psrv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0, match: { warmupMs: 0, scoreLimit: 1, timeLimitMs: 0, resultsMs: 5000 } });
     const url = `ws://127.0.0.1:${psrv.port}`, hello = name => ({ mode: 'pvp', room: 'fast', name });
     const pa = await client(hello('Ace'), url), pb = await client(hello('Bandit'), url);
-    pa.ws.send(encode(MSG.HIT, { target: pb.first.id, dmg: 4, w: 'bullet' }));
-    await wait(40);
-    pb.ws.send(encode(MSG.DOWN, { by: pa.first.id }));
+    await hitThenDown(pa, pb);
     await until(() => got(pa, MSG.MATCH).some(m => m.phase === 'end'));
     const end = got(pa, MSG.MATCH).find(m => m.phase === 'end');
     check('pvpScoreLimitEnds', end?.reason === 'score' && end.winner === `p${pa.first.id}`, end);
@@ -358,14 +385,7 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
     const room = () => xsrv.debugRoom('tdm:xp');
     const xr1 = await client(hello('R1'), url), xb1 = await client(hello('B1'), url), xr2 = await client(hello('R2'), url), xb2 = await client(hello('B2'), url);
     /** A relayed hit then the victim's DOWN naming the killer; a victim still down is respawned first (no LIMITS.respawnMs wait). */
-    const kill = async (killer, victim) => {
-        const v = room().players.get(victim.first.id);
-        if (!v.alive) { v.respawnAt = 0; await until(() => v.alive, 1000); }
-        killer.ws.send(encode(MSG.HIT, { target: victim.first.id, dmg: 4, w: 'bullet' }));
-        await wait(40);
-        victim.ws.send(encode(MSG.DOWN, { by: killer.first.id }));
-        await wait(60);
-    };
+    const kill = async (killer, victim) => { await revive(room(), killer, victim); await hitThenDown(killer, victim); };
     // kill XP (the medals that come with a kill are checked on their own, medalsInEnd); medalXp: what a pilot's medals paid
     const xpOf = c => got(c, MSG.XP).filter(m => m.src === 'kill'), endOf = c => got(c, MSG.MATCH).find(m => m.phase === 'end');
     const medalXp = c => got(c, MSG.XP).filter(m => m.src === 'medal').reduce((a, m) => a + m.xp, 0);
@@ -380,14 +400,14 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
         { r1: xpOf(xr1), b1: xpOf(xb1) });
     await kill(xr1, xb1);
     await kill(xr1, xb1);                                                    // Red reaches 3 (Blue has 2)
-    await until(() => endOf(xr1), 1500);
+    await until(() => endOf(xr1), 3000);
     const end = endOf(xr1), xp = end?.xp ?? {}, line = xp[`p${xr1.first.id}`], lost = xp[`p${xb1.first.id}`];
     const personal = line ? line.kills + line.objectives + line.medals : -1;
     check('itemisedXp', end?.winner === 0 && end.id === 1 && line?.kills === 3 * PVP_KILL_XP && line.objectives === 0 && line.medals === medalXp(xr1) && line.medals > 0
         && line.win === personal && line.total === 2 * personal
         && lost?.kills === PVP_KILL_XP && lost.medals === medalXp(xb1) && lost.win === 0 && lost.total === PVP_KILL_XP + lost.medals && xp[`p${xr2.first.id}`]?.total === 0, xp);
     const late = await client(hello('Late'), url);
-    await wait(80);
+    await barrier(late);
     check('leaverNoLine', leaverPaid && !(`p${xb2.first.id}` in xp) && Object.keys(xp).length === 3 && late.first.match?.phase === 'end' && late.first.match.id === 1
         && !(`p${late.first.id}` in (late.first.match.xp ?? {})) && xpOf(late).length === 0, { keys: Object.keys(xp), late: late.first.match?.xp });
     for (const c of [xr1, xb1, xr2, late]) c.ws.close();
@@ -397,16 +417,11 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
 // The end's bonuses (D-16, D-15): a draw gives every pilot half the win bonus on its own XP; in PvP the top pilot gets
 // the win bonus, the others nothing, and on a PvP draw the tied leaders get half
 {
-    const dsrv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0, match: { warmupMs: 0, scoreLimit: 50, timeLimitMs: 1500, suddenDeathMs: 300, resultsMs: 5000 } });
+    // Long limits that the test runs out (expire) once every kill is in: no kill races the clock (WR-05)
+    const dsrv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0, match: { warmupMs: 0, scoreLimit: 50, timeLimitMs: 60000, suddenDeathMs: 60000, resultsMs: 5000 } });
     const url = `ws://127.0.0.1:${dsrv.port}`, hello = (mode, room, name) => ({ mode, room, name });
     /** A relayed hit then the victim's DOWN naming the killer; either one still down is respawned first (no LIMITS.respawnMs wait). */
-    const kill = async (key, killer, victim) => {
-        for (const c of [killer, victim].map(p => dsrv.debugRoom(key).players.get(p.first.id))) if (!c.alive) { c.respawnAt = 0; await until(() => c.alive, 1000); }
-        killer.ws.send(encode(MSG.HIT, { target: victim.first.id, dmg: 4, w: 'bullet' }));
-        await wait(40);
-        victim.ws.send(encode(MSG.DOWN, { by: killer.first.id }));
-        await wait(60);
-    };
+    const kill = async (key, killer, victim) => { await revive(dsrv.debugRoom(key), killer, victim); await hitThenDown(killer, victim); };
     const endOf = c => got(c, MSG.MATCH).find(m => m.phase === 'end'), lineOf = (end, c) => end?.xp?.[`p${c.first.id}`];
     const half = l => !!l && l.win === Math.round(0.5 * (l.kills + l.objectives + l.medals)) && l.total === l.kills + l.objectives + l.medals + l.win;
 
@@ -422,6 +437,9 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
     const qa = await client(hello('pvp', 'tie', 'QA'), url), qb = await client(hello('pvp', 'tie', 'QB'), url), qc = await client(hello('pvp', 'tie', 'QC'), url);
     await kill('pvp:tie', qa, qb);
     await kill('pvp:tie', qb, qa);                                           // QA 1, QB 1, QC 0
+    for (const key of ['tdm:draw', 'pvp:win', 'pvp:tie']) expire(dsrv.debugRoom(key)); // time up: the tdm tie goes to sudden death
+    await until(() => dsrv.debugRoom('tdm:draw').match.phase === 'sudden', 3000);
+    expire(dsrv.debugRoom('tdm:draw'));                                       // still tied: a draw
     await until(() => endOf(dr) && endOf(pa) && endOf(qa), 4000);
     const de = endOf(dr), dl = [lineOf(de, dr), lineOf(de, db)];
     check('drawHalfBonus', de?.winner === null && de.reason === 'draw' && dl.every(l => half(l) && l.kills === PVP_KILL_XP && l.win > 0), de?.xp);
@@ -441,16 +459,10 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
     const url = `ws://127.0.0.1:${msrv.port}`, hello = name => ({ mode: 'tdm', room: 'medals', name });
     const room = () => msrv.debugRoom('tdm:medals');
     const r1 = await client(hello('R1'), url), b1 = await client(hello('B1'), url);
-    const kill = async (killer, victim, w = 'bullet') => {
-        for (const c of [killer, victim].map(p => room().players.get(p.first.id))) if (!c.alive) { c.respawnAt = 0; await until(() => c.alive, 1000); }
-        killer.ws.send(encode(MSG.HIT, { target: victim.first.id, dmg: 4, w }));
-        await wait(40);
-        victim.ws.send(encode(MSG.DOWN, { by: killer.first.id }));
-        await wait(60);
-    };
+    const kill = async (killer, victim, w = 'bullet') => { await revive(room(), killer, victim); await hitThenDown(killer, victim, { w }); };
     await kill(r1, b1);
     await kill(r1, b1);                                                      // two quick kills: first blood, double kill; Red reaches 2
-    await until(() => got(r1, MSG.MATCH).some(m => m.phase === 'end'), 1500);
+    await until(() => got(r1, MSG.MATCH).some(m => m.phase === 'end'), 3000);
     const medalMsgs = c => got(c, MSG.XP).filter(m => m.src === 'medal'), ids = c => medalMsgs(c).map(m => m.medal);
     const end = got(r1, MSG.MATCH).find(m => m.phase === 'end'), mine = end?.medals?.[`p${r1.first.id}`] ?? [];
     const has = (list, id) => list.some(e => e[0] === id && e[1] === 1);
@@ -467,13 +479,7 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
     const url = `ws://127.0.0.1:${msrv.port}`, hello = name => ({ mode: 'tdm', room: 'missiles', name });
     const room = () => msrv.debugRoom('tdm:missiles');
     const r1 = await client(hello('R1'), url), b1 = await client(hello('B1'), url), r2 = await client(hello('R2'), url), b2 = await client(hello('B2'), url);
-    const kill = async (killer, victim, w) => {
-        for (const c of [killer, victim].map(p => room().players.get(p.first.id))) if (!c.alive) { c.respawnAt = 0; await until(() => c.alive, 1000); }
-        killer.ws.send(encode(MSG.HIT, { target: victim.first.id, dmg: 40, w }));
-        await wait(40);
-        victim.ws.send(encode(MSG.DOWN, { by: killer.first.id }));
-        await wait(60);
-    };
+    const kill = async (killer, victim, w) => { await revive(room(), killer, victim); await hitThenDown(killer, victim, { w, dmg: 40 }); };
     const aces = c => got(c, MSG.XP).filter(m => m.src === 'medal' && m.medal === 'missile_ace');
     await kill(r1, b1, 'bullet');                                            // a gun kill does not count
     await kill(r1, b2, 'missile');
@@ -508,7 +514,7 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
     or.ws.send(encode(MSG.UNIT_HIT, { n: 'g0', dmg: 200, w: 'missile' }));   // destroyed: the unit's XP
     or.ws.send(encode(MSG.UNIT_HIT, { n: 'g0', dmg: 200, w: 'missile' }));   // dead: dropped, nothing more
     await until(() => got(or, MSG.UNIT_HIT).some(h => h.n === 'g0' && h.hp === 0));
-    await wait(100);
+    await barrier(or);                                                         // the third hit (dropped) handled too
     const obj = got(or, MSG.XP).filter(x => x.src === 'objective');
     check('objectivesXp', up.status === 200 && obj.length === 1 && obj[0].xp === 120 && osrv.debugRoom('tdm:obj').world.unit('g0').hp === 0
         && osrv.debugRoom('tdm:obj').ledger[`p${or.first.id}`]?.objectives === 120 && got(ob, MSG.XP).length === 0, { xp: got(or, MSG.XP), status: up.status });
@@ -520,10 +526,7 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
     const wurl = `ws://127.0.0.1:${wsrv.port}`, whttp = `http://127.0.0.1:${wsrv.port}`, wroom = () => wsrv.debugRoom('tdm:warm');
     const whello = name => ({ mode: 'tdm', room: 'warm', name, seed: SEED });
     const wr = await client(whello('WR'), wurl), wb = await client(whello('WB'), wurl);
-    wr.ws.send(encode(MSG.HIT, { target: wb.first.id, dmg: 4, w: 'bullet' }));
-    await wait(40);
-    wb.ws.send(encode(MSG.DOWN, { by: wr.first.id }));
-    await wait(80);
+    await hitThenDown(wr, wb);
     const pilotsPaid = got(wr, MSG.XP).length + got(wb, MSG.XP).length;
     const WM = manifest(SEED, 'tdm', [field(-150, -150, 26, 26, (i, j) => 20 + i * 0.1 + j * 0.05)], []);
     wr.ws.send(encode(MSG.WORLD_HASH, { h: manifestHash(WM) }));
@@ -538,7 +541,7 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
     sim.combat.recordHit(wr.first.id, 3, 'gun', { bot: hunter.id, name: hunter.name, team: hunter.team }, performance.now());
     wr.ws.send(encode(MSG.DOWN, {}));                                          // a bot's kill of a player
     await until(() => got(wb, MSG.DOWN).some(d => d.id === wr.first.id));
-    await wait(80);
+    await barrier(wr);
     check('noXpOutsideLive', wroom().match.phase === 'warmup' && pilotsPaid === 0 && Object.keys(wroom().ledger).length === 0 && got(wr, MSG.XP).length === 0
         && levels() === before && got(wb, MSG.DOWN).find(d => d.id === wr.first.id)?.bot === hunter.name, { pilotsPaid, before, after: levels() });
     for (const c of [wr, wb]) c.ws.close();
@@ -1638,9 +1641,6 @@ await tlsSrv.close();
     const hsrv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0, match: NO_LIFECYCLE });
     const url = `ws://127.0.0.1:${hsrv.port}`, room = () => hsrv.debugRoom('pvp:aces');
     const H = await client({ mode: 'pvp', room: 'aces', name: 'Host' }, url), G = await client({ mode: 'pvp', room: 'aces', name: 'Guest' }, url);
-    let seq = 0;
-    /** Every message `c` sent before this has been handled once its PONG is back (one socket is handled in order). */
-    const barrier = async c => { const n = ++seq; c.ws.send(encode(MSG.PING, { c: n })); await until(() => got(c, MSG.PONG).some(p => p.c === n)); };
     const list = (...bots) => H.ws.send(encode(MSG.BOT, { bots: bots.map(([id, name]) => ({ id, name, p: [0, 100, 0], q: [0, 0, 0, 1], hp: 90 })) }));
     const down = (bot, name, by, xp = 400) => H.ws.send(encode(MSG.BOT_DOWN, { bot, name, team: null, by, byBot: null, byTeam: null, xp }));
     const hit = async bot => { const n = got(H, MSG.BOT_HIT).length; G.ws.send(encode(MSG.BOT_HIT, { bot, dmg: 50, w: 'bullet' })); await until(() => got(H, MSG.BOT_HIT).length > n); };
@@ -1676,8 +1676,6 @@ await tlsSrv.close();
     const wsrv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0, match: NO_LIFECYCLE });
     const url = `ws://127.0.0.1:${wsrv.port}`, room = () => wsrv.debugRoom('pvp:junk');
     const H = await client({ mode: 'pvp', room: 'junk', name: 'Host' }, url), G = await client({ mode: 'pvp', room: 'junk', name: 'Griefer' }, url);
-    let seq = 0;
-    const barrier = async c => { const n = ++seq; c.ws.send(encode(MSG.PING, { c: n })); await until(() => got(c, MSG.PONG).some(p => p.c === n)); };
     const alive = async c => { const s = room().players.get(c.first.id); if (!s.alive) { s.respawnAt = 0; await until(() => s.alive); } };
     const die = async (c, extra) => { await alive(c); c.ws.send(encode(MSG.DOWN, extra)); await barrier(c); };
     H.ws.send(encode(MSG.BOT, { bots: [{ id: 'b1', name: 'ACE Real', p: [0, 100, 0], q: [0, 0, 0, 1], hp: 90 }] }));
