@@ -117,7 +117,7 @@ Plans:
   4. Ranking up unlocks paints, decals and titles. In a multiplayer match, other players see the cosmetic each pilot picked.
   5. The ace that has shot the player down most often returns by name as a nemesis and is called out when it appears.
 
-**Plans**: 11/11 plans executed (03-11 gap closure planned)
+**Plans**: 11/11 plans executed (03-11 gap closure done)
 
 Plans:
 **Wave 1**
