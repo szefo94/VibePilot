@@ -84,6 +84,8 @@ const FLARE_MS = FLARE_DURATION / 60 * 1000, FLARE_WINDOW_MS = FLARE_RELOAD_TIME
 // kill's XP is the host's number capped at HOST_ACE_XP_MAX (a level-5 ace). HOST_BOTS_MAX bounds the listed-bot table.
 const HOST_BOT_SEEN_MS = 5000, BOT_HIT_CREDIT_MS = 15000, HOST_BOT_KILL_MS = RIVAL.respawnDelay / 60 * 1000 * 0.8;
 const HOST_ACE_XP_MAX = RIVAL.xpPerAce * 5, HOST_BOTS_MAX = 64, BOT_HITS_KEPT = 16;
+/** Bot rows in a room's kills/deaths table (room.stats); a human's row is never refused (WR-04). */
+const BOT_STATS_MAX = 64;
 /** World Manifest uploads read at once, all rooms together; one more gets 503 + Retry-After (IN-03). */
 const MAX_CONCURRENT_UPLOADS = 4;
 /** A Host header fit to name this server in the redirect's ?mp= link: a hostname, optionally with a port. */
@@ -489,7 +491,10 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         const bot = shot ? shot.name : hints && !killer && (byTeam !== null || (!mode.teams && m.bot)) ? String(m.bot ?? '').slice(0, 24) : null;
         if (shot && byTeam !== null) room.sim.creditKill(shot.bot, PVP_KILL_XP); // the bot levels up from its kill (D-11)
         broadcast(room, MSG.DOWN, { id: c.id, by: killer ? killer.id : null, byTeam, bot, w: killer ? c.lastPvpHit?.w : undefined }); // w: the killer's relayed weapon
-        scoreDeath(room, `p${c.id}`, c.team, killer ? `p${killer.id}` : bot ? `b:${bot}` : null, byTeam,
+        // The hint's name stays in DOWN for the kill feed, but a stats row only for a bot the server knows (WR-04): its own, or
+        // one the host listed lately — a victim's free text can't fill the stats table
+        const botKey = bot && (shot || hostListsBot(room, bot)) ? `b:${bot}` : null;
+        scoreDeath(room, `p${c.id}`, c.team, killer ? `p${killer.id}` : botKey, byTeam,
             { xp: killer ? PVP_KILL_XP : 0, weapon: killer ? c.lastPvpHit?.w ?? null : null, victimTier: null, victimHuman: true });
         log(paint('31', `☠ ${killer ? `${killer.name}#${killer.id} ➜ ` : bot ? `${bot} (bot) ➜ ` : ''}${c.name}#${c.id} down`) + paint('2', ` · ${room.key}`));
     }
@@ -892,9 +897,11 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
      */
     function tally(room, victim, victimTeam, killer, killerTeam) {
         const rec = (key, team) => (room.stats[key] ??= { k: 0, d: 0, team: team ?? null });
-        if (Object.keys(room.stats).length < 64 || room.stats[victim]) rec(victim, victimTeam).d++;
+        // Every human gets a row; bot rows are capped at BOT_STATS_MAX (WR-04: bots can never lock players out of the table)
+        const fits = key => key.startsWith('p') || !!room.stats[key] || Object.keys(room.stats).filter(k => k.startsWith('b:')).length < BOT_STATS_MAX;
+        if (fits(victim)) rec(victim, victimTeam).d++;
         const credited = !!killer && killer !== victim && !(MODES[room.mode].teams && killerTeam === victimTeam);
-        if (credited && (Object.keys(room.stats).length < 64 || room.stats[killer])) rec(killer, killerTeam).k++;
+        if (credited && fits(killer)) rec(killer, killerTeam).k++;
         broadcast(room, MSG.SCORE, { score: room.score, stats: room.stats });
         return credited;
     }
@@ -912,6 +919,12 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             if (!room.hostBots.has(id) && room.hostBots.size >= HOST_BOTS_MAX) continue;
             room.hostBots.set(id, { name: String(b.name ?? 'bot').slice(0, 24), at: now });
         }
+    }
+    /** Does the room's host list a bot named `name` (BOT, within HOST_BOT_SEEN_MS)? */
+    function hostListsBot(room, name) {
+        const now = performance.now();
+        for (const e of room.hostBots.values()) if (e.name === name && now - e.at <= HOST_BOT_SEEN_MS) return true;
+        return false;
     }
     /** Guest `c` hit host bot `bot` (its BOT_HIT was relayed): remembered for BOT_DOWN's kill credit, the latest BOT_HITS_KEPT bots. */
     function noteBotHit(c, bot) {

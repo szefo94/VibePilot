@@ -1670,6 +1670,39 @@ await tlsSrv.close();
     await hsrv.close();
 }
 
+// WR-04: a victim's DOWN bot hint names a stats row only for a bot the host listed, and bot rows can never lock a
+// player out of the kills/deaths table
+{
+    const wsrv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0, match: NO_LIFECYCLE });
+    const url = `ws://127.0.0.1:${wsrv.port}`, room = () => wsrv.debugRoom('pvp:junk');
+    const H = await client({ mode: 'pvp', room: 'junk', name: 'Host' }, url), G = await client({ mode: 'pvp', room: 'junk', name: 'Griefer' }, url);
+    let seq = 0;
+    const barrier = async c => { const n = ++seq; c.ws.send(encode(MSG.PING, { c: n })); await until(() => got(c, MSG.PONG).some(p => p.c === n)); };
+    const alive = async c => { const s = room().players.get(c.first.id); if (!s.alive) { s.respawnAt = 0; await until(() => s.alive); } };
+    const die = async (c, extra) => { await alive(c); c.ws.send(encode(MSG.DOWN, extra)); await barrier(c); };
+    H.ws.send(encode(MSG.BOT, { bots: [{ id: 'b1', name: 'ACE Real', p: [0, 100, 0], q: [0, 0, 0, 1], hp: 90 }] }));
+    await barrier(H);
+    for (let i = 0; i < 3; i++) await die(G, { bot: `Junk ${i}` });           // invented bots: no rows, the feed still names them
+    const junk = { rows: Object.keys(room().stats).filter(k => k.startsWith('b:')), d: room().stats[`p${G.first.id}`]?.d, feed: got(H, MSG.DOWN).map(d => d.bot) };
+    await die(G, { bot: 'ACE Real' });                                         // a listed bot: credited
+    const real = room().stats['b:ACE Real']?.k ?? 0;
+    for (let i = 0; i < 70; i++) room().stats[`b:Filler ${i}`] ??= { k: 0, d: 1, team: null }; // the table full of bot rows
+    H.ws.send(encode(MSG.BOT, { bots: [{ id: 'b2', name: 'ACE New', p: [0, 100, 0], q: [0, 0, 0, 1], hp: 90 }] }));
+    await barrier(H);
+    await die(G, { bot: 'ACE New' });                                          // a new bot row: refused (capped)
+    const late = await client({ mode: 'pvp', room: 'junk', name: 'Late' }, url);
+    await alive(G);
+    G.ws.send(encode(MSG.HIT, { target: late.first.id, dmg: 4, w: 'bullet' })); // a relayed hit, then the late joiner's DOWN
+    await until(() => got(late, MSG.HIT).length > 0);
+    late.ws.send(encode(MSG.DOWN, { by: G.first.id }));
+    await barrier(late);
+    const st = room().stats;
+    check('downBotHintNeedsHost', junk.rows.length === 0 && junk.d === 3 && ['Junk 0', 'Junk 1', 'Junk 2'].every(n => junk.feed.includes(n)) && real === 1
+        && !st['b:ACE New'] && st[`p${late.first.id}`]?.d === 1 && st[`p${G.first.id}`]?.k === 1, { junk, real, late: st[`p${late.first.id}`], g: st[`p${G.first.id}`] });
+    for (const c of [H, G, late]) c.ws.close();
+    await wsrv.close();
+}
+
 // Sweep B (D-02): a bench server lets a new room's first HELLO set its team size (bts, 1..benchTeamSize); production can't
 {
     const SEED = 929, M = manifest(SEED, 'tdm', [field(-150, -150, 26, 26, (i, j) => 20 + i * 0.1 + j * 0.05)], []);
