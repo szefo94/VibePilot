@@ -5,6 +5,7 @@
 //
 //   npm run test:browser                  # all probes
 //   npm run test:browser -- pause grace   # selected probes
+//   PROBE_TAP=1 npm run test:browser      # also report in TAP (ok / not ok lines, # tests / # pass / # fail)
 //
 // Browser: set BROWSER_PATH to a Chromium-based executable (Chrome, Brave, Edge), or install
 // Playwright's Chromium once with `npx playwright-core install chromium`.
@@ -16,6 +17,17 @@ const only = process.argv.slice(2);
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 const PHONE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }; // a phone held sideways (probe.context)
+/** Probe init: animation frames no faster than every 33 ms, as iOS Low Power Mode gives; and every notification kept. */
+const LOW_POWER_INIT = () => {
+    const raf = window.requestAnimationFrame.bind(window);
+    let last = -Infinity;
+    // callbacks of one let-through frame share its timestamp: run them all, hold every other frame back
+    window.requestAnimationFrame = cb => raf(function tick(t) { if (t === last || t - last >= 33) { last = t; cb(t); } else raf(tick); });
+    window.__notes = [];
+    new MutationObserver(list => {
+        for (const m of list) for (const n of m.addedNodes) if (n.classList?.contains('kill-notif')) window.__notes.push({ text: n.textContent, left: n.getBoundingClientRect().left });
+    }).observe(document, { childList: true, subtree: true });
+};
 
 const worldReady = page => page.waitForFunction(async () => {
     const { groundUnits } = await import('./src/entities/registry.js');
@@ -1911,6 +1923,100 @@ const probes = {
             && upright.text === 'Turn your phone sideways ⟲' && square.shown && !turnedBack.shown;
         return { page0, unchanged, plain, edges, notTouch, emulated, outside, notched, notchedEdges, menuPadding, inMenu, sideways, upright, square, turnedBack, pass };
     }, { query: '?autostart&invulnerable', context: PHONE }),
+    // MOB-03 (Low Power Mode): at 30 fps the game runs at its normal speed — simulated seconds match the frame time
+    // the loop was given (a frame counts at most 0.1 s) within 2 % — and a touch device says once why it looks
+    // choppy. The notice needs a median frame interval of 30 ms or more over 5 s of flight (29.9 ms does not do it),
+    // comes at most once per page, fits the screen, and never shows on a desktop.
+    lowPower: Object.assign(async page => {
+        await worldReady(page);
+        const gameUrl = page.url();
+        /** Another page of the game, in a context of its own, with the same init script. */
+        const open = async (context, query) => {
+            const ctx = await page.context().browser().newContext(context), other = await ctx.newPage(), errors = [];
+            other.on('pageerror', e => errors.push(e.message));
+            await other.addInitScript(LOW_POWER_INIT);
+            await other.goto(new URL(`/index.html${query}`, gameUrl).href, { waitUntil: 'load' });
+            await worldReady(other);
+            return { other, ctx, errors };
+        };
+        /**
+         * Fly on for `seconds`: simulated seconds against the frame time given to the loop, and the notices so far.
+         * `awaitNotice`: keep flying (45 s at most) until the notice is up — software-rendered frames can take longer
+         * than the 0.25 s the watcher accepts as a frame, and then 5 s of frame time need more than 5 s on the clock.
+         */
+        const fly = (p, seconds, awaitNotice = false) => p.evaluate(async ({ seconds, awaitNotice }) => {
+            const { state } = await import('./src/state.js');
+            const { onHook } = await import('./src/game/hooks.js');
+            const { _phoneGuardState } = await import('./src/ui/phoneGuard.js');
+            const run = await new Promise(resolve => {
+                let e0 = null, t0 = 0, given = 0, done = false;
+                const intervals = [];
+                onHook('frame', rawDelta => { // registered after the game's own frame hooks: they have seen this frame
+                    if (done) return;
+                    if (e0 === null) { e0 = state._gameElapsed; t0 = performance.now(); return; }
+                    given += Math.min(rawDelta, 0.1);
+                    intervals.push(rawDelta * 1000);
+                    const elapsed = performance.now() - t0;
+                    if (elapsed < seconds * 1000 || (awaitNotice && elapsed < 45000 && !window.__notes.some(n => n.text.includes('Low frame rate')))) return;
+                    done = true;
+                    intervals.sort((a, b) => a - b);
+                    resolve({ simulated: (state._gameElapsed - e0) / 60, given, frames: intervals.length, medianMs: intervals[intervals.length >> 1] });
+                });
+            });
+            const notices = window.__notes.filter(n => n.text.includes('Low frame rate'));
+            return { ...run, notices: notices.length, text: notices[0]?.text ?? null, left: notices[0]?.left ?? null, guard: _phoneGuardState(), flying: !state.isPaused && !state.isGameOver && !state.awaitingStart };
+        }, { seconds, awaitNotice });
+
+        const verdicts = await page.evaluate(async cases => {
+            const { lowPowerVerdict } = await import('./src/ui/phoneGuard.js');
+            return typeof lowPowerVerdict === 'function' ? cases.map(c => lowPowerVerdict(c)) : null;
+        }, [[30, 30, 31, 33, 34], [29.9, 29.9, 29.9, 16, 40], [], [30], [29.9], [29, 31], [16, 16, 40, 40]]);
+        const first = await fly(page, 6, true); // a phone at 30 fps: the notice
+        const second = await fly(page, 6);      // and no second one
+        await page.goto('about:blank');         // this page is done: leave the processor to the next ones
+
+        const desk = await open({ viewport: { width: 1440, height: 900 } }, '?autostart&invulnerable&seed=4242');
+        const desktop = await fly(desk.other, 6); // the same 30 fps without a touch screen: nothing is watched
+        await desk.ctx.close();
+
+        // The 5 s window and its limit, frame by frame: a phone at the start menu, fed frame times by hand
+        const menu = await open(PHONE, '?invulnerable&seed=4242');
+        const windows = await menu.other.evaluate(async () => {
+            const { state } = await import('./src/state.js');
+            const G = await import('./src/ui/phoneGuard.js');
+            if (typeof G._lowPowerFrame !== 'function') return null;
+            const shown = () => [...document.querySelectorAll('.kill-notif')].filter(n => n.textContent.includes('Low frame rate')).length;
+            const feed = (ms, frames) => { for (let i = 0; i < frames; i++) G._lowPowerFrame(ms / 1000); return { shown: shown(), noticed: G._phoneGuardState().lowPowerNoticed, median: G._phoneGuardState().median }; };
+            const atMenu = feed(40, 200);              // not flying: nothing is measured
+            state.awaitingStart = false;               // flying, as far as the watcher can tell (no real frame runs in between)
+            try {
+                const smooth = feed(1000 / 60, 330);   // 5.5 s at 60 fps
+                const justUnder = feed(29.9, 180);     // 5.4 s at 29.9 ms a frame
+                const stalls = feed(300, 30);          // a tab switch or a stall is not a frame rate
+                const low = feed(30, 170);             // 5.1 s at exactly 30 ms
+                const later = feed(40, 300);           // 12 s more, slower still
+                return { atMenu, smooth, justUnder, stalls, low, later };
+            } finally {
+                state.awaitingStart = true;
+            }
+        });
+        await menu.ctx.close();
+
+        const sameSpeed = run => run.flying && run.given > 1 && Math.abs(run.simulated - run.given) <= 0.02 * run.given;
+        const near = (a, b) => typeof a === 'number' && Math.abs(a - b) < 1e-6;
+        const pass = verdicts?.join() === 'true,false,false,true,false,true,false'
+            && first.notices === 1 && first.guard.lowPowerNoticed === true && first.guard.median >= 30 && first.medianMs >= 30 && first.left >= 0 && sameSpeed(first)
+            && second.notices === 1 && sameSpeed(second)
+            && desktop.notices === 0 && desktop.guard.lowPowerNoticed === false && desktop.guard.median === null && desktop.medianMs >= 30 && sameSpeed(desktop)
+            && !!windows && windows.atMenu.shown === 0 && windows.atMenu.median === null
+            && windows.smooth.shown === 0 && !windows.smooth.noticed && near(windows.smooth.median, 1000 / 60)
+            && windows.justUnder.shown === 0 && !windows.justUnder.noticed && near(windows.justUnder.median, 29.9)
+            && windows.stalls.shown === 0 && !windows.stalls.noticed
+            && windows.low.shown === 1 && windows.low.noticed && near(windows.low.median, 30)
+            && windows.later.shown === 1
+            && desk.errors.length === 0 && menu.errors.length === 0;
+        return { verdicts, first, second, desktop, windows, otherPageErrors: [...desk.errors, ...menu.errors], pass };
+    }, { query: '?autostart&invulnerable&seed=4242', context: PHONE, init: LOW_POWER_INIT }),
     // SIM-03: single-player Ace Hunt flies exactly as recorded in tests/fixtures/ace-trace.json (same seed, every
     // tier). Each tier is flown twice on fresh loads first: the harness must be deterministic before it is a gate.
     aceTrace: Object.assign(async page => {
@@ -1955,7 +2061,8 @@ const browser = await chromium.launch({
     headless: true,
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 });
-let failed = 0;
+const tap = process.env.PROBE_TAP === '1';
+let ran = 0, failed = 0;
 try {
     for (const [name, probe] of Object.entries(probes)) {
         if (only.length && !only.includes(name)) continue;
@@ -1967,15 +2074,21 @@ try {
         if (probe.init) await page.addInitScript(probe.init);
         await page.goto(`${base}/index.html${probe.query ?? '?autostart'}`, { waitUntil: 'load' }); // most probes skip the start menu
         await page.waitForTimeout(1200);
-        let result;
-        try { result = await probe(page); } catch (e) { result = { error: e.message, pass: false }; }
-        if (errors.length) { result.pageErrors = errors; result.pass = false; }
+        let result, broke = '';
+        try { result = await probe(page); } catch (e) { result = { error: e.message, pass: false }; broke = ' (probe error)'; }
+        if (errors.length) { if (result.pass) broke = ' (page error)'; result.pageErrors = errors; result.pass = false; }
+        ran++;
         if (!result.pass) failed++;
         console.log(`${result.pass ? 'PASS' : 'FAIL'} ${name} ${JSON.stringify(result)}`);
+        // TAP: a probe that threw, or failed only on a page error, never failed one of its own checks — it is named apart
+        if (tap) console.log(`${result.pass ? 'ok' : 'not ok'} ${ran} - ${name}${broke}`);
         await ctx.close();
     }
 } finally {
     await browser.close();
     server.close();
 }
+if (tap) console.log(`# tests ${ran}
+# pass ${ran - failed}
+# fail ${failed}`);
 process.exit(failed ? 1 : 0);
