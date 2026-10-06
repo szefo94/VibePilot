@@ -867,6 +867,11 @@ body.menu-open #rival-panel, body.menu-open #rival-warning, body.menu-open .riva
 }
 .skill-toggle button[aria-pressed="true"] { color: #000; background: var(--ace); border-color: var(--ace); text-shadow: none; }
 .skill-toggle button:hover, .skill-toggle button:focus-visible { outline: 2px solid var(--hud-amber); outline-offset: 2px; position: relative; }
+/* Pause menu: the one-tap phone preset switch (index.html .preset-switch) — touch devices only */
+.preset-switch { display: none; }
+body.touch .preset-switch { display: flex; justify-content: center; margin-top: 10px; font-weight: normal; text-shadow: none; }
+/* With that row the pause box is as tall as a phone held sideways: tighter there, and it scrolls instead of losing its ends */
+body.touch #paused { padding: 14px 30px; font-size: 28px; box-sizing: border-box; max-height: calc(100% - 12px); overflow-y: auto; }
 @media (max-width: 900px) { #rival-panel { top: 100px; min-width: 0; font-size: 10px; } }
 
 /* First-launch phone chooser (ui/presetChooser.js): four big cards over the start menu, one tap */

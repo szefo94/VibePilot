@@ -1645,6 +1645,113 @@ const probes = {
             && reloaded.arcade.invert === true && reloaded.arcade.size === 1.5 && reloaded.arcade.opacity === 0.5 && reloaded.pro.sensitivity === 1;
         return { ...first, reloaded, pass };
     }, { query: '?autostart&invulnerable', context: PHONE, init: () => { window.__asks = 0; window.DeviceMotionEvent.requestPermission = () => { window.__asks++; return Promise.resolve('granted'); }; } }),
+    // MOB-01 (D-04), MOB-03: the pause menu's one-tap preset switch. A tap on the preset in use changes nothing (no
+    // career event, nothing stored, a held stick stays held); a switch in mid-touch leaves every axis at rest at
+    // once; a switch to a tilt preset asks for motion access inside that tap, and only then.
+    phonePause: Object.assign(async page => {
+        await worldReady(page);
+        const before = await page.evaluate(async () => {
+            const { controls, setControls } = await import('./src/controls/controls.js');
+            const { touchAxes, updateTouchAxes } = await import('./src/ui/touch.js');
+            const { setPaused } = await import('./src/game/session.js');
+            const { flush, onCareerChange } = await import('./src/career/career.js');
+            setControls({ touch: { preset: 'arcade' } });
+            flush();
+            const stored = localStorage.getItem('vibepilot_career');
+            // a thumb goes down on the stick and stays down through everything that follows
+            const stick = document.querySelector('#touch-controls .tc-left'), r = stick.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+            const touch = (type, tx, ty) => { const t = new Touch({ identifier: 7, target: stick, clientX: tx, clientY: ty }); stick.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, changedTouches: [t], touches: [t], targetTouches: [t] })); };
+            touch('touchstart', x, y); touch('touchmove', x + 30, y - 30);
+            updateTouchAxes();
+            const held = { ...touchAxes };
+            setPaused(true);
+            window.__careerEvents = 0;
+            onCareerChange(() => { window.__careerEvents++; });
+            const buttons = [...document.querySelectorAll('#paused [data-action="touch-preset"]')];
+            return {
+                stored, held, saved: controls().touch.preset, values: buttons.map(b => b.dataset.value), labels: buttons.map(b => b.textContent),
+                pressed: buttons.filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.value),
+                visible: buttons.every(b => b.offsetParent !== null && b.getBoundingClientRect().width > 0),
+            };
+        });
+        const read = () => page.evaluate(async () => {
+            const { controls } = await import('./src/controls/controls.js');
+            const { touchAxes, updateTouchAxes } = await import('./src/ui/touch.js');
+            const events = window.__careerEvents; // read before anything below can cause one
+            updateTouchAxes();
+            return {
+                events, axes: { ...touchAxes }, saved: controls().touch.preset, overlay: document.getElementById('touch-controls').dataset.preset, perm: [...window.__perm],
+                pressed: [...document.querySelectorAll('#paused [data-action="touch-preset"][aria-pressed="true"]')].map(b => b.dataset.value),
+            };
+        });
+        const tapPreset = async value => { await page.locator(`#paused [data-action="touch-preset"][data-value="${value}"]`).tap(); await wait(200); };
+
+        await tapPreset('arcade'); // the preset in use
+        const same = await read();
+        const sameStored = await page.evaluate(async () => { (await import('./src/career/career.js')).flush(); return localStorage.getItem('vibepilot_career'); });
+        await tapPreset('pro');    // the thumb is still on the stick
+        const pro = await read();
+        await tapPreset('hybrid'); // needs tilt
+        const hybrid = await read();
+
+        const rest = a => a.pitch === 0 && a.roll === 0 && a.yaw === 0 && a.throttleUp === 0 && a.throttleDown === 0;
+        const pass = before.visible && before.values.join() === 'arcade,tilt,pro,hybrid' && before.labels.join() === 'Stick,Tilt,Wheels,Hybrid'
+            && before.pressed.join() === 'arcade' && before.saved === 'arcade' && before.held.pitch < 0 && before.held.roll > 0
+            && same.events === 0 && sameStored === before.stored && same.saved === 'arcade' && same.pressed.join() === 'arcade'
+            && same.axes.pitch === before.held.pitch && same.axes.roll === before.held.roll && same.perm.length === 0
+            && pro.saved === 'pro' && pro.overlay === 'pro' && rest(pro.axes) && pro.pressed.join() === 'pro' && pro.perm.length === 0
+            && hybrid.perm.length === 1 && hybrid.perm[0] === true && hybrid.saved === 'hybrid' && hybrid.overlay === 'hybrid' && hybrid.pressed.join() === 'hybrid';
+        return { before: { ...before, stored: before.stored?.length }, same, storedUnchanged: sameStored === before.stored, pro, hybrid, pass };
+    }, { query: '?autostart&invulnerable', context: PHONE, init: () => { window.__perm = []; window.DeviceMotionEvent.requestPermission = () => { window.__perm.push(navigator.userActivation.isActive); return Promise.resolve('granted'); }; } }),
+    // MOB-03: motion access is asked for only from a tap that needs tilt, never on load or when a preset is merely
+    // stored. Refused: the Arcade stick flies with one message and the saved preset stays Tilt; LEVEL stays on
+    // screen, and a later allowed tap on it turns tilt on.
+    phoneMotion: Object.assign(async page => {
+        await worldReady(page);
+        await page.waitForSelector('#preset-chooser', { timeout: 10000 });
+        const loaded = await page.evaluate(() => ({ asked: window.__perm.length }));
+        await page.keyboard.press('Escape'); // no pick: the chooser closes and keeps the Arcade stick
+        await wait(200);
+        const read = () => page.evaluate(async () => {
+            const { controls } = await import('./src/controls/controls.js');
+            const { motionPermission } = await import('./src/ui/motion.js');
+            const { state } = await import('./src/state.js');
+            const root = document.getElementById('touch-controls'), level = root.querySelector('.tc-level');
+            return {
+                perm: [...window.__perm], saved: controls().touch.preset, overlay: root.dataset.preset, permission: motionPermission(), wanted: root.hasAttribute('data-tilt-wanted'),
+                level: getComputedStyle(level).display !== 'none' && level.getBoundingClientRect().width > 0, chooser: !!document.getElementById('preset-chooser'),
+                awaiting: state.awaitingStart, refusals: window.__notes.filter(t => t.includes('motion access')).length, notes: [...window.__notes],
+            };
+        });
+        const closed = await read();
+        await page.evaluate(async () => { (await import('./src/controls/controls.js')).setControls({ touch: { preset: 'tilt' } }); });
+        await wait(200);
+        const stored = await read();   // a stored preset alone asks nothing
+        await page.locator('#start-menu [data-action="start"]').tap();
+        await wait(300);
+        const refused = await read();  // the Start tap asked, and was refused
+        await page.evaluate(() => { window.__permAnswer = 'granted'; });
+        await page.locator('#touch-controls .tc-level').tap();
+        await wait(300);
+        const allowed = await read();  // LEVEL asked again, and was allowed
+
+        const pass = loaded.asked === 0
+            && !closed.chooser && closed.saved === 'arcade' && closed.perm.length === 0
+            && stored.perm.length === 0 && stored.saved === 'tilt' && stored.overlay === 'arcade' && stored.wanted && stored.level && stored.permission === 'unknown'
+            && refused.perm.length === 1 && refused.perm[0] === true && !refused.awaiting && refused.permission === 'denied'
+            && refused.overlay === 'arcade' && refused.saved === 'tilt' && refused.refusals === 1 && refused.wanted && refused.level
+            && allowed.perm.length === 2 && allowed.perm.every(active => active === true) && allowed.permission === 'granted'
+            && allowed.overlay === 'tilt' && allowed.saved === 'tilt' && allowed.refusals === 1 && !allowed.wanted && allowed.level;
+        return { loaded, closed, stored, refused, allowed, pass };
+    }, {
+        query: '?invulnerable', context: PHONE,
+        init: () => {
+            window.__perm = []; window.__permAnswer = 'denied'; window.__notes = [];
+            window.DeviceMotionEvent.requestPermission = () => { window.__perm.push(navigator.userActivation.isActive); return Promise.resolve(window.__permAnswer); };
+            // every notification the page shows (ui/notifications.js .kill-notif), kept after it has gone
+            new MutationObserver(list => { for (const m of list) for (const n of m.addedNodes) if (n.classList?.contains('kill-notif')) window.__notes.push(n.textContent); }).observe(document, { childList: true, subtree: true });
+        },
+    }),
     // SIM-03: single-player Ace Hunt flies exactly as recorded in tests/fixtures/ace-trace.json (same seed, every
     // tier). Each tier is flown twice on fresh loads first: the harness must be deterministic before it is a gate.
     aceTrace: Object.assign(async page => {

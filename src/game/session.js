@@ -16,7 +16,7 @@ import { _deathGraphEl } from '../ui/debrief.js';
 import { onHook } from './hooks.js';
 import { requestPersist } from '../career/career.js';
 import { closeHangar, openHangar } from '../ui/hangar.js';
-import { controls } from '../controls/controls.js';
+import { controls, onControlsChange, setControls, touchPreset } from '../controls/controls.js';
 import { askMotion, motionNeedsTap } from '../ui/motion.js';
 import { closePresetChooser } from '../ui/presetChooser.js';
 
@@ -73,6 +73,18 @@ export function startGame() {
     document.activeElement?.blur?.();
     refresh();
 }
+
+/**
+ * The pause menu's one-tap phone preset switch. A tap on the preset already in use changes nothing — no save, and
+ * a held stick stays held. A switch to Tilt or Hybrid asks for motion access first, inside this tap.
+ */
+function switchTouchPreset(preset) {
+    if (preset === touchPreset()) return;
+    if (tiltNeedsAsk(preset)) askMotion();
+    setControls({ touch: { preset } });
+}
+const syncPresetSwitch = () => document.querySelectorAll('[data-action="touch-preset"]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.value === touchPreset())));
+onControlsChange(syncPresetSwitch);
 
 export function setPaused(paused) {
     if (state.awaitingStart || state.isGameOver || state.isPaused === paused) return;
@@ -169,6 +181,7 @@ document.addEventListener('click', e => {
     else if (action === 'close-settings') closeSettings();
     else if (action === 'difficulty') setSetting('difficulty', button.dataset.value);
     else if (action === 'freaky') setSetting('freakyMode', !settings.freakyMode);
+    else if (action === 'touch-preset') switchTouchPreset(button.dataset.value);
 });
 /** Move focus through the open menu's controls (D-pad up/down). */
 export function menuNavigate(delta) {
@@ -190,6 +203,7 @@ export function menuActivate() {
 applyReferencePanels();
 syncDifficultyToggle();
 syncFreakyToggle();
+syncPresetSwitch();
 document.getElementById('start-best').textContent = state._highScore;
 // The Hangar opens once the world exists (03-06 builds its plane preview then)
 onHook('worldReady', () => document.querySelectorAll('[data-action="hangar"]').forEach(b => { b.disabled = false; }));

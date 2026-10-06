@@ -133,6 +133,14 @@
             <button type="button" data-action="settings">Settings</button>
             <button type="button" data-action="menu">Main menu</button>
         </div>
+        <!-- Phone preset, one tap (touch devices only; game/session.js keeps aria-pressed on the preset in use) -->
+        <div class="skill-toggle preset-switch" role="group" aria-label="Touch controls">
+            <span class="skill-toggle-label">Controls</span>
+            <button type="button" data-action="touch-preset" data-value="arcade">Stick</button>
+            <button type="button" data-action="touch-preset" data-value="tilt">Tilt</button>
+            <button type="button" data-action="touch-preset" data-value="pro">Wheels</button>
+            <button type="button" data-action="touch-preset" data-value="hybrid">Hybrid</button>
+        </div>
         <div class="menu-hint">Esc resume · Tab / D-pad move · Enter / A select</div>
     </div>
     <div id="game-over" role="dialog" aria-modal="true">
