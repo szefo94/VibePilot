@@ -19,7 +19,7 @@
  */
 import { storageGet, storageSet } from '../core/storage.js';
 import { MAX_RANK, MEDALS, cleanCosmetics, rankForXp } from './catalog.js';
-import { cleanControls } from '../controls/schema.js';
+import { cleanControls, mergeControls } from '../controls/schema.js';
 
 export const CAREER_KEY = 'vibepilot_career', BACKUP_KEY = 'vibepilot_career_bak', CORRUPT_KEY = 'vibepilot_career_corrupt';
 export const PREIMPORT_KEY = 'vibepilot_career_preimport';
@@ -142,7 +142,8 @@ export function migrate(raw, legacy = { bestScore: 0 }) {
 /**
  * The record with a delta added (a fresh, sanitized object; the input is not changed). A delta may carry
  * xp, bestScore (max), stats counters (kills/weapons/matches/medals sub-counts), tally ({ callsign: { n, at } }:
- * n adds, at = max), cosmetics (replaces the given kinds), controls (the whole section, replaced) and seen ({ rank }: max).
+ * n adds, at = max), cosmetics (replaces the given kinds), controls (schema.js mergeControls: the given parts replace
+ * the current ones, so a whole section replaces all of it and a partial one leaves the rest alone) and seen ({ rank }: max).
  */
 export function applyDelta(record, delta) {
     const r = sanitize(record), d = obj(delta), ds = obj(own(d, 'stats'));
@@ -165,7 +166,7 @@ export function applyDelta(record, delta) {
     const cos = own(d, 'cosmetics');
     if (isObj(cos)) for (const kind of Object.keys(r.cosmetics)) if (typeof own(cos, kind) === 'string') r.cosmetics[kind] = cos[kind];
     const ctl = own(d, 'controls');
-    if (isObj(ctl)) r.controls = cleanControls(ctl);
+    if (isObj(ctl)) r.controls = mergeControls(r.controls, ctl);
     const seen = own(own(d, 'seen'), 'rank');
     if (typeof seen === 'number' && Number.isFinite(seen)) r.seen.rank = Math.max(r.seen.rank, seen);
     return sanitize(r);

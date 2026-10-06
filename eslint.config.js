@@ -7,7 +7,10 @@ export default [
     {
         files: ['src/**/*.js'],
         // shared with the Node server: their own, stricter blocks below
-        ignores: ['src/sim/**', 'src/career/catalog.js', 'src/career/medals.js'],
+        ignores: [
+            'src/sim/**', 'src/career/catalog.js', 'src/career/medals.js',
+            'src/controls/schema.js', 'src/controls/assist.js', 'src/controls/keymap.js', 'src/controls/padFamily.js', 'src/controls/padLayouts.js', 'src/controls/prompts.js',
+        ],
         languageOptions: {
             ecmaVersion: 2022,
             sourceType: 'module',
@@ -52,6 +55,27 @@ export default [
                 patterns: [{
                     regex: '^(?!\\./[\\w-]+\\.js$)',
                     message: 'pure career modules (shared with the server) may import only ./*.js',
+                }],
+            }],
+            'no-restricted-globals': ['error', 'document', 'window', 'localStorage', 'navigator', 'THREE', 'performance'],
+        },
+    },
+    {
+        // The pure controls modules (schema, shaping, and the key map, pad family, pad layout and prompt tables that
+        // follow) are loaded by the career save and by Node tests: no browser globals, and only sibling modules may
+        // be imported. src/controls/controls.js (the live store) is a browser module and stays in the first block.
+        files: ['src/controls/schema.js', 'src/controls/assist.js', 'src/controls/keymap.js', 'src/controls/padFamily.js', 'src/controls/padLayouts.js', 'src/controls/prompts.js'],
+        languageOptions: {
+            ecmaVersion: 2022,
+            sourceType: 'module',
+            globals: {},
+        },
+        rules: {
+            'no-unused-vars': ['warn', { args: 'none', caughtErrors: 'none' }],
+            'no-restricted-imports': ['error', {
+                patterns: [{
+                    regex: '^(?!\\./[\\w-]+\\.js$)',
+                    message: 'pure controls modules may import only ./*.js',
                 }],
             }],
             'no-restricted-globals': ['error', 'document', 'window', 'localStorage', 'navigator', 'THREE', 'performance'],
