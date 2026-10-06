@@ -1554,6 +1554,97 @@ const probes = {
             && !reloaded.dialog && reloaded.savedPreset === 'tilt' && reloaded.asked === 0 && reloaded.startVisible;
         return { offered, picked, flying, reloaded, pass };
     }, { query: '?invulnerable', context: PHONE, init: () => { window.__perm = []; window.DeviceMotionEvent.requestPermission = () => { window.__perm.push(navigator.userActivation.isActive); return Promise.resolve('granted'); }; } }),
+    // MOB-02 (D-03): Settings → Touch controls. Each preset has its own sensitivity, dead zone, invert, button size
+    // and opacity; a change applies at once (no reload) and is stored in the career. The Pro wheel pickers show only
+    // for the Pro wheels; Hybrid hides the left wheel and turns the right one into a small stick (yaw, throttle).
+    touchTuning: Object.assign(async page => {
+        await worldReady(page);
+        const first = await page.evaluate(async () => {
+            const { controls, setControls } = await import('./src/controls/controls.js');
+            const { touchAxes, updateTouchAxes } = await import('./src/ui/touch.js');
+            const { openSettings, closeSettings } = await import('./src/game/session.js');
+            const { flush } = await import('./src/career/career.js');
+            const root = document.getElementById('touch-controls');
+            const el = sel => root.querySelector(sel);
+            const shown = sel => getComputedStyle(el(sel)).display !== 'none' && el(sel).getBoundingClientRect().width > 0;
+            const send = (sel, type, x, y) => {
+                const t = new Touch({ identifier: 1, target: el(sel), clientX: x, clientY: y }), held = type === 'touchend' ? [] : [t];
+                el(sel).dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, changedTouches: [t], touches: held, targetTouches: held }));
+            };
+            /** Push a wheel or stick dx right and dy down from its centre, read the axes, let go. */
+            const push = (sel, dx, dy) => {
+                const r = el(sel).getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+                send(sel, 'touchstart', x, y); send(sel, 'touchmove', x + dx, y + dy);
+                updateTouchAxes(); const a = { ...touchAxes };
+                send(sel, 'touchend', x + dx, y + dy);
+                return a;
+            };
+            const field = key => document.querySelector(`#settings-dialog [data-control="touch.${key}"]`);
+            /** Change one Touch controls field the way the player does: Settings open, the field's own event, Done. */
+            const set = (key, value) => {
+                openSettings();
+                const f = field(key), visible = f.offsetParent !== null;
+                if (f.type === 'checkbox') f.checked = value; else f.value = String(value);
+                f.dispatchEvent(new Event(f.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
+                closeSettings();
+                return visible;
+            };
+            const fields = () => ({ preset: field('preset').value, sensitivity: field('sensitivity').value, deadzone: field('deadzone').value, invert: field('invert').checked, size: field('size').value, opacity: field('opacity').value });
+            const pickers = () => { openSettings(); const box = document.querySelector('.tc-wheel-slots'), on = !!box && !box.hidden && box.offsetParent !== null; closeSettings(); return on; };
+            const tune = () => ({ ...controls().touch.tune.arcade });
+
+            setControls({ touch: { preset: 'arcade' } });
+            const base = push('.tc-left', 28, 0);                     // half deflection, sensitivity 1
+            const fieldsVisible = set('sensitivity', 2);
+            const fast = { stored: tune().sensitivity, axes: push('.tc-left', 28, 0) };
+            set('deadzone', 0.3);
+            const inside = { stored: tune().deadzone, axes: push('.tc-left', 11, 0) };  // a 0.2 deflection, inside the dead zone
+            const up = push('.tc-left', 0, -28);
+            set('invert', true);
+            const inverted = { stored: tune().invert, axes: push('.tc-left', 0, -28) };
+            set('size', 1.5);
+            const big = { stored: tune().size, width: parseFloat(getComputedStyle(el('.tc-left')).width), scale: root.style.getPropertyValue('--tc-scale') };
+            set('opacity', 0.5);
+            const faded = { stored: tune().opacity, wheel: getComputedStyle(el('.tc-left')).opacity, gun: getComputedStyle(el('.tc-gun')).opacity };
+            const arcade = { fields: fields(), pickers: pickers() };
+
+            set('preset', 'pro');
+            const pro = { saved: controls().touch.preset, overlay: root.dataset.preset, fields: fields(), pickers: pickers(), width: parseFloat(getComputedStyle(el('.tc-left')).width), opacity: getComputedStyle(el('.tc-left')).opacity };
+
+            set('preset', 'hybrid');                                   // needs tilt: the select asks for motion access first
+            await new Promise(r => setTimeout(r, 50));                 // the answer arrives
+            const hybrid = {
+                saved: controls().touch.preset, asks: window.__asks, overlay: root.dataset.preset, left: shown('.tc-left'), small: el('.tc-right').classList.contains('tc-small'),
+                smallWidth: parseFloat(getComputedStyle(el('.tc-right')).width), boost: shown('.tc-boost'), level: shown('.tc-level'), pickers: pickers(), fields: fields(),
+                right: push('.tc-right', 25, 0), up: push('.tc-right', 0, -25), down: push('.tc-right', 0, 25),
+            };
+            flush();
+            return { fieldsVisible, base, fast, inside, up, inverted, big, faded, arcade, pro, hybrid };
+        });
+        await page.reload({ waitUntil: 'load' });
+        await worldReady(page);
+        const reloaded = await page.evaluate(async () => {
+            const { controls } = await import('./src/controls/controls.js');
+            const tune = controls().touch.tune;
+            return { preset: controls().touch.preset, select: document.querySelector('#settings-dialog [data-control="touch.preset"]').value, arcade: tune.arcade, pro: tune.pro };
+        });
+        const { fieldsVisible, base, fast, inside, up, inverted, big, faded, arcade, pro, hybrid } = first;
+        const near = (a, b, tolerance) => Math.abs(a - b) <= tolerance;
+        const defaults = f => f.sensitivity === '1' && f.deadzone === '0.12' && f.invert === false && f.size === '1' && f.opacity === '1';
+        const pass = fieldsVisible && base.roll > 0 && fast.stored === 2 && near(fast.axes.roll / base.roll, 2, 0.05) && fast.axes.roll <= 1
+            && inside.stored === 0.3 && inside.axes.roll === 0 && inside.axes.pitch === 0
+            && up.pitch < 0 && inverted.stored === true && inverted.axes.pitch > 0
+            && big.stored === 1.5 && near(big.width, 225, 2) && big.scale === '1.5'
+            && faded.stored === 0.5 && faded.wheel === '0.5' && faded.gun === '0.5'
+            && arcade.fields.preset === 'arcade' && arcade.fields.sensitivity === '2' && arcade.fields.deadzone === '0.3' && arcade.fields.invert && arcade.fields.size === '1.5' && arcade.fields.opacity === '0.5' && !arcade.pickers
+            && pro.saved === 'pro' && pro.overlay === 'pro' && pro.fields.preset === 'pro' && defaults(pro.fields) && pro.pickers && near(pro.width, 150, 2) && pro.opacity === '1'
+            && hybrid.saved === 'hybrid' && hybrid.asks === 1 && hybrid.overlay === 'hybrid' && !hybrid.left && hybrid.small && near(hybrid.smallWidth, 110, 2)
+            && !hybrid.boost && hybrid.level && !hybrid.pickers && hybrid.fields.preset === 'hybrid' && defaults(hybrid.fields)
+            && hybrid.right.yaw < 0 && hybrid.up.throttleUp > 0 && hybrid.up.throttleDown === 0 && hybrid.down.throttleDown > 0 && hybrid.down.throttleUp === 0
+            && reloaded.preset === 'hybrid' && reloaded.select === 'hybrid' && reloaded.arcade.sensitivity === 2 && reloaded.arcade.deadzone === 0.3
+            && reloaded.arcade.invert === true && reloaded.arcade.size === 1.5 && reloaded.arcade.opacity === 0.5 && reloaded.pro.sensitivity === 1;
+        return { ...first, reloaded, pass };
+    }, { query: '?autostart&invulnerable', context: PHONE, init: () => { window.__asks = 0; window.DeviceMotionEvent.requestPermission = () => { window.__asks++; return Promise.resolve('granted'); }; } }),
     // SIM-03: single-player Ace Hunt flies exactly as recorded in tests/fixtures/ace-trace.json (same seed, every
     // tier). Each tier is flown twice on fresh loads first: the harness must be deterministic before it is a gate.
     aceTrace: Object.assign(async page => {

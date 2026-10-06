@@ -8,9 +8,14 @@
  *   Tilt         no wheels: tilting the phone steers pitch and roll, with a little yaw into the turn. Automatic
  *                throttle and BOOST as on the stick; LEVEL recentres.
  *   Pro wheels   two wheels: by default left up/down = pitch, left/right = yaw; right up/down = throttle,
- *                left/right = roll. Settings → Touch wheels puts any axis on any wheel direction (setting
+ *                left/right = roll. Settings → Touch controls puts any axis on any wheel direction (setting
  *                touchWheels). The TILT toggle belongs to this preset.
+ *   Hybrid       tilt steers pitch and roll; a small stick under the right thumb gives yaw (left/right) and
+ *                throttle (up/down). No BOOST; LEVEL recentres.
  *   buttons      GUN (hold) beside the right wheel / BOOST · MSL · FLR · BOMB · NAP · LASER above it, on every preset
+ *   tuning       Settings → Touch controls: each preset has its own sensitivity, dead zone, invert pitch, button
+ *                size and opacity (the career's controls). They apply at once: size and opacity are the CSS
+ *                variables --tc-scale and --tc-opacity on the overlay.
  *   indicator    between the thumbs (ui/motionIndicator.js, shared with desktop)
  *   objective    compact on phones; tap it to expand or collapse
  *   top right    ⏸ pause · TILT · LEVEL · ☾/☀ night/day · ⛶ fullscreen
@@ -38,8 +43,9 @@
 import { state } from '../state.js';
 import { maxSpeed } from '../config.js';
 import { onSettingChange, setSetting, settings } from '../core/settings.js';
-import { onControlsChange, touchPreset, touchTune } from '../controls/controls.js';
-import { autoThrottle, coordinatedYaw, stickRadial } from '../controls/assist.js';
+import { controls, onControlsChange, setControls, touchPreset, touchTune } from '../controls/controls.js';
+import { TOUCH_LIMITS, TOUCH_PRESETS } from '../controls/schema.js';
+import { autoThrottle, axis, coordinatedYaw, stickRadial } from '../controls/assist.js';
 import { askMotion, motionNeedsTap, motionPermission, onMotionPermission } from './motion.js';
 import { maybeOfferChooser } from './presetChooser.js';
 import { _steerCursorEl } from './dom.js';
@@ -50,8 +56,8 @@ import { showNotification } from './notifications.js';
 
 export const touchAxes = { pitch: 0, roll: 0, yaw: 0, throttleUp: 0, throttleDown: 0, shoot: false };
 
-const WHEEL_TRAVEL = 56;   // px — knob travel from the centre
-const WHEEL_DEADZONE = 0.12;
+const WHEEL_TRAVEL = 56;      // px — knob travel from the centre, at button size 1
+const SMALL_STICK = 110 / 150; // Hybrid's small stick against a full wheel (style.css .tc-small)
 const TILT = Object.freeze({
     max: 40,          // degrees away from the reference for full deflection
     deadzone: 5,      // degrees ignored around the reference
@@ -74,27 +80,34 @@ let root = null, boost = false, autoThrottleOn = false; // the overlay element �
 let overlay = 'arcade', settled = false;                // the preset being flown · the page has finished loading its modules
 const noticed = new Set();                              // TILT_NOTICE reasons already shown on this page
 const _stick = [0, 0], _throttle = { up: 0, down: 0 };  // scratch for the shaping helpers (no per-frame garbage)
-const wheels = {};         // name → { id, x, y, release, lockX, lockY, el }
+const wheels = {};         // name → { id, x, y, release, lockX, lockY, travel, el }
 // Wheel directions, in the order of settings.touchWheels
 const SLOTS = [['left', 'y', 'Left wheel ↕'], ['left', 'x', 'Left wheel ↔'], ['right', 'y', 'Right wheel ↕'], ['right', 'x', 'Right wheel ↔']];
 const AXES = { pitch: 'Pitch', yaw: 'Yaw', roll: 'Roll', throttle: 'Throttle' };
 const layout = () => settings.touchWheels.split(',');
+// Settings → Touch controls: the preset names, and the sliders as [data-control name, label, step]. The names are
+// what the probes and the settings audit select on; the part after 'touch.' is the tune key (limits: schema.js TOUCH_LIMITS)
+const PRESET_NAMES = { arcade: 'Arcade stick', tilt: 'Tilt', pro: 'Pro dual-wheels', hybrid: 'Hybrid' };
+const TUNE_SLIDERS = [['touch.sensitivity', 'Sensitivity', 0.05], ['touch.deadzone', 'Dead zone', 0.01], ['touch.size', 'Button size', 0.05], ['touch.opacity', 'Opacity', 0.05]];
+const tuneKey = name => name.slice('touch.'.length);
 
 const flying = () => !state.awaitingStart && !state.isPaused && !state.isGameOver && !document.getElementById('splash-screen');
 const clamp1 = v => Math.max(-1, Math.min(1, v));
-const dead = v => (Math.abs(v) < WHEEL_DEADZONE ? 0 : Math.sign(v) * (Math.abs(v) - WHEEL_DEADZONE) / (1 - WHEEL_DEADZONE));
 const local = text => showNotification(text, false, { local: true }); // device messages are never shared
-const needsTilt = preset => preset === 'tilt'; // Hybrid joins with its own overlay
+const needsTilt = preset => preset === 'tilt' || preset === 'hybrid';
 
-/** A wheel follows one finger: x, y in -1…1 (y down = +1), back to 0 when released. lockX: only up/down; lockY: only left/right. */
+/**
+ * A wheel follows one finger: x, y in -1…1 (y down = +1), back to 0 when released. lockX: only up/down; lockY: only
+ * left/right. `travel` is the knob's reach in px; it grows with the button size, so full deflection stays at the edge.
+ */
 function makeWheel(name, el) {
-    const knob = el.querySelector('.tc-knob'), w = { id: null, x: 0, y: 0, lockX: false, lockY: false, el };
+    const knob = el.querySelector('.tc-knob'), w = { id: null, x: 0, y: 0, lockX: false, lockY: false, travel: WHEEL_TRAVEL, el };
     const move = t => {
         const r = el.getBoundingClientRect();
         let dx = w.lockX ? 0 : t.clientX - (r.left + r.width / 2), dy = w.lockY ? 0 : t.clientY - (r.top + r.height / 2);
         const len = Math.hypot(dx, dy);
-        if (len > WHEEL_TRAVEL) { dx *= WHEEL_TRAVEL / len; dy *= WHEEL_TRAVEL / len; }
-        w.x = dx / WHEEL_TRAVEL; w.y = dy / WHEEL_TRAVEL;
+        if (len > w.travel) { dx *= w.travel / len; dy *= w.travel / len; }
+        w.x = dx / w.travel; w.y = dy / w.travel;
         knob.style.transform = `translate(${dx}px, ${dy}px)`;
     };
     w.release = () => { w.id = null; w.x = w.y = 0; knob.style.transform = ''; };
@@ -140,7 +153,7 @@ function enable() {
     makeWheel('left', root.querySelector('.tc-left'));
     makeWheel('right', root.querySelector('.tc-right'));
     laserButton = root.querySelector('[data-tap="laser"]');
-    buildLayoutPicker();
+    buildTouchSettings();
     applyPreset();
     onControlsChange(applyPreset);
     onMotionPermission(applyPreset);
@@ -323,22 +336,30 @@ function applyPreset() {
     if (needsTilt(saved)) { if (allowed) startTilt('preset'); else if (tilt) stopTilt(); }
     else if (tilt && (saved !== 'pro' || tilt.by === 'preset')) stopTilt();
     if (tilt) tilt.deadzone = needsTilt(saved) ? touchTune(saved).deadzone * TILT.max : TILT.deadzone;
-    // Hybrid gets its own overlay next; until then it flies the Arcade stick
-    const flown = saved === 'hybrid' ? 'arcade' : saved;
     // A tilt preset flies the Arcade stick until tilt is live on this page (allowed, and the sensor reports)
-    overlay = needsTilt(saved) && !(tilt && !tilt.silent) ? 'arcade' : flown;
+    overlay = needsTilt(saved) && !(tilt && !tilt.silent) ? 'arcade' : saved;
     root.dataset.preset = overlay;
     root.toggleAttribute('data-tilt-wanted', needsTilt(saved) && motionNeedsTap()); // LEVEL stays up: its tap asks
     releaseAll();
     tiltNotice();
+    // Button size and opacity belong to the preset being flown; a bigger wheel gives its knob more room
+    const tune = touchTune(overlay);
+    root.style.setProperty('--tc-scale', String(tune.size));
+    root.style.setProperty('--tc-opacity', String(tune.opacity));
+    for (const w of Object.values(wheels)) { w.travel = WHEEL_TRAVEL * tune.size; w.el.classList.remove('tc-small'); }
     if (overlay === 'pro') { applyLayout(); return; }
     // Arcade: the left wheel is the stick, the right wheel makes room for BOOST. Tilt: the phone steers, no wheels.
+    // Hybrid: the phone steers, and the right wheel shrinks to a small stick for yaw and throttle.
     if (overlay === 'arcade') setWheel(wheels.left, { label: 'Stick: pitch up/down, roll left/right', up: 'PITCH', side: 'ROLL' });
     else setWheel(wheels.left, { off: true });
-    setWheel(wheels.right, { off: true });
+    if (overlay === 'hybrid') {
+        setWheel(wheels.right, { label: 'Small stick: throttle up/down, yaw left/right', up: 'THR', side: 'YAW' });
+        wheels.right.el.classList.add('tc-small');
+        wheels.right.travel *= SMALL_STICK;
+    } else setWheel(wheels.right, { off: true });
 }
 
-// --- Wheel layout (Pro wheels; Settings → Touch wheels) -------------------------------------------------------
+// --- Wheel layout (Pro wheels; Settings → Touch controls) -----------------------------------------------------
 /** Hints and locks for the current layout; while tilting, pitch and roll directions lock (the phone does them). */
 function applyLayout() {
     const map = layout(), phone = a => !!tilt && (a === 'pitch' || a === 'roll');
@@ -355,22 +376,72 @@ function applyLayout() {
         w.release();
     }
 }
-/** Four pickers in the Settings dialog (touch devices only); picking an axis swaps it with the direction that had it. */
-function buildLayoutPicker() {
+/**
+ * Settings → Touch controls (touch devices only): the preset, the saved preset's sensitivity, dead zone, invert
+ * pitch, button size and opacity, and — for the Pro wheels — four pickers that put an axis on a wheel direction
+ * (picking one swaps it with the direction that had it). Every change is stored at once (controls/controls.js;
+ * the wheel directions stay a device setting) and the overlay follows on the next frame. Fixed text only, set
+ * with textContent.
+ */
+function buildTouchSettings() {
     const dialog = document.getElementById('settings-dialog');
     if (!dialog) return;
-    const box = document.createElement('fieldset');
-    box.className = 'tc-layout';
-    box.innerHTML = '<legend>Touch wheels</legend>' + SLOTS.map(([, , label], i) =>
-        `<label>${label} <select data-wheel-slot="${i}">${Object.entries(AXES).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>`).join('');
+    const make = (tag, props, ...children) => { const node = Object.assign(document.createElement(tag), props); node.append(...children); return node; };
+    const row = (text, control) => make('label', {}, `${text} `, control);
+    const control = (node, name) => { node.dataset.control = name; return node; };
+    const options = entries => entries.map(([value, text]) => make('option', { value, textContent: text }));
+
+    const presetSelect = control(make('select', {}, ...options(TOUCH_PRESETS.map(p => [p, PRESET_NAMES[p]]))), 'touch.preset');
+    const sliders = Object.fromEntries(TUNE_SLIDERS.map(([name, label, step]) => {
+        const [min, max] = TOUCH_LIMITS[tuneKey(name)];
+        return [tuneKey(name), row(label, control(make('input', { type: 'range', min, max, step }), name))];
+    }));
+    const invert = row('Invert pitch', control(make('input', { type: 'checkbox' }), 'touch.invert'));
+    const wheelPickers = make('div', { className: 'tc-wheel-slots' }, ...SLOTS.map(([, , label], i) => {
+        const select = make('select', {}, ...options(Object.entries(AXES)));
+        select.dataset.wheelSlot = String(i);
+        return row(label, select);
+    }));
+    const box = make('fieldset', { className: 'tc-layout' }, make('legend', { textContent: 'Touch controls' }),
+        row('Preset', presetSelect), sliders.sensitivity, sliders.deadzone, invert, sliders.size, sliders.opacity, wheelPickers);
     dialog.querySelector('.menu-buttons')?.before(box);
-    const sync = () => { const map = layout(); box.querySelectorAll('select').forEach((s, i) => { s.value = map[i]; }); };
+
+    /** The fields show the saved preset (the Arcade stick while none is chosen) and its tuning. */
+    const sync = () => {
+        const preset = touchPreset(), tune = touchTune(preset), map = layout();
+        presetSelect.value = preset;
+        for (const input of box.querySelectorAll('input[data-control]')) {
+            const key = tuneKey(input.dataset.control);
+            if (input.type === 'checkbox') input.checked = tune[key]; else input.value = String(tune[key]);
+        }
+        wheelPickers.hidden = preset !== 'pro';
+        wheelPickers.querySelectorAll('select').forEach((s, i) => { s.value = map[i]; });
+    };
+    // Sliders report on 'input' while they move; a select may only report 'change'. A value that is already stored is skipped.
+    const store = e => {
+        const name = e.target.dataset?.control;
+        if (!name) return;
+        const key = tuneKey(name);
+        if (key === 'preset') {
+            const preset = e.target.value;
+            if (preset === controls().touch.preset) return;
+            if (needsTilt(preset) && motionNeedsTap()) askMotion(); // first, inside this gesture (ui/motion.js)
+            setControls({ touch: { preset } });
+            return;
+        }
+        const preset = touchPreset(), value = e.target.type === 'checkbox' ? e.target.checked : Number(e.target.value);
+        if (touchTune(preset)[key] !== value) setControls({ touch: { tune: { [preset]: { [key]: value } } } });
+    };
+    box.addEventListener('input', store);
+    box.addEventListener('change', store);
     box.addEventListener('change', e => {
+        if (!('wheelSlot' in e.target.dataset)) return;
         const i = Number(e.target.dataset.wheelSlot), map = layout(), j = map.indexOf(e.target.value);
         [map[i], map[j]] = [map[j], map[i]];
         setSetting('touchWheels', map.join());
     });
     onSettingChange(key => { if (key === 'touchWheels') { sync(); applyPreset(); } });
+    onControlsChange(sync);
     sync();
 }
 /** The Pro wheels' TILT button. Turning it on asks for motion access first, inside the tap (ui/motion.js). */
@@ -415,19 +486,23 @@ export function updateTouchAxes() {
         cruiseThrottle();
         return;
     }
-    if (overlay === 'tilt') {
-        // The phone is the stick: its tilt away from the reference steers, the throttle looks after itself
-        const tune = touchTune('tilt');
+    if (overlay === 'tilt' || overlay === 'hybrid') {
+        // The phone is the stick: its tilt away from the reference steers pitch and roll
+        const tune = touchTune(overlay);
         touchAxes.pitch = clamp1(tilt.pitch * tune.sensitivity) * (tune.invert ? -1 : 1);
         touchAxes.roll = clamp1(tilt.roll * tune.sensitivity);
-        touchAxes.yaw = coordinatedYaw(touchAxes.roll);
-        cruiseThrottle();
+        if (overlay === 'tilt') { touchAxes.yaw = coordinatedYaw(touchAxes.roll); cruiseThrottle(); return; } // the throttle looks after itself
+        // Hybrid: the small stick under the right thumb — right = yaw right, up = more throttle
+        const stick = wheels.right, throttle = axis(-stick.y, tune.deadzone, tune.sensitivity);
+        touchAxes.yaw = -axis(stick.x, tune.deadzone, tune.sensitivity);
+        touchAxes.throttleUp = Math.max(0, throttle);
+        touchAxes.throttleDown = Math.max(0, -throttle);
         return;
     }
-    // Each wheel direction reads "up or right" as +1: up = nose up, roll right, yaw right, more throttle
-    const v = {};
-    layout().forEach((axis, i) => { const [name, dir] = SLOTS[i], w = wheels[name]; v[axis] = dir === 'y' ? -dead(w.y) : dead(w.x); });
-    touchAxes.pitch = tilt ? clamp1(tilt.pitch) : -v.pitch;
+    // Pro wheels. Each wheel direction reads "up or right" as +1: up = nose up, roll right, yaw right, more throttle
+    const tune = touchTune('pro'), invert = tune.invert ? -1 : 1, v = {};
+    layout().forEach((name, i) => { const [wheel, dir] = SLOTS[i], w = wheels[wheel]; v[name] = axis(dir === 'y' ? -w.y : w.x, tune.deadzone, tune.sensitivity); });
+    touchAxes.pitch = (tilt ? clamp1(tilt.pitch) : -v.pitch) * invert;
     touchAxes.roll = tilt ? clamp1(tilt.roll) : v.roll;
     touchAxes.yaw = clamp1(-v.yaw - (tilt ? touchAxes.roll * TILT.yawMix : 0));
     touchAxes.throttleUp = Math.max(0, v.throttle);
