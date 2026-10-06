@@ -117,7 +117,7 @@ Plans:
   4. Ranking up unlocks paints, decals and titles. In a multiplayer match, other players see the cosmetic each pilot picked.
   5. The ace that has shot the player down most often returns by name as a nemesis and is called out when it appears.
 
-**Plans**: 10/10 plans executed
+**Plans**: 10/11 plans executed (03-11 gap closure planned)
 
 Plans:
 **Wave 1**
@@ -139,6 +139,9 @@ Plans:
 
 **Wave 5** *(blocked on Wave 4 completion)*
 - [x] 03-10-PLAN.md — Pilot identity in MP: rank insignia, title, paint/decal/trail + team band seen by others; MP nemesis callout, skull, bonus
+
+**Gap closure** *(after 03-VERIFICATION; wave 1 of the gap set)*
+- [ ] 03-11-PLAN.md — gap closure: the results screen lists every human pilot with XP total and medal chips, with bots in a compact top 5 (MATCH-03/04); unit kills in match modes reach lifetime stats while live (IN-06, PROF-03); the room dialog's fallback caps come from ROOM_CAPS (MATCH-08)
 
 **UI hint**: yes
 **Branch**: `master` only (single trunk since 2026-10-03).
