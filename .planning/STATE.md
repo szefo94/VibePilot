@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 3
 current_phase_name: Pilot Career and Match Loop
 status: verifying
-stopped_at: Completed 03-10-PLAN.md
-last_updated: "2026-10-04T18:22:28.229Z"
+stopped_at: Completed 03-11-PLAN.md
+last_updated: "2026-10-06T10:33:05.964Z"
 last_activity: 2026-10-04
 last_activity_desc: Phase 3 execution started
-state_head: 5418a2b3b2fb7b6a7435ace69f324a0e278dff1d
+state_head: e1cc95ca2df975810e7f8b7e6dea009554c487a4
 progress:
   total_phases: 6
   completed_phases: 1
-  total_plans: 28
-  completed_plans: 24
+  total_plans: 29
+  completed_plans: 25
   percent: 17
 ---
 
@@ -80,6 +80,7 @@ Progress: [██░░░░░░░░] 17%
 | Phase 03 P08 | 12 min | 2 tasks | 8 files |
 | Phase 03 P09 | 34 min | 3 tasks | 13 files |
 | Phase 03 P10 | 47 min | 3 tasks | 13 files |
+| Phase 03 P11 | 56 min | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -163,6 +164,8 @@ Recent decisions affecting current work:
 - [Phase 03]: 03-09: the MP nemesis (HELLO.nem, pool or SP ace callsign only, never a human's callsign) names the enemy ace slot at creation or the next warmup (director.restart renames before restarting)
 - [Phase 03]: 03-10: remote pilot looks are catalog ids cleaned on the server and again on the client; remote views are built only after worldReady
 - [Phase 03]: 03-10: the MP nemesis skull and callout apply only to enemy bots; the callout resets on a fresh warmup (or live after results) and re-checks the roster then; ramming the nemesis gives no bonus
+- [Phase 03]: 03-11: results list every human pilot (p<id> keys of MATCH end xp/medals, DOM-built, textContent only); bots only in a compact best-by-kills top 5; full room uses a centred two-column panel
+- [Phase 03]: 03-11: match-mode unit kills count via careerLink playerKill (kind unit, scoringNow only); FALLBACK_CAPS = ROOM_CAPS
 
 ### Pending Todos
 
@@ -191,6 +194,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-04T18:22:28.133Z
-Stopped at: Completed 03-10-PLAN.md
+Last session: 2026-10-06T10:33:05.866Z
+Stopped at: Completed 03-11-PLAN.md
 Resume file: None
