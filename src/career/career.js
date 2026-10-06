@@ -6,18 +6,20 @@
  *   addCareerXp(a, source)                 career XP (progression.js addXP feeds it per the career mode)
  *   countKill · countDeath · countMedal · recordMatch · noteRun · tallyDowned   stats inputs
  *   nemesis() · careerPilot() · setCosmetics(c)   the most-downed-by callsign, the public look, the Hangar choice
+ *   setCareerControls(patch)               control choices (src/controls/controls.js is the store the game reads)
  *   setCareerMode('sp' | 'mp-match' | 'mp-free')  sp: XP 1:1 · mp-free: XP × MP_BONUS · mp-match: the server pays
  *   flush() · scheduleFlush() · requestPersist() · onCareerChange(fn) · careerReadOnly()
  *   exportCareerCode() · readImportCode(text) · applyImport(record)   the career as a code, and back
  *   previousPilot() · restorePreviousPilot()   the pilot the last import replaced, and undoing that import
- * Flush points: every 60 s of flying, game over, pagehide and visibilitychange → hidden, rank-ups and cosmetics
- * (coalesced to one flush within 1 s).
+ * Flush points: every 60 s of flying, game over, pagehide and visibilitychange → hidden, rank-ups, cosmetics and
+ * control choices (coalesced to one flush within 1 s).
  */
 import { state } from '../state.js';
 import { onHook } from '../game/hooks.js';
 import { onXp } from '../game/progression.js';
 import { showNotification } from '../ui/notifications.js';
 import { MEDALS, MP_BONUS, RANKS, cleanCosmetics, cleanPilot, rankForXp, rankInfo } from './catalog.js';
+import { mergeControls } from '../controls/schema.js';
 import { CAREER_KEY, KILL_KINDS, NEWER_NOTICE, WEAPON_KEYS, applyDelta, cleanCallsign, decodeCode, exportCode, flushDelta, loadRecord, preImportRecord, replaceRecord, restorePreImport, writePrimary } from './save.js';
 
 const MODES = new Set(['sp', 'mp-match', 'mp-free']);
@@ -26,7 +28,7 @@ const FLUSH_EVERY_S = 60, SCHEDULE_MS = 1000, MAX_FRAME_S = 0.25; // a frame aft
 const newDelta = () => ({
     xp: 0, bestScore: 0,
     stats: { flownS: 0, sorties: 0, missions: 0, aces: 0, deaths: 0, kills: {}, weapons: {}, matches: {}, medals: {} },
-    tally: {}, cosmetics: null, seen: null,
+    tally: {}, cosmetics: null, controls: null, seen: null,
 });
 
 const loaded = loadRecord();
@@ -128,6 +130,15 @@ export function careerPilot() {
 export function setCosmetics(c) {
     const view = careerView();
     pending.cosmetics = cleanCosmetics({ ...view.cosmetics, ...(c && typeof c === 'object' ? c : {}) }, rankForXp(view.xp));
+    emit();
+    scheduleFlush();
+}
+/**
+ * Control choices (schema.js mergeControls): the patch's valid parts replace the current ones, e.g.
+ * { touch: { preset: 'pro' } }. A read-only career keeps them in memory, as it does cosmetics.
+ */
+export function setCareerControls(patch) {
+    pending.controls = mergeControls(careerView().controls, patch);
     emit();
     scheduleFlush();
 }

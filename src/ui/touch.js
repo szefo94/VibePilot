@@ -1,9 +1,14 @@
 /**
- * Phone / tablet controls: an on-screen overlay with two wheels, plus optional tilt steering from the motion sensor.
+ * Phone / tablet controls: an on-screen overlay, laid out by the pilot's phone preset (controls/controls.js), plus
+ * optional tilt steering from the motion sensor.
  *
- *   wheels       by default left up/down = pitch, left/right = yaw; right up/down = throttle, left/right = roll.
- *                Settings → Touch wheels puts any axis on any wheel direction (setting touchWheels).
- *   buttons      GUN (hold) beside the right wheel · MSL · FLR · BOMB · NAP · LASER above it
+ *   Arcade stick the default: the left stick steers — up/down = pitch (up = nose up), left/right = roll, with a
+ *                little yaw into the turn. Throttle is automatic (it holds a cruise speed); BOOST (hold), where the
+ *                right wheel would be, is full throttle.
+ *   Pro wheels   two wheels: by default left up/down = pitch, left/right = yaw; right up/down = throttle,
+ *                left/right = roll. Settings → Touch wheels puts any axis on any wheel direction (setting
+ *                touchWheels). The TILT toggle belongs to this preset.
+ *   buttons      GUN (hold) beside the right wheel / BOOST · MSL · FLR · BOMB · NAP · LASER above it, on every preset
  *   indicator    between the thumbs (ui/motionIndicator.js, shared with desktop)
  *   objective    compact on phones; tap it to expand or collapse
  *   top right    ⏸ pause · TILT · ☾/☀ night/day · ⛶ fullscreen
@@ -19,11 +24,16 @@
  * It switches on for touch screens (coarse pointer) or at the first touch anywhere. Values land in `touchAxes`,
  * which input.js adds to the gamepad axes, so flight.js needs no touch-specific code. Mouse steering is turned
  * off for the session (not saved), since taps would otherwise move the steering cursor.
+ * Automatic throttle runs from the start on a touch-first device; on anything else (a touch-screen laptop) it waits
+ * until an overlay control is touched, so a stray tap on the screen never takes the throttle away from the keyboard.
  * Fullscreen and the iPhone motion permission need a completed tap, so those buttons act on touchend/click.
  * Tilt needs a secure page (https:// or localhost).
  */
 import { state } from '../state.js';
+import { maxSpeed } from '../config.js';
 import { onSettingChange, setSetting, settings } from '../core/settings.js';
+import { onControlsChange, touchPreset, touchTune } from '../controls/controls.js';
+import { autoThrottle, coordinatedYaw, stickRadial } from '../controls/assist.js';
 import { _steerCursorEl } from './dom.js';
 import { aimingLaser } from '../player/plane.js';
 import { tryDeployFlares, tryDropBomb, tryDropNapalm, tryFireMissile } from '../combat/weapons.js';
@@ -43,6 +53,8 @@ const TILT = Object.freeze({
     yawMix: 0.2,      // roll also yaws a little, so turns stay coordinated
 });
 let enabled = false, tilt = null, laserButton = null; // tilt: { g, ref, samples, pitch, roll, source } while tilt steering is on
+let root = null, boost = false, autoThrottleOn = false; // the overlay element · BOOST held · automatic throttle may run
+const _stick = [0, 0], _throttle = { up: 0, down: 0 };  // scratch for the shaping helpers (no per-frame garbage)
 const wheels = {};         // name → { id, x, y, release, lockX, lockY, el }
 // Wheel directions, in the order of settings.touchWheels
 const SLOTS = [['left', 'y', 'Left wheel ↕'], ['left', 'x', 'Left wheel ↔'], ['right', 'y', 'Right wheel ↕'], ['right', 'x', 'Right wheel ↔']];
@@ -82,11 +94,12 @@ function enable() {
     settings.mouseSteering = false; // session only — taps must not steer
     _steerCursorEl.style.display = 'none';
 
-    const root = document.createElement('div');
+    root = document.createElement('div');
     root.id = 'touch-controls';
     root.innerHTML = `
         <div class="tc-wheel tc-left"><span class="tc-hint tc-up"></span><span class="tc-hint tc-down"></span><span class="tc-hint tc-left-hint"></span><div class="tc-knob"></div></div>
         <div class="tc-wheel tc-right"><span class="tc-hint tc-up"></span><span class="tc-hint tc-down"></span><span class="tc-hint tc-left-hint"></span><div class="tc-knob"></div></div>
+        <button type="button" class="tc-boost" data-hold="boost">BOOST</button>
         <div class="tc-weapons">
             <button type="button" class="tc-gun" data-hold="shoot">GUN</button>
             <button type="button" data-tap="missile">MSL</button>
@@ -108,15 +121,19 @@ function enable() {
     makeWheel('right', root.querySelector('.tc-right'));
     laserButton = root.querySelector('[data-tap="laser"]');
     buildLayoutPicker();
-    applyLayout();
+    applyPreset();
+    onControlsChange(applyPreset);
+    // Touch-first devices fly with automatic throttle at once; elsewhere it starts with the first touch on a control
+    autoThrottleOn = matchMedia('(pointer: coarse)').matches;
+    root.addEventListener('touchstart', () => { autoThrottleOn = true; }, { capture: true, passive: true });
     // Objective panel: one compact line on phones; tap to expand or collapse
     const objective = document.getElementById('objective');
     objective?.classList.add('compact');
     objective?.addEventListener('click', () => objective.classList.toggle('compact'));
 
-    // Hold button (gun)
+    // Hold buttons (gun, boost)
     for (const b of root.querySelectorAll('[data-hold]')) {
-        const set = on => { touchAxes.shoot = on; b.classList.toggle('held', on); };
+        const set = on => { if (b.dataset.hold === 'boost') boost = on; else touchAxes.shoot = on; b.classList.toggle('held', on); };
         b.addEventListener('touchstart', e => { e.preventDefault(); set(true); }, { passive: false });
         b.addEventListener('touchend', e => { e.preventDefault(); set(false); }, { passive: false });
         b.addEventListener('touchcancel', () => set(false));
@@ -131,11 +148,12 @@ function enable() {
         b.addEventListener('touchend', e => { e.preventDefault(); activate(b.dataset.activate, b); }, { passive: false });
         b.addEventListener('click', () => activate(b.dataset.activate, b));
     }
-    // Losing the page (call, app switch) must not leave the gun firing or a wheel held
+    // Losing the page (call, app switch) must not leave the gun firing, the boost on or a wheel held
     document.addEventListener('visibilitychange', () => {
         if (!document.hidden) return;
         for (const w of Object.values(wheels)) w.release();
-        touchAxes.shoot = false; root.querySelector('[data-hold]').classList.remove('held');
+        touchAxes.shoot = false; boost = false;
+        for (const b of root.querySelectorAll('[data-hold]')) b.classList.remove('held');
     });
     document.addEventListener('fullscreenchange', () => root.querySelector('[data-activate="fullscreen"]').setAttribute('aria-pressed', String(!!document.fullscreenElement)));
 }
@@ -224,10 +242,42 @@ function onOrientation(e) {
 }
 function setTiltMode(on) {
     document.body.classList.toggle('tilt-on', on);
-    applyLayout();
+    applyPreset();
+}
+/** Tilt steering off: sensors released, the toggle and the LEVEL button back to rest (the caller lays the overlay out). */
+function stopTilt() {
+    tilt = null; window.removeEventListener('devicemotion', onMotion); window.removeEventListener('deviceorientation', onOrientation);
+    root.querySelector('[data-activate="tilt"]').setAttribute('aria-pressed', 'false');
+    document.body.classList.remove('tilt-on');
 }
 
-// --- Wheel layout (Settings → Touch wheels) ------------------------------------------------------------------
+// --- Presets (controls/controls.js touchPreset) ---------------------------------------------------------------
+// Tilt and Hybrid get their own overlays next; until then a saved 'tilt' or 'hybrid' flies the Arcade stick, so
+// every stored preset flies.
+const overlayPreset = () => (touchPreset() === 'pro' ? 'pro' : 'arcade');
+
+/** Lay the overlay out for the preset in use: at start, and whenever the control choices change. */
+function applyPreset() {
+    if (!root) return;
+    const preset = overlayPreset();
+    root.dataset.preset = preset;
+    boost = false; root.querySelector('.tc-boost').classList.remove('held');
+    if (preset === 'pro') { applyLayout(); return; }
+    // Arcade: the left wheel is the stick (both directions free), the right wheel makes room for BOOST
+    if (tilt) stopTilt();
+    const stick = wheels.left, spare = wheels.right;
+    stick.lockX = stick.lockY = false;
+    stick.el.classList.remove('tc-off', 'tc-narrow');
+    stick.el.setAttribute('aria-label', 'Stick: pitch up/down, roll left/right');
+    stick.el.querySelector('.tc-up').textContent = 'PITCH';
+    stick.el.querySelector('.tc-down').textContent = '';
+    stick.el.querySelector('.tc-left-hint').textContent = 'ROLL';
+    stick.release();
+    spare.el.classList.add('tc-off'); spare.el.classList.remove('tc-narrow');
+    spare.release();
+}
+
+// --- Wheel layout (Pro wheels; Settings → Touch wheels) -------------------------------------------------------
 /** Hints and locks for the current layout; while tilting, pitch and roll directions lock (the phone does them). */
 function applyLayout() {
     const map = layout(), phone = a => !!tilt && (a === 'pitch' || a === 'roll');
@@ -259,15 +309,11 @@ function buildLayoutPicker() {
         [map[i], map[j]] = [map[j], map[i]];
         setSetting('touchWheels', map.join());
     });
-    onSettingChange(key => { if (key === 'touchWheels') { sync(); applyLayout(); } });
+    onSettingChange(key => { if (key === 'touchWheels') { sync(); applyPreset(); } });
     sync();
 }
 async function toggleTilt(button) {
-    if (tilt) {
-        tilt = null; window.removeEventListener('devicemotion', onMotion); window.removeEventListener('deviceorientation', onOrientation);
-        button.setAttribute('aria-pressed', 'false'); setTiltMode(false); local('Tilt steering off');
-        return;
-    }
+    if (tilt) { stopTilt(); applyPreset(); local('Tilt steering off'); return; }
     if (!('DeviceMotionEvent' in window) || !window.isSecureContext) {
         local(window.isSecureContext ? 'No motion sensor on this device' : 'Tilt needs https:// — use the wheels');
         return;
@@ -284,12 +330,25 @@ async function toggleTilt(button) {
     local('Tilt steering on — your current hold is level (LEVEL recentres)');
 }
 
-/** Once per frame from input.js, before the axes are read: fold the wheels and tilt into touchAxes. */
+/** Once per frame from input.js, before the axes are read: fold the stick or the wheels, and tilt, into touchAxes. */
 export function updateTouchAxes() {
     if (!enabled) return;
     if (laserButton && laserButton.getAttribute('aria-pressed') !== String(aimingLaser.visible)) laserButton.setAttribute('aria-pressed', String(aimingLaser.visible)); // F key / gamepad too
-    // Axes follow flight.js: +pitch = nose down, +roll = right, +yaw = left. Wheel up = nose up, like the ↑ key;
-    // tilting the top edge away = nose down, like pushing a flight stick.
+    // Axes follow flight.js: +pitch = nose down, +roll = right, +yaw = left. Stick or wheel up = nose up, like the
+    // ↑ key; tilting the top edge away = nose down, like pushing a flight stick.
+    if (overlayPreset() === 'arcade') {
+        // One stick: up = nose up, right = roll right with a little yaw into the turn; the throttle looks after itself
+        const tune = touchTune('arcade'), stick = wheels.left;
+        stickRadial(stick.x, stick.y, tune.deadzone, tune.sensitivity, _stick);
+        touchAxes.pitch = _stick[1] * (tune.invert ? -1 : 1);
+        touchAxes.roll = _stick[0];
+        touchAxes.yaw = coordinatedYaw(touchAxes.roll);
+        if (boost) { _throttle.up = 1; _throttle.down = 0; }
+        else if (autoThrottleOn) autoThrottle(state.speed, maxSpeed, _throttle);
+        else _throttle.up = _throttle.down = 0;
+        touchAxes.throttleUp = _throttle.up; touchAxes.throttleDown = _throttle.down;
+        return;
+    }
     // Each wheel direction reads "up or right" as +1: up = nose up, roll right, yaw right, more throttle
     const v = {};
     layout().forEach((axis, i) => { const [name, dir] = SLOTS[i], w = wheels[name]; v[axis] = dir === 'y' ? -dead(w.y) : dead(w.x); });

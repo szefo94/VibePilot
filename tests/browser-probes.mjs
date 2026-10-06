@@ -1,5 +1,7 @@
 // Focused browser regression probes (see PROJECT_REVIEW.md). Each probe loads the game in a fresh page,
 // imports the live ES modules with dynamic import() and checks one behaviour.
+// A probe may carry { init, query, context }: an init script, the page's query string (default '?autostart') and
+// Playwright context options (e.g. a phone: { viewport, hasTouch: true, isMobile: true }).
 //
 //   npm run test:browser                  # all probes
 //   npm run test:browser -- pause grace   # selected probes
@@ -1410,6 +1412,81 @@ const probes = {
         });
         return { during, after, pass: during.active && during.held && during.overlay && !after.active && !after.overlay && !after.paused && after.elapsed > during.heldAt };
     },
+    // MOB-01 (D-01, D-02, D-03, D-12): a first-time phone player flies the Arcade stick — one stick for pitch and roll
+    // with a little yaw into the turn, automatic throttle with BOOST, every weapon button on screen. The Pro wheels
+    // are one choice away and fly as before. A chosen preset is stored in the career (format 1) and survives a reload.
+    phoneArcade: Object.assign(async page => {
+        await worldReady(page);
+        const first = await page.evaluate(async () => {
+            const { controls, setControls } = await import('./src/controls/controls.js');
+            const { touchAxes, updateTouchAxes } = await import('./src/ui/touch.js');
+            const { flush } = await import('./src/career/career.js');
+            const { state } = await import('./src/state.js');
+            const { maxSpeed } = await import('./src/config.js');
+            const root = document.getElementById('touch-controls');
+            const el = sel => root?.querySelector(sel);
+            const shown = sel => !!el(sel) && getComputedStyle(el(sel)).display !== 'none' && el(sel).getBoundingClientRect().width > 0;
+            const axes = () => { updateTouchAxes(); return { ...touchAxes }; };
+            const centre = sel => { const r = el(sel).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+            const send = (sel, type, x, y) => {
+                const t = new Touch({ identifier: 1, target: el(sel), clientX: x, clientY: y }), held = type === 'touchend' ? [] : [t];
+                el(sel).dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, changedTouches: [t], touches: held, targetTouches: held }));
+            };
+            /** Push a wheel or the stick dx right and dy down from its centre, read the axes, let go. */
+            const push = (sel, dx, dy) => {
+                const [x, y] = centre(sel);
+                send(sel, 'touchstart', x, y); send(sel, 'touchmove', x + dx, y + dy);
+                const a = axes();
+                send(sel, 'touchend', x + dx, y + dy);
+                return a;
+            };
+            const WEAPONS = ['[data-hold="shoot"]', '[data-tap="missile"]', '[data-tap="flare"]', '[data-tap="bomb"]', '[data-tap="napalm"]', '[data-tap="laser"]'];
+            const look = () => ({ overlay: root?.dataset.preset, stick: shown('.tc-left'), rightWheel: shown('.tc-right'), boost: shown('.tc-boost'), tiltToggle: shown('[data-activate="tilt"]'), weapons: WEAPONS.filter(shown).length });
+            const speed = state.speed;
+
+            // a first-time pilot: nothing chosen yet, the Arcade overlay
+            const start = { savedPreset: controls().touch.preset, ...look(), rest: axes() };
+            const steer = push('.tc-left', 30, -40); // up and to the right
+            const released = axes();
+            state.speed = 0.3 * maxSpeed; const slow = axes();
+            state.speed = maxSpeed; const fast = axes();
+            const [bx, by] = centre('.tc-boost');
+            send('.tc-boost', 'touchstart', bx, by); const boosting = axes();
+            send('.tc-boost', 'touchend', bx, by); const boostOff = axes();
+
+            // the Pro wheels: today's two wheels, no automatic throttle
+            setControls({ touch: { preset: 'pro' } });
+            state.speed = 0.3 * maxSpeed;
+            const pro = { ...look(), rest: axes(), leftUp: push('.tc-left', 0, -40), rightUp: push('.tc-right', 0, -40) };
+
+            // back to the stick, saved
+            setControls({ touch: { preset: 'arcade' } });
+            const back = { savedPreset: controls().touch.preset, ...look() };
+            state.speed = speed;
+            flush();
+            return { start, steer, released, slow, fast, boosting, boostOff, pro, back };
+        });
+        await page.reload({ waitUntil: 'load' });
+        await worldReady(page);
+        const reloaded = await page.evaluate(async () => {
+            const { controls } = await import('./src/controls/controls.js');
+            const stored = JSON.parse(localStorage.getItem('vibepilot_career') ?? 'null');
+            return { savedPreset: controls().touch.preset, overlay: document.getElementById('touch-controls')?.dataset.preset, v: stored?.v, storedPreset: stored?.controls?.touch?.preset ?? null };
+        });
+        const { start, steer, released, slow, fast, boosting, boostOff, pro, back } = first;
+        const zero = a => a.pitch === 0 && a.roll === 0 && a.yaw === 0;
+        const arcadeLook = l => l.overlay === 'arcade' && l.stick && !l.rightWheel && l.boost && !l.tiltToggle && l.weapons === 6;
+        const pass = start.savedPreset === null && arcadeLook(start) && zero(start.rest)
+            && steer.pitch < 0 && steer.roll > 0 && steer.yaw < 0 && zero(released)
+            && slow.throttleUp > 0 && slow.throttleDown === 0 && fast.throttleDown > 0 && fast.throttleUp === 0
+            && boosting.throttleUp === 1 && boosting.throttleDown === 0 && boostOff.throttleUp === 0
+            && pro.overlay === 'pro' && pro.stick && pro.rightWheel && !pro.boost && pro.tiltToggle && pro.weapons === 6
+            && zero(pro.rest) && pro.rest.throttleUp === 0 && pro.rest.throttleDown === 0
+            && pro.leftUp.pitch < 0 && pro.leftUp.roll === 0 && pro.rightUp.throttleUp > 0
+            && back.savedPreset === 'arcade' && arcadeLook(back)
+            && reloaded.savedPreset === 'arcade' && reloaded.overlay === 'arcade' && reloaded.v === 1 && reloaded.storedPreset === 'arcade';
+        return { ...first, reloaded, pass };
+    }, { query: '?autostart&invulnerable', context: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true } }),
     // SIM-03: single-player Ace Hunt flies exactly as recorded in tests/fixtures/ace-trace.json (same seed, every
     // tier). Each tier is flown twice on fresh loads first: the harness must be deterministic before it is a gate.
     aceTrace: Object.assign(async page => {
@@ -1458,7 +1535,9 @@ let failed = 0;
 try {
     for (const [name, probe] of Object.entries(probes)) {
         if (only.length && !only.includes(name)) continue;
-        const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+        // a fresh context per probe (what browser.newPage() gave), so a probe can ask for a phone, reduced motion, …
+        const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, ...(probe.context ?? {}) });
+        const page = await ctx.newPage();
         const errors = [];
         page.on('pageerror', e => errors.push(e.message));
         if (probe.init) await page.addInitScript(probe.init);
@@ -1469,7 +1548,7 @@ try {
         if (errors.length) { result.pageErrors = errors; result.pass = false; }
         if (!result.pass) failed++;
         console.log(`${result.pass ? 'PASS' : 'FAIL'} ${name} ${JSON.stringify(result)}`);
-        await page.close();
+        await ctx.close();
     }
 } finally {
     await browser.close();

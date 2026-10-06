@@ -907,8 +907,17 @@ body.menu-open #rival-panel, body.menu-open #rival-warning, body.menu-open .riva
 .tc-system [data-tap="tilt"] { width: 58px; font-size: 12px !important; }
 .tc-system [aria-pressed="true"] { background: var(--hud-primary) !important; color: #000 !important; }
 .tc-rotate { display: none; }
+/* Presets (ui/touch.js applyPreset). Arcade stick: the left wheel is the stick, and BOOST (hold) sits where the
+   right wheel would be; the TILT toggle belongs to the Pro wheels */
+.tc-boost { display: none; }
+#touch-controls[data-preset="arcade"] .tc-boost {
+    display: block; position: absolute; right: calc(max(20px, env(safe-area-inset-right)) + 10px); bottom: 30px;
+    width: 130px; height: 130px; font-size: 17px; border-width: 2px; color: var(--hud-amber); border-color: var(--hud-amber);
+}
+#touch-controls[data-preset="arcade"] .tc-boost.held { background: rgba(255, 204, 0, 0.45); color: #000; }
+#touch-controls[data-preset="arcade"] [data-activate="tilt"] { display: none; }
 /* Menus own the screen; the overlay only shows while flying */
-body.menu-open #touch-controls .tc-wheel, body.menu-open #touch-controls .tc-weapons { display: none; }
+body.menu-open #touch-controls .tc-wheel, body.menu-open #touch-controls .tc-weapons, body.menu-open #touch-controls .tc-boost { display: none; }
 /* Tilt steering: the phone does pitch and roll; their wheel directions lock (ui/touch.js applyLayout) */
 #touch-controls .tc-wheel.tc-off { display: none; }
 .tc-wheel.tc-narrow { width: 90px; border-radius: 45px; }

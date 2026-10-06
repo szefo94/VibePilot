@@ -1,6 +1,6 @@
 /**
  * The pilot career record: one versioned JSON object in browser storage, with a backup copy and a migration chain.
- *   CAREER_KEY 'vibepilot_career'          the record (format 1)
+ *   CAREER_KEY 'vibepilot_career'          the record (format 1): v, xp, stats, nemesis, cosmetics, controls, seen, updatedAt
  *   BACKUP_KEY 'vibepilot_career_bak'      the previous good record, written before every primary write
  *   CORRUPT_KEY 'vibepilot_career_corrupt' a damaged primary kept for recovery before it is repaired
  *   PREIMPORT_KEY 'vibepilot_career_preimport' the pilot the last import replaced — no save rotates it, so it can be restored
@@ -13,9 +13,13 @@
  * (source 'newer'), and writes no career key while it is there — the newer client's save stays intact.
  *   exportCode(record) · decodeCode(text)           'VP1.<base64url UTF-8 JSON>.<fnv1a>' — only the record goes in
  * Rank is never stored: it is derived from xp (catalog.js rankForXp). Nothing here throws; storage failures warn.
+ * `controls` (the pilot's control choices: phone preset and tuning, gamepad tuning per family, key bindings —
+ * src/controls/schema.js cleanControls) joined the record inside format 1: a record without it loads with the
+ * defaults, and an older VibePilot simply drops the section on its next write — nothing else in the career changes.
  */
 import { storageGet, storageSet } from '../core/storage.js';
 import { MAX_RANK, MEDALS, cleanCosmetics, rankForXp } from './catalog.js';
+import { cleanControls } from '../controls/schema.js';
 
 export const CAREER_KEY = 'vibepilot_career', BACKUP_KEY = 'vibepilot_career_bak', CORRUPT_KEY = 'vibepilot_career_corrupt';
 export const PREIMPORT_KEY = 'vibepilot_career_preimport';
@@ -67,6 +71,7 @@ export function emptyRecord() {
         },
         nemesis: { tally: {} },
         cosmetics: cleanCosmetics(null, 1),
+        controls: cleanControls(undefined),
         seen: { rank: 1 },
         updatedAt: 0,
     };
@@ -87,7 +92,7 @@ function cleanTally(t) {
     return Object.fromEntries(top);
 }
 
-/** A fresh record from known keys only: every number clamped, medal ids from MEDALS, locked cosmetics reset. */
+/** A fresh record from known keys only: every number clamped, medal ids from MEDALS, locked cosmetics reset, controls whitelisted. */
 export function sanitize(raw) {
     const r = obj(raw), s = obj(own(r, 'stats'));
     const xp = count(own(r, 'xp'), XP_MAX);
@@ -106,6 +111,7 @@ export function sanitize(raw) {
         },
         nemesis: { tally: cleanTally(own(own(r, 'nemesis'), 'tally')) },
         cosmetics: cleanCosmetics(own(r, 'cosmetics'), rankForXp(xp)),
+        controls: cleanControls(own(r, 'controls')),
         seen: { rank: Math.min(MAX_RANK, Math.max(1, seenRank)) },
         updatedAt: count(own(r, 'updatedAt')),
     };
@@ -136,7 +142,7 @@ export function migrate(raw, legacy = { bestScore: 0 }) {
 /**
  * The record with a delta added (a fresh, sanitized object; the input is not changed). A delta may carry
  * xp, bestScore (max), stats counters (kills/weapons/matches/medals sub-counts), tally ({ callsign: { n, at } }:
- * n adds, at = max), cosmetics (replaces the given kinds) and seen ({ rank }: max).
+ * n adds, at = max), cosmetics (replaces the given kinds), controls (the whole section, replaced) and seen ({ rank }: max).
  */
 export function applyDelta(record, delta) {
     const r = sanitize(record), d = obj(delta), ds = obj(own(d, 'stats'));
@@ -158,6 +164,8 @@ export function applyDelta(record, delta) {
     }
     const cos = own(d, 'cosmetics');
     if (isObj(cos)) for (const kind of Object.keys(r.cosmetics)) if (typeof own(cos, kind) === 'string') r.cosmetics[kind] = cos[kind];
+    const ctl = own(d, 'controls');
+    if (isObj(ctl)) r.controls = cleanControls(ctl);
     const seen = own(own(d, 'seen'), 'rank');
     if (typeof seen === 'number' && Number.isFinite(seen)) r.seen.rank = Math.max(r.seen.rank, seen);
     return sanitize(r);
