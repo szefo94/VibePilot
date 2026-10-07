@@ -447,8 +447,107 @@ const probes = {
         await page.click('#paused [data-action="settings"]');
         await page.click('[data-key-reset]');
         const resetLast = await ui();
+
+        // --- Conflicts flagged, labels for the player's keyboard, controls lists made from the bindings ---
+        /** The flags, labels and lists, and what the game did. */
+        const flags = () => page.evaluate(async () => {
+            const { state } = await import('./src/state.js');
+            const { keys } = await import('./src/input.js');
+            const { controls } = await import('./src/controls/controls.js');
+            const { DEFAULT_BINDINGS } = await import('./src/controls/schema.js');
+            const text = sel => document.querySelector(sel)?.textContent ?? null;
+            const summary = document.querySelector('.key-conflicts');
+            const k = controls().keys;
+            return {
+                flagged: [...document.querySelectorAll('[data-key-row].ctl-conflict')].map(r => r.dataset.keyRow).join(),
+                count: summary?.dataset.conflicts ?? null, summary: summary?.textContent ?? null,
+                notes: Object.fromEntries(['missile', 'bomb', 'fire', 'camera', 'radar', 'laser'].map(a => [a, text(`[data-key-row="${a}"] .key-note`)])),
+                labels: Object.fromEntries(['flares', 'camera', 'radar', 'missile'].map(a => [a, text(`[data-key-action="${a}"][data-key-slot="0"]`)])),
+                names: [...document.querySelectorAll('#settings-keys .key-name')].map(n => n.textContent).join('|'),
+                keyboardList: text('[data-controls-list="keyboard"]'), instructions: text('[data-controls-list="instructions"]'),
+                damage: text('#bullet-damage-value'), instructionsPanel: text('#instructions'),
+                camera: k.camera.join(), radar: k.radar.join(), defaults: JSON.stringify(k) === JSON.stringify(DEFAULT_BINDINGS),
+                missiles: state.missileAmmo, bombs: state.bombAmmo, hitboxes: !!state.debugCollision, perf: window.__vpPerf.snapshot().enabled,
+                fire: keys.fire, paused: state.isPaused, open: !document.getElementById('settings-dialog').hidden,
+            };
+        });
+        const hit = async key => { await page.keyboard.press(key); await wait(80); };
+
+        const clean = await flags();         // default keys: nothing flagged; the layout map names the Q key "A"
+        await hit('KeyP');                   // P is free: the profiler toggles (the control for "stays quiet" below)
+        const perfOn = await flags();
+        await hit('KeyP');
+        const perfOff = await flags();
+
+        await capture('camera', 0, 'KeyJ');  // the two view actions are rows like any other
+        await capture('radar', 1, 'KeyJ');
+        await capture('missile', 0, 'KeyY');
+        await capture('missile', 1, 'KeyB'); // on a debug key
+        await capture('bomb', 1, 'KeyP');    // on the profiler's key
+        await capture('fire', 1, 'KeyY');    // the key missiles already have
+        await capture('laser', 0, 'Backspace');
+        const marked = await flags();
+        const damageShown = await page.evaluate(async () => { // the gun damage value outside the generated lines still updates
+            const { state } = await import('./src/state.js');
+            const { updateDamageUI } = await import('./src/ui/hud.js');
+            const was = state.playerDamageMultiplier;
+            state.playerDamageMultiplier = 7; updateDamageUI();
+            const shown = document.getElementById('bullet-damage-value')?.textContent ?? null;
+            state.playerDamageMultiplier = was; updateDamageUI();
+            return shown;
+        });
+
+        await page.click('#settings-dialog [data-action="close-settings"]');
+        await page.keyboard.press('Escape'); // resume
+        await page.evaluate(async () => { const { state } = await import('./src/state.js'); state.missileAmmo = 3; state.bombAmmo = 4; state.bombCooldown = 0; });
+        const armed = await flags();
+        await hit('KeyB');
+        const pressedB = await flags();      // a missile, and no hitboxes
+        await hit('KeyP');
+        const pressedP = await flags();      // a bomb, and no profiler
+        await page.keyboard.press('Escape');
+        await hit('KeyP');
+        const pausedP = await flags();       // paused: no bomb, still no profiler
+        await page.keyboard.press('Escape');
+        await page.keyboard.down('KeyY'); await wait(80);
+        const holdingY = await flags();      // one key, two actions: the gun is held and one missile left
+        await page.keyboard.up('KeyY'); await wait(80);
+        const releasedY = await flags();
+
+        await page.keyboard.press('Escape');
+        await page.click('#paused [data-action="settings"]');
+        await page.click('[data-key-reset]');
+        const unflagged = await flags();
         await page.evaluate(async () => { (await import('./src/career/career.js')).flush(); }); // later probes start from the default keys
         await page.click('#settings-dialog [data-action="close-settings"]');
+        await page.keyboard.press('Escape'); // resume
+        await hit('KeyB');
+        const debugBack = await flags();     // B is free again: the hitbox toggle answers
+        await hit('KeyB');
+
+        const NAMES = 'Pitch up|Pitch down|Roll left|Roll right|Yaw left|Yaw right|Throttle up|Throttle down|Fire guns|Missiles|Bomb|Flares|Napalm|Aiming laser|Day / night|Mute|Spawn an ace|Summon a boss|Camera distance|Radar range';
+        const has = (text, ...parts) => typeof text === 'string' && parts.every(p => text.includes(p));
+        const flagsPass = clean.flagged === '' && clean.count === '0' && clean.names === NAMES
+            && clean.labels.flares === 'A' && clean.labels.camera === 'Z' && clean.labels.radar === 'O'
+            && has(clean.keyboardList, '↑/↓ pitch', 'A/D yaw', 'W/S throttle', 'Space gun', 'R missiles', 'A flares', 'F laser', 'Esc pause', 'Shift+H Ace Hunt')
+            && has(clean.instructions, '↑/↓: Pitch', 'R: Fire Missile', 'A: Deploy Flares', 'F: Toggle Aiming Laser')
+            && perfOn.perf === !clean.perf && perfOff.perf === clean.perf
+            && marked.camera === 'KeyJ' && marked.radar === 'KeyO,KeyJ' && marked.labels.camera === 'J'
+            && marked.flagged === 'fire,missile,bomb,camera,radar' && marked.count === '4' && has(marked.summary, '4')
+            && has(marked.notes.missile, 'also: Fire guns', 'debug key B') && has(marked.notes.fire, 'also: Missiles')
+            && has(marked.notes.bomb, 'debug key P') && has(marked.notes.camera, 'also: Radar range') && has(marked.notes.radar, 'also: Camera distance')
+            && marked.notes.laser === ''
+            && has(marked.keyboardList, 'Y missiles', '— laser', 'A flares') && !has(marked.keyboardList, 'R missiles')
+            && has(marked.instructions, 'Y: Fire Missile', '—: Toggle Aiming Laser') && !has(marked.instructions, 'R: Fire Missile')
+            && damageShown === '7' && marked.damage !== null && has(marked.instructionsPanel, 'Gun damage', 'Mouse', 'Esc')
+            && !armed.paused && armed.missiles === 3 && armed.bombs === 4
+            && pressedB.missiles === 2 && pressedB.hitboxes === armed.hitboxes
+            && pressedP.bombs === 3 && pressedP.perf === armed.perf
+            && pausedP.paused && pausedP.bombs === 3 && pausedP.perf === armed.perf
+            && holdingY.fire === true && holdingY.missiles === 1 && releasedY.fire === false && releasedY.missiles === 1
+            && unflagged.defaults && unflagged.flagged === '' && unflagged.count === '0' && unflagged.labels.missile === 'R' && unflagged.labels.camera === 'Z'
+            && has(unflagged.keyboardList, 'R missiles', 'F laser') && has(unflagged.instructions, 'R: Fire Missile')
+            && debugBack.hitboxes === !armed.hitboxes;
 
         const stays = s => s.open && s.paused && s.capturing === 0;
         const capturePass = opened.open && opened.rows === 20 && opened.slots === 40 && opened.missile === 'KeyY'
@@ -470,14 +569,16 @@ const probes = {
             && closedWhileWaiting.capturing === 0 && !closedWhileWaiting.open && closedWhileWaiting.paused && closedWhileWaiting.missile === 'KeyY,ShiftLeft'
             && resetLast.defaults && resetLast.open && resetLast.muted === opened.muted && resetLast.time === opened.time && resetLast.hitboxes === opened.hitboxes;
 
-        const pass = tracer && capturePass;
+        const pass = tracer && capturePass && flagsPass;
         return {
-            tracer, capturePass,
+            tracer, capturePass, flagsPass,
             rest, pitching: pitching.on, oldKey: oldKey.missiles, newKey: newKey.missiles, heldW: heldW.on, swapped, reloaded, reloadedOld: reloadedOld.missiles, reloadedNew: reloadedNew.missiles, reloadedW: reloadedW.on, reloadedU: reloadedU.on, storedV: stored?.v,
             opened, resetFirst, waiting, bound, cancelled, reservedEnter, reservedTab, boundT, cleared, repeating, afterRepeat, spaceAgain, modifier, blurred, unbound, flying, noLaserKey, closedWhileWaiting, resetLast,
+            clean, perfOn: perfOn.perf, perfOff: perfOff.perf, marked, damageShown, armed, pressedB, pressedP, pausedP, holdingY, releasedY, unflagged, debugBack: debugBack.hitboxes,
             pass,
         };
-    }, { query: '?autostart&invulnerable' }),
+        // init: a keyboard whose Q key prints "a" (AZERTY) — labels come from the browser's layout map where it has one
+    }, { query: '?autostart&invulnerable', init: () => { Object.defineProperty(navigator, 'keyboard', { configurable: true, value: { getLayoutMap: async () => new Map([['KeyQ', 'a']]) } }); } }),
     // #3 parented airport turrets use world coordinates; #8/#11 airport death exposes turrets in the world
     async turrets(page) {
         await worldReady(page);
