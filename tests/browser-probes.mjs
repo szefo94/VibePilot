@@ -3157,6 +3157,61 @@ const probes = {
             && !/\b(LB|RB|LT|RT)\b/.test(g) && got.pause === 'B resume · D-pad move · A select' && got.start.startsWith('Menu to fly');
         return { ...got, pass };
     }, { query: '?invulnerable', context: DECK, init: PAD_INIT, initArg: [PAD_IDS.deck] }),
+    // POL-02: a keyboard player's first flight shows the controls once — their own keys, out of the way (no pause,
+    // no focus, no key stopped) — and after Got it the hint stays away, also across a reload.
+    firstFlightHint: Object.assign(async page => {
+        await worldReady(page);
+        /** The start menu is up and the world exists; then the page gets its own look at the hint. */
+        const arm = async () => {
+            await page.waitForFunction(() => !document.getElementById('splash-screen') && document.querySelector('[data-action="hangar"]')?.disabled === false, null, { timeout: 30000 });
+            await page.evaluate(async () => {
+                const { state } = await import('./src/state.js'), { settings } = await import('./src/core/settings.js');
+                const { _hintState } = await import('./src/ui/firstFlightHint.js'), { keys } = await import('./src/input.js'), { onHook } = await import('./src/game/hooks.js');
+                const el = document.getElementById('first-flight-hint');
+                const displayed = () => !!el && getComputedStyle(el).display !== 'none';
+                window.__shownAt = null; // state._gameElapsed (frames at 60 fps) of the first frame the hint was up
+                onHook('frame', () => { if (window.__shownAt === null && displayed()) window.__shownAt = state._gameElapsed; });
+                window.__hint = () => ({
+                    ..._hintState(), displayed: displayed(), hidden: el?.hidden ?? null, text: el?.textContent ?? '', lines: [...(el?.querySelectorAll('li') ?? [])].map(li => li.textContent),
+                    made: el?.querySelectorAll('li *').length ?? -1, seen: settings.hintsSeen, stored: JSON.parse(localStorage.getItem('vibepilot_settings') ?? '{}').hintsSeen ?? null,
+                    pitchUp: keys.pitchUp, focusInside: !!el?.contains(document.activeElement), awaiting: state.awaitingStart, paused: state.isPaused, elapsed: state._gameElapsed, shownAt: window.__shownAt,
+                });
+            });
+        };
+        const look = () => page.evaluate(() => window.__hint());
+
+        await arm();
+        await page.evaluate(async () => { (await import('./src/controls/controls.js')).setControls({ keys: { missile: ['KeyY'] } }); });
+        const menu = await look();
+        await page.keyboard.press('Enter');
+        const up = await page.waitForFunction(() => window.__hint().displayed, null, { timeout: 15000 }).then(() => true, () => false);
+        const shown = await look();
+        await page.keyboard.down('ArrowUp');
+        const flying = await look();                     // the hint is up and the key still flies the plane
+        await page.keyboard.up('ArrowUp');
+        await seenByFrames(page, `state => state._gameElapsed > ${flying.elapsed}`);
+        const later = await look();                      // … and the game was never paused for it
+        await page.click('#first-flight-hint button');
+        const gone = await look();
+        await page.reload({ waitUntil: 'load' });
+        await arm();
+        const menu2 = await look();
+        await page.keyboard.press('Enter');
+        const flew = await seenByFrames(page, 'state => state._gameElapsed >= 120'); // two seconds of the next flight
+        const next = await look();
+
+        const first = menu.awaiting && !menu.displayed && !menu.showing && menu.hidden === true && menu.seen === ''
+            && up && shown.showing && shown.kind === 'kbm' && shown.shownAt !== null && shown.shownAt / 60 < 1
+            && ['↑', 'Space', 'Y'].every(part => shown.text.includes(part)) && shown.lines.some(line => line.includes('Y missiles')) && !shown.text.includes('R missiles')
+            && shown.lines.length >= 3 && shown.lines.length <= 6 && shown.text.includes('Got it') && shown.seen === '';
+        // text from the keyboard's layout map is shown as text: no element is ever made from it
+        const asText = shown.text.includes('<i>E</i> bombs') && shown.made === 0;
+        const outOfTheWay = flying.displayed && flying.pitchUp === true && !flying.focusInside && !flying.paused && later.elapsed > flying.elapsed && later.displayed && !later.paused;
+        const dismissed = !gone.displayed && !gone.showing && gone.hidden === true && gone.seen === 'kbm' && gone.stored === 'kbm' && !gone.focusInside && !gone.paused;
+        const once = menu2.seen === 'kbm' && !menu2.displayed && flew && !next.awaiting && next.elapsed >= 120 && !next.displayed && !next.showing && next.shownAt === null && next.seen === 'kbm';
+        return { first, asText, outOfTheWay, dismissed, once, pass: first && asText && outOfTheWay && dismissed && once,
+            lines: shown.lines, shownAt: shown.shownAt, menu: [menu.displayed, menu.seen], gone: [gone.displayed, gone.seen, gone.stored], next: [next.displayed, next.showing, next.elapsed, next.seen] };
+    }, { query: '', init: () => { Object.defineProperty(navigator, 'keyboard', { configurable: true, value: { getLayoutMap: async () => new Map([['KeyE', '<i>E</i>']]) } }); } }),
     // SIM-03: single-player Ace Hunt flies exactly as recorded in tests/fixtures/ace-trace.json (same seed, every
     // tier). Each tier is flown twice on fresh loads first: the harness must be deterministic before it is a gate.
     aceTrace: Object.assign(async page => {

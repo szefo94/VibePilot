@@ -19,6 +19,7 @@ const DEFAULTS = Object.freeze({
     radarRange: 'normal',     // how far the minimap sees: one of RADAR_RANGES (ui/minimap.js)
     padInvertSeeded: false,   // the one-time carry-over of invertPitch to the gamepad types has run (input.js)
     promptStyle: 'auto',      // button names and confirm / back: 'auto' (from the controller in use) or one of PROMPT_STYLES (controls/prompts.js)
+    hintsSeen: '',            // first-flight hint modes already shown on this device: a comma list of HINT_KINDS (ui/firstFlightHint.js)
 });
 /** The camera distances and the radar ranges, in the order a key or the D-pad steps through them. */
 export const CAMERA_VIEWS = Object.freeze(['close', 'normal', 'far']);
@@ -27,8 +28,12 @@ const members = list => Object.freeze(Object.fromEntries(list.map(name => [name,
 const ENUMS = { difficulty: DIFFICULTY_PRESETS, timeOfDay: TIME_OF_DAY, cameraView: members(CAMERA_VIEWS), radarRange: members(RADAR_RANGES), promptStyle: members(['auto', ...PROMPT_STYLES]) };
 /** Difficulty also sets how the aces fly and fight (config.js RIVAL_SKILL). */
 const ACE_TIER = Object.freeze({ easy: 'easy', normal: 'medium', hard: 'hard' });
-/** Other constrained settings: each of the four flight axes on exactly one wheel direction. */
-const VALID = { touchWheels: v => v.split(',').sort().join() === 'pitch,roll,throttle,yaw' };
+/** The input modes the first-flight hint knows, in the order hintsSeen lists them (controls/inputMode.js kinds). */
+export const HINT_KINDS = Object.freeze(['kbm', 'touch', 'pad']);
+/** '' or a comma list of HINT_KINDS, each at most once. */
+const hintList = v => { const parts = v.split(','); return v === '' || (parts.every(part => HINT_KINDS.includes(part)) && new Set(parts).size === parts.length); };
+/** Other constrained settings: each of the four flight axes on exactly one wheel direction; the hint modes seen. */
+const VALID = { touchWheels: v => v.split(',').sort().join() === 'pitch,roll,throttle,yaw', hintsSeen: hintList };
 
 function load() {
     const stored = storageGet(KEY);

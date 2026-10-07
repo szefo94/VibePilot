@@ -1128,3 +1128,22 @@ body.touch #parasite-warning { white-space: normal; width: min(420px, 60vw); tex
 #quest-banner.arc .qb-name { color: #ffd23a; font-size: clamp(24px, 5vw, 44px); }
 body.menu-open #quest-comms, body.menu-open #quest-banner { display: none; }
 body.touch #quest-comms { bottom: auto; top: 30%; width: min(440px, 62vw); font-size: 12px; }
+
+/* First-flight controls hint (ui/firstFlightHint.js): a small panel at the top centre, once per input mode. Only the
+   box takes the pointer (a click or tap on it dismisses it); it sits under every alert and every menu. */
+#first-flight-hint { position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 54px); left: 50%; transform: translateX(-50%); z-index: 130;
+    display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 12px; /* title and Got it share the first row */
+    box-sizing: border-box; width: max-content; max-width: min(420px, 80vw); padding: 6px 12px 8px; pointer-events: auto; cursor: pointer;
+    color: var(--hud-primary); background: var(--hud-bg); border: 1px solid var(--hud-border); border-top: 2px solid var(--hud-border-bright); box-shadow: var(--hud-glow);
+    font: 12px/1.5 'Share Tech Mono', 'Courier New', monospace; letter-spacing: 0.03em; text-shadow: var(--text-glow); }
+#first-flight-hint[hidden], body.menu-open #first-flight-hint { display: none; }
+#first-flight-hint .ffh-title { color: var(--hud-amber); font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; }
+#first-flight-hint ul { grid-column: 1 / -1; grid-row: 2; margin: 0; padding: 0; list-style: none; }
+#first-flight-hint button { grid-column: 2; grid-row: 1; padding: 1px 10px; font: inherit; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer;
+    color: var(--hud-primary); background: rgba(0, 30, 16, 0.9); border: 1px solid var(--hud-border-bright); text-shadow: var(--text-glow); }
+#first-flight-hint button:hover { background: rgba(0, 255, 136, 0.18); }
+/* phones: smaller, and in the free middle of the screen — under the objective line, above the sticks, the BOOST
+   button and the weapon row, between the minimap and the system buttons */
+body.touch #first-flight-hint { top: calc(max(4px, env(safe-area-inset-top)) + 92px); max-width: min(360px, 46vw); padding: 4px 10px 6px; font-size: 10px; line-height: 1.45; }
+body.touch #first-flight-hint .ffh-title { font-size: 9px; }
+body.touch #first-flight-hint button { font-size: 10px; }

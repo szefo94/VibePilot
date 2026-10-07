@@ -9,6 +9,7 @@
  *   menuHint(screen, kind, style) a menu's hint line for the input in use (keyboard, touch, or a pad in `style`)
  *   padControlsLine(layout, style)   what a gamepad layout does, in one sentence, with that style's button names
  *   touchControlsLine(preset)     what a phone preset does, in one sentence
+ *   hintLines(kind, ctx)          the first-flight hint for an input mode: 3 to 6 short lines (ui/firstFlightHint.js)
  * Standard mapping: 0 bottom · 1 right · 2 left · 3 top · 4 / 5 bumpers · 6 / 7 triggers · 8 View · 9 Start.
  * Nintendo prints A on the right button and B on the bottom one, and confirms with A: on the 'nintendo' style (and
  * on a single Joy-Con) the right button confirms and the bottom one goes back. Every other style confirms with the
@@ -16,6 +17,7 @@
  * pick always wins, for the names and for confirm / back alike.
  */
 import { PAD_BUTTONS } from './padLayouts.js';
+import { bindable, codeLabel } from './keymap.js';
 
 /** The styles offered in Settings → Button prompts, after Auto. */
 export const PROMPT_STYLES = Object.freeze(['xbox', 'playstation', 'nintendo', 'deck']);
@@ -137,4 +139,40 @@ const TOUCH_LINES = Object.freeze({
 export function touchControlsLine(preset) {
     const line = typeof preset === 'string' && Object.hasOwn(TOUCH_LINES, preset) ? TOUCH_LINES[preset] : TOUCH_LINES.arcade;
     return `${line} · ${TOUCH_TAIL}`;
+}
+
+// --- The first-flight hint ---
+const UNBOUND = '—';
+/** Keyboard and mouse: the pilot's own keys (the first key of each action; an action with no key shows —). */
+function keyHint(ctx) {
+    const keys = ctx.keys !== null && typeof ctx.keys === 'object' ? ctx.keys : {};
+    const key = action => {
+        const codes = Object.hasOwn(keys, action) && Array.isArray(keys[action]) ? keys[action].filter(bindable) : [];
+        return codes.length ? codeLabel(codes[0], ctx.layoutMap) : UNBOUND;
+    };
+    const pair = (a, b) => `${key(a)}/${key(b)}`;
+    const lines = [
+        `${pair('pitchUp', 'pitchDown')} pitch · ${pair('rollLeft', 'rollRight')} roll`,
+        `${pair('yawLeft', 'yawRight')} yaw · ${pair('throttleUp', 'throttleDown')} throttle`,
+        `${key('fire')} guns · ${key('missile')} missiles · ${key('bomb')} bombs`,
+        `${key('flares')} flares · ${key('napalm')} napalm · ${key('laser')} laser`,
+        'Esc pause · rebind in Settings → Controls',
+    ];
+    if (ctx.mouseSteering === true) lines.push('Mouse steers · click guns · right-click missiles');
+    return lines;
+}
+
+/**
+ * The first-flight hint for an input mode: the few controls a new pilot needs, as 3 to 6 short lines.
+ * @param {'kbm' | 'touch' | 'pad'} kind the input in use (inputMode.js)
+ * @param {object} [ctx] what the lines are made from:
+ *   keys           the key bindings (schema.js `keys` shape: action → code list)            — kbm
+ *   layoutMap      the browser's keyboard layout map, when it has one (keymap.js codeLabel) — kbm
+ *   mouseSteering  true while mouse steering is on: adds the mouse line                      — kbm
+ * @returns {string[]} plain text, one entry per line; empty for a kind with no hint
+ */
+export function hintLines(kind, ctx) {
+    const c = ctx !== null && typeof ctx === 'object' ? ctx : {};
+    if (kind === 'kbm') return keyHint(c);
+    return [];
 }
