@@ -179,7 +179,7 @@
         <label>Volume <input type="range" min="0" max="1" step="0.05" data-setting="volume"></label>
         <label>Mute (V) <input type="checkbox" data-setting="muted"></label>
         <label>Mouse steering <input type="checkbox" data-setting="mouseSteering"></label>
-        <label>Invert pitch <input type="checkbox" data-setting="invertPitch"></label>
+        <label>Invert pitch (keyboard &amp; mouse) <input type="checkbox" data-setting="invertPitch"></label>
         <label>Difficulty (enemies and aces)
             <select data-setting="difficulty">
                 <option value="easy">Easy — softer fire, aces guns only</option>
@@ -196,6 +196,8 @@
             </select>
         </label>
         <label>Show controls &amp; debug panels <input type="checkbox" data-setting="showReferencePanels"></label>
+        <!-- Controls (ui/controlsSettings.js): key bindings; the gamepad section fills #settings-pad -->
+        <details class="settings-group" id="settings-controls"><summary>Controls</summary><div id="settings-keys"></div><div id="settings-pad"></div></details>
         <div class="menu-buttons"><button type="button" data-action="close-settings">Done</button></div>
         <div class="menu-hint">Esc / B back</div>
     </div>

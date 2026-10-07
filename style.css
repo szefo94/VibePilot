@@ -669,6 +669,36 @@ body.touch #settings-dialog { gap: 8px; }
 #settings-dialog label { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-width: min(340px, 90vw); font-size: 15px; }
 #settings-dialog input[type="range"] { width: 160px; accent-color: #00ff88; }
 #settings-dialog input[type="checkbox"] { width: 18px; height: 18px; accent-color: #00ff88; }
+/* Settings → Controls (ui/controlsSettings.js): a folded group, so the dialog stays short until it is opened */
+.settings-group { width: min(340px, 90vw); font-size: 15px; }
+.settings-group > summary { text-align: center; padding: 4px 0; }
+.settings-group > summary:hover, .settings-group > summary:focus-visible {
+    background: rgba(0, 255, 136, 0.18);
+    outline: 2px solid var(--hud-amber);
+    outline-offset: 2px;
+}
+.key-list { min-width: 0; border: 1px solid var(--hud-border); border-radius: 6px; margin: 6px 0; padding: 4px 10px 10px; }
+.key-list legend { font-size: 11px; letter-spacing: 0.1em; color: var(--hud-amber); }
+/* action name + two key slots: 340px wide at most, narrower on a small screen */
+.key-row { display: grid; grid-template-columns: minmax(0, 1fr) 96px 96px; gap: 6px; align-items: center; margin-top: 4px; font-size: 13px; text-align: left; }
+.key-slot, .key-reset {
+    font-family: inherit;
+    font-size: 12px;
+    color: var(--hud-primary);
+    background: rgba(0, 30, 16, 0.9);
+    border: 1px solid var(--hud-border-bright);
+    padding: 5px 6px;
+    text-shadow: var(--text-glow);
+}
+.key-slot { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.key-slot:hover, .key-slot:focus-visible, .key-reset:hover, .key-reset:focus-visible {
+    background: rgba(0, 255, 136, 0.18);
+    outline: 2px solid var(--hud-amber);
+    outline-offset: 2px;
+}
+.key-slot.capturing { color: #000; background: var(--hud-amber); border-color: var(--hud-amber); text-shadow: none; }
+.key-msg { min-height: 1.4em; margin: 8px 0 6px; color: var(--hud-amber); font-size: 13px; text-align: center; }
+.key-reset { width: 100%; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; }
 
 /* Settings → hide the reference panels */
 body.hide-reference #instructions, body.hide-reference #debug-info, body.hide-reference #map-constraints { display: none; }

@@ -29,6 +29,7 @@ import { closeSettings, menuActivate, menuNavigate, menuOpen, onInputRelease, re
 import { HELD_ACTIONS } from './controls/schema.js';
 import { codeLabel, codeMap } from './controls/keymap.js';
 import { controls, onControlsChange } from './controls/controls.js';
+import './ui/controlsSettings.js'; // Settings → Controls (keyboard; gamepad from 06-05)
 
 // --- Input Handling ---
 /** One flag per held action (pitchUp … fire): true while a key bound to it is down. Every entry is false at rest. */

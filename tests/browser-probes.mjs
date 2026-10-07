@@ -361,14 +361,122 @@ const probes = {
         const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('vibepilot_career') ?? 'null'));
 
         const HELD = 'pitchUp,pitchDown,rollLeft,rollRight,yawLeft,yawRight,throttleUp,throttleDown,fire';
-        const pass = rest.names === HELD && rest.on === '' && pitching.on === 'pitchUp' && released.on === ''
+        const tracer = rest.names === HELD && rest.on === '' && pitching.on === 'pitchUp' && released.on === ''
             && oldKey.missiles === rest.missiles && newKey.missiles === rest.missiles - 1
             && heldW.on === 'throttleUp' && swapped.throttleUp === false && !swapped.any
             && reloaded.missile.join() === 'KeyY' && reloaded.throttleUp.join() === 'KeyU' && reloaded.on === ''
             && reloadedOld.missiles === reloaded.missiles && reloadedNew.missiles === reloaded.missiles - 1
             && reloadedW.on === '' && reloadedU.on === 'throttleUp'
             && stored?.v === 1 && stored.controls?.keys?.missile?.join() === 'KeyY';
-        return { rest, pitching: pitching.on, oldKey: oldKey.missiles, newKey: newKey.missiles, heldW: heldW.on, swapped, reloaded, reloadedOld: reloadedOld.missiles, reloadedNew: reloadedNew.missiles, reloadedW: reloadedW.on, reloadedU: reloadedU.on, storedV: stored?.v, pass };
+
+        // --- Settings → Controls → Keyboard: capture, cancel, clear, reserved keys, Reset ---
+        const slot = (action, n) => `[data-key-action="${action}"][data-key-slot="${n}"]`;
+        /** What the Keyboard section and the game show right now. */
+        const ui = () => page.evaluate(async () => {
+            const { state } = await import('./src/state.js');
+            const { settings } = await import('./src/core/settings.js');
+            const { controls } = await import('./src/controls/controls.js');
+            const { DEFAULT_BINDINGS } = await import('./src/controls/schema.js');
+            const { aimingLaser } = await import('./src/player/plane.js');
+            const text = sel => document.querySelector(sel)?.textContent ?? null;
+            const k = controls().keys;
+            return {
+                missile: k.missile.join(), laser: k.laser.join(), fire: k.fire.join(),
+                defaults: JSON.stringify(k) === JSON.stringify(DEFAULT_BINDINGS),
+                open: !document.getElementById('settings-dialog').hidden, paused: state.isPaused,
+                capturing: document.querySelectorAll('.key-slot.capturing').length,
+                msg: text('.key-msg'), slot0: text('[data-key-action="missile"][data-key-slot="0"]'), slot1: text('[data-key-action="missile"][data-key-slot="1"]'),
+                rows: document.querySelectorAll('#settings-keys [data-key-row]').length, slots: document.querySelectorAll('#settings-keys [data-key-action]').length,
+                time: settings.timeOfDay, muted: settings.muted, laserOn: aimingLaser.visible, hitboxes: !!state.debugCollision,
+                missiles: state.missileAmmo, focus: document.activeElement?.dataset?.keyAction ?? document.activeElement?.tagName,
+            };
+        });
+        const capture = async (action, n, key) => { await page.click(slot(action, n)); await page.keyboard.press(key); await wait(60); };
+
+        await page.keyboard.press('Escape'); // pause
+        await page.click('#paused [data-action="settings"]');
+        await page.click('#settings-controls > summary');
+        const opened = await ui();
+        await page.click('[data-key-reset]');
+        const resetFirst = await ui();       // the tracer's bindings are gone
+
+        await page.click(slot('missile', 0));
+        const waiting = await ui();
+        await page.keyboard.press('KeyY'); await wait(60);
+        const bound = await ui();            // missile: Y, Settings still open
+        await capture('missile', 1, 'Escape');
+        const cancelled = await ui();        // Esc cancels the wait — it does not close Settings or resume the game
+        await capture('missile', 1, 'Enter');
+        const reservedEnter = await ui();
+        await capture('missile', 1, 'Tab');
+        const reservedTab = await ui();
+        await capture('missile', 1, 'KeyT');
+        const boundT = await ui();           // T went to the slot: no day/night switch while capturing
+        await capture('missile', 1, 'Backspace');
+        const cleared = await ui();
+        // a key still held from before the click repeats: ignored, the slot keeps waiting for a fresh key
+        await page.keyboard.down('KeyJ');
+        await page.click(slot('missile', 1));
+        await page.keyboard.down('KeyJ');    // the second down without an up is an auto-repeat
+        const repeating = await ui();
+        await page.keyboard.up('KeyJ');
+        await page.keyboard.press('KeyL'); await wait(60);
+        const afterRepeat = await ui();
+        await capture('fire', 1, 'Space');   // the key fire already has; its release must not start a new wait
+        const spaceAgain = await ui();
+        await capture('missile', 1, 'ShiftLeft'); // a modifier is a key like any other
+        const modifier = await ui();
+        await page.click(slot('missile', 0));
+        await page.click('#settings-title'); // the slot loses focus: the wait is over
+        const blurred = await ui();
+
+        await capture('laser', 0, 'Backspace');
+        await capture('laser', 1, 'Backspace');
+        const unbound = await ui();
+        await page.click('#settings-dialog [data-action="close-settings"]');
+        await page.keyboard.press('Escape'); // resume
+        const flying = await ui();
+        await page.keyboard.press('KeyF'); await wait(80);
+        const noLaserKey = await ui();       // F is no longer the laser
+
+        await page.keyboard.press('Escape');
+        await page.click('#paused [data-action="settings"]');
+        await page.click(slot('missile', 0));
+        await page.evaluate(async () => { (await import('./src/game/session.js')).closeSettings(); }); // Settings closes under a waiting slot (gamepad B)
+        const closedWhileWaiting = await ui();
+        await page.click('#paused [data-action="settings"]');
+        await page.click('[data-key-reset]');
+        const resetLast = await ui();
+        await page.evaluate(async () => { (await import('./src/career/career.js')).flush(); }); // later probes start from the default keys
+        await page.click('#settings-dialog [data-action="close-settings"]');
+
+        const stays = s => s.open && s.paused && s.capturing === 0;
+        const capturePass = opened.open && opened.rows === 20 && opened.slots === 40 && opened.missile === 'KeyY'
+            && resetFirst.defaults && resetFirst.slot0 === 'R' && resetFirst.slot1 === '—'
+            && waiting.capturing === 1 && waiting.slot0 === 'Press a key…' && waiting.msg === 'Esc cancels · Backspace clears' && waiting.focus === 'missile'
+            && bound.missile === 'KeyY' && bound.slot0 === 'Y' && stays(bound)
+            && cancelled.missile === 'KeyY' && stays(cancelled)
+            && reservedEnter.missile === 'KeyY' && /reserved/.test(reservedEnter.msg) && stays(reservedEnter)
+            && reservedTab.missile === 'KeyY' && /reserved/.test(reservedTab.msg) && stays(reservedTab) && reservedTab.focus === 'missile'
+            && boundT.missile === 'KeyY,KeyT' && boundT.slot1 === 'T' && boundT.time === opened.time && stays(boundT)
+            && cleared.missile === 'KeyY' && cleared.slot1 === '—' && stays(cleared)
+            && repeating.capturing === 1 && repeating.missile === 'KeyY'
+            && afterRepeat.missile === 'KeyY,KeyL' && stays(afterRepeat)
+            && spaceAgain.fire === 'Space' && stays(spaceAgain)
+            && modifier.missile === 'KeyY,ShiftLeft' && modifier.slot1 === 'L Shift' && stays(modifier)
+            && blurred.capturing === 0 && blurred.missile === 'KeyY,ShiftLeft' && blurred.open
+            && unbound.laser === '' && stays(unbound)
+            && !flying.open && !flying.paused && noLaserKey.laserOn === flying.laserOn
+            && closedWhileWaiting.capturing === 0 && !closedWhileWaiting.open && closedWhileWaiting.paused && closedWhileWaiting.missile === 'KeyY,ShiftLeft'
+            && resetLast.defaults && resetLast.open && resetLast.muted === opened.muted && resetLast.time === opened.time && resetLast.hitboxes === opened.hitboxes;
+
+        const pass = tracer && capturePass;
+        return {
+            tracer, capturePass,
+            rest, pitching: pitching.on, oldKey: oldKey.missiles, newKey: newKey.missiles, heldW: heldW.on, swapped, reloaded, reloadedOld: reloadedOld.missiles, reloadedNew: reloadedNew.missiles, reloadedW: reloadedW.on, reloadedU: reloadedU.on, storedV: stored?.v,
+            opened, resetFirst, waiting, bound, cancelled, reservedEnter, reservedTab, boundT, cleared, repeating, afterRepeat, spaceAgain, modifier, blurred, unbound, flying, noLaserKey, closedWhileWaiting, resetLast,
+            pass,
+        };
     }, { query: '?autostart&invulnerable' }),
     // #3 parented airport turrets use world coordinates; #8/#11 airport death exposes turrets in the world
     async turrets(page) {
