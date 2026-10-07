@@ -537,6 +537,11 @@ const probes = {
         const holdingY = await flags();      // one key, two actions: the gun is held and one missile left
         await page.keyboard.up('KeyY'); await wait(80);
         const releasedY = await flags();
+        // two keys on one action (the gun: Space and Y): letting go of one keeps it on while the other is down
+        await page.keyboard.down('Space'); await page.keyboard.down('KeyY'); await page.keyboard.up('Space'); await wait(60);
+        const oneOfTwo = await flags();
+        await page.keyboard.up('KeyY'); await wait(60);
+        const noneOfTwo = await flags();
 
         await page.keyboard.press('Escape');
         await page.click('#paused [data-action="settings"]');
@@ -571,6 +576,7 @@ const probes = {
             && pressedP.bombs === 3 && pressedP.perf === armed.perf
             && pausedP.paused && pausedP.bombs === 3 && pausedP.perf === armed.perf
             && holdingY.fire === true && holdingY.missiles === 1 && releasedY.fire === false && releasedY.missiles === 1
+            && oneOfTwo.fire === true && noneOfTwo.fire === false
             && unflagged.defaults && unflagged.flagged === '' && unflagged.count === '0' && unflagged.labels.missile === 'R' && unflagged.labels.camera === 'Z'
             && has(unflagged.keyboardList, 'R missiles', 'F laser') && has(unflagged.instructions, 'R: Fire Missile')
             && debugBack.hitboxes === !armed.hitboxes;
@@ -600,7 +606,7 @@ const probes = {
             tracer, invertPass, capturePass, flagsPass, invert,
             rest, pitching: pitching.on, oldKey: oldKey.missiles, newKey: newKey.missiles, heldW: heldW.on, swapped, reloaded, reloadedOld: reloadedOld.missiles, reloadedNew: reloadedNew.missiles, reloadedW: reloadedW.on, reloadedU: reloadedU.on, storedV: stored?.v,
             opened, resetFirst, waiting, bound, cancelled, reservedEnter, reservedTab, boundT, cleared, repeating, afterRepeat, spaceAgain, modifier, blurred, unbound, flying, noLaserKey, closedWhileWaiting, resetLast,
-            clean, perfOn: perfOn.perf, perfOff: perfOff.perf, marked, damageShown, armed, pressedB, pressedP, pausedP, holdingY, releasedY, unflagged, debugBack: debugBack.hitboxes,
+            clean, perfOn: perfOn.perf, perfOff: perfOff.perf, marked, damageShown, armed, pressedB, pressedP, pausedP, holdingY, releasedY, oneOfTwo: oneOfTwo.fire, noneOfTwo: noneOfTwo.fire, unflagged, debugBack: debugBack.hitboxes,
             pass,
         };
         // init: a keyboard whose Q key prints "a" (AZERTY) — labels come from the browser's layout map where it has one
