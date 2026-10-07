@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 6
 current_phase_name: Controls and First-Run Polish
 status: executing
-stopped_at: Completed 06-03-PLAN.md
-last_updated: "2026-10-07T06:51:39.080Z"
+stopped_at: Completed 06-04-PLAN.md
+last_updated: "2026-10-07T08:06:39.688Z"
 last_activity: 2026-10-06
 last_activity_desc: Phase 6 execution started
-state_head: 99e700aea87dfa7af53a1bcee8844ae8735fac00
+state_head: a9373ff913c1458c847defe9c0c6820dd9105084
 progress:
   total_phases: 7
   completed_phases: 2
   total_plans: 39
-  completed_plans: 28
+  completed_plans: 29
   percent: 29
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-10-02)
 ## Current Position
 
 Phase: 6 (Controls and First-Run Polish) — EXECUTING
-Plan: 4 of 10
+Plan: 5 of 10
 Status: Ready to execute
 Last activity: 2026-10-06 — Phase 6 execution started
 
@@ -85,6 +85,7 @@ Progress: [███░░░░░░░] 29%
 | Phase 06 P01 | 23 min | 2 tasks | 10 files |
 | Phase 06 P02 | 50 min | 3 tasks | 7 files |
 | Phase 06 P03 | 45 min | 3 tasks | 8 files |
+| Phase 06 P04 | 70min | 3 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -184,6 +185,11 @@ Recent decisions affecting current work:
 - [Phase 06]: 06-03: screen-edge offsets are max(offset, env(safe-area-inset-*)) with viewport-fit=cover; probes emulate a notch with CDP Emulation.setSafeAreaInsetsOverride; #rotate-prompt is a top layer at z-index 10000 built by phoneGuard
 - [Phase 06]: 06-03: the low-frame-rate notice (touch only, once per page) needs a median frame interval of 30 ms or more over 5 s of summed frame time; frames over 0.25 s are not samples; its text is kept to 64 characters because notifications are one line
 - [Phase 06]: 06-03: the browser probe runner reports in TAP when PROBE_TAP=1 (a probe that threw is named apart), so check tdd-red-evidence can read a RED probe
+- [Phase 06]: 06-04: a key is a physical key (KeyboardEvent.code) bound to actions; flight.js and camera.js read keys.<action>; Escape, Enter and Space-on-menus go by e.key and never consult the bindings
+- [Phase 06]: 06-04: codeMap leaves out reserved or unusable codes, so a stored or imported binding on Escape, Enter or Tab drives nothing
+- [Phase 06]: 06-04: a key conflict is flagged and allowed (the key drives both actions); a binding on a debug key (B, M, N, C, I, P) silences that debug shortcut — to confirm with the owner at UAT
+- [Phase 06]: 06-04: settings.invertPitch flips the keyboard term and mouse steering only; touch presets and (from 06-05) gamepad families carry their own invert
+- [Phase 06]: 06-04: key names shown to the player come from the bindings: [data-controls-list] lists and [data-key-label=action] spans, filled by controlsSettings.js renderControlsLists()
 
 ### Pending Todos
 
@@ -212,6 +218,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-07T06:51:24.928Z
-Stopped at: Completed 06-03-PLAN.md
+Last session: 2026-10-07T08:06:39.543Z
+Stopped at: Completed 06-04-PLAN.md
 Resume file: None

@@ -89,7 +89,7 @@ Requirements for this milestone. Each maps to exactly one roadmap phase.
 
 ### PC Controls
 
-- [ ] **PC-01**: The player can rebind keyboard keys; bindings are saved, conflicts are flagged, and there is a reset to defaults
+- [x] **PC-01**: The player can rebind keyboard keys; bindings are saved, conflicts are flagged, and there is a reset to defaults
 
 ### Controllers
 
@@ -207,7 +207,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | MOB-01 | Phase 6 | Complete |
 | MOB-02 | Phase 6 | Complete |
 | MOB-03 | Phase 6 | Complete |
-| PC-01 | Phase 6 | Pending |
+| PC-01 | Phase 6 | Complete |
 | PAD-01 | Phase 6 | Pending |
 | PAD-02 | Phase 6 | Pending |
 | PAD-03 | Phase 6 | Pending |
