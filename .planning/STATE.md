@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 6
 current_phase_name: Controls and First-Run Polish
 status: executing
-stopped_at: Completed 06-02-PLAN.md
-last_updated: "2026-10-06T21:08:22.081Z"
+stopped_at: Completed 06-03-PLAN.md
+last_updated: "2026-10-07T06:51:39.080Z"
 last_activity: 2026-10-06
 last_activity_desc: Phase 6 execution started
-state_head: 3ff2ed2e6fb696e2d5c9fd328f59fc4a8638d8f4
+state_head: 99e700aea87dfa7af53a1bcee8844ae8735fac00
 progress:
   total_phases: 7
   completed_phases: 2
   total_plans: 39
-  completed_plans: 27
+  completed_plans: 28
   percent: 29
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-10-02)
 ## Current Position
 
 Phase: 6 (Controls and First-Run Polish) — EXECUTING
-Plan: 3 of 10
+Plan: 4 of 10
 Status: Ready to execute
 Last activity: 2026-10-06 — Phase 6 execution started
 
@@ -84,6 +84,7 @@ Progress: [███░░░░░░░] 29%
 | Phase 03 P11 | 56 min | 3 tasks | 6 files |
 | Phase 06 P01 | 23 min | 2 tasks | 10 files |
 | Phase 06 P02 | 50 min | 3 tasks | 7 files |
+| Phase 06 P03 | 45 min | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -178,6 +179,11 @@ Recent decisions affecting current work:
 - [Phase 06]: 06-02: the overlay flies an effective preset — the saved one, or the Arcade stick while a tilt preset is not live (not asked, refused, insecure, or no sensor data for 3 s); a fallback never rewrites the saved preset, and LEVEL stays on screen to ask again
 - [Phase 06]: 06-02: per-preset button size and opacity are the CSS variables --tc-scale and --tc-opacity on #touch-controls (the preset being flown); Settings → Touch controls fields carry data-control touch.* names and edit the saved preset
 - [Phase 06]: 06-02: the first-launch chooser is offered only on touch-first devices (coarse pointer) at the start menu with no saved preset; closing it without a pick stores arcade; the pause switch is a no-op on the preset in use
+- [Phase 06]: 06-03: every navigation that replaces the game page goes through session.js offBackGuard(() => location.replace(url)) — on phoneGuard's guard entry it steps back first, because replacing the guard entry itself leaves the page's own entry underneath (one old game page per sortie)
+- [Phase 06]: 06-03: the back guard is the history entry carrying history.state.vpFlight (so a reload keeps it); it is pushed only by trusted input while playing, popstate never pushes, and one back is absorbed at an Esc-opened pause menu or game over before the next one leaves
+- [Phase 06]: 06-03: screen-edge offsets are max(offset, env(safe-area-inset-*)) with viewport-fit=cover; probes emulate a notch with CDP Emulation.setSafeAreaInsetsOverride; #rotate-prompt is a top layer at z-index 10000 built by phoneGuard
+- [Phase 06]: 06-03: the low-frame-rate notice (touch only, once per page) needs a median frame interval of 30 ms or more over 5 s of summed frame time; frames over 0.25 s are not samples; its text is kept to 64 characters because notifications are one line
+- [Phase 06]: 06-03: the browser probe runner reports in TAP when PROBE_TAP=1 (a probe that threw is named apart), so check tdd-red-evidence can read a RED probe
 
 ### Pending Todos
 
@@ -206,6 +212,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-06T21:08:21.944Z
-Stopped at: Completed 06-02-PLAN.md
+Last session: 2026-10-07T06:51:24.928Z
+Stopped at: Completed 06-03-PLAN.md
 Resume file: None

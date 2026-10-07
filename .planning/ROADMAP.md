@@ -194,7 +194,7 @@ Plans:
   5. Every setting applies immediately, persists and has a sensible default. The settings dialog fits on a phone screen.
   6. On a Steam Deck the built-in controls fly and navigate menus with Deck button prompts; a Switch Pro Controller or Joy-Cons work with Nintendo labels; prompts and the first-flight hint follow the controller in use; gamepad sensitivity, dead zone and invert are tunable and saved.
 
-**Plans**: 2/10 plans executed
+**Plans**: 3/10 plans executed
 
 Plans:
 **Wave 1**
@@ -204,7 +204,7 @@ Plans:
 - [x] 06-02-PLAN.md — Every phone preset in one tap: chooser, Tilt / Pro dual-wheels / Hybrid, per-preset sliders, pause switch, motion permission from the tap
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 06-03-PLAN.md — Phone hardening: back-swipe pauses, history-neutral restarts, safe areas (viewport-fit=cover), rotate prompt on top, Low Power Mode
+- [x] 06-03-PLAN.md — Phone hardening: back-swipe pauses, history-neutral restarts, safe areas (viewport-fit=cover), rotate prompt on top, Low Power Mode
 
 **Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 06-04-PLAN.md — PC key rebinding: action-named input, Settings → Controls → Keyboard, conflicts, reset; invert pitch = keyboard and mouse only
@@ -260,5 +260,5 @@ Phases run in numeric order: 1 → 2 → 3 → 4 → 5 → 6. Phases 5 and 6 tou
 | 3. Pilot Career and Match Loop | 11/11 | Complete    | 2026-10-06 |
 | 4. Capture the Flag, Co-op Waves and Rotation | 0/TBD | Not started | - |
 | 5. Single-Player Campaign | 0/TBD | Not started | - |
-| 6. Controls and First-Run Polish | 2/10 | In Progress|  |
+| 6. Controls and First-Run Polish | 3/10 | In Progress|  |
 | 7. Standalone App | 0/TBD | Not started | - |
