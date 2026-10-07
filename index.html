@@ -213,6 +213,8 @@
         <label>Show controls &amp; debug panels <input type="checkbox" data-setting="showReferencePanels"></label>
         <!-- Controls (ui/controlsSettings.js): key bindings; the gamepad section fills #settings-pad -->
         <details class="settings-group" id="settings-controls"><summary>Controls</summary><div id="settings-keys"></div><div id="settings-pad"></div></details>
+        <!-- The first-flight controls hint shows once per input (ui/firstFlightHint.js): this asks for it again -->
+        <div class="menu-buttons menu-row"><button type="button" data-action="reset-hints">Show controls hint again</button></div>
         <div class="menu-buttons"><button type="button" data-action="close-settings">Done</button></div>
         <div class="menu-hint" data-prompts="settings">Esc back</div>
     </div>

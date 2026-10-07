@@ -162,17 +162,87 @@ function keyHint(ctx) {
     return lines;
 }
 
+const HINT_WEAPONS = 'GUN: hold to fire · MSL FLR BOMB NAP LASER';
+const HINT_TOUCH_PAUSE = '⏸ pause — change controls there'; // the pause menu has the one-tap preset switch
+const HINT_TILT = 'Tilt the phone to steer · LEVEL recentres';
+const HINT_BOOST = 'Throttle is automatic — hold BOOST for speed';
+const WHEEL_AXES = Object.freeze(['pitch', 'yaw', 'throttle', 'roll']); // the wheels as they come: left ↕, left ↔, right ↕, right ↔
+/** The Pro wheels' axes in wheel order; anything but each of the four axes exactly once gives the default order. */
+function wheelAxes(wheels) {
+    const list = typeof wheels === 'string' ? wheels.split(',') : [];
+    return list.length === 4 && WHEEL_AXES.every(axis => list.includes(axis)) ? list : WHEEL_AXES;
+}
+/** Touch: the phone preset being flown — BOOST is named only where a preset has that button. */
+function touchHint(ctx) {
+    if (ctx.preset === 'tilt') return [HINT_TILT, HINT_BOOST, HINT_WEAPONS, HINT_TOUCH_PAUSE];
+    if (ctx.preset === 'hybrid') return [HINT_TILT, 'Small stick: yaw and throttle', HINT_WEAPONS, HINT_TOUCH_PAUSE];
+    if (ctx.preset === 'pro') {
+        const w = wheelAxes(ctx.wheels);
+        return [`Left wheel: ${w[0]} ↕ · ${w[1]} ↔`, `Right wheel: ${w[2]} ↕ · ${w[3]} ↔`, HINT_WEAPONS, 'TILT steers by tilting the phone · LEVEL recentres', HINT_TOUCH_PAUSE];
+    }
+    return ['Left stick: steer', HINT_BOOST, HINT_WEAPONS, HINT_TOUCH_PAUSE];
+}
+
+const capital = text => text.charAt(0).toUpperCase() + text.slice(1);
+/**
+ * Gamepad: the layout the pad flies, with its buttons named in the prompt style. The buttons come from PAD_BUTTONS
+ * (padLayouts.js), as in padControlsLine, so a line cannot drift from what the layout really fires.
+ */
+function padHint(ctx) {
+    const compact = ctx.layout === 'joycon';
+    const s = known(ctx.style) === 'joycon' && !compact ? 'nintendo' : known(ctx.style); // position names fit only the single Joy-Con
+    const g = index => glyph(s, index);
+    const of = buttons => [...new Set(buttons.map(g))].filter(Boolean).join(' / ');
+    if (compact) { // one stick, no D-pad, no triggers; swap sticks does not apply
+        const b = PAD_BUTTONS.joycon, the = s === 'joycon' ? 'the ' : '';
+        return [
+            'Stick: pitch and roll',
+            `Throttle is automatic — hold ${the}${g(0)} to boost`,
+            `${g(5)} guns · ${of(b.missile)} missiles`,
+            capital(`${of(b.bomb)} bombs · ${of(b.flares)} flares · ${of(b.napalm)} napalm`),
+            capital(`${of(b.pause)} pause`),
+        ];
+    }
+    const [first, second] = ctx.swapSticks === true ? ['Right', 'Left'] : ['Left', 'Right'];
+    if (ctx.layout === 'classic') {
+        const b = PAD_BUTTONS.classic;
+        return [
+            `${first} stick: yaw and throttle`,
+            `${second} stick: roll and pitch`,
+            `${g(7)} guns · ${of(b.missile)} missiles · ${of(b.bomb)} bombs`,
+            `${of(b.flares)} flares · ${of(b.napalm)} napalm · ${of(b.laser)} laser`,
+            `D-pad: camera and radar · ${of(b.pause)} pause`,
+        ];
+    }
+    const b = PAD_BUTTONS.arcade;
+    return [
+        `${first} stick: pitch and roll`,
+        `${second} stick: yaw and throttle`,
+        `${g(7)} guns · ${of(b.missile)} missiles`,
+        `${of(b.flares)} flares · ${of(b.bomb)} bombs · ${of(b.napalm)} napalm`,
+        `D-pad: camera and radar · ${of(b.pause)} pause`,
+        'Old layout? Settings → Controls → Gamepad → Classic',
+    ];
+}
+
 /**
  * The first-flight hint for an input mode: the few controls a new pilot needs, as 3 to 6 short lines.
  * @param {'kbm' | 'touch' | 'pad'} kind the input in use (inputMode.js)
  * @param {object} [ctx] what the lines are made from:
- *   keys           the key bindings (schema.js `keys` shape: action → code list)            — kbm
- *   layoutMap      the browser's keyboard layout map, when it has one (keymap.js codeLabel) — kbm
- *   mouseSteering  true while mouse steering is on: adds the mouse line                      — kbm
- * @returns {string[]} plain text, one entry per line; empty for a kind with no hint
+ *   keys           the key bindings (schema.js `keys` shape: action → code list)                   — kbm
+ *   layoutMap      the browser's keyboard layout map, when it has one (keymap.js codeLabel)        — kbm
+ *   mouseSteering  true while mouse steering is on: adds the mouse line                             — kbm
+ *   preset         the phone preset being flown; an unknown name reads as the Arcade stick          — touch
+ *   wheels         the Pro wheels' axes, "left ↕,left ↔,right ↕,right ↔" (settings.touchWheels)    — touch
+ *   layout         'arcade' | 'classic' | 'joycon': what the pad flies; unknown reads as arcade    — pad
+ *   style          the prompt style (styleFor); 'joycon' names buttons by position                  — pad
+ *   swapSticks     true when that controller type has its sticks swapped                            — pad
+ * @returns {string[]} plain text, one entry per line (a new list each time); empty for a kind that is no input mode
  */
 export function hintLines(kind, ctx) {
     const c = ctx !== null && typeof ctx === 'object' ? ctx : {};
     if (kind === 'kbm') return keyHint(c);
+    if (kind === 'touch') return touchHint(c);
+    if (kind === 'pad') return padHint(c);
     return [];
 }

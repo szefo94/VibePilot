@@ -1142,8 +1142,17 @@ body.touch #quest-comms { bottom: auto; top: 30%; width: min(440px, 62vw); font-
 #first-flight-hint button { grid-column: 2; grid-row: 1; padding: 1px 10px; font: inherit; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer;
     color: var(--hud-primary); background: rgba(0, 30, 16, 0.9); border: 1px solid var(--hud-border-bright); text-shadow: var(--text-glow); }
 #first-flight-hint button:hover { background: rgba(0, 255, 136, 0.18); }
-/* phones: smaller, and in the free middle of the screen — under the objective line, above the sticks, the BOOST
-   button and the weapon row, between the minimap and the system buttons */
-body.touch #first-flight-hint { top: calc(max(4px, env(safe-area-inset-top)) + 92px); max-width: min(360px, 46vw); padding: 4px 10px 6px; font-size: 10px; line-height: 1.45; }
+/* phones: smaller, in the free column of the screen — under the objective line, right of the left stick (and the
+   minimap above it), short of the weapon row (four 50px buttons, LASER 58px, four 8px gaps). It grows downwards;
+   --tc-scale is the button size of the preset being flown, copied onto the panel by firstFlightHint.js */
+body.touch #first-flight-hint {
+    --ffh-left: calc(max(20px, env(safe-area-inset-left)) + 150px * var(--tc-scale, 1) + 8px);
+    --ffh-right: calc(max(20px, env(safe-area-inset-right)) + 258px * var(--tc-scale, 1) + 40px);
+    top: calc(max(4px, env(safe-area-inset-top)) + 92px); left: var(--ffh-left); transform: none;
+    max-width: max(160px, calc(100vw - var(--ffh-left) - var(--ffh-right))); padding: 4px 10px 6px; font-size: 10px; line-height: 1.45;
+}
+body.touch.boss-up #first-flight-hint { top: calc(max(4px, env(safe-area-inset-top)) + 168px); } /* the objective line moved down, under the boss frame */
 body.touch #first-flight-hint .ffh-title { font-size: 9px; }
 body.touch #first-flight-hint button { font-size: 10px; }
+/* Settings → Show controls hint again: a secondary button, small enough for a 340 px dialog */
+#settings-dialog [data-action="reset-hints"] { font-size: 13px; letter-spacing: 0.08em; padding: 6px 14px; }

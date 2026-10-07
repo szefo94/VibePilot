@@ -2,12 +2,17 @@
  * The first-flight controls hint (#first-flight-hint): one small panel that names the controls of the input in use,
  * shown once per input mode on this device.
  *   keyboard and mouse   the pilot's own key bindings (and the mouse, while mouse steering is on)
+ *   touch                the phone preset being flown (the stick, while a tilt preset is not live)
+ *   gamepad              the layout the pad in use flies — Arcade, Classic, or a single Joy-Con's compact one — with
+ *                        that controller's button names (Settings → Button prompts overrides the guess)
  * It appears on the first flight frames of a mode that has not been shown yet, and goes away on a click or tap on it
  * (Got it), on Enter, or by itself after HINT_SECONDS of flight. Flight time is simulated time — the growth of
  * state._gameElapsed — so it is the same at 30 fps, and it stands still in menus, in pause and after a crash;
  * style.css hides the panel while a menu is open (body.menu-open) and it comes back for the time that is left.
  * A mode that was dismissed or ran out is kept in settings.hintsSeen: on this device, not in the career — it is
- * about this device's inputs and stays out of export codes.
+ * about this device's inputs and stays out of export codes. Settings → Show controls hint again empties the list.
+ * Another input taken up in mid-flight (keyboard → gamepad, gamepad → touch) puts its own hint in the panel if that
+ * mode has not been seen; the hint it replaces is not counted as seen and starts over when its input is back.
  * The hint never gets in the way: it does not pause the game, never takes the focus, and stops no key, button,
  * stick or touch (no preventDefault, no stopPropagation) — a click on it reaches the game as well.
  *   _hintState()   { showing, kind, seconds } for probes
@@ -17,11 +22,12 @@
 import { TARGET_FPS } from '../config.js';
 import { state } from '../state.js';
 import { onHook } from '../game/hooks.js';
-import { HINT_KINDS, setSetting, settings } from '../core/settings.js';
-import { inputMode, promptStyleNow } from '../controls/inputMode.js';
+import { HINT_KINDS, onSettingChange, setSetting, settings } from '../core/settings.js';
+import { inputMode, onInputModeChange, promptStyleNow } from '../controls/inputMode.js';
 import { hintLines } from '../controls/prompts.js';
-import { controls, touchPreset } from '../controls/controls.js';
+import { controls, onControlsChange, touchPreset, touchTune } from '../controls/controls.js';
 import { splashActive } from './splash.js';
+import { showNotification } from './notifications.js';
 
 const HINT_SECONDS = 12; // flight seconds before the hint leaves by itself
 
@@ -37,6 +43,8 @@ let kind = null;      // the input mode whose hint is showing, or null
 let seconds = 0;      // flight seconds it has shown for
 let lastElapsed = 0;  // state._gameElapsed when the timer last looked
 let shownText = '';   // the lines on screen (the DOM is touched only when they change)
+let drawnPreset = ''; // the phone preset the lines were last made for
+let pressed = null;   // the mode that was showing when a finger or the mouse went down on the panel
 let layoutMap = null; // the browser's keyboard layout map, once it has answered (controls/keymap.js codeLabel)
 let seenFrom = null, seenKinds = []; // settings.hintsSeen as a list, re-read only when the setting changed
 
@@ -46,6 +54,11 @@ function seen(mode) {
     if (settings.hintsSeen !== seenFrom) { seenFrom = settings.hintsSeen; seenKinds = seenFrom.split(','); }
     return seenKinds.includes(mode);
 }
+/**
+ * The phone preset on screen: what ui/touch.js laid the overlay out for — the Arcade stick while a saved Tilt or
+ * Hybrid preset is not live (not allowed, or no sensor data) — else the saved preset.
+ */
+const flownPreset = () => document.getElementById('touch-controls')?.dataset.preset ?? touchPreset();
 
 /** What hintLines needs to know: the bindings, the phone preset, the layout the pad in use flies, its button names. */
 function context() {
@@ -53,16 +66,19 @@ function context() {
     const tune = mode.family !== null && Object.hasOwn(pads, mode.family) ? pads[mode.family] : null;
     return {
         keys: controls().keys, mouseSteering: settings.mouseSteering, layoutMap,
-        preset: touchPreset(),
+        preset: flownPreset(), wheels: settings.touchWheels,
         layout: mode.single ? 'joycon' : tune?.layout ?? 'arcade', // one Joy-Con flies its own compact layout
+        swapSticks: !mode.single && tune?.swapSticks === true,
         style: promptStyleNow(),
     };
 }
 
 /** Write a mode's lines into the panel; false when there are none (then nothing is shown). */
 function draw(mode) {
-    const lines = hintLines(mode, context());
+    const ctx = context(), lines = hintLines(mode, ctx);
     if (!lines.length) return false;
+    drawnPreset = ctx.preset;
+    el.style.setProperty('--tc-scale', String(touchTune(ctx.preset).size)); // phones: style.css keeps the panel off the controls at this button size
     const text = lines.join('\n');
     if (text !== shownText) {
         shownText = text;
@@ -77,33 +93,58 @@ function show(mode) {
 }
 function hide() {
     if (el.contains(document.activeElement)) document.activeElement.blur(); // a click may have focused Got it
-    kind = null; seconds = 0;
+    kind = null; seconds = 0; pressed = null;
     el.hidden = true;
 }
-/** Dismissed or run out: the hint leaves and its mode is not shown again on this device. */
-function finish() {
-    const done = kind;
-    if (done === null) return;
+/** Dismissed or run out: the hint leaves, and `mode` (the one that was showing) is not shown again on this device. */
+function finish(mode = kind) {
+    if (mode === null) return;
     hide();
-    if (!seen(done)) setSetting('hintsSeen', HINT_KINDS.filter(mode => mode === done || seen(mode)).join(','));
+    if (!seen(mode)) setSetting('hintsSeen', HINT_KINDS.filter(k => k === mode || seen(k)).join(','));
+}
+/** The input in use, if its hint has not been seen yet, takes the panel (from another mode's hint, too). */
+function follow() {
+    const mode = inputMode().kind;
+    if (mode !== kind && !seen(mode)) show(mode);
 }
 
 /** For probes: is a hint up, for which input mode, and how many flight seconds it has used. */
 export function _hintState() { return { showing: kind !== null, kind, seconds }; }
 
-el.addEventListener('click', finish); // anywhere on the panel, Got it included; the click is left to travel on
+// A click or tap anywhere on the panel, Got it included; the event is left to travel on. The press itself can be
+// new input (a tap on a laptop's touch screen) and swap the lines under the finger: what was pressed is what the
+// player read, so that mode is the one that counts as seen.
+el.addEventListener('pointerdown', () => { pressed = kind; });
+el.addEventListener('click', () => finish(pressed ?? kind));
 // Capture phase: dialogs stop keys, and input.js stops bound ones. Enter is never a flight key (controls/keymap.js)
 document.addEventListener('keydown', e => { if (e.isTrusted && e.key === 'Enter' && !e.repeat && flying()) finish(); }, true);
 
 onHook('frame', () => {
     if (!flying()) return;
-    const mode = inputMode().kind;
-    if (mode !== kind && !seen(mode)) show(mode);
+    follow();
     if (kind === null) return;
+    if (kind === 'touch' && flownPreset() !== drawnPreset) draw(kind); // tilt came alive, or fell back to the stick
     const elapsed = state._gameElapsed;
     if (elapsed > lastElapsed) seconds += (elapsed - lastElapsed) / TARGET_FPS;
     lastElapsed = elapsed;
     if (seconds >= HINT_SECONDS) finish();
+});
+
+onInputModeChange(() => {
+    if (flying()) follow();
+    if (kind !== null) draw(kind); // another kind of pad has other button names
+});
+onControlsChange(() => { if (kind !== null) draw(kind); }); // other keys, another phone preset, another pad layout
+onSettingChange(key => {
+    if (key === 'hintsSeen') { if (settings.hintsSeen === '') hide(); } // asked for again: every hint starts over
+    else if (kind !== null && (key === 'promptStyle' || key === 'mouseSteering' || key === 'touchWheels')) draw(kind);
+});
+
+// Settings → Show controls hint again
+document.addEventListener('click', e => {
+    if (!e.target.closest?.('[data-action="reset-hints"]')) return;
+    setSetting('hintsSeen', '');
+    showNotification('The controls hint will show on your next flight', false, { local: true });
 });
 
 // Key labels as printed on the player's own keyboard, where the browser knows the layout (Chrome, Edge)

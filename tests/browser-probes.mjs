@@ -2952,7 +2952,7 @@ const probes = {
         const normalAgain = await press(14);
         const onSummary = await focusOn('SUMMARY');
         const folded = await press(0);            // the group was opened for the pad (06-05); confirm on its header folds it
-        const pastFolded = await press(13);       // a folded group's controls are not in the way
+        const pastFolded = await press(13);       // a folded group's controls are not in the way: next is the button under the group
         const backOnSummary = await press(12);
         const unfolded = await press(0);
         const intoGroup = await press(13);        // … and an open group's controls come next
@@ -2963,7 +2963,7 @@ const probes = {
             && near(volUp.volume, inSettings.volume + 0.05) && volUp.storedVolume === volUp.volume && near(volDown.volume, inSettings.volume)
             && onDifficulty.focus === 'difficulty' && onDifficulty.difficulty === 'normal' && harder.difficulty === 'hard' && hardest.difficulty === 'hard' && normalAgain.difficulty === 'normal';
         const group = onSummary.focus === 'SUMMARY' && onSummary.group === true && folded.group === false && folded.focus === 'SUMMARY'
-            && pastFolded.focus === 'close-settings' && backOnSummary.focus === 'SUMMARY'
+            && pastFolded.focus === 'reset-hints' && backOnSummary.focus === 'SUMMARY' // Show controls hint again (06-07) sits between the group and Done
             && unfolded.group === true && intoGroup.focus === 'key:pitchUp'
             && waiting.capturing && waiting.settings && !cancelled.capturing && cancelled.settings && cancelled.focus === 'key:pitchUp'
             && !settingsBack.settings && settingsBack.awaiting && settingsBack.focus === 'settings';
