@@ -1,8 +1,12 @@
 /**
  * Session flow: ready (start menu) → playing ⇄ paused → game over → restart.
  *
- * Menus are real <button>/<input> elements in index.html, so mouse, keyboard (Tab, Enter/Space, Esc) and
- * gamepad (D-pad to move, A to select, B to close settings, Start) all work. Restart reloads the page with
+ * Menus are real <button>/<input> elements, so mouse, keyboard (Tab, Enter/Space, Esc) and gamepad all work. A
+ * gamepad drives whichever menu is on top — the start and pause menus, Settings, the Hangar, the phone chooser and
+ * multiplayer's own dialogs alike, because every modal is a .menu-screen dialog: D-pad or stick up / down moves the
+ * focus (menuNavigate), left / right adjusts a slider, a select or a tab (menuAdjust), confirm clicks the focused
+ * control (menuActivate), back sends Esc (menuBack), Start begins, pauses or resumes (menuStart). Nothing here can
+ * do what a click or Esc cannot, so every dialog keeps its own checks. Restart reloads the page with
  * ?autostart (world init takes ~30 ms); "Replay this map" also keeps the current ?seed. "Main menu" goes back to the
  * start menu on the current map, where another can be chosen (ui/mapPicker.js); multiplayer replaces it with its
  * room picker (setMainMenuAction). Each of these replaces the page's history entry (offBackGuard), so going back
@@ -33,12 +37,26 @@ export function sessionPhase() {
     return state.isGameOver ? 'game over' : state.awaitingStart ? 'ready' : state.isPaused ? 'paused' : 'playing';
 }
 
+/**
+ * The modal dialog on top, or null. Every modal — the start menu, Settings, the Hangar, the phone chooser and
+ * multiplayer's room picker and callsign form — is a .menu-screen dialog, so none of them has to be known by name
+ * (and nothing from src/mp is imported). A dialog counts while it is really showing: a covered one is inert and
+ * hidden. The highest z-index wins; among equals, the one later in the document.
+ */
+function topDialog() {
+    let top = null, topZ = -Infinity;
+    for (const el of document.querySelectorAll('.menu-screen[role="dialog"]:not([hidden])')) {
+        if (el.inert) continue;
+        const style = getComputedStyle(el);
+        if (style.display === 'none' || style.visibility === 'hidden') continue;
+        const z = Number(style.zIndex) || 0;
+        if (z >= topZ) { top = el; topZ = z; }
+    }
+    return top;
+}
 function activeMenu() {
-    if (!settingsDialog.hidden) return settingsDialog;
-    // ui/presetChooser.js and ui/hangar.js, over the start menu
-    const modal = document.getElementById('preset-chooser') ?? document.getElementById('hangar');
-    if (modal) return modal;
-    if (state.awaitingStart) return startMenu;
+    const dialog = topDialog();
+    if (dialog) return dialog;
     if (state.isPaused) return pausedElement;
     if (state.isGameOver) return _deathGraphEl.style.display === 'block' ? _deathGraphEl : gameOverElement;
     return null;
@@ -46,8 +64,9 @@ function activeMenu() {
 export const menuOpen = () => !!activeMenu();
 export const settingsOpen = () => !settingsDialog.hidden;
 
+/** A menu's controls in focus order; a folded group (<details>) gives only its <summary> until it is opened. */
 function focusables(container) {
-    return [...container.querySelectorAll('button, input, select')].filter(el => el.offsetParent !== null && !el.disabled);
+    return [...container.querySelectorAll('button, input, select, summary')].filter(el => el.offsetParent !== null && !el.disabled && !el.closest('details:not([open]) > :not(summary)'));
 }
 function focusFirst(container) { if (container) focusables(container)[0]?.focus(); }
 
@@ -209,14 +228,14 @@ document.addEventListener('click', e => {
     else if (action === 'freaky') setSetting('freakyMode', !settings.freakyMode);
     else if (action === 'touch-preset') switchTouchPreset(button.dataset.value);
 });
-/** Move focus through the open menu's controls (D-pad up/down). */
+/** Move focus through the open menu's controls (D-pad or stick up / down); with nothing focused, to the first or the last one. */
 export function menuNavigate(delta) {
     const menu = activeMenu();
     if (!menu) return;
     const items = focusables(menu);
     if (!items.length) return;
     const i = items.indexOf(document.activeElement);
-    items[(i + delta + items.length) % items.length].focus();
+    items[i < 0 ? (delta > 0 ? 0 : items.length - 1) : (i + delta + items.length) % items.length].focus();
 }
 /** Activate the focused control (gamepad confirm); focus the first one if nothing in the menu is focused. */
 export function menuActivate() {
@@ -234,6 +253,42 @@ export function menuBack() {
     if (!menu) return;
     const el = document.activeElement, target = el && el !== menu && menu.contains(el) ? el : menu;
     target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
+}
+/**
+ * Change the focused control by one step (D-pad or stick left / right): a slider or a number field steps down / up,
+ * a select moves to its previous / next option, a tab hands over to its neighbour (through the tab bar's own arrow
+ * keys). The control reports the change itself (input + change events), so its dialog reacts as it would to a
+ * mouse or a key. Anything else — a button, a checkbox, a text field — is left alone.
+ * @param {number} delta below 0 = left / down, above 0 = right / up
+ */
+export function menuAdjust(delta) {
+    const menu = activeMenu(), el = document.activeElement;
+    if (!menu || !el || el === menu || !menu.contains(el) || el.disabled || !delta) return;
+    const changed = () => { el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
+    if (el.tagName === 'INPUT' && (el.type === 'range' || el.type === 'number')) {
+        const before = el.value;
+        try { if (delta > 0) el.stepUp(); else el.stepDown(); } catch { return; } // a field with no step to take
+        if (el.value !== before) changed();
+    } else if (el.tagName === 'SELECT') {
+        const dir = delta > 0 ? 1 : -1;
+        let i = el.selectedIndex + dir;
+        while (el.options[i]?.disabled) i += dir;
+        if (el.options[i]) { el.selectedIndex = i; changed(); } // no wrapping: the ends stay the ends
+    } else if (el.getAttribute('role') === 'tab') {
+        const key = delta > 0 ? 'ArrowRight' : 'ArrowLeft';
+        el.dispatchEvent(new KeyboardEvent('keydown', { key, code: key, bubbles: true, cancelable: true }));
+    }
+}
+/**
+ * Gamepad Start: begin the flight at the start menu, restart after game over, otherwise pause or resume. Never
+ * underneath a dialog that would stay open on top: Settings, the Hangar over the pause menu, or one of
+ * multiplayer's dialogs (startGame closes the phone chooser and the Hangar itself, so those two may be on top).
+ */
+export function menuStart() {
+    const menu = activeMenu();
+    if (state.awaitingStart) { if (!menu || menu === startMenu || menu.id === 'preset-chooser' || menu.id === 'hangar') startGame(); }
+    else if (state.isGameOver) restart();
+    else if (!menu || menu === pausedElement) togglePause();
 }
 
 // --- Initial state ---

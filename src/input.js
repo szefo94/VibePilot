@@ -3,9 +3,11 @@
  *
  * Gamepads: the pad in use is the one whose inputs changed most recently; its controller family picks the layout and
  * tuning the pilot saved for that type (Settings → Controls → Gamepad). Layouts live in controls/padLayouts.js.
- * In menus the D-pad or the left stick moves the focus, and confirm / back follow the controller (controls/prompts.js):
- * on Nintendo pads the right button (A) confirms and the bottom one (B) goes back, elsewhere the reverse. Confirm
- * clicks the focused control and back sends Esc (game/session.js) — a pad can do nothing a click or Esc cannot.
+ * In menus the D-pad or the left stick moves the focus (up / down) and adjusts the focused slider, select or tab
+ * (left / right), and confirm / back follow the controller (controls/prompts.js): on Nintendo pads the right button
+ * (A) confirms and the bottom one (B) goes back, elsewhere the reverse. Confirm clicks the focused control and back
+ * sends Esc (game/session.js) — a pad can do nothing a click or Esc cannot. Where the pad also types Enter / Esc
+ * for the same buttons (a Steam Deck in Desktop Mode), one press acts once: see "One press, one action" below.
  *
  * Keyboard: a key is a physical key (KeyboardEvent.code) and drives the actions the pilot bound to it
  * (controls/keymap.js codeMap over controls().keys; Settings → Controls → Keyboard). `keys` holds one flag per held
@@ -30,7 +32,7 @@ import { touchAxes, updateTouchAxes } from './ui/touch.js';
 import { tryDeployFlares, tryDropBomb, tryDropNapalm, tryFireMissile } from './combat/weapons.js';
 import { toggleMute } from './audio.js';
 import { showNotification } from './ui/notifications.js';
-import { closeSettings, menuActivate, menuBack, menuNavigate, menuOpen, onInputRelease, restart, settingsOpen, startGame, togglePause } from './game/session.js';
+import { closeSettings, menuActivate, menuAdjust, menuBack, menuNavigate, menuOpen, menuStart, onInputRelease, restart, settingsOpen, startGame, togglePause } from './game/session.js';
 // controls.js reads the career when it loads: keep these after entities/rival.js (which loads the career)
 import { HELD_ACTIONS, PAD_FAMILIES } from './controls/schema.js';
 import { codeLabel, codeMap } from './controls/keymap.js';
@@ -124,6 +126,27 @@ window.addEventListener('mousemove', e => {
 // Losing focus never delivers keyup/mouseup — clear held input so nothing sticks
 window.addEventListener('blur', clearHeldInput);
 document.addEventListener('visibilitychange', () => { if (document.hidden) clearHeldInput(); });
+
+// --- One press, one action ---
+// A Steam Deck in Desktop Mode types Enter for A and Esc for B while its pad reaches the page as well, so one press
+// would confirm (or go back) twice. Whichever of the two arrives second within DOUBLE_MS is dropped: a real Enter /
+// Esc that follows the pad's confirm / back is swallowed here, before any other listener; a pad confirm / back that
+// follows a real Enter / Esc is skipped in pollGamepad. Only real key presses count: a made-up event (isTrusted
+// false — session.js menuBack's own Escape is one) is never timed and never swallowed. No flight key is touched.
+const DOUBLE_MS = 150;
+const padMenuAt = { Enter: -Infinity, Escape: -Infinity }; // when the pad last confirmed (Enter) / went back (Escape) in a menu
+const keyMenuAt = { Enter: -Infinity, Escape: -Infinity }; // when a real Enter / Esc was last pressed
+const swallowing = { Enter: false, Escape: false };        // that key's press was swallowed: so are its auto-repeats
+/** When a key was pressed, on performance.now()'s clock: the event's own time (a busy frame delays only its handling), else now. */
+const pressTime = e => { const now = performance.now(), t = e.timeStamp; return t > 0 && t <= now ? t : now; };
+document.addEventListener('keydown', e => {
+    if (!e.isTrusted || !Object.hasOwn(padMenuAt, e.key)) return;
+    const at = pressTime(e);
+    if (e.repeat ? swallowing[e.key] : (swallowing[e.key] = Math.abs(at - padMenuAt[e.key]) < DOUBLE_MS)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+    } else if (!e.repeat) keyMenuAt[e.key] = at;
+}, true);
 
 document.addEventListener('keydown', e => {
     const actions = byCode.get(e.code) ?? null; // what the pilot bound to this physical key
@@ -260,18 +283,24 @@ export function pollGamepad() {
     addTouch();
     // One-shot actions — fire only on button press (not while held)
     const buttons = PAD_BUTTONS[layout];
-    const stepY = stickStep(gp, 1); // read on every poll: a stick held on the way into a menu has already stepped
+    const stepX = stickStep(gp, 0), stepY = stickStep(gp, 1); // read on every poll: a stick held on the way into a menu has already stepped
+    // Confirm and back by the controller's family — or by Settings → Button prompts, when the player set one
+    const { confirm, back } = menuButtons(styleFor(kind, settings.promptStyle));
+    // One press, one action: a real Enter / Esc a moment ago has already done this press's job
+    const now = performance.now();
+    if (now - keyMenuAt.Enter < DOUBLE_MS && buttonDown(gp, confirm)) _gpPrev[confirm] = true;
+    if (now - keyMenuAt.Escape < DOUBLE_MS && buttonDown(gp, back)) _gpPrev[back] = true;
     if (!splashActive()) {
-        // Start → begin / pause / resume / restart after game over
-        if (pressedAny(gp, buttons.pause)) { if (state.awaitingStart) startGame(); else if (state.isGameOver) restart(); else if (!settingsOpen()) togglePause(); }
+        // Start → begin / pause / resume / restart after game over (never underneath an open dialog)
+        if (pressedAny(gp, buttons.pause)) menuStart();
         if (menuOpen()) {
             const pressed = b => buttonDown(gp, b) && !_gpPrev[b];
-            // Confirm and back by the controller's family — or by Settings → Button prompts, when the player set one
-            const { confirm, back } = menuButtons(styleFor(kind, settings.promptStyle));
             if (pressed(12) || stepY < 0) menuNavigate(-1);           // D-pad or left stick up
             if (pressed(13) || stepY > 0) menuNavigate(1);            // D-pad or left stick down
-            if (pressed(confirm)) menuActivate();                     // confirm → click the focused control
-            else if (pressed(back)) menuBack();                       // back → what Esc does
+            if (pressed(14) || stepX < 0) menuAdjust(-1);             // D-pad or left stick left: a slider, a select, a tab
+            if (pressed(15) || stepX > 0) menuAdjust(1);              // D-pad or left stick right
+            if (pressed(confirm)) { padMenuAt.Enter = now; menuActivate(); }   // confirm → click the focused control
+            else if (pressed(back)) { padMenuAt.Escape = now; menuBack(); }    // back → what Esc does
         } else if (canAct()) {
             for (const action of PAD_TAPS) if (pressedAny(gp, buttons[action])) padTaps[action]();
             // The D-pad changes the view in every layout: up / down the camera distance, left / right the radar range

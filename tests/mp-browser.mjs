@@ -679,6 +679,63 @@ try {
         await ctx.close();
     }
 
+    // --- The room picker by gamepad alone (D-10): D-pad to a room, confirm joins it; the create-room form by D-pad -------
+    // The picker is multiplayer's own dialog; the game's menu navigation (game/session.js) finds it as the dialog on
+    // top. The pad only moves the focus, steps a field and clicks: joining goes through the row's own click.
+    {
+        const ctx = await browser.newContext({ viewport: { width: 1100, height: 700 } });
+        const D = await ctx.newPage();
+        D.on('pageerror', e => errors.push(`D: ${e.message}`));
+        D.setDefaultTimeout(120000);
+        await D.addInitScript(id => { // one standard-mapped gamepad the page can read (as in browser-probes.mjs)
+            const pad = { id, index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) };
+            navigator.getGamepads = () => [pad, null, null, null];
+            window.__press = (button, on = true) => { Object.assign(pad.buttons[button], { pressed: on, touched: on, value: on ? 1 : 0 }); };
+        }, 'Xbox 360 Controller (XInput STANDARD GAMEPAD)');
+        await D.goto(`http://127.0.0.1:${PORT}/`, { timeout: 120000 });
+        await D.waitForSelector('#mp-rooms .mp-room', { timeout: 120000 });
+        await D.waitForFunction(() => !document.getElementById('splash-screen'), undefined, { timeout: 120000 });
+        /** One press of a pad button through the game's own frame loop (two frames down, two frames up); then what has the focus. */
+        const tap = button => D.evaluate(async button => {
+            const frames = async n => { for (let i = 0; i < n; i++) await new Promise(r => requestAnimationFrame(r)); };
+            if (button !== null) { window.__press(button); await frames(2); window.__press(button, false); await frames(2); }
+            const el = document.activeElement;
+            return {
+                room: el?.closest?.('.mp-room')?.querySelector('.mp-room-title')?.textContent ?? null,
+                field: el?.id || (typeof el?.className === 'string' ? el.className : '') || el?.tagName || null,
+                inPicker: !!el?.closest?.('#mp-rooms'),
+                mode: document.querySelector('#mp-rooms .mp-new-mode')?.value ?? null,
+                rules: [...document.querySelectorAll('#mp-rooms .mp-rule')].filter(e => !e.hidden).map(e => e.dataset.rule).join(),
+                awaiting: window.__state?.awaitingStart ?? null,
+            };
+        }, button);
+        /** D-pad down until `found(focus)` (thirty presses at most). */
+        const downTo = async found => {
+            let now = await tap(null), presses = 0;
+            for (; presses < 30 && !found(now); presses++) now = await tap(13);
+            return { ...now, presses };
+        };
+        await D.evaluate(async () => { window.__state = (await import('./src/state.js')).state; });
+        const first = await tap(null);                       // the picker has focused its first open room
+        const startPressed = await tap(9);                   // Start does not begin a flight underneath the picker
+        // the create-room form: reach the game-mode select with the D-pad, change it with D-pad right (left at its last option)
+        const onMode = await downTo(f => f.field.includes('mp-new-mode'));
+        const last = await D.$eval('#mp-rooms .mp-new-mode', el => el.selectedIndex === el.options.length - 1);
+        const stepped = await tap(last ? 14 : 15);
+        const fields = { tdm: 'sl,tl,ts,mh', pvp: 'sl,tl,mh', coop: 'mh', skies: 'mh' }; // the rule fields each mode shows: the form's own change handler ran
+        check('padCreateRoomAdjust', onMode.field.includes('mp-new-mode') && onMode.inPicker && !!stepped.mode && stepped.mode !== onMode.mode && stepped.rules === fields[stepped.mode]
+            && stepped.field.includes('mp-new-mode'), { presses: onMode.presses, from: [onMode.mode, onMode.rules], to: [stepped.mode, stepped.rules] });
+        // on to the Shared skies room, and join it with the confirm button
+        const onRoom = await downTo(f => !!f.room?.includes('Shared skies · lobby'));
+        await D.evaluate(() => { window.__press(0); });
+        const went = await D.waitForURL(/room=lobby/, { timeout: 120000 }).then(() => true, () => false);
+        const online = went && await until(D, async () => { const { net } = await import('./src/net/net.js'); return net.status === 'online' && net.mode === 'skies' && net.room === 'lobby'; }, undefined, 60000);
+        check('padRoomPicker', !!first.room && first.inPicker && startPressed.awaiting === true && startPressed.inPicker
+            && !!onRoom.room?.includes('Shared skies · lobby') && went && online && new URL(D.url()).searchParams.get('mp') === 'skies',
+        { first: first.room, awaiting: startPressed.awaiting, room: onRoom.room, presses: onRoom.presses, url: new URL(D.url()).search, online });
+        await ctx.close();
+    }
+
     // --- Pages: a page from another origin under /VibePilot/, opened with ?mp=ws://<server>/ (HOST-04, D-09) ----------
     // The picker lists that server's rooms, its links keep the path and the server, the page joins and uploads its world
     pages = await pagesHost();

@@ -2789,45 +2789,98 @@ const probes = {
             && second.inverted === 'playstation,switch,steam,generic' && second.keyInvert === true && second.seeded === true;
         return { first, second, pass };
     }, { init: () => { if (!localStorage.getItem('vibepilot_settings')) localStorage.setItem('vibepilot_settings', JSON.stringify({ invertPitch: true, volume: 0.5 })); } }), // a profile from before the gamepad types had their own invert
-    // PAD-02 (D-07, D-09): menus by pad. Confirm and back follow the controller — a Switch Pro Controller confirms
-    // with A (the right button, index 1) and goes back with B (the bottom one, index 0); an Xbox-style pad keeps
-    // bottom = confirm, right = back. Back is what Esc is: nothing at the start menu, it closes Settings, and it
-    // resumes from pause.
+    // PAD-01 / PAD-02 (D-07, D-09): every menu by pad alone.
+    // · Confirm and back follow the controller: a Switch Pro Controller confirms with A (the right button, index 1)
+    //   and goes back with B (the bottom one, index 0); an Xbox-style pad keeps bottom = confirm, right = back; one
+    //   Joy-Con held sideways goes by position too (right confirms, bottom goes back) and moves the focus with its
+    //   stick, one step per push. Back is what Esc is: nothing at the start menu, it closes Settings, the Hangar and
+    //   the phone chooser, cancels a waiting key slot, and resumes from pause.
+    // · The menu in use is the dialog on top; D-pad up / down moves the focus (a folded group gives only its header
+    //   until confirm opens it), left / right adjusts a slider, a select or the Hangar's tabs.
+    // · Where the pad also types Enter / Esc (a Steam Deck in Desktop Mode), one press acts once, in either order.
     padMenus: Object.assign(async page => {
-        await worldReady(page);
-        await page.waitForFunction(() => !document.getElementById('splash-screen'), null, { timeout: 30000 });
+        /** After a load: the world, no splash, the Hangar button live; then the modules and window.__look for the steps below. */
+        const ready = async () => {
+            await worldReady(page);
+            await page.waitForFunction(() => !document.getElementById('splash-screen') && document.querySelector('[data-action="hangar"]')?.disabled === false, null, { timeout: 30000 });
+            await page.evaluate(async () => {
+                const { state } = await import('./src/state.js'), { settings, onSettingChange } = await import('./src/core/settings.js');
+                const { controls } = await import('./src/controls/controls.js'), { pollGamepad } = await import('./src/input.js');
+                window.__poll = pollGamepad;
+                window.__toggles = 0; // Freaky mode changes
+                onSettingChange(key => { if (key === 'freakyMode') window.__toggles++; });
+                /** How the menus stand. */
+                window.__look = () => {
+                    const el = document.activeElement, d = el?.dataset ?? {};
+                    const stored = JSON.parse(localStorage.getItem('vibepilot_settings') ?? '{}');
+                    return {
+                        awaiting: state.awaitingStart, paused: state.isPaused, napalm: state.napalmAmmo, bombs: state.bombAmmo,
+                        settings: !document.getElementById('settings-dialog').hidden,
+                        pauseShown: getComputedStyle(document.getElementById('paused')).display !== 'none',
+                        focus: d.action ?? d.setting ?? d.tab ?? d.preset ?? (d.keyAction ? `key:${d.keyAction}` : null) ?? el?.tagName ?? null,
+                        hangar: !!document.getElementById('hangar'), inHangar: !!el?.closest?.('#hangar'),
+                        tab: document.querySelector('#hangar [role="tab"][aria-selected="true"]')?.dataset.tab ?? null,
+                        chooser: !!document.getElementById('preset-chooser'), preset: controls().touch.preset,
+                        volume: settings.volume, storedVolume: stored.volume ?? null, difficulty: settings.difficulty, freaky: settings.freakyMode,
+                        group: document.getElementById('settings-controls').open, capturing: !!document.querySelector('.key-slot.capturing'),
+                        toggles: window.__toggles,
+                    };
+                };
+            });
+        };
         /**
          * One press of a pad button, polled synchronously (held over a second poll: still one press), then how the
          * menus stand. `id` first swaps the controller behind the stub; `button` null only polls.
          */
-        const press = (button, id = null) => page.evaluate(async ([button, id]) => {
-            const { state } = await import('./src/state.js');
-            const { pollGamepad } = await import('./src/input.js');
+        const press = (button, id = null) => page.evaluate(([button, id]) => {
             if (id) window.__pads[0].id = id;
-            pollGamepad();
-            if (button !== null) { window.__press(button); pollGamepad(); pollGamepad(); window.__press(button, false); pollGamepad(); }
-            const el = document.activeElement;
-            return {
-                awaiting: state.awaitingStart, paused: state.isPaused, napalm: state.napalmAmmo, bombs: state.bombAmmo,
-                settings: !document.getElementById('settings-dialog').hidden,
-                pauseShown: getComputedStyle(document.getElementById('paused')).display !== 'none',
-                focus: el?.dataset?.action ?? el?.dataset?.setting ?? el?.tagName ?? null,
-            };
+            window.__poll();
+            if (button !== null) { window.__press(button); window.__poll(); window.__poll(); window.__press(button, false); window.__poll(); }
+            return window.__look();
         }, [button, id]);
-        /** D-pad `button` until the focus is on `want` (eight presses at most). */
+        /** Put the left stick's `axis` at `value` and poll `polls` times (the stick stays there). */
+        const stick = (axis, value, polls = 1) => page.evaluate(([axis, value, polls]) => {
+            window.__stick(axis, value);
+            for (let i = 0; i < polls; i++) window.__poll();
+            return window.__look();
+        }, [axis, value, polls]);
+        /** D-pad `button` until the focus is on `want` (thirty presses at most). */
         const focusOn = async (want, button = 13) => {
             let now = await press(null);
-            for (let i = 0; i < 8 && now.focus !== want; i++) now = await press(button);
+            for (let i = 0; i < 30 && now.focus !== want; i++) now = await press(button);
             return now;
         };
+        const letGo = button => page.evaluate(button => { window.__press(button, false); window.__poll(); return window.__look(); }, button);
+        const SETTLE = 300; // ms: longer than the window in which a key and a pad press count as one
+        /** The pad presses `button` (one poll) and a real key press follows at once; then the button is let go. */
+        const padThenKey = async (button, key) => {
+            await page.evaluate(button => { window.__press(button); window.__poll(); }, button);
+            await page.keyboard.press(key);
+            const got = await letGo(button);
+            await wait(SETTLE);
+            return got;
+        };
+        /** A real key press, with the pad's `button` polled while that key is being handled (before the key's own action). */
+        const keyThenPad = async (key, button) => {
+            await page.evaluate(button => document.addEventListener('keydown', () => { window.__press(button); window.__poll(); }, { once: true }), button);
+            await page.keyboard.press(key);
+            const got = await letGo(button);
+            await wait(SETTLE);
+            return got;
+        };
+        /** A real key press on its own. */
+        const keyAlone = async key => { await page.keyboard.press(key); await wait(SETTLE); return press(null); };
+        const near = (a, b) => Math.abs(a - b) < 1e-9;
+        await ready();
 
-        // A Switch Pro Controller: A (right, 1) confirms, B (bottom, 0) goes back
+        // --- A Switch Pro Controller: A (right, 1) confirms, B (bottom, 0) goes back ---
         const atStart = await press(null);
         const bAtStart = await press(0);          // B on the focused Start: back does nothing at the start menu
         const aStarts = await press(1);           // A: the flight starts
         const plusPauses = await press(9);
         const onSettings = await focusOn('settings');
         const aOpens = await press(1);            // A on the focused Settings button
+        const plusInSettings = await press(9);    // + while Settings is open: nothing (no resume underneath it)
         const bCloses = await press(0);           // B: Settings closes, the pause menu stays
         const bResumes = await press(0);          // B again: back to the flight (and no napalm, though B is napalm in flight)
         const nintendo = atStart.awaiting && atStart.focus === 'start'
@@ -2835,11 +2888,11 @@ const probes = {
             && !aStarts.awaiting && !aStarts.paused
             && plusPauses.paused && plusPauses.pauseShown && plusPauses.focus === 'resume'
             && onSettings.focus === 'settings' && !onSettings.settings
-            && aOpens.settings && aOpens.paused
+            && aOpens.settings && aOpens.paused && plusInSettings.settings && plusInSettings.paused
             && !bCloses.settings && bCloses.paused && bCloses.pauseShown && bCloses.focus === 'settings'
             && !bResumes.paused && !bResumes.pauseShown && !bResumes.settings && bResumes.napalm === aStarts.napalm;
 
-        // The same pad slot as an XInput pad: the bottom button (0) confirms, the right one (1) goes back
+        // --- The same pad slot as an XInput pad: the bottom button (0) confirms, the right one (1) goes back ---
         const startPauses = await press(9, PAD_IDS.xinput);
         const xOnSettings = await focusOn('settings');
         const bottomOpens = await press(0);       // A on the focused Settings button
@@ -2854,7 +2907,115 @@ const probes = {
             && !rightCloses.settings && rightCloses.paused && rightCloses.pauseShown
             && xOnResume.focus === 'resume' && !bottomResumes.paused && bottomResumes.napalm === aStarts.napalm && bottomResumes.bombs === aStarts.bombs
             && again.paused && againOnSettings.focus === 'settings' && !rightResumes.paused && !rightResumes.settings;
-        return { nintendo, xbox, atStart, bAtStart, aStarts, plusPauses, aOpens, bCloses, bResumes, startPauses, bottomOpens, rightCloses, bottomResumes, rightResumes, pass: nintendo && xbox };
+
+        // One press, one action (Esc): B resumes, and the Esc the same press types does not pause again
+        await wait(SETTLE);
+        const pausedAgain = await press(9);
+        const backThenEsc = await padThenKey(1, 'Escape');
+        const escAlone = await keyAlone('Escape');           // a real Esc on its own still pauses
+        const escThenBack = await keyThenPad('Escape', 1);   // Esc resumes; the pad's back in the same moment does nothing more
+        const escOnce = pausedAgain.paused && !backThenEsc.paused && escAlone.paused && !escThenBack.paused && !escThenBack.settings;
+
+        // --- Every dialog, from the start menu (an Xbox-style pad) ---
+        await page.reload({ waitUntil: 'load' });
+        await ready();
+        const menu = await press(null, PAD_IDS.xinput);
+        const onHangar = await focusOn('hangar');
+        const hangarOpens = await press(0);       // the Hangar is the menu now: the focus is on its selected tab
+        const tabRight = await press(15);         // D-pad right: the next tab
+        const tabLeft = await press(14);          // … and back
+        const intoPanel = await press(13);        // D-pad down: on into the Hangar's own controls
+        const hangarBack = await press(1);        // B closes it; the focus is back on the Hangar button
+        const hangar = menu.awaiting && menu.focus === 'start' && onHangar.focus === 'hangar'
+            && hangarOpens.hangar && hangarOpens.inHangar && !!hangarOpens.tab && hangarOpens.focus === hangarOpens.tab
+            && tabRight.tab !== hangarOpens.tab && tabRight.focus === tabRight.tab && tabLeft.tab === hangarOpens.tab
+            && intoPanel.inHangar && intoPanel.focus !== tabLeft.focus
+            && !hangarBack.hangar && hangarBack.awaiting && hangarBack.focus === 'hangar';
+
+        // The phone chooser (opened by hand: this is a desktop page): the D-pad moves between its cards, back closes it and keeps the stick
+        await page.evaluate(async () => { (await import('./src/ui/presetChooser.js')).openPresetChooser(); });
+        const chooserOpen = await press(null);
+        const nextCard = await press(13);
+        const chooserBack = await press(1);
+        const chooser = chooserOpen.chooser && chooserOpen.focus === 'arcade' && chooserOpen.preset === null && nextCard.focus === 'tilt'
+            && !chooserBack.chooser && chooserBack.preset === 'arcade' && chooserBack.awaiting;
+
+        // Settings: a slider and a select by D-pad left / right; a folded group by confirm
+        await focusOn('settings');
+        const inSettings = await press(0);
+        const volUp = await press(15);
+        const volDown = await press(14);
+        const onDifficulty = await focusOn('difficulty');
+        const harder = await press(15);
+        const hardest = await press(15);          // the last option: it stays
+        const normalAgain = await press(14);
+        const onSummary = await focusOn('SUMMARY');
+        const folded = await press(0);            // the group was opened for the pad (06-05); confirm on its header folds it
+        const pastFolded = await press(13);       // a folded group's controls are not in the way
+        const backOnSummary = await press(12);
+        const unfolded = await press(0);
+        const intoGroup = await press(13);        // … and an open group's controls come next
+        const waiting = await press(0);           // a key slot waits for a key
+        const cancelled = await press(1);         // back cancels the wait; Settings stays
+        const settingsBack = await press(1);      // back again: Settings closes
+        const adjust = inSettings.settings && inSettings.focus === 'volume' && volUp.group === true // the group opens a moment after Settings does (06-05)
+            && near(volUp.volume, inSettings.volume + 0.05) && volUp.storedVolume === volUp.volume && near(volDown.volume, inSettings.volume)
+            && onDifficulty.focus === 'difficulty' && onDifficulty.difficulty === 'normal' && harder.difficulty === 'hard' && hardest.difficulty === 'hard' && normalAgain.difficulty === 'normal';
+        const group = onSummary.focus === 'SUMMARY' && onSummary.group === true && folded.group === false && folded.focus === 'SUMMARY'
+            && pastFolded.focus === 'close-settings' && backOnSummary.focus === 'SUMMARY'
+            && unfolded.group === true && intoGroup.focus === 'key:pitchUp'
+            && waiting.capturing && waiting.settings && !cancelled.capturing && cancelled.settings && cancelled.focus === 'key:pitchUp'
+            && !settingsBack.settings && settingsBack.awaiting && settingsBack.focus === 'settings';
+
+        // One press, one action (Enter): A on the Freaky mode toggle while the same press types Enter, in either order
+        await wait(SETTLE);
+        const onFreaky = await focusOn('freaky');
+        const confirmThenEnter = await padThenKey(0, 'Enter');
+        const enterThenConfirm = await keyThenPad('Enter', 0);
+        const enterAlone = await keyAlone('Enter');
+        const confirmAlone = await press(0);
+        const once = onFreaky.focus === 'freaky' && onFreaky.toggles === 0 && onFreaky.freaky === false
+            && confirmThenEnter.toggles === 1 && confirmThenEnter.freaky === true
+            && enterThenConfirm.toggles === 2 && enterThenConfirm.freaky === false
+            && enterAlone.toggles === 3 && confirmAlone.toggles === 4 && confirmAlone.awaiting;
+
+        // --- One Joy-Con held sideways: no D-pad — its stick moves the focus, one step per push ---
+        await focusOn('start', 12);
+        const jcStart = await press(null, PAD_IDS.joyConR);
+        const down1 = await stick(1, 1);          // start → hangar
+        const held = await stick(1, 1, 4);        // held: no further step
+        const eased = await stick(1, 0.5);        // eased off, but not back to rest
+        const pushedAgain = await stick(1, 1);    // … so this is still the same push
+        await stick(1, 0);
+        const down2 = await stick(1, 1);          // a new push: hangar → settings
+        const thrownUp = await stick(1, -1);      // straight to the other side: one step back
+        const thrownDown = await stick(1, 1);
+        await stick(1, 0);
+        const bottomAtStart = await press(0);     // the bottom button is back: Settings does not open
+        const rightOpens = await press(1);        // the right button confirms
+        const stickRight = await stick(0, 1);     // stick right: the focused volume slider, one step
+        const stickHeld = await stick(0, 1, 4);
+        await stick(0, 0);
+        const bottomCloses = await press(0);      // the bottom button goes back out of Settings
+        const joycon = jcStart.focus === 'start' && down1.focus === 'hangar' && held.focus === 'hangar' && eased.focus === 'hangar' && pushedAgain.focus === 'hangar'
+            && down2.focus === 'settings' && thrownUp.focus === 'hangar' && thrownDown.focus === 'settings'
+            && !bottomAtStart.settings && bottomAtStart.awaiting && rightOpens.settings && rightOpens.focus === 'volume'
+            && near(stickRight.volume, rightOpens.volume + 0.05) && stickHeld.volume === stickRight.volume
+            && !bottomCloses.settings && bottomCloses.awaiting;
+
+        const pass = nintendo && xbox && escOnce && hangar && chooser && adjust && group && once && joycon;
+        return {
+            nintendo, xbox, escOnce, hangar, chooser, adjust, group, once, joycon, pass,
+            switchPro: [atStart.focus, bAtStart.awaiting, aStarts.awaiting, aOpens.settings, plusInSettings.paused, bCloses.settings, bResumes.paused],
+            xinput: [bottomOpens.settings, rightCloses.settings, bottomResumes.paused, rightResumes.paused],
+            esc: [pausedAgain.paused, backThenEsc.paused, escAlone.paused, escThenBack.paused],
+            tabs: [hangarOpens.tab, tabRight.tab, tabLeft.tab, intoPanel.focus, hangarBack.focus],
+            cards: [chooserOpen.focus, nextCard.focus, chooserBack.preset],
+            volumes: [inSettings.volume, volUp.volume, volDown.volume, stickRight.volume], difficulty: [harder.difficulty, hardest.difficulty, normalAgain.difficulty],
+            folded: [onSummary.group, folded.group, pastFolded.focus, unfolded.group, intoGroup.focus, waiting.capturing, cancelled.capturing, cancelled.settings],
+            toggles: [confirmThenEnter.toggles, enterThenConfirm.toggles, enterAlone.toggles, confirmAlone.toggles],
+            sticks: [down1.focus, held.focus, pushedAgain.focus, down2.focus, thrownUp.focus, thrownDown.focus],
+        };
     }, { query: '?invulnerable', init: PAD_INIT, initArg: [PAD_IDS.switchPro] }),
     // SIM-03: single-player Ace Hunt flies exactly as recorded in tests/fixtures/ace-trace.json (same seed, every
     // tier). Each tier is flown twice on fresh loads first: the harness must be deterministic before it is a gate.
