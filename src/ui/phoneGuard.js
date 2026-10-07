@@ -15,8 +15,14 @@
  *
  * Rotate prompt. "Turn your phone sideways" is a layer of its own above every menu (style.css #rotate-prompt
  * decides when it shows: a touch device held upright).
+ *
+ * Low frame rate. iOS Low Power Mode halves the frame rate to 30 fps and no browser says so. The game's speed does
+ * not depend on the frame rate (main.js steps the simulation by frame time), so flight is choppier, not slower; a
+ * touch device is told once per page why. Everything is measured in frame time, never in frame counts.
  */
+import { onHook } from '../game/hooks.js';
 import { sessionPhase, setPaused } from '../game/session.js';
+import { showNotification } from './notifications.js';
 
 // --- Back guard ---
 const onGuardEntry = () => { try { return !!history.state?.vpFlight; } catch { return false; } };
@@ -78,7 +84,47 @@ rotatePrompt.setAttribute('role', 'status');
 rotatePrompt.textContent = 'Turn your phone sideways ⟲';
 document.body.appendChild(rotatePrompt);
 
-/** For probes: the guard's state. */
+// --- Low frame rate (Low Power Mode) ---
+const LOW_FRAME_MS = 30;      // a median frame interval of this or more is low: 30 fps is 33 ms a frame, 60 fps is 17 ms
+const WATCH_WINDOW_MS = 5000; // of flight, summed from the frame intervals themselves
+const STALL_S = 0.25;         // a longer frame is a tab switch or a stall, not a frame rate
+
+function medianOf(samplesMs) {
+    const list = Array.isArray(samplesMs) ? samplesMs.filter(Number.isFinite).sort((a, b) => a - b) : [];
+    if (!list.length) return null;
+    const mid = list.length >> 1;
+    return list.length % 2 ? list[mid] : (list[mid - 1] + list[mid]) / 2;
+}
+const isLow = median => median !== null && median >= LOW_FRAME_MS;
+/** Do these frame intervals (ms) show a low frame rate? True when their median is 30 ms or more; never for an empty list. */
+export function lowPowerVerdict(samplesMs) {
+    return isLow(medianOf(samplesMs));
+}
+
+let samples = [], sampledMs = 0, lowPowerNoticed = false, lastMedian = null;
+/**
+ * One rendered frame (the 'frame' hook; exported for probes). On a touch device in flight, frame intervals are
+ * collected until they add up to 5 s; a low median shows the notice — once per page — and anything else starts
+ * a fresh 5 s.
+ */
+export function _lowPowerFrame(rawDelta) {
+    if (lowPowerNoticed || !(rawDelta > 0) || rawDelta > STALL_S) return;
+    if (!document.body.classList.contains('touch') || sessionPhase() !== 'playing') return;
+    const ms = rawDelta * 1000;
+    samples.push(ms);
+    sampledMs += ms;
+    if (sampledMs < WATCH_WINDOW_MS) return;
+    lastMedian = medianOf(samples);
+    samples = [];
+    sampledMs = 0;
+    if (!isLow(lastMedian)) return;
+    lowPowerNoticed = true;
+    // short enough to fit a phone's screen in one line (notifications don't wrap)
+    showNotification('Low frame rate — Low Power Mode may be on. Game speed is normal.', false, { local: true });
+}
+onHook('frame', _lowPowerFrame);
+
+/** For probes: the guard's state. `median`: of the last full 5 s of frame intervals (ms), null before the first. */
 export function _phoneGuardState() {
-    return { armed, inset: { ...inset } };
+    return { armed, inset: { ...inset }, lowPowerNoticed, median: lastMedian };
 }
