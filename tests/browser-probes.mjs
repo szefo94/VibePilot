@@ -369,6 +369,28 @@ const probes = {
             && reloadedW.on === '' && reloadedU.on === 'throttleUp'
             && stored?.v === 1 && stored.controls?.keys?.missile?.join() === 'KeyY';
 
+        // Settings → Invert pitch flips the keys only: an analog pitch (touch preset, gamepad) keeps its sign, so a
+        // preset's own invert is never applied twice. Signs of the pitch rate after one step, each from rest.
+        const invert = await page.evaluate(async () => {
+            const { state } = await import('./src/state.js');
+            const { keys, _gpAxes } = await import('./src/input.js');
+            const { settings } = await import('./src/core/settings.js');
+            const { updatePhysics } = await import('./src/player/flight.js');
+            const was = { paused: state.isPaused, invert: settings.invertPitch, mouse: settings.mouseSteering };
+            state.isPaused = true; settings.mouseSteering = false; // this block is synchronous: no frame runs inside it
+            const sign = (inverted, key, axis) => {
+                settings.invertPitch = inverted; state.pitchRate = 0; keys.pitchUp = key; _gpAxes.pitch = axis;
+                updatePhysics(1);
+                const s = Math.sign(state.pitchRate);
+                keys.pitchUp = false; _gpAxes.pitch = 0; state.pitchRate = 0;
+                return s;
+            };
+            const out = { key: sign(false, true, 0), keyInverted: sign(true, true, 0), axis: sign(false, false, 0.5), axisInverted: sign(true, false, 0.5), rest: sign(true, false, 0) };
+            settings.invertPitch = was.invert; settings.mouseSteering = was.mouse; state.isPaused = was.paused;
+            return out;
+        });
+        const invertPass = invert.key === -1 && invert.keyInverted === 1 && invert.axis === 1 && invert.axisInverted === 1 && invert.rest === 0;
+
         // --- Settings → Controls → Keyboard: capture, cancel, clear, reserved keys, Reset ---
         const slot = (action, n) => `[data-key-action="${action}"][data-key-slot="${n}"]`;
         /** What the Keyboard section and the game show right now. */
@@ -466,6 +488,7 @@ const probes = {
                 names: [...document.querySelectorAll('#settings-keys .key-name')].map(n => n.textContent).join('|'),
                 keyboardList: text('[data-controls-list="keyboard"]'), instructions: text('[data-controls-list="instructions"]'),
                 damage: text('#bullet-damage-value'), instructionsPanel: text('#instructions'),
+                settingLabels: [...document.querySelectorAll('#settings-dialog [data-key-label]')].map(el => `${el.dataset.keyLabel}=${el.textContent}`).join(),
                 camera: k.camera.join(), radar: k.radar.join(), defaults: JSON.stringify(k) === JSON.stringify(DEFAULT_BINDINGS),
                 missiles: state.missileAmmo, bombs: state.bombAmmo, hitboxes: !!state.debugCollision, perf: window.__vpPerf.snapshot().enabled,
                 fire: keys.fire, paused: state.isPaused, open: !document.getElementById('settings-dialog').hidden,
@@ -486,6 +509,7 @@ const probes = {
         await capture('bomb', 1, 'KeyP');    // on the profiler's key
         await capture('fire', 1, 'KeyY');    // the key missiles already have
         await capture('laser', 0, 'Backspace');
+        await capture('dayNight', 0, 'KeyG'); // a free key: no flag, and the Settings label follows
         const marked = await flags();
         const damageShown = await page.evaluate(async () => { // the gun damage value outside the generated lines still updates
             const { state } = await import('./src/state.js');
@@ -531,6 +555,8 @@ const probes = {
             && clean.labels.flares === 'A' && clean.labels.camera === 'Z' && clean.labels.radar === 'O'
             && has(clean.keyboardList, '↑/↓ pitch', 'A/D yaw', 'W/S throttle', 'Space gun', 'R missiles', 'A flares', 'F laser', 'Esc pause', 'Shift+H Ace Hunt')
             && has(clean.instructions, '↑/↓: Pitch', 'R: Fire Missile', 'A: Deploy Flares', 'F: Toggle Aiming Laser')
+            && clean.settingLabels === 'mute=V,aceSpawn=H,bossSummon=K,dayNight=T' && marked.settingLabels === 'mute=V,aceSpawn=H,bossSummon=K,dayNight=G' && unflagged.settingLabels === clean.settingLabels
+            && has(marked.keyboardList, 'G day/night') && has(marked.instructions, 'G: Day/Night')
             && perfOn.perf === !clean.perf && perfOff.perf === clean.perf
             && marked.camera === 'KeyJ' && marked.radar === 'KeyO,KeyJ' && marked.labels.camera === 'J'
             && marked.flagged === 'fire,missile,bomb,camera,radar' && marked.count === '4' && has(marked.summary, '4')
@@ -569,9 +595,9 @@ const probes = {
             && closedWhileWaiting.capturing === 0 && !closedWhileWaiting.open && closedWhileWaiting.paused && closedWhileWaiting.missile === 'KeyY,ShiftLeft'
             && resetLast.defaults && resetLast.open && resetLast.muted === opened.muted && resetLast.time === opened.time && resetLast.hitboxes === opened.hitboxes;
 
-        const pass = tracer && capturePass && flagsPass;
+        const pass = tracer && invertPass && capturePass && flagsPass;
         return {
-            tracer, capturePass, flagsPass,
+            tracer, invertPass, capturePass, flagsPass, invert,
             rest, pitching: pitching.on, oldKey: oldKey.missiles, newKey: newKey.missiles, heldW: heldW.on, swapped, reloaded, reloadedOld: reloadedOld.missiles, reloadedNew: reloadedNew.missiles, reloadedW: reloadedW.on, reloadedU: reloadedU.on, storedV: stored?.v,
             opened, resetFirst, waiting, bound, cancelled, reservedEnter, reservedTab, boundT, cleared, repeating, afterRepeat, spaceAgain, modifier, blurred, unbound, flying, noLaserKey, closedWhileWaiting, resetLast,
             clean, perfOn: perfOn.perf, perfOff: perfOff.perf, marked, damageShown, armed, pressedB, pressedP, pausedP, holdingY, releasedY, unflagged, debugBack: debugBack.hitboxes,

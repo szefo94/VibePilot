@@ -697,6 +697,12 @@ body.touch #settings-dialog { gap: 8px; }
     outline-offset: 2px;
 }
 .key-slot.capturing { color: #000; background: var(--hud-amber); border-color: var(--hud-amber); text-shadow: none; }
+/* A key that drives two actions, or sits on a debug shortcut: the row is marked and says why */
+.key-note { grid-column: 1 / -1; font-size: 11px; color: var(--hud-amber); }
+.key-note:empty, .key-conflicts:empty { display: none; }
+.key-row.ctl-conflict .key-name { color: var(--hud-amber); }
+.key-row.ctl-conflict .key-slot { border-color: var(--hud-amber); }
+.key-conflicts { margin: 8px 0 0; color: var(--hud-amber); font-size: 13px; text-align: center; }
 .key-msg { min-height: 1.4em; margin: 8px 0 6px; color: var(--hud-amber); font-size: 13px; text-align: center; }
 .key-reset { width: 100%; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; }
 

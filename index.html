@@ -19,21 +19,11 @@
     </div>
 
     <div id="instructions" class="ui-overlay">
-        <strong>Controls:</strong><br>
-        - Up/Down Arrows: Pitch<br>
-        - Left/Right Arrows: Roll<br>
-        - A/D Keys: Yaw<br>
-        - W/S: Increase/Decrease Speed<br>
-        - Spacebar: Shoot (<span id="bullet-damage-value">1.00</span> Dmg)<br>
-        - E: Drop Bomb<br>
-        - R: Fire Missile (homing)<br>
-        - Q: Deploy Flares<br>
-        - X: Napalm Bomb<br>
-        - F: Toggle Aiming Laser<br>
+        <strong>Controls</strong> · Gun damage: <span id="bullet-damage-value">1.00</span><br>
+        <!-- the key lines are made from the player's bindings (ui/controlsSettings.js renderControlsLists) -->
+        <span data-controls-list="instructions"></span>
         - Mouse: Steer · LMB Shoot · RMB Missile<br>
-        - Esc: Pause · V: Mute · T: Day/Night · B: Hitboxes<br>
-        - Shift+H: Ace Hunt · H: Spawn Ace<br>
-        - K: Summon a boss now (Freaky mode is a quest story)<br>
+        - Esc: Pause · B: Hitboxes<br>
         <strong style="color: #ffcc00;">(Watch out! Enemies shoot back!)</strong>
     </div>
     <div id="conquered-panel" class="ui-overlay">
@@ -165,7 +155,7 @@
         <button type="button" class="freaky-toggle" data-action="freaky" aria-pressed="false">☣ Freaky mode <span class="freaky-state">off</span></button>
         <details class="menu-controls">
             <summary>Controls</summary>
-            <p><b>Keyboard</b>: ↑/↓ pitch · ←/→ roll · A/D yaw · W/S throttle · Space gun · E bomb · R missiles · Q flares · X napalm · F laser · T day/night · Esc pause · V mute · Shift+H Ace Hunt · K summon a boss</p>
+            <p data-controls-list="keyboard"></p>
             <p><b>Mouse</b>: move to steer · left button gun · right button missiles</p>
             <p><b>Touch</b>: left wheel pitch and yaw · right wheel throttle (up/down) and roll (Settings → Touch wheels to rearrange) · hold GUN · MSL / FLR / BOMB / NAP / LASER · TILT = steer by tilting the phone (LEVEL recentres) · ⛶ fullscreen</p>
             <p><b>Gamepad</b>: left stick yaw/throttle · right stick roll/pitch · RT gun · A/B bomb · X missiles · Y flares · LB napalm · RB laser · Start pause</p>
@@ -177,7 +167,7 @@
     <div id="settings-dialog" class="menu-screen" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
         <h2 id="settings-title">Settings</h2>
         <label>Volume <input type="range" min="0" max="1" step="0.05" data-setting="volume"></label>
-        <label>Mute (V) <input type="checkbox" data-setting="muted"></label>
+        <label><span>Mute (<span data-key-label="mute">V</span>)</span> <input type="checkbox" data-setting="muted"></label>
         <label>Mouse steering <input type="checkbox" data-setting="mouseSteering"></label>
         <label>Invert pitch (keyboard &amp; mouse) <input type="checkbox" data-setting="invertPitch"></label>
         <label>Difficulty (enemies and aces)
@@ -187,9 +177,9 @@
                 <option value="hard">Hard — hard-hitting, sharp aces, full kit</option>
             </select>
         </label>
-        <label>Ace Hunt (Shift+H) <input type="checkbox" data-setting="aceHunt"></label>
-        <label>Freaky mode: a monster story — quests leading to giant bosses (K summons one) <input type="checkbox" data-setting="freakyMode"></label>
-        <label>Time of day (T)
+        <label><span>Ace Hunt (Shift+<span data-key-label="aceSpawn">H</span>)</span> <input type="checkbox" data-setting="aceHunt"></label>
+        <label><span>Freaky mode: a monster story — quests leading to giant bosses (<span data-key-label="bossSummon">K</span> summons one)</span> <input type="checkbox" data-setting="freakyMode"></label>
+        <label><span>Time of day (<span data-key-label="dayNight">T</span>)</span>
             <select data-setting="timeOfDay">
                 <option value="day">Day</option>
                 <option value="night">Night</option>
