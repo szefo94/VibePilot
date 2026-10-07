@@ -1,7 +1,7 @@
 // Focused browser regression probes (see PROJECT_REVIEW.md). Each probe loads the game in a fresh page,
 // imports the live ES modules with dynamic import() and checks one behaviour.
-// A probe may carry { init, query, context }: an init script, the page's query string (default '?autostart') and
-// Playwright context options (e.g. a phone: { viewport, hasTouch: true, isMobile: true }).
+// A probe may carry { init, initArg, query, context }: an init script (and its argument), the page's query string
+// (default '?autostart') and Playwright context options (e.g. a phone: { viewport, hasTouch: true, isMobile: true }).
 //
 //   npm run test:browser                  # all probes
 //   npm run test:browser -- pause grace   # selected probes
@@ -27,6 +27,35 @@ const LOW_POWER_INIT = () => {
     new MutationObserver(list => {
         for (const m of list) for (const n of m.addedNodes) if (n.classList?.contains('kill-notif')) window.__notes.push({ text: n.textContent, left: n.getBoundingClientRect().left });
     }).observe(document, { childList: true, subtree: true });
+};
+
+/**
+ * Probe init (with initArg: the Gamepad.id of each slot, null = an empty slot): gamepads the page can read.
+ * window.__pads is what navigator.getGamepads() returns — standard-mapped pads with 4 axes and 17 buttons;
+ * __press(button, on = true, pad = 0) and __stick(axis, value, pad = 0) move them.
+ */
+const PAD_INIT = ids => {
+    const mk = (id, index) => (id === null ? null : {
+        id, index, connected: true, mapping: 'standard', timestamp: 0,
+        axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })),
+    });
+    window.__pads = [0, 1, 2, 3].map(i => mk(ids[i] ?? null, i));
+    navigator.getGamepads = () => window.__pads;
+    // on: true / false, or a trigger's travel 0…1 (a browser reports "pressed" only past a threshold)
+    window.__press = (button, on = true, pad = 0) => { const b = window.__pads[pad].buttons[button]; b.value = on === true ? 1 : Number(on); b.pressed = b.value > 0.5; b.touched = b.value > 0; };
+    window.__stick = (axis, value, pad = 0) => { window.__pads[pad].axes[axis] = value; };
+};
+const PAD_IDS = {
+    deck: 'Microsoft X-Box 360 pad 0 (STANDARD GAMEPAD Vendor: 28de Product: 11ff)', // Steam Input's virtual pad
+    xinput: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)',
+    switchPro: 'Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)',
+    joyConPair: 'Joy-Con L+R (STANDARD GAMEPAD Vendor: 057e Product: 200e)',
+    joyConR: 'Joy-Con (R) (STANDARD GAMEPAD Vendor: 057e Product: 2007)',
+};
+/** A Steam Deck's browser, as far as a page can tell: a Linux desktop user agent and the 1280 × 800 screen. */
+const DECK = {
+    viewport: { width: 1280, height: 800 }, screen: { width: 1280, height: 800 },
+    userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36',
 };
 
 const worldReady = page => page.waitForFunction(async () => {
@@ -2321,6 +2350,67 @@ const probes = {
             && desk.errors.length === 0 && menu.errors.length === 0;
         return { verdicts, first, second, desktop, windows, otherPageErrors: [...desk.errors, ...menu.errors], pass };
     }, { query: '?autostart&invulnerable&seed=4242', context: PHONE, init: LOW_POWER_INIT }),
+    // PAD-01 (D-05, D-09): a Steam Deck's built-in controls (Steam Input's virtual pad, vendor 28de) fly the Arcade
+    // layout — left stick pitch + roll, right stick yaw + throttle, RT guns, LT missiles, LB flares, RB bombs, bottom
+    // napalm, left laser, top and View night / day, right nothing, Start pause.
+    padDeck: Object.assign(async page => {
+        await worldReady(page);
+        const direct = await page.evaluate(async () => {
+            const { state } = await import('./src/state.js');
+            const { _gpAxes, _activePad, pollGamepad } = await import('./src/input.js');
+            const { padFamily, isSteamDeck } = await import('./src/controls/padFamily.js');
+            const { settings } = await import('./src/core/settings.js');
+            const { aimingLaser } = await import('./src/player/plane.js');
+            const family = padFamily(window.__pads[0].id);
+            const deck = isSteamDeck({ family, ua: navigator.userAgent, screenW: screen.width, screenH: screen.height });
+            // Everything below is synchronous: no animation frame polls the pad in between
+            pollGamepad();
+            const rest = { ..._gpAxes }, active = { ..._activePad(), id: undefined };
+            const stick = (axis, value) => { window.__stick(axis, value); pollGamepad(); const got = { ..._gpAxes }; window.__stick(axis, 0); pollGamepad(); return got; };
+            const read = () => ({ missile: state.missileAmmo, flare: state.flareAmmo, bomb: state.bombAmmo, napalm: state.napalmAmmo, laser: aimingLaser.visible, time: settings.timeOfDay });
+            /** One press and release of a button: what changed (ammo as a difference, the rest as flipped or not). */
+            const tap = button => {
+                const a = read();
+                window.__press(button); pollGamepad(); pollGamepad(); // held for a second frame: still one press
+                window.__press(button, false); pollGamepad();
+                const b = read();
+                return [b.missile - a.missile, b.flare - a.flare, b.bomb - a.bomb, b.napalm - a.napalm, a.laser !== b.laser ? 1 : 0, a.time !== b.time ? 1 : 0].join();
+            };
+            const lsDown = stick(1, 1), lsRight = stick(0, 1), rsRight = stick(2, 1), rsUp = stick(3, -1), rsDown = stick(3, 1);
+            window.__press(7, 1); pollGamepad(); const rt = _gpAxes.shoot;
+            window.__press(7, 0.05); pollGamepad(); const rtLight = _gpAxes.shoot;
+            window.__press(7, false); pollGamepad(); const rtOff = _gpAxes.shoot;
+            const taps = { lt: tap(6), lb: tap(4), rb: tap(5), bottom: tap(0), left: tap(2), top: tap(3), view: tap(8), right: tap(1) };
+            return { family, deck, active, rest, lsDown, lsRight, rsRight, rsUp, rsDown, rt, rtLight, rtOff, taps, paused: state.isPaused };
+        });
+        // Through the real frame loop: the stick pitches the plane, Start pauses
+        await page.evaluate(() => window.__stick(1, 1));
+        await wait(700);
+        const flown = await page.evaluate(async () => {
+            const { state } = await import('./src/state.js');
+            const { _gpAxes } = await import('./src/input.js');
+            const got = { pitch: _gpAxes.pitch, pitchRate: state.pitchRate };
+            window.__stick(1, 0);
+            return got;
+        });
+        await page.evaluate(() => window.__press(9));
+        await wait(500);
+        const paused = await page.evaluate(async () => { window.__press(9, false); return (await import('./src/state.js')).state.isPaused; });
+        const zero = a => a.pitch === 0 && a.roll === 0 && a.yaw === 0 && a.throttleUp === 0 && a.throttleDown === 0 && a.shoot === false;
+        const t = direct.taps;
+        const pass = direct.family === 'steam' && direct.deck === true
+            && direct.active.index === 0 && direct.active.family === 'steam' && direct.active.layout === 'arcade'
+            && zero(direct.rest)
+            && direct.lsDown.pitch === 1 && direct.lsDown.roll === 0 && direct.lsDown.yaw === 0
+            && direct.lsRight.roll === 1 && direct.lsRight.pitch === 0
+            && direct.rsRight.yaw === -1 && direct.rsRight.roll === 0
+            && direct.rsUp.throttleUp === 1 && direct.rsUp.throttleDown === 0 && direct.rsDown.throttleDown === 1 && direct.rsDown.throttleUp === 0
+            && direct.rt === true && direct.rtLight === false && direct.rtOff === false
+            && t.lt === '-1,0,0,0,0,0' && t.lb === '0,-1,0,0,0,0' && t.rb === '0,0,-1,0,0,0' && t.bottom === '0,0,0,-1,0,0'
+            && t.left === '0,0,0,0,1,0' && t.top === '0,0,0,0,0,1' && t.view === '0,0,0,0,0,1' && t.right === '0,0,0,0,0,0'
+            && direct.paused === false && flown.pitch === 1 && flown.pitchRate > 0 && paused === true;
+        return { direct, flown, paused, pass };
+    }, { query: '?autostart&invulnerable', context: DECK, init: PAD_INIT, initArg: [PAD_IDS.deck] }),
     // SIM-03: single-player Ace Hunt flies exactly as recorded in tests/fixtures/ace-trace.json (same seed, every
     // tier). Each tier is flown twice on fresh loads first: the harness must be deterministic before it is a gate.
     aceTrace: Object.assign(async page => {
@@ -2375,7 +2465,7 @@ try {
         const page = await ctx.newPage();
         const errors = [];
         page.on('pageerror', e => errors.push(e.message));
-        if (probe.init) await page.addInitScript(probe.init);
+        if (probe.init) await page.addInitScript(probe.init, probe.initArg);
         await page.goto(`${base}/index.html${probe.query ?? '?autostart'}`, { waitUntil: 'load' }); // most probes skip the start menu
         await page.waitForTimeout(1200);
         let result, broke = '';

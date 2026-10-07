@@ -1,6 +1,9 @@
 /**
  * Keyboard, mouse and gamepad input. Menus and session changes live in game/session.js.
  *
+ * Gamepads: the pad in use is the one whose inputs changed most recently; its controller family picks the layout and
+ * tuning the pilot saved for that type (Settings → Controls → Gamepad). Layouts live in controls/padLayouts.js.
+ *
  * Keyboard: a key is a physical key (KeyboardEvent.code) and drives the actions the pilot bound to it
  * (controls/keymap.js codeMap over controls().keys; Settings → Controls → Keyboard). `keys` holds one flag per held
  * action — flight.js and camera.js read those, never key names. Escape, Enter and Space-on-menus are decided by
@@ -29,7 +32,10 @@ import { closeSettings, menuActivate, menuNavigate, menuOpen, onInputRelease, re
 import { HELD_ACTIONS } from './controls/schema.js';
 import { codeLabel, codeMap } from './controls/keymap.js';
 import { controls, onControlsChange } from './controls/controls.js';
-import './ui/controlsSettings.js'; // Settings → Controls (keyboard; gamepad from 06-05)
+import './ui/controlsSettings.js'; // Settings → Controls (keyboard and gamepad sections)
+import { isSingleJoyCon, padFamily } from './controls/padFamily.js';
+import { PAD_BUTTONS, buttonDown, padAxes, pickActivePad } from './controls/padLayouts.js';
+import { maxSpeed } from './config.js';
 
 // --- Input Handling ---
 /** One flag per held action (pitchUp … fire): true while a key bound to it is down. Every entry is false at rest. */
@@ -75,6 +81,11 @@ function release(code) {
 }
 /** The pressed key as the player knows it, for a notification: its own character, else the key's name. */
 const pressedLabel = e => (e.key.length === 1 && e.key !== ' ' ? e.key.toUpperCase() : codeLabel(e.code));
+/** Switch between day and night, and say so; `by` names the key that did it (a gamepad press names none). */
+function toggleDayNight(by = '') {
+    setSetting('timeOfDay', settings.timeOfDay === 'night' ? 'day' : 'night');
+    showNotification(`${settings.timeOfDay === 'night' ? '☾ Night' : '☀ Day'}${by ? ` (${by})` : ''}`, false, { local: true });
+}
 // One press of a key bound to a tap action. The camera and radar actions are bound too (Z and O by default); their
 // handlers arrive with the settings they step
 const tapHandlers = {
@@ -124,7 +135,7 @@ document.addEventListener('keydown', e => {
     if (!e.repeat) {
         if (actions) {
             if (actions.includes('mute')) showNotification(`${toggleMute() ? 'Sound off' : 'Sound on'} (${pressedLabel(e)})`, false, { local: true });
-            if (actions.includes('dayNight')) { setSetting('timeOfDay', settings.timeOfDay === 'night' ? 'day' : 'night'); showNotification(`${settings.timeOfDay === 'night' ? '☾ Night' : '☀ Day'} (${pressedLabel(e)})`, false, { local: true }); }
+            if (actions.includes('dayNight')) toggleDayNight(pressedLabel(e));
         }
         // The debug toggles keep their fixed keys, and stay quiet while the pilot has that key bound to an action
         else if (e.code === 'KeyB') { state.debugCollision = !state.debugCollision; showNotification(state.debugCollision ? 'Hitboxes shown (B)' : 'Hitboxes hidden (B)', false, { local: true }); }
@@ -143,10 +154,8 @@ document.addEventListener('keydown', e => {
 });
 document.addEventListener('keyup', e => release(e.code));
 
-// --- Gamepad (Xbox controller) support ---
-const GP_DEADZONE = 0.15;
-// Continuous analog state read each frame
-// Left stick: X = yaw, Y = throttle  |  Right stick: X = roll, Y = pitch  |  RT = shoot
+// --- Gamepads ---
+// Continuous analog state read each frame: the active pad's layout (controls/padLayouts.js) plus the touch overlay
 export const _gpAxes = { pitch: 0, roll: 0, yaw: 0, throttleUp: 0, throttleDown: 0, shoot: false };
 /** Phone / tablet overlay (ui/touch.js) adds to the gamepad axes, so flight.js reads one set of analog inputs. */
 function addTouch() {
@@ -156,41 +165,76 @@ function addTouch() {
     _gpAxes.throttleUp = Math.max(_gpAxes.throttleUp, touchAxes.throttleUp); _gpAxes.throttleDown = Math.max(_gpAxes.throttleDown, touchAxes.throttleDown);
     _gpAxes.shoot = _gpAxes.shoot || touchAxes.shoot;
 }
-// Previous button states for one-shot edge detection
-const _gpPrev = [];
+
+// The pad in use is the one whose buttons or sticks changed most recently (pickActivePad), not slot 0. Its family
+// (controls/padFamily.js, from Gamepad.id) picks the pilot's tuning for that controller type; the id is never stored
+const NO_PADS = Object.freeze([]);
+const padMemo = { sig: new Map(), active: -1 };
+const padKinds = new Map(); // slot → { id, family, single }: the id is parsed once, not every frame
+const _gpPrev = [];         // the active pad's button states last frame, for one-shot presses
+let active = null;          // { index, id, family, layout } of the pad in use, or null
+/** Every gamepad slot; an empty list when the browser has no Gamepad API or refuses the call. */
+function readPads() {
+    try { return navigator.getGamepads?.() ?? NO_PADS; } catch { return NO_PADS; }
+}
+function padKind(gp) {
+    let kind = padKinds.get(gp.index);
+    if (!kind || kind.id !== gp.id) padKinds.set(gp.index, kind = { id: gp.id, family: padFamily(gp.id), single: isSingleJoyCon(gp.id) });
+    return kind;
+}
+/** A press of any of `buttons` on this frame (down now, up on the frame before). */
+function pressedAny(gp, buttons) {
+    if (buttons) for (const b of buttons) if (buttonDown(gp, b) && !_gpPrev[b]) return true;
+    return false;
+}
+// One press of a pad button bound to an action by the layout in use (PAD_BUTTONS)
+const padTaps = Object.freeze({
+    missile: tapHandlers.missile, flares: tapHandlers.flares, bomb: tapHandlers.bomb, napalm: tapHandlers.napalm, laser: tapHandlers.laser,
+    dayNight: () => toggleDayNight(),
+});
+const PAD_TAPS = Object.freeze(Object.keys(padTaps));
+// A pad that was unplugged (Steam re-creates its virtual pad on every launch) is forgotten at once
+window.addEventListener('gamepaddisconnected', e => {
+    const slot = e.gamepad?.index;
+    padMemo.sig.delete(slot); padKinds.delete(slot);
+    if (padMemo.active === slot) padMemo.active = -1;
+});
+/** The pad in use, for probes: { index, id, family, layout }, or null when no pad is connected. */
+export function _activePad() { return active; }
+
 export function pollGamepad() {
-    const gp = navigator.getGamepads ? navigator.getGamepads()[0] : null;
-    if (!gp) { _gpAxes.pitch = _gpAxes.roll = _gpAxes.yaw = _gpAxes.throttleUp = _gpAxes.throttleDown = 0; _gpAxes.shoot = false; addTouch(); return; }
-    const dz = v => Math.abs(v) > GP_DEADZONE ? v : 0;
-    // Left stick X = yaw; left stick Y = throttle (up = accelerate, down = brake)
-    _gpAxes.yaw         = -dz(gp.axes[0]); // lx right = yaw right (negate to match keys.d)
-    const ly             =  dz(gp.axes[1]);
-    _gpAxes.throttleUp   = ly < 0 ? -ly : 0; // stick up  → accelerate
-    _gpAxes.throttleDown = ly > 0 ?  ly : 0; // stick down → decelerate
-    // Right stick X = roll, Y = pitch
-    _gpAxes.roll  =  dz(gp.axes[2]); // rx right = roll right
-    _gpAxes.pitch =  dz(gp.axes[3]); // ry down  = pitch down
-    // RT (button 7) → shoot (continuous while held)
-    _gpAxes.shoot = (gp.buttons[7]?.value ?? 0) > 0.1;
+    const gp = pickActivePad(readPads(), padMemo);
+    if (!gp) {
+        _gpAxes.pitch = _gpAxes.roll = _gpAxes.yaw = _gpAxes.throttleUp = _gpAxes.throttleDown = 0; _gpAxes.shoot = false;
+        addTouch();
+        if (active) { active = null; _gpPrev.length = 0; }
+        return;
+    }
+    const kind = padKind(gp), tune = controls().pad[kind.family]; // the cached controls: a tuning change applies on the next frame
+    const layout = kind.single ? 'joycon' : tune.layout;
+    if (!active || active.index !== gp.index || active.id !== gp.id || active.layout !== layout) {
+        if (active?.index !== gp.index) _gpPrev.length = 0; // another pad took over: its held buttons count as fresh presses
+        active = { index: gp.index, id: gp.id, family: kind.family, layout };
+    }
+    padAxes(gp, layout, tune, state.speed, maxSpeed, _gpAxes);
     addTouch();
     // One-shot actions — fire only on button press (not while held)
-    const pressed = b => !!gp.buttons[b]?.pressed && !_gpPrev[b];
+    const buttons = PAD_BUTTONS[layout];
     if (!splashActive()) {
         // Start → begin / pause / resume / restart after game over
-        if (pressed(9)) { if (state.awaitingStart) startGame(); else if (state.isGameOver) restart(); else if (!settingsOpen()) togglePause(); }
+        if (pressedAny(gp, buttons.pause)) { if (state.awaitingStart) startGame(); else if (state.isGameOver) restart(); else if (!settingsOpen()) togglePause(); }
         if (menuOpen()) {
+            const pressed = b => buttonDown(gp, b) && !_gpPrev[b];
             if (pressed(12)) menuNavigate(-1);                        // D-pad up
             if (pressed(13)) menuNavigate(1);                         // D-pad down
             if (pressed(0)) menuActivate();                           // A → select
             if (pressed(1) && settingsOpen()) closeSettings();        // B → back
         } else if (canAct()) {
-            if (pressed(0) || pressed(1)) tryDropBomb();              // A / B → bomb
-            if (pressed(2)) tryFireMissile();                         // X → missile
-            if (pressed(3)) tryDeployFlares();                        // Y → flares
-            if (pressed(4)) tryDropNapalm();                          // LB → napalm
-            if (pressed(5)) aimingLaser.visible = !aimingLaser.visible; // RB → laser
+            for (const action of PAD_TAPS) if (pressedAny(gp, buttons[action])) padTaps[action]();
         }
     }
     // Save button states for next frame edge detection
-    for (let i = 0; i < gp.buttons.length; i++) _gpPrev[i] = !!gp.buttons[i]?.pressed;
+    const n = gp.buttons?.length ?? 0;
+    for (let i = 0; i < n; i++) _gpPrev[i] = buttonDown(gp, i);
+    _gpPrev.length = n;
 }
