@@ -2789,6 +2789,73 @@ const probes = {
             && second.inverted === 'playstation,switch,steam,generic' && second.keyInvert === true && second.seeded === true;
         return { first, second, pass };
     }, { init: () => { if (!localStorage.getItem('vibepilot_settings')) localStorage.setItem('vibepilot_settings', JSON.stringify({ invertPitch: true, volume: 0.5 })); } }), // a profile from before the gamepad types had their own invert
+    // PAD-02 (D-07, D-09): menus by pad. Confirm and back follow the controller — a Switch Pro Controller confirms
+    // with A (the right button, index 1) and goes back with B (the bottom one, index 0); an Xbox-style pad keeps
+    // bottom = confirm, right = back. Back is what Esc is: nothing at the start menu, it closes Settings, and it
+    // resumes from pause.
+    padMenus: Object.assign(async page => {
+        await worldReady(page);
+        await page.waitForFunction(() => !document.getElementById('splash-screen'), null, { timeout: 30000 });
+        /**
+         * One press of a pad button, polled synchronously (held over a second poll: still one press), then how the
+         * menus stand. `id` first swaps the controller behind the stub; `button` null only polls.
+         */
+        const press = (button, id = null) => page.evaluate(async ([button, id]) => {
+            const { state } = await import('./src/state.js');
+            const { pollGamepad } = await import('./src/input.js');
+            if (id) window.__pads[0].id = id;
+            pollGamepad();
+            if (button !== null) { window.__press(button); pollGamepad(); pollGamepad(); window.__press(button, false); pollGamepad(); }
+            const el = document.activeElement;
+            return {
+                awaiting: state.awaitingStart, paused: state.isPaused, napalm: state.napalmAmmo, bombs: state.bombAmmo,
+                settings: !document.getElementById('settings-dialog').hidden,
+                pauseShown: getComputedStyle(document.getElementById('paused')).display !== 'none',
+                focus: el?.dataset?.action ?? el?.dataset?.setting ?? el?.tagName ?? null,
+            };
+        }, [button, id]);
+        /** D-pad `button` until the focus is on `want` (eight presses at most). */
+        const focusOn = async (want, button = 13) => {
+            let now = await press(null);
+            for (let i = 0; i < 8 && now.focus !== want; i++) now = await press(button);
+            return now;
+        };
+
+        // A Switch Pro Controller: A (right, 1) confirms, B (bottom, 0) goes back
+        const atStart = await press(null);
+        const bAtStart = await press(0);          // B on the focused Start: back does nothing at the start menu
+        const aStarts = await press(1);           // A: the flight starts
+        const plusPauses = await press(9);
+        const onSettings = await focusOn('settings');
+        const aOpens = await press(1);            // A on the focused Settings button
+        const bCloses = await press(0);           // B: Settings closes, the pause menu stays
+        const bResumes = await press(0);          // B again: back to the flight (and no napalm, though B is napalm in flight)
+        const nintendo = atStart.awaiting && atStart.focus === 'start'
+            && bAtStart.awaiting && !bAtStart.settings
+            && !aStarts.awaiting && !aStarts.paused
+            && plusPauses.paused && plusPauses.pauseShown && plusPauses.focus === 'resume'
+            && onSettings.focus === 'settings' && !onSettings.settings
+            && aOpens.settings && aOpens.paused
+            && !bCloses.settings && bCloses.paused && bCloses.pauseShown && bCloses.focus === 'settings'
+            && !bResumes.paused && !bResumes.pauseShown && !bResumes.settings && bResumes.napalm === aStarts.napalm;
+
+        // The same pad slot as an XInput pad: the bottom button (0) confirms, the right one (1) goes back
+        const startPauses = await press(9, PAD_IDS.xinput);
+        const xOnSettings = await focusOn('settings');
+        const bottomOpens = await press(0);       // A on the focused Settings button
+        const rightCloses = await press(1);       // B: Settings closes, the pause menu stays
+        const xOnResume = await focusOn('resume', 12);
+        const bottomResumes = await press(0);     // A on the focused Resume (and no napalm, though A is napalm in flight)
+        const again = await press(9);
+        const againOnSettings = await focusOn('settings');
+        const rightResumes = await press(1);      // B on the focused Settings button: back, not confirm
+        const xbox = startPauses.paused && startPauses.focus === 'resume'
+            && xOnSettings.focus === 'settings' && bottomOpens.settings
+            && !rightCloses.settings && rightCloses.paused && rightCloses.pauseShown
+            && xOnResume.focus === 'resume' && !bottomResumes.paused && bottomResumes.napalm === aStarts.napalm && bottomResumes.bombs === aStarts.bombs
+            && again.paused && againOnSettings.focus === 'settings' && !rightResumes.paused && !rightResumes.settings;
+        return { nintendo, xbox, atStart, bAtStart, aStarts, plusPauses, aOpens, bCloses, bResumes, startPauses, bottomOpens, rightCloses, bottomResumes, rightResumes, pass: nintendo && xbox };
+    }, { query: '?invulnerable', init: PAD_INIT, initArg: [PAD_IDS.switchPro] }),
     // SIM-03: single-player Ace Hunt flies exactly as recorded in tests/fixtures/ace-trace.json (same seed, every
     // tier). Each tier is flown twice on fresh loads first: the harness must be deterministic before it is a gate.
     aceTrace: Object.assign(async page => {

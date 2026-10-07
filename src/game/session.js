@@ -218,11 +218,22 @@ export function menuNavigate(delta) {
     const i = items.indexOf(document.activeElement);
     items[(i + delta + items.length) % items.length].focus();
 }
-/** Activate the focused control (gamepad A); focus the first one if nothing in the menu is focused. */
+/** Activate the focused control (gamepad confirm); focus the first one if nothing in the menu is focused. */
 export function menuActivate() {
     const menu = activeMenu(), el = document.activeElement;
     if (menu && el && menu.contains(el) && el !== menu) el.click();
     else focusFirst(menu);
+}
+/**
+ * Gamepad back: exactly what Esc does. An Escape keydown goes to the focused control (or to the open menu when
+ * nothing in it is focused), so every dialog closes by its own rule — or stays, where Esc would not close it — and
+ * the document handler in input.js closes Settings and resumes from pause.
+ */
+export function menuBack() {
+    const menu = activeMenu();
+    if (!menu) return;
+    const el = document.activeElement, target = el && el !== menu && menu.contains(el) ? el : menu;
+    target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
 }
 
 // --- Initial state ---

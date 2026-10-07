@@ -1,10 +1,11 @@
-// Node tests of the pure controls modules: keymap, pad families and pad layouts (prompts follow with 06-06).
+// Node tests of the pure controls modules: keymap, pad families, pad layouts and button prompts.
 // (The control schema and the input shaping are tested with the career save, in tests/career.mjs.)
 //   npm run test:sim   (runs after tests/sim-headless.mjs and tests/career.mjs)
 import * as C from '../src/controls/schema.js';
 import * as K from '../src/controls/keymap.js';
 import * as F from '../src/controls/padFamily.js';
 import * as L from '../src/controls/padLayouts.js';
+import * as P from '../src/controls/prompts.js';
 
 let failures = 0;
 const check = (name, ok, info = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info !== '' ? ' ' + JSON.stringify(info) : ''}`); if (!ok) failures++; };
@@ -237,6 +238,49 @@ guard('padPickActive', () => {
     const bySlot = L.pickActivePad([p0, p1], m3) === p1;
     const ok = same(steps, [null, 0, 0, 1, 1, 0, 0, 1, 0, 1, null]) && empties.every(v => v === null) && second === 1 && bySlot && m.sig.size === 0;
     check('padPickActive', ok, { steps, second, bySlot });
+});
+
+// --- button prompts ---
+guard('promptsStyleFor', () => {
+    const auto = [
+        P.styleFor({ family: 'switch' }), P.styleFor({ family: 'playstation' }), P.styleFor({ family: 'steam', deck: true }),
+        P.styleFor({ family: 'steam', deck: false }), P.styleFor({ family: 'steam' }), P.styleFor({ family: 'generic' }), P.styleFor({ family: 'xbox' }),
+        P.styleFor({ family: 'switch', single: true }, 'auto'), P.styleFor({ family: 'xbox', deck: true }), // "deck" counts for a Steam Input pad only
+        P.styleFor(), P.styleFor(null), P.styleFor({}), P.styleFor({ family: 'toString' }),
+    ];
+    // the player's pick wins over every guess, a single Joy-Con included; anything that is not a pick is "auto"
+    const picked = C.PAD_FAMILIES.map(family => P.styleFor({ family, deck: true, single: true }, 'nintendo'));
+    const each = P.PROMPT_STYLES.map(style => P.styleFor({ family: 'switch', single: true }, style));
+    const notPicks = ['auto', 'joycon', '', 'Xbox', undefined, null, 7, 'constructor'].map(v => P.styleFor({ family: 'playstation' }, v));
+    const ok = same(auto, ['nintendo', 'playstation', 'deck', 'xbox', 'xbox', 'xbox', 'xbox', 'joycon', 'xbox', 'xbox', 'xbox', 'xbox', 'xbox'])
+        && picked.every(v => v === 'nintendo') && same(each, ['xbox', 'playstation', 'nintendo', 'deck']) && notPicks.every(v => v === 'playstation')
+        && same(P.PROMPT_STYLES, ['xbox', 'playstation', 'nintendo', 'deck']) && Object.isFrozen(P.PROMPT_STYLES) && !P.PROMPT_STYLES.includes('joycon');
+    check('promptsStyleFor', ok, { auto, picked, each, notPicks });
+});
+guard('promptsMenuButtons', () => {
+    const got = Object.fromEntries(['xbox', 'playstation', 'nintendo', 'deck', 'joycon', 'nope', undefined].map(style => [String(style), P.menuButtons(style)]));
+    const rightConfirms = { confirm: 1, back: 0 }, bottomConfirms = { confirm: 0, back: 1 };
+    const ok = same(got.nintendo, rightConfirms) && same(got.joycon, rightConfirms)
+        && ['xbox', 'playstation', 'deck', 'nope', 'undefined'].every(style => same(got[style], bottomConfirms))
+        && Object.isFrozen(P.menuButtons('nintendo')) && Object.isFrozen(P.menuButtons('xbox'));
+    check('promptsMenuButtons', ok, got);
+});
+guard('promptsGlyphs', () => {
+    const row = (style, from, to) => Array.from({ length: to - from + 1 }, (_, i) => P.glyph(style, from + i));
+    const face = Object.fromEntries(P.PROMPT_STYLES.map(style => [style, row(style, 0, 3).join(' ')]));
+    const rest = Object.fromEntries(P.PROMPT_STYLES.map(style => [style, row(style, 4, 9).join(' ')]));
+    const joycon = row('joycon', 0, 9);
+    const ok = same(face, { xbox: 'A B X Y', playstation: '✕ ○ □ △', nintendo: 'B A Y X', deck: 'A B X Y' })
+        && same(rest, { xbox: 'LB RB LT RT View Menu', playstation: 'L1 R1 L2 R2 Create Options', nintendo: 'L R ZL ZR − +', deck: 'L1 R1 L2 R2 View Menu' })
+        // one Joy-Con held sideways: positions, not letters; it has no triggers of its own
+        && same(joycon, ['bottom button', 'right button', 'left button', 'top button', 'SL', 'SR', '', '', '+ or − button', '+ or − button'])
+        && same(Object.keys(P.GLYPHS), ['xbox', 'playstation', 'nintendo', 'deck', 'joycon']) && Object.isFrozen(P.GLYPHS) && Object.values(P.GLYPHS).every(Object.isFrozen)
+        // each style names the button its menus confirm with: A on Nintendo (the right one), ✕ on PlayStation
+        && P.glyph('nintendo', P.menuButtons('nintendo').confirm) === 'A' && P.glyph('nintendo', P.menuButtons('nintendo').back) === 'B'
+        && P.glyph('playstation', P.menuButtons('playstation').confirm) === '✕' && P.glyph('deck', P.menuButtons('deck').back) === 'B'
+        && ['nope', 'constructor', '__proto__', undefined, null, 3].every(style => P.glyph(style, 0) === '')
+        && [10, 16, -1, 'toString', 'constructor', undefined, 0.5].every(index => P.glyph('xbox', index) === '');
+    check('promptsGlyphs', ok, { face, rest, joycon });
 });
 
 process.exit(failures ? 1 : 0);

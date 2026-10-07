@@ -3,6 +3,9 @@
  *
  * Gamepads: the pad in use is the one whose inputs changed most recently; its controller family picks the layout and
  * tuning the pilot saved for that type (Settings → Controls → Gamepad). Layouts live in controls/padLayouts.js.
+ * In menus the D-pad or the left stick moves the focus, and confirm / back follow the controller (controls/prompts.js):
+ * on Nintendo pads the right button (A) confirms and the bottom one (B) goes back, elsewhere the reverse. Confirm
+ * clicks the focused control and back sends Esc (game/session.js) — a pad can do nothing a click or Esc cannot.
  *
  * Keyboard: a key is a physical key (KeyboardEvent.code) and drives the actions the pilot bound to it
  * (controls/keymap.js codeMap over controls().keys; Settings → Controls → Keyboard). `keys` holds one flag per held
@@ -27,14 +30,15 @@ import { touchAxes, updateTouchAxes } from './ui/touch.js';
 import { tryDeployFlares, tryDropBomb, tryDropNapalm, tryFireMissile } from './combat/weapons.js';
 import { toggleMute } from './audio.js';
 import { showNotification } from './ui/notifications.js';
-import { closeSettings, menuActivate, menuNavigate, menuOpen, onInputRelease, restart, settingsOpen, startGame, togglePause } from './game/session.js';
+import { closeSettings, menuActivate, menuBack, menuNavigate, menuOpen, onInputRelease, restart, settingsOpen, startGame, togglePause } from './game/session.js';
 // controls.js reads the career when it loads: keep these after entities/rival.js (which loads the career)
 import { HELD_ACTIONS, PAD_FAMILIES } from './controls/schema.js';
 import { codeLabel, codeMap } from './controls/keymap.js';
 import { controls, onControlsChange, setControls } from './controls/controls.js';
 import { setActivePadInfo } from './ui/controlsSettings.js'; // Settings → Controls (keyboard and gamepad sections)
-import { isSingleJoyCon, padFamily } from './controls/padFamily.js';
+import { isSingleJoyCon, isSteamDeck, padFamily } from './controls/padFamily.js';
 import { PAD_BUTTONS, buttonDown, padAxes, pickActivePad } from './controls/padLayouts.js';
+import { menuButtons, styleFor } from './controls/prompts.js';
 import { maxSpeed } from './config.js';
 
 // --- Input Handling ---
@@ -178,7 +182,7 @@ function addTouch() {
 // (controls/padFamily.js, from Gamepad.id) picks the pilot's tuning for that controller type; the id is never stored
 const NO_PADS = Object.freeze([]);
 const padMemo = { sig: new Map(), active: -1 };
-const padKinds = new Map(); // slot → { id, family, single }: the id is parsed once, not every frame
+const padKinds = new Map(); // slot → { id, family, single, deck }: the id is parsed once, not every frame
 const _gpPrev = [];         // the active pad's button states last frame, for one-shot presses
 let active = null;          // { index, id, family, layout } of the pad in use, or null
 /** Every gamepad slot; an empty list when the browser has no Gamepad API or refuses the call. */
@@ -187,8 +191,28 @@ function readPads() {
 }
 function padKind(gp) {
     let kind = padKinds.get(gp.index);
-    if (!kind || kind.id !== gp.id) padKinds.set(gp.index, kind = { id: gp.id, family: padFamily(gp.id), single: isSingleJoyCon(gp.id) });
+    if (!kind || kind.id !== gp.id) {
+        const family = padFamily(gp.id);
+        // deck: a Steam Input pad on what looks like a Steam Deck (a guess, for button names only)
+        const deck = isSteamDeck({ family, ua: navigator.userAgent, screenW: screen.width, screenH: screen.height });
+        padKinds.set(gp.index, kind = { id: gp.id, family, single: isSingleJoyCon(gp.id), deck });
+    }
     return kind;
+}
+// Menus: the left stick moves the focus like the D-pad — the only direction control a single Joy-Con has
+const STICK_STEP = 0.6, STICK_REARM = 0.3;
+const stickLatch = [0, 0, 0, 0]; // per axis: the direction it last stepped in, until the stick has come back to rest
+/**
+ * A stick axis as menu steps: −1 or +1 once when it is pushed past STICK_STEP, then nothing while it is held. It
+ * steps again only after falling back under STICK_REARM, or when thrown straight to the other side.
+ */
+function stickStep(gp, i) {
+    const raw = gp.axes?.[i], v = typeof raw === 'number' && Number.isFinite(raw) ? raw : 0;
+    const dir = v > STICK_STEP ? 1 : v < -STICK_STEP ? -1 : 0;
+    if (dir === 0) { if (Math.abs(v) < STICK_REARM) stickLatch[i] = 0; return 0; }
+    if (dir === stickLatch[i]) return 0;
+    stickLatch[i] = dir;
+    return dir;
 }
 /** A press of any of `buttons` on this frame (down now, up on the frame before). */
 function pressedAny(gp, buttons) {
@@ -228,7 +252,7 @@ export function pollGamepad() {
     const kind = padKind(gp), tune = controls().pad[kind.family]; // the cached controls: a tuning change applies on the next frame
     const layout = kind.single ? 'joycon' : tune.layout;
     if (!active || active.index !== gp.index || active.id !== gp.id || active.layout !== layout) {
-        if (active?.index !== gp.index) _gpPrev.length = 0; // another pad took over: its held buttons count as fresh presses
+        if (active?.index !== gp.index) { _gpPrev.length = 0; stickLatch.fill(0); } // another pad took over: its held buttons count as fresh presses
         active = { index: gp.index, id: gp.id, family: kind.family, layout };
         setActivePadInfo(active); // Settings → Controls → Gamepad shows it (only when it changes)
     }
@@ -236,15 +260,18 @@ export function pollGamepad() {
     addTouch();
     // One-shot actions — fire only on button press (not while held)
     const buttons = PAD_BUTTONS[layout];
+    const stepY = stickStep(gp, 1); // read on every poll: a stick held on the way into a menu has already stepped
     if (!splashActive()) {
         // Start → begin / pause / resume / restart after game over
         if (pressedAny(gp, buttons.pause)) { if (state.awaitingStart) startGame(); else if (state.isGameOver) restart(); else if (!settingsOpen()) togglePause(); }
         if (menuOpen()) {
             const pressed = b => buttonDown(gp, b) && !_gpPrev[b];
-            if (pressed(12)) menuNavigate(-1);                        // D-pad up
-            if (pressed(13)) menuNavigate(1);                         // D-pad down
-            if (pressed(0)) menuActivate();                           // A → select
-            if (pressed(1) && settingsOpen()) closeSettings();        // B → back
+            // Confirm and back by the controller's family — or by Settings → Button prompts, when the player set one
+            const { confirm, back } = menuButtons(styleFor(kind, settings.promptStyle));
+            if (pressed(12) || stepY < 0) menuNavigate(-1);           // D-pad or left stick up
+            if (pressed(13) || stepY > 0) menuNavigate(1);            // D-pad or left stick down
+            if (pressed(confirm)) menuActivate();                     // confirm → click the focused control
+            else if (pressed(back)) menuBack();                       // back → what Esc does
         } else if (canAct()) {
             for (const action of PAD_TAPS) if (pressedAny(gp, buttons[action])) padTaps[action]();
             // The D-pad changes the view in every layout: up / down the camera distance, left / right the radar range
