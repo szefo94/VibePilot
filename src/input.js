@@ -32,7 +32,7 @@ import { closeSettings, menuActivate, menuNavigate, menuOpen, onInputRelease, re
 import { HELD_ACTIONS } from './controls/schema.js';
 import { codeLabel, codeMap } from './controls/keymap.js';
 import { controls, onControlsChange } from './controls/controls.js';
-import './ui/controlsSettings.js'; // Settings → Controls (keyboard and gamepad sections)
+import { setActivePadInfo } from './ui/controlsSettings.js'; // Settings → Controls (keyboard and gamepad sections)
 import { isSingleJoyCon, padFamily } from './controls/padFamily.js';
 import { PAD_BUTTONS, buttonDown, padAxes, pickActivePad } from './controls/padLayouts.js';
 import { maxSpeed } from './config.js';
@@ -207,7 +207,7 @@ export function pollGamepad() {
     if (!gp) {
         _gpAxes.pitch = _gpAxes.roll = _gpAxes.yaw = _gpAxes.throttleUp = _gpAxes.throttleDown = 0; _gpAxes.shoot = false;
         addTouch();
-        if (active) { active = null; _gpPrev.length = 0; }
+        if (active) { active = null; _gpPrev.length = 0; setActivePadInfo(null); }
         return;
     }
     const kind = padKind(gp), tune = controls().pad[kind.family]; // the cached controls: a tuning change applies on the next frame
@@ -215,6 +215,7 @@ export function pollGamepad() {
     if (!active || active.index !== gp.index || active.id !== gp.id || active.layout !== layout) {
         if (active?.index !== gp.index) _gpPrev.length = 0; // another pad took over: its held buttons count as fresh presses
         active = { index: gp.index, id: gp.id, family: kind.family, layout };
+        setActivePadInfo(active); // Settings → Controls → Gamepad shows it (only when it changes)
     }
     padAxes(gp, layout, tune, state.speed, maxSpeed, _gpAxes);
     addTouch();

@@ -3,8 +3,14 @@
  *
  * Keyboard section (#settings-keys): one row per action with its two key slots; a click on a slot waits for the
  * next key press and binds that physical key (KeyboardEvent.code) to the slot. Bindings are stored with the pilot
- * (controls/controls.js), apply at once and travel in the career's export code. The gamepad section (#settings-pad)
- * is filled by the gamepad plan.
+ * (controls/controls.js), apply at once and travel in the career's export code.
+ *
+ * Gamepad section (#settings-pad): the controller in use (its name and type) and that controller type's tuning —
+ * layout, swap sticks, invert pitch / yaw, sensitivity, dead zone. Tuning is kept per type (Xbox-style, PlayStation,
+ * Nintendo Switch, Steam Input, other), never per device: the pad's name is shown and nothing more. With no pad in
+ * use a "Controller type" picker chooses whose tuning is shown. There is no per-button editor. input.js reports the
+ * pad in use through setActivePadInfo(); when Settings opens with a pad in use, the Controls group is opened, so
+ * the section can be reached without a mouse.
  *
  * While a slot waits for a key, one capture-phase listener on `document` takes the next keydown and stops it there
  * (preventDefault + stopImmediatePropagation), so neither a game shortcut nor the dialog's own Esc sees it:
@@ -21,11 +27,11 @@
  * Controls panel ([data-controls-list="instructions"]) and every key named inside a fixed label
  * ([data-key-label="<action>"], e.g. Settings → "Mute (V)") from the bindings; an unbound action shows "—".
  *
- * All text is fixed or comes from keymap.js labels and the layout map, and is set as text, never as markup. This
- * module never imports input.js (input.js imports it).
+ * All text is fixed or comes from keymap.js labels, the layout map and the pad's name, and is set as text, never as
+ * markup. This module never imports input.js (input.js imports it).
  */
 import { controls, onControlsChange, setControls } from '../controls/controls.js';
-import { ACTIONS, DEFAULT_BINDINGS, MAX_CODES } from '../controls/schema.js';
+import { ACTIONS, DEFAULT_BINDINGS, MAX_CODES, PAD_FAMILIES, PAD_LIMITS } from '../controls/schema.js';
 import { RESERVED, actionLabel, bindable, codeLabel, conflicts } from '../controls/keymap.js';
 
 const UNBOUND = '—';
@@ -198,10 +204,85 @@ function buildKeyboardSection() {
     return render;
 }
 
+// --- Settings → Controls → Gamepad ---
+const FAMILY_NAMES = Object.freeze({ xbox: 'Xbox-style', playstation: 'PlayStation', switch: 'Nintendo Switch', steam: 'Steam Input / Steam Deck', generic: 'Other' });
+const LAYOUT_NAMES = Object.freeze([['arcade', 'Arcade — left stick steers'], ['classic', 'Classic — right stick steers']]);
+const MSG_NO_PAD = 'No controller detected — press a button on it';
+const PAD_NAME_MAX = 60; // characters of a pad's name that are shown
+let padInUse = null;     // { id, family, layout } of the pad in use (input.js setActivePadInfo), or null
+
+/** Build the Gamepad section and return its render function (null without the Settings markup). */
+function buildGamepadSection() {
+    const host = document.getElementById('settings-pad'), dialog = document.getElementById('settings-dialog'), group = document.getElementById('settings-controls');
+    if (!host || !dialog) return null;
+    const control = (node, name) => { node.dataset.control = name; return node; };
+    // a row is as wide as the group lets it be (the dialog's own rows have a minimum width)
+    const row = (text, node) => { const label = make('label', {}, `${text} `, node); label.style.minWidth = node.style.minWidth = '0'; return label; };
+    const options = entries => entries.map(([value, text]) => make('option', { value, textContent: text }));
+    const range = (name, step) => control(make('input', { type: 'range', min: PAD_LIMITS[name][0], max: PAD_LIMITS[name][1], step }), `pad.${name}`);
+    const check = name => control(make('input', { type: 'checkbox' }), `pad.${name}`);
+    const line = attr => { const p = make('p', {}); p.dataset[attr] = ''; p.style.cssText = 'margin: 4px 0; font-size: 13px; text-align: left; overflow-wrap: anywhere;'; return p; };
+
+    const name = line('padName'), type = line('padType');
+    const familySelect = control(make('select', {}, ...options(PAD_FAMILIES.map(f => [f, FAMILY_NAMES[f]]))), 'pad.family');
+    const familyRow = row('Controller type', familySelect);
+    const note = line('padNote');
+    note.textContent = 'A single Joy-Con uses its own compact layout.';
+    const box = make('fieldset', { className: 'key-list tc-layout' }, make('legend', { textContent: 'Gamepad' }), name, type, familyRow,
+        row('Layout', control(make('select', {}, ...options(LAYOUT_NAMES)), 'pad.layout')),
+        row('Swap sticks', check('swapSticks')), row('Invert pitch', check('invertPitch')), row('Invert yaw', check('invertYaw')),
+        row('Sensitivity', range('sensitivity', 0.05)), row('Dead zone', range('deadzone', 0.01)), note);
+    host.append(box);
+
+    let picked = PAD_FAMILIES[0]; // whose tuning is shown while no pad is in use
+    /** The controller type the fields edit: the pad in use, else the picked type. */
+    const family = () => padInUse?.family ?? picked;
+
+    /** The pad's name and type, and the tuning of the type being edited. */
+    function render() {
+        const f = family(), tune = controls().pad[f];
+        // device text: cut short and set as text
+        name.textContent = padInUse ? `Controller: ${String(padInUse.id).slice(0, PAD_NAME_MAX)}` : MSG_NO_PAD;
+        type.textContent = padInUse ? `Type: ${FAMILY_NAMES[f]}${padInUse.layout === 'joycon' ? ' — single Joy-Con, compact layout' : ''}` : '';
+        type.hidden = !padInUse;
+        familyRow.hidden = !!padInUse;
+        familySelect.value = f;
+        for (const input of box.querySelectorAll('[data-control]')) {
+            const key = input.dataset.control.slice(4); // after "pad."
+            if (key === 'family') continue;
+            if (input.type === 'checkbox') input.checked = tune[key]; else input.value = String(tune[key]);
+        }
+    }
+    // Sliders report on 'input' while they move; a select may only report 'change'. A value that is already stored is skipped.
+    const store = e => {
+        const key = e.target.dataset?.control?.slice(4);
+        if (!key) return;
+        if (key === 'family') { if (PAD_FAMILIES.includes(e.target.value)) picked = e.target.value; render(); return; }
+        const f = family(), value = e.target.type === 'checkbox' ? e.target.checked : e.target.tagName === 'SELECT' ? e.target.value : Number(e.target.value);
+        if (controls().pad[f][key] === value) return;
+        setControls({ pad: { [f]: { [key]: value } } });
+    };
+    box.addEventListener('input', store);
+    box.addEventListener('change', store);
+    // Settings opened with a pad in use: the Controls group is open, so the D-pad reaches this section
+    new MutationObserver(() => { if (!dialog.hidden && padInUse && group) group.open = true; }).observe(dialog, { attributes: true, attributeFilter: ['hidden'] });
+    return render;
+}
+
 const renderKeys = buildKeyboardSection();
-/** The bindings or the labels changed: the rows and the lists follow. */
+const renderPad = buildGamepadSection();
+/**
+ * The pad in use changed (input.js calls this; this module never imports input.js).
+ * @param {{ id: string, family: string, layout: string } | null} info null = no pad connected
+ */
+export function setActivePadInfo(info) {
+    padInUse = info && PAD_FAMILIES.includes(info.family) ? { id: info.id, family: info.family, layout: info.layout } : null;
+    renderPad?.();
+}
+/** The bindings, the tuning or the labels changed: the rows, the fields and the lists follow. */
 function renderAll() {
     renderKeys?.();
+    renderPad?.();
     renderControlsLists();
 }
 onControlsChange(renderAll);
