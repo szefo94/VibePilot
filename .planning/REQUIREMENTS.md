@@ -96,7 +96,7 @@ Requirements for this milestone. Each maps to exactly one roadmap phase.
 - [ ] **PAD-01**: On a Steam Deck (browser or app), the built-in controls fly the plane with a sensible default mapping (sticks, triggers, bumpers, face buttons, D-pad), and on-screen prompts show Steam Deck button names
 - [ ] **PAD-02**: Nintendo Switch Pro Controller and Joy-Cons (on PC, Steam Deck or phone) are recognised, use a correct default mapping with Nintendo button labels (A/B and X/Y positions), and work in menus as well as in flight
 - [ ] **PAD-03**: Controller prompts and the first-flight hint show the glyphs of the controller in use (Xbox, PlayStation, Switch, Steam Deck)
-- [ ] **PAD-04**: Gamepad sensitivity, dead zone and invert sliders, saved per controller type (promoted from v2 CTRL-03)
+- [x] **PAD-04**: Gamepad sensitivity, dead zone and invert sliders, saved per controller type (promoted from v2 CTRL-03)
 
 ### Standalone App
 
@@ -211,7 +211,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | PAD-01 | Phase 6 | Pending |
 | PAD-02 | Phase 6 | Pending |
 | PAD-03 | Phase 6 | Pending |
-| PAD-04 | Phase 6 | Pending |
+| PAD-04 | Phase 6 | Complete |
 | APP-01 | Phase 7 | Pending |
 | APP-02 | Phase 7 | Pending |
 | APP-03 | Phase 7 | Pending |

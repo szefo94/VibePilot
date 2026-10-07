@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 6
 current_phase_name: Controls and First-Run Polish
 status: executing
-stopped_at: Completed 06-04-PLAN.md
-last_updated: "2026-10-07T08:06:39.688Z"
+stopped_at: Completed 06-05-PLAN.md
+last_updated: "2026-10-07T13:28:31.166Z"
 last_activity: 2026-10-06
 last_activity_desc: Phase 6 execution started
-state_head: a9373ff913c1458c847defe9c0c6820dd9105084
+state_head: e334b47726a2db564c37e6664836f175b3f1d490
 progress:
   total_phases: 7
   completed_phases: 2
   total_plans: 39
-  completed_plans: 29
+  completed_plans: 30
   percent: 29
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-10-02)
 ## Current Position
 
 Phase: 6 (Controls and First-Run Polish) — EXECUTING
-Plan: 5 of 10
+Plan: 6 of 10
 Status: Ready to execute
 Last activity: 2026-10-06 — Phase 6 execution started
 
@@ -86,6 +86,7 @@ Progress: [███░░░░░░░] 29%
 | Phase 06 P02 | 50 min | 3 tasks | 7 files |
 | Phase 06 P03 | 45 min | 3 tasks | 8 files |
 | Phase 06 P04 | 70min | 3 tasks | 10 files |
+| Phase 06 P05 | 5h 17m (incl. usage-limit pause) | 3 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -190,6 +191,13 @@ Recent decisions affecting current work:
 - [Phase 06]: 06-04: a key conflict is flagged and allowed (the key drives both actions); a binding on a debug key (B, M, N, C, I, P) silences that debug shortcut — to confirm with the owner at UAT
 - [Phase 06]: 06-04: settings.invertPitch flips the keyboard term and mouse steering only; touch presets and (from 06-05) gamepad families carry their own invert
 - [Phase 06]: 06-04: key names shown to the player come from the bindings: [data-controls-list] lists and [data-key-label=action] spans, filled by controlsSettings.js renderControlsLists()
+- [Phase 06]: 06-05: the gamepad in use is the connected pad whose inputs changed most recently (padLayouts.js pickActivePad over input.js's memo), never slot 0; when another pad takes over, its held buttons count as fresh presses
+- [Phase 06]: 06-05: a pad's family comes from Gamepad.id (padFamily.js): a known vendor id decides (28de steam, 057e switch, 054c playstation, 045e xbox), names are the fallback and 'wireless controller' means PlayStation only after the Xbox names; tuning is keyed by family and the id is never stored
+- [Phase 06]: 06-05: gamepad layouts are pure (padLayouts.js padAxes + PAD_BUTTONS): arcade is the default, classic gives the old numbers at default tuning, joycon is forced for a single Joy-Con (own stick, yaw follows the roll, automatic throttle; swap sticks and invert yaw do not apply)
+- [Phase 06]: 06-05: cameraView (close / normal / far) and radarRange (near / normal / far) are settings read live by camera.js and minimap.js and stepped by input.js stepView from the camera / radar key actions and, in flight in every layout, the D-pad; normal is the old view
+- [Phase 06]: 06-05: Settings → Invert pitch is carried over to every gamepad type once per browser (settings.padInvertSeeded); a profile with no stored settings is marked done in memory and nothing is written at load
+- [Phase 06]: 06-05: Settings opened with a pad in use opens the Controls group (controlsSettings.js); input.js reports the pad in use through setActivePadInfo, and controlsSettings.js still never imports input.js
+- [Phase 06]: 06-05: page.waitForFunction with an async predicate resolves at once (a Promise is truthy), so worldReady in tests/browser-probes.mjs does not wait; probes that wait on the frame loop use a synchronous predicate (seenByFrames)
 
 ### Pending Todos
 
@@ -218,6 +226,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-07T08:06:39.543Z
-Stopped at: Completed 06-04-PLAN.md
+Last session: 2026-10-07T13:28:14.268Z
+Stopped at: Completed 06-05-PLAN.md
 Resume file: None
