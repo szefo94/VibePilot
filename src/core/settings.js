@@ -16,6 +16,7 @@ const DEFAULTS = Object.freeze({
     touchWheels: 'pitch,yaw,throttle,roll', // phone wheels (ui/touch.js): left ↕, left ↔, right ↕, right ↔
     cameraView: 'normal',     // chase camera distance: one of CAMERA_VIEWS (player/camera.js)
     radarRange: 'normal',     // how far the minimap sees: one of RADAR_RANGES (ui/minimap.js)
+    padInvertSeeded: false,   // the one-time carry-over of invertPitch to the gamepad types has run (input.js)
 });
 /** The camera distances and the radar ranges, in the order a key or the D-pad steps through them. */
 export const CAMERA_VIEWS = Object.freeze(['close', 'normal', 'far']);
@@ -28,11 +29,13 @@ const ACE_TIER = Object.freeze({ easy: 'easy', normal: 'medium', hard: 'hard' })
 const VALID = { touchWheels: v => v.split(',').sort().join() === 'pitch,roll,throttle,yaw' };
 
 function load() {
+    const stored = storageGet(KEY);
     let saved;
-    try { saved = JSON.parse(storageGet(KEY) || '{}') || {}; } catch { saved = {}; }
+    try { saved = JSON.parse(stored || '{}') || {}; } catch { saved = {}; }
     const loaded = { ...DEFAULTS };
     for (const [key, def] of Object.entries(DEFAULTS)) if (typeof saved[key] === typeof def) loaded[key] = saved[key];
     if (saved.muted === undefined && storageGet('vibepilot_muted') === '1') loaded.muted = true; // pre-settings mute key
+    if (!stored) loaded.padInvertSeeded = true; // a new player has no old "Invert pitch" to carry over
     loaded.volume = Math.min(1, Math.max(0, loaded.volume));
     for (const [key, table] of Object.entries(ENUMS)) if (!Object.hasOwn(table, loaded[key])) loaded[key] = DEFAULTS[key];
     for (const [key, ok] of Object.entries(VALID)) if (!ok(loaded[key])) loaded[key] = DEFAULTS[key];

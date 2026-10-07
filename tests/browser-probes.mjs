@@ -2765,6 +2765,30 @@ const probes = {
             && bad === 'normal/normal';
         return { start, far, farOffset, closeOffset, normalOffset, down, backToClose, radar, radarFar, menu, menuKeys, z, o, selects, zUnbound, j, lists, bad, pass };
     }, { query: '?autostart&invulnerable', init: PAD_INIT, initArg: [PAD_IDS.xinput] }),
+    // Settings → Invert pitch used to flip the gamepad too; now each controller type has its own invert. A pilot
+    // who had the old setting on keeps an inverted pad: every type starts inverted, once. A later choice per type
+    // stays (no second carry-over). A new player is not touched (padTuning starts with every invert off).
+    padInvertCarry: Object.assign(async page => {
+        await worldReady(page);
+        const read = () => page.evaluate(async () => {
+            const { controls } = await import('./src/controls/controls.js');
+            const { settings } = await import('./src/core/settings.js');
+            const stored = JSON.parse(localStorage.getItem('vibepilot_settings') ?? '{}');
+            return { inverted: Object.entries(controls().pad).filter(([, t]) => t.invertPitch).map(([f]) => f).join(), keyInvert: settings.invertPitch, seeded: settings.padInvertSeeded, storedSeeded: stored.padInvertSeeded ?? null };
+        });
+        const first = await read();
+        await page.evaluate(async () => {
+            (await import('./src/controls/controls.js')).setControls({ pad: { xbox: { invertPitch: false } } });
+            (await import('./src/career/career.js')).flush();
+        });
+        await page.reload({ waitUntil: 'load' });
+        await worldReady(page);
+        await wait(600);
+        const second = await read();
+        const pass = first.inverted === 'xbox,playstation,switch,steam,generic' && first.keyInvert === true && first.seeded === true && first.storedSeeded === true
+            && second.inverted === 'playstation,switch,steam,generic' && second.keyInvert === true && second.seeded === true;
+        return { first, second, pass };
+    }, { init: () => { if (!localStorage.getItem('vibepilot_settings')) localStorage.setItem('vibepilot_settings', JSON.stringify({ invertPitch: true, volume: 0.5 })); } }), // a profile from before the gamepad types had their own invert
     // SIM-03: single-player Ace Hunt flies exactly as recorded in tests/fixtures/ace-trace.json (same seed, every
     // tier). Each tier is flown twice on fresh loads first: the harness must be deterministic before it is a gate.
     aceTrace: Object.assign(async page => {

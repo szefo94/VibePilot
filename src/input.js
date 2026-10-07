@@ -29,9 +29,9 @@ import { toggleMute } from './audio.js';
 import { showNotification } from './ui/notifications.js';
 import { closeSettings, menuActivate, menuNavigate, menuOpen, onInputRelease, restart, settingsOpen, startGame, togglePause } from './game/session.js';
 // controls.js reads the career when it loads: keep these after entities/rival.js (which loads the career)
-import { HELD_ACTIONS } from './controls/schema.js';
+import { HELD_ACTIONS, PAD_FAMILIES } from './controls/schema.js';
 import { codeLabel, codeMap } from './controls/keymap.js';
-import { controls, onControlsChange } from './controls/controls.js';
+import { controls, onControlsChange, setControls } from './controls/controls.js';
 import { setActivePadInfo } from './ui/controlsSettings.js'; // Settings → Controls (keyboard and gamepad sections)
 import { isSingleJoyCon, padFamily } from './controls/padFamily.js';
 import { PAD_BUTTONS, buttonDown, padAxes, pickActivePad } from './controls/padLayouts.js';
@@ -202,6 +202,12 @@ const padTaps = Object.freeze({
 });
 const PAD_TAPS = Object.freeze(Object.keys(padTaps));
 const PAD_VIEW = Object.freeze([[12, 'cameraView', CAMERA_VIEWS, 1], [13, 'cameraView', CAMERA_VIEWS, -1], [15, 'radarRange', RADAR_RANGES, 1], [14, 'radarRange', RADAR_RANGES, -1]]);
+// One-time carry-over: Settings → Invert pitch used to flip the gamepad as well. A pilot who had it on keeps an
+// inverted pad — every controller type starts with its own invert on — and can change each type from there
+if (!settings.padInvertSeeded) {
+    if (settings.invertPitch) setControls({ pad: Object.fromEntries(PAD_FAMILIES.map(family => [family, { invertPitch: true }])) });
+    setSetting('padInvertSeeded', true);
+}
 // A pad that was unplugged (Steam re-creates its virtual pad on every launch) is forgotten at once
 window.addEventListener('gamepaddisconnected', e => {
     const slot = e.gamepad?.index;
