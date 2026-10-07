@@ -1,4 +1,13 @@
-/** Keyboard, mouse and gamepad input. Menus and session changes live in game/session.js. */
+/**
+ * Keyboard, mouse and gamepad input. Menus and session changes live in game/session.js.
+ *
+ * Keyboard: a key is a physical key (KeyboardEvent.code) and drives the actions the pilot bound to it
+ * (controls/keymap.js codeMap over controls().keys; Settings → Controls → Keyboard). `keys` holds one flag per held
+ * action — flight.js and camera.js read those, never key names. Escape, Enter and Space-on-menus are decided by
+ * e.key and never go through the bindings, so no binding can take the menus away.
+ * A bound key stops at this listener (stopPropagation): it never reaches the window-level debug shortcuts
+ * (debug/perf.js P). A listener that must see flight keys is registered on `document` or in the capture phase.
+ */
 import { state } from './state.js';
 import { memDebugEl } from './ui/dom.js';
 import { aimingLaser } from './player/plane.js';
@@ -16,9 +25,15 @@ import { tryDeployFlares, tryDropBomb, tryDropNapalm, tryFireMissile } from './c
 import { toggleMute } from './audio.js';
 import { showNotification } from './ui/notifications.js';
 import { closeSettings, menuActivate, menuNavigate, menuOpen, onInputRelease, restart, settingsOpen, startGame, togglePause } from './game/session.js';
+// controls.js reads the career when it loads: keep these after entities/rival.js (which loads the career)
+import { HELD_ACTIONS } from './controls/schema.js';
+import { codeLabel, codeMap } from './controls/keymap.js';
+import { controls, onControlsChange } from './controls/controls.js';
 
 // --- Input Handling ---
-export const keys = { ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false, w: false, s: false, a: false, d: false, ' ': false };
+/** One flag per held action (pitchUp … fire): true while a key bound to it is down. Every entry is false at rest. */
+export const keys = Object.fromEntries(HELD_ACTIONS.map(action => [action, false]));
+const heldCodes = new Set(); // the keys that are down and drive a held action
 export let _mouseLMB = false; // left mouse button held — machinegun
 
 const splashActive = () => !!document.getElementById('splash-screen');
@@ -30,11 +45,46 @@ const onControl = e => !!e.target.closest?.('button, input, select, textarea');
 /** Release every held input (keys, mouse gun, rotation rates). */
 function clearHeldInput() {
     Object.keys(keys).forEach(k => keys[k] = false);
+    heldCodes.clear();
     _mouseLMB = false;
     state.pitchRate = state.rollRate = state.yawRate = 0;
 }
 onInputRelease(clearHeldInput);
-const heldKey = e => Object.hasOwn(keys, e.key.toLowerCase()) ? e.key.toLowerCase() : Object.hasOwn(keys, e.key) ? e.key : null;
+
+// --- Key bindings ---
+let byCode = codeMap(controls().keys), bindingsJson = JSON.stringify(controls().keys);
+// New bindings apply at once. A key held across the change would never send a keyup its new action understands, so
+// every held input is released (a touch or gamepad choice leaves the keyboard alone)
+onControlsChange(c => {
+    const json = JSON.stringify(c.keys);
+    if (json === bindingsJson) return;
+    bindingsJson = json;
+    byCode = codeMap(c.keys);
+    clearHeldInput();
+});
+/** Key down: every held action bound to it is on. */
+function hold(code, actions) {
+    for (const action of actions) if (Object.hasOwn(keys, action)) { keys[action] = true; heldCodes.add(code); }
+}
+/** Key up: a held action bound to it stays on only while its other key is still down. */
+function release(code) {
+    if (!heldCodes.delete(code)) return;
+    const bindings = controls().keys;
+    for (const action of byCode.get(code) ?? []) if (Object.hasOwn(keys, action)) keys[action] = bindings[action].some(c => heldCodes.has(c));
+}
+/** The pressed key as the player knows it, for a notification: its own character, else the key's name. */
+const pressedLabel = e => (e.key.length === 1 && e.key !== ' ' ? e.key.toUpperCase() : codeLabel(e.code));
+// One press of a key bound to a tap action. The camera and radar actions are bound too (Z and O by default); their
+// handlers arrive with the settings they step
+const tapHandlers = {
+    laser: () => { aimingLaser.visible = !aimingLaser.visible; },
+    bomb: () => tryDropBomb(),
+    missile: () => tryFireMissile(),
+    flares: () => tryDeployFlares(),
+    napalm: () => tryDropNapalm(),
+    aceSpawn: e => { if (e.shiftKey) toggleRivalMode(); else spawnRival(); }, // with Shift: Ace Hunt on/off · alone: spawn an ace now
+    bossSummon: () => { if (!spawnBoss()) showNotification('No boss can appear right now', false, { local: true }); }, // Freaky mode: summon a boss
+};
 
 window.addEventListener('contextmenu', e => e.preventDefault()); // suppress right-click menu
 window.addEventListener('mousedown', e => {
@@ -52,8 +102,8 @@ window.addEventListener('blur', clearHeldInput);
 document.addEventListener('visibilitychange', () => { if (document.hidden) clearHeldInput(); });
 
 document.addEventListener('keydown', e => {
-    const k = e.key.toLowerCase();
-    const held = heldKey(e);
+    const actions = byCode.get(e.code) ?? null; // what the pilot bound to this physical key
+    if (actions) e.stopPropagation(); // a bound key is the game's: it never reaches the window-level debug shortcuts (debug/perf.js P)
     if (settingsOpen()) { if (e.key === 'Escape' && !e.repeat) closeSettings(); return; }
     if (e.key === ' ' && menuOpen() && !onControl(e)) e.preventDefault(); // no page scroll behind menus
     if (state.awaitingStart) {
@@ -61,39 +111,36 @@ document.addEventListener('keydown', e => {
         return;
     }
     if (state.isGameOver) {
-        if (held) keys[held] = true; // orbit controls during game-over free-look
-        if (k === 'g' && !e.repeat) _deathGraphEl.style.display = _deathGraphEl.style.display === 'none' ? 'block' : 'none';
+        if (actions) hold(e.code, actions); // orbit controls during game-over free-look
+        if (e.code === 'KeyG' && !e.repeat) _deathGraphEl.style.display = _deathGraphEl.style.display === 'none' ? 'block' : 'none';
         if (e.key === 'Enter' && !e.repeat && !onControl(e)) restart();
-        if (k === 'r' && !e.repeat) respawnHere(); // carry on in this session (single-player)
+        if (e.code === 'KeyR' && !e.repeat) respawnHere(); // carry on in this session (single-player) — a fixed key here, whatever it is bound to in flight
         return;
     }
     if (splashActive()) return;
     if (e.key === 'Escape') { if (!e.repeat) togglePause(); return; }
     // Display toggles work any time; ignore auto-repeat so holding a key doesn't flicker
     if (!e.repeat) {
-        if (k === 'b') { state.debugCollision = !state.debugCollision; showNotification(state.debugCollision ? 'Hitboxes shown (B)' : 'Hitboxes hidden (B)', false, { local: true }); }
-        else if (k === 'm') { memDebugEl.classList.toggle('active'); state._memDebugTimer = 0; }
-        else if (k === 'n') { wingTrailL.pts.visible = !wingTrailL.pts.visible; wingTrailR.pts.visible = !wingTrailR.pts.visible; }
-        else if (k === 'c') _toggleColorMode();
-        else if (k === 'v') showNotification(toggleMute() ? 'Sound off (V)' : 'Sound on (V)', false, { local: true });
-        else if (k === 't') { setSetting('timeOfDay', settings.timeOfDay === 'night' ? 'day' : 'night'); showNotification(settings.timeOfDay === 'night' ? '☾ Night (T)' : '☀ Day (T)', false, { local: true }); }
+        if (actions) {
+            if (actions.includes('mute')) showNotification(`${toggleMute() ? 'Sound off' : 'Sound on'} (${pressedLabel(e)})`, false, { local: true });
+            if (actions.includes('dayNight')) { setSetting('timeOfDay', settings.timeOfDay === 'night' ? 'day' : 'night'); showNotification(`${settings.timeOfDay === 'night' ? '☾ Night' : '☀ Day'} (${pressedLabel(e)})`, false, { local: true }); }
+        }
+        // The debug toggles keep their fixed keys, and stay quiet while the pilot has that key bound to an action
+        else if (e.code === 'KeyB') { state.debugCollision = !state.debugCollision; showNotification(state.debugCollision ? 'Hitboxes shown (B)' : 'Hitboxes hidden (B)', false, { local: true }); }
+        else if (e.code === 'KeyM') { memDebugEl.classList.toggle('active'); state._memDebugTimer = 0; }
+        else if (e.code === 'KeyN') { wingTrailL.pts.visible = !wingTrailL.pts.visible; wingTrailR.pts.visible = !wingTrailR.pts.visible; }
+        else if (e.code === 'KeyC') _toggleColorMode();
     }
     if (state.isPaused) return;
-    if (held) { keys[held] = true; return; }
+    if (!actions) {
+        if (e.code === 'KeyI' && !e.repeat && RULES.interceptors) spawnInterceptors(); // debug: instant interceptor wave
+        return;
+    }
+    hold(e.code, actions);
     if (e.repeat) return;
-    if (k === 'f') aimingLaser.visible = !aimingLaser.visible;
-    else if (k === 'e') tryDropBomb();
-    else if (k === 'r') tryFireMissile();
-    else if (k === 'q') tryDeployFlares();
-    else if (k === 'x') tryDropNapalm();
-    else if (k === 'i' && RULES.interceptors) spawnInterceptors(); // debug: instant interceptor wave
-    else if (k === 'k') { if (!spawnBoss()) showNotification('No boss can appear right now', false, { local: true }); } // Freaky mode: summon a boss
-    else if (k === 'h') { if (e.shiftKey) toggleRivalMode(); else spawnRival(); } // Ace Hunt on/off · spawn an ace now
+    for (const action of actions) tapHandlers[action]?.(e); // a key bound to several actions runs them all
 });
-document.addEventListener('keyup', e => {
-    const held = heldKey(e);
-    if (held) keys[held] = false;
-});
+document.addEventListener('keyup', e => release(e.code));
 
 // --- Gamepad (Xbox controller) support ---
 const GP_DEADZONE = 0.15;

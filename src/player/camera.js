@@ -22,10 +22,10 @@ function updateSpeedFov(dt) {
 export function updateCamera(dt) {
     if (state.isGameOver || state._playerDown) { // game over or waiting to respawn: orbit the crash site
         const ORBIT_SPEED = 0.025 * dt; // radians per 60 fps frame
-        if (keys.ArrowLeft  || keys.a) state._goOrbitYaw   -= ORBIT_SPEED;
-        if (keys.ArrowRight || keys.d) state._goOrbitYaw   += ORBIT_SPEED;
-        if (keys.ArrowUp)              state._goOrbitPitch  = Math.min(state._goOrbitPitch + ORBIT_SPEED, Math.PI / 2 - 0.05);
-        if (keys.ArrowDown)            state._goOrbitPitch  = Math.max(state._goOrbitPitch - ORBIT_SPEED, -0.3);
+        if (keys.rollLeft  || keys.yawLeft)  state._goOrbitYaw   -= ORBIT_SPEED;
+        if (keys.rollRight || keys.yawRight) state._goOrbitYaw   += ORBIT_SPEED;
+        if (keys.pitchUp)                    state._goOrbitPitch  = Math.min(state._goOrbitPitch + ORBIT_SPEED, Math.PI / 2 - 0.05);
+        if (keys.pitchDown)                  state._goOrbitPitch  = Math.max(state._goOrbitPitch - ORBIT_SPEED, -0.3);
         const r = _goOrbitDist;
         camera.position.set(
             _gameOverPos.x + r * Math.cos(state._goOrbitPitch) * Math.sin(state._goOrbitYaw),

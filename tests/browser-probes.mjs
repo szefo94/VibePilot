@@ -307,6 +307,69 @@ const probes = {
         const after = await ammo();
         return { before, during, after, pass: before.paused && ['m', 'b', 'f', 'n'].every(k => during[k] === before[k]) && !after.paused && after.m === before.m - 1 };
     },
+    // PC-01: keys are bindings stored with the pilot. `keys` holds one flag per held action; a new binding flies at
+    // once (the old key is dead, a key held across the change is released) and is still there after a reload.
+    rebind: Object.assign(async page => {
+        await worldReady(page);
+        const read = () => page.evaluate(async () => {
+            const { state } = await import('./src/state.js');
+            const { keys } = await import('./src/input.js');
+            const { controls } = await import('./src/controls/controls.js');
+            return { names: Object.keys(keys).join(), on: Object.keys(keys).filter(k => keys[k]).join(), missiles: state.missileAmmo, missile: controls().keys.missile, throttleUp: controls().keys.throttleUp };
+        });
+        const bind = patch => page.evaluate(async patch => { (await import('./src/controls/controls.js')).setControls({ keys: patch }); }, patch);
+        const press = async key => { await page.keyboard.press(key); await wait(80); };
+
+        const rest = await read();
+        await page.keyboard.down('ArrowUp');
+        const pitching = await read();
+        await page.keyboard.up('ArrowUp');
+        const released = await read();
+
+        await bind({ missile: ['KeyY'] });
+        await press('KeyR');
+        const oldKey = await read();        // R no longer fires
+        await press('KeyY');
+        const newKey = await read();        // Y does, at once
+
+        // a binding changed under a held key: nothing stays stuck
+        await page.keyboard.down('KeyW');
+        const heldW = await read();
+        const swapped = await page.evaluate(async () => {
+            const { keys } = await import('./src/input.js');
+            const { setControls } = await import('./src/controls/controls.js');
+            setControls({ keys: { throttleUp: ['KeyU'] } });
+            return { throttleUp: keys.throttleUp, any: Object.values(keys).some(Boolean) }; // read in the same task as the change
+        });
+        await page.keyboard.up('KeyW');
+
+        await page.evaluate(async () => { (await import('./src/career/career.js')).flush(); });
+        await page.reload({ waitUntil: 'load' });
+        await worldReady(page);
+        await wait(600);
+        const reloaded = await read();
+        await press('KeyR');
+        const reloadedOld = await read();
+        await press('KeyY');
+        const reloadedNew = await read();
+        await page.keyboard.down('KeyW');
+        const reloadedW = await read();
+        await page.keyboard.up('KeyW');
+        await page.keyboard.down('KeyU');
+        const reloadedU = await read();
+        await page.keyboard.up('KeyU');
+        const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('vibepilot_career') ?? 'null'));
+
+        const HELD = 'pitchUp,pitchDown,rollLeft,rollRight,yawLeft,yawRight,throttleUp,throttleDown,fire';
+        const pass = rest.names === HELD && rest.on === '' && pitching.on === 'pitchUp' && released.on === ''
+            && oldKey.missiles === rest.missiles && newKey.missiles === rest.missiles - 1
+            && heldW.on === 'throttleUp' && swapped.throttleUp === false && !swapped.any
+            && reloaded.missile.join() === 'KeyY' && reloaded.throttleUp.join() === 'KeyU' && reloaded.on === ''
+            && reloadedOld.missiles === reloaded.missiles && reloadedNew.missiles === reloaded.missiles - 1
+            && reloadedW.on === '' && reloadedU.on === 'throttleUp'
+            && stored?.v === 1 && stored.controls?.keys?.missile?.join() === 'KeyY';
+        return { rest, pitching: pitching.on, oldKey: oldKey.missiles, newKey: newKey.missiles, heldW: heldW.on, swapped, reloaded, reloadedOld: reloadedOld.missiles, reloadedNew: reloadedNew.missiles, reloadedW: reloadedW.on, reloadedU: reloadedU.on, storedV: stored?.v, pass };
+    }, { query: '?autostart&invulnerable' }),
     // #3 parented airport turrets use world coordinates; #8/#11 airport death exposes turrets in the world
     async turrets(page) {
         await worldReady(page);
@@ -380,10 +443,10 @@ const probes = {
             const { updatePhysics } = await import('./src/player/flight.js');
             state.isPaused = true;
             const shotsAt = (dt, frameUnits) => {
-                state.gunAmmo = 1e6; state.shootCooldown = 0; keys[' '] = true;
+                state.gunAmmo = 1e6; state.shootCooldown = 0; keys.fire = true;
                 const before = state.gunAmmo;
                 for (let f = 0; f < frameUnits / dt; f++) updatePhysics(dt);
-                keys[' '] = false;
+                keys.fire = false;
                 return before - state.gunAmmo;
             };
             const r = { fps144: shotsAt(60 / 144, 240), fps60: shotsAt(1, 240), fps20: shotsAt(3, 240), fps10: shotsAt(6, 240) };
@@ -463,9 +526,9 @@ const probes = {
                 plane.position.copy(start.pos); plane.quaternion.copy(start.quat);
                 Object.assign(state, { speed: 0.5, pitchRate: 0, rollRate: 0, yawRate: 0, _graceTimer: 1000 });
                 state._mouseNDC.x = state._mouseNDC.y = 0;
-                keys.w = keys.ArrowLeft = keys.a = true;
+                keys.throttleUp = keys.rollLeft = keys.yawLeft = true;
                 for (let i = 0; i < frames; i++) stepFn(step);
-                keys.w = keys.ArrowLeft = keys.a = false;
+                keys.throttleUp = keys.rollLeft = keys.yawLeft = false;
                 return plane.position.clone();
             };
             const p60 = fly(1, 120, simulate), p20 = fly(3, 40, simulate), p10 = fly(6, 20, simulate);

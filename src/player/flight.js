@@ -15,7 +15,7 @@ import { heightAt } from '../world/terrain.js';
 export function updatePhysics(dt) {
     // Speed control — keyboard OR gamepad left stick Y
     // Keys are full strength; stick deflection scales proportionally
-    const throttleUp = keys.w ? 1 : _gpAxes.throttleUp, throttleDown = keys.s ? 1 : _gpAxes.throttleDown;
+    const throttleUp = keys.throttleUp ? 1 : _gpAxes.throttleUp, throttleDown = keys.throttleDown ? 1 : _gpAxes.throttleDown;
     if (throttleUp > 0) state.speed = Math.min(maxSpeed, state.speed + acceleration * dt * throttleUp);
     else if (throttleDown > 0) state.speed = Math.max(minSpeed, state.speed - deceleration * dt * throttleDown);
     else state.speed = Math.max(minSpeed, state.speed - naturalDeceleration * dt);
@@ -28,8 +28,8 @@ export function updatePhysics(dt) {
     // ── Mouse-cursor quaternion steering (War Thunder style) ────────────
     if (settings.mouseSteering) {
         // Pre-check manual roll/pitch keys so corrections can be suppressed during manoeuvres
-        const _rollKeyHeld  = keys.ArrowLeft || keys.ArrowRight || Math.abs(_gpAxes.roll)  > 0.1;
-        const _pitchKeyHeld = keys.ArrowUp   || keys.ArrowDown  || Math.abs(_gpAxes.pitch) > 0.1;
+        const _rollKeyHeld  = keys.rollLeft || keys.rollRight || Math.abs(_gpAxes.roll)  > 0.1;
+        const _pitchKeyHeld = keys.pitchUp  || keys.pitchDown || Math.abs(_gpAxes.pitch) > 0.1;
         // Clamp effective cursor to STEER_CURSOR_RADIUS circle in NDC
         let cx = state._mouseNDC.x, cy = state._mouseNDC.y;
         const cr = Math.sqrt(cx * cx + cy * cy);
@@ -72,9 +72,11 @@ export function updatePhysics(dt) {
         }
     }
     // ── Keyboard / gamepad fine-control (pitch, roll, yaw added on top) ──
-    const pitchIn = Math.max(-1, Math.min(1, (keys.ArrowUp ? -1 : 0) + (keys.ArrowDown ? 1 : 0) + _gpAxes.pitch)) * (settings.invertPitch ? -1 : 1);
-    const rollIn  = Math.max(-1, Math.min(1, (keys.ArrowLeft ? -1 : 0) + (keys.ArrowRight ? 1 : 0) + _gpAxes.roll));
-    const yawIn   = Math.max(-1, Math.min(1, (keys.a ? 1 : 0) + (keys.d ? -1 : 0) + _gpAxes.yaw));
+    // Settings → Invert pitch flips the keys (and mouse steering above) only: a touch preset and a gamepad carry their own invert
+    const pitchKeys = ((keys.pitchUp ? -1 : 0) + (keys.pitchDown ? 1 : 0)) * (settings.invertPitch ? -1 : 1);
+    const pitchIn = Math.max(-1, Math.min(1, pitchKeys + _gpAxes.pitch));
+    const rollIn  = Math.max(-1, Math.min(1, (keys.rollLeft ? -1 : 0) + (keys.rollRight ? 1 : 0) + _gpAxes.roll));
+    const yawIn   = Math.max(-1, Math.min(1, (keys.yawLeft ? 1 : 0) + (keys.yawRight ? -1 : 0) + _gpAxes.yaw));
     if (pitchIn !== 0) state.pitchRate = Math.max(-maxPitchRate, Math.min(maxPitchRate, state.pitchRate + pitchIn * rotAccel * dt));
     else state.pitchRate *= Math.pow(rotDamping, dt);
     if (rollIn  !== 0) state.rollRate  = Math.max(-maxRollRate,  Math.min(maxRollRate,  state.rollRate  + rollIn  * rotAccel * dt));
@@ -85,7 +87,7 @@ export function updatePhysics(dt) {
     _sv1.set(0, 0, 1).applyQuaternion(plane.quaternion);
     plane.position.addScaledVector(_sv1, state.speed * dt);
     // Gun: the cooldown keeps its remainder, so the fire rate is the same at any frame rate (≤ 3 shots per frame)
-    const trigger = keys[' '] || _mouseLMB || _gpAxes.shoot;
+    const trigger = keys.fire || _mouseLMB || _gpAxes.shoot;
     state.shootCooldown -= dt;
     if (!trigger) state.shootCooldown = Math.max(0, state.shootCooldown);
     else {
