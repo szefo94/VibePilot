@@ -1,8 +1,10 @@
-// Node tests of the pure controls modules: keymap, and from 06-05 / 06-06 pad families, layouts and prompts.
+// Node tests of the pure controls modules: keymap, pad families and pad layouts (prompts follow with 06-06).
 // (The control schema and the input shaping are tested with the career save, in tests/career.mjs.)
 //   npm run test:sim   (runs after tests/sim-headless.mjs and tests/career.mjs)
 import * as C from '../src/controls/schema.js';
 import * as K from '../src/controls/keymap.js';
+import * as F from '../src/controls/padFamily.js';
+import * as L from '../src/controls/padLayouts.js';
 
 let failures = 0;
 const check = (name, ok, info = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info !== '' ? ' ' + JSON.stringify(info) : ''}`); if (!ok) failures++; };
@@ -76,6 +78,165 @@ guard('keymapLabels', () => {
         && K.actionLabel('fire') === 'Fire guns' && K.actionLabel('camera') === 'Camera distance' && K.actionLabel('radar') === 'Radar range'
         && K.actionLabel('nope') === 'nope' && K.actionLabel('constructor') === 'constructor';
     check('keymapLabels', ok, { builtIn, mapped });
+});
+
+// --- pad families (Gamepad.id) ---
+const IDS = {
+    deck: 'Microsoft X-Box 360 pad 0 (STANDARD GAMEPAD Vendor: 28de Product: 11ff)',
+    joyConPair: 'Joy-Con L+R (STANDARD GAMEPAD Vendor: 057e Product: 200e)',
+    joyConL: 'Joy-Con (L) (STANDARD GAMEPAD Vendor: 057e Product: 2006)',
+    joyConR: 'Joy-Con (R) (STANDARD GAMEPAD Vendor: 057e Product: 2007)',
+};
+guard('padFamilyTable', () => {
+    const table = [
+        ['Xbox 360 Controller (XInput STANDARD GAMEPAD)', 'xbox'],                                // Chrome on Windows: no vendor
+        ['xinput', 'xbox'],                                                                       // Firefox on Windows
+        ['045e-02ea-Xbox Wireless Controller', 'xbox'],
+        ['Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)', 'xbox'],       // "wireless controller" is also a DualShock's name
+        ['DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)', 'playstation'],
+        ['054c-05c4-Wireless Controller', 'playstation'],
+        ['Wireless Controller', 'playstation'],
+        ['Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)', 'switch'],
+        ['57e-2009-Pro Controller', 'switch'],                                                    // Firefox drops the leading zero
+        ['PRO CONTROLLER (STANDARD GAMEPAD VENDOR: 057E PRODUCT: 2009)', 'switch'],               // compared without regard to case
+        ['Nintendo Switch Pro Controller Extended Gamepad', 'switch'],                            // Safari: a name only
+        ['Xbox Wireless Controller Extended Gamepad', 'xbox'],
+        [IDS.deck, 'steam'],                                                                      // Steam first: its name says X-Box
+        ['28de-11ff-Microsoft X-Box 360 pad 0', 'steam'],
+        [IDS.joyConPair, 'switch'], [IDS.joyConL, 'switch'],
+        ['', 'generic'], [undefined, 'generic'], [null, 'generic'], [42, 'generic'], [{}, 'generic'], ['Generic USB Joystick', 'generic'],
+        ['2dc8-6101-8BitDo SN30 pro', 'generic'],                                                 // a vendor we don't know, a name we don't know
+    ];
+    const got = table.map(([id]) => F.padFamily(id));
+    const vendors = ['Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)', '57e-2009-Pro Controller', 'PRO CONTROLLER (STANDARD GAMEPAD VENDOR: 057E PRODUCT: 2009)', 'xinput', '', undefined, 42].map(id => [F.padVendor(id), F.padProduct(id)]);
+    const ok = table.every(([, family], i) => got[i] === family) && got.every(f => C.PAD_FAMILIES.includes(f))
+        && same(vendors, [['057e', '2009'], ['057e', '2009'], ['057e', '2009'], [null, null], [null, null], [null, null], [null, null]]);
+    check('padFamilyTable', ok, { wrong: table.filter(([, family], i) => got[i] !== family).map(([id], i) => [id, got[i]]), vendors });
+});
+guard('padJoyCon', () => {
+    const single = [IDS.joyConL, IDS.joyConR, 'Joy-Con (L)', 'Joy-Con (R)', '57e-2006-Joy-Con (L)', 'JOY-CON (R) (STANDARD GAMEPAD VENDOR: 057E PRODUCT: 2007)'].map(F.isSingleJoyCon);
+    const full = [IDS.joyConPair, 'Joy-Con L+R', '57e-200e-Joy-Con L+R', 'Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)', IDS.deck, 'xinput', '', undefined, 42,
+        'Some Pad (STANDARD GAMEPAD Vendor: 1234 Product: 2006)'].map(F.isSingleJoyCon); // product 2006 of another vendor is not a Joy-Con
+    check('padJoyCon', single.every(v => v === true) && full.every(v => v === false) && F.padFamily(IDS.joyConPair) === 'switch' && F.padFamily(IDS.joyConR) === 'switch', { single, full });
+});
+guard('padSteamDeck', () => {
+    const linux = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
+    const android = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36';
+    const got = [
+        F.isSteamDeck({ family: 'steam', ua: linux, screenW: 1280, screenH: 800 }),
+        F.isSteamDeck({ family: 'steam', ua: linux, screenW: 800, screenH: 1280 }),
+        F.isSteamDeck({ family: 'steam', ua: android, screenW: 1280, screenH: 800 }),
+        F.isSteamDeck({ family: 'steam', ua: linux, screenW: 1920, screenH: 1080 }),
+        F.isSteamDeck({ family: 'xbox', ua: linux, screenW: 1280, screenH: 800 }),
+        F.isSteamDeck({ family: 'steam', ua: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', screenW: 1280, screenH: 800 }),
+        F.isSteamDeck({ family: 'steam', screenW: 1280, screenH: 800 }), F.isSteamDeck({}), F.isSteamDeck(),
+    ];
+    check('padSteamDeck', same(got, [true, true, false, false, false, false, false, false, false]), got);
+});
+
+// --- pad layouts ---
+/** A standard-mapped pad: 4 axes, 17 buttons; `down` lists pressed buttons. */
+const pad = (axes = [0, 0, 0, 0], down = [], extra = {}) => ({
+    id: 'test', index: 0, connected: true, mapping: 'standard', axes: [...axes],
+    buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: down.includes(i), value: down.includes(i) ? 1 : 0 })), ...extra,
+});
+const TUNE = C.DEFAULT_PAD_TUNE, tune = patch => ({ ...TUNE, ...patch });
+const ZERO = { pitch: 0, roll: 0, yaw: 0, throttleUp: 0, throttleDown: 0, shoot: false };
+const near = (a, b) => Math.abs(a - b) < 1e-12;
+const MAX = 0.8; // config.js maxSpeed
+guard('padAxesEmpty', () => {
+    const empty = { id: 'x', index: 0, connected: true, axes: [], buttons: [] };
+    const got = ['arcade', 'classic'].flatMap(layout => [empty, {}, null, undefined, { axes: [NaN, 'a', null], buttons: [null, {}] }].map(gp => L.padAxes(gp, layout, TUNE, 0.5, MAX)));
+    // a single Joy-Con with nothing to read steers nowhere; at cruise speed its automatic throttle is 0 too
+    const joy = L.padAxes(empty, 'joycon', TUNE, 0.75 * MAX, MAX), noTune = L.padAxes(pad([0, 1, 0, 0]), 'arcade', undefined, 0.5, MAX);
+    const ok = got.every(a => same(a, ZERO)) && same(joy, ZERO) && noTune.pitch === 1
+        && got.concat(joy).every(a => Object.values(a).every(v => !Object.is(v, -0)))
+        && L.buttonDown(empty, 3) === false && L.buttonDown(null, 0) === false && L.buttonDown({ buttons: [{ pressed: false, value: 0.6 }] }, 0) === true
+        && L.buttonDown({ buttons: [{ pressed: false, value: 0.5 }] }, 0) === false && L.buttonDown({ buttons: [{ pressed: true }] }, 0) === true;
+    check('padAxesEmpty', ok, { got: got[0], joy });
+});
+guard('padAxesClassicExact', () => {
+    // today's numbers: yaw = −lx, throttle from ly, roll = rx, pitch = ry, each cut at 0.15 with no rescale
+    const a = L.padAxes(pad([0.5, -0.6, 0.3, 0.8]), 'classic', TUNE, 0.5, MAX);
+    const small = L.padAxes(pad([0.1, 0.1, 0.1, 0.1]), 'classic', TUNE, 0.5, MAX), edge = L.padAxes(pad([0.15, -0.15, 0.15, 0.15]), 'classic', TUNE, 0.5, MAX);
+    const brake = L.padAxes(pad([0, 0.7, 0, 0]), 'classic', TUNE, 0.5, MAX);
+    const trigger = v => L.padAxes({ ...pad(), buttons: pad().buttons.map((b, i) => (i === 7 ? { pressed: v > 0.5, value: v } : b)) }, 'classic', TUNE, 0.5, MAX).shoot;
+    const ok = same(a, { pitch: 0.8, roll: 0.3, yaw: -0.5, throttleUp: 0.6, throttleDown: 0, shoot: false })
+        && same(small, ZERO) && same(edge, ZERO) && brake.throttleDown === 0.7 && brake.throttleUp === 0
+        && trigger(0.11) === true && trigger(0.1) === false && trigger(1) === true
+        && same(Object.keys(L.PAD_BUTTONS), ['arcade', 'classic', 'joycon'])
+        && same(L.PAD_BUTTONS.classic, { bomb: [0, 1], missile: [2], flares: [3], napalm: [4], laser: [5], pause: [9] })
+        && same(L.PAD_BUTTONS.arcade, { missile: [6], flares: [4], bomb: [5], napalm: [0], laser: [2], dayNight: [3, 8], pause: [9] })
+        && same(L.PAD_BUTTONS.joycon, { bomb: [1], flares: [2], napalm: [3], missile: [4], pause: [8, 9] })
+        && Object.isFrozen(L.PAD_BUTTONS) && Object.isFrozen(L.PAD_BUTTONS.arcade) && Object.isFrozen(L.PAD_BUTTONS.arcade.dayNight)
+        && !Object.values(L.PAD_BUTTONS.arcade).flat().includes(1); // the right face button does nothing in Arcade flight
+    check('padAxesClassicExact', ok, { a, small, edge });
+});
+guard('padAxesArcade', () => {
+    const ax = (axes, patch, down) => L.padAxes(pad(axes, down), 'arcade', tune(patch), 0.5, MAX);
+    const lsDown = ax([0, 1, 0, 0]), rsRight = ax([0, 0, 1, 0]), rsUp = ax([0, 0, 0, -1]), rsDown = ax([0, 0, 0, 1]), lsRight = ax([1, 0, 0, 0]);
+    const swapped = ax([0, 1, 1, 0], { swapSticks: true });        // left stick down + right stick right, exchanged
+    const inverted = ax([0, 1, 1, 0], { invertPitch: true, invertYaw: true });
+    const half = ax([1, 0, 0, 0], { sensitivity: 0.5 }), fast = ax([0.6, 0, 0, 0], { sensitivity: 2 });
+    const atEdge = [ax([0.15, 0, 0, 0]), ax([0, -0.15, 0, 0]), ax([0, 0, 0.15, 0]), ax([0, 0, 0, 0.15]), ax([0.09, 0.12, 0, 0])]; // the last: magnitude 0.15
+    const justPast = ax([0.16, 0, 0, 0]);
+    const ok = same(lsDown, { ...ZERO, pitch: 1 }) && same(lsRight, { ...ZERO, roll: 1 }) && same(rsRight, { ...ZERO, yaw: -1 })
+        && same(rsUp, { ...ZERO, throttleUp: 1 }) && same(rsDown, { ...ZERO, throttleDown: 1 })
+        && same(swapped, { ...ZERO, roll: 1, throttleDown: 1 })       // the right stick now steers, the left one has yaw and throttle
+        && same(inverted, { ...ZERO, pitch: -1, yaw: 1 })
+        && half.roll === 0.5 && fast.roll === 1                       // sensitivity scales, the result stays within ±1
+        && atEdge.every(a => same(a, ZERO)) && justPast.roll > 0 && justPast.roll < 0.02 // no jump at the dead zone
+        && same(L.padAxes(pad([0, 1, 0, 0]), 'nope', TUNE, 0.5, MAX), lsDown) // an unknown layout flies arcade
+        && ax([0, 0, 0, 0], {}, [7]).shoot === true && ax([0, 0, 0, 0], {}, [6]).shoot === false;
+    check('padAxesArcade', ok, { lsDown, rsRight, rsUp, swapped, inverted, half, fast, justPast });
+});
+guard('padAxesJoyCon', () => {
+    const joy = (axes, down, speed, patch) => L.padAxes(pad(axes, down), 'joycon', tune(patch), speed, MAX);
+    const right = joy([1, 0, 0, 0], [], 0.75 * MAX), down = joy([0, 1, 0, 0], [], 0.75 * MAX);
+    const slow = joy([0, 0, 0, 0], [], 0.2 * MAX), fast = joy([0, 0, 0, 0], [], MAX), cruise = joy([0, 0, 0, 0], [], 0.75 * MAX);
+    const boost = joy([0, 0, 0, 0], [0], MAX), gun = joy([0, 0, 0, 0], [5], 0.75 * MAX), other = joy([0, 0, 0, 0], [7], 0.75 * MAX);
+    const inverted = joy([1, 1, 0, 0], [], 0.75 * MAX, { invertPitch: true, invertYaw: true, swapSticks: true });
+    const ok = right.roll === 1 && right.pitch === 0 && near(right.yaw, -0.2 * right.roll) && down.pitch === 1 && down.yaw === 0
+        && slow.throttleUp === 1 && slow.throttleDown === 0 && fast.throttleDown === 1 && fast.throttleUp === 0 && same(cruise, ZERO)
+        && boost.throttleUp === 1 && boost.throttleDown === 0 && gun.shoot === true && other.shoot === false
+        && inverted.pitch < 0 && inverted.roll > 0 && near(inverted.yaw, -0.2 * inverted.roll) // its own stick, whatever "swap sticks" says; the yaw still follows the roll
+        && same(joy([0, 0, 0, 0], [], NaN), ZERO);                    // no speed → no automatic throttle
+    check('padAxesJoyCon', ok, { right, slow, fast, boost, inverted });
+});
+guard('padPickActive', () => {
+    const memo = () => ({ sig: new Map(), active: -1 });
+    const a = pad(), b = pad([0, 0, 0, 0], [], { index: 1 });
+    const m = memo(), steps = [];
+    const pick = pads => { const gp = L.pickActivePad(pads, m); steps.push(gp ? gp.index : null); return gp; };
+    pick([null, null]);                    // null: no pad
+    pick([a, null]);                       // 0: one idle pad is the pad
+    pick([a, b]);                          // 0: a second idle pad changes nothing
+    b.buttons[0] = { pressed: true, value: 1 };
+    pick([a, b]);                          // 1: the second pad's button changed
+    pick([a, b]);                          // 1: holding it keeps the second pad
+    a.axes[0] = 0.6;
+    pick([a, b]);                          // 0: the first pad's stick moved
+    a.axes[0] = 0.62;
+    b.axes[2] = 0.05;                      // drift under a quarter is not "used"
+    pick([a, b]);                          // 0
+    b.buttons[6] = { pressed: false, value: 0.3 }; // a half-pulled trigger is a change
+    pick([a, b]);                          // 1
+    b.connected = false;
+    pick([a, b]);                          // 0: a disconnected pad is skipped
+    b.connected = true;
+    pick([null, b]);                       // 1: an empty slot 0 never blocks slot 1
+    pick([{ ...a, connected: false }, null]); // null
+    const empties = [L.pickActivePad(null, memo()), L.pickActivePad(undefined, memo()), L.pickActivePad([], memo()), L.pickActivePad([null, undefined, { connected: false }], memo())];
+    // slot 0 idle and never touched, slot 1 the only pad that moves: slot 0 is not read "because it is first"
+    const m2 = memo(), idle = pad(), live = pad([0, 0, 0, 0], [], { index: 1 });
+    L.pickActivePad([idle, live], m2); live.axes[1] = -1;
+    const second = L.pickActivePad([idle, live], m2).index;
+    // pads without an index are told apart by their slot
+    const m3 = memo(), p0 = pad([0, 0, 0, 0], [], { index: undefined }), p1 = pad([0, 0, 0, 0], [], { index: undefined });
+    L.pickActivePad([p0, p1], m3); p1.axes[0] = 1;
+    const bySlot = L.pickActivePad([p0, p1], m3) === p1;
+    const ok = same(steps, [null, 0, 0, 1, 1, 0, 0, 1, 0, 1, null]) && empties.every(v => v === null) && second === 1 && bySlot && m.sig.size === 0;
+    check('padPickActive', ok, { steps, second, bySlot });
 });
 
 process.exit(failures ? 1 : 0);

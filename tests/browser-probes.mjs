@@ -2411,6 +2411,238 @@ const probes = {
             && direct.paused === false && flown.pitch === 1 && flown.pitchRate > 0 && paused === true;
         return { direct, flown, paused, pass };
     }, { query: '?autostart&invulnerable', context: DECK, init: PAD_INIT, initArg: [PAD_IDS.deck] }),
+    // PAD-02: a Switch Pro Controller and a Joy-Con pair ("Joy-Con L+R") fly the Arcade layout by position (bottom
+    // button = napalm, whatever letter is printed on it); one Joy-Con held sideways flies the compact layout — its
+    // stick steers, yaw follows the roll, bottom button held = full throttle, SR (5) guns, SL (4) missiles.
+    padSwitch: Object.assign(async page => {
+        await worldReady(page);
+        const got = await page.evaluate(async ids => {
+            const { state } = await import('./src/state.js');
+            const { _gpAxes, _activePad, pollGamepad } = await import('./src/input.js');
+            const pad = window.__pads[0];
+            const ammo = () => [state.missileAmmo, state.flareAmmo, state.bombAmmo, state.napalmAmmo];
+            // Everything below is synchronous: no animation frame polls the pad in between
+            const tap = button => { const a = ammo(); window.__press(button); pollGamepad(); window.__press(button, false); pollGamepad(); return ammo().map((v, i) => v - a[i]).join(); };
+            const stick = (axis, value) => { window.__stick(axis, value); pollGamepad(); const out = { ..._gpAxes }; window.__stick(axis, 0); pollGamepad(); return out; };
+            const hold = button => { window.__press(button); pollGamepad(); const out = { ..._gpAxes }; window.__press(button, false); pollGamepad(); return out; };
+            const rearm = () => Object.assign(state, { missileAmmo: state.missileMaxAmmo, flareAmmo: state.flareMaxAmmo, bombAmmo: state.bombMaxAmmo, napalmAmmo: state.napalmMaxAmmo, bombCooldown: 0 });
+            const full = id => {
+                pad.id = id; pollGamepad(); rearm();
+                return { family: _activePad().family, layout: _activePad().layout, lsDown: stick(1, 1), rsRight: stick(2, 1), rt: hold(7).shoot, bottom: tap(0), right: tap(1), lt: tap(6) };
+            };
+            const pro = full(ids.switchPro), pair = full(ids.joyConPair);
+            pad.id = ids.joyConR; pollGamepad(); rearm();
+            const single = {
+                family: _activePad().family, layout: _activePad().layout,
+                right: stick(0, 1), down: stick(1, 1), otherStick: stick(2, 1),
+                sr: hold(5).shoot, rt: hold(7).shoot, boost: hold(0).throttleUp, sl: tap(4), bottom: tap(0), b1: tap(1), b2: tap(2), b3: tap(3),
+            };
+            window.__press(8); pollGamepad(); window.__press(8, false); pollGamepad();
+            single.minusPauses = state.isPaused;
+            window.__press(9); pollGamepad(); window.__press(9, false); pollGamepad();
+            single.plusResumes = !state.isPaused;
+            return { pro, pair, single };
+        }, PAD_IDS);
+        const arcade = f => f.family === 'switch' && f.layout === 'arcade' && f.lsDown.pitch === 1 && f.lsDown.roll === 0 && f.rsRight.yaw === -1 && f.rt === true
+            && f.bottom === '0,0,0,-1' && f.right === '0,0,0,0' && f.lt === '-1,0,0,0';
+        const s = got.single;
+        const pass = arcade(got.pro) && arcade(got.pair)
+            && s.family === 'switch' && s.layout === 'joycon'
+            && s.right.roll === 1 && Math.abs(s.right.yaw + 0.2) < 1e-9 && s.down.pitch === 1 && s.otherStick.roll === 0 && s.otherStick.yaw === 0
+            && s.sr === true && s.rt === false && s.boost === 1
+            && s.sl === '-1,0,0,0' && s.bottom === '0,0,0,0' && s.b1 === '0,0,-1,0' && s.b2 === '0,-1,0,0' && s.b3 === '0,0,0,-1'
+            && s.minusPauses === true && s.plusResumes === true;
+        return { ...got, pass };
+    }, { query: '?autostart&invulnerable', init: PAD_INIT, initArg: [PAD_IDS.switchPro] }),
+    // The pad in use is the one whose inputs changed last, never "slot 0": an idle pad in slot 0 does not block the
+    // pad in slot 1; an unplugged pad hands over at once; no pad, or a browser that refuses the call, is no input.
+    padActive: Object.assign(async page => {
+        await worldReady(page);
+        const got = await page.evaluate(async () => {
+            const { state } = await import('./src/state.js');
+            const { _gpAxes, _activePad, pollGamepad } = await import('./src/input.js');
+            const now = () => { pollGamepad(); const a = _activePad(); return { index: a?.index ?? null, family: a?.family ?? null, pitch: _gpAxes.pitch, roll: _gpAxes.roll, shoot: _gpAxes.shoot }; };
+            // Everything below is synchronous: no animation frame polls the pads in between
+            const idle = now();                                   // nothing touched yet: the first pad
+            const napalm = state.napalmAmmo;
+            window.__press(0, true, 1);
+            const second = now();                                 // slot 1 pressed a button
+            const pressCounts = napalm - state.napalmAmmo;        // the press that took over is a press: napalm away
+            window.__press(0, false, 1); pollGamepad();
+            window.__stick(1, 1, 1);
+            const secondFlies = now();                            // … and its stick flies the plane
+            const secondStays = now();                            // slot 0 at rest does not take it back
+            window.__stick(0, 1, 0);
+            const first = now();                                  // slot 0 moved: it is the pad again (slot 1's stick is ignored)
+            window.__stick(0, 0, 0); window.__stick(1, 0, 1); pollGamepad();
+            window.__press(7, true, 1);
+            const back = now();
+            const gone = window.__pads[1];
+            window.__pads[1] = null;
+            window.dispatchEvent(Object.assign(new Event('gamepaddisconnected'), { gamepad: gone }));
+            const unplugged = now();                              // slot 0 takes over, the held trigger is gone with the pad
+            window.__pads[0] = null;
+            const none = now();
+            const realPads = navigator.getGamepads;
+            navigator.getGamepads = () => { throw new Error('refused'); };
+            const refused = now();
+            navigator.getGamepads = undefined;
+            const noApi = now();
+            navigator.getGamepads = realPads;
+            return { idle, second, pressCounts, secondFlies, secondStays, first, back, unplugged, none, refused, noApi };
+        });
+        await wait(400); // real frames with no pad left: nothing throws (the runner fails a probe on any page error)
+        const empty = a => a.index === null && a.pitch === 0 && a.roll === 0 && a.shoot === false;
+        const pass = got.idle.index === 0 && got.idle.family === 'xbox'
+            && got.second.index === 1 && got.second.family === 'switch' && got.pressCounts === 1
+            && got.secondFlies.index === 1 && got.secondFlies.pitch === 1 && got.secondStays.index === 1
+            && got.first.index === 0 && got.first.roll === 1 && got.first.pitch === 0
+            && got.back.index === 1 && got.back.shoot === true
+            && got.unplugged.index === 0 && got.unplugged.shoot === false
+            && empty(got.none) && empty(got.refused) && empty(got.noApi);
+        return { ...got, pass };
+    }, { query: '?autostart&invulnerable', init: PAD_INIT, initArg: [PAD_IDS.xinput, PAD_IDS.switchPro] }),
+    // PAD-04 (D-06): Settings → Controls → Gamepad tunes the controller type in use — layout, swap sticks, invert
+    // pitch / yaw, sensitivity, dead zone. A change flies on the next poll, is stored per type in the career, and
+    // leaves the other types alone. The pad's name is shown as text and never stored (T-06-10, T-06-11).
+    padTuning: Object.assign(async page => {
+        await worldReady(page);
+        await page.keyboard.press('Escape'); // pause
+        await page.click('#paused [data-action="settings"]');
+        const field = name => `#settings-pad [data-control="pad.${name}"]`;
+        /** The pad section as shown, and the axes the pad gives for `axes` right now (one synchronous poll). */
+        const look = (axes = [0, 0, 0, 0]) => page.evaluate(async axes => {
+            const { _gpAxes, _activePad, pollGamepad } = await import('./src/input.js');
+            const { controls } = await import('./src/controls/controls.js');
+            const pad = window.__pads[0], box = document.getElementById('settings-pad');
+            if (pad) pad.axes = [...axes];
+            pollGamepad();
+            const out = { ..._gpAxes };
+            if (pad) pad.axes = [0, 0, 0, 0];
+            pollGamepad();
+            const q = sel => box.querySelector(sel);
+            const shown = name => { const el = q(`[data-control="pad.${name}"]`); return !el ? null : el.type === 'checkbox' ? el.checked : el.value; };
+            return {
+                axes: out, active: _activePad()?.family ?? null, open: document.getElementById('settings-controls').open,
+                legend: q('legend')?.textContent ?? null, name: q('[data-pad-name]')?.textContent ?? null, type: q('[data-pad-type]')?.textContent ?? null,
+                familyRow: !!q('[data-control="pad.family"]') && q('[data-control="pad.family"]').offsetParent !== null,
+                fields: { family: shown('family'), layout: shown('layout'), swapSticks: shown('swapSticks'), invertPitch: shown('invertPitch'), invertYaw: shown('invertYaw'), sensitivity: shown('sensitivity'), deadzone: shown('deadzone') },
+                note: box.textContent.includes('A single Joy-Con uses its own compact layout.'),
+                perButton: box.querySelectorAll('button').length, // no per-button editor (D-06)
+                tune: JSON.parse(JSON.stringify(controls().pad)),
+            };
+        }, axes);
+        const set = (name, value) => page.evaluate(([sel, value]) => {
+            const el = document.querySelector(sel);
+            if (!el) return;
+            if (el.type === 'checkbox') { if (el.checked !== value) el.click(); return; }
+            el.value = String(value);
+            el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
+        }, [field(name), value]);
+
+        const start = await look([0, 1, 0, 0]);            // left stick down
+        const startRoll = await look([0.25, 0, 0, 0]);
+        await set('invertPitch', true);
+        const inverted = await look([0, 1, 0, 0]);
+        await set('sensitivity', 0.5);
+        const halved = await look([1, 0, 0, 0]);
+        await set('deadzone', 0.3);
+        const wideDead = await look([0.25, 0, 0, 0]);
+        await set('swapSticks', true);
+        const swapped = await look([0, 0, 0, 1]);          // right stick down now pitches (inverted, at half sensitivity)
+        const swappedLeft = await look([0, 1, 0, 0]);      // … and the left stick has the throttle
+        // back to the default tuning, then Classic: today's numbers for the same stick positions
+        await set('invertPitch', false); await set('sensitivity', 1); await set('deadzone', 0.15); await set('swapSticks', false);
+        await set('layout', 'classic');
+        const classic = await look([0.5, -0.6, 0.3, 0.8]);
+        const classicSmall = await look([0.1, 0.1, 0.1, 0.1]);
+        await set('sensitivity', 1.5); await set('invertYaw', true);
+        const stored = await look([0.5, 0, 0, 0]);         // classic: yaw = −lx × 1.5, inverted
+        const sameClick = await page.evaluate(async sel => {  // a value that is already stored writes nothing
+            const { onCareerChange } = await import('./src/career/career.js');
+            let events = 0;
+            onCareerChange(() => { events++; });
+            const el = document.querySelector(sel);
+            if (!el) return null;
+            el.value = '1.5'; el.dispatchEvent(new Event('input', { bubbles: true }));
+            return events;
+        }, field('sensitivity'));
+
+        // the pad's name is device text: shown as text, cut to 60 characters, never markup
+        const hostile = await page.evaluate(async () => {
+            const { pollGamepad } = await import('./src/input.js');
+            const box = document.getElementById('settings-pad'), was = window.__pads[0].id;
+            window.__pads[0].id = '<img src=x onerror="window.__xss=1"><b>Pad</b> ' + 'x'.repeat(80) + ' (XInput STANDARD GAMEPAD)';
+            pollGamepad();
+            const name = box.querySelector('[data-pad-name]')?.textContent ?? '';
+            const out = { name, made: box.querySelectorAll('img, b, script').length, xss: window.__xss ?? null };
+            window.__pads[0].id = was; pollGamepad();
+            return out;
+        });
+        // no pad: a "Controller type" select chooses whose tuning is shown
+        await page.evaluate(async () => { window.__held = window.__pads[0]; window.__pads[0] = null; (await import('./src/input.js')).pollGamepad(); });
+        const noPad = await look();
+        await set('family', 'playstation');
+        const otherType = await look();
+        await set('swapSticks', true);
+        const otherTuned = await look();
+        await page.evaluate(async () => { window.__pads[0] = window.__held; (await import('./src/input.js')).pollGamepad(); });
+        const padBack = await look();
+
+        // out of Settings and the pause menu: Classic's A drops a bomb (Arcade's would be napalm)
+        await page.click('#settings-dialog [data-action="close-settings"]');
+        await page.keyboard.press('Escape');
+        await wait(200);
+        const bombs = await page.evaluate(async () => {
+            const { state } = await import('./src/state.js');
+            const { pollGamepad } = await import('./src/input.js');
+            const a = [state.bombAmmo, state.napalmAmmo, state.isPaused];
+            window.__press(0); pollGamepad(); window.__press(0, false); pollGamepad();
+            return { paused: a[2], bomb: state.bombAmmo - a[0], napalm: state.napalmAmmo - a[1] };
+        });
+
+        await page.evaluate(async () => { (await import('./src/career/career.js')).flush(); });
+        await page.reload({ waitUntil: 'load' });
+        await worldReady(page);
+        await wait(600);
+        const reloaded = await page.evaluate(async () => {
+            const { controls } = await import('./src/controls/controls.js');
+            const { _activePad, pollGamepad } = await import('./src/input.js');
+            pollGamepad();
+            const everything = Object.keys(localStorage).map(k => localStorage.getItem(k)).join('\n');
+            const record = JSON.parse(localStorage.getItem('vibepilot_career') ?? 'null');
+            return {
+                pad: JSON.parse(JSON.stringify(controls().pad)), layout: _activePad()?.layout ?? null, v: record?.v ?? null,
+                padKeys: Object.keys(record?.controls?.pad ?? {}).join(), xboxKeys: Object.keys(record?.controls?.pad?.xbox ?? {}).join(),
+                leaks: ['XInput', 'Vendor', 'Xbox 360', 'STANDARD GAMEPAD'].filter(s => everything.includes(s)),
+            };
+        });
+
+        const DEF = { layout: 'arcade', swapSticks: false, invertPitch: false, invertYaw: false, sensitivity: 1, deadzone: 0.15 };
+        const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+        const XBOX = { ...DEF, layout: 'classic', invertYaw: true, sensitivity: 1.5 };
+        const ui = start.open === true && start.legend === 'Gamepad' && start.active === 'xbox'
+            && start.name === `Controller: ${PAD_IDS.xinput}` && start.type === 'Type: Xbox-style' && !start.familyRow && start.note && start.perButton === 0
+            && same(start.fields, { family: 'xbox', layout: 'arcade', swapSticks: false, invertPitch: false, invertYaw: false, sensitivity: '1', deadzone: '0.15' });
+        const tuning = start.axes.pitch === 1 && startRoll.axes.roll > 0
+            && inverted.axes.pitch === -1 && inverted.fields.invertPitch === true
+            && halved.axes.roll === 0.5 && halved.fields.sensitivity === '0.5'
+            && wideDead.axes.roll === 0 && wideDead.fields.deadzone === '0.3'
+            && swapped.axes.pitch === -0.5 && swapped.axes.throttleDown === 0 && swappedLeft.axes.pitch === 0 && swappedLeft.axes.throttleDown === 1
+            && same(classic.axes, { pitch: 0.8, roll: 0.3, yaw: -0.5, throttleUp: 0.6, throttleDown: 0, shoot: false })
+            && same(classicSmall.axes, { pitch: 0, roll: 0, yaw: 0, throttleUp: 0, throttleDown: 0, shoot: false })
+            && stored.axes.yaw === 0.75 && same(stored.tune.xbox, XBOX) && sameClick === 0
+            && ['playstation', 'switch', 'steam', 'generic'].every(f => same(stored.tune[f], DEF));
+        const text = hostile.made === 0 && hostile.xss === null && hostile.name.startsWith('Controller: <img src=x') && hostile.name.length <= 'Controller: '.length + 60;
+        const none = noPad.active === null && noPad.name === 'No controller detected — press a button on it' && noPad.familyRow && noPad.fields.family === 'xbox' && noPad.fields.layout === 'classic'
+            && otherType.fields.family === 'playstation' && otherType.fields.layout === 'arcade' && otherType.fields.sensitivity === '1'
+            && otherTuned.tune.playstation.swapSticks === true && same(otherTuned.tune.xbox, XBOX) && same(otherTuned.tune.switch, DEF)
+            && padBack.active === 'xbox' && !padBack.familyRow && padBack.fields.layout === 'classic' && padBack.fields.swapSticks === false;
+        const kept = bombs.paused === false && bombs.bomb === -1 && bombs.napalm === 0
+            && same(reloaded.pad.xbox, XBOX) && reloaded.pad.playstation.swapSticks === true && same(reloaded.pad.switch, DEF) && reloaded.layout === 'classic'
+            && reloaded.v === 1 && reloaded.padKeys === 'xbox,playstation,switch,steam,generic' && reloaded.xboxKeys === Object.keys(DEF).join() && reloaded.leaks.length === 0;
+        return { ui, tuning, text, none, kept, start, inverted: inverted.axes, halved: halved.axes, wideDead: wideDead.axes, swapped: swapped.axes, classic: classic.axes, stored: stored.axes, sameClick, hostile, noPad: { name: noPad.name, fields: noPad.fields }, otherType: otherType.fields, bombs, reloaded, pass: ui && tuning && text && none && kept };
+    }, { query: '?autostart&invulnerable', init: PAD_INIT, initArg: [PAD_IDS.xinput] }),
     // SIM-03: single-player Ace Hunt flies exactly as recorded in tests/fixtures/ace-trace.json (same seed, every
     // tier). Each tier is flown twice on fresh loads first: the harness must be deterministic before it is a gate.
     aceTrace: Object.assign(async page => {
