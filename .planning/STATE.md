@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 6
 current_phase_name: Controls and First-Run Polish
 status: executing
-stopped_at: Completed 06-05-PLAN.md
-last_updated: "2026-10-07T13:28:31.166Z"
+stopped_at: Completed 06-06-PLAN.md
+last_updated: "2026-10-07T17:28:21.247Z"
 last_activity: 2026-10-06
 last_activity_desc: Phase 6 execution started
-state_head: e334b47726a2db564c37e6664836f175b3f1d490
+state_head: 6f436e0382ad156b32952e1ec237695b3a5aab36
 progress:
   total_phases: 7
   completed_phases: 2
   total_plans: 39
-  completed_plans: 30
+  completed_plans: 31
   percent: 29
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-10-02)
 ## Current Position
 
 Phase: 6 (Controls and First-Run Polish) — EXECUTING
-Plan: 6 of 10
+Plan: 7 of 10
 Status: Ready to execute
 Last activity: 2026-10-06 — Phase 6 execution started
 
@@ -87,6 +87,7 @@ Progress: [███░░░░░░░] 29%
 | Phase 06 P03 | 45 min | 3 tasks | 8 files |
 | Phase 06 P04 | 70min | 3 tasks | 10 files |
 | Phase 06 P05 | 5h 17m (incl. usage-limit pause) | 3 tasks | 10 files |
+| Phase 06 P06 | 3h 56m (incl. usage-limit pause) | 3 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -198,6 +199,11 @@ Recent decisions affecting current work:
 - [Phase 06]: 06-05: Settings → Invert pitch is carried over to every gamepad type once per browser (settings.padInvertSeeded); a profile with no stored settings is marked done in memory and nothing is written at load
 - [Phase 06]: 06-05: Settings opened with a pad in use opens the Controls group (controlsSettings.js); input.js reports the pad in use through setActivePadInfo, and controlsSettings.js still never imports input.js
 - [Phase 06]: 06-05: page.waitForFunction with an async predicate resolves at once (a Promise is truthy), so worldReady in tests/browser-probes.mjs does not wait; probes that wait on the frame loop use a synchronous predicate (seenByFrames)
+- [Phase 6]: 06-06: the menu a gamepad drives is the .menu-screen dialog on top (highest z-index, later in the page among equals); confirm clicks the focused control and back sends a synthetic Escape, so no dialog is known by name and src/mp is not imported
+- [Phase 6]: 06-06: confirm / back and button names come from one prompt style, styleFor(pad, settings.promptStyle): Nintendo and a single Joy-Con confirm with the right button, every other style with the bottom one; Settings -> Button prompts overrides the guess
+- [Phase 6]: 06-06: gamepad Start goes through session.js menuStart and never starts or resumes a flight underneath a dialog that would stay open
+- [Phase 6]: 06-06: one press, one action: a real Enter / Esc within 150 ms of the pad's confirm / back (either order) is dropped; made-up key events are never timed or swallowed
+- [Phase 6]: 06-06: the input in use (controls/inputMode.js) changes on a new press or a real stick move, not on a held button or a resting stick; a single Joy-Con's automatic throttle runs only while that pad is the input in use
 
 ### Pending Todos
 
@@ -226,6 +232,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-07T13:28:14.268Z
-Stopped at: Completed 06-05-PLAN.md
+Last session: 2026-10-07T17:28:21.098Z
+Stopped at: Completed 06-06-PLAN.md
 Resume file: None
