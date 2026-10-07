@@ -7,15 +7,21 @@ const DEFAULTS = Object.freeze({
     volume: 0.9,              // master volume 0..1
     muted: false,             // V key
     mouseSteering: MOUSE_STEERING,
-    invertPitch: false,       // keyboard, gamepad and mouse pitch
+    invertPitch: false,       // keyboard and mouse pitch (touch presets and gamepad types carry their own invert)
     showReferencePanels: true, // controls / debug / coordinates panels
     difficulty: 'normal',     // key of DIFFICULTY_PRESETS (config.js)
     aceHunt: true,            // Shift+H — hostile aces hunt the player (entities/rival.js)
     freakyMode: false,        // random giant boss events (entities/bosses.js)
     timeOfDay: 'day',         // key of TIME_OF_DAY (config.js); world/sky.js
     touchWheels: 'pitch,yaw,throttle,roll', // phone wheels (ui/touch.js): left ↕, left ↔, right ↕, right ↔
+    cameraView: 'normal',     // chase camera distance: one of CAMERA_VIEWS (player/camera.js)
+    radarRange: 'normal',     // how far the minimap sees: one of RADAR_RANGES (ui/minimap.js)
 });
-const ENUMS = { difficulty: DIFFICULTY_PRESETS, timeOfDay: TIME_OF_DAY };
+/** The camera distances and the radar ranges, in the order a key or the D-pad steps through them. */
+export const CAMERA_VIEWS = Object.freeze(['close', 'normal', 'far']);
+export const RADAR_RANGES = Object.freeze(['near', 'normal', 'far']);
+const members = list => Object.freeze(Object.fromEntries(list.map(name => [name, true])));
+const ENUMS = { difficulty: DIFFICULTY_PRESETS, timeOfDay: TIME_OF_DAY, cameraView: members(CAMERA_VIEWS), radarRange: members(RADAR_RANGES) };
 /** Difficulty also sets how the aces fly and fight (config.js RIVAL_SKILL). */
 const ACE_TIER = Object.freeze({ easy: 'easy', normal: 'medium', hard: 'hard' });
 /** Other constrained settings: each of the four flight axes on exactly one wheel direction. */

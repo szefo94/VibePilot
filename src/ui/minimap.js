@@ -1,6 +1,7 @@
 /** Radar minimap with sweep snapshot. */
 import { MINIMAP_VIEW_RANGE } from '../config.js';
 import { state } from '../state.js';
+import { settings } from '../core/settings.js';
 import { _sv1, _wp } from '../core/scratch.js';
 import { islets } from '../world/world.js';
 import { plane } from '../player/plane.js';
@@ -23,6 +24,11 @@ _ringsCanvas.width = MINIMAP_SIZE; _ringsCanvas.height = MINIMAP_SIZE;
   rc.lineWidth = 1;
   [0.33, 0.66, 1.0].forEach(f => { rc.strokeStyle = `rgba(0,210,90,${f === 1.0 ? 0.25 : 0.12})`; rc.beginPath(); rc.arc(cx, cx, maxR * f, 0, Math.PI * 2); rc.stroke(); }); }
 
+// Settings → Radar range (settings.radarRange): how much of the world the minimap shows; "normal" is MINIMAP_VIEW_RANGE
+const RANGE_SCALE = Object.freeze({ near: 0.5, normal: 1, far: 2 });
+/** The world distance from the centre of the minimap to its edge, read at every redraw. */
+const viewRange = () => MINIMAP_VIEW_RANGE * (RANGE_SCALE[settings.radarRange] ?? 1);
+
 // --- Minimap ---
 export function updateRadarSnapshot() {
     _radarPlayerPos.copy(plane.position);
@@ -44,7 +50,8 @@ export function updateRadarSnapshot() {
 export function updateMinimap() {
     minimapCtx.clearRect(0, 0, MINIMAP_SIZE, MINIMAP_SIZE);
     // Terrain under everything, turned with the plane like the blips
-    const scale0 = (MINIMAP_SIZE / 2) / MINIMAP_VIEW_RANGE, getMinimapPoint = wp => ({ x: -(wp.x - _radarPlayerPos.x) * scale0, y: -(wp.z - _radarPlayerPos.z) * scale0 });
+    const range = viewRange();
+    const scale0 = (MINIMAP_SIZE / 2) / range, getMinimapPoint = wp => ({ x: -(wp.x - _radarPlayerPos.x) * scale0, y: -(wp.z - _radarPlayerPos.z) * scale0 });
     minimapCtx.save();
     minimapCtx.translate(MINIMAP_SIZE / 2, MINIMAP_SIZE / 2);
     minimapCtx.rotate(_radarPlayerAngle);
@@ -63,7 +70,7 @@ export function updateMinimap() {
     minimapCtx.restore();
     // Composite pre-drawn static rings (§3.4)
     minimapCtx.drawImage(_ringsCanvas, 0, 0);
-    const playerPos = _radarPlayerPos, scale = (MINIMAP_SIZE / 2) / MINIMAP_VIEW_RANGE;
+    const playerPos = _radarPlayerPos, scale = (MINIMAP_SIZE / 2) / range;
     const playerAngle = _radarPlayerAngle;
     const cx = MINIMAP_SIZE / 2, cy = MINIMAP_SIZE / 2, maxR = MINIMAP_SIZE / 2;
     // Sweep trail — 8 graduated slices fading behind the sweep line

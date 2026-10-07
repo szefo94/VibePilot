@@ -22,7 +22,7 @@ import { spawnRival, toggleRivalMode } from './entities/rival.js';
 import { spawnBoss } from './entities/bosses.js';
 import { respawnHere } from './game/gameOver.js';
 import { RULES } from './game/rules.js';
-import { setSetting, settings } from './core/settings.js';
+import { CAMERA_VIEWS, RADAR_RANGES, setSetting, settings } from './core/settings.js';
 import { touchAxes, updateTouchAxes } from './ui/touch.js';
 import { tryDeployFlares, tryDropBomb, tryDropNapalm, tryFireMissile } from './combat/weapons.js';
 import { toggleMute } from './audio.js';
@@ -86,8 +86,14 @@ function toggleDayNight(by = '') {
     setSetting('timeOfDay', settings.timeOfDay === 'night' ? 'day' : 'night');
     showNotification(`${settings.timeOfDay === 'night' ? '☾ Night' : '☀ Day'}${by ? ` (${by})` : ''}`, false, { local: true });
 }
-// One press of a key bound to a tap action. The camera and radar actions are bound too (Z and O by default); their
-// handlers arrive with the settings they step
+const VIEW_NAMES = Object.freeze({ cameraView: 'Camera', radarRange: 'Radar' });
+/** Step a view setting (camera distance, radar range) to its next (+1) or previous (−1) value, wrapping, and say so. */
+function stepView(key, steps, delta) {
+    const i = steps.indexOf(settings[key]);
+    setSetting(key, steps[(Math.max(0, i) + delta + steps.length) % steps.length]);
+    showNotification(`${VIEW_NAMES[key]}: ${settings[key]}`, false, { local: true });
+}
+// One press of a key bound to a tap action (in flight only)
 const tapHandlers = {
     laser: () => { aimingLaser.visible = !aimingLaser.visible; },
     bomb: () => tryDropBomb(),
@@ -96,6 +102,8 @@ const tapHandlers = {
     napalm: () => tryDropNapalm(),
     aceSpawn: e => { if (e.shiftKey) toggleRivalMode(); else spawnRival(); }, // with Shift: Ace Hunt on/off · alone: spawn an ace now
     bossSummon: () => { if (!spawnBoss()) showNotification('No boss can appear right now', false, { local: true }); }, // Freaky mode: summon a boss
+    camera: () => stepView('cameraView', CAMERA_VIEWS, 1), // the next camera distance
+    radar: () => stepView('radarRange', RADAR_RANGES, 1),  // the next radar range
 };
 
 window.addEventListener('contextmenu', e => e.preventDefault()); // suppress right-click menu
@@ -193,6 +201,7 @@ const padTaps = Object.freeze({
     dayNight: () => toggleDayNight(),
 });
 const PAD_TAPS = Object.freeze(Object.keys(padTaps));
+const PAD_VIEW = Object.freeze([[12, 'cameraView', CAMERA_VIEWS, 1], [13, 'cameraView', CAMERA_VIEWS, -1], [15, 'radarRange', RADAR_RANGES, 1], [14, 'radarRange', RADAR_RANGES, -1]]);
 // A pad that was unplugged (Steam re-creates its virtual pad on every launch) is forgotten at once
 window.addEventListener('gamepaddisconnected', e => {
     const slot = e.gamepad?.index;
@@ -232,6 +241,8 @@ export function pollGamepad() {
             if (pressed(1) && settingsOpen()) closeSettings();        // B → back
         } else if (canAct()) {
             for (const action of PAD_TAPS) if (pressedAny(gp, buttons[action])) padTaps[action]();
+            // The D-pad changes the view in every layout: up / down the camera distance, left / right the radar range
+            for (const [button, key, steps, delta] of PAD_VIEW) if (buttonDown(gp, button) && !_gpPrev[button]) stepView(key, steps, delta);
         }
     }
     // Save button states for next frame edge detection

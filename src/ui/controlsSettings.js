@@ -59,15 +59,17 @@ export function renderControlsLists() {
     const sentence = [
         `${pair('pitchUp', 'pitchDown')} pitch`, `${pair('rollLeft', 'rollRight')} roll`, `${pair('yawLeft', 'yawRight')} yaw`,
         `${pair('throttleUp', 'throttleDown')} throttle`, `${firstKey('fire')} gun`, `${firstKey('bomb')} bomb`, `${firstKey('missile')} missiles`,
-        `${firstKey('flares')} flares`, `${firstKey('napalm')} napalm`, `${firstKey('laser')} laser`, `${firstKey('dayNight')} day/night`, 'Esc pause',
+        `${firstKey('flares')} flares`, `${firstKey('napalm')} napalm`, `${firstKey('laser')} laser`, `${firstKey('dayNight')} day/night`,
+        `${firstKey('camera')} camera distance`, `${firstKey('radar')} radar range`, 'Esc pause',
         `${firstKey('mute')} mute`, `${aceHunt} Ace Hunt`, `${firstKey('bossSummon')} summon a boss`,
     ].join(' · ');
     const lines = [
         `${pair('pitchUp', 'pitchDown')}: Pitch`, `${pair('rollLeft', 'rollRight')}: Roll`, `${pair('yawLeft', 'yawRight')}: Yaw`,
         `${pair('throttleUp', 'throttleDown')}: Increase/Decrease Speed`, `${firstKey('fire')}: Shoot`,
-        `${firstKey('bomb')}: Drop Bomb`, `${firstKey('missile')}: Fire Missile (homing)`, `${firstKey('flares')}: Deploy Flares`,
-        `${firstKey('napalm')}: Napalm Bomb`, `${firstKey('laser')}: Toggle Aiming Laser`,
+        `${firstKey('bomb')}: Bomb · ${firstKey('napalm')}: Napalm`, `${firstKey('missile')}: Fire Missile (homing)`, `${firstKey('flares')}: Deploy Flares`,
+        `${firstKey('laser')}: Toggle Aiming Laser`,
         `${firstKey('mute')}: Mute · ${firstKey('dayNight')}: Day/Night`,
+        `${firstKey('camera')}: Camera · ${firstKey('radar')}: Radar`, // one line with the bomb pair above: the panel has no spare height
         `${aceHunt}: Ace Hunt · ${ace}: Spawn Ace`,
         `${firstKey('bossSummon')}: Summon a boss now (Freaky mode is a quest story)`,
     ];

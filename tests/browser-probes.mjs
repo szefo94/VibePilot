@@ -52,6 +52,14 @@ const PAD_IDS = {
     joyConPair: 'Joy-Con L+R (STANDARD GAMEPAD Vendor: 057e Product: 200e)',
     joyConR: 'Joy-Con (R) (STANDARD GAMEPAD Vendor: 057e Product: 2007)',
 };
+/**
+ * Wait (15 s at most) until the game's own frame loop has made `test(state, settings)` true; resolves to whether it
+ * did. The predicate handed to Playwright is synchronous — an async one counts as true at once (a Promise is truthy).
+ */
+async function seenByFrames(page, test) {
+    await page.evaluate(async () => { window.__live = { state: (await import('./src/state.js')).state, settings: (await import('./src/core/settings.js')).settings }; });
+    return page.waitForFunction(`(${test})(window.__live.state, window.__live.settings)`, null, { timeout: 15000 }).then(() => true, () => false);
+}
 /** A Steam Deck's browser, as far as a page can tell: a Linux desktop user agent and the 1280 × 800 screen. */
 const DECK = {
     viewport: { width: 1280, height: 800 }, screen: { width: 1280, height: 800 },
@@ -589,7 +597,7 @@ const probes = {
             && clean.labels.flares === 'A' && clean.labels.camera === 'Z' && clean.labels.radar === 'O'
             && has(clean.keyboardList, '↑/↓ pitch', 'A/D yaw', 'W/S throttle', 'Space gun', 'R missiles', 'A flares', 'F laser', 'Esc pause', 'Shift+H Ace Hunt')
             && has(clean.instructions, '↑/↓: Pitch', 'R: Fire Missile', 'A: Deploy Flares', 'F: Toggle Aiming Laser')
-            && clean.settingLabels === 'mute=V,aceSpawn=H,bossSummon=K,dayNight=T' && marked.settingLabels === 'mute=V,aceSpawn=H,bossSummon=K,dayNight=G' && unflagged.settingLabels === clean.settingLabels
+            && clean.settingLabels === 'mute=V,aceSpawn=H,bossSummon=K,dayNight=T,camera=Z,radar=O' && marked.settingLabels === 'mute=V,aceSpawn=H,bossSummon=K,dayNight=G,camera=J,radar=O' && unflagged.settingLabels === clean.settingLabels
             && has(marked.keyboardList, 'G day/night') && has(marked.instructions, 'G: Day/Night')
             && perfOn.perf === !clean.perf && perfOff.perf === clean.perf
             && marked.camera === 'KeyJ' && marked.radar === 'KeyO,KeyJ' && marked.labels.camera === 'J'
@@ -2385,7 +2393,7 @@ const probes = {
         });
         // Through the real frame loop: the stick pitches the plane, Start pauses
         await page.evaluate(() => window.__stick(1, 1));
-        await wait(700);
+        const stickSeen = await seenByFrames(page, state => state.pitchRate > 0);
         const flown = await page.evaluate(async () => {
             const { state } = await import('./src/state.js');
             const { _gpAxes } = await import('./src/input.js');
@@ -2394,7 +2402,7 @@ const probes = {
             return got;
         });
         await page.evaluate(() => window.__press(9));
-        await wait(500);
+        const startSeen = await seenByFrames(page, state => state.isPaused);
         const paused = await page.evaluate(async () => { window.__press(9, false); return (await import('./src/state.js')).state.isPaused; });
         const zero = a => a.pitch === 0 && a.roll === 0 && a.yaw === 0 && a.throttleUp === 0 && a.throttleDown === 0 && a.shoot === false;
         const t = direct.taps;
@@ -2408,8 +2416,8 @@ const probes = {
             && direct.rt === true && direct.rtLight === false && direct.rtOff === false
             && t.lt === '-1,0,0,0,0,0' && t.lb === '0,-1,0,0,0,0' && t.rb === '0,0,-1,0,0,0' && t.bottom === '0,0,0,-1,0,0'
             && t.left === '0,0,0,0,1,0' && t.top === '0,0,0,0,0,1' && t.view === '0,0,0,0,0,1' && t.right === '0,0,0,0,0,0'
-            && direct.paused === false && flown.pitch === 1 && flown.pitchRate > 0 && paused === true;
-        return { direct, flown, paused, pass };
+            && direct.paused === false && stickSeen && flown.pitch === 1 && flown.pitchRate > 0 && startSeen && paused === true;
+        return { direct, stickSeen, flown, startSeen, paused, pass };
     }, { query: '?autostart&invulnerable', context: DECK, init: PAD_INIT, initArg: [PAD_IDS.deck] }),
     // PAD-02: a Switch Pro Controller and a Joy-Con pair ("Joy-Con L+R") fly the Arcade layout by position (bottom
     // button = napalm, whatever letter is printed on it); one Joy-Con held sideways flies the compact layout — its
@@ -2642,6 +2650,120 @@ const probes = {
             && same(reloaded.pad.xbox, XBOX) && reloaded.pad.playstation.swapSticks === true && same(reloaded.pad.switch, DEF) && reloaded.layout === 'classic'
             && reloaded.v === 1 && reloaded.padKeys === 'xbox,playstation,switch,steam,generic' && reloaded.xboxKeys === Object.keys(DEF).join() && reloaded.leaks.length === 0;
         return { ui, tuning, text, none, kept, start, inverted: inverted.axes, halved: halved.axes, wideDead: wideDead.axes, swapped: swapped.axes, classic: classic.axes, stored: stored.axes, sameClick, hostile, noPad: { name: noPad.name, fields: noPad.fields }, otherType: otherType.fields, bombs, reloaded, pass: ui && tuning && text && none && kept };
+    }, { query: '?autostart&invulnerable', init: PAD_INIT, initArg: [PAD_IDS.xinput] }),
+    // D-09 / D-13: in flight the D-pad changes the view — up / down the camera distance (close · normal · far),
+    // left / right the radar range (near · normal · far). Both are saved settings with a select in Settings and a
+    // rebindable key (Z and O). In a menu the D-pad moves the focus and nothing changes a setting.
+    padDpad: Object.assign(async page => {
+        await worldReady(page);
+        await wait(1500); // the chase camera has settled at the normal distance
+        const read = () => page.evaluate(async () => {
+            const { settings } = await import('./src/core/settings.js');
+            const { camera } = await import('./src/core/scene.js');
+            const { plane } = await import('./src/player/plane.js');
+            const stored = JSON.parse(localStorage.getItem('vibepilot_settings') ?? '{}');
+            return { camera: settings.cameraView, radar: settings.radarRange, dist: camera.position.distanceTo(plane.position), storedCamera: stored.cameraView ?? null, storedRadar: stored.radarRange ?? null };
+        });
+        /** D-pad (or any) buttons, one press each, polled synchronously; returns the view settings after each. */
+        const taps = buttons => page.evaluate(async buttons => {
+            const { settings } = await import('./src/core/settings.js');
+            const { pollGamepad } = await import('./src/input.js');
+            return buttons.map(b => { window.__press(b); pollGamepad(); pollGamepad(); window.__press(b, false); pollGamepad(); return `${settings.cameraView}/${settings.radarRange}`; });
+        }, buttons);
+        const notes = () => page.evaluate(() => [...document.querySelectorAll('.kill-notif')].map(n => n.textContent));
+        /** The chase offset the camera is heading for, in the plane's own axes (one huge camera step, no frame in between). */
+        const offset = () => page.evaluate(async () => {
+            const { camera } = await import('./src/core/scene.js');
+            const { plane } = await import('./src/player/plane.js');
+            const { updateCamera } = await import('./src/player/camera.js');
+            updateCamera(1e5);
+            const v = camera.position.clone().sub(plane.position).applyQuaternion(plane.quaternion.clone().invert());
+            return [v.x, v.y, v.z].map(n => Math.round(n * 1000) / 1000);
+        });
+
+        const start = await read();
+        // through the real frame loop: D-pad up, and the camera glides out
+        await page.evaluate(() => window.__press(12));
+        const upSeen = await seenByFrames(page, (state, settings) => settings.cameraView !== 'normal');
+        await wait(600); // still held over further frames: one press
+        await page.evaluate(() => window.__press(12, false));
+        const upNotes = await notes();
+        await wait(2500);
+        const far = await read();
+        const farOffset = await offset();
+        const down = await taps([13, 13, 13]);            // far → normal → close → (wraps) far
+        const backToClose = await taps([13, 13]);         // → normal → close
+        const closeOffset = await offset();
+        const radar = await taps([15, 15, 15, 14]);       // normal → far → near → normal, then left: → near
+        const radarFar = await taps([14, 15, 15]);        // left from near wraps to far, then right: → near → normal
+        const afterPad = await read();
+        const padNotes = await notes();
+
+        // in a menu the D-pad moves the focus; no key and no D-pad press changes the view
+        const menu = await page.evaluate(async () => {
+            const { setPaused } = await import('./src/game/session.js');
+            const { settings } = await import('./src/core/settings.js');
+            const { pollGamepad } = await import('./src/input.js');
+            setPaused(true);
+            const focus = () => document.activeElement?.dataset?.action ?? document.activeElement?.tagName;
+            const before = { focus: focus(), view: `${settings.cameraView}/${settings.radarRange}` };
+            for (const b of [12, 13, 13, 14, 15]) { window.__press(b); pollGamepad(); window.__press(b, false); pollGamepad(); }
+            return { before, after: { focus: focus(), view: `${settings.cameraView}/${settings.radarRange}` } };
+        });
+        await page.keyboard.press('KeyZ'); await page.keyboard.press('KeyO');
+        const menuKeys = await read();
+        await page.evaluate(async () => { (await import('./src/game/session.js')).setPaused(false); });
+
+        // the keys: Z steps the camera distance, O the radar range; a rebound key takes over at once
+        await page.keyboard.press('KeyZ'); await wait(80);
+        const z = await read();
+        await page.keyboard.press('KeyO'); await wait(80);
+        const o = await read();
+        const selects = await page.evaluate(async () => {
+            const { openSettings, closeSettings } = await import('./src/game/session.js');
+            openSettings();
+            const out = { camera: document.querySelector('[data-setting="cameraView"]').value, radar: document.querySelector('[data-setting="radarRange"]').value,
+                labels: [...document.querySelectorAll('[data-key-label="camera"], [data-key-label="radar"]')].map(el => el.textContent).join() };
+            closeSettings();
+            return out;
+        });
+        await page.evaluate(async () => { (await import('./src/controls/controls.js')).setControls({ keys: { camera: ['KeyJ'] } }); });
+        await page.keyboard.press('KeyZ'); await wait(80);
+        const zUnbound = await read();
+        await page.keyboard.press('KeyJ'); await wait(80);
+        const j = await read();
+        const lists = await page.evaluate(() => ({ keyboard: document.querySelector('[data-controls-list="keyboard"]').textContent, instructions: document.querySelector('[data-controls-list="instructions"]').textContent, label: document.querySelector('[data-key-label="camera"]').textContent }));
+
+        // Settings: Normal for both is today's view — the offset (0, 8, −22) in the plane's axes
+        await page.evaluate(async () => { (await import('./src/game/session.js')).openSettings(); });
+        await page.selectOption('[data-setting="cameraView"]', 'far');
+        const pickedFar = await read();
+        await page.selectOption('[data-setting="cameraView"]', 'normal');
+        await page.selectOption('[data-setting="radarRange"]', 'normal');
+        await page.evaluate(async () => { (await import('./src/game/session.js')).closeSettings(); });
+        const normal = await read();
+        const normalOffset = await offset();
+        const bad = await page.evaluate(async () => { // only the listed values are settings
+            const { settings, setSetting } = await import('./src/core/settings.js');
+            setSetting('cameraView', 'orbit'); setSetting('radarRange', 'toString'); setSetting('cameraView', 7);
+            return `${settings.cameraView}/${settings.radarRange}`;
+        });
+
+        const pass = start.camera === 'normal' && start.radar === 'normal'
+            && upSeen && far.camera === 'far' && far.dist > start.dist + 3 && upNotes.includes('Camera: far')
+            && farOffset.join() === '0,11,-30' && closeOffset.join() === '0,6,-16' && normalOffset.join() === '0,8,-22'
+            && down.join() === 'normal/normal,close/normal,far/normal' && backToClose.join() === 'normal/normal,close/normal'
+            && radar.join() === 'close/far,close/near,close/normal,close/near' && radarFar.join() === 'close/far,close/near,close/normal'
+            && afterPad.storedCamera === 'close' && afterPad.storedRadar === 'normal' && padNotes.includes('Radar: near') && padNotes.includes('Camera: close')
+            && menu.before.focus === 'resume' && menu.after.focus !== menu.before.focus && menu.after.view === 'close/normal'
+            && menuKeys.camera === 'close' && menuKeys.radar === 'normal'
+            && z.camera === 'normal' && z.radar === 'normal' && o.camera === 'normal' && o.radar === 'far'
+            && selects.camera === 'normal' && selects.radar === 'far' && selects.labels === 'Z,O'
+            && zUnbound.camera === 'normal' && j.camera === 'far'
+            && lists.keyboard.includes('J camera distance') && lists.keyboard.includes('O radar range') && lists.instructions.includes('J: Camera · O: Radar') && lists.label === 'J'
+            && pickedFar.camera === 'far' && normal.camera === 'normal' && normal.radar === 'normal' && normal.storedCamera === 'normal' && normal.storedRadar === 'normal'
+            && bad === 'normal/normal';
+        return { start, far, farOffset, closeOffset, normalOffset, down, backToClose, radar, radarFar, menu, menuKeys, z, o, selects, zUnbound, j, lists, bad, pass };
     }, { query: '?autostart&invulnerable', init: PAD_INIT, initArg: [PAD_IDS.xinput] }),
     // SIM-03: single-player Ace Hunt flies exactly as recorded in tests/fixtures/ace-trace.json (same seed, every
     // tier). Each tier is flown twice on fresh loads first: the harness must be deterministic before it is a gate.

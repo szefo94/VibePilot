@@ -5,10 +5,15 @@ import { _camOffset, _lookAt, _sv1 } from '../core/scratch.js';
 import { plane } from './plane.js';
 import { keys } from '../input.js';
 import { maxSpeed } from '../config.js';
+import { settings } from '../core/settings.js';
 
 // Game-over free-look orbit
 export const _gameOverPos = new THREE.Vector3();
 const _goOrbitDist = 35;
+
+// Chase offset behind and above the plane per Settings → Camera distance (settings.cameraView); "normal" is the
+// offset the game has always had
+const CHASE = Object.freeze({ close: Object.freeze([0, 6, -16]), normal: Object.freeze([0, 8, -22]), far: Object.freeze([0, 11, -30]) });
 
 // Speed you can feel: the field of view widens with airspeed (dives included), less with prefers-reduced-motion
 const BASE_FOV = 75, FAST_FOV = matchMedia('(prefers-reduced-motion: reduce)').matches ? 80 : 88;
@@ -35,7 +40,8 @@ export function updateCamera(dt) {
         camera.lookAt(_gameOverPos);
         return;
     }
-    _camOffset.set(0, 8, -22).applyQuaternion(plane.quaternion);
+    const chase = CHASE[settings.cameraView] ?? CHASE.normal; // read every frame: a change glides in through the lerp below
+    _camOffset.set(chase[0], chase[1], chase[2]).applyQuaternion(plane.quaternion);
     const camTarget = _sv1.copy(plane.position).add(_camOffset);
     _lookAt.set(0, 1, 20).applyQuaternion(plane.quaternion).add(plane.position);
     if (!state.isPaused) { camera.position.lerp(camTarget, 1 - Math.pow(1 - 0.06, dt)); updateSpeedFov(dt); } // 6 % per 60 fps frame, frame-rate independent
