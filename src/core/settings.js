@@ -1,6 +1,7 @@
 /** Player settings, persisted through the safe storage wrapper. */
 import { DIFFICULTY_PRESETS, MOUSE_STEERING, RIVAL_SKILL, TIME_OF_DAY } from '../config.js';
 import { storageGet, storageSet } from './storage.js';
+import { PROMPT_STYLES } from '../controls/prompts.js';
 
 const KEY = 'vibepilot_settings';
 const DEFAULTS = Object.freeze({
@@ -17,12 +18,13 @@ const DEFAULTS = Object.freeze({
     cameraView: 'normal',     // chase camera distance: one of CAMERA_VIEWS (player/camera.js)
     radarRange: 'normal',     // how far the minimap sees: one of RADAR_RANGES (ui/minimap.js)
     padInvertSeeded: false,   // the one-time carry-over of invertPitch to the gamepad types has run (input.js)
+    promptStyle: 'auto',      // button names and confirm / back: 'auto' (from the controller in use) or one of PROMPT_STYLES (controls/prompts.js)
 });
 /** The camera distances and the radar ranges, in the order a key or the D-pad steps through them. */
 export const CAMERA_VIEWS = Object.freeze(['close', 'normal', 'far']);
 export const RADAR_RANGES = Object.freeze(['near', 'normal', 'far']);
 const members = list => Object.freeze(Object.fromEntries(list.map(name => [name, true])));
-const ENUMS = { difficulty: DIFFICULTY_PRESETS, timeOfDay: TIME_OF_DAY, cameraView: members(CAMERA_VIEWS), radarRange: members(RADAR_RANGES) };
+const ENUMS = { difficulty: DIFFICULTY_PRESETS, timeOfDay: TIME_OF_DAY, cameraView: members(CAMERA_VIEWS), radarRange: members(RADAR_RANGES), promptStyle: members(['auto', ...PROMPT_STYLES]) };
 /** Difficulty also sets how the aces fly and fight (config.js RIVAL_SKILL). */
 const ACE_TIER = Object.freeze({ easy: 'easy', normal: 'medium', hard: 'hard' });
 /** Other constrained settings: each of the four flight axes on exactly one wheel direction. */

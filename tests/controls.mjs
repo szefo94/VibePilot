@@ -282,5 +282,59 @@ guard('promptsGlyphs', () => {
         && [10, 16, -1, 'toString', 'constructor', undefined, 0.5].every(index => P.glyph('xbox', index) === '');
     check('promptsGlyphs', ok, { face, rest, joycon });
 });
+guard('promptsMenuHint', () => {
+    const pad = style => ['pause', 'settings', 'start', 'dialog'].map(screen => P.menuHint(screen, 'pad', style));
+    const kbm = ['pause', 'settings', 'start', 'dialog'].map(screen => P.menuHint(screen, 'kbm', 'nintendo')), touch = ['pause', 'settings', 'start', 'dialog'].map(screen => P.menuHint(screen, 'touch'));
+    const nintendo = pad('nintendo'), playstation = pad('playstation'), xbox = pad('xbox'), deck = pad('deck');
+    const ok = nintendo[0] === 'B resume · D-pad move · A select' && nintendo[1] === 'B back · D-pad ◄ ► adjust' && nintendo[2].startsWith('+ to fly') && nintendo[3] === 'B back · D-pad move · A select'
+        && playstation[0] === '○ resume · D-pad move · ✕ select' && playstation[0].includes('✕') && playstation[0].includes('○') && playstation[2].startsWith('Options to fly')
+        && xbox[0] === 'B resume · D-pad move · A select' && xbox[2].startsWith('Menu to fly') && same(deck, xbox) // a Deck's A / B / Menu read as an Xbox pad's
+        && same(kbm, ['Esc resume · Tab move · Enter select', 'Esc back', 'Enter to fly · shot down? R respawns you in the same session', ''])
+        && kbm[0].includes('Esc') && kbm[0].includes('Enter')
+        && same(touch, ['Tap to choose', '', 'Tap Start to fly', ''])
+        // an unknown style reads as Xbox; an unknown screen or input has no line (or the keyboard's)
+        && same(pad('nope'), xbox) && same(pad(undefined), xbox) && P.menuHint('nope', 'pad', 'xbox') === '' && P.menuHint('nope', 'kbm') === '' && P.menuHint('pause', 'nope') === kbm[0];
+    check('promptsMenuHint', ok, { nintendo, playstation, xbox, kbm, touch });
+});
+guard('promptsMenuHintJoyCon', () => {
+    const [pause, settings, start, dialog] = ['pause', 'settings', 'start', 'dialog'].map(screen => P.menuHint(screen, 'pad', 'joycon'));
+    const ok = pause === 'bottom button resume · stick move · right button select' && settings === 'bottom button back · stick ◄ ► adjust'
+        && dialog === 'bottom button back · stick move · right button select' && start.startsWith('+ or − button to fly')
+        && [pause, settings, start, dialog].every(line => !line.includes('D-pad')); // one Joy-Con has no D-pad
+    check('promptsMenuHintJoyCon', ok, { pause, settings, start, dialog });
+});
+guard('promptsPadLine', () => {
+    const line = (layout, style) => P.padControlsLine(layout, style);
+    const arcade = Object.fromEntries(P.PROMPT_STYLES.map(style => [style, line('arcade', style)]));
+    const classic = line('classic', 'xbox'), joycon = line('joycon', 'joycon'), joyconLetters = line('joycon', 'nintendo');
+    const has = (text, ...parts) => parts.every(part => text.includes(part));
+    const ok = has(arcade.xbox, 'Arcade layout', 'left stick pitch / roll', 'right stick yaw / throttle', 'RT gun', 'LT missiles', 'LB flares', 'RB bombs', 'A napalm', 'X laser', 'Y / View day / night', 'D-pad', 'Menu pause', 'Settings → Controls → Gamepad')
+        && has(arcade.deck, 'R2 gun', 'L2 missiles', 'L1 flares', 'R1 bombs', 'A napalm', 'Y / View day / night', 'Menu pause') && !/\b(LT|RT|LB|RB)\b/.test(arcade.deck)
+        && has(arcade.nintendo, 'ZR gun', 'ZL missiles', 'L flares', 'R bombs', 'B napalm', 'Y laser', 'X / − day / night', '+ pause')
+        && has(arcade.playstation, 'R2 gun', 'L2 missiles', '✕ napalm', '□ laser', '△ / Create day / night', 'Options pause')
+        // Classic: the mapping the game had before the layouts — A / B bomb, X missiles, Y flares, LB napalm, RB laser
+        && has(classic, 'Classic layout', 'left stick yaw / throttle', 'right stick roll / pitch', 'RT gun', 'A / B bomb', 'X missiles', 'Y flares', 'LB napalm', 'RB laser', 'Menu pause') && !classic.includes('day / night')
+        // one Joy-Con: its own compact layout, by position — no second stick, no triggers
+        && has(joycon, 'single Joy-Con', 'stick pitch / roll', 'throttle automatic', 'hold the bottom button to boost', 'SR gun', 'SL missiles', 'right button bombs', 'left button flares', 'top button napalm', '+ or − button pause')
+        && !joycon.includes('ZR') && !joycon.includes('right stick') && !joycon.includes('D-pad') && !joycon.includes(' /  ')
+        && has(joyconLetters, 'hold B to boost', 'R gun', 'L missiles', 'A bombs') // Button prompts = Nintendo over a single Joy-Con: letters
+        // the sentence follows the layout tables: every button an Arcade or Classic action fires is named
+        && ['arcade', 'classic'].every(layout => Object.values(L.PAD_BUTTONS[layout]).flat().every(i => line(layout, 'xbox').includes(P.glyph('xbox', i))))
+        && line('nope', 'xbox') === arcade.xbox && line('arcade', 'nope') === arcade.xbox && line('arcade') === arcade.xbox
+        && line('arcade', 'joycon') === arcade.nintendo // position names belong to the single Joy-Con's own layout
+        && new Set([...Object.values(arcade), classic, joycon]).size === 6;
+    check('promptsPadLine', ok, { xbox: arcade.xbox, nintendo: arcade.nintendo, classic, joycon });
+});
+guard('promptsTouchLine', () => {
+    const lines = C.TOUCH_PRESETS.map(P.touchControlsLine);
+    const [arcade, tilt, pro, hybrid] = lines;
+    const ok = C.TOUCH_PRESETS.join() === 'arcade,tilt,pro,hybrid' && lines.every(l => typeof l === 'string' && l.length > 40) && new Set(lines).size === 4
+        && lines.every(l => l.includes('GUN') && l.includes('MSL / FLR / BOMB / NAP / LASER'))
+        && arcade.startsWith('Arcade stick') && arcade.includes('BOOST') && tilt.startsWith('Tilt') && tilt.includes('BOOST') && tilt.includes('LEVEL')
+        && pro.startsWith('Pro dual-wheels') && pro.includes('wheel') && !pro.includes('BOOST')
+        && hybrid.startsWith('Hybrid') && hybrid.includes('small right stick') && !hybrid.includes('BOOST') // no BOOST on the wheels or the Hybrid stick
+        && P.touchControlsLine('nope') === arcade && P.touchControlsLine(null) === arcade && P.touchControlsLine('constructor') === arcade;
+    check('promptsTouchLine', ok, lines);
+});
 
 process.exit(failures ? 1 : 0);

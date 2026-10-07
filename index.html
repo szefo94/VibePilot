@@ -131,7 +131,8 @@
             <button type="button" data-action="touch-preset" data-value="pro">Wheels</button>
             <button type="button" data-action="touch-preset" data-value="hybrid">Hybrid</button>
         </div>
-        <div class="menu-hint">Esc resume · Tab / D-pad move · Enter / A select</div>
+        <!-- hints follow the input in use (ui/promptHints.js); the text here shows until the scripts run -->
+        <div class="menu-hint" data-prompts="pause">Esc resume · Tab move · Enter select</div>
     </div>
     <div id="game-over" role="dialog" aria-modal="true">
         GAME OVER!
@@ -157,10 +158,11 @@
             <summary>Controls</summary>
             <p data-controls-list="keyboard"></p>
             <p><b>Mouse</b>: move to steer · left button gun · right button missiles</p>
-            <p><b>Touch</b>: left wheel pitch and yaw · right wheel throttle (up/down) and roll (Settings → Touch wheels to rearrange) · hold GUN · MSL / FLR / BOMB / NAP / LASER · TILT = steer by tilting the phone (LEVEL recentres) · ⛶ fullscreen</p>
-            <p><b>Gamepad</b> (Arcade layout): left stick pitch/roll · right stick yaw/throttle · RT gun · LT missiles · LB flares · RB bombs · bottom button napalm · left button laser · top button day/night · D-pad ↕ camera distance, ↔ radar range · Start pause — the old Classic layout and per-controller tuning are in Settings → Controls → Gamepad</p>
+            <!-- the Touch and Gamepad lines are made for the preset and the controller in use (ui/promptHints.js) -->
+            <p data-controls-list="touch"><b>Touch</b>: left wheel pitch and yaw · right wheel throttle (up/down) and roll (Settings → Touch wheels to rearrange) · hold GUN · MSL / FLR / BOMB / NAP / LASER · TILT = steer by tilting the phone (LEVEL recentres) · ⛶ fullscreen</p>
+            <p data-controls-list="gamepad"><b>Gamepad</b> (Arcade layout): left stick pitch/roll · right stick yaw/throttle · RT gun · LT missiles · LB flares · RB bombs · bottom button napalm · left button laser · top button day/night · D-pad ↕ camera distance, ↔ radar range · Start pause — the old Classic layout and per-controller tuning are in Settings → Controls → Gamepad</p>
         </details>
-        <p class="menu-hint">Best score <span id="start-best">0</span> · Enter / Start to fly · shot down? R respawns you in the same session</p>
+        <p class="menu-hint">Best score <span id="start-best">0</span> · <span data-prompts="start">Enter to fly · shot down? R respawns you in the same session</span></p>
     </div>
 
     <!-- Settings (persisted) -->
@@ -199,11 +201,20 @@
                 <option value="far">Far</option>
             </select>
         </label>
+        <label>Button prompts (gamepad names, confirm / back)
+            <select data-setting="promptStyle">
+                <option value="auto">Auto — from the controller in use</option>
+                <option value="xbox">Xbox</option>
+                <option value="playstation">PlayStation</option>
+                <option value="nintendo">Nintendo</option>
+                <option value="deck">Steam Deck</option>
+            </select>
+        </label>
         <label>Show controls &amp; debug panels <input type="checkbox" data-setting="showReferencePanels"></label>
         <!-- Controls (ui/controlsSettings.js): key bindings; the gamepad section fills #settings-pad -->
         <details class="settings-group" id="settings-controls"><summary>Controls</summary><div id="settings-keys"></div><div id="settings-pad"></div></details>
         <div class="menu-buttons"><button type="button" data-action="close-settings">Done</button></div>
-        <div class="menu-hint">Esc / B back</div>
+        <div class="menu-hint" data-prompts="settings">Esc back</div>
     </div>
 
     <!-- Steering cursor reticle (mouse-aim) -->

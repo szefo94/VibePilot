@@ -8,6 +8,8 @@
  * (A) confirms and the bottom one (B) goes back, elsewhere the reverse. Confirm clicks the focused control and back
  * sends Esc (game/session.js) — a pad can do nothing a click or Esc cannot. Where the pad also types Enter / Esc
  * for the same buttons (a Steam Deck in Desktop Mode), one press acts once: see "One press, one action" below.
+ * A button press or a stick moved off centre makes the pad the input in use (controls/inputMode.js), which is what
+ * button prompts follow — and what a single Joy-Con's automatic throttle waits for.
  *
  * Keyboard: a key is a physical key (KeyboardEvent.code) and drives the actions the pilot bound to it
  * (controls/keymap.js codeMap over controls().keys; Settings → Controls → Keyboard). `keys` holds one flag per held
@@ -41,6 +43,8 @@ import { setActivePadInfo } from './ui/controlsSettings.js'; // Settings → Con
 import { isSingleJoyCon, isSteamDeck, padFamily } from './controls/padFamily.js';
 import { PAD_BUTTONS, buttonDown, padAxes, pickActivePad } from './controls/padLayouts.js';
 import { menuButtons, styleFor } from './controls/prompts.js';
+import { inputMode, notePadInput } from './controls/inputMode.js';
+import './ui/promptHints.js'; // hints and button names that follow the input in use
 import { maxSpeed } from './config.js';
 
 // --- Input Handling ---
@@ -237,6 +241,26 @@ function stickStep(gp, i) {
     stickLatch[i] = dir;
     return dir;
 }
+const STICK_MOVED = 0.2; // stick travel that counts as moving it: more than a worn stick's jitter
+const padSeen = { buttons: 0, axes: [] }; // the buttons that were down, and where each stick was when it last counted
+/**
+ * The pad was used on this poll: a button (or a trigger) went down, or a stick moved to a place past the pilot's
+ * dead zone. A button that stays held, a stick that rests off centre or trembles, and a stick let go are not "use" —
+ * so a pad lying on the desk never takes the prompts (or the keyboard's throttle) away.
+ */
+function padUsed(gp, deadzone) {
+    let down = 0, used = false;
+    for (let i = 0, n = Math.min(gp.buttons?.length ?? 0, 31); i < n; i++) { const b = gp.buttons[i]; if (b && (b.pressed || b.value > 0.1)) down |= 1 << i; }
+    if (down & ~padSeen.buttons) used = true;
+    padSeen.buttons = down;
+    for (let i = 0, n = gp.axes?.length ?? 0; i < n; i++) {
+        const raw = gp.axes[i], v = typeof raw === 'number' && Number.isFinite(raw) ? raw : 0;
+        if (Math.abs(v - (padSeen.axes[i] ?? 0)) <= STICK_MOVED) continue;
+        padSeen.axes[i] = v;
+        if (Math.abs(v) > deadzone) used = true;
+    }
+    return used;
+}
 /** A press of any of `buttons` on this frame (down now, up on the frame before). */
 function pressedAny(gp, buttons) {
     if (buttons) for (const b of buttons) if (buttonDown(gp, b) && !_gpPrev[b]) return true;
@@ -279,7 +303,10 @@ export function pollGamepad() {
         active = { index: gp.index, id: gp.id, family: kind.family, layout };
         setActivePadInfo(active); // Settings → Controls → Gamepad shows it (only when it changes)
     }
-    padAxes(gp, layout, tune, state.speed, maxSpeed, _gpAxes);
+    if (padUsed(gp, tune.deadzone)) notePadInput(kind.family, kind.deck, kind.single); // prompts follow the input in use
+    // One Joy-Con holds a cruise speed by itself — but only while it is what the pilot flies with: connected and
+    // put down, it would take the throttle from the keyboard (no speed → no automatic throttle)
+    padAxes(gp, layout, tune, kind.single && inputMode().kind !== 'pad' ? NaN : state.speed, maxSpeed, _gpAxes);
     addTouch();
     // One-shot actions — fire only on button press (not while held)
     const buttons = PAD_BUTTONS[layout];

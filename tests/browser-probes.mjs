@@ -51,6 +51,7 @@ const PAD_IDS = {
     switchPro: 'Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)',
     joyConPair: 'Joy-Con L+R (STANDARD GAMEPAD Vendor: 057e Product: 200e)',
     joyConR: 'Joy-Con (R) (STANDARD GAMEPAD Vendor: 057e Product: 2007)',
+    dualSense: 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)',
 };
 /**
  * Wait (15 s at most) until the game's own frame loop has made `test(state, settings)` true; resolves to whether it
@@ -3017,6 +3018,145 @@ const probes = {
             sticks: [down1.focus, held.focus, pushedAgain.focus, down2.focus, thrownUp.focus, thrownDown.focus],
         };
     }, { query: '?invulnerable', init: PAD_INIT, initArg: [PAD_IDS.switchPro] }),
+    // PAD-03 (D-11): prompts follow the input in use — keyboard and mouse, touch, or the controller in the player's
+    // hands (Xbox, PlayStation, Nintendo, one Joy-Con) — and Settings → Button prompts overrides the guess, for the
+    // names and for confirm / back alike. A pad counts from its first press, never at load.
+    prompts: Object.assign(async page => {
+        await worldReady(page);
+        await page.waitForFunction(() => !document.getElementById('splash-screen') && document.querySelector('[data-action="hangar"]')?.disabled === false, null, { timeout: 30000 });
+        await page.evaluate(async () => {
+            const { state } = await import('./src/state.js'), { settings } = await import('./src/core/settings.js');
+            const { inputMode, promptStyleNow } = await import('./src/controls/inputMode.js'), { pollGamepad, _gpAxes } = await import('./src/input.js');
+            window.__poll = pollGamepad;
+            window.__state = state;
+            const text = sel => document.querySelector(sel)?.textContent ?? null;
+            window.__look = () => ({
+                kind: inputMode().kind, family: inputMode().family, single: inputMode().single, style: promptStyleNow(),
+                pause: text('[data-prompts="pause"]'), settings: text('[data-prompts="settings"]'), start: text('[data-prompts="start"]'),
+                gamepad: text('[data-controls-list="gamepad"]'), touch: text('[data-controls-list="touch"]'),
+                padHints: [...document.querySelectorAll('.pad-hint')].map(el => `${el.parentElement.id}: ${el.textContent}`),
+                promptStyle: settings.promptStyle, stored: JSON.parse(localStorage.getItem('vibepilot_settings') ?? '{}').promptStyle ?? null,
+                awaiting: state.awaitingStart, throttleUp: _gpAxes.throttleUp, made: document.querySelectorAll('[data-prompts] *, .pad-hint *').length,
+            });
+        });
+        const look = () => page.evaluate(() => window.__look());
+        /** One press of a pad button, polled synchronously; `id` first swaps the controller behind the stub. */
+        const press = (button, id = null) => page.evaluate(([button, id]) => {
+            if (id) window.__pads[0].id = id;
+            window.__poll();
+            if (button !== null) { window.__press(button); window.__poll(); window.__poll(); window.__press(button, false); window.__poll(); }
+            return window.__look();
+        }, [button, id]);
+        /** A touch on the screen, given to the document only (the phone overlay, which wakes on a touch, stays out of this desktop page). */
+        const touch = () => page.evaluate(() => {
+            const t = new Touch({ identifier: 1, target: document.body, clientX: 400, clientY: 300 });
+            document.dispatchEvent(new TouchEvent('touchstart', { bubbles: false, changedTouches: [t], touches: [t], targetTouches: [t] }));
+            return window.__look();
+        });
+        const SETTLE = 300; // ms: a key this long after gamepad input is a key press of its own
+
+        // keyboard and mouse at load — the pad is connected, but untouched
+        const atLoad = await press(null);
+        await page.keyboard.press('ShiftLeft');
+        const afterKey = await look();
+        const touched = await touch();
+        await page.mouse.move(300, 300); await page.mouse.move(360, 340);
+        const mouseAfterTap = await look();              // the mouse events a browser makes out of a tap do not count
+        await wait(1100);
+        await page.mouse.move(362, 342);
+        const nudged = await look();                     // a few pixels are not "using the mouse"
+        await wait(600);
+        await page.mouse.move(364, 344);                 // … and nudges with a pause between them do not add up
+        const nudgedAgain = await look();
+        await page.mouse.move(400, 370);
+        const moused = await look();
+        const kbmTouch = atLoad.kind === 'kbm' && atLoad.family === null && atLoad.pause === 'Esc resume · Tab move · Enter select' && atLoad.settings === 'Esc back'
+            && atLoad.start.startsWith('Enter to fly') && atLoad.gamepad.startsWith('Gamepad: Arcade layout') && atLoad.gamepad.includes('RT gun')
+            && atLoad.touch.startsWith('Touch: Arcade stick') && atLoad.touch.includes('BOOST') && atLoad.padHints.length === 0
+            && afterKey.kind === 'kbm' && afterKey.pause.includes('Esc')
+            && touched.kind === 'touch' && touched.start.includes('Tap') && touched.pause === 'Tap to choose' && touched.settings === ''
+            && mouseAfterTap.kind === 'touch' && nudged.kind === 'touch' && nudgedAgain.kind === 'touch' && moused.kind === 'kbm' && moused.pause.includes('Esc');
+
+        // a DualSense: PlayStation shapes from its first press
+        const idle = await press(null);                  // polled, nothing pressed: still the keyboard's hints
+        const dualSense = await press(12);
+        const playstation = idle.kind === 'kbm' && dualSense.kind === 'pad' && dualSense.family === 'playstation' && dualSense.style === 'playstation'
+            && dualSense.pause === '○ resume · D-pad move · ✕ select' && dualSense.settings === '○ back · D-pad ◄ ► adjust' && dualSense.start.startsWith('Options to fly')
+            && dualSense.gamepad.includes('R2 gun') && dualSense.gamepad.includes('L2 missiles') && dualSense.gamepad.includes('✕ napalm');
+        // a pad that only lies there — a button held down, a stick resting off centre — does not take the prompts back
+        const leftHeld = await page.evaluate(() => { window.__press(4); window.__stick(2, 0.5); window.__poll(); return window.__look(); });
+        await wait(SETTLE);
+        await page.keyboard.press('ShiftLeft');
+        const stillHeld = await page.evaluate(() => { window.__poll(); window.__stick(2, 0.56); window.__poll(); return window.__look(); }); // held, trembling
+        const letGo = await page.evaluate(() => { window.__press(4, false); window.__stick(2, 0); window.__poll(); return window.__look(); });
+        const lying = leftHeld.kind === 'pad' && stillHeld.kind === 'kbm' && stillHeld.pause.includes('Esc') && letGo.kind === 'kbm';
+        // a Switch Pro Controller: Nintendo letters, A selects
+        const switchPro = await press(12, PAD_IDS.switchPro);
+        const nintendo = switchPro.style === 'nintendo' && switchPro.pause === 'B resume · D-pad move · A select' && switchPro.gamepad.includes('ZR gun') && switchPro.gamepad.includes('B napalm') && switchPro.start.startsWith('+ to fly');
+
+        // the Hangar has no hint of its own: it gets the gamepad line while a pad is in use, and loses it with the keyboard
+        await page.evaluate(async () => { (await import('./src/ui/hangar.js')).openHangar(); });
+        await wait(100);
+        const inHangar = await look();
+        await wait(SETTLE);
+        await page.keyboard.press('ShiftLeft');
+        const hangarKeys = await look();
+        const hangarPad = await press(12);
+        await page.evaluate(async () => { (await import('./src/ui/hangar.js')).closeHangar(); });
+        const dialogs = inHangar.padHints.join() === 'hangar: B back · D-pad move · A select' && hangarKeys.kind === 'kbm' && hangarKeys.padHints.length === 0
+            && hangarPad.padHints.join() === 'hangar: B back · D-pad move · A select' && inHangar.made === 0;
+
+        // an XInput pad hides its brand: Xbox names — until Settings → Button prompts says Nintendo
+        const xinput = await press(12, PAD_IDS.xinput);
+        await page.evaluate(async () => { (await import('./src/game/session.js')).openSettings(); });
+        await page.selectOption('[data-setting="promptStyle"]', 'nintendo');
+        const picked = await look();
+        await page.evaluate(async () => { (await import('./src/game/session.js')).closeSettings(); document.querySelector('#start-menu [data-action="start"]').focus(); });
+        const bottom = await press(0);                   // the bottom button is B now: back, the flight does not start
+        const right = await press(1);                    // the right button is A: Start is pressed
+        const override = xinput.style === 'xbox' && xinput.pause === 'B resume · D-pad move · A select' && xinput.gamepad.includes('RT gun') && xinput.gamepad.includes('A napalm')
+            && picked.promptStyle === 'nintendo' && picked.stored === 'nintendo' && picked.style === 'nintendo' && picked.family === 'xbox'
+            && picked.gamepad.includes('ZR gun') && picked.gamepad.includes('B napalm')
+            && bottom.awaiting === true && right.awaiting === false;
+
+        // one Joy-Con (Button prompts back on Auto): position names, "stick", and its own compact layout line
+        await page.evaluate(async () => { (await import('./src/core/settings.js')).setSetting('promptStyle', 'auto'); (await import('./src/core/settings.js')).setSetting('promptStyle', 'sega'); });
+        await page.evaluate(() => { window.__state.speed = 0.1; });
+        const joyCon = await press(2, PAD_IDS.joyConR);
+        await wait(SETTLE);
+        await page.keyboard.press('ShiftLeft');          // the keyboard takes over: the Joy-Con's automatic throttle lets go
+        const keysFly = await page.evaluate(() => { window.__state.speed = 0.1; window.__poll(); return window.__look(); });
+        const single = joyCon.promptStyle === 'auto' && joyCon.style === 'joycon' && joyCon.single === true && joyCon.family === 'switch'
+            && joyCon.pause === 'bottom button resume · stick move · right button select' && joyCon.settings.includes('stick') && !joyCon.pause.includes('D-pad')
+            && joyCon.gamepad.includes('SR gun') && joyCon.gamepad.includes('SL missiles') && joyCon.gamepad.includes('boost') && !joyCon.gamepad.includes('right stick')
+            && joyCon.throttleUp === 1 && keysFly.kind === 'kbm' && keysFly.throttleUp === 0 && keysFly.pause.includes('Esc');
+
+        const pass = kbmTouch && playstation && lying && nintendo && dialogs && override && single;
+        return { kbmTouch, playstation, lying, nintendo, dialogs, override, single, pass, atLoad, touched: [touched.kind, touched.start, mouseAfterTap.kind, nudged.kind, nudgedAgain.kind, moused.kind],
+            dualSense: [dualSense.pause, dualSense.gamepad], switchPro: [switchPro.pause, switchPro.start], hangar: [inHangar.padHints, hangarKeys.padHints],
+            picked: [picked.style, picked.stored, picked.gamepad, bottom.awaiting, right.awaiting], joyCon: [joyCon.pause, joyCon.gamepad, joyCon.throttleUp, keysFly.throttleUp] };
+    }, { query: '?invulnerable', init: PAD_INIT, initArg: [PAD_IDS.dualSense] }),
+    // PAD-01: a Steam Deck's own controls (Steam Input's pad, a Linux browser, the 1280 × 800 screen) are shown with
+    // the Deck's button names — A B X Y, L1 R1, L2 R2, View, Menu — and keep bottom = confirm.
+    promptsDeck: Object.assign(async page => {
+        await worldReady(page);
+        await page.waitForFunction(() => !document.getElementById('splash-screen'), null, { timeout: 30000 });
+        const got = await page.evaluate(async () => {
+            const { inputMode, promptStyleNow } = await import('./src/controls/inputMode.js'), { pollGamepad } = await import('./src/input.js');
+            const text = sel => document.querySelector(sel)?.textContent ?? null;
+            pollGamepad();
+            const before = { kind: inputMode().kind, style: promptStyleNow(), gamepad: text('[data-controls-list="gamepad"]') };
+            window.__press(12); pollGamepad(); window.__press(12, false); pollGamepad();
+            return { before, kind: inputMode().kind, family: inputMode().family, deck: inputMode().deck, style: promptStyleNow(),
+                pause: text('[data-prompts="pause"]'), start: text('[data-prompts="start"]'), gamepad: text('[data-controls-list="gamepad"]') };
+        });
+        const g = got.gamepad ?? '';
+        const pass = got.before.kind === 'kbm' && got.before.style === 'xbox' && got.before.gamepad.includes('RT gun')
+            && got.kind === 'pad' && got.family === 'steam' && got.deck === true && got.style === 'deck'
+            && ['L1 flares', 'R1 bombs', 'L2 missiles', 'R2 gun', 'A napalm', 'X laser', 'Y / View day / night', 'Menu pause'].every(part => g.includes(part))
+            && !/\b(LB|RB|LT|RT)\b/.test(g) && got.pause === 'B resume · D-pad move · A select' && got.start.startsWith('Menu to fly');
+        return { ...got, pass };
+    }, { query: '?invulnerable', context: DECK, init: PAD_INIT, initArg: [PAD_IDS.deck] }),
     // SIM-03: single-player Ace Hunt flies exactly as recorded in tests/fixtures/ace-trace.json (same seed, every
     // tier). Each tier is flown twice on fresh loads first: the harness must be deterministic before it is a gate.
     aceTrace: Object.assign(async page => {

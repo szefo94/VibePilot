@@ -6,12 +6,16 @@
  *   glyph(style, index)           one button's name ('' when the style has no name for it)
  *   styleFor(pad, promptStyle)    the style to show: the player's pick, else a guess from the pad
  *   menuButtons(style)            { confirm, back } as standard button indices
+ *   menuHint(screen, kind, style) a menu's hint line for the input in use (keyboard, touch, or a pad in `style`)
+ *   padControlsLine(layout, style)   what a gamepad layout does, in one sentence, with that style's button names
+ *   touchControlsLine(preset)     what a phone preset does, in one sentence
  * Standard mapping: 0 bottom · 1 right · 2 left · 3 top · 4 / 5 bumpers · 6 / 7 triggers · 8 View · 9 Start.
  * Nintendo prints A on the right button and B on the bottom one, and confirms with A: on the 'nintendo' style (and
  * on a single Joy-Con) the right button confirms and the bottom one goes back. Every other style confirms with the
  * bottom button. Windows XInput and Steam Input hide a pad's real brand, so the guess can be wrong: the player's
  * pick always wins, for the names and for confirm / back alike.
  */
+import { PAD_BUTTONS } from './padLayouts.js';
 
 /** The styles offered in Settings → Button prompts, after Auto. */
 export const PROMPT_STYLES = Object.freeze(['xbox', 'playstation', 'nintendo', 'deck']);
@@ -59,4 +63,78 @@ const DEFAULT_MENU = Object.freeze({ confirm: 0, back: 1 });
 /** Which buttons confirm and go back in menus: the right and the bottom one on Nintendo pads, the reverse elsewhere. */
 export function menuButtons(style) {
     return style === 'nintendo' || style === 'joycon' ? NINTENDO_MENU : DEFAULT_MENU;
+}
+
+// --- Hint lines and controls sentences ---
+const known = style => (typeof style === 'string' && Object.hasOwn(GLYPHS, style) ? style : 'xbox');
+
+/**
+ * A menu's hint line for the input in use.
+ * @param {'pause' | 'settings' | 'start' | 'dialog'} screen 'dialog' is any other dialog (the Hangar, a
+ *   multiplayer dialog): it has a line for a gamepad only
+ * @param {'kbm' | 'touch' | 'pad'} kind the input in use (inputMode.js)
+ * @param {string} [style] the prompt style, for a gamepad (styleFor)
+ * @returns {string} '' where there is nothing to say
+ */
+export function menuHint(screen, kind, style) {
+    if (kind === 'pad') {
+        const s = known(style), { confirm, back } = menuButtons(s);
+        const yes = glyph(s, confirm), no = glyph(s, back), move = s === 'joycon' ? 'stick' : 'D-pad'; // one Joy-Con has no D-pad
+        if (screen === 'pause') return `${no} resume · ${move} move · ${yes} select`;
+        if (screen === 'settings') return `${no} back · ${move} ◄ ► adjust`;
+        if (screen === 'start') return `${glyph(s, 9)} to fly · shot down? respawn from the menu`;
+        if (screen === 'dialog') return `${no} back · ${move} move · ${yes} select`;
+        return '';
+    }
+    if (kind === 'touch') return screen === 'pause' ? 'Tap to choose' : screen === 'start' ? 'Tap Start to fly' : '';
+    if (screen === 'pause') return 'Esc resume · Tab move · Enter select';
+    if (screen === 'settings') return 'Esc back';
+    if (screen === 'start') return 'Enter to fly · shot down? R respawns you in the same session';
+    return '';
+}
+
+const SETTINGS_POINTER = 'the other layout and the tuning: Settings → Controls → Gamepad';
+const VIEW_STEPS = 'D-pad ↕ camera distance, ↔ radar range';
+/**
+ * What a gamepad layout does, in one sentence, with the buttons named in `style`. The buttons come from PAD_BUTTONS
+ * (padLayouts.js), so the sentence cannot drift from what the layout really fires.
+ * @param {'arcade' | 'classic' | 'joycon'} layout an unknown name is described as arcade
+ * @param {string} [style] the prompt style (styleFor); 'joycon' names buttons by position
+ */
+export function padControlsLine(layout, style) {
+    const compact = layout === 'joycon';
+    // position names fit only the pad they describe: a full pad shown "by position" gets Nintendo letters instead
+    const s = known(style) === 'joycon' && !compact ? 'nintendo' : known(style);
+    const g = index => glyph(s, index);
+    const of = buttons => [...new Set(buttons.map(g))].filter(Boolean).join(' / ');
+    if (compact) {
+        const b = PAD_BUTTONS.joycon, the = s === 'joycon' ? 'the ' : '';
+        return `single Joy-Con, held sideways — stick pitch / roll · throttle automatic, hold ${the}${g(0)} to boost · ${g(5)} gun · ${of(b.missile)} missiles`
+            + ` · ${of(b.bomb)} bombs · ${of(b.flares)} flares · ${of(b.napalm)} napalm · ${of(b.pause)} pause`;
+    }
+    if (layout === 'classic') {
+        const b = PAD_BUTTONS.classic;
+        return `Classic layout — left stick yaw / throttle · right stick roll / pitch · ${g(7)} gun · ${of(b.bomb)} bomb · ${of(b.missile)} missiles`
+            + ` · ${of(b.flares)} flares · ${of(b.napalm)} napalm · ${of(b.laser)} laser · ${VIEW_STEPS} · ${of(b.pause)} pause — ${SETTINGS_POINTER}`;
+    }
+    const b = PAD_BUTTONS.arcade;
+    return `Arcade layout — left stick pitch / roll · right stick yaw / throttle · ${g(7)} gun · ${of(b.missile)} missiles · ${of(b.flares)} flares`
+        + ` · ${of(b.bomb)} bombs · ${of(b.napalm)} napalm · ${of(b.laser)} laser · ${of(b.dayNight)} day / night · ${VIEW_STEPS} · ${of(b.pause)} pause — ${SETTINGS_POINTER}`;
+}
+
+const TOUCH_WEAPONS = 'hold GUN · MSL / FLR / BOMB / NAP / LASER';
+const TOUCH_TAIL = '⛶ fullscreen · change it in the pause menu or Settings → Touch controls';
+const TOUCH_LINES = Object.freeze({
+    arcade: `Arcade stick — the left stick steers pitch and roll · throttle is automatic, hold BOOST for full throttle · ${TOUCH_WEAPONS}`,
+    tilt: `Tilt — tilt the phone to steer pitch and roll (LEVEL recentres) · throttle is automatic, hold BOOST for full throttle · ${TOUCH_WEAPONS}`,
+    pro: `Pro dual-wheels — left wheel pitch and yaw · right wheel throttle and roll (Settings → Touch wheels to rearrange) · ${TOUCH_WEAPONS} · TILT steers by tilting the phone (LEVEL recentres)`,
+    hybrid: `Hybrid — tilt the phone to steer pitch and roll (LEVEL recentres) · the small right stick gives yaw and throttle · ${TOUCH_WEAPONS}`,
+});
+/**
+ * What a phone preset does, in one sentence.
+ * @param {'arcade' | 'tilt' | 'pro' | 'hybrid'} preset an unknown name is described as the Arcade stick
+ */
+export function touchControlsLine(preset) {
+    const line = typeof preset === 'string' && Object.hasOwn(TOUCH_LINES, preset) ? TOUCH_LINES[preset] : TOUCH_LINES.arcade;
+    return `${line} · ${TOUCH_TAIL}`;
 }
