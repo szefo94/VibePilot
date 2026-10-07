@@ -336,5 +336,60 @@ guard('promptsTouchLine', () => {
         && P.touchControlsLine('nope') === arcade && P.touchControlsLine(null) === arcade && P.touchControlsLine('constructor') === arcade;
     check('promptsTouchLine', ok, lines);
 });
+guard('promptsHintLines', () => {
+    const has = (lines, ...parts) => parts.every(part => lines.join('\n').includes(part));
+    const lacks = (lines, ...parts) => parts.every(part => !lines.join('\n').includes(part));
+    const pad = (layout, style, extra = {}) => P.hintLines('pad', { layout, style, ...extra });
+    // keyboard and mouse: the pilot's own keys
+    const kbm = P.hintLines('kbm', { keys: bindings(), mouseSteering: false }), mouse = P.hintLines('kbm', { keys: bindings(), mouseSteering: true });
+    const rebound = P.hintLines('kbm', { keys: bindings({ missile: ['KeyY'] }) }), unbound = P.hintLines('kbm', { keys: bindings({ laser: [] }) });
+    const reserved = P.hintLines('kbm', { keys: bindings({ missile: ['Enter', 'KeyY'], bomb: ['Tab'] }) }); // a stored reserved key drives nothing: it is not named
+    const printed = P.hintLines('kbm', { keys: bindings(), layoutMap: { get: code => (code === 'KeyQ' ? 'a' : undefined) } });
+    const bare = [P.hintLines('kbm'), P.hintLines('kbm', null), P.hintLines('kbm', { keys: 7 }), P.hintLines('kbm', { keys: { fire: 'Space', missile: [7, null] } })];
+    const keysOk = has(kbm, '↑/↓ pitch', '←/→ roll', 'A/D yaw', 'W/S throttle', 'Space guns', 'R missiles', 'E bombs', 'Q flares', 'X napalm', 'F laser', 'Esc pause', 'Settings → Controls')
+        && lacks(kbm, 'Mouse') && kbm.length === 5 && mouse.length === 6 && mouse.some(line => line.startsWith('Mouse')) && same(mouse.slice(0, 5), kbm)
+        && has(rebound, 'Y missiles') && lacks(rebound, 'R missiles') && has(unbound, '— laser') && lacks(unbound, 'F laser')
+        && has(reserved, 'Y missiles', '— bombs') && lacks(reserved, 'Enter', 'Tab') && has(printed, 'A flares') && lacks(printed, 'Q flares')
+        && bare.every(lines => has(lines, '—/— pitch', '— guns', '— missiles', 'Esc pause'));
+    // touch: one hint per phone preset, naming only what that preset has on screen
+    const touch = Object.fromEntries(C.TOUCH_PRESETS.map(preset => [preset, P.hintLines('touch', { preset })]));
+    const rewired = P.hintLines('touch', { preset: 'pro', wheels: 'roll,pitch,yaw,throttle' });
+    const touchOk = has(touch.arcade, 'BOOST', 'GUN', 'Left stick') && has(touch.tilt, 'LEVEL', 'BOOST', 'GUN', 'Tilt') && lacks(touch.tilt, 'stick')
+        && has(touch.pro, 'Left wheel: pitch ↕ · yaw ↔', 'Right wheel: throttle ↕ · roll ↔', 'GUN', 'TILT') && lacks(touch.pro, 'BOOST')
+        && has(touch.hybrid, 'Tilt', 'LEVEL', 'Small stick: yaw and throttle', 'GUN') && lacks(touch.hybrid, 'BOOST') // no BOOST on the wheels or the Hybrid stick
+        && new Set(Object.values(touch).map(lines => lines.join('\n'))).size === 4 && Object.values(touch).every(lines => has(lines, '⏸ pause', 'MSL FLR BOMB NAP LASER'))
+        && has(rewired, 'Left wheel: roll ↕ · pitch ↔', 'Right wheel: yaw ↕ · throttle ↔')
+        && ['nope', 'constructor', null, undefined, 7].every(preset => same(P.hintLines('touch', { preset }), touch.arcade)) && same(P.hintLines('touch'), touch.arcade)
+        && ['pitch,yaw', 'pitch,pitch,yaw,roll', 7, null, 'a,b,c,d'].every(wheels => same(P.hintLines('touch', { preset: 'pro', wheels }), touch.pro));
+    // gamepad: the layout the pad flies, with the names printed on that controller
+    const arcade = Object.fromEntries(P.PROMPT_STYLES.map(style => [style, pad('arcade', style)]));
+    const classic = pad('classic', 'xbox'), joycon = pad('joycon', 'joycon'), joyconLetters = pad('joycon', 'nintendo');
+    const swapped = pad('arcade', 'xbox', { swapSticks: true }), swappedClassic = pad('classic', 'xbox', { swapSticks: true });
+    const padOk = has(arcade.xbox, 'Left stick: pitch and roll', 'Right stick: yaw and throttle', 'RT guns · LT missiles', 'LB flares · RB bombs · A napalm', 'D-pad: camera and radar', 'Menu pause', 'Settings → Controls → Gamepad → Classic')
+        && has(arcade.nintendo, 'ZR guns', 'ZL missiles', 'L flares', 'R bombs', 'B napalm', '+ pause') && has(arcade.deck, 'R2 guns', 'L2 missiles', 'L1 flares', 'R1 bombs', 'A napalm', 'Menu pause')
+        && arcade.deck.every(line => !/\b(LT|RT|LB|RB)\b/.test(line)) && has(arcade.playstation, 'R2 guns', 'L2 missiles', '✕ napalm', 'Options pause')
+        // Classic: the mapping the game had before the layouts; a pilot who chose it is not pointed back at it
+        && has(classic, 'Left stick: yaw and throttle', 'Right stick: roll and pitch', 'RT guns', 'X missiles', 'A / B bombs', 'Y flares', 'LB napalm', 'RB laser', 'D-pad: camera and radar', 'Menu pause') && lacks(classic, 'Classic')
+        // swap sticks (Settings → Controls → Gamepad) swaps the two stick lines
+        && has(swapped, 'Right stick: pitch and roll', 'Left stick: yaw and throttle') && has(swappedClassic, 'Right stick: yaw and throttle', 'Left stick: roll and pitch')
+        // one Joy-Con held sideways: its own compact layout, by position — one stick, no D-pad, no triggers
+        && has(joycon, 'Stick: pitch and roll', 'hold the bottom button to boost', 'SR guns · SL missiles', 'Right button bombs · left button flares · top button napalm', '+ or − button pause')
+        && joycon.every(line => !/right stick|left stick|d-pad|ZR|ZL/i.test(line)) && same(pad('joycon', 'joycon', { swapSticks: true }), joycon)
+        && has(joyconLetters, 'hold B to boost', 'R guns · L missiles', 'A bombs') // Button prompts = Nintendo over a single Joy-Con: letters
+        // the lines follow the layout tables: the button of every action a line names comes from PAD_BUTTONS
+        && ['missile', 'flares', 'bomb', 'napalm', 'pause'].every(action => L.PAD_BUTTONS.arcade[action].every(i => has(arcade.xbox, P.glyph('xbox', i))))
+        && ['missile', 'flares', 'bomb', 'napalm', 'laser', 'pause'].every(action => L.PAD_BUTTONS.classic[action].every(i => has(classic, P.glyph('xbox', i))))
+        && same(pad('nope', 'xbox'), arcade.xbox) && same(pad('arcade', 'nope'), arcade.xbox) && same(P.hintLines('pad'), arcade.xbox)
+        && same(pad('arcade', 'joycon'), arcade.nintendo); // position names belong to the single Joy-Con's own layout
+    // every hint: 3 to 6 short lines of text, a fresh list each time; a kind that is no input mode has none
+    const all = [kbm, mouse, rebound, unbound, reserved, printed, ...bare, ...Object.values(touch), rewired, swapped, swappedClassic,
+        ...['arcade', 'classic', 'joycon'].flatMap(layout => [...P.PROMPT_STYLES, 'joycon'].map(style => pad(layout, style)))];
+    const shaped = all.every(lines => Array.isArray(lines) && lines.length >= 3 && lines.length <= 6 && lines.every(line => typeof line === 'string' && line.trim() !== '' && line.length <= 64));
+    P.hintLines('touch', { preset: 'arcade' }).push('scribble'); P.hintLines('pad', { layout: 'arcade', style: 'xbox' }).length = 0;
+    const fresh = same(P.hintLines('touch', { preset: 'arcade' }), touch.arcade) && same(pad('arcade', 'xbox'), arcade.xbox);
+    const none = ['nope', '', undefined, null, 'constructor', 7].every(kind => same(P.hintLines(kind, { keys: bindings() }), []));
+    check('promptsHintLines', keysOk && touchOk && padOk && shaped && fresh && none,
+        { keysOk, touchOk, padOk, shaped, fresh, none, kbm: mouse, touch, arcade: arcade.xbox, classic, joycon });
+});
 
 process.exit(failures ? 1 : 0);

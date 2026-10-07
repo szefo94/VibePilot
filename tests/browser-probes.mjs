@@ -3212,6 +3212,145 @@ const probes = {
         return { first, asText, outOfTheWay, dismissed, once, pass: first && asText && outOfTheWay && dismissed && once,
             lines: shown.lines, shownAt: shown.shownAt, menu: [menu.displayed, menu.seen], gone: [gone.displayed, gone.seen, gone.stored], next: [next.displayed, next.showing, next.elapsed, next.seen] };
     }, { query: '', init: () => { Object.defineProperty(navigator, 'keyboard', { configurable: true, value: { getLayoutMap: async () => new Map([['KeyE', '<i>E</i>']]) } }); } }),
+    // POL-02 / PAD-03: the hint for every input — a phone preset, a gamepad with its own button names, one Joy-Con.
+    // It follows a change of input in mid-flight, counts flight time only (not frames, not pauses), never blocks a
+    // stick, and comes back when Settings → Show controls hint again asks for it.
+    hintModes: Object.assign(async page => {
+        const gameUrl = page.url();
+        /** Give a page its own look at the hint: __hint() (state, text, what is on screen) and __frames(n). */
+        const arm = p => p.evaluate(async () => {
+            const { state } = await import('./src/state.js'), { settings } = await import('./src/core/settings.js');
+            const { _hintState } = await import('./src/ui/firstFlightHint.js'), { inputMode } = await import('./src/controls/inputMode.js');
+            const el = document.getElementById('first-flight-hint');
+            window.__state = state;
+            window.__frames = n => new Promise(r => { let i = 0; const f = () => (++i >= n ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); });
+            window.__hint = () => ({
+                ..._hintState(), displayed: !!el && getComputedStyle(el).display !== 'none', text: el?.textContent ?? '', lines: [...(el?.querySelectorAll('li') ?? [])].map(li => li.textContent),
+                seen: settings.hintsSeen, stored: JSON.parse(localStorage.getItem('vibepilot_settings') ?? '{}').hintsSeen ?? null, mode: inputMode().kind,
+                paused: state.isPaused, elapsed: state._gameElapsed, focusInside: !!el?.contains(document.activeElement),
+                notes: [...document.querySelectorAll('.kill-notif')].map(n => n.textContent),
+            });
+        });
+        const look = p => p.evaluate(() => window.__hint());
+        /** Wait (15 s at most) until the game's frame loop has made `test(hint)` true; then the hint as it stands. */
+        const until = async (p, test) => {
+            const ok = await p.waitForFunction(`(${test})(window.__hint())`, null, { timeout: 15000 }).then(() => true, () => false);
+            return { ...(await look(p)), ok };
+        };
+        /** One press of a pad button through the game's own frame loop (three frames down, three up). */
+        const tap = (p, button) => p.evaluate(async button => { window.__press(button); await window.__frames(3); window.__press(button, false); await window.__frames(3); }, button);
+        /** Another page of the game, in a context of its own. */
+        const open = async (context, query, padIds = null) => {
+            const ctx = await page.context().browser().newContext({ viewport: { width: 1440, height: 900 }, ...context }), other = await ctx.newPage(), errors = [];
+            other.on('pageerror', e => errors.push(e.message));
+            if (padIds) await other.addInitScript(PAD_INIT, padIds);
+            await other.goto(new URL(`/index.html${query}`, gameUrl).href, { waitUntil: 'load' });
+            await arm(other);
+            return { other, ctx, errors };
+        };
+        const SETTLE = 300; // ms: a key this long after gamepad input is a key press of its own (inputMode.js)
+
+        // --- a desktop with a DualSense: keyboard first, the pad's hint from its first press ---
+        await arm(page);
+        const kbmFirst = await until(page, 'h => h.displayed && h.kind === "kbm"');
+        await tap(page, 1);                              // the right face button: nothing in flight on the Arcade layout
+        const padHint = await until(page, 'h => h.displayed && h.kind === "pad"');
+        const switched = kbmFirst.ok && kbmFirst.text.includes('Space guns') && kbmFirst.seen === ''
+            && padHint.ok && padHint.mode === 'pad' && ['R2 guns', 'L2 missiles', '✕ napalm', 'Options pause', 'Left stick: pitch and roll'].every(part => padHint.text.includes(part))
+            && !padHint.text.includes('Space') && padHint.seen === '' && padHint.lines.length >= 3 && padHint.lines.length <= 6;
+
+        // paused: not on screen, and its time stands still; resumed: back for the time that is left
+        await tap(page, 9);                              // Options pauses
+        const paused = await until(page, 'h => h.paused');
+        await page.evaluate(() => window.__frames(6));
+        const stillPaused = await look(page);
+        await tap(page, 9);
+        const resumed = await until(page, `h => !h.paused && h.displayed && h.seconds > ${paused.seconds}`);
+        const pausing = paused.ok && !paused.displayed && paused.showing && paused.kind === 'pad' && stillPaused.seconds === paused.seconds && !stillPaused.displayed && stillPaused.seen === ''
+            && resumed.ok && resumed.kind === 'pad' && resumed.seconds < 12;
+
+        // 13 simulated seconds later it has left by itself — whatever the frame rate was — and only this mode is seen
+        await page.evaluate(() => { window.__state._gameElapsed += 13 * 60; });
+        const ranOut = await until(page, 'h => !h.showing');
+        await page.waitForTimeout(SETTLE);
+        await page.keyboard.press('ShiftLeft');          // back on the keyboard: its hint was replaced, never seen
+        const kbmAgain = await until(page, 'h => h.displayed && h.kind === "kbm"');
+        await page.keyboard.press('Enter');              // Enter is "Got it"
+        const entered = await until(page, 'h => !h.showing');
+        const timedOut = ranOut.ok && !ranOut.displayed && ranOut.seen === 'pad' && ranOut.stored === 'pad'
+            && kbmAgain.ok && kbmAgain.text.includes('Space guns') && kbmAgain.seconds < 12 && kbmAgain.seen === 'pad'
+            && entered.ok && !entered.displayed && entered.seen === 'kbm,pad' && !entered.paused;
+
+        // Settings → Show controls hint again: every mode is unseen, and the hint is up on the next flight frames
+        await page.evaluate(async () => { const s = await import('./src/game/session.js'); s.setPaused(true); s.openSettings(); });
+        await page.click('#settings-dialog [data-action="reset-hints"]', { timeout: 5000 }).catch(() => {}); // no button: the checks below say so
+        const asked = await look(page);
+        await page.evaluate(async () => { const s = await import('./src/game/session.js'); s.closeSettings(); s.setPaused(false); });
+        const again = await until(page, 'h => h.displayed');
+        const showAgain = asked.seen === '' && asked.stored === '' && !asked.displayed && asked.notes.some(text => /controls hint will show/i.test(text))
+            && again.ok && again.kind === 'kbm' && again.seconds < 12;
+
+        // --- one Joy-Con held sideways: its own compact layout, by position ---
+        const j = await open({}, '?autostart&invulnerable', [PAD_IDS.joyConR]);
+        await until(j.other, 'h => h.displayed && h.kind === "kbm"');
+        await tap(j.other, 0);                           // the bottom button: boost
+        const joyHint = await until(j.other, 'h => h.displayed && h.kind === "pad"');
+        const joyCon = joyHint.ok && ['SR guns', 'SL missiles', 'bottom button to boost', 'Stick: pitch and roll'].every(part => joyHint.text.includes(part))
+            && joyHint.lines.every(line => !/right stick|d-pad/i.test(line)) && joyHint.lines.length >= 3 && joyHint.lines.length <= 6 && j.errors.length === 0;
+        await j.ctx.close();
+
+        // --- a phone: the preset's hint, clear of every control, and a tap on it is Got it ---
+        const t = await open(PHONE, '?autostart&invulnerable');
+        const phoneHint = await until(t.other, 'h => h.displayed && h.kind === "touch"');
+        const onPhone = await t.other.evaluate(async () => {
+            const { touchAxes, updateTouchAxes } = await import('./src/ui/touch.js');
+            const hint = document.getElementById('first-flight-hint').getBoundingClientRect(), stick = document.querySelector('#touch-controls .tc-left');
+            const apart = sel => { // true when the hint and that control do not share a pixel
+                const el = document.querySelector(sel);
+                if (!el || getComputedStyle(el).display === 'none') return null;
+                const r = el.getBoundingClientRect();
+                return r.width === 0 || r.right <= hint.left || r.left >= hint.right || r.bottom <= hint.top || r.top >= hint.bottom;
+            };
+            const clear = Object.fromEntries(['.tc-left', '.tc-right', '.tc-boost', '.tc-weapons', '.tc-system', '#objective', '#minimap-container', '#ammo-hud', '#motion-indicator', '#player-stats'].map(sel => [sel, apart(sel)]));
+            // push the stick to the right while the hint is up
+            const r = stick.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+            const send = (type, cx) => {
+                const touch = new Touch({ identifier: 1, target: stick, clientX: cx, clientY: y }), held = type === 'touchend' ? [] : [touch];
+                stick.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, changedTouches: [touch], touches: held, targetTouches: held }));
+            };
+            send('touchstart', x); send('touchmove', x + r.width / 3);
+            updateTouchAxes();
+            const roll = touchAxes.roll;
+            send('touchend', x + r.width / 3);
+            return { clear, roll, overlay: document.getElementById('touch-controls').dataset.preset, centre: [hint.left + hint.width / 2, hint.top + hint.height / 2], box: [hint.left, hint.top, hint.right, hint.bottom].map(Math.round), still: window.__hint().displayed };
+        });
+        await t.other.touchscreen.tap(onPhone.centre[0], onPhone.centre[1]);
+        const tapped = await until(t.other, 'h => !h.showing');
+        // the Pro wheels: another hint, with no BOOST to name; and a preset that is not live describes what is flown
+        const pro = await t.other.evaluate(async () => {
+            (await import('./src/core/settings.js')).setSetting('hintsSeen', '');
+            (await import('./src/controls/controls.js')).setControls({ touch: { preset: 'pro' } });
+            await window.__frames(4);
+            return window.__hint();
+        });
+        const flown = await t.other.evaluate(async () => {
+            const { hintLines } = await import('./src/controls/prompts.js'), { settings } = await import('./src/core/settings.js');
+            (await import('./src/controls/controls.js')).setControls({ touch: { preset: 'tilt' } }); // no motion access on this page: the stick is flown
+            await window.__frames(4);
+            const overlay = document.getElementById('touch-controls').dataset.preset;
+            return { overlay, lines: window.__hint().lines, expected: hintLines('touch', { preset: overlay, wheels: settings.touchWheels }) };
+        });
+        const phone = phoneHint.ok && phoneHint.mode === 'touch' && phoneHint.text.includes('BOOST') && phoneHint.text.includes('GUN') && onPhone.overlay === 'arcade'
+            && onPhone.roll > 0.2 && onPhone.still && Object.values(onPhone.clear).every(v => v !== false) && onPhone.clear['.tc-left'] === true && onPhone.clear['.tc-weapons'] === true
+            && tapped.ok && !tapped.displayed && tapped.seen === 'touch' && !tapped.focusInside
+            && pro.displayed && pro.kind === 'touch' && pro.text.includes('Left wheel') && pro.text.includes('Right wheel') && !pro.text.includes('BOOST')
+            && JSON.stringify(flown.lines) === JSON.stringify(flown.expected) && flown.lines.length >= 3 && t.errors.length === 0;
+        await t.ctx.close();
+
+        const pass = switched && pausing && timedOut && showAgain && joyCon && phone;
+        return { switched, pausing, timedOut, showAgain, joyCon, phone, pass, pad: padHint.lines, seconds: [paused.seconds, stillPaused.seconds, resumed.seconds], seen: [ranOut.seen, entered.seen, asked.seen],
+            joy: joyHint.lines, touch: phoneHint.lines, clear: onPhone.clear, box: onPhone.box, roll: onPhone.roll, pro: pro.lines, flown: [flown.overlay, flown.lines[0]], errors: [...j.errors, ...t.errors] };
+    }, { query: '?autostart&invulnerable', init: PAD_INIT, initArg: [PAD_IDS.dualSense] }),
     // SIM-03: single-player Ace Hunt flies exactly as recorded in tests/fixtures/ace-trace.json (same seed, every
     // tier). Each tier is flown twice on fresh loads first: the harness must be deterministic before it is a gate.
     aceTrace: Object.assign(async page => {
