@@ -5,7 +5,7 @@ import { _camOffset, _lookAt, _sv1 } from '../core/scratch.js';
 import { plane } from './plane.js';
 import { keys } from '../input.js';
 import { maxSpeed } from '../config.js';
-import { settings } from '../core/settings.js';
+import { reducedMotion, settings } from '../core/settings.js';
 
 // Game-over free-look orbit
 export const _gameOverPos = new THREE.Vector3();
@@ -15,12 +15,14 @@ const _goOrbitDist = 35;
 // offset the game has always had
 const CHASE = Object.freeze({ close: Object.freeze([0, 6, -16]), normal: Object.freeze([0, 8, -22]), far: Object.freeze([0, 11, -30]) });
 
-// Speed you can feel: the field of view widens with airspeed (dives included), less with prefers-reduced-motion
-const BASE_FOV = 75, FAST_FOV = matchMedia('(prefers-reduced-motion: reduce)').matches ? 80 : 88;
+// Speed you can feel: the field of view widens with airspeed (dives included) — less with reduced motion
+const BASE_FOV = 75;
+/** The field of view at full speed, read every frame: Settings → Reduced motion takes effect in mid-flight (the change glides in). */
+export const fastFov = () => (reducedMotion() ? 80 : 88);
 let fov = BASE_FOV;
 function updateSpeedFov(dt) {
     const k = THREE.MathUtils.clamp((state.speed - 0.3 * maxSpeed) / (1.3 * maxSpeed), 0, 1); // ~cruise → nothing; full dive → all
-    fov += (BASE_FOV + (FAST_FOV - BASE_FOV) * k * k * (3 - 2 * k) - fov) * (1 - Math.pow(0.94, dt)); // smoothstep, eased
+    fov += (BASE_FOV + (fastFov() - BASE_FOV) * k * k * (3 - 2 * k) - fov) * (1 - Math.pow(0.94, dt)); // smoothstep, eased
     if (Math.abs(camera.fov - fov) > 0.02) { camera.fov = fov; camera.updateProjectionMatrix(); }
 }
 

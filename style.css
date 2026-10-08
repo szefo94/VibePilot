@@ -709,10 +709,16 @@ body.touch #settings-dialog { gap: 8px; }
 /* Settings → hide the reference panels */
 body.hide-reference #instructions, body.hide-reference #debug-info, body.hide-reference #map-constraints { display: none; }
 
-/* Respect reduced-motion preferences: no scrolling tickers, banner slides or splash fades */
+/* Reduced motion: no scrolling tickers, banner slides, splash fades or blinking. Two scopes carry the same rules
+   here and further down (combo meter, boss alerts, quest banner):
+     the system's preference — from the first paint, until the player picks Off (body.motion-on);
+     body.reduced-motion    — Settings → Reduced motion On, or Auto with that preference (game/session.js).
+   An animation cut this short ends on the element's own style, which is the visible one for every warning and
+   banner; where it is not (the boss vignette, the close-kill flash) the element gets a rule of its own. */
 @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+    body:not(.motion-on), body:not(.motion-on) *, body:not(.motion-on) *::before, body:not(.motion-on) *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
+body.reduced-motion, body.reduced-motion *, body.reduced-motion *::before, body.reduced-motion *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 /* Settings opened from the pause menu: hide the panel underneath instead of showing it through */
 body:has(#settings-dialog:not([hidden])) #paused { visibility: hidden; }
 
@@ -1052,7 +1058,15 @@ body.touch #rival-panel { top: calc(max(8px, env(safe-area-inset-top)) + 52px); 
 @keyframes combo-bump { from { transform: scale(1.6); } }
 @keyframes combo-close { 0% { opacity: 1; transform: scale(1.3); } 70% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 body.menu-open #combo-meter, body.menu-open #lead-marker { display: none; }
-@media (prefers-reduced-motion: reduce) { #combo-meter.bump .cm-multi, #combo-meter .cm-close.flash { animation-duration: 0.01s; } }
+/* Reduced motion: the multiplier changes without its pop. The close-kill line is invisible but for its flash, so it
+   is not cut short: it shows steadily for the flash's 1.6 s, without the scale */
+@keyframes combo-close-still { from { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+    body:not(.motion-on) #combo-meter.bump .cm-multi { animation-duration: 0.01s; }
+    body:not(.motion-on) #combo-meter .cm-close.flash { animation: combo-close-still 1.6s steps(1) 1 !important; }
+}
+body.reduced-motion #combo-meter.bump .cm-multi { animation-duration: 0.01s; }
+body.reduced-motion #combo-meter .cm-close.flash { animation: combo-close-still 1.6s steps(1) 1 !important; }
 
 /* Freaky mode (ui/bossHud.js): start-menu toggle, alert banner, vignette, boss HP frame */
 .freaky-toggle { margin-top: 6px; font: 15px 'Share Tech Mono', 'Courier New', monospace; letter-spacing: 0.1em; text-transform: uppercase; color: #c9a0ff;
@@ -1099,7 +1113,13 @@ body.menu-open #boss-frame, body.menu-open #boss-alert, body.menu-open #boss-vig
 body.touch #boss-frame { top: calc(max(4px, env(safe-area-inset-top)) + 62px); width: min(420px, 56vw); padding: 4px 8px; } /* below the ammo panel */
 body.touch.boss-up #objective { top: calc(max(4px, env(safe-area-inset-top)) + 138px); } /* and the objective below the boss frame */
 body.touch #boss-frame .bf-title { display: none; }
-@media (prefers-reduced-motion: reduce) { #boss-vignette.on, #boss-frame.enraged, #boss-alert { animation: none; } #boss-vignette.on { opacity: 0.4; } }
+/* Reduced motion: the vignette is a steady tint, the enraged frame does not pulse, the alert comes without its scale-in */
+@media (prefers-reduced-motion: reduce) {
+    body:not(.motion-on) #boss-vignette.on, body:not(.motion-on) #boss-frame.enraged, body:not(.motion-on) #boss-alert { animation: none; }
+    body:not(.motion-on) #boss-vignette.on { opacity: 0.4; }
+}
+body.reduced-motion #boss-vignette.on, body.reduced-motion #boss-frame.enraged, body.reduced-motion #boss-alert { animation: none; }
+body.reduced-motion #boss-vignette.on { opacity: 0.4; }
 
 /* Parasites latched on (entities/minions.js) */
 #parasite-warning { position: fixed; top: 41%; left: 50%; transform: translateX(-50%); z-index: 400; pointer-events: none; white-space: nowrap;
@@ -1127,6 +1147,9 @@ body.touch #parasite-warning { white-space: normal; width: min(420px, 60vw); tex
 #quest-banner.done .qb-name { color: #9cff6a; text-shadow: 0 0 12px #2a8a00, 0 2px 0 #000; }
 #quest-banner.arc .qb-name { color: #ffd23a; font-size: clamp(24px, 5vw, 44px); }
 body.menu-open #quest-comms, body.menu-open #quest-banner { display: none; }
+/* Reduced motion: the banner comes without its scale-in */
+@media (prefers-reduced-motion: reduce) { body:not(.motion-on) #quest-banner { animation: none; } }
+body.reduced-motion #quest-banner { animation: none; }
 body.touch #quest-comms { bottom: auto; top: 30%; width: min(440px, 62vw); font-size: 12px; }
 
 /* First-flight controls hint (ui/firstFlightHint.js): a small panel at the top centre, once per input mode. Only the

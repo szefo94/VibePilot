@@ -88,6 +88,7 @@ async function armMotion(page) {
         const { state } = await import('./src/state.js'), { settings } = await import('./src/core/settings.js');
         const { tubes } = await import('./src/entities/tubes.js'), { collectibles } = await import('./src/entities/registry.js');
         const { HEART_MOTION } = await import('./src/entities/collectibles.js'), { heightAt } = await import('./src/world/terrain.js'), { plane } = await import('./src/player/plane.js');
+        const cam = await import('./src/player/camera.js');
         const tube = tubes.find(t => !t.completed && t.collectibles.length > 0);
         if (!tube) return { error: `the map has no tube that is not flown yet (${tubes.length} tubes)` };
         const free = collectibles.filter(c => c.userData.chain && c.userData.originY - 2.5 > heightAt(c.position.x, c.position.z) + HEART_MOTION.clearance + 15);
@@ -102,6 +103,7 @@ async function armMotion(page) {
                 reduced: document.body.classList.contains('reduced-motion'), motionOn: document.body.classList.contains('motion-on'),
                 setting: settings.reducedMotion ?? null, stored: JSON.parse(localStorage.getItem('vibepilot_settings') ?? '{}').reducedMotion ?? null,
                 elapsed: state._gameElapsed, there: collectibles.includes(heart) && !tube.completed && tube.collectibles.includes(orb),
+                fast: cam.fastFov?.() ?? null, // the field of view the camera widens to at speed
             }),
         };
         return { home: [tube.home.x, tube.home.y, tube.home.z], tubes: tubes.length, hearts: collectibles.length };
@@ -121,6 +123,41 @@ async function pickMotion(page, value) {
     return { ...(await motionSample(page)), picked };
 }
 const backToFlight = page => page.evaluate(async () => { const s = await import('./src/game/session.js'); s.closeSettings(); s.setPaused(false); });
+/**
+ * What the camera and the style sheet make of the motion setting right now, in flight: the field of view the camera
+ * really reaches at full speed; the boss vignette while it is on, the boss alert and the quest banner; and — three
+ * frames after they came up — each blinking warning and a close-kill flash. The warnings and the flash are stand-ins
+ * carrying the real ids, so the game's own elements (which it hides again every frame) are left alone.
+ */
+const motionLook = page => page.evaluate(async () => {
+    const { state } = await import('./src/state.js'), { camera } = await import('./src/core/scene.js'), { maxSpeed } = await import('./src/config.js');
+    const cam = await import('./src/player/camera.js');
+    const frames = n => new Promise(r => { let i = 0; const f = () => (++i >= n ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); });
+    const made = [];
+    const standIn = (id, html = '') => { const el = document.createElement('div'); el.id = id; el.innerHTML = html; document.body.appendChild(el); made.push(el); return el; };
+    const anim = el => { const s = getComputedStyle(el); return { name: s.animationName, seconds: parseFloat(s.animationDuration), count: s.animationIterationCount, opacity: Number(s.opacity) }; };
+    const speed = state.speed;
+    state.speed = maxSpeed * 1.7; cam.updateCamera(600); // a long step at dive speed: the zoom has eased all the way out
+    const fov = camera.fov;
+    state.speed = speed;
+    const vignetteEl = document.getElementById('boss-vignette') ?? standIn('boss-vignette'); // the real one (ui/bossHud.js) when there is one
+    vignetteEl.classList.add('on');
+    const alert = anim(document.getElementById('boss-alert') ?? standIn('boss-alert')), banner = anim(document.getElementById('quest-banner') ?? standIn('quest-banner'));
+    const warningEls = ['flight-warning', 'rival-warning', 'parasite-warning'].map(id => standIn(id, 'WARNING'));
+    const closeEl = standIn('combo-meter', '<div class="cm-close flash">CLOSE KILL</div>').firstChild;
+    await frames(3); // a style read in the frame of the change is still the old value wherever a (cut-short) transition applies
+    const out = { fast: cam.fastFov?.() ?? null, fov, vignette: anim(vignetteEl), alert, banner, warnings: warningEls.map(anim), close: anim(closeEl) };
+    vignetteEl.classList.remove('on');
+    made.forEach(el => el.remove());
+    return out;
+});
+/** Reduced: a gentle zoom, a steady tint, no scale-in, warnings that have stopped blinking and are there, a close kill that shows. */
+const calmLook = l => l.fast === 80 && Math.abs(l.fov - 80) < 0.1 && l.vignette.name === 'none' && l.vignette.opacity === 0.4 && l.alert.name === 'none' && l.banner.name === 'none'
+    && l.warnings.every(w => (w.seconds <= 0.001 || w.count === '1') && w.opacity === 1) && l.close.name === 'combo-close-still' && l.close.opacity === 1;
+/** Motion on: the game's own zoom, pulse, scale-in and blinking. */
+const livelyLook = l => l.fast === 88 && Math.abs(l.fov - 88) < 0.1 && l.vignette.name === 'boss-vignette' && l.vignette.seconds === 1.2 && l.vignette.count === 'infinite'
+    && l.alert.name === 'boss-alert-in' && l.banner.name === 'boss-alert-in' && l.warnings.every(w => w.name === 'flight-warning-blink' && w.seconds >= 0.3 && w.count === 'infinite') && l.close.name === 'combo-close';
+const lookNote = l => `fov ${l.fast}/${Math.round(l.fov * 10) / 10} vignette ${l.vignette.name}@${l.vignette.opacity} alert ${l.alert.name} banner ${l.banner.name} warnings ${l.warnings.map(w => `${w.seconds}s×${w.count}@${w.opacity}`).join(' ')} close ${l.close.name}@${l.close.opacity}`;
 
 // --- Golden ace trace (aceTrace probe) ---
 // A same-seed Ace Hunt flight per difficulty tier, sampled every TRACE_EVERY simulation steps. The fixture was
@@ -3421,14 +3458,14 @@ const probes = {
         if (armed.error) return { error: armed.error, pass: false };
 
         // the default (Auto, no system preference): everything moves, no class, nothing stored
-        const a = await motionSample(page), b = await flyOn(page);
+        const a = await motionSample(page), b = await flyOn(page), lookAuto = await motionLook(page);
         const moving = b.flew && b.there && !sameNumbers(a.tube, b.tube) && !sameNumbers(a.orb, b.orb) && (a.heart[0] !== b.heart[0] || a.heart[2] !== b.heart[2])
             && !b.reduced && !b.motionOn && b.setting === 'auto' && b.stored === null;
 
         // On, from the Settings select: at once, stored, and they hold the place they had at that moment
         const on = await pickMotion(page, 'on');
         await backToFlight(page);
-        const c = await flyOn(page), d = await flyOn(page);
+        const c = await flyOn(page), d = await flyOn(page), lookOn = await motionLook(page);
         const applied = on.picked && on.reduced && !on.motionOn && on.setting === 'on' && on.stored === 'on';
         const flat = s => [s.heart[0], s.heart[2], s.orb[0], s.orb[2]];
         const held = c.flew && d.flew && d.there && d.reduced && sameNumbers(on.tube, c.tube) && sameNumbers(c.tube, d.tube) && !sameNumbers(c.tube.slice(0, 3), armed.home)
@@ -3451,15 +3488,63 @@ const probes = {
             return Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
         });
         await backToFlight(page);
-        const e = await flyOn(page);
+        const e = await flyOn(page), lookOff = await motionLook(page);
         const resumed = sameNumbers(stood.tube, d.tube) && sameNumbers(flat(stood), flat(d))
             && off.picked && !off.reduced && off.motionOn && off.setting === 'off' && off.stored === 'off' && sameNumbers(off.tube, d.tube)
             && step > 0 && step < 1 && e.flew && !e.reduced && !sameNumbers(e.tube, off.tube) && (e.heart[0] !== off.heart[0] || e.heart[2] !== off.heart[2]);
 
-        const pass = moving && applied && held && bobbing && resumed;
-        return { moving, applied, held, bobbing, resumed, pass, ...armed, step, tube: [a.tube, b.tube, on.tube, d.tube, e.tube].map(t => t.slice(0, 3).map(Math.round).join()),
-            heartY: [c.heart[1], d.heart[1]], classes: [b, on, off].map(s => `${s.setting}:${s.reduced ? 'reduced' : ''}${s.motionOn ? 'motion-on' : ''}`), stored: [b.stored, on.stored, off.stored] };
+        // the camera and the alerts follow the same switch, read live: 88° and the game's own pulse, scale-in and
+        // blinking by default and with Off; 80°, a steady tint, no scale-in and steady warnings with On
+        const calmer = livelyLook(lookAuto) && b.fast === 88 && calmLook(lookOn) && on.fast === 80 && livelyLook(lookOff) && off.fast === 88;
+
+        const pass = moving && applied && held && bobbing && resumed && calmer;
+        return { moving, applied, held, bobbing, resumed, calmer, pass, ...armed, step, tube: [a.tube, b.tube, on.tube, d.tube, e.tube].map(t => t.slice(0, 3).map(Math.round).join()),
+            heartY: [c.heart[1], d.heart[1]], classes: [b, on, off].map(s => `${s.setting}:${s.reduced ? 'reduced' : ''}${s.motionOn ? 'motion-on' : ''}`), stored: [b.stored, on.stored, off.stored],
+            looks: [lookAuto, lookOn, lookOff].map(lookNote) };
     }, { query: '?autostart&seed=4242&invulnerable' }),
+    // POL-01: a system that asks for reduced motion (prefers-reduced-motion: reduce). Auto, the default, follows it:
+    // the page loads calm — tubes at their start place, 80°, steady alerts, also from the style sheet alone, before
+    // any script has run. Off is the player's own choice and brings the motion back; Auto calms it again; and Auto
+    // follows the system when its preference changes while the page is open.
+    reducedMotionOs: Object.assign(async page => {
+        await worldReady(page);
+        const armed = await armMotion(page);
+        if (armed.error) return { error: armed.error, pass: false };
+        const classes = s => `${s.setting}:${s.reduced ? 'reduced' : ''}${s.motionOn ? 'motion-on' : ''}`;
+        const flat = s => [s.heart[0], s.heart[2], s.orb[0], s.orb[2]];
+
+        const a = await motionSample(page), b = await flyOn(page), lookAuto = await motionLook(page);
+        await page.evaluate(() => document.body.classList.remove('reduced-motion')); // as on the first paint: no script has set a class yet
+        const lookBare = await motionLook(page);
+        await page.evaluate(() => document.body.classList.add('reduced-motion'));
+        const follows = b.flew && b.there && a.reduced && !a.motionOn && a.setting === 'auto' && a.stored === null && a.fast === 80
+            && sameNumbers(a.tube, [...armed.home, 0]) && sameNumbers(a.tube, b.tube) && sameNumbers(flat(a), flat(b)) && a.heart[1] !== b.heart[1]
+            && calmLook(lookAuto) && calmLook(lookBare);
+
+        const off = await pickMotion(page, 'off');
+        await backToFlight(page);
+        const c = await flyOn(page), lookOff = await motionLook(page);
+        const overrides = off.picked && !off.reduced && off.motionOn && off.setting === 'off' && off.stored === 'off' && off.fast === 88
+            && c.flew && !sameNumbers(c.tube, off.tube) && (c.heart[0] !== off.heart[0] || c.heart[2] !== off.heart[2]) && livelyLook(lookOff);
+
+        const auto = await pickMotion(page, 'auto');
+        await backToFlight(page);
+        const d = await flyOn(page), e = await flyOn(page), lookBack = await motionLook(page);
+        const restored = auto.picked && auto.reduced && !auto.motionOn && auto.setting === 'auto' && auto.stored === 'auto' && auto.fast === 80
+            && d.flew && e.flew && sameNumbers(auto.tube, d.tube) && sameNumbers(d.tube, e.tube) && sameNumbers(flat(d), flat(e)) && calmLook(lookBack);
+
+        // the system's preference changes while the page is open: Auto follows it both ways, with no reload
+        const hasClass = want => page.waitForFunction(`document.body.classList.contains('reduced-motion') === ${want}`, null, { timeout: 15000 }).then(() => true, () => false);
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        const lifted = await hasClass(false), f = await motionSample(page);
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        const asked = await hasClass(true), g = await motionSample(page);
+        const live = lifted && !f.reduced && !f.motionOn && f.fast === 88 && asked && g.reduced && !g.motionOn && g.fast === 80 && g.setting === 'auto';
+
+        const pass = follows && overrides && restored && live;
+        return { follows, overrides, restored, live, pass, ...armed, tube: [a.tube, b.tube, off.tube, c.tube, e.tube].map(t => t.slice(0, 3).map(Math.round).join()),
+            classes: [a, off, auto, f, g].map(classes), stored: [a.stored, off.stored, auto.stored], looks: [lookAuto, lookBare, lookOff, lookBack].map(lookNote) };
+    }, { query: '?autostart&seed=4242&invulnerable', context: { reducedMotion: 'reduce' } }),
     // SIM-03: single-player Ace Hunt flies exactly as recorded in tests/fixtures/ace-trace.json (same seed, every
     // tier). Each tier is flown twice on fresh loads first: the harness must be deterministic before it is a gate.
     aceTrace: Object.assign(async page => {

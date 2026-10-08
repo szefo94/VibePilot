@@ -62,12 +62,16 @@ export const difficulty = () => DIFFICULTY_PRESETS[settings.difficulty];
 export const rivalSkill = () => RIVAL_SKILL[ACE_TIER[settings.difficulty]];
 /** The system's reduce-motion preference as a live query, or null where there is no matchMedia (Node). */
 export const motionQuery = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)') ?? null;
+// Its answer is kept here and renewed by its own change event. It is not read from the query every frame: in
+// Chrome a read of .matches that comes before the event is due uses the change up, and the event never fires.
+let systemReducesMotion = !!motionQuery?.matches;
+motionQuery?.addEventListener?.('change', e => { systemReducesMotion = e.matches; }); // registered first: later listeners (game/session.js) see the new answer
 /**
  * Less motion wanted, read live: the player's own On, or Auto while the system asks for it. Off is an explicit
  * choice and wins over the system. Visual only — tubes and hearts hold still (effects/effects.js), the speed zoom is
  * gentler (player/camera.js), and style.css calms its animations under body.reduced-motion (game/session.js).
  */
-export const reducedMotion = () => settings.reducedMotion === 'on' || (settings.reducedMotion === 'auto' && !!motionQuery?.matches);
+export const reducedMotion = () => settings.reducedMotion === 'on' || (settings.reducedMotion === 'auto' && systemReducesMotion);
 
 /** Validate, store and broadcast one setting. */
 export function setSetting(key, value) {
