@@ -9,6 +9,8 @@ const MAX_VOICES = 24;
 
 let ctx = null, master = null, activeVoices = 0;
 const masterGain = () => (settings.muted ? 0 : settings.volume);
+/** The master level every sound is played at right now: 0 while muted, else the volume. Read-only, for the settings audit probe. */
+export function _masterLevel() { return masterGain(); }
 const noiseBuffers = new Map(); // `${duration}|${decay}` → AudioBuffer
 
 function unlock() {
