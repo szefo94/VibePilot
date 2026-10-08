@@ -67,6 +67,9 @@ const DECK = {
     userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36',
 };
 
+/** Open every folding group of the Settings dialog, so a probe can drive a control in any of them (Display and Controls start folded). */
+const unfoldSettings = page => page.evaluate(() => { for (const group of document.querySelectorAll('#settings-dialog details.settings-group')) group.open = true; });
+
 const worldReady = page => page.waitForFunction(async () => {
     const { groundUnits } = await import('./src/entities/registry.js');
     return groundUnits.length > 20;
@@ -119,6 +122,7 @@ async function flyOn(page, frames = MOTION_WAIT) {
 /** Pause, open Settings and pick a Reduced motion value in its select (a real input event). Resolves to a sample; the game stays paused in Settings. */
 async function pickMotion(page, value) {
     await page.evaluate(async () => { const s = await import('./src/game/session.js'); s.setPaused(true); s.openSettings(); });
+    await unfoldSettings(page); // Reduced motion is in the Display group
     const picked = await page.selectOption('#settings-dialog [data-setting="reducedMotion"]', value, { timeout: 5000 }).then(() => true, () => false); // no select: the checks say so
     return { ...(await motionSample(page)), picked };
 }
@@ -395,6 +399,90 @@ const probes = {
         const back = restored.live === true && restored.stored === true && restored.box === true && restoredFlying.cursor === 'block' && restoredFlying.playing;
         return { before, touched, afterVolume, unchecked, rechecked, off, reloaded, restored, restoredFlying, checks: { start, suspended, kept, chosen, persisted, back }, pass: start && suspended && kept && chosen && persisted && back };
     },
+    // POL-03 (research Pitfall 11): Settings fits a phone held sideways, at 844 × 390 and at 667 × 375. Four folding
+    // groups keep the first screen short; nothing scrolls sideways, folded or with every group open; every setting
+    // and control field can be scrolled onto the screen; Done can be reached and tapped. And the touch ☾ / ☀ button
+    // agrees with the Time of day select and the T key, whichever of them changed it — also when the page loads at night.
+    settingsPhone: Object.assign(async page => {
+        const DONE = '#settings-dialog [data-action="close-settings"]';
+        const openSettings = () => page.evaluate(async () => { const s = await import('./src/game/session.js'); s.setPaused(true); s.openSettings(); });
+        /** The open dialog on this screen: its groups as they come, sideways overflow folded and unfolded, every field and Done brought on screen. */
+        const fit = () => page.evaluate(() => {
+            const d = document.getElementById('settings-dialog'), vw = innerWidth, vh = innerHeight;
+            const groups = [...d.querySelectorAll('details.settings-group')];
+            const sideways = () => Math.max(d.scrollWidth - d.clientWidth, document.documentElement.scrollWidth - vw, ...groups.map(g => Math.ceil(g.getBoundingClientRect().right) - vw));
+            const onScreen = r => r.width > 0 && r.height > 0 && r.left >= 0 && r.right <= vw && r.top >= 0 && r.bottom <= vh;
+            d.scrollTop = 0;
+            const open = Object.fromEntries(groups.map(g => [g.id.replace('settings-', ''), g.open]));
+            const firstScreen = ['sound', 'game'].every(name => { const s = d.querySelector(`#settings-${name} > summary`); return !!s && onScreen(s.getBoundingClientRect()); });
+            const headers = groups.map(g => Math.round(g.querySelector('summary').getBoundingClientRect().height));
+            const folded = sideways();
+            for (const g of groups) g.open = true;
+            const unfolded = sideways();
+            const fields = [...d.querySelectorAll('[data-setting], [data-control]')], lost = [];
+            for (const el of fields) {
+                el.scrollIntoView({ block: 'center' });
+                if (!onScreen(el.getBoundingClientRect())) lost.push(el.dataset.setting ?? el.dataset.control);
+            }
+            const done = d.querySelector('[data-action="close-settings"]');
+            done.scrollIntoView({ block: 'center' });
+            const r = done.getBoundingClientRect();
+            return {
+                screen: [vw, vh], open, firstScreen, headers, folded, unfolded, lost, tall: d.scrollHeight > d.clientHeight,
+                settings: d.querySelectorAll('[data-setting]').length, fields: fields.length,
+                done: onScreen(r) && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === done,
+            };
+        });
+        const shown = () => page.evaluate(() => !document.getElementById('settings-dialog').hidden);
+        const fits = f => f.firstScreen && f.open.sound && f.open.game && !f.open.display && f.folded <= 0 && f.unfolded <= 0 && f.lost.length === 0
+            && f.settings === 13 && f.fields >= 26 && f.headers.length === 4 && f.headers.every(h => h >= 40) && f.done;
+
+        await worldReady(page);
+        await openSettings();
+        const wide = await fit();
+        await page.tap(DONE);
+        const wideClosed = !(await shown());
+
+        // --- ☾ / ☀: the button shows what a tap switches to, whoever changed the time of day ---
+        const time = () => page.evaluate(async () => ({
+            time: (await import('./src/core/settings.js')).settings.timeOfDay,
+            glyph: document.querySelector('#touch-controls [data-tap="daynight"]')?.textContent ?? null,
+            select: document.querySelector('#settings-dialog [data-setting="timeOfDay"]').value,
+        }));
+        await openSettings();
+        const atDay = await time();
+        await page.evaluate(async () => { (await import('./src/core/settings.js')).setSetting('timeOfDay', 'night'); });
+        const setNight = await time();
+        await page.evaluate(() => { // a finger on the button (it sits under the dialog, so the touch is handed to it)
+            const b = document.querySelector('#touch-controls [data-tap="daynight"]'), t = new Touch({ identifier: 1, target: b, clientX: 0, clientY: 0 });
+            b.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: true, changedTouches: [t], touches: [t], targetTouches: [t] }));
+        });
+        const tapped = await time();
+        await page.selectOption('#settings-dialog [data-setting="timeOfDay"]', 'night');
+        const picked = await time();
+        await page.evaluate(async () => { const s = await import('./src/game/session.js'); s.closeSettings(); s.setPaused(false); });
+        await page.keyboard.press('KeyT'); // in flight
+        await openSettings();
+        const keyed = await time();
+        await page.evaluate(async () => { (await import('./src/core/settings.js')).setSetting('timeOfDay', 'night'); });
+
+        // --- a smaller phone, loaded at that size and at night ---
+        await page.setViewportSize({ width: 667, height: 375 });
+        await page.reload({ waitUntil: 'load' });
+        await worldReady(page);
+        await page.waitForFunction(() => !!document.querySelector('#touch-controls [data-tap="daynight"]'), null, { timeout: 15000 }).catch(() => {});
+        await openSettings();
+        const builtAtNight = await time();
+        const small = await fit();
+        await page.tap(DONE);
+        const smallClosed = !(await shown());
+        await page.evaluate(async () => { (await import('./src/core/settings.js')).setSetting('timeOfDay', 'day'); });
+
+        const phone = fits(wide) && wide.screen.join() === '844,390' && wideClosed && fits(small) && small.screen.join() === '667,375' && smallClosed;
+        const look = (t, when, glyph) => t.time === when && t.select === when && t.glyph === glyph;
+        const dayNight = look(atDay, 'day', '☾') && look(setNight, 'night', '☀') && look(tapped, 'day', '☾') && look(picked, 'night', '☀') && look(keyed, 'day', '☾') && look(builtAtNight, 'night', '☀');
+        return { phone, dayNight, wide, small, wideClosed, smallClosed, times: [atDay, setNight, tapped, picked, keyed, builtAtNight].map(t => `${t.time}/${t.glyph}/${t.select}`), pass: phone && dayNight };
+    }, { query: '?autostart&invulnerable', context: PHONE }),
     // #19 / section 5: "Replay this map" reloads the same seed (identical islets) and skips the start menu
     async replay(page) {
         await worldReady(page);
@@ -2896,6 +2984,7 @@ const probes = {
 
         // Settings: Normal for both is today's view — the offset (0, 8, −22) in the plane's axes
         await page.evaluate(async () => { (await import('./src/game/session.js')).openSettings(); });
+        await unfoldSettings(page); // both selects are in the Display group
         await page.selectOption('[data-setting="cameraView"]', 'far');
         const pickedFar = await read();
         await page.selectOption('[data-setting="cameraView"]', 'normal');
@@ -2977,7 +3066,9 @@ const probes = {
                         awaiting: state.awaitingStart, paused: state.isPaused, napalm: state.napalmAmmo, bombs: state.bombAmmo,
                         settings: !document.getElementById('settings-dialog').hidden,
                         pauseShown: getComputedStyle(document.getElementById('paused')).display !== 'none',
-                        focus: d.action ?? d.setting ?? d.tab ?? d.preset ?? (d.keyAction ? `key:${d.keyAction}` : null) ?? el?.tagName ?? null,
+                        // a Settings group's header reads group:sound, group:game, group:display, group:controls
+                        focus: d.action ?? d.setting ?? d.tab ?? d.preset ?? (d.keyAction ? `key:${d.keyAction}` : null)
+                            ?? (el?.tagName === 'SUMMARY' && el.parentElement.id ? `group:${el.parentElement.id.replace('settings-', '')}` : null) ?? el?.tagName ?? null,
                         hangar: !!document.getElementById('hangar'), inHangar: !!el?.closest?.('#hangar'),
                         tab: document.querySelector('#hangar [role="tab"][aria-selected="true"]')?.dataset.tab ?? null,
                         chooser: !!document.getElementById('preset-chooser'), preset: controls().touch.preset,
@@ -3100,30 +3191,35 @@ const probes = {
         const chooser = chooserOpen.chooser && chooserOpen.focus === 'arcade' && chooserOpen.preset === null && nextCard.focus === 'tilt'
             && !chooserBack.chooser && chooserBack.preset === 'arcade' && chooserBack.awaiting;
 
-        // Settings: a slider and a select by D-pad left / right; a folded group by confirm
+        // Settings: a slider and a select by D-pad left / right; a folded group by confirm. Settings opens on its
+        // first group's header (Sound); the volume slider is the next control down
         await focusOn('settings');
         const inSettings = await press(0);
+        const onVolume = await press(13);
         const volUp = await press(15);
         const volDown = await press(14);
         const onDifficulty = await focusOn('difficulty');
         const harder = await press(15);
         const hardest = await press(15);          // the last option: it stays
         const normalAgain = await press(14);
-        const onSummary = await focusOn('SUMMARY');
+        await focusOn('timeOfDay');               // the last control of the Game group
+        const onDisplay = await press(13);        // Display starts folded: only its header is in the way …
+        const onSummary = await press(13);        // … and the next press is on the Controls header
         const folded = await press(0);            // the group was opened for the pad (06-05); confirm on its header folds it
         const pastFolded = await press(13);       // a folded group's controls are not in the way: next is the button under the group
         const backOnSummary = await press(12);
         const unfolded = await press(0);
-        const intoGroup = await press(13);        // … and an open group's controls come next
+        const intoGroup = await press(13);        // … and an open group's controls come next: Mouse steering is its first
+        const onSlot = await focusOn('key:pitchUp');
         const waiting = await press(0);           // a key slot waits for a key
         const cancelled = await press(1);         // back cancels the wait; Settings stays
         const settingsBack = await press(1);      // back again: Settings closes
-        const adjust = inSettings.settings && inSettings.focus === 'volume' && volUp.group === true // the group opens a moment after Settings does (06-05)
+        const adjust = inSettings.settings && inSettings.focus === 'group:sound' && onVolume.focus === 'volume' && volUp.group === true // the Controls group opens a moment after Settings does (06-05)
             && near(volUp.volume, inSettings.volume + 0.05) && volUp.storedVolume === volUp.volume && near(volDown.volume, inSettings.volume)
             && onDifficulty.focus === 'difficulty' && onDifficulty.difficulty === 'normal' && harder.difficulty === 'hard' && hardest.difficulty === 'hard' && normalAgain.difficulty === 'normal';
-        const group = onSummary.focus === 'SUMMARY' && onSummary.group === true && folded.group === false && folded.focus === 'SUMMARY'
-            && pastFolded.focus === 'reset-hints' && backOnSummary.focus === 'SUMMARY' // Show controls hint again (06-07) sits between the group and Done
-            && unfolded.group === true && intoGroup.focus === 'key:pitchUp'
+        const group = onDisplay.focus === 'group:display' && onSummary.focus === 'group:controls' && onSummary.group === true && folded.group === false && folded.focus === 'group:controls'
+            && pastFolded.focus === 'reset-hints' && backOnSummary.focus === 'group:controls' // Controls is the last group (06-09): Show controls hint again (06-07) still sits between it and Done
+            && unfolded.group === true && intoGroup.focus === 'mouseSteering' && onSlot.focus === 'key:pitchUp'
             && waiting.capturing && waiting.settings && !cancelled.capturing && cancelled.settings && cancelled.focus === 'key:pitchUp'
             && !settingsBack.settings && settingsBack.awaiting && settingsBack.focus === 'settings';
 
@@ -3152,14 +3248,16 @@ const probes = {
         const thrownDown = await stick(1, 1);
         await stick(1, 0);
         const bottomAtStart = await press(0);     // the bottom button is back: Settings does not open
-        const rightOpens = await press(1);        // the right button confirms
+        const rightOpens = await press(1);        // the right button confirms: Settings, on its first group's header
+        const toVolume = await stick(1, 1);       // one push down: the volume slider
+        await stick(1, 0);
         const stickRight = await stick(0, 1);     // stick right: the focused volume slider, one step
         const stickHeld = await stick(0, 1, 4);
         await stick(0, 0);
         const bottomCloses = await press(0);      // the bottom button goes back out of Settings
         const joycon = jcStart.focus === 'start' && down1.focus === 'hangar' && held.focus === 'hangar' && eased.focus === 'hangar' && pushedAgain.focus === 'hangar'
             && down2.focus === 'settings' && thrownUp.focus === 'hangar' && thrownDown.focus === 'settings'
-            && !bottomAtStart.settings && bottomAtStart.awaiting && rightOpens.settings && rightOpens.focus === 'volume'
+            && !bottomAtStart.settings && bottomAtStart.awaiting && rightOpens.settings && rightOpens.focus === 'group:sound' && toVolume.focus === 'volume'
             && near(stickRight.volume, rightOpens.volume + 0.05) && stickHeld.volume === stickRight.volume
             && !bottomCloses.settings && bottomCloses.awaiting;
 
@@ -3172,7 +3270,7 @@ const probes = {
             tabs: [hangarOpens.tab, tabRight.tab, tabLeft.tab, intoPanel.focus, hangarBack.focus],
             cards: [chooserOpen.focus, nextCard.focus, chooserBack.preset],
             volumes: [inSettings.volume, volUp.volume, volDown.volume, stickRight.volume], difficulty: [harder.difficulty, hardest.difficulty, normalAgain.difficulty],
-            folded: [onSummary.group, folded.group, pastFolded.focus, unfolded.group, intoGroup.focus, waiting.capturing, cancelled.capturing, cancelled.settings],
+            folded: [inSettings.focus, onDisplay.focus, onSummary.focus, onSummary.group, folded.group, pastFolded.focus, unfolded.group, intoGroup.focus, onSlot.focus, waiting.capturing, cancelled.capturing, cancelled.settings],
             toggles: [confirmThenEnter.toggles, enterThenConfirm.toggles, enterAlone.toggles, confirmAlone.toggles],
             sticks: [down1.focus, held.focus, pushedAgain.focus, down2.focus, thrownUp.focus, thrownDown.focus],
         };
@@ -3268,6 +3366,7 @@ const probes = {
         // an XInput pad hides its brand: Xbox names — until Settings → Button prompts says Nintendo
         const xinput = await press(12, PAD_IDS.xinput);
         await page.evaluate(async () => { (await import('./src/game/session.js')).openSettings(); });
+        await unfoldSettings(page); // Button prompts is in the Display group
         await page.selectOption('[data-setting="promptStyle"]', 'nintendo');
         const picked = await look();
         await page.evaluate(async () => { (await import('./src/game/session.js')).closeSettings(); document.querySelector('#start-menu [data-action="start"]').focus(); });

@@ -153,6 +153,11 @@ function enable() {
     makeWheel('left', root.querySelector('.tc-left'));
     makeWheel('right', root.querySelector('.tc-right'));
     laserButton = root.querySelector('[data-tap="laser"]');
+    // ☾ / ☀ shows what a tap switches to, whoever changed the time of day: this button, the T key or Settings
+    const dayNight = root.querySelector('[data-tap="daynight"]');
+    const syncDayNight = () => { dayNight.textContent = settings.timeOfDay === 'night' ? '☀' : '☾'; };
+    onSettingChange(key => { if (key === 'timeOfDay') syncDayNight(); });
+    syncDayNight();
     buildTouchSettings();
     applyPreset();
     onControlsChange(applyPreset);
@@ -200,7 +205,7 @@ function releaseAll() {
 
 function tap(action, button) {
     if (action === 'pause') { togglePause(); return; }
-    if (action === 'daynight') { setSetting('timeOfDay', settings.timeOfDay === 'night' ? 'day' : 'night'); button.textContent = settings.timeOfDay === 'night' ? '☀' : '☾'; return; }
+    if (action === 'daynight') { setSetting('timeOfDay', settings.timeOfDay === 'night' ? 'day' : 'night'); return; } // the glyph follows the setting (syncDayNight)
     if (action === 'laser') { aimingLaser.visible = !aimingLaser.visible; button.setAttribute('aria-pressed', String(aimingLaser.visible)); return; }
     if (!flying()) return;
     if (action === 'missile') tryFireMissile();
@@ -404,7 +409,9 @@ function buildTouchSettings() {
     }));
     const box = make('fieldset', { className: 'tc-layout' }, make('legend', { textContent: 'Touch controls' }),
         row('Preset', presetSelect), sliders.sensitivity, sliders.deadzone, invert, sliders.size, sliders.opacity, wheelPickers);
-    dialog.querySelector('.menu-buttons')?.before(box);
+    // First in the Controls group, which starts open on a touch device (it is what a phone player comes here for)
+    const group = dialog.querySelector('#settings-controls');
+    if (group) { group.querySelector('summary')?.after(box); group.open = true; } else dialog.querySelector('.menu-buttons')?.before(box);
 
     /** The fields show the saved preset (the Arcade stick while none is chosen) and its tuning. */
     const sync = () => {

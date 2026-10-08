@@ -168,58 +168,71 @@
     <!-- Settings (persisted) -->
     <div id="settings-dialog" class="menu-screen" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
         <h2 id="settings-title">Settings</h2>
-        <label>Volume <input type="range" min="0" max="1" step="0.05" data-setting="volume"></label>
-        <label><span>Mute (<span data-key-label="mute">V</span>)</span> <input type="checkbox" data-setting="muted"></label>
-        <label><span>Mouse steering <small class="touch-note">(off while touch controls are active)</small></span> <input type="checkbox" data-setting="mouseSteering"></label>
-        <label>Invert pitch (keyboard &amp; mouse) <input type="checkbox" data-setting="invertPitch"></label>
-        <label>Difficulty (enemies and aces)
-            <select data-setting="difficulty">
-                <option value="easy">Easy — softer fire, aces guns only</option>
-                <option value="normal">Normal — aces add missiles, flares</option>
-                <option value="hard">Hard — hard-hitting, sharp aces, full kit</option>
-            </select>
-        </label>
-        <label><span>Ace Hunt (Shift+<span data-key-label="aceSpawn">H</span>)</span> <input type="checkbox" data-setting="aceHunt"></label>
-        <label><span>Freaky mode: a monster story — quests leading to giant bosses (<span data-key-label="bossSummon">K</span> summons one)</span> <input type="checkbox" data-setting="freakyMode"></label>
-        <label><span>Time of day (<span data-key-label="dayNight">T</span>)</span>
-            <select data-setting="timeOfDay">
-                <option value="day">Day</option>
-                <option value="night">Night</option>
-            </select>
-        </label>
-        <label><span>Camera distance (<span data-key-label="camera">Z</span>)</span>
-            <select data-setting="cameraView">
-                <option value="close">Close</option>
-                <option value="normal">Normal</option>
-                <option value="far">Far</option>
-            </select>
-        </label>
-        <label><span>Radar range (<span data-key-label="radar">O</span>)</span>
-            <select data-setting="radarRange">
-                <option value="near">Near</option>
-                <option value="normal">Normal</option>
-                <option value="far">Far</option>
-            </select>
-        </label>
-        <label>Reduced motion (still tubes and hearts, calmer zoom and alerts)
-            <select data-setting="reducedMotion">
-                <option value="auto">Auto — follow the system</option>
-                <option value="on">On</option>
-                <option value="off">Off</option>
-            </select>
-        </label>
-        <label>Button prompts (gamepad names, confirm / back)
-            <select data-setting="promptStyle">
-                <option value="auto">Auto — from the controller in use</option>
-                <option value="xbox">Xbox</option>
-                <option value="playstation">PlayStation</option>
-                <option value="nintendo">Nintendo</option>
-                <option value="deck">Steam Deck</option>
-            </select>
-        </label>
-        <label>Show controls &amp; debug panels <input type="checkbox" data-setting="showReferencePanels"></label>
-        <!-- Controls (ui/controlsSettings.js): key bindings; the gamepad section fills #settings-pad -->
-        <details class="settings-group" id="settings-controls"><summary>Controls</summary><div id="settings-keys"></div><div id="settings-pad"></div></details>
+        <!-- Four folding groups keep the first screen short on a phone; Sound and Game start open -->
+        <details class="settings-group" id="settings-sound" open>
+            <summary>Sound</summary>
+            <label><span>Volume</span> <input type="range" min="0" max="1" step="0.05" data-setting="volume"></label>
+            <label><span>Mute (<span data-key-label="mute">V</span>)</span> <input type="checkbox" data-setting="muted"></label>
+        </details>
+        <details class="settings-group" id="settings-game" open>
+            <summary>Game</summary>
+            <label><span>Difficulty (enemies and aces)</span>
+                <select data-setting="difficulty">
+                    <option value="easy">Easy — softer fire, aces guns only</option>
+                    <option value="normal">Normal — aces add missiles, flares</option>
+                    <option value="hard">Hard — hard-hitting, sharp aces, full kit</option>
+                </select>
+            </label>
+            <label><span>Ace Hunt (Shift+<span data-key-label="aceSpawn">H</span>)</span> <input type="checkbox" data-setting="aceHunt"></label>
+            <label><span>Freaky mode: a monster story — quests leading to giant bosses (<span data-key-label="bossSummon">K</span> summons one)</span> <input type="checkbox" data-setting="freakyMode"></label>
+            <label><span>Time of day (<span data-key-label="dayNight">T</span>)</span>
+                <select data-setting="timeOfDay">
+                    <option value="day">Day</option>
+                    <option value="night">Night</option>
+                </select>
+            </label>
+        </details>
+        <details class="settings-group" id="settings-display">
+            <summary>Display</summary>
+            <label><span>Reduced motion (still tubes and hearts, calmer zoom and alerts)</span>
+                <select data-setting="reducedMotion">
+                    <option value="auto">Auto — follow the system</option>
+                    <option value="on">On</option>
+                    <option value="off">Off</option>
+                </select>
+            </label>
+            <label><span>Camera distance (<span data-key-label="camera">Z</span>)</span>
+                <select data-setting="cameraView">
+                    <option value="close">Close</option>
+                    <option value="normal">Normal</option>
+                    <option value="far">Far</option>
+                </select>
+            </label>
+            <label><span>Radar range (<span data-key-label="radar">O</span>)</span>
+                <select data-setting="radarRange">
+                    <option value="near">Near</option>
+                    <option value="normal">Normal</option>
+                    <option value="far">Far</option>
+                </select>
+            </label>
+            <label><span>Button prompts (gamepad names, confirm / back)</span>
+                <select data-setting="promptStyle">
+                    <option value="auto">Auto — from the controller in use</option>
+                    <option value="xbox">Xbox</option>
+                    <option value="playstation">PlayStation</option>
+                    <option value="nintendo">Nintendo</option>
+                    <option value="deck">Steam Deck</option>
+                </select>
+            </label>
+            <label><span>Show controls &amp; debug panels</span> <input type="checkbox" data-setting="showReferencePanels"></label>
+        </details>
+        <!-- Controls: on touch devices ui/touch.js puts its Touch controls first and opens the group; ui/controlsSettings.js fills the key bindings (#settings-keys) and the gamepad section (#settings-pad) -->
+        <details class="settings-group" id="settings-controls">
+            <summary>Controls</summary>
+            <label><span>Mouse steering <small class="touch-note">(off while touch controls are active)</small></span> <input type="checkbox" data-setting="mouseSteering"></label>
+            <label><span>Invert pitch (keyboard &amp; mouse)</span> <input type="checkbox" data-setting="invertPitch"></label>
+            <div id="settings-keys"></div><div id="settings-pad"></div>
+        </details>
         <!-- The first-flight controls hint shows once per input (ui/firstFlightHint.js): this asks for it again -->
         <div class="menu-buttons menu-row"><button type="button" data-action="reset-hints">Show controls hint again</button></div>
         <div class="menu-buttons"><button type="button" data-action="close-settings">Done</button></div>

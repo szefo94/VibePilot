@@ -672,9 +672,19 @@ body.touch #settings-dialog { gap: 8px; }
 /* Said only where the touch overlay is up: it suspends mouse steering for the page, the checkbox keeps the saved choice */
 .touch-note { display: none; color: var(--hud-amber); font-size: 11px; }
 body.touch .touch-note { display: block; }
-/* Settings → Controls (ui/controlsSettings.js): a folded group, so the dialog stays short until it is opened */
+/* Settings groups — Sound · Game · Display · Controls: folding sections as wide as a row, so the first screen is
+   short on a phone and nothing scrolls sideways. A row's text wraps and a wide select drops under it; no control is
+   ever wider than its group. */
 .settings-group { width: min(340px, 90vw); font-size: 15px; }
-.settings-group > summary { text-align: center; padding: 4px 0; }
+.settings-group > summary { text-align: center; padding: 4px 0; letter-spacing: 0.12em; text-transform: uppercase; color: var(--hud-amber); border-bottom: 1px solid var(--hud-border); }
+#settings-dialog .settings-group label { min-width: 0; flex-wrap: wrap; row-gap: 4px; margin-top: 10px; text-align: left; }
+#settings-dialog .settings-group fieldset label { margin-top: 4px; }
+.settings-group label > span { flex: 1 1 120px; min-width: 0; }
+.settings-group label > select, .settings-group label > input { margin-left: auto; max-width: 100%; }
+.settings-group fieldset { min-width: 0; }
+body.touch #settings-dialog .settings-group label { margin-top: 8px; }
+body.touch #settings-dialog .settings-group fieldset label { margin-top: 4px; }
+body.touch .settings-group > summary { min-height: 40px; line-height: 40px; padding: 0; } /* a finger-sized header */
 .settings-group > summary:hover, .settings-group > summary:focus-visible {
     background: rgba(0, 255, 136, 0.18);
     outline: 2px solid var(--hud-amber);
