@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 6
 current_phase_name: Controls and First-Run Polish
 status: executing
-stopped_at: Completed 06-07-PLAN.md
-last_updated: "2026-10-08T08:03:03.066Z"
+stopped_at: Completed 06-08-PLAN.md
+last_updated: "2026-10-08T08:52:22.841Z"
 last_activity: 2026-10-06
 last_activity_desc: Phase 6 execution started
-state_head: a16114d2b344b2d5166d373cfd04e9ffd462ec86
+state_head: 0e48d36e2298139282200d1c4a4fd326ec2ed911
 progress:
   total_phases: 7
   completed_phases: 2
   total_plans: 39
-  completed_plans: 32
+  completed_plans: 33
   percent: 29
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-10-02)
 ## Current Position
 
 Phase: 6 (Controls and First-Run Polish) — EXECUTING
-Plan: 8 of 10
+Plan: 9 of 10
 Status: Ready to execute
 Last activity: 2026-10-06 — Phase 6 execution started
 
@@ -89,6 +89,7 @@ Progress: [███░░░░░░░] 29%
 | Phase 06 P05 | 5h 17m (incl. usage-limit pause) | 3 tasks | 10 files |
 | Phase 06 P06 | 3h 56m (incl. usage-limit pause) | 3 tasks | 10 files |
 | Phase 06 P07 | 14h 33m (incl. usage-limit pause) | 2 tasks | 8 files |
+| Phase 06 P08 | 47 min | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -210,6 +211,10 @@ Recent decisions affecting current work:
 - [Phase 06]: 06-07: hint text comes only from prompts.js hintLines(kind, ctx); the touch hint follows the preset on screen (the overlay's data-preset), so a tilt preset that is not live is described as the stick
 - [Phase 06]: 06-07: another input taken up in mid-flight replaces the showing hint only if that input's hint is unseen; the replaced hint is not counted as seen and starts over later
 - [Phase 06]: 06-07: on phones the hint sits in the column between the left stick and the weapon row and copies --tc-scale from the preset being flown; at the planned top centre it covered weapon buttons
+- [Phase 06]: 06-08: reduced motion is one predicate, reducedMotion() in core/settings.js (setting auto | on | off, default auto); CSS follows body.reduced-motion and body.motion-on, and every reduced-motion rule is written under both the system preference and the class
+- [Phase 06]: 06-08: with reduced motion the clock that drives tubes and hearts stands still, so turning motion back on continues from that place instead of jumping along the loop
+- [Phase 06]: 06-08: the system reduce-motion answer is kept in a variable renewed by the media query's change event, not read from .matches every frame (the per-frame read left the change event unfired on the game page in Chrome 154)
+- [Phase 06]: 06-08: under reduced motion the CLOSE KILL line shows steadily for its 1.6 s (cut short like other animations it was never visible)
 
 ### Pending Todos
 
@@ -238,6 +243,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-08T08:02:51.964Z
-Stopped at: Completed 06-07-PLAN.md
+Last session: 2026-10-08T08:52:22.701Z
+Stopped at: Completed 06-08-PLAN.md
 Resume file: None
