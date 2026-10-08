@@ -15,7 +15,7 @@
 import { respawnHere } from './gameOver.js';
 import { state } from '../state.js';
 import { DEBUG_PARAMS } from '../debug/params.js';
-import { onSettingChange, setSetting, settings } from '../core/settings.js';
+import { motionQuery, onSettingChange, reducedMotion, setSetting, settings } from '../core/settings.js';
 import { _steerCursorEl, gameOverElement, pausedElement } from '../ui/dom.js';
 import { _deathGraphEl } from '../ui/debrief.js';
 import { onHook } from './hooks.js';
@@ -201,11 +201,22 @@ settingsDialog.addEventListener('input', e => {
     if (el) setSetting(el.dataset.setting, el.type === 'checkbox' ? el.checked : el.tagName === 'SELECT' ? el.value : Number(el.value));
 });
 const applyReferencePanels = () => document.body.classList.toggle('hide-reference', !settings.showReferencePanels);
+/**
+ * Settings → Reduced motion as body classes for style.css: reduced-motion while less motion is wanted (the setting
+ * On, or Auto with the system's preference), motion-on for an explicit Off — the one case in which the style
+ * sheet's own prefers-reduced-motion rules must stand down.
+ */
+function applyMotionClasses() {
+    document.body.classList.toggle('reduced-motion', reducedMotion());
+    document.body.classList.toggle('motion-on', settings.reducedMotion === 'off');
+}
+motionQuery?.addEventListener?.('change', applyMotionClasses); // the system's preference changed while the page is open
 // Start-menu difficulty toggle mirrors Settings → Difficulty
 const syncFreakyToggle = () => document.querySelectorAll('[data-action="freaky"]').forEach(b => { b.setAttribute('aria-pressed', String(settings.freakyMode)); b.querySelector('.freaky-state').textContent = settings.freakyMode ? 'ON' : 'off'; });
 const syncDifficultyToggle = () => document.querySelectorAll('[data-action="difficulty"]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.value === settings.difficulty)));
 onSettingChange(key => {
     if (key === 'showReferencePanels') applyReferencePanels();
+    if (key === 'reducedMotion') applyMotionClasses();
     if (key === 'difficulty') syncDifficultyToggle();
     if (key === 'freakyMode') syncFreakyToggle();
     if (key === 'mouseSteering') refresh();
@@ -293,6 +304,7 @@ export function menuStart() {
 
 // --- Initial state ---
 applyReferencePanels();
+applyMotionClasses(); // at module load, before the first frame: a stored On never shows a pulse first
 syncDifficultyToggle();
 syncFreakyToggle();
 syncPresetSwitch();

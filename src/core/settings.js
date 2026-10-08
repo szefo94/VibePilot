@@ -20,12 +20,14 @@ const DEFAULTS = Object.freeze({
     padInvertSeeded: false,   // the one-time carry-over of invertPitch to the gamepad types has run (input.js)
     promptStyle: 'auto',      // button names and confirm / back: 'auto' (from the controller in use) or one of PROMPT_STYLES (controls/prompts.js)
     hintsSeen: '',            // first-flight hint modes already shown on this device: a comma list of HINT_KINDS (ui/firstFlightHint.js)
+    reducedMotion: 'auto',    // 'auto' follows the system's reduce-motion preference, 'on' / 'off' are the player's own choice (reducedMotion() below)
 });
 /** The camera distances and the radar ranges, in the order a key or the D-pad steps through them. */
 export const CAMERA_VIEWS = Object.freeze(['close', 'normal', 'far']);
 export const RADAR_RANGES = Object.freeze(['near', 'normal', 'far']);
 const members = list => Object.freeze(Object.fromEntries(list.map(name => [name, true])));
-const ENUMS = { difficulty: DIFFICULTY_PRESETS, timeOfDay: TIME_OF_DAY, cameraView: members(CAMERA_VIEWS), radarRange: members(RADAR_RANGES), promptStyle: members(['auto', ...PROMPT_STYLES]) };
+const ENUMS = { difficulty: DIFFICULTY_PRESETS, timeOfDay: TIME_OF_DAY, cameraView: members(CAMERA_VIEWS), radarRange: members(RADAR_RANGES), promptStyle: members(['auto', ...PROMPT_STYLES]),
+    reducedMotion: members(['auto', 'on', 'off']) };
 /** Difficulty also sets how the aces fly and fight (config.js RIVAL_SKILL). */
 const ACE_TIER = Object.freeze({ easy: 'easy', normal: 'medium', hard: 'hard' });
 /** The input modes the first-flight hint knows, in the order hintsSeen lists them (controls/inputMode.js kinds). */
@@ -58,6 +60,14 @@ export function onSettingChange(fn) { listeners.push(fn); }
 export const difficulty = () => DIFFICULTY_PRESETS[settings.difficulty];
 /** The ace AI tier for the selected difficulty (config.js RIVAL_SKILL), also read live. */
 export const rivalSkill = () => RIVAL_SKILL[ACE_TIER[settings.difficulty]];
+/** The system's reduce-motion preference as a live query, or null where there is no matchMedia (Node). */
+export const motionQuery = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)') ?? null;
+/**
+ * Less motion wanted, read live: the player's own On, or Auto while the system asks for it. Off is an explicit
+ * choice and wins over the system. Visual only — tubes and hearts hold still (effects/effects.js), the speed zoom is
+ * gentler (player/camera.js), and style.css calms its animations under body.reduced-motion (game/session.js).
+ */
+export const reducedMotion = () => settings.reducedMotion === 'on' || (settings.reducedMotion === 'auto' && !!motionQuery?.matches);
 
 /** Validate, store and broadcast one setting. */
 export function setSetting(key, value) {

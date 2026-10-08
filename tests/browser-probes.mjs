@@ -72,6 +72,56 @@ const worldReady = page => page.waitForFunction(async () => {
     return groundUnits.length > 20;
 }, null, { timeout: 60000 });
 
+// --- Reduced motion (reducedMotion probe) ---
+const MOTION_WAIT = 36; // simulated frames (0.6 s of flight) between two looks at a tube and a heart
+const sameNumbers = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+/**
+ * Once the world is built, give the page window.__motion: the first tube not flown yet, one of its hearts, and a
+ * free heart of a constellation whose whole bob is well clear of the hills (the one farthest from the plane, so it
+ * is not picked up meanwhile), with sample() — where they are, the body classes, the stored choice. Resolves to
+ * { error } when the map has no such tube or heart.
+ */
+async function armMotion(page) {
+    const built = await page.waitForFunction(() => document.querySelector('[data-action="hangar"]')?.disabled === false, null, { timeout: 60000 }).then(() => true, () => false);
+    if (!built) return { error: 'the world was not built within 60 s' };
+    return page.evaluate(async () => {
+        const { state } = await import('./src/state.js'), { settings } = await import('./src/core/settings.js');
+        const { tubes } = await import('./src/entities/tubes.js'), { collectibles } = await import('./src/entities/registry.js');
+        const { HEART_MOTION } = await import('./src/entities/collectibles.js'), { heightAt } = await import('./src/world/terrain.js'), { plane } = await import('./src/player/plane.js');
+        const tube = tubes.find(t => !t.completed && t.collectibles.length > 0);
+        if (!tube) return { error: `the map has no tube that is not flown yet (${tubes.length} tubes)` };
+        const free = collectibles.filter(c => c.userData.chain && c.userData.originY - 2.5 > heightAt(c.position.x, c.position.z) + HEART_MOTION.clearance + 15);
+        const heart = free.sort((a, b) => b.position.distanceToSquared(plane.position) - a.position.distanceToSquared(plane.position))[0];
+        if (!heart) return { error: `the map has no free heart clear of the hills (${collectibles.length} hearts)` };
+        const orb = tube.collectibles[Math.floor(tube.collectibles.length / 2)];
+        window.__motion = {
+            state,
+            sample: () => ({
+                tube: [tube.mesh.position.x, tube.mesh.position.y, tube.mesh.position.z, tube.mesh.rotation.y],
+                orb: [orb.position.x, orb.position.y, orb.position.z], heart: [heart.position.x, heart.position.y, heart.position.z],
+                reduced: document.body.classList.contains('reduced-motion'), motionOn: document.body.classList.contains('motion-on'),
+                setting: settings.reducedMotion ?? null, stored: JSON.parse(localStorage.getItem('vibepilot_settings') ?? '{}').reducedMotion ?? null,
+                elapsed: state._gameElapsed, there: collectibles.includes(heart) && !tube.completed && tube.collectibles.includes(orb),
+            }),
+        };
+        return { home: [tube.home.x, tube.home.y, tube.home.z], tubes: tubes.length, hearts: collectibles.length };
+    });
+}
+const motionSample = page => page.evaluate(() => window.__motion.sample());
+/** Fly on until `frames` more simulated frames have passed (a synchronous look at the game's own clock); then a sample. */
+async function flyOn(page, frames = MOTION_WAIT) {
+    const from = await page.evaluate(() => window.__motion.state._gameElapsed);
+    const flew = await page.waitForFunction(`window.__motion.state._gameElapsed >= ${from + frames}`, null, { timeout: 15000 }).then(() => true, () => false);
+    return { ...(await motionSample(page)), flew };
+}
+/** Pause, open Settings and pick a Reduced motion value in its select (a real input event). Resolves to a sample; the game stays paused in Settings. */
+async function pickMotion(page, value) {
+    await page.evaluate(async () => { const s = await import('./src/game/session.js'); s.setPaused(true); s.openSettings(); });
+    const picked = await page.selectOption('#settings-dialog [data-setting="reducedMotion"]', value, { timeout: 5000 }).then(() => true, () => false); // no select: the checks say so
+    return { ...(await motionSample(page)), picked };
+}
+const backToFlight = page => page.evaluate(async () => { const s = await import('./src/game/session.js'); s.closeSettings(); s.setPaused(false); });
+
 // --- Golden ace trace (aceTrace probe) ---
 // A same-seed Ace Hunt flight per difficulty tier, sampled every TRACE_EVERY simulation steps. The fixture was
 // recorded before the ace brain moved out of src/entities/rival.js; any change in the ace's behaviour, or in the
@@ -3362,6 +3412,54 @@ const probes = {
         return { switched, pausing, timedOut, showAgain, joyCon, phone, pass, pad: padHint.lines, seconds: [paused.seconds, stillPaused.seconds, resumed.seconds], seen: [ranOut.seen, entered.seen, asked.seen],
             joy: joyHint.lines, touch: phoneHint.lines, clear: onPhone.clear, box: onPhone.box, roll: onPhone.roll, pro: pro.lines, flown: [flown.overlay, flown.lines[0]], errors: [...j.errors, ...t.errors] };
     }, { query: '?autostart&invulnerable', init: PAD_INIT, initArg: [PAD_IDS.dualSense] }),
+    // POL-01: Settings → Reduced motion. On: tubes stop drifting and swaying and hearts stop swirling and turning
+    // with their constellation — where they are, not back at their start — while hearts still bob. Off: they move
+    // on from where they stood. The choice applies at once (body.reduced-motion / body.motion-on) and is stored.
+    reducedMotion: Object.assign(async page => {
+        await worldReady(page);
+        const armed = await armMotion(page);
+        if (armed.error) return { error: armed.error, pass: false };
+
+        // the default (Auto, no system preference): everything moves, no class, nothing stored
+        const a = await motionSample(page), b = await flyOn(page);
+        const moving = b.flew && b.there && !sameNumbers(a.tube, b.tube) && !sameNumbers(a.orb, b.orb) && (a.heart[0] !== b.heart[0] || a.heart[2] !== b.heart[2])
+            && !b.reduced && !b.motionOn && b.setting === 'auto' && b.stored === null;
+
+        // On, from the Settings select: at once, stored, and they hold the place they had at that moment
+        const on = await pickMotion(page, 'on');
+        await backToFlight(page);
+        const c = await flyOn(page), d = await flyOn(page);
+        const applied = on.picked && on.reduced && !on.motionOn && on.setting === 'on' && on.stored === 'on';
+        const flat = s => [s.heart[0], s.heart[2], s.orb[0], s.orb[2]];
+        const held = c.flew && d.flew && d.there && d.reduced && sameNumbers(on.tube, c.tube) && sameNumbers(c.tube, d.tube) && !sameNumbers(c.tube.slice(0, 3), armed.home)
+            && sameNumbers(flat(on), flat(c)) && sameNumbers(flat(c), flat(d));
+        const bobbing = c.heart[1] !== d.heart[1] && c.orb[1] !== d.orb[1];
+
+        // the clock that moves them stands still too: ten simulated seconds of effects later they have not stirred,
+        // and with motion back on the next step is a step along the loop — not a jump to where the loop would be by now
+        const stood = await page.evaluate(async () => {
+            const { updateEffects } = await import('./src/effects/effects.js');
+            for (let i = 0; i < 600; i++) updateEffects(1);
+            return window.__motion.sample();
+        });
+        const off = await pickMotion(page, 'off');
+        const step = await page.evaluate(async () => {
+            const { updateEffects } = await import('./src/effects/effects.js');
+            const from = window.__motion.sample().tube;
+            updateEffects(1);
+            const to = window.__motion.sample().tube;
+            return Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+        });
+        await backToFlight(page);
+        const e = await flyOn(page);
+        const resumed = sameNumbers(stood.tube, d.tube) && sameNumbers(flat(stood), flat(d))
+            && off.picked && !off.reduced && off.motionOn && off.setting === 'off' && off.stored === 'off' && sameNumbers(off.tube, d.tube)
+            && step > 0 && step < 1 && e.flew && !e.reduced && !sameNumbers(e.tube, off.tube) && (e.heart[0] !== off.heart[0] || e.heart[2] !== off.heart[2]);
+
+        const pass = moving && applied && held && bobbing && resumed;
+        return { moving, applied, held, bobbing, resumed, pass, ...armed, step, tube: [a.tube, b.tube, on.tube, d.tube, e.tube].map(t => t.slice(0, 3).map(Math.round).join()),
+            heartY: [c.heart[1], d.heart[1]], classes: [b, on, off].map(s => `${s.setting}:${s.reduced ? 'reduced' : ''}${s.motionOn ? 'motion-on' : ''}`), stored: [b.stored, on.stored, off.stored] };
+    }, { query: '?autostart&seed=4242&invulnerable' }),
     // SIM-03: single-player Ace Hunt flies exactly as recorded in tests/fixtures/ace-trace.json (same seed, every
     // tier). Each tier is flown twice on fresh loads first: the harness must be deterministic before it is a gate.
     aceTrace: Object.assign(async page => {

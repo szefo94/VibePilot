@@ -11,7 +11,8 @@ import { _expMatPool, explosionGeometry } from '../combat/resources.js';
 import { HEART_MOTION, collectibleMat, moveCollectible } from '../entities/collectibles.js';
 import { moveTube, tubes } from '../entities/tubes.js';
 import { heightAt } from '../world/terrain.js';
-let _motionTime = 0; // seconds of flight: drives the moving hearts and tubes
+import { reducedMotion } from '../core/settings.js';
+let _motionTime = 0; // seconds of flight with motion on: drives the moving hearts and tubes
 
 // V5: bullet tracer shared material
 export const _tracerMat = markShared(new THREE.LineBasicMaterial({ color: 0xffcc44, transparent: true, opacity: 0.55 }));
@@ -57,17 +58,21 @@ export function updateEffects(dt) {
     const _hbGlow = Math.max(0, _hbRaw); // 0..1 positive-only pulse
     const _hbIntensity = 0.25 + _hbGlow * 1.4;
     collectibleMat.emissiveIntensity = _hbIntensity;
-    _motionTime += dt / 60;
+    // Reduced motion (core/settings.js): hearts and tubes hold the place they have — no drift, sway, swirl or turning
+    // constellation — and their clock stands still, so they move on from that place when motion is back. They still
+    // spin, bob and glow.
+    const _still = reducedMotion();
+    if (!_still) _motionTime += dt / 60;
     for (let i = 0; i < collectibles.length; i++) {
         const _hc = collectibles[i];
         _hc.rotation.y += 0.018 * dt;
         _hc.userData.bobPhase += 0.022 * dt;
-        moveCollectible(_hc, _motionTime); // its constellation turning, its own swirl (entities/collectibles.js)
+        if (!_still) moveCollectible(_hc, _motionTime); // its constellation turning, its own swirl (entities/collectibles.js)
         _hc.position.y = Math.max(_hc.userData.originY + Math.sin(_hc.userData.bobPhase) * 2.5, heightAt(_hc.position.x, _hc.position.z) + HEART_MOTION.clearance);
     }
     // Tubes drift and sway; their hearts slide, bob and glow
     for (const _tb of tubes) {
-        if (!_tb.completed) moveTube(_tb, _motionTime);
+        if (!_tb.completed && !_still) moveTube(_tb, _motionTime);
         for (const _tc of _tb.collectibles) {
             _tc.rotation.y += 0.018 * dt;
             if (_tc.userData.bobPhase !== undefined) {
