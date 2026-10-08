@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 6
 current_phase_name: Controls and First-Run Polish
 status: executing
-stopped_at: Completed 06-06-PLAN.md
-last_updated: "2026-10-07T17:28:21.247Z"
+stopped_at: Completed 06-07-PLAN.md
+last_updated: "2026-10-08T08:03:03.066Z"
 last_activity: 2026-10-06
 last_activity_desc: Phase 6 execution started
-state_head: 6f436e0382ad156b32952e1ec237695b3a5aab36
+state_head: a16114d2b344b2d5166d373cfd04e9ffd462ec86
 progress:
   total_phases: 7
   completed_phases: 2
   total_plans: 39
-  completed_plans: 31
+  completed_plans: 32
   percent: 29
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-10-02)
 ## Current Position
 
 Phase: 6 (Controls and First-Run Polish) — EXECUTING
-Plan: 7 of 10
+Plan: 8 of 10
 Status: Ready to execute
 Last activity: 2026-10-06 — Phase 6 execution started
 
@@ -88,6 +88,7 @@ Progress: [███░░░░░░░] 29%
 | Phase 06 P04 | 70min | 3 tasks | 10 files |
 | Phase 06 P05 | 5h 17m (incl. usage-limit pause) | 3 tasks | 10 files |
 | Phase 06 P06 | 3h 56m (incl. usage-limit pause) | 3 tasks | 10 files |
+| Phase 06 P07 | 14h 33m (incl. usage-limit pause) | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -204,6 +205,11 @@ Recent decisions affecting current work:
 - [Phase 6]: 06-06: gamepad Start goes through session.js menuStart and never starts or resumes a flight underneath a dialog that would stay open
 - [Phase 6]: 06-06: one press, one action: a real Enter / Esc within 150 ms of the pad's confirm / back (either order) is dropped; made-up key events are never timed or swallowed
 - [Phase 6]: 06-06: the input in use (controls/inputMode.js) changes on a new press or a real stick move, not on a held button or a resting stick; a single Joy-Con's automatic throttle runs only while that pad is the input in use
+- [Phase 06]: 06-07: the first-flight hint (ui/firstFlightHint.js) shows once per input mode (kbm, touch, pad) and is remembered in the device-local setting hintsSeen, never in the career; Settings -> Show controls hint again empties it
+- [Phase 06]: 06-07: hint time is the growth of state._gameElapsed / TARGET_FPS (12 simulated seconds); the hint uses no preventDefault and no stopPropagation, and a click on it also reaches the game
+- [Phase 06]: 06-07: hint text comes only from prompts.js hintLines(kind, ctx); the touch hint follows the preset on screen (the overlay's data-preset), so a tilt preset that is not live is described as the stick
+- [Phase 06]: 06-07: another input taken up in mid-flight replaces the showing hint only if that input's hint is unseen; the replaced hint is not counted as seen and starts over later
+- [Phase 06]: 06-07: on phones the hint sits in the column between the left stick and the weapon row and copies --tc-scale from the preset being flown; at the planned top centre it covered weapon buttons
 
 ### Pending Todos
 
@@ -232,6 +238,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-07T17:28:21.098Z
-Stopped at: Completed 06-06-PLAN.md
+Last session: 2026-10-08T08:02:51.964Z
+Stopped at: Completed 06-07-PLAN.md
 Resume file: None

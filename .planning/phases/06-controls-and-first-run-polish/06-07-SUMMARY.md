@@ -196,6 +196,7 @@ status: complete
 - Settings → Show controls hint again brings every hint back.
 - The seen list is a device-local setting (`hintsSeen`), validated, and not part of the career or its export code.
 - PAD-03 is complete: with 06-06's prompts, the first-flight hint shows the buttons of the controller in use.
+- POL-02 is done for its hint half only. Measuring and improving the time to first frame is 06-10's, so POL-02 stays open in REQUIREMENTS.md until then.
 - Zero-input flight is unchanged: the golden ace trace is exact.
 
 ## Task Commits
