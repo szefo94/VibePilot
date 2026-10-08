@@ -323,6 +323,78 @@ const probes = {
             return { stored, panelsHidden, invertPitch: settings.invertPitch, pass: stored.invertPitch === true && stored.volume === 0.3 && stored.showReferencePanels === false && panelsHidden && document.getElementById('settings-dialog').hidden };
         });
     },
+    // POL-03 (research Pitfall 3): the first touch suspends mouse steering for this page only. The saved choice, the
+    // Settings checkbox and every later write keep what the player chose; only the player's own click changes it.
+    async settingsTouchFlag(page) {
+        await worldReady(page);
+        const look = () => page.evaluate(async () => {
+            const S = await import('./src/core/settings.js'), { state } = await import('./src/state.js');
+            const raw = localStorage.getItem('vibepilot_settings'), box = document.querySelector('#settings-dialog [data-setting="mouseSteering"]');
+            const note = document.querySelector('#settings-dialog .touch-note');
+            return {
+                live: S.settings.mouseSteering, saved: S.savedSetting?.('mouseSteering') ?? null, stored: raw === null ? null : JSON.parse(raw).mouseSteering ?? null,
+                cursor: document.getElementById('steer-cursor').style.display, touch: document.body.classList.contains('touch'),
+                box: box?.checked ?? null, note: note ? getComputedStyle(note).display : null, playing: !state.isPaused && !state.awaitingStart && !state.isGameOver,
+                keys: Object.keys(S.settings).length,
+            };
+        });
+        const inFlight = () => seenByFrames(page, state => state._gameElapsed > 3 && !document.getElementById('splash-screen'));
+        // Settings through the pause menu, with the Mouse steering row on screen whichever group holds it
+        const openSettings = () => page.evaluate(async () => {
+            const s = await import('./src/game/session.js');
+            s.setPaused(true); s.openSettings();
+            const group = document.querySelector('#settings-dialog [data-setting="mouseSteering"]').closest('details');
+            if (group) group.open = true;
+        });
+        const backToFlight = () => page.evaluate(async () => { const s = await import('./src/game/session.js'); s.closeSettings(); s.setPaused(false); });
+        const box = '#settings-dialog [data-setting="mouseSteering"]';
+
+        const flew = await inFlight();
+        const before = await look();
+        // the first touch anywhere builds the overlay (on window, so the input-mode tracker on document is not involved)
+        await page.evaluate(() => window.dispatchEvent(new Event('touchstart')));
+        const touched = await look();
+        const refused = await page.evaluate(async () => {
+            const S = await import('./src/core/settings.js'), keys = Object.keys(S.settings).length;
+            S.overrideForSession('mouseSteering', 'yes'); S.overrideForSession('nope', true); S.overrideForSession('toString', () => '');
+            return S.settings.mouseSteering === false && S.savedSetting('mouseSteering') === true && Object.keys(S.settings).length === keys && S.savedSetting('nope') === undefined;
+        });
+        // any other setting changed afterwards: the whole object is written, with the saved mouse steering
+        await openSettings();
+        await page.locator('#settings-dialog [data-setting="volume"]').fill('0.35');
+        const afterVolume = { ...(await look()), volume: await page.evaluate(() => JSON.parse(localStorage.getItem('vibepilot_settings')).volume) };
+        // the player's own clicks: off is stored; on again is stored while this page keeps its override
+        await page.click(box);
+        const unchecked = await look();
+        await page.click(box);
+        const rechecked = await look();
+        await page.click(box);
+        const off = await look();
+        await backToFlight();
+        const offFlying = await look();
+
+        await page.reload({ waitUntil: 'load' }); // no touch on this page
+        await worldReady(page);
+        const reloadedFlew = await inFlight();
+        const reloaded = await look();
+        await openSettings();
+        const reloadedBox = (await look()).box;
+        await page.click(box);
+        const restored = await look();
+        await page.locator('#settings-dialog [data-setting="volume"]').fill('0.9');
+        await backToFlight();
+        const restoredFlying = await look();
+
+        const start = flew && before.live === true && before.saved === true && before.cursor === 'block' && before.playing && !before.touch && before.note === 'none';
+        const suspended = touched.touch && touched.live === false && touched.saved === true && touched.cursor === 'none' && touched.stored !== false && touched.keys === before.keys && refused;
+        const kept = afterVolume.volume === 0.35 && afterVolume.stored === true && afterVolume.box === true && afterVolume.live === false && afterVolume.note === 'block';
+        const chosen = unchecked.stored === false && unchecked.saved === false && unchecked.box === false && unchecked.live === false
+            && rechecked.stored === true && rechecked.saved === true && rechecked.box === true && rechecked.live === false
+            && off.stored === false && off.box === false && offFlying.cursor === 'none' && offFlying.playing;
+        const persisted = reloadedFlew && !reloaded.touch && reloaded.live === false && reloaded.saved === false && reloaded.stored === false && reloaded.cursor === 'none' && reloadedBox === false;
+        const back = restored.live === true && restored.stored === true && restored.box === true && restoredFlying.cursor === 'block' && restoredFlying.playing;
+        return { before, touched, afterVolume, unchecked, rechecked, off, reloaded, restored, restoredFlying, checks: { start, suspended, kept, chosen, persisted, back }, pass: start && suspended && kept && chosen && persisted && back };
+    },
     // #19 / section 5: "Replay this map" reloads the same seed (identical islets) and skips the start menu
     async replay(page) {
         await worldReady(page);

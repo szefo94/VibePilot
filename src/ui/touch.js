@@ -35,14 +35,15 @@
  *
  * It switches on for touch screens (coarse pointer) or at the first touch anywhere. Values land in `touchAxes`,
  * which input.js adds to the gamepad axes, so flight.js needs no touch-specific code. Mouse steering is turned
- * off for the session (not saved), since taps would otherwise move the steering cursor.
+ * off for the session (not saved: core/settings.js overrideForSession), since taps would otherwise move the
+ * steering cursor; Settings keeps showing the player's own choice.
  * Automatic throttle runs from the start on a touch-first device; on anything else (a touch-screen laptop) it waits
  * until an overlay control is touched, so a stray tap on the screen never takes the throttle away from the keyboard.
  * Fullscreen and motion access need a completed tap, so those buttons (and LEVEL) act on touchend/click.
  */
 import { state } from '../state.js';
 import { maxSpeed } from '../config.js';
-import { onSettingChange, setSetting, settings } from '../core/settings.js';
+import { onSettingChange, overrideForSession, setSetting, settings } from '../core/settings.js';
 import { controls, onControlsChange, setControls, touchPreset, touchTune } from '../controls/controls.js';
 import { TOUCH_LIMITS, TOUCH_PRESETS } from '../controls/schema.js';
 import { autoThrottle, axis, coordinatedYaw, stickRadial } from '../controls/assist.js';
@@ -124,7 +125,7 @@ function enable() {
     if (enabled) return;
     enabled = true;
     document.body.classList.add('touch');
-    settings.mouseSteering = false; // session only — taps must not steer
+    overrideForSession('mouseSteering', false); // this page only — taps must not steer; the saved choice is untouched
     _steerCursorEl.style.display = 'none';
 
     root = document.createElement('div');

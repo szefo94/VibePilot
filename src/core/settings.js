@@ -1,4 +1,15 @@
-/** Player settings, persisted through the safe storage wrapper. */
+/**
+ * Player settings, persisted through the safe storage wrapper.
+ *
+ * `settings` is the live object every module reads. setSetting validates a value, stores the whole object and tells
+ * the listeners. A stored value of the wrong type, outside its list or malformed loads as that setting's default,
+ * unknown stored keys are dropped, and the volume is clamped to 0…1.
+ *
+ * Session overrides: overrideForSession(key, value) changes what the page reads without saving it (the touch overlay
+ * suspends mouse steering that way). What is written to storage is always the player's own choice — savedSetting(key)
+ * — so an override can never be saved by the next change of some other setting. Settings shows and edits the saved
+ * value; the override lasts until the page is left.
+ */
 import { DIFFICULTY_PRESETS, MOUSE_STEERING, RIVAL_SKILL, TIME_OF_DAY } from '../config.js';
 import { storageGet, storageSet } from './storage.js';
 import { PROMPT_STYLES } from '../controls/prompts.js';
@@ -22,6 +33,8 @@ const DEFAULTS = Object.freeze({
     hintsSeen: '',            // first-flight hint modes already shown on this device: a comma list of HINT_KINDS (ui/firstFlightHint.js)
     reducedMotion: 'auto',    // 'auto' follows the system's reduce-motion preference, 'on' / 'off' are the player's own choice (reducedMotion() below)
 });
+/** Every setting with its default (frozen): the settings audit checks each key against its own table (tests/browser-probes.mjs `settings`). */
+export const SETTING_DEFAULTS = DEFAULTS;
 /** The camera distances and the radar ranges, in the order a key or the D-pad steps through them. */
 export const CAMERA_VIEWS = Object.freeze(['close', 'normal', 'far']);
 export const RADAR_RANGES = Object.freeze(['near', 'normal', 'far']);
@@ -73,12 +86,43 @@ motionQuery?.addEventListener?.('change', e => { systemReducesMotion = e.matches
  */
 export const reducedMotion = () => settings.reducedMotion === 'on' || (settings.reducedMotion === 'auto' && systemReducesMotion);
 
-/** Validate, store and broadcast one setting. */
+/** A known setting and a value it may hold: the right type, on its list, well-formed. */
+function accepts(key, value) {
+    if (!Object.hasOwn(DEFAULTS, key) || typeof value !== typeof DEFAULTS[key]) return false;
+    if (key in ENUMS && !Object.hasOwn(ENUMS[key], value)) return false;
+    return !(key in VALID) || VALID[key](value);
+}
+const clean = (key, value) => (key === 'volume' ? Math.min(1, Math.max(0, value)) : value);
+
+// --- Session overrides ---
+const savedUnder = new Map(); // key → the player's saved value, while an override holds that key for this page
+/** The player's own stored choice: what Settings shows and what is written, whatever this page has overridden. */
+export const savedSetting = key => (savedUnder.has(key) ? savedUnder.get(key) : settings[key]);
+/** Store the saved values — never a session override. */
+function persist() {
+    const saved = { ...settings };
+    for (const [key, value] of savedUnder) saved[key] = value;
+    storageSet(KEY, JSON.stringify(saved));
+}
+/**
+ * Change a setting for this page only: readers of `settings` and the listeners see the new value, storage does not.
+ * The saved value is remembered the first time and stays the player's to change (setSetting).
+ */
+export function overrideForSession(key, value) {
+    if (!accepts(key, value)) return;
+    if (!savedUnder.has(key)) savedUnder.set(key, settings[key]);
+    settings[key] = clean(key, value);
+    for (const fn of listeners) fn(key, settings[key]);
+}
+
+/**
+ * Validate, store and broadcast one setting. On a key this page has overridden, the saved value changes and is
+ * stored while the page keeps its override; the listeners still hear of it (Settings shows the saved value).
+ */
 export function setSetting(key, value) {
-    if (!(key in DEFAULTS) || typeof value !== typeof DEFAULTS[key]) return;
-    if (key in ENUMS && !Object.hasOwn(ENUMS[key], value)) return;
-    if (key in VALID && !VALID[key](value)) return;
-    settings[key] = key === 'volume' ? Math.min(1, Math.max(0, value)) : value;
-    storageSet(KEY, JSON.stringify(settings));
+    if (!accepts(key, value)) return;
+    if (savedUnder.has(key)) savedUnder.set(key, clean(key, value));
+    else settings[key] = clean(key, value);
+    persist();
     for (const fn of listeners) fn(key, settings[key]);
 }

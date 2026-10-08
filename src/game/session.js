@@ -15,7 +15,7 @@
 import { respawnHere } from './gameOver.js';
 import { state } from '../state.js';
 import { DEBUG_PARAMS } from '../debug/params.js';
-import { motionQuery, onSettingChange, reducedMotion, setSetting, settings } from '../core/settings.js';
+import { motionQuery, onSettingChange, reducedMotion, savedSetting, setSetting, settings } from '../core/settings.js';
 import { _steerCursorEl, gameOverElement, pausedElement } from '../ui/dom.js';
 import { _deathGraphEl } from '../ui/debrief.js';
 import { onHook } from './hooks.js';
@@ -176,11 +176,12 @@ export function restart({ sameMap = false } = {}) {
 }
 
 // --- Settings dialog ---
+/** The form shows the player's saved choices, also where this page overrides one (touch suspends mouse steering). */
 function syncSettingsForm() {
     for (const input of settingsDialog.querySelectorAll('[data-setting]')) {
-        const key = input.dataset.setting;
-        if (input.type === 'checkbox') input.checked = settings[key];
-        else input.value = settings[key];
+        const value = savedSetting(input.dataset.setting);
+        if (input.type === 'checkbox') input.checked = value;
+        else input.value = value;
     }
 }
 export function openSettings() {

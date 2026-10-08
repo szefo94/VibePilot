@@ -669,6 +669,9 @@ body.touch #settings-dialog { gap: 8px; }
 #settings-dialog label { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-width: min(340px, 90vw); font-size: 15px; }
 #settings-dialog input[type="range"] { width: 160px; accent-color: #00ff88; }
 #settings-dialog input[type="checkbox"] { width: 18px; height: 18px; accent-color: #00ff88; }
+/* Said only where the touch overlay is up: it suspends mouse steering for the page, the checkbox keeps the saved choice */
+.touch-note { display: none; color: var(--hud-amber); font-size: 11px; }
+body.touch .touch-note { display: block; }
 /* Settings → Controls (ui/controlsSettings.js): a folded group, so the dialog stays short until it is opened */
 .settings-group { width: min(340px, 90vw); font-size: 15px; }
 .settings-group > summary { text-align: center; padding: 4px 0; }
