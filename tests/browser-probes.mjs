@@ -3497,10 +3497,22 @@ const probes = {
         // blinking by default and with Off; 80°, a steady tint, no scale-in and steady warnings with On
         const calmer = livelyLook(lookAuto) && b.fast === 88 && calmLook(lookOn) && on.fast === 80 && livelyLook(lookOff) && off.fast === 88;
 
-        const pass = moving && applied && held && bobbing && resumed && calmer;
-        return { moving, applied, held, bobbing, resumed, calmer, pass, ...armed, step, tube: [a.tube, b.tube, on.tube, d.tube, e.tube].map(t => t.slice(0, 3).map(Math.round).join()),
+        // the setting is checked: only auto, on and off — any other value is refused, and a bad stored one loads as Auto
+        const refused = await page.evaluate(async () => {
+            const { setSetting, settings } = await import('./src/core/settings.js');
+            const after = ['always', 'ON', '', 'toString', 1, true, null].map(value => { setSetting('reducedMotion', value); return settings.reducedMotion; });
+            localStorage.setItem('vibepilot_settings', JSON.stringify({ ...JSON.parse(localStorage.getItem('vibepilot_settings')), reducedMotion: 'always' }));
+            return after;
+        });
+        await page.reload({ waitUntil: 'load' });
+        const reloaded = await armMotion(page);
+        const fresh = reloaded.error ? { setting: reloaded.error } : await motionSample(page);
+        const checked = refused.every(value => value === 'off') && fresh.setting === 'auto' && fresh.reduced === false && fresh.motionOn === false && fresh.fast === 88;
+
+        const pass = moving && applied && held && bobbing && resumed && calmer && checked;
+        return { moving, applied, held, bobbing, resumed, calmer, checked, pass, ...armed, step, tube: [a.tube, b.tube, on.tube, d.tube, e.tube].map(t => t.slice(0, 3).map(Math.round).join()),
             heartY: [c.heart[1], d.heart[1]], classes: [b, on, off].map(s => `${s.setting}:${s.reduced ? 'reduced' : ''}${s.motionOn ? 'motion-on' : ''}`), stored: [b.stored, on.stored, off.stored],
-            looks: [lookAuto, lookOn, lookOff].map(lookNote) };
+            refused, reloaded: fresh.setting, looks: [lookAuto, lookOn, lookOff].map(lookNote) };
     }, { query: '?autostart&seed=4242&invulnerable' }),
     // POL-01: a system that asks for reduced motion (prefers-reduced-motion: reduce). Auto, the default, follows it:
     // the page loads calm — tubes at their start place, 80°, steady alerts, also from the style sheet alone, before
