@@ -3199,6 +3199,16 @@ const probes = {
         await page.keyboard.press('Enter');
         const flew = await seenByFrames(page, 'state => state._gameElapsed >= 120'); // two seconds of the next flight
         const next = await look();
+        // the seen list is checked: only kbm, touch and pad, each once — a bad value is refused, a bad stored one is dropped
+        const refused = await page.evaluate(async () => {
+            const { setSetting, settings } = await import('./src/core/settings.js');
+            const after = ['kbm,evil', 'kbm,kbm', 'pad,', ',', 'KBM', 7, null].map(value => { setSetting('hintsSeen', value); return settings.hintsSeen; });
+            localStorage.setItem('vibepilot_settings', JSON.stringify({ ...JSON.parse(localStorage.getItem('vibepilot_settings')), hintsSeen: 'kbm,evil' }));
+            return after;
+        });
+        await page.reload({ waitUntil: 'load' });
+        await arm();
+        const menu3 = await look();
 
         const first = menu.awaiting && !menu.displayed && !menu.showing && menu.hidden === true && menu.seen === ''
             && up && shown.showing && shown.kind === 'kbm' && shown.shownAt !== null && shown.shownAt / 60 < 1
@@ -3209,7 +3219,8 @@ const probes = {
         const outOfTheWay = flying.displayed && flying.pitchUp === true && !flying.focusInside && !flying.paused && later.elapsed > flying.elapsed && later.displayed && !later.paused;
         const dismissed = !gone.displayed && !gone.showing && gone.hidden === true && gone.seen === 'kbm' && gone.stored === 'kbm' && !gone.focusInside && !gone.paused;
         const once = menu2.seen === 'kbm' && !menu2.displayed && flew && !next.awaiting && next.elapsed >= 120 && !next.displayed && !next.showing && next.shownAt === null && next.seen === 'kbm';
-        return { first, asText, outOfTheWay, dismissed, once, pass: first && asText && outOfTheWay && dismissed && once,
+        const checked = refused.every(value => value === 'kbm') && menu3.seen === '' && menu3.awaiting;
+        return { first, asText, outOfTheWay, dismissed, once, checked, pass: first && asText && outOfTheWay && dismissed && once && checked, refused, reloaded: menu3.seen,
             lines: shown.lines, shownAt: shown.shownAt, menu: [menu.displayed, menu.seen], gone: [gone.displayed, gone.seen, gone.stored], next: [next.displayed, next.showing, next.elapsed, next.seen] };
     }, { query: '', init: () => { Object.defineProperty(navigator, 'keyboard', { configurable: true, value: { getLayoutMap: async () => new Map([['KeyE', '<i>E</i>']]) } }); } }),
     // POL-02 / PAD-03: the hint for every input — a phone preset, a gamepad with its own button names, one Joy-Con.
