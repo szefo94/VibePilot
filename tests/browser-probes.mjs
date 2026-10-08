@@ -75,6 +75,115 @@ const worldReady = page => page.waitForFunction(async () => {
     return groundUnits.length > 20;
 }, null, { timeout: 60000 });
 
+// --- Settings audit (probes settings and settingsPhone) ---
+/**
+ * One row per setting of core/settings.js, in the order Settings shows them:
+ *   def / fresh   the documented default, and what a profile with nothing stored starts with where that differs
+ *   to, by        the value the audit changes it to, and how — its control in the dialog (range, check, select), or,
+ *                 with no control on this page: api (setSetting), hint (the first-flight hint and Show controls hint
+ *                 again), load (set by the game itself when the page loads)
+ *   was / now     what the setting does at its default and after the change (AUDIT_PAGE live[key]); loaded = after a
+ *                 reload, where that differs from now; inFlight = the effect is judged while flying
+ * A setting with no row fails the settings probe, so no setting can be added without being audited.
+ */
+const SETTINGS_AUDIT = [
+    // Sound — the audio module's master level
+    { key: 'volume', def: 0.9, to: 0.35, by: 'range', was: 0.9, now: 0.35, loaded: 0 }, // 0 after the reload: muted by then
+    { key: 'muted', def: false, to: true, by: 'check', was: 0.9, now: 0 },
+    // Game
+    { key: 'difficulty', def: 'normal', to: 'hard', by: 'select', was: 'normal/normal', now: 'hard/hard' }, // difficulty()'s preset / the start menu's pressed button
+    { key: 'aceHunt', def: true, to: false, by: 'check', was: true, now: false },                        // entities/rival.js rivalStatus().hunt
+    { key: 'freakyMode', def: false, to: true, by: 'check', was: 'false/off', now: 'true/ON' },          // the start menu's Freaky toggle
+    { key: 'timeOfDay', def: 'day', to: 'night', by: 'select', was: 'day', now: 'night' },               // world/sky.js timeOfDay()
+    // Display
+    { key: 'reducedMotion', def: 'auto', to: 'on', by: 'select', was: 'false/false', now: 'true/true' }, // body.reduced-motion / reducedMotion()
+    { key: 'cameraView', def: 'normal', to: 'close', by: 'select', was: 'normal', now: 'close' },        // what player/camera.js reads every frame (the offsets: probe padDpad)
+    { key: 'radarRange', def: 'normal', to: 'far', by: 'select', was: 'normal', now: 'far' },            // what ui/minimap.js reads at every redraw
+    { key: 'promptStyle', def: 'auto', to: 'nintendo', by: 'select', was: 'xbox', now: 'nintendo' },     // controls/inputMode.js promptStyleNow()
+    { key: 'showReferencePanels', def: true, to: false, by: 'check', was: true, now: false },            // #instructions is displayed
+    // Controls
+    { key: 'mouseSteering', def: true, to: false, by: 'check', inFlight: true, was: 'block', now: 'none' }, // #steer-cursor while flying
+    { key: 'invertPitch', def: false, to: true, by: 'check', was: -1, now: 1 },                          // sign of the pitch rate after one step with the pitch-up key held
+    // No control in the dialog on a desktop page
+    { key: 'touchWheels', def: 'pitch,yaw,throttle,roll', to: 'roll,yaw,throttle,pitch', by: 'api' },    // the wheels exist on touch pages only: probes settingsPhone (live), touchTuning (pickers)
+    { key: 'hintsSeen', def: '', to: 'kbm', by: 'hint', was: true, now: false },                         // the first-flight hint is showing
+    { key: 'padInvertSeeded', def: false, fresh: true, to: true, by: 'load' },                           // a one-time marker (input.js; probe padInvertCarry)
+];
+const IN_DIALOG = ['range', 'check', 'select'];
+/**
+ * Fields in Settings that are stored with the pilot, not in core/settings.js — every [data-control] by the prefix of
+ * its name, and the key slots: the probe that tests each family. A field of a family not listed here fails the audit.
+ */
+const CONTROL_COVERAGE = { 'touch.': 'touchTuning', 'pad.': 'padTuning', 'key.': 'rebind' };
+/** The career-backed fields the Settings dialog has on this page, and those no listed probe covers. */
+async function uncoveredControls(page) {
+    const names = await page.evaluate(() => {
+        const d = document.getElementById('settings-dialog');
+        return [...[...d.querySelectorAll('[data-control]')].map(el => el.dataset.control), ...(d.querySelector('[data-key-action]') ? ['key.slot'] : [])];
+    });
+    return { names, uncovered: names.filter(name => { const probe = CONTROL_COVERAGE[name.slice(0, name.indexOf('.') + 1)]; return !probe || !probes[probe]; }) };
+}
+/**
+ * Page side of the settings audit, run after every load: window.__audit — a setting listener, what each setting does
+ * right now (live), and looks at one setting or at all of them.
+ */
+const AUDIT_PAGE = async () => {
+    const S = await import('./src/core/settings.js'), { state } = await import('./src/state.js'), { DIFFICULTY_PRESETS } = await import('./src/config.js');
+    const audio = await import('./src/audio.js'), sky = await import('./src/world/sky.js'), mode = await import('./src/controls/inputMode.js');
+    const rival = await import('./src/entities/rival.js'), hint = await import('./src/ui/firstFlightHint.js');
+    const { keys, _gpAxes } = await import('./src/input.js'), { updatePhysics } = await import('./src/player/flight.js');
+    const heard = [];
+    S.onSettingChange((key, value) => heard.push([key, value]));
+    const d = document.getElementById('settings-dialog');
+    /** One physics step from rest with the pitch-up key held (synchronous: no frame runs inside it): the sign of the pitch rate. */
+    const pitchSign = () => {
+        const was = { paused: state.isPaused, mouse: S.settings.mouseSteering, rate: state.pitchRate, up: keys.pitchUp, axis: _gpAxes.pitch };
+        state.isPaused = true; S.settings.mouseSteering = false; state.pitchRate = 0; keys.pitchUp = true; _gpAxes.pitch = 0;
+        updatePhysics(1);
+        const sign = Math.sign(state.pitchRate);
+        keys.pitchUp = was.up; _gpAxes.pitch = was.axis; state.pitchRate = was.rate; S.settings.mouseSteering = was.mouse; state.isPaused = was.paused;
+        return sign;
+    };
+    const live = {
+        volume: () => audio._masterLevel?.() ?? null,
+        muted: () => audio._masterLevel?.() ?? null,
+        difficulty: () => `${Object.keys(DIFFICULTY_PRESETS).find(k => DIFFICULTY_PRESETS[k] === S.difficulty())}/${[...document.querySelectorAll('#start-menu [data-action="difficulty"][aria-pressed="true"]')].map(b => b.dataset.value).join()}`,
+        aceHunt: () => rival.rivalStatus().hunt,
+        freakyMode: () => `${document.querySelector('#start-menu [data-action="freaky"]').getAttribute('aria-pressed')}/${document.querySelector('#start-menu .freaky-state').textContent}`,
+        timeOfDay: () => sky.timeOfDay(),
+        reducedMotion: () => `${document.body.classList.contains('reduced-motion')}/${S.reducedMotion()}`,
+        cameraView: () => S.settings.cameraView,
+        radarRange: () => S.settings.radarRange,
+        promptStyle: () => mode.promptStyleNow(),
+        showReferencePanels: () => getComputedStyle(document.getElementById('instructions')).display !== 'none',
+        mouseSteering: () => document.getElementById('steer-cursor').style.display,
+        invertPitch: pitchSign,
+        hintsSeen: () => hint._hintState().showing,
+    };
+    const field = key => { const el = d.querySelector(`[data-setting="${key}"]`); return !el ? null : el.type === 'checkbox' ? el.checked : el.type === 'range' ? Number(el.value) : el.value; };
+    const stored = () => { const raw = localStorage.getItem('vibepilot_settings'); try { return raw === null ? null : JSON.parse(raw); } catch { return 'unreadable'; } };
+    window.__audit = {
+        mark: () => heard.length,
+        /** One setting now: its value, the saved value, what is in storage, the values the listener heard since `from`, what its control shows, what it does. */
+        look: (key, from = 0) => ({
+            value: S.settings[key], saved: S.savedSetting(key), stored: stored()?.[key] ?? null, heard: heard.slice(from).filter(([k]) => k === key).map(([, v]) => v),
+            form: field(key), live: live[key]?.() ?? null,
+        }),
+        all: () => ({ settings: { ...S.settings }, stored: stored(), live: Object.fromEntries(Object.keys(live).map(key => [key, live[key]()])) }),
+        elapsed: () => state._gameElapsed,
+        flying: from => !state.isPaused && !state.awaitingStart && !state.isGameOver && !document.getElementById('splash-screen') && state._gameElapsed >= from + 3,
+        hintShowing: () => hint._hintState().showing,
+        /** Paired controls of one setting, as they stand. */
+        pairs: () => ({
+            difficulty: S.settings.difficulty, difficultySelect: field('difficulty'),
+            difficultyButton: [...document.querySelectorAll('#start-menu [data-action="difficulty"][aria-pressed="true"]')].map(b => b.dataset.value).join(),
+            freaky: S.settings.freakyMode, freakyBox: field('freakyMode'), freakyToggle: live.freakyMode(),
+            muted: S.settings.muted, muteBox: field('muted'), camera: S.settings.cameraView, cameraSelect: field('cameraView'), radar: S.settings.radarRange, radarSelect: field('radarRange'),
+            open: !d.hidden,
+        }),
+    };
+};
+
 // --- Reduced motion (reducedMotion probe) ---
 const MOTION_WAIT = 36; // simulated frames (0.6 s of flight) between two looks at a tube and a heart
 const sameNumbers = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
@@ -310,23 +419,212 @@ const probes = {
             && !resumed.paused && !resumed.pauseVisible && resumed.cursor === 'none';
         return { menu, blocked, started, paused, resumed, pass };
     }, { query: '' }),
-    // #19 settings apply immediately and persist
-    async settings(page) {
-        await worldReady(page);
-        return page.evaluate(async () => {
-            const { openSettings, closeSettings } = await import('./src/game/session.js');
-            const { settings } = await import('./src/core/settings.js');
-            openSettings();
-            document.querySelector('[data-setting="invertPitch"]').click();
-            const volume = document.querySelector('[data-setting="volume"]');
-            volume.value = '0.3'; volume.dispatchEvent(new Event('input', { bubbles: true }));
-            document.querySelector('[data-setting="showReferencePanels"]').click();
-            const stored = JSON.parse(localStorage.getItem('vibepilot_settings'));
-            const panelsHidden = getComputedStyle(document.getElementById('instructions')).display === 'none';
-            closeSettings();
-            return { stored, panelsHidden, invertPitch: settings.invertPitch, pass: stored.invertPitch === true && stored.volume === 0.3 && stored.showReferencePanels === false && panelsHidden && document.getElementById('settings-dialog').hidden };
+    // POL-03 (backlog P2.7) — the settings audit, from the SETTINGS_AUDIT table: every setting has a row (a setting
+    // without one fails), starts at its documented default, takes its new value at once (the value, a listener, the
+    // stored copy, its control, and what it does), and all of them changed one after another are still there after
+    // one reload. Bad stored data falls back to the default for that setting alone; paired controls of one setting
+    // agree; every career-backed field in the dialog is covered by a named probe. Defaults are restored at the end.
+    settings: Object.assign(async page => {
+        const SEL = key => `#settings-dialog [data-setting="${key}"]`, DONE = '#settings-dialog [data-action="close-settings"]';
+        const problems = []; // everything the audit found, in words
+        const check = (ok, text) => { if (!ok) problems.push(text); return ok; };
+        let judged = 0;
+        /** Whether the part of the audit that just ended found nothing. */
+        const part = () => { const clean = problems.length === judged; judged = problems.length; return clean; };
+        const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), say = v => JSON.stringify(v);
+        const install = async () => { await worldReady(page); await page.evaluate(AUDIT_PAGE); };
+        const look = (key, from = 0) => page.evaluate(([key, from]) => window.__audit.look(key, from), [key, from]);
+        const all = () => page.evaluate(() => window.__audit.all());
+        const mark = () => page.evaluate(() => window.__audit.mark());
+        const pairs = () => page.evaluate(() => window.__audit.pairs());
+        /** Wait (15 s at most) until three more simulated frames of flight have passed. */
+        const inFlight = async () => {
+            const from = await page.evaluate(() => window.__audit.elapsed());
+            return page.waitForFunction(from => window.__audit.flying(from), from, { timeout: 15000 }).then(() => true, () => false);
+        };
+        const openDialog = async () => { await page.evaluate(async () => { const s = await import('./src/game/session.js'); s.setPaused(true); s.openSettings(); }); await unfoldSettings(page); };
+        const fly = async () => { await page.evaluate(async () => { const s = await import('./src/game/session.js'); s.closeSettings(); s.setPaused(false); }); return inFlight(); };
+        const rowOf = key => SETTINGS_AUDIT.find(r => r.key === key);
+
+        // --- The table against the code: a row for every setting, a setting for every row, a row for every control ---
+        await install();
+        const table = await page.evaluate(async () => {
+            const { SETTING_DEFAULTS } = await import('./src/core/settings.js');
+            return { defaults: SETTING_DEFAULTS ? { ...SETTING_DEFAULTS } : null, fields: [...document.querySelectorAll('#settings-dialog [data-setting]')].map(el => el.dataset.setting) };
         });
-    },
+        if (!table.defaults) return { error: 'core/settings.js exports no SETTING_DEFAULTS', pass: false };
+        const unaudited = [
+            ...Object.keys(table.defaults).filter(key => !rowOf(key)).map(key => `no audit row for ${key}`),
+            ...SETTINGS_AUDIT.filter(r => !Object.hasOwn(table.defaults, r.key)).map(r => `the audit row ${r.key} is no setting`),
+            ...table.fields.filter(key => !IN_DIALOG.includes(rowOf(key)?.by)).map(key => `no audit row for the Settings control ${key}`),
+            ...SETTINGS_AUDIT.filter(r => IN_DIALOG.includes(r.by) && !table.fields.includes(r.key)).map(r => `Settings has no control for ${r.key}`),
+        ];
+        if (unaudited.length) return { error: unaudited.join('; '), pass: false };
+
+        // --- Defaults: a profile with nothing stored (read before the first-flight hint can have stored anything) ---
+        const fresh = await all();
+        for (const r of SETTINGS_AUDIT) {
+            check(table.defaults[r.key] === r.def, `default of ${r.key}: the code has ${say(table.defaults[r.key])}, documented ${say(r.def)}`);
+            check(fresh.settings[r.key] === (r.fresh ?? r.def), `${r.key} starts at ${say(fresh.settings[r.key])}, expected ${say(r.fresh ?? r.def)}`);
+        }
+        check(fresh.stored === null, 'a profile with nothing stored had settings written at load');
+        check(same(Object.keys(fresh.settings), Object.keys(table.defaults)), `the settings object has other keys than the defaults: ${Object.keys(fresh.settings).join()}`);
+        const defaults = part();
+
+        // --- What each setting does at its default, in flight ---
+        check(await inFlight(), 'the flight did not start');
+        const was = (await all()).live;
+        for (const r of SETTINGS_AUDIT) if (r.was !== undefined) check(same(was[r.key], r.was), `${r.key} at its default: effect ${say(was[r.key])}, expected ${say(r.was)}`);
+        // hintsSeen, first half: the hint of this input was seen (a click on it)
+        await page.click('#first-flight-hint', { timeout: 5000 }).catch(() => {});
+        const hintSeen = await look('hintsSeen');
+        check(hintSeen.value === 'kbm' && hintSeen.stored === 'kbm' && hintSeen.live === false, `a click on the hint: hintsSeen ${say(hintSeen.value)}, stored ${say(hintSeen.stored)}, still showing ${hintSeen.live}`);
+
+        // --- Every row changed, in the dialog's order: the new value at once, heard, stored, shown, and doing its work ---
+        const changed = {};
+        /** The looks at one changed row, judged: `now` is the effect expected (undefined = none judged here). */
+        const judge = (r, at, to, now, how) => {
+            check(at.value === to && at.saved === to, `${r.key} ${how}: settings has ${say(at.value)}, expected ${say(to)}`);
+            check(at.heard.length > 0 && at.heard.at(-1) === to, `${r.key} ${how}: a listener heard ${say(at.heard)}`);
+            check(at.stored === to, `${r.key} ${how}: storage has ${say(at.stored)}`);
+            if (IN_DIALOG.includes(r.by)) check(at.form === to, `${r.key} ${how}: its control shows ${say(at.form)}`);
+            if (now !== undefined) check(same(at.live, now), `${r.key} ${how}: effect ${say(at.live)}, expected ${say(now)}`);
+            changed[r.key] = at.live ?? at.value;
+        };
+        await openDialog();
+        for (const r of SETTINGS_AUDIT.filter(r => IN_DIALOG.includes(r.by))) {
+            const from = await mark();
+            if (r.by === 'range') await page.locator(SEL(r.key)).fill(String(r.to));
+            else if (r.by === 'select') await page.selectOption(SEL(r.key), r.to);
+            else await page.click(SEL(r.key));
+            const at = await look(r.key, from);
+            if (r.inFlight) { await fly(); at.live = (await look(r.key)).live; await openDialog(); }
+            judge(r, at, r.to, r.now, 'changed in Settings');
+        }
+        for (const r of SETTINGS_AUDIT.filter(r => r.by === 'api')) {
+            const from = await mark();
+            await page.evaluate(async ([key, to]) => { (await import('./src/core/settings.js')).setSetting(key, to); }, [r.key, r.to]);
+            judge(r, await look(r.key, from), r.to, r.now, 'set');
+        }
+        // hintsSeen, second half: Show controls hint again empties it and the hint is back on the next flight frames;
+        // seen once more, 'kbm' is the value that has to survive the reload
+        const hintRow = rowOf('hintsSeen');
+        const fromReset = await mark();
+        await page.click('#settings-dialog [data-action="reset-hints"]');
+        judge(hintRow, await look('hintsSeen', fromReset), '', undefined, 'after Show controls hint again');
+        await fly();
+        const hintBack = await page.waitForFunction(() => window.__audit.hintShowing(), null, { timeout: 15000 }).then(() => true, () => false);
+        check(hintBack, 'the hint did not come back after Show controls hint again');
+        const fromSeen = await mark();
+        await page.click('#first-flight-hint', { timeout: 5000 }).catch(() => {});
+        judge(hintRow, await look('hintsSeen', fromSeen), hintRow.to, hintRow.now, 'seen again');
+        // padInvertSeeded is set by the game at load; the first write of anything stores it
+        const seeded = await look('padInvertSeeded');
+        check(seeded.value === true && seeded.stored === true, `padInvertSeeded: ${say(seeded.value)}, stored ${say(seeded.stored)}`);
+        const applied = part();
+
+        // --- Ordering and persistence: each change wrote the whole object; one reload, every key still changed ---
+        const expected = Object.fromEntries(Object.keys(table.defaults).map(key => [key, rowOf(key).to]));
+        const before = await all();
+        check(same(before.stored, expected), `storage after every change: ${say(before.stored)}`);
+        await page.reload({ waitUntil: 'load' });
+        await install();
+        check(await inFlight(), 'no flight after the reload');
+        const after = await all();
+        check(same(after.settings, expected), `after one reload: ${say(after.settings)}`);
+        for (const r of SETTINGS_AUDIT) if (r.now !== undefined) check(same(after.live[r.key], r.loaded ?? r.now), `${r.key} after the reload: effect ${say(after.live[r.key])}, expected ${say(r.loaded ?? r.now)}`);
+        const persisted = part();
+
+        // --- Bad stored data: the default for that setting alone, no unknown key, the volume clamped ---
+        const loadWith = async raw => {
+            await page.evaluate(raw => localStorage.setItem('vibepilot_settings', raw), raw);
+            await page.reload({ waitUntil: 'load' });
+            await install();
+            return (await all()).settings;
+        };
+        const start = { ...table.defaults, padInvertSeeded: true }; // stored settings without the marker: input.js sets it at load
+        const bad = await loadWith(JSON.stringify({ volume: 'loud', muted: 'yes', difficulty: 'godlike', reducedMotion: 3, hintsSeen: 'kbm,evil', cameraView: 'orbit', touchWheels: 'pitch,pitch,roll,yaw', promptStyle: 'sega', extra: 1, timeOfDay: 'night', aceHunt: false }));
+        check(same(bad, { ...start, timeOfDay: 'night', aceHunt: false }), `bad stored values: ${say(bad)}`); // the two good values are kept
+        const loud = await loadWith('{"volume": 7}');
+        check(same(loud, { ...start, volume: 1 }), `a stored volume of 7: ${say(loud)}`);
+        const broken = await loadWith('not json{');
+        check(same(broken, start), `unreadable stored settings: ${say(broken)}`);
+        const refused = await page.evaluate(async () => {
+            const { setSetting, settings } = await import('./src/core/settings.js'), was = JSON.stringify(settings);
+            for (const [key, value] of [['volume', 'loud'], ['muted', 'yes'], ['difficulty', 'godlike'], ['difficulty', 'toString'], ['reducedMotion', 3], ['hintsSeen', 'kbm,kbm'], ['cameraView', 'orbit'],
+                ['touchWheels', 'pitch,pitch,roll,yaw'], ['promptStyle', 'sega'], ['extra', 1], ['toString', () => '']]) setSetting(key, value);
+            const kept = JSON.stringify(settings) === was && !Object.hasOwn(settings, 'extra') && typeof settings.toString === 'function' && !Object.hasOwn(settings, 'toString');
+            setSetting('volume', -2); const low = settings.volume;
+            setSetting('volume', 7); const high = settings.volume;
+            setSetting('volume', 0.9);
+            return { kept, low, high };
+        });
+        check(refused.kept && refused.low === 0 && refused.high === 1, `values setSetting must refuse or clamp: ${say(refused)}`);
+        const malformed = part();
+
+        // --- Paired controls of one setting agree (from the start menu, on a profile with nothing stored) ---
+        await page.evaluate(() => localStorage.removeItem('vibepilot_settings'));
+        await page.goto(page.url().replace('autostart&', ''), { waitUntil: 'load' });
+        await install();
+        await page.click('#start-menu [data-action="difficulty"][data-value="easy"]');
+        await page.click('#start-menu [data-action="settings"]');
+        const easy = await pairs();                         // the start-menu button → the Settings select
+        await page.selectOption(SEL('difficulty'), 'hard');
+        const hard = await pairs();                         // … and the select → the buttons
+        await page.click(SEL('freakyMode'));
+        const freakyOn = await pairs();                     // the checkbox → the start-menu toggle
+        await page.click(DONE);
+        await page.click('#start-menu [data-action="freaky"]');
+        await page.click('#start-menu [data-action="settings"]');
+        const freakyOff = await pairs();                    // … and the toggle → the checkbox
+        await page.click(DONE);
+        check(easy.open && easy.difficulty === 'easy' && easy.difficultySelect === 'easy' && easy.difficultyButton === 'easy', `Easy on the start menu: ${say(easy)}`);
+        check(hard.difficulty === 'hard' && hard.difficultyButton === 'hard', `Hard in Settings: ${say(hard)}`);
+        check(freakyOn.freaky === true && freakyOn.freakyToggle === 'true/ON', `Freaky mode ticked in Settings: ${say(freakyOn)}`);
+        check(freakyOff.freaky === false && freakyOff.freakyBox === false && freakyOff.freakyToggle === 'false/off', `Freaky mode off on the start menu: ${say(freakyOff)}`);
+        // in flight: the mute key and the Mute checkbox; the camera and radar keys and their selects (D-13)
+        await page.click('#start-menu [data-action="start"]');
+        check(await inFlight(), 'the flight did not start from the start menu');
+        await page.keyboard.press('KeyV');
+        await openDialog();
+        const keyMuted = await pairs();                     // V in flight → the checkbox, when Settings opens
+        await page.evaluate(async () => { (await import('./src/audio.js')).toggleMute(); });
+        const unmuted = await pairs();                      // what the mute key calls, with the dialog open → the checkbox, at once
+        await page.keyboard.press('KeyV');                  // a game key while Settings is open (input.js keeps those out)
+        const keyInDialog = await pairs();
+        await fly();
+        await page.keyboard.press('KeyZ'); await page.keyboard.press('KeyO');
+        await openDialog();
+        const stepped = await pairs();                      // Z and O in flight → the two selects
+        await page.selectOption(SEL('cameraView'), 'close');
+        await page.selectOption(SEL('radarRange'), 'near');
+        await fly();
+        await page.keyboard.press('KeyZ'); await page.keyboard.press('KeyO');
+        const steppedOn = await pairs();                    // the next press steps from what Settings chose
+        check(keyMuted.muted === true && keyMuted.muteBox === true, `the mute key in flight, then Settings: ${say(keyMuted)}`);
+        check(unmuted.muted === false && unmuted.muteBox === false, `mute toggled with Settings open: ${say(unmuted)}`);
+        check(keyInDialog.muteBox === keyInDialog.muted, `the mute key with Settings open: ${say(keyInDialog)}`);
+        check(stepped.camera === 'far' && stepped.cameraSelect === 'far' && stepped.radar === 'far' && stepped.radarSelect === 'far', `the camera and radar keys, then Settings: ${say(stepped)}`);
+        check(steppedOn.camera === 'normal' && steppedOn.radar === 'normal', `the keys after Close and Near were chosen in Settings: ${say(steppedOn)}`);
+        const paired = part();
+
+        // --- Fields stored with the pilot: each family has its own probe ---
+        const covered = await uncoveredControls(page);
+        check(covered.uncovered.length === 0 && covered.names.some(n => n.startsWith('pad.')) && covered.names.includes('key.slot'), `Settings fields with no covering probe: ${covered.uncovered.join()} (of ${covered.names.join()})`);
+
+        // --- Defaults restored ---
+        const restored = await page.evaluate(async rows => {
+            const { setSetting, settings } = await import('./src/core/settings.js');
+            for (const [key, def] of rows) setSetting(key, def);
+            return { ...settings };
+        }, SETTINGS_AUDIT.filter(r => r.by !== 'load').map(r => [r.key, r.def]));
+        check(same(restored, { ...table.defaults, padInvertSeeded: true }), `defaults restored: ${say(restored)}`);
+
+        return {
+            rows: SETTINGS_AUDIT.length, controls: table.fields.length, defaults, applied, persisted, malformed, paired, covered: covered.uncovered.length === 0,
+            effects: changed, keyInDialog: keyInDialog.muted, fields: covered.names.length, problems, pass: problems.length === 0,
+        };
+    }, { query: '?autostart&invulnerable' }),
     // POL-03 (research Pitfall 3): the first touch suspends mouse steering for this page only. The saved choice, the
     // Settings checkbox and every later write keep what the player chose; only the player's own click changes it.
     async settingsTouchFlag(page) {
@@ -403,6 +701,8 @@ const probes = {
     // groups keep the first screen short; nothing scrolls sideways, folded or with every group open; every setting
     // and control field can be scrolled onto the screen; Done can be reached and tapped. And the touch ☾ / ☀ button
     // agrees with the Time of day select and the T key, whichever of them changed it — also when the page loads at night.
+    // On this touch page the audit's two touch-only parts are checked too: every career-backed field of the dialog
+    // (Touch controls included) has a covering probe, and a new touchWheels mapping relabels the Pro wheels at once.
     settingsPhone: Object.assign(async page => {
         const DONE = '#settings-dialog [data-action="close-settings"]';
         const openSettings = () => page.evaluate(async () => { const s = await import('./src/game/session.js'); s.setPaused(true); s.openSettings(); });
@@ -442,6 +742,24 @@ const probes = {
         const wide = await fit();
         await page.tap(DONE);
         const wideClosed = !(await shown());
+        // the fields stored with the pilot, Touch controls included on this page: each family has its own probe
+        const covered = await uncoveredControls(page);
+        // touchWheels applies at once: with the Pro wheels on screen, a new mapping relabels the left wheel
+        const wheels = await page.evaluate(async () => {
+            const { setControls } = await import('./src/controls/controls.js'), { setSetting, settings } = await import('./src/core/settings.js');
+            const frames = n => new Promise(r => { let i = 0; const f = () => (++i >= n ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); });
+            const label = () => document.querySelector('#touch-controls .tc-left').getAttribute('aria-label');
+            setControls({ touch: { preset: 'pro' } });
+            await frames(2);
+            const before = label();
+            setSetting('touchWheels', 'roll,yaw,throttle,pitch');
+            const after = label(), value = settings.touchWheels;
+            setSetting('touchWheels', 'pitch,yaw,throttle,roll');
+            const back = label();
+            setControls({ touch: { preset: 'arcade' } });
+            await frames(2);
+            return { before, after, back, value };
+        });
 
         // --- ☾ / ☀: the button shows what a tap switches to, whoever changed the time of day ---
         const time = () => page.evaluate(async () => ({
@@ -479,9 +797,11 @@ const probes = {
         await page.evaluate(async () => { (await import('./src/core/settings.js')).setSetting('timeOfDay', 'day'); });
 
         const phone = fits(wide) && wide.screen.join() === '844,390' && wideClosed && fits(small) && small.screen.join() === '667,375' && smallClosed;
+        const fields = covered.uncovered.length === 0 && covered.names.some(n => n.startsWith('touch.')) && covered.names.some(n => n.startsWith('pad.')) && covered.names.includes('key.slot');
+        const wheelsLive = wheels.before === 'Pitch up/down, Yaw left/right' && wheels.after === 'Roll up/down, Yaw left/right' && wheels.value === 'roll,yaw,throttle,pitch' && wheels.back === wheels.before;
         const look = (t, when, glyph) => t.time === when && t.select === when && t.glyph === glyph;
         const dayNight = look(atDay, 'day', '☾') && look(setNight, 'night', '☀') && look(tapped, 'day', '☾') && look(picked, 'night', '☀') && look(keyed, 'day', '☾') && look(builtAtNight, 'night', '☀');
-        return { phone, dayNight, wide, small, wideClosed, smallClosed, times: [atDay, setNight, tapped, picked, keyed, builtAtNight].map(t => `${t.time}/${t.glyph}/${t.select}`), pass: phone && dayNight };
+        return { phone, dayNight, fields, wheelsLive, wide, small, wideClosed, smallClosed, uncovered: covered.uncovered, wheels, times: [atDay, setNight, tapped, picked, keyed, builtAtNight].map(t => `${t.time}/${t.glyph}/${t.select}`), pass: phone && dayNight && fields && wheelsLive };
     }, { query: '?autostart&invulnerable', context: PHONE }),
     // #19 / section 5: "Replay this map" reloads the same seed (identical islets) and skips the start menu
     async replay(page) {
