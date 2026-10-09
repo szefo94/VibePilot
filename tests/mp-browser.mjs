@@ -14,7 +14,8 @@ import { resolveServer } from '../src/net/servers.js';
 const PORT = 8790;
 // No warmup, a score limit nobody reaches and no time limit: these checks are about teams, bots and the UI, not the match
 // lifecycle (tests/mp-server.mjs covers that) — and the bots can't end a match mid-check (the old score-limit race)
-const mp = await startMpServer({ port: PORT, log: () => {}, match: { warmupMs: 0, scoreLimit: 1000, timeLimitMs: 0 } });
+const mismatchLog = []; // the server's "terrain mismatch" lines: a client whose map differed from its room's (lateFramesJoinKeepsWorld)
+const mp = await startMpServer({ port: PORT, log: line => { if (/terrain mismatch/.test(line)) mismatchLog.push(String(line)); }, match: { warmupMs: 0, scoreLimit: 1000, timeLimitMs: 0 } });
 const browser = await chromium.launch({ executablePath: process.env.BROWSER_PATH, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const errors = [];
 let failures = 0;
@@ -559,6 +560,53 @@ try {
     check('botsSurviveHostLeave', room().players.size === 1 && room().sim.bots.size === 9 && teamCount([...room().sim.bots.values()], 0) === 5 && seen0.length >= 5 && movedOnB >= seen0.length - 2
         && left.score[1] > blue0 && left.kd[`p${left.id}`]?.k > k0 && teamCount(left.bots.roster, 0) === 5, { bots: room().sim.bots.size, seen: seen0.length, movedOnB, blue0, k0, score: left.score });
     await B.context().close();
+
+    // --- A join whose first frames come late (CR-01): the world is built before any network message is handled -------
+    // A phone or a busy machine: the page's first animation frames wait (the world is built in the second one) while the
+    // socket is ready. A page that handled WELCOME, the bot roster and SNAPs first drew bot models from the seeded stream
+    // and replayed co-op damage into a half-made world: another map than the room's, and the server said so (WORLD_BAD).
+    // Here a page joins a TDM room on a fixed seed, the server's bots flying, with its first four frames held 600 ms each.
+    {
+        const K = await player('?mp=tdm&room=late&name=Keeper&seed=4242&autostart&invulnerable', 'K', false);
+        const flying = await untilHere(() => mp.debugRoom('tdm:late')?.world.ready && mp.debugRoom('tdm:late')?.sim?.bots.size === 9, 60000);
+        const before = { counted: mp.stats().worldMismatches, logged: mismatchLog.length };
+        const ctx = await browser.newContext({ viewport: { width: 900, height: 600 } });
+        const J = await ctx.newPage();
+        J.setDefaultTimeout(120000);
+        J.on('pageerror', e => errors.push(`J: ${e.message}`));
+        await J.addInitScript(holdMs => {
+            const T = window.__late = { held: 0, early: [], worldBuilt: false };
+            const raf = window.requestAnimationFrame.bind(window);
+            window.requestAnimationFrame = cb => (T.held < 4 ? (T.held++, setTimeout(() => raf(cb), holdMs)) : raf(cb));
+            // every message the socket delivers before the world exists (this listener is added before the game's own)
+            const WS = window.WebSocket;
+            window.WebSocket = class extends WS {
+                constructor(...args) {
+                    super(...args);
+                    this.addEventListener('message', e => {
+                        if (T.worldBuilt) return;
+                        try { T.early.push(JSON.parse(e.data).t); } catch { T.early.push('?'); }
+                    });
+                }
+            };
+            // the world exists: the worldReady hook enables the Hangar button (game/session.js)
+            const watch = new MutationObserver(() => {
+                const b = document.querySelector('[data-action="hangar"]');
+                if (b && !b.disabled) { T.worldBuilt = true; watch.disconnect(); }
+            });
+            watch.observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
+        }, 600);
+        await J.goto(`http://127.0.0.1:${PORT}/?mp=tdm&room=late&name=Late&seed=4242&autostart&invulnerable`, { timeout: 120000 });
+        await J.evaluate(async () => { window.__worldState = (await import('./src/mp/worldManifest.js')).worldManifestState; });
+        // the server's verdict on this page's map, either way (a synchronous predicate: no fixed sleep)
+        const judged = await J.waitForFunction(() => { const s = window.__worldState(); return s.ok || s.bad; }, undefined, { timeout: 120000 }).then(() => true, () => false);
+        const late = await J.evaluate(() => ({ ...window.__worldState(), held: window.__late.held, worldBuilt: window.__late.worldBuilt, early: window.__late.early }));
+        const roomHash = mp.debugRoom('tdm:late')?.world.hash, counted = mp.stats().worldMismatches - before.counted, logged = mismatchLog.slice(before.logged);
+        check('lateFramesJoinKeepsWorld', flying && judged && late.held === 4 && late.worldBuilt && late.early.length === 0 && late.ok && !late.bad && !!roomHash && late.h === roomHash
+            && counted === 0 && logged.length === 0, { flying, judged, held: late.held, early: late.early.length, kinds: [...new Set(late.early)], ok: late.ok, bad: late.bad, h: late.h, roomHash, counted, logged: logged.length });
+        await ctx.close();
+        await K.context().close();
+    }
 
     // --- PvP: Ace Hunt aces are shared ---------------------------------------------------------------------------
     const H = await player('?mp=pvp&room=probe&name=Host&autostart&invulnerable', 'H', false);
