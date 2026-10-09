@@ -2760,7 +2760,7 @@ const probes = {
         const pass = fieldsVisible && base.roll > 0 && fast.stored === 2 && near(fast.axes.roll / base.roll, 2, 0.05) && fast.axes.roll <= 1
             && inside.stored === 0.3 && inside.axes.roll === 0 && inside.axes.pitch === 0
             && up.pitch < 0 && inverted.stored === true && inverted.axes.pitch > 0
-            && big.stored === 1.5 && near(big.width, 225, 2) && big.scale === '1.5'
+            && big.stored === 1.5 && near(big.width, 171, 2) && big.scale === '1.14' /* 844 x 390 holds 1.14 (WR-07, assist.js fitTouchSize); the choice stays 1.5 */
             && faded.stored === 0.5 && faded.wheel === '0.5' && faded.gun === '0.5'
             && arcade.fields.preset === 'arcade' && arcade.fields.sensitivity === '2' && arcade.fields.deadzone === '0.3' && arcade.fields.invert && arcade.fields.size === '1.5' && arcade.fields.opacity === '0.5' && !arcade.pickers
             && pro.saved === 'pro' && pro.overlay === 'pro' && pro.fields.preset === 'pro' && defaults(pro.fields) && pro.pickers && near(pro.width, 150, 2) && pro.opacity === '1'
@@ -3979,6 +3979,73 @@ const probes = {
         return { first, asText, outOfTheWay, dismissed, once, checked, pass: first && asText && outOfTheWay && dismissed && once && checked, refused, reloaded: menu3.seen,
             lines: shown.lines, shownAt: shown.shownAt, menu: [menu.displayed, menu.seen], gone: [gone.displayed, gone.seen, gone.stored], next: [next.displayed, next.showing, next.elapsed, next.seen] };
     }, { query: '', init: () => { Object.defineProperty(navigator, 'keyboard', { configurable: true, value: { getLayoutMap: async () => new Map([['KeyE', '<i>E</i>']]) } }); } }),
+    // WR-07: at every button size the weapon row keeps clear of the objective line, the Ace Hunt panel and the first-flight hint
+    // (and of the pause / system buttons and the wheels), and every weapon button is whole on screen — on a short phone, for
+    // every preset. Sizes 1.0, 1.25 and 1.5 on 844 × 390 and 667 × 375. The row wraps; nothing else moves, nothing is capped.
+    touchOverlap: Object.assign(async page => {
+        const gameUrl = page.url();
+        const measure = (page, preset, size) => page.evaluate(async ({ preset, size }) => {
+            const { setControls } = await import('./src/controls/controls.js'), { setSetting } = await import('./src/core/settings.js'), { state } = await import('./src/state.js');
+            state.awaitingStart = false; document.getElementById('start-menu').hidden = true; document.body.classList.remove('menu-open');
+            setControls({ touch: { preset, tune: { [preset]: { size } } } });
+            setSetting('hintsSeen', ''); // the first-flight hint starts over and shows on the next flight frames
+            for (const sensor of [1, 2, 3, 4, 5, 6, 7, 8]) window.dispatchEvent(new DeviceMotionEvent('devicemotion', { accelerationIncludingGravity: { x: 0, y: 0, z: 9.8 + sensor * 0 } }));
+            await window.__frames(6);
+            const root = document.getElementById('touch-controls');
+            const box = el => { const r = el.getBoundingClientRect(), shown = getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden' && r.width > 0 && r.height > 0; return shown ? { l: r.left, t: r.top, r: r.right, b: r.bottom } : null; };
+            const buttons = [...root.querySelectorAll('.tc-weapons button')].map(el => ({ name: el.textContent, box: box(el) })).filter(b => b.box);
+            const others = {
+                objective: '#objective', ace: '#rival-panel', hint: '#first-flight-hint', pause: '.tc-system', boost: '.tc-boost', stickL: '.tc-left', stickR: '.tc-right',
+            };
+            const found = Object.fromEntries(Object.entries(others).map(([name, sel]) => { const el = document.querySelector(sel); return [name, el ? box(el) : null]; }));
+            const area = (a, b) => ({ w: Math.max(0, Math.min(a.r, b.r) - Math.max(a.l, b.l)), h: Math.max(0, Math.min(a.b, b.b) - Math.max(a.t, b.t)) });
+            const overlaps = [];
+            for (const b of buttons) {
+                for (const [name, other] of Object.entries(found)) if (other) { const o = area(b.box, other); if (o.w > 0.5 && o.h > 0.5) overlaps.push(`${b.name}×${name} ${Math.round(o.w)}×${Math.round(o.h)}`); }
+            }
+            for (let i = 0; i < buttons.length; i++) for (let j = i + 1; j < buttons.length; j++) {
+                const o = area(buttons[i].box, buttons[j].box);
+                if (o.w > 0.5 && o.h > 0.5) overlaps.push(`${buttons[i].name}×${buttons[j].name} ${Math.round(o.w)}×${Math.round(o.h)}`);
+            }
+            const offScreen = buttons.filter(b => b.box.l < 0 || b.box.t < 0 || b.box.r > innerWidth || b.box.b > innerHeight).map(b => b.name);
+            const small = buttons.filter(b => b.box.r - b.box.l < 36 || b.box.b - b.box.t < 36).map(b => b.name); // a thumb needs at least this
+            return {
+                flown: root.dataset.preset, drawn: Number(root.style.getPropertyValue('--tc-scale')), note: [...document.querySelectorAll('#settings-dialog .tc-layout .menu-hint')].map(n => (n.hidden ? '' : n.textContent)).join(''), buttons: buttons.length, overlaps, offScreen, small, size,
+                seen: { objective: !!found.objective, ace: !!found.ace, hint: !!found.hint },
+                top: Math.round(Math.min(...buttons.map(b => b.box.t))),
+            };
+        }, { preset, size });
+        const table = {};
+        let bad = 0, seenAll = true, flownRight = true;
+        for (const [width, height] of [[844, 390], [667, 375]]) {
+            // a screen of its own: a phone's layout viewport does not follow setViewportSize
+            const ctx = await page.context().browser().newContext({ ...PHONE, viewport: { width, height } }), screen = await ctx.newPage(), errors = [];
+            screen.on('pageerror', e => errors.push(e.message));
+            await screen.addInitScript(() => { window.DeviceMotionEvent.requestPermission = () => Promise.resolve('granted'); });
+            await screen.goto(new URL('/index.html?autostart&invulnerable', gameUrl).href, { waitUntil: 'load', timeout: 120000 }); // two fresh phones: slow on a busy machine
+            await worldReady(screen);
+            await screen.evaluate(async () => {
+                (await import('./src/ui/presetChooser.js')).closePresetChooser(); // the first-time chooser: no pick (a key press would make this a keyboard page)
+                await (await import('./src/ui/motion.js')).askMotion(); // allowed (the stand-in): Tilt and Hybrid fly their own layouts
+                window.__frames = n => new Promise(r => { let i = 0; const f = () => (++i >= n ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); });
+            });
+            for (const preset of ['arcade', 'tilt', 'pro', 'hybrid']) {
+                for (const size of [1, 1.25, 1.5]) {
+                    const m = await measure(screen, preset, size);
+                    table[`${width}x${height} ${preset} ${size}`] = `${m.flown} top ${m.top} ${m.overlaps.length ? m.overlaps.join(', ') : 'clear'}${m.offScreen.length ? ` OFF ${m.offScreen}` : ''}${m.small.length ? ` SMALL ${m.small}` : ''}`;
+                    if (m.overlaps.length || m.offScreen.length || m.small.length || m.buttons !== 6) bad++;
+                    if (!(m.seen.objective && m.seen.ace && m.seen.hint)) seenAll = false;
+                    if (m.flown !== preset) flownRight = false;
+                    // the chosen size stays what the slider says; the overlay draws less where the screen cannot hold it, and Settings says so
+                    const expected = size > 1 ? Math.min(size, width === 844 ? 1.14 : 1.02) : size;
+                    if (m.drawn !== expected || (expected < size) !== /drawn at/.test(m.note)) bad++;
+                }
+            }
+            if (errors.length) bad++;
+            await ctx.close();
+        }
+        return { bad, seenAll, flownRight, table, pass: bad === 0 && seenAll && flownRight };
+    }, { query: '?autostart&invulnerable' }),
     // POL-02 / PAD-03: the hint for every input — a phone preset, a gamepad with its own button names, one Joy-Con.
     // It follows a change of input in mid-flight, counts flight time only (not frames, not pauses), never blocks a
     // stick, and comes back when Settings → Show controls hint again asks for it.

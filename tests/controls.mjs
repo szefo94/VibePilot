@@ -2,6 +2,7 @@
 // (The control schema and the input shaping are tested with the career save, in tests/career.mjs.)
 //   npm run test:sim   (runs after tests/sim-headless.mjs and tests/career.mjs)
 import * as C from '../src/controls/schema.js';
+import * as A from '../src/controls/assist.js';
 import * as K from '../src/controls/keymap.js';
 import * as F from '../src/controls/padFamily.js';
 import * as L from '../src/controls/padLayouts.js';
@@ -55,6 +56,16 @@ guard('keymapReserved', () => {
         && !stored.has('Enter') && !stored.has('Escape') && !stored.has('Tab') && !stored.has('NumpadEnter') && same(stored.get('KeyJ'), ['fire'])
         && same(K.conflicts(bindings({ fire: ['Enter'], missile: ['Enter'] })), []);
     check('keymapReserved', ok, { no, yes, stored: [...stored.keys()].filter(c => K.RESERVED.has(c)) });
+});
+guard('touchSizeFits', () => {
+    // WR-07: a size above 1.0 is held at what the screen can fit; 1.0 and below are never touched; a roomy screen gets what it asked for
+    const f = A.fitTouchSize;
+    const ok = f(1.5, 844, 390) === 1.14 && f(1.25, 844, 390) === 1.14 && f(1.5, 667, 375) === 1.02 && f(1.25, 667, 375) === 1.02
+        && f(1, 844, 390) === 1 && f(0.75, 667, 375) === 0.75 && f(1.1, 844, 390) === 1.1
+        && f(1.5, 1024, 768) === 1.5 && f(1.5, 1180, 820) === 1.5          // tablets
+        && f(1.5, 568, 320) === 1 && f(1.25, 320, 240) === 1                // a screen smaller than any phone in use: never below 1.0
+        && [f(1.5, 0, 0), f(1.5, NaN, 400), f(NaN, 800, 400)].every((v, i) => (i < 2 ? v === 1.5 : Number.isNaN(v)));
+    check('touchSizeFits', ok, [f(1.5, 844, 390), f(1.5, 667, 375), f(1.5, 1024, 768), f(1.5, 568, 320)]);
 });
 guard('keymapCodeOf', () => {
     // WR-04: a keyboard whose events carry no code binds by the printed key, so the default keys still fly

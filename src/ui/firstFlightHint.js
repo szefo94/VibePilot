@@ -25,6 +25,7 @@ import { onHook } from '../game/hooks.js';
 import { HINT_KINDS, onSettingChange, setSetting, settings } from '../core/settings.js';
 import { inputMode, onInputModeChange, promptStyleNow } from '../controls/inputMode.js';
 import { hintLines } from '../controls/prompts.js';
+import { fitTouchSize } from '../controls/assist.js';
 import { controls, onControlsChange, touchPreset, touchTune } from '../controls/controls.js';
 import { splashActive } from './splash.js';
 import { showNotification } from './notifications.js';
@@ -73,12 +74,14 @@ function context() {
     };
 }
 
+/** Phones: style.css keeps the panel off the controls at the button size really drawn (touch.js: the chosen size held at what the screen fits). */
+function setScale(preset) { el.style.setProperty('--tc-scale', String(fitTouchSize(touchTune(preset).size, window.innerWidth, window.innerHeight))); }
 /** Write a mode's lines into the panel; false when there are none (then nothing is shown). */
 function draw(mode) {
     const ctx = context(), lines = hintLines(mode, ctx);
     if (!lines.length) return false;
     drawnPreset = ctx.preset;
-    el.style.setProperty('--tc-scale', String(touchTune(ctx.preset).size)); // phones: style.css keeps the panel off the controls at this button size
+    setScale(ctx.preset);
     const text = lines.join('\n');
     if (text !== shownText) {
         shownText = text;
@@ -130,6 +133,7 @@ onHook('frame', () => {
     if (seconds >= HINT_SECONDS) finish();
 });
 
+window.addEventListener('resize', () => { if (kind !== null) setScale(flownPreset()); });
 onInputModeChange(() => {
     if (flying()) follow();
     if (kind !== null) draw(kind); // another kind of pad has other button names

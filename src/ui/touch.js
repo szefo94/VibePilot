@@ -46,7 +46,7 @@ import { maxSpeed } from '../config.js';
 import { onSettingChange, overrideForSession, setSetting, settings } from '../core/settings.js';
 import { controls, onControlsChange, setControls, touchPreset, touchTune } from '../controls/controls.js';
 import { TOUCH_LIMITS, TOUCH_PRESETS } from '../controls/schema.js';
-import { autoThrottle, axis, coordinatedYaw, stickRadial } from '../controls/assist.js';
+import { autoThrottle, axis, coordinatedYaw, fitTouchSize, stickRadial } from '../controls/assist.js';
 import { askMotion, motionNeedsTap, motionPermission, onMotionPermission } from './motion.js';
 import { maybeOfferChooser } from './presetChooser.js';
 import { _steerCursorEl } from './dom.js';
@@ -160,6 +160,8 @@ function enable() {
     syncDayNight();
     buildTouchSettings();
     applyPreset();
+    window.addEventListener('resize', applyScale); // a turned or resized phone: the size that fits changes (nothing is let go)
+    window.addEventListener('orientationchange', applyScale);
     onControlsChange(applyPreset);
     onMotionPermission(applyPreset);
     // Touch-first devices fly with automatic throttle at once; elsewhere it starts with the first touch on a control
@@ -333,6 +335,19 @@ function setWheel(w, { off = false, label = '', up = '', down = '', side = '' } 
  * Lay the overlay out for the preset in use: at start, and whenever the control choices or the motion permission
  * change. Whatever was held is let go first, so a switch in mid-touch leaves every axis at rest.
  */
+/** The size the flown preset is drawn at on this screen (WR-07): its chosen size, held at what the screen can fit. */
+const drawnSize = () => fitTouchSize(touchTune(overlay).size, window.innerWidth, window.innerHeight);
+/** Button size to the overlay and the wheels' reach; also on a turned or resized screen, where nothing is let go. */
+function applyScale() {
+    if (!root) return;
+    const size = drawnSize();
+    root.style.setProperty('--tc-scale', String(size));
+    for (const w of Object.values(wheels)) w.travel = WHEEL_TRAVEL * size;
+    for (const fn of scaleListeners) fn(size);
+}
+const scaleListeners = [];
+/** fn(size) whenever the drawn button size is set (the first-flight hint keeps clear of the weapons at it). */
+export function onTouchScale(fn) { scaleListeners.push(fn); }
 function applyPreset() {
     if (!root) return;
     const saved = touchPreset(), allowed = motionPermission() === 'granted';
@@ -349,9 +364,9 @@ function applyPreset() {
     tiltNotice();
     // Button size and opacity belong to the preset being flown; a bigger wheel gives its knob more room
     const tune = touchTune(overlay);
-    root.style.setProperty('--tc-scale', String(tune.size));
     root.style.setProperty('--tc-opacity', String(tune.opacity));
-    for (const w of Object.values(wheels)) { w.travel = WHEEL_TRAVEL * tune.size; w.el.classList.remove('tc-small'); }
+    applyScale();
+    for (const w of Object.values(wheels)) w.el.classList.remove('tc-small');
     if (overlay === 'pro') { applyLayout(); return; }
     // Arcade: the left wheel is the stick, the right wheel makes room for BOOST. Tilt: the phone steers, no wheels.
     // Hybrid: the phone steers, and the right wheel shrinks to a small stick for yaw and throttle.
@@ -407,8 +422,15 @@ function buildTouchSettings() {
         select.dataset.wheelSlot = String(i);
         return row(label, select);
     }));
+    // Says so when this screen cannot hold the chosen size (fitTouchSize): the slider keeps the choice, the overlay draws less
+    const sizeNote = make('p', { className: 'menu-hint', hidden: true });
+    onTouchScale(size => {
+        const chosen = touchTune(touchPreset()).size, drawn = fitTouchSize(chosen, window.innerWidth, window.innerHeight);
+        sizeNote.hidden = drawn >= chosen;
+        sizeNote.textContent = drawn < chosen ? `Button size ${chosen} is drawn at ${drawn} on this screen — it is the most that fits beside the other controls` : '';
+    });
     const box = make('fieldset', { className: 'tc-layout' }, make('legend', { textContent: 'Touch controls' }),
-        row('Preset', presetSelect), sliders.sensitivity, sliders.deadzone, invert, sliders.size, sliders.opacity, wheelPickers);
+        row('Preset', presetSelect), sliders.sensitivity, sliders.deadzone, invert, sliders.size, sizeNote, sliders.opacity, wheelPickers);
     // First in the Controls group, which starts open on a touch device (it is what a phone player comes here for)
     const group = dialog.querySelector('#settings-controls');
     if (group) { group.querySelector('summary')?.after(box); group.open = true; } else dialog.querySelector('.menu-buttons')?.before(box);

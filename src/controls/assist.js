@@ -22,6 +22,23 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
  * @param {number} deadzone 0…<1
  * @param {number} sensitivity multiplier on the shaped value
  */
+/**
+ * The button size a phone screen can really hold (WR-07). The weapon row sits above the right-hand controls and keeps
+ * clear of the Ace Hunt panel (to y = 119) and the objective line; the first-flight hint needs 160 px between the left
+ * stick and the row. Both limits shrink with the screen, so on a short or narrow phone a bigger size is held at what
+ * fits: (height - 146) / 214 and (width - 248) / 408, measured on 844 x 390 and 667 x 375 at the sizes 1, 1.25 and 1.5.
+ * Sizes up to 1.0 are never touched, and a tablet or any roomy screen gets the size it asked for.
+ * @param {number} size the chosen button size
+ * @param {number} width the window's inner width (px)
+ * @param {number} height the window's inner height (px)
+ * @returns {number} the size to draw: size, or less where the screen cannot hold it
+ */
+export function fitTouchSize(size, width, height) {
+    if (!(size > 1) || !(width > 0) || !(height > 0)) return size;
+    const fits = Math.min((height - 146) / 214, (width - 248) / 408);
+    return Math.min(size, Math.max(1, Math.floor(fits * 100) / 100));
+}
+
 export function axis(v, deadzone, sensitivity) {
     const a = Math.abs(v);
     if (!(a > deadzone) || !(deadzone < 1)) return 0;
