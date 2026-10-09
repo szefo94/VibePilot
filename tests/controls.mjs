@@ -236,8 +236,18 @@ guard('padPickActive', () => {
     const m3 = memo(), p0 = pad([0, 0, 0, 0], [], { index: undefined }), p1 = pad([0, 0, 0, 0], [], { index: undefined });
     L.pickActivePad([p0, p1], m3); p1.axes[0] = 1;
     const bySlot = L.pickActivePad([p0, p1], m3) === p1;
-    const ok = same(steps, [null, 0, 0, 1, 1, 0, 0, 1, 0, 1, null]) && empties.every(v => v === null) && second === 1 && bySlot && m.sig.size === 0;
-    check('padPickActive', ok, { steps, second, bySlot });
+    // WR-03: slot 1 is idle on the desk with a stick resting at a rounding boundary (0.125) and flickering across it every
+    // poll; slot 0 is the pad in hand. The idle pad never takes the active slot; a real move of it (0.5) still does
+    const m4 = memo(), held = pad(), resting = pad([0.12, 0, 0, -0.38], [], { index: 1 }), flicker = [];
+    L.pickActivePad([held, resting], m4);
+    held.buttons[0] = { pressed: true, value: 1 };
+    L.pickActivePad([held, resting], m4);
+    for (let i = 0; i < 20; i++) { resting.axes[0] = i % 2 ? 0.13 : 0.12; resting.axes[3] = i % 2 ? -0.37 : -0.38; flicker.push(L.pickActivePad([held, resting], m4).index); }
+    resting.axes[0] = 0.62;
+    const moved = L.pickActivePad([held, resting], m4).index;
+    const ok = same(steps, [null, 0, 0, 1, 1, 0, 0, 1, 0, 1, null]) && empties.every(v => v === null) && second === 1 && bySlot && m.sig.size === 0
+        && flicker.every(v => v === 0) && moved === 1;
+    check('padPickActive', ok, { steps, second, bySlot, flicker, moved });
 });
 
 // --- button prompts ---

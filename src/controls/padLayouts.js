@@ -85,12 +85,28 @@ export function padAxes(gp, layout, tune, speed, maxSpeed, out = {}) {
     return out;
 }
 
-/** A pad's inputs as one string: every button (0–4, 4 = pressed) and every axis rounded to quarters. */
-function signature(gp) {
-    let s = '';
-    for (let i = 0, n = gp.buttons?.length ?? 0; i < n; i++) s += Math.round(Math.min(1, buttonValue(gp, i)) * 4);
-    for (let i = 0, n = gp.axes?.length ?? 0; i < n; i++) s += ',' + Math.round(axisAt(gp, i) * 4);
-    return s;
+const MOVED = 0.2; // the travel that counts as using a button or a stick, as input.js counts it for the prompts: a worn stick's jitter stays under it
+/** Where every button (0–1) and every stick axis (−1…1) of a pad is right now. */
+function snapshot(gp) {
+    const buttons = [], axes = [];
+    for (let i = 0, n = gp.buttons?.length ?? 0; i < n; i++) buttons.push(Math.min(1, buttonValue(gp, i)));
+    for (let i = 0, n = gp.axes?.length ?? 0; i < n; i++) axes.push(axisAt(gp, i));
+    return { buttons, axes };
+}
+/**
+ * Did an input of this pad travel more than MOVED since the place where it last counted? `last` keeps those places, and an
+ * input is moved to its new place only when it counts. So a stick resting off centre, or one that wobbles by less than
+ * MOVED around any place, never counts — however many polls it flips a rounded reading.
+ */
+function movedSince(gp, last) {
+    let moved = false;
+    const now = snapshot(gp);
+    for (const kind of ['buttons', 'axes']) {
+        for (let i = 0; i < now[kind].length; i++) {
+            if (Math.abs(now[kind][i] - (last[kind][i] ?? 0)) > MOVED) { last[kind][i] = now[kind][i]; moved = true; }
+        }
+    }
+    return moved;
 }
 const slotOf = (gp, i) => (Number.isInteger(gp.index) ? gp.index : i);
 /** The connected pad in `slot`, or null. */
@@ -103,8 +119,11 @@ function padAt(pads, n, slot) {
  * The pad in use: the connected pad whose buttons or sticks changed most recently — not slot 0. Until any pad has
  * changed, the first connected one. A null slot or a disconnected pad is skipped, so it never blocks a real pad.
  * Gamepad.timestamp is not trusted (browsers disagree about it); inputs are compared from call to call instead.
+ * 'Changed' is a travel of more than 0.2 since the input last counted, not a change of a rounded reading: an idle pad whose
+ * stick rests near a rounding boundary and flickers across it never takes the flight input from the pad in hand.
  * @param {ArrayLike<object | null> | null} pads navigator.getGamepads()
- * @param {{ sig: Map<number, string>, active: number }} memo the caller's own; start with { sig: new Map(), active: -1 }
+ * @param {{ sig: Map<number, { buttons: number[], axes: number[] }>, active: number }} memo the caller's own; start with { sig: new Map(), active: -1 }
+ *   (sig: per slot, where each button and axis last counted as moved)
  * @returns {object | null} the active pad, or null when none is connected
  */
 export function pickActivePad(pads, memo) {
@@ -113,10 +132,10 @@ export function pickActivePad(pads, memo) {
     for (let i = 0; i < n; i++) {
         const gp = pads[i];
         if (!gp || !gp.connected) continue;
-        const slot = slotOf(gp, i), sig = signature(gp), before = memo.sig.get(slot);
+        const slot = slotOf(gp, i), last = memo.sig.get(slot);
         connected++;
-        if (before !== undefined && before !== sig) memo.active = slot;
-        memo.sig.set(slot, sig);
+        if (last === undefined) memo.sig.set(slot, snapshot(gp)); // first sight: where it rests is the baseline, not a move
+        else if (movedSince(gp, last)) memo.active = slot;
         if (first === null) { first = gp; firstSlot = slot; }
     }
     // a pad that went away is forgotten: when it comes back it starts as a new pad
