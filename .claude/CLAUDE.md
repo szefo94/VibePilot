@@ -373,6 +373,42 @@ Use these entry points:
 - `/gsd-execute-phase` for planned phase work
 
 Do not make direct repo edits outside a GSD workflow unless the user explicitly asks to bypass it.
+
+## Subagent Models
+
+Pass an explicit `model` on every Agent dispatch, chosen from the table below. A model the owner names in a request wins over this section. This section applies whenever the GSD config resolves no model for an agent (the case with `model_profile: adaptive`).
+
+| Tier | Model | Agents |
+|------|-------|--------|
+| Judgment (once per phase) | `fable`, fallback `opus` | gsd-planner, gsd-plan-checker, gsd-roadmapper, gsd-code-reviewer, gsd-verifier, gsd-debugger |
+| High-stakes building | `opus` | gsd-executor on flagged plans (see below) |
+| Building and checking | `sonnet` | gsd-executor (default), gsd-code-fixer, gsd-phase-researcher, gsd-project-researcher, gsd-ui-researcher, gsd-security-auditor, gsd-integration-checker, gsd-ui-checker, gsd-ui-auditor, gsd-nyquist-auditor, gsd-doc-writer, gsd-doc-verifier |
+| Read and collate | `haiku` | gsd-pattern-mapper, gsd-codebase-mapper, gsd-research-synthesizer, gsd-doc-classifier, gsd-intel-updater, Explore |
+
+An agent type not listed uses `sonnet`.
+
+### Executor exceptions (use `opus`)
+
+- The plan's `files_modified` include `src/sim/`, `server/sim/`, `src/net/protocol.js` or `tests/fixtures/`, or the plan changes start-up order, seeded world generation or the golden `aceTrace`.
+- The plan is the phase's tracer (first) plan.
+- The plan is a gap-closure or fix plan.
+
+### Fable budget: switch to Opus
+
+Fable is kept for the judgment tier only; never use it for executors. Switch the judgment tier to `opus` for the rest of the session when any of these holds:
+
+- the owner says Fable usage is high or asks to save it;
+- a Fable dispatch stops with a usage-limit error, or the session shows a usage warning for Fable;
+- Fable has already been used for three dispatches in the current phase (planner revisions and checker reruns count).
+
+Usage percentages are not readable from inside a session, so do not guess them; rely on the signals above. Switch back to Fable only when the owner says the limit has reset.
+
+### Escalation and limits
+
+- A `sonnet` executor that reports a failing gate it cannot explain, or more than two deviations from its plan, is followed by `opus` for the rest of that plan.
+- When a model's usage limit stops an agent, resume the same agent with SendMessage; do not restart the plan on another model without telling the owner.
+- If `opus` is limited too, stop and tell the owner; do not silently run the judgment tier on `sonnet`.
+- Name the model used in every checkpoint message.
 <!-- GSD:workflow-end -->
 
 <!-- GSD:profile-start -->
