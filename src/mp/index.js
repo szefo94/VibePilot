@@ -1,7 +1,8 @@
 /**
  * Multiplayer entry point (multiplayer branch). Imported once by main.js; does nothing without ?mp.
  *
- * With ?mp and a room the player joins straight away; opened from the server without a room, the room picker comes
+ * With ?mp and a room the player joins as soon as the page's world is built (the worldReady hook: no network message
+ * is handled before every unit exists); opened from the server without a room, the room picker comes
  * first (rooms.js: the default room of every mode plus any open ones, with players and bots; "Rooms" in the menus
  * opens it again). The player flies under their remembered callsign — or a random one (callsigns.js); "Callsign"
  * in the start and pause menus changes it (lobby.js). The session belongs
@@ -57,8 +58,10 @@ if (net.enabled) {
     const enemies = MODES[net.mode].enemies;
     setRules({ enemies, roamingFighters: false, interceptors: false, ace: false, bosses: false, mission: enemies, respawn: true, // bosses: on for the host (plot.js)
         levelCap: MODES[net.mode].levelCap ?? null }); // tdm: the in-match level boost stops at level 3 (D-09)
-    if (enemies) startCoop();
+    // Before startCoop(): worldReady listeners run in the order they were added (game/hooks.js), and coop.js's can remove
+    // units from the lists the manifest numbers. The manifest is of the world as built
     startWorldManifest(); // every mode: the room's terrain for the server (BOT-09), and a warning if our map differs
+    if (enemies) startCoop();
     startBots(net.mode); // tdm: the server's team bots, drawn here; pvp/coop: Ace Hunt on the host (RULES.ace)
     if (MODES[net.mode].teams) startFlag(); // tdm: the flag in the middle (the bots' first waypoint)
     if (MODES[net.mode].match) startMatches(); // tdm, pvp: the server's match lifecycle (warmup, live, results, next)
@@ -250,6 +253,13 @@ if (net.enabled) {
             box.appendChild(rooms);
         }
     }
-    // Opened without a room: pick one first (src/mp/rooms.js); otherwise join straight away
-    if (needsRoomPick()) { net.status = 'picking'; renderChip(); openRoomPicker(); } else startNet();
+    // Opened without a room: pick one first (src/mp/rooms.js). Otherwise join — once the world exists. A socket opened
+    // here, while the module is evaluated, could deliver WELCOME, the bot roster and SNAPs before main.js builds the
+    // world two frames later (late frames: a phone, a busy machine): bot and effect models then drew Math.random ahead
+    // of createAllUnits and queued co-op damage removed units, so this page built another map than the room's
+    // (WORLD_BAD). Opened inside the worldReady hook, its first message comes in a later task: after every worldReady
+    // listener, whatever their order. The chip shows "connecting…" (net.status's first value) until then
+    if (needsRoomPick()) { net.status = 'picking'; renderChip(); openRoomPicker(); }
+    else if (!net.url) startNet(); // no server for this page (net.js): nothing to wait for, say so at once
+    else onHook('worldReady', startNet);
 }

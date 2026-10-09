@@ -22,6 +22,10 @@
  *
  * Joining a room whose map seed differs from ours reloads the page onto the room's seed, so everyone flies the
  * same world. Peers are updated from the server's room snapshots (SNAP); src/mp/ renders them.
+ *
+ * The socket is opened by startNet(), which src/mp/index.js calls from the worldReady hook: no message is received,
+ * and no handler runs, before this page's world is built. A page that lands on another seed than the room's has
+ * therefore built one world before WELCOME sends it to the room's.
  */
 import { cleanName, cleanRoom, decode, DEFAULT_MODE, DEFAULT_ROOM, encode, LIMITS, MODES, MSG, PROTOCOL_VERSION } from './protocol.js';
 import { resolveServer } from './servers.js';
@@ -44,7 +48,7 @@ export const net = {
     mode: modeParam,
     room: cleanRoom(params.get('room')) || DEFAULT_ROOM,
     name: cleanName(params.get('name')),
-    status: url ? 'connecting' : 'off', // off · connecting · online · error
+    status: url ? 'connecting' : 'off', // off · connecting (also while the world is built, before the socket opens) · online · error
     error: '',
     id: null,
     hostId: null,
@@ -145,6 +149,7 @@ export function updateNet(rawDelta, report) {
     if (pingTimer <= 0) { pingTimer = 2; netSend(MSG.PING, { c: performance.now() }); }
 }
 
+/** Open the connection. Call once the world exists (the worldReady hook, src/mp/index.js): messages arrive from the next task on. */
 export function startNet() {
     if (!net.enabled) return;
     if (!url) { fail('No multiplayer server for this page — open your server\'s link'); return; } // ?mp on Pages, PUBLIC_SERVER unset
