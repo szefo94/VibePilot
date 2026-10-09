@@ -608,6 +608,38 @@ try {
         await K.context().close();
     }
 
+    // --- History (WR-01): a rename or a room change from a guarded flight replaces the page's entry, it adds none ---------
+    // While flying, the back guard (ui/phoneGuard.js) keeps one extra entry on top of the page's own. Rejoining under a new
+    // look or callsign and joining another room from the pause menu go through offBackGuard + location.replace, so history
+    // never grows (a location.assign from the guard entry adds a page: the trail the single-player side already avoids).
+    {
+        const H = await player('?mp=tdm&room=hist&name=Hist&seed=4242&autostart&invulnerable', 'H', false);
+        const read = () => H.evaluate(() => ({ length: history.length, guard: history.state?.vpFlight ?? null, search: location.search }));
+        const online = () => until(H, async () => !window.__beforeNav && (await import('./src/net/net.js')).net.status === 'online', undefined, 120000);
+        await H.keyboard.press('ArrowUp'); // the first real input of an ?autostart flight: the guard entry goes on
+        const flying = await read();
+        await H.evaluate(async () => { // a paint saved in the Hangar: the rejoin
+            const { runHooks } = await import('./src/game/hooks.js');
+            window.__beforeNav = true;
+            runHooks('cosmeticsChanged', {});
+        });
+        const rejoinedOnline = await online();
+        const rejoined = await read();
+        await H.keyboard.press('ArrowUp');
+        const flying2 = await read();
+        // "Rooms" from the pause menu, then another room: the picker's join link
+        await H.evaluate(async () => { window.__beforeNav = true; (await import('./src/game/session.js')).goToMainMenu(); });
+        await H.waitForSelector('#mp-rooms .mp-room:not(:disabled)');
+        await H.click('#mp-rooms .mp-room:not(:disabled)');
+        const joinedOther = await H.waitForURL(/room=(?!hist)/, { timeout: 120000 }).then(() => true, () => false);
+        const moved = await online();
+        const roomChanged = await read();
+        check('mpNavigationKeepsHistory', flying.guard === 1 && rejoinedOnline && rejoined.length === flying.length && rejoined.guard === null && rejoined.search.includes('autostart')
+            && flying2.guard === 1 && flying2.length === flying.length && joinedOther && moved && roomChanged.length === flying.length && roomChanged.guard === null && !roomChanged.search.includes('room=hist'),
+            { flying, rejoinedOnline, rejoined, flying2, joinedOther, moved, roomChanged });
+        await H.context().close();
+    }
+
     // --- PvP: Ace Hunt aces are shared ---------------------------------------------------------------------------
     const H = await player('?mp=pvp&room=probe&name=Host&autostart&invulnerable', 'H', false);
     const G = await player('?mp=pvp&room=probe&name=Guest&autostart&invulnerable', 'G', true);

@@ -13,6 +13,7 @@ import { cleanRoom, MATCH, MODES, ROOM_CAPS, RULE_BOUNDS } from '../net/protocol
 import { httpOrigin, net } from '../net/net.js';
 import { askName } from './lobby.js';
 import { saveCallsign } from './callsigns.js';
+import { offBackGuard } from '../game/session.js'; // a room change replaces the page's history entry, never adds one
 
 const REFRESH_MS = 2000;
 const TIME_CHOICES = Object.freeze([0, 3, 5, 8, 10, 15, 20, 30]); // minutes; 0: no time limit
@@ -158,7 +159,7 @@ export function openRoomPicker({ canClose = false } = {}) {
             b.querySelector('.mp-room-bots').textContent = `🤖 ${bots}`;
             b.querySelector('.mp-room-state').textContent = here ? 'you are here' : full ? 'full' : r.running ? 'running · join' : 'empty · starts when you join';
             b.setAttribute('aria-label', `${r.label}, room ${r.room}: ${rules ? `${rules}, ` : ''}${players}, ${bots}, ${r.running ? 'running' : 'empty'}`);
-            b.addEventListener('click', () => location.assign(roomUrl(r.mode, r.room)));
+            b.addEventListener('click', () => offBackGuard(() => location.replace(roomUrl(r.mode, r.room))));
             return b;
         };
         let timer = 0, first = true;
@@ -186,7 +187,7 @@ export function openRoomPicker({ canClose = false } = {}) {
         };
         dialog.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape' && canClose) close(); }); // typing must not reach game shortcuts
         dialog.querySelector('.mp-back')?.addEventListener('click', close);
-        dialog.querySelector('.mp-sp').addEventListener('click', () => location.assign(new URL(`${location.pathname}?sp`, location.href).href)); // same path; ?sp keeps an MP server's / from redirecting
+        dialog.querySelector('.mp-sp').addEventListener('click', () => offBackGuard(() => location.replace(new URL(`${location.pathname}?sp`, location.href).href))); // same path; ?sp keeps an MP server's / from redirecting
         dialog.querySelector('.mp-rename').addEventListener('click', async () => {
             const name = await askName({ room: net.room, mode: net.mode, current: net.name });
             if (name) { net.name = name; saveCallsign(name); pilot.textContent = name; }
@@ -195,7 +196,7 @@ export function openRoomPicker({ canClose = false } = {}) {
         dialog.querySelector('.mp-new-room').addEventListener('submit', e => {
             e.preventDefault();
             const room = cleanRoom(newName.value.toLowerCase().replace(/\s+/g, '-'));
-            if (room) location.assign(roomUrl(newMode.value, room, formRules()));
+            if (room) offBackGuard(() => location.replace(roomUrl(newMode.value, room, formRules())));
             else newName.setCustomValidity('Letters, digits, - and _ only'), newName.reportValidity();
         });
         newName.addEventListener('input', () => newName.setCustomValidity(''));

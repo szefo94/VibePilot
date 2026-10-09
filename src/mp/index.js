@@ -47,7 +47,7 @@ import { COLLISION_MARK, botKiller, botRef, botRoster, botTag, feedLine, startBo
 import { startFlag } from './flag.js';
 import { openRoomPicker } from './rooms.js';
 import { startPlot, updatePlot } from './plot.js';
-import { setMainMenuAction } from '../game/session.js';
+import { offBackGuard, setMainMenuAction } from '../game/session.js';
 import { matchStatusText, startMatches } from './match.js';
 import { startCareerLink } from './careerLink.js';
 import { insigniaSrc, startScoreboard } from './scoreboard.js';
@@ -229,7 +229,7 @@ if (net.enabled) {
     const rejoin = (name = net.name) => {
         const u = new URL(location.href); u.searchParams.set('name', name);
         if (!state.awaitingStart) u.searchParams.set('autostart', '');
-        location.assign(u.href);
+        offBackGuard(() => location.replace(u.href)); // replace the page's own entry: a rename or a new paint leaves no old sortie to swipe back into
     };
     // A new look saved in the Hangar (paint, decal, title, trail) reaches the room by rejoining it (HELLO.pilot, RESEARCH A9);
     // not online yet: the next HELLO carries it anyway
