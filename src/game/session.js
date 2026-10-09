@@ -134,6 +134,8 @@ export function onRespawnHere() {
  * sortie would add another old game page to swipe back into; so step back off it first, then replace.
  */
 let steppingOff = false;
+/** Is a page replace on its way (offBackGuard stepping off the guard entry)? ui/phoneGuard.js must not read that popstate as the player's back. */
+export const leavingPage = () => steppingOff;
 export function offBackGuard(go) {
     if (steppingOff) return; // already on the way out
     let onGuard = false;

@@ -4,8 +4,10 @@
  * Back guard. While flying, one extra history entry sits on top of the page's own, so a back-swipe or the back
  * button lands on this same page and pauses the game instead of leaving it. The entry is added at the first real
  * input of a flight (Start, Resume, or the first key or touch after ?autostart): a browser only lets the back
- * button stop at an entry that was added during a user's own input. Going back from the pause menu leaves, and
- * nothing here adds an entry in answer to going back — the player is never held on the page.
+ * button stop at an entry that was added during a user's own input. Going back from the pause menu (however it was
+ * opened: Esc, the button, a pad's Start, or the back that paused) and from game over leaves on the first press: the
+ * guard entry is popped by that press and the module steps back once more. Nothing here adds an entry in answer to
+ * going back — the player is never held on the page.
  * Restart, Replay, Main menu and a map change step off this entry before they replace the page (game/session.js
  * offBackGuard), so a run of sorties leaves no old game pages behind.
  *
@@ -21,7 +23,7 @@
  * touch device is told once per page why. Everything is measured in frame time, never in frame counts.
  */
 import { onHook } from '../game/hooks.js';
-import { sessionPhase, setPaused } from '../game/session.js';
+import { leavingPage, sessionPhase, setPaused } from '../game/session.js';
 import { showNotification } from './notifications.js';
 
 // --- Back guard ---
@@ -45,8 +47,12 @@ for (const type of ['click', 'keydown', 'pointerup', 'touchend']) document.addEv
 window.addEventListener('popstate', () => {
     const wasArmed = armed;
     armed = onGuardEntry();
+    if (!wasArmed || armed || leavingPage()) return; // not off the guard entry, or the page is being replaced (offBackGuard)
     // Back off the guard entry in mid-flight: pause. Never add an entry here — the next back leaves the page.
-    if (wasArmed && !armed && sessionPhase() === 'playing') setPaused(true);
+    if (sessionPhase() === 'playing') setPaused(true);
+    // Back at a pause menu (however it was opened), at game over or at a start menu with a stale guard entry: the guard
+    // entry was only in the way, so that back leaves too — the player is never held by a press that shows nothing
+    else { try { history.back(); } catch { /* no history access: stay */ } }
 });
 window.addEventListener('pageshow', () => { armed = onGuardEntry(); }); // a page restored from the back/forward cache
 

@@ -940,6 +940,30 @@ const probes = {
             && left;
         return { menu, started, paused, resumed, sortie2, guarded2, sortie3, map, mainMenu, flying, pausedAgain, left, pass };
     }, { query: '' }),
+    // MOB-03 (WR-02): back at a pause menu opened any other way than by going back, and at game over, leaves on the first
+    // press — the guard entry is popped by that press and the page steps back once more; nothing is swallowed
+    backLeaves: Object.assign(async page => {
+        const gameUrl = page.url();
+        const run = async (name, open) => {
+            await page.goto(new URL('/style.css', gameUrl).href); // something to go back to
+            await page.goto(gameUrl, { waitUntil: 'load' });
+            await worldReady(page);
+            await page.click('#start-menu [data-action="start"]');
+            const guarded = await page.evaluate(() => history.state?.vpFlight ?? null);
+            await open();
+            const shown = await page.evaluate(async () => { const { state } = await import('./src/state.js'); return { paused: state.isPaused, over: state.isGameOver }; });
+            await page.evaluate(() => history.back()).catch(() => {});
+            const left = await page.waitForURL(/style\.css/, { timeout: 10000 }).then(() => true, () => false);
+            return { name, guarded, shown, left };
+        };
+        const esc = await run('esc', () => page.keyboard.press('Escape'));
+        const button = await run('button', () => page.evaluate(async () => { (await import('./src/game/session.js')).setPaused(true); }));
+        const over = await run('gameOver', () => page.evaluate(async () => { (await import('./src/game/gameOver.js')).triggerGameOver(); }));
+        const pass = esc.guarded === 1 && esc.shown.paused && esc.left
+            && button.guarded === 1 && button.shown.paused && button.left
+            && over.guarded === 1 && over.shown.over && over.left;
+        return { esc, button, over, pass };
+    }, { query: '' }),
     // #1 spawn protection counts down in simulated seconds (independent of how slow the headless frames are)
     async grace(page) {
         await worldReady(page);

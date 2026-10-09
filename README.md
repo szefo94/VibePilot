@@ -275,7 +275,7 @@ The preset and its tuning are stored with the pilot and travel in the export cod
 **Other phone behaviour:**
 
 - **Safe areas:** the HUD, the controls and the menus keep clear of the notch and the home indicator.
-- **Going back pauses:** a back swipe or the back button during a flight opens the pause menu. Going back again leaves the game.
+- **Going back pauses:** a back swipe or the back button during a flight opens the pause menu. Going back at the pause menu (however it was opened) or at game over leaves the game on the first press.
 - **Rotate prompt:** the game is played sideways. Held upright, the phone shows "Turn your phone sideways".
 - **Low Power Mode:** an iPhone in Low Power Mode draws 30 frames a second. The game keeps its normal speed and shows one notice: "Low frame rate — Low Power Mode may be on. Game speed is normal."
 - **Mouse steering** is off while the touch controls are active. The saved choice is kept for the next visit with a mouse.
