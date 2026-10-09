@@ -18,7 +18,7 @@ Owner's decisions on the findings in `06-REVIEW.md` (1 critical, 7 warnings, 9 i
 | WR-04 | Keyboards sending an empty `KeyboardEvent.code` cannot fly | Fix: fall back to `e.key` |
 | WR-05 | Tubes and hearts jump when Reduced motion goes Off after a reduced load | Fix |
 | WR-06 | Start-up gate proves "faster" on HTTP/2 + gzip only | Accepted as is. The owner accepts the HTTP/2 + gzip measurement (the live host's transport) as the POL-02 gate; over plain HTTP/1.1 the phase is 66–70 ms slower |
-| WR-07 | Weapon row overlaps the objective line, Ace Hunt panel and hint above button size 1.0 | Fix: wrap the weapon row |
+| WR-07 | Weapon row overlaps the objective line, Ace Hunt panel and hint above button size 1.0 | Fix: draw the button size no larger than the screen can fit (first decision was to wrap the row; wrapping cannot fit a 667 x 375 phone at size 1.5, so the owner kept the size cap) |
 | IN-01 | Three fixed key names ignore rebinding | Fix |
 | IN-03 | Gamepad Start with a saved Tilt preset asks for motion access outside a user gesture | Fix |
 | IN-02, IN-04 – IN-09 | Remaining info items | Open, not fixed in this phase |

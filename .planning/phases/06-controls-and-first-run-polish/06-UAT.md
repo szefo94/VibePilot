@@ -27,7 +27,7 @@ expected: In both landscape directions the stats, minimap, ammo, objective, Ace 
 result: [pending]
 
 ### 4. Phone presets and sliders (iPhone and Android)
-expected: Arcade stick, Tilt, Hybrid and Pro wheels are each flyable for a minute. In Settings → Controls → Touch controls the sensitivity, dead zone, invert, button size and opacity sliders change the feel at once and survive a reload. At button size 1.0 nothing overlaps. Above 1.0 on a short screen the weapon row crosses the objective line, the Ace Hunt panel and the first-flight hint (review item WR-07, not fixed yet: a wrapped row does not fit the smallest phones; layout decision pending).
+expected: Arcade stick, Tilt, Hybrid and Pro wheels are each flyable for a minute. In Settings → Controls → Touch controls the sensitivity, dead zone, invert, button size and opacity sliders change the feel at once and survive a reload. Nothing overlaps at any button size: on a short phone the buttons stop growing at the largest size that fits (about 1.14 on 844 x 390, 1.02 on 667 x 375) and Settings says so; a tablet gets the full size.
 result: [pending]
 
 ### 5. Android Chrome
