@@ -4,9 +4,9 @@ fixed_at: 2026-10-09T19:40:00+02:00
 review_path: .planning/phases/06-controls-and-first-run-polish/06-REVIEW.md
 iteration: 1
 findings_in_scope: 10
-fixed: 9
-skipped: 1
-status: partial
+fixed: 10
+skipped: 0
+status: all_fixed
 ---
 
 # Phase 6: Code Review Fix Report
@@ -18,8 +18,8 @@ status: partial
 
 **Summary:**
 - Findings in scope: 10 (CR-01 fixed earlier, WR-01 to WR-05, WR-07, IN-01, IN-03; WR-06 accepted as is, IN-02 and IN-04 to IN-09 left open by the owner)
-- Fixed: 9 (CR-01 by an earlier agent, 8 in this run)
-- Skipped: 1 (WR-07, a layout that does not fit; needs an owner decision)
+- Fixed: 10 (CR-01 by an earlier agent, 9 in this run)
+- Skipped: 0 (WR-07 was first skipped, then fixed with a size cap once the owner chose from the options below)
 
 Work was done on `master` in the main checkout (no worktree, as instructed). One local commit per finding; nothing was pushed.
 
@@ -82,13 +82,16 @@ Work was done on `master` in the main checkout (no worktree, as instructed). One
 **Applied fix:** `startGame()` asks for motion access only when `navigator.userActivation.isActive` (assumed true where the browser has no such API). A pad's Start press asks nothing: the Arcade stick flies, "Tap Start or LEVEL to turn tilt on" stands, and the tap on LEVEL asks inside a gesture as before.
 **Checked by:** new probe `padStartTilt`, with a `requestPermission` stand-in that answers like iOS (granted inside a gesture, denied outside): the pad Start path makes no ask and shows no "motion access" notice; LEVEL then asks inside a tap and tilt turns on. Without the fix the probe sees one ask outside a gesture and the denied notice. `phoneMotion` and `phoneChooser` (taps) still pass.
 
-## Skipped Issues
+## Fixed in a second pass
 
-### WR-07: Weapon row crosses the objective line, the Ace Hunt panel and the first-flight hint above button size 1.0
+### WR-07: Weapon row crossed the objective line, the Ace Hunt panel and the first-flight hint above button size 1.0
 
-**File:** `style.css` (`.tc-weapons`, `.tc-gun`, `#touch-controls[data-preset="hybrid"]`), `src/ui/touch.js`
-**Reason:** skipped. Wrapping the weapon row cannot clear all three on 667 x 375 at size 1.5 (and is marginal at 1.25) unless something else gives, and the decisions do not say what. Details below. No layout change was committed; the probe I wrote is saved outside the repo (see below).
-**Original issue:** at sizes above 1.0 on short screens the weapon buttons overlap the objective line, the Ace Hunt panel and the first-flight hint, so taps are lost or dismiss the hint.
+**Files modified:** `src/controls/assist.js` (new `fitTouchSize`), `src/ui/touch.js`, `src/ui/firstFlightHint.js`, `index.html` (preload list regenerated), `tests/controls.mjs`, `tests/browser-probes.mjs`
+**Commit:** `937740a`
+**What happened first:** wrapping the row alone was tried on paper and in a search of the screen and cannot fit 667 x 375 at size 1.5 (below). I reported it with three options; the owner answered "do recommended", and I took that to mean option 1, the cap (the only option I had said works on the smallest phones). That reverses the earlier "do not cap the button size", so it is the owner's to confirm. Nothing else was moved.
+**Applied fix:** a size above 1.0 is drawn at `min(chosen, (height - 146) / 214, (width - 248) / 408)`, never below 1.0, from the window's inner size: 1.14 on 844 x 390, 1.02 on 667 x 375, the full size on tablets and any roomy screen. The chosen size is still stored and shown on the slider; Settings → Touch controls adds a line ("Button size 1.5 is drawn at 1.14 on this screen") when the two differ. The wheels' reach and the first-flight hint's room follow the drawn size, and a turned or resized screen re-fits it without letting go of the stick. Panels were not moved.
+**Checked by:** probe `touchOverlap` (new): fresh phone context per screen (844 x 390 and 667 x 375), sizes 1.0 / 1.25 / 1.5, all four presets, with the objective line, Ace Hunt panel and first-flight hint showing; asserts zero overlap of any weapon button with them, the pause row, the wheels and BOOST and with each other, every button whole on screen and at least 36 px, the drawn size, and the Settings note. It fails without the change (31 failed checks across the 24 combinations) and passes with it. Node test `touchSizeFits`; `touchTuning` now expects the wheel at 171 px (1.14) for a stored 1.5 on 844 x 390.
+**Player-visible:** on a phone the button size slider still goes to 1.5, but above about 1.14 (844 x 390) or 1.02 (667 x 375) the buttons stop growing, and Settings says so. Roomy screens are unaffected.
 
 **Measured before (probe `touchOverlap`, a fresh phone context per screen, in flight, the three panels showing, overlap width x height in px; "clear" means none against the objective line, Ace Hunt panel, first-flight hint, pause row, wheels and BOOST). It reproduces the 06-09 table and extends it to every preset:**
 
@@ -101,29 +104,22 @@ Work was done on `master` in the main checkout (no worktree, as instructed). One
 | 667 x 375 | 1.25 | MSL 63x2, FLR 60x2 (objective); MSL 63x54, FLR 13x54 (hint); NAP 63x32, LASER 73x32 (Ace Hunt); Tilt / Pro also GUN 38x7..50 (hint) | MSL 63x63, FLR 13x63 (hint) |
 | 667 x 375 | 1.5 | MSL 59x25, FLR 75x25, BOMB 29x25 (objective); GUN 132x14..72, MSL 50x39, FLR 75x39, BOMB 19x39 (hint); NAP 51x59, LASER 87x59 (Ace Hunt); Arcade / Pro also MSL 19x7 (left stick), Pro BOMB 49x7, NAP 75x7, LASER 87x7 (right wheel) | GUN 75x29, MSL 50x73, FLR 75x73, BOMB 19x73 (hint); NAP 51x25, LASER 87x25 (Ace Hunt) |
 
-**After:** not measured, nothing changed.
+**After:** zero overlap in all 24 combinations; the weapon row's top is at y 126 to 137 on the tight cases (Ace Hunt panel ends at y 119).
 
 **Why wrapping alone does not settle it.** The Ace Hunt panel (y 60 to 119, right edge) and the objective line (y 64 to 89, centre) stay where they are, so the weapons must sit below y 123 at the right, and must not sit on BOOST, the stick or GUN. At 667 x 375 and size 1.5, left to right along the bottom: left stick 225 px (x 20 to 245), GUN 132 px (x 278 to 410), BOOST 195 px (x 437 to 632). There is 33 px between the stick and GUN and 27 px between GUN and BOOST, and only 27 px of height (y 123 to 150) between the Ace Hunt panel and the top of BOOST. Five weapon buttons of 75 px (LASER 87 px) fit nowhere: even two columns beside GUN need 20 + 225 + 8 + 132 + 8 + 75 + 8 + 195 + 35 = 706 px of the 667 available. I also searched the screen for a placement of the five buttons with GUN, BOOST and the stick fixed and the three panels fixed: none exists at 667 x 375 / 1.5 (Arcade or Tilt, where the search ran out of room); at 667 x 375 / 1.25 and 844 x 390 / 1.5 the search finds only buttons scattered across the middle of the screen, not a row or a block a thumb could use, and the first-flight hint would have to move in every case. So the zero-overlap probe the decision asks for cannot pass on 667 x 375 / 1.5 without moving GUN or BOOST, shrinking the buttons, or moving the hint, and the decision rules out capping the size and moving the panels but does not say which of those to take.
 
-**Options for the owner** (any one lets me finish WR-07 with the probe asserting zero overlap):
-1. Cap the effective button size on short screens only, and say so next to the slider. This is the review's option 1; it was rejected, but it is the only option that works on the smallest phones without redesigning.
-2. Let the first-flight hint and GUN move at large sizes: the weapons form a 2 x 3 block (GUN included) between the left stick and BOOST, the hint goes to the free top-left area. Needs a new layout for each preset and should reach 667 x 375 at 1.25 but cannot reach 1.5 there.
-3. Accept that sizes above 1.25 are for tablets and large phones, document it, and make the probe cover only 844 x 390 and wider at 1.5.
-
-The probe (`touchOverlap`, 24 combinations: two screens, three sizes, four presets) is saved as a patch at `C:/Users/Marcin/AppData/Local/Temp/claude/c--Programowanie-VibePilot/dcdb14c0-fff0-4914-a593-24c945a8e959/scratchpad/wr07-touchOverlap-probe.patch`; it is not in the repository because it would fail until a layout is chosen.
-
 ## Verification (final tree, main checkout, no worktree)
 
-All gates ran in the main checkout on `master`, with `BROWSER_PATH="C:/Program Files/Google/Chrome/Application/chrome.exe"`, one suite at a time. No suite needed a rerun.
+All gates ran in the main checkout on `master`, with `BROWSER_PATH="C:/Program Files/Google/Chrome/Application/chrome.exe"`, one suite at a time. All gates were run again after the WR-07 cap, with the results below; the first set (before WR-07: sim 80, mp 219, browser 77, mp-browser 56, all passing, CPU 4 % and 7 %) is superseded.
 
 | Gate | Result | CPU load just before |
 |------|--------|----------------------|
 | `npm run lint` | clean | |
 | `npm run check` | 136 modules, 0 problems; preload list 113 modules, 0 problems | |
-| `npm run test:sim` | 80 PASS, 0 FAIL | |
+| `npm run test:sim` | 81 PASS, 0 FAIL | |
 | `npm run test:mp` | 219 PASS, 0 FAIL | |
-| `npm run test:browser` (full) | 77 PASS, 0 FAIL (includes `aceTrace`, `spNoMp`, `preloadList`, `backGuard`, `reducedMotion`, `reducedMotionOs` and the four new probes `backLeaves`, `emptyCodeKeys`, `keyNamesFollowBindings`, `padStartTilt`) | 4 % |
-| `npm run test:mp-browser` (full) | 56 PASS, 0 FAIL, "all passed" (the earlier 55 incl. `lateFramesJoinKeepsWorld`, plus `mpNavigationKeepsHistory`) | 7 % |
+| `npm run test:browser` (full) | 78 PASS, 0 FAIL (includes `touchOverlap`, `aceTrace`, `spNoMp`, `preloadList`, `backGuard`, `reducedMotion`, `reducedMotionOs` and the four new probes `backLeaves`, `emptyCodeKeys`, `keyNamesFollowBindings`, `padStartTilt`) | 26 % (another application's tool was also running) |
+| `npm run test:mp-browser` (full) | run 1: 55 PASS, 1 FAIL (`mpNemesis`, a bot-timing check unrelated to these changes); run 2 (rerun, CPU 4 %): 56 PASS, 0 FAIL, "all passed" (the earlier 55 incl. `lateFramesJoinKeepsWorld`, plus `mpNavigationKeepsHistory`) | run 1: 10 %, run 2: 4 % |
 
 `tests/fixtures/ace-trace.json` was not touched; seeded maps are unchanged.
 
