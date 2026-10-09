@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 6
 current_phase_name: Controls and First-Run Polish
 status: executing
-stopped_at: Completed 06-08-PLAN.md
-last_updated: "2026-10-08T08:52:22.841Z"
+stopped_at: Completed 06-09-PLAN.md
+last_updated: "2026-10-09T10:12:13.244Z"
 last_activity: 2026-10-06
 last_activity_desc: Phase 6 execution started
-state_head: 0e48d36e2298139282200d1c4a4fd326ec2ed911
+state_head: fc930e4a0109528405b27e569e044c6f34a3efe1
 progress:
   total_phases: 7
   completed_phases: 2
   total_plans: 39
-  completed_plans: 33
+  completed_plans: 34
   percent: 29
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-10-02)
 ## Current Position
 
 Phase: 6 (Controls and First-Run Polish) — EXECUTING
-Plan: 9 of 10
+Plan: 10 of 10
 Status: Ready to execute
 Last activity: 2026-10-06 — Phase 6 execution started
 
@@ -90,6 +90,7 @@ Progress: [███░░░░░░░] 29%
 | Phase 06 P06 | 3h 56m (incl. usage-limit pause) | 3 tasks | 10 files |
 | Phase 06 P07 | 14h 33m (incl. usage-limit pause) | 2 tasks | 8 files |
 | Phase 06 P08 | 47 min | 2 tasks | 7 files |
+| Phase 06 P09 | 25h 17m (incl. usage-limit pause) | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -215,6 +216,10 @@ Recent decisions affecting current work:
 - [Phase 06]: 06-08: with reduced motion the clock that drives tubes and hearts stands still, so turning motion back on continues from that place instead of jumping along the loop
 - [Phase 06]: 06-08: the system reduce-motion answer is kept in a variable renewed by the media query's change event, not read from .matches every frame (the per-frame read left the change event unfired on the game page in Chrome 154)
 - [Phase 06]: 06-08: under reduced motion the CLOSE KILL line shows steadily for its 1.6 s (cut short like other animations it was never visible)
+- [Phase 06]: 06-09: a value that must hold for this page only goes through core/settings.js overrideForSession; storage is written from savedSetting, never from the live object, and Settings shows and edits the saved value (the touch overlay suspends mouse steering that way)
+- [Phase 06]: 06-09: Settings is four folding groups (Sound and Game open, Display and Controls folded; Controls open on touch devices with Touch controls first) and opens on the Sound header; Controls stays last, so the control after it is still Show controls hint again
+- [Phase 06]: 06-09: every setting needs a row in SETTINGS_AUDIT and every family of data-control fields an entry in CONTROL_COVERAGE (tests/browser-probes.mjs), or the settings probe fails; a probe that drives a Settings control calls unfoldSettings first
+- [Phase 06]: 06-09: a game key pressed while Settings is open does nothing (input.js), the mute key included; the audit checks the key in flight and the checkbox with the dialog open
 
 ### Pending Todos
 
@@ -243,6 +248,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-08T08:52:22.701Z
-Stopped at: Completed 06-08-PLAN.md
+Last session: 2026-10-09T10:12:13.068Z
+Stopped at: Completed 06-09-PLAN.md
 Resume file: None
