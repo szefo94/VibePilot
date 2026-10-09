@@ -11,6 +11,7 @@
     "test:browser": "node tests/browser-probes.mjs",
     "test:sim": "node tests/sim-headless.mjs && node tests/career.mjs && node tests/controls.mjs",
     "bench": "node tests/perf-bench.mjs",
+    "bench:startup": "node tests/startup-bench.mjs",
     "mp-server": "node server/server.mjs",
     "test:mp": "node tests/mp-server.mjs && node tests/mp-sim.mjs",
     "test:mp-browser": "node tests/mp-browser.mjs",
