@@ -12,6 +12,12 @@
 - [Performance Tooling](#performance-tooling)
 - [Project Structure](#project-structure)
 - [Controls](#controls)
+  - [Keyboard and mouse](#keyboard-and-mouse)
+  - [Phone controls](#phone-controls)
+  - [Gamepad](#gamepad)
+  - [Steam Deck](#steam-deck)
+  - [Switch controllers](#switch-controllers)
+  - [Menus & Settings](#menus--settings)
 - [Splash Screen](#splash-screen)
 - [Sound](#sound)
 - [HUD](#hud)
@@ -45,9 +51,11 @@ Development checks (Node 24 LTS, run `npm install` once for ESLint and the brows
 
 | Command | What it does |
 |---|---|
-| `npm run check` | Syntax-checks every module and verifies that relative imports resolve |
+| `npm run check` | Syntax-checks every module, verifies that relative imports resolve, and checks that the preload list in `index.html` matches the import graph |
+| `npm run preload` | Rewrites the preload list in `index.html` (run it after adding, removing or renaming a module — see [Performance Tooling](#performance-tooling)) |
 | `npm run lint` | ESLint over `src/`, `scripts/`, `tests/` |
 | `npm run bench` | Performance benchmark in a real browser (see [Performance Tooling](#performance-tooling)) |
+| `npm run bench:startup` | Startup bench: time to the first frame and to playable (see [Performance Tooling](#performance-tooling)) |
 | `npm run test:browser` | Headless regression probes for the review fixes (`tests/browser-probes.mjs`). Set `BROWSER_PATH` to a Chrome/Brave/Edge executable, or run `npx playwright-core install chromium` once. Pass probe names to run a subset. |
 
 ## Performance Tooling
@@ -84,14 +92,64 @@ npm run bench -- --scenario combat --cpuprofile run.cpuprofile   # + V8 CPU prof
 
 Scenarios: `hover` (no input; most comparable), `circle` (steady turn), `combat` (turn + every weapon). Other options: `--seed`, `--warmup`, `--duration`, `--json FILE`, `--headed`, `--swiftshader`, `--vsync`. Save a `.cpuprofile` and load it in Chrome DevTools → Performance.
 
+**Startup bench** — `npm run bench:startup` loads the start menu cold (a fresh browser profile each time, nothing cached) and reports two times:
+
+- **first frame:** the first animation frame the page asked for runs;
+- **playable:** the world is populated — Start flies a full world and the Hangar button is enabled. The page records the same moment as `startup.playableAt` (beside `startup.firstFrameAt`) in `window.__vpPerf.snapshot().timings`.
+
+```sh
+npm run bench:startup                                              # working tree, localhost
+npm run bench:startup -- --compare 86b88f6,WORKTREE                # a git ref beside the working tree
+npm run bench:startup -- --compare 86b88f6,WORKTREE --latency 150 --assert-faster
+npm run bench:startup -- --cpuprofile load.cpuprofile              # + script time per module before the first frame
+```
+
+Options:
+
+| Option | Effect |
+|---|---|
+| `--compare "<ref>,WORKTREE"` | The builds to load, in that order. A ref is exported to a temporary folder and removed afterwards |
+| `--latency MS` | Every request waits `MS` longer, at 10 Mbit/s (Chrome's network emulation). `150` is the profile used for the numbers below |
+| `--runs N` | Measured loads per build (default 3). The builds take turns, after one unmeasured load each |
+| `--json FILE` | Write the medians and every run |
+| `--assert-faster` | With two builds: exit 1 unless the last one's median first frame and median playable are both lower |
+| `--cpuprofile FILE` | Profile the load and print script time per module before the first frame |
+| `--http1` | Serve over plain HTTP/1.1 without compression (the local `npm run serve` server) |
+| `--gpu` | Render on the real GPU instead of the software renderer |
+
+The bench's host answers the way GitHub Pages serves the game: HTTP/2 and gzip. Requests to other hosts (the web fonts) are blocked.
+
+**Startup before and after the controls phase** — medians of 3 cold loads, headless Chrome with the software renderer, 150 ms latency at 10 Mbit/s over HTTP/2 with gzip. The numbers are in `.planning/phases/06-controls-and-first-run-polish/startup-before.json` and `startup-after.json`; each file is one run with the base commit `86b88f6` in it.
+
+| Run | Build | Requests | First frame | Playable |
+|---|---|---|---|---|
+| before | `86b88f6` (before the phase) | 102 | 1729 ms | 2188 ms |
+| before | the phase without the preload list | 116 | 1790 ms | 2239 ms |
+| after | `86b88f6` (before the phase) | 102 | 1731 ms | 2213 ms |
+| after | the finished phase | 116 | 1197 ms | 1696 ms |
+
+What the numbers do and do not show:
+
+- **On localhost the three builds are equal** (about 530 ms to the first frame and 1000 ms to playable on the development PC). There the time goes to the first render and to building the world, not to the network.
+- **Over HTTP/1.1 without compression the finished phase is not faster than before the phase.** At 150 ms latency: 4149 / 4601 ms before the phase, 4504 / 4939 ms without the preload list, 4219 / 4667 ms finished. Over HTTP/1.1 a browser fetches only six files at a time from one host, so the phase's 14 extra files cost more than the list wins back. `--http1` repeats this measurement.
+- **A real phone on mobile data was not measured.** The latency profile is an emulation.
+- **Chrome's network emulation can stall a load for about 79 seconds** when a page asks an HTTP/2 host for more files at once than the host's stream limit (the browser assumes 100 unless the host says otherwise). The finished page asks for 116. The stall happened in 5 of 56 emulated loads, and in none of 100 loads where the server itself delayed each answer by 150 ms. The bench's host therefore allows 1000 streams. The same stall may show up when the published page is tested with DevTools throttling switched on.
+
+**Preload list** — `index.html` names every single-player module in a `<link rel="modulepreload">` line, between the `modulepreload:begin` and `modulepreload:end` comments. The browser then fetches all modules at once, instead of one import level per round trip. Rules:
+
+- The list is written by `scripts/preload-list.mjs` from the static import graph of `src/main.js`. Do not edit it by hand.
+- After adding, removing or renaming a module, or changing which module imports which, run `npm run preload`.
+- `npm run check` and the `preloadList` browser probe fail while the list is stale.
+- The list never names a file under `src/mp/` or `src/net/`: single-player must not fetch multiplayer code. The script refuses to write such a list.
+
 ## Project Structure
 
 ```text
 index.html            HUD markup, loads src/main.js
 style.css             HUD / overlay styling
 three.module.min.js   vendored Three.js r164 (ES module; src/core/three.js makes it the global THREE)
-scripts/              serve.mjs (static server), check.mjs (syntax / import check)
-tests/                browser-probes.mjs (headless regression probes), perf-bench.mjs (benchmark)
+scripts/              serve.mjs (static server), check.mjs (syntax / import check), preload-list.mjs (the preload list in index.html)
+tests/                browser-probes.mjs (headless regression probes), perf-bench.mjs (benchmark), startup-bench.mjs (startup bench)
 src/
   main.js             entry: world init + per-frame loop (animate)
   config.js           tuning constants (world, flight, weapons, enemies)
@@ -99,6 +157,15 @@ src/
   input.js            keyboard, mouse, gamepad
   ai.js               ground/air unit AI
   audio.js            procedural Web Audio sound effects
+  controls/           control choices and how input is shaped:
+                        schema.js      the saved controls (phone preset and tuning, gamepad tuning, key bindings) and their limits
+                        controls.js    the live copy of those choices, stored with the pilot
+                        assist.js      dead zones, stick shaping, automatic throttle, coordinated yaw
+                        keymap.js      key bindings: reserved keys, conflicts, key labels
+                        padFamily.js   controller type from the gamepad's id (Xbox, PlayStation, Switch, Steam Input)
+                        padLayouts.js  gamepad layouts (Arcade, Classic, single Joy-Con) and the pad in use
+                        prompts.js     button names per controller, confirm / back, hint texts
+                        inputMode.js   the input in use: keyboard and mouse, touch or gamepad
   core/               scene/camera/renderer, scratch vectors, utils
   world/              environment, islets, initial population
   player/             plane mesh, flight physics, camera, wing trails
@@ -106,7 +173,14 @@ src/
   combat/             weapons, projectiles, collision, spatial grid, enemy bullets, shared resources
   effects/            explosions & effects, colour-lines mode, debug boxes
   game/               progression (score/XP/streaks), game over
-  ui/                 HUD, notifications, labels, minimap, reticle, debrief, splash
+  ui/                 HUD, notifications, labels, minimap, reticle, debrief, splash; and for controls:
+                        touch.js             the phone overlay and its four presets
+                        presetChooser.js     the first-launch phone chooser
+                        motion.js            the motion (tilt) permission
+                        phoneGuard.js        back = pause, edge touches, rotate prompt, low-frame-rate notice
+                        controlsSettings.js  Settings → Controls: key bindings and gamepad tuning
+                        promptHints.js       menu hints and controls lines for the input in use
+                        firstFlightHint.js   the one-time controls hint
   debug/              profiler (perf.js), debug URL parameters, seeded Math.random
 ```
 
@@ -116,7 +190,13 @@ Modules import what they use explicitly; values that several systems reassign li
 
 ## Controls
 
-| Key | Action |
+The game is flown with keyboard and mouse, a phone's touch screen, or a gamepad. Menu hints, the start menu's controls list and the first-flight hint follow whichever of them was used last.
+
+### Keyboard and mouse
+
+**Default keys** — every key in the first table can be changed.
+
+| Default key | Action |
 |---|---|
 | `↑` / `↓` | Pitch |
 | `←` / `→` | Roll |
@@ -128,48 +208,224 @@ Modules import what they use explicitly; values that several systems reassign li
 | `Q` | Deploy flares |
 | `X` | Drop napalm bomb |
 | `F` | Toggle aiming laser |
+| `T` | Day / night |
+| `V` | Mute / unmute sound (remembered between sessions) |
+| `Z` | Camera distance: close → normal → far |
+| `O` | Radar range: near → normal → far |
+| `H` | Spawn an ace · `Shift`+`H` switches Ace Hunt on or off |
+| `K` | Summon a boss (Freaky mode) |
+
+**Rebinding** — Settings → Controls → Keyboard:
+
+- Click a key slot, then press the new key. Each action has two slots.
+- `Esc` cancels, `Backspace` or `Delete` clears the slot.
+- `Esc`, `Enter` and `Tab` are reserved and cannot be bound.
+- A key bound to two actions drives both. Both rows are marked, and a count of conflicts is shown.
+- A key bound on a debug shortcut (`B`, `M`, `N`, `C`, `I`, `P`) silences that shortcut while the binding exists.
+- **Reset keys to defaults** restores every default.
+- A key is a physical key: a binding stays on the same place of the keyboard whatever the layout. In Chrome and Edge the labels show the letters printed on your keyboard.
+- Bindings are stored with the pilot and travel in the pilot's export code (Hangar → Pilot).
+
+**Fixed keys and the mouse:**
+
+| Key | Action |
+|---|---|
+| `Esc` | Pause menu · close Settings · back |
+| `Enter` | Start (start menu) · Restart (after game over) |
+| `R` | Respawn (after being shot down) |
+| `G` | Toggle mission debrief (after game over) |
+| Mouse move | Steer toward the cursor (Settings → Controls → Mouse steering) |
+| Left / right mouse button | Shoot / fire missiles |
 | `B` | Toggle collision box debug view |
 | `N` | Toggle wing trails |
 | `M` | Toggle memory debug panel |
 | `C` | Toggle colour-lines mode (everything as a normal-coloured wireframe on black) |
-| `Esc` | Pause menu (Resume · Restart · Settings) · close Settings |
 | `I` | Spawn interceptor wave immediately (debug) |
-| `V` | Mute / unmute sound (remembered between sessions) |
-| Mouse move | Steer toward the cursor |
-| Left / right mouse button | Shoot / fire missiles |
-| `G` | Toggle mission debrief (after game over) |
-| `Enter` | Start (start menu) · Restart (after game over) |
+| `P` | Profiler overlay |
 
-### Gamepad (Xbox / PS5 DualSense)
+**Invert pitch** (Settings → Controls) flips the keyboard and mouse steering only. Each phone preset and each gamepad type has its own Invert pitch.
 
-Both controllers use the browser standard gamepad mapping — button indices are identical. PS5 equivalent names shown in parentheses.
+### Phone controls
 
-| Input | PS5 equivalent | Action |
+On a touch screen the game shows on-screen controls. There are four presets:
+
+| Preset | Steering | Throttle |
 |---|---|---|
-| Left stick X | Left stick X | Yaw |
-| Left stick Y | Left stick Y | Throttle (up = accelerate, down = brake) |
-| Right stick X | Right stick X | Roll |
-| Right stick Y | Right stick Y | Pitch |
-| RT | R2 | Shoot (hold) |
-| A | Cross ✕ | Drop bomb (alt) |
-| B | Circle ○ | Drop bomb |
-| X | Square □ | Fire missiles |
-| Y | Triangle △ | Deploy flares |
-| LB | L1 | Drop napalm |
-| RB | R1 | Toggle aiming laser |
-| Start | Options | Start · Pause / Resume · Restart on game over |
-| D-pad ↑/↓ · A · B | D-pad · Cross · Circle | In menus: move focus · select · back (Settings) |
+| **Arcade stick** (the default) | One left stick: pitch and roll, with a little yaw into the turn | Automatic; hold **BOOST** for full throttle |
+| **Tilt** | Tilt the phone: pitch and roll; **LEVEL** makes the current hold level | Automatic; hold **BOOST** |
+| **Pro dual-wheels** | Two wheels: pitch, yaw, throttle and roll (Settings can rearrange them) | On a wheel |
+| **Hybrid** | Tilt for pitch and roll, a small right stick for yaw | On the small stick |
 
-Gamepad is polled every frame via the browser Gamepad API. Stick deflection is analog — partial stick input scales acceleration proportionally. Keyboard and controller work simultaneously.
+Every preset keeps the weapon buttons: GUN (hold), MSL, FLR, BOMB, NAP and LASER.
+
+**Choosing a preset:**
+
+- **First launch on a phone:** a chooser with four cards, "How do you want to fly?". One tap picks a preset. Closing it keeps the Arcade stick.
+- **Pause menu:** a one-tap switch — Stick, Tilt, Wheels, Hybrid.
+- **Settings → Controls → Touch controls:** the preset, and for each preset its own sensitivity, dead zone, invert pitch, button size and opacity. Changes apply at once.
+
+The preset and its tuning are stored with the pilot and travel in the export code.
+
+**Tilt and the motion permission:**
+
+- Tilt needs the phone's motion sensor. On an iPhone the browser asks for permission, and only from a tap that needs tilt: the Tilt or Hybrid card, **Start**, the pause-menu switch, **LEVEL**, the Pro wheels' **TILT** button, or the preset list in Settings.
+- If permission is refused, or the page is not `https://`, or no sensor data arrives, the game flies the Arcade stick and says why. The saved preset stays as chosen.
+- To be asked again, tap **LEVEL**. If the iPhone no longer asks, the game's message names the setting to check: Settings → Safari → Motion & Orientation Access.
+
+**Other phone behaviour:**
+
+- **Safe areas:** the HUD, the controls and the menus keep clear of the notch and the home indicator.
+- **Going back pauses:** a back swipe or the back button during a flight opens the pause menu. Going back again leaves the game.
+- **Rotate prompt:** the game is played sideways. Held upright, the phone shows "Turn your phone sideways".
+- **Low Power Mode:** an iPhone in Low Power Mode draws 30 frames a second. The game keeps its normal speed and shows one notice: "Low frame rate — Low Power Mode may be on. Game speed is normal."
+- **Mouse steering** is off while the touch controls are active. The saved choice is kept for the next visit with a mouse.
+
+**Testing tilt on a phone over the local network** — tilt and the motion permission need a secure (`https://`) page:
+
+```sh
+npm run mp-server -- --tls --host 0.0.0.0
+# on the phone, on the same network: https://<PC address>:8787/?sp
+```
+
+The certificate is self-signed, so the browser warns once; choose to continue. `?sp` opens single-player; without it the address opens multiplayer.
+
+### Gamepad
+
+Any controller the browser reports with the standard mapping works. The pad in use is the one that was pressed or moved most recently, so a second controller takes over by using it.
+
+**Arcade layout** — the default for every controller:
+
+| Action | Xbox | PlayStation | Switch | Steam Deck |
+|---|---|---|---|---|
+| Pitch and roll | Left stick | Left stick | Left stick | Left stick |
+| Yaw (left / right) and throttle (up / down) | Right stick | Right stick | Right stick | Right stick |
+| Shoot (hold) | RT | R2 | ZR | R2 |
+| Missiles | LT | L2 | ZL | L2 |
+| Flares | LB | L1 | L | L1 |
+| Bombs | RB | R1 | R | R1 |
+| Napalm (bottom button) | A | ✕ | B | A |
+| Aiming laser (left button) | X | □ | Y | X |
+| Day / night (top button, or View) | Y or View | △ or Create | X or − | Y or View |
+| Camera distance | D-pad ↑ / ↓ | D-pad ↑ / ↓ | D-pad ↑ / ↓ | D-pad ↑ / ↓ |
+| Radar range | D-pad ← / → | D-pad ← / → | D-pad ← / → | D-pad ← / → |
+| Start · Pause / Resume · Restart on game over | Menu | Options | + | Menu |
+
+The right face button does nothing in flight.
+
+**Classic layout** — the mapping the game had before:
+
+| Action | Input (Xbox names) |
+|---|---|
+| Yaw and throttle | Left stick |
+| Roll and pitch | Right stick |
+| Shoot (hold) | RT |
+| Bomb | A or B |
+| Missiles | X |
+| Flares | Y |
+| Napalm | LB |
+| Aiming laser | RB |
+| Camera distance · radar range | D-pad ↑ / ↓ · ← / → |
+| Start · Pause | Menu |
+
+**Tuning** — Settings → Controls → Gamepad shows the controller in use and tunes its type:
+
+- layout (Arcade or Classic), swap sticks, invert pitch, invert yaw, sensitivity, dead zone;
+- each controller type keeps its own tuning: Xbox-style, PlayStation, Nintendo Switch, Steam Input / Steam Deck, Other;
+- with no controller in use, a **Controller type** picker chooses whose tuning is shown;
+- the tuning is stored with the pilot and travels in the export code. The controller's name is shown and never stored.
+
+There is no per-button editor. On a Steam Deck, Steam Input can remap single buttons.
+
+**Menus by gamepad:**
+
+- D-pad or left stick ↑ / ↓ moves between controls. ← / → changes a slider, a list or a Hangar tab.
+- The bottom button confirms and the right button goes back (A and B on Xbox, ✕ and ○ on PlayStation).
+- **Switch controllers:** A (the right button) confirms and B (the bottom button) goes back, as on the console.
+- Back does what `Esc` does: it closes Settings and the Hangar, and resumes from pause.
+- Every menu can be driven this way, including the multiplayer room picker and its create-room form. A text field needs the device's on-screen keyboard.
+
+**Button prompts** — the game names buttons the way the controller in use prints them. Settings → Display → **Button prompts** overrides the guess: Auto, Xbox, PlayStation, Nintendo or Steam Deck. The choice also sets which button confirms and which goes back. Use it when the names are wrong:
+
+- **Windows:** Chrome and Edge see most controllers as an Xbox pad. A DualSense or a Switch Pro Controller connected through Steam or a driver tool shows Xbox names.
+- **Steam Input:** every controller is presented as an Xbox pad.
+- **Safari with a Nintendo controller:** the confirm button may be the wrong one.
+
+Stick deflection is analog: a partly moved stick steers gently. Keyboard and controller work at the same time.
+
+### Steam Deck
+
+The Deck's built-in controls work in the browser as a gamepad, with the Arcade layout and Deck button names.
+
+**Game Mode:**
+
+1. Add Chrome to Steam as a non-Steam game.
+2. In its controller settings choose the **Gamepad with Mouse Trackpad** template. The **Web Browser** template sends only keyboard and mouse, and the game then sees no controller.
+3. Chrome installed as a Flatpak needs access to controllers once. In Desktop Mode run:
+
+   ```sh
+   flatpak --user override --filesystem=/run/udev:ro com.google.Chrome
+   ```
+
+**Desktop Mode** works too. There Steam also types keys for some buttons, so B sends `Esc`: in flight, B pauses.
+
+**Button names:** the game shows Deck names (A, B, X, Y, L1, R1, L2, R2, View, Menu) when it recognises the Deck. If it shows other names, set Settings → Display → Button prompts → Steam Deck.
+
+**Gyro:** browsers do not give a page the controller's gyro, so the game has no gyro code. Use Steam Input instead:
+
+- **Gyro → As Joystick**, on the right stick. In the Arcade layout the right stick is yaw and throttle; in the Classic layout it is roll and pitch. Or
+- **Gyro → As Mouse**, with Mouse steering on in Settings → Controls: the plane then steers toward where the gyro moves the cursor.
+
+In both cases pick an activation that suits you, for example "right trackpad touch", so the gyro steers only while you want it.
+
+### Switch controllers
+
+- A **Pro Controller** and a **pair of Joy-Cons** fly the same layouts as other gamepads, button for button by position. The names shown are Nintendo's (see the Switch column above).
+- **One Joy-Con held sideways** flies a compact layout of its own:
+
+  | Action | Input |
+  |---|---|
+  | Pitch and roll (yaw follows the roll) | Stick |
+  | Throttle | Automatic; hold the bottom button to boost |
+  | Shoot (hold) | SR |
+  | Missiles | SL |
+  | Bombs | Right button |
+  | Flares | Left button |
+  | Napalm | Top button |
+  | Pause | + or − |
+
+  Its buttons are named by position, because the printed letters point the wrong way when it is held sideways. In menus its stick moves the focus and its right button confirms.
+- In menus, A confirms and B goes back (see [Gamepad](#gamepad)).
 
 ### Menus & Settings
 
 - **Start menu:** the world is generated behind it, but nothing moves or fires until **Start**. It also lists the controls and your best score.
-- **Pause menu** (`Esc` / Start): Resume · Restart · Settings.
+- **Pause menu** (`Esc` / Start): Resume · Restart · Settings. On a phone it also has the one-tap preset switch.
 - **Game over and debrief:** Restart (a new map) · **Replay this map** (same seed). The debrief summary shows the map seed.
-- **Settings** (saved in the browser): volume, mute, mouse steering, invert pitch, difficulty (Easy / Normal / Hard — enemy damage, fire rate and interceptor timing), and show/hide the controls/debug/coordinates panels.
 
-All menus work with mouse, keyboard (Tab, Enter/Space, Esc) and gamepad. Animations are reduced when the OS asks for reduced motion.
+**Settings** are saved in the browser and apply at once. The dialog has four folding groups:
+
+| Group | Settings |
+|---|---|
+| **Sound** | Volume · Mute |
+| **Game** | Difficulty (Easy / Normal / Hard — enemy damage, fire rate and interceptor timing) · Ace Hunt · Freaky mode · Time of day |
+| **Display** | Reduced motion · Camera distance · Radar range · Button prompts · Show controls & debug panels |
+| **Controls** | Mouse steering · Invert pitch (keyboard and mouse) · Keyboard (key bindings) · Gamepad (tuning) · on a phone: Touch controls |
+
+Sound and Game start open; Display and Controls start folded. On a phone, Controls starts open with Touch controls first.
+
+- **Reduced motion** — Auto, On or Off. Auto follows the system's "reduce motion" setting; On and Off override it. With reduced motion:
+  - tubes stop drifting, rising and swaying, and the hearts in them stop sliding;
+  - free hearts stop swirling (they still spin, bob and glow);
+  - the camera's speed zoom stops at 80° instead of 88°;
+  - the boss tint is steady, alerts and banners appear without zooming in, and warnings show steadily instead of blinking.
+- **Camera distance** — Close, Normal or Far. Also the `Z` key and D-pad ↑ / ↓.
+- **Radar range** — Near, Normal or Far. Also the `O` key and D-pad ← / →.
+- **Button prompts** — which controller's button names to show (see [Gamepad](#gamepad)).
+- **Mouse steering** — on a touch device it is off while the touch controls are active; the saved choice is kept.
+
+**First-flight hint** — on the first flight a small Controls panel shows the controls for the input in use: your own key bindings, the phone preset on screen, or the gamepad layout with that controller's button names. It appears once for each kind of input (keyboard and mouse, touch, gamepad). It goes away on a click or tap, on **Got it**, on `Enter`, or by itself after 12 seconds of flight. Settings → **Show controls hint again** brings every hint back.
+
+All menus work with mouse, keyboard (Tab, Enter/Space, Esc), touch and gamepad.
 
 ### Maps and menus
 
