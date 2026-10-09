@@ -2878,6 +2878,49 @@ const probes = {
             new MutationObserver(list => { for (const m of list) for (const n of m.addedNodes) if (n.classList?.contains('kill-notif')) window.__notes.push(n.textContent); }).observe(document, { childList: true, subtree: true });
         },
     }),
+    // IN-03: Start from a gamepad (no user activation) with a saved Tilt preset asks nothing and says nothing was refused:
+    // iOS rejects a motion request made outside a tap, which would read as "denied". The Arcade stick flies, the
+    // "Tap Start or LEVEL" notice stands, and the tap on LEVEL that follows asks and is allowed. Here the page's own timer
+    // calls what the pad's Start press calls (menuStart), once the activation of the probe's own calls has run out
+    // (a transient activation lasts 5 s); the stand-in for requestPermission answers like iOS: allowed inside a tap only.
+    padStartTilt: Object.assign(async page => {
+        await worldReady(page);
+        await page.waitForSelector('#preset-chooser', { timeout: 10000 });
+        await page.keyboard.press('Escape'); // no pick: the chooser closes
+        await wait(200);
+        await page.evaluate(async () => { (await import('./src/controls/controls.js')).setControls({ touch: { preset: 'tilt' } }); });
+        await wait(200);
+        await page.evaluate(async () => {
+            const { menuStart } = await import('./src/game/session.js');
+            setTimeout(() => { window.__activeAtStart = navigator.userActivation.isActive; menuStart(); window.__started = true; }, 6000);
+        });
+        await page.waitForFunction(() => window.__started === true, null, { timeout: 15000 });
+        await wait(300);
+        const read = () => page.evaluate(async () => {
+            const { controls } = await import('./src/controls/controls.js'), { motionPermission } = await import('./src/ui/motion.js'), { state } = await import('./src/state.js');
+            const root = document.getElementById('touch-controls'), level = root.querySelector('.tc-level');
+            return {
+                perm: [...window.__perm], activeAtStart: window.__activeAtStart, saved: controls().touch.preset, overlay: root.dataset.preset, permission: motionPermission(),
+                awaiting: state.awaitingStart, refusals: window.__notes.filter(t => t.includes('motion access')).length, tapNotice: window.__notes.filter(t => t.includes('Tap Start or LEVEL')).length,
+                level: getComputedStyle(level).display !== 'none' && level.getBoundingClientRect().width > 0,
+            };
+        });
+        const padStart = await read();
+        await page.locator('#touch-controls .tc-level').tap();
+        await wait(300);
+        const tapped = await read();
+        const pass = padStart.activeAtStart === false && !padStart.awaiting && padStart.perm.length === 0 && padStart.permission === 'unknown' && padStart.refusals === 0
+            && padStart.tapNotice === 1 && padStart.overlay === 'arcade' && padStart.saved === 'tilt' && padStart.level
+            && tapped.perm.length === 1 && tapped.perm[0] === true && tapped.permission === 'granted' && tapped.overlay === 'tilt' && tapped.refusals === 0;
+        return { padStart, tapped, pass };
+    }, {
+        query: '?invulnerable', context: PHONE,
+        init: () => {
+            window.__perm = []; window.__notes = [];
+            window.DeviceMotionEvent.requestPermission = () => { const active = navigator.userActivation.isActive; window.__perm.push(active); return Promise.resolve(active ? 'granted' : 'denied'); };
+            new MutationObserver(list => { for (const m of list) for (const n of m.addedNodes) if (n.classList?.contains('kill-notif')) window.__notes.push(n.textContent); }).observe(document, { childList: true, subtree: true });
+        },
+    }),
     // MOB-03: the page asks for the whole screen (viewport-fit=cover) and every HUD edge element, touch control and
     // menu keeps clear of the notch and the home indicator — checked with emulated insets, and unchanged where
     // there are none. A touch that starts within 24 px (plus the inset) of the left or right edge is cancelled while

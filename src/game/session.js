@@ -80,10 +80,15 @@ function refresh() {
 /** A saved Tilt or Hybrid phone preset on a browser that hands motion data out only after a tap asked for it. */
 const tiltNeedsAsk = preset => document.body.classList.contains('touch') && (preset === 'tilt' || preset === 'hybrid') && motionNeedsTap();
 
+/** Is a tap, click or key press under way (the browser's transient user activation)? Where the browser cannot say, assume so. */
+const inGesture = () => navigator.userActivation ? navigator.userActivation.isActive : true;
+
 export function startGame() {
     if (!state.awaitingStart) return;
-    // The Start tap is the gesture a tilt preset needs: ask before anything else — the browser refuses a later ask
-    if (tiltNeedsAsk(controls().touch.preset)) askMotion();
+    // The Start tap is the gesture a tilt preset needs: ask before anything else — the browser refuses a later ask.
+    // Start on a gamepad is no gesture: iOS would refuse and the refusal would read as "denied", so nothing is asked;
+    // the stick flies, "Tap Start or LEVEL" stands, and the tap on LEVEL asks (ui/touch.js)
+    if (tiltNeedsAsk(controls().touch.preset) && inGesture()) askMotion();
     requestPersist(); // a user gesture: ask the browser to keep the pilot career (career/career.js)
     closePresetChooser(); // Start on a gamepad while the chooser is up: fly the Arcade stick
     closeHangar();
