@@ -205,7 +205,7 @@ async function armMotion(page) {
     if (!built) return { error: 'the world was not built within 60 s' };
     return page.evaluate(async () => {
         const { state } = await import('./src/state.js'), { settings } = await import('./src/core/settings.js');
-        const { tubes } = await import('./src/entities/tubes.js'), { collectibles } = await import('./src/entities/registry.js');
+        const { tubes, moveTube } = await import('./src/entities/tubes.js'), { collectibles } = await import('./src/entities/registry.js');
         const { HEART_MOTION } = await import('./src/entities/collectibles.js'), { heightAt } = await import('./src/world/terrain.js'), { plane } = await import('./src/player/plane.js');
         const cam = await import('./src/player/camera.js');
         const tube = tubes.find(t => !t.completed && t.collectibles.length > 0);
@@ -225,7 +225,12 @@ async function armMotion(page) {
                 fast: cam.fastFov?.() ?? null, // the field of view the camera widens to at speed
             }),
         };
-        return { home: [tube.home.x, tube.home.y, tube.home.z], tubes: tubes.length, hearts: collectibles.length };
+        // where the tube is on its loop at time 0 (a stand-in with the tube's loop numbers; nothing of the real one is touched): the
+        // place a page that loads with reduced motion holds it at. Its start place, home, is not on the loop
+        const stand = { home: tube.home, phase: tube.phase, curve: tube.curve, collectibles: [], mesh: { position: { x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z; } }, rotation: { y: 0 }, updateMatrixWorld() {} } };
+        moveTube(stand, 0);
+        const loop0 = [stand.mesh.position.x, stand.mesh.position.y, stand.mesh.position.z, stand.mesh.rotation.y];
+        return { home: [tube.home.x, tube.home.y, tube.home.z], loop0, apart: Math.hypot(loop0[0] - tube.home.x, loop0[1] - tube.home.y, loop0[2] - tube.home.z), tubes: tubes.length, hearts: collectibles.length };
     });
 }
 const motionSample = page => page.evaluate(() => window.__motion.sample());
@@ -4117,13 +4122,23 @@ const probes = {
         const lookBare = await motionLook(page);
         await page.evaluate(() => document.body.classList.add('reduced-motion'));
         const follows = b.flew && b.there && a.reduced && !a.motionOn && a.setting === 'auto' && a.stored === null && a.fast === 80
-            && sameNumbers(a.tube, [...armed.home, 0]) && sameNumbers(a.tube, b.tube) && sameNumbers(flat(a), flat(b)) && a.heart[1] !== b.heart[1]
+            && sameNumbers(a.tube, armed.loop0) && armed.apart > 5 && sameNumbers(a.tube, b.tube) && sameNumbers(flat(a), flat(b)) && a.heart[1] !== b.heart[1]
             && calmLook(lookAuto) && calmLook(lookBare);
 
         const off = await pickMotion(page, 'off');
+        // WR-05: Off after a page that loaded reduced: the first step of the tube and of the heart is a step along the loop, not a jump onto it
+        const first = await page.evaluate(async () => {
+            const { updateEffects } = await import('./src/effects/effects.js');
+            const from = window.__motion.sample();
+            updateEffects(1);
+            const to = window.__motion.sample();
+            const dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+            return { tube: dist(from.tube, to.tube), orb: dist(from.orb, to.orb), heart: Math.hypot(to.heart[0] - from.heart[0], to.heart[2] - from.heart[2]) };
+        });
+        const smooth = first.tube > 0 && first.tube < 1 && first.heart > 0 && first.heart < 1 && first.orb < 5;
         await backToFlight(page);
         const c = await flyOn(page), lookOff = await motionLook(page);
-        const overrides = off.picked && !off.reduced && off.motionOn && off.setting === 'off' && off.stored === 'off' && off.fast === 88
+        const overrides = smooth && off.picked && !off.reduced && off.motionOn && off.setting === 'off' && off.stored === 'off' && off.fast === 88
             && c.flew && !sameNumbers(c.tube, off.tube) && (c.heart[0] !== off.heart[0] || c.heart[2] !== off.heart[2]) && livelyLook(lookOff);
 
         const auto = await pickMotion(page, 'auto');
@@ -4141,7 +4156,7 @@ const probes = {
         const live = lifted && !f.reduced && !f.motionOn && f.fast === 88 && asked && g.reduced && !g.motionOn && g.fast === 80 && g.setting === 'auto';
 
         const pass = follows && overrides && restored && live;
-        return { follows, overrides, restored, live, pass, ...armed, tube: [a.tube, b.tube, off.tube, c.tube, e.tube].map(t => t.slice(0, 3).map(Math.round).join()),
+        return { follows, overrides, restored, live, smooth, first, pass, ...armed, tube: [a.tube, b.tube, off.tube, c.tube, e.tube].map(t => t.slice(0, 3).map(Math.round).join()),
             classes: [a, off, auto, f, g].map(classes), stored: [a.stored, off.stored, auto.stored], looks: [lookAuto, lookBare, lookOff, lookBack].map(lookNote) };
     }, { query: '?autostart&seed=4242&invulnerable', context: { reducedMotion: 'reduce' } }),
     // SIM-03: single-player Ace Hunt flies exactly as recorded in tests/fixtures/ace-trace.json (same seed, every

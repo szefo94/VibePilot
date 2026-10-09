@@ -13,6 +13,7 @@ import { moveTube, tubes } from '../entities/tubes.js';
 import { heightAt } from '../world/terrain.js';
 import { reducedMotion } from '../core/settings.js';
 let _motionTime = 0; // seconds of flight with motion on: drives the moving hearts and tubes
+const _onLoop = new WeakSet(); // hearts and tubes that have been laid on their loop once (reduced motion holds them there)
 
 // V5: bullet tracer shared material
 export const _tracerMat = markShared(new THREE.LineBasicMaterial({ color: 0xffcc44, transparent: true, opacity: 0.55 }));
@@ -58,9 +59,10 @@ export function updateEffects(dt) {
     const _hbGlow = Math.max(0, _hbRaw); // 0..1 positive-only pulse
     const _hbIntensity = 0.25 + _hbGlow * 1.4;
     collectibleMat.emissiveIntensity = _hbIntensity;
-    // Reduced motion (core/settings.js): hearts and tubes hold the place they have — no drift, sway, swirl or turning
+    // Reduced motion (core/settings.js): hearts and tubes hold a place on their loop — no drift, sway, swirl or turning
     // constellation — and their clock stands still, so they move on from that place when motion is back. They still
-    // spin, bob and glow.
+    // spin, bob and glow. Each one is laid on its loop once, at the clock's time, even when motion is reduced from the
+    // start: its start place (home, origin) is not a point of the loop, and switching motion on later would jump it there.
     const _still = reducedMotion();
     if (!_still) _motionTime += dt / 60;
     for (let i = 0; i < collectibles.length; i++) {
@@ -68,11 +70,15 @@ export function updateEffects(dt) {
         _hc.rotation.y += 0.018 * dt;
         _hc.userData.bobPhase += 0.022 * dt;
         if (!_still) moveCollectible(_hc, _motionTime); // its constellation turning, its own swirl (entities/collectibles.js)
+        else if (!_onLoop.has(_hc)) { moveCollectible(_hc, _motionTime); _onLoop.add(_hc); } // reduced from the start: once, onto the loop
         _hc.position.y = Math.max(_hc.userData.originY + Math.sin(_hc.userData.bobPhase) * 2.5, heightAt(_hc.position.x, _hc.position.z) + HEART_MOTION.clearance);
     }
     // Tubes drift and sway; their hearts slide, bob and glow
     for (const _tb of tubes) {
-        if (!_tb.completed && !_still) moveTube(_tb, _motionTime);
+        if (!_tb.completed) {
+            if (!_still) moveTube(_tb, _motionTime);
+            else if (!_onLoop.has(_tb)) { moveTube(_tb, _motionTime); _onLoop.add(_tb); } // reduced from the start: once, onto the loop
+        }
         for (const _tc of _tb.collectibles) {
             _tc.rotation.y += 0.018 * dt;
             if (_tc.userData.bobPhase !== undefined) {
