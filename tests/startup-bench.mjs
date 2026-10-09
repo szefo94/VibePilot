@@ -12,22 +12,29 @@
 //   --compare "<ref>,WORKTREE"  the builds to load, in this order (default WORKTREE alone)
 //   --latency MS                every request waits MS longer, at 10 Mbit/s down and up (CDP network emulation; default 0 = off)
 //   --runs N                    measured cold loads per build (default 3); the builds take turns, after one unmeasured load each
-//   --json FILE                 write { latency, runs, targets: [{ label, firstFrame, playable, requests, jsRequests }] }
+//   --json FILE                 write { latency, runs, targets: [{ label, firstFrame, playable, requests, jsRequests, protocol, timings }] }
 //   --assert-faster             with two builds: exit 1 unless the last one's median first frame and median playable are both lower
 //   --cpuprofile FILE           also load each build once more per run under the V8 sampling profiler: writes the last profile
 //                               (open it in Chrome DevTools → Performance) and prints script self time before the first frame per module
+//   --http1                     serve with scripts/serve.mjs instead: plain HTTP/1.1, no compression (six requests at a time)
 //   --gpu                       render on the real GPU (default: SwiftShader, as the browser probes do — the same on every machine)
 //   --browser PATH              Chromium-based executable (or BROWSER_PATH); otherwise Playwright's Chromium
 //
-// Every load is cold: a fresh browser context each time, and scripts/serve.mjs answers with Cache-Control: no-store.
-// Requests to other hosts (the web fonts) are blocked, so the numbers do not depend on the internet connection.
+// The host answers the way GitHub Pages serves the game: HTTP/2 over TLS (a throwaway certificate, made in memory for
+// the run), gzip, every request on one connection. Every load is cold: a fresh browser context each time, and every
+// answer says Cache-Control: no-store. Requests to other hosts (the web fonts) are blocked, so the numbers do not
+// depend on the internet connection. The report names the protocol each page really used.
 import { chromium } from 'playwright-core';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { readFile, stat } from 'node:fs/promises';
+import { createSecureServer } from 'node:http2';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { gzipSync } from 'node:zlib';
+import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import selfsigned from 'selfsigned';
 import { startServer } from '../scripts/serve.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -35,13 +42,15 @@ const { values: opt } = parseArgs({
     options: {
         compare: { type: 'string' }, latency: { type: 'string', default: '0' }, runs: { type: 'string', default: '3' },
         json: { type: 'string' }, 'assert-faster': { type: 'boolean', default: false }, cpuprofile: { type: 'string' },
-        gpu: { type: 'boolean', default: false }, browser: { type: 'string' },
+        gpu: { type: 'boolean', default: false }, browser: { type: 'string' }, http1: { type: 'boolean', default: false },
     },
 });
 const LATENCY = Math.max(0, Number(opt.latency) || 0), RUNS = Math.max(1, Math.floor(Number(opt.runs)) || 3);
 const THROUGHPUT = 10e6 / 8; // 10 Mbit/s in bytes per second
 const LOAD_TIMEOUT = 120000;
+const SLOW_REQUEST = 5000; // ms: a request that takes longer is named in the report
 const specs = opt.compare ? opt.compare.split(',').map(s => s.trim()).filter(Boolean) : ['WORKTREE'];
+const HTTP2 = !opt.http1;
 const git = (...args) => execFileSync('git', args, { cwd: ROOT, maxBuffer: 1 << 30 }); // argument arrays only: a ref never reaches a shell
 
 // --- Build under test: the working tree, or `git archive` of a commit into a temp dir ---
@@ -59,6 +68,33 @@ function prepareTarget(spec) {
     } catch (e) { rmSync(dir, { recursive: true, force: true }); throw new Error(`could not unpack ${spec}: ${String(e.stderr || e.message).trim()}`, { cause: e }); }
     const label = commit.startsWith(spec) ? commit.slice(0, 7) : `${spec} (${commit.slice(0, 7)})`;
     return { label, root: dir, cleanup: () => rmSync(dir, { recursive: true, force: true }) };
+}
+
+// --- The host: HTTP/2 over TLS with gzip, as GitHub Pages serves the game (--http1: scripts/serve.mjs — HTTP/1.1, uncompressed) ---
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml' };
+/** Serve `root` over HTTP/2 on a free loopback port, gzipped, with a throwaway certificate kept in memory; resolves with the server. */
+function startHttp2Server(root, tls) {
+    const packed = new Map(); // file → its gzipped bytes (a build's files do not change during a run)
+    // 1000 streams at once: with Chrome's network emulation on, a page that asks for more files than the stream limit
+    // (100 unless the host says otherwise) now and then stalled for 79 s — 5 of 56 loads measured, none of 100 with the
+    // delay made by the server instead, none of 25 with a limit of 1000. The emulation's fault, kept out of the numbers.
+    const server = createSecureServer({ key: tls.key, cert: tls.cert, allowHTTP1: true, settings: { maxConcurrentStreams: 1000 } }, async (req, res) => {
+        try {
+            let path = decodeURIComponent(new URL(req.url, 'https://localhost').pathname);
+            if (path.endsWith('/')) path += 'index.html';
+            const file = normalize(join(root, path));
+            if (file !== root && !file.startsWith(root + sep)) { res.writeHead(403).end(); return; } // never outside the build's folder
+            if (!(await stat(file)).isFile()) throw new Error('not a file');
+            const type = TYPES[extname(file)] || 'application/octet-stream';
+            const gzip = !type.startsWith('image/png') && String(req.headers['accept-encoding'] ?? '').includes('gzip'); // every kind of text
+            if (gzip && !packed.has(file)) packed.set(file, gzipSync(await readFile(file)));
+            res.writeHead(200, { 'content-type': type, 'cache-control': 'no-store', ...(gzip ? { 'content-encoding': 'gzip' } : {}) });
+            res.end(gzip ? packed.get(file) : await readFile(file));
+        } catch {
+            res.writeHead(404).end('Not found');
+        }
+    });
+    return new Promise((done, fail) => { server.once('error', fail); server.listen(0, '127.0.0.1', () => done(server)); });
 }
 
 // --- Injected before any page script; works for every version of the game ---
@@ -83,15 +119,28 @@ function instrument() {
     watch.observe(document, { childList: true, subtree: true });
 }
 
+/** A self-signed certificate for 127.0.0.1, made for this run and never written to disk (the page is loaded with certificate checks off). */
+async function throwawayCertificate() {
+    const pems = await selfsigned.generate([{ name: 'commonName', value: 'VibePilot startup bench' }], {
+        keySize: 2048, algorithm: 'sha256', notAfterDate: new Date(Date.now() + 864e5),
+        extensions: [{ name: 'subjectAltName', altNames: [{ type: 7, ip: '127.0.0.1' }] }],
+    });
+    return { key: pems.private, cert: pems.cert };
+}
+
 const median = values => { const s = values.filter(v => typeof v === 'number').sort((a, b) => a - b); return s.length ? (s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2) : null; };
 const round = v => (typeof v === 'number' ? Math.round(v) : null);
 
 /** A fresh context and page on `origin`, with the bench's network conditions. */
 async function openPage(browser, origin) {
-    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, ignoreHTTPSErrors: true }); // the bench's own certificate
     const page = await ctx.newPage();
-    const counts = { requests: 0, js: 0, errors: [] };
-    page.on('request', r => { const u = new URL(r.url()); if (u.origin === origin) { counts.requests++; if (u.pathname.endsWith('.js')) counts.js++; } });
+    const counts = { requests: 0, js: 0, errors: [], slow: [] };
+    const asked = new Map(); // request → when it was sent
+    page.on('request', r => { const u = new URL(r.url()); if (u.origin === origin) { counts.requests++; asked.set(r, Date.now()); if (u.pathname.endsWith('.js')) counts.js++; } });
+    const ended = (r, how) => { const ms = Date.now() - (asked.get(r) ?? Date.now()); if (ms > SLOW_REQUEST || how !== 'ok') counts.slow.push(`${new URL(r.url()).pathname} ${how} after ${ms} ms`); };
+    page.on('requestfinished', r => { if (asked.has(r)) ended(r, 'ok'); });
+    page.on('requestfailed', r => { if (asked.has(r)) ended(r, `failed (${r.failure()?.errorText ?? '?'})`); });
     page.on('pageerror', e => counts.errors.push(e.message));
     await page.addInitScript(instrument);
     const cdp = await ctx.newCDPSession(page);
@@ -108,8 +157,8 @@ async function coldLoad(browser, origin) {
     try {
         await page.goto(`${origin}/index.html`, { waitUntil: 'load', timeout: LOAD_TIMEOUT });
         await untilPlayable(page);
-        const seen = await page.evaluate(() => ({ ...window.__startup, timings: window.__vpPerf?.snapshot?.().timings ?? null }));
-        return { firstFrame: seen.firstFrame, playable: seen.playable, requests: counts.requests, jsRequests: counts.js, timings: seen.timings, errors: counts.errors };
+        const seen = await page.evaluate(() => ({ ...window.__startup, timings: window.__vpPerf?.snapshot?.().timings ?? null, protocol: performance.getEntriesByType('navigation')[0]?.nextHopProtocol ?? '' }));
+        return { firstFrame: seen.firstFrame, playable: seen.playable, requests: counts.requests, jsRequests: counts.js, timings: seen.timings, protocol: seen.protocol, errors: counts.errors, slow: counts.slow };
     } finally {
         await ctx.close();
     }
@@ -160,9 +209,9 @@ function selfTimeBeforeFirstFrame(profile, origin) {
 
 // --- Report ---
 function printTable(results) {
-    const profile = LATENCY > 0 ? `${LATENCY} ms latency, 10 Mbit/s` : 'localhost';
+    const network = LATENCY > 0 ? `${LATENCY} ms latency, 10 Mbit/s` : 'localhost';
     const head = ['build', 'profile', 'first frame ms (median · runs)', 'playable ms (median · runs)', 'requests (JS)'];
-    const rows = results.map(r => [r.label, profile, `${r.firstFrame.median} · ${r.firstFrame.runs.join(', ')}`, `${r.playable.median} · ${r.playable.runs.join(', ')}`, `${r.requests} (${r.jsRequests})`]);
+    const rows = results.map(r => [r.label, `${r.protocol} · ${network}`, `${r.firstFrame.median} · ${r.firstFrame.runs.join(', ')}`, `${r.playable.median} · ${r.playable.runs.join(', ')}`, `${r.requests} (${r.jsRequests})`]);
     const width = head.map((h, i) => Math.max(h.length, ...rows.map(row => row[i].length)));
     const line = cells => cells.map((c, i) => c.padEnd(width[i])).join('  ').trimEnd();
     console.log(`\n${line(head)}\n${line(width.map(w => '-'.repeat(w)))}`);
@@ -185,21 +234,23 @@ const targets = [], servers = [];
 let browser = null, exitCode = 0;
 try {
     for (const spec of specs) targets.push(prepareTarget(spec));
+    const tls = HTTP2 ? await throwawayCertificate() : null;
     for (const target of targets) {
-        const server = await startServer(0, '127.0.0.1', target.root); // loopback only, any free port
+        const server = HTTP2 ? await startHttp2Server(target.root, tls) : await startServer(0, '127.0.0.1', target.root); // loopback only, any free port
         servers.push(server);
-        target.origin = `http://127.0.0.1:${server.address().port}`;
+        target.origin = `${HTTP2 ? 'https' : 'http'}://127.0.0.1:${server.address().port}`;
         target.loads = [];
         target.profiles = [];
     }
     browser = await chromium.launch({ executablePath: browserPath || undefined, headless: true, args });
-    console.log(`Startup bench: ${targets.map(t => t.label).join(' vs ')} — ${RUNS} cold load(s) each, ${LATENCY > 0 ? `${LATENCY} ms latency at 10 Mbit/s` : 'localhost'}`);
+    console.log(`Startup bench: ${targets.map(t => t.label).join(' vs ')} — ${RUNS} cold load(s) each, ${HTTP2 ? 'HTTP/2' : 'HTTP/1.1'}, ${LATENCY > 0 ? `${LATENCY} ms latency at 10 Mbit/s` : 'localhost'}`);
     for (const target of targets) await coldLoad(browser, target.origin); // unmeasured: the browser's own first-use costs
     for (let run = 0; run < RUNS; run++) {
         for (const target of targets) {
             const load = await coldLoad(browser, target.origin);
             target.loads.push(load);
             console.log(`  ${target.label} run ${run + 1}: first frame ${round(load.firstFrame)} ms, playable ${round(load.playable)} ms, ${load.requests} requests`);
+            for (const line of load.slow.slice(0, 8)) console.log(`    slow or failed request: ${line}`);
         }
     }
     if (opt.cpuprofile) {
@@ -213,8 +264,8 @@ try {
             label: target.label,
             firstFrame: { median: round(median(of('firstFrame'))), runs: of('firstFrame').map(round) },
             playable: { median: round(median(of('playable'))), runs: of('playable').map(round) },
-            requests: median(of('requests')), jsRequests: median(of('jsRequests')),
-            timings: Object.fromEntries(timingKeys.map(k => [k, median(target.loads.map(l => l.timings?.[k]))])),
+            requests: median(of('requests')), jsRequests: median(of('jsRequests')), protocol: [...new Set(of('protocol'))].join(' / '),
+            timings: Object.fromEntries(timingKeys.map(k => [k, Math.round(median(target.loads.map(l => l.timings?.[k])) * 10) / 10])),
             errors: target.loads.flatMap(l => l.errors),
         };
     });
@@ -236,7 +287,7 @@ try {
     }
 
     if (opt.json) {
-        const out = { latency: LATENCY, runs: RUNS, targets: results.map(({ label, firstFrame, playable, requests, jsRequests, timings, profile }) => ({ label, firstFrame, playable, requests, jsRequests, timings, ...(profile ? { profile } : {}) })) };
+        const out = { latency: LATENCY, runs: RUNS, targets: results.map(({ label, firstFrame, playable, requests, jsRequests, protocol, timings, profile }) => ({ label, firstFrame, playable, requests, jsRequests, protocol, timings, ...(profile ? { profile } : {}) })) };
         writeFileSync(opt.json, JSON.stringify(out, null, 2) + '\n');
         console.log(`\nResults written to ${opt.json}`);
     }

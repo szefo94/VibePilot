@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "serve": "node scripts/serve.mjs",
-    "check": "node scripts/check.mjs",
+    "check": "node scripts/check.mjs && node scripts/preload-list.mjs --check",
+    "preload": "node scripts/preload-list.mjs --write",
     "lint": "eslint src scripts tests server",
     "test:browser": "node tests/browser-probes.mjs",
     "test:sim": "node tests/sim-headless.mjs && node tests/career.mjs && node tests/controls.mjs",

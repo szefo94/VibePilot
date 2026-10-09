@@ -1,0 +1,61 @@
+{
+  "latency": 150,
+  "runs": 3,
+  "targets": [
+    {
+      "label": "86b88f6",
+      "firstFrame": {
+        "median": 1731,
+        "runs": [
+          1737,
+          1731,
+          1708
+        ]
+      },
+      "playable": {
+        "median": 2213,
+        "runs": [
+          2213,
+          2213,
+          2180
+        ]
+      },
+      "requests": 102,
+      "jsRequests": 100,
+      "protocol": "h2",
+      "timings": {
+        "startup.firstFrameAt": 1458.6,
+        "init.createAllUnits": 254.6,
+        "init.buildBaseFences": 182.6
+      }
+    },
+    {
+      "label": "WORKTREE (b0f00d7+changes)",
+      "firstFrame": {
+        "median": 1197,
+        "runs": [
+          1198,
+          1197,
+          1184
+        ]
+      },
+      "playable": {
+        "median": 1696,
+        "runs": [
+          1696,
+          1723,
+          1634
+        ]
+      },
+      "requests": 116,
+      "jsRequests": 114,
+      "protocol": "h2",
+      "timings": {
+        "startup.firstFrameAt": 923.8,
+        "init.createAllUnits": 197.6,
+        "init.buildBaseFences": 161.7,
+        "startup.playableAt": 1696.2
+      }
+    }
+  ]
+}

@@ -9,7 +9,9 @@
 //
 // Browser: set BROWSER_PATH to a Chromium-based executable (Chrome, Brave, Edge), or install
 // Playwright's Chromium once with `npx playwright-core install chromium`.
+import { spawnSync } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { startServer } from '../scripts/serve.mjs';
 
@@ -70,10 +72,15 @@ const DECK = {
 /** Open every folding group of the Settings dialog, so a probe can drive a control in any of them (Display and Controls start folded). */
 const unfoldSettings = page => page.evaluate(() => { for (const group of document.querySelectorAll('#settings-dialog details.settings-group')) group.open = true; });
 
-const worldReady = page => page.waitForFunction(async () => {
-    const { groundUnits } = await import('./src/entities/registry.js');
-    return groundUnits.length > 20;
-}, null, { timeout: 60000 });
+/**
+ * Wait (60 s at most) until the world is populated. The predicate handed to Playwright is synchronous: an async one
+ * counts as true at once (a Promise is truthy) — until plan 06-10 this helper had one and never waited, so every
+ * probe leaned on the runner's fixed pause after the load.
+ */
+const worldReady = async page => {
+    await page.evaluate(async () => { window.__world = await import('./src/entities/registry.js'); });
+    await page.waitForFunction(() => window.__world.groundUnits.length > 20, null, { timeout: 60000 });
+};
 
 // --- Settings audit (probes settings and settingsPhone) ---
 /**
@@ -389,6 +396,30 @@ const probes = {
         for (const end = Date.now() + 30000; !mpIndexWithMp && Date.now() < end; await wait(200)) mpIndexWithMp = urls.some(u => path(u) === '/src/mp/index.js');
         return { spRequests, mpRequestsWithoutMp, mpIndexWithMp, pass: mpRequestsWithoutMp.length === 0 && spRequests > 20 && mpIndexWithMp };
     },
+    // POL-02 / T-06-20: the page's modulepreload list is the single-player import graph. scripts/preload-list.mjs
+    // --check agrees with index.html, and the page itself agrees with the list: every module it loaded (all but
+    // src/main.js) is listed, every listed file was loaded — once: a preload the import could not reuse would be
+    // fetched again — none is multiplayer code, and none is listed twice.
+    preloadList: Object.assign(async page => {
+        const check = spawnSync(process.execPath, [fileURLToPath(new URL('../scripts/preload-list.mjs', import.meta.url)), '--check'], { encoding: 'utf8' });
+        await worldReady(page);
+        const seen = await page.evaluate(() => {
+            const file = url => new URL(url, location.href).pathname.replace(/^\//, '');
+            return {
+                listed: [...document.querySelectorAll('link[rel="modulepreload"]')].map(link => link.getAttribute('href')),
+                fetched: performance.getEntriesByType('resource').map(e => file(e.name)).filter(f => /^src\/.+\.js$/.test(f) || f === 'three.module.min.js'),
+            };
+        });
+        const NOT_MODULES = ['src/main.js', 'src/debug/seed-random.js']; // the entry itself, and the classic script before it
+        const loaded = [...new Set(seen.fetched)].filter(f => !NOT_MODULES.includes(f));
+        const twice = list => [...new Set(list.filter((f, i) => list.indexOf(f) !== i))];
+        const notListed = loaded.filter(f => !seen.listed.includes(f)), notLoaded = seen.listed.filter(h => !loaded.includes(h));
+        const multiplayer = [...seen.listed, ...loaded].filter(f => /(^|\/)src\/(mp|net)\//.test(f));
+        const listedTwice = twice(seen.listed), fetchedTwice = twice(seen.fetched);
+        const pass = check.status === 0 && seen.listed.length >= 90 && seen.fetched.includes('src/main.js') && notListed.length === 0 && notLoaded.length === 0
+            && multiplayer.length === 0 && listedTwice.length === 0 && fetchedTwice.length === 0;
+        return { check: check.status, said: (check.stdout + check.stderr).trim().split('\n').pop(), listed: seen.listed.length, loaded: loaded.length, notListed, notLoaded, multiplayer, listedTwice, fetchedTwice, pass };
+    }, { query: '' }),
     // #19 start menu holds the game until Start; Esc opens a focused pause menu with a visible cursor
     menus: Object.assign(async page => {
         await worldReady(page);

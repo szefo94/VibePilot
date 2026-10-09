@@ -27,6 +27,10 @@
  * Controls panel ([data-controls-list="instructions"]) and every key named inside a fixed label
  * ([data-key-label="<action>"], e.g. Settings → "Mute (V)") from the bindings; an unbound action shows "—".
  *
+ * The two sections are built the first time Settings is shown, not when the page loads: the start menu never shows
+ * them, so their rows stay off the way to the first frame. Until then this module only keeps the pad that input.js
+ * reports. The controls lists are made at load — the start menu shows them.
+ *
  * All text is fixed or comes from keymap.js labels, the layout map and the pad's name, and is set as text, never as
  * markup. This module never imports input.js (input.js imports it).
  */
@@ -215,8 +219,8 @@ let padInUse = null;     // { id, family, layout } of the pad in use (input.js s
 
 /** Build the Gamepad section and return its render function (null without the Settings markup). */
 function buildGamepadSection() {
-    const host = document.getElementById('settings-pad'), dialog = document.getElementById('settings-dialog'), group = document.getElementById('settings-controls');
-    if (!host || !dialog) return null;
+    const host = document.getElementById('settings-pad');
+    if (!host) return null;
     const control = (node, name) => { node.dataset.control = name; return node; };
     // a row is as wide as the group lets it be (the dialog's own rows have a minimum width)
     const row = (text, node) => { const label = make('label', {}, `${text} `, node); label.style.minWidth = node.style.minWidth = '0'; return label; };
@@ -266,22 +270,43 @@ function buildGamepadSection() {
     };
     box.addEventListener('input', store);
     box.addEventListener('change', store);
-    // Settings opened with a pad in use: the Controls group is open, so the D-pad reaches this section
-    new MutationObserver(() => { if (!dialog.hidden && padInUse && group) group.open = true; }).observe(dialog, { attributes: true, attributeFilter: ['hidden'] });
     return render;
 }
 
-const renderKeys = buildKeyboardSection();
-const renderPad = buildGamepadSection();
+// --- Built when Settings is first shown ---
+let renderKeys = null, renderPad = null; // each section's render function, once it is built
+let built = false;
+/** Build both sections, once, showing the bindings, the tuning and the pad as they are now. */
+function buildSections() {
+    if (built) return;
+    built = true;
+    renderKeys = buildKeyboardSection();
+    renderPad = buildGamepadSection();
+    renderKeys?.();
+    renderPad?.();
+}
+const settingsDialog = document.getElementById('settings-dialog');
+/** Settings was shown: the sections exist from now on; with a pad in use the Controls group is open, so the D-pad reaches the Gamepad section. */
+function onSettingsShown() {
+    if (settingsDialog.hidden) return;
+    buildSections();
+    const group = document.getElementById('settings-controls');
+    if (padInUse && group) group.open = true;
+}
+if (settingsDialog) {
+    new MutationObserver(onSettingsShown).observe(settingsDialog, { attributes: true, attributeFilter: ['hidden'] });
+    onSettingsShown(); // a page that starts with Settings open
+}
 /**
- * The pad in use changed (input.js calls this; this module never imports input.js).
+ * The pad in use changed (input.js calls this; this module never imports input.js). Kept until the Gamepad section
+ * is built, shown at once when it is.
  * @param {{ id: string, family: string, layout: string } | null} info null = no pad connected
  */
 export function setActivePadInfo(info) {
     padInUse = info && PAD_FAMILIES.includes(info.family) ? { id: info.id, family: info.family, layout: info.layout } : null;
     renderPad?.();
 }
-/** The bindings, the tuning or the labels changed: the rows, the fields and the lists follow. */
+/** The bindings, the tuning or the labels changed: the rows and the fields (once built) and the lists follow. */
 function renderAll() {
     renderKeys?.();
     renderPad?.();
