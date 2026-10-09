@@ -2,17 +2,17 @@
 gsd_state_version: "1.0"
 current_phase: 6
 current_phase_name: Controls and First-Run Polish
-status: executing
-stopped_at: Completed 06-09-PLAN.md
-last_updated: "2026-10-09T10:12:13.244Z"
+status: verifying
+stopped_at: Completed 06-10-PLAN.md
+last_updated: "2026-10-09T13:24:29.546Z"
 last_activity: 2026-10-06
 last_activity_desc: Phase 6 execution started
-state_head: fc930e4a0109528405b27e569e044c6f34a3efe1
+state_head: 5613ea245165e3a85975bea0b802ef980c1a34cf
 progress:
   total_phases: 7
   completed_phases: 2
   total_plans: 39
-  completed_plans: 34
+  completed_plans: 35
   percent: 29
 ---
 
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-10-02)
 
 Phase: 6 (Controls and First-Run Polish) — EXECUTING
 Plan: 10 of 10
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-10-06 — Phase 6 execution started
 
 Progress: [███░░░░░░░] 29%
@@ -91,6 +91,7 @@ Progress: [███░░░░░░░] 29%
 | Phase 06 P07 | 14h 33m (incl. usage-limit pause) | 2 tasks | 8 files |
 | Phase 06 P08 | 47 min | 2 tasks | 7 files |
 | Phase 06 P09 | 25h 17m (incl. usage-limit pause) | 3 tasks | 7 files |
+| Phase 06 P10 | 2h 49m | 3 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -220,6 +221,11 @@ Recent decisions affecting current work:
 - [Phase 06]: 06-09: Settings is four folding groups (Sound and Game open, Display and Controls folded; Controls open on touch devices with Touch controls first) and opens on the Sound header; Controls stays last, so the control after it is still Show controls hint again
 - [Phase 06]: 06-09: every setting needs a row in SETTINGS_AUDIT and every family of data-control fields an entry in CONTROL_COVERAGE (tests/browser-probes.mjs), or the settings probe fails; a probe that drives a Settings control calls unfoldSettings first
 - [Phase 06]: 06-09: a game key pressed while Settings is open does nothing (input.js), the mute key included; the audit checks the key in flight and the checkbox with the dialog open
+- [Phase 06]: 06-10: index.html's modulepreload block is generated — the breadth-first static graph of src/main.js, in order, never src/mp or src/net; after adding, removing or renaming a module (or changing an import) run `npm run preload`; `npm run check` and probe preloadList fail while it is stale
+- [Phase 06]: 06-10: startup is measured with tests/startup-bench.mjs (npm run bench:startup) against a host that answers like GitHub Pages — HTTP/2 over TLS, gzip, 1000 streams; --http1 is the plain local server. The faster-than-base gate (86b88f6, 150 ms latency) holds over HTTP/2 only
+- [Phase 06]: 06-10: Chrome's network emulation can stall a load for about 79 s when a page asks an HTTP/2 host for more files at once than its stream limit (5 of 56 emulated loads; 0 of 100 with the delay made by the server), so the bench's host allows 1000 streams
+- [Phase 06]: 06-10: Settings → Controls: the Keyboard and Gamepad sections are built the first time Settings is shown (not at load, and not on unfolding the group); setActivePadInfo is kept until then
+- [Phase 06]: 06-10: worldReady in tests/browser-probes.mjs waits with a synchronous predicate; startup.playableAt is recorded right after runHooks('worldReady')
 
 ### Pending Todos
 
@@ -231,6 +237,7 @@ None yet.
 - [Phase 2]: HOST-04 reverses the one-way master → multiplayer merge; agree the new branch rule before merging multiplayer client code into `master`
 - [Phase 2]: CAP-04 needs a short-lived rented VPS for the micro-benchmark (owner action)
 - [All]: Commit locally only, never push (pushing `master` updates the live game). Leave `VibePilot.7z` and `backup/` untouched
+- [Phase 6 review]: a multiplayer page can handle WELCOME / SNAP before its world is built (src/mp/index.js starts the connection at module load; bots.js and remoteFx.js build three.js objects with no worldReady gate; coop.js replays damage before worldManifest.js builds the manifest) and is then told its map differs — reproduced in 06-10 (5 of 27 normal joins under load); fix belongs in src/mp
 
 ### Quick Tasks Completed
 
@@ -248,6 +255,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-09T10:12:13.068Z
-Stopped at: Completed 06-09-PLAN.md
+Last session: 2026-10-09T13:24:05.976Z
+Stopped at: Completed 06-10-PLAN.md
 Resume file: None

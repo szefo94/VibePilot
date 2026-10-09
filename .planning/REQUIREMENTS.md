@@ -108,7 +108,7 @@ Requirements for this milestone. Each maps to exactly one roadmap phase.
 ### Polish
 
 - [x] **POL-01**: With reduced motion on, drifting and swirling effects stop (tubes, hearts), and speed FOV, vignettes and boss alerts are checked (backlog P2.4)
-- [ ] **POL-02**: Time to first frame and to playable are measured and improved, and a one-time dismissible first-flight controls hint shows for the input in use (backlog P2.5)
+- [x] **POL-02**: Time to first frame and to playable are measured and improved, and a one-time dismissible first-flight controls hint shows for the input in use (backlog P2.5)
 - [x] **POL-03**: Every setting applies immediately, persists, has a sensible default, and the settings dialog fits on a phone (backlog P2.7)
 - [ ] **POL-04**: Boss heads get tapered snouts, brow ridges and nostrils within the triangle budget (backlog P2.3)
 
@@ -217,7 +217,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | APP-03 | Phase 7 | Pending |
 | APP-04 | Phase 7 | Pending |
 | POL-01 | Phase 6 | Complete |
-| POL-02 | Phase 6 | Pending |
+| POL-02 | Phase 6 | Complete |
 | POL-03 | Phase 6 | Complete |
 | POL-04 | Phase 5 | Pending |
 
