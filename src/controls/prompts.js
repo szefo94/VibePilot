@@ -6,7 +6,7 @@
  *   glyph(style, index)           one button's name ('' when the style has no name for it)
  *   styleFor(pad, promptStyle)    the style to show: the player's pick, else a guess from the pad
  *   menuButtons(style)            { confirm, back } as standard button indices
- *   menuHint(screen, kind, style) a menu's hint line for the input in use (keyboard, touch, or a pad in `style`)
+ *   menuHint(screen, kind, style, ctx)  a menu's hint line for the input in use (keyboard, touch, or a pad in `style`)
  *   padControlsLine(layout, style)   what a gamepad layout does, in one sentence, with that style's button names
  *   touchControlsLine(preset)     what a phone preset does, in one sentence
  *   hintLines(kind, ctx)          the first-flight hint for an input mode: 3 to 6 short lines (ui/firstFlightHint.js)
@@ -76,9 +76,10 @@ const known = style => (typeof style === 'string' && Object.hasOwn(GLYPHS, style
  *   multiplayer dialog): it has a line for a gamepad only
  * @param {'kbm' | 'touch' | 'pad'} kind the input in use (inputMode.js)
  * @param {string} [style] the prompt style, for a gamepad (styleFor)
+ * @param {{ layoutMap?: object }} [ctx] the browser's keyboard layout map, when it has one (keymap.js codeLabel) — names the fixed R as printed
  * @returns {string} '' where there is nothing to say
  */
-export function menuHint(screen, kind, style) {
+export function menuHint(screen, kind, style, ctx = {}) {
     if (kind === 'pad') {
         const s = known(style), { confirm, back } = menuButtons(s);
         const yes = glyph(s, confirm), no = glyph(s, back), move = s === 'joycon' ? 'stick' : 'D-pad'; // one Joy-Con has no D-pad
@@ -91,7 +92,7 @@ export function menuHint(screen, kind, style) {
     if (kind === 'touch') return screen === 'pause' ? 'Tap to choose' : screen === 'start' ? 'Tap Start to fly' : '';
     if (screen === 'pause') return 'Esc resume · Tab move · Enter select';
     if (screen === 'settings') return 'Esc back';
-    if (screen === 'start') return 'Enter to fly · shot down? R respawns you in the same session';
+    if (screen === 'start') return `Enter to fly · shot down? ${codeLabel('KeyR', ctx?.layoutMap)} respawns you in the same session`; // R: the fixed respawn key at game over
     return '';
 }
 

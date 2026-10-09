@@ -969,6 +969,40 @@ const probes = {
             && over.guarded === 1 && over.shown.over && over.left;
         return { esc, button, over, pass };
     }, { query: '' }),
+    // IN-01: the Ace Hunt notification, the game-over hint and the start hint name the keys the pilot really has
+    keyNamesFollowBindings: Object.assign(async page => {
+        await worldReady(page);
+        return page.evaluate(async () => {
+            const { setControls, controls } = await import('./src/controls/controls.js'), { toggleRivalMode } = await import('./src/entities/rival.js');
+            const { triggerGameOver } = await import('./src/game/gameOver.js'), { settings } = await import('./src/core/settings.js');
+            const notes = [];
+            new MutationObserver(list => { for (const m of list) for (const n of m.addedNodes) if (n.classList?.contains('kill-notif')) notes.push(n.textContent); }).observe(document, { childList: true, subtree: true });
+            const frames = n => new Promise(r => { let i = 0; const f = () => (++i >= n ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); });
+            toggleRivalMode();
+            await frames(2);
+            const defaults = { hunt: notes.at(-1) };
+            toggleRivalMode(); // back to what it was
+            await frames(2);
+            // a WASD-only pilot: the arrows are free, the ace key moved to J, the hint's R is printed as P on this keyboard (mocked layout map)
+            setControls({ keys: { pitchUp: ['KeyW'], pitchDown: ['KeyS'], rollLeft: ['KeyA'], rollRight: ['KeyD'], yawLeft: [], yawRight: [], throttleUp: ['KeyI'], throttleDown: ['KeyK'], aceSpawn: ['KeyJ'] } });
+            const wasOn = settings.aceHunt;
+            toggleRivalMode(); await frames(2);
+            const rebound = notes.at(-1);
+            toggleRivalMode(); await frames(2);
+            setControls({ keys: { aceSpawn: [] } });
+            toggleRivalMode(); await frames(2);
+            const unbound = notes.at(-1);
+            toggleRivalMode();
+            triggerGameOver();
+            const over = document.querySelector('#game-over .menu-hint')?.textContent ?? null;
+            const start = document.querySelector('[data-prompts="start"]')?.textContent ?? null;
+            return { defaults, wasOn, rebound, unbound, over, start, keys: controls().keys.aceSpawn };
+        }).then(r => ({
+            ...r, pass: /Ace Hunt (on|off) \(Shift\+H\)$/.test(r.defaults.hunt) && /Ace Hunt (on|off) \(Shift\+J\)$/.test(r.rebound) && /^[☠A-Za-z ]+$/.test(r.unbound) && !/Shift/.test(r.unbound)
+                && r.over === 'P respawn here (keep score and level) · Enter restart · Y debrief · W S A D orbit the camera'
+                && r.start === 'Enter to fly · shot down? P respawns you in the same session',
+        }));
+    }, { query: '?autostart', init: () => { Object.defineProperty(navigator, 'keyboard', { configurable: true, value: { getLayoutMap: async () => new Map([['KeyR', 'p'], ['KeyG', 'y']]) } }); } }),
     // WR-04: a keyboard whose key events carry no code (some Android, remote-desktop and TV-box keyboards) still flies with the
     // default bindings, by the printed key; a key with a code is read as before (AZERTY: the physical place wins)
     async emptyCodeKeys(page) {

@@ -49,6 +49,8 @@ import { bombBlast, clampAmmo, createAce, rewardAce as rewardAceSim, skillOf, st
 import { ACE_CALLSIGNS } from '../career/catalog.js';
 import { nemesis } from '../career/career.js';
 import '../career/nemesis.js'; // the single-player nemesis: tally, radio callout, bonus (hooks only)
+import { controls } from '../controls/controls.js';
+import { keyLabel } from '../controls/layoutLabel.js';
 
 // --- Targets: who the aces hunt ----------------------------------------------------------------------------
 // By default only the local player. Multiplayer's host adds the other players (setRivalTargets): an ace hunts the
@@ -244,10 +246,13 @@ export function spawnAce({ callsign, level = 1, position, heading = 0, color, fr
     return au;
 }
 
-/** Shift+H: flip the persisted Ace Hunt setting; switching it on mid-flight launches an ace at once. */
+/** The key that switches Ace Hunt, as the pilot has it bound (Shift + the spawn-an-ace key), for a notification: ' (Shift+H)', or '' when unbound. */
+const aceKeyNote = () => { const code = controls().keys.aceSpawn?.[0]; return code ? ` (Shift+${keyLabel(code)})` : ''; };
+
+/** Shift+H (or the key bound to spawning an ace): flip the persisted Ace Hunt setting; switching it on mid-flight launches an ace at once. */
 export function toggleRivalMode() {
     setSetting('aceHunt', !settings.aceHunt);
-    showNotification(settings.aceHunt ? '☠ Ace Hunt on (Shift+H)' : 'Ace Hunt off (Shift+H)', false, { local: true });
+    showNotification(`${settings.aceHunt ? '☠ Ace Hunt on' : 'Ace Hunt off'}${aceKeyNote()}`, false, { local: true });
     if (settings.aceHunt && !activeRival) spawnRival();
 }
 

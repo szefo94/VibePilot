@@ -22,8 +22,20 @@ import { playerDown, respawnPlayer } from './respawn.js';
 import { onRespawnHere } from './session.js';
 import { heightAt } from '../world/terrain.js';
 import { showNotification } from '../ui/notifications.js';
+import { controls } from '../controls/controls.js';
+import { keyLabel } from '../controls/layoutLabel.js';
 
 let debriefTimer = 0, lastVictory = false;
+
+/**
+ * The game-over screen's hint, with the keys the pilot really has. R and G are fixed physical keys here (named as printed on
+ * the player's keyboard); the camera orbits with the pitch and roll keys — the first key bound to each, in ↑ ↓ ← → order.
+ */
+function gameOverHint(victory) {
+    const keys = controls().keys;
+    const orbit = ['pitchUp', 'pitchDown', 'rollLeft', 'rollRight'].map(action => keys[action]?.[0]).filter(Boolean).map(keyLabel).join(' ');
+    return `${victory ? '' : `${keyLabel('KeyR')} respawn here (keep score and level) · `}Enter restart · ${keyLabel('KeyG')} debrief${orbit ? ` · ${orbit} orbit the camera` : ''}`;
+}
 
 export function triggerGameOver({ victory = false } = {}) {
     if (state.isGameOver) return;
@@ -41,7 +53,8 @@ export function triggerGameOver({ victory = false } = {}) {
     gameOverElement.innerHTML = `${victory ? 'MISSION COMPLETE' : 'GAME OVER!'}<br><span style="font-size:24px">Score: ${state.score}${_isNewBest ? '  ★ NEW BEST' : ''}</span>` +
         `<br><span style="font-size:16px">Best: ${state._highScore} · Bases ${conquered}/${total}${aces ? ` · Aces ${aces}` : ''}${state.respawns ? ` · Respawns ${state.respawns}` : ''}${victory ? ` · +${MISSION_COMPLETE_BONUS} mission bonus` : ''}</span>` +
         `<div class="menu-buttons menu-row">${victory ? '' : '<button type="button" data-action="respawn">Respawn</button>'}<button type="button" data-action="restart">Restart</button><button type="button" data-action="replay">Replay this map</button><button type="button" data-action="menu">${mainMenuLabel}</button></div>` +
-        `<div class="menu-hint">${victory ? '' : 'R respawn here (keep score and level) · '}Enter restart · G debrief · arrows orbit the camera</div>`;
+        '<div class="menu-hint"></div>';
+    gameOverElement.querySelector('.menu-hint').textContent = gameOverHint(victory); // key names are text, never markup
     gameOverElement.style.display = 'block';
     onGameOver(); // cursor, focus, menu mode
     enemies.forEach(e => { if (e.label) e.label.sprite.visible = false; });
