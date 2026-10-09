@@ -420,6 +420,29 @@ const probes = {
             && multiplayer.length === 0 && listedTwice.length === 0 && fetchedTwice.length === 0;
         return { check: check.status, said: (check.stdout + check.stderr).trim().split('\n').pop(), listed: seen.listed.length, loaded: loaded.length, notListed, notLoaded, multiplayer, listedTwice, fetchedTwice, pass };
     }, { query: '' }),
+    // POL-02: what the start menu does not show stays off the way to the first frame — the Keyboard rows and the
+    // Gamepad fields of Settings → Controls do not exist until Settings is first shown (the start menu's own controls
+    // list is there from the load); then they are built once, complete, and stay when Settings closes and opens again.
+    settingsControlsDeferred: Object.assign(async page => {
+        await worldReady(page);
+        const look = () => page.evaluate(() => ({
+            rows: document.querySelectorAll('#settings-keys [data-key-row]').length, slots: document.querySelectorAll('#settings-keys [data-key-action]').length,
+            padFields: document.querySelectorAll('#settings-pad [data-control]').length, lists: document.querySelectorAll('#settings-keys fieldset, #settings-pad fieldset').length,
+            startList: document.querySelector('[data-controls-list="keyboard"]').textContent.length, shown: !document.getElementById('settings-dialog').hidden,
+        }));
+        const atLoad = await look();
+        await page.click('#start-menu [data-action="settings"]');
+        const opened = await look();
+        await page.click('#settings-dialog [data-action="close-settings"]');
+        const closed = await look();
+        await page.click('#start-menu [data-action="settings"]');
+        const again = await look();
+        const { ACTIONS, MAX_CODES } = await page.evaluate(async () => { const S = await import('./src/controls/schema.js'); return { ACTIONS: S.ACTIONS.length, MAX_CODES: S.MAX_CODES }; });
+        const built = l => l.rows === ACTIONS && l.slots === ACTIONS * MAX_CODES && l.padFields === 7 && l.lists === 2;
+        const pass = !atLoad.shown && atLoad.rows === 0 && atLoad.slots === 0 && atLoad.padFields === 0 && atLoad.lists === 0 && atLoad.startList > 100
+            && opened.shown && built(opened) && !closed.shown && built(closed) && again.shown && built(again);
+        return { atLoad, opened, closed, again, actions: ACTIONS, pass };
+    }, { query: '' }),
     // #19 start menu holds the game until Start; Esc opens a focused pause menu with a visible cursor
     menus: Object.assign(async page => {
         await worldReady(page);
