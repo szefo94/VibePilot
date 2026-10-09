@@ -56,6 +56,19 @@ guard('keymapReserved', () => {
         && same(K.conflicts(bindings({ fire: ['Enter'], missile: ['Enter'] })), []);
     check('keymapReserved', ok, { no, yes, stored: [...stored.keys()].filter(c => K.RESERVED.has(c)) });
 });
+guard('keymapCodeOf', () => {
+    // WR-04: a keyboard whose events carry no code binds by the printed key, so the default keys still fly
+    const ev = (key, code) => ({ key, code });
+    const defaults = C.ACTIONS.flatMap(a => C.DEFAULT_BINDINGS[a]);
+    const printed = { KeyA: 'a', KeyD: 'D', KeyW: 'w', KeyS: 's', KeyR: 'r', KeyE: 'e', KeyQ: 'q', KeyX: 'x', KeyF: 'f', KeyT: 't', KeyV: 'v', KeyH: 'h', KeyK: 'k', KeyZ: 'z', KeyO: 'o', Space: ' ', ArrowUp: 'ArrowUp', ArrowDown: 'ArrowDown', ArrowLeft: 'ArrowLeft', ArrowRight: 'ArrowRight' };
+    const ok = same(Object.keys(printed).sort(), [...new Set(defaults)].sort()) // every default key is covered by this table
+        && Object.entries(printed).every(([code, key]) => K.codeOf(ev(key, '')) === code && K.codeOf(ev(key, 'Unidentified')) === code)
+        && K.codeOf(ev('a', 'KeyQ')) === 'KeyQ' && K.codeOf(ev('q', 'KeyA')) === 'KeyA'            // a code that is there wins (AZERTY)
+        && K.codeOf(ev('7', '')) === 'Digit7' && K.codeOf(ev('Shift', '')) === 'ShiftLeft' && K.codeOf(ev('Escape', '')) === 'Escape' && K.RESERVED.has(K.codeOf(ev('Enter', '')))
+        && ['Unidentified', 'Process', 'Dead', '', 'ab', '#', undefined, null, 7].every(key => K.codeOf(ev(key, '')) === '')
+        && K.codeOf(null) === '' && K.codeOf(undefined) === '' && K.codeOf({}) === '' && K.codeOf({ code: 5, key: 'a' }) === 'KeyA';
+    check('keymapCodeOf', ok);
+});
 guard('keymapCodeMap', () => {
     const map = K.codeMap(bindings({ fire: ['Space', 'KeyJ'], laser: [], missile: ['KeyJ', 'KeyJ'], bomb: ['KeyJ'] }));
     const defaults = K.codeMap(C.DEFAULT_BINDINGS);

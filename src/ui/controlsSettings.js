@@ -36,7 +36,7 @@
  */
 import { controls, onControlsChange, setControls } from '../controls/controls.js';
 import { ACTIONS, DEFAULT_BINDINGS, MAX_CODES, PAD_FAMILIES, PAD_LIMITS } from '../controls/schema.js';
-import { RESERVED, actionLabel, bindable, codeLabel, conflicts } from '../controls/keymap.js';
+import { RESERVED, actionLabel, bindable, codeLabel, codeOf, conflicts } from '../controls/keymap.js';
 
 const UNBOUND = '—';
 const MSG_CAPTURE = 'Esc cancels · Backspace clears';
@@ -172,24 +172,25 @@ function buildKeyboardSection() {
         e.preventDefault();
         e.stopImmediatePropagation();
         if (e.repeat) return; // a key still held from before the click
-        swallowKeyUp(e.code);
+        const code = codeOf(e); // a keyboard that sends no code binds by its printed key
+        swallowKeyUp(code);
         const { action, slot } = capture, codes = slotsOf(action);
-        if (e.key === 'Escape' || e.code === 'Escape') { endCapture(); return; }
-        if (e.code === 'Backspace' || e.code === 'Delete') {
+        if (e.key === 'Escape' || code === 'Escape') { endCapture(); return; }
+        if (code === 'Backspace' || code === 'Delete') {
             endCapture();
             if (slot < codes.length) { codes.splice(slot, 1); store(action, codes); }
             return;
         }
-        if (RESERVED.has(e.code)) { endCapture(MSG_RESERVED); return; }
-        if (!bindable(e.code)) { endCapture(MSG_REFUSED); return; }
-        if (slot < codes.length) codes[slot] = e.code; else codes.push(e.code);
+        if (RESERVED.has(code)) { endCapture(MSG_RESERVED); return; }
+        if (!bindable(code)) { endCapture(MSG_REFUSED); return; }
+        if (slot < codes.length) codes[slot] = code; else codes.push(code);
         endCapture();
         store(action, codes.filter((code, i) => codes.indexOf(code) === i)); // one key once per action
     }
     /** The captured key's release must not activate the slot again (Space clicks a focused button on keyup). */
     function swallowKeyUp(code) {
         const onKeyUp = e => {
-            if (e.code !== code) return;
+            if (codeOf(e) !== code) return;
             e.preventDefault();
             document.removeEventListener('keyup', onKeyUp, true);
         };

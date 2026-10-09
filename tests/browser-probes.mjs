@@ -964,6 +964,24 @@ const probes = {
             && over.guarded === 1 && over.shown.over && over.left;
         return { esc, button, over, pass };
     }, { query: '' }),
+    // WR-04: a keyboard whose key events carry no code (some Android, remote-desktop and TV-box keyboards) still flies with the
+    // default bindings, by the printed key; a key with a code is read as before (AZERTY: the physical place wins)
+    async emptyCodeKeys(page) {
+        await worldReady(page);
+        return page.evaluate(async () => {
+            const { keys } = await import('./src/input.js');
+            const press = (key, code, type = 'keydown') => document.body.dispatchEvent(new KeyboardEvent(type, { key, code, bubbles: true, cancelable: true }));
+            const held = names => names.map(n => keys[n]);
+            const down = [['ArrowUp', 'pitchUp'], ['ArrowLeft', 'rollLeft'], ['a', 'yawLeft'], ['D', 'yawRight'], ['w', 'throttleUp'], ['s', 'throttleDown'], [' ', 'fire']];
+            for (const [key] of down) press(key, '');
+            const pressed = held(down.map(d => d[1]));
+            for (const [key] of down) press(key, '', 'keyup');
+            const released = held(down.map(d => d[1]));
+            press('a', 'KeyQ'); const physical = keys.yawLeft === false; // the code KeyQ (Flares) wins over the printed 'a' (yaw left)
+            press('a', 'KeyQ', 'keyup');
+            return { pressed, released, physical, pass: pressed.every(Boolean) && released.every(v => v === false) && physical };
+        });
+    },
     // #1 spawn protection counts down in simulated seconds (independent of how slow the headless frames are)
     async grace(page) {
         await worldReady(page);

@@ -4,6 +4,8 @@
  *   RESERVED                    codes that can never be bound: Escape (pause / back), Enter (start / confirm), Tab
  *   DEBUG_CODES                 codes of the fixed debug shortcuts (B hitboxes, M memory, N wing trails, C colour
  *                               lines, I interceptor wave, P profiler); a binding on one of them silences that shortcut
+ *   codeOf(event)               the key's code: KeyboardEvent.code, or — on a keyboard that sends none — the code its
+ *                               printed key stands for (a letter, a digit, Space, an arrow, Shift …), else ''
  *   bindable(code)              may this code be bound? (a storable code that is not reserved)
  *   codeMap(bindings)           Map code → actions bound to it, in ACTIONS order (reserved or unusable codes left out)
  *   conflicts(bindings)         [{ code, actions, debug }] for a code with two or more actions, or on a debug key
@@ -16,6 +18,33 @@ import { ACTIONS, CODE_RE } from './schema.js';
 
 export const RESERVED = new Set(['Escape', 'Enter', 'NumpadEnter', 'Tab']);
 export const DEBUG_CODES = new Set(['KeyB', 'KeyM', 'KeyN', 'KeyC', 'KeyI', 'KeyP']);
+
+// Keys that name themselves (KeyboardEvent.key → the code a standard keyboard would send), for a keyboard whose events carry no code
+const KEY_CODES = Object.freeze({
+    ' ': 'Space', ArrowUp: 'ArrowUp', ArrowDown: 'ArrowDown', ArrowLeft: 'ArrowLeft', ArrowRight: 'ArrowRight',
+    Shift: 'ShiftLeft', Control: 'ControlLeft', Alt: 'AltLeft', Escape: 'Escape', Enter: 'Enter', Tab: 'Tab',
+    Backspace: 'Backspace', Delete: 'Delete', Insert: 'Insert', Home: 'Home', End: 'End', PageUp: 'PageUp', PageDown: 'PageDown',
+    '-': 'Minus', '=': 'Equal', '[': 'BracketLeft', ']': 'BracketRight', '\\': 'Backslash', ';': 'Semicolon', "'": 'Quote',
+    '`': 'Backquote', ',': 'Comma', '.': 'Period', '/': 'Slash',
+});
+/**
+ * The code of a key event. Android's software keyboards, several remote-desktop and TV-box keyboards and synthetic key
+ * events send an empty (or "Unidentified") code with a real key; those fall back to the code the key would have on a
+ * US keyboard, so the default bindings still fly the plane there. A keyboard with no codes binds by its printed letter.
+ * @param {{ code?: string, key?: string }} e a KeyboardEvent (or anything shaped like one)
+ * @returns {string} the code, or '' when the key names no known one
+ */
+export function codeOf(e) {
+    const code = typeof e?.code === 'string' ? e.code : '';
+    if (code && code !== 'Unidentified') return code;
+    const key = typeof e?.key === 'string' ? e.key : '';
+    if (key.length === 1) {
+        const upper = key.toUpperCase();
+        if (upper >= 'A' && upper <= 'Z') return `Key${upper}`;
+        if (key >= '0' && key <= '9') return `Digit${key}`;
+    }
+    return Object.hasOwn(KEY_CODES, key) ? KEY_CODES[key] : '';
+}
 
 /** May `code` be bound to an action? A storable KeyboardEvent.code that is not one of the reserved keys. */
 export function bindable(code) {

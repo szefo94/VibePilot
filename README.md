@@ -223,7 +223,7 @@ The game is flown with keyboard and mouse, a phone's touch screen, or a gamepad.
 - A key bound to two actions drives both. Both rows are marked, and a count of conflicts is shown.
 - A key bound on a debug shortcut (`B`, `M`, `N`, `C`, `I`, `P`) silences that shortcut while the binding exists.
 - **Reset keys to defaults** restores every default.
-- A key is a physical key: a binding stays on the same place of the keyboard whatever the layout. In Chrome and Edge the labels show the letters printed on your keyboard.
+- A key is a physical key: a binding stays on the same place of the keyboard whatever the layout. In Chrome and Edge the labels show the letters printed on your keyboard. A keyboard that sends no physical-key codes (some on-screen, remote-desktop and TV-box keyboards) binds by the printed letter instead, so the default keys still fly.
 - Bindings are stored with the pilot and travel in the pilot's export code (Hangar → Pilot).
 
 **Fixed keys and the mouse:**

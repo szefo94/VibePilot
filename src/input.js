@@ -37,7 +37,7 @@ import { showNotification } from './ui/notifications.js';
 import { closeSettings, menuActivate, menuAdjust, menuBack, menuNavigate, menuOpen, menuStart, onInputRelease, restart, settingsOpen, startGame, togglePause } from './game/session.js';
 // controls.js reads the career when it loads: keep these after entities/rival.js (which loads the career)
 import { HELD_ACTIONS, PAD_FAMILIES } from './controls/schema.js';
-import { codeLabel, codeMap } from './controls/keymap.js';
+import { codeLabel, codeMap, codeOf } from './controls/keymap.js';
 import { controls, onControlsChange, setControls } from './controls/controls.js';
 import { setActivePadInfo } from './ui/controlsSettings.js'; // Settings → Controls (keyboard and gamepad sections)
 import { isSingleJoyCon, isSteamDeck, padFamily } from './controls/padFamily.js';
@@ -90,7 +90,7 @@ function release(code) {
     for (const action of byCode.get(code) ?? []) if (Object.hasOwn(keys, action)) keys[action] = bindings[action].some(c => heldCodes.has(c));
 }
 /** The pressed key as the player knows it, for a notification: its own character, else the key's name. */
-const pressedLabel = e => (e.key.length === 1 && e.key !== ' ' ? e.key.toUpperCase() : codeLabel(e.code));
+const pressedLabel = e => (e.key.length === 1 && e.key !== ' ' ? e.key.toUpperCase() : codeLabel(codeOf(e)));
 /** Switch between day and night, and say so; `by` names the key that did it (a gamepad press names none). */
 function toggleDayNight(by = '') {
     setSetting('timeOfDay', settings.timeOfDay === 'night' ? 'day' : 'night');
@@ -153,7 +153,8 @@ document.addEventListener('keydown', e => {
 }, true);
 
 document.addEventListener('keydown', e => {
-    const actions = byCode.get(e.code) ?? null; // what the pilot bound to this physical key
+    const code = codeOf(e); // e.code, or — on a keyboard that sends none — the code of the printed key
+    const actions = byCode.get(code) ?? null; // what the pilot bound to this physical key
     if (actions) e.stopPropagation(); // a bound key is the game's: it never reaches the window-level debug shortcuts (debug/perf.js P)
     if (settingsOpen()) { if (e.key === 'Escape' && !e.repeat) closeSettings(); return; }
     if (e.key === ' ' && menuOpen() && !onControl(e)) e.preventDefault(); // no page scroll behind menus
@@ -162,10 +163,10 @@ document.addEventListener('keydown', e => {
         return;
     }
     if (state.isGameOver) {
-        if (actions) hold(e.code, actions); // orbit controls during game-over free-look
-        if (e.code === 'KeyG' && !e.repeat) _deathGraphEl.style.display = _deathGraphEl.style.display === 'none' ? 'block' : 'none';
+        if (actions) hold(code, actions); // orbit controls during game-over free-look
+        if (code === 'KeyG' && !e.repeat) _deathGraphEl.style.display = _deathGraphEl.style.display === 'none' ? 'block' : 'none';
         if (e.key === 'Enter' && !e.repeat && !onControl(e)) restart();
-        if (e.code === 'KeyR' && !e.repeat) respawnHere(); // carry on in this session (single-player) — a fixed key here, whatever it is bound to in flight
+        if (code === 'KeyR' && !e.repeat) respawnHere(); // carry on in this session (single-player) — a fixed key here, whatever it is bound to in flight
         return;
     }
     if (splashActive()) return;
@@ -177,21 +178,21 @@ document.addEventListener('keydown', e => {
             if (actions.includes('dayNight')) toggleDayNight(pressedLabel(e));
         }
         // The debug toggles keep their fixed keys, and stay quiet while the pilot has that key bound to an action
-        else if (e.code === 'KeyB') { state.debugCollision = !state.debugCollision; showNotification(state.debugCollision ? 'Hitboxes shown (B)' : 'Hitboxes hidden (B)', false, { local: true }); }
-        else if (e.code === 'KeyM') { memDebugEl.classList.toggle('active'); state._memDebugTimer = 0; }
-        else if (e.code === 'KeyN') { wingTrailL.pts.visible = !wingTrailL.pts.visible; wingTrailR.pts.visible = !wingTrailR.pts.visible; }
-        else if (e.code === 'KeyC') _toggleColorMode();
+        else if (code === 'KeyB') { state.debugCollision = !state.debugCollision; showNotification(state.debugCollision ? 'Hitboxes shown (B)' : 'Hitboxes hidden (B)', false, { local: true }); }
+        else if (code === 'KeyM') { memDebugEl.classList.toggle('active'); state._memDebugTimer = 0; }
+        else if (code === 'KeyN') { wingTrailL.pts.visible = !wingTrailL.pts.visible; wingTrailR.pts.visible = !wingTrailR.pts.visible; }
+        else if (code === 'KeyC') _toggleColorMode();
     }
     if (state.isPaused) return;
     if (!actions) {
-        if (e.code === 'KeyI' && !e.repeat && RULES.interceptors) spawnInterceptors(); // debug: instant interceptor wave
+        if (code === 'KeyI' && !e.repeat && RULES.interceptors) spawnInterceptors(); // debug: instant interceptor wave
         return;
     }
-    hold(e.code, actions);
+    hold(code, actions);
     if (e.repeat) return;
     for (const action of actions) tapHandlers[action]?.(e); // a key bound to several actions runs them all
 });
-document.addEventListener('keyup', e => release(e.code));
+document.addEventListener('keyup', e => release(codeOf(e)));
 
 // --- Gamepads ---
 // Continuous analog state read each frame: the active pad's layout (controls/padLayouts.js) plus the touch overlay
