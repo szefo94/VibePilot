@@ -4,7 +4,7 @@ import { request as httpRequest } from 'node:http';
 import { WebSocket } from 'ws';
 import { startMpServer } from '../server/server.mjs';
 import { clientIp } from '../server/geo.mjs';
-import { CTF_XP, LIMITS, MSG, PROTOCOL_VERSION, PVP_DAMAGE, PVP_KILL_XP, RESPAWN, WORLD, decode, encode, maxHpAtLevel, spawnSlot, teamSpawn } from '../src/net/protocol.js';
+import { CTF_XP, LIMITS, MSG, PROTOCOL_VERSION, PVP_DAMAGE, PVP_KILL_XP, RESPAWN, WORLD, decode, encode, maxHpAtLevel, spawnSlot, teamSpawn, RADIO_IDS } from '../src/net/protocol.js';
 import { ARENAS, flagPole, zoneOf } from '../src/net/arena.js';
 import { FLAG } from '../src/net/teamFlag.js';
 import { manifestHash } from '../src/net/hash.js';
@@ -2130,6 +2130,26 @@ await tlsSrv.close();
     await until(() => !rroom().sim.bots.has(goneId) && table(1) === 'hunt,attack,attack,defend', 3000);
     const trimmed = mate.first.team === 1 && obj.roleOf(goneId) === undefined && rroom().director.slots[1].length === 4 && table(1) === 'hunt,attack,attack,defend';
     check('ctfRolesOnServer', up2.status === 200 && wired && dealt && fed && trimmed, { up: up2.status, wired, tables, heard, scores, stale: [...stale], trimmed, blue: table(1) });
+
+    // ctfRadioRelayed (D-17, T-04-13): the bots' lines about the flags reach every client as RADIO — an id of RADIO_IDS, the
+    // speaker's roster name and team, nothing else. Lead's own pickup above made a Blue bot say 'lost' and one of Lead's
+    // escorts 'covering' (before Mate joined); a Red bot put on Blue's pole takes the flag and says 'took', and Blue's bots
+    // 'lost' again. A line whose id is not on the list never leaves, and nothing but id, by and team of one that is
+    const radios = c => got(c, MSG.RADIO), named = m => rroom().sim.roster().some(b => b.name === m.by && b.team === m.team);
+    const [first, cover] = radios(lead), n0 = radios(lead).length, m0 = radios(mate).length;
+    const humanTook = n0 === 2 && m0 === 0 && first.id === 'lost' && first.team === 1 && named(first) && cover.id === 'covering' && cover.team === 0 && named(cover);
+    const realDrain = obj.drainRadio;                                          // one tick's queue with two lines no client may see as they are
+    obj.drainRadio = () => { obj.drainRadio = realDrain; return [{ id: '<b>free text</b>', by: 'x', team: 0 }, { id: 'covering', by: 'Nobody', team: 0, text: 'leak', p: [1, 2, 3] }, ...realDrain()]; };
+    await until(() => radios(lead).length > n0, 3000);
+    const taker = [...rroom().sim.bots.values()].find(b => b.team === 0 && b.alive);
+    taker.ace.group.position.set(lpole(1).x + 25, lcy(1), lpole(1).z);         // on Blue's pole: the engine gives it the flag at the next tick
+    await until(() => radios(lead).some(m => m.id === 'took') && radios(mate).some(m => m.id === 'took') && radios(lead).filter(m => m.id === 'lost').length > 1, 3000);
+    const all = [...radios(lead), ...radios(mate)], tookLine = radios(mate).find(m => m.id === 'took'), lostLine = radios(mate).find(m => m.id === 'lost');
+    const shape = all.length >= 5 && all.every(m => RADIO_IDS.includes(m.id) && (m.team === 0 || m.team === 1) && Object.keys(m).sort().join() === 'by,id,t,team' && typeof m.by === 'string');
+    const filtered = [lead, mate].every(c => radios(c).filter(m => m.by === 'Nobody').length === 1 && radios(c).find(m => m.by === 'Nobody').id === 'covering') && !JSON.stringify(all).includes('leak') && !JSON.stringify(all).includes('free text');
+    const botTook = tookLine?.team === 0 && tookLine.by === taker.name && named(tookLine) && lostLine?.team === 1 && named(lostLine) && radios(mate).length >= m0 + 2 && rroom().flags.flags[1].by === taker.id;
+    check('ctfRadioRelayed', RADIO_IDS.join() === 'took,lost,covering,returned,dropped' && MSG.RADIO === 'radio' && humanTook && shape && filtered && botTook,
+        { humanTook, shape, filtered, botTook, lead: radios(lead), mate: radios(mate) });
     for (const c of [h, lead, mate]) c.ws.close();
     await fsrv.close();
 }

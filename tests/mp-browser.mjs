@@ -845,6 +845,33 @@ try {
                 && room().flags.flags.every(f => f.state === 'home'),
                 { calm: calm.text, mine: mine.text, bursts: [calm.bursts, mine.bursts, other.bursts, junk.bursts, capped.bursts], early: early.text, soon: soon.text, over: over.text });
 
+            // ctfRadioSpoken (D-17, T-04-13): a RADIO id is spoken from the page's own table on the radio channel — a wingman of
+            // this pilot's team under its roster name, else 'WINGMAN'; never markup, never a line of the server's wording; an
+            // unknown id says nothing; the same line not twice within four seconds; the other team's 'took' is COMMAND's
+            // 'Enemy has our flag!', and our wingmen's 'lost' right after it is the same news (said once); the rest of the
+            // other team's chatter is not heard. The room has no bots (one pilot a side), so every name here is unknown
+            {
+                const radio = list => C.evaluate(async msgs => {
+                    const { _ctfRadio, _ctfDebug } = await import('./src/mp/ctf.js'), { net } = await import('./src/net/net.js');
+                    for (const m of msgs) _ctfRadio(m && typeof m.team === 'string' ? { ...m, team: m.team === 'mine' ? net.team : 1 - net.team } : m);
+                    await new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res)));
+                    const el = document.getElementById('quest-comms');
+                    return { ...(_ctfDebug().radio), hidden: el.hidden, name: el.querySelector('.qc-name').textContent, role: el.querySelector('.qc-role').textContent,
+                        markup: el.querySelectorAll('img, b, script').length, html: el.innerHTML.includes('<img') };
+                }, list);
+                const r0 = await radio([]);
+                const took = await radio([{ id: 'took', by: '<img src=x onerror=alert(1)>', team: 'mine' }]);
+                const junk = await radio([{ id: 'boom', by: 'x', team: 'mine' }, { id: '<b>free</b>', team: 'mine' }, { id: 'took', team: 7 }, { id: 'covering', team: null }, null, 'took', { id: ['took'], team: 'mine' },
+                    { id: 'took', by: 'Again', team: 'mine' }]); // … and the same line again, inside the gap
+                const cover = await radio([{ id: 'covering', by: 7, team: 'mine' }]);
+                const theirs = await radio([{ id: 'covering', by: 'Foe', team: 'theirs' }, { id: 'returned', by: 'Foe', team: 'theirs' }, { id: 'dropped', by: 'Foe', team: 'theirs' }, { id: 'lost', by: 'Foe', team: 'theirs' }]);
+                const enemy = await radio([{ id: 'took', by: 'Foe', team: 'theirs' }, { id: 'lost', by: 'Mate', team: 'mine' }]);
+                check('ctfRadioSpoken', took.said === r0.said + 1 && took.last.name === 'WINGMAN' && took.last.role === 'Wingman' && took.last.text === 'I have their flag — cover me!' && took.hidden === false
+                    && took.name === 'WINGMAN' && took.role === 'Wingman' && took.markup === 0 && !took.html && junk.said === took.said && cover.said === took.said + 1 && cover.last.text === 'Covering you, keep going'
+                    && cover.last.name === 'WINGMAN' && theirs.said === cover.said && enemy.said === cover.said + 1 && enemy.last.name === 'COMMAND' && enemy.last.text === 'Enemy has our flag!' && enemy.name === 'COMMAND',
+                    { r0: r0.said, took: took.last, junk: junk.said, cover: cover.last, theirs: theirs.said, enemy: enemy.last, shown: [took.name, enemy.name] });
+            }
+
             // ctfCautionHud: the wall is built from the arena the server sent; in the caution band, heading for the wall, the line
             // counts the seconds to it; back inside it goes; past the wall the server downs the plane (this page is
             // invulnerable, so its own death there does nothing: the server's word alone ends the flight) and the line says why

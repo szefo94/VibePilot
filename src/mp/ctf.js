@@ -30,6 +30,11 @@
  * around each shelled plane; the damage itself comes as BOT_FIRE, bots.js). A carrier is warned on the same line — from ten
  * seconds before the first burst, then until the stalemate ends — with the seconds to the next burst, counted on the flag
  * engine's clock like a falling flag's height.
+ * The wingmen (D-17): the server's bots say what they do with the flags — RADIO { id, by, team }, an id of the protocol's
+ * RADIO_IDS. The words are this module's own table (RADIO_LINES), spoken on the radio channel (ui/questHud.js radioSay,
+ * plain text) by the bot named — when the roster has a bot of that name on that team, else just 'WINGMAN' — for this
+ * pilot's own team only. That the other side took our flag is said once, by COMMAND or by a wingman, whichever message
+ * comes first; an unknown id is ignored, and no id is spoken twice within RADIO_GAP_MS.
  */
 import { ceilingLevel, waterLevel } from '../config.js';
 import { state } from '../state.js';
@@ -41,13 +46,14 @@ import { obstacles } from '../entities/registry.js';
 import { onHook } from '../game/hooks.js';
 import { heightAt } from '../world/terrain.js';
 import { plane } from '../player/plane.js';
-import { CTF_XP, MSG, TEAMS } from '../net/protocol.js';
+import { CTF_XP, MSG, RADIO_IDS, TEAMS } from '../net/protocol.js';
 import { net, onNet } from '../net/net.js';
 import { flagPole, zoneOf } from '../net/arena.js';
 import { FLAG } from '../net/teamFlag.js';
 import { showNotification } from '../ui/notifications.js';
+import { radioSay } from '../ui/questHud.js';
 import { remoteViews } from './remotePlanes.js';
-import { botGroup, botName } from './bots.js';
+import { botGroup, botName, botRoster } from './bots.js';
 import { curMode, teamName } from './modeState.js';
 
 const STATES = Object.freeze(['home', 'carried', 'falling', 'ground']);
@@ -69,6 +75,11 @@ const TURN_BACK_MAX = 9;                  // the countdown to the wall never sho
 const ARTILLERY_WARN_MS = 10000;          // a carrier is warned this long before the stalemate's first burst
 const FLAK_MAX = 2;                       // bursts one FLAG may draw: there are two flags, so two carriers
 const FLAK_SIZE = 0.3, PUFF_SIZE = 0.14, PUFF_AT = 12, FLAK_UP = 9; // a burst (createExplosion sizes) and its three puffs around it
+/** What a wingman says for each radio id the server may send (D-17, protocol RADIO_IDS): the server sends the id, the words are this page's. */
+const RADIO_LINES = Object.freeze({ took: 'I have their flag — cover me!', lost: 'They have our flag! Get it back!', covering: 'Covering you, keep going', returned: 'Flag returned', dropped: 'Flag is down — grab it!' });
+const ENEMY_TOOK = 'Enemy has our flag!';                          // the other side's 'took', in COMMAND's voice
+const COMMAND = { name: 'COMMAND', role: 'Air control', color: '#ff4d4d' }; // the speaker careerLink.js and single-player's nemesis use
+const RADIO_GAP_MS = 4000;                // the same line is not said twice within this (a busy match must not flood the channel)
 
 let started = false, ready = false, built = false, arena = null, flagsState = null, time = 0;
 let engineAt = 0, receivedAt = 0; // the flag engine's clock in the last snapshot (`now`), and this page's clock when it arrived
@@ -77,6 +88,8 @@ const ribbons = [null, null], fallMs = [null, null]; // by the flag's team: its 
 let wall = null, wallFill = null, cautionEl = null, cautionText = '', cautionOut = false; // the hologram wall and the warning line
 let pastWall = false, wallDown = false, wallHits = 0; // this plane is past the wall; it went down there; how often the page destroyed it there
 let stalemate = null, shelled = false, bursts = 0;    // the snapshot's stalemate { since, next }; the artillery has fired at this pilot in it; bursts drawn
+const saidAt = new Map();                             // radio: what was said (by its line's id) → when, on this page's clock
+let radioSaid = 0, radioLast = null;                  // radio lines spoken; the last one { name, role, text }
 
 /** The arena as WELCOME carried it: usable when it names two flag sites, else null (nothing is drawn). */
 function cleanArena(a) {
@@ -494,6 +507,28 @@ function radarBlips(blips) {
     }
 }
 
+/** The name a radio line is spoken under: a bot of that team on the roster, as the server named it — anything else is just 'WINGMAN'. */
+const wingman = (by, team) => (typeof by === 'string' && botRoster().some(b => b.name === by && b.team === team) ? by : 'WINGMAN');
+
+/**
+ * RADIO from the server: a bot's line about the flags, as an id. Spoken from RADIO_LINES for this pilot's own team; of the
+ * other team's lines only 'took' is news here — our flag is gone — and COMMAND says it. That and our own wingmen's 'lost'
+ * are one piece of news: whichever arrives first is said. Unknown ids, teams that are none and pilots without a team: nothing.
+ */
+function onRadio(m) {
+    if (!m || typeof m !== 'object' || typeof m.id !== 'string' || !RADIO_IDS.includes(m.id) || !Object.hasOwn(RADIO_LINES, m.id)) return;
+    if ((m.team !== 0 && m.team !== 1) || (net.team !== 0 && net.team !== 1) || curMode().objective !== 'ctf') return;
+    const ours = m.team === net.team;
+    if (!ours && m.id !== 'took') return;
+    const news = ours ? m.id : 'lost', now = performance.now();
+    if (now - (saidAt.get(news) ?? -Infinity) < RADIO_GAP_MS) return;
+    saidAt.set(news, now);
+    const speaker = ours ? { name: wingman(m.by, m.team), role: 'Wingman', color: TEAMS[m.team].css } : COMMAND;
+    radioLast = { name: speaker.name, role: speaker.role, text: ours ? RADIO_LINES[m.id] : ENEMY_TOOK };
+    radioSaid++;
+    radioSay(speaker, radioLast.text);
+}
+
 /** FLAG from the server: where both flags are now, what just happened to one of them, and the artillery's bursts if it fired. */
 function onFlag(m) {
     if (apply(m)) drawFlak(m.flak);
@@ -507,11 +542,14 @@ export function startCtf() {
     onHook('radarBlips', radarBlips);
     onNet('online', m => { arena = cleanArena(m.arena); if (m.ctf) apply(m.ctf); });
     onNet(MSG.FLAG, onFlag);
+    onNet(MSG.RADIO, onRadio);
     onNet(MSG.DOWN, m => { if (m?.id === net.id && m.wall === true) wallDown = true; }); // the server's word: the warning line says why
 }
 
 /** For tests: a FLAG message handled exactly as one from the server. */
 export function _ctfApply(m) { onFlag(m); }
+/** For tests: a RADIO message handled exactly as one from the server. */
+export function _ctfRadio(m) { onRadio(m); }
 
 /** For tests and debugging: what is drawn and what the server last said (canopyY: the parachute's height on screen, LIFT over the flag's point). */
 export const _ctfDebug = () => ({ built, flags: flagsState, bigVisible: cloths.map(c => c.visible), carriedVisible: carried.map(c => c.visible),
@@ -519,4 +557,4 @@ export const _ctfDebug = () => ({ built, flags: flagsState, bigVisible: cloths.m
     canopyVisible: canopies.map(c => c.visible), canopyY: canopies.map(c => +c.position.y.toFixed(2)), fallMs: [...fallMs],
     beaconVisible: beacons.map(b => b.visible), trailFor: ribbons.map(r => r?.by ?? null), trailPoints: ribbons.map(r => r?.count ?? 0),
     wallBuilt: !!wall, wall: wall ? { visible: wall.visible, opacity: +(wallFill.opacity * WALL_FILL).toFixed(3), panes: wall.children.filter(o => o.isMesh).map(o => [o.position.x, o.position.z, o.geometry.parameters.width]) } : null,
-    caution: cautionText, cautionOut, wallHits, bursts, stalemate, shelled });
+    caution: cautionText, cautionOut, wallHits, bursts, stalemate, shelled, radio: { said: radioSaid, last: radioLast } });

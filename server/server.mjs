@@ -39,7 +39,8 @@
 // is home at once. Nothing a client sends lets go of a flag. An objective room's warmup clock waits for the room's sim (the World Manifest).
 // The room's bots play the flags by role (sim/roles.mjs, CTF-04): the objective layer is attached to the sim when it starts
 // and is told every flag event, the capture score (D-15) and, each tick, whether both flags are carried (D-16). It only
-// writes data the shared brain reads; a TDM room has none.
+// writes data the shared brain reads; a TDM room has none. The lines its bots say about the flags go to the room as RADIO:
+// an id of RADIO_IDS and the speaker's name, never text (the client has the words).
 // The arena's wall (D-05): an arena room is bounded by the table's hard bounds. A pose the server accepted that lies past
 // them is that pilot's death at once (DOWN wall: true — nobody's kill, nobody's point); the room's bots turn back before
 // the wall and go down past it too (sim/roomSim.mjs), and they spawn and patrol inside the arena (sim/botDirector.mjs).
@@ -82,7 +83,7 @@ import { mulberry32 } from '../src/sim/rng.js';
 import { cleanPilot, DRAW_BONUS, MEDALS, WIN_BONUS } from '../src/career/catalog.js';
 import { createMedalTracker } from '../src/career/medals.js';
 import { FLARE_DURATION, FLARE_MAX_AMMO, FLARE_RELOAD_TIME, GRACE_PERIOD, RIVAL } from '../src/config.js';
-import { cleanName, cleanRoom, cleanRules, CTF_XP, decode, defaultRules, DEFAULT_MODE, MATCH, DEFAULT_PORT, DEFAULT_ROOM, encode, EVENT_TEXT_MAX, FIRE_WEAPONS, LIMITS, MAX_REPORTED_HP, maxHpAtLevel, MODES, MSG, PROTOCOL_VERSION, PVP_DAMAGE, PVP_KILL_XP, respawnPoint, ROOM_CAPS, rulesWire, spawnSlot, TEAM_SIZE, teamRespawn, teamSpawn, UNIT_ID, UNIT_WEAPONS, VALIDATION, WORLD } from '../src/net/protocol.js';
+import { cleanName, cleanRoom, cleanRules, CTF_XP, decode, defaultRules, DEFAULT_MODE, MATCH, DEFAULT_PORT, DEFAULT_ROOM, encode, EVENT_TEXT_MAX, FIRE_WEAPONS, LIMITS, MAX_REPORTED_HP, maxHpAtLevel, MODES, MSG, PROTOCOL_VERSION, PVP_DAMAGE, PVP_KILL_XP, RADIO_IDS, respawnPoint, ROOM_CAPS, rulesWire, spawnSlot, TEAM_SIZE, teamRespawn, teamSpawn, UNIT_ID, UNIT_WEAPONS, VALIDATION, WORLD } from '../src/net/protocol.js';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
@@ -954,6 +955,17 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             else if (ev.type === 'return' && ev.by !== null) payXp(room, ev.by, CTF_XP.return, 'objective'); // payXp pays humans only
         }
         if (flak.length) shell(room, flak);
+        sendRadio(room);
+    }
+    /**
+     * RADIO (D-17): the lines the bots' objective layer queued since the last tick — a bot took the flag, lost it, covers a
+     * human carrier, returned its own. Only an id of the shared whitelist ever leaves, with the speaker's roster name and
+     * team and nothing else: the words are each client's own table (T-04-13).
+     */
+    function sendRadio(room) {
+        for (const line of room.objective?.drainRadio() ?? []) {
+            if (RADIO_IDS.includes(line?.id) && (line.team === 0 || line.team === 1)) broadcast(room, MSG.RADIO, { id: line.id, by: typeof line.by === 'string' ? line.by : undefined, team: line.team });
+        }
     }
     /**
      * The stalemate's artillery (D-04): one burst on each carrier the flag engine named (`list`: its 'flak' events of this

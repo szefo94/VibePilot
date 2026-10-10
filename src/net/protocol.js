@@ -169,6 +169,12 @@ export const maxHpAtLevel = level => PLAYER_BASE_HP + HP_PER_LEVEL * (level - 1)
 export const PVP_KILL_XP = 150;
 /** CTF personal match XP (payXp 'objective'): a capture, returning your own flag by touching it (on the ground or under its parachute), shooting the enemy carrier down. */
 export const CTF_XP = Object.freeze({ capture: 200, return: 50, carrierKill: 50 });
+/**
+ * The radio lines a server bot may send about the flags (MSG.RADIO, D-17): ids only. The words are the client's own table
+ * (src/mp/ctf.js RADIO_LINES), so no text of the server's ever reaches a page; an id not in this list is never sent and
+ * never shown.
+ */
+export const RADIO_IDS = Object.freeze(['took', 'lost', 'covering', 'returned', 'dropped']);
 
 /** Enemy unit net ids: 'g<i>' ground units, 'a<i>' air units, in the order the seeded world creates them. */
 export const UNIT_ID = /^[ag]\d{1,4}$/;
@@ -284,6 +290,10 @@ export const MSG = Object.freeze({
                           //   the artillery fires next (the first burst after 60 s, then one every 3 s). flak?: [{ key, p: [x, y, z], n }] —
                           //   the artillery just fired: a burst to draw around each shelled carrier (key, as `by`) at p, the n-th from 0;
                           //   such a FLAG has no ev. The damage itself goes to a shelled player alone (BOT_FIRE w 'flak')
+    RADIO: 'radio',       // S→C ctf { id: RADIO_IDS, by?: bot name, team: 0 | 1 } — a server bot's radio line, as an id the client renders from its own table (never text from the server)
+                          //   about a flag event: 'took' (the speaker has the enemy flag), 'lost' (its team's flag was taken), 'covering' (it escorts
+                          //   a human carrier of its team), 'returned' (it sent its own flag home), 'dropped' (its team's carrier went down). team is
+                          //   the speaker's; by its name on the roster (BOT_ROSTER). Nothing else is in the message
     XP: 'xp',             // S→C match modes, to the earning pilot only: { xp, src: 'kill' | 'objective' | 'medal', medal? } — personal match
                           //   XP as it is earned in a live match (D-17: the career keeps it even if the pilot leaves before the end)
     // Freaky mode plot (src/mp/plot.js): the host runs the story, bosses and minions; the others show and join in
