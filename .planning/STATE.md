@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 04
 current_phase_name: Capture the Flag, Co-op Waves and Rotation
 status: executing
-stopped_at: Completed 04-02-PLAN.md
-last_updated: "2026-10-10T19:37:35.166Z"
+stopped_at: Completed 04-03-PLAN.md
+last_updated: "2026-10-10T21:14:52.543Z"
 last_activity: 2026-10-10
 last_activity_desc: Phase 04 execution started
-state_head: b2fa3af1dbf6362d77a5cb4365613c248a1a4911
+state_head: f5ee39f904130a97109e1f86e9a6a6ca21c2214a
 progress:
   total_phases: 8
   completed_phases: 2
   total_plans: 50
-  completed_plans: 37
+  completed_plans: 38
   percent: 25
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-10-02)
 ## Current Position
 
 Phase: 04 (Capture the Flag, Co-op Waves and Rotation) — EXECUTING
-Plan: 3 of 11
+Plan: 4 of 11
 Status: Ready to execute
 Last activity: 2026-10-10 — Phase 04 execution started
 
@@ -96,6 +96,7 @@ Progress: [███░░░░░░░] 25%
 | Phase 06 P10 | 2h 49m | 3 tasks | 10 files |
 | Phase 04 P01 | 1h 20m | 3 tasks | 15 files |
 | Phase 04 P02 | 1h 6m | 2 tasks | 8 files |
+| Phase 04 P03 | 1h 31m | 3 tasks | 13 files |
 
 ## Accumulated Context
 
@@ -241,6 +242,12 @@ Recent decisions affecting current work:
 - [Phase 04]: 04-02: the flag engine's clock travels as `now` in FLAG and WELCOME.ctf, never `t` (encode() writes the message type into `t`); a client draws a falling flag from p0, t0, vy, floor with `now` carried on by its own clock since the message arrived
 - [Phase 04]: 04-02: an enemy of the flag taking it out of the air or off the ground is ev 'catch' ('pickup' is only from the pole); the cylinder around a flag off its pole is r 45 from 5 below to 40 above the flag's current point; its own team's touch returns it
 - [Phase 04]: 04-02: the carrier's ribbons stream from both wing tips (crossed strips in the flag's colour), not from the tail, where a ribbon runs through the chase camera; flag radar markers are a square at the pole or riding with the carrier under its name, and a ring while the flag falls or lies on the ground
+- [Phase 04]: 04-03: a pose the server accepted that lies past the arena's hard bounds (zoneOf 'out') downs the pilot at once — DOWN wall: true, nobody credited (downPlayer's `extra` drops a relayed hit, a bot's last hit and every hint), no point; the carrier's flag is released as for any death, which out there means home at once
+- [Phase 04]: 04-03: the brain's one change is an optional world.arena in applySafety (past the soft line, half-way into the caution band, the heading bends back to the arena's centre); roomSim downs a bot past the bounds as a crash; spWorld and TDM rooms never set it (aceTrace exact, sim-bench 8064f2ec / 48496a95, tdmDrawsUnchanged)
+- [Phase 04]: 04-03: makeAce builds every brain from bot.spec — `rally: false` is an arena bot in any room: no flagWaypoint draw, no rally, no first waypoint, at spawn, respawn and restart; the director gives arena bots the hunters' patrol and farms false and never spawns one past the wall
+- [Phase 04]: 04-03: the stalemate runs on the flag engine's clock — both flags carried for 60 s, then one burst on each carrier every 3 s doing 8, 12, 16 … 40 and 40 from then on ('flak' events { team, key, dmg, n }, snapshot().stalemate { since, next }); any flag leaving its carrier ends it at once and the next one counts a fresh minute
+- [Phase 04]: 04-03: artillery is delivered by server.mjs shell(): FLAG { flak: [{ key, p, n }] } to the room (no ev), then BOT_FIRE { w: 'flak', bot: 'ARTILLERY', team: null } to a human carrier and HP off a bot carrier; the flak sent to a pilot is added up per life (c.flak) and at its max HP the server sends DOWN flak: true whatever HP the client reports — with 100 HP that is the sixth burst (108)
+- [Phase 04]: 04-03: on the page the wall is a lattice-textured red hologram on the bounds from WELCOME.arena, and one warning line (#ctf-caution) shows, in this order of priority, OUT OF BOUNDS, TURN BACK — n s (seconds to the wall on the present heading, 1 … 9) or the artillery countdown for a carrier (from 10 s before the first burst); browser checks time a page's death at the server and the playerDown hook, never by the next frame
 
 ### Pending Todos
 
@@ -270,6 +277,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-10T19:37:29.313Z
-Stopped at: Completed 04-02-PLAN.md
+Last session: 2026-10-10T21:14:45.222Z
+Stopped at: Completed 04-03-PLAN.md
 Resume file: None
