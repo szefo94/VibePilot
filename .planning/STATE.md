@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 04
 current_phase_name: Capture the Flag, Co-op Waves and Rotation
 status: executing
-stopped_at: Phase 4 context gathered
-last_updated: "2026-10-10T15:57:50.017Z"
-last_activity: 2026-10-06
-last_activity_desc: Phase 6 execution started
-state_head: 8dd72c410bd8eb3c9ec25ebf0f9f988d67aab89e
+stopped_at: Completed 04-01-PLAN.md
+last_updated: "2026-10-10T18:28:37.790Z"
+last_activity: 2026-10-10
+last_activity_desc: Phase 04 execution started
+state_head: f3dd6a2f37e3e5ceb26e59466965b63efff0f915
 progress:
   total_phases: 8
   completed_phases: 2
   total_plans: 50
-  completed_plans: 35
+  completed_plans: 36
   percent: 25
 ---
 
@@ -25,14 +25,14 @@ Total Phases: 5
 See: .planning/PROJECT.md (updated 2026-10-02)
 
 **Core value:** A player — alone or with others, on PC or phone — always has a full, satisfying match or mission to play, and a reason to come back for the next one.
-**Current focus:** Phase 6 — Controls and First-Run Polish
+**Current focus:** Phase 04 — Capture the Flag, Co-op Waves and Rotation
 
 ## Current Position
 
-Phase: 04 (Capture the Flag, Co-op Waves and Rotation) — READY TO EXECUTE
-Plan: 10 of 10
+Phase: 04 (Capture the Flag, Co-op Waves and Rotation) — EXECUTING
+Plan: 2 of 11
 Status: Ready to execute
-Last activity: 2026-10-06 — Phase 6 execution started
+Last activity: 2026-10-10 — Phase 04 execution started
 
 Progress: [███░░░░░░░] 25%
 
@@ -94,6 +94,7 @@ Progress: [███░░░░░░░] 25%
 | Phase 06 P08 | 47 min | 2 tasks | 7 files |
 | Phase 06 P09 | 25h 17m (incl. usage-limit pause) | 3 tasks | 7 files |
 | Phase 06 P10 | 2h 49m | 3 tasks | 10 files |
+| Phase 04 P01 | 1h 20m | 3 tasks | 15 files |
 
 ## Accumulated Context
 
@@ -228,6 +229,13 @@ Recent decisions affecting current work:
 - [Phase 06]: 06-10: Chrome's network emulation can stall a load for about 79 s when a page asks an HTTP/2 host for more files at once than its stream limit (5 of 56 emulated loads; 0 of 100 with the delay made by the server), so the bench's host allows 1000 streams
 - [Phase 06]: 06-10: Settings → Controls: the Keyboard and Gamepad sections are built the first time Settings is shown (not at load, and not on unfolding the group); setActivePadInfo is kept until then
 - [Phase 06]: 06-10: worldReady in tests/browser-probes.mjs waits with a synchronous predicate; startup.playableAt is recorded right after runHooks('worldReady')
+- [Phase 04]: 04-01: protocol 13; MODES.ctf is a row with objective 'ctf', killScore false, arena 'islands', defaults 3 captures / 10 min and a score ceiling of 10; the tick steps the engine the row names (stepObjective) and scoreDeath asks the row whether a death scores
+- [Phase 04]: 04-01: cleanRules merges MATCH, then the mode row's defaults, then the server's match option (overrides), so a test server's limits still win over a mode row
+- [Phase 04]: 04-01: arena numbers live in src/net/arena.js (ARENAS.islands: flags at z -650 / +650, bounds 800 x 1000, pickup r 45, keepOut 400); the server sends the arena object in WELCOME and src/mp/ctf.js draws from that copy, never from the table
+- [Phase 04]: 04-01: the flag engine (server/sim/flags.mjs) runs on the match clock's own delta; a FLAG event's team is the flag's team except for a capture (the scoring team); a FLAG without ev is a reset; a flag whose carrier is missing from the step's planes is dropped
+- [Phase 04]: 04-01: an objective room's warmup clock is held until room.sim exists (the World Manifest is in); on release the server re-sends MATCH warmup so every countdown restarts
+- [Phase 04]: 04-01: a CTF room's map differs from the TDM / single-player map of the same seed: RULES.keepOut keeps bases 400 + their footprint from both flag sites and RULES.hostileFire false makes armed bases scenery; both are set only from the compiled tables in src/mp/index.js (TDM seed 4242 stays 15b0a289, CTF is 3857bf1a)
+- [Phase 04]: 04-01: src/mp modules written since Phase 4 read the room's mode through modeState.js curMode(); the carried flag copies its carrier's pose in updateCtf, which index.js calls after the planes have moved
 
 ### Pending Todos
 
@@ -257,6 +265,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-10T12:11:59.526Z
-Stopped at: Phase 4 context gathered
-Resume file: .planning/phases/04-capture-the-flag-co-op-waves-and-rotation/04-CONTEXT.md
+Last session: 2026-10-10T18:28:37.747Z
+Stopped at: Completed 04-01-PLAN.md
+Resume file: None
