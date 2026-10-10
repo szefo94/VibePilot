@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 04
 current_phase_name: Capture the Flag, Co-op Waves and Rotation
 status: executing
-stopped_at: Completed 04-03-PLAN.md
-last_updated: "2026-10-10T21:14:52.543Z"
+stopped_at: Completed 04-04-PLAN.md
+last_updated: "2026-10-10T22:34:42.687Z"
 last_activity: 2026-10-10
 last_activity_desc: Phase 04 execution started
-state_head: f5ee39f904130a97109e1f86e9a6a6ca21c2214a
+state_head: bb97b7c80784400e582e6d64179f72d87398b110
 progress:
   total_phases: 8
   completed_phases: 2
   total_plans: 50
-  completed_plans: 38
+  completed_plans: 39
   percent: 25
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-10-02)
 ## Current Position
 
 Phase: 04 (Capture the Flag, Co-op Waves and Rotation) — EXECUTING
-Plan: 4 of 11
+Plan: 5 of 11
 Status: Ready to execute
 Last activity: 2026-10-10 — Phase 04 execution started
 
@@ -97,6 +97,7 @@ Progress: [███░░░░░░░] 25%
 | Phase 04 P01 | 1h 20m | 3 tasks | 15 files |
 | Phase 04 P02 | 1h 6m | 2 tasks | 8 files |
 | Phase 04 P03 | 1h 31m | 3 tasks | 13 files |
+| Phase 04 P04 | 1h 13m | 3 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -248,6 +249,12 @@ Recent decisions affecting current work:
 - [Phase 04]: 04-03: the stalemate runs on the flag engine's clock — both flags carried for 60 s, then one burst on each carrier every 3 s doing 8, 12, 16 … 40 and 40 from then on ('flak' events { team, key, dmg, n }, snapshot().stalemate { since, next }); any flag leaving its carrier ends it at once and the next one counts a fresh minute
 - [Phase 04]: 04-03: artillery is delivered by server.mjs shell(): FLAG { flak: [{ key, p, n }] } to the room (no ev), then BOT_FIRE { w: 'flak', bot: 'ARTILLERY', team: null } to a human carrier and HP off a bot carrier; the flak sent to a pilot is added up per life (c.flak) and at its max HP the server sends DOWN flak: true whatever HP the client reports — with 100 HP that is the sixth burst (108)
 - [Phase 04]: 04-03: on the page the wall is a lattice-textured red hologram on the bounds from WELCOME.arena, and one warning line (#ctf-caution) shows, in this order of priority, OUT OF BOUNDS, TURN BACK — n s (seconds to the wall on the present heading, 1 … 9) or the artillery countdown for a carrier (from 10 s before the first burst); browser checks time a page's death at the server and the playerDown hook, never by the next frame
+- [Phase 04]: 04-04: CTF bots get their roles from server/sim/roles.mjs, attached to the room's sim when it starts: the ace (slot 0) always hunts; the other pilots — bots and humans together — split a third each (remainder to attack, then defence); a human's role is read every 5 s from position and heading and counts after two equal readings; a bot keeps a role 15 s; five bots fly hunt, attack, attack, defend, hunt
+- [Phase 04]: 04-04: the layer writes only ace.patrol, ai.waypoint, ai.rally and ai.sinceFix and filters the adapter's targets — and roomSim asks that filter about the one target a brain already holds too (targetById), so a carrier, a committed attacker and a leashed defender let go of a lock their role no longer allows
+- [Phase 04]: 04-04: a carrier and an attacker on its last leg rally through the flag — to a point 260 beyond it on their own line — not to it: the brain drops a rally 250 short, where it patrols random points and a hurt bot turns away to a medkit; with the two corrections the plan's own arena numbers (lanes 400 / 500, commit 300, leash 600) reach 1.3 captures a match on the real engine (0.44 without them)
+- [Phase 04]: 04-04: the lone-human proof is a 600 s headless match on seed 1 (first capture at 61.5 s) with property gates, plus a 12-seed bots-only rate gate (≥ 0.5 captures a match and a capture in ≥ 6 matches; measured 1.25 and 8); 'every attacker life reaches its lane node' is asserted as 'at least three in four, and the rest were shot down or rammed on the way'
+- [Phase 04]: 04-04: bot radio lines travel as RADIO { id, by, team } with id in RADIO_IDS (took, lost, covering, returned, dropped); the client speaks its own table for its own team under the bot's roster name (else WINGMAN), says 'Enemy has our flag!' once for the other team's 'took' or our own 'lost', and repeats no line within 4 s
+- [Phase 04]: 04-04: an arena room offers its bots only the pickups they can reach — inside the wall and inside the line the bots turn back at
 
 ### Pending Todos
 
@@ -277,6 +284,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-10T21:14:45.222Z
-Stopped at: Completed 04-03-PLAN.md
+Last session: 2026-10-10T22:34:28.406Z
+Stopped at: Completed 04-04-PLAN.md
 Resume file: None
