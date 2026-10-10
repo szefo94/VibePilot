@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 04
 current_phase_name: Capture the Flag, Co-op Waves and Rotation
 status: executing
-stopped_at: Completed 04-01-PLAN.md
-last_updated: "2026-10-10T18:28:37.790Z"
+stopped_at: Completed 04-02-PLAN.md
+last_updated: "2026-10-10T19:37:35.166Z"
 last_activity: 2026-10-10
 last_activity_desc: Phase 04 execution started
-state_head: f3dd6a2f37e3e5ceb26e59466965b63efff0f915
+state_head: b2fa3af1dbf6362d77a5cb4365613c248a1a4911
 progress:
   total_phases: 8
   completed_phases: 2
   total_plans: 50
-  completed_plans: 36
+  completed_plans: 37
   percent: 25
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-10-02)
 ## Current Position
 
 Phase: 04 (Capture the Flag, Co-op Waves and Rotation) — EXECUTING
-Plan: 2 of 11
+Plan: 3 of 11
 Status: Ready to execute
 Last activity: 2026-10-10 — Phase 04 execution started
 
@@ -95,6 +95,7 @@ Progress: [███░░░░░░░] 25%
 | Phase 06 P09 | 25h 17m (incl. usage-limit pause) | 3 tasks | 7 files |
 | Phase 06 P10 | 2h 49m | 3 tasks | 10 files |
 | Phase 04 P01 | 1h 20m | 3 tasks | 15 files |
+| Phase 04 P02 | 1h 6m | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -236,6 +237,10 @@ Recent decisions affecting current work:
 - [Phase 04]: 04-01: an objective room's warmup clock is held until room.sim exists (the World Manifest is in); on release the server re-sends MATCH warmup so every countdown restarts
 - [Phase 04]: 04-01: a CTF room's map differs from the TDM / single-player map of the same seed: RULES.keepOut keeps bases 400 + their footprint from both flag sites and RULES.hostileFire false makes armed bases scenery; both are set only from the compiled tables in src/mp/index.js (TDM seed 4242 stays 15b0a289, CTF is 3857bf1a)
 - [Phase 04]: 04-01: src/mp modules written since Phase 4 read the room's mode through modeState.js curMode(); the carried flag copies its carrier's pose in updateCtf, which index.js calls after the planes have moved
+- [Phase 04]: 04-02: a released flag falls straight down at max(4, height over its floor / 25) units a second on the flag engine's own clock (the sum of the match-clock deltas); the 30 s home timer counts from the landing; released beyond the caution line (zoneOf not 'safe') it is home at once (ev return, reason 'outside', no return XP)
+- [Phase 04]: 04-02: the flag engine's clock travels as `now` in FLAG and WELCOME.ctf, never `t` (encode() writes the message type into `t`); a client draws a falling flag from p0, t0, vy, floor with `now` carried on by its own clock since the message arrived
+- [Phase 04]: 04-02: an enemy of the flag taking it out of the air or off the ground is ev 'catch' ('pickup' is only from the pole); the cylinder around a flag off its pole is r 45 from 5 below to 40 above the flag's current point; its own team's touch returns it
+- [Phase 04]: 04-02: the carrier's ribbons stream from both wing tips (crossed strips in the flag's colour), not from the tail, where a ribbon runs through the chase camera; flag radar markers are a square at the pole or riding with the carrier under its name, and a ring while the flag falls or lies on the ground
 
 ### Pending Todos
 
@@ -265,6 +270,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-10T18:28:37.747Z
-Stopped at: Completed 04-01-PLAN.md
+Last session: 2026-10-10T19:37:29.313Z
+Stopped at: Completed 04-02-PLAN.md
 Resume file: None

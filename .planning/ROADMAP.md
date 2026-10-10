@@ -159,14 +159,14 @@ Plans:
   3. A co-op run is 5–8 waves of server bots with a short breather between waves, and it gets harder with more players. Respawns come from a shared team pool, and the run is lost when the pool is empty. The run finishes with a Freaky boss wave and ends with a grade.
   4. A rotation room cycles TDM → CTF → co-op. Players keep their slot, team and stats across each switch.
 
-**Plans**: 1/11 plans executed
+**Plans**: 2/11 plans executed
 
 Plans:
 **Wave 1**
 - [x] 04-01-PLAN.md — CTF tracer: protocol v13, `MODES.ctf`, arena data (`src/net/arena.js`), the flag state machine (`server/sim/flags.mjs`), captures as the score, team flags and the carried flag on every client
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 04-02-PLAN.md — Flag lifecycle: parachute drop, mid-air catch, own-team return, 30 s home, outside-the-safe-area return; carrier ribbon and radar marker
+- [x] 04-02-PLAN.md — Flag lifecycle: parachute drop, mid-air catch, own-team return, 30 s home, outside-the-safe-area return; carrier ribbon and radar marker
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 04-03-PLAN.md — The arena and the stalemate: hard boundary death for humans and bots (one guarded brain hook), caution HUD and hologram wall, 60 s artillery on both carriers with a forced-DOWN backstop
@@ -293,7 +293,7 @@ Phases run in numeric order: 1 → 2 → 3 → 4 → 5 → 6. Phases 5 and 6 tou
 | 1. Server-Run Bots in TDM | 10/10 | Complete    | 2026-10-03 |
 | 2. Live on the Pi | 4/8 | In Progress|  |
 | 3. Pilot Career and Match Loop | 11/11 | Complete    | 2026-10-06 |
-| 4. Capture the Flag, Co-op Waves and Rotation | 1/11 | In Progress | - |
+| 4. Capture the Flag, Co-op Waves and Rotation | 2/11 | In Progress | - |
 | 5. Single-Player Campaign | 0/TBD | Not started | - |
 | 6. Controls and First-Run Polish | 10/10 | In Progress|  |
 | 7. Standalone App | 0/TBD | Not started | - |
