@@ -50,6 +50,7 @@ import { COLLISION_MARK, botKiller, botRef, botRoster, botTag, feedLine, startBo
 import { startFlag } from './flag.js';
 import { startCtf, updateCtf } from './ctf.js';
 import { curMode, teamName } from './modeState.js';
+import { arenaFor, keepOutSites } from '../net/arena.js';
 import { openRoomPicker } from './rooms.js';
 import { startPlot, updatePlot } from './plot.js';
 import { offBackGuard, setMainMenuAction } from '../game/session.js';
@@ -62,7 +63,11 @@ import { hideMapPicker } from '../ui/mapPicker.js';
 if (net.enabled) {
     const enemies = MODES[net.mode].enemies;
     setRules({ enemies, roamingFighters: false, interceptors: false, ace: false, bosses: false, mission: enemies, respawn: true, // bosses: on for the host (plot.js)
-        levelCap: MODES[net.mode].levelCap ?? null }); // tdm: the in-match level boost stops at level 3 (D-09)
+        levelCap: MODES[net.mode].levelCap ?? null, // tdm: the in-match level boost stops at level 3 (D-09)
+        // The world an arena mode plays in (R1, OQ 8) — from the compiled MODES / arena tables only, never from the link, a
+        // setting or a message: no base is generated near a flag site (part of the map, so of the room's map hash: every
+        // client of a CTF room builds the same one), and the armed bases hold their fire while the objective is CTF
+        keepOut: keepOutSites(arenaFor(curMode())), hostileFire: curMode().objective !== 'ctf' });
     // Before startCoop(): worldReady listeners run in the order they were added (game/hooks.js), and coop.js's can remove
     // units from the lists the manifest numbers. The manifest is of the world as built
     startWorldManifest(); // every mode: the room's terrain for the server (BOT-09), and a warning if our map differs

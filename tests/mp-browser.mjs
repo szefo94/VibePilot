@@ -10,6 +10,7 @@ import { chromium } from 'playwright-core';
 import { startMpServer } from '../server/server.mjs';
 import { BOT_STARS, CTF_XP, MSG, TEAMS } from '../src/net/protocol.js';
 import { resolveServer } from '../src/net/servers.js';
+import { manifestHash } from '../src/net/hash.js';
 
 const PORT = 8790;
 // No warmup, a score limit nobody reaches and no time limit: these checks are about teams, bots and the UI, not the match
@@ -266,6 +267,14 @@ try {
     const bravoWorld = await until(B, async () => (await import('./src/mp/worldManifest.js')).worldManifestState().ok, undefined, 30000);
     const bw = await B.evaluate(async () => (await import('./src/mp/worldManifest.js')).worldManifestState());
     check('worldHashMatches', bravoWorld && bw.ok && !bw.bad && !bw.uploaded && bw.h === mp.debugRoom('tdm:probe')?.world.hash && mp.stats().worldMismatches === 0, bw);
+    // The keep-out is a CTF room's only (R1): this TDM room's map on seed 4242 is still the fixture's, bit for bit — the
+    // generator drew the same numbers — and neither world switch moved from its single-player default on this page
+    {
+        const fixtureHash = manifestHash(JSON.parse(await readFile(new URL('./fixtures/manifest-tdm-4242.json', import.meta.url), 'utf8')));
+        const rules = await A.evaluate(async () => { const { RULES } = await import('./src/game/rules.js'); return { keepOut: RULES.keepOut.length, hostileFire: RULES.hostileFire }; });
+        check('tdmWorldUnchangedByKeepOut', mp.debugRoom('tdm:probe')?.world.hash === fixtureHash && rules.keepOut === 0 && rules.hostileFire === true,
+            { room: mp.debugRoom('tdm:probe')?.world.hash, fixture: fixtureHash, rules });
+    }
     check('tdmGuestSeesBots', b.bots.bots.length >= 8 && b.bots.bots.every(x => x.proxy === (x.team !== b.team)) && !b.bots.hosting, b.bots.bots);
     // D-15: the bots' bullets are the server's; every browser draws them from SNAP.sh as tracers (not from the firing flag)
     const drew = await until(A, async () => (await import('./src/mp/bots.js')).botStats().shotsDrawn > 0, undefined, 60000);
@@ -711,6 +720,61 @@ try {
             && d2.notes.includes('⚠ Carrier took our flag!') && d2.notes.includes('★ Red captures! Carrier'),
             { took, followed, scored, c1: { flags: c1.flags, carried: c1.carriedVisible, at: c1.carriedAt[1], plane: c1.plane }, d1: { flags: d1.flags, carried: d1.carriedVisible, at: d1.carriedAt[1], peerAt },
                 score: [c2.score, d2.score, room().score], board: c2.board, notesC: c2.notes, notesD: d2.notes, builtD });
+
+        // The world the mode plays in (R1, OQ 8): no base within 400 of either flag site, on every client of the room alike
+        // (one map hash, no mismatch), a different map from the TDM room's on the same seed, and the armed bases hold their fire
+        const world = page => page.evaluate(async () => {
+            const { placementReport } = await import('./src/world/populate.js'), { RULES } = await import('./src/game/rules.js'), cfg = await import('./src/config.js');
+            const { groundUnits } = await import('./src/entities/registry.js'), { worldManifestState } = await import('./src/mp/worldManifest.js');
+            const sites = RULES.keepOut, toSite = (x, z) => Math.min(...[[0, -650], [0, 650]].map(([sx, sz]) => Math.hypot(x - sx, z - sz)));
+            const v = new THREE.Vector3();
+            const hostile = groundUnits.filter(u => u.userData.isHostile && u.userData.hp > 0).map(u => { u.getWorldPosition(v); return toSite(v.x, v.z); });
+            return { bases: placementReport.bases.map(b => ({ kind: b.kind, d: Math.round(toSite(b.x, b.z)) })), skipped: placementReport.skipped.length,
+                want: cfg.numAirbases + cfg.numForwardBases + cfg.numCarrierGroups + cfg.numDestroyerSquadrons, keepOut: sites, hostileFire: RULES.hostileFire,
+                nearestHostile: Math.round(Math.min(...hostile)), state: worldManifestState() };
+        });
+        await until(D, async () => (await import('./src/mp/worldManifest.js')).worldManifestState().ok, undefined, 30000);
+        const wc = await world(C), wd = await world(D), tdmHash = manifestHash(JSON.parse(await readFile(new URL('./fixtures/manifest-tdm-4242.json', import.meta.url), 'utf8')));
+        const sitesOk = w => w.keepOut.length === 2 && w.keepOut.every((k, t) => k.x === 0 && k.z === (t ? 650 : -650) && k.r === 400) && w.hostileFire === false;
+        check('ctfKeepOutApplied', wc.bases.length > 0 && wc.bases.every(b => b.d >= 400) && wc.bases.length === wc.want - wc.skipped && sitesOk(wc) && sitesOk(wd)
+            && wc.state.uploaded && wc.state.ok && wc.state.h === room().world.hash && wd.state.ok && !wd.state.bad && wd.state.h === room().world.hash && room().world.hash !== tdmHash
+            && mp.stats().worldMismatches === 0,
+            { nearestBase: Math.min(...wc.bases.map(b => b.d)), bases: wc.bases.length, want: wc.want, skipped: wc.skipped, nearestHostile: wc.nearestHostile, keepOut: wc.keepOut, hostileFire: [wc.hostileFire, wd.hostileFire],
+                hash: [wc.state.h, wd.state.h, room().world.hash], tdmHash, mismatches: mp.stats().worldMismatches });
+        // Carrier circles in gun range of a hostile ground unit: nothing fires. As a control the page's rule is then turned
+        // back on (the test's own setRules — no link, setting or message can do that): the same guns open up at once
+        {
+            const spot = await C.evaluate(async () => {
+                const { groundUnits } = await import('./src/entities/registry.js'), v = new THREE.Vector3();
+                const u = groundUnits.find(g => g.userData.isHostile && g.userData.hp > 0);
+                if (!u) return null;
+                u.getWorldPosition(v);
+                return [+v.x.toFixed(1), Math.min(130, +(v.y + 90).toFixed(1)), +v.z.toFixed(1)];
+            });
+            /** Hold Carrier at `p` for up to `ms`, reading the page each round: enemy bullets in flight and hostile units in gun range. */
+            const holdFor = async (p, ms, untilFired) => {
+                const seen = { bullets: 0, inRange: 0, rounds: 0 };
+                for (const end = Date.now() + ms; Date.now() < end; await wait(120)) {
+                    const sc = room().players.get(c0.id);
+                    if (sc) Object.assign(sc, { p: [...p], at: Date.now(), strikes: 0 });
+                    const r = await C.evaluate(async q => {
+                        const { plane } = await import('./src/player/plane.js'), { enemyBullets, groundUnits, airUnits } = await import('./src/entities/registry.js');
+                        const { HOSTILE_SHOOT_RANGE_SQ } = await import('./src/config.js'), v = new THREE.Vector3();
+                        plane.position.set(q[0], q[1], q[2]);
+                        const ground = groundUnits.filter(u => u.userData.isHostile && u.userData.hp > 0 && u.getWorldPosition(v).distanceToSquared(plane.position) < HOSTILE_SHOOT_RANGE_SQ).length;
+                        const air = airUnits.filter(u => u.isHostile && u.hp > 0 && u.group.position.distanceToSquared(plane.position) < HOSTILE_SHOOT_RANGE_SQ).length;
+                        return { bullets: enemyBullets.length, inRange: ground + air };
+                    }, p);
+                    seen.bullets = Math.max(seen.bullets, r.bullets); seen.inRange = Math.max(seen.inRange, r.inRange); seen.rounds++;
+                    if (untilFired && r.bullets > 0) break;
+                }
+                return seen;
+            };
+            const quiet = spot ? await holdFor(spot, 6000, false) : null;      // longer than the guns' 4 s cooldown
+            if (spot) await C.evaluate(async () => { (await import('./src/game/rules.js')).setRules({ hostileFire: true }); });
+            const armed = spot ? await holdFor(spot, 15000, true) : null;
+            check('ctfBasesHoldFire', !!spot && quiet.inRange > 0 && quiet.bullets === 0 && quiet.rounds > 10 && armed.bullets > 0, { spot, quiet, armed });
+        }
         await C.context().close(); await D.context().close();
     }
 
@@ -777,9 +841,11 @@ try {
         const sp = await S.evaluate(async () => {
             const { state } = await import('./src/state.js'), { addXP } = await import('./src/game/progression.js'), { RULES } = await import('./src/game/rules.js');
             for (let i = 0; i < 20 && state.level < 6; i++) addXP(state.xpToNextLevel - state.xp); // exactly one level each
-            return { level: state.level, mult: state.playerDamageMultiplier, maxHP: state.maxHP, cap: RULES.levelCap, mp: new URLSearchParams(location.search).has('mp') };
+            return { level: state.level, mult: state.playerDamageMultiplier, maxHP: state.maxHP, cap: RULES.levelCap, mp: new URLSearchParams(location.search).has('mp'),
+                keepOut: RULES.keepOut.length, hostileFire: RULES.hostileFire };
         });
         check('levelCapOffInSp', sp.cap === null && !sp.mp && sp.level === 6 && sp.mult === 2.25 && sp.maxHP === 125, sp);
+        check('spWorldRulesAtDefaults', !sp.mp && sp.keepOut === 0 && sp.hostileFire === true, { keepOut: sp.keepOut, hostileFire: sp.hostileFire }); // no keep-out, armed bases
         await S.context().close();
     }
 

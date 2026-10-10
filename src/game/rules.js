@@ -11,5 +11,7 @@ export const RULES = {
     mission: true,      // objective panel and "Mission complete" (game/mission.js)
     respawn: false,     // false: being shot down ends the run; true: game/respawn.js takes over
     levelCap: null, // in-match level whose stats stop rising (null: no cap; multiplayer tdm sets 3, D-09)
+    keepOut: [],        // sites { x, z, r } the world generator keeps bases out of — empty: no keep-out; multiplayer CTF sets the two flag sites (D-06, R1)
+    hostileFire: true,  // hostile ground and air units shoot the local player — false: they are scenery; multiplayer CTF sets false while its objective runs (OQ 8)
 };
 export function setRules(patch) { Object.assign(RULES, patch); }

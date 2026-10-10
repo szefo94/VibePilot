@@ -54,7 +54,10 @@ function place(kind, count, spawn) {
     const valid = scale => p =>
         p.x * p.x + p.z * p.z >= rule.minDistFromSpawn ** 2
         && placementReport.bases.every(b => Math.hypot(p.x - b.x, p.z - b.z) >= MIN_BASE_SEPARATION * scale)
-        && coastDistance(p, rule) >= rule.coastClearance * scale;
+        && coastDistance(p, rule) >= rule.coastClearance * scale
+        // Keep-out sites (RULES.keepOut — a CTF room's flag sites): no base whose footprint would reach into one. A rejection
+        // only, never a draw: with no sites (single-player, TDM) the same candidates are accepted as before
+        && RULES.keepOut.every(s => Math.hypot(p.x - s.x, p.z - s.z) >= s.r + rule.coastClearance);
     for (let i = 0; i < count; i++) {
         let relaxed = false;
         let p = sample(generate, valid(1), MAX_PLACEMENT_TRIES / 2);

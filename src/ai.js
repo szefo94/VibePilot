@@ -13,6 +13,7 @@ import { updateRival, updateRivalSystem } from './entities/rival.js';
 import { updateBoss, updateBossSystem } from './entities/bosses.js';
 import { questBlips, updateQuests } from './game/quests.js';
 import { onHook } from './game/hooks.js';
+import { RULES } from './game/rules.js';
 
 onHook('radarBlips', questBlips); // quest targets, items and the objective on the minimap
 
@@ -75,7 +76,7 @@ export function updateAI(dt) {
         au.group.traverse(child => { if (child.userData.spinY) child.rotation.y += child.userData.spinY * dt; if (child.userData.spinZ) child.rotation.z += child.userData.spinZ * dt; });
         if (au.isHostile) {
             au.shootCooldown = Math.max(0, au.shootCooldown - dt);
-            if (au.shootCooldown <= 0 && au.group.position.distanceToSquared(plane.position) < HOSTILE_SHOOT_RANGE_SQ) {
+            if (RULES.hostileFire && au.shootCooldown <= 0 && au.group.position.distanceToSquared(plane.position) < HOSTILE_SHOOT_RANGE_SQ) { // hostileFire off (multiplayer CTF): scenery
                 _sv3.copy(au.group.position).add(_sv2.set(0, 2, 0));
                 spawnEnemyBullet(_sv3, plane.position);
                 au.shootCooldown = hostileUnitShootingCooldownTime * difficulty().enemyFireInterval;
@@ -103,7 +104,7 @@ export function updateAI(dt) {
         }
         if (u.userData.isHostile && u.userData.hp > 0) {
             u.userData.shootCooldown = Math.max(0, u.userData.shootCooldown - dt);
-            if (u.userData.shootCooldown <= 0 && _uwp.distanceToSquared(plane.position) < HOSTILE_SHOOT_RANGE_SQ) {
+            if (RULES.hostileFire && u.userData.shootCooldown <= 0 && _uwp.distanceToSquared(plane.position) < HOSTILE_SHOOT_RANGE_SQ) {
                 const _reg = u.userData.baseId ? _fenceRegistry[u.userData.baseId] : null;
                 fireHostileBullet(u); u.userData.shootCooldown = (_reg?.alarmState ? 0.4 : 1) * hostileUnitShootingCooldownTime * difficulty().enemyFireInterval;
             }
