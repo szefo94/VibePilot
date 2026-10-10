@@ -23,10 +23,11 @@ const DEFAULT_MINUTES = Math.round(MATCH.timeLimitMs / 60000);
  * ROOM_CAPS, so Phase 2's 02-08 change to it reaches the dialog with no second edit (D-11: one constant).
  */
 const FALLBACK_CAPS = ROOM_CAPS;
-/** Which Create-room fields each mode uses: TDM all four; PvP score, time and max humans; co-op and skies max humans only. */
-const MODE_FIELDS = Object.freeze({ tdm: ['sl', 'tl', 'ts', 'mh'], pvp: ['sl', 'tl', 'mh'], coop: ['mh'], skies: ['mh'] });
+/** Which Create-room fields each mode uses: TDM and capture the flag all four; PvP score, time and max humans; co-op and skies max humans only. */
+const MODE_FIELDS = Object.freeze({ tdm: ['sl', 'tl', 'ts', 'mh'], ctf: ['sl', 'tl', 'ts', 'mh'], pvp: ['sl', 'tl', 'mh'], coop: ['mh'], skies: ['mh'] });
 const MODE_HINT = Object.freeze({
     tdm: 'Red vs Blue · bots fill the teams',
+    ctf: 'Two flags · bring the enemy flag home · bots fill the teams',
     pvp: 'Everyone for themselves · bases and aces',
     coop: 'Together against the bases and aces',
     skies: 'Just flying together · no enemies',

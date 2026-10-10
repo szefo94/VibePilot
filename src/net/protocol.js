@@ -16,6 +16,11 @@
  *          teammate collision, a DOWN with no server record) gives the other team a point. Matches run back to back on
  *          the server's clock (MATCH): warmup (nothing scores) → live (first to scoreLimit, or the lead when timeLimitMs
  *          runs out) → sudden death on a tie (next score wins, a draw after suddenDeathMs) → results → the next warmup.
+ *   ctf    capture the flag, Red against Blue on TDM's teams and bots: each team's flag stands at its base (the arena,
+ *          src/net/arena.js). Flying through the enemy flag picks it up; bringing it to your own flag while that one is
+ *          home scores a capture. First to 3 captures or 10 minutes (a tie: sudden death, the next capture wins). Kills
+ *          never score — they are counted (kills / deaths) and a shot-down carrier drops the flag. The server owns the
+ *          flags (FLAG): no client message claims one, the accepted poses decide.
  *   pvp    every player for themselves: the enemy bases fight everyone (co-op), and every weapon also hits other players;
  *          timed matches with results (the most kills wins, a tie is a draw; a pilot reaching scoreLimit ends it early)
  *   coop   the same shared war, without damage between players
@@ -23,7 +28,7 @@
  */
 import { HP_PER_LEVEL, MAP_BOUNDARY, PLAYER_BASE_HP, ceilingLevel, groundLevel, maxSpeed } from '../config.js';
 
-export const PROTOCOL_VERSION = 12; // 12: server-run TDM bots, World Manifest
+export const PROTOCOL_VERSION = 13; // 13: Phase 4 — CTF, co-op wave runs, rotation (co-op changes meaning: an older client must reload)
 export const DEFAULT_PORT = 8787;
 
 // pvp: players damage each other · enemies: shared enemy bases (kills synced, the host keeps moving units in step)
@@ -32,15 +37,22 @@ export const DEFAULT_PORT = 8787;
 // match: the server's match lifecycle (MATCH) — 'teams' (team score, sudden death on a tie) or 'ffa' (timed, the pilot with
 //   the most kills wins); none: free flight, everything scores as it happens (co-op, shared skies)
 // levelCap: in-match level boost stops at this level (HP, damage, ammo); XP and levels keep counting (D-09)
+// objective: which server engine the room's tick steps and which client module starts — 'ctf' (server/sim/flags.mjs,
+//   src/mp/ctf.js) | 'waves' (Phase 4, later); none: the plain team score (tdm)
+// killScore: false — deaths never move room.score (they are still tallied as kills / deaths); captures / waves do
+// arena: the ARENAS key (src/net/arena.js) the mode plays in: flag sites, starts, bounds — data, never mode code (D-06)
+// defaults / bounds: per-mode overrides of MATCH's scoreLimit / timeLimitMs and of RULE_BOUNDS.scoreMax, read by cleanRules
 export const MODES = Object.freeze({
     tdm:   { label: 'Team deathmatch', pvp: true, enemies: true, hostAuthority: true, teams: true, serverBots: true, match: 'teams', levelCap: 3 },
+    ctf:   { label: 'Capture the flag', pvp: true, enemies: true, hostAuthority: true, teams: true, serverBots: true, match: 'teams', levelCap: 3,
+        objective: 'ctf', killScore: false, arena: 'islands', defaults: { scoreLimit: 3, timeLimitMs: 600000 }, bounds: { scoreMax: 10 } },
     pvp:   { label: 'PvP',         pvp: true,  enemies: true,  hostAuthority: true, match: 'ffa' },
     coop:  { label: 'Co-op',       pvp: false, enemies: true,  hostAuthority: true },
     skies: { label: 'Shared skies', pvp: false, enemies: false, hostAuthority: false },
 });
 
 export const LIMITS = Object.freeze({
-    maxPlayers: 10,       // per room (two teams of TEAM_SIZE in tdm)
+    maxPlayers: 10,       // per room (two teams of TEAM_SIZE in tdm and ctf)
     maxRooms: 32,         // per server
     stateHz: 20,          // client → server plane reports per second
     tickHz: 20,           // server → clients room snapshots per second
@@ -106,22 +118,25 @@ const clampInt = (v, lo, hi, dflt) => (Number.isFinite(v) ? Math.min(hi, Math.ma
  * A room's rules from the creator's HELLO.rules wire fields { sl, tl (minutes), ts, mh } (MATCH-07/08):
  * → { scoreLimit, timeLimitMs, teamSize, maxHumans }. Every value is Math.round-ed, then clamped; a missing or non-numeric
  * one takes the default: sl 1..200 (default defaults.scoreLimit), tl 0 = no time limit or 1..30 min (default
- * defaults.timeLimitMs), ts 1..caps.teamSize in TDM (other modes: caps.teamSize), mh 1..min(caps.humans, 2 × ts) in TDM and
- * 1..caps.humans elsewhere (default: that maximum). Only the HELLO that creates a non-default room is read (server.mjs).
+ * defaults.timeLimitMs), ts 1..caps.teamSize in a teams mode (other modes: caps.teamSize), mh 1..min(caps.humans, 2 × ts) in
+ * a teams mode and 1..caps.humans elsewhere (default: that maximum). Only the HELLO that creates a non-default room is read
+ * (server.mjs). A mode row may carry its own `defaults` (over `defaults`: ctf is 3 captures, 10 min) and `bounds.scoreMax`
+ * (ctf: sl 1..10); `overrides` (the server's `match` option, tests) win over both.
  */
-export function cleanRules(raw, { caps = ROOM_CAPS, defaults = MATCH } = {}, mode) {
+export function cleanRules(raw, { caps = ROOM_CAPS, defaults = MATCH, overrides = null } = {}, mode) {
     const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
-    const teams = !!MODES[mode]?.teams;
-    const scoreLimit = clampInt(wireInt(r.sl), RULE_BOUNDS.scoreMin, RULE_BOUNDS.scoreMax, defaults.scoreLimit);
+    const row = Object.hasOwn(MODES, mode) ? MODES[mode] : null, teams = !!row?.teams;
+    const d = { ...defaults, ...(row?.defaults ?? {}), ...(overrides ?? {}) };
+    const scoreLimit = clampInt(wireInt(r.sl), RULE_BOUNDS.scoreMin, row?.bounds?.scoreMax ?? RULE_BOUNDS.scoreMax, d.scoreLimit);
     const minutes = clampInt(wireInt(r.tl), 0, RULE_BOUNDS.minutesMax, null);
-    const timeLimitMs = minutes === null ? defaults.timeLimitMs : minutes * 60000;
+    const timeLimitMs = minutes === null ? d.timeLimitMs : minutes * 60000;
     const teamSize = teams ? clampInt(wireInt(r.ts), 1, caps.teamSize, caps.teamSize) : caps.teamSize;
     const most = teams ? Math.min(caps.humans, 2 * teamSize) : caps.humans;
     const maxHumans = clampInt(wireInt(r.mh), 1, most, most);
     return { scoreLimit, timeLimitMs, teamSize, maxHumans };
 }
 /** A room's rules when its creator set none (and every default 'lobby' room): the defaults within the caps. */
-export const defaultRules = (caps = ROOM_CAPS, defaults = MATCH, mode) => cleanRules({}, { caps, defaults }, mode);
+export const defaultRules = (caps = ROOM_CAPS, defaults = MATCH, mode, overrides = null) => cleanRules({}, { caps, defaults, overrides }, mode);
 /** GET /rooms row `rules`: the wire form { sl, tl (minutes, 0: none), ts, mh } of a room's rules. */
 export const rulesWire = rules => ({ sl: rules.scoreLimit, tl: Math.round(rules.timeLimitMs / 600) / 100, ts: rules.teamSize, mh: rules.maxHumans });
 export const TEAMS = Object.freeze([
@@ -147,6 +162,8 @@ export const MAX_REPORTED_HP = 1000;
 /** A player's max HP at an in-match level (game/progression.js); with MODES[mode].levelCap the server caps reports at the cap's value. */
 export const maxHpAtLevel = level => PLAYER_BASE_HP + HP_PER_LEVEL * (level - 1);
 export const PVP_KILL_XP = 150;
+/** CTF personal match XP (payXp 'objective'): a capture, returning your own flag by touching it, shooting the enemy carrier down. */
+export const CTF_XP = Object.freeze({ capture: 200, return: 50, carrierKill: 50 });
 
 /** Enemy unit net ids: 'g<i>' ground units, 'a<i>' air units, in the order the seeded world creates them. */
 export const UNIT_ID = /^[ag]\d{1,4}$/;
@@ -191,7 +208,9 @@ export const MSG = Object.freeze({
                           //   catalog ids unlocked at that rank, anything else the default) — relayed in JOIN and WELCOME.players
     WELCOME: 'welcome',   // S→C  { units: { n: { weapon: damage } }, id, slot, team, score, mode, room, seed, hostId, spawn: {p, q}, players: [{ id, name, slot, team, pilot }],
                           //        rules: { scoreLimit, timeLimitMs, teamSize, maxHumans } (the room's, cleanRules),
-                          //        world: 'ready' | 'pending' (the room's World Manifest), bots: BOT_ROSTER.bots (serverBots), unitHp: { n: hp } (damaged units, server unit authority) }
+                          //        world: 'ready' | 'pending' (the room's World Manifest), bots: BOT_ROSTER.bots (serverBots), unitHp: { n: hp } (damaged units, server unit authority),
+                          //        arena: the mode's arena object (src/net/arena.js ARENAS row: { id, flags, starts, bounds, caution, pickup, keepOut, routes }) the
+                          //        server plays by — clients draw from this copy, never from the table; ctf: the flags as in FLAG (without ev) }
     REJECT: 'reject',     // S→C  { reason } then close
     JOIN: 'join',         // S→C  { id, name, slot, team, pilot } (team: 0/1 in tdm, else null; pilot: the cleaned HELLO.pilot)
     LEAVE: 'leave',       // S→C  { id }
@@ -240,6 +259,9 @@ export const MSG = Object.freeze({
                           //   (win: the win / draw bonus) and medals: { 'p<id>': [[medal id, n], …] } — the combat medals (src/career/medals.js,
                           //   catalog order) of every human present who earned any. Warmup resets scores and kills/deaths. WELCOME.match is the current phase
                           //   message (null without a lifecycle), with scoreLimit + timeLimitMs
+    FLAG: 'flag',         // S→C ctf { flags: [{ team, state: 'home' | 'carried' | 'ground', by?: 'p<id>' | bot id, p: [x, y, z] }], ev?: { type: 'pickup' |
+                          //   'capture' | 'drop' | 'return', team (the flag's team; for 'capture' the team that scored), by, byTeam } } — on every
+                          //   flag event, on a reset (no ev: a fresh match, the terrain arriving) and as WELCOME.ctf for a joiner
     XP: 'xp',             // S→C match modes, to the earning pilot only: { xp, src: 'kill' | 'objective' | 'medal', medal? } — personal match
                           //   XP as it is earned in a live match (D-17: the career keeps it even if the pilot leaves before the end)
     // Freaky mode plot (src/mp/plot.js): the host runs the story, bosses and minions; the others show and join in

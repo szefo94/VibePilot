@@ -716,7 +716,7 @@ try {
     await P.goto(`http://127.0.0.1:${PORT}/`, { timeout: 120000 });
     await P.waitForSelector('#mp-rooms .mp-room', { timeout: 120000 });
     const rows = await P.$$eval('#mp-rooms .mp-room', els => els.map(e => e.innerText.replace(/\s+/g, ' ')));
-    check('pickerListsEveryMode', ['Team deathmatch · lobby', 'PvP · lobby', 'Co-op · lobby', 'Shared skies · lobby'].every(t => rows.some(r => r.includes(t))), rows);
+    check('pickerListsEveryMode', ['Team deathmatch · lobby', 'Capture the flag · lobby', 'PvP · lobby', 'Co-op · lobby', 'Shared skies · lobby'].every(t => rows.some(r => r.includes(t))), rows);
     check('pickerCountsPlayersAndBots', rows.some(r => r.includes('PvP · probe') && r.includes('2 / 10 players') && r.includes('1 bot')), rows.filter(r => r.includes('probe')));
     if (process.env.SHOT) await P.screenshot({ path: process.env.SHOT });
     await P.click('#mp-rooms .mp-room:has-text("Shared skies · lobby")');
@@ -802,7 +802,7 @@ try {
         const onMode = await downTo(f => f.field.includes('mp-new-mode'));
         const last = await D.$eval('#mp-rooms .mp-new-mode', el => el.selectedIndex === el.options.length - 1);
         const stepped = await tap(last ? 14 : 15);
-        const fields = { tdm: 'sl,tl,ts,mh', pvp: 'sl,tl,mh', coop: 'mh', skies: 'mh' }; // the rule fields each mode shows: the form's own change handler ran
+        const fields = { tdm: 'sl,tl,ts,mh', ctf: 'sl,tl,ts,mh', pvp: 'sl,tl,mh', coop: 'mh', skies: 'mh' }; // the rule fields each mode shows: the form's own change handler ran
         check('padCreateRoomAdjust', onMode.field.includes('mp-new-mode') && onMode.inPicker && !!stepped.mode && stepped.mode !== onMode.mode && stepped.rules === fields[stepped.mode]
             && stepped.field.includes('mp-new-mode'), { presses: onMode.presses, from: [onMode.mode, onMode.rules], to: [stepped.mode, stepped.rules] });
         // on to the Shared skies room, and join it with the confirm button

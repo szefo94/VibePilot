@@ -1,8 +1,9 @@
 // Headless room simulation tests (server/sim/roomSim.mjs + botDirector.mjs over src/sim). No sockets, no browser.
 //   node tests/mp-sim.mjs   (part of npm run test:mp)
 import { Vector3 } from '../three.module.min.js';
-import { GRACE_PERIOD, RIVAL, RIVAL_SKILL, missileLife, waterLevel } from '../src/config.js';
-import { LIMITS, cleanName } from '../src/net/protocol.js';
+import { GRACE_PERIOD, RIVAL, RIVAL_SKILL, groundLevel, missileLife, waterLevel } from '../src/config.js';
+import { LIMITS, MODES, cleanName, cleanRules } from '../src/net/protocol.js';
+import { ARENAS, arenaFor, arenaRespawn, arenaSpawn, flagPole, insideCylinder, keepOutSites, zoneOf } from '../src/net/arena.js';
 import { CALLSIGN_FIRST, CALLSIGN_SECOND } from '../src/net/callsigns.js';
 import { FLAG, flagTopY } from '../src/net/teamFlag.js';
 import { mulberry32 } from '../src/sim/rng.js';
@@ -10,6 +11,7 @@ import { rewardAce, skillOf } from '../src/sim/ace.js';
 import { BOT_HIT_BUDGET_PER_S, BOT_HIT_CAPS, BOT_HIT_TOLERANCE, BOT_XP, FX_PER_SNAP, MAX_CATCHUP, MAX_CHASERS, MISSILE_CLAIM_MS, STEP_MS, createRoomSim } from '../server/sim/roomSim.mjs';
 import { BOT_SLOTS, SPAWN_CLEARANCE, createBotDirector } from '../server/sim/botDirector.mjs';
 import { BOT_HIT_WINDOW_MS, GHOSTS_PER_PLAYER, LAST_HIT_MS, PLAYER_HIT_R, POSE_EXTRAPOLATE_MS, createCombat } from '../server/sim/combat.mjs';
+import { GROUND_RETURN_MS, createFlags } from '../server/sim/flags.mjs';
 import { createUnitTable } from '../server/world.mjs';
 import { hillyWorld } from './helpers/world.mjs';
 
@@ -874,6 +876,131 @@ const TO_LEVEL_3 = RIVAL.xpPerLevel * 1 + RIVAL.xpPerLevel * 2, LEVEL_3_TO_5 = R
     const back = sim.adapter.pickups();
     check('markersOffNoXp', on.markers.length === 2 && off.markers.length === 0 && off.collectibles === on.collectibles && back === on,
         { on: on.markers.length, off: off.markers.length, sameCollectibles: off.collectibles === on.collectibles, back: back === on });
+}
+
+// --- Phase 4, plan 01: the capture-the-flag engine (server/sim/flags.mjs) and the arena table (src/net/arena.js) ---
+{
+    const A = ARENAS.islands, sea = () => groundLevel;
+    const mk = (heightAt = sea) => createFlags({ arena: A, heightAt });
+    const plane = (key, team, p, alive = true) => ({ key, team, p, alive });
+    /** A point at flag `team`'s cloth height, `dx` from its pole's axis. */
+    const at = (f, team, dx = 0, dy = 0) => [f.flags[team].pole.x + dx, f.flags[team].pole.top - FLAG.clothH / 2 + dy, f.flags[team].pole.z];
+    const states = f => f.flags.map(g => g.state).join();
+    const types = evs => evs.map(e => e.type).join();
+
+    {   // flagsEmptyStep (edge: empty): no planes, no events, both flags home on their poles
+        const f = mk(), evs = f.step(50, []);
+        const home = f.flags.every((g, t) => g.state === 'home' && g.by === null && g.p[0] === A.flags[t].x && g.p[2] === A.flags[t].z && g.p[1] === +(flagPole(A, t, groundLevel).top - FLAG.clothH / 2).toFixed(2));
+        check('flagsEmptyStep', evs.length === 0 && home && f.step(60000, []).length === 0 && states(f) === 'home,home', { evs, flags: f.snapshot().flags });
+    }
+
+    {   // flagsPickupAdjacency (edge: adjacency): exactly at the radius and at the height limits picks up (<=); a hair past does not;
+        // a capture needs the own flag exactly 'home' — on the ground at its home spot is not home
+        const picks = (dx, dy = 0) => { const f = mk(); return types(f.step(50, [plane('p1', 0, at(f, 1, dx, dy))])); };
+        const up = f => f.flags[1].pole.top + A.pickup.above - (f.flags[1].pole.top - FLAG.clothH / 2), down = f => f.flags[1].pole.base - 5 - (f.flags[1].pole.top - FLAG.clothH / 2);
+        const ref = mk();
+        const radius = picks(A.pickup.r) === 'pickup' && picks(A.pickup.r + 0.01) === '' && picks(-A.pickup.r) === 'pickup';
+        const height = picks(0, up(ref)) === 'pickup' && picks(0, up(ref) + 0.01) === '' && picks(0, down(ref)) === 'pickup' && picks(0, down(ref) - 0.01) === '';
+        const cyl = insideCylinder(A, ref.flags[1].pole, at(ref, 1, 45)) && !insideCylinder(A, ref.flags[1].pole, at(ref, 1, 45.01));
+        // Red carries the Blue flag; Blue took the Red flag at its pole and dropped it there: Red's flag lies at its home spot
+        const f = mk();
+        f.step(50, [plane('p1', 0, at(f, 1)), plane('p2', 1, at(f, 0))]);
+        const dropped = f.drop('p2');
+        const atHomeSpot = f.flags[0].state === 'ground' && f.flags[0].p[0] === A.flags[0].x && f.flags[0].p[2] === A.flags[0].z;
+        const noCapture = f.step(50, [plane('p1', 0, at(f, 0))]);               // at its own pole, its own flag on the ground below
+        const low = [A.flags[0].x, f.flags[0].p[1] + 10, A.flags[0].z];
+        const then = f.step(50, [plane('p1', 0, low)]);                          // it touches its own flag (return), which is then home: capture
+        check('flagsPickupAdjacency', radius && height && cyl && dropped?.type === 'drop' && atHomeSpot && noCapture.length === 0 && types(then) === 'return,capture' && states(f) === 'home,home',
+            { radius, height, cyl, atHomeSpot, noCapture, then });
+    }
+
+    {   // flagsPickupOrdering (edge: ordering): two enemy planes in one cylinder in one step — the first in planes order carries
+        const run = order => { const f = mk(); const evs = f.step(50, order.map(k => plane(k, 0, at(f, 1, k === 'p1' ? 5 : -5)))); return JSON.stringify({ evs, by: f.flags[1].by, state: f.flags[1].state }); };
+        const a = run(['p1', 'p2']), again = run(['p1', 'p2']), b = run(['p2', 'p1']);
+        const first = JSON.parse(a), other = JSON.parse(b);
+        check('flagsPickupOrdering', a === again && first.evs.length === 1 && first.evs[0].type === 'pickup' && first.evs[0].by === 'p1' && first.by === 'p1' && first.state === 'carried'
+            && other.evs.length === 1 && other.by === 'p2', { first, other });
+    }
+
+    {   // flagsCaptureNeedsHomeFlag: the carrier at its own pole with its own flag home scores; both flags are home after
+        const f = mk();
+        const pick = f.step(50, [plane('p1', 0, at(f, 1))]);
+        const mid = [120, 60, 0];
+        const fly = f.step(50, [plane('p1', 0, mid)]);                          // the carried flag rides with its carrier
+        const rides = f.flags[1].state === 'carried' && f.flags[1].by === 'p1' && JSON.stringify(f.snapshot().flags[1].p) === JSON.stringify(mid);
+        const dead = f.step(50, [plane('p1', 0, mid), plane('p3', 0, at(f, 1), false), plane('b1', 1, at(f, 0), false)]); // dead planes touch nothing
+        const cap = f.step(50, [plane('p1', 0, at(f, 0))]);
+        const ev = cap[0];
+        check('flagsCaptureNeedsHomeFlag', types(pick) === 'pickup' && pick[0].team === 1 && pick[0].byTeam === 0 && fly.length === 0 && rides && dead.length === 0
+            && cap.length === 1 && ev.type === 'capture' && ev.team === 0 && ev.by === 'p1' && ev.byTeam === 0 && states(f) === 'home,home' && f.flags[1].by === null, { pick, fly, cap, flags: f.snapshot().flags });
+    }
+
+    {   // flagsDropAndReturn: a dropped flag lies on the terrain (or the water) for GROUND_RETURN_MS of the caller's clock, then
+        // goes home; a teammate's touch returns it at once; an enemy's takes it again; drop() without a flag is null
+        const hill = x => (x > 50 ? 30 : groundLevel), f = mk(hill);
+        f.step(50, [plane('p1', 0, at(f, 1))]);
+        f.step(50, [plane('p1', 0, [100, 80, 200])]);
+        const none = f.drop('p9'), ev = f.drop('p1');
+        const onHill = f.flags[1].state === 'ground' && JSON.stringify(f.flags[1].p) === JSON.stringify([100, 31, 200]) && ev?.type === 'drop' && ev.team === 1 && ev.by === 'p1' && f.flags[1].by === null;
+        const waiting = f.step(GROUND_RETURN_MS - 1, []), back = f.step(1, []);
+        const timed = waiting.length === 0 && back.length === 1 && back[0].type === 'return' && back[0].team === 1 && back[0].by === null && f.flags[1].state === 'home';
+        f.step(50, [plane('p1', 0, at(f, 1))]);
+        f.step(50, [plane('p1', 0, [-100, 80, 200])]);
+        f.drop('p1');                                                           // over the water this time
+        const onWater = f.flags[1].p[1] === +(waterLevel + 1).toFixed(2);
+        const touch = f.step(10000, [plane('b7', 1, [-100, f.flags[1].p[1] + 10, 200])]);
+        const touched = touch.length === 1 && touch[0].type === 'return' && touch[0].by === 'b7' && touch[0].byTeam === 1 && f.flags[1].state === 'home';
+        f.step(50, [plane('p1', 0, at(f, 1))]);
+        f.step(50, [plane('p1', 0, [-100, 80, 200])]);
+        f.drop('p1');
+        f.step(20000, []);
+        const retake = f.step(50, [plane('p2', 0, [-100, f.flags[1].p[1] + 10, 200])]);
+        const retaken = types(retake) === 'pickup' && f.flags[1].by === 'p2';
+        f.drop('p2');
+        const fresh = f.step(GROUND_RETURN_MS - 1, []).length === 0;            // the ground timer started over at the second drop
+        check('flagsDropAndReturn', none === null && onHill && timed && onWater && touched && retaken && fresh && GROUND_RETURN_MS === 30000, { none, ev, onHill, timed, onWater, touched, retaken, fresh });
+    }
+
+    {   // flagsOrphanCarrierDrops: a carrier missing from the planes (it left, or went down with no drop()) never keeps the flag in the air
+        const f = mk();
+        f.step(50, [plane('p1', 0, at(f, 1))]);
+        const gone = f.step(50, [plane('b2', 1, [300, 60, 0])]);
+        const f2 = mk();
+        f2.step(50, [plane('p1', 0, at(f2, 1))]);
+        const down = f2.step(50, [plane('p1', 0, [10, 70, 600], false)]);
+        check('flagsOrphanCarrierDrops', types(gone) === 'drop' && gone[0].by === 'p1' && gone[0].team === 1 && f.flags[1].state === 'ground' && types(down) === 'drop' && f2.flags[1].state === 'ground', { gone, down });
+    }
+
+    {   // arenaZones: the zones, the starts and the keep-out all come from the table's numbers
+        const sx = A.bounds.x - A.caution, sz = A.bounds.z - A.caution;
+        const zones = zoneOf(A, 0, 0) === 'safe' && zoneOf(A, sx, 0) === 'safe' && zoneOf(A, sx + 10, 0) === 'caution' && zoneOf(A, -A.bounds.x, 0) === 'caution' && zoneOf(A, A.bounds.x + 1, 0) === 'out'
+            && zoneOf(A, 0, sz) === 'safe' && zoneOf(A, 0, sz + 10) === 'caution' && zoneOf(A, 0, -A.bounds.z) === 'caution' && zoneOf(A, 0, A.bounds.z + 1) === 'out';
+        const literal = zoneOf(A, 660, 0) === 'caution' && zoneOf(A, 801, 0) === 'out' && zoneOf(A, 0, 860) === 'caution' && zoneOf(A, 0, 1001) === 'out';
+        const starts = [0, 1].every(team => [0, 1, 2, 3, 4].every(k => {
+            const s = arenaSpawn(A, team, k);
+            return zoneOf(A, s.p[0], s.p[2]) === 'safe' && s.p[2] === A.flags[team].z + (team ? A.starts.back : -A.starts.back) && s.p[0] === A.flags[team].x + (k - 2) * A.starts.abreast
+                && s.p[1] === A.starts.y && JSON.stringify(s.q) === (team ? '[0,1,0,0]' : '[0,0,0,1]');
+        }));
+        const rng = mulberry32(5);
+        const respawns = [0, 1].every(team => Array.from({ length: 200 }, () => arenaRespawn(A, team, rng)).every(s => {
+            const cz = A.flags[team].z + (team ? A.starts.back : -A.starts.back);
+            return Math.hypot(s.p[0] - A.flags[team].x, s.p[2] - cz) <= A.respawn.radius + 0.01 && zoneOf(A, s.p[0], s.p[2]) !== 'out' && s.p[1] >= A.starts.y && s.p[1] <= A.starts.y + A.respawn.dy
+                && s.q.every(Number.isFinite) && Math.abs(Math.hypot(...s.q) - 1) < 1e-3;
+        }));
+        const sites = keepOutSites(A);
+        const keep = sites.length === 2 && sites.every((s, t) => s.x === A.flags[t].x && s.z === A.flags[t].z && s.r === 400) && keepOutSites(null).length === 0;
+        const table = arenaFor(MODES.ctf) === A && arenaFor(MODES.tdm) === null && arenaFor(undefined) === null && A.bounds.x === 800 && A.bounds.z === 1000 && A.flags[1].z - A.flags[0].z === 1300;
+        check('arenaZones', zones && literal && starts && respawns && keep && table, { zones, literal, starts, respawns, keep, table });
+    }
+
+    {   // ctfRulesDefaults: the ctf row's own defaults and score ceiling; every other mode keeps MATCH's and RULE_BOUNDS'
+        const ctf = cleanRules({}, {}, 'ctf'), tdm = cleanRules({}, {}, 'tdm'), pvp = cleanRules({}, {}, 'pvp');
+        const forced = cleanRules({}, { overrides: { timeLimitMs: 0 } }, 'ctf');
+        check('ctfRulesDefaults', ctf.scoreLimit === 3 && ctf.timeLimitMs === 600000 && cleanRules({ sl: 50 }, {}, 'ctf').scoreLimit === 10 && cleanRules({ sl: 7, tl: 5 }, {}, 'ctf').scoreLimit === 7
+            && cleanRules({ sl: 7, tl: 5 }, {}, 'ctf').timeLimitMs === 300000 && tdm.scoreLimit === 30 && tdm.timeLimitMs === 480000 && cleanRules({ sl: 50 }, {}, 'tdm').scoreLimit === 50
+            && pvp.scoreLimit === 30 && cleanRules({ sl: 500 }, {}, 'pvp').scoreLimit === 200 && forced.timeLimitMs === 0 && forced.scoreLimit === 3
+            && MODES.ctf.killScore === false && MODES.ctf.objective === 'ctf' && MODES.tdm.killScore === undefined, { ctf, tdm, forced });
+    }
 }
 
 process.exit(failures ? 1 : 0);

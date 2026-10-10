@@ -4,12 +4,14 @@ import { request as httpRequest } from 'node:http';
 import { WebSocket } from 'ws';
 import { startMpServer } from '../server/server.mjs';
 import { clientIp } from '../server/geo.mjs';
-import { LIMITS, MSG, PROTOCOL_VERSION, PVP_DAMAGE, PVP_KILL_XP, RESPAWN, WORLD, decode, encode, maxHpAtLevel, spawnSlot, teamSpawn } from '../src/net/protocol.js';
+import { CTF_XP, LIMITS, MSG, PROTOCOL_VERSION, PVP_DAMAGE, PVP_KILL_XP, RESPAWN, WORLD, decode, encode, maxHpAtLevel, spawnSlot, teamSpawn } from '../src/net/protocol.js';
+import { ARENAS, flagPole } from '../src/net/arena.js';
+import { FLAG } from '../src/net/teamFlag.js';
 import { manifestHash } from '../src/net/hash.js';
 import { heightAt as simHeightAt } from '../src/sim/heightField.js';
 import { BOT_SLOTS } from '../server/sim/botDirector.mjs';
 import { BOT_HIT_BUDGET_PER_S, BOT_XP, RAM_RANGE } from '../server/sim/roomSim.mjs';
-import { RIVAL } from '../src/config.js';
+import { RIVAL, groundLevel, waterLevel } from '../src/config.js';
 
 /** Servers whose checks are not about the match lifecycle: no warmup, a score limit nobody reaches, no time limit (Pitfall 6). */
 const NO_LIFECYCLE = { warmupMs: 0, scoreLimit: 1000, timeLimitMs: 0 };
@@ -639,9 +641,9 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
     const ppUnit = wsrv.debugRoom('skies:pp')?.world.units[0];
     check('worldNoProtoPollution', poisoned.includes('__proto__') && ppRes.status === 200 && ({}).polluted === undefined && Object.prototype.polluted === undefined && ppUnit && ppUnit.polluted === undefined, ppRes.status);
 
-    // Protocol 12: an old client is told to reload
-    const v11 = await client({ v: 11, mode: 'tdm', room: 'w', name: 'Old' }, url);
-    check('protocolV11Rejected', PROTOCOL_VERSION === 12 && v11.first.t === MSG.REJECT && /reload the page/.test(v11.first.reason), v11.first);
+    // Protocol 13: a Phase 3 client (a cached page) is told to reload — it cannot join a Phase 4 room with Phase 3's rules
+    const v12 = await client({ v: 12, mode: 'tdm', room: 'w', name: 'Old' }, url);
+    check('protocolV12Rejected', PROTOCOL_VERSION === 13 && v12.first.t === MSG.REJECT && /≠ server 13/.test(v12.first.reason) && /reload the page/.test(v12.first.reason), v12.first);
     for (const c of [w1, w2, w3, z1, pp]) c.ws.close();
     await wsrv.close();
 }
@@ -1211,7 +1213,7 @@ check('ping', (await pong).c === 42);
 {
     const list = (await (await fetch(`${HTTP}/rooms`)).json()).rooms;
     const byKey = k => list.find(r => `${r.mode}:${r.room}` === k);
-    check('roomsListDefaults', ['tdm', 'pvp', 'coop', 'skies'].every(m => byKey(`${m}:lobby`)?.isDefault), list.map(r => `${r.mode}:${r.room}`));
+    check('roomsListDefaults', ['tdm', 'ctf', 'pvp', 'coop', 'skies'].every(m => byKey(`${m}:lobby`)?.isDefault) && byKey('ctf:lobby').rules.sl === 1000 && byKey('tdm:lobby').rules.sl === 1000, list.map(r => `${r.mode}:${r.room}`));
     check('roomsListCounts', byKey('tdm:war')?.players === 3 && byKey('tdm:war')?.bots === 7 && byKey('tdm:war')?.running && byKey('pvp:lobby')?.running === false && byKey('pvp:lobby')?.players === 0, byKey('tdm:war'));
 }
 check('health', srv.stats().players === 2 + 3 + 2 + 3 + LIMITS.maxPlayers, srv.stats().players);
@@ -1725,6 +1727,132 @@ await tlsSrv.close();
     check('benchTeamSizeOverride', big.up === 200 && big.bots === 39 && big.size === 20 && big.afterLate === 38 && tooBig.bots === 9 && tooBig.size === 5, { big, tooBig });
     const prod = await botsIn({}, { bts: 20 }), noBench = await botsIn({ benchTeamSize: 20 }, { bts: 20 }), noSize = await botsIn({ bench: () => {} }, { bts: 20 });
     check('benchTeamSizeNeedsBench', [prod, noBench, noSize].every(r => r.up === 200 && r.bots === 9 && r.afterLate === 8 && r.size === 5), { prod, noBench, noSize }); // size: the room's rules (ROOM_CAPS)
+}
+
+// Capture the flag (CTF-01, CTF-02): the server owns the two flags at the arena's sites. A plane whose accepted pose is inside
+// the enemy flag's cylinder takes it; bringing it to the own flag while that one is home scores; kills never score; the
+// capture limit ends the match through the generic lifecycle. A pilot "flies" by a pose the test places on the server just
+// outside a cylinder and one STATE report into it — so the report is what decides, and none has to outrun the speed check
+{
+    const csrv = await startMpServer({ port: 0, log: () => {}, match: { warmupMs: 0, timeLimitMs: 0, resultsMs: 5000 } }), url = `ws://127.0.0.1:${csrv.port}`;
+    const A = ARENAS.islands, room = () => csrv.debugRoom('ctf:c1');
+    const pole = team => flagPole(A, team, groundLevel), clothY = team => pole(team).top - FLAG.clothH / 2; // no World Manifest: the sea floor
+    const flagEvs = (c, type) => got(c, MSG.FLAG).filter(m => m.ev?.type === type);
+    const lastFlags = c => got(c, MSG.FLAG).at(-1)?.flags;
+    /** `c` flies into flag `team`'s cylinder: placed 50 from the pole's axis (outside the 45), then its own STATE 40 from it (inside). */
+    const flyInto = async (c, team) => {
+        const sc = room().players.get(c.first.id), { x, z } = pole(team), y = clothY(team);
+        Object.assign(sc, { p: [x + 50, y, z], at: Date.now(), strikes: 0 });
+        c.ws.send(encode(MSG.STATE, { p: [x + 40, y, z], q: [0, 0, 0, 1], s: 0.5, hp: 100 }));
+        await barrier(c);
+    };
+    /** `c` takes the enemy flag and brings it home; resolves once its capture is announced. */
+    const capture = async c => {
+        const team = c.first.team, picks = flagEvs(c, 'pickup').length, caps = flagEvs(c, 'capture').length;
+        await flyInto(c, 1 - team);
+        await until(() => flagEvs(c, 'pickup').length > picks, 3000);
+        await flyInto(c, team);
+        return until(() => flagEvs(c, 'capture').length > caps, 3000);
+    };
+
+    const red = await client({ mode: 'ctf', room: 'c1', name: 'Red' }, url), w = red.first, RK = `p${w.id}`;
+    const homeAt = (f, t) => f?.team === t && f.state === 'home' && f.p[0] === A.flags[t].x && f.p[2] === A.flags[t].z && Math.abs(f.p[1] - clothY(t)) < 0.01;
+    check('ctfWelcome', w.t === MSG.WELCOME && w.mode === 'ctf' && w.team === 0 && w.ctf?.flags?.length === 2 && w.ctf.flags.every(homeAt)
+        && w.arena?.id === 'islands' && w.arena.flags.length === 2 && w.arena.bounds.x === 800 && w.arena.pickup.r === 45 && w.arena.keepOut === 400
+        && w.scoreLimit === 3 && w.rules.scoreLimit === 3 && w.timeLimitMs === 0 && w.match?.phase === 'live'
+        && Math.abs(w.spawn.p[2] - (A.flags[0].z - A.starts.back)) < 10 && JSON.stringify(w.spawn.q) === '[0,0,0,1]',
+        { team: w.team, ctf: w.ctf, arena: w.arena?.id, scoreLimit: w.scoreLimit, timeLimitMs: w.timeLimitMs, spawn: w.spawn });
+
+    // No client message claims a flag (T-04-01): a FLAG sent by a client changes nothing
+    red.ws.send(encode(MSG.FLAG, { flags: [{ team: 0, state: 'home', by: null, p: [0, 0, 0] }, { team: 1, state: 'carried', by: RK, p: [0, 0, 0] }], ev: { type: 'capture', team: 0, by: RK, byTeam: 0 } }));
+    await barrier(red);
+    await wait(120);
+    check('ctfNoClientClaim', JSON.stringify(room().score) === '[0,0]' && room().flags.flags.every(f => f.state === 'home') && got(red, MSG.FLAG).length === 0, { score: room().score, flags: room().flags.snapshot().flags });
+
+    await flyInto(red, 1);
+    await until(() => flagEvs(red, 'pickup').length > 0, 3000);
+    const pick = flagEvs(red, 'pickup')[0];
+    check('ctfPickupByPose', pick?.ev.team === 1 && pick.ev.by === RK && pick.ev.byTeam === 0 && pick.flags[1].state === 'carried' && pick.flags[1].by === RK && pick.flags[0].state === 'home'
+        && room().flags.flags[1].state === 'carried' && JSON.stringify(room().score) === '[0,0]', pick);
+
+    await flyInto(red, 0);
+    await until(() => flagEvs(red, 'capture').length > 0 && got(red, MSG.XP).length > 0, 3000);
+    const cap = flagEvs(red, 'capture')[0], capScore = got(red, MSG.SCORE).at(-1), capXp = got(red, MSG.XP).at(-1);
+    check('ctfCaptureScores', cap?.ev.team === 0 && cap.ev.by === RK && cap.flags.every(f => f.state === 'home' && f.by === null) && JSON.stringify(capScore?.score) === '[1,0]'
+        && capXp?.xp === CTF_XP.capture && capXp.xp === 200 && capXp.src === 'objective' && JSON.stringify(room().score) === '[1,0]' && room().match.phase === 'live',
+        { cap, score: capScore?.score, xp: capXp });
+
+    // A kill and a crash are counted, and never move the score (CTF-02, Pitfall 1)
+    const blue = await client({ mode: 'ctf', room: 'c1', name: 'Blue' }, url), BK = `p${blue.first.id}`;
+    await hitThenDown(red, blue);
+    red.ws.send(encode(MSG.DOWN, {}));                                         // a crash: in TDM the other team's point
+    await barrier(red);
+    const st = room().stats;
+    check('ctfKillsDoNotScore', blue.first.team === 1 && blue.first.ctf.flags.every(f => f.state === 'home') && st[RK]?.k === 1 && st[RK].d === 1 && st[BK]?.d === 1
+        && JSON.stringify(room().score) === '[1,0]' && JSON.stringify(got(blue, MSG.SCORE).at(-1)?.score) === '[1,0]' && got(red, MSG.XP).some(m => m.src === 'kill' && m.xp === PVP_KILL_XP), { score: room().score, stats: st });
+
+    await revive(room(), red, blue);
+    const c2 = await capture(red), c3 = await capture(red);
+    await until(() => got(red, MSG.MATCH).some(m => m.phase === 'end'), 3000);
+    const end = got(red, MSG.MATCH).find(m => m.phase === 'end');
+    check('ctfCaptureLimitEnds', c2 && c3 && end?.reason === 'score' && end.winner === 0 && JSON.stringify(end.score) === '[3,0]' && end.xp?.[RK]?.objectives === 3 * CTF_XP.capture
+        && end.xp[RK].kills === PVP_KILL_XP && end.stats[RK]?.k === 1, end);
+
+    // The next match: flags home again; a carrier shot down drops the flag where it was, and its killer is paid for it
+    expire(room());
+    await until(() => room().match.phase === 'live' && room().matchNo === 2, 3000);
+    await until(() => lastFlags(blue)?.every(f => f.state === 'home') && got(blue, MSG.FLAG).at(-1).ev === undefined, 3000);
+    const fresh = JSON.stringify(room().score) === '[0,0]' && room().flags.flags.every(f => f.state === 'home') && got(blue, MSG.FLAG).at(-1)?.ev === undefined;
+    await flyInto(red, 1);
+    await until(() => room().flags.flags[1].by === RK, 3000);
+    const xp0 = got(blue, MSG.XP).length;
+    await hitThenDown(blue, red);
+    await until(() => flagEvs(blue, 'drop').length > 0, 3000);
+    const drop = flagEvs(blue, 'drop')[0], dropXp = got(blue, MSG.XP).slice(xp0);
+    check('ctfDropOnDown', fresh && drop?.ev.team === 1 && drop.ev.by === RK && drop.flags[1].state === 'ground' && drop.flags[1].by === null && Math.abs(drop.flags[1].p[1] - (waterLevel + 1)) < 0.01
+        && drop.flags[1].p[2] === A.flags[1].z && dropXp.some(m => m.src === 'objective' && m.xp === CTF_XP.carrierKill) && JSON.stringify(room().score) === '[0,0]', { fresh, drop, dropXp });
+
+    // A carrier that leaves drops the flag too; a joiner is told where both flags lie
+    await flyInto(blue, 0);
+    await until(() => room().flags.flags[0].by === BK, 3000);
+    const drops0 = flagEvs(red, 'drop').length;
+    blue.ws.close();
+    await until(() => flagEvs(red, 'drop').length > drops0, 3000);
+    const left = flagEvs(red, 'drop').at(-1);
+    check('ctfCarrierLeaveDrops', left?.ev.team === 0 && left.ev.by === BK && left.flags[0].state === 'ground' && room().flags.flags[0].state === 'ground' && room().flags.flags[0].by === null, left);
+    const joiner = await client({ mode: 'ctf', room: 'c1', name: 'Late' }, url);
+    check('ctfJoinerSeesFlags', joiner.first.ctf?.flags.length === 2 && joiner.first.ctf.flags.every(f => f.state === 'ground' && f.by === null) && joiner.first.ctf.flags[0].p[2] === A.flags[0].z
+        && joiner.first.arena?.id === 'islands', joiner.first.ctf);
+    for (const c of [red, joiner]) c.ws.close();
+    await csrv.close();
+}
+
+// R8: an objective room's warmup waits for its sim. No World Manifest: the warmup clock stands still (nothing can spend the
+// match on a room with no terrain under its flags and no bots); once the manifest is in, the warmup runs and the match starts
+{
+    const hsrv = await startMpServer({ port: 0, log: () => {}, match: { warmupMs: 300, timeLimitMs: 0, resultsMs: 5000 } }), url = `ws://127.0.0.1:${hsrv.port}`, http = `http://127.0.0.1:${hsrv.port}`;
+    const SEED = 4141, A = ARENAS.islands, room = () => hsrv.debugRoom('ctf:held');
+    const F = field(-150, -800, 26, 26, (i, j) => 60 + i * 0.1 + j * 0.05);    // an islet under the Red flag site
+    const M = manifest(SEED, 'ctf', [F], []);
+    const h = await client({ mode: 'ctf', room: 'held', name: 'Holder', seed: SEED }, url);
+    await wait(1200);                                                          // four warmups' worth of ticks
+    const held = { phase: room().match.phase, ms: room().match.ms, sim: !!room().sim, left: h.first.match?.left, base: room().flags.flags[0].pole.base };
+    // A TDM room on the same server is not held: its warmup runs without a manifest, as before
+    const t = await client({ mode: 'tdm', room: 'free', name: 'Free', seed: SEED }, url);
+    await until(() => hsrv.debugRoom('tdm:free').match.phase === 'live', 2000);
+    const tdmRuns = hsrv.debugRoom('tdm:free').match.phase === 'live' && !hsrv.debugRoom('tdm:free').sim;
+    h.ws.send(encode(MSG.WORLD_HASH, { h: manifestHash(M) }));
+    const up = await postWorld(http, 'ctf:held', await nextToken(h, 0), JSON.stringify(M));
+    const t0 = Date.now();
+    await until(() => got(h, MSG.MATCH).some(m => m.phase === 'live'), 1000);
+    const liveMs = Date.now() - t0, resync = got(h, MSG.MATCH).find(m => m.phase === 'warmup');
+    const ground = simHeightAt([F.float], A.flags[0].x, A.flags[0].z), pole0 = room().flags.flags[0].pole, reseat = got(h, MSG.FLAG).at(-1);
+    check('ctfWarmupWaitsForSim', held.phase === 'warmup' && held.ms === 0 && !held.sim && held.left === 300 && held.base === waterLevel && tdmRuns && up.status === 200
+        && got(h, MSG.MATCH).some(m => m.phase === 'live') && liveMs <= 1000 && resync?.left === 300 && !!room().sim && ground > waterLevel + 5 && Math.abs(pole0.base - ground) <= 0.06
+        && reseat?.ev === undefined && Math.abs(reseat.flags[0].p[1] - (pole0.top - FLAG.clothH / 2)) < 0.02 && room().flags.flags[1].pole.base === waterLevel,
+        { held, tdmRuns, up: up.status, liveMs, resync, ground, pole0 });
+    for (const c of [h, t]) c.ws.close();
+    await hsrv.close();
 }
 console.log(failures ? `${failures} failure(s)` : 'all passed');
 process.exit(failures ? 1 : 0);

@@ -30,6 +30,11 @@
 // the shooter included; WELCOME carries unitHp for the damaged ones. Ids the manifest doesn't list keep the old relay.
 // The server's bots farm those units too: their hits (sim unitHit events) go through the same table and are relayed as
 // UNIT_HIT from 'b:<name>'; a unit a bot destroys pays it the unit's XP; their bomb and napalm drops ride in SNAP.fx.
+// Capture the flag (MODES[mode].objective 'ctf'): the room owns two flags (sim/flags.mjs) at the arena's sites (src/net/arena.js).
+// Every tick, while the match scores, the flag engine is stepped with the match clock's own delta and the planes' accepted
+// poses (humans by id, then the server's bots): a pickup, a capture, a drop or a return goes to the room as FLAG. A capture
+// is the team's point (scoreCapture → the generic limits); a death never is (killScore false), and a carrier that goes
+// down, leaves or is trimmed drops its flag. An objective room's warmup clock waits for the room's sim (the World Manifest).
 // One default room per mode ('lobby') is always listed; a room starts running when its first player joins. Only the game's own files are served over HTTP.
 // When its last player leaves, a room is kept emptyRoomTtlMs (paused: its bots don't fly, nothing scores) with its seed,
 // manifest, score and bots, so a player who rejoins carries on; after that it is deleted (0: at once).
@@ -56,12 +61,14 @@ import { WebSocketServer } from 'ws';
 import { createRoomWorld } from './world.mjs';
 import { BOT_HIT_BUDGET_PER_S, BOT_HIT_REACH, BOT_XP, RAM_RANGE, createRoomSim } from './sim/roomSim.mjs';
 import { createBotDirector } from './sim/botDirector.mjs';
+import { createFlags } from './sim/flags.mjs';
+import { arenaFor, arenaRespawn, arenaSpawn } from '../src/net/arena.js';
 import { cleanNemesis } from '../src/net/callsigns.js';
 import { mulberry32 } from '../src/sim/rng.js';
 import { cleanPilot, DRAW_BONUS, MEDALS, WIN_BONUS } from '../src/career/catalog.js';
 import { createMedalTracker } from '../src/career/medals.js';
 import { FLARE_DURATION, FLARE_MAX_AMMO, FLARE_RELOAD_TIME, GRACE_PERIOD, RIVAL } from '../src/config.js';
-import { cleanName, cleanRoom, cleanRules, decode, defaultRules, DEFAULT_MODE, MATCH, DEFAULT_PORT, DEFAULT_ROOM, encode, EVENT_TEXT_MAX, FIRE_WEAPONS, LIMITS, MAX_REPORTED_HP, maxHpAtLevel, MODES, MSG, PROTOCOL_VERSION, PVP_DAMAGE, PVP_KILL_XP, respawnPoint, ROOM_CAPS, rulesWire, spawnSlot, TEAM_SIZE, teamRespawn, teamSpawn, UNIT_ID, UNIT_WEAPONS, VALIDATION, WORLD } from '../src/net/protocol.js';
+import { cleanName, cleanRoom, cleanRules, CTF_XP, decode, defaultRules, DEFAULT_MODE, MATCH, DEFAULT_PORT, DEFAULT_ROOM, encode, EVENT_TEXT_MAX, FIRE_WEAPONS, LIMITS, MAX_REPORTED_HP, maxHpAtLevel, MODES, MSG, PROTOCOL_VERSION, PVP_DAMAGE, PVP_KILL_XP, respawnPoint, ROOM_CAPS, rulesWire, spawnSlot, TEAM_SIZE, teamRespawn, teamSpawn, UNIT_ID, UNIT_WEAPONS, VALIDATION, WORLD } from '../src/net/protocol.js';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
@@ -139,7 +146,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
     /** The room picker's list: the default room of every mode (running or not), then every other running room. */
     const roomList = () => {
         const row = (mode, name, room) => {
-            const rules = room?.rules ?? defaultRules(roomCaps, match, mode); // a default room not running yet: the defaults
+            const rules = room?.rules ?? defaultRules(roomCaps, match, mode, matchOpt); // a default room not running yet: the defaults
             return { mode, label: MODES[mode].label, room: name, players: room ? room.players.size : 0, bots: room ? botCount(room) : 0,
                 max: rules.maxHumans, rules: rulesWire(rules), running: !!room, isDefault: name === DEFAULT_ROOM };
         };
@@ -258,10 +265,13 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
     const paint = (code, text) => (fancy ? `\x1b[${code}m${text}\x1b[0m` : text);
     const broadcast = (room, t, data, except = null) => { for (const c of room.players.values()) if (c !== except) send(c, t, data); };
 
-    /** Place `c` at its slot (join) or a random point near it (respawn): the accepted pose, alive, fresh validation baseline. */
+    /** Place `c` at its slot / team start (join) or a random point near it (respawn): the accepted pose, alive, fresh validation baseline. */
     function placeAtSpawn(c, respawn = false) {
+        const arena = arenaFor(MODES[c.room.mode]); // an arena mode (ctf): the starts behind the team's own flag
+        const k = () => [...c.room.players.values()].filter(p => p.team === c.team).indexOf(c); // its place among the team's humans
         const s = c.team === null ? (respawn ? respawnPoint(c.slot) : spawnSlot(c.slot))
-            : respawn ? teamRespawn(c.team) : teamSpawn(c.team, [...c.room.players.values()].filter(p => p.team === c.team).indexOf(c));
+            : arena ? (respawn ? arenaRespawn(arena, c.team) : arenaSpawn(arena, c.team, k()))
+            : respawn ? teamRespawn(c.team) : teamSpawn(c.team, k());
         Object.assign(c, { p: s.p, q: s.q, s: 0.3, hp: c.mh ?? 100, f: 0, alive: true, at: Date.now(), strikes: 0, respawnAt: 0, lastPvpHit: null });
         c.room.sim?.combat.clearHit(c.id); // a new life: no kill credit carries over from the last one (CR-03)
         const now = performance.now(); // the sim's clock: bot fire can't hurt a fresh spawn for GRACE_PERIOD
@@ -281,6 +291,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             if (rooms.size >= maxRooms) return reject(c, 'server full');
             const seed = Number.isInteger(m.seed) && m.seed > 0 ? m.seed >>> 0 : 1;
             room = { key, mode: m.mode, name, seed, hostId: null, tick: 0, players: new Map(), units: {}, score: [0, 0], stats: {}, quest: null, spawns: [], botPos: [], bossPos: null, match: null, ledger: {}, medals: createMedalTracker(), matchNo: 0, epoch: `${bootId}.${(++roomSeq).toString(36)}`, // ledger: each human's match XP (payXp); medals: the match's combat medals (awardMedals); matchNo: matches gone live; botPos, bossPos: for the dashboard; units: damage log for late joiners; stats: kills/deaths per pilot; quest + spawns: the Freaky mode plot
+                flags: null, // capture the flag: the two flags' engine (sim/flags.mjs), objective 'ctf' rooms only
                 sim: null, director: null, rosterKey: '[]', // server bots (serverBots modes, once the world is ready); rosterKey: the last BOT_ROSTER sent
                 hostBots: new Map(), hostBotKillAt: -Infinity, // host-run aces (CR-02): bot id → { name, at } as BOT last listed it; the last credited host-reported kill
                 emptySince: null }; // when its last player left (kept emptyRoomTtlMs for a rejoin)
@@ -288,11 +299,13 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             // The room's rules (MATCH-07/08, D-11): only the HELLO that creates a non-default room sets them, within the caps;
             // every 'lobby' room and every later joiner's HELLO leave them alone (Pitfall 8)
             const own = !!m.rules && typeof m.rules === 'object' && name !== DEFAULT_ROOM;
-            room.rules = own ? cleanRules(m.rules, { caps: roomCaps, defaults: match }, m.mode) : defaultRules(roomCaps, match, m.mode);
+            room.rules = own ? cleanRules(m.rules, { caps: roomCaps, defaults: match, overrides: matchOpt }, m.mode) : defaultRules(roomCaps, match, m.mode, matchOpt);
             room.teamSize = room.rules.teamSize;
             if (own) log(paint('2', `⚙ ${key} rules ${rulesText(room)}`));
             // Sweep B (test-only): a bench server lets the room's first HELLO size its teams; later HELLOs never change it
             if (bench && benchTeamSize > 0 && Number.isInteger(m.bts) && m.bts >= 1 && m.bts <= benchTeamSize) room.teamSize = m.bts;
+            // Capture the flag: the room's own flags at the arena's sites — on the sea floor until the World Manifest brings the terrain
+            if (MODES[m.mode].objective === 'ctf') room.flags = createFlags({ arena: arenaFor(MODES[m.mode]), heightAt: (x, z) => room.world.heightAt(x, z) });
             rooms.set(key, room);
             if (lifecycle(room)) enterPhase(room, 'warmup'); // a match mode starts with a warmup, before its first player is placed
         }
@@ -317,6 +330,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         send(c, MSG.WELCOME, { units: room.units, unitHp: room.world.ready ? room.world.unitHp() : undefined, quest: room.quest, spawns: room.spawns, match: lifecycle(room) ? matchMsg(room) : null,
             scoreLimit: lifecycle(room) ? limits(room).scoreLimit : undefined, timeLimitMs: lifecycle(room) ? limits(room).timeLimitMs : undefined, rules: room.rules, id: c.id, slot: c.slot, team: c.team, score: room.score, stats: room.stats, mode: room.mode, room: room.name, seed: room.seed, hostId: room.hostId, spawn,
             world: room.world.ready ? 'ready' : 'pending', bots: room.sim?.roster() ?? [],
+            arena: arenaFor(MODES[room.mode]) ?? undefined, ctf: room.flags ? room.flags.snapshot() : undefined, // the arena as data (OQ 9) and where the flags are
             players: [...room.players.values()].filter(p => p !== c).map(p => ({ id: p.id, name: p.name, slot: p.slot, team: p.team, pilot: p.pilot })) });
         broadcast(room, MSG.JOIN, { id: c.id, name: c.name, slot: c.slot, team: c.team, pilot: c.pilot }, c);
         syncBots(room); // a bot makes room for the new player
@@ -330,6 +344,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         if (!room || !room.players.delete(c.id)) return;
         delete room.stats[`p${c.id}`];
         delete room.ledger[`p${c.id}`]; // D-17: what it earned was already sent (MSG.XP); only the end's bonus needs presence
+        dropFlag(room, `p${c.id}`); // a carrier that leaves drops the flag where it was
         broadcast(room, MSG.LEAVE, { id: c.id });
         if (room.hostId === c.id) {
             room.hostId = room.players.size ? room.players.keys().next().value : null; // oldest remaining player
@@ -383,6 +398,12 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         room.sim.setScoring?.(scoring(room)); // bots earn no XP outside a live match (the sim gates it, 03-03)
         room.director = createBotDirector(room.sim, rng, { teamSize: room.teamSize ?? TEAM_SIZE });
         syncBots(room);
+        if (room.flags) { room.flags.reset(); sendFlags(room); } // the real terrain is under the poles now
+        if (room.match?.held) { // R8: the warmup waited for this — its clock starts now, and everyone's countdown with it
+            room.match.held = false;
+            broadcast(room, MSG.MATCH, matchMsg(room));
+            log(paint('2', `▶ ${room.key} warmup runs: the world is in`));
+        }
     }
     /**
      * The room's humans changed (join, leave, team): tell the sim who is there and let the director fill or trim the
@@ -399,6 +420,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         let statsChanged = false;
         for (const [id, bot] of before) {
             if (sim.bots.has(id)) continue;
+            dropFlag(room, id); // a trimmed carrier leaves the flag behind (Pitfall 8)
             broadcast(room, MSG.BOT_DOWN, { bot: id, name: bot.name, team: bot.team, gone: true });
             if (delete room.stats[`b:${bot.name}`]) statsChanged = true;
         }
@@ -455,6 +477,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         const xp = killer ? victim?.ace.xpValue ?? BOT_XP : killerBot ? BOT_XP * (ev.lvl ?? 1) : 0;
         broadcast(room, MSG.BOT_DOWN, { bot: ev.bot, name: ev.name, team: ev.team, by: killer ? killer.id : null, byBot: killerBot ? killerBot.name : null, byTeam, xp,
             crash: ev.crash ? true : undefined, col: col ? true : undefined, w: killer && !col ? ev.w : undefined }); // w: the player's killing weapon (career stats)
+        dropFlag(room, ev.bot, killer && byTeam !== null ? `p${killer.id}` : null);
         scoreDeath(room, `b:${ev.name}`, ev.team, killer ? `p${killer.id}` : killerBot ? `b:${killerBot.name}` : null, byTeam,
             { xp, weapon: col ? 'ram' : ev.w ?? null, victimTier: victim?.tierName ?? null, victimHuman: false });
         if (killer) log(paint('33', `☠ ${killer.name}#${killer.id} ➜ ${ev.name} (bot)${col ? ' collision' : ''}`) + paint('2', ` · ${room.key}`)); // players' kills only
@@ -488,6 +511,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             : mode.teams ? (killer ? killer.team : hints && (m.byTeam === 0 || m.byTeam === 1) && m.byTeam !== c.team ? m.byTeam : null) : null;
         c.alive = false; c.hp = 0; c.respawnAt = Date.now() + LIMITS.respawnMs;
         room.sim?.updateHuman(c.id, { alive: false });
+        dropFlag(room, `p${c.id}`, killer ? `p${killer.id}` : null);
         const bot = shot ? shot.name : hints && !killer && (byTeam !== null || (!mode.teams && m.bot)) ? String(m.bot ?? '').slice(0, 24) : null;
         if (shot && byTeam !== null) room.sim.creditKill(shot.bot, PVP_KILL_XP); // the bot levels up from its kill (D-11)
         broadcast(room, MSG.DOWN, { id: c.id, by: killer ? killer.id : null, byTeam, bot, w: killer ? c.lastPvpHit?.w : undefined }); // w: the killer's relayed weapon
@@ -514,6 +538,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         const byTeam = enemy && (enemy.team === 0 || enemy.team === 1) ? enemy.team : null;
         c.alive = false; c.hp = 0; c.respawnAt = Date.now() + LIMITS.respawnMs;
         room.sim?.updateHuman(c.id, { alive: false });
+        dropFlag(room, `p${c.id}`, enemy && pPlayer ? `p${pPlayer.id}` : null);
         if (enemy && pBot) room.sim.creditKill(pBot.id, PVP_KILL_XP, { bank: true }); // the bot is paid its kill (D-11), at its respawn if it is down
         broadcast(room, MSG.DOWN, { id: c.id, by: enemy && pPlayer ? pPlayer.id : null, byTeam, bot: enemy && pBot ? pBot.name : null, col: true });
         scoreDeath(room, `p${c.id}`, c.team, enemy ? (pBot ? `b:${pBot.name}` : `p${pPlayer.id}`) : null, byTeam,
@@ -728,10 +753,10 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
     const lifecycle = room => MODES[room.mode].match ?? null;
     /** The room's limits — the single source: its rules (room.rules: the creator's, or the server's defaults within the caps). */
     const limits = room => ({ scoreLimit: room.rules.scoreLimit, timeLimitMs: room.rules.timeLimitMs });
-    /** The log's line for a room's rules: "30 kills · 8 min · 5 v 5 · 10 humans". */
+    /** The log's line for a room's rules: "30 kills · 8 min · 5 v 5 · 10 humans" (capture the flag: "3 captures · …"). */
     function rulesText(room) {
         const r = room.rules, min = r.timeLimitMs / 60000;
-        return [`${r.scoreLimit} kills`, r.timeLimitMs > 0 ? `${+min.toFixed(2)} min` : 'no time limit', ...(MODES[room.mode].teams ? [`${r.teamSize} v ${r.teamSize}`] : []), `${r.maxHumans} humans`].join(' · ');
+        return [`${r.scoreLimit} ${MODES[room.mode].objective === 'ctf' ? 'captures' : 'kills'}`, r.timeLimitMs > 0 ? `${+min.toFixed(2)} min` : 'no time limit', ...(MODES[room.mode].teams ? [`${r.teamSize} v ${r.teamSize}`] : []), `${r.maxHumans} humans`].join(' · ');
     }
     /** Does a death score now? Always without a lifecycle; with one only while the match is live or in sudden death. */
     const scoring = room => !lifecycle(room) || room.match?.phase === 'live' || room.match?.phase === 'sudden';
@@ -750,7 +775,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
     }
     /**
      * The room's match enters `phase`. Warmup: a fresh start — scores reset, the server's bots start over (level 1, near
-     * their team's start) and every human is put back at its team's start; with no warmup it goes straight on to live.
+     * their team's start), every human is put back at its team's start and the flags go home; with no warmup it goes straight on to live.
      * Live: scores reset again (nothing scored in the warmup anyway) and the match gets its number. Warmup and live start
      * an empty XP ledger. Every phase: the sim learns whether kills count, and the room gets MATCH.
      */
@@ -762,6 +787,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             resetScore(room);
             room.director?.restart(wantedNames(room), [...room.players.values()].map(c => c.name)); // a nemesis takes the enemy ace's slot now; stats were just reset
             for (const c of room.players.values()) { c.alive = true; send(c, MSG.SPAWN, placeAtSpawn(c)); } // everyone back at their team's start
+            if (room.flags) { room.flags.reset(); sendFlags(room); } // a fresh match: both flags home
         } else if (phase === 'live') resetScore(room);
         room.sim?.setScoring?.(scoring(room));
         broadcast(room, MSG.MATCH, matchMsg(room));
@@ -777,18 +803,30 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             : typeof winner === 'string' ? `★ ${pilot ? `${pilot.name}#${pilot.id}` : winner} wins` : `★ ${winner ? 'Blue' : 'Red'} wins ${room.score.join(' : ')}`;
         log(paint('1;33', text) + paint('2', ` · ${reason} · ${room.key}`));
     }
-    /** The tick's share of the match: its clock runs only while the room has humans (paused when empty, carried on at a rejoin). */
+    /**
+     * The tick's share of the match: its clock runs only while the room has humans (paused when empty, carried on at a rejoin).
+     * → the ms it added (0 while paused): the objective engines run on the same clock (stepObjective).
+     * R8: an objective room's warmup waits for its sim — until the World Manifest is in there are no flags on real terrain
+     * and no bots, so a late upload must not spend the warmup, let alone the match (startSim lets the clock run).
+     */
     function advanceMatch(room, now) {
         const m = room.match;
-        if (!m) return;
-        if (!room.players.size) { m.lastAt = null; return; }
-        m.ms += m.lastAt === null ? 0 : Math.max(0, Math.min(1000, now - m.lastAt)); // one long stall can't skip a phase
+        if (!m) return 0;
+        if (!room.players.size) { m.lastAt = null; return 0; }
+        if (m.phase === 'warmup' && MODES[room.mode].objective && !room.sim) {
+            if (!m.held) { m.held = true; log(paint('2', `⏸ ${room.key} warmup held: no world yet`)); }
+            m.lastAt = null;
+            return 0;
+        }
+        const dt = m.lastAt === null ? 0 : Math.max(0, Math.min(1000, now - m.lastAt)); // one long stall can't skip a phase
+        m.ms += dt;
         m.lastAt = now;
         const { timeLimitMs } = limits(room);
         if (m.phase === 'warmup' && m.ms >= match.warmupMs) enterPhase(room, 'live');
         else if (m.phase === 'live' && timeLimitMs > 0 && m.ms >= timeLimitMs) timeUp(room); // exactly at the limit
         else if (m.phase === 'sudden' && m.ms >= match.suddenDeathMs) endMatch(room, 'draw', null); // still tied: a draw (D-10)
         else if (m.phase === 'end' && m.ms >= match.resultsMs) enterPhase(room, 'warmup');
+        return dt;
     }
     /**
      * The end's XP, per human still in the room: its ledger line (kills, objectives, medals — paid as earned) plus the
@@ -845,16 +883,67 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         else if (kind === 'ffa' && phase === 'live' && typeof killerKey === 'string' && killerKey.startsWith('p') && (room.stats[killerKey]?.k ?? 0) >= scoreLimit) endMatch(room, 'score', killerKey);
     }
 
+    // --- Capture the flag (MODES[mode].objective 'ctf', sim/flags.mjs) ---
+    /** FLAG to the room: where both flags are, with the event that changed them (none: a reset). */
+    function sendFlags(room, ev) { broadcast(room, MSG.FLAG, { ...room.flags.snapshot(), ev }); }
+    /** A pilot's name for the log, from a flag key ('p<id>' a human, else a server bot's id). */
+    function pilotName(room, key) {
+        const c = typeof key === 'string' && key.startsWith('p') ? room.players.get(Number(key.slice(1))) : null;
+        return c ? `${c.name}#${c.id}` : `${room.sim?.bots.get(key)?.name ?? key} (bot)`;
+    }
+    /**
+     * The tick's share of the room's objective, on the match clock's own delta (advanceMatch) and only while the match
+     * scores. Capture the flag: the flag engine sees every plane's accepted pose — humans by id, then the server's bots in
+     * sim order (two planes in one cylinder: the first one takes the flag) — and each event goes to the room; a capture
+     * scores, a pilot who returns its own flag by touching it is paid CTF_XP.return.
+     */
+    function stepObjective(room, dtMs) {
+        if (!room.flags || !scoring(room)) return;
+        const planes = [...room.players.values()].sort((a, b) => a.id - b.id).map(c => ({ key: `p${c.id}`, team: c.team, p: c.p, alive: c.alive }));
+        for (const bot of room.sim?.bots.values() ?? []) {
+            const { x, y, z } = bot.ace.group.position;
+            planes.push({ key: bot.id, team: bot.team, p: [x, y, z], alive: bot.alive });
+        }
+        for (const ev of room.flags.step(dtMs, planes)) {
+            sendFlags(room, ev);
+            if (ev.type === 'capture') scoreCapture(room, ev.team, ev.by);
+            else if (ev.type === 'return' && ev.by !== null) payXp(room, ev.by, CTF_XP.return, 'objective'); // payXp pays humans only
+        }
+    }
+    /**
+     * A capture: one point for `team`, CTF_XP.capture for a human carrier, then the generic limits — the capture limit ends
+     * the match, and in sudden death the first capture does. Like every score, only while the match is live.
+     */
+    function scoreCapture(room, team, carrierKey) {
+        if (!scoring(room)) return;
+        room.score[team]++;
+        payXp(room, carrierKey, CTF_XP.capture, 'objective'); // before the limits, so the deciding capture is on the ledger
+        broadcast(room, MSG.SCORE, { score: room.score, stats: room.stats });
+        log(paint('1;36', `⚑ ${pilotName(room, carrierKey)} captures for ${team ? 'Blue' : 'Red'} ${room.score.join(' : ')}`) + paint('2', ` · ${room.key}`));
+        checkLimits(room, carrierKey);
+    }
+    /**
+     * Plane `key` is gone (down, left, trimmed): the flag it carried, if any, falls where it was, and a human who shot the
+     * carrier down (`killerKey`, an enemy the server credited) is paid CTF_XP.carrierKill.
+     */
+    function dropFlag(room, key, killerKey = null) {
+        const ev = room.flags?.drop(key);
+        if (!ev) return;
+        sendFlags(room, ev);
+        payXp(room, killerKey, CTF_XP.carrierKill, 'objective');
+    }
+
     /**
      * A death in a running match (BOT-10): in a teams mode the killer's team scores (byTeam), and a death with no enemy
      * credit — a crash, a teammate collision, a DOWN with no server record — gives the victim's other team the point.
+     * Not where the mode's score is something else (MODES[mode].killScore false — capture the flag: only a capture scores).
      * Then the kills and deaths (tally), a human killer's XP (payXp, before the limits so the deciding kill is on the
      * ledger) and the match's limits (checkLimits). Outside a live match (warmup, results) nothing scores.
      * `info`: { xp (what the kill pays), weapon, victimTier, victimHuman } — what the medals (03-07) will read.
      */
     function scoreDeath(room, victimKey, victimTeam, killerKey, byTeam, info = {}) {
         if (!scoring(room)) return;
-        if (MODES[room.mode].teams && (victimTeam === 0 || victimTeam === 1)) room.score[byTeam === 0 || byTeam === 1 ? byTeam : 1 - victimTeam]++;
+        if (MODES[room.mode].killScore !== false && MODES[room.mode].teams && (victimTeam === 0 || victimTeam === 1)) room.score[byTeam === 0 || byTeam === 1 ? byTeam : 1 - victimTeam]++;
         const credited = tally(room, victimKey, victimTeam, killerKey, byTeam);
         if (credited) payXp(room, killerKey, info.xp, 'kill');
         awardMedals(room, victimKey, credited ? killerKey : null, info);
@@ -1072,7 +1161,8 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         room.tick++;
         if (!room.world.ready) offerUpload(room, now); // the uploader left, its token expired or its upload failed: ask again
         for (const c of room.players.values()) if (!c.alive && now >= c.respawnAt) send(c, MSG.SPAWN, placeAtSpawn(c, true));
-        advanceMatch(room, now); // the match clock (paused while the room is empty)
+        const matchDt = advanceMatch(room, now); // the match clock (paused while the room is empty)
+        stepObjective(room, matchDt); // capture the flag: pickups, captures and the ground timer, on that clock
         if (room.sim) { // the server's bots: respawns due, then the 60 Hz steps owed (none while no human is in the room)
             if (room.players.size) room.director.tick(performance.now());
             room.sim.advance(performance.now());
