@@ -37,6 +37,9 @@
 // carrier that goes down, leaves or is trimmed drops its flag: it comes down on a parachute on the match clock (anyone
 // flying through it catches or returns it; 30 s after landing it goes home), or — dropped beyond the arena's caution line —
 // is home at once. Nothing a client sends lets go of a flag. An objective room's warmup clock waits for the room's sim (the World Manifest).
+// The arena's wall (D-05): an arena room is bounded by the table's hard bounds. A pose the server accepted that lies past
+// them is that pilot's death at once (DOWN wall: true — nobody's kill, nobody's point); the room's bots turn back before
+// the wall and go down past it too (sim/roomSim.mjs), and they spawn and patrol inside the arena (sim/botDirector.mjs).
 // One default room per mode ('lobby') is always listed; a room starts running when its first player joins. Only the game's own files are served over HTTP.
 // When its last player leaves, a room is kept emptyRoomTtlMs (paused: its bots don't fly, nothing scores) with its seed,
 // manifest, score and bots, so a player who rejoins carries on; after that it is deleted (0: at once).
@@ -64,7 +67,7 @@ import { createRoomWorld } from './world.mjs';
 import { BOT_HIT_BUDGET_PER_S, BOT_HIT_REACH, BOT_XP, RAM_RANGE, createRoomSim } from './sim/roomSim.mjs';
 import { createBotDirector } from './sim/botDirector.mjs';
 import { createFlags } from './sim/flags.mjs';
-import { arenaFor, arenaRespawn, arenaSpawn } from '../src/net/arena.js';
+import { arenaFor, arenaRespawn, arenaSpawn, zoneOf } from '../src/net/arena.js';
 import { cleanNemesis } from '../src/net/callsigns.js';
 import { mulberry32 } from '../src/sim/rng.js';
 import { cleanPilot, DRAW_BONUS, MEDALS, WIN_BONUS } from '../src/career/catalog.js';
@@ -361,7 +364,11 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         log(`- ${c.name}#${c.id} ← ${room.key} (${room.players.size}) ${c.ip}`);
     }
 
-    /** Accept a plane report if it is physically possible since the last accepted one. */
+    /**
+     * Accept a plane report if it is physically possible since the last accepted one. In an arena room the accepted pose is
+     * then tested against the arena's wall: past the hard bounds the pilot is down at once (T-04-08: only a pose that passed
+     * the speed and bounds checks is ever zoned, so a made-up jump is refused like any other and decides nothing).
+     */
     function acceptState(c, m) {
         if (!c.alive || !isVec(m.p, 3) || !isVec(m.q, 4)) return;
         // The server's bots fly and aim at this pose (CR-01): a rotation is a unit quaternion (normalised here), a speed
@@ -380,6 +387,8 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         const cap = MODES[c.room.mode].levelCap, maxHp = cap ? maxHpAtLevel(cap) : MAX_REPORTED_HP; // tdm: no more than level 3's HP (T-03-13)
         Object.assign(c, { p: round(m.p, 2), q: round(m.q.map(v => v / qLen), 4), s: Math.max(0, Math.min(MAX_PLANE_SPEED, +m.s || 0)), mh: Math.max(1, Math.min(maxHp, +m.mh || 100)), hp: Math.max(0, Math.min(maxHp, +m.hp || 0)), f: (m.f | 0) & 3, at: now, strikes: 0 });
         c.room.sim?.updateHuman(c.id, { p: c.p, q: c.q, s: c.s, t: performance.now() }); // what the server's bots see and shoot at
+        const arena = arenaFor(MODES[c.room.mode]);
+        if (arena && zoneOf(arena, c.p[0], c.p[2]) === 'out') downPlayer(c, {}, null, { wall: true }); // D-05: the wall is instant death
     }
 
     // --- Server bots (serverBots modes) ---
@@ -396,9 +405,10 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
     function startSim(room) {
         if (!MODES[room.mode].serverBots || room.sim || !room.world.ready) return;
         const rng = mulberry32((room.seed ^ 0x5eed) >>> 0); // one seed, one match: every bot draw comes from the room's own stream
-        room.sim = createRoomSim({ world: room.world, rng, onEvent: ev => simEvent(room, ev), levelCap: MODES[room.mode].levelCap ?? null });
+        const arena = arenaFor(MODES[room.mode]); // an arena mode (ctf): the bots stay inside it, spawn at its starts and die at its wall
+        room.sim = createRoomSim({ world: room.world, rng, onEvent: ev => simEvent(room, ev), levelCap: MODES[room.mode].levelCap ?? null, arena });
         room.sim.setScoring?.(scoring(room)); // bots earn no XP outside a live match (the sim gates it, 03-03)
-        room.director = createBotDirector(room.sim, rng, { teamSize: room.teamSize ?? TEAM_SIZE });
+        room.director = createBotDirector(room.sim, rng, { teamSize: room.teamSize ?? TEAM_SIZE, arena });
         syncBots(room);
         if (room.flags) { room.flags.reset(); sendFlags(room); } // the real terrain is under the poles now
         if (room.match?.held) { // R8: the warmup waited for this — its clock starts now, and everyone's countdown with it
@@ -492,13 +502,16 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
      * (scoreDeath then gives the other team the point, BOT-10).
      * `collision` ({ bot } or { player }: the plane it collided with) is server-internal only — set by the ram paths the
      * server checked, never from a client message (T-adz-01): the partner, when an enemy still in the room, gets the kill.
+     * `extra` is server-internal too: the server's own reason for this death, merged into DOWN — { wall: true } (the pose
+     * it accepted lies past the arena's wall). Such a death is nobody's kill: no relayed hit, no bot's last hit and no
+     * hint is credited (any last-hit record is used up all the same), so it scores as a death with no enemy credit.
      */
-    function downPlayer(c, m, collision = null) {
+    function downPlayer(c, m, collision = null, extra = null) {
         const room = c.room, mode = MODES[room.mode];
         if (!c.alive) return;
         if (collision) { downInCollision(c, collision); return; }
         // The client's `by` names its killer only if the server relayed that player's hit to it (no gifted credit)
-        let killer = mode.pvp && m.by !== c.id && c.lastPvpHit?.by === m.by ? room.players.get(m.by) ?? null : null;
+        let killer = !extra && mode.pvp && m.by !== c.id && c.lastPvpHit?.by === m.by ? room.players.get(m.by) ?? null : null;
         if (killer && mode.teams && killer.team === c.team) killer = null; // no friendly fire, so no teamkill credit
         // Server bots: the server's own record of the last bot hit (<= LAST_HIT_MS) decides, and the client's bot /
         // byTeam hint is ignored - unless a player's hit the server relayed (HIT) came later: then it's that player's kill
@@ -506,9 +519,10 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         let shot = mode.serverBots ? room.sim?.combat.lastHitBy(c.id, now) ?? null : null;
         room.sim?.combat.clearHit(c.id); // used up: one hit credits one death (CR-03)
         if (shot && !room.sim.bots.has(shot.bot)) shot = null; // a bot gone from the room scores nothing (WR-09)
+        if (extra) shot = null; // the server's own word (the wall): no bot is credited either
         if (shot && killer && c.lastPvpHit?.by === killer.id && c.lastPvpHit.at > shot.at) shot = null;
         if (shot) killer = null;
-        const hints = !mode.serverBots;
+        const hints = !mode.serverBots && !extra;
         const byTeam = shot ? (shot.team !== c.team ? shot.team : null)
             : mode.teams ? (killer ? killer.team : hints && (m.byTeam === 0 || m.byTeam === 1) && m.byTeam !== c.team ? m.byTeam : null) : null;
         c.alive = false; c.hp = 0; c.respawnAt = Date.now() + LIMITS.respawnMs;
@@ -516,13 +530,13 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         dropFlag(room, `p${c.id}`, killer ? `p${killer.id}` : null);
         const bot = shot ? shot.name : hints && !killer && (byTeam !== null || (!mode.teams && m.bot)) ? String(m.bot ?? '').slice(0, 24) : null;
         if (shot && byTeam !== null) room.sim.creditKill(shot.bot, PVP_KILL_XP); // the bot levels up from its kill (D-11)
-        broadcast(room, MSG.DOWN, { id: c.id, by: killer ? killer.id : null, byTeam, bot, w: killer ? c.lastPvpHit?.w : undefined }); // w: the killer's relayed weapon
+        broadcast(room, MSG.DOWN, { id: c.id, by: killer ? killer.id : null, byTeam, bot, w: killer ? c.lastPvpHit?.w : undefined, ...extra }); // w: the killer's relayed weapon
         // The hint's name stays in DOWN for the kill feed, but a stats row only for a bot the server knows (WR-04): its own, or
         // one the host listed lately — a victim's free text can't fill the stats table
         const botKey = bot && (shot || hostListsBot(room, bot)) ? `b:${bot}` : null;
         scoreDeath(room, `p${c.id}`, c.team, killer ? `p${killer.id}` : botKey, byTeam,
             { xp: killer ? PVP_KILL_XP : 0, weapon: killer ? c.lastPvpHit?.w ?? null : null, victimTier: null, victimHuman: true });
-        log(paint('31', `☠ ${killer ? `${killer.name}#${killer.id} ➜ ` : bot ? `${bot} (bot) ➜ ` : ''}${c.name}#${c.id} down`) + paint('2', ` · ${room.key}`));
+        log(paint('31', extra?.wall ? `✕ ${c.name}#${c.id} hit the wall` : `☠ ${killer ? `${killer.name}#${killer.id} ➜ ` : bot ? `${bot} (bot) ➜ ` : ''}${c.name}#${c.id} down`) + paint('2', ` · ${room.key}`));
     }
 
     /**

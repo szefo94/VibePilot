@@ -796,11 +796,12 @@ try {
             { nearestBase: Math.min(...wc.bases.map(b => b.d)), bases: wc.bases.length, want: wc.want, skipped: wc.skipped, nearestHostile: wc.nearestHostile, keepOut: wc.keepOut, hostileFire: [wc.hostileFire, wd.hostileFire],
                 hash: [wc.state.h, wd.state.h, room().world.hash], tdmHash, mismatches: mp.stats().worldMismatches });
         // Carrier circles in gun range of a hostile ground unit: nothing fires. As a control the page's rule is then turned
-        // back on (the test's own setRules — no link, setting or message can do that): the same guns open up at once
+        // back on (the test's own setRules — no link, setting or message can do that): the same guns open up at once.
+        // The unit is one inside the arena's safe area: a pilot held past the wall is downed by the server (plan 03)
         {
             const spot = await C.evaluate(async () => {
-                const { groundUnits } = await import('./src/entities/registry.js'), v = new THREE.Vector3();
-                const u = groundUnits.find(g => g.userData.isHostile && g.userData.hp > 0);
+                const { groundUnits } = await import('./src/entities/registry.js'), { ARENAS, zoneOf } = await import('./src/net/arena.js'), v = new THREE.Vector3();
+                const u = groundUnits.find(g => g.userData.isHostile && g.userData.hp > 0 && zoneOf(ARENAS.islands, g.getWorldPosition(v).x, v.z) === 'safe');
                 if (!u) return null;
                 u.getWorldPosition(v);
                 return [+v.x.toFixed(1), Math.min(130, +(v.y + 90).toFixed(1)), +v.z.toFixed(1)];

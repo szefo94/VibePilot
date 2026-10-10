@@ -4,7 +4,11 @@
 // sends snapshot() in SNAP and roster() in BOT_ROSTER. Everything that flies or decides lives in src/sim; this
 // module is only the world adapter around it (what a bot can see, hit and collide with) and the room's bookkeeping.
 //
-//   createRoomSim({ world, rng, onEvent, hitWindowMs?, playerHitR?, levelCap? })   (hitWindowMs, playerHitR: combat.mjs measurement knobs)
+//   createRoomSim({ world, rng, onEvent, hitWindowMs?, playerHitR?, levelCap?, arena? })   (hitWindowMs, playerHitR: combat.mjs measurement knobs)
+//     arena     the arena the room plays in (src/net/arena.js ARENAS row; capture the flag) or null (the default: TDM, as before).
+//               With one, the brain's world has `arena` — past the soft line (half-way into the caution band) a bot bends its
+//               heading back inside — and a bot whose step ends past the hard bounds is down at once (a crash, no credit: D-05,
+//               the wall is as deadly for bots as for players)
 //     levelCap  the mode's in-match level cap (MATCH-06, D-09; server.mjs passes MODES[mode].levelCap — TDM: 3) or null:
 //               a bot's level keeps counting past it, but its max HP and skill stop rising (the adapter's optional
 //               levelCap, read by the shared brain). Null (the default) leaves bots uncapped, as before
@@ -34,9 +38,14 @@
 // partner (col), and the human with it; server.mjs credits each with the other's kill (BOT-10). A damage claim from a shooter whose last pose report is too old for the bots to hit it is
 // refused (reporting).
 //
-// Bots are { id: 'b<n>', name, team, tierName, ace, alive }; ace = createAce(...) with a bare Object3D body, its tier
+// Bots are { id: 'b<n>', name, team, tierName, spec, ace, alive }; ace = createAce(...) with a bare Object3D body, its tier
 // stored on it (ace.tier = RIVAL_SKILL[tierName]) and read through adapter.tier(ace) — never from browser settings.
 // Bots step in stable id order, so one seed gives one match.
+// A bot's spec (addBot) stays on its record, and every brain it gets — at its spawn, each respawn and a fresh match — is
+// built from it (makeAce): rally, waypoint, patrol, farms, quiet. Without those keys it is a TDM bot: its first leg is its
+// own spot at the centre pole (flagWaypoint, three rng draws), it rallies there, patrols around the pole and farms.
+// `rally: false` makes it an arena bot (R2): no pole waypoint is drawn and it never rallies, so its brain starts with no
+// waypoint at all and patrols `patrol` (the director gives it the arena's) from its first step — after every respawn too.
 //
 // Chaser cap (BOT-06): at most MAX_CHASERS bots newly take the same human as their target. A human whose chasers
 // (other living bots with ai.targetId === that id, counted at the moment a bot looks, so bots later in the same
@@ -63,6 +72,7 @@ import { bombBlast, createAce, rewardAce, skillOf, stepAce, stepAceBomb } from '
 import { DIFFICULTY_PRESETS, MISSILE_FINAL_SPEED, NAPALM_DURATION, NAPALM_TICK_INTERVAL, RIVAL, RIVAL_SKILL, bombAoERadius, bombCooldownTime, bombDamage,
     bulletDamage, bulletLife, bulletSpeed, ceilingLevel, gravity, groundLevel, maxSpeed, missileAoERadius, missileDamage, missileLife, napalmDamage,
     napalmRadius, shootCooldownTime } from '../../src/config.js';
+import { arenaInward, arenaOutsideSoft, zoneOf } from '../../src/net/arena.js';
 import { BOT_FLAGS, UNIT_WEAPONS } from '../../src/net/protocol.js';
 import { FLAG, flagPatrol, flagWaypoint } from '../../src/net/teamFlag.js';
 import { airframeHit } from './airframe.mjs';
@@ -136,7 +146,7 @@ const NONE = Object.freeze([]);
 const r2 = v => +v.toFixed(2), r3 = v => +v.toFixed(3), r4 = v => +v.toFixed(4);
 const okVec = (v, n) => Array.isArray(v) && v.length === n && v.every(Number.isFinite);
 
-export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = undefined, playerHitR = undefined, levelCap = null }) {
+export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = undefined, playerHitR = undefined, levelCap = null, arena = null }) {
     const bots = new Map();   // id → bot, in id order (ids only grow)
     const humans = new Map(); // id → { id, team, name, alive, posed, position, quaternion, speed, target }
     let nextId = 1, frame = 0, t = 0, clock = 0;
@@ -179,16 +189,22 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
     const bombs = []; // falling: { position, v, weapon, owner } (stepAceBomb)
     let fx = [];      // SNAP.fx queue
 
-    /** A fresh body and brain for `bot` (spawn or respawn): level, max HP and XP carry over when given. */
-    function makeAce(bot, { p, q, level = 1, maxHp = null, xp = 0, rally = true, waypoint = null }) {
+    /**
+     * A fresh body and brain for `bot` (spawn, respawn or a fresh match): level, max HP and XP carry over when given. What
+     * kind of pilot it is comes from its record's spec, never from the caller, so a respawn cannot turn an arena bot back
+     * into a TDM one (R2): `rally: false` draws no pole waypoint and sets no rally.
+     */
+    function makeAce(bot, { p, q, level = 1, maxHp = null, xp = 0 }) {
         const tier = RIVAL_SKILL[bot.tierName], ground = flagGround();
+        const spec = bot.spec ?? {}, arenaBot = spec.rally === false;
         const group = new Object3D();
         group.position.set(p[0], p[1], p[2]);
         group.quaternion.set(q[0], q[1], q[2], q[3]);
         group.updateMatrixWorld(true);
         const hp = maxHp ?? Math.round(RIVAL.baseHp * tier.hp * (1 + RIVAL.hpPerAce * (level - 1)));
         const ace = createAce({ id: bot.id, callsign: bot.name, group, hp, xp: BOT_XP, level, tier, lastKnown: group.position.clone(),
-            waypoint: waypoint ?? flagWaypoint(rng, ground), patrol: flagPatrol(ground), farms: true, rally, quiet: true });
+            waypoint: arenaBot ? null : (spec.waypoint ?? flagWaypoint(rng, ground)), patrol: spec.patrol ?? flagPatrol(ground),
+            farms: spec.farms ?? true, rally: arenaBot ? false : true, quiet: spec.quiet ?? true });
         ace.tier = tier;
         ace.team = bot.team; // its bullets never hit its own team (combat.mjs)
         ace.xp = xp;
@@ -284,6 +300,8 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
         midAir: (ace, other) => midAir(botOf(ace), botOf(other)),
     };
     if (levelCap != null) adapter.levelCap = levelCap; // D-09: HP and skill stop rising here (src/sim/ace.js); absent = uncapped
+    // D-05: a smaller play area. Absent (TDM), the brain runs exactly what it did and draws nothing more (Pitfall 4)
+    if (arena) adapter.arena = { outsideSoft: p => arenaOutsideSoft(arena, p.x, p.z), inward: (p, out) => arenaInward(arena, p.x, p.z, out) };
 
     /**
      * Bot `a` flew into bot `b` (BOT-10): both go down, `b` first (the rammed plane is scored first), each with the other
@@ -310,9 +328,9 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
     }
     const combat = createCombat({ rng, onEvent: ev => onEvent(ev), hitBot, enemyDamage: DIFFICULTY.enemyDamage, windowMs: hitWindowMs, playerHitR });
 
-    /** A new bot: { name, team, tierName, p, q, waypoint?, rally? } → the bot record. */
+    /** A new bot: { name, team, tierName, p, q, rally?, waypoint?, patrol?, farms?, quiet? } → the bot record (the spec stays on it). */
     function addBot(spec) {
-        const bot = { id: `b${nextId++}`, name: spec.name, team: spec.team, tierName: spec.tierName, ace: null, alive: true,
+        const bot = { id: `b${nextId++}`, name: spec.name, team: spec.team, tierName: spec.tierName, spec, ace: null, alive: true,
             downAt: null, respawnAt: null, shots: 0, firedAt: -Infinity, moved: 0, history: [], owedXp: 0 }; // owedXp: kill XP banked while down
         bot.target = botTarget(bot);
         bot.ace = makeAce(bot, spec);
@@ -333,8 +351,8 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
 
     /**
      * Bring a downed bot back at { p, q } (D-16): the same id, name and tier, its level, max HP and XP kept, full HP and
-     * ammo, a fresh brain rallying to a new flag waypoint; kill XP banked while it was down (a collision kill) is paid
-     * now. False when the bot is unknown or alive.
+     * ammo, a fresh brain from its spec (a TDM bot rallies to a new flag waypoint; an arena bot does not); kill XP banked
+     * while it was down (a collision kill) is paid now. False when the bot is unknown or alive.
      */
     function respawnBot(id, { p, q }) {
         const bot = bots.get(id);
@@ -476,6 +494,10 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
             const q = bot.ace.group.quaternion;
             if (bot.alive && !(Number.isFinite(pos.x + pos.y + pos.z) && Number.isFinite(q.x + q.y + q.z + q.w))) {
                 downBot(bot.id, null, { crash: true }); // a non-finite pose never crashes or respawns by itself: down it (CR-01)
+                continue;
+            }
+            if (arena && bot.alive && zoneOf(arena, pos.x, pos.z) === 'out') {
+                downBot(bot.id, null, { crash: true }); // past the arena's wall: instant death, for bots as for players (D-05)
                 continue;
             }
             bot.moved += Math.hypot(pos.x - x, pos.y - y, pos.z - z);

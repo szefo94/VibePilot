@@ -40,6 +40,10 @@
  *   levelCap?                optional (D-09): the level its HP and skill stop growing at; levels keep counting.
  *                            The multiplayer room sim sets it for capped modes; single-player's spWorld never does, so its
  *                            numbers and rng draws are unchanged
+ *   arena?                   optional { outsideSoft(p), inward(p, out) }: a smaller play area (multiplayer CTF) — past its
+ *                            soft line the ace bends its heading back inside, as it does at the map edge. Absent in
+ *                            single-player and TDM: without world.arena the brain runs exactly the instructions it did
+ *                            and draws no rng value more
  * Vectors passed to callbacks are scratch: copy them, never keep them.
  */
 import { MAP_BOUNDARY, RIVAL, acceleration, bombAoERadius, bombDamage, ceilingLevel, deceleration, gravity, groundLevel, maxPitchRate, maxRollRate, maxSpeed, maxYawRate, minSpeed, napalmDamage, napalmRadius, rotAccel, waterLevel } from '../config.js';
@@ -264,7 +268,7 @@ function avoidTraffic(ace, T, des, world) {
     if (_tmp2.lengthSq() > 0) des.addScaledVector(_tmp2, 1.5).normalize();
 }
 
-/** Bend the desired heading away from the floor, ceiling and map edge (look-ahead). */
+/** Bend the desired heading away from the floor, ceiling and map edge (look-ahead), and back inside the world's arena when it has one. */
 function applySafety(ace, des, world) {
     const p = ace.group.position;
     _tmp.set(0, 0, 1).applyQuaternion(ace.group.quaternion);
@@ -275,6 +279,7 @@ function applySafety(ace, des, world) {
     else if (p.y > roof || yAhead > roof) des.y = Math.min(des.y, -0.3);
     const lim = MAP_BOUNDARY * RIVAL.boundaryFrac;
     if (Math.abs(p.x) > lim || Math.abs(p.z) > lim) des.lerp(_tmp2.set(-p.x, 0, -p.z).normalize(), 0.6);
+    if (world.arena && world.arena.outsideSoft(p)) des.lerp(world.arena.inward(p, _tmp2), 0.6); // only a multiplayer arena room sets world.arena
     des.normalize();
 }
 

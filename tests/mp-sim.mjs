@@ -3,7 +3,7 @@
 import { Vector3 } from '../three.module.min.js';
 import { GRACE_PERIOD, RIVAL, RIVAL_SKILL, ceilingLevel, groundLevel, missileLife, waterLevel } from '../src/config.js';
 import { LIMITS, MODES, cleanName, cleanRules } from '../src/net/protocol.js';
-import { ARENAS, arenaFor, arenaRespawn, arenaSpawn, flagPole, insideCylinder, keepOutSites, zoneOf } from '../src/net/arena.js';
+import { ARENAS, arenaFor, arenaInward, arenaOutsideSoft, arenaPatrol, arenaRespawn, arenaSpawn, arenaWaypoint, flagPole, insideCylinder, keepOutSites, zoneOf } from '../src/net/arena.js';
 import { CALLSIGN_FIRST, CALLSIGN_SECOND } from '../src/net/callsigns.js';
 import { FLAG, flagTopY } from '../src/net/teamFlag.js';
 import { mulberry32 } from '../src/sim/rng.js';
@@ -1117,6 +1117,127 @@ const TO_LEVEL_3 = RIVAL.xpPerLevel * 1 + RIVAL.xpPerLevel * 2, LEVEL_3_TO_5 = R
             && cleanRules({ sl: 7, tl: 5 }, {}, 'ctf').timeLimitMs === 300000 && tdm.scoreLimit === 30 && tdm.timeLimitMs === 480000 && cleanRules({ sl: 50 }, {}, 'tdm').scoreLimit === 50
             && pvp.scoreLimit === 30 && cleanRules({ sl: 500 }, {}, 'pvp').scoreLimit === 200 && forced.timeLimitMs === 0 && forced.scoreLimit === 3
             && MODES.ctf.killScore === false && MODES.ctf.objective === 'ctf' && MODES.tdm.killScore === undefined, { ctf, tdm, forced });
+    }
+}
+
+// --- Phase 4, plan 03: the arena's wall for the server's bots (D-05) ---------------------------------------------
+{
+    const A = ARENAS.islands;
+    /** A capture-the-flag room of server bots only: the sim and the director both play in arena A. */
+    const arenaRoom = (seed, { onEvent, rng = mulberry32(seed) } = {}) => {
+        const world = hillyWorld(), sim = createRoomSim({ world, rng, onEvent, arena: A });
+        const director = createBotDirector(sim, rng, { arena: A });
+        director.sync([0, 0], 0);
+        return { sim, director, world };
+    };
+    /** The centre of a team's start line (the middle of its respawn disk). */
+    const startOf = team => arenaSpawn(A, team, 2).p;
+    const pos = b => b.ace.group.position;
+    const inDisk = (b, slack = 0.01) => Math.hypot(pos(b).x - startOf(b.team)[0], pos(b).z - startOf(b.team)[2]) <= A.respawn.radius + slack;
+
+    {   // arenaHelpers: the bots' turn-back line is half-way into the caution band, inward points at the centre, and the
+        // role areas come from the table's routes
+        const sx = A.bounds.x - A.caution / 2, sz = A.bounds.z - A.caution / 2, v = new Vector3();
+        const soft = !arenaOutsideSoft(A, sx, 0) && arenaOutsideSoft(A, sx + 0.01, 0) && arenaOutsideSoft(A, -sx - 0.01, 0) && !arenaOutsideSoft(A, 0, sz)
+            && arenaOutsideSoft(A, 0, sz + 0.01) && arenaOutsideSoft(A, 0, -sz - 0.01) && !arenaOutsideSoft(A, 0, 0) && sx === 725 && sz === 925
+            && zoneOf(A, sx + 0.01, 0) === 'caution';                           // the line lies inside the wall: a bot turns before it dies
+        const inward = arenaInward(A, 300, -400, v) === v && Math.abs(v.x + 0.6) < 1e-12 && v.y === 0 && Math.abs(v.z - 0.8) < 1e-12;
+        const hunt = arenaPatrol(A, 0, 'hunt'), defend = arenaPatrol(A, 1, 'defend'), attack = arenaPatrol(A, 1, 'attack');
+        const areas = hunt.center.x === A.routes.hunt.center.x && hunt.center.z === A.routes.hunt.center.z && hunt.radius === A.routes.hunt.radius
+            && defend.center.z === A.flags[1].z && defend.radius === A.routes.defend.radius && attack.center.z === A.flags[0].z && attack.radius <= A.pickup.r
+            && hunt.center !== A.routes.hunt.center;                            // a copy: a brain can never write into the table
+        const rng = mulberry32(3);
+        let n = 0;
+        const legs = Array.from({ length: 50 }, () => arenaWaypoint(A, 0, 'defend', () => (n++, rng())));
+        const waypoints = n === 150 && legs.every(w => Math.abs(w.x - A.flags[0].x) <= defend.radius && Math.abs(w.z - A.flags[0].z) <= defend.radius
+            && w.y >= A.starts.y && w.y <= A.starts.y + A.respawn.dy && zoneOf(A, w.x, w.z) !== 'out');
+        check('arenaHelpers', soft && inward && areas && waypoints, { soft, inward, areas, waypoints });
+    }
+
+    {   // arenaKeepsBots: a 5 v 5 of server bots over 60 s — every bot starts inside its team's respawn disk, none is alive
+        // past the wall at any step, and the turn-back line keeps them off it (wall deaths are counted from the sim's events)
+        const walls = [];
+        const { sim, director } = arenaRoom(7, { onEvent: ev => {
+            if (ev.type !== 'botDown' || !ev.crash) return;
+            const p = pos(sim.bots.get(ev.bot));
+            if (zoneOf(A, p.x, p.z) === 'out') walls.push([ev.bot, Math.round(p.x), Math.round(p.z)]);
+        } });
+        const starts = sim.bots.size === 10 && [...sim.bots.values()].every(b => inDisk(b) && zoneOf(A, pos(b).x, pos(b).z) !== 'out');
+        const kind = [...sim.bots.values()].every(b => b.ace.farms === false && b.ace.patrol.radius === A.routes.hunt.radius && b.ace.ai.rally === null);
+        let outside = 0, respawns = 0, badRespawns = 0, farthest = 0;
+        for (let i = 0; i < 3600; i++) {
+            sim.step(1);
+            const up = new Set(living(sim).map(b => b.id));
+            director.tick(sim.clock);
+            for (const b of living(sim)) {
+                if (!up.has(b.id)) { respawns++; if (zoneOf(A, pos(b).x, pos(b).z) === 'out') badRespawns++; }
+                if (Math.abs(pos(b).x) > A.bounds.x || Math.abs(pos(b).z) > A.bounds.z) outside++;
+                farthest = Math.max(farthest, Math.abs(pos(b).x) / A.bounds.x, Math.abs(pos(b).z) / A.bounds.z);
+            }
+        }
+        check('arenaKeepsBots', starts && kind && outside === 0 && badRespawns === 0 && respawns > 0 && walls.length === 0 && sim.adapter.arena !== undefined,
+            { starts, kind, outside, respawns, badRespawns, walls, farthest: +farthest.toFixed(3) });
+    }
+
+    {   // arenaBotCrashesPastWall: a bot past the hard bounds is down in that very step — a crash, nobody's kill; one in the
+        // caution band flies on; and a room without an arena has no wall there at all
+        const run = (arena, x) => {
+            const events = [], sim = createRoomSim({ world: hillyWorld(), rng: mulberry32(9), onEvent: ev => events.push(ev), arena });
+            const bot = sim.addBot({ name: 'Edge', team: 0, tierName: 'medium', p: [x, 80, 0], q: [0, 0, 0, 1], rally: false });
+            sim.step(1);
+            return { events, alive: bot.alive, snap: sim.snapshot().length };
+        };
+        const past = run(A, A.bounds.x + 20), band = run(A, A.bounds.x - 20), tdm = run(null, A.bounds.x + 20), e = past.events[0];
+        check('arenaBotCrashesPastWall', A.bounds.x + 20 === 820 && past.events.length === 1 && e.type === 'botDown' && e.crash === true && e.by === null && !('col' in e)
+            && !past.alive && past.snap === 0 && band.events.length === 0 && band.alive && tdm.events.length === 0 && tdm.alive, { past, band: band.alive, tdm: tdm.alive });
+    }
+
+    {   // arenaBotsNoPoleRally (R2, trap T1): an arena bot draws no TDM pole waypoint — three rng draws fewer than the same
+        // addBot in a TDM room — and has no rally and no first waypoint after its spawn, after a respawn and after a fresh
+        // match; a TDM bot rallies to the pole after each of the three
+        const counted = arena => {
+            const base = mulberry32(41);
+            let n = 0;
+            const rng = () => (n++, base());
+            const sim = createRoomSim({ world: hillyWorld(), rng, arena });
+            const before = n;
+            const bot = sim.addBot({ name: 'Probe', team: 0, tierName: 'medium', p: [0, 80, -700], q: [0, 0, 0, 1],
+                ...(arena ? { rally: false, patrol: arenaPatrol(arena, 0, 'hunt'), farms: false } : null) });
+            return { draws: n - before, rally: bot.ace.ai.rally, waypoint: bot.ace.ai.waypoint, farms: bot.ace.farms, radius: bot.ace.patrol.radius, quiet: bot.ace.quiet };
+        };
+        const a = counted(A), t = counted(null);
+        const draws = t.draws - a.draws === 3 && a.draws === 0 && a.rally === null && a.waypoint === null && a.farms === false && a.radius === A.routes.hunt.radius && a.quiet === true
+            && t.rally !== null && t.waypoint !== null && t.farms === true && t.radius === FLAG.patrolRadius;
+        /** The rally and waypoint of a director-made bot after its spawn, a respawn and a fresh match. */
+        const lives = arena => {
+            const rng = mulberry32(43), sim = createRoomSim({ world: hillyWorld(), rng, arena }), director = createBotDirector(sim, rng, arena ? { arena } : undefined);
+            director.sync([0, 0], 0);
+            const id = director.slots[1][2], bot = sim.bots.get(id), seen = () => ({ rally: bot.ace.ai.rally === null, waypoint: bot.ace.ai.waypoint === null, alive: bot.alive });
+            const spawn = seen();
+            sim.downBot(id, null, { now: 1000 });
+            director.tick(1000 + LIMITS.respawnMs);
+            const respawn = seen(), body = bot.ace;
+            director.restart();
+            return { spawn, respawn, restart: seen(), rebuilt: bot.ace !== body, spec: bot.spec?.rally };
+        };
+        const la = lives(A), lt = lives(null), none = r => r.rally && r.waypoint && r.alive, pole = r => !r.rally && !r.waypoint && r.alive;
+        check('arenaBotsNoPoleRally', draws && none(la.spawn) && none(la.respawn) && none(la.restart) && la.rebuilt && la.spec === false
+            && pole(lt.spawn) && pole(lt.respawn) && pole(lt.restart) && lt.rebuilt && lt.spec === undefined, { a, tdm: { draws: t.draws }, la, lt });
+    }
+
+    {   // tdmDrawsUnchanged (Pitfall 4): a TDM room has no arena on its world, and its bots fly exactly where they flew before
+        // the arena existed — the first ten bots of makeRoom(7) after 600 steps, recorded from the code before plan 03. Regenerate
+        // only if TDM itself is meant to change
+        const BEFORE = '[["b1",true,-3.0271960623177825,81.89142693151368,-628.5406399731801],["b2",true,-35.71511197542559,79.07522141240808,-519.2810188055975],'
+            + '["b3",true,-106.98559948571176,65.91537867183148,-814.3119581678735],["b4",true,19.28088334638919,73.56860475955216,-787.1880548841301],'
+            + '["b5",true,79.32587018492062,76.19987594417468,-550.812050208335],["b6",true,67.50791009610326,88.80012397243217,615.4020298877919],'
+            + '["b7",true,-48.89272814774955,85.29438903188401,642.8067158527925],["b8",true,-130.36207554947677,94.42522596065547,506.34973827470805],'
+            + '["b9",true,-12.700784872048075,91.63821123385247,453.9841437030335],["b10",true,-51.43600802526255,67.41746503151785,808.0361292848286]]';
+        const rng = mulberry32(7), sim = createRoomSim({ world: hillyWorld(), rng }), director = createBotDirector(sim, rng);
+        director.sync([0, 0], 0, []);
+        for (let i = 0; i < 600; i++) sim.step(1);
+        const now = JSON.stringify([...sim.bots.values()].slice(0, 10).map(b => [b.id, b.alive, ...pos(b).toArray()])), next = rng();
+        check('tdmDrawsUnchanged', now === BEFORE && next === 0.004222706658765674 && sim.adapter.arena === undefined && !('arena' in sim.adapter), { same: now === BEFORE, next });
     }
 }
 

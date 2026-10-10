@@ -12,10 +12,15 @@
  *   zoneOf(arena, x, z)            'safe' | 'caution' (the inset band along the bounds) | 'out'
  *   insideCylinder(arena, pole, p) is point p inside the pickup cylinder around `pole` (both limits inclusive)? A flag off its
  *                                  pole is tested as a pole of no height at the flag's own point
+ *   arenaOutsideSoft(arena, x, z)  is (x, z) past the line the server's bots turn back at — half-way into the caution band?
+ *   arenaInward(arena, x, z, out)  the level unit direction from (x, z) back to the arena's centre, written into `out`
+ *   arenaPatrol(arena, team, role) the area a bot of `role` ('defend' | 'attack' | 'hunt') patrols: { center: { x, z }, radius }
+ *   arenaWaypoint(arena, team, role, rng, out) a first leg inside that area (three rng draws: x, y, z)
  *
  * The helpers take the arena as an argument, so they work the same on a table row and on the object a client received.
  * Pure: no DOM, scene or registries, and nothing is built at module load; the ground height comes from the caller.
  */
+import { Vector3 } from '../../three.module.min.js';
 import { groundLevel, waterLevel } from '../config.js';
 import { FLAG } from './teamFlag.js';
 
@@ -101,4 +106,40 @@ export function zoneOf(arena, x, z) {
  */
 export function insideCylinder(arena, pole, p) {
     return Math.hypot(p[0] - pole.x, p[2] - pole.z) <= arena.pickup.r && p[1] >= pole.base - 5 && p[1] <= pole.top + arena.pickup.above;
+}
+
+/**
+ * Where the server's bots turn back (plan 03, D-05): half-way into the caution band, on either axis. The wall itself is
+ * zoneOf's 'out'; this line leaves a bot half the band to come round in.
+ */
+export function arenaOutsideSoft(arena, x, z) {
+    const half = arena.caution * 0.5;
+    return Math.abs(x) > arena.bounds.x - half || Math.abs(z) > arena.bounds.z - half;
+}
+
+/** The level unit direction from (x, z) to the arena's centre, written into `out` (a Vector3 of the caller's: none is built here). */
+export function arenaInward(arena, x, z, out) {
+    return out.set(-x, 0, -z).normalize();
+}
+
+/**
+ * The area a bot of `role` patrols, as the brain's `patrol` ({ center, radius }; it reads center.x and center.z):
+ * 'defend' circles its own flag (routes.defend.radius), 'hunt' the middle (routes.hunt), 'attack' the enemy flag itself —
+ * within the pickup cylinder, so a patrolling attacker flies through it.
+ */
+export function arenaPatrol(arena, team, role) {
+    const { routes, flags, pickup } = arena;
+    if (role === 'defend') return { center: { x: flags[team].x, z: flags[team].z }, radius: routes.defend.radius };
+    if (role === 'attack') return { center: { x: flags[1 - team].x, z: flags[1 - team].z }, radius: pickup.r * 2 / 3 };
+    return { center: { x: routes.hunt.center.x, z: routes.hunt.center.z }, radius: routes.hunt.radius };
+}
+
+/**
+ * A bot's first leg in an arena: a point of its own inside its role's patrol area, at the height pilots start at
+ * (starts.y, up to respawn.dy higher). Three rng draws, in the order x, y, z — the arena's flagWaypoint.
+ */
+export function arenaWaypoint(arena, team, role, rng, out = new Vector3()) {
+    const { center, radius } = arenaPatrol(arena, team, role);
+    const x = center.x + (rng() * 2 - 1) * radius, y = arena.starts.y + rng() * arena.respawn.dy, z = center.z + (rng() * 2 - 1) * radius;
+    return out.set(x, y, z);
 }

@@ -5,7 +5,7 @@ import { WebSocket } from 'ws';
 import { startMpServer } from '../server/server.mjs';
 import { clientIp } from '../server/geo.mjs';
 import { CTF_XP, LIMITS, MSG, PROTOCOL_VERSION, PVP_DAMAGE, PVP_KILL_XP, RESPAWN, WORLD, decode, encode, maxHpAtLevel, spawnSlot, teamSpawn } from '../src/net/protocol.js';
-import { ARENAS, flagPole } from '../src/net/arena.js';
+import { ARENAS, flagPole, zoneOf } from '../src/net/arena.js';
 import { FLAG } from '../src/net/teamFlag.js';
 import { manifestHash } from '../src/net/hash.js';
 import { heightAt as simHeightAt } from '../src/sim/heightField.js';
@@ -1921,6 +1921,76 @@ await tlsSrv.close();
         { held, tdmRuns, up: up.status, liveMs, resync, ground, pole0 });
     for (const c of [h, t]) c.ws.close();
     await hsrv.close();
+}
+
+// The arena's wall (D-05, plan 03): a capture-the-flag room is bounded by the arena table's hard bounds. A pose the server
+// accepted (speed and map bounds checked as ever) that lies past them is that pilot's death on the server's word — DOWN with
+// wall: true, nobody credited, no point — and a carrier's flag is released as for any death (out there: home at once).
+// No World Manifest is uploaded, so the room has no bots: every flag event is the test's own
+{
+    const logs = [];
+    const wsrv = await startMpServer({ port: 0, log: l => logs.push(String(l)), match: { warmupMs: 0, timeLimitMs: 0, resultsMs: 5000 } }), url = `ws://127.0.0.1:${wsrv.port}`;
+    const A = ARENAS.islands, room = () => wsrv.debugRoom('ctf:wall');
+    const pole = team => flagPole(A, team, groundLevel), clothY = team => pole(team).top - FLAG.clothH / 2;
+    const sc = c => room().players.get(c.first.id);
+    const downs = (c, id) => got(c, MSG.DOWN).filter(m => m.id === id);
+    /** `c` reports `p` from `from` (where the test puts its accepted pose first; default 10 short of `p`: a report the speed check accepts). */
+    const report = async (c, p, from = [p[0] - Math.sign(p[0] || 1) * 10, p[1], p[2]]) => {
+        Object.assign(sc(c), { p: from, at: Date.now(), strikes: 0 });
+        c.ws.send(encode(MSG.STATE, { p, q: [0, 0, 0, 1], s: 0.5, hp: 100 }));
+        await barrier(c);
+    };
+    const red = await client({ mode: 'ctf', room: 'wall', name: 'Red' }, url), RID = red.first.id, RK = `p${RID}`;
+    const blue = await client({ mode: 'ctf', room: 'wall', name: 'Blue' }, url), BK = `p${blue.first.id}`;
+
+    // boundaryKills: the caution band and the bound itself are still inside; one unit past it is death
+    await report(red, [A.bounds.x - 100, 60, 0]);
+    const band = sc(red).alive && sc(red).p[0] === A.bounds.x - 100 && downs(blue, RID).length === 0;
+    await report(red, [A.bounds.x, 60, 0]);
+    const onLine = sc(red).alive && sc(red).p[0] === A.bounds.x;
+    // T-04-08: only an accepted pose is zoned — a report that jumps across the map is refused like any other, wall or not
+    await report(red, [A.bounds.x + 1, 60, 0], [0, 60, 0]);
+    const jump = sc(red).alive && sc(red).p[0] === 0 && downs(blue, RID).length === 0;
+    blue.ws.send(encode(MSG.HIT, { target: RID, dmg: 4, w: 'bullet' }));       // Blue's hit is on record: the wall still gives no kill
+    await until(() => got(red, MSG.HIT).length > 0, 3000);
+    const xp0 = got(blue, MSG.XP).length;
+    await report(red, [A.bounds.x + 1, 60, 0]);
+    await until(() => downs(blue, RID).length > 0 && downs(red, RID).length > 0, 3000);
+    const d = downs(blue, RID)[0], mine = downs(red, RID)[0], st = room().stats;
+    const east = A.bounds.x + 1 === 801 && d?.by === null && d.byTeam === null && d.bot === null && d.wall === true && mine?.wall === true && downs(blue, RID).length === 1
+        && sc(red).alive === false && JSON.stringify(room().score) === '[0,0]' && st[RK]?.d === 1 && st[RK].k === 0 && st[BK] === undefined && got(blue, MSG.XP).length === xp0;
+    red.ws.send(encode(MSG.DOWN, { by: blue.first.id }));                      // the page's own DOWN arrives after the server's: one death, no late credit
+    red.ws.send(encode(MSG.STATE, { p: [0, 60, 0], q: [0, 0, 0, 1], s: 0.5, hp: 100 })); // a downed pilot's report moves nothing
+    await barrier(red);
+    const once = downs(blue, RID).length === 1 && room().stats[RK].d === 1 && room().stats[BK] === undefined && sc(red).alive === false;
+    await revive(room(), red);
+    const back = sc(red).alive && zoneOf(A, sc(red).p[0], sc(red).p[2]) !== 'out';
+    await report(red, [0, 60, -(A.bounds.z + 1)], [0, 60, -(A.bounds.z - 9)]); // the south wall
+    await until(() => downs(blue, RID).length > 1, 3000);
+    const south = downs(blue, RID)[1]?.wall === true && sc(red).alive === false;
+    const logged = logs.some(l => l.includes('Red#') && l.includes('hit the wall'));
+    check('boundaryKills', band && onLine && jump && east && once && back && south && logged && JSON.stringify(room().score) === '[0,0]',
+        { band, onLine, jump, east, once, back, south, logged, down: d, stats: st });
+
+    // boundaryDropsFlag: a carrier that flies through the wall loses the flag as in any death — and out there it does not
+    // parachute, it is home at once (plan 02's rule); nobody is paid for the carrier
+    await revive(room(), red);
+    await report(blue, [...blue.first.spawn.p]);                               // Blue waits at its start, outside every cylinder
+    const P1 = pole(1);
+    await report(red, [P1.x + 40, clothY(1), P1.z], [P1.x + 50, clothY(1), P1.z]);
+    await until(() => room().flags.flags[1].by === RK, 3000);
+    await report(red, [A.bounds.x - 100, 60, 0], [A.bounds.x - 110, 60, 0]);
+    await until(() => room().flags.flags[1].p[0] === A.bounds.x - 100, 3000);  // the flag rode into the caution band with its carrier
+    const n0 = got(blue, MSG.FLAG).length, xp1 = got(blue, MSG.XP).length, d0 = downs(blue, RID).length;
+    await report(red, [A.bounds.x + 1, 60, 0]);
+    await until(() => got(blue, MSG.FLAG).length > n0 && downs(blue, RID).length > d0, 3000);
+    await barrier(blue);
+    const flags = got(blue, MSG.FLAG).slice(n0);
+    check('boundaryDropsFlag', flags.length === 1 && JSON.stringify(flags[0].ev) === JSON.stringify({ type: 'return', team: 1, by: null, reason: 'outside' })
+        && flags[0].flags.every(f => f.state === 'home' && f.by === null) && room().flags.flags[1].state === 'home' && downs(blue, RID).at(-1)?.wall === true
+        && got(blue, MSG.XP).length === xp1 && JSON.stringify(room().score) === '[0,0]', { flags, down: downs(blue, RID).at(-1), score: room().score });
+    for (const c of [red, blue]) c.ws.close();
+    await wsrv.close();
 }
 console.log(failures ? `${failures} failure(s)` : 'all passed');
 process.exit(failures ? 1 : 0);

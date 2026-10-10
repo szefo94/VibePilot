@@ -1,6 +1,6 @@
 // The bot director: keeps each TDM team at TEAM_SIZE pilots — humans first, server bots (roomSim.mjs) fill the rest.
 //
-//   createBotDirector(sim, rng, { teamSize }) → { slots, sync(humansPerTeam, now, humanNames, wanted), tick(now), restart(wanted) }
+//   createBotDirector(sim, rng, { teamSize, arena }) → { slots, sync(humansPerTeam, now, humanNames, wanted), tick(now), restart(wanted) }
 //
 // Slots (D-09, D-10): each team's bots fill BOT_SLOTS in order — slot 0 is the team's ace (RIVAL_SKILL.hard), then
 // two average (medium) and two weak (easy) pilots. With n humans on a team it keeps the first TEAM_SIZE − n slots,
@@ -25,7 +25,14 @@
 // aircraft (they would collide at once) and clears the terrain by RIVAL.groundMargin (TEAM_Y alone does not clear the
 // highest peaks). When every draw is blocked (a crowded spawn area) it tries fixed rings just outside the 250-unit
 // respawn disk (no rng draws), then settles for the roomiest point it saw; a point still too low is lifted.
+//
+// Arena rooms (`arena`: a src/net/arena.js ARENAS row — capture the flag, D-05): spawns are drawn with arenaRespawn around
+// the team's start behind its own flag, the fallback rings sit just outside that disk and never past the arena's wall, and
+// every bot is an arena bot (roomSim makeAce, R2): no rally to the TDM pole, a patrol inside the arena (the hunters' circle
+// until the roles of plan 04) and no farming — the bases are scenery in capture the flag, and a farming bot leaves its
+// post. Without `arena` every draw is exactly what it always was.
 import { RIVAL } from '../../src/config.js';
+import { arenaPatrol, arenaRespawn, arenaSpawn, zoneOf } from '../../src/net/arena.js';
 import { LIMITS, TEAM_SIZE, cleanName, teamRespawn, teamSpawn } from '../../src/net/protocol.js';
 import { pickCallsign } from '../../src/net/callsigns.js';
 
@@ -35,14 +42,21 @@ export const BOT_SLOTS = Object.freeze(['hard', 'medium', 'medium', 'easy', 'eas
 export const SPAWN_CLEARANCE = 90;
 const SPAWN_TRIES = 12;
 const RINGS = [300, 380, 460], RING_STEPS = 16;   // fallback spawn points around the team's start
+const RING_GAP = 100, RING_STEP = RINGS[1] - RINGS[0]; // an arena's rings: its respawn radius + the gap, then the same spacing
 
 /**
  * The director of one room. `teamSize`: pilots per team (humans + bots), TEAM_SIZE in every real room; a larger value only
- * in a bench room (server.mjs honours it only with --bench). The default draws exactly what it always did.
+ * in a bench room (server.mjs honours it only with --bench). `arena`: the arena the room plays in, or null (TDM). The
+ * defaults draw exactly what they always did.
  */
-export function createBotDirector(sim, rng, { teamSize = TEAM_SIZE } = {}) {
+export function createBotDirector(sim, rng, { teamSize = TEAM_SIZE, arena = null } = {}) {
     const slots = [[], []]; // team → bot ids, in slot order
     const floorAt = p => sim.world.heightAt(p[0], p[2]) + RIVAL.groundMargin;
+    const rings = arena ? RINGS.map((_, i) => arena.respawn.radius + RING_GAP + i * RING_STEP) : RINGS;
+    /** One random spawn for `team`: the arena's disk behind its own flag, or TDM's around the team start. */
+    const draw = team => (arena ? arenaRespawn(arena, team, rng) : teamRespawn(team, rng));
+    /** What an arena bot is (roomSim makeAce): no pole rally, the arena's patrol, no farming. Nothing for a TDM bot. */
+    const arenaSpec = team => (arena ? { rally: false, patrol: arenaPatrol(arena, team, 'hunt'), farms: false } : null);
 
     /** Every aircraft in the room a spawn must keep clear of: living bots and humans with a pose. */
     function busy() {
@@ -52,20 +66,21 @@ export function createBotDirector(sim, rng, { teamSize = TEAM_SIZE } = {}) {
         return list;
     }
     const room = (p, others) => others.reduce((m, o) => Math.min(m, Math.hypot(o.x - p[0], o.y - p[1], o.z - p[2])), Infinity);
-    const clearOf = (s, others) => s.p[1] >= floorAt(s.p) && room(s.p, others) >= SPAWN_CLEARANCE;
+    const inside = p => !arena || zoneOf(arena, p[0], p[2]) !== 'out'; // never a spawn past the wall: the bot would be down at once
+    const clearOf = (s, others) => s.p[1] >= floorAt(s.p) && room(s.p, others) >= SPAWN_CLEARANCE && inside(s.p);
 
     /** A spawn point for `team` clear of other aircraft and the terrain (bounded redraws, fixed rings, then the roomiest). */
     function spawnPoint(team) {
         const others = busy();
-        let s = teamRespawn(team, rng), best = s;
+        let s = draw(team), best = s;
         for (let i = 0; i < SPAWN_TRIES && !clearOf(s, others); i++) {
-            s = teamRespawn(team, rng);
+            s = draw(team);
             if (room(s.p, others) > room(best.p, others)) best = s;
         }
         if (!clearOf(s, others)) {
-            const [cx, cy, cz] = teamSpawn(team, (TEAM_SIZE - 1) / 2).p;
+            const [cx, cy, cz] = (arena ? arenaSpawn(arena, team, (TEAM_SIZE - 1) / 2) : teamSpawn(team, (TEAM_SIZE - 1) / 2)).p;
             s = best;
-            ring: for (const d of RINGS) {
+            ring: for (const d of rings) {
                 for (let k = 0; k < RING_STEPS; k++) {
                     const a = (k / RING_STEPS) * Math.PI * 2, p = [+(cx + Math.cos(a) * d).toFixed(2), cy, +(cz + Math.sin(a) * d).toFixed(2)];
                     if (clearOf({ p }, others)) { s = { p, q: best.q }; break ring; }
@@ -101,7 +116,7 @@ export function createBotDirector(sim, rng, { teamSize = TEAM_SIZE } = {}) {
                 const s = spawnPoint(team);
                 const taken = takenNames(humanNames);
                 const name = (mine.length === 0 ? freeWanted(wanted?.[team], taken) : null) ?? pickCallsign(rng, taken) ?? `Bot ${sim.bots.size + 1}`;
-                mine.push(sim.addBot({ name, team, tierName: BOT_SLOTS[mine.length % BOT_SLOTS.length], p: s.p, q: s.q }).id);
+                mine.push(sim.addBot({ name, team, tierName: BOT_SLOTS[mine.length % BOT_SLOTS.length], p: s.p, q: s.q, ...arenaSpec(team) }).id);
             }
         }
         return true;
