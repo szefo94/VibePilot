@@ -729,7 +729,7 @@ const director = createBotDirector(sim, rng, { teamSize: 5 }); director.sync([0,
 | A18 | A cached older client dropping `stats.coop` is low impact | Pitfall 19 | Lost best grades |
 | A19 | Killing Floor 2's sub-linear per-player wave multiplier (×1, 2, 2.75, 3.5, 4, 4.5) is not adopted; linear `2h+1` kept | Pattern 6.3 | Large rooms (h ≥ 6) get relatively tougher waves; capped by 12-alive |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 The first pass's seven questions were settled by the plans (kept for the record). The refresh adds the rest.
 
@@ -740,13 +740,13 @@ The first pass's seven questions were settled by the plans (kept for the record)
 5. **CTF world: `enemies:true` (bases fire, bots farm)?** — **REOPENED (R1):** plan 01 kept the TDM world and relied on a human check. The fixture data says armed bases will sit near flags. See 8.
 6. **Mid-run join spectator camera** — **RESOLVED (plan 04-06):** orbit the nearest living ally via `_gameOverPos`.
 7. **Radio language** — **RESOLVED (plan 04-04):** ids + one English client table; Polish stays backlog 999.4.
-8. **Armed bases in the CTF arena — owner decision.** What we know: bases fire only at humans, within 600; bots are immune; the fixture seed puts the Blue flag 198 from a tank group; ~18 hostile units fall inside the proposed rectangle. Unclear: whether the owner wants bases as CTF hazards or scenery. Recommendation: keep-out around the flag sites at world generation **and** `RULES.hostileFire = false` during the CTF step (Pattern 4, option 1); decide before plan 01.
-9. **Arena sites: fixed table, keep-out, or per-seed selection?** Recommendation: fixed table + keep-out for this phase; sites delivered to clients through `WELCOME` data so per-seed selection or an authored map (the bedroom phase) needs no client change.
-10. **Widen the arena to ±800 in x?** The prototype's capture rate roughly doubles when attack lanes can sit 400–500 from the axis; D-05 fixes only the flag distance (25–30 s). Recommendation: yes (A7).
-11. **Hold warmup until the sim exists in objective modes?** Recommendation: yes (Pattern 6.2).
-12. **Boss wave and idle allies.** The allies cannot hurt a host-run boss. Add a small enemy escort wing alongside the boss, or accept idle allies? Recommendation: a 2–4 bot escort wing scaled by humans; the boss wave is then "boss defeated" **and** the run ends when the server accepts the defeat (escort optional).
-13. **D-38 by expiry vs in-place reset.** Recommendation: expiry (R5).
-14. **Plan 04's single-seed capture gate.** Recommendation: validate the seed at authoring time and use 600 s, or assert a rate over ≥ 12 seeds (Pattern 1.8).
+8. **Armed bases in the CTF arena — owner decision.** — **RESOLVED (plan 04-01, flagged assumption, reversible at the playtest):** the recommendation below — keep-out at generation and `RULES.hostileFire = false` during the CTF step. What we know: bases fire only at humans, within 600; bots are immune; the fixture seed puts the Blue flag 198 from a tank group; ~18 hostile units fall inside the proposed rectangle. Unclear: whether the owner wants bases as CTF hazards or scenery. Recommendation: keep-out around the flag sites at world generation **and** `RULES.hostileFire = false` during the CTF step (Pattern 4, option 1); decide before plan 01.
+9. **Arena sites: fixed table, keep-out, or per-seed selection?** — **RESOLVED (plan 04-01, flagged assumption, reversible at the playtest):** fixed table + keep-out, the arena sent to clients as WELCOME / MODE data. Recommendation: fixed table + keep-out for this phase; sites delivered to clients through `WELCOME` data so per-seed selection or an authored map (the bedroom phase) needs no client change.
+10. **Widen the arena to ±800 in x?** — **RESOLVED (plan 04-01, flagged assumption, reversible at the playtest):** yes, ±800 × ±1000. The prototype's capture rate roughly doubles when attack lanes can sit 400–500 from the axis; D-05 fixes only the flag distance (25–30 s). Recommendation: yes (A7).
+11. **Hold warmup until the sim exists in objective modes?** — **RESOLVED (plan 04-01, flagged assumption, reversible at the playtest):** yes, inherited by plan 04-05. Recommendation: yes (Pattern 6.2).
+12. **Boss wave and idle allies.** — **RESOLVED (plan 04-07, flagged assumption, reversible at the playtest):** a 2–4 bot enemy escort wing, optional for the win. The allies cannot hurt a host-run boss. Add a small enemy escort wing alongside the boss, or accept idle allies? Recommendation: a 2–4 bot escort wing scaled by humans; the boss wave is then "boss defeated" **and** the run ends when the server accepts the defeat (escort optional).
+13. **D-38 by expiry vs in-place reset.** — **RESOLVED (plan 04-09, flagged assumption, reversible at the playtest):** expiry. Recommendation: expiry (R5).
+14. **Plan 04's single-seed capture gate.** — **RESOLVED (plan 04-04, flagged assumption, reversible at the playtest):** a 600 s run on a seed validated at authoring time plus a ≥ 12-seed rate gate. Recommendation: validate the seed at authoring time and use 600 s, or assert a rate over ≥ 12 seeds (Pattern 1.8).
 
 ## Environment Availability
 

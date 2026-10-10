@@ -187,7 +187,7 @@ Plans:
 - [ ] 04-08-PLAN.md — Retry vote after a lost run, the career's best grade per run length (save format 1) and the Pilot-tab row, Create-room fields for CTF (captures) and co-op (waves, lone wolf, difficulty)
 
 **Wave 9** *(blocked on Wave 8 completion)*
-- [ ] 04-09-PLAN.md — Rotation on the server: `modeOf(room)` sweep, `src/net/rotation.js` and the `rot` string, step switching with `resetForMode`, team persistence and co-op merge, cycle table and winner, the default rotation room's reset
+- [ ] 04-09-PLAN.md — Rotation on the server: `modeOf(room)` sweep, `src/net/rotation.js` and the `rot` string, step switching with `resetForMode`, team persistence and co-op merge, cycle table and winner, the default rotation room's expiry (D-38 by expiry, not an in-place reset)
 
 **Wave 10** *(blocked on Wave 9 completion)*
 - [ ] 04-10-PLAN.md — Rotation on the client: live MODE switching through `curMode()`, the Cycle tab and winner screen with the once-committed bonus, the block builder dialog (pad, touch, pointer drag)
