@@ -1,52 +1,80 @@
 // The capture-the-flag engine: the two team flags of a CTF room, as a state machine the room's tick steps.
 //
-// No sockets, no DOM, no random draws and no clock of its own: server.mjs owns the room, hands step() the time the match
-// clock just advanced (stall-capped, paused while the room is empty) and the planes' accepted poses, and sends what comes
-// back (FLAG). No client message ever claims a flag — only where a plane is decides (T-04-01).
+// No sockets, no DOM, no random draws and no clock but the one it is handed: server.mjs owns the room, hands step() the
+// time the match clock just advanced (stall-capped, paused while the room is empty) and the planes' accepted poses, and
+// sends what comes back (FLAG). The engine adds those deltas up (its clock, `now` in snapshot() — not `t`, which is the
+// wire's message type), so a fall is timed by the match clock alone. No client message ever claims a flag — only where a plane is decides (T-04-01) — and nothing lets a
+// carrier put its flag down: it is released only when its plane is gone (drop(key), or the carrier missing from a step).
 //
 //   createFlags({ arena, heightAt })
-//     arena     the arena object (src/net/arena.js ARENAS row): flag sites and the pickup cylinder
+//     arena     the arena object (src/net/arena.js ARENAS row): flag sites, the pickup cylinder, the bounds and the caution band
 //     heightAt  (x, z) → ground height: the room's World Manifest terrain (the sea floor until it arrives)
 //   → { flags, step, drop, reset, snapshot }
 //
-// A flag is { team, state, by, p: [x, y, z], since, pole }:
+// A flag is { team, state, by, p: [x, y, z], since, pole, p0, t0, vy, floor }:
 //   home      on its pole (pole: { x, z, base, top }); p is the middle of the cloth
 //   carried   by plane `by` ('p<id>' a human, a bot id); p follows the carrier
-//   ground    dropped where its carrier went down, on the terrain or the water; `since` counts match ms on the ground
+//   falling   under its parachute (CTF-03, D-03), straight down from where its carrier went: p0 the drop point, t0 the
+//             engine's clock at the drop, vy units a second (negative), floor where it will rest (one unit over the terrain
+//             or the water). Its height is p0[1] + vy × (clock − t0) / 1000 — no drift, so a client draws it from these four
+//   ground    at rest on the floor; `since` counts match ms from the landing (never from the drop)
+//
+// A released flag falls at max(FALL_MIN, height over the floor / FALL_S) units a second: about FALL_S seconds from any
+// height, sooner from a low one. Released beyond the caution line (zoneOf is not 'safe') it does not fall: it is home at
+// once, so no flag ever comes down in the buffer or past the wall.
 //
 //   step(dtMs, planes)   planes: [{ key, team, p: [x, y, z], alive }] — humans by id, then bots in sim order. In this order:
 //     1. a flag on the ground for GROUND_RETURN_MS goes home                     → { type: 'return', team, by: null }
+//        a falling flag descends; on the floor it is on the ground              → { type: 'landed', team }
+//        a flag whose carrier is gone from `planes` or no longer alive is released there → as drop(key)
 //     2. touches, plane by plane in the given order (so two planes in one cylinder in one step: the first one wins):
-//        a living plane inside a flag's cylinder — the pole's when home, around the flag itself on the ground —
+//        a living plane inside a flag's cylinder — the pole's when home; around the flag itself while it falls or lies
+//        on the ground (the same radius, from 5 below the flag to pickup.above over it) —
 //        of its own team returns a flag that is not home                         → { type: 'return', team, by, byTeam }
-//        of the other team takes it                                              → { type: 'pickup', team, by, byTeam }
-//        a flag whose carrier is gone from `planes` or no longer alive drops there → { type: 'drop', team, by }
+//        of the other team takes it: from its pole                               → { type: 'pickup', team, by, byTeam }
+//                                    out of the air or off the ground            → { type: 'catch', team, by, byTeam }
 //     3. captures: a living carrier inside its own flag's cylinder while its own flag is exactly 'home' — the carried
 //        flag goes home                                                          → { type: 'capture', team: the carrier's, by, byTeam }
 //     `team` is the flag's team, except for a capture: there it is the team that scored.
-//   drop(key)    the flag `key` carries falls to the ground below it → { type: 'drop', team, by } or null (none carried)
+//   drop(key)    plane `key` is gone: the flag it carried is released → { type: 'drop', team, by } (it falls), or
+//                { type: 'return', team, by: null, reason: 'outside' } (beyond the caution line: home at once), or null (none carried)
 //   reset()      both flags home, poles on the current terrain (a fresh match; the World Manifest arriving)
-//   snapshot()   { flags: [{ team, state, by, p }] } — FLAG / WELCOME.ctf
+//   snapshot()   { now, flags: [{ team, state, by, p }] } — a falling flag also carries { p0, t0, vy, floor } — FLAG / WELCOME.ctf
 import { waterLevel } from '../../src/config.js';
-import { flagPole, insideCylinder } from '../../src/net/arena.js';
+import { flagPole, insideCylinder, zoneOf } from '../../src/net/arena.js';
 import { FLAG } from '../../src/net/teamFlag.js';
 
-/** A flag left on the ground goes home after this long on the match clock. */
+/** A flag left on the ground goes home after this long on the match clock, counted from its landing. */
 export const GROUND_RETURN_MS = 30000;
+/** The parachute: a released flag is down in FALL_S seconds, and never falls slower than FALL_MIN units a second. */
+export const FALL_S = 25, FALL_MIN = 4;
+/** A falling flag this close to its floor has landed (half the wire's rounding step: a sum of slices may stop a hair short). */
+const LANDED = 0.005;
 
-const r2 = v => +v.toFixed(2);
+const r2 = v => +v.toFixed(2), r4 = v => +v.toFixed(4);
 
 export function createFlags({ arena, heightAt }) {
-    const flags = [0, 1].map(team => ({ team, state: 'home', by: null, p: [0, 0, 0], since: 0, pole: null }));
+    const flags = [0, 1].map(team => ({ team, state: 'home', by: null, p: [0, 0, 0], since: 0, pole: null, p0: null, t0: 0, vy: 0, floor: 0 }));
+    let clock = 0; // the match-clock ms this engine has been stepped: what a fall is timed by
 
+    /** Nothing of a fall is left on f. */
+    function settle(f) { f.p0 = null; f.t0 = 0; f.vy = 0; }
     function toHome(f) {
-        f.state = 'home'; f.by = null; f.since = 0;
+        f.state = 'home'; f.by = null; f.since = 0; f.floor = 0;
+        settle(f);
         f.p = [f.pole.x, r2(f.pole.top - FLAG.clothH / 2), f.pole.z];
     }
-    function toGround(f) {
-        const by = f.by;
-        f.state = 'ground'; f.by = null; f.since = 0;
-        f.p = [f.p[0], r2(Math.max(heightAt(f.p[0], f.p[2]), waterLevel) + 1), f.p[2]];
+    /**
+     * The carried flag f is let go where it is — the one way a flag leaves its carrier (drop(key) and the missing-carrier
+     * rule share it). Inside the safe area it falls under its parachute; beyond the caution line it is home at once.
+     */
+    function release(f) {
+        const by = f.by, [x, y, z] = f.p;
+        if (zoneOf(arena, x, z) !== 'safe') { toHome(f); return { type: 'return', team: f.team, by: null, reason: 'outside' }; }
+        const floor = r2(Math.max(heightAt(x, z), waterLevel) + 1), top = Math.max(y, floor); // a carrier that crashed lets go on the floor
+        f.state = 'falling'; f.by = null; f.since = 0;
+        f.floor = floor; f.p0 = [x, top, z]; f.t0 = clock; f.vy = -Math.max(FALL_MIN, (top - floor) / FALL_S);
+        f.p = [x, top, z];
         return { type: 'drop', team: f.team, by };
     }
     function reset() {
@@ -56,18 +84,30 @@ export function createFlags({ arena, heightAt }) {
             toHome(f);
         }
     }
-    /** The cylinder a plane must be in to touch flag f: its pole when home, around the flag itself on the ground. */
+    /**
+     * The cylinder a plane must be in to touch flag f: its pole when home, else around the flag itself — a pole of no
+     * height at the flag's point, which insideCylinder widens to 5 below and pickup.above over it.
+     */
     const cylinder = f => (f.state === 'home' ? f.pole : { x: f.p[0], z: f.p[2], base: f.p[1], top: f.p[1] });
 
     function step(dtMs, planes) {
         const events = [];
-        for (const f of flags) { // 1. ground timers, on the caller's clock
-            if (f.state !== 'ground') continue;
-            f.since += dtMs;
-            if (f.since >= GROUND_RETURN_MS) { toHome(f); events.push({ type: 'return', team: f.team, by: null }); }
+        clock += dtMs;
+        for (const f of flags) { // 1. the ground timer and the parachute, on the caller's clock
+            if (f.state === 'ground') {
+                f.since += dtMs;
+                if (f.since >= GROUND_RETURN_MS) { toHome(f); events.push({ type: 'return', team: f.team, by: null }); }
+            } else if (f.state === 'falling') {
+                f.p[1] = Math.max(f.floor, f.p0[1] + f.vy * (clock - f.t0) / 1000); // straight down: x and z never change
+                if (f.p[1] <= f.floor + LANDED) { // down: the 30 s start here, with the next step
+                    f.state = 'ground'; f.since = 0; f.p[1] = f.floor;
+                    settle(f);
+                    events.push({ type: 'landed', team: f.team });
+                }
+            }
         }
         for (const f of flags) { // a carrier that left or went down without a drop(): the flag must never be stuck in the air
-            if (f.state === 'carried' && !planes.some(pl => pl.key === f.by && pl.alive)) events.push(toGround(f));
+            if (f.state === 'carried' && !planes.some(pl => pl.key === f.by && pl.alive)) events.push(release(f));
         }
         for (const pl of planes) { // 2. touches, in planes order
             if (!pl.alive || (pl.team !== 0 && pl.team !== 1)) continue;
@@ -77,8 +117,10 @@ export function createFlags({ arena, heightAt }) {
                 if (pl.team === f.team) {
                     if (f.state !== 'home') { toHome(f); events.push({ type: 'return', team: f.team, by: pl.key, byTeam: pl.team }); }
                 } else {
+                    const type = f.state === 'home' ? 'pickup' : 'catch'; // off its pole, or out of the air / off the ground
                     f.state = 'carried'; f.by = pl.key; f.since = 0; f.p = [pl.p[0], pl.p[1], pl.p[2]];
-                    events.push({ type: 'pickup', team: f.team, by: pl.key, byTeam: pl.team });
+                    settle(f);
+                    events.push({ type, team: f.team, by: pl.key, byTeam: pl.team });
                 }
             }
         }
@@ -92,13 +134,14 @@ export function createFlags({ arena, heightAt }) {
         return events;
     }
 
-    /** The flag carried by `key` falls to the ground (or the water) below it. */
+    /** Plane `key` is gone (down, left, trimmed): the flag it carried is released where it was. */
     function drop(key) {
         const f = flags.find(g => g.state === 'carried' && g.by === key);
-        return f ? toGround(f) : null;
+        return f ? release(f) : null;
     }
 
-    const snapshot = () => ({ flags: flags.map(f => ({ team: f.team, state: f.state, by: f.by, p: f.p.map(r2) })) });
+    const snapshot = () => ({ now: clock, flags: flags.map(f => ({ team: f.team, state: f.state, by: f.by, p: f.p.map(r2),
+        ...(f.state === 'falling' ? { p0: f.p0.map(r2), t0: f.t0, vy: r4(f.vy), floor: f.floor } : null) })) });
 
     reset();
     return { flags, step, drop, reset, snapshot };

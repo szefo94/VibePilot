@@ -10,7 +10,8 @@
  *   arenaSpawn(arena, team, k)     team start k: a line abreast behind the team's own flag, facing the centre
  *   arenaRespawn(arena, team, rng) a random point near the team's start, heading roughly towards the centre
  *   zoneOf(arena, x, z)            'safe' | 'caution' (the inset band along the bounds) | 'out'
- *   insideCylinder(arena, pole, p) is point p inside the pickup cylinder around `pole` (both limits inclusive)?
+ *   insideCylinder(arena, pole, p) is point p inside the pickup cylinder around `pole` (both limits inclusive)? A flag off its
+ *                                  pole is tested as a pole of no height at the flag's own point
  *
  * The helpers take the arena as an argument, so they work the same on a table row and on the object a client received.
  * Pure: no DOM, scene or registries, and nothing is built at module load; the ground height comes from the caller.
@@ -94,6 +95,9 @@ export function zoneOf(arena, x, z) {
  * Is p = [x, y, z] inside the pickup cylinder around `pole` ({ x, z, base, top })? Horizontal distance to the axis at most
  * pickup.r, height from 5 below the base to pickup.above over the top — every limit inclusive (a plane exactly at the
  * radius picks up).
+ * A flag that is not on its pole (falling under its parachute, or on the ground) is tested with a pole of no height at
+ * the flag's own point — { x: p[0], z: p[2], base: p[1], top: p[1] } — so the same radius applies, from 5 below the
+ * flag to pickup.above over it: a plane exactly at the descending flag's height is inside.
  */
 export function insideCylinder(arena, pole, p) {
     return Math.hypot(p[0] - pole.x, p[2] - pole.z) <= arena.pickup.r && p[1] >= pole.base - 5 && p[1] <= pole.top + arena.pickup.above;

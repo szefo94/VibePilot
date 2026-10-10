@@ -1729,10 +1729,12 @@ await tlsSrv.close();
     check('benchTeamSizeNeedsBench', [prod, noBench, noSize].every(r => r.up === 200 && r.bots === 9 && r.afterLate === 8 && r.size === 5), { prod, noBench, noSize }); // size: the room's rules (ROOM_CAPS)
 }
 
-// Capture the flag (CTF-01, CTF-02): the server owns the two flags at the arena's sites. A plane whose accepted pose is inside
-// the enemy flag's cylinder takes it; bringing it to the own flag while that one is home scores; kills never score; the
-// capture limit ends the match through the generic lifecycle. A pilot "flies" by a pose the test places on the server just
-// outside a cylinder and one STATE report into it — so the report is what decides, and none has to outrun the speed check
+// Capture the flag (CTF-01, CTF-02, CTF-03): the server owns the two flags at the arena's sites. A plane whose accepted pose is
+// inside the enemy flag's cylinder takes it; bringing it to the own flag while that one is home scores; kills never score; the
+// capture limit ends the match through the generic lifecycle. A downed carrier's flag comes down on a parachute: whoever
+// flies through it catches it (an enemy of the flag) or sends it home (its own team); dropped beyond the caution line it is
+// home at once. A pilot "flies" by a pose the test places on the server just outside a cylinder and one STATE report into
+// it — so the report is what decides, and none has to outrun the speed check
 {
     const csrv = await startMpServer({ port: 0, log: () => {}, match: { warmupMs: 0, timeLimitMs: 0, resultsMs: 5000 } }), url = `ws://127.0.0.1:${csrv.port}`;
     const A = ARENAS.islands, room = () => csrv.debugRoom('ctf:c1');
@@ -1754,6 +1756,28 @@ await tlsSrv.close();
         await flyInto(c, team);
         return until(() => flagEvs(c, 'capture').length > caps, 3000);
     };
+    /** `c` flies to `p`: its accepted pose is placed 10 short of it, then its own STATE reports `p`. */
+    const flyTo = async (c, p) => {
+        const sc = room().players.get(c.first.id);
+        Object.assign(sc, { p: [p[0] - 10, p[1], p[2]], at: Date.now(), strikes: 0 });
+        c.ws.send(encode(MSG.STATE, { p, q: [0, 0, 0, 1], s: 0.5, hp: 100 }));
+        await barrier(c);
+    };
+    /** `carrier` takes flag `team` at its pole and is shot down there by `killer` → the FLAG that told `killer` so. */
+    const shootCarrier = async (carrier, killer, team) => {
+        const key = `p${carrier.first.id}`, n = got(killer, MSG.FLAG).length;
+        await flyInto(carrier, team);
+        await until(() => room().flags.flags[team].by === key, 3000);
+        await hitThenDown(killer, carrier);
+        await until(() => got(killer, MSG.FLAG).slice(n).some(m => m.ev?.type === 'drop' || m.ev?.reason === 'outside'), 3000);
+        return got(killer, MSG.FLAG).slice(n).find(m => m.ev?.type === 'drop' || m.ev?.reason === 'outside');
+    };
+    /**
+     * Is `f` (a flag on the wire, in FLAG or WELCOME.ctf `m`) coming down under its parachute: the drop point, the engine's
+     * clock at the drop (never after the snapshot's own `now`), a speed down, the floor?
+     */
+    const fallingWire = (f, m) => f?.state === 'falling' && f.by === null && Array.isArray(f.p0) && f.p0.length === 3 && f.p0.every(Number.isFinite) && Number.isFinite(f.t0)
+        && f.vy <= -4 && Math.abs(f.floor - (waterLevel + 1)) < 0.01 && f.p0[1] > f.floor && Number.isFinite(m.now) && m.now >= f.t0;
 
     const red = await client({ mode: 'ctf', room: 'c1', name: 'Red' }, url), w = red.first, RK = `p${w.id}`;
     const homeAt = (f, t) => f?.team === t && f.state === 'home' && f.p[0] === A.flags[t].x && f.p[2] === A.flags[t].z && Math.abs(f.p[1] - clothY(t)) < 0.01;
@@ -1803,27 +1827,71 @@ await tlsSrv.close();
     await until(() => room().match.phase === 'live' && room().matchNo === 2, 3000);
     await until(() => lastFlags(blue)?.every(f => f.state === 'home') && got(blue, MSG.FLAG).at(-1).ev === undefined, 3000);
     const fresh = JSON.stringify(room().score) === '[0,0]' && room().flags.flags.every(f => f.state === 'home') && got(blue, MSG.FLAG).at(-1)?.ev === undefined;
+    const xp0 = got(blue, MSG.XP).length;
+    const drop = await shootCarrier(red, blue, 1), dropXp = got(blue, MSG.XP).slice(xp0);
+    check('ctfDropOnDown', fresh && drop?.ev.type === 'drop' && drop.ev.team === 1 && drop.ev.by === RK && drop.flags[1].state === 'falling' && drop.flags[1].by === null
+        && Math.abs(drop.flags[1].p0[1] - clothY(1)) < 0.01 && drop.flags[1].p0[0] === A.flags[1].x + 40 && drop.flags[1].p0[2] === A.flags[1].z
+        && dropXp.some(m => m.src === 'objective' && m.xp === CTF_XP.carrierKill) && JSON.stringify(room().score) === '[0,0]', { fresh, drop, dropXp });
+
+    // The parachute (CTF-03, D-03): the drop carries what a client needs to draw the descent; a joiner is told the same; the
+    // flag's own team returns it by flying through it where it is now, an enemy of the flag catches it and carries on
+    const late = await client({ mode: 'ctf', room: 'c1', name: 'Late' }, url), LK = `p${late.first.id}`; // Red's second pilot
+    const lateSees = late.first.team === 0 && fallingWire(late.first.ctf?.flags[1], late.first.ctf) && late.first.ctf.flags[0].state === 'home'
+        && JSON.stringify(late.first.ctf.flags[1].p0) === JSON.stringify(drop.flags[1].p0) && late.first.ctf.flags[1].t0 === drop.flags[1].t0 && late.first.ctf.now >= drop.now;
+    await until(() => room().flags.flags[1].p[1] < drop.flags[1].p0[1] - 1, 3000);              // it is coming down on the match clock
+    const sinking = room().flags.flags[1].state === 'falling' && room().flags.flags[1].p[0] === drop.flags[1].p0[0] && room().flags.flags[1].p[2] === drop.flags[1].p0[2];
+    const xp1 = got(blue, MSG.XP).length;
+    await flyTo(blue, [...room().flags.flags[1].p]);                                             // Blue, the flag's own team, at the flag itself
+    await until(() => flagEvs(blue, 'return').length > 0 && got(blue, MSG.XP).length > xp1, 3000);
+    const ret = flagEvs(blue, 'return')[0], retXp = got(blue, MSG.XP).slice(xp1);
+    const returned = ret?.ev.team === 1 && ret.ev.by === BK && ret.ev.byTeam === 1 && ret.ev.reason === undefined && ret.flags[1].state === 'home' && !('p0' in ret.flags[1])
+        && retXp.length === 1 && retXp[0].src === 'objective' && retXp[0].xp === CTF_XP.return && room().flags.flags[1].state === 'home';
+    await revive(room(), red);
+    await flyTo(blue, [...blue.first.spawn.p]);                                                  // out of the cylinder: the next drop must not go home at once
+    const drop2 = await shootCarrier(red, blue, 1);
+    await flyTo(late, [...room().flags.flags[1].p]);                                             // Late, an enemy of that flag
+    await until(() => flagEvs(late, 'catch').length > 0, 3000);
+    const cat = flagEvs(late, 'catch')[0];
+    const caught = fallingWire(drop2?.flags[1], drop2) && cat?.ev.team === 1 && cat.ev.by === LK && cat.ev.byTeam === 0 && cat.flags[1].state === 'carried' && cat.flags[1].by === LK
+        && !('p0' in cat.flags[1]) && room().flags.flags[1].by === LK && got(late, MSG.XP).length === 0;
+    check('ctfParachuteOnServer', fallingWire(drop.flags[1], drop) && lateSees && sinking && returned && caught && JSON.stringify(room().score) === '[0,0]',
+        { lateSees, sinking, returned, caught, drop: drop.flags[1], welcome: late.first.ctf, ret, retXp, drop2: drop2?.flags[1], cat });
+
+    // Dropped beyond the caution line (D-03): no parachute into the buffer — the flag is home at once; the carrier's killer is
+    // still paid for the carrier, and nobody is paid for a return
+    await flyInto(late, 0);                                                                      // Late brings the Blue flag home: Red scores, both flags home
+    await until(() => flagEvs(late, 'capture').length > 0, 3000);
+    await revive(room(), red);
     await flyInto(red, 1);
     await until(() => room().flags.flags[1].by === RK, 3000);
-    const xp0 = got(blue, MSG.XP).length;
+    const outX = A.bounds.x - A.caution + 50;
+    await flyTo(red, [outX, 60, 0]);
+    await until(() => room().flags.flags[1].p[0] === outX, 3000);                                // the flag rode there with its carrier
+    const xp2 = got(blue, MSG.XP).length, n2 = got(blue, MSG.FLAG).length;
     await hitThenDown(blue, red);
-    await until(() => flagEvs(blue, 'drop').length > 0, 3000);
-    const drop = flagEvs(blue, 'drop')[0], dropXp = got(blue, MSG.XP).slice(xp0);
-    check('ctfDropOnDown', fresh && drop?.ev.team === 1 && drop.ev.by === RK && drop.flags[1].state === 'ground' && drop.flags[1].by === null && Math.abs(drop.flags[1].p[1] - (waterLevel + 1)) < 0.01
-        && drop.flags[1].p[2] === A.flags[1].z && dropXp.some(m => m.src === 'objective' && m.xp === CTF_XP.carrierKill) && JSON.stringify(room().score) === '[0,0]', { fresh, drop, dropXp });
+    await until(() => got(blue, MSG.FLAG).length > n2 && got(blue, MSG.XP).length > xp2, 3000);
+    await barrier(blue);
+    const outFlags = got(blue, MSG.FLAG).slice(n2), outXp = got(blue, MSG.XP).slice(xp2).filter(m => m.src === 'objective');
+    check('ctfDropOutsideGoesHome', outFlags.length === 1 && JSON.stringify(outFlags[0].ev) === JSON.stringify({ type: 'return', team: 1, by: null, reason: 'outside' })
+        && outFlags[0].flags.every(f => f.state === 'home') && outXp.length === 1 && outXp[0].xp === CTF_XP.carrierKill && room().flags.flags[1].state === 'home'
+        && JSON.stringify(room().score) === '[1,0]', { outFlags, outXp, score: room().score });
 
-    // A carrier that leaves drops the flag too; a joiner is told where both flags lie
+    // A carrier that leaves drops the flag too (it parachutes down); a joiner is told where both flags are. Red's pilots wait
+    // at their starts, 120 from their pole: nobody of the flag's team is in its cylinder when it starts to fall
+    await revive(room(), red);
+    await flyTo(red, [...red.first.spawn.p]);
+    await flyTo(late, [...late.first.spawn.p]);
     await flyInto(blue, 0);
     await until(() => room().flags.flags[0].by === BK, 3000);
-    const drops0 = flagEvs(red, 'drop').length;
+    const drops0 = flagEvs(late, 'drop').length;
     blue.ws.close();
-    await until(() => flagEvs(red, 'drop').length > drops0, 3000);
-    const left = flagEvs(red, 'drop').at(-1);
-    check('ctfCarrierLeaveDrops', left?.ev.team === 0 && left.ev.by === BK && left.flags[0].state === 'ground' && room().flags.flags[0].state === 'ground' && room().flags.flags[0].by === null, left);
-    const joiner = await client({ mode: 'ctf', room: 'c1', name: 'Late' }, url);
-    check('ctfJoinerSeesFlags', joiner.first.ctf?.flags.length === 2 && joiner.first.ctf.flags.every(f => f.state === 'ground' && f.by === null) && joiner.first.ctf.flags[0].p[2] === A.flags[0].z
-        && joiner.first.arena?.id === 'islands', joiner.first.ctf);
-    for (const c of [red, joiner]) c.ws.close();
+    await until(() => flagEvs(late, 'drop').length > drops0, 3000);
+    const left = flagEvs(late, 'drop').at(-1);
+    check('ctfCarrierLeaveDrops', left?.ev.team === 0 && left.ev.by === BK && fallingWire(left.flags[0], left) && room().flags.flags[0].state === 'falling' && room().flags.flags[0].by === null, left);
+    const joiner = await client({ mode: 'ctf', room: 'c1', name: 'Later' }, url);
+    check('ctfJoinerSeesFlags', joiner.first.ctf?.flags.length === 2 && fallingWire(joiner.first.ctf.flags[0], joiner.first.ctf) && joiner.first.ctf.flags[0].p0[2] === A.flags[0].z
+        && joiner.first.ctf.flags[1].state === 'home' && joiner.first.arena?.id === 'islands', joiner.first.ctf);
+    for (const c of [red, late, joiner]) c.ws.close();
     await csrv.close();
 }
 

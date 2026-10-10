@@ -1,7 +1,7 @@
 // Headless room simulation tests (server/sim/roomSim.mjs + botDirector.mjs over src/sim). No sockets, no browser.
 //   node tests/mp-sim.mjs   (part of npm run test:mp)
 import { Vector3 } from '../three.module.min.js';
-import { GRACE_PERIOD, RIVAL, RIVAL_SKILL, groundLevel, missileLife, waterLevel } from '../src/config.js';
+import { GRACE_PERIOD, RIVAL, RIVAL_SKILL, ceilingLevel, groundLevel, missileLife, waterLevel } from '../src/config.js';
 import { LIMITS, MODES, cleanName, cleanRules } from '../src/net/protocol.js';
 import { ARENAS, arenaFor, arenaRespawn, arenaSpawn, flagPole, insideCylinder, keepOutSites, zoneOf } from '../src/net/arena.js';
 import { CALLSIGN_FIRST, CALLSIGN_SECOND } from '../src/net/callsigns.js';
@@ -11,7 +11,7 @@ import { rewardAce, skillOf } from '../src/sim/ace.js';
 import { BOT_HIT_BUDGET_PER_S, BOT_HIT_CAPS, BOT_HIT_TOLERANCE, BOT_XP, FX_PER_SNAP, MAX_CATCHUP, MAX_CHASERS, MISSILE_CLAIM_MS, STEP_MS, createRoomSim } from '../server/sim/roomSim.mjs';
 import { BOT_SLOTS, SPAWN_CLEARANCE, createBotDirector } from '../server/sim/botDirector.mjs';
 import { BOT_HIT_WINDOW_MS, GHOSTS_PER_PLAYER, LAST_HIT_MS, PLAYER_HIT_R, POSE_EXTRAPOLATE_MS, createCombat } from '../server/sim/combat.mjs';
-import { GROUND_RETURN_MS, createFlags } from '../server/sim/flags.mjs';
+import { FALL_MIN, FALL_S, GROUND_RETURN_MS, createFlags } from '../server/sim/flags.mjs';
 import { createUnitTable } from '../server/world.mjs';
 import { hillyWorld } from './helpers/world.mjs';
 
@@ -887,6 +887,12 @@ const TO_LEVEL_3 = RIVAL.xpPerLevel * 1 + RIVAL.xpPerLevel * 2, LEVEL_3_TO_5 = R
     const at = (f, team, dx = 0, dy = 0) => [f.flags[team].pole.x + dx, f.flags[team].pole.top - FLAG.clothH / 2 + dy, f.flags[team].pole.z];
     const states = f => f.flags.map(g => g.state).join();
     const types = evs => evs.map(e => e.type).join();
+    /** Flag `team` taken at its pole by enemy plane `key` and flown to `p` (two steps of 50 ms). */
+    const carryTo = (f, key, p, team = 1) => { f.step(50, [plane(key, 1 - team, at(f, team))]); f.step(50, [plane(key, 1 - team, p)]); };
+    /** Where a flag comes to rest at (x, z): one unit over the terrain or the water. */
+    const floorAt = (heightAt, x, z) => +(Math.max(heightAt(x, z), waterLevel) + 1).toFixed(2);
+    /** Step in 50 ms slices (with `planes` in the air) until flag `team` is no longer falling → the ms that took. */
+    const fall = (f, team, planes = [], maxMs = 60000) => { let ms = 0; while (f.flags[team].state === 'falling' && ms < maxMs) { f.step(50, planes); ms += 50; } return ms; };
 
     {   // flagsEmptyStep (edge: empty): no planes, no events, both flags home on their poles
         const f = mk(), evs = f.step(50, []);
@@ -902,10 +908,11 @@ const TO_LEVEL_3 = RIVAL.xpPerLevel * 1 + RIVAL.xpPerLevel * 2, LEVEL_3_TO_5 = R
         const radius = picks(A.pickup.r) === 'pickup' && picks(A.pickup.r + 0.01) === '' && picks(-A.pickup.r) === 'pickup';
         const height = picks(0, up(ref)) === 'pickup' && picks(0, up(ref) + 0.01) === '' && picks(0, down(ref)) === 'pickup' && picks(0, down(ref) - 0.01) === '';
         const cyl = insideCylinder(A, ref.flags[1].pole, at(ref, 1, 45)) && !insideCylinder(A, ref.flags[1].pole, at(ref, 1, 45.01));
-        // Red carries the Blue flag; Blue took the Red flag at its pole and dropped it there: Red's flag lies at its home spot
+        // Red carries the Blue flag; Blue took the Red flag at its pole and dropped it there: once it is down, Red's flag lies at its home spot
         const f = mk();
         f.step(50, [plane('p1', 0, at(f, 1)), plane('p2', 1, at(f, 0))]);
         const dropped = f.drop('p2');
+        fall(f, 0, [plane('p1', 0, [300, 60, 0])]);                             // Red's carrier waits elsewhere while it comes down
         const atHomeSpot = f.flags[0].state === 'ground' && f.flags[0].p[0] === A.flags[0].x && f.flags[0].p[2] === A.flags[0].z;
         const noCapture = f.step(50, [plane('p1', 0, at(f, 0))]);               // at its own pole, its own flag on the ground below
         const low = [A.flags[0].x, f.flags[0].p[1] + 10, A.flags[0].z];
@@ -935,28 +942,32 @@ const TO_LEVEL_3 = RIVAL.xpPerLevel * 1 + RIVAL.xpPerLevel * 2, LEVEL_3_TO_5 = R
             && cap.length === 1 && ev.type === 'capture' && ev.team === 0 && ev.by === 'p1' && ev.byTeam === 0 && states(f) === 'home,home' && f.flags[1].by === null, { pick, fly, cap, flags: f.snapshot().flags });
     }
 
-    {   // flagsDropAndReturn: a dropped flag lies on the terrain (or the water) for GROUND_RETURN_MS of the caller's clock, then
-        // goes home; a teammate's touch returns it at once; an enemy's takes it again; drop() without a flag is null
+    {   // flagsDropAndReturn: a dropped flag comes down onto the terrain (or the water), lies there for GROUND_RETURN_MS of the
+        // caller's clock, then goes home; a teammate's touch returns it at once; an enemy's takes it again; drop() without a flag is null
         const hill = x => (x > 50 ? 30 : groundLevel), f = mk(hill);
         f.step(50, [plane('p1', 0, at(f, 1))]);
         f.step(50, [plane('p1', 0, [100, 80, 200])]);
         const none = f.drop('p9'), ev = f.drop('p1');
+        fall(f, 1);
         const onHill = f.flags[1].state === 'ground' && JSON.stringify(f.flags[1].p) === JSON.stringify([100, 31, 200]) && ev?.type === 'drop' && ev.team === 1 && ev.by === 'p1' && f.flags[1].by === null;
         const waiting = f.step(GROUND_RETURN_MS - 1, []), back = f.step(1, []);
         const timed = waiting.length === 0 && back.length === 1 && back[0].type === 'return' && back[0].team === 1 && back[0].by === null && f.flags[1].state === 'home';
         f.step(50, [plane('p1', 0, at(f, 1))]);
         f.step(50, [plane('p1', 0, [-100, 80, 200])]);
         f.drop('p1');                                                           // over the water this time
+        fall(f, 1);
         const onWater = f.flags[1].p[1] === +(waterLevel + 1).toFixed(2);
         const touch = f.step(10000, [plane('b7', 1, [-100, f.flags[1].p[1] + 10, 200])]);
         const touched = touch.length === 1 && touch[0].type === 'return' && touch[0].by === 'b7' && touch[0].byTeam === 1 && f.flags[1].state === 'home';
         f.step(50, [plane('p1', 0, at(f, 1))]);
         f.step(50, [plane('p1', 0, [-100, 80, 200])]);
         f.drop('p1');
+        fall(f, 1);
         f.step(20000, []);
         const retake = f.step(50, [plane('p2', 0, [-100, f.flags[1].p[1] + 10, 200])]);
-        const retaken = types(retake) === 'pickup' && f.flags[1].by === 'p2';
+        const retaken = types(retake) === 'catch' && f.flags[1].by === 'p2';     // off the ground it is a catch; 'pickup' is from the pole
         f.drop('p2');
+        fall(f, 1);
         const fresh = f.step(GROUND_RETURN_MS - 1, []).length === 0;            // the ground timer started over at the second drop
         check('flagsDropAndReturn', none === null && onHill && timed && onWater && touched && retaken && fresh && GROUND_RETURN_MS === 30000, { none, ev, onHill, timed, onWater, touched, retaken, fresh });
     }
@@ -968,7 +979,113 @@ const TO_LEVEL_3 = RIVAL.xpPerLevel * 1 + RIVAL.xpPerLevel * 2, LEVEL_3_TO_5 = R
         const f2 = mk();
         f2.step(50, [plane('p1', 0, at(f2, 1))]);
         const down = f2.step(50, [plane('p1', 0, [10, 70, 600], false)]);
-        check('flagsOrphanCarrierDrops', types(gone) === 'drop' && gone[0].by === 'p1' && gone[0].team === 1 && f.flags[1].state === 'ground' && types(down) === 'drop' && f2.flags[1].state === 'ground', { gone, down });
+        check('flagsOrphanCarrierDrops', types(gone) === 'drop' && gone[0].by === 'p1' && gone[0].team === 1 && f.flags[1].state === 'falling' && types(down) === 'drop' && f2.flags[1].state === 'falling', { gone, down });
+    }
+
+    // --- Phase 4, plan 02: the parachute (CTF-03, D-03) ---
+    {   // flagsParachute: a drop falls straight down at max(FALL_MIN, height / FALL_S) and lands on the caller's clock
+        const f = mk(), g = f.flags[1], y = ceilingLevel - 2, floor = floorAt(sea, 300, 100);
+        carryTo(f, 'p1', [300, y, 100]);
+        const ev = f.drop('p1'), vy = g.vy, snap = f.snapshot();
+        const dropped = ev?.type === 'drop' && ev.team === 1 && ev.by === 'p1' && g.state === 'falling' && g.by === null && vy === -(y - floor) / FALL_S && vy < -FALL_MIN
+            && g.floor === floor && g.t0 === 100 && JSON.stringify(g.p0) === JSON.stringify([300, y, 100]) && FALL_S === 25 && FALL_MIN === 4;
+        const wire = snap.now === 100 && snap.flags[1].state === 'falling' && JSON.stringify(snap.flags[1].p0) === JSON.stringify([300, y, 100]) && snap.flags[1].t0 === 100
+            && Math.abs(snap.flags[1].vy - vy) < 1e-4 && snap.flags[1].floor === floor && !('p0' in snap.flags[0]) && !('vy' in snap.flags[0]);
+        let quiet = true, straight = true, half = null;
+        for (let i = 0; i < 499; i++) {                                        // 24.95 s in 50 ms slices
+            quiet &&= f.step(50, []).length === 0;
+            straight &&= g.p[0] === 300 && g.p[2] === 100;
+            if (i === 249) half = g.p[1];
+        }
+        const inAir = g.state === 'falling' && g.p[1] > floor && Math.abs(half - (y + vy * 12.5)) < 1e-6;
+        const land = f.step(50, []), after = f.snapshot();
+        const landed = types(land) === 'landed' && land[0].team === 1 && g.state === 'ground' && g.since === 0 && JSON.stringify(g.p) === JSON.stringify([300, floor, 100])
+            && after.now === 25100 && !('p0' in after.flags[1]) && f.step(50, []).length === 0 && g.since === 50;
+        // A low drop falls at the minimum speed: 60 up is down in 15 s
+        const f2 = mk();
+        carryTo(f2, 'p1', [300, floor + 60, 100]);
+        f2.drop('p1');
+        const slow = f2.flags[1].vy === -FALL_MIN, lowMs = fall(f2, 1);
+        // A carrier that went down on the floor itself (a crash): the flag starts on the floor and lands on the next step
+        const f3 = mk();
+        carryTo(f3, 'p1', [300, floor - 3, 100]);
+        f3.drop('p1');
+        const crash = f3.flags[1].state === 'falling' && f3.flags[1].p[1] === floor && types(f3.step(50, [])) === 'landed' && f3.flags[1].p[1] === floor;
+        // Home again, nothing of the fall is left
+        const f4 = mk();
+        carryTo(f4, 'p1', [300, 60, 100]);
+        f4.drop('p1');
+        f4.reset();
+        const cleared = f4.flags[1].state === 'home' && f4.flags[1].p0 === null && f4.flags[1].vy === 0 && !('p0' in f4.snapshot().flags[1]) && f4.step(60000, []).length === 0;
+        check('flagsParachute', dropped && wire && quiet && straight && inAir && landed && slow && lowMs === 15000 && crash && cleared,
+            { dropped, wire, quiet, straight, inAir, landed, slow, lowMs, crash, cleared, ev, vy, land, flag: snap.flags[1] });
+    }
+
+    {   // flagsCatchMidAir: a falling flag is caught by whoever flies through it — an enemy of the flag carries on with it
+        // (a human here), a pilot of its own team sends it home (a bot here): one loop, one cylinder around the flag itself
+        const falling = () => { const f = mk(); carryTo(f, 'p1', [300, 100, 100]); f.drop('p1'); f.step(1000, [plane('p1', 0, [300, 100, 100], false)]); return f; };
+        const f = falling(), g = f.flags[1], y1 = g.p[1], R = A.pickup.r, up = A.pickup.above;
+        const moved = g.state === 'falling' && Math.abs(y1 - (100 + g.vy)) < 1e-9 && y1 < 100;
+        // Outside the cylinder (r 45, from 5 below the flag to 40 above it), and a downed plane inside it: nobody has it
+        const outside = f.step(0, [plane('p2', 0, [300 + R + 0.01, y1, 100]), plane('p3', 0, [300, y1 + up + 0.01, 100]), plane('b4', 1, [300, y1 - 5.01, 100]), plane('p5', 0, [300, y1, 100], false)]);
+        const edges = [[300 + R, y1, 100], [300, y1 + up, 100], [300, y1 - 5, 100]].every(p => { const e = falling(); return types(e.step(0, [plane('p2', 0, p)])) === 'catch'; });
+        const caught = f.step(50, [plane('p2', 0, [300, y1, 100])]), snap = f.snapshot().flags[1];
+        const enemy = outside.length === 0 && g.state === 'carried' && types(caught) === 'catch' && JSON.stringify(caught[0]) === JSON.stringify({ type: 'catch', team: 1, by: 'p2', byTeam: 0 })
+            && g.by === 'p2' && g.p0 === null && snap.state === 'carried' && snap.by === 'p2' && !('p0' in snap);
+        const e2 = falling(), back = e2.step(50, [plane('b7', 1, [300 + 10, e2.flags[1].p[1], 100])]);
+        const own = JSON.stringify(back) === JSON.stringify([{ type: 'return', team: 1, by: 'b7', byTeam: 1 }]) && e2.flags[1].state === 'home' && e2.flags[1].p0 === null;
+        // Both in the cylinder in one step: the first plane in order decides
+        const e3 = falling(), e4 = falling();
+        const order = types(e3.step(50, [plane('p2', 0, [300, y1, 100]), plane('b7', 1, [300, y1, 100])])) === 'catch' && e3.flags[1].by === 'p2'
+            && types(e4.step(50, [plane('b7', 1, [300, y1, 100]), plane('p2', 0, [300, y1, 100])])) === 'return' && e4.flags[1].state === 'home';
+        // From its pole a flag is picked up; from the air or the ground it is caught
+        const e5 = mk(), fromPole = types(e5.step(50, [plane('p1', 0, at(e5, 1))]));
+        check('flagsCatchMidAir', moved && edges && enemy && own && order && fromPole === 'pickup', { moved, edges, enemy, own, order, fromPole, outside, caught, back });
+    }
+
+    {   // flagsGroundTimerFromLanding: the 30 s count from the landing, never from the drop
+        const floor = floorAt(sea, 300, 100);
+        const f = mk();
+        carryTo(f, 'p1', [300, floor + 40, 100]);                               // 10 s of falling at the minimum speed
+        f.drop('p1');
+        const fellMs = fall(f, 1);
+        const waiting = f.step(GROUND_RETURN_MS - 50, []);                      // 29.95 s on the ground
+        const still = waiting.length === 0 && f.flags[1].state === 'ground' && f.flags[1].since === GROUND_RETURN_MS - 50;
+        const back = f.step(50, []);
+        const home = JSON.stringify(back) === JSON.stringify([{ type: 'return', team: 1, by: null }]) && f.flags[1].state === 'home';
+        // 10 s in the air and 25 s on the ground is 35 s after the drop: not home yet
+        const f2 = mk();
+        carryTo(f2, 'p1', [300, floor + 40, 100]);
+        f2.drop('p1');
+        const air = f2.step(9950, []), touch = f2.step(50, []), wait25 = f2.step(25000, []);
+        const fromLanding = air.length === 0 && types(touch) === 'landed' && wait25.length === 0 && f2.flags[1].state === 'ground' && f2.flags[1].since === 25000
+            && f2.step(4950, []).length === 0 && types(f2.step(50, [])) === 'return';
+        check('flagsGroundTimerFromLanding', fellMs === 10000 && still && home && fromLanding, { fellMs, still, home, fromLanding, back });
+    }
+
+    {   // flagsDropOutsideSafeGoesHome: a drop beyond the caution line (the band or past the bounds) is home at once — no parachute
+        // into the buffer; the line comes from the arena table (safe ends at bounds − caution)
+        const sx = A.bounds.x - A.caution, sz = A.bounds.z - A.caution;
+        const dropAt = (x, z = 0) => { const f = mk(); carryTo(f, 'p1', [x, 60, z]); const ev = f.drop('p1'); return { ev: JSON.stringify(ev), state: f.flags[1].state, home: f.flags[1].p[2] === A.flags[1].z && f.flags[1].p[0] === A.flags[1].x, zone: zoneOf(A, x, z) }; };
+        const OUT = JSON.stringify({ type: 'return', team: 1, by: null, reason: 'outside' }), FELL = JSON.stringify({ type: 'drop', team: 1, by: 'p1' });
+        const goneHome = r => r.ev === OUT && r.state === 'home' && r.home, fell = r => r.ev === FELL && r.state === 'falling';
+        const band = dropAt(sx + 50), past = dropAt(A.bounds.x + 50), inside = dropAt(sx - 250), edge = dropAt(sx), hair = dropAt(sx + 0.01);
+        const north = dropAt(0, sz + 10), south = dropAt(0, -(A.bounds.z + 50)), zEdge = dropAt(0, sz);
+        const numbers = sx + 50 === 700 && A.bounds.x + 50 === 850 && sx - 250 === 400 && band.zone === 'caution' && past.zone === 'out' && inside.zone === 'safe';
+        // A carrier that vanished out there (no drop() call): the same rule
+        const f = mk();
+        carryTo(f, 'p1', [sx + 50, 60, 0]);
+        const orphan = f.step(50, []);
+        check('flagsDropOutsideSafeGoesHome', numbers && goneHome(band) && goneHome(past) && fell(inside) && fell(edge) && goneHome(hair) && goneHome(north) && goneHome(south) && fell(zEdge)
+            && JSON.stringify(orphan) === `[${OUT}]` && f.flags[1].state === 'home', { numbers, band, past, inside, edge, hair, north, south, zEdge, orphan });
+    }
+
+    {   // flagsNoVoluntaryDrop: nothing on the engine lets go of a carried flag but drop(key) — and that only for the plane that has it
+        const f = mk(), keys = Object.keys(f).join();
+        carryTo(f, 'p1', [300, 60, 100]);
+        const other = f.drop('p2'), kept = f.flags[1].state === 'carried' && f.flags[1].by === 'p1';
+        const flown = Array.from({ length: 40 }, () => f.step(50, [plane('p1', 0, [300, 60, 100])])).every(evs => evs.length === 0) && f.flags[1].state === 'carried';
+        check('flagsNoVoluntaryDrop', keys === 'flags,step,drop,reset,snapshot' && other === null && kept && flown, { keys, other, kept, flown });
     }
 
     {   // arenaZones: the zones, the starts and the keep-out all come from the table's numbers

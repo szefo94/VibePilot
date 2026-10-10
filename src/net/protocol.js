@@ -19,8 +19,10 @@
  *   ctf    capture the flag, Red against Blue on TDM's teams and bots: each team's flag stands at its base (the arena,
  *          src/net/arena.js). Flying through the enemy flag picks it up; bringing it to your own flag while that one is
  *          home scores a capture. First to 3 captures or 10 minutes (a tie: sudden death, the next capture wins). Kills
- *          never score — they are counted (kills / deaths) and a shot-down carrier drops the flag. The server owns the
- *          flags (FLAG): no client message claims one, the accepted poses decide.
+ *          never score — they are counted (kills / deaths) and a shot-down carrier drops the flag: it comes down on a
+ *          parachute (about 25 s), anyone flying through it catches it (an enemy of that flag carries on) or returns it
+ *          (its own team); 30 s untouched on the ground and it goes home. The server owns the flags (FLAG): no client
+ *          message claims one or lets one go, the accepted poses decide.
  *   pvp    every player for themselves: the enemy bases fight everyone (co-op), and every weapon also hits other players;
  *          timed matches with results (the most kills wins, a tie is a draw; a pilot reaching scoreLimit ends it early)
  *   coop   the same shared war, without damage between players
@@ -162,7 +164,7 @@ export const MAX_REPORTED_HP = 1000;
 /** A player's max HP at an in-match level (game/progression.js); with MODES[mode].levelCap the server caps reports at the cap's value. */
 export const maxHpAtLevel = level => PLAYER_BASE_HP + HP_PER_LEVEL * (level - 1);
 export const PVP_KILL_XP = 150;
-/** CTF personal match XP (payXp 'objective'): a capture, returning your own flag by touching it, shooting the enemy carrier down. */
+/** CTF personal match XP (payXp 'objective'): a capture, returning your own flag by touching it (on the ground or under its parachute), shooting the enemy carrier down. */
 export const CTF_XP = Object.freeze({ capture: 200, return: 50, carrierKill: 50 });
 
 /** Enemy unit net ids: 'g<i>' ground units, 'a<i>' air units, in the order the seeded world creates them. */
@@ -259,9 +261,17 @@ export const MSG = Object.freeze({
                           //   (win: the win / draw bonus) and medals: { 'p<id>': [[medal id, n], …] } — the combat medals (src/career/medals.js,
                           //   catalog order) of every human present who earned any. Warmup resets scores and kills/deaths. WELCOME.match is the current phase
                           //   message (null without a lifecycle), with scoreLimit + timeLimitMs
-    FLAG: 'flag',         // S→C ctf { flags: [{ team, state: 'home' | 'carried' | 'ground', by?: 'p<id>' | bot id, p: [x, y, z] }], ev?: { type: 'pickup' |
-                          //   'capture' | 'drop' | 'return', team (the flag's team; for 'capture' the team that scored), by, byTeam } } — on every
-                          //   flag event, on a reset (no ev: a fresh match, the terrain arriving) and as WELCOME.ctf for a joiner
+    FLAG: 'flag',         // S→C ctf { now, flags: [{ team, state: 'home' | 'carried' | 'falling' | 'ground', by?: 'p<id>' | bot id, p: [x, y, z] }], ev?: { type:
+                          //   'pickup' | 'capture' | 'drop' | 'return' | 'landed' | 'catch', team (the flag's team; for 'capture' the team that scored),
+                          //   by, byTeam, reason? } } — on every flag event, on a reset (no ev: a fresh match, the terrain arriving) and as
+                          //   WELCOME.ctf for a joiner. `now` is the flag engine's clock: the match-clock ms it has run (it stands still while
+                          //   the room is empty). A 'falling' flag — its carrier went down, left or was trimmed; it comes down on a parachute —
+                          //   also carries p0: [x, y, z] (where it was dropped), t0 (that clock at the drop), vy (units a second, negative) and
+                          //   floor (where it lands): its height is max(floor, p0[1] + vy × (now − t0) / 1000) with `now` carried on by the
+                          //   receiver's own clock since the message arrived; x and z never change. Events: 'drop' (falling), 'landed' (on the
+                          //   ground: 30 s there untouched and it goes home), 'catch' (an enemy of the flag took it out of the air or off the
+                          //   ground; 'pickup' is from its pole), 'return' (by: the pilot of the flag's team who touched it; by null: the 30 s
+                          //   ran out, or — reason 'outside' — it was dropped beyond the arena's caution line and went home at once)
     XP: 'xp',             // S→C match modes, to the earning pilot only: { xp, src: 'kill' | 'objective' | 'medal', medal? } — personal match
                           //   XP as it is earned in a live match (D-17: the career keeps it even if the pilot leaves before the end)
     // Freaky mode plot (src/mp/plot.js): the host runs the story, bosses and minions; the others show and join in

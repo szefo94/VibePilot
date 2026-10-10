@@ -32,9 +32,11 @@
 // UNIT_HIT from 'b:<name>'; a unit a bot destroys pays it the unit's XP; their bomb and napalm drops ride in SNAP.fx.
 // Capture the flag (MODES[mode].objective 'ctf'): the room owns two flags (sim/flags.mjs) at the arena's sites (src/net/arena.js).
 // Every tick, while the match scores, the flag engine is stepped with the match clock's own delta and the planes' accepted
-// poses (humans by id, then the server's bots): a pickup, a capture, a drop or a return goes to the room as FLAG. A capture
-// is the team's point (scoreCapture → the generic limits); a death never is (killScore false), and a carrier that goes
-// down, leaves or is trimmed drops its flag. An objective room's warmup clock waits for the room's sim (the World Manifest).
+// poses (humans by id, then the server's bots): a pickup, a capture, a drop, a landing, a catch or a return goes to the room
+// as FLAG. A capture is the team's point (scoreCapture → the generic limits); a death never is (killScore false), and a
+// carrier that goes down, leaves or is trimmed drops its flag: it comes down on a parachute on the match clock (anyone
+// flying through it catches or returns it; 30 s after landing it goes home), or — dropped beyond the arena's caution line —
+// is home at once. Nothing a client sends lets go of a flag. An objective room's warmup clock waits for the room's sim (the World Manifest).
 // One default room per mode ('lobby') is always listed; a room starts running when its first player joins. Only the game's own files are served over HTTP.
 // When its last player leaves, a room is kept emptyRoomTtlMs (paused: its bots don't fly, nothing scores) with its seed,
 // manifest, score and bots, so a player who rejoins carries on; after that it is deleted (0: at once).
@@ -894,8 +896,10 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
     /**
      * The tick's share of the room's objective, on the match clock's own delta (advanceMatch) and only while the match
      * scores. Capture the flag: the flag engine sees every plane's accepted pose — humans by id, then the server's bots in
-     * sim order (two planes in one cylinder: the first one takes the flag) — and each event goes to the room; a capture
-     * scores, a pilot who returns its own flag by touching it is paid CTF_XP.return.
+     * sim order (two planes in one cylinder: the first one takes the flag) — and each event goes to the room (pickup,
+     * capture, drop, landed, catch, return); a capture scores, a pilot who returns its own flag by touching it — on the
+     * ground or under its parachute — is paid CTF_XP.return. A return nobody flew (30 s on the ground; released beyond the
+     * caution line, ev.reason 'outside') has no `by` and pays nobody; a catch and a landing pay nothing either.
      */
     function stepObjective(room, dtMs) {
         if (!room.flags || !scoring(room)) return;
@@ -923,8 +927,10 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         checkLimits(room, carrierKey);
     }
     /**
-     * Plane `key` is gone (down, left, trimmed): the flag it carried, if any, falls where it was, and a human who shot the
-     * carrier down (`killerKey`, an enemy the server credited) is paid CTF_XP.carrierKill.
+     * Plane `key` is gone (down, left, trimmed): the flag it carried, if any, is released where it was — the one drop
+     * helper every death, leave and trim path calls; the engine decides between the parachute (ev 'drop', the falling flag
+     * in the snapshot) and home at once (ev 'return' with reason 'outside': beyond the caution line). Either way a human who
+     * shot the carrier down (`killerKey`, an enemy the server credited) is paid CTF_XP.carrierKill.
      */
     function dropFlag(room, key, killerKey = null) {
         const ev = room.flags?.drop(key);
