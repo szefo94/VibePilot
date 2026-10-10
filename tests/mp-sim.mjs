@@ -15,6 +15,7 @@ import { FALL_MIN, FALL_S, FLAK_DAMAGE, FLAK_PERIOD_MS, GROUND_RETURN_MS, STALEM
 import { ATTACK_RADIUS, CONFIRM, DWELL_FRAMES, INFER_EVERY, LANE_NODE_R, R_DEF, ROLES, THINK_EVERY, createObjective, inferHumanRole, quotas } from '../server/sim/roles.mjs';
 import { createUnitTable } from '../server/world.mjs';
 import { hillyWorld } from './helpers/world.mjs';
+import { playMatch, summarise } from './ctf-balance.mjs';
 
 let failures = 0;
 const check = (name, ok, info = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info !== '' ? ' ' + JSON.stringify(info) : ''}`); if (!ok) failures++; };
@@ -1507,6 +1508,148 @@ const TO_LEVEL_3 = RIVAL.xpPerLevel * 1 + RIVAL.xpPerLevel * 2, LEVEL_3_TO_5 = R
         const t5 = inArena.collectibles.length === 1 && inArena.collectibles[0].position.x === 300 && inArena.markers.length === 1 && tdm.collectibles.length === 4 && tdm.markers.length === 2
             && [...inArena.collectibles, ...inArena.markers].every(c => zoneOf(A, c.position.x, c.position.z) !== 'out');
         check('ctfThinkDisciplines', t1 && t4 && committed && free && far && near && hunts && t5, { t1, t4, committed, free, far, near, hunts, t5 });
+    }
+
+    {   // ctfEscortHumanCarrier (D-09, D-13): a human takes the flag — its attackers and hunters form up behind it, a formation
+        // turned by its heading with the brain's own separation between any two, and say so once; the defenders stay home
+        const site = enemySite(0), own = ownSite(0), speed = 0.5;
+        const r = ctfRoom(71, { humans: [{ id: 1, team: 0, p: [site.x, 45, site.z], q: facing(0, -1) }] });
+        let z = site.z;
+        r.run(600, () => { z -= speed; r.pose(1, [site.x, 45, z], facing(0, -1)); }); // it flies home down the middle, 30 units a second
+        const carried = r.flags.flags[1].state === 'carried' && r.flags.flags[1].by === 'p1' && r.objective.humanRole(1) === 'attack';
+        const bots = r.director.slots[0].map(id => r.sim.bots.get(id)), role = b => r.objective.roleOf(b.id), h = r.sim.humans.get(1).position;
+        const escorts = bots.filter(b => role(b) !== 'defend'), guards = bots.filter(b => role(b) === 'defend');
+        r.thinkAll(600);                                             // everyone at once, so the formation is read at one instant
+        const up = escorts.filter(b => b.alive), centres = up.map(b => b.ace.patrol.center);
+        const formed = escorts.length === 3 && guards.length === 1 && up.length >= 2 && up.every((b, i) => r.objective.groupOf(b.id) === 'escort' && flat(centres[i], h) <= 250 && centres[i].z > h.z
+            && b.ace.ai.rally === null && flat(b.ace.ai.waypoint, centres[i]) < 1e-9 && b.ace.patrol.radius === 40);
+        const spaced = centres.every((c, i) => centres.every((d, k) => k <= i || c.distanceTo(d) >= RIVAL.separation));
+        const home = guards.every(b => r.objective.groupOf(b.id) === null && (!b.alive || (b.ace.patrol.center.x === own.x && b.ace.patrol.center.z === own.z && b.ace.patrol.radius === A.routes.defend.radius)));
+        r.pose(1, [site.x, 45, z], facing(1, 0));                    // it turns east: behind it is west now
+        r.thinkAll(620);
+        const turned = up.every(b => !b.alive || b.ace.patrol.center.x < h.x);
+        const lines = r.objective.drainRadio().filter(l => l.id === 'covering');
+        const said = lines.length === 1 && lines[0].team === 0 && escorts.some(b => b.name === lines[0].by) && Object.keys(lines[0]).sort().join() === 'by,id,team';
+        check('ctfEscortHumanCarrier', carried && formed && spaced && home && turned && said, { carried, formed, spaced, home, turned, said, roles: r.table(0), up: up.length, lines });
+    }
+
+    {   // ctfChaseFallingFlag (D-12): a flag under its parachute draws two bots of each side — its enemies' attackers and hunters
+        // to take it, its owners' defender first to send it home — straight through it; the others fly their roles; and when the
+        // flag is home again nobody chases
+        const r = ctfRoom(81), carrier = r.slot(0, 1);
+        r.thinkAll(0);
+        // Red: its second attacker 447 from where the flag will fall, its ace 510, its second hunter 671, its defender nearest of all;
+        // Blue: its defender 600 away, its ace 400, the rest at their start (870 and more)
+        r.place(r.slot(0, 2), -200, 60, -300); r.place(r.slot(0, 0), 100, 60, -400); r.place(r.slot(0, 4), 300, 60, -500); r.place(r.slot(0, 3), 0, 60, -100);
+        r.place(r.slot(1, 3), 0, 60, 700); r.place(r.slot(1, 0), 0, 60, 500);
+        r.place(carrier, 0, 80, 100);
+        r.give(1, carrier.id, [0, 80, 100]);                         // a Red attacker has the Blue flag over the middle …
+        r.sim.downBot(carrier.id, null, { crash: true });            // … and goes down: the flag is released there
+        const f = r.flags.flags[1], falling = f.state === 'falling' && f.p[0] === 0 && f.p[2] === 100;
+        r.thinkAll(20);
+        const chasing = team => [...r.sim.bots.values()].filter(b => b.team === team && r.objective.groupOf(b.id) === 'chase');
+        const red = chasing(0), blue = chasing(1), over = b => Math.hypot(b.ace.patrol.center.x - f.p[0], b.ace.patrol.center.y - f.p[1], b.ace.patrol.center.z - f.p[2]);
+        const two = red.length === 2 && blue.length === 2 && red.includes(r.slot(0, 2)) && red.includes(r.slot(0, 0)) // the two nearest that are not defenders
+            && blue.includes(r.slot(1, 3)) && blue.includes(r.slot(1, 0))                                               // the flag's own defender first, though it is farther, then the nearest
+            && [...red, ...blue].every(b => over(b) <= 60 && b.ace.patrol.radius === 40 && b.ace.ai.rally === null && b.ace.ai.waypoint.distanceTo(b.ace.patrol.center) < 1e-9);
+        const rest = [...r.sim.bots.values()].filter(b => b.alive && !red.includes(b) && !blue.includes(b)).every(b => r.objective.groupOf(b.id) === null && over(b) > 60);
+        // Close to it the leg is a point beyond the flag on the bot's own line, so the brain does not swap it for a patrol point 200 short
+        const near = r.slot(0, 2);
+        r.place(near, 100, 80, 100);
+        r.objective.think(near, 40);
+        const beyond = near.ace.ai.waypoint.x < -200 && Math.abs(near.ace.ai.waypoint.z - 100) < 1e-9 && near.ace.ai.waypoint.distanceTo(pos(near)) > 200 && over(near) <= 60;
+        r.flags.reset();                                             // the flag is home: the chase is over
+        r.thinkAll(60);
+        const ended = [...r.sim.bots.values()].every(b => r.objective.groupOf(b.id) === null);
+        check('ctfChaseFallingFlag', falling && two && rest && beyond && ended, { falling, two, rest, beyond, ended, red: red.map(b => r.objective.roleOf(b.id)), blue: blue.map(b => r.objective.roleOf(b.id)) });
+    }
+
+    {   // ctfScoreShift (D-15): two captures apart, the trailing team sends one defender to attack and the leader keeps one
+        // attacker home — from the next reading on, once the bots have held their roles 15 s — and back when the gap closes.
+        // Nothing else moves with the score
+        const r = ctfRoom(91), both = () => `${r.table(0).join()} | ${r.table(1).join()}`, level = `${D07} | ${D07}`;
+        r.thinkAll(0);
+        const steps = [both()];
+        r.objective.setScore([1, 0]); r.thinkAll(DWELL_FRAMES); steps.push(both());            // one apart: nothing
+        r.objective.setScore([2, 0]); r.thinkAll(DWELL_FRAMES + 1); steps.push(both());        // two apart: not before the next reading
+        r.thinkAll(DWELL_FRAMES + INFER_EVERY); steps.push(both());                            // Red leads: Red defends with one more, Blue attacks with one more
+        r.objective.setScore([2, 1]); r.thinkAll(DWELL_FRAMES + 2 * INFER_EVERY); steps.push(both()); // the gap closed, but the two have not held their new roles 15 s
+        r.thinkAll(2 * DWELL_FRAMES + INFER_EVERY); steps.push(both());                        // … now they go back
+        const shifted = 'hunt,attack,defend,defend,hunt | hunt,attack,attack,attack,hunt';
+        check('ctfScoreShift', steps.join(' / ') === [level, level, level, shifted, shifted, level].join(' / '), { steps });
+    }
+
+    {   // ctfStalemateRunsHome (D-16; the half of plan 03's truth that waited for the roles): under the stalemate's artillery a
+        // bot carrier flies the straight line home — alone, fighting nobody, and still through its own flag when the shells
+        // have it below half its HP (the brain would turn a hurt bot to a medkit; a rally comes first) — while the other
+        // team's hunters and defenders are given one target list: the carrier and whoever flies with it
+        const r = ctfRoom(101), red = r.slot(0, 1), blue = r.slot(1, 1), own = ownSite(0);
+        r.thinkAll(0);
+        for (const b of r.sim.bots.values()) if (b !== red && b !== blue) r.sim.removeBot(b.id); // the two carriers alone: nobody shoots, the shells do the damage
+        r.place(red, 150, 60, 250, 0, 1);                            // Red's attacker over the enemy half, heading away from home …
+        r.place(blue, -150, 60, -250, 0, -1);
+        r.give(1, red.id, pos(red).toArray()); r.give(0, blue.id, pos(blue).toArray()); // … each with the other's flag: a stalemate
+        r.run(1);                                                    // the engine sees it
+        r.flags._debugNow(STALEMATE_MS - 9000);                      // the first burst comes 9 s from now, then one every 3 s
+        let nearest = Infinity, hpThere = null, alone = true, straight = true, last = flat(pos(red), own), turned = false;
+        r.run(1500, () => {
+            if (!red.alive) return;
+            const d = flat(pos(red), own);
+            if (d < nearest) { nearest = d; hpThere = red.ace.hp / red.ace.maxHp; }
+            alone &&= r.objective.targets(red, [blue.target]).length === 0 && red.ace.ai.targetId == null;
+            if (d < last) turned = true; else if (turned && nearest > A.pickup.r && d > last + 1e-9) straight = false; // once it has turned for home it only closes in, until it is there
+            last = d;
+        });
+        const shells = r.flagEvents.filter(e => e.type === 'flak' && e.key === red.id).length;
+        const ranHome = nearest <= A.pickup.r && hpThere < 0.5 && hpThere > 0 && alone && straight && shells >= 4 && r.flagEvents.every(e => e.type !== 'capture');
+        // The other half, in a whole room: both flags carried by bots
+        const w = ctfRoom(102), carrier = w.slot(0, 1), wing = w.slot(0, 2), taker = w.slot(1, 1), def = w.slot(1, 3), hunter = w.slot(1, 0), spare = w.slot(1, 2);
+        w.thinkAll(0);
+        w.place(carrier, 0, 60, -300); w.place(wing, 100, 60, -300); w.place(taker, 0, 60, 300); w.place(def, 0, 60, 700); w.place(hunter, 0, 60, 0);
+        w.place(spare, 500, 60, 900);                                // Blue's other attacker: 1300 from the carrier, too far to care
+        w.give(1, carrier.id, pos(carrier).toArray()); w.give(0, taker.id, pos(taker).toArray());
+        const everyone = [carrier.target, wing.target, w.slot(0, 0).target, w.slot(0, 3).target], ids = l => l.map(t => t.id).sort().join();
+        const calm = ids(w.objective.targets(def, everyone)) === '' && ids(w.objective.targets(hunter, everyone)) === ids([carrier.target, wing.target]); // no stalemate told yet: the leash holds
+        w.objective.setStalemate(true);
+        w.thinkAll(20);
+        const group = ids([carrier.target, wing.target]);
+        const thrown = ids(w.objective.targets(def, everyone)) === group && ids(w.objective.targets(hunter, everyone)) === group && ids(w.objective.targets(spare, everyone)) === ids(everyone)
+            && flat(def.ace.ai.waypoint, pos(carrier)) < 1e-9 && flat(hunter.ace.ai.waypoint, pos(carrier)) < 1e-9 && w.objective.targets(taker, everyone).length === 0;
+        w.objective.setStalemate(false);
+        const calmAgain = ids(w.objective.targets(def, everyone)) === '';
+        check('ctfStalemateRunsHome', ranHome && calm && thrown && calmAgain, { ranHome, nearest: Math.round(nearest), hpThere: hpThere === null ? null : +hpThere.toFixed(2), alone, straight, shells, calm, thrown, calmAgain });
+    }
+
+    {   // ctfLoneHumanFullMatch (the roadmap's "one human with bots on both teams gets a full match"; R9 / OQ 14): a whole
+        // 600 s match — the real length — with one scripted human defender on Red (it circles its own flag, takes the bots'
+        // hits and respawns) and bots everywhere else, on a seed validated when this check was written:
+        //   node tests/ctf-balance.mjs --seeds 1..24 --seconds 600 --humans 1   → seed 1 is the lowest with a capture in time
+        //   (its first capture comes at 61.5 s; all 24 seeds had one, 3.2 captures a match)
+        // Properties first, then the capture: no living bot is ever past the wall and none dies at it; both teams have a
+        // defender, an attacker and a hunter (Red's defender is the human, read as one); the attackers fly their lanes — at
+        // least three in four attacker lives get to their lane's node before they go down or score, and every one that did not
+        // was shot down or rammed on the way; and somebody captures
+        const SEED = 1, STEPS = 36000, seen = {};
+        const m = playMatch({ seed: SEED, seconds: STEPS / 60, humans: 1, onStep: (i, { sim, objective }) => {
+            if (i === 599) seen.roles = [0, 1].map(team => [...sim.bots.values()].filter(b => b.team === team).map(b => objective.roleOf(b.id)));
+            if (i === 1199) seen.human = objective.humanRole(1);
+        } });
+        const covered = seen.roles && ROLES.every(role => seen.roles[1].includes(role)) && ['attack', 'hunt'].every(role => seen.roles[0].includes(role)) && seen.roles[0].length === 4 && seen.roles[1].length === 5;
+        const inside = m.outside === 0 && m.deaths.wall === 0 && m.frames > 9 * STEPS * 0.8;
+        const lanes = m.lives.n >= 20 && m.lives.flown / m.lives.n >= 0.75 && m.lives.short.every(l => l.cause === 'fire' || l.cause === 'collision' || l.cause === 'crash');
+        const captures = m.captures[0] + m.captures[1];
+        check('ctfLoneHumanFullMatch', covered && seen.human === 'defend' && m.humanRole === 'defend' && inside && lanes && captures >= 1 && m.firstCapture !== null && m.firstCapture < STEPS / 60,
+            { seed: SEED, captures: m.captures, firstCapture: m.firstCapture, roles: seen.roles, human: seen.human, outside: m.outside, wall: m.deaths.wall, lanes: `${m.lives.flown}/${m.lives.n}`, pickups: m.pickups, soloDowns: m.soloDowns });
+    }
+
+    {   // ctfCaptureRate (R9 / OQ 14): the gate one seed cannot give — twelve bots-only matches of 300 s, five a side on their
+        // slot roles: at least RATE_MIN captures a match on average, and a capture in at least half of them. (The research
+        // prototype measured 0.83–0.88 and 10 of 16; a hooks-only layer scores about 0.) Each constant is one number
+        const SEEDS = 12, SECONDS = 300, RATE_MIN = 0.5, WITH_MIN = 6, t0 = performance.now();
+        const rows = Array.from({ length: SEEDS }, (_, i) => playMatch({ seed: i + 1, seconds: SECONDS })), total = summarise(rows), ms = performance.now() - t0;
+        console.log(`     ctfCaptureRate per seed (captures red:blue @ first s): ${rows.map(r => `${r.seed}=${r.captures.join(':')}${r.firstCapture === null ? '' : `@${Math.round(r.firstCapture)}`}`).join('  ')}`);
+        check('ctfCaptureRate', total.perMatch >= RATE_MIN && total.withCapture >= WITH_MIN && total.outside === 0 && total.wallDeaths === 0 && ms < 20000,
+        { perMatch: total.perMatch, withCapture: `${total.withCapture}/${SEEDS}`, medianFirst: total.medianFirst, pickups: total.pickups, wallDeaths: total.wallDeaths, ms: Math.round(ms) });
     }
 }
 

@@ -33,8 +33,7 @@
 //              stalemate's artillery too (D-16): its list of targets is empty, so it never turns to fight, and a rally
 //              comes before the brain's detour to a medkit, so a shelled carrier below half its HP still goes home
 //   chase      (D-12) a flag under its parachute or on the ground draws the CHASE_MAX nearest bots of each side within
-//              CHASE_R — the flag's enemies among attackers and hunters, its owners' defenders first — straight through it.
-//              (A flag on the ground lies under the brain's own ground margin: bots mostly take it out of the air.)
+//              CHASE_R — the flag's enemies among attackers and hunters, its owners' defenders first — straight through it
 //   escort     (D-09, D-13) while a human of the team carries, its attackers and hunters hold a loose formation behind it:
 //              ESCORT_OFFSETS turned by the carrier's heading, FORMATION_SPACING apart; defenders stay home
 //   defend     circles its own flag (routes.defend.radius) and fights only what comes within routes.defend.leash of it (T6)
@@ -56,7 +55,7 @@
 // a carrier, a committed attacker and a leashed defender let go of a lock their role no longer allows.
 //
 // Radio (D-17): flag events queue lines as ids — { id, by: a bot's name, team } — that server.mjs sends as RADIO and the
-// client renders from its own table. Never text.
+// client renders from its own table. Never text. The queue holds RADIO_QUEUE_MAX lines; older ones are dropped unread.
 import { Vector3 } from '../../three.module.min.js';
 import { RIVAL, ceilingLevel } from '../../src/config.js';
 
@@ -86,6 +85,8 @@ export const ESCORT_OFFSETS = Object.freeze([[FORMATION_SPACING, 0, -80], [-FORM
 const CHASE_LIFT = 15, CHASE_THROUGH = 230, CHASE_PATROL = 40;
 /** A rally through a flag is set this far beyond it: past the brain's rally radius, so it holds until the bot is through. */
 const THROUGH = RIVAL.rallyRadius + 10;
+/** Radio lines kept until the room drains them (a flag event brings two at most; a room that never drains keeps no more). */
+export const RADIO_QUEUE_MAX = 16;
 /** The order open roles are dealt in when a bot's own slot role is not wanted. */
 const DEAL = Object.freeze(['attack', 'defend', 'hunt']);
 const NONE = Object.freeze([]);
@@ -232,11 +233,18 @@ export function createObjective({ arena, flags, sim }) {
         // More open roles than bots (the humans crowd one role, or were not read yet): the second hunter goes first — the ace
         // hunts anyway — then the fuller of the other two
         for (let over = want.attack + want.defend + want.hunt - rest.length; over > 0; over--) want[want.hunt > 0 ? 'hunt' : want.attack >= want.defend ? 'attack' : 'defend']--;
-        const free = [];
-        for (const b of rest) {
-            const rec = roles.get(b.id);
-            if (rec && want[rec.role] > 0) want[rec.role]--; else free.push(b);
+        // Who keeps its role: first the bots that fly the role their slot is made for, then the others — so when a shifted
+        // quota goes back, it is the medium airframe that attacks again and the weak one that stays home
+        const kept = new Set();
+        for (const natural of [true, false]) {
+            for (const b of rest) {
+                const rec = roles.get(b.id);
+                if (!rec || kept.has(b) || (rec.role === b.spec?.role) !== natural || !(want[rec.role] > 0)) continue;
+                want[rec.role]--;
+                kept.add(b);
+            }
         }
+        const free = rest.filter(b => !kept.has(b));
         for (const b of free) {
             const rec = roles.get(b.id), own = b.spec?.role, next = want[own] > 0 ? own : DEAL.find(r => want[r] > 0);
             if (!next || (rec && !mayChange(b, rec, frame))) continue; // it keeps its role for now; the open one waits for the next deal
@@ -365,7 +373,10 @@ export function createObjective({ arena, flags, sim }) {
     // --- Events, score, radio ----------------------------------------------------------------------------------
 
     /** Queue radio line `id`, spoken by `bot` (D-17: an id and a name from the roster, never text). */
-    function say(id, bot) { radio.push({ id, by: bot.name, team: bot.team }); }
+    function say(id, bot) {
+        if (radio.length >= RADIO_QUEUE_MAX) radio.shift();
+        radio.push({ id, by: bot.name, team: bot.team });
+    }
     /** Who speaks for `team`: its first living defender, else its first living bot other than `not`; null with no bot up. */
     function speaker(team, not = null) {
         const up = teamBots(team).filter(b => b.alive && b.id !== not);

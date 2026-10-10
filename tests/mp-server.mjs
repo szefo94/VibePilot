@@ -2099,7 +2099,38 @@ await tlsSrv.close();
     check('artilleryHitsBotCarrier', h.first.team === 0 && bot.team === 1 && up.status === 200 && took && shelled && bd?.bot === bot.id && bd.crash === true && bd.by === null && bd.byBot === null
         && !bot.alive && !!released && broom().flags.flags[0].by === null && broom().flags.snapshot().stalemate === null && JSON.stringify(broom().score) === '[0,0]',
         { took, shelled, hp0, hp: bot.ace.hp, bd, released: released?.ev, score: broom().score });
-    h.ws.close();
+
+    // ctfRolesOnServer (CTF-04): a capture-the-flag room with a World Manifest gives its bots roles — the room's objective
+    // layer is the one its sim thinks with, each team's ace hunts, Blue's five fly the D-07 mix and Red's four fill what
+    // their human (read at its start, beside its own flag: a defender) leaves open — and the server feeds the layer: every
+    // flag event, the score after a capture, each tick whether both flags are carried. A bot trimmed for a joining human
+    // loses its role, and its team's roles are dealt again
+    const rkey = 'ctf:roles', rroom = () => fsrv.debugRoom(rkey);
+    const lead = await client({ mode: 'ctf', room: 'roles', name: 'Lead', seed: SEED }, url), LK = `p${lead.first.id}`;
+    lead.ws.send(encode(MSG.WORLD_HASH, { h: manifestHash(M) }));
+    const up2 = await postWorld(http, rkey, await nextToken(lead, 0), JSON.stringify(M));
+    await until(() => rroom().sim?.bots.size === 9 && [...rroom().sim.bots.values()].every(b => rroom().objective?.roleOf(b.id)), 5000); // every bot has thought once
+    const obj = rroom().objective, table = team => rroom().director.slots[team].map(id => obj.roleOf(id)).join();
+    const wired = !!obj && rroom().sim.objective === obj && rroom().sim.adapter.objective === obj && !!broom().objective && broom().objective !== obj;
+    const tables = { red: table(0), blue: table(1), human: obj.humanRole(lead.first.id) };
+    const dealt = lead.first.team === 0 && tables.blue === 'hunt,attack,attack,defend,hunt' && tables.red === 'hunt,attack,attack,hunt' && tables.human === 'defend'
+        && [0, 1].every(t => rroom().sim.bots.get(rroom().director.slots[t][0]).tierName === 'hard');
+    const heard = [], scores = [], stale = new Set();
+    const spy = (name, note) => { const real = obj[name]; obj[name] = (...args) => { note(...args); return real(...args); }; };
+    spy('onFlagEvent', ev => heard.push(ev.type)); spy('setScore', sc => scores.push(sc.join(':'))); spy('setStalemate', on => stale.add(on));
+    const lsc = () => rroom().players.get(lead.first.id), lpole = t => rroom().flags.flags[t].pole, lcy = t => lpole(t).top - FLAG.clothH / 2;
+    const lreport = async (p, from) => { Object.assign(lsc(), { p: from, at: Date.now(), strikes: 0 }); lead.ws.send(encode(MSG.STATE, { p, q: [0, 0, 0, 1], s: 0.5, hp: 100, mh: 100 })); await barrier(lead); };
+    await lreport([lpole(1).x + 40, lcy(1), lpole(1).z], [lpole(1).x + 50, lcy(1), lpole(1).z]);   // Lead takes Blue's flag …
+    await until(() => rroom().flags.flags[1].by === LK, 3000);
+    await lreport([lpole(0).x + 40, lcy(0), lpole(0).z], [lpole(0).x + 50, lcy(0), lpole(0).z]);   // … and is home with it: Red scores
+    await until(() => rroom().score[0] === 1, 3000);
+    const fed = heard.join() === 'pickup,capture' && scores.join() === '1:0' && stale.size === 1 && stale.has(false) && JSON.stringify(rroom().score) === '[1,0]';
+    const goneId = rroom().director.slots[1][4];
+    const mate = await client({ mode: 'ctf', room: 'roles', name: 'Mate', seed: SEED }, url); // Blue's first human: its weakest bot leaves
+    await until(() => !rroom().sim.bots.has(goneId) && table(1) === 'hunt,attack,attack,defend', 3000);
+    const trimmed = mate.first.team === 1 && obj.roleOf(goneId) === undefined && rroom().director.slots[1].length === 4 && table(1) === 'hunt,attack,attack,defend';
+    check('ctfRolesOnServer', up2.status === 200 && wired && dealt && fed && trimmed, { up: up2.status, wired, tables, heard, scores, stale: [...stale], trimmed, blue: table(1) });
+    for (const c of [h, lead, mate]) c.ws.close();
     await fsrv.close();
 }
 console.log(failures ? `${failures} failure(s)` : 'all passed');

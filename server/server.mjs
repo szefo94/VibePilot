@@ -37,6 +37,9 @@
 // carrier that goes down, leaves or is trimmed drops its flag: it comes down on a parachute on the match clock (anyone
 // flying through it catches or returns it; 30 s after landing it goes home), or — dropped beyond the arena's caution line —
 // is home at once. Nothing a client sends lets go of a flag. An objective room's warmup clock waits for the room's sim (the World Manifest).
+// The room's bots play the flags by role (sim/roles.mjs, CTF-04): the objective layer is attached to the sim when it starts
+// and is told every flag event, the capture score (D-15) and, each tick, whether both flags are carried (D-16). It only
+// writes data the shared brain reads; a TDM room has none.
 // The arena's wall (D-05): an arena room is bounded by the table's hard bounds. A pose the server accepted that lies past
 // them is that pilot's death at once (DOWN wall: true — nobody's kill, nobody's point); the room's bots turn back before
 // the wall and go down past it too (sim/roomSim.mjs), and they spawn and patrol inside the arena (sim/botDirector.mjs).
@@ -72,6 +75,7 @@ import { createRoomWorld } from './world.mjs';
 import { BOT_HIT_BUDGET_PER_S, BOT_HIT_REACH, BOT_XP, RAM_RANGE, createRoomSim } from './sim/roomSim.mjs';
 import { createBotDirector } from './sim/botDirector.mjs';
 import { createFlags } from './sim/flags.mjs';
+import { createObjective } from './sim/roles.mjs';
 import { arenaFor, arenaRespawn, arenaSpawn, zoneOf } from '../src/net/arena.js';
 import { cleanNemesis } from '../src/net/callsigns.js';
 import { mulberry32 } from '../src/sim/rng.js';
@@ -414,6 +418,11 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         room.sim = createRoomSim({ world: room.world, rng, onEvent: ev => simEvent(room, ev), levelCap: MODES[room.mode].levelCap ?? null, arena });
         room.sim.setScoring?.(scoring(room)); // bots earn no XP outside a live match (the sim gates it, 03-03)
         room.director = createBotDirector(room.sim, rng, { teamSize: room.teamSize ?? TEAM_SIZE, arena });
+        if (room.flags && arena) { // capture the flag: the bots play the flags by role (sim/roles.mjs, CTF-04) — attached before the first bot exists
+            room.objective = createObjective({ arena, flags: room.flags, sim: room.sim });
+            room.sim.setObjective(room.objective);
+            room.objective.setScore(room.score);
+        }
         syncBots(room);
         if (room.flags) { room.flags.reset(); sendFlags(room); } // the real terrain is under the poles now
         if (room.match?.held) { // R8: the warmup waited for this — its clock starts now, and everyone's countdown with it
@@ -438,6 +447,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         for (const [id, bot] of before) {
             if (sim.bots.has(id)) continue;
             dropFlag(room, id); // a trimmed carrier leaves the flag behind (Pitfall 8)
+            room.objective?.onBotRemoved(id); // and its role is dealt again (the director told the layer before it removed the bot; this is the same call for any other way out)
             broadcast(room, MSG.BOT_DOWN, { bot: id, name: bot.name, team: bot.team, gone: true });
             if (delete room.stats[`b:${bot.name}`]) statsChanged = true;
         }
@@ -811,6 +821,8 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             room.director?.restart(wantedNames(room), [...room.players.values()].map(c => c.name)); // a nemesis takes the enemy ace's slot now; stats were just reset
             for (const c of room.players.values()) { c.alive = true; send(c, MSG.SPAWN, placeAtSpawn(c)); } // everyone back at their team's start
             if (room.flags) { room.flags.reset(); sendFlags(room); } // a fresh match: both flags home
+            room.objective?.reset(); // … and the bots' roles are dealt again from their slots; they take their places and circle through the warmup (D-14: the sim steps)
+            room.objective?.setScore(room.score);
         } else if (phase === 'live') resetScore(room);
         room.sim?.setScoring?.(scoring(room));
         broadcast(room, MSG.MATCH, matchMsg(room));
@@ -922,6 +934,8 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
      * ground or under its parachute — is paid CTF_XP.return. A return nobody flew (30 s on the ground; released beyond the
      * caution line, ev.reason 'outside') has no `by` and pays nobody; a catch and a landing pay nothing either. The
      * engine's 'flak' events (the stalemate's artillery) are not flag events: shell() delivers them, after the rest.
+     * The bots' objective layer (sim/roles.mjs) hears every flag event and, each tick, whether both flags are carried — the
+     * stalemate, from its first second: a bot carrier runs home and the others go for the enemy carrier (D-16).
      */
     function stepObjective(room, dtMs) {
         if (!room.flags || !scoring(room)) return;
@@ -931,9 +945,11 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             planes.push({ key: bot.id, team: bot.team, p: [x, y, z], alive: bot.alive });
         }
         const events = room.flags.step(dtMs, planes), flak = events.filter(ev => ev.type === 'flak');
+        room.objective?.setStalemate(room.flags.snapshot().stalemate !== null);
         for (const ev of events) {
             if (ev.type === 'flak') continue;
             sendFlags(room, ev);
+            room.objective?.onFlagEvent(ev);
             if (ev.type === 'capture') scoreCapture(room, ev.team, ev.by);
             else if (ev.type === 'return' && ev.by !== null) payXp(room, ev.by, CTF_XP.return, 'objective'); // payXp pays humans only
         }
@@ -977,6 +993,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
     function scoreCapture(room, team, carrierKey) {
         if (!scoring(room)) return;
         room.score[team]++;
+        room.objective?.setScore(room.score); // D-15: two captures apart, one bot of each team changes sides of the field
         payXp(room, carrierKey, CTF_XP.capture, 'objective'); // before the limits, so the deciding capture is on the ledger
         broadcast(room, MSG.SCORE, { score: room.score, stats: room.stats });
         log(paint('1;36', `⚑ ${pilotName(room, carrierKey)} captures for ${team ? 'Blue' : 'Red'} ${room.score.join(' : ')}`) + paint('2', ` · ${room.key}`));
@@ -992,6 +1009,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         const ev = room.flags?.drop(key);
         if (!ev) return;
         sendFlags(room, ev);
+        room.objective?.onFlagEvent(ev);
         payXp(room, killerKey, CTF_XP.carrierKill, 'objective');
     }
 
