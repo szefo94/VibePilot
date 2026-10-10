@@ -4,7 +4,8 @@ import { request as httpRequest } from 'node:http';
 import { WebSocket } from 'ws';
 import { startMpServer } from '../server/server.mjs';
 import { clientIp } from '../server/geo.mjs';
-import { CTF_XP, LIMITS, MSG, PROTOCOL_VERSION, PVP_DAMAGE, PVP_KILL_XP, RESPAWN, WORLD, decode, encode, maxHpAtLevel, spawnSlot, teamSpawn, RADIO_IDS } from '../src/net/protocol.js';
+import { COOP_XP, CTF_XP, LIMITS, MODES, MSG, PROTOCOL_VERSION, PVP_DAMAGE, PVP_KILL_XP, RESPAWN, WORLD, decode, encode, maxHpAtLevel, spawnSlot, teamSpawn, RADIO_IDS } from '../src/net/protocol.js';
+import { COOP, composeWave, waveBudget } from '../src/net/coopRun.js';
 import { ARENAS, flagPole, zoneOf } from '../src/net/arena.js';
 import { FLAG } from '../src/net/teamFlag.js';
 import { manifestHash } from '../src/net/hash.js';
@@ -173,31 +174,47 @@ p1.ws.send(encode(MSG.HIT, { target: p2.first.id, dmg: 4, w: 'bullet' }));
 await wait(80);
 check('noHitsOnTheDead', got(p2, MSG.HIT).length === 1);
 
-// Co-op host tracking and handover
+// Host-run aces (pvp: the host's Ace Hunt): the host shares them and reports their hits; guests' hits on them go to the host only
+{
+    const ah = await client({ mode: 'pvp', room: 'aces', name: 'AceHost' });
+    const ag = await client({ mode: 'pvp', room: 'aces', name: 'AceGuest' });
+    const ag2 = await client({ mode: 'pvp', room: 'aces', name: 'AceGuest2' });
+    ag.ws.send(encode(MSG.BOT, { bots: [] }));                                                    // not the host: dropped
+    ah.ws.send(encode(MSG.BOT, { bots: [{ id: 'b1', name: 'Licho', p: [0, 100, 0], q: [0, 0, 0, 1], hp: 90 }], m: [] }));
+    ah.ws.send(encode(MSG.BOT, { bots: new Array(13).fill({ id: 'b2' }) }));                      // too many: dropped
+    ag.ws.send(encode(MSG.BOT_HIT, { bot: 'b1', dmg: 999, w: 'missile' }));
+    ag.ws.send(encode(MSG.BOT_HIT, { bot: 'b1', dmg: 5, w: 'laser' }));                            // unknown weapon
+    ah.ws.send(encode(MSG.BOT, { bots: [], hits: [{ target: ag.first.id, dmg: 500, w: 'gun', bot: 'ACE Licho' }] }));
+    ag.ws.send(encode(MSG.BOT, { bots: [], hits: [{ target: ag2.first.id, dmg: 5, w: 'gun', bot: 'ACE Licho' }] }));  // not the host
+    ah.ws.send(encode(MSG.BOT_DOWN, { bot: 'b1', name: 'Licho', by: ag.first.id, xp: 400 }));
+    await wait(80);
+    check('botFromHostOnly', got(ag2, MSG.BOT).length === 2 && got(ag2, MSG.BOT)[0].bots[0].name === 'Licho' && !('hits' in got(ag2, MSG.BOT)[1]) && got(ah, MSG.BOT).length === 0);
+    check('botHitToHost', got(ah, MSG.BOT_HIT).length === 1 && got(ah, MSG.BOT_HIT)[0].dmg === 200 && got(ah, MSG.BOT_HIT)[0].from === ag.first.id && got(ag2, MSG.BOT_HIT).length === 0);
+    check('botFireToTarget', got(ag, MSG.BOT_FIRE).length === 1 && got(ag, MSG.BOT_FIRE)[0].dmg === 60 && got(ag2, MSG.BOT_FIRE).length === 0);
+    check('botDownBroadcast', got(ag2, MSG.BOT_DOWN)[0]?.by === ag.first.id && got(ag, MSG.BOT_DOWN).length === 1);
+    for (const c of [ah, ag, ag2]) c.ws.close();
+}
+
+// Co-op (the wave run, D-18): every human on the Wing; the first one in is the host (the host-run boss relay, plan 07) and
+// hands over when it leaves. The bots there are the server's: a host's own BOT / BOT_DOWN are ignored, as in TDM
 const h = await client({ mode: 'coop', room: 'war', name: 'Host' });
 const g = await client({ mode: 'coop', room: 'war', name: 'Guest' });
 const g2 = await client({ mode: 'coop', room: 'war', name: 'Guest2' });
-check('coopHost', h.first.hostId === h.first.id && g.first.hostId === h.first.id);
+check('coopHost', h.first.hostId === h.first.id && g.first.hostId === h.first.id && [h, g, g2].every(c => c.first.team === 0));
 g.ws.send(encode(MSG.WORLD, { tick: 1, units: [] }));
 h.ws.send(encode(MSG.WORLD, { tick: 2, units: [] }));
 g.ws.send(encode(MSG.ACTION, { kind: 'damage', unit: 'u1' }));
 await wait(80);
 check('worldFromHostOnly', got(g2, MSG.WORLD).length === 1 && got(g2, MSG.WORLD)[0].tick === 2);
 check('actionToHost', got(h, MSG.ACTION)[0]?.unit === 'u1' && got(g2, MSG.ACTION).length === 0);
-// Aces (bots): the host shares them and reports their hits; guests' hits on them go to the host only
-g.ws.send(encode(MSG.BOT, { bots: [] }));                                                    // not the host: dropped
-h.ws.send(encode(MSG.BOT, { bots: [{ id: 'b1', name: 'Licho', p: [0, 100, 0], q: [0, 0, 0, 1], hp: 90 }], m: [] }));
-h.ws.send(encode(MSG.BOT, { bots: new Array(13).fill({ id: 'b2' }) }));                      // too many: dropped
-g.ws.send(encode(MSG.BOT_HIT, { bot: 'b1', dmg: 999, w: 'missile' }));
-g.ws.send(encode(MSG.BOT_HIT, { bot: 'b1', dmg: 5, w: 'laser' }));                            // unknown weapon
-h.ws.send(encode(MSG.BOT, { bots: [], hits: [{ target: g.first.id, dmg: 500, w: 'gun', bot: 'ACE Licho' }] }));
-g.ws.send(encode(MSG.BOT, { bots: [], hits: [{ target: g2.first.id, dmg: 5, w: 'gun', bot: 'ACE Licho' }] }));  // not the host
+h.ws.send(encode(MSG.BOT, { bots: [{ id: 'b1', name: 'Licho', p: [0, 100, 0], q: [0, 0, 0, 1], hp: 90 }], m: [], hits: [{ target: g.first.id, dmg: 500, w: 'gun', bot: 'ACE Licho' }] }));
 h.ws.send(encode(MSG.BOT_DOWN, { bot: 'b1', name: 'Licho', by: g.first.id, xp: 400 }));
+g.ws.send(encode(MSG.BOT_HIT, { bot: 'b1', dmg: 999, w: 'missile' }));                        // no such server bot (and no sim yet): nothing
+await barrier(h); await barrier(g);
 await wait(80);
-check('botFromHostOnly', got(g2, MSG.BOT).length === 2 && got(g2, MSG.BOT)[0].bots[0].name === 'Licho' && !('hits' in got(g2, MSG.BOT)[1]) && got(h, MSG.BOT).length === 0);
-check('botHitToHost', got(h, MSG.BOT_HIT).length === 1 && got(h, MSG.BOT_HIT)[0].dmg === 200 && got(h, MSG.BOT_HIT)[0].from === g.first.id && got(g2, MSG.BOT_HIT).length === 0);
-check('botFireToTarget', got(g, MSG.BOT_FIRE).length === 1 && got(g, MSG.BOT_FIRE)[0].dmg === 60 && got(g2, MSG.BOT_FIRE).length === 0);
-check('botDownBroadcast', got(g2, MSG.BOT_DOWN)[0]?.by === g.first.id && got(g, MSG.BOT_DOWN).length === 1);
+check('coopHostBotIgnored', MODES.coop.serverBots === true && [g, g2].every(c => got(c, MSG.BOT).length === 0 && got(c, MSG.BOT_DOWN).length === 0 && got(c, MSG.BOT_FIRE).length === 0)
+    && got(h, MSG.BOT_HIT).length === 0 && Object.keys(srv.debugRoom('coop:war').stats).length === 0 && srv.debugRoom('coop:war').hostBots.size === 0,
+{ bot: got(g2, MSG.BOT).length, down: got(g2, MSG.BOT_DOWN).length, fire: got(g, MSG.BOT_FIRE).length, hit: got(h, MSG.BOT_HIT).length, stats: srv.debugRoom('coop:war').stats });
 // Freaky mode plot: the host's quest, boss and spawned units go to everyone (kept for late joiners); guests' boss hits and minion actions go to the host
 g.ws.send(encode(MSG.QUEST, { q: { title: 'Fake' } }));                                      // not the host: dropped
 h.ws.send(encode(MSG.QUEST, { q: { title: 'Black Water', step: 0 }, event: 'start', xp: 99999 }));
@@ -211,7 +228,7 @@ await wait(80);
 check('questFromHostOnly', got(g2, MSG.QUEST).length === 1 && got(g2, MSG.QUEST)[0].q.title === 'Black Water' && got(g2, MSG.QUEST)[0].xp === 5000 && got(h, MSG.QUEST).length === 0, got(g2, MSG.QUEST));
 check('unitSpawnRelayed', got(g2, MSG.UNIT_SPAWN).length === 1 && got(g2, MSG.UNIT_SPAWN)[0].spec.type === 'tank');
 check('bossRelayed', got(g2, MSG.BOSS)[0]?.s?.kind === 'kraken' && got(g2, MSG.BOSS)[0].m.length === 1 && !('hits' in got(g2, MSG.BOSS)[0]) && got(h, MSG.BOSS).length === 0);
-check('bossHitsToTarget', got(g, MSG.BOT_FIRE).filter(f => f.w === 'bite').length === 1 && got(g, MSG.BOT_FIRE).length === 2 && got(g2, MSG.BOT_FIRE).length === 0);
+check('bossHitsToTarget', got(g, MSG.BOT_FIRE).filter(f => f.w === 'bite').length === 1 && got(g, MSG.BOT_FIRE).length === 1 && got(g2, MSG.BOT_FIRE).length === 0);
 check('bossHitToHost', got(h, MSG.BOSS_HIT)[0]?.dmg === 300 && got(h, MSG.BOSS_HIT)[0].from === g.first.id && got(g2, MSG.BOSS_HIT).length === 0);
 check('minionActToHost', got(h, MSG.MINION_ACT).length === 2 && got(h, MSG.MINION_ACT)[0].hit === 1 && got(h, MSG.MINION_ACT)[1].shake === true && got(h, MSG.MINION_ACT)[1].from === g.first.id);
 const g3 = await client({ mode: 'coop', room: 'war', name: 'Late' });
@@ -293,7 +310,7 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
 }
 
 // Time limit, sudden death and the draw (MATCH-02, D-10); PvP timed matches (D-15); the clock pauses while a room is empty;
-// co-op has no match at all. The limits are long and the test runs them out (expire) once the kills are in: no kill has to
+// shared skies has no match at all. The limits are long and the test runs them out (expire) once the kills are in: no kill has to
 // beat the clock (WR-05)
 {
     const LIMIT = 60000, SUDDEN = 60000;
@@ -356,11 +373,12 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
     check('pvpTimedMatch', pa.first.match?.phase === 'live' && endOf(pa)?.winner === `p${pa.first.id}` && endOf(pa).reason === 'time' && endOf(pa).stats[`p${pa.first.id}`]?.k === 1
         && endOf(pc)?.winner === null && endOf(pc).reason === 'draw', { kill: endOf(pa), none: endOf(pc) });
 
-    // Co-op: no match lifecycle — WELCOME.match is null and every death counts as it happens
-    const ca = await client(hello('c1', 'Coop', 'coop'), url);
+    // Shared skies (free flight — co-op is a wave run now, with a lifecycle of its own): no match — WELCOME.match is null and
+    // every death counts as it happens
+    const ca = await client(hello('c1', 'Free', 'skies'), url);
     ca.ws.send(encode(MSG.DOWN, {}));
     await until(() => got(ca, MSG.SCORE).length > 0, 1000);
-    check('coopNoLifecycle', ca.first.match === null && ca.first.scoreLimit === undefined && got(ca, MSG.SCORE).at(-1)?.stats[`p${ca.first.id}`]?.d === 1 && got(ca, MSG.MATCH).length === 0, { match: ca.first.match, score: got(ca, MSG.SCORE).at(-1) });
+    check('skiesNoLifecycle', MODES.skies.match === undefined && ca.first.match === null && ca.first.scoreLimit === undefined && got(ca, MSG.SCORE).at(-1)?.stats[`p${ca.first.id}`]?.d === 1 && got(ca, MSG.MATCH).length === 0, { match: ca.first.match, score: got(ca, MSG.SCORE).at(-1) });
 
     for (const c of [r1, b1, r2, b2, r3, b3, after, back, pa, pb, pc, pd, ca]) c.ws.close();
     await tsrv.close();
@@ -550,17 +568,17 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
     await wsrv.close();
 }
 
-// The TDM level cap on the server (MATCH-06, T-03-13): a reported max HP / HP above level 3's (110) is cut to it; co-op,
-// which has no cap, keeps what it reports (up to MAX_REPORTED_HP)
+// The level cap on the server (MATCH-06, T-03-13): a reported max HP / HP above level 3's (110) is cut to it in TDM — and in
+// co-op, whose wave run has the same cap (A6); PvP, which has no cap, keeps what it reports (up to MAX_REPORTED_HP)
 {
     const hsrv = await startMpServer({ port: 0, log: () => {}, emptyRoomTtlMs: 0, match: NO_LIFECYCLE }), url = `ws://127.0.0.1:${hsrv.port}`;
-    const tr = await client({ mode: 'tdm', room: 'hp', name: 'T' }, url), co = await client({ mode: 'coop', room: 'hp', name: 'C' }, url);
+    const tr = await client({ mode: 'tdm', room: 'hp', name: 'T' }, url), co = await client({ mode: 'coop', room: 'hp', name: 'C' }, url), pv = await client({ mode: 'pvp', room: 'hp', name: 'P' }, url);
     const tall = c => { const [x, y, z] = c.first.spawn.p; c.ws.send(encode(MSG.STATE, { p: [x, y, z + 0.5], q: c.first.spawn.q, s: 0.5, hp: 400, mh: 500 })); };
-    tall(tr); tall(co);
-    await until(() => [inSnap(tr, tr.first.id), inSnap(co, co.first.id)].every(p => p && p.mh !== 100), 1500);
-    const t = inSnap(tr, tr.first.id), c = inSnap(co, co.first.id);
-    check('hpClampedInTdm', maxHpAtLevel(3) === 110 && t?.mh === 110 && t.hp <= 110 && c?.mh === 500 && c.hp === 400, { tdm: t, coop: c });
-    for (const p of [tr, co]) p.ws.close();
+    tall(tr); tall(co); tall(pv);
+    await until(() => [inSnap(tr, tr.first.id), inSnap(co, co.first.id), inSnap(pv, pv.first.id)].every(p => p && p.mh !== 100), 1500);
+    const t = inSnap(tr, tr.first.id), c = inSnap(co, co.first.id), f = inSnap(pv, pv.first.id);
+    check('hpClampedInTdm', maxHpAtLevel(3) === 110 && t?.mh === 110 && t.hp <= 110 && c?.mh === 110 && c.hp <= 110 && MODES.coop.levelCap === 3 && f?.mh === 500 && f.hp === 400, { tdm: t, coop: c, pvp: f });
+    for (const p of [tr, co, pv]) p.ws.close();
     await hsrv.close();
 }
 
@@ -697,10 +715,11 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
 }
 
 // Enemy-base unit HP (BOT-08): once a room's World Manifest is in, the server's unit table decides every UNIT_HIT and
-// relays the hp after it to everyone, the shooter too; ids the manifest doesn't list keep the old relay
+// relays the hp after it to everyone, the shooter too; ids the manifest doesn't list keep the old relay. In a PvP room:
+// it has enemies and no server bots (a co-op room's manifest now starts a sim, whose allied bots farm these same units)
 {
     const usrv = await startMpServer({ port: 0, log: () => {}, match: NO_LIFECYCLE }), url = `ws://127.0.0.1:${usrv.port}`, http = `http://127.0.0.1:${usrv.port}`, SEED = 4343;
-    const hello = name => ({ mode: 'coop', room: 'units', name, seed: SEED });
+    const hello = name => ({ mode: 'pvp', room: 'units', name, seed: SEED });
     const units = [
         { n: 'g0', kind: 'turret', p: [10, 20, 30], r: 4, hp: 100, xp: 50, hostile: true, bombOnly: false, protector: 'g1' },
         { n: 'g1', kind: 'hangar', p: [20, 20, 30], r: 12, hp: 400, xp: 200, hostile: true, bombOnly: true, protector: null },
@@ -710,8 +729,8 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
         { n: 'g5', kind: 'bunker', p: [50, 20, 30], r: 10, hp: 100000, xp: 300, hostile: true, bombOnly: false, protector: null }, // takes a long time
         { n: 'a0', kind: 'helicopter', p: [0, 120, 0], r: 8, hp: 80, xp: 100, hostile: true, bombOnly: false, protector: null, air: true },
     ];
-    const M = manifest(SEED, 'coop', [field(-150, -150, 26, 26, (i, j) => 20 + i * 0.1 + j * 0.05)], units), H = manifestHash(M);
-    const room = () => usrv.debugRoom('coop:units');
+    const M = manifest(SEED, 'pvp', [field(-150, -150, 26, 26, (i, j) => 20 + i * 0.1 + j * 0.05)], units), H = manifestHash(M);
+    const room = () => usrv.debugRoom('pvp:units');
     const u1 = await client(hello('U1'), url), u2 = await client(hello('U2'), url);
     const hits = (c, n) => got(c, MSG.UNIT_HIT).filter(h => h.n === n);
 
@@ -720,7 +739,7 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
     await until(() => hits(u2, 'g2').length === 1);
     const pre = hits(u2, 'g2')[0];
     u1.ws.send(encode(MSG.WORLD_HASH, { h: H }));
-    const up = await postWorld(http, 'coop:units', await nextToken(u1, 0), JSON.stringify(M));
+    const up = await postWorld(http, 'pvp:units', await nextToken(u1, 0), JSON.stringify(M));
     await until(() => room().world.ready);
     const g2 = room().world.unit('g2');
     check('logAppliedOnReady', up.status === 200 && pre && !('hp' in pre) && hits(u1, 'g2').length === 0 && g2.hp === 570 && g2.maxHp === 600 && !room().units.g2,
@@ -2152,6 +2171,169 @@ await tlsSrv.close();
         { humanTook, shape, filtered, botTook, lead: radios(lead), mate: radios(mate) });
     for (const c of [h, lead, mate]) c.ws.close();
     await fsrv.close();
+}
+
+// Co-op: the wave run (COOP-01, COOP-03, D-18). Every human flies on team 0 (the Wing) with the server's allied bots; once
+// the room's World Manifest is in and the match is live, the run's first wave of enemy server bots is in the air. The
+// tests down enemies through the sim and jump the run's clock over the breather (run._debugNow): no check waits 20 s
+{
+    const wsrv = await startMpServer({ port: 0, log: () => {}, match: { warmupMs: 0, timeLimitMs: 0, resultsMs: 5000 } });
+    const url = `ws://127.0.0.1:${wsrv.port}`, http = `http://127.0.0.1:${wsrv.port}`, SEED = 5151;
+    const M = manifest(SEED, 'coop', [field(-150, -150, 26, 26, (i, j) => 20 + i * 0.1 + j * 0.05)], []), H = manifestHash(M);
+    const room = key => wsrv.debugRoom(`coop:${key}`);
+    const hello = (name, key, rules) => ({ mode: 'coop', room: key, name, seed: SEED, ...(rules ? { rules } : {}) });
+    const upload = async (c, key) => { c.ws.send(encode(MSG.WORLD_HASH, { h: H })); const up = await postWorld(http, `coop:${key}`, await nextToken(c, 0), JSON.stringify(M)); await until(() => !!room(key)?.run, 3000); return up.status; };
+    const team = (key, t) => [...room(key).sim.bots.values()].filter(b => b.team === t);
+    const waves = c => got(c, MSG.WAVE), wing = (w, h, n = 6, df = 0) => composeWave(waveBudget(w, h, { difficulty: df, waves: n }), w, n);
+    /** Every enemy of the room's wave in the air goes down (nobody's kill: the sim's own word). */
+    const sweep = key => { for (const b of team(key, 1)) if (b.alive) room(key).sim.downBot(b.id, null); };
+    const open = [];
+    const join = async (...args) => { const c = await client(hello(...args), url); open.push(c); return c; };
+
+    // coopRulesClamp (COOP-01 boundary, T-04-15): the creating HELLO's wv / lw / df are rounded, clamped and defaulted
+    const rulesOf = async (key, rules) => (await join(`R${open.length}`, key, rules)).first.rules ?? {};
+    const r4 = await rulesOf('c4', { wv: 4 }), r9 = await rulesOf('c9', { wv: 9 }), rx = await rulesOf('cx', { wv: 'x' }), r8 = await rulesOf('c8', { wv: 8 }), r5 = await rulesOf('c5', { wv: 5 });
+    const rlw = await rulesOf('clw', { lw: 1 }), rdf = await rulesOf('cdf', { df: 7, lw: 'yes', wv: 6.6 }), rneg = await rulesOf('cneg', { df: -3, lw: 2 }), rts = await rulesOf('cts', { ts: 2, mh: 9 });
+    const rowOf = async key => (await (await fetch(`${http}/rooms`)).json()).rooms.find(r => `${r.mode}:${r.room}` === key);
+    const wire = (await rowOf('coop:cdf'))?.rules, lobbyRow = (await rowOf('coop:lobby'))?.rules, tdmRow = (await rowOf('tdm:lobby'))?.rules;
+    const second = await join('Second', 'cts'), third = await client(hello('Third', 'cts'), url); // two a wing, two humans at most: the third is turned away
+    check('coopRulesClamp', r4.waves === 5 && r9.waves === 8 && rx.waves === 6 && r8.waves === 8 && r5.waves === 5 && r4.loneWolf === false && r4.difficulty === 0
+        && rlw.loneWolf === true && rlw.waves === 6 && rdf.difficulty === 2 && rdf.loneWolf === false && rdf.waves === 7 && rneg.difficulty === 0 && rneg.loneWolf === false
+        && rts.teamSize === 2 && rts.maxHumans === 2 && second.first.t === MSG.WELCOME && second.first.team === 0 && third.first.t === MSG.REJECT && third.first.reason === 'room full'
+        && wire?.wv === 7 && wire.lw === 0 && wire.df === 2 && lobbyRow?.wv === 6 && lobbyRow.mh === 5 && tdmRow && !('wv' in tdmRow) && r4.timeLimitMs === 0,
+    { r4, r9, rx, r8, r5, rlw, rdf, rneg, rts, wire, lobbyRow, third: third.first.reason });
+
+    // coopWelcome (T-04-16): both humans are on team 0, the room's rules carry the run's, the match is live — and there is
+    // no run before the world is in
+    const c1 = await join('One', 'run'), c2 = await join('Two', 'run');
+    const before = { run: !!room('run').run, sim: !!room('run').sim, waves: waves(c1).length, phase: room('run').match.phase };
+    const status = await upload(c1, 'run');
+    await until(() => waves(c1).length > 0 && waves(c2).length > 0 && got(c2, MSG.BOT_ROSTER).length > 0, 3000);
+    const enemies0 = team('run', 1).length, allies0 = team('run', 0).length, w1 = waves(c2)[0], roster = got(c2, MSG.BOT_ROSTER).at(-1)?.bots ?? [], want = wing(1, 2);
+    const late = await join('Late', 'run');
+    check('coopWelcome', c1.first.team === 0 && c2.first.team === 0 && c2.first.players[0]?.team === 0 && c1.first.rules?.waves === 6 && c1.first.rules.loneWolf === false && c1.first.rules.difficulty === 0
+        && c1.first.match?.phase === 'live' && c1.first.match.left === null && c1.first.run === undefined && c1.first.hostId === c1.first.id && before.phase === 'live' && !before.run && !before.sim && before.waves === 0
+        && late.first.team === 0 && late.first.run?.w === 1 && late.first.run.of === 6 && late.first.run.state === 'wave' && late.first.world === 'ready',
+    { teams: [c1.first.team, c2.first.team, late.first.team], rules: c1.first.rules, match: c1.first.match, before, run: late.first.run });
+
+    // coopEnemiesSpawn (COOP-03): the wave is the shared curve's wing for the humans present, on team 1; the director fills
+    // team 0 only, to the room's pilots per team; everyone is told (WAVE, the roster)
+    check('coopEnemiesSpawn', status === 200 && want.total === 4 && enemies0 === want.total && allies0 === 5 - 2 && w1?.w === 1 && w1.of === 6 && w1.kind === 'wing' && w1.state === 'wave'
+        && w1.alive === want.total && w1.queued === 0 && JSON.stringify(w1.tiers) === JSON.stringify({ hard: want.hard, medium: want.medium, easy: want.easy }) && ['north', 'east', 'south', 'west'].includes(w1.from)
+        && waves(c1)[0]?.w === 1 && roster.filter(b => b.team === 1).length === want.total && roster.filter(b => b.team === 0).length === 3
+        && team('run', 0).length === 2 && room('run').director.slots[1].length === 0 && room('run').sim.objective === null,
+    { status, want, enemies0, allies0, w1, roster: roster.map(b => `${b.team}:${b.tier}`), alliesNow: team('run', 0).length });
+
+    // coopWaveClears (COOP-01): the last enemy of a wave down → the breather (20 s on the match clock) and the wave's XP to
+    // every human present; when the breather is over the next wave comes — bigger, for the three humans now here
+    const xp0 = [c1, c2, late].map(c => got(c, MSG.XP).length);
+    sweep('run');
+    await until(() => [c1, c2, late].every(c => waves(c).some(m => m.state === 'breather')), 3000);
+    const br = waves(late).find(m => m.state === 'breather'), paid = [c1, c2, late].map((c, i) => got(c, MSG.XP).slice(xp0[i]));
+    const gone = team('run', 1).length, held = room('run').run.state;
+    await wait(250);                                                           // a few ticks of breather: nothing comes early
+    const early = waves(c1).some(m => m.w === 2);
+    room('run').run._debugNow(COOP.breatherMs);
+    await until(() => [c1, c2, late].every(c => waves(c).some(m => m.w === 2 && m.state === 'wave')), 3000);
+    const w2 = waves(late).find(m => m.w === 2), want2 = wing(2, 3);
+    check('coopWaveClears', br?.w === 1 && br.left > 0 && br.left <= COOP.breatherMs && br.alive === 0 && br.queued === 0 && held === 'breather' && gone === 0 && !early
+        && paid.every(list => list.length === 1 && list[0].xp === COOP_XP.wave && list[0].src === 'objective') && COOP_XP.wave === 50
+        && w2?.w === 2 && w2.alive + w2.queued === want2.total && team('run', 1).length === want2.total && room('run').run.w === 2,
+    { br, paid, gone, held, early, w2, want2 });
+
+    // coopEnemyNotTallied (Pitfall 5, T-04-17): an enemy of the run never gets a row in the kills / deaths table — shot down
+    // by a human (whose kill and XP count), crashed, or as the killer of a human; an allied bot keeps its row
+    const key1 = `p${c1.first.id}`, foe = team('run', 1).find(b => b.alive), near = [c1.first.spawn.p[0] - 70, c1.first.spawn.p[1], c1.first.spawn.p[2]];
+    foe.ace.group.position.set(near[0], near[1], near[2]); foe.history.length = 0;
+    const kills0 = got(c1, MSG.XP).filter(m => m.src === 'kill').length;
+    report(c1); c1.ws.send(encode(MSG.FIRE, { w: 'missile', p: c1.first.spawn.p, d: [0, 0, 1] }));
+    c1.ws.send(encode(MSG.BOT_HIT, { bot: foe.id, dmg: 1000, w: 'missile', p: near }));
+    await until(() => got(c2, MSG.BOT_DOWN).some(d => d.bot === foe.id && !d.gone), 3000);
+    const down = got(c2, MSG.BOT_DOWN).find(d => d.bot === foe.id), ally = team('run', 0).find(b => b.alive), foe2 = team('run', 1).find(b => b.alive);
+    room('run').sim.downBot(ally.id, foe2.id);                                  // an enemy shoots an ally down: the ally's death is on the table, the enemy is not
+    room('run').sim.combat.recordHit(c2.first.id, 5, 'gun', { bot: foe2.id, name: foe2.name, team: 1 }, performance.now()); // … and hits a human, who goes down
+    c2.ws.send(encode(MSG.DOWN, {}));
+    await until(() => got(c1, MSG.DOWN).some(d => d.id === c2.first.id), 3000);
+    const shot = got(c1, MSG.DOWN).find(d => d.id === c2.first.id);
+    await until(() => !room('run').sim.bots.has(foe.id), 3000);                 // its record left the sim with the run's next step
+    const st = room('run').stats, enemyRows = Object.keys(st).filter(k => k.startsWith('b:') && room('run').run.isEnemy(k.slice(2)));
+    check('coopEnemyNotTallied', down?.by === c1.first.id && down.team === 1 && down.xp > 0 && st[key1]?.k === 1 && got(c1, MSG.XP).filter(m => m.src === 'kill').length === kills0 + 1
+        && enemyRows.length === 0 && !st[`b:${foe.name}`] && !st[`b:${foe2.name}`] && st[`b:${ally.name}`]?.d === 1 && st[`b:${ally.name}`].team === 0
+        && shot?.bot === foe2.name && shot.byTeam === 1 && shot.by === null && st[`p${c2.first.id}`]?.d === 1
+        && room('run').run.isEnemy(foe.name) && !room('run').run.isEnemy(ally.name) && JSON.stringify(room('run').score) === '[0,0]' && got(late, MSG.SCORE).at(-1)?.stats[key1]?.k === 1,
+    { down, shot, stats: st, enemyRows, score: room('run').score });
+
+    // coopRunWon (COOP-01, COOP-03): a five-wave room driven to its end — every wave swept, every breather skipped — is a
+    // won match: the end carries the run (kind 'run', the grade, four normal waves and the last as bossCleared) and pays the
+    // win bonus on the pilot's own XP; the room then goes on to the next run
+    const solo = await join('Solo', 'short', { wv: 5 }), SK = `p${solo.first.id}`;
+    await upload(solo, 'short');
+    for (let guard = 0; guard < 300 && room('short').match.phase !== 'end'; guard++) {
+        const run = room('short').run;
+        if (run.state === 'wave') sweep('short');
+        else if (run.state === 'breather') run._debugNow(COOP.breatherMs);
+        await wait(60);
+    }
+    await until(() => got(solo, MSG.MATCH).some(m => m.phase === 'end'), 3000);
+    const sizes = [1, 2, 3, 4, 5].map(w => { const m = waves(solo).find(x => x.w === w && x.state === 'wave'); return m ? m.alive + m.queued : null; }); // each wave as it was announced
+    const end = got(solo, MSG.MATCH).find(m => m.phase === 'end'), line = end?.xp?.[SK], waveXp = got(solo, MSG.XP).filter(m => m.src === 'objective').map(m => m.xp);
+    const seq = waves(solo).map(m => `${m.state}${m.w}`).filter((x, i, a) => x !== a[i - 1]).join();
+    const lateWon = await join('After', 'short');
+    check('coopRunWon', end?.kind === 'run' && end.won === true && 'SABCD'.includes(end.grade) && end.grade.length === 1 && Number.isInteger(end.points) && end.waves === 5 && end.cleared === 4 && end.bossCleared === true
+        && end.livesUsed === 0 && end.retried === false && end.loneWolf === false && end.difficulty === 0 && end.ms > 0 && end.winner === null && end.reason === 'won' && end.left > 0
+        && waveXp.join() === '50,100,150,200,250' && line?.objectives === 750 && line.win === 750 && line.total === 1500 && sizes.join() === [1, 2, 3, 4, 5].map(w => wing(w, 1, 5).total).join()
+        && seq === 'wave1,breather1,wave2,breather2,wave3,breather3,wave4,breather4,wave5,won5' && team('short', 1).length === 0 && Object.keys(room('short').stats).every(k => !room('short').run.isEnemy(k.slice(2)))
+        && lateWon.first.match?.phase === 'end' && lateWon.first.match.kind === 'run' && lateWon.first.match.won === true && lateWon.first.run?.state === 'won',
+    { end, waveXp, line, sizes, seq, late: lateWon.first.match?.kind });
+    // … and the results run out: a fresh warmup, then a fresh run from wave 1 (the old run's enemies are gone)
+    expire(room('short'));
+    await until(() => room('short').match.phase === 'live' && room('short').run?.w === 1 && room('short').run.state === 'wave' && waves(solo).at(-1)?.w === 1, 3000);
+    check('coopNextRun', room('short').matchNo === 2 && room('short').run.state === 'wave' && team('short', 1).length === wing(1, 2, 5).total && Object.keys(room('short').stats).length === 0
+        && got(solo, MSG.MATCH).map(m => m.phase).join() === 'end,warmup,live', { matchNo: room('short').matchNo, enemies: team('short', 1).length, phases: got(solo, MSG.MATCH).map(m => m.phase) });
+
+    // coopTimeUpLoses: a room with a time limit — the run is lost when it runs out (nobody wins on time), and a lost run
+    // pays no bonus
+    const timed = await join('Timed', 'timed', { tl: 1 }), TK = `p${timed.first.id}`;
+    await upload(timed, 'timed');
+    sweep('timed');
+    await until(() => got(timed, MSG.XP).length > 0, 3000);                     // wave 1 cleared: 50 XP of its own
+    expire(room('timed'));
+    await until(() => got(timed, MSG.MATCH).some(m => m.phase === 'end'), 3000);
+    const lost = got(timed, MSG.MATCH).find(m => m.phase === 'end');
+    check('coopTimeUpLoses', timed.first.rules.timeLimitMs === 60000 && timed.first.match.left > 0 && lost?.reason === 'time' && lost.kind === 'run' && lost.won === false && lost.winner === null
+        && lost.cleared === 1 && lost.bossCleared === false && lost.grade === 'D' && lost.xp?.[TK]?.objectives === 50 && lost.xp[TK].win === 0 && lost.xp[TK].total === 50, lost);
+
+    // coopLoneWolf (D-20): a lone-wolf room has no allied bots — the humans alone against the wave sized for them
+    const wolf = await join('Wolf', 'wolf', { lw: 1 });
+    const listed = (await rowOf('coop:wolf'))?.bots;
+    await upload(wolf, 'wolf');
+    check('coopLoneWolf', wolf.first.rules.loneWolf === true && listed === 0 && team('wolf', 0).length === 0 && team('wolf', 1).length === wing(1, 1).total && room('wolf').director.slots[0].length === 0
+        && room('wolf').run.result().loneWolf === true, { listed, allies: team('wolf', 0).length, enemies: team('wolf', 1).length });
+
+    for (const c of open) c.ws.close();
+    third.ws.close();
+    await wsrv.close();
+}
+
+// coopWarmupWaitsForSim (R8, OQ 11): a co-op room's warmup waits for its sim like any objective room's — no World Manifest,
+// no clock, so a late upload never starts a run with no bots; once the manifest is in, the warmup runs and the run starts
+{
+    const hsrv = await startMpServer({ port: 0, log: () => {}, match: { warmupMs: 300, timeLimitMs: 0, resultsMs: 5000 } }), url = `ws://127.0.0.1:${hsrv.port}`, http = `http://127.0.0.1:${hsrv.port}`;
+    const SEED = 5252, room = () => hsrv.debugRoom('coop:held');
+    const M = manifest(SEED, 'coop', [field(-150, -150, 26, 26, (i, j) => 20 + i * 0.1 + j * 0.05)], []);
+    const h = await client({ mode: 'coop', room: 'held', name: 'Holder', seed: SEED }, url);
+    await wait(1200);                                                          // four warmups' worth of ticks
+    const held = { phase: room().match.phase, ms: room().match.ms, sim: !!room().sim, run: !!room().run, left: h.first.match?.left, waves: got(h, MSG.WAVE).length };
+    h.ws.send(encode(MSG.WORLD_HASH, { h: manifestHash(M) }));
+    const up = await postWorld(http, 'coop:held', await nextToken(h, 0), JSON.stringify(M));
+    const t0 = Date.now();
+    await until(() => got(h, MSG.MATCH).some(m => m.phase === 'live') && got(h, MSG.WAVE).length > 0, 1000);
+    const liveMs = Date.now() - t0, resync = got(h, MSG.MATCH).find(m => m.phase === 'warmup'), order = h.inbox.filter(m => m.t === MSG.WAVE || (m.t === MSG.MATCH && m.phase === 'live')).map(m => m.t).join();
+    check('coopWarmupWaitsForSim', held.phase === 'warmup' && held.ms === 0 && !held.sim && !held.run && held.left === 300 && held.waves === 0 && up.status === 200
+        && liveMs <= 1000 && resync?.left === 300 && !!room().sim && room().run?.w === 1 && room().run.state === 'wave' && order.startsWith('match,wave') && got(h, MSG.WAVE)[0].w === 1,
+    { held, up: up.status, liveMs, resync, order });
+    h.ws.close();
+    await hsrv.close();
 }
 console.log(failures ? `${failures} failure(s)` : 'all passed');
 process.exit(failures ? 1 : 0);

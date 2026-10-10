@@ -28,10 +28,18 @@
  *          death (DOWN wall), for players and bots alike.
  *   pvp    every player for themselves: the enemy bases fight everyone (co-op), and every weapon also hits other players;
  *          timed matches with results (the most kills wins, a tie is a draw; a pilot reaching scoreLimit ends it early)
- *   coop   the same shared war, without damage between players
+ *   coop   the wave run (D-18): every player flies on one team, the Wing, with the server's allied bots filling it; the
+ *          enemy is waves of server bots — 5 to 8 of them (the creator's choice, 6 by default), each bigger and with better
+ *          pilots than the last (src/net/coopRun.js: the budget grows with the pilots present and the wave's number, the room's
+ *          difficulty only steepens the same curve), with 20 s to breathe between two waves. At most 12 enemies fly at once;
+ *          the rest of a wave comes in as enemies fall. The server runs it (WAVE): a wave is cleared when its last enemy is
+ *          down, the run is won when the last wave is, and it ends with a grade S … D for the whole wing (waves cleared,
+ *          lives used, tempo). A won run pays every pilot present the win bonus on its own XP; a time limit, where a room has
+ *          one, ends the run as lost. Kills are counted and paid but there is no team score.
  *   skies  just flying together: no enemies, no damage
  */
 import { HP_PER_LEVEL, MAP_BOUNDARY, PLAYER_BASE_HP, ceilingLevel, groundLevel, maxSpeed } from '../config.js';
+import { COOP } from './coopRun.js';
 
 export const PROTOCOL_VERSION = 13; // 13: Phase 4 — CTF, co-op wave runs, rotation (co-op changes meaning: an older client must reload)
 export const DEFAULT_PORT = 8787;
@@ -39,12 +47,17 @@ export const DEFAULT_PORT = 8787;
 // pvp: players damage each other · enemies: shared enemy bases (kills synced, the host keeps moving units in step)
 // teams: two teams, no friendly fire, bots fill the teams, the server keeps the score
 // serverBots: the server flies and fights the bots (RoomSim) instead of the host; it checks BOT_HIT and originates BOT_DOWN
-// match: the server's match lifecycle (MATCH) — 'teams' (team score, sudden death on a tie) or 'ffa' (timed, the pilot with
-//   the most kills wins); none: free flight, everything scores as it happens (co-op, shared skies)
-// levelCap: in-match level boost stops at this level (HP, damage, ammo); XP and levels keep counting (D-09)
+// match: the server's match lifecycle (MATCH) — 'teams' (team score, sudden death on a tie), 'ffa' (timed, the pilot with
+//   the most kills wins) or 'waves' (the server's wave run decides the end: won when the last wave is cleared; the time
+//   limit — none by default — ends the run as lost); none: free flight, everything scores as it happens (shared skies)
+// levelCap: in-match level boost stops at this level (HP, damage, ammo); XP and levels keep counting (D-09). Co-op has it
+//   too (RESEARCH A6: MATCH-06 names only TDM and CTF; without it the boost outgrows the wave curve — the owner's nod at UAT)
 // objective: which server engine the room's tick steps and which client module starts — 'ctf' (server/sim/flags.mjs,
-//   src/mp/ctf.js) | 'waves' (Phase 4, later); none: the plain team score (tdm)
-// killScore: false — deaths never move room.score (they are still tallied as kills / deaths); captures / waves do
+//   src/mp/ctf.js) | 'waves' (server/sim/waves.mjs, src/mp/waveHud.js); none: the plain team score (tdm)
+// killScore: false — deaths never move room.score (they are still tallied as kills / deaths); captures do, waves have no score
+// humanTeam: every human joins this team; the other team is the run's enemies (co-op). Absent: humans are balanced over both
+// teamNames: what the UI calls the two sides instead of Red and Blue
+// fill: the teams the server's director fills with its slot bots (default both); co-op fills the humans' team only
 // arena: the ARENAS key (src/net/arena.js) the mode plays in: flag sites, starts, bounds — data, never mode code (D-06)
 // defaults / bounds: per-mode overrides of MATCH's scoreLimit / timeLimitMs and of RULE_BOUNDS.scoreMax, read by cleanRules
 export const MODES = Object.freeze({
@@ -52,7 +65,8 @@ export const MODES = Object.freeze({
     ctf:   { label: 'Capture the flag', pvp: true, enemies: true, hostAuthority: true, teams: true, serverBots: true, match: 'teams', levelCap: 3,
         objective: 'ctf', killScore: false, arena: 'islands', defaults: { scoreLimit: 3, timeLimitMs: 600000 }, bounds: { scoreMax: 10 } },
     pvp:   { label: 'PvP',         pvp: true,  enemies: true,  hostAuthority: true, match: 'ffa' },
-    coop:  { label: 'Co-op',       pvp: false, enemies: true,  hostAuthority: true },
+    coop:  { label: 'Co-op',       pvp: false, enemies: true,  hostAuthority: true, teams: true, humanTeam: 0, teamNames: ['Wing', 'Enemy'], serverBots: true, match: 'waves', levelCap: 3,
+        objective: 'waves', killScore: false, fill: [0], defaults: { timeLimitMs: 0 } },
     skies: { label: 'Shared skies', pvp: false, enemies: false, hostAuthority: false },
 });
 
@@ -124,9 +138,12 @@ const clampInt = (v, lo, hi, dflt) => (Number.isFinite(v) ? Math.min(hi, Math.ma
  * → { scoreLimit, timeLimitMs, teamSize, maxHumans }. Every value is Math.round-ed, then clamped; a missing or non-numeric
  * one takes the default: sl 1..200 (default defaults.scoreLimit), tl 0 = no time limit or 1..30 min (default
  * defaults.timeLimitMs), ts 1..caps.teamSize in a teams mode (other modes: caps.teamSize), mh 1..min(caps.humans, 2 × ts) in
- * a teams mode and 1..caps.humans elsewhere (default: that maximum). Only the HELLO that creates a non-default room is read
+ * a teams mode — 1..min(caps.humans, ts) where every human is on one team (humanTeam: co-op) — and 1..caps.humans elsewhere
+ * (default: that maximum). Only the HELLO that creates a non-default room is read
  * (server.mjs). A mode row may carry its own `defaults` (over `defaults`: ctf is 3 captures, 10 min) and `bounds.scoreMax`
  * (ctf: sl 1..10); `overrides` (the server's `match` option, tests) win over both.
+ * A wave-run room (objective 'waves', COOP-01) also reads { wv, lw, df } → { waves, loneWolf, difficulty }: wv 5..8 (4 is 5,
+ * 9 is 8; missing or non-numeric: 6), lw 1 = lone wolf (anything else: not), df 0..2 (default 0). No other mode has these keys.
  */
 export function cleanRules(raw, { caps = ROOM_CAPS, defaults = MATCH, overrides = null } = {}, mode) {
     const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
@@ -136,14 +153,21 @@ export function cleanRules(raw, { caps = ROOM_CAPS, defaults = MATCH, overrides 
     const minutes = clampInt(wireInt(r.tl), 0, RULE_BOUNDS.minutesMax, null);
     const timeLimitMs = minutes === null ? d.timeLimitMs : minutes * 60000;
     const teamSize = teams ? clampInt(wireInt(r.ts), 1, caps.teamSize, caps.teamSize) : caps.teamSize;
-    const most = teams ? Math.min(caps.humans, 2 * teamSize) : caps.humans;
+    const most = teams ? Math.min(caps.humans, (row.humanTeam === undefined ? 2 : 1) * teamSize) : caps.humans;
     const maxHumans = clampInt(wireInt(r.mh), 1, most, most);
-    return { scoreLimit, timeLimitMs, teamSize, maxHumans };
+    const rules = { scoreLimit, timeLimitMs, teamSize, maxHumans };
+    if (row?.objective === 'waves') {
+        rules.waves = clampInt(wireInt(r.wv), COOP.minWaves, COOP.maxWaves, COOP.defaultWaves);
+        rules.loneWolf = wireInt(r.lw) === 1;
+        rules.difficulty = clampInt(wireInt(r.df), 0, 2, 0);
+    }
+    return rules;
 }
 /** A room's rules when its creator set none (and every default 'lobby' room): the defaults within the caps. */
 export const defaultRules = (caps = ROOM_CAPS, defaults = MATCH, mode, overrides = null) => cleanRules({}, { caps, defaults, overrides }, mode);
-/** GET /rooms row `rules`: the wire form { sl, tl (minutes, 0: none), ts, mh } of a room's rules. */
-export const rulesWire = rules => ({ sl: rules.scoreLimit, tl: Math.round(rules.timeLimitMs / 600) / 100, ts: rules.teamSize, mh: rules.maxHumans });
+/** GET /rooms row `rules`: the wire form { sl, tl (minutes, 0: none), ts, mh } of a room's rules; a wave-run room's also { wv, lw: 0 | 1, df }. */
+export const rulesWire = rules => ({ sl: rules.scoreLimit, tl: Math.round(rules.timeLimitMs / 600) / 100, ts: rules.teamSize, mh: rules.maxHumans,
+    ...(rules.waves !== undefined ? { wv: rules.waves, lw: rules.loneWolf ? 1 : 0, df: rules.difficulty } : {}) });
 export const TEAMS = Object.freeze([
     { name: 'Red', color: 0xff4d4d, css: '#ff4d4d', bot: 0x8c1a1a },
     { name: 'Blue', color: 0x4da6ff, css: '#4da6ff', bot: 0x1a4d8c },
@@ -169,6 +193,8 @@ export const maxHpAtLevel = level => PLAYER_BASE_HP + HP_PER_LEVEL * (level - 1)
 export const PVP_KILL_XP = 150;
 /** CTF personal match XP (payXp 'objective'): a capture, returning your own flag by touching it (on the ground or under its parachute), shooting the enemy carrier down. */
 export const CTF_XP = Object.freeze({ capture: 200, return: 50, carrierKill: 50 });
+/** Co-op personal match XP (payXp 'objective'), to every human present: a cleared wave pays `wave` × its number; `boss`: the last wave's boss (plan 07). */
+export const COOP_XP = Object.freeze({ wave: 50, boss: 300 });
 /**
  * The radio lines a server bot may send about the flags (MSG.RADIO, D-17): ids only. The words are the client's own table
  * (src/mp/ctf.js RADIO_LINES), so no text of the server's ever reaches a page; an id not in this list is never sent and
@@ -212,16 +238,18 @@ export const BOT_STARS = Object.freeze({ hard: 3, medium: 2, easy: 1 });
 
 /** Message types. C→S client to server, S→C server to client. */
 export const MSG = Object.freeze({
-    HELLO: 'hello',       // C→S  { v, mode, room, name, seed, rules?: { sl, tl, ts, mh }, nem?, pilot? } — rules (cleanRules; tl in minutes, 0: none)
+    HELLO: 'hello',       // C→S  { v, mode, room, name, seed, rules?: { sl, tl, ts, mh, wv?, lw?, df? }, nem?, pilot? } — rules (cleanRules; tl in minutes, 0: none;
+                          //   wv / lw / df: a co-op room's waves, lone wolf and difficulty)
                           //   only count on the HELLO that creates a non-default room; nem: the pilot's nemesis callsign (career),
                           //   honoured only when it is a pool or single-player ace callsign (callsigns.js cleanNemesis); pilot: the
                           //   career's public look { rank, paint, decal, title, trail } (catalog.js cleanPilot on the server: rank 1..20,
                           //   catalog ids unlocked at that rank, anything else the default) — relayed in JOIN and WELCOME.players
     WELCOME: 'welcome',   // S→C  { units: { n: { weapon: damage } }, id, slot, team, score, mode, room, seed, hostId, spawn: {p, q}, players: [{ id, name, slot, team, pilot }],
-                          //        rules: { scoreLimit, timeLimitMs, teamSize, maxHumans } (the room's, cleanRules),
+                          //        rules: { scoreLimit, timeLimitMs, teamSize, maxHumans } (the room's, cleanRules; a co-op room's also waves, loneWolf, difficulty),
                           //        world: 'ready' | 'pending' (the room's World Manifest), bots: BOT_ROSTER.bots (serverBots), unitHp: { n: hp } (damaged units, server unit authority),
                           //        arena: the mode's arena object (src/net/arena.js ARENAS row: { id, flags, starts, bounds, caution, pickup, keepOut, routes }) the
-                          //        server plays by — clients draw from this copy, never from the table; ctf: the flags as in FLAG (without ev) }
+                          //        server plays by — clients draw from this copy, never from the table; ctf: the flags as in FLAG (without ev);
+                          //        run: the wave run as in WAVE (co-op, once it has started) }
     REJECT: 'reject',     // S→C  { reason } then close
     JOIN: 'join',         // S→C  { id, name, slot, team, pilot } (team: 0/1 in tdm, else null; pilot: the cleaned HELLO.pilot)
     LEAVE: 'leave',       // S→C  { id }
@@ -274,7 +302,10 @@ export const MSG = Object.freeze({
                           //   names one match even after a server restart or a rebuilt room) and xp: { 'p<id>': { kills, objectives, medals, win, total } } — every human present at the end
                           //   (win: the win / draw bonus) and medals: { 'p<id>': [[medal id, n], …] } — the combat medals (src/career/medals.js,
                           //   catalog order) of every human present who earned any. Warmup resets scores and kills/deaths. WELCOME.match is the current phase
-                          //   message (null without a lifecycle), with scoreLimit + timeLimitMs
+                          //   message (null without a lifecycle), with scoreLimit + timeLimitMs.
+                          //   A wave-run room's 'end' (co-op) has winner null, reason 'won' | 'time', and adds kind: 'run', won, grade ('S' … 'D'),
+                          //   points, waves, cleared (normal waves, 0 … waves − 1), bossCleared (the last wave), livesUsed, ms (the run's match-clock
+                          //   time), loneWolf, difficulty, retried; xp.win is the win bonus of a won run (a lost run has none)
     FLAG: 'flag',         // S→C ctf { now, flags: [{ team, state: 'home' | 'carried' | 'falling' | 'ground', by?: 'p<id>' | bot id, p: [x, y, z] }], ev?: { type:
                           //   'pickup' | 'capture' | 'drop' | 'return' | 'landed' | 'catch', team (the flag's team; for 'capture' the team that scored),
                           //   by, byTeam, reason? } } — on every flag event, on a reset (no ev: a fresh match, the terrain arriving) and as
@@ -294,9 +325,14 @@ export const MSG = Object.freeze({
                           //   about a flag event: 'took' (the speaker has the enemy flag), 'lost' (its team's flag was taken), 'covering' (it escorts
                           //   a human carrier of its team), 'returned' (it sent its own flag home), 'dropped' (its team's carrier went down). team is
                           //   the speaker's; by its name on the roster (BOT_ROSTER). Nothing else is in the message
+    WAVE: 'wave',         // S→C co-op { w, of, state: 'wave' | 'breather' | 'won' | 'lost', left?: ms of the breather still to go, kind: 'wing' |
+                          //   'ground' | 'boss', from: 'north' | 'south' | 'east' | 'west' (the side wave w came from; north is +z), tiers:
+                          //   { hard, medium, easy } (wave w's wing, in pilots), alive: its enemies in the air, queued: those still to come in } —
+                          //   the wave run, whenever it changes: a new wave, queued enemies coming in as others fall, the breather after a
+                          //   cleared wave, the won run (then MATCH 'end' follows) — and as WELCOME.run for a joiner
     XP: 'xp',             // S→C match modes, to the earning pilot only: { xp, src: 'kill' | 'objective' | 'medal', medal? } — personal match
                           //   XP as it is earned in a live match (D-17: the career keeps it even if the pilot leaves before the end)
-    // Freaky mode plot (src/mp/plot.js): the host runs the story, bosses and minions; the others show and join in
+    // The host-run plot (src/mp/plot.js): the host runs the story, bosses and minions; the others show and join in
     QUEST: 'quest',       // host → others { q: snapshot | null, event?, xp? } — the quest (the server keeps the last for late joiners)
     BOSS: 'boss',         // host → others { s: boss snapshot | null, fx: [...], m: minions, ev: [events], hits: [{ target, dmg, w }] } — 10 Hz; hits go to each target only (BOT_FIRE)
     BOSS_HIT: 'bosshit',  // C→host { dmg, w } — a guest hit the boss

@@ -1,6 +1,6 @@
 // The bot director: keeps each TDM team at TEAM_SIZE pilots — humans first, server bots (roomSim.mjs) fill the rest.
 //
-//   createBotDirector(sim, rng, { teamSize, arena }) → { slots, sync(humansPerTeam, now, humanNames, wanted), tick(now), restart(wanted) }
+//   createBotDirector(sim, rng, { teamSize, arena, fill }) → { slots, sync(humansPerTeam, now, humanNames, wanted), tick(now), restart(wanted) }
 //
 // Slots (D-09, D-10): each team's bots fill BOT_SLOTS in order — slot 0 is the team's ace (RIVAL_SKILL.hard), then
 // two average (medium) and two weak (easy) pilots. With n humans on a team it keeps the first TEAM_SIZE − n slots,
@@ -35,6 +35,9 @@
 // capture rate fell from 0.88 to 0.19 a match with one attacker on a weak slot), the weak ones 'defend'. A bot trimmed for
 // a joining human is reported to the objective layer first (onBotRemoved), so its role is dealt again.
 // Without `arena` every draw is exactly what it always was.
+//
+// `fill`: the teams the director keeps full (default both). A co-op wave run fills team 0 only — the humans' wing; the
+// other team is the run's own enemies (waves.mjs adds and removes them: they have no slot here and never respawn).
 import { RIVAL } from '../../src/config.js';
 import { arenaPatrol, arenaRespawn, arenaSpawn, zoneOf } from '../../src/net/arena.js';
 import { LIMITS, TEAM_SIZE, cleanName, teamRespawn, teamSpawn } from '../../src/net/protocol.js';
@@ -50,10 +53,10 @@ const RING_GAP = 100, RING_STEP = RINGS[1] - RINGS[0]; // an arena's rings: its 
 
 /**
  * The director of one room. `teamSize`: pilots per team (humans + bots), TEAM_SIZE in every real room; a larger value only
- * in a bench room (server.mjs honours it only with --bench). `arena`: the arena the room plays in, or null (TDM). The
- * defaults draw exactly what they always did.
+ * in a bench room (server.mjs honours it only with --bench). `arena`: the arena the room plays in, or null (TDM). `fill`:
+ * the teams it fills, in this order. The defaults draw exactly what they always did.
  */
-export function createBotDirector(sim, rng, { teamSize = TEAM_SIZE, arena = null } = {}) {
+export function createBotDirector(sim, rng, { teamSize = TEAM_SIZE, arena = null, fill = [0, 1] } = {}) {
     const slots = [[], []]; // team → bot ids, in slot order
     const floorAt = p => sim.world.heightAt(p[0], p[2]) + RIVAL.groundMargin;
     const rings = arena ? RINGS.map((_, i) => arena.respawn.radius + RING_GAP + i * RING_STEP) : RINGS;
@@ -114,7 +117,7 @@ export function createBotDirector(sim, rng, { teamSize = TEAM_SIZE, arena = null
      */
     function sync(humansPerTeam, now, humanNames = [], wanted = [[], []]) {
         if (!sim.world.ready) return false;
-        for (const team of [0, 1]) {
+        for (const team of fill) {
             const want = Math.max(0, Math.min(teamSize, teamSize - (humansPerTeam[team] | 0)));
             const mine = slots[team];
             while (mine.length > want) { // the weakest slot leaves first
@@ -136,7 +139,7 @@ export function createBotDirector(sim, rng, { teamSize = TEAM_SIZE, arena = null
     function tick(now) {
         if (!sim.world.ready) return 0;
         let n = 0;
-        for (const team of [0, 1]) {
+        for (const team of fill) {
             for (const id of slots[team]) {
                 const bot = sim.bots.get(id);
                 if (!bot || bot.alive) continue;
@@ -155,7 +158,7 @@ export function createBotDirector(sim, rng, { teamSize = TEAM_SIZE, arena = null
      */
     function restart(wanted = [[], []], humanNames = []) {
         if (!sim.world.ready) return 0;
-        for (const team of [0, 1]) {
+        for (const team of fill) {
             const ace = sim.bots.get(slots[team][0]);
             if (!ace || !wanted?.[team]?.length) continue;
             const taken = takenNames(humanNames);
@@ -164,7 +167,7 @@ export function createBotDirector(sim, rng, { teamSize = TEAM_SIZE, arena = null
             if (name && name !== ace.name) sim.renameBot(ace.id, name);
         }
         let n = 0;
-        for (const team of [0, 1]) for (const id of slots[team]) if (sim.restartBot(id, spawnPoint(team))) n++;
+        for (const team of fill) for (const id of slots[team]) if (sim.restartBot(id, spawnPoint(team))) n++;
         return n;
     }
 

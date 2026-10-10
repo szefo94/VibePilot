@@ -1,6 +1,6 @@
 // Multiplayer browser checks: a real server and two headless players (host + guest), driven through the live ES
 // modules with dynamic import(). Covers team deathmatch (teams, the server's bots, the flag, kills/deaths, score) and Ace Hunt
-// in PvP, the co-op Freaky mode plot (quest, spawned units, boss, minions, shared reward), the room picker and the client served
+// in PvP, the host-run boss relay (boss, minions, shared reward), the room picker and the client served
 // like GitHub Pages (another origin, under /VibePilot/) with ?mp=ws://<server>/. Run with `npm run test:mp-browser`; set BROWSER_PATH to a Chromium-based browser (see browser-probes.mjs).
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
@@ -983,29 +983,15 @@ try {
     check('pvpAceSharedWithGuest', g.bots.bots.length === 1 && /ACE/.test(g.bots.bots[0].name) && /☠ ACE/.test(g.roster), g.bots.bots);
 
 
-    // --- Co-op Freaky mode plot: the host's quest, spawns, boss and minions reach the guest; both get paid ----------
-    const Q1 = await player('?mp=coop&room=plot&name=Host&autostart&invulnerable', 'Q1', false);
-    const Q2 = await player('?mp=coop&room=plot&name=Guest&autostart', 'Q2', true);
-    await Q1.evaluate(async () => {
-        const { setSetting } = await import('./src/core/settings.js'); const { simulate } = await import('./src/game/simulation.js');
-        setSetting('freakyMode', true); for (let i = 0; i < 9 * 60; i++) simulate(1);
-    });
-    const questOnGuest = await until(Q2, async () => !!(await import('./src/game/quests.js')).questStatus(), undefined, 20000);
-    const titles = await Promise.all([Q1, Q2].map(p => p.evaluate(async () => (await import('./src/game/quests.js')).questStatus()?.title)));
-    check('plotQuestOnGuest', questOnGuest && titles[0] && titles[0] === titles[1], titles);
-    // No destroyers or helicopters left: finishing the scout makes the next quest spawn its targets, which the guest builds
-    await Q1.evaluate(async () => {
-        const Q = await import('./src/game/quests.js'); const { groundUnits, airUnits } = await import('./src/entities/registry.js');
-        const { killGroundUnit } = await import('./src/entities/groundUnits.js'); const { destroyAirUnit } = await import('./src/entities/airUnits.js');
-        const { simulate } = await import('./src/game/simulation.js'); const { plane } = await import('./src/player/plane.js');
-        for (const u of groundUnits.filter(g => g.userData.type === 'destroyer')) killGroundUnit(u, { reward: false });
-        for (const a of airUnits.filter(x => x.type === 'helicopter')) destroyAirUnit(a, { reward: false });
-        const p = Q.questStatus().goal.point; plane.position.set(p.x, 40, p.z);
-        for (let i = 0; i < 9 * 60; i++) simulate(1);
-    });
-    check('plotSpawnsOnGuest', await until(Q2, async () => (await import('./src/entities/registry.js')).groundUnits.filter(u => +u.userData.netId?.slice(1) >= 5000).length >= 2, undefined, 20000));
-    // A boss: the guest sees it and hits it
-    await Q1.evaluate(async () => { window.__boss = (await import('./src/entities/bosses.js')).spawnBoss('kraken'); });
+    // --- Host-run boss relay: the host's boss and minions reach the guest; both get paid --------------------------
+    // In a PvP room (host authority and enemies): the host's game runs the boss. The co-op boss wave itself is plan 07's check
+    const Q1 = await player('?mp=pvp&room=boss&name=Host&autostart&invulnerable', 'Q1', false);
+    const Q2 = await player('?mp=pvp&room=boss&name=Guest&autostart', 'Q2', true);
+    // A boss, spawned on the host (its game runs bosses once it knows it hosts): the guest sees it and hits it
+    await until(Q1, async () => {
+        const { spawnBoss } = await import('./src/entities/bosses.js');
+        return !!(window.__boss ??= spawnBoss('kraken'));
+    }, undefined, 20000);
     const bossOnGuest = await until(Q2, async () => !!(await import('./src/entities/bosses.js')).bossStatus(), undefined, 20000);
     const hp0 = await Q1.evaluate(() => window.__boss.hp);
     await Q2.evaluate(async () => {

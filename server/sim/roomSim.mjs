@@ -4,7 +4,10 @@
 // sends snapshot() in SNAP and roster() in BOT_ROSTER. Everything that flies or decides lives in src/sim; this
 // module is only the world adapter around it (what a bot can see, hit and collide with) and the room's bookkeeping.
 //
-//   createRoomSim({ world, rng, onEvent, hitWindowMs?, playerHitR?, levelCap?, arena?, objective? })   (hitWindowMs, playerHitR: combat.mjs measurement knobs)
+//   createRoomSim({ world, rng, onEvent, hitWindowMs?, playerHitR?, levelCap?, arena?, objective?, maxChasers? })   (hitWindowMs, playerHitR: combat.mjs measurement knobs)
+//     maxChasers how many bots may newly take the same human as their target (default MAX_CHASERS: TDM and capture the flag).
+//               A co-op wave run passes 3 + the room's difficulty: with TDM's two, every enemy of a wave beyond two a human
+//               would have nobody to fight
 //     arena     the arena the room plays in (src/net/arena.js ARENAS row; capture the flag) or null (the default: TDM, as before).
 //               With one, the brain's world has `arena` — past the soft line (half-way into the caution band) a bot bends its
 //               heading back inside — and a bot whose step ends past the hard bounds is down at once (a crash, no credit: D-05,
@@ -53,9 +56,9 @@
 // `rally: false` makes it an arena bot (R2): no pole waypoint is drawn and it never rallies, so its brain starts with no
 // waypoint at all and patrols `patrol` (the director gives it the arena's) from its first step — after every respawn too.
 //
-// Chaser cap (BOT-06): at most MAX_CHASERS bots newly take the same human as their target. A human whose chasers
+// Chaser cap (BOT-06): at most maxChasers (MAX_CHASERS by default) bots newly take the same human as their target. A human whose chasers
 // (other living bots with ai.targetId === that id, counted at the moment a bot looks, so bots later in the same
-// step see the earlier ones' picks) number MAX_CHASERS or more is left out of a bot's targets — unless that bot
+// step see the earlier ones' picks) number maxChasers or more is left out of a bot's targets — unless that bot
 // already chases them, so a chaser is never pulled off. Enemy bots are always in view.
 //
 // Bot weapons (Plan 07, combat.mjs): fireGun spawns a real server bullet with the single-player aim; the bullets
@@ -153,7 +156,7 @@ const NONE = Object.freeze([]);
 const r2 = v => +v.toFixed(2), r3 = v => +v.toFixed(3), r4 = v => +v.toFixed(4);
 const okVec = (v, n) => Array.isArray(v) && v.length === n && v.every(Number.isFinite);
 
-export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = undefined, playerHitR = undefined, levelCap = null, arena = null, objective = null }) {
+export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = undefined, playerHitR = undefined, levelCap = null, arena = null, objective = null, maxChasers = MAX_CHASERS }) {
     const bots = new Map();   // id → bot, in id order (ids only grow)
     const humans = new Map(); // id → { id, team, name, alive, posed, position, quaternion, speed, target }
     let nextId = 1, frame = 0, t = 0, clock = 0;
@@ -245,7 +248,7 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
         const list = [];
         for (const h of humans.values()) {
             if (h.team === bot.team || !h.target.alive) continue;
-            if (bot.ace.ai.targetId !== h.id && chasers(h.id, bot) >= MAX_CHASERS) continue; // enough bots on this one already
+            if (bot.ace.ai.targetId !== h.id && chasers(h.id, bot) >= maxChasers) continue; // enough bots on this one already
             list.push(h.target);
         }
         for (const o of bots.values()) if (o.team !== bot.team && o.alive) list.push(o.target);

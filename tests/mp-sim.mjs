@@ -13,6 +13,8 @@ import { BOT_SLOTS, SPAWN_CLEARANCE, createBotDirector } from '../server/sim/bot
 import { BOT_HIT_WINDOW_MS, GHOSTS_PER_PLAYER, LAST_HIT_MS, PLAYER_HIT_R, POSE_EXTRAPOLATE_MS, createCombat } from '../server/sim/combat.mjs';
 import { FALL_MIN, FALL_S, FLAK_DAMAGE, FLAK_PERIOD_MS, GROUND_RETURN_MS, STALEMATE_MS, createFlags } from '../server/sim/flags.mjs';
 import { ATTACK_RADIUS, CONFIRM, DWELL_FRAMES, INFER_EVERY, LANE_NODE_R, R_DEF, ROLES, THINK_EVERY, createObjective, inferHumanRole, quotas } from '../server/sim/roles.mjs';
+import { ARC, EDGE, createWaveRun } from '../server/sim/waves.mjs';
+import { COOP, SECTORS, composeWave, describeWave, gradeRun, objectiveWaves, spawnSector, waveBudget } from '../src/net/coopRun.js';
 import { createUnitTable } from '../server/world.mjs';
 import { hillyWorld } from './helpers/world.mjs';
 import { playMatch, summarise } from './ctf-balance.mjs';
@@ -1651,6 +1653,143 @@ const TO_LEVEL_3 = RIVAL.xpPerLevel * 1 + RIVAL.xpPerLevel * 2, LEVEL_3_TO_5 = R
         check('ctfCaptureRate', total.perMatch >= RATE_MIN && total.withCapture >= WITH_MIN && total.outside === 0 && total.wallDeaths === 0 && ms < 20000,
         { perMatch: total.perMatch, withCapture: `${total.withCapture}/${SEEDS}`, medianFirst: total.medianFirst, pickups: total.pickups, wallDeaths: total.wallDeaths, ms: Math.round(ms) });
     }
+}
+
+// --- Phase 4 Plan 05: the co-op wave run — the shared curve, the grade, the run as a state machine ---------------------
+
+{   // waveCurveTable (COOP-03, D-22, D-33): the budget is 2 per human + 1 easy-units at wave 1, grows with the wave, is 20 %
+    // lighter on the wave before the last and steeper — from the same base — at a higher difficulty; and the wings the
+    // research computed from these formulas (R9) are pinned, so a retune of COOP is a deliberate change of this table
+    const B = (w, h, df = 0, waves = 6) => waveBudget(w, h, { difficulty: df, waves });
+    const wing = (w, h) => { const c = composeWave(B(w, h), w, 6); return `${c.total}(${c.hard}/${c.medium}/${c.easy})`; };
+    const totals = h => [1, 2, 3, 4, 5].map(w => composeWave(B(w, h), w, 6).total).join();
+    const base = Math.abs(B(1, 1) - 3) < 1e-9 && Math.abs(B(1, 10) - 21) < 1e-9 && Math.abs(B(1, 3) - 7) < 1e-9;
+    const rising = B(2, 1) > B(1, 1) && B(3, 1) > B(2, 1) && B(4, 1) > B(3, 1) && B(6, 1) > B(4, 1);
+    const sawtooth = B(5, 1) < B(4, 1) && Math.abs(B(5, 1) - COOP.preBossFactor * 3 * Math.pow(1 + COOP.growth[0] * 4, COOP.countExponent)) < 1e-9 && COOP.preBossFactor === 0.8;
+    const tiers = [1, 2].every(df => B(1, 1, df) === B(1, 1, 0) && [2, 3, 4, 5, 6].every(w => B(w, 1, df) > B(w, 1, df - 1))) && COOP.growth.join() === '0.3,0.38,0.46' && COOP.countExponent === 1.15;
+    const nobody = [1, 2, 3, 4, 5, 6].every(w => B(w, 0) === B(w, 1)) && B(1, -3) === B(1, 1) && B(1, NaN) === B(1, 1); // nobody present: the one-pilot budget
+    const pinned = [1, 2, 3, 4, 5].map(w => wing(w, 1)).join(' ') === '3(0/0/3) 3(0/1/2) 5(0/1/4) 4(1/2/1) 3(1/2/0)' && totals(3) === '6,8,9,9,9' && totals(5) === '10,12,15,15,13';
+    const ten = composeWave(B(1, 10), 1, 6); // 21 easy-units buy 19 pilots (three of them medium): 12 fly, 7 wait
+    const cap = COOP.maxEnemies === 12 && ten.total === 19 && ten.total - COOP.maxEnemies === 7;
+    check('waveCurveTable', base && rising && sawtooth && tiers && nobody && pinned && cap,
+        { base, rising, sawtooth, tiers, nobody, h1: [1, 2, 3, 4, 5, 6].map(w => wing(w, 1)), h3: totals(3), h5: totals(5), ten });
+}
+
+{   // composeWaveWhole (COOP-03 precision): every count is a whole number and no wave is empty — for every run length, wave,
+    // difficulty and wing size; wave 1 of one human is three weak pilots and no ace; later waves buy more aces
+    let whole = true, some = true, sums = true;
+    for (const waves of [5, 6, 7, 8]) for (let w = 1; w <= waves; w++) for (const df of [0, 1, 2]) for (let h = 0; h <= 10; h++) {
+        const c = composeWave(waveBudget(w, h, { difficulty: df, waves }), w, waves);
+        if (![c.hard, c.medium, c.easy, c.total].every(n => Number.isInteger(n) && n >= 0)) whole = false;
+        if (c.total < 1) some = false;
+        if (c.total !== c.hard + c.medium + c.easy) sums = false;
+    }
+    const first = composeWave(3, 1, 6), empty = composeWave(0, 3, 6), junk = composeWave(NaN, 2, 6);
+    const hardAt = w => composeWave(waveBudget(w, 4, { waves: 8 }), w, 8).hard;
+    const grows = hardAt(1) === 0 && hardAt(4) > hardAt(1) && hardAt(8) > hardAt(4);
+    check('composeWaveWhole', whole && some && sums && first.easy === 3 && first.hard === 0 && first.medium === 0 && empty.total === 1 && junk.total === 1 && grows
+        && objectiveWaves(5).join() === '3' && objectiveWaves(8).join() === '3,6' && objectiveWaves(6).join() === '3'
+        && describeWave({ hard: 0, medium: 0, easy: 3 }) === 'a wing of rookies' && describeWave({ hard: 1, medium: 2, easy: 0 }) === 'a wing of fighters' && describeWave({ hard: 3, medium: 1, easy: 1 }) === 'a wing of aces'
+        && [0, 1, 2, 3, 4, 5].map(spawnSector).join() === 'north,east,south,west,north,east' && SECTORS.north.join() === '0,1' && SECTORS.east.join() === '1,0',
+    { whole, some, sums, first, empty, junk, hard: [1, 4, 8].map(hardAt) });
+}
+
+{   // gradeRunTable (COOP-03, D-27): S only without a lost life; a share exactly on a line takes the higher grade; a retry
+    // caps S and A at B; cleared counts the normal waves only and the share never passes 1; nothing cleared is D whatever
+    // the lives, with points that may be negative; an empty input is D with 0 points, never NaN
+    const g = o => gradeRun({ waves: 6, bossCleared: false, livesUsed: 0, elapsedMs: 9e9, ...o });
+    const perfect = g({ cleared: 5, bossCleared: true, elapsedMs: 300000 }), oneLife = g({ cleared: 5, bossCleared: true, elapsedMs: 300000, livesUsed: 1 });
+    const lines = [g({ cleared: 4, bossCleared: true }), g({ cleared: 4, bossCleared: true, livesUsed: 4 }), g({ cleared: 4, bossCleared: true, livesUsed: 8 })]; // 600, 440, 280 of 800
+    const under = [g({ cleared: 5, bossCleared: true, livesUsed: 3 }), g({ cleared: 4, bossCleared: true, livesUsed: 5 }), g({ cleared: 4, bossCleared: true, livesUsed: 9 })]; // 580, 400, 240
+    const retried = [gradeRun({ waves: 6, cleared: 5, bossCleared: true, livesUsed: 0, elapsedMs: 300000, retried: true }), g({ cleared: 4, bossCleared: true, retried: true }), g({ cleared: 4, bossCleared: true, livesUsed: 4, retried: true }), g({ cleared: 4, bossCleared: true, livesUsed: 8, retried: true })];
+    const lost = g({ cleared: 2 }), top = g({ cleared: 5, bossCleared: true, elapsedMs: 0 }), over = g({ cleared: 9, bossCleared: true, elapsedMs: -5000 });
+    const nothing = [0, 3, 50].map(livesUsed => g({ cleared: 0, livesUsed })), empty = gradeRun({}), none = gradeRun();
+    const sFails = g({ cleared: 5, bossCleared: true, elapsedMs: 0, livesUsed: 1 }); // 760 of 800 is 0.95, but a life was lost
+    const all = [perfect, oneLife, ...lines, ...under, ...retried, lost, top, over, ...nothing, empty, none, sFails];
+    check('gradeRunTable', perfect.grade === 'S' && perfect.points === 744 && oneLife.grade === 'A' && oneLife.points === 704
+        && lines.map(x => `${x.grade}${x.points}`).join() === 'A600,B440,C280' && under.map(x => x.grade).join() === 'B,C,D'
+        && retried.map(x => x.grade).join() === 'B,B,B,C' && lost.grade === 'D' && lost.points === 200
+        && top.grade === 'S' && top.points === 800 && over.grade === 'S' && over.points === 800 && sFails.grade === 'A' && sFails.points === 760
+        && nothing.map(x => `${x.grade}${x.points}`).join() === 'D0,D-120,D-2000' && empty.grade === 'D' && empty.points === 0 && none.grade === 'D' && none.points === 0
+        && all.every(x => Number.isInteger(x.points) && 'SABCD'.includes(x.grade)),
+    { perfect, oneLife, lines, under, retried, lost, top, over, nothing, empty, sFails });
+}
+
+{   // waveRunHeadless (COOP-01): one human and four allied bots against a five-wave run on the real sim. The run is stepped
+    // with the match clock's deltas and the sim beside it, as the server's tick does; every enemy is shot down as it appears.
+    // Wave 1 is three enemies for one human, a wave is cleared when its last enemy is down, the breather lasts exactly
+    // 20000 ms of the fed clock — not a millisecond less, and no wall-clock time moves it — and the fifth wave cleared is the
+    // won run: four normal waves counted, the last as bossCleared
+    const rng = mulberry32(31), world = hillyWorld(), events = [];
+    let run = null;
+    const sim = createRoomSim({ world, rng, maxChasers: 3, levelCap: 3, onEvent: ev => { if (ev.type === 'botDown' && run?.isEnemy(ev.name)) run.onEnemyDown(ev.bot); } });
+    const director = createBotDirector(sim, rng, { fill: [0] });
+    sim.setHumans([{ id: 1, team: 0, name: 'Wing' }]);
+    sim.updateHuman(1, { p: [0, 150, -1100], q: [0, 0, 0, 1], s: 0.5, t: sim.clock });
+    director.sync([1, 0], 0, ['Wing']);
+    const allies = [...sim.bots.values()].map(b => b.team).join();
+    run = createWaveRun({ rules: { waves: 5, difficulty: 0, loneWolf: false }, humans: 1, rng, sim, world });
+    const foes = () => [...sim.bots.values()].filter(b => b.team === 1);
+    const first = run.snapshot(), spawn = foes().map(b => ({ name: b.name, tier: b.tierName, p: b.ace.group.position.toArray(), spec: b.spec, ai: b.ace.ai, quiet: b.ace.quiet, farms: b.ace.farms }));
+    const dirOk = (() => { const [sx, sz] = SECTORS[first.from]; return spawn.every(e => { const dx = e.p[0] - 0, dz = e.p[2] + 1100, d = Math.hypot(dx, dz); return Math.abs(e.p[0]) <= EDGE && Math.abs(e.p[2]) <= EDGE && (d < 1e-6 || Math.acos(Math.min(1, (dx * sx + dz * sz) / d)) <= ARC + 0.9); }); })();
+    const kinds = spawn.every(e => e.spec.rally === false && e.ai.rally === null && e.ai.waypoint === null && e.quiet === false && e.farms === false && e.p[1] >= world.heightAt(e.p[0], e.p[2]) + RIVAL.groundMargin - 0.01);
+    const apart = spawn.every((a, i) => spawn.every((b, j) => i === j || Math.hypot(a.p[0] - b.p[0], a.p[1] - b.p[1], a.p[2] - b.p[2]) >= SPAWN_CLEARANCE));
+    const still = Array.from({ length: 100 }, () => run.step(0, {}).length).every(n => n === 0) && run.snapshot().w === 1; // no time, no change: a wave with enemies up stays as it is
+    const DT = 50, log = [], breathers = [], names = new Set(spawn.map(e => e.name)), sizes = [first.alive + first.queued];
+    let t = 0, breatherAt = null, early = false, guard = 0;
+    const tick = dt => { t += dt; const evs = run.step(dt, {}); for (const ev of evs) { log.push(ev.type === 'wave' ? `wave${ev.w}` : ev.type); events.push(ev); } for (let i = 0; i < 3; i++) sim.step(1); return evs; };
+    while (run.state !== 'won' && guard++ < 20000) {
+        for (const b of foes()) { names.add(b.name); if (b.alive) sim.downBot(b.id, null); } // every enemy in the air goes down
+        for (const ev of tick(DT)) {
+            if (ev.type === 'breather') { breatherAt = t; const frozen = Array.from({ length: 100 }, () => run.step(0, {}).length).every(n => n === 0); if (!frozen) early = true; }
+            if (ev.type === 'wave') { breathers.push(t - breatherAt); sizes.push(ev.alive + ev.queued); }
+        }
+        if (run.state === 'breather' && breatherAt !== null && t - breatherAt === COOP.breatherMs - DT) { // one short step before the end: 19 999 is not 20 000
+            if (run.step(DT - 1, {}).length) early = true;
+            t += DT - 1;
+            const evs = run.step(1, {}); t += 1;
+            for (const ev of evs) { log.push(ev.type === 'wave' ? `wave${ev.w}` : ev.type); if (ev.type === 'wave') { breathers.push(t - breatherAt); sizes.push(ev.alive + ev.queued); } }
+        }
+    }
+    const res = run.result(), expected = [1, 2, 3, 4, 5].map(w => composeWave(waveBudget(w, 1, { difficulty: 0, waves: 5 }), w, 5).total);
+    const order = log.filter(e => e !== 'release').join() === 'cleared,breather,wave2,cleared,breather,wave3,cleared,breather,wave4,cleared,breather,wave5,cleared,won';
+    const left = foes().length, enemyNames = [...names].every(n => run.isEnemy(n)) && !run.isEnemy('Wing') && [...sim.bots.values()].filter(b => b.team === 0).every(b => !run.isEnemy(b.name)) && run.enemyNames().length === names.size;
+    check('waveRunHeadless', allies === '0,0,0,0' && first.w === 1 && first.of === 5 && first.state === 'wave' && first.kind === 'wing' && first.alive === 3 && first.queued === 0
+        && JSON.stringify(first.tiers) === '{"hard":0,"medium":0,"easy":3}' && spawn.length === 3 && spawn.every(e => e.tier === 'easy') && dirOk && kinds && apart && still
+        && order && breathers.length === 4 && breathers.every(ms => ms === COOP.breatherMs) && !early && sizes.join() === expected.join() && left === 0 && enemyNames && names.size === expected.reduce((a, b) => a + b, 0)
+        && run.state === 'won' && run.w === 5 && res.kind === 'run' && res.won === true && res.waves === 5 && res.cleared === 4 && res.bossCleared === true && res.livesUsed === 0 && res.retried === false
+        && res.loneWolf === false && res.difficulty === 0 && res.ms === t && 'SABCD'.includes(res.grade) && Number.isInteger(res.points) && run.step(1000, {}).length === 0 && run.result().ms === t,
+    { allies, first, spawn: spawn.map(e => e.p.map(Math.round)), dirOk, kinds, apart, still, log: log.join(), breathers, early, sizes, expected, left, enemyNames, res, t });
+}
+
+{   // waveRunQueue (COOP-03 boundary, T-04-17): ten humans' first wave is 21 easy-units — 19 pilots; twelve fly and seven wait,
+    // and each enemy that falls lets one more in until nobody waits. The wing is never larger than COOP.maxEnemies in the air,
+    // the run rescales the next wave to the humans present when it starts, and a run of a clamped length is 5..8 waves
+    const rng = mulberry32(37), world = hillyWorld();
+    let run = null, most = 0;
+    const sim = createRoomSim({ world, rng, onEvent: ev => { if (ev.type === 'botDown' && run?.isEnemy(ev.name)) run.onEnemyDown(ev.bot); } });
+    sim.setHumans([{ id: 1, team: 0, name: 'One' }]);
+    sim.updateHuman(1, { p: [0, 150, 0], q: [0, 0, 0, 1], s: 0.5, t: sim.clock }); // mid-map: no side's arc reaches the map's edge
+    run = createWaveRun({ rules: { waves: 6, difficulty: 0, loneWolf: true }, humans: 10, rng, sim, world, centroid: { x: 0, z: 0 } });
+    const foes = () => [...sim.bots.values()].filter(b => b.team === 1 && b.alive);
+    const s0 = run.snapshot(), releases = [];
+    const near = foes().map(b => Math.hypot(b.ace.group.position.x, b.ace.group.position.z)), apart = foes().every((a, i) => foes().every((b, j) => i === j || a.ace.group.position.distanceTo(b.ace.group.position) >= SPAWN_CLEARANCE));
+    for (let k = 0; k < 40 && run.state === 'wave'; k++) {
+        sim.downBot(foes()[0].id, null);
+        const down = sim.bots.size;                                           // its record is still there: the run takes it out at its next step
+        const evs = run.step(50, { humans: 2 });
+        most = Math.max(most, foes().length);
+        releases.push(...evs.filter(e => e.type === 'release').map(e => `${e.alive}+${e.queued}`));
+        if (k === 0 && !(down === 12 && sim.bots.size === 12)) most = Infinity;
+    }
+    const breather = run.snapshot();
+    run._debugNow(COOP.breatherMs);
+    const next = run.step(0, {}).find(e => e.type === 'wave'), two = composeWave(waveBudget(2, 2, { difficulty: 0, waves: 6 }), 2, 6);
+    const lengths = [3, 5, 8, 12, undefined, 'x'].map(waves => createWaveRun({ rules: { waves }, humans: 1, rng: mulberry32(1), sim: createRoomSim({ world, rng: mulberry32(1) }), world }).snapshot().of).join();
+    check('waveRunQueue', s0.alive === 12 && s0.queued === 7 && JSON.stringify(s0.tiers) === '{"hard":0,"medium":3,"easy":16}' && near.every(d => d >= COOP.spawnDist - 1 && d <= COOP.spawnDist + 300) && apart
+        && most === 12 && releases.join() === '12+6,12+5,12+4,12+3,12+2,12+1,12+0' && breather.state === 'breather' && breather.left === COOP.breatherMs && breather.alive === 0
+        && next?.w === 2 && next.alive + next.queued === two.total && run.result().loneWolf === true && lengths === '5,5,8,8,6,6',
+    { s0, near: near.map(Math.round), apart, most, releases, breather, next, two, lengths });
 }
 
 process.exit(failures ? 1 : 0);
