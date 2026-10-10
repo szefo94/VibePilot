@@ -332,12 +332,10 @@ export const MSG = Object.freeze({
                           //   cleared wave, the won run (then MATCH 'end' follows) — and as WELCOME.run for a joiner
     XP: 'xp',             // S→C match modes, to the earning pilot only: { xp, src: 'kill' | 'objective' | 'medal', medal? } — personal match
                           //   XP as it is earned in a live match (D-17: the career keeps it even if the pilot leaves before the end)
-    // The host-run plot (src/mp/plot.js): the host runs the story, bosses and minions; the others show and join in
-    QUEST: 'quest',       // host → others { q: snapshot | null, event?, xp? } — the quest (the server keeps the last for late joiners)
+    // Host-run boss (src/mp/plot.js; the co-op boss wave, plan 07; also PvP's host): the host runs the boss and minions; the others show and join in
     BOSS: 'boss',         // host → others { s: boss snapshot | null, fx: [...], m: minions, ev: [events], hits: [{ target, dmg, w }] } — 10 Hz; hits go to each target only (BOT_FIRE)
     BOSS_HIT: 'bosshit',  // C→host { dmg, w } — a guest hit the boss
     MINION_ACT: 'minion', // C→host { hit: id } or { shake: true } — a guest shot a minion down / shook them off
-    UNIT_SPAWN: 'uspawn', // host → others { id, spec } — a unit a quest spawned (the server keeps them for late joiners)
     EVENT: 'event',       // C→S { text, hl } → others { from, text, hl } — a gameplay notification to show with the player's name
     ACTION: 'action',     // reserved: client → host { kind, ... }
     PING: 'ping',         // C→S  { c: clientTime }

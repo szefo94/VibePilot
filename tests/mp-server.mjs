@@ -215,24 +215,24 @@ await wait(80);
 check('coopHostBotIgnored', MODES.coop.serverBots === true && [g, g2].every(c => got(c, MSG.BOT).length === 0 && got(c, MSG.BOT_DOWN).length === 0 && got(c, MSG.BOT_FIRE).length === 0)
     && got(h, MSG.BOT_HIT).length === 0 && Object.keys(srv.debugRoom('coop:war').stats).length === 0 && srv.debugRoom('coop:war').hostBots.size === 0,
 { bot: got(g2, MSG.BOT).length, down: got(g2, MSG.BOT_DOWN).length, fire: got(g, MSG.BOT_FIRE).length, hit: got(h, MSG.BOT_HIT).length, stats: srv.debugRoom('coop:war').stats });
-// Freaky mode plot: the host's quest, boss and spawned units go to everyone (kept for late joiners); guests' boss hits and minion actions go to the host
-g.ws.send(encode(MSG.QUEST, { q: { title: 'Fake' } }));                                      // not the host: dropped
-h.ws.send(encode(MSG.QUEST, { q: { title: 'Black Water', step: 0 }, event: 'start', xp: 99999 }));
-h.ws.send(encode(MSG.UNIT_SPAWN, { id: 'g5000', spec: { type: 'tank', x: 1, z: 2 } }));
-h.ws.send(encode(MSG.UNIT_SPAWN, { id: 'bad id!', spec: { type: 'tank' } }));                 // bad id: dropped
+// The host-run boss: the host's boss goes to everyone; guests' boss hits and minion actions go to the host. The quest plot
+// has left multiplayer (D-18, T-04-18): its two message types are gone from the protocol, so the server drops them unread
+h.ws.send(JSON.stringify({ t: 'quest', q: { title: 'Black Water', step: 0 }, event: 'start', xp: 99999 }));
+h.ws.send(JSON.stringify({ t: 'uspawn', id: 'g5000', spec: { type: 'tank', x: 1, z: 2 } }));
 h.ws.send(encode(MSG.BOSS, { s: { kind: 'kraken', hp: 900 }, fx: [], m: [[1, 'squid', 0, 0, 0, 1, g.first.id]], ev: ['spawn'], hits: [{ target: g.first.id, dmg: 3, w: 'bite', bot: 'PARASITE' }, { target: g.first.id, dmg: 3, w: 'laser' }] }));
 g.ws.send(encode(MSG.BOSS_HIT, { dmg: 9999, w: 'missile' }));
 g.ws.send(encode(MSG.MINION_ACT, { hit: 1 }));
 g.ws.send(encode(MSG.MINION_ACT, { shake: true }));
 await wait(80);
-check('questFromHostOnly', got(g2, MSG.QUEST).length === 1 && got(g2, MSG.QUEST)[0].q.title === 'Black Water' && got(g2, MSG.QUEST)[0].xp === 5000 && got(h, MSG.QUEST).length === 0, got(g2, MSG.QUEST));
-check('unitSpawnRelayed', got(g2, MSG.UNIT_SPAWN).length === 1 && got(g2, MSG.UNIT_SPAWN)[0].spec.type === 'tank');
 check('bossRelayed', got(g2, MSG.BOSS)[0]?.s?.kind === 'kraken' && got(g2, MSG.BOSS)[0].m.length === 1 && !('hits' in got(g2, MSG.BOSS)[0]) && got(h, MSG.BOSS).length === 0);
 check('bossHitsToTarget', got(g, MSG.BOT_FIRE).filter(f => f.w === 'bite').length === 1 && got(g, MSG.BOT_FIRE).length === 1 && got(g2, MSG.BOT_FIRE).length === 0);
 check('bossHitToHost', got(h, MSG.BOSS_HIT)[0]?.dmg === 300 && got(h, MSG.BOSS_HIT)[0].from === g.first.id && got(g2, MSG.BOSS_HIT).length === 0);
 check('minionActToHost', got(h, MSG.MINION_ACT).length === 2 && got(h, MSG.MINION_ACT)[0].hit === 1 && got(h, MSG.MINION_ACT)[1].shake === true && got(h, MSG.MINION_ACT)[1].from === g.first.id);
 const g3 = await client({ mode: 'coop', room: 'war', name: 'Late' });
-check('plotForLateJoiner', g3.first.quest?.title === 'Black Water' && g3.first.spawns?.length === 1 && g3.first.spawns[0].id === 'g5000', { q: g3.first.quest, s: g3.first.spawns });
+check('plotMessagesGone', MSG.QUEST === undefined && MSG.UNIT_SPAWN === undefined && !Object.values(MSG).includes('quest') && !Object.values(MSG).includes('uspawn')
+    && decode('{"t":"quest","q":{}}') === null && decode('{"t":"uspawn","id":"g1","spec":{}}') === null
+    && [g, g2, g3].every(c => !c.inbox.some(m => m.t === 'quest' || m.t === 'uspawn')) && !('quest' in g3.first) && !('spawns' in g3.first)
+    && !('quest' in srv.debugRoom('coop:war')) && !('spawns' in srv.debugRoom('coop:war')), { keys: Object.keys(g3.first) });
 g3.ws.close();
 h.ws.close();
 await wait(100);
@@ -776,7 +776,7 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
     check('lateJoinerUnitHp', JSON.stringify(u3.first.unitHp) === JSON.stringify({ g0: 90, g1: 0, g2: 70, g3: 0 }) && Object.keys(u3.first.units ?? {}).length === 0,
         { unitHp: u3.first.unitHp, units: u3.first.units });
 
-    // A quest-spawned unit (not in the manifest): the old relay to the others, no hp, logged for late joiners
+    // A unit the manifest does not list: the old relay to the others, no hp, logged for late joiners
     u1.ws.send(encode(MSG.UNIT_HIT, { n: 'g5000', dmg: 7, w: 'bullet' }));
     await until(() => hits(u2, 'g5000').length === 1);
     await wait(60);

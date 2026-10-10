@@ -1,16 +1,16 @@
 /**
- * Freaky mode in multiplayer: the host runs the plot (game/quests.js), the bosses (entities/bosses.js) and their
- * minions (entities/minions.js) for the whole room; everyone else shows it and joins in.
+ * The host-run boss in multiplayer (the co-op boss wave, plan 07; the pvp host too): the host runs bosses
+ * (entities/bosses.js) and their minions (entities/minions.js) for the room; the others show the boss as a proxy target
+ * and report hits. The Freaky quest plot stays single-player.
  *
- *   host    quests count every pilot (scouting, pickups); bosses fight the nearest pilot and minions chase anyone.
- *           Their hits on other players go out with BOSS (the server hands each to its target as BOT_FIRE). The quest
- *           goes out as QUEST (on every change, and once a second), the boss, its shots and minions as BOSS (10 Hz).
- *           Units a quest spawns go out as UNIT_SPAWN with a shared net id, so co-op damage sync covers them.
- *   others  build the same quest units, show the quest (tracker, comms, items, beacon), draw the boss as a proxy
- *           target (their hits go to the host as BOSS_HIT), its shots and strikes (visual only), and the minions;
- *           shooting a minion or shaking them off is reported (MINION_ACT).
- *   rewards quest, arc and boss XP go to everyone in the room.
- * Freaky mode follows the host's setting. If the host leaves, the next host starts the story again.
+ *   host    its bosses fight the nearest pilot and its minions chase anyone. Their hits on other players go out with
+ *           BOSS (the server hands each to its target as BOT_FIRE); the boss, its shots and minions go out as BOSS (10 Hz).
+ *   others  draw the boss as a proxy target (their hits go to the host as BOSS_HIT), its shots and strikes (visual only),
+ *           and the minions; shooting a minion or shaking them off is reported (MINION_ACT).
+ *   rewards the boss XP goes to everyone in the room.
+ * If the host leaves, the next host's game runs the bosses.
+ * Nothing here starts, shares or shows a quest (D-18), and no multiplayer page is the quest authority (src/mp/index.js):
+ * a host with Freaky mode switched on gets no quest either.
  */
 import { scene } from '../core/scene.js';
 import { bossVolume, playBeamHum, playFireBreath, playWaterJet } from '../audio.js';
@@ -25,17 +25,15 @@ import { createUnitLabel } from '../ui/labels.js';
 import { createExplosion } from '../effects/effects.js';
 import { onHook, runHooks } from '../game/hooks.js';
 import { setRules } from '../game/rules.js';
-import { applyQuestSnapshot, makeQuestUnit, questSnapshot, remoteQuestEvent, setQuestAuthority, setQuestOptions, setQuestPilots } from '../game/quests.js';
 import { BOSS_TYPES, aimVector, applyRemoteFx, bossSnapshot, bossStatus, captureBossFx, clearRemoteBossFx, drainBossFx, faceAim, setBossPilots, setRemoteBossStatus, shareBossReward } from '../entities/bosses.js';
 import { applyMinionSnapshot, clearMinionGhosts, hitMinion, minionSnapshot, setMinionTargets, shakeOff, updateMinionGhosts } from '../entities/minions.js';
 import { MSG } from '../net/protocol.js';
 import { isHost, net, netSend, onNet } from '../net/net.js';
 import { remoteViews } from './remotePlanes.js';
-import { coopReady, registerSharedUnit } from './coop.js';
 
-const SEND_MS = 100, QUEST_MS = 1000;
-let hosting = null, sendTimer = 0, questTimer = 0, lastQuest = '', nextUnit = 5000, proxy = null, proxyWasUp = false;
-const hits = [], events = [], spawnQueue = [];
+const SEND_MS = 100;
+let hosting = null, sendTimer = 0, proxy = null, proxyWasUp = false;
+const hits = [], events = [];
 const flareAt = new Map();
 const _v = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
 
@@ -57,19 +55,15 @@ function pilots() {
 
 function setHosting(on) {
     hosting = on;
-    setRules({ bosses: on });                 // only the host's game runs bosses and the story
-    setQuestAuthority(on);
+    setRules({ bosses: on });                 // only the host's game runs bosses
     shareBossReward(on);
     captureBossFx(on);
     clearProxy(); clearMinionGhosts();
     if (on) {
-        setQuestPilots(() => pilots().map(p => p.position));
-        setQuestOptions({ newBases: false });
         setBossPilots(pilots, (id, dmg) => hits.push({ target: id, dmg, w: 'boss', bot: bossStatus()?.name ?? 'BOSS' }));
         setMinionTargets(pilots, (id, dmg) => hits.push({ target: id, dmg, w: 'bite', bot: 'PARASITE' }));
         setRemoteBossStatus(null);
     } else {
-        setQuestPilots(null);
         setBossPilots(pilots, null); // visual homing toward the right plane
         setMinionTargets(null, null);
         setRemoteBossStatus(() => (proxy ? { kind: proxy.kind, name: proxy.boss.def.name, title: proxy.boss.def.title, color: proxy.boss.def.color, hp: proxy.hp, maxHp: proxy.maxHp, enraged: proxy.enraged, phase: proxy.phase, position: proxy.group.position } : null));
@@ -141,22 +135,9 @@ function animateProxy(dt) {
     }
 }
 
-// --- Quest units: the same everywhere --------------------------------------------------------------------------------
-function buildSpawn({ id, spec }) {
-    if (!coopReady()) { spawnQueue.push({ id, spec }); return; } // the world isn't built yet: later
-    registerSharedUnit(id, makeQuestUnit(spec));
-}
-
 export function startPlot() {
     onNet(MSG.FIRE, m => { if (m.w === 'flare') flareAt.set(m.from, performance.now()); });
     // Host side
-    onHook('questSpawn', (unit, spec) => {
-        if (!hosting) return;
-        const id = `${spec.air ? 'a' : 'g'}${nextUnit++}`;
-        registerSharedUnit(id, unit);
-        netSend(MSG.UNIT_SPAWN, { id, spec });
-    });
-    onHook('questEvent', (event, q) => { if (hosting) { lastQuest = ''; netSend(MSG.QUEST, { q: questSnapshot(), event, xp: q?.xp }); } });
     onHook('bossEvent', (event, au) => {
         if (!hosting || au === proxy) return;
         events.push([event]);
@@ -170,13 +151,6 @@ export function startPlot() {
     });
     onNet(MSG.MINION_ACT, m => { if (!hosting) return; if (m.hit != null) hitMinion(m.hit); if (m.shake) shakeOff(m.from); });
     // The others
-    onNet(MSG.UNIT_SPAWN, m => { if (!hosting) buildSpawn(m); });
-    onNet(MSG.QUEST, m => {
-        if (hosting) return;
-        applyQuestSnapshot(m.q);
-        if (m.event && m.q) runHooks('questEvent', m.event, { ...remoteQuestEvent(m.q), xp: m.xp });
-        if (m.event === 'complete' || m.event === 'arcComplete') pay(m.xp);
-    });
     onNet(MSG.BOSS, m => {
         if (hosting) return;
         for (const [event] of m.ev ?? []) { // before the state: a defeat arrives with the boss already gone
@@ -191,12 +165,6 @@ export function startPlot() {
     onHook('minionHit', id => { if (!hosting) netSend(MSG.MINION_ACT, { hit: id }); });
     onHook('minionShake', () => { if (!hosting) netSend(MSG.MINION_ACT, { shake: true }); });
     onHook('radarBlips', blips => { if (proxy) blips.push({ wx: proxy.group.position.x, wz: proxy.group.position.z, color: proxy.boss.def.color, shape: 'ace', label: `☠ ${proxy.boss.def.name}` }); });
-    // Joining: the quest units already spawned, the current quest
-    onNet('online', m => {
-        for (const sp of m.spawns ?? []) buildSpawn(sp);
-        if (!isHost()) applyQuestSnapshot(m.quest ?? null);
-    });
-    onHook('worldReady', () => { for (const sp of spawnQueue.splice(0)) buildSpawn(sp); });
     onNet('offline', () => { clearProxy(); clearMinionGhosts(); hosting = null; });
 }
 
@@ -206,11 +174,6 @@ export function updatePlot(rawDelta) {
     if (isHost() !== hosting) setHosting(isHost());
     const dt = Math.min(rawDelta * 60, 6);
     if (hosting) {
-        if ((questTimer -= rawDelta * 1000) <= 0) {
-            questTimer = QUEST_MS;
-            const q = questSnapshot(), key = JSON.stringify(q);
-            if (key !== lastQuest) { lastQuest = key; netSend(MSG.QUEST, { q }); }
-        }
         if ((sendTimer -= rawDelta * 1000) <= 0) {
             sendTimer = SEND_MS;
             const s = bossSnapshot(), fx = drainBossFx(), mm = minionSnapshot();

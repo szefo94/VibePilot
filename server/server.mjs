@@ -19,7 +19,7 @@
 // Server bots (MODES[mode].serverBots, tdm): once the room's World Manifest is in, the room gets a RoomSim (sim/roomSim.mjs)
 // and a BotDirector (sim/botDirector.mjs) that fill both teams with the server's own bots; the 20 Hz tick runs the sim's
 // 60 Hz steps and sends the bots in SNAP. Players' hits on them (BOT_HIT) are checked by the sim; the server alone sends
-// BOT_DOWN and BOT_ROSTER and scores bot kills. Clients' BOT / BOT_DOWN are ignored there (pvp/coop keep their host aces).
+// BOT_DOWN and BOT_ROSTER and scores bot kills. Clients' BOT / BOT_DOWN are ignored there (pvp keeps its host aces).
 // The bots' guns are the server's too (sim/combat.mjs): their bullets are flown and checked against the players' reported
 // poses; a hit goes to its victim alone as BOT_FIRE, every SNAP carries the bullets fired since the last one (sh) for the
 // tracers, and a player's DOWN is credited from the server's own last-hit record, not the client's hint. Their missiles
@@ -107,7 +107,7 @@ const MAX_PLANE_SPEED = VALIDATION.maxUnitsPerSec / 60;
 // A player's flares against the server's bot missiles: 3 s each, at most FLARE_MAX_AMMO + 1 per reload time (15 s) — the
 // game's own magazine plus one of slack — so flare spam can't make a player immune
 const FLARE_MS = FLARE_DURATION / 60 * 1000, FLARE_WINDOW_MS = FLARE_RELOAD_TIME / 60 * 1000, FLARES_PER_WINDOW = FLARE_MAX_AMMO + 1;
-// Host-run aces (pvp/coop, CR-02): the server can't see them fly, so a host's BOT_DOWN scores only for a bot the host listed
+// Host-run aces (pvp, CR-02): the server can't see them fly, so a host's BOT_DOWN scores only for a bot the host listed
 // in BOT within HOST_BOT_SEEN_MS, once per listed life; it credits a guest only after that guest's own BOT_HIT on the bot
 // within BOT_HIT_CREDIT_MS; and a room credits at most one host-reported kill per HOST_BOT_KILL_MS — Ace Hunt flies one
 // ace at a time and launches the next RIVAL.respawnDelay (25 s) after a kill, so honest play never meets the limit. The
@@ -315,7 +315,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         if (!room) {
             if (rooms.size >= maxRooms) return reject(c, 'server full');
             const seed = Number.isInteger(m.seed) && m.seed > 0 ? m.seed >>> 0 : 1;
-            room = { key, mode: m.mode, name, seed, hostId: null, tick: 0, players: new Map(), units: {}, score: [0, 0], stats: {}, quest: null, spawns: [], botPos: [], bossPos: null, match: null, ledger: {}, medals: createMedalTracker(), matchNo: 0, epoch: `${bootId}.${(++roomSeq).toString(36)}`, // ledger: each human's match XP (payXp); medals: the match's combat medals (awardMedals); matchNo: matches gone live; botPos, bossPos: for the dashboard; units: damage log for late joiners; stats: kills/deaths per pilot; quest + spawns: the Freaky mode plot
+            room = { key, mode: m.mode, name, seed, hostId: null, tick: 0, players: new Map(), units: {}, score: [0, 0], stats: {}, botPos: [], bossPos: null, match: null, ledger: {}, medals: createMedalTracker(), matchNo: 0, epoch: `${bootId}.${(++roomSeq).toString(36)}`, // ledger: each human's match XP (payXp); medals: the match's combat medals (awardMedals); matchNo: matches gone live; botPos, bossPos: for the dashboard; units: damage log for late joiners; stats: kills/deaths per pilot
                 flags: null, // capture the flag: the two flags' engine (sim/flags.mjs), objective 'ctf' rooms only
                 run: null, simRng: null, // co-op: the wave run of the live match (sim/waves.mjs); simRng: the sim's own random stream, kept for it
                 sim: null, director: null, rosterKey: '[]', // server bots (serverBots modes, once the world is ready); rosterKey: the last BOT_ROSTER sent
@@ -355,7 +355,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         room.players.set(c.id, c);
         if (MODES[room.mode].hostAuthority && room.hostId === null) room.hostId = c.id;
         const spawn = placeAtSpawn(c);
-        send(c, MSG.WELCOME, { units: room.units, unitHp: room.world.ready ? room.world.unitHp() : undefined, quest: room.quest, spawns: room.spawns, match: lifecycle(room) ? matchMsg(room) : null,
+        send(c, MSG.WELCOME, { units: room.units, unitHp: room.world.ready ? room.world.unitHp() : undefined, match: lifecycle(room) ? matchMsg(room) : null,
             scoreLimit: lifecycle(room) ? limits(room).scoreLimit : undefined, timeLimitMs: lifecycle(room) ? limits(room).timeLimitMs : undefined, rules: room.rules, id: c.id, slot: c.slot, team: c.team, score: room.score, stats: room.stats, mode: room.mode, room: room.name, seed: room.seed, hostId: room.hostId, spawn,
             world: room.world.ready ? 'ready' : 'pending', bots: room.sim?.roster() ?? [],
             arena: arenaFor(MODES[room.mode]) ?? undefined, ctf: room.flags ? room.flags.snapshot() : undefined, // the arena as data (OQ 9) and where the flags are
@@ -363,7 +363,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             players: [...room.players.values()].filter(p => p !== c).map(p => ({ id: p.id, name: p.name, slot: p.slot, team: p.team, pilot: p.pilot })) });
         broadcast(room, MSG.JOIN, { id: c.id, name: c.name, slot: c.slot, team: c.team, pilot: c.pilot }, c);
         syncBots(room); // a bot makes room for the new player
-        log(`+ ${c.name}#${c.id} → ${key} slot ${c.slot}${c.team === null ? '' : ` team ${c.team ? 'Blue' : 'Red'}`} (${room.players.size}) from ${where(c)}`);
+        log(`+ ${c.name}#${c.id} → ${key} slot ${c.slot}${c.team === null ? '' : ` team ${MODES[room.mode].teamNames?.[c.team] ?? (c.team ? 'Blue' : 'Red')}`} (${room.players.size}) from ${where(c)}`);
         if (geo && !c.place) c.locating.then(() => { if (c.room) log(`  ${c.name}#${c.id} is at ${where(c)}`); }); // lookup still running at join
     }
     function reject(c, reason) { send(c, MSG.REJECT, { reason }); c.ws.close(4000, reason.slice(0, 100)); }
@@ -699,7 +699,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
                     if (hp === 0) payXp(room, `p${c.id}`, u.xp, 'objective'); // this blow destroyed it (a dead unit takes no more): the unit's XP (MATCH-03)
                     break;
                 }
-                // No manifest yet, or a unit it doesn't list (a quest spawn): keep the damage totals (a late joiner
+                // No manifest yet, or a unit it doesn't list: keep the damage totals (a late joiner
                 // replays them; the manifest takes them over when it arrives) and pass the hit on
                 const log = room.units[m.n] ??= {};
                 if (!log[m.w] && Object.keys(room.units).length > 2000) return; // bounded
@@ -723,16 +723,8 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
                 broadcast(room, MSG.BOT, { bots: m.bots, m: m.m, fx: Array.isArray(m.fx) ? m.fx.slice(0, 8) : undefined, from: c.id }, c);
                 break;
             }
-            // Freaky mode plot: the host's quest and boss go to everyone; guests' hits and minion actions go to the host
-            case MSG.QUEST:
-                if (!mode.enemies || room.hostId !== c.id) return;
-                room.quest = m.q && typeof m.q === 'object' ? m.q : null;
-                if ((m.event === 'start' || m.event === 'complete' || m.event === 'arcComplete') && room.quest) {
-                    const title = String(room.quest.title ?? '').slice(0, 40), arc = String(room.quest.arc ?? '').slice(0, 40);
-                    log(paint('36', m.event === 'start' ? `☣ quest: ${title}` : m.event === 'complete' ? `✔ quest done: ${title}` : `★ story arc done: ${arc}`) + paint('2', ` · ${room.key}`));
-                }
-                broadcast(room, MSG.QUEST, { q: room.quest, event: typeof m.event === 'string' ? m.event.slice(0, 16) : undefined, xp: Math.min(5000, Math.max(0, +m.xp || 0)) || undefined }, c);
-                break;
+            // The host-run boss (the co-op boss wave, plan 07; the pvp host): the host's boss goes to everyone; guests' hits and
+            // minion actions go to the host. The quest plot is single-player's (D-18): the server relays and keeps none of it
             case MSG.BOSS:
                 if (!mode.enemies || room.hostId !== c.id) return;
                 routeHits(room, c, mode, m.hits, ['boss', 'bite']);
@@ -752,13 +744,6 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             case MSG.MINION_ACT: {
                 const host = mode.enemies && room.players.get(room.hostId);
                 if (host && host !== c) send(host, MSG.MINION_ACT, { from: c.id, hit: Number.isInteger(m.hit) ? m.hit : undefined, shake: m.shake === true || undefined });
-                break;
-            }
-            case MSG.UNIT_SPAWN: {
-                if (!mode.enemies || room.hostId !== c.id || typeof m.id !== 'string' || !UNIT_ID.test(m.id) || !m.spec || typeof m.spec !== 'object' || room.spawns.length >= 400) return;
-                const spawn = { id: m.id, spec: m.spec };
-                room.spawns.push(spawn);
-                broadcast(room, MSG.UNIT_SPAWN, spawn, c);
                 break;
             }
             case MSG.BOT_DOWN: // the host's aces (pvp/coop); where serverBots only the server sends BOT_DOWN

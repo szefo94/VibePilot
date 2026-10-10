@@ -987,6 +987,21 @@ try {
     // In a PvP room (host authority and enemies): the host's game runs the boss. The co-op boss wave itself is plan 07's check
     const Q1 = await player('?mp=pvp&room=boss&name=Host&autostart&invulnerable', 'Q1', false);
     const Q2 = await player('?mp=pvp&room=boss&name=Guest&autostart', 'Q2', true);
+    // mpNoQuestPlot (D-18): the Freaky quest plot stays single-player. The host switches Freaky mode on and flies nine
+    // seconds — where a quest used to begin and reach the guest — and there is none on either page; the base-conquest
+    // mission panel is not a multiplayer page's either. The host's game still runs bosses (the relay below)
+    await until(Q1, async () => (await import('./src/game/rules.js')).RULES.bosses === true, undefined, 20000);
+    await Q1.evaluate(async () => {
+        const { setSetting } = await import('./src/core/settings.js'); const { simulate } = await import('./src/game/simulation.js');
+        setSetting('freakyMode', true); for (let i = 0; i < 9 * 60; i++) simulate(1);
+    });
+    await wait(1500);
+    const plot = await Promise.all([Q1, Q2].map(p => p.evaluate(async () => {
+        const Q = await import('./src/game/quests.js'), { RULES } = await import('./src/game/rules.js'), { settings } = await import('./src/core/settings.js'), { groundUnits } = await import('./src/entities/registry.js');
+        return { quest: Q.questStatus(), freaky: settings.freakyMode, bosses: RULES.bosses, mission: RULES.mission, panel: document.getElementById('objective')?.hidden,
+            spawned: groundUnits.filter(u => +u.userData.netId?.slice(1) >= 5000).length };
+    })));
+    check('mpNoQuestPlot', plot[0].freaky === true && plot[0].bosses === true && plot.every(p => p.quest === null && p.mission === false && p.panel === true && p.spawned === 0) && plot[1].bosses === false, plot);
     // A boss, spawned on the host (its game runs bosses once it knows it hosts): the guest sees it and hits it
     await until(Q1, async () => {
         const { spawnBoss } = await import('./src/entities/bosses.js');

@@ -88,7 +88,7 @@ if (net.enabled) {
     if (curMode().objective === 'waves') startWaveHud(); // co-op: the wave run — its banner, announcements and results
     if (MODES[net.mode].match) startMatches(); // tdm, ctf, pvp, co-op: the server's match lifecycle (warmup, live, results, next)
     startCareerLink(net.mode); // the career: match XP from the server (match modes) or the in-game XP × the MP bonus (skies)
-    if (enemies) startPlot(); // Freaky mode: the host's quests, bosses and minions for the whole room
+    if (enemies) startPlot(); // the host-run boss and its minions for the whole room (the quest plot stays single-player)
     hideMapPicker(); // the room decides the map
     startScoreboard(); // Tab (⊞ on a phone): everyone's kills and deaths
     setMainMenuAction(() => openRoomPicker({ canClose: net.status !== 'picking' }), 'Rooms'); // "Main menu" (pause, debrief): the room picker
