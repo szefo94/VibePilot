@@ -91,3 +91,55 @@
   how the first half minute should look with humans is a playtest judgment.
   **Suggested fix:** do not count a human's reading until it has left its start area once, or read nobody during the warmup.
 
+- The Tab scoreboard of a co-op room names the sides Red and Blue and shows a 0 : 0 score
+  status: open
+  **Found during:** 04-05, Task 2 (the wing's screen).
+  **What:** `src/mp/scoreboard.js` reads `TEAMS[t].name` and `net.score` for every teams mode. Co-op is a teams mode since 04-05 (every
+  human on team 0), so its Tab board reads "RED 0 : BLUE 0" with a "Red (yours)" and a "Blue" column, while the roster chip beside it
+  says "WING VS ENEMY · WAVE 1 / 6" (index.js, `teamName`). The enemies of a run have no rows on the board's stats either way.
+  **Why deferred:** `scoreboard.js` is not in 04-05's file list; plan 10 sweeps it to `curMode()` (its interface note names the file).
+  **Suggested fix:** `teamName(t)` for the two headings, and no score pair where the mode's match is 'waves' (as the chip does).
+
+- The room picker and the Create-room dialog still treat co-op as a kills room
+  status: open
+  **Found during:** 04-05, Task 1 (co-op became a teams mode with a match).
+  **What:** a co-op row in the picker reads "30 kills · no time limit · 5 v 5" (`rulesLine` in `src/mp/rooms.js` prints the score limit
+  of every mode with a match), and the Create-room form — still showing only Max humans for co-op — now offers up to 10 there (its
+  `maxHumans()` is 2 × pilots per team for a teams mode); the server clamps a co-op room to its pilots per team (5). `/rooms` already
+  carries `wv`, `lw`, `df` for a co-op room.
+  **Why deferred:** `rooms.js` is plan 08's (MODE_FIELDS.coop, `rulesLine` per mode, the wv / lw / df controls); 04-05's plan says to
+  leave the dialog alone.
+  **Suggested fix:** plan 08 as written; for the form's Max humans use `(MODES[mode].humanTeam === undefined ? 2 : 1) × ts`.
+
+- No multiplayer page shows the base-conquest mission any more
+  status: open
+  **Found during:** 04-05, Task 2 (`mission: false` in `src/mp/index.js`, as the plan has it).
+  **What:** `RULES.mission` is the objective panel ("nearest base, units left, n of m conquered") and the "mission complete" victory
+  when every base is gone — not the Freaky quest plot, which `settings.freakyMode && RULES.bosses` and the quest authority switch
+  (`game/quests.js`). The plan sets `mission: false` on every multiplayer page to take the quest plot out; that hides the base
+  objective in TDM, capture the flag and PvP too, where it used to show. The quest plot itself is stopped by
+  `setQuestAuthority(false)` (also in index.js), which the plan did not name.
+  **Why deferred:** the plan's truth is explicit ("MP pages set RULES.mission false") and its grep gate checks it; whether TDM and PvP
+  should keep the base objective on screen is the owner's call at the Phase 4 playtest.
+  **Suggested fix:** if the panel is wanted back in TDM / PvP: `mission: enemies && !curMode().objective` — the quest plot stays off either way.
+
+- Allied bots of a co-op wing fly to the middle of the map and clear waves by themselves
+  status: open
+  **Found during:** 04-05, a measurement outside the suite (one scripted human circling its start, never shooting, four allies, seeds 1–4).
+  **What:** the wing's bots are the director's TDM bots: they rally to the centre pole, patrol there and farm the bases. The run's
+  enemies come for whoever is nearest (radar), reach the human in 11–35 s and hit it a few times, but most of the fighting is bot
+  against bot: the allies shot down every wave-1 enemy in 49–163 s without the human firing. D-31 wants the allies with the humans
+  and "never winning a wave alone from afar".
+  **Why deferred:** plan 06 builds the allied formation and their target rules (its Task 3); 04-05 only fills the wing.
+  **Suggested fix:** plan 06 as written.
+
+- A wave can appear about 600 units from a wing that sits near the map's edge
+  status: open
+  **Found during:** 04-05, Task 1 (`waveRunQueue`'s first geometry: a wing at its start, a wave from the south).
+  **What:** enemies appear 1500 from the wing on the wave's side, clamped to the bots' turn-back line (0.85 of the map, ±1700). The
+  team start is at z −1100, so a wave "from the south" at the first seconds of a run is clamped to z −1700: 600–1050 from the wing,
+  inside a medium pilot's sight. From the other three sides it is the full 1500.
+  **Why deferred:** the plan's rule as written (clamp within 0.85 × the map); how close a wave may appear is a pacing judgment for the
+  playtest, with the first waves' size.
+  **Suggested fix:** if it reads as an ambush: draw the side again when the clamped arc ends up nearer than, say, 1000.
+
