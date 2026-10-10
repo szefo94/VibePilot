@@ -19,6 +19,9 @@
  * No damage between teammates; the server keeps the score (kills of the other team), shown in the roster.
  * Every pilot, player or bot, has kills and deaths (K/D, kept by the server) in the roster; each team is sorted by kills.
  *
+ * Capture the flag (ctf): TDM's teams and bots, but the score is captures — ctf.js draws the two team flags where the
+ * server has them. Modules written since Phase 4 read the room's mode through modeState.js curMode().
+ *
  * PvP: every weapon hits other players. The shooter reports each hit (HIT, damage from PVP_DAMAGE);
  * the victim applies it with damagePlayer() — its flares still stop gun and missile hits, spawn protection still
  * applies — and at 0 HP reports DOWN with the attacker, which credits the kill. The server respawns the victim
@@ -45,6 +48,8 @@ import { startCoop, updateCoop } from './coop.js';
 import { startWorldManifest } from './worldManifest.js';
 import { COLLISION_MARK, botKiller, botRef, botRoster, botTag, feedLine, startBots, updateBots } from './bots.js';
 import { startFlag } from './flag.js';
+import { startCtf, updateCtf } from './ctf.js';
+import { curMode, teamName } from './modeState.js';
 import { openRoomPicker } from './rooms.js';
 import { startPlot, updatePlot } from './plot.js';
 import { offBackGuard, setMainMenuAction } from '../game/session.js';
@@ -63,7 +68,8 @@ if (net.enabled) {
     startWorldManifest(); // every mode: the room's terrain for the server (BOT-09), and a warning if our map differs
     if (enemies) startCoop();
     startBots(net.mode); // tdm: the server's team bots, drawn here; pvp/coop: Ace Hunt on the host (RULES.ace)
-    if (MODES[net.mode].teams) startFlag(); // tdm: the flag in the middle (the bots' first waypoint)
+    if (MODES[net.mode].teams) startFlag(); // tdm: the flag in the middle (the bots' first waypoint); ctf keeps it as a landmark
+    if (curMode().objective === 'ctf') startCtf(); // capture the flag: the two team flags, where the server has them
     if (MODES[net.mode].match) startMatches(); // tdm, pvp: the server's match lifecycle (warmup, live, results, next)
     startCareerLink(net.mode); // the career: match XP from the server (tdm, pvp) or the in-game XP × the MP bonus (co-op, skies)
     if (enemies) startPlot(); // Freaky mode: the host's quests, bosses and minions for the whole room
@@ -160,6 +166,7 @@ if (net.enabled) {
         updateRemoteFx(Math.min(rawDelta * 60, 6));
         updateCoop(rawDelta);
         updateBots(rawDelta);
+        updateCtf(rawDelta); // after the planes above have moved: the carried flag sits on its carrier this very frame
         updatePlot(rawDelta);
         if ((chipTimer -= rawDelta) <= 0) { chipTimer = 0.25; renderChip(); }
     });
@@ -207,11 +214,11 @@ if (net.enabled) {
             pilots.sort((a, b) => b.k - a.k || a.d - b.d); // best first
             if (MODES[net.mode].teams) { // scoreboard, then each team
                 const board = document.createElement('div'); board.className = 'net-score';
-                board.innerHTML = TEAMS.map((t, i) => `<span style="color:${t.css}">${t.name.toUpperCase()} ${net.score?.[i] ?? 0}</span>`).join(' : ') + (matchStatusText(true) ? `<span class="net-limit"> · ${matchStatusText(true)}</span>` : '');
+                board.innerHTML = TEAMS.map((t, i) => `<span style="color:${t.css}">${teamName(i).toUpperCase()} ${net.score?.[i] ?? 0}</span>`).join(' : ') + (matchStatusText(true) ? `<span class="net-limit"> · ${matchStatusText(true)}</span>` : '');
                 rows.push(board);
                 for (const team of [0, 1]) {
                     const h = document.createElement('div'); h.className = 'net-team'; h.style.color = TEAMS[team].css;
-                    h.textContent = `${TEAMS[team].name} team${team === net.team ? ' (yours)' : ''}`;
+                    h.textContent = `${teamName(team)} team${team === net.team ? ' (yours)' : ''}`;
                     rows.push(h, ...pilots.filter(p => p.team === team).map(p => p.el));
                 }
             } else rows.push(...pilots.map(p => p.el));

@@ -527,6 +527,11 @@ export function updateBots(rawDelta) {
 /** Bots whose gunfire remoteFx.js draws: the host's aces (at remote pilots) or the bots this browser draws. */
 export const botViews = () => (hosting ? hostViews.values() : bots.values());
 
+/** The drawn plane of the bot with id `id`, or null (src/mp/ctf.js: the carried flag rides behind it). */
+export const botGroup = id => bots.get(id)?.group ?? null;
+/** A bot's callsign by its id — from the roster, so a bot between lives keeps its name — or null. */
+export const botName = id => roster.get(id)?.name ?? bots.get(id)?.name ?? null;
+
 /** Roster rows: every bot in the room { name, lvl, hp, team, tier, stars, target, down } (stars: BOT_STARS of its tier, 0 for aces). */
 export function botRoster() {
     if (serverBots) return [...roster.values()].map(r => { const b = bots.get(r.id); return { name: r.name, lvl: r.lvl, hp: b?.shown ? b.hp : 0, team: r.team, tier: r.tier, stars: BOT_STARS[r.tier] ?? 0, down: !b?.shown }; });

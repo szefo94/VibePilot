@@ -8,7 +8,7 @@ import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { startMpServer } from '../server/server.mjs';
-import { BOT_STARS, MSG, TEAMS } from '../src/net/protocol.js';
+import { BOT_STARS, CTF_XP, MSG, TEAMS } from '../src/net/protocol.js';
 import { resolveServer } from '../src/net/servers.js';
 
 const PORT = 8790;
@@ -638,6 +638,80 @@ try {
             && flying2.guard === 1 && flying2.length === flying.length && joinedOther && moved && roomChanged.length === flying.length && roomChanged.guard === null && !roomChanged.search.includes('room=hist'),
             { flying, rejoinedOnline, rejoined, flying2, joinedOther, moved, roomChanged });
         await H.context().close();
+    }
+
+    // --- Capture the flag: both team flags stand where the server has them; the carried flag rides with its carrier ------
+    // One pilot a side (ts=1), so no bot can touch a flag: Carrier (Red) opens the room, Defender (Blue) joins it
+    {
+        const room = () => mp.debugRoom('ctf:flags');
+        const C = await player('?mp=ctf&room=flags&name=Carrier&seed=4242&ts=1&mh=2&autostart&invulnerable', 'C', false);
+        const simUp = await untilHere(() => room()?.world.ready && !!room()?.sim);
+        const builtC = await until(C, async () => (await import('./src/mp/ctf.js'))._ctfDebug().built, undefined, 30000);
+        const view = page => page.evaluate(async () => {
+            const { _ctfDebug } = await import('./src/mp/ctf.js'), { obstacles } = await import('./src/entities/registry.js'), { net } = await import('./src/net/net.js');
+            const { plane } = await import('./src/player/plane.js');
+            const masts = obstacles.filter(o => o.userData.type === 'stalagmite' && o.userData.coneBase?.x === 0 && Math.abs(Math.abs(o.userData.coneBase.z) - 650) < 0.01)
+                .map(o => ({ z: o.userData.coneBase.z, base: o.userData.coneBase.y, top: o.userData.coneApex.y, boxZ: (o.userData.boundingBox.min.z + o.userData.boundingBox.max.z) / 2 }));
+            return { ..._ctfDebug(), masts, id: net.id, team: net.team, score: net.score, plane: plane.position.toArray(), notes: window.__notes ?? [],
+                board: document.querySelector('#net-status .net-score')?.textContent ?? '' };
+        });
+        /** Record every notification the page shows from now on (they leave the page after a few seconds). */
+        const watchNotes = page => page.evaluate(() => {
+            window.__notes = [];
+            new MutationObserver(list => { for (const m of list) for (const n of m.addedNodes) if (n.classList?.contains('kill-notif')) window.__notes.push(n.textContent); }).observe(document.body, { childList: true });
+        });
+        const c0 = await view(C), srvPoles = room().flags.flags.map(f => f.pole);
+        check('ctfFlagsBuilt', simUp && builtC && c0.team === 0 && c0.masts.length === 2 && c0.masts.some(m => m.z === -650) && c0.masts.some(m => m.z === 650)
+            && c0.masts.every(m => Math.abs(m.boxZ - m.z) < 2 && m.top - m.base === 116) && c0.poles.length === 2 && c0.poles.every((q, t) => q.z === srvPoles[t].z && Math.abs(q.base - srvPoles[t].base) <= 0.06)
+            && c0.flags?.length === 2 && c0.flags.every(f => f.state === 'home') && c0.bigVisible.every(Boolean) && !c0.carriedVisible.some(Boolean),
+            { simUp, builtC, masts: c0.masts, poles: c0.poles, server: srvPoles, flags: c0.flags });
+
+        const D = await player('?mp=ctf&room=flags&name=Defender&autostart&invulnerable', 'D', true);
+        const builtD = await until(D, async () => (await import('./src/mp/ctf.js'))._ctfDebug().built, undefined, 30000);
+        await untilHere(() => room().sim.bots.size === 0, 10000);            // the one bot made room for Defender
+        if (room().flags.flags.some(f => f.state !== 'home')) room().flags.reset(); // whatever that bot did before it left: both flags home
+        await watchNotes(C); await watchNotes(D);
+        /**
+         * Carrier's plane held at `p` until `done()`: a jump that far is never an accepted report, so the server's accepted
+         * pose is put there first, then the page's plane — its own STATE reports from there are what the flag engine reads.
+         */
+        const holdAt = async (page, id, p, done, timeout = 30000) => {
+            for (const end = Date.now() + timeout; Date.now() < end && !done(); await wait(120)) {
+                const sc = room().players.get(id);
+                if (sc) Object.assign(sc, { p: [...p], at: Date.now(), strikes: 0 });
+                await page.evaluate(async q => { (await import('./src/player/plane.js')).plane.position.set(q[0], q[1], q[2]); }, p);
+            }
+            return done();
+        };
+        const near = (a, b, d) => !!a && !!b && Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) <= d;
+        const beside = t => [srvPoles[t].x + 25, srvPoles[t].top - 10, srvPoles[t].z]; // inside the cylinder, clear of the mast
+        const CK = `p${c0.id}`;
+        const took = await holdAt(C, c0.id, beside(1), () => room().flags.flags[1].state === 'carried');
+        await until(C, async key => (await import('./src/mp/ctf.js'))._ctfDebug().flags?.[1]?.by === key, CK, 10000);
+        // Defender's side: the flag is Carrier's, and Carrier's plane (drawn 100 ms behind the server) has arrived at the Blue pole
+        await until(D, async ([key, id, z]) => {
+            const d = (await import('./src/mp/ctf.js'))._ctfDebug(), at = (await import('./src/mp/remotePlanes.js')).peerPosition(id);
+            return d.flags?.[1]?.by === key && d.carriedVisible[1] && !!at && Math.abs(at.z - z) < 40;
+        }, [CK, c0.id, srvPoles[1].z], 15000);
+        const c1 = await view(C);
+        const { d1, peerAt } = await D.evaluate(async id => { // the cloth and the plane it rides, read in one frame
+            const d = (await import('./src/mp/ctf.js'))._ctfDebug();
+            return { d1: d, peerAt: (await import('./src/mp/remotePlanes.js')).peerPosition(id)?.toArray() ?? null };
+        }, c0.id);
+        const followed = took && room().flags.flags[1].by === CK && c1.flags[1].state === 'carried' && c1.flags[1].by === CK && c1.carriedVisible[1] && !c1.bigVisible[1] && c1.bigVisible[0]
+            && near(c1.carriedAt[1], c1.plane, 25) && d1.flags[1].by === CK && d1.carriedVisible[1] && !d1.bigVisible[1] && near(d1.carriedAt[1], peerAt, 25);
+        const scored = await holdAt(C, c0.id, beside(0), () => room().score[0] === 1 && room().flags.flags[1].state === 'home');
+        await until(C, async () => (await import('./src/net/net.js')).net.score?.[0] === 1 && (await import('./src/mp/ctf.js'))._ctfDebug().flags?.[1]?.state === 'home', undefined, 10000);
+        await until(D, async () => (await import('./src/net/net.js')).net.score?.[0] === 1 && (window.__notes ?? []).some(n => n.includes('captures')), undefined, 10000);
+        await until(C, () => /RED 1/.test(document.querySelector('#net-status .net-score')?.textContent ?? ''), undefined, 5000);
+        const c2 = await view(C), d2 = await view(D);
+        check('ctfCarriedFlagFollows', followed && scored && JSON.stringify(c2.score) === '[1,0]' && JSON.stringify(d2.score) === '[1,0]' && c2.flags.every(f => f.state === 'home') && c2.bigVisible.every(Boolean)
+            && !c2.carriedVisible.some(Boolean) && JSON.stringify(room().score) === '[1,0]' && /RED 1/.test(c2.board) && /BLUE 0/.test(c2.board)
+            && c2.notes.includes('⚑ You have the flag — bring it home') && c2.notes.includes(`★ CAPTURE +${CTF_XP.capture}`)
+            && d2.notes.includes('⚠ Carrier took our flag!') && d2.notes.includes('★ Red captures! Carrier'),
+            { took, followed, scored, c1: { flags: c1.flags, carried: c1.carriedVisible, at: c1.carriedAt[1], plane: c1.plane }, d1: { flags: d1.flags, carried: d1.carriedVisible, at: d1.carriedAt[1], peerAt },
+                score: [c2.score, d2.score, room().score], board: c2.board, notesC: c2.notes, notesD: d2.notes, builtD });
+        await C.context().close(); await D.context().close();
     }
 
     // --- PvP: Ace Hunt aces are shared ---------------------------------------------------------------------------
