@@ -721,6 +721,60 @@ try {
             { took, followed, scored, c1: { flags: c1.flags, carried: c1.carriedVisible, at: c1.carriedAt[1], plane: c1.plane }, d1: { flags: d1.flags, carried: d1.carriedVisible, at: d1.carriedAt[1], peerAt },
                 score: [c2.score, d2.score, room().score], board: c2.board, notesC: c2.notes, notesD: d2.notes, builtD });
 
+        // The parachute, the beacon, the carrier's ribbon and its radar marker (CTF-03, D-02, T-04-06). All of it is drawn from
+        // FLAG messages alone, so Carrier's page is handed them through the handler the server's own go through — nobody has
+        // to be shot down here. Defender is parked mid-map first: no real flag event can arrive while the page shows these
+        {
+            let parked = 0;
+            await holdAt(D, d2.id, [400, 60, 0], () => parked++ > 0);
+            const flagMsg = (blue, ev) => ({ now: 0, flags: [{ team: 0, state: 'home', by: null, p: [0, 0, -650] }, { team: 1, by: null, p: [0, 300, 650], ...blue }], ev });
+            const inject = m => C.evaluate(async msg => { (await import('./src/mp/ctf.js'))._ctfApply(msg); }, m);
+            /** What Carrier's page draws, its radar blips and its plane — read in one go. */
+            const look = () => C.evaluate(async () => {
+                const d = (await import('./src/mp/ctf.js'))._ctfDebug(), { runHooks } = await import('./src/game/hooks.js'), { plane } = await import('./src/player/plane.js');
+                const blips = []; runHooks('radarBlips', blips);
+                return { ...d, blips, plane: plane.position.toArray(), at: performance.now(), notes: window.__notes ?? [] };
+            });
+            const FALL = { state: 'falling', p0: [0, 300, 650], t0: 0, vy: -8, floor: 20 };
+            await inject(flagMsg(FALL, { type: 'drop', team: 1, by: 'b9' }));
+            const shown = await until(C, async () => (await import('./src/mp/ctf.js'))._ctfDebug().canopyVisible[1], undefined, 10000);
+            const a = await look();
+            await until(C, async t => (await import('./src/mp/ctf.js'))._ctfDebug().fallMs[1] >= t, a.fallMs[1] + 2000, 20000);
+            const b = await look();
+            const fell = a.canopyY[1] - b.canopyY[1], secs = (b.fallMs[1] - a.fallMs[1]) / 1000, wall = (b.at - a.at) / 1000;
+            const falling = shown && a.flags[1].state === 'falling' && a.canopyVisible[1] && b.canopyVisible[1] && !a.canopyVisible[0] && a.carriedVisible[1] && !a.bigVisible[1] && a.bigVisible[0]
+                && !a.beaconVisible[1] && a.carriedAt[1][1] === a.canopyY[1] && secs >= 2 && Math.abs(fell - 8 * secs) < 0.05 && fell / wall >= 6 && fell / wall <= 10
+                && a.canopyY[1] < 306.01 && b.canopyY[1] > 20
+                && a.blips.some(q => q.shape === 'ring' && q.color === TEAMS[1].css && q.wx === 0 && q.wz === 650 && q.label === 'Flag down');
+            // A falling flag with numbers no page should turn into positions: the whole message is ignored (the last good one stays)
+            for (const bad of [{ ...FALL, p0: [0, null, 650] }, { ...FALL, p0: [0, 300] }, { ...FALL, vy: 5 }, { ...FALL, vy: 'fast' }, { ...FALL, t0: null }, { ...FALL, floor: 400 }, { state: 'falling' }])
+                await inject(flagMsg(bad));
+            await inject({ ...flagMsg({ ...FALL, p0: [0, 250, 650] }), now: null });
+            const kept = (await look()).flags[1], ignored = kept.state === 'falling' && kept.p0[1] === 300 && kept.vy === -8 && kept.t0 === 0 && kept.floor === 20;
+            // On the ground: no canopy, the flag under its beacon, a ring on the radar
+            await inject(flagMsg({ state: 'ground', p: [0, 20, 650] }, { type: 'landed', team: 1 }));
+            const lit = await until(C, async () => (await import('./src/mp/ctf.js'))._ctfDebug().beaconVisible[1], undefined, 10000);
+            const g1 = await look();
+            const ground = lit && !g1.canopyVisible[1] && g1.carriedVisible[1] && !g1.beaconVisible[0] && g1.fallMs[1] === null && g1.carriedAt[1][0] === 0 && g1.carriedAt[1][2] === 650
+                && g1.blips.filter(q => q.label === 'Flag down').length === 1 && g1.blips.some(q => q.shape === 'square' && q.label === '⚑ Red flag' && q.wz === -650);
+            // Carrier has it: a ribbon in the flag's colour on its own plane, and a square under its name on the radar where the plane is
+            await inject(flagMsg({ state: 'carried', by: CK, p: [0, 60, 600] }, { type: 'catch', team: 1, by: CK, byTeam: 0 }));
+            const ribbon = await until(C, async key => { const d = (await import('./src/mp/ctf.js'))._ctfDebug(); return d.trailFor[1] === key && d.trailPoints[1] > 2; }, CK, 10000);
+            const c3 = await look(), mark = c3.blips.find(q => q.label === '⚑ Carrier');
+            const carrying = ribbon && c3.trailFor[1] === CK && c3.trailFor[0] === null && !c3.beaconVisible[1] && !c3.canopyVisible[1] && near(c3.carriedAt[1], c3.plane, 25)
+                && mark?.shape === 'square' && mark.color === TEAMS[1].css && mark.wx === c3.plane[0] && mark.wz === c3.plane[2] && !c3.blips.some(q => q.label === 'Flag down');
+            // Dropped beyond the caution line: home at once — the ribbon goes with it
+            await inject(flagMsg({ state: 'home', p: [0, 0, 650] }, { type: 'return', team: 1, by: null, reason: 'outside' }));
+            const home = await until(C, async () => { const d = (await import('./src/mp/ctf.js'))._ctfDebug(); return d.trailFor[1] === null && d.bigVisible[1]; }, undefined, 10000);
+            const c4 = await look(), quiet = room().flags.flags.every(f => f.state === 'home');
+            const back = home && c4.flags.every(f => f.state === 'home') && c4.bigVisible.every(Boolean) && !c4.carriedVisible.some(Boolean) && !c4.canopyVisible.some(Boolean) && !c4.beaconVisible.some(Boolean)
+                && c4.trailFor.every(t => t === null) && c4.blips.filter(q => q.shape === 'square' && /flag$/.test(q.label)).length === 2;
+            const said = ['⚑ The Blue flag is falling — catch it', '⚑ The Blue flag is on the ground', '⚑ You caught the flag — bring it home', '⚑ Flag returned — dropped out of bounds'].every(t => c4.notes.includes(t));
+            check('ctfParachuteDrawn', falling && ignored && ground && carrying && back && said && quiet,
+                { falling, ignored, ground, carrying, back, said, quiet, fell, secs, wall, a: { y: a.canopyY, ms: a.fallMs, cloth: a.carriedAt[1] }, b: { y: b.canopyY, ms: b.fallMs }, kept,
+                    blips: c3.blips, plane: c3.plane, trail: [c3.trailFor, c3.trailPoints], notes: c4.notes });
+        }
+
         // The world the mode plays in (R1, OQ 8): no base within 400 of either flag site, on every client of the room alike
         // (one map hash, no mismatch), a different map from the TDM room's on the same seed, and the armed bases hold their fire
         const world = page => page.evaluate(async () => {
