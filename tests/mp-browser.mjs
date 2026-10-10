@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { startMpServer } from '../server/server.mjs';
 import { BOT_STARS, CTF_XP, MSG, TEAMS } from '../src/net/protocol.js';
+import { ARENAS } from '../src/net/arena.js';
 import { resolveServer } from '../src/net/servers.js';
 import { manifestHash } from '../src/net/hash.js';
 
@@ -773,6 +774,119 @@ try {
             check('ctfParachuteDrawn', falling && ignored && ground && carrying && back && said && quiet,
                 { falling, ignored, ground, carrying, back, said, quiet, fell, secs, wall, a: { y: a.canopyY, ms: a.fallMs, cloth: a.carriedAt[1] }, b: { y: b.canopyY, ms: b.fallMs }, kept,
                     blips: c3.blips, plane: c3.plane, trail: [c3.trailFor, c3.trailPoints], notes: c4.notes });
+        }
+
+        // The arena on the page (D-05, D-04, plan 03): the hologram wall on the arena's bounds, the warning line in the caution
+        // band, death past the wall on the server's word, and the stalemate's artillery drawn and counted down. The flak comes
+        // from FLAG messages alone, so the page is handed them like the parachute above; Defender is parked first again
+        {
+            let parked = 0;
+            await holdAt(D, d2.id, [400, 60, 0], () => parked++ > 0);
+            const A = ARENAS.islands, MID = [0, 60, 0];
+            /**
+             * Carrier's plane held at `p` — heading `q` at a quarter of a unit a frame (15 units a second) when given — with the
+             * server's accepted pose put there first, as holdAt, until what the page shows two frames later satisfies `ok` → that
+             * reading: the warning line, whether the plane is down, the arena's debug report, and `toWall` — the whole seconds to
+             * the arena's wall worked out here from the plane's own position, heading and speed in that same frame (1 … 9, as
+             * the line counts them).
+             */
+            const holdUntil = async (p, ok, timeout = 15000, q = null) => {
+                let r = null;
+                for (const end = Date.now() + timeout; Date.now() < end; await wait(120)) {
+                    const sc = room().players.get(c0.id);
+                    if (sc?.alive) Object.assign(sc, { p: [...p], at: Date.now(), strikes: 0 });
+                    r = await C.evaluate(async ([at, heading, bounds]) => {
+                        const { plane } = await import('./src/player/plane.js'), { state } = await import('./src/state.js'), { _ctfDebug } = await import('./src/mp/ctf.js');
+                        if (!state._playerDown) {
+                            plane.position.set(at[0], at[1], at[2]);
+                            if (heading) { plane.quaternion.set(heading[0], heading[1], heading[2], heading[3]); state.speed = 0.25; }
+                        }
+                        await new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res)));
+                        const el = document.getElementById('ctf-caution'), d = _ctfDebug();
+                        const v = new THREE.Vector3(0, 0, 1).applyQuaternion(plane.quaternion).multiplyScalar(state.speed * 60);
+                        const t = (speed, pos, half) => (speed > 1e-6 ? (half - pos) / speed : speed < -1e-6 ? (-half - pos) / speed : Infinity);
+                        const toWall = Math.max(1, Math.min(9, Math.ceil(Math.min(t(v.x, plane.position.x, bounds.x), t(v.z, plane.position.z, bounds.z)))));
+                        return { text: el?.textContent ?? null, hidden: el ? el.hidden : null, out: !!el?.classList.contains('ctf-caution-out'), live: el?.getAttribute('aria-live') ?? null,
+                            shown: el ? getComputedStyle(el).display !== 'none' : false, down: !!state._playerDown, wallBuilt: d.wallBuilt, wall: d.wall, wallHits: d.wallHits, bursts: d.bursts, shelled: d.shelled,
+                            toWall, x: +plane.position.x.toFixed(1), speed: +(state.speed * 60).toFixed(1) };
+                    }, [p, q, ARENAS.islands.bounds]);
+                    if (ok(r)) break;
+                }
+                return r;
+            };
+            const inject = m => C.evaluate(async msg => { (await import('./src/mp/ctf.js'))._ctfApply(msg); }, m);
+            /** A FLAG as the server sends it in a stalemate: Carrier has the Blue flag, a bot the Red one. */
+            const stale = (flak, stalemate = { since: 0, next: 3000 }) => ({ now: 0, flags: [{ team: 0, state: 'carried', by: 'b9', p: [0, 60, -600] }, { team: 1, state: 'carried', by: CK, p: MID }], stalemate, flak });
+
+            // ctfFlakDrawn: mid-map nothing is shown; the artillery fires at this pilot — one burst drawn, the warning counts down
+            const calm = await holdUntil(MID, r => r.hidden === true && !r.down);
+            await inject(stale([{ key: CK, p: MID, n: 0 }]));
+            const mine = await holdUntil(MID, r => /ARTILLERY/.test(r.text ?? ''));
+            await inject(stale([{ key: 'b9', p: [0, 60, -600], n: 1 }], { since: 0, next: 6000 })); // the other carrier's burst: drawn too
+            const other = await holdUntil(MID, r => r.bursts >= calm.bursts + 2);
+            // Entries no page should turn into positions are skipped, and one FLAG never draws more than two bursts
+            await inject(stale([{ key: CK, p: [0, null, 0], n: 2 }, { key: '<img src=x>', p: MID, n: 2 }, 'boom', null, { key: CK, p: [0, 60], n: 2 }], { since: 0, next: 9000 }));
+            const junk = await holdUntil(MID, () => true);
+            await inject(stale(Array.from({ length: 6 }, () => ({ key: CK, p: MID, n: 3 })), { since: 0, next: 12000 }));
+            const capped = await holdUntil(MID, r => r.bursts >= other.bursts + 2);
+            // Before the first burst a carrier is warned in the last ten seconds only; with no stalemate nothing is shown
+            await inject(stale(undefined, { since: 0, next: 60000 }));
+            await inject({ now: 0, flags: [{ team: 0, state: 'home', by: null, p: [0, 0, -650] }, { team: 1, state: 'home', by: null, p: [0, 0, 650] }], stalemate: null });
+            const over = await holdUntil(MID, r => r.hidden === true);
+            await inject(stale(undefined, { since: 0, next: 60000 }));
+            const early = await holdUntil(MID, () => true);
+            await inject(stale(undefined, { since: 0, next: 8000 }));
+            const soon = await holdUntil(MID, r => /ARTILLERY/.test(r.text ?? ''));
+            await inject({ now: 0, flags: [{ team: 0, state: 'home', by: null, p: [0, 0, -650] }, { team: 1, state: 'home', by: null, p: [0, 0, 650] }], stalemate: null });
+            const quiet = await holdUntil(MID, r => r.hidden === true);
+            check('ctfFlakDrawn', calm.hidden === true && calm.text === '' && /^ARTILLERY — bring the flag home · next burst in [1-3] s$/.test(mine.text) && mine.hidden === false && mine.shown && !mine.out
+                && mine.bursts === calm.bursts + 1 && mine.shelled && other.bursts === calm.bursts + 2 && junk.bursts === other.bursts && capped.bursts === other.bursts + 2
+                && over.hidden === true && !over.shelled && early.hidden === true && /next burst in [1-8] s$/.test(soon.text) && !soon.shelled && quiet.hidden === true
+                && room().flags.flags.every(f => f.state === 'home'),
+                { calm: calm.text, mine: mine.text, bursts: [calm.bursts, mine.bursts, other.bursts, junk.bursts, capped.bursts], early: early.text, soon: soon.text, over: over.text });
+
+            // ctfCautionHud: the wall is built from the arena the server sent; in the caution band, heading for the wall, the line
+            // counts the seconds to it; back inside it goes; past the wall the server downs the plane (this page is
+            // invulnerable, so its own death there does nothing: the server's word alone ends the flight) and the line says why
+            // until the respawn. Both clocks are read where the decision is made — the server's own record, and the page's
+            // playerDown hook: a page's first death can hold its next frame for seconds on this renderer (deferred-items.md)
+            const EAST = [0, Math.SQRT1_2, 0, Math.SQRT1_2];
+            const band = await holdUntil([A.bounds.x - 100, 60, 0], r => /TURN BACK/.test(r.text ?? ''), 15000, EAST);
+            const stillUp = room().players.get(c0.id).alive === true;
+            const inside = await holdUntil(MID, r => r.hidden === true && !r.down);
+            const sc = room().players.get(c0.id), PAST = [A.bounds.x + 50, 60, 0], t0 = Date.now();
+            Object.assign(sc, { p: [...PAST], at: Date.now(), strikes: 0 });
+            let serverMs = null;
+            const watching = (async () => { // the server's side of it, timed here while the page is busy
+                for (const end = t0 + 12000; Date.now() < end; await wait(20)) if (room().players.get(c0.id)?.alive === false) { serverMs = Date.now() - t0; return true; }
+                return false;
+            })();
+            const gone = await C.evaluate(async q => {
+                const { plane } = await import('./src/player/plane.js'), { state } = await import('./src/state.js'), { _ctfDebug } = await import('./src/mp/ctf.js');
+                const { onHook } = await import('./src/game/hooks.js');
+                const t0 = performance.now(), el = document.getElementById('ctf-caution');
+                let flying = null, downAt = null;
+                onHook('playerDown', () => { downAt ??= performance.now(); });
+                while (!state._playerDown && performance.now() - t0 < 10000) {
+                    plane.position.set(q[0], q[1], q[2]);
+                    await new Promise(res => requestAnimationFrame(res));
+                    if (!state._playerDown && !el.hidden) flying = { text: el.textContent, out: el.classList.contains('ctf-caution-out') };
+                }
+                // Read in the very frame the loop saw the plane down: nothing the server sent later (the respawn) has been handled yet
+                return { down: !!state._playerDown, downMs: downAt === null ? null : Math.round(downAt - t0), seenMs: Math.round(performance.now() - t0), flying,
+                    after: { text: el.textContent, hidden: el.hidden, out: el.classList.contains('ctf-caution-out') }, wallHits: _ctfDebug().wallHits };
+            }, PAST);
+            const serverDown = await watching;
+            const again = await holdUntil(MID, r => !r.down && r.hidden === true, 30000); // respawned and brought back to the middle: the line is gone
+            const w = band.wall, panes = JSON.stringify((w?.panes ?? []).map(q => q.map(Math.round)).sort());
+            const wallOk = band.wallBuilt === true && w?.visible === true && w.opacity >= 0.119 && w.opacity <= 0.301
+                && panes === JSON.stringify([[0, A.bounds.z, A.bounds.x * 2], [0, -A.bounds.z, A.bounds.x * 2], [A.bounds.x, 0, A.bounds.z * 2], [-A.bounds.x, 0, A.bounds.z * 2]].sort());
+            check('ctfCautionHud', wallOk && A.bounds.x - 100 === 700 && A.bounds.x + 50 === 850 && band.text === `TURN BACK — ${band.toWall} s` && band.toWall >= 2 && band.toWall < 9
+                && band.x > A.bounds.x - A.caution && band.speed > 0 && band.hidden === false && band.shown && !band.out && band.live === 'assertive'
+                && !band.down && stillUp && inside.hidden === true && inside.text === '' && gone.down && gone.downMs !== null && gone.downMs <= 2000 && serverDown && serverMs <= 2000
+                && gone.flying?.text === 'OUT OF BOUNDS' && gone.flying.out && gone.after.text === 'OUT OF BOUNDS' && gone.after.out && !gone.after.hidden && gone.wallHits === inside.wallHits + 1
+                && again.hidden === true && !again.down,
+                { wall: w, band: { text: band.text, toWall: band.toWall, x: band.x, speed: band.speed }, inside: inside.text, gone, serverDown, serverMs, again: { text: again.text, down: again.down } });
         }
 
         // The world the mode plays in (R1, OQ 8): no base within 400 of either flag site, on every client of the room alike

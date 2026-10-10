@@ -488,8 +488,9 @@ export function startBots(mode) {
     onNet(MSG.BOT_FIRE, m => {
         if (hosting || state._playerDown || state.isGameOver) return;
         if (!serverBots && state.flareTimer > 0 && m.w === 'missile') return; // flares decoy it, like any enemy missile (tdm: the server decided)
-        lastBotHit = { bot: m.bot, byTeam: m.team ?? null, at: performance.now() };
-        const src = [...bots.values()].find(b => b.name === m.bot)?.group.position;
+        // The stalemate's artillery (ctf, w 'flak'): the server's own fire — no bot's, so no bot is named in the DOWN that may follow
+        lastBotHit = m.w === 'flak' ? null : { bot: m.bot, byTeam: m.team ?? null, at: performance.now() };
+        const src = m.w === 'flak' ? null : [...bots.values()].find(b => b.name === m.bot)?.group.position;
         damagePlayer(m.dmg, src ?? camera.position);
     });
     onNet(MSG.BOT_DOWN, m => {

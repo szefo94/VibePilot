@@ -19,15 +19,31 @@
  * their team's colour: a square at the pole or on the carrier, a ring while the flag is down. Nothing is built while this
  * module loads: the poles are built on the first frame after the world exists and the arena has arrived (a three.js object
  * made earlier would shift the seeded map, and with it the room's map hash).
+ *
+ * The arena itself (D-05), from the same WELCOME.arena copy — its bounds and its caution band, never numbers of this module:
+ *   the wall     a red hologram on the arena's hard bounds, from the water to the ceiling: a glowing lattice that pulses
+ *                (steady under reduced motion)
+ *   the warning  one line at the top (#ctf-caution): in the caution band 'TURN BACK — n s', the seconds to the wall on the
+ *                present heading at the present speed; past the wall 'OUT OF BOUNDS' — the plane is destroyed here at once,
+ *                and the server downs it on its own word whatever this page does (DOWN wall)
+ * The stalemate (D-04): while both flags are carried the server's artillery shells both carriers (FLAG flak: a burst is drawn
+ * around each shelled plane; the damage itself comes as BOT_FIRE, bots.js). A carrier is warned on the same line — from ten
+ * seconds before the first burst, then until the stalemate ends — with the seconds to the next burst, counted on the flag
+ * engine's clock like a falling flag's height.
  */
+import { ceilingLevel, waterLevel } from '../config.js';
+import { state } from '../state.js';
 import { scene } from '../core/scene.js';
+import { reducedMotion } from '../core/settings.js';
+import { damagePlayer } from '../combat/collision.js';
+import { createExplosion } from '../effects/effects.js';
 import { obstacles } from '../entities/registry.js';
 import { onHook } from '../game/hooks.js';
 import { heightAt } from '../world/terrain.js';
 import { plane } from '../player/plane.js';
 import { CTF_XP, MSG, TEAMS } from '../net/protocol.js';
 import { net, onNet } from '../net/net.js';
-import { flagPole } from '../net/arena.js';
+import { flagPole, zoneOf } from '../net/arena.js';
 import { FLAG } from '../net/teamFlag.js';
 import { showNotification } from '../ui/notifications.js';
 import { remoteViews } from './remotePlanes.js';
@@ -45,17 +61,30 @@ const SWAY = 1.5;                         // the parachute swings this far to ei
 const BEACON_H = 80;                      // the column of light over a flag on the ground
 const RIBBON_LENGTH = 70, RIBBON_STEP_MS = 1000 / 30, RIBBON_HALF = 1; // the carrier's ribbons: samples, their spacing, half their width
 const RIBBON_POINTS = 8;                  // per sample: two wing tips, each the four edges of a pair of crossed strips
+const WALL_LINES = 0xff7a7a, WALL_GRID = 100, WALL_CELL = 25; // the hologram wall: its far grid's colour and spacing, and its lattice's cell
+const WALL_FILL = 0.3;                    // the lattice texture's own alpha between its lines (the lines are opaque)
+const WALL_PULSE = { mid: 0.21, swing: 0.09, rate: 2.2, still: 0.2 }; // the glow between the lines breathes from 0.12 to 0.3; held under reduced motion
+const ARENA_MAX = 20000;                  // an arena wider than this is not drawn (the map itself is 4000 across)
+const TURN_BACK_MAX = 9;                  // the countdown to the wall never shows more seconds than this
+const ARTILLERY_WARN_MS = 10000;          // a carrier is warned this long before the stalemate's first burst
+const FLAK_MAX = 2;                       // bursts one FLAG may draw: there are two flags, so two carriers
+const FLAK_SIZE = 0.3, PUFF_SIZE = 0.14, PUFF_AT = 12, FLAK_UP = 9; // a burst (createExplosion sizes) and its three puffs around it
 
 let started = false, ready = false, built = false, arena = null, flagsState = null, time = 0;
 let engineAt = 0, receivedAt = 0; // the flag engine's clock in the last snapshot (`now`), and this page's clock when it arrived
 let poles = [], cloths = [], carried = [], canopies = [], beacons = [], behind = null, trailing = null, ribbonEdges = null, _edge = null;
 const ribbons = [null, null], fallMs = [null, null]; // by the flag's team: its carrier's ribbon; how long it has been falling
+let wall = null, wallFill = null, cautionEl = null, cautionText = '', cautionOut = false; // the hologram wall and the warning line
+let pastWall = false, wallDown = false, wallHits = 0; // this plane is past the wall; it went down there; how often the page destroyed it there
+let stalemate = null, shelled = false, bursts = 0;    // the snapshot's stalemate { since, next }; the artillery has fired at this pilot in it; bursts drawn
 
 /** The arena as WELCOME carried it: usable when it names two flag sites, else null (nothing is drawn). */
 function cleanArena(a) {
     const ok = a && typeof a === 'object' && Array.isArray(a.flags) && a.flags.length === 2 && a.flags.every(f => Number.isFinite(f?.x) && Number.isFinite(f?.z));
     return ok ? a : null;
 }
+/** Does the arena say where it ends — half-widths and a caution band this page can draw and count with? Without them: no wall, no warning. */
+const bounded = a => !!a && [a.bounds?.x, a.bounds?.z].every(v => Number.isFinite(v) && v > 0 && v <= ARENA_MAX) && Number.isFinite(a.caution) && a.caution >= 0;
 
 /** A team's cloth: its colour, a white border and a white star. */
 function clothTexture(team) {
@@ -109,9 +138,53 @@ function canopyGroup(team) {
     return g;
 }
 
+/** The wall's lattice: one cell — a red glow (alpha WALL_FILL) inside a bright rim — repeated over every pane. */
+function latticeTexture() {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const g = c.getContext('2d');
+    g.fillStyle = `rgba(255, 42, 42, ${WALL_FILL})`; g.fillRect(0, 0, 128, 128);
+    g.strokeStyle = '#ff8c8c'; g.lineWidth = 8; g.strokeRect(0, 0, 128, 128); // half of it falls outside: a 4 px rim, 8 px where two cells meet
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+}
+
+/**
+ * The hologram wall (D-05): four panes on the arena's hard bounds, from the water to the ceiling — a red glow under a
+ * lattice of bright lines (cells of WALL_CELL, readable from close by) and a wider grid of uprights and rails (every
+ * WALL_GRID, a line a pixel wide that still shows from across the arena). Every size is the arena object's (bounds.x × 2
+ * wide, bounds.z × 2 deep).
+ */
+function buildWall() {
+    const { x: bx, z: bz } = arena.bounds, h = ceilingLevel - waterLevel, y = waterLevel + h / 2;
+    wall = new THREE.Group();
+    wallFill = new THREE.MeshBasicMaterial({ map: latticeTexture(), transparent: true, opacity: WALL_PULSE.still / WALL_FILL, side: THREE.DoubleSide, depthWrite: false });
+    const lines = new THREE.LineBasicMaterial({ color: WALL_LINES, transparent: true, opacity: 0.5, depthWrite: false });
+    for (const [x, z, w, turn] of [[0, bz, bx * 2, 0], [0, -bz, bx * 2, 0], [bx, 0, bz * 2, Math.PI / 2], [-bx, 0, bz * 2, Math.PI / 2]]) {
+        const pane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), wallFill);
+        const uv = pane.geometry.attributes.uv;
+        for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / WALL_CELL, uv.getY(i) * h / WALL_CELL); // one cell every WALL_CELL units, whatever the pane's size
+        const at = [];
+        for (let u = -w / 2; u <= w / 2 + 0.01; u += WALL_GRID) at.push(u, -h / 2, 0, u, h / 2, 0);       // uprights
+        for (let v = -h / 2; v <= h / 2 + 0.01; v += WALL_GRID / 2) at.push(-w / 2, v, 0, w / 2, v, 0);  // rails
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+        const grid = new THREE.LineSegments(geo, lines);
+        for (const o of [pane, grid]) { o.position.set(x, y, z); o.rotation.y = turn; }
+        wall.add(pane, grid);
+    }
+    scene.add(wall);
+    cautionEl = document.createElement('div');
+    cautionEl.id = 'ctf-caution'; cautionEl.hidden = true;
+    cautionEl.setAttribute('aria-live', 'assertive');
+    document.body.appendChild(cautionEl);
+}
+
 /** Both flags at the arena's sites, on this page's own terrain (the same heights the server has from the World Manifest). */
 function build() {
     built = true;
+    if (bounded(arena)) buildWall();
     const metal = new THREE.MeshStandardMaterial({ color: 0xd8dde2, metalness: 0.7, roughness: 0.35, flatShading: true });
     const stone = new THREE.MeshStandardMaterial({ color: 0x8a8778, roughness: 0.9, flatShading: true });
     const gold = new THREE.MeshStandardMaterial({ color: 0xffcc33, emissive: 0x664400, metalness: 0.8, roughness: 0.3 });
@@ -223,8 +296,80 @@ function syncRibbon(team, by, g, now) {
     else if (r.count) { r.count = 0; r.mesh.visible = false; r.mesh.geometry.setDrawRange(0, 0); }
 }
 
-/** How long a falling flag has been falling, in ms of the flag engine's clock: the snapshot's `now`, plus this page's time since it arrived. */
-const fallingFor = f => Math.max(0, engineAt + (performance.now() - receivedAt) - f.t0);
+/** The flag engine's clock now: the last snapshot's `now`, carried on by this page's own clock since it arrived. */
+const engineNow = () => engineAt + (performance.now() - receivedAt);
+/** How long a falling flag has been falling, in ms of the flag engine's clock. */
+const fallingFor = f => Math.max(0, engineNow() - f.t0);
+
+// --- The arena's edge and the stalemate's artillery: the wall's pulse and the one warning line ---
+/** The warning line's text ('' hides it); `out`: the white-on-red form for a plane past the wall. */
+function setCaution(text, out = false) {
+    if (text === cautionText && out === cautionOut) return;
+    cautionText = text; cautionOut = out;
+    cautionEl.textContent = text;
+    cautionEl.hidden = !text;
+    cautionEl.classList.toggle('ctf-caution-out', out);
+}
+/** Whole seconds until this plane reaches the wall on its present heading at its present speed: 1 … TURN_BACK_MAX (flying along it or away: the most). */
+function secondsToWall() {
+    _edge.set(0, 0, 1).applyQuaternion(plane.quaternion).multiplyScalar(state.speed * 60); // units a second
+    const p = plane.position, { x: bx, z: bz } = arena.bounds;
+    const to = (v, at, half) => (v > 1e-6 ? (half - at) / v : v < -1e-6 ? (-half - at) / v : Infinity);
+    return Math.max(1, Math.min(TURN_BACK_MAX, Math.ceil(Math.min(to(_edge.x, p.x, bx), to(_edge.z, p.z, bz)))));
+}
+/** The carrier's artillery warning, or '' — only for a pilot who carries a flag in a stalemate, from ARTILLERY_WARN_MS before the first burst. */
+function artilleryLine() {
+    if (!stalemate || !flagsState?.some(f => f.state === 'carried' && f.by === `p${net.id}`)) return '';
+    const ms = stalemate.next - engineNow();
+    if (!shelled && ms > ARTILLERY_WARN_MS) return '';
+    return `ARTILLERY — bring the flag home · next burst in ${Math.max(1, Math.ceil(ms / 1000))} s`;
+}
+/** Per frame: the wall breathes, and the warning line says where this plane is — past the wall, in the caution band, or shelled. */
+function updateArena() {
+    const playing = curMode().objective === 'ctf';
+    wall.visible = playing;
+    // The glow between the lattice's lines breathes (0.12 … 0.3); the lines, opaque in the texture, breathe with it (0.4 … 1)
+    wallFill.opacity = (reducedMotion() ? WALL_PULSE.still : WALL_PULSE.mid + WALL_PULSE.swing * Math.sin(time * WALL_PULSE.rate)) / WALL_FILL;
+    if (!playing) { setCaution(''); return; }
+    if (state._playerDown || state.isGameOver) { // down: the wall's verdict stays up until the respawn
+        pastWall = false;
+        setCaution(wallDown ? 'OUT OF BOUNDS' : '', wallDown);
+        return;
+    }
+    const zone = zoneOf(arena, plane.position.x, plane.position.z);
+    if (zone === 'out') {
+        if (!pastWall) { // once per crossing: instant death here; the server's DOWN is the authority either way (T-04-08)
+            pastWall = wallDown = true; wallHits++;
+            damagePlayer(state.planeHP + 1, plane.position);
+        }
+        setCaution('OUT OF BOUNDS', true);
+        return;
+    }
+    pastWall = wallDown = false;
+    setCaution(zone === 'caution' ? `TURN BACK — ${secondsToWall()} s` : artilleryLine());
+}
+
+/**
+ * The artillery just fired (FLAG flak: [{ key, p, n }], at most FLAK_MAX entries count): a burst a little above each shelled
+ * carrier — where its plane is drawn on this screen, else where the server had it — and three puffs around it. Entries
+ * that are not a pilot key and a finite point are skipped (they become positions: T-04-06).
+ */
+function drawFlak(list) {
+    if (!built || !Array.isArray(list)) return;
+    for (const e of list.slice(0, FLAK_MAX)) {
+        if (!e || typeof e !== 'object' || typeof e.key !== 'string' || !KEY.test(e.key) || !Array.isArray(e.p) || e.p.length !== 3 || !e.p.every(Number.isFinite)) continue;
+        const g = carrierGroup(e.key), turn = (Number.isFinite(e.n) ? e.n : bursts) * 2.4; // each burst a little further round than the last
+        if (g) _edge.copy(g.position); else _edge.set(e.p[0], e.p[1], e.p[2]);
+        const { x, y, z } = _edge;
+        createExplosion(_edge.set(x, y + FLAK_UP, z), FLAK_SIZE);
+        for (let k = 0; k < 3; k++) {
+            const a = turn + k * Math.PI * 2 / 3;
+            createExplosion(_edge.set(x + Math.cos(a) * PUFF_AT, y + (k - 1) * PUFF_AT / 2, z + Math.sin(a) * PUFF_AT), PUFF_SIZE);
+        }
+        bursts++;
+        if (e.key === `p${net.id}`) shelled = true;
+    }
+}
 
 /**
  * Per rendered frame: build once, wave the cloths, and put each flag where the server has it. src/mp/index.js calls it
@@ -237,6 +382,7 @@ export function updateCtf(rawDelta) {
         build();
     }
     time += rawDelta;
+    if (wall) updateArena();
     const now = performance.now();
     for (const team of [0, 1]) {
         const f = flagsState?.[team] ?? null, state = f?.state ?? 'home', big = cloths[team], small = carried[team], canopy = canopies[team], beacon = beacons[team];
@@ -276,25 +422,30 @@ export function updateCtf(rawDelta) {
  * Take the server's flags (FLAG, WELCOME.ctf) if they are well-formed: one entry per team, a known state, a finite point.
  * A falling flag's numbers become positions every frame (T-04-06): the drop point a finite triple, the clocks, the speed
  * and the floor finite, the speed downwards, the floor not above the drop. Anything else and the whole message is ignored.
+ * The snapshot's stalemate ({ since, next } on the engine's clock, or null) is taken with it. → whether it was taken.
  */
 function apply(m) {
     const list = m?.flags;
-    if (!Array.isArray(list) || list.length !== 2) return;
+    if (!Array.isArray(list) || list.length !== 2) return false;
     const next = [null, null];
     for (const f of list) {
-        if (!f || typeof f !== 'object' || (f.team !== 0 && f.team !== 1) || next[f.team] || !STATES.includes(f.state)) return;
-        if (!Array.isArray(f.p) || f.p.length !== 3 || !f.p.every(Number.isFinite)) return;
+        if (!f || typeof f !== 'object' || (f.team !== 0 && f.team !== 1) || next[f.team] || !STATES.includes(f.state)) return false;
+        if (!Array.isArray(f.p) || f.p.length !== 3 || !f.p.every(Number.isFinite)) return false;
         const by = typeof f.by === 'string' && KEY.test(f.by) ? f.by : null;
-        if (f.state === 'carried' && by === null) return;
+        if (f.state === 'carried' && by === null) return false;
         const flag = { team: f.team, state: f.state, by: f.state === 'carried' ? by : null, p: [f.p[0], f.p[1], f.p[2]] };
         if (f.state === 'falling') {
-            if (!Array.isArray(f.p0) || f.p0.length !== 3 || !f.p0.every(Number.isFinite) || ![f.t0, f.vy, f.floor, m.now].every(Number.isFinite) || !(f.vy < 0) || f.floor > f.p0[1]) return;
+            if (!Array.isArray(f.p0) || f.p0.length !== 3 || !f.p0.every(Number.isFinite) || ![f.t0, f.vy, f.floor, m.now].every(Number.isFinite) || !(f.vy < 0) || f.floor > f.p0[1]) return false;
             Object.assign(flag, { p0: [f.p0[0], f.p0[1], f.p0[2]], t0: f.t0, vy: f.vy, floor: f.floor });
         }
         next[f.team] = flag;
     }
     flagsState = next;
     if (Number.isFinite(m.now)) { engineAt = m.now; receivedAt = performance.now(); }
+    const st = m.stalemate;
+    stalemate = st && typeof st === 'object' && Number.isFinite(st.since) && Number.isFinite(st.next) ? { since: st.since, next: st.next } : null;
+    if (!stalemate) shelled = false; // over: the next stalemate warns afresh
+    return true;
 }
 
 /** A pilot's name from a flag key: this player, another player, a server bot — else 'a pilot'. */
@@ -343,8 +494,11 @@ function radarBlips(blips) {
     }
 }
 
-/** FLAG from the server: where both flags are now, and what just happened to one of them. */
-function onFlag(m) { apply(m); announce(m?.ev); }
+/** FLAG from the server: where both flags are now, what just happened to one of them, and the artillery's bursts if it fired. */
+function onFlag(m) {
+    if (apply(m)) drawFlak(m.flak);
+    announce(m?.ev);
+}
 
 /** Draw the flags once the world exists and the server has said where they stand; follow them from then on (updateCtf). */
 export function startCtf() {
@@ -353,6 +507,7 @@ export function startCtf() {
     onHook('radarBlips', radarBlips);
     onNet('online', m => { arena = cleanArena(m.arena); if (m.ctf) apply(m.ctf); });
     onNet(MSG.FLAG, onFlag);
+    onNet(MSG.DOWN, m => { if (m?.id === net.id && m.wall === true) wallDown = true; }); // the server's word: the warning line says why
 }
 
 /** For tests: a FLAG message handled exactly as one from the server. */
@@ -362,4 +517,6 @@ export function _ctfApply(m) { onFlag(m); }
 export const _ctfDebug = () => ({ built, flags: flagsState, bigVisible: cloths.map(c => c.visible), carriedVisible: carried.map(c => c.visible),
     carriedAt: carried.map(c => c.position.toArray().map(v => +v.toFixed(2))), poles: poles.map(p => ({ ...p })),
     canopyVisible: canopies.map(c => c.visible), canopyY: canopies.map(c => +c.position.y.toFixed(2)), fallMs: [...fallMs],
-    beaconVisible: beacons.map(b => b.visible), trailFor: ribbons.map(r => r?.by ?? null), trailPoints: ribbons.map(r => r?.count ?? 0) });
+    beaconVisible: beacons.map(b => b.visible), trailFor: ribbons.map(r => r?.by ?? null), trailPoints: ribbons.map(r => r?.count ?? 0),
+    wallBuilt: !!wall, wall: wall ? { visible: wall.visible, opacity: +(wallFill.opacity * WALL_FILL).toFixed(3), panes: wall.children.filter(o => o.isMesh).map(o => [o.position.x, o.position.z, o.geometry.parameters.width]) } : null,
+    caution: cautionText, cautionOut, wallHits, bursts, stalemate, shelled });

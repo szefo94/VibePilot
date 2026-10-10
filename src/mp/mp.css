@@ -86,6 +86,18 @@ body:has(#conquered-panel .has-content) #match-hud { top: 64px; }
 body.menu-open #match-hud { display: none; }
 body.touch #match-hud { top: 6px; font-size: 10px; padding: 3px 8px; max-width: 46vw; }
 
+/* Capture the flag (src/mp/ctf.js): the arena's warning line, top centre under the match banner — TURN BACK with its countdown
+   in the caution band, OUT OF BOUNDS past the wall (white on red), the artillery's countdown for a shelled flag carrier.
+   Above the first-flight hint (z-index 130), which stands in the same place for a pilot's first seconds: the warning wins */
+#ctf-caution { position: fixed; top: 44px; left: 50%; transform: translateX(-50%); z-index: 140; pointer-events: none; max-width: 92vw;
+    padding: 5px 16px; font: bold clamp(16px, 2.6vw, 22px) 'Share Tech Mono', 'Courier New', monospace; letter-spacing: 0.08em; text-transform: uppercase;
+    text-align: center; white-space: nowrap; color: var(--hud-red, #ff4d4d); background: rgba(24, 0, 0, 0.8); border: 1px solid currentColor; border-radius: 999px; }
+#ctf-caution[hidden] { display: none; }
+#ctf-caution.ctf-caution-out { color: #fff; background: rgba(200, 24, 24, 0.94); }
+body:has(#conquered-panel .has-content) #ctf-caution { top: 98px; }
+body.menu-open #ctf-caution { display: none; }
+body.touch #ctf-caution { top: 30px; padding: 4px 12px; white-space: normal; border-radius: 14px; }
+
 /* Match results (src/mp/match.js) */
 #match-end { --team: #ff5555; position: fixed; top: 18%; left: 50%; transform: translateX(-50%); z-index: 530; pointer-events: none; text-align: center;
     min-width: min(420px, 90vw); max-width: 94vw; max-height: calc(100vh - 16px); overflow: hidden; box-sizing: border-box; padding: 16px 22px; background: rgba(0, 6, 10, 0.86); border: 1px solid var(--team); border-top-width: 3px; border-radius: 4px;
