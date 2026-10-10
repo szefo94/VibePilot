@@ -4,11 +4,16 @@
 // sends snapshot() in SNAP and roster() in BOT_ROSTER. Everything that flies or decides lives in src/sim; this
 // module is only the world adapter around it (what a bot can see, hit and collide with) and the room's bookkeeping.
 //
-//   createRoomSim({ world, rng, onEvent, hitWindowMs?, playerHitR?, levelCap?, arena? })   (hitWindowMs, playerHitR: combat.mjs measurement knobs)
+//   createRoomSim({ world, rng, onEvent, hitWindowMs?, playerHitR?, levelCap?, arena?, objective? })   (hitWindowMs, playerHitR: combat.mjs measurement knobs)
 //     arena     the arena the room plays in (src/net/arena.js ARENAS row; capture the flag) or null (the default: TDM, as before).
 //               With one, the brain's world has `arena` — past the soft line (half-way into the caution band) a bot bends its
 //               heading back inside — and a bot whose step ends past the hard bounds is down at once (a crash, no credit: D-05,
-//               the wall is as deadly for bots as for players)
+//               the wall is as deadly for bots as for players); and the bots are offered only the pickups inside it (T5)
+//     objective the room's objective layer (roles.mjs; capture the flag) or null (the default: TDM, as before). It is usually
+//               attached after construction with setObjective(o) — it needs the sim. With one, each living bot gets
+//               objective.think(bot, frame) every THINK_EVERY frames, staggered by its index (about 3 Hz a bot), just before
+//               its brain steps, and the brain picks its target from objective.targets(bot, list). The layer writes brain
+//               data only; without one nothing here is called and the adapter has no `objective` key
 //     levelCap  the mode's in-match level cap (MATCH-06, D-09; server.mjs passes MODES[mode].levelCap — TDM: 3) or null:
 //               a bot's level keeps counting past it, but its max HP and skill stop rising (the adapter's optional
 //               levelCap, read by the shared brain). Null (the default) leaves bots uncapped, as before
@@ -18,8 +23,8 @@
 //               plane it collided with, a bot id or a human id — server.mjs credits that pilot when it is an enemy, BOT-10)
 //     onEvent   also gets { type: 'playerHit', victim, dmg, w, bot, name, team } when a bot's shot lands on a player (combat.mjs)
 //     onEvent   and { type: 'unitHit', n, dmg, w, bot, name } when a bot's gun, bomb or napalm hits an enemy unit (the server applies it)
-//   → { bots, humans, world, adapter, combat, frame, clock, addBot, removeBot, respawnBot, restartBot, renameBot, downBot, creditKill, setHumans,
-//       updateHuman, step, advance, playerHit, playerMissile, farmKill, setScoring, snapshot, roster, takeShots, takeFx }
+//   → { bots, humans, world, adapter, combat, frame, clock, objective, addBot, removeBot, respawnBot, restartBot, renameBot, downBot, creditKill, setHumans,
+//       updateHuman, step, advance, playerHit, playerMissile, farmKill, setScoring, setObjective, snapshot, roster, takeShots, takeFx }
 //
 // Scoring (MATCH-06, D-09): setScoring(on) — server.mjs's match phases call it (warmup and results: off; live and sudden
 // death: on). While off, creditKill pays nothing (bot-vs-bot kills, rams' banked kills and farmKill all go through it)
@@ -38,7 +43,8 @@
 // partner (col), and the human with it; server.mjs credits each with the other's kill (BOT-10). A damage claim from a shooter whose last pose report is too old for the bots to hit it is
 // refused (reporting).
 //
-// Bots are { id: 'b<n>', name, team, tierName, spec, ace, alive }; ace = createAce(...) with a bare Object3D body, its tier
+// Bots are { id: 'b<n>', index, name, team, tierName, spec, ace, alive }; index: how many bots were added before it (stable;
+// it staggers the objective's thinks); ace = createAce(...) with a bare Object3D body, its tier
 // stored on it (ace.tier = RIVAL_SKILL[tierName]) and read through adapter.tier(ace) — never from browser settings.
 // Bots step in stable id order, so one seed gives one match.
 // A bot's spec (addBot) stays on its record, and every brain it gets — at its spawn, each respawn and a fresh match — is
@@ -73,6 +79,7 @@ import { DIFFICULTY_PRESETS, MISSILE_FINAL_SPEED, NAPALM_DURATION, NAPALM_TICK_I
     bulletDamage, bulletLife, bulletSpeed, ceilingLevel, gravity, groundLevel, maxSpeed, missileAoERadius, missileDamage, missileLife, napalmDamage,
     napalmRadius, shootCooldownTime } from '../../src/config.js';
 import { arenaInward, arenaOutsideSoft, zoneOf } from '../../src/net/arena.js';
+import { THINK_EVERY } from './roles.mjs';
 import { BOT_FLAGS, UNIT_WEAPONS } from '../../src/net/protocol.js';
 import { FLAG, flagPatrol, flagWaypoint } from '../../src/net/teamFlag.js';
 import { airframeHit } from './airframe.mjs';
@@ -146,7 +153,7 @@ const NONE = Object.freeze([]);
 const r2 = v => +v.toFixed(2), r3 = v => +v.toFixed(3), r4 = v => +v.toFixed(4);
 const okVec = (v, n) => Array.isArray(v) && v.length === n && v.every(Number.isFinite);
 
-export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = undefined, playerHitR = undefined, levelCap = null, arena = null }) {
+export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = undefined, playerHitR = undefined, levelCap = null, arena = null, objective = null }) {
     const bots = new Map();   // id → bot, in id order (ids only grow)
     const humans = new Map(); // id → { id, team, name, alive, posed, position, quaternion, speed, target }
     let nextId = 1, frame = 0, t = 0, clock = 0;
@@ -157,12 +164,15 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
     // The RoomWorld lists pickups as bare points; the brain wants items with .position, stable per item (cooldowns)
     // While scoring is off the XP markers are left out (the shared brain pays them through rewardAce, not creditKill);
     // markers only ever give XP, and the collectibles stay the same objects (their cooldowns), so nothing else changes.
+    // In an arena room only the pickups a bot can reach are listed (T5): a hurt or dry bot flies to the nearest collectible
+    // within 1500, and that one can stand past the wall — or past the line the bots turn back at, where it would never get there.
     const pickupItems = new WeakMap();
+    const reachable = p => zoneOf(arena, p.x, p.z) !== 'out' && !arenaOutsideSoft(arena, p.x, p.z);
     function pickups() {
         const src = world.pickups;
         let items = pickupItems.get(src);
         if (!items) {
-            const wrap = list => (list ?? []).map(p => ({ position: p }));
+            const wrap = list => (arena ? (list ?? []).filter(reachable) : list ?? []).map(p => ({ position: p }));
             items = { collectibles: wrap(src.collectibles), markers: wrap(src.markers) };
             items.noXp = { collectibles: items.collectibles, markers: NONE };
             pickupItems.set(src, items);
@@ -262,6 +272,7 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
         return null;
     }
 
+    const held = [null]; // scratch: the one target a brain holds, as a list for the objective layer's filter
     /** The world adapter the shared brain sees (src/sim/ace.js contract). */
     const adapter = {
         rng,
@@ -271,8 +282,16 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
         heightAt: (x, z) => world.heightAt(x, z),
         now: () => t,                       // frames, the unit of RIVAL.pickupCooldown
         gameOver: false,
-        targets: ace => targetsFor(botOf(ace)),
-        targetById: (id, ace) => targetById(id, botOf(ace)),
+        targets: ace => { // who it may hunt; an objective layer narrows the list by the bot's role (roles.mjs)
+            const bot = botOf(ace), list = targetsFor(bot);
+            return objective ? objective.targets(bot, list) : list;
+        },
+        targetById(id, ace) { // the target it holds: kept only while the objective layer still lists it, so a role's filter is not outlived by a lock
+            const bot = botOf(ace), target = targetById(id, bot);
+            if (!target || !objective) return target;
+            held[0] = target;
+            return objective.targets(bot, held).length ? target : null;
+        },
         traffic: ace => trafficFor(botOf(ace)),
         incoming: ace => combat.incoming(ace.id), // the player missiles after this bot (ghosts, combat.mjs)
         pickups,
@@ -302,6 +321,12 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
     if (levelCap != null) adapter.levelCap = levelCap; // D-09: HP and skill stop rising here (src/sim/ace.js); absent = uncapped
     // D-05: a smaller play area. Absent (TDM), the brain runs exactly what it did and draws nothing more (Pitfall 4)
     if (arena) adapter.arena = { outsideSoft: p => arenaOutsideSoft(arena, p.x, p.z), inward: (p, out) => arenaInward(arena, p.x, p.z, out) };
+    /** Attach (or with null, detach) the room's objective layer: it needs the sim, so server.mjs builds it after this. TDM never calls it. */
+    function setObjective(o) {
+        objective = o ?? null;
+        if (objective) adapter.objective = objective; else delete adapter.objective;
+    }
+    if (objective) adapter.objective = objective;
 
     /**
      * Bot `a` flew into bot `b` (BOT-10): both go down, `b` first (the rammed plane is scored first), each with the other
@@ -330,7 +355,7 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
 
     /** A new bot: { name, team, tierName, p, q, rally?, waypoint?, patrol?, farms?, quiet? } → the bot record (the spec stays on it). */
     function addBot(spec) {
-        const bot = { id: `b${nextId++}`, name: spec.name, team: spec.team, tierName: spec.tierName, spec, ace: null, alive: true,
+        const bot = { id: `b${nextId}`, index: nextId++ - 1, name: spec.name, team: spec.team, tierName: spec.tierName, spec, ace: null, alive: true,
             downAt: null, respawnAt: null, shots: 0, firedAt: -Infinity, moved: 0, history: [], owedXp: 0 }; // owedXp: kill XP banked while down
         bot.target = botTarget(bot);
         bot.ace = makeAce(bot, spec);
@@ -489,6 +514,7 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
         frame++; t += dt; clock = stamp;
         for (const bot of bots.values()) {
             if (!bot.alive) continue;
+            if (objective && (frame + bot.index) % THINK_EVERY === 0) objective.think(bot, frame); // brain data only, before the brain reads it
             const pos = bot.ace.group.position, x = pos.x, y = pos.y, z = pos.z;
             stepAce(bot.ace, dt, adapter);
             const q = bot.ace.group.quaternion;
@@ -617,7 +643,8 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
         bots, humans, world, adapter, combat,
         get frame() { return frame; },
         get clock() { return clock; },
-        addBot, removeBot, respawnBot, restartBot, renameBot, downBot, creditKill, farmKill, setScoring, setHumans, updateHuman, step, advance, playerHit, playerMissile, snapshot, roster,
+        get objective() { return objective; },
+        addBot, removeBot, respawnBot, restartBot, renameBot, downBot, creditKill, farmKill, setScoring, setObjective, setHumans, updateHuman, step, advance, playerHit, playerMissile, snapshot, roster,
         takeShots: () => combat.takeShots(),
         /** SNAP.fx: the oldest FX_PER_SNAP bombs and napalm dropped and not yet taken (the rest wait for the next call). */
         takeFx: () => fx.splice(0, FX_PER_SNAP),

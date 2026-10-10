@@ -12,6 +12,7 @@ import { BOT_HIT_BUDGET_PER_S, BOT_HIT_CAPS, BOT_HIT_TOLERANCE, BOT_XP, FX_PER_S
 import { BOT_SLOTS, SPAWN_CLEARANCE, createBotDirector } from '../server/sim/botDirector.mjs';
 import { BOT_HIT_WINDOW_MS, GHOSTS_PER_PLAYER, LAST_HIT_MS, PLAYER_HIT_R, POSE_EXTRAPOLATE_MS, createCombat } from '../server/sim/combat.mjs';
 import { FALL_MIN, FALL_S, FLAK_DAMAGE, FLAK_PERIOD_MS, GROUND_RETURN_MS, STALEMATE_MS, createFlags } from '../server/sim/flags.mjs';
+import { ATTACK_RADIUS, CONFIRM, DWELL_FRAMES, INFER_EVERY, LANE_NODE_R, R_DEF, ROLES, THINK_EVERY, createObjective, inferHumanRole, quotas } from '../server/sim/roles.mjs';
 import { createUnitTable } from '../server/world.mjs';
 import { hillyWorld } from './helpers/world.mjs';
 
@@ -1299,7 +1300,213 @@ const TO_LEVEL_3 = RIVAL.xpPerLevel * 1 + RIVAL.xpPerLevel * 2, LEVEL_3_TO_5 = R
         director.sync([0, 0], 0, []);
         for (let i = 0; i < 600; i++) sim.step(1);
         const now = JSON.stringify([...sim.bots.values()].slice(0, 10).map(b => [b.id, b.alive, ...pos(b).toArray()])), next = rng();
-        check('tdmDrawsUnchanged', now === BEFORE && next === 0.004222706658765674 && sim.adapter.arena === undefined && !('arena' in sim.adapter), { same: now === BEFORE, next });
+        check('tdmDrawsUnchanged', now === BEFORE && next === 0.004222706658765674 && sim.adapter.arena === undefined && !('arena' in sim.adapter)
+            && sim.objective === null && !('objective' in sim.adapter), { same: now === BEFORE, next }); // and no objective layer: nothing of roles.mjs runs in TDM
+    }
+}
+
+// --- Phase 4, plan 04: the bots' roles in capture the flag (server/sim/roles.mjs, CTF-04) -------------------------
+{
+    const A = ARENAS.islands, pos = b => b.ace.group.position;
+    const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+    /** A unit quaternion [x, y, z, w] for a level heading (hx, hz): +Z forward turned about Y. */
+    const facing = (hx, hz) => { const yaw = Math.atan2(hx, hz); return [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)]; };
+    /**
+     * A capture-the-flag room as server.mjs builds it, without sockets: the sim and the director in arena A, the flag engine,
+     * the objective layer attached. `humans`: [{ id, team, p, q }] scripted pilots (they hold their pose until moved with pose()).
+     * run(n): n sim steps, the flag engine stepped beside each with every plane's pose (humans by id, then the bots in sim
+     * order, as server.mjs stepObjective lists them), its events and the stalemate fed to the objective layer, a downed
+     * carrier's flag released, the artillery's bursts taken off a bot carrier's HP, the director's respawns.
+     */
+    function ctfRoom(seed, { humans = [], rng = mulberry32(seed), world = hillyWorld(), bots = true } = {}) {
+        const events = [], flagEvents = [];
+        const flags = createFlags({ arena: A, heightAt: world.heightAt });
+        let objective = null;
+        const feed = ev => {
+            if (!ev) return;
+            flagEvents.push(ev);
+            if (ev.type !== 'flak') { objective.onFlagEvent(ev); return; }
+            const bot = sim.bots.get(ev.key);
+            if (bot?.alive && (bot.ace.hp -= ev.dmg) <= 0) sim.downBot(bot.id, null, { crash: true }); // server.mjs shell()
+        };
+        const sim = createRoomSim({ world, rng, arena: A, onEvent: ev => { events.push(ev); if (ev.type === 'botDown') feed(flags.drop(ev.bot)); } });
+        const director = createBotDirector(sim, rng, { arena: A });
+        objective = createObjective({ arena: A, flags, sim });
+        sim.setObjective(objective);
+        const pose = (id, p, q = [0, 0, 0, 1], alive = true) => sim.updateHuman(id, { p, q, s: 0.5, alive, t: sim.clock });
+        if (humans.length) {
+            sim.setHumans(humans.map(h => ({ id: h.id, team: h.team, name: `Pilot ${h.id}`, alive: true })));
+            for (const h of humans) pose(h.id, h.p, h.q);
+        }
+        if (bots) director.sync([0, 1].map(t => humans.filter(h => h.team === t).length), 0, humans.map(h => `Pilot ${h.id}`));
+        const planes = () => [...[...sim.humans.values()].sort((a, b) => a.id - b.id).map(h => ({ key: `p${h.id}`, team: h.team, p: h.position.toArray(), alive: h.alive })),
+            ...[...sim.bots.values()].map(b => ({ key: b.id, team: b.team, p: pos(b).toArray(), alive: b.alive }))];
+        const run = (n, each = null) => {
+            for (let i = 0; i < n; i++) {
+                for (const ev of flags.step(STEP_MS, planes())) feed(ev);
+                objective.setStalemate(flags.snapshot().stalemate !== null);
+                sim.step(1);
+                director.tick(sim.clock);
+                each?.(i);
+            }
+        };
+        const slot = (team, k) => sim.bots.get(director.slots[team][k]);
+        const table = team => director.slots[team].map(id => objective.roleOf(id));
+        /** Every living bot thinks once at `frame` (the room does this over THINK_EVERY steps; here at once, without flying). */
+        const thinkAll = frame => { for (const b of sim.bots.values()) if (b.alive) objective.think(b, frame); };
+        /** Put a bot somewhere, level, heading (hx, hz). */
+        const place = (b, x, y, z, hx = 0, hz = 1) => { b.ace.group.position.set(x, y, z); b.ace.group.quaternion.set(...facing(hx, hz)); b.ace.group.updateMatrixWorld(true); };
+        /** Hand flag `team` to plane `key` (as the engine does at a pickup). */
+        const give = (team, key, p) => { const f = flags.flags[team]; f.state = 'carried'; f.by = key; f.p = [...p]; };
+        return { sim, director, flags, objective, world, events, flagEvents, run, planes, pose, slot, table, thinkAll, place, give };
+    }
+    const D07 = 'hunt,attack,attack,defend,hunt';
+    const ownSite = team => A.flags[team], enemySite = team => A.flags[1 - team];
+
+    {   // ctfRoleQuotas (edge: adjacency): n pilots without the ace split a third each, the remainder to attack first, then to defence
+        const want = ['0/0/0', '1/0/0', '1/1/0', '1/1/1', '2/1/1', '2/2/1', '2/2/2', '3/2/2'], got = want.map((_, n) => { const q = quotas(n); return `${q.attack}/${q.defend}/${q.hunt}`; });
+        const sums = want.every((_, n) => { const q = quotas(n); return q.attack + q.defend + q.hunt === n; });
+        check('ctfRoleQuotas', got.join() === want.join() && sums && ROLES.join() === 'defend,attack,hunt', { got });
+    }
+
+    {   // ctfSlotRoles: five bots and no humans fly hunt (the ace), attack, attack (the medium airframes), defend, hunt on both
+        // teams; with two humans the two bots beside the ace fill what the humans leave open; a team of humans only has no
+        // bot roles and is never read (edge: empty), and the other team's table is whole
+        const bots = ctfRoom(11);
+        bots.thinkAll(0);
+        const five = bots.table(0).join() === D07 && bots.table(1).join() === D07 && bots.director.slots.every(s => s.length === 5);
+        const specs = bots.director.slots.every(ids => ids.map(id => bots.sim.bots.get(id).spec.role).join() === 'hunt,attack,attack,defend,defend'); // the director's own table: its ace, then by airframe
+        const home = [A.flags[0].x + 100, 45, A.flags[0].z], midfield = [0, 45, 0];
+        const withHumans = (p, q) => { const r = ctfRoom(12, { humans: [{ id: 1, team: 0, p, q }, { id: 2, team: 0, p: [p[0] + 60, p[1], p[2]], q }] }); r.thinkAll(0); return { table: r.table(0).join(), other: r.table(1).join(), read: [r.objective.humanRole(1), r.objective.humanRole(2)].join() }; };
+        const guards = withHumans(home, facing(0, 1)), rovers = withHumans(midfield, facing(1, 0));
+        const all = ctfRoom(13, { humans: [1, 2, 3, 4, 5].map(id => ({ id, team: 0, p: [id * 50, 45, -700], q: facing(0, 1) })) });
+        all.run(2 * THINK_EVERY);
+        const empty = all.director.slots[0].length === 0 && all.table(1).join() === D07 && [1, 2, 3, 4, 5].every(id => all.objective.humanRole(id) === undefined)
+            && [...all.sim.bots.values()].every(b => b.team === 1 && all.objective.roleOf(b.id) !== undefined) && all.objective.roleOf('b99') === undefined;
+        check('ctfSlotRoles', five && specs && guards.table === 'hunt,attack,attack' && guards.read === 'defend,defend' && guards.other === D07
+            && rovers.table === 'hunt,attack,defend' && rovers.read === 'hunt,hunt' && empty, { five, specs, guards, rovers, empty, tables: [bots.table(0), bots.table(1)] });
+    }
+
+    {   // ctfRolesDeterministic (edge: ordering): one seed gives one match — the same role tables and the same poses after 600
+        // steps — the layer draws nothing from the room's rng, and a TDM room has no objective layer at all (its poses are
+        // pinned by tdmDrawsUnchanged above)
+        const play = () => { const r = ctfRoom(21); r.run(600); return { roles: [r.table(0), r.table(1)], poses: [...r.sim.bots.values()].map(b => [b.id, b.alive, ...pos(b).toArray()]), frame: r.sim.frame }; };
+        const a = play(), b = play();
+        let n = 0;
+        const base = mulberry32(22), counted = ctfRoom(22, { rng: () => (n++, base()) }), before = n;
+        counted.thinkAll(0); counted.thinkAll(INFER_EVERY); counted.objective.setScore([2, 0]); counted.thinkAll(2 * INFER_EVERY);
+        counted.objective.onFlagEvent({ type: 'pickup', team: 1, by: counted.slot(0, 1).id, byTeam: 0 });
+        const tdm = makeRoom(7).sim;
+        check('ctfRolesDeterministic', JSON.stringify(a) === JSON.stringify(b) && a.frame === 600 && a.roles[0].join() === D07 && n === before
+            && tdm.objective === null && tdm.adapter.objective === undefined && !('objective' in tdm.adapter) && counted.sim.adapter.objective === counted.objective,
+        { same: JSON.stringify(a) === JSON.stringify(b), roles: a.roles, draws: n - before });
+    }
+
+    {   // ctfInferHumanRole (D-08; edge: adjacency): near its own flag a human defends (350.00 counts, 350.01 does not), with the
+        // flag or heading for the enemy flag from the middle on it attacks, else it hunts; a new reading counts after two in a
+        // row (10 s), and a bot that has to change for it keeps its role 15 s
+        const own = ownSite(0), to = (x, z) => ({ x, z }), north = to(0, 1), east = to(1, 0), south = to(0, -1);
+        const read = (p, heading, carrying = false, team = 0) => inferHumanRole({ p, heading, carrying }, A, team);
+        const pure = read(to(own.x + 300, own.z), east) === 'defend' && read(to(own.x, own.z + 349.99), north) === 'defend' && read(to(own.x + R_DEF, own.z), north) === 'defend'
+            && read(to(own.x, own.z + 350.01), south) === 'hunt' && read(to(own.x, own.z + 350.01), north) === 'hunt' // on its own half it is not attacking yet
+            && read(to(0, 0), north) === 'attack' && read(to(0, 0), east) === 'hunt' && read(to(0, 0), south) === 'hunt' && read(to(0, 0), null) === 'hunt'
+            && read(to(0, 0), to(Math.sin(1), Math.cos(1))) === 'attack' && read(to(0, 0), to(Math.sin(1.1), Math.cos(1.1))) === 'hunt' // cos 1 = 0.54, cos 1.1 = 0.45
+            && read(to(own.x, own.z - 100), south, true) === 'attack' && read(to(0, 0), south, false, 1) === 'attack' && R_DEF === 350;
+        // Hysteresis, on the layer's own clock (think(bot, frame) is all that drives it)
+        const r = ctfRoom(31, { humans: [{ id: 1, team: 0, p: [own.x + 100, 45, own.z], q: facing(0, 1) }] }), ace = r.slot(0, 0), mid = [0, 45, 0];
+        const at = frame => { r.objective.think(ace, frame); return `${r.objective.humanRole(1)}:${r.table(0).join()}`; };
+        const steps = [at(0)];                                       // read 'defend' at once: the bots fly hunt, attack, attack, hunt
+        r.pose(1, mid, facing(0, 1));                                // now it flies for the enemy flag
+        steps.push(at(INFER_EVERY - 1), at(INFER_EVERY));            // no reading before 5 s; one 'attack' reading is not enough
+        steps.push(at(2 * INFER_EVERY));                             // the second in a row counts — but no bot has held its role 15 s yet
+        steps.push(at(DWELL_FRAMES));                                // 15 s: one attacker goes home to defend
+        r.pose(1, mid, facing(1, 0)); steps.push(at(DWELL_FRAMES + INFER_EVERY)); // one 'hunt' reading …
+        r.pose(1, mid, facing(0, 1)); steps.push(at(DWELL_FRAMES + 2 * INFER_EVERY)); // … then 'attack' again: nothing changed
+        const want = ['defend:hunt,attack,attack,hunt', 'defend:hunt,attack,attack,hunt', 'defend:hunt,attack,attack,hunt', 'attack:hunt,attack,attack,hunt',
+            'attack:hunt,attack,defend,hunt', 'attack:hunt,attack,defend,hunt', 'attack:hunt,attack,defend,hunt'];
+        check('ctfInferHumanRole', pure && steps.join(' ') === want.join(' ') && CONFIRM === 2 && INFER_EVERY === 300 && DWELL_FRAMES === 900, { pure, steps });
+    }
+
+    {   // ctfRoleBehaviours: 60 s of a bots-only room — the routes are flown: the defenders stay around their own flag, every
+        // hunter works the middle, and an attacker gets to the enemy flag (36 s of flight from the start: 19 to the lane's
+        // node, 17 on to the flag — not every attacker makes it there in a minute: the other team's hunters see to that)
+        const r = ctfRoom(41), seen = new Map(), centre = A.routes.hunt.center;
+        let defFrames = 0, defHome = 0, defFar = 0;
+        r.run(3600, () => {
+            for (const b of r.sim.bots.values()) {
+                if (!b.alive) continue;
+                const role = r.objective.roleOf(b.id), e = seen.get(b.id) ?? { role, mid: Infinity, flag: Infinity };
+                e.role = role ?? e.role; // (no role before its first think)
+                e.mid = Math.min(e.mid, flat(pos(b), centre)); e.flag = Math.min(e.flag, flat(pos(b), enemySite(b.team)));
+                seen.set(b.id, e);
+                if (role === 'defend') { const d = flat(pos(b), ownSite(b.team)); defFrames++; if (d <= A.routes.defend.leash) defHome++; defFar = Math.max(defFar, d); }
+            }
+        });
+        const of = role => [...seen.values()].filter(e => e.role === role);
+        const hunters = of('hunt').length === 4 && of('hunt').every(e => e.mid < 500), attackers = of('attack').length === 4 && of('attack').some(e => e.flag < 100);
+        const defenders = of('defend').length === 2 && defHome / defFrames >= 0.95 && defFar < A.routes.defend.leash + 250;
+        check('ctfRoleBehaviours', r.table(0).join() === D07 && r.table(1).join() === D07 && hunters && attackers && defenders,
+            { hunters: of('hunt').map(e => Math.round(e.mid)), attackers: of('attack').map(e => Math.round(e.flag)), defHome: +(defHome / defFrames).toFixed(3), defFar: Math.round(defFar) });
+    }
+
+    {   // ctfKeepRightLanes (T2, T7): each team's attackers rally to their lane node first — to the right of their direction of
+        // travel, so Red's (northbound) fly at x −400 and −500 and Blue's at +400 and +500 — as a chain: a rally the brain
+        // dropped is set again, at the node the leg is flown from there on through the enemy flag (never back to the node),
+        // and a carrier rallies through its own flag
+        const r = ctfRoom(51), lanes = A.routes.attack.lanes;
+        r.thinkAll(0);
+        const atk = team => [1, 2].map(k => r.slot(team, k)), xs = team => atk(team).map(b => b.ace.ai.rally?.x).sort((a, b) => a - b).join();
+        const red = xs(0), blue = xs(1);
+        const nodes = red === lanes.map(l => -l).sort((a, b) => a - b).join() && blue === [...lanes].sort((a, b) => a - b).join() && red === '-500,-400'
+            && [0, 1].every(team => atk(team).every(b => b.ace.ai.rally.z === 0 && b.ace.ai.waypoint.x === b.ace.ai.rally.x && b.ace.ai.rally !== b.ace.ai.waypoint));
+        const b = r.slot(0, 1), ai = b.ace.ai, node = ai.rally.clone(), enemy = enemySite(0), own = ownSite(0);
+        ai.rally = null; r.objective.think(b, 20);
+        const chain = ai.rally !== null && ai.rally.x === node.x && ai.rally.z === node.z;
+        /** Does the bot's rally lie beyond `site` on its own line through it — past the brain's rally radius, so it holds to the flag? */
+        const through = site => { const p = pos(b), d = flat(p, site), far = flat(ai.rally, site), ux = (site.x - p.x) / d, uz = (site.z - p.z) / d;
+            return far > LANE_NODE_R && far < LANE_NODE_R + 30 && Math.abs((ai.rally.x - site.x) - ux * far) < 1e-6 && Math.abs((ai.rally.z - site.z) - uz * far) < 1e-6; };
+        r.place(b, node.x + 12, 45, node.z - 16);                    // 20 from its node
+        r.objective.think(b, 40);
+        const next = through(enemy) && ai.waypoint.x === enemy.x && ai.waypoint.z === enemy.z && b.ace.patrol.radius === ATTACK_RADIUS && b.ace.patrol.center.x === enemy.x && b.ace.patrol.center.z === enemy.z;
+        r.place(b, node.x + 200, 45, node.z + 320);                  // well on its way: farther than the node's radius from it again
+        r.objective.think(b, 60);
+        const onward = through(enemy) && flat(pos(b), node) > LANE_NODE_R;
+        r.give(1, b.id, pos(b).toArray());                           // it has the flag
+        r.objective.think(b, 80);
+        const carrier = through(own) && b.ace.patrol.radius === ATTACK_RADIUS && b.ace.patrol.center.x === own.x && b.ace.patrol.center.z === own.z && r.objective.targets(b, [r.slot(1, 0).target]).length === 0;
+        check('ctfKeepRightLanes', nodes && chain && next && onward && carrier, { nodes, red, blue, chain, next, onward, carrier });
+    }
+
+    {   // ctfThinkDisciplines (T1, T3, T4, T5, T6): what the layer owns besides the routes
+        const r = ctfRoom(61), def = r.slot(0, 3), hunter = r.slot(0, 4), atk = r.slot(0, 1), enemy = enemySite(0), own = ownSite(0), foe = r.slot(1, 0);
+        r.thinkAll(0);
+        // T1: a rally a role has no use for does not survive a think
+        def.ace.ai.rally = new Vector3(0, 100, 0); hunter.ace.ai.rally = new Vector3(0, 100, 0);
+        r.objective.think(def, 20); r.objective.think(hunter, 20);
+        const t1 = def.ace.ai.rally === null && hunter.ace.ai.rally === null && atk.ace.ai.rally !== null;
+        // T4: with no target held the ten-second search of the last place it saw someone is over
+        def.ace.ai.targetId = null; def.ace.ai.sinceFix = 3; atk.ace.ai.targetId = foe.id; atk.ace.ai.sinceFix = 7;
+        r.objective.think(def, 40); r.objective.think(atk, 40);
+        const t4 = def.ace.ai.sinceFix === RIVAL.searchTime && atk.ace.ai.sinceFix === 7;
+        // T3: an attacker inside the commit radius of a flag that is home sees nobody; outside it, everybody; a carrier nobody
+        const list = [foe.target, r.slot(1, 3).target];
+        r.place(atk, enemy.x - 250, 45, enemy.z);
+        const committed = r.objective.targets(atk, list).length === 0 && r.sim.adapter.targetById(foe.id, atk.ace) === null; // and a target it held is let go
+        r.place(atk, enemy.x - 600, 45, enemy.z);
+        const free = r.objective.targets(atk, list) === list && r.sim.adapter.targetById(foe.id, atk.ace) === foe.target && A.routes.attack.commitR === 300;
+        // T6: a defender fights only what is within the leash of its own flag
+        r.place(foe, own.x + 700, 45, own.z);
+        const far = r.objective.targets(def, [foe.target]).length === 0 && r.sim.adapter.targetById(foe.id, def.ace) === null;
+        r.place(foe, own.x + 500, 45, own.z);
+        const near = r.objective.targets(def, [foe.target]).length === 1 && r.sim.adapter.targetById(foe.id, def.ace) === foe.target && A.routes.defend.leash === 600;
+        const hunts = r.objective.targets(hunter, list) === list;    // a hunter's list is whole
+        // T5: an arena room offers its bots only the pickups they can reach; a TDM room lists them all
+        const world = () => ({ ...hillyWorld(), pickups: { collectibles: [new Vector3(300, 20, -300), new Vector3(A.bounds.x + 100, 20, 0), new Vector3(A.bounds.x - 40, 20, 0), new Vector3(0, 20, -(A.bounds.z + 1))],
+            markers: [new Vector3(0, 60, 400), new Vector3(-(A.bounds.x + 50), 60, 0)] } });
+        const inArena = createRoomSim({ world: world(), rng: mulberry32(62), arena: A }).adapter.pickups(), tdm = createRoomSim({ world: world(), rng: mulberry32(62) }).adapter.pickups();
+        const t5 = inArena.collectibles.length === 1 && inArena.collectibles[0].position.x === 300 && inArena.markers.length === 1 && tdm.collectibles.length === 4 && tdm.markers.length === 2
+            && [...inArena.collectibles, ...inArena.markers].every(c => zoneOf(A, c.position.x, c.position.z) !== 'out');
+        check('ctfThinkDisciplines', t1 && t4 && committed && free && far && near && hunts && t5, { t1, t4, committed, free, far, near, hunts, t5 });
     }
 }
 

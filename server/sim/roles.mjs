@@ -1,0 +1,423 @@
+// The objective layer: how a capture-the-flag room's server bots play the flags (CTF-04, D-07 … D-17).
+//
+// No sockets, no DOM, no clock and no random draw: everything here is a pure function of the room's state (the flag
+// engine's flags, the sim's bots and humans, the score), so one seed still gives one match. The shared brain
+// (src/sim/ace.js) is not edited (Pitfall 4): this module only writes the data the brain already reads —
+// ace.patrol, ai.waypoint, ai.rally and ai.sinceFix — and filters the list of targets the brain picks from.
+//
+//   quotas(n)                           how n pilots (the team's ace left out) split: { attack, defend, hunt }
+//   inferHumanRole(h, arena, team)      the role a human plays, read from where it is and where it is heading
+//   createObjective({ arena, flags, sim })
+//     arena   the arena row the room plays in (src/net/arena.js): flag sites, routes (lanes, leash, hunt circle), bounds
+//     flags   the room's flag engine (flags.mjs): flags[team] { state, by, p, pole }
+//     sim     the room's sim (roomSim.mjs): bots (id order = slot order within a team) and humans
+//   → { think(bot, frame), targets(bot, list), onFlagEvent(ev), setScore(score), setStalemate(on), reset(),
+//       onBotRemoved(id), drainRadio(), roleOf(botId), groupOf(botId), humanRole(humanId) }
+//
+// Roles (D-07). A team's ace (slot 0, the director's spec.role 'hunt') always hunts, outside the ratio. The other pilots —
+// bots and humans together — split by quotas(): a third each, the remainder to attack first, then to defence. The bots
+// fill what the humans leave open (D-08): every INFER_EVERY frames each living human's role is read (inferHumanRole) and
+// counts once it was read CONFIRM times in a row; then the bots are dealt the open roles in slot order — a bot keeps
+// its role while it is still wanted; one that has to change must have held its role DWELL_FRAMES, and is never a carrier
+// or an attacker about to take the flag. A new role goes to the slot made for it first (the director's spec.role: the
+// medium airframes attack, the weak ones defend), so five bots fly hunt, attack, attack, defend, hunt.
+// At a two-capture difference (D-15, SCORE_SHIFT) the trailing team's quota moves one defender to attack and the leading
+// team's one attacker to defence, from the next reading on, and back when the gap closes. Nothing else here reacts to
+// the score, and nothing reacts to how the humans fare (no rubber-banding).
+//
+// What a role writes, every think (roomSim calls think every THINK_EVERY frames per bot, staggered by the bot's index):
+//   every bot  no target held → ai.sinceFix = RIVAL.searchTime, so it patrols at once instead of searching the place it
+//              last saw someone for ten seconds (T4); and a rally it has no use for is cleared (T1)
+//   carrier    (any role, the bot that carries the enemy flag) rallies home by the straight line, through its own flag
+//              (rallyThrough) and round again until it has scored — at full tier speed (D-10), alone (A3), under the
+//              stalemate's artillery too (D-16): its list of targets is empty, so it never turns to fight, and a rally
+//              comes before the brain's detour to a medkit, so a shelled carrier below half its HP still goes home
+//   chase      (D-12) a flag under its parachute or on the ground draws the CHASE_MAX nearest bots of each side within
+//              CHASE_R — the flag's enemies among attackers and hunters, its owners' defenders first — straight through it.
+//              (A flag on the ground lies under the brain's own ground margin: bots mostly take it out of the air.)
+//   escort     (D-09, D-13) while a human of the team carries, its attackers and hunters hold a loose formation behind it:
+//              ESCORT_OFFSETS turned by the carrier's heading, FORMATION_SPACING apart; defenders stay home
+//   defend     circles its own flag (routes.defend.radius) and fights only what comes within routes.defend.leash of it (T6)
+//   attack     flies a keep-right lane to the enemy flag as a chain of rally points (T2, T7): first the lane's node beside
+//              the middle — to the right of its direction of travel, so the two teams' attackers pass two lane widths
+//              apart instead of head-on — then through the flag itself. The brain drops a rally within RIVAL.rallyRadius
+//              of it, so every think re-aims it: at the node until that is reached, then at a point beyond the flag on the
+//              bot's own line through it (a rally at the flag would end 250 short of it). Inside routes.attack.commitR of
+//              a flag that is home it fights nobody and takes the flag (T3)
+//   hunt       patrols the middle (routes.hunt) and flies to an enemy carrier while there is one
+// Under a stalemate (both flags carried, setStalemate — D-16) the hunters and the defenders have one list of targets: the
+// enemy carrier and whoever flies with it.
+//
+// Targets (D-11). Near an enemy carrier that does not fly alone, a bot's list is that group — the carrier and the enemy
+// planes within ESCORT_R of it — so the brain's "nearest seen" is the nearest of the group, usually an escort, and no
+// bot forces a path to the carrier through the others. An empty list also switches off the brain's ram avoidance (T3),
+// so only two bots ever get one on purpose: the lone carrier and the attacker in its last commitR. The brain keeps a
+// target it holds without asking for the list again, so roomSim also asks targets() about that one target (targetById):
+// a carrier, a committed attacker and a leashed defender let go of a lock their role no longer allows.
+//
+// Radio (D-17): flag events queue lines as ids — { id, by: a bot's name, team } — that server.mjs sends as RADIO and the
+// client renders from its own table. Never text.
+import { Vector3 } from '../../three.module.min.js';
+import { RIVAL, ceilingLevel } from '../../src/config.js';
+
+/** The roles a pilot can have. */
+export const ROLES = Object.freeze(['defend', 'attack', 'hunt']);
+/** Frames between two thinks of one bot (≈ 3 Hz at 60 fps), and between two readings of a team's humans (5 s). */
+export const THINK_EVERY = 20, INFER_EVERY = 300;
+/** A human's role counts after this many equal readings in a row; a bot keeps a role at least DWELL_FRAMES (15 s). */
+export const CONFIRM = 2, DWELL_FRAMES = 900;
+/** A human this close to its own flag (level distance, inclusive) is defending it. */
+export const R_DEF = 350;
+/** Enemy planes this close to their carrier fly with it (D-11); the formation's spacing is the brain's own separation. */
+export const ESCORT_R = 300, FORMATION_SPACING = RIVAL.separation;
+/** Bots of one side that go for a flag off its pole, and how near they must be (the parachute takes about 25 s: 900 is 19 s of flight). */
+export const CHASE_MAX = 2, CHASE_R = 900;
+/** A bot this close to an enemy carrier picks its targets from the carrier's group; a defender fights a carrier this close to its own flag. */
+export const HUNT_CARRIER_R = 1200, DEFEND_CARRIER_R = 900;
+/** The capture difference at which one bot of each team changes sides of the field (D-15). */
+export const SCORE_SHIFT = 2;
+/** A lane node is reached within the brain's rally radius (it drops the rally there); the flag node is a circle inside the pickup cylinder. */
+export const LANE_NODE_R = RIVAL.rallyRadius, ATTACK_RADIUS = 30;
+/** An attacker this close to the enemy flag is about to take it: its role is not changed under it. */
+const HOLD_R = 250;
+/** Where the escorts fly, in the carrier's frame [right, up, forward]: two beside its tail, one behind and above, two further back. */
+export const ESCORT_OFFSETS = Object.freeze([[FORMATION_SPACING, 0, -80], [-FORMATION_SPACING, 0, -80], [0, 30, -160], [FORMATION_SPACING, 20, -200], [-FORMATION_SPACING, 20, -200]]);
+/** A chaser aims this far over a flag off its pole (the middle of its cylinder: 5 below to 40 above), and this far past it once it is close. */
+const CHASE_LIFT = 15, CHASE_THROUGH = 230, CHASE_PATROL = 40;
+/** A rally through a flag is set this far beyond it: past the brain's rally radius, so it holds until the bot is through. */
+const THROUGH = RIVAL.rallyRadius + 10;
+/** The order open roles are dealt in when a bot's own slot role is not wanted. */
+const DEAL = Object.freeze(['attack', 'defend', 'hunt']);
+const NONE = Object.freeze([]);
+
+/** How `n` pilots (the ace left out) split: a third each, the remainder to attack first, then to defence (D-07). */
+export function quotas(n) {
+    const base = Math.floor(n / 3), r = n % 3;
+    return { attack: base + (r >= 1 ? 1 : 0), defend: base + (r === 2 ? 1 : 0), hunt: base };
+}
+
+const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+
+/**
+ * The role a human of `team` is playing (D-08), from one look: { p: { x, z }, heading: { x, z } | null (level, unit
+ * length), carrying } → 'attack' with the flag; 'defend' within R_DEF of its own flag (inclusive); 'attack' when it is
+ * no nearer its own flag than the enemy's and heading for the enemy flag (cos > 0.5); else 'hunt'.
+ */
+export function inferHumanRole({ p, heading, carrying }, arena, team) {
+    if (carrying) return 'attack';
+    const own = arena.flags[team], enemy = arena.flags[1 - team], dOwn = flat(p, own), dEnemy = flat(p, enemy);
+    if (dOwn <= R_DEF) return 'defend';
+    if (heading && dEnemy <= dOwn && dEnemy > 0 && ((enemy.x - p.x) * heading.x + (enemy.z - p.z) * heading.z) / dEnemy > 0.5) return 'attack';
+    return 'hunt';
+}
+
+export function createObjective({ arena, flags, sim }) {
+    const { routes, bounds } = arena;
+    const DEFEND_RADIUS = routes.defend.radius, LEASH = routes.defend.leash, COMMIT_R = routes.attack.commitR;
+    const roles = new Map();    // bot id → { role, since, lane, leg, body, group, patrol, applied }
+    const readings = new Map(); // human id → { raw, streak, role }
+    const lastInfer = [-Infinity, -Infinity], dirty = [false, false], covered = [null, null], shift = [0, 0];
+    let stalemate = false, radio = [];
+
+    // The field, from the table: a team's direction of travel to the enemy flag, the middle, and how far a written point may lie out
+    const site = arena.flags, mid = { x: (site[0].x + site[1].x) / 2, z: (site[0].z + site[1].z) / 2 };
+    const axis = [0, 1].map(team => {
+        const dx = site[1 - team].x - site[team].x, dz = site[1 - team].z - site[team].z, d = Math.hypot(dx, dz) || 1;
+        return { x: dx / d, z: dz / d };
+    });
+    const edgeX = bounds.x - arena.caution / 2 - 5, edgeZ = bounds.z - arena.caution / 2 - 5; // just inside the line the bots turn back at
+    const softX = edgeX - 2 * CHASE_PATROL, softZ = edgeZ - 2 * CHASE_PATROL;                   // and with room for a patrol circle around the point
+    const roof = ceilingLevel - RIVAL.ceilingMargin - 10;
+    const _own = new Vector3(), _enemy = new Vector3(), _node = new Vector3(), _p = new Vector3(), _h = new Vector3();
+
+    /** Where a bot aims at team's flag pole: the height pilots fly at, kept inside the pickup cylinder and clear of the ground under it. */
+    function aim(team, out) {
+        const pole = flags.flags[team].pole, y = Math.min(roof, Math.max(pole.base + RIVAL.groundMargin + 5, Math.min(arena.starts.y, pole.top + arena.pickup.above - 10)));
+        return out.set(pole.x, y, pole.z);
+    }
+    /** Lane node k of `team`'s attackers: beside the middle, to the right of their direction of travel (+Z forward, +Y up: right is −X). */
+    function laneNode(team, k, out) {
+        const a = axis[team], lane = routes.attack.lanes[k % routes.attack.lanes.length];
+        return out.set(mid.x - a.z * lane, arena.starts.y, mid.z + a.x * lane);
+    }
+    /** A point a bot is sent to, pulled inside the line the bots turn back at (the soft line is their only brake at the wall). */
+    const keepIn = v => { v.x = Math.max(-softX, Math.min(softX, v.x)); v.z = Math.max(-softZ, Math.min(softZ, v.z)); return v; };
+    const setWaypoint = (ai, v) => { (ai.waypoint ??= new Vector3()).copy(v); };
+    /**
+     * Rally `ai` through `at`: to a point THROUGH beyond it on the bot's own line to it. The brain drops a rally within its
+     * rally radius and then patrols — random points, and a hurt bot turns away to the nearest medkit — so a rally at the flag
+     * itself ends 250 short of it; one beyond it holds until the bot is through the cylinder. Past `at` the next think turns it round.
+     */
+    function rallyThrough(ai, pos, at) {
+        const d = flat(pos, at);
+        if (d < 1 && ai.rally) return; // on the axis: the line it came by stands
+        const k = d < 1 ? 0 : THROUGH / d;
+        (ai.rally ??= new Vector3()).set(Math.max(-edgeX, Math.min(edgeX, at.x + (at.x - pos.x) * k)), at.y, Math.max(-edgeZ, Math.min(edgeZ, at.z + (at.z - pos.z) * k)));
+    }
+
+    const carries = bot => { const f = flags.flags[1 - bot.team]; return f.state === 'carried' && f.by === bot.id; };
+    /** The plane behind a flag key ('p<id>' a human, else a bot's id) while it is alive: { id (as the brain's targets name it), position, quaternion }. */
+    function plane(key) {
+        if (typeof key !== 'string') return null;
+        if (key.startsWith('p')) { const h = sim.humans.get(Number(key.slice(1))); return h && h.alive && h.posed ? h : null; }
+        const b = sim.bots.get(key);
+        return b && b.alive ? { id: b.id, team: b.team, position: b.ace.group.position, quaternion: b.ace.group.quaternion } : null;
+    }
+    /** The living enemy plane that carries `team`'s flag, or null. */
+    const enemyCarrier = team => (flags.flags[team].state === 'carried' ? plane(flags.flags[team].by) : null);
+    /** The living human of `team` that carries the enemy flag, or null (escorts form around humans only, A3). */
+    function humanCarrier(team) {
+        const f = flags.flags[1 - team];
+        if (f.state !== 'carried' || typeof f.by !== 'string' || !f.by.startsWith('p')) return null;
+        const h = plane(f.by);
+        return h && h.team === team ? h : null;
+    }
+    /** The level unit heading of a pose, written into `out` (y 0); null when it points straight up or down. */
+    function headingOf(q, out) {
+        out.set(0, 0, 1).applyQuaternion(q);
+        out.y = 0;
+        return out.lengthSq() > 1e-6 ? out.normalize() : null;
+    }
+    const teamBots = team => [...sim.bots.values()].filter(b => b.team === team); // id order: slot order within a team
+
+    // --- Roles ---------------------------------------------------------------------------------------------------
+
+    function setRole(bot, role, frame) {
+        const rec = roles.get(bot.id);
+        if (rec) { rec.role = role; rec.since = frame; rec.lane = null; rec.leg = 0; rec.applied = false; }
+        else roles.set(bot.id, { role, since: frame, lane: null, leg: 0, body: null, group: null, patrol: { center: new Vector3(), radius: 0 }, applied: false });
+    }
+    /** May `bot` be given another role now? Not before it has held this one DWELL_FRAMES, not with the flag, not about to take it. */
+    function mayChange(bot, rec, frame) {
+        if (frame - rec.since < DWELL_FRAMES || carries(bot)) return false;
+        return !(rec.role === 'attack' && bot.alive && flat(bot.ace.group.position, site[1 - bot.team]) < HOLD_R);
+    }
+
+    /** Read every living human of `team` once: a role counts from its first reading, and a new one after CONFIRM equal readings. */
+    function inferHumans(team) {
+        for (const id of readings.keys()) if (!sim.humans.has(id)) readings.delete(id);
+        for (const h of sim.humans.values()) {
+            if (h.team !== team || !h.alive || !h.posed) continue; // down or not flying yet: its last reading stands
+            const f = flags.flags[1 - team];
+            const raw = inferHumanRole({ p: h.position, heading: headingOf(h.quaternion, _h), carrying: f.state === 'carried' && f.by === `p${h.id}` }, arena, team);
+            const r = readings.get(h.id);
+            if (!r) { readings.set(h.id, { raw, streak: 1, role: raw }); continue; }
+            r.streak = raw === r.raw ? r.streak + 1 : 1;
+            r.raw = raw;
+            if (r.streak >= CONFIRM) r.role = raw;
+        }
+    }
+
+    /**
+     * Deal `team`'s bots their roles: a pure function of the slot order, the humans' read roles, the score shift and the
+     * roles held (no draw). The ace hunts; the rest fill quotas(bots + humans) less what the humans play.
+     */
+    function assign(team, frame) {
+        const mine = teamBots(team), rest = [];
+        for (const b of mine) {
+            if (b.spec?.role === 'hunt') { if (roles.get(b.id)?.role !== 'hunt') setRole(b, 'hunt', frame); } else rest.push(b);
+        }
+        const played = { attack: 0, defend: 0, hunt: 0 };
+        let humans = 0;
+        for (const h of sim.humans.values()) {
+            if (h.team !== team) continue;
+            humans++;
+            const role = readings.get(h.id)?.role;
+            if (role) played[role]++;
+        }
+        const q = quotas(rest.length + humans);
+        if (shift[team] > 0 && q.defend > 0) { q.defend--; q.attack++; }      // trailing by SCORE_SHIFT: one more goes for the flag
+        else if (shift[team] < 0 && q.attack > 0) { q.attack--; q.defend++; } // leading by it: one more stays home
+        const want = { attack: Math.max(0, q.attack - played.attack), defend: Math.max(0, q.defend - played.defend), hunt: Math.max(0, q.hunt - played.hunt) };
+        // More open roles than bots (the humans crowd one role, or were not read yet): the second hunter goes first — the ace
+        // hunts anyway — then the fuller of the other two
+        for (let over = want.attack + want.defend + want.hunt - rest.length; over > 0; over--) want[want.hunt > 0 ? 'hunt' : want.attack >= want.defend ? 'attack' : 'defend']--;
+        const free = [];
+        for (const b of rest) {
+            const rec = roles.get(b.id);
+            if (rec && want[rec.role] > 0) want[rec.role]--; else free.push(b);
+        }
+        for (const b of free) {
+            const rec = roles.get(b.id), own = b.spec?.role, next = want[own] > 0 ? own : DEAL.find(r => want[r] > 0);
+            if (!next || (rec && !mayChange(b, rec, frame))) continue; // it keeps its role for now; the open one waits for the next deal
+            want[next]--;
+            setRole(b, next, frame);
+        }
+        // Lanes: an attacker keeps its lane; a new one takes the first that is free
+        const used = new Set();
+        for (const b of rest) { const rec = roles.get(b.id); if (rec?.role === 'attack' && rec.lane !== null) { if (used.has(rec.lane)) rec.lane = null; else used.add(rec.lane); } }
+        for (const b of rest) {
+            const rec = roles.get(b.id);
+            if (rec?.role !== 'attack' || rec.lane !== null) continue;
+            let k = 0;
+            while (used.has(k)) k++;
+            rec.lane = k;
+            used.add(k);
+        }
+    }
+
+    // --- Groups: who goes for a flag off its pole, who escorts ----------------------------------------------------
+
+    /** The bots of `side` that go for team `flagTeam`'s flag while it falls or lies on the ground: at most CHASE_MAX, by role, then distance. */
+    function chasers(flagTeam, side) {
+        const f = flags.flags[flagTeam];
+        if (f.state !== 'falling' && f.state !== 'ground') return NONE;
+        const at = _p.set(f.p[0], 0, f.p[2]), list = [];
+        for (const b of sim.bots.values()) {
+            if (b.team !== side || !b.alive || carries(b)) continue;
+            const role = roles.get(b.id)?.role, d = flat(b.ace.group.position, at);
+            if (d > CHASE_R || (side !== flagTeam && role === 'defend')) continue; // the flag's enemies: attackers and hunters only
+            list.push({ b, d, first: side === flagTeam && role === 'defend' ? 0 : 1 }); // its owners: the defenders first, then anyone
+        }
+        list.sort((x, y) => x.first - y.first || x.d - y.d || x.b.index - y.b.index);
+        return list.slice(0, CHASE_MAX).map(e => e.b);
+    }
+    /** The flag `bot` is sent for (its own to return, the enemy's to catch), or null. Its own team's flag comes first. */
+    function chaseFlag(bot) {
+        for (const flagTeam of [bot.team, 1 - bot.team]) if (chasers(flagTeam, bot.team).includes(bot)) return flags.flags[flagTeam];
+        return null;
+    }
+    /** The escorts of a human carrier of `team`: its living attackers and hunters, in slot order. */
+    const escorts = team => teamBots(team).filter(b => b.alive && !carries(b) && roles.get(b.id)?.role !== 'defend');
+
+    // --- The think ---------------------------------------------------------------------------------------------
+
+    function think(bot, frame) {
+        const team = bot.team;
+        if (frame - lastInfer[team] >= INFER_EVERY) { lastInfer[team] = frame; dirty[team] = false; inferHumans(team); assign(team, frame); }
+        else if (dirty[team] || !roles.has(bot.id)) { dirty[team] = false; assign(team, frame); }
+        const rec = roles.get(bot.id);
+        if (!rec || !bot.alive) return;
+        const ace = bot.ace, ai = ace.ai, pos = ace.group.position, role = rec.role;
+        if (rec.body !== ace) { rec.body = ace; rec.leg = 0; rec.applied = false; } // a new life: the lane starts over
+        if (!rec.applied) { rec.applied = true; ai.waypoint = null; ai.rally = null; } // a new role or life: nothing of the old leg is kept
+        if (ai.targetId == null) ai.sinceFix = RIVAL.searchTime; // T4: no ten-second search of the place it last saw someone
+        const own = aim(team, _own), enemy = aim(1 - team, _enemy), patrol = ace.patrol = rec.patrol;
+
+        if (carries(bot)) { // the runner: the straight line home, alone, at full speed — under the stalemate's artillery too (D-10, D-16)
+            rec.group = null; rec.leg = 0;
+            patrol.center.copy(own); patrol.radius = ATTACK_RADIUS;
+            rallyThrough(ai, pos, own); // re-aimed every think (T7): through its own flag, and round again while that one is not home
+            setWaypoint(ai, own);
+            return;
+        }
+        const loose = chaseFlag(bot), carrier = loose || role === 'defend' ? null : humanCarrier(team);
+        rec.group = loose ? 'chase' : carrier ? 'escort' : null;
+        if (rec.group || role !== 'attack') ai.rally = null; // T1: only an attacker on its lane (and a carrier) keeps a rally
+
+        if (loose) { // D-12: through the flag — straight at it from afar, then at a point beyond it, so the brain does not swap the leg for a patrol point
+            const at = patrol.center.set(loose.p[0], Math.min(roof, loose.p[1] + CHASE_LIFT), loose.p[2]), d = flat(pos, at);
+            patrol.radius = CHASE_PATROL;
+            if (d > CHASE_THROUGH || d < 1) setWaypoint(ai, at);
+            else setWaypoint(ai, keepIn(_p.set(at.x + (at.x - pos.x) / d * CHASE_THROUGH, at.y, at.z + (at.z - pos.z) / d * CHASE_THROUGH)));
+            return;
+        }
+        if (carrier) { // D-09, D-13: a loose formation behind the human carrier, turned with its heading
+            const mates = escorts(team), k = Math.max(0, mates.indexOf(bot)), [right, up, fwd] = ESCORT_OFFSETS[k % ESCORT_OFFSETS.length];
+            const h = headingOf(carrier.quaternion, _h) ?? _h.set(axis[1 - team].x, 0, axis[1 - team].z), c = carrier.position;
+            keepIn(patrol.center.set(c.x - h.z * right + h.x * fwd, c.y + up, c.z + h.x * right + h.z * fwd));
+            patrol.radius = CHASE_PATROL;
+            setWaypoint(ai, patrol.center);
+            if (covered[team] !== flags.flags[1 - team].by) { covered[team] = flags.flags[1 - team].by; say('covering', bot); }
+            return;
+        }
+        if (role === 'attack') { // T2, T7: the lane's node, then the flag, as a chain of rally points
+            const node = laneNode(team, rec.lane ?? 0, _node), a = axis[team];
+            if (rec.leg === 0 && (flat(pos, node) <= LANE_NODE_R || (pos.x - mid.x) * a.x + (pos.z - mid.z) * a.z > 0)) rec.leg = 1; // at the node, or past the middle already
+            patrol.center.copy(enemy); patrol.radius = ATTACK_RADIUS;
+            if (rec.leg === 0) { if (!ai.rally || flat(ai.rally, node) > 5) (ai.rally ??= new Vector3()).copy(node); } // the chain: re-set whenever the brain dropped it
+            else rallyThrough(ai, pos, enemy);
+            setWaypoint(ai, rec.leg === 0 ? node : enemy);
+            return;
+        }
+        const foe = enemyCarrier(team);
+        if (role === 'defend') {
+            patrol.center.copy(own); patrol.radius = DEFEND_RADIUS;
+            if (stalemate && foe) setWaypoint(ai, keepIn(_p.copy(foe.position))); // D-16: nobody can score until a carrier is down
+            else if (!ai.waypoint || flat(ai.waypoint, own) > LEASH) { // a first leg on the circle: a point of its own, from its index (no draw)
+                const t = bot.index * 2.399963;
+                setWaypoint(ai, _p.set(own.x + Math.cos(t) * DEFEND_RADIUS, own.y, own.z + Math.sin(t) * DEFEND_RADIUS));
+            }
+            return;
+        }
+        patrol.center.set(routes.hunt.center.x, arena.starts.y, routes.hunt.center.z); patrol.radius = routes.hunt.radius; // hunt
+        if (foe) setWaypoint(ai, keepIn(_p.copy(foe.position)));
+    }
+
+    // --- Targets -----------------------------------------------------------------------------------------------
+
+    /** The list the brain picks `bot`'s target from: `list` is everyone it may hunt (roomSim targetsFor). */
+    function targets(bot, list) {
+        if (carries(bot)) return NONE; // the lone runner never turns to fight
+        const team = bot.team, pos = bot.ace.group.position, role = roles.get(bot.id)?.role, home = site[team];
+        const foe = enemyCarrier(team), all = stalemate && role !== 'attack'; // D-16: hunters and defenders throw everything at the carrier
+        if (role === 'attack' && flags.flags[1 - team].state === 'home' && flat(pos, site[1 - team]) < COMMIT_R) return NONE; // committed to the pickup (T3)
+        if (role === 'defend' && !(all && foe)) { // T6: the leash, and a carrier making off with the flag
+            return list.filter(t => flat(t.position, home) <= LEASH || (foe && t.id === foe.id && flat(t.position, home) <= DEFEND_CARRIER_R));
+        }
+        if (foe && (all || flat(foe.position, pos) <= HUNT_CARRIER_R)) { // D-11: the carrier's group; the nearest of it is the brain's pick
+            const group = list.filter(t => t.id === foe.id || flat(t.position, foe.position) <= ESCORT_R);
+            if (group.length >= (all ? 1 : 2)) return group;
+        }
+        return list;
+    }
+
+    // --- Events, score, radio ----------------------------------------------------------------------------------
+
+    /** Queue radio line `id`, spoken by `bot` (D-17: an id and a name from the roster, never text). */
+    function say(id, bot) { radio.push({ id, by: bot.name, team: bot.team }); }
+    /** Who speaks for `team`: its first living defender, else its first living bot other than `not`; null with no bot up. */
+    function speaker(team, not = null) {
+        const up = teamBots(team).filter(b => b.alive && b.id !== not);
+        return up.find(b => roles.get(b.id)?.role === 'defend') ?? up[0] ?? null;
+    }
+
+    /** A flag event of the engine (pickup, catch, drop, return, capture, landed): the radio lines it brings. */
+    function onFlagEvent(ev) {
+        if (!ev || (ev.type !== 'pickup' && ev.type !== 'catch' && ev.type !== 'drop' && ev.type !== 'return' && ev.type !== 'capture')) return;
+        const flagTeam = ev.type === 'capture' ? 1 - ev.team : ev.team, bot = typeof ev.by === 'string' ? sim.bots.get(ev.by) ?? null : null;
+        covered[1 - flagTeam] = null; // whoever carried it does not any more, or someone new does: the next escort says so again
+        if (ev.type === 'pickup' || ev.type === 'catch') {
+            if (bot) say('took', bot);
+            const loser = speaker(flagTeam);
+            if (loser) say('lost', loser);
+        } else if (ev.type === 'return') {
+            if (bot) say('returned', bot);
+        } else if (ev.type === 'drop') {
+            const mate = speaker(1 - flagTeam, ev.by);
+            if (mate) say('dropped', mate);
+        }
+    }
+
+    /** The capture score (D-15): at SCORE_SHIFT apart the trailing team attacks with one more and the leader defends with one more, from the next reading. */
+    function setScore(score) {
+        const a = Number(score?.[0]) || 0, b = Number(score?.[1]) || 0;
+        shift[0] = b - a >= SCORE_SHIFT ? 1 : a - b >= SCORE_SHIFT ? -1 : 0;
+        shift[1] = -shift[0];
+    }
+    /** Both flags are carried (the flag engine's stalemate): nobody can score until a carrier is down (D-16). */
+    function setStalemate(on) { stalemate = !!on; }
+    /** A fresh match: every role is dealt again from the slots, every human is read again, the score is level. */
+    function reset() {
+        roles.clear(); readings.clear();
+        lastInfer[0] = lastInfer[1] = -Infinity;
+        dirty[0] = dirty[1] = false;
+        covered[0] = covered[1] = null;
+        shift[0] = shift[1] = 0;
+        stalemate = false; radio = [];
+    }
+    /** A bot left the room (a human took its slot): its role is open again at its team's next think. */
+    function onBotRemoved(id) {
+        const bot = sim.bots.get(id);
+        if (roles.delete(id) && bot) dirty[bot.team] = true;
+    }
+    /** The radio lines queued since the last call. */
+    function drainRadio() { const out = radio; radio = []; return out; }
+
+    return {
+        think, targets, onFlagEvent, setScore, setStalemate, reset, onBotRemoved, drainRadio,
+        roleOf: id => roles.get(id)?.role,
+        groupOf: id => roles.get(id)?.group ?? null,
+        humanRole: id => readings.get(id)?.role,
+    };
+}

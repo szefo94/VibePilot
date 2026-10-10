@@ -29,8 +29,12 @@
 // Arena rooms (`arena`: a src/net/arena.js ARENAS row — capture the flag, D-05): spawns are drawn with arenaRespawn around
 // the team's start behind its own flag, the fallback rings sit just outside that disk and never past the arena's wall, and
 // every bot is an arena bot (roomSim makeAce, R2): no rally to the TDM pole, a patrol inside the arena (the hunters' circle
-// until the roles of plan 04) and no farming — the bases are scenery in capture the flag, and a farming bot leaves its
-// post. Without `arena` every draw is exactly what it always was.
+// until the room's objective layer writes its role's) and no farming — the bases are scenery in capture the flag, and a
+// farming bot leaves its post. Each arena bot's spec also names the role its slot is made for (roles.mjs deals from it):
+// slot 0, the ace, is 'hunt' — always, outside the ratio (D-07); the medium airframes 'attack' (they carry: the measured
+// capture rate fell from 0.88 to 0.19 a match with one attacker on a weak slot), the weak ones 'defend'. A bot trimmed for
+// a joining human is reported to the objective layer first (onBotRemoved), so its role is dealt again.
+// Without `arena` every draw is exactly what it always was.
 import { RIVAL } from '../../src/config.js';
 import { arenaPatrol, arenaRespawn, arenaSpawn, zoneOf } from '../../src/net/arena.js';
 import { LIMITS, TEAM_SIZE, cleanName, teamRespawn, teamSpawn } from '../../src/net/protocol.js';
@@ -55,8 +59,10 @@ export function createBotDirector(sim, rng, { teamSize = TEAM_SIZE, arena = null
     const rings = arena ? RINGS.map((_, i) => arena.respawn.radius + RING_GAP + i * RING_STEP) : RINGS;
     /** One random spawn for `team`: the arena's disk behind its own flag, or TDM's around the team start. */
     const draw = team => (arena ? arenaRespawn(arena, team, rng) : teamRespawn(team, rng));
-    /** What an arena bot is (roomSim makeAce): no pole rally, the arena's patrol, no farming. Nothing for a TDM bot. */
-    const arenaSpec = team => (arena ? { rally: false, patrol: arenaPatrol(arena, team, 'hunt'), farms: false } : null);
+    /** The role slot `slot` is made for: the ace hunts, the medium airframes attack, the weak ones defend. */
+    const slotRole = slot => (slot === 0 ? 'hunt' : BOT_SLOTS[slot % BOT_SLOTS.length] === 'medium' ? 'attack' : 'defend');
+    /** What an arena bot is (roomSim makeAce): no pole rally, the arena's patrol, no farming, its slot's role. Nothing for a TDM bot. */
+    const arenaSpec = (team, slot) => (arena ? { rally: false, patrol: arenaPatrol(arena, team, 'hunt'), farms: false, role: slotRole(slot) } : null);
 
     /** Every aircraft in the room a spawn must keep clear of: living bots and humans with a pose. */
     function busy() {
@@ -111,12 +117,16 @@ export function createBotDirector(sim, rng, { teamSize = TEAM_SIZE, arena = null
         for (const team of [0, 1]) {
             const want = Math.max(0, Math.min(teamSize, teamSize - (humansPerTeam[team] | 0)));
             const mine = slots[team];
-            while (mine.length > want) sim.removeBot(mine.pop()); // the weakest slot leaves first
+            while (mine.length > want) { // the weakest slot leaves first
+                const id = mine.pop();
+                sim.objective?.onBotRemoved(id); // an objective room deals its role again (roles.mjs); TDM has none
+                sim.removeBot(id);
+            }
             while (mine.length < want) {
                 const s = spawnPoint(team);
                 const taken = takenNames(humanNames);
                 const name = (mine.length === 0 ? freeWanted(wanted?.[team], taken) : null) ?? pickCallsign(rng, taken) ?? `Bot ${sim.bots.size + 1}`;
-                mine.push(sim.addBot({ name, team, tierName: BOT_SLOTS[mine.length % BOT_SLOTS.length], p: s.p, q: s.q, ...arenaSpec(team) }).id);
+                mine.push(sim.addBot({ name, team, tierName: BOT_SLOTS[mine.length % BOT_SLOTS.length], p: s.p, q: s.q, ...arenaSpec(team, mine.length) }).id);
             }
         }
         return true;
