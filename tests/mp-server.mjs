@@ -1992,5 +1992,115 @@ await tlsSrv.close();
     for (const c of [red, blue]) c.ws.close();
     await wsrv.close();
 }
+
+// The stalemate breaker (CTF-02, D-04, plan 03): while both flags are carried nobody can capture. After a minute of it the
+// server shells both carriers every 3 s, harder each time — BOT_FIRE w 'flak' from 'ARTILLERY' to each carrier alone, FLAG
+// flak to the room for the bursts — and, because a player's HP is its own report, downs a carrier itself once the flak it
+// has sent reaches that pilot's max HP. The first carrier down drops its flag and the shelling stops; no flag is sent home
+// and the score never moves. The minute is skipped with the flag engine's test clock (_debugNow)
+{
+    const fsrv = await startMpServer({ port: 0, log: () => {}, match: { warmupMs: 0, timeLimitMs: 0, resultsMs: 5000 } }), url = `ws://127.0.0.1:${fsrv.port}`, http = `http://127.0.0.1:${fsrv.port}`;
+    const A = ARENAS.islands, room = () => fsrv.debugRoom('ctf:flak');
+    const pole = team => flagPole(A, team, groundLevel), clothY = team => pole(team).top - FLAG.clothH / 2;
+    const sc = c => room().players.get(c.first.id);
+    /** `c` reports `p` (with its max HP `mh`) from `from`, where the test puts its accepted pose first. */
+    const report = async (c, p, from, mh = 100) => {
+        Object.assign(sc(c), { p: from, at: Date.now(), strikes: 0 });
+        c.ws.send(encode(MSG.STATE, { p, q: [0, 0, 0, 1], s: 0.5, hp: mh, mh }));
+        await barrier(c);
+    };
+    const takeFlag = (c, team, mh) => report(c, [pole(team).x + 40, clothY(team), pole(team).z], [pole(team).x + 50, clothY(team), pole(team).z], mh);
+    const park = (c, mh) => { const p = [...c.first.spawn.p]; return report(c, p, [p[0] - 10, p[1], p[2]], mh); };
+    const flak = c => got(c, MSG.BOT_FIRE).filter(m => m.w === 'flak');
+    const bursts = c => got(c, MSG.FLAG).filter(m => Array.isArray(m.flak));
+    /** The next burst: the engine's clock jumps `ms`, and `c` has been sent one more BOT_FIRE flak. */
+    const burst = async (c, ms = 3000) => { const n = flak(c).length; room().flags._debugNow(ms); return until(() => flak(c).length > n, 3000); };
+
+    const red = await client({ mode: 'ctf', room: 'flak', name: 'Red' }, url), RK = `p${red.first.id}`;
+    const blue = await client({ mode: 'ctf', room: 'flak', name: 'Blue' }, url), BK = `p${blue.first.id}`;
+    const watcher = await client({ mode: 'ctf', room: 'flak', name: 'Watcher' }, url); // Red's second pilot: carries nothing
+    await report(watcher, [-300, 60, -300], [-310, 60, -300]);                 // out of the way: a flag dropped at a start must not be caught by it
+    await takeFlag(red, 1, 100);
+    await takeFlag(blue, 0, 110);                                              // Blue reports the cap's max HP (level 3: 110)
+    await until(() => room().flags.flags[1].by === RK && room().flags.flags[0].by === BK, 3000);
+    await park(red, 100); await park(blue, 110);                               // each in its own safe area, clear of every cylinder
+    await until(() => room().flags.snapshot().stalemate !== null, 3000);
+    const st0 = room().flags.snapshot().stalemate, quiet = flak(red).length === 0 && flak(blue).length === 0 && bursts(watcher).length === 0;
+    const b1 = await burst(red, 60000);
+    await until(() => flak(blue).length > 0 && bursts(watcher).length > 0, 3000);
+    const f1 = bursts(watcher)[0];
+    const b2 = await burst(red);
+    await until(() => flak(blue).length > 1 && bursts(watcher).length > 1, 3000);
+    const f2 = bursts(watcher)[1], shot = m => JSON.stringify({ dmg: m.dmg, w: m.w, bot: m.bot, team: m.team });
+    const SHOT = dmg => JSON.stringify({ dmg, w: 'flak', bot: 'ARTILLERY', team: null });
+    const toBoth = b1 && b2 && [red, blue].every(c => flak(c).length === 2 && shot(flak(c)[0]) === SHOT(8) && shot(flak(c)[1]) === SHOT(12)) && flak(watcher).length === 0;
+    const at = (m, key, c) => { const e = m?.flak.find(q => q.key === key); return !!e && JSON.stringify(e.p) === JSON.stringify(sc(c).p) && Number.isInteger(e.n); };
+    const toRoom = f1?.flak.length === 2 && f1.ev === undefined && at(f1, RK, red) && at(f1, BK, blue) && f1.flak.every(e => e.n === 0) && f2?.flak.every(e => e.n === 1)
+        && f1.flags.every(f => f.state === 'carried') && f1.stalemate?.since === st0.since && f1.stalemate.next === st0.since + 63000 && f2.stalemate.next === st0.since + 66000
+        && bursts(red).length === 2 && bursts(blue).length === 2;
+    check('stalemateArtillery', quiet && st0.next === st0.since + 60000 && toBoth && toRoom && sc(red).flak === 20 && sc(blue).flak === 20
+        && sc(red).alive && sc(blue).alive && JSON.stringify(room().score) === '[0,0]' && room().flags.flags.every(f => f.state === 'carried'),
+        { quiet, st0, toBoth, toRoom, red: flak(red), f1, f2: f2?.flak });
+
+    // artilleryForcesDown (T-04-09): Red ignores the damage — it goes on reporting full HP. The server's own total decides:
+    // 8 + 12 + 16 + 20 + 24 = 80 leaves it flying, the sixth burst (28 → 108) reaches its max HP of 100 and it is down
+    const liar = setInterval(() => { if (red.ws.readyState === red.ws.OPEN) red.ws.send(encode(MSG.STATE, { p: [...red.first.spawn.p], q: [0, 0, 0, 1], s: 0.5, hp: 100, mh: 100 })); }, 100);
+    const downs = c => got(c, MSG.DOWN).filter(m => m.id === red.first.id);
+    for (let i = 0; i < 3; i++) await burst(red);                              // bursts 3, 4, 5: 16, 20, 24
+    await until(() => flak(blue).length === 5, 3000);
+    await barrier(red);
+    const holding = sc(red).alive && sc(red).hp === 100 && sc(red).flak === 80 && downs(watcher).length === 0 && flak(red).length === 5 && flak(red).at(-1).dmg === 24;
+    const xp0 = got(blue, MSG.XP).length, drops0 = got(watcher, MSG.FLAG).filter(m => m.ev?.type === 'drop').length;
+    await burst(red);                                                          // the sixth: 28
+    await until(() => downs(watcher).length > 0 && got(watcher, MSG.FLAG).filter(m => m.ev?.type === 'drop').length > drops0, 3000);
+    clearInterval(liar);
+    await barrier(blue);
+    const d = downs(watcher)[0], drop = got(watcher, MSG.FLAG).filter(m => m.ev?.type === 'drop').at(-1), stats = room().stats;
+    const forced = flak(red).length === 6 && flak(red).at(-1).dmg === 28 && d?.by === null && d.byTeam === null && d.bot === null && d.flak === true && downs(red)[0]?.flak === true
+        && sc(red).alive === false && drop?.ev.team === 1 && drop.ev.by === RK && drop.flags[1].state === 'falling' && room().flags.flags[1].state === 'falling';
+    // Blue took the same six bursts (108) and has 110: it flies on with Red's flag. The stalemate is over — no more shells
+    const spared = flak(blue).length === 6 && sc(blue).flak === 108 && sc(blue).alive && room().flags.flags[0].by === BK && room().flags.snapshot().stalemate === null;
+    const n1 = bursts(watcher).length;
+    for (let i = 0; i < 3; i++) { room().flags._debugNow(3000); await wait(120); }
+    const over = flak(blue).length === 6 && flak(red).length === 6 && bursts(watcher).length === n1 && n1 === 6;
+    const unscored = JSON.stringify(room().score) === '[0,0]' && stats[RK]?.d === 1 && stats[RK].k === 0 && stats[BK] === undefined && got(blue, MSG.XP).length === xp0;
+    await revive(room(), red);
+    const newLife = sc(red).alive && sc(red).flak === 0;                       // the total is one life's
+    check('artilleryForcesDown', holding && forced && spared && over && unscored && newLife, { holding, forced, spared, over, unscored, newLife, down: d, drop: drop?.ev, stats, flakBlue: sc(blue).flak });
+    for (const c of [red, blue, watcher]) c.ws.close();
+
+    // artilleryHitsBotCarrier: a server bot carrying a flag in a stalemate takes the same shells off its HP in the sim, and
+    // goes down from them at 0 like any bot — a crash, nobody's kill — which releases its flag. One pilot a side (ts 1): the
+    // human is Red, so the room's one bot is Blue's
+    const SEED = 4343, key = 'ctf:botflak', broom = () => fsrv.debugRoom(key);
+    const M = manifest(SEED, 'ctf', [field(-150, -800, 26, 26, (i, j) => 60 + i * 0.1 + j * 0.05)], []); // an islet under the Red flag site: the sim needs a manifest
+    const h = await client({ mode: 'ctf', room: 'botflak', name: 'Solo', seed: SEED, rules: { ts: 1 } }, url), HK = `p${h.first.id}`;
+    h.ws.send(encode(MSG.WORLD_HASH, { h: manifestHash(M) }));
+    const up = await postWorld(http, key, await nextToken(h, 0), JSON.stringify(M));
+    await until(() => broom().sim?.bots.size === 1, 3000);
+    const bot = [...broom().sim.bots.values()][0], hsc = () => broom().players.get(h.first.id), bpole = t => broom().flags.flags[t].pole;
+    const hreport = async (p, from) => { Object.assign(hsc(), { p: from, at: Date.now(), strikes: 0 }); h.ws.send(encode(MSG.STATE, { p, q: [0, 0, 0, 1], s: 0.5, hp: 100, mh: 100 })); await barrier(h); };
+    const cy = t => bpole(t).top - FLAG.clothH / 2;
+    await hreport([bpole(1).x + 40, cy(1), bpole(1).z], [bpole(1).x + 50, cy(1), bpole(1).z]); // Solo takes Blue's flag …
+    await until(() => broom().flags.flags[1].by === HK, 3000);
+    await hreport([...h.first.spawn.p], [h.first.spawn.p[0] - 10, h.first.spawn.p[1], h.first.spawn.p[2]]); // … and waits at its start
+    bot.ace.group.position.set(bpole(0).x + 25, cy(0), bpole(0).z);            // the bot is put into Red's cylinder: the engine gives it the flag
+    const took = await until(() => broom().flags.flags[0].by === bot.id, 3000);
+    await until(() => broom().flags.snapshot().stalemate !== null, 3000);
+    const hp0 = bot.ace.hp, fl0 = flak(h).length;
+    broom().flags._debugNow(60000);
+    await until(() => flak(h).length > fl0, 3000);
+    const shelled = bot.alive && Math.abs(hp0 - bot.ace.hp - 8) < 1e-9 && flak(h).at(-1)?.dmg === 8 && bursts(h).at(-1)?.flak.some(e => e.key === bot.id && e.n === 0 && e.p.every(Number.isFinite));
+    bot.ace.hp = 5;                                                            // nearly done for: the next shell (12) is its last
+    const downsBefore = got(h, MSG.BOT_DOWN).length;
+    broom().flags._debugNow(3000);
+    await until(() => got(h, MSG.BOT_DOWN).length > downsBefore, 3000);
+    const bd = got(h, MSG.BOT_DOWN).at(-1), released = got(h, MSG.FLAG).filter(m => m.ev && m.ev.team === 0 && (m.ev.type === 'drop' || m.ev.reason === 'outside')).at(-1);
+    check('artilleryHitsBotCarrier', h.first.team === 0 && bot.team === 1 && up.status === 200 && took && shelled && bd?.bot === bot.id && bd.crash === true && bd.by === null && bd.byBot === null
+        && !bot.alive && !!released && broom().flags.flags[0].by === null && broom().flags.snapshot().stalemate === null && JSON.stringify(broom().score) === '[0,0]',
+        { took, shelled, hp0, hp: bot.ace.hp, bd, released: released?.ev, score: broom().score });
+    h.ws.close();
+    await fsrv.close();
+}
 console.log(failures ? `${failures} failure(s)` : 'all passed');
 process.exit(failures ? 1 : 0);

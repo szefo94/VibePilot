@@ -9,7 +9,7 @@
 //   createFlags({ arena, heightAt })
 //     arena     the arena object (src/net/arena.js ARENAS row): flag sites, the pickup cylinder, the bounds and the caution band
 //     heightAt  (x, z) → ground height: the room's World Manifest terrain (the sea floor until it arrives)
-//   → { flags, step, drop, reset, snapshot }
+//   → { flags, step, drop, reset, snapshot, _debugNow }
 //
 // A flag is { team, state, by, p: [x, y, z], since, pole, p0, t0, vy, floor }:
 //   home      on its pole (pole: { x, z, base, top }); p is the middle of the cloth
@@ -35,11 +35,19 @@
 //                                    out of the air or off the ground            → { type: 'catch', team, by, byTeam }
 //     3. captures: a living carrier inside its own flag's cylinder while its own flag is exactly 'home' — the carried
 //        flag goes home                                                          → { type: 'capture', team: the carrier's, by, byTeam }
+//     4. the stalemate (CTF-02, D-04): while both flags are carried nobody can capture. Once both have been carried for
+//        STALEMATE_MS of this clock without a break, the artillery opens up on both carriers, one burst each every
+//        FLAK_PERIOD_MS, harder every time (FLAK_DAMAGE, the last value repeating)   → { type: 'flak', team, key, dmg, n }
+//        per carried flag (key: its carrier; n: the burst's number from 0). The engine only keeps the schedule: server.mjs
+//        delivers the damage. The moment either flag leaves its carrier — a drop, a capture, a reset — the stalemate is
+//        over and a later one starts its STALEMATE_MS afresh. A flag never goes home for a stalemate.
 //     `team` is the flag's team, except for a capture: there it is the team that scored.
 //   drop(key)    plane `key` is gone: the flag it carried is released → { type: 'drop', team, by } (it falls), or
 //                { type: 'return', team, by: null, reason: 'outside' } (beyond the caution line: home at once), or null (none carried)
 //   reset()      both flags home, poles on the current terrain (a fresh match; the World Manifest arriving)
-//   snapshot()   { now, flags: [{ team, state, by, p }] } — a falling flag also carries { p0, t0, vy, floor } — FLAG / WELCOME.ctf
+//   snapshot()   { now, flags: [{ team, state, by, p }], stalemate } — a falling flag also carries { p0, t0, vy, floor };
+//                stalemate is null, or { since, next }: this clock when both flags were first carried, and at the next burst — FLAG / WELCOME.ctf
+//   _debugNow(ms) tests only: this clock jumps ms ahead (a minute of stalemate without a minute of test); nothing else is stepped
 import { waterLevel } from '../../src/config.js';
 import { flagPole, insideCylinder, zoneOf } from '../../src/net/arena.js';
 import { FLAG } from '../../src/net/teamFlag.js';
@@ -50,16 +58,25 @@ export const GROUND_RETURN_MS = 30000;
 export const FALL_S = 25, FALL_MIN = 4;
 /** A falling flag this close to its floor has landed (half the wire's rounding step: a sum of slices may stop a hair short). */
 const LANDED = 0.005;
+/**
+ * The stalemate breaker (D-04): both flags carried for STALEMATE_MS, then a burst on each carrier every FLAK_PERIOD_MS.
+ * FLAK_DAMAGE is the damage of burst 0, 1, 2 …; every burst after the list's end does its last value (T-04-11: never more).
+ */
+export const STALEMATE_MS = 60000, FLAK_PERIOD_MS = 3000, FLAK_DAMAGE = Object.freeze([8, 12, 16, 20, 24, 28, 32, 36, 40]);
 
 const r2 = v => +v.toFixed(2), r4 = v => +v.toFixed(4);
 
 export function createFlags({ arena, heightAt }) {
     const flags = [0, 1].map(team => ({ team, state: 'home', by: null, p: [0, 0, 0], since: 0, pole: null, p0: null, t0: 0, vy: 0, floor: 0 }));
     let clock = 0; // the match-clock ms this engine has been stepped: what a fall is timed by
+    const stalemate = { since: null, nextAt: null, n: 0 }; // both flags carried since; the next burst; bursts fired so far
+    /** No stalemate (any more): a later one counts its STALEMATE_MS from its own start. */
+    function calm() { stalemate.since = stalemate.nextAt = null; stalemate.n = 0; }
 
     /** Nothing of a fall is left on f. */
     function settle(f) { f.p0 = null; f.t0 = 0; f.vy = 0; }
     function toHome(f) {
+        calm(); // a flag that is home is not carried: whatever stalemate there was is over
         f.state = 'home'; f.by = null; f.since = 0; f.floor = 0;
         settle(f);
         f.p = [f.pole.x, r2(f.pole.top - FLAG.clothH / 2), f.pole.z];
@@ -69,6 +86,7 @@ export function createFlags({ arena, heightAt }) {
      * rule share it). Inside the safe area it falls under its parachute; beyond the caution line it is home at once.
      */
     function release(f) {
+        calm(); // the first carrier down ends the stalemate, even if the flag is caught again in the very next step
         const by = f.by, [x, y, z] = f.p;
         if (zoneOf(arena, x, z) !== 'safe') { toHome(f); return { type: 'return', team: f.team, by: null, reason: 'outside' }; }
         const floor = r2(Math.max(heightAt(x, z), waterLevel) + 1), top = Math.max(y, floor); // a carrier that crashed lets go on the floor
@@ -131,6 +149,14 @@ export function createFlags({ arena, heightAt }) {
             toHome(theirs);
             events.push({ type: 'capture', team: pl.team, by: pl.key, byTeam: pl.team });
         }
+        if (flags.every(f => f.state === 'carried')) { // 4. the stalemate, on the same clock: one burst a carrier, never two in a step
+            if (stalemate.since === null) { stalemate.since = clock; stalemate.nextAt = clock + STALEMATE_MS; stalemate.n = 0; }
+            else if (clock >= stalemate.nextAt) {
+                const n = stalemate.n++, dmg = FLAK_DAMAGE[Math.min(n, FLAK_DAMAGE.length - 1)];
+                for (const f of flags) events.push({ type: 'flak', team: f.team, key: f.by, dmg, n });
+                stalemate.nextAt += FLAK_PERIOD_MS;
+            }
+        } else calm();
         return events;
     }
 
@@ -141,8 +167,12 @@ export function createFlags({ arena, heightAt }) {
     }
 
     const snapshot = () => ({ now: clock, flags: flags.map(f => ({ team: f.team, state: f.state, by: f.by, p: f.p.map(r2),
-        ...(f.state === 'falling' ? { p0: f.p0.map(r2), t0: f.t0, vy: r4(f.vy), floor: f.floor } : null) })) });
+        ...(f.state === 'falling' ? { p0: f.p0.map(r2), t0: f.t0, vy: r4(f.vy), floor: f.floor } : null) })),
+    stalemate: stalemate.since === null ? null : { since: stalemate.since, next: stalemate.nextAt } });
+
+    /** Tests only: the engine's clock jumps `ms` ahead. Nothing is stepped — the next step() finds the later time. */
+    function _debugNow(ms) { clock += ms; }
 
     reset();
-    return { flags, step, drop, reset, snapshot };
+    return { flags, step, drop, reset, snapshot, _debugNow };
 }

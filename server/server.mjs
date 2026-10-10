@@ -40,6 +40,11 @@
 // The arena's wall (D-05): an arena room is bounded by the table's hard bounds. A pose the server accepted that lies past
 // them is that pilot's death at once (DOWN wall: true — nobody's kill, nobody's point); the room's bots turn back before
 // the wall and go down past it too (sim/roomSim.mjs), and they spawn and patrol inside the arena (sim/botDirector.mjs).
+// The stalemate (D-04): while both flags are carried nobody can capture; after a minute of it the flag engine schedules
+// artillery on both carriers (sim/flags.mjs 'flak' events) and the server delivers it — the one damage the server itself
+// originates: BOT_FIRE w 'flak' to a human carrier, HP off a bot carrier in the sim, FLAG flak to the room for the bursts.
+// A player's HP is its own report, so the server also adds up the flak it has sent each carrier this life and downs the
+// pilot itself (DOWN flak: true) once that reaches its max HP: ignoring the damage holds no stalemate (T-04-09).
 // One default room per mode ('lobby') is always listed; a room starts running when its first player joins. Only the game's own files are served over HTTP.
 // When its last player leaves, a room is kept emptyRoomTtlMs (paused: its bots don't fly, nothing scores) with its seed,
 // manifest, score and bots, so a player who rejoins carries on; after that it is deleted (0: at once).
@@ -277,7 +282,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         const s = c.team === null ? (respawn ? respawnPoint(c.slot) : spawnSlot(c.slot))
             : arena ? (respawn ? arenaRespawn(arena, c.team) : arenaSpawn(arena, c.team, k()))
             : respawn ? teamRespawn(c.team) : teamSpawn(c.team, k());
-        Object.assign(c, { p: s.p, q: s.q, s: 0.3, hp: c.mh ?? 100, f: 0, alive: true, at: Date.now(), strikes: 0, respawnAt: 0, lastPvpHit: null });
+        Object.assign(c, { p: s.p, q: s.q, s: 0.3, hp: c.mh ?? 100, f: 0, alive: true, at: Date.now(), strikes: 0, respawnAt: 0, lastPvpHit: null, flak: 0 }); // flak: the artillery damage sent this life
         c.room.sim?.combat.clearHit(c.id); // a new life: no kill credit carries over from the last one (CR-03)
         const now = performance.now(); // the sim's clock: bot fire can't hurt a fresh spawn for GRACE_PERIOD
         c.graceUntil = now + GRACE_PERIOD * 1000; // kept for syncBots: on join the sim doesn't know this human yet (WR-01)
@@ -503,8 +508,9 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
      * `collision` ({ bot } or { player }: the plane it collided with) is server-internal only — set by the ram paths the
      * server checked, never from a client message (T-adz-01): the partner, when an enemy still in the room, gets the kill.
      * `extra` is server-internal too: the server's own reason for this death, merged into DOWN — { wall: true } (the pose
-     * it accepted lies past the arena's wall). Such a death is nobody's kill: no relayed hit, no bot's last hit and no
-     * hint is credited (any last-hit record is used up all the same), so it scores as a death with no enemy credit.
+     * it accepted lies past the arena's wall) or { flak: true } (the stalemate's artillery has dealt it its whole max HP).
+     * Such a death is nobody's kill: no relayed hit, no bot's last hit and no hint is credited (any last-hit record is
+     * used up all the same), so it scores as a death with no enemy credit.
      */
     function downPlayer(c, m, collision = null, extra = null) {
         const room = c.room, mode = MODES[room.mode];
@@ -536,7 +542,8 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         const botKey = bot && (shot || hostListsBot(room, bot)) ? `b:${bot}` : null;
         scoreDeath(room, `p${c.id}`, c.team, killer ? `p${killer.id}` : botKey, byTeam,
             { xp: killer ? PVP_KILL_XP : 0, weapon: killer ? c.lastPvpHit?.w ?? null : null, victimTier: null, victimHuman: true });
-        log(paint('31', extra?.wall ? `✕ ${c.name}#${c.id} hit the wall` : `☠ ${killer ? `${killer.name}#${killer.id} ➜ ` : bot ? `${bot} (bot) ➜ ` : ''}${c.name}#${c.id} down`) + paint('2', ` · ${room.key}`));
+        log(paint('31', extra?.wall ? `✕ ${c.name}#${c.id} hit the wall` : extra?.flak ? `✕ ${c.name}#${c.id} shelled down with the flag`
+            : `☠ ${killer ? `${killer.name}#${killer.id} ➜ ` : bot ? `${bot} (bot) ➜ ` : ''}${c.name}#${c.id} down`) + paint('2', ` · ${room.key}`));
     }
 
     /**
@@ -913,7 +920,8 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
      * sim order (two planes in one cylinder: the first one takes the flag) — and each event goes to the room (pickup,
      * capture, drop, landed, catch, return); a capture scores, a pilot who returns its own flag by touching it — on the
      * ground or under its parachute — is paid CTF_XP.return. A return nobody flew (30 s on the ground; released beyond the
-     * caution line, ev.reason 'outside') has no `by` and pays nobody; a catch and a landing pay nothing either.
+     * caution line, ev.reason 'outside') has no `by` and pays nobody; a catch and a landing pay nothing either. The
+     * engine's 'flak' events (the stalemate's artillery) are not flag events: shell() delivers them, after the rest.
      */
     function stepObjective(room, dtMs) {
         if (!room.flags || !scoring(room)) return;
@@ -922,10 +930,44 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             const { x, y, z } = bot.ace.group.position;
             planes.push({ key: bot.id, team: bot.team, p: [x, y, z], alive: bot.alive });
         }
-        for (const ev of room.flags.step(dtMs, planes)) {
+        const events = room.flags.step(dtMs, planes), flak = events.filter(ev => ev.type === 'flak');
+        for (const ev of events) {
+            if (ev.type === 'flak') continue;
             sendFlags(room, ev);
             if (ev.type === 'capture') scoreCapture(room, ev.team, ev.by);
             else if (ev.type === 'return' && ev.by !== null) payXp(room, ev.by, CTF_XP.return, 'objective'); // payXp pays humans only
+        }
+        if (flak.length) shell(room, flak);
+    }
+    /**
+     * The stalemate's artillery (D-04): one burst on each carrier the flag engine named (`list`: its 'flak' events of this
+     * step — at most two, T-04-11). The room is told first (FLAG flak: where to draw the bursts; the snapshot still has both
+     * flags carried), then each carrier takes the damage: a human gets BOT_FIRE w 'flak' from 'ARTILLERY' and the server
+     * adds it to that life's total (c.flak) — at the pilot's max HP it downs the pilot itself (DOWN flak: true), whatever
+     * HP the client reports (T-04-09, Pitfall 7); a bot loses the HP in the sim and goes down at 0 like any bot (a crash:
+     * nobody's kill). Either way the carrier's flag is released by the usual death path, which ends the stalemate. Nothing
+     * here moves the score.
+     */
+    function shell(room, list) {
+        const hits = [];
+        for (const ev of list) {
+            const c = typeof ev.key === 'string' && ev.key.startsWith('p') ? room.players.get(Number(ev.key.slice(1))) ?? null : null;
+            const bot = c ? null : room.sim?.bots.get(ev.key) ?? null;
+            if (c?.alive) hits.push({ ev, c, bot: null, p: c.p });
+            else if (bot?.alive) hits.push({ ev, c: null, bot, p: bot.ace.group.position.toArray() });
+        }
+        if (!hits.length) return;
+        broadcast(room, MSG.FLAG, { ...room.flags.snapshot(), flak: hits.map(h => ({ key: h.ev.key, p: round(h.p, 2), n: h.ev.n })) });
+        for (const { ev, c, bot } of hits) {
+            if (c) {
+                if (!c.alive) continue;
+                send(c, MSG.BOT_FIRE, { dmg: ev.dmg, w: 'flak', bot: 'ARTILLERY', team: null });
+                c.flak = (c.flak ?? 0) + ev.dmg;
+                if (c.flak >= (c.mh ?? 100)) downPlayer(c, {}, null, { flak: true }); // it drops the flag: the stalemate is over
+            } else if (bot.alive) {
+                bot.ace.hp -= ev.dmg;
+                if (bot.ace.hp <= 0) room.sim.downBot(bot.id, null, { crash: true }); // simEvent: BOT_DOWN, and its flag is released
+            }
         }
     }
     /**

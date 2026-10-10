@@ -11,7 +11,7 @@ import { rewardAce, skillOf } from '../src/sim/ace.js';
 import { BOT_HIT_BUDGET_PER_S, BOT_HIT_CAPS, BOT_HIT_TOLERANCE, BOT_XP, FX_PER_SNAP, MAX_CATCHUP, MAX_CHASERS, MISSILE_CLAIM_MS, STEP_MS, createRoomSim } from '../server/sim/roomSim.mjs';
 import { BOT_SLOTS, SPAWN_CLEARANCE, createBotDirector } from '../server/sim/botDirector.mjs';
 import { BOT_HIT_WINDOW_MS, GHOSTS_PER_PLAYER, LAST_HIT_MS, PLAYER_HIT_R, POSE_EXTRAPOLATE_MS, createCombat } from '../server/sim/combat.mjs';
-import { FALL_MIN, FALL_S, GROUND_RETURN_MS, createFlags } from '../server/sim/flags.mjs';
+import { FALL_MIN, FALL_S, FLAK_DAMAGE, FLAK_PERIOD_MS, GROUND_RETURN_MS, STALEMATE_MS, createFlags } from '../server/sim/flags.mjs';
 import { createUnitTable } from '../server/world.mjs';
 import { hillyWorld } from './helpers/world.mjs';
 
@@ -1081,11 +1081,73 @@ const TO_LEVEL_3 = RIVAL.xpPerLevel * 1 + RIVAL.xpPerLevel * 2, LEVEL_3_TO_5 = R
     }
 
     {   // flagsNoVoluntaryDrop: nothing on the engine lets go of a carried flag but drop(key) — and that only for the plane that has it
+        // (_debugNow, plan 03, only moves the engine's clock for tests: no flag changes hands by it)
         const f = mk(), keys = Object.keys(f).join();
         carryTo(f, 'p1', [300, 60, 100]);
         const other = f.drop('p2'), kept = f.flags[1].state === 'carried' && f.flags[1].by === 'p1';
         const flown = Array.from({ length: 40 }, () => f.step(50, [plane('p1', 0, [300, 60, 100])])).every(evs => evs.length === 0) && f.flags[1].state === 'carried';
-        check('flagsNoVoluntaryDrop', keys === 'flags,step,drop,reset,snapshot' && other === null && kept && flown, { keys, other, kept, flown });
+        check('flagsNoVoluntaryDrop', keys === 'flags,step,drop,reset,snapshot,_debugNow' && other === null && kept && flown, { keys, other, kept, flown });
+    }
+
+    // --- Phase 4, plan 03: the stalemate breaker (CTF-02, D-04) ---
+    {   // flagsStalemateClock: both flags carried for STALEMATE_MS, then one burst on each carrier every FLAK_PERIOD_MS, growing
+        // 8, 12, 16 … to 40 and staying there; a flag leaving its carrier ends it, and the next stalemate needs a fresh minute
+        const f = mk();
+        const quiet0 = f.snapshot().stalemate === null;
+        f.step(50, [plane('p1', 0, at(f, 1)), plane('p2', 1, at(f, 0))]);       // Red takes Blue's flag, Blue takes Red's, in one step
+        const parked = [plane('p1', 0, [-200, 60, 0]), plane('p2', 1, [200, 60, 0])];
+        const begun = states(f) === 'carried,carried' && JSON.stringify(f.snapshot().stalemate) === JSON.stringify({ since: 50, next: 50 + STALEMATE_MS });
+        const before = f.step(STALEMATE_MS - 50, parked);                       // 59.95 s of it
+        const first = f.step(50, parked);                                       // the full minute
+        const FIRST = JSON.stringify([{ type: 'flak', team: 0, key: 'p2', dmg: 8, n: 0 }, { type: 'flak', team: 1, key: 'p1', dmg: 8, n: 0 }]);
+        const opened = before.length === 0 && JSON.stringify(first) === FIRST && f.snapshot().stalemate.next === 50 + STALEMATE_MS + FLAK_PERIOD_MS && f.snapshot().stalemate.since === 50;
+        const ramp = [];
+        let between = true;
+        for (let i = 0; i < 11; i++) {
+            between &&= f.step(FLAK_PERIOD_MS - 50, parked).length === 0;       // nothing between two bursts
+            const evs = f.step(50, parked);
+            ramp.push(evs.length === 2 && evs.every(e => e.type === 'flak' && e.n === i + 1 && e.dmg === evs[0].dmg) ? evs[0].dmg : null);
+        }
+        const grows = between && JSON.stringify(ramp) === '[12,16,20,24,28,32,36,40,40,40,40]' && JSON.stringify(FLAK_DAMAGE) === '[8,12,16,20,24,28,32,36,40]'
+            && STALEMATE_MS === 60000 && FLAK_PERIOD_MS === 3000 && states(f) === 'carried,carried';   // no flag went anywhere: the artillery only shells
+        // Red's carrier goes down: its flag falls, the stalemate is over at once — and stays over while that flag is in the air
+        const ev = f.drop('p1');
+        const ended = ev?.type === 'drop' && f.snapshot().stalemate === null && f.step(FLAK_PERIOD_MS, [parked[1]]).length === 0 && f.snapshot().stalemate === null;
+        // Another Red pilot catches it within the same second: both flags are carried again, and the minute starts over
+        const again = f.step(50, [plane('p3', 0, [...f.flags[1].p]), parked[1]]), t1 = f.snapshot().now;
+        const fresh = types(again) === 'catch' && JSON.stringify(f.snapshot().stalemate) === JSON.stringify({ since: t1, next: t1 + STALEMATE_MS })
+            && f.step(STALEMATE_MS - 50, [plane('p3', 0, [-200, 60, 0]), parked[1]]).length === 0
+            && JSON.stringify(f.step(50, [plane('p3', 0, [-200, 60, 0]), parked[1]]).map(e => [e.key, e.dmg, e.n])) === '[["p2",8,0],["p3",8,0]]';
+        // A capture can never happen in a stalemate, and a reset (a fresh match) clears it
+        f.reset();
+        const cleared = f.snapshot().stalemate === null && states(f) === 'home,home';
+        // One flag carried is no stalemate, however long
+        const g = mk();
+        g.step(50, [plane('p1', 0, at(g, 1))]);
+        const single = g.step(10 * STALEMATE_MS, [parked[0]]).length === 0 && g.snapshot().stalemate === null;
+        check('flagsStalemateClock', quiet0 && begun && opened && grows && ended && fresh && cleared && single,
+            { quiet0, begun, opened, grows, ended, fresh, cleared, single, first, ramp, again });
+    }
+
+    {   // flagsStalematePauses (edge: empty room): the stalemate runs on the clock it is handed — a step of 0 ms (the match clock
+        // stands still) moves nothing, however often; _debugNow (tests) is the only other way that clock moves
+        const f = mk();
+        f.step(50, [plane('p1', 0, at(f, 1)), plane('p2', 1, at(f, 0))]);
+        const parked = [plane('p1', 0, [-200, 60, 0]), plane('p2', 1, [200, 60, 0])];
+        f.step(STALEMATE_MS - 50, parked);                                      // 50 ms short of the first burst
+        const snap = JSON.stringify(f.snapshot());
+        let still = true;
+        for (let i = 0; i < 100; i++) still &&= f.step(0, parked).length === 0;
+        const frozen = still && JSON.stringify(f.snapshot()) === snap && f.snapshot().now === STALEMATE_MS && f.snapshot().stalemate.next === STALEMATE_MS + 50;
+        const fired = types(f.step(50, parked)) === 'flak,flak';
+        let once = true;
+        for (let i = 0; i < 100; i++) once &&= f.step(0, parked).length === 0;  // the burst is not repeated while the clock stands
+        f._debugNow(FLAK_PERIOD_MS);
+        const jumped = f.step(0, parked), later = f.step(0, parked);
+        const debug = JSON.stringify(jumped.map(e => [e.type, e.dmg, e.n])) === '[["flak",12,1],["flak",12,1]]' && later.length === 0 && f.snapshot().now === STALEMATE_MS + 50 + FLAK_PERIOD_MS;
+        // A long stall is one burst, not a volley (the server caps a tick at 1 s anyway)
+        const stall = f.step(10 * FLAK_PERIOD_MS, parked);
+        check('flagsStalematePauses', frozen && fired && once && debug && stall.length === 2 && stall[0].n === 2, { frozen, fired, once, debug, stall });
     }
 
     {   // arenaZones: the zones, the starts and the keep-out all come from the table's numbers

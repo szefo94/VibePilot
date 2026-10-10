@@ -22,7 +22,10 @@
  *          never score — they are counted (kills / deaths) and a shot-down carrier drops the flag: it comes down on a
  *          parachute (about 25 s), anyone flying through it catches it (an enemy of that flag carries on) or returns it
  *          (its own team); 30 s untouched on the ground and it goes home. The server owns the flags (FLAG): no client
- *          message claims one or lets one go, the accepted poses decide.
+ *          message claims one or lets one go, the accepted poses decide. While both flags are carried nobody can score:
+ *          after 60 s of that the server's artillery shells both carriers every 3 s, harder each time (8, 12, 16 … 40),
+ *          until one goes down and drops its flag. The match is flown inside the arena's bounds: past them is instant
+ *          death (DOWN wall), for players and bots alike.
  *   pvp    every player for themselves: the enemy bases fight everyone (co-op), and every weapon also hits other players;
  *          timed matches with results (the most kills wins, a tie is a draw; a pilot reaching scoreLimit ends it early)
  *   coop   the same shared war, without damage between players
@@ -223,10 +226,13 @@ export const MSG = Object.freeze({
                           //   sh: [[bot, t, x, y, z, vx, vy, vz]] the real bot bullets fired since the last SNAP (server time t, origin, velocity; drawn as tracers),
                           //   fx: [[weapon, x, y, z, vx, vy, vz]] bot bomb / napalm drops
     CORRECT: 'correct',   // S→C  { p, q } — your reports were rejected; you are back at your last accepted pose
-    DOWN: 'down',         // C→S  { by, byTeam?, bot? } — shot down by a player (by = id), a bot (byTeam, bot = its name) or crashed; S→C { id, by, byTeam, bot, col?, w? } to the room
+    DOWN: 'down',         // C→S  { by, byTeam?, bot? } — shot down by a player (by = id), a bot (byTeam, bot = its name) or crashed; S→C { id, by, byTeam, bot, col?, w?, wall?, flak? } to the room
                           //   (where serverBots the server's last-hit record decides and byTeam / bot are ignored; by counts unless a bot hit came later;
                           //   col: true — a collision the server checked, by / bot the other plane; a client's col is never taken. The server may
-                          //   send it for a player still flying, when it was rammed: that page goes down)
+                          //   send it for a player still flying, when it was rammed: that page goes down.
+                          //   wall: true — the pose the server accepted lies past the arena's hard bounds (ctf); flak: true — the stalemate's
+                          //   artillery has dealt this carrier its whole max HP. Both are the server's own word, sent for a player still
+                          //   flying, and nobody's kill: by, byTeam and bot are null, whatever hit that pilot before)
     SPAWN: 'spawn',       // S→C  { p, q } — respawn here (random point near your slot, respawnPoint())
     FIRE: 'fire',         // relay { w: FIRE_WEAPONS, p, p2?, d?, v?, tg?, tb? } → others get { from, … } — shots to draw (src/mp/remoteFx.js);
                           //   tb: id of the server bot a player missile is locked on (so the bot can react to it)
@@ -241,7 +247,9 @@ export const MSG = Object.freeze({
     BOT_HIT: 'bothit',    // enemies: C→host { bot, dmg, w, ram?, p? } — a guest hit a bot (the host applies it); ram: flew into it, both go down;
                           //   where serverBots the server checks it (alive, other team, caps, p: the claimed hit point against the bot's recent poses);
                           //   a ram there downs both, each credited with the other's kill (BOT-10)
-    BOT_FIRE: 'botfire',  // enemies: S→C { dmg, w, bot, team } — a bot hit you (from BOT.hits, or the server's bots; never from a bot's teammate)
+    BOT_FIRE: 'botfire',  // enemies: S→C { dmg, w, bot, team } — a bot hit you (from BOT.hits, or the server's bots; never from a bot's teammate).
+                          //   ctf: also { dmg, w: 'flak', bot: 'ARTILLERY', team: null } — the server's own artillery on a flag carrier while both
+                          //   flags are carried (the stalemate, D-04): no bot fired it, flares do not stop it, and it is nobody's kill
     BOT_DOWN: 'botdown',  // enemies: host → others { bot, name, team, by, byBot, byTeam, xp, gone, crash?, col? } — shot down (by player id / by a bot), crashed,
                           //   collided (col: true; by / byBot the other plane when it was an enemy) or gone (removed); w: a player's
                           //   killing weapon (UNIT_WEAPONS) where the server checked the hit (serverBots); DOWN's w: the killer's relayed HIT weapon;
@@ -271,7 +279,11 @@ export const MSG = Object.freeze({
                           //   receiver's own clock since the message arrived; x and z never change. Events: 'drop' (falling), 'landed' (on the
                           //   ground: 30 s there untouched and it goes home), 'catch' (an enemy of the flag took it out of the air or off the
                           //   ground; 'pickup' is from its pole), 'return' (by: the pilot of the flag's team who touched it; by null: the 30 s
-                          //   ran out, or — reason 'outside' — it was dropped beyond the arena's caution line and went home at once)
+                          //   ran out, or — reason 'outside' — it was dropped beyond the arena's caution line and went home at once).
+                          //   stalemate: null, or { since, next } on that same clock while both flags are carried — when that began, and when
+                          //   the artillery fires next (the first burst after 60 s, then one every 3 s). flak?: [{ key, p: [x, y, z], n }] —
+                          //   the artillery just fired: a burst to draw around each shelled carrier (key, as `by`) at p, the n-th from 0;
+                          //   such a FLAG has no ev. The damage itself goes to a shelled player alone (BOT_FIRE w 'flak')
     XP: 'xp',             // S→C match modes, to the earning pilot only: { xp, src: 'kill' | 'objective' | 'medal', medal? } — personal match
                           //   XP as it is earned in a live match (D-17: the career keeps it even if the pilot leaves before the end)
     // Freaky mode plot (src/mp/plot.js): the host runs the story, bosses and minions; the others show and join in
