@@ -1,12 +1,13 @@
 /**
  * Multiplayer ↔ the pilot career (src/career/career.js), one save for single-player and multiplayer.
- *   Match modes (tdm, pvp; MODES[mode].match): career mode 'mp-match' — the server pays match XP. Each gain comes as it
+ *   Match modes (tdm, ctf, pvp, co-op's wave run; MODES[mode].match): career mode 'mp-match' — the server pays match XP. Each gain comes as it
  *   is earned (MSG.XP, D-17: a pilot who leaves keeps it) and goes into the career × MP_BONUS at once; the end of the
  *   match (MATCH 'end' xp line) adds only the win / draw bonus × MP_BONUS and the match result, once per match (matchKey).
  *   Pilot and bot kills and the deaths for the lifetime stats come from DOWN / BOT_DOWN (the server's word, with the
  *   killing weapon w); the lifetime unit kills (and their weapon) from the playerKill hook, kind 'unit' only (IN-06).
  *   A combat medal (D-12) comes as an XP message with its id: the career counts it and the pilot sees a toast.
- *   Free flight (co-op, shared skies): 'mp-free' — the in-game XP counts × MP_BONUS and kills through the playerKill hook
+ *   A co-op wave run ends as a MATCH end of kind 'run': a win when the wing won it, else a loss — never a draw.
+ *   Free flight (shared skies): 'mp-free' — the in-game XP counts × MP_BONUS and kills through the playerKill hook
  *   (career.js does both); deaths come from DOWN here, as in a match.
  * The multiplayer nemesis (PROF-05, D-13, D-14) — only ever a bot, never another player:
  *   handleCareerDown    DOWN for this pilot with a bot as the killer (not a collision) → that bot's name is tallied
@@ -17,8 +18,9 @@
  * In a match mode the lifetime kills (units included) and deaths count only while the match is live or in sudden death,
  * as the server scores them: warmup and results kills are free flight (WR-03).
  */
-import { MODES, MSG } from '../net/protocol.js';
+import { MSG } from '../net/protocol.js';
 import { net, onNet } from '../net/net.js';
+import { curMode } from './modeState.js';
 import { MEDALS, MP_BONUS, NEMESIS_BONUS_XP } from '../career/catalog.js';
 import { addCareerXp, careerMode, careerRank, countDeath, countKill, countMedal, flush, nemesis, recordMatch, scheduleFlush, setCareerMode, tallyDowned } from '../career/career.js';
 import { showNotification } from '../ui/notifications.js';
@@ -56,8 +58,10 @@ export function commitMatchEnd(m) {
     committed.add(key);
     const win = Number.isFinite(line.win) ? line.win : 0, total = Number.isFinite(line.total) ? line.total : 0;
     if (win > 0) addCareerXp(Math.round(win * MP_BONUS), 'mp-win');
-    const draw = m.winner === null || m.winner === undefined;
-    const mine = MODES[net.mode]?.match === 'ffa' ? m.winner === `p${net.id}` : m.winner === net.team;
+    // A wave run (kind 'run') has no winner to compare with a team (Pitfall 2): the whole wing won it or lost it, and it is never a draw
+    const run = m.kind === 'run';
+    const draw = !run && (m.winner === null || m.winner === undefined);
+    const mine = run ? m.won === true : curMode()?.match === 'ffa' ? m.winner === `p${net.id}` : m.winner === net.team;
     recordMatch(draw ? 'draw' : mine ? 'win' : 'loss');
     flush(); // the results are a flush point (recordMatch flushes too; a second flush with nothing pending writes nothing)
     return { line, careerXp: Math.round(total * MP_BONUS), rank: careerRank() };
@@ -105,9 +109,9 @@ export function handleNemesisDown(m) {
     showNotification(`☠ Nemesis ${nem.callsign} down  +${xp} career XP`, true, { local: true });
 }
 
-/** Called once by src/mp/index.js with the room's mode. */
+/** Called once by src/mp/index.js with the room's mode (read through curMode(): a rotation room's current one). */
 export function startCareerLink(mode) {
-    const match = !!MODES[mode]?.match;
+    const match = !!curMode()?.match;
     matchMode = match;
     setCareerMode(match ? 'mp-match' : 'mp-free');
     // Every mode: this pilot shot down (multiplayer has no game over, so career.js's gameOver hook never counts it)

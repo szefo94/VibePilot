@@ -1,6 +1,6 @@
 // Multiplayer browser checks: a real server and two headless players (host + guest), driven through the live ES
 // modules with dynamic import(). Covers team deathmatch (teams, the server's bots, the flag, kills/deaths, score) and Ace Hunt
-// in PvP, the host-run boss relay (boss, minions, shared reward), the room picker and the client served
+// in PvP, the host-run boss relay (boss, minions, shared reward), the co-op wave run (banner, announcements, results), the room picker and the client served
 // like GitHub Pages (another origin, under /VibePilot/) with ?mp=ws://<server>/. Run with `npm run test:mp-browser`; set BROWSER_PATH to a Chromium-based browser (see browser-probes.mjs).
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
@@ -1012,6 +1012,78 @@ try {
     const xp2 = await Promise.all([Q1, Q2].map(p => p.evaluate(async () => (await import('./src/state.js')).state.score)));
     check('plotBossRewardShared', xp2[0] > xp[0] && xp2[1] > xp[1] && await Q2.evaluate(async () => !(await import('./src/entities/bosses.js')).bossStatus()), { xp, xp2 });
     await Q1.context().close(); await Q2.context().close();
+
+    // --- Co-op: the wave run on the page (COOP-01, COOP-03, D-28, D-32) ---------------------------------------------
+    {
+        const W1 = await player('?mp=coop&room=run&name=Wing&seed=4242&autostart&invulnerable', 'W1', false);
+        const croom = () => mp.debugRoom('coop:run'), foes = () => [...(croom()?.sim?.bots.values() ?? [])].filter(b => b.team === 1);
+        // coopWaveHud: once the room's world is in the run starts — the banner counts the wave and its enemies, the roster's
+        // two sides are the Wing and the Enemy (no score between them), the pilot is on the Wing, COMMAND announced the wave,
+        // and the match banner, with no time limit to show, makes room
+        const ran = await untilHere(() => !!croom()?.run && foes().length > 0, 60000);
+        const wave1 = croom()?.run?.snapshot(), enemies = foes().length, allies = (croom()?.sim?.bots.size ?? 0) - enemies;
+        const hudUp = await until(W1, () => { const el = document.getElementById('wave-hud'); return !!el && !el.hidden && /WAVE 1 \/ 6 · \d+ enem/i.test(el.textContent); }, undefined, 30000);
+        const drawn = await until(W1, async n => (await import('./src/mp/bots.js')).botStats().bots.filter(b => b.team === 1 && b.shown).length === n, enemies, 30000);
+        const ui = await W1.evaluate(async () => {
+            const { net } = await import('./src/net/net.js'), M = await import('./src/mp/match.js'), W = await import('./src/mp/waveHud.js'), { RULES } = await import('./src/game/rules.js');
+            const hud = document.getElementById('match-hud'), wave = document.getElementById('wave-hud');
+            return { team: net.team, banner: wave.textContent, after: hud.nextElementSibling === wave, empty: hud.hasAttribute('data-empty'), hudShown: getComputedStyle(hud).display !== 'none',
+                top: Math.round(wave.getBoundingClientRect().top), chip: document.getElementById('net-status').innerText, brief: M.matchStatusText(true), full: M.matchStatusText(),
+                dbg: W._waveDebug(), mission: RULES.mission, panel: document.getElementById('objective')?.hidden };
+        });
+        const left = Number(/· (\d+) enem/.exec(ui.banner)?.[1]);
+        check('coopWaveHud', ran && hudUp && drawn && ui.team === 0 && enemies === 3 && allies === 4 && wave1?.w === 1 && wave1.of === 6 && left >= 1 && left <= enemies && ui.after && ui.empty && !ui.hudShown && ui.top <= 12
+            && /WING VS ENEMY · WAVE 1 \/ 6/i.test(ui.chip) && /WING TEAM \(YOURS\)/i.test(ui.chip) && /ENEMY TEAM/i.test(ui.chip) && !/RED|BLUE/i.test(ui.chip.split('\n').slice(1).filter(l => /TEAM|VS/i.test(l)).join(' '))
+            && ui.brief === 'wave 1 / 6' && ui.full === '' && ui.dbg.said === '1:wave' && ui.dbg.run?.from === wave1.from && ui.dbg.phase === 'live' && ui.mission === false && ui.panel === true,
+        { ran, hudUp, drawn, enemies, allies, wave1, ui: { ...ui, chip: ui.chip.slice(0, 160) } });
+        // A wave can be twelve in the air beside the wing: the page draws every bot of the server's roster, not only the first twelve
+        // (ten more enemies put straight into the room's sim, a row far north of the wing, 150 apart: they fly, nobody has reached them yet)
+        for (let i = 0; i < 10; i++) croom().sim.addBot({ name: `Extra ${i + 1}`, team: 1, tierName: 'easy', p: [-700 + i * 150, 60 + (i % 3) * 20, 1500], q: [0, 0, 0, 1], rally: false });
+        const total = croom().sim.bots.size;
+        const allDrawn = await until(W1, async n => { const s = (await import('./src/mp/bots.js')).botStats(); return s.roster.length === n && s.bots.filter(b => b.shown).length >= n - 2; }, total, 30000);
+        const many = await W1.evaluate(async () => { const s = (await import('./src/mp/bots.js')).botStats(); return { roster: s.roster.length, shown: s.bots.filter(b => b.shown).length, banner: document.getElementById('wave-hud').textContent }; });
+        check('coopDrawsWholeWave', total > 12 && allDrawn && many.roster > 12 && many.shown > 12, { total, ...many });
+
+        // coopRunResults (D-28): a run's end is the grade in large letters, then waves, lives and time, the pilot's own XP, and
+        // the wing — the human rows, then the allied bots with a BOT plate; it is a win in the career (a lost run a loss, never
+        // a draw), once; the wave banner gives way to it. A bot's name is text, whatever it holds
+        const res = await W1.evaluate(async () => {
+            const { net } = await import('./src/net/net.js'), M = await import('./src/mp/match.js'), W = await import('./src/mp/waveHud.js'), C = await import('./src/career/career.js');
+            const end = document.getElementById('match-end'), text = () => end.innerText.replace(/\s+/g, ' '), own = `p${net.id}`;
+            const view = () => { const v = C.careerView(); return { xp: v.xp, played: v.stats.matches.played ?? 0, wins: v.stats.matches.wins ?? 0, draws: v.stats.matches.draws ?? 0 }; };
+            const hostile = 'b:<img src=x onerror="window.__runXss=1">';
+            const won = { phase: 'end', kind: 'run', won: true, grade: 'A', points: 612, waves: 6, cleared: 5, bossCleared: true, livesUsed: 1, ms: 480000, winner: null, reason: 'won', score: [0, 0],
+                stats: { [own]: { k: 3, d: 1, team: 0 }, 'b:Ally One': { k: 2, d: 0, team: 0 }, 'b:Raider': { k: 9, d: 0, team: 1 }, [hostile]: { k: 1, d: 0, team: 0 } },
+                xp: { [own]: { kills: 300, objectives: 350, medals: 0, win: 650, total: 1300 } }, left: 5000, id: 9, ep: 'e' };
+            const v0 = view();
+            M.handleMatch(won);
+            await new Promise(r => setTimeout(r, 300)); // a hostile img would have fired its onerror by now
+            const rows = [...end.querySelectorAll('.me-pilots li')].map(li => ({ key: li.dataset.key, text: li.textContent, plate: li.querySelector('.me-bot')?.textContent ?? null }));
+            const a = { shown: !end.hidden, text: text(), grade: end.querySelector('.run-grade')?.textContent, size: parseFloat(getComputedStyle(end.querySelector('.run-grade')).fontSize), stats: end.querySelector('.run-stats')?.textContent,
+                colour: end.style.getPropertyValue('--team'), rows, imgs: end.querySelectorAll('img:not(.mp-ins)').length, xss: window.__runXss ?? null, banner: document.getElementById('wave-hud').hidden, dbg: W._waveDebug().phase,
+                chip: document.getElementById('net-status').innerText, v: view() };
+            M.handleMatch(won);                                                 // the same end again: nothing more in the career
+            const again = view();
+            M.handleMatch({ ...won, id: 10, won: false, grade: 'D', points: -80, cleared: 1, bossCleared: false, livesUsed: 7, reason: 'time', xp: { [own]: { kills: 0, objectives: 50, medals: 0, win: 0, total: 50 } } });
+            const b = { text: text(), grade: end.querySelector('.run-grade')?.textContent, stats: end.querySelector('.run-stats')?.textContent, colour: end.style.getPropertyValue('--team'), v: view() };
+            M.handleMatch({ ...won, id: 11, grade: 'Z<b>', waves: 99, cleared: -4, bossCleared: 'yes', livesUsed: 'x', ms: 'soon', stats: null, xp: null }); // junk: nothing but the five letters is ever a grade
+            const c = { grade: end.querySelector('.run-grade')?.textContent, stats: end.querySelector('.run-stats')?.textContent, markup: end.querySelector('.run-grade')?.children.length };
+            M.handleMatch({ phase: 'live', left: null, scoreLimit: 30, timeLimitMs: 0, id: 12, ep: 'e' }); // back to what the server says
+            return { own, v0, a, again, b, c, bannerBack: !document.getElementById('wave-hud').hidden, hidden: end.hidden };
+        });
+        { const { own, v0, a, again, b, c } = res, row = t => a.rows.find(r => r.text.includes(t));
+            check('coopRunResults', a.shown && /RUN COMPLETE · VICTORY/.test(a.text) && a.grade === 'A' && a.size >= 64 && a.colour === '#5fd97a' && /^6 \/ 6 waves · 1 life used · 8:00$/.test(a.stats)
+                && /Objectives \+350/.test(a.text) && /Win bonus \+650/.test(a.text) && /Total 1300/.test(a.text) && /Next run in \d+ s/.test(a.text) && !/Next match|WINS|DRAW/.test(a.text)
+                && a.rows.length === 3 && a.rows[0].key === own && /Wing \(you\)/.test(a.rows[0].text) && /3K \/ 1D · 1300 XP/.test(a.rows[0].text) && a.rows[0].plate === null
+                && row('Ally One')?.plate === 'BOT' && /2K \/ 0D$/.test(row('Ally One').text) && !row('Raider') && row('<img')?.plate === 'BOT' && a.imgs === 0 && a.xss === null
+                && a.banner === true && a.dbg === 'end' && /WING VS ENEMY · RUN OVER/i.test(a.chip)
+                && a.v.wins === v0.wins + 1 && a.v.played === v0.played + 1 && a.v.xp - v0.xp === 975 && JSON.stringify(again) === JSON.stringify(a.v)
+                && /RUN OVER · OUT OF TIME — THE WING WAS LOST/.test(b.text) && b.grade === 'D' && b.colour === '#ff4d4d' && /^1 \/ 6 waves · 7 lives used · 8:00$/.test(b.stats)
+                && b.v.played === a.v.played + 1 && b.v.wins === a.v.wins && b.v.draws === v0.draws && b.v.xp === a.v.xp
+                && c.grade === '–' && c.markup === 0 && /^0 \/ 8 waves · 0 lives used · 0:00$/.test(c.stats) && res.bannerBack && res.hidden,
+            { v0, a: { ...a, chip: a.chip.slice(0, 60) }, again, b, c, bannerBack: res.bannerBack }); }
+        await W1.context().close();
+    }
 
     // --- Single-player has no level cap (MATCH-06): the same levelling as ever, served by the same server (?sp) -------
     {

@@ -12,8 +12,12 @@
  * Bots appear only in the compact best-by-kills list (top 5: kills, then fewer deaths, then the name; humans too, K/D only).
  * A player's row and the rank line carry the rank insignia (D-04): yours from the career, others' from their relayed pilot (no bot has one).
  * Player text (names, the PvP winner) reaches the DOM only through textContent; medal names come only from the catalog.
+ * A co-op wave run (match 'waves') has no score to reach: the banner speaks of the run (the wave it is on is waveHud.js's own
+ * line; this one shows the warmup, and the clock where the room has a time limit), and its end — a MATCH end of kind 'run' —
+ * is drawn by waveHud.js renderRunEnd in the same panel: the grade, the run's numbers, the wing. The mode is read through
+ * modeState.js curMode(), so a rotation room can change it under this module.
  */
-import { LIMITS, MODES, MSG, TEAMS } from '../net/protocol.js';
+import { LIMITS, MSG, TEAMS } from '../net/protocol.js';
 import { net, onNet } from '../net/net.js';
 import { runHooks } from '../game/hooks.js';
 import { resetProgression } from '../game/progression.js';
@@ -22,6 +26,8 @@ import { MEDALS, MP_BONUS, RANKS } from '../career/catalog.js';
 import { commitMatchEnd, matchKey } from './careerLink.js';
 import { careerPilot } from '../career/career.js';
 import { insigniaCanvas } from '../ui/insignia.js';
+import { curMode } from './modeState.js';
+import { renderRunEnd, waveStatusText } from './waveHud.js';
 
 const hud = document.createElement('div');
 hud.id = 'match-hud'; hud.hidden = true; hud.setAttribute('aria-live', 'polite');
@@ -64,21 +70,26 @@ const rankOf = key => {
 };
 const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
 const num = v => (Number.isFinite(+v) ? +v : 0);
-const ffa = () => MODES[net.mode]?.match === 'ffa';
+const ffa = () => curMode()?.match === 'ffa';
+/** A co-op wave run: the server's run decides the end, nothing is scored. */
+const waves = () => curMode()?.match === 'waves';
 /** Whole seconds left in the current phase, or null when it has no limit. */
 const secondsLeft = () => (current && Number.isFinite(current.left) ? Math.max(0, Math.ceil((endsAt - performance.now()) / 1000)) : null);
 const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const REASONS = { score: 'score limit', time: 'time', sudden: 'sudden death' };
 
 /** A pilot's medals from the end message (server text: only catalog ids, whole counts ≥ 1) → [{ name, n }] in catalog order. */
-function medalsOf(m, key) {
+export function medalsOf(m, key) {
     const raw = m?.medals && typeof m.medals === 'object' && Array.isArray(m.medals[key]) ? m.medals[key] : [];
     const n = new Map(raw.filter(e => Array.isArray(e) && Number.isInteger(e[1]) && e[1] > 0).map(e => [e[0], e[1]]));
     return MEDALS.filter(md => n.has(md.id)).map(md => ({ name: md.name, n: n.get(md.id) }));
 }
 /** Medal chips ("Double Kill ×2"), or '' for none (HTML: the pilot's own itemised block). */
 const medalChips = list => (list.length ? `<span class="me-medals">${list.map(md => `<i class="me-medal">${esc(md.name)}${md.n > 1 ? ` ×${md.n}` : ''}</i>`).join('')}</span>` : '');
-/** One results row, built from DOM nodes: insignia + name (team colour), K/D (and the XP total with `xp`), then the medal chips with `xp`. */
+/**
+ * One results row, built from DOM nodes: insignia + name (team colour), K/D (and the XP total with `xp`), then the medal chips with `xp`.
+ * A bot's row (r.bot: an allied bot of a co-op wing) has a small BOT plate after the name and no XP.
+ */
 function pilotRow(r, { xp = false } = {}) {
     const li = document.createElement('li');
     li.dataset.key = r.key;
@@ -89,9 +100,14 @@ function pilotRow(r, { xp = false } = {}) {
     const ins = insigniaImg(r.rank);
     if (ins) name.append(ins);
     name.append(document.createTextNode(r.name));
+    if (r.bot) {
+        const plate = document.createElement('span');
+        plate.className = 'me-bot'; plate.textContent = 'BOT';
+        name.append(' ', plate);
+    }
     const line = document.createElement('span');
     line.className = 'me-line';
-    line.textContent = `${r.k}K / ${r.d}D${xp ? ` · ${r.total} XP` : ''}`;
+    line.textContent = `${r.k}K / ${r.d}D${xp && !r.bot ? ` · ${r.total} XP` : ''}`;
     li.append(name, line);
     if (xp && r.medals.length) {
         const chips = document.createElement('span');
@@ -107,7 +123,7 @@ function pilotRow(r, { xp = false } = {}) {
     return li;
 }
 /** A captioned results list (`cls`) of rows, or null with none. */
-function rowList(cls, caption, rows, xp) {
+export function rowList(cls, caption, rows, xp) {
     if (!rows.length) return null;
     const box = document.createElement('div'), cap = document.createElement('div'), ol = document.createElement('ol');
     box.className = `me-list ${cls}-box`; cap.className = 'me-cap'; cap.textContent = caption; ol.className = cls;
@@ -119,7 +135,7 @@ function rowList(cls, caption, rows, xp) {
  * Every human pilot in a match end: the 'p<id>' keys of its xp and medals (the server sends a line for each human still
  * in the room, zeros included), at most LIMITS.maxPlayers, by XP total (then kills, then the name).
  */
-function humanRows(m, stats, xp) {
+export function humanRows(m, stats, xp) {
     const medals = m.medals && typeof m.medals === 'object' && !Array.isArray(m.medals) ? m.medals : {};
     const keys = [...new Set([...Object.keys(xp), ...Object.keys(medals)])].filter(k => HUMAN_KEY.test(k)).slice(0, LIMITS.maxPlayers);
     return keys.map(key => {
@@ -134,10 +150,20 @@ function humanRows(m, stats, xp) {
  * "first to N" in front). Empty without a match.
  */
 export function matchStatusText(brief = false) {
-    const limit = current?.scoreLimit ?? net.scoreLimit;
-    const first = !ffa() && limit ? `first to ${limit}` : '';
+    const limit = current?.scoreLimit ?? net.scoreLimit, run = waves();
+    const first = !ffa() && !run && limit ? `first to ${limit}` : '';
     if (!current) return first;
     const s = secondsLeft(), time = s === null ? 'no time limit' : `${clock(s)} left`;
+    if (run) { // co-op: the wave the run is on (waveHud.js) and, only where the room has a time limit, the clock
+        const wave = waveStatusText();
+        if (brief) return { warmup: `warmup ${s ?? 0} s`, live: [wave, s === null ? '' : time].filter(Boolean).join(' · '), end: 'run over' }[current.phase] ?? '';
+        switch (current.phase) {
+            case 'warmup': return `WARMUP — the run starts in ${s ?? 0} s`;
+            case 'live': return s === null ? '' : `${wave ? `${wave.toUpperCase()} · ` : ''}${clock(s)}`; // no limit: nothing to say here — the wave banner has it
+            case 'end': return `RUN OVER — next run in ${s ?? 0} s`;
+        }
+        return '';
+    }
     if (brief) {
         const what = { warmup: `warmup ${s ?? 0} s`, live: time, sudden: 'sudden death', end: 'match over' }[current.phase] ?? '';
         return [first, what].filter(Boolean).join(' · ');
@@ -152,7 +178,7 @@ export function matchStatusText(brief = false) {
 }
 
 /** The pilot's own XP line, itemised (career: commitMatchEnd's result) with its medals, and the rank after the commit. */
-function careerLines(career, draw, medals = []) {
+export function careerLines(career, draw, medals = []) {
     if (!career) return '';
     const l = career.line, part = (label, v) => `${label} ${num(v) > 0 ? `+${num(v)}` : '—'}`;
     const items = [part('Kills', l.kills), part('Objectives', l.objectives), part('Medals', l.medals), part(draw ? 'Draw bonus' : 'Win bonus', l.win)];
@@ -167,6 +193,12 @@ function careerLines(career, draw, medals = []) {
  * this pilot's committed line (commitMatchEnd), or null (no line: a late joiner, a WELCOME copy).
  */
 export function showMatchEnd(m, career = null) {
+    if (m.kind === 'run') { // a co-op wave run: the grade, the run's numbers, the wing (waveHud.js)
+        renderRunEnd(el, m, career);
+        el.hidden = false;
+        tick();
+        return;
+    }
     const draw = m.winner === null || m.winner === undefined;
     const pilotWin = !draw && typeof m.winner === 'string';
     const team = !draw && !pilotWin ? TEAMS[m.winner === 1 ? 1 : 0] : null; // never TEAMS[null]: a draw has no team
@@ -205,7 +237,11 @@ export function hideMatchEnd() { el.hidden = true; }
 /** Countdowns: the HUD banner and the results screen. */
 function tick() {
     if (!current) return;
-    if (!hud.hidden) hud.textContent = matchStatusText();
+    if (!hud.hidden) {
+        const text = matchStatusText();
+        hud.textContent = text;
+        hud.toggleAttribute('data-empty', !text); // a live run without a time limit: nothing to say — the banner makes room (mp.css)
+    }
     const b = !el.hidden && el.querySelector('.me-next b');
     if (b) b.textContent = secondsLeft() ?? 0;
 }
@@ -232,7 +268,7 @@ export function handleMatch(m, welcome = false) {
     tick();
     if (!changed) return;
     if (m.phase === 'live') resetProgression(); // a fresh match: everyone starts at level 1, as the server's bots do (Pitfall 5)
-    if (m.phase === 'live') showNotification(ffa() ? 'Match started — most kills wins' : `Match started — first to ${net.scoreLimit}`, true, { local: true });
+    if (m.phase === 'live') showNotification(waves() ? 'Run started — wave 1 incoming' : ffa() ? 'Match started — most kills wins' : `Match started — first to ${net.scoreLimit}`, true, { local: true });
     else if (m.phase === 'sudden') showNotification('SUDDEN DEATH — next kill wins', true, { local: true });
     runHooks('matchPhase', m.phase, current);
 }

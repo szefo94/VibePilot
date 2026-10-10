@@ -9,9 +9,10 @@
  * to the server: respawn instead of game over, the server's WELCOME / SPAWN / CORRECT place the player, and other
  * players are drawn from its snapshots. Everything plugs in through game/hooks.js.
  *
- * Enemies (pvp, coop): the seeded enemy bases are shared — coop.js syncs damage and moving units. Aces fly on the
- * host's game and hunt every player; the others see them as bots (bots.js). Interceptor waves and the roaming
- * fighters stay off (they spawn at random, so they can't be shared yet).
+ * Enemies (every mode but shared skies): the seeded enemy bases are shared — coop.js syncs damage and moving units. In
+ * PvP aces fly on the host's game and hunt every player; the others see them as bots (bots.js). Interceptor waves and the
+ * roaming fighters stay off (they spawn at random, so they can't be shared yet). The Freaky quest plot and the base-conquest
+ * mission stay single-player (D-18): no multiplayer page ever starts a quest or shows the mission panel.
  * Notifications: every gameplay notification is also shown to the others with the player's name (EVENT).
  *
  * Team deathmatch (default mode, tdm): Red against Blue, five a side; the server's bots fill the empty places (bots.js),
@@ -22,6 +23,9 @@
  * Capture the flag (ctf): TDM's teams and bots, but the score is captures — ctf.js draws the two team flags where the
  * server has them. Modules written since Phase 4 read the room's mode through modeState.js curMode().
  *
+ * Co-op (coop): the wave run — every player on one team, the Wing, with the server's allied bots, against waves of the
+ * server's enemy bots (waveHud.js: the wave banner, the breather's countdown, the announcements, the run's results).
+ *
  * PvP: every weapon hits other players. The shooter reports each hit (HIT, damage from PVP_DAMAGE);
  * the victim applies it with damagePlayer() — its flares still stop gun and missile hits, spawn protection still
  * applies — and at 0 HP reports DOWN with the attacker, which credits the kill. The server respawns the victim
@@ -31,6 +35,7 @@
  * while it is still flying (it was rammed) puts it down here too: the server's word is final.
  */
 import { setRules } from '../game/rules.js';
+import { setQuestAuthority } from '../game/quests.js';
 import { onHook } from '../game/hooks.js';
 import { playerDown, respawnPlayer } from '../game/respawn.js';
 import { state } from '../state.js';
@@ -49,6 +54,7 @@ import { startWorldManifest } from './worldManifest.js';
 import { COLLISION_MARK, botKiller, botRef, botRoster, botTag, feedLine, startBots, updateBots } from './bots.js';
 import { startFlag } from './flag.js';
 import { startCtf, updateCtf } from './ctf.js';
+import { startWaveHud } from './waveHud.js';
 import { curMode, teamName } from './modeState.js';
 import { arenaFor, keepOutSites } from '../net/arena.js';
 import { openRoomPicker } from './rooms.js';
@@ -62,12 +68,16 @@ import { hideMapPicker } from '../ui/mapPicker.js';
 
 if (net.enabled) {
     const enemies = MODES[net.mode].enemies;
-    setRules({ enemies, roamingFighters: false, interceptors: false, ace: false, bosses: false, mission: enemies, respawn: true, // bosses: on for the host (plot.js)
+    setRules({ enemies, roamingFighters: false, interceptors: false, ace: false, bosses: false, mission: false, respawn: true, // bosses: on for the host (plot.js); mission: the base-conquest panel is single-player's
         levelCap: MODES[net.mode].levelCap ?? null, // tdm: the in-match level boost stops at level 3 (D-09)
         // The world an arena mode plays in (R1, OQ 8) — from the compiled MODES / arena tables only, never from the link, a
         // setting or a message: no base is generated near a flag site (part of the map, so of the room's map hash: every
         // client of a CTF room builds the same one), and the armed bases hold their fire while the objective is CTF
         keepOut: keepOutSites(arenaFor(curMode())), hostileFire: curMode().objective !== 'ctf' });
+    // D-18: the Freaky quest plot stays single-player. A quest begins only on a page that is the quest authority (game/quests.js:
+    // with Freaky mode on and RULES.bosses, which the host's page has for its bosses), so no multiplayer page ever is one —
+    // in any mode, whatever the pilot's own Freaky mode setting
+    setQuestAuthority(false);
     // Before startCoop(): worldReady listeners run in the order they were added (game/hooks.js), and coop.js's can remove
     // units from the lists the manifest numbers. The manifest is of the world as built
     startWorldManifest(); // every mode: the room's terrain for the server (BOT-09), and a warning if our map differs
@@ -75,8 +85,9 @@ if (net.enabled) {
     startBots(net.mode); // tdm: the server's team bots, drawn here; pvp/coop: Ace Hunt on the host (RULES.ace)
     if (MODES[net.mode].teams) startFlag(); // tdm: the flag in the middle (the bots' first waypoint); ctf keeps it as a landmark
     if (curMode().objective === 'ctf') startCtf(); // capture the flag: the two team flags, where the server has them
-    if (MODES[net.mode].match) startMatches(); // tdm, pvp: the server's match lifecycle (warmup, live, results, next)
-    startCareerLink(net.mode); // the career: match XP from the server (tdm, pvp) or the in-game XP × the MP bonus (co-op, skies)
+    if (curMode().objective === 'waves') startWaveHud(); // co-op: the wave run — its banner, announcements and results
+    if (MODES[net.mode].match) startMatches(); // tdm, ctf, pvp, co-op: the server's match lifecycle (warmup, live, results, next)
+    startCareerLink(net.mode); // the career: match XP from the server (match modes) or the in-game XP × the MP bonus (skies)
     if (enemies) startPlot(); // Freaky mode: the host's quests, bosses and minions for the whole room
     hideMapPicker(); // the room decides the map
     startScoreboard(); // Tab (⊞ on a phone): everyone's kills and deaths
@@ -219,7 +230,8 @@ if (net.enabled) {
             pilots.sort((a, b) => b.k - a.k || a.d - b.d); // best first
             if (MODES[net.mode].teams) { // scoreboard, then each team
                 const board = document.createElement('div'); board.className = 'net-score';
-                board.innerHTML = TEAMS.map((t, i) => `<span style="color:${t.css}">${teamName(i).toUpperCase()} ${net.score?.[i] ?? 0}</span>`).join(' : ') + (matchStatusText(true) ? `<span class="net-limit"> · ${matchStatusText(true)}</span>` : '');
+                const scored = curMode().match !== 'waves'; // a co-op wave run has no team score: the two sides by name, then the wave
+                board.innerHTML = TEAMS.map((t, i) => `<span style="color:${t.css}">${teamName(i).toUpperCase()}${scored ? ` ${net.score?.[i] ?? 0}` : ''}</span>`).join(scored ? ' : ' : ' vs ') + (matchStatusText(true) ? `<span class="net-limit"> · ${matchStatusText(true)}</span>` : '');
                 rows.push(board);
                 for (const team of [0, 1]) {
                     const h = document.createElement('div'); h.className = 'net-team'; h.style.color = TEAMS[team].css;

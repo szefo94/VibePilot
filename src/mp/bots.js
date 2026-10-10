@@ -53,6 +53,8 @@ export const COLLISION_MARK = '💥';
 
 const SEND_MS = 100, INTERP_DELAY = 150, SERVER_DELAY = 100, STALE_MS = 3000, LABEL_RANGE = 600, FIRING_MS = 250;
 const MAX_BOTS = 12;
+/** The server's own bots drawn at most: a co-op room has a wing of allies and up to COOP.maxEnemies (12) of a wave in the air, plus records between lives. */
+const MAX_SERVER_BOTS = 32;
 const r2 = v => +v.toFixed(2), r4 = v => +v.toFixed(4);
 const feed = (text, hl = false) => showNotification(text, hl, { local: true });
 const flaresOn = at => performance.now() - (at ?? -1e9) < FLARE_DURATION / 60 * 1000;
@@ -248,7 +250,7 @@ function setWarning(text) {
 function setRoster(list) {
     if (!Array.isArray(list)) return;
     roster.clear();
-    for (const e of list.slice(0, MAX_BOTS)) {
+    for (const e of list.slice(0, MAX_SERVER_BOTS)) {
         if (typeof e?.id !== 'string' || (e.team !== 0 && e.team !== 1)) continue;
         const r = { id: e.id, name: String(e.name ?? 'Bot').slice(0, 24), team: e.team, tier: typeof e.tier === 'string' ? e.tier : null, lvl: e.lvl | 0, mh: +e.mh || 1 };
         roster.set(e.id, r);
@@ -265,7 +267,7 @@ function setRoster(list) {
 function onSnapBots(m) {
     if (!Array.isArray(m.bots)) return;
     const now = performance.now(), seen = new Set();
-    for (const e of m.bots.slice(0, MAX_BOTS)) {
+    for (const e of m.bots.slice(0, MAX_SERVER_BOTS)) {
         if (!Array.isArray(e) || e.length < 11) continue;
         const [id, x, y, z, qx, qy, qz, qw, s, hp, f] = e, r = roster.get(id);
         if (!r || ![x, y, z, qx, qy, qz, qw].every(Number.isFinite)) continue; // not in the roster yet: BOT_ROSTER is on its way
