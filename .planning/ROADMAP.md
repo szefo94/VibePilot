@@ -262,3 +262,60 @@ Phases run in numeric order: 1 → 2 → 3 → 4 → 5 → 6. Phases 5 and 6 tou
 | 5. Single-Player Campaign | 0/TBD | Not started | - |
 | 6. Controls and First-Run Polish | 10/10 | In Progress|  |
 | 7. Standalone App | 0/TBD | Not started | - |
+
+### Phase 8: Bedroom CTF Map
+
+**Goal:** An objective-mode CTF arena that replaces the islands with a teenager's bedroom in the Airfix Dogfighter style: the planes read as realistic toy planes. Room about 2.5 m × 5 m: a bed (~2 m along the narrow wall) with bedding and a window above it, the door beside the bed, a desk opposite with an RGB PC under it, a Razer mouse and an RGB keyboard with a radial lighting program, a giant office chair, a chandelier with a ceiling fan and hanging trinkets, rock-band posters on the walls (some with folded corners), random toys on the floor. Obstacles and narrow acrobatic passages the planes must fly through for power plays and tricks; one balanced map is enough for tests. Builds on Phase 4's rule that flags, bounds and bot routes come from map data (owner, 2026-10-10).
+**Requirements**: TBD
+**Depends on:** Phase 7
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd-plan-phase 8 to break down)
+
+## Backlog
+
+### Phase 999.1: Objective XP and medals for CTF and co-op (BACKLOG)
+
+**Goal:** XP values and possible medals for captures, flag returns, carrier kills, waves cleared and run grades (Phase 3 kept medals combat-only; the owner decides whether objective medals join).
+**Requirements:** TBD
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (promote with /gsd-review-backlog when ready)
+
+### Phase 999.2: Carrier HUD and flag-state indicators (BACKLOG)
+
+**Goal:** What the flag carrier sees (flag icon, home-flag status, artillery warning) and how both flags' states show on HUD, radar and scoreboard in CTF.
+**Requirements:** TBD
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (promote with /gsd-review-backlog when ready)
+
+### Phase 999.3: Phone ergonomics in the tight CTF arena (BACKLOG)
+
+**Goal:** Touch presets, boundary warnings and the hologram wall on phone screens in the small CTF arena; check overlap with the weapon row and the first-flight hint.
+**Requirements:** TBD
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (promote with /gsd-review-backlog when ready)
+
+### Phase 999.4: Language of bot radio lines (BACKLOG)
+
+**Goal:** Whether bot radio callouts (nemesis, CTF flag events, co-op wave announcements) are English only or localised, starting with Polish; where the strings live.
+**Requirements:** TBD
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (promote with /gsd-review-backlog when ready)
+
+### Phase 999.5: Endless escalation after the co-op boss (BACKLOG)
+
+**Goal:** A survival tail after the boss wave: difficulty keeps rising and enemies keep coming until the team is overwhelmed, as a future top-score mechanic. Owner wants a reasonably progressive curve (about x^2 on HP/attack); survival modes usually use geometric growth with a small ratio (e.g. x1.15 per wave). Needs a leaderboard store (browser-only persistence today).
+**Requirements:** TBD
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (promote with /gsd-review-backlog when ready)
