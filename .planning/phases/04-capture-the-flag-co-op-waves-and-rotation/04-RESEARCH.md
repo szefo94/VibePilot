@@ -532,18 +532,27 @@ export function quotas(n /* pilots excluding the ace */) {
 | A11 | Bandwidth, not CPU, limits a 16–20-bot co-op room on the Pi | Pattern 6 | Pi caps are unmeasured (Phase 2 paused); `MAX_ENEMIES` stays a constant |
 | A12 | The Pogamut CTF role-switch pattern is representative | Pattern 1 | Only used as supporting precedent |
 
-## Open Questions
+## Open Questions (RESOLVED)
+
+Every item below was settled during planning on 2026-10-10; the plan named in each **RESOLVED** line records the decision in its "Decisions (open questions settled here)" section.
 
 1. **Bump `PROTOCOL_VERSION` to 13?**
    - What we know: the orchestrator brief prefers additive v12; D-18 changes what `coop` *means*; a bump is one constant + `tests/mp-server.mjs:644`; server reply is "protocol N ≠ server 13 — reload the page".
    - Unclear: owner preference for an unchanged number.
    - Recommendation: bump (new message types alone would be additive-safe, but the co-op semantic change is the "truly needed" case).
+   - **RESOLVED (plan 04-01):** `PROTOCOL_VERSION = 13` — one constant plus the renamed `protocolV12Rejected` check; a cached v12 Pages client is turned away with "reload the page" before plan 05 changes what `coop` means.
 2. **Do allied bots respawn in a wave run?** (D-21 says only that they don't consume the pool.) Recommendation: respawn after 3 s as in TDM; make it one constant.
+   - **RESOLVED (plan 04-06):** allied bots respawn after 3 s like TDM (one constant) and never consume the pool (A5).
 3. **Do allied bots' deaths feed the grade?** (D-27 "count fully as team members".) Recommendation: grade input = pool lives only; show ally losses in the stats row.
+   - **RESOLVED (plan 04-06):** grade input = pool lives only; ally losses appear in the stats row; the D-27 reading is listed for the owner's confirmation at UAT.
 4. **Boss "escape" after 5 min (`BOSS.life`)** — run lost, or disable escape in co-op? Recommendation: disable for the run's boss (pass a flag), keep a generous co-op time cap.
+   - **RESOLVED (plan 04-07):** the run's boss never escapes (`escape: false`); the room's time limit is the only cap.
 5. **CTF world: `enemies:true` (bases fire, bots farm)?** Recommendation: keep the TDM world (`enemies:true`, same manifest) but `farms:false` for CTF bots; bases outside the arena are inert. Confirm bases near the arena do not shoot into the safe area unexpectedly.
+   - **RESOLVED (plan 04-01; bots `farms:false` in plan 04-04):** CTF keeps the TDM world and manifest (`enemies: true`); plan 01's human-check watches for bases firing into the safe area.
 6. **Mid-run join spectator camera (D-30)** — scope for `/gsd-ui-phase`.
+   - **RESOLVED (plan 04-06):** the existing down-camera orbit follows the nearest living ally (`_gameOverPos`); no camera.js change and no UI phase needed (Pitfall 12).
 7. **Radio language (backlog 999.4)** — keep lines as ids + one client table.
+   - **RESOLVED (plan 04-04):** `MSG.RADIO` carries ids from `RADIO_IDS`; one English client table `RADIO_LINES` in src/mp/ctf.js; Polish stays backlog 999.4.
 
 ## Environment Availability
 
