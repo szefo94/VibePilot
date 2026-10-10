@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 04
 current_phase_name: Capture the Flag, Co-op Waves and Rotation
 status: executing
-stopped_at: Completed 04-04-PLAN.md
-last_updated: "2026-10-10T22:34:42.687Z"
+stopped_at: Completed 04-05-PLAN.md
+last_updated: "2026-10-10T23:57:30.271Z"
 last_activity: 2026-10-10
 last_activity_desc: Phase 04 execution started
-state_head: bb97b7c80784400e582e6d64179f72d87398b110
+state_head: 89d940eebdf74735117dded19d464ca4dc3c6081
 progress:
   total_phases: 8
   completed_phases: 2
   total_plans: 50
-  completed_plans: 39
+  completed_plans: 40
   percent: 25
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-10-02)
 ## Current Position
 
 Phase: 04 (Capture the Flag, Co-op Waves and Rotation) — EXECUTING
-Plan: 5 of 11
+Plan: 6 of 11
 Status: Ready to execute
 Last activity: 2026-10-10 — Phase 04 execution started
 
@@ -98,6 +98,7 @@ Progress: [███░░░░░░░] 25%
 | Phase 04 P02 | 1h 6m | 2 tasks | 8 files |
 | Phase 04 P03 | 1h 31m | 3 tasks | 13 files |
 | Phase 04 P04 | 1h 13m | 3 tasks | 11 files |
+| Phase 04 P05 | 1h 17m | 3 tasks | 16 files |
 
 ## Accumulated Context
 
@@ -255,6 +256,12 @@ Recent decisions affecting current work:
 - [Phase 04]: 04-04: the lone-human proof is a 600 s headless match on seed 1 (first capture at 61.5 s) with property gates, plus a 12-seed bots-only rate gate (≥ 0.5 captures a match and a capture in ≥ 6 matches; measured 1.25 and 8); 'every attacker life reaches its lane node' is asserted as 'at least three in four, and the rest were shot down or rammed on the way'
 - [Phase 04]: 04-04: bot radio lines travel as RADIO { id, by, team } with id in RADIO_IDS (took, lost, covering, returned, dropped); the client speaks its own table for its own team under the bot's roster name (else WINGMAN), says 'Enemy has our flag!' once for the other team's 'took' or our own 'lost', and repeats no line within 4 s
 - [Phase 04]: 04-04: an arena room offers its bots only the pickups they can reach — inside the wall and inside the line the bots turn back at
+- [Phase 04]: 04-05: MODES.coop is the wave run (D-18): a teams mode with humanTeam 0 (every human on the Wing), teamNames Wing / Enemy, fill [0] (the director fills the humans' team only, and nobody in a lone-wolf room), match 'waves', objective 'waves', killScore false, levelCap 3 and no time limit by default; room rules wv 5..8 (default 6), lw, df 0..2; a co-op room's maxHumans is never above its pilots per team
+- [Phase 04]: 04-05: the wave curve and the grade are src/net/coopRun.js (COOP, waveBudget, composeWave, gradeRun, describeWave), dependency-free and pinned by waveCurveTable: budget (2h + 1) x (1 + g(w - 1))^1.15 with g 0.30 / 0.38 / 0.46 by difficulty, x 0.8 on the wave before the last, tier costs 1 : 1.6 : 2.4, 12 enemies in the air with the rest queued; a wave is sized from the humans present when it starts
+- [Phase 04]: 04-05: server/sim/waves.mjs runs on the match clock's deltas (wave, breather of 20000 ms, ..., won); its enemies are roomSim bots of team 1 with radar and no rally (quiet false, rally false, farms false), appearing 1500 from the wing's centroid on one of four sides (north is +z); a downed enemy is reported with onEnemyDown and its record leaves the sim at the run's next step, never inside a sim step
+- [Phase 04]: 04-05: the server starts the run when the match is live and the sim exists (startRun, from enterPhase('live') and from startSim), sends WAVE on every change (a new wave, queued enemies coming in, the breather, the won run), pays COOP_XP.wave x the wave's number to every human present, and ends the match with reason 'won' and winner null; the MATCH end carries kind 'run', won, grade, points, waves, cleared (normal waves only), bossCleared, livesUsed, ms; a won run pays WIN_BONUS, a room's time limit ends the run as lost; a run's enemies never get a row in the kills / deaths table
+- [Phase 04]: 04-05: on the page a run is src/mp/waveHud.js: #wave-hud right after #match-hud (the match banner hides itself when it has nothing to say), COMMAND's announcements once per wave and state, and renderRunEnd for a MATCH end of kind 'run' (match.js hands it over; careerLink records a win or a loss, never a draw); the page draws up to 32 of the server's bots, not 12
+- [Phase 04]: 04-05: the quest plot left multiplayer: MSG.QUEST / MSG.UNIT_SPAWN, their handlers and room.quest / room.spawns are gone, and every multiplayer page calls setQuestAuthority(false) - the switch that actually stops it; RULES.mission false, which the plan asked for, only hides the base-conquest mission panel (in every MP mode); plot.js keeps the host-run boss and minion relay, whose browser checks run in a PvP room until plan 07
 
 ### Pending Todos
 
@@ -284,6 +291,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-10T22:34:28.406Z
-Stopped at: Completed 04-04-PLAN.md
+Last session: 2026-10-10T23:57:22.468Z
+Stopped at: Completed 04-05-PLAN.md
 Resume file: None
