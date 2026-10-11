@@ -183,7 +183,7 @@ status: complete
 
 ## Performance
 
-- **Duration:** 3h 0m (about half of it full browser-suite runs: eight of the multiplayer suite, two of them instrumented copies made to find out why the first two failed)
+- **Duration:** 3h 0m (about two thirds of it full browser-suite runs: seven of the multiplayer suite — two of them instrumented copies made to find out why the first two failed — and one of the single-player suite)
 - **Started:** 2026-10-11T03:15:55Z
 - **Completed:** 2026-10-11T06:16:00Z
 - **Tasks:** 3 of 3
@@ -357,7 +357,7 @@ What the tests do not cover:
   - **The whole suite with those lines written out passed on this tree (74 PASS) and on 7ac61f9 (72 PASS).** Both timelines show the same margin of fifteen seconds between the guest coming in and the ground wave the check cannot sweep (deviation 7), and both show sockets that close before their HELLO is handled and are retried two seconds later (3 of 26 here, 2 of 24 on 7ac61f9).
   - **Not explained:** in run 1 the guest was not in the room when the check jumped to the boss wave, and came back under another id. No log of that run exists. The two bot-list failures fit a page that did not get to its messages for three seconds (`bots.js` `STALE_MS`), which is not proven either.
   - All of it is in `deferred-items.md`: the socket that closes before HELLO, the two checks that read the bot list once, and `coopBossWave`'s fixed race with its open point.
-- **`coopObjectiveOnServer` failed once** in `npm run test:mp` on the final tree and passed in the rerun; nothing that check loads had changed since six passing runs. The likely race (the client's inbox read in the turn the server's sim changes) is in `deferred-items.md` with its one-line fix; it was not fixed here.
+- **`coopObjectiveOnServer` failed once** in `npm run test:mp` on the final tree and passed in the rerun; nothing that check loads had changed since five passing runs. The likely race (the client's inbox read in the turn the server's sim changes) is in `deferred-items.md` with its one-line fix; it was not fixed here.
 - **`coopVoteBox` found a real defect on its fourth full run** (deviation 5): a check whose input — how many of the wing's bots have a row — came from the bots' fighting.
 - **Each full multiplayer browser run took 15 to 18 minutes** here; all ran detached, one at a time, with nothing alongside but a waiting shell.
 

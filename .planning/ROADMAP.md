@@ -159,7 +159,7 @@ Plans:
   3. A co-op run is 5–8 waves of server bots with a short breather between waves, and it gets harder with more players. Respawns come from a shared team pool, and the run is lost when the pool is empty. The run finishes with a Freaky boss wave and ends with a grade.
   4. A rotation room cycles TDM → CTF → co-op. Players keep their slot, team and stats across each switch.
 
-**Plans**: 7/11 plans executed
+**Plans**: 8/11 plans executed
 
 Plans:
 **Wave 1**
@@ -184,7 +184,7 @@ Plans:
 - [x] 04-07-PLAN.md — Boss wave: pool kinds, host-run with a server-held record, defeat window, hit budget, handover at HP, no escape; `spawnBoss` hp / escape options (SP-neutral)
 
 **Wave 8** *(blocked on Wave 7 completion)*
-- [ ] 04-08-PLAN.md — Retry vote after a lost run, the career's best grade per run length (save format 1) and the Pilot-tab row, Create-room fields for CTF (captures) and co-op (waves, lone wolf, difficulty)
+- [x] 04-08-PLAN.md — Retry vote after a lost run, the career's best grade per run length (save format 1) and the Pilot-tab row, Create-room fields for CTF (captures) and co-op (waves, lone wolf, difficulty)
 
 **Wave 9** *(blocked on Wave 8 completion)*
 - [ ] 04-09-PLAN.md — Rotation on the server: `modeOf(room)` sweep, `src/net/rotation.js` and the `rot` string, step switching with `resetForMode`, team persistence and co-op merge, cycle table and winner, the default rotation room's expiry (D-38 by expiry, not an in-place reset)
@@ -293,7 +293,7 @@ Phases run in numeric order: 1 → 2 → 3 → 4 → 5 → 6. Phases 5 and 6 tou
 | 1. Server-Run Bots in TDM | 10/10 | Complete    | 2026-10-03 |
 | 2. Live on the Pi | 4/8 | In Progress|  |
 | 3. Pilot Career and Match Loop | 11/11 | Complete    | 2026-10-06 |
-| 4. Capture the Flag, Co-op Waves and Rotation | 7/11 | In Progress | - |
+| 4. Capture the Flag, Co-op Waves and Rotation | 8/11 | In Progress | - |
 | 5. Single-Player Campaign | 0/TBD | Not started | - |
 | 6. Controls and First-Run Polish | 10/10 | In Progress|  |
 | 7. Standalone App | 0/TBD | Not started | - |

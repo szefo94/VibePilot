@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 04
 current_phase_name: Capture the Flag, Co-op Waves and Rotation
 status: executing
-stopped_at: Completed 04-07-PLAN.md
-last_updated: "2026-10-11T03:12:48.652Z"
+stopped_at: Completed 04-08-PLAN.md
+last_updated: "2026-10-11T06:18:40.868Z"
 last_activity: 2026-10-10
 last_activity_desc: Phase 04 execution started
-state_head: 6c593eccd9790a9dc2007dbd55d4a92b1e85a447
+state_head: 63375d9515926953a37ac0191d577adc7b04f0af
 progress:
   total_phases: 8
   completed_phases: 2
   total_plans: 50
-  completed_plans: 42
+  completed_plans: 43
   percent: 25
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-10-02)
 ## Current Position
 
 Phase: 04 (Capture the Flag, Co-op Waves and Rotation) — EXECUTING
-Plan: 8 of 11
+Plan: 9 of 11
 Status: Ready to execute
 Last activity: 2026-10-10 — Phase 04 execution started
 
@@ -101,6 +101,7 @@ Progress: [███░░░░░░░] 25%
 | Phase 04 P05 | 1h 17m | 3 tasks | 16 files |
 | Phase 04 P06 | 1h 25m | 3 tasks | 14 files |
 | Phase 04 P07 | 1h 40m | 2 tasks | 10 files |
+| Phase 04 P08 | 3h 0m | 3 tasks | 15 files |
 
 ## Accumulated Context
 
@@ -277,6 +278,12 @@ Recent decisions affecting current work:
 - [Phase 04]: 04-07: a host that leaves during the boss wave hands the boss on: HOST (and WELCOME, for a host joining a standing boss wave) carries boss { kind, hp, maxHp, reborn? } only while the boss wave flies, and the new host spawns it again at exactly that hp; a phoenix that has risen once does not rise again
 - [Phase 04]: 04-07: a guest's BOSS_HIT reaches the host at 300 a message at most and, per shooter, BOT_HIT_BUDGET_PER_S a second
 - [Phase 04]: 04-07: spawnBoss takes hp / maxHp (absolute numbers that leave the player's level and hpMul out) and escape: false; dismissBoss sends the boss in the air away. The host spawns the run's boss at round(base HP × the server's factor), tries again every half second until a spot is found, pays itself nothing for it in a wave run (the server's MSG.XP does), and sends it away when the match is no longer live
+- [Phase 04]: 04-08: under a lost run's results every human may vote (MSG.VOTE restart | retry): one vote a human, its last one, a leaver's goes with it, and the room sees the tally (WAVE vote); when the results end, more than half of the humans then present for retry starts the next run at the lost wave — a fresh pool, the waves before it counted as cleared, the grade capped at B — and anything else starts it at wave 1
+- [Phase 04]: 04-08: a vote is held only for a run lost in wave 2 or later: a retry of wave 1 would be the same run with a capped grade, and a run cut off by the room's time limit names no wave (MATCH end lostWave is null there); a room that empties forgets a retry it had decided
+- [Phase 04]: 04-08: the room is told what the vote decided — MATCH warmup and live carry retry: n, WAVE carries retried — and the page says it (the warmup banner, the start notice, COMMAND's first line of the run)
+- [Phase 04]: 04-08: the vote box is #run-vote, a .menu-screen dialog of its own on body (z-index 540, no overlay, bottom centre): the gamepad drives it through the game's menu navigation, a click or a touch votes, the keys 1 and 2 vote (heard in the capture phase), back does nothing; nothing in it is focused when it opens; while it shows the results stand at the top edge; it is removed with the results
+- [Phase 04]: 04-08: the career keeps stats.coop.best { '5' … '8': { grade, lone } } inside save format 1: the better grade wins, at the same grade a lone-wolf run marks it and the mark stays; a run is a match played and won or lost (never a draw) and a won run a mission completed; a save or pilot code from before the section loads unchanged with an empty section
+- [Phase 04]: 04-08: the Create-room dialog shows a co-op room's run (Waves 5 … 8, Lone wolf, Difficulty) before the wing's size and max humans — never more humans than one team has places — and capture the flag's score as Captures (1 … 10, starting from 3 and 10 minutes); the room list reads '3 captures · 10 min · 5 v 5' and '7 waves · lone wolf · Hard'
 
 ### Pending Todos
 
@@ -306,6 +313,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-11T03:12:41.397Z
-Stopped at: Completed 04-07-PLAN.md
+Last session: 2026-10-11T06:18:40.823Z
+Stopped at: Completed 04-08-PLAN.md
 Resume file: None

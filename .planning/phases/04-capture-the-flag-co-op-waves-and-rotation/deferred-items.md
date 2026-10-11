@@ -278,7 +278,7 @@
 - `coopObjectiveOnServer` (tests/mp-server.mjs) can read the client's inbox before the WAVE it wants has arrived
   status: open
   **Found during:** 04-08, the first `npm run test:mp` on the final tree (218 PASS, 1 FAIL; the rerun on the same tree: 313 PASS, 0 FAIL;
-  six earlier runs of this plan passed).
+  five earlier runs of this plan passed).
   **What:** every value the check prints was right (`helped` 2, the base's counts, the wave held open). Of the two conditions it
   does not print, the likely one is `helpWave`: it is read from the client's inbox in the same turn the test sees the
   reinforcements in the server's sim, and the WAVE that carries `reinforce` is sent in that tick — the socket may not have
