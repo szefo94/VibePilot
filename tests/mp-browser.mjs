@@ -1195,13 +1195,18 @@ try {
             { kits: srvKits.length, drawn, placed, view: { ...view, kits: view.kits.length }, taken, healed, toast, edge });
         }
 
-        // coopRunResults (D-28): a run's end is the grade in large letters, then waves, lives and time, the pilot's own XP, and
+        // coopRunResults (D-28, D-29): a run's end is the grade in large letters, then waves, lives and time, the pilot's own XP, and
         // the wing — the human rows, then the allied bots with a BOT plate; it is a win in the career (a lost run a loss, never
-        // a draw), once; the wave banner gives way to it. A bot's name is text, whatever it holds
+        // a draw), once; the wave banner gives way to it. A bot's name is text, whatever it holds. The career keeps the run's
+        // grade as the best for its length — a worse one later changes nothing, a junk one is never kept, a lone-wolf run is
+        // marked — a won run is a mission completed, and the Hangar's Pilot tab reads it back
         const res = await W1.evaluate(async () => {
             const { net } = await import('./src/net/net.js'), M = await import('./src/mp/match.js'), W = await import('./src/mp/waveHud.js'), C = await import('./src/career/career.js');
             const end = document.getElementById('match-end'), text = () => end.innerText.replace(/\s+/g, ' '), own = `p${net.id}`;
-            const view = () => { const v = C.careerView(); return { xp: v.xp, played: v.stats.matches.played ?? 0, wins: v.stats.matches.wins ?? 0, draws: v.stats.matches.draws ?? 0 }; };
+            const view = () => { const v = C.careerView(); return { xp: v.xp, played: v.stats.matches.played ?? 0, wins: v.stats.matches.wins ?? 0, draws: v.stats.matches.draws ?? 0,
+                losses: v.stats.matches.losses ?? 0, missions: v.stats.missions, best: JSON.stringify(v.stats.coop.best) }; };
+            const row = async () => (await import('./src/ui/careerStats.js')).statRows().find(r => r[0] === 'Co-op runs')?.[1] ?? null;
+            const row0 = await row();
             const hostile = 'b:<img src=x onerror="window.__runXss=1">';
             const won = { phase: 'end', kind: 'run', won: true, grade: 'A', points: 612, waves: 6, cleared: 5, bossCleared: true, livesUsed: 1, ms: 480000, winner: null, reason: 'won', score: [0, 0],
                 stats: { [own]: { k: 3, d: 1, team: 0 }, 'b:Ally One': { k: 2, d: 0, team: 0 }, 'b:Raider': { k: 9, d: 0, team: 1 }, [hostile]: { k: 1, d: 0, team: 0 } },
@@ -1218,11 +1223,15 @@ try {
             M.handleMatch({ ...won, id: 10, won: false, grade: 'D', points: -80, cleared: 1, bossCleared: false, livesUsed: 7, reason: 'time', xp: { [own]: { kills: 0, objectives: 50, medals: 0, win: 0, total: 50 } } });
             const b = { text: text(), grade: end.querySelector('.run-grade')?.textContent, stats: end.querySelector('.run-stats')?.textContent, colour: end.style.getPropertyValue('--team'), v: view() };
             M.handleMatch({ ...won, id: 11, grade: 'Z<b>', waves: 99, cleared: -4, bossCleared: 'yes', livesUsed: 'x', ms: 'soon', stats: null, xp: null }); // junk: nothing but the five letters is ever a grade
-            const c = { grade: end.querySelector('.run-grade')?.textContent, stats: end.querySelector('.run-stats')?.textContent, markup: end.querySelector('.run-grade')?.children.length };
+            const c = { grade: end.querySelector('.run-grade')?.textContent, stats: end.querySelector('.run-stats')?.textContent, markup: end.querySelector('.run-grade')?.children.length, v: view() };
+            M.handleMatch({ ...won, id: 14, grade: 'S<b>' });                   // a won run whose grade is no grade: the match and the mission count, no grade is kept
+            const e = { v: view() };
+            M.handleMatch({ ...won, id: 13, won: false, waves: 7, grade: 'B', loneWolf: true, cleared: 4, bossCleared: false, reason: 'time', xp: { [own]: { kills: 0, objectives: 0, medals: 0, win: 0, total: 0 } } }); // a lone-wolf run of another length
+            const d = { stats: end.querySelector('.run-stats')?.textContent, v: view(), row: await row(), stored: JSON.stringify(JSON.parse(localStorage.getItem('vibepilot_career')).stats.coop.best), format: JSON.parse(localStorage.getItem('vibepilot_career')).v };
             M.handleMatch({ phase: 'live', left: null, scoreLimit: 30, timeLimitMs: 0, id: 12, ep: 'e' }); // back to what the server says
-            return { own, v0, a, again, b, c, bannerBack: !document.getElementById('wave-hud').hidden, hidden: end.hidden };
+            return { own, v0, row0, a, again, b, c, d, e, bannerBack: !document.getElementById('wave-hud').hidden, hidden: end.hidden };
         });
-        { const { own, v0, a, again, b, c } = res, row = t => a.rows.find(r => r.text.includes(t));
+        { const { own, v0, a, again, b, c, d, e } = res, row = t => a.rows.find(r => r.text.includes(t)), sixA = JSON.stringify({ 6: { grade: 'A', lone: false } });
             check('coopRunResults', a.shown && /RUN COMPLETE · VICTORY/.test(a.text) && a.grade === 'A' && a.size >= 64 && a.colour === '#5fd97a' && /^6 \/ 6 waves · boss down · 1 life used · 8:00$/.test(a.stats)
                 && /Objectives \+350/.test(a.text) && /Win bonus \+650/.test(a.text) && /Total 1300/.test(a.text) && /Next run in \d+ s/.test(a.text) && !/Next match|WINS|DRAW/.test(a.text)
                 && a.rows.length === 3 && a.rows[0].key === own && /Wing \(you\)/.test(a.rows[0].text) && /3K \/ 1D · 1300 XP/.test(a.rows[0].text) && a.rows[0].plate === null
@@ -1231,12 +1240,19 @@ try {
                 && a.v.wins === v0.wins + 1 && a.v.played === v0.played + 1 && a.v.xp - v0.xp === 975 && JSON.stringify(again) === JSON.stringify(a.v)
                 && /RUN OVER · OUT OF TIME — THE WING WAS LOST/.test(b.text) && b.grade === 'D' && b.colour === '#ff4d4d' && /^1 \/ 6 waves · 7 lives used · 8:00$/.test(b.stats)
                 && b.v.played === a.v.played + 1 && b.v.wins === a.v.wins && b.v.draws === v0.draws && b.v.xp === a.v.xp
-                && c.grade === '–' && c.markup === 0 && /^0 \/ 8 waves · 0 lives used · 0:00$/.test(c.stats) && res.bannerBack && res.hidden,
-            { v0, a: { ...a, chip: a.chip.slice(0, 60) }, again, b, c, bannerBack: res.bannerBack }); }
+                && c.grade === '–' && c.markup === 0 && /^0 \/ 8 waves · 0 lives used · 0:00$/.test(c.stats) && res.bannerBack && res.hidden
+                && v0.best === '{}' && res.row0 === 'none yet' && a.v.best === sixA && a.v.missions === v0.missions + 1 && a.v.losses === v0.losses
+                && b.v.best === sixA && b.v.losses === a.v.losses + 1 && b.v.missions === a.v.missions                       // a lost D after an A: a loss, the A stays
+                && JSON.stringify(c.v) === JSON.stringify(b.v)                                                              // an end with no line for this pilot commits nothing
+                && e.v.best === sixA && e.v.played === b.v.played + 1 && e.v.wins === b.v.wins + 1 && e.v.missions === b.v.missions + 1 // a grade that is no grade is never kept; the match still counts
+                && d.v.best === JSON.stringify({ 6: { grade: 'A', lone: false }, 7: { grade: 'B', lone: true } }) && d.v.losses === e.v.losses + 1 && d.v.missions === e.v.missions
+                && d.row === '6 waves: A · 7 waves: B (lone wolf)' && d.stored === d.v.best && d.format === 1 && /lone wolf/.test(d.stats),
+            { v0, row0: res.row0, a: { ...a, chip: a.chip.slice(0, 60) }, again, b, c, e, d, bannerBack: res.bannerBack }); }
 
         // coopVoteBox (D-26, T-04-30): the run is lost for real — the pool emptied, this pilot down — and under its results the
         // vote opens: a dialog of its own on <body> with 'Restart from wave 1' and 'Retry wave n', nothing in it focused, the
-        // results in full view above it. A real click on Retry reaches the server (its record has this pilot's vote) and the
+        // results in full view above it (they move up to the top edge while it shows: on this 600 px window a wing of four
+        // rows would otherwise reach into it). A real click on Retry reaches the server (its record has this pilot's vote) and the
         // server's tally comes back into the box; the key 1 votes again, for a restart. Junk in a tally stays numbers. When
         // the results run out the box is gone, and — the last vote being a retry by the only pilot — the next run begins at
         // the lost wave: the room says so, COMMAND and the start notice say so
@@ -1245,6 +1261,10 @@ try {
             run()._debugNow(600000 + COOP.breatherMs);                           // the breather held open above ends: the next wave flies
             const flying = await untilHere(() => run().state === 'wave', 10000), lw = run().w;
             await until(W1, async () => !(await import('./src/state.js')).state._playerDown, undefined, 30000);
+            // The results list the wing: this pilot and every allied bot with a kills / deaths row. Four rows is the tallest
+            // panel (a fifth folds the list into two columns), so the room's table gets exactly three of the wing's bots
+            croom().sim.bots.forEach(b => { if (b.team === 0) delete croom().stats[`b:${b.name}`]; });
+            for (const b of [...croom().sim.bots.values()].filter(b => b.team === 0).slice(0, 3)) croom().stats[`b:${b.name}`] = { k: 1, d: 1, team: 0 };
             run()._debugPool(0);
             await W1.evaluate(async () => (await import('./src/game/respawn.js')).playerDown());
             const lost = await untilHere(() => croom().match.phase === 'end' && croom().match.end?.reason === 'lost', 30000);
@@ -1258,7 +1278,8 @@ try {
                     labels: btns.map(b => b.querySelector('.rv-label').textContent), counts: btns.map(b => b.querySelector('.rv-count').textContent), heights: btns.map(b => Math.round(b.getBoundingClientRect().height)),
                     events: [getComputedStyle(el).pointerEvents, getComputedStyle(btns[0]).pointerEvents], z: getComputedStyle(el).zIndex, bg: getComputedStyle(el).backgroundColor,
                     focusIn: !!document.activeElement?.closest?.('#run-vote'), menu: menuOpen(), endShown: getComputedStyle(end).display !== 'none' && !end.hidden, kicker: end.querySelector('.me-kicker')?.textContent,
-                    clear: v.top >= r.bottom || v.bottom <= r.top, inView: v.top >= 0 && v.bottom <= innerHeight && v.left >= 0 && v.right <= innerWidth, dbg: W._voteDebug() };
+                    clear: v.top >= r.bottom || v.bottom <= r.top, gap: Math.round(v.top - r.bottom), endTop: Math.round(r.top), rows: end.querySelectorAll('.me-pilots li').length, wide: end.classList.contains('me-wide'),
+                    inView: v.top >= 0 && v.bottom <= innerHeight && v.left >= 0 && v.right <= innerWidth && r.top >= 0, dbg: W._voteDebug() };
             });
             if (process.env.SHOT_VOTE) await W1.screenshot({ path: process.env.SHOT_VOTE });
             await W1.click('#run-vote .rv-btn[data-v="retry"]');
@@ -1293,7 +1314,7 @@ try {
             const told = await until(W1, async n => { const d = (await import('./src/mp/waveHud.js'))._waveDebug(); return d.run?.retried === true && d.run.w === n && d.line.startsWith(`Retry — Wave ${n}: `); }, lw, 20000);
             check('coopVoteBox', flying && lw >= 2 && lost && opened && box.cls.split(' ').includes('menu-screen') && box.role === 'dialog' && box.label === 'Run lost — vote' && box.onBody && !box.inEnd
                 && box.labels.join('|') === `Restart from wave 1|Retry wave ${lw}` && box.counts.join('|') === 'Restart 0 / 1|Retry 0 / 1' && box.heights.every(h => h >= 44) && box.events.join() === 'none,auto' && box.z === '540'
-                && box.bg === 'rgba(0, 0, 0, 0)' && !box.focusIn && box.menu === true && box.endShown && /THE WING WAS LOST/.test(box.kicker) && box.clear && box.inView
+                && box.bg === 'rgba(0, 0, 0, 0)' && !box.focusIn && box.menu === true && box.endShown && /THE WING WAS LOST/.test(box.kicker) && box.rows === 4 && !box.wide && box.clear && box.gap >= 0 && box.endTop <= 12 && box.inView
                 && box.dbg.open && box.dbg.wave === lw && box.dbg.chosen === null
                 && sent && counted && afterClick.chosen === 'retry' && afterClick.marked && afterClick.pressed === 'true' && !afterClick.focusIn
                 && rekeyed && recounted && junk.counts.restart === 0 && junk.counts.retry === 32 && junk.counts.humans === 1 && junk.same && junk.imgs === 0 && junk.xss === null
@@ -1530,6 +1551,84 @@ try {
         await ctx.close();
     }
 
+    // coopCreateRoomDialog (D-20, D-22, D-23, T-04-31): a co-op room's form is its run — waves (5 … 8, 6 to start from), lone
+    // wolf, difficulty — then the wing's size and max humans, never more humans than the wing has places; the link carries
+    // wv / lw / df into HELLO.rules, the server's clamp decides, and the list reads '7 waves · lone wolf · Hard'.
+    // ctfCreateRoomLabel (MATCH-07's dialog): capture the flag counts captures — the field says so, 1 … 10, three captures and
+    // ten minutes to start from (thirty kills and eight minutes again for TDM) — and its row reads '5 captures · 10 min · 5 v 5'
+    {
+        const ctx = await browser.newContext({ viewport: { width: 1100, height: 700 } });
+        /** A page on the room picker (the bare address). */
+        const picker = async tag => {
+            const page = await ctx.newPage();
+            page.on('pageerror', e => errors.push(`${tag}: ${e.message}`));
+            page.setDefaultTimeout(120000);
+            await page.goto(`http://127.0.0.1:${PORT}/`, { timeout: 120000 });
+            await page.waitForSelector('#mp-rooms .mp-room', { timeout: 120000 });
+            return page;
+        };
+        /** The list row naming `name`, as text ('' when it never shows). */
+        const rowOf = async (page, name) => {
+            const listed = await page.waitForFunction(n => [...document.querySelectorAll('#mp-rooms .mp-room')].some(e => e.innerText.includes(n)), name, { timeout: 60000 }).then(() => true, () => false);
+            return listed ? page.$$eval('#mp-rooms .mp-room', (els, n) => els.map(e => e.innerText.replace(/\s+/g, ' ')).find(t => t.includes(n)), name) : '';
+        };
+        /** The form as it stands: the fields on show, and what the run's and the limits' fields hold. */
+        const formOf = page => page.evaluate(() => {
+            const q = sel => document.querySelector(`#mp-rooms ${sel}`), opts = sel => [...q(sel).options].map(o => o.textContent).join('|');
+            return { shown: [...document.querySelectorAll('#mp-rooms .mp-rule')].filter(e => !e.hidden).map(e => e.dataset.rule).join(), label: q('.mp-sl-label').textContent, sl: q('.mp-new-sl').value, slMax: q('.mp-new-sl').max,
+                tl: q('.mp-new-tl').value, wv: q('.mp-new-wv').value, waves: opts('.mp-new-wv'), lw: q('.mp-new-lw').value, lone: opts('.mp-new-lw'), df: q('.mp-new-df').value, tiers: opts('.mp-new-df'),
+                ts: q('.mp-new-ts').value, mh: q('.mp-new-mh').value, mhMax: q('.mp-new-mh').max };
+        });
+        const R = await picker('R');
+        await R.selectOption('#mp-rooms .mp-new-mode', 'coop');
+        const coopForm = await formOf(R);
+        await R.selectOption('#mp-rooms .mp-new-wv', '7');
+        await R.selectOption('#mp-rooms .mp-new-lw', '1');
+        await R.selectOption('#mp-rooms .mp-new-df', '1');
+        await R.fill('#mp-rooms .mp-new-ts', '4');
+        await R.fill('#mp-rooms .mp-new-mh', '9');                              // more humans than the wing has places: the form clamps it to 4, as the server would
+        await R.fill('#mp-new-name', 'uat-run');
+        await R.click('#mp-rooms .mp-new-room button[type=submit]');
+        await R.waitForURL(/room=uat-run/, { timeout: 120000 });
+        const ru = new URL(R.url()), rq = k => ru.searchParams.get(k);
+        const coopMade = await untilHere(() => !!mp.debugRoom('coop:uat-run')?.rules, 60000), coopRules = mp.debugRoom('coop:uat-run')?.rules;
+        const L2 = await picker('L2');
+        const coopRow = await rowOf(L2, 'uat-run'), lobbyRow = await rowOf(L2, 'Co-op · lobby');
+        check('coopCreateRoomDialog', coopForm.shown === 'wv,lw,df,ts,mh' && coopForm.wv === '6' && coopForm.waves === '5|6|7|8' && coopForm.lw === '0' && coopForm.lone === 'Bots fill the wing|Humans only (+1 life each)'
+            && coopForm.df === '0' && coopForm.tiers === 'Normal|Hard|Expert' && coopForm.ts === '5' && coopForm.mh === '5' && coopForm.mhMax === '5' // one team: as many humans as the wing has places
+            && rq('mp') === 'coop' && rq('wv') === '7' && rq('lw') === '1' && rq('df') === '1' && rq('ts') === '4' && rq('mh') === '4' && rq('sl') === null && rq('tl') === null && coopMade
+            // the score limit is this test server's default (its `match` option; a production server's is MATCH's 30): co-op never reads it
+            && JSON.stringify(coopRules) === JSON.stringify({ scoreLimit: 1000, timeLimitMs: 0, teamSize: 4, maxHumans: 4, waves: 7, loneWolf: true, difficulty: 1 })
+            && coopRow.includes('7 waves · lone wolf · Hard') && coopRow.includes('/ 4 players') && !/kill/i.test(coopRow) && coopRow.includes('Waves of server bots')
+            && lobbyRow.includes('6 waves · Normal') && !/kill|lone wolf/i.test(lobbyRow), { coopForm, url: ru.search, coopRules, coopRow, lobbyRow });
+        // … and from that list page a capture-the-flag room: the same score field, now captures. The form passes through
+        // co-op on the way (a wing of five has five places): max humans, left at its maximum, is two teams' again
+        await L2.selectOption('#mp-rooms .mp-new-mode', 'coop');
+        const viaCoop = (await formOf(L2)).mh;
+        await L2.selectOption('#mp-rooms .mp-new-mode', 'ctf');
+        const ctfForm = await formOf(L2);
+        await L2.selectOption('#mp-rooms .mp-new-mode', 'tdm');                 // TDM's own limits again …
+        const tdmForm = await formOf(L2);
+        await L2.selectOption('#mp-rooms .mp-new-mode', 'ctf');                 // … and back
+        await L2.fill('#mp-rooms .mp-new-sl', '50');
+        await L2.locator('#mp-rooms .mp-new-sl').dispatchEvent('change');       // more captures than a match may have: clamped to 10
+        const ctfClamped = (await formOf(L2)).sl;
+        await L2.fill('#mp-rooms .mp-new-sl', '5');
+        await L2.fill('#mp-new-name', 'uat-ctf');
+        await L2.click('#mp-rooms .mp-new-room button[type=submit]');
+        await L2.waitForURL(/room=uat-ctf/, { timeout: 120000 });
+        const cu = new URL(L2.url()), cq = k => cu.searchParams.get(k);
+        const ctfMade = await untilHere(() => !!mp.debugRoom('ctf:uat-ctf')?.rules, 60000), ctfRules = mp.debugRoom('ctf:uat-ctf')?.rules;
+        const L3 = await picker('L3');
+        const ctfRow = await rowOf(L3, 'uat-ctf');
+        check('ctfCreateRoomLabel', ctfForm.shown === 'sl,tl,ts,mh' && ctfForm.label === 'Captures' && ctfForm.slMax === '10' && ctfForm.sl === '3' && ctfForm.tl === '10' && viaCoop === '5' && ctfForm.mh === '10' && ctfForm.mhMax === '10'
+            && tdmForm.label === 'Score limit' && tdmForm.slMax === '200' && tdmForm.sl === '30' && tdmForm.tl === '8' && tdmForm.mhMax === '10' && ctfClamped === '10'
+            && cq('mp') === 'ctf' && cq('sl') === '5' && cq('tl') === '10' && cq('ts') === '5' && cq('mh') === '10' && cq('wv') === null && ctfMade
+            && JSON.stringify(ctfRules) === JSON.stringify({ scoreLimit: 5, timeLimitMs: 600000, teamSize: 5, maxHumans: 10 })
+            && ctfRow.includes('5 captures · 10 min · 5 v 5') && !/kill/i.test(ctfRow), { viaCoop, ctfForm, tdmForm, ctfClamped, url: cu.search, ctfRules, ctfRow });
+        await ctx.close();
+    }
+
     // --- The room picker by gamepad alone (D-10): D-pad to a room, confirm joins it; the create-room form by D-pad -------
     // The picker is multiplayer's own dialog; the game's menu navigation (game/session.js) finds it as the dialog on
     // top. The pad only moves the focus, steps a field and clicks: joining goes through the row's own click.
@@ -1573,7 +1672,7 @@ try {
         const onMode = await downTo(f => f.field.includes('mp-new-mode'));
         const last = await D.$eval('#mp-rooms .mp-new-mode', el => el.selectedIndex === el.options.length - 1);
         const stepped = await tap(last ? 14 : 15);
-        const fields = { tdm: 'sl,tl,ts,mh', ctf: 'sl,tl,ts,mh', pvp: 'sl,tl,mh', coop: 'mh', skies: 'mh' }; // the rule fields each mode shows: the form's own change handler ran
+        const fields = { tdm: 'sl,tl,ts,mh', ctf: 'sl,tl,ts,mh', pvp: 'sl,tl,mh', coop: 'wv,lw,df,ts,mh', skies: 'mh' }; // the rule fields each mode shows: the form's own change handler ran
         check('padCreateRoomAdjust', onMode.field.includes('mp-new-mode') && onMode.inPicker && !!stepped.mode && stepped.mode !== onMode.mode && stepped.rules === fields[stepped.mode]
             && stepped.field.includes('mp-new-mode'), { presses: onMode.presses, from: [onMode.mode, onMode.rules], to: [stepped.mode, stepped.rules] });
         // on to the Shared skies room, and join it with the confirm button

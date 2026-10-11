@@ -75,6 +75,8 @@ const num = v => (Number.isFinite(+v) ? +v : 0);
 const ffa = () => curMode()?.match === 'ffa';
 /** A co-op wave run: the server's run decides the end, nothing is scored. */
 const waves = () => curMode()?.match === 'waves';
+/** What a point is in this mode: a capture in capture the flag (kills never score there), else a kill. */
+const scoreNoun = () => (curMode()?.objective === 'ctf' ? 'capture' : 'kill');
 /** The wave the run about to start begins at, when the wing voted for a retry (MATCH retry: a whole number 2 … 8), else 0. */
 const retryFrom = () => (Number.isInteger(current?.retry) && current.retry >= 2 && current.retry <= 8 ? current.retry : 0);
 /** Whole seconds left in the current phase, or null when it has no limit. */
@@ -175,7 +177,7 @@ export function matchStatusText(brief = false) {
     switch (current.phase) {
         case 'warmup': return `WARMUP — match starts in ${s ?? 0} s · nothing scores`;
         case 'live': return ffa() ? `${time} · most kills wins` : `${first} · ${time}`;
-        case 'sudden': return `SUDDEN DEATH — next kill wins${s === null ? '' : ` · ${clock(s)}`}`;
+        case 'sudden': return `SUDDEN DEATH — next ${scoreNoun()} wins${s === null ? '' : ` · ${clock(s)}`}`;
         case 'end': return `MATCH OVER — next match in ${s ?? 0} s`;
     }
     return '';
@@ -274,7 +276,7 @@ export function handleMatch(m, welcome = false) {
     if (!changed) return;
     if (m.phase === 'live') resetProgression(); // a fresh match: everyone starts at level 1, as the server's bots do (Pitfall 5)
     if (m.phase === 'live') showNotification(waves() ? (retryFrom() ? `Retry — wave ${retryFrom()} incoming · grade B at most` : 'Run started — wave 1 incoming') : ffa() ? 'Match started — most kills wins' : `Match started — first to ${net.scoreLimit}`, true, { local: true });
-    else if (m.phase === 'sudden') showNotification('SUDDEN DEATH — next kill wins', true, { local: true });
+    else if (m.phase === 'sudden') showNotification(`SUDDEN DEATH — next ${scoreNoun()} wins`, true, { local: true });
     runHooks('matchPhase', m.phase, current);
 }
 

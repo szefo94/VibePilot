@@ -202,6 +202,9 @@ body.touch #match-end.me-wide { top: 50%; padding: 6px 12px; }
     padding-bottom: max(8vh, env(safe-area-inset-bottom)); }
 #run-vote > * { margin: 0; pointer-events: auto; } /* never .menu-screen's auto margins: they would centre it over the results */
 body.menu-open #run-vote { display: none; }
+/* … and while it shows the results stand at the top edge, whatever their width: on a small window a full wing's results
+   would otherwise reach down into the vote (their last rows and the countdown to the next run under its buttons) */
+body:has(#run-vote) #match-end, body:has(#run-vote) #match-end.me-wide { top: 8px; transform: translateX(-50%); }
 #run-vote .rv-panel { display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 94vw; box-sizing: border-box; padding: 8px 14px;
     background: rgba(0, 6, 10, 0.88); border: 1px solid var(--hud-amber, #ffbf3c); border-radius: 4px; text-shadow: none; }
 #run-vote .rv-ask { font-size: 13px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--hud-amber, #ffbf3c); }

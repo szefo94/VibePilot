@@ -13,6 +13,7 @@
  *   &sl= &tl= &ts= &mh=    a new room's rules (the Create-room dialog, src/mp/rooms.js): score limit, time limit in minutes
  *                          (0: none), pilots per team, max humans — HELLO.rules; the server reads them only when this HELLO
  *                          creates the room (never on a 'lobby' room or for a joiner) and clamps them to its caps
+ *   &wv= &lw= &df=         a new co-op room's run: waves (5 … 8), lone wolf (1) and difficulty (0 … 2) — the same way
  *
  * Every HTTP call to the server (/rooms, POST /world) goes to httpOrigin(), derived from net.url.
  *
@@ -35,8 +36,8 @@ import { cleanPilot } from '../career/catalog.js';
 const params = new URLSearchParams(location.search);
 const mpParam = params.get('mp');
 const { url, source } = resolveServer({ mpParam, protocol: location.protocol, host: location.host, hostname: location.hostname });
-/** HELLO.rules from the page's sl / tl / ts / mh (the numbers given; the server clamps them), or undefined without any. */
-const RULE_KEYS = ['sl', 'tl', 'ts', 'mh'];
+/** HELLO.rules from the page's sl / tl / ts / mh and a co-op room's wv / lw / df (the numbers given; the server clamps them), or undefined without any. */
+const RULE_KEYS = ['sl', 'tl', 'ts', 'mh', 'wv', 'lw', 'df'];
 const rulesParam = RULE_KEYS.some(k => params.has(k))
     ? Object.fromEntries(RULE_KEYS.filter(k => params.get(k)?.trim() && Number.isFinite(Number(params.get(k)))).map(k => [k, Number(params.get(k))])) : undefined;
 const modeParam = Object.hasOwn(MODES, params.get('mode')) ? params.get('mode') : Object.hasOwn(MODES, mpParam) ? mpParam : DEFAULT_MODE;
