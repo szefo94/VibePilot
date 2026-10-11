@@ -101,7 +101,10 @@
   **Suggested fix:** `teamName(t)` for the two headings, and no score pair where the mode's match is 'waves' (as the chip does).
 
 - The room picker and the Create-room dialog still treat co-op as a kills room
-  status: open
+  status: resolved
+  **Resolved in:** 04-08, Task 3 (`src/mp/rooms.js`): a co-op row reads "7 waves · lone wolf · Hard" (the lobby "6 waves · Normal"), the
+  form shows Waves / Lone wolf / Difficulty / Pilots per team / Max humans for co-op, and its Max humans is one team's places
+  (`humanTeam`), as the suggested fix had it. Capture the flag reads "3 captures · 10 min · 5 v 5" and its field says Captures.
   **Found during:** 04-05, Task 1 (co-op became a teams mode with a match).
   **What:** a co-op row in the picker reads "30 kills · no time limit · 5 v 5" (`rulesLine` in `src/mp/rooms.js` prints the score limit
   of every mode with a match), and the Create-room form — still showing only Max humans for co-op — now offers up to 10 there (its
@@ -239,3 +242,78 @@
   (`spawnBoss`'s new options, `noEscape`, `dismissBoss`); `tests/browser-probes.mjs` is outside its file list. A pre-existing race
   between the probe and the map's guns.
   **Suggested fix:** give the probe `{ query: '?autostart&invulnerable' }`, as the boss probes beside it have (and a `seed=`).
+
+- A page's first WebSocket is sometimes closed before its HELLO is handled; the page joins two seconds later
+  status: open
+  **Found during:** 04-08, looking for the cause of two failed `npm run test:mp-browser` runs (a copy of the suite that also writes the
+  server's join / leave lines and each page's socket events to a file; run once on this plan's first tree and once on 7ac61f9,
+  the commit before this plan, exported to a scratch folder).
+  **What:** on both trees some pages open a socket that the server accepts (it takes a connection id: the ids of the joins that
+  follow skip one) and that closes with no join line; `src/net/net.js` then retries after its 2 s and joins. Seen for 2 of 24
+  sockets on 7ac61f9 (the boss section's guest, on both of its documents) and for 3 of 26 on this plan's tree (the PvP boss
+  section's host and guest, the co-op boss section's guest). No server log line, no page error and no socket error goes with it.
+  The page is delayed by 2–6 s and nothing else: the retry has always joined.
+  **Cause: not established.** One thing was ruled out by measuring it: a page whose main thread was blocked for 6, 12 and 25 s
+  after it had joined a co-op room kept its connection and its id (so a stalled page alone does not lose an established socket
+  to the server's heartbeat).
+  **Why deferred:** not caused by 04-08 (it is on the commit before it), and neither `net.js`'s connect path nor the server's
+  connection handler is this plan's to change.
+  **Suggested fix:** log the close code for a connection that never said HELLO (`ws.on('close', code => …)` in server.mjs), then
+  look at whether the heartbeat's missed-pong rule can fire before HELLO (`helloGraceMs` is 30 s, the heartbeat 10 s).
+
+- `coopBossWave` (tests/mp-browser.mjs) depended on how far the wing's bots got while the guest's page loaded
+  status: resolved
+  **Resolved in:** 04-08, Task 1's commit (the check's setup; its assertions are unchanged).
+  **Found during:** 04-08, the first two full `npm run test:mp-browser` runs on Task 1's tree (72 PASS, 2 FAIL each; `coopBossWave` in both).
+  **What:** the check assumed the run was still in wave 1 when the guest came in. The wing's bots clear the first two waves
+  alone: with the server's lines written out, the guest was in 97 s after the host on 7ac61f9 and 81 s after it on this plan's
+  tree, and wave 3 — a ground wave, which sweeping the enemies does not end — began 15 s later in both. A guest that takes 15 s
+  longer finds a wave the check could not clear: `swept` false, the guest left on the bench, "SPECTATING … WAVE 6 / 6"
+  (run 2's failure). The check now sweeps a ground wave's base too (the unit table's HP, as `coopPoolHud` does), holds the
+  breather the moment it is seen and waits for both pilots to be in the room.
+  **Not explained:** in run 1 the guest was not in the room at all when the check jumped to the boss wave (the boss came with
+  the factor and the escort of one human) and came back under another id as a late joiner. No log exists of that run; the
+  socket item above may be related.
+
+- `coopObjectiveOnServer` (tests/mp-server.mjs) can read the client's inbox before the WAVE it wants has arrived
+  status: open
+  **Found during:** 04-08, the first `npm run test:mp` on the final tree (218 PASS, 1 FAIL; the rerun on the same tree: 313 PASS, 0 FAIL;
+  six earlier runs of this plan passed).
+  **What:** every value the check prints was right (`helped` 2, the base's counts, the wave held open). Of the two conditions it
+  does not print, the likely one is `helpWave`: it is read from the client's inbox in the same turn the test sees the
+  reinforcements in the server's sim, and the WAVE that carries `reinforce` is sent in that tick — the socket may not have
+  delivered it yet. Nothing the check loads was changed between the passing and the failing run (Task 3 changes page modules
+  and the browser suite only).
+  **Why deferred:** a race in a check of 04-06, not caused by this plan.
+  **Suggested fix:** `await until(() => waves(b1c).some(m => m.reinforce), 3000)` before `helpWave` is read.
+
+- A page can lose its list of bots for a moment, and two browser checks read it once
+  status: open
+  **Found during:** 04-08, the first two full `npm run test:mp-browser` runs on Task 1's tree: `coopWaveHud` failed once (the banner read
+  "WAVE 1 / 6 · 0 enemies left" with three enemies alive on the server; the roster chip showed a ping of 1322 ms) and `mpNemesis`
+  failed once (six of the room's nine bots in the page's list, the nemesis not among them). Neither failed in the five full
+  runs that followed, nor on 7ac61f9.
+  **What:** `src/mp/bots.js` drops a bot it has not seen in a SNAP for 3 s (`STALE_MS`) and builds it again from the next SNAP. A page
+  that does not get to its messages for that long — a long frame in the suite's software-rendered Chrome — has an empty or
+  short list until it does, and both checks read the list a single time.
+  **Why deferred:** `mpNemesis` is a TDM check of Phase 3 and `coopWaveHud` one of 04-05; nothing they load was changed by this
+  plan except the page modules every multiplayer page loads, and those add no per-frame work.
+  **Suggested fix:** let both checks wait for what they need (`until(…)` on the enemy count and on the nemesis tag) instead of
+  reading once.
+
+- The vote box after a lost run: what was seen and not settled
+  status: open
+  **Found during:** 04-08, Task 1 (screenshots of a live co-op page at 900 × 600 and at 740 × 360 with touch).
+  **What:** (1) the kill feed's toasts slide through the lower part of the screen above everything (`.kill-notif`, z-index 1000,
+  no pointer events): "You went down — respawning" from the death that lost the run crosses the vote's buttons in its first
+  seconds — they stay clickable, but are covered while it passes. (2) While the box shows, the gamepad is in menu mode: its
+  one-shot buttons do nothing and Start does not open the pause menu (`game/session.js` `menuStart` acts only with no dialog on
+  top); Esc on the keyboard still pauses, and the pause menu hides the box. (3) Tab moves the focus into the box instead of
+  opening the scoreboard. (4) On the phone-sized page the box, two buttons at the bottom edge, covers the lower left of the
+  GUN button.
+  **Why deferred:** the plan asks for a `.menu-screen` dialog at the bottom centre below every real menu, and `session.js`,
+  `notifications.js` and the touch layout are outside its files; whether any of this bothers a pilot in the twenty seconds of a
+  lost run's results is the plan's human check.
+  **Suggested fix:** if the toasts are in the way, hold `showNotification` back while `#run-vote` is in the page or lift the box
+  above the toast lanes; if a pad pilot must reach the pause menu, let the box's back button open it.
+
