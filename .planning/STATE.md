@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 04
 current_phase_name: Capture the Flag, Co-op Waves and Rotation
 status: executing
-stopped_at: Completed 04-06-PLAN.md
-last_updated: "2026-10-11T01:29:08.992Z"
+stopped_at: Completed 04-07-PLAN.md
+last_updated: "2026-10-11T03:12:48.652Z"
 last_activity: 2026-10-10
 last_activity_desc: Phase 04 execution started
-state_head: d37d5f5d77a8121d1d5dd25678fe9e5ea53e2e7f
+state_head: 6c593eccd9790a9dc2007dbd55d4a92b1e85a447
 progress:
   total_phases: 8
   completed_phases: 2
   total_plans: 50
-  completed_plans: 41
+  completed_plans: 42
   percent: 25
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-10-02)
 ## Current Position
 
 Phase: 04 (Capture the Flag, Co-op Waves and Rotation) — EXECUTING
-Plan: 7 of 11
+Plan: 8 of 11
 Status: Ready to execute
 Last activity: 2026-10-10 — Phase 04 execution started
 
@@ -100,6 +100,7 @@ Progress: [███░░░░░░░] 25%
 | Phase 04 P04 | 1h 13m | 3 tasks | 11 files |
 | Phase 04 P05 | 1h 17m | 3 tasks | 16 files |
 | Phase 04 P06 | 1h 25m | 3 tasks | 14 files |
+| Phase 04 P07 | 1h 40m | 2 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -270,6 +271,12 @@ Recent decisions affecting current work:
 - [Phase 04]: 04-06: waves 3 and 6 (never the last) have a ground objective when the map has one: the hostile ground units still standing within 250 of the one nearest the point 1200 from the wing on the wave's side - at least two, the nearest six at most, plus what protects them; the wave is cleared when the wing and the base are both down, and while a unit stands two more enemies join every 25 s (weak up to wave 3, average after; at most 12 waiting). A base used up is a plain wing (R7, accepted)
 - [Phase 04]: 04-06: a co-op wing's bots fly createAllyObjective: a loose formation on the nearest living human (their patrol is their place behind it, called back from 300), no rally, a lost target searched 3 s; they bomb nothing but a ground wave's base, while it stands and their human is within 800 of it; with no human in the air they circle the wing's start
 - [Phase 04]: 04-06: tests/wave-balance.mjs (npm run balance:waves) flies the curve headless with medium bots standing in for humans - a report for comparing curves, never a gate and never the curve's source (Pitfall 11)
+- [Phase 04]: 04-07: the last wave of a run is the boss wave: kind 'boss', its boss drawn from BOSS_KINDS (kaiju, kraken, serpent, zombot, phoenix - the sea and sky kinds any host can place) by the room's rng, an HP factor of 1 + 0.5 for every human beyond the first present when it starts, and an escort wing of min(4, 1 + humans) medium enemy bots; shooting the whole escort down ends nothing - the wave ends when the server accepts the boss's defeat (the run is won, bossCleared), or as any wave can (the wing lost, the room's time limit). It pays COOP_XP.boss (300) to every human present, not a wave's XP
+- [Phase 04]: 04-07: the boss is flown by the room's host on its own page (the documented limit) and held by the server as room.boss { kind, hp, maxHp, phase, at, reborn, lowAt }: a report must name a kind (in a co-op room one of BOSS_KINDS, in the boss wave the run's own) and carry finite numeric hp and maxHp, or the whole message is dropped; maxHp is the first report's, hp is rounded, 0 … maxHp and never above the held value but for a phoenix's one 'reborn'; the relay carries the held numbers and, in a co-op room, no xp. The record is cleared at every new wave, at a run's end, at every warmup, and when a host leaves outside a boss wave
+- [Phase 04]: 04-07: a reported defeat counts only in the boss wave, for the run's own boss, when the hp held before that message was at most 40 % of maxHp within the last 5 s (exactly 40 % counts); a refused defeat is not relayed, and a host that reports its boss gone without an accepted defeat is told to bring it back at the held hp (HOST to that host alone, with the boss)
+- [Phase 04]: 04-07: a host that leaves during the boss wave hands the boss on: HOST (and WELCOME, for a host joining a standing boss wave) carries boss { kind, hp, maxHp, reborn? } only while the boss wave flies, and the new host spawns it again at exactly that hp; a phoenix that has risen once does not rise again
+- [Phase 04]: 04-07: a guest's BOSS_HIT reaches the host at 300 a message at most and, per shooter, BOT_HIT_BUDGET_PER_S a second
+- [Phase 04]: 04-07: spawnBoss takes hp / maxHp (absolute numbers that leave the player's level and hpMul out) and escape: false; dismissBoss sends the boss in the air away. The host spawns the run's boss at round(base HP × the server's factor), tries again every half second until a spot is found, pays itself nothing for it in a wave run (the server's MSG.XP does), and sends it away when the match is no longer live
 
 ### Pending Todos
 
@@ -299,6 +306,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-11T01:28:54.253Z
-Stopped at: Completed 04-06-PLAN.md
+Last session: 2026-10-11T03:12:41.397Z
+Stopped at: Completed 04-07-PLAN.md
 Resume file: None
