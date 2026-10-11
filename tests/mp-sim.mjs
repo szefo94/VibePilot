@@ -1,6 +1,6 @@
 // Headless room simulation tests (server/sim/roomSim.mjs + botDirector.mjs over src/sim). No sockets, no browser.
 //   node tests/mp-sim.mjs   (part of npm run test:mp)
-import { Vector3 } from '../three.module.min.js';
+import { Object3D, Vector3 } from '../three.module.min.js';
 import { GRACE_PERIOD, RIVAL, RIVAL_SKILL, ceilingLevel, groundLevel, missileLife, waterLevel } from '../src/config.js';
 import { BOSS_KINDS, LIMITS, MODES, cleanName, cleanRules, teamSpawn } from '../src/net/protocol.js';
 import { CYCLE_BONUS_XP, CYCLE_POINTS, DEFAULT_ROTATION, MAX_STEPS, ROT_MAX_CHARS, STEP_MODES, cleanRotation, cycleWinners, decodeRotation, encodeRotation } from '../src/net/rotation.js';
@@ -2248,6 +2248,138 @@ function wingRoom({ seed = 71, world = hillyWorld(), waves = 6, radius = 300, ce
         check('bedroomRoomRuns', added === 10 && allFinite && sim.world.ready === true && sim.world.authored === true && sim.world === world && inside === 0 && named && aloneOk
             && sim.frame === 600 && typeof sim.adapter.heightAt(0, 0) === 'number' && sim.adapter.heightAt(0, 700) === groundLevel,
         { added, allFinite, inside, stuck, downs: downs.length, onSolid: onSolid.length, bySolid: by, shotOrRammed: downs.length - alone.length, respawns, living: living(sim).length });
+    }
+}
+
+// --- Phase 8, plan 02: bots and bot weapons play by the solids (D-05, D-06, D-08, D-10) ------------------------------
+{
+    const B = ARENAS.bedroom, HEAD_X = [0, Math.SQRT1_2, 0, Math.SQRT1_2], HEAD_Z = [0, 0, 0, 1]; // noses along +X and +Z
+    const r1 = v => +v.toFixed(1);
+    /** A bedroom room sim over the real authored world, no bot in it yet: { sim, world, events, rng }. */
+    const bedroom = seed => {
+        const events = [], world = bedroomWorld(), rng = mulberry32(seed);
+        return { sim: createRoomSim({ world, rng, arena: B, onEvent: ev => events.push(ev) }), world, events, rng };
+    };
+    /** Whether every point of `points` is in the room's free air (1 u clear of every solid and of the shell). */
+    const freeAir = (world, ...points) => points.every(p => world.solids.hit(p[0], p[1], p[2], 1, 0) === 0);
+    /** A human (id 1, team 0) holding still at `at` for 10 s of server time: a pose ring the hit window can read at every step of a check. */
+    const still = at => ({ id: 1, team: 0, alive: true, posed: true, graceUntil: -Infinity, flareUntil: -Infinity, position: new Vector3(...at),
+        history: [0, 10000].map(t => ({ t, x: at[0], y: at[1], z: at[2], vx: 0, vy: 0, vz: 0 })) });
+    /** What a missile is launched from: a body at `at` with its nose along q, on team 1. */
+    const shooter = (at, q) => {
+        const group = new Object3D();
+        group.position.set(...at);
+        group.quaternion.set(...q);
+        group.updateMatrixWorld(true);
+        return { id: 'b9', callsign: 'Shooter', team: 1, group };
+    };
+    const playerHits = events => events.filter(e => e.type === 'playerHit');
+    /**
+     * A team-1 bullet from `from` at `v` units a frame against a still human at `at`, flown by `combat` until it is spent
+     * (at most 200 steps): { steps, end (where it was when it went), left, hits }.
+     */
+    function flyBullet(combat, events, from, v, at) {
+        const p = new Vector3(...from), humans = new Map([[1, still(at)]]);
+        combat.bullets.push({ bot: 'b9', name: 'Shooter', team: 1, p, prev: p.clone(), v: new Vector3(...v), life: 200, dmg: 5 });
+        let steps = 0;
+        while (combat.bullets.length && steps < 200) combat.step(1, 1000 + ++steps * STEP_MS, humans, new Map());
+        return { steps, end: [r1(p.x), r1(p.y), r1(p.z)], left: combat.bullets.length, hits: playerHits(events).length };
+    }
+    /** The same bullet in a combat that knows no solids (the islands): the control that shows the shot would land. */
+    const openBullet = (from, v, at) => { const events = []; return flyBullet(createCombat({ rng: mulberry32(1), onEvent: e => events.push(e) }), events, from, v, at); };
+
+    {   // bedroomBulletStopsOnDesk: a bot's bullet at a human who ducked under the desk is spent on the desk's end panel —
+        // ducking under the desk is cover (D-08). The same bullet with no solids in the way lands
+        const from = [-300, 100, 700], at = [-100, 100, 700], v = [2.6, 0, 0], { sim, world, events } = bedroom(1);
+        const desk = flyBullet(sim.combat, events, from, v, at), open = openBullet(from, v, at);
+        check('bedroomBulletStopsOnDesk', freeAir(world, from, at) && desk.hits === 0 && desk.left === 0 && desk.end[0] > -231.5 && desk.end[0] < -228 // spent in the step that reached the panel's face (x −231)
+            && open.hits === 1 && desk.steps < open.steps, { desk, open });
+    }
+
+    {   // bedroomBulletStopsOnBedding: soft furniture stops a bullet too (D-08) — fired straight down from over the bed at a
+        // human in the gap under it, it is spent on the mattress's top (y 115), above the hard frame
+        const from = [0, 200, -594], at = [0, -10, -594], v = [0, -2.6, 0], { sim, world, events } = bedroom(1);
+        const bed = flyBullet(sim.combat, events, from, v, at), open = openBullet(from, v, at);
+        check('bedroomBulletStopsOnBedding', freeAir(world, from, at) && bed.hits === 0 && bed.left === 0 && bed.end[1] > 112 && bed.end[1] < 115.5
+            && open.hits === 1 && bed.steps < open.steps, { bed, open });
+    }
+
+    {   // bedroomMissileBurstsOnDesk: a bot's missile whose path crosses the desk's end panel is gone there — a burst on the
+        // furniture, long before its fuel is out, and no hit on the human behind it. With no solids the same missile lands
+        const from = [-340, 100, 700], at = [-100, 100, 700];
+        const fly = (combat, events) => {
+            const humans = new Map([[1, still(at)]]), m = combat.spawnMissile(shooter(from, HEAD_X), 1, { id: 1 });
+            let steps = 0;
+            while (combat.missiles().length && steps < 400) combat.step(1, 1000 + ++steps * STEP_MS, humans, new Map());
+            return { steps, end: [r1(m.position.x), r1(m.position.y), r1(m.position.z)], life: Math.round(m.life), flying: combat.missiles().length, hits: playerHits(events).map(e => e.w) };
+        };
+        const { sim, world, events } = bedroom(1), desk = fly(sim.combat, events);
+        const openEvents = [], open = fly(createCombat({ rng: mulberry32(1), onEvent: e => openEvents.push(e) }), openEvents);
+        check('bedroomMissileBurstsOnDesk', freeAir(world, from, at) && desk.hits.length === 0 && desk.flying === 0 && desk.end[0] > -237 && desk.end[0] < -228 && desk.life > 250
+            && open.hits.join() === 'missile', { desk, open });
+    }
+
+    {   // bedroomMissileLosesLock: a bot's missile homing on a target in the open strip west of the desk keeps its lock; the
+        // target then goes under the desk, behind the end panel as the missile sees it, and the lock is gone within 30 steps
+        const { sim, world } = bedroom(1), open = [-374, 100, 780], hidden = [-100, 100, 700];
+        const target = sim.addBot({ name: 'Target', team: 0, tierName: 'easy', p: open, q: HEAD_Z, rally: false, farms: false });
+        const m = sim.combat.spawnMissile(shooter([-380, 100, 540], HEAD_Z), 1, { id: target.id });
+        let steps = 0;
+        const run = n => { for (let i = 0; i < n && sim.combat.missiles().length; i++) sim.combat.step(1, 1000 + ++steps * STEP_MS, sim.humans, sim.bots); };
+        run(10);
+        const before = { decoyed: m.decoyed, flying: sim.combat.missiles().length, at: [r1(m.position.x), r1(m.position.y), r1(m.position.z)] };
+        target.ace.group.position.set(...hidden);
+        const cover = {}, mp = m.position;
+        world.solids.segment(mp.x, mp.y, mp.z, hidden[0], hidden[1], hidden[2], 1, 0, cover); // the engine's own answer: what stands between the two
+        let lostAt = -1;
+        for (let i = 1; i <= 30 && lostAt < 0; i++) { run(1); if (m.decoyed) lostAt = i; }
+        check('bedroomMissileLosesLock', freeAir(world, open, hidden) && before.decoyed === false && before.flying === 1 && cover.id === 'desk.leftPanel'
+            && lostAt >= 1 && lostAt <= 30 && target.alive && target.ace.hp === target.ace.maxHp, { before, cover: cover.id ?? null, lostAt, hp: target.ace.hp });
+    }
+
+    {   // bedroomBotsFlyTheRoom: ten bots in the bedroom for 30 s. Every pose finite; no living bot above the room's altitude
+        // limit or under the floor's; the ceiling hook is live (before it the brain held every bot under y 148); and the
+        // furniture's toll alone is small: at most 4 of the downs name a solid. Downs by another bot's fire and mid-air
+        // collisions are not counted and no survivor count is asserted — the two teams meet and fight in the middle
+        const { sim, events, rng } = bedroom(7), director = createBotDirector(sim, rng, { arena: B });
+        director.sync([0, 0], 0);
+        const added = sim.bots.size;
+        let allFinite = true, high = 0, low = 0, top = -Infinity;
+        for (let i = 0; i < 1800; i++) {
+            sim.step(1);
+            for (const b of sim.bots.values()) {
+                allFinite &&= finitePose(b);
+                if (!b.alive) continue;
+                const y = b.ace.group.position.y;
+                if (y > B.ceiling - 2 + 1e-9) high++;
+                if (y < groundLevel + 1.5) low++;
+                if (y > top) top = y;
+            }
+        }
+        const downs = events.filter(ev => ev.type === 'botDown'), onSolid = downs.filter(ev => typeof ev.solid === 'string'), bySolid = {};
+        for (const ev of onSolid) bySolid[ev.solid] = (bySolid[ev.solid] ?? 0) + 1;
+        check('bedroomBotsFlyTheRoom', added === 10 && allFinite && high === 0 && low === 0 && top > 300 && onSolid.length <= 4 && sim.adapter.volume?.ceiling === B.ceiling,
+            { added, allFinite, high, low, top: r1(top), downs: downs.length, onSolid: onSolid.length, bySolid, midAir: downs.filter(ev => 'col' in ev).length,
+                shot: downs.filter(ev => ev.by != null).length, living: living(sim).length });
+    }
+
+    {   // bedroomAcquireNeedsLineOfSight: a bot 150 u from an enemy bot with the desk's end panel between them does not take it
+        // as its target in 60 steps; with open air between them, at the same distance, it does (D-08: furniture is cover)
+        const duel = (a, e) => {
+            const { sim, world } = bedroom(5);
+            const seeker = sim.addBot({ name: 'Seeker', team: 1, tierName: 'hard', p: a, q: HEAD_X, rally: false, farms: false });
+            const enemy = sim.addBot({ name: 'Enemy', team: 0, tierName: 'easy', p: e, q: HEAD_X, rally: false, farms: false });
+            seeker.ace.ai.waypoint = new Vector3(a[0] + 400, a[1], a[2]); // both hold their heading: a leg far ahead (a steering target only)
+            enemy.ace.ai.waypoint = new Vector3(e[0] + 400, e[1], e[2]);
+            const cover = {};
+            world.solids.segment(a[0], a[1], a[2], e[0], e[1], e[2], 1, 0, cover);
+            let heldAt = -1;
+            for (let i = 1; i <= 60; i++) { sim.step(1); if (heldAt < 0 && seeker.ace.ai.targetId === enemy.id) heldAt = i; }
+            return { heldAt, cover: cover.id ?? null, dist: Math.hypot(a[0] - e[0], a[1] - e[1], a[2] - e[2]), alive: seeker.alive && enemy.alive, free: freeAir(world, a, e) };
+        };
+        const behind = duel([-340, 100, 700], [-190, 100, 700]), open = duel([-300, 300, 300], [-150, 300, 300]);
+        check('bedroomAcquireNeedsLineOfSight', behind.free && open.free && behind.dist === 150 && open.dist === 150 && behind.cover === 'desk.leftPanel' && open.cover === null
+            && behind.alive && open.alive && behind.heldAt === -1 && open.heldAt >= 1, { behind, open });
     }
 }
 
