@@ -300,9 +300,15 @@
   plan except the page modules every multiplayer page loads, and those add no per-frame work.
   **Suggested fix:** let both checks wait for what they need (`until(…)` on the enemy count and on the nemesis tag) instead of
   reading once.
+  **Seen again:** 04-10, the first full `npm run test:mp-browser` run on the final tree (83 PASS, 1 FAIL): `mpNemesis` with the same
+  picture — six bots in the page's list (Golden Tomcat, Steel Hornet, Storm Viper; Black Maverick, Iron Falcon, Golden Baron), the nemesis
+  Shadow Phantom not among them although COMMAND had said it was in the air. The rerun on the same tree: 84 PASS, 0 FAIL. The two earlier
+  full runs of this plan (Task 1's and Task 2's trees) passed it. 04-10 changed `careerLink.js` (`startCareerLink`'s mode re-read, `commitCycle`)
+  but not the nemesis code, and `bots.js` not at all.
 
 - A page in a rotation room does not follow the room's switch yet
-  status: open
+  status: resolved in 04-10 (net.js stores the step, modeState.js fans MODE out, ctf.js / waveHud.js / careerLink.js reset at each switch,
+  index.js applies the step's rules on WELCOME and on MODE; browser checks rotationSwitchOnClient, rotationJoinDuringCtf, rotationSwitchCoopOnClient)
   **Found during:** 04-09, a throwaway page probe outside the repo (`?mp=rotation&room=probe&seed=4242&autostart&invulnerable`, a
   second pilot from Node, both switches driven).
   **What:** the server side of the rotation is in (04-09); the page side is plan 10's. Until then a page that opens a rotation
@@ -317,7 +323,7 @@
   **Suggested fix:** plan 10 as written.
 
 - A rotation page would offer the retry vote after a lost co-op step, and the server holds none there
-  status: open
+  status: resolved in 04-10 (`retryWave` returns 0 while `net.steps` is set; browser check rotationNoVoteBox)
   **Found during:** 04-09, Task 1 (deciding what a lost co-op step's results mean in a rotation room).
   **What:** in a rotation room the server holds no vote: when a co-op step's results end the room moves on to its next step
   (`voting(room)` is false for a rotation room, a VOTE is dropped, no tally is ever sent — mp-server `rotationJoinerTeam`
@@ -360,3 +366,32 @@
   **Suggested fix:** if the toasts are in the way, hold `showNotification` back while `#run-vote` is in the page or lift the box
   above the toast lanes; if a pad pilot must reach the pause menu, let the box's back button open it.
 
+
+- The arena a rotation page draws is the first one it meets
+  status: open
+  **Found during:** 04-10, Task 1 (`src/mp/ctf.js` follows the steps).
+  **What:** the flags' poles and the hologram wall are built once, from the arena object of the first capture-the-flag step the page
+  sees (`net.arena`, from WELCOME or MODE), and put away and shown again at every later one; the two masts leave `obstacles` outside
+  the step and come back with it. A rotation whose capture-the-flag steps played in different arenas would draw the first one's
+  wall and poles in all of them. Only one arena exists (`ARENAS.islands`), and the keep-out map of a rotation page is generated once
+  from the rotation row's arena anyway (04-09).
+  **Why deferred:** nothing today sends a second arena; drawing a new one means disposing the built poles and wall and building again
+  — a change that has no test to stand on until a second arena exists.
+  **Suggested fix:** when an arena is added: in `ctf.js` `reset()`, compare `net.arena?.id` with the built one and dispose / rebuild on a difference.
+
+- The rotation builder's feel by pad and touch, and the phone layout of its rules step, are not judged
+  status: open
+  **Found during:** 04-10, Task 3 (screenshots at 1100 × 700 and 740 × 360 with touch; the browser checks drive the pad by button presses and the mouse by a drag).
+  **What:** the checks prove the controls (D-pad order through the blocks, ◀ ▶ ✕, the palette, Next, a number stepped by D-pad right, a
+  grip dragged by the mouse, Esc), not how arranging feels; no touch drag was made on a phone. On a phone-sized screen the rules step
+  is one fieldset per mode in a single column, so three modes need a scroll; the first step fits.
+  **Why deferred:** the plan's own human check (D-34's "arranging blocks, not filling a form") — a design judgement.
+  **Suggested fix:** whatever the human check says; if the rules step is too long on a phone, two fieldsets side by side below 740 px or collapsed `<details>`.
+
+- The wire documents of SCORE and WELCOME do not name `cycle` / `cycleN` yet
+  status: open
+  **Found during:** 04-10, Task 2.
+  **What:** a rotation room's SCORE and WELCOME carry `cycle` (every human's row) and `cycleN` (the cycle's number), which the page's Cycle
+  section reads; the comment of `MSG.SCORE` in `src/net/protocol.js` and MULTIPLAYER.md still describe `{ score, stats }`.
+  **Why deferred:** `src/net/protocol.js` is not in 04-10's files; the docs are plan 11's.
+  **Suggested fix:** plan 11 (MULTIPLAYER.md's SCORE / WELCOME tables and protocol.js's comment).
