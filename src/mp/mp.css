@@ -274,3 +274,30 @@ body.touch .sb-open { display: inline-block; }
 #scoreboard .mp-ins { width: 18px; height: 18px; }
 #match-end .me-rank .mp-ins { width: 22px; height: 22px; margin-right: 0; vertical-align: middle; }
 body.touch #scoreboard .mp-ins { width: 16px; height: 16px; }
+
+/* The rotation builder (src/mp/rotationBuilder.js): the modes as blocks, then each block's rules. A .menu-screen over the room picker */
+#mp-rot { z-index: 950; background: rgba(0, 8, 4, 0.96); overflow-y: auto; justify-content: flex-start; gap: 10px; }
+#mp-rot > :first-child { margin-top: auto; }
+#mp-rot > :last-child { margin-bottom: auto; }
+#mp-rot h2 { margin: 0; letter-spacing: 0.15em; text-transform: uppercase; }
+#mp-rot .rot-body { display: flex; flex-direction: column; align-items: center; gap: 12px; width: min(640px, 94vw); }
+#mp-rot .rot-blocks { list-style: none; margin: 0; padding: 0; width: 100%; display: flex; flex-direction: column; gap: 6px; }
+#mp-rot .rot-item { --stripe: #cfd8dc; display: flex; align-items: stretch; gap: 6px; position: relative; padding-left: 6px; border-left: 5px solid var(--stripe); background: rgba(0, 30, 16, 0.6); }
+#mp-rot .rot-item.dragging { z-index: 2; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.7), 0 0 0 1px var(--hud-amber); background: rgba(0, 50, 28, 0.95); }
+#mp-rot .rot-item.rot-over { box-shadow: 0 -3px 0 var(--hud-amber); }
+#mp-rot .rot-grip { display: flex; align-items: center; padding: 0 8px; cursor: grab; touch-action: none; user-select: none; color: var(--hud-primary); opacity: 0.7; letter-spacing: -2px; }
+#mp-rot .rot-item.dragging .rot-grip { cursor: grabbing; }
+#mp-rot .rot-block { flex: 1; text-align: left; min-width: 0; }
+#mp-rot .rot-palette { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+#mp-rot button { font: 15px 'Share Tech Mono', 'Courier New', monospace; color: var(--hud-primary); background: rgba(0, 30, 16, 0.9); border: 1px solid var(--hud-border-bright); padding: 8px 12px; min-height: 44px; cursor: pointer; }
+#mp-rot .rot-up, #mp-rot .rot-down, #mp-rot .rot-del { min-width: 44px; padding: 8px 6px; }
+#mp-rot button:hover:not(:disabled), #mp-rot button:focus-visible { border-color: var(--hud-amber); color: var(--hud-amber); outline: none; box-shadow: 0 0 8px rgba(255, 204, 0, 0.3); }
+#mp-rot button:disabled { opacity: 0.4; cursor: default; }
+#mp-rot .rot-rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; width: 100%; }
+#mp-rot .rot-fs { --stripe: #cfd8dc; margin: 0; padding: 8px 12px 10px; border: 1px solid var(--hud-border-bright); border-left: 5px solid var(--stripe); display: flex; flex-direction: column; gap: 6px; }
+#mp-rot .rot-fs legend { padding: 0 6px; color: #fff; letter-spacing: 0.05em; }
+#mp-rot .mp-rule { display: flex; align-items: center; justify-content: space-between; gap: 8px; font: 13px 'Share Tech Mono', 'Courier New', monospace; color: var(--hud-primary); }
+#mp-rot .mp-rule input, #mp-rot .mp-rule select { font: 15px 'Share Tech Mono', 'Courier New', monospace; color: var(--hud-primary); background: rgba(0, 30, 16, 0.9); border: 1px solid var(--hud-border-bright); padding: 5px 8px; min-height: 36px; }
+#mp-rot .mp-rule input { width: 5em; }
+body.touch #mp-rot .rot-fs { grid-column: 1 / -1; }
+body.touch #mp-rot button { min-height: 44px; }

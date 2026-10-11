@@ -10,11 +10,17 @@
  * ?mp=<server>&mode=<mode>&room=<name> when the server came from the link), where net.js connects; a new room's link
  * also carries its rules (sl, tl, ts, mh — a co-op room's wv, lw, df), which net.js sends in HELLO.rules — the server reads
  * them only when that HELLO creates the room, and clamps every one of them again: the form's own clamps are for comfort.
+ * A rotation room (TDM → CTF → co-op round and round) has no rule fields of its own: its form button reads 'Arrange & join' and
+ * opens the rotation builder (rotationBuilder.js) — the modes as blocks, then each one's rules — whose result rides on the link
+ * as rot= (src/net/rotation.js encodeRotation). The builder's rule fields are made by ruleControls() below, from the same
+ * markup as this form's. A rotation room's row in the list says where its cycle is: 'now: Capture the flag · 2 of 3'.
  */
 import { cleanRoom, MATCH, MODES, ROOM_CAPS, RULE_BOUNDS } from '../net/protocol.js';
 import { COOP } from '../net/coopRun.js';
 import { httpOrigin, net } from '../net/net.js';
+import { encodeRotation } from '../net/rotation.js';
 import { askName } from './lobby.js';
+import { openRotationBuilder } from './rotationBuilder.js';
 import { saveCallsign } from './callsigns.js';
 import { offBackGuard } from '../game/session.js'; // a room change replaces the page's history entry, never adds one
 
@@ -31,13 +37,14 @@ const FALLBACK_CAPS = ROOM_CAPS;
  * team and max humans; PvP score, time and max humans; co-op its run — waves, lone wolf, difficulty — then the wing's size
  * and max humans; skies max humans only.
  */
-const MODE_FIELDS = Object.freeze({ tdm: ['sl', 'tl', 'ts', 'mh'], ctf: ['sl', 'tl', 'ts', 'mh'], pvp: ['sl', 'tl', 'mh'], coop: ['wv', 'lw', 'df', 'ts', 'mh'], skies: ['mh'] });
+const MODE_FIELDS = Object.freeze({ tdm: ['sl', 'tl', 'ts', 'mh'], ctf: ['sl', 'tl', 'ts', 'mh'], pvp: ['sl', 'tl', 'mh'], coop: ['wv', 'lw', 'df', 'ts', 'mh'], skies: ['mh'], rotation: [] }); // rotation: the builder asks, one step at a time
 const MODE_HINT = Object.freeze({
     tdm: 'Red vs Blue · bots fill the teams',
     ctf: 'Two flags · bring the enemy flag home · bots fill the teams',
     pvp: 'Everyone for themselves · bases and aces',
     coop: 'Waves of server bots · a shared pool · a boss at the end',
     skies: 'Just flying together · no enemies',
+    rotation: 'TDM → CTF → Co-op, round and round',
 });
 /** A co-op room's difficulty in words, by its rule df 0 | 1 | 2 (D-22: the same curve, only steeper). */
 const DIFFICULTY = Object.freeze(['Normal', 'Hard', 'Expert']);
@@ -46,6 +53,66 @@ const WAVE_CHOICES = Object.freeze(Array.from({ length: COOP.maxWaves - COOP.min
 /** The limits the score and time fields start from in a mode: its own (capture the flag: 3 captures, 10 minutes), else the match defaults. */
 const limitsOf = mode => ({ sl: MODES[mode]?.defaults?.scoreLimit ?? MATCH.scoreLimit, tl: Math.round((MODES[mode]?.defaults?.timeLimitMs ?? MATCH.timeLimitMs) / 60000),
     slMax: MODES[mode]?.bounds?.scoreMax ?? RULE_BOUNDS.scoreMax });
+
+/**
+ * The markup of every rule field, in one place: the Create-room form and the rotation builder's per-mode rules both make their
+ * fields from it (ruleField), so the two dialogs stay identical. Static text and the protocol's constants only.
+ */
+const FIELD_HTML = Object.freeze({
+    sl: () => `<span class="mp-sl-label">Score limit</span> <input class="mp-new-sl" type="number" inputmode="numeric" min="${RULE_BOUNDS.scoreMin}" max="${RULE_BOUNDS.scoreMax}" step="1" value="${MATCH.scoreLimit}">`,
+    tl: () => `Time limit <select class="mp-new-tl">${TIME_CHOICES.map(m => `<option value="${m}"${m === DEFAULT_MINUTES ? ' selected' : ''}>${m ? `${m} min` : 'No limit'}</option>`).join('')}</select>`,
+    wv: () => `Waves <select class="mp-new-wv">${WAVE_CHOICES.map(n => `<option value="${n}"${n === COOP.defaultWaves ? ' selected' : ''}>${n}</option>`).join('')}</select>`,
+    lw: () => 'Lone wolf <select class="mp-new-lw"><option value="0" selected>Bots fill the wing</option><option value="1">Humans only (+1 life each)</option></select>',
+    df: () => `Difficulty <select class="mp-new-df">${DIFFICULTY.map((name, i) => `<option value="${i}"${i === 0 ? ' selected' : ''}>${name}</option>`).join('')}</select>`,
+    ts: () => 'Pilots per team <input class="mp-new-ts" type="number" inputmode="numeric" min="1" step="1">',
+    mh: () => 'Max humans <input class="mp-new-mh" type="number" inputmode="numeric" min="1" step="1">',
+});
+const FIELD_TITLE = Object.freeze({ wv: 'the last wave is the boss', lw: 'lone wolf: no allied bots, one more life each', df: 'steepens the wave curve', ts: 'humans + bot fill' });
+/** One rule field (key: sl tl wv lw df ts mh) as a <label class="mp-rule" data-rule=key> around its control. */
+function ruleField(key) {
+    const label = document.createElement('label');
+    label.className = 'mp-rule'; label.dataset.rule = key;
+    if (FIELD_TITLE[key]) label.title = FIELD_TITLE[key];
+    label.innerHTML = FIELD_HTML[key]();
+    return label;
+}
+/** An input's whole number within lo..hi (empty or junk: its default), written back to the field. */
+function clampField(input, lo, hi) {
+    const n = Math.round(Number(input.value)), v = input.value.trim() !== '' && Number.isFinite(n) ? n : Number(input.defaultValue);
+    input.value = Math.min(hi, Math.max(lo, v));
+    return Number(input.value);
+}
+/**
+ * The rule fields of one mode, ready to be shown (the rotation builder's second step makes one set a step): { fields: [<label>],
+ * read() } — read() clamps every field as the server will (score 1 … the mode's own maximum, pilots per team within the caps,
+ * max humans within the teams' places) and returns the wire rules of the mode ({ sl, tl, ts, mh } or a co-op's { wv, lw, df, ts, mh }),
+ * numbers only, ready for encodeRotation. The fields start from the mode's own defaults (capture the flag: 3 captures, 10 minutes).
+ */
+export function ruleControls(mode, caps = FALLBACK_CAPS) {
+    const keys = MODE_FIELDS[mode] ?? ['mh'], fields = keys.map(ruleField), pick = k => fields.find(f => f.dataset.rule === k)?.querySelector('input, select');
+    const lim = limitsOf(mode), side = MODES[mode]?.humanTeam === undefined ? 2 : 1, teams = !!MODES[mode]?.teams;
+    const sl = pick('sl'), tl = pick('tl'), ts = pick('ts'), mh = pick('mh');
+    const maxHumans = () => (teams ? Math.min(caps.humans, side * Number(ts?.value || caps.teamSize)) : caps.humans);
+    if (sl) {
+        sl.max = lim.slMax; sl.defaultValue = String(lim.sl); sl.value = lim.sl;
+        fields.find(f => f.dataset.rule === 'sl').querySelector('.mp-sl-label').textContent = MODES[mode]?.objective === 'ctf' ? 'Captures' : 'Score limit';
+    }
+    if (tl && TIME_CHOICES.includes(lim.tl)) tl.value = String(lim.tl);
+    if (ts) { ts.defaultValue = String(caps.teamSize); ts.value = caps.teamSize; }
+    const clampAll = () => {
+        if (ts) { ts.max = caps.teamSize; clampField(ts, 1, caps.teamSize); }
+        if (mh) { mh.max = maxHumans(); clampField(mh, 1, maxHumans()); }
+        if (sl) clampField(sl, RULE_BOUNDS.scoreMin, lim.slMax);
+    };
+    if (mh) { mh.defaultValue = String(maxHumans()); mh.value = maxHumans(); }
+    clampAll();
+    for (const el of [sl, ts, mh]) el?.addEventListener('change', clampAll);
+    return { fields, read() {
+        clampAll();
+        const all = { sl: Number(sl?.value), tl: Number(tl?.value), ts: Number(ts?.value), mh: Number(mh?.value), wv: Number(pick('wv')?.value), lw: Number(pick('lw')?.value), df: Number(pick('df')?.value) };
+        return Object.fromEntries(keys.map(k => [k, all[k]]));
+    } };
+}
 
 /**
  * Where a room link goes: this page's path (Pages serves the game under /VibePilot/), the same server — kept in the
@@ -62,6 +129,7 @@ function roomUrl(mode, room, rules = null) {
         if (Number.isFinite(rules.ts)) u.searchParams.set('ts', rules.ts);
         if (Number.isFinite(rules.mh)) u.searchParams.set('mh', rules.mh);
         for (const k of ['wv', 'lw', 'df']) if (Number.isFinite(rules[k])) u.searchParams.set(k, rules[k]); // a co-op room's run
+        if (typeof rules.rot === 'string' && rules.rot) u.searchParams.set('rot', rules.rot); // a rotation room's steps (the builder's), checked whole by the server
     }
     if (net.name) u.searchParams.set('name', net.name);
     u.searchParams.set('autostart', '');
@@ -71,10 +139,11 @@ function roomUrl(mode, room, rules = null) {
 /**
  * A room row's rules line, from the row's wire rules: TDM '30 kills · 8 min · 5 v 5', capture the flag '3 captures · 10 min ·
  * 5 v 5', PvP '8 min · 30 kills' ('no time limit' for 0), co-op '7 waves · lone wolf · Hard' (and its time limit, where the
- * room has one); nothing for skies.
+ * room has one); a rotation room 'now: Capture the flag · 2 of 3'; nothing for skies.
  */
 function rulesLine(r) {
     const x = r.rules, mode = MODES[r.mode];
+    if (mode?.rotation) return Number.isInteger(r.step) && Number.isInteger(r.steps) ? `now: ${MODES[r.cur]?.label ?? MODES.tdm.label} · ${r.step} of ${r.steps}` : ''; // where its cycle is (the step in force)
     if (!x || !mode?.match) return '';
     const time = x.tl > 0 ? `${x.tl} min` : 'no time limit';
     if (mode.match === 'waves') {
@@ -105,18 +174,13 @@ export function openRoomPicker({ canClose = false } = {}) {
                 <label for="mp-new-name">New room</label>
                 <input id="mp-new-name" maxlength="24" placeholder="room name" autocomplete="off" spellcheck="false" required>
                 <select class="mp-new-mode" aria-label="Game mode">${Object.entries(MODES).map(([k, m]) => `<option value="${k}">${m.label}</option>`).join('')}</select>
-                <label class="mp-rule" data-rule="sl"><span class="mp-sl-label">Score limit</span> <input class="mp-new-sl" type="number" inputmode="numeric" min="${RULE_BOUNDS.scoreMin}" max="${RULE_BOUNDS.scoreMax}" step="1" value="${MATCH.scoreLimit}"></label>
-                <label class="mp-rule" data-rule="tl">Time limit <select class="mp-new-tl">${TIME_CHOICES.map(m => `<option value="${m}"${m === DEFAULT_MINUTES ? ' selected' : ''}>${m ? `${m} min` : 'No limit'}</option>`).join('')}</select></label>
-                <label class="mp-rule" data-rule="wv" title="the last wave is the boss">Waves <select class="mp-new-wv">${WAVE_CHOICES.map(n => `<option value="${n}"${n === COOP.defaultWaves ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
-                <label class="mp-rule" data-rule="lw" title="lone wolf: no allied bots, one more life each">Lone wolf <select class="mp-new-lw"><option value="0" selected>Bots fill the wing</option><option value="1">Humans only (+1 life each)</option></select></label>
-                <label class="mp-rule" data-rule="df" title="steepens the wave curve">Difficulty <select class="mp-new-df">${DIFFICULTY.map((name, i) => `<option value="${i}"${i === 0 ? ' selected' : ''}>${name}</option>`).join('')}</select></label>
-                <label class="mp-rule" data-rule="ts" title="humans + bot fill">Pilots per team <input class="mp-new-ts" type="number" inputmode="numeric" min="1" step="1"></label>
-                <label class="mp-rule" data-rule="mh">Max humans <input class="mp-new-mh" type="number" inputmode="numeric" min="1" step="1"></label>
                 <button type="submit">Create &amp; join</button>
                 <span class="mp-caps-hint"></span>
             </form>
             <div class="menu-buttons menu-row">${canClose ? '<button type="button" class="mp-back">Back to the flight</button>' : ''}<button type="button" class="mp-sp">Single-player</button></div>
             <div class="menu-hint">A room starts when its first pilot joins · the list refreshes every 2 s${canClose ? ' · Esc goes back' : ''}</div>`;
+        const submit = dialog.querySelector('.mp-new-room button[type=submit]');
+        for (const key of ['sl', 'tl', 'wv', 'lw', 'df', 'ts', 'mh']) submit.before(ruleField(key)); // the form's order; the markup is ruleField's, the builder's too
         const list = dialog.querySelector('.mp-room-list'), pilot = dialog.querySelector('.mp-pilot b');
         const newName = dialog.querySelector('#mp-new-name'), newMode = dialog.querySelector('.mp-new-mode');
         const newSl = dialog.querySelector('.mp-new-sl'), newTl = dialog.querySelector('.mp-new-tl'), newTs = dialog.querySelector('.mp-new-ts'), newMh = dialog.querySelector('.mp-new-mh');
@@ -127,12 +191,6 @@ export function openRoomPicker({ canClose = false } = {}) {
 
         // The new room's rules, clamped as the server will (it clamps again) to the caps of the server it is created on
         let caps = FALLBACK_CAPS, capsKey = '';
-        /** An input's whole number within lo..hi (empty or junk: its default), written back to the field. */
-        const clampField = (input, lo, hi) => {
-            const n = Math.round(Number(input.value)), v = input.value.trim() !== '' && Number.isFinite(n) ? n : Number(input.defaultValue);
-            input.value = Math.min(hi, Math.max(lo, v));
-            return Number(input.value);
-        };
         const teamsMode = () => !!MODES[newMode.value]?.teams;
         /** Humans a room of the chosen mode can take: both teams' places — one team's where every human flies on the same one (co-op) — within the server's maximum. */
         const maxHumans = () => (teamsMode() ? Math.min(caps.humans, (MODES[newMode.value].humanTeam === undefined ? 2 : 1) * Number(newTs.value || caps.teamSize)) : caps.humans);
@@ -157,6 +215,7 @@ export function openRoomPicker({ canClose = false } = {}) {
             if (newMh.max !== '' && Number(newMh.value) === Number(newMh.max)) newMh.value = maxHumans();
             for (const el of dialog.querySelectorAll('.mp-rule')) el.hidden = !used.includes(el.dataset.rule);
             slLabel.textContent = MODES[newMode.value]?.objective === 'ctf' ? 'Captures' : 'Score limit';
+            submit.textContent = MODES[newMode.value]?.rotation ? 'Arrange & join' : 'Create & join'; // a rotation's rules are asked block by block
             newSl.max = lim.slMax;
             if (key !== limitsShown) {
                 limitsShown = key;
@@ -239,11 +298,17 @@ export function openRoomPicker({ canClose = false } = {}) {
             if (name) { net.name = name; saveCallsign(name); pilot.textContent = name; }
             dialog.querySelector('.mp-rename').focus();
         });
-        dialog.querySelector('.mp-new-room').addEventListener('submit', e => {
+        dialog.querySelector('.mp-new-room').addEventListener('submit', async e => {
             e.preventDefault();
             const room = cleanRoom(newName.value.toLowerCase().replace(/\s+/g, '-'));
-            if (room) offBackGuard(() => location.replace(roomUrl(newMode.value, room, formRules())));
-            else newName.setCustomValidity('Letters, digits, - and _ only'), newName.reportValidity();
+            if (!room) { newName.setCustomValidity('Letters, digits, - and _ only'); newName.reportValidity(); return; }
+            if (MODES[newMode.value]?.rotation) { // the builder arranges the steps (null: cancelled — back to this form); its result rides the link
+                const steps = await openRotationBuilder({ caps });
+                if (steps) offBackGuard(() => location.replace(roomUrl('rotation', room, { rot: encodeRotation(steps) })));
+                else submit.focus();
+                return;
+            }
+            offBackGuard(() => location.replace(roomUrl(newMode.value, room, formRules())));
         });
         newName.addEventListener('input', () => newName.setCustomValidity(''));
         document.body.appendChild(dialog);

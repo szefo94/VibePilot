@@ -14,6 +14,7 @@ import { ARENAS } from '../src/net/arena.js';
 import { resolveServer } from '../src/net/servers.js';
 import { COOP } from '../src/net/coopRun.js';
 import { manifestHash } from '../src/net/hash.js';
+import { decodeRotation } from '../src/net/rotation.js';
 
 const PORT = 8790;
 // No warmup, a score limit nobody reaches and no time limit: these checks are about teams, bots and the UI, not the match
@@ -1621,6 +1622,7 @@ try {
     await P.waitForSelector('#mp-rooms .mp-room', { timeout: 120000 });
     const rows = await P.$$eval('#mp-rooms .mp-room', els => els.map(e => e.innerText.replace(/\s+/g, ' ')));
     check('pickerListsEveryMode', ['Team deathmatch · lobby', 'Capture the flag · lobby', 'PvP · lobby', 'Co-op · lobby', 'Shared skies · lobby'].every(t => rows.some(r => r.includes(t))), rows);
+    check('pickerShowsRotation', rows.some(r => r.includes('Rotation · lobby') && /now: .* · 1 of 3/.test(r)), rows.filter(r => r.includes('Rotation')));
     check('pickerCountsPlayersAndBots', rows.some(r => r.includes('PvP · probe') && r.includes('2 / 10 players') && r.includes('1 bot')), rows.filter(r => r.includes('probe')));
     if (process.env.SHOT) await P.screenshot({ path: process.env.SHOT });
     await P.click('#mp-rooms .mp-room:has-text("Shared skies · lobby")');
@@ -1796,6 +1798,101 @@ try {
             && !!onRoom.room?.includes('Shared skies · lobby') && went && online && new URL(D.url()).searchParams.get('mp') === 'skies',
         { first: first.room, awaiting: startPressed.awaiting, room: onRoom.room, presses: onRoom.presses, url: new URL(D.url()).search, online });
         await ctx.close();
+    }
+
+    // --- The rotation builder (MATCH-05, D-34): the modes as blocks, then each one's rules ------------------------------------
+    // rotationBuilderByPad: a gamepad alone — the mode select to 'rotation' (the rule fields go, the button reads 'Arrange & join'),
+    // a fourth block from the palette, block 1 down, the fourth removed, Next, a number stepped with D-pad right, Create — and the
+    // link carries rot= for the order and the number. rotationBuilderByPointer: the same blocks by the mouse, a block dragged by its
+    // grip above the first, Esc leaves the builder and the picker is back
+    {
+        const ctx = await browser.newContext({ viewport: { width: 1100, height: 700 } });
+        const D = await ctx.newPage();
+        D.on('pageerror', e => errors.push(`BD: ${e.message}`));
+        D.setDefaultTimeout(120000);
+        await D.addInitScript(id => { // one standard-mapped gamepad the page can read (as in browser-probes.mjs)
+            const pad = { id, index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) };
+            navigator.getGamepads = () => [pad, null, null, null];
+            window.__press = (button, on = true) => { Object.assign(pad.buttons[button], { pressed: on, touched: on, value: on ? 1 : 0 }); };
+        }, 'Xbox 360 Controller (XInput STANDARD GAMEPAD)');
+        await D.goto(`http://127.0.0.1:${PORT}/`, { timeout: 120000 });
+        await D.waitForSelector('#mp-rooms .mp-room', { timeout: 120000 });
+        await D.waitForFunction(() => !document.getElementById('splash-screen'), undefined, { timeout: 120000 });
+        /** One press of a pad button through the game's frame loop (two frames down, two up); then what has the focus. */
+        const tap = button => D.evaluate(async button => {
+            const frames = async n => { for (let i = 0; i < n; i++) await new Promise(r => requestAnimationFrame(r)); };
+            if (button !== null) { window.__press(button); await frames(2); window.__press(button, false); await frames(2); }
+            const el = document.activeElement, item = el?.closest?.('.rot-item');
+            return { text: el?.textContent ?? '', cls: typeof el?.className === 'string' ? el.className : '', tag: el?.tagName ?? '', item: item ? [...item.parentElement.children].indexOf(item) : null,
+                inRot: !!el?.closest?.('#mp-rot'), inRooms: !!el?.closest?.('#mp-rooms'), mode: document.querySelector('#mp-rooms .mp-new-mode')?.value ?? null,
+                rules: [...document.querySelectorAll('#mp-rooms .mp-rule')].filter(e => !e.hidden).map(e => e.dataset.rule).join(), value: el?.value ?? null };
+        }, button);
+        /** D-pad down (13) or up (12) until `found(focus)` — thirty presses at most. */
+        const walk = async (dir, found) => { let now = await tap(null), n = 0; for (; n < 30 && !found(now); n++) now = await tap(dir); return { ...now, presses: n }; };
+        const order = () => D.$$eval('#mp-rot .rot-block', els => els.map(e => e.textContent.replace(/^\d+\. /, '')));
+        await D.fill('#mp-new-name', 'padrot');
+        await walk(13, f => f.cls.includes('mp-new-mode'));
+        let at = await tap(null);
+        for (let i = 0; i < 8 && at.mode !== 'rotation'; i++) at = await tap(15);       // D-pad right: the next game mode, rotation last
+        const formShown = { mode: at.mode, rules: at.rules, submit: await D.$eval('#mp-rooms .mp-new-room button[type=submit]', b => b.textContent) };
+        await walk(13, f => f.text === 'Arrange & join');
+        await tap(0);                                                                    // confirm: the builder opens over the picker
+        const opened = await D.waitForSelector('#mp-rot .rot-block', { timeout: 30000 }).then(() => true, () => false);
+        const active = await tap(null);
+        const start = await order();
+        await walk(13, f => f.text === '+ Co-op');
+        await tap(0);                                                                    // a fourth block
+        const four = await order();
+        await walk(12, f => f.text === '▶' && f.item === 0);
+        await tap(0);                                                                    // block 1 one place down: TDM and CTF swap
+        const swapped = await order();
+        await walk(13, f => f.text === '✕' && f.item === 3);
+        await tap(0);                                                                    // the fourth is removed
+        const three = await order();
+        await walk(13, f => f.text === 'Next');
+        await tap(0);                                                                    // the rules, one fieldset a block
+        const fieldsets = await D.$$eval('#mp-rot .rot-fs', els => els.map(e => e.querySelector('legend').textContent));
+        const onCaptures = await tap(null);
+        const label = await D.$eval('#mp-rot .rot-fs:first-of-type .mp-sl-label', e => e.textContent);
+        const stepped = await tap(15);                                                   // D-pad right on the captures: 3 → 4
+        await walk(13, f => f.text === 'Create & join');
+        await D.evaluate(() => { window.__press(0); });                                  // confirm: the page leaves for the new room — no frames to wait for
+        const went = await D.waitForURL(/room=padrot/, { timeout: 120000 }).then(() => true, () => false);
+        const link = new URL(D.url()), steps = decodeRotation(link.searchParams.get('rot') ?? '');
+        const made = await untilHere(() => !!mp.debugRoom('rotation:padrot')?.rot, 60000);
+        check('rotationBuilderByPad', formShown.mode === 'rotation' && formShown.rules === '' && formShown.submit === 'Arrange & join' && opened && active.inRot && !active.inRooms
+            && start.join() === 'Team deathmatch,Capture the flag,Co-op' && four.join() === 'Team deathmatch,Capture the flag,Co-op,Co-op' && swapped.join() === 'Capture the flag,Team deathmatch,Co-op,Co-op'
+            && three.join() === 'Capture the flag,Team deathmatch,Co-op' && fieldsets.join() === '1. Capture the flag,2. Team deathmatch,3. Co-op' && onCaptures.cls.includes('mp-new-sl') && label === 'Captures' && stepped.value === '4'
+            && went && steps?.map(x => x.mode).join() === 'ctf,tdm,coop' && steps[0].rules.sl === 4 && made && mp.debugRoom('rotation:padrot').rot.steps.map(x => x.mode).join() === 'ctf,tdm,coop',
+        { formShown, opened, active, start, four, swapped, three, fieldsets, label, stepped: stepped.value, link: link.search, steps, made });
+        await ctx.close();
+
+        const ctx2 = await browser.newContext({ viewport: { width: 1100, height: 700 } });
+        const M = await ctx2.newPage();
+        M.on('pageerror', e => errors.push(`BM: ${e.message}`));
+        M.setDefaultTimeout(120000);
+        await M.goto(`http://127.0.0.1:${PORT}/`, { timeout: 120000 });
+        await M.waitForSelector('#mp-rooms .mp-room', { timeout: 120000 });
+        await M.selectOption('#mp-rooms .mp-new-mode', 'rotation');
+        await M.fill('#mp-new-name', 'dragrot');
+        await M.click('#mp-rooms .mp-new-room button[type=submit]');
+        await M.waitForSelector('#mp-rot .rot-block', { timeout: 30000 });
+        const names = () => M.$$eval('#mp-rot .rot-block', els => els.map(e => e.textContent.replace(/^\d+\. /, '')));
+        const before = await names();
+        const grip = async n => { const b = await M.locator(`#mp-rot .rot-item:nth-child(${n}) .rot-grip`).boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+        const from = await grip(3), to = await grip(1);
+        await M.mouse.move(from.x, from.y);
+        await M.mouse.down();
+        await M.mouse.move(to.x, to.y - 12, { steps: 8 });                                 // above the first block's middle
+        const lifted = await M.$eval('#mp-rot .rot-item.dragging', e => e.style.transform !== '').catch(() => false);
+        await M.mouse.up();
+        const dragged = await names(), dropped = await M.$$eval('#mp-rot .rot-item.dragging', els => els.length);
+        await M.keyboard.press('Escape');                                                 // back out of the builder: the picker is there again
+        const gone = await M.waitForSelector('#mp-rot', { state: 'detached', timeout: 10000 }).then(() => true, () => false);
+        const picker = await M.evaluate(() => { const r = document.getElementById('mp-rooms'); return { inert: r.inert, visible: getComputedStyle(r).visibility !== 'hidden', name: document.getElementById('mp-new-name').value }; });
+        check('rotationBuilderByPointer', before.join() === 'Team deathmatch,Capture the flag,Co-op' && lifted && dragged.join() === 'Co-op,Team deathmatch,Capture the flag' && dropped === 0
+            && gone && !picker.inert && picker.visible && picker.name === 'dragrot' && !(await M.url()).includes('room=dragrot'), { before, lifted, dragged, dropped, gone, picker });
+        await ctx2.close();
     }
 
     // --- Pages: a page from another origin under /VibePilot/, opened with ?mp=ws://<server>/ (HOST-04, D-09) ----------
