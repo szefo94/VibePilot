@@ -67,6 +67,10 @@
 // both down, and while the base stands it calls two more enemies every 25 s (D-19).
 // The wing's allied bots fly a loose formation on the nearest living human and bomb nothing but such a base (sim/roles.mjs
 // createAllyObjective, D-31): the layer is attached to the room's sim like capture the flag's, and only writes brain data.
+// After a lost run the wing votes under the results (VOTE, D-26): one vote a human, the last one counts, a leaver's goes
+// with it, and the room sees the tally (WAVE vote). When the results end, more than half of the humans present for
+// 'retry' → the next run starts at the lost wave (room.nextRun: a fresh pool, the waves before it kept, the grade B at
+// most; the room is told in MATCH retry); anything else → a fresh run from wave 1.
 // One default room per mode ('lobby') is always listed; a room starts running when its first player joins. Only the game's own files are served over HTTP.
 // When its last player leaves, a room is kept emptyRoomTtlMs (paused: its bots don't fly, nothing scores) with its seed,
 // manifest, score and bots, so a player who rejoins carries on; after that it is deleted (0: at once).
@@ -102,7 +106,7 @@ import { mulberry32 } from '../src/sim/rng.js';
 import { cleanPilot, DRAW_BONUS, MEDALS, WIN_BONUS } from '../src/career/catalog.js';
 import { createMedalTracker } from '../src/career/medals.js';
 import { FLARE_DURATION, FLARE_MAX_AMMO, FLARE_RELOAD_TIME, GRACE_PERIOD, RIVAL } from '../src/config.js';
-import { BOSS_KINDS, BOSS_RULES, cleanName, cleanRoom, cleanRules, COOP_XP, CTF_XP, decode, defaultRules, DEFAULT_MODE, MATCH, DEFAULT_PORT, DEFAULT_ROOM, encode, EVENT_TEXT_MAX, FIRE_WEAPONS, LIMITS, MAX_REPORTED_HP, maxHpAtLevel, MODES, MSG, PROTOCOL_VERSION, PVP_DAMAGE, PVP_KILL_XP, RADIO_IDS, respawnPoint, ROOM_CAPS, rulesWire, spawnSlot, TEAM_SIZE, teamRespawn, teamSpawn, UNIT_ID, UNIT_WEAPONS, VALIDATION, WORLD } from '../src/net/protocol.js';
+import { BOSS_KINDS, BOSS_RULES, cleanName, cleanRoom, cleanRules, COOP_XP, CTF_XP, decode, defaultRules, DEFAULT_MODE, MATCH, DEFAULT_PORT, DEFAULT_ROOM, encode, EVENT_TEXT_MAX, FIRE_WEAPONS, LIMITS, MAX_REPORTED_HP, maxHpAtLevel, MODES, MSG, PROTOCOL_VERSION, PVP_DAMAGE, PVP_KILL_XP, RADIO_IDS, respawnPoint, ROOM_CAPS, rulesWire, spawnSlot, TEAM_SIZE, teamRespawn, teamSpawn, UNIT_ID, UNIT_WEAPONS, VALIDATION, VOTE_OPTIONS, WORLD } from '../src/net/protocol.js';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
@@ -329,6 +333,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             room = { key, mode: m.mode, name, seed, hostId: null, tick: 0, players: new Map(), units: {}, score: [0, 0], stats: {}, botPos: [], bossPos: null, match: null, ledger: {}, medals: createMedalTracker(), matchNo: 0, epoch: `${bootId}.${(++roomSeq).toString(36)}`, // ledger: each human's match XP (payXp); medals: the match's combat medals (awardMedals); matchNo: matches gone live; botPos, bossPos: for the dashboard; units: damage log for late joiners; stats: kills/deaths per pilot
                 flags: null, // capture the flag: the two flags' engine (sim/flags.mjs), objective 'ctf' rooms only
                 run: null, simRng: null, // co-op: the wave run of the live match (sim/waves.mjs); simRng: the sim's own random stream, kept for it
+                votes: new Map(), nextRun: null, // co-op, after a lost run: each human's vote (id → 'restart' | 'retry'); what the vote decided for the next run ({ startWave, retried }, or null: from wave 1)
                 boss: null, // the host-run boss as the server holds it (heldBoss): { kind, hp, maxHp, phase, at, reborn, lowAt }, or null
                 sim: null, director: null, rosterKey: '[]', // server bots (serverBots modes, once the world is ready); rosterKey: the last BOT_ROSTER sent
                 hostBots: new Map(), hostBotKillAt: -Infinity, // host-run aces (CR-02): bot id → { name, at } as BOT last listed it; the last credited host-reported kill
@@ -376,6 +381,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             players: [...room.players.values()].filter(p => p !== c).map(p => ({ id: p.id, name: p.name, slot: p.slot, team: p.team, pilot: p.pilot })) });
         broadcast(room, MSG.JOIN, { id: c.id, name: c.name, slot: c.slot, team: c.team, pilot: c.pilot }, c);
         joinRun(c); // co-op: during a wave the newcomer watches until the breather (before the bots are counted)
+        tellVotes(room); // … and under a lost run's results it sees the vote as it stands (it counts among the humans now)
         syncBots(room); // a bot makes room for the new player
         log(`+ ${c.name}#${c.id} → ${key} slot ${c.slot}${c.team === null ? '' : ` team ${MODES[room.mode].teamNames?.[c.team] ?? (c.team ? 'Blue' : 'Red')}`} (${room.players.size}) from ${where(c)}`);
         if (geo && !c.place) c.locating.then(() => { if (c.room) log(`  ${c.name}#${c.id} is at ${where(c)}`); }); // lookup still running at join
@@ -390,6 +396,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         dropFlag(room, `p${c.id}`); // a carrier that leaves drops the flag where it was
         broadcast(room, MSG.LEAVE, { id: c.id });
         if (room.run) { room.run.onHumanLeave(`p${c.id}`); tellPool(room); } // co-op: no longer benched or ready
+        if (room.votes.delete(c.id) || voting(room)) tellVotes(room); // … and its vote goes with it: the tally is over the humans present (T-04-28)
         if (room.hostId === c.id) {
             room.hostId = room.players.size ? room.players.keys().next().value : null; // oldest remaining player
             if (!bossFlying(room)) { room.boss = null; room.bossPos = null; } // the host's own boss went with it; only a run's boss wave hands one on
@@ -399,6 +406,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         syncBots(room); // a bot takes the leaver's place
         reconsiderWorld(room); // the uploader may have been the only one with the room's map
         if (!room.players.size) { // the last one out: keep the room (paused) for a rejoin, or delete it now
+            room.nextRun = null; // the wing that voted for a retry is gone: whoever comes next starts at wave 1
             if (emptyRoomTtlMs > 0) room.emptySince = Date.now();
             else rooms.delete(room.key);
         }
@@ -476,11 +484,16 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
      */
     function startRun(room) {
         if (lifecycle(room) !== 'waves' || room.run || !room.sim || room.match?.phase !== 'live') return;
-        room.run = createWaveRun({ rules: room.rules, humans: room.players.size, keys: [...room.players.keys()].map(id => `p${id}`), rng: room.simRng, sim: room.sim, world: room.world, centroid: wingCentre(room) });
+        const next = room.nextRun; // the vote after a lost run (D-26): this run begins at the lost wave, retried
+        room.nextRun = null;
+        room.boss = null; // a retry of the boss wave starts with no boss held: the host's first report of it starts the record
+        room.run = createWaveRun({ rules: room.rules, humans: room.players.size, keys: [...room.players.keys()].map(id => `p${id}`), rng: room.simRng, sim: room.sim, world: room.world, centroid: wingCentre(room),
+            startWave: next?.startWave ?? 1, retried: !!next?.retried });
         const snap = room.run.snapshot();
         broadcast(room, MSG.WAVE, snap);
         sendRoster(room);
-        log(paint('36', `≋ wave ${snap.w} / ${snap.of}: ${snap.alive + snap.queued} enemies from the ${snap.from}`) + paint('2', ` · ${room.key}`));
+        log(paint('36', snap.kind === 'boss' ? `≋ wave ${snap.w} / ${snap.of}: the boss ${String(snap.boss).toUpperCase()} (HP × ${snap.hpMul}) with ${snap.escort} escorts from the ${snap.from}`
+            : `≋ wave ${snap.w} / ${snap.of}: ${snap.alive + snap.queued} enemies from the ${snap.from}`) + paint('2', `${snap.retried ? ' · retry by vote' : ''} · ${room.key}`));
     }
     /** Where the wing is: the middle of the living humans' accepted positions, or null with none alive. */
     function wingCentre(room) {
@@ -503,6 +516,36 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
     }
     /** Co-op: the pool or the bench changed outside the run's own step (a human down, a join, a READY): the run as it stands, to everyone. */
     function tellPool(room) { if (room.run && scoring(room)) broadcast(room, MSG.WAVE, room.run.snapshot()); }
+    // --- The vote after a lost run (D-26, T-04-28) ---
+    /**
+     * Is there a vote to hold? Only under the results of a wave run that was lost in a wave worth retrying: wave 2 or later
+     * (a retry of wave 1 would be the same run with a capped grade), named by the run itself (a run cut off by the room's
+     * time limit names none).
+     */
+    const voting = room => lifecycle(room) === 'waves' && room.match?.phase === 'end' && !!room.run && room.match.end?.won === false
+        && Number.isInteger(room.match.end.lostWave) && room.match.end.lostWave >= 2;
+    /** The votes as they stand: only those of humans still in the room count, against how many humans there are. */
+    function tallyVotes(room) {
+        const t = { restart: 0, retry: 0, humans: room.players.size };
+        for (const [id, v] of room.votes) if (room.players.has(id) && VOTE_OPTIONS.includes(v)) t[v]++;
+        return t;
+    }
+    /** The tally to everyone (WAVE: the lost run as it stands, with `vote`) — after a vote, a join or a leave under the results. */
+    function tellVotes(room) { if (voting(room)) broadcast(room, MSG.WAVE, { ...room.run.snapshot(), vote: tallyVotes(room) }); }
+    /**
+     * The results are over: what the vote decided for the next run. More than half of the humans present for 'retry' → it
+     * begins at the lost wave, retried (startRun reads room.nextRun once the next match is live — after clearRun, which
+     * takes the lost run away at the warmup and again at live); anything else — no vote, a tie, no majority — → from wave 1.
+     */
+    function decideNextRun(room) {
+        room.nextRun = null;
+        if (voting(room)) {
+            const t = tallyVotes(room);
+            if (t.retry * 2 > t.humans) room.nextRun = { startWave: room.match.end.lostWave, retried: true };
+            log(paint('2', `✓ vote: restart ${t.restart} · retry ${t.retry} of ${t.humans} → ${room.nextRun ? `retry from wave ${room.nextRun.startWave}` : 'from wave 1'} · ${room.key}`));
+        }
+        room.votes.clear();
+    }
     /**
      * Co-op, D-30: `c` has just joined a room whose run is in a wave — it watches (down, no respawn, DOWN spectate: true)
      * until the breather, and only then takes an allied bot's place (`late`: syncBots leaves it out). The pool grows by one
@@ -894,6 +937,11 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             case MSG.READY: // co-op: this pilot is ready for the next wave — a living one, in a breather, once (T-04-20); everyone ready ends the breather
                 if (lifecycle(room) === 'waves' && room.run && scoring(room) && c.alive && !c.spectating && room.run.onReady(`p${c.id}`, livingKeys(room))) tellPool(room);
                 break;
+            case MSG.VOTE: // co-op, under a lost run's results: restart or retry — one of the two words, one vote a human, the last one counts (T-04-28)
+                if (!voting(room) || !VOTE_OPTIONS.includes(m.v) || room.votes.get(c.id) === m.v) break; // the same word again is no news: nothing is sent
+                room.votes.set(c.id, m.v);
+                tellVotes(room);
+                break;
             case MSG.WORLD:
                 if (mode.hostAuthority && room.hostId === c.id) broadcast(room, MSG.WORLD, { ...m, t: undefined, from: c.id }, c);
                 break;
@@ -926,7 +974,8 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
     /** The MATCH message for the room's current phase (also WELCOME.match): id = the match's number, ep = the room's epoch; 'end' carries the result and the XP. */
     function matchMsg(room) {
         const m = room.match, len = phaseLength(room, m.phase), { scoreLimit, timeLimitMs } = limits(room);
-        return { phase: m.phase, left: len > 0 ? Math.max(0, Math.round(len - m.ms)) : null, scoreLimit, timeLimitMs, id: room.matchNo, ep: room.epoch, ...(m.phase === 'end' ? m.end : {}) };
+        return { phase: m.phase, left: len > 0 ? Math.max(0, Math.round(len - m.ms)) : null, scoreLimit, timeLimitMs, id: room.matchNo, ep: room.epoch, ...(m.phase === 'end' ? m.end : {}),
+            ...(room.nextRun && m.phase !== 'end' ? { retry: room.nextRun.startWave } : {}) }; // co-op: the run about to start begins at that wave (the vote)
     }
     /** Scores and kills/deaths back to zero, and everyone told. */
     function resetScore(room) {
@@ -978,12 +1027,13 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
     function endMatch(room, reason, winner) {
         // Co-op: the run is the result — won or not, its grade and numbers ride in the end (a room with no run yet: a lost one)
         const run = lifecycle(room) === 'waves' ? room.run?.result() ?? { kind: 'run', won: false } : null;
+        room.votes.clear(); room.nextRun = null; // a fresh end: nobody has voted on it yet, and nothing is decided
         room.match.end = { winner, reason, score: [...room.score], stats: { ...room.stats }, xp: matchXp(room, winner, run), medals: matchMedals(room), ...run };
         if (run && unbench(room, [...room.players.keys()].map(id => `p${id}`))) syncBots(room); // the run is over: nobody watches from the bench through the results
         if (run) { room.boss = null; room.bossPos = null; } // … and its boss, defeated or not, is nobody's to bring back
         enterPhase(room, 'end');
         const pilot = typeof winner === 'string' ? room.players.get(Number(winner.slice(1))) : null;
-        const text = run ? (run.won ? `★ run won · grade ${run.grade} · ${run.points} points` : `✕ run lost${run.waves ? ` at wave ${Math.min(run.waves, run.cleared + 1)} / ${run.waves}` : ''}`)
+        const text = run ? (run.won ? `★ run won · grade ${run.grade} · ${run.points} points` : `✕ run lost${run.waves ? ` at wave ${run.lostWave ?? Math.min(run.waves, run.cleared + 1)} / ${run.waves}` : ''}`)
             : winner === null ? `= draw ${room.score.join(' : ')}`
             : typeof winner === 'string' ? `★ ${pilot ? `${pilot.name}#${pilot.id}` : winner} wins` : `★ ${winner ? 'Blue' : 'Red'} wins ${room.score.join(' : ')}`;
         log(paint('1;33', text) + paint('2', ` · ${reason} · ${room.key}`));
@@ -1010,7 +1060,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         if (m.phase === 'warmup' && m.ms >= match.warmupMs) enterPhase(room, 'live');
         else if (m.phase === 'live' && timeLimitMs > 0 && m.ms >= timeLimitMs) timeUp(room); // exactly at the limit
         else if (m.phase === 'sudden' && m.ms >= match.suddenDeathMs) endMatch(room, 'draw', null); // still tied: a draw (D-10)
-        else if (m.phase === 'end' && m.ms >= match.resultsMs) enterPhase(room, 'warmup');
+        else if (m.phase === 'end' && m.ms >= match.resultsMs) { decideNextRun(room); enterPhase(room, 'warmup'); } // co-op: the vote is counted now, by the humans present
         return dt;
     }
     /**

@@ -4,8 +4,8 @@ import { request as httpRequest } from 'node:http';
 import { WebSocket } from 'ws';
 import { startMpServer } from '../server/server.mjs';
 import { clientIp } from '../server/geo.mjs';
-import { BOSS_KINDS, BOSS_RULES, COOP_XP, CTF_XP, LIMITS, MODES, MSG, PROTOCOL_VERSION, PVP_DAMAGE, PVP_KILL_XP, RESPAWN, WORLD, decode, encode, maxHpAtLevel, spawnSlot, teamSpawn, RADIO_IDS } from '../src/net/protocol.js';
-import { COOP, composeWave, waveBudget } from '../src/net/coopRun.js';
+import { BOSS_KINDS, BOSS_RULES, COOP_XP, CTF_XP, LIMITS, MODES, MSG, PROTOCOL_VERSION, PVP_DAMAGE, PVP_KILL_XP, RESPAWN, VOTE_OPTIONS, WORLD, decode, encode, maxHpAtLevel, spawnSlot, teamSpawn, RADIO_IDS } from '../src/net/protocol.js';
+import { COOP, composeWave, gradeRun, waveBudget } from '../src/net/coopRun.js';
 import { ARENAS, flagPole, zoneOf } from '../src/net/arena.js';
 import { FLAG } from '../src/net/teamFlag.js';
 import { manifestHash } from '../src/net/hash.js';
@@ -2713,6 +2713,145 @@ await tlsSrv.close();
     await until(() => room('hand').match.phase === 'live' && room('hand').run?.w === 1, 3000);
     check('bossRecordResets', afterEnd === null && underResults === 'kraken' && room('hand').boss === null && room('hand').run.kind === 'wing' && room('hand').run.bossKind === null,
         { afterEnd, underResults, held: room('hand').boss, kind: room('hand').run.kind });
+
+
+    // --- Plan 08: the vote after a lost run (D-26, T-04-28) --------------------------------------------------------------
+    // Under a lost run's results every human may vote: restart from wave 1, or retry the lost wave. More than half of the
+    // humans present when the results end for the retry → the next run starts at that wave with a fresh pool, the waves
+    // before it counted as cleared and its grade capped at B; anything else → a fresh run from wave 1
+    const votes = c => waves(c).filter(m => m.vote), lastVote = c => votes(c).at(-1)?.vote;
+    const vote = async (c, v) => { c.ws.send(encode(MSG.VOTE, { v })); await barrier(c); };
+    const tallyIs = (t, restart, retry, humans) => !!t && t.restart === restart && t.retry === retry && t.humans === humans;
+    /** The room's run driven to wave n: every wave before it swept, every breather skipped. → whether it got there */
+    const driveTo = async (key, n) => {
+        const there = () => room(key).run?.w === n && room(key).run.state === 'wave';
+        for (let g = 0; g < 300 && !there(); g++) { const run = room(key).run; if (run?.state === 'wave') sweep(key); else run?._debugNow(COOP.breatherMs); await wait(60); }
+        return there();
+    };
+    /** The run is lost: the pool emptied and every human down. Its results are then held open (the match clock set back). → the MATCH end as cs[0] got it */
+    const lose = async (key, ...cs) => {
+        const n = ends(cs[0]).length;
+        room(key).run._debugPool(0);
+        for (const c of cs) c.ws.send(encode(MSG.DOWN, {}));
+        await until(() => cs.every(c => ends(c).length > n), 3000);
+        room(key).match.ms = -600000;
+        return ends(cs[0]).at(-1);
+    };
+    /** The results run out; resolves once the next run flies and `c` has its first wave. → that WAVE */
+    const nextRunOf = async (key, c) => {
+        const n = waves(c).length;
+        expire(room(key));
+        await until(() => room(key).match.phase === 'live' && room(key).run?.state === 'wave' && waves(c).length > n && waves(c).at(-1).state === 'wave', 3000);
+        return waves(c).at(-1);
+    };
+
+    // runVoteRetry (D-26): a run lost at wave 3 of 5 by two humans, both vote retry — everyone sees the tally in WAVE (state
+    // 'lost'); when the results run out the room is told (MATCH retry: 3) and the next run starts at wave 3 with a full
+    // pool, retried. Driven to its end without a lost life it is a B: the cap, and nothing else, keeps it from an S
+    const [va, vb] = await bossRoom('vote');
+    const at3 = await driveTo('vote', 3), lost3 = await lose('vote', va, vb);
+    await vote(va, 'retry');
+    await until(() => tallyIs(lastVote(vb), 0, 1, 2), 3000);
+    const oneVote = { ...lastVote(vb) };
+    await vote(vb, 'retry');
+    await until(() => [va, vb].every(c => tallyIs(lastVote(c), 0, 2, 2)), 3000);
+    const twoVotes = [va, vb].map(c => ({ ...votes(c).at(-1).vote, state: votes(c).at(-1).state, w: votes(c).at(-1).w }));
+    const heldVote = { votes: room('vote').votes.size, next: room('vote').nextRun ?? null, phase: room('vote').match.phase };
+    const phases3 = got(va, MSG.MATCH).length, xp3 = got(va, MSG.XP).length;
+    const retryWave = await nextRunOf('vote', va);
+    const retryRun = { ...room('vote').run.snapshot(), res: room('vote').run.result(), next: room('vote').nextRun ?? null, votes: room('vote').votes.size, held: room('vote').boss };
+    const retryPhases = got(va, MSG.MATCH).slice(phases3).map(m => `${m.phase}${m.retry ?? ''}`).join();
+    const at5 = await driveTo('vote', 5), vBoss = waves(va).findLast(m => m.kind === 'boss');
+    await say(va, vBoss?.boss, 1750, 1750);
+    await say(va, vBoss?.boss, 600, 1750);
+    await say(va, null, 0, 0, [['defeat']]);
+    await until(() => ends(va).length > 1 && ends(vb).length > 1, 3000);
+    const retryEnd = ends(vb).at(-1), retryXp = got(va, MSG.XP).slice(xp3).filter(m => m.src === 'objective').map(m => m.xp);
+    const uncapped = gradeRun({ waves: 5, cleared: retryEnd?.cleared, bossCleared: true, livesUsed: 0, elapsedMs: retryEnd?.ms, retried: false }).grade;
+    const msgsWon = votes(va).length;
+    await vote(va, 'retry');                                                    // under a won run's results there is nothing to vote on
+    const afterWon = { votes: room('vote').votes.size, msgs: votes(va).length - msgsWon, phase: room('vote').match.phase };
+    check('runVoteRetry', MSG.VOTE === 'vote' && VOTE_OPTIONS.join() === 'restart,retry' && at3 && lost3?.reason === 'lost' && lost3.won === false && lost3.lostWave === 3 && lost3.cleared === 2 && lost3.retried === false
+        && tallyIs(oneVote, 0, 1, 2) && twoVotes.every(t => tallyIs(t, 0, 2, 2) && t.state === 'lost' && t.w === 3) && heldVote.votes === 2 && heldVote.next === null && heldVote.phase === 'end'
+        && retryPhases === 'warmup3,live3' && retryWave?.w === 3 && retryWave.of === 5 && retryWave.retried === true && retryWave.pool === 8 && retryWave.livesUsed === 0 && retryWave.alive + retryWave.queued === wing(3, 2, 5).total
+        && retryRun.res.retried === true && retryRun.res.cleared === 2 && retryRun.res.lostWave === null && retryRun.next === null && retryRun.votes === 0 && retryRun.held === null
+        && at5 && retryEnd?.won === true && retryEnd.grade === 'B' && uncapped === 'S' && retryEnd.livesUsed === 0 && retryEnd.retried === true && retryEnd.cleared === 4 && retryEnd.bossCleared === true && retryEnd.lostWave === null
+        && retryXp.join() === `150,200,${COOP_XP.boss}` && afterWon.votes === 0 && afterWon.msgs === 0 && afterWon.phase === 'end',
+    { at3, lost3: lost3 && { reason: lost3.reason, lostWave: lost3.lostWave, cleared: lost3.cleared }, oneVote, twoVotes, heldVote, retryPhases, retryWave, retryRun: { res: retryRun.res, next: retryRun.next, votes: retryRun.votes },
+        at5, retryEnd: retryEnd && { won: retryEnd.won, grade: retryEnd.grade, cleared: retryEnd.cleared, livesUsed: retryEnd.livesUsed, retried: retryEnd.retried, ms: retryEnd.ms }, uncapped, retryXp, afterWon });
+
+    // runVoteRestartDefault (D-26): a lost run nobody votes on, and one with one vote each way (no majority: a retry needs
+    // more than half), both go on to a fresh run from wave 1 — not retried, the room told nothing about a retry
+    const [vc, vd] = await bossRoom('vote2');
+    const at2 = await driveTo('vote2', 2), lost2 = await lose('vote2', vc, vd);
+    const phases2 = got(vc, MSG.MATCH).length;
+    const silentWave = await nextRunOf('vote2', vc), silentRes = room('vote2').run.result(), silentPhases = got(vc, MSG.MATCH).slice(phases2).map(m => `${m.phase}${m.retry ?? ''}`).join();
+    const again2 = await driveTo('vote2', 2), lostAgain = await lose('vote2', vc, vd);
+    await vote(vc, 'retry');
+    await vote(vd, 'restart');
+    await until(() => [vc, vd].every(c => tallyIs(lastVote(c), 1, 1, 2)), 3000);
+    const split = { ...lastVote(vd) };
+    const splitWave = await nextRunOf('vote2', vd), splitRes = room('vote2').run.result();
+    check('runVoteRestartDefault', at2 && lost2?.lostWave === 2 && votes(vc).length >= 2 && silentWave?.w === 1 && silentWave.retried === undefined && silentWave.pool === 8 && silentRes.retried === false && silentRes.cleared === 0
+        && silentPhases === 'warmup,live' && again2 && lostAgain?.lostWave === 2 && tallyIs(split, 1, 1, 2) && splitWave?.w === 1 && splitWave.retried === undefined && splitRes.retried === false && room('vote2').nextRun === null,
+    { at2, lostWave: lost2?.lostWave, silentWave, silentRes, silentPhases, again2, split, splitWave, splitRes });
+
+    // voteOnlyInLostResults (T-04-28): a VOTE counts only under the results of a run that was lost in a wave there is a point
+    // in retrying — not during a live run, not after a run lost at wave 1 or on the room's time limit, not after a won run
+    // (above); `v` must be one of the two words; a pilot has one vote, its last; a leaver's vote goes with it and the tally
+    // is over the humans present — who are told whenever it changes, a newcomer too. A room that empties forgets the retry
+    const [ve, vf] = await bossRoom('vote3');
+    await vote(ve, 'retry');                                                    // during the live run
+    const inLive = { votes: room('vote3').votes.size, msgs: votes(ve).length };
+    const lost1 = await lose('vote3', ve, vf);                                  // lost at wave 1: a retry would be the same run with a capped grade
+    await vote(ve, 'retry');
+    const atOne = { votes: room('vote3').votes.size, msgs: votes(ve).length, lostWave: lost1?.lostWave };
+    await nextRunOf('vote3', ve);
+    const at2b = await driveTo('vote3', 2), lostB = await lose('vote3', ve, vf);
+    for (const v of ['cheat', 5, null, ['retry'], { v: 'retry' }, '__proto__', 'RETRY']) ve.ws.send(encode(MSG.VOTE, { v }));
+    ve.ws.send(encode(MSG.VOTE, {}));
+    await barrier(ve);
+    const junk = { votes: room('vote3').votes.size, msgs: votes(ve).length };
+    await vote(ve, 'retry');
+    await until(() => tallyIs(lastVote(vf), 0, 1, 2), 3000);
+    await vote(ve, 'restart');                                                  // the same pilot again: its vote is replaced, not added
+    await until(() => tallyIs(lastVote(vf), 1, 0, 2), 3000);
+    const replaced = { ...lastVote(vf) }, msgsOnce = votes(vf).length;
+    await vote(ve, 'restart');                                                  // … and the same word again is no news
+    await barrier(vf);
+    const sameAgain = votes(vf).length - msgsOnce;
+    await vote(vf, 'retry');
+    await until(() => tallyIs(lastVote(ve), 1, 1, 2), 3000);
+    const bothIn = { ...lastVote(ve) };
+    vf.ws.close();                                                              // the retry voter leaves: its vote goes with it
+    await until(() => tallyIs(lastVote(ve), 1, 0, 1), 3000);
+    const afterLeave = { ...lastVote(ve), kept: [...room('vote3').votes.keys()].join() === String(ve.first.id) };
+    const vg = await join('vote3C', 'vote3');                                   // a newcomer under the results: it sees the end and the tally, and may vote
+    await until(() => tallyIs(lastVote(vg), 1, 0, 2), 3000);
+    const newcomer = { phase: vg.first.match?.phase, lostWave: vg.first.match?.lostWave, tally: { ...lastVote(vg) } };
+    await vote(ve, 'retry');                                                    // one of two: not more than half …
+    await until(() => tallyIs(lastVote(vg), 0, 1, 2), 3000);
+    vg.ws.close();                                                              // … one of one is
+    await until(() => tallyIs(lastVote(ve), 0, 1, 1), 3000);
+    const alone = { ...lastVote(ve) };
+    const majorityWave = await nextRunOf('vote3', ve);
+    // A time-limit loss names no wave to retry
+    const vt = await join('VoteT', 'votet', { tl: 1, lw: 1 });
+    await upload(vt, 'votet');
+    expire(room('votet'));
+    await until(() => ends(vt).length > 0, 3000);
+    room('votet').match.ms = -600000;
+    await vote(vt, 'retry');
+    const onTime = { reason: ends(vt)[0]?.reason, lostWave: ends(vt)[0]?.lostWave, votes: room('votet').votes.size, msgs: votes(vt).length };
+    room('votet').nextRun = { startWave: 3, retried: true };                   // a retry decided, and then everyone leaves: the next wing starts afresh
+    vt.ws.close();
+    await until(() => room('votet')?.players.size === 0, 3000);
+    const emptied = room('votet')?.nextRun ?? null;
+    check('voteOnlyInLostResults', inLive.votes === 0 && inLive.msgs === 0 && atOne.lostWave === 1 && atOne.votes === 0 && atOne.msgs === 0 && at2b && lostB?.lostWave === 2
+        && junk.votes === 0 && junk.msgs === 0 && tallyIs(replaced, 1, 0, 2) && sameAgain === 0 && tallyIs(bothIn, 1, 1, 2) && tallyIs(afterLeave, 1, 0, 1) && afterLeave.kept
+        && newcomer.phase === 'end' && newcomer.lostWave === 2 && tallyIs(newcomer.tally, 1, 0, 2) && tallyIs(alone, 0, 1, 1) && majorityWave?.w === 2 && majorityWave.retried === true
+        && onTime.reason === 'time' && onTime.lostWave === null && onTime.votes === 0 && onTime.msgs === 0 && emptied === null,
+    { inLive, atOne, at2b, lostWave: lostB?.lostWave, junk, replaced, sameAgain, bothIn, afterLeave, newcomer, alone, majorityWave, onTime, emptied });
 
     for (const c of open) c.ws.close();
     third.ws.close();

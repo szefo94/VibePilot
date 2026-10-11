@@ -1,6 +1,6 @@
 // Multiplayer browser checks: a real server and two headless players (host + guest), driven through the live ES
 // modules with dynamic import(). Covers team deathmatch (teams, the server's bots, the flag, kills/deaths, score) and Ace Hunt
-// in PvP, the host-run boss relay (boss, minions, shared reward), the co-op wave run (banner, pool, READY, spectating, medkits, the ground objective, results, the boss wave, its handover and its leaving with a lost run), the room picker and the client served
+// in PvP, the host-run boss relay (boss, minions, shared reward), the co-op wave run (banner, pool, READY, spectating, medkits, the ground objective, results, the vote after a lost run — by mouse, keys and gamepad —, the boss wave, its handover and its leaving with a lost run), the room picker and the client served
 // like GitHub Pages (another origin, under /VibePilot/) with ?mp=ws://<server>/. Run with `npm run test:mp-browser`; set BROWSER_PATH to a Chromium-based browser (see browser-probes.mjs).
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
@@ -12,6 +12,7 @@ import { startMpServer } from '../server/server.mjs';
 import { BOT_STARS, CTF_XP, MSG, PROTOCOL_VERSION, TEAMS, encode } from '../src/net/protocol.js';
 import { ARENAS } from '../src/net/arena.js';
 import { resolveServer } from '../src/net/servers.js';
+import { COOP } from '../src/net/coopRun.js';
 import { manifestHash } from '../src/net/hash.js';
 
 const PORT = 8790;
@@ -78,11 +79,12 @@ function pagesHost() {
     return new Promise((done, fail) => { server.once('error', fail); server.listen(0, '127.0.0.1', () => done(server)); });
 }
 
-/** A player in its own browser context; resolves once online with the room's map and enemies built. */
-async function player(query, tag, joinsExisting) {
+/** A player in its own browser context; resolves once online with the room's map and enemies built. `prep(page)`: before the page loads (an init script). */
+async function player(query, tag, joinsExisting, prep = null) {
     const page = await (await browser.newContext({ viewport: { width: 900, height: 600 } })).newPage();
     page.setDefaultTimeout(120000);
     page.on('pageerror', e => errors.push(`${tag}: ${e.message}`));
+    if (prep) await prep(page);
     await page.goto(`http://127.0.0.1:${PORT}/${query}`, { timeout: 120000 });
     if (joinsExisting) await page.waitForURL(/seed=/, { timeout: 120000 }); // a later player reloads onto the room's map (slow under load)
     await until(page, async () => (await import('./src/net/net.js')).net.status === 'online'
@@ -1231,7 +1233,120 @@ try {
                 && b.v.played === a.v.played + 1 && b.v.wins === a.v.wins && b.v.draws === v0.draws && b.v.xp === a.v.xp
                 && c.grade === '–' && c.markup === 0 && /^0 \/ 8 waves · 0 lives used · 0:00$/.test(c.stats) && res.bannerBack && res.hidden,
             { v0, a: { ...a, chip: a.chip.slice(0, 60) }, again, b, c, bannerBack: res.bannerBack }); }
+
+        // coopVoteBox (D-26, T-04-30): the run is lost for real — the pool emptied, this pilot down — and under its results the
+        // vote opens: a dialog of its own on <body> with 'Restart from wave 1' and 'Retry wave n', nothing in it focused, the
+        // results in full view above it. A real click on Retry reaches the server (its record has this pilot's vote) and the
+        // server's tally comes back into the box; the key 1 votes again, for a restart. Junk in a tally stays numbers. When
+        // the results run out the box is gone, and — the last vote being a retry by the only pilot — the next run begins at
+        // the lost wave: the room says so, COMMAND and the start notice say so
+        {
+            const run = () => croom().run, me = () => [...croom().players.values()][0];
+            run()._debugNow(600000 + COOP.breatherMs);                           // the breather held open above ends: the next wave flies
+            const flying = await untilHere(() => run().state === 'wave', 10000), lw = run().w;
+            await until(W1, async () => !(await import('./src/state.js')).state._playerDown, undefined, 30000);
+            run()._debugPool(0);
+            await W1.evaluate(async () => (await import('./src/game/respawn.js')).playerDown());
+            const lost = await untilHere(() => croom().match.phase === 'end' && croom().match.end?.reason === 'lost', 30000);
+            croom().match.ms = -600000;                                         // the results are held open: no step here races twenty seconds
+            const opened = await until(W1, () => !!document.getElementById('run-vote') && !document.getElementById('match-end').hidden, undefined, 30000);
+            const box = await W1.evaluate(async () => {
+                const W = await import('./src/mp/waveHud.js'), { menuOpen } = await import('./src/game/session.js');
+                const el = document.getElementById('run-vote'), end = document.getElementById('match-end'), panel = el.querySelector('.rv-panel');
+                const r = end.getBoundingClientRect(), v = panel.getBoundingClientRect(), btns = [...el.querySelectorAll('button')];
+                return { cls: el.className, role: el.getAttribute('role'), label: el.getAttribute('aria-label'), onBody: el.parentElement === document.body, inEnd: !!el.closest('#match-end'),
+                    labels: btns.map(b => b.querySelector('.rv-label').textContent), counts: btns.map(b => b.querySelector('.rv-count').textContent), heights: btns.map(b => Math.round(b.getBoundingClientRect().height)),
+                    events: [getComputedStyle(el).pointerEvents, getComputedStyle(btns[0]).pointerEvents], z: getComputedStyle(el).zIndex, bg: getComputedStyle(el).backgroundColor,
+                    focusIn: !!document.activeElement?.closest?.('#run-vote'), menu: menuOpen(), endShown: getComputedStyle(end).display !== 'none' && !end.hidden, kicker: end.querySelector('.me-kicker')?.textContent,
+                    clear: v.top >= r.bottom || v.bottom <= r.top, inView: v.top >= 0 && v.bottom <= innerHeight && v.left >= 0 && v.right <= innerWidth, dbg: W._voteDebug() };
+            });
+            if (process.env.SHOT_VOTE) await W1.screenshot({ path: process.env.SHOT_VOTE });
+            await W1.click('#run-vote .rv-btn[data-v="retry"]');
+            const sent = await untilHere(() => croom().votes.get(me().id) === 'retry', 10000);
+            const counted = await until(W1, async () => { const d = (await import('./src/mp/waveHud.js'))._voteDebug(); return d.counts.retry === 1 && d.counts.humans === 1 && /Retry 1 \/ 1/.test(d.text); }, undefined, 20000);
+            const afterClick = await W1.evaluate(async () => {
+                const d = (await import('./src/mp/waveHud.js'))._voteDebug(), b = document.querySelector('#run-vote .rv-btn[data-v="retry"]');
+                return { chosen: d.chosen, marked: b.classList.contains('chosen'), pressed: b.getAttribute('aria-pressed'), focusIn: !!document.activeElement?.closest?.('#run-vote'), text: d.text };
+            });
+            await W1.keyboard.press('1');                                        // the key: a restart instead
+            const rekeyed = await untilHere(() => croom().votes.get(me().id) === 'restart' && croom().votes.size === 1, 10000);
+            const recounted = await until(W1, async () => { const d = (await import('./src/mp/waveHud.js'))._voteDebug(); return d.chosen === 'restart' && /Restart 1 \/ 1/.test(d.text) && /Retry 0 \/ 1/.test(d.text); }, undefined, 20000);
+            const junk = await W1.evaluate(async snap => {
+                const W = await import('./src/mp/waveHud.js');
+                W._waveApply({ ...snap, state: 'lost', vote: { restart: '<img src=x onerror="window.__voteXss=1">', retry: 1e9, humans: -3 } });
+                await new Promise(r => setTimeout(r, 200));
+                const d = W._voteDebug(), el = document.getElementById('run-vote');
+                W._waveApply({ ...snap, state: 'lost', vote: 'many' });           // not a tally: nothing changes
+                return { counts: d.counts, same: JSON.stringify(W._voteDebug().counts) === JSON.stringify(d.counts), imgs: el.querySelectorAll('img').length, xss: window.__voteXss ?? null };
+            }, run().snapshot());
+            await W1.keyboard.press('2');                                        // back to a retry: the server's own tally is in the box again
+            const retried = await untilHere(() => croom().votes.get(me().id) === 'retry', 10000)
+                && await until(W1, async () => { const d = (await import('./src/mp/waveHud.js'))._voteDebug(); return d.chosen === 'retry' && d.counts.retry === 1 && d.counts.humans === 1 && d.counts.restart === 0; }, undefined, 20000);
+            await W1.evaluate(() => { // every notice from here on is kept (one lasts a few seconds only)
+                window.__notices = [];
+                new MutationObserver(rs => { for (const r of rs) for (const n of r.addedNodes) if (n.nodeType === 1 && n.classList.contains('kill-notif')) window.__notices.push(n.textContent); }).observe(document.body, { childList: true });
+            });
+            croom().match.ms = 1e9;                                             // the results run out
+            const closed = await until(W1, async () => !document.getElementById('run-vote') && !(await import('./src/mp/waveHud.js'))._voteDebug().open, undefined, 30000);
+            const noticed = await until(W1, n => window.__notices.some(t => t.includes(`Retry — wave ${n} incoming`)), lw, 20000);
+            const again = await untilHere(() => croom().match.phase === 'live' && run()?.state === 'wave' && run().w === lw, 30000), nextSnap = run()?.snapshot() ?? {};
+            const told = await until(W1, async n => { const d = (await import('./src/mp/waveHud.js'))._waveDebug(); return d.run?.retried === true && d.run.w === n && d.line.startsWith(`Retry — Wave ${n}: `); }, lw, 20000);
+            check('coopVoteBox', flying && lw >= 2 && lost && opened && box.cls.split(' ').includes('menu-screen') && box.role === 'dialog' && box.label === 'Run lost — vote' && box.onBody && !box.inEnd
+                && box.labels.join('|') === `Restart from wave 1|Retry wave ${lw}` && box.counts.join('|') === 'Restart 0 / 1|Retry 0 / 1' && box.heights.every(h => h >= 44) && box.events.join() === 'none,auto' && box.z === '540'
+                && box.bg === 'rgba(0, 0, 0, 0)' && !box.focusIn && box.menu === true && box.endShown && /THE WING WAS LOST/.test(box.kicker) && box.clear && box.inView
+                && box.dbg.open && box.dbg.wave === lw && box.dbg.chosen === null
+                && sent && counted && afterClick.chosen === 'retry' && afterClick.marked && afterClick.pressed === 'true' && !afterClick.focusIn
+                && rekeyed && recounted && junk.counts.restart === 0 && junk.counts.retry === 32 && junk.counts.humans === 1 && junk.same && junk.imgs === 0 && junk.xss === null
+                && retried && closed && noticed && again && nextSnap.retried === true && nextSnap.pool === 3 && told,
+            { flying, lw, lost, opened, box, sent, counted, afterClick, rekeyed, recounted, junk, retried, closed, noticed, again, next: { w: nextSnap.w, retried: nextSnap.retried, pool: nextSnap.pool }, told });
+        }
         await W1.context().close();
+    }
+
+    // coopVoteBoxByPad (D-26 with Phase 6's D-10, T-04-41): the vote is a .menu-screen dialog, so a pilot with a gamepad and
+    // nothing else can vote — the game's own menu navigation finds the box as the dialog on top: D-pad down, down is the
+    // Retry button, confirm clicks it (the server has the vote, the tally comes back), back does nothing — the box stays and
+    // the flight is not paused. When the results run out the box is gone and the pad is the flight's again (no menu open)
+    {
+        const VP = await player('?mp=coop&room=votepad&name=PadWing&seed=4242&autostart&invulnerable', 'VP', false, page => page.addInitScript(id => { // one standard-mapped gamepad the page can read (as in the room picker's section)
+            const pad = { id, index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) };
+            navigator.getGamepads = () => [pad, null, null, null];
+            window.__press = (button, on = true) => { Object.assign(pad.buttons[button], { pressed: on, touched: on, value: on ? 1 : 0 }); };
+        }, 'Xbox 360 Controller (XInput STANDARD GAMEPAD)'));
+        const proom = () => mp.debugRoom('coop:votepad'), run = () => proom().run, me = () => [...proom().players.values()][0];
+        const started = await untilHere(() => !!run() && run().state === 'wave', 60000);
+        await VP.waitForFunction(() => !document.getElementById('splash-screen'), undefined, { timeout: 120000 });
+        run()._debugSkipTo(2);
+        const at2 = await untilHere(() => run().w === 2 && run().state === 'wave', 10000);
+        run()._debugPool(0);
+        await VP.evaluate(async () => (await import('./src/game/respawn.js')).playerDown());
+        const lost = await untilHere(() => proom().match.phase === 'end' && proom().match.end?.lostWave === 2, 30000);
+        proom().match.ms = -600000;
+        const opened = await until(VP, () => !!document.getElementById('run-vote'), undefined, 30000);
+        /** One press of a pad button through the game's own frame loop (two frames down, two frames up); then where the focus is and what is open. */
+        const tap = button => VP.evaluate(async button => {
+            const frames = async n => { for (let i = 0; i < n; i++) await new Promise(r => requestAnimationFrame(r)); };
+            if (button !== null) { window.__press(button); await frames(2); window.__press(button, false); await frames(2); }
+            const { menuOpen } = await import('./src/game/session.js'), { state } = await import('./src/state.js'), W = await import('./src/mp/waveHud.js');
+            const el = document.activeElement, box = document.getElementById('run-vote');
+            return { v: el?.dataset?.v ?? null, inBox: !!el?.closest?.('#run-vote'), menu: menuOpen(), open: !!box, paused: state.isPaused, chosen: W._voteDebug().chosen, hint: !!box?.querySelector(':scope > .pad-hint') };
+        }, button);
+        const before = await tap(null);
+        const first = await tap(13), second = await tap(13);                     // D-pad down: the first button, then the second
+        const confirmed = await tap(0);                                          // confirm: a click on the focused button
+        const sent = await untilHere(() => proom().votes.get(me().id) === 'retry', 10000);
+        const counted = await until(VP, async () => /Retry 1 \/ 1/.test((await import('./src/mp/waveHud.js'))._voteDebug().text), undefined, 20000);
+        const backed = await tap(1);                                             // back: nothing — the box stays, the flight is not paused
+        const up = await tap(12);                                                // D-pad up: back to the first button
+        proom().match.ms = 1e9;                                                  // the results run out: the next warmup, the next run
+        const closed = await until(VP, () => !document.getElementById('run-vote'), undefined, 30000);
+        const after = await tap(null);
+        check('coopVoteBoxByPad', started && at2 && lost && opened && before.menu === true && before.open && !before.inBox
+            && first.inBox && first.v === 'restart' && second.inBox && second.v === 'retry' && confirmed.chosen === 'retry' && confirmed.inBox && confirmed.v === 'retry' && sent && counted
+            && backed.open && backed.paused === false && backed.menu === true && backed.hint && up.v === 'restart' && up.chosen === 'retry'
+            && closed && after.menu === false && !after.open && after.paused === false,
+        { started, at2, lost, opened, before, first, second, confirmed, sent, counted, backed, up, closed, after });
+        await VP.context().close();
     }
 
     // --- Co-op: the boss wave on two pages (COOP-04, D-25, D-33) -----------------------------------------------------
@@ -1248,11 +1363,18 @@ try {
         const BG = await player('?mp=coop&room=boss2&name=BossGuest&autostart&invulnerable', 'BG', true);
         const broom = () => mp.debugRoom('coop:boss2'), run = () => broom().run, foes = () => [...(broom()?.sim?.bots.values() ?? [])].filter(b => b.team === 1);
         const started = await untilHere(() => !!run() && broom().players.size === 2, 60000);
-        // The guest joined during wave 1 and watches it: the wave swept, the breather (held open on the server) brings it in
+        // The guest joined while its page loaded — into whichever wave the wing's bots had reached by themselves (they clear
+        // the first two alone in about a minute and a half, and the third has a base) — and watches that wave, or flies at
+        // once in a breather. Whatever flies is swept, a ground wave's base with it (the unit table's own HP), and the
+        // breather is held open on the server the moment it is seen: it brings the guest in
         let swept = false;
-        for (const end = Date.now() + 20000; Date.now() < end && !swept; await wait(100)) { for (const b of foes()) if (b.alive) broom().sim.downBot(b.id, null); swept = run().state === 'breather'; }
-        run()._debugNow(-600000);
-        const bothFly = await untilHere(() => [...broom().players.values()].every(c => c.alive && !c.spectating), 30000)
+        for (const end = Date.now() + 20000; Date.now() < end && !swept; await wait(100)) {
+            swept = run().state === 'breather';
+            if (swept) { run()._debugNow(-600000); break; }
+            for (const n of run().objective?.ids ?? []) broom().world.unit(n).hp = 0;
+            for (const b of foes()) if (b.alive) broom().sim.downBot(b.id, null);
+        }
+        const bothFly = await untilHere(() => broom().players.size === 2 && [...broom().players.values()].every(c => c.alive && !c.spectating), 30000)
             && await until(BG, async () => !(await import('./src/state.js')).state._playerDown, undefined, 60000);
         const ids = await Promise.all([BH, BG].map(p => p.evaluate(async () => (await import('./src/net/net.js')).net.id)));
         const hostFirst = broom().hostId === ids[0] && await BH.evaluate(async () => (await import('./src/net/net.js')).isHost());

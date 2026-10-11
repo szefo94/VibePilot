@@ -15,7 +15,9 @@
  * A co-op wave run (match 'waves') has no score to reach: the banner speaks of the run (the wave it is on is waveHud.js's own
  * line; this one shows the warmup, and the clock where the room has a time limit), and its end — a MATCH end of kind 'run' —
  * is drawn by waveHud.js renderRunEnd in the same panel: the grade, the run's numbers, the wing. The mode is read through
- * modeState.js curMode(), so a rotation room can change it under this module.
+ * modeState.js curMode(), so a rotation room can change it under this module. Under a lost run's results waveHud.js also
+ * opens the vote (restart or retry); it goes when the results go (hideMatchEnd). When the vote was for a retry the server
+ * says so in the next warmup and live (MATCH retry: n), and the banner and the start notice name that wave.
  */
 import { LIMITS, MSG, TEAMS } from '../net/protocol.js';
 import { net, onNet } from '../net/net.js';
@@ -27,7 +29,7 @@ import { commitMatchEnd, matchKey } from './careerLink.js';
 import { careerPilot } from '../career/career.js';
 import { insigniaCanvas } from '../ui/insignia.js';
 import { curMode } from './modeState.js';
-import { renderRunEnd, waveStatusText } from './waveHud.js';
+import { closeRunVote, renderRunEnd, waveStatusText } from './waveHud.js';
 
 const hud = document.createElement('div');
 hud.id = 'match-hud'; hud.hidden = true; hud.setAttribute('aria-live', 'polite');
@@ -73,6 +75,8 @@ const num = v => (Number.isFinite(+v) ? +v : 0);
 const ffa = () => curMode()?.match === 'ffa';
 /** A co-op wave run: the server's run decides the end, nothing is scored. */
 const waves = () => curMode()?.match === 'waves';
+/** The wave the run about to start begins at, when the wing voted for a retry (MATCH retry: a whole number 2 … 8), else 0. */
+const retryFrom = () => (Number.isInteger(current?.retry) && current.retry >= 2 && current.retry <= 8 ? current.retry : 0);
 /** Whole seconds left in the current phase, or null when it has no limit. */
 const secondsLeft = () => (current && Number.isFinite(current.left) ? Math.max(0, Math.ceil((endsAt - performance.now()) / 1000)) : null);
 const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -158,7 +162,7 @@ export function matchStatusText(brief = false) {
         const wave = waveStatusText();
         if (brief) return { warmup: `warmup ${s ?? 0} s`, live: [wave, s === null ? '' : time].filter(Boolean).join(' · '), end: 'run over' }[current.phase] ?? '';
         switch (current.phase) {
-            case 'warmup': return `WARMUP — the run starts in ${s ?? 0} s`;
+            case 'warmup': return retryFrom() ? `WARMUP — retry from wave ${retryFrom()} in ${s ?? 0} s` : `WARMUP — the run starts in ${s ?? 0} s`;
             case 'live': return s === null ? '' : `${wave ? `${wave.toUpperCase()} · ` : ''}${clock(s)}`; // no limit: nothing to say here — the wave banner has it
             case 'end': return `RUN OVER — next run in ${s ?? 0} s`;
         }
@@ -199,6 +203,7 @@ export function showMatchEnd(m, career = null) {
         tick();
         return;
     }
+    closeRunVote(); // not a run's results: no vote under them
     const draw = m.winner === null || m.winner === undefined;
     const pilotWin = !draw && typeof m.winner === 'string';
     const team = !draw && !pilotWin ? TEAMS[m.winner === 1 ? 1 : 0] : null; // never TEAMS[null]: a draw has no team
@@ -232,7 +237,7 @@ export function showMatchEnd(m, career = null) {
     tick();
 }
 /** The results are over (or there are none to show). */
-export function hideMatchEnd() { el.hidden = true; }
+export function hideMatchEnd() { el.hidden = true; closeRunVote(); } // a lost run's vote goes with its results
 
 /** Countdowns: the HUD banner and the results screen. */
 function tick() {
@@ -268,7 +273,7 @@ export function handleMatch(m, welcome = false) {
     tick();
     if (!changed) return;
     if (m.phase === 'live') resetProgression(); // a fresh match: everyone starts at level 1, as the server's bots do (Pitfall 5)
-    if (m.phase === 'live') showNotification(waves() ? 'Run started — wave 1 incoming' : ffa() ? 'Match started — most kills wins' : `Match started — first to ${net.scoreLimit}`, true, { local: true });
+    if (m.phase === 'live') showNotification(waves() ? (retryFrom() ? `Retry — wave ${retryFrom()} incoming · grade B at most` : 'Run started — wave 1 incoming') : ffa() ? 'Match started — most kills wins' : `Match started — first to ${net.scoreLimit}`, true, { local: true });
     else if (m.phase === 'sudden') showNotification('SUDDEN DEATH — next kill wins', true, { local: true });
     runHooks('matchPhase', m.phase, current);
 }

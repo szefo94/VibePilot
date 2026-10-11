@@ -48,6 +48,8 @@
  *          (BOSS — the one thing of a run the server does not simulate); the server picks its kind (BOSS_KINDS), holds its
  *          HP from the host's reports, decides whether a reported defeat counts (BOSS_RULES), pays the boss XP itself and
  *          hands the boss to the next host at the HP it holds when the host leaves (HOST boss). The boss never leaves by itself.
+ *          After a lost run the wing votes under the results (VOTE): restart from wave 1, or — when more than half of the
+ *          pilots present want it — retry the lost wave with a fresh pool, the waves before it kept, and a grade of B at most.
  *   skies  just flying together: no enemies, no damage
  */
 import { HP_PER_LEVEL, MAP_BOUNDARY, PLAYER_BASE_HP, ceilingLevel, groundLevel, maxSpeed } from '../config.js';
@@ -220,6 +222,8 @@ export const BOSS_KINDS = Object.freeze(['kaiju', 'kraken', 'serpent', 'zombot',
  * starts and never from anyone's level; escortMax — the escort wing is min(this, 1 + humans) average enemy pilots (0: no escort).
  */
 export const BOSS_RULES = Object.freeze({ hpMax: 100000, defeatHpFrac: 0.4, defeatWindowMs: 5000, hpMulPerHuman: 0.5, escortMax: 4 });
+/** What a pilot may vote for under a lost run's results (MSG.VOTE, D-26): a fresh run from wave 1, or the lost wave again. */
+export const VOTE_OPTIONS = Object.freeze(['restart', 'retry']);
 /**
  * The radio lines a server bot may send about the flags (MSG.RADIO, D-17): ids only. The words are the client's own table
  * (src/mp/ctf.js RADIO_LINES), so no text of the server's ever reaches a page; an id not in this list is never sent and
@@ -335,9 +339,12 @@ export const MSG = Object.freeze({
                           //   (win: the win / draw bonus) and medals: { 'p<id>': [[medal id, n], …] } — the combat medals (src/career/medals.js,
                           //   catalog order) of every human present who earned any. Warmup resets scores and kills/deaths. WELCOME.match is the current phase
                           //   message (null without a lifecycle), with scoreLimit + timeLimitMs.
-                          //   A wave-run room's 'end' (co-op) has winner null, reason 'won' | 'time', and adds kind: 'run', won, grade ('S' … 'D'),
+                          //   A wave-run room's 'end' (co-op) has winner null, reason 'won' | 'lost' | 'time', and adds kind: 'run', won, grade ('S' … 'D'),
                           //   points, waves, cleared (normal waves, 0 … waves − 1), bossCleared (the last wave: the server accepted its boss's defeat), livesUsed, ms (the run's match-clock
-                          //   time), loneWolf, difficulty, retried; xp.win is the win bonus of a won run (a lost run has none)
+                          //   time), loneWolf, difficulty, retried (this run began at a lost wave by vote: its grade is B at most, and `cleared`
+                          //   counts the waves before it), lostWave (the wave the wing was lost in — reason 'lost'; else null: a won run, or
+                          //   one cut off by the time limit); xp.win is the win bonus of a won run (a lost run has none).
+                          //   A wave-run room's 'warmup' and 'live' carry retry: n when the run about to start begins at wave n (the vote, VOTE)
     FLAG: 'flag',         // S→C ctf { now, flags: [{ team, state: 'home' | 'carried' | 'falling' | 'ground', by?: 'p<id>' | bot id, p: [x, y, z] }], ev?: { type:
                           //   'pickup' | 'capture' | 'drop' | 'return' | 'landed' | 'catch', team (the flag's team; for 'capture' the team that scored),
                           //   by, byTeam, reason? } } — on every flag event, on a reset (no ev: a fresh match, the terrain arriving) and as
@@ -369,12 +376,20 @@ export const MSG = Object.freeze({
                           //   kits: [{ id, p: [x, y, z] }] (the breather's medkits still to take), kit?: { id, by: 'p<id>' | bot id } (that
                           //   pilot just took that kit: its own page repairs it in full — the only thing that does), objective?: { ids:
                           //   [unit net ids], left, total, side } (kind 'ground': the enemy base to destroy, and where it lies from the
-                          //   wing), reinforce?: n (the base just called n more enemies in) } —
+                          //   wing), reinforce?: n (the base just called n more enemies in), retried?: true (this run began at a lost wave by
+                          //   vote), vote?: { restart, retry, humans } (state 'lost', under the results: the votes of the humans present and
+                          //   how many they are — sent whenever a vote, a join or a leave changes it) } —
                           //   the wave run, whenever it changes: a new wave, queued enemies coming in as others fall, the breather after a
                           //   cleared wave, a life spent, a pilot benched or ready, a medkit taken, a unit of the base down, the won or
                           //   lost run (then MATCH 'end' follows) — and as WELCOME.run for a joiner
     READY: 'ready',       // C→S co-op {} — this pilot is ready for the next wave (breather only; one per pilot, from a living one; the breather
                           //   ends when every living human is ready)
+    VOTE: 'vote',         // C→S co-op { v: 'restart' | 'retry' } (VOTE_OPTIONS) — after a lost run, during the results: restart from wave 1 or
+                          //   retry the lost wave. One vote per human, the last one counts; a pilot who leaves takes its vote along. When the
+                          //   results end, more than half of the humans then present for retry → the next run starts at the lost wave with a
+                          //   fresh pool, the waves before it counted as cleared and its grade capped at B; anything else → a fresh run from
+                          //   wave 1. Counted only under the results of a run lost in wave 2 or later (a retry of wave 1 would be the same
+                          //   run with a capped grade; a run cut off by the time limit names no wave)
     XP: 'xp',             // S→C match modes, to the earning pilot only: { xp, src: 'kill' | 'objective' | 'medal', medal? } — personal match
                           //   XP as it is earned in a live match (D-17: the career keeps it even if the pilot leaves before the end)
     // Host-run boss (src/mp/plot.js; the co-op boss wave; also PvP's host): the host runs the boss and minions; the others show and join in

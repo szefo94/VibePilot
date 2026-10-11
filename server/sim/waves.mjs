@@ -6,13 +6,16 @@
 // the wave's XP, the won run as a match end). The run adds those deltas up (`now`), so a breather is 20 s of match clock
 // and nothing else. Its random draws — the side a wave comes from, the enemies' callsigns — come from the room's own rng.
 //
-//   createWaveRun({ rules: { waves, difficulty, loneWolf }, humans, keys?, rng, sim, world, centroid? })
+//   createWaveRun({ rules: { waves, difficulty, loneWolf }, humans, keys?, rng, sim, world, centroid?, startWave?, retried? })
 //     rules    the room's (src/net/protocol.js cleanRules): 5..8 waves, difficulty 0..2 (only the curve's growth), lone wolf
 //     humans   the pilots present when the run starts; step()'s ctx.humans renews it, and the next wave is sized from it
 //     keys     their keys ('p<id>'), renewed by ctx.keys; with them a down reported for anyone else changes nothing
 //     sim      the room's sim (roomSim.mjs): the run adds its enemies to it as team 1 and takes their records out again
 //     world    the RoomWorld (heightAt): no enemy is put into a hillside
 //     centroid { x, z } the wave is aimed at (default: the middle of the living humans the sim knows, else team 0's start)
+//     startWave, retried   a retry by vote (D-26): the run begins at that wave (1 … waves; default 1) with the pool it would have
+//              at wave 1 — a fresh one — and the waves before it counted as cleared (the wing did clear them, in the run it lost
+//              there: without them the grade's cap would cap nothing); `retried` marks it: the grade is B at most
 //   → { state, w, kind, bossKind, hpMul, objective, step, snapshot, result, isEnemy, enemyNames, onEnemyDown, onBossDefeated, onHumanDown, onHumanJoin,
 //       onHumanLeave, onReady, _debugNow, _debugPool, _debugSkipTo }
 //
@@ -104,12 +107,13 @@
 //   snapshot()        the WAVE message: { w, of, state, left? (breather), kind: 'wing' | 'ground' | 'boss', from, tiers, alive, queued,
 //                     pool, livesUsed, ready: [keys], spectating: [keys] (the benched), kits: [{ id, p }], objective?: { ids, left,
 //                     total, side: where the base lies from the wing }, and in the boss wave boss: its kind, hpMul, escort: the
-//                     escort wing's size (tiers, alive and queued count the escort) }
+//                     escort wing's size (tiers, alive and queued count the escort); retried: true in a run begun by a retry }
 //   kind, bossKind, hpMul   the wave flying: 'wing' | 'ground' | 'boss'; in the boss wave its boss and HP factor, else null
 //   objective         the live objective { ids, left, total, side } while its wave flies, else null (roles.mjs: the allied bots bomb it)
 //   result()          the run for the match end: { kind: 'run', won, grade, points, waves, cleared, bossCleared, livesUsed,
-//                     ms, loneWolf, difficulty, retried } (src/net/coopRun.js gradeRun). `cleared` counts the normal waves
-//                     only; the boss's defeat sets bossCleared
+//                     ms, loneWolf, difficulty, retried, lostWave } (src/net/coopRun.js gradeRun). `cleared` counts the normal waves
+//                     only (a retried run's: also those before the wave it began at); the boss's defeat sets bossCleared;
+//                     lostWave is the wave the wing was lost in (state 'lost'), else null — what a retry would begin at
 //   isEnemy(name)     whether `name` is, or was, an enemy of this run (server.mjs: such a pilot gets no stats row)
 //   enemyNames()      every callsign this run has used (the director gives none of them to an allied bot)
 //   _debugNow(ms)     tests only: this clock jumps ms ahead (a breather without 20 s of test); nothing else is stepped
@@ -136,14 +140,15 @@ const okPoint = p => Array.isArray(p) && p.length === 3 && p.every(Number.isFini
 /** The side of the map a direction points to (north is +z, east +x). */
 const sideOf = (dx, dz) => (Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 'east' : 'west') : dz >= 0 ? 'north' : 'south');
 
-export function createWaveRun({ rules = {}, humans = 1, keys = null, rng, sim, world, centroid = null }) {
+export function createWaveRun({ rules = {}, humans = 1, keys = null, rng, sim, world, centroid = null, startWave = 1, retried = false }) {
     const waves = Number.isInteger(rules.waves) ? Math.min(COOP.maxWaves, Math.max(COOP.minWaves, rules.waves)) : COOP.defaultWaves;
     const difficulty = rules.difficulty === 1 || rules.difficulty === 2 ? rules.difficulty : 0, loneWolf = rules.loneWolf === true;
+    const first = Number.isInteger(startWave) ? Math.min(waves, Math.max(1, startWave)) : 1, retry = retried === true; // a retry by vote: where it begins
     const enemies = new Map(); // id → name: this wave's enemies in the air
     const queue = [];          // tier names of this wave still to come in
     const gone = [];           // ids downed since the last step: their records leave the sim at the next one
     const names = new Map();   // lowercased → callsign: every enemy of this run
-    let w = 0, state = 'wave', now = 0, breatherUntil = 0, cleared = 0, bossCleared = false, present = humans, spawned = 0, slot = 0, slots = 1;
+    let w = 0, state = 'wave', now = 0, breatherUntil = 0, cleared = first - 1, bossCleared = false, present = humans, spawned = 0, slot = 0, slots = 1; // cleared: the waves before a retry's first count
     let tiers = { hard: 0, medium: 0, easy: 0 }, from = 'north';
     let kind = 'wing'; // 'ground' with an objective; 'boss' the last wave
     let bossKind = null, hpMul = null, escort = 0, skipTo = 0, skipBoss = null; // the boss wave: its boss, HP factor and escort wing; tests: the wave the next step jumps to (and its boss)
@@ -310,7 +315,7 @@ export function createWaveRun({ rules = {}, humans = 1, keys = null, rng, sim, w
         return { w, of: waves, state, left: state === 'breather' ? Math.max(0, breatherUntil - now) : undefined, kind, from, tiers: { ...tiers }, alive: enemies.size, queued: queue.length,
             pool, livesUsed, ready: [...ready], spectating: [...benched], kits: kits.map(k => ({ id: k.id, p: [...k.p] })),
             objective: objective ? { ids: [...objective.ids], left: objective.left, total: objective.total, side: objective.side } : undefined,
-            ...(kind === 'boss' ? { boss: bossKind, hpMul, escort } : {}) };
+            ...(kind === 'boss' ? { boss: bossKind, hpMul, escort } : {}), ...(retry ? { retried: true } : {}) };
     }
     /** Every enemy record of this wave leaves the sim: those downed since the last step, and those still flying. → the latter, [{ id, name }] */
     function dropEnemies() {
@@ -418,12 +423,13 @@ export function createWaveRun({ rules = {}, humans = 1, keys = null, rng, sim, w
     }
 
     function result() {
-        const g = gradeRun({ waves, cleared, bossCleared, livesUsed, elapsedMs: now, retried: false });
-        return { kind: 'run', won: state === 'won', grade: g.grade, points: g.points, waves, cleared, bossCleared, livesUsed, ms: now, loneWolf, difficulty, retried: false };
+        const g = gradeRun({ waves, cleared, bossCleared, livesUsed, elapsedMs: now, retried: retry });
+        return { kind: 'run', won: state === 'won', grade: g.grade, points: g.points, waves, cleared, bossCleared, livesUsed, ms: now, loneWolf, difficulty, retried: retry,
+            lostWave: state === 'lost' ? w : null };
     }
 
     aim(centroid);
-    spawnWave(1);
+    spawnWave(first);
 
     return {
         get state() { return state; },

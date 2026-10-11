@@ -25,11 +25,20 @@
  *   the results (renderRunEnd, called by match.js for a MATCH end of kind 'run', D-28): the wing's grade in large letters,
  *     then waves, lives and time, the pilot's own XP and rank as after any match, every pilot of the wing — humans, then
  *     the allied bots with a BOT plate — and the countdown to the next run.
+ *   the vote (D-26): under the results of a run lost in wave 2 or later, a small box of its own (#run-vote) asks what next —
+ *     'Restart from wave 1' or 'Retry wave n' (fresh lives, the grade B at most; it needs more than half of the wing) —
+ *     with the server's tally under each ('Retry 1 / 2', WAVE vote). It is a .menu-screen dialog, so the gamepad's menu
+ *     navigation finds it as the dialog on top (game/session.js: D-pad moves between the two buttons, confirm votes; back
+ *     does nothing — the vote cannot be dismissed, not voting is a vote for nothing), but it covers nothing: the results
+ *     stay in full view above it and the flight goes on behind it. A click or a touch votes, and so do the keys 1 and 2;
+ *     voting again changes the vote (the server keeps the last). Nothing is focused when it opens — a pilot's Space must
+ *     not be a vote. It is removed, not hidden, when the results go: another match phase, the connection lost, the
+ *     results panel put away (match.js) or a mode change (closeRunVote) — the pad then flies again.
  * Nothing is built at import (the banner's element is made when the first WAVE arrives, a medkit's three.js parts with the
  * first kit — long after the world, so no seeded draw moves). Every value of a WAVE is checked before it is used, and all
  * of it reaches the page as text (textContent), never as markup.
  */
-import { BOSS_KINDS, MSG, UNIT_ID } from '../net/protocol.js';
+import { BOSS_KINDS, MSG, UNIT_ID, VOTE_OPTIONS } from '../net/protocol.js';
 import { COOP, SECTORS, describeObjective, describeWave } from '../net/coopRun.js';
 import { net, netSend, onNet } from '../net/net.js';
 import { state } from '../state.js';
@@ -47,6 +56,7 @@ import { botRoster, botViews } from './bots.js';
 import { remoteViews } from './remotePlanes.js';
 import { curMode } from './modeState.js';
 import { careerLines, humanRows, medalsOf, rowList } from './match.js';
+import { matchKey } from './careerLink.js';
 
 const COMMAND = { name: 'COMMAND', role: 'Air control', color: '#ff4d4d' }; // as careerLink.js and career/nemesis.js
 const STATES = ['wave', 'breather', 'won', 'lost'], KINDS = ['wing', 'ground', 'boss'];
@@ -112,7 +122,8 @@ function clean(m) {
         alive: whole(m.alive, 0, 99), queued: whole(m.queued, 0, 999),
         pool: whole(m.pool, 0, 999), livesUsed: whole(m.livesUsed, 0, 999), ready: pilotKeys(m.ready), spectating: pilotKeys(m.spectating),
         kits: m.state === 'breather' ? cleanKits(m.kits) : [], objective: m.kind === 'ground' ? cleanObjective(m.objective) : null,
-        boss: m.kind === 'boss' && typeof m.boss === 'string' && BOSS_KINDS.includes(m.boss) && Object.hasOwn(BOSS_TYPES, m.boss) ? m.boss : null }; // the boss wave's boss: a pool kind this page knows
+        boss: m.kind === 'boss' && typeof m.boss === 'string' && BOSS_KINDS.includes(m.boss) && Object.hasOwn(BOSS_TYPES, m.boss) ? m.boss : null, // the boss wave's boss: a pool kind this page knows
+        retried: m.retried === true }; // a run begun at a lost wave by the vote
 }
 /** The boss wave's boss as BOSS_TYPES has it, or null (not a boss wave, or a kind this page does not know). */
 const bossDef = () => (run?.kind === 'boss' && run.boss ? BOSS_TYPES[run.boss] : null);
@@ -270,16 +281,17 @@ function apply(m) {
     if (!next) return;
     const before = run;
     run = next; at = performance.now();
+    if (run.state === 'lost') noteVote(m.vote); // under the results: the wing's votes as the server counts them
     if (!before || before.w !== run.w || before.state !== run.state) readyAt = -Infinity; // another breather: the last READY's hold is not this one's
     syncKits(run.kits);
     onKit(m.kit);
     if (before && before.pool > 0 && run.pool === 0 && run.state === 'wave') command('No lives left — whoever goes down now is out until the wave is cleared');
-    const key = `${run.w}:${run.state}`;
+    const key = `${run.w}:${run.state}`, again = !before && run.retried ? 'Retry — ' : ''; // the first wave this page hears of a run begun by the vote
     if (key !== said) {
         said = key;
         if (run.state === 'wave' && run.kind === 'boss') { const def = bossDef(); command(def ? `Final wave: ${def.name} ${def.verb}!` : 'Final wave: the boss!'); } // D-32: the boss by its name
-        else if (run.state === 'wave' && run.objective) command(`Wave ${run.w}: ${describeObjective(run.objective.side)}`); // D-32: a ground wave is named by its base
-        else if (run.state === 'wave') command(`Wave ${run.w}: ${describeWave(run.tiers)}${run.from ? ` from the ${run.from}` : ''}`);
+        else if (run.state === 'wave' && run.objective) command(`${again}Wave ${run.w}: ${describeObjective(run.objective.side)}`); // D-32: a ground wave is named by its base
+        else if (run.state === 'wave') command(`${again}Wave ${run.w}: ${describeWave(run.tiers)}${run.from ? ` from the ${run.from}` : ''}`);
         else if (run.state === 'breather') command(run.kits.length ? `Wave cleared — medkits where it ended, next wave in ${Math.round(run.left / 1000)} s` : `Wave cleared — breathe, next one in ${Math.round(run.left / 1000)} s`);
     } else if (run.state === 'wave' && run.objective && before?.objective && before.w === run.w) {
         if (before.objective.left > 0 && run.objective.left === 0) command('Base destroyed — now clear the sky');
@@ -343,7 +355,101 @@ export function renderRunEnd(el, m, career = null) {
     const many = !!pilots && pilots.ol.children.length > 4; // a long list: two columns in the wider, centred panel
     pilots?.ol.classList.toggle('me-many', many);
     el.classList.toggle('me-wide', many);
+    syncVote(m); // a run lost in a wave worth retrying: the vote, under these results
 }
+
+// --- The vote after a lost run (D-26) ---------------------------------------------------------------------------------
+
+let voteEl = null, voteId = '', voteWave = 0, chosen = null, voteWired = false; // the box, the results it belongs to, the wave a retry would begin at, this pilot's vote
+let tally = { restart: 0, retry: 0, humans: 1 }; // the server's count (WAVE vote); until its first word: nobody has voted
+const voteBtn = {}; // 'restart' | 'retry' → { btn, count }
+/** A WAVE's `vote` as whole numbers within a room's size, or null when it is not one. */
+const cleanVote = v => (v && typeof v === 'object' && !Array.isArray(v) ? { restart: whole(v.restart, 0, 32), retry: whole(v.retry, 0, 32), humans: whole(v.humans, 1, 32) } : null);
+/** The wave a retry of run end `m` would begin at, or 0: not a lost run, or lost where there is nothing to retry (the server holds a vote from wave 2 on). */
+const retryWave = m => (m && m.kind === 'run' && m.won === false && Number.isInteger(m.lostWave) && m.lostWave >= 2 && m.lostWave <= COOP.maxWaves ? m.lostWave : 0);
+
+/** The box shows the server's tally and this pilot's own choice. */
+function paintVote() {
+    if (!voteEl) return;
+    for (const v of VOTE_OPTIONS) {
+        const { btn, count } = voteBtn[v], mine = chosen === v;
+        count.textContent = `${mine ? '✓ ' : ''}${v === 'retry' ? 'Retry' : 'Restart'} ${Math.min(tally[v], tally.humans)} / ${tally.humans}`;
+        btn.classList.toggle('chosen', mine);
+        btn.setAttribute('aria-pressed', String(mine));
+    }
+}
+/** The server's tally (WAVE vote) into the box; anything that is not one changes nothing. */
+function noteVote(v) {
+    const next = cleanVote(v);
+    if (!next || !voteEl) return;
+    tally = next;
+    paintVote();
+}
+/** This pilot votes `v` (again: the server keeps the last). The server's tally follows in a WAVE; the choice is marked at once. */
+function castVote(v) {
+    if (!voteEl || !VOTE_OPTIONS.includes(v)) return;
+    chosen = v;
+    netSend(MSG.VOTE, { v });
+    paintVote();
+}
+/**
+ * The keys 1 and 2 vote while the box is on the screen: a real key press, with no menu over the flight and nothing being
+ * typed. Heard in the capture phase: input.js keeps a key the pilot has bound to an action from reaching anyone after it.
+ */
+function onVoteKey(e) {
+    if (!voteEl || !e.isTrusted || e.repeat || e.ctrlKey || e.metaKey || e.altKey || (e.key !== '1' && e.key !== '2')) return;
+    if (document.body.classList.contains('menu-open') || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName ?? '')) return;
+    castVote(e.key === '1' ? 'restart' : 'retry');
+}
+/** The vote box for run end `m` — built once for those results — or none when `m` is no lost run with a wave to retry. */
+function syncVote(m) {
+    const wave = retryWave(m), id = `${matchKey(m) ?? ''}#${wave}`;
+    if (!wave) { closeRunVote(); return; }
+    if (voteEl && voteId === id) return; // these results have their box already (a second copy of the same end)
+    closeRunVote();
+    if (!voteWired) { // once, with the first box: what takes it away, and the two keys
+        voteWired = true;
+        onHook('matchPhase', phase => { if (phase !== 'end') closeRunVote(); });
+        onNet('offline', closeRunVote);
+        document.addEventListener('keydown', onVoteKey, true);
+    }
+    voteId = id; voteWave = wave; chosen = null; tally = { restart: 0, retry: 0, humans: humans() };
+    voteEl = document.createElement('div');
+    voteEl.id = 'run-vote'; voteEl.className = 'menu-screen run-vote';
+    voteEl.setAttribute('role', 'dialog'); voteEl.setAttribute('aria-label', 'Run lost — vote');
+    const panel = document.createElement('div'), ask = document.createElement('div'), row = document.createElement('div'), note = document.createElement('div'), keys = document.createElement('span');
+    panel.className = 'rv-panel'; ask.className = 'rv-ask'; row.className = 'rv-row'; note.className = 'rv-note'; keys.className = 'rv-keys';
+    ask.textContent = 'Run lost — what next?';
+    for (const v of VOTE_OPTIONS) {
+        const btn = document.createElement('button'), label = document.createElement('span'), count = document.createElement('span');
+        btn.type = 'button'; btn.className = 'rv-btn'; btn.dataset.v = v;
+        label.className = 'rv-label'; count.className = 'rv-count';
+        label.textContent = v === 'retry' ? `Retry wave ${wave}` : 'Restart from wave 1';
+        btn.append(label, count);
+        // A click or a touch (detail > 0) leaves the button unfocused again — a pilot's Space or Enter must not vote; the
+        // pad's confirm (a click with no pointer, detail 0) keeps its place between the two buttons
+        btn.addEventListener('click', e => { castVote(v); if (e.detail > 0) btn.blur(); });
+        voteBtn[v] = { btn, count };
+        row.append(btn);
+    }
+    note.textContent = 'Retry: fresh lives, grade B at most · needs more than half of the wing';
+    keys.textContent = ' · keys 1 / 2';
+    note.append(keys);
+    panel.append(ask, row, note);
+    voteEl.append(panel);
+    // Back (the pad's, or Esc on a focused button) does nothing here: the vote cannot be dismissed, and it must not pause the flight
+    voteEl.addEventListener('keydown', e => { if (e.key === 'Escape') e.stopPropagation(); });
+    document.body.append(voteEl);
+    paintVote();
+}
+/** The vote box leaves the page (the results are over, the connection is lost, the mode changes): the pad's menu mode goes with it. */
+export function closeRunVote() {
+    if (!voteEl) return;
+    voteEl.remove();
+    voteEl = null; voteId = ''; voteWave = 0; chosen = null;
+}
+/** For tests: the vote box as it stands. */
+export const _voteDebug = () => ({ open: !!voteEl, counts: { ...tally }, chosen, wave: voteWave, text: voteEl?.textContent ?? '' });
 
 /** For tests: hand the page a WAVE as the server's would arrive, and read what the banner holds. */
 export const _waveApply = m => apply(m);

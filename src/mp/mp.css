@@ -194,6 +194,36 @@ body.touch #match-end { top: 12%; padding: 10px 14px; font-size: 12px; }
     #match-end .me-medal, #match-end .me-pilots.me-many .me-medal { font-size: 9px; line-height: 1.3; }
 }
 body.touch #match-end.me-wide { top: 50%; padding: 6px 12px; }
+/* The vote after a lost run (src/mp/waveHud.js, D-26): a dialog of its own under the results. It is a .menu-screen so the
+   gamepad's menu navigation drives it (game/session.js finds every .menu-screen dialog), but without the overlay: it
+   covers and blocks nothing but its own panel at the bottom centre. Above the results (530), below every real menu (800):
+   Settings or the room picker opened on top keep the pad. The pause menu hides it, as it hides the results */
+#run-vote { background: none; pointer-events: none; overflow: visible; justify-content: flex-end; gap: 4px; z-index: 540;
+    padding-bottom: max(8vh, env(safe-area-inset-bottom)); }
+#run-vote > * { margin: 0; pointer-events: auto; } /* never .menu-screen's auto margins: they would centre it over the results */
+body.menu-open #run-vote { display: none; }
+#run-vote .rv-panel { display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 94vw; box-sizing: border-box; padding: 8px 14px;
+    background: rgba(0, 6, 10, 0.88); border: 1px solid var(--hud-amber, #ffbf3c); border-radius: 4px; text-shadow: none; }
+#run-vote .rv-ask { font-size: 13px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--hud-amber, #ffbf3c); }
+#run-vote .rv-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+/* the two votes: a thumb's size (44 px), the server's count under each label */
+#run-vote .rv-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-width: 200px; min-height: 44px; padding: 4px 14px; cursor: pointer;
+    font: bold 14px 'Share Tech Mono', 'Courier New', monospace; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--hud-primary, #9fffcf); background: rgba(0, 30, 16, 0.9); border: 1px solid var(--hud-border-bright, #2f8); border-radius: 3px; }
+#run-vote .rv-count { font-size: 11px; font-weight: normal; letter-spacing: 0.06em; opacity: 0.85; }
+#run-vote .rv-btn:hover { background: rgba(0, 255, 136, 0.18); }
+#run-vote .rv-btn.chosen { color: #04140a; background: var(--hud-amber, #ffbf3c); border-color: var(--hud-amber, #ffbf3c); }
+#run-vote .rv-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+#run-vote .rv-note { font-size: 11px; opacity: 0.8; }
+#run-vote > .pad-hint { padding: 2px 10px; background: rgba(0, 6, 10, 0.75); border-radius: 3px; opacity: 1; }
+body.touch #run-vote .rv-keys { display: none; } /* no keys on a phone */
+body.touch #run-vote .rv-btn { min-width: 150px; font-size: 12px; }
+/* phones in landscape (and any short screen): the two buttons alone, right at the bottom edge */
+@media (max-height: 500px) {
+    #run-vote { padding-bottom: max(4px, env(safe-area-inset-bottom)); }
+    #run-vote .rv-panel { padding: 4px 8px; }
+    #run-vote .rv-ask, #run-vote .rv-note { display: none; }
+}
 body.touch #match-end .me-pilots, body.touch #match-end .me-best { font-size: 11px; }
 body.touch #match-end .me-medal { font-size: 9px; line-height: 1.3; padding: 0 4px; }
 
