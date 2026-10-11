@@ -1738,7 +1738,7 @@ try {
         check('ctfCreateRoomLabel', ctfForm.shown === 'sl,tl,ts,mh' && ctfForm.label === 'Captures' && ctfForm.slMax === '10' && ctfForm.sl === '3' && ctfForm.tl === '10' && viaCoop === '5' && ctfForm.mh === '10' && ctfForm.mhMax === '10'
             && tdmForm.label === 'Score limit' && tdmForm.slMax === '200' && tdmForm.sl === '30' && tdmForm.tl === '8' && tdmForm.mhMax === '10' && ctfClamped === '10'
             && cq('mp') === 'ctf' && cq('sl') === '5' && cq('tl') === '10' && cq('ts') === '5' && cq('mh') === '10' && cq('wv') === null && ctfMade
-            && JSON.stringify(ctfRules) === JSON.stringify({ scoreLimit: 5, timeLimitMs: 600000, teamSize: 5, maxHumans: 10 })
+            && JSON.stringify(ctfRules) === JSON.stringify({ scoreLimit: 5, timeLimitMs: 600000, teamSize: 5, maxHumans: 10, map: 'islands' }) // the form sends no map: the mode's own arena
             && ctfRow.includes('5 captures · 10 min · 5 v 5') && !/kill/i.test(ctfRow), { viaCoop, ctfForm, tdmForm, ctfClamped, url: cu.search, ctfRules, ctfRow });
         await ctx.close();
     }
