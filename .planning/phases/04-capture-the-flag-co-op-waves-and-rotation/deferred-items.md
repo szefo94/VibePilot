@@ -301,6 +301,49 @@
   **Suggested fix:** let both checks wait for what they need (`until(…)` on the enemy count and on the nemesis tag) instead of
   reading once.
 
+- A page in a rotation room does not follow the room's switch yet
+  status: open
+  **Found during:** 04-09, a throwaway page probe outside the repo (`?mp=rotation&room=probe&seed=4242&autostart&invulnerable`, a
+  second pilot from Node, both switches driven).
+  **What:** the server side of the rotation is in (04-09); the page side is plan 10's. Until then a page that opens a rotation
+  room — the picker now lists "Rotation · lobby" and the Create-room form offers the mode with Max humans alone — joins, uploads
+  its World Manifest (mode 'rotation', the keep-out map: `RULES.keepOut` has both flag sites) and stays online through every
+  switch with no page error, but it plays every step as team deathmatch: it ignores MODE (its team and its peers' teams stay
+  as WELCOME gave them, so in a co-op step half of the Wing is drawn as enemies), draws no flags and no arena wall in a
+  capture-the-flag step — while the server downs a pilot past that wall and bases keep firing (`RULES.hostileFire` stays
+  true) — and shows no wave banner in a co-op step. Recorded as an open entry in `.planning/WINDOWS.md`.
+  **Why deferred:** plan 10 is the client half (`net.js` MODE / cur, `modeState.js`, the `MODES[net.mode]` sweep, the builder);
+  04-09's files are the server, the protocol and their tests.
+  **Suggested fix:** plan 10 as written.
+
+- A rotation page would offer the retry vote after a lost co-op step, and the server holds none there
+  status: open
+  **Found during:** 04-09, Task 1 (deciding what a lost co-op step's results mean in a rotation room).
+  **What:** in a rotation room the server holds no vote: when a co-op step's results end the room moves on to its next step
+  (`voting(room)` is false for a rotation room, a VOTE is dropped, no tally is ever sent — mp-server `rotationJoinerTeam`
+  asserts it). The page decides by itself whether to open the vote box: `src/mp/waveHud.js` `retryWave(m)` opens `#run-vote`
+  under any run's end with `won === false` and `lostWave >= 2`, and the MATCH end of a rotation's co-op step carries exactly
+  that. Once a page follows a rotation room's co-op step (plan 10: `startWaveHud` for the rotation row) it would show
+  "Restart from wave 1 / Retry wave n" with buttons that do nothing. Recorded as an open entry in `.planning/WINDOWS.md`.
+  **Why deferred:** `src/mp/waveHud.js` is not in 04-09's files, and no page reaches that state before plan 10.
+  **Suggested fix:** in plan 10, no box in a rotation room: `retryWave` returns 0 while `net.steps` is set (or MODES[net.mode].rotation).
+  If the owner wants the vote honoured instead (a retry majority keeps the room on its co-op step), that is one branch in
+  `advanceMatch` — see 04-09's flagged assumption.
+
+- A rotation room takes as many humans as its current step allows, which a later step's teams may not hold
+  status: open
+  **Found during:** 04-09, Task 1 (the join limits read the step in force, as every other rule does).
+  **What:** `room.rules` is the current step's, so "room full" follows that step's max humans: the default rotation takes 10
+  pilots during its TDM and capture-the-flag steps and 5 during its co-op step. Ten pilots who joined in TDM all fly the
+  co-op step (a Wing of ten against waves sized for ten, no allied bots); and with a builder rotation whose team steps are
+  smaller than its co-op step, pilots who joined during co-op are spread over teams that end up above their size (uneven
+  teams, no bots on the fuller side). Nothing breaks — the director fills what is left, never below zero — and nobody is
+  ever dropped at a switch. The room list's `max` is likewise the current step's.
+  **Why deferred:** the plan gives each step its own rules and says nothing about one cap for the whole room; whether a rotation
+  room should have a single human limit (the smallest step's? the largest?) is a product decision for the Phase 4 playtest.
+  **Suggested fix:** if wanted: one `maxHumans` for the room — the smallest of its steps' — applied at join; or cap the builder
+  so every step has the same Max humans.
+
 - The vote box after a lost run: what was seen and not settled
   status: open
   **Found during:** 04-08, Task 1 (screenshots of a live co-op page at 900 × 600 and at 740 × 360 with touch).
