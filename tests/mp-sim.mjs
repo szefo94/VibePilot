@@ -2220,7 +2220,8 @@ function wingRoom({ seed = 71, world = hillyWorld(), waves = 6, radius = 300, ce
     {   // bedroomRoomRuns: a 5 v 5 of server bots over the authored world for 10 s. The world is ready with no manifest;
         // every pose stays finite; and the solid kill holds for every bot on every step: no living bot's centre is ever
         // inside a hard solid, a bot that goes down by itself went down on a solid the data names, and such a death is a
-        // crash. Whether a bot survives, and what it dies of, is not asserted: on this tree the brain knows no furniture
+        // crash. Whether a bot survives, and what it dies of, is not asserted here: the furniture's toll is measured by
+        // bedroomBotsFlyTheRoom (plan 02), where the brain has the room's volume
         const events = [], world = bedroomWorld(), rng = mulberry32(7);
         const sim = createRoomSim({ world, rng, arena: B, onEvent: ev => events.push(ev) });
         const director = createBotDirector(sim, rng, { arena: B });
@@ -2335,6 +2336,22 @@ function wingRoom({ seed = 71, world = hillyWorld(), waves = 6, radius = 300, ce
         for (let i = 1; i <= 30 && lostAt < 0; i++) { run(1); if (m.decoyed) lostAt = i; }
         check('bedroomMissileLosesLock', freeAir(world, open, hidden) && before.decoyed === false && before.flying === 1 && cover.id === 'desk.leftPanel'
             && lostAt >= 1 && lostAt <= 30 && target.alive && target.ace.hp === target.ace.maxHp, { before, cover: cover.id ?? null, lostAt, hp: target.ace.hp });
+    }
+
+    {   // bedroomGhostStopsOnDesk: the ghost of a player's missile (what a bot's brain sees coming, D-14) is gone where its
+        // path meets the desk's end panel; with no solids the same ghost flies on to the bot under the desk
+        const from = [-340, 100, 700], at = [-100, 100, 700];
+        const fly = (combat, bots, id) => {
+            const g = combat.playerMissile(1, from, [1, 0, 0], id), p = g.position;
+            let steps = 0;
+            while (combat.ghosts.length && steps < 400) combat.step(1, 1000 + ++steps * STEP_MS, new Map(), bots);
+            return { steps, end: [r1(p.x), r1(p.y), r1(p.z)], left: combat.ghosts.length };
+        };
+        const { sim, world } = bedroom(1), bot = sim.addBot({ name: 'Target', team: 1, tierName: 'easy', p: at, q: HEAD_X, rally: false, farms: false });
+        const desk = fly(sim.combat, sim.bots, bot.id);
+        const open = fly(createCombat({ rng: mulberry32(1) }), new Map([['b1', { id: 'b1', alive: true, ace: { group: { position: new Vector3(...at) }, wpn: { flareTimer: 0 } } }]]), 'b1');
+        check('bedroomGhostStopsOnDesk', freeAir(world, from, at) && desk.left === 0 && desk.end[0] > -236 && desk.end[0] < -227 && bot.alive
+            && open.left === 0 && open.end[0] > -120 && desk.steps < open.steps, { desk, open });
     }
 
     {   // bedroomBotsFlyTheRoom: ten bots in the bedroom for 30 s. Every pose finite; no living bot above the room's altitude

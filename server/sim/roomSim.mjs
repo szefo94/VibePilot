@@ -25,8 +25,10 @@
 //               stepped, each living bot's contact shape — its centre (SOLID_BOT_R) and its two wingtips (SOLID_WING_OUT
 //               along its right wing, SOLID_WING_R) — is tested against the solids at the step's epoch time, and a hard
 //               contact downs it at once: a crash, nobody's kill, with the solid's id ('room' for a wall, the floor or the
-//               ceiling). Soft contact costs nothing yet. That test runs before the arena's wall, so in a solid arena the
-//               shell is always what a bot dies on. A world without `solids` runs exactly the instructions it did
+//               ceiling). Something soft forgives instead (SOFT_HP, SOFT_CD, SOFT_SLOW). That test runs before the arena's
+//               wall, so in a solid arena the shell is always what a bot dies on. Over such a world the brain also gets
+//               `adapter.volume` and the bots' weapons the solids as cover (see "Solids" below). A world without `solids`
+//               runs exactly the instructions it did
 //     rng       the room's random source (src/sim/rng.js mulberry32): every bot draw comes from it, in step order
 //     onEvent   called synchronously with { type: 'botDown', bot, name, team, lvl, by, crash?, col?, solid? } (by: who shot it; col: the
 //               plane it collided with, a bot id or a human id — server.mjs credits that pilot when it is an enemy, BOT-10;
@@ -85,12 +87,26 @@
 // SNAP.fx ([weapon, x, y, z, vx, vy, vz], takeFx) so every browser draws it falling.
 // setFarmFilter(ids) narrows farmUnits to the units named (a co-op wave's ground objective: the allied bots bomb the base
 // the wing is sent against and no other); null — the default — is every unit, as in TDM.
+//
+// Solids (Phase 8, D-05, D-08, D-10) — only over a world with `solids` (an authored world: the bedroom); on the islands
+// none of this exists and the adapter has no `volume` key.
+// adapter.volume is the shared brain's optional world.volume (src/sim/ace.js):
+//   ceiling, groundMargin, patrolY   the world's own (the room's ceiling in place of the islands' sky; a floor margin small
+//                                    enough for the gap under the bed; the height patrol legs are drawn around)
+//   ceilingMargin                    RIVAL.ceilingMargin, as on the islands
+//   avoid(p, fwd, ahead, des)        bends the brain's desired heading away from the solids ahead: AVOID_RAYS (the nose
+//                                    and four rays round it) of radius AVOID_R, each `ahead` long, pushing by AVOID_GAIN
+//   blocked(a, b)                    whether anything solid lies between two points: the brain takes no new target and
+//                                    builds no missile lock through furniture
+// Every query is made at world.toEpoch(the sim clock): the fan stands where it stands at that moment.
+// The bots' weapons (combat.mjs `obstacles`): bullets are spent on furniture, hard or soft, missiles burst on it and lose
+// their lock when the target goes behind it, and a player's missile ghost ends on it.
 import { Object3D, Quaternion, Vector3 } from '../../three.module.min.js';
 import { bombBlast, createAce, rewardAce, skillOf, stepAce, stepAceBomb } from '../../src/sim/ace.js';
 import { DIFFICULTY_PRESETS, MISSILE_FINAL_SPEED, NAPALM_DURATION, NAPALM_TICK_INTERVAL, RIVAL, RIVAL_SKILL, bombAoERadius, bombCooldownTime, bombDamage,
     bulletDamage, bulletLife, bulletSpeed, ceilingLevel, gravity, groundLevel, maxSpeed, missileAoERadius, missileDamage, missileLife, napalmDamage,
     napalmRadius, shootCooldownTime } from '../../src/config.js';
-import { HARD } from '../../src/sim/solids.js';
+import { HARD, SOFT } from '../../src/sim/solids.js';
 import { arenaInward, arenaOutsideSoft, zoneOf } from '../../src/net/arena.js';
 import { THINK_EVERY } from './roles.mjs';
 import { BOT_FLAGS, UNIT_WEAPONS } from '../../src/net/protocol.js';
@@ -116,6 +132,24 @@ export const SOLID_BOT_R = 5;
 export const SOLID_WING_OUT = 12;
 /** A wingtip's radius. */
 export const SOLID_WING_R = 3;
+/** Soft contact (bedding, a curtain, a plush toy; D-06): the HP it costs a bot, at most once per SOFT_CD frames of contact. */
+export const SOFT_HP = 8;
+/** Frames between two HP costs of soft contact (half a second). */
+export const SOFT_CD = 30;
+/** A bot's speed is multiplied by this on every frame it touches something soft. */
+export const SOFT_SLOW = 0.6;
+/**
+ * The radius of the rays a bot's brain looks ahead with for solids (adapter.volume.avoid): its whole contact shape's reach
+ * — a wingtip's far side is SOLID_WING_OUT + SOLID_WING_R from the centre whatever the bank — plus 1. Measured (ten bots,
+ * 30 s, seeds 1 to 16): with the centre's own 5 the furniture downed 38 bots, 1.16 per 100 bot-seconds — 26 of them on the
+ * chair's back, whose top edge a banked wing reaches while a ray of 5 clears it; with 16, 16 bots (0.45), and with
+ * AVOID_GAIN 3 as well, 3 bots over seeds 1 to 32 (0.04).
+ */
+export const AVOID_R = SOLID_WING_OUT + SOLID_WING_R + 1;
+/** How hard a blocked ray pushes the heading: × (1 − the contact's fraction along the ray). Measured: 1.5 to 6 do alike, 1 is too weak. */
+export const AVOID_GAIN = 3;
+/** Those rays, as [yaw, pitch] offsets from the nose in radians: straight ahead, right, left, up, down. */
+export const AVOID_RAYS = Object.freeze([[0, 0], [0.35, 0], [-0.35, 0], [0, 0.26], [0, -0.26]].map(r => Object.freeze(r)));
 
 // --- Player hits on bots (BOT-02): limits derived from the player's own weapons ----------------------------------
 // The player's damage multiplier at its peak: game/progression.js adds .25 per level, .01 less per level above 20,
@@ -165,6 +199,10 @@ export const RAM_RANGE = 40;
 /** A missile hit on a bot counts only this long after the shooter's last FIRE missile: a missile's life, plus 1 s of lag. */
 export const MISSILE_CLAIM_MS = Math.round(missileLife / 60 * 1000) + 1000;
 
+// Each ray as weights on the nose, the level right of it and the up at right angles to both: [ahead, right, up]
+const RAY_AXES = AVOID_RAYS.map(([yaw, pitch]) => [Math.cos(yaw) * Math.cos(pitch), Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch)]);
+const WORLD_UP = new Vector3(0, 1, 0);
+const hitRecord = () => ({ kind: 0, id: null, nx: 0, ny: 0, nz: 0, depth: 0, t: 0, px: 0, py: 0, pz: 0 });
 const DIFFICULTY = DIFFICULTY_PRESETS.normal;        // D-10: one fixed difficulty; the tier scales the bot itself
 const FIRING_FRAMES = 15;                            // SNAP firing bit: fired within the last 250 ms
 const HISTORY = 24;                                  // bot poses kept (one per step: 400 ms)
@@ -294,7 +332,50 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
         return null;
     }
 
-    const solidOut = { kind: 0, id: null, nx: 0, ny: 0, nz: 0, depth: 0, t: 0, px: 0, py: 0, pz: 0 }, wing = new Vector3(); // step(): the solids' answer, a bot's right wing
+    const solidOut = hitRecord(), softOut = hitRecord(), wing = new Vector3(); // step(): the solids' answer, the first soft contact, a bot's right wing
+    const sightOut = hitRecord(), rayOut = hitRecord(), right = new Vector3(), up = new Vector3(); // lines of sight and weapon paths; avoid(): a ray, the level right, the up of the nose
+    /**
+     * A bot's contact shape — its centre, then its right and left wingtips — against the solids at epoch time tMs: HARD at
+     * the first hard contact (solidOut names the solid), else SOFT when a point touches something soft (softOut holds the
+     * first such contact), else 0.
+     */
+    function contact(pos, q, tMs) {
+        wing.set(1, 0, 0).applyQuaternion(q).multiplyScalar(SOLID_WING_OUT);
+        let soft = 0;
+        for (let i = 0; i < 3; i++) {
+            const side = i === 2 ? -1 : i, k = world.solids.hit(pos.x + wing.x * side, pos.y + wing.y * side, pos.z + wing.z * side, i ? SOLID_WING_R : SOLID_BOT_R, tMs, solidOut);
+            if (k === HARD) return HARD;
+            if (k === SOFT && !soft) { soft = SOFT; Object.assign(softOut, solidOut); }
+        }
+        return soft;
+    }
+    /** adapter.volume.blocked: whether anything solid — furniture hard or soft, the fan, the room's shell — lies between a and b now. */
+    const blocked = (a, b) => world.solids.segment(a.x, a.y, a.z, b.x, b.y, b.z, 1, world.toEpoch(clock), sightOut) !== 0;
+    /**
+     * adapter.volume.avoid: bend the desired heading `des` away from the solids within `ahead` units of p along the nose
+     * `fwd`. Five rays (AVOID_RAYS, radius AVOID_R) are cast; a blocked side ray pushes `des` to the other side by
+     * AVOID_GAIN × (1 − t) (t: how far along the ray the contact is), a blocked centre ray pushes it along the contact's
+     * normal by the same measure, and when the centre ray is blocked with nothing to choose between the sides `des` is
+     * lifted: over it. The fan stands where it is now (its blades are not led).
+     * `des` is left unnormalised (the brain does that).
+     */
+    function avoid(p, fwd, ahead, des) {
+        const tMs = world.toEpoch(clock);
+        right.crossVectors(WORLD_UP, fwd);
+        if (right.lengthSq() < 1e-8) right.set(1, 0, 0); else right.normalize(); // a vertical nose has no level right: any will do
+        up.crossVectors(fwd, right);
+        let side = 0, lift = 0, centre = false;
+        for (let i = 0; i < RAY_AXES.length; i++) {
+            const axes = RAY_AXES[i], f = axes[0], r = axes[1], u = axes[2];
+            const dx = (fwd.x * f + right.x * r + up.x * u) * ahead, dy = (fwd.y * f + right.y * r + up.y * u) * ahead, dz = (fwd.z * f + right.z * r + up.z * u) * ahead;
+            if (!world.solids.segment(p.x, p.y, p.z, p.x + dx, p.y + dy, p.z + dz, AVOID_R, tMs, rayOut)) continue;
+            const w = (1 - rayOut.t) * AVOID_GAIN;
+            if (i === 0) { centre = true; des.x += rayOut.nx * w; des.y += rayOut.ny * w; des.z += rayOut.nz * w; }
+            else { side -= Math.sign(r) * w; lift -= Math.sign(u) * w; } // away from the side the ray was blocked on
+        }
+        des.addScaledVector(right, side).addScaledVector(up, lift);
+        if (centre && Math.abs(side) + Math.abs(lift) < 0.05) des.y += 0.6;
+    }
     const held = [null]; // scratch: the one target a brain holds, as a list for the objective layer's filter
     /** The world adapter the shared brain sees (src/sim/ace.js contract). */
     const adapter = {
@@ -344,6 +425,8 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
     if (levelCap != null) adapter.levelCap = levelCap; // D-09: HP and skill stop rising here (src/sim/ace.js); absent = uncapped
     // D-05: a smaller play area. Absent (TDM), the brain runs exactly what it did and draws nothing more (Pitfall 4)
     if (arena) adapter.arena = { outsideSoft: p => arenaOutsideSoft(arena, p.x, p.z), inward: (p, out) => arenaInward(arena, p.x, p.z, out) };
+    // D-05, D-10: a room with solids of its own (an authored world). Absent otherwise — the islands' brain runs exactly what it did
+    if (world.solids) adapter.volume = { ceiling: world.ceiling, groundMargin: world.groundMargin ?? 18, ceilingMargin: RIVAL.ceilingMargin, patrolY: world.patrolY, avoid, blocked };
     /** Attach (or with null, detach) the room's objective layer: it needs the sim, so server.mjs builds it after this. TDM never calls it. */
     function setObjective(o) {
         objective = o ?? null;
@@ -374,12 +457,15 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
         downBot(victim.id, byBotId, { now });
         creditKill(byBotId, BOT_XP * lvl);
     }
-    const combat = createCombat({ rng, onEvent: ev => onEvent(ev), hitBot, enemyDamage: DIFFICULTY.enemyDamage, windowMs: hitWindowMs, playerHitR });
+    const combat = createCombat({ rng, onEvent: ev => onEvent(ev), hitBot, enemyDamage: DIFFICULTY.enemyDamage, windowMs: hitWindowMs, playerHitR,
+        // D-08: furniture is cover for the bots' bullets and missiles and the players' missile ghosts (combat.mjs); null on the islands
+        obstacles: world.solids ? { blocks: (ax, ay, az, bx, by, bz, r, nowMs) => world.solids.segment(ax, ay, az, bx, by, bz, r, world.toEpoch(nowMs), sightOut) !== 0, ceiling: world.ceiling } : null });
 
     /** A new bot: { name, team, tierName, p, q, rally?, waypoint?, patrol?, farms?, quiet? } → the bot record (the spec stays on it). */
     function addBot(spec) {
         const bot = { id: `b${nextId}`, index: nextId++ - 1, name: spec.name, team: spec.team, tierName: spec.tierName, spec, ace: null, alive: true,
-            downAt: null, respawnAt: null, shots: 0, firedAt: -Infinity, moved: 0, history: [], owedXp: 0 }; // owedXp: kill XP banked while down
+            downAt: null, respawnAt: null, shots: 0, firedAt: -Infinity, moved: 0, history: [], owedXp: 0, // owedXp: kill XP banked while down
+            softAt: undefined, softHits: 0 }; // soft contact (an authored world): the frame of its last HP cost, and how many it has paid
         bot.target = botTarget(bot);
         bot.ace = makeAce(bot, spec);
         bots.set(bot.id, bot);
@@ -409,6 +495,7 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
         bot.ace = makeAce(bot, { p, q, level: old.level, maxHp: old.maxHp, xp: old.xp ?? 0 });
         bot.alive = true;
         bot.downAt = bot.respawnAt = null;
+        bot.softAt = undefined;
         bot.history.length = 0;
         const owed = bot.owedXp;
         bot.owedXp = 0;
@@ -423,6 +510,7 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
         bot.ace = makeAce(bot, { p, q });
         bot.alive = true;
         bot.downAt = bot.respawnAt = null;
+        bot.softAt = undefined;
         bot.history.length = 0;
         bot.owedXp = 0; // no XP carries into a fresh match
         return true;
@@ -549,10 +637,22 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
             }
             if (world.solids && bot.alive) { // an authored world: its centre and both wingtips against the furniture and the room shell
                 const tMs = world.toEpoch(clock);
-                wing.set(1, 0, 0).applyQuaternion(q).multiplyScalar(SOLID_WING_OUT);
-                if (world.solids.hit(pos.x, pos.y, pos.z, SOLID_BOT_R, tMs, solidOut) === HARD
-                    || world.solids.hit(pos.x + wing.x, pos.y + wing.y, pos.z + wing.z, SOLID_WING_R, tMs, solidOut) === HARD
-                    || world.solids.hit(pos.x - wing.x, pos.y - wing.y, pos.z - wing.z, SOLID_WING_R, tMs, solidOut) === HARD) {
+                let k = contact(pos, q, tMs);
+                if (k === SOFT) { // something soft forgives (D-06): pushed out of it, slowed, and it costs HP once per SOFT_CD frames
+                    const out = softOut.depth + 0.5;
+                    pos.x += softOut.nx * out; pos.y += softOut.ny * out; pos.z += softOut.nz * out;
+                    bot.ace.group.updateMatrixWorld(true);
+                    bot.ace.fl.speed *= SOFT_SLOW;
+                    bot.ace.velocity.multiplyScalar(SOFT_SLOW);
+                    if (bot.softAt === undefined || frame - bot.softAt >= SOFT_CD) {
+                        bot.softAt = frame;
+                        bot.softHits++;
+                        bot.ace.hp -= SOFT_HP;
+                        if (bot.ace.hp <= 0) { downBot(bot.id, null, { crash: true, solid: softOut.id }); continue; } // worn down on the bedding
+                    }
+                    k = contact(pos, q, tMs); // where the push left it: against something hard, it is a crash all the same
+                }
+                if (k === HARD) {
                     downBot(bot.id, null, { crash: true, solid: solidOut.id }); // a hard solid is a crash, as the ground is (D-06)
                     continue;
                 }

@@ -3,13 +3,16 @@
 // enemy-bullet aim (src/sim/combatRules.js aimEnemyBullet), missiles are the single-player ace missile
 // (src/sim/aceMissile.js), the rest is straight-line ballistics and hit tests.
 //
-//   createCombat({ rng, onEvent, hitBot, enemyDamage, windowMs, playerHitR })
+//   createCombat({ rng, onEvent, hitBot, enemyDamage, windowMs, playerHitR, obstacles })
 //     rng          the room's random source (the 3 aim-spread draws per bullet come from it, in step order)
 //     onEvent      { type: 'playerHit', victim, dmg, w: 'gun' | 'missile', bot, name, team } when a bot's shot lands on a player
 //     hitBot       (victimBot, dmg, byBotId, nowMs) → the sim applies a bot's hit on another bot (HP, down, kill XP)
 //     enemyDamage  the difficulty's damage multiplier (missile damage; normal = 1)
 //     windowMs     the target-favouring window (default BOT_HIT_WINDOW_MS; 0 = a single sample, for measurements)
 //     playerHitR   bullet vs player radius (default PLAYER_HIT_R; for measurements)
+//     obstacles    the room's solids (roomSim over an authored world: the bedroom) or null (the default: the islands, as
+//                  before): { blocks(ax, ay, az, bx, by, bz, r, nowMs) → whether a sphere of radius r moved from a to b at
+//                  server time nowMs meets anything solid, hard or soft, the room's shell included; ceiling }
 //   → { bullets, ghosts, spawnBullet, spawnMissile, missiles, playerMissile, incoming, decoy, step, lastHitBy, clearHit,
 //       dropOwner, takeShots, recordHit, poseAt }
 //
@@ -36,6 +39,12 @@
 // bullet is spent, as single-player's flares deflect it) or on the bot's own team.
 //
 // Bot-vs-bot (D-08): the same bullets, against a sphere of BOT_BULLET_HIT_R round the other bot's current pose.
+//
+// Furniture is cover (Phase 8 D-08), in a room with `obstacles` only: a bullet whose step crosses a solid is spent there
+// and hits nobody behind it — bedding stops it as the desk does; a missile whose step crosses one bursts there with no
+// hit, and one whose target is behind a solid loses its lock (missileWorld.blocked, read by stepAceMissile) and flies
+// straight on; missiles are 'out' above the room's ceiling (missileWorld.ceiling) instead of the islands' sky. A player's
+// missile ghost whose step crosses a solid is gone too. Without `obstacles` nothing here is called.
 //
 // Every bullet is queued once for SNAP.sh (D-15) as [bot, t, x, y, z, vx, vy, vz] — server ms, origin (2 dp) and
 // velocity (units per frame, 3 dp) — so each browser draws the very bullets checked here.
@@ -105,7 +114,7 @@ function segDistSq(a, b, p) {
     return _rel.addScaledVector(_seg, -k).lengthSq();
 }
 
-export function createCombat({ rng, onEvent = () => {}, hitBot = () => {}, enemyDamage = 1, windowMs = BOT_HIT_WINDOW_MS, playerHitR = PLAYER_HIT_R }) {
+export function createCombat({ rng, onEvent = () => {}, hitBot = () => {}, enemyDamage = 1, windowMs = BOT_HIT_WINDOW_MS, playerHitR = PLAYER_HIT_R, obstacles = null }) {
     const bullets = [];   // { bot, name, team, p, prev, v, life, dmg }
     let shots = [];       // SNAP.sh queue
     const lastHits = new Map(); // victim id → { bot, name, team, at }
@@ -131,6 +140,10 @@ export function createCombat({ rng, onEvent = () => {}, hitBot = () => {}, enemy
             return t;
         },
     };
+    if (obstacles) { // a room with solids: its own ceiling, and no lock on a target behind one (aceMissile.js's optional members)
+        missileWorld.ceiling = obstacles.ceiling;
+        missileWorld.blocked = (a, b) => obstacles.blocks(a.x, a.y, a.z, b.x, b.y, b.z, 1, ctx.now);
+    }
 
     /** A bot's round (world.fireGun): the single-player enemy-bullet aim at `aim`, the bot's muzzle velocity + its own speed. */
     function spawnBullet(ace, target, muzzle, aim, damage, nowMs) {
@@ -170,14 +183,14 @@ export function createCombat({ rng, onEvent = () => {}, hitBot = () => {}, enemy
         ghosts.push(g);
         return g;
     }
-    const _to = new Vector3();
+    const _to = new Vector3(), _from = new Vector3();
     /** world.incoming(ace): the ghosts after this bot (a fresh list: the brain may decoy one while going through it). */
     const incoming = botId => ghosts.filter(g => g.bot === botId);
     /** world.decoy(m): the bot's flares spoofed this ghost — it's gone. */
     function decoy(m) { const i = ghosts.indexOf(m); if (i >= 0) ghosts.splice(i, 1); }
 
-    /** Ghosts fly as the player's missile does (projectiles.js): drop, then speed up and home on the bot. */
-    function stepGhosts(dt, bots) {
+    /** Ghosts fly as the player's missile does (projectiles.js): drop, then speed up and home on the bot; a solid in the way ends one. */
+    function stepGhosts(dt, bots, nowMs) {
         for (let i = ghosts.length - 1; i >= 0; i--) {
             const g = ghosts[i], o = bots.get(g.bot), p = g.position;
             if (!o?.alive) { ghosts.splice(i, 1); continue; }
@@ -187,8 +200,10 @@ export function createCombat({ rng, onEvent = () => {}, hitBot = () => {}, enemy
                 g.speed = Math.min(MISSILE_FINAL_SPEED, g.speed + MISSILE_ACCEL * dt);
                 g.velocity.lerp(_dir.subVectors(target, p).normalize().multiplyScalar(g.speed), Math.min(1, missileHomingStr * dt));
             }
+            _from.copy(p);
             p.addScaledVector(g.velocity, dt);
             g.life -= dt;
+            if (obstacles && obstacles.blocks(_from.x, _from.y, _from.z, p.x, p.y, p.z, 1, nowMs)) { ghosts.splice(i, 1); continue; } // it burst on furniture
             const d = p.distanceTo(target), passed = d < GHOST_PASS && g.velocity.dot(_to.subVectors(target, p)) < 0;
             const out = p.y < groundLevel || Math.abs(p.x) > MAP_BOUNDARY || Math.abs(p.z) > MAP_BOUNDARY;
             if (g.life <= 0 || out || d < GHOST_FUSE || passed || (o.ace.wpn.flareTimer > 0 && d < RIVAL.mslFlareRange)) ghosts.splice(i, 1);
@@ -244,14 +259,17 @@ export function createCombat({ rng, onEvent = () => {}, hitBot = () => {}, enemy
      * players (`humans`: the sim's map — { id, team, alive, posed, history, graceUntil, flareUntil }) and bots.
      */
     function step(dt, nowMs, humans, bots) {
-        if (ghosts.length) stepGhosts(dt, bots);
+        if (ghosts.length) stepGhosts(dt, bots, nowMs);
         if (flying.length) {
             ctx.humans = humans; ctx.bots = bots; ctx.now = nowMs; ctx.seen.clear();
             for (let i = flying.length - 1; i >= 0; i--) {
                 const m = flying[i];
                 m.prev.copy(m.position);
                 const res = stepAceMissile(m, dt, missileWorld);
-                if (!res) continue;
+                if (!res) { // still flying — unless this step's path met a solid: a burst on the furniture, no hit
+                    if (obstacles && obstacles.blocks(m.prev.x, m.prev.y, m.prev.z, m.position.x, m.position.y, m.position.z, 1, nowMs)) flying.splice(i, 1);
+                    continue;
+                }
                 flying.splice(i, 1);
                 if (res === 'hit') missileHit(m, nowMs);
             }
@@ -271,6 +289,7 @@ export function createCombat({ rng, onEvent = () => {}, hitBot = () => {}, enemy
             p.addScaledVector(b.v, dt);
             b.life -= dt;
             let spent = b.life <= 0 || p.y < groundLevel || Math.abs(p.x) > MAP_BOUNDARY || Math.abs(p.z) > MAP_BOUNDARY;
+            if (!spent && obstacles && obstacles.blocks(b.prev.x, b.prev.y, b.prev.z, p.x, p.y, p.z, 0, nowMs)) spent = true; // on furniture: it hits nobody behind it
             if (!spent) for (const { h, a, z } of targets) {
                 if (h.team === b.team) continue;
                 if (!(segDistSq(b.prev, p, a) < rh) || !(segDistSq(b.prev, p, z) < rh)) continue; // must hit across the whole window; NaN is a miss
