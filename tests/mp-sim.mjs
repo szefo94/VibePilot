@@ -1657,6 +1657,33 @@ const TO_LEVEL_3 = RIVAL.xpPerLevel * 1 + RIVAL.xpPerLevel * 2, LEVEL_3_TO_5 = R
         check('ctfCaptureRate', total.perMatch >= RATE_MIN && total.withCapture >= WITH_MIN && total.outside === 0 && total.wallDeaths === 0 && ms < 20000,
         { perMatch: total.perMatch, withCapture: `${total.withCapture}/${SEEDS}`, medianFirst: total.medianFirst, pickups: total.pickups, wallDeaths: total.wallDeaths, ms: Math.round(ms) });
     }
+
+    {   // bedroomCaptureRate (Phase 8, D-10, D-03): the same gate for the bedroom — sixteen bots-only matches of 300 s in the
+        // authored room, with its routes, passages, fan gate and landing spots: captures a match, matches with a capture,
+        // nobody at the wall or outside it, and the furniture's toll by itself (solidPerBotMinute: deaths on hard solids,
+        // the shell and bedding per minute of bot flight, without the fan's accepted losses — D-10's measure).
+        // Measured on the tree this was committed with (plan 08-04, 2026-10-11), node tests/ctf-balance.mjs --map bedroom:
+        //   seeds 1..16    1.38 captures / match, 14 / 16 with a capture, 0.042 furniture and 0.012 fan deaths a bot-minute,
+        //                  wall 0, outside 0, teams 9 : 13
+        //   seeds 1..128   1.16 captures / match, 100 / 128, 0.043 and 0.012, teams 66 : 83 (fair by fairSplit)
+        //   plan 08-03's spike, before the landing spots, seeds 1..16: 1.0, 10 / 16, 0.026 — its floor: 0.5, 8, 0.5
+        // The thresholds come from the 16-seed run by one rule, never looser than the spike's floor and never tighter than
+        // the measurement:
+        //   RATE_MIN_B   the larger of 0.5 and the measured rate less 0.3 (the harness's 16-match noise), rounded down to
+        //                one decimal: 1.38 − 0.3 = 1.08 → 1.0
+        //   WITH_MIN_B   the larger of 8 and the measured count less 2 (the islands gate's margin): 14 − 2 = 12
+        //   SOLID_MAX_B  the measured toll × 1.25, rounded up to two decimals, kept within 0.05 … 0.5: 0.0525 → 0.06
+        // A change that moves these numbers is judged against that rule: measure again, apply it again — never edit one
+        // constant by hand. The team split is printed and is NOT gated here: sixteen matches hold 8 to 25 captures, on which
+        // a balance line fails an even map about one time in three. Fairness (D-03) is decided over seeds 1..128 by
+        // tests/ctf-balance.mjs's fairSplit (plan 08-04's and 08-07's verify)
+        const SEEDS_B = 16, SECONDS_B = 300, RATE_MIN_B = 1.0, WITH_MIN_B = 12, SOLID_MAX_B = 0.06, t0 = performance.now();
+        const rows = Array.from({ length: SEEDS_B }, (_, i) => playMatch({ seed: i + 1, seconds: SECONDS_B, map: 'bedroom' })), total = summarise(rows), ms = performance.now() - t0;
+        console.log(`     bedroomCaptureRate per seed (captures red:blue @ first s): ${rows.map(r => `${r.seed}=${r.captures.join(':')}${r.firstCapture === null ? '' : `@${Math.round(r.firstCapture)}`}`).join('  ')}`);
+        check('bedroomCaptureRate', total.perMatch >= RATE_MIN_B && total.withCapture >= WITH_MIN_B && total.outside === 0 && total.wallDeaths === 0 && total.solidPerBotMinute <= SOLID_MAX_B && ms < 180000,
+        { perMatch: total.perMatch, withCapture: `${total.withCapture}/${SEEDS_B}`, medianFirst: total.medianFirst, pickups: total.pickups, wallDeaths: total.wallDeaths, outside: total.outside,
+            solidPerBotMinute: total.solidPerBotMinute, fanPerBotMinute: total.fanPerBotMinute, softHits: total.softHits, teamCaptures: total.teamCaptures, fair: total.fair, ms: Math.round(ms) });
+    }
 }
 
 // --- Phase 4 Plan 05: the co-op wave run — the shared curve, the grade, the run as a state machine ---------------------
