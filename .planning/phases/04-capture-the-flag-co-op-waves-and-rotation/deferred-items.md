@@ -389,9 +389,27 @@
   **Suggested fix:** whatever the human check says; if the rules step is too long on a phone, two fieldsets side by side below 740 px or collapsed `<details>`.
 
 - The wire documents of SCORE and WELCOME do not name `cycle` / `cycleN` yet
-  status: open
+  status: resolved in 04-11 (the v13 table in MULTIPLAYER.md §7 and the comments of `MSG.SCORE` and `MSG.WELCOME`, a comment-only edit of `src/net/protocol.js`)
   **Found during:** 04-10, Task 2.
   **What:** a rotation room's SCORE and WELCOME carry `cycle` (every human's row) and `cycleN` (the cycle's number), which the page's Cycle
   section reads; the comment of `MSG.SCORE` in `src/net/protocol.js` and MULTIPLAYER.md still describe `{ score, stats }`.
   **Why deferred:** `src/net/protocol.js` is not in 04-10's files; the docs are plan 11's.
   **Suggested fix:** plan 11 (MULTIPLAYER.md's SCORE / WELCOME tables and protocol.js's comment).
+
+- README's mode list and room-creation text (handed over by 04-08 / 04-09) — nothing found to change
+  status: resolved
+  **Found during:** 04-11, Task 1 (the dispatch asked to log README instead of editing it, since it is not in the plan's files).
+  **What:** README.md on this tree carries no multiplayer mode list, no room-creation text and no Pilot-tab stats list (its only multiplayer
+  lines are the `?sp` note, the pad-driven room picker and the main-menu button). The mode list and the Create-room fields live in
+  `MULTIPLAYER.md` and `docs/multiplayer/game-modes.md`, both brought up to date by 04-11.
+  **Why deferred:** nothing to defer: no README line is out of date. Logged so the hand-over is closed.
+  **Suggested fix:** none; if a mode list is ever added to README, point it at `docs/multiplayer/game-modes.md`.
+
+- The hosting quick start still lists four modes
+  status: open
+  **Found during:** 04-11, Task 2 (a search of the other multiplayer docs for mode lists).
+  **What:** `docs/multiplayer/server-hosting-quick-start.md` line 54 names the room picker's rooms as "team deathmatch, PvP, co-op, shared skies"
+  and line 55 lists the modes `tdm`, `pvp`, `coop`, `skies` for `?mp=`; the picker now also offers capture the flag (`ctf`) and the rotation room
+  (`rotation`). Line 36's sample dashboard row shows a `coop:war` room, which is still a valid name.
+  **Why deferred:** the file is not in 04-11's `files_modified`, and nothing in it is wrong for the modes it names.
+  **Suggested fix:** add `ctf` and `rotation` to those two lines and point at `game-modes.md`.
