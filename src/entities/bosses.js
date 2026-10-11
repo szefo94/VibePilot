@@ -14,7 +14,8 @@
  *
  * A boss is an ordinary hostile air unit in `airUnits` (`isBoss`), so bullets, missiles, bombs, the lock-on and
  * the lead marker work on it; ai.js hands it to updateBoss(). Every attack is telegraphed (glow, a warning line, a
- * ring on the water) and can be dodged. Below half HP it is ENRAGED and attacks faster; after BOSS.life it escapes.
+ * ring on the water) and can be dodged. Below half HP it is ENRAGED and attacks faster; after BOSS.life it escapes
+ * (unless it was summoned with escape: false — the boss that closes a multiplayer wave run).
  * ui/bossHud.js draws the alert, the HP frame and the vignette from the 'bossEvent' hook.
  */
 import { MAP_BOUNDARY, ceilingLevel, waterLevel } from '../config.js';
@@ -163,8 +164,19 @@ function restY(kind, h, ground) {
 
 // --- Spawning --------------------------------------------------------------------------------------------------------
 
-/** Summon a boss now (a given kind, or a random one that has somewhere to appear). Returns the air unit, or null. */
-export function spawnBoss(kind = null, { near = null, hpMul = 1 } = {}) {
+/**
+ * Summon a boss now (a given kind, or a random one that has somewhere to appear). Returns the air unit, or null.
+ * @param {string|null} kind a BOSS_TYPES key, or null for a random one
+ * @param {object} [options]
+ * @param {THREE.Vector3|null} [options.near] look for its spot around this point instead of the player
+ * @param {number} [options.hpMul] a factor on its HP — on top of the player's level (BOSS.hpPerLevel)
+ * @param {number|null} [options.maxHp] its full HP as an absolute number: the level and hpMul are then left out (a
+ *   multiplayer run's boss is the same for every host, whatever its level)
+ * @param {number|null} [options.hp] the HP it appears with, 1 … its full HP (a boss a new host carries on with); default: full
+ * @param {boolean} [options.escape] false: it never leaves on its own after BOSS.life
+ * Single-player passes none of the last three: a boss there is as tough as the level makes it, full, and escapes.
+ */
+export function spawnBoss(kind = null, { near = null, hpMul = 1, hp = null, maxHp = null, escape = true } = {}) {
     if (active || !RULES.bosses || state.isGameOver || state.awaitingStart) return null;
     const kinds = kind ? [kind] : Object.keys(BOSS_TYPES).filter(k => k !== lastKind).sort(() => Math.random() - 0.5);
     let def = null, spot = null, k = null;
@@ -178,12 +190,15 @@ export function spawnBoss(kind = null, { near = null, hpMul = 1 } = {}) {
     scene.add(g);
     if (spot.facility) killGroundUnit(spot.facility, { reward: false }); // it breaks out
     if (k === 'golem') { effects.push(volcano(spot, () => !!active && active.boss.kind === 'golem')); fxOut?.push(['volcano', spot.x, spot.ground, spot.z]); }
-    const hp = Math.round(def.hp * (1 + BOSS.hpPerLevel * (state.level - 1)) * hpMul);
+    const computed = Math.round(def.hp * (1 + BOSS.hpPerLevel * (state.level - 1)) * hpMul);
+    const max0 = Number.isFinite(maxHp) ? Math.max(1, Math.round(maxHp)) : computed; // an absolute full HP leaves the level out
+    const hp0 = Number.isFinite(hp) ? Math.max(1, Math.min(Math.round(hp), max0)) : max0;
     const b = { kind: k, def, model, rest, start, home: new THREE.Vector3(spot.x, spot.ground, spot.z), t: 0, frames: 0, phase: 'emerge',
-        attackIn: 120, attack: null, attackT: 0, charge: 0, enraged: false, walking: false, beam: null, aim: new THREE.Vector3(), pitch: 0, facing: Math.PI };
+        attackIn: 120, attack: null, attackT: 0, charge: 0, enraged: false, walking: false, beam: null, aim: new THREE.Vector3(), pitch: 0, facing: Math.PI,
+        noEscape: !escape };
     const au = {
-        id: THREE.MathUtils.generateUUID(), type: 'boss', group: g, hp, maxHp: hp, collisionRadius: def.radius, xpValue: def.xp + 40 * (state.level - 1),
-        isHostile: true, baseId: null, label: createUnitLabel(def.name, 99, hp, hp), shootCooldown: 0, userData: { baseId: null },
+        id: THREE.MathUtils.generateUUID(), type: 'boss', group: g, hp: hp0, maxHp: max0, collisionRadius: def.radius, xpValue: def.xp + 40 * (state.level - 1),
+        isHostile: true, baseId: null, label: createUnitLabel(def.name, 99, hp0, max0), shootCooldown: 0, userData: { baseId: null },
         isBoss: true, boss: b, blip: { color: def.color, shape: 'ace', label: `☠ ${def.name}` },
     };
     b.rewardXp = au.xpValue;
@@ -212,6 +227,16 @@ export function bossStatus() {
     return { kind: b.kind, name: b.def.name, title: b.def.title, color: b.def.color, hp: Math.max(0, active.hp), maxHp: active.maxHp, enraged: b.enraged, phase: b.phase, position: active.group.position };
 }
 export const bossShots = () => shots;
+/**
+ * The boss in the air leaves now — it sinks back or flies off as at the end of its life, and is gone a few seconds later
+ * (an 'escape'). Multiplayer's host: the run its boss closed is over. → whether a boss was there to send away.
+ */
+export function dismissBoss() {
+    const b = active?.boss;
+    if (!b || b.phase === 'leave') return false;
+    b.phase = 'leave'; b.leaveAt = b.frames; clearAttack(b); runHooks('bossEvent', 'leaving', active);
+    return true;
+}
 
 // --- Per frame -------------------------------------------------------------------------------------------------------
 
@@ -259,7 +284,7 @@ export function updateBoss(au, dt) {
     } else if (b.phase === 'fight') {
         move(au, dt);
         if (!b.enraged && au.hp < au.maxHp / 2) { b.enraged = true; runHooks('bossEvent', 'enrage', au); }
-        if (b.frames > BOSS.life) { b.phase = 'leave'; b.leaveAt = b.frames; clearAttack(b); runHooks('bossEvent', 'leaving', au); }
+        if (!b.noEscape && b.frames > BOSS.life) { b.phase = 'leave'; b.leaveAt = b.frames; clearAttack(b); runHooks('bossEvent', 'leaving', au); }
         else attack(au, dt);
     } else { // leave: sink back / fly off, then vanish (an escape)
         g.position.y += (def.flies ? 1.2 : -0.5) * dt;

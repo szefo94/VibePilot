@@ -1,6 +1,6 @@
 // Multiplayer browser checks: a real server and two headless players (host + guest), driven through the live ES
 // modules with dynamic import(). Covers team deathmatch (teams, the server's bots, the flag, kills/deaths, score) and Ace Hunt
-// in PvP, the host-run boss relay (boss, minions, shared reward), the co-op wave run (banner, pool, READY, spectating, medkits, the ground objective, results), the room picker and the client served
+// in PvP, the host-run boss relay (boss, minions, shared reward), the co-op wave run (banner, pool, READY, spectating, medkits, the ground objective, results, the boss wave and its handover), the room picker and the client served
 // like GitHub Pages (another origin, under /VibePilot/) with ?mp=ws://<server>/. Run with `npm run test:mp-browser`; set BROWSER_PATH to a Chromium-based browser (see browser-probes.mjs).
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
@@ -985,7 +985,7 @@ try {
 
 
     // --- Host-run boss relay: the host's boss and minions reach the guest; both get paid --------------------------
-    // In a PvP room (host authority and enemies): the host's game runs the boss. The co-op boss wave itself is plan 07's check
+    // In a PvP room (host authority and enemies): the host's game runs the boss. The co-op boss wave itself is coopBossWave, below
     const Q1 = await player('?mp=pvp&room=boss&name=Host&autostart&invulnerable', 'Q1', false);
     const Q2 = await player('?mp=pvp&room=boss&name=Guest&autostart', 'Q2', true);
     // mpNoQuestPlot (D-18): the Freaky quest plot stays single-player. The host switches Freaky mode on and flies nine
@@ -1221,7 +1221,7 @@ try {
             return { own, v0, a, again, b, c, bannerBack: !document.getElementById('wave-hud').hidden, hidden: end.hidden };
         });
         { const { own, v0, a, again, b, c } = res, row = t => a.rows.find(r => r.text.includes(t));
-            check('coopRunResults', a.shown && /RUN COMPLETE · VICTORY/.test(a.text) && a.grade === 'A' && a.size >= 64 && a.colour === '#5fd97a' && /^6 \/ 6 waves · 1 life used · 8:00$/.test(a.stats)
+            check('coopRunResults', a.shown && /RUN COMPLETE · VICTORY/.test(a.text) && a.grade === 'A' && a.size >= 64 && a.colour === '#5fd97a' && /^6 \/ 6 waves · boss down · 1 life used · 8:00$/.test(a.stats)
                 && /Objectives \+350/.test(a.text) && /Win bonus \+650/.test(a.text) && /Total 1300/.test(a.text) && /Next run in \d+ s/.test(a.text) && !/Next match|WINS|DRAW/.test(a.text)
                 && a.rows.length === 3 && a.rows[0].key === own && /Wing \(you\)/.test(a.rows[0].text) && /3K \/ 1D · 1300 XP/.test(a.rows[0].text) && a.rows[0].plate === null
                 && row('Ally One')?.plate === 'BOT' && /2K \/ 0D$/.test(row('Ally One').text) && !row('Raider') && row('<img')?.plate === 'BOT' && a.imgs === 0 && a.xss === null
@@ -1232,6 +1232,90 @@ try {
                 && c.grade === '–' && c.markup === 0 && /^0 \/ 8 waves · 0 lives used · 0:00$/.test(c.stats) && res.bannerBack && res.hidden,
             { v0, a: { ...a, chip: a.chip.slice(0, 60) }, again, b, c, bannerBack: res.bannerBack }); }
         await W1.context().close();
+    }
+
+    // --- Co-op: the boss wave on two pages (COOP-04, D-25, D-33) -----------------------------------------------------
+    // coopBossWave: the run's last wave is a boss the server names and the host's page flies. The host is a veteran (its
+    // in-match level set to 7), yet its boss has exactly the base HP × the server's factor (R4) and never escapes; the
+    // escort wing is in the room's sim; the guest sees the boss as a proxy under 'FINAL WAVE — <name>', hears it announced,
+    // and its hit lowers the HP the server holds. The host closes its page: the guest becomes the host and flies the boss
+    // itself — a real unit, at the HP the server held — brings it down to 30 % and shoots it down: the server accepts the
+    // defeat, the run is won, the results say 'boss down', the server paid its own 300 and no page paid itself from the
+    // boss. The boss is pinned to the phoenix (the run draws its kind; a test may name it): it rises once from its ashes,
+    // so it takes exactly two such rounds — the server lets its HP rise that one time
+    {
+        const BH = await player('?mp=coop&room=boss2&name=BossHost&seed=4242&autostart&invulnerable', 'BH', false);
+        const BG = await player('?mp=coop&room=boss2&name=BossGuest&autostart&invulnerable', 'BG', true);
+        const broom = () => mp.debugRoom('coop:boss2'), run = () => broom().run, foes = () => [...(broom()?.sim?.bots.values() ?? [])].filter(b => b.team === 1);
+        const started = await untilHere(() => !!run() && broom().players.size === 2, 60000);
+        // The guest joined during wave 1 and watches it: the wave swept, the breather (held open on the server) brings it in
+        let swept = false;
+        for (const end = Date.now() + 20000; Date.now() < end && !swept; await wait(100)) { for (const b of foes()) if (b.alive) broom().sim.downBot(b.id, null); swept = run().state === 'breather'; }
+        run()._debugNow(-600000);
+        const bothFly = await untilHere(() => [...broom().players.values()].every(c => c.alive && !c.spectating), 30000)
+            && await until(BG, async () => !(await import('./src/state.js')).state._playerDown, undefined, 60000);
+        const ids = await Promise.all([BH, BG].map(p => p.evaluate(async () => (await import('./src/net/net.js')).net.id)));
+        const hostFirst = broom().hostId === ids[0] && await BH.evaluate(async () => (await import('./src/net/net.js')).isHost());
+        await BH.evaluate(async () => { (await import('./src/state.js')).state.level = 7; }); // a veteran host
+        const of = broom().rules.waves;
+        run()._debugSkipTo(of, 'phoenix');
+        const bossWave = await untilHere(() => run().kind === 'boss' && run().state === 'wave', 10000);
+        const snap = run().snapshot(), K = snap.boss, escorts = foes().map(b => b.tierName);
+        const bossOf = page => page.evaluate(async () => {
+            const { bossStatus, BOSS_TYPES } = await import('./src/entities/bosses.js'), { airUnits } = await import('./src/entities/registry.js'), { state } = await import('./src/state.js'), { isHost } = await import('./src/net/net.js');
+            const au = airUnits.find(a => a.isBoss), st = bossStatus();
+            return { host: isHost(), real: !!au, proxy: airUnits.some(a => a.id === 'boss-remote'), kind: st?.kind ?? null, hp: st?.hp ?? null, maxHp: st?.maxHp ?? null, unitHp: au?.hp ?? null, unitMax: au?.maxHp ?? null,
+                noEscape: au?.boss.noEscape ?? null, base: st ? BOSS_TYPES[st.kind].hp : null, name: st?.name ?? null, verb: st ? BOSS_TYPES[st.kind].verb : null, level: state.level, score: state.score };
+        });
+        const hostUp = await until(BH, async k => { const { bossStatus } = await import('./src/entities/bosses.js'), { airUnits } = await import('./src/entities/registry.js'); return bossStatus()?.kind === k && airUnits.some(a => a.isBoss); }, K, 60000);
+        const hb = await bossOf(BH), target = Math.round((hb.base ?? 0) * snap.hpMul);
+        const heldUp = await untilHere(() => broom().boss?.kind === K && broom().boss.maxHp === target, 20000);
+        const proxyUp = await until(BG, async k => { const { bossStatus } = await import('./src/entities/bosses.js'), { airUnits } = await import('./src/entities/registry.js'); return bossStatus()?.kind === k && airUnits.some(a => a.id === 'boss-remote'); }, K, 60000);
+        const banner = await until(BG, async () => /^FINAL WAVE — /.test((await import('./src/mp/waveHud.js'))._waveDebug().text), undefined, 20000);
+        const gb = await bossOf(BG), gHud = await BG.evaluate(async () => { const d = (await import('./src/mp/waveHud.js'))._waveDebug(); return { text: d.text, line: d.line, said: d.said, boss: d.run?.boss, kind: d.run?.kind }; });
+        // The guest hits the proxy: the host applies it, and the HP the server holds falls
+        const hp0 = broom().boss?.hp;
+        await BG.evaluate(async () => {
+            const { airUnits } = await import('./src/entities/registry.js'), { beginHits } = await import('./src/combat/hits.js');
+            const h = beginHits('missile'); h.damage(airUnits.find(a => a.id === 'boss-remote'), 200); h.finish();
+        });
+        const hitHeld = await untilHere(() => broom().boss?.hp < hp0, 15000);
+        await wait(400);                                                         // the host's next reports: the record settles
+        const held = broom().boss?.hp, score0 = (await bossOf(BG)).score;
+        // The host leaves: the guest is the host now and flies the boss itself, at the HP the server held
+        await BH.context().close();
+        const handed = await until(BG, async () => { const { isHost } = await import('./src/net/net.js'), { airUnits } = await import('./src/entities/registry.js'); return isHost() && airUnits.some(a => a.isBoss) && !airUnits.some(a => a.id === 'boss-remote'); }, undefined, 60000);
+        const nb = await bossOf(BG), hostNow = broom().hostId === ids[1], heldAfter = broom().boss?.hp;
+        // … brings it to 30 % — the server holds that — and shoots it down; the phoenix rises at half its HP, once: again
+        const strike = share => BG.evaluate(async sh => {
+            const { airUnits } = await import('./src/entities/registry.js'), { beginHits } = await import('./src/combat/hits.js');
+            const au = airUnits.find(a => a.isBoss && a.hp > 0);
+            if (!au) return null;
+            const dmg = sh === null ? au.hp + 1 : Math.max(0, au.hp - Math.round(sh * au.maxHp));
+            if (dmg > 0) { const h = beginHits('missile'); h.damage(au, dmg); h.finish(); }
+            return Math.round(au.hp);
+        }, share);
+        const gKey = `p${ids[1]}`, paidBefore = broom().ledger[gKey]?.objectives ?? 0; // what the waves before have paid this pilot
+        let rounds = 0, low = false;
+        for (; rounds < 4 && run().state === 'wave'; rounds++) {
+            await strike(0.3);
+            low = await untilHere(() => !!broom().boss && broom().boss.hp <= 0.4 * broom().boss.maxHp, 10000);
+            await strike(null);
+            await untilHere(() => run().state !== 'wave', 4000);
+        }
+        const won = run().state === 'won' && broom().match.phase === 'end', end = broom().match.end ?? {};
+        const results = await until(BG, () => { const el = document.getElementById('match-end'); return !!el && !el.hidden && /RUN COMPLETE · VICTORY/i.test(el.innerText) && /boss down/i.test(el.innerText); }, undefined, 15000);
+        const after = await bossOf(BG), statsLine = await BG.evaluate(() => document.querySelector('#match-end .run-stats')?.textContent ?? '');
+        check('coopBossWave', started && swept && bothFly && hostFirst && bossWave && snap.w === of && snap.hpMul === 1.5 && snap.escort === 3 && escorts.join() === 'medium,medium,medium'
+            && hostUp && hb.host && hb.real && !hb.proxy && hb.kind === K && hb.level === 7 && hb.noEscape === true && target > 0 && hb.unitMax === target && hb.maxHp === target
+            && heldUp && proxyUp && gb.proxy && !gb.real && gb.kind === K && gb.maxHp === target && banner && gHud.text.startsWith(`FINAL WAVE — ${hb.name}`) && gHud.line === `Final wave: ${hb.name} ${hb.verb}!` && gHud.boss === K && gHud.kind === 'boss'
+            && hitHeld && Number.isFinite(held) && held < target
+            && handed && hostNow && nb.host && nb.real && !nb.proxy && nb.kind === K && nb.unitMax === target && nb.noEscape === true && Math.abs(nb.unitHp - held) <= 0.05 * held && heldAfter <= held
+            && K === 'phoenix' && low && rounds === 2 && won && end.won === true && end.bossCleared === true && end.xp?.[gKey]?.objectives === paidBefore + 300 && results && /boss down/.test(statsLine)
+            && !after.real && !after.proxy && after.score - score0 < 300, // no page paid itself the boss (its own reward would be 850 or more)
+        { started, swept, bothFly, hostFirst, bossWave, snap: { w: snap.w, boss: K, hpMul: snap.hpMul, escort: snap.escort }, escorts, hostUp, hb, target, heldUp, proxyUp, gb, banner, gHud, hp0, hitHeld, held, handed, hostNow, nb, heldAfter,
+            low, rounds, won, paidBefore, end: { won: end.won, bossCleared: end.bossCleared, xp: end.xp }, results, statsLine, after: { real: after.real, proxy: after.proxy, score: after.score }, score0 });
+        await BG.context().close();
     }
 
     // --- Single-player has no level cap (MATCH-06): the same levelling as ever, served by the same server (?sp) -------

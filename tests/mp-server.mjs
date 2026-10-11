@@ -195,7 +195,7 @@ check('noHitsOnTheDead', got(p2, MSG.HIT).length === 1);
     for (const c of [ah, ag, ag2]) c.ws.close();
 }
 
-// Co-op (the wave run, D-18): every human on the Wing; the first one in is the host (the host-run boss relay, plan 07) and
+// Co-op (the wave run, D-18): every human on the Wing; the first one in is the host (the host-run boss relay; the boss wave itself is further down) and
 // hands over when it leaves. The bots there are the server's: a host's own BOT / BOT_DOWN are ignored, as in TDM
 const h = await client({ mode: 'coop', room: 'war', name: 'Host' });
 const g = await client({ mode: 'coop', room: 'war', name: 'Guest' });
@@ -2688,7 +2688,10 @@ await tlsSrv.close();
     await say(hh, HK, 777, 1750);
     hh.ws.close();
     await until(() => hosts(hg).length > 0, 3000);
-    const hand = hosts(hg)[0], kept = { ...room('hand').boss }, lateHost = await join('handC', 'hand');
+    const hand = hosts(hg)[0], kept = { ...room('hand').boss };
+    room('hand').boss.reborn = true;                                            // a phoenix that has risen: whoever brings it back is told (it does not rise twice)
+    const lateHost = await join('handC', 'hand');
+    room('hand').boss.reborn = false;
     hg.peers = [lateHost];
     await say(hg, HK, 1750, 1750);                                              // the new host's boss, were it spawned whole: the server still holds 777
     const resumed = { held: room('hand').boss.hp, relayed: bosses(lateHost).at(-1)?.s.hp, welcome: lateHost.first.boss, hostId: lateHost.first.hostId };
@@ -2697,7 +2700,7 @@ await tlsSrv.close();
     await until(() => ends(hg).length > 0, 3000);
     const handEnd = ends(hg)[0];
     check('bossHandoverCarriesHp', hand?.hostId === hg.first.id && JSON.stringify(hand.boss) === JSON.stringify({ kind: HK, hp: 777, maxHp: 1750 }) && kept.hp === 777 && kept.kind === HK
-        && resumed.held === 777 && resumed.relayed === 777 && JSON.stringify(resumed.welcome) === JSON.stringify({ kind: HK, hp: 777, maxHp: 1750 }) && resumed.hostId === hg.first.id
+        && resumed.held === 777 && resumed.relayed === 777 && JSON.stringify(resumed.welcome) === JSON.stringify({ kind: HK, hp: 777, maxHp: 1750, reborn: true }) && resumed.hostId === hg.first.id
         && handEnd?.won === true && handEnd.bossCleared === true && hosts(g)[0]?.hostId === g.first.id && !('boss' in hosts(g)[0]) && c1.first.boss === undefined,
     { hand, kept, resumed, handEnd: handEnd && { won: handEnd.won, bossCleared: handEnd.bossCleared }, plain: hosts(g)[0] });
 

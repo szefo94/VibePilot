@@ -1,5 +1,5 @@
 /**
- * The host-run boss in multiplayer (the co-op boss wave, plan 07; the pvp host too): the host runs bosses
+ * The host-run boss in multiplayer (the co-op boss wave; the pvp host too): the host runs bosses
  * (entities/bosses.js) and their minions (entities/minions.js) for the room; the others show the boss as a proxy target
  * and report hits. The Freaky quest plot stays single-player.
  *
@@ -9,6 +9,16 @@
  *           and the minions; shooting a minion or shaking them off is reported (MINION_ACT).
  *   rewards the boss XP goes to everyone in the room.
  * If the host leaves, the next host's game runs the bosses.
+ *
+ * The co-op boss wave (COOP-04, D-25, D-33): the last wave of a run is a boss the server names (WAVE kind 'boss': its
+ * kind and HP factor). The room's host spawns it — at exactly its base HP × that factor, whatever the host's own level
+ * (R4), and it never escapes — and flies it like any host-run boss. The server holds what the host reports, decides
+ * whether a defeat counts and pays the boss XP itself (MSG.XP), so no page of a wave run pays it from the boss. When the
+ * host leaves, the next host gets the boss as the server holds it (HOST boss) and spawns it again at that HP; a page
+ * that joins as the host of a standing boss wave gets the same in WELCOME. `want` is the boss this page still has to
+ * spawn once it hosts: set when the boss wave starts (full HP), replaced by what the server holds, tried again every
+ * RETRY_MS until a spot is found, and dropped once spawned or when the wave is over. When the match is no longer live
+ * the host's boss leaves (a run lost with its boss in the air must not carry it into the next one).
  * Nothing here starts, shares or shows a quest (D-18), and no multiplayer page is the quest authority (src/mp/index.js):
  * a host with Freaky mode switched on gets no quest either.
  */
@@ -25,19 +35,59 @@ import { createUnitLabel } from '../ui/labels.js';
 import { createExplosion } from '../effects/effects.js';
 import { onHook, runHooks } from '../game/hooks.js';
 import { setRules } from '../game/rules.js';
-import { BOSS_TYPES, aimVector, applyRemoteFx, bossSnapshot, bossStatus, captureBossFx, clearRemoteBossFx, drainBossFx, faceAim, setBossPilots, setRemoteBossStatus, shareBossReward } from '../entities/bosses.js';
+import { BOSS_TYPES, aimVector, applyRemoteFx, bossSnapshot, bossStatus, captureBossFx, clearRemoteBossFx, dismissBoss, drainBossFx, faceAim, setBossPilots, setRemoteBossStatus, shareBossReward, spawnBoss } from '../entities/bosses.js';
 import { applyMinionSnapshot, clearMinionGhosts, hitMinion, minionSnapshot, setMinionTargets, shakeOff, updateMinionGhosts } from '../entities/minions.js';
-import { MSG } from '../net/protocol.js';
+import { BOSS_KINDS, BOSS_RULES, LIMITS, MSG } from '../net/protocol.js';
 import { isHost, net, netSend, onNet } from '../net/net.js';
 import { remoteViews } from './remotePlanes.js';
+import { curMode } from './modeState.js';
 
-const SEND_MS = 100;
+const SEND_MS = 100, RETRY_MS = 500;
 let hosting = null, sendTimer = 0, proxy = null, proxyWasUp = false;
+// The run's boss this page is to spawn once it hosts: { kind, opts: spawnBoss's options, reborn } — see the header
+let want = null, inBossWave = false, retryIn = 0;
 const hits = [], events = [];
 const flareAt = new Map();
 const _v = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
 
 const pay = xp => { if (!xp || state.isGameOver) return; state.score += xp; scoreElement.textContent = state.score; addXP(xp); };
+/** Is this room a wave run? There the server pays the boss (MSG.XP) and no page does. */
+const inRun = () => curMode()?.match === 'waves';
+
+// --- The co-op run's boss: what this page spawns when it hosts ------------------------------------------------------------
+/** A pool kind this page can build, or null. */
+const poolKind = k => (typeof k === 'string' && BOSS_KINDS.includes(k) && Object.hasOwn(BOSS_TYPES, k) ? k : null);
+/** The boss of a boss wave as it starts (WAVE, WELCOME.run): its base HP × the server's factor — an absolute number, so the host's level never enters (R4). */
+function freshBoss(m) {
+    const kind = m && m.state === 'wave' && m.kind === 'boss' ? poolKind(m.boss) : null;
+    if (!kind) return null;
+    const most = 1 + BOSS_RULES.hpMulPerHuman * (LIMITS.maxPlayers - 1), factor = Number.isFinite(m.hpMul) ? Math.min(most, Math.max(1, m.hpMul)) : 1;
+    const target = Math.round(BOSS_TYPES[kind].hp * factor);
+    return { kind, opts: { hp: target, maxHp: target, escape: false }, reborn: false };
+}
+/** The boss as the server holds it (HOST boss, WELCOME.boss): the next host carries on at exactly that HP (D-25). */
+function heldBoss(b) {
+    const kind = b && typeof b === 'object' ? poolKind(b.kind) : null;
+    if (!kind || !Number.isFinite(b.hp) || !Number.isFinite(b.maxHp)) return null;
+    return { kind, opts: { hp: b.hp, maxHp: b.maxHp, escape: false }, reborn: b.reborn === true };
+}
+/** A WAVE (or WELCOME.run): a boss wave that begins arms `want` once; any other state of the run drops it. */
+function noteWave(m) {
+    const boss = !!m && m.state === 'wave' && m.kind === 'boss';
+    if (boss && !inBossWave) want = freshBoss(m);
+    else if (!boss) want = null;
+    inBossWave = boss;
+}
+/** Host: spawn the boss this page still owes the room, when none is in the air; no spot this time — again in RETRY_MS. */
+function spawnWanted(rawDelta) {
+    if (!want || !inRun() || (retryIn -= rawDelta * 1000) > 0) return;
+    retryIn = RETRY_MS;
+    if (bossStatus()) return; // one boss at a time: whatever is up goes first
+    const au = spawnBoss(want.kind, want.opts);
+    if (!au) return;
+    if (want.reborn) au.boss.reborn = true; // a phoenix that has risen once does not rise again for the next host
+    want = null; retryIn = 0;
+}
 /** A host pilot id → ours: the host calls its own plane 'local'. */
 const hostId = id => (id === 'local' ? net.id : id);
 const ourId = id => (id === net.id ? 'local' : id);
@@ -141,7 +191,7 @@ export function startPlot() {
     onHook('bossEvent', (event, au) => {
         if (!hosting || au === proxy) return;
         events.push([event]);
-        if (event === 'defeat') pay(au.boss.rewardXp); // shared: the host's own share (hits.js paid nobody)
+        if (event === 'defeat' && !inRun()) pay(au.boss.rewardXp); // shared: the host's own share (hits.js paid nobody); a wave run's boss is paid by the server
     });
     onNet(MSG.BOSS_HIT, m => {
         if (!hosting) return;
@@ -156,7 +206,7 @@ export function startPlot() {
         for (const [event] of m.ev ?? []) { // before the state: a defeat arrives with the boss already gone
             if (event === 'spawn') continue; // shown when the proxy appears
             if (proxy) runHooks('bossEvent', event, proxy);
-            if (event === 'defeat') pay(proxy?.boss.rewardXp ?? m.s?.xp);
+            if (event === 'defeat' && !inRun()) pay(proxy?.boss.rewardXp ?? m.s?.xp);
         }
         updateProxyState(m.s);
         applyRemoteFx(m.fx ?? [], ourId);
@@ -165,7 +215,16 @@ export function startPlot() {
     onHook('minionHit', id => { if (!hosting) netSend(MSG.MINION_ACT, { hit: id }); });
     onHook('minionShake', () => { if (!hosting) netSend(MSG.MINION_ACT, { shake: true }); });
     onHook('radarBlips', blips => { if (proxy) blips.push({ wx: proxy.group.position.x, wz: proxy.group.position.z, color: proxy.boss.def.color, shape: 'ace', label: `☠ ${proxy.boss.def.name}` }); });
-    onNet('offline', () => { clearProxy(); clearMinionGhosts(); hosting = null; });
+    onNet('offline', () => { clearProxy(); clearMinionGhosts(); hosting = null; want = null; inBossWave = false; });
+    // The co-op run's boss (see the header): armed by the boss wave, replaced by what the server holds
+    onNet('online', m => { noteWave(m?.run); want = heldBoss(m?.boss) ?? want; retryIn = 0; });
+    onNet(MSG.WAVE, noteWave);
+    onNet(MSG.HOST, m => { const held = heldBoss(m?.boss); if (held) { want = held; retryIn = 0; } });
+    onHook('matchPhase', phase => {
+        if (phase === 'live' || !inRun()) return;
+        want = null; inBossWave = false;
+        if (hosting) dismissBoss(); // the run is over: its boss, if it still flies, leaves
+    });
 }
 
 /** Per rendered frame (src/mp/index.js). */
@@ -174,6 +233,7 @@ export function updatePlot(rawDelta) {
     if (isHost() !== hosting) setHosting(isHost());
     const dt = Math.min(rawDelta * 60, 6);
     if (hosting) {
+        spawnWanted(rawDelta);
         if ((sendTimer -= rawDelta * 1000) <= 0) {
             sendTimer = SEND_MS;
             const s = bossSnapshot(), fx = drainBossFx(), mm = minionSnapshot();

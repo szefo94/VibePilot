@@ -279,8 +279,9 @@ export const MSG = Object.freeze({
     REJECT: 'reject',     // S→C  { reason } then close
     JOIN: 'join',         // S→C  { id, name, slot, team, pilot } (team: 0/1 in tdm, else null; pilot: the cleaned HELLO.pilot)
     LEAVE: 'leave',       // S→C  { id }
-    HOST: 'host',         // S→C  { hostId, boss?: { kind, hp, maxHp } } — co-op authority moved (host left). boss: the run's boss as the server
-                          //   holds it, while the boss wave flies — the new host spawns it again at exactly that hp (D-25); everyone gets the
+    HOST: 'host',         // S→C  { hostId, boss?: { kind, hp, maxHp, reborn? } } — co-op authority moved (host left). boss: the run's boss as the server
+                          //   holds it, while the boss wave flies — the new host spawns it again at exactly that hp (D-25; reborn: true — a
+                          //   phoenix that has risen once already and does not rise again); everyone gets the
                           //   message, only the host acts on it. The server also sends it to the host alone, with its own id, when it refuses
                           //   a reported defeat or the host's boss has vanished: bring the boss back at the hp the server holds
     STATE: 'state',       // C→S  { p:[x,y,z], q:[x,y,z,w], s:speed, hp, mh: max hp, f } — own plane (f: FLAGS bits), validated

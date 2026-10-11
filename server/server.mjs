@@ -392,6 +392,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         if (room.run) { room.run.onHumanLeave(`p${c.id}`); tellPool(room); } // co-op: no longer benched or ready
         if (room.hostId === c.id) {
             room.hostId = room.players.size ? room.players.keys().next().value : null; // oldest remaining player
+            if (!bossFlying(room)) { room.boss = null; room.bossPos = null; } // the host's own boss went with it; only a run's boss wave hands one on
             // D-25: with the run's boss wave flying, the next host gets the boss as the server holds it and brings it back at that hp
             if (room.hostId !== null) broadcast(room, MSG.HOST, { hostId: room.hostId, boss: room.boss ? bossHandover(room) : undefined });
         }
@@ -1156,8 +1157,8 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
     // --- The host-run boss (COOP-04, D-25): flown on the host's page, held and judged here ---
     /** Is the room's run in its boss wave, in a match that scores? Only then is there a boss to hand over, and a defeat to accept. */
     const bossFlying = room => lifecycle(room) === 'waves' && !!room.run && room.run.kind === 'boss' && room.run.state === 'wave' && scoring(room);
-    /** The run's boss as the server holds it, for the page that is to bring it back at that hp (HOST, WELCOME) — undefined outside the boss wave or with nothing held. */
-    const bossHandover = room => (bossFlying(room) && room.boss ? { kind: room.boss.kind, hp: room.boss.hp, maxHp: room.boss.maxHp } : undefined);
+    /** The run's boss as the server holds it, for the page that is to bring it back at that hp (HOST, WELCOME; reborn: a phoenix that has risen already) — undefined outside the boss wave or with nothing held. */
+    const bossHandover = room => (bossFlying(room) && room.boss ? { kind: room.boss.kind, hp: room.boss.hp, maxHp: room.boss.maxHp, reborn: room.boss.reborn || undefined } : undefined);
     /**
      * The host's BOSS report `m` (m.s is set) into the room's record (T-04-24) → the snapshot to relay, with the numbers held
      * here, or false: not a report the server takes (the whole message is then dropped).

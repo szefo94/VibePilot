@@ -14,6 +14,9 @@
  *     repaired in full. No message of this page's claims a kit (T-04-21).
  *   the ground objective (D-19): in a ground wave 'DESTROY THE BASE · 2 / 5 left' under the wave, the base's units ringed on
  *     the radar as TARGET, and the wave announced as 'Wave 3: base to the south — destroy it'.
+ *   the boss wave (COOP-04): the last wave reads 'FINAL WAVE — GORGAZON' with '· 2 escorts' while any of its escort wing
+ *     flies (they do not gate the win), and is announced as 'Final wave: GORGAZON rises from the sea!'. The boss itself is
+ *     the host's (src/mp/plot.js); a won run's results say 'boss down'.
  *   spectating (D-30): a pilot the server benched — down with the pool empty, or joined during a wave (DOWN spectate, the
  *     WAVE's `spectating`) — watches the nearest living pilot of the wing (a human first, else an allied bot): the camera
  *     that orbits a crash site orbits that plane instead, until the server's SPAWN at the breather.
@@ -26,13 +29,14 @@
  * first kit — long after the world, so no seeded draw moves). Every value of a WAVE is checked before it is used, and all
  * of it reaches the page as text (textContent), never as markup.
  */
-import { MSG, UNIT_ID } from '../net/protocol.js';
+import { BOSS_KINDS, MSG, UNIT_ID } from '../net/protocol.js';
 import { COOP, SECTORS, describeObjective, describeWave } from '../net/coopRun.js';
 import { net, netSend, onNet } from '../net/net.js';
 import { state } from '../state.js';
 import { scene } from '../core/scene.js';
 import { reducedMotion } from '../core/settings.js';
 import { groundUnits } from '../entities/registry.js';
+import { BOSS_TYPES } from '../entities/bosses.js';
 import { _gameOverPos } from '../player/camera.js';
 import { radioSay } from '../ui/questHud.js';
 import { showNotification } from '../ui/notifications.js';
@@ -107,8 +111,11 @@ function clean(m) {
         from: Object.hasOwn(SECTORS, m.from) ? m.from : null, tiers: { hard: whole(t.hard, 0, 99), medium: whole(t.medium, 0, 99), easy: whole(t.easy, 0, 99) },
         alive: whole(m.alive, 0, 99), queued: whole(m.queued, 0, 999),
         pool: whole(m.pool, 0, 999), livesUsed: whole(m.livesUsed, 0, 999), ready: pilotKeys(m.ready), spectating: pilotKeys(m.spectating),
-        kits: m.state === 'breather' ? cleanKits(m.kits) : [], objective: m.kind === 'ground' ? cleanObjective(m.objective) : null };
+        kits: m.state === 'breather' ? cleanKits(m.kits) : [], objective: m.kind === 'ground' ? cleanObjective(m.objective) : null,
+        boss: m.kind === 'boss' && typeof m.boss === 'string' && BOSS_KINDS.includes(m.boss) && Object.hasOwn(BOSS_TYPES, m.boss) ? m.boss : null }; // the boss wave's boss: a pool kind this page knows
 }
+/** The boss wave's boss as BOSS_TYPES has it, or null (not a boss wave, or a kind this page does not know). */
+const bossDef = () => (run?.kind === 'boss' && run.boss ? BOSS_TYPES[run.boss] : null);
 
 /** The humans in the room, this pilot included; and those of them who fly or are on their way back (everyone but the benched). */
 const humans = () => 1 + net.peers.size;
@@ -125,6 +132,7 @@ function enemiesLeft() {
 function bannerText() {
     if (!run || phase === 'end' || phase === 'warmup') return '';
     if (run.state === 'wave' && isBenched()) return `SPECTATING ${follow?.name ?? 'the wing'} · WAVE ${run.w} / ${run.of}`;
+    if (run.state === 'wave' && run.kind === 'boss') { const n = enemiesLeft(); return `FINAL WAVE — ${bossDef()?.name ?? 'THE BOSS'}${n > 0 ? ` · ${n} escort${n === 1 ? '' : 's'}` : ''}`; } // the escort does not gate the win
     if (run.state === 'wave') { const n = enemiesLeft(); return `WAVE ${run.w} / ${run.of} · ${n} enem${n === 1 ? 'y' : 'ies'} left`; }
     if (run.state === 'breather') return `WAVE ${run.w} CLEARED · next wave in ${Math.max(0, Math.ceil((run.left - (performance.now() - at)) / 1000))} s`;
     return '';
@@ -269,7 +277,8 @@ function apply(m) {
     const key = `${run.w}:${run.state}`;
     if (key !== said) {
         said = key;
-        if (run.state === 'wave' && run.objective) command(`Wave ${run.w}: ${describeObjective(run.objective.side)}`); // D-32: a ground wave is named by its base
+        if (run.state === 'wave' && run.kind === 'boss') { const def = bossDef(); command(def ? `Final wave: ${def.name} ${def.verb}!` : 'Final wave: the boss!'); } // D-32: the boss by its name
+        else if (run.state === 'wave' && run.objective) command(`Wave ${run.w}: ${describeObjective(run.objective.side)}`); // D-32: a ground wave is named by its base
         else if (run.state === 'wave') command(`Wave ${run.w}: ${describeWave(run.tiers)}${run.from ? ` from the ${run.from}` : ''}`);
         else if (run.state === 'breather') command(run.kits.length ? `Wave cleared — medkits where it ended, next wave in ${Math.round(run.left / 1000)} s` : `Wave cleared — breathe, next one in ${Math.round(run.left / 1000)} s`);
     } else if (run.state === 'wave' && run.objective && before?.objective && before.w === run.w) {
@@ -321,7 +330,7 @@ export function renderRunEnd(el, m, career = null) {
     el.querySelector('.me-kicker').textContent = m.won === true ? 'RUN COMPLETE · VICTORY' : `RUN OVER · ${m.reason === 'time' ? 'OUT OF TIME — ' : ''}THE WING WAS LOST`;
     const box = el.querySelector('.run-grade');
     box.textContent = grade; box.setAttribute('aria-label', `Grade ${grade}`);
-    el.querySelector('.run-stats').textContent = [`${done} / ${waves} waves`, `${count(whole(m.livesUsed, 0, 999), 'life', 'lives')} used`, clock(+m.ms || 0),
+    el.querySelector('.run-stats').textContent = [`${done} / ${waves} waves`, ...(m.bossCleared === true ? ['boss down'] : []), `${count(whole(m.livesUsed, 0, 999), 'life', 'lives')} used`, clock(+m.ms || 0),
         ...(m.loneWolf === true ? ['lone wolf'] : []), ...(m.retried === true ? ['retry (max B)'] : [])].join(' · ');
     // The wing: every human present, then the allied bots (the server keeps no row for an enemy of the run)
     const wingTeam = curMode()?.humanTeam ?? net.team ?? 0, num = v => (Number.isFinite(+v) ? +v : 0);

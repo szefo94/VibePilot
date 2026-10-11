@@ -114,8 +114,9 @@
 //   enemyNames()      every callsign this run has used (the director gives none of them to an allied bot)
 //   _debugNow(ms)     tests only: this clock jumps ms ahead (a breather without 20 s of test); nothing else is stepped
 //   _debugPool(n)     tests only: the pool is n lives
-//   _debugSkipTo(n)   tests only: the next step() drops what is left of the wave flying and starts wave n (1 … waves) with the
-//                     pool as it is — its one event is that 'wave'. Nothing is counted as cleared
+//   _debugSkipTo(n, boss?)   tests only: the next step() drops what is left of the wave flying and starts wave n (1 … waves)
+//                     with the pool as it is — its one event is that 'wave'. Nothing is counted as cleared. `boss`: when n is
+//                     the boss wave, that kind of BOSS_KINDS instead of the rng's (the draw is made all the same)
 import { MAP_BOUNDARY, RIVAL, ceilingLevel, groundLevel, waterLevel } from '../../src/config.js';
 import { pickCallsign } from '../../src/net/callsigns.js';
 import { COOP, SECTORS, composeWave, gradeRun, objectiveWaves, spawnSector, waveBudget } from '../../src/net/coopRun.js';
@@ -145,7 +146,7 @@ export function createWaveRun({ rules = {}, humans = 1, keys = null, rng, sim, w
     let w = 0, state = 'wave', now = 0, breatherUntil = 0, cleared = 0, bossCleared = false, present = humans, spawned = 0, slot = 0, slots = 1;
     let tiers = { hard: 0, medium: 0, easy: 0 }, from = 'north';
     let kind = 'wing'; // 'ground' with an objective; 'boss' the last wave
-    let bossKind = null, hpMul = null, escort = 0, skipTo = 0; // the boss wave: its boss, HP factor and escort wing; tests: the wave the next step jumps to
+    let bossKind = null, hpMul = null, escort = 0, skipTo = 0, skipBoss = null; // the boss wave: its boss, HP factor and escort wing; tests: the wave the next step jumps to (and its boss)
     let objective = null, reinforceAt = 0; // this wave's enemy base { ids, total, left, side }, and when it next calls for help
     let kits = [], kitSeq = 0, lastDeathP = null; // the breather's medkits [{ id, p }]; where this wave's latest enemy fell
     const healed = new Set(); // the pilots who took a kit this breather
@@ -335,6 +336,8 @@ export function createWaveRun({ rules = {}, humans = 1, keys = null, rng, sim, w
         if (skipTo) { // tests: straight to that wave, with nothing of this one left
             dropEnemies();
             spawnWave(skipTo); skipTo = 0;
+            if (kind === 'boss' && skipBoss) bossKind = skipBoss;
+            skipBoss = null;
             events.push({ type: 'wave', ...snapshot() });
             return events;
         }
@@ -434,6 +437,6 @@ export function createWaveRun({ rules = {}, humans = 1, keys = null, rng, sim, w
         enemyNames: () => [...names.values()],
         _debugNow(ms) { now += ms; },
         _debugPool(n) { pool = count(n); },
-        _debugSkipTo(n) { if (Number.isInteger(n) && n >= 1 && n <= waves && state !== 'won' && state !== 'lost') skipTo = n; },
+        _debugSkipTo(n, boss = null) { if (Number.isInteger(n) && n >= 1 && n <= waves && state !== 'won' && state !== 'lost') { skipTo = n; skipBoss = BOSS_KINDS.includes(boss) ? boss : null; } },
     };
 }
