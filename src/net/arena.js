@@ -3,7 +3,8 @@
  * server/sim/flags.mjs play by it; the bots' roles read its routes) and the browser (src/mp/index.js keeps the world's
  * bases out of the flag sites at generation; src/mp/ctf.js draws from the copy the server sends in WELCOME.arena).
  *
- *   ARENAS                         the table: one row per arena, every number a mode needs (D-06: data, never mode code)
+ *   ARENAS                         the table: one row per arena, every number a mode needs (D-06: data, never mode code):
+ *                                  islands, the seeded island map, and bedroom, the authored room (src/sim/bedroom.js)
  *   arenaFor(modeRow)              the arena a MODES row plays in, or null (tdm, pvp, co-op, shared skies)
  *   keepOutSites(arena)            [{ x, z, r }] the world generator keeps bases out of (RULES.keepOut); [] without an arena
  *   flagPole(arena, team, ground)  { x, z, base, top } of a team's flag pole over ground height `ground` (the TDM pole's size)
@@ -22,6 +23,7 @@
  */
 import { Vector3 } from '../../three.module.min.js';
 import { groundLevel, waterLevel } from '../config.js';
+import { BEDROOM } from '../sim/bedroom.js';
 import { FLAG } from './teamFlag.js';
 
 /**
@@ -39,6 +41,18 @@ import { FLAG } from './teamFlag.js';
  *             +Z leg flies at x = −lane, a −Z leg at x = +lane, so opposing traffic passes 2 × lane apart — and commitR the
  *             distance from the enemy flag inside which an attacker fights nothing; defend.radius is the defenders' circle
  *             and defend.leash how far from the own flag a defender still engages; hunt is the hunters' circle
+ *
+ * bedroom — the authored room (src/sim/bedroom.js BEDROOM, spread into the row): the same keys, and
+ *   authored      true: the map is module data, not a seeded world — the server builds its world from the row and needs
+ *                 no World Manifest (server/world.mjs createAuthoredWorld)
+ *   solid         true: the room shell is the arena's edge (D-04) — walls, floor and ceiling are hard; with caution 0
+ *                 zoneOf answers only 'safe' or 'out', and no warning band or hologram wall exists
+ *   softInset     how far inside the bounds the bots turn back (the islands' line is half their caution band)
+ *   floor         the floor's height (groundLevel) · ceiling  the ceiling's — the vertical limits the islands never had
+ *   groundMargin  how close to the floor a bot flies there · patrolY  the height its patrol legs are drawn around
+ *   room          { min, max }: the inner faces of the shell · fan  the ceiling fan's numbers, when the room has one
+ *   solids        the furniture primitives (src/sim/solids.js), each hard or soft
+ *   flags[].y     the surface each flag pole stands on (the bedding, the desk top)
  */
 export const ARENAS = Object.freeze({
     islands: {
@@ -52,6 +66,7 @@ export const ARENAS = Object.freeze({
         keepOut: 400,
         routes: { attack: { lanes: [400, 500], commitR: 300 }, defend: { radius: 250, leash: 600 }, hunt: { center: { x: 0, z: 0 }, radius: 250 } },
     },
+    bedroom: Object.freeze({ ...BEDROOM, authored: true, solid: true }),
 });
 
 const r2 = v => +v.toFixed(2);

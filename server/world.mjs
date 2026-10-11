@@ -14,10 +14,23 @@
 // Unit HP (BOT-08): once ready, the units table is the room's truth. damageUnit(n, dmg, w) checks a hit with the shared
 // rule (src/sim/combatRules.js canDamageUnit: dead, a living protector, bombOnly) and applies it; server.mjs relays the
 // resulting hp to every player. Damage logged before the manifest arrived is applied once, by applyDamageLog.
+//
+// An authored arena (Phase 8: the bedroom, src/sim/bedroom.js) needs no manifest: createAuthoredWorld(arena, { epochAt })
+// builds the same contract from the arena row itself and is ready from creation. No terrain fields, units or pickups; an
+// upload is refused (409) and reset() empties nothing. What it adds for the sim:
+//   authored            true
+//   solids              the solid-volume engine over the row (src/sim/solids.js createSolids): hit, segment, floorAt, fan
+//   heightAt(x, z, yFrom?)  with two arguments the room's floor, always — furniture never enters the brain's "ground", or a
+//                       bot could not fly under a desk; with a height, the highest surface at or below it (floorAt)
+//   floorAt(x, z, yFrom)    that surface query by its own name
+//   floor · ceiling · groundMargin · patrolY   the row's vertical limits and bot heights
+//   epochAt · toEpoch(simMs)   the sim steps on performance.now() stamps; the fan turns on epoch milliseconds, so every
+//                       client can draw the angle the bots die to. epochAt is the offset between the two (a test passes 0)
 import { randomUUID } from 'node:crypto';
 import { Vector3 } from '../three.module.min.js';
 import { heightAt as heightAtFields } from '../src/sim/heightField.js';
 import { canDamageUnit } from '../src/sim/combatRules.js';
+import { createSolids } from '../src/sim/solids.js';
 import { MODES, UNIT_ID, VALIDATION, WORLD } from '../src/net/protocol.js';
 import { manifestHash } from '../src/net/hash.js';
 
@@ -230,4 +243,56 @@ export function createRoomWorld({ key = '', log = () => {}, expect = null } = {}
         applyDamageLog: log => table.applyDamageLog(log),
     };
     return world;
+}
+
+/**
+ * The world of an authored arena (an ARENAS row with `authored`: the bedroom): the RoomWorld contract with no manifest,
+ * ready from creation (see the module comment). `epochAt`: epoch ms at the sim clock's zero — the default pairs
+ * performance.now() with Date.now(); a headless test passes 0 and drives the clock itself.
+ * Every function member is a closure that never reads `this`: callers hand `world.heightAt` on unbound.
+ */
+export function createAuthoredWorld(arena, { epochAt = Date.now() - performance.now() } = {}) {
+    const solids = createSolids(arena), table = createUnitTable([]);
+    const floorAt = (x, z, yFrom) => solids.floorAt(x, z, yFrom);
+    return {
+        key: arena.id,
+        authored: true,
+        ready: true,
+        hash: null,
+        fields: [],
+        units: [],
+        pickups: { collectibles: [], markers: [] },
+        seed: null,
+        mismatches: 0,
+        uploading: false,
+        lastHolder: null,
+        uploader: null,
+        wanted: null,
+        status: 'ready',
+        /** The floor alone without a height (the brain's ground); with one, the highest surface at or below it. */
+        heightAt: (x, z, yFrom) => (yFrom === undefined ? arena.floor : solids.floorAt(x, z, yFrom)),
+        requestUpload: () => null,
+        tokenHolder: () => null,
+        checkToken: () => null,
+        dropToken() {},
+        acceptUpload: () => ({ code: 409, why: 'authored world' }),
+        /** An authored world is never emptied: there is no upload to ask for again. */
+        reset() {},
+        checkHash: () => 'ok',
+        // The unit table over no units: every id is unknown, nothing can be damaged
+        unit: n => table.unit(n),
+        canDamage: (n, w) => table.canDamage(n, w),
+        damageUnit: (n, dmg, w) => table.damageUnit(n, dmg, w),
+        unitHp: () => table.unitHp(),
+        applyDamageLog: log => table.applyDamageLog(log),
+        // What the sim reads of the room itself
+        solids,
+        floorAt,
+        floor: arena.floor,
+        ceiling: arena.ceiling,
+        groundMargin: arena.groundMargin,
+        patrolY: arena.patrolY,
+        epochAt,
+        toEpoch: simMs => epochAt + simMs,
+    };
 }

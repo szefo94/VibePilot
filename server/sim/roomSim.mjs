@@ -20,10 +20,17 @@
 //     levelCap  the mode's in-match level cap (MATCH-06, D-09; server.mjs passes MODES[mode].levelCap — TDM: 3) or null:
 //               a bot's level keeps counting past it, but its max HP and skill stop rising (the adapter's optional
 //               levelCap, read by the shared brain). Null (the default) leaves bots uncapped, as before
-//     world     the RoomWorld (server/world.mjs): { ready, heightAt(x, z), pickups: { collectibles, markers }, units }
+//     world     the RoomWorld (server/world.mjs): { ready, heightAt(x, z), pickups: { collectibles, markers }, units }.
+//               An authored world (createAuthoredWorld: the bedroom) also has `solids` and `toEpoch`: after its brain has
+//               stepped, each living bot's contact shape — its centre (SOLID_BOT_R) and its two wingtips (SOLID_WING_OUT
+//               along its right wing, SOLID_WING_R) — is tested against the solids at the step's epoch time, and a hard
+//               contact downs it at once: a crash, nobody's kill, with the solid's id ('room' for a wall, the floor or the
+//               ceiling). Soft contact costs nothing yet. That test runs before the arena's wall, so in a solid arena the
+//               shell is always what a bot dies on. A world without `solids` runs exactly the instructions it did
 //     rng       the room's random source (src/sim/rng.js mulberry32): every bot draw comes from it, in step order
-//     onEvent   called synchronously with { type: 'botDown', bot, name, team, lvl, by, crash?, col? } (by: who shot it; col: the
-//               plane it collided with, a bot id or a human id — server.mjs credits that pilot when it is an enemy, BOT-10)
+//     onEvent   called synchronously with { type: 'botDown', bot, name, team, lvl, by, crash?, col?, solid? } (by: who shot it; col: the
+//               plane it collided with, a bot id or a human id — server.mjs credits that pilot when it is an enemy, BOT-10;
+//               solid: the id of the hard solid it flew into, in an authored world only)
 //     onEvent   also gets { type: 'playerHit', victim, dmg, w, bot, name, team } when a bot's shot lands on a player (combat.mjs)
 //     onEvent   and { type: 'unitHit', n, dmg, w, bot, name } when a bot's gun, bomb or napalm hits an enemy unit (the server applies it)
 //   → { bots, humans, world, adapter, combat, frame, clock, objective, addBot, removeBot, respawnBot, restartBot, renameBot, downBot, creditKill, setHumans,
@@ -83,6 +90,7 @@ import { bombBlast, createAce, rewardAce, skillOf, stepAce, stepAceBomb } from '
 import { DIFFICULTY_PRESETS, MISSILE_FINAL_SPEED, NAPALM_DURATION, NAPALM_TICK_INTERVAL, RIVAL, RIVAL_SKILL, bombAoERadius, bombCooldownTime, bombDamage,
     bulletDamage, bulletLife, bulletSpeed, ceilingLevel, gravity, groundLevel, maxSpeed, missileAoERadius, missileDamage, missileLife, napalmDamage,
     napalmRadius, shootCooldownTime } from '../../src/config.js';
+import { HARD } from '../../src/sim/solids.js';
 import { arenaInward, arenaOutsideSoft, zoneOf } from '../../src/net/arena.js';
 import { THINK_EVERY } from './roles.mjs';
 import { BOT_FLAGS, UNIT_WEAPONS } from '../../src/net/protocol.js';
@@ -102,6 +110,12 @@ export const MAX_CHASERS = 2;
 export const MAX_BOMBS = 40, MAX_FX = 32;
 /** Drops one SNAP carries (SNAP.fx, as the host's BOT.fx did); more wait for the next. */
 export const FX_PER_SNAP = 8;
+/** A bot against the solids of an authored world: its centre's radius. Smaller than its hit shape — a wall is not a bullet. */
+export const SOLID_BOT_R = 5;
+/** Its wingtips: this far out along its right wing, either side (the drawn airframe is about 31 wide). */
+export const SOLID_WING_OUT = 12;
+/** A wingtip's radius. */
+export const SOLID_WING_R = 3;
 
 // --- Player hits on bots (BOT-02): limits derived from the player's own weapons ----------------------------------
 // The player's damage multiplier at its peak: game/progression.js adds .25 per level, .01 less per level above 20,
@@ -280,6 +294,7 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
         return null;
     }
 
+    const solidOut = { kind: 0, id: null, nx: 0, ny: 0, nz: 0, depth: 0, t: 0, px: 0, py: 0, pz: 0 }, wing = new Vector3(); // step(): the solids' answer, a bot's right wing
     const held = [null]; // scratch: the one target a brain holds, as a list for the objective layer's filter
     /** The world adapter the shared brain sees (src/sim/ace.js contract). */
     const adapter = {
@@ -449,9 +464,10 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
 
     /**
      * Mark a bot down (shot, crashed, rammed) and report it; col: the collision partner's id (BOT-10); w: the weapon of a
-     * player's validated killing hit (the medals read it, 03-07). False when it was not alive.
+     * player's validated killing hit (the medals read it, 03-07); solid: the id of the hard solid it flew into (an authored
+     * world). False when it was not alive.
      */
-    function downBot(id, by = null, { crash = false, now = clock, col = null, w = null } = {}) {
+    function downBot(id, by = null, { crash = false, now = clock, col = null, w = null, solid = null } = {}) {
         const bot = bots.get(id);
         if (!bot || !bot.alive) return false;
         bot.alive = false;
@@ -462,6 +478,7 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
         if (crash) ev.crash = true;
         if (col !== null && col !== undefined) ev.col = col;
         if (typeof w === 'string') ev.w = w;
+        if (typeof solid === 'string') ev.solid = solid;
         onEvent(ev);
         return true;
     }
@@ -529,6 +546,16 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
             if (bot.alive && !(Number.isFinite(pos.x + pos.y + pos.z) && Number.isFinite(q.x + q.y + q.z + q.w))) {
                 downBot(bot.id, null, { crash: true }); // a non-finite pose never crashes or respawns by itself: down it (CR-01)
                 continue;
+            }
+            if (world.solids && bot.alive) { // an authored world: its centre and both wingtips against the furniture and the room shell
+                const tMs = world.toEpoch(clock);
+                wing.set(1, 0, 0).applyQuaternion(q).multiplyScalar(SOLID_WING_OUT);
+                if (world.solids.hit(pos.x, pos.y, pos.z, SOLID_BOT_R, tMs, solidOut) === HARD
+                    || world.solids.hit(pos.x + wing.x, pos.y + wing.y, pos.z + wing.z, SOLID_WING_R, tMs, solidOut) === HARD
+                    || world.solids.hit(pos.x - wing.x, pos.y - wing.y, pos.z - wing.z, SOLID_WING_R, tMs, solidOut) === HARD) {
+                    downBot(bot.id, null, { crash: true, solid: solidOut.id }); // a hard solid is a crash, as the ground is (D-06)
+                    continue;
+                }
             }
             if (arena && bot.alive && zoneOf(arena, pos.x, pos.z) === 'out') {
                 downBot(bot.id, null, { crash: true }); // past the arena's wall: instant death, for bots as for players (D-05)
