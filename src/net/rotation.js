@@ -8,7 +8,8 @@
  *   ROT_MAX_CHARS         the longest `rot` string that is read at all
  *   DEFAULT_ROTATION      TDM → CTF → co-op, each with its mode's own defaults: every default 'lobby' rotation room, and the
  *                         fallback for anything invalid
- *   encodeRotation(steps) → the `rot` wire string of [{ mode, rules }] (rules in the wire form: sl, tl, ts, mh / wv, lw, df)
+ *   encodeRotation(steps) → the `rot` wire string of [{ mode, rules }] (rules in the wire form: sl, tl, ts, mh / wv, lw, df;
+ *                         a ctf step's map as its index)
  *   decodeRotation(str)   → [{ mode, rules }] (wire form, a missing or non-numeric number undefined), or null: refused whole
  *   cleanRotation(raw, { caps, defaults, overrides }) → { steps: [{ mode, rules }] } with every step's rules through
  *                         cleanRules for that step's mode — never zero steps
@@ -17,10 +18,12 @@
  *   cycleWinners(rows)    → the keys tied on the highest pts (> 0), in the rows' own order; [] when nobody scored
  *
  * The `rot` string (HELLO.rules.rot, the link's rot=): steps joined by ','; a step is its mode and its numbers joined by
- * '.', in a fixed order — tdm and ctf: mode.sl.tl.ts.mh (tl in minutes), coop: mode.wv.lw.df.ts.mh. A number left empty
- * takes the step mode's default ('ctf...5' is capture the flag with five pilots a team and everything else default);
- * trailing empty numbers may be left off ('tdm' alone is a default TDM step).
- *   'tdm.30.8.5.10,ctf.3.10.5.10,coop.6.0.0.5.5'
+ * '.', in a fixed order — tdm: mode.sl.tl.ts.mh (tl in minutes), ctf: mode.sl.tl.ts.mh.map (map: the index into
+ * MODES.ctf.maps, 0 islands, 1 bedroom; left empty: islands), coop: mode.wv.lw.df.ts.mh. A number left empty
+ * takes the step mode's default ('ctf...5' is capture the flag with five pilots a team and everything else default;
+ * 'ctf.....1' is a default capture-the-flag step in the bedroom); trailing empty numbers may be left off ('tdm' alone is
+ * a default TDM step, and a ctf step written before the map existed — four numbers — stays valid: the islands).
+ *   'tdm.30.8.5.10,ctf.3.10.5.10.1,coop.6.0.0.5.5'
  * Untrusted input (T-04-32): a string longer than ROT_MAX_CHARS, with more than MAX_STEPS steps, a step whose mode is not
  * in STEP_MODES or a step with more numbers than its mode has is refused whole — a step list is one decision, so no part
  * of a broken one is used — and the room runs DEFAULT_ROTATION instead. Every number that is read is rounded, clamped and
@@ -37,14 +40,16 @@ export const ROT_MAX_CHARS = 200;
 export const DEFAULT_ROTATION = Object.freeze([Object.freeze({ mode: 'tdm' }), Object.freeze({ mode: 'ctf' }), Object.freeze({ mode: 'coop' })]);
 
 /** A step's wire numbers after its mode, in order. */
-const STEP_FIELDS = Object.freeze({ tdm: ['sl', 'tl', 'ts', 'mh'], ctf: ['sl', 'tl', 'ts', 'mh'], coop: ['wv', 'lw', 'df', 'ts', 'mh'] });
+const STEP_FIELDS = Object.freeze({ tdm: ['sl', 'tl', 'ts', 'mh'], ctf: ['sl', 'tl', 'ts', 'mh', 'map'], coop: ['wv', 'lw', 'df', 'ts', 'mh'] });
 const isStepMode = mode => typeof mode === 'string' && STEP_MODES.includes(mode);
 /** One number of a `rot` string: a finite number, or undefined (empty, not a number) — cleanRules then takes the default. */
 const wireNumber = text => { const t = text.trim(), n = t === '' ? NaN : Number(t); return Number.isFinite(n) ? n : undefined; };
 
 /**
- * The `rot` wire string of a step list [{ mode, rules }] (rules: the wire form { sl, tl, ts, mh } / { wv, lw, df, ts, mh },
- * numbers; anything else is left empty). Steps whose mode is not in STEP_MODES are left out; at most MAX_STEPS are written.
+ * The `rot` wire string of a step list [{ mode, rules }] (rules: the wire form { sl, tl, ts, mh } / { sl, tl, ts, mh, map } /
+ * { wv, lw, df, ts, mh }, numbers; anything else is left empty — a ctf step's map is written as its index in MODES.ctf.maps,
+ * so a map given by name is left empty: the islands). Steps whose mode is not in STEP_MODES are left out; at most MAX_STEPS
+ * are written.
  */
 export function encodeRotation(steps) {
     const list = (Array.isArray(steps) ? steps : []).filter(s => isStepMode(s?.mode)).slice(0, MAX_STEPS);

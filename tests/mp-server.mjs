@@ -659,9 +659,9 @@ check('tdmHostBotDownIgnored', JSON.stringify(got(b1, MSG.SCORE).at(-1)?.score) 
     const ppUnit = wsrv.debugRoom('skies:pp')?.world.units[0];
     check('worldNoProtoPollution', poisoned.includes('__proto__') && ppRes.status === 200 && ({}).polluted === undefined && Object.prototype.polluted === undefined && ppUnit && ppUnit.polluted === undefined, ppRes.status);
 
-    // Protocol 13: a Phase 3 client (a cached page) is told to reload — it cannot join a Phase 4 room with Phase 3's rules
-    const v12 = await client({ v: 12, mode: 'tdm', room: 'w', name: 'Old' }, url);
-    check('protocolV12Rejected', PROTOCOL_VERSION === 13 && v12.first.t === MSG.REJECT && /≠ server 13/.test(v12.first.reason) && /reload the page/.test(v12.first.reason), v12.first);
+    // Protocol 14: a Phase 4 client (a cached page) is told to reload — it cannot join with Phase 4's WELCOME.arena and rules
+    const v13 = await client({ v: 13, mode: 'tdm', room: 'w', name: 'Old' }, url);
+    check('protocolV13Rejected', PROTOCOL_VERSION === 14 && v13.first.t === MSG.REJECT && /≠ server 14/.test(v13.first.reason) && /reload the page/.test(v13.first.reason), v13.first);
     for (const c of [w1, w2, w3, z1, pp]) c.ws.close();
     await wsrv.close();
 }

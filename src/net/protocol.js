@@ -26,6 +26,9 @@
  *          after 60 s of that the server's artillery shells both carriers every 3 s, harder each time (8, 12, 16 … 40),
  *          until one goes down and drops its flag. The match is flown inside the arena's bounds: past them is instant
  *          death (DOWN wall), for players and bots alike.
+ *          A room's creator picks its arena from the mode's maps (rules.map): the islands, or the bedroom — an authored
+ *          room whose walls, floor, ceiling and hard furniture are death too (DOWN solid). The always-open room ('lobby')
+ *          plays in the bedroom (LOBBY_RULES).
  *   pvp    every player for themselves: the enemy bases fight everyone (co-op), and every weapon also hits other players;
  *          timed matches with results (the most kills wins, a tie is a draw; a pilot reaching scoreLimit ends it early)
  *   coop   the wave run (D-18): every player flies on one team, the Wing, with the server's allied bots filling it; the
@@ -53,8 +56,9 @@
  *   skies  just flying together: no enemies, no damage
  *   rotation  one room that cycles through steps (MATCH-05): by default TDM → capture the flag → co-op, each with its mode's
  *          own rules, round and round; a creator may arrange up to six steps of those three modes and set each step's rules
- *          (HELLO.rules.rot, src/net/rotation.js). The room plays one step's mode at a time: when a match's results end it
- *          switches to the next step (MODE) — that mode's rules, flags or wave run, bots and starts — and starts its warmup.
+ *          (HELLO.rules.rot, src/net/rotation.js), a capture-the-flag step's arena among them. The room plays one step's
+ *          mode at a time: when a match's results end it switches to the next step (MODE) — that mode's rules, flags or
+ *          wave run, bots and starts — and starts its warmup.
  *          Every player keeps its slot. Red and Blue carry over between the team steps; a co-op step puts everyone on the
  *          Wing and the next team step gives each pilot its team back. A pilot who joins mid-cycle goes to the team with
  *          fewer humans (the Wing in a co-op step). Each human has a cycle row (kills, deaths, captures, returns, waves,
@@ -67,7 +71,7 @@
 import { HP_PER_LEVEL, MAP_BOUNDARY, PLAYER_BASE_HP, ceilingLevel, groundLevel, maxSpeed } from '../config.js';
 import { COOP } from './coopRun.js';
 
-export const PROTOCOL_VERSION = 13; // 13: Phase 4 — CTF, co-op wave runs, rotation (co-op changes meaning: an older client must reload)
+export const PROTOCOL_VERSION = 14; // 14: Phase 8 — the bedroom arena: rules.map, WELCOME.arena descriptor + hash, DOWN solid
 export const DEFAULT_PORT = 8787;
 
 // pvp: players damage each other · enemies: shared enemy bases (kills synced, the host keeps moving units in step)
@@ -85,6 +89,8 @@ export const DEFAULT_PORT = 8787;
 // teamNames: what the UI calls the two sides instead of Red and Blue
 // fill: the teams the server's director fills with its slot bots (default both); co-op fills the humans' team only
 // arena: the ARENAS key (src/net/arena.js) the mode plays in: flag sites, starts, bounds — data, never mode code (D-06)
+// maps: the arenas (ARENAS keys) a room of this mode may pick with rules.map (cleanRules; src/net/arena.js arenaFor reads the
+//   cleaned rule). The first is not special — `arena` is the default, and what a row without maps always plays in
 // defaults / bounds: per-mode overrides of MATCH's scoreLimit / timeLimitMs and of RULE_BOUNDS.scoreMax, read by cleanRules
 // rotation: the room cycles through its steps (src/net/rotation.js), each one of the modes above; the room's `cur` names the
 //   step's mode and every rule is read from THAT row (the server's modeOf(room), the client's curMode()). The rotation
@@ -93,7 +99,7 @@ export const DEFAULT_PORT = 8787;
 export const MODES = Object.freeze({
     tdm:   { label: 'Team deathmatch', pvp: true, enemies: true, hostAuthority: true, teams: true, serverBots: true, match: 'teams', levelCap: 3 },
     ctf:   { label: 'Capture the flag', pvp: true, enemies: true, hostAuthority: true, teams: true, serverBots: true, match: 'teams', levelCap: 3,
-        objective: 'ctf', killScore: false, arena: 'islands', defaults: { scoreLimit: 3, timeLimitMs: 600000 }, bounds: { scoreMax: 10 } },
+        objective: 'ctf', killScore: false, arena: 'islands', maps: ['islands', 'bedroom'], defaults: { scoreLimit: 3, timeLimitMs: 600000 }, bounds: { scoreMax: 10 } },
     pvp:   { label: 'PvP',         pvp: true,  enemies: true,  hostAuthority: true, match: 'ffa' },
     coop:  { label: 'Co-op',       pvp: false, enemies: true,  hostAuthority: true, teams: true, humanTeam: 0, teamNames: ['Wing', 'Enemy'], serverBots: true, match: 'waves', levelCap: 3,
         objective: 'waves', killScore: false, fill: [0], defaults: { timeLimitMs: 0 } },
@@ -144,6 +150,13 @@ export function respawnPoint(i, random = Math.random) {
 export const DEFAULT_MODE = 'tdm';
 /** Every mode has a default room of this name, always listed by the room picker (GET /rooms). */
 export const DEFAULT_ROOM = 'lobby';
+/**
+ * The wire-form rules (as HELLO.rules; through cleanRules like any others) the server gives a mode's default room, which
+ * no creator's HELLO ever sets: the always-open capture-the-flag room plays in the bedroom (D-14). A mode without an entry
+ * takes its own defaults — so does the default rotation, whose capture-the-flag step stays on the islands (D-24). The room
+ * picker shows it through GET /rooms (rulesWire).
+ */
+export const LOBBY_RULES = Object.freeze({ ctf: Object.freeze({ map: 'bedroom' }) });
 export const TEAM_SIZE = 5;
 /**
  * Match lifecycle defaults (modes with MODES[mode].match; the server's tick owns the clock, paused while a room is empty):
@@ -166,6 +179,16 @@ export const RULE_BOUNDS = Object.freeze({ scoreMin: 1, scoreMax: 200, minutesMa
 /** A wire number: a finite number or a numeric string, rounded; NaN for anything else (missing, null, '', objects). */
 const wireInt = v => (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '') ? Math.round(Number(v)) : NaN);
 const clampInt = (v, lo, hi, dflt) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : dflt);
+/**
+ * A room's arena from the wire value `v`, for a mode row that lists maps: v itself when it is one of row.maps, the entry at
+ * index v when v is a number or a numeric string that rounds to one (the form a `rot` string carries), else row.arena.
+ * A whitelist by Array.includes on the row's own list — the client's string is never used as a key of any object.
+ */
+const mapOf = (v, row) => {
+    if (typeof v === 'string' && row.maps.includes(v)) return v;
+    const i = wireInt(v);
+    return Number.isInteger(i) && i >= 0 && i < row.maps.length ? row.maps[i] : row.arena;
+};
 /** The rotation module's cleaner — cleanRotation(raw, { caps, defaults, overrides }) → { steps } — or null until it is loaded. */
 let rotationCleaner = null;
 /**
@@ -182,12 +205,16 @@ export function setRotationCleaner(fn) { rotationCleaner = typeof fn === 'functi
  * (default: that maximum). Only the HELLO that creates a non-default room is read
  * (server.mjs). A mode row may carry its own `defaults` (over `defaults`: ctf is 3 captures, 10 min) and `bounds.scoreMax`
  * (ctf: sl 1..10); `overrides` (the server's `match` option, tests) win over both.
+ * A room of a mode that lists maps (ctf) also reads { map } → { map }: one of the row's maps by name ('bedroom') or by its
+ * index in that list (1, '1' — the rot string's form); anything else — missing, unknown, off the list, not a string or a
+ * number — is the mode's own arena ('islands'). No other mode has this key.
  * A wave-run room (objective 'waves', COOP-01) also reads { wv, lw, df } → { waves, loneWolf, difficulty }: wv 5..8 (4 is 5,
  * 9 is 8; missing or non-numeric: 6), lw 1 = lone wolf (anything else: not), df 0..2 (default 0). No other mode has these keys.
  * A rotation room reads { rot } alone — its step list as one string (src/net/rotation.js: steps, modes and numbers checked
- * there, every step's numbers cleaned as above for that step's mode) — and → its first step's rules plus `steps`:
- * [{ mode, rules }], the whole list; an invalid or missing rot is the default rotation. That needs the rotation module
- * loaded (it registers itself: setRotationCleaner); without it → the rotation row's own defaults and steps [].
+ * there, every step's numbers cleaned as above for that step's mode, a ctf step's map with them) — and → its first
+ * step's rules plus `steps`: [{ mode, rules }], the whole list; an invalid or missing rot is the default rotation. That
+ * needs the rotation module loaded (it registers itself: setRotationCleaner); without it → the rotation row's own
+ * defaults and steps [].
  */
 export function cleanRules(raw, { caps = ROOM_CAPS, defaults = MATCH, overrides = null } = {}, mode) {
     const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
@@ -204,6 +231,7 @@ export function cleanRules(raw, { caps = ROOM_CAPS, defaults = MATCH, overrides 
     const most = teams ? Math.min(caps.humans, (row.humanTeam === undefined ? 2 : 1) * teamSize) : caps.humans;
     const maxHumans = clampInt(wireInt(r.mh), 1, most, most);
     const rules = { scoreLimit, timeLimitMs, teamSize, maxHumans };
+    if (row?.maps) rules.map = mapOf(r.map, row);
     if (row?.objective === 'waves') {
         rules.waves = clampInt(wireInt(r.wv), COOP.minWaves, COOP.maxWaves, COOP.defaultWaves);
         rules.loneWolf = wireInt(r.lw) === 1;
@@ -214,9 +242,13 @@ export function cleanRules(raw, { caps = ROOM_CAPS, defaults = MATCH, overrides 
 }
 /** A room's rules when its creator set none (and every default 'lobby' room): the defaults within the caps. */
 export const defaultRules = (caps = ROOM_CAPS, defaults = MATCH, mode, overrides = null) => cleanRules({}, { caps, defaults, overrides }, mode);
-/** GET /rooms row `rules`: the wire form { sl, tl (minutes, 0: none), ts, mh } of a room's rules; a wave-run room's also { wv, lw: 0 | 1, df }. */
+/**
+ * GET /rooms row `rules`: the wire form { sl, tl (minutes, 0: none), ts, mh } of a room's rules; a wave-run room's also
+ * { wv, lw: 0 | 1, df }, and the room of a mode with maps (ctf) also { map } — the arena's name, as cleanRules reads it back.
+ */
 export const rulesWire = rules => ({ sl: rules.scoreLimit, tl: Math.round(rules.timeLimitMs / 600) / 100, ts: rules.teamSize, mh: rules.maxHumans,
-    ...(rules.waves !== undefined ? { wv: rules.waves, lw: rules.loneWolf ? 1 : 0, df: rules.difficulty } : {}) });
+    ...(rules.waves !== undefined ? { wv: rules.waves, lw: rules.loneWolf ? 1 : 0, df: rules.difficulty } : {}),
+    ...(rules.map !== undefined ? { map: rules.map } : {}) });
 export const TEAMS = Object.freeze([
     { name: 'Red', color: 0xff4d4d, css: '#ff4d4d', bot: 0x8c1a1a },
     { name: 'Blue', color: 0x4da6ff, css: '#4da6ff', bot: 0x1a4d8c },
@@ -302,18 +334,24 @@ export const BOT_STARS = Object.freeze({ hard: 3, medium: 2, easy: 1 });
 
 /** Message types. C→S client to server, S→C server to client. */
 export const MSG = Object.freeze({
-    HELLO: 'hello',       // C→S  { v, mode, room, name, seed, rules?: { sl, tl, ts, mh, wv?, lw?, df?, rot? }, nem?, pilot? } — rules (cleanRules; tl in minutes, 0: none;
-                          //   wv / lw / df: a co-op room's waves, lone wolf and difficulty; rot: a rotation room's step list, one string —
-                          //   src/net/rotation.js, e.g. 'tdm.30.8.5.10,ctf.3.10.5.10,coop.6.0.0.5.5')
+    HELLO: 'hello',       // C→S  { v, mode, room, name, seed, rules?: { sl, tl, ts, mh, wv?, lw?, df?, map?, rot? }, nem?, pilot? } — rules (cleanRules; tl in minutes, 0: none;
+                          //   wv / lw / df: a co-op room's waves, lone wolf and difficulty; map: a ctf room's arena, 'islands' | 'bedroom'
+                          //   (MODES.ctf.maps), or its index in that list as the rot string carries it; rot: a rotation room's step list,
+                          //   one string — src/net/rotation.js, e.g. 'tdm.30.8.5.10,ctf.3.10.5.10.1,coop.6.0.0.5.5')
                           //   only count on the HELLO that creates a non-default room; nem: the pilot's nemesis callsign (career),
                           //   honoured only when it is a pool or single-player ace callsign (callsigns.js cleanNemesis); pilot: the
                           //   career's public look { rank, paint, decal, title, trail } (catalog.js cleanPilot on the server: rank 1..20,
                           //   catalog ids unlocked at that rank, anything else the default) — relayed in JOIN and WELCOME.players
     WELCOME: 'welcome',   // S→C  { units: { n: { weapon: damage } }, id, slot, team, score, mode, room, seed, hostId, spawn: {p, q}, players: [{ id, name, slot, team, pilot }],
-                          //        rules: { scoreLimit, timeLimitMs, teamSize, maxHumans } (the room's, cleanRules; a co-op room's also waves, loneWolf, difficulty),
+                          //        rules: { scoreLimit, timeLimitMs, teamSize, maxHumans } (the room's, cleanRules; a co-op room's also waves, loneWolf, difficulty;
+                          //        a ctf room's also map, the name of its arena),
                           //        world: 'ready' | 'pending' (the room's World Manifest), bots: BOT_ROSTER.bots (serverBots), unitHp: { n: hp } (damaged units, server unit authority),
-                          //        arena: the mode's arena object (src/net/arena.js ARENAS row: { id, flags, starts, bounds, caution, pickup, keepOut, routes }) the
-                          //        server plays by — clients draw from this copy, never from the table; ctf: the flags as in FLAG (without ev);
+                          //        arena: the arena descriptor (src/net/arena.js arenaWire) of the arena the server plays by: the islands row as it is
+                          //        ({ id, flags, starts, respawn, bounds, caution, pickup, keepOut, routes }), or for an authored arena (bedroom)
+                          //        { id, authored: true, solid: true, hash, flags, starts, respawn, bounds, caution, softInset, floor, ceiling,
+                          //        groundMargin, patrolY, pickup, keepOut? } — no solids, routes, passages or landings: a client resolves those
+                          //        from its own copy of the module by id and compares hash (arenaHash; a mismatch means the page is out of
+                          //        date). Clients draw from this copy, never from the table; ctf: the flags as in FLAG (without ev);
                           //        run: the wave run as in WAVE (co-op, once it has started); boss?: { kind, hp, maxHp } — the run's boss as the
                           //        server holds it, while the boss wave flies (as in HOST: whoever hosts brings it back at that hp);
                           //        a rotation room's also cur (the step's mode, a MODES key: mode stays 'rotation'), step (1-based) and steps (how
@@ -333,13 +371,15 @@ export const MSG = Object.freeze({
                           //   sh: [[bot, t, x, y, z, vx, vy, vz]] the real bot bullets fired since the last SNAP (server time t, origin, velocity; drawn as tracers),
                           //   fx: [[weapon, x, y, z, vx, vy, vz]] bot bomb / napalm drops
     CORRECT: 'correct',   // S→C  { p, q } — your reports were rejected; you are back at your last accepted pose
-    DOWN: 'down',         // C→S  { by, byTeam?, bot? } — shot down by a player (by = id), a bot (byTeam, bot = its name) or crashed; S→C { id, by, byTeam, bot, col?, w?, wall?, flak? } to the room
+    DOWN: 'down',         // C→S  { by, byTeam?, bot? } — shot down by a player (by = id), a bot (byTeam, bot = its name) or crashed; S→C { id, by, byTeam, bot, col?, w?, wall?, solid?, flak? } to the room
                           //   (where serverBots the server's last-hit record decides and byTeam / bot are ignored; by counts unless a bot hit came later;
                           //   col: true — a collision the server checked, by / bot the other plane; a client's col is never taken. The server may
                           //   send it for a player still flying, when it was rammed: that page goes down.
-                          //   wall: true — the pose the server accepted lies past the arena's hard bounds (ctf); flak: true — the stalemate's
-                          //   artillery has dealt this carrier its whole max HP. Both are the server's own word, sent for a player still
-                          //   flying, and nobody's kill: by, byTeam and bot are null, whatever hit that pilot before.
+                          //   wall: true — the pose the server accepted lies past the arena's hard bounds (ctf); solid: true — ctf, authored
+                          //   arena: the pose the server accepted lies inside a hard solid (walls, floor, ceiling or hard furniture; never
+                          //   the fan); flak: true — the stalemate's artillery has dealt this carrier its whole max HP. All three are the
+                          //   server's own word, sent for a player still flying, and nobody's kill: by, byTeam and bot are null, whatever
+                          //   hit that pilot before.
                           //   spectate: true (co-op) — no respawn follows: the wing's pool is empty, or the pilot joined during a wave
                           //   (then by, byTeam and bot are null and it was never flying); it comes back at the breather)
     SPAWN: 'spawn',       // S→C  { p, q } — respawn here (random point near your slot, respawnPoint())
@@ -391,7 +431,8 @@ export const MSG = Object.freeze({
                           //   scored), bonus (XP for each winner: CYCLE_BONUS_XP, 0 without one), ms } and cycleMs (= cycle.ms): the end lasts
                           //   that much longer (its `left` covers both) — the cycle winner's screen; the client commits the bonus once per ep and n
     MODE: 'mode',         // S→C rotation { cur, rules (the step's, cleanRules shape), wire (rulesWire of them), teams: [[id, team]] (every human's team
-                          //   in the new step), step (1-based), steps, arena: the step's arena object (as WELCOME.arena) | null, teamNames?: [a, b] }
+                          //   in the new step), step (1-based), steps, arena: the step's arena descriptor (as WELCOME.arena: the islands row, or an
+                          //   authored arena's stripped descriptor with its hash) | null, teamNames?: [a, b] }
                           //   — the room switched to its next step: every client re-wires its mode modules, takes its team and resets its
                           //   per-mode state. Just before it: BOT_DOWN gone for every bot of the old step and the new step's BOT_ROSTER; right
                           //   after it: MATCH warmup, SPAWN and the step's own state (FLAG, WAVE). Slots never change
