@@ -9,7 +9,8 @@ import { CALLSIGN_FIRST, CALLSIGN_SECOND } from '../src/net/callsigns.js';
 import { FLAG, flagTopY } from '../src/net/teamFlag.js';
 import { mulberry32 } from '../src/sim/rng.js';
 import { rewardAce, skillOf } from '../src/sim/ace.js';
-import { BOT_HIT_BUDGET_PER_S, BOT_HIT_CAPS, BOT_HIT_TOLERANCE, BOT_XP, FX_PER_SNAP, MAX_CATCHUP, MAX_CHASERS, MISSILE_CLAIM_MS, STEP_MS, createRoomSim } from '../server/sim/roomSim.mjs';
+import { BOT_HIT_BUDGET_PER_S, BOT_HIT_CAPS, BOT_HIT_TOLERANCE, BOT_XP, FX_PER_SNAP, MAX_CATCHUP, MAX_CHASERS, MISSILE_CLAIM_MS, SOFT_CD, SOFT_HP, SOFT_SLOW, SOLID_BOT_R, SOLID_WING_OUT, SOLID_WING_R,
+    STEP_MS, createRoomSim } from '../server/sim/roomSim.mjs';
 import { BOT_SLOTS, SPAWN_CLEARANCE, createBotDirector } from '../server/sim/botDirector.mjs';
 import { BOT_HIT_WINDOW_MS, GHOSTS_PER_PLAYER, LAST_HIT_MS, PLAYER_HIT_R, POSE_EXTRAPOLATE_MS, createCombat } from '../server/sim/combat.mjs';
 import { FALL_MIN, FALL_S, FLAK_DAMAGE, FLAK_PERIOD_MS, GROUND_RETURN_MS, STALEMATE_MS, createFlags } from '../server/sim/flags.mjs';
@@ -2397,6 +2398,91 @@ function wingRoom({ seed = 71, world = hillyWorld(), waves = 6, radius = 300, ce
         const behind = duel([-340, 100, 700], [-190, 100, 700]), open = duel([-300, 300, 300], [-150, 300, 300]);
         check('bedroomAcquireNeedsLineOfSight', behind.free && open.free && behind.dist === 150 && open.dist === 150 && behind.cover === 'desk.leftPanel' && open.cover === null
             && behind.alive && open.alive && behind.heldAt === -1 && open.heldAt >= 1, { behind, open });
+    }
+
+    // --- Task 3: what a solid does to a bot — the fan on server time, bedding, a hard thing -----------------------
+    // These three fly a bot INTO a solid on purpose, which the room's volume exists to prevent, so each takes the brain's
+    // steering aids out of its own sim, as the tracer of tests/solids.mjs does: the arena's turn-back line and the solids'
+    // avoidance. Its rally point lies more than 260 u beyond the surface it is flown into (a rally is dropped within 250 u,
+    // and a waypoint is only a steering target: it may lie inside or behind the solid).
+    const HEAD_SOUTH = [0, 1, 0, 0]; // nose along −Z
+    /** A bedroom room of one hand-placed rallying bot with no steering aids: { sim, world, bot, events }. */
+    const flownInto = ({ p, q, to, epochAt = 0, seed = 1 }) => {
+        const events = [], world = bedroomWorld({ epochAt });
+        const sim = createRoomSim({ world, rng: mulberry32(seed), arena: B, onEvent: ev => events.push(ev) });
+        delete sim.adapter.arena;
+        sim.adapter.volume.avoid = () => {};
+        const bot = sim.addBot({ name: 'Probe', team: 0, tierName: 'medium', p, q, rally: true, waypoint: new Vector3(...to), farms: false, quiet: true });
+        return { sim, world, bot, events };
+    };
+    /** The engine's own answer for a bot's contact shape at epoch time tMs: [kind, id] for its centre and its two wingtips. */
+    const shapeHits = (world, bot, tMs) => {
+        const p = bot.ace.group.position, w = new Vector3(1, 0, 0).applyQuaternion(bot.ace.group.quaternion).multiplyScalar(SOLID_WING_OUT);
+        return [[0, SOLID_BOT_R], [1, SOLID_WING_R], [-1, SOLID_WING_R]].map(([side, r]) => {
+            const out = {}, kind = world.solids.hit(p.x + w.x * side, p.y + w.y * side, p.z + w.z * side, r, tMs, out);
+            return [kind, kind ? out.id : null];
+        });
+    };
+
+    {   // bedroomFanKillsOnTime (D-07): a bot flown level across the fan's disc at the blades' height goes down on a blade, on
+        // the very step the engine — asked at world.toEpoch(that step's stamp) — says a blade is in its contact shape, and on
+        // no step before. Half a blade pitch later in epoch time (an eighth of a turn: 1125 ms) the same flight dies on
+        // another step: the fan follows the epoch, not the sim's frame count
+        const flight = epochAt => {
+            const { sim, world, bot, events } = flownInto({ p: [0, 660, -205], q: HEAD_Z, to: [0, 660, 400], epochAt });
+            let frame = -1, early = 0, onBlade = false;
+            for (let i = 1; i <= 400 && frame < 0; i++) {
+                const stamp = i * STEP_MS;
+                sim.step(1, stamp);
+                const hits = shapeHits(world, bot, world.toEpoch(stamp));
+                if (bot.alive) { if (hits.some(([kind]) => kind !== 0)) early++; continue; }
+                frame = i;
+                onBlade = hits.some(([kind, id]) => kind === 2 && id === 'fan');
+            }
+            const p = bot.ace.group.position;
+            return { frame, early, onBlade, solid: events[0]?.solid ?? null, crash: events[0]?.crash === true, events: events.length, at: [r1(p.x), r1(p.y), r1(p.z)],
+                rho: r1(Math.hypot(p.x - B.fan.c[0], p.z - B.fan.c[2])), angle: +world.solids.fanAngle(world.toEpoch(frame * STEP_MS)).toFixed(3) };
+        };
+        const a = flight(0), b = flight(B.fan.periodMs / 8), again = flight(0);
+        const died = r => r.frame > 0 && r.events === 1 && r.solid === 'fan' && r.crash && r.onBlade && r.early === 0 && r.rho > B.fan.hub && r.rho <= B.fan.tip + SOLID_WING_OUT + SOLID_WING_R;
+        check('bedroomFanKillsOnTime', died(a) && died(b) && a.frame !== b.frame && again.frame === a.frame && B.fan.periodMs / 8 === 1125, { epoch0: a, epoch1125: b });
+    }
+
+    {   // bedroomSoftBedding (D-06): a bot flown into the mattress's north face is not downed. At the first contact it loses
+        // exactly SOFT_HP, is pushed out of the bedding and slowed to SOFT_SLOW × its speed; it keeps pressing in and keeps
+        // touching, and loses SOFT_HP again no sooner than SOFT_CD frames after the last time — never more often. Left
+        // there, the bedding wears it down: it goes down on the mattress, a crash and nobody's kill
+        const { sim, world, bot, events } = flownInto({ p: [-100, 90, -300], q: HEAD_SOUTH, to: [-100, 90, -700] });
+        const ace = bot.ace, hp0 = ace.hp, costs = []; // [frame, HP lost]
+        const pushedTo = B.solids.find(s => s.id === 'bed.mattress').max[2] + SOLID_BOT_R + 0.5; // where a touch leaves its centre: 0.5 u clear of the face
+        let first = null, touches = 0, clear = true;
+        for (let i = 1; i <= 400 && (first === null || i < first.frame + 150); i++) {
+            const hp = ace.hp, speed = ace.fl.speed;
+            sim.step(1, i * STEP_MS);
+            const touched = Math.abs(ace.group.position.z - pushedTo) < 1e-9; // flying in, it only ever ends a step there by being pushed out
+            if (touched) touches++;
+            if (bot.alive && shapeHits(world, bot, world.toEpoch(sim.clock)).some(([kind]) => kind !== 0)) clear = false; // after every step it is out of the bedding
+            if (ace.hp !== hp) costs.push([i, hp - ace.hp]);
+            if (touched && first === null) first = { frame: i, lost: hp - ace.hp, speedBefore: speed, speedAfter: ace.fl.speed, softHits: bot.softHits, z: r1(ace.group.position.z), events: events.length };
+        }
+        const gaps = costs.slice(1).map(([f], k) => f - costs[k][0]), window = { alive: bot.alive, events: events.length, softHits: bot.softHits, hp: ace.hp };
+        let frames = sim.frame;
+        while (bot.alive && frames < 3000) sim.step(1, ++frames * STEP_MS); // left pressing into the bedding
+        const end = events[0] ?? null;
+        check('bedroomSoftBedding', first !== null && first.lost === SOFT_HP && first.softHits === 1 && first.events === 0 && first.speedAfter <= SOFT_SLOW * first.speedBefore + 1e-12
+            && first.z > -363 && first.z < -350 && clear && costs.length >= 2 && costs.every(([, lost]) => lost === SOFT_HP) && gaps.every(g => g >= SOFT_CD) && gaps[0] < 2 * SOFT_CD
+            && touches > costs.length && window.alive && window.events === 0 && window.softHits === costs.length && window.hp === hp0 - SOFT_HP * costs.length
+            && events.length === 1 && end.type === 'botDown' && end.solid === 'bed.mattress' && end.crash === true && end.by === null && bot.softHits === Math.ceil(hp0 / SOFT_HP),
+        { first, costs: costs.map(([f]) => f), gaps, touches, clear, window, end, downAt: sim.frame, softHits: bot.softHits });
+    }
+
+    {   // bedroomHardIsDeath (D-06): the same flight into something hard — the bed's headboard — is a crash at once
+        const { sim, bot, events } = flownInto({ p: [-100, 200, -550], q: HEAD_SOUTH, to: [-100, 200, -1100] });
+        let frame = -1;
+        for (let i = 1; i <= 600 && frame < 0; i++) { sim.step(1, i * STEP_MS); if (!bot.alive) frame = i; }
+        const ev = events[0] ?? null, p = bot.ace.group.position;
+        check('bedroomHardIsDeath', frame > 0 && events.length === 1 && ev.type === 'botDown' && ev.solid === 'bed.headboard' && ev.crash === true && ev.by === null && !('col' in ev)
+            && bot.softHits === 0 && p.z > -800 && p.z < -790 && Math.abs(p.y - 200) < 10, { frame, at: [r1(p.x), r1(p.y), r1(p.z)], event: ev, softHits: bot.softHits });
     }
 }
 

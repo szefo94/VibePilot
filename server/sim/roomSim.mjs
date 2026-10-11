@@ -20,15 +20,13 @@
 //     levelCap  the mode's in-match level cap (MATCH-06, D-09; server.mjs passes MODES[mode].levelCap — TDM: 3) or null:
 //               a bot's level keeps counting past it, but its max HP and skill stop rising (the adapter's optional
 //               levelCap, read by the shared brain). Null (the default) leaves bots uncapped, as before
-//     world     the RoomWorld (server/world.mjs): { ready, heightAt(x, z), pickups: { collectibles, markers }, units }.
-//               An authored world (createAuthoredWorld: the bedroom) also has `solids` and `toEpoch`: after its brain has
-//               stepped, each living bot's contact shape — its centre (SOLID_BOT_R) and its two wingtips (SOLID_WING_OUT
-//               along its right wing, SOLID_WING_R) — is tested against the solids at the step's epoch time, and a hard
-//               contact downs it at once: a crash, nobody's kill, with the solid's id ('room' for a wall, the floor or the
-//               ceiling). Something soft forgives instead (SOFT_HP, SOFT_CD, SOFT_SLOW). That test runs before the arena's
-//               wall, so in a solid arena the shell is always what a bot dies on. Over such a world the brain also gets
-//               `adapter.volume` and the bots' weapons the solids as cover (see "Solids" below). A world without `solids`
-//               runs exactly the instructions it did
+//     world     the RoomWorld (server/world.mjs): { ready, heightAt(x, z), pickups: { collectibles, markers }, units,
+//               solids?, toEpoch?, ceiling?, groundMargin?, patrolY? }.
+//               The optional five are an authored world's (createAuthoredWorld: the bedroom): `solids` the engine over
+//               its furniture, room shell and fan (src/sim/solids.js), `toEpoch(simMs)` the sim clock as epoch
+//               milliseconds — the fan's time — and the room's ceiling, floor margin and patrol height. Over such a world
+//               the bots die on what is hard, are forgiven by what is soft, steer round the furniture and find it in the
+//               way of their fire (see "Solids" below). A world without `solids` runs exactly the instructions it did
 //     rng       the room's random source (src/sim/rng.js mulberry32): every bot draw comes from it, in step order
 //     onEvent   called synchronously with { type: 'botDown', bot, name, team, lvl, by, crash?, col?, solid? } (by: who shot it; col: the
 //               plane it collided with, a bot id or a human id — server.mjs credits that pilot when it is an enemy, BOT-10;
@@ -55,7 +53,7 @@
 // partner (col), and the human with it; server.mjs credits each with the other's kill (BOT-10). A damage claim from a shooter whose last pose report is too old for the bots to hit it is
 // refused (reporting).
 //
-// Bots are { id: 'b<n>', index, name, team, tierName, spec, ace, alive }; index: how many bots were added before it (stable;
+// Bots are { id: 'b<n>', index, name, team, tierName, spec, ace, alive, softAt, softHits }; index: how many bots were added before it (stable;
 // it staggers the objective's thinks); ace = createAce(...) with a bare Object3D body, its tier
 // stored on it (ace.tier = RIVAL_SKILL[tierName]) and read through adapter.tier(ace) — never from browser settings.
 // Bots step in stable id order, so one seed gives one match.
@@ -88,8 +86,19 @@
 // setFarmFilter(ids) narrows farmUnits to the units named (a co-op wave's ground objective: the allied bots bomb the base
 // the wing is sent against and no other); null — the default — is every unit, as in TDM.
 //
-// Solids (Phase 8, D-05, D-08, D-10) — only over a world with `solids` (an authored world: the bedroom); on the islands
+// Solids (Phase 8, D-05 to D-08, D-10) — only over a world with `solids` (an authored world: the bedroom); on the islands
 // none of this exists and the adapter has no `volume` key.
+// The contact test: after its brain has stepped, each living bot's contact shape — its centre (SOLID_BOT_R) and its two
+// wingtips (SOLID_WING_OUT out along its right wing, either side, SOLID_WING_R each) — is tested against the solids at
+// world.toEpoch(the step's stamp). It runs before the arena's wall, so in a solid arena the shell is what a bot dies on.
+//   hard   (the desk, a wall, the floor, the fan — whose blades stand where that epoch time puts them, D-07): down at
+//          once — a crash, nobody's kill — with botDown.solid the solid's id ('room' for the shell, 'fan' for a blade)
+//   soft   (bedding, the curtain, the plush toy; D-06): no crash. The bot is pushed out along the contact's normal until
+//          it is 0.5 u clear and its speed is multiplied by SOFT_SLOW, on every frame it touches; and it loses SOFT_HP,
+//          at most once per SOFT_CD frames (bot.softAt: the frame of the last cost). bot.softHits counts those costs for
+//          the life of the bot's record (a statistic for tests/ctf-balance.mjs; respawns do not reset it). Worn down to 0
+//          HP it goes down as on a hard thing, botDown.solid naming the soft one. Where the push leaves it against
+//          something hard, that is a crash on the same step
 // adapter.volume is the shared brain's optional world.volume (src/sim/ace.js):
 //   ceiling, groundMargin, patrolY   the world's own (the room's ceiling in place of the islands' sky; a floor margin small
 //                                    enough for the gap under the bed; the height patrol legs are drawn around)
