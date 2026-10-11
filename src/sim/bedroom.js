@@ -31,7 +31,8 @@
  * 8 u; each flag's y the surface under it, its pickup cylinder clear of anything hard; the starts and respawn disks in
  * open air for a bot's 19 u wing reach; the fan's blades at least 100 u under the ceiling; the under-bed and under-desk
  * gaps free; every route node, loop node, hold circle and passage exit in open air and reached by a bot-sized flood fill
- * from both starts; the routed passages at least 60 × 40 clear; the same count of attack routes for each team (D-03).
+ * from both starts; the routed passages at least 60 × 40 clear; the same count of attack routes for each team (D-03);
+ * every landing spot flat and open to the ceiling over its whole disk, its approach chain in open air and reached.
  * Where a number and a rule disagree, the number moves.
  *
  * src/sim is DOM-free (ESLint enforces it): no browser globals, imports only ./*.js, ../config.js and
@@ -177,6 +178,19 @@ const toys = [
  *     defend.nodes  by team: four points round the own flag, defend.radius from it, 190 over its surface
  *   passages  the room's gaps, { id, routed, box: { min, max }, exits: [a, b] }: `routed` ones carry a bot route; the
  *             others are a human's shortcut only (D-10). A human inside a box is cut off at its two exits (D-13)
+ *   landings  where a parachuting flag may settle (D-12; server/sim/flags.mjs), { id, x, z, r, y, approach }: a flat disk
+ *             of radius r round (x, z) on one surface, y its height — the bedding round the Red pole and at the bed's
+ *             north-east corner, the bare desk top round the Blue pole and left of the keyboard, the chair's seat, and
+ *             six areas of bare floor: two along the west wall, two in the strip along the east wall, one between the
+ *             bed and the chandelier, one between the chair and the desk. A flag let go over a disk falls onto it, one
+ *             let go within the engine's SLIDE_MAX of a disk's edge slides to it, and one with no disk in reach goes
+ *             home — the room's corners, the air over both groups of toys, under the bed and under the desk. The disks
+ *             do not overlap; each centre is at least 100 u from every toy.
+ *             `approach` is the bots' marked way down to a flag that lies there (server/sim/roles.mjs), [x, y, z] nodes
+ *             from open air to 35 u or so over the surface, each lower than the one before, the last 75 to 110 u short of the
+ *             centre: the pass through the flag is flown along the line from that node on — westbound over the bed's
+ *             pole and eastbound over the desk's, as the attackers cross them, into the chair's seat from its open
+ *             north side, and along the wall in both strips — so that what stands beyond the flag is open air
  */
 export const BEDROOM = Object.freeze({
     id: 'bedroom',
@@ -250,5 +264,18 @@ export const BEDROOM = Object.freeze({
         { id: 'behindMonitor', routed: false, box: { min: [-80, 247, 790], max: [80, 400, 825] }, exits: [[-112, 320, 800], [112, 320, 800]] },
         { id: 'chandelier', routed: false, box: { min: [-130, 500, -130], max: [130, 600, 130] }, exits: [[-185, 540, 0], [185, 540, 0]] },
         { id: 'chairBase', routed: false, box: { min: [-20, groundLevel, 50], max: [180, 160, 250] }, exits: [[-65, 60, 150], [225, 60, 150]] },
+    ],
+    landings: [
+        { id: 'bed.flag', x: 0, z: -650, r: 140, y: 115, approach: [[330, 300, -470], [230, 200, -590], [110, 150, -640]] }, // 10 u short of the headboard; the plush is 155 u north-west of its edge
+        { id: 'bed.east', x: 150, z: -470, r: 90, y: 115, approach: [[160, 300, -130], [155, 200, -280], [150, 150, -385]] },
+        { id: 'desk.flag', x: 0, z: 648, r: 50, y: 247, approach: [[-290, 400, 560], [-170, 320, 640], [-75, 285, 662]] }, // between the desk's south edge and the keyboard
+        { id: 'desk.left', x: -175, z: 680, r: 50, y: 247, approach: [[-350, 400, 470], [-330, 320, 600], [-265, 285, 675]] },
+        { id: 'chair.seat', x: 80, z: 150, r: 60, y: 190, approach: [[80, 330, 480], [80, 260, 360], [80, 225, 245]] }, // between the armrests, in at the open north side
+        { id: 'floor.west.south', x: -220, z: -170, r: 80, y: groundLevel, approach: [[-250, 260, 330], [-235, 40, 60], [-225, -15, -70]] },
+        { id: 'floor.west.north', x: -220, z: 120, r: 80, y: groundLevel, approach: [[-250, 260, -330], [-235, 40, -110], [-225, -15, 30]] },
+        { id: 'floor.middle', x: -60, z: -250, r: 60, y: groundLevel, approach: [[-300, 240, 60], [-270, 60, -150], [-160, -15, -240]] },
+        { id: 'floor.north', x: 130, z: 460, r: 80, y: groundLevel, approach: [[330, 220, 180], [310, 60, 360], [230, -15, 440]] },
+        { id: 'floor.east.north', x: 320, z: 150, r: 50, y: groundLevel, approach: [[320, 260, 560], [320, 40, 360], [320, -15, 240]] },
+        { id: 'floor.east.south', x: 320, z: -240, r: 50, y: groundLevel, approach: [[330, 260, -640], [325, 40, -450], [320, -15, -330]] },
     ],
 });

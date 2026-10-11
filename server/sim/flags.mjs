@@ -17,6 +17,18 @@
 //               world's heightAt takes two arguments and ignores the third
 //   → { flags, step, drop, reset, snapshot, _debugNow }
 //
+// Landing spots (Phase 8, D-12) — a third rule, taken only when the arena row marks them (arena.landings: flat disks
+// { id, x, z, r, y, approach }, src/sim/bedroom.js); the islands mark none and run the instructions they always did.
+// A released flag settles only on a spot it can FALL onto: one whose surface lies at or below the height the flag is
+// let go at (spot.y <= y) and whose drop column is clear where the flag would come down (heightAt(px, pz, y) === spot.y).
+// Let go over such a spot it falls straight down; within SLIDE_MAX of such a spot's edge it slides there first — its drop
+// point p0 is then SLIDE_INSET inside that edge, not under the carrier — and with no such spot in reach (a dead corner,
+// the gap under the desk or under the bed, whose tops are over the carrier's head) it is home at once, as a flag
+// released beyond the caution line is. So a flag never comes to rest beneath furniture.
+//   SLIDE_MAX                                  how far outside a spot's edge a flag still slides to it
+//   nearestLanding(arena, x, z, y, heightAt)   the nearest spot a flag let go at (x, y, z) can fall onto → { spot, d, px, pz } or null
+//   spotAt(arena, x, z)                        the spot whose disk contains (x, z), or null — where a loose flag lies (roles.mjs)
+//
 // A flag is { team, state, by, p: [x, y, z], since, pole, p0, t0, vy, floor }:
 //   home      on its pole (pole: { x, z, base, top }); p is the middle of the cloth
 //   carried   by plane `by` ('p<id>' a human, a bot id); p follows the carrier
@@ -27,7 +39,7 @@
 //
 // A released flag falls at max(FALL_MIN, height over the floor / FALL_S) units a second: about FALL_S seconds from any
 // height, sooner from a low one. Released beyond the caution line (zoneOf is not 'safe') it does not fall: it is home at
-// once, so no flag ever comes down in the buffer or past the wall.
+// once, so no flag ever comes down in the buffer or past the wall. That rule is asked first, in every arena.
 //
 //   step(dtMs, planes)   planes: [{ key, team, p: [x, y, z], alive }] — humans by id, then bots in sim order. In this order:
 //     1. a flag on the ground for GROUND_RETURN_MS goes home                     → { type: 'return', team, by: null }
@@ -48,8 +60,10 @@
 //        delivers the damage. The moment either flag leaves its carrier — a drop, a capture, a reset — the stalemate is
 //        over and a later one starts its STALEMATE_MS afresh. A flag never goes home for a stalemate.
 //     `team` is the flag's team, except for a capture: there it is the team that scored.
-//   drop(key)    plane `key` is gone: the flag it carried is released → { type: 'drop', team, by } (it falls), or
-//                { type: 'return', team, by: null, reason: 'outside' } (beyond the caution line: home at once), or null (none carried)
+//   drop(key)    plane `key` is gone: the flag it carried is released → { type: 'drop', team, by } (it falls — in a room
+//                with landing spots from a drop point that may have slid to the nearest spot's edge), or
+//                { type: 'return', team, by: null, reason: 'outside' } (beyond the caution line, or in such a room with
+//                no spot to fall onto in reach: home at once), or null (none carried)
 //   reset()      both flags home, poles on the current terrain — or on the surface an authored site names (a fresh match; the World Manifest arriving)
 //   snapshot()   { now, flags: [{ team, state, by, p }], stalemate } — a falling flag also carries { p0, t0, vy, floor };
 //                stalemate is null, or { since, next }: this clock when both flags were first carried, and at the next burst — FLAG / WELCOME.ctf
@@ -70,7 +84,44 @@ const LANDED = 0.005;
  */
 export const STALEMATE_MS = 60000, FLAK_PERIOD_MS = 3000, FLAK_DAMAGE = Object.freeze([8, 12, 16, 20, 24, 28, 32, 36, 40]);
 
+/**
+ * How far outside a landing spot's edge a released flag still slides to it (D-12, a room with arena.landings): farther
+ * from every spot it can fall to, it goes home at once.
+ */
+export const SLIDE_MAX = 150;
+/** A slid flag comes down this far inside its spot's edge. */
+const SLIDE_INSET = 5;
+
 const r2 = v => +v.toFixed(2), r4 = v => +v.toFixed(4);
+
+/** The landing spot of `arena` whose disk contains (x, z) — pure geometry, whatever its height — or null (also without arena.landings). */
+export function spotAt(arena, x, z) {
+    for (const spot of arena.landings ?? []) if (Math.hypot(x - spot.x, z - spot.z) <= spot.r) return spot;
+    return null;
+}
+
+/**
+ * Where a flag let go at (x, y, z) may settle (D-12): the nearest QUALIFYING landing spot of `arena`, as
+ * { spot, d, px, pz } — d how far (x, z) lies outside the spot's edge (0 inside it), (px, pz) where the flag comes down:
+ * (x, z) itself over the spot, else the point SLIDE_INSET inside the spot's edge on the line from its centre to (x, z).
+ * A spot qualifies only when a flag can fall onto it from there: its surface lies at or below the release height
+ * (spot.y <= y — a flag only falls down, so the desk's top is no candidate from the gap under the desk, nor the bed's from
+ * under its frame) and the drop column is clear at the landing point (heightAt(px, pz, y) === spot.y: the highest surface
+ * at or below the release height there is the spot's own, so nothing lies between the parachute and the spot).
+ * Among equals the spot listed first. null when none qualifies or the arena marks no landings. The caller holds d to SLIDE_MAX.
+ */
+export function nearestLanding(arena, x, z, y, heightAt) {
+    let best = null;
+    for (const spot of arena.landings ?? []) {
+        if (!(spot.y <= y)) continue;
+        const dx = x - spot.x, dz = z - spot.z, c = Math.hypot(dx, dz), d = Math.max(0, c - spot.r);
+        if (best && d >= best.d) continue;
+        const k = d === 0 ? 1 : (spot.r - SLIDE_INSET) / c, px = d === 0 ? x : spot.x + dx * k, pz = d === 0 ? z : spot.z + dz * k;
+        if (heightAt(px, pz, y) !== spot.y) continue;
+        best = { spot, d, px, pz };
+    }
+    return best;
+}
 
 export function createFlags({ arena, heightAt }) {
     const flags = [0, 1].map(team => ({ team, state: 'home', by: null, p: [0, 0, 0], since: 0, pole: null, p0: null, t0: 0, vy: 0, floor: 0 }));
@@ -93,8 +144,14 @@ export function createFlags({ arena, heightAt }) {
      */
     function release(f) {
         calm(); // the first carrier down ends the stalemate, even if the flag is caught again in the very next step
-        const by = f.by, [x, y, z] = f.p;
+        const by = f.by, y = f.p[1];
+        let x = f.p[0], z = f.p[2];
         if (zoneOf(arena, x, z) !== 'safe') { toHome(f); return { type: 'return', team: f.team, by: null, reason: 'outside' }; }
+        if (arena.landings) { // D-12: a room that marks where a flag may settle — onto the nearest spot it can fall to, or home
+            const near = nearestLanding(arena, x, z, y, heightAt);
+            if (!near || near.d > SLIDE_MAX) { toHome(f); return { type: 'return', team: f.team, by: null, reason: 'outside' }; }
+            x = near.px; z = near.pz; // over the spot already, or slid to just inside its edge: the fall is straight down from here
+        }
         const floor = r2(Math.max(heightAt(x, z, y), waterLevel) + 1), top = Math.max(y, floor); // the surface under the height it is let go at; a carrier that crashed lets go on the floor
         f.state = 'falling'; f.by = null; f.since = 0;
         f.floor = floor; f.p0 = [x, top, z]; f.t0 = clock; f.vy = -Math.max(FALL_MIN, (top - floor) / FALL_S);
