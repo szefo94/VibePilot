@@ -1,6 +1,6 @@
 // Multiplayer browser checks: a real server and two headless players (host + guest), driven through the live ES
 // modules with dynamic import(). Covers team deathmatch (teams, the server's bots, the flag, kills/deaths, score) and Ace Hunt
-// in PvP, the host-run boss relay (boss, minions, shared reward), the co-op wave run (banner, pool, READY, spectating, medkits, the ground objective, results, the boss wave and its handover), the room picker and the client served
+// in PvP, the host-run boss relay (boss, minions, shared reward), the co-op wave run (banner, pool, READY, spectating, medkits, the ground objective, results, the boss wave, its handover and its leaving with a lost run), the room picker and the client served
 // like GitHub Pages (another origin, under /VibePilot/) with ?mp=ws://<server>/. Run with `npm run test:mp-browser`; set BROWSER_PATH to a Chromium-based browser (see browser-probes.mjs).
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
@@ -1315,6 +1315,28 @@ try {
             && !after.real && !after.proxy && after.score - score0 < 300, // no page paid itself the boss (its own reward would be 850 or more)
         { started, swept, bothFly, hostFirst, bossWave, snap: { w: snap.w, boss: K, hpMul: snap.hpMul, escort: snap.escort }, escorts, hostUp, hb, target, heldUp, proxyUp, gb, banner, gHud, hp0, hitHeld, held, handed, hostNow, nb, heldAfter,
             low, rounds, won, paidBefore, end: { won: end.won, bossCleared: end.bossCleared, xp: end.xp }, results, statsLine, after: { real: after.real, proxy: after.proxy, score: after.score }, score0 });
+
+        // coopBossLeavesLostRun: a run's boss never escapes by itself — so when its run ends without its defeat it must not
+        // stay. The next run (the results run out), jumped to its boss wave: the boss is up on the host's page; the pool is
+        // emptied and the wing's one human goes down — the run is lost, the boss turns to leave and is gone a few seconds
+        // later, and the run after that starts with no boss in the air and none held on the server
+        {
+            const next = await untilHere(() => broom().match.phase === 'live' && run()?.w === 1 && run().state === 'wave', 60000);
+            run()._debugSkipTo(of, 'kaiju');
+            const up = await until(BG, async () => { const { bossStatus } = await import('./src/entities/bosses.js'), { airUnits } = await import('./src/entities/registry.js'); return bossStatus()?.kind === 'kaiju' && airUnits.some(a => a.isBoss); }, undefined, 60000);
+            const heldNow = await untilHere(() => broom().boss?.kind === 'kaiju', 20000), fresh = await bossOf(BG);
+            run()._debugPool(0);
+            await BG.evaluate(async () => (await import('./src/game/respawn.js')).playerDown());
+            const lost = await untilHere(() => broom().match.phase === 'end' && broom().match.end?.won === false && broom().match.end.reason === 'lost', 30000);
+            const leaves = await until(BG, async () => { const { airUnits } = await import('./src/entities/registry.js'); const au = airUnits.find(a => a.isBoss); return !au || au.boss.phase === 'leave'; }, undefined, 60000);
+            const gone = await until(BG, async () => { const { bossStatus } = await import('./src/entities/bosses.js'), { airUnits } = await import('./src/entities/registry.js'); return !bossStatus() && !airUnits.some(a => a.isBoss); }, undefined, 60000);
+            const again = await untilHere(() => broom().match.phase === 'live' && run()?.w === 1 && run().state === 'wave' && run().kind === 'wing', 60000);
+            await wait(1500);                                                    // well past the host's next retry: nothing comes back
+            const clean = await bossOf(BG);
+            check('coopBossLeavesLostRun', next && up && heldNow && fresh.real && fresh.noEscape === true && fresh.unitMax === fresh.base && lost && leaves && gone && again
+                && broom().boss === null && !clean.real && !clean.proxy && clean.kind === null,
+            { next, up, heldNow, fresh: { real: fresh.real, noEscape: fresh.noEscape, unitMax: fresh.unitMax, base: fresh.base }, lost, leaves, gone, again, held: broom().boss, clean: { real: clean.real, proxy: clean.proxy, kind: clean.kind } });
+        }
         await BG.context().close();
     }
 
