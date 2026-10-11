@@ -124,7 +124,11 @@
   **Suggested fix:** if the panel is wanted back in TDM / PvP: `mission: enemies && !curMode().objective` — the quest plot stays off either way.
 
 - Allied bots of a co-op wing fly to the middle of the map and clear waves by themselves
-  status: open
+  status: resolved
+  **Resolved in:** 04-06, Task 3 (`createAllyObjective`, server/sim/roles.mjs): the wing's bots hold a loose formation on the nearest
+  living human and no longer rally to the centre pole. Measured with the same scripted human (seeds 1–4, 240 s): the allies are within
+  700 of it 86–98 % of the time (28–45 % before) at a mean distance of 307–443 (784–967 before). What is left — they still clear a
+  wave around a human who does not fight — is the item "A wing's bots clear a wave around a human who does not fight" below.
   **Found during:** 04-05, a measurement outside the suite (one scripted human circling its start, never shooting, four allies, seeds 1–4).
   **What:** the wing's bots are the director's TDM bots: they rally to the centre pole, patrol there and farm the bases. The run's
   enemies come for whoever is nearest (radar), reach the human in 11–35 s and hit it a few times, but most of the fighting is bot
@@ -143,3 +147,43 @@
   playtest, with the first waves' size.
   **Suggested fix:** if it reads as an ambush: draw the side again when the clamped arc ends up nearer than, say, 1000.
 
+- A wing's bots clear a wave around a human who does not fight
+  status: open
+  **Found during:** 04-06, a measurement outside the suite (one scripted human circling its start, never shooting, four allies, a
+  five-wave run, every breather skipped, 240 s, seeds 1–4).
+  **What:** with the allied formation the wing's bots stay with the human, and the run's enemies come to the wing — so the fight is
+  around the human, and the bots win it without the human firing: wave 1 was cleared after 20–59 s and four or five waves in 240 s on
+  every seed (7–12 allied bot deaths, 7–22 hits on the human). D-31 asks that they "never win a wave alone from afar": it is no
+  longer from afar, but it is still without the human.
+  **Why deferred:** D-31 also wants them to "fight what attacks them", and how much of a wave the bots should carry is the pacing
+  judgment of the Phase 4 playtest (with the wave sizes, Pitfall 11). Nothing in 04-06's plan limits their fighting.
+  **Suggested fix:** if the bots carry too much: a weaker wing (the director's slots are hard, medium, medium, easy, easy), or a
+  target filter in `createAllyObjective` — only enemies within some range of their human, or only those that attack the wing.
+
+- A benched pilot is told it is "respawning", and a pilot who joins during a wave sees a crash at its own start
+  status: open
+  **Found during:** 04-06, Task 1 (the server's DOWN with `spectate: true`).
+  **What:** `src/mp/index.js` prints "You went down — respawning" / "Shot down by … — respawning" for every DOWN of this pilot, also
+  when the pool is empty and no respawn follows until the breather; and a pilot who joins during a wave is put down by the page's
+  ordinary `playerDown()` — an explosion at its own start point and the same "went down" line on everyone's screen. The wave banner
+  does say "SPECTATING <name> · WAVE n / N" and the pool reads "♥ 0 lives".
+  **Why deferred:** `src/mp/index.js` is not in 04-06's file list, and the wording belongs with the other texts (plan 08).
+  **Suggested fix:** in the DOWN handler, for `spectate`: "out until the wave is cleared" for a fallen pilot, "<name> joined — in at
+  the next wave" for a newcomer, and put a newcomer's page down without the explosion.
+
+- READY has no gamepad button
+  status: open
+  **Found during:** 04-06, Task 1.
+  **What:** a breather is skipped when every living pilot is ready. A pilot says so with the READY button in the wave banner (a click
+  or a touch) or with Enter; a pilot flying with a gamepad only has neither, so a wing with such a pilot waits the full twenty seconds.
+  **Why deferred:** gamepad actions live in `src/controls/` and `src/input.js`, outside 04-06's file list; the breather still ends by
+  itself.
+  **Suggested fix:** in a breather, the pad's confirm button (prompts.js `styleFor`) sends READY while no menu is open.
+
+- The radar names a group of medkits or targets with a square, not on the rings
+  status: open
+  **Found during:** 04-06, Task 2 (the plan's `{ shape: 'ring', label: '+ MEDKIT' }`).
+  **What:** `src/ui/minimap.js` draws a ring blip without its label (only squares and aces are named). `src/mp/waveHud.js` therefore
+  adds, beside the rings, one small labelled square at the middle of the medkits and one at the middle of the base's units.
+  **Why deferred:** `minimap.js` is single-player code outside 04-06's file list; the square does the job.
+  **Suggested fix:** let the ring branch of `updateMinimap` push `b.label` to `namedLabels`, then drop the two squares.
