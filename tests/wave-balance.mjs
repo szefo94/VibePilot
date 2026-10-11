@@ -26,9 +26,12 @@
 // wave's base themselves. A proxy that goes down is a human down: the run's pool decides (a life and back after 3 s, or
 // the bench until the breather); the run is lost as on the server. In the breather every pilot of the wing that flies is
 // repaired (a pilot who took its medkit) and the breather is skipped (everyone ready).
+// The last wave is the boss's (COOP-04), and no boss flies here: a host's page runs it, not the server. The harness flies
+// that wave's escort wing only and counts the wave — and the run — as won when the escort is down, so the last row
+// measures the escort, never the boss.
 // Per wave it records: cleared or not, the proxies' downs, and the simulated seconds it took.
 import { parseArgs } from 'node:util';
-import { LIMITS, MODES, teamRespawn, teamSpawn } from '../src/net/protocol.js';
+import { BOSS_RULES, LIMITS, MODES, teamRespawn, teamSpawn } from '../src/net/protocol.js';
 import { COOP, composeWave, waveBudget } from '../src/net/coopRun.js';
 import { mulberry32 } from '../src/sim/rng.js';
 import { createRoomSim } from '../server/sim/roomSim.mjs';
@@ -93,7 +96,11 @@ function playRun({ humans, difficulty, seed }) {
                 for (const b of sim.bots.values()) if (b.team === 0 && b.alive) b.ace.hp = b.ace.maxHp;
                 run._debugNow(COOP.breatherMs);
             } else if (ev.type === 'wave') { waves.push(cur); cur = { w: ev.w, kind: ev.kind, cleared: false, downs: 0, from: frame, seconds: null }; }
-            else if (ev.type === 'won' || ev.type === 'lost') result = ev.type;
+            else if (ev.type === 'lost') result = 'lost';
+        }
+        // The boss wave: no boss here — its escort down stands in for the defeat the server would accept
+        if (result === 'cap' && run.kind === 'boss' && run.state === 'wave' && run.snapshot().alive + run.snapshot().queued === 0 && run.onBossDefeated()) {
+            cur.cleared = true; cur.seconds = (frame - cur.from) / 60; result = 'won';
         }
     }
     if (cur.seconds === null) cur.seconds = (frame - cur.from) / 60;
@@ -107,8 +114,9 @@ for (const h of HUMANS) for (const df of DIFFICULTY) {
     const played = [];
     for (let seed = 1; seed <= RUNS; seed++) { const r = playRun({ humans: h, difficulty: df, seed }); played.push(r); runs.push({ h, df, seed, result: r.result, seconds: r1(r.seconds), livesUsed: r.livesUsed, reached: r.waves.length }); }
     for (let w = 1; w <= WAVES; w++) {
-        const seen = played.map(r => r.waves.find(x => x.w === w)).filter(Boolean), c = composeWave(waveBudget(w, h, { difficulty: df, waves: WAVES }), w, WAVES);
-        rows.push({ h, df, w, wing: `${c.total} (${c.hard}/${c.medium}/${c.easy})`, ground: seen.some(x => x.kind === 'ground'), reached: seen.length, clearRate: Math.round(100 * seen.filter(x => x.cleared).length / RUNS),
+        const seen = played.map(r => r.waves.find(x => x.w === w)).filter(Boolean), escort = Math.max(0, Math.min(BOSS_RULES.escortMax, COOP.maxEnemies, 1 + h));
+        const c = w === WAVES ? { total: escort, hard: 0, medium: escort, easy: 0 } : composeWave(waveBudget(w, h, { difficulty: df, waves: WAVES }), w, WAVES); // the last wave: the boss's escort
+        rows.push({ h, df, w, wing: `${c.total} (${c.hard}/${c.medium}/${c.easy})`, boss: w === WAVES, ground: seen.some(x => x.kind === 'ground'), reached: seen.length, clearRate: Math.round(100 * seen.filter(x => x.cleared).length / RUNS),
             downs: r1(mean(seen.map(x => x.downs))), seconds: r1(mean(seen.filter(x => x.cleared).map(x => x.seconds))) });
     }
 }
@@ -117,9 +125,10 @@ if (opt.json) console.log(JSON.stringify({ kind: 'wave-balance', waves: WAVES, r
 else {
     const pad = (v, n) => String(v ?? '–').padStart(n), tail = (v, n) => String(v ?? '–').padEnd(n);
     console.log(`Co-op wave balance — ${WAVES} waves, ${RUNS} run${RUNS === 1 ? '' : 's'} each (seeds 1..${RUNS}), cut off at ${CAP_S} s of flight.`);
-    console.log('The "humans" are proxies (medium bots): proxies lose where humans win, so compare rows with rows — these numbers do not set the curve (Pitfall 11).\n');
+    console.log('The "humans" are proxies (medium bots): proxies lose where humans win, so compare rows with rows — these numbers do not set the curve (Pitfall 11).');
+    console.log('The last wave is the boss\'s: no boss flies here, its escort wing down counts as the win.\n');
     console.log(' h  df  wave  wing (ace/avg/weak)  reached  clear %  proxy downs  seconds');
-    for (const r of rows) console.log(`${pad(r.h, 2)}  ${pad(r.df, 2)}  ${pad(r.w, 4)}  ${tail(r.wing + (r.ground ? ' + base' : ''), 19)}  ${pad(`${r.reached}/${RUNS}`, 7)}  ${pad(r.clearRate, 7)}  ${pad(r.downs, 11)}  ${pad(r.seconds, 7)}`);
+    for (const r of rows) console.log(`${pad(r.h, 2)}  ${pad(r.df, 2)}  ${pad(r.w, 4)}  ${tail(r.wing + (r.ground ? ' + base' : r.boss ? ' + boss' : ''), 19)}  ${pad(`${r.reached}/${RUNS}`, 7)}  ${pad(r.clearRate, 7)}  ${pad(r.downs, 11)}  ${pad(r.seconds, 7)}`);
     console.log('\n h  df  won  lost  cut off  mean lives used  mean seconds');
     for (const h of HUMANS) for (const df of DIFFICULTY) {
         const mine = runs.filter(r => r.h === h && r.df === df), n = k => mine.filter(r => r.result === k).length;

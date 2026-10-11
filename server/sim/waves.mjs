@@ -13,10 +13,11 @@
 //     sim      the room's sim (roomSim.mjs): the run adds its enemies to it as team 1 and takes their records out again
 //     world    the RoomWorld (heightAt): no enemy is put into a hillside
 //     centroid { x, z } the wave is aimed at (default: the middle of the living humans the sim knows, else team 0's start)
-//   → { state, w, objective, step, snapshot, result, isEnemy, enemyNames, onEnemyDown, onHumanDown, onHumanJoin, onHumanLeave, onReady, _debugNow, _debugPool }
+//   → { state, w, kind, bossKind, hpMul, objective, step, snapshot, result, isEnemy, enemyNames, onEnemyDown, onBossDefeated, onHumanDown, onHumanJoin,
+//       onHumanLeave, onReady, _debugNow, _debugPool, _debugSkipTo }
 //
-// States: 'wave' (w's enemies fly) → 'breather' (COOP.breatherMs) → 'wave' (w + 1) … → 'won' once wave `waves` is
-// cleared, or 'lost' when the wing's last pilot goes down with the pool empty (a room's time limit can cut it short too).
+// States: 'wave' (w's enemies fly) → 'breather' (COOP.breatherMs) → 'wave' (w + 1) … → 'won' once the boss of wave `waves`
+// is defeated, or 'lost' when the wing's last pilot goes down with the pool empty (a room's time limit can cut it short too).
 // A wave is the wing src/net/coopRun.js composes for the humans present: composeWave(waveBudget(w, humans, rules), w,
 // waves) pilots of three tiers. At most COOP.maxEnemies of them fly at once; the rest wait in `queue` (aces first, as
 // composed) and come in, one for each enemy that falls. The wave is cleared when nobody of it is left in the air or
@@ -56,6 +57,17 @@
 // COOP.maxEnemies waiting), and the wave is cleared only when the wing and the base are both down. The units' HP is the
 // server's unit table's (world.unit(n).hp): this module only reads it.
 //
+// The boss wave (COOP-04, D-33): the last wave is a Freaky boss. This module does not fly it — the room's host does, on its
+// own page (src/mp/plot.js, the documented host-run limit), and server.mjs holds what the host reports. Here the wave is
+// only announced and ended: its kind is 'boss', `bossKind` is drawn from BOSS_KINDS with the room's rng (the kinds any
+// host can place: sea and sky), and `hpMul` = 1 + BOSS_RULES.hpMulPerHuman for every human beyond the first present when
+// the wave starts — the host spawns the boss at exactly its base HP × hpMul, whatever its own level (R4). An escort wing
+// flies with it (OQ 12): min(BOSS_RULES.escortMax, 1 + humans) average pilots on the wave's arc, enemies like any other —
+// the allied bots cannot hurt a host-run boss, so without them they would have nothing to fight. The escort is optional
+// for the win: shooting all of it down clears nothing, and the wave has no end of its own. It ends when server.mjs
+// accepts the boss's defeat (onBossDefeated: the run is won, bossCleared, and what is left of the escort is taken out of
+// the sim), or as any wave can — the wing lost, the room's time limit.
+//
 //   step(dtMs, ctx)   ctx: { centroid?: { x, z }, humans?: n, keys?: ['p<id>'], humansAlive?: n, humansPending?: n (down, a
 //                     respawn on its way), livingKeys?: the humans not benched, waiting?: the benched humans in the room,
 //                     allies?: n (the wing's bots), planes?: [{ key, team, p: [x, y, z] }] (the wing's living planes) }
@@ -64,9 +76,9 @@
 //     'wave':     a unit of the objective fell (or all of them)           → { type: 'objective', left }
 //                 the objective stands and its help is due                → { type: 'reinforce', count }
 //                 queued enemies come in while there is room              → { type: 'release', alive, queued }
-//                 nobody left in the air or waiting, and no objective left → { type: 'cleared', w }, then
-//                   the last wave                                          → { type: 'won', w }
-//                   any other: the breather starts                         → { type: 'breather', w, left: COOP.breatherMs, revive: [keys] }
+//                 nobody left in the air or waiting, and no objective left — never the boss wave, which only
+//                   onBossDefeated ends                                    → { type: 'cleared', w }, then
+//                   the breather starts                                    → { type: 'breather', w, left: COOP.breatherMs, revive: [keys] }
 //                 else nobody flies or is coming back (ctx.humansAlive and humansPending both 0):
 //                   the pool is empty                                      → { type: 'lost', w }
 //                   a life is left and someone waits                       → { type: 'revive', revive: [key] } (the life is spent)
@@ -84,21 +96,30 @@
 //                     counts, and its record is taken out of the sim by the next step() — not here, because this is called
 //                     from inside the sim's own step (a bullet hit, a collision), where removing a bot would cut into the
 //                     loops running. p is kept as where the wave ended (the medkits' centre), should this be its last enemy
-//   snapshot()        the WAVE message: { w, of, state, left? (breather), kind: 'wing' | 'ground', from, tiers, alive, queued, pool,
-//                     livesUsed, ready: [keys], spectating: [keys] (the benched), kits: [{ id, p }], objective?: { ids, left,
-//                     total, side: where the base lies from the wing } }
+//   onBossDefeated()  server.mjs's word that the boss of the boss wave is defeated (it has checked the host's report):
+//                     the run is won — bossCleared, state 'won' — and every enemy record still in the sim leaves it now
+//                     (this is called from a message handler, never from inside a sim step)
+//                     → { w, removed: [{ id, name }] } (the escorts that were still flying: server.mjs tells the room),
+//                     or null when no boss wave is flying (nothing changes)
+//   snapshot()        the WAVE message: { w, of, state, left? (breather), kind: 'wing' | 'ground' | 'boss', from, tiers, alive, queued,
+//                     pool, livesUsed, ready: [keys], spectating: [keys] (the benched), kits: [{ id, p }], objective?: { ids, left,
+//                     total, side: where the base lies from the wing }, and in the boss wave boss: its kind, hpMul, escort: the
+//                     escort wing's size (tiers, alive and queued count the escort) }
+//   kind, bossKind, hpMul   the wave flying: 'wing' | 'ground' | 'boss'; in the boss wave its boss and HP factor, else null
 //   objective         the live objective { ids, left, total, side } while its wave flies, else null (roles.mjs: the allied bots bomb it)
 //   result()          the run for the match end: { kind: 'run', won, grade, points, waves, cleared, bossCleared, livesUsed,
 //                     ms, loneWolf, difficulty, retried } (src/net/coopRun.js gradeRun). `cleared` counts the normal waves
-//                     only; clearing the last wave sets bossCleared (plan 07 makes that wave the boss)
+//                     only; the boss's defeat sets bossCleared
 //   isEnemy(name)     whether `name` is, or was, an enemy of this run (server.mjs: such a pilot gets no stats row)
 //   enemyNames()      every callsign this run has used (the director gives none of them to an allied bot)
 //   _debugNow(ms)     tests only: this clock jumps ms ahead (a breather without 20 s of test); nothing else is stepped
 //   _debugPool(n)     tests only: the pool is n lives
+//   _debugSkipTo(n)   tests only: the next step() drops what is left of the wave flying and starts wave n (1 … waves) with the
+//                     pool as it is — its one event is that 'wave'. Nothing is counted as cleared
 import { MAP_BOUNDARY, RIVAL, ceilingLevel, groundLevel, waterLevel } from '../../src/config.js';
 import { pickCallsign } from '../../src/net/callsigns.js';
 import { COOP, SECTORS, composeWave, gradeRun, objectiveWaves, spawnSector, waveBudget } from '../../src/net/coopRun.js';
-import { teamSpawn } from '../../src/net/protocol.js';
+import { BOSS_KINDS, BOSS_RULES, teamSpawn } from '../../src/net/protocol.js';
 import { SPAWN_CLEARANCE } from './botDirector.mjs';
 
 /** Half the arc a wave is spread over, in radians (±35°). */
@@ -123,7 +144,8 @@ export function createWaveRun({ rules = {}, humans = 1, keys = null, rng, sim, w
     const names = new Map();   // lowercased → callsign: every enemy of this run
     let w = 0, state = 'wave', now = 0, breatherUntil = 0, cleared = 0, bossCleared = false, present = humans, spawned = 0, slot = 0, slots = 1;
     let tiers = { hard: 0, medium: 0, easy: 0 }, from = 'north';
-    let kind = 'wing'; // 'ground' with an objective; plan 07: the boss
+    let kind = 'wing'; // 'ground' with an objective; 'boss' the last wave
+    let bossKind = null, hpMul = null, escort = 0, skipTo = 0; // the boss wave: its boss, HP factor and escort wing; tests: the wave the next step jumps to
     let objective = null, reinforceAt = 0; // this wave's enemy base { ids, total, left, side }, and when it next calls for help
     let kits = [], kitSeq = 0, lastDeathP = null; // the breather's medkits [{ id, p }]; where this wave's latest enemy fell
     const healed = new Set(); // the pilots who took a kit this breather
@@ -195,15 +217,30 @@ export function createWaveRun({ rules = {}, humans = 1, keys = null, rng, sim, w
     /** Wave `n` begins: composed for the humans present, from a side the room's rng picks, aimed at where the wing is now. */
     function spawnWave(n) {
         w = n; state = 'wave';
-        const c = composeWave(waveBudget(w, present, { difficulty, waves }), w, waves);
-        tiers = { hard: c.hard, medium: c.medium, easy: c.easy };
+        kind = 'wing'; bossKind = null; hpMul = null; escort = 0;
         downsThisWave = 0; ready.clear();
         kits = []; healed.clear(); lastDeathP = null; // the last breather's medkits go with it
         from = spawnSector(Math.floor(rng() * 4));
-        objective = pickObjective(n); kind = objective ? 'ground' : 'wing'; reinforceAt = now + COOP.reinforceMs;
+        const c = n >= waves ? bossWave() : composeWave(waveBudget(w, present, { difficulty, waves }), w, waves);
+        tiers = { hard: c.hard, medium: c.medium, easy: c.easy };
+        objective = kind === 'boss' ? null : pickObjective(n);
+        if (kind !== 'boss') kind = objective ? 'ground' : 'wing';
+        reinforceAt = now + COOP.reinforceMs;
         for (const t of TIERS) for (let i = 0; i < c[t]; i++) queue.push(t);
         slot = 0; slots = Math.max(1, Math.min(COOP.maxEnemies, c.total));
         fill();
+    }
+    /**
+     * The last wave is the boss (COOP-04): its kind from the room's rng, its HP factor and its escort wing from the humans
+     * present now. → the escort as a wing { hard, medium, easy, total }: average pilots, BOSS_RULES.escortMax at most (0: none).
+     */
+    function bossWave() {
+        const h = Math.max(1, count(present));
+        kind = 'boss';
+        bossKind = BOSS_KINDS[Math.min(BOSS_KINDS.length - 1, Math.floor(rng() * BOSS_KINDS.length))];
+        hpMul = 1 + BOSS_RULES.hpMulPerHuman * (h - 1);
+        escort = Math.max(0, Math.min(BOSS_RULES.escortMax, COOP.maxEnemies, 1 + h));
+        return { hard: 0, medium: escort, easy: 0, total: escort };
     }
 
     /**
@@ -271,7 +308,16 @@ export function createWaveRun({ rules = {}, humans = 1, keys = null, rng, sim, w
     function snapshot() {
         return { w, of: waves, state, left: state === 'breather' ? Math.max(0, breatherUntil - now) : undefined, kind, from, tiers: { ...tiers }, alive: enemies.size, queued: queue.length,
             pool, livesUsed, ready: [...ready], spectating: [...benched], kits: kits.map(k => ({ id: k.id, p: [...k.p] })),
-            objective: objective ? { ids: [...objective.ids], left: objective.left, total: objective.total, side: objective.side } : undefined };
+            objective: objective ? { ids: [...objective.ids], left: objective.left, total: objective.total, side: objective.side } : undefined,
+            ...(kind === 'boss' ? { boss: bossKind, hpMul, escort } : {}) };
+    }
+    /** Every enemy record of this wave leaves the sim: those downed since the last step, and those still flying. → the latter, [{ id, name }] */
+    function dropEnemies() {
+        for (const id of gone.splice(0)) sim.removeBot(id);
+        const left = [];
+        for (const [id, name] of enemies) { sim.removeBot(id); left.push({ id, name }); }
+        enemies.clear(); queue.length = 0;
+        return left;
     }
 
     function step(dtMs = 0, ctx = {}) {
@@ -286,20 +332,25 @@ export function createWaveRun({ rules = {}, humans = 1, keys = null, rng, sim, w
         }
         aim(ctx?.centroid);
         for (const id of gone.splice(0)) sim.removeBot(id);
+        if (skipTo) { // tests: straight to that wave, with nothing of this one left
+            dropEnemies();
+            spawnWave(skipTo); skipTo = 0;
+            events.push({ type: 'wave', ...snapshot() });
+            return events;
+        }
         if (state === 'wave') {
             stepObjective(events);
             const released = fill();
-            if (!enemies.size && !queue.length && !(objective && objective.left > 0)) {
-                if (w < waves) cleared++; else bossCleared = true;
+            // The boss wave is never cleared here: its escort down ends nothing, only the accepted defeat does (onBossDefeated)
+            if (kind !== 'boss' && !enemies.size && !queue.length && !(objective && objective.left > 0)) {
+                cleared++;
                 if (downsThisWave === 0) pool++; // a wave without a human loss: one more life (D-21)
                 events.push({ type: 'cleared', w });
-                if (w >= waves) { state = 'won'; events.push({ type: 'won', w }); }
-                else { // the breather: everyone benched comes back, and the medkits appear (D-24)
-                    dropKits(ctx);
-                    state = 'breather'; breatherUntil = now + COOP.breatherMs;
-                    events.push({ type: 'breather', w, left: COOP.breatherMs, revive: [...benched] });
-                    benched.clear(); ready.clear();
-                }
+                // The breather: everyone benched comes back, and the medkits appear (D-24)
+                dropKits(ctx);
+                state = 'breather'; breatherUntil = now + COOP.breatherMs;
+                events.push({ type: 'breather', w, left: COOP.breatherMs, revive: [...benched] });
+                benched.clear(); ready.clear();
                 return events;
             }
             if (released) events.push({ type: 'release', alive: enemies.size, queued: queue.length });
@@ -356,6 +407,13 @@ export function createWaveRun({ rules = {}, humans = 1, keys = null, rng, sim, w
         return true;
     }
 
+    /** The boss of the boss wave is defeated (server.mjs has accepted the host's word): the run is won, and its last enemies leave the sim. */
+    function onBossDefeated() {
+        if (state !== 'wave' || kind !== 'boss') return null;
+        bossCleared = true; state = 'won';
+        return { w, removed: dropEnemies() };
+    }
+
     function result() {
         const g = gradeRun({ waves, cleared, bossCleared, livesUsed, elapsedMs: now, retried: false });
         return { kind: 'run', won: state === 'won', grade: g.grade, points: g.points, waves, cleared, bossCleared, livesUsed, ms: now, loneWolf, difficulty, retried: false };
@@ -367,11 +425,15 @@ export function createWaveRun({ rules = {}, humans = 1, keys = null, rng, sim, w
     return {
         get state() { return state; },
         get w() { return w; },
+        get kind() { return kind; },
+        get bossKind() { return kind === 'boss' ? bossKind : null; },
+        get hpMul() { return kind === 'boss' ? hpMul : null; },
         get objective() { return state === 'wave' ? objective : null; },
-        step, snapshot, result, onEnemyDown, onHumanDown, onHumanJoin, onHumanLeave, onReady,
+        step, snapshot, result, onEnemyDown, onBossDefeated, onHumanDown, onHumanJoin, onHumanLeave, onReady,
         isEnemy: name => typeof name === 'string' && names.has(name.toLowerCase()),
         enemyNames: () => [...names.values()],
         _debugNow(ms) { now += ms; },
         _debugPool(n) { pool = count(n); },
+        _debugSkipTo(n) { if (Number.isInteger(n) && n >= 1 && n <= waves && state !== 'won' && state !== 'lost') skipTo = n; },
     };
 }

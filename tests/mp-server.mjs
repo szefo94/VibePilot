@@ -4,7 +4,7 @@ import { request as httpRequest } from 'node:http';
 import { WebSocket } from 'ws';
 import { startMpServer } from '../server/server.mjs';
 import { clientIp } from '../server/geo.mjs';
-import { COOP_XP, CTF_XP, LIMITS, MODES, MSG, PROTOCOL_VERSION, PVP_DAMAGE, PVP_KILL_XP, RESPAWN, WORLD, decode, encode, maxHpAtLevel, spawnSlot, teamSpawn, RADIO_IDS } from '../src/net/protocol.js';
+import { BOSS_KINDS, BOSS_RULES, COOP_XP, CTF_XP, LIMITS, MODES, MSG, PROTOCOL_VERSION, PVP_DAMAGE, PVP_KILL_XP, RESPAWN, WORLD, decode, encode, maxHpAtLevel, spawnSlot, teamSpawn, RADIO_IDS } from '../src/net/protocol.js';
 import { COOP, composeWave, waveBudget } from '../src/net/coopRun.js';
 import { ARENAS, flagPole, zoneOf } from '../src/net/arena.js';
 import { FLAG } from '../src/net/teamFlag.js';
@@ -219,7 +219,7 @@ check('coopHostBotIgnored', MODES.coop.serverBots === true && [g, g2].every(c =>
 // has left multiplayer (D-18, T-04-18): its two message types are gone from the protocol, so the server drops them unread
 h.ws.send(JSON.stringify({ t: 'quest', q: { title: 'Black Water', step: 0 }, event: 'start', xp: 99999 }));
 h.ws.send(JSON.stringify({ t: 'uspawn', id: 'g5000', spec: { type: 'tank', x: 1, z: 2 } }));
-h.ws.send(encode(MSG.BOSS, { s: { kind: 'kraken', hp: 900 }, fx: [], m: [[1, 'squid', 0, 0, 0, 1, g.first.id]], ev: ['spawn'], hits: [{ target: g.first.id, dmg: 3, w: 'bite', bot: 'PARASITE' }, { target: g.first.id, dmg: 3, w: 'laser' }] }));
+h.ws.send(encode(MSG.BOSS, { s: { kind: 'kraken', hp: 900, maxHp: 1550 }, fx: [], m: [[1, 'squid', 0, 0, 0, 1, g.first.id]], ev: ['spawn'], hits: [{ target: g.first.id, dmg: 3, w: 'bite', bot: 'PARASITE' }, { target: g.first.id, dmg: 3, w: 'laser' }] }));
 g.ws.send(encode(MSG.BOSS_HIT, { dmg: 9999, w: 'missile' }));
 g.ws.send(encode(MSG.MINION_ACT, { hit: 1 }));
 g.ws.send(encode(MSG.MINION_ACT, { shake: true }));
@@ -2265,17 +2265,30 @@ await tlsSrv.close();
         && room('run').run.isEnemy(foe.name) && !room('run').run.isEnemy(ally.name) && JSON.stringify(room('run').score) === '[0,0]' && got(late, MSG.SCORE).at(-1)?.stats[key1]?.k === 1,
     { down, shot, stats: st, enemyRows, score: room('run').score });
 
-    // coopRunWon (COOP-01, COOP-03): a five-wave room driven to its end — every wave swept, every breather skipped — is a
-    // won match: the end carries the run (kind 'run', the grade, four normal waves and the last as bossCleared) and pays the
-    // win bonus on the pilot's own XP; the room then goes on to the next run
+    // coopRunWon (COOP-01, COOP-03, COOP-04): a five-wave room driven to its end — every wave swept, every breather
+    // skipped, and the last wave's boss reported low and then defeated by the host — is a won match: the end carries the run
+    // (kind 'run', the grade, four normal waves and the boss as bossCleared) and pays the win bonus on the pilot's own XP;
+    // the room then goes on to the next run. The boss wave pays the boss's XP, not a wave's
+    /** A host's BOSS report as src/mp/plot.js sends it (s: null — its boss is gone). */
+    const bossMsg = (kind, hp, maxHp, ev = [], more = {}) => ({ s: kind === null ? null : { kind, p: [0, 100, 0], ry: 0, hp, maxHp, phase: 'fight', charge: 0, enraged: false, walking: false, xp: 99999, ...more }, fx: [], m: [], ev });
+    /** `c` sends that report; resolves once the server has handled it and whatever it relayed has reached `c.peers`. */
+    const say = async (c, ...msg) => { c.ws.send(encode(MSG.BOSS, bossMsg(...msg))); await barrier(c); for (const o of c.peers ?? []) await barrier(o); };
     const solo = await join('Solo', 'short', { wv: 5 }), SK = `p${solo.first.id}`;
     await upload(solo, 'short');
-    for (let guard = 0; guard < 300 && room('short').match.phase !== 'end'; guard++) {
+    for (let guard = 0; guard < 300 && !(room('short').run.w === 5 && room('short').run.state === 'wave'); guard++) {
         const run = room('short').run;
         if (run.state === 'wave') sweep('short');
         else if (run.state === 'breather') run._debugNow(COOP.breatherMs);
         await wait(60);
     }
+    await until(() => waves(solo).some(m => m.w === 5 && m.state === 'wave'), 3000);
+    const soloBoss = waves(solo).find(m => m.w === 5 && m.state === 'wave'), soloEscort = team('short', 1).map(b => b.tierName).join();
+    sweep('short');                                                             // the escort down: the boss wave stays open
+    await wait(300);
+    const escortDown = { state: room('short').run.state, w: room('short').run.w, alive: room('short').run.snapshot().alive, phase: room('short').match.phase, left: team('short', 1).length };
+    await say(solo, soloBoss.boss, 1750, 1750);
+    await say(solo, soloBoss.boss, 600, 1750);
+    await say(solo, null, 0, 0, [['defeat']]);
     await until(() => got(solo, MSG.MATCH).some(m => m.phase === 'end'), 3000);
     const sizes = [1, 2, 3, 4, 5].map(w => { const m = waves(solo).find(x => x.w === w && x.state === 'wave'); return m ? m.alive + m.queued : null; }); // each wave as it was announced
     const end = got(solo, MSG.MATCH).find(m => m.phase === 'end'), line = end?.xp?.[SK], waveXp = got(solo, MSG.XP).filter(m => m.src === 'objective').map(m => m.xp);
@@ -2283,10 +2296,12 @@ await tlsSrv.close();
     const lateWon = await join('After', 'short');
     check('coopRunWon', end?.kind === 'run' && end.won === true && 'SABCD'.includes(end.grade) && end.grade.length === 1 && Number.isInteger(end.points) && end.waves === 5 && end.cleared === 4 && end.bossCleared === true
         && end.livesUsed === 0 && end.retried === false && end.loneWolf === false && end.difficulty === 0 && end.ms > 0 && end.winner === null && end.reason === 'won' && end.left > 0
-        && waveXp.join() === '50,100,150,200,250' && line?.objectives === 750 && line.win === 750 && line.total === 1500 && sizes.join() === [1, 2, 3, 4, 5].map(w => wing(w, 1, 5).total).join()
+        && waveXp.join() === `50,100,150,200,${COOP_XP.boss}` && COOP_XP.boss === 300 && line?.objectives === 800 && line.win === 800 && line.total === 1600
+        && sizes.join() === [...[1, 2, 3, 4].map(w => wing(w, 1, 5).total), 2].join() // the boss wave's enemies are its escort: two for one human
         && seq === 'wave1,breather1,wave2,breather2,wave3,breather3,wave4,breather4,wave5,won5' && team('short', 1).length === 0 && Object.keys(room('short').stats).every(k => !room('short').run.isEnemy(k.slice(2)))
         && lateWon.first.match?.phase === 'end' && lateWon.first.match.kind === 'run' && lateWon.first.match.won === true && lateWon.first.run?.state === 'won',
     { end, waveXp, line, sizes, seq, late: lateWon.first.match?.kind });
+    // bossEscortOptional, first half (OQ 12): with its whole escort shot down the boss wave was still flying — checked with the second half below
     // … and the results run out: a fresh warmup, then a fresh run from wave 1 (the old run's enemies are gone)
     expire(room('short'));
     await until(() => room('short').match.phase === 'live' && room('short').run?.w === 1 && room('short').run.state === 'wave' && waves(solo).at(-1)?.w === 1, 3000);
@@ -2526,6 +2541,175 @@ await tlsSrv.close();
         && openWave.state === 'wave' && openWave.alive === 0 && oneDown.objective.left === 3 && oneDown.kind === 'ground' && helped === enemiesBefore + 2 && helpWave?.reinforce === COOP.reinforceCount
         && baseDown.objective.left === 0 && heldByWing === 'wave' && waves(b1c).some(m => m.w === 3 && m.state === 'breather'),
     { up: upBase.status, g3: g3 && { kind: g3.kind, objective: g3.objective }, openWave, oneDown: oneDown?.objective, helped, enemiesBefore, baseDown: baseDown?.objective, heldByWing });
+
+
+    // --- Plan 07: the boss wave (COOP-04, D-25, D-33) -------------------------------------------------------------------
+    // The last wave is a Freaky boss the room's host flies on its own page; the server holds what the host reports, decides
+    // the defeat and pays the XP. These checks play the host with BOSS messages shaped like plot.js's (bossMsg above)
+    const bosses = c => got(c, MSG.BOSS), hosts = c => got(c, MSG.HOST), ends = c => got(c, MSG.MATCH).filter(m => m.phase === 'end');
+    /** Two humans in a lone-wolf five-wave room (no allied bots: the escort is shot down by nobody), the world in. → [host, guest] */
+    const bossRoom = async key => {
+        const a = await join(`${key}A`, key, { wv: 5, lw: 1 }), b = await join(`${key}B`, key);
+        await upload(a, key);
+        await until(() => waves(b).length > 0, 3000);
+        a.peers = [b];
+        return [a, b];
+    };
+    /** The room's run jumps to its boss wave. → that WAVE as `c` got it */
+    const toBoss = async (key, c) => { room(key).run._debugSkipTo(5); await until(() => waves(c).some(m => m.kind === 'boss'), 3000); return waves(c).find(m => m.kind === 'boss'); };
+
+    // bossKindWhitelisted (T-04-24): a host's BOSS naming a kind outside the pool is dropped whole — nothing relayed, nothing
+    // held; a pool kind is relayed and held. A report without finite hp and maxHp is dropped too, and so is a guest's
+    const [bh, bg] = await bossRoom('boss');
+    await say(bh, 'golem', 1850, 1850, [['spawn']]);
+    await say(bh, 'kraken', NaN, 1550);
+    await say(bh, 'kraken', 1500, 'lots');
+    bg.ws.send(encode(MSG.BOSS, bossMsg('kraken', 1500, 1500))); await barrier(bg); await barrier(bh); // not the host
+    const offPool = { relayed: bosses(bg).length, held: room('boss').boss, own: bosses(bh).length };
+    await say(bh, 'kraken', 1500, 1500, [['spawn']]);
+    const inPool = { relayed: bosses(bg).length, kind: room('boss').boss?.kind, s: bosses(bg)[0]?.s };
+    // … and the pool is the run's: a PvP host's boss of any kind is relayed as before, its xp with it (that page shares the reward)
+    const ph = await client({ mode: 'pvp', room: 'golem', name: 'PvpHost', seed: SEED }, url), pg = await client({ mode: 'pvp', room: 'golem', name: 'PvpGuest', seed: SEED }, url);
+    open.push(ph, pg); ph.peers = [pg];
+    await say(ph, 'golem', 1850, 1850, [['spawn']]);
+    await say(ph, 'golem', 2000, 1850);
+    const pvp = { n: bosses(pg).length, s: bosses(pg).at(-1)?.s, held: wsrv.debugRoom('pvp:golem').boss?.hp };
+    check('bossKindWhitelisted', BOSS_KINDS.join() === 'kaiju,kraken,serpent,zombot,phoenix' && offPool.relayed === 0 && offPool.held === null && offPool.own === 0
+        && inPool.relayed === 1 && inPool.kind === 'kraken' && inPool.s?.kind === 'kraken' && inPool.s.hp === 1500 && inPool.s.maxHp === 1500 && !('xp' in inPool.s) && bosses(bg)[0].ev.join() === 'spawn'
+        && pvp.n === 2 && pvp.s?.kind === 'golem' && pvp.s.hp === 1850 && pvp.s.xp === 99999 && pvp.held === 1850,
+    { offPool, inPool, pvp });
+
+    // bossHpMonotone (T-04-24, the boundary edge): the held hp never rises — 1500 → 900 → 1200 is held and relayed as 900 —
+    // and is rounded and kept within 0 … maxHp, the maxHp of the first report; a phoenix alone may rise, once, with its
+    // 'reborn': 1350 → 400 → 675, and a second 'reborn' is clamped like any other report
+    await say(bh, 'kraken', 900.4, 1500);
+    await say(bh, 'kraken', 1200, 1500);
+    const mono = { held: room('boss').boss.hp, relayed: bosses(bg).at(-1).s.hp };
+    await say(bh, 'kraken', 1200, 9e9);                                         // a larger maxHp later changes nothing
+    await say(bh, 'kraken', -50, 1500);
+    const floor = { held: room('boss').boss.hp, maxHp: room('boss').boss.maxHp, relayed: bosses(bg).at(-1).s.hp, relayedMax: bosses(bg).at(-2).s.maxHp };
+    await say(bh, 'phoenix', 1350, 1350);                                       // another boss: a fresh record
+    await say(bh, 'phoenix', 400, 1350);
+    await say(bh, 'phoenix', 675, 1350, [['reborn']]);
+    const reborn = { held: room('boss').boss.hp, relayed: bosses(bg).at(-1).s.hp, ev: bosses(bg).at(-1).ev.join() };
+    await say(bh, 'phoenix', 1000, 1350, [['reborn']]);
+    const again = { held: room('boss').boss.hp, relayed: bosses(bg).at(-1).s.hp };
+    await say(bh, 'phoenix', 9e9, 9e9);
+    const capped = room('boss').boss.hp;
+    await say(bh, null, 0, 0, [['escape']]);                                    // outside the boss wave a boss that is gone is gone: relayed, nothing held
+    const gone7 = { held: room('boss').boss, s: bosses(bg).at(-1).s, ev: bosses(bg).at(-1).ev.join() };
+    check('bossHpMonotone', mono.held === 900 && mono.relayed === 900 && floor.held === 0 && floor.maxHp === 1500 && floor.relayed === 0 && floor.relayedMax === 1500
+        && reborn.held === 675 && reborn.relayed === 675 && reborn.ev === 'reborn' && again.held === 675 && again.relayed === 675 && capped === 675 && BOSS_RULES.hpMax === 100000
+        && gone7.held === null && gone7.s === null && gone7.ev === 'escape', { mono, floor, reborn, again, capped, gone7 });
+
+    // bossHitBudget (T-04-25): a guest's hits on the boss reach the host at 300 a message at most and, per shooter, the
+    // bot-hit budget a second — twenty of 300 in one burst are thirteen at the host, the last one cut to what was left;
+    // a second later the budget is whole again
+    const hits0 = got(bh, MSG.BOSS_HIT).length;
+    for (let i = 0; i < 20; i++) bg.ws.send(encode(MSG.BOSS_HIT, { dmg: 9999, w: 'missile' }));
+    await barrier(bg); await barrier(bh);
+    const burst = got(bh, MSG.BOSS_HIT).slice(hits0).map(m => m.dmg), burstSum = burst.reduce((a, b) => a + b, 0);
+    await wait(1050);
+    bg.ws.send(encode(MSG.BOSS_HIT, { dmg: 120, w: 'bullet' }));
+    await barrier(bg); await barrier(bh);
+    const later = got(bh, MSG.BOSS_HIT).slice(hits0 + burst.length).map(m => m.dmg);
+    check('bossHitBudget', burst.length === Math.ceil(BOT_HIT_BUDGET_PER_S / 300) && burst.length === 13 && burst.every(d => d > 0 && d <= 300) && Math.abs(burstSum - BOT_HIT_BUDGET_PER_S) < 0.01
+        && later.join() === '120' && got(bg, MSG.BOSS_HIT).length === 0, { burst, burstSum, budget: BOT_HIT_BUDGET_PER_S, later });
+
+    // bossWaveIsLast (COOP-04, the precision edge): the last wave is the boss — WAVE names a kind of the pool, the HP factor
+    // 1 + 0.5 for every human beyond the first and the escort wing, min(4, 1 + humans) average pilots, who are the wave's
+    // only enemies in the sim: three for two humans, two for one (the solo room above). A boss record from before is not this boss's
+    await say(bh, 'kraken', 700, 1500);                                         // a stray record, from before the boss wave
+    const bw = await toBoss('boss', bg), escort = team('boss', 1), rosterB = got(bg, MSG.BOT_ROSTER).at(-1)?.bots ?? [];
+    const K = bw?.boss, bossRun = { kind: room('boss').run.kind, bossKind: room('boss').run.bossKind, hpMul: room('boss').run.hpMul, held: room('boss').boss };
+    check('bossWaveIsLast', bw?.w === 5 && bw.of === 5 && bw.state === 'wave' && BOSS_KINDS.includes(K) && bw.hpMul === 1.5 && bw.escort === 3 && bw.alive + bw.queued === 3
+        && JSON.stringify(bw.tiers) === '{"hard":0,"medium":3,"easy":0}' && escort.length === 3 && escort.every(b => b.tierName === 'medium' && b.alive) && rosterB.filter(b => b.team === 1).length === 3
+        && bossRun.kind === 'boss' && bossRun.bossKind === K && bossRun.hpMul === 1.5 && bossRun.held === null && BOSS_RULES.escortMax === 4 && BOSS_RULES.hpMulPerHuman === 0.5
+        && soloBoss?.kind === 'boss' && BOSS_KINDS.includes(soloBoss.boss) && soloBoss.hpMul === 1 && soloBoss.escort === 2 && soloEscort === 'medium,medium' && waves(bh).filter(m => m.kind === 'boss').length >= 1
+        && lateWon.first.run?.kind === 'boss' && lateWon.first.run.boss === soloBoss.boss,
+    { bw, escort: escort.map(b => b.tierName), bossRun, soloBoss, soloEscort });
+
+    // bossDefeatNeedsLowHp (the boundary edge, T-04-24): in the boss wave only the run's own boss counts, and its defeat
+    // only when the hp the server held was at most 40 % of maxHp within the last 5 s. At 50 % a 'defeat' is refused — not
+    // relayed, no end, and the host is told to bring the boss back at the held hp; at exactly 40 %, but more than 5 s ago,
+    // too; at exactly 40 % just now it ends the match as a won run, bossCleared, and the server pays its own 300 to every
+    // human — the host's s.xp is nothing. A defeat that arrives with the low hp in the same message is judged by what was held before it
+    const other = BOSS_KINDS.find(k => k !== K), M7 = 2000, xp7 = [bh, bg].map(c => got(c, MSG.XP).length), n7 = bosses(bg).length;
+    await say(bh, other, 100, M7, [['defeat']]);                                // a pool boss, but not this run's: dropped whole
+    const wrongKind = { relayed: bosses(bg).length - n7, held: room('boss').boss, state: room('boss').run.state };
+    await say(bh, K, M7, M7);
+    await say(bh, K, 1000, M7, [['enrage'], ['defeat']]);                       // 50 %: the defeat is not relayed, the rest is
+    const half = { ev: bosses(bg).at(-1).ev.join(), hp: bosses(bg).at(-1).s.hp, state: room('boss').run.state, ends: ends(bg).length };
+    const orders0 = hosts(bh).length, n8 = bosses(bg).length;
+    await say(bh, null, 0, 0, [['defeat']]);                                    // … and with its boss gone: dropped, and the host is to bring it back
+    const refused = { relayed: bosses(bg).length - n8, order: hosts(bh).slice(orders0), toGuest: hosts(bg).length, state: room('boss').run.state, held: room('boss').boss.hp };
+    await say(bh, K, 200, M7, [['defeat']]);                                    // the low hp and the defeat in one message: what was held before decides
+    const sameMsg = { state: room('boss').run.state, held: room('boss').boss.hp, ev: bosses(bg).at(-1).ev.join() };
+    room('boss').boss.hp = 1000; room('boss').boss.lowAt = -Infinity;           // back to 50 % for the boundary itself
+    await say(bh, K, 0.4 * M7, M7);                                             // exactly 40 %
+    const atLine = { hp: room('boss').boss.hp, low: Number.isFinite(room('boss').boss.lowAt) };
+    room('boss').boss.lowAt = performance.now() - BOSS_RULES.defeatWindowMs - 1; // … but more than five seconds ago
+    await say(bh, null, 0, 0, [['defeat']]);
+    const stale = { state: room('boss').run.state, ends: ends(bg).length };
+    await say(bh, K, 0.4 * M7, M7);                                             // low again, now
+    const escortsUp = team('boss', 1).filter(b => b.alive).map(b => b.id), downs0 = got(bg, MSG.BOT_DOWN).length, wavesAtEnd = [bh, bg].map(c => waves(c).length);
+    await say(bh, null, 0, 0, [['defeat']]);
+    await until(() => ends(bh).length > 0 && ends(bg).length > 0, 3000);
+    const won7 = ends(bg)[0], paid7 = [bh, bg].map((c, i) => got(c, MSG.XP).slice(xp7[i])), last7 = bosses(bg).at(-1);
+    check('bossDefeatNeedsLowHp', wrongKind.relayed === 0 && wrongKind.held === null && wrongKind.state === 'wave'
+        && half.ev === 'enrage' && half.hp === 1000 && half.state === 'wave' && half.ends === 0
+        && refused.relayed === 0 && refused.state === 'wave' && refused.held === 1000 && refused.toGuest === 0 && refused.order.length === 1 && refused.order[0].hostId === bh.first.id
+        && JSON.stringify(refused.order[0].boss) === JSON.stringify({ kind: K, hp: 1000, maxHp: M7 })
+        && sameMsg.state === 'wave' && sameMsg.held === 200 && sameMsg.ev === ''
+        && atLine.hp === 800 && atLine.low && stale.state === 'wave' && stale.ends === 0
+        && won7?.kind === 'run' && won7.won === true && won7.bossCleared === true && won7.reason === 'won' && won7.winner === null
+        && paid7.every(list => list.length === 1 && list[0].xp === COOP_XP.boss && list[0].xp === 300 && list[0].src === 'objective')
+        && [bh, bg].every(c => won7.xp?.[pk(c)]?.objectives === 300 && won7.xp[pk(c)].win === 300)
+        && last7.s === null && last7.ev.join() === 'defeat' && BOSS_RULES.defeatHpFrac === 0.4 && BOSS_RULES.defeatWindowMs === 5000,
+    { wrongKind, half, refused, sameMsg, atLine, stale, won7, paid7, last7 });
+
+    // bossEscortOptional (OQ 12, T-04-44): the escort never ends the boss wave — with all of it down the solo room's wave was
+    // still flying — and it is not needed for the win: here the defeat was accepted with the whole escort in the air; the
+    // run is won, the escorts leave the sim and the room is told so for each, and no WAVE follows the end's
+    await wait(250);
+    const goneEscort = got(bg, MSG.BOT_DOWN).slice(downs0).filter(d => d.gone).map(d => d.bot), wavesAfter = [bh, bg].map(c => waves(c).length);
+    const lastWaves = [bh, bg].map(c => { const i = c.inbox.findLastIndex(m => m.t === MSG.WAVE), j = c.inbox.findIndex(m => m.t === MSG.MATCH && m.phase === 'end'); return { state: c.inbox[i].state, before: i < j }; });
+    check('bossEscortOptional', escortDown.state === 'wave' && escortDown.w === 5 && escortDown.alive === 0 && escortDown.phase === 'live' && escortDown.left === 0
+        && escortsUp.length === 3 && room('boss').run.state === 'won' && team('boss', 1).length === 0 && escortsUp.every(id => goneEscort.includes(id))
+        && wavesAfter.every((n, i) => n === wavesAtEnd[i] + 1) && lastWaves.every(l => l.state === 'won' && l.before) && room('boss').boss === null,
+    { escortDown, escortsUp, goneEscort, wavesAtEnd, wavesAfter, lastWaves, held: room('boss').boss });
+
+    // bossHandoverCarriesHp (D-25): the host leaves during the boss wave — the next player is the host, and its HOST carries
+    // the boss as the server holds it; the record stays, and the new host's reports carry on from it (a higher hp is still
+    // clamped) to an accepted defeat. Outside a boss wave HOST carries no boss
+    const [hh, hg] = await bossRoom('hand');
+    const hw = await toBoss('hand', hg), HK = hw.boss;
+    await say(hh, HK, 1750, 1750);
+    await say(hh, HK, 777, 1750);
+    hh.ws.close();
+    await until(() => hosts(hg).length > 0, 3000);
+    const hand = hosts(hg)[0], kept = { ...room('hand').boss }, lateHost = await join('handC', 'hand');
+    hg.peers = [lateHost];
+    await say(hg, HK, 1750, 1750);                                              // the new host's boss, were it spawned whole: the server still holds 777
+    const resumed = { held: room('hand').boss.hp, relayed: bosses(lateHost).at(-1)?.s.hp, welcome: lateHost.first.boss, hostId: lateHost.first.hostId };
+    await say(hg, HK, 500, 1750);
+    await say(hg, null, 0, 0, [['defeat']]);
+    await until(() => ends(hg).length > 0, 3000);
+    const handEnd = ends(hg)[0];
+    check('bossHandoverCarriesHp', hand?.hostId === hg.first.id && JSON.stringify(hand.boss) === JSON.stringify({ kind: HK, hp: 777, maxHp: 1750 }) && kept.hp === 777 && kept.kind === HK
+        && resumed.held === 777 && resumed.relayed === 777 && JSON.stringify(resumed.welcome) === JSON.stringify({ kind: HK, hp: 777, maxHp: 1750 }) && resumed.hostId === hg.first.id
+        && handEnd?.won === true && handEnd.bossCleared === true && hosts(g)[0]?.hostId === g.first.id && !('boss' in hosts(g)[0]) && c1.first.boss === undefined,
+    { hand, kept, resumed, handEnd: handEnd && { won: handEnd.won, bossCleared: handEnd.bossCleared }, plain: hosts(g)[0] });
+
+    // bossRecordResets: the record does not outlive its run — the end clears it, and whatever a host reports under the
+    // results is gone with the next warmup
+    const afterEnd = room('hand').boss;
+    await say(hg, 'kraken', 1200, 1550);
+    const underResults = room('hand').boss?.kind;
+    expire(room('hand'));
+    await until(() => room('hand').match.phase === 'live' && room('hand').run?.w === 1, 3000);
+    check('bossRecordResets', afterEnd === null && underResults === 'kraken' && room('hand').boss === null && room('hand').run.kind === 'wing' && room('hand').run.bossKind === null,
+        { afterEnd, underResults, held: room('hand').boss, kind: room('hand').run.kind });
 
     for (const c of open) c.ws.close();
     third.ws.close();

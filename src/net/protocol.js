@@ -33,7 +33,7 @@
  *          pilots than the last (src/net/coopRun.js: the budget grows with the pilots present and the wave's number, the room's
  *          difficulty only steepens the same curve), with 20 s to breathe between two waves. At most 12 enemies fly at once;
  *          the rest of a wave comes in as enemies fall. The server runs it (WAVE): a wave is cleared when its last enemy is
- *          down, the run is won when the last wave is, and it ends with a grade S … D for the whole wing (waves cleared,
+ *          down, the run is won when the last wave's boss is defeated, and it ends with a grade S … D for the whole wing (waves cleared,
  *          lives used, tempo). A won run pays every pilot present the win bonus on its own XP; a time limit, where a room has
  *          one, ends the run as lost. Kills are counted and paid but there is no team score.
  *          The wing shares a pool of lives — 3 a human (4 in a lone-wolf room), one more after every wave cleared without a
@@ -44,6 +44,10 @@
  *          enemy fell, one for every pilot of the wing (the server says who took which). Waves 3 and 6 — never the last —
  *          also have an enemy base to destroy (the room's own ground units; none left on the map: a plain wave): the wave
  *          is cleared when the wing and the base are both down, and while the base stands it calls two more enemies every 25 s.
+ *          The last wave is a Freaky boss (COOP-04) with a small escort wing. The room's host flies the boss on its own page
+ *          (BOSS — the one thing of a run the server does not simulate); the server picks its kind (BOSS_KINDS), holds its
+ *          HP from the host's reports, decides whether a reported defeat counts (BOSS_RULES), pays the boss XP itself and
+ *          hands the boss to the next host at the HP it holds when the host leaves (HOST boss). The boss never leaves by itself.
  *   skies  just flying together: no enemies, no damage
  */
 import { HP_PER_LEVEL, MAP_BOUNDARY, PLAYER_BASE_HP, ceilingLevel, groundLevel, maxSpeed } from '../config.js';
@@ -201,8 +205,21 @@ export const maxHpAtLevel = level => PLAYER_BASE_HP + HP_PER_LEVEL * (level - 1)
 export const PVP_KILL_XP = 150;
 /** CTF personal match XP (payXp 'objective'): a capture, returning your own flag by touching it (on the ground or under its parachute), shooting the enemy carrier down. */
 export const CTF_XP = Object.freeze({ capture: 200, return: 50, carrierKill: 50 });
-/** Co-op personal match XP (payXp 'objective'), to every human present: a cleared wave pays `wave` × its number; `boss`: the last wave's boss (plan 07). */
+/** Co-op personal match XP (payXp 'objective'), to every human present: a cleared wave pays `wave` × its number; `boss`: the last wave — its boss defeated — pays this instead. */
 export const COOP_XP = Object.freeze({ wave: 50, boss: 300 });
+/**
+ * The bosses that can close a co-op run (COOP-04, D-33; src/entities/bosses.js BOSS_TYPES keys): the sea and sky kinds — a
+ * host can place those near its own plane on every map, so the next host can always bring the boss back (RESEARCH A10).
+ * The owner has deferred which boss it should be: edit this list.
+ */
+export const BOSS_KINDS = Object.freeze(['kaiju', 'kraken', 'serpent', 'zombot', 'phoenix']);
+/**
+ * The server's rules for the host-run boss of a run (BOSS): hpMax — the most HP it ever holds; a reported defeat counts
+ * only when the HP it held was at most defeatHpFrac × maxHp (exactly that share counts) within the last defeatWindowMs;
+ * hpMulPerHuman — the boss's HP is its base HP × (1 + this × (humans − 1)), from the humans present when the boss wave
+ * starts and never from anyone's level; escortMax — the escort wing is min(this, 1 + humans) average enemy pilots (0: no escort).
+ */
+export const BOSS_RULES = Object.freeze({ hpMax: 100000, defeatHpFrac: 0.4, defeatWindowMs: 5000, hpMulPerHuman: 0.5, escortMax: 4 });
 /**
  * The radio lines a server bot may send about the flags (MSG.RADIO, D-17): ids only. The words are the client's own table
  * (src/mp/ctf.js RADIO_LINES), so no text of the server's ever reaches a page; an id not in this list is never sent and
@@ -257,11 +274,15 @@ export const MSG = Object.freeze({
                           //        world: 'ready' | 'pending' (the room's World Manifest), bots: BOT_ROSTER.bots (serverBots), unitHp: { n: hp } (damaged units, server unit authority),
                           //        arena: the mode's arena object (src/net/arena.js ARENAS row: { id, flags, starts, bounds, caution, pickup, keepOut, routes }) the
                           //        server plays by — clients draw from this copy, never from the table; ctf: the flags as in FLAG (without ev);
-                          //        run: the wave run as in WAVE (co-op, once it has started) }
+                          //        run: the wave run as in WAVE (co-op, once it has started); boss?: { kind, hp, maxHp } — the run's boss as the
+                          //        server holds it, while the boss wave flies (as in HOST: whoever hosts brings it back at that hp) }
     REJECT: 'reject',     // S→C  { reason } then close
     JOIN: 'join',         // S→C  { id, name, slot, team, pilot } (team: 0/1 in tdm, else null; pilot: the cleaned HELLO.pilot)
     LEAVE: 'leave',       // S→C  { id }
-    HOST: 'host',         // S→C  { hostId } — co-op authority moved (host left)
+    HOST: 'host',         // S→C  { hostId, boss?: { kind, hp, maxHp } } — co-op authority moved (host left). boss: the run's boss as the server
+                          //   holds it, while the boss wave flies — the new host spawns it again at exactly that hp (D-25); everyone gets the
+                          //   message, only the host acts on it. The server also sends it to the host alone, with its own id, when it refuses
+                          //   a reported defeat or the host's boss has vanished: bring the boss back at the hp the server holds
     STATE: 'state',       // C→S  { p:[x,y,z], q:[x,y,z,w], s:speed, hp, mh: max hp, f } — own plane (f: FLAGS bits), validated
     SNAP: 'snap',         // S→C  { tick, time, players: [{ id, p, q, s, hp, mh, f, alive }] } — the room, every tick; where serverBots also
                           //   bots: [[id, x, y, z, qx, qy, qz, qw, s, hp, f]] (f: BOT_FLAGS bits), m: [[id, x, y, z, targetId]] bot missiles,
@@ -314,7 +335,7 @@ export const MSG = Object.freeze({
                           //   catalog order) of every human present who earned any. Warmup resets scores and kills/deaths. WELCOME.match is the current phase
                           //   message (null without a lifecycle), with scoreLimit + timeLimitMs.
                           //   A wave-run room's 'end' (co-op) has winner null, reason 'won' | 'time', and adds kind: 'run', won, grade ('S' … 'D'),
-                          //   points, waves, cleared (normal waves, 0 … waves − 1), bossCleared (the last wave), livesUsed, ms (the run's match-clock
+                          //   points, waves, cleared (normal waves, 0 … waves − 1), bossCleared (the last wave: the server accepted its boss's defeat), livesUsed, ms (the run's match-clock
                           //   time), loneWolf, difficulty, retried; xp.win is the win bonus of a won run (a lost run has none)
     FLAG: 'flag',         // S→C ctf { now, flags: [{ team, state: 'home' | 'carried' | 'falling' | 'ground', by?: 'p<id>' | bot id, p: [x, y, z] }], ev?: { type:
                           //   'pickup' | 'capture' | 'drop' | 'return' | 'landed' | 'catch', team (the flag's team; for 'capture' the team that scored),
@@ -338,6 +359,10 @@ export const MSG = Object.freeze({
     WAVE: 'wave',         // S→C co-op { w, of, state: 'wave' | 'breather' | 'won' | 'lost', left?: ms of the breather still to go, kind: 'wing' |
                           //   'ground' | 'boss', from: 'north' | 'south' | 'east' | 'west' (the side wave w came from; north is +z), tiers:
                           //   { hard, medium, easy } (wave w's wing, in pilots), alive: its enemies in the air, queued: those still to come in,
+                          //   boss?: BOSS_KINDS member, hpMul?, escort? (kind 'boss', the last wave: the host spawns that boss with maxHp = its
+                          //   base HP × hpMul — whatever the host's level — and never lets it escape; `escort` average enemy pilots fly with
+                          //   it, counted in tiers / alive / queued; shooting them all down ends nothing: the wave ends when the server accepts
+                          //   the boss's defeat),
                           //   pool: the wing's lives left, livesUsed, ready: ['p<id>'] (ready for the next wave, this breather), spectating:
                           //   ['p<id>'] (down with no respawn until the breather), revive?: ['p<id>'] (they fly again now),
                           //   kits: [{ id, p: [x, y, z] }] (the breather's medkits still to take), kit?: { id, by: 'p<id>' | bot id } (that
@@ -351,9 +376,18 @@ export const MSG = Object.freeze({
                           //   ends when every living human is ready)
     XP: 'xp',             // S→C match modes, to the earning pilot only: { xp, src: 'kill' | 'objective' | 'medal', medal? } — personal match
                           //   XP as it is earned in a live match (D-17: the career keeps it even if the pilot leaves before the end)
-    // Host-run boss (src/mp/plot.js; the co-op boss wave, plan 07; also PvP's host): the host runs the boss and minions; the others show and join in
-    BOSS: 'boss',         // host → others { s: boss snapshot | null, fx: [...], m: minions, ev: [events], hits: [{ target, dmg, w }] } — 10 Hz; hits go to each target only (BOT_FIRE)
-    BOSS_HIT: 'bosshit',  // C→host { dmg, w } — a guest hit the boss
+    // Host-run boss (src/mp/plot.js; the co-op boss wave; also PvP's host): the host runs the boss and minions; the others show and join in
+    BOSS: 'boss',         // host → others { s: boss snapshot | null, fx: [...], m: minions, ev: [events], hits: [{ target, dmg, w }] } — 10 Hz; hits go to each target only (BOT_FIRE).
+                          //   The server checks every report before it relays it: s must carry a kind (a string; in a co-op room one of
+                          //   BOSS_KINDS, and while the boss wave flies the run's own boss) and finite hp and maxHp, or the whole message is
+                          //   dropped. It holds { kind, hp, maxHp }: maxHp as first reported (1 … BOSS_RULES.hpMax), hp rounded, 0 … maxHp and
+                          //   never above the value it holds — but for a phoenix's one 'reborn' — and relays the numbers it holds, not the
+                          //   host's. In a co-op room s.xp is not relayed and ev 'defeat' counts only in the boss wave, when the hp held
+                          //   before this message was at most BOSS_RULES.defeatHpFrac × maxHp within the last defeatWindowMs: the run is then
+                          //   won and the server pays COOP_XP.boss to every human (never s.xp). A defeat that does not count is not relayed;
+                          //   in the boss wave neither is an s of null without one (the others keep their boss), and the host is told to
+                          //   bring the boss back (HOST boss)
+    BOSS_HIT: 'bosshit',  // C→host { dmg, w } — a guest hit the boss: at most 300 a message and, per shooter, BOT_HIT_BUDGET_PER_S (server/sim/roomSim.mjs) a second
     MINION_ACT: 'minion', // C→host { hit: id } or { shake: true } — a guest shot a minion down / shook them off
     EVENT: 'event',       // C→S { text, hl } → others { from, text, hl } — a gameplay notification to show with the player's name
     ACTION: 'action',     // reserved: client → host { kind, ... }

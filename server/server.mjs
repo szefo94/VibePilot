@@ -102,7 +102,7 @@ import { mulberry32 } from '../src/sim/rng.js';
 import { cleanPilot, DRAW_BONUS, MEDALS, WIN_BONUS } from '../src/career/catalog.js';
 import { createMedalTracker } from '../src/career/medals.js';
 import { FLARE_DURATION, FLARE_MAX_AMMO, FLARE_RELOAD_TIME, GRACE_PERIOD, RIVAL } from '../src/config.js';
-import { cleanName, cleanRoom, cleanRules, COOP_XP, CTF_XP, decode, defaultRules, DEFAULT_MODE, MATCH, DEFAULT_PORT, DEFAULT_ROOM, encode, EVENT_TEXT_MAX, FIRE_WEAPONS, LIMITS, MAX_REPORTED_HP, maxHpAtLevel, MODES, MSG, PROTOCOL_VERSION, PVP_DAMAGE, PVP_KILL_XP, RADIO_IDS, respawnPoint, ROOM_CAPS, rulesWire, spawnSlot, TEAM_SIZE, teamRespawn, teamSpawn, UNIT_ID, UNIT_WEAPONS, VALIDATION, WORLD } from '../src/net/protocol.js';
+import { BOSS_KINDS, BOSS_RULES, cleanName, cleanRoom, cleanRules, COOP_XP, CTF_XP, decode, defaultRules, DEFAULT_MODE, MATCH, DEFAULT_PORT, DEFAULT_ROOM, encode, EVENT_TEXT_MAX, FIRE_WEAPONS, LIMITS, MAX_REPORTED_HP, maxHpAtLevel, MODES, MSG, PROTOCOL_VERSION, PVP_DAMAGE, PVP_KILL_XP, RADIO_IDS, respawnPoint, ROOM_CAPS, rulesWire, spawnSlot, TEAM_SIZE, teamRespawn, teamSpawn, UNIT_ID, UNIT_WEAPONS, VALIDATION, WORLD } from '../src/net/protocol.js';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
@@ -329,6 +329,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             room = { key, mode: m.mode, name, seed, hostId: null, tick: 0, players: new Map(), units: {}, score: [0, 0], stats: {}, botPos: [], bossPos: null, match: null, ledger: {}, medals: createMedalTracker(), matchNo: 0, epoch: `${bootId}.${(++roomSeq).toString(36)}`, // ledger: each human's match XP (payXp); medals: the match's combat medals (awardMedals); matchNo: matches gone live; botPos, bossPos: for the dashboard; units: damage log for late joiners; stats: kills/deaths per pilot
                 flags: null, // capture the flag: the two flags' engine (sim/flags.mjs), objective 'ctf' rooms only
                 run: null, simRng: null, // co-op: the wave run of the live match (sim/waves.mjs); simRng: the sim's own random stream, kept for it
+                boss: null, // the host-run boss as the server holds it (heldBoss): { kind, hp, maxHp, phase, at, reborn, lowAt }, or null
                 sim: null, director: null, rosterKey: '[]', // server bots (serverBots modes, once the world is ready); rosterKey: the last BOT_ROSTER sent
                 hostBots: new Map(), hostBotKillAt: -Infinity, // host-run aces (CR-02): bot id → { name, at } as BOT last listed it; the last credited host-reported kill
                 emptySince: null }; // when its last player left (kept emptyRoomTtlMs for a rejoin)
@@ -371,6 +372,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             world: room.world.ready ? 'ready' : 'pending', bots: room.sim?.roster() ?? [],
             arena: arenaFor(MODES[room.mode]) ?? undefined, ctf: room.flags ? room.flags.snapshot() : undefined, // the arena as data (OQ 9) and where the flags are
             run: room.run?.snapshot(), // co-op: the wave run as it stands
+            boss: bossHandover(room), // … and its boss as held here, while the boss wave flies: whoever hosts brings it back at that hp
             players: [...room.players.values()].filter(p => p !== c).map(p => ({ id: p.id, name: p.name, slot: p.slot, team: p.team, pilot: p.pilot })) });
         broadcast(room, MSG.JOIN, { id: c.id, name: c.name, slot: c.slot, team: c.team, pilot: c.pilot }, c);
         joinRun(c); // co-op: during a wave the newcomer watches until the breather (before the bots are counted)
@@ -390,7 +392,8 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         if (room.run) { room.run.onHumanLeave(`p${c.id}`); tellPool(room); } // co-op: no longer benched or ready
         if (room.hostId === c.id) {
             room.hostId = room.players.size ? room.players.keys().next().value : null; // oldest remaining player
-            if (room.hostId !== null) broadcast(room, MSG.HOST, { hostId: room.hostId });
+            // D-25: with the run's boss wave flying, the next host gets the boss as the server holds it and brings it back at that hp
+            if (room.hostId !== null) broadcast(room, MSG.HOST, { hostId: room.hostId, boss: room.boss ? bossHandover(room) : undefined });
         }
         syncBots(room); // a bot takes the leaver's place
         reconsiderWorld(room); // the uploader may have been the only one with the room's map
@@ -788,22 +791,50 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
                 broadcast(room, MSG.BOT, { bots: m.bots, m: m.m, fx: Array.isArray(m.fx) ? m.fx.slice(0, 8) : undefined, from: c.id }, c);
                 break;
             }
-            // The host-run boss (the co-op boss wave, plan 07; the pvp host): the host's boss goes to everyone; guests' hits and
-            // minion actions go to the host. The quest plot is single-player's (D-18): the server relays and keeps none of it
-            case MSG.BOSS:
+            // The host-run boss (the co-op boss wave; the pvp host): the host's boss goes to everyone — checked and held here
+            // first (holdBoss) — and guests' hits and minion actions go to the host. In a co-op room a reported defeat is the
+            // server's to accept (winRun). The quest plot is single-player's (D-18): the server relays and keeps none of it
+            case MSG.BOSS: {
                 if (!mode.enemies || room.hostId !== c.id) return;
-                routeHits(room, c, mode, m.hits, ['boss', 'bite']);
-                for (const e of Array.isArray(m.ev) ? m.ev.slice(0, 6) : []) {
-                    const ev = Array.isArray(e) ? e[0] : e, kind = String(m.s?.kind ?? room.bossPos?.name ?? 'boss').toUpperCase();
-                    const line = { spawn: `@ BOSS ${kind} appears`, enrage: `@ ${kind} is enraged`, reborn: `@ ${kind} rises from its ashes`, defeat: `★ BOSS defeated`, escape: `@ ${kind} escaped` }[ev];
-                    if (line) log(paint(ev === 'defeat' ? '1;32' : '1;35', line) + paint('2', ` · ${room.key}`));
+                const was = room.boss; // as held before this message: what a defeat in it is judged by
+                const s = m.s === null || m.s === undefined ? null : holdBoss(room, m);
+                if (s === false) return; // not a boss report the server takes: the whole message is dropped (T-04-24)
+                const run = lifecycle(room) === 'waves', flying = bossFlying(room), now = performance.now();
+                // A defeat (co-op): only the boss wave's, and only when the hp held before this message was low lately — else it is not relayed
+                let won = false;
+                const ev = (Array.isArray(m.ev) ? m.ev.slice(0, 6) : []).filter(e => {
+                    if (!run || (Array.isArray(e) ? e[0] : e) !== 'defeat') return true;
+                    const ok = flying && !won && !!was && was.kind === room.run.bossKind && now - was.lowAt <= BOSS_RULES.defeatWindowMs;
+                    if (ok) won = true;
+                    else log(paint('33', `⚠ boss defeat refused${was ? ` (${was.kind} ${was.hp} / ${was.maxHp})` : ''}: ${c.name}#${c.id}`) + paint('2', ` · ${room.key}`));
+                    return ok;
+                });
+                if (s === null && flying && !won) { // the boss wave's boss is not gone on the host's word: the others keep theirs, and the host is to bring it back
+                    if (room.boss) send(c, MSG.HOST, { hostId: room.hostId, boss: bossHandover(room) });
+                    return;
                 }
-                room.bossPos = m.s && isVec(m.s.p, 3) ? { name: String(m.s.kind ?? 'boss').slice(0, 16), x: m.s.p[0], z: m.s.p[2] } : m.s ? room.bossPos : null;
-                broadcast(room, MSG.BOSS, { s: m.s ?? null, fx: Array.isArray(m.fx) ? m.fx.slice(0, 40) : [], m: Array.isArray(m.m) ? m.m.slice(0, 12) : [], ev: Array.isArray(m.ev) ? m.ev.slice(0, 6) : [] }, c);
+                if (s === null) room.boss = null;
+                routeHits(room, c, mode, m.hits, ['boss', 'bite']);
+                for (const e of ev) {
+                    const name = Array.isArray(e) ? e[0] : e, kind = String(s?.kind ?? was?.kind ?? room.bossPos?.name ?? 'boss').toUpperCase();
+                    const line = { spawn: `@ BOSS ${kind} appears`, enrage: `@ ${kind} is enraged`, reborn: `@ ${kind} rises from its ashes`, defeat: `★ BOSS defeated`, escape: `@ ${kind} escaped` }[name];
+                    if (line) log(paint(name === 'defeat' ? '1;32' : '1;35', line) + paint('2', ` · ${room.key}`));
+                }
+                room.bossPos = s && isVec(s.p, 3) ? { name: s.kind.slice(0, 16), x: s.p[0], z: s.p[2] } : s ? room.bossPos : null;
+                broadcast(room, MSG.BOSS, { s, fx: Array.isArray(m.fx) ? m.fx.slice(0, 40) : [], m: Array.isArray(m.m) ? m.m.slice(0, 12) : [], ev }, c);
+                if (won) winRun(room);
                 break;
+            }
             case MSG.BOSS_HIT: {
                 const host = mode.enemies && room.players.get(room.hostId);
-                if (host && host !== c && c.alive && UNIT_WEAPONS.includes(m.w)) send(host, MSG.BOSS_HIT, { from: c.id, dmg: Math.min(300, Math.max(0, +m.dmg || 0)), w: m.w });
+                if (!host || host === c || !c.alive || !UNIT_WEAPONS.includes(m.w)) break;
+                // Per shooter no more a second than a peak-level player deals to bots (T-04-25), as for the unit table
+                const now = Date.now(), budget = c.bossBudget ??= { start: -Infinity, used: 0 };
+                if (now - budget.start >= 1000 || now < budget.start) { budget.start = now; budget.used = 0; }
+                const d = Math.round(Math.min(300, Math.max(0, +m.dmg || 0), BOT_HIT_BUDGET_PER_S - budget.used) * 100) / 100;
+                if (!(d > 0)) break;
+                budget.used += d;
+                send(host, MSG.BOSS_HIT, { from: c.id, dmg: d, w: m.w });
                 break;
             }
             case MSG.MINION_ACT: {
@@ -914,6 +945,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         if (phase === 'warmup') {
             resetScore(room);
             clearRun(room); // co-op: the last run and whatever is left of its enemies
+            room.boss = null; // no boss record outlives its match
             room.director?.restart(wantedNames(room), [...room.players.values()].map(c => c.name)); // a nemesis takes the enemy ace's slot now; stats were just reset
             for (const c of room.players.values()) { c.alive = true; c.spectating = false; c.late = false; send(c, MSG.SPAWN, placeAtSpawn(c)); } // everyone back at their team's start (co-op: nobody is benched in a fresh run)
             if (room.flags) { room.flags.reset(); sendFlags(room); } // a fresh match: both flags home
@@ -947,6 +979,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         const run = lifecycle(room) === 'waves' ? room.run?.result() ?? { kind: 'run', won: false } : null;
         room.match.end = { winner, reason, score: [...room.score], stats: { ...room.stats }, xp: matchXp(room, winner, run), medals: matchMedals(room), ...run };
         if (run && unbench(room, [...room.players.keys()].map(id => `p${id}`))) syncBots(room); // the run is over: nobody watches from the bench through the results
+        if (run) { room.boss = null; room.bossPos = null; } // … and its boss, defeated or not, is nobody's to bring back
         enterPhase(room, 'end');
         const pilot = typeof winner === 'string' ? room.players.get(Number(winner.slice(1))) : null;
         const text = run ? (run.won ? `★ run won · grade ${run.grade} · ${run.points} points` : `✕ run lost${run.waves ? ` at wave ${Math.min(run.waves, run.cleared + 1)} / ${run.waves}` : ''}`)
@@ -1081,9 +1114,10 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
     /**
      * The tick's share of a co-op room's wave run, on the match clock's own delta: the run is told where the wing is and how
      * many humans fly (the next wave is sized from that), and what it answers goes out — a new wave, queued enemies coming in
-     * and the breather as WAVE; a cleared wave pays every human present COOP_XP.wave × the wave's number; the last wave
-     * cleared is the won run, which ends the match. The run also hears who of the wing flies, who is on the way back and
-     * who waits on the bench: with nobody flying and the pool empty the run is lost, which ends the match too.
+     * and the breather as WAVE; a cleared wave pays every human present COOP_XP.wave × the wave's number. The last wave is
+     * the boss's: nothing here ends it — the run is won when the host's report of its defeat is accepted (MSG.BOSS, winRun).
+     * The run also hears who of the wing flies, who is on the way back and who waits on the bench: with nobody flying and
+     * the pool empty the run is lost, which ends the match.
      * And it hears where the wing's planes are: in the breather the one that flies through a medkit takes it ('kit' — the
      * room is told who took which, a bot taker is repaired here). A ground wave's base is the unit table's: the run reads
      * it, and a unit fewer ('objective') or its help coming in ('reinforce') goes out as WAVE like any other change.
@@ -1111,11 +1145,58 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             const taker = ev.type === 'kit' ? room.sim.bots.get(ev.by) ?? null : null;
             if (taker?.alive) taker.ace.hp = taker.ace.maxHp;
             broadcast(room, MSG.WAVE, { ...room.run.snapshot(), revive: ev.revive, kit: ev.type === 'kit' ? { id: ev.id, by: ev.by } : undefined, reinforce: ev.type === 'reinforce' ? ev.count : undefined });
-            if (ev.type === 'wave') log(paint('36', `≋ wave ${ev.w} / ${ev.of}: ${ev.alive + ev.queued} enemies from the ${ev.from}`) + paint('2', ` · ${room.key}`));
-            else if (ev.type === 'won') endMatch(room, 'won', null);
-            else if (ev.type === 'lost') endMatch(room, 'lost', null);
+            if (ev.type === 'wave') {
+                room.boss = null; // a new wave: whatever boss was held before is not the boss wave's (the host's first report of that one starts its record)
+                log(paint('36', ev.kind === 'boss' ? `≋ wave ${ev.w} / ${ev.of}: the boss ${String(ev.boss).toUpperCase()} (HP × ${ev.hpMul}) with ${ev.escort} escorts from the ${ev.from}`
+                    : `≋ wave ${ev.w} / ${ev.of}: ${ev.alive + ev.queued} enemies from the ${ev.from}`) + paint('2', ` · ${room.key}`));
+            } else if (ev.type === 'lost') endMatch(room, 'lost', null);
         }
         sendRoster(room); // enemies came in, or their records left
+    }
+    // --- The host-run boss (COOP-04, D-25): flown on the host's page, held and judged here ---
+    /** Is the room's run in its boss wave, in a match that scores? Only then is there a boss to hand over, and a defeat to accept. */
+    const bossFlying = room => lifecycle(room) === 'waves' && !!room.run && room.run.kind === 'boss' && room.run.state === 'wave' && scoring(room);
+    /** The run's boss as the server holds it, for the page that is to bring it back at that hp (HOST, WELCOME) — undefined outside the boss wave or with nothing held. */
+    const bossHandover = room => (bossFlying(room) && room.boss ? { kind: room.boss.kind, hp: room.boss.hp, maxHp: room.boss.maxHp } : undefined);
+    /**
+     * The host's BOSS report `m` (m.s is set) into the room's record (T-04-24) → the snapshot to relay, with the numbers held
+     * here, or false: not a report the server takes (the whole message is then dropped).
+     * It must name a kind (in a co-op room one of BOSS_KINDS; while the boss wave flies the run's own boss, so no other
+     * boss can stand in for it) and carry finite hp and maxHp. The record keeps the maxHp of its first report
+     * (1 … BOSS_RULES.hpMax) and the hp rounded, within 0 … maxHp and never above the hp held — but for a phoenix's one
+     * rebirth, announced by its 'reborn' event. `lowAt` is when the hp was last at or under BOSS_RULES.defeatHpFrac of
+     * maxHp: what a defeat is judged by. A report of another kind starts a fresh record (outside the boss wave).
+     * Residual host trust (T-04-43): the first maxHp is the host's word. In a co-op room the snapshot goes on without `xp`:
+     * no page pays a run's boss from it.
+     */
+    function holdBoss(room, m) {
+        const s = m.s, run = lifecycle(room) === 'waves';
+        if (!s || typeof s !== 'object' || Array.isArray(s) || typeof s.kind !== 'string' || !s.kind || s.kind.length > 16) return false;
+        if (run && !BOSS_KINDS.includes(s.kind)) return false;
+        if (bossFlying(room) && s.kind !== room.run.bossKind) return false;
+        if (typeof s.hp !== 'number' || typeof s.maxHp !== 'number' || !Number.isFinite(s.hp) || !Number.isFinite(s.maxHp)) return false;
+        const held = room.boss?.kind === s.kind ? room.boss : null, now = performance.now();
+        const maxHp = held ? held.maxHp : Math.max(1, Math.min(BOSS_RULES.hpMax, Math.round(s.maxHp)));
+        let hp = Math.max(0, Math.min(maxHp, Math.round(s.hp)));
+        const reborn = s.kind === 'phoenix' && !!held && !held.reborn && Array.isArray(m.ev) && m.ev.slice(0, 6).some(e => (Array.isArray(e) ? e[0] : e) === 'reborn');
+        if (held && !reborn) hp = Math.min(hp, held.hp);
+        room.boss = { kind: s.kind, hp, maxHp, phase: String(s.phase ?? '').slice(0, 12), at: now, reborn: !!held?.reborn || reborn,
+            lowAt: hp <= BOSS_RULES.defeatHpFrac * maxHp ? now : held?.lowAt ?? -Infinity };
+        return { ...s, hp, maxHp, xp: run ? undefined : s.xp };
+    }
+    /**
+     * The server has accepted the defeat of the run's boss: the run is won. Every human present is paid the server's own
+     * COOP_XP.boss (never a number of the host's) while the match still scores, the escorts still flying leave the sim —
+     * the room is told as for any bot that leaves — and the won run goes out as WAVE before it ends the match.
+     */
+    function winRun(room) {
+        const done = room.run.onBossDefeated();
+        if (!done) return;
+        for (const p of room.players.values()) payXp(room, `p${p.id}`, COOP_XP.boss, 'objective');
+        for (const b of done.removed) broadcast(room, MSG.BOT_DOWN, { bot: b.id, name: b.name, team: 1 - (MODES[room.mode].humanTeam ?? 0), gone: true });
+        sendRoster(room);
+        broadcast(room, MSG.WAVE, room.run.snapshot());
+        endMatch(room, 'won', null);
     }
     /** Co-op: the humans who fly or are on their way back — everyone but the benched ('p<id>' keys). A breather ends early when all of them are ready. */
     const livingKeys = room => [...room.players.values()].filter(c => !c.spectating).map(c => `p${c.id}`);
