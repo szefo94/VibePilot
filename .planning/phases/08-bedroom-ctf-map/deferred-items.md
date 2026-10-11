@@ -1,7 +1,7 @@
 ## Deferred Items
 
 - `rotationCycleScreen` (tests/mp-browser.mjs) gives the cycle winner screen three seconds to appear
-  status: open
+  status: resolved in a79002d (08-07: the wait is 20 s, the assertions on the text unchanged)
   **Found during:** 08-05, run 1 of the full `tests/mp-browser.mjs` on the plan's final tree (83 PASS, 1 FAIL, 1602 s). It passed in
   run 2 on the same tree and in a run of the tree before the plan (d29f79e).
   **What:** the check hands the page a MATCH end with `left: 10500` and a 10 s cycle, then polls for at most 3000 ms for
@@ -15,7 +15,7 @@
   **Suggested fix:** wait for the cycle screen with the suite's usual 20 s or longer limit; the assertions on its text stay.
 
 - `rotationSwitchOnClient` (tests/mp-browser.mjs) reads the roster chip once, right after the page is online
-  status: open
+  status: resolved in a79002d (08-07: the chip's step text is awaited before the first snapshot, the assertions unchanged)
   **Found during:** 08-05, run 2 of the full `tests/mp-browser.mjs` on the plan's final tree (83 PASS, 1 FAIL, 1197 s). It passed
   in run 1 on the same tree and in the run of the tree before the plan.
   **What:** the first snapshot of the page (`tdm`) is taken as soon as the Node client has joined. Every field was right
