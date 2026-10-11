@@ -16,6 +16,13 @@
 // World Manifest (world.mjs): the first client to report its terrain hash (WORLD_HASH) is asked (WORLD_NEED) to upload
 // its world with POST /world?room=<mode:room>&token=<t>; every client's hash is then checked against the room's. A manifest
 // most of the room disagrees with (or whose uploader left with nobody else on that map) is dropped and asked for again.
+// Authored arenas (Phase 8, the bedroom): a ctf room whose cleaned rules.map names an authored arena (the always-open ctf:lobby
+// does; every other ctf room and the default rotation play the islands unless the creator says so) has no World Manifest.
+// worldOf(room) builds createAuthoredWorld(arena) once per arena id for the room's life, so its sim, bots and flags exist at
+// creation, WELCOME.world is 'ready', no WORLD_NEED is ever sent, WORLD_HASH is ignored and reconsiderWorld never resets it.
+// A rotation room keeps its manifest world for its other steps and reaches the bedroom through worldOf at its ctf step.
+// WELCOME / MODE carry arenaWire(arena), the descriptor with its hash. An accepted human pose inside a hard solid of such an
+// arena downs the pilot with DOWN { solid: true } (the server's own word, like the wall); the fan and soft solids never do.
 // Server bots (MODES[mode].serverBots, tdm): once the room's World Manifest is in, the room gets a RoomSim (sim/roomSim.mjs)
 // and a BotDirector (sim/botDirector.mjs) that fill both teams with the server's own bots; the 20 Hz tick runs the sim's
 // 60 Hz steps and sends the bots in SNAP. Players' hits on them (BOT_HIT) are checked by the sim; the server alone sends
@@ -110,20 +117,20 @@ import { startMemWatch } from './memwatch.mjs';
 import { startBench } from './bench.mjs';
 import { createDashboard } from './dashboard.mjs';
 import { WebSocketServer } from 'ws';
-import { createRoomWorld } from './world.mjs';
+import { createAuthoredWorld, createRoomWorld } from './world.mjs';
 import { BOT_HIT_BUDGET_PER_S, BOT_HIT_REACH, BOT_XP, RAM_RANGE, createRoomSim } from './sim/roomSim.mjs';
 import { createBotDirector } from './sim/botDirector.mjs';
 import { createFlags } from './sim/flags.mjs';
 import { createAllyObjective, createObjective } from './sim/roles.mjs';
 import { createWaveRun } from './sim/waves.mjs';
-import { arenaFor, arenaRespawn, arenaSpawn, zoneOf } from '../src/net/arena.js';
+import { arenaFor, arenaRespawn, arenaSpawn, arenaWire, zoneOf } from '../src/net/arena.js';
 import { CYCLE_BONUS_XP, CYCLE_POINTS, cycleWinners, DEFAULT_ROTATION } from '../src/net/rotation.js'; // loading it also gives cleanRules its step-list cleaner
 import { cleanNemesis } from '../src/net/callsigns.js';
 import { mulberry32 } from '../src/sim/rng.js';
 import { cleanPilot, DRAW_BONUS, MEDALS, WIN_BONUS } from '../src/career/catalog.js';
 import { createMedalTracker } from '../src/career/medals.js';
 import { FLARE_DURATION, FLARE_MAX_AMMO, FLARE_RELOAD_TIME, GRACE_PERIOD, RIVAL } from '../src/config.js';
-import { BOSS_KINDS, BOSS_RULES, cleanName, cleanRoom, cleanRules, COOP_XP, CTF_XP, decode, defaultRules, DEFAULT_MODE, MATCH, DEFAULT_PORT, DEFAULT_ROOM, encode, EVENT_TEXT_MAX, FIRE_WEAPONS, LIMITS, MAX_REPORTED_HP, maxHpAtLevel, MODES, MSG, PROTOCOL_VERSION, PVP_DAMAGE, PVP_KILL_XP, RADIO_IDS, respawnPoint, ROOM_CAPS, rulesWire, spawnSlot, TEAM_SIZE, teamRespawn, teamSpawn, UNIT_ID, UNIT_WEAPONS, VALIDATION, VOTE_OPTIONS, WORLD } from '../src/net/protocol.js';
+import { BOSS_KINDS, BOSS_RULES, cleanName, cleanRoom, cleanRules, COOP_XP, CTF_XP, decode, DEFAULT_MODE, MATCH, DEFAULT_PORT, DEFAULT_ROOM, encode, EVENT_TEXT_MAX, FIRE_WEAPONS, LIMITS, LOBBY_RULES, MAX_REPORTED_HP, maxHpAtLevel, MODES, MSG, PROTOCOL_VERSION, PVP_DAMAGE, PVP_KILL_XP, RADIO_IDS, respawnPoint, ROOM_CAPS, rulesWire, spawnSlot, TEAM_SIZE, teamRespawn, teamSpawn, UNIT_ID, UNIT_WEAPONS, VALIDATION, VOTE_OPTIONS, WORLD } from '../src/net/protocol.js';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
@@ -132,6 +139,8 @@ const PUBLIC = /^\/(index\.html|style\.css|three\.module\.min\.js|src\/[\w/.-]+\
 
 const isVec = (a, n) => Array.isArray(a) && a.length === n && a.every(Number.isFinite);
 const HASH_RE = /^[0-9a-f]{8}$/; // a WORLD_HASH (src/net/hash.js)
+const SOLID_RECHECK_R = 1; // the radius of the server's pose test against an authored room's hard solids: the client's own crash test uses 3, so an honest client that already crashed on its screen is never downed for a pose it did not report inside (RESEARCH A11)
+const solidOut = {}; // acceptState's scratch result record for it
 const HUMAN_KEY = /^p\d{1,9}$/; // a human's key in the stats, the ledger and the cycle table: 'p<id>' (a bot's is 'b:<name>', its flag key its sim id)
 const MEDAL_XP = Object.freeze(Object.fromEntries(MEDALS.map(m => [m.id, m.xp]))); // what each combat medal pays (D-12)
 const round = (a, d) => a.map(v => +v.toFixed(d));
@@ -209,7 +218,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
      */
     const roomList = () => {
         const row = (mode, name, room) => {
-            const rules = room?.rules ?? defaultRules(roomCaps, match, mode, matchOpt); // a default room not running yet: the defaults
+            const rules = room?.rules ?? cleanRules(LOBBY_RULES[mode] ?? {}, { caps: roomCaps, defaults: match, overrides: matchOpt }, mode); // a default room not running yet: the defaults (the ctf lobby's map included)
             return { mode, label: MODES[mode].label, room: name, players: room ? room.players.size : 0, bots: room ? botCount(room) : 0,
                 max: rules.maxHumans, rules: rulesWire(rules), running: !!room, isDefault: name === DEFAULT_ROOM,
                 ...(MODES[mode].rotation ? { cur: room?.cur ?? DEFAULT_ROTATION[0].mode, step: (room?.rot?.idx ?? 0) + 1, steps: room?.rot?.steps.length ?? DEFAULT_ROTATION.length } : {}) };
@@ -331,7 +340,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
 
     /** Place `c` at its slot / team start (join) or a random point near it (respawn): the accepted pose, alive, fresh validation baseline. */
     function placeAtSpawn(c, respawn = false) {
-        const arena = arenaFor(modeOf(c.room)); // an arena mode (ctf): the starts behind the team's own flag
+        const arena = arenaOf(c.room); // an arena mode (ctf): the starts behind the team's own flag
         const k = () => [...c.room.players.values()].filter(p => p.team === c.team).indexOf(c); // its place among the team's humans
         const s = c.team === null ? (respawn ? respawnPoint(c.slot) : spawnSlot(c.slot))
             : arena ? (respawn ? arenaRespawn(arena, c.team) : arenaSpawn(arena, c.team, k()))
@@ -355,6 +364,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             if (rooms.size >= maxRooms) return reject(c, 'server full');
             const seed = Number.isInteger(m.seed) && m.seed > 0 ? m.seed >>> 0 : 1;
             room = { key, mode: m.mode, name, seed, hostId: null, tick: 0, players: new Map(), units: {}, score: [0, 0], stats: {}, botPos: [], bossPos: null, match: null, ledger: {}, medals: createMedalTracker(), matchNo: 0, epoch: `${bootId}.${(++roomSeq).toString(36)}`, // ledger: each human's match XP (payXp); medals: the match's combat medals (awardMedals); matchNo: matches gone live; botPos, bossPos: for the dashboard; units: damage log for late joiners; stats: kills/deaths per pilot
+                authored: new Map(), // authored worlds by arena id (worldOf): built on first use and kept for the room's life, so a rotation room reuses its bedroom world at every ctf step
                 cur: undefined, rot: null, // a rotation room: cur — the mode of the step in force (modeOf reads its row); rot { steps: [{ mode, rules }], idx, home: Map<id, team> (each human's Red / Blue), cycle: { n, rows } }
                 flags: null, objective: null, // capture the flag: the two flags' engine (sim/flags.mjs) and the bots' objective layer (sim/roles.mjs), objective 'ctf' only
                 run: null, simRng: null, // co-op: the wave run of the live match (sim/waves.mjs); simRng: the sim's own random stream, kept for it
@@ -363,11 +373,12 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
                 sim: null, director: null, rosterKey: '[]', // server bots (serverBots modes, once the world is ready); rosterKey: the last BOT_ROSTER sent
                 hostBots: new Map(), hostBotKillAt: -Infinity, // host-run aces (CR-02): bot id → { name, at } as BOT last listed it; the last credited host-reported kill
                 emptySince: null }; // when its last player left (kept emptyRoomTtlMs for a rejoin)
-            room.world = createRoomWorld({ key, log, expect: { seed, mode: m.mode } }); // the room's terrain and units, once a client uploads them
             // The room's rules (MATCH-07/08, D-11): only the HELLO that creates a non-default room sets them, within the caps;
-            // every 'lobby' room and every later joiner's HELLO leave them alone (Pitfall 8)
+            // every 'lobby' room and every later joiner's HELLO leave them alone (Pitfall 8). The lobby's own are the server's
+            // table (LOBBY_RULES: the ctf lobby plays the bedroom, D-14); every other room without rules gets the defaults
             const own = !!m.rules && typeof m.rules === 'object' && name !== DEFAULT_ROOM;
-            room.rules = own ? cleanRules(m.rules, { caps: roomCaps, defaults: match, overrides: matchOpt }, m.mode) : defaultRules(roomCaps, match, m.mode, matchOpt);
+            const raw = own ? m.rules : name === DEFAULT_ROOM ? (LOBBY_RULES[m.mode] ?? {}) : {};
+            room.rules = cleanRules(raw, { caps: roomCaps, defaults: match, overrides: matchOpt }, m.mode);
             // A rotation room (MATCH-05): its step list — the creator's (rules.rot: read by this HELLO alone and never for a
             // 'lobby', T-04-33), else the default TDM → CTF → co-op — and its first step in force: that step's rules are the
             // room's, and from here on modeOf(room) is that step's row
@@ -376,6 +387,10 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
                 room.cur = room.rot.steps[0].mode;
                 room.rules = room.rot.steps[0].rules;
             }
+            // The room's world: a pure authored room's (the bedroom) IS the authored world, ready at once and never asked for a
+            // manifest; every other room, a rotation room included, keeps its World Manifest world (worldOf reaches the authored
+            // one for a rotation room's bedroom step)
+            room.world = arenaOf(room)?.authored && !MODES[m.mode].rotation ? worldOf(room) : createRoomWorld({ key, log, expect: { seed, mode: m.mode } }); // the room's terrain and units, once a client uploads them
             room.teamSize = room.rules.teamSize;
             if (own) log(paint('2', `⚙ ${key} rules ${rulesText(room)}`));
             // Sweep B (test-only): a bench server lets the room's first HELLO size its teams; later HELLOs never change it
@@ -383,6 +398,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             setupMode(room); // capture the flag: the room's own flags
             rooms.set(key, room);
             if (lifecycle(room)) enterPhase(room, 'warmup'); // a match mode starts with a warmup, before its first player is placed
+            if (worldOf(room).ready) startSim(room); // an authored room's sim and bots exist before its first player is placed; a manifest room is not ready here and nothing changes
         }
         // The room's own numbers (MATCH-08): both teams at teamSize humans → 'both teams full', else maxHumans → 'room full'
         // (a one-team mode — co-op — has only the second: its maxHumans is never above its teamSize)
@@ -410,8 +426,8 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             scoreLimit: lifecycle(room) ? limits(room).scoreLimit : undefined, timeLimitMs: lifecycle(room) ? limits(room).timeLimitMs : undefined, rules: room.rules, id: c.id, slot: c.slot, team: c.team, score: room.score, stats: room.stats, mode: room.mode, room: room.name, seed: room.seed, hostId: room.hostId, spawn,
             cur: room.cur, step: room.rot ? room.rot.idx + 1 : undefined, steps: room.rot?.steps.length, // a rotation room: the step in force (its mode, its number, how many); everything else here is that step's
             cycle: room.rot?.cycle.rows, cycleN: room.rot?.cycle.n, // … and the cycle table so far (D-36)
-            world: room.world.ready ? 'ready' : 'pending', bots: room.sim?.roster() ?? [],
-            arena: arenaFor(modeOf(room)) ?? undefined, ctf: room.flags ? room.flags.snapshot() : undefined, // the arena as data (OQ 9) and where the flags are
+            world: worldOf(room).ready ? 'ready' : 'pending', bots: room.sim?.roster() ?? [],
+            arena: arenaWire(arenaOf(room)) ?? undefined, ctf: room.flags ? room.flags.snapshot() : undefined, // the arena as data (OQ 9) and where the flags are
             run: room.run?.snapshot(), // co-op: the wave run as it stands
             boss: bossHandover(room), // … and its boss as held here, while the boss wave flies: whoever hosts brings it back at that hp
             players: [...room.players.values()].filter(p => p !== c).map(p => ({ id: p.id, name: p.name, slot: p.slot, team: p.team, pilot: p.pilot })) });
@@ -461,11 +477,11 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         // at most a diving plane's — anything else would turn their aim, and then their poses, into NaN
         const qLen = Math.hypot(...m.q);
         if (!(qLen > 0.5 && qLen < 2)) return; // not a rotation
-        const V = VALIDATION, now = Date.now(), [x, y, z] = m.p;
+        const V = VALIDATION, now = Date.now(), [x, y, z] = m.p, arena = arenaOf(c.room);
         const dt = Math.max(0.001, (now - c.at) / 1000);
         const moved = Math.hypot(x - c.p[0], y - c.p[1], z - c.p[2]);
         const inBounds = x >= V.minX - V.boundsMargin && x <= V.maxX + V.boundsMargin && z >= V.minX - V.boundsMargin && z <= V.maxX + V.boundsMargin
-            && y >= V.minY - V.boundsMargin && y <= V.maxY + V.boundsMargin;
+            && y >= (arena?.floor ?? V.minY) - V.boundsMargin && y <= (arena?.ceiling ?? V.maxY) + V.boundsMargin; // an authored room has its own floor and ceiling (the bedroom is taller than the sky limit's low end)
         if (!inBounds || moved > V.maxUnitsPerSec * V.slack * dt + V.jitterUnits) {
             if (++c.strikes >= V.strikes) { c.strikes = 0; c.at = now; send(c, MSG.CORRECT, { p: c.p, q: c.q }); }
             return;
@@ -473,8 +489,12 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         const cap = modeOf(c.room).levelCap, maxHp = cap ? maxHpAtLevel(cap) : MAX_REPORTED_HP; // tdm: no more than level 3's HP (T-03-13)
         Object.assign(c, { p: round(m.p, 2), q: round(m.q.map(v => v / qLen), 4), s: Math.max(0, Math.min(MAX_PLANE_SPEED, +m.s || 0)), mh: Math.max(1, Math.min(maxHp, +m.mh || 100)), hp: Math.max(0, Math.min(maxHp, +m.hp || 0)), f: (m.f | 0) & 3, at: now, strikes: 0 });
         c.room.sim?.updateHuman(c.id, { p: c.p, q: c.q, s: c.s, t: performance.now() }); // what the server's bots see and shoot at
-        const arena = arenaFor(modeOf(c.room));
         if (arena && zoneOf(arena, c.p[0], c.p[2]) === 'out') downPlayer(c, {}, null, { wall: true }); // D-05: the wall is instant death
+        else if (arena?.solid) { // an authored room: a pose inside a hard solid is the server's own word, like the wall (D-04, D-06)
+            const w = worldOf(c.room), k = w.solids.hit(c.p[0], c.p[1], c.p[2], SOLID_RECHECK_R, w.toEpoch(performance.now()), solidOut);
+            // never the fan (client-authoritative for a human, Pattern 5: 'fan', 'fan.hub', 'fan.rod'); a soft solid (2 is hard only) never downs a human here
+            if (k === 2 && !solidOut.id.startsWith('fan')) downPlayer(c, {}, null, { solid: true });
+        }
     }
 
     // --- Server bots (serverBots modes) ---
@@ -488,21 +508,22 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         return true;
     }
     /**
-     * The room's World Manifest is in: start its sim and director (once), then fill the teams. Everything the sim is — its
+     * The room's World Manifest is in (or the step's arena is authored): start its sim and director (once), then fill the teams. Everything the sim is — its
      * arena, level cap, chaser cap, the teams the director fills, the objective layer — comes from the mode row in force
      * (modeOf), so a rotation room calls this again at every switch, once the new step's mode, rules, teams and flags are
      * set (switchStep; resetForMode took the old sim away).
      */
     function startSim(room) {
         const mode = modeOf(room);
-        if (!mode.serverBots || room.sim || !room.world.ready) return;
+        const world = worldOf(room);
+        if (!mode.serverBots || room.sim || !world.ready) return;
         // One seed, one match: every bot draw comes from the room's own stream. A rotation room's later steps each draw their
         // own reproducible stream (the step's index; 0 for a plain room and for a first step: the seed is what it always was)
         const rng = mulberry32((room.seed ^ 0x5eed ^ ((room.rot?.idx ?? 0) * 0x9e37)) >>> 0);
-        const arena = arenaFor(mode); // an arena mode (ctf): the bots stay inside it, spawn at its starts and die at its wall
+        const arena = arenaOf(room); // an arena mode (ctf): the bots stay inside it, spawn at its starts and die at its wall
         const waves = mode.objective === 'waves'; // co-op: more of a wave may press one human (TDM's two would idle the rest)
         room.simRng = rng;
-        room.sim = createRoomSim({ world: room.world, rng, onEvent: ev => simEvent(room, ev), levelCap: mode.levelCap ?? null, arena,
+        room.sim = createRoomSim({ world, rng, onEvent: ev => simEvent(room, ev), levelCap: mode.levelCap ?? null, arena,
             maxChasers: waves ? 3 + room.rules.difficulty : undefined });
         room.sim.setScoring?.(scoring(room)); // bots earn no XP outside a live match (the sim gates it, 03-03)
         room.director = createBotDirector(room.sim, rng, { teamSize: room.teamSize ?? TEAM_SIZE, arena, fill: waves ? fillTeams(room) : undefined });
@@ -749,7 +770,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         const botKey = bot && (shot || hostListsBot(room, bot)) ? `b:${bot}` : null;
         scoreDeath(room, `p${c.id}`, c.team, killer ? `p${killer.id}` : botKey, byTeam,
             { xp: killer ? PVP_KILL_XP : 0, weapon: killer ? c.lastPvpHit?.w ?? null : null, victimTier: null, victimHuman: true });
-        log(paint('31', extra?.wall ? `✕ ${c.name}#${c.id} hit the wall` : extra?.flak ? `✕ ${c.name}#${c.id} shelled down with the flag`
+        log(paint('31', extra?.wall ? `✕ ${c.name}#${c.id} hit the wall` : extra?.solid ? `✕ ${c.name}#${c.id} hit the furniture` : extra?.flak ? `✕ ${c.name}#${c.id} shelled down with the flag`
             : `☠ ${killer ? `${killer.name}#${killer.id} ➜ ` : bot ? `${bot} (bot) ➜ ` : ''}${c.name}#${c.id} down`) + paint('2', ` · ${room.key}`));
     }
 
@@ -801,6 +822,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         switch (m.t) {
             case MSG.PING: send(c, MSG.PONG, { c: m.c }); break;
             case MSG.WORLD_HASH: // my terrain's hash: checked against the room's, or (no manifest yet) the room asks for it
+                if (room.world.authored) return; // an authored room has no manifest to judge or ask for
                 if (typeof m.h !== 'string' || !HASH_RE.test(m.h)) return;
                 if (c.worldHash) return; // one per connection (the client reports once): a flipped hash can't flood the log or vote twice (IN-02)
                 c.worldHash = m.h;
@@ -1009,6 +1031,24 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
      * key, its list row's label and its World Manifest's expected mode.
      */
     const modeOf = room => MODES[room.cur ?? room.mode];
+    /**
+     * The arena the room plays in right now — the single read of the shared arena lookup: the mode row in force and the
+     * room's cleaned rules (a ctf room's `map`; a rotation room's rules are its current step's, and carry one only while
+     * that step is ctf). null: the mode has no arena.
+     */
+    const arenaOf = room => arenaFor(modeOf(room), room.rules);
+    /**
+     * The world the room's sim, flags and WELCOME stand on right now. An authored arena (the bedroom) gets its own, built
+     * once per arena id and kept for the room's life, so a rotation room reuses it at every ctf step; any other step plays
+     * on the room's World Manifest world.
+     */
+    function worldOf(room) {
+        const a = arenaOf(room);
+        if (!a?.authored) return room.world;
+        let w = room.authored.get(a.id);
+        if (!w) { w = createAuthoredWorld(a); room.authored.set(a.id, w); }
+        return w;
+    }
     /** The room's kind of match: 'teams' | 'ffa' | 'waves' (co-op: the wave run decides the end), or null (free flight: shared skies). */
     const lifecycle = room => modeOf(room).match ?? null;
     /** The room's limits — the single source: its rules (room.rules: the creator's, or the server's defaults within the caps). */
@@ -1021,7 +1061,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         const r = room.rules, min = r.timeLimitMs / 60000;
         const rot = room.rot ? [`rotation ${room.rot.steps.map(s => s.mode).join(' → ')}`, `step ${room.rot.idx + 1}`] : [];
         if (r.waves !== undefined) return [...rot, `${r.waves} waves`, ...(r.loneWolf ? ['lone wolf'] : []), `difficulty ${r.difficulty}`, r.timeLimitMs > 0 ? `${+min.toFixed(2)} min` : 'no time limit', `${r.teamSize} a wing`, `${r.maxHumans} humans`].join(' · ');
-        return [...rot, `${r.scoreLimit} ${modeOf(room).objective === 'ctf' ? 'captures' : 'kills'}`, r.timeLimitMs > 0 ? `${+min.toFixed(2)} min` : 'no time limit', ...(modeOf(room).teams ? [`${r.teamSize} v ${r.teamSize}`] : []), `${r.maxHumans} humans`].join(' · ');
+        return [...rot, `${r.scoreLimit} ${modeOf(room).objective === 'ctf' ? 'captures' : 'kills'}`, r.timeLimitMs > 0 ? `${+min.toFixed(2)} min` : 'no time limit', ...(modeOf(room).teams ? [`${r.teamSize} v ${r.teamSize}`] : []), `${r.maxHumans} humans`, ...(r.map ? [`map ${r.map}`] : [])].join(' · ');
     }
     /** Does a death score now? Always without a lifecycle; with one only while the match is live or in sudden death. */
     const scoring = room => !lifecycle(room) || room.match?.phase === 'live' || room.match?.phase === 'sudden';
@@ -1201,7 +1241,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
      */
     function setupMode(room) {
         const mode = modeOf(room);
-        room.flags = mode.objective === 'ctf' ? createFlags({ arena: arenaFor(mode), heightAt: (x, z) => room.world.heightAt(x, z) }) : null;
+        room.flags = mode.objective === 'ctf' ? createFlags({ arena: arenaOf(room), heightAt: (x, z, y) => worldOf(room).heightAt(x, z, y) }) : null;
     }
     /**
      * Teardown only (Pitfall 9, T-04-34): everything that belongs to the mode the room is leaving, in one place. It makes
@@ -1303,7 +1343,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         setupMode(room);
         startSim(room);
         broadcast(room, MSG.MODE, { cur: room.cur, rules: room.rules, wire: rulesWire(room.rules), teams: [...room.players.values()].map(c => [c.id, c.team]),
-            step: rot.idx + 1, steps: rot.steps.length, arena: arenaFor(modeOf(room)) ?? null, teamNames: modeOf(room).teamNames });
+            step: rot.idx + 1, steps: rot.steps.length, arena: arenaWire(arenaOf(room)) ?? null, teamNames: modeOf(room).teamNames });
         log(paint('1;34', `↻ step ${rot.idx + 1} / ${rot.steps.length}: ${modeOf(room).label}`) + paint('2', ` · ${rulesText(room)} · ${room.key}`));
         enterPhase(room, 'warmup');
     }
@@ -1647,7 +1687,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
      */
     function reconsiderWorld(room) {
         const w = room.world;
-        if (!w.ready) return;
+        if (!w.ready || w.authored) return; // an authored world is never reset (its hash is none, its uploader nobody)
         const counts = new Map();
         for (const p of room.players.values()) if (p.worldHash) counts.set(p.worldHash, (counts.get(p.worldHash) ?? 0) + 1);
         if (!counts.size) return;
