@@ -2221,7 +2221,8 @@ await tlsSrv.close();
     check('coopEnemiesSpawn', status === 200 && want.total === 4 && enemies0 === want.total && allies0 === 5 - 2 && w1?.w === 1 && w1.of === 6 && w1.kind === 'wing' && w1.state === 'wave'
         && w1.alive === want.total && w1.queued === 0 && JSON.stringify(w1.tiers) === JSON.stringify({ hard: want.hard, medium: want.medium, easy: want.easy }) && ['north', 'east', 'south', 'west'].includes(w1.from)
         && waves(c1)[0]?.w === 1 && roster.filter(b => b.team === 1).length === want.total && roster.filter(b => b.team === 0).length === 3
-        && team('run', 0).length === 3 && room('run').director.slots[1].length === 0 && room('run').sim.objective === null, // the late joiner watches wave 1: no allied bot leaves for it yet (coopSpectateJoin)
+        && team('run', 0).length === 3 && room('run').director.slots[1].length === 0 // the late joiner watches wave 1: no allied bot leaves for it yet (coopSpectateJoin)
+        && typeof room('run').sim.objective?.think === 'function' && room('run').sim.objective.roleOf === undefined && !room('run').objective, // the wing's own layer (D-31), not capture the flag's roles
     { status, want, enemies0, allies0, w1, roster: roster.map(b => `${b.team}:${b.tier}`), alliesNow: team('run', 0).length });
 
     // coopWaveClears (COOP-01): the last enemy of a wave down → the breather (20 s on the match clock) and the wave's XP to

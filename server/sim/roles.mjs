@@ -56,8 +56,24 @@
 //
 // Radio (D-17): flag events queue lines as ids — { id, by: a bot's name, team } — that server.mjs sends as RADIO and the
 // client renders from its own table. Never text. The queue holds RADIO_QUEUE_MAX lines; older ones are dropped unread.
+//
+// The same seam carries a second, much smaller layer — the allied bots of a co-op wave run (D-31):
+//   createAllyObjective({ sim, run, team?, proxies? }) → { think(bot, frame), targets(bot, list), onBotRemoved(id) }
+//     sim      the room's sim; run: () => the room's wave run (waves.mjs) or null; team: the wing's (0)
+//     proxies  bot ids that stand in for humans (tests/wave-balance.mjs only): leaders like a human, never led
+// Every think of a bot of the wing: it flies a loose formation on the nearest living human — ALLY_OFFSETS turned by that
+// human's heading, FORMATION_SPACING apart: its patrol is ALLY_PATROL around its place, and from farther than ALLY_REJOIN
+// it is called back to it — and with nobody of the wing's humans in the air it circles the wing's start. It never rallies
+// (no flight to TDM's centre pole), fights whatever it sees there — the list of targets is untouched — and gives up the
+// place it last saw someone after ALLY_SEARCH frames instead of the brain's ten seconds, so it comes back to its human.
+// It bombs nothing but a ground wave's base, only while that base stands and only while its human is within ALLY_BOMB_R of
+// a standing unit of it (the sim's farm filter is the base's units, ace.farms is on): never the map's other bases, nothing
+// at all in a plain wave, and no base its human has not flown to — the wing bombs together (D-31: never a wave won alone
+// from afar). The run's enemies (the other team) are left exactly as waves.mjs made them. Like the layer above it writes
+// brain data only and draws nothing.
 import { Vector3 } from '../../three.module.min.js';
-import { RIVAL, ceilingLevel } from '../../src/config.js';
+import { MAP_BOUNDARY, RIVAL, ceilingLevel } from '../../src/config.js';
+import { teamSpawn } from '../../src/net/protocol.js';
 
 /** The roles a pilot can have. */
 export const ROLES = Object.freeze(['defend', 'attack', 'hunt']);
@@ -430,5 +446,76 @@ export function createObjective({ arena, flags, sim }) {
         roleOf: id => roles.get(id)?.role,
         groupOf: id => roles.get(id)?.group ?? null,
         humanRole: id => readings.get(id)?.role,
+    };
+}
+
+// --- Co-op: the allied bots of a wave run (D-31) ------------------------------------------------------------------------
+
+/** Where the wing's bots fly around their human, in its frame [right, up, forward]: two beside its tail, one behind and above, two further back. */
+export const ALLY_OFFSETS = Object.freeze([[FORMATION_SPACING, 10, -90], [-FORMATION_SPACING, 10, -90], [0, 30, -170], [FORMATION_SPACING, 20, -220], [-FORMATION_SPACING, 20, -220]]);
+/** An ally patrols this far around its place in the formation, and is called back to it from farther than ALLY_REJOIN; with no human in the air it circles the wing's start this wide. */
+export const ALLY_PATROL = 150, ALLY_REJOIN = 300, ALLY_HOME_PATROL = 250;
+/** Frames an ally still searches the place it last saw someone before it returns to its human (the brain's own: RIVAL.searchTime, ten seconds). */
+export const ALLY_SEARCH = 180;
+/** An ally bombs a ground wave's base while its human is this close (level distance) to a standing unit of it. */
+export const ALLY_BOMB_R = 800;
+
+export function createAllyObjective({ sim, run, team = 0, proxies = null }) {
+    const recs = new Map(); // bot id → { patrol: { center, radius }, body }
+    const start = teamSpawn(team, 2).p, home = new Vector3(start[0], start[1], start[2]);
+    const edge = RIVAL.boundaryFrac * MAP_BOUNDARY - 60, roof = ceilingLevel - RIVAL.ceilingMargin - 10; // a formation point stays inside the line the bots turn back at
+    const _h = new Vector3();
+    let filtered = null; // the objective's unit ids the sim's farm filter is set to (the array itself), or null
+    const isProxy = bot => !!proxies && proxies.has(bot.id);
+
+    /** The living pilot of the wing nearest `pos` to form on: a human with a pose, or a bot that stands in for one. → { position, quaternion } or null */
+    function leaderFor(pos) {
+        let best = null, bestD = Infinity;
+        const see = (position, quaternion) => { const d = position.distanceToSquared(pos); if (d < bestD) { bestD = d; best = { position, quaternion }; } };
+        for (const h of sim.humans.values()) if (h.team === team && h.alive && h.posed) see(h.position, h.quaternion);
+        if (proxies) for (const id of proxies) { const b = sim.bots.get(id); if (b?.alive) see(b.ace.group.position, b.ace.group.quaternion); }
+        return best;
+    }
+    /** The wing's bots that fly in the formation, in id order: a bot's place among them is its place in ALLY_OFFSETS. */
+    const mates = () => [...sim.bots.values()].filter(b => b.team === team && !isProxy(b));
+    /** Is `p` within ALLY_BOMB_R (level distance) of a standing unit of the base `ids`? */
+    function atBase(p, ids) {
+        for (const n of ids) { const u = sim.world.unit?.(n); if (u && u.hp > 0 && Math.hypot(u.position.x - p.x, u.position.z - p.z) <= ALLY_BOMB_R) return true; }
+        return false;
+    }
+
+    function think(bot) {
+        if (bot.team !== team || !bot.alive) return; // the run's enemies are waves.mjs's: untouched
+        const ace = bot.ace, ai = ace.ai, pos = ace.group.position;
+        // The base of a ground wave, while it stands, is the only thing the wing's bots may bomb (D-31, D-19)
+        const o = run()?.objective ?? null, ids = o && o.left > 0 ? o.ids : null;
+        if (ids !== filtered) { filtered = ids; sim.setFarmFilter(ids ? new Set(ids) : null); }
+        if (isProxy(bot)) { ace.farms = !!ids; return; } // a stand-in for a human goes for the base by itself, and flies as its own brain has it
+        let rec = recs.get(bot.id);
+        if (!rec) recs.set(bot.id, rec = { patrol: { center: new Vector3(), radius: ALLY_PATROL }, body: null });
+        if (rec.body !== ace) { rec.body = ace; ai.waypoint = null; } // a new life: no first leg to TDM's pole
+        ai.rally = null;
+        if (ai.targetId == null && ai.sinceFix < RIVAL.searchTime - ALLY_SEARCH) ai.sinceFix = RIVAL.searchTime - ALLY_SEARCH; // back to its human soon
+        const patrol = ace.patrol = rec.patrol, leader = leaderFor(pos);
+        ace.farms = !!ids && !!leader && atBase(leader.position, ids); // … and only with its human at the base
+        if (!leader) { // nobody of the wing's humans flies: it holds over the wing's start
+            patrol.center.copy(home); patrol.radius = ALLY_HOME_PATROL;
+            return;
+        }
+        const list = mates(), [right, up, fwd] = ALLY_OFFSETS[Math.max(0, list.indexOf(bot)) % ALLY_OFFSETS.length];
+        const h = _h.set(0, 0, 1).applyQuaternion(leader.quaternion);
+        h.y = 0;
+        if (h.lengthSq() > 1e-6) h.normalize(); else h.set(0, 0, 1); // a leader flying straight up or down: the formation points north
+        const c = leader.position, x = c.x - h.z * right + h.x * fwd, z = c.z + h.x * right + h.z * fwd;
+        const cx = Math.max(-edge, Math.min(edge, x)), cz = Math.max(-edge, Math.min(edge, z));
+        patrol.center.set(cx, Math.min(roof, Math.max(sim.world.heightAt(cx, cz) + RIVAL.groundMargin + 10, c.y + up)), cz);
+        patrol.radius = ALLY_PATROL;
+        if (!ai.waypoint || patrol.center.distanceTo(pos) > ALLY_REJOIN) (ai.waypoint ??= new Vector3()).copy(patrol.center); // drifted off (a fight, a turn of the leader): rejoin
+    }
+
+    return {
+        think,
+        targets: (bot, list) => list, // they fight what they see
+        onBotRemoved(id) { recs.delete(id); },
     };
 }

@@ -2,7 +2,7 @@
 //   node tests/mp-sim.mjs   (part of npm run test:mp)
 import { Vector3 } from '../three.module.min.js';
 import { GRACE_PERIOD, RIVAL, RIVAL_SKILL, ceilingLevel, groundLevel, missileLife, waterLevel } from '../src/config.js';
-import { LIMITS, MODES, cleanName, cleanRules } from '../src/net/protocol.js';
+import { LIMITS, MODES, cleanName, cleanRules, teamSpawn } from '../src/net/protocol.js';
 import { ARENAS, arenaFor, arenaInward, arenaOutsideSoft, arenaPatrol, arenaRespawn, arenaSpawn, arenaWaypoint, flagPole, insideCylinder, keepOutSites, zoneOf } from '../src/net/arena.js';
 import { CALLSIGN_FIRST, CALLSIGN_SECOND } from '../src/net/callsigns.js';
 import { FLAG, flagTopY } from '../src/net/teamFlag.js';
@@ -12,7 +12,7 @@ import { BOT_HIT_BUDGET_PER_S, BOT_HIT_CAPS, BOT_HIT_TOLERANCE, BOT_XP, FX_PER_S
 import { BOT_SLOTS, SPAWN_CLEARANCE, createBotDirector } from '../server/sim/botDirector.mjs';
 import { BOT_HIT_WINDOW_MS, GHOSTS_PER_PLAYER, LAST_HIT_MS, PLAYER_HIT_R, POSE_EXTRAPOLATE_MS, createCombat } from '../server/sim/combat.mjs';
 import { FALL_MIN, FALL_S, FLAK_DAMAGE, FLAK_PERIOD_MS, GROUND_RETURN_MS, STALEMATE_MS, createFlags } from '../server/sim/flags.mjs';
-import { ATTACK_RADIUS, CONFIRM, DWELL_FRAMES, INFER_EVERY, LANE_NODE_R, R_DEF, ROLES, THINK_EVERY, createObjective, inferHumanRole, quotas } from '../server/sim/roles.mjs';
+import { ALLY_BOMB_R, ALLY_HOME_PATROL, ALLY_OFFSETS, ALLY_PATROL, ALLY_REJOIN, ATTACK_RADIUS, CONFIRM, DWELL_FRAMES, INFER_EVERY, LANE_NODE_R, R_DEF, ROLES, THINK_EVERY, createAllyObjective, createObjective, inferHumanRole, quotas } from '../server/sim/roles.mjs';
 import { ARC, EDGE, KIT_LIFT, KIT_RING, createWaveRun } from '../server/sim/waves.mjs';
 import { COOP, SECTORS, composeWave, describeWave, gradeRun, objectiveWaves, spawnSector, waveBudget } from '../src/net/coopRun.js';
 import { createUnitTable } from '../server/world.mjs';
@@ -2061,6 +2061,93 @@ function objectiveRun({ waves = 6, seed = 61, world = hillyWorld({ cluster: true
         && (want.length >= 2 ? picked.kind === 'ground' && [...picked.objective.ids].sort().join() === want.join() : picked.kind === 'wing')
         && !(picked.objective?.ids ?? []).some(n => n === 'g7' || n === 'a1'),
     { gone: gone && gone.kind, one: one && one.kind, two: two && two.objective, picked: { from: picked.from, kind: picked.kind, ids: picked.objective?.ids }, seed: seed.n, want });
+}
+
+// --- Phase 4 Plan 06: the wing's bots fly with its humans (D-31) -----------------------------------------------------------
+
+/**
+ * A co-op room as the server builds it: one human (id 1, 'p1') flying a circle of `radius` around `centre`, the director's
+ * four allied bots with the allied layer (roles.mjs createAllyObjective) attached before they exist, and a wave run.
+ * step(n) flies n frames — the human's pose, one sim step, and every third frame the director's respawns and the run's
+ * 50 ms — and calls each(frame) after every one. The unit table takes the bots' unit hits, as the server's does.
+ */
+function wingRoom({ seed = 71, world = hillyWorld(), waves = 6, radius = 300, centre = null } = {}) {
+    const rng = mulberry32(seed), hits = [], [sx, sy, sz] = teamSpawn(0, 2).p, at = centre ?? { x: sx, z: sz };
+    let run = null, frame = 0, up = true;
+    const sim = createRoomSim({ world, rng, maxChasers: 3, levelCap: 3, onEvent: ev => {
+        if (ev.type === 'botDown' && run?.isEnemy(ev.name)) run.onEnemyDown(ev.bot, sim.bots.get(ev.bot)?.ace.group.position.toArray());
+        if (ev.type === 'unitHit') { hits.push({ n: ev.n, bot: ev.bot }); if (world.damageUnit?.(ev.n, ev.dmg, ev.w) === 0) sim.farmKill(ev.bot, ev.n); }
+    } });
+    sim.setObjective(createAllyObjective({ sim, run: () => run }));
+    const director = createBotDirector(sim, rng, { fill: [0] });
+    sim.setHumans([{ id: 1, team: 0, name: 'Lead' }]);
+    const human = () => sim.humans.get(1).position;
+    const fly = () => { const a = frame * 0.6 / radius; sim.updateHuman(1, { p: [at.x + Math.cos(a) * radius, sy + 20, at.z + Math.sin(a) * radius], q: [0, Math.sin(-a / 2), 0, Math.cos(-a / 2)], s: 0.6, alive: up, t: sim.clock }); };
+    fly();
+    director.sync([1, 0], 0, ['Lead']);
+    run = createWaveRun({ rules: { waves }, humans: 1, keys: ['p1'], rng, sim, world });
+    const allies = () => [...sim.bots.values()].filter(b => b.team === 0), foes = () => [...sim.bots.values()].filter(b => b.team === 1 && b.alive);
+    const ctx = () => ({ humans: 1, keys: ['p1'], humansAlive: up ? 1 : 0, humansPending: up ? 0 : 1, livingKeys: ['p1'], waiting: [], allies: allies().length, planes: [] });
+    const step = (n, each = null) => { for (let i = 0; i < n; i++) { frame++; fly(); sim.step(1); if (frame % 3 === 0) { director.tick(sim.clock); run.step(50, ctx()); } each?.(frame); } };
+    return { sim, world, director, hits, human, allies, foes, step, get run() { return run; }, setUp(v) { up = v; }, moveTo(c) { at.x = c.x; at.z = c.z; } };
+}
+
+{   // coopAlliesStickToHumans (D-31): the wing's four bots fly a loose formation on the human — each one's patrol is its place
+    // behind it, never TDM's centre pole — and stay with it: ten seconds in, every one is within 500 of it; over two minutes
+    // with a wave in the air they are near it most of the time, come back after a fight, and never fly off to the middle of
+    // the map. They bomb nothing in a plain wave. With the human down they hold over the wing's start. The run's enemies
+    // are not touched by the layer
+    const r = wingRoom();
+    const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+    r.step(600);
+    const at600 = r.allies().filter(b => b.alive).map(b => ({ centre: Math.round(b.ace.patrol.center.distanceTo(r.human())), d: Math.round(b.ace.group.position.distanceTo(r.human())), rally: b.ace.ai.rally, farms: b.ace.farms, radius: b.ace.patrol.radius }));
+    const places = new Set(r.allies().map(b => b.ace.patrol.center.toArray().map(Math.round).join())).size;
+    const foe = r.foes()[0], foeList = [1, 2, 3], foeState = foe ? { rally: foe.ace.ai.rally, farms: foe.ace.farms, same: r.sim.objective.targets(foe, foeList) === foeList, patrol: foe.ace.patrol?.radius } : null;
+    let near = 0, seen = 0, far = 0, pole = Infinity;
+    r.step(6600, () => { for (const b of r.allies()) if (b.alive) { const d = b.ace.group.position.distanceTo(r.human()); seen++; if (d <= 700) near++; if (d > 1500) far++; pole = Math.min(pole, flat(b.ace.group.position, FLAG)); } });
+    const share = near / seen;
+    r.setUp(false);                                                              // the human is down: nobody to form on
+    r.step(60);
+    const [hx, , hz] = teamSpawn(0, 2).p, held = r.allies().filter(b => b.alive).every(b => Math.abs(b.ace.patrol.center.x - hx) < 0.01 && Math.abs(b.ace.patrol.center.z - hz) < 0.01 && b.ace.patrol.radius === ALLY_HOME_PATROL);
+    r.setUp(true);
+    r.step(60);
+    const again = r.allies().filter(b => b.alive).every(b => b.ace.patrol.center.distanceTo(r.human()) <= 300 && b.ace.patrol.radius === ALLY_PATROL);
+    check('coopAlliesStickToHumans', at600.length === 4 && at600.every(a => a.centre <= 300 && a.d <= 500 && a.rally === null && a.farms === false && a.radius === ALLY_PATROL) && places === 4
+        && foeState && foeState.rally === null && foeState.farms === false && foeState.same && foeState.patrol !== ALLY_PATROL
+        && share >= 0.8 && far === 0 && pole > 500 && held && again && ALLY_OFFSETS.length === 5 && ALLY_REJOIN === 300,
+    { at600, places, foeState, share: +share.toFixed(3), far, pole: Math.round(pole), held, again, wave: r.run.w });
+}
+
+{   // coopAlliesBombObjective (D-31, D-19): in a ground wave the wing's bots bomb the base with their human and nothing
+    // else: while the base stands and the human is at it, they farm and the sim offers them only the base's units — never
+    // the map's other units; with the human far from the base they hold their bombs; once the base is down, and in every
+    // plain wave, they farm nothing and the filter is off
+    const world = hillyWorld({ cluster: true });
+    world.units.push({ n: 'g9', kind: 'tank', position: new Vector3(-500, 20, -1400), r: 8, hp: 60, maxHp: 60, xp: 50, hostile: true, bombOnly: false, protector: null, air: false }); // another unit, right under the human
+    Object.assign(world, createUnitTable(world.units));
+    const r = wingRoom({ world, seed: 73, centre: { x: -500, z: -1400 } }); // the human circles more than 1000 from the base
+    const offered = () => [...r.sim.adapter.farmUnits()].map(u => u.id).sort().join(), farming = () => r.allies().filter(b => b.alive).map(b => b.ace.farms);
+    const sweep = () => { for (const b of r.foes()) r.sim.downBot(b.id, null); };
+    r.step(60);
+    const plainWave = { farms: farming(), offered: offered() };                  // wave 1: nothing to bomb, though a tank stands under them
+    for (let g = 0; g < 400 && r.run.w < 3; g++) { if (r.run.state === 'wave') sweep(); else r.run._debugNow(COOP.breatherMs); r.step(3); }
+    const plainHits = r.hits.length;
+    r.step(60);
+    const away = { w: r.run.w, kind: r.run.snapshot().kind, farms: farming(), offered: offered() }; // wave 3, the human still far from the base
+    r.moveTo({ x: CLUSTER.x, z: CLUSTER.z });                                     // the human flies to the base (a jump, for the test: the bots follow)
+    r.step(60);
+    const atBase = { farms: farming(), offered: offered() };
+    let guard = 0;
+    while (r.run.objective && guard++ < 200) { sweep(); r.step(60); }             // the wing bombs it down (the wave's enemies are swept so only the base decides)
+    const hitUnits = [...new Set(r.hits.map(h => h.n))].sort(), byAllies = r.hits.every(h => r.sim.bots.get(h.bot)?.team === 0 || !r.sim.bots.has(h.bot));
+    r.step(60);
+    const after = { state: r.run.state, w: r.run.w, farms: farming(), offered: offered(), frames: guard * 60 };
+    check('coopAlliesBombObjective', plainWave.farms.length === 4 && plainWave.farms.every(f => f === false) && plainWave.offered === 'g0,g1,g2,g3,g9' && plainHits === 0
+        && away.w === 3 && away.kind === 'ground' && away.farms.every(f => f === false) && away.offered === CLUSTER.ids.join()
+        && atBase.farms.length >= 1 && atBase.farms.every(f => f === true) && atBase.offered === CLUSTER.ids.join()
+        && hitUnits.length >= 1 && hitUnits.every(n => CLUSTER.ids.includes(n)) && byAllies && world.unit('g9').hp === 60 && CLUSTER.ids.every(n => world.unit(n).hp === 0)
+        && after.farms.every(f => f === false) && after.offered === 'g9' && ALLY_BOMB_R === 800,
+    { plainWave, plainHits, away, atBase, hitUnits, byAllies, g9: world.unit('g9').hp, after });
 }
 
 process.exit(failures ? 1 : 0);

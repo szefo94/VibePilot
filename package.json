@@ -17,7 +17,8 @@
     "test:mp": "node tests/mp-server.mjs && node tests/mp-sim.mjs",
     "test:mp-browser": "node tests/mp-browser.mjs",
     "balance": "node tests/boss-balance.mjs",
-    "balance:ctf": "node tests/ctf-balance.mjs"
+    "balance:ctf": "node tests/ctf-balance.mjs",
+    "balance:waves": "node tests/wave-balance.mjs"
   },
   "engines": {
     "node": ">=24"

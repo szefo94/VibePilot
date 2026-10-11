@@ -65,6 +65,8 @@
 // accepted poses and says who took one (WAVE kit) — no client message claims a kit. Waves 3 and 6 (never the last) also
 // have a ground objective, an enemy base of the room's unit table: the wave is cleared when the wing and the base are
 // both down, and while the base stands it calls two more enemies every 25 s (D-19).
+// The wing's allied bots fly a loose formation on the nearest living human and bomb nothing but such a base (sim/roles.mjs
+// createAllyObjective, D-31): the layer is attached to the room's sim like capture the flag's, and only writes brain data.
 // One default room per mode ('lobby') is always listed; a room starts running when its first player joins. Only the game's own files are served over HTTP.
 // When its last player leaves, a room is kept emptyRoomTtlMs (paused: its bots don't fly, nothing scores) with its seed,
 // manifest, score and bots, so a player who rejoins carries on; after that it is deleted (0: at once).
@@ -92,7 +94,7 @@ import { createRoomWorld } from './world.mjs';
 import { BOT_HIT_BUDGET_PER_S, BOT_HIT_REACH, BOT_XP, RAM_RANGE, createRoomSim } from './sim/roomSim.mjs';
 import { createBotDirector } from './sim/botDirector.mjs';
 import { createFlags } from './sim/flags.mjs';
-import { createObjective } from './sim/roles.mjs';
+import { createAllyObjective, createObjective } from './sim/roles.mjs';
 import { createWaveRun } from './sim/waves.mjs';
 import { arenaFor, arenaRespawn, arenaSpawn, zoneOf } from '../src/net/arena.js';
 import { cleanNemesis } from '../src/net/callsigns.js';
@@ -452,6 +454,8 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             room.sim.setObjective(room.objective);
             room.objective.setScore(room.score);
         }
+        // Co-op: the wing's bots fly with its humans and bomb only a ground wave's base (sim/roles.mjs, D-31) — attached before the first bot exists
+        if (waves) room.sim.setObjective(createAllyObjective({ sim: room.sim, run: () => room.run, team: MODES[room.mode].humanTeam ?? 0 }));
         syncBots(room);
         if (room.flags) { room.flags.reset(); sendFlags(room); } // the real terrain is under the poles now
         if (room.match?.held) { // R8: the warmup waited for this — its clock starts now, and everyone's countdown with it

@@ -1,10 +1,11 @@
 // Shared test worlds (no sockets, no browser): used by tests/mp-sim.mjs and tests/sim-bench.mjs.
 import { Vector3 } from '../../three.module.min.js';
 import { TERRAIN_SAMPLING, heightAt } from '../../src/sim/heightField.js';
+import { waterLevel } from '../../src/config.js';
 import { createUnitTable } from '../../server/world.mjs';
 
 /** Where the optional enemy base stands (hillyWorld({ cluster: true })): four hostile ground units within 250 of each other, on the sea east of Red's islet. */
-export const CLUSTER = Object.freeze({ x: 300, y: 20, z: -300, ids: Object.freeze(['g0', 'g1', 'g2', 'g3']) });
+export const CLUSTER = Object.freeze({ x: 300, z: -300, ids: Object.freeze(['g0', 'g1', 'g2', 'g3']) });
 
 /**
  * A RoomWorld stand-in: two hilly islets under the team spawns (peaks ≈ y 21), open sea around the flag.
@@ -30,7 +31,8 @@ export function hillyWorld({ cluster = false } = {}) {
     };
     if (cluster) {
         const at = [[0, 0], [90, 20], [-60, 80], [40, -110]]; // all within 250 of the first
-        world.units = CLUSTER.ids.map((n, i) => ({ n, kind: 'tank', position: new Vector3(CLUSTER.x + at[i][0], CLUSTER.y, CLUSTER.z + at[i][1]), r: 8, hp: 60, maxHp: 60, xp: 50,
+        const onSurface = (x, z) => new Vector3(x, Math.max(world.heightAt(x, z), waterLevel), z); // where a bomb bursts: a unit in mid-air is out of its reach
+        world.units = CLUSTER.ids.map((n, i) => ({ n, kind: 'tank', position: onSurface(CLUSTER.x + at[i][0], CLUSTER.z + at[i][1]), r: 8, hp: 60, maxHp: 60, xp: 50,
             hostile: true, bombOnly: false, protector: null, air: false }));
         Object.assign(world, createUnitTable(world.units));
     }
