@@ -1516,6 +1516,7 @@ try {
         N.send(encode(MSG.HELLO, { v: PROTOCOL_VERSION, mode: 'rotation', room: 'rot', name: 'Node', seed: 4242 }));
         await untilHere(() => nodeIn.some(m => m.t === MSG.WELCOME) && room().players.size === 2, 15000);
         const nodeId = nodeIn.find(m => m.t === MSG.WELCOME)?.id;
+        await until(R, () => /Team deathmatch · step 1\/3/.test(document.querySelector('#net-status div')?.textContent ?? ''), undefined, 20000); // the chip is repainted by the frame loop's timer after WELCOME (08-07)
         const tdm = await view(R);
         await untilHere(() => room().match?.phase === 'live' && !!room().sim, 60000);
         // one hit from R: the Node client answers with its DOWN, the kill is R's, the team's score is 1 of 1 and the step ends
@@ -1578,7 +1579,7 @@ try {
             net.cycle = was; net.cycleN = wasN;
             return { gain: [x1 - x0, x2 - x1], bonus: Math.round(500 * MP_BONUS), rows, heading, me: net.name, peer: [...net.peers.values()].map(p => p.name) };
         });
-        const screen = await until(R, () => /CYCLE 1 COMPLETE/.test(document.getElementById('match-end')?.textContent ?? '') && /\+500 XP/.test(document.getElementById('match-end')?.textContent ?? '') && !document.getElementById('match-end').hidden, undefined, 3000);
+        const screen = await until(R, () => /CYCLE 1 COMPLETE/.test(document.getElementById('match-end')?.textContent ?? '') && /\+500 XP/.test(document.getElementById('match-end')?.textContent ?? '') && !document.getElementById('match-end').hidden, undefined, 20000); // the page turns the results in a 250 ms timer; 20 s as the suite's other waits (08-07)
         const panel = await R.evaluate(() => document.getElementById('match-end').innerText.replace(/\s+/g, ' '));
         check('rotationCycleScreen', real && screen && /CYCLE 1 COMPLETE/.test(panel) && /ROT WINS THE CYCLE/.test(panel) && /\+500 XP/.test(panel) && /Next cycle in/.test(panel) && /28 pts/.test(panel)
             && cyc.gain[0] === cyc.bonus && cyc.gain[1] === 0
