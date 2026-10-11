@@ -6,7 +6,7 @@ import { startMpServer } from '../server/server.mjs';
 import { clientIp } from '../server/geo.mjs';
 import { BOSS_KINDS, BOSS_RULES, COOP_XP, CTF_XP, LIMITS, MODES, MSG, PROTOCOL_VERSION, PVP_DAMAGE, PVP_KILL_XP, RESPAWN, VOTE_OPTIONS, WORLD, decode, encode, maxHpAtLevel, spawnSlot, teamSpawn, RADIO_IDS } from '../src/net/protocol.js';
 import { COOP, composeWave, gradeRun, waveBudget } from '../src/net/coopRun.js';
-import { ARENAS, flagPole, zoneOf } from '../src/net/arena.js';
+import { ARENAS, arenaSpawn, flagPole, zoneOf } from '../src/net/arena.js';
 import { FLAG } from '../src/net/teamFlag.js';
 import { manifestHash } from '../src/net/hash.js';
 import { heightAt as simHeightAt } from '../src/sim/heightField.js';
@@ -1914,6 +1914,81 @@ await tlsSrv.close();
     await csrv.close();
 }
 
+// Phase 8: the bedroom arena on the server (D-04, D-06, D-14, CTF-01, CTF-02). An authored arena needs no World Manifest: a
+// ctf room whose cleaned rules.map says 'bedroom' is ready at creation with 9 bots, its WELCOME carries the hashed descriptor,
+// an unknown map is the islands, the always-open ctf lobby is the bedroom (and the default rotation is not), an accepted pose
+// inside a hard solid is the server's own kill (DOWN solid) while the fan and soft bedding never are, and WORLD_HASH is ignored
+{
+    const bsrv = await startMpServer({ port: 0, log: () => {}, match: { warmupMs: 0, timeLimitMs: 0, resultsMs: 5000 } }), url = `ws://127.0.0.1:${bsrv.port}`, http = `http://127.0.0.1:${bsrv.port}`;
+    const B = ARENAS.bedroom, room = key => bsrv.debugRoom(key);
+    const open = [];
+    const join = async hello => { const c = await client(hello, url); open.push(c); return c; };
+    const rowsOf = async () => (await (await fetch(`${http}/rooms`)).json()).rooms;
+    const clothOf = t => flagPole(B, t, B.flags[t].y).top - FLAG.clothH / 2;
+    /** `c`'s accepted pose is placed at `from` on the server; then its own STATE reports `to` (at most 12 u on: inside the speed check) */
+    const moveTo = async (c, from, to, key = 'ctf:b1') => {
+        Object.assign(room(key).players.get(c.first.id), { p: from, at: Date.now(), strikes: 0 });
+        c.ws.send(encode(MSG.STATE, { p: to, q: [0, 0, 0, 1], s: 0.5, hp: 100 }));
+        await barrier(c);
+    };
+
+    // The lobby rows are read before any ctf lobby exists: the not-yet-running default ctf row already says bedroom (D-14)
+    const rowsBefore = await rowsOf(), ctfRow = rowsBefore.find(r => r.mode === 'ctf' && r.isDefault), rotRow = rowsBefore.find(r => r.mode === 'rotation' && r.isDefault);
+
+    const bed = await join({ mode: 'ctf', room: 'b1', name: 'Bed', rules: { map: 'bedroom' } }), w = bed.first;
+    await until(() => room('ctf:b1').sim?.bots.size === 9 && got(bed, MSG.BOT_ROSTER).length > 0, 2000);
+    const sp = arenaSpawn(B, 0, 0).p, f = w.ctf?.flags ?? [];
+    check('bedroomRoomReady', w.t === MSG.WELCOME && w.mode === 'ctf' && w.arena?.id === 'bedroom' && w.arena.authored === true && w.arena.solid === true && /^[0-9a-f]{8}$/.test(w.arena.hash)
+        && w.arena.solids === undefined && w.arena.routes === undefined && w.arena.passages === undefined && w.arena.flags[0].y === B.flags[0].y && w.world === 'ready' && w.rules.map === 'bedroom'
+        && f.length === 2 && f.every((fl, t) => fl.state === 'home' && Math.abs(fl.p[1] - clothOf(t)) < 0.01) && Math.abs(w.spawn.p[2] - sp[2]) < 10 && w.spawn.p[1] === B.starts.y
+        && (got(bed, MSG.BOT_ROSTER).at(-1)?.bots.length === 9) && got(bed, MSG.WORLD_NEED).length === 0
+        && room('ctf:b1').world.authored === true && room('ctf:b1').sim.world === room('ctf:b1').world && room('ctf:b1').flags.flags[1].pole.base === B.flags[1].y,
+        { arena: w.arena && { id: w.arena.id, hash: w.arena.hash, keys: Object.keys(w.arena) }, world: w.world, rules: w.rules, flagY: f.map(fl => fl.p[1]), spawn: w.spawn.p, bots: got(bed, MSG.BOT_ROSTER).at(-1)?.bots.length, need: got(bed, MSG.WORLD_NEED).length });
+
+    // Only the creating HELLO's map counts, and only a whitelisted one: anything else is the islands (T-08-18)
+    const b2 = await join({ mode: 'ctf', room: 'b2', name: 'Kitchen', rules: { map: 'kitchen' } }), b3 = await join({ mode: 'ctf', room: 'b3', name: 'Proto', rules: { map: '__proto__' } });
+    const b2late = await join({ mode: 'ctf', room: 'b2', name: 'Late', rules: { map: 'bedroom' } });
+    check('bedroomMapWhitelist', b2.first.arena?.id === 'islands' && b2.first.rules.map === 'islands' && b3.first.arena?.id === 'islands' && b3.first.rules.map === 'islands'
+        && b2late.first.arena?.id === 'islands' && b2late.first.rules.map === 'islands' && room('ctf:b2').world.authored === undefined,
+        { b2: b2.first.arena?.id, b3: b3.first.arena?.id, late: b2late.first.arena?.id });
+
+    // D-14: the ctf lobby plays the bedroom, a ctf room without rules and the default rotation do not (D-24)
+    const lobby = await join({ mode: 'ctf', room: 'lobby', name: 'Lobby' }), plain = await join({ mode: 'ctf', room: 'b4', name: 'Plain' });
+    const rot = await join({ mode: 'rotation', room: 'lobby', name: 'Rot' });
+    check('bedroomLobbyDefault', ctfRow?.rules.map === 'bedroom' && rotRow?.rules.map === undefined && lobby.first.arena?.id === 'bedroom' && lobby.first.world === 'ready' && lobby.first.rules.map === 'bedroom'
+        && plain.first.arena?.id === 'islands' && room('rotation:lobby').rot.steps[1].rules.map === 'islands' && rot.first.arena === undefined && rot.first.cur === 'tdm'
+        && (await rowsOf()).find(r => r.mode === 'ctf' && r.isDefault)?.rules.map === 'bedroom',
+        { ctfRow: ctfRow?.rules, rotRow: rotRow?.rules, lobby: lobby.first.arena?.id, plain: plain.first.arena?.id, rotStep: room('rotation:lobby').rot.steps[1].rules.map, rotArena: rot.first.arena });
+
+    // D-04, D-06: a pose inside hard furniture is the server's kill; the ceiling is the room's; the fan and the bedding never kill a human here
+    const sc = room('ctf:b1').players.get(bed.first.id), downs = () => got(bed, MSG.DOWN).filter(d => d.id === bed.first.id);
+    await moveTo(bed, [0, 600, -300], [0, 600, -290]);
+    const high = { y: sc.p[1], z: sc.p[2], corrects: got(bed, MSG.CORRECT).length, downs: downs().length };
+    await moveTo(bed, [0, 240, 585], [0, 240, 597]);               // 12 u on: 3 u inside the desk top's front face (z 594)
+    await until(() => downs().length > 0, 1000);
+    const desk = downs().at(-1);
+    await revive(room('ctf:b1'), bed);
+    await moveTo(bed, [0, 660, 100], [0, 660, 95]);                // in the fan's blade sweep: client-authoritative
+    await wait(300);
+    const fan = downs().length;
+    await moveTo(bed, [-200, 90, -352], [-200, 90, -364]);         // 1 u inside the soft mattress
+    await wait(300);
+    const soft = downs().length;
+    check('bedroomPoseKills', high.y === 600 && high.z === -290 && high.corrects === 0 && high.downs === 0 && desk?.id === bed.first.id && desk.solid === true && desk.by === null && desk.byTeam === null && desk.bot === null
+        && fan === 1 && soft === 1 && sc.alive === true, { high, desk, fan, soft, alive: sc.alive });
+
+    // An authored room has no manifest to judge: WORLD_HASH is ignored, and the room is not reset
+    const msgs0 = got(bed, MSG.WORLD_OK).length + got(bed, MSG.WORLD_BAD).length + got(bed, MSG.WORLD_NEED).length;
+    bed.ws.send(encode(MSG.WORLD_HASH, { h: 'deadbeef' }));
+    await barrier(bed);
+    await wait(300);
+    const msgs1 = got(bed, MSG.WORLD_OK).length + got(bed, MSG.WORLD_BAD).length + got(bed, MSG.WORLD_NEED).length;
+    check('bedroomWorldHashIgnored', msgs0 === 0 && msgs1 === 0 && room('ctf:b1').world.ready === true && room('ctf:b1').world.authored === true && room('ctf:b1').sim?.world === room('ctf:b1').world, { msgs0, msgs1 });
+
+    for (const c of open) c.ws.close();
+    await bsrv.close();
+}
+
 // R8: an objective room's warmup waits for its sim. No World Manifest: the warmup clock stands still (nothing can spend the
 // match on a room with no terrain under its flags and no bots); once the manifest is in, the warmup runs and the match starts
 {
@@ -3139,6 +3214,41 @@ await tlsSrv.close();
         && listed?.mode === 'rotation' && listed.room === 'lobby' && listed.running === false && listed.cur === 'tdm' && listed.step === 1 && listed.steps === 3 && listed.isDefault === true && listed.players === 0 && listed.rules.sl === 30
         && fresh.cur === 'tdm' && fresh.step === 1 && fresh.steps === 3 && fresh.seed === 888 && fresh.n === 1 && fresh.idx === 0 && fresh.rows.every(r => r.pts === 0) && fresh.newRoom && fresh.sl === 30,
     { dflt: { ...dflt, epoch: undefined }, toCtfL: toCtfL && { cur: toCtfL.cur, step: toCtfL.step }, running, paused, deleted, listed, plainListed, fresh });
+
+    // bedroomRotationStep (D-15, D-24, MATCH-05): a rotation room whose ctf step names the bedroom (the rot string's fifth ctf
+    // number) plays that step over an authored world built for it, while the room's World Manifest world stays for the other
+    // steps; slots, teams and the cycle table survive the switch into the bedroom and out of it
+    {
+        const Bd = ARENAS.bedroom, RB = 'tdm.1,ctf.1....1,coop';
+        const a8 = await join('BedA', 'r8', { rules: { rot: RB } }), b8 = await join('BedB', 'r8', { rules: { rot: 'coop' } });
+        const first = { cur: a8.first.cur, arena: a8.first.arena, mapRule: a8.first.rules.map, stepMaps: room('r8').rot.steps.map(st => st.rules.map).join() };
+        await hitThenDown(a8, b8);
+        await until(() => ends(a8).length === 1, 3000);
+        room('r8').match.ms = -600000;                                                         // the TDM results stay open while the manifest comes in
+        const up8 = await upload(a8, 'r8');
+        const needs0 = [got(a8, MSG.WORLD_NEED).length, got(b8, MSG.WORLD_NEED).length], slots0 = slotsOf('r8', a8, b8), teams0 = teamsOf('r8', a8, b8);
+        const toBed = await nextStep(a8, 'r8', 0);
+        await until(() => room('r8').match.phase === 'live' && got(a8, MSG.FLAG).length > 0, 3000);
+        const r8 = room('r8'), bedStep = { sim: r8.sim?.world.authored === true, manifest: r8.world.ready === true && r8.world.authored === undefined, worlds: r8.authored.size,
+            bases: r8.flags.flags.map(fl => fl.pole.base).join(), spawnY: got(a8, MSG.SPAWN).at(-1)?.p[1], needs: [got(a8, MSG.WORLD_NEED).length, got(b8, MSG.WORLD_NEED).length],
+            slots: slotsOf('r8', a8, b8), teams: teamsOf('r8', a8, b8), rows: Object.keys(r8.rot.cycle.rows).sort().join(), cur: r8.cur };
+        check('bedroomRotationStep', first.cur === 'tdm' && first.arena === undefined && first.mapRule === undefined && first.stepMaps === ',bedroom,' && up8 === 200
+            && toBed?.cur === 'ctf' && toBed.arena?.id === 'bedroom' && /^[0-9a-f]{8}$/.test(toBed.arena.hash) && toBed.rules.map === 'bedroom' && toBed.wire.map === 'bedroom' && toBed.arena.solids === undefined
+            && bedStep.sim && bedStep.manifest && bedStep.worlds === 1 && bedStep.bases === `${Bd.flags[0].y},${Bd.flags[1].y}` && bedStep.spawnY === Bd.starts.y
+            && bedStep.needs.join() === needs0.join() && bedStep.slots === slots0 && bedStep.teams === teams0 && bedStep.rows === `${pk(a8)},${pk(b8)}`.split(',').sort().join() && bedStep.cur === 'ctf',
+            { first, up8, toBed: toBed && { cur: toBed.cur, arena: toBed.arena?.id, hash: toBed.arena?.hash, map: toBed.rules.map, wire: toBed.wire.map }, bedStep, needs0, slots0, teams0 });
+
+        // the bedroom step plays like any ctf step: a capture by poses ends it; the next step is back on the manifest world
+        await flyInto(a8, 1, 'r8');
+        await until(() => flagEvs(a8, 'pickup').length > 0, 3000);
+        await flyInto(a8, 0, 'r8');
+        await until(() => ends(a8).length === 2, 3000);
+        const bedEnd = ends(a8)[1], bedCaptured = flagEvs(a8, 'capture').some(m => m.ev.by === pk(a8)), rows8 = rowsOf('r8');
+        const toCoop8 = await nextStep(a8, 'r8', 1);
+        const back = { cur: room('r8').cur, sameWorld: room('r8').sim?.world === room('r8').world, worlds: room('r8').authored.size, slots: slotsOf('r8', a8, b8), rows: Object.keys(rowsOf('r8')).length };
+        check('bedroomRotationBack', bedCaptured && bedEnd?.winner === 0 && bedEnd.reason === 'score' && rows8[pk(a8)]?.caps === 1 && toCoop8?.cur === 'coop' && toCoop8.arena === null
+            && back.cur === 'coop' && back.sameWorld && back.worlds === 1 && back.slots === slots0 && back.rows === 2, { bedEnd: bedEnd && { winner: bedEnd.winner, reason: bedEnd.reason }, bedCaptured, caps: rows8[pk(a8)]?.caps, toCoop8: toCoop8 && { cur: toCoop8.cur, arena: toCoop8.arena }, back });
+    }
 
     for (const c of open) c.ws.close();
     await rsrv.close();
