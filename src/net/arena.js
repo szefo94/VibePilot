@@ -1,12 +1,18 @@
 /**
  * Arena data for the objective modes (capture the flag; later the rotation), shared by the server (server/server.mjs and
  * server/sim/flags.mjs play by it; the bots' roles read its routes) and the browser (src/mp/index.js keeps the world's
- * bases out of the flag sites at generation; src/mp/ctf.js draws from the copy the server sends in WELCOME.arena).
+ * bases out of the flag sites at generation; src/mp/ctf.js draws from the copy the server sends in WELCOME.arena —
+ * arenaWire's: the row, or an authored arena's descriptor).
  *
  *   ARENAS                         the table: one row per arena, every number a mode needs (D-06: data, never mode code):
  *                                  islands, the seeded island map, and bedroom, the authored room (src/sim/bedroom.js)
- *   arenaFor(modeRow)              the arena a MODES row plays in, or null (tdm, pvp, co-op, shared skies)
+ *   arenaFor(modeRow, rules)       the arena a MODES row plays in, or null (tdm, pvp, co-op, shared skies): the one the room's
+ *                                  cleaned rules name (rules.map) when the row lists maps, else — and without rules — the row's own
+ *   arenaWire(arena)               what WELCOME.arena and MODE.arena carry: the islands row itself; for an authored arena a
+ *                                  small descriptor — the row without its heavy data, plus `hash`
+ *   arenaHash(arena)               8 hex characters over an arena's authored data: the same on every honest build of the module
  *   keepOutSites(arena)            [{ x, z, r }] the world generator keeps bases out of (RULES.keepOut); [] without an arena
+ *                                  and for an authored one (it has no keepOut and no bases are placed in it)
  *   flagPole(arena, team, ground)  { x, z, base, top } of a team's flag pole over ground height `ground` (the TDM pole's size)
  *   arenaSpawn(arena, team, k)     team start k: a line abreast behind the team's own flag, facing the centre
  *   arenaRespawn(arena, team, rng) a random point near the team's start, heading roughly towards the centre
@@ -25,6 +31,7 @@
 import { Vector3 } from '../../three.module.min.js';
 import { groundLevel, waterLevel } from '../config.js';
 import { BEDROOM } from '../sim/bedroom.js';
+import { fnv1a32 } from './hash.js';
 import { FLAG } from './teamFlag.js';
 
 /**
@@ -74,14 +81,70 @@ export const ARENAS = Object.freeze({
 
 const r2 = v => +v.toFixed(2);
 
-/** The arena a mode row (MODES[mode]) plays in, or null. */
-export function arenaFor(modeRow) {
-    return modeRow?.arena && Object.hasOwn(ARENAS, modeRow.arena) ? ARENAS[modeRow.arena] : null;
+/**
+ * The arena a mode row (MODES[mode]) plays in, or null. A row that lists maps (ctf) plays in the one its room's cleaned
+ * rules name — `rules.map`, always one of the row's maps after protocol.js cleanRules; anything else here is the row's own
+ * arena. Without rules, and for every other row, it is the row's arena: a one-argument call answers what it always did
+ * (the page's keep-out at load, src/mp/index.js). A rotation room's step is asked with the step's own row and rules.
+ */
+export function arenaFor(modeRow, rules) {
+    const id = modeRow?.maps && rules && typeof rules.map === 'string' && modeRow.maps.includes(rules.map) ? rules.map : modeRow?.arena;
+    return id && Object.hasOwn(ARENAS, id) ? ARENAS[id] : null;
 }
 
-/** The sites the world generator keeps bases out of: a disk of arena.keepOut around each flag. */
+/** What an authored arena's descriptor leaves out: the data a client reads from its own copy of the module, by id. */
+const HEAVY = Object.freeze(['solids', 'room', 'fan', 'routes', 'passages', 'landings']);
+/** Authored arena row → its descriptor, built once: every WELCOME and MODE of that arena sends the same object. */
+const wired = new WeakMap();
+
+/**
+ * What the server sends of an arena (WELCOME.arena, MODE.arena). The islands row travels as it is — the same object, as
+ * before. An authored arena (the bedroom, about 10 KB of solids, routes, passages and landing spots) travels as a small
+ * descriptor: every field of the row but those, plus `hash` (arenaHash of the whole row) —
+ *   { id, floor, ceiling, flags, starts, respawn, bounds, caution, softInset, groundMargin, patrolY, pickup, authored, solid, hash }
+ * A client takes the rest from its own copy of the module (ARENAS[id]) and compares arenaHash of that row with `hash`: a
+ * difference means the page and the server were built from different room data (the page is out of date).
+ * Every helper of this module reads a descriptor as it reads the row. The descriptor is frozen and cached by the row
+ * object, so a copy of a row gets its own. null stays null.
+ */
+export function arenaWire(arena) {
+    if (!arena?.authored) return arena;
+    let wire = wired.get(arena);
+    if (!wire) {
+        wire = Object.freeze({ ...Object.fromEntries(Object.entries(arena).filter(([key]) => !HEAVY.includes(key))), hash: arenaHash(arena) });
+        wired.set(arena, wire);
+    }
+    return wire;
+}
+
+/** A number of an arena's canonical string: two decimals, as the World Manifest's (src/net/hash.js); a negative zero is a zero. */
+const fixed2 = (key, v) => {
+    if (typeof v !== 'number') return v;
+    const text = v.toFixed(2);
+    return text === '-0.00' ? '0.00' : text;
+};
+
+/**
+ * The content hash of an arena's authored data: fnv1a32 of its canonical string — the JSON of
+ *   { id, room, fan, solids, flags, starts, respawn, bounds, caution, softInset, floor, ceiling, groundMargin, patrolY,
+ *     pickup, routes, passages, landings }
+ * in that key order, the nested objects and lists as the module wrote them (a route's nodes and gates, a passage's box and
+ * exits, a landing spot's approach chain), every number through toFixed(2). So a change of 0.01 or more anywhere in the
+ * room changes it, and the last bit of another engine's sine does not. 8 lowercase hex characters.
+ * A consistency check between honest builds of the page and of the server, not a security measure (no secret, trivially
+ * forgeable) — as the World Manifest's hash. It is of the whole row: a descriptor (arenaWire) cannot be hashed again.
+ */
+export function arenaHash(arena) {
+    const { id, room, fan, solids, flags, starts, respawn, bounds, caution, softInset, floor, ceiling, groundMargin, patrolY, pickup, routes, passages, landings } = arena;
+    return fnv1a32(JSON.stringify({ id, room, fan, solids, flags, starts, respawn, bounds, caution, softInset, floor, ceiling, groundMargin, patrolY, pickup, routes, passages, landings }, fixed2));
+}
+
+/**
+ * The sites the world generator keeps bases out of: a disk of arena.keepOut around each flag. An authored arena has none:
+ * it has no keepOut radius and no base is ever placed in it (a site with r undefined would refuse every base of the map).
+ */
 export function keepOutSites(arena) {
-    return arena ? arena.flags.map(f => ({ x: f.x, z: f.z, r: arena.keepOut })) : [];
+    return arena && !arena.authored ? arena.flags.map(f => ({ x: f.x, z: f.z, r: arena.keepOut })) : [];
 }
 
 /** A team's flag pole: it stands on the ground, or floats on the water; `top` is its finial (teamFlag.js flagTopY). */

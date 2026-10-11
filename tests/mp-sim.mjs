@@ -2394,8 +2394,9 @@ function wingRoom({ seed = 71, world = hillyWorld(), waves = 6, radius = 300, ce
             landingR: a => { a.landings[0].r += 1; }, landingY: a => { a.landings.at(-1).y += 1; }, approachNode: a => { a.landings[4].approach[2][1] += 1; }, approachGone: a => { a.landings.at(-1).approach.pop(); },
         };
         const hashes = Object.entries(edits).map(([name, edit]) => [name, hash(variant(edit))]), unseen = hashes.filter(([, v]) => v === h || !/^[0-9a-f]{8}$/.test(v ?? '')).map(([name]) => name);
-        // numbers count to two decimals, the manifest hash's own rule: another engine's last bit of a sine does not change it
-        const noise = hash(variant(a => { const p = a.solids.find(q => q.k === 'ybox'); p.yaw += 1e-12; p.c[0] += 1e-9; a.fan.c[1] -= 1e-9; }));
+        // numbers count to two decimals, the manifest hash's own rule: another engine's last bit of a sine does not change it,
+        // nor does a zero that came out a hair below zero
+        const noise = hash(variant(a => { const p = a.solids.find(q => q.k === 'ybox'); p.yaw += 1e-12; p.c[0] += 1e-9; a.fan.c[1] -= 1e-9; a.fan.phase -= 1e-12; a.fan.c[0] = -0; }));
         check('arenaHashStable', /^[0-9a-f]{8}$/.test(h) && again === h && copy === h && moved !== h && /^[0-9a-f]{8}$/.test(moved) && unseen.length === 0 && new Set(hashes.map(([, v]) => v)).size === hashes.length
             && noise === h && hash(I) !== h && /^[0-9a-f]{8}$/.test(hash(I)) && wire(B)?.hash === h,
         { hash: h ?? null, moved: moved ?? null, edits: hashes.length, unseen, islands: hash(I) ?? null });
