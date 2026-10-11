@@ -17,7 +17,7 @@ import { ALLY_BOMB_R, ALLY_HOME_PATROL, ALLY_OFFSETS, ALLY_PATROL, ALLY_REJOIN, 
 import { ARC, EDGE, KIT_LIFT, KIT_RING, createWaveRun } from '../server/sim/waves.mjs';
 import { COOP, SECTORS, composeWave, describeWave, gradeRun, objectiveWaves, spawnSector, waveBudget } from '../src/net/coopRun.js';
 import { createUnitTable } from '../server/world.mjs';
-import { CLUSTER, hillyWorld } from './helpers/world.mjs';
+import { CLUSTER, bedroomWorld, hillyWorld } from './helpers/world.mjs';
 import { playMatch, summarise } from './ctf-balance.mjs';
 
 let failures = 0;
@@ -2203,6 +2203,52 @@ function wingRoom({ seed = 71, world = hillyWorld(), waves = 6, radius = 300, ce
         && JSON.stringify(CYCLE_POINTS) === JSON.stringify({ kill: 1, capture: 5, return: 2, wave: 3, boss: 10, win: 5, run: 10 }) && Object.isFrozen(CYCLE_POINTS) && CYCLE_BONUS_XP === 500
         && row.rotation === true && row.arena === 'islands' && row.match === 'teams' && row.teams === true && row.serverBots === true && row.objective === undefined && arenaFor(row) === ARENAS.islands,
     { steps, badArr: modes(badArr), refused, atLimit, tdm, coop, junk, bare, round, holes, enc, notStrings, one: one.steps, empties, viaRules, override, winners });
+}
+
+// --- Phase 8, plan 01: the bedroom arena's authored world ---------------------------------------------------------
+{
+    const B = ARENAS.bedroom;
+
+    {   // bedroomArenaRow: the second arena row — authored, solid, no caution band: inside is safe, past the bounds is out —
+        // and capture the flag still plays on the islands
+        const row = B.authored === true && B.solid === true && B.caution === 0 && zoneOf(B, 0, 0) === 'safe' && zoneOf(B, 413, 0) === 'out' && arenaFor(MODES.ctf) === ARENAS.islands;
+        check('bedroomArenaRow', row && B.id === 'bedroom' && zoneOf(B, 412, 825) === 'safe' && zoneOf(B, 0, 825.01) === 'out' && !arenaOutsideSoft(B, 0, 0) && Object.isFrozen(B)
+            && ARENAS.islands.authored === undefined && ARENAS.islands.solid === undefined,
+        { authored: B.authored, solid: B.solid, caution: B.caution, zones: [zoneOf(B, 0, 0), zoneOf(B, 413, 0)], ctf: arenaFor(MODES.ctf)?.id });
+    }
+
+    {   // bedroomRoomRuns: a 5 v 5 of server bots over the authored world for 10 s. The world is ready with no manifest;
+        // every pose stays finite; and the solid kill holds for every bot on every step: no living bot's centre is ever
+        // inside a hard solid, a bot that goes down by itself went down on a solid the data names, and such a death is a
+        // crash. Whether a bot survives, and what it dies of, is not asserted: on this tree the brain knows no furniture
+        const events = [], world = bedroomWorld(), rng = mulberry32(7);
+        const sim = createRoomSim({ world, rng, arena: B, onEvent: ev => events.push(ev) });
+        const director = createBotDirector(sim, rng, { arena: B });
+        director.sync([0, 0], 0);
+        const added = sim.bots.size, known = new Set(['room', 'fan', 'fan.hub', 'fan.rod', ...B.solids.map(p => p.id)]);
+        let allFinite = true, inside = 0, respawns = 0;
+        const stuck = [];
+        for (let i = 0; i < 600; i++) {
+            sim.step(1);
+            for (const b of sim.bots.values()) {
+                allFinite &&= finitePose(b);
+                if (!b.alive) continue;
+                const p = b.ace.group.position, out = {};
+                if (world.solids.hit(p.x, p.y, p.z, 1, world.toEpoch(sim.clock), out) === 2) { inside++; if (stuck.length < 5) stuck.push([b.id, i, out.id]); }
+            }
+            const up = living(sim).length;
+            director.tick(sim.clock);
+            respawns += living(sim).length - up;
+        }
+        const downs = events.filter(ev => ev.type === 'botDown'), onSolid = downs.filter(ev => 'solid' in ev);
+        const named = onSolid.every(ev => typeof ev.solid === 'string' && known.has(ev.solid) && ev.crash === true && ev.by === null && !('col' in ev));
+        const alone = downs.filter(ev => (ev.by === null || ev.by === undefined) && !('col' in ev)), aloneOk = alone.every(ev => ev.crash === true && typeof ev.solid === 'string');
+        const by = {};
+        for (const ev of onSolid) by[ev.solid] = (by[ev.solid] ?? 0) + 1;
+        check('bedroomRoomRuns', added === 10 && allFinite && sim.world.ready === true && sim.world.authored === true && sim.world === world && inside === 0 && named && aloneOk
+            && sim.frame === 600 && typeof sim.adapter.heightAt(0, 0) === 'number' && sim.adapter.heightAt(0, 700) === groundLevel,
+        { added, allFinite, inside, stuck, downs: downs.length, onSolid: onSolid.length, bySolid: by, shotOrRammed: downs.length - alone.length, respawns, living: living(sim).length });
+    }
 }
 
 process.exit(failures ? 1 : 0);

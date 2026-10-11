@@ -1,8 +1,11 @@
 // Shared test worlds (no sockets, no browser): used by tests/mp-sim.mjs and tests/sim-bench.mjs.
+//   hillyWorld()     a RoomWorld stand-in for the islands: two hilly islets, open sea, optionally an enemy base
+//   bedroomWorld()   the bedroom's real authored world (server/world.mjs createAuthoredWorld over ARENAS.bedroom)
 import { Vector3 } from '../../three.module.min.js';
 import { TERRAIN_SAMPLING, heightAt } from '../../src/sim/heightField.js';
 import { waterLevel } from '../../src/config.js';
-import { createUnitTable } from '../../server/world.mjs';
+import { ARENAS } from '../../src/net/arena.js';
+import { createAuthoredWorld, createUnitTable } from '../../server/world.mjs';
 
 /** Where the optional enemy base stands (hillyWorld({ cluster: true })): four hostile ground units within 250 of each other, on the sea east of Red's islet. */
 export const CLUSTER = Object.freeze({ x: 300, z: -300, ids: Object.freeze(['g0', 'g1', 'g2', 'g3']) });
@@ -37,4 +40,12 @@ export function hillyWorld({ cluster = false } = {}) {
         Object.assign(world, createUnitTable(world.units));
     }
     return world;
+}
+
+/**
+ * The bedroom's world as the server builds it: the authored arena row, its solids and its fan — no stand-in, the real
+ * data. `epochAt`: epoch ms at the sim clock's zero (0 by default, so a test that drives the clock fixes the fan's angle).
+ */
+export function bedroomWorld({ epochAt = 0 } = {}) {
+    return createAuthoredWorld(ARENAS.bedroom, { epochAt });
 }

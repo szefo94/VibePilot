@@ -2,8 +2,8 @@
 // path from that data to a server bot that dies on furniture. Plain Node: no browser, no sockets.
 //   node tests/solids.mjs   (part of npm run test:sim)
 import { Vector3 } from '../three.module.min.js';
-import { groundLevel } from '../src/config.js';
-import { ARENAS, zoneOf } from '../src/net/arena.js';
+import { RIVAL, groundLevel } from '../src/config.js';
+import { ARENAS, arenaRespawn, arenaSpawn, zoneOf } from '../src/net/arena.js';
 import { mulberry32 } from '../src/sim/rng.js';
 import * as SOLIDS from '../src/sim/solids.js';
 import { box, cyl, sph, ybox } from '../src/sim/bedroom.js';
@@ -336,6 +336,101 @@ guard('fanPassWindow', () => {
     check('fanPassWindow', sector > need && share > 0 && Math.abs(share - promised) < 0.05,
         { fan: A.fan ? 'bedroom' : 'starting numbers', rho, sector: +sector.toFixed(4), sweep: +sweep.toFixed(4), need: +need.toFixed(4), clearShare: +share.toFixed(3), promised: +promised.toFixed(3) });
 });
+
+// --- The room's data: authoring invariants (each a pure function of the data and the engine) ---------------------------
+// A sampled range is always inset by more than its probe radius from every face that bounds it: by the engine's rule a
+// sample at distance r or less from a face is a contact, so a range that ran up to a face could never be free.
+{
+    const S = createSolids(A), R = A.room, out = blankOut();
+    /** A primitive's bounding box: [[x0, y0, z0], [x1, y1, z1]]. */
+    const boundsOf = p => {
+        if (p.k === 'box') return [p.min, p.max];
+        if (p.k === 'cyl') return [[p.cx - p.r, p.y0, p.cz - p.r], [p.cx + p.r, p.y1, p.cz + p.r]];
+        if (p.k === 'sph') return [p.c.map(v => v - p.r), p.c.map(v => v + p.r)];
+        const c = Math.abs(Math.cos(p.yaw)), s = Math.abs(Math.sin(p.yaw)), e = [p.half[0] * c + p.half[2] * s, p.half[1], p.half[0] * s + p.half[2] * c];
+        return [p.c.map((v, k) => v - e[k]), p.c.map((v, k) => v + e[k])];
+    };
+    /** Its extents along its own axes: what "thickness" means for each shape. */
+    const extentsOf = p => (p.k === 'box' ? [0, 1, 2].map(k => p.max[k] - p.min[k]) : p.k === 'ybox' ? p.half.map(h => 2 * h) : p.k === 'cyl' ? [2 * p.r, p.y1 - p.y0] : [2 * p.r]);
+    /** Every value from lo to hi in steps of at most `step`, both ends included. */
+    const span = (lo, hi, step) => { const n = Math.max(1, Math.ceil((hi - lo) / step)); return Array.from({ length: n + 1 }, (_, i) => lo + (hi - lo) * i / n); };
+    const hardAt = (x, y, z, r) => (S.hit(x, y, z, r, 0, out) === HARD ? out.id : null);
+
+    guard('dataInsideRoom', () => {
+        // every primitive inside the room box, the fan too; ids are text, and no two alike
+        const outside = A.solids.filter(p => { const [lo, hi] = boundsOf(p); return [0, 1, 2].some(k => lo[k] < R.min[k] || hi[k] > R.max[k]); }).map(p => p.id);
+        const ids = A.solids.map(p => p.id), unique = new Set(ids).size === ids.length && ids.every(id => typeof id === 'string' && id.length > 0 && id !== 'room' && !id.startsWith('fan'));
+        const kinds = A.solids.every(p => ['box', 'ybox', 'cyl', 'sph'].includes(p.k) && (p.m === HARD || p.m === SOFT));
+        const f = A.fan, fanIn = f.c[0] - f.tip >= R.min[0] && f.c[0] + f.tip <= R.max[0] && f.c[2] - f.tip >= R.min[2] && f.c[2] + f.tip <= R.max[2] && f.c[1] - f.thick / 2 > R.min[1] && f.c[1] + f.thick / 2 < R.max[1];
+        const shell = A.floor === R.min[1] && A.ceiling === R.max[1] && A.floor === groundLevel && A.bounds.x <= R.max[0] && A.bounds.z <= R.max[2] && -A.bounds.x >= R.min[0] && -A.bounds.z >= R.min[2];
+        check('dataInsideRoom', outside.length === 0 && unique && kinds && fanIn && shell, { primitives: ids.length, outside, unique, kinds, fanIn, shell });
+    });
+
+    guard('dataMinThickness', () => {
+        // nothing thinner than 8 u in any extent — hard pieces because of the tunnelling bound, soft ones alike
+        const thin = A.solids.filter(p => extentsOf(p).some(e => !(e >= MIN_HARD_THICKNESS))).map(p => [p.id, extentsOf(p)]);
+        const thinnest = A.solids.reduce((m, p) => Math.min(m, ...extentsOf(p)), Infinity);
+        check('dataMinThickness', thin.length === 0 && A.fan.hub * 2 >= MIN_HARD_THICKNESS, { thin, thinnest, hard: A.solids.filter(p => p.m === HARD).length, soft: A.solids.filter(p => p.m === SOFT).length });
+    });
+
+    guard('dataFlagSites', () => {
+        // each pole stands on the surface the engine reports under it; the part of its pickup cylinder a plane can be in
+        // is clear of anything hard; the sites are level with each other across the middle and 25-30 s of flight apart
+        const sites = A.flags.map((f, team) => {
+            const surface = S.floorAt(f.x, f.z, A.ceiling), blocked = [];
+            for (const y of span(f.y + 6, f.y + 116 + A.pickup.above, 10)) for (const dx of span(-A.pickup.r, A.pickup.r, 10)) for (const dz of span(-A.pickup.r, A.pickup.r, 10)) {
+                if (Math.hypot(dx, dz) > A.pickup.r) continue;
+                const id = hardAt(f.x + dx, y, f.z + dz, 1);
+                if (id && blocked.length < 5) blocked.push([id, f.x + dx, y, f.z + dz]);
+            }
+            return { team, y: f.y, surface, blocked };
+        });
+        const [red, blue] = A.flags, seconds = Math.hypot(blue.x - red.x, blue.z - red.z) / 48;
+        check('dataFlagSites', sites.every(s => s.surface === s.y && s.blocked.length === 0) && Math.abs(red.z) === Math.abs(blue.z) && red.x === blue.x && seconds >= 25 && seconds <= 30
+            && red.z < 0 && blue.z > 0, { sites, seconds: +seconds.toFixed(2) });
+    });
+
+    guard('dataStartsClear', () => {
+        // the five starts and 200 respawn draws of each team: inside the room and clear of everything, soft too, for a
+        // bot's whole wing reach (RIVAL.wingHalfSpan + RIVAL.wingRadius = 19). The probe and the rule are the fixed side
+        const REACH = 19, rng = mulberry32(5), bad = [], range = [0, 1].map(() => ({ x: [Infinity, -Infinity], y: [Infinity, -Infinity], z: [Infinity, -Infinity] }));
+        for (const team of [0, 1]) {
+            const points = [0, 1, 2, 3, 4].map(k => arenaSpawn(A, team, k).p), centre = arenaSpawn(A, team, 2).p;
+            for (let i = 0; i < 200; i++) points.push(arenaRespawn(A, team, rng).p);
+            for (let i = 0; i < 16; i++) for (const dy of [0, A.respawn.dy]) { // and the disk's own rim, low and high: the farthest a draw can land
+                const a = i * Math.PI / 8;
+                points.push([centre[0] + Math.cos(a) * A.respawn.radius, A.starts.y + dy, centre[2] + Math.sin(a) * A.respawn.radius]);
+            }
+            for (const [x, y, z] of points) {
+                const inside = x > R.min[0] && x < R.max[0] && y > R.min[1] && y < R.max[1] && z > R.min[2] && z < R.max[2] && zoneOf(A, x, z) === 'safe';
+                const k = S.hit(x, y, z, REACH, 0, out);
+                if ((!inside || k !== 0) && bad.length < 5) bad.push({ team, at: [x, y, z], inside, kind: k, id: out.id });
+                for (const [key, v] of [['x', x], ['y', y], ['z', z]]) { range[team][key][0] = Math.min(range[team][key][0], v); range[team][key][1] = Math.max(range[team][key][1], v); }
+            }
+        }
+        check('dataStartsClear', bad.length === 0 && REACH === RIVAL.wingHalfSpan + RIVAL.wingRadius, { reach: REACH, starts: A.starts, respawn: A.respawn, pointsPerTeam: 5 + 200 + 32, bad, range });
+    });
+
+    guard('dataFanGap', () => {
+        // a flyable gap above the blade plane (D-23), and room for a bot (44 u) between the blades' tips and every wall
+        const f = A.fan, above = A.ceiling - f.c[1], reach = f.tip + 44;
+        const inside = f.c[0] - reach >= R.min[0] && f.c[0] + reach <= R.max[0] && f.c[2] - reach >= R.min[2] && f.c[2] + reach <= R.max[2];
+        check('dataFanGap', above >= 100 && inside, { above, reach, inside });
+    });
+
+    guard('dataUnderGaps', () => {
+        // every real gap is flyable (D-05): the air under the bed frame, across its whole width, and the pocket under the
+        // desk between the west end panel and the PC hold nothing hard. Each range stops 2 u short of the faces that bound
+        // it — the floor, the frame's or the slab's underside, the panel, the PC, the walls
+        const frame = A.solids.find(p => p.id === 'bed.frame'), deskTop = A.solids.find(p => p.id === 'desk.top'), panel = A.solids.find(p => p.id === 'desk.leftPanel'), pc = A.solids.find(p => p.id === 'pc');
+        const bedHits = [], deskHits = [];
+        let samples = 0;
+        for (const x of span(-410, 246, 4)) for (const y of span(groundLevel + 2, 30, 4)) { samples++; const id = hardAt(x, y, -594, 1); if (id && bedHits.length < 5) bedHits.push([id, x, y]); }
+        for (const x of span(-213, 98, 8)) for (const z of span(596, 823, 8)) for (const y of span(groundLevel + 2, 229, 8)) { samples++; const id = hardAt(x, y, z, 1); if (id && deskHits.length < 5) deskHits.push([id, x, y, z]); }
+        const faces = frame.min[1] === 32 && frame.min[0] <= -410 && frame.max[0] >= 246 && deskTop.min[1] === 231 && panel.max[0] === -215 && pc.min[0] === 100 && R.max[2] === 825 && R.min[1] === groundLevel;
+        check('dataUnderGaps', bedHits.length === 0 && deskHits.length === 0 && faces, { samples, bedHits, deskHits, faces, underBed: frame.min[1] - groundLevel, underDesk: deskTop.min[1] - groundLevel });
+    });
+}
 
 if (cost.point != null && cost.segmentShort != null) console.log(`INFO solidsCost ${JSON.stringify({ usPerPoint: cost.point, usPerPointWide: cost.pointWide, usPerSegmentShort: cost.segmentShort,
     usPerSegmentLong: cost.segmentLong, longSegmentUnits: cost.segmentLongMean, primitives: PARITY.solids.length })}`);
