@@ -5,6 +5,7 @@
 //   node tests/sim-bench.mjs                  # 4 rooms, 20 s each, median of 3 runs after a 5 s warm-up
 //   node tests/sim-bench.mjs --quick          # smoke: 1 room, 2 s, 2 runs, 1 s warm-up
 //   node tests/sim-bench.mjs --json           # one JSON line only (for the capacity report)
+//   node tests/sim-bench.mjs --map bedroom    # the same, over Phase 8's authored bedroom (solids, fan, flags, objective layer)
 //
 // Options:
 //   --rooms N        rooms simulated side by side (default 4)
@@ -13,6 +14,11 @@
 //   --warmup S       simulated seconds before each run's timing starts (default 5; excluded)
 //   --team-size N    pilots per team (default 5 = a real room; more = a Sweep B bench room)
 //   --seed N         first room's seed (default 1); room k uses seed + k
+//   --map NAME       islands (default) | bedroom. The islands run is exactly what it was (same checksum). A bedroom room is
+//                    what a bedroom ctf room is on the server: bedroomWorld() (the real solids and fan), ARENAS.bedroom, the bot
+//                    director, the flag engine and the objective layer (routes, passages, the fan gate), the flag engine stepped
+//                    every 3rd sim step with every plane's pose as tests/ctf-balance.mjs does; the two scripted humans circle at the
+//                    start height, radius 60, round their team's start centre. The table and the JSON line add `map` for it only.
 //   --quick          rooms 1, seconds 2, runs 2, warmup 1 (any of them can still be set)
 //   --json           print one JSON line instead of the table
 //
@@ -23,16 +29,19 @@
 // The host block names the CPU model, arch, cores, RAM and Node version only — never the machine's name, user or addresses.
 import { arch, cpus, totalmem } from 'node:os';
 import { parseArgs } from 'node:util';
-import { MSG, encode, teamSpawn } from '../src/net/protocol.js';
+import { MODES, MSG, encode, teamSpawn } from '../src/net/protocol.js';
+import { ARENAS, arenaSpawn } from '../src/net/arena.js';
 import { mulberry32 } from '../src/sim/rng.js';
 import { createRoomSim } from '../server/sim/roomSim.mjs';
 import { createBotDirector } from '../server/sim/botDirector.mjs';
-import { hillyWorld } from './helpers/world.mjs';
+import { createFlags } from '../server/sim/flags.mjs';
+import { createObjective } from '../server/sim/roles.mjs';
+import { bedroomWorld, hillyWorld } from './helpers/world.mjs';
 
 const { values: opt } = parseArgs({
     options: {
         rooms: { type: 'string' }, seconds: { type: 'string' }, runs: { type: 'string' }, warmup: { type: 'string' },
-        'team-size': { type: 'string' }, seed: { type: 'string' }, quick: { type: 'boolean', default: false }, json: { type: 'boolean', default: false },
+        'team-size': { type: 'string' }, seed: { type: 'string' }, map: { type: 'string', default: 'islands' }, quick: { type: 'boolean', default: false }, json: { type: 'boolean', default: false },
     },
 });
 const num = (v, quick, def, min) => {
@@ -43,9 +52,12 @@ const num = (v, quick, def, min) => {
 const ROOMS = Math.round(num(opt.rooms, 1, 4, 1)), SECONDS = num(opt.seconds, 2, 20, 0.1), RUNS = Math.round(num(opt.runs, 2, 3, 1));
 const WARMUP = num(opt.warmup, 1, 5, 0), TEAM = Math.round(num(opt['team-size'], 5, 5, 1)), SEED = Math.round(num(opt.seed, 1, 1, 1));
 const STEPS = Math.round(SECONDS * 60), WARM_STEPS = Math.round(WARMUP * 60), SNAP_EVERY = 3;
+if (opt.map !== 'islands' && opt.map !== 'bedroom') { console.error(`Invalid --map "${opt.map}" (islands or bedroom)`); process.exit(1); }
+const BEDROOM = opt.map === 'bedroom', FLAG_MS = 50; // the flag engine's step: every 3rd sim step (ctf-balance's FLAG_EVERY, FLAG_MS)
 
-/** One room: its sim, director and two scripted humans (ids 1 red, 2 blue). */
+/** One room: its sim, director and two scripted humans (ids 1 red, 2 blue). The bedroom's also holds the flag engine and the objective layer. */
 function makeRoom(k) {
+    if (BEDROOM) return makeBedroom(k);
     const rng = mulberry32(SEED + k), sim = createRoomSim({ world: hillyWorld(), rng });
     const director = createBotDirector(sim, rng, { teamSize: TEAM });
     sim.setHumans([{ id: 1, team: 0, name: 'Bench Red', alive: true }, { id: 2, team: 1, name: 'Bench Blue', alive: true }]);
@@ -54,17 +66,52 @@ function makeRoom(k) {
     director.sync([1, 1], sim.clock, ['Bench Red', 'Bench Blue']);
     return room;
 }
-/** The humans' poses at step `i`: circles of radius 300 near their team's start, about 0.5 units a frame. */
+/** A bedroom ctf room as the balance harness assembles it (its own flag feed: the objective layer hears every event, a downed bot lets its flag go). */
+function makeBedroom(k) {
+    const arena = ARENAS.bedroom, rng = mulberry32(SEED + k), world = bedroomWorld(), room = { tick: 0, poses: [] };
+    const feed = ev => {
+        if (!ev || ev.type === 'flak') return;
+        room.objective.onFlagEvent(ev);
+        if (ev.type === 'capture') { room.score[ev.team]++; room.objective.setScore(room.score); }
+    };
+    const onEvent = ev => { if (ev.type === 'botDown') feed(room.flags.drop(ev.bot)); };
+    const sim = createRoomSim({ world, rng, onEvent, levelCap: MODES.ctf.levelCap ?? null, arena });
+    const director = createBotDirector(sim, rng, { teamSize: TEAM, arena });
+    room.sim = sim; room.director = director; room.score = [0, 0];
+    room.flags = createFlags({ arena, heightAt: world.heightAt });
+    room.objective = createObjective({ arena, flags: room.flags, sim });
+    room.feed = feed;
+    sim.setObjective(room.objective);
+    sim.setHumans([{ id: 1, team: 0, name: 'Bench Red', alive: true }, { id: 2, team: 1, name: 'Bench Blue', alive: true }]);
+    fly(room, 0);
+    director.sync([1, 1], sim.clock, ['Bench Red', 'Bench Blue']);
+    return room;
+}
+/** The humans' poses at step `i`: circles of radius 300 near their team's start, about 0.5 units a frame (the bedroom: radius 60, round the start centre at the start height). */
 function fly(room, i) {
     for (const [id, team] of [[1, 0], [2, 1]]) {
-        const [cx, cy, cz] = teamSpawn(team, 2).p, a = i / 600 + team * Math.PI, yaw = a + Math.PI / 2;
-        room.sim.updateHuman(id, { p: [cx + Math.cos(a) * 300, cy + 20, cz + Math.sin(a) * 300], q: [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)], s: 0.5, alive: true });
+        let cx, cy, cz, rad, a;
+        if (BEDROOM) { [cx, cy, cz] = arenaSpawn(ARENAS.bedroom, team, 2).p; rad = 60; a = i / 120 + team * Math.PI; } // 0.5 u a frame on the smaller circle
+        else { [cx, cy, cz] = teamSpawn(team, 2).p; rad = 300; a = i / 600 + team * Math.PI; cy += 20; }
+        const yaw = a + Math.PI / 2;
+        room.sim.updateHuman(id, { p: [cx + Math.cos(a) * rad, cy, cz + Math.sin(a) * rad], q: [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)], s: 0.5, alive: true });
     }
+}
+/** Every plane's pose as the flag engine wants it: the humans by id, then the bots in sim order (server.mjs stepObjective). */
+function planes(room) {
+    const list = [];
+    for (const h of room.sim.humans.values()) list.push({ key: `p${h.id}`, team: h.team, p: h.position.toArray(), alive: true });
+    for (const bot of room.sim.bots.values()) { const { x, y, z } = bot.ace.group.position; list.push({ key: bot.id, team: bot.team, p: [x, y, z], alive: bot.alive }); }
+    return list;
 }
 /** One room-step (timed); every SNAP_EVERY-th step one SNAP built and encoded (timed apart). Returns [stepNs, snapNs]. */
 function stepRoom(room, i) {
     fly(room, i);
     const t0 = process.hrtime.bigint();
+    if (BEDROOM && i % SNAP_EVERY === 0) {
+        for (const ev of room.flags.step(FLAG_MS, planes(room))) room.feed(ev);
+        room.objective.setStalemate(room.flags.snapshot().stalemate !== null);
+    }
     room.sim.step(1);
     if (i % SNAP_EVERY === 0) room.director.tick(room.sim.clock); // respawns due, as the server's 20 Hz tick does
     const t1 = process.hrtime.bigint();
@@ -114,6 +161,7 @@ const runs = [];
 for (let k = 0; k < RUNS; k++) runs.push(run());
 const result = {
     kind: 'sim-bench',
+    ...(BEDROOM ? { map: 'bedroom' } : {}),
     usPerRoomStep: r2(median(runs.map(r => r.usPerRoomStep))),
     usPerBotStep: r2(median(runs.map(r => r.usPerBotStep))),
     usPerSnapEncode: r2(median(runs.map(r => r.usPerSnapEncode))),
@@ -129,7 +177,7 @@ if (opt.json) console.log(JSON.stringify(result));
 else {
     const h = result.host;
     console.log(`sim-bench · ${h.cpu} · ${h.arch} · ${h.cores} cores · ${h.ramGb} GB · Node ${h.node}`);
-    console.log(`  ${ROOMS} room(s) × ${SECONDS} s, ${RUNS} run(s) after ${WARMUP} s warm-up, ${TEAM} a side (${result.botsPerRoom} bots + 2 humans per room)`);
+    console.log(`  ${ROOMS} ${BEDROOM ? 'bedroom ' : ''}room(s) × ${SECONDS} s, ${RUNS} run(s) after ${WARMUP} s warm-up, ${TEAM} a side (${result.botsPerRoom} bots + 2 humans per room)`);
     console.log('  run   µs/room-step   µs/bot-step   µs/SNAP   checksum');
     result.runs.forEach((r, i) => console.log(`  ${String(i + 1).padStart(3)}   ${String(r.usPerRoomStep).padStart(12)}   ${String(r.usPerBotStep).padStart(11)}   ${String(r.usPerSnapEncode).padStart(7)}   ${r.checksum}`));
     console.log(`  median ${String(result.usPerRoomStep).padStart(9)}   ${String(result.usPerBotStep).padStart(11)}   ${String(result.usPerSnapEncode).padStart(7)}   ${result.deterministic ? 'deterministic' : 'NOT deterministic'}`);
