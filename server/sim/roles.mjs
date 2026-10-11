@@ -29,13 +29,15 @@
 //
 // What a role writes, every think (roomSim calls think every THINK_EVERY frames per bot, staggered by the bot's index):
 //   every bot  no target held → ai.sinceFix = RIVAL.searchTime, so it patrols at once instead of searching the place it
-//              last saw someone for ten seconds (T4); and a rally it has no use for is cleared (T1)
+//              last saw someone for ten seconds (T4); and a rally it has no use for is cleared (T1) — an attacker on its
+//              lane or route, a carrier and, in a room with landing spots, a chaser keep theirs
 //   carrier    (any role, the bot that carries the enemy flag) rallies home by the straight line, through its own flag
 //              (rallyThrough) and round again until it has scored — at full tier speed (D-10), alone (A3), under the
 //              stalemate's artillery too (D-16): its list of targets is empty, so it never turns to fight, and a rally
 //              comes before the brain's detour to a medkit, so a shelled carrier below half its HP still goes home
 //   chase      (D-12) a flag under its parachute or on the ground draws the CHASE_MAX nearest bots of each side within
 //              CHASE_R — the flag's enemies among attackers and hunters, its owners' defenders first — straight through it
+//              (in a room with landing spots by the spot's marked chain where the flag is low: `landings` below)
 //   escort     (D-09, D-13) while a human of the team carries, its attackers and hunters hold a loose formation behind it:
 //              ESCORT_OFFSETS turned by the carrier's heading, FORMATION_SPACING apart; defenders stay home
 //   defend     circles its own flag (routes.defend.radius) and fights only what comes within routes.defend.leash of it (T6)
@@ -107,6 +109,18 @@
 //   loops      hunters with no enemy carrier to fly at cycle routes.hunt.nodes, defenders routes.defend.nodes[team]: the
 //              record's `node` advances within LOOP_NODE_R of the node, the patrol and ai.waypoint are the node. No rally:
 //              they fight what they see on the way (the stalemate and the leash rule as before)
+//   landings   (D-12) arena.landings: the flat spots a flag off its pole comes down on (flags.mjs lets it settle nowhere
+//              else), each with an `approach` chain of nodes from open air down to just over the spot. The chase of
+//              such a flag (the same chasers as on the islands, CHASE_MAX a side) is flown by flyTo, node by node, the
+//              flag's own point — CHASE_LIFT over it — being the last: the islands' waypoint through the flag ends 200 u
+//              short in the brain and then patrols 400 u over a flag that lies on the floor. A flag the bot turns to
+//              while it is still above the whole chain is in open air: straight at it, and past it without a touch
+//              straight round at it again, all the way down. A flag it turns to when that is already under the chain's
+//              top is reached by the chain — from its first node, or for a bot beside the chain (PATH_PASS_R) from the
+//              end of the leg it is beside — down to the lowest node that is not below the flag, then through the flag
+//              (followApproach). Once the flag is under the whole chain, about to land or landed, every further pass
+//              begins at the chain's lowest node: the marked way in between the furniture, flown in the direction the
+//              data gives it. A chaser has a rally, so it takes no target on the way bar one right on top of it
 // The roof and the edge a written point is kept under and inside come from the arena too: its ceiling when it has one,
 // and arenaSoftInset — the line the bots turn back at.
 //
@@ -131,6 +145,7 @@ import { Vector3 } from '../../three.module.min.js';
 import { MAP_BOUNDARY, RIVAL, ceilingLevel } from '../../src/config.js';
 import { arenaSoftInset } from '../../src/net/arena.js';
 import { teamSpawn } from '../../src/net/protocol.js';
+import { spotAt } from './flags.mjs';
 
 /** The roles a pilot can have. */
 export const ROLES = Object.freeze(['defend', 'attack', 'hunt']);
@@ -241,6 +256,8 @@ export function createObjective({ arena, flags, sim }) {
     const attackPaths = routes.paths ? [0, 1].map(team => routes.paths.filter(p => p.team === team && p.role === 'attack')) : null;
     const carryPaths = routes.paths ? [0, 1].map(team => routes.paths.find(p => p.team === team && p.role === 'carry') ?? null) : null;
     const gateOffsets = Array.from({ length: FAN_GATE_SAMPLES }, (_, k) => (k / (FAN_GATE_SAMPLES - 1) - 0.5) * FAN_GATE_WINDOW_MS);
+    // The marked ways down to the room's landing spots (D-12), spot → its approach chain as nodes: absent on the islands
+    const approaches = arena.landings ? new Map(arena.landings.map(spot => [spot, (spot.approach ?? []).map(([x, y, z]) => ({ x, y, z }))])) : null;
 
     /** Where a bot aims at team's flag pole: the height pilots fly at, kept inside the pickup cylinder and clear of the ground under it. */
     function aim(team, out) {
@@ -309,7 +326,7 @@ export function createObjective({ arena, flags, sim }) {
             const d = legDistance(pos, from, n);
             if (d < bestD) { bestD = d; best = i; }
         }
-        rec.path = path; rec.node = best; rec.pass = null; rec.hold = null; rec.aim = null; rec.loop = null; // on a route it is on no loop: `node` is the route's
+        rec.path = path; rec.node = best; rec.pass = null; rec.hold = null; rec.aim = null; rec.loop = null; rec.chain = null; // on a route it is on no loop and no approach chain: `node` is the route's
     }
     /** Is a blade due within FAN_GATE_R of point `c` in the blade plane when a bot with `d` units to fly to it, at `speed` units a frame, gets there? */
     function bladeDue(c, d, speed) {
@@ -406,8 +423,10 @@ export function createObjective({ arena, flags, sim }) {
      * that lies inside its own turning circle for the rest of its life. A passage node is a gate in the furniture: there
      * the tight radius alone.
      */
-    function reached(rec, nodes, pos) {
-        const n = nodes[rec.node], d = far(pos, n);
+    function reached(rec, nodes, pos) { return reachedNode(rec, nodes[rec.node], pos); }
+    /** … the same for node `n` itself, whatever list it stands in (a loose flag's point at the end of an approach chain). */
+    function reachedNode(rec, n, pos) {
+        const d = far(pos, n);
         if (d <= PATH_NODE_R) return true;
         if (n.passage) return false;
         if (rec.nearTo !== n || d < rec.near) { rec.nearTo = n; rec.near = d; return false; } // still closing (or a node it has only now turned to)
@@ -422,7 +441,7 @@ export function createObjective({ arena, flags, sim }) {
     /** Cycle `rec` round a loop of nodes (hunters, defenders): on to the next within LOOP_NODE_R; the patrol and the waypoint are the node. */
     function flyLoop(rec, ai, pos, nodes, patrol) {
         if (rec.loop !== nodes || !(rec.node < nodes.length)) { // a new role or life, or back from a route: join at the node nearest to it
-            rec.loop = nodes; rec.path = null; rec.node = 0;
+            rec.loop = nodes; rec.path = null; rec.chain = null; rec.node = 0;
             for (let i = 1; i < nodes.length; i++) if (far(pos, nodes[i]) < far(pos, nodes[rec.node])) rec.node = i;
         }
         if (far(pos, nodes[rec.node]) <= LOOP_NODE_R) rec.node = (rec.node + 1) % nodes.length;
@@ -456,6 +475,48 @@ export function createObjective({ arena, flags, sim }) {
         return null;
     }
 
+    /**
+     * D-12: the marked way down to loose flag f — { spot, nodes, last } — or null. A flag off its pole in a room with
+     * landing spots falls onto one or lies on one (flags.mjs lets it settle nowhere else), and the spot's approach chain
+     * descends from open air to just over the spot. A chaser flies the chain down to the flag's own height: `last` is the
+     * lowest node that is not below the flag, −1 while the flag is still above the whole chain. null for a spot without
+     * a chain and in a room without landing spots (the islands): there the flag is flown at as it always was.
+     */
+    function approachTo(f) {
+        if (!approaches) return null;
+        const spot = spotAt(arena, f.p[0], f.p[2]), nodes = spot ? approaches.get(spot) : null; // a falling flag falls straight: p is over its drop point p0
+        if (!nodes?.length) return null;
+        let last = -1;
+        while (last + 1 < nodes.length && nodes[last + 1].y >= f.p[1]) last++;
+        return { spot, nodes, last };
+    }
+    /**
+     * Fly `rec`'s bot at loose flag `way` (approachTo) — `at` is the point it aims at in the flag's cylinder — by its
+     * spot's marked chain where the flag is low. Every leg is flown by flyTo (a rally, kept through T1: the brain's own
+     * waypoint handling ends a leg 200 u short and then patrols 400 u over the flag), and a node — the flag's point too —
+     * is reached as an open node of a route is.
+     *   A flag it turns to while that is still above the whole chain is in open air: it flies straight at it, and past it
+     *   without a touch straight round at it again, all the way down.
+     *   A flag it turns to when that is already under the chain's top is reached by the chain: from its first node — or,
+     *   for a bot beside the chain already (PATH_PASS_R from a leg, the stretch from the lowest needed node to the flag
+     *   counting as the last one), from the end of that leg — down to the lowest node that is not below the flag, then
+     *   through the flag.
+     *   Once the flag is under the whole chain — about to land, or landed — every further pass begins at the chain's
+     *   lowest node: the marked way in between the furniture.
+     */
+    function followApproach(rec, ai, pos, way, at) {
+        const { nodes, last } = way, target = i => (i <= last ? nodes[i] : at);
+        if (rec.chain !== way.spot) { // a flag it has only now turned to (or one that came down somewhere else)
+            rec.chain = way.spot; rec.nearTo = null;
+            let best = 0, bestD = last < 0 ? 0 : Infinity;
+            for (let i = 1; i <= last + 1; i++) { const d = legDistance(pos, nodes[i - 1], target(i)); if (d < bestD) { bestD = d; best = i; } }
+            rec.node = bestD <= PATH_PASS_R ? best : 0;
+        } else if (rec.node > rec.chainLast) rec.node = last + 1; // it was heading for the flag: it still is, however far that has sunk
+        rec.chainLast = last;
+        if (reachedNode(rec, target(rec.node), pos)) { rec.node = rec.node <= last ? rec.node + 1 : last === nodes.length - 1 ? last : rec.node; rec.nearTo = null; }
+        flyTo(ai, pos, target(rec.node));
+    }
+
     const carries = bot => { const f = flags.flags[1 - bot.team]; return f.state === 'carried' && f.by === bot.id; };
     /** The plane behind a flag key ('p<id>' a human, else a bot's id) while it is alive: { id (as the brain's targets name it), position, quaternion }. */
     function plane(key) {
@@ -485,9 +546,9 @@ export function createObjective({ arena, flags, sim }) {
 
     function setRole(bot, role, frame) {
         const rec = roles.get(bot.id);
-        if (rec) { rec.role = role; rec.since = frame; rec.lane = null; rec.leg = 0; rec.applied = false; rec.path = null; rec.loop = null; }
+        if (rec) { rec.role = role; rec.since = frame; rec.lane = null; rec.leg = 0; rec.applied = false; rec.path = null; rec.loop = null; rec.chain = null; }
         else roles.set(bot.id, { role, since: frame, lane: null, leg: 0, body: null, group: null, patrol: { center: new Vector3(), radius: 0 }, applied: false,
-            path: null, node: 0, trips: 0, pass: null, hold: null, holds: 0, aim: null, nearTo: null, near: Infinity, loop: null, cut: null }); // the route it flies, the node it heads for, attacker lives begun, a committed fan pass, the gate it waits at (and how often it has), its loop, the human it cuts off
+            path: null, node: 0, trips: 0, pass: null, hold: null, holds: 0, aim: null, nearTo: null, near: Infinity, loop: null, cut: null, chain: null, chainLast: -1 }); // the route it flies, the node it heads for, attacker lives begun, a committed fan pass, the gate it waits at (and how often it has), its loop, the human it cuts off, the landing spot whose approach chain it flies
     }
     /** May `bot` be given another role now? Not before it has held this one DWELL_FRAMES, not with the flag, not about to take it. */
     function mayChange(bot, rec, frame) {
@@ -600,7 +661,7 @@ export function createObjective({ arena, flags, sim }) {
         const ace = bot.ace, ai = ace.ai, pos = ace.group.position, role = rec.role;
         if (rec.body !== ace) { // a new life: the lane starts over — and in a room with routes the next route is its turn
             if (rec.body && rec.role === 'attack') rec.trips++;
-            rec.body = ace; rec.leg = 0; rec.applied = false; rec.path = null; rec.loop = null; rec.pass = null; rec.hold = null;
+            rec.body = ace; rec.leg = 0; rec.applied = false; rec.path = null; rec.loop = null; rec.pass = null; rec.hold = null; rec.chain = null;
         }
         if (!rec.applied) { rec.applied = true; ai.waypoint = null; ai.rally = null; } // a new role or life: nothing of the old leg is kept
         if (ai.targetId == null) ai.sinceFix = RIVAL.searchTime; // T4: no ten-second search of the place it last saw someone
@@ -624,8 +685,15 @@ export function createObjective({ arena, flags, sim }) {
         const loose = chaseFlag(bot), carrier = loose || role === 'defend' ? null : humanCarrier(team);
         rec.group = loose ? 'chase' : carrier ? 'escort' : null;
         if (rec.group) { rec.path = null; rec.loop = null; rec.cut = null; } // off its route or its loop: it joins again where it then is
-        if (rec.group || role !== 'attack') ai.rally = null; // T1: only an attacker on its lane (and a carrier) keeps a rally
+        const way = loose ? approachTo(loose) : null; // D-12: the marked way down to a flag on (or coming down onto) a landing spot
+        if (!way) rec.chain = null;
+        if ((rec.group && !way) || (!rec.group && role !== 'attack')) ai.rally = null; // T1: only an attacker on its lane, a carrier and a chaser on an approach chain keep a rally
 
+        if (way) { // D-12, a room with landing spots: down the spot's marked chain as far as the flag's own height, then through the flag
+            followApproach(rec, ai, pos, way, patrol.center.set(loose.p[0], Math.min(roof, loose.p[1] + CHASE_LIFT), loose.p[2]));
+            patrol.radius = CHASE_PATROL;
+            return;
+        }
         if (loose) { // D-12: through the flag — straight at it from afar, then at a point beyond it, so the brain does not swap the leg for a patrol point
             const at = patrol.center.set(loose.p[0], Math.min(roof, loose.p[1] + CHASE_LIFT), loose.p[2]), d = flat(pos, at);
             patrol.radius = CHASE_PATROL;

@@ -1,6 +1,6 @@
 // Headless room simulation tests (server/sim/roomSim.mjs + botDirector.mjs over src/sim). No sockets, no browser.
 //   node tests/mp-sim.mjs   (part of npm run test:mp)
-import { Object3D, Vector3 } from '../three.module.min.js';
+import { Object3D, Quaternion, Vector3 } from '../three.module.min.js';
 import { GRACE_PERIOD, RIVAL, RIVAL_SKILL, ceilingLevel, groundLevel, missileLife, waterLevel } from '../src/config.js';
 import { BOSS_KINDS, LIMITS, MODES, cleanName, cleanRules, teamSpawn } from '../src/net/protocol.js';
 import { CYCLE_BONUS_XP, CYCLE_POINTS, DEFAULT_ROTATION, MAX_STEPS, ROT_MAX_CHARS, STEP_MODES, cleanRotation, cycleWinners, decodeRotation, encodeRotation } from '../src/net/rotation.js';
@@ -15,7 +15,8 @@ import { BOT_SLOTS, SPAWN_CLEARANCE, createBotDirector } from '../server/sim/bot
 import { BOT_HIT_WINDOW_MS, GHOSTS_PER_PLAYER, LAST_HIT_MS, PLAYER_HIT_R, POSE_EXTRAPOLATE_MS, createCombat } from '../server/sim/combat.mjs';
 import { FALL_MIN, FALL_S, FLAK_DAMAGE, FLAK_PERIOD_MS, GROUND_RETURN_MS, STALEMATE_MS, createFlags } from '../server/sim/flags.mjs';
 import * as FLAGS from '../server/sim/flags.mjs'; // the landing rule's exports are read off the namespace: a missing one is a failed check, not a load error
-import { ALLY_BOMB_R, ALLY_HOME_PATROL, ALLY_OFFSETS, ALLY_PATROL, ALLY_REJOIN, ATTACK_RADIUS, CONFIRM, DWELL_FRAMES, INFER_EVERY, LANE_NODE_R, R_DEF, ROLES, THINK_EVERY, createAllyObjective, createObjective, inferHumanRole, quotas } from '../server/sim/roles.mjs';
+import { ALLY_BOMB_R, ALLY_HOME_PATROL, ALLY_OFFSETS, ALLY_PATROL, ALLY_REJOIN, ATTACK_RADIUS, CHASE_R, CONFIRM, DWELL_FRAMES, FAN_ABORT_DROP, FAN_CLEAR, FAN_COMMIT_DROP, FAN_GATE_R, FAN_GATE_WINDOW_MS, FAN_HOLD_REACH, INFER_EVERY, LANE_NODE_R,
+    PATH_NODE_R, PATH_PASS_R, R_DEF, ROLES, THINK_EVERY, createAllyObjective, createObjective, inferHumanRole, quotas } from '../server/sim/roles.mjs';
 import { ARC, EDGE, KIT_LIFT, KIT_RING, createWaveRun } from '../server/sim/waves.mjs';
 import { COOP, SECTORS, composeWave, describeWave, gradeRun, objectiveWaves, spawnSector, waveBudget } from '../src/net/coopRun.js';
 import { createUnitTable } from '../server/world.mjs';
@@ -2727,6 +2728,340 @@ function wingRoom({ seed = 71, world = hillyWorld(), waves = 6, radius = 300, ce
         // mattress. The flag goes home; by the bed's open north side it slides out to the floor spot there
         underFurniture('bedroomFlagUnderBedGoesHome', { slab: 'bed.frame', passage: 'underBed', deep: [0, 0, -594], mouth: [-60, 0, -380], above: ['bed.flag'], floorSpot: 'floor.middle',
             grid: { x: steps(-370, 210, 40), y: steps(-40, 20, 20), z: steps(-780, -375, 27) } });
+    });
+}
+
+// --- Phase 8, plan 04: the room's bot behaviours, one check each (D-10, D-11, D-12, D-13, D-23) -------------------------
+// Plan 03 flew each route with a lone bot; these hold the layer's decisions themselves, read off the brain data it writes
+// (ai.rally, ai.waypoint, the patrol, the list of targets) and off whole flights. They are written against the layer as
+// built: a node is flown by a rally on the line through it, RALLY_KEEP away (the brain drops a nearer one), with
+// ai.waypoint the node itself; the fan gate is an arc with a hold as its fallback; and in the bedroom an attacker fights
+// nobody while the enemy flag is home (routes.attack.commitR is the whole room).
+{
+    const B = ARENAS.bedroom, fan = B.fan, pos = b => b.ace.group.position;
+    const RALLY_KEEP = RIVAL.rallyRadius + 30; // roles.mjs: how far, level, a route's rally is set from the bot
+    const facing = (hx, hz) => { const yaw = Math.atan2(hx, hz); return [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)]; };
+    /** A unit quaternion [x, y, z, w] for a nose along (dx, dy, dz). */
+    const noseAlong = (dx, dy, dz) => new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), new Vector3(dx, dy, dz).normalize()).toArray();
+    const xyz = n => (Array.isArray(n) ? n : [n.x, n.y, n.z]), dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    const at = (v, n) => dist(v.toArray(), xyz(n)) < 1e-9;
+    const inBox = (box, p) => [0, 1, 2].every(k => p[k] >= box.min[k] && p[k] <= box.max[k]);
+    const route = id => B.routes.paths.find(p => p.id === id), passage = id => B.passages.find(g => g.id === id);
+    /** Is `ai`'s rally where flyTo puts it for a flight from `from` straight at point `to`: on the line through it, RALLY_KEEP away level? */
+    const ralliesAt = (ai, from, to) => {
+        const [x, y, z] = xyz(to), dx = x - from.x, dz = z - from.z, level = Math.hypot(dx, dz), r = ai.rally;
+        return !!r && level > 1 && Math.abs(Math.hypot(r.x - from.x, r.z - from.z) - RALLY_KEEP) < 1e-6 && Math.abs((r.x - from.x) * dz - (r.z - from.z) * dx) < 1e-6 * level * RALLY_KEEP
+            && (r.x - from.x) * dx + (r.z - from.z) * dz > 0 && Math.abs(r.y - (from.y + (y - from.y) * RALLY_KEEP / level)) < 1e-6;
+    };
+    /**
+     * A bedroom capture-the-flag room as server.mjs builds it, without sockets — ctfRoom's shape over the authored world:
+     * the sim and the director in `arena` (the bedroom row, or a copy of it with other data), the real flag engine and the
+     * objective layer. `humans`: [{ id, team, p, q }] scripted pilots; `bots: false` leaves the room empty for hand-placed
+     * bots (add). run(n, each): n sim steps, the flag engine stepped every third one as on the server's 20 Hz tick.
+     */
+    function bedroomRoom(seed, { arena = B, humans = [], bots = true, epochAt = 0 } = {}) {
+        const events = [], flagEvents = [], world = bedroomWorld({ epochAt }), rng = mulberry32(seed);
+        const flags = createFlags({ arena, heightAt: world.heightAt });
+        let objective = null;
+        const feed = ev => { if (!ev) return; flagEvents.push(ev); if (ev.type !== 'flak') objective.onFlagEvent(ev); };
+        const sim = createRoomSim({ world, rng, arena, onEvent: ev => { events.push(ev); if (ev.type === 'botDown') feed(flags.drop(ev.bot)); } });
+        const director = createBotDirector(sim, rng, { arena });
+        objective = createObjective({ arena, flags, sim });
+        sim.setObjective(objective);
+        const pose = (id, p, q = [0, 0, 0, 1], alive = true) => sim.updateHuman(id, { p, q, s: 0.5, alive, t: sim.clock });
+        if (humans.length) {
+            sim.setHumans(humans.map(h => ({ id: h.id, team: h.team, name: `Pilot ${h.id}`, alive: true })));
+            for (const h of humans) pose(h.id, h.p, h.q);
+        }
+        if (bots) director.sync([0, 1].map(t => humans.filter(h => h.team === t).length), 0, humans.map(h => `Pilot ${h.id}`));
+        const planes = () => [...[...sim.humans.values()].sort((a, b) => a.id - b.id).map(h => ({ key: `p${h.id}`, team: h.team, p: h.position.toArray(), alive: h.alive })),
+            ...[...sim.bots.values()].map(b => ({ key: b.id, team: b.team, p: pos(b).toArray(), alive: b.alive }))];
+        const run = (n, each = null) => {
+            for (let i = 0; i < n; i++) {
+                if (i % 3 === 0) { for (const ev of flags.step(50, planes())) feed(ev); objective.setStalemate(flags.snapshot().stalemate !== null); }
+                sim.step(1);
+                if (bots && i % 3 === 2) director.tick(sim.clock);
+                each?.(i);
+            }
+        };
+        /** A hand-placed bot: its role is its slot's (a 'hunt' spec always hunts; the others are dealt by the team's quota). */
+        const add = (team, role, p, q = [0, 0, 0, 1], tierName = 'medium') => sim.addBot({ name: `${role}${sim.bots.size}`, team, tierName, p, q, rally: false, patrol: arenaPatrol(arena, team, 'hunt'), farms: false, role });
+        const thinkAll = frame => { for (const b of sim.bots.values()) if (b.alive) objective.think(b, frame); };
+        const place = (b, p, q = [0, 0, 0, 1]) => { b.ace.group.position.set(...p); b.ace.group.quaternion.set(...q); b.ace.group.updateMatrixWorld(true); };
+        const give = (team, key, p) => { const f = flags.flags[team]; f.state = 'carried'; f.by = key; f.p = [...p]; };
+        /** Flag `team` lies on the ground at point p, as the engine leaves a landed one. */
+        const lay = (team, p) => { const f = flags.flags[team]; f.state = 'ground'; f.by = null; f.since = 0; f.floor = p[1]; f.p = [...p]; f.p0 = null; };
+        /** Flag `team` hangs under its parachute at point p (the layer reads its state and its p only). */
+        const hang = (team, p) => { const f = flags.flags[team]; f.state = 'falling'; f.by = null; f.since = 0; f.p = [...p]; f.p0 = [...p]; f.t0 = flags.snapshot().now; f.vy = -FALL_MIN; f.floor = world.heightAt(p[0], p[2], p[1]) + 1; };
+        /** Put a lone attacker on its team's attack route k: each attacker life flies the next one (roles.mjs). */
+        const onRoute = (bot, k) => { for (let i = 0; i < k; i++) { objective.think(bot, sim.frame); sim.downBot(bot.id); sim.respawnBot(bot.id, arenaSpawn(arena, bot.team, 2)); } events.length = 0; };
+        return { sim, director, flags, objective, world, events, flagEvents, run, planes, pose, add, thinkAll, place, give, lay, hang, onRoute };
+    }
+    const guard = (name, body) => { try { body(); } catch (e) { check(name, false, String(e && e.stack || e).split('\n').slice(0, 2).join(' | ')); } };
+
+    guard('bedroomAttackersFlyRoutes', () => {
+        // D-10: the node every attacker heads for, read after every step — 40 s of a bots-only bedroom, and a lone attacker
+        // of each team on its passage route until it has the flag. On a route the index only ever moves to the next node
+        // (or one back, when a wait at the fan gate ends): nodes are reached in order. And each time it moves on, the bot
+        // is where the layer says a node is reached: within PATH_NODE_R of a passage node, within PATH_PASS_R and one
+        // think's flight of an open one, through the blade plane on the gate's own ring for a gate. On each team some
+        // attacker of the full room passes at least three nodes of one route in one life
+        const jumps = [], late = [], kinds = { open: 0, passage: 0, gate: 0 }, worst = { open: 0, passage: 0 };
+        /** Follow room r's attackers for one step: → the most nodes any of `team`'s has passed on one route in one life so far. */
+        const follow = (r, track, best) => {
+            for (const b of r.sim.bots.values()) {
+                const id = r.objective.pathOf(b.id), node = r.objective.nodeOf(b.id), was = track.get(b.id);
+                if (!b.alive || r.objective.roleOf(b.id) !== 'attack' || !id || id.endsWith('carry')) { track.delete(b.id); continue; }
+                if (!was || was.id !== id || was.ace !== b.ace) { track.set(b.id, { id, node, ace: b.ace, passed: 0 }); continue; }
+                if (node === was.node) continue;
+                const nodes = route(id).nodes, n = nodes[was.node], p = pos(b).toArray(), d = dist(p, xyz(n));
+                if (node === was.node + 1) {
+                    const kind = n.gate ? 'gate' : n.passage ? 'passage' : 'open';
+                    kinds[kind]++;
+                    const ok = kind === 'passage' ? d <= PATH_NODE_R + 20 : kind === 'open' ? d <= PATH_PASS_R + 40
+                        : Math.abs(p[1] - n.y) <= FAN_CLEAR + 20 && Math.abs(Math.hypot(p[0] - fan.c[0], p[2] - fan.c[2]) - Math.hypot(n.x - fan.c[0], n.z - fan.c[2])) <= 40;
+                    if (!ok && late.length < 5) late.push([b.id, id, was.node, kind, Math.round(d)]);
+                    if (kind !== 'gate') worst[kind] = Math.max(worst[kind], Math.round(d));
+                    best[b.team] = Math.max(best[b.team], ++was.passed);
+                } else if (!(node === was.node - 1 && nodes[was.node].gate) && jumps.length < 5) jumps.push([b.id, id, was.node, node]);
+                was.node = node;
+            }
+        };
+        const room = bedroomRoom(7), roomTrack = new Map(), best = [0, 0];
+        room.run(2400, () => follow(room, roomTrack, best));
+        const solo = [0, 1].map(team => {
+            const r = bedroomRoom(1, { bots: false }), a = r.add(team, 'attack', arenaSpawn(B, team, 2).p, arenaSpawn(B, team, 2).q), track = new Map(), most = [0, 0];
+            r.onRoute(a, 2);
+            r.run(90 * 60, () => { if (r.flags.flags[1 - team].state === 'home') follow(r, track, most); });
+            return { path: r.flagEvents.find(e => e.type === 'pickup') ? route(team ? 'blue.underBed' : 'red.underDesk').id : null, passed: most[team], took: r.flagEvents.some(e => e.type === 'pickup' && e.by === a.id), down: r.events.some(e => e.type === 'botDown') };
+        });
+        const passageNodes = ['red.underDesk', 'blue.underBed'].reduce((t, id) => t + route(id).nodes.filter(n => n.passage).length, 0);
+        // The two arrival rules, read directly: a bot that has been 30 u from the node it heads for and is 40 u from it at its
+        // next think has passed an open node — as near as it was going to get — but not a passage node: that one only within PATH_NODE_R
+        const r = bedroomRoom(3, { bots: false }), a = r.add(0, 'attack', arenaSpawn(B, 0, 2).p), nodes = route('red.underDesk').nodes, k = nodes.findIndex(n => n.passage) - 1, steps = [];
+        r.onRoute(a, 2);
+        r.place(a, [(nodes[k - 1].x + nodes[k].x) / 2, (nodes[k - 1].y + nodes[k].y) / 2, (nodes[k - 1].z + nodes[k].z) / 2]);
+        const thinkAt = (n, off, frame) => { r.place(a, [n.x, n.y + off, n.z]); r.objective.think(a, frame); steps.push(r.objective.nodeOf(a.id)); };
+        r.objective.think(a, 0); steps.push(r.objective.nodeOf(a.id));     // on the leg into open node k
+        thinkAt(nodes[k], 30, 20); thinkAt(nodes[k], 40, 40);              // 30 u from it, then 40: past it
+        thinkAt(nodes[k + 1], 30, 60); thinkAt(nodes[k + 1], 40, 80);      // the same at the passage node: not reached
+        thinkAt(nodes[k + 1], PATH_NODE_R - 1, 100);                       // within its radius: reached
+        const arrival = steps.join() === [k, k, k + 1, k + 1, k + 1, k + 2].join() && !nodes[k].passage && !!nodes[k + 1].passage && PATH_NODE_R < 30 && PATH_PASS_R >= 40;
+        check('bedroomAttackersFlyRoutes', best[0] >= 3 && best[1] >= 3 && jumps.length === 0 && late.length === 0 && kinds.open >= 20 && kinds.gate >= 1 && kinds.passage === passageNodes && passageNodes === 7
+            && solo.every(e => e.took && !e.down && e.passed >= 10) && room.sim.frame === 2400 && arrival,
+        { mostNodesInOneLife: best, soloPassageRoutes: solo.map(e => e.passed), nodesPassed: kinds, farthestArrival: worst, jumps, late, arrival, arrivalSteps: steps });
+    });
+
+    guard('bedroomPassageNoFight', () => {
+        // D-10: on a leg into a passage node, and anywhere inside a passage's box, a bot fights nothing — its list of
+        // targets is empty and a lock it held is let go — and past the passage, on an open leg again, the list is back.
+        // The enemy flag is off its pole here (a team-mate carries it): while it is home the bedroom's attackers fight
+        // nobody anywhere (commitR is the whole room), which would hide the passage rule
+        const r = bedroomRoom(3, { bots: false }), path = route('red.underDesk'), nodes = path.nodes, box = passage('underDesk').box;
+        const a = r.add(0, 'attack', arenaSpawn(B, 0, 2).p), mate = r.add(0, 'hunt', [0, 450, -600]), foe = r.add(1, 'hunt', [0, 60, 560], facing(0, -1)), list = [foe.target];
+        r.onRoute(a, 2);
+        const first = nodes.findIndex(n => n.passage), far = nodes.findLastIndex(n => n.passage), before = xyz(nodes[first - 1]), seen = {};
+        const look = name => { seen[name] = { path: r.objective.pathOf(a.id), node: r.objective.nodeOf(a.id), inBox: !!B.passages.find(g => inBox(g.box, pos(a).toArray())), list: r.objective.targets(a, list).length, lock: r.sim.adapter.targetById(foe.id, a.ace) === foe.target }; return seen[name]; };
+        // on the open leg before the passage, the enemy flag home: committed to the pickup, it sees nobody
+        r.place(a, [(before[0] + nodes[first - 2].x) / 2, (before[1] + nodes[first - 2].y) / 2, (before[2] + nodes[first - 2].z) / 2]);
+        r.objective.think(a, 0);
+        const home = look('openLegFlagHome');
+        r.give(1, mate.id, pos(mate).toArray());           // the Blue flag is off its pole from here on
+        r.objective.think(a, 20);
+        const open = look('openLeg');
+        r.place(a, before);                               // at the last open node: the leg ahead is the passage's
+        r.objective.think(a, 40);
+        const into = look('legIntoPassage');
+        for (let i = first; i < far; i++) { r.place(a, xyz(nodes[i])); r.objective.think(a, 60 + i); }
+        r.place(a, [(nodes[far - 1].x + nodes[far].x) / 2, nodes[far].y, (nodes[far - 1].z + nodes[far].z) / 2]); // inside the box, between its last two nodes
+        r.objective.think(a, 100);
+        const inside = look('insideTheBox');
+        r.place(a, xyz(nodes[far]));                      // the passage's last node, beyond the west panel: the next leg is open
+        r.objective.think(a, 120);
+        const out = look('pastThePassage');
+        // … and a bot that is no attacker at all fights nothing inside a passage's box either
+        const hunter = r.add(0, 'hunt', [-60, 60, 700]);
+        r.objective.think(hunter, 140);
+        const hidden = inBox(box, pos(hunter).toArray()) && r.objective.targets(hunter, list).length === 0;
+        r.place(hunter, [-60, 300, 300]);
+        const shown = r.objective.targets(hunter, list).length === 1;
+        check('bedroomPassageNoFight', B.routes.attack.commitR >= 1500 && home.path === 'red.underDesk' && home.node === first - 1 && !home.inBox && home.list === 0
+            && open.node === first - 1 && !open.inBox && open.list === 1 && open.lock
+            && into.node === first && !into.inBox && into.list === 0 && !into.lock
+            && inside.node === far && inside.inBox && inside.list === 0 && !inside.lock
+            && out.node === far + 1 && !nodes[far + 1].passage && !out.inBox && out.list === 1 && out.lock && hidden && shown, { seen, hidden, shown, passageNodes: [first, far] });
+    });
+
+    guard('bedroomFanHold', () => {
+        // D-11, D-23: at the fan gate a bot goes when no blade is coming and holds when one is. As built the gate is an arc —
+        // the bot crosses where no blade is due — and the hold is what is left when that fails.
+        const gateOf = arena => { const path = arena.routes.paths.find(p => p.id === 'red.blade'), i = path.nodes.findIndex(n => n.gate); return { path, i, n: path.nodes[i], from: path.nodes[i - 1] }; };
+        /** The bedroom with red.blade's gate narrowed to its node alone (arc 0): the plan's plain gate, hold or go at one point. */
+        const narrow = { ...B, routes: { ...B.routes, paths: B.routes.paths.map(p => (p.id === 'red.blade' ? { ...p, nodes: p.nodes.map(n => (n.gate ? { ...n, gate: { ...n.gate, arc: 0 } } : n)) } : p)) } };
+        /** A lone Red attacker on the blade route, heading for the gate from `back` units down the leg into it, at sim clock `clockMs`. */
+        const approach = (arena, back, clockMs) => {
+            const r = bedroomRoom(1, { arena, bots: false }), g = gateOf(arena), a = r.add(0, 'attack', arenaSpawn(B, 0, 2).p);
+            r.onRoute(a, 1);
+            r.place(a, xyz(g.from));
+            r.objective.think(a, 0);                      // at the node before the gate: the gate is next
+            const leg = [g.n.x - g.from.x, g.n.y - g.from.y, g.n.z - g.from.z], len = Math.hypot(...leg), u = leg.map(v => v / len), p = [g.n.x - u[0] * back, g.n.y - u[1] * back, g.n.z - u[2] * back];
+            r.sim.step(1, clockMs);                       // the sim's clock is the fan's (bedroomWorld: epoch 0 at clock 0)
+            r.place(a, p, noseAlong(...u));
+            const etaMs = back / (Math.max(a.ace.fl.speed, 0.05) * 60) * 1000;
+            return { r, g, a, p, u, etaMs, think: frame => r.objective.think(a, frame) };
+        };
+        const solids = bedroomWorld().solids, n0 = gateOf(B).n, PITCH = fan.periodMs / fan.blades;
+        /** Is a blade within FAN_GATE_R of point c at any of five moments round epoch ms t (the layer's own question, asked here of the engine)? */
+        const due = (c, t) => [-2, -1, 0, 1, 2].some(k => solids.fanHit(c[0], c[1], c[2], FAN_GATE_R, t + k * FAN_GATE_WINDOW_MS / 4) !== 0);
+        // the moment a blade's centre line stands over the gate node: the middle of the first span in which a 1 u probe there is hit
+        let t0 = -1, t1 = -1;
+        for (let t = 0; t < PITCH * 2 && t1 < 0; t++) { const hit = solids.fanHit(n0.x, n0.y, n0.z, 1, t) !== 0; if (hit && t0 < 0) t0 = t; else if (!hit && t0 >= 0) t1 = t; }
+        const overNode = (t0 + t1) / 2, BACK = 150;
+        const probe = approach(narrow, BACK, 0), eta = probe.etaMs, clockFor = arrive => { let c = arrive - eta; while (c < 0) c += PITCH; return c; };
+        // 1. the plain gate, a blade over the node when the bot gets there: it holds — no rally, its patrol and its waypoint the hold circle
+        const blade = approach(narrow, BACK, clockFor(overNode)), hold = blade.g.n.gate.hold;
+        blade.think(20);
+        const held = blade.a.ace.ai.rally === null && at(blade.a.ace.ai.waypoint, hold) && at(blade.a.ace.patrol.center, hold) && blade.a.ace.patrol.radius === hold.r && blade.a.throughFan === false
+            && due(xyz(blade.g.n), blade.r.sim.clock + blade.etaMs) && BACK - (blade.g.n.y - blade.p[1]) > 0 && blade.g.n.y - blade.p[1] > FAN_COMMIT_DROP;
+        // 2. the same gate half a blade pitch later, the blades as far from the node as they get: it goes — straight at the node
+        const free = approach(narrow, BACK, clockFor(overNode + PITCH / 2));
+        free.think(20);
+        const went = ralliesAt(free.a.ace.ai, pos(free.a), free.g.n) && at(free.a.ace.ai.waypoint, free.g.n) && free.a.throughFan === true && !due(xyz(free.g.n), free.r.sim.clock + free.etaMs) && Math.abs(Math.abs(free.r.sim.clock - blade.r.sim.clock) - PITCH / 2) < 1e-6;
+        // 3. the room's own gate at the blade's moment: it does not wait — it goes for a point of the arc where no blade is due
+        const arc = approach(B, BACK, clockFor(overNode)), ai = arc.a.ace.ai, p = pos(arc.a);
+        arc.think(20);
+        const k = (arc.g.n.y - p.y) / (ai.rally.y - p.y), cross = [p.x + (ai.rally.x - p.x) * k, arc.g.n.y, p.z + (ai.rally.z - p.z) * k]; // where its line meets the blade plane
+        const rho = Math.hypot(arc.g.n.x - fan.c[0], arc.g.n.z - fan.c[2]), turn = Math.atan2(cross[0] - fan.c[0], cross[2] - fan.c[2]) - Math.atan2(arc.g.n.x - fan.c[0], arc.g.n.z - fan.c[2]), off = Math.atan2(Math.sin(turn), Math.cos(turn));
+        const aside = at(ai.waypoint, arc.g.n) && arc.a.throughFan === true && Math.abs(Math.hypot(cross[0] - fan.c[0], cross[2] - fan.c[2]) - rho) < 1e-6 && Math.abs(off) >= 0.05 && Math.abs(off) <= arc.g.n.gate.arc + 1e-9
+            && due(xyz(arc.g.n), arc.r.sim.clock + arc.etaMs) && !due(cross, arc.r.sim.clock + dist(p.toArray(), cross) / (Math.max(arc.a.ace.fl.speed, 0.05) * 60) * 1000);
+        // 4. close under the blades and not on a line through them (flying level, FAN_ABORT_DROP under the plane): it holds, in the
+        //    room as it is — and stays held, whatever the fan does, until it is at the hold circle; then the leg to the gate again
+        const low = approach(B, 100, clockFor(overNode + PITCH / 2)), g = low.g, h = g.n.gate.hold;
+        low.r.place(low.a, [g.n.x, g.n.y - FAN_ABORT_DROP + 5, g.n.z - 40], facing(0, 1));
+        low.think(20);
+        const aborted = low.a.ace.ai.rally === null && at(low.a.ace.ai.waypoint, h) && at(low.a.ace.patrol.center, h) && low.a.throughFan === false && low.r.objective.nodeOf(low.a.id) === g.i;
+        low.r.place(low.a, [h.x + h.r * FAN_HOLD_REACH + 30, h.y, h.z], facing(-1, 0)); // on its way to the circle, not there yet
+        low.think(40);
+        const waiting = low.a.ace.ai.rally === null && at(low.a.ace.ai.waypoint, h) && low.r.objective.nodeOf(low.a.id) === g.i;
+        low.r.place(low.a, [h.x + h.r * FAN_HOLD_REACH - 5, h.y, h.z], facing(-1, 0));
+        low.think(60);
+        const again = low.r.objective.nodeOf(low.a.id) === g.i - 1 && ralliesAt(low.a.ace.ai, pos(low.a), g.from) && at(low.a.ace.ai.waypoint, g.from);
+        check('bedroomFanHold', probe.r.objective.pathOf(probe.a.id) === 'red.blade' && probe.r.objective.nodeOf(probe.a.id) === probe.g.i && held && went && aside && aborted && waiting && again,
+            { bladeOverNodeAtMs: overNode, etaMs: Math.round(eta), held, went, aside, crossedAtTurn: +off.toFixed(2), arc: arc.g.n.gate.arc, aborted, waiting, again });
+    });
+
+    guard('bedroomExitSplit', () => {
+        // D-13: a human hides in a gap that carries no bot route (behind the monitor). The two Blue hunters that hold it as
+        // their target do not follow it in: they split to that passage's two exits, the nearer one to the exit farther
+        // from itself; neither is offered the human as a target while it hides (so its lock is let go), and neither
+        // searches the hidden spot. They stay there when the brain has dropped the target, and the moment the human is out
+        // in the open it can be hunted again
+        const g = passage('behindMonitor'), hide = [0, 320, 808];
+        const r = bedroomRoom(5, { bots: false, humans: [{ id: 1, team: 0, p: hide }] }), human = r.sim.humans.get(1), list = [human.target];
+        const nearer = r.add(1, 'hunt', [-150, 330, 620], facing(1, 1)), farther = r.add(1, 'hunt', [100, 380, 350], facing(0, 1));
+        for (const b of [nearer, farther]) { b.ace.ai.targetId = 1; b.ace.ai.sinceFix = 3; }
+        r.thinkAll(0);
+        const exitOf = b => g.exits.findIndex(e => at(b.ace.ai.waypoint, e)), d = (b, e) => dist(pos(b).toArray(), e);
+        const split = () => {
+            const a = exitOf(nearer), b = exitOf(farther);
+            return a >= 0 && b >= 0 && a !== b && d(nearer, g.exits[a]) > d(nearer, g.exits[1 - a]) && [nearer, farther].every(bot => bot.ace.ai.rally === null && bot.ace.ai.sinceFix === RIVAL.searchTime
+                && at(bot.ace.patrol.center, bot.ace.ai.waypoint.toArray()) && r.objective.targets(bot, list).length === 0 && r.sim.adapter.targetById(1, bot.ace) === null);
+        };
+        const placed = inBox(g.box, hide) && g.routed === false && d(nearer, hide) < d(farther, hide) && d(farther, hide) <= CHASE_R, first = split(), exits = [exitOf(nearer), exitOf(farther)];
+        for (const b of [nearer, farther]) b.ace.ai.targetId = null; // the brain let go of what it was no longer offered
+        r.thinkAll(20);
+        const kept = split() && exitOf(nearer) === exits[0] && exitOf(farther) === exits[1];
+        r.pose(1, [0, 450, 300]);                          // out of the gap, into the open
+        r.thinkAll(40);
+        const back = [nearer, farther].every(bot => r.objective.targets(bot, list).length === 1 && r.sim.adapter.targetById(1, bot.ace) === human.target && exitOf(bot) === -1);
+        check('bedroomExitSplit', placed && first && kept && back, { placed, first, exits, kept, back });
+    });
+
+    guard('bedroomChaseApproach', () => {
+        // D-12: bots reach a flag on a landing spot by the spot's marked chain. A Blue flag lies on the floor spot by the
+        // west wall; one of its own team that turns to it from afar heads for the chain's first node, one already beside
+        // the chain for the end of the leg it is beside, then node by node down, and after the last node through the
+        // flag — each leg by a rally (the brain's own waypoint would end 200 u short and patrol 400 u over the flag). A
+        // flag still above the whole chain is in open air and is flown at straight. In the room without its landing spots
+        // the chase is the islands': a waypoint, no rally
+        const s = B.landings.find(q => q.id === 'floor.west.north'), nodes = s.approach, rest = [s.x, s.y + 1, s.z], lift = 15; // CHASE_LIFT (roles.mjs)
+        const start = arena => { const r = bedroomRoom(9, { arena, bots: false }), d = r.add(1, 'defend', [150, 300, 300], facing(-1, 0)), a = r.add(1, 'attack', [0, 450, 720], facing(0, -1)); return { r, d, a }; };
+        const flagPoint = [rest[0], rest[1] + lift, rest[2]];
+        // from afar: the chain's first node
+        const far = start(B);
+        far.r.lay(1, rest);
+        far.r.thinkAll(0);
+        const ai = far.d.ace.ai, chasing = far.r.objective.groupOf(far.d.id) === 'chase' && far.r.objective.roleOf(far.d.id) === 'defend' && dist(pos(far.d).toArray(), rest) <= CHASE_R;
+        const first = chasing && at(ai.waypoint, nodes[0]) && ralliesAt(ai, pos(far.d), nodes[0]);
+        // … then node by node, and after the last one the flag itself
+        const legs = [];
+        for (let i = 0; i < nodes.length; i++) { far.r.place(far.d, nodes[i]); far.r.objective.think(far.d, 20 * (i + 1)); const to = i + 1 < nodes.length ? nodes[i + 1] : flagPoint; legs.push(at(ai.waypoint, to) && ralliesAt(ai, pos(far.d), to)); }
+        const through = at(far.d.ace.patrol.center, flagPoint) && far.d.ace.patrol.radius === 40;
+        // past the flag without a touch: round again through the chain's lowest node, the marked way in
+        far.r.place(far.d, [rest[0], flagPoint[1], rest[2] + 10], facing(0, 1));
+        far.r.objective.think(far.d, 100);
+        const round = at(ai.waypoint, nodes[nodes.length - 1]) && ralliesAt(ai, pos(far.d), nodes[nodes.length - 1]);
+        // beside the chain already: the end of that leg
+        const beside = start(B), mid = nodes[0].map((v, k) => (v + nodes[1][k]) / 2);
+        beside.r.place(beside.d, [mid[0] + 30, mid[1], mid[2]]);
+        beside.r.lay(1, rest);
+        beside.r.thinkAll(0);
+        const joined = at(beside.d.ace.ai.waypoint, nodes[1]) && ralliesAt(beside.d.ace.ai, pos(beside.d), nodes[1]);
+        // still above the whole chain: straight at the flag, and straight round at it again
+        const high = start(B), up = [s.x, nodes[0][1] + 60, s.z], upPoint = [up[0], up[1] + lift, up[2]];
+        high.r.hang(1, up);
+        high.r.thinkAll(0);
+        const direct = at(high.d.ace.ai.waypoint, upPoint) && ralliesAt(high.d.ace.ai, pos(high.d), upPoint);
+        // the room without landing spots: the islands' chase
+        const bare = start({ ...B, landings: undefined });
+        bare.r.lay(1, rest);
+        bare.r.thinkAll(0);
+        const islands = bare.r.objective.groupOf(bare.d.id) === 'chase' && bare.d.ace.ai.rally === null && at(bare.d.ace.ai.waypoint, flagPoint);
+        check('bedroomChaseApproach', FLAGS.spotAt(B, rest[0], rest[2]) === s && nodes.length === 3 && first && legs.every(Boolean) && through && round && joined && direct && islands,
+            { spot: s.id, chasing, first, legs, through, round, joined, direct, islands });
+    });
+
+    guard('bedroomLandedFlagsReached', () => {
+        // D-12, flown: on every landing spot of the room a flag lies at the centre, and one bot of its own team, from the
+        // hunters' loop, gets to it by the spot's chain and sends it home by touch — without touching anything else. The
+        // flag's 30 s on the ground are held off, so that the flight is what is measured (the timer is the backstop, not
+        // the proof); the flag is the team's whose pole is on that side of the room, so the bot is never offered the other one
+        const starts = [[-260, 450, 330, 1, 0], [260, 450, -330, -1, 0]], rows = [];
+        for (const s of B.landings) {
+            const team = s.z < 0 ? 0 : 1, from = starts.find(p => Math.hypot(p[0] - s.x, p[2] - s.z) <= CHASE_R && Math.hypot(p[0] - s.x, p[2] - s.z) >= 300) ?? starts[0];
+            const r = bedroomRoom(1, { bots: false }), bot = r.add(team, 'hunt', from.slice(0, 3), facing(from[3], from[4]), 'easy'), f = r.flags.flags[team];
+            r.lay(team, [s.x, s.y + 1, s.z]);
+            let seconds = null;
+            r.run(60 * 60, i => { if (f.state === 'ground') f.since = 0; else if (seconds === null) seconds = +(i / 60).toFixed(1); });
+            const ret = r.flagEvents.find(e => e.type === 'return');
+            rows.push({ id: s.id, s: seconds, by: ret?.by ?? null, down: r.events.find(e => e.type === 'botDown')?.solid ?? (bot.alive ? null : 'down'), from: Math.round(Math.hypot(from[0] - s.x, from[2] - s.z)) });
+        }
+        check('bedroomLandedFlagsReached', rows.length === B.landings.length && rows.length >= 6 && rows.every(e => e.s !== null && e.s <= 60 && e.by !== null && e.down === null && e.from <= CHASE_R),
+            rows.map(e => `${e.id} ${e.s ?? 'never'} s${e.down ? ` DOWN ${e.down}` : ''}`));
+    });
+
+    guard('bedroomLoopsCycle', () => {
+        // D-10: a hunter with no carrier to fly at cycles the hunters' loop round the middle, and a defender its ring
+        // round its own flag: over 40 s each heads for at least three nodes in turn, always the next one of its loop, and
+        // is alive at the end, having touched nothing
+        const loopOf = (role, ring) => {
+            const r = bedroomRoom(2, { bots: false }), spawn = arenaSpawn(B, 0, 2), b = r.add(0, role, spawn.p, spawn.q, role === 'hunt' ? 'hard' : 'easy');
+            if (role === 'defend') r.add(0, 'attack', arenaSpawn(B, 0, 1).p, spawn.q); // the quota's attacker: one bot alone would be dealt its role
+            const seen = [];
+            let ordered = true, near = Infinity;
+            r.run(2400, () => {
+                const node = r.objective.nodeOf(b.id);
+                if (!b.alive || node === null || r.objective.pathOf(b.id) !== null) return;
+                near = Math.min(near, dist(pos(b).toArray(), xyz(ring[node])));
+                if (seen.length && node === seen[seen.length - 1]) return;
+                if (seen.length && node !== (seen[seen.length - 1] + 1) % ring.length) ordered = false;
+                seen.push(node);
+            });
+            return { role: r.objective.roleOf(b.id), changes: seen.length - 1, nodes: seen.slice(0, 8), ordered, alive: b.alive, downs: r.events.filter(e => e.type === 'botDown' && e.bot === b.id).length };
+        };
+        const hunter = loopOf('hunt', B.routes.hunt.nodes), defender = loopOf('defend', B.routes.defend.nodes[0]);
+        const ok = e => e.changes >= 3 && e.ordered && e.alive && e.downs === 0;
+        check('bedroomLoopsCycle', hunter.role === 'hunt' && defender.role === 'defend' && ok(hunter) && ok(defender) && B.routes.hunt.nodes.length === 4 && B.routes.defend.nodes[0].length === 4, { hunter, defender });
     });
 }
 
