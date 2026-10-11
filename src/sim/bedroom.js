@@ -22,14 +22,17 @@
  *                column, the seat, the back (south, as it faces the desk) and two armrests
  *   overhead     the ceiling fan in the middle, 115 u under the ceiling, and under it the chandelier: a stem, six arms
  *                and a trinket hanging from each arm's end
- *   the desk     against the north wall: a slab on two end panels that reach the floor — the space under it is a pocket,
- *                open to the south only — with the PC under its east half, and on it the monitor (35 u from the wall),
- *                the keyboard and the mouse
+ *   the desk     against the north wall: a slab on an end panel that reaches the floor (east) and one that hangs from the
+ *                slab on two feet (west), 90 u of air under it — so the space under the desk is a tunnel: in at the open
+ *                south face, out under the west panel, past the PC under the slab's east half (D-05). On it the monitor
+ *                (35 u from the wall), the keyboard and the mouse
  * The door beside the bed and the posters lie flat on the walls: the wall is their solid.
  * Authoring rules the tests hold this file to (tests/solids.mjs data*): everything inside the room; nothing thinner than
  * 8 u; each flag's y the surface under it, its pickup cylinder clear of anything hard; the starts and respawn disks in
  * open air for a bot's 19 u wing reach; the fan's blades at least 100 u under the ceiling; the under-bed and under-desk
- * gaps free. Where a number and a rule disagree, the number moves.
+ * gaps free; every route node, loop node, hold circle and passage exit in open air and reached by a bot-sized flood fill
+ * from both starts; the routed passages at least 60 × 40 clear; the same count of attack routes for each team (D-03).
+ * Where a number and a rule disagree, the number moves.
  *
  * src/sim is DOM-free (ESLint enforces it): no browser globals, imports only ./*.js, ../config.js and
  * ../../three.module.min.js, so plain Node can import it.
@@ -47,13 +50,22 @@ export const cyl = (id, cx, cz, r, y0, y1, m = HARD) => ({ k: 'cyl', id, cx, cz,
 export const sph = (id, c, r, m = HARD) => ({ k: 'sph', id, c, r, m });
 
 const r2 = v => +v.toFixed(2);
+/** A route node: a point, and what a bot does on the leg to it (`passage`, `gate`). */
+const at = (x, y, z, more) => ({ x, y, z, ...more });
 /** n directions round a circle, the first along +z: [sin, cos, angle] — a yaw box turned by `angle` points its own +z that way. */
 const spokes = n => Array.from({ length: n }, (_, k) => { const a = k * 2 * Math.PI / n; return [Math.sin(a), Math.cos(a), a]; });
 
-/** The desk against the north wall: a slab on two end panels, the PC under its east half; on it the monitor, keyboard and mouse. Hard (D-06). */
+/**
+ * The desk against the north wall: a slab on its east end panel and, at its west end, a panel that hangs from the slab on
+ * two feet — 90 u of air under it between the feet, the under-desk tunnel's west opening (D-05, D-10: a pocket with one
+ * opening could carry no route through it). The PC stands under the slab's east half; on the slab the monitor, keyboard
+ * and mouse. Hard (D-06).
+ */
 const desk = [
     box('desk.top', [-231, 231, 594], [231, 247, 825]),
-    box('desk.leftPanel', [-231, groundLevel, 594], [-215, 231, 825]),
+    box('desk.leftPanel', [-231, 40, 594], [-215, 231, 825]), // hangs from the slab: open under it from the floor to y 40
+    box('desk.foot.sw', [-231, groundLevel, 594], [-215, 40, 610]),
+    box('desk.foot.nw', [-231, groundLevel, 809], [-215, 40, 825]),
     box('desk.rightPanel', [215, groundLevel, 594], [231, 231, 825]),
     box('pc', [100, groundLevel, 620], [200, 150, 800]), // the under-desk gap x −215 … 100 stays open (D-05)
     box('monitor', [-80, 247, 760], [80, 400, 790]),      // 35 u between it and the wall: a human-only gap
@@ -140,7 +152,22 @@ const toys = [
  *   groundMargin  how close to the floor a bot flies (the islands' 45 would forbid the 82 u under-bed gap)
  *   patrolY   the height the bots' patrol legs are drawn around
  *   pickup    the flag's pickup cylinder, as on the islands
- *   routes    the bots' roles: the islands keys, so the objective layer runs unchanged until the room's own paths exist
+ *   routes    the bots' roles (server/sim/roles.mjs). The islands keys stay — attack.lanes and commitR, defend.radius and
+ *             leash, hunt.center and radius — and the room adds its own (D-10):
+ *     paths         hand-laid routes, { id, team, role, nodes } with role attack or carry: a bot flies them node to node. Three
+ *                   attack routes a team, in this order — the open route over the fan (D-23's normal way), the blade route
+ *                   through the fan's disc, and the route through the team's passage (Red under the desk, Blue under the
+ *                   bed) — and one carry route home. A node is { x, y, z } and may carry
+ *                     passage  the id of the passage this leg flies: the bot fights nothing there
+ *                     gate     { fan: true, hold: { x, y, z, r } }: the node lies in the fan's blade plane; a bot waits
+ *                              round the hold circle until no blade is due at its crossing (D-11, D-23)
+ *                   Traffic keeps right, as on the islands: northbound west of the middle, southbound east of it, and each
+ *                   flag is crossed from its own team's left — eastbound over the desk, westbound over the bed — so nothing
+ *                   is flown at the monitor or the headboard behind a flag
+ *     hunt.nodes    the hunters' loop round the middle, under the chandelier's trinkets and over the chair's back
+ *     defend.nodes  by team: four points round the own flag, defend.radius from it, 190 over its surface
+ *   passages  the room's gaps, { id, routed, box: { min, max }, exits: [a, b] }: `routed` ones carry a bot route; the
+ *             others are a human's shortcut only (D-10). A human inside a box is cut off at its two exits (D-13)
  */
 export const BEDROOM = Object.freeze({
     id: 'bedroom',
@@ -158,5 +185,61 @@ export const BEDROOM = Object.freeze({
     groundMargin: 18,
     patrolY: 450,
     pickup: { r: 40, above: 40 },
-    routes: { attack: { lanes: [120, 160], commitR: 160 }, defend: { radius: 130, leash: 300 }, hunt: { center: { x: 0, z: 0 }, radius: 140 } },
+    routes: {
+        attack: { lanes: [120, 160], commitR: 160 },
+        defend: {
+            radius: 170, leash: 300,
+            nodes: [
+                [at(-120, 305, -530), at(120, 305, -530), at(120, 305, -770), at(-120, 305, -770)],
+                [at(-120, 437, 770), at(120, 437, 770), at(120, 437, 530), at(-120, 437, 530)],
+            ],
+        },
+        hunt: { center: { x: 0, z: 0 }, radius: 140, nodes: [at(-260, 450, 330), at(260, 450, 330), at(260, 450, -330), at(-260, 450, -330)] },
+        paths: [
+            // Red (team 0) flies north, west of the middle, and crosses the desk eastbound
+            { id: 'red.open', team: 0, role: 'attack', nodes: [
+                at(-100, 470, -560), at(-170, 600, -320), at(-150, 705, -120), at(-140, 705, 120), at(-250, 560, 380), at(-270, 450, 480),
+                at(-190, 400, 570), at(0, 393, 650),
+            ] },
+            { id: 'red.blade', team: 0, role: 'attack', nodes: [
+                at(-60, 470, -540), at(-150, 500, -300), at(-130, 590, -80),
+                at(-130, 660, 0, { gate: { fan: true, hold: { x: -280, y: 460, z: -120, r: 60 } } }),
+                at(-130, 722, 110), at(-260, 600, 350), at(-270, 450, 480), at(-190, 400, 570), at(0, 393, 650),
+            ] },
+            { id: 'red.underDesk', team: 0, role: 'attack', nodes: [
+                at(-120, 430, -540), at(-230, 330, -250), at(-140, 200, 60), at(-40, 80, 330), at(10, 20, 500),
+                at(-60, -5, 640, { passage: 'underDesk' }), at(-150, -5, 705, { passage: 'underDesk' }), at(-275, -5, 715, { passage: 'underDesk' }),
+                at(-310, 50, 620), at(-310, 220, 430), at(-240, 340, 290), at(-200, 393, 420), at(-190, 400, 570), at(0, 393, 650),
+            ] },
+            { id: 'red.carry', team: 0, role: 'carry', nodes: [
+                at(170, 400, 610), at(280, 440, 380), at(270, 450, 60), at(280, 420, -330), at(190, 290, -630), at(0, 261, -650),
+            ] },
+            // Blue (team 1) flies south, east of the middle, and crosses the bed westbound
+            { id: 'blue.open', team: 1, role: 'attack', nodes: [
+                at(100, 470, 560), at(170, 600, 320), at(150, 705, 120), at(140, 705, -120), at(250, 520, -380), at(270, 360, -480),
+                at(190, 268, -570), at(0, 261, -650),
+            ] },
+            { id: 'blue.blade', team: 1, role: 'attack', nodes: [
+                at(60, 470, 540), at(150, 500, 300), at(130, 590, 80),
+                at(130, 660, 0, { gate: { fan: true, hold: { x: 280, y: 460, z: 120, r: 60 } } }),
+                at(130, 722, -110), at(260, 560, -350), at(270, 360, -480), at(190, 268, -570), at(0, 261, -650),
+            ] },
+            { id: 'blue.underBed', team: 1, role: 'attack', nodes: [
+                at(120, 430, 540), at(250, 330, 250), at(230, 180, -20), at(90, 40, -180), at(40, -9, -300),
+                at(30, -9, -420, { passage: 'underBed' }), at(110, -9, -540, { passage: 'underBed' }), at(215, -9, -590, { passage: 'underBed' }),
+                at(305, -9, -590, { passage: 'underBed' }),
+                at(315, 70, -470), at(315, 200, -300), at(250, 261, -170), at(195, 270, -330), at(190, 268, -570), at(0, 261, -650),
+            ] },
+            { id: 'blue.carry', team: 1, role: 'carry', nodes: [
+                at(-170, 280, -610), at(-280, 400, -380), at(-270, 450, -60), at(-280, 430, 330), at(-190, 400, 620), at(0, 393, 650),
+            ] },
+        ],
+    },
+    passages: [
+        { id: 'underBed', routed: true, box: { min: [-412, groundLevel, -800], max: [248, 32, -363] }, exits: [[30, -9, -315], [295, -9, -590]] },
+        { id: 'underDesk', routed: true, box: { min: [-231, groundLevel, 594], max: [100, 231, 825] }, exits: [[-40, 20, 560], [-275, -5, 712]] },
+        { id: 'behindMonitor', routed: false, box: { min: [-80, 247, 790], max: [80, 400, 825] }, exits: [[-112, 320, 800], [112, 320, 800]] },
+        { id: 'chandelier', routed: false, box: { min: [-130, 500, -130], max: [130, 600, 130] }, exits: [[-185, 540, 0], [185, 540, 0]] },
+        { id: 'chairBase', routed: false, box: { min: [-20, groundLevel, 50], max: [180, 160, 250] }, exits: [[-65, 60, 150], [225, 60, 150]] },
+    ],
 });

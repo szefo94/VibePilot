@@ -8,7 +8,13 @@
 //
 //   createFlags({ arena, heightAt })
 //     arena     the arena object (src/net/arena.js ARENAS row): flag sites, the pickup cylinder, the bounds and the caution band
-//     heightAt  (x, z) → ground height: the room's World Manifest terrain (the sea floor until it arrives)
+//     heightAt  (x, z, yFrom?) → ground height: the room's World Manifest terrain (the sea floor until it arrives). Two rules
+//               read the surfaces of an authored room through it (Phase 8, CTF-01, CTF-03), both inert on the islands:
+//               a pole stands on the surface its site names — site.y, the bed's top or the desk's — and only a site
+//               without one asks heightAt(x, z); and a released flag comes to rest on heightAt(x, z, y), y the height it is
+//               let go at: an authored world answers the highest surface at or below that height (its floorAt), so a flag
+//               let go over the bed rests on the bedding and one let go under the desk on the floor there. An islands
+//               world's heightAt takes two arguments and ignores the third
 //   → { flags, step, drop, reset, snapshot, _debugNow }
 //
 // A flag is { team, state, by, p: [x, y, z], since, pole, p0, t0, vy, floor }:
@@ -44,7 +50,7 @@
 //     `team` is the flag's team, except for a capture: there it is the team that scored.
 //   drop(key)    plane `key` is gone: the flag it carried is released → { type: 'drop', team, by } (it falls), or
 //                { type: 'return', team, by: null, reason: 'outside' } (beyond the caution line: home at once), or null (none carried)
-//   reset()      both flags home, poles on the current terrain (a fresh match; the World Manifest arriving)
+//   reset()      both flags home, poles on the current terrain — or on the surface an authored site names (a fresh match; the World Manifest arriving)
 //   snapshot()   { now, flags: [{ team, state, by, p }], stalemate } — a falling flag also carries { p0, t0, vy, floor };
 //                stalemate is null, or { since, next }: this clock when both flags were first carried, and at the next burst — FLAG / WELCOME.ctf
 //   _debugNow(ms) tests only: this clock jumps ms ahead (a minute of stalemate without a minute of test); nothing else is stepped
@@ -89,7 +95,7 @@ export function createFlags({ arena, heightAt }) {
         calm(); // the first carrier down ends the stalemate, even if the flag is caught again in the very next step
         const by = f.by, [x, y, z] = f.p;
         if (zoneOf(arena, x, z) !== 'safe') { toHome(f); return { type: 'return', team: f.team, by: null, reason: 'outside' }; }
-        const floor = r2(Math.max(heightAt(x, z), waterLevel) + 1), top = Math.max(y, floor); // a carrier that crashed lets go on the floor
+        const floor = r2(Math.max(heightAt(x, z, y), waterLevel) + 1), top = Math.max(y, floor); // the surface under the height it is let go at; a carrier that crashed lets go on the floor
         f.state = 'falling'; f.by = null; f.since = 0;
         f.floor = floor; f.p0 = [x, top, z]; f.t0 = clock; f.vy = -Math.max(FALL_MIN, (top - floor) / FALL_S);
         f.p = [x, top, z];
@@ -97,8 +103,8 @@ export function createFlags({ arena, heightAt }) {
     }
     function reset() {
         for (const f of flags) {
-            const site = arena.flags[f.team];
-            f.pole = flagPole(arena, f.team, heightAt(site.x, site.z));
+            const site = arena.flags[f.team], ground = site.y ?? heightAt(site.x, site.z); // an authored site names the surface its pole stands on
+            f.pole = flagPole(arena, f.team, ground);
             toHome(f);
         }
     }

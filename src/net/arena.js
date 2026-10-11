@@ -13,7 +13,8 @@
  *   zoneOf(arena, x, z)            'safe' | 'caution' (the inset band along the bounds) | 'out'
  *   insideCylinder(arena, pole, p) is point p inside the pickup cylinder around `pole` (both limits inclusive)? A flag off its
  *                                  pole is tested as a pole of no height at the flag's own point
- *   arenaOutsideSoft(arena, x, z)  is (x, z) past the line the server's bots turn back at — half-way into the caution band?
+ *   arenaSoftInset(arena)          how far inside the bounds the server's bots turn back: the row's softInset, else half its caution band
+ *   arenaOutsideSoft(arena, x, z)  is (x, z) past that line?
  *   arenaInward(arena, x, z, out)  the level unit direction from (x, z) back to the arena's centre, written into `out`
  *   arenaPatrol(arena, team, role) the area a bot of `role` ('defend' | 'attack' | 'hunt') patrols: { center: { x, z }, radius }
  *   arenaWaypoint(arena, team, role, rng, out) a first leg inside that area (three rng draws: x, y, z)
@@ -53,6 +54,8 @@ import { FLAG } from './teamFlag.js';
  *   room          { min, max }: the inner faces of the shell · fan  the ceiling fan's numbers, when the room has one
  *   solids        the furniture primitives (src/sim/solids.js), each hard or soft
  *   flags[].y     the surface each flag pole stands on (the bedding, the desk top)
+ *   routes.paths, routes.hunt.nodes, routes.defend.nodes, passages   the bots' hand-laid routes, loops and the room's gaps
+ *                 with their exits (src/sim/bedroom.js describes them; server/sim/roles.mjs flies them)
  */
 export const ARENAS = Object.freeze({
     islands: {
@@ -124,11 +127,20 @@ export function insideCylinder(arena, pole, p) {
 }
 
 /**
- * Where the server's bots turn back (plan 03, D-05): half-way into the caution band, on either axis. The wall itself is
- * zoneOf's 'out'; this line leaves a bot half the band to come round in.
+ * How far inside the bounds the server's bots turn back: the row's own softInset (a solid arena has no caution band to
+ * halve), else half-way into the caution band — the islands' 75. roomSim (through arenaOutsideSoft) and the objective
+ * layer's edge (server/sim/roles.mjs) read the one number.
+ */
+export function arenaSoftInset(arena) {
+    return arena.softInset ?? arena.caution * 0.5;
+}
+
+/**
+ * Where the server's bots turn back (plan 03, D-05): arenaSoftInset inside the bounds, on either axis. The wall itself is
+ * zoneOf's 'out'; this line leaves a bot room to come round in.
  */
 export function arenaOutsideSoft(arena, x, z) {
-    const half = arena.caution * 0.5;
+    const half = arenaSoftInset(arena);
     return Math.abs(x) > arena.bounds.x - half || Math.abs(z) > arena.bounds.z - half;
 }
 

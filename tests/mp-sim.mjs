@@ -2486,4 +2486,64 @@ function wingRoom({ seed = 71, world = hillyWorld(), waves = 6, radius = 300, ce
     }
 }
 
+// --- Phase 8, plan 03: the flag engine reads the surfaces (CTF-01, CTF-03) --------------------------------------------
+// Two rules, both inert on the islands: a pole stands on the surface its site names (site.y: the bed's top, the desk's),
+// and a released flag comes to rest on the highest surface at or below the height it is let go at (heightAt's third
+// argument; the authored world answers its floorAt). Where a flag may settle — the marked landing spots — is plan 04.
+{
+    const B = ARENAS.bedroom, plane = (key, team, p, alive = true) => ({ key, team, p, alive });
+    /** A point in the pickup cylinder of flag `team`: on its pole's axis at its cloth's height. */
+    const atPole = (f, team) => [f.flags[team].pole.x, f.flags[team].pole.top - FLAG.clothH / 2, f.flags[team].pole.z];
+    /**
+     * Blue's flag taken at its pole by Red's p1, flown to `p`, and let go there: the carrier is not alive in the next step,
+     * so the missing-carrier rule releases the flag where it was. → { events of that step, the Blue flag's snapshot }
+     */
+    const releaseAt = (f, p) => {
+        f.step(50, [plane('p1', 0, atPole(f, 1))]);
+        f.step(50, [plane('p1', 0, p)]);
+        const events = f.step(50, [plane('p1', 0, p, false)]);
+        return { events, flag: f.snapshot().flags[1] };
+    };
+    /** Step in 50 ms slices until Blue's flag is no longer falling → where it lies. */
+    const land = f => { for (let ms = 0; f.flags[1].state === 'falling' && ms < 60000; ms += 50) f.step(50, []); return { state: f.flags[1].state, p: [...f.flags[1].p] }; };
+
+    {   // bedroomPolesOnSurfaces: handed the authored world's heightAt unbound, as the spike hands it, the engine stands each
+        // pole on the surface its site names — the bedding (115), the desk top (247) — not on the room's floor under them
+        const world = bedroomWorld(), f = createFlags({ arena: B, heightAt: world.heightAt });
+        const poles = f.flags.map(g => g.pole), home = f.flags.every(g => g.state === 'home' && g.p[0] === g.pole.x && g.p[2] === g.pole.z && g.p[1] === +(g.pole.top - FLAG.clothH / 2).toFixed(2));
+        check('bedroomPolesOnSurfaces', poles[0].base === B.flags[0].y && poles[1].base === B.flags[1].y && poles[0].base === 115 && poles[1].base === 247
+            && poles.every(p => p.top === p.base + FLAG.pole + 6) && home && world.heightAt(B.flags[0].x, B.flags[0].z) === groundLevel
+            && poles.every(p => p.base === world.heightAt(p.x, p.z, B.ceiling) && insideCylinder(B, p, [p.x, Math.min(B.starts.y, p.top + B.pickup.above - 10), p.z])),
+        { poles, flags: f.snapshot().flags, floorUnder: world.heightAt(B.flags[0].x, B.flags[0].z) });
+    }
+
+    {   // bedroomFlagFallFloor: a released flag falls to the highest surface at or below the height it was let go at — onto the
+        // bedding from over the bed, onto the floor from the gap under the desk (the desk top above it is not its floor), onto
+        // the desk (or what stands on it) from over the desk. The row is copied without its landing spots, so this check
+        // stays on the fall-floor rule alone when plan 04 adds them
+        const row = { ...B, landings: undefined }, world = bedroomWorld(), mk = () => createFlags({ arena: row, heightAt: world.heightAt });
+        const bedF = mk(), bed = releaseAt(bedF, [60, 300, -650]), bedDown = land(bedF);
+        const under = releaseAt(mk(), [0, 100, 700]), over = releaseAt(mk(), [0, 400, 700]);
+        const falls = r => r.events.length === 1 && r.events[0].type === 'drop' && r.events[0].team === 1 && r.events[0].by === 'p1' && r.flag.state === 'falling';
+        check('bedroomFlagFallFloor', falls(bed) && JSON.stringify(bed.flag.p0) === '[60,300,-650]' && bed.flag.floor === 116 && bedDown.state === 'ground' && bedDown.p[1] === 116 && bedDown.p[0] === 60 && bedDown.p[2] === -650
+            && falls(under) && under.flag.floor === +(waterLevel + 1).toFixed(2) && under.flag.floor === -48.5 && JSON.stringify(under.flag.p0) === '[0,100,700]'
+            && falls(over) && over.flag.floor === world.heightAt(0, 700, 400) + 1 && over.flag.floor >= 248 && world.heightAt(0, 700) === groundLevel,
+        { bed: bed.flag, bedDown, under: under.flag, over: over.flag, deskSurfaceThere: world.heightAt(0, 700, 400) });
+    }
+
+    {   // islandsFlagsUnchanged: no islands site names a surface, so the islands poles stand where the terrain puts them, a
+        // released flag's floor is the terrain's (the world's heightAt ignores a third argument) and one let go beyond the
+        // caution line is home at once — the engine's old path, byte for byte (the islands md5 gate holds the whole report)
+        const A = ARENAS.islands, world = hillyWorld(), f = createFlags({ arena: A, heightAt: world.heightAt });
+        const bases = f.flags.map((g, team) => [g.pole.base, flagPole(A, team, world.heightAt(A.flags[team].x, A.flags[team].z)).base]);
+        const open = releaseAt(f, [100, 60, 100]);
+        const g = createFlags({ arena: A, heightAt: world.heightAt }), out = releaseAt(g, [A.bounds.x - A.caution + 1, 60, 0]);
+        const twoArgs = world.heightAt(100, 100, 5) === world.heightAt(100, 100) && world.heightAt(0, -1200, 999) === world.heightAt(0, -1200);
+        check('islandsFlagsUnchanged', A.flags.every(s => s.y === undefined) && bases.every(([got, want]) => got === want) && twoArgs
+            && open.events.length === 1 && open.events[0].type === 'drop' && open.flag.state === 'falling' && open.flag.floor === +(waterLevel + 1).toFixed(2) && open.flag.p0[0] === 100 && open.flag.p0[2] === 100
+            && out.events.length === 1 && out.events[0].type === 'return' && out.events[0].reason === 'outside' && out.events[0].by === null && out.flag.state === 'home',
+        { siteYs: A.flags.map(s => s.y ?? null), bases, open: open.flag, outside: out.events });
+    }
+}
+
 process.exit(failures ? 1 : 0);

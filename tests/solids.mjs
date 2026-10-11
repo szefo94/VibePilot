@@ -3,12 +3,14 @@
 //   node tests/solids.mjs   (part of npm run test:sim)
 import { Vector3 } from '../three.module.min.js';
 import { RIVAL, groundLevel } from '../src/config.js';
-import { ARENAS, arenaRespawn, arenaSpawn, zoneOf } from '../src/net/arena.js';
+import { ARENAS, arenaRespawn, arenaSpawn, insideCylinder, zoneOf } from '../src/net/arena.js';
 import { mulberry32 } from '../src/sim/rng.js';
 import * as SOLIDS from '../src/sim/solids.js';
 import { box, cyl, sph, ybox } from '../src/sim/bedroom.js';
 import { createAuthoredWorld } from '../server/world.mjs';
 import { createRoomSim } from '../server/sim/roomSim.mjs';
+import { createFlags } from '../server/sim/flags.mjs';
+import { bedroomWorld } from './helpers/world.mjs';
 
 let failures = 0;
 const check = (name, ok, info = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info !== '' ? ' ' + JSON.stringify(info) : ''}`); if (!ok) failures++; };
@@ -419,16 +421,195 @@ guard('fanPassWindow', () => {
     });
 
     guard('dataUnderGaps', () => {
-        // every real gap is flyable (D-05): the air under the bed frame, across its whole width, and the pocket under the
-        // desk between the west end panel and the PC hold nothing hard. Each range stops 2 u short of the faces that bound
-        // it — the floor, the frame's or the slab's underside, the panel, the PC, the walls
+        // every real gap is flyable (D-05): the air under the bed frame, across its whole width, the space under the desk
+        // between the west end panel and the PC, and the opening under that panel between its two feet (the tunnel's west
+        // end, plan 03) hold nothing hard. Each range stops 2 u short of the faces that bound it — the floor, the frame's,
+        // the slab's or the panel's underside, the panel, the feet, the PC, the walls
         const frame = A.solids.find(p => p.id === 'bed.frame'), deskTop = A.solids.find(p => p.id === 'desk.top'), panel = A.solids.find(p => p.id === 'desk.leftPanel'), pc = A.solids.find(p => p.id === 'pc');
-        const bedHits = [], deskHits = [];
+        const feet = ['desk.foot.sw', 'desk.foot.nw'].map(id => A.solids.find(p => p.id === id));
+        const bedHits = [], deskHits = [], slotHits = [];
         let samples = 0;
         for (const x of span(-410, 246, 4)) for (const y of span(groundLevel + 2, 30, 4)) { samples++; const id = hardAt(x, y, -594, 1); if (id && bedHits.length < 5) bedHits.push([id, x, y]); }
         for (const x of span(-213, 98, 8)) for (const z of span(596, 823, 8)) for (const y of span(groundLevel + 2, 229, 8)) { samples++; const id = hardAt(x, y, z, 1); if (id && deskHits.length < 5) deskHits.push([id, x, y, z]); }
+        for (const x of span(panel.min[0] - 20, panel.max[0] + 20, 4)) for (const z of span(feet[0].max[2] + 2, feet[1].min[2] - 2, 4)) for (const y of span(groundLevel + 2, panel.min[1] - 2, 4)) {
+            samples++; const id = hardAt(x, y, z, 1); if (id && slotHits.length < 5) slotHits.push([id, x, y, z]);
+        }
         const faces = frame.min[1] === 32 && frame.min[0] <= -410 && frame.max[0] >= 246 && deskTop.min[1] === 231 && panel.max[0] === -215 && pc.min[0] === 100 && R.max[2] === 825 && R.min[1] === groundLevel;
-        check('dataUnderGaps', bedHits.length === 0 && deskHits.length === 0 && faces, { samples, bedHits, deskHits, faces, underBed: frame.min[1] - groundLevel, underDesk: deskTop.min[1] - groundLevel });
+        const slot = { wide: feet[1].min[2] - feet[0].max[2], high: panel.min[1] - groundLevel };
+        const tunnel = panel.max[1] === deskTop.min[1] && feet.every(f => f.min[1] === groundLevel && f.max[1] === panel.min[1] && f.min[0] === panel.min[0] && f.max[0] === panel.max[0]) && slot.wide >= 60 && slot.high >= 40;
+        check('dataUnderGaps', bedHits.length === 0 && deskHits.length === 0 && slotHits.length === 0 && faces && tunnel,
+            { samples, bedHits, deskHits, slotHits, faces, tunnel, underBed: frame.min[1] - groundLevel, underDesk: deskTop.min[1] - groundLevel, underPanel: slot });
+    });
+
+    // --- The bots' routes (plan 03; D-10, D-13, D-23, D-03): every marked point is where a bot can be -----------------
+    // The height a bot aims at a pole comes from the flag engine itself. The fan turns: every query here is made at tMs 0,
+    // where a blade may happen to stand on a blade route's gate node, so that node and the two legs through the blade
+    // plane are left out of reachability and nodeClearance and are held by fanGateGeometry instead.
+    const BOT_REACH = 19, BOT_HALF_GAP = 22, LATTICE = 12, PASSAGE_R = 12;
+    const paths = A.routes.paths, passages = A.passages, poles = createFlags({ arena: A, heightAt: bedroomWorld().heightAt }).flags.map(f => f.pole);
+    const aimY = team => Math.min(A.starts.y, poles[team].top + A.pickup.above - 10);
+    const aimPoint = team => [poles[team].x, aimY(team), poles[team].z];
+    const xyz = n => (Array.isArray(n) ? n : [n.x, n.y, n.z]);
+    const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    const inBox = (b, p, pad = 0) => [0, 1, 2].every(k => p[k] >= b.min[k] - pad && p[k] <= b.max[k] + pad);
+    const inRoom = p => [0, 1, 2].every(k => p[k] > R.min[k] && p[k] < R.max[k]) && zoneOf(A, p[0], p[2]) === 'safe';
+    /** The legs of a path that cross the fan's blade plane: the one into its gate node and the one out of it (node indices of each leg's end). */
+    const gateLegs = path => new Set(path.nodes.flatMap((n, i) => (n.gate ? [i, i + 1] : [])));
+
+    /**
+     * A flood fill from `start` over a lattice of `step` units through `solids`: a cell is free when a probe of radius
+     * probeR touches nothing there at tMs 0; cells join through their six faces. → { has(point): is the lattice cell
+     * nearest the point filled?, cells, ms }. The lattice passes through (0, −9, 0): the middle of the gap under the bed.
+     */
+    function floodFrom(solids, start, probeR, step = LATTICE) {
+        const t0 = performance.now(), o = [0, -9, 0];
+        const lo = [0, 1, 2].map(k => Math.ceil((R.min[k] - o[k]) / step)), n = [0, 1, 2].map(k => Math.floor((R.max[k] - o[k]) / step) - lo[k] + 1);
+        const cell = p => [0, 1, 2].map(k => Math.round((p[k] - o[k]) / step) - lo[k]);
+        const index = c => (c.every((v, k) => v >= 0 && v < n[k]) ? (c[0] * n[1] + c[1]) * n[2] + c[2] : -1);
+        const seen = new Uint8Array(n[0] * n[1] * n[2]), queue = new Int32Array(seen.length); // 1: filled, 2: blocked
+        const free = (i, j, k) => solids.hit(o[0] + (i + lo[0]) * step, o[1] + (j + lo[1]) * step, o[2] + (k + lo[2]) * step, probeR, 0) === 0;
+        let head = 0, tail = 0, cells = 0;
+        const first = cell(start), at = index(first);
+        if (at >= 0 && free(...first)) { seen[at] = 1; queue[tail++] = at; }
+        while (head < tail) {
+            const q = queue[head++], k = q % n[2], j = ((q - k) / n[2]) % n[1], i = ((q - k) / n[2] - j) / n[1];
+            cells++;
+            for (const [di, dj, dk] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) {
+                const c = [i + di, j + dj, k + dk], w = index(c);
+                if (w < 0 || seen[w]) continue;
+                if (free(...c)) { seen[w] = 1; queue[tail++] = w; } else seen[w] = 2;
+            }
+        }
+        return { has: p => { const w = index(cell(p)); return w >= 0 && seen[w] === 1; }, cells, ms: Math.round(performance.now() - t0) };
+    }
+
+    guard('reachability', () => {
+        // a bot-sized probe (22 u: half the bot's minimum gap width) gets from each team's start to every node of its
+        // routes, both exits of every routed passage, its loops and both flags' aim points — and under the bed and under
+        // the desk (D-05)
+        const missing = [], fills = [];
+        for (const team of [0, 1]) {
+            const fill = floodFrom(S, arenaSpawn(A, team, 2).p, BOT_HALF_GAP);
+            fills.push({ team, cells: fill.cells, ms: fill.ms });
+            const want = [];
+            for (const path of paths.filter(p => p.team === team)) { path.nodes.forEach((n, i) => { if (!n.gate) want.push([`${path.id}[${i}]`, xyz(n)]); }); }
+            for (const g of passages.filter(g => g.routed)) g.exits.forEach((e, i) => want.push([`${g.id}.exit${i}`, e]));
+            A.routes.hunt.nodes.forEach((n, i) => want.push([`hunt[${i}]`, xyz(n)]));
+            A.routes.defend.nodes[team].forEach((n, i) => want.push([`defend${team}[${i}]`, xyz(n)]));
+            for (const t of [0, 1]) want.push([`aim${t}`, aimPoint(t)]);
+            want.push([`start${1 - team}`, arenaSpawn(A, 1 - team, 2).p]);
+            for (const [name, p] of want) if (!fill.has(p)) missing.push([team, name, p]);
+            for (const [id, p] of [['underBed', [30, -9, -594]], ['underDesk', [-60, -9, 708]], ['underDesk.westOpening', [-222, -9, 708]]]) {
+                if (!inBox(passages.find(g => g.id === id.split('.')[0]).box, p) || !fill.has(p)) missing.push([team, `inside ${id}`, p]);
+            }
+        }
+        check('reachability', missing.length === 0 && fills.every(f => f.cells > 100000) && fills[0].cells === fills[1].cells, { probe: BOT_HALF_GAP, lattice: LATTICE, fills, missing: missing.slice(0, 8) });
+    });
+
+    guard('passageClearance', () => {
+        // every routed passage clears the bot, not just the human (Pitfall 12): at every slice along its long axis there is
+        // a window of free air at least 60 wide and 40 high (radius 1, a 6 u grid) between the faces that bound the box —
+        // its samples stop 2 u short of them, as a sample within the probe radius of a face is a contact — and every node
+        // tagged with a passage lies in that passage's box or within 60 u of one of its exits
+        const STEP = 6, WIDE = 60, HIGH = 40, report = [], bad = [];
+        for (const g of passages.filter(g => g.routed)) {
+            const { min, max } = g.box, axis = max[0] - min[0] >= max[2] - min[2] ? 0 : 2, cross = 2 - axis;
+            const along = span(min[axis] + 2, max[axis] - 2, STEP), across = span(min[cross] + 2, max[cross] - 2, STEP), up = span(min[1] + 2, max[1] - 2, STEP);
+            const needW = Math.ceil(WIDE / (across[1] - across[0])) + 1, needH = Math.ceil(HIGH / (up[1] - up[0])) + 1;
+            let worst = null;
+            for (const a of along) {
+                const run = new Array(across.length).fill(0); // free samples in a row below and at this height, per column
+                let ok = false, best = 0;
+                for (const y of up) {
+                    let streak = 0;
+                    for (let c = 0; c < across.length; c++) {
+                        const p = [0, y, 0]; p[axis] = a; p[cross] = across[c];
+                        run[c] = S.hit(p[0], p[1], p[2], 1, 0, out) === 0 ? run[c] + 1 : 0;
+                        streak = run[c] >= needH ? streak + 1 : 0;
+                        best = Math.max(best, streak);
+                        if (streak >= needW) ok = true;
+                    }
+                }
+                if (!ok && bad.length < 5) bad.push([g.id, 'slice', a, best]);
+                if (worst === null || best < worst) worst = best;
+            }
+            report.push({ id: g.id, axis: 'xyz'[axis], slices: along.length, narrowestFreeWindow: Math.round((worst - 1) * (across[1] - across[0])) });
+        }
+        const tagged = paths.flatMap(path => path.nodes.filter(n => n.passage).map(n => [path.id, n]));
+        for (const [id, n] of tagged) {
+            const g = passages.find(q => q.id === n.passage);
+            if (!g || !g.routed || !(inBox(g.box, xyz(n)) || g.exits.some(e => dist(e, xyz(n)) <= 60))) bad.push([id, 'node', xyz(n)]);
+        }
+        const exits = passages.every(g => g.exits.length === 2 && g.exits.every(e => { const d = [0, 1, 2].map(k => Math.max(g.box.min[k] - e[k], 0, e[k] - g.box.max[k])); return Math.hypot(...d) <= 60; }));
+        check('passageClearance', bad.length === 0 && exits && tagged.length >= 4 && report.length >= 2, { report, taggedNodes: tagged.length, exitsNearBox: exits, bad });
+    });
+
+    guard('routeCounts', () => {
+        // the two bases are matched (D-03): three attack routes each — the open one, one through the fan, one through a
+        // passage — and one way home; some gaps carry no route at all (D-10); every attack ends in the enemy's cylinder
+        const of = (team, role) => paths.filter(p => p.team === team && p.role === role);
+        const counts = [0, 1].map(team => ({ attack: of(team, 'attack').length, carry: of(team, 'carry').length, gated: of(team, 'attack').filter(p => p.nodes.some(n => n.gate?.fan)).length,
+            passage: of(team, 'attack').filter(p => p.nodes.some(n => n.passage)).length, gates: of(team, 'attack').reduce((t, p) => t + p.nodes.filter(n => n.gate).length, 0) }));
+        const ends = paths.map(p => { const last = xyz(p.nodes[p.nodes.length - 1]), team = p.role === 'attack' ? 1 - p.team : p.team; return [p.id, insideCylinder(A, poles[team], last), +dist(last, aimPoint(team)).toFixed(1)]; });
+        const order = [0, 1].every(team => { const a = of(team, 'attack'); return !a[0].nodes.some(n => n.gate || n.passage) && a[1].nodes.some(n => n.gate) && a[2].nodes.some(n => n.passage); });
+        const oneWay = passages.filter(g => g.routed).every(g => new Set(paths.filter(p => p.nodes.some(n => n.passage === g.id)).map(p => p.team)).size === 1); // one team a passage: no head-on meeting inside
+        const ids = new Set(paths.map(p => p.id)).size === paths.length && new Set(passages.map(g => g.id)).size === passages.length;
+        check('routeCounts', counts[0].attack === 3 && counts[1].attack === 3 && counts.every(c => c.carry === 1 && c.gated === 1 && c.gates === 1 && c.passage === 1) && order && oneWay && ids
+            && passages.some(g => !g.routed) && passages.filter(g => g.routed).length === 2 && ends.every(e => e[1]) && aimY(0) === 261 && aimY(1) === 393,
+        { counts, order, oneWay, humanOnly: passages.filter(g => !g.routed).map(g => g.id), ends, poleBases: poles.map(p => p.base), aim: [aimY(0), aimY(1)] });
+    });
+
+    guard('nodeClearance', () => {
+        // every marked point is in open air for a bot's wing reach and inside the room; route nodes are 80 to 400 u apart;
+        // an open leg is free for the wing reach all the way, a passage leg for the bot's contact shape (12 + 3) with room
+        const bad = [], legs = { open: 0, passage: 0, gate: 0 };
+        const point = (name, p, r = BOT_REACH) => { const k = S.hit(p[0], p[1], p[2], r, 0, out); if (k !== 0 || !inRoom(p)) bad.push([name, p, k, out.id]); };
+        const leg = (name, a, b, r) => { const k = S.segment(a[0], a[1], a[2], b[0], b[1], b[2], r, 0, out); if (k !== 0) bad.push([name, a, b, k, out.id, +out.t.toFixed(3)]); };
+        for (const path of paths) {
+            const skip = gateLegs(path);
+            path.nodes.forEach((n, i) => {
+                const p = xyz(n);
+                if (!n.gate) point(`${path.id}[${i}]`, p);
+                if (n.gate) point(`${path.id}.hold`, [n.gate.hold.x, n.gate.hold.y, n.gate.hold.z]);
+                if (i === 0) return;
+                const q = xyz(path.nodes[i - 1]), d = dist(p, q);
+                if (d < 80 || d > 400) bad.push([`${path.id}[${i - 1}→${i}]`, 'spacing', +d.toFixed(1)]);
+                if (skip.has(i)) { legs.gate++; return; }
+                const tight = !!(n.passage || path.nodes[i - 1].passage);
+                legs[tight ? 'passage' : 'open']++;
+                leg(`${path.id}[${i - 1}→${i}]`, q, p, tight ? PASSAGE_R : BOT_REACH);
+            });
+        }
+        const loop = (name, nodes) => nodes.forEach((n, i) => { point(`${name}[${i}]`, xyz(n)); leg(`${name}[${i}→]`, xyz(n), xyz(nodes[(i + 1) % nodes.length]), BOT_REACH); });
+        loop('hunt', A.routes.hunt.nodes);
+        A.routes.defend.nodes.forEach((ring, team) => loop(`defend${team}`, ring));
+        for (const g of passages) g.exits.forEach((e, i) => point(`${g.id}.exit${i}`, e));
+        const first = paths.filter(p => p.role === 'attack').map(p => [p.id, +dist(xyz(p.nodes[0]), arenaSpawn(A, p.team, 2).p).toFixed(1)]);
+        const huntGaps = A.routes.hunt.nodes.map((n, i, all) => dist(xyz(n), xyz(all[(i + 1) % all.length]))), ringR = A.routes.defend.nodes.flatMap((ring, team) => ring.map(n => Math.hypot(n.x - A.flags[team].x, n.z - A.flags[team].z)));
+        const loops = A.routes.hunt.nodes.length >= 4 && A.routes.hunt.nodes.length <= 6 && huntGaps.every(d => d >= 300) && A.routes.defend.nodes.every(ring => ring.length === 4)
+            && ringR.every(r => Math.abs(r - A.routes.defend.radius) <= 1);
+        check('nodeClearance', bad.length === 0 && first.every(f => f[1] <= 300) && loops && legs.passage >= 6 && legs.gate === 4, { reach: BOT_REACH, passageR: PASSAGE_R, legs, firstNodeFromStart: first, loops, bad: bad.slice(0, 8) });
+    });
+
+    guard('fanGateGeometry', () => {
+        // a blade route's gate lies in the blade plane, between the hub and the tips with 30 u to spare; its hold circle is
+        // beside the disc at a blade-free height; the nodes before and after it are on opposite sides of the plane; and with
+        // the blades out of the question (an engine built from the data without the fan) the gate and both legs through
+        // the plane are free for a bot's wing reach
+        const fan = A.fan, still = createSolids({ room: A.room, solids: A.solids }), gates = [], bad = [];
+        for (const path of paths) path.nodes.forEach((n, i) => {
+            if (!n.gate) return;
+            const p = xyz(n), before = xyz(path.nodes[i - 1]), after = xyz(path.nodes[i + 1]), h = n.gate.hold, rho = Math.hypot(p[0] - fan.c[0], p[2] - fan.c[2]), holdRho = Math.hypot(h.x - fan.c[0], h.z - fan.c[2]);
+            const sides = [before[1] - fan.c[1], after[1] - fan.c[1]];
+            const ok = n.gate.fan === true && Math.abs(p[1] - fan.c[1]) <= fan.thick / 2 && rho >= fan.hub + 30 && rho <= fan.tip - 30
+                && holdRho - h.r > fan.tip + 44 && Math.abs(h.y - fan.c[1]) > fan.thick / 2 + h.r && h.r > 0
+                && sides[0] * sides[1] < 0 && Math.min(Math.abs(sides[0]), Math.abs(sides[1])) >= 60
+                && still.hit(p[0], p[1], p[2], BOT_REACH, 0, out) === 0
+                && still.segment(before[0], before[1], before[2], p[0], p[1], p[2], BOT_REACH, 0, out) === 0 && still.segment(p[0], p[1], p[2], after[0], after[1], after[2], BOT_REACH, 0, out) === 0;
+            gates.push({ path: path.id, rho: +rho.toFixed(1), holdRho: +holdRho.toFixed(1), sides, ok });
+            if (!ok) bad.push(path.id);
+        });
+        check('fanGateGeometry', gates.length === 2 && bad.length === 0, { gates, band: [fan.hub + 30, fan.tip - 30], holdBeyond: fan.tip + 44 });
     });
 }
 
