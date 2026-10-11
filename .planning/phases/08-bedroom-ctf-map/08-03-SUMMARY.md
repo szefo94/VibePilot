@@ -222,7 +222,9 @@ Between the two recorded runs I worked on seeds 17 and up, so the gated seeds we
 | Round again through the flag's node (was three nodes back) | 17..48 | 0.38 | 8 / 32 | 109 | Capture age 54 s to 42 s; the rate unchanged within noise |
 | Straight carry routes (30 s instead of 37 s) | 17..80 | 0.73 | 34 / 64 | 218 | Conversion 22 %: level with the islands' 24.5 % |
 | The same tree on 128 seeds | 17..144 | 0.63 | 60 / 128 | 428 | The base for the variants below |
-| Variant: hunters' loop at y 330 | 17..144 | 0.80 | 77 / 128 | 479 | Not adopted: no gain once commitR is 1500 |
+| Variant: hunters' loop at y 330 | 17..144 | 0.80 | 77 / 128 | 479 | Not adopted (the plan asks for about y 450). With commitR 1500 as well, on seeds 145..272: 1.21 and 103 / 128, against 0.99 and 87 / 128 for the final tree on the same seeds - a gain left on the table, measured on one seed set only |
+| Variants: hunters' loop at y 250 / y 380 | 145..272 | 0.75 / 0.69 | 72 / 65 of 128 | 465 / 423 | Not adopted |
+| Variants: loop y 330 + leash 200 + commitR 250, and with commitR 350 | 17..144 and 145..272 | 0.88 and 0.80; 1.0 and 0.98 | 87 and 81; 91 and 87 of 128 | 665 and 656; 842 and 822 | Superseded by commitR 1500 |
 | Variant: defend.leash 200 | 17..144 | 0.80 | 79 / 128 | 535 | Not adopted |
 | Variant: attack.commitR 250 / 350 / 600 / 1500 | 17..144 | 0.79 / 0.89 (145..272) / 0.99 / 1.23 | 75 / 79 / 94 / 105 of 128 | 619 / 763 / 869 / 954 | Adopted: 1500 |
 | Variants not adopted | 17..144 | hunt loop y 560: 0.60; smaller loop: 0.48; wider loop: 0.67; defend rings higher: 0.66; leash 150: 0.70 (145..272); trimmed open route: 0.54; shorter passage exits: 0.55; lower or higher carry routes: 0.63 / 0.65; a turn for home before the pickup: 0.38 | | | One standard error of perMatch on 128 seeds is about 0.07 |
@@ -231,7 +233,7 @@ Between the two recorded runs I worked on seeds 17 and up, so the gated seeds we
 
 Over the 256 development seeds the final tree scores 1.11 captures a match, 75 % of matches with a capture, 134 : 150 between the teams (fair by the 25 % line itself), no wall death and nobody outside. The gated run (1.0, 62.5 %) sits inside that.
 
-What the diagnosis found, in order of weight: attackers reach the flag as often as their route is short (lives last about 33 s; the islands' route takes 28 s, these take 38 to 64); most attackers die in collisions with enemy hunters, on the islands as here (attack + hunt collisions: 570 downs on the islands, 486 here, 16 seeds); and before the fixes a third of carriers that reached home never scored.
+What the diagnosis found, in order of weight: attackers reach the flag as often as their route is short (lives last about 33 s; the islands' route takes 28 s, these take 38 to 64); most attackers die in collisions with enemy hunters, on the islands as here (attack + hunt collisions: 570 downs on the islands, 486 here, 16 seeds); and before the arrival fix a third of the carriers that went down (19 of 59 on seeds 17..48) had carried the flag longer than the whole way home takes - the one I traced was circling its route's first node beside the enemy base, not flying home. I did not trace the others.
 
 ## Gates run and their measured results
 
@@ -405,8 +407,8 @@ Primitives: 55 (52 hard, 3 soft). The tracer did not have to be re-aimed: it fli
 **Traps**
 
 - The brain drops a rally within 250 u level and swaps a waypoint within 200 u for a random point at `patrolY` (432 to 492). The loose-flag chase of roles.mjs survives this only where its through-point is 230 u beyond the flag and not clamped by `keepIn` (287 / 700 in the room). Returns by touch work (80 against 2 by the timer), but plan 04's approach chains should fly by `flyTo`.
-- Furniture deaths are 0.026 a bot-minute with `commitR` 1500 and about 0.035 with 160: attackers that never fight stay on marked ways.
-- Hunters' loop height and `defend.leash` moved the rate at `commitR` 160 and not at 1500. They are free numbers for plan 04 if it needs them.
+- Furniture deaths with `commitR` 1500 against 160: on seeds 1..16 they fell from 0.035 to 0.026 a bot-minute, on the development seeds they rose from about 0.03 to 0.05 (more bots reach the far ends of their routes). Either way a tenth of the floor; do not read a direction into it.
+- The hunters' loop height is a free number for plan 04: at y 330 with `commitR` 1500 it measured 1.21 captures a match against 0.99 for the final tree (seeds 145..272, one set, about two standard errors). `defend.leash` 200 gave 0.80 against 0.63 at `commitR` 160 and was not measured at 1500.
 - The passage routes take 63 s to the flag against 38 s for the other two; they still take their share of flags (24 of 115).
 - A bot holding at the gate patrols round y 450, 210 u under the blades: the run at the gate must start low for a hold to make sense.
 - The tracer's lane (x -412 to -231, z 594 to 825, y 30 to 90) is where Red's passage route leaves the desk. In the tracer's own sim there is one bot, so nothing meets it.
