@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 08
 current_phase_name: Bedroom CTF Map
 status: executing
-stopped_at: Completed 08-04-PLAN.md
-last_updated: "2026-10-11T18:42:42.236Z"
+stopped_at: Completed 08-05-PLAN.md
+last_updated: "2026-10-11T20:20:46.517Z"
 last_activity: 2026-10-11
 last_activity_desc: Phase 08 execution started
-state_head: 76d8ab1586a75ac833fc8b05c7536a8059b27bc9
+state_head: 834712949bbdffdd7b6a298bfd0b87da7032e79e
 progress:
   total_phases: 10
   completed_phases: 2
   total_plans: 57
-  completed_plans: 50
+  completed_plans: 51
   percent: 20
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-10-02)
 ## Current Position
 
 Phase: 08 (Bedroom CTF Map) — EXECUTING
-Plan: 5 of 7
+Plan: 6 of 7
 Status: Ready to execute
 Last activity: 2026-10-11 — Phase 08 execution started
 
@@ -109,6 +109,7 @@ Progress: [██░░░░░░░░] 20%
 | Phase 08 P02 | 20 min | 3 tasks | 5 files |
 | Phase 08 P03 | 82min | 3 tasks | 9 files |
 | Phase 08 P04 | 40min | 3 tasks | 5 files |
+| Phase 08 P05 | 91min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -326,6 +327,11 @@ Recent decisions affecting current work:
 - [Phase 08]: 08-04: in a room with landing spots every leg of the loose-flag chase is a rally (flyTo), the flag's own point too - straight at a flag still above its spot's chain, by the chain from its first node (or from the leg a bot is beside) to one under its top, and every pass at a landed flag from the chain's lowest node
 - [Phase 08]: 08-04: bedroomCaptureRate gates the bedroom in npm run test:mp - RATE_MIN_B 1.0, WITH_MIN_B 12, SOLID_MAX_B 0.06, set by the plan's rule from seeds 1..16 on this tree (1.38 a match, 14 of 16, 0.042 furniture deaths a bot-minute); the team split is not gated there
 - [Phase 08]: 08-04: fairness over seeds 1..128 is 66 : 83 (balance 0.114, fair by fairSplit); two of that run's eight 16-seed blocks score under the gate's thresholds, so a change that reshuffles the draws is re-measured and the rule re-applied
+- [Phase 08]: 08-05: a ctf room's arena is the cleaned rule rules.map - one of MODES.ctf.maps (islands, bedroom) by name or by its index (a number or numeric string, the form a rot string carries as the ctf step's fifth number); anything else is the mode's own arena; rulesWire carries the name; protocol 14
+- [Phase 08]: 08-05: LOBBY_RULES.ctf.map is 'bedroom' as data (the server reads it from plan 06 on); DEFAULT_ROTATION is untouched and its ctf step cleans to the islands (D-24). HOLD - do not push master until Phase 8.1 ships; one-value revert: LOBBY_RULES.ctf.map = 'islands'
+- [Phase 08]: 08-05: arenaWire sends the islands row itself and for the bedroom a frozen 347-byte descriptor - the row without solids, room, fan, routes, passages and landings (the landing disks are not sent: a client reads them from its own module by id), plus hash; the cache is keyed by the row object, not its id
+- [Phase 08]: 08-05: arenaHash is fnv1a32 over the authored row's canonical JSON (explicit key order, every number to two decimals, a negative zero as zero) - 6ae6188f on this tree; a consistency check between honest builds, not a security measure; keepOutSites of an authored arena is empty
+- [Phase 08]: 08-05: tests/mp-browser.mjs ctfCreateRoomLabel expects map 'islands' in a ctf room's rules (a file outside the plan's list: the Map rule made its whole-object comparison stale); the browser suite ran 83 of 84 three times today with a different check failing each time (rotationCycleScreen, rotationSwitchOnClient on this tree; coopWaveHud on the tree before the plan) - see the phase's deferred-items.md
 
 ### Pending Todos
 
@@ -338,6 +344,8 @@ None yet.
 - [Phase 2]: CAP-04 needs a short-lived rented VPS for the micro-benchmark (owner action)
 - [All]: Commit locally only, never push (pushing `master` updates the live game). Leave `VibePilot.7z` and `backup/` untouched
 - [Phase 6 review]: a multiplayer page can handle WELCOME / SNAP before its world is built (src/mp/index.js starts the connection at module load; bots.js and remoteFx.js build three.js objects with no worldReady gate; coop.js replays damage before worldManifest.js builds the manifest) and is then told its map differs — reproduced in 06-10 (5 of 27 normal joins under load); fix belongs in src/mp
+- [Phase 8] HOLD (08-05): do not push master until Phase 8.1 ships - protocol 14 and the bedroom ctf lobby are live-visible changes no page can draw yet; one-value revert if needed: LOBBY_RULES.ctf.map = 'islands'
+- [Phase 8] The multiplayer browser suite ran 83 of 84 in each of three runs on 2026-10-11, a different check failing each time (rotationCycleScreen and rotationSwitchOnClient on the 08-05 tree, coopWaveHud on the tree before it); plan 07's gate needs it at exit 0 - see phases/08-bedroom-ctf-map/deferred-items.md
 
 ### Quick Tasks Completed
 
@@ -355,6 +363,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-11T18:42:34.942Z
-Stopped at: Completed 08-04-PLAN.md
+Last session: 2026-10-11T20:20:25.309Z
+Stopped at: Completed 08-05-PLAN.md
 Resume file: None
