@@ -6,7 +6,8 @@
  *   Pilot and bot kills and the deaths for the lifetime stats come from DOWN / BOT_DOWN (the server's word, with the
  *   killing weapon w); the lifetime unit kills (and their weapon) from the playerKill hook, kind 'unit' only (IN-06).
  *   A combat medal (D-12) comes as an XP message with its id: the career counts it and the pilot sees a toast.
- *   A co-op wave run ends as a MATCH end of kind 'run': a win when the wing won it, else a loss — never a draw.
+ *   A co-op wave run ends as a MATCH end of kind 'run': a win when the wing won it, else a loss — never a draw — and its
+ *   grade goes into the career as the best for its run length when it is (career.js recordRun; lone wolf is marked).
  *   Free flight (shared skies): 'mp-free' — the in-game XP counts × MP_BONUS and kills through the playerKill hook
  *   (career.js does both); deaths come from DOWN here, as in a match.
  * The multiplayer nemesis (PROF-05, D-13, D-14) — only ever a bot, never another player:
@@ -22,7 +23,7 @@ import { MSG } from '../net/protocol.js';
 import { net, onNet } from '../net/net.js';
 import { curMode } from './modeState.js';
 import { MEDALS, MP_BONUS, NEMESIS_BONUS_XP } from '../career/catalog.js';
-import { addCareerXp, careerMode, careerRank, countDeath, countKill, countMedal, flush, nemesis, recordMatch, scheduleFlush, setCareerMode, tallyDowned } from '../career/career.js';
+import { addCareerXp, careerMode, careerRank, countDeath, countKill, countMedal, flush, nemesis, recordMatch, recordRun, scheduleFlush, setCareerMode, tallyDowned } from '../career/career.js';
 import { showNotification } from '../ui/notifications.js';
 import { radioSay } from '../ui/questHud.js';
 import { onHook } from '../game/hooks.js';
@@ -59,11 +60,15 @@ export function commitMatchEnd(m) {
     const win = Number.isFinite(line.win) ? line.win : 0, total = Number.isFinite(line.total) ? line.total : 0;
     if (win > 0) addCareerXp(Math.round(win * MP_BONUS), 'mp-win');
     // A wave run (kind 'run') has no winner to compare with a team (Pitfall 2): the whole wing won it or lost it, and it is never a draw
-    const run = m.kind === 'run';
-    const draw = !run && (m.winner === null || m.winner === undefined);
-    const mine = run ? m.won === true : curMode()?.match === 'ffa' ? m.winner === `p${net.id}` : m.winner === net.team;
-    recordMatch(draw ? 'draw' : mine ? 'win' : 'loss');
-    flush(); // the results are a flush point (recordMatch flushes too; a second flush with nothing pending writes nothing)
+    // … so it goes into the career as a run: the match counters, a mission for a won one, the best grade for its length (D-29).
+    // What the server sent is only handed over: save.js keeps a grade and a length it knows and nothing else
+    if (m.kind === 'run') recordRun({ waves: m.waves, grade: m.grade, lone: m.loneWolf === true, won: m.won === true });
+    else {
+        const draw = m.winner === null || m.winner === undefined;
+        const mine = curMode()?.match === 'ffa' ? m.winner === `p${net.id}` : m.winner === net.team;
+        recordMatch(draw ? 'draw' : mine ? 'win' : 'loss');
+    }
+    flush(); // the results are a flush point (recordMatch and recordRun flush too; a second flush with nothing pending writes nothing)
     return { line, careerXp: Math.round(total * MP_BONUS), rank: careerRank() };
 }
 

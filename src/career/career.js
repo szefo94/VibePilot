@@ -4,7 +4,8 @@
  * no three.js object, no src/mp or src/net import. Rank comes from lifetime XP and unlocks cosmetics only.
  *   careerView() · careerRank()            the record with pending deltas applied, and its rank info
  *   addCareerXp(a, source)                 career XP (progression.js addXP feeds it per the career mode)
- *   countKill · countDeath · countMedal · recordMatch · noteRun · tallyDowned   stats inputs
+ *   countKill · countDeath · countMedal · recordMatch · recordRun · noteRun · tallyDowned   stats inputs
+ *     (recordRun: a co-op wave run — the match counters, a mission for a won run, the best grade per run length)
  *   nemesis() · careerPilot() · setCosmetics(c)   the most-downed-by callsign, the public look, the Hangar choice
  *   setCareerControls(patch)               control choices (src/controls/controls.js is the store the game reads)
  *   setCareerMode('sp' | 'mp-match' | 'mp-free')  sp: XP 1:1 · mp-free: XP × MP_BONUS · mp-match: the server pays
@@ -20,14 +21,14 @@ import { onXp } from '../game/progression.js';
 import { showNotification } from '../ui/notifications.js';
 import { MEDALS, MP_BONUS, RANKS, cleanCosmetics, cleanPilot, rankForXp, rankInfo } from './catalog.js';
 import { mergeControls } from '../controls/schema.js';
-import { CAREER_KEY, KILL_KINDS, NEWER_NOTICE, WEAPON_KEYS, applyDelta, cleanCallsign, decodeCode, exportCode, flushDelta, loadRecord, preImportRecord, replaceRecord, restorePreImport, writePrimary } from './save.js';
+import { CAREER_KEY, KILL_KINDS, NEWER_NOTICE, WEAPON_KEYS, addRunToDelta, applyDelta, cleanCallsign, decodeCode, exportCode, flushDelta, loadRecord, preImportRecord, replaceRecord, restorePreImport, writePrimary } from './save.js';
 
 const MODES = new Set(['sp', 'mp-match', 'mp-free']);
 const FLUSH_EVERY_S = 60, SCHEDULE_MS = 1000, MAX_FRAME_S = 0.25; // a frame after a tab switch counts at most 0.25 s
 
 const newDelta = () => ({
     xp: 0, bestScore: 0,
-    stats: { flownS: 0, sorties: 0, missions: 0, aces: 0, deaths: 0, kills: {}, weapons: {}, matches: {}, medals: {} },
+    stats: { flownS: 0, sorties: 0, missions: 0, aces: 0, deaths: 0, kills: {}, weapons: {}, matches: {}, medals: {}, coop: [] }, // coop: finished runs, one a run length (save.js addRunToDelta)
     tally: {}, cosmetics: null, controls: null, seen: null,
 });
 
@@ -101,6 +102,15 @@ export function recordMatch(result) {
     if (!key) return;
     m.played = (m.played ?? 0) + 1;
     m[key] = (m[key] ?? 0) + 1;
+    flush();
+}
+/**
+ * A finished co-op wave run (D-29): { waves: 5 … 8, grade: 'S' … 'D', lone: a lone-wolf room, won } — a match played and
+ * won or lost (never a draw), a mission completed when it was won, and the grade kept as that run length's best when it
+ * is better than the one held (save.js addRunToDelta; the results are a flush point).
+ */
+export function recordRun(run) {
+    addRunToDelta(pending, run);
     flush();
 }
 /** The end of a single-player run. `aces` = aces downed on this page so far (respawnHere continues a run). */

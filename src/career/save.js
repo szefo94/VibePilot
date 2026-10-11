@@ -6,6 +6,7 @@
  *   PREIMPORT_KEY 'vibepilot_career_preimport' the pilot the last import replaced — no save rotates it, so it can be restored
  *   preImportRecord · restorePreImport              that pilot, and swapping it back in (the imported one is kept in turn)
  *   emptyRecord · migrate · sanitize · applyDelta   pure record logic (sanitize builds a fresh object, known keys only)
+ *   COOP_LENGTHS · GRADES · addRunToDelta            the co-op section: run lengths, grades worst to best, a finished run into a delta
  *   isNewerFormat(raw)                              a record written by a newer VibePilot (v > FORMAT)
  *   loadRecord(store) · flushDelta(store, delta)    storage I/O; `store` = { get, set } (Node tests pass a fake)
  *   writePrimary · replaceRecord                    repair a damaged primary · apply an import (old primary → backup)
@@ -16,6 +17,9 @@
  * `controls` (the pilot's control choices: phone preset and tuning, gamepad tuning per family, key bindings —
  * src/controls/schema.js cleanControls) joined the record inside format 1: a record without it loads with the
  * defaults, and an older VibePilot simply drops the section on its next write — nothing else in the career changes.
+ * `stats.coop` (04-08, D-29) joined the same way, inside format 1: { best: { '5' | '6' | '7' | '8': { grade, lone } } } — the
+ * best grade of a co-op wave run for each run length, with the lone-wolf mark. A record without it loads with an empty
+ * section (no run flown yet) and everything else as it was; an older VibePilot drops the section on its next write.
  */
 import { storageGet, storageSet } from '../core/storage.js';
 import { MAX_RANK, MEDALS, cleanCosmetics, rankForXp } from './catalog.js';
@@ -28,6 +32,10 @@ const FORMAT = 1, XP_MAX = 1e9, TALLY_MAX = 50, CALLSIGN_MAX = 24;
 export const KILL_KINDS = Object.freeze(['unit', 'ace', 'bot', 'pilot']);
 export const WEAPON_KEYS = Object.freeze(['gun', 'missile', 'bomb', 'napalm', 'ram']);
 const MATCH_KEYS = ['played', 'wins', 'losses', 'draws'];
+/** The co-op run lengths the career keeps a best grade for (waves; src/net/coopRun.js COOP.minWaves … maxWaves — single-player never loads src/net). */
+export const COOP_LENGTHS = Object.freeze(['5', '6', '7', '8']);
+/** A run's grades, worst to best (coopRun.js gradeRun). */
+export const GRADES = Object.freeze(['D', 'C', 'B', 'A', 'S']);
 const COUNTERS = ['flownS', 'sorties', 'missions', 'aces', 'deaths'];
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
@@ -68,6 +76,7 @@ export function emptyRecord() {
             weapons: { gun: 0, missile: 0, bomb: 0, napalm: 0, ram: 0 },
             matches: { played: 0, wins: 0, losses: 0, draws: 0 },
             medals: {},
+            coop: { best: {} },
         },
         nemesis: { tally: {} },
         cosmetics: cleanCosmetics(null, 1),
@@ -92,7 +101,41 @@ function cleanTally(t) {
     return Object.fromEntries(top);
 }
 
-/** A fresh record from known keys only: every number clamped, medal ids from MEDALS, locked cosmetics reset, controls whitelisted. */
+/** The best co-op grades as stored: a fresh object with the known run lengths only, in one order; each a grade of GRADES and a real boolean. */
+function cleanBest(b) {
+    const out = {};
+    for (const k of COOP_LENGTHS) {
+        const e = own(b, k), grade = own(e, 'grade');
+        if (GRADES.includes(grade)) out[k] = { grade, lone: own(e, 'lone') === true };
+    }
+    return out;
+}
+/** A run length as the section's key ('5' … '8') from a number or a string, else ''. */
+const lengthKey = w => { const k = typeof w === 'number' && Number.isInteger(w) ? String(w) : typeof w === 'string' ? w : ''; return COOP_LENGTHS.includes(k) ? k : ''; };
+/** The better of a kept best `cur` ({ grade, lone } or null) and a run's grade: the higher grade wins; at the same grade the lone-wolf mark is gained, never lost. */
+function bestOf(cur, grade, lone) {
+    if (!cur || GRADES.indexOf(grade) > GRADES.indexOf(cur.grade)) return { grade, lone };
+    return grade === cur.grade && lone && !cur.lone ? { grade, lone: true } : cur;
+}
+/**
+ * A finished co-op run into a pending delta (career.js recordRun; pure, so Node can test it): a match played and won or
+ * lost — a run is never a draw —, a mission completed when it was won, and its grade for its length. The delta's
+ * stats.coop is a list with one entry a run length: a second run before the next save is merged here by the same rule.
+ * A run without a known length or grade (a room that ended before its run began) still counts as a match.
+ */
+export function addRunToDelta(delta, run) {
+    const s = delta.stats, m = s.matches, r = obj(run), won = own(r, 'won') === true;
+    m.played = (m.played ?? 0) + 1;
+    if (won) { m.wins = (m.wins ?? 0) + 1; s.missions = (s.missions ?? 0) + 1; } else m.losses = (m.losses ?? 0) + 1;
+    const waves = lengthKey(own(r, 'waves')), grade = own(r, 'grade');
+    if (!waves || !GRADES.includes(grade)) return;
+    if (!Array.isArray(s.coop)) s.coop = [];
+    const i = s.coop.findIndex(e => e.waves === waves), best = bestOf(i < 0 ? null : s.coop[i], grade, own(r, 'lone') === true);
+    const entry = { waves, grade: best.grade, lone: best.lone };
+    if (i < 0) s.coop.push(entry); else s.coop[i] = entry;
+}
+
+/** A fresh record from known keys only: every number clamped, medal ids from MEDALS, locked cosmetics reset, controls whitelisted, co-op grades whitelisted. */
 export function sanitize(raw) {
     const r = obj(raw), s = obj(own(r, 'stats'));
     const xp = count(own(r, 'xp'), XP_MAX);
@@ -108,6 +151,7 @@ export function sanitize(raw) {
             weapons: pickCounts(own(s, 'weapons'), WEAPON_KEYS),
             matches: pickCounts(own(s, 'matches'), MATCH_KEYS),
             medals,
+            coop: { best: cleanBest(own(own(s, 'coop'), 'best')) },
         },
         nemesis: { tally: cleanTally(own(own(r, 'nemesis'), 'tally')) },
         cosmetics: cleanCosmetics(own(r, 'cosmetics'), rankForXp(xp)),
@@ -144,6 +188,8 @@ export function migrate(raw, legacy = { bestScore: 0 }) {
  * xp, bestScore (max), stats counters (kills/weapons/matches/medals sub-counts), tally ({ callsign: { n, at } }:
  * n adds, at = max), cosmetics (replaces the given kinds), controls (schema.js mergeControls: the given parts replace
  * the current ones, so a whole section replaces all of it and a partial one leaves the rest alone) and seen ({ rank }: max).
+ * stats.coop is a finished co-op run { waves, grade, lone } — or a short list of them, one a run length: the better grade
+ * is kept for that length (at the same grade a lone-wolf run marks it); anything that is not such a run changes nothing.
  */
 export function applyDelta(record, delta) {
     const r = sanitize(record), d = obj(delta), ds = obj(own(d, 'stats'));
@@ -156,6 +202,12 @@ export function applyDelta(record, delta) {
     for (const m of MEDALS) {
         const n = amount(own(own(ds, 'medals'), m.id));
         if (n > 0) r.stats.medals[m.id] = (r.stats.medals[m.id] ?? 0) + n;
+    }
+    const runs = own(ds, 'coop');
+    for (const run of Array.isArray(runs) ? runs.slice(0, COOP_LENGTHS.length) : [runs]) { // one run, or one a run length — never read past that
+        const k = lengthKey(own(run, 'waves')), grade = own(run, 'grade');
+        if (!k || !GRADES.includes(grade)) continue;
+        r.stats.coop.best[k] = bestOf(Object.hasOwn(r.stats.coop.best, k) ? r.stats.coop.best[k] : null, grade, own(run, 'lone') === true);
     }
     for (const [k, e] of Object.entries(obj(own(d, 'tally')))) {
         const name = cleanCallsign(k), n = amount(own(e, 'n')), at = amount(own(e, 'at'));

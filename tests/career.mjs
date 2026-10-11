@@ -515,6 +515,131 @@ guard('controlsApplyDelta', () => {
     check('controlsApplyDelta', ok, { preset: a.controls.touch.preset, fire: a.controls.keys.fire, switchLayout: a.controls.pad.switch.layout, stored: stored.controls.keys.fire });
 });
 
+// --- co-op runs (04-08, D-29) ---
+// The career's best grade per run length (5, 6, 7 or 8 waves) with the lone-wolf mark: a new section of the stats inside
+// save format 1 — whitelisted on every read, merged by "the better grade wins", carried by the export code, and absent
+// from every save written before it (which must load as it always did).
+const run = (waves, grade, lone = false) => ({ stats: { coop: { waves, grade, lone } } });
+guard('coopBestKept', () => {
+    const steps = [run(6, 'B'), run(6, 'A'), run(6, 'C'), run(6, 'A', true), run(6, 'A', false), run(6, 'S'), run(6, 'S', true), run(7, 'D', true), run('8', 'C')];
+    const seen = [];
+    let rec = S.emptyRecord();
+    for (const d of steps) { rec = S.applyDelta(rec, d); seen.push(JSON.stringify(rec.stats.coop.best)); }
+    const six = (grade, lone) => JSON.stringify({ 6: { grade, lone } });
+    // several runs in one delta (a page that could not save between two runs): each is merged in turn
+    const many = S.applyDelta(S.emptyRecord(), { stats: { coop: [{ waves: 5, grade: 'C', lone: false }, { waves: 5, grade: 'B', lone: true }, { waves: 8, grade: 'D', lone: false }] } });
+    check('coopBestKept', seen[0] === six('B', false) && seen[1] === six('A', false) && seen[2] === six('A', false) // a worse grade changes nothing
+        && seen[3] === six('A', true) && seen[4] === six('A', true)                  // the same grade flown lone wolf marks it, and the mark stays
+        && seen[5] === six('S', false) && seen[6] === six('S', true)                 // a better grade with allied bots replaces a lone-wolf one: it is the better run
+        && same(rec.stats.coop.best, { 6: { grade: 'S', lone: true }, 7: { grade: 'D', lone: true }, 8: { grade: 'C', lone: false } }) && keysOf(rec.stats.coop.best) === '6,7,8'
+        && same(many.stats.coop.best, { 5: { grade: 'B', lone: true }, 8: { grade: 'D', lone: false } })
+        && S.COOP_LENGTHS.join() === '5,6,7,8' && S.GRADES.join() === 'D,C,B,A,S' && Object.isFrozen(S.COOP_LENGTHS) && Object.isFrozen(S.GRADES), { seen, best: rec.stats.coop.best });
+});
+guard('coopSanitize', () => {
+    const hostile = JSON.parse('{"v":1,"stats":{"coop":{"best":{"9":{"grade":"S","lone":true},"4":{"grade":"A"},"__proto__":{"grade":"S","lone":true},"6":{"grade":"Z"},"7":{"grade":"S","lone":"yes","extra":1},"5":"A","8":{"grade":["S"]},"06":{"grade":"A"}},"extra":{"a":1}}}}');
+    const s = S.sanitize(hostile), best = s.stats.coop.best;
+    const shapes = [null, 7, 'best', [], { best: null }, { best: [] }, { best: 'S' }, { best: { 6: null } }, { best: { 6: [] } }, { best: { 6: { grade: 5 } } }, { best: { 6: { grade: 's' } } }]
+        .map(coop => S.sanitize({ v: 1, stats: { coop } }).stats.coop);
+    const inherited = S.sanitize({ v: 1, stats: { coop: { best: Object.create({ 6: { grade: 'S', lone: true } }) } } }).stats.coop.best; // nothing is read through a prototype
+    const whole = S.sanitize({ v: 1, stats: { coop: { best: { 8: { grade: 'D', lone: true }, 5: { grade: 'S', lone: false }, 7: { grade: 'B' }, 6: { grade: 'C', lone: 1 } } } } }).stats.coop.best;
+    check('coopSanitize', same(best, { 7: { grade: 'S', lone: false } }) && best !== hostile.stats.coop.best && Object.getPrototypeOf(best) === Object.prototype && !Object.hasOwn(best, '__proto__')
+        && keysOf(s.stats.coop) === 'best' && shapes.every(c => same(c, { best: {} })) && same(inherited, {})
+        && same(whole, { 5: { grade: 'S', lone: false }, 6: { grade: 'C', lone: false }, 7: { grade: 'B', lone: false }, 8: { grade: 'D', lone: true } }) && keysOf(whole) === '5,6,7,8' // one fixed order
+        && same(S.emptyRecord().stats.coop, { best: {} }) && same(S.sanitize({}).stats.coop, { best: {} })
+        && keysOf(S.sanitize(hostile).stats) === keysOf(S.emptyRecord().stats) && Object.prototype.grade === undefined, { best, whole });
+});
+/** A career with a best grade for three run lengths (one flown lone wolf). */
+const withRuns = () => [run(6, 'A'), run(7, 'B', true), run(5, 'S')].reduce((rec, d) => S.applyDelta(rec, d), sample());
+guard('coopExportImport', () => {
+    const rec = withRuns(), code = S.exportCode(rec), back = S.decodeCode(code);
+    const stable = S.exportCode(JSON.parse(JSON.stringify(rec))) === code && S.exportCode({ ...rec, stats: reverseKeys(rec.stats) }) === code;
+    const other = S.exportCode(S.applyDelta(rec, run(6, 'S'))) !== code;       // a better grade is another code
+    // what a pasted code may carry: junk in the section is cleaned away, a prototype key refuses the whole code
+    const junk = S.decodeCode(codeFor(JSON.stringify({ v: 1, xp: 5, stats: { coop: { best: { 6: { grade: 'S', lone: true }, 9: { grade: 'S' }, 7: { grade: '<b>S</b>' }, 8: { grade: 'A', lone: 'true' } } } } })));
+    const proto = S.decodeCode(codeFor('{"v":1,"xp":5,"stats":{"coop":{"best":{"__proto__":{"grade":"S","lone":true}}}}}'));
+    const store = fakeStore({ [S.CAREER_KEY]: good(100) });
+    const imported = S.replaceRecord(store, back.record);
+    check('coopExportImport', back.ok === true && same(back.record, S.sanitize(rec)) && same(back.record.stats.coop.best, { 5: { grade: 'S', lone: false }, 6: { grade: 'A', lone: false }, 7: { grade: 'B', lone: true } })
+        && back.record.xp === 12345 && back.record.stats.kills.ace === 2 && stable && other
+        && junk.ok === true && same(junk.record.stats.coop.best, { 6: { grade: 'S', lone: true }, 8: { grade: 'A', lone: false } })
+        && proto.ok === false && proto.error === 'unsafe code' && Object.prototype.grade === undefined
+        && same(imported?.stats.coop.best, back.record.stats.coop.best) && same(JSON.parse(store.get(S.CAREER_KEY)).stats.coop.best, back.record.stats.coop.best)
+        && same(S.emptyRecord().stats.coop.best, {}), { best: back.record?.stats.coop.best, junk: junk.record?.stats.coop.best, proto: proto.error });
+});
+guard('coopDeltaIgnoresJunk', () => {
+    const base = withRuns();
+    const boom = { toString() { throw new Error('toString called'); } };
+    const junk = [run(4, 'S'), run(9, 'S'), run(6.5, 'S'), run('six', 'S'), run(6, 'X'), run(6, 's'), run(6, ''), run(6, null), run(6, ['S']), run(NaN, 'S'), run(boom, 'S'), run(6, boom),
+        { stats: { coop: null } }, { stats: { coop: 'S' } }, { stats: { coop: 7 } }, { stats: { coop: [] } }, { stats: { coop: [null, 'x', 5, []] } }, { stats: { coop: { best: { 6: { grade: 'S', lone: true } } } } },
+        { coop: { waves: 6, grade: 'S' } }, { stats: { coop: JSON.parse('{"waves":"__proto__","grade":"S"}') } }, run('06', 'S'), run(' 6', 'S')];
+    const results = junk.map(d => S.applyDelta(base, d));
+    // a list is read to a small bound (one run a length) and no further: what lies past it is never looked at
+    const flood = S.applyDelta(base, { stats: { coop: [...Array.from({ length: S.COOP_LENGTHS.length }, () => ({ waves: 8, grade: 'C', lone: false })), ...Array.from({ length: 5000 }, () => ({ waves: 8, grade: 'S', lone: true }))] } });
+    const store = fakeStore({ [S.CAREER_KEY]: JSON.stringify(base) }), writes = store.writes;
+    S.flushDelta(store, run(6, 'B'));                                           // a worse grade is nothing to write
+    S.flushDelta(store, run(4, 'S'));
+    check('coopDeltaIgnoresJunk', results.every(r => same(r, base)) && store.writes === writes && Object.prototype.grade === undefined
+        && same(S.applyDelta(base, run(6, 'S')).stats.coop.best[6], { grade: 'S', lone: false }) && same(flood.stats.coop.best[8], { grade: 'C', lone: false }),
+    { changed: results.map((r, i) => (same(r, base) ? null : i)).filter(i => i !== null), writes: store.writes - writes, flood: flood.stats.coop.best });
+});
+guard('recordRun', () => {
+    // What career.js recordRun does to its pending delta (save.js addRunToDelta — the pure part, so Node can check it; the
+    // browser suite checks the live call): a run is a match played and won or lost, a won run is a mission completed, and
+    // the run's grade is kept for its length
+    const delta = () => ({ xp: 0, bestScore: 0, stats: { flownS: 0, sorties: 0, missions: 0, aces: 0, deaths: 0, kills: {}, weapons: {}, matches: {}, medals: {}, coop: [] }, tally: {}, cosmetics: null, controls: null, seen: null });
+    const base = sample(), m0 = base.stats.matches;
+    const won = delta(); S.addRunToDelta(won, { waves: 6, grade: 'A', lone: false, won: true });
+    const a = S.applyDelta(base, won);
+    const lost = delta(); S.addRunToDelta(lost, { waves: 6, grade: 'C', lone: true, won: false });
+    const b = S.applyDelta(a, lost);
+    const better = delta(); S.addRunToDelta(better, { waves: 7, grade: 'D', lone: true });
+    const c = S.applyDelta(b, better);
+    // two runs before one save (a read-only page): both are counted, and the delta keeps one entry a length
+    const two = delta();
+    S.addRunToDelta(two, { waves: 8, grade: 'C', lone: false, won: false }); S.addRunToDelta(two, { waves: 8, grade: 'B', lone: false, won: true }); S.addRunToDelta(two, { waves: 5, grade: 'S', lone: true, won: true });
+    const d = S.applyDelta(base, two);
+    const odd = delta(); S.addRunToDelta(odd, { waves: 99, grade: '<b>', lone: 'yes', won: 'yes' }); S.addRunToDelta(odd); S.addRunToDelta(odd, null);
+    const e = S.applyDelta(base, odd);
+    const store = fakeStore({ [S.CAREER_KEY]: JSON.stringify(base) });
+    const flushed = S.flushDelta(store, won), stored = JSON.parse(store.get(S.CAREER_KEY));
+    check('recordRun', a.stats.matches.played === m0.played + 1 && a.stats.matches.wins === m0.wins + 1 && a.stats.matches.losses === m0.losses && a.stats.matches.draws === m0.draws
+        && a.stats.missions === base.stats.missions + 1 && same(a.stats.coop.best, { 6: { grade: 'A', lone: false } }) && a.xp === base.xp
+        && b.stats.matches.played === m0.played + 2 && b.stats.matches.losses === m0.losses + 1 && b.stats.matches.wins === m0.wins + 1 && b.stats.missions === a.stats.missions
+        && same(b.stats.coop.best, { 6: { grade: 'A', lone: false } })               // the lost run's C is no better than the A
+        && same(c.stats.coop.best, { 6: { grade: 'A', lone: false }, 7: { grade: 'D', lone: true } }) && c.stats.matches.losses === m0.losses + 2 // not won unless said so
+        && two.stats.coop.length === 2 && d.stats.matches.played === m0.played + 3 && d.stats.matches.wins === m0.wins + 2 && d.stats.matches.losses === m0.losses + 1 && d.stats.missions === base.stats.missions + 2
+        && same(d.stats.coop.best, { 5: { grade: 'S', lone: true }, 8: { grade: 'B', lone: false } })
+        && e.stats.matches.played === m0.played + 3 && e.stats.matches.losses === m0.losses + 3 && e.stats.missions === base.stats.missions && same(e.stats.coop.best, {}) && odd.stats.coop.length === 0
+        && flushed.v === 1 && stored.v === 1 && same(stored.stats.coop.best, { 6: { grade: 'A', lone: false } }) && stored.stats.matches.played === m0.played + 1,
+    { a: [a.stats.matches, a.stats.missions, a.stats.coop.best], b: [b.stats.matches, b.stats.coop.best], d: [d.stats.matches, d.stats.missions, d.stats.coop.best], e: e.stats.matches });
+});
+guard('coopOldSaveLoads', () => {
+    // A career saved before the section existed (format 1 all the same): it loads as it always did — every field it had
+    // byte for byte, an empty section beside them — and loading it writes nothing
+    const full = S.sanitize(withControls()), old = JSON.parse(JSON.stringify(full));
+    delete old.stats.coop;
+    const oldJson = JSON.stringify(old), hadNoSection = !/coop/.test(oldJson);
+    const store = fakeStore({ [S.CAREER_KEY]: oldJson });
+    const loaded = S.loadRecord(store);
+    S.flushDelta(store, {});
+    const untouched = store.writes === 0 && store.get(S.CAREER_KEY) === oldJson;
+    const now = JSON.parse(JSON.stringify(loaded.record)), section = now.stats.coop;
+    delete now.stats.coop;
+    // a pilot code exported before the section existed imports as before
+    const oldCode = S.decodeCode(codeFor(oldJson));
+    // the first run saved onto the old career: still format 1, the old save becomes the backup as it was
+    const after = S.flushDelta(store, run(6, 'B', true)), stored = JSON.parse(store.get(S.CAREER_KEY));
+    // and an older VibePilot, which does not know the section, drops it on its next write and keeps everything else
+    const byOld = JSON.parse(JSON.stringify(stored)); delete byOld.stats.coop;
+    const kept = S.sanitize(byOld);
+    check('coopOldSaveLoads', hadNoSection && loaded.source === 'primary' && loaded.notice === null && JSON.stringify(now) === oldJson && same(section, { best: {} }) && untouched
+        && oldCode.ok === true && same(oldCode.record, loaded.record) && !S.isNewerFormat(old) && S.migrate(old)?.v === 1
+        && after.v === 1 && stored.v === 1 && same(stored.stats.coop.best, { 6: { grade: 'B', lone: true } }) && store.get(S.BACKUP_KEY) === oldJson
+        && stored.xp === full.xp && same(stored.controls, full.controls) && same(stored.nemesis, full.nemesis) && same(stored.cosmetics, full.cosmetics) && same({ ...stored.stats, coop: undefined }, { ...full.stats, coop: undefined })
+        && kept.xp === stored.xp && same(kept.controls, stored.controls) && same(kept.nemesis, stored.nemesis) && same(kept.stats.coop, { best: {} }) && same({ ...kept.stats, coop: undefined }, { ...stored.stats, coop: undefined })
+        && keysOf(S.emptyRecord().stats).endsWith(',medals,coop'), { source: loaded.source, section, writes: store.writes, oldCode: oldCode.ok, stored: stored.stats.coop });
+});
+
 // --- controls (06-01): input shaping (src/controls/assist.js) ---
 guard('assistAxisBoundary', () => {
     const just = A.axis(0.13, 0.12, 1), eps = A.axis(0.12 + 1e-9, 0.12, 1);

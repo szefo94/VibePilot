@@ -1,6 +1,7 @@
 /**
  * The Hangar's Pilot tab (PROF-03, D-04): the rank insignia with the full rank name, "Rank r of 20" and the XP bar
- * to the next rank, then the lifetime stats (a definition list). Every career string — rank and medal names,
+ * to the next rank, then the lifetime stats (a definition list) — among them the best grade of a co-op wave run for each
+ * run length flown ('Co-op runs: 6 waves: A · 7 waves: B (lone wolf)', D-29). Every career string — rank and medal names,
  * nemesis callsigns — goes into the DOM through textContent. No src/mp or src/net import, no three.js object.
  * Export / import (PROF-02): the career as a code to copy, and a pasted code applied only after a confirmation
  * that shows both pilots' ranks (a bad code shows an inline message and changes nothing). The pilot an import
@@ -10,6 +11,7 @@
  */
 import { applyImport, careerRank, careerView, exportCareerCode, nemesis, onCareerChange, previousPilot, readImportCode, restorePreviousPilot } from '../career/career.js';
 import { MAX_RANK, MEDALS, RANKS } from '../career/catalog.js';
+import { COOP_LENGTHS } from '../career/save.js';
 import { insigniaCanvas } from './insignia.js';
 
 const INSIGNIA_PX = 48;
@@ -52,6 +54,8 @@ export function statRows(view = careerView()) {
     const medals = MEDALS.filter(md => (s.medals[md.id] ?? 0) > 0).map(md => `${md.name} ×${s.medals[md.id]}`);
     const fav = Object.entries(WEAPON_NAMES).reduce((best, [id, name]) => ((s.weapons[id] ?? 0) > best.n ? { n: s.weapons[id], name } : best), { n: 0, name: '' });
     const nem = nemesis();
+    const best = s.coop?.best ?? {}; // the best grade of a co-op run for each run length flown, lone wolf marked
+    const runs = COOP_LENGTHS.filter(k => Object.hasOwn(best, k)).map(k => `${k} waves: ${best[k].grade}${best[k].lone ? ' (lone wolf)' : ''}`);
     return [
         ['Total XP', fmt(view.xp)],
         ['Time flown', flown(s.flownS)],
@@ -63,6 +67,7 @@ export function statRows(view = careerView()) {
         ['Deaths', fmt(s.deaths)],
         ['K/D', (kills / Math.max(1, s.deaths)).toFixed(1)],
         ['MP matches', m.played ? `${fmt(m.played)} (${plural(m.wins, 'win')} · ${plural(m.losses, 'loss', 'losses')} · ${plural(m.draws, 'draw')})` : 'none yet'],
+        ['Co-op runs', runs.length ? runs.join(' · ') : 'none yet'],
         ['Medals', medals.length ? medals.join(' · ') : 'none yet'],
         ['Favourite weapon', fav.n ? `${fav.name} (${plural(fav.n, 'kill')})` : 'none yet'],
         ['Nemesis', nem ? `${nem.callsign} — shot you down ${nem.n === 1 ? 'once' : `${fmt(nem.n)} times`}` : 'none yet'],
