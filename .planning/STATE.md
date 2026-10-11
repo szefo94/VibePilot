@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 08
 current_phase_name: Bedroom CTF Map
 status: executing
-stopped_at: Completed 08-02-PLAN.md
-last_updated: "2026-10-11T16:32:36.865Z"
+stopped_at: Completed 08-03-PLAN.md
+last_updated: "2026-10-11T17:58:06.834Z"
 last_activity: 2026-10-11
 last_activity_desc: Phase 08 execution started
-state_head: c7ecbb749f5450cece5d225ed9ada78c09096f67
+state_head: 934274806e52906885a484dbcf38cda6f00a0cfe
 progress:
   total_phases: 10
   completed_phases: 2
   total_plans: 57
-  completed_plans: 48
+  completed_plans: 49
   percent: 20
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-10-02)
 ## Current Position
 
 Phase: 08 (Bedroom CTF Map) — EXECUTING
-Plan: 3 of 7
+Plan: 4 of 7
 Status: Ready to execute
 Last activity: 2026-10-11 — Phase 08 execution started
 
@@ -107,6 +107,7 @@ Progress: [██░░░░░░░░] 20%
 | Phase 04 P11 | 40 min | 2 tasks | 4 files |
 | Phase 08 P01 | 30min | 3 tasks | 9 files |
 | Phase 08 P02 | 20 min | 3 tasks | 5 files |
+| Phase 08 P03 | 82min | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -314,6 +315,11 @@ Recent decisions affecting current work:
 - [Phase 08]: 08-02: line of sight (volume.blocked) is asked for a new target and for a missile lock only; a target already held is kept through cover - dropping it is the objective layer's job in 08-03.
 - [Phase 08]: 08-02: soft contact pushes a bot 0.5 u clear and multiplies its speed by 0.6 on every touching frame, costs SOFT_HP 8 at most once per 30 frames (softHits counts those costs), and a bot worn to 0 HP goes down with the soft solid's id.
 - [Phase 08]: 08-02: createCombat({ obstacles }) - a bot bullet (radius 0) is spent on any solid, hard or soft, before it can hit anyone; a missile or a player-missile ghost (radius 1) whose step crosses one is removed with no hit; a missile whose target is behind cover is decoyed for good.
+- [Phase 08]: 08-03: the under-desk space is a tunnel - desk.leftPanel hangs from the slab on two feet with 90 u of air under it (the orchestrator's default; the owner had not answered)
+- [Phase 08]: 08-03: the objective layer flies a route node by a rally on the line through it, 280 u away level; a node is reached within 24 u, an open node also once the bot has passed its nearest point within 80 u
+- [Phase 08]: 08-03: the fan gate is an arc - the bot crosses where no blade is due, reads its own line before committing and holds beside the disc only when that fails; both teams climb through; roomSim avoid() leaves the blades alone for a bot timing a pass (bot.throughFan)
+- [Phase 08]: 08-03: the bedroom's attack.commitR is the whole room (1500) - an attacker on its route to a flag that is home fights nobody; each attacker life flies the next of the three routes
+- [Phase 08]: 08-03: bedroom spike on seeds 1..16 - 1.0 captures a match, 10 of 16 with a capture, 0 wall deaths, 0.026 furniture and 0.016 fan deaths a bot-minute; floor and all targets met on the second recorded run
 
 ### Pending Todos
 
@@ -343,6 +349,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-11T16:32:28.312Z
-Stopped at: Completed 08-02-PLAN.md
+Last session: 2026-10-11T17:58:06.780Z
+Stopped at: Completed 08-03-PLAN.md
 Resume file: None
