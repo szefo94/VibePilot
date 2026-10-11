@@ -35,6 +35,12 @@
  * plain text) by the bot named — when the roster has a bot of that name on that team, else just 'WINGMAN' — for this
  * pilot's own team only. That the other side took our flag is said once, by COMMAND or by a wingman, whichever message
  * comes first; an unknown id is ignored, and no id is spoken twice within RADIO_GAP_MS.
+ *
+ * In a rotation room (modeState.js) the module starts once and follows the steps: it draws, listens and keeps the masts solid only
+ * while the step in force is capture the flag. Leaving that step (onModeChange) puts everything away — flags home and hidden,
+ * the wall, the warning line, the ribbons, and the two masts out of the list of solid obstacles — and entering it again builds
+ * what has not been built yet (the first time the page meets the arena) or shows it again. FLAG and RADIO messages of any
+ * other step are ignored; the arena is always net.arena, which WELCOME and MODE keep current.
  */
 import { ceilingLevel, waterLevel } from '../config.js';
 import { state } from '../state.js';
@@ -54,7 +60,7 @@ import { showNotification } from '../ui/notifications.js';
 import { radioSay } from '../ui/questHud.js';
 import { remoteViews } from './remotePlanes.js';
 import { botGroup, botName, botRoster } from './bots.js';
-import { curMode, teamName } from './modeState.js';
+import { curMode, onModeChange, teamName } from './modeState.js';
 
 const STATES = Object.freeze(['home', 'carried', 'falling', 'ground']);
 const EVENTS = Object.freeze(['pickup', 'capture', 'drop', 'return', 'landed', 'catch']);
@@ -81,10 +87,11 @@ const ENEMY_TOOK = 'Enemy has our flag!';                          // the other 
 const COMMAND = { name: 'COMMAND', role: 'Air control', color: '#ff4d4d' }; // the speaker careerLink.js and single-player's nemesis use
 const RADIO_GAP_MS = 4000;                // the same line is not said twice within this (a busy match must not flood the channel)
 
-let started = false, ready = false, built = false, arena = null, flagsState = null, time = 0;
+let started = false, ready = false, built = false, shown = false, arena = null, flagsState = null, time = 0; // shown: what is built is on screen and its masts are solid
 let engineAt = 0, receivedAt = 0; // the flag engine's clock in the last snapshot (`now`), and this page's clock when it arrived
 let poles = [], cloths = [], carried = [], canopies = [], beacons = [], behind = null, trailing = null, ribbonEdges = null, _edge = null;
 const ribbons = [null, null], fallMs = [null, null]; // by the flag's team: its carrier's ribbon; how long it has been falling
+const masts = [];                                    // the two solid poles (by team), in `obstacles` while a capture-the-flag step is on
 let wall = null, wallFill = null, cautionEl = null, cautionText = '', cautionOut = false; // the hologram wall and the warning line
 let pastWall = false, wallDown = false, wallHits = 0; // this plane is past the wall; it went down there; how often the page destroyed it there
 let stalemate = null, shelled = false, bursts = 0;    // the snapshot's stalemate { since, next }; the artillery has fired at this pilot in it; bursts drawn
@@ -196,7 +203,7 @@ function buildWall() {
 
 /** Both flags at the arena's sites, on this page's own terrain (the same heights the server has from the World Manifest). */
 function build() {
-    built = true;
+    built = true; shown = true;
     if (bounded(arena)) buildWall();
     const metal = new THREE.MeshStandardMaterial({ color: 0xd8dde2, metalness: 0.7, roughness: 0.35, flatShading: true });
     const stone = new THREE.MeshStandardMaterial({ color: 0x8a8778, roughness: 0.9, flatShading: true });
@@ -225,6 +232,7 @@ function build() {
         mast.updateMatrixWorld(true);
         mast.userData.boundingBox = new THREE.Box3().setFromObject(mast);
         obstacles.push(mast);
+        masts[team] = mast;
         const small = clothMesh(FLAG.clothW * SMALL, FLAG.clothH * SMALL, material); // rides with the carrier, hangs under the parachute, or stands on the ground
         small.visible = false;
         const canopy = canopyGroup(team);
@@ -390,10 +398,11 @@ function drawFlak(list) {
  */
 export function updateCtf(rawDelta) {
     if (!started) return;
+    if (curMode().objective !== 'ctf') { if (shown) hide(); return; } // another step of a rotation room: nothing of ours on screen
     if (!built) {
-        if (!ready || !arena || curMode().objective !== 'ctf') return;
+        if (!ready || !arena) return;
         build();
-    }
+    } else if (!shown) show();
     time += rawDelta;
     if (wall) updateArena();
     const now = performance.now();
@@ -429,6 +438,32 @@ export function updateCtf(rawDelta) {
             beacon.scale.set(pulse, 1, pulse);
         }
     }
+}
+
+/** Put everything away: no flag, no wall, no warning line, no ribbon, and the masts no longer solid (a step that is not capture the flag). */
+function hide() {
+    shown = false;
+    for (const team of [0, 1]) {
+        if (!cloths[team]) continue;
+        cloths[team].visible = carried[team].visible = canopies[team].visible = beacons[team].visible = false;
+        syncRibbon(team, null, null, 0); // the ribbon of a carrier is thrown away
+        fallMs[team] = null;
+    }
+    if (wall) wall.visible = false;
+    if (cautionEl) setCaution('');
+    for (const mast of masts) { const i = obstacles.indexOf(mast); if (i >= 0) obstacles.splice(i, 1); }
+}
+/** The built poles are back on screen (a capture-the-flag step again): the masts are solid, the rest follows in this frame's update. */
+function show() {
+    shown = true;
+    for (const mast of masts) if (mast && !obstacles.includes(mast)) obstacles.push(mast);
+}
+/** A switch of mode: forget what the last step knew (flags, stalemate, wall verdict, what was said), take the arena of the new one, put everything away. */
+function reset() {
+    arena = cleanArena(net.arena);
+    flagsState = null; stalemate = null; shelled = false; pastWall = wallDown = false;
+    saidAt.clear();
+    if (shown) hide();
 }
 
 /**
@@ -531,6 +566,7 @@ function onRadio(m) {
 
 /** FLAG from the server: where both flags are now, what just happened to one of them, and the artillery's bursts if it fired. */
 function onFlag(m) {
+    if (curMode().objective !== 'ctf') return; // the FLAG reset that comes just before a switch to capture the flag belongs to the old step; the one after MODE is taken
     if (apply(m)) drawFlak(m.flak);
     announce(m?.ev);
 }
@@ -540,7 +576,8 @@ export function startCtf() {
     started = true;
     onHook('worldReady', () => { ready = true; });
     onHook('radarBlips', radarBlips);
-    onNet('online', m => { arena = cleanArena(m.arena); if (m.ctf) apply(m.ctf); });
+    onNet('online', m => { arena = cleanArena(net.arena); if (m.ctf && curMode().objective === 'ctf') apply(m.ctf); });
+    onModeChange(reset);
     onNet(MSG.FLAG, onFlag);
     onNet(MSG.RADIO, onRadio);
     onNet(MSG.DOWN, m => { if (m?.id === net.id && m.wall === true) wallDown = true; }); // the server's word: the warning line says why

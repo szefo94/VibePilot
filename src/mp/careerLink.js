@@ -21,7 +21,7 @@
  */
 import { MSG } from '../net/protocol.js';
 import { net, onNet } from '../net/net.js';
-import { curMode } from './modeState.js';
+import { curMode, onModeChange } from './modeState.js';
 import { MEDALS, MP_BONUS, NEMESIS_BONUS_XP } from '../career/catalog.js';
 import { addCareerXp, careerMode, careerRank, countDeath, countKill, countMedal, flush, nemesis, recordMatch, recordRun, scheduleFlush, setCareerMode, tallyDowned } from '../career/career.js';
 import { showNotification } from '../ui/notifications.js';
@@ -114,16 +114,26 @@ export function handleNemesisDown(m) {
     showNotification(`☠ Nemesis ${nem.callsign} down  +${xp} career XP`, true, { local: true });
 }
 
-/** Called once by src/mp/index.js with the room's mode (read through curMode(): a rotation room's current one). */
-export function startCareerLink(mode) {
+/**
+ * Called once by src/mp/index.js (the mode is read through curMode(): a rotation room's current one, the rotation row's own
+ * at load). All of Phase 4's modes have a match lifecycle — a co-op step is 'mp-match' too — so a rotation room stays in
+ * 'mp-match' through every switch; only shared skies is 'mp-free'. The mode is re-read at each switch (onModeChange): the
+ * nemesis callout is made afresh, since a new step has a new roster.
+ */
+export function startCareerLink() {
     const match = !!curMode()?.match;
     matchMode = match;
     setCareerMode(match ? 'mp-match' : 'mp-free');
+    onModeChange(row => {
+        matchMode = !!row?.match;
+        setCareerMode(matchMode ? 'mp-match' : 'mp-free');
+        calledOut = false; lastPhase = null; // a switch ends the old step's phases: the next warmup begins a match afresh
+    });
     // Every mode: this pilot shot down (multiplayer has no game over, so career.js's gameOver hook never counts it)
     onNet(MSG.DOWN, ({ id, by, col, w }) => {
         if (!scoringNow()) return;
         if (id === net.id) countDeath();
-        else if (match && by === net.id) countKill('pilot', col ? 'ram' : w);
+        else if (matchMode && by === net.id) countKill('pilot', col ? 'ram' : w);
     });
     onNet(MSG.DOWN, handleCareerDown);
     onNet(MSG.BOT_DOWN, handleNemesisDown);

@@ -21,7 +21,13 @@
  * Every pilot, player or bot, has kills and deaths (K/D, kept by the server) in the roster; each team is sorted by kills.
  *
  * Capture the flag (ctf): TDM's teams and bots, but the score is captures — ctf.js draws the two team flags where the
- * server has them. Modules written since Phase 4 read the room's mode through modeState.js curMode().
+ * server has them. Every module reads the room's mode through modeState.js curMode(), which is the page's own mode in a plain
+ * room and the step in force in a rotation room.
+ *
+ * Rotation (rotation): one page follows the room through TDM, capture the flag and co-op without a reload. The page starts
+ * every module once from the superset row (MODES.rotation) and re-wires on MODE (net.js stores the step, the teams, the arena
+ * and the rules, modeState.js fans it out): the colours, the step's rules (applyStepRules, also on WELCOME), 'Next up: …', and
+ * each module's own reset (ctf.js, waveHud.js, careerLink.js).
  *
  * Co-op (coop): the wave run — every player on one team, the Wing, with the server's allied bots, against waves of the
  * server's enemy bots (waveHud.js: the wave banner, the breather's countdown, the announcements, the run's results).
@@ -69,10 +75,12 @@ import { hideMapPicker } from '../ui/mapPicker.js';
 if (net.enabled) {
     const enemies = MODES[net.mode].enemies;
     setRules({ enemies, roamingFighters: false, interceptors: false, ace: false, bosses: false, mission: false, respawn: true, // bosses: on for the host (plot.js); mission: the base-conquest panel is single-player's
-        levelCap: MODES[net.mode].levelCap ?? null, // tdm: the in-match level boost stops at level 3 (D-09)
+        levelCap: curMode().levelCap ?? null, // tdm: the in-match level boost stops at level 3 (D-09)
         // The world an arena mode plays in (R1, OQ 8) — from the compiled MODES / arena tables only, never from the link, a
         // setting or a message: no base is generated near a flag site (part of the map, so of the room's map hash: every
         // client of a CTF room builds the same one), and the armed bases hold their fire while the objective is CTF
+        // — for a rotation room from the rotation row's own arena, once for the session: its TDM and co-op steps fly on that map too.
+        // Until WELCOME these are the row's; applyStepRules() sets the step's from the first frame after it, and again at every MODE
         keepOut: keepOutSites(arenaFor(curMode())), hostileFire: curMode().objective !== 'ctf' });
     // D-18: the Freaky quest plot stays single-player. A quest begins only on a page that is the quest authority (game/quests.js:
     // with Freaky mode on and RULES.bosses, which the host's page has for its bosses), so no multiplayer page ever is one —
@@ -84,10 +92,11 @@ if (net.enabled) {
     if (enemies) startCoop();
     startBots(net.mode); // tdm: the server's team bots, drawn here; pvp/coop: Ace Hunt on the host (RULES.ace)
     if (MODES[net.mode].teams) startFlag(); // tdm: the flag in the middle (the bots' first waypoint); ctf keeps it as a landmark
-    if (curMode().objective === 'ctf') startCtf(); // capture the flag: the two team flags, where the server has them
-    if (curMode().objective === 'waves') startWaveHud(); // co-op: the wave run — its banner, announcements and results
+    // Started for the rotation row by name: it has no objective of its own, but its steps have (ctf.js and waveHud.js check curMode() themselves)
+    if (curMode().objective === 'ctf' || MODES[net.mode].rotation) startCtf(); // capture the flag: the two team flags, where the server has them
+    if (curMode().objective === 'waves' || MODES[net.mode].rotation) startWaveHud(); // co-op: the wave run — its banner, announcements and results
     if (MODES[net.mode].match) startMatches(); // tdm, ctf, pvp, co-op: the server's match lifecycle (warmup, live, results, next)
-    startCareerLink(net.mode); // the career: match XP from the server (match modes) or the in-game XP × the MP bonus (skies)
+    startCareerLink(); // the career: match XP from the server (match modes) or the in-game XP × the MP bonus (skies)
     if (enemies) startPlot(); // the host-run boss and its minions for the whole room (the quest plot stays single-player)
     hideMapPicker(); // the room decides the map
     startScoreboard(); // Tab (⊞ on a phone): everyone's kills and deaths
@@ -104,8 +113,15 @@ if (net.enabled) {
 
     const _p = new THREE.Vector3(), _q = new THREE.Quaternion();
     const place = ({ p, q }) => respawnPlayer(_p.fromArray(p), _q.fromArray(q));
-    let myKey = 0; // colour key: slot, or team in tdm
-    onNet('online', m => { myKey = colorKey(m); place(m.spawn); });
+    let myKey = 0, mySlot = 0; // colour key: slot, or team in a teams mode; the slot (WELCOME's, which never changes)
+    /**
+     * The current step's rules on the page (R1 / OQ 8): the level cap, and the armed bases that hold their fire only while the
+     * objective is capture the flag. Runs when WELCOME arrives — net.js has stored the step before 'online' is emitted, so a
+     * page that joins a rotation room in its capture-the-flag step has silenced bases from its first frame — and at every MODE.
+     * The keep-out map is not touched: the world was generated once, from the rotation row's arena.
+     */
+    function applyStepRules() { setRules({ levelCap: curMode().levelCap ?? null, hostileFire: curMode().objective !== 'ctf' }); }
+    onNet('online', m => { mySlot = m.slot; myKey = colorKey(m); applyStepRules(); place(m.spawn); });
     onNet(MSG.SPAWN, place);
     onNet(MSG.CORRECT, ({ p, q }) => { plane.position.fromArray(p); plane.quaternion.fromArray(q); }); // server rejected our reports
     onNet('offline', () => { clearRemotePlanes(); clearRemoteFx(); });
@@ -118,7 +134,7 @@ if (net.enabled) {
         if (weapon === 'missile') {
             const tg = typeof d.target?.id === 'string' && d.target.id.startsWith('peer-') ? Number(d.target.id.slice(5)) : undefined;
             // Locked on a server bot (tdm): tb tells the server, so the bot sees the missiles coming and can flare / break
-            const tb = MODES[net.mode].serverBots && typeof d.target?.id === 'string' && d.target.id.startsWith('bot-') ? d.target.id.slice(4) : undefined;
+            const tb = curMode().serverBots && typeof d.target?.id === 'string' && d.target.id.startsWith('bot-') ? d.target.id.slice(4) : undefined;
             netSend(MSG.FIRE, { w: weapon, p: vec(d.origins[0]), p2: vec(d.origins[1]), d: vec(d.d), tg, tb });
         } else if (weapon === 'flare') netSend(MSG.FIRE, { w: weapon, p: vec(d.p) });
         else if (weapon === 'bomb') netSend(MSG.FIRE, { w: weapon, p: vec(d.p), v: vec(d.v) });
@@ -131,7 +147,7 @@ if (net.enabled) {
     const nameOf = id => id === net.id ? net.name : net.peers.get(id)?.name ?? 'someone';
     if (pvp) {
         enablePvpTargets((peerId, amount, weapon) => { if (PVP_DAMAGE[weapon]) netSend(MSG.HIT, { target: peerId, dmg: PVP_DAMAGE[weapon], w: weapon }); },
-            MODES[net.mode].teams ? peerId => netSend(MSG.HIT, { target: peerId, ram: true }) : null); // a ram claim, checked by the server (BOT-10)
+            peerId => (curMode().teams ? netSend(MSG.HIT, { target: peerId, ram: true }) : null)); // a ram claim, checked by the server (BOT-10); read at the moment: a rotation's co-op step has teams too
         onNet(MSG.HIT, m => {
             if (state._playerDown) return;
             if (state.flareTimer > 0 && (m.w === 'bullet' || m.w === 'missile')) return; // flares: like enemy fire
@@ -164,6 +180,20 @@ if (net.enabled) {
         else feed(by === null ? `${nameOf(id)} went down` : `${nameOf(by)} shot down ${nameOf(id)}`);
     });
 
+    // --- A rotation room switches its mode (MODE; net.js stored the step, the teams, the arena and the rules, and modeState.js
+    // has already told ctf.js, waveHud.js and careerLink.js): the colours follow the new teams — this pilot's keeps its slot, the
+    // others' planes are rebuilt from their samples with the new key — the step's rules apply, and the pilot is told what is next.
+    // The bots are not touched here: the server's BOT_DOWN gone and the new BOT_ROSTER came just before MODE, and clearing them
+    // now would lose that roster. SPAWN, MATCH warmup and the step's own state (FLAG, WAVE) follow ---
+    onNet(MSG.MODE, () => {
+        myKey = colorKey({ team: net.team, slot: mySlot });
+        lastHit = null;
+        clearRemotePlanes(); clearRemoteFx();
+        applyStepRules();
+        showNotification(`Next up: ${curMode().label}`, true, { local: true });
+        renderChip(); // the chip names the new mode and step at once, not at its next quarter-second
+    });
+
     // --- Notifications: ours go to everyone, theirs are shown with their name ---
     onHook('notification', (text, hl) => netSend(MSG.EVENT, { text, hl: !!hl }));
     onNet(MSG.EVENT, m => showNotification(`${nameOf(m.from)}: ${m.text}`, m.hl, { local: true }));
@@ -191,7 +221,7 @@ if (net.enabled) {
     function renderChip() {
         chip.dataset.status = net.status;
         const head = document.createElement('div');
-        const mode = MODES[net.mode].label;
+        const mode = `${curMode().label}${net.steps ? ` · step ${net.step}/${net.steps}` : ''}`;
         head.textContent = net.status === 'picking' ? '○ Multiplayer · choose a room'
             : net.status === 'online' ? `● ${mode} · room ${net.room} · ${net.rtt} ms`
             : net.status === 'error' ? `✕ Multiplayer: ${net.error}` : `○ ${mode} · connecting${net.error ? ` — ${net.error}` : '…'}`;
@@ -222,13 +252,13 @@ if (net.enabled) {
                 listed.add(b.name);
                 add(b.team, `b:${b.name}`, b.team === null ? `☠ ${b.name}` : `${b.name} ${botTag(b.name)}`, key, b.down ? ' (down)' : ` · LV ${b.lvl} · ${b.hp} HP${target}`);
             }
-            if (MODES[net.mode].teams) { // team bots between lives: the server still has their record
+            if (curMode().teams) { // team bots between lives: the server still has their record
                 for (const [key, s] of Object.entries(net.stats ?? {})) {
                     if (key.startsWith('b:') && !listed.has(key.slice(2)) && (s.team === 0 || s.team === 1)) add(s.team, key, `${key.slice(2)} ${botTag(key.slice(2))}`, `t${s.team}`, ' (down)');
                 }
             }
             pilots.sort((a, b) => b.k - a.k || a.d - b.d); // best first
-            if (MODES[net.mode].teams) { // scoreboard, then each team
+            if (curMode().teams) { // scoreboard, then each team
                 const board = document.createElement('div'); board.className = 'net-score';
                 const scored = curMode().match !== 'waves'; // a co-op wave run has no team score: the two sides by name, then the wave
                 board.innerHTML = TEAMS.map((t, i) => `<span style="color:${t.css}">${teamName(i).toUpperCase()}${scored ? ` ${net.score?.[i] ?? 0}` : ''}</span>`).join(scored ? ' : ' : ' vs ') + (matchStatusText(true) ? `<span class="net-limit"> · ${matchStatusText(true)}</span>` : '');

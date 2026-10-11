@@ -34,6 +34,10 @@
  *     voting again changes the vote (the server keeps the last). Nothing is focused when it opens — a pilot's Space must
  *     not be a vote. It is removed, not hidden, when the results go: another match phase, the connection lost, the
  *     results panel put away (match.js) or a mode change (closeRunVote) — the pad then flies again.
+ * In a rotation room (modeState.js) the module starts once and follows the steps: it shows and hears the run only while the step
+ * in force is a wave run (a WAVE of any other step is ignored), and every switch of mode (onModeChange) clears what the last
+ * run left — the run, the banner, the medkits, the bench and the camera that followed an ally, the vote box. A rotation room holds
+ * no vote (the server moves on after a lost co-op step), so no box is ever opened there (retryWave).
  * Nothing is built at import (the banner's element is made when the first WAVE arrives, a medkit's three.js parts with the
  * first kit — long after the world, so no seeded draw moves). Every value of a WAVE is checked before it is used, and all
  * of it reaches the page as text (textContent), never as markup.
@@ -54,7 +58,7 @@ import { _healPlayer } from '../game/progression.js';
 import { menuOpen } from '../game/session.js';
 import { botRoster, botViews } from './bots.js';
 import { remoteViews } from './remotePlanes.js';
-import { curMode } from './modeState.js';
+import { curMode, onModeChange } from './modeState.js';
 import { careerLines, humanRows, medalsOf, rowList } from './match.js';
 import { matchKey } from './careerLink.js';
 
@@ -277,6 +281,7 @@ function followAlly() {
 
 /** A WAVE (or WELCOME.run): the run as it stands; a wave or a breather this page has not announced yet is said on the radio. */
 function apply(m) {
+    if (curMode()?.objective !== 'waves') return; // a WAVE of another step of a rotation room: not this step's run
     const next = clean(m);
     if (!next) return;
     const before = run;
@@ -301,6 +306,12 @@ function apply(m) {
 }
 /** No run to show (a fresh warmup, the results, the connection lost): its medkits leave the sky. */
 function clearRunView() { syncKits([]); }
+/** The room switched mode: nothing of the last step's run is left — the run, its words, the bench and the followed ally, the medkits, the vote box. */
+function resetRun() {
+    run = null; said = ''; benched = false; follow = null; readyAt = -Infinity;
+    clearRunView(); closeRunVote();
+    tick();
+}
 
 /** The run in a few words for the roster chip and the scoreboard ('wave 2 / 6'), or '' without one. */
 export function waveStatusText() { return run && (run.state === 'wave' || run.state === 'breather') ? `wave ${run.w} / ${run.of}` : ''; }
@@ -308,6 +319,7 @@ export function waveStatusText() { return run && (run.state === 'wave' || run.st
 /** Called once by src/mp/index.js in a room whose mode is a wave run. */
 export function startWaveHud() {
     onNet('online', m => { run = null; said = ''; benched = false; follow = null; clearRunView(); phase = m?.match?.phase ?? null; if (m?.run) apply(m.run); tick(); });
+    onModeChange(resetRun);
     onNet(MSG.WAVE, apply);
     // The bench: the server's DOWN for this pilot says whether a respawn follows; its SPAWN ends it either way
     onNet(MSG.DOWN, m => { if (m?.id === net.id) { benched = m.spectate === true; follow = null; tick(); } });
@@ -365,8 +377,11 @@ let tally = { restart: 0, retry: 0, humans: 1 }; // the server's count (WAVE vot
 const voteBtn = {}; // 'restart' | 'retry' → { btn, count }
 /** A WAVE's `vote` as whole numbers within a room's size, or null when it is not one. */
 const cleanVote = v => (v && typeof v === 'object' && !Array.isArray(v) ? { restart: whole(v.restart, 0, 32), retry: whole(v.retry, 0, 32), humans: whole(v.humans, 1, 32) } : null);
-/** The wave a retry of run end `m` would begin at, or 0: not a lost run, or lost where there is nothing to retry (the server holds a vote from wave 2 on). */
-const retryWave = m => (m && m.kind === 'run' && m.won === false && Number.isInteger(m.lostWave) && m.lostWave >= 2 && m.lostWave <= COOP.maxWaves ? m.lostWave : 0);
+/**
+ * The wave a retry of run end `m` would begin at, or 0: not a lost run, or lost where there is nothing to retry (the server holds a
+ * vote from wave 2 on) — or a rotation room (net.steps is set only there), whose server holds no vote at all (the room moves on to its next step): no box there.
+ */
+const retryWave = m => (!net.steps && m && m.kind === 'run' && m.won === false && Number.isInteger(m.lostWave) && m.lostWave >= 2 && m.lostWave <= COOP.maxWaves ? m.lostWave : 0);
 
 /** The box shows the server's tally and this pilot's own choice. */
 function paintVote() {

@@ -80,12 +80,12 @@ function pagesHost() {
 }
 
 /** A player in its own browser context; resolves once online with the room's map and enemies built. `prep(page)`: before the page loads (an init script). */
-async function player(query, tag, joinsExisting, prep = null) {
+async function player(query, tag, joinsExisting, prep = null, port = PORT) {
     const page = await (await browser.newContext({ viewport: { width: 900, height: 600 } })).newPage();
     page.setDefaultTimeout(120000);
     page.on('pageerror', e => errors.push(`${tag}: ${e.message}`));
     if (prep) await prep(page);
-    await page.goto(`http://127.0.0.1:${PORT}/${query}`, { timeout: 120000 });
+    await page.goto(`http://127.0.0.1:${port}/${query}`, { timeout: 120000 });
     if (joinsExisting) await page.waitForURL(/seed=/, { timeout: 120000 }); // a later player reloads onto the room's map (slow under load)
     await until(page, async () => (await import('./src/net/net.js')).net.status === 'online'
         && (await import('./src/entities/registry.js')).groundUnits.some(u => u.userData.netId));
@@ -97,7 +97,7 @@ const stats = page => page.evaluate(async () => {
     return { id: net.id, team: net.team, score: net.score, kd: net.stats, bots: b.botStats(), roster: document.getElementById('net-status').innerText };
 });
 
-let pages = null, mp2 = null; // the Pages case's static host and second server (closed at the end)
+let pages = null, mp2 = null, mp3 = null; // the Pages case's static host and second server; the rotation checks' server (all closed at the end)
 try {
     // --- Team deathmatch: the server flies the bots, the browsers draw them -------------------------------------
     // A fixed map (seed): bot spawns and the terrain they fly over are the same every run
@@ -1483,6 +1483,87 @@ try {
         await BG.context().close();
     }
 
+    // --- Rotation: one page follows its room through the steps without a reload (MATCH-05, D-35, R1 / OQ 8) ------------------
+    // rotationSwitchOnClient: a rotation of TDM → capture the flag → co-op, one pilot a side (no bots in the team steps: nothing but
+    // this test ends one). The page R is the creator; a Node client is the other pilot, whom R shoots down — one kill ends the TDM
+    // step. At each MODE the page keeps its slot and team, takes the step's mode, rules and arena, draws or puts away the flags
+    // and the wall, and says what is next. rotationJoinDuringCtf: a second page joining while the room is in its capture-the-flag
+    // step has that step's rules from its WELCOME alone (no MODE reached it). The server's own `match` option leaves the time
+    // limit to the steps: ctf has five minutes, which the test cuts short, and no sudden death.
+    {
+        mp3 = await startMpServer({ port: 0, log: () => {}, match: { warmupMs: 0, resultsMs: 400, suddenDeathMs: 0 } });
+        const port3 = mp3.port, rot = 'tdm.1.0.1.2,ctf.1.5.1.2,coop.5.0.0.2.2', room = () => mp3.debugRoom('rotation:rot');
+        const R = await player(`?mp=rotation&room=rot&rot=${rot}&name=Rot&seed=4242&autostart&invulnerable`, 'R', false, null, port3);
+        await R.evaluate(() => {
+            window.__notes = [];
+            new MutationObserver(list => { for (const m of list) for (const n of m.addedNodes) if (n.classList?.contains('kill-notif')) window.__notes.push(n.textContent); }).observe(document.body, { childList: true });
+        });
+        /** What the page holds of the room's step: the mode, its rules, the flags, the wall, the masts in the solid list, the wave banner. */
+        const view = page => page.evaluate(async () => {
+            const { net } = await import('./src/net/net.js'), { RULES } = await import('./src/game/rules.js'), { curMode } = await import('./src/mp/modeState.js');
+            const { _ctfDebug } = await import('./src/mp/ctf.js'), { obstacles } = await import('./src/entities/registry.js'), { _waveDebug } = await import('./src/mp/waveHud.js');
+            const c = _ctfDebug();
+            return { cur: net.cur, step: net.step, steps: net.steps, team: net.team, mode: curMode().objective ?? curMode().label, arena: net.arena?.id ?? null, levelCap: RULES.levelCap, hostileFire: RULES.hostileFire,
+                chip: document.querySelector('#net-status div')?.textContent ?? '', built: c.built, flags: c.flags?.map(f => f.state) ?? null, bigVisible: c.bigVisible, wall: c.wall?.visible ?? null,
+                masts: obstacles.filter(o => o.userData.type === 'stalagmite' && o.userData.coneBase?.x === 0 && Math.abs(Math.abs(o.userData.coneBase.z) - 650) < 0.01).length,
+                wave: _waveDebug().run ? { w: _waveDebug().run.w, state: _waveDebug().run.state, text: _waveDebug().text, hidden: _waveDebug().hidden } : null,
+                peers: [...net.peers.values()].map(p => [p.id, p.team]), notes: window.__notes ?? [], id: net.id };
+        });
+        const N = new WebSocket(`ws://127.0.0.1:${port3}`), nodeIn = [];
+        N.on('message', raw => { const m = JSON.parse(raw); nodeIn.push(m); if (m.t === MSG.HIT) N.send(encode(MSG.DOWN, { by: m.from })); }); // shot at: down, credited to the shooter
+        await new Promise(r => N.on('open', r));
+        N.send(encode(MSG.HELLO, { v: PROTOCOL_VERSION, mode: 'rotation', room: 'rot', name: 'Node', seed: 4242 }));
+        await untilHere(() => nodeIn.some(m => m.t === MSG.WELCOME) && room().players.size === 2, 15000);
+        const nodeId = nodeIn.find(m => m.t === MSG.WELCOME)?.id;
+        const tdm = await view(R);
+        await untilHere(() => room().match?.phase === 'live' && !!room().sim, 60000);
+        // one hit from R: the Node client answers with its DOWN, the kill is R's, the team's score is 1 of 1 and the step ends
+        await R.evaluate(async id => { const { netSend } = await import('./src/net/net.js'), { MSG } = await import('./src/net/protocol.js'); netSend(MSG.HIT, { target: id, dmg: 4, w: 'bullet' }); }, nodeId);
+        const toCtf = await until(R, async () => (await import('./src/net/net.js')).net.cur === 'ctf', undefined, 60000);
+        await until(R, async () => { const c = (await import('./src/mp/ctf.js'))._ctfDebug(); return c.built && c.flags?.length === 2; }, undefined, 60000);
+        await until(R, () => /Capture the flag · step 2\/3/.test(document.querySelector('#net-status div')?.textContent ?? ''), undefined, 20000);
+        const ctf = await view(R);
+        room().rules.scoreLimit = 50;                                                      // a bot's capture must not end the step under the checks below
+        check('rotationSwitchOnClient', toCtf && tdm.cur === 'tdm' && tdm.step === 1 && tdm.steps === 3 && tdm.hostileFire === true && tdm.levelCap === 3 && tdm.arena === null && !tdm.built && /Team deathmatch · step 1\/3/.test(tdm.chip)
+            && ctf.cur === 'ctf' && ctf.step === 2 && ctf.team === tdm.team && ctf.arena === 'islands' && ctf.built && ctf.flags.join() === 'home,home' && ctf.bigVisible.every(Boolean) && ctf.wall === true && ctf.masts === 2
+            && /Capture the flag · step 2\/3/.test(ctf.chip) && ctf.levelCap === 3 && ctf.hostileFire === false && ctf.notes.includes('Next up: Capture the flag'),
+        { tdm: { ...tdm, notes: undefined }, ctf: { ...ctf, notes: ctf.notes } });
+
+        // rotationJoinDuringCtf: the other pilot leaves, a second page joins in the capture-the-flag step. The values come from its
+        // WELCOME alone: the room has not switched since (rot.idx still 1), so no MODE reached it
+        N.close();
+        await untilHere(() => room().players.size === 1, 10000);
+        const R2 = await player('?mp=rotation&room=rot&name=Rot2&seed=4242&autostart&invulnerable', 'R2', true, null, port3);
+        const joined = await R2.evaluate(async () => {
+            const { net } = await import('./src/net/net.js'), { RULES } = await import('./src/game/rules.js');
+            return { cur: net.cur, step: net.step, hostileFire: RULES.hostileFire, levelCap: RULES.levelCap, arena: net.arena?.id ?? null };
+        });
+        const idx = room().rot.idx;
+        check('rotationJoinDuringCtf', joined.cur === 'ctf' && joined.step === 2 && joined.hostileFire === false && joined.levelCap === 3 && joined.arena === 'islands' && idx === 1, { joined, idx });
+
+        // the co-op step: the capture-the-flag step is cut short (a draw) → MODE: everyone on the Wing, the flags, the wall and the masts
+        // put away, the armed bases back, the wave run on the banner
+        const r2Id = await R2.evaluate(async () => (await import('./src/net/net.js')).net.id);
+        room().match.ms = 1e9;
+        const toCoop = await until(R, async () => (await import('./src/net/net.js')).net.cur === 'coop', undefined, 60000);
+        const waving = await until(R, async () => (await import('./src/mp/waveHud.js'))._waveDebug().run?.state === 'wave', undefined, 60000);
+        await until(R, () => /Co-op · step 3\/3/.test(document.querySelector('#net-status div')?.textContent ?? ''), undefined, 20000);
+        const coop = await view(R);
+        check('rotationSwitchCoopOnClient', toCoop && waving && coop.cur === 'coop' && coop.step === 3 && coop.team === 0 && coop.peers.some(([id, t]) => id === r2Id && t === 0) && coop.hostileFire === true && coop.levelCap === 3
+            && coop.arena === null && coop.flags === null && coop.bigVisible.every(v => v === false) && coop.wall === false && coop.masts === 0 && coop.wave?.w === 1 && /WAVE 1 \/ 5/.test(coop.wave.text) && !coop.wave.hidden
+            && /Co-op · step 3\/3/.test(coop.chip) && coop.notes.includes('Next up: Co-op'), { ...coop, notes: coop.notes });
+        // rotationNoVoteBox (broken-windows entry 3): a co-op step of a rotation room that is lost opens no vote box — the server
+        // holds no vote there, the room moves on; a plain co-op room's box is coopRunVote's
+        const vote = await R.evaluate(async () => {
+            const M = await import('./src/mp/match.js'), W = await import('./src/mp/waveHud.js');
+            M.handleMatch({ phase: 'end', kind: 'run', won: false, lostWave: 3, waves: 5, cleared: 2, reason: 'lost', left: 5000, id: 9, ep: 'nv', stats: {}, xp: {}, medals: {} });
+            return { open: W._voteDebug().open, box: !!document.getElementById('run-vote'), results: document.getElementById('match-end').hidden === false };
+        });
+        check('rotationNoVoteBox', vote.results && !vote.open && !vote.box, vote);
+        await R2.context().close();
+        await R.context().close();
+    }
+
     // --- Single-player has no level cap (MATCH-06): the same levelling as ever, served by the same server (?sp) -------
     {
         const S = await (await browser.newContext({ viewport: { width: 900, height: 600 } })).newPage();
@@ -1716,6 +1797,7 @@ check('noPageErrors', errors.length === 0, errors.slice(0, 5));
 await browser.close();
 await mp.close();
 await mp2?.close();
+await mp3?.close();
 await new Promise(r => pages ? pages.close(r) : r());
 console.log(failures ? `${failures} failure(s)` : 'all passed');
 process.exit(failures ? 1 : 0);

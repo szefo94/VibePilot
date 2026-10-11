@@ -14,12 +14,19 @@
  *                          (0: none), pilots per team, max humans — HELLO.rules; the server reads them only when this HELLO
  *                          creates the room (never on a 'lobby' room or for a joiner) and clamps them to its caps
  *   &wv= &lw= &df=         a new co-op room's run: waves (5 … 8), lone wolf (1) and difficulty (0 … 2) — the same way
+ *   &rot=                  a new rotation room's steps as one string (src/net/rotation.js encodeRotation, the builder in
+ *                          src/mp/rotationBuilder.js): the only rule that is text. Sent when it is 1 … 200 characters long; the
+ *                          server reads it only from the HELLO that creates the room and refuses a bad list whole
  *
  * Every HTTP call to the server (/rooms, POST /world) goes to httpOrigin(), derived from net.url.
  *
  * HELLO also carries the career's nemesis callsign (nem; src/career/career.js nemesis()): the server names the enemy
  * team's ace after it when it is a known bot / ace callsign (PROF-05), and the pilot's public look (pilot: careerPilot() —
  * rank and cosmetic ids), which the server cleans and relays to the room in JOIN / WELCOME.players (peer.pilot, PROF-04).
+ *
+ * A rotation room switches its mode while the page stays (MSG.MODE): this module only stores — net.cur (the step's mode),
+ * step / steps, the arena, the teams, the rules — and emits; src/mp/modeState.js fans the switch out to the modules, and
+ * nothing in this file imports from src/mp (modeState imports this file: the other way round would be an import cycle).
  *
  * Joining a room whose map seed differs from ours reloads the page onto the room's seed, so everyone flies the
  * same world. Peers are updated from the server's room snapshots (SNAP); src/mp/ renders them.
@@ -38,8 +45,11 @@ const mpParam = params.get('mp');
 const { url, source } = resolveServer({ mpParam, protocol: location.protocol, host: location.host, hostname: location.hostname });
 /** HELLO.rules from the page's sl / tl / ts / mh and a co-op room's wv / lw / df (the numbers given; the server clamps them), or undefined without any. */
 const RULE_KEYS = ['sl', 'tl', 'ts', 'mh', 'wv', 'lw', 'df'];
-const rulesParam = RULE_KEYS.some(k => params.has(k))
-    ? Object.fromEntries(RULE_KEYS.filter(k => params.get(k)?.trim() && Number.isFinite(Number(params.get(k)))).map(k => [k, Number(params.get(k))])) : undefined;
+const ROT_CHARS = 200; // a rotation's step string, at most (src/net/rotation.js ROT_MAX_CHARS: the server refuses a longer one whole)
+const rotOk = !!params.get('rot')?.trim() && params.get('rot').trim().length <= ROT_CHARS;
+const rulesParam = RULE_KEYS.some(k => params.has(k)) || rotOk
+    ? { ...Object.fromEntries(RULE_KEYS.filter(k => params.get(k)?.trim() && Number.isFinite(Number(params.get(k)))).map(k => [k, Number(params.get(k))])),
+        ...(rotOk ? { rot: params.get('rot').trim() } : {}) } : undefined; // rot: a string, the only one
 const modeParam = Object.hasOwn(MODES, params.get('mode')) ? params.get('mode') : Object.hasOwn(MODES, mpParam) ? mpParam : DEFAULT_MODE;
 
 export const net = {
@@ -47,6 +57,13 @@ export const net = {
     url,
     source, // explicit · public · same · none (?mp but no server for this page) · off
     mode: modeParam,
+    cur: null,        // a rotation room: the mode of the step in force (WELCOME, MODE) — src/mp/modeState.js curMode() reads it; null: the room's own mode
+    step: null,       // … its number (1-based) and how many steps the rotation has
+    steps: null,
+    cycle: null,      // … the cycle table { 'p<id>': { k, d, caps, rets, waves, pts } } (WELCOME, SCORE), cleaned; null outside a rotation room
+    cycleN: null,     // … and the cycle's number
+    arena: null,      // the arena the current step plays in (an object: flag sites, bounds), or null — ctf.js draws from it (OQ 9)
+    rules: null,      // the current step's rules as MODE sent them
     room: cleanRoom(params.get('room')) || DEFAULT_ROOM,
     name: cleanName(params.get('name')),
     status: url ? 'connecting' : 'off', // off · connecting (also while the world is built, before the socket opens) · online · error
@@ -67,6 +84,23 @@ export function httpOrigin() {
 export const isHost = () => net.status === 'online' && net.hostId === net.id;
 /** Server time now, estimated from snapshot arrival (lowest observed delay). */
 export const serverNow = () => performance.now() - net.clockOffset;
+
+/** A cycle table as it arrives (WELCOME, SCORE, MATCH end): only human keys ('p<id>'), a room's worth of rows, every figure a whole number >= 0 — or null. */
+export function cleanCycle(v) {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+    const out = {};
+    for (const [key, row] of Object.entries(v)) {
+        if (!/^p\d{1,9}$/.test(key) || !row || typeof row !== 'object') continue;
+        if (Object.keys(out).length >= LIMITS.maxPlayers) break;
+        out[key] = Object.fromEntries(['k', 'd', 'caps', 'rets', 'waves', 'pts'].map(f => [f, Number.isFinite(+row[f]) ? Math.max(0, Math.round(+row[f])) : 0]));
+    }
+    return out;
+}
+const whole = v => (Number.isInteger(v) && v >= 0 && v < 1000 ? v : null);
+/** The arena object of a WELCOME / MODE, or null (the page checks what it draws). */
+const arenaOf = a => (a && typeof a === 'object' && !Array.isArray(a) ? a : null);
+/** A step's mode id: a MODES key that is no rotation itself, else null. */
+const stepMode = id => (typeof id === 'string' && Object.hasOwn(MODES, id) && !MODES[id].rotation ? id : null);
 
 const handlers = new Map();
 /** Subscribe to a message type (MSG.*) or a lifecycle event: 'online', 'offline', 'peer-join', 'peer-leave', 'status'. */
@@ -113,7 +147,13 @@ function receive(m) {
                 location.replace(u.href);
                 return;
             }
+            // The step's mode, arena and cycle are stored before 'online' is emitted: every 'online' listener already sees them
+            // through curMode() — a page that joins a rotation room in its capture-the-flag step plays by that step from its first frame
             Object.assign(net, { id: m.id, hostId: m.hostId, team: m.team ?? null, score: m.score ?? [0, 0], stats: m.stats ?? {} });
+            net.cur = stepMode(m.cur); net.step = whole(m.step); net.steps = whole(m.steps);
+            net.arena = arenaOf(m.arena);
+            net.rules = m.rules && typeof m.rules === 'object' ? m.rules : null;
+            net.cycle = cleanCycle(m.cycle); net.cycleN = whole(m.cycleN);
             retry = 0;
             m.players.forEach(addPeer);
             setStatus('online');
@@ -123,7 +163,29 @@ function receive(m) {
         case MSG.JOIN: addPeer(m); emit('peer-join', m); break;
         case MSG.LEAVE: { const p = net.peers.get(m.id); net.peers.delete(m.id); emit('peer-leave', p || m); break; }
         case MSG.HOST: net.hostId = m.hostId; break;
-        case MSG.SCORE: if (Array.isArray(m.score)) net.score = m.score; if (m.stats && typeof m.stats === 'object') net.stats = m.stats; break;
+        case MSG.SCORE:
+            if (Array.isArray(m.score)) net.score = m.score;
+            if (m.stats && typeof m.stats === 'object') net.stats = m.stats;
+            if (m.cycle && typeof m.cycle === 'object') { net.cycle = cleanCycle(m.cycle); net.cycleN = whole(m.cycleN) ?? net.cycleN; } // a rotation room: the cycle table
+            break;
+        case MSG.MODE: { // a rotation room's next step: the mode, the teams (the co-op merge and its restore), the arena and the rules
+            const cur = stepMode(m.cur);
+            if (!cur || !Array.isArray(m.teams)) return; // dropped whole: nothing is emitted for a message that is none
+            net.cur = cur; net.step = whole(m.step) ?? net.step; net.steps = whole(m.steps) ?? net.steps;
+            net.arena = arenaOf(m.arena);
+            for (const t of m.teams.slice(0, 64)) {
+                if (!Array.isArray(t)) continue;
+                const team = t[1] === 0 || t[1] === 1 ? t[1] : null;
+                if (t[0] === net.id) net.team = team;
+                else { const peer = net.peers.get(t[0]); if (peer) peer.team = team; }
+            }
+            if (m.rules && typeof m.rules === 'object') {
+                net.rules = m.rules;
+                net.scoreLimit = Number.isFinite(m.rules.scoreLimit) ? m.rules.scoreLimit : null;
+                net.timeLimitMs = Number.isFinite(m.rules.timeLimitMs) ? m.rules.timeLimitMs : null;
+            }
+            break;
+        }
         case MSG.PONG: net.rtt = Math.round(performance.now() - m.c); emit('status', net); break;
         case MSG.SNAP: {
             net.clockOffset = Math.min(net.clockOffset + 0.05, performance.now() - m.time); // +0.05 ms/tick: follow slow clock drift

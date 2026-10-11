@@ -4,13 +4,16 @@
  * they are doing (HP, level for bots, down). Players and bots share one list per team, best first: kills, then fewer
  * deaths, then the name (D-04); a bot's row carries a small grey BOT badge and its tier stars (★ weak … ★★★ ace).
  * Your own row is marked, with your ping in the header. A player's name carries their rank insignia (D-04; bots have none).
+ * The mode is the room's current one (modeState.js curMode()): a rotation room's step names the board, and a co-op room's two
+ * sides are called by their names (the Wing, the Enemy) with no score pair.
  */
-import { MODES, TEAMS } from '../net/protocol.js';
+import { TEAMS } from '../net/protocol.js';
 import { net } from '../net/net.js';
 import { botRoster } from './bots.js';
 import { state } from '../state.js';
 import { menuOpen } from '../game/session.js';
 import { matchStatusText } from './match.js';
+import { curMode, teamName } from './modeState.js';
 import { insigniaCanvas } from '../ui/insignia.js';
 import { careerPilot } from '../career/career.js';
 
@@ -49,15 +52,17 @@ export function scoreboardRows() {
 }
 
 function render() {
-    const teams = MODES[net.mode]?.teams, rows = scoreboardRows();
+    const mode = curMode(), teams = mode.teams, rows = scoreboardRows();
     const table = list => `<table><thead><tr><th>Pilot</th><th>K</th><th>D</th><th>K/D</th><th></th></tr></thead><tbody>${list.map(r =>
         `<tr class="${r.you ? 'sb-you' : ''}"><td>${r.bot ? '' : insigniaTag(r.rank)}${esc(r.name)}${r.bot ? ` <span class="sb-bot">BOT${r.stars ? ` ${'★'.repeat(r.stars)}` : ''}</span>` : ''}</td><td>${r.k}</td><td>${r.d}</td><td>${(r.k / Math.max(1, r.d)).toFixed(1)}</td><td class="sb-note">${esc(r.note)}</td></tr>`).join('')}</tbody></table>`;
-    const status = MODES[net.mode]?.match ? matchStatusText(true) : '';
-    const head = `<div class="sb-head">${esc(MODES[net.mode]?.label ?? 'Multiplayer')} · room ${esc(net.room)} · ${net.rtt} ms${!teams && status ? ` · ${esc(status)}` : ''}</div>`;
-    board.innerHTML = teams
-        ? `${head}<div class="sb-score">${TEAMS.map((t, i) => `<span style="color:${t.css}">${t.name.toUpperCase()} ${net.score?.[i] ?? 0}</span>`).join(' : ')}${status ? ` <span class="sb-limit">${esc(status)}</span>` : ''}</div>
-           <div class="sb-teams">${[0, 1].map(t => `<section style="--team:${TEAMS[t].css}"><h3>${TEAMS[t].name}${t === net.team ? ' (yours)' : ''}</h3>${table(rows.filter(r => r.team === t))}</section>`).join('')}</div>`
-        : `${head}${table(rows)}`;
+    const status = mode.match ? matchStatusText(true) : '';
+    const head = `<div class="sb-head">${esc(mode.label ?? 'Multiplayer')}${net.steps ? ` · step ${esc(net.step)}/${esc(net.steps)}` : ''} · room ${esc(net.room)} · ${net.rtt} ms${!teams && status ? ` · ${esc(status)}` : ''}</div>`;
+    const scored = mode.match !== 'waves'; // a co-op wave run has no team score: the two sides by name, then the wave
+    const score = TEAMS.map((t, i) => `<span style="color:${t.css}">${esc(teamName(i).toUpperCase())}${scored ? ` ${net.score?.[i] ?? 0}` : ''}</span>`).join(scored ? ' : ' : ' vs ');
+    board.innerHTML = (teams
+        ? `${head}<div class="sb-score">${score}${status ? ` <span class="sb-limit">${esc(status)}</span>` : ''}</div>
+           <div class="sb-teams">${[0, 1].map(t => `<section style="--team:${TEAMS[t].css}"><h3>${esc(teamName(t))}${t === net.team ? ' (yours)' : ''}</h3>${table(rows.filter(r => r.team === t))}</section>`).join('')}</div>`
+        : `${head}${table(rows)}`);
 }
 /** Show or hide the scoreboard (kept fresh while it is open). */
 export function setScoreboard(on) {
