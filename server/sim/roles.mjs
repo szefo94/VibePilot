@@ -61,18 +61,22 @@
 // routes.defend.nodes), so on the islands the layer runs the instructions it always did.
 //   paths      routes.paths, by team: three attack routes and one carry route, each a list of nodes { x, y, z, passage?,
 //              gate? }. An attacker flies an attack route node to node instead of the lane's node: its record holds the
-//              route (`path`) and the index of the node it heads for (`node`), and the layer owns arrival — a node is
-//              reached within PATH_NODE_R of it, in three dimensions, at a think (the brain's own radii, 250 and 200,
-//              would swallow every passage). Each think re-aims a rally on the line from the bot through the node, far
-//              enough beyond it that the brain keeps it (flyTo), and writes ai.waypoint = the node. Its first attacker
-//              life flies the route of its lane's index, and each life after that the next one (`trips`), so every
-//              attacker flies the open route, the blade route and the passage route in turn. A new life, a new role or
-//              a return from a chase joins the route at the end of the leg nearest to it (enterPath) — never in the
-//              middle of a passage it is not in, never at a gate. Past the last node — the enemy flag's own cylinder —
-//              it comes round again from ROUND_AGAIN nodes back, by the same marked approach, never at what stands
-//              behind the flag (the islands' rally through the flag would end in the monitor or the headboard, and the
-//              room's edge is too near a flag for that rally to hold). The carrier flies its team's carry route home the
-//              same way; it ends in its own flag's cylinder
+//              route (`path`) and the index of the node it heads for (`node`), and the layer owns arrival (the brain's own
+//              radii, 250 and 200, would swallow every passage): a node is reached within PATH_NODE_R of it, in three
+//              dimensions, at a think; a node in open air also once the bot has been within PATH_PASS_R of it and is
+//              flying away again (reached) — turned aside by traffic or a pursuer it would otherwise circle a point
+//              inside its own turning circle for the rest of its life; a passage node by the tight radius alone. Each
+//              think re-aims a rally on the line from the bot through the node, far enough beyond it that the brain keeps
+//              it (flyTo), and writes ai.waypoint = the node. Its first attacker life flies the route of its lane's
+//              index, and each life after that the next one (`trips`), so every attacker flies the open route, the blade
+//              route and the passage route in turn. A new life, a new role or a return from a chase joins the route at
+//              the end of the leg nearest to it (enterPath) — never in the middle of a passage it is not in, never at a
+//              gate. A route's last node lies in the flag's cylinder, at the cloth's height; past it — the flag was not
+//              home — the bot comes round through that node again (ROUND_AGAIN), as the islands' rally through the
+//              flag does (that rally itself cannot be used here: the room's edge is too near a flag for it to hold). The
+//              carrier flies its team's carry route home the same way; it ends in its own flag's cylinder.
+//              routes.attack.commitR is data as on the islands: the bedroom's is the whole room, so an attacker on its
+//              route to a flag that is home fights nobody — indoors a fight means leaving the marked way
 //   passage    a leg into a node tagged `passage`, and anywhere inside a passage's box: targets() is empty — the bot
 //              fights nothing and does not leave its route inside furniture. The run at a fan gate and the pass through
 //              it are flown as quietly; waiting at the gate's hold circle it fights what it sees
@@ -156,6 +160,8 @@ const CHASE_LIFT = 15, CHASE_THROUGH = 230, CHASE_PATROL = 40;
 const THROUGH = RIVAL.rallyRadius + 10;
 /** A route node is reached within this distance of it, in three dimensions, at a think (a think covers 16 u of flight). */
 export const PATH_NODE_R = 24;
+/** A route node in open air also counts as reached once the bot has been this near it and is PATH_PASS_SLIP farther from it again. */
+export const PATH_PASS_R = 80, PATH_PASS_SLIP = 6;
 /** A hunt or defend loop node is reached this near: outside the 200 u inside which the brain would swap the leg for a patrol point of its own. */
 export const LOOP_NODE_R = 220;
 /** The fan gate: a blade within this distance of the gate node at the bot's time of arrival closes it. */
@@ -183,8 +189,8 @@ export const FAN_ARC_STEP = 0.1;
 const FAN_PASS_BODY = 5, FAN_PASS_WING = 12, FAN_PASS_TIP = 3, FAN_PASS_MARGIN = 6;
 /** A rally that steers a bot along a route is set this far from it, level: beyond the brain's rally radius by more than a think's flight. */
 const RALLY_KEEP = RIVAL.rallyRadius + 30;
-/** Past a route's last node a bot comes round again from this many nodes back. */
-const ROUND_AGAIN = 3;
+/** Past a route's last node a bot comes round again from this many nodes back: 1 — through the flag's own node once more. */
+const ROUND_AGAIN = 1;
 /** Radio lines kept until the room drains them (a flag event brings two at most; a room that never drains keeps no more). */
 export const RADIO_QUEUE_MAX = 16;
 /** The order open roles are dealt in when a bot's own slot role is not wanted. */
@@ -303,7 +309,7 @@ export function createObjective({ arena, flags, sim }) {
             const d = legDistance(pos, from, n);
             if (d < bestD) { bestD = d; best = i; }
         }
-        rec.path = path; rec.node = best; rec.pass = null; rec.hold = null; rec.aim = null;
+        rec.path = path; rec.node = best; rec.pass = null; rec.hold = null; rec.aim = null; rec.loop = null; // on a route it is on no loop: `node` is the route's
     }
     /** Is a blade due within FAN_GATE_R of point `c` in the blade plane when a bot with `d` units to fly to it, at `speed` units a frame, gets there? */
     function bladeDue(c, d, speed) {
@@ -356,17 +362,17 @@ export function createObjective({ arena, flags, sim }) {
      */
     function followPath(rec, bot, ai, pos, patrol) {
         const nodes = rec.path.nodes, speed = bot.ace.fl.speed;
-        if (rec.hold) { // D-11: waiting beside the disc; back to the node before the gate once it is at the hold circle
+        /** D-11: wait for the gap beside the disc — no rally, its patrol and its waypoint the gate's hold circle. */
+        const holdAt = h => { ai.rally = null; patrol.center.set(h.x, h.y, h.z); patrol.radius = h.r; setWaypoint(ai, patrol.center); };
+        if (rec.hold) { // waiting; back to the node before the gate once it is at the hold circle
             const g = rec.hold, h = g.gate.hold;
-            if (Math.hypot(pos.x - h.x, pos.z - h.z) <= h.r * FAN_HOLD_REACH) { rec.hold = null; rec.node = nodes.indexOf(g) - 1; }
-            else {
-                ai.rally = null;
-                patrol.center.set(h.x, h.y, h.z); patrol.radius = h.r;
-                setWaypoint(ai, patrol.center);
-                return;
-            }
+            if (Math.hypot(pos.x - h.x, pos.z - h.z) > h.r * FAN_HOLD_REACH) { holdAt(h); return; }
+            rec.hold = null; rec.node = nodes.indexOf(g) - 1; rec.nearTo = null;
         }
-        if (!nodes[rec.node].gate && far(pos, nodes[rec.node]) <= PATH_NODE_R && ++rec.node >= nodes.length) rec.node = Math.max(0, nodes.length - ROUND_AGAIN); // a gate node is passed by a committed pass alone
+        if (!nodes[rec.node].gate && reached(rec, nodes, pos)) { // a gate node is passed by a committed pass alone
+            if (++rec.node >= nodes.length) rec.node = Math.max(0, nodes.length - ROUND_AGAIN);
+            rec.nearTo = null; // the node it turns to now is approached afresh — the same one again, past a route's end
+        }
         if (rec.pass) { // a committed pass: straight on along the line it was timed on
             const g = rec.pass, through = (pos.y - g.node.y) * g.up;
             if (through >= 0 && nodes[rec.node] === g.node) rec.node++; // through the blade plane: the gate node is behind it
@@ -388,10 +394,24 @@ export function createObjective({ arena, flags, sim }) {
                 else { rec.pass = { node: n, up, dx: _h.x, dy: _h.y, dz: _h.z }; bot.throughFan = true; flyTo(ai, pos, _p.set(pos.x + _h.x * RALLY_KEEP, pos.y + _h.y * RALLY_KEEP, pos.z + _h.z * RALLY_KEEP)); return; }
             } else if (drop <= FAN_ABORT_DROP) hold = true; // under the blades and not on its line: round again
         }
-        if (hold) { rec.hold = n; rec.holds++; rec.aim = null; followPath(rec, bot, ai, pos, patrol); return; }
+        if (hold) { rec.hold = n; rec.holds++; rec.aim = null; holdAt(n.gate.hold); return; }
         bot.throughFan = true; // on its way in: the room's look-ahead would push it off the line it is timing
         flyTo(ai, pos, c);
         setWaypoint(ai, n);
+    }
+    /**
+     * Has `rec`'s bot, at `pos`, reached the node it heads for? Within PATH_NODE_R of it, always. A node in open air also
+     * counts once the bot has been within PATH_PASS_R of it and is flying away again — as near as it was going to get: a
+     * bot turned aside on its way (traffic, a fight, the look-ahead, a pursuer on its tail) would otherwise circle a point
+     * that lies inside its own turning circle for the rest of its life. A passage node is a gate in the furniture: there
+     * the tight radius alone.
+     */
+    function reached(rec, nodes, pos) {
+        const n = nodes[rec.node], d = far(pos, n);
+        if (d <= PATH_NODE_R) return true;
+        if (n.passage) return false;
+        if (rec.nearTo !== n || d < rec.near) { rec.nearTo = n; rec.near = d; return false; } // still closing (or a node it has only now turned to)
+        return rec.near <= PATH_PASS_R && d > rec.near + PATH_PASS_SLIP;
     }
     /** Is `bot` on a leg it flies quietly — into a passage node, or through a fan gate? */
     function quietLeg(rec) {
@@ -401,8 +421,8 @@ export function createObjective({ arena, flags, sim }) {
     }
     /** Cycle `rec` round a loop of nodes (hunters, defenders): on to the next within LOOP_NODE_R; the patrol and the waypoint are the node. */
     function flyLoop(rec, ai, pos, nodes, patrol) {
-        if (rec.loop !== nodes) { // a new role or life: join at the node nearest to it
-            rec.loop = nodes; rec.node = 0;
+        if (rec.loop !== nodes || !(rec.node < nodes.length)) { // a new role or life, or back from a route: join at the node nearest to it
+            rec.loop = nodes; rec.path = null; rec.node = 0;
             for (let i = 1; i < nodes.length; i++) if (far(pos, nodes[i]) < far(pos, nodes[rec.node])) rec.node = i;
         }
         if (far(pos, nodes[rec.node]) <= LOOP_NODE_R) rec.node = (rec.node + 1) % nodes.length;
@@ -467,7 +487,7 @@ export function createObjective({ arena, flags, sim }) {
         const rec = roles.get(bot.id);
         if (rec) { rec.role = role; rec.since = frame; rec.lane = null; rec.leg = 0; rec.applied = false; rec.path = null; rec.loop = null; }
         else roles.set(bot.id, { role, since: frame, lane: null, leg: 0, body: null, group: null, patrol: { center: new Vector3(), radius: 0 }, applied: false,
-            path: null, node: 0, trips: 0, pass: null, hold: null, holds: 0, aim: null, loop: null, cut: null }); // the route it flies, the node it heads for, attacker lives begun, a committed fan pass, the gate it waits at (and how often it has), its loop, the human it cuts off
+            path: null, node: 0, trips: 0, pass: null, hold: null, holds: 0, aim: null, nearTo: null, near: Infinity, loop: null, cut: null }); // the route it flies, the node it heads for, attacker lives begun, a committed fan pass, the gate it waits at (and how often it has), its loop, the human it cuts off
     }
     /** May `bot` be given another role now? Not before it has held this one DWELL_FRAMES, not with the flag, not about to take it. */
     function mayChange(bot, rec, frame) {

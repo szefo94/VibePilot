@@ -2546,4 +2546,70 @@ function wingRoom({ seed = 71, world = hillyWorld(), waves = 6, radius = 300, ce
     }
 }
 
+// --- Phase 8, plan 03: the room's routes, flown end to end (D-10, D-11, D-23) -----------------------------------------
+// One bot alone in the bedroom with the real flag engine and objective layer: the routes as data, the layer that flies
+// them and the room they are flown in, with nobody to fight. What the bots make of them against each other is measured by
+// tests/ctf-balance.mjs --map bedroom; how each behaviour holds under pressure is plan 04's.
+{
+    const B = ARENAS.bedroom, fan = B.fan;
+    /**
+     * A lone medium attacker of `team` on attack route k (0 the open one, 1 through the fan, 2 through its passage), from
+     * its team's start until it has scored or `seconds` are up. `epochAt` turns the fan to another moment of its round.
+     * → { path, pickup (s), capture (s), down (the botDown event, or null), inside: ids of the passages it was in,
+     *     cross: where it went through the fan's blade plane on that route [x, z, distance from the hub] }
+     */
+    function soloRun(team, k, { epochAt = 0, seconds = 150 } = {}) {
+        const events = [], world = bedroomWorld({ epochAt }), sim = createRoomSim({ world, rng: mulberry32(1), arena: B, onEvent: ev => events.push(ev) });
+        const flags = createFlags({ arena: B, heightAt: world.heightAt }), objective = createObjective({ arena: B, flags, sim });
+        sim.setObjective(objective);
+        const spawn = arenaSpawn(B, team, 2), bot = sim.addBot({ name: 'Solo', team, tierName: 'medium', p: spawn.p, q: spawn.q, rally: false, patrol: arenaPatrol(B, team, 'hunt'), farms: false, role: 'attack' });
+        for (let i = 0; i < k; i++) { objective.think(bot, sim.frame); sim.downBot(bot.id); sim.respawnBot(bot.id, spawn); } // each life flies the next route
+        events.length = 0;
+        const out = { path: null, pickup: null, capture: null, down: null, inside: new Set(), cross: null };
+        let y0 = spawn.p[1];
+        for (let i = 0; i < seconds * 60 && bot.alive && out.capture === null; i++) {
+            const p = bot.ace.group.position;
+            if (i % 3 === 0) for (const ev of flags.step(50, [{ key: bot.id, team, p: [p.x, p.y, p.z], alive: true }])) {
+                objective.onFlagEvent(ev);
+                if (ev.type === 'pickup') out.pickup = +(i / 60).toFixed(1);
+                if (ev.type === 'capture') out.capture = +(i / 60).toFixed(1);
+            }
+            sim.step(1);
+            if (i === 60) out.path = objective.pathOf(bot.id);
+            for (const g of B.passages) if ([0, 1, 2].every(a => [p.x, p.y, p.z][a] >= g.box.min[a] && [p.x, p.y, p.z][a] <= g.box.max[a])) out.inside.add(g.id);
+            if (out.pickup === null && (y0 - fan.c[1]) * (p.y - fan.c[1]) < 0) { const rho = Math.hypot(p.x - fan.c[0], p.z - fan.c[2]); if (rho <= fan.tip) out.cross = [Math.round(p.x), Math.round(p.z), Math.round(rho)]; }
+            y0 = p.y;
+        }
+        out.down = events.find(e => e.type === 'botDown') ?? null;
+        out.inside = [...out.inside];
+        return out;
+    }
+
+    {   // bedroomRoutesFlownSolo: each team's three attack routes and its carry route are flyable as authored — the bot takes
+        // the enemy flag and brings it home on every one of them, without touching anything; the passage route goes through
+        // its passage (under the desk for Red, under the bed for Blue: D-10), the blade route through the fan's disc
+        // between the hub and the tips (D-23), the open route through neither
+        const runs = [0, 1].flatMap(team => [0, 1, 2].map(k => ({ team, k, ...soloRun(team, k) })));
+        const want = [['red.open', null], ['red.blade', null], ['red.underDesk', 'underDesk'], ['blue.open', null], ['blue.blade', null], ['blue.underBed', 'underBed']];
+        const ok = runs.every((r, i) => r.path === want[i][0] && r.down === null && r.pickup !== null && r.capture !== null && r.capture > r.pickup
+            && (want[i][1] ? r.inside.includes(want[i][1]) : r.inside.length === 0)
+            && (r.k === 1 ? r.cross !== null && r.cross[2] > fan.hub + 19 && r.cross[2] < fan.tip : r.cross === null));
+        check('bedroomRoutesFlownSolo', ok, runs.map(r => ({ path: r.path, pickup: r.pickup, capture: r.capture, inside: r.inside, cross: r.cross, down: r.down?.solid ?? (r.down ? 'down' : null) })));
+    }
+
+    {   // bedroomFanGateTimes (D-11, D-23): the blade route flown at eight moments of the fan's round, for both teams. Every
+        // pass goes through the disc and none ends on a blade; the place it is made moves with the fan's angle — the bot
+        // picks where on the gate's arc no blade is due — and stays on the gate's ring and within its arc
+        const eighth = fan.periodMs / fan.blades / 8, runs = [0, 1].flatMap(team => Array.from({ length: 8 }, (_, i) => ({ team, epochAt: Math.round(i * eighth), ...soloRun(team, 1, { epochAt: Math.round(i * eighth) }) })));
+        const gates = [0, 1].map(team => B.routes.paths.find(p => p.team === team && p.nodes.some(n => n.gate)).nodes.find(n => n.gate));
+        const places = [0, 1].map(team => runs.filter(r => r.team === team && r.cross).map(r => r.cross));
+        const onRing = runs.every(r => { const g = gates[r.team], rho = Math.hypot(g.x - fan.c[0], g.z - fan.c[2]); if (!r.cross) return false;
+            const turn = Math.atan2(r.cross[0] - fan.c[0], r.cross[1] - fan.c[2]) - Math.atan2(g.x - fan.c[0], g.z - fan.c[2]), wrapped = Math.atan2(Math.sin(turn), Math.cos(turn));
+            return Math.abs(r.cross[2] - rho) <= 30 && Math.abs(wrapped) <= g.gate.arc + 0.25; });
+        const spread = places.map(list => Math.max(...list.map(c => c[1])) - Math.min(...list.map(c => c[1]))); // along the bots' line of flight (z)
+        check('bedroomFanGateTimes', runs.length === 16 && runs.every(r => r.path?.endsWith('blade') && r.down === null && r.cross !== null && r.pickup !== null) && onRing && spread.every(v => v >= 30),
+            { passes: runs.map(r => [r.team, r.epochAt, r.cross, r.pickup, r.down?.solid ?? null]), spreadAlongZ: spread });
+    }
+}
+
 process.exit(failures ? 1 : 0);

@@ -157,16 +157,22 @@ const toys = [
  *     paths         hand-laid routes, { id, team, role, nodes } with role attack or carry: a bot flies them node to node. Three
  *                   attack routes a team, in this order — the open route over the fan (D-23's normal way), the blade route
  *                   through the fan's disc, and the route through the team's passage (Red under the desk, Blue under the
- *                   bed) — and one carry route home. A node is { x, y, z } and may carry
+ *                   bed) — and one carry route home, the straightest way there is: down the middle, past the chair on
+ *                   the carrier's own side of it. A route's last node is in the flag's pickup cylinder at the height of
+ *                   the cloth, the middle of it — a node near the cylinder's top is missed by half the bots that reach
+ *                   it. A node is { x, y, z } and may carry
  *                     passage  the id of the passage this leg flies: the bot fights nothing there
  *                     gate     { fan: true, arc, hold: { x, y, z, r } }: the node lies in the fan's blade plane. A bot
  *                              crosses the plane at the node or up to `arc` radians either side of it round the hub —
  *                              wherever no blade is due when it gets there — and waits round the hold circle beside
  *                              the disc when its line is not free (D-11, D-23). Both teams climb through: the run at
  *                              the gate starts low outside the disc and ends high over it
- *                   Traffic keeps right, as on the islands: northbound west of the middle, southbound east of it, and each
- *                   flag is crossed from its own team's left — eastbound over the desk, westbound over the bed — so nothing
- *                   is flown at the monitor or the headboard behind a flag
+ *                   Attackers keep right, as on the islands: northbound west of the middle, southbound east of it, and
+ *                   each flag is crossed from the attackers' left — eastbound over the desk, westbound over the bed — so
+ *                   nothing is flown at the monitor or the headboard behind a flag
+ *     attack.commitR  the islands' key (inside it an attacker fights nobody and takes the flag), here the whole room: an
+ *                   attacker on its route to a flag that is home never leaves it for a fight. Measured (128 seeds off
+ *                   the spike's own): 0.63 captures a match at 160, 0.79 at 250, 0.99 at 600, 1.23 at 1500
  *     hunt.nodes    the hunters' loop round the middle, under the chandelier's trinkets and over the chair's back
  *     defend.nodes  by team: four points round the own flag, defend.radius from it, 190 over its surface
  *   passages  the room's gaps, { id, routed, box: { min, max }, exits: [a, b] }: `routed` ones carry a bot route; the
@@ -189,7 +195,7 @@ export const BEDROOM = Object.freeze({
     patrolY: 450,
     pickup: { r: 40, above: 40 },
     routes: {
-        attack: { lanes: [120, 160], commitR: 160 },
+        attack: { lanes: [120, 160], commitR: 1500 },
         defend: {
             radius: 170, leash: 300,
             nodes: [
@@ -202,39 +208,39 @@ export const BEDROOM = Object.freeze({
             // Red (team 0) flies north, west of the middle, and crosses the desk eastbound
             { id: 'red.open', team: 0, role: 'attack', nodes: [
                 at(-100, 470, -560), at(-170, 600, -320), at(-150, 705, -120), at(-140, 705, 120), at(-250, 560, 380), at(-270, 450, 480),
-                at(-190, 400, 570), at(0, 393, 650),
+                at(-190, 370, 570), at(0, 350, 650),
             ] },
             { id: 'red.blade', team: 0, role: 'attack', nodes: [
                 at(-110, 470, -550), at(-170, 440, -300),
-                at(-130, 660, 0, { gate: { fan: true, arc: 0.6, hold: { x: -290, y: 453, z: -300, r: 60 } } }),
-                at(-110, 720, 170), at(-200, 600, 380), at(-270, 450, 480), at(-190, 400, 570), at(0, 393, 650),
+                at(-130, 660, 0, { gate: { fan: true, arc: 0.6, hold: { x: -300, y: 453, z: -400, r: 60 } } }),
+                at(-110, 720, 170), at(-200, 600, 380), at(-270, 450, 480), at(-190, 370, 570), at(0, 350, 650),
             ] },
             { id: 'red.underDesk', team: 0, role: 'attack', nodes: [
                 at(-120, 430, -540), at(-230, 330, -250), at(-140, 200, 60), at(-40, 80, 330), at(10, 20, 500),
                 at(-60, -5, 640, { passage: 'underDesk' }), at(-150, -5, 705, { passage: 'underDesk' }), at(-275, -5, 715, { passage: 'underDesk' }),
-                at(-310, 50, 620), at(-310, 220, 430), at(-240, 340, 290), at(-200, 393, 420), at(-190, 400, 570), at(0, 393, 650),
+                at(-310, 50, 620), at(-310, 220, 430), at(-240, 340, 290), at(-200, 393, 420), at(-190, 370, 570), at(0, 350, 650),
             ] },
             { id: 'red.carry', team: 0, role: 'carry', nodes: [
-                at(170, 400, 610), at(280, 440, 380), at(270, 450, 60), at(280, 420, -330), at(190, 290, -630), at(0, 261, -650),
+                at(-60, 330, 450), at(-80, 310, 250), at(-80, 290, 50), at(-70, 265, -200), at(-50, 240, -450), at(0, 218, -650),
             ] },
             // Blue (team 1) flies south, east of the middle, and crosses the bed westbound
             { id: 'blue.open', team: 1, role: 'attack', nodes: [
                 at(100, 470, 560), at(170, 600, 320), at(150, 705, 120), at(140, 705, -120), at(250, 520, -380), at(270, 360, -480),
-                at(190, 268, -570), at(0, 261, -650),
+                at(190, 240, -570), at(0, 218, -650),
             ] },
             { id: 'blue.blade', team: 1, role: 'attack', nodes: [
                 at(110, 470, 550), at(170, 440, 300),
-                at(130, 660, 0, { gate: { fan: true, arc: 0.6, hold: { x: 290, y: 453, z: 300, r: 60 } } }),
-                at(110, 720, -170), at(200, 580, -380), at(270, 400, -470), at(190, 268, -570), at(0, 261, -650),
+                at(130, 660, 0, { gate: { fan: true, arc: 0.6, hold: { x: 300, y: 453, z: 400, r: 60 } } }),
+                at(110, 720, -170), at(200, 580, -380), at(270, 400, -470), at(190, 240, -570), at(0, 218, -650),
             ] },
             { id: 'blue.underBed', team: 1, role: 'attack', nodes: [
                 at(120, 430, 540), at(250, 330, 250), at(230, 180, -20), at(90, 40, -180), at(40, -9, -300),
                 at(30, -9, -420, { passage: 'underBed' }), at(110, -9, -540, { passage: 'underBed' }), at(215, -9, -590, { passage: 'underBed' }),
                 at(305, -9, -590, { passage: 'underBed' }),
-                at(315, 70, -470), at(315, 200, -300), at(250, 261, -170), at(195, 270, -330), at(190, 268, -570), at(0, 261, -650),
+                at(315, 70, -470), at(315, 200, -300), at(250, 261, -170), at(195, 270, -330), at(190, 240, -570), at(0, 218, -650),
             ] },
             { id: 'blue.carry', team: 1, role: 'carry', nodes: [
-                at(-170, 280, -610), at(-280, 400, -380), at(-270, 450, -60), at(-280, 430, 330), at(-190, 400, 620), at(0, 393, 650),
+                at(150, 260, -400), at(220, 290, -180), at(240, 320, 30), at(210, 335, 260), at(150, 350, 480), at(0, 350, 650),
             ] },
         ],
     },
