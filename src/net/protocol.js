@@ -317,7 +317,8 @@ export const MSG = Object.freeze({
                           //        run: the wave run as in WAVE (co-op, once it has started); boss?: { kind, hp, maxHp } — the run's boss as the
                           //        server holds it, while the boss wave flies (as in HOST: whoever hosts brings it back at that hp);
                           //        a rotation room's also cur (the step's mode, a MODES key: mode stays 'rotation'), step (1-based) and steps (how
-                          //        many); its rules, team, arena, ctf and run are the current step's }
+                          //        many), cycle and cycleN (the cycle table so far and its number, as in SCORE); its rules, team, arena, ctf and run
+                          //        are the current step's }
     REJECT: 'reject',     // S→C  { reason } then close
     JOIN: 'join',         // S→C  { id, name, slot, team, pilot } (team: 0/1 in tdm, else null; pilot: the cleaned HELLO.pilot)
     LEAVE: 'leave',       // S→C  { id }
@@ -368,7 +369,9 @@ export const MSG = Object.freeze({
     WORLD_NEED: 'wneed',  // S→C  { token } — the room has no manifest yet: POST yours to /world?room=<mode:room>&token=<token> (single use, WORLD.tokenTtlMs)
     WORLD_OK: 'wok',      // S→C  { h } — your world matches the room's
     WORLD_BAD: 'wbad',    // S→C  { h, room } — your world's hash h differs from the room's: a different map (the server logs and counts it)
-    SCORE: 'score',       // S→C { score: [red, blue], stats: { 'p<id>' | 'b:<bot name>': { k, d, team } } } — after every shoot-down (also in WELCOME)
+    SCORE: 'score',       // S→C { score: [red, blue], stats: { 'p<id>' | 'b:<bot name>': { k, d, team } } } — after every shoot-down (also in WELCOME);
+                          //   a rotation room's also cycle: { 'p<id>': { k, d, caps, rets, waves, pts } } (the cycle table so far, humans in the room only —
+                          //   a pilot who has not scored since the cycle began may have no row) and cycleN (the cycle's number)
     MATCH: 'match',       // S→C match modes (MODES.match), at every phase change: { phase: 'warmup' | 'live' | 'sudden' | 'end', left: ms left
                           //   in this phase or null (no limit), scoreLimit, timeLimitMs }; 'end' adds winner (tdm 0 | 1 | null; pvp a pilot
                           //   key 'p<id>' or null), reason ('score' | 'time' | 'sudden' | 'draw'), score, stats, id (the match's number in
