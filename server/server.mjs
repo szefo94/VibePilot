@@ -409,6 +409,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         send(c, MSG.WELCOME, { units: room.units, unitHp: room.world.ready ? room.world.unitHp() : undefined, match: lifecycle(room) ? matchMsg(room) : null,
             scoreLimit: lifecycle(room) ? limits(room).scoreLimit : undefined, timeLimitMs: lifecycle(room) ? limits(room).timeLimitMs : undefined, rules: room.rules, id: c.id, slot: c.slot, team: c.team, score: room.score, stats: room.stats, mode: room.mode, room: room.name, seed: room.seed, hostId: room.hostId, spawn,
             cur: room.cur, step: room.rot ? room.rot.idx + 1 : undefined, steps: room.rot?.steps.length, // a rotation room: the step in force (its mode, its number, how many); everything else here is that step's
+            cycle: room.rot?.cycle.rows, cycleN: room.rot?.cycle.n, // … and the cycle table so far (D-36)
             world: room.world.ready ? 'ready' : 'pending', bots: room.sim?.roster() ?? [],
             arena: arenaFor(modeOf(room)) ?? undefined, ctf: room.flags ? room.flags.snapshot() : undefined, // the arena as data (OQ 9) and where the flags are
             run: room.run?.snapshot(), // co-op: the wave run as it stands
@@ -642,7 +643,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             broadcast(room, MSG.BOT_DOWN, { bot: id, name: bot.name, team: bot.team, gone: true });
             if (delete room.stats[`b:${bot.name}`]) statsChanged = true;
         }
-        if (statsChanged) broadcast(room, MSG.SCORE, { score: room.score, stats: room.stats });
+        if (statsChanged) sendScore(room);
         sendRoster(room);
     }
     /**
@@ -936,7 +937,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
                 broadcast(room, MSG.BOT_DOWN, { ...m, t: undefined, from: c.id }, c);
                 if (typeof m.name !== 'string') break;
                 if (m.gone) { // a player took this bot's place: its record goes with it
-                    if (delete room.stats[`b:${m.name.slice(0, 24)}`]) broadcast(room, MSG.SCORE, { score: room.score, stats: room.stats });
+                    if (delete room.stats[`b:${m.name.slice(0, 24)}`]) sendScore(room);
                     break;
                 }
                 {
@@ -1033,10 +1034,16 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         return { phase: m.phase, left: len > 0 ? Math.max(0, Math.round(len - m.ms)) : null, scoreLimit, timeLimitMs, id: room.matchNo, ep: room.epoch, ...(m.phase === 'end' ? m.end : {}),
             ...(room.nextRun && m.phase !== 'end' ? { retry: room.nextRun.startWave } : {}) }; // co-op: the run about to start begins at that wave (the vote)
     }
+    /**
+     * The SCORE message: the team scores and the kills / deaths table and, in a rotation room, the cycle table (D-36: `cycle` — every
+     * human's row, small numbers — and `cycleN`, the cycle's number), so a page's Cycle tab is never older than its scoreboard.
+     */
+    function scoreMsg(room) { return { score: room.score, stats: room.stats, ...(room.rot ? { cycle: room.rot.cycle.rows, cycleN: room.rot.cycle.n } : {}) }; }
+    function sendScore(room) { broadcast(room, MSG.SCORE, scoreMsg(room)); }
     /** Scores and kills/deaths back to zero, and everyone told. */
     function resetScore(room) {
         room.score = [0, 0]; room.stats = {};
-        broadcast(room, MSG.SCORE, { score: room.score, stats: room.stats });
+        sendScore(room);
     }
     /**
      * The room's match enters `phase`. Warmup: a fresh start — scores reset, the server's bots start over (level 1, near
@@ -1087,6 +1094,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         // A rotation room's cycle table: a team's win is its humans' (CYCLE_POINTS.win), a won run the whole wing's (run); a
         // draw and a lost run are nobody's. Then, after the last step, the table as the cycle ends (cycleEnd)
         if (room.rot) for (const c of room.players.values()) if (run ? run.won : (winner === 0 || winner === 1) && c.team === winner) addCycle(room, `p${c.id}`, null, run ? CYCLE_POINTS.run : CYCLE_POINTS.win);
+        if (room.rot) sendScore(room); // … the win's points are in the cycle table before the end carries it
         room.match.end = { winner, reason, score: [...room.score], stats: { ...room.stats }, xp: matchXp(room, winner, run), medals: matchMedals(room), ...run, ...cycleEnd(room) };
         if (run && unbench(room, [...room.players.keys()].map(id => `p${id}`))) syncBots(room); // the run is over: nobody watches from the bench through the results
         if (run) { room.boss = null; room.bossPos = null; } // … and its boss, defeated or not, is nobody's to bring back
@@ -1364,6 +1372,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         for (const ev of room.run.step(dtMs, ctx)) {
             if (ev.type === 'cleared') {
                 for (const c of room.players.values()) { payXp(room, `p${c.id}`, COOP_XP.wave * ev.w, 'objective'); addCycle(room, `p${c.id}`, 'waves', CYCLE_POINTS.wave); }
+                if (room.rot) sendScore(room); // the cleared wave's points are in the cycle table: the pages' Cycle tabs are told
                 log(paint('36', `≋ wave ${ev.w} cleared`) + paint('2', ` · ${room.key}`));
                 continue;
             }
@@ -1422,6 +1431,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         const done = room.run.onBossDefeated();
         if (!done) return;
         for (const p of room.players.values()) { payXp(room, `p${p.id}`, COOP_XP.boss, 'objective'); addCycle(room, `p${p.id}`, null, CYCLE_POINTS.boss); }
+        if (room.rot) sendScore(room); // the boss' points are in the cycle table
         for (const b of done.removed) broadcast(room, MSG.BOT_DOWN, { bot: b.id, name: b.name, team: 1 - (modeOf(room).humanTeam ?? 0), gone: true });
         sendRoster(room);
         broadcast(room, MSG.WAVE, room.run.snapshot());
@@ -1480,7 +1490,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         room.objective?.setScore(room.score); // D-15: two captures apart, one bot of each team changes sides of the field
         payXp(room, carrierKey, CTF_XP.capture, 'objective'); // before the limits, so the deciding capture is on the ledger
         addCycle(room, carrierKey, 'caps', CYCLE_POINTS.capture); // … and in a rotation room's cycle table (a human carrier's)
-        broadcast(room, MSG.SCORE, { score: room.score, stats: room.stats });
+        sendScore(room);
         log(paint('1;36', `⚑ ${pilotName(room, carrierKey)} captures for ${team ? 'Blue' : 'Red'} ${room.score.join(' : ')}`) + paint('2', ` · ${room.key}`));
         checkLimits(room, carrierKey);
     }
@@ -1559,7 +1569,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         if (credited && fits(killer)) rec(killer, killerTeam).k++;
         addCycle(room, victim, 'd'); // a rotation room's cycle table (humans only): a death is counted, a credited kill is a point
         if (credited) addCycle(room, killer, 'k', CYCLE_POINTS.kill);
-        broadcast(room, MSG.SCORE, { score: room.score, stats: room.stats });
+        sendScore(room);
         return credited;
     }
 

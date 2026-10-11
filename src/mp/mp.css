@@ -247,6 +247,14 @@ body.touch #match-end .me-medal { font-size: 9px; line-height: 1.3; padding: 0 4
 #scoreboard .sb-you td { color: #ffd23a; }
 #scoreboard .sb-bot { font-size: 10px; opacity: 0.55; }
 #scoreboard .sb-note { opacity: 0.7; font-size: 12px; }
+/* A rotation room's cycle table under the board (src/mp/scoreboard.js) and the cycle winner screen in the results panel (match.js) */
+#scoreboard .sb-cycle { --team: #ffd24d; margin-top: 16px; }
+#scoreboard .sb-cycle .sb-head { margin: 2px 0 6px; }
+#scoreboard .sb-pts { font-weight: bold; color: #ffd24d; }
+#scoreboard .sb-cycle td:not(:first-child), #scoreboard .sb-cycle th:not(:first-child) { text-align: right; }
+#match-end .me-cycle { color: #ffd24d; opacity: 1; }
+#match-end .me-bonus { font: 700 clamp(18px, 3vw, 26px) 'Orbitron', 'Share Tech Mono', sans-serif; color: #ffd24d; text-shadow: 0 0 10px rgba(255, 210, 77, 0.7); margin: 2px 0 6px; }
+#match-end .me-bonus:empty { display: none; }
 body.menu-open #scoreboard { display: none; }
 body.touch #scoreboard { inset: 4% 3%; padding: 8px 10px; }
 body.touch #scoreboard .sb-teams { gap: 10px; }

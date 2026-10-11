@@ -1552,6 +1552,37 @@ try {
         check('rotationSwitchCoopOnClient', toCoop && waving && coop.cur === 'coop' && coop.step === 3 && coop.team === 0 && coop.peers.some(([id, t]) => id === r2Id && t === 0) && coop.hostileFire === true && coop.levelCap === 3
             && coop.arena === null && coop.flags === null && coop.bigVisible.every(v => v === false) && coop.wall === false && coop.masts === 0 && coop.wave?.w === 1 && /WAVE 1 \/ 5/.test(coop.wave.text) && !coop.wave.hidden
             && /Co-op · step 3\/3/.test(coop.chip) && coop.notes.includes('Next up: Co-op'), { ...coop, notes: coop.notes });
+
+        // rotationCycleScreen (D-36): the server's SCORE carries the cycle table to the page; the last step's MATCH end with a cycle
+        // turns the results panel into the cycle winner screen for its last seconds, and the winner's career gets the bonus once
+        // (the same end handled again adds nothing); the Tab scoreboard gains the Cycle section, a pilot without a row drawn with zeros
+        const pr = `p${coop.id}`;
+        const real = await until(R, async k => { const c = (await import('./src/net/net.js')).net.cycle?.[k]; return !!c && c.k === 1 && c.pts >= 6; }, pr, 30000);
+        const cyc = await R.evaluate(async () => {
+            const M = await import('./src/mp/match.js'), { net } = await import('./src/net/net.js'), { MP_BONUS } = await import('./src/career/catalog.js'), { careerView } = await import('./src/career/career.js');
+            const me = `p${net.id}`, end = { phase: 'end', winner: 0, reason: 'score', score: [1, 0], stats: {}, xp: {}, left: 10500, id: 3, ep: 'cyc',
+                cycle: { n: 1, rows: { [me]: { k: 4, d: 1, caps: 2, rets: 0, waves: 3, pts: 28 }, p999: { k: 1, d: 3, caps: 0, rets: 0, waves: 3, pts: 10 } }, winners: [me], bonus: 500, ms: 10000 } };
+            const xp = () => careerView().xp, x0 = xp();
+            M.handleMatch(end);
+            const x1 = xp();
+            M.handleMatch(end);                                                            // the same end again: no second bonus
+            const x2 = xp();
+            // the scoreboard, drawn at once: a live SCORE must not replace the table between setting it and reading it
+            const S = await import('./src/mp/scoreboard.js'), was = net.cycle, wasN = net.cycleN;
+            net.cycle = end.cycle.rows; net.cycleN = 1;
+            S.setScoreboard(true);
+            const board = document.getElementById('scoreboard'), rows = [...board.querySelectorAll('.sb-cycle tbody tr')].map(tr => [...tr.cells].map(c => c.textContent));
+            const heading = board.querySelector('.sb-cycle h3')?.textContent ?? '';
+            S.setScoreboard(false);
+            net.cycle = was; net.cycleN = wasN;
+            return { gain: [x1 - x0, x2 - x1], bonus: Math.round(500 * MP_BONUS), rows, heading, me: net.name, peer: [...net.peers.values()].map(p => p.name) };
+        });
+        const screen = await until(R, () => /CYCLE 1 COMPLETE/.test(document.getElementById('match-end')?.textContent ?? '') && /\+500 XP/.test(document.getElementById('match-end')?.textContent ?? '') && !document.getElementById('match-end').hidden, undefined, 3000);
+        const panel = await R.evaluate(() => document.getElementById('match-end').innerText.replace(/\s+/g, ' '));
+        check('rotationCycleScreen', real && screen && /CYCLE 1 COMPLETE/.test(panel) && /ROT WINS THE CYCLE/.test(panel) && /\+500 XP/.test(panel) && /Next cycle in/.test(panel) && /28 pts/.test(panel)
+            && cyc.gain[0] === cyc.bonus && cyc.gain[1] === 0
+            && cyc.heading === 'Cycle 1' && cyc.rows[0]?.[0] === cyc.me && cyc.rows[0][5] === '28' && cyc.rows.some(r => r[0] === cyc.peer[0] && r.slice(1).every(v => v === '0')),
+        { real, screen, panel, cyc });
         // rotationNoVoteBox (broken-windows entry 3): a co-op step of a rotation room that is lost opens no vote box — the server
         // holds no vote there, the room moves on; a plain co-op room's box is coopRunVote's
         const vote = await R.evaluate(async () => {

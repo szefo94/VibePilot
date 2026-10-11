@@ -5,7 +5,9 @@
  * deaths, then the name (D-04); a bot's row carries a small grey BOT badge and its tier stars (★ weak … ★★★ ace).
  * Your own row is marked, with your ping in the header. A player's name carries their rank insignia (D-04; bots have none).
  * The mode is the room's current one (modeState.js curMode()): a rotation room's step names the board, and a co-op room's two
- * sides are called by their names (the Wing, the Enemy) with no score pair.
+ * sides are called by their names (the Wing, the Enemy) with no score pair. A rotation room adds the Cycle section under the
+ * board (D-36): a row for every human — zeros for one the server has no row for yet — with kills, deaths, captures, waves and
+ * points over the cycle so far (net.cycle, from the server's SCORE), best first; the cycle's number is net.cycleN.
  */
 import { TEAMS } from '../net/protocol.js';
 import { net } from '../net/net.js';
@@ -51,6 +53,22 @@ export function scoreboardRows() {
     return rows.sort((a, b) => b.k - a.k || a.d - b.d || a.name.localeCompare(b.name));
 }
 
+/** Humans of the room by key: you, then every peer — the cycle table has a row for each, zeros where the server has none yet. */
+function cycleRows() {
+    const table = net.cycle ?? {}, humans = new Map([[`p${net.id}`, { name: net.name, you: true }]]);
+    for (const peer of net.peers.values()) humans.set(`p${peer.id}`, { name: peer.name, you: false });
+    for (const key of Object.keys(table)) if (!humans.has(key)) humans.set(key, { name: 'pilot', you: false }); // a row whose pilot is not here (yet): 'pilot'
+    const rows = [...humans].map(([key, h]) => ({ key, ...h, k: 0, d: 0, caps: 0, rets: 0, waves: 0, pts: 0, ...table[key] }));
+    return rows.sort((a, b) => b.pts - a.pts || b.k - a.k || a.name.localeCompare(b.name));
+}
+/** The Cycle section of a rotation room (D-36): everyone's kills, deaths, captures, waves and points over the cycle so far, best first. */
+function cycleSection() {
+    const mode = curMode();
+    const body = cycleRows().map(r => `<tr class="${r.you ? 'sb-you' : ''}"><td>${esc(r.name)}</td><td>${r.k}</td><td>${r.d}</td><td>${r.caps}</td><td>${r.waves}</td><td class="sb-pts">${r.pts}</td></tr>`).join('');
+    return `<div class="sb-cycle"><h3>Cycle ${esc(net.cycleN ?? 1)}</h3><div class="sb-head">Rotation · step ${esc(net.step ?? 1)}/${esc(net.steps ?? 1)} · ${esc(mode.label)}</div>
+        <table><thead><tr><th>Pilot</th><th>K</th><th>D</th><th>Caps</th><th>Waves</th><th>Pts</th></tr></thead><tbody>${body}</tbody></table></div>`;
+}
+
 function render() {
     const mode = curMode(), teams = mode.teams, rows = scoreboardRows();
     const table = list => `<table><thead><tr><th>Pilot</th><th>K</th><th>D</th><th>K/D</th><th></th></tr></thead><tbody>${list.map(r =>
@@ -62,7 +80,7 @@ function render() {
     board.innerHTML = (teams
         ? `${head}<div class="sb-score">${score}${status ? ` <span class="sb-limit">${esc(status)}</span>` : ''}</div>
            <div class="sb-teams">${[0, 1].map(t => `<section style="--team:${TEAMS[t].css}"><h3>${esc(teamName(t))}${t === net.team ? ' (yours)' : ''}</h3>${table(rows.filter(r => r.team === t))}</section>`).join('')}</div>`
-        : `${head}${table(rows)}`);
+        : `${head}${table(rows)}`) + (net.steps ? cycleSection() : '');
 }
 /** Show or hide the scoreboard (kept fresh while it is open). */
 export function setScoreboard(on) {

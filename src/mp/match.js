@@ -18,14 +18,18 @@
  * modeState.js curMode(), so a rotation room can change it under this module. Under a lost run's results waveHud.js also
  * opens the vote (restart or retry); it goes when the results go (hideMatchEnd). When the vote was for a retry the server
  * says so in the next warmup and live (MATCH retry: n), and the banner and the start notice name that wave.
+ * The last step of a rotation room (D-36) ends with a cycle in its MATCH end ({ n, rows, winners, bonus, ms }) and its results
+ * last `ms` longer: the results show as usual, and for those last seconds the panel turns into the cycle winner screen —
+ * 'CYCLE n COMPLETE', who won it, the +bonus XP for a winner and the top five of the cycle table, then 'Next cycle in n s'. The
+ * winner's bonus is committed once per cycle (careerLink.js commitCycle), at the live end only, never from a WELCOME copy.
  */
 import { LIMITS, MSG, TEAMS } from '../net/protocol.js';
-import { net, onNet } from '../net/net.js';
+import { cleanCycle, net, onNet } from '../net/net.js';
 import { runHooks } from '../game/hooks.js';
 import { resetProgression } from '../game/progression.js';
 import { showNotification } from '../ui/notifications.js';
 import { MEDALS, MP_BONUS, RANKS } from '../career/catalog.js';
-import { commitMatchEnd, matchKey } from './careerLink.js';
+import { commitCycle, commitMatchEnd, matchKey } from './careerLink.js';
 import { careerPilot } from '../career/career.js';
 import { insigniaCanvas } from '../ui/insignia.js';
 import { curMode } from './modeState.js';
@@ -37,6 +41,7 @@ const el = document.createElement('div');
 el.id = 'match-end'; el.hidden = true; el.setAttribute('role', 'status');
 document.body.append(hud, el);
 let current = null, endsAt = 0, timer = null, committed = null; // committed: { key, res } — the last end this page committed (matchKey)
+let cycleOn = false; // the results panel shows the cycle winner screen (the end has a cycle and its last seconds are on)
 
 const pilotName = key => {
     if (typeof key !== 'string') return 'pilot';
@@ -200,12 +205,14 @@ export function careerLines(career, draw, medals = []) {
  */
 export function showMatchEnd(m, career = null) {
     if (m.kind === 'run') { // a co-op wave run: the grade, the run's numbers, the wing (waveHud.js)
+        cycleOn = false;
         renderRunEnd(el, m, career);
         el.hidden = false;
         tick();
         return;
     }
     closeRunVote(); // not a run's results: no vote under them
+    cycleOn = false;
     const draw = m.winner === null || m.winner === undefined;
     const pilotWin = !draw && typeof m.winner === 'string';
     const team = !draw && !pilotWin ? TEAMS[m.winner === 1 ? 1 : 0] : null; // never TEAMS[null]: a draw has no team
@@ -238,8 +245,52 @@ export function showMatchEnd(m, career = null) {
     el.hidden = false;
     tick();
 }
+
+/** A MATCH end's cycle as the page keeps it, or null: the cycle's number, its table, its winners (human keys) and the bonus — all checked. */
+function cycleOf(m) {
+    const c = m?.cycle;
+    if (!c || typeof c !== 'object' || !Number.isInteger(c.n) || c.n < 1) return null;
+    return { n: c.n, rows: cleanCycle(c.rows) ?? {}, winners: Array.isArray(c.winners) ? c.winners.filter(k => typeof k === 'string' && HUMAN_KEY.test(k)).slice(0, LIMITS.maxPlayers) : [],
+        bonus: Number.isFinite(c.bonus) && c.bonus > 0 ? Math.round(c.bonus) : 0, ms: Number.isFinite(c.ms) && c.ms > 0 ? Math.min(c.ms, 60000) : 10000 };
+}
+/** Seconds the cycle winner screen takes at the end of the results (the server's `cycle.ms`, 10 s). */
+const cycleSeconds = m => Math.round((cycleOf(m)?.ms ?? 10000) / 1000);
+/**
+ * The cycle winner screen in the results panel: CYCLE n COMPLETE, the winners' names (textContent), '+bonus XP' for a winner (this
+ * pilot's career gets it × the multiplayer bonus, once: careerLink.js commitCycle), the top five of the table by points — pilot,
+ * points, kills / captures / waves — and the countdown to the next cycle.
+ */
+function showCycleEnd(m) {
+    const c = cycleOf(m);
+    if (!c) return;
+    cycleOn = true;
+    closeRunVote();
+    const mine = c.winners.includes(`p${net.id}`);
+    el.style.setProperty('--team', '#ffd24d');
+    el.classList.remove('me-wide');
+    el.innerHTML = '<div class="me-kicker me-cycle"></div><div class="me-winner"></div><div class="me-bonus"></div><div class="me-next">Next cycle in <b></b> s</div>';
+    el.querySelector('.me-kicker').textContent = `CYCLE ${c.n} COMPLETE`;
+    el.querySelector('.me-winner').textContent = c.winners.length ? `${c.winners.map(k => pilotName(k).toUpperCase()).join(' & ')} WIN${c.winners.length > 1 ? '' : 'S'} THE CYCLE` : 'NO CYCLE WINNER';
+    el.querySelector('.me-bonus').textContent = mine && c.bonus > 0 ? `+${c.bonus} XP` : '';
+    const top = Object.entries(c.rows).map(([key, r]) => ({ key, name: pilotName(key), ...r }))
+        .sort((a, b) => b.pts - a.pts || b.k - a.k || a.name.localeCompare(b.name)).slice(0, 5);
+    if (top.length) {
+        const box = document.createElement('div'), cap = document.createElement('div'), ol = document.createElement('ol');
+        box.className = 'me-list me-cyc-box'; cap.className = 'me-cap'; cap.textContent = 'Pilot · Pts · K / Caps / Waves'; ol.className = 'me-pilots me-cyc';
+        for (const r of top) {
+            const li = document.createElement('li'), name = document.createElement('span'), line = document.createElement('span');
+            if (r.key === `p${net.id}`) li.className = 'me-you';
+            name.className = 'me-name'; name.textContent = r.name;
+            line.className = 'me-line'; line.textContent = `${r.pts} pts · ${r.k}K / ${r.caps} caps / ${r.waves} waves`;
+            li.append(name, line); ol.append(li);
+        }
+        box.append(cap, ol);
+        el.querySelector('.me-next').before(box);
+    }
+    el.hidden = false;
+}
 /** The results are over (or there are none to show). */
-export function hideMatchEnd() { el.hidden = true; closeRunVote(); } // a lost run's vote goes with its results
+export function hideMatchEnd() { el.hidden = true; cycleOn = false; closeRunVote(); } // a lost run's vote goes with its results
 
 /** Countdowns: the HUD banner and the results screen. */
 function tick() {
@@ -249,6 +300,8 @@ function tick() {
         hud.textContent = text;
         hud.toggleAttribute('data-empty', !text); // a live run without a time limit: nothing to say — the banner makes room (mp.css)
     }
+    // A rotation room's last step: the results, then — for the cycle's own seconds — the cycle winner screen
+    if (current.phase === 'end' && current.cycle && !cycleOn && !el.hidden && secondsLeft() !== null && secondsLeft() <= cycleSeconds(current)) showCycleEnd(current);
     const b = !el.hidden && el.querySelector('.me-next b');
     if (b) b.textContent = secondsLeft() ?? 0;
 }
@@ -269,6 +322,7 @@ export function handleMatch(m, welcome = false) {
         hud.hidden = true;
         const res = welcome ? null : commitMatchEnd(current), key = matchKey(current);
         if (res) committed = { key, res };
+        if (!welcome) commitCycle(current); // a rotation's last step: the cycle winner's bonus, once per cycle
         showMatchEnd(current, committed && key !== null && committed.key === key ? committed.res : null);
     }
     else { hideMatchEnd(); hud.hidden = false; }

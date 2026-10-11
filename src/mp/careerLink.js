@@ -18,11 +18,13 @@
  *                       in a match mode only while the match is live (or in sudden death), and once per match (WR-03)
  * In a match mode the lifetime kills (units included) and deaths count only while the match is live or in sudden death,
  * as the server scores them: warmup and results kills are free flight (WR-03).
+ * A rotation room's cycle winner (commitCycle) gets the cycle bonus × MP_BONUS once per cycle, from the last step's MATCH end.
  */
 import { MSG } from '../net/protocol.js';
 import { net, onNet } from '../net/net.js';
 import { curMode, onModeChange } from './modeState.js';
 import { MEDALS, MP_BONUS, NEMESIS_BONUS_XP } from '../career/catalog.js';
+import { CYCLE_BONUS_XP } from '../net/rotation.js';
 import { addCareerXp, careerMode, careerRank, countDeath, countKill, countMedal, flush, nemesis, recordMatch, recordRun, scheduleFlush, setCareerMode, tallyDowned } from '../career/career.js';
 import { showNotification } from '../ui/notifications.js';
 import { radioSay } from '../ui/questHud.js';
@@ -70,6 +72,26 @@ export function commitMatchEnd(m) {
     }
     flush(); // the results are a flush point (recordMatch and recordRun flush too; a second flush with nothing pending writes nothing)
     return { line, careerXp: Math.round(total * MP_BONUS), rank: careerRank() };
+}
+
+/**
+ * The cycle winner's bonus (D-36): the last step's MATCH end of a rotation room carries cycle { n, winners, bonus } and the server
+ * never pays it — this pilot's career does, if it is among the winners, once per cycle (ep and n: a cycle seen before a server
+ * restart doesn't block a new one), as the bonus × MP_BONUS, never more than CYCLE_BONUS_XP. Called for a live end only, never
+ * for the WELCOME copy of one. → whether the bonus went into the career.
+ */
+export function commitCycle(m) {
+    const c = m?.cycle;
+    if (!c || typeof c !== 'object' || !Number.isInteger(c.n) || c.n < 1) return false;
+    const key = `${typeof m.ep === 'string' ? m.ep.slice(0, 40) : ''}:cycle:${c.n}`;
+    if (committed.has(key)) return false;
+    committed.add(key);
+    if (!Array.isArray(c.winners) || !c.winners.includes(`p${net.id}`) || !(c.bonus > 0) || !Number.isFinite(c.bonus)) return false;
+    const xp = Math.round(Math.min(c.bonus, CYCLE_BONUS_XP) * MP_BONUS);
+    addCareerXp(xp, 'mp-cycle');
+    scheduleFlush();
+    showNotification(`★ Cycle winner +${xp} career XP`, true, { local: true });
+    return true;
 }
 
 // --- The nemesis in multiplayer ---
