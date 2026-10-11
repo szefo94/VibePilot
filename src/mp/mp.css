@@ -100,6 +100,16 @@ body:has(#conquered-panel .has-content) #match-hud[hidden] + #wave-hud, body:has
 body.menu-open #wave-hud { display: none; }
 body.touch #wave-hud { top: 28px; font-size: 10px; padding: 3px 8px; max-width: 46vw; }
 body.touch #match-hud[hidden] + #wave-hud, body.touch #match-hud[data-empty] + #wave-hud { top: 6px; }
+/* … its parts: the wing's pool of lives beside the wave (red at one a pilot or fewer) and, in the breather, the READY button —
+   the one part of the banner that takes a click or a touch (44 px: a thumb's size) */
+#wave-hud .wave-pool { margin-left: 0.9em; }
+#wave-hud .wave-pool:empty { display: none; }
+#wave-hud .wave-pool.low { color: var(--hud-red, #ff4d4d); font-weight: bold; }
+#wave-hud .wave-ready { display: block; margin: 6px auto 2px; min-width: 160px; min-height: 44px; padding: 6px 18px; pointer-events: auto; cursor: pointer;
+    font: bold 14px 'Share Tech Mono', 'Courier New', monospace; letter-spacing: 0.12em; text-transform: uppercase;
+    color: #04140a; background: var(--hud-amber, #ffbf3c); border: 1px solid var(--hud-amber, #ffbf3c); border-radius: 3px; }
+#wave-hud .wave-ready[hidden] { display: none; }
+#wave-hud .wave-ready:disabled { color: var(--hud-amber, #ffbf3c); background: transparent; cursor: default; }
 
 /* Capture the flag (src/mp/ctf.js): the arena's warning line, top centre under the match banner — TURN BACK with its countdown
    in the caution band, OUT OF BOUNDS past the wall (white on red), the artillery's countdown for a shelled flag carrier.

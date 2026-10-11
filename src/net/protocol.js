@@ -266,7 +266,9 @@ export const MSG = Object.freeze({
                           //   send it for a player still flying, when it was rammed: that page goes down.
                           //   wall: true — the pose the server accepted lies past the arena's hard bounds (ctf); flak: true — the stalemate's
                           //   artillery has dealt this carrier its whole max HP. Both are the server's own word, sent for a player still
-                          //   flying, and nobody's kill: by, byTeam and bot are null, whatever hit that pilot before)
+                          //   flying, and nobody's kill: by, byTeam and bot are null, whatever hit that pilot before.
+                          //   spectate: true (co-op) — no respawn follows: the wing's pool is empty, or the pilot joined during a wave
+                          //   (then by, byTeam and bot are null and it was never flying); it comes back at the breather)
     SPAWN: 'spawn',       // S→C  { p, q } — respawn here (random point near your slot, respawnPoint())
     FIRE: 'fire',         // relay { w: FIRE_WEAPONS, p, p2?, d?, v?, tg?, tb? } → others get { from, … } — shots to draw (src/mp/remoteFx.js);
                           //   tb: id of the server bot a player missile is locked on (so the bot can react to it)
@@ -327,9 +329,14 @@ export const MSG = Object.freeze({
                           //   the speaker's; by its name on the roster (BOT_ROSTER). Nothing else is in the message
     WAVE: 'wave',         // S→C co-op { w, of, state: 'wave' | 'breather' | 'won' | 'lost', left?: ms of the breather still to go, kind: 'wing' |
                           //   'ground' | 'boss', from: 'north' | 'south' | 'east' | 'west' (the side wave w came from; north is +z), tiers:
-                          //   { hard, medium, easy } (wave w's wing, in pilots), alive: its enemies in the air, queued: those still to come in } —
+                          //   { hard, medium, easy } (wave w's wing, in pilots), alive: its enemies in the air, queued: those still to come in,
+                          //   pool: the wing's lives left, livesUsed, ready: ['p<id>'] (ready for the next wave, this breather), spectating:
+                          //   ['p<id>'] (down with no respawn until the breather), revive?: ['p<id>'] (they fly again now) } —
                           //   the wave run, whenever it changes: a new wave, queued enemies coming in as others fall, the breather after a
-                          //   cleared wave, the won run (then MATCH 'end' follows) — and as WELCOME.run for a joiner
+                          //   cleared wave, a life spent, a pilot benched or ready, the won or lost run (then MATCH 'end' follows) — and as
+                          //   WELCOME.run for a joiner
+    READY: 'ready',       // C→S co-op {} — this pilot is ready for the next wave (breather only; one per pilot, from a living one; the breather
+                          //   ends when every living human is ready)
     XP: 'xp',             // S→C match modes, to the earning pilot only: { xp, src: 'kill' | 'objective' | 'medal', medal? } — personal match
                           //   XP as it is earned in a live match (D-17: the career keeps it even if the pilot leaves before the end)
     // Host-run boss (src/mp/plot.js; the co-op boss wave, plan 07; also PvP's host): the host runs the boss and minions; the others show and join in

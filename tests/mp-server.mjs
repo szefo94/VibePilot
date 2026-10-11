@@ -2213,7 +2213,7 @@ await tlsSrv.close();
     const late = await join('Late', 'run');
     check('coopWelcome', c1.first.team === 0 && c2.first.team === 0 && c2.first.players[0]?.team === 0 && c1.first.rules?.waves === 6 && c1.first.rules.loneWolf === false && c1.first.rules.difficulty === 0
         && c1.first.match?.phase === 'live' && c1.first.match.left === null && c1.first.run === undefined && c1.first.hostId === c1.first.id && before.phase === 'live' && !before.run && !before.sim && before.waves === 0
-        && late.first.team === 0 && late.first.run?.w === 1 && late.first.run.of === 6 && late.first.run.state === 'wave' && late.first.world === 'ready',
+        && late.first.team === 0 && late.first.run?.w === 1 && late.first.run.of === 6 && late.first.run.state === 'wave' && late.first.run.pool === 6 && late.first.world === 'ready',
     { teams: [c1.first.team, c2.first.team, late.first.team], rules: c1.first.rules, match: c1.first.match, before, run: late.first.run });
 
     // coopEnemiesSpawn (COOP-03): the wave is the shared curve's wing for the humans present, on team 1; the director fills
@@ -2221,7 +2221,7 @@ await tlsSrv.close();
     check('coopEnemiesSpawn', status === 200 && want.total === 4 && enemies0 === want.total && allies0 === 5 - 2 && w1?.w === 1 && w1.of === 6 && w1.kind === 'wing' && w1.state === 'wave'
         && w1.alive === want.total && w1.queued === 0 && JSON.stringify(w1.tiers) === JSON.stringify({ hard: want.hard, medium: want.medium, easy: want.easy }) && ['north', 'east', 'south', 'west'].includes(w1.from)
         && waves(c1)[0]?.w === 1 && roster.filter(b => b.team === 1).length === want.total && roster.filter(b => b.team === 0).length === 3
-        && team('run', 0).length === 2 && room('run').director.slots[1].length === 0 && room('run').sim.objective === null,
+        && team('run', 0).length === 3 && room('run').director.slots[1].length === 0 && room('run').sim.objective === null, // the late joiner watches wave 1: no allied bot leaves for it yet (coopSpectateJoin)
     { status, want, enemies0, allies0, w1, roster: roster.map(b => `${b.team}:${b.tier}`), alliesNow: team('run', 0).length });
 
     // coopWaveClears (COOP-01): the last enemy of a wave down → the breather (20 s on the match clock) and the wave's XP to
@@ -2238,8 +2238,9 @@ await tlsSrv.close();
     const w2 = waves(late).find(m => m.w === 2), want2 = wing(2, 3);
     check('coopWaveClears', br?.w === 1 && br.left > 0 && br.left <= COOP.breatherMs && br.alive === 0 && br.queued === 0 && held === 'breather' && gone === 0 && !early
         && paid.every(list => list.length === 1 && list[0].xp === COOP_XP.wave && list[0].src === 'objective') && COOP_XP.wave === 50
-        && w2?.w === 2 && w2.alive + w2.queued === want2.total && team('run', 1).length === want2.total && room('run').run.w === 2,
-    { br, paid, gone, held, early, w2, want2 });
+        && w2?.w === 2 && w2.alive + w2.queued === want2.total && team('run', 1).length === want2.total && room('run').run.w === 2
+        && br.revive?.join() === `p${late.first.id}` && team('run', 0).length === 2 && got(late, MSG.SPAWN).length === 1, // the breather brought the late joiner in, for the weakest allied bot
+    { br, paid, gone, held, early, w2, want2, allies: team('run', 0).length });
 
     // coopEnemyNotTallied (Pitfall 5, T-04-17): an enemy of the run never gets a row in the kills / deaths table — shot down
     // by a human (whose kill and XP count), crashed, or as the killer of a human; an allied bot keeps its row
@@ -2309,6 +2310,149 @@ await tlsSrv.close();
     await upload(wolf, 'wolf');
     check('coopLoneWolf', wolf.first.rules.loneWolf === true && listed === 0 && team('wolf', 0).length === 0 && team('wolf', 1).length === wing(1, 1).total && room('wolf').director.slots[0].length === 0
         && room('wolf').run.result().loneWolf === true, { listed, allies: team('wolf', 0).length, enemies: team('wolf', 1).length });
+
+
+    // --- Plan 06: the shared pool, the bench, READY, the lost run (COOP-02, D-20, D-21, D-24, D-30) ------------------------
+    const pl = (key, c) => room(key).players.get(c.first.id), pk = c => `p${c.first.id}`;
+    const lastWave = c => waves(c).at(-1);
+
+    // coopPoolDown (COOP-02, T-04-22): two humans share six lives. A human down in a wave takes one — everyone sees the
+    // pool — and is back after LIMITS.respawnMs; with the pool empty the next one gets no SPAWN: it is benched (DOWN
+    // spectate, the room's record) while the other still flies; the breather brings it back
+    const p1 = await join('PoolA', 'pool', { ts: 2 }), p2 = await join('PoolB', 'pool');
+    await upload(p1, 'pool');
+    await until(() => waves(p2).length > 0, 3000);
+    const pool0 = lastWave(p2)?.pool, spawns1 = got(p1, MSG.SPAWN).length;
+    p1.ws.send(encode(MSG.DOWN, {}));
+    const t1 = Date.now();
+    await until(() => lastWave(p2)?.pool === 5 && lastWave(p1)?.pool === 5, 3000);
+    const afterOne = lastWave(p2), down1 = got(p2, MSG.DOWN).find(d => d.id === p1.first.id), rec1 = { respawnAt: pl('pool', p1).respawnAt, spectating: !!pl('pool', p1).spectating };
+    room('pool').run._debugPool(0);
+    const spawns2 = got(p2, MSG.SPAWN).length;
+    p2.ws.send(encode(MSG.DOWN, {}));
+    const t2 = Date.now();
+    await until(() => got(p1, MSG.DOWN).some(d => d.id === p2.first.id), 3000);
+    const down2 = got(p1, MSG.DOWN).find(d => d.id === p2.first.id);
+    await until(() => (lastWave(p1)?.spectating ?? []).includes(pk(p2)), 3000);
+    const benchedWave = lastWave(p1), rec2 = { respawnAt: pl('pool', p2).respawnAt, spectating: pl('pool', p2).spectating, alive: pl('pool', p2).alive };
+    await until(() => got(p1, MSG.SPAWN).length > spawns1, 4000);               // the first pilot is back after its three seconds
+    const backMs = Date.now() - t1, heldAfterBoth = room('pool').run.state;      // one on its way back, one benched, the pool empty: no loss
+    await wait(Math.max(0, LIMITS.respawnMs + 700 - (Date.now() - t2)));        // … and the benched one is not, well past a respawn
+    const noSpawn = got(p2, MSG.SPAWN).length === spawns2 && pl('pool', p2).alive === false && room('pool').run.state === 'wave';
+    p2.ws.send(encode(MSG.DOWN, {}));                                           // a benched pilot's DOWN and READY are nothing
+    p2.ws.send(encode(MSG.READY, {}));
+    await barrier(p2);
+    const quiet = room('pool').run.snapshot();
+    sweep('pool');
+    await until(() => got(p2, MSG.SPAWN).length > spawns2, 3000);               // the breather: the benched pilot flies again
+    const brPool = waves(p2).find(m => m.state === 'breather'), rec3 = { spectating: pl('pool', p2).spectating, alive: pl('pool', p2).alive };
+    check('coopPoolDown', pool0 === 6 && afterOne.pool === 5 && afterOne.livesUsed === 1 && afterOne.spectating.length === 0 && down1 && down1.spectate === undefined
+        && rec1.spectating === false && Number.isFinite(rec1.respawnAt) && backMs >= LIMITS.respawnMs - 150 && backMs <= 4000
+        && down2?.spectate === true && benchedWave.pool === 0 && benchedWave.spectating.join() === pk(p2) && rec2.respawnAt === Infinity && rec2.spectating === true && rec2.alive === false
+        && heldAfterBoth === 'wave' && noSpawn && quiet.pool === 0 && quiet.livesUsed === 1 && quiet.ready.length === 0
+        && brPool?.revive?.join() === pk(p2) && brPool.spectating.length === 0 && rec3.spectating === false && rec3.alive === true && LIMITS.respawnMs === 3000,
+    { pool0, afterOne, down1, rec1, backMs, down2, benchedWave, rec2, heldAfterBoth, noSpawn, quiet, brPool, rec3 });
+
+    // coopSpectateJoin (D-30): a third human joining during a wave gets the run in WELCOME and then its own DOWN with
+    // spectate — no SPAWN — and watches; the pool grows by one, not three; the wing keeps its three allied bots until the
+    // breather, when the newcomer flies and the weakest bot leaves. An allied bot's death never takes a life (D-21); and
+    // leaving and joining again is worth no life
+    const s1 = await join('SpecA', 'spec'), s2 = await join('SpecB', 'spec');
+    await upload(s1, 'spec');
+    await until(() => waves(s2).length > 0, 3000);
+    const s3 = await join('SpecC', 'spec');
+    await until(() => got(s3, MSG.DOWN).some(d => d.id === s3.first.id) && lastWave(s1)?.pool === 7, 3000);
+    const ownDown = got(s3, MSG.DOWN).find(d => d.id === s3.first.id), seenDown = got(s1, MSG.DOWN).find(d => d.id === s3.first.id);
+    const order = s3.inbox.filter(m => m.t === MSG.WELCOME || (m.t === MSG.DOWN && m.id === s3.first.id)).map(m => m.t).join();
+    const specRec = { alive: pl('spec', s3).alive, spectating: pl('spec', s3).spectating, respawnAt: pl('spec', s3).respawnAt };
+    const alliesDuring = team('spec', 0).length, poolJoin = room('spec').run.snapshot();
+    room('spec').sim.downBot(team('spec', 0).find(b => b.alive).id, null);      // an allied bot goes down: the pool is the humans'
+    await wait(150);
+    const poolAfterAlly = room('spec').run.snapshot().pool;
+    s3.ws.close();
+    await until(() => room('spec').players.size === 2, 3000);
+    const s4 = await join('SpecC', 'spec');                                     // the same pilot again: benched again, and no second life
+    await until(() => got(s4, MSG.DOWN).some(d => d.id === s4.first.id), 3000);
+    const poolRejoin = room('spec').run.snapshot(), spawnsSpec = got(s4, MSG.SPAWN).length, alliesRejoin = team('spec', 0).length;
+    await wait(300);
+    const stillDown = got(s4, MSG.SPAWN).length === spawnsSpec && pl('spec', s4).alive === false;
+    sweep('spec');
+    await until(() => got(s4, MSG.SPAWN).length > spawnsSpec && team('spec', 0).length === 2, 3000);
+    const brSpec = waves(s4).find(m => m.state === 'breather'), flies = { alive: pl('spec', s4).alive, spectating: pl('spec', s4).spectating, late: !!pl('spec', s4).late };
+    check('coopSpectateJoin', s3.first.t === MSG.WELCOME && s3.first.run?.state === 'wave' && s3.first.run.pool === 6 && order === 'welcome,down' && ownDown?.spectate === true && ownDown.by === null && seenDown?.spectate === true
+        && specRec.alive === false && specRec.spectating === true && specRec.respawnAt === Infinity && got(s3, MSG.SPAWN).length === 0
+        && alliesDuring === 3 && poolJoin.pool === 7 && poolJoin.spectating.join() === pk(s3) && poolJoin.livesUsed === 0 && poolAfterAlly === 7
+        && poolRejoin.pool === 7 && poolRejoin.spectating.join() === pk(s4) && alliesRejoin === 3 && stillDown
+        && brSpec?.revive?.join() === pk(s4) && flies.alive === true && flies.spectating === false && flies.late === false && team('spec', 0).length === 2 && room('spec').run.snapshot().pool === 8,
+    { order, ownDown, specRec, alliesDuring, poolJoin, poolAfterAlly, poolRejoin: poolRejoin.pool, alliesRejoin, stillDown, brSpec, flies, allies: team('spec', 0).length });
+
+    // coopReadySkip (D-24, T-04-20): in a breather READY from every living human starts the next wave at once — one alone
+    // does not, READY twice is one READY, READY during a wave or from a pilot who is down is nothing. A death in the
+    // breather takes no life (T-04-22)
+    const r1 = await join('ReadyA', 'ready', { ts: 2 }), r2 = await join('ReadyB', 'ready');
+    await upload(r1, 'ready');
+    await until(() => waves(r2).length > 0, 3000);
+    r1.ws.send(encode(MSG.READY, {}));                                          // during the wave: nothing
+    await barrier(r1);
+    const readyInWave = room('ready').run.snapshot().ready.length;
+    sweep('ready');
+    await until(() => [r1, r2].every(c => waves(c).some(m => m.state === 'breather')), 3000);
+    const poolBr = room('ready').run.snapshot().pool;                           // 6 + 1: wave 1 without a loss
+    r2.ws.send(encode(MSG.DOWN, {}));                                           // down in the breather
+    await until(() => got(r1, MSG.DOWN).some(d => d.id === r2.first.id), 3000);
+    const brDown = got(r1, MSG.DOWN).find(d => d.id === r2.first.id), brRec = { respawnAt: pl('ready', r2).respawnAt, spectating: !!pl('ready', r2).spectating }, poolBrDown = room('ready').run.snapshot();
+    r2.ws.send(encode(MSG.READY, {}));                                          // … and a pilot who is down cannot ready
+    await barrier(r2);
+    const deadReady = room('ready').run.snapshot().ready.length;
+    const wavesBefore = waves(r2).length;
+    r1.ws.send(encode(MSG.READY, {}));
+    await until(() => (lastWave(r2)?.ready ?? []).includes(pk(r1)), 3000);
+    const oneReady = lastWave(r2), countOne = waves(r2).length;
+    r1.ws.send(encode(MSG.READY, {}));                                          // the same pilot again: no news, no message
+    await barrier(r1);
+    await wait(300);                                                            // six ticks with one of two ready: the breather holds
+    const held2 = { state: room('ready').run.state, msgs: waves(r2).length - countOne, w: room('ready').run.w };
+    await revive(room('ready'), r2);
+    r2.ws.send(encode(MSG.READY, {}));
+    const tReady = Date.now();
+    const skipped = await until(() => [r1, r2].every(c => waves(c).some(m => m.w === 2 && m.state === 'wave')), 1000);
+    const skipMs = Date.now() - tReady, w2r = waves(r1).find(m => m.w === 2 && m.state === 'wave');
+    check('coopReadySkip', MSG.READY === 'ready' && readyInWave === 0 && poolBr === 7 && brDown && brDown.spectate === undefined && Number.isFinite(brRec.respawnAt) && !brRec.spectating
+        && poolBrDown.pool === 7 && poolBrDown.livesUsed === 0 && deadReady === 0 && oneReady.state === 'breather' && oneReady.ready.join() === pk(r1) && waves(r2).length > wavesBefore
+        && held2.state === 'breather' && held2.msgs === 0 && held2.w === 1 && skipped && skipMs <= 1000 && w2r.ready.length === 0 && w2r.pool === 7,
+    { readyInWave, poolBr, brDown, brRec, deadReady, oneReady, held2, skipped, skipMs });
+
+    // coopLost (COOP-02): the pool at 0 and the last pilot down — the run is lost: the match ends as a run that was not
+    // won, graded on what it cleared, with no win bonus; nobody stays on the bench through the results, and the next run
+    // starts with a full pool. One pilot still flying is not a loss
+    const l1 = await join('LostA', 'lost', { ts: 2 }), l2 = await join('LostB', 'lost');
+    await upload(l1, 'lost');
+    await until(() => waves(l2).length > 0, 3000);
+    sweep('lost');                                                              // wave 1 cleared: 50 XP each
+    await until(() => room('lost').run.state === 'breather' && [l1, l2].every(c => got(c, MSG.XP).length > 0), 3000);
+    room('lost').run._debugNow(COOP.breatherMs);
+    await until(() => room('lost').run.state === 'wave' && room('lost').run.w === 2, 3000);
+    room('lost').run._debugPool(0);
+    l1.ws.send(encode(MSG.DOWN, {}));
+    await until(() => pl('lost', l1).spectating === true, 3000);
+    await wait(200);                                                            // four ticks with one pilot still up: the run goes on
+    const oneUp = { phase: room('lost').match.phase, state: room('lost').run.state };
+    const spawnsL = [l1, l2].map(c => got(c, MSG.SPAWN).length);
+    l2.ws.send(encode(MSG.DOWN, {}));
+    await until(() => got(l1, MSG.MATCH).some(m => m.phase === 'end') && got(l2, MSG.MATCH).some(m => m.phase === 'end'), 3000);
+    const lostEnd = got(l2, MSG.MATCH).find(m => m.phase === 'end'), lostWave = lastWave(l2);
+    await until(() => [l1, l2].every((c, i) => got(c, MSG.SPAWN).length > spawnsL[i]), 3000); // … and both fly again under the results
+    const freed = [l1, l2].map(c => ({ alive: pl('lost', c).alive, spectating: pl('lost', c).spectating }));
+    expire(room('lost'));
+    await until(() => room('lost').match.phase === 'live' && room('lost').run?.w === 1 && room('lost').run.state === 'wave', 3000);
+    const nextRun = room('lost').run.snapshot();
+    check('coopLost', oneUp.phase === 'live' && oneUp.state === 'wave' && lostEnd?.kind === 'run' && lostEnd.won === false && lostEnd.reason === 'lost' && lostEnd.winner === null && ['C', 'D'].includes(lostEnd.grade)
+        && lostEnd.waves === 6 && lostEnd.cleared === 1 && lostEnd.bossCleared === false && lostEnd.livesUsed === 0
+        && [l1, l2].every(c => lostEnd.xp?.[pk(c)]?.objectives === 50 && lostEnd.xp[pk(c)].win === 0 && lostEnd.xp[pk(c)].total === 50)
+        && lostWave?.state === 'lost' && lostWave.pool === 0 && freed.every(f => f.alive === true && f.spectating === false)
+        && nextRun.pool === 6 && nextRun.livesUsed === 0 && nextRun.spectating.length === 0 && room('lost').matchNo === 2,
+    { oneUp, lostEnd, lostWave, freed, nextRun });
+
 
     for (const c of open) c.ws.close();
     third.ws.close();

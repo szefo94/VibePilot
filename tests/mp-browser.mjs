@@ -7,8 +7,9 @@ import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
+import { WebSocket } from 'ws';
 import { startMpServer } from '../server/server.mjs';
-import { BOT_STARS, CTF_XP, MSG, TEAMS } from '../src/net/protocol.js';
+import { BOT_STARS, CTF_XP, MSG, PROTOCOL_VERSION, TEAMS, encode } from '../src/net/protocol.js';
 import { ARENAS } from '../src/net/arena.js';
 import { resolveServer } from '../src/net/servers.js';
 import { manifestHash } from '../src/net/hash.js';
@@ -1058,6 +1059,64 @@ try {
         const allDrawn = await until(W1, async n => { const s = (await import('./src/mp/bots.js')).botStats(); return s.roster.length === n && s.bots.filter(b => b.shown).length >= n - 2; }, total, 30000);
         const many = await W1.evaluate(async () => { const s = (await import('./src/mp/bots.js')).botStats(); return { roster: s.roster.length, shown: s.bots.filter(b => b.shown).length, banner: document.getElementById('wave-hud').textContent }; });
         check('coopDrawsWholeWave', total > 12 && allDrawn && many.roster > 12 && many.shown > 12, { total, ...many });
+
+        // coopPoolHud (COOP-02, D-24, D-30, T-04-20): the banner shows the wing's lives as the server has them; in the breather
+        // the READY button — a real click, then a real Enter — tells the server, which starts the next wave for a wing that is
+        // all ready and holds it for one that is not; a pilot the server benched (down with the pool empty) watches a living
+        // pilot of the wing — the camera orbits that plane — and flies again at the breather. Every breather is held open on
+        // the server (its clock set back), so no step here races twenty seconds
+        {
+            const run = () => croom().run, sweepAll = () => { for (const b of foes()) if (b.alive) croom().sim.downBot(b.id, null); };
+            const dbg = () => W1.evaluate(async () => (await import('./src/mp/waveHud.js'))._waveDebug());
+            const lives = n => `♥ ${n} ${n === 1 ? 'life' : 'lives'}`;
+            const shows = (text, ms = 20000) => until(W1, async t => (await import('./src/mp/waveHud.js'))._waveDebug().pool === t, text, ms);
+            const breather = async () => { sweepAll(); const ok = await untilHere(() => run().state === 'breather', 5000); run()._debugNow(-600000); return ok; };
+            const inWave = run().state === 'wave' ? await dbg() : null, poolWave = run().snapshot().pool; // during a wave: the lives, and no button
+            const b1 = await breather(), w1 = run().w, s1 = run().snapshot();
+            const offered = await until(W1, async () => { const d = (await import('./src/mp/waveHud.js'))._waveDebug(); return d.run?.state === 'breather' && d.ready && !d.ready.hidden && !d.ready.disabled; }, undefined, 30000);
+            const poolShown = await shows(lives(s1.pool));
+            const br = await dbg(), box = await W1.evaluate(() => { const b = document.querySelector('#wave-hud .wave-ready'), r = b.getBoundingClientRect(); return { h: Math.round(r.height), inside: b.closest('#wave-hud') !== null, events: getComputedStyle(b).pointerEvents }; });
+            await W1.click('#wave-hud .wave-ready');
+            const clicked = await untilHere(() => run().w === w1 + 1 && run().state === 'wave', 5000); // alone, and ready: the next wave at once
+            await until(W1, async w => (await import('./src/mp/waveHud.js'))._waveDebug().run?.w === w, w1 + 1, 15000);
+            const wave2 = await dbg();
+            // A second pilot for the wing (a bare connection that never moves and never goes down), in the breather so it flies at once
+            const b2 = await breather(), w2 = run().w;
+            const buddy = new WebSocket(`ws://127.0.0.1:${PORT}`), buddyIn = [];
+            buddy.on('message', raw => buddyIn.push(JSON.parse(raw)));
+            await new Promise(r => buddy.on('open', r));
+            buddy.send(encode(MSG.HELLO, { v: PROTOCOL_VERSION, mode: 'coop', room: 'run', name: 'Buddy', seed: 4242 }));
+            await untilHere(() => croom().players.size === 2 && buddyIn.some(m => m.t === MSG.WELCOME), 10000);
+            const buddyId = buddyIn.find(m => m.t === MSG.WELCOME)?.id, buddyFlies = croom().players.get(buddyId)?.alive === true;
+            const twoOffered = await until(W1, async () => (await import('./src/mp/waveHud.js'))._waveDebug().ready?.label === 'READY 0 / 2', undefined, 20000);
+            const s2 = run().snapshot(), twoPool = await shows(lives(s2.pool));
+            await W1.keyboard.press('Enter');                                    // one of two ready: the breather holds
+            const mineShown = await until(W1, async () => (await import('./src/mp/waveHud.js'))._waveDebug().ready?.label === '✓ READY 1 / 2', undefined, 20000);
+            const mine = await dbg(), heldOne = run().state === 'breather' && run().snapshot().ready.length === 1;
+            buddy.send(encode(MSG.READY, {}));
+            const skipped = await untilHere(() => run().w === w2 + 1 && run().state === 'wave', 5000);
+            // Benched: the pool is empty and this pilot goes down while the other still flies
+            run()._debugPool(0);
+            await W1.evaluate(async () => (await import('./src/game/respawn.js')).playerDown());
+            const benchedOnServer = await untilHere(() => [...croom().players.values()].some(c => c.id !== buddyId && c.spectating === true), 10000);
+            const watching = await until(W1, async w => { const d = (await import('./src/mp/waveHud.js'))._waveDebug(); return d.benched && d.follow?.name === 'Buddy' && d.text === `SPECTATING Buddy · WAVE ${w} / 6`; }, w2 + 1, 60000);
+            const cam = await W1.evaluate(async id => {
+                const { _gameOverPos } = await import('./src/player/camera.js'), { peerPosition } = await import('./src/mp/remotePlanes.js'), { state } = await import('./src/state.js');
+                await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+                const p = peerPosition(id), d = (await import('./src/mp/waveHud.js'))._waveDebug();
+                return { gap: p ? Math.round(_gameOverPos.distanceTo(p)) : null, down: state._playerDown, pool: d.pool, low: d.low, readyHidden: d.ready.hidden };
+            }, buddyId);
+            const stillWave = run().state === 'wave' && croom().match.phase === 'live'; // one pilot flies: the run is not lost
+            const b3 = await breather();                                         // the wave is cleared: the breather brings the benched pilot back
+            const back = await until(W1, async () => { const { state } = await import('./src/state.js'), d = (await import('./src/mp/waveHud.js'))._waveDebug(); return !state._playerDown && !d.benched && d.run?.state === 'breather' && d.follow === null; }, undefined, 30000);
+            buddy.close();
+            await untilHere(() => croom().players.size === 1, 5000);
+            await until(W1, async () => (await import('./src/net/net.js')).net.peers.size === 0, undefined, 15000);
+            check('coopPoolHud', (!inWave || (inWave.pool === lives(poolWave) && inWave.ready.hidden)) && b1 && offered && poolShown && br.ready.label === 'READY 0 / 1' && box.h >= 44 && box.inside && box.events === 'auto'
+                && clicked && wave2.ready.hidden && b2 && buddyFlies && twoOffered && twoPool && mineShown && mine.ready.disabled && heldOne && skipped
+                && benchedOnServer && watching && cam.down && cam.gap !== null && cam.gap <= 40 && cam.pool === lives(0) && cam.low && cam.readyHidden && stillWave && b3 && back,
+            { inWave: inWave?.pool, poolWave, b1, offered, poolShown, br: { pool: br.pool, ready: br.ready }, box, clicked, b2, buddyFlies, twoOffered, twoPool, mineShown, mine: mine.ready, heldOne, skipped, benchedOnServer, watching, cam, stillWave, b3, back });
+        }
 
         // coopRunResults (D-28): a run's end is the grade in large letters, then waves, lives and time, the pilot's own XP, and
         // the wing — the human rows, then the allied bots with a BOT plate; it is a win in the career (a lost run a loss, never

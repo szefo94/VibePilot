@@ -1792,4 +1792,139 @@ const TO_LEVEL_3 = RIVAL.xpPerLevel * 1 + RIVAL.xpPerLevel * 2, LEVEL_3_TO_5 = R
     { s0, near: near.map(Math.round), apart, most, releases, breather, next, two, lengths });
 }
 
+// --- Phase 4 Plan 06: the run's pressure — the shared pool, the breather's READY skip, the fallen returning, the lost run ---
+
+/**
+ * A wave run on a real sim for the pool checks: humans `keys` on team 0 at their start (posed, never moving), no allied bots.
+ * → { run, sim, world, sweep() (every enemy in the air goes down), ctx(o) (a tick's context with everyone alive, `o` over it),
+ *     clear(o) (sweep and step until the wave is cleared → that step's events), skip() (the breather's clock runs out → the 'wave' event) }
+ */
+function poolRun({ keys = ['p1', 'p2'], rules = {}, seed = 41, world = hillyWorld() } = {}) {
+    const rng = mulberry32(seed);
+    let run = null;
+    const sim = createRoomSim({ world, rng, onEvent: ev => { if (ev.type === 'botDown' && run?.isEnemy(ev.name)) run.onEnemyDown(ev.bot, sim.bots.get(ev.bot)?.ace.group.position.toArray()); } });
+    sim.setHumans(keys.map((k, i) => ({ id: i + 1, team: 0, name: `H${i + 1}` })));
+    keys.forEach((k, i) => sim.updateHuman(i + 1, { p: [i * 60, 150, -1100], q: [0, 0, 0, 1], s: 0.5, t: sim.clock }));
+    run = createWaveRun({ rules: { waves: 6, difficulty: 0, loneWolf: false, ...rules }, humans: keys.length, keys, rng, sim, world });
+    const sweep = () => { for (const b of sim.bots.values()) if (b.team === 1 && b.alive) sim.downBot(b.id, null); };
+    const ctx = (o = {}) => ({ humans: keys.length, keys, humansAlive: keys.length, humansPending: 0, livingKeys: keys, waiting: [], ...o });
+    const clear = (o = {}) => { for (let i = 0; i < 40; i++) { sweep(); const evs = run.step(50, ctx(o)); if (evs.some(e => e.type === 'cleared' || e.type === 'lost')) return evs; } return []; };
+    const skip = (o = {}) => { run._debugNow(COOP.breatherMs); return run.step(0, ctx(o)).find(e => e.type === 'wave') ?? null; };
+    return { run, sim, world, sweep, ctx, clear, skip };
+}
+
+{   // waveRunPool (COOP-02, D-20, D-21): two humans share six lives. A human down in a wave takes one and comes back; at an
+    // empty pool the next one stays down. A wave cleared without a human loss adds a life, one with a loss does not; a death
+    // in the breather takes nothing (T-04-22); and a key that is no present human changes nothing (the empty edge)
+    const a = poolRun(), s0 = a.run.snapshot();
+    const downs = [1, 2, 3, 4, 5, 6].map(i => a.run.onHumanDown(i % 2 ? 'p1' : 'p2')), afterSix = a.run.snapshot();
+    const seventh = a.run.onHumanDown('p1'), afterSeven = a.run.snapshot(), again = a.run.onHumanDown('p1'); // already down for good: no second verdict
+    const first = poolRun().run; const one = first.onHumanDown('p1'), s1 = first.snapshot();
+    const b = poolRun();
+    const unknown = [b.run.onHumanDown('p999'), b.run.onHumanDown(undefined), b.run.onHumanDown(7), b.run.onHumanDown('')], sUnknown = b.run.snapshot();
+    const cleanWave = b.clear(), sClean = b.run.snapshot();                     // wave 1 without a loss: 6 + 1
+    const inBreather = b.run.onHumanDown('p2'), sBreather = b.run.snapshot();   // a death between two waves: no life, and it respawns
+    const w2 = b.skip();
+    const lossy = b.run.onHumanDown('p1'), sLossy = b.run.snapshot();
+    b.clear();
+    const sAfter = b.run.snapshot();                                            // wave 2 with a loss: no bonus
+    b.skip(); b.clear();
+    const sThird = b.run.snapshot();                                            // wave 3 clean again: + 1 (the count of downs starts over with every wave)
+    const res = a.run.result(), resB = b.run.result();
+    check('waveRunPool', s0.pool === 6 && s0.livesUsed === 0 && Array.isArray(s0.ready) && s0.ready.length === 0 && s0.spectating.length === 0
+        && downs.every(d => d.respawn === true) && afterSix.pool === 0 && afterSix.livesUsed === 6 && afterSix.spectating.length === 0
+        && seventh.respawn === false && afterSeven.pool === 0 && afterSeven.livesUsed === 6 && afterSeven.spectating.join() === 'p1' && again.respawn === false && a.run.snapshot().spectating.join() === 'p1'
+        && one.respawn === true && s1.pool === 5 && s1.livesUsed === 1
+        && unknown.every(d => d.respawn === true) && sUnknown.pool === 6 && sUnknown.livesUsed === 0 && sUnknown.spectating.length === 0
+        && cleanWave.some(e => e.type === 'cleared') && sClean.state === 'breather' && sClean.pool === 7
+        && inBreather.respawn === true && sBreather.pool === 7 && sBreather.livesUsed === 0 && sBreather.spectating.length === 0
+        && w2?.w === 2 && lossy.respawn === true && sLossy.pool === 6 && sLossy.livesUsed === 1 && sAfter.state === 'breather' && sAfter.pool === 6 && sThird.pool === 7
+        && res.livesUsed === 6 && resB.livesUsed === 1 && COOP.poolPerHuman === 3,
+    { s0, downs, afterSix, seventh, afterSeven, one, s1, unknown, sUnknown, sClean, inBreather, sBreather, sLossy, sAfter, sThird, lives: [res.livesUsed, resB.livesUsed] });
+}
+
+{   // waveRunLoneWolfPool (D-20): a lone-wolf room has no allied bots and one more life per human — 3 + 1 each
+    const pool = (keys, loneWolf) => poolRun({ keys, rules: { loneWolf } }).run.snapshot().pool;
+    const two = pool(['p1', 'p2'], true), solo = pool(['p1'], true), plain = [pool(['p1'], false), pool(['p1', 'p2', 'p3', 'p4', 'p5'], false)];
+    check('waveRunLoneWolfPool', two === 8 && solo === 4 && plain.join() === '3,15' && COOP.loneWolfPoolBonus === 1, { two, solo, plain });
+}
+
+{   // waveRunReadySkips (D-24, T-04-20): the breather ends at once when every living human is ready — one short of everyone
+    // is not enough, a second READY of the same pilot changes nothing, a pilot who is not among the living cannot ready, and
+    // nobody can ready during a wave; the readiness is per breather
+    const keys = ['p1', 'p2', 'p3'], r = poolRun({ keys });
+    const inWave = r.run.onReady('p1', keys), sWave = r.run.snapshot();
+    r.clear();
+    const r1 = r.run.onReady('p1', keys), r2 = r.run.onReady('p2', keys), twice = r.run.onReady('p1', keys), stranger = r.run.onReady('p9', keys), none = r.run.onReady('p3', []);
+    const held = r.run.step(50, r.ctx()).length, sHeld = r.run.snapshot();       // two of three: the breather goes on
+    const r3 = r.run.onReady('p3', keys);
+    const next = r.run.step(0, r.ctx()).find(e => e.type === 'wave'), sNext = r.run.snapshot(); // … and with the third, the next step is the next wave
+    r.clear();
+    const fresh = r.run.snapshot();                                            // the second breather starts with nobody ready
+    r.run.onReady('p1', keys);
+    const stillHeld = r.run.step(50, r.ctx()).length === 0 && r.run.state === 'breather';
+    const left = r.run.step(50, r.ctx({ livingKeys: ['p1'] })).find(e => e.type === 'wave'); // the others left the room: everyone still here is ready
+    check('waveRunReadySkips', inWave === false && sWave.ready.length === 0 && r1 === true && r2 === true && twice === false && stranger === false && none === false
+        && held === 0 && sHeld.state === 'breather' && sHeld.ready.join() === 'p1,p2' && sHeld.left === COOP.breatherMs - 50
+        && r3 === true && next?.w === 2 && sNext.state === 'wave' && sNext.ready.length === 0 && fresh.state === 'breather' && fresh.ready.length === 0 && stillHeld && left?.w === 3,
+    { inWave, r1, r2, twice, stranger, none, held, sHeld, r3, next: next?.w, fresh: fresh.ready, stillHeld, left: left?.w });
+}
+
+{   // waveRunCasualtiesReturn (D-24): the pilots who went down with the pool empty come back when the breather starts — the
+    // 'breather' event names them; a wave cleared in the very step its last pilot fell is cleared, not lost
+    const keys = ['p1', 'p2', 'p3'], r = poolRun({ keys });
+    r.run._debugPool(0);
+    const d = [r.run.onHumanDown('p1'), r.run.onHumanDown('p2')], during = r.run.snapshot();
+    const evs = r.clear({ humansAlive: 1, livingKeys: ['p3'], waiting: ['p1', 'p2'] }), br = evs.find(e => e.type === 'breather'), after = r.run.snapshot();
+    const both = poolRun();
+    both.run._debugPool(0); both.run.onHumanDown('p1'); both.run.onHumanDown('p2');
+    both.sweep();
+    const last = both.run.step(50, both.ctx({ humansAlive: 0, livingKeys: [], waiting: ['p1', 'p2'] })), lastBr = last.find(e => e.type === 'breather');
+    check('waveRunCasualtiesReturn', d.every(x => x.respawn === false) && during.spectating.join() === 'p1,p2' && during.pool === 0
+        && br?.revive?.join() === 'p1,p2' && after.state === 'breather' && after.spectating.length === 0 && after.pool === 0 && after.livesUsed === 0
+        && lastBr?.revive?.join() === 'p1,p2' && !last.some(e => e.type === 'lost') && both.run.state === 'breather',
+    { d, during, br, after, last: last.map(e => e.type) });
+}
+
+{   // waveRunLost (COOP-02 boundary): the run is lost only when the last pilot goes down with the pool at exactly 0 and
+    // nobody has a respawn pending. One pilot alive, or one on its way back, is not a loss; with a life left and nobody
+    // flying, a waiting pilot is sent back up for it
+    const mk = () => { const r = poolRun(); r.run._debugPool(0); return r; };
+    const oneAlive = mk(), a1 = oneAlive.run.step(50, oneAlive.ctx({ humansAlive: 1, livingKeys: ['p2'], waiting: ['p1'] }));
+    const pending = mk(), a2 = pending.run.step(50, pending.ctx({ humansAlive: 0, humansPending: 1, livingKeys: ['p2'], waiting: ['p1'] }));
+    const unknown = mk(), a3 = unknown.run.step(50, {});                         // a caller that says nothing about the humans: never a loss
+    const lost = mk();
+    lost.run.onHumanDown('p1'); lost.run.onHumanDown('p2');
+    const evs = lost.run.step(50, lost.ctx({ humansAlive: 0, livingKeys: [], waiting: ['p1', 'p2'] })), res = lost.run.result(), after = lost.run.step(1000, lost.ctx({ humansAlive: 0 }));
+    const life = poolRun(); life.run._debugPool(1); life.run.onHumanJoin('p3', 3);   // pool 2: two lives, nobody in the air
+    const three = { humans: 3, keys: ['p1', 'p2', 'p3'], humansAlive: 0, livingKeys: [] };
+    const up = life.run.step(50, life.ctx({ ...three, waiting: ['p3'] })), sUp = life.run.snapshot();
+    const idle = life.run.step(50, life.ctx({ ...three, waiting: [] })); // nobody waiting either: nothing
+    check('waveRunLost', a1.length === 0 && oneAlive.run.state === 'wave' && a2.length === 0 && pending.run.state === 'wave' && a3.length === 0 && unknown.run.state === 'wave'
+        && evs.length === 1 && evs[0].type === 'lost' && evs[0].w === 1 && lost.run.state === 'lost' && lost.run.snapshot().state === 'lost' && res.won === false && res.cleared === 0 && res.grade === 'D'
+        && after.length === 0 && up.length === 1 && up[0].type === 'revive' && up[0].revive.join() === 'p3' && sUp.pool === 1 && sUp.livesUsed === 1 && sUp.spectating.length === 0
+        && life.run.state === 'wave' && idle.length === 0,
+    { a1, a2, a3, evs, res, after, up, sUp, idle });
+}
+
+{   // waveRunJoin (D-30): a pilot who joins during a wave watches it — one more life for the wing, not three — and comes
+    // in at the breather; joining in a breather it flies at once. The life is for a wing larger than it has been: leaving and
+    // joining again is worth nothing (T-04-22)
+    const r = poolRun();
+    const j = r.run.onHumanJoin('p3', 3), s = r.run.snapshot();
+    const rejoin = r.run.onHumanJoin('p3', 3), s2 = r.run.snapshot(), benchedDown = r.run.onHumanDown('p3'), s3 = r.run.snapshot();
+    const evs = r.clear({ humans: 3, keys: ['p1', 'p2', 'p3'], waiting: ['p3'] }), br = evs.find(e => e.type === 'breather'), sBr = r.run.snapshot();
+    const j4 = r.run.onHumanJoin('p4', 4), s4 = r.run.snapshot();
+    const w2 = r.skip({ humans: 4, keys: ['p1', 'p2', 'p3', 'p4'] });
+    const known = r.run.onHumanDown('p4'), s5 = r.run.snapshot();               // the joiners are pilots of the wing now
+    const gone = poolRun(); gone.run.onHumanJoin('p3', 3); gone.run.onHumanLeave('p3'); // a benched pilot who leaves is on no list any more
+    const sGone = gone.run.snapshot(), goneDown = gone.run.onHumanDown('p3');
+    const pruned = poolRun(); pruned.run.onHumanJoin('p3', 3); pruned.run.step(50, pruned.ctx());   // … also when the run only hears who is here (ctx.keys)
+    check('waveRunJoin', j.spectate === true && s.pool === 7 && s.spectating.join() === 'p3' && rejoin.spectate === true && s2.pool === 7 && benchedDown.respawn === false && s3.pool === 7 && s3.livesUsed === 0
+        && br?.revive?.join() === 'p3' && sBr.spectating.length === 0 && sBr.pool === 8                                 // + 1: nobody of the wing was lost in that wave
+        && j4.spectate === false && s4.pool === 9 && s4.spectating.length === 0 && w2?.w === 2 && known.respawn === true && s5.pool === 8 && s5.livesUsed === 1
+        && sGone.spectating.length === 0 && sGone.pool === 7 && goneDown.respawn === true && gone.run.snapshot().pool === 7 && pruned.run.snapshot().spectating.length === 0,
+    { j, s, rejoin, s2, benchedDown, br, sBr, j4, s4, w2: w2?.w, known, s5, sGone });
+}
+
 process.exit(failures ? 1 : 0);

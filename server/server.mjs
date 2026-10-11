@@ -56,6 +56,11 @@
 // every human present, and clearing the last wave ends the match as a won run — its end carries the run (kind 'run', the
 // grade) and pays the win bonus; a room's time limit ends it as lost. An enemy's death is told to the run (its record
 // leaves the sim at the run's next step) and never gets a row in the kills / deaths table.
+// The wing shares a pool of lives (COOP-02): a human's death during a wave is told to the run, which spends a life or — the
+// pool empty — benches the pilot: no respawn (respawnAt Infinity, DOWN spectate: true) until the breather, when the run
+// names everyone to bring back. A pilot who joins during a wave is benched the same way (D-30) and takes an allied bot's
+// place only at the breather. The run is lost when nobody flies and no life is left (MATCH end, reason 'lost'). READY from
+// every living pilot ends a breather early.
 // One default room per mode ('lobby') is always listed; a room starts running when its first player joins. Only the game's own files are served over HTTP.
 // When its last player leaves, a room is kept emptyRoomTtlMs (paused: its bots don't fly, nothing scores) with its seed,
 // manifest, score and bots, so a player who rejoins carries on; after that it is deleted (0: at once).
@@ -362,6 +367,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             run: room.run?.snapshot(), // co-op: the wave run as it stands
             players: [...room.players.values()].filter(p => p !== c).map(p => ({ id: p.id, name: p.name, slot: p.slot, team: p.team, pilot: p.pilot })) });
         broadcast(room, MSG.JOIN, { id: c.id, name: c.name, slot: c.slot, team: c.team, pilot: c.pilot }, c);
+        joinRun(c); // co-op: during a wave the newcomer watches until the breather (before the bots are counted)
         syncBots(room); // a bot makes room for the new player
         log(`+ ${c.name}#${c.id} → ${key} slot ${c.slot}${c.team === null ? '' : ` team ${MODES[room.mode].teamNames?.[c.team] ?? (c.team ? 'Blue' : 'Red')}`} (${room.players.size}) from ${where(c)}`);
         if (geo && !c.place) c.locating.then(() => { if (c.room) log(`  ${c.name}#${c.id} is at ${where(c)}`); }); // lookup still running at join
@@ -375,6 +381,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         delete room.ledger[`p${c.id}`]; // D-17: what it earned was already sent (MSG.XP); only the end's bonus needs presence
         dropFlag(room, `p${c.id}`); // a carrier that leaves drops the flag where it was
         broadcast(room, MSG.LEAVE, { id: c.id });
+        if (room.run) { room.run.onHumanLeave(`p${c.id}`); tellPool(room); } // co-op: no longer benched or ready
         if (room.hostId === c.id) {
             room.hostId = room.players.size ? room.players.keys().next().value : null; // oldest remaining player
             if (room.hostId !== null) broadcast(room, MSG.HOST, { hostId: room.hostId });
@@ -457,7 +464,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
      */
     function startRun(room) {
         if (lifecycle(room) !== 'waves' || room.run || !room.sim || room.match?.phase !== 'live') return;
-        room.run = createWaveRun({ rules: room.rules, humans: room.players.size, rng: room.simRng, sim: room.sim, world: room.world, centroid: wingCentre(room) });
+        room.run = createWaveRun({ rules: room.rules, humans: room.players.size, keys: [...room.players.keys()].map(id => `p${id}`), rng: room.simRng, sim: room.sim, world: room.world, centroid: wingCentre(room) });
         const snap = room.run.snapshot();
         broadcast(room, MSG.WAVE, snap);
         sendRoster(room);
@@ -470,8 +477,52 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         return n ? { x: x / n, z: z / n } : null;
     }
     /**
+     * Co-op: human `c` just went down (already marked dead, its respawn set) — the run decides whether the pool has a life
+     * for it (sim/waves.mjs onHumanDown; only a live wave takes one, T-04-22). With none left it is benched: no respawn
+     * until the run brings it back at the breather. → what DOWN says about it ({ spectate: true }), or null. The room is
+     * told the pool (WAVE) by the caller, after its DOWN (tellPool).
+     */
+    function benchIfPoolEmpty(c) {
+        const room = c.room;
+        if (!room.run || !scoring(room)) return null;
+        if (room.run.onHumanDown(`p${c.id}`).respawn) return null;
+        c.respawnAt = Infinity; c.spectating = true;
+        return { spectate: true };
+    }
+    /** Co-op: the pool or the bench changed outside the run's own step (a human down, a join, a READY): the run as it stands, to everyone. */
+    function tellPool(room) { if (room.run && scoring(room)) broadcast(room, MSG.WAVE, room.run.snapshot()); }
+    /**
+     * Co-op, D-30: `c` has just joined a room whose run is in a wave — it watches (down, no respawn, DOWN spectate: true)
+     * until the breather, and only then takes an allied bot's place (`late`: syncBots leaves it out). The pool grows by one
+     * for a wing larger than the run has had. With nobody else flying or on the way back (a room that stood empty) it flies at once.
+     */
+    function joinRun(c) {
+        const room = c.room, run = room.run;
+        if (!run || !scoring(room)) return;
+        const flying = [...room.players.values()].some(p => p !== c && (p.alive || p.respawnAt < Infinity));
+        if (run.onHumanJoin(`p${c.id}`, room.players.size, flying).spectate) {
+            c.alive = false; c.hp = 0; c.respawnAt = Infinity; c.spectating = true; c.late = true;
+            room.sim?.updateHuman(c.id, { alive: false });
+            broadcast(room, MSG.DOWN, { id: c.id, by: null, byTeam: null, bot: null, spectate: true });
+        }
+        tellPool(room);
+    }
+    /** Co-op: benched pilots `keys` ('p<id>', those still in the room) fly again — their respawn is due at the next tick. → whether any did. */
+    function unbench(room, keys) {
+        let any = false;
+        for (const key of keys) {
+            const c = typeof key === 'string' && key.startsWith('p') ? room.players.get(Number(key.slice(1))) : null;
+            if (!c || !c.spectating) continue;
+            c.spectating = false; c.late = false;
+            if (!c.alive) c.respawnAt = Date.now();
+            any = true;
+        }
+        return any;
+    }
+    /**
      * The room's humans changed (join, leave, team): tell the sim who is there and let the director fill or trim the
      * teams. A bot that leaves for a player is gone for good: BOT_DOWN { gone } and its record goes with it.
+     * Co-op: a pilot who joined during a wave (`late`) is not counted until the breather, so no allied bot leaves mid-wave.
      */
     function syncBots(room) {
         const sim = room.sim;
@@ -482,7 +533,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         const before = new Map(sim.bots);
         // Names no new bot may take: the humans', and — co-op — every callsign the run's enemies have flown under (an allied bot
         // with a past enemy's name would lose its row in the kills / deaths table)
-        room.director.sync([0, 1].map(t => humans.filter(c => c.team === t).length), performance.now(), [...humans.map(c => c.name), ...(room.run?.enemyNames() ?? [])], wantedNames(room));
+        room.director.sync([0, 1].map(t => humans.filter(c => c.team === t && !c.late).length), performance.now(), [...humans.map(c => c.name), ...(room.run?.enemyNames() ?? [])], wantedNames(room));
         let statsChanged = false;
         for (const [id, bot] of before) {
             if (sim.bots.has(id)) continue;
@@ -562,6 +613,8 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
      * it accepted lies past the arena's wall) or { flak: true } (the stalemate's artillery has dealt it its whole max HP).
      * Such a death is nobody's kill: no relayed hit, no bot's last hit and no hint is credited (any last-hit record is
      * used up all the same), so it scores as a death with no enemy credit.
+     * In a co-op wave the death takes a life of the wing's pool; with none left the pilot is benched (DOWN spectate: true,
+     * no SPAWN) until the breather — benchIfPoolEmpty.
      */
     function downPlayer(c, m, collision = null, extra = null) {
         const room = c.room, mode = MODES[room.mode];
@@ -583,11 +636,13 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         const byTeam = shot ? (shot.team !== c.team ? shot.team : null)
             : mode.teams ? (killer ? killer.team : hints && (m.byTeam === 0 || m.byTeam === 1) && m.byTeam !== c.team ? m.byTeam : null) : null;
         c.alive = false; c.hp = 0; c.respawnAt = Date.now() + LIMITS.respawnMs;
+        const bench = benchIfPoolEmpty(c); // co-op: a life of the pool, or no respawn until the breather
         room.sim?.updateHuman(c.id, { alive: false });
         dropFlag(room, `p${c.id}`, killer ? `p${killer.id}` : null);
         const bot = shot ? shot.name : hints && !killer && (byTeam !== null || (!mode.teams && m.bot)) ? String(m.bot ?? '').slice(0, 24) : null;
         if (shot && byTeam !== null) room.sim.creditKill(shot.bot, PVP_KILL_XP); // the bot levels up from its kill (D-11)
-        broadcast(room, MSG.DOWN, { id: c.id, by: killer ? killer.id : null, byTeam, bot, w: killer ? c.lastPvpHit?.w : undefined, ...extra }); // w: the killer's relayed weapon
+        broadcast(room, MSG.DOWN, { id: c.id, by: killer ? killer.id : null, byTeam, bot, w: killer ? c.lastPvpHit?.w : undefined, ...extra, ...bench }); // w: the killer's relayed weapon
+        tellPool(room);
         // The hint's name stays in DOWN for the kill feed, but a stats row only for a bot the server knows (WR-04): its own, or
         // one the host listed lately — a victim's free text can't fill the stats table
         const botKey = bot && (shot || hostListsBot(room, bot)) ? `b:${bot}` : null;
@@ -611,10 +666,12 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         const enemy = partner && partner.team !== c.team ? partner : null;
         const byTeam = enemy && (enemy.team === 0 || enemy.team === 1) ? enemy.team : null;
         c.alive = false; c.hp = 0; c.respawnAt = Date.now() + LIMITS.respawnMs;
+        const bench = benchIfPoolEmpty(c); // co-op: a life of the pool, or no respawn until the breather
         room.sim?.updateHuman(c.id, { alive: false });
         dropFlag(room, `p${c.id}`, enemy && pPlayer ? `p${pPlayer.id}` : null);
         if (enemy && pBot) room.sim.creditKill(pBot.id, PVP_KILL_XP, { bank: true }); // the bot is paid its kill (D-11), at its respawn if it is down
-        broadcast(room, MSG.DOWN, { id: c.id, by: enemy && pPlayer ? pPlayer.id : null, byTeam, bot: enemy && pBot ? pBot.name : null, col: true });
+        broadcast(room, MSG.DOWN, { id: c.id, by: enemy && pPlayer ? pPlayer.id : null, byTeam, bot: enemy && pBot ? pBot.name : null, col: true, ...bench });
+        tellPool(room);
         scoreDeath(room, `p${c.id}`, c.team, enemy ? (pBot ? `b:${pBot.name}` : `p${pPlayer.id}`) : null, byTeam,
             { xp: enemy ? PVP_KILL_XP : 0, weapon: 'ram', victimTier: null, victimHuman: true });
         const other = pBot ? `${pBot.name} (bot)` : pPlayer ? `${pPlayer.name}#${pPlayer.id}` : 'something';
@@ -794,6 +851,9 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
                 }
                 break;
             }
+            case MSG.READY: // co-op: this pilot is ready for the next wave — a living one, in a breather, once (T-04-20); everyone ready ends the breather
+                if (lifecycle(room) === 'waves' && room.run && scoring(room) && c.alive && !c.spectating && room.run.onReady(`p${c.id}`, livingKeys(room))) tellPool(room);
+                break;
             case MSG.WORLD:
                 if (mode.hostAuthority && room.hostId === c.id) broadcast(room, MSG.WORLD, { ...m, t: undefined, from: c.id }, c);
                 break;
@@ -847,7 +907,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             resetScore(room);
             clearRun(room); // co-op: the last run and whatever is left of its enemies
             room.director?.restart(wantedNames(room), [...room.players.values()].map(c => c.name)); // a nemesis takes the enemy ace's slot now; stats were just reset
-            for (const c of room.players.values()) { c.alive = true; send(c, MSG.SPAWN, placeAtSpawn(c)); } // everyone back at their team's start
+            for (const c of room.players.values()) { c.alive = true; c.spectating = false; c.late = false; send(c, MSG.SPAWN, placeAtSpawn(c)); } // everyone back at their team's start (co-op: nobody is benched in a fresh run)
             if (room.flags) { room.flags.reset(); sendFlags(room); } // a fresh match: both flags home
             room.objective?.reset(); // … and the bots' roles are dealt again from their slots; they take their places and circle through the warmup (D-14: the sim steps)
             room.objective?.setScore(room.score);
@@ -878,6 +938,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         // Co-op: the run is the result — won or not, its grade and numbers ride in the end (a room with no run yet: a lost one)
         const run = lifecycle(room) === 'waves' ? room.run?.result() ?? { kind: 'run', won: false } : null;
         room.match.end = { winner, reason, score: [...room.score], stats: { ...room.stats }, xp: matchXp(room, winner, run), medals: matchMedals(room), ...run };
+        if (run && unbench(room, [...room.players.keys()].map(id => `p${id}`))) syncBots(room); // the run is over: nobody watches from the bench through the results
         enterPhase(room, 'end');
         const pilot = typeof winner === 'string' ? room.players.get(Number(winner.slice(1))) : null;
         const text = run ? (run.won ? `★ run won · grade ${run.grade} · ${run.points} points` : `✕ run lost${run.waves ? ` at wave ${Math.min(run.waves, run.cleared + 1)} / ${run.waves}` : ''}`)
@@ -1013,21 +1074,32 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
      * The tick's share of a co-op room's wave run, on the match clock's own delta: the run is told where the wing is and how
      * many humans fly (the next wave is sized from that), and what it answers goes out — a new wave, queued enemies coming in
      * and the breather as WAVE; a cleared wave pays every human present COOP_XP.wave × the wave's number; the last wave
-     * cleared is the won run, which ends the match.
+     * cleared is the won run, which ends the match. The run also hears who of the wing flies, who is on the way back and
+     * who waits on the bench: with nobody flying and the pool empty the run is lost, which ends the match too.
      */
     function stepRun(room, dtMs) {
-        for (const ev of room.run.step(dtMs, { centroid: wingCentre(room), humans: room.players.size })) {
+        if (!room.players.size) return; // an empty room is paused: nothing moves, and nobody is there to lose the run
+        const humans = [...room.players.values()], key = c => `p${c.id}`;
+        const ctx = { centroid: wingCentre(room), humans: humans.length, keys: humans.map(key), humansAlive: humans.filter(c => c.alive).length,
+            humansPending: humans.filter(c => !c.alive && c.respawnAt < Infinity).length, livingKeys: livingKeys(room), waiting: humans.filter(c => c.spectating).map(key) };
+        for (const ev of room.run.step(dtMs, ctx)) {
             if (ev.type === 'cleared') {
                 for (const c of room.players.values()) payXp(room, `p${c.id}`, COOP_XP.wave * ev.w, 'objective');
                 log(paint('36', `≋ wave ${ev.w} cleared`) + paint('2', ` · ${room.key}`));
                 continue;
             }
-            broadcast(room, MSG.WAVE, room.run.snapshot());
+            // The breather (everyone benched) or a life spent on a waiting pilot: they fly again, and a pilot who joined during
+            // the wave now takes the weakest allied bot's place (D-30)
+            if (Array.isArray(ev.revive) && unbench(room, ev.revive)) syncBots(room);
+            broadcast(room, MSG.WAVE, { ...room.run.snapshot(), revive: ev.revive });
             if (ev.type === 'wave') log(paint('36', `≋ wave ${ev.w} / ${ev.of}: ${ev.alive + ev.queued} enemies from the ${ev.from}`) + paint('2', ` · ${room.key}`));
             else if (ev.type === 'won') endMatch(room, 'won', null);
+            else if (ev.type === 'lost') endMatch(room, 'lost', null);
         }
         sendRoster(room); // enemies came in, or their records left
     }
+    /** Co-op: the humans who fly or are on their way back — everyone but the benched ('p<id>' keys). A breather ends early when all of them are ready. */
+    const livingKeys = room => [...room.players.values()].filter(c => !c.spectating).map(c => `p${c.id}`);
     /**
      * RADIO (D-17): the lines the bots' objective layer queued since the last tick — a bot took the flag, lost it, covers a
      * human carrier, returned its own. Only an id of the shared whitelist ever leaves, with the speaker's roster name and
