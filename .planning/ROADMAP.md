@@ -300,13 +300,33 @@ Phases run in numeric order: 1 → 2 → 3 → 4 → 5 → 6. Phases 5 and 6 tou
 
 ### Phase 8: Bedroom CTF Map
 
-**Goal:** An objective-mode CTF arena that replaces the islands with a teenager's bedroom in the Airfix Dogfighter style: the planes read as realistic toy planes. Room about 2.5 m × 5 m: a bed (~2 m along the narrow wall) with bedding and a window above it, the door beside the bed, a desk opposite with an RGB PC under it, a Razer mouse and an RGB keyboard with a radial lighting program, a giant office chair, a chandelier with a ceiling fan and hanging trinkets, rock-band posters on the walls (some with folded corners), random toys on the floor. Obstacles and narrow acrobatic passages the planes must fly through for power plays and tricks; one balanced map is enough for tests. Builds on Phase 4's rule that flags, bounds and bot routes come from map data (owner, 2026-10-10).
+**Goal:** The bedroom arena exists as shared data and plays capture the flag headlessly: a solid-volume collision engine and the authored room (furniture with flyable gaps, hard and soft surfaces, a turning ceiling fan), an authored server world, bots that fly marked routes through the passages, and a Map rule on CTF rooms. Proven by headless tests, with no rendering. First of three parts (8, 8.1, 8.2; split agreed with the owner on 2026-10-11). The map as a whole: An objective-mode CTF arena that replaces the islands with a teenager's bedroom in the Airfix Dogfighter style: the planes read as realistic toy planes. Room about 2.5 m × 5 m: a bed (~2 m along the narrow wall) with bedding and a window above it, the door beside the bed, a desk opposite with an RGB PC under it, a Razer mouse and an RGB keyboard with a radial lighting program, a giant office chair, a chandelier with a ceiling fan and hanging trinkets, rock-band posters on the walls (some with folded corners), random toys on the floor. Obstacles and narrow acrobatic passages the planes must fly through for power plays and tricks; one balanced map is enough for tests. Builds on Phase 4's rule that flags, bounds and bot routes come from map data (owner, 2026-10-10).
 **Requirements**: TBD
-**Depends on:** Phase 7
+**Depends on:** Phase 4 (arena data, D-06). Formerly listed Phase 7; the owner started this phase ahead of it on 2026-10-11.
 **Plans:** 0 plans
 
 Plans:
 - [ ] TBD (run /gsd-plan-phase 8 to break down)
+
+### Phase 08.1: Bedroom in the Browser (Greybox) (INSERTED)
+
+**Goal:** A player can create a CTF room on the Bedroom map and play it in the browser as a greybox: the page swaps between the islands and the bedroom without a reload (also at a rotation step), the player's plane, bullets, missiles, bombs and missile lock collide with the furniture, the HUD and minimap fit the room, Create-room and the rotation builder offer the Map choice, and a debug URL opens the empty room.
+**Requirements**: TBD
+**Depends on:** Phase 8
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd-plan-phase 08.1 to break down)
+
+### Phase 08.2: Bedroom Looks and Effects (INSERTED)
+
+**Goal:** The greybox becomes the teenager's bedroom: furniture, bedding, posters with folded corners, chandelier and trinkets, floor toys, invented look-alike brands, fixed dusk lighting, an RGB ripple on the keyboard with a slow colour cycle on the mouse and PC, a toy-plastic finish on the planes, toy-flavoured wreck debris and fading scorch marks, within a phone's rendering budget.
+**Requirements**: TBD
+**Depends on:** Phase 08.1
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd-plan-phase 08.2 to break down)
 
 ## Backlog
 
