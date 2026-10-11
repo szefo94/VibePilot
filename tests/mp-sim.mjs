@@ -6,6 +6,7 @@ import { BOSS_KINDS, LIMITS, MODES, PROTOCOL_VERSION, cleanName, cleanRules, rul
 import * as PROTOCOL from '../src/net/protocol.js'; // the Map rule's exports are read off the namespace: a missing one is a failed check, not a load error
 import { CYCLE_BONUS_XP, CYCLE_POINTS, DEFAULT_ROTATION, MAX_STEPS, ROT_MAX_CHARS, STEP_MODES, cleanRotation, cycleWinners, decodeRotation, encodeRotation } from '../src/net/rotation.js';
 import { ARENAS, arenaFor, arenaInward, arenaOutsideSoft, arenaPatrol, arenaRespawn, arenaSpawn, arenaWaypoint, flagPole, insideCylinder, keepOutSites, zoneOf } from '../src/net/arena.js';
+import * as ARENA from '../src/net/arena.js'; // arenaWire and arenaHash are read off the namespace, as the Map rule's exports are
 import { CALLSIGN_FIRST, CALLSIGN_SECOND } from '../src/net/callsigns.js';
 import { FLAG, flagTopY } from '../src/net/teamFlag.js';
 import { mulberry32 } from '../src/sim/rng.js';
@@ -2327,6 +2328,86 @@ function wingRoom({ seed = 71, world = hillyWorld(), waves = 6, radius = 300, ce
         check('protocolVersion14', PROTOCOL_VERSION === 14 && PROTOCOL.PROTOCOL_VERSION === 14 && Array.isArray(row.maps) && row.maps.join() === 'islands,bedroom' && row.arena === 'islands' && row.maps.includes(row.arena)
             && known && withMaps.join() === 'ctf' && MODES.rotation.arena === 'islands' && MODES.rotation.maps === undefined,
         { v: PROTOCOL_VERSION, maps: row.maps ?? null, arena: row.arena, withMaps });
+    });
+
+    // The arena a room plays in comes from its cleaned rule; what WELCOME carries of it is the islands row itself, or an
+    // authored arena's small descriptor with the content hash of its data (src/net/arena.js arenaFor, arenaWire, arenaHash)
+    const I = ARENAS.islands, B = ARENAS.bedroom;
+    const wire = arena => ARENA.arenaWire?.(arena), hash = arena => ARENA.arenaHash?.(arena);
+    const HEAVY = ['solids', 'room', 'fan', 'routes', 'passages', 'landings'];
+    /** A deep copy of the bedroom row (plain data), changed by `edit`. */
+    const variant = edit => { const copy = structuredClone(B); edit(copy); return copy; };
+
+    guard('arenaForRules', () => {
+        const ctf = MODES.ctf, id = a => (a ? a.id : null);
+        // a one-argument call is what it was (the page's keep-out at load); the rule picks among the row's maps only
+        const one = [arenaFor(ctf) === I, arenaFor(MODES.rotation) === I, arenaFor(MODES.tdm) === null, arenaFor(MODES.coop) === null, arenaFor(undefined) === null, arenaFor(null) === null];
+        const picked = [{ map: 'bedroom' }, { map: 'islands' }, { map: 'kitchen' }, {}, null, undefined, 'bedroom', { map: 1 }, { map: ['bedroom'] }, { map: '__proto__' }, { map: 'constructor' }, { map: { toString() { return 'bedroom'; } } }]
+            .map(rules => id(arenaFor(ctf, rules)));
+        const others = [arenaFor(MODES.rotation, { map: 'bedroom' }) === I, arenaFor(MODES.tdm, { map: 'bedroom' }) === null, arenaFor(MODES.coop, { map: 'bedroom' }) === null,
+            arenaFor(MODES.pvp, { map: 'bedroom' }) === null, arenaFor(undefined, { map: 'bedroom' }) === null];
+        // with the rules as cleanRules makes them: a room's, the ctf lobby's, and each step's of a rotation (the step's own row)
+        const cleaned = [cleanRules({ map: 1 }, {}, 'ctf'), cleanRules({ map: 'bedroom' }, {}, 'ctf'), cleanRules(PROTOCOL.LOBBY_RULES?.ctf, {}, 'ctf'), cleanRules({}, {}, 'ctf'), cleanRules({ map: 7 }, {}, 'ctf')].map(rules => id(arenaFor(ctf, rules)));
+        const steps = raw => cleanRotation(raw).steps.map(st => id(arenaFor(MODES[st.mode], st.rules)) ?? '-').join();
+        const rot = [steps(`tdm,${ctfStep('', '', '', '', 1)},coop,ctf`), steps(DEFAULT_ROTATION), steps(undefined)];
+        check('arenaForRules', one.every(Boolean) && picked.join() === 'bedroom,islands,islands,islands,islands,islands,islands,islands,islands,islands,islands,islands'
+            && arenaFor(ctf, { map: 'bedroom' }) === B && others.every(Boolean) && cleaned.join() === 'bedroom,bedroom,bedroom,islands,islands'
+            && rot.join(' ') === '-,bedroom,-,islands -,islands,- -,islands,-', { one, picked, others, cleaned, rot });
+    });
+
+    guard('arenaWireShape', () => {
+        // the islands: the table's own row, as before; the bedroom: every light field, the two flags of the row, the hash, nothing heavy
+        const wi = wire(I), W = wire(B), json = JSON.stringify(W ?? null), keys = Object.keys(W ?? {});
+        const light = ['id', 'floor', 'ceiling', 'flags', 'starts', 'respawn', 'bounds', 'caution', 'softInset', 'groundMargin', 'patrolY', 'pickup', 'authored', 'solid'];
+        const sameFields = light.every(k => W?.[k] !== undefined && same(W[k], B[k])), heavy = HEAVY.filter(k => W && k in W);
+        const expected = [...light, 'hash'].sort().join(), bytes = { bedroom: json.length, row: JSON.stringify(B).length, islands: JSON.stringify(I).length };
+        // the helpers read a descriptor as they read the row (a client's copy of it, back from JSON)
+        const C = JSON.parse(json), pt = [B.flags[1].x + 10, B.flags[1].y + 20, B.flags[1].z];
+        const helpers = !!C && same(arenaSpawn(C, 0, 2), arenaSpawn(B, 0, 2)) && same(arenaSpawn(C, 1, 4), arenaSpawn(B, 1, 4)) && zoneOf(C, 0, 0) === 'safe' && zoneOf(C, 413, 0) === 'out'
+            && same(flagPole(C, 1, C.flags[1].y), flagPole(B, 1, B.flags[1].y)) && insideCylinder(C, flagPole(C, 1, C.flags[1].y), pt) === true && arenaOutsideSoft(C, 380, 0) === arenaOutsideSoft(B, 380, 0)
+            && same(arenaRespawn(C, 1, mulberry32(3)), arenaRespawn(B, 1, mulberry32(3))) && keepOutSites(C).length === 0;
+        // a copy of the row is another arena: its descriptor is its own, with its own hash (the cache is by row, not by id)
+        const other = wire(variant(a => { a.pickup.r += 1; }));
+        check('arenaWireShape', wi === I && same(wi, I) && bytes.islands === 364 && !('hash' in I) && !('authored' in I)
+            && W?.id === 'bedroom' && W.authored === true && W.solid === true && /^[0-9a-f]{8}$/.test(W.hash) && W.hash === hash(B) && W.caution === 0 && W.flags.every((f, t) => f.y === B.flags[t].y)
+            && sameFields && heavy.length === 0 && keys.slice().sort().join() === expected && bytes.bedroom < 1200 && bytes.row > 5 * bytes.bedroom
+            && W !== B && wire(B) === W && same(C, W) && helpers && other?.id === 'bedroom' && other !== W && other.hash !== W.hash && other.pickup.r === B.pickup.r + 1 && wire(B) === W,
+        { islands: wi === I, keys, heavy, bytes, hash: W?.hash ?? null, helpers, other: other?.hash ?? null });
+    });
+
+    guard('arenaHashStable', () => {
+        const h = hash(B), again = hash(B), copy = hash(structuredClone(B)), moved = hash(variant(a => { a.solids[0].min[0] += 1; a.solids[0].max[0] += 1; }));
+        // a change anywhere in the authored room changes it: the shell, the fan, every kind of primitive, the arena numbers,
+        // and the nested lists — a route's node and its gate, a loop, a passage, a landing spot and its approach chain
+        const edits = {
+            roomMax: a => { a.room.max[1] += 1; }, fanPeriod: a => { a.fan.periodMs += 1; }, fanPhase: a => { a.fan.phase += 0.01; }, fanTip: a => { a.fan.tip -= 1; },
+            boxMin: a => { a.solids.find(p => p.k === 'box').min[2] -= 1; }, yboxYaw: a => { a.solids.find(p => p.k === 'ybox').yaw += 0.01; }, yboxHalf: a => { a.solids.find(p => p.k === 'ybox').half[0] += 1; },
+            cylR: a => { a.solids.find(p => p.k === 'cyl').r += 1; }, sphC: a => { a.solids.find(p => p.k === 'sph').c[1] += 1; }, material: a => { const p = a.solids.find(q => q.id === 'pc'); p.m = p.m === 2 ? 1 : 2; },
+            solidId: a => { a.solids[3].id += 'x'; }, solidGone: a => { a.solids.pop(); }, solidOrder: a => { [a.solids[0], a.solids[1]] = [a.solids[1], a.solids[0]]; },
+            flagY: a => { a.flags[1].y += 1; }, startsBack: a => { a.starts.back += 1; }, respawn: a => { a.respawn.radius += 1; }, bounds: a => { a.bounds.x -= 1; }, caution: a => { a.caution += 1; },
+            softInset: a => { a.softInset += 1; }, floor: a => { a.floor -= 1; }, ceiling: a => { a.ceiling += 1; }, groundMargin: a => { a.groundMargin += 1; }, patrolY: a => { a.patrolY += 1; }, pickup: a => { a.pickup.above += 1; },
+            commitR: a => { a.routes.attack.commitR += 1; }, routeNode: a => { a.routes.paths[0].nodes[0].y += 1; }, lastRouteNode: a => { a.routes.paths.at(-1).nodes.at(-1).z += 1; },
+            gateArc: a => { a.routes.paths.find(r => r.id === 'red.blade').nodes[2].gate.arc += 0.1; }, gateHold: a => { a.routes.paths.find(r => r.id === 'blue.blade').nodes[2].gate.hold.r += 1; },
+            passageTag: a => { delete a.routes.paths.find(r => r.id === 'red.underDesk').nodes[5].passage; }, routeTeam: a => { a.routes.paths[0].team = 1; },
+            huntNode: a => { a.routes.hunt.nodes[0].x += 1; }, defendNode: a => { a.routes.defend.nodes[1][3].z += 1; },
+            passageExit: a => { a.passages[0].exits[1][0] += 1; }, passageBox: a => { a.passages.at(-1).box.max[1] += 1; }, passageRouted: a => { a.passages[2].routed = true; },
+            landingR: a => { a.landings[0].r += 1; }, landingY: a => { a.landings.at(-1).y += 1; }, approachNode: a => { a.landings[4].approach[2][1] += 1; }, approachGone: a => { a.landings.at(-1).approach.pop(); },
+        };
+        const hashes = Object.entries(edits).map(([name, edit]) => [name, hash(variant(edit))]), unseen = hashes.filter(([, v]) => v === h || !/^[0-9a-f]{8}$/.test(v ?? '')).map(([name]) => name);
+        // numbers count to two decimals, the manifest hash's own rule: another engine's last bit of a sine does not change it
+        const noise = hash(variant(a => { const p = a.solids.find(q => q.k === 'ybox'); p.yaw += 1e-12; p.c[0] += 1e-9; a.fan.c[1] -= 1e-9; }));
+        check('arenaHashStable', /^[0-9a-f]{8}$/.test(h) && again === h && copy === h && moved !== h && /^[0-9a-f]{8}$/.test(moved) && unseen.length === 0 && new Set(hashes.map(([, v]) => v)).size === hashes.length
+            && noise === h && hash(I) !== h && /^[0-9a-f]{8}$/.test(hash(I)) && wire(B)?.hash === h,
+        { hash: h ?? null, moved: moved ?? null, edits: hashes.length, unseen, islands: hash(I) ?? null });
+    });
+
+    guard('keepOutAuthored', () => {
+        // RESEARCH Pitfall 5: an authored arena has no keepOut radius and places no bases — no site, never one with r undefined
+        const bed = keepOutSites(B), isl = keepOutSites(I), page = keepOutSites(arenaFor(MODES.ctf)), rot = keepOutSites(arenaFor(MODES.rotation));
+        const disks = list => list.length === 2 && list.every((d, t) => d.x === I.flags[t].x && d.z === I.flags[t].z && d.r === 400);
+        check('keepOutAuthored', Array.isArray(bed) && bed.length === 0 && keepOutSites(arenaFor(MODES.ctf, { map: 'bedroom' })).length === 0 && keepOutSites({ ...B }).length === 0
+            && disks(isl) && disks(page) && disks(rot) && keepOutSites(null).length === 0 && keepOutSites(undefined).length === 0 && B.keepOut === undefined,
+        { bedroom: bed, islands: isl });
     });
 }
 
