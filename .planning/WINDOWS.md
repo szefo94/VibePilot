@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 1
+open_count: 0
 waived_count: 0
-fixed_count: 0
+fixed_count: 1
 total_count: 1
-last_updated: 2026-10-10T23:53:27.449Z
+last_updated: 2026-10-11T02:51:12.596Z
 ---
 
 # Broken Windows Ledger
@@ -15,7 +15,7 @@ last_updated: 2026-10-10T23:53:27.449Z
 
 | id | phase | kind | file | line | description | status | reason | recorded_at | resolved_at |
 |----|-------|------|------|------|-------------|--------|--------|-------------|-------------|
-| 1 | 04 | stub | server/sim/waves.mjs | 70 | livesUsed is a constant 0 and kind always 'wing' until plan 06 (the pool, ground objectives) and plan 07 (the boss) fill them | open |  | 2026-10-10T23:53:27.449Z |  |
+| 1 | 04 | stub | server/sim/waves.mjs | 70 | livesUsed is a constant 0 and kind always 'wing' until plan 06 (the pool, ground objectives) and plan 07 (the boss) fill them | fixed |  | 2026-10-10T23:53:27.449Z | 2026-10-11T02:51:12.596Z |
 
 ````json
 [
@@ -26,10 +26,10 @@ last_updated: 2026-10-10T23:53:27.449Z
     "file": "server/sim/waves.mjs",
     "line": 70,
     "description": "livesUsed is a constant 0 and kind always 'wing' until plan 06 (the pool, ground objectives) and plan 07 (the boss) fill them",
-    "status": "open",
+    "status": "fixed",
     "reason": "",
     "recorded_at": "2026-10-10T23:53:27.449Z",
-    "resolved_at": null,
+    "resolved_at": "2026-10-11T02:51:12.596Z",
     "milestone": null
   }
 ]

@@ -187,3 +187,55 @@
   adds, beside the rings, one small labelled square at the middle of the medkits and one at the middle of the base's units.
   **Why deferred:** `minimap.js` is single-player code outside 04-06's file list; the square does the job.
   **Suggested fix:** let the ring branch of `updateMinimap` push `b.label` to `namedLabels`, then drop the two squares.
+
+- The boss-summon key works on a co-op host's page
+  status: open
+  **Found during:** 04-07, Task 2 (reading who can call `spawnBoss` on a multiplayer page).
+  **What:** `src/input.js` binds K (`bossSummon`) to `spawnBoss()`, which works wherever `RULES.bosses` is true — on a multiplayer
+  page that is the room's host (plot.js, since 04-05). In a co-op room the host can so summon a random Freaky boss in any wave: a
+  kind outside the run's pool fights on the host's page alone (the server drops its reports whole), a pool kind is relayed to the
+  wing like PvP's host-run boss. Such a boss is level-scaled and escapes after five minutes; its defeat is never the run's (the server
+  counts a defeat only in the boss wave and only of the run's own boss), and while it is in the air at the start of the boss wave the
+  run's boss waits for it to leave (one boss at a time).
+  **Why deferred:** `src/input.js` is outside 04-07's file list, and the key behaves as it has in PvP since Phase 1; whether a co-op
+  host should have it at all is the owner's call.
+  **Suggested fix:** in a wave-run room make `bossSummon` do nothing (`curMode().match === 'waves'`), or drop a host's BOSS on the
+  server outside the boss wave.
+
+- A pilot benched during the boss wave stays out until the run ends
+  status: open
+  **Found during:** 04-07, Task 1 (the boss wave has no breather after it).
+  **What:** the bench empties at a breather (04-06). The boss wave is the last: a pilot who goes down there with the pool empty, or who
+  joins the room during it, watches until the run is won or lost — however long the boss takes (it never leaves by itself, and a room
+  has no time limit by default). With nobody flying and a life left the run still sends one waiting pilot up (04-06's 'revive').
+  **Why deferred:** it follows from the plan's rules as written (D-21's pool, D-30's bench, a boss that never escapes); whether the
+  last wave should be this unforgiving is a pacing judgment for the Phase 4 playtest.
+  **Suggested fix:** if it reads as too harsh: one life back to the pool when the boss wave starts, or bring the bench back each time
+  the boss loses a quarter of its HP.
+
+- The boss's first maxHp is the host's word
+  status: open
+  **Found during:** 04-07, Task 1 (the plan's accepted threat T-04-43).
+  **What:** the server holds the boss's HP monotone and judges a defeat by it, but the full HP it measures against is what the host's
+  first report says (it never changes afterwards). The server knows the boss's kind and HP factor, not its base HP: `BOSS_TYPES` lives in
+  `src/entities/bosses.js`, a page module. A modified host can still report a boss of 10 HP, then 4, then a defeat.
+  **Why deferred:** the plan accepts it by name (residual host trust; the gain is one run's win and the server's fixed 300 XP).
+  **Suggested fix:** a `BOSS_HP` table in `src/net/protocol.js` (five numbers, checked against `BOSS_TYPES` by a test) and
+  `maxHp = Math.round(BOSS_HP[kind] × run.hpMul)` on the server instead of the reported value.
+
+- `questPanelMapTubes` (tests/browser-probes.mjs) fails when its plane is shot down before the probe drives it
+  status: open
+  **Found during:** 04-07, the first full `npm run test:browser` run on the final code (77 PASS, 1 FAIL:
+  `{"quest":false,"tracker":false,"map":{"baked":true,…},"looks":true}`).
+  **What:** the probe loads `?autostart` — a random map, a plane that can be hurt and that flies on by itself — switches Freaky
+  mode on, simulates nine seconds and expects the quest panel. A quest begins only while the game is on (`updateQuests`:
+  `!state.isGameOver`), eight simulated seconds after the switch. Reproduced outside the suite with the probe's own steps on fresh
+  random maps: with the probe starting at once the quest showed in 14 of 14 loads (begun at step 479; the plane's HP was down to 70
+  in two of them), with the plane left flying 15 s first in 12 of 12, with 30 s first in 10 of 12 — in the two others the plane had
+  been shot down before the switch (HP −5, game over), and no quest began: the failing run's exact picture. In a full run the page
+  waits its turn on a busy machine, so the plane has flown longer by the time the probe reaches it. Alone, on the same code, the
+  probe passed 3 of 3; the rerun of the full suite is in 04-07's SUMMARY.
+  **Why deferred:** not caused by 04-07 — no quest began, so no boss code ran, and nothing this plan changed is on that path
+  (`spawnBoss`'s new options, `noEscape`, `dismissBoss`); `tests/browser-probes.mjs` is outside its file list. A pre-existing race
+  between the probe and the map's guns.
+  **Suggested fix:** give the probe `{ query: '?autostart&invulnerable' }`, as the boss probes beside it have (and a `seed=`).
