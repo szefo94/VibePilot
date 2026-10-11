@@ -3,6 +3,7 @@
 import { Vector3 } from '../three.module.min.js';
 import { GRACE_PERIOD, RIVAL, RIVAL_SKILL, ceilingLevel, groundLevel, missileLife, waterLevel } from '../src/config.js';
 import { BOSS_KINDS, LIMITS, MODES, cleanName, cleanRules, teamSpawn } from '../src/net/protocol.js';
+import { CYCLE_BONUS_XP, CYCLE_POINTS, DEFAULT_ROTATION, MAX_STEPS, ROT_MAX_CHARS, STEP_MODES, cleanRotation, cycleWinners, decodeRotation, encodeRotation } from '../src/net/rotation.js';
 import { ARENAS, arenaFor, arenaInward, arenaOutsideSoft, arenaPatrol, arenaRespawn, arenaSpawn, arenaWaypoint, flagPole, insideCylinder, keepOutSites, zoneOf } from '../src/net/arena.js';
 import { CALLSIGN_FIRST, CALLSIGN_SECOND } from '../src/net/callsigns.js';
 import { FLAG, flagTopY } from '../src/net/teamFlag.js';
@@ -2165,6 +2166,43 @@ function wingRoom({ seed = 71, world = hillyWorld(), waves = 6, radius = 300, ce
         && hitUnits.length >= 1 && hitUnits.every(n => CLUSTER.ids.includes(n)) && byAllies && world.unit('g9').hp === 60 && CLUSTER.ids.every(n => world.unit(n).hp === 0)
         && after.farms.every(f => f === false) && after.offered === 'g9' && ALLY_BOMB_R === 800,
     { plainWave, plainHits, away, atBase, hitUnits, byAllies, g9: world.unit('g9').hp, after });
+}
+
+// --- Plan 09: the rotation's step list and its cycle table (MATCH-05, T-04-32) — src/net/rotation.js, pure ----------------
+{   // cleanRotationClamps: a `rot` string is read whole or not at all (≤ 200 chars, ≤ 6 steps, tdm / ctf / coop only, no more
+    // numbers than the mode has), every number goes through cleanRules for its step's mode, and anything invalid or empty
+    // is the default rotation — never zero steps. The cycle's winners are everyone tied on the most points, in row order
+    const caps = { teamSize: 4, humans: 6 }, clean = raw => cleanRotation(raw, { caps });
+    const modes = r => r.steps.map(s => s.mode).join(), dflt = DEFAULT_ROTATION.map(s => s.mode).join(), isDefault = raw => modes(clean(raw)) === dflt && clean(raw).steps.length === 3;
+    const six = 'tdm,ctf,coop,tdm,ctf,coop', seven = `${six},tdm`;
+    const steps = { six: modes(clean(six)), seven: modes(clean(seven)), arr7: modes(clean(seven.split(',').map(mode => ({ mode, rules: {} })))) }; // a 7-step string is refused; a 7-entry list keeps its first six
+    const badArr = clean([{ mode: 'pvp' }, null, { mode: 'ctf', rules: { sl: 2 } }, 'tdm', { mode: 'rotation' }]), noneLeft = clean([{ mode: 'skies' }, 7]);
+    const refused = ['tdm,pvp', 'rotation', 'tdm,skies,ctf', 'TDM', 'tdm,,ctf', 'tdm,', 'tdm.1.2.3.4.5', 'coop.5.0.0.5.5.5', ' tdm'].filter(raw => !isDefault(raw)); // each one whole: the default instead
+    const long200 = `tdm.${'0'.repeat(195)}5`, long201 = `tdm.${'0'.repeat(196)}5`;      // 200 characters are read (sl 5), 201 are not
+    const atLimit = { len: [long200.length, long201.length], read: clean(long200).steps.length === 1 && clean(long200).steps[0].rules.scoreLimit === 5, over: isDefault(long201) };
+    const tdm = clean('tdm.300.99.9.99').steps[0].rules, coop = clean('coop.9.1.5.3.3').steps[0].rules, junk = clean('ctf.x..y').steps[0].rules, bare = clean('coop').steps[0].rules;
+    const s = 'tdm.30.8.5.10,ctf...5,coop.6.0.0.5.5,tdm', round = encodeRotation(decodeRotation(s)), holes = decodeRotation('ctf...5')[0].rules;
+    const enc = encodeRotation([{ mode: 'pvp' }, { mode: 'ctf', rules: { sl: '<b>', ts: 5, tl: NaN } }, { mode: 'coop', rules: { wv: 7, mh: 3 } }, { mode: 'tdm' }]);
+    const notStrings = [null, undefined, 5, {}, ['tdm'], true].map(decodeRotation);
+    const one = clean('ctf.3.10.5.10'), empties = ['', undefined, null, [], {}, 0].filter(raw => !isDefault(raw));
+    const viaRules = cleanRules({ rot: 'ctf.2' }, { caps }, 'rotation'), viaDefault = cleanRules({}, { caps }, 'rotation'), viaJunk = cleanRules({ rot: { toString: null } }, { caps }, 'rotation'), viaArray = cleanRules(['ctf'], { caps }, 'rotation');
+    const override = cleanRotation('tdm,ctf', { caps, overrides: { scoreLimit: 7, timeLimitMs: 0 } }).steps.map(st => `${st.rules.scoreLimit}/${st.rules.timeLimitMs}`).join(); // the server's match option wins over a mode row, as in a plain room
+    const winners = { tie: cycleWinners({ a: { pts: 5 }, b: { pts: 5 }, c: { pts: 1 } }), order: cycleWinners({ z: { pts: 9 }, a: { pts: 9 } }), none: cycleWinners({}), zero: cycleWinners({ a: { pts: 0 }, b: { pts: 0 } }),
+        junk: cycleWinners(null), below: cycleWinners({ a: { pts: -3 } }), odd: cycleWinners({ a: { pts: 'x' }, b: {}, c: { pts: 2 } }) };
+    const row = MODES.rotation;
+    check('cleanRotationClamps', steps.six === six && steps.seven === dflt && steps.arr7 === six && modes(badArr) === 'ctf' && badArr.steps[0].rules.scoreLimit === 2 && modes(noneLeft) === dflt
+        && refused.length === 0 && atLimit.len.join() === '200,201' && ROT_MAX_CHARS === 200 && atLimit.read && atLimit.over && MAX_STEPS === 6 && STEP_MODES.join() === 'tdm,ctf,coop'
+        && tdm.scoreLimit === 200 && tdm.timeLimitMs === 1800000 && tdm.teamSize === caps.teamSize && tdm.maxHumans === caps.humans
+        && coop.waves === 8 && coop.loneWolf === true && coop.difficulty === 2 && coop.teamSize === 3 && coop.maxHumans === 3
+        && junk.scoreLimit === 3 && junk.timeLimitMs === 600000 && junk.teamSize === 4 && bare.waves === COOP.defaultWaves && bare.loneWolf === false && bare.maxHumans === 4
+        && round === s && holes.sl === undefined && holes.tl === undefined && holes.ts === 5 && holes.mh === undefined && enc === 'ctf...5,coop.7....3,tdm' && notStrings.every(v => v === null)
+        && one.steps.length === 1 && one.steps[0].mode === 'ctf' && one.steps[0].rules.scoreLimit === 3 && one.steps[0].rules.timeLimitMs === 600000 && empties.length === 0
+        && viaRules.scoreLimit === 2 && viaRules.steps.length === 1 && viaRules.steps[0].rules.scoreLimit === 2 && modes(viaDefault) === dflt && viaDefault.scoreLimit === 30 && modes(viaJunk) === dflt && modes(viaArray) === dflt
+        && override === '7/0,7/0'
+        && winners.tie.join() === 'a,b' && winners.order.join() === 'z,a' && winners.none.length === 0 && winners.zero.length === 0 && winners.junk.length === 0 && winners.below.length === 0 && winners.odd.join() === 'c'
+        && JSON.stringify(CYCLE_POINTS) === JSON.stringify({ kill: 1, capture: 5, return: 2, wave: 3, boss: 10, win: 5, run: 10 }) && Object.isFrozen(CYCLE_POINTS) && CYCLE_BONUS_XP === 500
+        && row.rotation === true && row.arena === 'islands' && row.match === 'teams' && row.teams === true && row.serverBots === true && row.objective === undefined && arenaFor(row) === ARENAS.islands,
+    { steps, badArr: modes(badArr), refused, atLimit, tdm, coop, junk, bare, round, holes, enc, notStrings, one: one.steps, empties, viaRules, override, winners });
 }
 
 process.exit(failures ? 1 : 0);

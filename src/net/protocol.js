@@ -51,6 +51,18 @@
  *          After a lost run the wing votes under the results (VOTE): restart from wave 1, or — when more than half of the
  *          pilots present want it — retry the lost wave with a fresh pool, the waves before it kept, and a grade of B at most.
  *   skies  just flying together: no enemies, no damage
+ *   rotation  one room that cycles through steps (MATCH-05): by default TDM → capture the flag → co-op, each with its mode's
+ *          own rules, round and round; a creator may arrange up to six steps of those three modes and set each step's rules
+ *          (HELLO.rules.rot, src/net/rotation.js). The room plays one step's mode at a time: when a match's results end it
+ *          switches to the next step (MODE) — that mode's rules, flags or wave run, bots and starts — and starts its warmup.
+ *          Every player keeps its slot. Red and Blue carry over between the team steps; a co-op step puts everyone on the
+ *          Wing and the next team step gives each pilot its team back. A pilot who joins mid-cycle goes to the team with
+ *          fewer humans (the Wing in a co-op step). Each human has a cycle row (kills, deaths, captures, returns, waves,
+ *          points — CYCLE_POINTS) that adds up across the steps; the last step's results carry the cycle's winners and
+ *          their XP bonus and stay MATCH.cycleMs longer, then the cycle starts again with an empty table. The room, its
+ *          list row and its World Manifest are 'rotation' for the whole session; the step in force is `cur`. A rotation
+ *          room's map is generated once with the arena's keep-out (as capture the flag's), so every step flies on it.
+ *          No vote is held after a lost co-op step: the room moves on.
  */
 import { HP_PER_LEVEL, MAP_BOUNDARY, PLAYER_BASE_HP, ceilingLevel, groundLevel, maxSpeed } from '../config.js';
 import { COOP } from './coopRun.js';
@@ -74,6 +86,10 @@ export const DEFAULT_PORT = 8787;
 // fill: the teams the server's director fills with its slot bots (default both); co-op fills the humans' team only
 // arena: the ARENAS key (src/net/arena.js) the mode plays in: flag sites, starts, bounds — data, never mode code (D-06)
 // defaults / bounds: per-mode overrides of MATCH's scoreLimit / timeLimitMs and of RULE_BOUNDS.scoreMax, read by cleanRules
+// rotation: the room cycles through its steps (src/net/rotation.js), each one of the modes above; the room's `cur` names the
+//   step's mode and every rule is read from THAT row (the server's modeOf(room), the client's curMode()). The rotation
+//   row itself is a superset the page wires itself by at load: every team mode's capabilities, and the arena — so its
+//   world is generated once with the flag sites' keep-out and a capture-the-flag step can be played on it
 export const MODES = Object.freeze({
     tdm:   { label: 'Team deathmatch', pvp: true, enemies: true, hostAuthority: true, teams: true, serverBots: true, match: 'teams', levelCap: 3 },
     ctf:   { label: 'Capture the flag', pvp: true, enemies: true, hostAuthority: true, teams: true, serverBots: true, match: 'teams', levelCap: 3,
@@ -82,6 +98,8 @@ export const MODES = Object.freeze({
     coop:  { label: 'Co-op',       pvp: false, enemies: true,  hostAuthority: true, teams: true, humanTeam: 0, teamNames: ['Wing', 'Enemy'], serverBots: true, match: 'waves', levelCap: 3,
         objective: 'waves', killScore: false, fill: [0], defaults: { timeLimitMs: 0 } },
     skies: { label: 'Shared skies', pvp: false, enemies: false, hostAuthority: false },
+    rotation: { label: 'Rotation', pvp: true, enemies: true, hostAuthority: true, teams: true, serverBots: true, match: 'teams', levelCap: 3, rotation: true,
+        arena: 'islands' },
 });
 
 export const LIMITS = Object.freeze({
@@ -133,8 +151,9 @@ export const TEAM_SIZE = 5;
  * timeLimitMs (0: no time limit) → on a tdm tie at the time limit, sudden death until the next score or suddenDeathMs
  * (0: a tie at the time limit is a draw at once) → resultsMs of results → the next warmup. A room's creator rules
  * override scoreLimit / timeLimitMs (03-09); the server's `match` option overrides any of them (tests).
+ * cycleMs: a rotation room's last step keeps its results up this much longer — the cycle winner's screen (D-36).
  */
-export const MATCH = Object.freeze({ scoreLimit: 30, timeLimitMs: 480000, warmupMs: 15000, resultsMs: 20000, suddenDeathMs: 120000 });
+export const MATCH = Object.freeze({ scoreLimit: 30, timeLimitMs: 480000, warmupMs: 15000, resultsMs: 20000, suddenDeathMs: 120000, cycleMs: 10000 });
 
 /**
  * The server's suggested maximum per room (MATCH-08, D-11): pilots per team (humans + bot fill) and humans. The interim
@@ -147,6 +166,13 @@ export const RULE_BOUNDS = Object.freeze({ scoreMin: 1, scoreMax: 200, minutesMa
 /** A wire number: a finite number or a numeric string, rounded; NaN for anything else (missing, null, '', objects). */
 const wireInt = v => (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '') ? Math.round(Number(v)) : NaN);
 const clampInt = (v, lo, hi, dflt) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : dflt);
+/** The rotation module's cleaner — cleanRotation(raw, { caps, defaults, overrides }) → { steps } — or null until it is loaded. */
+let rotationCleaner = null;
+/**
+ * src/net/rotation.js hands cleanRules its step-list cleaner when it loads (a late-bound hook: this module must not import
+ * rotation.js, which imports it). Anything but a function clears it.
+ */
+export function setRotationCleaner(fn) { rotationCleaner = typeof fn === 'function' ? fn : null; }
 /**
  * A room's rules from the creator's HELLO.rules wire fields { sl, tl (minutes), ts, mh } (MATCH-07/08):
  * → { scoreLimit, timeLimitMs, teamSize, maxHumans }. Every value is Math.round-ed, then clamped; a missing or non-numeric
@@ -158,10 +184,18 @@ const clampInt = (v, lo, hi, dflt) => (Number.isFinite(v) ? Math.min(hi, Math.ma
  * (ctf: sl 1..10); `overrides` (the server's `match` option, tests) win over both.
  * A wave-run room (objective 'waves', COOP-01) also reads { wv, lw, df } → { waves, loneWolf, difficulty }: wv 5..8 (4 is 5,
  * 9 is 8; missing or non-numeric: 6), lw 1 = lone wolf (anything else: not), df 0..2 (default 0). No other mode has these keys.
+ * A rotation room reads { rot } alone — its step list as one string (src/net/rotation.js: steps, modes and numbers checked
+ * there, every step's numbers cleaned as above for that step's mode) — and → its first step's rules plus `steps`:
+ * [{ mode, rules }], the whole list; an invalid or missing rot is the default rotation. That needs the rotation module
+ * loaded (it registers itself: setRotationCleaner); without it → the rotation row's own defaults and steps [].
  */
 export function cleanRules(raw, { caps = ROOM_CAPS, defaults = MATCH, overrides = null } = {}, mode) {
     const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
     const row = Object.hasOwn(MODES, mode) ? MODES[mode] : null, teams = !!row?.teams;
+    if (row?.rotation && rotationCleaner) {
+        const { steps } = rotationCleaner(r.rot, { caps, defaults, overrides });
+        return { ...steps[0].rules, steps };
+    }
     const d = { ...defaults, ...(row?.defaults ?? {}), ...(overrides ?? {}) };
     const scoreLimit = clampInt(wireInt(r.sl), RULE_BOUNDS.scoreMin, row?.bounds?.scoreMax ?? RULE_BOUNDS.scoreMax, d.scoreLimit);
     const minutes = clampInt(wireInt(r.tl), 0, RULE_BOUNDS.minutesMax, null);
@@ -175,6 +209,7 @@ export function cleanRules(raw, { caps = ROOM_CAPS, defaults = MATCH, overrides 
         rules.loneWolf = wireInt(r.lw) === 1;
         rules.difficulty = clampInt(wireInt(r.df), 0, 2, 0);
     }
+    if (row?.rotation) rules.steps = []; // no rotation module loaded: nothing can read a step list
     return rules;
 }
 /** A room's rules when its creator set none (and every default 'lobby' room): the defaults within the caps. */
@@ -267,8 +302,9 @@ export const BOT_STARS = Object.freeze({ hard: 3, medium: 2, easy: 1 });
 
 /** Message types. C→S client to server, S→C server to client. */
 export const MSG = Object.freeze({
-    HELLO: 'hello',       // C→S  { v, mode, room, name, seed, rules?: { sl, tl, ts, mh, wv?, lw?, df? }, nem?, pilot? } — rules (cleanRules; tl in minutes, 0: none;
-                          //   wv / lw / df: a co-op room's waves, lone wolf and difficulty)
+    HELLO: 'hello',       // C→S  { v, mode, room, name, seed, rules?: { sl, tl, ts, mh, wv?, lw?, df?, rot? }, nem?, pilot? } — rules (cleanRules; tl in minutes, 0: none;
+                          //   wv / lw / df: a co-op room's waves, lone wolf and difficulty; rot: a rotation room's step list, one string —
+                          //   src/net/rotation.js, e.g. 'tdm.30.8.5.10,ctf.3.10.5.10,coop.6.0.0.5.5')
                           //   only count on the HELLO that creates a non-default room; nem: the pilot's nemesis callsign (career),
                           //   honoured only when it is a pool or single-player ace callsign (callsigns.js cleanNemesis); pilot: the
                           //   career's public look { rank, paint, decal, title, trail } (catalog.js cleanPilot on the server: rank 1..20,
@@ -279,7 +315,9 @@ export const MSG = Object.freeze({
                           //        arena: the mode's arena object (src/net/arena.js ARENAS row: { id, flags, starts, bounds, caution, pickup, keepOut, routes }) the
                           //        server plays by — clients draw from this copy, never from the table; ctf: the flags as in FLAG (without ev);
                           //        run: the wave run as in WAVE (co-op, once it has started); boss?: { kind, hp, maxHp } — the run's boss as the
-                          //        server holds it, while the boss wave flies (as in HOST: whoever hosts brings it back at that hp) }
+                          //        server holds it, while the boss wave flies (as in HOST: whoever hosts brings it back at that hp);
+                          //        a rotation room's also cur (the step's mode, a MODES key: mode stays 'rotation'), step (1-based) and steps (how
+                          //        many); its rules, team, arena, ctf and run are the current step's }
     REJECT: 'reject',     // S→C  { reason } then close
     JOIN: 'join',         // S→C  { id, name, slot, team, pilot } (team: 0/1 in tdm, else null; pilot: the cleaned HELLO.pilot)
     LEAVE: 'leave',       // S→C  { id }
@@ -344,7 +382,16 @@ export const MSG = Object.freeze({
                           //   time), loneWolf, difficulty, retried (this run began at a lost wave by vote: its grade is B at most, and `cleared`
                           //   counts the waves before it), lostWave (the wave the wing was lost in — reason 'lost'; else null: a won run, or
                           //   one cut off by the time limit); xp.win is the win bonus of a won run (a lost run has none).
-                          //   A wave-run room's 'warmup' and 'live' carry retry: n when the run about to start begins at wave n (the vote, VOTE)
+                          //   A wave-run room's 'warmup' and 'live' carry retry: n when the run about to start begins at wave n (the vote, VOTE).
+                          //   A rotation room's last step's 'end' adds cycle: { n (the cycle's number), rows: { 'p<id>': { k, d, caps, rets, waves,
+                          //   pts } } (every human present with a row), winners: ['p<id>'] (tied on the most pts, in join order; [] when nobody
+                          //   scored), bonus (XP for each winner: CYCLE_BONUS_XP, 0 without one), ms } and cycleMs (= cycle.ms): the end lasts
+                          //   that much longer (its `left` covers both) — the cycle winner's screen; the client commits the bonus once per ep and n
+    MODE: 'mode',         // S→C rotation { cur, rules (the step's, cleanRules shape), wire (rulesWire of them), teams: [[id, team]] (every human's team
+                          //   in the new step), step (1-based), steps, arena: the step's arena object (as WELCOME.arena) | null, teamNames?: [a, b] }
+                          //   — the room switched to its next step: every client re-wires its mode modules, takes its team and resets its
+                          //   per-mode state. Just before it: BOT_DOWN gone for every bot of the old step and the new step's BOT_ROSTER; right
+                          //   after it: MATCH warmup, SPAWN and the step's own state (FLAG, WAVE). Slots never change
     FLAG: 'flag',         // S→C ctf { now, flags: [{ team, state: 'home' | 'carried' | 'falling' | 'ground', by?: 'p<id>' | bot id, p: [x, y, z] }], ev?: { type:
                           //   'pickup' | 'capture' | 'drop' | 'return' | 'landed' | 'catch', team (the flag's team; for 'capture' the team that scored),
                           //   by, byTeam, reason? } } — on every flag event, on a reset (no ev: a fresh match, the terrain arriving) and as
