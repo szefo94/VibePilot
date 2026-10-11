@@ -159,8 +159,11 @@ const toys = [
  *                   through the fan's disc, and the route through the team's passage (Red under the desk, Blue under the
  *                   bed) — and one carry route home. A node is { x, y, z } and may carry
  *                     passage  the id of the passage this leg flies: the bot fights nothing there
- *                     gate     { fan: true, hold: { x, y, z, r } }: the node lies in the fan's blade plane; a bot waits
- *                              round the hold circle until no blade is due at its crossing (D-11, D-23)
+ *                     gate     { fan: true, arc, hold: { x, y, z, r } }: the node lies in the fan's blade plane. A bot
+ *                              crosses the plane at the node or up to `arc` radians either side of it round the hub —
+ *                              wherever no blade is due when it gets there — and waits round the hold circle beside
+ *                              the disc when its line is not free (D-11, D-23). Both teams climb through: the run at
+ *                              the gate starts low outside the disc and ends high over it
  *                   Traffic keeps right, as on the islands: northbound west of the middle, southbound east of it, and each
  *                   flag is crossed from its own team's left — eastbound over the desk, westbound over the bed — so nothing
  *                   is flown at the monitor or the headboard behind a flag
@@ -202,9 +205,9 @@ export const BEDROOM = Object.freeze({
                 at(-190, 400, 570), at(0, 393, 650),
             ] },
             { id: 'red.blade', team: 0, role: 'attack', nodes: [
-                at(-60, 470, -540), at(-150, 500, -300), at(-130, 590, -80),
-                at(-130, 660, 0, { gate: { fan: true, hold: { x: -280, y: 460, z: -120, r: 60 } } }),
-                at(-130, 722, 110), at(-260, 600, 350), at(-270, 450, 480), at(-190, 400, 570), at(0, 393, 650),
+                at(-110, 470, -550), at(-170, 440, -300),
+                at(-130, 660, 0, { gate: { fan: true, arc: 0.6, hold: { x: -290, y: 453, z: -300, r: 60 } } }),
+                at(-110, 720, 170), at(-200, 600, 380), at(-270, 450, 480), at(-190, 400, 570), at(0, 393, 650),
             ] },
             { id: 'red.underDesk', team: 0, role: 'attack', nodes: [
                 at(-120, 430, -540), at(-230, 330, -250), at(-140, 200, 60), at(-40, 80, 330), at(10, 20, 500),
@@ -220,9 +223,9 @@ export const BEDROOM = Object.freeze({
                 at(190, 268, -570), at(0, 261, -650),
             ] },
             { id: 'blue.blade', team: 1, role: 'attack', nodes: [
-                at(60, 470, 540), at(150, 500, 300), at(130, 590, 80),
-                at(130, 660, 0, { gate: { fan: true, hold: { x: 280, y: 460, z: 120, r: 60 } } }),
-                at(130, 722, -110), at(260, 560, -350), at(270, 360, -480), at(190, 268, -570), at(0, 261, -650),
+                at(110, 470, 550), at(170, 440, 300),
+                at(130, 660, 0, { gate: { fan: true, arc: 0.6, hold: { x: 290, y: 453, z: 300, r: 60 } } }),
+                at(110, 720, -170), at(200, 580, -380), at(270, 400, -470), at(190, 268, -570), at(0, 261, -650),
             ] },
             { id: 'blue.underBed', team: 1, role: 'attack', nodes: [
                 at(120, 430, 540), at(250, 330, 250), at(230, 180, -20), at(90, 40, -180), at(40, -9, -300),

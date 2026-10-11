@@ -594,19 +594,26 @@ guard('fanPassWindow', () => {
     guard('fanGateGeometry', () => {
         // a blade route's gate lies in the blade plane, between the hub and the tips with 30 u to spare; its hold circle is
         // beside the disc at a blade-free height; the nodes before and after it are on opposite sides of the plane; and with
-        // the blades out of the question (an engine built from the data without the fan) the gate and both legs through
-        // the plane are free for a bot's wing reach
+        // the blades out of the question (an engine built from the data without the fan) the gate — every point of its
+        // arc, less than half a blade pitch either side of the node — and both legs through the plane are free for a
+        // bot's wing reach, each crossing steep enough to be read
         const fan = A.fan, still = createSolids({ room: A.room, solids: A.solids }), gates = [], bad = [];
         for (const path of paths) path.nodes.forEach((n, i) => {
             if (!n.gate) return;
             const p = xyz(n), before = xyz(path.nodes[i - 1]), after = xyz(path.nodes[i + 1]), h = n.gate.hold, rho = Math.hypot(p[0] - fan.c[0], p[2] - fan.c[2]), holdRho = Math.hypot(h.x - fan.c[0], h.z - fan.c[2]);
             const sides = [before[1] - fan.c[1], after[1] - fan.c[1]];
+            // the gate's arc: every point a bot may cross at — the node turned round the hub by up to gate.arc — with its own two legs
+            const bearing = Math.atan2(p[0] - fan.c[0], p[2] - fan.c[2]), arc = n.gate.arc ?? 0, turns = arc > 0 ? span(-arc, arc, 0.05) : [0];
+            const crossings = turns.map(t => [fan.c[0] + Math.sin(bearing + t) * rho, p[1], fan.c[2] + Math.cos(bearing + t) * rho]);
+            const free = crossings.every(c => still.hit(c[0], c[1], c[2], BOT_REACH, 0, out) === 0
+                && still.segment(before[0], before[1], before[2], c[0], c[1], c[2], BOT_REACH, 0, out) === 0 && still.segment(c[0], c[1], c[2], after[0], after[1], after[2], BOT_REACH, 0, out) === 0);
+            // … each climbed (or dived) through steeply enough for the pass to be read (roles.mjs FAN_COMMIT_CLIMB), and each as far from the hub as the node
+            const climbs = crossings.map(c => Math.abs(c[1] - before[1]) / dist(before, c)), spans = crossings.map(c => Math.hypot(c[0] - fan.c[0], c[2] - fan.c[2]));
             const ok = n.gate.fan === true && Math.abs(p[1] - fan.c[1]) <= fan.thick / 2 && rho >= fan.hub + 30 && rho <= fan.tip - 30
                 && holdRho - h.r > fan.tip + 44 && Math.abs(h.y - fan.c[1]) > fan.thick / 2 + h.r && h.r > 0
                 && sides[0] * sides[1] < 0 && Math.min(Math.abs(sides[0]), Math.abs(sides[1])) >= 60
-                && still.hit(p[0], p[1], p[2], BOT_REACH, 0, out) === 0
-                && still.segment(before[0], before[1], before[2], p[0], p[1], p[2], BOT_REACH, 0, out) === 0 && still.segment(p[0], p[1], p[2], after[0], after[1], after[2], BOT_REACH, 0, out) === 0;
-            gates.push({ path: path.id, rho: +rho.toFixed(1), holdRho: +holdRho.toFixed(1), sides, ok });
+                && arc >= 0 && arc < Math.PI / fan.blades && free && Math.min(...climbs) >= 0.3 && spans.every(v => Math.abs(v - rho) < 1e-6);
+            gates.push({ path: path.id, rho: +rho.toFixed(1), holdRho: +holdRho.toFixed(1), sides, arc, crossings: crossings.length, shallowestClimb: +Math.min(...climbs).toFixed(2), ok });
             if (!ok) bad.push(path.id);
         });
         check('fanGateGeometry', gates.length === 2 && bad.length === 0, { gates, band: [fan.hub + 30, fan.tip - 30], holdBeyond: fan.tip + 44 });

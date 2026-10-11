@@ -12,7 +12,9 @@
 //     flags   the room's flag engine (flags.mjs): flags[team] { state, by, p, pole }
 //     sim     the room's sim (roomSim.mjs): bots (id order = slot order within a team) and humans
 //   → { think(bot, frame), targets(bot, list), onFlagEvent(ev), setScore(score), setStalemate(on), reset(),
-//       onBotRemoved(id), drainRadio(), roleOf(botId), groupOf(botId), humanRole(humanId) }
+//       onBotRemoved(id), drainRadio(), roleOf(botId), groupOf(botId), humanRole(humanId), pathOf(botId), nodeOf(botId) }
+//     pathOf / nodeOf   the id of the route a bot flies (or null) and the index of the node it heads for — on a route or
+//                       round a loop (tests and tests/ctf-balance.mjs read them; nothing here does)
 //
 // Roles (D-07). A team's ace (slot 0, the director's spec.role 'hunt') always hunts, outside the ratio. The other pilots —
 // bots and humans together — split by quotas(): a third each, the remainder to attack first, then to defence. The bots
@@ -54,6 +56,56 @@
 // target it holds without asking for the list again, so roomSim also asks targets() about that one target (targetById):
 // a carrier, a committed attacker and a leashed defender let go of a lock their role no longer allows.
 //
+// A room with routes of its own (Phase 8: the bedroom, src/sim/bedroom.js — D-10, D-11, D-13, D-23). Every branch below is
+// taken only when the arena row carries the field it reads (routes.paths, passages, routes.hunt.nodes,
+// routes.defend.nodes), so on the islands the layer runs the instructions it always did.
+//   paths      routes.paths, by team: three attack routes and one carry route, each a list of nodes { x, y, z, passage?,
+//              gate? }. An attacker flies an attack route node to node instead of the lane's node: its record holds the
+//              route (`path`) and the index of the node it heads for (`node`), and the layer owns arrival — a node is
+//              reached within PATH_NODE_R of it, in three dimensions, at a think (the brain's own radii, 250 and 200,
+//              would swallow every passage). Each think re-aims a rally on the line from the bot through the node, far
+//              enough beyond it that the brain keeps it (flyTo), and writes ai.waypoint = the node. Its first attacker
+//              life flies the route of its lane's index, and each life after that the next one (`trips`), so every
+//              attacker flies the open route, the blade route and the passage route in turn. A new life, a new role or
+//              a return from a chase joins the route at the end of the leg nearest to it (enterPath) — never in the
+//              middle of a passage it is not in, never at a gate. Past the last node — the enemy flag's own cylinder —
+//              it comes round again from ROUND_AGAIN nodes back, by the same marked approach, never at what stands
+//              behind the flag (the islands' rally through the flag would end in the monitor or the headboard, and the
+//              room's edge is too near a flag for that rally to hold). The carrier flies its team's carry route home the
+//              same way; it ends in its own flag's cylinder
+//   passage    a leg into a node tagged `passage`, and anywhere inside a passage's box: targets() is empty — the bot
+//              fights nothing and does not leave its route inside furniture. The run at a fan gate and the pass through
+//              it are flown as quietly; waiting at the gate's hold circle it fights what it sees
+//   gate       a node with gate.fan lies in the fan's blade plane (D-11, D-23): the bot times its pass, as a human does —
+//              by where it crosses, and by waiting when that fails. Heading for the gate it picks its crossing point on
+//              the gate's arc — the node and the points up to gate.arc radians either side of it round the hub, on the
+//              same ring: for each, its time of arrival is its distance over its speed, and the fan is asked —
+//              sim.world.solids.fanHit at sim.world.toEpoch(sim.clock + that time), FAN_GATE_SAMPLES moments over
+//              FAN_GATE_WINDOW_MS round it — whether a blade will be within FAN_GATE_R of that point then. It flies at the
+//              free point nearest the one it aimed at last (flyTo; ai.waypoint stays the gate node), so its line hardly
+//              turns while the place it pierces the plane moves along it. Within FAN_COMMIT_DROP of the plane, closing at
+//              FAN_COMMIT_CLIMB or steeper on a heading that crosses within FAN_GATE_R of that point, its own line is read
+//              frame by frame for its whole contact shape (passDue): free, the pass is committed — it flies that line
+//              straight until it is FAN_CLEAR beyond the plane, whatever a later think would say (a turn begun under the
+//              blades ends in them), and the gate node is behind it the moment it is through the plane. A blade on that
+//              line, a blade due at every point of the arc, or FAN_ABORT_DROP from the plane with no line: it holds —
+//              ai.rally null, its patrol and ai.waypoint the gate's hold circle beside the disc — until it is at that
+//              circle (FAN_HOLD_REACH), and then flies the leg from the node before the gate again. While it heads in and
+//              while it passes, its record on the sim says so (bot.throughFan): the room's look-ahead then leaves the
+//              blades to this reading instead of pushing the bot off the line it is timing. The layer reads sim.clock
+//              and sim.world here only
+//   exits      (D-13) a living, posed human inside a passage's box is cut off, not followed in: the bots of the other
+//              team that hold it as their target (or hunt within CHASE_R of it) are its chasers — by distance to it, then
+//              by index — and stay so while it stays in that box. The nearest takes the exit farther from itself, the
+//              next the other one, further ones alternate: ai.rally null, ai.sinceFix = RIVAL.searchTime, its patrol and
+//              ai.waypoint the exit; and targets() leaves that human out, so the lock is let go and the brain patrols to
+//              the exit instead of hunting the hidden spot. The moment the human leaves the box the roles go on as before
+//   loops      hunters with no enemy carrier to fly at cycle routes.hunt.nodes, defenders routes.defend.nodes[team]: the
+//              record's `node` advances within LOOP_NODE_R of the node, the patrol and ai.waypoint are the node. No rally:
+//              they fight what they see on the way (the stalemate and the leash rule as before)
+// The roof and the edge a written point is kept under and inside come from the arena too: its ceiling when it has one,
+// and arenaSoftInset — the line the bots turn back at.
+//
 // Radio (D-17): flag events queue lines as ids — { id, by: a bot's name, team } — that server.mjs sends as RADIO and the
 // client renders from its own table. Never text. The queue holds RADIO_QUEUE_MAX lines; older ones are dropped unread.
 //
@@ -73,6 +125,7 @@
 // brain data only and draws nothing.
 import { Vector3 } from '../../three.module.min.js';
 import { MAP_BOUNDARY, RIVAL, ceilingLevel } from '../../src/config.js';
+import { arenaSoftInset } from '../../src/net/arena.js';
 import { teamSpawn } from '../../src/net/protocol.js';
 
 /** The roles a pilot can have. */
@@ -101,6 +154,37 @@ export const ESCORT_OFFSETS = Object.freeze([[FORMATION_SPACING, 0, -80], [-FORM
 const CHASE_LIFT = 15, CHASE_THROUGH = 230, CHASE_PATROL = 40;
 /** A rally through a flag is set this far beyond it: past the brain's rally radius, so it holds until the bot is through. */
 const THROUGH = RIVAL.rallyRadius + 10;
+/** A route node is reached within this distance of it, in three dimensions, at a think (a think covers 16 u of flight). */
+export const PATH_NODE_R = 24;
+/** A hunt or defend loop node is reached this near: outside the 200 u inside which the brain would swap the leg for a patrol point of its own. */
+export const LOOP_NODE_R = 220;
+/** The fan gate: a blade within this distance of the gate node at the bot's time of arrival closes it. */
+export const FAN_GATE_R = 24;
+/** … asked over this window round that time, */
+export const FAN_GATE_WINDOW_MS = 500;
+/** … at this many moments of it. */
+export const FAN_GATE_SAMPLES = 5;
+/**
+ * The pass itself: within FAN_COMMIT_DROP of the blade plane (measured straight up or down) and closing on it at least
+ * this steeply (the vertical part of its unit heading), the bot's own line through the plane is read — and flown straight
+ * until it is FAN_CLEAR beyond the plane.
+ */
+export const FAN_COMMIT_DROP = 60, FAN_COMMIT_CLIMB = 0.3, FAN_CLEAR = 30;
+/** Nearer the blade plane than this with no pass committed, it turns away to the hold circle: a turn begun later ends in the blades. */
+export const FAN_ABORT_DROP = 35;
+/** A bot held at the gate has reached the hold circle within FAN_HOLD_REACH × its radius of its centre (level), and then flies the leg to the gate again. */
+export const FAN_HOLD_REACH = 1.5;
+/** The crossing points a gate's arc is tried at are this far apart round the hub, in radians. */
+export const FAN_ARC_STEP = 0.1;
+/**
+ * A bot's contact shape as a pass is read for it: its centre's radius, how far out its wingtips are and their radius
+ * (roomSim.mjs SOLID_BOT_R, SOLID_WING_OUT, SOLID_WING_R), and the room a blade is given beyond them.
+ */
+const FAN_PASS_BODY = 5, FAN_PASS_WING = 12, FAN_PASS_TIP = 3, FAN_PASS_MARGIN = 6;
+/** A rally that steers a bot along a route is set this far from it, level: beyond the brain's rally radius by more than a think's flight. */
+const RALLY_KEEP = RIVAL.rallyRadius + 30;
+/** Past a route's last node a bot comes round again from this many nodes back. */
+const ROUND_AGAIN = 3;
 /** Radio lines kept until the room drains them (a flag event brings two at most; a room that never drains keeps no more). */
 export const RADIO_QUEUE_MAX = 16;
 /** The order open roles are dealt in when a bot's own slot role is not wanted. */
@@ -131,7 +215,7 @@ export function inferHumanRole({ p, heading, carrying }, arena, team) {
 export function createObjective({ arena, flags, sim }) {
     const { routes, bounds } = arena;
     const DEFEND_RADIUS = routes.defend.radius, LEASH = routes.defend.leash, COMMIT_R = routes.attack.commitR;
-    const roles = new Map();    // bot id → { role, since, lane, leg, body, group, patrol, applied }
+    const roles = new Map();    // bot id → { role, since, lane, leg, body, group, patrol, applied } and, in a room with routes, { path, node, trips, pass, loop, cut }
     const readings = new Map(); // human id → { raw, streak, role }
     const lastInfer = [-Infinity, -Infinity], dirty = [false, false], covered = [null, null], shift = [0, 0];
     let stalemate = false, radio = [];
@@ -142,10 +226,15 @@ export function createObjective({ arena, flags, sim }) {
         const dx = site[1 - team].x - site[team].x, dz = site[1 - team].z - site[team].z, d = Math.hypot(dx, dz) || 1;
         return { x: dx / d, z: dz / d };
     });
-    const edgeX = bounds.x - arena.caution / 2 - 5, edgeZ = bounds.z - arena.caution / 2 - 5; // just inside the line the bots turn back at
+    const edgeX = bounds.x - arenaSoftInset(arena) - 5, edgeZ = bounds.z - arenaSoftInset(arena) - 5; // just inside the line the bots turn back at
     const softX = edgeX - 2 * CHASE_PATROL, softZ = edgeZ - 2 * CHASE_PATROL;                   // and with room for a patrol circle around the point
-    const roof = ceilingLevel - RIVAL.ceilingMargin - 10;
+    const roof = (arena.ceiling ?? ceilingLevel) - RIVAL.ceilingMargin - 10;
     const _own = new Vector3(), _enemy = new Vector3(), _node = new Vector3(), _p = new Vector3(), _h = new Vector3();
+    // The room's own routes (Phase 8): absent on the islands, where none of the branches that read them is taken
+    const passages = arena.passages ?? null, huntNodes = routes.hunt.nodes ?? null, defendNodes = routes.defend.nodes ?? null;
+    const attackPaths = routes.paths ? [0, 1].map(team => routes.paths.filter(p => p.team === team && p.role === 'attack')) : null;
+    const carryPaths = routes.paths ? [0, 1].map(team => routes.paths.find(p => p.team === team && p.role === 'carry') ?? null) : null;
+    const gateOffsets = Array.from({ length: FAN_GATE_SAMPLES }, (_, k) => (k / (FAN_GATE_SAMPLES - 1) - 0.5) * FAN_GATE_WINDOW_MS);
 
     /** Where a bot aims at team's flag pole: the height pilots fly at, kept inside the pickup cylinder and clear of the ground under it. */
     function aim(team, out) {
@@ -170,6 +259,181 @@ export function createObjective({ arena, flags, sim }) {
         if (d < 1 && ai.rally) return; // on the axis: the line it came by stands
         const k = d < 1 ? 0 : THROUGH / d;
         (ai.rally ??= new Vector3()).set(Math.max(-edgeX, Math.min(edgeX, at.x + (at.x - pos.x) * k)), at.y, Math.max(-edgeZ, Math.min(edgeZ, at.z + (at.z - pos.z) * k)));
+    }
+
+    // --- Routes: nodes, passages, the fan gate, loops (a room with routes.paths; never reached on the islands) ----------
+
+    const far = (p, n) => Math.hypot(p.x - n.x, p.y - n.y, p.z - n.z);
+    const inBox = (box, p) => p.x >= box.min[0] && p.x <= box.max[0] && p.y >= box.min[1] && p.y <= box.max[1] && p.z >= box.min[2] && p.z <= box.max[2];
+    /** The passage whose box holds point p, or null. */
+    function passageAt(p) {
+        if (passages) for (const g of passages) if (inBox(g.box, p)) return g;
+        return null;
+    }
+    /**
+     * Fly `ai` straight at point `at`, height and all: a rally on the line from the bot through the point, RALLY_KEEP away
+     * level — the brain drops a rally within its rally radius (measured level) and then patrols by points of its own, so a
+     * rally at a node nearer than that would steer nothing. Re-aimed every think; the waypoint is the point itself.
+     */
+    function flyTo(ai, pos, at) {
+        const dx = at.x - pos.x, dy = at.y - pos.y, dz = at.z - pos.z, level = Math.hypot(dx, dz), k = RALLY_KEEP / Math.max(level, 1);
+        const ux = level > 1e-6 ? dx / level : 1, uz = level > 1e-6 ? dz / level : 0; // straight up or down: any level direction will do, a unit of it
+        (ai.rally ??= new Vector3()).set(pos.x + ux * RALLY_KEEP, pos.y + dy * k, pos.z + uz * RALLY_KEEP);
+        setWaypoint(ai, at);
+    }
+    /** The distance from point p to the leg a → b. */
+    function legDistance(p, a, b) {
+        const ex = b.x - a.x, ey = b.y - a.y, ez = b.z - a.z, len = ex * ex + ey * ey + ez * ez;
+        const t = len > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * ex + (p.y - a.y) * ey + (p.z - a.z) * ez) / len)) : 0;
+        return Math.hypot(p.x - a.x - ex * t, p.y - a.y - ey * t, p.z - a.z - ez * t);
+    }
+    /**
+     * Join `path` from `pos`: the record heads for the end of the leg nearest to it (the first node counts as a leg of no
+     * length). A leg into a passage node is joined only from inside that passage's box, a leg into a gate never, and the
+     * leg out of a gate only from its far side of the blade plane — so nobody is sent into furniture or through the fan
+     * by where it happened to be.
+     */
+    function enterPath(rec, path, pos) {
+        const nodes = path.nodes, inside = passageAt(pos);
+        let best = 0, bestD = far(pos, nodes[0]);
+        for (let i = 1; i < nodes.length; i++) {
+            const n = nodes[i], from = nodes[i - 1];
+            if (n.gate || (n.passage && inside?.id !== n.passage)) continue;
+            if (from.gate && (pos.y - from.y) * (n.y - from.y) <= 0) continue;
+            const d = legDistance(pos, from, n);
+            if (d < bestD) { bestD = d; best = i; }
+        }
+        rec.path = path; rec.node = best; rec.pass = null; rec.hold = null; rec.aim = null;
+    }
+    /** Is a blade due within FAN_GATE_R of point `c` in the blade plane when a bot with `d` units to fly to it, at `speed` units a frame, gets there? */
+    function bladeDue(c, d, speed) {
+        const solids = sim.world.solids, eta = d / (Math.max(speed, 0.05) * 60) * 1000;
+        if (!solids?.fanHit) return false;
+        for (const off of gateOffsets) if (solids.fanHit(c.x, c.y, c.z, FAN_GATE_R, sim.world.toEpoch(sim.clock + eta + off)) !== 0) return true;
+        return false;
+    }
+    /** Where a gate is crossed `turn` radians round the fan's hub from its node: the same ring of the blade plane, written into `out`. */
+    function gatePoint(n, turn, out) {
+        const cx = arena.fan.c[0], cz = arena.fan.c[2], a = Math.atan2(n.x - cx, n.z - cz) + turn, rho = Math.hypot(n.x - cx, n.z - cz);
+        return out.set(cx + Math.sin(a) * rho, n.y, cz + Math.cos(a) * rho);
+    }
+    /**
+     * Where `rec`'s bot crosses the blade plane at gate node n: the point of the gate's arc — n itself and the points up to
+     * gate.arc radians either side of it round the hub — where no blade is due when it gets there, the nearest to the one it
+     * aimed at last (the node, at first). Written into `out`; null when a blade is due at every one of them.
+     */
+    function gateAim(rec, n, pos, speed, out) {
+        const arc = arena.fan ? n.gate.arc ?? 0 : 0, steps = Math.ceil(arc / FAN_ARC_STEP), last = rec.aim ?? 0;
+        let best = null;
+        for (let j = -steps; j <= steps; j++) {
+            if (steps) gatePoint(n, j * arc / steps, out); else out.set(n.x, n.y, n.z);
+            if (bladeDue(out, far(pos, out), speed)) continue;
+            if (best === null || Math.abs(j - last) < Math.abs(best - last)) best = j;
+        }
+        rec.aim = best;
+        if (best === null) return null;
+        return steps ? gatePoint(n, best * arc / steps, out) : out.set(n.x, n.y, n.z);
+    }
+    /**
+     * Will the fan touch a bot at `pos` flying straight along unit `dir` at `speed` units a frame, wings level, at any frame
+     * from now until it is FAN_CLEAR beyond the blade plane? Its contact shape — the centre and both wingtips, as the
+     * room tests them (roomSim.mjs) — is asked with FAN_PASS_MARGIN to spare. `frames`: how long it flies to the plane.
+     */
+    function passDue(pos, dir, speed, frames) {
+        const solids = sim.world.solids, last = frames + FAN_CLEAR / Math.max(Math.abs(dir.y) * speed, 0.05), level = Math.hypot(dir.x, dir.z);
+        if (!solids?.fanHit) return false;
+        const wx = level > 1e-6 ? dir.z / level * FAN_PASS_WING : FAN_PASS_WING, wz = level > 1e-6 ? -dir.x / level * FAN_PASS_WING : 0; // its right wing: level, across its heading
+        for (let t = 0; t <= last; t += 2) {
+            const x = pos.x + dir.x * speed * t, y = pos.y + dir.y * speed * t, z = pos.z + dir.z * speed * t, at = sim.world.toEpoch(sim.clock + t * 1000 / 60);
+            if (solids.fanHit(x, y, z, FAN_PASS_BODY + FAN_PASS_MARGIN, at) !== 0 || solids.fanHit(x + wx, y, z + wz, FAN_PASS_TIP + FAN_PASS_MARGIN, at) !== 0
+                || solids.fanHit(x - wx, y, z - wz, FAN_PASS_TIP + FAN_PASS_MARGIN, at) !== 0) return true;
+        }
+        return false;
+    }
+    /**
+     * Fly `bot` along its record's route: arrival, the fan gate, the next leg. Past the last node it comes round again.
+     * `patrol` is written only for a hold at the gate.
+     */
+    function followPath(rec, bot, ai, pos, patrol) {
+        const nodes = rec.path.nodes, speed = bot.ace.fl.speed;
+        if (rec.hold) { // D-11: waiting beside the disc; back to the node before the gate once it is at the hold circle
+            const g = rec.hold, h = g.gate.hold;
+            if (Math.hypot(pos.x - h.x, pos.z - h.z) <= h.r * FAN_HOLD_REACH) { rec.hold = null; rec.node = nodes.indexOf(g) - 1; }
+            else {
+                ai.rally = null;
+                patrol.center.set(h.x, h.y, h.z); patrol.radius = h.r;
+                setWaypoint(ai, patrol.center);
+                return;
+            }
+        }
+        if (!nodes[rec.node].gate && far(pos, nodes[rec.node]) <= PATH_NODE_R && ++rec.node >= nodes.length) rec.node = Math.max(0, nodes.length - ROUND_AGAIN); // a gate node is passed by a committed pass alone
+        if (rec.pass) { // a committed pass: straight on along the line it was timed on
+            const g = rec.pass, through = (pos.y - g.node.y) * g.up;
+            if (through >= 0 && nodes[rec.node] === g.node) rec.node++; // through the blade plane: the gate node is behind it
+            if (through < FAN_CLEAR) { bot.throughFan = true; flyTo(ai, pos, _p.set(pos.x + g.dx * RALLY_KEEP, pos.y + g.dy * RALLY_KEEP, pos.z + g.dz * RALLY_KEEP)); return; }
+            rec.pass = null; // clear of the blades: on to the node beyond, and the room's look-ahead minds them again
+        }
+        const n = nodes[rec.node];
+        if (!n.gate?.fan) { flyTo(ai, pos, n); return; }
+        // Heading for the gate (D-11, D-23): where on its arc no blade is due, then — close under the plane — its own line read
+        const c = gateAim(rec, n, pos, speed, _node);
+        let hold = !c;
+        if (c) {
+            const up = Math.sign(c.y - pos.y) || 1, drop = Math.abs(c.y - pos.y);
+            _h.set(0, 0, 1).applyQuaternion(bot.ace.group.quaternion);
+            const closing = _h.y * up, run = closing > 0 ? drop / closing : Infinity; // how steeply it closes on the blade plane, and how far it flies to it on this heading
+            const wide = closing > 0 ? Math.hypot(pos.x + _h.x * run - c.x, pos.z + _h.z * run - c.z) : Infinity; // how far from its crossing point that heading crosses
+            if (drop <= FAN_COMMIT_DROP && closing >= FAN_COMMIT_CLIMB && wide <= FAN_GATE_R) {
+                if (passDue(pos, _h, speed, run / speed)) hold = true; // a blade on its very line: no pass
+                else { rec.pass = { node: n, up, dx: _h.x, dy: _h.y, dz: _h.z }; bot.throughFan = true; flyTo(ai, pos, _p.set(pos.x + _h.x * RALLY_KEEP, pos.y + _h.y * RALLY_KEEP, pos.z + _h.z * RALLY_KEEP)); return; }
+            } else if (drop <= FAN_ABORT_DROP) hold = true; // under the blades and not on its line: round again
+        }
+        if (hold) { rec.hold = n; rec.holds++; rec.aim = null; followPath(rec, bot, ai, pos, patrol); return; }
+        bot.throughFan = true; // on its way in: the room's look-ahead would push it off the line it is timing
+        flyTo(ai, pos, c);
+        setWaypoint(ai, n);
+    }
+    /** Is `bot` on a leg it flies quietly — into a passage node, or through a fan gate? */
+    function quietLeg(rec) {
+        if (!rec?.path) return false;
+        const n = rec.path.nodes[rec.node];
+        return !!n && !rec.hold && (!!n.passage || !!n.gate || !!rec.pass); // waiting at the hold circle it fights what it sees
+    }
+    /** Cycle `rec` round a loop of nodes (hunters, defenders): on to the next within LOOP_NODE_R; the patrol and the waypoint are the node. */
+    function flyLoop(rec, ai, pos, nodes, patrol) {
+        if (rec.loop !== nodes) { // a new role or life: join at the node nearest to it
+            rec.loop = nodes; rec.node = 0;
+            for (let i = 1; i < nodes.length; i++) if (far(pos, nodes[i]) < far(pos, nodes[rec.node])) rec.node = i;
+        }
+        if (far(pos, nodes[rec.node]) <= LOOP_NODE_R) rec.node = (rec.node + 1) % nodes.length;
+        const n = nodes[rec.node];
+        patrol.center.set(n.x, n.y, n.z); patrol.radius = CHASE_PATROL;
+        setWaypoint(ai, patrol.center);
+    }
+    /**
+     * D-13: the exit `bot` cuts a hidden human off at, or null. A living, posed human of the other team inside a passage's
+     * box has chasers — the bots that hold it as their target, the hunters within CHASE_R of it, and whoever was its
+     * chaser at its last think while it stays in that box — ordered by distance to it, then by index. The nearest takes
+     * the exit farther from itself, the next the other one, further ones alternate. The record's `cut` names the human.
+     */
+    function exitFor(bot, rec) {
+        if (!passages) return null;
+        for (const h of sim.humans.values()) {
+            if (h.team === bot.team || !h.alive || !h.posed) continue;
+            const g = passageAt(h.position);
+            if (!g) continue;
+            const mine = b => { const r = roles.get(b.id); return !!r && (b.ace.ai.targetId === h.id || (r.cut?.human === h.id && r.cut.passage === g.id) || (r.role === 'hunt' && far(b.ace.group.position, h.position) <= CHASE_R)); };
+            if (!mine(bot)) continue;
+            const list = [];
+            for (const b of sim.bots.values()) if (b.team === bot.team && b.alive && !carries(b) && mine(b)) list.push(b);
+            list.sort((a, b) => far(a.ace.group.position, h.position) - far(b.ace.group.position, h.position) || a.index - b.index);
+            const lead = list[0].ace.group.position, farExit = far(lead, g.exits[0]) >= far(lead, g.exits[1]) ? 0 : 1, k = list.indexOf(bot);
+            const exit = g.exits[k % 2 === 0 ? farExit : 1 - farExit];
+            if (rec.cut?.human !== h.id || rec.cut.passage !== g.id) rec.cut = { human: h.id, passage: g.id };
+            return _p.set(exit[0], exit[1], exit[2]);
+        }
+        rec.cut = null; // nobody it chases hides (any more)
+        return null;
     }
 
     const carries = bot => { const f = flags.flags[1 - bot.team]; return f.state === 'carried' && f.by === bot.id; };
@@ -201,8 +465,9 @@ export function createObjective({ arena, flags, sim }) {
 
     function setRole(bot, role, frame) {
         const rec = roles.get(bot.id);
-        if (rec) { rec.role = role; rec.since = frame; rec.lane = null; rec.leg = 0; rec.applied = false; }
-        else roles.set(bot.id, { role, since: frame, lane: null, leg: 0, body: null, group: null, patrol: { center: new Vector3(), radius: 0 }, applied: false });
+        if (rec) { rec.role = role; rec.since = frame; rec.lane = null; rec.leg = 0; rec.applied = false; rec.path = null; rec.loop = null; }
+        else roles.set(bot.id, { role, since: frame, lane: null, leg: 0, body: null, group: null, patrol: { center: new Vector3(), radius: 0 }, applied: false,
+            path: null, node: 0, trips: 0, pass: null, hold: null, holds: 0, aim: null, loop: null, cut: null }); // the route it flies, the node it heads for, attacker lives begun, a committed fan pass, the gate it waits at (and how often it has), its loop, the human it cuts off
     }
     /** May `bot` be given another role now? Not before it has held this one DWELL_FRAMES, not with the flag, not about to take it. */
     function mayChange(bot, rec, frame) {
@@ -313,20 +578,32 @@ export function createObjective({ arena, flags, sim }) {
         const rec = roles.get(bot.id);
         if (!rec || !bot.alive) return;
         const ace = bot.ace, ai = ace.ai, pos = ace.group.position, role = rec.role;
-        if (rec.body !== ace) { rec.body = ace; rec.leg = 0; rec.applied = false; } // a new life: the lane starts over
+        if (rec.body !== ace) { // a new life: the lane starts over — and in a room with routes the next route is its turn
+            if (rec.body && rec.role === 'attack') rec.trips++;
+            rec.body = ace; rec.leg = 0; rec.applied = false; rec.path = null; rec.loop = null; rec.pass = null; rec.hold = null;
+        }
         if (!rec.applied) { rec.applied = true; ai.waypoint = null; ai.rally = null; } // a new role or life: nothing of the old leg is kept
         if (ai.targetId == null) ai.sinceFix = RIVAL.searchTime; // T4: no ten-second search of the place it last saw someone
         const own = aim(team, _own), enemy = aim(1 - team, _enemy), patrol = ace.patrol = rec.patrol;
+        if (attackPaths) bot.throughFan = false; // set again by the route's own branch while a fan pass is committed
 
         if (carries(bot)) { // the runner: the straight line home, alone, at full speed — under the stalemate's artillery too (D-10, D-16)
             rec.group = null; rec.leg = 0;
             patrol.center.copy(own); patrol.radius = ATTACK_RADIUS;
+            rec.cut = null;
+            if (carryPaths?.[team]) { // a room with routes: its team's marked way home, into its own flag's cylinder, and round again while that flag is not home
+                if (rec.path !== carryPaths[team]) enterPath(rec, carryPaths[team], pos);
+                followPath(rec, bot, ai, pos, patrol);
+                return;
+            }
             rallyThrough(ai, pos, own); // re-aimed every think (T7): through its own flag, and round again while that one is not home
             setWaypoint(ai, own);
             return;
         }
+        if (rec.path?.role === 'carry') { rec.path = null; rec.trips++; } // it has scored, or lost the flag: an attacker's next route
         const loose = chaseFlag(bot), carrier = loose || role === 'defend' ? null : humanCarrier(team);
         rec.group = loose ? 'chase' : carrier ? 'escort' : null;
+        if (rec.group) { rec.path = null; rec.loop = null; rec.cut = null; } // off its route or its loop: it joins again where it then is
         if (rec.group || role !== 'attack') ai.rally = null; // T1: only an attacker on its lane (and a carrier) keeps a rally
 
         if (loose) { // D-12: through the flag — straight at it from afar, then at a point beyond it, so the brain does not swap the leg for a patrol point
@@ -345,6 +622,21 @@ export function createObjective({ arena, flags, sim }) {
             if (covered[team] !== flags.flags[1 - team].by) { covered[team] = flags.flags[1 - team].by; say('covering', bot); }
             return;
         }
+        const exit = exitFor(bot, rec);
+        if (exit) { // D-13: its target hides in a passage — to that passage's exit, not in after it
+            rec.path = null; rec.loop = null;
+            ai.rally = null; ai.sinceFix = RIVAL.searchTime;
+            patrol.center.copy(exit); patrol.radius = CHASE_PATROL;
+            setWaypoint(ai, exit);
+            return;
+        }
+        if (role === 'attack' && attackPaths?.[team].length) { // D-10: a marked route, node to node, in place of the lane
+            const list = attackPaths[team];
+            if (!rec.path) enterPath(rec, list[((rec.lane ?? 0) + rec.trips) % list.length], pos);
+            patrol.center.copy(enemy); patrol.radius = ATTACK_RADIUS;
+            followPath(rec, bot, ai, pos, patrol);
+            return;
+        }
         if (role === 'attack') { // T2, T7: the lane's node, then the flag, as a chain of rally points
             const node = laneNode(team, rec.lane ?? 0, _node), a = axis[team];
             if (rec.leg === 0 && (flat(pos, node) <= LANE_NODE_R || (pos.x - mid.x) * a.x + (pos.z - mid.z) * a.z > 0)) rec.leg = 1; // at the node, or past the middle already
@@ -357,13 +649,16 @@ export function createObjective({ arena, flags, sim }) {
         const foe = enemyCarrier(team);
         if (role === 'defend') {
             patrol.center.copy(own); patrol.radius = DEFEND_RADIUS;
-            if (stalemate && foe) setWaypoint(ai, keepIn(_p.copy(foe.position))); // D-16: nobody can score until a carrier is down
+            if (stalemate && foe) { rec.loop = null; setWaypoint(ai, keepIn(_p.copy(foe.position))); } // D-16: nobody can score until a carrier is down
+            else if (defendNodes?.[team]) flyLoop(rec, ai, pos, defendNodes[team], patrol); // a room with routes: its ring round the flag
             else if (!ai.waypoint || flat(ai.waypoint, own) > LEASH) { // a first leg on the circle: a point of its own, from its index (no draw)
                 const t = bot.index * 2.399963;
                 setWaypoint(ai, _p.set(own.x + Math.cos(t) * DEFEND_RADIUS, own.y, own.z + Math.sin(t) * DEFEND_RADIUS));
             }
             return;
         }
+        if (huntNodes && !foe) { flyLoop(rec, ai, pos, huntNodes, patrol); return; } // a room with routes: the hunters' loop round the middle
+        rec.loop = null;
         patrol.center.set(routes.hunt.center.x, arena.starts.y, routes.hunt.center.z); patrol.radius = routes.hunt.radius; // hunt
         if (foe) setWaypoint(ai, keepIn(_p.copy(foe.position)));
     }
@@ -373,7 +668,11 @@ export function createObjective({ arena, flags, sim }) {
     /** The list the brain picks `bot`'s target from: `list` is everyone it may hunt (roomSim targetsFor). */
     function targets(bot, list) {
         if (carries(bot)) return NONE; // the lone runner never turns to fight
-        const team = bot.team, pos = bot.ace.group.position, role = roles.get(bot.id)?.role, home = site[team];
+        const team = bot.team, pos = bot.ace.group.position, rec = roles.get(bot.id), role = rec?.role, home = site[team];
+        if (passages) { // a room with passages (D-10, D-13)
+            if (quietLeg(rec) || passageAt(pos)) return NONE; // on a passage leg, through the fan, or inside furniture: it fights nothing and keeps to its way
+            if (rec?.cut) list = list.filter(t => t.id !== rec.cut.human); // the human it cuts off at an exit is not hunted where it hides
+        }
         const foe = enemyCarrier(team), all = stalemate && role !== 'attack'; // D-16: hunters and defenders throw everything at the carrier
         if (role === 'attack' && flags.flags[1 - team].state === 'home' && flat(pos, site[1 - team]) < COMMIT_R) return NONE; // committed to the pickup (T3)
         if (role === 'defend' && !(all && foe)) { // T6: the leash, and a carrier making off with the flag
@@ -446,6 +745,8 @@ export function createObjective({ arena, flags, sim }) {
         roleOf: id => roles.get(id)?.role,
         groupOf: id => roles.get(id)?.group ?? null,
         humanRole: id => readings.get(id)?.role,
+        pathOf: id => roles.get(id)?.path?.id ?? null,
+        nodeOf: id => { const rec = roles.get(id); return rec && (rec.path || rec.loop) ? rec.node : null; },
     };
 }
 

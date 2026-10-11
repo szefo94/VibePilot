@@ -1,6 +1,7 @@
 // The bot director: keeps each TDM team at TEAM_SIZE pilots — humans first, server bots (roomSim.mjs) fill the rest.
 //
 //   createBotDirector(sim, rng, { teamSize, arena, fill }) → { slots, sync(humansPerTeam, now, humanNames, wanted), tick(now), restart(wanted) }
+//   `now` is server ms on the sim's clock (the stamps sim.step is given): a respawn is due by it, and a spawn's solids are asked at it
 //
 // Slots (D-09, D-10): each team's bots fill BOT_SLOTS in order — slot 0 is the team's ace (RIVAL_SKILL.hard), then
 // two average (medium) and two weak (easy) pilots. With n humans on a team it keeps the first TEAM_SIZE − n slots,
@@ -25,6 +26,9 @@
 // aircraft (they would collide at once) and clears the terrain by RIVAL.groundMargin (TEAM_Y alone does not clear the
 // highest peaks). When every draw is blocked (a crowded spawn area) it tries fixed rings just outside the 250-unit
 // respawn disk (no rng draws), then settles for the roomiest point it saw; a point still too low is lifted.
+// Over a world with solids of its own (an authored room: the bedroom) a spawn must also be clear of them for a bot's whole
+// wing reach (SPAWN_SOLID_R), at the moment it is drawn — the fan stands where world.toEpoch(now) puts it — and the
+// fallback rings are held to the same. A world without `solids` (the islands) is asked nothing more.
 //
 // Arena rooms (`arena`: a src/net/arena.js ARENAS row — capture the flag, D-05): spawns are drawn with arenaRespawn around
 // the team's start behind its own flag, the fallback rings sit just outside that disk and never past the arena's wall, and
@@ -47,6 +51,8 @@ import { pickCallsign } from '../../src/net/callsigns.js';
 export const BOT_SLOTS = Object.freeze(['hard', 'medium', 'medium', 'easy', 'easy']);
 /** A bot spawns at least this far from every other aircraft. */
 export const SPAWN_CLEARANCE = 90;
+/** Over a world with solids, a bot spawns with this much free air round it: its wing reach (RIVAL.wingHalfSpan + RIVAL.wingRadius). */
+export const SPAWN_SOLID_R = 19;
 const SPAWN_TRIES = 12;
 const RINGS = [300, 380, 460], RING_STEPS = 16;   // fallback spawn points around the team's start
 const RING_GAP = 100, RING_STEP = RINGS[1] - RINGS[0]; // an arena's rings: its respawn radius + the gap, then the same spacing
@@ -76,23 +82,25 @@ export function createBotDirector(sim, rng, { teamSize = TEAM_SIZE, arena = null
     }
     const room = (p, others) => others.reduce((m, o) => Math.min(m, Math.hypot(o.x - p[0], o.y - p[1], o.z - p[2])), Infinity);
     const inside = p => !arena || zoneOf(arena, p[0], p[2]) !== 'out'; // never a spawn past the wall: the bot would be down at once
-    const clearOf = (s, others) => s.p[1] >= floorAt(s.p) && room(s.p, others) >= SPAWN_CLEARANCE && inside(s.p);
+    /** Nothing solid within a bot's wing reach of p at server ms `now` (an authored world); always true where the world has no solids. */
+    const offSolids = (p, now) => !sim.world.solids || sim.world.solids.hit(p[0], p[1], p[2], SPAWN_SOLID_R, sim.world.toEpoch(now)) === 0;
+    const clearOf = (s, others, now) => s.p[1] >= floorAt(s.p) && room(s.p, others) >= SPAWN_CLEARANCE && inside(s.p) && offSolids(s.p, now);
 
-    /** A spawn point for `team` clear of other aircraft and the terrain (bounded redraws, fixed rings, then the roomiest). */
-    function spawnPoint(team) {
+    /** A spawn point for `team` at server ms `now`, clear of other aircraft, the terrain and the room's solids (bounded redraws, fixed rings, then the roomiest). */
+    function spawnPoint(team, now = 0) {
         const others = busy();
         let s = draw(team), best = s;
-        for (let i = 0; i < SPAWN_TRIES && !clearOf(s, others); i++) {
+        for (let i = 0; i < SPAWN_TRIES && !clearOf(s, others, now); i++) {
             s = draw(team);
             if (room(s.p, others) > room(best.p, others)) best = s;
         }
-        if (!clearOf(s, others)) {
+        if (!clearOf(s, others, now)) {
             const [cx, cy, cz] = (arena ? arenaSpawn(arena, team, (TEAM_SIZE - 1) / 2) : teamSpawn(team, (TEAM_SIZE - 1) / 2)).p;
             s = best;
             ring: for (const d of rings) {
                 for (let k = 0; k < RING_STEPS; k++) {
                     const a = (k / RING_STEPS) * Math.PI * 2, p = [+(cx + Math.cos(a) * d).toFixed(2), cy, +(cz + Math.sin(a) * d).toFixed(2)];
-                    if (clearOf({ p }, others)) { s = { p, q: best.q }; break ring; }
+                    if (clearOf({ p }, others, now)) { s = { p, q: best.q }; break ring; }
                 }
             }
         }
@@ -126,7 +134,7 @@ export function createBotDirector(sim, rng, { teamSize = TEAM_SIZE, arena = null
                 sim.removeBot(id);
             }
             while (mine.length < want) {
-                const s = spawnPoint(team);
+                const s = spawnPoint(team, now);
                 const taken = takenNames(humanNames);
                 const name = (mine.length === 0 ? freeWanted(wanted?.[team], taken) : null) ?? pickCallsign(rng, taken) ?? `Bot ${sim.bots.size + 1}`;
                 mine.push(sim.addBot({ name, team, tierName: BOT_SLOTS[mine.length % BOT_SLOTS.length], p: s.p, q: s.q, ...arenaSpec(team, mine.length) }).id);
@@ -145,7 +153,7 @@ export function createBotDirector(sim, rng, { teamSize = TEAM_SIZE, arena = null
                 if (!bot || bot.alive) continue;
                 bot.respawnAt ??= bot.downAt + LIMITS.respawnMs;
                 if (now < bot.respawnAt) continue;
-                const s = spawnPoint(team);
+                const s = spawnPoint(team, now);
                 if (sim.respawnBot(id, s)) n++;
             }
         }
@@ -167,7 +175,7 @@ export function createBotDirector(sim, rng, { teamSize = TEAM_SIZE, arena = null
             if (name && name !== ace.name) sim.renameBot(ace.id, name);
         }
         let n = 0;
-        for (const team of fill) for (const id of slots[team]) if (sim.restartBot(id, spawnPoint(team))) n++;
+        for (const team of fill) for (const id of slots[team]) if (sim.restartBot(id, spawnPoint(team, sim.clock))) n++; // a fresh match is dealt at the sim's own clock
         return n;
     }
 

@@ -53,7 +53,7 @@
 // partner (col), and the human with it; server.mjs credits each with the other's kill (BOT-10). A damage claim from a shooter whose last pose report is too old for the bots to hit it is
 // refused (reporting).
 //
-// Bots are { id: 'b<n>', index, name, team, tierName, spec, ace, alive, softAt, softHits }; index: how many bots were added before it (stable;
+// Bots are { id: 'b<n>', index, name, team, tierName, spec, ace, alive, softAt, softHits, throughFan }; index: how many bots were added before it (stable;
 // it staggers the objective's thinks); ace = createAce(...) with a bare Object3D body, its tier
 // stored on it (ace.tier = RIVAL_SKILL[tierName]) and read through adapter.tier(ace) — never from browser settings.
 // Bots step in stable id order, so one seed gives one match.
@@ -104,7 +104,11 @@
 //                                    enough for the gap under the bed; the height patrol legs are drawn around)
 //   ceilingMargin                    RIVAL.ceilingMargin, as on the islands
 //   avoid(p, fwd, ahead, des)        bends the brain's desired heading away from the solids ahead: AVOID_RAYS (the nose
-//                                    and four rays round it) of radius AVOID_R, each `ahead` long, pushing by AVOID_GAIN
+//                                    and four rays round it) of radius AVOID_R, each `ahead` long, pushing by AVOID_GAIN.
+//                                    One exception, a bot's own: while its record's throughFan is set — the objective
+//                                    layer sets it for a pass through the fan it has timed (roles.mjs, D-11) — a ray
+//                                    that meets a blade is left out, or the push would turn it off its line under the
+//                                    blades it is passing between. The hub, the rod and everything else still count
 //   blocked(a, b)                    whether anything solid lies between two points: the brain takes no new target and
 //                                    builds no missile lock through furniture
 // Every query is made at world.toEpoch(the sim clock): the fan stands where it stands at that moment.
@@ -378,6 +382,7 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
             const axes = RAY_AXES[i], f = axes[0], r = axes[1], u = axes[2];
             const dx = (fwd.x * f + right.x * r + up.x * u) * ahead, dy = (fwd.y * f + right.y * r + up.y * u) * ahead, dz = (fwd.z * f + right.z * r + up.z * u) * ahead;
             if (!world.solids.segment(p.x, p.y, p.z, p.x + dx, p.y + dy, p.z + dz, AVOID_R, tMs, rayOut)) continue;
+            if (rayOut.id === 'fan' && stepping?.throughFan) continue; // a pass through the fan it has timed (roles.mjs): a blade is not steered round
             const w = (1 - rayOut.t) * AVOID_GAIN;
             if (i === 0) { centre = true; des.x += rayOut.nx * w; des.y += rayOut.ny * w; des.z += rayOut.nz * w; }
             else { side -= Math.sign(r) * w; lift -= Math.sign(u) * w; } // away from the side the ray was blocked on
@@ -385,6 +390,7 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
         des.addScaledVector(right, side).addScaledVector(up, lift);
         if (centre && Math.abs(side) + Math.abs(lift) < 0.05) des.y += 0.6;
     }
+    let stepping = null; // step(): the bot whose brain is stepping now — avoid() is one function for every bot, and one rule in it is a bot's own
     const held = [null]; // scratch: the one target a brain holds, as a list for the objective layer's filter
     /** The world adapter the shared brain sees (src/sim/ace.js contract). */
     const adapter = {
@@ -474,7 +480,8 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
     function addBot(spec) {
         const bot = { id: `b${nextId}`, index: nextId++ - 1, name: spec.name, team: spec.team, tierName: spec.tierName, spec, ace: null, alive: true,
             downAt: null, respawnAt: null, shots: 0, firedAt: -Infinity, moved: 0, history: [], owedXp: 0, // owedXp: kill XP banked while down
-            softAt: undefined, softHits: 0 }; // soft contact (an authored world): the frame of its last HP cost, and how many it has paid
+            softAt: undefined, softHits: 0, // soft contact (an authored world): the frame of its last HP cost, and how many it has paid
+            throughFan: false };            // set by the objective layer while it flies a pass through the fan it has timed (avoid() then leaves the blades alone)
         bot.target = botTarget(bot);
         bot.ace = makeAce(bot, spec);
         bots.set(bot.id, bot);
@@ -638,6 +645,7 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
             if (!bot.alive) continue;
             if (objective && (frame + bot.index) % THINK_EVERY === 0) objective.think(bot, frame); // brain data only, before the brain reads it
             const pos = bot.ace.group.position, x = pos.x, y = pos.y, z = pos.z;
+            stepping = bot;
             stepAce(bot.ace, dt, adapter);
             const q = bot.ace.group.quaternion;
             if (bot.alive && !(Number.isFinite(pos.x + pos.y + pos.z) && Number.isFinite(q.x + q.y + q.z + q.w))) {
