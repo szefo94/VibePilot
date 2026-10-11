@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 04
 current_phase_name: Capture the Flag, Co-op Waves and Rotation
 status: executing
-stopped_at: Completed 04-09-PLAN.md
-last_updated: "2026-10-11T07:30:53.235Z"
+stopped_at: Completed 04-10-PLAN.md
+last_updated: "2026-10-11T09:13:21.377Z"
 last_activity: 2026-10-10
 last_activity_desc: Phase 04 execution started
-state_head: cd8c990941240d8c8a62e585a1d82e010bd3d11b
+state_head: 09f29988d24ac0c6782b06dd1c664096938a63f7
 progress:
   total_phases: 8
   completed_phases: 2
   total_plans: 50
-  completed_plans: 44
+  completed_plans: 45
   percent: 25
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-10-02)
 ## Current Position
 
 Phase: 04 (Capture the Flag, Co-op Waves and Rotation) — EXECUTING
-Plan: 10 of 11
+Plan: 11 of 11
 Status: Ready to execute
 Last activity: 2026-10-10 — Phase 04 execution started
 
@@ -103,6 +103,7 @@ Progress: [███░░░░░░░] 25%
 | Phase 04 P07 | 1h 40m | 2 tasks | 10 files |
 | Phase 04 P08 | 3h 0m | 3 tasks | 15 files |
 | Phase 04 P09 | 1h 4m | 2 tasks | 5 files |
+| Phase 04 P10 | 1h 40m | 3 tasks | 13 files |
 
 ## Accumulated Context
 
@@ -293,6 +294,11 @@ Recent decisions affecting current work:
 - [Phase 04]: 04-09: every human in a rotation room has a cycle row { k, d, caps, rets, waves, pts } — kill 1, capture 5, return 2, cleared wave 3 (everyone present), boss 10 (everyone present), a team's match win 5 (its humans), a won run 10 (everyone) — made at zero at its join and gone when it leaves; the last step's MATCH end carries cycle { n, rows, winners, bonus, ms } and lasts MATCH.cycleMs (10 s) longer; everyone tied on the most points wins 500 XP, nobody when nobody scored (bonus 0); the server never pays it — the client commits it once per cycle
 - [Phase 04]: 04-09: D-38 by expiry — the default rotation room is deleted after emptyRoomTtl like any room; /rooms keeps listing rotation:lobby (not running, step 1 of 3) and the next pilot starts it afresh with that pilot's seed; there is no in-place reset
 - [Phase 04]: 04-09: a rotation room's join limit is the current step's max humans (10 in the default rotation's team steps, 5 in its co-op step); nobody is dropped at a switch
+- [Phase 04]: 04-10: a rotation page follows MODE in three layers: net.js stores (cur, step, steps, arena, every human's team, rules) and emits, modeState.js fans out to onModeChange (ctf.js, waveHud.js, careerLink.js reset), index.js rebuilds colours, applies the step's rules and says Next up; a bad MODE is dropped whole
+- [Phase 04]: 04-10: ctf.js is started once for the rotation row and draws only in a capture-the-flag step: leaving it hides flags, wall, warning line and ribbons and takes the masts out of the solid obstacles; a FLAG or RADIO of another step is ignored
+- [Phase 04]: 04-10: net.js stores net.cur before emitting online, so applyStepRules() (hostileFire off in the capture-the-flag step, level cap) is right from the first frame of a page that joins mid-cycle; no retry vote box in a rotation room (retryWave off while net.steps is set), closing WINDOWS entries 2 and 3
+- [Phase 04]: 04-10: SCORE and WELCOME of a rotation room carry cycle (rows) and cycleN; a cleared wave, the boss and a win send a SCORE; the cycle winner screen is the results panel for the last cycle.ms and the bonus is committed once per ep and cycle (live end only, capped at CYCLE_BONUS_XP)
+- [Phase 04]: 04-10: the rotation builder is buttons first (blocks with left/right/remove, a palette, then each mode's rules from the form's own ruleField markup) with a pointer-capture grip drag as the enhancement; the link carries rot= (not sent over 200 characters), the list row reads now: <mode> · n of m
 
 ### Pending Todos
 
@@ -322,6 +328,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-11T07:30:53.188Z
-Stopped at: Completed 04-09-PLAN.md
+Last session: 2026-10-11T09:13:21.331Z
+Stopped at: Completed 04-10-PLAN.md
 Resume file: None
