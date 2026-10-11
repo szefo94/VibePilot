@@ -440,7 +440,7 @@ No stub of this plan's own: nothing it draws or sends is a placeholder.
 - **Tuning.** `COOP` holds the pool, the kit radius, the reinforcements and the four objective numbers; the kits' ring and lift are `KIT_RING` / `KIT_LIFT` in waves.mjs; the formation is the `ALLY_…` constants in roles.mjs. `waveCurveTable` still pins the curve only.
 - **Tests.** mp-sim: `poolRun({ keys, rules, seed, world })` → `run, sim, sweep, ctx(o), clear(o), skip(o)`; `objectiveRun` (adds `foes`, `sweepOut`, `next`); `wingRoom` (a human on a circle with the director's allies and the layer; `step(n, each)`, `moveTo`, `setUp`). A step's `ctx.keys` prunes the bench: pass every key that should still be there. mp-server's co-op section has `pl(key, c)`, `pk(c)`, `lastWave(c)` and `flyTo(key, c, p)`. A co-op room with a manifest now has allies in formation on the humans, and a room with hostile ground units gets a ground wave at wave 3 — end it by setting the units' HP to 0. Hold a breather open with `run._debugNow(-600000)`.
 - **Wire facts.** A benched pilot's `spectating` key is `'p<id>'`; a kit's taker is `'p<id>'` or a bot id; kit ids count on through a run; `objective.ids` are unit net ids (`g<n>`), `objective.side` is where the base lies from the wing.
-- **COOP-01, COOP-02 and COOP-03**: see the requirement step's result in the final report; later plans declare them too.
+- **COOP-01, COOP-02 and COOP-03 stay unchecked in REQUIREMENTS.md**: `requirements.ready-ids` reports all three blocked (later plans declare them too).
 
 ## User Setup Required
 

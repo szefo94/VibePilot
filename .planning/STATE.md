@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 04
 current_phase_name: Capture the Flag, Co-op Waves and Rotation
 status: executing
-stopped_at: Completed 04-05-PLAN.md
-last_updated: "2026-10-10T23:57:30.271Z"
+stopped_at: Completed 04-06-PLAN.md
+last_updated: "2026-10-11T01:29:08.992Z"
 last_activity: 2026-10-10
 last_activity_desc: Phase 04 execution started
-state_head: 89d940eebdf74735117dded19d464ca4dc3c6081
+state_head: d37d5f5d77a8121d1d5dd25678fe9e5ea53e2e7f
 progress:
   total_phases: 8
   completed_phases: 2
   total_plans: 50
-  completed_plans: 40
+  completed_plans: 41
   percent: 25
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-10-02)
 ## Current Position
 
 Phase: 04 (Capture the Flag, Co-op Waves and Rotation) — EXECUTING
-Plan: 6 of 11
+Plan: 7 of 11
 Status: Ready to execute
 Last activity: 2026-10-10 — Phase 04 execution started
 
@@ -99,6 +99,7 @@ Progress: [███░░░░░░░] 25%
 | Phase 04 P03 | 1h 31m | 3 tasks | 13 files |
 | Phase 04 P04 | 1h 13m | 3 tasks | 11 files |
 | Phase 04 P05 | 1h 17m | 3 tasks | 16 files |
+| Phase 04 P06 | 1h 25m | 3 tasks | 14 files |
 
 ## Accumulated Context
 
@@ -262,6 +263,13 @@ Recent decisions affecting current work:
 - [Phase 04]: 04-05: the server starts the run when the match is live and the sim exists (startRun, from enterPhase('live') and from startSim), sends WAVE on every change (a new wave, queued enemies coming in, the breather, the won run), pays COOP_XP.wave x the wave's number to every human present, and ends the match with reason 'won' and winner null; the MATCH end carries kind 'run', won, grade, points, waves, cleared (normal waves only), bossCleared, livesUsed, ms; a won run pays WIN_BONUS, a room's time limit ends the run as lost; a run's enemies never get a row in the kills / deaths table
 - [Phase 04]: 04-05: on the page a run is src/mp/waveHud.js: #wave-hud right after #match-hud (the match banner hides itself when it has nothing to say), COMMAND's announcements once per wave and state, and renderRunEnd for a MATCH end of kind 'run' (match.js hands it over; careerLink records a win or a loss, never a draw); the page draws up to 32 of the server's bots, not 12
 - [Phase 04]: 04-05: the quest plot left multiplayer: MSG.QUEST / MSG.UNIT_SPAWN, their handlers and room.quest / room.spawns are gone, and every multiplayer page calls setQuestAuthority(false) - the switch that actually stops it; RULES.mission false, which the plan asked for, only hides the base-conquest mission panel (in every MP mode); plot.js keeps the host-run boss and minion relay, whose browser checks run in a PvP room until plan 07
+- [Phase 04]: 04-06: the wing shares a pool of 3 lives a human (4 in a lone-wolf room), +1 after every wave cleared without a human loss; only a death in a live wave takes a life (never one in the breather or the results, never an allied bot's); at an empty pool the pilot is benched - DOWN spectate: true, respawnAt Infinity - until the breather's `revive`; the run is lost (MATCH end, reason 'lost') when nobody flies or is on the way back and the pool is at 0, and with a life left and nobody flying one waiting pilot is sent up for it
+- [Phase 04]: 04-06: a pilot who joins during a wave is benched until the breather and takes an allied bot's place only then (c.late); the pool grows by one only for a wing larger than the run has had, so leaving and joining again is worth nothing; with nobody else flying (a room that stood empty) the joiner flies at once
+- [Phase 04]: 04-06: READY (MSG.READY, the banner's button or Enter) is counted by the server only, from a living pilot, once a breather; the breather ends when every pilot who is not benched is ready, also when the last pilot who was not leaves
+- [Phase 04]: 04-06: medkits are the run's own list: one for every pilot of the wing (humans present and allied bots) on a ring of 40 around where the wave's last enemy fell, at least 60 over the ground, taken within 25 by the first friendly plane - one a pilot a breather - and gone with the next wave; the server says who took which (WAVE kit), repairs a bot itself, and a human's page repairs itself on that word only
+- [Phase 04]: 04-06: waves 3 and 6 (never the last) have a ground objective when the map has one: the hostile ground units still standing within 250 of the one nearest the point 1200 from the wing on the wave's side - at least two, the nearest six at most, plus what protects them; the wave is cleared when the wing and the base are both down, and while a unit stands two more enemies join every 25 s (weak up to wave 3, average after; at most 12 waiting). A base used up is a plain wing (R7, accepted)
+- [Phase 04]: 04-06: a co-op wing's bots fly createAllyObjective: a loose formation on the nearest living human (their patrol is their place behind it, called back from 300), no rally, a lost target searched 3 s; they bomb nothing but a ground wave's base, while it stands and their human is within 800 of it; with no human in the air they circle the wing's start
+- [Phase 04]: 04-06: tests/wave-balance.mjs (npm run balance:waves) flies the curve headless with medium bots standing in for humans - a report for comparing curves, never a gate and never the curve's source (Pitfall 11)
 
 ### Pending Todos
 
@@ -291,6 +299,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-10T23:57:22.468Z
-Stopped at: Completed 04-05-PLAN.md
+Last session: 2026-10-11T01:28:54.253Z
+Stopped at: Completed 04-06-PLAN.md
 Resume file: None
