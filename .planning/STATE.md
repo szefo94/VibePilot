@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 08
 current_phase_name: Bedroom CTF Map
 status: executing
-stopped_at: Completed 08-01-PLAN.md
-last_updated: "2026-10-11T16:08:21.177Z"
+stopped_at: Completed 08-02-PLAN.md
+last_updated: "2026-10-11T16:32:36.865Z"
 last_activity: 2026-10-11
 last_activity_desc: Phase 08 execution started
-state_head: 91a3728c66146e87f0f5029af1dae2fcae9b8794
+state_head: c7ecbb749f5450cece5d225ed9ada78c09096f67
 progress:
   total_phases: 10
   completed_phases: 2
   total_plans: 57
-  completed_plans: 47
+  completed_plans: 48
   percent: 20
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-10-02)
 ## Current Position
 
 Phase: 08 (Bedroom CTF Map) — EXECUTING
-Plan: 2 of 7
+Plan: 3 of 7
 Status: Ready to execute
 Last activity: 2026-10-11 — Phase 08 execution started
 
@@ -106,6 +106,7 @@ Progress: [██░░░░░░░░] 20%
 | Phase 04 P10 | 1h 40m | 3 tasks | 13 files |
 | Phase 04 P11 | 40 min | 2 tasks | 4 files |
 | Phase 08 P01 | 30min | 3 tasks | 9 files |
+| Phase 08 P02 | 20 min | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -308,6 +309,11 @@ Recent decisions affecting current work:
 - [Phase 08]: 08-01: an authored arena needs no World Manifest - createAuthoredWorld(arena, { epochAt }) is ready from creation; heightAt(x, z) is the floor alone and heightAt(x, z, yFrom) the highest surface at or below yFrom.
 - [Phase 08]: 08-01: a server bot whose centre (r 5) or wingtip (12 u out, r 3) is in a hard solid is down at once with botDown.solid, tested after stepAce and before the arena wall; a world without solids runs the instructions it did (islands md5 unchanged).
 - [Phase 08]: 08-01: bedroom data - the keyboard lies at z 700-750 so the Blue pole stands on the bare desk top (y 247); starts.back 70 clears both teams at the 19 u probe; the under-desk space is a pocket open to the south only.
+- [Phase 08]: 08-02: the shared brain reads an optional world.volume (ceiling, groundMargin, ceilingMargin, patrolY, avoid, blocked) and the missile an optional world.ceiling / world.blocked; every read is gated on the member, so the golden aceTrace and the islands md5 are unchanged.
+- [Phase 08]: 08-02: the brain's look-ahead rays have the radius of the bot's whole contact shape (AVOID_R 16, not the planned 5) and push with AVOID_GAIN 3 - over 32 seeds the furniture downs 0.04 bots per 100 bot-seconds against 1.16 with the planned numbers; the rays see the fan where it stands now.
+- [Phase 08]: 08-02: line of sight (volume.blocked) is asked for a new target and for a missile lock only; a target already held is kept through cover - dropping it is the objective layer's job in 08-03.
+- [Phase 08]: 08-02: soft contact pushes a bot 0.5 u clear and multiplies its speed by 0.6 on every touching frame, costs SOFT_HP 8 at most once per 30 frames (softHits counts those costs), and a bot worn to 0 HP goes down with the soft solid's id.
+- [Phase 08]: 08-02: createCombat({ obstacles }) - a bot bullet (radius 0) is spent on any solid, hard or soft, before it can hit anyone; a missile or a player-missile ghost (radius 1) whose step crosses one is removed with no hit; a missile whose target is behind cover is decoyed for good.
 
 ### Pending Todos
 
@@ -337,6 +343,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-11T16:08:12.931Z
-Stopped at: Completed 08-01-PLAN.md
+Last session: 2026-10-11T16:32:28.312Z
+Stopped at: Completed 08-02-PLAN.md
 Resume file: None
