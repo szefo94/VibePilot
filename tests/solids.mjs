@@ -483,13 +483,16 @@ guard('fanPassWindow', () => {
         return { has: p => { const w = index(cell(p)); return w >= 0 && seen[w] === 1; }, cells, ms: Math.round(performance.now() - t0) };
     }
 
+    /** The bot-sized fill from a team's start (floodFrom at BOT_HALF_GAP), made once: reachability and landingApproachReach both read it. */
+    const startFills = [null, null], startFill = team => (startFills[team] ??= floodFrom(S, arenaSpawn(A, team, 2).p, BOT_HALF_GAP));
+
     guard('reachability', () => {
         // a bot-sized probe (22 u: half the bot's minimum gap width) gets from each team's start to every node of its
         // routes, both exits of every routed passage, its loops and both flags' aim points — and under the bed and under
         // the desk (D-05)
         const missing = [], fills = [];
         for (const team of [0, 1]) {
-            const fill = floodFrom(S, arenaSpawn(A, team, 2).p, BOT_HALF_GAP);
+            const fill = startFill(team);
             fills.push({ team, cells: fill.cells, ms: fill.ms });
             const want = [];
             for (const path of paths.filter(p => p.team === team)) { path.nodes.forEach((n, i) => { if (!n.gate) want.push([`${path.id}[${i}]`, xyz(n)]); }); }
@@ -617,6 +620,72 @@ guard('fanPassWindow', () => {
             if (!ok) bad.push(path.id);
         });
         check('fanGateGeometry', gates.length === 2 && bad.length === 0, { gates, band: [fan.hub + 30, fan.tip - 30], holdBeyond: fan.tip + 44 });
+    });
+
+    // --- Where a flag may settle (plan 04; D-12): the landing spots and the marked ways down to them ---------------------
+    const landings = A.landings ?? [];
+    /** The level distance from (x, z) to a primitive's footprint (0 over it). */
+    const footGap = (p, x, z) => {
+        const gap = (v, lo, hi) => Math.max(lo - v, 0, v - hi);
+        if (p.k === 'box') return Math.hypot(gap(x, p.min[0], p.max[0]), gap(z, p.min[2], p.max[2]));
+        if (p.k === 'ybox') { const c = Math.cos(p.yaw), s = Math.sin(p.yaw), dx = x - p.c[0], dz = z - p.c[2]; return Math.hypot(gap(dx * c - dz * s, -p.half[0], p.half[0]), gap(dx * s + dz * c, -p.half[2], p.half[2])); }
+        return Math.max(0, Math.hypot(x - (p.k === 'cyl' ? p.cx : p.c[0]), z - (p.k === 'cyl' ? p.cz : p.c[2])) - p.r);
+    };
+
+    guard('landingDrops', () => {
+        // every landing spot is one flat surface, open to the ceiling: over its whole disk (a 10 u grid) the highest
+        // surface under the ceiling is the spot's own height, and the column a flag falls down — from spot.y + 2 up to 400
+        // over it, or 2 under the ceiling: both ends inset by more than the probe radius from the faces that bound them,
+        // as a sample within r of a face is a contact — holds nothing hard at radius 1. The disks lie inside the room and
+        // do not overlap (spotAt names one spot for a point); a floor spot's centre is 100 u from every toy and its edge 40
+        const toys = A.solids.filter(p => p.id.startsWith('toy.')), bad = [], report = [];
+        for (const s of landings) {
+            let samples = 0;
+            for (const dx of span(-s.r, s.r, 10)) for (const dz of span(-s.r, s.r, 10)) {
+                if (Math.hypot(dx, dz) > s.r) continue;
+                samples++;
+                const x = s.x + dx, z = s.z + dz, surface = S.floorAt(x, z, A.ceiling);
+                if (surface !== s.y) { if (bad.length < 6) bad.push([s.id, 'surface', x, z, surface]); continue; }
+                if (S.segment(x, s.y + 2, z, x, Math.min(A.ceiling - 2, s.y + 400), z, 1, 0, out) === HARD && bad.length < 6) bad.push([s.id, 'column', x, z, out.id]);
+            }
+            const inside = Math.abs(s.x) + s.r < R.max[0] && Math.abs(s.z) + s.r < R.max[2] && zoneOf(A, Math.abs(s.x) + s.r, Math.abs(s.z) + s.r) === 'safe' && s.y >= groundLevel && s.r >= 40;
+            const toy = Math.min(...toys.map(p => footGap(p, s.x, s.z)));
+            if (!inside || (s.y === groundLevel && (toy < 100 || toy - s.r < 40))) bad.push([s.id, 'place', inside, +toy.toFixed(1)]);
+            report.push({ id: s.id, y: s.y, r: s.r, samples, toyFromCentre: Math.round(toy) });
+        }
+        const gaps = landings.flatMap((a, i) => landings.slice(i + 1).map(b => Math.hypot(a.x - b.x, a.z - b.z) - a.r - b.r));
+        const surfaces = new Set(landings.map(s => s.y)), floors = landings.filter(s => s.y === groundLevel).length;
+        check('landingDrops', landings.length >= 6 && bad.length === 0 && new Set(landings.map(s => s.id)).size === landings.length && gaps.every(g => g > 0)
+            && floors >= 4 && floors <= 6 && [115, 247, 190, groundLevel].every(y => surfaces.has(y)) && report.every(e => e.samples >= 60),
+        { spots: landings.length, floors, narrowestGapBetweenDisks: gaps.length ? +Math.min(...gaps).toFixed(1) : null, report, bad });
+    });
+
+    guard('landingApproachReach', () => {
+        // bots can reach a landed flag by a marked way (D-12): a bot-sized flood fill from both starts reaches the point
+        // 30 u over every spot's centre and every node of its approach chain. A chain is two or three nodes in open air
+        // for a bot's wing reach, 80 to 400 u apart, each lower than the one before (the layer flies it down to the flag's
+        // height); its legs are free for that reach, and so is the last stretch, from the last node — over the surface
+        // and within 150 u of the centre — to the point over the centre
+        const bad = [], report = [];
+        for (const s of landings) {
+            const nodes = s.approach ?? [], over = [s.x, s.y + 30, s.z], last = nodes[nodes.length - 1];
+            if (nodes.length < 2 || nodes.length > 3) { bad.push([s.id, 'nodes', nodes.length]); continue; }
+            for (const team of [0, 1]) for (const [name, p] of [['centre', over], ...nodes.map((n, i) => [`node${i}`, n])]) if (!startFill(team).has(p)) bad.push([s.id, 'unreached', team, name]);
+            nodes.forEach((n, i) => {
+                const k = S.hit(n[0], n[1], n[2], BOT_REACH, 0, out);
+                if (k !== 0 || !inRoom(n)) bad.push([s.id, `node${i}`, k, out.id]);
+                if (i === 0) return;
+                const d = dist(n, nodes[i - 1]);
+                if (d < 80 || d > 400) bad.push([s.id, `spacing${i}`, +d.toFixed(1)]);
+                if (!(n[1] < nodes[i - 1][1])) bad.push([s.id, `rises${i}`]);
+                if (S.segment(...nodes[i - 1], ...n, BOT_REACH, 0, out) !== 0) bad.push([s.id, `leg${i}`, out.id]);
+            });
+            const level = Math.hypot(last[0] - s.x, last[2] - s.z);
+            if (!(level <= 150 && last[1] > s.y)) bad.push([s.id, 'last', +level.toFixed(1), last[1] - s.y]);
+            if (S.segment(...last, ...over, BOT_REACH, 0, out) !== 0) bad.push([s.id, 'final', out.id]);
+            report.push({ id: s.id, nodes: nodes.length, from: nodes[0][1], lastLevel: Math.round(level), lastOver: last[1] - s.y });
+        }
+        check('landingApproachReach', landings.length >= 6 && bad.length === 0 && report.length === landings.length, { probe: BOT_HALF_GAP, reach: BOT_REACH, report, bad: bad.slice(0, 8) });
     });
 }
 

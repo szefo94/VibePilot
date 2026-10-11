@@ -14,6 +14,7 @@ import { BOT_HIT_BUDGET_PER_S, BOT_HIT_CAPS, BOT_HIT_TOLERANCE, BOT_XP, FX_PER_S
 import { BOT_SLOTS, SPAWN_CLEARANCE, createBotDirector } from '../server/sim/botDirector.mjs';
 import { BOT_HIT_WINDOW_MS, GHOSTS_PER_PLAYER, LAST_HIT_MS, PLAYER_HIT_R, POSE_EXTRAPOLATE_MS, createCombat } from '../server/sim/combat.mjs';
 import { FALL_MIN, FALL_S, FLAK_DAMAGE, FLAK_PERIOD_MS, GROUND_RETURN_MS, STALEMATE_MS, createFlags } from '../server/sim/flags.mjs';
+import * as FLAGS from '../server/sim/flags.mjs'; // the landing rule's exports are read off the namespace: a missing one is a failed check, not a load error
 import { ALLY_BOMB_R, ALLY_HOME_PATROL, ALLY_OFFSETS, ALLY_PATROL, ALLY_REJOIN, ATTACK_RADIUS, CONFIRM, DWELL_FRAMES, INFER_EVERY, LANE_NODE_R, R_DEF, ROLES, THINK_EVERY, createAllyObjective, createObjective, inferHumanRole, quotas } from '../server/sim/roles.mjs';
 import { ARC, EDGE, KIT_LIFT, KIT_RING, createWaveRun } from '../server/sim/waves.mjs';
 import { COOP, SECTORS, composeWave, describeWave, gradeRun, objectiveWaves, spawnSector, waveBudget } from '../src/net/coopRun.js';
@@ -2610,6 +2611,123 @@ function wingRoom({ seed = 71, world = hillyWorld(), waves = 6, radius = 300, ce
         check('bedroomFanGateTimes', runs.length === 16 && runs.every(r => r.path?.endsWith('blade') && r.down === null && r.cross !== null && r.pickup !== null) && onRing && spread.every(v => v >= 30),
             { passes: runs.map(r => [r.team, r.epochAt, r.cross, r.pickup, r.down?.solid ?? null]), spreadAlongZ: spread });
     }
+}
+
+// --- Phase 8, plan 04: the flag plays by the room (D-12; CTF-01, CTF-03) ----------------------------------------------
+// Where a parachuting flag may settle: only on the room's marked landing spots (ARENAS.bedroom.landings) — straight down
+// onto a spot it is let go over, a slide to the nearest spot within SLIDE_MAX of its edge, else home at once. A spot
+// counts only when the flag can FALL onto it from where it is let go: its surface at or below the release height and
+// nothing between the two at the landing point. So no flag ever settles under the desk or under the bed.
+{
+    const B = ARENAS.bedroom, plane = (key, team, p, alive = true) => ({ key, team, p, alive });
+    const { SLIDE_MAX, nearestLanding, spotAt } = FLAGS;
+    /** Run a check's body; whatever it throws is that check's failure. */
+    const guard = (name, body) => { try { body(); } catch (e) { check(name, false, String(e && e.message || e)); } };
+    const spot = id => (B.landings ?? []).find(s => s.id === id);
+    const solid = id => B.solids.find(s => s.id === id), over = (box, x, z) => x >= box.min[0] && x <= box.max[0] && z >= box.min[2] && z <= box.max[2];
+    const inBox = (box, p) => [0, 1, 2].every(k => p[k] >= box.min[k] && p[k] <= box.max[k]);
+    /** How far (x, z) lies outside spot s's edge (0 over it): the test's own arithmetic, not the engine's. */
+    const outside = (s, x, z) => Math.max(0, Math.hypot(x - s.x, z - s.z) - s.r);
+    const engine = (arena = B, world = bedroomWorld()) => ({ world, f: createFlags({ arena, heightAt: world.heightAt }) });
+    /**
+     * Blue's flag taken at its pole by Red's p1, flown to `p`, and let go there (the carrier is not alive in the next
+     * step: the missing-carrier rule releases the flag where it was) → { events of that step, the Blue flag's snapshot }
+     */
+    const releaseAt = (f, p) => {
+        const pole = f.flags[1].pole;
+        f.step(50, [plane('p1', 0, [pole.x, pole.top - FLAG.clothH / 2, pole.z])]);
+        f.step(50, [plane('p1', 0, p)]);
+        const events = f.step(50, [plane('p1', 0, p, false)]);
+        return { events, flag: f.snapshot().flags[1] };
+    };
+    /** Step in 50 ms slices until Blue's flag is no longer falling → where it lies. */
+    const land = f => { for (let ms = 0; f.flags[1].state === 'falling' && ms < 60000; ms += 50) f.step(50, []); return { state: f.flags[1].state, p: [...f.flags[1].p] }; };
+    const falls = r => r.events.length === 1 && r.events[0].type === 'drop' && r.events[0].team === 1 && r.events[0].by === 'p1' && r.flag.state === 'falling';
+    const wentHome = r => r.events.length === 1 && r.events[0].type === 'return' && r.events[0].reason === 'outside' && r.events[0].by === null && r.events[0].team === 1 && r.flag.state === 'home';
+    const near = (a, b) => Math.abs(a - b) < 1e-6, nearWire = (a, b) => Math.abs(a - b) <= 0.01; // a snapshot's numbers are rounded to two decimals
+    /** Where a flag rests on the room's floor: one unit over it — or over the water level, half a unit above the ground (the engine's rule for every arena). */
+    const ON_FLOOR = +(Math.max(groundLevel, waterLevel) + 1).toFixed(2);
+
+    guard('bedroomFlagLandsOnDesk', () => {
+        // a carrier downed over the desk's free top, left of the keyboard: the flag falls straight down from where it was
+        // let go and comes to rest on the desk (247 + 1) — the spot under it is the desk's, and nothing moved it sideways
+        const at = [-170, 320, 660], { f } = engine(), r = releaseAt(f, at), down = land(f), under = spotAt(B, at[0], at[2]);
+        check('bedroomFlagLandsOnDesk', SLIDE_MAX === 150 && under?.id === 'desk.left' && under.y === 247 && falls(r) && JSON.stringify(r.flag.p0) === JSON.stringify(at) && r.flag.floor === 248
+            && down.state === 'ground' && down.p[0] === at[0] && down.p[1] === 248 && down.p[2] === at[2], { spot: under?.id ?? null, flag: r.flag, down });
+    });
+
+    guard('bedroomFlagSlidesToSpot', () => {
+        // a carrier downed between the bed and the east toys, 60 u outside the edge of the floor spot there and over no
+        // spot: the flag slides to that spot — 5 u inside its edge, on the line from its centre — and falls to the floor
+        // there. And the height it is let go at decides what it can slide to: 50 u south of the desk's west spot, let go
+        // 13 u over the desk top it slides onto the desk; let go 7 u under the desk top it has nowhere to fall and is home
+        const s = spot('floor.middle'), at = [s.x + s.r + 60, 200, s.z], { f, world } = engine(), r = releaseAt(f, at), down = land(f);
+        const others = B.landings.filter(o => o !== s && o.y <= at[1]).map(o => outside(o, at[0], at[2])); // every other spot it could fall to is farther
+        const p0 = r.flag.p0, fromCentre = Math.hypot(p0[0] - s.x, p0[2] - s.z);
+        const slid = spotAt(B, at[0], at[2]) === null && outside(s, at[0], at[2]) === 60 && others.every(d => d > 60) && falls(r)
+            && near(fromCentre, s.r - 5) && near(p0[0], s.x + s.r - 5) && p0[1] === at[1] && near(p0[2], s.z) && r.flag.floor === ON_FLOOR && s.y === groundLevel
+            && down.state === 'ground' && down.p[1] === ON_FLOOR && near(down.p[0], p0[0]) && spotAt(B, down.p[0], down.p[2]) === s;
+        const d = spot('desk.left'), south = [d.x, 0, d.z - d.r - 50], high = releaseAt(engine().f, [south[0], 260, south[2]]), low = releaseAt(engine().f, [south[0], 240, south[2]]);
+        const byHeight = falls(high) && near(high.flag.p0[2], d.z - d.r + 5) && high.flag.p0[0] === d.x && high.flag.p0[1] === 260 && high.flag.floor === 248
+            && wentHome(low) && world.heightAt(south[0], south[2], 240) === groundLevel && B.landings.filter(o => o.y <= 240).every(o => outside(o, south[0], south[2]) > SLIDE_MAX);
+        check('bedroomFlagSlidesToSpot', slid && byHeight, { slid, at, p0, floor: r.flag.floor, down, byHeight, high: high.flag.p0 ?? null, low: low.events });
+    });
+
+    guard('bedroomFlagHomeFromDeadCorner', () => {
+        // a carrier downed in the floor corner east of the desk, inside the arena's bounds and more than SLIDE_MAX from
+        // every spot's edge: the flag is home at once. The same release in the room without its landing spots falls — so
+        // it is the landing rule that sent it home, not the old rule for a flag beyond the caution line
+        const at = [370, 100, 780], r = releaseAt(engine().f, at), bare = releaseAt(engine({ ...B, landings: undefined }).f, at);
+        const nearest = Math.min(...B.landings.map(s => outside(s, at[0], at[2]))), nearestFloor = Math.min(...B.landings.filter(s => s.y <= at[1]).map(s => outside(s, at[0], at[2])));
+        check('bedroomFlagHomeFromDeadCorner', zoneOf(B, at[0], at[2]) === 'safe' && nearest > SLIDE_MAX && near(nearestLanding(B, at[0], at[2], at[1], bedroomWorld().heightAt)?.d, nearestFloor)
+            && wentHome(r) && falls(bare) && bare.flag.floor === ON_FLOOR, { at, nearestEdge: Math.round(nearest), nearestFloorEdge: Math.round(nearestFloor), events: r.events, withoutLandings: bare.flag.state });
+    });
+
+    /**
+     * No flag settles beneath furniture: a carrier downed in the gap under `slab` (D-12, the checker's blocker). `deep` is a
+     * point of the gap with no floor spot in reach, `mouth` one by its open side with a floor spot in reach; `above` the
+     * spots on the furniture's top, which lie over the gap or beside it — level with the release point, never under it.
+     */
+    function underFurniture(name, { slab, passage, deep, mouth, above, floorSpot, grid }) {
+        const { f, world } = engine(), box = B.passages.find(g => g.id === passage).box, top = solid(slab);
+        // the release point is what the check says it is: in the gap, in free air, the slab over it, the floor under it
+        const place = p => inBox(box, p) && over(top, p[0], p[2]) && p[1] < top.min[1] && world.solids.hit(p[0], p[1], p[2], 1, 0) === 0
+            && world.heightAt(p[0], p[2], B.ceiling) >= top.max[1] && world.heightAt(p[0], p[2], p[1]) === groundLevel;
+        // … and the top's spots would take the flag if only the level distance counted: from over the slab they do
+        const tempting = above.map(id => spot(id)).every(s => s.y > deep[1] && outside(s, deep[0], deep[2]) <= SLIDE_MAX) && above.includes(nearestLanding(B, deep[0], deep[2], B.ceiling - 10, world.heightAt)?.spot.id);
+        const a = releaseAt(f, deep), floors = B.landings.filter(s => s.y <= deep[1]);
+        const home = wentHome(a) && floors.length > 0 && floors.every(s => s.y === groundLevel && outside(s, deep[0], deep[2]) > SLIDE_MAX) && !(nearestLanding(B, deep[0], deep[2], deep[1], world.heightAt)?.d <= SLIDE_MAX);
+        const b = releaseAt(engine().f, mouth), s = spot(floorSpot), p0 = b.flag.p0 ?? [NaN, NaN, NaN];
+        const out = falls(b) && outside(s, mouth[0], mouth[2]) > 0 && outside(s, mouth[0], mouth[2]) <= SLIDE_MAX && nearWire(Math.hypot(p0[0] - s.x, p0[2] - s.z), s.r - 5) && !over(top, p0[0], p0[2]) && b.flag.floor === ON_FLOOR;
+        // … and anywhere in the gap: home, or out onto a floor spot beside the furniture — never a spot of its top, never a rest under it
+        let samples = 0, homes = 0;
+        const wrong = [];
+        for (const x of grid.x) for (const y of grid.y) for (const z of grid.z) {
+            if (!place([x, y, z])) continue;
+            samples++;
+            const n = nearestLanding(B, x, z, y, world.heightAt);
+            if (!n || n.d > SLIDE_MAX) { homes++; continue; }
+            if (n.spot.y !== groundLevel || over(top, n.px, n.pz) || world.heightAt(n.px, n.pz, B.ceiling) !== groundLevel) { if (wrong.length < 5) wrong.push([x, y, z, n.spot.id]); }
+        }
+        check(name, place(deep) && place(mouth) && tempting && home && out && samples >= 100 && homes > 0 && homes < samples && wrong.length === 0,
+            { deep, placed: [place(deep), place(mouth)], tempting, home, events: a.events, mouth, slidTo: [p0[0], p0[2]].map(v => +v.toFixed(1)), out, gap: { samples, homes, slidOut: samples - homes, wrong } });
+    }
+    const steps = (lo, hi, step) => Array.from({ length: Math.floor((hi - lo) / step) + 1 }, (_, i) => lo + i * step);
+
+    guard('bedroomFlagUnderDeskGoesHome', () => {
+        // under the desk — the room's signature hiding place: the desk-top spots are level with the carrier and 2 u and
+        // 80 u away, but their surface is 147 u over its head. The flag goes home; by the desk's open south face, where
+        // the floor spot between the chair and the desk is in reach, it slides out to that
+        underFurniture('bedroomFlagUnderDeskGoesHome', { slab: 'desk.top', passage: 'underDesk', deep: [0, 100, 700], mouth: [60, 100, 600], above: ['desk.flag', 'desk.left'], floorSpot: 'floor.north',
+            grid: { x: steps(-205, 95, 25), y: steps(-30, 210, 40), z: steps(600, 820, 20) } });
+    });
+
+    guard('bedroomFlagUnderBedGoesHome', () => {
+        // under the bed's frame: the spot round the Red pole is right over the carrier, 115 u up through the frame and the
+        // mattress. The flag goes home; by the bed's open north side it slides out to the floor spot there
+        underFurniture('bedroomFlagUnderBedGoesHome', { slab: 'bed.frame', passage: 'underBed', deep: [0, 0, -594], mouth: [-60, 0, -380], above: ['bed.flag'], floorSpot: 'floor.middle',
+            grid: { x: steps(-370, 210, 40), y: steps(-40, 20, 20), z: steps(-780, -375, 27) } });
+    });
 }
 
 process.exit(failures ? 1 : 0);
