@@ -2,17 +2,17 @@
 gsd_state_version: "1.0"
 current_phase: 04
 current_phase_name: Capture the Flag, Co-op Waves and Rotation
-status: executing
-stopped_at: Completed 04-10-PLAN.md
-last_updated: "2026-10-11T09:13:21.377Z"
+status: verifying
+stopped_at: Completed 04-11-PLAN.md
+last_updated: "2026-10-11T09:58:11.475Z"
 last_activity: 2026-10-10
 last_activity_desc: Phase 04 execution started
-state_head: 09f29988d24ac0c6782b06dd1c664096938a63f7
+state_head: debb2d9de3b6cc6adb438d5ac312798451273029
 progress:
   total_phases: 8
   completed_phases: 2
   total_plans: 50
-  completed_plans: 45
+  completed_plans: 46
   percent: 25
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-10-02)
 
 Phase: 04 (Capture the Flag, Co-op Waves and Rotation) — EXECUTING
 Plan: 11 of 11
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-10-10 — Phase 04 execution started
 
 Progress: [███░░░░░░░] 25%
@@ -104,6 +104,7 @@ Progress: [███░░░░░░░] 25%
 | Phase 04 P08 | 3h 0m | 3 tasks | 15 files |
 | Phase 04 P09 | 1h 4m | 2 tasks | 5 files |
 | Phase 04 P10 | 1h 40m | 3 tasks | 13 files |
+| Phase 04 P11 | 40 min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -299,6 +300,8 @@ Recent decisions affecting current work:
 - [Phase 04]: 04-10: net.js stores net.cur before emitting online, so applyStepRules() (hostileFire off in the capture-the-flag step, level cap) is right from the first frame of a page that joins mid-cycle; no retry vote box in a rotation room (retryWave off while net.steps is set), closing WINDOWS entries 2 and 3
 - [Phase 04]: 04-10: SCORE and WELCOME of a rotation room carry cycle (rows) and cycleN; a cleared wave, the boss and a win send a SCORE; the cycle winner screen is the results panel for the last cycle.ms and the bonus is committed once per ep and cycle (live end only, capped at CYCLE_BONUS_XP)
 - [Phase 04]: 04-10: the rotation builder is buttons first (blocks with left/right/remove, a palette, then each mode's rules from the form's own ruleField markup) with a pointer-capture grip drag as the enhancement; the link carries rot= (not sent over 200 characters), the list row reads now: <mode> · n of m
+- [Phase 04]: 04-11: the Phase 4 docs copy every number from the defining module (the module wins over any SUMMARY); the known limits (host flies the boss and its first maxHp is its word, allied bots cannot hurt it, a rotation room's human limit follows the step, the page draws the first arena it meets, depleted objective clusters) are stated in MULTIPLAYER.md §3 and §8
+- [Phase 04]: 04-11: MULTIPLAYER.md §8 lists every owner-visible assumption of the phase with its plan and how to reverse it; the co-op level cap, the vote box's reach by pad and wave pacing are the UAT items for the owner
 
 ### Pending Todos
 
@@ -328,6 +331,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-11T09:13:21.331Z
-Stopped at: Completed 04-10-PLAN.md
+Last session: 2026-10-11T09:58:11.428Z
+Stopped at: Completed 04-11-PLAN.md
 Resume file: None

@@ -47,24 +47,24 @@ Requirements for this milestone. Each maps to exactly one roadmap phase.
 - [x] **MATCH-02**: A TDM match ends at 30 kills or 8 minutes, whichever comes first; a tie goes to sudden death
 - [x] **MATCH-03**: The results screen shows itemised XP (a loss still pays), and the XP is added to the saved profile
 - [x] **MATCH-04**: Players earn medals (8–12 types) during a match, shown on the results screen
-- [ ] **MATCH-05**: A rotation room cycles TDM → CTF → co-op; players keep their slot, team and stats across the switch
+- [x] **MATCH-05**: A rotation room cycles TDM → CTF → co-op; players keep their slot, team and stats across the switch
 - [x] **MATCH-06**: The in-match level boost (HP, damage, ammo) is capped in TDM and CTF
 - [x] **MATCH-07**: The room creator can set the match score limit and time limit (or no time limit); defaults are 30 kills / 8 minutes
 - [x] **MATCH-08**: The room creator can set pilots per team (humans + bot fill) and the maximum number of human players, capped by the server's suggested maximum for its performance tier (from the capacity measurements)
 
 ### Capture the Flag
 
-- [ ] **CTF-01**: Each team has a server-owned flag; flying through the enemy flag picks it up, and bringing it home while your own flag is home scores
-- [ ] **CTF-02**: A CTF match ends at 3 captures or 10 minutes, with a rule that breaks the both-flags-taken stalemate
-- [ ] **CTF-03**: A carrier who is shot down drops the flag; it falls, can be caught mid-air, and returns home after 30 s untouched
-- [ ] **CTF-04**: Bots play the flag simply: some go for the enemy flag, some guard home, and all chase an enemy carrier
+- [x] **CTF-01**: Each team has a server-owned flag; flying through the enemy flag picks it up, and bringing it home while your own flag is home scores
+- [x] **CTF-02**: A CTF match ends at 3 captures or 10 minutes, with a rule that breaks the both-flags-taken stalemate
+- [x] **CTF-03**: A carrier who is shot down drops the flag; it falls, can be caught mid-air, and returns home after 30 s untouched
+- [x] **CTF-04**: Bots play the flag simply: some go for the enemy flag, some guard home, and all chase an enemy carrier
 
 ### Co-op vs Bots
 
-- [ ] **COOP-01**: A co-op run is 5–8 waves of server bots with a short breather between waves
-- [ ] **COOP-02**: The team shares a respawn pool; the run is lost when it is empty
-- [ ] **COOP-03**: Wave strength scales with the number of players, and the run ends with a grade
-- [ ] **COOP-04**: The last wave is a Freaky boss (still run by the host — a documented limit)
+- [x] **COOP-01**: A co-op run is 5–8 waves of server bots with a short breather between waves
+- [x] **COOP-02**: The team shares a respawn pool; the run is lost when it is empty
+- [x] **COOP-03**: Wave strength scales with the number of players, and the run ends with a grade
+- [x] **COOP-04**: The last wave is a Freaky boss (still run by the host — a documented limit)
 
 ### Progression
 
@@ -183,18 +183,18 @@ Which phases cover which requirements. Updated during roadmap creation.
 | MATCH-02 | Phase 3 | Complete |
 | MATCH-03 | Phase 3 | Complete |
 | MATCH-04 | Phase 3 | Complete |
-| MATCH-05 | Phase 4 | Pending |
+| MATCH-05 | Phase 4 | Complete |
 | MATCH-06 | Phase 3 | Complete |
 | MATCH-07 | Phase 3 | Complete |
 | MATCH-08 | Phase 3 | Complete |
-| CTF-01 | Phase 4 | Pending |
-| CTF-02 | Phase 4 | Pending |
-| CTF-03 | Phase 4 | Pending |
-| CTF-04 | Phase 4 | Pending |
-| COOP-01 | Phase 4 | Pending |
-| COOP-02 | Phase 4 | Pending |
-| COOP-03 | Phase 4 | Pending |
-| COOP-04 | Phase 4 | Pending |
+| CTF-01 | Phase 4 | Complete |
+| CTF-02 | Phase 4 | Complete |
+| CTF-03 | Phase 4 | Complete |
+| CTF-04 | Phase 4 | Complete |
+| COOP-01 | Phase 4 | Complete |
+| COOP-02 | Phase 4 | Complete |
+| COOP-03 | Phase 4 | Complete |
+| COOP-04 | Phase 4 | Complete |
 | PROF-01 | Phase 3 | Complete |
 | PROF-02 | Phase 3 | Complete |
 | PROF-03 | Phase 3 | Complete |
