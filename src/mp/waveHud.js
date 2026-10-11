@@ -7,6 +7,13 @@
  *   the pool (COOP-02): '♥ 5 lives' beside it — the wing's shared lives, red once there is no more than one a human.
  *   READY (D-24): in the breather a button in the banner ('READY 1 / 3'; Enter does the same while no menu is open) tells
  *     the server this pilot is ready; when every living pilot is, the next wave starts at once. Only the server counts.
+ *   medkits (D-24): in the breather the server lists the kits a cleared wave left (WAVE kits). Each is drawn large — a white
+ *     box with a red cross turning inside a counter-turning halo the size of the pickup radius, bobbing, under a tall beam
+ *     of light (the halo and the bob hold still with reduced motion; the beam stays) — and ringed on the radar. A kit is
+ *     taken on the server's word only (WAVE kit { id, by }): its model goes, and when `by` is this pilot the plane is
+ *     repaired in full. No message of this page's claims a kit (T-04-21).
+ *   the ground objective (D-19): in a ground wave 'DESTROY THE BASE · 2 / 5 left' under the wave, the base's units ringed on
+ *     the radar as TARGET, and the wave announced as 'Wave 3: base to the south — destroy it'.
  *   spectating (D-30): a pilot the server benched — down with the pool empty, or joined during a wave (DOWN spectate, the
  *     WAVE's `spectating`) — watches the nearest living pilot of the wing (a human first, else an allied bot): the camera
  *     that orbits a crash site orbits that plane instead, until the server's SPAWN at the breather.
@@ -15,16 +22,22 @@
  *   the results (renderRunEnd, called by match.js for a MATCH end of kind 'run', D-28): the wing's grade in large letters,
  *     then waves, lives and time, the pilot's own XP and rank as after any match, every pilot of the wing — humans, then
  *     the allied bots with a BOT plate — and the countdown to the next run.
- * Nothing is built at import (the banner's element is made when the first WAVE arrives). Every value of a WAVE is checked
- * before it is used, and all of it reaches the page as text (textContent), never as markup.
+ * Nothing is built at import (the banner's element is made when the first WAVE arrives, a medkit's three.js parts with the
+ * first kit — long after the world, so no seeded draw moves). Every value of a WAVE is checked before it is used, and all
+ * of it reaches the page as text (textContent), never as markup.
  */
-import { MSG } from '../net/protocol.js';
-import { COOP, SECTORS, describeWave } from '../net/coopRun.js';
+import { MSG, UNIT_ID } from '../net/protocol.js';
+import { COOP, SECTORS, describeObjective, describeWave } from '../net/coopRun.js';
 import { net, netSend, onNet } from '../net/net.js';
 import { state } from '../state.js';
+import { scene } from '../core/scene.js';
+import { reducedMotion } from '../core/settings.js';
+import { groundUnits } from '../entities/registry.js';
 import { _gameOverPos } from '../player/camera.js';
 import { radioSay } from '../ui/questHud.js';
+import { showNotification } from '../ui/notifications.js';
 import { onHook } from '../game/hooks.js';
+import { _healPlayer } from '../game/progression.js';
 import { menuOpen } from '../game/session.js';
 import { botRoster, botViews } from './bots.js';
 import { remoteViews } from './remotePlanes.js';
@@ -44,9 +57,29 @@ const whole = (v, lo, hi) => (Number.isFinite(+v) ? Math.min(hi, Math.max(lo, Ma
 /** Pilot keys of a WAVE ('p<id>'): strings of that shape only, a room's worth at most. */
 const pilotKeys = v => (Array.isArray(v) ? v.filter(k => typeof k === 'string' && /^p\d{1,9}$/.test(k)).slice(0, 32) : []);
 const ownKey = () => `p${net.id}`;
+/** Medkits and objective units a WAVE can make the page draw, at most (the server's own bounds are 16 and a base of six with its protectors). */
+const KITS_MAX = 16, TARGETS_MAX = 32;
+/** A medkit on screen: everything but the beam is this many times its modelled size (the halo then spans the pickup radius), the beam's height, the bob and the turns. */
+const KIT = Object.freeze({ scale: 2, beam: 120, bob: 2, bobHz: 0.8, spin: 0.9, halo: -1.4, colour: 0xff5577, css: '#ff5577' });
+const TARGET_CSS = '#ffd24d';
+/** A WAVE's medkits: [{ id: 'k<n>', p: [x, y, z] }] with finite points, KITS_MAX at most. */
+const cleanKits = v => (Array.isArray(v) ? v.filter(k => k && typeof k.id === 'string' && /^k\d{1,6}$/.test(k.id) && Array.isArray(k.p) && k.p.length === 3 && k.p.every(n => Number.isFinite(n) && Math.abs(n) < 1e5))
+    .slice(0, KITS_MAX).map(k => ({ id: k.id, p: [k.p[0], k.p[1], k.p[2]] })) : []);
+/** A WAVE's ground objective: { ids: unit net ids, left, total, side } or null. */
+function cleanObjective(o) {
+    if (!o || typeof o !== 'object' || !Array.isArray(o.ids)) return null;
+    const ids = o.ids.filter(n => typeof n === 'string' && UNIT_ID.test(n)).slice(0, TARGETS_MAX);
+    if (!ids.length) return null;
+    return { ids, left: whole(o.left, 0, ids.length), total: whole(o.total, 1, TARGETS_MAX), side: Object.hasOwn(SECTORS, o.side) ? o.side : null };
+}
 
 let el = null, run = null, at = 0, said = '', phase = null, timer = null, shown = '';
-let main = null, poolEl = null, readyBtn = null, readyAt = -Infinity; // the banner's parts; when this page last sent READY
+let main = null, poolEl = null, objEl = null, readyBtn = null, readyAt = -Infinity; // the banner's parts; when this page last sent READY
+const kitModels = new Map(); // kit id → { group, box, halo, y, phase }: the medkits on screen
+let kitParts = null, kitClock = 0; // their shared geometries and materials, built with the first kit; the animation's own clock
+let line = ''; // COMMAND's last line (tests read it: the radio panel types a line out over seconds)
+/** COMMAND says `text` on the radio. */
+const command = text => { line = text; radioSay(COMMAND, text); };
 let benched = false, follow = null; // the server's last DOWN for this pilot said spectate; the plane the camera follows meanwhile
 
 /** The banner's element, made on first use right after the match banner (so the stylesheet can tell when that one is away). */
@@ -56,10 +89,11 @@ function banner() {
     el.id = 'wave-hud'; el.hidden = true; el.setAttribute('aria-live', 'polite');
     main = document.createElement('span'); main.className = 'wave-main';
     poolEl = document.createElement('span'); poolEl.className = 'wave-pool';
+    objEl = document.createElement('span'); objEl.className = 'wave-objective';
     readyBtn = document.createElement('button');
     readyBtn.type = 'button'; readyBtn.className = 'wave-ready'; readyBtn.hidden = true; readyBtn.tabIndex = -1; // never focused: a game key must not press it
     readyBtn.addEventListener('click', () => { sendReady(); readyBtn.blur(); });
-    el.append(main, poolEl, readyBtn);
+    el.append(main, poolEl, objEl, readyBtn);
     const hud = document.getElementById('match-hud');
     if (hud) hud.after(el); else document.body.append(el);
     return el;
@@ -72,7 +106,8 @@ function clean(m) {
     return { w: whole(m.w, 1, of), of, state: m.state, left: whole(m.left, 0, COOP.breatherMs), kind: KINDS.includes(m.kind) ? m.kind : 'wing',
         from: Object.hasOwn(SECTORS, m.from) ? m.from : null, tiers: { hard: whole(t.hard, 0, 99), medium: whole(t.medium, 0, 99), easy: whole(t.easy, 0, 99) },
         alive: whole(m.alive, 0, 99), queued: whole(m.queued, 0, 999),
-        pool: whole(m.pool, 0, 999), livesUsed: whole(m.livesUsed, 0, 999), ready: pilotKeys(m.ready), spectating: pilotKeys(m.spectating) };
+        pool: whole(m.pool, 0, 999), livesUsed: whole(m.livesUsed, 0, 999), ready: pilotKeys(m.ready), spectating: pilotKeys(m.spectating),
+        kits: m.state === 'breather' ? cleanKits(m.kits) : [], objective: m.kind === 'ground' ? cleanObjective(m.objective) : null };
 }
 
 /** The humans in the room, this pilot included; and those of them who fly or are on their way back (everyone but the benched). */
@@ -102,6 +137,9 @@ function tick() {
     const lives = text ? `♥ ${run.pool} ${run.pool === 1 ? 'life' : 'lives'}` : '';
     if (poolEl.textContent !== lives) poolEl.textContent = lives;
     poolEl.classList.toggle('low', !!text && run.pool <= humans()); // no more than one life a pilot: red
+    const o = text && run.state === 'wave' ? run.objective : null; // a ground wave: the base, and how much of it stands
+    const base = !o ? '' : o.left > 0 ? `DESTROY THE BASE · ${o.left} / ${o.total} left` : 'BASE DESTROYED · clear the sky';
+    if (objEl.textContent !== base) objEl.textContent = base;
     // READY: only in the breather and only for a pilot who flies; the count is the server's
     const offer = !!text && run.state === 'breather' && !state._playerDown, mine = offer && run.ready.includes(ownKey());
     const label = offer ? `${mine ? '✓ ' : ''}READY ${Math.min(run.ready.length, living())} / ${living()}` : '';
@@ -117,6 +155,85 @@ function sendReady() {
     readyAt = performance.now();
     netSend(MSG.READY, {});
     tick();
+}
+
+// --- Medkits (D-24) -------------------------------------------------------------------------------------------------------
+
+/** The medkits' shared geometries and materials, built once with the first kit (never at import: three.js draws ids from Math.random). */
+function kitAssets() {
+    if (kitParts) return kitParts;
+    const lit = { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }; // seen from afar, through the haze
+    kitParts = {
+        box: new THREE.BoxGeometry(6, 6, 6),
+        // The red cross on the four side faces: two bars through the box front to back, two through it side to side
+        bars: [new THREE.BoxGeometry(1.4, 4.4, 6.3), new THREE.BoxGeometry(4.4, 1.4, 6.3), new THREE.BoxGeometry(6.3, 4.4, 1.4), new THREE.BoxGeometry(6.3, 1.4, 4.4)],
+        ring: new THREE.RingGeometry(10, 12, 40),
+        beam: new THREE.CylinderGeometry(0.6, 2.5, KIT.beam, 12, 1, true),
+        white: new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }), red: new THREE.MeshBasicMaterial({ color: 0xff2233, fog: false }),
+        glow: new THREE.MeshBasicMaterial({ color: KIT.colour, opacity: 0.9, ...lit }), shaft: new THREE.MeshBasicMaterial({ color: KIT.colour, opacity: 0.35, ...lit }),
+    };
+    return kitParts;
+}
+/** One medkit's model at `p`: the box with its cross, the halo around it and the beam over it. */
+function buildKit(id, p) {
+    const a = kitAssets(), group = new THREE.Group(), box = new THREE.Group(), halo = new THREE.Mesh(a.ring, a.glow), beam = new THREE.Mesh(a.beam, a.shaft);
+    box.add(new THREE.Mesh(a.box, a.white), ...a.bars.map(g => new THREE.Mesh(g, a.red)));
+    box.scale.setScalar(KIT.scale); halo.scale.setScalar(KIT.scale);
+    beam.position.y = KIT.beam / 2 - 10; // from just under the kit to far above it
+    group.add(box, halo, beam);
+    group.position.set(p[0], p[1], p[2]);
+    group.name = 'medkit';
+    scene.add(group);
+    return { id, group, box, halo, y: p[1], phase: kitModels.size * 1.3 };
+}
+/** The medkits on screen are exactly `list` ([{ id, p }]): new ones are built, the others taken away. */
+function syncKits(list) {
+    const want = new Set(list.map(k => k.id));
+    for (const [id, m] of kitModels) if (!want.has(id)) { scene.remove(m.group); kitModels.delete(id); }
+    for (const k of list) if (!kitModels.has(k.id)) kitModels.set(k.id, buildKit(k.id, k.p));
+}
+/** The kits turn and bob; with reduced motion they hold still under their beam. */
+function animateKits(rawDelta) {
+    if (!kitModels.size || reducedMotion()) return;
+    kitClock += Math.min(0.1, +rawDelta || 0);
+    for (const m of kitModels.values()) {
+        m.box.rotation.y = kitClock * KIT.spin + m.phase;
+        m.halo.rotation.y = kitClock * KIT.halo + m.phase; // the other way round
+        m.group.position.y = m.y + KIT.bob * Math.sin(kitClock * KIT.bobHz * 2 * Math.PI + m.phase);
+    }
+}
+/** The server's word that pilot `by` took kit `id` (WAVE kit): this pilot's plane is repaired in full — on this word and no other (T-04-21). */
+function onKit(kit) {
+    if (!kit || typeof kit !== 'object' || typeof kit.id !== 'string' || kit.by !== ownKey() || state._playerDown) return;
+    _healPlayer(state.maxHP);
+    showNotification('+ MEDKIT — full repair', true, { local: true });
+}
+const _wp = { x: 0, z: 0, n: 0 };
+/** Radar (D-24, D-19): a ring on every medkit and on every standing unit of the base, each group named once at its middle. */
+function radarBlips(blips) {
+    if (!run || phase === 'end' || phase === 'warmup') return;
+    const group = (points, color, label) => {
+        if (!points.length) return;
+        _wp.x = 0; _wp.z = 0;
+        for (const p of points) { blips.push({ wx: p.x, wz: p.z, color, shape: 'ring', label }); _wp.x += p.x; _wp.z += p.z; }
+        blips.push({ wx: _wp.x / points.length, wz: _wp.z / points.length, color, shape: 'square', label }); // the radar writes a name beside a square
+    };
+    group([...kitModels.values()].map(m => m.group.position), KIT.css, '+ MEDKIT');
+    const o = run.state === 'wave' ? run.objective : null;
+    if (o) group(targetPoints(o.ids), TARGET_CSS, 'TARGET');
+}
+const _tp = new Map(); // unit net id → its world position, as last read
+/** Where the standing units `ids` of the base are on this page's map. */
+function targetPoints(ids) {
+    const out = [];
+    for (const u of groundUnits) {
+        const n = u.userData?.netId;
+        if (!ids.includes(n) || !(u.userData.hp > 0)) continue;
+        let p = _tp.get(n);
+        if (!p) { p = new THREE.Vector3(); _tp.set(n, p); }
+        out.push(u.getWorldPosition(p));
+    }
+    return out;
 }
 
 /**
@@ -145,33 +262,43 @@ function apply(m) {
     if (!next) return;
     const before = run;
     run = next; at = performance.now();
-    if (before && before.pool > 0 && run.pool === 0 && run.state === 'wave') radioSay(COMMAND, 'No lives left — whoever goes down now is out until the wave is cleared');
+    if (!before || before.w !== run.w || before.state !== run.state) readyAt = -Infinity; // another breather: the last READY's hold is not this one's
+    syncKits(run.kits);
+    onKit(m.kit);
+    if (before && before.pool > 0 && run.pool === 0 && run.state === 'wave') command('No lives left — whoever goes down now is out until the wave is cleared');
     const key = `${run.w}:${run.state}`;
     if (key !== said) {
         said = key;
-        if (run.state === 'wave') radioSay(COMMAND, `Wave ${run.w}: ${describeWave(run.tiers)}${run.from ? ` from the ${run.from}` : ''}`);
-        else if (run.state === 'breather') radioSay(COMMAND, `Wave cleared — breathe, next one in ${Math.round(run.left / 1000)} s`);
+        if (run.state === 'wave' && run.objective) command(`Wave ${run.w}: ${describeObjective(run.objective.side)}`); // D-32: a ground wave is named by its base
+        else if (run.state === 'wave') command(`Wave ${run.w}: ${describeWave(run.tiers)}${run.from ? ` from the ${run.from}` : ''}`);
+        else if (run.state === 'breather') command(run.kits.length ? `Wave cleared — medkits where it ended, next wave in ${Math.round(run.left / 1000)} s` : `Wave cleared — breathe, next one in ${Math.round(run.left / 1000)} s`);
+    } else if (run.state === 'wave' && run.objective && before?.objective && before.w === run.w) {
+        if (before.objective.left > 0 && run.objective.left === 0) command('Base destroyed — now clear the sky');
+        else if (whole(m.reinforce, 0, 99) > 0) command(`The base called for help — ${whole(m.reinforce, 0, 99)} more${run.from ? ` from the ${run.from}` : ''}`);
     }
     tick();
 }
+/** No run to show (a fresh warmup, the results, the connection lost): its medkits leave the sky. */
+function clearRunView() { syncKits([]); }
 
 /** The run in a few words for the roster chip and the scoreboard ('wave 2 / 6'), or '' without one. */
 export function waveStatusText() { return run && (run.state === 'wave' || run.state === 'breather') ? `wave ${run.w} / ${run.of}` : ''; }
 
 /** Called once by src/mp/index.js in a room whose mode is a wave run. */
 export function startWaveHud() {
-    onNet('online', m => { run = null; said = ''; benched = false; follow = null; phase = m?.match?.phase ?? null; if (m?.run) apply(m.run); tick(); });
+    onNet('online', m => { run = null; said = ''; benched = false; follow = null; clearRunView(); phase = m?.match?.phase ?? null; if (m?.run) apply(m.run); tick(); });
     onNet(MSG.WAVE, apply);
     // The bench: the server's DOWN for this pilot says whether a respawn follows; its SPAWN ends it either way
     onNet(MSG.DOWN, m => { if (m?.id === net.id) { benched = m.spectate === true; follow = null; tick(); } });
     onNet(MSG.SPAWN, () => { benched = false; follow = null; tick(); });
-    onHook('frame', followAlly);
+    onHook('frame', rawDelta => { followAlly(); animateKits(rawDelta); });
+    onHook('radarBlips', radarBlips);
     // Enter is READY too: a real key press, not a held one, with no menu open and the button on offer
     addEventListener('keydown', e => { if (e.key === 'Enter' && e.isTrusted && !e.repeat && !menuOpen() && el && !el.hidden && readyBtn && !readyBtn.hidden && !readyBtn.disabled) sendReady(); });
     // The match phase as match.js has it (its hook runs on every change, a WELCOME's too): the results hide the banner, and
     // a fresh warmup is a fresh run
-    onHook('matchPhase', p => { phase = p; if (p === 'warmup') { run = null; said = ''; benched = false; follow = null; } tick(); });
-    onNet('offline', () => { run = null; tick(); });
+    onHook('matchPhase', p => { phase = p; if (p === 'warmup') { run = null; said = ''; benched = false; follow = null; } if (p === 'warmup' || p === 'end') clearRunView(); tick(); });
+    onNet('offline', () => { run = null; clearRunView(); tick(); });
     clearInterval(timer);
     timer = setInterval(tick, 250);
 }
@@ -213,4 +340,5 @@ export function renderRunEnd(el, m, career = null) {
 export const _waveApply = m => apply(m);
 export const _waveDebug = () => ({ run: run ? { ...run } : null, text: shown, hidden: !el || el.hidden, said, phase,
     pool: poolEl?.textContent ?? '', low: !!poolEl?.classList.contains('low'), ready: readyBtn ? { label: readyBtn.textContent, hidden: readyBtn.hidden, disabled: readyBtn.disabled } : null,
-    benched: isBenched(), follow: follow ? { key: follow.key, name: follow.name } : null });
+    benched: isBenched(), follow: follow ? { key: follow.key, name: follow.name } : null, line,
+    objective: objEl?.textContent ?? '', kits: [...kitModels.values()].map(k => ({ id: k.id, inScene: k.group.parent === scene, p: k.group.position.toArray(), parts: k.group.children.length, spin: k.box.rotation.y })) });

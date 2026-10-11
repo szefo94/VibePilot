@@ -2454,6 +2454,78 @@ await tlsSrv.close();
     { oneUp, lostEnd, lostWave, freed, nextRun });
 
 
+    // --- Plan 06: medkits in the breather, the ground objective (D-19, D-24) ------------------------------------------
+    /** Put human `c` of room `key` at point `p`: the server's record right beside it, then a STATE there (a jump is never an accepted report). */
+    const flyTo = async (key, c, p) => {
+        Object.assign(pl(key, c), { p: [p[0] - 10, p[1], p[2]], at: Date.now(), strikes: 0 });
+        c.ws.send(encode(MSG.STATE, { p, q: [0, 0, 0, 1], s: 0.5, hp: 40, mh: 100 }));
+        await barrier(c);
+    };
+
+    // coopKitHeals (D-24, T-04-21): a cleared wave leaves one medkit for every pilot of the wing where its last enemy fell;
+    // a human whose accepted pose is within COOP.kitRadius of one takes it — the room is told who, and that kit is gone —
+    // and an allied bot that flies through one is repaired to its max HP on the server. No client message takes a kit, and
+    // the kits left are gone when the next wave starts
+    const k1 = await join('KitA', 'kits');
+    await upload(k1, 'kits');
+    await until(() => waves(k1).length > 0, 3000);
+    const kitsBefore = lastWave(k1)?.kits?.length;
+    sweep('kits');
+    await until(() => waves(k1).some(m => m.state === 'breather'), 3000);
+    const brKits = waves(k1).find(m => m.state === 'breather'), kitList = brKits?.kits ?? [];
+    k1.ws.send(encode(MSG.WAVE, { kit: { id: kitList[0]?.id, by: pk(k1) } })); // a claim: there is no such message from a client
+    k1.ws.send(encode('kit', { id: kitList[0]?.id }));
+    await barrier(k1);
+    const afterClaim = room('kits').run.snapshot().kits.length;
+    await flyTo('kits', k1, [kitList[0].p[0] + 10, kitList[0].p[1], kitList[0].p[2]]);
+    await until(() => waves(k1).some(m => m.kit), 3000);
+    const humanKit = waves(k1).find(m => m.kit), allyBot = team('kits', 0).find(b => b.alive);
+    allyBot.ace.hp = 7;
+    allyBot.ace.group.position.set(kitList[1].p[0], kitList[1].p[1], kitList[1].p[2]);
+    await until(() => waves(k1).filter(m => m.kit).length > 1, 3000);
+    const botKit = waves(k1).filter(m => m.kit)[1], botHp = { hp: allyBot.ace.hp, max: allyBot.ace.maxHp };
+    const kitsLeft = room('kits').run.snapshot().kits.length;
+    room('kits').run._debugNow(COOP.breatherMs);
+    await until(() => waves(k1).some(m => m.w === 2 && m.state === 'wave'), 3000);
+    const w2Kits = waves(k1).find(m => m.w === 2 && m.state === 'wave');
+    check('coopKitHeals', kitsBefore === 0 && kitList.length === 5 && kitList.every(k => typeof k.id === 'string' && k.p.length === 3 && k.p.every(Number.isFinite)) && afterClaim === 5
+        && humanKit?.kit?.id === kitList[0].id && humanKit.kit.by === pk(k1) && humanKit.kits.length === 4 && !humanKit.kits.some(k => k.id === kitList[0].id)
+        && botKit?.kit?.id === kitList[1].id && botKit.kit.by === allyBot.id && botHp.hp === botHp.max && botHp.max > 7 && kitsLeft <= 3 && w2Kits?.kits.length === 0,
+    { kitsBefore, kitList, afterClaim, humanKit: humanKit?.kit, botKit: botKit?.kit, botHp, kitsLeft, w2: w2Kits?.kits });
+
+    // coopObjectiveOnServer (D-19): in a room whose map has an enemy base, wave 3 is a ground wave — WAVE names the base's
+    // units, all of the World Manifest's; a human's UNIT_HIT that takes one to 0 shows as one unit fewer in the next WAVE;
+    // while the base stands it calls two more enemies every COOP.reinforceMs, and the wave is cleared only when the wing
+    // and the base are both down (a lone-wolf room: no allied bots near the units)
+    const UNITS = [[0, 0], [70, 30], [-50, 60], [30, -80]].map(([dx, dz], i) => ({ n: `g${i}`, kind: 'tank', p: [100 + dx, 30, -700 + dz], r: 8, hp: 100, xp: 40, hostile: true, bombOnly: false, protector: null }));
+    const MB = manifest(SEED, 'coop', [field(-150, -150, 26, 26, (i, j) => 20 + i * 0.1 + j * 0.05)], UNITS), HB = manifestHash(MB);
+    const b1c = await join('BaseA', 'base', { lw: 1 });
+    b1c.ws.send(encode(MSG.WORLD_HASH, { h: HB }));
+    const upBase = await postWorld(http, 'coop:base', await nextToken(b1c, 0), JSON.stringify(MB));
+    await until(() => !!room('base')?.run, 3000);
+    for (let g = 0; g < 200 && room('base').run.w < 3; g++) { const run = room('base').run; if (run.state === 'wave') sweep('base'); else run._debugNow(COOP.breatherMs); await wait(60); }
+    await until(() => waves(b1c).some(m => m.w === 3 && m.state === 'wave'), 3000);
+    const g3 = waves(b1c).find(m => m.w === 3 && m.state === 'wave'), ids = new Set(UNITS.map(u => u.n));
+    sweep('base');
+    await wait(200);                                                            // four ticks with nobody of the wing's enemies left: the base stands, the wave is open
+    const openWave = { state: room('base').run.state, alive: room('base').run.snapshot().alive };
+    report(b1c);
+    b1c.ws.send(encode(MSG.UNIT_HIT, { n: 'g0', dmg: 200, w: 'missile' }));
+    await until(() => lastWave(b1c)?.objective?.left === 3, 3000);
+    const oneDown = lastWave(b1c), enemiesBefore = team('base', 1).filter(b => b.alive).length;
+    room('base').run._debugNow(COOP.reinforceMs);                               // the base calls for help
+    await until(() => team('base', 1).filter(b => b.alive).length === enemiesBefore + COOP.reinforceCount, 3000);
+    const helped = team('base', 1).filter(b => b.alive).length, helpWave = waves(b1c).find(m => m.reinforce);
+    for (const n of ['g1', 'g2', 'g3']) b1c.ws.send(encode(MSG.UNIT_HIT, { n, dmg: 200, w: 'missile' }));
+    await until(() => lastWave(b1c)?.objective?.left === 0, 3000);
+    const baseDown = lastWave(b1c), heldByWing = room('base').run.state;        // the reinforcements still fly: not cleared yet
+    sweep('base');
+    await until(() => waves(b1c).some(m => m.w === 3 && m.state === 'breather'), 3000);
+    check('coopObjectiveOnServer', upBase.status === 200 && g3?.kind === 'ground' && g3.objective?.total === 4 && g3.objective.left === 4 && g3.objective.ids.length === 4 && g3.objective.ids.every(n => ids.has(n))
+        && openWave.state === 'wave' && openWave.alive === 0 && oneDown.objective.left === 3 && oneDown.kind === 'ground' && helped === enemiesBefore + 2 && helpWave?.reinforce === COOP.reinforceCount
+        && baseDown.objective.left === 0 && heldByWing === 'wave' && waves(b1c).some(m => m.w === 3 && m.state === 'breather'),
+    { up: upBase.status, g3: g3 && { kind: g3.kind, objective: g3.objective }, openWave, oneDown: oneDown?.objective, helped, enemiesBefore, baseDown: baseDown?.objective, heldByWing });
+
     for (const c of open) c.ws.close();
     third.ws.close();
     await wsrv.close();

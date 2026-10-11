@@ -6,9 +6,10 @@
  *   COOP                             every tunable of the run, in one place (the balance is turned here and nowhere else)
  *   waveBudget(w, humans, rules)     wave w's strength in easy-units for `humans` present pilots
  *   composeWave(budget, w, waves)    that budget as whole pilots → { hard, medium, easy, total }
- *   objectiveWaves(waves)            the waves that also carry a ground objective (plan 06)
+ *   objectiveWaves(waves)            the waves that also carry a ground objective
  *   gradeRun(input)                  the run's grade S / A / B / C / D and its points
  *   describeWave(tiers)              a wave's wing in words ('a wing of rookies')
+ *   describeObjective(side)          a wave's ground objective in words ('base to the south — destroy it')
  *   spawnSector(n) · SECTORS         the side a wave comes from, and that side's direction on the map
  *
  * The curve (COOP-03, D-22, D-33): the budget is 2 per human + 1 easy-units at wave 1 and grows as
@@ -20,7 +21,7 @@
  */
 export const COOP = Object.freeze({
     minWaves: 5, maxWaves: 8, defaultWaves: 6,     // the creator's choice of run length (D-23)
-    poolPerHuman: 3, loneWolfPoolBonus: 1,         // the shared respawn pool (plan 06)
+    poolPerHuman: 3, loneWolfPoolBonus: 1,         // the shared respawn pool: lives a human, and one more each in a lone-wolf room
     breatherMs: 20000,                             // between two waves, on the match clock (D-24)
     maxEnemies: 12,                                // alive at once; the rest of a wave waits and comes in as enemies fall
     tierCost: Object.freeze({ easy: 1, medium: 1.6, hard: 2.4 }), // budget units a pilot of each tier costs
@@ -28,8 +29,10 @@ export const COOP = Object.freeze({
     countExponent: 1.15,
     preBossFactor: 0.8,                            // the wave before the last
     spawnDist: 1500,                               // how far from the wing a wave appears
-    reinforceMs: 25000, reinforceCount: 2,         // a living ground objective calls for help (plan 06)
-    kitRadius: 25,                                 // a medkit is taken within this (plan 06)
+    reinforceMs: 25000, reinforceCount: 2,         // a living ground objective calls for help: this often, this many
+    objectiveReach: 1200, objectiveRadius: 250,    // a ground objective: the base nearest this far from the wing, its units within this of each other
+    objectiveMinUnits: 2, objectiveMaxUnits: 6,    // … at least two of them standing (fewer: a plain wing), the nearest six at most
+    kitRadius: 25,                                 // a medkit is taken within this
     parMsPerWave: 90000,                           // the tempo bonus runs out at this much a wave
 });
 
@@ -52,7 +55,7 @@ export function composeWave(budget, w, waves) {
     return { hard, medium, easy, total: hard + medium + easy };
 }
 
-/** The waves of a run that also carry a ground objective: the third and the sixth, never the last (plan 06). */
+/** The waves of a run that also carry a ground objective: the third and the sixth, never the last. */
 export const objectiveWaves = waves => [3, 6].filter(w => w < waves);
 
 const num = v => (Number.isFinite(+v) ? +v : 0);
@@ -88,3 +91,5 @@ export function describeWave(tiers) {
 export const SECTORS = Object.freeze({ north: Object.freeze([0, 1]), east: Object.freeze([1, 0]), south: Object.freeze([0, -1]), west: Object.freeze([-1, 0]) });
 /** Side n (any whole number, taken modulo 4) by name. */
 export const spawnSector = n => ['north', 'east', 'south', 'west'][n & 3];
+/** A wave's ground objective in words (D-32), by the side of the wing it lies on: 'base to the south — destroy it'. */
+export const describeObjective = side => (Object.hasOwn(SECTORS, side) ? `base to the ${side} — destroy it` : 'an enemy base — destroy it');

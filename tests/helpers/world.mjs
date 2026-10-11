@@ -1,9 +1,18 @@
 // Shared test worlds (no sockets, no browser): used by tests/mp-sim.mjs and tests/sim-bench.mjs.
 import { Vector3 } from '../../three.module.min.js';
 import { TERRAIN_SAMPLING, heightAt } from '../../src/sim/heightField.js';
+import { createUnitTable } from '../../server/world.mjs';
 
-/** A RoomWorld stand-in: two hilly islets under the team spawns (peaks ≈ y 21), open sea around the flag. */
-export function hillyWorld() {
+/** Where the optional enemy base stands (hillyWorld({ cluster: true })): four hostile ground units within 250 of each other, on the sea east of Red's islet. */
+export const CLUSTER = Object.freeze({ x: 300, y: 20, z: -300, ids: Object.freeze(['g0', 'g1', 'g2', 'g3']) });
+
+/**
+ * A RoomWorld stand-in: two hilly islets under the team spawns (peaks ≈ y 21), open sea around the flag.
+ * `cluster`: also an enemy base of four hostile ground units (CLUSTER) with the server's unit table over them (unit(n),
+ * canDamage, damageUnit — server/world.mjs createUnitTable), for the co-op ground objective. Without it the world has no
+ * units, as every earlier test has it.
+ */
+export function hillyWorld({ cluster = false } = {}) {
     const { cell } = TERRAIN_SAMPLING, nx = 84, nz = 84;
     const islet = (x0, z0) => {
         const h = new Float32Array(nx * nz);
@@ -14,9 +23,16 @@ export function hillyWorld() {
         return { x0, z0, nx, nz, h };
     };
     const fields = [islet(-500, -1500), islet(-500, 504)];
-    return {
+    const world = {
         ready: true, fields, units: [],
         heightAt: (x, z) => heightAt(fields, x, z),
         pickups: { collectibles: [new Vector3(300, 20, -300), new Vector3(-300, 30, 300)], markers: [new Vector3(0, 60, 400)] },
     };
+    if (cluster) {
+        const at = [[0, 0], [90, 20], [-60, 80], [40, -110]]; // all within 250 of the first
+        world.units = CLUSTER.ids.map((n, i) => ({ n, kind: 'tank', position: new Vector3(CLUSTER.x + at[i][0], CLUSTER.y, CLUSTER.z + at[i][1]), r: 8, hp: 60, maxHp: 60, xp: 50,
+            hostile: true, bombOnly: false, protector: null, air: false }));
+        Object.assign(world, createUnitTable(world.units));
+    }
+    return world;
 }

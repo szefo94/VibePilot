@@ -1,6 +1,6 @@
 // Multiplayer browser checks: a real server and two headless players (host + guest), driven through the live ES
 // modules with dynamic import(). Covers team deathmatch (teams, the server's bots, the flag, kills/deaths, score) and Ace Hunt
-// in PvP, the host-run boss relay (boss, minions, shared reward), the co-op wave run (banner, announcements, results), the room picker and the client served
+// in PvP, the host-run boss relay (boss, minions, shared reward), the co-op wave run (banner, pool, READY, spectating, medkits, the ground objective, results), the room picker and the client served
 // like GitHub Pages (another origin, under /VibePilot/) with ?mp=ws://<server>/. Run with `npm run test:mp-browser`; set BROWSER_PATH to a Chromium-based browser (see browser-probes.mjs).
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
@@ -1070,7 +1070,8 @@ try {
             const dbg = () => W1.evaluate(async () => (await import('./src/mp/waveHud.js'))._waveDebug());
             const lives = n => `♥ ${n} ${n === 1 ? 'life' : 'lives'}`;
             const shows = (text, ms = 20000) => until(W1, async t => (await import('./src/mp/waveHud.js'))._waveDebug().pool === t, text, ms);
-            const breather = async () => { sweepAll(); const ok = await untilHere(() => run().state === 'breather', 5000); run()._debugNow(-600000); return ok; };
+            // The wave is over on the server: its enemies down and, in a ground wave, its base too (the unit table's own HP)
+            const breather = async () => { for (const n of run().objective?.ids ?? []) croom().world.unit(n).hp = 0; sweepAll(); const ok = await untilHere(() => run().state === 'breather', 5000); run()._debugNow(-600000); return ok; };
             const inWave = run().state === 'wave' ? await dbg() : null, poolWave = run().snapshot().pool; // during a wave: the lives, and no button
             const b1 = await breather(), w1 = run().w, s1 = run().snapshot();
             const offered = await until(W1, async () => { const d = (await import('./src/mp/waveHud.js'))._waveDebug(); return d.run?.state === 'breather' && d.ready && !d.ready.hidden && !d.ready.disabled; }, undefined, 30000);
@@ -1088,7 +1089,7 @@ try {
             buddy.send(encode(MSG.HELLO, { v: PROTOCOL_VERSION, mode: 'coop', room: 'run', name: 'Buddy', seed: 4242 }));
             await untilHere(() => croom().players.size === 2 && buddyIn.some(m => m.t === MSG.WELCOME), 10000);
             const buddyId = buddyIn.find(m => m.t === MSG.WELCOME)?.id, buddyFlies = croom().players.get(buddyId)?.alive === true;
-            const twoOffered = await until(W1, async () => (await import('./src/mp/waveHud.js'))._waveDebug().ready?.label === 'READY 0 / 2', undefined, 20000);
+            const twoOffered = await until(W1, async () => { const r = (await import('./src/mp/waveHud.js'))._waveDebug().ready; return r?.label === 'READY 0 / 2' && !r.disabled; }, undefined, 20000);
             const s2 = run().snapshot(), twoPool = await shows(lives(s2.pool));
             await W1.keyboard.press('Enter');                                    // one of two ready: the breather holds
             const mineShown = await until(W1, async () => (await import('./src/mp/waveHud.js'))._waveDebug().ready?.label === '✓ READY 1 / 2', undefined, 20000);
@@ -1116,6 +1117,80 @@ try {
                 && clicked && wave2.ready.hidden && b2 && buddyFlies && twoOffered && twoPool && mineShown && mine.ready.disabled && heldOne && skipped
                 && benchedOnServer && watching && cam.down && cam.gap !== null && cam.gap <= 40 && cam.pool === lives(0) && cam.low && cam.readyHidden && stillWave && b3 && back,
             { inWave: inWave?.pool, poolWave, b1, offered, poolShown, br: { pool: br.pool, ready: br.ready }, box, clicked, b2, buddyFlies, twoOffered, twoPool, mineShown, mine: mine.ready, heldOne, skipped, benchedOnServer, watching, cam, stillWave, b3, back });
+        }
+
+        // coopMedkitDrawn (D-24, D-19, T-04-21): the medkits the server left in this breather are drawn where it has them —
+        // a box, a halo and a beam each, turning (still with reduced motion) — and ringed on the radar; flying through one
+        // repairs this pilot in full on the server's word, and that kit is gone here; a kit someone else took repairs nobody
+        // here, and a kit that is no kit is not drawn. A ground wave shows its base under the wave, rings its standing units
+        // as TARGET and is announced by its base
+        {
+            const run = () => croom().run, me = [...croom().players.values()][0];
+            const srvKits = run().snapshot().kits, wave = run().w;
+            let drawn = false; // the page shows exactly the kits the server has now (an allied bot may take one meanwhile)
+            for (const end = Date.now() + 20000; Date.now() < end && !drawn; await wait(300)) {
+                const page = await W1.evaluate(async () => (await import('./src/mp/waveHud.js'))._waveDebug().kits.filter(k => k.inScene).map(k => k.id).sort().join());
+                drawn = page !== '' && page === run().snapshot().kits.map(k => k.id).sort().join();
+            }
+            const view = await W1.evaluate(async () => {
+                const W = await import('./src/mp/waveHud.js'), { runHooks } = await import('./src/game/hooks.js'), { overrideForSession } = await import('./src/core/settings.js'), { scene } = await import('./src/core/scene.js');
+                const frames = n => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
+                const blips = []; runHooks('radarBlips', blips);
+                overrideForSession('reducedMotion', 'off');
+                const s0 = W._waveDebug().kits.map(k => k.spin); await frames(4);
+                const s1 = W._waveDebug().kits.map(k => k.spin);
+                overrideForSession('reducedMotion', 'on');
+                await frames(2);
+                const h0 = W._waveDebug().kits.map(k => k.spin); await frames(4);
+                const h1 = W._waveDebug().kits.map(k => k.spin);
+                overrideForSession('reducedMotion', 'auto');
+                return { kits: W._waveDebug().kits, groups: scene.children.filter(c => c.name === 'medkit').length, rings: blips.filter(b => b.shape === 'ring' && b.label === '+ MEDKIT').length, named: blips.filter(b => b.shape === 'square' && b.label === '+ MEDKIT').length,
+                    colour: blips.find(b => b.label === '+ MEDKIT')?.color, turns: s1.every((v, i) => v !== s0[i]), holds: h1.every((v, i) => v === h0[i]), line: W._waveDebug().line };
+            });
+            const placed = view.kits.every(k => { const s = srvKits.find(o => o.id === k.id); return !!s && Math.abs(k.p[0] - s.p[0]) < 0.01 && Math.abs(k.p[2] - s.p[2]) < 0.01 && Math.abs(k.p[1] - s.p[1]) <= 2.01 && k.parts === 3; });
+            // Through a kit for real: the pilot is hurt, flies into the first kit — the server sees it there, says so, and the page repairs
+            const kit = run().snapshot().kits[0];
+            await W1.evaluate(async () => { const { state } = await import('./src/state.js'); state.planeHP = 35; });
+            let taken = false;
+            for (const end = Date.now() + 30000; Date.now() < end && !taken; await wait(120)) {
+                Object.assign(me, { p: [kit.p[0] - 6, kit.p[1], kit.p[2]], at: Date.now(), strikes: 0 });
+                await W1.evaluate(async q => { (await import('./src/player/plane.js')).plane.position.set(q[0], q[1], q[2]); }, [kit.p[0] - 6, kit.p[1], kit.p[2]]);
+                taken = !run().snapshot().kits.some(k => k.id === kit.id);
+            }
+            const healed = await until(W1, async id => { const { state } = await import('./src/state.js'), d = (await import('./src/mp/waveHud.js'))._waveDebug(); return state.planeHP === state.maxHP && !d.kits.some(k => k.id === id); }, kit.id, 20000);
+            const left = run().snapshot(), toast = await W1.evaluate(() => [...document.querySelectorAll('.kill-notif')].some(n => /\+ MEDKIT — full repair/.test(n.textContent)));
+            // What a WAVE may and may not do on the page — handed over through the handler the server's WAVE goes through
+            const edge = await W1.evaluate(async ([snap, wv]) => {
+                const W = await import('./src/mp/waveHud.js'), { state } = await import('./src/state.js'), { net } = await import('./src/net/net.js'), { runHooks } = await import('./src/game/hooks.js'), { groundUnits } = await import('./src/entities/registry.js');
+                state.planeHP = 20;
+                W._waveApply({ ...snap, kit: { id: 'k999', by: 'p999999' } });   // somebody else's kit: nobody here is repaired
+                const others = state.planeHP;
+                W._waveApply({ ...snap, kit: { id: 7, by: `p${net.id}` } });      // not a kit message
+                const junkKit = state.planeHP;
+                W._waveApply({ ...snap, kits: [{ id: '<img src=x onerror="window.__kitXss=1">', p: [0, 60, 0] }, { id: 'k77', p: [NaN, 60, 0] }, { id: 'k78', p: [10, 60, 20] }, { id: 'k79', p: 'here' }, null] });
+                const junk = W._waveDebug().kits.map(k => k.id);
+                W._waveApply({ ...snap, state: 'wave', kits: [{ id: 'k80', p: [10, 60, 20] }] }); // kits belong to the breather
+                const inWave = W._waveDebug().kits.length;
+                // A ground wave: four hostile units of this page's own map as the base, one of them said to be down
+                const ids = groundUnits.filter(u => u.userData.isHostile && u.userData.hp > 0 && u.userData.netId).slice(0, 4).map(u => u.userData.netId);
+                W._waveApply({ ...snap, w: wv + 1, state: 'wave', kind: 'ground', kits: [], objective: { ids: [...ids, '<b>', 'zz'], left: 3, total: 4, side: 'south' } });
+                const blips = []; runHooks('radarBlips', blips);
+                const ground = { text: document.querySelector('#wave-hud .wave-objective').textContent, shown: getComputedStyle(document.querySelector('#wave-hud .wave-objective')).display, line: W._waveDebug().line,
+                    rings: blips.filter(b => b.shape === 'ring' && b.label === 'TARGET').length, named: blips.filter(b => b.shape === 'square' && b.label === 'TARGET').length, ids: ids.length };
+                W._waveApply({ ...snap, w: wv + 1, state: 'wave', kind: 'ground', kits: [], objective: { ids, left: 0, total: 4, side: 'south' } });
+                const down = { text: document.querySelector('#wave-hud .wave-objective').textContent, line: W._waveDebug().line };
+                W._waveApply({ ...snap, w: wv + 1, state: 'wave', kind: 'wing', kits: [], objective: { ids, left: 4, total: 4, side: 'south' } }); // a wing wave has no base, whatever it carries
+                const wing = document.querySelector('#wave-hud .wave-objective').textContent;
+                state.planeHP = state.maxHP;
+                W._waveApply(snap);                                              // back to what the server says
+                return { others, junkKit, junk, inWave, ground, down, wing, xss: window.__kitXss ?? null, back: W._waveDebug().kits.length };
+            }, [left, wave]);
+            check('coopMedkitDrawn', srvKits.length >= 2 && drawn && placed && view.kits.length >= 2 && view.groups === view.kits.length && view.rings === view.kits.length && view.named === 1 && view.colour === '#ff5577' && view.turns && view.holds
+                && /medkits where it ended/.test(view.line) && taken && healed && toast
+                && edge.others === 20 && edge.junkKit === 20 && edge.junk.join() === 'k78' && edge.inWave === 0 && edge.xss === null
+                && edge.ground.text === 'DESTROY THE BASE · 3 / 4 left' && edge.ground.shown === 'block' && edge.ground.ids === 4 && edge.ground.rings === 4 && edge.ground.named === 1 && edge.ground.line === `Wave ${wave + 1}: base to the south — destroy it`
+                && edge.down.text === 'BASE DESTROYED · clear the sky' && /Base destroyed/.test(edge.down.line) && edge.wing === '' && edge.back === left.kits.length,
+            { kits: srvKits.length, drawn, placed, view: { ...view, kits: view.kits.length }, taken, healed, toast, edge });
         }
 
         // coopRunResults (D-28): a run's end is the grade in large letters, then waves, lives and time, the pilot's own XP, and

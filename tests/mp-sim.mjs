@@ -13,10 +13,10 @@ import { BOT_SLOTS, SPAWN_CLEARANCE, createBotDirector } from '../server/sim/bot
 import { BOT_HIT_WINDOW_MS, GHOSTS_PER_PLAYER, LAST_HIT_MS, PLAYER_HIT_R, POSE_EXTRAPOLATE_MS, createCombat } from '../server/sim/combat.mjs';
 import { FALL_MIN, FALL_S, FLAK_DAMAGE, FLAK_PERIOD_MS, GROUND_RETURN_MS, STALEMATE_MS, createFlags } from '../server/sim/flags.mjs';
 import { ATTACK_RADIUS, CONFIRM, DWELL_FRAMES, INFER_EVERY, LANE_NODE_R, R_DEF, ROLES, THINK_EVERY, createObjective, inferHumanRole, quotas } from '../server/sim/roles.mjs';
-import { ARC, EDGE, createWaveRun } from '../server/sim/waves.mjs';
+import { ARC, EDGE, KIT_LIFT, KIT_RING, createWaveRun } from '../server/sim/waves.mjs';
 import { COOP, SECTORS, composeWave, describeWave, gradeRun, objectiveWaves, spawnSector, waveBudget } from '../src/net/coopRun.js';
 import { createUnitTable } from '../server/world.mjs';
-import { hillyWorld } from './helpers/world.mjs';
+import { CLUSTER, hillyWorld } from './helpers/world.mjs';
 import { playMatch, summarise } from './ctf-balance.mjs';
 
 let failures = 0;
@@ -1925,6 +1925,142 @@ function poolRun({ keys = ['p1', 'p2'], rules = {}, seed = 41, world = hillyWorl
         && j4.spectate === false && s4.pool === 9 && s4.spectating.length === 0 && w2?.w === 2 && known.respawn === true && s5.pool === 8 && s5.livesUsed === 1
         && sGone.spectating.length === 0 && sGone.pool === 7 && goneDown.respawn === true && gone.run.snapshot().pool === 7 && pruned.run.snapshot().spectating.length === 0,
     { j, s, rejoin, s2, benchedDown, br, sBr, j4, s4, w2: w2?.w, known, s5, sGone });
+}
+
+// --- Phase 4 Plan 06: medkits in the breather and the ground objective with reinforcements ------------------------------
+
+{   // waveRunKits (D-24): when a wave is cleared one medkit for every friendly pilot — the human and its four allied bots —
+    // appears on a ring of 40 around the point the last enemy fell at, at least 60 over the ground; the first pilot within
+    // COOP.kitRadius takes one (exactly at the radius counts, a hair past it does not), nobody takes two in one breather, an
+    // enemy plane takes none; what is left goes when the next wave starts; and the last wave leaves none
+    const rng = mulberry32(53), world = hillyWorld();
+    let run = null;
+    const sim = createRoomSim({ world, rng, onEvent: ev => { if (ev.type === 'botDown' && run?.isEnemy(ev.name)) run.onEnemyDown(ev.bot, sim.bots.get(ev.bot)?.ace.group.position.toArray()); } });
+    const director = createBotDirector(sim, rng, { fill: [0] });
+    sim.setHumans([{ id: 1, team: 0, name: 'Wing' }]);
+    sim.updateHuman(1, { p: [0, 150, 0], q: [0, 0, 0, 1], s: 0.5, t: sim.clock }); // mid-map: no side's arc reaches the map's edge
+    director.sync([1, 0], 0, ['Wing']);
+    run = createWaveRun({ rules: { waves: 5 }, humans: 1, keys: ['p1'], rng, sim, world, centroid: { x: 0, z: 0 } });
+    const allies = [...sim.bots.values()].filter(b => b.team === 0), foes = () => [...sim.bots.values()].filter(b => b.team === 1 && b.alive);
+    const ctx = (planes = []) => ({ centroid: { x: 0, z: 0 }, humans: 1, keys: ['p1'], humansAlive: 1, humansPending: 0, livingKeys: ['p1'], waiting: [], allies: allies.length, planes });
+    const none0 = run.snapshot().kits.length;
+    let last = null;
+    for (const b of foes()) { last = b.ace.group.position.toArray(); sim.downBot(b.id, null); } // the last one down is where the wave ended
+    const evs = run.step(50, ctx()), kits = run.snapshot().kits;
+    const surface = (x, z) => Math.max(world.heightAt(x, z), waterLevel);
+    const ring = kits.every(k => Math.abs(Math.hypot(k.p[0] - last[0], k.p[2] - last[2]) - 40) < 0.02 && k.p[1] >= Math.min(ceilingLevel - 10, Math.max(surface(k.p[0], k.p[2]) + 60, last[1])) - 0.02 && k.p[1] <= ceilingLevel);
+    const spread = kits.every((k, i) => kits.every((o, j) => i === j || Math.hypot(k.p[0] - o.p[0], k.p[2] - o.p[2]) > 40)); // five on a ring of 40: 47 apart
+    const at = (k, dx = 0) => [k.p[0] + dx, k.p[1], k.p[2]];
+    const miss = run.step(50, ctx([{ key: 'p1', team: 0, p: at(kits[1], COOP.kitRadius + 0.01) }, { key: 'b99', team: 1, p: at(kits[1]) }])); // a hair too far, and an enemy on the spot
+    const take = run.step(50, ctx([{ key: 'p1', team: 0, p: at(kits[1], COOP.kitRadius) }])), afterTake = run.snapshot().kits;
+    const second = run.step(50, ctx([{ key: 'p1', team: 0, p: at(kits[2]) }]));          // the same pilot, another kit: one each
+    const both = run.step(50, ctx([{ key: allies[0].id, team: 0, p: at(kits[2]) }, { key: allies[1].id, team: 0, p: at(kits[2]) }])), afterBot = run.snapshot().kits; // two on one kit: the first in the list
+    run._debugNow(COOP.breatherMs);
+    const w2 = run.step(0, ctx()).find(e => e.type === 'wave'), cleared2 = run.snapshot().kits.length;
+    // The second breather's kits are new ones, around this wave's last enemy; a point reported for a plane that is no enemy of the run is not kept
+    const far = [900, 100, 900];
+    for (const b of foes()) sim.downBot(b.id, null);
+    run.onEnemyDown('nobody', far);                                                       // not an enemy of the run: its point is not kept
+    run.step(50, ctx());
+    const kits2 = run.snapshot().kits;
+    // At the map's edge the ring is moved in whole, not squeezed
+    const edgeRun = objectiveRun({ world: hillyWorld() }), edgeFoe = edgeRun.foes()[0].id;
+    for (const b of edgeRun.foes()) if (b.id !== edgeFoe) edgeRun.sim.downBot(b.id, null);
+    edgeRun.sim.bots.get(edgeFoe).ace.group.position.set(EDGE + 30, 80, -(EDGE + 30));
+    edgeRun.sim.downBot(edgeFoe, null);
+    edgeRun.run.step(50, edgeRun.ctx());
+    const edgeKits = edgeRun.run.snapshot().kits;
+    let guard = 0;
+    while (run.state !== 'won' && guard++ < 400) { if (run.state === 'breather') run._debugNow(COOP.breatherMs); for (const b of foes()) sim.downBot(b.id, null); run.step(50, ctx()); }
+    const atEnd = run.snapshot();
+    // No allied bots (a lone-wolf room) and no point reported: one kit a human, around where the wing is
+    let lone = null;
+    const loneSim = createRoomSim({ world, rng: mulberry32(2), onEvent: ev => { if (ev.type === 'botDown') lone?.onEnemyDown(ev.bot); } });
+    lone = createWaveRun({ rules: { waves: 5, loneWolf: true }, humans: 2, rng: mulberry32(2), sim: loneSim, world, centroid: { x: 50, z: 60 } });
+    for (const b of loneSim.bots.values()) loneSim.downBot(b.id, null);
+    lone.step(50, { centroid: { x: 50, z: 60 } });
+    const loneKits = lone.snapshot().kits;
+    check('waveRunKits', none0 === 0 && evs.map(e => e.type).join() === 'cleared,breather' && kits.length === 5 && new Set(kits.map(k => k.id)).size === 5 && kits.every(k => typeof k.id === 'string' && k.p.every(Number.isFinite)) && ring && spread
+        && miss.length === 0 && take.length === 1 && take[0].type === 'kit' && take[0].id === kits[1].id && take[0].by === 'p1' && afterTake.length === 4 && !afterTake.some(k => k.id === kits[1].id)
+        && second.length === 0 && both.length === 1 && both[0].type === 'kit' && both[0].id === kits[2].id && both[0].by === allies[0].id && afterBot.length === 3
+        && w2?.w === 2 && w2.kits.length === 0 && cleared2 === 0 && kits2.length === 5 && kits2.every(k => !kits.some(o => o.id === k.id)) && !kits2.some(k => Math.hypot(k.p[0] - far[0], k.p[2] - far[2]) < 100)
+        && atEnd.state === 'won' && atEnd.kits.length === 0 && COOP.kitRadius === 25 && KIT_RING === 40 && KIT_LIFT === 60
+        && loneKits.length === 2 && loneKits.every(k => Math.abs(Math.hypot(k.p[0] - 50, k.p[2] - 60) - 40) < 0.02 && k.p[1] >= surface(k.p[0], k.p[2]) + 60 - 0.02)
+        && edgeKits.length === 1 && Math.abs(edgeKits[0].p[0]) <= EDGE && Math.abs(edgeKits[0].p[2]) <= EDGE && Math.abs(Math.hypot(edgeKits[0].p[0] - (EDGE - 40), edgeKits[0].p[2] + (EDGE - 40)) - 40) < 0.02,
+    { none0, evs: evs.map(e => e.type), last: last.map(Math.round), kits, ring, spread, miss, take, second, both, w2: w2?.kits, kits2: kits2.map(k => k.id), atEnd: atEnd.state, loneKits });
+}
+
+/** A lone human's run over the world with the enemy base (CLUSTER), driven wave by wave: → { run, sim, world, foes, clear(), next(), ctx } */
+function objectiveRun({ waves = 6, seed = 61, world = hillyWorld({ cluster: true }) } = {}) {
+    const r = poolRun({ keys: ['p1'], rules: { waves }, seed, world });
+    const foes = () => [...r.sim.bots.values()].filter(b => b.team === 1 && b.alive);
+    /** Sweep until nobody of the wave flies or waits (an objective may still stand): → every event of those steps. */
+    const sweepOut = () => { const out = []; for (let i = 0; i < 40; i++) { r.sweep(); out.push(...r.run.step(50, r.ctx())); const s = r.run.snapshot(); if (s.state !== 'wave' || (s.alive === 0 && s.queued === 0)) break; } return out; };
+    const next = () => r.skip();
+    return { ...r, foes, sweepOut, next };
+}
+
+{   // waveRunObjective (D-19): wave 3 of a six-wave run also has a ground objective — the map's enemy base nearest the side
+    // it is called from: at least two hostile ground units within 250 of each other, which the server owns. It has no timer:
+    // with every enemy down the wave stays open while a unit stands, and every COOP.reinforceMs of the run's clock two
+    // more enemies come in — never more than COOP.maxEnemies in the air or as many again waiting. Each unit destroyed is an
+    // event; the wave is cleared when the wing and the base are both down. The last wave is never a ground wave
+    const o = objectiveRun();
+    o.clear(); o.next(); o.clear();
+    const w3 = o.next(), s3 = o.run.snapshot();
+    const none = o.sweepOut(), open = o.run.snapshot();                                  // every enemy down, the base stands
+    const fresh = objectiveRun(); fresh.clear(); fresh.next(); fresh.clear(); fresh.next(); // a second run at the very start of its wave 3: its clock counts from 0
+    const early = fresh.run.step(COOP.reinforceMs - 1, fresh.ctx()), n0 = fresh.foes().length;
+    const first = fresh.run.step(1, fresh.ctx()), n1 = fresh.foes().length, tiersIn = fresh.foes().slice(n0).map(b => b.tierName);
+    const second = fresh.run.step(COOP.reinforceMs, fresh.ctx()), n2 = fresh.foes().length;
+    for (let i = 0; i < 40; i++) fresh.run.step(COOP.reinforceMs, fresh.ctx());          // a wing that shoots nobody down: the sky fills to the cap, the queue to the cap, no further
+    const full = fresh.run.snapshot();
+    // The base: three units down → three events; the wave is still open; the fourth → left 0, and with the wing down too, cleared
+    const hits = [];
+    for (const n of CLUSTER.ids.slice(0, 3)) { o.world.damageUnit(n, 60, 'bomb'); hits.push(...o.run.step(50, o.ctx()).filter(e => e.type === 'objective').map(e => e.left)); }
+    const stillOpen = o.run.state === 'wave' && o.run.snapshot().objective.left === 1;
+    const called = o.run.step(COOP.reinforceMs, o.ctx()).some(e => e.type === 'reinforce') && o.foes().length === COOP.reinforceCount; // its last unit still calls for help
+    o.world.damageUnit(CLUSTER.ids[3], 60, 'bomb');
+    const lastHit = o.run.step(50, o.ctx()), afterBase = o.run.snapshot();           // the base is down, its help still flies: not cleared yet
+    const quiet = o.run.step(COOP.reinforceMs * 2, o.ctx()).filter(e => e.type === 'reinforce').length; // … and a base that is down calls nobody
+    const done = o.sweepOut().map(e => e.type);
+    // Later waves: with the base rebuilt, wave 6 of six (the last) is a plain wing; wave 6 of eight is a ground wave again, with stronger help
+    const drive = (r, to) => { let w = null; for (let g = 0; g < 60 && r.run.w < to; g++) { if (r.run.state === 'wave') { for (const n of CLUSTER.ids) r.world.damageUnit(n, 1e6, 'bomb'); r.sweepOut(); } else { for (const u of r.world.units) u.hp = u.maxHp; w = r.next(); } } return w; };
+    const six = drive(o, 6), eight = objectiveRun({ waves: 8 }), w6 = drive(eight, 6);
+    eight.run.step(COOP.reinforceMs, eight.ctx());
+    const helpTiers = eight.foes().slice(-COOP.reinforceCount).map(b => b.tierName);
+    const bare = objectiveRun({ world: hillyWorld() }); bare.clear(); bare.next(); bare.clear();
+    const plain = bare.next();
+    check('waveRunObjective', w3?.w === 3 && w3.kind === 'ground' && w3.objective?.total === 4 && w3.objective.left === 4 && [...w3.objective.ids].sort().join() === CLUSTER.ids.join() && w3.objective.side === 'north'
+        && s3.kind === 'ground' && s3.objective.left === 4 && !none.some(e => e.type === 'cleared') && open.state === 'wave' && open.alive === 0 && open.queued === 0
+        && early.filter(e => e.type === 'reinforce').length === 0 && first.some(e => e.type === 'reinforce' && e.count === COOP.reinforceCount) && n1 === n0 + 2 && tiersIn.join() === 'easy,easy' && second.some(e => e.type === 'reinforce') && n2 === n1 + 2
+        && full.alive === COOP.maxEnemies && full.queued <= COOP.maxEnemies && fresh.foes().length === COOP.maxEnemies
+        && hits.join() === '3,2,1' && stillOpen && called && lastHit.length === 1 && lastHit[0].type === 'objective' && lastHit[0].left === 0 && afterBase.state === 'wave' && afterBase.objective.left === 0 && quiet === 0
+        && done.includes('cleared') && done.includes('breather')
+        && six?.w === 6 && six.kind === 'wing' && six.objective === undefined && w6?.w === 6 && w6.kind === 'ground' && w6.objective.total === 4 && helpTiers.join() === 'medium,medium'
+        && plain?.w === 3 && plain.kind === 'wing' && plain.objective === undefined && COOP.reinforceMs === 25000 && COOP.reinforceCount === 2 && objectiveWaves(6).join() === '3' && objectiveWaves(8).join() === '3,6',
+    { w3, none: none.map(e => e.type), open: { state: open.state, alive: open.alive }, early: early.map(e => e.type), first: first.map(e => e.type), n: [n0, n1, n2], tiersIn, full: { alive: full.alive, queued: full.queued },
+        hits, stillOpen, lastHit: lastHit.map(e => e.type), quiet, done, six: six && { w: six.w, kind: six.kind }, w6: w6 && { w: w6.w, kind: w6.kind }, helpTiers, plain: plain && { w: plain.w, kind: plain.kind } });
+}
+
+{   // waveRunObjectiveDepleted (R7): a unit a client destroyed never comes back, so a base used up — in an earlier run, or by
+    // a rotation room's TDM bots — is no objective: with all four units at 0, or with one left (a base is two at least),
+    // wave 3 is a plain wing with no objective; with two left it is a base of two. And of two bases the wave takes the one
+    // nearest the point 1200 from the wing on the side it comes from
+    const wave3 = alive => { const world = hillyWorld({ cluster: true }); world.units.forEach((u, i) => { if (i >= alive) u.hp = 0; }); const r = objectiveRun({ world }); r.clear(); r.next(); r.clear(); return r.next(); };
+    const [gone, one, two] = [0, 1, 2].map(wave3);
+    const world = hillyWorld({ cluster: true }), tank = (n, x, z) => ({ n, kind: 'tank', position: new Vector3(x, 20, z), r: 8, hp: 60, maxHp: 60, xp: 50, hostile: true, bombOnly: false, protector: null, air: false });
+    world.units.push(tank('g4', -1200, -1100), tank('g5', -1150, -1050), tank('g6', 0, 1500), { ...tank('g7', 20, 1480), hostile: false }, { ...tank('a1', 30, 1490), air: true }); // a second base in the west; a lone tank, a friendly one and a helicopter in the north
+    Object.assign(world, createUnitTable(world.units));
+    const r = objectiveRun({ world, seed: 67 }); r.clear(); r.next(); r.clear();
+    const picked = r.next(), [sx, sz] = SECTORS[picked.from], aim = { x: 0 + sx * 1200, z: -1100 + sz * 1200 };
+    const live = world.units.filter(u => u.hostile && !u.air), seed = live.reduce((a, b) => (Math.hypot(b.position.x - aim.x, b.position.z - aim.z) < Math.hypot(a.position.x - aim.x, a.position.z - aim.z) ? b : a));
+    const want = live.filter(u => u.position.distanceTo(seed.position) <= 250).map(u => u.n).sort();
+    check('waveRunObjectiveDepleted', gone?.w === 3 && gone.kind === 'wing' && gone.objective === undefined && one?.kind === 'wing' && one.objective === undefined
+        && two?.kind === 'ground' && two.objective.total === 2 && [...two.objective.ids].sort().join() === 'g0,g1'
+        && (want.length >= 2 ? picked.kind === 'ground' && [...picked.objective.ids].sort().join() === want.join() : picked.kind === 'wing')
+        && !(picked.objective?.ids ?? []).some(n => n === 'g7' || n === 'a1'),
+    { gone: gone && gone.kind, one: one && one.kind, two: two && two.objective, picked: { from: picked.from, kind: picked.kind, ids: picked.objective?.ids }, seed: seed.n, want });
 }
 
 process.exit(failures ? 1 : 0);

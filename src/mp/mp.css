@@ -105,6 +105,8 @@ body.touch #match-hud[hidden] + #wave-hud, body.touch #match-hud[data-empty] + #
 #wave-hud .wave-pool { margin-left: 0.9em; }
 #wave-hud .wave-pool:empty { display: none; }
 #wave-hud .wave-pool.low { color: var(--hud-red, #ff4d4d); font-weight: bold; }
+#wave-hud .wave-objective { display: block; margin-top: 2px; color: #ffd24d; font-weight: bold; } /* a ground wave: the base to destroy, on its own line */
+#wave-hud .wave-objective:empty { display: none; }
 #wave-hud .wave-ready { display: block; margin: 6px auto 2px; min-width: 160px; min-height: 44px; padding: 6px 18px; pointer-events: auto; cursor: pointer;
     font: bold 14px 'Share Tech Mono', 'Courier New', monospace; letter-spacing: 0.12em; text-transform: uppercase;
     color: #04140a; background: var(--hud-amber, #ffbf3c); border: 1px solid var(--hud-amber, #ffbf3c); border-radius: 3px; }

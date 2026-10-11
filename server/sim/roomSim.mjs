@@ -27,7 +27,7 @@
 //     onEvent   also gets { type: 'playerHit', victim, dmg, w, bot, name, team } when a bot's shot lands on a player (combat.mjs)
 //     onEvent   and { type: 'unitHit', n, dmg, w, bot, name } when a bot's gun, bomb or napalm hits an enemy unit (the server applies it)
 //   → { bots, humans, world, adapter, combat, frame, clock, objective, addBot, removeBot, respawnBot, restartBot, renameBot, downBot, creditKill, setHumans,
-//       updateHuman, step, advance, playerHit, playerMissile, farmKill, setScoring, setObjective, snapshot, roster, takeShots, takeFx }
+//       updateHuman, step, advance, playerHit, playerMissile, farmKill, setScoring, setObjective, setFarmFilter, snapshot, roster, takeShots, takeFx }
 //
 // Scoring (MATCH-06, D-09): setScoring(on) — server.mjs's match phases call it (warmup and results: off; live and sudden
 // death: on). While off, creditKill pays nothing (bot-vs-bot kills, rams' banked kills and farmKill all go through it)
@@ -76,6 +76,8 @@
 // Every hit is an event { type: 'unitHit', n, dmg, w, bot, name } that server.mjs applies to the world's unit table and
 // relays; a unit it takes to 0 is paid with farmKill(bot, n) (the unit's XP × RIVAL.farmXp). Each drop is queued for
 // SNAP.fx ([weapon, x, y, z, vx, vy, vz], takeFx) so every browser draws it falling.
+// setFarmFilter(ids) narrows farmUnits to the units named (a co-op wave's ground objective: the allied bots bomb the base
+// the wing is sent against and no other); null — the default — is every unit, as in TDM.
 import { Object3D, Quaternion, Vector3 } from '../../three.module.min.js';
 import { bombBlast, createAce, rewardAce, skillOf, stepAce, stepAceBomb } from '../../src/sim/ace.js';
 import { DIFFICULTY_PRESETS, MISSILE_FINAL_SPEED, NAPALM_DURATION, NAPALM_TICK_INTERVAL, RIVAL, RIVAL_SKILL, bombAoERadius, bombCooldownTime, bombDamage,
@@ -195,10 +197,13 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
         }
         return e;
     }
-    /** The hostile ground units still standing (A5: moving air units are the host's, so bots leave them alone). */
+    let farmFilter = null; // setFarmFilter: the only units a bot may farm (a Set of unit ids), or null — all of them
+    /** The hostile ground units still standing (A5: moving air units are the host's, so bots leave them alone) — with a farm filter, only its units. */
     function* farmUnits() {
-        for (const u of world.units ?? NONE) if (u.hostile && !u.air && u.hp > 0) yield farmEntry(u);
+        for (const u of world.units ?? NONE) if (u.hostile && !u.air && u.hp > 0 && (!farmFilter || farmFilter.has(u.n))) yield farmEntry(u);
     }
+    /** Restrict farming to the units whose ids are in `ids` (a Set; a co-op wave's ground objective), or lift the restriction (null — the default). */
+    function setFarmFilter(ids) { farmFilter = ids instanceof Set ? ids : null; }
     const bombs = []; // falling: { position, v, weapon, owner } (stepAceBomb)
     let fx = [];      // SNAP.fx queue
 
@@ -647,7 +652,7 @@ export function createRoomSim({ world, rng, onEvent = () => {}, hitWindowMs = un
         get frame() { return frame; },
         get clock() { return clock; },
         get objective() { return objective; },
-        addBot, removeBot, respawnBot, restartBot, renameBot, downBot, creditKill, farmKill, setScoring, setObjective, setHumans, updateHuman, step, advance, playerHit, playerMissile, snapshot, roster,
+        addBot, removeBot, respawnBot, restartBot, renameBot, downBot, creditKill, farmKill, setScoring, setObjective, setFarmFilter, setHumans, updateHuman, step, advance, playerHit, playerMissile, snapshot, roster,
         takeShots: () => combat.takeShots(),
         /** SNAP.fx: the oldest FX_PER_SNAP bombs and napalm dropped and not yet taken (the rest wait for the next call). */
         takeFx: () => fx.splice(0, FX_PER_SNAP),

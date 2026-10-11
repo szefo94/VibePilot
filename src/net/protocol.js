@@ -36,6 +36,14 @@
  *          down, the run is won when the last wave is, and it ends with a grade S … D for the whole wing (waves cleared,
  *          lives used, tempo). A won run pays every pilot present the win bonus on its own XP; a time limit, where a room has
  *          one, ends the run as lost. Kills are counted and paid but there is no team score.
+ *          The wing shares a pool of lives — 3 a human (4 in a lone-wolf room), one more after every wave cleared without a
+ *          human loss: a human shot down in a wave takes one and is back after the usual 3 s; with none left it stays
+ *          down and watches (DOWN spectate) until the breather, and the run is lost when nobody flies with the pool empty.
+ *          A pilot who joins during a wave watches it too and comes in at the breather. The breather ends early when every
+ *          living pilot is READY. Nothing is repaired between waves but by the medkits a cleared wave leaves where its last
+ *          enemy fell, one for every pilot of the wing (the server says who took which). Waves 3 and 6 — never the last —
+ *          also have an enemy base to destroy (the room's own ground units; none left on the map: a plain wave): the wave
+ *          is cleared when the wing and the base are both down, and while the base stands it calls two more enemies every 25 s.
  *   skies  just flying together: no enemies, no damage
  */
 import { HP_PER_LEVEL, MAP_BOUNDARY, PLAYER_BASE_HP, ceilingLevel, groundLevel, maxSpeed } from '../config.js';
@@ -331,10 +339,14 @@ export const MSG = Object.freeze({
                           //   'ground' | 'boss', from: 'north' | 'south' | 'east' | 'west' (the side wave w came from; north is +z), tiers:
                           //   { hard, medium, easy } (wave w's wing, in pilots), alive: its enemies in the air, queued: those still to come in,
                           //   pool: the wing's lives left, livesUsed, ready: ['p<id>'] (ready for the next wave, this breather), spectating:
-                          //   ['p<id>'] (down with no respawn until the breather), revive?: ['p<id>'] (they fly again now) } —
+                          //   ['p<id>'] (down with no respawn until the breather), revive?: ['p<id>'] (they fly again now),
+                          //   kits: [{ id, p: [x, y, z] }] (the breather's medkits still to take), kit?: { id, by: 'p<id>' | bot id } (that
+                          //   pilot just took that kit: its own page repairs it in full — the only thing that does), objective?: { ids:
+                          //   [unit net ids], left, total, side } (kind 'ground': the enemy base to destroy, and where it lies from the
+                          //   wing), reinforce?: n (the base just called n more enemies in) } —
                           //   the wave run, whenever it changes: a new wave, queued enemies coming in as others fall, the breather after a
-                          //   cleared wave, a life spent, a pilot benched or ready, the won or lost run (then MATCH 'end' follows) — and as
-                          //   WELCOME.run for a joiner
+                          //   cleared wave, a life spent, a pilot benched or ready, a medkit taken, a unit of the base down, the won or
+                          //   lost run (then MATCH 'end' follows) — and as WELCOME.run for a joiner
     READY: 'ready',       // C→S co-op {} — this pilot is ready for the next wave (breather only; one per pilot, from a living one; the breather
                           //   ends when every living human is ready)
     XP: 'xp',             // S→C match modes, to the earning pilot only: { xp, src: 'kill' | 'objective' | 'medal', medal? } — personal match

@@ -13,7 +13,7 @@
 //     sim      the room's sim (roomSim.mjs): the run adds its enemies to it as team 1 and takes their records out again
 //     world    the RoomWorld (heightAt): no enemy is put into a hillside
 //     centroid { x, z } the wave is aimed at (default: the middle of the living humans the sim knows, else team 0's start)
-//   → { state, w, step, snapshot, result, isEnemy, enemyNames, onEnemyDown, onHumanDown, onHumanJoin, onHumanLeave, onReady, _debugNow, _debugPool }
+//   → { state, w, objective, step, snapshot, result, isEnemy, enemyNames, onEnemyDown, onHumanDown, onHumanJoin, onHumanLeave, onReady, _debugNow, _debugPool }
 //
 // States: 'wave' (w's enemies fly) → 'breather' (COOP.breatherMs) → 'wave' (w + 1) … → 'won' once wave `waves` is
 // cleared, or 'lost' when the wing's last pilot goes down with the pool empty (a room's time limit can cut it short too).
@@ -38,18 +38,40 @@
 // who joins during a wave is benched too (D-30) and the pool grows by one — only for a wing larger than this run has had,
 // so leaving and joining again is worth nothing. The breather ends early when every living human is ready (D-24).
 //
+// Medkits (D-24): nothing is refilled between two waves but by them. When a wave is cleared — not the last — one kit for
+// every friendly pilot (the humans present and the allied bots) appears on a ring of KIT_RING around the point the wave's
+// last enemy fell at (the wing's own centre when no point was reported), at least KIT_LIFT over the ground or the sea.
+// A friendly plane within COOP.kitRadius of one takes it — the first in ctx.planes' order; nobody takes two in a breather —
+// and the kits left are gone when the next wave starts. The run only says who took which: server.mjs repairs a bot and
+// tells the room, a human's page repairs itself on that word (no client message claims a kit, T-04-21). These are not
+// roomSim's pickups (those feed every bot's own 15-HP pickups).
+//
+// The ground objective (D-19): the waves of objectiveWaves(waves) — the third and the sixth, never the last — also have an
+// enemy base to destroy: the hostile ground units of the World Manifest still standing within COOP.objectiveRadius of the
+// one nearest the point COOP.objectiveReach from the wing on the side the wave comes from (the COOP.objectiveMaxUnits
+// nearest of them, and whatever protects one of those). Fewer than COOP.objectiveMinUnits: no objective, a plain wing —
+// which is what a base used up earlier leaves (R7: a destroyed unit never comes back on a client, so long-lived rooms run
+// out of bases; accepted, not fought). The base has no timer: while one of its units stands, every COOP.reinforceMs of this
+// clock COOP.reinforceCount more enemies join the wave (weak pilots up to wave 3, average ones after; never more than
+// COOP.maxEnemies waiting), and the wave is cleared only when the wing and the base are both down. The units' HP is the
+// server's unit table's (world.unit(n).hp): this module only reads it.
+//
 //   step(dtMs, ctx)   ctx: { centroid?: { x, z }, humans?: n, keys?: ['p<id>'], humansAlive?: n, humansPending?: n (down, a
-//                     respawn on its way), livingKeys?: the humans not benched, waiting?: the benched humans in the room }
+//                     respawn on its way), livingKeys?: the humans not benched, waiting?: the benched humans in the room,
+//                     allies?: n (the wing's bots), planes?: [{ key, team, p: [x, y, z] }] (the wing's living planes) }
 //                     → events, in this order:
 //     the records of the enemies downed since the last step leave the sim (never inside a sim step: see onEnemyDown)
-//     'wave':     queued enemies come in while there is room              → { type: 'release', alive, queued }
-//                 nobody left in the air or waiting                       → { type: 'cleared', w }, then
+//     'wave':     a unit of the objective fell (or all of them)           → { type: 'objective', left }
+//                 the objective stands and its help is due                → { type: 'reinforce', count }
+//                 queued enemies come in while there is room              → { type: 'release', alive, queued }
+//                 nobody left in the air or waiting, and no objective left → { type: 'cleared', w }, then
 //                   the last wave                                          → { type: 'won', w }
 //                   any other: the breather starts                         → { type: 'breather', w, left: COOP.breatherMs, revive: [keys] }
 //                 else nobody flies or is coming back (ctx.humansAlive and humansPending both 0):
 //                   the pool is empty                                      → { type: 'lost', w }
 //                   a life is left and someone waits                       → { type: 'revive', revive: [key] } (the life is spent)
-//     'breather': at COOP.breatherMs of this clock, or as soon as every key of ctx.livingKeys is ready, the next wave
+//     'breather': a plane of ctx.planes within COOP.kitRadius of a medkit  → { type: 'kit', id, by: its key }
+//                 at COOP.breatherMs of this clock, or as soon as every key of ctx.livingKeys is ready, the next wave
 //                                                                          → { type: 'wave', …snapshot() }
 //   onHumanDown(key)  a human of the wing went down → { respawn }: true — it comes back as usual (a life was spent, in a wave);
 //                     false — the pool is empty: it is benched until the breather. Outside a wave, or for a key that is not
@@ -58,11 +80,14 @@
 //                     is benched (a wave is flying and `bench`; server.mjs passes false when nobody else flies)
 //   onHumanLeave(key) a human left the room: no longer benched or ready
 //   onReady(key, livingKeys)   that pilot is ready for the next wave (breather only, one of livingKeys) → whether it is news
-//   onEnemyDown(id)   server.mjs's word that enemy `id` went down (the sim's botDown): it no longer counts, and its record
-//                     is taken out of the sim by the next step() — not here, because this is called from inside the
-//                     sim's own step (a bullet hit, a collision), where removing a bot would cut into the loops running
-//   snapshot()        the WAVE message: { w, of, state, left? (breather), kind, from, tiers, alive, queued, pool, livesUsed,
-//                     ready: [keys], spectating: [keys] (the benched) }
+//   onEnemyDown(id, p)   server.mjs's word that enemy `id` went down (the sim's botDown) at point p [x, y, z]: it no longer
+//                     counts, and its record is taken out of the sim by the next step() — not here, because this is called
+//                     from inside the sim's own step (a bullet hit, a collision), where removing a bot would cut into the
+//                     loops running. p is kept as where the wave ended (the medkits' centre), should this be its last enemy
+//   snapshot()        the WAVE message: { w, of, state, left? (breather), kind: 'wing' | 'ground', from, tiers, alive, queued, pool,
+//                     livesUsed, ready: [keys], spectating: [keys] (the benched), kits: [{ id, p }], objective?: { ids, left,
+//                     total, side: where the base lies from the wing } }
+//   objective         the live objective { ids, left, total, side } while its wave flies, else null (roles.mjs: the allied bots bomb it)
 //   result()          the run for the match end: { kind: 'run', won, grade, points, waves, cleared, bossCleared, livesUsed,
 //                     ms, loneWolf, difficulty, retried } (src/net/coopRun.js gradeRun). `cleared` counts the normal waves
 //                     only; clearing the last wave sets bossCleared (plan 07 makes that wave the boss)
@@ -70,9 +95,9 @@
 //   enemyNames()      every callsign this run has used (the director gives none of them to an allied bot)
 //   _debugNow(ms)     tests only: this clock jumps ms ahead (a breather without 20 s of test); nothing else is stepped
 //   _debugPool(n)     tests only: the pool is n lives
-import { MAP_BOUNDARY, RIVAL, groundLevel } from '../../src/config.js';
+import { MAP_BOUNDARY, RIVAL, ceilingLevel, groundLevel, waterLevel } from '../../src/config.js';
 import { pickCallsign } from '../../src/net/callsigns.js';
-import { COOP, SECTORS, composeWave, gradeRun, spawnSector, waveBudget } from '../../src/net/coopRun.js';
+import { COOP, SECTORS, composeWave, gradeRun, objectiveWaves, spawnSector, waveBudget } from '../../src/net/coopRun.js';
 import { teamSpawn } from '../../src/net/protocol.js';
 import { SPAWN_CLEARANCE } from './botDirector.mjs';
 
@@ -82,6 +107,12 @@ export const ARC = 35 * Math.PI / 180;
 export const EDGE = RIVAL.boundaryFrac * MAP_BOUNDARY;
 const SPAWN_Y = groundLevel + 95, ROW_Y = 30, RING = 150, RINGS = 3; // spawn heights (three rows) and the fallback rings behind the arc
 const TIERS = ['hard', 'medium', 'easy'];
+/** Medkits: the ring they stand on around where the wave ended, how far over the ground (or the sea) at least, never above this, and how many at most. */
+export const KIT_RING = 40, KIT_LIFT = 60, KIT_ROOF = ceilingLevel - 10, KIT_MAX = 16;
+const r2 = v => +v.toFixed(2);
+const okPoint = p => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite);
+/** The side of the map a direction points to (north is +z, east +x). */
+const sideOf = (dx, dz) => (Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 'east' : 'west') : dz >= 0 ? 'north' : 'south');
 
 export function createWaveRun({ rules = {}, humans = 1, keys = null, rng, sim, world, centroid = null }) {
     const waves = Number.isInteger(rules.waves) ? Math.min(COOP.maxWaves, Math.max(COOP.minWaves, rules.waves)) : COOP.defaultWaves;
@@ -92,7 +123,10 @@ export function createWaveRun({ rules = {}, humans = 1, keys = null, rng, sim, w
     const names = new Map();   // lowercased → callsign: every enemy of this run
     let w = 0, state = 'wave', now = 0, breatherUntil = 0, cleared = 0, bossCleared = false, present = humans, spawned = 0, slot = 0, slots = 1;
     let tiers = { hard: 0, medium: 0, easy: 0 }, from = 'north';
-    const kind = 'wing'; // plan 07: the boss
+    let kind = 'wing'; // 'ground' with an objective; plan 07: the boss
+    let objective = null, reinforceAt = 0; // this wave's enemy base { ids, total, left, side }, and when it next calls for help
+    let kits = [], kitSeq = 0, lastDeathP = null; // the breather's medkits [{ id, p }]; where this wave's latest enemy fell
+    const healed = new Set(); // the pilots who took a kit this breather
     // The pool: lives left, lives spent, the human downs of this wave, the largest wing the pool was sized for
     const count = n => Math.max(0, Math.floor(+n) || 0);
     let pool = (COOP.poolPerHuman + (loneWolf ? COOP.loneWolfPoolBonus : 0)) * count(humans), livesUsed = 0, downsThisWave = 0, sized = count(humans);
@@ -164,15 +198,80 @@ export function createWaveRun({ rules = {}, humans = 1, keys = null, rng, sim, w
         const c = composeWave(waveBudget(w, present, { difficulty, waves }), w, waves);
         tiers = { hard: c.hard, medium: c.medium, easy: c.easy };
         downsThisWave = 0; ready.clear();
+        kits = []; healed.clear(); lastDeathP = null; // the last breather's medkits go with it
         from = spawnSector(Math.floor(rng() * 4));
+        objective = pickObjective(n); kind = objective ? 'ground' : 'wing'; reinforceAt = now + COOP.reinforceMs;
         for (const t of TIERS) for (let i = 0; i < c[t]; i++) queue.push(t);
         slot = 0; slots = Math.max(1, Math.min(COOP.maxEnemies, c.total));
         fill();
     }
 
+    /**
+     * Wave n's ground objective, or null: the base nearest the point COOP.objectiveReach from the wing on the side the wave
+     * comes from — the living hostile ground units within COOP.objectiveRadius of the one nearest that point, the nearest
+     * COOP.objectiveMaxUnits of them, plus the living protector of any of those (a protected unit cannot be hurt before it).
+     */
+    function pickObjective(n) {
+        if (!objectiveWaves(waves).includes(n)) return null;
+        const hp = u => world.unit?.(u.n)?.hp ?? u.hp;
+        const live = (world.units ?? []).filter(u => u.hostile && !u.air && hp(u) > 0);
+        if (live.length < COOP.objectiveMinUnits) return null;
+        const [sx, sz] = SECTORS[from], ax = centre.x + sx * COOP.objectiveReach, az = centre.z + sz * COOP.objectiveReach;
+        const off = u => Math.hypot(u.position.x - ax, u.position.z - az);
+        const seed = live.reduce((a, b) => (off(b) < off(a) ? b : a));
+        const cluster = live.filter(u => u.position.distanceTo(seed.position) <= COOP.objectiveRadius)
+            .sort((a, b) => a.position.distanceTo(seed.position) - b.position.distanceTo(seed.position)).slice(0, COOP.objectiveMaxUnits);
+        if (cluster.length < COOP.objectiveMinUnits) return null; // R7: a base used up is a plain wing
+        for (const u of [...cluster]) {
+            const guard = u.protector ? live.find(v => v.n === u.protector) : null;
+            if (guard && !cluster.includes(guard)) cluster.push(guard);
+        }
+        const cx = cluster.reduce((t, u) => t + u.position.x, 0) / cluster.length, cz = cluster.reduce((t, u) => t + u.position.z, 0) / cluster.length;
+        return { ids: cluster.map(u => u.n), total: cluster.length, left: cluster.length, side: sideOf(cx - centre.x, cz - centre.z) };
+    }
+
+    /** The cleared wave's medkits: one for every friendly pilot, on a ring around where its last enemy fell. */
+    function dropKits(ctx) {
+        const allies = Number.isFinite(ctx?.allies) ? count(ctx.allies) : [...sim.bots.values()].filter(b => b.team === 0).length;
+        const n = Math.min(KIT_MAX, count(present) + allies), c = lastDeathP ?? [centre.x, SPAWN_Y, centre.z];
+        const inside = v => Math.max(-(EDGE - KIT_RING), Math.min(EDGE - KIT_RING, v)), cx = inside(c[0]), cz = inside(c[2]); // the whole ring inside the map
+        kits = [];
+        for (let i = 0; i < n; i++) {
+            const a = 2 * Math.PI * i / n, x = cx + KIT_RING * Math.cos(a), z = cz + KIT_RING * Math.sin(a);
+            const y = Math.min(KIT_ROOF, Math.max(Math.max(world.heightAt(x, z), waterLevel) + KIT_LIFT, c[1]));
+            kits.push({ id: `k${kitSeq++}`, p: [r2(x), r2(y), r2(z)] });
+        }
+        healed.clear();
+    }
+    /** The wing's planes that fly through a medkit take it: the first in the list's order, one kit a pilot a breather. → 'kit' events */
+    function takeKits(planes, events) {
+        if (!kits.length || !Array.isArray(planes)) return;
+        for (const pl of planes) {
+            if (!pl || pl.team !== 0 || typeof pl.key !== 'string' || healed.has(pl.key) || !okPoint(pl.p)) continue;
+            const i = kits.findIndex(k => Math.hypot(k.p[0] - pl.p[0], k.p[1] - pl.p[1], k.p[2] - pl.p[2]) <= COOP.kitRadius);
+            if (i < 0) continue;
+            const [k] = kits.splice(i, 1);
+            healed.add(pl.key);
+            events.push({ type: 'kit', id: k.id, by: pl.key });
+        }
+    }
+    /** The objective's share of a wave's step: its units counted from the server's table, and its help called when due. */
+    function stepObjective(events) {
+        if (!objective) return;
+        const left = objective.ids.reduce((k, n) => k + ((world.unit?.(n)?.hp ?? 0) > 0 ? 1 : 0), 0);
+        if (left !== objective.left) { objective.left = left; events.push({ type: 'objective', left }); }
+        if (left === 0 || now < reinforceAt) return;
+        reinforceAt += COOP.reinforceMs;
+        if (reinforceAt <= now) reinforceAt = now + COOP.reinforceMs; // a clock that jumped: one call, not one for every period missed
+        const n = Math.max(0, Math.min(COOP.reinforceCount, COOP.maxEnemies - queue.length)); // the waiting line is bounded (T-04-23)
+        for (let i = 0; i < n; i++) queue.push(w <= 3 ? 'easy' : 'medium');
+        if (n) events.push({ type: 'reinforce', count: n });
+    }
+
     function snapshot() {
         return { w, of: waves, state, left: state === 'breather' ? Math.max(0, breatherUntil - now) : undefined, kind, from, tiers: { ...tiers }, alive: enemies.size, queued: queue.length,
-            pool, livesUsed, ready: [...ready], spectating: [...benched] };
+            pool, livesUsed, ready: [...ready], spectating: [...benched], kits: kits.map(k => ({ id: k.id, p: [...k.p] })),
+            objective: objective ? { ids: [...objective.ids], left: objective.left, total: objective.total, side: objective.side } : undefined };
     }
 
     function step(dtMs = 0, ctx = {}) {
@@ -188,13 +287,15 @@ export function createWaveRun({ rules = {}, humans = 1, keys = null, rng, sim, w
         aim(ctx?.centroid);
         for (const id of gone.splice(0)) sim.removeBot(id);
         if (state === 'wave') {
+            stepObjective(events);
             const released = fill();
-            if (!enemies.size && !queue.length) {
+            if (!enemies.size && !queue.length && !(objective && objective.left > 0)) {
                 if (w < waves) cleared++; else bossCleared = true;
                 if (downsThisWave === 0) pool++; // a wave without a human loss: one more life (D-21)
                 events.push({ type: 'cleared', w });
                 if (w >= waves) { state = 'won'; events.push({ type: 'won', w }); }
-                else { // the breather: everyone benched comes back (D-24)
+                else { // the breather: everyone benched comes back, and the medkits appear (D-24)
+                    dropKits(ctx);
                     state = 'breather'; breatherUntil = now + COOP.breatherMs;
                     events.push({ type: 'breather', w, left: COOP.breatherMs, revive: [...benched] });
                     benched.clear(); ready.clear();
@@ -208,6 +309,7 @@ export function createWaveRun({ rules = {}, humans = 1, keys = null, rng, sim, w
                 else if (next !== undefined) { pool--; livesUsed++; benched.delete(next); events.push({ type: 'revive', revive: [next] }); }
             }
         } else {
+            takeKits(ctx?.planes, events);
             const living = Array.isArray(ctx?.livingKeys) ? ctx.livingKeys : null;
             if (living && living.length && ready.size && living.every(k => ready.has(k))) breatherUntil = Math.min(breatherUntil, now); // everyone still here is ready
             if (now >= breatherUntil) {
@@ -247,9 +349,10 @@ export function createWaveRun({ rules = {}, humans = 1, keys = null, rng, sim, w
         return true;
     }
 
-    function onEnemyDown(id) {
+    function onEnemyDown(id, p) {
         if (!enemies.delete(id)) return false;
         gone.push(id);
+        if (okPoint(p)) lastDeathP = [p[0], p[1], p[2]];
         return true;
     }
 
@@ -264,6 +367,7 @@ export function createWaveRun({ rules = {}, humans = 1, keys = null, rng, sim, w
     return {
         get state() { return state; },
         get w() { return w; },
+        get objective() { return state === 'wave' ? objective : null; },
         step, snapshot, result, onEnemyDown, onHumanDown, onHumanJoin, onHumanLeave, onReady,
         isEnemy: name => typeof name === 'string' && names.has(name.toLowerCase()),
         enemyNames: () => [...names.values()],

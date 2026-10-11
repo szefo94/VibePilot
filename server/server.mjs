@@ -61,6 +61,10 @@
 // names everyone to bring back. A pilot who joins during a wave is benched the same way (D-30) and takes an allied bot's
 // place only at the breather. The run is lost when nobody flies and no life is left (MATCH end, reason 'lost'). READY from
 // every living pilot ends a breather early.
+// Medkits (D-24) appear where a cleared wave's last enemy fell, one for every pilot of the wing; the run sees the wing's
+// accepted poses and says who took one (WAVE kit) — no client message claims a kit. Waves 3 and 6 (never the last) also
+// have a ground objective, an enemy base of the room's unit table: the wave is cleared when the wing and the base are
+// both down, and while the base stands it calls two more enemies every 25 s (D-19).
 // One default room per mode ('lobby') is always listed; a room starts running when its first player joins. Only the game's own files are served over HTTP.
 // When its last player leaves, a room is kept emptyRoomTtlMs (paused: its bots don't fly, nothing scores) with its seed,
 // manifest, score and bots, so a player who rejoins carries on; after that it is deleted (0: at once).
@@ -598,7 +602,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         dropFlag(room, ev.bot, killer && byTeam !== null ? `p${killer.id}` : null);
         scoreDeath(room, `b:${ev.name}`, ev.team, killer ? `p${killer.id}` : killerBot ? `b:${killerBot.name}` : null, byTeam,
             { xp, weapon: col ? 'ram' : ev.w ?? null, victimTier: victim?.tierName ?? null, victimHuman: false });
-        if (room.run?.isEnemy(ev.name)) room.run.onEnemyDown(ev.bot); // co-op: one enemy fewer in the wave (its record leaves the sim at the run's next step)
+        if (room.run?.isEnemy(ev.name)) room.run.onEnemyDown(ev.bot, victim?.ace.group.position.toArray()); // co-op: one enemy fewer in the wave (its record leaves the sim at the run's next step), and where it fell — the medkits' place, should it be the last
         if (killer) log(paint('33', `☠ ${killer.name}#${killer.id} ➜ ${ev.name} (bot)${col ? ' collision' : ''}`) + paint('2', ` · ${room.key}`)); // players' kills only
     }
 
@@ -1076,12 +1080,20 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
      * and the breather as WAVE; a cleared wave pays every human present COOP_XP.wave × the wave's number; the last wave
      * cleared is the won run, which ends the match. The run also hears who of the wing flies, who is on the way back and
      * who waits on the bench: with nobody flying and the pool empty the run is lost, which ends the match too.
+     * And it hears where the wing's planes are: in the breather the one that flies through a medkit takes it ('kit' — the
+     * room is told who took which, a bot taker is repaired here). A ground wave's base is the unit table's: the run reads
+     * it, and a unit fewer ('objective') or its help coming in ('reinforce') goes out as WAVE like any other change.
      */
     function stepRun(room, dtMs) {
         if (!room.players.size) return; // an empty room is paused: nothing moves, and nobody is there to lose the run
         const humans = [...room.players.values()], key = c => `p${c.id}`;
+        const wing = MODES[room.mode].humanTeam ?? 0, allies = [...room.sim.bots.values()].filter(b => b.team === wing);
+        // The wing's living planes, humans first in id order, then its bots in sim order: who flies through a medkit takes it
+        const planes = [...humans].sort((a, b) => a.id - b.id).filter(c => c.alive).map(c => ({ key: key(c), team: 0, p: c.p }));
+        for (const bot of allies) if (bot.alive) planes.push({ key: bot.id, team: 0, p: bot.ace.group.position.toArray() });
         const ctx = { centroid: wingCentre(room), humans: humans.length, keys: humans.map(key), humansAlive: humans.filter(c => c.alive).length,
-            humansPending: humans.filter(c => !c.alive && c.respawnAt < Infinity).length, livingKeys: livingKeys(room), waiting: humans.filter(c => c.spectating).map(key) };
+            humansPending: humans.filter(c => !c.alive && c.respawnAt < Infinity).length, livingKeys: livingKeys(room), waiting: humans.filter(c => c.spectating).map(key),
+            allies: allies.length, planes };
         for (const ev of room.run.step(dtMs, ctx)) {
             if (ev.type === 'cleared') {
                 for (const c of room.players.values()) payXp(room, `p${c.id}`, COOP_XP.wave * ev.w, 'objective');
@@ -1091,7 +1103,10 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             // The breather (everyone benched) or a life spent on a waiting pilot: they fly again, and a pilot who joined during
             // the wave now takes the weakest allied bot's place (D-30)
             if (Array.isArray(ev.revive) && unbench(room, ev.revive)) syncBots(room);
-            broadcast(room, MSG.WAVE, { ...room.run.snapshot(), revive: ev.revive });
+            // A medkit taken (D-24): a bot is repaired here; a human's page repairs itself on this word, and no other (T-04-21)
+            const taker = ev.type === 'kit' ? room.sim.bots.get(ev.by) ?? null : null;
+            if (taker?.alive) taker.ace.hp = taker.ace.maxHp;
+            broadcast(room, MSG.WAVE, { ...room.run.snapshot(), revive: ev.revive, kit: ev.type === 'kit' ? { id: ev.id, by: ev.by } : undefined, reinforce: ev.type === 'reinforce' ? ev.count : undefined });
             if (ev.type === 'wave') log(paint('36', `≋ wave ${ev.w} / ${ev.of}: ${ev.alive + ev.queued} enemies from the ${ev.from}`) + paint('2', ` · ${room.key}`));
             else if (ev.type === 'won') endMatch(room, 'won', null);
             else if (ev.type === 'lost') endMatch(room, 'lost', null);
