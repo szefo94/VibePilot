@@ -5,6 +5,8 @@ import { Vector3 } from '../three.module.min.js';
 import { groundLevel } from '../src/config.js';
 import { ARENAS, zoneOf } from '../src/net/arena.js';
 import { mulberry32 } from '../src/sim/rng.js';
+import * as SOLIDS from '../src/sim/solids.js';
+import { box, cyl, sph, ybox } from '../src/sim/bedroom.js';
 import { createAuthoredWorld } from '../server/world.mjs';
 import { createRoomSim } from '../server/sim/roomSim.mjs';
 
@@ -12,7 +14,10 @@ let failures = 0;
 const check = (name, ok, info = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info !== '' ? ' ' + JSON.stringify(info) : ''}`); if (!ok) failures++; };
 
 const A = ARENAS.bedroom;
+const { HARD, SOFT, MIN_HARD_THICKNESS, createSolids, primitiveHit, primitiveSegment, fanAngle, fanHit } = SOLIDS; // read off the namespace: a missing export is a failed check, not a load error
 const r2 = v => +v.toFixed(2);
+/** Run a check's body; whatever it throws is that check's failure. */
+const guard = (name, body) => { try { body(); } catch (e) { check(name, false, String(e && e.message || e)); } };
 const finite = b => [...b.ace.group.position.toArray(), ...b.ace.group.quaternion.toArray()].every(Number.isFinite);
 
 // --- The tracer: authored data → engine → authored world → room sim → a bot that dies on the desk ------------------
@@ -77,5 +82,253 @@ function deskRun(seed) {
         && world.heightAt(-170, 700) === groundLevel && underDesk === groundLevel && world.heightAt(-170, 700, 775) === 247,
     { inSlab, slabId, above, deskTop, bedTop, ground, underDesk });
 }
+
+// --- The engine: every primitive, the swept segment, materials, the grid against brute force ------------------------
+const ROOM = { min: [-412.5, groundLevel, -825], max: [412.5, 775, 825] };
+const blankOut = () => ({ kind: 0, id: null, nx: 0, ny: 0, nz: 0, depth: 0, t: 0, px: 0, py: 0, pz: 0 });
+
+/** The distance from a point to a primitive (0 inside): written here from the shapes' definitions, not from the engine. */
+function distTo(p, x, y, z) {
+    const gap = (v, lo, hi) => Math.max(lo - v, 0, v - hi);
+    if (p.k === 'box') return Math.hypot(gap(x, p.min[0], p.max[0]), gap(y, p.min[1], p.max[1]), gap(z, p.min[2], p.max[2]));
+    if (p.k === 'ybox') { // into the box's own frame: world = c + R(yaw) · local, R turning +z towards +x
+        const c = Math.cos(p.yaw), s = Math.sin(p.yaw), dx = x - p.c[0], dz = z - p.c[2];
+        return Math.hypot(gap(dx * c - dz * s, -p.half[0], p.half[0]), gap(y - p.c[1], -p.half[1], p.half[1]), gap(dx * s + dz * c, -p.half[2], p.half[2]));
+    }
+    if (p.k === 'cyl') return Math.hypot(Math.max(0, Math.hypot(x - p.cx, z - p.cz) - p.r), gap(y, p.y0, p.y1));
+    return Math.max(0, Math.hypot(x - p.c[0], y - p.c[1], z - p.c[2]) - p.r);
+}
+/** Is a sphere of radius r at the point within r of one of the room's inner faces, or outside? */
+const atShell = (x, y, z, r) => x - ROOM.min[0] <= r || ROOM.max[0] - x <= r || y - ROOM.min[1] <= r || ROOM.max[1] - y <= r || z - ROOM.min[2] <= r || ROOM.max[2] - z <= r;
+/** The fraction at which a sphere moved from a to b first comes within r of the shell, or -1. */
+function shellT(a, b, r) {
+    let t = Infinity;
+    for (let k = 0; k < 3; k++) {
+        const lo = ROOM.min[k] + r, hi = ROOM.max[k] - r, d = b[k] - a[k];
+        if (a[k] <= lo || a[k] >= hi) return 0;
+        if (d < 0) t = Math.min(t, (lo - a[k]) / d); else if (d > 0) t = Math.min(t, (hi - a[k]) / d);
+    }
+    return t <= 1 ? t : -1;
+}
+
+/** A synthetic room of n mixed primitives (box, yaw box, cylinder, sphere in turn; about a third soft), all inside ROOM. */
+function mixedDef(seed, n = 150) {
+    const rng = mulberry32(seed), between = (a, b) => a + rng() * (b - a), solids = [];
+    for (let i = 0; i < n; i++) {
+        const m = rng() < 0.3 ? SOFT : HARD, id = `p${i}`, h = [between(5, 60), between(5, 60), between(5, 60)];
+        const c = [between(ROOM.min[0] + 90, ROOM.max[0] - 90), between(ROOM.min[1] + 65, ROOM.max[1] - 65), between(ROOM.min[2] + 90, ROOM.max[2] - 90)];
+        if (i % 4 === 0) solids.push(box(id, [c[0] - h[0], c[1] - h[1], c[2] - h[2]], [c[0] + h[0], c[1] + h[1], c[2] + h[2]], m));
+        else if (i % 4 === 1) solids.push(ybox(id, c, h, between(-Math.PI, Math.PI), m));
+        else if (i % 4 === 2) solids.push(cyl(id, c[0], c[2], h[0], c[1] - h[1], c[1] + h[1], m));
+        else solids.push(sph(id, c, h[0], m));
+    }
+    return { room: ROOM, solids };
+}
+/** A seeded point: anywhere in the room, or (every other draw) near one of the primitives, so contacts are common. */
+function pointIn(rng, def, near) {
+    if (!near) return [0, 1, 2].map(k => ROOM.min[k] + 25 + rng() * (ROOM.max[k] - ROOM.min[k] - 50));
+    const p = def.solids[Math.floor(rng() * def.solids.length)];
+    const c = p.k === 'box' ? [0, 1, 2].map(k => (p.min[k] + p.max[k]) / 2) : p.k === 'cyl' ? [p.cx, (p.y0 + p.y1) / 2, p.cz] : p.c;
+    return [0, 1, 2].map(k => Math.min(ROOM.max[k] - 25, Math.max(ROOM.min[k] + 25, c[k] + (rng() * 2 - 1) * 100)));
+}
+const RADII = [0, 1, 3, 5, 12, 19, 20, 35];
+const PARITY = mixedDef(11);
+let costPoint = null, costSegment = null; // mean µs per query over the parity sets (a report line, not a gate)
+
+guard('engineParityPoints', () => {
+    // 2000 seeded points: the grid's answer is the brute-force loop's — kind and id — and each primitive's own test
+    // agrees with its shape's distance
+    const S = createSolids(PARITY), rng = mulberry32(3), out = blankOut(), trial = blankOut(), bad = [], tally = [0, 0, 0], queries = [];
+    let oracle = 0;
+    for (let n = 0; n < 2000; n++) {
+        const [x, y, z] = pointIn(rng, PARITY, n % 2 === 1), r = RADII[n % RADII.length];
+        queries.push([x, y, z, r]);
+        let kind = 0, id = null;
+        if (atShell(x, y, z, r)) { kind = HARD; id = 'room'; }
+        else for (const prim of PARITY.solids) {
+            const k = primitiveHit(prim, x, y, z, r, trial), d = distTo(prim, x, y, z);
+            if (Math.abs(d - r) > 1e-9 && (k !== 0) !== (d <= r)) oracle++;                // the shape's own distance says otherwise
+            if (k !== 0 && k !== prim.m) oracle++;
+            if (k > kind) { kind = k; id = prim.id; }                                     // hard wins; among equals the first listed
+        }
+        const got = S.hit(x, y, z, r, 0, out);
+        tally[got]++;
+        if (got !== kind || (kind ? out.id !== id : out.id !== null) || out.kind !== got) bad.push({ n, at: [r2(x), r2(y), r2(z)], r, want: [kind, id], got: [got, out.id] });
+    }
+    const t0 = performance.now(), REPS = 50;
+    for (let rep = 0; rep < REPS; rep++) for (const q of queries) S.hit(q[0], q[1], q[2], q[3], 0, out);
+    costPoint = (performance.now() - t0) * 1000 / (REPS * queries.length);
+    check('engineParityPoints', bad.length === 0 && oracle === 0 && tally[1] > 50 && tally[2] > 200 && tally[0] > 200, { points: 2000, free: tally[0], soft: tally[1], hard: tally[2], oracle, bad: bad.slice(0, 5) });
+});
+
+guard('engineParitySegments', () => {
+    // 2000 seeded segments (half of them a bullet's or a probe's length, half across the room): the grid walk's first
+    // contact is the brute-force loop's — kind, id and fraction; the contact really touches, nothing touches before it,
+    // and a segment that starts in contact reports what the point query does there
+    const S = createSolids(PARITY), rng = mulberry32(4), out = blankOut(), trial = blankOut(), bad = [], tally = [0, 0, 0], queries = [];
+    let early = 0, loose = 0, starts = 0;
+    const along = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+    const nearest = p => PARITY.solids.reduce((m, prim) => Math.min(m, distTo(prim, p[0], p[1], p[2])), Infinity);
+    for (let n = 0; n < 2000; n++) {
+        const r = RADII[n % 5], a = pointIn(rng, PARITY, n % 4 === 1);
+        const b = n % 2 ? pointIn(rng, PARITY, false) : a.map((v, k) => Math.min(ROOM.max[k] - 25, Math.max(ROOM.min[k] + 25, v + (rng() * 2 - 1) * 40)));
+        queries.push([a, b, r]);
+        let kind = 0, id = null, t = Infinity, at = Infinity; // at: the winner's place in the list (the shell comes before every primitive)
+        const ts = shellT(a, b, r);
+        if (ts >= 0) { kind = HARD; id = 'room'; t = ts; at = -1; }
+        PARITY.solids.forEach((prim, i) => {
+            const k = primitiveSegment(prim, a[0], a[1], a[2], b[0], b[1], b[2], r, trial);
+            if (!k) return;
+            if (trial.t < t || (trial.t === t && (k > kind || (k === kind && i < at)))) { kind = k; id = prim.id; t = trial.t; at = i; }
+        });
+        const got = S.segment(a[0], a[1], a[2], b[0], b[1], b[2], r, 0, out);
+        tally[got]++;
+        if (got !== kind || (kind ? out.id !== id || Math.abs(out.t - t) > 1e-9 : out.id !== null)) { bad.push({ n, r, want: [kind, id, kind ? t : null], got: [got, out.id, out.t] }); continue; }
+        if (!got) { // free all the way: no sample of it may be inside a primitive's reach
+            for (let k = 0; k <= 32; k++) if (nearest(along(a, b, k / 32)) < r - 1e-6) { early++; break; }
+            continue;
+        }
+        const p = along(a, b, out.t), prim = PARITY.solids.find(q => q.id === out.id);
+        if (prim ? distTo(prim, p[0], p[1], p[2]) > r + 1e-6 : !atShell(p[0], p[1], p[2], r + 1e-6)) loose++;         // the contact touches
+        for (let k = 0; k < 24; k++) if (nearest(along(a, b, out.t * k / 24)) < r - 1e-6 && out.t > 0) { early++; break; } // and nothing did before it
+        if (out.t === 0) { starts++; const h = S.hit(a[0], a[1], a[2], r, 0, trial); if (h !== got || trial.id !== out.id) loose++; }
+        if (Math.abs(Math.hypot(out.nx, out.ny, out.nz) - 1) > 1e-6) loose++;                                               // a unit normal
+    }
+    const t0 = performance.now(), REPS = 20;
+    for (let rep = 0; rep < REPS; rep++) for (const [a, b, r] of queries) S.segment(a[0], a[1], a[2], b[0], b[1], b[2], r, 0, out);
+    costSegment = (performance.now() - t0) * 1000 / (REPS * queries.length);
+    check('engineParitySegments', bad.length === 0 && early === 0 && loose === 0 && tally[0] > 100 && tally[1] > 50 && tally[2] > 300 && starts > 20,
+        { segments: 2000, free: tally[0], soft: tally[1], hard: tally[2], startsInContact: starts, early, loose, bad: bad.slice(0, 5) });
+});
+
+guard('engineThinHardBox', () => {
+    // The thinnest hard piece allowed (8 u) against the fastest step in the game (a missile's 3.6 u): a step that cuts a
+    // corner of it is a contact though neither of its ends is inside; and no stride can step over it face-on
+    const wall = box('wall', [100, 0, 0], [100 + MIN_HARD_THICKNESS, 300, 200]), S = createSolids({ room: ROOM, solids: [wall] }), out = blankOut();
+    const a = [99, 150, 1.4], b = [101.4, 150, -1.2], step = Math.hypot(b[0] - a[0], b[2] - a[2]);
+    const ends = [S.hit(a[0], a[1], a[2], 0, 0), S.hit(b[0], b[1], b[2], 0, 0)], cut = S.segment(a[0], a[1], a[2], b[0], b[1], b[2], 0, 0, out), cutT = out.t, cutId = out.id;
+    let stepped = 0, swept = 0, strides = 0;
+    for (let phase = 0; phase < 3.6; phase += 0.05) { // a point marching +x in 3.6 u strides, from every phase
+        let inside = 0, caught = 0;
+        for (let x = 80 + phase; x < 130; x += 3.6) {
+            if (S.hit(x, 150, 100, 0, 0) === HARD) inside++;
+            if (S.segment(x, 150, 100, x + 3.6, 150, 100, 0, 0, out) === HARD && out.id === 'wall') caught++;
+        }
+        strides++; if (inside >= 2) stepped++; if (caught >= 3) swept++;
+    }
+    check('engineThinHardBox', MIN_HARD_THICKNESS === 8 && step <= 3.6 && ends[0] === 0 && ends[1] === 0 && cut === HARD && cutId === 'wall' && cutT > 0 && cutT < 1
+        && stepped === strides && swept === strides, { step: r2(step), ends, cut, cutT: +cutT.toFixed(4), strides, stepped, swept });
+});
+
+guard('engineNearestContact', () => {
+    // The contact nearest the start wins, whatever its material: bedding in front of a wall is a soft contact, a wall in
+    // front of bedding a hard one — with the fraction, the face's normal and the touched point
+    const run = (first, second) => {
+        const S = createSolids({ room: ROOM, solids: [box('first', [100, 0, -50], [140, 200, 50], first), box('second', [200, 0, -50], [240, 200, 50], second)] }), out = blankOut();
+        const kind = S.segment(0, 100, 0, 300, 100, 0, 5, 0, out);
+        return { kind, id: out.id, t: out.t, n: [out.nx, out.ny, out.nz], p: [out.px, out.py, out.pz] };
+    };
+    const soft = run(SOFT, HARD), hard = run(HARD, SOFT), near = (v, w) => Math.abs(v - w) < 1e-9;
+    const face = h => near(h.t, 95 / 300) && near(h.n[0], -1) && near(h.n[1], 0) && near(h.n[2], 0) && near(h.p[0], 100) && near(h.p[1], 100) && near(h.p[2], 0);
+    // behind the first box only: the second is met from its far side, and a segment that ends short of everything is free
+    const S = createSolids({ room: ROOM, solids: [box('first', [100, 0, -50], [140, 200, 50], SOFT), box('second', [200, 0, -50], [240, 200, 50], HARD)] }), out = blankOut();
+    const back = S.segment(300, 100, 0, 150, 100, 0, 5, 0, out), backId = out.id, backN = out.nx, short = S.segment(0, 100, 0, 90, 100, 0, 5, 0, out), shortOut = [out.kind, out.id, out.t];
+    check('engineNearestContact', soft.kind === SOFT && soft.id === 'first' && face(soft) && hard.kind === HARD && hard.id === 'first' && face(hard)
+        && back === HARD && backId === 'second' && near(backN, 1) && short === 0 && shortOut[0] === 0 && shortOut[1] === null && shortOut[2] === 1, { soft, hard, back: [back, backId, backN], short: shortOut });
+});
+
+guard('engineFloorAt', () => {
+    // The top under a point: a cylinder's y1, a sphere's c.y + r, a yaw box's top; off every footprint, the room's floor;
+    // a top above the asking height is not a floor; a soft top is one
+    const turned = ybox('turned', [-200, 100, 300], [80, 20, 10], Math.PI / 4), S = createSolids({ room: ROOM, solids: [
+        cyl('can', 100, 100, 30, 0, 90), sph('ball', [-100, 40, -100], 25), turned, box('low', [200, groundLevel, -300], [300, 10, -200]), box('high', [200, 200, -300], [300, 260, -200], SOFT),
+    ] });
+    const got = {
+        can: S.floorAt(100, 100, 775), canEdge: S.floorAt(129, 100, 775), canOff: S.floorAt(131, 100, 775), canBelow: S.floorAt(100, 100, 89),
+        ball: S.floorAt(-100, -100, 775), ballOff: S.floorAt(-100, -74, 775),
+        turned: S.floorAt(-200, 300, 775), turnedTip: S.floorAt(-200 + 50, 300 - 50, 775), turnedCorner: S.floorAt(-200 + 50, 300 + 50, 775), // along its long axis (its own x, turned to +x −z); inside its bounding box but off the turned footprint
+        stackTop: S.floorAt(250, -250, 775), stackBetween: S.floorAt(250, -250, 199), stackUnder: S.floorAt(250, -250, 9), open: S.floorAt(0, 0, 775),
+    };
+    const want = { can: 90, canEdge: 90, canOff: groundLevel, canBelow: groundLevel, ball: 65, ballOff: groundLevel, turned: 120, turnedTip: 120, turnedCorner: groundLevel,
+        stackTop: 260, stackBetween: 10, stackUnder: groundLevel, open: groundLevel };
+    check('engineFloorAt', Object.keys(want).every(k => got[k] === want[k]), { got, want });
+});
+
+// --- The fan: a pure function of epoch milliseconds (D-07) ------------------------------------------------------------
+/** The fan's starting numbers: a 9 s turn, four blades 14 u wide in a slab 6 u thick, 115 u under the ceiling. */
+const FAN_START = { c: [0, 660, 0], hub: 14, tip: 165, blades: 4, width: 14, thick: 6, periodMs: 9000, phase: 0 };
+
+guard('fanAngleDeterministic', () => {
+    const fan = { ...FAN_START, phase: 0.3 }, def = { room: ROOM, solids: [], fan }, S1 = createSolids(def), S2 = createSolids({ room: ROOM, solids: [], fan: { ...fan } });
+    const times = [0, 1, 16.67, 2250, 4500, 8999, 9000, 9001, 1791732958123, 1791732958123 + 9000], bad = [];
+    for (const t of times) {
+        const want = ((t % fan.periodMs) / fan.periodMs) * Math.PI * 2 + fan.phase;
+        if (fanAngle(t, fan) !== want || S1.fanAngle(t) !== want || S2.fanAngle(t) !== want) bad.push(t);
+    }
+    const wraps = fanAngle(9000, fan) === fanAngle(0, fan) && fanAngle(1791732958123 + 9000, fan) === fanAngle(1791732958123, fan) && fanAngle(0, fan) === 0.3
+        && Math.abs(fanAngle(2250, fan) - (Math.PI / 2 + 0.3)) < 1e-12;
+    const none = createSolids({ room: ROOM, solids: [] });
+    check('fanAngleDeterministic', bad.length === 0 && wraps && none.fanAngle(1234) === 0 && none.fanHit(0, 660, 50, 1, 0) === 0, { bad, wraps, at2250: fanAngle(2250, fan) });
+});
+
+guard('fanBladeTest', () => {
+    // The blade test is exact in the hub-to-tip annulus and the blade slab: on a blade's centre line when the fan's
+    // angle puts it there, free a quarter pitch later, free above the slab; the hub and the rod stand still
+    const fan = FAN_START, S = createSolids({ room: ROOM, solids: [], fan }), out = blankOut(), rho = (fan.hub + fan.tip) / 2, [cx, cy, cz] = fan.c;
+    const pitchMs = fan.periodMs / fan.blades, T0 = 1234, bad = [];
+    const on = (t, k = 0) => { const a = fanAngle(t, fan) + k * 2 * Math.PI / fan.blades; return [cx + Math.sin(a) * rho, cy, cz + Math.cos(a) * rho]; }; // +z turned towards +x, as a heading
+    for (let k = 0; k < fan.blades; k++) {
+        const [x, y, z] = on(T0, k);
+        if (fanHit(fan, x, y, z, 1, T0, out) !== HARD || out.id !== 'fan') bad.push(['blade', k]);
+        if (fanHit(fan, x, y, z, 1, T0 + pitchMs / 4, out) !== 0) bad.push(['quarter pitch later', k]);
+        if (fanHit(fan, x, y, z, 1, T0 + pitchMs, out) !== HARD) bad.push(['a whole pitch later', k]);
+        if (fanHit(fan, x, y + fan.thick / 2 + fan.thick, z, 1, T0, out) !== 0) bad.push(['above the slab', k]);
+        if (fanHit(fan, x, y - fan.thick / 2 - fan.thick, z, 1, T0, out) !== 0) bad.push(['below the slab', k]);
+    }
+    const [bx, by, bz] = on(T0), a0 = fanAngle(T0, fan), edge = (fan.width / 2 + 1) / rho; // the blade's half-angle for a probe of radius 1
+    const side = da => fanHit(fan, cx + Math.sin(a0 + da) * rho, cy, cz + Math.cos(a0 + da) * rho, 1, T0, out);
+    const edges = side(edge * 0.98) === HARD && side(edge * 1.02) === 0 && side(-edge * 0.98) === HARD && side(-edge * 1.02) === 0;
+    const pastTip = fanHit(fan, cx + Math.sin(a0) * (fan.tip + 1.5), cy, cz + Math.cos(a0) * (fan.tip + 1.5), 1, T0, out) === 0
+        && fanHit(fan, cx + Math.sin(a0) * (fan.tip + 0.5), cy, cz + Math.cos(a0) * (fan.tip + 0.5), 1, T0, out) === HARD;
+    const hub = [], rod = [];
+    for (const t of [0, 500, T0, 4321, 8999]) {
+        hub.push(fanHit(fan, cx + 7, cy, cz, 1, t, out) === HARD && out.id === 'fan.hub');
+        rod.push(fanHit(fan, cx + 3, cy + 40, cz, 1, t, out) === HARD && out.id === 'fan.rod');
+    }
+    // through the engine: the point query, and a dive through the disc — into the blade at its moment, clear a quarter pitch later
+    const viaHit = S.hit(bx, by, bz, 1, T0, out) === HARD && out.id === 'fan' && S.hit(bx, by, bz, 1, T0 + pitchMs / 4, out) === 0 && S.fanHit(bx, by, bz, 1, T0) === HARD
+        && S.hit(cx + 7, cy, cz, 1, 99, out) === HARD && out.id === 'fan.hub' && S.hit(cx + 3, cy + 40, cz, 1, 99, out) === HARD && out.id === 'fan.rod';
+    const dive = S.segment(bx, by + 40, bz, bx, by - 40, bz, 1, T0, out), diveAt = [out.id, out.t, out.ny], through = S.segment(bx, by + 40, bz, bx, by - 40, bz, 1, T0 + pitchMs / 4, out);
+    const diveOk = dive === HARD && diveAt[0] === 'fan' && Math.abs(diveAt[1] - (40 - fan.thick / 2 - 1) / 80) < 1e-3 && diveAt[2] === 1 && through === 0;
+    const rodSeg = S.segment(cx - 50, cy + 60, cz, cx + 50, cy + 60, cz, 1, T0, out) === HARD && out.id === 'fan.rod' && Math.abs(out.t - (50 - 6 - 1) / 100) < 1e-6;
+    check('fanBladeTest', bad.length === 0 && edges && pastTip && hub.every(Boolean) && rod.every(Boolean) && viaHit && diveOk && rodSeg,
+        { bad, edges, pastTip, hub, rod, viaHit, dive: [dive, ...diveAt], through, rodSeg });
+});
+
+guard('fanPassWindow', () => {
+    // The pass is possible by arithmetic (RESEARCH Pattern 5): at radius tip − 20 the free sector between two blades is
+    // wider than the angle the fan sweeps while a 24 u bot crosses the 6 u slab at 48 u/s, with 0.2 rad to spare. The
+    // room's own fan is held to it once it is authored; until then the starting numbers are.
+    const fan = A.fan ?? FAN_START, rho = fan.tip - 20, omega = 2 * Math.PI / (fan.periodMs / 1000);
+    const sector = 2 * Math.PI / fan.blades - fan.width / rho, sweep = omega * ((fan.thick + 24) / 48), need = sweep + 0.2;
+    // and by the engine: a 24 u body (a point every 2 u of its length, closer than the slab is thick) diving through the
+    // disc at that radius at 48 u/s, started at every 25 ms of one blade pitch — the share of starts that never touch a
+    // blade is the window the arithmetic promises
+    const out = blankOut(), pitchMs = fan.periodMs / fan.blades, x = fan.c[0], z = fan.c[2] + rho;
+    let clear = 0, starts = 0;
+    for (let t0 = 0; t0 < pitchMs; t0 += 25) {
+        let touched = false;
+        for (let f = 0; f <= 60 && !touched; f++) { // one frame: 0.8 u down
+            const y = fan.c[1] + 20 - f * 0.8, t = t0 + f * 1000 / 60;
+            for (let along = -12; along <= 12 && !touched; along += 2) touched = fanHit(fan, x, y + along, z, 0, t, out) !== 0;
+        }
+        starts++; if (!touched) clear++;
+    }
+    const share = clear / starts, promised = (sector - sweep) / (2 * Math.PI / fan.blades);
+    check('fanPassWindow', sector > need && share > 0 && Math.abs(share - promised) < 0.05,
+        { fan: A.fan ? 'bedroom' : 'starting numbers', rho, sector: +sector.toFixed(4), sweep: +sweep.toFixed(4), need: +need.toFixed(4), clearShare: +share.toFixed(3), promised: +promised.toFixed(3) });
+});
+
+if (costPoint !== null && costSegment !== null) console.log(`INFO solidsCost ${JSON.stringify({ usPerPoint: +costPoint.toFixed(4), usPerSegment: +costSegment.toFixed(4), primitives: PARITY.solids.length })}`);
 
 process.exit(failures ? 1 : 0);
