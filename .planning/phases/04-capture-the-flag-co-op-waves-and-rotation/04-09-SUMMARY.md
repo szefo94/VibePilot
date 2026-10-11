@@ -181,7 +181,7 @@ status: complete
 
 ## Performance
 
-- **Duration:** 1h 4m (about 36 minutes of it two full runs of the multiplayer browser suite)
+- **Duration:** 1h 4m (about 35 minutes of it two full runs of the multiplayer browser suite)
 - **Started:** 2026-10-11T06:27:09Z
 - **Completed:** 2026-10-11T07:31:00Z
 - **Tasks:** 2 of 2
@@ -189,7 +189,7 @@ status: complete
 
 ## Accomplishments
 
-- **A current mode above the mode table.** `modeOf(room) = MODES[room.cur ?? room.mode]` is the server's one read of a mode row; all 26 reads keyed by the room's declared mode are gone (the plan counted 17; the file had grown since). A plain room has no `cur` and behaves as before.
+- **A current mode above the mode table.** `modeOf(room) = MODES[room.cur ?? room.mode]` is the server's one read of a mode row; all 29 reads keyed by the room's declared mode are gone (26 `MODES[room.mode]` and 3 `MODES[c.room.mode]`; the plan counted 17 — the file had grown since). A plain room has no `cur` and behaves as before.
 - **The step list.** `src/net/rotation.js` reads `rot` whole or not at all and cleans every number through `cleanRules` for its step's mode; the default is TDM → CTF → co-op.
 - **The switch.** `switchStep` runs teardown → step → teams → flags → `startSim` → MODE → warmup. `resetForMode` only tears down; the sim, the director, the flag roles and the allied layer are rebuilt by the same `startSim` a fresh room uses, from the new step's row.
 - **Teams and slots.** Slots are never written. Red and Blue are remembered per pilot and restored after every co-op step.
@@ -227,7 +227,7 @@ Task 2 carries `tdd="true"`; `workflow.tdd_mode` is false, so it is one commit. 
 | `npm run test:mp-browser` | Task 2's tree = the final code, before its commit | pass — 76 PASS, 0 FAIL |
 | `npm run test:browser -- aceTrace spNoMp startup` | final HEAD | pass — 3 PASS; `tests/fixtures/` untouched |
 
-No run failed, so nothing was rerun. The known flaky checks (`pickerCountsPlayersAndBots`, `coopWaveHud`, `mpNemesis`, `coopBossWave`, `coopObjectiveOnServer`) passed in every run of this plan. The full single-player suite (`npm run test:browser`, 78 probes) was not run: the only `src/` changes are `src/net/protocol.js` and the new `src/net/rotation.js`, which no page module imports yet; the three probes above cover the golden trace, the no-multiplayer check and start-up. Each browser run took about 18 minutes, detached, alone.
+No run failed, so nothing was rerun. The known flaky checks (`pickerCountsPlayersAndBots`, `coopWaveHud`, `mpNemesis`, `coopBossWave`, `coopObjectiveOnServer`) passed in every run of this plan. The full single-player suite (`npm run test:browser`, 78 probes) was not run: the only `src/` changes are `src/net/protocol.js` and the new `src/net/rotation.js`, which no page module imports yet; the three probes above cover the golden trace, the no-multiplayer check and start-up. The two browser runs took 17 and 18 minutes, each detached and alone.
 
 Acceptance criteria of both tasks were re-run as greps on the final HEAD and hold (rotation.js: the four `export function`s 4; protocol.js: `rotation: true` 1, `MODE: 'mode'` 1, `arena: 'islands'` 2, `cycleMs: 10000` 1; server.mjs: `const modeOf = ` 1, `MODES[(c.)room.mode]` 0, `function switchStep` 1, `function resetForMode` 1, `startSim(room)` inside `switchStep` 1, `resetRotation` 0, `cycle.rows` 4, `cycleWinners(` 1, `cycleMs` 6).
 
