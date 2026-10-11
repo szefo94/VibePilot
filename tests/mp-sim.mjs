@@ -2,7 +2,8 @@
 //   node tests/mp-sim.mjs   (part of npm run test:mp)
 import { Object3D, Quaternion, Vector3 } from '../three.module.min.js';
 import { GRACE_PERIOD, RIVAL, RIVAL_SKILL, ceilingLevel, groundLevel, missileLife, waterLevel } from '../src/config.js';
-import { BOSS_KINDS, LIMITS, MODES, cleanName, cleanRules, teamSpawn } from '../src/net/protocol.js';
+import { BOSS_KINDS, LIMITS, MODES, PROTOCOL_VERSION, cleanName, cleanRules, rulesWire, teamSpawn } from '../src/net/protocol.js';
+import * as PROTOCOL from '../src/net/protocol.js'; // the Map rule's exports are read off the namespace: a missing one is a failed check, not a load error
 import { CYCLE_BONUS_XP, CYCLE_POINTS, DEFAULT_ROTATION, MAX_STEPS, ROT_MAX_CHARS, STEP_MODES, cleanRotation, cycleWinners, decodeRotation, encodeRotation } from '../src/net/rotation.js';
 import { ARENAS, arenaFor, arenaInward, arenaOutsideSoft, arenaPatrol, arenaRespawn, arenaSpawn, arenaWaypoint, flagPole, insideCylinder, keepOutSites, zoneOf } from '../src/net/arena.js';
 import { CALLSIGN_FIRST, CALLSIGN_SECOND } from '../src/net/callsigns.js';
@@ -2233,6 +2234,100 @@ function wingRoom({ seed = 71, world = hillyWorld(), waves = 6, radius = 300, ce
         && JSON.stringify(CYCLE_POINTS) === JSON.stringify({ kill: 1, capture: 5, return: 2, wave: 3, boss: 10, win: 5, run: 10 }) && Object.isFrozen(CYCLE_POINTS) && CYCLE_BONUS_XP === 500
         && row.rotation === true && row.arena === 'islands' && row.match === 'teams' && row.teams === true && row.serverBots === true && row.objective === undefined && arenaFor(row) === ARENAS.islands,
     { steps, badArr: modes(badArr), refused, atLimit, tdm, coop, junk, bare, round, holes, enc, notStrings, one: one.steps, empties, viaRules, override, winners });
+}
+
+// --- Phase 8, plan 05: the Map rule (D-14, D-15, D-24) — the arena of a capture-the-flag room as a cleaned rule ---------
+// A ctf room may play in any arena its mode row lists (MODES.ctf.maps). HELLO.rules.map names one, or gives its index in
+// that list — the form a rotation's `rot` string carries, as the ctf step's fifth number. Anything else is the mode's own
+// arena, the islands. The always-open ctf lobby takes the bedroom (LOBBY_RULES); the default rotation's ctf step does not.
+{
+    /** Run a check's body; whatever it throws is that check's failure. */
+    const guard = (name, body) => { try { body(); } catch (e) { check(name, false, String(e && e.message || e)); } };
+    const mapOf = (raw, mode = 'ctf') => cleanRules(raw, {}, mode).map;
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    /** A ctf step of a `rot` string from its numbers in order: sl, tl, ts, mh, map. */
+    const ctfStep = (...nums) => ['ctf', ...nums].join('.');
+
+    guard('mapRuleWhitelist', () => {
+        // by name, by index (a number or a string of one, rounded as every wire number is), and the default
+        const named = [mapOf({ map: 'bedroom' }), mapOf({ map: 'islands' }), mapOf({}), mapOf(null), mapOf('bedroom'), mapOf(['bedroom'])];
+        const index = [mapOf({ map: 1 }), mapOf({ map: 0 }), mapOf({ map: '1' }), mapOf({ map: '0' }), mapOf({ map: ' 1 ' })];
+        // everything else is the mode's own arena: unknown names, near misses, indices off the list, prototype keys, objects
+        const junk = ['kitchen', '', null, undefined, 7, -1, 1.5, 2, '2', '-1', NaN, Infinity, -Infinity, true, false, '__proto__', 'constructor', 'toString', 'hasOwnProperty', 'length',
+            'Bedroom', 'BEDROOM', ' bedroom', 'bedroom ', 'bedroom\0', 'islands,bedroom', ['bedroom'], [1], { toString() { return 'bedroom'; } }, { valueOf() { return 1; } }, { 0: 'bedroom', length: 1 }];
+        const refused = junk.map(map => mapOf({ map })), kept = refused.filter(m => m !== 'islands');
+        // only a row that lists maps reads the rule
+        const others = ['tdm', 'coop', 'pvp', 'skies', 'nope', undefined].map(mode => Object.hasOwn(cleanRules({ map: 'bedroom' }, {}, mode), 'map'));
+        // a rotation room's own map is never read: its steps come from `rot` alone, and the room carries its first step's rules
+        const rot = cleanRules({ map: 'bedroom' }, {}, 'rotation');
+        // the rule touches nothing else: a bedroom room's other rules are an islands room's
+        const withMap = cleanRules({ sl: 2, tl: 5, ts: 3, mh: 4, map: 'bedroom' }, {}, 'ctf'), without = cleanRules({ sl: 2, tl: 5, ts: 3, mh: 4 }, {}, 'ctf');
+        const forced = cleanRules({ map: 1 }, { caps: { teamSize: 2, humans: 3 }, overrides: { timeLimitMs: 0 } }, 'ctf');
+        check('mapRuleWhitelist', named.join() === 'bedroom,islands,islands,islands,islands,islands' && index.join() === 'bedroom,islands,bedroom,islands,bedroom'
+            && refused.length === junk.length && kept.length === 0 && others.every(has => has === false)
+            && !Object.hasOwn(rot, 'map') && rot.steps.length === 3 && rot.steps[1].mode === 'ctf' && rot.steps[1].rules.map === 'islands'
+            && withMap.map === 'bedroom' && without.map === 'islands' && same({ ...withMap, map: 'islands' }, without) && withMap.scoreLimit === 2 && withMap.timeLimitMs === 300000 && withMap.teamSize === 3 && withMap.maxHumans === 4
+            && forced.map === 'bedroom' && forced.teamSize === 2 && forced.maxHumans === 3 && forced.timeLimitMs === 0
+            && ({}).map === undefined && Object.prototype.map === undefined,
+        { named, index, kept, others, rotMap: rot.map, rotStep: rot.steps[1]?.rules.map, withMap, forced });
+    });
+
+    guard('mapRuleWire', () => {
+        // GET /rooms and MODE carry it; a room of a mode without maps has no such key, and the wire form reads back as it was sent
+        const bed = cleanRules({ map: 'bedroom' }, {}, 'ctf'), isl = cleanRules({}, {}, 'ctf'), tdm = cleanRules({ map: 'bedroom' }, {}, 'tdm'), coop = cleanRules({ map: 'bedroom', wv: 7 }, {}, 'coop');
+        const wire = { bed: rulesWire(bed), isl: rulesWire(isl), tdm: rulesWire(tdm), coop: rulesWire(coop) };
+        const back = same(cleanRules(wire.bed, {}, 'ctf'), bed) && same(cleanRules(wire.isl, {}, 'ctf'), isl) && same(cleanRules(wire.tdm, {}, 'tdm'), tdm) && same(cleanRules(wire.coop, {}, 'coop'), coop);
+        check('mapRuleWire', wire.bed.map === 'bedroom' && wire.isl.map === 'islands' && !Object.hasOwn(wire.tdm, 'map') && !Object.hasOwn(wire.coop, 'map') && wire.coop.wv === 7
+            && same(wire.bed, { sl: 3, tl: 10, ts: 5, mh: 10, map: 'bedroom' }) && same(wire.tdm, { sl: 30, tl: 8, ts: 5, mh: 10 }) && back
+            && typeof JSON.parse(JSON.stringify(wire.bed)).map === 'string', { wire, back });
+    });
+
+    guard('rotationMapField', () => {
+        const caps = { teamSize: 5, humans: 10 }, clean = raw => cleanRotation(raw, { caps });
+        const modes = r => r.steps.map(s => s.mode).join(), maps = r => r.steps.map(s => s.rules.map ?? '-').join();
+        const s = 'tdm.30.8,ctf.3.10.5.10.1,coop.7.1.1', decoded = decodeRotation(s), cleaned = clean(s);
+        const four = ctfStep(3, 10, 5, 10), six = ctfStep(3, 10, 5, 10, 1, 9);            // an older string stays valid; one number too many is refused whole
+        const fields = { map: decoded?.[1]?.rules.map, tdmHasNone: !Object.hasOwn(decoded?.[0]?.rules ?? {}, 'map'), coopHasNone: !Object.hasOwn(decoded?.[2]?.rules ?? {}, 'map'),
+            four: decodeRotation(four)?.[0]?.rules, six: decodeRotation(six), tdmFive: decodeRotation('tdm.1.2.3.4.5'), sixClean: modes(clean(six)), sixMaps: maps(clean(six)) };
+        // the fifth number alone, everything before it left empty: only 1 is the bedroom
+        const fifth = [1, 0, '', 7, -1, 'x', ' 1', 2].map(v => maps(clean(ctfStep('', '', '', '', v)))), short = ['ctf', 'ctf.2', ctfStep('', '', '', 1)].map(raw => maps(clean(raw)));
+        const enc = { one: encodeRotation([{ mode: 'ctf', rules: { sl: 3, map: 1 } }]), zero: encodeRotation([{ mode: 'ctf', rules: { map: 0 } }]), round: encodeRotation(decodeRotation(s)),
+            tdm: encodeRotation([{ mode: 'tdm', rules: { sl: 9, map: 1 } }]), name: encodeRotation([{ mode: 'ctf', rules: { map: 'bedroom' } }]) }; // the rot string's map is its index: a name is left empty
+        const list = clean([{ mode: 'ctf', rules: { map: 'bedroom' } }, { mode: 'ctf', rules: { map: 1 } }, { mode: 'ctf', rules: { map: 'kitchen' } }, { mode: 'tdm', rules: { map: 'bedroom' } }]); // a step list given as objects
+        const viaRules = cleanRules({ rot: `${ctfStep('', '', '', '', 1)},tdm` }, { caps }, 'rotation'), viaDefault = cleanRules({}, { caps }, 'rotation');
+        // D-24: the default rotation's ctf step plays the islands, and the list itself is what it was
+        const dflt = { maps: maps(clean(DEFAULT_ROTATION)), none: maps(clean(undefined)), modes: DEFAULT_ROTATION.map(st => st.mode).join(), frozen: Object.isFrozen(DEFAULT_ROTATION) && DEFAULT_ROTATION.every(Object.isFrozen),
+            bare: DEFAULT_ROTATION.every(st => Object.keys(st).join() === 'mode') };
+        check('rotationMapField', fields.map === 1 && fields.tdmHasNone && fields.coopHasNone && modes(cleaned) === 'tdm,ctf,coop' && maps(cleaned) === '-,bedroom,-'
+            && cleaned.steps[1].rules.scoreLimit === 3 && cleaned.steps[1].rules.timeLimitMs === 600000 && cleaned.steps[0].rules.scoreLimit === 30 && cleaned.steps[2].rules.waves === 7
+            && four === 'ctf.3.10.5.10' && fields.four !== undefined && fields.four.sl === 3 && fields.four.mh === 10 && fields.four.map === undefined && maps(clean(four)) === 'islands' && clean(four).steps[0].rules.maxHumans === 10
+            && six === 'ctf.3.10.5.10.1.9' && fields.six === null && fields.tdmFive === null && fields.sixClean === 'tdm,ctf,coop' && fields.sixMaps === '-,islands,-'
+            && fifth.join() === 'bedroom,islands,islands,islands,islands,islands,bedroom,islands' && short.join() === 'islands,islands,islands'
+            && enc.one === 'ctf.3....1' && enc.zero === ctfStep('', '', '', '', 0) && enc.round === s && enc.tdm === 'tdm.9' && enc.name === 'ctf'
+            && maps(list) === 'bedroom,bedroom,islands,-'
+            && viaRules.map === 'bedroom' && maps(viaRules) === 'bedroom,-' && !Object.hasOwn(viaDefault, 'map') && maps(viaDefault) === '-,islands,-'
+            && dflt.maps === '-,islands,-' && dflt.none === '-,islands,-' && dflt.modes === 'tdm,ctf,coop' && dflt.frozen && dflt.bare && DEFAULT_ROTATION.length === 3,
+        { fields, cleaned: maps(cleaned), fifth, short, enc, list: maps(list), viaRules: maps(viaRules), dflt });
+    });
+
+    guard('lobbyRules', () => {
+        // D-14: the wire-form rules of a mode's always-open room — the ctf lobby plays in the bedroom, and nothing else has an entry
+        const L = PROTOCOL.LOBBY_RULES, lobby = cleanRules(L?.ctf, {}, 'ctf'), plain = cleanRules({}, {}, 'ctf');
+        const keys = Object.keys(L ?? {}), listed = keys.every(mode => Object.hasOwn(MODES, mode) && Array.isArray(MODES[mode].maps) && MODES[mode].maps.includes(L[mode].map));
+        const none = ['tdm', 'coop', 'pvp', 'skies', 'rotation'].filter(mode => L && (Object.hasOwn(L, mode) || L[mode] !== undefined));
+        check('lobbyRules', L?.ctf?.map === 'bedroom' && lobby.map === 'bedroom' && keys.join() === 'ctf' && Object.keys(L.ctf).join() === 'map' && listed && none.length === 0
+            && Object.isFrozen(L) && Object.isFrozen(L.ctf) && plain.map === 'islands' && same({ ...lobby, map: 'islands' }, plain) && rulesWire(lobby).map === 'bedroom',
+        { lobbyRules: L ?? null, lobby: lobby.map ?? null, keys, none });
+    });
+
+    guard('protocolVersion14', () => {
+        // the Map rule, the arena descriptor and DOWN solid change what a client must understand: a page cached before them reloads
+        const row = MODES.ctf, withMaps = Object.keys(MODES).filter(mode => MODES[mode].maps !== undefined);
+        const known = (row.maps ?? []).every(id => typeof id === 'string' && Object.hasOwn(ARENAS, id));
+        check('protocolVersion14', PROTOCOL_VERSION === 14 && PROTOCOL.PROTOCOL_VERSION === 14 && Array.isArray(row.maps) && row.maps.join() === 'islands,bedroom' && row.arena === 'islands' && row.maps.includes(row.arena)
+            && known && withMaps.join() === 'ctf' && MODES.rotation.arena === 'islands' && MODES.rotation.maps === undefined,
+        { v: PROTOCOL_VERSION, maps: row.maps ?? null, arena: row.arena, withMaps });
+    });
 }
 
 // --- Phase 8, plan 01: the bedroom arena's authored world ---------------------------------------------------------
