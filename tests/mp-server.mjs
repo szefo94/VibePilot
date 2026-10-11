@@ -2921,6 +2921,11 @@ await tlsSrv.close();
         await barrier(c);
     };
     const flagEvs = (c, type) => got(c, MSG.FLAG).filter(m => m.ev?.type === type);
+    /** `c` flies to `p`: its accepted pose is placed 10 short of it, then its own STATE reports `p`. */
+    const flyTo = async (c, p, key) => { Object.assign(pl(c, key), { p: [p[0] - 10, p[1], p[2]], at: Date.now(), strikes: 0 }); c.ws.send(encode(MSG.STATE, { p, q: [0, 0, 0, 1], s: 0.5, hp: 100 })); await barrier(c); };
+    /** The room's cycle table as it stands (a copy). */
+    const rowsOf = key => structuredClone(room(key).rot.cycle.rows);
+    const ZERO = JSON.stringify({ k: 0, d: 0, caps: 0, rets: 0, waves: 0, pts: 0 });
     /** A host's BOSS report as src/mp/plot.js sends it (kind null: its boss is gone). */
     const bossMsg = (kind, hp, maxHp, ev = []) => ({ s: kind === null ? null : { kind, p: [0, 100, 0], ry: 0, hp, maxHp, phase: 'fight', charge: 0, enraged: false, walking: false, xp: 99999 }, fx: [], m: [], ev });
     const say = async (c, ...msg) => { c.ws.send(encode(MSG.BOSS, bossMsg(...msg))); await barrier(c); };
@@ -2944,6 +2949,7 @@ await tlsSrv.close();
     await hitThenDown(a, b);
     await until(() => ends(a).length === 1, 3000);
     room().match.ms = -600000;
+    const rowsTdm = rowsOf('r1');                                                                // the cycle table after step 1: A's kill and its team's win
     const upStatus = await upload(a, 'r1');
     const tdmSim = { arena: room().sim.adapter.arena, objective: room().objective, bots: [teamBots(0).length, teamBots(1).length], ids: botIds(), end: { winner: ends(a)[0]?.winner, reason: ends(a)[0]?.reason, cycle: ends(a)[0]?.cycle } };
     const toCtf = await nextStep(a, 'r1', 0);
@@ -2966,7 +2972,7 @@ await tlsSrv.close();
     await until(() => flagEvs(a, 'pickup').length > 0, 3000);
     await flyInto(a, 0, 'r1');
     await until(() => ends(a).length === 2, 3000);
-    const ctfEnd = ends(a)[1], ctfIds = botIds(), captured = flagEvs(a, 'capture').some(m => m.ev.by === AK);
+    const ctfEnd = ends(a)[1], ctfIds = botIds(), captured = flagEvs(a, 'capture').some(m => m.ev.by === AK), rowsCtf = rowsOf('r1');
     const toCoop = await nextStep(a, 'r1', 1);
     const onlyEnemies = () => [...room().sim.bots.values()].every(bt => bt.team !== 1 || !!room().run?.isEnemy(bt.name));
     const coopAtMode = { arena: room().sim.adapter.arena, objective: room().objective, flags: room().flags, allies: teamBots(0).length, onlyEnemies: onlyEnemies(), teams: teamsOf('r1', a, b), slots: slotsOf('r1', a, b),
@@ -2990,10 +2996,12 @@ await tlsSrv.close();
     await revive(room(), b);
 
     // A third pilot joins during the co-op step's wave: the Wing, at the step in force (rotationJoinerTeam, with r2 below)
-    const c3 = await join('RotC', 'r1');
+    const c3 = await join('RotC', 'r1'), CK = pk(c3);
+    const rowJoiner = JSON.stringify(room().rot.cycle.rows[CK] ?? null);                          // its cycle row starts at zero (D-37)
     const coopJoiner = { team: c3.first.team, cur: c3.first.cur, step: c3.first.step, run: c3.first.run?.w, home: room().rot.home.has(c3.first.id), late: pl(c3, 'r1').late, slot: c3.first.slot };
     c3.ws.close();
     await until(() => !room().players.has(c3.first.id), 3000);
+    const rowLeft = CK in room().rot.cycle.rows;                                                 // … and goes with it when it leaves
 
     // step 3 → 1 (co-op → TDM, the cycle wraps): a wave is cleared, then the run is won by its boss's defeat → MODE: Red and
     // Blue are back as they were, the sim is the TDM row's again (no arena, no layer, no run, both teams filled), a new cycle
@@ -3006,7 +3014,12 @@ await tlsSrv.close();
     await say(a, null, 0, 0, [['defeat']]);
     await until(() => ends(a).length === 3, 3000);
     const coopEnd = ends(a)[2];
+    // rotationCycleEnd: the last step's results carry the cycle — its table, its winners, their bonus — and last cycleMs
+    // longer: the room does not move on when the plain results would be over, and the table stands while they show
+    await wait(450);                                                                             // past resultsMs (300)
+    const shown = { phase: room().match.phase, modes: modes(a).length, n: room().rot.cycle.n, live: rowsOf('r1') };
     const toTdm = await nextStep(a, 'r1', 2);
+    const wrapped = { n: room().rot.cycle.n, rows: Object.keys(room().rot.cycle.rows).length };
     await until(() => room().match.phase === 'live' && teamBots(0).length === 4 && teamBots(1).length === 4, 3000);
     const tdmAgain = { arena: room().sim.adapter.arena, objective: room().objective, run: room().run, flags: room().flags, bots: [teamBots(0).length, teamBots(1).length], teams: teamsOf('r1', a, b), slots: slotsOf('r1', a, b),
         idx: room().rot.idx, cycle: room().rot.cycle.n, cur: room().cur, sl: room().rules.scoreLimit, matchNo: room().matchNo, boss: room().boss, votes: room().votes.size, layer: room().sim.objective ?? null };
@@ -3014,6 +3027,31 @@ await tlsSrv.close();
         && toTdm.arena === null && toTdm.teamNames === undefined && toTdm.rules.scoreLimit === 1 && tdmAgain.arena === undefined && tdmAgain.objective === null && tdmAgain.run === null && tdmAgain.flags === null
         && tdmAgain.bots.join() === '4,4' && tdmAgain.teams === '0,1' && tdmAgain.slots === '0,1' && tdmAgain.idx === 0 && tdmAgain.cycle === 2 && tdmAgain.cur === 'tdm' && tdmAgain.sl === 1 && tdmAgain.matchNo === 4
         && tdmAgain.boss === null && tdmAgain.votes === 0 && tdmAgain.layer === null && modes(a).length === 3 && modes(b).length === 3;
+    // rotationCycleTable (D-36): each human's row adds up across the steps — a kill 1, a capture 5, a cleared wave 3 to
+    // everyone present, the boss 10, a team's win 5 to its humans, a won run 10 to everyone; a death is counted, never paid
+    const fin = coopEnd?.cycle?.rows ?? {}, rA = fin[AK] ?? {}, rB = fin[BK] ?? {};
+    // … and a return 2: room 'r4' is one capture-the-flag step with two pilots and no bots. Blue takes the Red flag at its pole
+    // and is shot down there; Red flies through its own falling flag and sends it home
+    const u = await join('RotU', 'r4', { rules: { rot: 'ctf.3.0.1.2' } }), v = await join('RotV', 'r4');
+    await flyInto(v, 0, 'r4');
+    await until(() => room('r4').flags.flags[0].by === pk(v), 3000);
+    await hitThenDown(u, v);
+    await until(() => room('r4').flags.flags[0].state === 'falling', 3000);
+    await flyTo(u, [...room('r4').flags.flags[0].p], 'r4');
+    await until(() => flagEvs(u, 'return').length > 0, 3000);
+    const rows4 = rowsOf('r4'), ret = flagEvs(u, 'return')[0]?.ev;
+    check('rotationCycleTable', JSON.stringify(rowsTdm[AK]) === JSON.stringify({ k: 1, d: 0, caps: 0, rets: 0, waves: 0, pts: 6 }) && JSON.stringify(rowsTdm[BK]) === JSON.stringify({ k: 0, d: 1, caps: 0, rets: 0, waves: 0, pts: 0 })
+        && JSON.stringify(rowsCtf[AK]) === JSON.stringify({ k: 1, d: 0, caps: 1, rets: 0, waves: 0, pts: 16 }) && rowsCtf[BK]?.pts === 0 && rowsCtf[BK].d === 1
+        && rowJoiner === ZERO && rA.k === 1 && rA.caps === 1 && rA.rets === 0 && rA.waves >= 1 && rA.pts === 16 + 3 * rA.waves + 10 + 10
+        && rB.k === 0 && rB.d === 2 && rB.caps === 0 && rB.waves === rA.waves && rB.pts === 3 * rB.waves + 10 + 10
+        && ret?.by === pk(u) && JSON.stringify(rows4[pk(u)]) === JSON.stringify({ k: 1, d: 0, caps: 0, rets: 1, waves: 0, pts: 3 }) && JSON.stringify(rows4[pk(v)]) === JSON.stringify({ k: 0, d: 1, caps: 0, rets: 0, waves: 0, pts: 0 }),
+    { rowsTdm, rowsCtf, rowJoiner, fin, ret, rows4 });
+    const left3 = ends(a).map(m => m.left);
+    check('rotationCycleEnd', coopEnd?.cycle?.n === 1 && JSON.stringify(coopEnd.cycle.winners) === JSON.stringify([AK]) && coopEnd.cycle.bonus === 500 && coopEnd.cycle.ms === 10000 && coopEnd.cycleMs === 10000
+        && Object.keys(fin).join() === [AK, BK].join() && left3[2] > 10200 && left3[2] <= 10300 && left3[0] <= 300 && left3[1] <= 300 && ends(a)[0].cycle === undefined && ends(a)[1].cycle === undefined
+        && shown.phase === 'end' && shown.modes === 2 && shown.n === 1 && JSON.stringify(shown.live) === JSON.stringify(fin)
+        && toTdm?.cur === 'tdm' && toTdm.step === 1 && wrapped.n === 2 && wrapped.rows === 0,
+    { cycle: coopEnd?.cycle, cycleMs: coopEnd?.cycleMs, left3, shown: { ...shown, live: undefined }, wrapped });
     check('rotationCycles', okCtf && okCoop && okTdm, { okCtf, okCoop, okTdm, upStatus, tdmSim: { ...tdmSim, ids: tdmSim.ids.length }, toCtf, ctfStep, ctfEnd: ctfEnd && { winner: ctfEnd.winner, reason: ctfEnd.reason, score: ctfEnd.score }, captured,
         toCoop, coopAtMode, coopWave, want1: want1.total, coopEnd: coopEnd && { kind: coopEnd.kind, won: coopEnd.won, reason: coopEnd.reason }, toTdm, tdmAgain });
 
@@ -3055,6 +3093,26 @@ await tlsSrv.close();
         && toCoop2?.cur === 'coop' && merged.step === 1 && merged.cycle === 2 && merged.teams === JSON.stringify(ids4.map(id => [id, 0])) && merged.homes === 4 && merged.live === '0,0,0,0'
         && toTdm3?.cur === 'tdm' && restored.teams === JSON.stringify([[ids4[0], 0], [ids4[1], 1], [ids4[2], 0], [ids4[3], 1]]) && restored.live === '0,1,0,1' && restored.slots === '0,1,2,3',
     { coopJoiner, wingStart, noVote, toTdm2: toTdm2 && { cur: toTdm2.cur, step: toTdm2.step }, firstTeams, tdmJoiners, merged, restored });
+
+    // rotationCycleLeaverRow (the flagged MATCH-05 edge: rows are keyed by connection) — room 'r3' is a rotation of one step,
+    // a two-kill TDM, so every match of it is a whole cycle. Blue's only pilot scores the first kill and leaves: its row goes
+    // with it, though it led. A crash then gives Blue the match with no Blue pilot left — nobody present has a point: the
+    // cycle ends with no winner and no bonus, and the next cycle starts on the same step with an empty table
+    const p = await join('RotP', 'r3', { rules: { rot: 'tdm.2.0.5.10' } }), q = await join('RotQ', 'r3'), r = await join('RotR', 'r3'), QK = pk(q);
+    await hitThenDown(q, p);
+    const led = rowsOf('r3');
+    await revive(room('r3'), p);
+    q.ws.close();
+    await until(() => !room('r3').players.has(q.first.id), 3000);
+    const leftRows = rowsOf('r3');
+    p.ws.send(encode(MSG.DOWN, {}));
+    await until(() => ends(p).length === 1, 3000);
+    const end3 = ends(p)[0], toSame = await nextStep(p, 'r3', 0);
+    check('rotationCycleLeaverRow', rowLeft === false && !(CK in fin) && p.first.steps === 1 && [p, q, r].map(c => c.first.team).join() === '0,1,0' && led[QK]?.pts === 1 && led[QK].k === 1 && !(QK in leftRows)
+        && end3?.winner === 1 && end3.reason === 'score' && end3.cycle?.n === 1 && Object.keys(end3.cycle.rows).join() === [pk(p), pk(r)].join() && end3.cycle.winners.length === 0 && end3.cycle.bonus === 0
+        && JSON.stringify(end3.cycle.rows[pk(p)]) === JSON.stringify({ k: 0, d: 2, caps: 0, rets: 0, waves: 0, pts: 0 }) && JSON.stringify(end3.cycle.rows[pk(r)]) === ZERO && end3.left > 10200
+        && toSame?.cur === 'tdm' && toSame.step === 1 && toSame.steps === 1 && room('r3').rot.cycle.n === 2 && Object.keys(room('r3').rot.cycle.rows).length === 0 && room('r3').rot.idx === 0,
+    { rowLeft, led, leftRows, end3: end3 && { winner: end3.winner, cycle: end3.cycle, left: end3.left }, toSame: toSame && { cur: toSame.cur, step: toSame.step, steps: toSame.steps }, n: room('r3').rot.cycle.n });
 
     // rotationDefaultRoomExpires (D-38 by expiry, R5): the default rotation room always runs the default steps, whatever its
     // first HELLO carries (T-04-33). Emptied in its second step it is kept its 300 ms like any room and then deleted like a

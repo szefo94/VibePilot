@@ -82,6 +82,11 @@
 // step gives each one its team back (room.rot.home); a newcomer without one goes to the team with fewer humans. No vote is
 // held after a lost co-op step: the room moves on. The default rotation room expires like any other when it has stood
 // empty (D-38): its list row stays, and the next pilot starts it afresh at step 1 with that pilot's map seed.
+// The cycle table (D-36): every human in a rotation room has a row — kills, deaths, captures, returns, waves, points
+// (CYCLE_POINTS: a kill, a capture, a return, a cleared wave, the boss, a team's match win, a won run) — that adds up
+// across the steps; a pilot who leaves takes its row along. The last step's results carry the table, its winners (every
+// pilot tied on the most points) and their XP bonus (MATCH end cycle) and last MATCH.cycleMs longer; only then does the
+// room switch and the next cycle start with an empty table. The bonus is the clients' to commit (once per cycle).
 // One default room per mode ('lobby') is always listed; a room starts running when its first player joins. Only the game's own files are served over HTTP.
 // When its last player leaves, a room is kept emptyRoomTtlMs (paused: its bots don't fly, nothing scores) with its seed,
 // manifest, score and bots, so a player who rejoins carries on; after that it is deleted (0: at once).
@@ -112,7 +117,7 @@ import { createFlags } from './sim/flags.mjs';
 import { createAllyObjective, createObjective } from './sim/roles.mjs';
 import { createWaveRun } from './sim/waves.mjs';
 import { arenaFor, arenaRespawn, arenaSpawn, zoneOf } from '../src/net/arena.js';
-import { DEFAULT_ROTATION } from '../src/net/rotation.js'; // loading it also gives cleanRules its step-list cleaner
+import { CYCLE_BONUS_XP, CYCLE_POINTS, cycleWinners, DEFAULT_ROTATION } from '../src/net/rotation.js'; // loading it also gives cleanRules its step-list cleaner
 import { cleanNemesis } from '../src/net/callsigns.js';
 import { mulberry32 } from '../src/sim/rng.js';
 import { cleanPilot, DRAW_BONUS, MEDALS, WIN_BONUS } from '../src/career/catalog.js';
@@ -127,6 +132,7 @@ const PUBLIC = /^\/(index\.html|style\.css|three\.module\.min\.js|src\/[\w/.-]+\
 
 const isVec = (a, n) => Array.isArray(a) && a.length === n && a.every(Number.isFinite);
 const HASH_RE = /^[0-9a-f]{8}$/; // a WORLD_HASH (src/net/hash.js)
+const HUMAN_KEY = /^p\d{1,9}$/; // a human's key in the stats, the ledger and the cycle table: 'p<id>' (a bot's is 'b:<name>', its flag key its sim id)
 const MEDAL_XP = Object.freeze(Object.fromEntries(MEDALS.map(m => [m.id, m.xp]))); // what each combat medal pays (D-12)
 const round = (a, d) => a.map(v => +v.toFixed(d));
 /** Fastest a plane can report flying, in units per frame (dive boost: 1.8 × maxSpeed, as VALIDATION allows). */
@@ -397,6 +403,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             room.rot?.home.set(c.id, c.team); // a rotation room remembers it across its co-op steps (D-35)
         }
         room.players.set(c.id, c);
+        cycleRow(room, `p${c.id}`); // a rotation room: its cycle row starts at zero (D-37)
         if (modeOf(room).hostAuthority && room.hostId === null) room.hostId = c.id;
         const spawn = placeAtSpawn(c);
         send(c, MSG.WELCOME, { units: room.units, unitHp: room.world.ready ? room.world.unitHp() : undefined, match: lifecycle(room) ? matchMsg(room) : null,
@@ -421,7 +428,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         if (!room || !room.players.delete(c.id)) return;
         delete room.stats[`p${c.id}`];
         delete room.ledger[`p${c.id}`]; // D-17: what it earned was already sent (MSG.XP); only the end's bonus needs presence
-        room.rot?.home.delete(c.id); // a rotation room: its Red / Blue goes with it (a pilot who comes back is a newcomer)
+        if (room.rot) { room.rot.home.delete(c.id); delete room.rot.cycle.rows[`p${c.id}`]; } // a rotation room: its Red / Blue and its cycle row go with it (a pilot who comes back is a newcomer)
         dropFlag(room, `p${c.id}`); // a carrier that leaves drops the flag where it was
         broadcast(room, MSG.LEAVE, { id: c.id });
         if (room.run) { room.run.onHumanLeave(`p${c.id}`); tellPool(room); } // co-op: no longer benched or ready
@@ -1017,9 +1024,9 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
     }
     /** Does a death score now? Always without a lifecycle; with one only while the match is live or in sudden death. */
     const scoring = room => !lifecycle(room) || room.match?.phase === 'live' || room.match?.phase === 'sudden';
-    /** How long a phase lasts (0: no limit — a live match without a time limit). */
+    /** How long a phase lasts (0: no limit — a live match without a time limit). The results of a rotation room's last step last cycleMs longer: the cycle winner's screen. */
     const phaseLength = (room, phase) => (phase === 'warmup' ? match.warmupMs : phase === 'live' ? limits(room).timeLimitMs
-        : phase === 'sudden' ? match.suddenDeathMs : match.resultsMs);
+        : phase === 'sudden' ? match.suddenDeathMs : match.resultsMs + (room.match?.end?.cycleMs ?? 0));
     /** The MATCH message for the room's current phase (also WELCOME.match): id = the match's number, ep = the room's epoch; 'end' carries the result and the XP. */
     function matchMsg(room) {
         const m = room.match, len = phaseLength(room, m.phase), { scoreLimit, timeLimitMs } = limits(room);
@@ -1077,7 +1084,10 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         // Co-op: the run is the result — won or not, its grade and numbers ride in the end (a room with no run yet: a lost one)
         const run = lifecycle(room) === 'waves' ? room.run?.result() ?? { kind: 'run', won: false } : null;
         room.votes.clear(); room.nextRun = null; // a fresh end: nobody has voted on it yet, and nothing is decided
-        room.match.end = { winner, reason, score: [...room.score], stats: { ...room.stats }, xp: matchXp(room, winner, run), medals: matchMedals(room), ...run };
+        // A rotation room's cycle table: a team's win is its humans' (CYCLE_POINTS.win), a won run the whole wing's (run); a
+        // draw and a lost run are nobody's. Then, after the last step, the table as the cycle ends (cycleEnd)
+        if (room.rot) for (const c of room.players.values()) if (run ? run.won : (winner === 0 || winner === 1) && c.team === winner) addCycle(room, `p${c.id}`, null, run ? CYCLE_POINTS.run : CYCLE_POINTS.win);
+        room.match.end = { winner, reason, score: [...room.score], stats: { ...room.stats }, xp: matchXp(room, winner, run), medals: matchMedals(room), ...run, ...cycleEnd(room) };
         if (run && unbench(room, [...room.players.keys()].map(id => `p${id}`))) syncBots(room); // the run is over: nobody watches from the bench through the results
         if (run) { room.boss = null; room.bossPos = null; } // … and its boss, defeated or not, is nobody's to bring back
         enterPhase(room, 'end');
@@ -1227,6 +1237,36 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         }
     }
     /**
+     * Human `key`'s row in a rotation room's cycle table (D-36), made at zero the first time it is asked for — at its join,
+     * or at its first score in a new cycle. null in any other room, for a key that is no human's ('p<id>': a bot never has
+     * a row) and for a pilot who is not in the room: a leaver keeps no row, and nothing brings one back.
+     */
+    function cycleRow(room, key) {
+        if (!room.rot || typeof key !== 'string' || !HUMAN_KEY.test(key) || !room.players.has(Number(key.slice(1)))) return null;
+        return room.rot.cycle.rows[key] ??= { k: 0, d: 0, caps: 0, rets: 0, waves: 0, pts: 0 };
+    }
+    /** The cycle table's share of a scoring event: human `key`'s `field` (k, d, caps, rets, waves; null: none) one up and its points by `points`. Nothing outside a rotation room. */
+    function addCycle(room, key, field, points = 0) {
+        const row = cycleRow(room, key);
+        if (!row) return;
+        if (field) row[field]++;
+        row.pts += points;
+    }
+    /**
+     * What the end of a rotation room's last step adds to its results (MATCH end): the cycle — its number, the table as it
+     * stands (a copy: a pilot leaving under the results changes nothing that was announced), the winners (everyone tied on
+     * the most points, in join order; nobody when nobody scored) and their XP bonus (none without a winner) — and how much
+     * longer these results last (cycleMs, the winner's screen). The bonus is never paid here (payXp refuses outside a live
+     * match, T-04-35): each client commits it once per cycle. Nothing for any other end; a one-step rotation ends a cycle
+     * with every match. switchStep empties the table only after these results have run out.
+     */
+    function cycleEnd(room) {
+        const rot = room.rot;
+        if (!rot || rot.idx !== rot.steps.length - 1) return null;
+        const winners = cycleWinners(rot.cycle.rows), ms = Math.max(0, Math.round(+match.cycleMs || 0));
+        return { cycle: { n: rot.cycle.n, rows: structuredClone(rot.cycle.rows), winners, bonus: winners.length ? CYCLE_BONUS_XP : 0, ms }, cycleMs: ms };
+    }
+    /**
      * A rotation room's results are over: on to its next step (after the last one: the first again). Exactly this order —
      * each line reads only what the lines before it set:
      *   1. the step's index — past the last step it is the first again, and a new cycle begins with an empty table (the
@@ -1295,7 +1335,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             sendFlags(room, ev);
             room.objective?.onFlagEvent(ev);
             if (ev.type === 'capture') scoreCapture(room, ev.team, ev.by);
-            else if (ev.type === 'return' && ev.by !== null) payXp(room, ev.by, CTF_XP.return, 'objective'); // payXp pays humans only
+            else if (ev.type === 'return' && ev.by !== null) { payXp(room, ev.by, CTF_XP.return, 'objective'); addCycle(room, ev.by, 'rets', CYCLE_POINTS.return); } // both for humans only
         }
         if (flak.length) shell(room, flak);
         sendRadio(room);
@@ -1323,7 +1363,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
             allies: allies.length, planes };
         for (const ev of room.run.step(dtMs, ctx)) {
             if (ev.type === 'cleared') {
-                for (const c of room.players.values()) payXp(room, `p${c.id}`, COOP_XP.wave * ev.w, 'objective');
+                for (const c of room.players.values()) { payXp(room, `p${c.id}`, COOP_XP.wave * ev.w, 'objective'); addCycle(room, `p${c.id}`, 'waves', CYCLE_POINTS.wave); }
                 log(paint('36', `≋ wave ${ev.w} cleared`) + paint('2', ` · ${room.key}`));
                 continue;
             }
@@ -1381,7 +1421,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
     function winRun(room) {
         const done = room.run.onBossDefeated();
         if (!done) return;
-        for (const p of room.players.values()) payXp(room, `p${p.id}`, COOP_XP.boss, 'objective');
+        for (const p of room.players.values()) { payXp(room, `p${p.id}`, COOP_XP.boss, 'objective'); addCycle(room, `p${p.id}`, null, CYCLE_POINTS.boss); }
         for (const b of done.removed) broadcast(room, MSG.BOT_DOWN, { bot: b.id, name: b.name, team: 1 - (modeOf(room).humanTeam ?? 0), gone: true });
         sendRoster(room);
         broadcast(room, MSG.WAVE, room.run.snapshot());
@@ -1439,6 +1479,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         room.score[team]++;
         room.objective?.setScore(room.score); // D-15: two captures apart, one bot of each team changes sides of the field
         payXp(room, carrierKey, CTF_XP.capture, 'objective'); // before the limits, so the deciding capture is on the ledger
+        addCycle(room, carrierKey, 'caps', CYCLE_POINTS.capture); // … and in a rotation room's cycle table (a human carrier's)
         broadcast(room, MSG.SCORE, { score: room.score, stats: room.stats });
         log(paint('1;36', `⚑ ${pilotName(room, carrierKey)} captures for ${team ? 'Blue' : 'Red'} ${room.score.join(' : ')}`) + paint('2', ` · ${room.key}`));
         checkLimits(room, carrierKey);
@@ -1516,6 +1557,8 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
         if (fits(victim)) rec(victim, victimTeam).d++;
         const credited = !!killer && killer !== victim && !(modeOf(room).teams && killerTeam === victimTeam);
         if (credited && fits(killer)) rec(killer, killerTeam).k++;
+        addCycle(room, victim, 'd'); // a rotation room's cycle table (humans only): a death is counted, a credited kill is a point
+        if (credited) addCycle(room, killer, 'k', CYCLE_POINTS.kill);
         broadcast(room, MSG.SCORE, { score: room.score, stats: room.stats });
         return credited;
     }
