@@ -605,19 +605,29 @@ Every discrete in-repo value this research leans on, quoted from the file as rea
 | A11 | Hard-solid re-check on the server with radius minus 2 never false-positives against honest clients | Pattern 1 | A rare unfair server kill; the fallback is to drop the server re-check (client stays authoritative) |
 | A12 | Exit criteria numbers for the bot spike (0.8 captures, 10 / 16, team balance within 25 %) | Pattern 4 | Re-baseline after the first spike run |
 
-## Open Questions
+## Open Questions (RESOLVED)
+
+Every item below was settled in `08-CONTEXT.md` (2026-10-11) or assigned to Phase 8.1 by the three-part split (D-22); the resolution follows each item.
 
 1. **Reload versus swap at rotation steps.**
    - What we know: a reload loses the pilot's team and cycle row (server.mjs:432), violating MATCH-05; a rebuild is impossible (seeded Math.random); park / show is feasible but unproven.
    - What's unclear: the leak surface of parking (Pattern 6, list).
    - Recommendation: do the park spike as the first plan of the client half; keep "pure CTF first, rotation later" as the fallback. Confirm with the owner that an in-page swap is required for rotation (D-15 says so).
+   - RESOLVED: D-15 requires the in-page swap; it is Phase 8.1's work (CONTEXT.md "Phase 8.1 (next)"). Phase 8 ships the server half (worldOf per rotation step, Plan 06) that the swap consumes.
 2. **Room scale.** Recommendation A1 (330 u/m). Alternative: a smaller room with a longer weaving route. Needs the owner's nod because it fixes furniture size and the ceiling plumbing.
+   - RESOLVED: CONTEXT.md "Claude's Discretion" accepts 330 u/m as the starting point, tuned by the bot-vs-bot balance run (Plans 01, 03).
 3. **Rotation default.** Should the default rotation's CTF step (and the `rotation:lobby` room) use the bedroom? Recommended no for v1 (keeps about 200 islands assertions); one data change later.
+   - RESOLVED: D-24 — the always-open rotation room keeps its CTF step on the islands; a creator-built rotation may pick the bedroom per CTF step (Plan 05's rot field).
 4. **Medkits indoors?** Recommended none in v1; confirm.
+   - RESOLVED: CONTEXT.md "Claude's Discretion" — no medkits or other pickups indoors in this version.
 5. **Fan crossing.** A ceiling fan's disc is horizontal, so "flying through the fan" means climbing or diving through it. Is a bot route through the disc wanted at all (D-11 says yes), and is a vertical crossing acceptable for bots (turn radius 43-54 u makes it a tight loop)? Recommended: author it as a route with a hold gate, expect some losses, and keep the 100+ u gap above the blades as the safe alternative.
+   - RESOLVED: D-23 — one bot route through the blades with a wait-for-the-gap gate, the open space above the fan as the normal route, a few losses accepted (Plan 03).
 6. **Phase split** (see "Phase size and recommended split").
+   - RESOLVED: D-22 — three phases 8 / 8.1 / 8.2, agreed with the owner on 2026-10-11; ROADMAP carries 08.1 and 08.2.
 7. **A page opened on a bedroom room still builds the islands world first.** Acceptable for v1 (load time and memory)? A later `?map=` shortcut can skip it.
+   - RESOLVED for this phase: a client concern of Phase 8.1 (the in-page world swap); Phase 8 renders nothing. Carry into 08.1's context.
 8. **Soft numbers** (HP cost, bounce, which objects are soft: bedding, curtain, plush, beanbag) and scorch fade: pick starting values in the plan, tune at UAT.
+   - RESOLVED: CONTEXT.md "Claude's Discretion" (soft-surface HP cost and bounce, which soft objects exist) — Plan 02 sets SOFT_HP 8, SOFT_CD 30 frames, SOFT_SLOW 0.6; Plan 01's data makes the mattress, the curtain and a plush toy soft; scorch fade is Phase 8.2's (D-09, informational).
 
 ## Environment Availability
 

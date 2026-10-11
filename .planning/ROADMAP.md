@@ -303,10 +303,29 @@ Phases run in numeric order: 1 → 2 → 3 → 4 → 5 → 6. Phases 5 and 6 tou
 **Goal:** The bedroom arena exists as shared data and plays capture the flag headlessly: a solid-volume collision engine and the authored room (furniture with flyable gaps, hard and soft surfaces, a turning ceiling fan), an authored server world, bots that fly marked routes through the passages, and a Map rule on CTF rooms. Proven by headless tests, with no rendering. First of three parts (8, 8.1, 8.2; split agreed with the owner on 2026-10-11). The map as a whole: An objective-mode CTF arena that replaces the islands with a teenager's bedroom in the Airfix Dogfighter style: the planes read as realistic toy planes. Room about 2.5 m × 5 m: a bed (~2 m along the narrow wall) with bedding and a window above it, the door beside the bed, a desk opposite with an RGB PC under it, a Razer mouse and an RGB keyboard with a radial lighting program, a giant office chair, a chandelier with a ceiling fan and hanging trinkets, rock-band posters on the walls (some with folded corners), random toys on the floor. Obstacles and narrow acrobatic passages the planes must fly through for power plays and tricks; one balanced map is enough for tests. Builds on Phase 4's rule that flags, bounds and bot routes come from map data (owner, 2026-10-10).
 **Requirements**: TBD
 **Depends on:** Phase 4 (arena data, D-06). Formerly listed Phase 7; the owner started this phase ahead of it on 2026-10-11.
-**Plans:** 0 plans
+**Plans:** 7 plans
 
 Plans:
-- [ ] TBD (run /gsd-plan-phase 8 to break down)
+**Wave 1**
+- [ ] 08-01-PLAN.md — Tracer: solid-volume engine (src/sim/solids.js), authored greybox data (src/sim/bedroom.js), ARENAS.bedroom, createAuthoredWorld, a bot dies on hard furniture in roomSim; tests/solids.mjs in test:sim
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 08-02-PLAN.md — Bots and bot weapons play by the solids: optional world.volume hooks in ace.js / aceMissile.js (aceTrace exact), avoid / blocked / soft bounce in roomSim, bullets, missiles and ghosts stop on furniture
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 08-03-PLAN.md — Bot navigation spike: routes through the under-bed and under-desk passages, fan gate with a hold, passage exits, hunt / defend loops, reachability flood fill, ctf-balance --map bedroom
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 08-04-PLAN.md — The flag plays by the room: landing spots with approach chains (flags.mjs), behaviour checks for routes / passages / fan / exits / loops, the bedroomCaptureRate gate and the 128-seed fairness report
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 08-05-PLAN.md — The Map rule and protocol 14: MODES.ctf.maps, cleanRules map, LOBBY_RULES (ctf lobby = bedroom), rot ctf field, arenaFor(modeRow, rules), arenaWire + arenaHash, keepOutSites for authored arenas
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 08-06-PLAN.md — The server plays the bedroom: arenaOf / worldOf, authored world per room and per rotation step with no World Manifest, pose re-check against hard solids and the room's ceiling, WELCOME / MODE descriptor, mp-server checks, MULTIPLAYER.md v14
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [ ] 08-07-PLAN.md — Phase gate: sim-bench --map bedroom, every suite on the finished tree (lint, check, test:sim, test:mp, islands md5, bedroom 128-seed report, aceTrace, browser suites), numbers for 8.1
 
 ### Phase 08.1: Bedroom in the Browser (Greybox) (INSERTED)
 
