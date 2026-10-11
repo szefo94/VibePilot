@@ -3,11 +3,11 @@ gsd_state_version: "1.0"
 current_phase: 04
 current_phase_name: Capture the Flag, Co-op Waves and Rotation
 status: verifying
-stopped_at: Completed 04-11-PLAN.md
-last_updated: "2026-10-11T09:58:11.475Z"
+stopped_at: Phase 8 context gathered
+last_updated: "2026-10-11T12:46:22.486Z"
 last_activity: 2026-10-10
 last_activity_desc: Phase 04 execution started
-state_head: debb2d9de3b6cc6adb438d5ac312798451273029
+state_head: f55420a0329b147816fb42da99cba93d35884e8e
 progress:
   total_phases: 8
   completed_phases: 2
@@ -331,6 +331,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-11T09:58:11.428Z
-Stopped at: Completed 04-11-PLAN.md
-Resume file: None
+Last session: 2026-10-11T12:46:22.390Z
+Stopped at: Phase 8 context gathered
+Resume file: .planning/phases/08-bedroom-ctf-map/08-CONTEXT.md
