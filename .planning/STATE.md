@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 08
 current_phase_name: Bedroom CTF Map
 status: executing
-stopped_at: Completed 08-03-PLAN.md
-last_updated: "2026-10-11T17:58:06.834Z"
+stopped_at: Completed 08-04-PLAN.md
+last_updated: "2026-10-11T18:42:42.236Z"
 last_activity: 2026-10-11
 last_activity_desc: Phase 08 execution started
-state_head: 934274806e52906885a484dbcf38cda6f00a0cfe
+state_head: 76d8ab1586a75ac833fc8b05c7536a8059b27bc9
 progress:
   total_phases: 10
   completed_phases: 2
   total_plans: 57
-  completed_plans: 49
+  completed_plans: 50
   percent: 20
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-10-02)
 ## Current Position
 
 Phase: 08 (Bedroom CTF Map) — EXECUTING
-Plan: 4 of 7
+Plan: 5 of 7
 Status: Ready to execute
 Last activity: 2026-10-11 — Phase 08 execution started
 
@@ -108,6 +108,7 @@ Progress: [██░░░░░░░░] 20%
 | Phase 08 P01 | 30min | 3 tasks | 9 files |
 | Phase 08 P02 | 20 min | 3 tasks | 5 files |
 | Phase 08 P03 | 82min | 3 tasks | 9 files |
+| Phase 08 P04 | 40min | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -320,6 +321,11 @@ Recent decisions affecting current work:
 - [Phase 08]: 08-03: the fan gate is an arc - the bot crosses where no blade is due, reads its own line before committing and holds beside the disc only when that fails; both teams climb through; roomSim avoid() leaves the blades alone for a bot timing a pass (bot.throughFan)
 - [Phase 08]: 08-03: the bedroom's attack.commitR is the whole room (1500) - an attacker on its route to a flag that is home fights nobody; each attacker life flies the next of the three routes
 - [Phase 08]: 08-03: bedroom spike on seeds 1..16 - 1.0 captures a match, 10 of 16 with a capture, 0 wall deaths, 0.026 furniture and 0.016 fan deaths a bot-minute; floor and all targets met on the second recorded run
+- [Phase 08]: 08-04: a dropped flag in the bedroom settles only on a marked landing spot it can fall onto (spot.y at or below the release height, a clear drop column) - straight down, a slide of up to SLIDE_MAX 150, else home at once with reason 'outside'; taken only when the arena row has landings, so the islands are byte-identical
+- [Phase 08]: 08-04: eleven landing spots (the bedding round the Red pole and at the bed's north-east corner, the desk top round the Blue pole and left of the keyboard, the chair's seat, six floor areas), each with a three-node approach chain that descends and gives the low pass its direction
+- [Phase 08]: 08-04: in a room with landing spots every leg of the loose-flag chase is a rally (flyTo), the flag's own point too - straight at a flag still above its spot's chain, by the chain from its first node (or from the leg a bot is beside) to one under its top, and every pass at a landed flag from the chain's lowest node
+- [Phase 08]: 08-04: bedroomCaptureRate gates the bedroom in npm run test:mp - RATE_MIN_B 1.0, WITH_MIN_B 12, SOLID_MAX_B 0.06, set by the plan's rule from seeds 1..16 on this tree (1.38 a match, 14 of 16, 0.042 furniture deaths a bot-minute); the team split is not gated there
+- [Phase 08]: 08-04: fairness over seeds 1..128 is 66 : 83 (balance 0.114, fair by fairSplit); two of that run's eight 16-seed blocks score under the gate's thresholds, so a change that reshuffles the draws is re-measured and the rule re-applied
 
 ### Pending Todos
 
@@ -349,6 +355,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-11T17:58:06.780Z
-Stopped at: Completed 08-03-PLAN.md
+Last session: 2026-10-11T18:42:34.942Z
+Stopped at: Completed 08-04-PLAN.md
 Resume file: None

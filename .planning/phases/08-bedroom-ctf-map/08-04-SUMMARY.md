@@ -154,7 +154,7 @@ coverage:
     rationale: "The rule was applied as written and the committed run passes it, but seeds 1..16 came out about one standard error above the 128-seed mean. A later change that reshuffles the draws can trip the gate with no regression behind it; whether to keep the rule's margins is the owner's or the planner's call, not a test's"
 
 # Metrics
-duration: 44min
+duration: 40min
 completed: 2026-10-11
 status: complete
 ---
@@ -165,9 +165,9 @@ status: complete
 
 ## Performance
 
-- **Duration:** 44 min
+- **Duration:** 40 min
 - **Started:** 2026-10-11T18:01:02Z
-- **Completed:** 2026-10-11T18:45:00Z
+- **Completed:** 2026-10-11T18:41:20Z
 - **Tasks:** 3 (landing spots with TDD; the chase and the behaviour checks; the gate)
 - **Files modified:** 5
 - **Model:** opus (`src/sim/`, `server/sim/`)
@@ -267,7 +267,7 @@ I chose the spots' layout on seeds the gate does not use. Every run, 64 matches 
 | **3: eleven spots, long chains with a direction (committed)** | 17..80 | 1.33 | 56 | 38 : 47 | 0.042 | 42 | 25 |
 | **3** | 81..144 | 1.05 | 44 | 30 : 37 | 0.046 | 39 | 31 |
 
-Over 17..144: none 1.23 and 74 : 83; layout 1 1.35 and 86 : 86; layout 3 (committed) 1.19 and 68 : 84. One standard error of perMatch on 128 seeds is about 0.07 to 0.1, so these three are not told apart by the capture rate. I committed layout 3, which did not score highest, because its chains give each low pass a direction with open air beyond the flag, and in lone flights nothing was downed on it (layout 1 lost one bot to the wall in the east strip, an earlier join rule three). The fewer spots a layout has, the more flags go home at once and the wider the team split ran in these samples (28 : 46 with the east strip unmarked).
+Over 17..144: none 1.23 and 74 : 83; layout 1 1.35 and 86 : 86; layout 3 (committed) 1.19 and 68 : 84. One standard error of perMatch on 128 seeds is about 0.07 to 0.1, so these three are not told apart by the capture rate. I committed layout 3, which did not score highest, because its chains give each low pass a direction with open air beyond the flag, and in lone flights nothing was downed on it (layout 1 lost one bot to the wall in the east strip in such flights). The runs of layouts 1 and 2 predate deviation 3's fix, which changed no number of layout 3. The fewer spots a layout has, the more flags go home at once and the wider the team split ran in these samples (28 : 46 with the east strip unmarked).
 
 ## Gates run and their measured results
 
@@ -351,8 +351,8 @@ Against 379 carrier downs of a 64-match sample (seeds 17..80, the tree without l
 
 **2. [Rule 1 - Bug] The chain is for a low flag, and it is joined at its first node**
 - **Found during:** Task 2, lone flights
-- **Issue:** the plan sends every chaser down the chain for a falling flag as for a landed one, entering "at the nearest node". Two faults. A bot flew the chain to the floor under a flag still 250 u up and climbed back to it (touches came only after about 28 s, when the flag was nearly down). And a bot that joined at the chain's lowest node arrived there on any heading and turned for the flag inside the 150 u strip by the east wall: 3 of 8 lone flights at one east spot and 1 at the other ended on the wall or the chair.
-- **Fix:** the three rules under "Decisions Made". With them no lone flight in the 3 x 11 x 8 grid I flew (landed, falling from 150 and from 350 over each spot, eight starts) lost a bot.
+- **Issue:** the plan sends every chaser down the chain for a falling flag as for a landed one, entering "at the nearest node". Two faults. With the chain flown for a falling flag too, a flag let go 350 u over a floor spot was mostly touched only after 27 to 33 s, when it was nearly down (I did not trace those flights; the chain leads to the floor while the flag is still up). And a bot that joined at the chain's lowest node arrived there on any heading and turned for the flag inside the 150 u strip by the east wall: I traced two such flights into the wall, in all, 3 of 7 lone flights at a landed flag on one east spot and 1 of 7 on the other ended on the wall or the chair (four more with the flag still falling).
+- **Fix:** the three rules under "Decisions Made". With them no lone flight I flew on the committed layout lost a bot: a landed flag and one falling from 150 and from 350 u over each of the eleven spots, from each of eight starts that lies within `CHASE_R` of it. Two of those flights, both at `chair.seat`, did not reach the flag within their 45 s.
 - **Files modified:** server/sim/roles.mjs
 - **Verification:** `bedroomChaseApproach` (first node from afar, the leg's end from beside the chain, straight at a flag above the chain, round again through the lowest node); two mutations of the join and the round-again rule each fail it
 - **Commit:** `17aab2e`
@@ -412,9 +412,9 @@ Against 379 carrier downs of a 64-match sample (seeds 17..80, the tree without l
 - A hand-placed bot with `role: 'defend'` alone on its team is dealt `attack` (the quota of one pilot); add an attacker beside it.
 - `snapshot()` rounds to two decimals: compare a slid `p0` with a tolerance of 0.01.
 - The flag's parachute falls through the fan's disc: the fan is not in `floorAt`, and the engine does not model the two meeting.
-- Bots cannot fly level lower than about 40 u over a surface (the look-ahead rays), and a flag's cylinder reaches 41 u over it. A landed flag is touched on a descending pass; that is why the chains end 35 u up and 76 to 110 u out.
+- A bot in level flight keeps well clear of a surface: in the one flight I traced, a bot aiming 16 u over the desk top levelled out 43 u over it (plan 02's look-ahead rays push it up), and a flag's cylinder reaches 41 u over the surface. A landed flag is touched on a descending pass; that is why the chains end 35 u up and 76 to 110 u out.
 - From the hunters' loop a lone bot needs 16 to 42 s to a landed flag and the flag goes home after 30 s on the ground. Most flags are touched in the air (M128: 632 by touch, 12 by the timer).
-- `chair.seat` is the hardest spot: a pocket with the back to the south. Lone flights reach it in 12 to 43 s depending on the start.
+- `chair.seat` is the hardest spot: a pocket with the back to the south. Lone flights at a flag landed there took 15 to 43 s depending on the start, and from one start more than 45 s.
 
 **The gate**
 
