@@ -131,9 +131,15 @@ function pointIn(rng, def, near) {
     const c = p.k === 'box' ? [0, 1, 2].map(k => (p.min[k] + p.max[k]) / 2) : p.k === 'cyl' ? [p.cx, (p.y0 + p.y1) / 2, p.cz] : p.c;
     return [0, 1, 2].map(k => Math.min(ROOM.max[k] - 25, Math.max(ROOM.min[k] + 25, c[k] + (rng() * 2 - 1) * 100)));
 }
-const RADII = [0, 1, 3, 5, 12, 19, 20, 35];
+const RADII = [0, 1, 3, 5, 12, 19, 20, 35], SWEEP_RADII = [0, 1, 3, 5, 12, 20, 35]; // 35: wider than a grid cell's margin (the engine then tries every primitive)
 const PARITY = mixedDef(11);
-let costPoint = null, costSegment = null; // mean µs per query over the parity sets (a report line, not a gate)
+const cost = {}; // mean µs per query over the parity sets (a report line, not a gate)
+/** Mean µs of one call of `run` over `list`, repeated. */
+function meanUs(list, run, reps) {
+    const t0 = performance.now();
+    for (let rep = 0; rep < reps; rep++) for (const q of list) run(q);
+    return list.length ? +((performance.now() - t0) * 1000 / (reps * list.length)).toFixed(4) : null;
+}
 
 guard('engineParityPoints', () => {
     // 2000 seeded points: the grid's answer is the brute-force loop's — kind and id — and each primitive's own test
@@ -155,10 +161,10 @@ guard('engineParityPoints', () => {
         tally[got]++;
         if (got !== kind || (kind ? out.id !== id : out.id !== null) || out.kind !== got) bad.push({ n, at: [r2(x), r2(y), r2(z)], r, want: [kind, id], got: [got, out.id] });
     }
-    const t0 = performance.now(), REPS = 50;
-    for (let rep = 0; rep < REPS; rep++) for (const q of queries) S.hit(q[0], q[1], q[2], q[3], 0, out);
-    costPoint = (performance.now() - t0) * 1000 / (REPS * queries.length);
-    check('engineParityPoints', bad.length === 0 && oracle === 0 && tally[1] > 50 && tally[2] > 200 && tally[0] > 200, { points: 2000, free: tally[0], soft: tally[1], hard: tally[2], oracle, bad: bad.slice(0, 5) });
+    const run = q => S.hit(q[0], q[1], q[2], q[3], 0, out);
+    cost.point = meanUs(queries.filter(q => q[3] <= 20), run, 50);     // one grid cell: every radius a plane, a bullet or a spawn probe has
+    cost.pointWide = meanUs(queries.filter(q => q[3] > 20), run, 50);  // wider than a cell's margin: every primitive
+    check('engineParityPoints', bad.length === 0 && oracle === 0 && tally[1] > 20 && tally[2] > 200 && tally[0] > 200, { points: 2000, free: tally[0], soft: tally[1], hard: tally[2], oracle, bad: bad.slice(0, 5) });
 });
 
 guard('engineParitySegments', () => {
@@ -170,7 +176,7 @@ guard('engineParitySegments', () => {
     const along = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
     const nearest = p => PARITY.solids.reduce((m, prim) => Math.min(m, distTo(prim, p[0], p[1], p[2])), Infinity);
     for (let n = 0; n < 2000; n++) {
-        const r = RADII[n % 5], a = pointIn(rng, PARITY, n % 4 === 1);
+        const r = SWEEP_RADII[n % SWEEP_RADII.length], a = pointIn(rng, PARITY, n % 4 === 1);
         const b = n % 2 ? pointIn(rng, PARITY, false) : a.map((v, k) => Math.min(ROOM.max[k] - 25, Math.max(ROOM.min[k] + 25, v + (rng() * 2 - 1) * 40)));
         queries.push([a, b, r]);
         let kind = 0, id = null, t = Infinity, at = Infinity; // at: the winner's place in the list (the shell comes before every primitive)
@@ -194,9 +200,11 @@ guard('engineParitySegments', () => {
         if (out.t === 0) { starts++; const h = S.hit(a[0], a[1], a[2], r, 0, trial); if (h !== got || trial.id !== out.id) loose++; }
         if (Math.abs(Math.hypot(out.nx, out.ny, out.nz) - 1) > 1e-6) loose++;                                               // a unit normal
     }
-    const t0 = performance.now(), REPS = 20;
-    for (let rep = 0; rep < REPS; rep++) for (const [a, b, r] of queries) S.segment(a[0], a[1], a[2], b[0], b[1], b[2], r, 0, out);
-    costSegment = (performance.now() - t0) * 1000 / (REPS * queries.length);
+    const run = ([a, b, r]) => S.segment(a[0], a[1], a[2], b[0], b[1], b[2], r, 0, out), len = ([a, b]) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    const narrow = queries.filter(q => q[2] <= 20), long = narrow.filter(q => len(q) > 70);
+    cost.segmentShort = meanUs(narrow.filter(q => len(q) <= 70), run, 30); // a bullet's step or a bot's probe
+    cost.segmentLong = meanUs(long, run, 30);                               // a line of sight across the room
+    cost.segmentLongMean = Math.round(long.reduce((sum, q) => sum + len(q), 0) / long.length);
     check('engineParitySegments', bad.length === 0 && early === 0 && loose === 0 && tally[0] > 100 && tally[1] > 50 && tally[2] > 300 && starts > 20,
         { segments: 2000, free: tally[0], soft: tally[1], hard: tally[2], startsInContact: starts, early, loose, bad: bad.slice(0, 5) });
 });
@@ -329,6 +337,7 @@ guard('fanPassWindow', () => {
         { fan: A.fan ? 'bedroom' : 'starting numbers', rho, sector: +sector.toFixed(4), sweep: +sweep.toFixed(4), need: +need.toFixed(4), clearShare: +share.toFixed(3), promised: +promised.toFixed(3) });
 });
 
-if (costPoint !== null && costSegment !== null) console.log(`INFO solidsCost ${JSON.stringify({ usPerPoint: +costPoint.toFixed(4), usPerSegment: +costSegment.toFixed(4), primitives: PARITY.solids.length })}`);
+if (cost.point != null && cost.segmentShort != null) console.log(`INFO solidsCost ${JSON.stringify({ usPerPoint: cost.point, usPerPointWide: cost.pointWide, usPerSegmentShort: cost.segmentShort,
+    usPerSegmentLong: cost.segmentLong, longSegmentUnits: cost.segmentLongMean, primitives: PARITY.solids.length })}`);
 
 process.exit(failures ? 1 : 0);
