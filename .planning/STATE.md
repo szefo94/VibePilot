@@ -2,17 +2,17 @@
 gsd_state_version: "1.0"
 current_phase: 08
 current_phase_name: Bedroom CTF Map
-status: executing
-stopped_at: Completed 08-06-PLAN.md
-last_updated: "2026-10-11T20:33:14.325Z"
+status: verifying
+stopped_at: Completed 08-07-PLAN.md
+last_updated: "2026-10-11T21:14:50.549Z"
 last_activity: 2026-10-11
 last_activity_desc: Phase 08 execution started
-state_head: 891edadfb040adca18f197a9f77ca4b19ccdf3c0
+state_head: e0f8c9083ca5e13f8b251c7e18eadba856f8241f
 progress:
   total_phases: 10
   completed_phases: 2
   total_plans: 57
-  completed_plans: 52
+  completed_plans: 53
   percent: 20
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-10-02)
 
 Phase: 08 (Bedroom CTF Map) — EXECUTING
 Plan: 7 of 7
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-10-11 — Phase 08 execution started
 
 Progress: [██░░░░░░░░] 20%
@@ -111,6 +111,7 @@ Progress: [██░░░░░░░░] 20%
 | Phase 08 P04 | 40min | 3 tasks | 5 files |
 | Phase 08 P05 | 91min | 2 tasks | 6 files |
 | Phase 08 P06 | 20min | 3 tasks | 3 files |
+| Phase 08 P07 | 60 min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -335,6 +336,8 @@ Recent decisions affecting current work:
 - [Phase 08]: 08-05: tests/mp-browser.mjs ctfCreateRoomLabel expects map 'islands' in a ctf room's rules (a file outside the plan's list: the Map rule made its whole-object comparison stale); the browser suite ran 83 of 84 three times today with a different check failing each time (rotationCycleScreen, rotationSwitchOnClient on this tree; coopWaveHud on the tree before the plan) - see the phase's deferred-items.md
 - [Phase 08]: 08-06: a pure authored room's room.world is the authored world; a rotation room keeps its manifest world and worldOf(room) hands the bedroom step its own (WORLD_HASH ignored only for a pure authored room)
 - [Phase 08]: 08-06: the server re-checks an accepted human pose against hard solids with radius SOLID_RECHECK_R 1 (client crash test is 3); the fan and soft solids never down a human on the server
+- [Phase 08]: 08-07: bedroom sim-bench room includes the flag engine and objective layer (22.47 us/room-step vs islands 9.75, ratio 2.30; the Pi figure is an assumption, factor 3-5 not measured)
+- [Phase 08]: 08-07: HOLD - do not push master until Phase 8.1 ships; one-value revert LOBBY_RULES.ctf.map = 'islands' in src/net/protocol.js
 
 ### Pending Todos
 
@@ -366,6 +369,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-11T20:33:14.269Z
-Stopped at: Completed 08-06-PLAN.md
+Last session: 2026-10-11T21:14:50.479Z
+Stopped at: Completed 08-07-PLAN.md
 Resume file: None
