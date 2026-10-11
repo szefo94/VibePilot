@@ -44,6 +44,15 @@
  *                            soft line the ace bends its heading back inside, as it does at the map edge. Absent in
  *                            single-player and TDM: without world.arena the brain runs exactly the instructions it did
  *                            and draws no rng value more
+ *   volume?                  optional { ceiling, groundMargin, ceilingMargin, patrolY, avoid(p, fwd, aheadUnits, des),
+ *                            blocked(a, b) }: a room with a roof of its own and solid things in it (the multiplayer bedroom).
+ *                            ceiling replaces ceilingLevel in the altitude limit and the roof; groundMargin and ceilingMargin
+ *                            replace RIVAL's; patrolY is the height its own patrol waypoints are drawn around; avoid bends the
+ *                            desired heading `des` away from what lies within aheadUnits along `fwd` (it must not normalise);
+ *                            blocked(a, b) → true when something solid lies between two points: such a target is not newly
+ *                            seen and no missile lock builds on it. Only the multiplayer bedroom room sets world.volume;
+ *                            single-player and the islands never do, so without it the brain runs exactly the instructions it
+ *                            did and draws no rng value more
  * Vectors passed to callbacks are scratch: copy them, never keep them.
  */
 import { MAP_BOUNDARY, RIVAL, acceleration, bombAoERadius, bombDamage, ceilingLevel, deceleration, gravity, groundLevel, maxPitchRate, maxRollRate, maxSpeed, maxYawRate, minSpeed, napalmDamage, napalmRadius, rotAccel, waterLevel } from '../config.js';
@@ -119,6 +128,7 @@ function acquire(ace, range, world) {
         const d = _tmp.length();
         if (d > range || d >= bestD) continue;
         if (d > RIVAL.nearAwareness && _fwd.dot(_tmp.divideScalar(d)) < cosCone) continue; // behind or beside: not seen
+        if (world.volume?.blocked(pos, t.position)) continue; // behind something solid: not seen (only a room with world.volume)
         best = t; bestD = d;
     }
     ace.ai.targetId = best ? best.id : null;
@@ -197,7 +207,8 @@ export function stepAce(ace, dt, world) {
     world.onMoved?.(ace);
 
     // 5. Same hard limits that end the player's run: ground, ceiling, map edge
-    if (pos.y > ceilingLevel - 2) pos.y = ceilingLevel - 2; // the same altitude limit as the player
+    const vol = world.volume, ceil = vol?.ceiling ?? ceilingLevel; // a room with world.volume has its own ceiling
+    if (pos.y > ceil - 2) pos.y = ceil - 2; // the same altitude limit as the player
     if (pos.y < world.heightAt(pos.x, pos.z) + 1.5 || Math.abs(pos.x) > MAP_BOUNDARY || Math.abs(pos.z) > MAP_BOUNDARY) {
         ace.crashed = true;
         world.crash(ace);
@@ -270,16 +281,17 @@ function avoidTraffic(ace, T, des, world) {
 
 /** Bend the desired heading away from the floor, ceiling and map edge (look-ahead), and back inside the world's arena when it has one. */
 function applySafety(ace, des, world) {
-    const p = ace.group.position;
+    const p = ace.group.position, vol = world.volume; // vol: only a room with solids of its own sets it
     _tmp.set(0, 0, 1).applyQuaternion(ace.group.quaternion);
     const ahead = ace.fl.speed * 60 * RIVAL.safetyLookahead, yAhead = p.y + _tmp.y * ahead;
     // Floor: the terrain under the ace, halfway and all the way along its look-ahead (its gentle pitch rate needs room)
-    const floor = Math.max(world.heightAt(p.x, p.z), world.heightAt(p.x + _tmp.x * ahead / 2, p.z + _tmp.z * ahead / 2), world.heightAt(p.x + _tmp.x * ahead, p.z + _tmp.z * ahead)) + RIVAL.groundMargin, roof = ceilingLevel - RIVAL.ceilingMargin;
+    const floor = Math.max(world.heightAt(p.x, p.z), world.heightAt(p.x + _tmp.x * ahead / 2, p.z + _tmp.z * ahead / 2), world.heightAt(p.x + _tmp.x * ahead, p.z + _tmp.z * ahead)) + (vol?.groundMargin ?? RIVAL.groundMargin), roof = (vol?.ceiling ?? ceilingLevel) - (vol?.ceilingMargin ?? RIVAL.ceilingMargin);
     if (p.y < floor || yAhead < floor) des.y = Math.max(des.y, _tmp.y < -0.2 ? 0.9 : 0.5); // diving: pull harder
     else if (p.y > roof || yAhead > roof) des.y = Math.min(des.y, -0.3);
     const lim = MAP_BOUNDARY * RIVAL.boundaryFrac;
     if (Math.abs(p.x) > lim || Math.abs(p.z) > lim) des.lerp(_tmp2.set(-p.x, 0, -p.z).normalize(), 0.6);
     if (world.arena && world.arena.outsideSoft(p)) des.lerp(world.arena.inward(p, _tmp2), 0.6); // only a multiplayer arena room sets world.arena
+    vol?.avoid(p, _tmp, ahead, des); // away from the solids ahead; _tmp is still the nose (the lines above write _tmp2 only)
     des.normalize();
 }
 
@@ -391,7 +403,8 @@ function fireGuns(ace, T, dist, world) {
 /** Missiles need the target held in a cone for mslLockTime — the HUD shows "ACE LOCKING" meanwhile (the tell). */
 function updateMissileLock(ace, T, dist, offBore, dt, world) {
     const w = ace.wpn;
-    const ok = w.mslAmmo > 0 && w.mslCd <= 0 && dist > RIVAL.mslRangeMin && dist < RIVAL.mslRangeMax && offBore < RIVAL.mslLockCone;
+    const ok = w.mslAmmo > 0 && w.mslCd <= 0 && dist > RIVAL.mslRangeMin && dist < RIVAL.mslRangeMax && offBore < RIVAL.mslLockCone
+        && !world.volume?.blocked(ace.group.position, T.position); // no lock through something solid (only a room with world.volume)
     w.lock = ok ? w.lock + dt : Math.max(0, w.lock - 2 * dt);
     if (!ok || w.lock < world.tier(ace).mslLockTime) return;
     w.lock = 0; w.mslCd = RIVAL.mslCooldown;
@@ -479,7 +492,7 @@ function patrolPoint(ace, world) {
     }
     if (!ai.waypoint || ai.waypoint.distanceToSquared(pos) < 200 ** 2) {
         const c = ace.patrol?.center, r = ace.patrol?.radius ?? MAP_BOUNDARY * RIVAL.patrolRadius;
-        ai.waypoint = new Vector3((c?.x ?? 0) + (world.rng() * 2 - 1) * r, (groundLevel + ceilingLevel) / 2 + (world.rng() - 0.3) * 60, (c?.z ?? 0) + (world.rng() * 2 - 1) * r);
+        ai.waypoint = new Vector3((c?.x ?? 0) + (world.rng() * 2 - 1) * r, (world.volume?.patrolY ?? (groundLevel + ceilingLevel) / 2) + (world.rng() - 0.3) * 60, (c?.z ?? 0) + (world.rng() * 2 - 1) * r);
     }
     return ai.waypoint;
 }

@@ -8,6 +8,12 @@
  *
  * Pure state over three.js math: no mesh, explosion or removal here — the caller keeps those. `world` needs
  * targetById(id, owner) → { local?, position, alive, flares } | null, gameOver and enemyDamage().
+ * Optional world members, set only by the multiplayer server over a room with solids of its own (the bedroom) — without
+ * them the missile flies exactly as it did:
+ *   ceiling?        the height it is 'out' above, in place of ceilingLevel
+ *   blocked?(a, b)  → true when something solid lies between two points: a missile whose target is behind cover loses its
+ *                   lock and flies straight on, as one spoofed by flares does. Bursting on the solid itself is the
+ *                   caller's (it keeps the missile's previous position; this module does not)
  */
 import { MAP_BOUNDARY, RIVAL, ceilingLevel, groundLevel } from '../config.js';
 import { Vector3 } from '../../three.module.min.js';
@@ -41,10 +47,11 @@ export function stepAceMissile(m, dt, world) {
     const t = world.targetById(m.targetId, m.owner), p = m.position;
     // Its target's flares only spoof it in the terminal phase → timing matters, not spamming
     if (!m.decoyed && (!t || !t.alive || (t.local && world.gameOver) || (t.flares && p.distanceToSquared(t.position) < RIVAL.mslFlareRange ** 2))) m.decoyed = true;
+    if (!m.decoyed && world.blocked?.(p, t.position)) m.decoyed = true; // its target went behind cover: the lock is lost (only a world with blocked)
     // Turn rate is capped: a hard break perpendicular to the missile makes it overshoot
     if (!m.decoyed) turnToward(m.dir, _to.subVectors(t.position, p).normalize(), RIVAL.mslTurnRate * dt);
     p.addScaledVector(m.dir, m.speed * dt);
     if (!m.decoyed && p.distanceToSquared(t.position) < RIVAL.mslFuse ** 2) return 'hit';
-    const out = m.life <= 0 || p.y < groundLevel || p.y > ceilingLevel || Math.abs(p.x) > MAP_BOUNDARY || Math.abs(p.z) > MAP_BOUNDARY;
+    const out = m.life <= 0 || p.y < groundLevel || p.y > (world.ceiling ?? ceilingLevel) || Math.abs(p.x) > MAP_BOUNDARY || Math.abs(p.z) > MAP_BOUNDARY;
     return out ? 'out' : null;
 }
