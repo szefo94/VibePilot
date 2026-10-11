@@ -1,18 +1,18 @@
 ---
 gsd_state_version: "1.0"
 current_phase: 08
-current_phase_name: bedroom-ctf-map
+current_phase_name: Bedroom CTF Map
 status: executing
-stopped_at: Phase 8 context gathered
-last_updated: "2026-10-11T15:31:16.690Z"
-last_activity: 2026-10-10
-last_activity_desc: Phase 04 execution started
-state_head: 2de58f8449cab874600516ca88572084b1750849
+stopped_at: Completed 08-01-PLAN.md
+last_updated: "2026-10-11T16:08:21.177Z"
+last_activity: 2026-10-11
+last_activity_desc: Phase 08 execution started
+state_head: 91a3728c66146e87f0f5029af1dae2fcae9b8794
 progress:
   total_phases: 10
   completed_phases: 2
   total_plans: 57
-  completed_plans: 46
+  completed_plans: 47
   percent: 20
 ---
 
@@ -25,14 +25,14 @@ Total Phases: 5
 See: .planning/PROJECT.md (updated 2026-10-02)
 
 **Core value:** A player — alone or with others, on PC or phone — always has a full, satisfying match or mission to play, and a reason to come back for the next one.
-**Current focus:** Phase 04 — Capture the Flag, Co-op Waves and Rotation
+**Current focus:** Phase 08 — Bedroom CTF Map
 
 ## Current Position
 
-Phase: 08 (bedroom-ctf-map) — READY TO EXECUTE
-Plan: 11 of 11
+Phase: 08 (Bedroom CTF Map) — EXECUTING
+Plan: 2 of 7
 Status: Ready to execute
-Last activity: 2026-10-10 — Phase 04 execution started
+Last activity: 2026-10-11 — Phase 08 execution started
 
 Progress: [██░░░░░░░░] 20%
 
@@ -105,6 +105,7 @@ Progress: [██░░░░░░░░] 20%
 | Phase 04 P09 | 1h 4m | 2 tasks | 5 files |
 | Phase 04 P10 | 1h 40m | 3 tasks | 13 files |
 | Phase 04 P11 | 40 min | 2 tasks | 4 files |
+| Phase 08 P01 | 30min | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -302,6 +303,11 @@ Recent decisions affecting current work:
 - [Phase 04]: 04-10: the rotation builder is buttons first (blocks with left/right/remove, a palette, then each mode's rules from the form's own ruleField markup) with a pointer-capture grip drag as the enhancement; the link carries rot= (not sent over 200 characters), the list row reads now: <mode> · n of m
 - [Phase 04]: 04-11: the Phase 4 docs copy every number from the defining module (the module wins over any SUMMARY); the known limits (host flies the boss and its first maxHp is its word, allied bots cannot hurt it, a rotation room's human limit follows the step, the page draws the first arena it meets, depleted objective clusters) are stated in MULTIPLAYER.md §3 and §8
 - [Phase 04]: 04-11: MULTIPLAYER.md §8 lists every owner-visible assumption of the phase with its plan and how to reverse it; the co-op level cap, the vote box's reach by pad and wave pacing are the UAT items for the owner
+- [Phase 08]: 08-01: the solid-volume engine tests the room shell first, then the fan, then the grid cell's primitives; a hard contact wins over a soft one, among equals the primitive listed first. A segment returns the nearest contact whatever its material.
+- [Phase 08]: 08-01: segment() is exact for every primitive (slab test or quadratic against the grown shape, plus a root search on the convex distance in the grown shape's corners); only the fan's blades are marched in 1 u steps and bisected.
+- [Phase 08]: 08-01: an authored arena needs no World Manifest - createAuthoredWorld(arena, { epochAt }) is ready from creation; heightAt(x, z) is the floor alone and heightAt(x, z, yFrom) the highest surface at or below yFrom.
+- [Phase 08]: 08-01: a server bot whose centre (r 5) or wingtip (12 u out, r 3) is in a hard solid is down at once with botDown.solid, tested after stepAce and before the arena wall; a world without solids runs the instructions it did (islands md5 unchanged).
+- [Phase 08]: 08-01: bedroom data - the keyboard lies at z 700-750 so the Blue pole stands on the bare desk top (y 247); starts.back 70 clears both teams at the 19 u probe; the under-desk space is a pocket open to the south only.
 
 ### Pending Todos
 
@@ -331,6 +337,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-11T12:46:22.390Z
-Stopped at: Phase 8 context gathered
-Resume file: .planning/phases/08-bedroom-ctf-map/08-CONTEXT.md
+Last session: 2026-10-11T16:08:12.931Z
+Stopped at: Completed 08-01-PLAN.md
+Resume file: None
