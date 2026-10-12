@@ -332,10 +332,32 @@ Plans:
 **Goal:** A player can create a CTF room on the Bedroom map and play it in the browser as a greybox: the page swaps between the islands and the bedroom without a reload (also at a rotation step), the player's plane, bullets, missiles, bombs and missile lock collide with the furniture, the HUD and minimap fit the room, Create-room and the rotation builder offer the Map choice, and a debug URL opens the empty room.
 **Requirements**: TBD
 **Depends on:** Phase 8
-**Plans:** 0 plans
+**Plans:** 8 plans
 
 Plans:
-- [ ] TBD (run /gsd-plan-phase 08.1 to break down)
+**Wave 1**
+- [ ] 08.1-01-PLAN.md — Tracer (opus): `?bedroom` opens the greybox room with the islands parked and the plane crashing on furniture — solidWorld seam, planeContact shape, flight crash branch, enterRoom with the park, greybox meshes, bedroomFlythrough probe; then edge lines and the turning blades with Node checks for the human shape, the NaN guard and the fan convention
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 08.1-02-PLAN.md — leaveRoom with the ordered unpark and the leak list (civilian colliders, pooled lights, water, sky / fog held, the heightAt override), the park keeping exactly what it detaches (a hoop spawned after the world was built is not drawn in the room, a flown marker does not come back), room-aware spawn and HUD warnings, the roomHold cleared on respawn; the probe's heightAt, leak, round-trip and warning assertions
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 08.1-03-PLAN.md — Soft contact (push, slow, HP cost), camera boom and line of sight as pure src/sim helpers with Node checks incl. every D-05 gap (opus); WR-06 fan clock derived at use; wired into flight.js and camera.js; bedroomCollides probe
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 08.1-04-PLAN.md — Player weapons meet the room: bullets stop, bombs / missiles burst, napalm patches on tops only, lock needs line of sight; bedroomShots probe
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 08.1-05-PLAN.md — The multiplayer swap (opus): syncWorld on WELCOME / MODE with the hash check and the hold, ctf.js arena-aware (no wall, poles on the surfaces, an arena's flags only in its own world — taken apart on MODE or on a WELCOME after a reconnect, the islands' kept through TDM / co-op steps); tests/bedroom-browser.mjs (plain room, no CORRECT, an out-of-date page by a rewritten WELCOME, rotation swap in and out, reconnect into another step)
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 08.1-08-PLAN.md — The minimap's floor plan (split out of plan 05 in the third plan revision; runs between 05 and 06): bakeFloorPlan from the room's primitives, setMinimapLayer in enterRoom / leaveRoom, no islands relief or landmarks in the room; bedroomMinimapPlan probe on the `?bedroom` page
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [ ] 08.1-06-PLAN.md — Create-room Map field and the builder's per-step map (index on the wire), room list line, RULE_KEYS, the moved ctfCreateRoomLabel expectation, pad and touch checks, docs
+
+**Wave 8** *(blocked on Wave 7 completion)*
+- [ ] 08.1-07-PLAN.md — Phase gate: every suite on the finished tree, numbers for 8.2, the HOLD resolved in writing, deferred-items.md
 
 ### Phase 08.2: Bedroom Looks and Effects (INSERTED)
 
