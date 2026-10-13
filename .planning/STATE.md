@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: "08.1"
 current_phase_name: Bedroom in the Browser (Greybox)
 status: executing
-stopped_at: Completed 08.1-03-PLAN.md
-last_updated: "2026-10-13T07:28:54.199Z"
+stopped_at: Completed 08.1-04-PLAN.md
+last_updated: "2026-10-13T07:50:52.111Z"
 last_activity: 2026-10-13
 last_activity_desc: Phase 08.1 execution started
-state_head: e69f38698b4fcefb87304020db5488fab0903603
+state_head: 4cdef5fbae5c5d6bd3b3f1298be1a714de3df264
 progress:
   total_phases: 10
   completed_phases: 2
   total_plans: 65
-  completed_plans: 56
+  completed_plans: 57
   percent: 20
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-10-02)
 ## Current Position
 
 Phase: 08.1 (Bedroom in the Browser (Greybox)) — EXECUTING
-Plan: 4 of 8
+Plan: 5 of 8
 Status: Ready to execute
 Last activity: 2026-10-13 — Phase 08.1 execution started
 
@@ -115,6 +115,7 @@ Progress: [██░░░░░░░░] 20%
 | Phase 08.1 P01 | 27 min | 2 tasks | 10 files |
 | Phase 08.1 P02 | 16 min | 3 tasks | 11 files |
 | Phase 08.1 P03 | 53 min | 3 tasks | 6 files |
+| Phase 08.1 P04 | 19 min | 3 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -355,6 +356,7 @@ Recent decisions affecting current work:
 - [Phase 08.1]: 08.1-03: losFrom(S, p, f, t, tMs) starts 4 u ahead of the nose with radius 1; any contact hides the target, soft too; a target within 4 u of the start is seen; a non-finite number is not seen. Plan 04 reads it for the lock
 - [Phase 08.1]: 08.1-03: createAuthoredWorld works its epoch offset out at every use and epochAt is a getter (review WR-06); an injected epochAt stays fixed. Two live readings can differ by about a millisecond (the wall clock is in whole milliseconds): 0.15 u at a blade's tip
 - [Phase 08.1]: 08.1-03: a nose pointing straight into something soft is kept (nothing of it lies along the surface): slanted dives into the mattress are one touching frame and 8 HP, a vertical one costs 8 HP every 35 frames and is down 7 s after the first touch
+- [Phase 08.1]: 08.1-04: furniture is cover for the player's weapons in a room - bullets stop on any solid (r 0.3), bombs and missiles burst on it, napalm patches only upward-facing contacts (ny > 0.5), a lock and a cruising missile need losFrom; every branch is behind solidWorld()
 
 ### Pending Todos
 
@@ -386,6 +388,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-13T07:28:45.987Z
-Stopped at: Completed 08.1-03-PLAN.md
+Last session: 2026-10-13T07:50:52.051Z
+Stopped at: Completed 08.1-04-PLAN.md
 Resume file: None

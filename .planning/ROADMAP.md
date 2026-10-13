@@ -332,7 +332,7 @@ Plans:
 **Goal:** A player can create a CTF room on the Bedroom map and play it in the browser as a greybox: the page swaps between the islands and the bedroom without a reload (also at a rotation step), the player's plane, bullets, missiles, bombs and missile lock collide with the furniture, the HUD and minimap fit the room, Create-room and the rotation builder offer the Map choice, and a debug URL opens the empty room.
 **Requirements**: TBD
 **Depends on:** Phase 8
-**Plans:** 3/8 plans executed
+**Plans:** 4/8 plans executed
 
 Plans:
 **Wave 1**
@@ -345,7 +345,7 @@ Plans:
 - [x] 08.1-03-PLAN.md — Soft contact (push, slow, HP cost), camera boom and line of sight as pure src/sim helpers with Node checks incl. every D-05 gap (opus); WR-06 fan clock derived at use; wired into flight.js and camera.js; bedroomCollides probe
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 08.1-04-PLAN.md — Player weapons meet the room: bullets stop, bombs / missiles burst, napalm patches on tops only, lock needs line of sight; bedroomShots probe
+- [x] 08.1-04-PLAN.md — Player weapons meet the room: bullets stop, bombs / missiles burst, napalm patches on tops only, lock needs line of sight; bedroomShots probe
 
 **Wave 5** *(blocked on Wave 4 completion)*
 - [ ] 08.1-05-PLAN.md — The multiplayer swap (opus): syncWorld on WELCOME / MODE with the hash check and the hold, ctf.js arena-aware (no wall, poles on the surfaces, an arena's flags only in its own world — taken apart on MODE or on a WELCOME after a reconnect, the islands' kept through TDM / co-op steps); tests/bedroom-browser.mjs (plain room, no CORRECT, an out-of-date page by a rewritten WELCOME, rotation swap in and out, reconnect into another step)
