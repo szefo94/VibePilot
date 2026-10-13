@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: "08.1"
 current_phase_name: Bedroom in the Browser (Greybox)
 status: executing
-stopped_at: Completed 08.1-05-PLAN.md
-last_updated: "2026-10-13T09:09:59.436Z"
+stopped_at: Completed 08.1-08-PLAN.md
+last_updated: "2026-10-13T09:27:18.894Z"
 last_activity: 2026-10-13
 last_activity_desc: Phase 08.1 execution started
-state_head: 83ee4cb4fe53db4d4f5f05313b850889ba761ef2
+state_head: 820b10475f89c462d8b639ed08c4ef38db369974
 progress:
   total_phases: 10
   completed_phases: 2
   total_plans: 65
-  completed_plans: 58
+  completed_plans: 59
   percent: 20
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-10-02)
 ## Current Position
 
 Phase: 08.1 (Bedroom in the Browser (Greybox)) — EXECUTING
-Plan: 6 of 8
+Plan: 7 of 8
 Status: Ready to execute
 Last activity: 2026-10-13 — Phase 08.1 execution started
 
@@ -117,6 +117,7 @@ Progress: [██░░░░░░░░] 20%
 | Phase 08.1 P03 | 53 min | 3 tasks | 6 files |
 | Phase 08.1 P04 | 19 min | 3 tasks | 4 files |
 | Phase 08.1 P05 | 1h 16m | 3 tasks | 9 files |
+| Phase 08.1 P08 | 17m | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -364,6 +365,7 @@ Recent decisions affecting current work:
 - [Phase 08.1]: 08.1-05: while a solid room is in force the islands' ground fires are held (effects/fire.js pauseFires, set by enterRoom and released by leaveRoom) and damage for island units waits in coop.js until the first frame back on the islands - two leaks found on the real server page, not in the plan
 - [Phase 08.1]: 08.1-05: tests/bedroom-browser.mjs is eight checks (the plan's seven and bedroomIslandsWait) on its own server on port 0, about 65 s; bedroomRotationSwap delays whatever follows a MODE by 0.5 s through a socket route, so frames are drawn between MODE and SPAWN
 - [Phase 08.1]: 08.1-05: the owner's fallback (bedroom in plain CTF rooms only) was not raised: the rotation swap is green into and out of the room, by MODE and by WELCOME
+- [Phase 08.1]: 08.1-08: while a solid room is active the minimap's terrain layer is a floor plan baked once from the arena row's primitives (setMinimapLayer set in enterRoom, cleared in leaveRoom); no islands relief or landmark under it; default range kept (A9 still assumed)
 
 ### Pending Todos
 
@@ -395,6 +397,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-13T09:09:52.123Z
-Stopped at: Completed 08.1-05-PLAN.md
+Last session: 2026-10-13T09:27:18.834Z
+Stopped at: Completed 08.1-08-PLAN.md
 Resume file: None
