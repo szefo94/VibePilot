@@ -833,6 +833,88 @@ const probes = {
         return { pass, bulletMaxZ: bulletMaxZ && round(bulletMaxZ), softBulletMaxZ: softBulletMaxZ && round(softBulletMaxZ), lockHidden, lockVisible, lockLost,
             missileY: missileY && round(missileY), bombBedY: bombBedY && round(bombBedY), bombFloorY: bombFloorY && round(bombFloorY), napalmPatches, napalmTopY, napalmWallPatches };
     },
+    // Phase 8.1 (plan 08): while a room is active the minimap's terrain layer is the room's floor plan, and the islands' relief
+    // is back when it is left. Every reading is made where the layer alone decides the pixel: on a canvas of the probe's own
+    // (the layer drawn the way minimap.js draws it, centred on a world point, unturned, and the pixel it lays that point on),
+    // or right after the probe has called the minimap's two functions itself — nothing waits for a frame, the radar's sweep,
+    // a blip or the player's arrow (drawn over the centre of #minimap). The points were worked out on the real room data:
+    // what is on top at each, by "the highest primitive whose footprint holds the point", is the same within 20 u.
+    //   bare floor [300, 0], [330, -600], [150, 500] · the desk's top (247) [-150, 650] · the mattress (115, soft) [150, -500], [-330, -600]
+    // The two pairs ([-330, -600] / [330, -600] and [150, -500] / [150, 500]) are what a mirrored x or a mirrored z would exchange.
+    async bedroomMinimapPlan(page) {
+        await page.goto(page.url().replace(/\?.*$/, '?bedroom&autostart&seed=4242'), { waitUntil: 'load' });
+        await page.evaluate(async () => { window.__sw = await import('./src/world/solidWorld.js'); }); // its own wait, as bedroomFlythrough
+        await page.waitForFunction(() => window.__sw.solidWorld() !== null, null, { timeout: 60000 });
+        const r = await page.evaluate(async () => {
+            const { drawTerrainLayer, terrainMapStats } = await import('./src/ui/terrainMap.js'), { updateRadarSnapshot, updateMinimap } = await import('./src/ui/minimap.js');
+            const { bakeFloorPlan, FLOOR_PLAN } = await import('./src/world/bedroom/floorPlan.js'), { enterRoom, leaveRoom, _roomDebug } = await import('./src/world/bedroom/index.js');
+            const { ARENAS } = await import('./src/net/arena.js'), { TEAMS } = await import('./src/net/protocol.js'), { MINIMAP_VIEW_RANGE } = await import('./src/config.js');
+            const rgba = (canvas, i, j) => Array.from(canvas.getContext('2d').getImageData(i, j, 1, 1).data);
+            const css = c => { const k = document.createElement('canvas'); k.width = k.height = 1; const g = k.getContext('2d'); g.fillStyle = c; g.fillRect(0, 0, 1, 1); return rgba(k, 0, 0).slice(0, 3); };
+            const near = (a, b, tol) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) <= tol);
+            // the minimap's terrain layer, drawn as minimap.js does it, centred on (x, z): whether it answered true and the pixel it lays that point on
+            const at = (x, z) => {
+                const k = document.createElement('canvas'); k.width = k.height = 400;
+                const g = k.getContext('2d');
+                g.setTransform(1, 0, 0, 1, 200, 200);
+                const drawn = drawTerrainLayer(g, { x, z }, 200 / MINIMAP_VIEW_RANGE, 0);
+                return { drawn, px: rgba(k, 200, 200) };
+            };
+            const opaque = () => {
+                updateRadarSnapshot(); updateMinimap();
+                const d = document.getElementById('minimap').getContext('2d').getImageData(0, 0, 400, 400).data;
+                let n = 0;
+                for (let i = 3; i < d.length; i += 4) if (d[i] === 255) n++;
+                return n;
+            };
+            const arena = ARENAS.bedroom, plan = bakeFloorPlan(arena);
+            const bakePx = (x, z) => rgba(plan.image, Math.round((x - plan.x0) / plan.step), Math.round((z - plan.z0) / plan.step));
+            const rgb = a => a.slice(0, 3);
+
+            // 1. The bake
+            const size = [plan.image.width, plan.image.height];
+            const geometry = plan.step === 2.0625 && plan.x0 === -412.5 && plan.z0 === -825;
+            const floor = rgb(bakePx(300, 0)), desk = rgb(bakePx(-150, 650)), beddingA = rgb(bakePx(150, -500)), beddingB = rgb(bakePx(-330, -600));
+            const floorE = rgb(bakePx(330, -600)), floorN = rgb(bakePx(150, 500));
+            const flagSites = [bakePx(0, -650), bakePx(0, 650)].map(rgb);
+            const wallPx = rgb(rgba(plan.image, 0, 400)), insidePx = rgb(rgba(plan.image, 3, 400));
+            const warm = c => near(c, [138, 102, 66], 2) && c[0] > c[1] && c[1] > c[2];
+            const checks = {
+                geometry,
+                floor: near(floor, [46, 44, 42], 0) && near(floor, css(FLOOR_PLAN.floor), 0),
+                desk: Math.max(...desk) - Math.min(...desk) <= 1 && Math.abs(desk[0] - 122) <= 2,
+                bedding: warm(beddingA) && warm(beddingB),
+                floors: near(floorE, floor, 0) && near(floorN, floor, 0),
+                flags: near(flagSites[0], css(TEAMS[0].css), 0) && near(flagSites[1], css(TEAMS[1].css), 0),
+                wall: near(wallPx, css(FLOOR_PLAN.wall), 0) && near(insidePx, floor, 0),
+            };
+
+            // 2. The layer, in the room
+            const inRoom = { layer: terrainMapStats().layer, floorPlan: _roomDebug().floorPlan, active: _roomDebug().active };
+            const lay = pts => pts.map(([x, z]) => { const a = at(x, z); return a.drawn && a.px[3] === 255 && near(rgb(a.px), bakePx(x, z).slice(0, 3), 3); });
+            const sameOnLayer = lay([[300, 0], [-150, 650], [-330, -600], [150, -500]]);
+            const mirrorX = lay([[-330, -600], [330, -600]]).every(Boolean);
+            const mirrorZ = lay([[150, -500], [150, 500]]).every(Boolean);
+            const outside = at(600, 0), opaqueRoom = opaque();
+
+            // 3. Back on the islands and in again, in one synchronous block (no frame flies the plane over the islands)
+            leaveRoom();
+            const layerOff = terrainMapStats().layer === false;
+            const relief = at(600, 0), opaqueIslands = opaque();
+            enterRoom(ARENAS.bedroom, { now: Date.now });
+            const layerBack = terrainMapStats().layer === true, floorAgain = at(300, 0);
+            return {
+                size, checks, inRoom, sameOnLayer, mirrorX, mirrorZ, floor, desk, bedding: [beddingA, beddingB], flags: flagSites, wall: wallPx,
+                outsideDrawn: outside.drawn, outsideAlpha: outside.px[3], opaqueRoom,
+                layerOff, reliefDrawn: relief.drawn, reliefAlpha: relief.px[3], opaqueIslands, layerBack, floorAgain: near(floorAgain.px.slice(0, 3), floor, 3) && floorAgain.px[3] === 255,
+            };
+        });
+        const pass = r.size[0] === 400 && r.size[1] === 800 && Object.values(r.checks).every(Boolean)
+            && r.inRoom.layer && r.inRoom.floorPlan && r.inRoom.active && r.sameOnLayer.every(Boolean) && r.mirrorX && r.mirrorZ
+            && r.outsideDrawn && r.outsideAlpha === 0 && r.opaqueRoom >= 30000
+            && r.layerOff && r.reliefDrawn && r.reliefAlpha > 100 && r.opaqueIslands < 10000 && r.layerBack && r.floorAgain;
+        return { pass, ...r };
+    },
     // POL-02 / T-06-20: the page's modulepreload list is the single-player import graph. scripts/preload-list.mjs
     // --check agrees with index.html, and the page itself agrees with the list: every module it loaded (all but
     // src/main.js) is listed, every listed file was loaded — once: a preload the import could not reuse would be
