@@ -19,6 +19,11 @@
  *   leaveRoom()         the way back: the greybox leaves, the seam answers the islands again, the parked items return to the
  *                       front of their registries in their original order and the scene gets back the roots the park took out
  *   roomActive()        is a room in force?
+ *   onPark(fn)          fn() runs at the start of every park, before a scene root is detached or a registry emptied. For a
+ *                       module that keeps entries of a parked registry by identity — src/mp/ctf.js: its two masts in
+ *                       `obstacles` — to take them out itself, so the holder only ever has what is the islands'. The park
+ *                       stays wholesale: a replacement hoop pushed after the world was built is the islands' and leaves the
+ *                       room with the rest. Nobody registers on a ?bedroom page (ctf.js is not loaded there)
  *   _roomDebug()        for tests: { active, parked: how many of each registry are parked, drawGroupChildren: the
  *                       greybox group's children, deltaLength: the snapshot's roots, deltaInScene: how many of them are
  *                       scene children right now — 0 while a room is active, bladesAngle: the drawn blades' angle
@@ -57,6 +62,8 @@ let room = null;     // the room in force: what solidWorld() answers
 let drawn = null;    // the greybox, once built: { group, blades }
 let turning = false; // is the frame hook that turns the blades registered?
 
+const parkers = []; // what to run before a park: the owners of registry entries the islands do not own (onPark)
+
 export function captureBaseline() { baseline = new Set(scene.children); }
 
 export function snapshotWorld() { delta = baseline ? scene.children.filter(c => !baseline.has(c)) : []; }
@@ -92,7 +99,10 @@ const LISTS = { groundUnits, enemies, obstacles, markers, collectibles, baseMark
 const DRAWN_LISTS = ['groundUnits', 'obstacles', 'markers', 'collectibles', '_flagMeshes', 'tubes', 'airUnits'];
 const sceneObject = e => (e?.isObject3D ? e : e?.group ?? e?.mesh ?? null);
 
+export const onPark = fn => { parkers.push(fn); };
+
 function park() {
+    for (const fn of parkers) fn(); // first: what is not the islands' leaves the registries by its owner's hand
     // Only the roots that are scene children now: one the game took out itself (a marker flown, a unit destroyed) is not
     // the park's to hold and must not come back on leave
     const roots = delta.filter(c => c.parent === scene);
@@ -146,7 +156,7 @@ export function enterRoom(arena, { now = Date.now } = {}) {
  * half-built world: the greybox goes, the seam answers "the islands", and the plane is held until it is placed again
  * (the next respawnPlayer clears the hold). The parked items go back to the FRONT of their registries in their original
  * order (net unit ids are array indices), whatever has been pushed meanwhile — in a multiplayer room ctf.js's two masts
- * in `obstacles` — staying behind them; the by-id tables get their keys back; and the scene gets back exactly the roots
+ * of the room's own flags in `obstacles` — staying behind them; the by-id tables get their keys back; and the scene gets back exactly the roots
  * the park took out (never `delta` itself).
  */
 export function leaveRoom() {

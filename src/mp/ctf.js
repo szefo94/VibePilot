@@ -26,6 +26,10 @@
  *   the warning  one line at the top (#ctf-caution): in the caution band 'TURN BACK — n s', the seconds to the wall on the
  *                present heading at the present speed; past the wall 'OUT OF BOUNDS' — the plane is destroyed here at once,
  *                and the server downs it on its own word whatever this page does (DOWN wall)
+ * A solid arena (arena.solid: the bedroom) has neither (D-04): the room's shell is its edge, and the page crashes on it as on
+ * any furniture. No wall is built and the line never says TURN BACK or OUT OF BOUNDS; the line itself exists in every
+ * bounded arena, for the artillery's warning below. The poles stand on the surface the arena names (flags[team].y: the
+ * bedding, the desk top), else on this page's terrain.
  * The stalemate (D-04): while both flags are carried the server's artillery shells both carriers (FLAG flak: a burst is drawn
  * around each shelled plane; the damage itself comes as BOT_FIRE, bots.js). A carrier is warned on the same line — from ten
  * seconds before the first burst, then until the stalemate ends — with the seconds to the next burst, counted on the flag
@@ -39,8 +43,20 @@
  * In a rotation room (modeState.js) the module starts once and follows the steps: it draws, listens and keeps the masts solid only
  * while the step in force is capture the flag. Leaving that step (onModeChange) puts everything away — flags home and hidden,
  * the wall, the warning line, the ribbons, and the two masts out of the list of solid obstacles — and entering it again builds
- * what has not been built yet (the first time the page meets the arena) or shows it again. FLAG and RADIO messages of any
- * other step are ignored; the arena is always net.arena, which WELCOME and MODE keep current.
+ * what has not been built yet or shows it again. FLAG and RADIO messages of any other step are ignored; the arena is always
+ * net.arena, which WELCOME and MODE keep current.
+ *
+ * Whose flags these are. An arena's flags stand only in that arena's world (fits): an authored room's in that room, every
+ * other arena's on the islands. What is built is taken apart — off the scene, its geometries, materials and textures
+ * disposed — when the page no longer shows its world or the step in force names another arena (takeArena: on every mode
+ * change, and on WELCOME, since a reconnect can land in another step than the one the page left and no MODE comes with
+ * it). So the islands' poles stay through a TDM or co-op step on the islands, hidden as above, while a room's plinths,
+ * finials and masts never stand over the islands and the islands' never in a room; and a page that refused a room (it
+ * stays on the islands: src/mp/index.js) draws no flag of it. Both callers rely on index.js having entered or left the
+ * room earlier in the same dispatch (its listeners are registered ahead of startCtf).
+ * The two masts are this module's own entries of `obstacles`, added and taken out by identity, and a room's park moves that
+ * array wholesale: before it does, this module takes its masts out itself (the park hook in startCtf) — else the park would
+ * hold two live masts, they would be disposed while parked, and come back later as colliders nobody draws.
  */
 import { ceilingLevel, waterLevel } from '../config.js';
 import { state } from '../state.js';
@@ -51,6 +67,8 @@ import { createExplosion } from '../effects/effects.js';
 import { obstacles } from '../entities/registry.js';
 import { onHook } from '../game/hooks.js';
 import { heightAt } from '../world/terrain.js';
+import { solidWorld } from '../world/solidWorld.js';
+import { onPark } from '../world/bedroom/index.js';
 import { plane } from '../player/plane.js';
 import { CTF_XP, MSG, RADIO_IDS, TEAMS } from '../net/protocol.js';
 import { net, onNet } from '../net/net.js';
@@ -92,6 +110,8 @@ let engineAt = 0, receivedAt = 0; // the flag engine's clock in the last snapsho
 let poles = [], cloths = [], carried = [], canopies = [], beacons = [], behind = null, trailing = null, ribbonEdges = null, _edge = null;
 const ribbons = [null, null], fallMs = [null, null]; // by the flag's team: its carrier's ribbon; how long it has been falling
 const masts = [];                                    // the two solid poles (by team), in `obstacles` while a capture-the-flag step is on
+const owned = [];                                    // every object build() put in the scene: per team the pole group, the mast, the small cloth, the canopy and the beacon — and the wall
+let builtId = null, builtAuthored = false;           // whose flags are built: the arena's id, and whether it is an authored room
 let wall = null, wallFill = null, cautionEl = null, cautionText = '', cautionOut = false; // the hologram wall and the warning line
 let pastWall = false, wallDown = false, wallHits = 0; // this plane is past the wall; it went down there; how often the page destroyed it there
 let stalemate = null, shelled = false, bursts = 0;    // the snapshot's stalemate { since, next }; the artillery has fired at this pilot in it; bursts drawn
@@ -105,6 +125,12 @@ function cleanArena(a) {
 }
 /** Does the arena say where it ends — half-widths and a caution band this page can draw and count with? Without them: no wall, no warning. */
 const bounded = a => !!a && [a.bounds?.x, a.bounds?.z].every(v => Number.isFinite(v) && v > 0 && v <= ARENA_MAX) && Number.isFinite(a.caution) && a.caution >= 0;
+/** Does the arena get the hologram wall? Not a solid one (D-04): its shell is the edge, and the page crashes on it. */
+const walled = a => bounded(a) && !a.solid;
+/** The solid room this page shows (its arena's id), or null: the islands. */
+const inRoom = () => solidWorld()?.arena.id ?? null;
+/** May the flags of arena `id` stand in the world that is on screen? An authored room's only in that room, any other arena's only on the islands. */
+const fits = (id, authored) => (authored ? inRoom() === id : inRoom() === null);
 
 /** A team's cloth: its colour, a white border and a white star. */
 function clothTexture(team) {
@@ -195,16 +221,27 @@ function buildWall() {
         wall.add(pane, grid);
     }
     scene.add(wall);
+}
+
+/** The warning line's element (#ctf-caution): made once and kept, whatever is built or taken apart later. */
+function buildCaution() {
+    if (cautionEl) return;
     cautionEl = document.createElement('div');
     cautionEl.id = 'ctf-caution'; cautionEl.hidden = true;
     cautionEl.setAttribute('aria-live', 'assertive');
     document.body.appendChild(cautionEl);
 }
 
-/** Both flags at the arena's sites, on this page's own terrain (the same heights the server has from the World Manifest). */
+/**
+ * Both flags at the arena's sites: on the surface the arena names (flags[team].y — a room's bedding, its desk top), else on
+ * this page's own terrain (the same heights the server has from the World Manifest). Everything it puts in the scene is
+ * kept in `owned` and marked with the arena's id (userData.ctf), for dispose() and for a test to read off the scene.
+ */
 function build() {
     built = true; shown = true;
-    if (bounded(arena)) buildWall();
+    builtId = arena.id; builtAuthored = arena.authored === true;
+    if (bounded(arena)) buildCaution();
+    if (walled(arena)) buildWall();
     const metal = new THREE.MeshStandardMaterial({ color: 0xd8dde2, metalness: 0.7, roughness: 0.35, flatShading: true });
     const stone = new THREE.MeshStandardMaterial({ color: 0x8a8778, roughness: 0.9, flatShading: true });
     const gold = new THREE.MeshStandardMaterial({ color: 0xffcc33, emissive: 0x664400, metalness: 0.8, roughness: 0.3 });
@@ -215,7 +252,7 @@ function build() {
     ribbonEdges = [-6, 6].flatMap(x => [[x - RIBBON_HALF, 0, -1], [x + RIBBON_HALF, 0, -1], [x, RIBBON_HALF, -1], [x, -RIBBON_HALF, -1]]).map(e => new THREE.Vector3(...e));
     _edge = new THREE.Vector3();
     for (const team of [0, 1]) {
-        const site = arena.flags[team], pole = flagPole(arena, team, heightAt(site.x, site.z));
+        const site = arena.flags[team], pole = flagPole(arena, team, Number.isFinite(site.y) ? site.y : heightAt(site.x, site.z));
         const g = new THREE.Group();
         g.position.set(pole.x, pole.base, pole.z);
         const plinth = new THREE.Mesh(new THREE.CylinderGeometry(9, 11, 5, 8), stone); plinth.position.y = 1.5;
@@ -240,8 +277,34 @@ function build() {
             new THREE.MeshBasicMaterial({ color: TEAMS[team].color, transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false }));
         beacon.visible = false;
         scene.add(small, canopy, beacon);
+        owned.push(g, mast, small, canopy, beacon);
         poles[team] = pole; cloths[team] = cloth; carried[team] = small; canopies[team] = canopy; beacons[team] = beacon;
     }
+    if (wall) owned.push(wall);
+    for (const o of owned) o.userData.ctf = arena.id; // a value, never a key: the id came over the wire
+}
+
+/**
+ * Take apart what build() made: the masts out of `obstacles` and the ribbons gone (hide), every owned object off the scene
+ * with its geometries, materials and textures disposed — each once: the metal, stone and gold are shared by both poles, a
+ * team's cloth texture by its two cloths. The warning line's element stays. After it nothing is built, and the next frame
+ * of a capture-the-flag step builds the arena then in force, if it fits the world on screen.
+ */
+function dispose() {
+    if (shown) hide();
+    const freed = new Set();
+    const free = r => { if (r && !freed.has(r)) { freed.add(r); r.dispose(); } };
+    for (const o of owned) {
+        scene.remove(o);
+        o.traverse(n => {
+            free(n.geometry);
+            for (const m of Array.isArray(n.material) ? n.material : n.material ? [n.material] : []) { free(m.map); free(m); }
+        });
+    }
+    wall = wallFill = null;
+    poles = []; cloths = []; carried = []; canopies = []; beacons = [];
+    masts.length = 0; owned.length = 0;
+    built = false; builtId = null; builtAuthored = false;
 }
 
 /** Wave a cloth: a travelling wave that grows towards the free edge (flag.js's, scaled to the cloth's width). */
@@ -345,12 +408,18 @@ function artilleryLine() {
     if (!shelled && ms > ARTILLERY_WARN_MS) return '';
     return `ARTILLERY — bring the flag home · next burst in ${Math.max(1, Math.ceil(ms / 1000))} s`;
 }
-/** Per frame: the wall breathes, and the warning line says where this plane is — past the wall, in the caution band, or shelled. */
+/**
+ * Per frame: the wall breathes, and the warning line says where this plane is — past the wall, in the caution band, or shelled.
+ * Without a wall (a solid arena, D-04: the room's shell is the edge) the line has the artillery's warning only.
+ */
 function updateArena() {
     const playing = curMode().objective === 'ctf';
-    wall.visible = playing;
-    // The glow between the lattice's lines breathes (0.12 … 0.3); the lines, opaque in the texture, breathe with it (0.4 … 1)
-    wallFill.opacity = (reducedMotion() ? WALL_PULSE.still : WALL_PULSE.mid + WALL_PULSE.swing * Math.sin(time * WALL_PULSE.rate)) / WALL_FILL;
+    if (wall) {
+        wall.visible = playing;
+        // The glow between the lattice's lines breathes (0.12 … 0.3); the lines, opaque in the texture, breathe with it (0.4 … 1)
+        wallFill.opacity = (reducedMotion() ? WALL_PULSE.still : WALL_PULSE.mid + WALL_PULSE.swing * Math.sin(time * WALL_PULSE.rate)) / WALL_FILL;
+    }
+    if (!wall || arena?.solid) { setCaution(playing ? artilleryLine() : ''); return; }
     if (!playing) { setCaution(''); return; }
     if (state._playerDown || state.isGameOver) { // down: the wall's verdict stays up until the respawn
         pastWall = false;
@@ -400,11 +469,11 @@ export function updateCtf(rawDelta) {
     if (!started) return;
     if (curMode().objective !== 'ctf') { if (shown) hide(); return; } // another step of a rotation room: nothing of ours on screen
     if (!built) {
-        if (!ready || !arena) return;
+        if (!ready || !arena || !fits(arena.id, arena.authored === true)) return; // only in its own world: a page that refused a room is on the islands and draws no flag of it
         build();
     } else if (!shown) show();
     time += rawDelta;
-    if (wall) updateArena();
+    if (wall || cautionEl) updateArena();
     const now = performance.now();
     for (const team of [0, 1]) {
         const f = flagsState?.[team] ?? null, state = f?.state ?? 'home', big = cloths[team], small = carried[team], canopy = canopies[team], beacon = beacons[team];
@@ -458,9 +527,18 @@ function show() {
     shown = true;
     for (const mast of masts) if (mast && !obstacles.includes(mast)) obstacles.push(mast);
 }
+/**
+ * Take the arena of the step in force (net.arena: WELCOME and MODE keep it current), and take apart what is built when it
+ * no longer belongs: the page no longer shows its world, or the step names another arena. A step without an arena (TDM,
+ * co-op) on the same world takes nothing apart: the islands' poles stay through it, hidden.
+ */
+function takeArena() {
+    arena = cleanArena(net.arena);
+    if (built && (!fits(builtId, builtAuthored) || (arena !== null && arena.id !== builtId))) dispose();
+}
 /** A switch of mode: forget what the last step knew (flags, stalemate, wall verdict, what was said), take the arena of the new one, put everything away. */
 function reset() {
-    arena = cleanArena(net.arena);
+    takeArena();
     flagsState = null; stalemate = null; shelled = false; pastWall = wallDown = false;
     saidAt.clear();
     if (shown) hide();
@@ -531,7 +609,7 @@ function announce(ev) {
  * carrier, under the carrier's name (D-02); a ring where it is coming down or lies.
  */
 function radarBlips(blips) {
-    if (!arena || curMode().objective !== 'ctf') return;
+    if (!arena || !built || curMode().objective !== 'ctf') return; // not built: flags this page does not draw (an arena of another world) get no marker either
     for (const team of [0, 1]) {
         const f = flagsState?.[team] ?? null, state = f?.state ?? 'home', color = TEAMS[team].css;
         if (state === 'home') blips.push({ wx: arena.flags[team].x, wz: arena.flags[team].z, color, shape: 'square', label: `⚑ ${teamName(team)} flag` });
@@ -576,8 +654,10 @@ export function startCtf() {
     started = true;
     onHook('worldReady', () => { ready = true; });
     onHook('radarBlips', radarBlips);
-    onNet('online', m => { arena = cleanArena(net.arena); if (m.ctf && curMode().objective === 'ctf') apply(m.ctf); });
+    // WELCOME — also the one after a reconnect, which can name another step than the one the page left (no MODE comes with it)
+    onNet('online', m => { takeArena(); if (m.ctf && curMode().objective === 'ctf') apply(m.ctf); });
     onModeChange(reset);
+    onPark(() => { if (shown) hide(); }); // the masts leave `obstacles` by this module's hand before a room's park moves that array
     onNet(MSG.FLAG, onFlag);
     onNet(MSG.RADIO, onRadio);
     onNet(MSG.DOWN, m => { if (m?.id === net.id && m.wall === true) wallDown = true; }); // the server's word: the warning line says why
@@ -588,10 +668,14 @@ export function _ctfApply(m) { onFlag(m); }
 /** For tests: a RADIO message handled exactly as one from the server. */
 export function _ctfRadio(m) { onRadio(m); }
 
-/** For tests and debugging: what is drawn and what the server last said (canopyY: the parachute's height on screen, LIFT over the flag's point). */
-export const _ctfDebug = () => ({ built, flags: flagsState, bigVisible: cloths.map(c => c.visible), carriedVisible: carried.map(c => c.visible),
+/** For tests and debugging: what is drawn, whose it is and what the server last said (canopyY: the parachute's height on screen, LIFT over the flag's point). */
+export const _ctfDebug = () => ({ built, arenaId: builtId, solid: !!arena?.solid, flags: flagsState, bigVisible: cloths.map(c => c.visible), carriedVisible: carried.map(c => c.visible),
     carriedAt: carried.map(c => c.position.toArray().map(v => +v.toFixed(2))), poles: poles.map(p => ({ ...p })),
     canopyVisible: canopies.map(c => c.visible), canopyY: canopies.map(c => +c.position.y.toFixed(2)), fallMs: [...fallMs],
     beaconVisible: beacons.map(b => b.visible), trailFor: ribbons.map(r => r?.by ?? null), trailPoints: ribbons.map(r => r?.count ?? 0),
     wallBuilt: !!wall, wall: wall ? { visible: wall.visible, opacity: +(wallFill.opacity * WALL_FILL).toFixed(3), panes: wall.children.filter(o => o.isMesh).map(o => [o.position.x, o.position.z, o.geometry.parameters.width]) } : null,
-    caution: cautionText, cautionOut, wallHits, bursts, stalemate, shelled, radio: { said: radioSaid, last: radioLast } });
+    caution: cautionText, cautionOut, wallHits, bursts, stalemate, shelled, radio: { said: radioSaid, last: radioLast },
+    // The masts: where they stand, and how many of them are in `obstacles` right now (by identity)
+    masts: masts.map(m => (m ? [m.position.x, +m.position.y.toFixed(2), m.position.z] : null)), mastsSolid: masts.filter(m => m && obstacles.includes(m)).length,
+    // What of this module is in the scene — read from the scene, not from the module's own lists: one arena id per object
+    drawn: scene.children.filter(o => o.userData.ctf).map(o => o.userData.ctf) });

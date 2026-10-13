@@ -1,7 +1,8 @@
 // Bedroom browser checks (Phase 8.1): a real server on a free port and headless pages, driven through the live ES modules
 // with dynamic import(). The page follows the server's arena — into the bedroom on WELCOME or MODE, out of it again — with
 // no reload; the server keeps accepting an honest page's poses at the room's height; a page whose copy of the room differs
-// from the server's stays on the islands and says so. Minutes, where tests/mp-browser.mjs takes twenty-three.
+// from the server's stays on the islands and says so; and an arena's flags, masts and wall stand only in that arena's world,
+// through a rotation into and out of the room. Minutes, where tests/mp-browser.mjs takes twenty-three.
 // Run with `npm run test:bedroom-browser`; set BROWSER_PATH to a Chromium-based browser (see browser-probes.mjs).
 //
 // One server for the whole suite: no warmup, results of 0.4 s (a rotation room switches its step in half a second), and a
@@ -29,6 +30,11 @@ const check = (name, pass, detail) => {
     console.log(`${pass ? 'PASS' : 'FAIL'} ${name}${detail === undefined ? '' : ` ${JSON.stringify(detail)}`}`);
 };
 const wait = ms => new Promise(r => setTimeout(r, ms));
+/** Poll a check on the test side (the server) until it is true. */
+async function untilHere(fn, timeout = 60000) {
+    for (const end = Date.now() + timeout; Date.now() < end; await wait(100)) if (fn()) return true;
+    return false;
+}
 /** Poll an async check in the page until it is true (waitForFunction does not await async predicates). */
 async function until(pg, fn, arg, timeout = 120000) {
     for (const end = Date.now() + timeout; Date.now() < end; await wait(300)) if (await pg.evaluate(fn, arg).catch(() => false)) return true;
@@ -56,6 +62,63 @@ async function page(query, tag, { prep = null, room = true } = {}) {
 }
 const lobby = () => mp.debugRoom('ctf:lobby');
 
+/**
+ * What a page holds of the flags, in ONE reading: what ctf.js says of itself (built, whose arena, the wall, the masts) and,
+ * beside it, what is in the scene and in `obstacles` whatever the module believes. A flag mast's signature is the filter
+ * of tests/mp-browser.mjs: a 'stalagmite' cone whose base is at (0, ±650) — both arenas' flag sites.
+ */
+const flags = pg => pg.evaluate(async () => {
+    const { _ctfDebug } = await import('./src/mp/ctf.js'), { obstacles } = await import('./src/entities/registry.js'), { scene } = await import('./src/core/scene.js');
+    const { net } = await import('./src/net/net.js'), { solidWorld } = await import('./src/world/solidWorld.js');
+    const isMast = o => o.userData.type === 'stalagmite' && o.userData.coneBase?.x === 0 && Math.abs(Math.abs(o.userData.coneBase.z) - 650) < 0.01;
+    const c = _ctfDebug();
+    return { built: c.built, arenaId: c.arenaId, solid: c.solid, wallBuilt: c.wallBuilt, wall: c.wall?.visible ?? null, bigVisible: c.bigVisible, caution: c.caution,
+        mastsSolid: c.mastsSolid, drawn: c.drawn, bases: c.poles.map(q => q.base), mastsY: c.masts.map(m => m?.[1] ?? null),
+        obstacles: obstacles.length, obstacleMasts: obstacles.filter(isMast).length, sceneMasts: scene.children.filter(isMast).length,
+        orphans: obstacles.filter(o => o.parent === null).length, unique: new Set(obstacles).size === obstacles.length,
+        room: solidWorld()?.arena.id ?? null, cur: net.cur, step: net.step, arena: net.arena?.id ?? null };
+});
+const all = (list, n, id) => list.length === n && list.every(v => v === id);
+/**
+ * Cut the step in force of rotation room `key` short, the way tests/mp-browser.mjs's rotation checks do: once the match is
+ * live (an islands step waits for the page's World Manifest and its sim) the match clock is set past every time limit —
+ * the step ends in a draw and the room switches after its 0.4 s of results.
+ */
+async function cut(key) {
+    const live = await untilHere(() => mp.debugRoom(key)?.match?.phase === 'live' && !!mp.debugRoom(key).sim, 90000);
+    if (live) mp.debugRoom(key).match.ms = 1e9;
+    return live;
+}
+/** After a switch: nothing a bot does ends the step under a read (a score limit nobody reaches). */
+const hold = key => { const r = mp.debugRoom(key); if (r?.rules) r.rules.scoreLimit = 1000; };
+/** Count the CORRECT and MODE messages a page receives from now on (window.__corrects, window.__modes). */
+const count = pg => pg.evaluate(async () => {
+    const { onNet } = await import('./src/net/net.js'), { MSG } = await import('./src/net/protocol.js');
+    window.__corrects = 0; window.__modes = 0; window.__countingSince = performance.now();
+    onNet(MSG.CORRECT, () => { window.__corrects++; });
+    onNet(MSG.MODE, () => { window.__modes++; });
+});
+/**
+ * prep for page(): the test sits on the page's socket. Every message of the page goes to the server untouched; every
+ * message of the server is handed to `onServer(o, raw, send)` — the decoded message, its text, and what gives the page a
+ * message — which decides what the page receives, and when.
+ */
+const routed = onServer => pg => pg.routeWebSocket(/127\.0\.0\.1/, ws => {
+    const server = ws.connectToServer();
+    ws.onMessage(m => server.send(m));
+    server.onMessage(m => onServer(typeof m === 'string' ? JSON.parse(m) : null, m, out => ws.send(out)));
+});
+/** The cheapest of 30 consecutive rendered frames: [draw calls, triangles]. */
+const cheapest = pg => pg.evaluate(async () => {
+    const { renderer } = await import('./src/core/scene.js');
+    const frames = await new Promise(done => {
+        const seen = [];
+        const tick = () => { seen.push([renderer.info.render.calls, renderer.info.render.triangles]); if (seen.length < 30) requestAnimationFrame(tick); else done(seen); };
+        requestAnimationFrame(tick);
+    });
+    return [Math.min(...frames.map(f => f[0])), Math.min(...frames.map(f => f[1]))];
+});
+
 try {
     // --- The plain bedroom room -----------------------------------------------------------------------------------
     // bedroomRoomEnters: page A joins the always-open capture-the-flag room. The page draws the room and nothing of the
@@ -66,27 +129,18 @@ try {
     const QUERY_A = '?mp=ctf&room=lobby&seed=4242&name=A&autostart&invulnerable';
     const A = await page(QUERY_A, 'A');
     // From here on every CORRECT the page receives is counted (bedroomNoCorrect reads it after ten seconds and more)
-    await A.evaluate(async () => {
-        const { onNet } = await import('./src/net/net.js'), { MSG } = await import('./src/net/protocol.js');
-        window.__corrects = 0; window.__countingSince = performance.now();
-        onNet(MSG.CORRECT, () => { window.__corrects++; });
-    });
+    await count(A);
+    const [calls, triangles] = await cheapest(A);
     const a = await A.evaluate(async () => {
         const { solidWorld } = await import('./src/world/solidWorld.js'), { heightAt } = await import('./src/world/terrain.js');
         const { groundUnits } = await import('./src/entities/registry.js'), { net } = await import('./src/net/net.js');
         const { ARENAS, arenaHash } = await import('./src/net/arena.js'), { _roomDebug } = await import('./src/world/bedroom/index.js');
-        const { runHooks } = await import('./src/game/hooks.js'), { scene, renderer } = await import('./src/core/scene.js');
+        const { runHooks } = await import('./src/game/hooks.js'), { scene } = await import('./src/core/scene.js');
         const blips = [];
         runHooks('radarBlips', blips);
-        const frames = await new Promise(done => {
-            const seen = [];
-            const tick = () => { seen.push([renderer.info.render.calls, renderer.info.render.triangles]); if (seen.length < 30) requestAnimationFrame(tick); else done(seen); };
-            requestAnimationFrame(tick);
-        });
         const d = _roomDebug();
         return { arena: solidWorld()?.arena.id ?? null, floor: heightAt(0, 0), groundUnits: groundUnits.length, hash: net.arena?.hash ?? null, ownHash: arenaHash(ARENAS.bedroom),
-            deltaLength: d.deltaLength, deltaInScene: d.deltaInScene, calls: Math.min(...frames.map(f => f[0])), triangles: Math.min(...frames.map(f => f[1])),
-            children: scene.children.length, centreFlagBlips: blips.filter(b => b.label === '⚑ Flag').length, search: location.search };
+            deltaLength: d.deltaLength, deltaInScene: d.deltaInScene, children: scene.children.length, centreFlagBlips: blips.filter(b => b.label === '⚑ Flag').length, search: location.search };
     });
     // The seed reload that must not happen: a room's first page always has the room's seed, so A cannot show it. B's link
     // names another seed than the room's — its WELCOME names one that is not its own — and B stays the page it is
@@ -95,10 +149,10 @@ try {
     await B.context().close();
     const map = lobby()?.rules.map;
     check('bedroomRoomEnters', meta.get(A).ready && a.arena === 'bedroom' && a.floor === -50 && a.groundUnits === 0 && typeof a.hash === 'string' && a.hash === a.ownHash && map === 'bedroom'
-        && meta.get(A).loads === 1 && a.search === QUERY_A && a.deltaLength > 100 && a.deltaInScene === 0 && a.calls < 231 && a.triangles < 78000 && a.centreFlagBlips === 0
+        && meta.get(A).loads === 1 && a.search === QUERY_A && a.deltaLength > 100 && a.deltaInScene === 0 && calls < 231 && triangles < 78000 && a.centreFlagBlips === 0
         && meta.get(B).ready && b.arena === 'bedroom' && b.loads === 1 && b.seed === '777',
     { arena: a.arena, floor: a.floor, groundUnits: a.groundUnits, hash: a.hash, map, reloads: meta.get(A).loads, deltaLength: a.deltaLength, deltaInScene: a.deltaInScene,
-        calls: a.calls, triangles: a.triangles, children: a.children, centreFlagBlips: a.centreFlagBlips, joiner: b });
+        calls, triangles, children: a.children, centreFlagBlips: a.centreFlagBlips, joiner: b });
 
     // bedroomNoCorrect: the test flies nothing. The page flies on from its own start — WELCOME's spawn, at y 450 — level,
     // touching nothing, and the server keeps taking its reports: no CORRECT, no strike, and the pilot alive on the server.
@@ -116,25 +170,32 @@ try {
             { corrects: n.corrects, seconds: n.seconds, at: n.at, strikes: rec?.strikes ?? null, alive: rec?.alive ?? null });
     }
 
+    // bedroomNoWall (D-04, D-02): in the solid arena ctf.js builds no hologram wall and its warning line never speaks of a
+    // boundary — the line's element is there all the same, for the stalemate's artillery — and the poles stand on the
+    // surfaces the arena names: the bedding (115) and the desk top (247), their masts half a pole and 4 higher
+    {
+        const w = await flags(A), line = await A.evaluate(() => !!document.getElementById('ctf-caution'));
+        check('bedroomNoWall', w.built && w.arenaId === 'bedroom' && w.solid === true && w.wallBuilt === false && w.wall === null && w.caution === '' && line
+            && w.bases[0] === 115 && w.bases[1] === 247 && w.mastsY[0] === 174 && w.mastsY[1] === 306 && all(w.drawn, 10, 'bedroom') && w.sceneMasts === 2 && w.mastsSolid === 2,
+        { arenaId: w.arenaId, solid: w.solid, wallBuilt: w.wallBuilt, caution: w.caution, cautionElement: line, bases: w.bases, mastsY: w.mastsY, drawn: w.drawn, sceneMasts: w.sceneMasts, mastsSolid: w.mastsSolid });
+    }
+
     // bedroomOutOfDate: a third page of the lobby whose socket the test routes, so that a real WELCOME reaches the page's
     // own gate with a descriptor it must refuse — on a page that is NOT in the room when it arrives. Every message passes
     // untouched but WELCOME, whose arena goes through `rewrite`. First a hash that is not this build's; then, after the
-    // server has closed the socket and the page has reconnected by itself through the same route, a hostile id
+    // server has closed the socket and the page has reconnected by itself through the same route, a hostile id.
+    // Either way the page stays on the islands, says so for good, and draws no flag of the room it refused
     {
         let rewrite = arena => ({ ...arena, hash: '00000000' });
-        const prep = pg => pg.routeWebSocket(/127\.0\.0\.1/, ws => {
-            const server = ws.connectToServer();
-            ws.onMessage(m => server.send(m));
-            server.onMessage(m => {
-                const o = typeof m === 'string' ? JSON.parse(m) : null;
-                if (o?.t === MSG.WELCOME && o.arena) { o.arena = rewrite(o.arena); ws.send(JSON.stringify(o)); } else ws.send(m);
-            });
+        const prep = routed((o, raw, send) => {
+            if (o?.t === MSG.WELCOME && o.arena) send(JSON.stringify({ ...o, arena: rewrite(o.arena) })); else send(raw);
         });
         const C = await page('?mp=ctf&room=lobby&seed=4242&name=C&autostart&invulnerable', 'C', { prep, room: false });
         const read = () => C.evaluate(async () => {
             const { net } = await import('./src/net/net.js'), { solidWorld } = await import('./src/world/solidWorld.js'), { groundUnits } = await import('./src/entities/registry.js');
+            const c = (await import('./src/mp/ctf.js'))._ctfDebug();
             return { status: net.status, id: net.arena?.id ?? null, hash: net.arena?.hash ?? null, room: solidWorld()?.arena.id ?? null, groundUnits: groundUnits.length,
-                chip: document.querySelector('#net-status div')?.textContent ?? '' };
+                chip: document.querySelector('#net-status div')?.textContent ?? '', built: c.built, drawn: c.drawn };
         });
         await wait(1000);
         const first = await read();
@@ -146,9 +207,118 @@ try {
         const second = await read();
         const info = meta.get(C);
         check('bedroomOutOfDate', info.ready && first.status === 'online' && first.hash === '00000000' && first.room === null && first.groundUnits > 20 && first.chip.includes('out of date')
+            && first.built === false && first.drawn.length === 0
             && !!record && back && second.id === '__proto__' && second.room === null && second.groundUnits > 20 && second.chip.includes('out of date')
+            && second.built === false && second.drawn.length === 0
             && info.loads === 1 && info.errors.length === 0, { first, second, reconnected: back, reloads: info.loads, errors: info.errors });
         await C.context().close();
+    }
+    await A.context().close(); // the lobby is deleted with its last pilot (and its nine bots with it)
+
+    // --- A rotation into the room and out of it (D-15, MATCH-05) ----------------------------------------------------
+    // bedroomRotationSwap: TDM on the islands → capture the flag in the bedroom → co-op on the islands, five a side. On MODE
+    // the page enters the room — its island units parked, the room's flags built, the pilot placed inside it, the server
+    // content with its poses — and on the next MODE it is back on the islands, whole and in order, with nothing of the
+    // room's flags left standing. One page throughout: the same id, team, slot and cycle row, and no death on the way.
+    // The page's line is made slow where it matters: whatever follows a MODE reaches it GAP_MS later (and everything after
+    // that in order behind it), so frames are drawn between MODE — the page changes worlds — and SPAWN — the pilot is
+    // placed in the new one. On a local socket the two arrive together and that gap never shows. In it the plane still
+    // stands at the old world's coordinates; a page that reported them would be struck by the server, and CORRECTed
+    {
+        const key = 'rotation:swap', room = () => mp.debugRoom(key), GAP_MS = 500;
+        let chain = Promise.resolve(), afterMode = false;
+        const prep = routed((o, raw, send) => {
+            const late = afterMode;
+            afterMode = o?.t === MSG.MODE;
+            chain = chain.then(() => (late ? wait(GAP_MS) : null)).then(() => send(raw)).catch(() => {}); // a page that has gone takes nothing more
+        });
+        const S = await page('?mp=rotation&room=swap&rot=tdm,ctf.....1,coop&seed=4242&name=S&autostart&invulnerable', 'S', { prep, room: false });
+        await count(S);
+        const live = await untilHere(() => room()?.match?.phase === 'live' && !!room().sim, 90000);
+        hold(key);
+        const here = () => S.evaluate(async () => {
+            const { net } = await import('./src/net/net.js'), { groundUnits } = await import('./src/entities/registry.js'), { _roomDebug } = await import('./src/world/bedroom/index.js');
+            const { plane } = await import('./src/player/plane.js'), { state } = await import('./src/state.js'), { ARENAS } = await import('./src/net/arena.js');
+            const { min, max } = ARENAS.bedroom.room, p = plane.position, d = _roomDebug();
+            window.__g0 ??= groundUnits[0] ?? null; // the first reading is taken on the islands: their first unit
+            return { id: net.id, team: net.team, groundUnits: groundUnits.length, sameFirst: groundUnits[0] === window.__g0, parked: d.parked.groundUnits ?? 0, deltaInScene: d.deltaInScene,
+                row: !!net.cycle?.[`p${net.id}`], at: p.toArray().map(v => +v.toFixed(1)), down: !!state._playerDown, corrects: window.__corrects, modes: window.__modes,
+                inShell: p.x > min[0] && p.x < max[0] && p.y > min[1] && p.y < max[1] && p.z > min[2] && p.z < max[2] };
+        });
+        const pilot = id => { const c = room()?.players.get(id), row = room()?.rot.cycle.rows[`p${id}`]; return { slot: c?.slot ?? null, team: c?.team ?? null, alive: c?.alive ?? null, row: !!row, deaths: row?.d ?? null }; };
+        // the TDM step: the islands, no flag built yet
+        const tdm = { ...await here(), ...await flags(S) }, tdmPilot = pilot(tdm.id);
+        // → capture the flag in the bedroom
+        const cut1 = await cut(key);
+        const entered = await until(S, async () => {
+            const c = (await import('./src/mp/ctf.js'))._ctfDebug();
+            return (await import('./src/net/net.js')).net.cur === 'ctf' && (await import('./src/world/solidWorld.js')).solidWorld()?.arena.id === 'bedroom' && c.built && c.arenaId === 'bedroom';
+        }, undefined, 60000);
+        hold(key);
+        await wait(5000); // the server has five seconds to object to the poses of a pilot who has just changed worlds
+        const [calls, triangles] = await cheapest(S);
+        const ctf = { ...await here(), ...await flags(S) }, ctfPilot = pilot(tdm.id);
+        // → co-op, on the islands again
+        const cut2 = await cut(key);
+        const left = await until(S, async () => (await import('./src/net/net.js')).net.cur === 'coop' && (await import('./src/world/solidWorld.js')).solidWorld() === null, undefined, 60000);
+        await wait(1000);
+        const coop = { ...await here(), ...await flags(S) }, coopPilot = pilot(tdm.id);
+        const info = meta.get(S);
+        check('bedroomRotationSwap', info.ready && live && cut1 && entered && cut2 && left
+            // TDM on the islands
+            && tdm.room === null && tdm.cur === 'tdm' && tdm.groundUnits > 20 && tdm.built === false && tdm.row && tdmPilot.row && tdmPilot.slot !== null && (tdm.team === 0 || tdm.team === 1)
+            // the bedroom: the room and its own flags, the islands parked, the pilot inside and left alone by the server
+            && ctf.room === 'bedroom' && ctf.arenaId === 'bedroom' && ctf.wallBuilt === false && all(ctf.drawn, 10, 'bedroom') && ctf.sceneMasts === 2
+            && ctf.groundUnits === 0 && ctf.parked === tdm.groundUnits && ctf.deltaInScene === 0 && calls < 231 && triangles < 78000
+            && ctf.id === tdm.id && ctf.team === tdm.team && ctfPilot.slot === tdmPilot.slot && ctfPilot.team === tdmPilot.team && ctf.inShell && !ctf.down && ctfPilot.alive === true
+            && ctf.corrects === 0 && ctf.modes === 1 && ctfPilot.deaths === 0
+            // co-op: the islands whole and in order, and nothing of the room's flags over them
+            && coop.room === null && coop.cur === 'coop' && coop.groundUnits === tdm.groundUnits && coop.sameFirst && coop.deltaInScene === tdm.deltaInScene && coop.deltaInScene > 100
+            && coop.built === false && coop.drawn.length === 0 && coop.sceneMasts === 0 && coop.mastsSolid === 0
+            && coop.id === tdm.id && coop.row && coopPilot.row && coopPilot.slot === tdmPilot.slot && coopPilot.deaths === 0 && coop.corrects === 0 && coop.modes === 2
+            && info.loads === 1 && info.errors.length === 0,
+        { reloads: info.loads, corrects: coop.corrects, modes: coop.modes, id: [tdm.id, ctf.id, coop.id], team: [tdm.team, ctf.team, coop.team], slot: [tdmPilot.slot, ctfPilot.slot, coopPilot.slot],
+            cycleRow: [tdmPilot.row, ctfPilot.row, coopPilot.row], deaths: coopPilot.deaths, groundUnits: [tdm.groundUnits, ctf.groundUnits, coop.groundUnits], parked: ctf.parked, sameFirstUnit: coop.sameFirst,
+            deltaInScene: [tdm.deltaInScene, ctf.deltaInScene, coop.deltaInScene], room: [tdm.room, ctf.room, coop.room], placedAt: ctf.at, inShell: ctf.inShell, calls, triangles,
+            drawn: [tdm.drawn.length, ctf.drawn, coop.drawn.length], sceneMasts: [tdm.sceneMasts, ctf.sceneMasts, coop.sceneMasts], built: [tdm.built, ctf.built, coop.built], errors: info.errors });
+        await S.context().close();
+    }
+
+    // bedroomRotationRebuild (D-02, the Phase 4 item 'the arena a rotation page draws is the first one it meets'): four steps,
+    // one pilot a side — capture the flag on the islands, TDM, capture the flag in the bedroom, TDM. The islands' flags stay
+    // through the TDM step on the islands exactly as Phase 4 left them (a hidden wall, hidden cloths, masts not solid); the
+    // room's are built from flags that were kept through a step, and are taken apart when the page leaves the room. Read
+    // off the scene and off `obstacles`: after the round trip that list holds the islands' own and never a mast ctf.js disposed
+    {
+        const key = 'rotation:reb', room = () => mp.debugRoom(key);
+        const R = await page('?mp=rotation&room=reb&rot=ctf.3.5.1.2,tdm.1.5.1.2,ctf.3.5.1.2.1,tdm.1.0.1.2&seed=4242&name=R&autostart&invulnerable', 'R', { room: false });
+        const builtFor = id => until(R, async want => { const c = (await import('./src/mp/ctf.js'))._ctfDebug(); return (await import('./src/net/net.js')).net.arena?.id === want && c.built && c.arenaId === want; }, id, 90000);
+        const inStep = n => until(R, async want => { const { net } = await import('./src/net/net.js'); return net.cur === 'tdm' && net.step === want; }, n, 60000);
+        const ok1 = await builtFor('islands');          // step 1: capture the flag on the islands
+        hold(key);
+        const s1 = await flags(R), n0 = s1.obstacles;
+        const ok2 = await cut(key) && await inStep(2);  // step 2: TDM on the islands
+        hold(key);
+        const s2 = await flags(R);
+        const ok3 = await cut(key) && await builtFor('bedroom'); // step 3: capture the flag in the bedroom
+        hold(key);
+        const s3 = await flags(R);
+        const ok4 = await cut(key) && await inStep(4);  // step 4: TDM on the islands, after leaving the room
+        hold(key);
+        const s4 = await flags(R);
+        const info = meta.get(R), steps = room()?.rot.steps.map(st => `${st.mode}${st.rules.map ? `:${st.rules.map}` : ''}`) ?? [];
+        check('bedroomRotationRebuild', info.ready && ok1 && ok2 && ok3 && ok4
+            && s1.room === null && s1.arenaId === 'islands' && s1.wallBuilt === true && s1.wall === true && s1.mastsSolid === 2 && all(s1.drawn, 11, 'islands') && s1.obstacleMasts === 2 && s1.sceneMasts === 2
+            && s2.room === null && s2.built === true && s2.arenaId === 'islands' && s2.wall === false && s2.bigVisible.length === 2 && s2.bigVisible.every(v => v === false) && s2.mastsSolid === 0
+            && s2.obstacles === n0 - 2 && all(s2.drawn, 11, 'islands') && s2.sceneMasts === 2 && s2.obstacleMasts === 0
+            && s3.room === 'bedroom' && s3.arenaId === 'bedroom' && s3.wallBuilt === false && s3.bases[0] === 115 && s3.bases[1] === 247 && all(s3.drawn, 10, 'bedroom') && s3.sceneMasts === 2
+            && s3.obstacles === 2 && s3.mastsSolid === 2 && s3.obstacleMasts === 2
+            && s4.room === null && s4.built === false && s4.drawn.length === 0 && s4.sceneMasts === 0 && s4.mastsSolid === 0 && s4.obstacles === n0 - 2 && s4.obstacleMasts === 0 && s4.orphans === 0 && s4.unique
+            && s1.bases[0] !== 115 && s1.bases[1] !== 247 && info.loads === 1 && info.errors.length === 0,
+        { obstacles: [s1.obstacles, s2.obstacles, s3.obstacles, s4.obstacles], staleMasts: s4.obstacleMasts, n0, steps, arenaId: [s1.arenaId, s2.arenaId, s3.arenaId, s4.arenaId], built: [s1.built, s2.built, s3.built, s4.built],
+            wall: [s1.wall, s2.wall, s3.wall, s4.wall], drawn: [s1.drawn.length, s2.drawn.length, s3.drawn.length, s4.drawn.length], sceneMasts: [s1.sceneMasts, s2.sceneMasts, s3.sceneMasts, s4.sceneMasts],
+            mastsSolid: [s1.mastsSolid, s2.mastsSolid, s3.mastsSolid, s4.mastsSolid], bases: [s1.bases, s3.bases], orphans: s4.orphans, unique: s4.unique, reloads: info.loads, errors: info.errors });
+        await R.context().close();
     }
 } catch (e) {
     failures++;
