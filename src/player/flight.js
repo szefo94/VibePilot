@@ -10,6 +10,10 @@ import { fireBullet } from '../combat/weapons.js';
 import { _gpAxes, _mouseLMB, keys } from '../input.js';
 import { settings } from '../core/settings.js';
 import { heightAt } from '../world/terrain.js';
+import { roomHold, solidWorld } from '../world/solidWorld.js';
+import { HARD, contactAt } from '../sim/planeContact.js';
+
+const _contact = { kind: 0, id: null, nx: 0, ny: 0, nz: 0, depth: 0, t: 0, px: 0, py: 0, pz: 0 }; // the engine's result record for the room's crash test
 
 // --- Sub-System Functions (§1.2) ---
 export function updatePhysics(dt) {
@@ -103,7 +107,15 @@ export function updatePhysics(dt) {
     updateWingTrail(wingTrailL, _wingTipL);
     updateWingTrail(wingTrailR, _wingTipR);
     // Boundary check
-    // Altitude limit: held at the top and nosed gently down (the open sky has no ceiling to crash into)
-    if (plane.position.y > ceilingLevel - 2) { plane.position.y = ceilingLevel - 2; state.pitchRate = Math.max(state.pitchRate, 0.006); }
-    if (plane.position.y < heightAt(plane.position.x, plane.position.z) + 1.5 || Math.abs(plane.position.x) > MAP_BOUNDARY || Math.abs(plane.position.z) > MAP_BOUNDARY) triggerGameOver();
+    const sw = solidWorld();
+    if (sw) {
+        // A solid room (world/solidWorld.js): its shell and its hard furniture are the edge, and touching one is a crash —
+        // decided by the engine the server runs, over the same data. No altitude limit here: the room has a ceiling to
+        // crash into, far above the islands' sky. Held off between entering the room and the plane's placement in it
+        if (!roomHold() && contactAt(sw.solids, plane.position.x, plane.position.y, plane.position.z, plane.quaternion.x, plane.quaternion.y, plane.quaternion.z, plane.quaternion.w, sw.now(), _contact) === HARD) triggerGameOver();
+    } else {
+        // Altitude limit: held at the top and nosed gently down (the open sky has no ceiling to crash into)
+        if (plane.position.y > ceilingLevel - 2) { plane.position.y = ceilingLevel - 2; state.pitchRate = Math.max(state.pitchRate, 0.006); }
+        if (plane.position.y < heightAt(plane.position.x, plane.position.z) + 1.5 || Math.abs(plane.position.x) > MAP_BOUNDARY || Math.abs(plane.position.z) > MAP_BOUNDARY) triggerGameOver();
+    }
 }

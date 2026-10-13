@@ -394,12 +394,78 @@ const probes = {
         const path = u => new URL(u).pathname;
         const spRequests = urls.filter(u => path(u).startsWith('/src/')).length;
         const mpRequestsWithoutMp = urls.filter(u => /^\/src\/(mp|net)\//.test(path(u)));
+        // Phase 8.1: nor the room's modules (src/world/bedroom/, the ?bedroom fly-through) — they load only with ?bedroom or in a multiplayer room
+        const bedroomRequestsWithoutFlag = urls.filter(u => /^\/src\/(world\/bedroom\/|debug\/bedroom\.js$)/.test(path(u)));
+        const noSolidWorld = await page.evaluate(async () => (await import('./src/world/solidWorld.js')).solidWorld() === null); // the seam answers "the islands"
         // Positive control: with ?mp the gate opens (nothing listens on port 9; the client just shows connecting)
         urls.length = 0;
         await page.goto(page.url().replace(/\?.*$/, '?mp=ws://127.0.0.1:9/&room=probe'), { waitUntil: 'load' });
         let mpIndexWithMp = false;
         for (const end = Date.now() + 30000; !mpIndexWithMp && Date.now() < end; await wait(200)) mpIndexWithMp = urls.some(u => path(u) === '/src/mp/index.js');
-        return { spRequests, mpRequestsWithoutMp, mpIndexWithMp, pass: mpRequestsWithoutMp.length === 0 && spRequests > 20 && mpIndexWithMp };
+        return { spRequests, mpRequestsWithoutMp, bedroomRequestsWithoutFlag, noSolidWorld, mpIndexWithMp, pass: mpRequestsWithoutMp.length === 0 && bedroomRequestsWithoutFlag.length === 0 && noSolidWorld && spRequests > 20 && mpIndexWithMp };
+    },
+    // Phase 8.1 (D-16, D-04, D-05): ?bedroom opens the greybox bedroom with the islands parked — nothing the islands had
+    // built by worldReady is a scene child, no island unit is in a registry — the plane starts at Red's start inside the
+    // room, and a dive onto the bare desk top is a crash decided by the shared solids engine; the fly-through then
+    // respawns it. The numbers of the dive were measured against the engine in Node (the phase's plan 01).
+    // A page error fails the probe: the runner's listener stays on the page across the navigation below.
+    async bedroomFlythrough(page) {
+        await page.goto(page.url().replace(/\?.*$/, '?bedroom&autostart&seed=4242'), { waitUntil: 'load' });
+        // Its own wait, not worldReady(): that helper waits for island ground units, and a parked page has none
+        await page.evaluate(async () => { window.__sw = await import('./src/world/solidWorld.js'); });
+        await page.waitForFunction(() => window.__sw.solidWorld() !== null, null, { timeout: 60000 });
+        const room = await page.evaluate(async () => {
+            const { groundUnits, enemies, airUnits, obstacles } = await import('./src/entities/registry.js'), { tubes } = await import('./src/entities/tubes.js');
+            const { scene, renderer } = await import('./src/core/scene.js'), { plane } = await import('./src/player/plane.js'), { state } = await import('./src/state.js');
+            const { _roomDebug } = await import('./src/world/bedroom/index.js');
+            const sw = window.__sw.solidWorld(), start = plane.position.toArray(), dbg = _roomDebug(); // read at once: the plane is flying
+            const registries = { groundUnits: groundUnits.length, enemies: enemies.length, tubes: tubes.length, obstacles: obstacles.length, islandAirUnits: airUnits.filter(au => !au.proxy).length };
+            const was = state._gameElapsed; // a frame has been rendered when the frame loop's own clock grew
+            await new Promise(done => { const tick = () => (state._gameElapsed > was ? done() : requestAnimationFrame(tick)); requestAnimationFrame(tick); });
+            return { arena: sw.arena.id, start, dbg, registries, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, children: scene.children.length };
+        });
+        const [x, y, z] = room.start, r = room.registries;
+        const inRoom = Math.abs(x) < 412.5 && y > -50 && y < 775 && Math.abs(z) < 825 && Math.hypot(x, y - 450, z + 720) < 40;
+        const parked = r.groundUnits === 0 && r.enemies === 0 && r.tubes === 0 && r.islandAirUnits === 0 && r.obstacles === 0 && room.dbg.parked.obstacles > 0 // a sea stack left in that list is solid to the plane in the room
+            && room.dbg.deltaLength > 100 && room.dbg.deltaInScene === 0 && room.children <= 20;
+        const cheap = room.calls <= 40 && room.triangles < 60000;
+
+        // The crash: a straight dive onto the bare desk top, the attitude held from the first frame to the contact. One
+        // synchronous block (no frame runs inside it). Mouse steering is off for the flight — with the cursor at rest it
+        // levels the nose — and the attitude is set after the respawn, which answers a heading of its own (safeSpawn.js).
+        // Yaw 0 is north (+z); a positive pitch is nose down (flight.js: plane.rotateX, forward = local +z).
+        await page.evaluate(async () => {
+            const { state } = await import('./src/state.js'), { settings } = await import('./src/core/settings.js'), { plane } = await import('./src/player/plane.js');
+            const { respawnPlayer } = await import('./src/game/respawn.js'), { maxSpeed } = await import('./src/config.js');
+            window.__pc = await import('./src/sim/planeContact.js');
+            window.__dive = { state, plane, settings, mouse: settings.mouseSteering };
+            settings.mouseSteering = false;
+            respawnPlayer(new THREE.Vector3(-60, 290, 540), plane.quaternion);
+            plane.quaternion.setFromEuler(new THREE.Euler(0.35, 0, 0, 'YXZ'));
+            plane.updateMatrixWorld(true);
+            state.speed = maxSpeed;
+            state.pitchRate = state.rollRate = state.yawRate = 0;
+        });
+        // The wreck lies where it crashed until the fly-through's respawn 1.5 s later: it is read in the predicate call that first sees it
+        const down = await page.waitForFunction(() => {
+            const { state, plane } = window.__dive;
+            if (!state._playerDown) return false;
+            if (!window.__wreck) {
+                const sw = window.__sw.solidWorld(), rec = { kind: 0, id: null, nx: 0, ny: 0, nz: 0, depth: 0, t: 0, px: 0, py: 0, pz: 0 };
+                window.__pc.contactAt(sw.solids, plane.position.x, plane.position.y, plane.position.z, plane.quaternion.x, plane.quaternion.y, plane.quaternion.z, plane.quaternion.w, sw.now(), rec);
+                window.__wreck = { p: plane.position.toArray(), id: rec.id };
+            }
+            return true;
+        }, null, { timeout: 15000 }).then(() => true, () => false);
+        const wreck = await page.evaluate(() => window.__wreck ?? null);
+        const respawned = down && await page.waitForFunction(() => window.__dive.state._playerDown === false, null, { timeout: 3000 }).then(() => true, () => false);
+        await page.evaluate(() => { window.__dive.settings.mouseSteering = window.__dive.mouse; });
+        const onDesk = down && wreck?.id === 'desk.top' && wreck.p[1] <= 250.5 && wreck.p[2] > 600 && wreck.p[2] < 695;
+        const round = v => +v.toFixed(1);
+        return { arena: room.arena, start: room.start.map(round), registries: r, parked: room.dbg.parked, deltaLength: room.dbg.deltaLength, deltaInScene: room.dbg.deltaInScene,
+            drawGroupChildren: room.dbg.drawGroupChildren, children: room.children, calls: room.calls, triangles: room.triangles,
+            down, wreck: wreck?.id ?? null, wreckAt: wreck ? wreck.p.map(round) : null, respawned,
+            pass: room.arena === 'bedroom' && room.dbg.active && inRoom && parked && cheap && onDesk && respawned };
     },
     // POL-02 / T-06-20: the page's modulepreload list is the single-player import graph. scripts/preload-list.mjs
     // --check agrees with index.html, and the page itself agrees with the list: every module it loaded (all but

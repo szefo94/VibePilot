@@ -45,7 +45,9 @@ import './ui/firstFlightHint.js'; // one-time controls hint for the input in use
 // Multiplayer: the only core edit; everything else registers via game/hooks.js. Imported only with ?mp, so
 // single-player never fetches or evaluates src/mp/ or src/net/. With ?mp it runs here, before this module's body,
 // exactly as a static import would (its hooks register first).
+// ?bedroom (and no ?mp) is the same kind of page switch: the greybox bedroom fly-through, a debug page (src/debug/bedroom.js).
 if (new URLSearchParams(location.search).has('mp')) await import('./mp/index.js');
+else if (new URLSearchParams(location.search).has('bedroom')) await import('./debug/bedroom.js');
 
 // --- THREE.Clock for delta-time (§3.6) ---
 const clock = new THREE.Clock();
