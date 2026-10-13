@@ -967,6 +967,99 @@ const probes = {
             && r.held === false && Math.abs(r.heldY - r.at[1]) < 0.1 && r.heldPitch === 0 && r.again === true && r.gameOver === false;
         return { ...r, pass };
     }, { query: '?bedroom&autostart&seed=4242' }),
+    // Phase 8.1 gap closure (D-15, D-04): every function that can take a crash off the plane's pose stands still while the
+    // plane is held — and each has its control: the very call that downs the plane with the hold released leaves it flying
+    // with the hold set. A single-player page that can crash, with bases, towers, buildings and sea stacks; no room module
+    // is loaded. The hold is set through the seam itself (setRoomHold) — the state leaveRoom() leaves: solidWorld() null and
+    // the hold set. Where a reading needs a room in force, it is a stand-in: an object with the two members
+    // resolveCollisions reads off a room (for the player's bullets), put in force for ONE reader call and taken out right
+    // after it. It stands for a room whose registries are not empty — a real room's are its own flags' two masts in
+    // `obstacles`, tested by the very cone line that tests a sea stack. updatePhysics is never called with it in force
+    // (the room's contact test needs a real engine: that reading is bedroomEnterHold's).
+    //   terrain    updatePhysics(1)             8 u under the ground at an islet's centre
+    //   obstacle   resolveCollisions()          inside a sea stack, 30 % of the way up its cone (that test reads plane.position)
+    //   civilians  updateCivilianCollisions()   1.5 u over the ground at a house or a lighthouse
+    //   perimeter  updateBasePerimeters()       6 u under a fence tower's lamp (a control tower's lamp is no fence tower: passed over)
+    //   alarm      updateBasePerimeters()       12 u over a hangar: low inside a compound, its alarm trips
+    //   clamp      updatePhysics(1)             open sea, 300 u over the islands' ceiling: pulled to ceilingLevel − 2 and pitched
+    // For each of the first four the first candidate that downs the plane with the hold released is the control; a reader
+    // with none fails the probe. ONE synchronous block (imports first, no await after): no frame runs between a pose and
+    // its reading. A reading is: revive, set the hold, pose, [the stand-in in force], the reader, [the stand-in out], read.
+    bedroomHoldReaders: Object.assign(async page => {
+        await worldReady(page);
+        return page.evaluate(async () => {
+            const { state } = await import('./src/state.js'), { plane } = await import('./src/player/plane.js'), { settings } = await import('./src/core/settings.js');
+            const { RULES, setRules } = await import('./src/game/rules.js'), { setRoomHold, setSolidWorld, solidWorld } = await import('./src/world/solidWorld.js');
+            const { updatePhysics } = await import('./src/player/flight.js'), { resolveCollisions } = await import('./src/combat/collision.js');
+            const { updateCivilianCollisions, civilianSites } = await import('./src/entities/civilians.js'), { updateBasePerimeters, _searchlights } = await import('./src/entities/fences.js');
+            const { heightAt, terrainFields } = await import('./src/world/terrain.js'), { obstacles, groundUnits, _fenceRegistry } = await import('./src/entities/registry.js');
+            const { groundUnitWorldPos } = await import('./src/combat/damage.js'), { ceilingLevel, minSpeed } = await import('./src/config.js');
+            const seam = solidWorld() === null;
+            const respawn = RULES.respawn, mouse = settings.mouseSteering;
+            state.isPaused = true;          // the frame loop simulates nothing meanwhile
+            setRules({ respawn: true });    // a crash is a wreck (state._playerDown), never the end of the run
+            settings.mouseSteering = false; // with the cursor at rest it levels the nose
+            const revive = () => { state._playerDown = false; plane.visible = true; state.planeHP = state.maxHP; state._graceTimer = 0; };
+            const pose = ([x, y, z]) => {
+                plane.position.set(x, y, z); plane.quaternion.set(0, 0, 0, 1); plane.updateMatrixWorld(true);
+                state.speed = minSpeed; state.pitchRate = state.rollRate = state.yawRate = 0;
+            };
+            const STAND_IN = { solids: { segment: () => 0 }, now: () => 0 };
+            /** One reader call on the plane at `at`: held or not, with the stand-in room in force or not. */
+            const call = (reader, at, hold, inRoom) => {
+                revive(); setRoomHold(hold); pose(at);
+                if (inRoom) setSolidWorld(STAND_IN);
+                reader();
+                if (inRoom) setSolidWorld(null);
+            };
+            const downs = (reader, at, hold, inRoom) => { call(reader, at, hold, inRoom); const down = state._playerDown === true; setRoomHold(false); return down; };
+            const round = at => at.map(v => +v.toFixed(1));
+            /** The reader's control — the first candidate it downs the plane at — and, at that pose, the same call held (and under the stand-in room). */
+            const read = (reader, candidates, room) => {
+                for (const at of candidates) {
+                    if (!downs(reader, at, false, false)) continue;
+                    const held = downs(reader, at, true, false);
+                    return room ? { control: true, held, inRoom: downs(reader, at, false, true), inRoomHeld: downs(reader, at, true, true), at: round(at) } : { control: true, held, at: round(at) };
+                }
+                return room ? { control: false, held: null, inRoom: null, inRoomHeld: null, at: null } : { control: false, held: null, at: null };
+            };
+            const terrain = read(() => updatePhysics(1), terrainFields().map(f => [f.islet.x, heightAt(f.islet.x, f.islet.z) - 8, f.islet.z]), false);
+            const obstacle = read(resolveCollisions, obstacles.filter(o => o.userData.coneApex).map(o => { const a = o.userData.coneApex, b = o.userData.coneBase; return [b.x + (a.x - b.x) * 0.3, b.y + (a.y - b.y) * 0.3, b.z + (a.z - b.z) * 0.3]; }), true);
+            const civilians = read(updateCivilianCollisions, civilianSites().flatMap(site => (site.kind === 'lighthouse' ? [site] : site.houses)).map(h => [h.x, heightAt(h.x, h.z) + 1.5, h.z]), true);
+            const perimeter = read(updateBasePerimeters, _searchlights.map(sl => [sl.worldPos.x, sl.worldPos.y - 6, sl.worldPos.z]), true);
+
+            // The base alarm: tripped = some record of _fenceRegistry is alarmed after the call
+            const quiet = () => { for (const reg of Object.values(_fenceRegistry)) { reg.alarmState = false; reg.alarmTimer = 0; } };
+            const trips = (at, hold, inRoom) => { quiet(); call(updateBasePerimeters, at, hold, inRoom); const tripped = Object.values(_fenceRegistry).some(reg => reg.alarmState === true); setRoomHold(false); return tripped; };
+            let alarm = { control: false, inRoom: null, held: null, inRoomHeld: null, at: null };
+            for (const u of groundUnits.filter(g => g.userData.type === 'hangar')) {
+                const w = groundUnitWorldPos(u), at = [w.x, w.y + 12, w.z];
+                if (!trips(at, false, false)) continue;
+                alarm = { control: true, inRoom: trips(at, false, true), held: trips(at, true, false), inRoomHeld: trips(at, true, true), at: round(at) };
+                break;
+            }
+            quiet();
+
+            // The altitude limit
+            const HIGH = [1900, 450, 1900]; // open sea inside MAP_BOUNDARY, 300 u over the islands' ceiling
+            call(() => updatePhysics(1), HIGH, false, false);
+            const clamp = { freeY: plane.position.y, freePitch: state.pitchRate };
+            call(() => updatePhysics(1), HIGH, true, false);
+            clamp.heldY = plane.position.y; clamp.heldPitch = state.pitchRate;
+
+            // Leave the page as it was
+            setRoomHold(false); setSolidWorld(null); revive();
+            setRules({ respawn }); settings.mouseSteering = mouse; state.isPaused = false;
+            const gameOver = state.isGameOver;
+            const readers = [terrain, obstacle, civilians, perimeter];
+            const pass = seam && gameOver === false && readers.every(r => r.control === true && r.held === false)
+                && obstacle.inRoom === true && obstacle.inRoomHeld === false // a room's solid obstacles are tested like any: the control of the room's row
+                && civilians.inRoom === false && civilians.inRoomHeld === false && perimeter.inRoom === false && perimeter.inRoomHeld === false
+                && alarm.control === true && alarm.inRoom === false && alarm.held === false && alarm.inRoomHeld === false
+                && clamp.freeY === ceilingLevel - 2 && clamp.freePitch >= 0.006 && Math.abs(clamp.heldY - 450) < 0.1 && clamp.heldPitch === 0;
+            return { terrain, obstacle, civilians, perimeter, alarm, clamp, seam, gameOver, pass };
+        });
+    }, { query: '?autostart&seed=4242' }),
     // POL-02 / T-06-20: the page's modulepreload list is the single-player import graph. scripts/preload-list.mjs
     // --check agrees with index.html, and the page itself agrees with the list: every module it loaded (all but
     // src/main.js) is listed, every listed file was loaded — once: a preload the import could not reuse would be

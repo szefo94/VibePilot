@@ -14,9 +14,25 @@
  *                                    in the debug fly-through
  *   setSolidWorld(w)     the room module puts a room in force, or null to give the islands back
  *   ceilingNow(fallback) the ceiling in force: the room's, else `fallback` (the islands' ceilingLevel)
- *   roomHold()           true between entering a room and the next placement of the plane: the plane still stands at the
- *                        old world's coordinates, so nothing may read a crash off it (src/player/flight.js)
- *   setRoomHold(v)       set by the room module on entry, cleared by whoever places the plane next
+ *   roomHold()           true between a world swap — entering a room or leaving it — and the next placement of the plane.
+ *                        The plane still stands at the other world's coordinates, so the functions that can take a crash
+ *                        or a collision off its pose ask the hold first and stand still while it is set:
+ *                          updatePhysics             src/player/flight.js: no contact test of the room, no altitude
+ *                                                    limit, no ground or MAP_BOUNDARY test
+ *                          resolveCollisions         src/combat/collision.js: returns — no pickup, tube wall, obstacle,
+ *                                                    unit, aircraft or enemy bullet against the plane, nor its own
+ *                                                    shots against anything
+ *                          updateCivilianCollisions  src/entities/civilians.js: returns
+ *                          updateBasePerimeters      src/entities/fences.js: returns — no watchtower crash, no
+ *                                                    perimeter alarm
+ *                        and report() in src/mp/index.js sends no STATE meanwhile.
+ *                        NOT held: the searchlight sweep in src/main.js. It reads the plane's x, z every frame and, after
+ *                        a room is left (in a room the searchlights are parked), can alarm a base for 480 frames off the
+ *                        held pose — that base's turrets fire faster meanwhile (src/ai.js). The sweep itself reads no
+ *                        crash and no damage. The camera and the HUD read the held pose as well.
+ *                        A new reader that can down or hurt the plane asks the hold first.
+ *   setRoomHold(v)       set by the room module on entering a room and on leaving it; cleared by whoever places the plane
+ *                        next (respawnPlayer, src/game/respawn.js)
  *
  * This module has no dependencies and must keep none: it is part of the single-player graph (src/player/flight.js reads
  * it every frame), where it stays null, so anything it pulled in would be loaded by every page.

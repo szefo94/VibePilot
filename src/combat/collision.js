@@ -23,7 +23,7 @@ import { destroyAirUnit } from '../entities/airUnits.js';
 import { runHooks } from '../game/hooks.js';
 import { disposeOwned } from '../core/utils.js';
 import { DEBUG_PARAMS } from '../debug/params.js';
-import { solidWorld } from '../world/solidWorld.js';
+import { roomHold, solidWorld } from '../world/solidWorld.js';
 import { collectibleRadius, markerRadius, spawnSingleHoopWithMarker } from '../entities/collectibles.js';
 import { TUBE_XP, _nearestTubeT, _tubeStatusEl, showTubeRibbon, tubeLocal, tubes } from '../entities/tubes.js';
 const _tubeP = new THREE.Vector3(), _orbP = new THREE.Vector3();
@@ -112,6 +112,9 @@ function planePoints() {
     return _planePts;
 }
 export function resolveCollisions() {
+    // Held (world/solidWorld.js): between a world swap and its next placement the plane stands at the other world's coordinates —
+    // no marker, pickup, tube wall, obstacle, unit or enemy bullet is tested against it, nor its own shots against anything (D-15)
+    if (roomHold()) return;
     // Hit shapes use the parts' world matrices: fresh for this step near the plane, where its shots and its body are;
     // farther away the last render's are at most a frame old (and recomposing every boss part each step was costly)
     for (const au of airUnits) if (au.group.position.distanceToSquared(plane.position) < AIR_REFRESH_SQ) au.group.updateMatrixWorld(true);

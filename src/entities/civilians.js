@@ -14,7 +14,7 @@ import { _pointInPolygon, distanceToCoast, islets } from '../world/world.js';
 import { placementReport } from '../world/populate.js';
 import { plane } from '../player/plane.js';
 import { triggerGameOver } from '../game/gameOver.js';
-import { solidWorld } from '../world/solidWorld.js';
+import { roomHold, solidWorld } from '../world/solidWorld.js';
 
 const WALLS = [0xe6dfcd, 0xd8c59c, 0xd2a596, 0xa9bccb, 0xc8c0ab], ROOFS = [0xa4533b, 0x8b3d2c, 0x4f565f];
 const DOOR = 0x5a3d28, WINDOW = 0x2f3b44, STONE = 0x7a7266, STONE_D = 0x5b554c, CHAR = 0x3a3632;
@@ -144,7 +144,9 @@ export function buildCivilians() {
 
 /** Per simulated frame while flying: buildings are solid. */
 export function updateCivilianCollisions() {
-    if (solidWorld()) return; // a room is in force: these colliders stand at island coordinates, a village roof at the room's x, z would kill the plane
+    // A room is in force: these colliders stand at island coordinates, a village roof at the room's x, z would kill the plane.
+    // Or the plane is held after leaving one (world/solidWorld.js): it still stands at room coordinates until it is placed (D-15)
+    if (solidWorld() || roomHold()) return;
     const p = plane.position;
     if (p.y > TERRAIN.surface + 45) return; // above every roof and lighthouse
     for (const c of colliders) {

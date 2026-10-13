@@ -21,6 +21,7 @@ import { createVirtualLight, removeVirtualLight } from '../effects/lightBudget.j
 import { bake, kitMaterial, part } from '../core/meshkit.js';
 import { plane } from '../player/plane.js';
 import { triggerGameOver } from '../game/gameOver.js';
+import { roomHold, solidWorld } from '../world/solidWorld.js';
 import { showNotification } from '../ui/notifications.js';
 
 export const _searchlights = []; // F6: searchlight sweepers (towers here, control towers in bases.js)
@@ -236,6 +237,9 @@ function buildGate([ax, az], [bx, bz], R, reg, frameMat) {
 // --- Play ------------------------------------------------------------------------------------------------------
 /** Per simulated frame while flying: low flight inside a compound trips its alarm; towers are solid. */
 export function updateBasePerimeters() {
+    // In a room no compound of the islands is breached and none of its towers is flown into: they stand at island
+    // coordinates under the room (D-04). And while the plane is held (world/solidWorld.js) nothing is read off its pose (D-15)
+    if (solidWorld() || roomHold()) return;
     const p = plane.position;
     for (const P of perimeters) {
         if (P.bases.every(b => b.eliminated)) continue;
