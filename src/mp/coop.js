@@ -15,6 +15,12 @@
  *   movement ground units never move. Air units follow the same rules everywhere, but frame timing drifts them
  *            apart slowly, so the room's host sends their positions twice a second (WORLD) and the others snap to them.
  *   fire     each player's copy of an enemy shoots at that player, so everyone gets shot at by the same units.
+ *   parked   while the page flies in a solid room (the bedroom: world/bedroom/index.js) its island units are out of the
+ *            registries and the scene. Damage that arrives for them then — WELCOME's catch-up for a page that joins a
+ *            rotation room in its bedroom step, a relay of someone's hit — waits, as it waits before the world exists, and
+ *            is applied on the first frame back on the islands. Applied to a parked unit a kill would explode and
+ *            smoulder inside the room, move an airport's turrets into the room's scene, and leave the dead unit to
+ *            return to the registry with the islands.
  */
 import { airUnits, groundUnits } from '../entities/registry.js';
 import { beginHits } from '../combat/hits.js';
@@ -26,10 +32,12 @@ import { updateUnitLabel } from '../ui/labels.js';
 import { quietly } from '../ui/notifications.js';
 import { MSG } from '../net/protocol.js';
 import { isHost, net, netSend, onNet } from '../net/net.js';
+import { solidWorld } from '../world/solidWorld.js';
 
 const units = new Map();   // net id → unit
 const applied = new Map(); // `${id}|${weapon}` → damage already applied here (ours and others')
-const pending = [];        // damage that arrived before the world existed (thunks)
+const pending = [];        // damage that arrived before the world existed, or while the islands were parked (thunks)
+const PENDING_MAX = 4096;  // … bounded: several times a map's whole unit table; past it the oldest is dropped
 const orphans = new Map(); // net id → [[weapon, damage]] for units not spawned here yet
 const ownHitAt = new Map(); // net id → performance.now() of our last hit on it
 /** How long after our own hit a server hp above ours is not taken: that hit may not have reached the server yet. */
@@ -37,11 +45,14 @@ const OWN_ECHO_MS = 1000;
 let ready = false, worldTimer = 0;
 
 const idOf = u => u.userData?.netId ?? u.netId;
+/** Can damage be applied to an island unit right now? Not before the world exists, and not while the islands are parked. */
+const waiting = () => !ready || solidWorld() !== null;
+const later = fn => { if (pending.length >= PENDING_MAX) pending.shift(); pending.push(fn); };
 const r = (v, d) => +v.toFixed(d);
 
 /** The server's hp for unit `id` after a hit by `weapon` (a relay or WELCOME.unitHp): this copy takes it. */
 function setHp(id, weapon, hp) {
-    if (!ready) { pending.push(() => setHp(id, weapon, hp)); return; }
+    if (waiting()) { later(() => setHp(id, weapon, hp)); return; }
     const unit = units.get(id);
     if (!unit || entityKind(unit) === 'fighter') return;
     const cur = entityHp(unit);
@@ -56,10 +67,10 @@ function setHp(id, weapon, hp) {
     if (left <= 0) quietly(() => (ground ? killGroundUnit(unit, { reward: false }) : destroyAirUnit(unit, { reward: false })));
 }
 
-function apply(id, weapon, dmg) {
-    if (!ready) { pending.push(() => apply(id, weapon, dmg)); return; }
-    const key = `${id}|${weapon}`;
-    applied.set(key, (applied.get(key) ?? 0) + dmg);
+function apply(id, weapon, dmg, counted = false) {
+    // Counted when it arrives, not when it is applied: a WELCOME that comes while it waits must not ask for it again
+    if (!counted) { const key = `${id}|${weapon}`; applied.set(key, (applied.get(key) ?? 0) + dmg); }
+    if (waiting()) { later(() => apply(id, weapon, dmg, true)); return; }
     const unit = units.get(id);
     if (!unit) { (orphans.get(id) ?? orphans.set(id, []).get(id)).push([weapon, dmg]); return; } // a unit spawned later (plot.js): kept for it
     const hits = beginHits(weapon, { remote: true });
@@ -110,6 +121,7 @@ export function startCoop() {
 
 /** Per rendered frame: the host shares its air-unit positions twice a second. */
 export function updateCoop(rawDelta) {
+    if (pending.length && !waiting()) for (const p of pending.splice(0)) p(); // back on the islands: what waited while they were parked
     if (!ready || !isHost() || net.peers.size === 0 || (worldTimer -= rawDelta) > 0) return;
     worldTimer = 0.5;
     const u = [];

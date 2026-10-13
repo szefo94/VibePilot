@@ -2,7 +2,8 @@
 // with dynamic import(). The page follows the server's arena — into the bedroom on WELCOME or MODE, out of it again — with
 // no reload; the server keeps accepting an honest page's poses at the room's height; a page whose copy of the room differs
 // from the server's stays on the islands and says so; and an arena's flags, masts and wall stand only in that arena's world,
-// through a rotation into and out of the room. Minutes, where tests/mp-browser.mjs takes twenty-three.
+// through a rotation into and out of the room; and the parked islands do nothing meanwhile — no fire of theirs burns in the
+// room and no damage is applied to their units. A minute, where tests/mp-browser.mjs takes twenty-three.
 // Run with `npm run test:bedroom-browser`; set BROWSER_PATH to a Chromium-based browser (see browser-probes.mjs).
 //
 // One server for the whole suite: no warmup, results of 0.4 s (a rotation room switches its step in half a second), and a
@@ -363,6 +364,70 @@ try {
             wall: [s1.wall, s2.wall, s3.wall], drawn: [s1.drawn.length, s2.drawn.length, s3.drawn.length], sceneMasts: [s1.sceneMasts, s2.sceneMasts, s3.sceneMasts], mastsSolid: [s1.mastsSolid, s2.mastsSolid, s3.mastsSolid],
             orphans: s3.orphans, unique: s3.unique, rotIdx: idx, reloads: info.loads, errors: info.errors });
         await K.context().close();
+    }
+
+    // --- What the islands may not do while they are parked ----------------------------------------------------------
+    // bedroomIslandsWait: two things the islands still did to a page in the room, found on the real server page (no probe of
+    // the ?bedroom page could see them: it has no enemy bases). A rotation of TDM, capture the flag in the bedroom, TDM.
+    //   fires    a building damaged in the islands step burns for as long as it stands, and its flames and smoke are two
+    //            clouds of their own, which no park detaches: page P sets a hangar alight, and in the room nothing burns
+    //   damage   the server keeps the island units' HP through the bedroom step, and tells a joiner (WELCOME.unitHp). Page J
+    //            joins in the bedroom step, with three units destroyed on the server — one an airport, whose turrets a kill
+    //            moves into the scene. Applied to parked units the kills would explode and smoulder in the room, stand the
+    //            turrets in it, and leave three dead units to come back with the islands. They wait instead, and are
+    //            applied on the first frame back on the islands
+    {
+        const key = 'rotation:wait', room = () => mp.debugRoom(key);
+        const P = await page('?mp=rotation&room=wait&rot=tdm.30.5.1.2,ctf.3.5.1.2.1,tdm.30.5.1.2&seed=4242&name=P&autostart&invulnerable', 'P', { room: false });
+        const live = await untilHere(() => room()?.match?.phase === 'live' && !!room().sim && room().world.ready, 90000);
+        hold(key);
+        const lit = await P.evaluate(async () => {
+            const { groundUnits } = await import('./src/entities/registry.js'), { beginHits } = await import('./src/combat/hits.js'), { fireStats } = await import('./src/effects/fire.js');
+            const hangar = groundUnits.find(g => g.userData.type === 'hangar');
+            const hits = beginHits('bomb');
+            hits.damage(hangar, hangar.userData.maxHp * 0.6); // 40 % left: it burns, and stands
+            hits.finish();
+            await new Promise(r => setTimeout(r, 1500));
+            const free = g => !g.userData.protector && g !== hangar;
+            const kill = [groundUnits.find(g => g.userData.dependents?.length && free(g)), ...groundUnits.filter(g => !g.userData.dependents?.length && !g.userData.bombOnly && free(g)).slice(0, 2)].filter(Boolean);
+            return { fire: fireStats(), units: groundUnits.length, kill: kill.map(g => g.userData.netId), turrets: kill[0]?.userData.dependents?.length ?? 0 };
+        });
+        // the server's own table: what its bots' bombs would have done in the islands step
+        for (const n of lit.kill) for (let i = 0, hp = 1; i < 400 && hp > 0; i++) hp = room().world.damageUnit(n, 500, 'bomb') ?? 0;
+        const held = lit.kill.map(n => room().world.unitHp()[n] ?? null);
+        const inRoom = pg => until(pg, async () => (await import('./src/net/net.js')).net.step === 2 && (await import('./src/world/solidWorld.js')).solidWorld()?.arena.id === 'bedroom', undefined, 60000);
+        const read = (pg, kill) => pg.evaluate(async ids => {
+            const { fireStats } = await import('./src/effects/fire.js'), { scene } = await import('./src/core/scene.js'), { groundUnits } = await import('./src/entities/registry.js');
+            const { coopStats } = await import('./src/mp/coop.js'), { solidWorld } = await import('./src/world/solidWorld.js');
+            return { room: solidWorld()?.arena.id ?? null, fire: fireStats(), waiting: coopStats().pending, units: groundUnits.length,
+                islandUnitsInScene: scene.children.filter(o => o.userData?.type !== undefined && o.userData.hp !== undefined).length,
+                stillListed: groundUnits.filter(g => ids.includes(g.userData.netId)).length, deadListed: groundUnits.filter(g => g.userData._alive === false || !(g.userData.hp > 0)).length };
+        }, kill);
+        const cut1 = await cut(key) && await inRoom(P);
+        hold(key);
+        await wait(3000);
+        const pRoom = await read(P, lit.kill);
+        const J = await page('?mp=rotation&room=wait&seed=4242&name=J&autostart&invulnerable', 'J');
+        await wait(2000);
+        const jRoom = await read(J, lit.kill);
+        const onIslands = pg => until(pg, async () => (await import('./src/net/net.js')).net.step === 3 && (await import('./src/world/solidWorld.js')).solidWorld() === null, undefined, 60000);
+        const cut2 = await cut(key) && await onIslands(P) && await onIslands(J);
+        hold(key);
+        await wait(2500); // a destroyed unit blinks for 50 frames before it is gone from the scene
+        const pBack = await read(P, lit.kill), jBack = await read(J, lit.kill);
+        const infoP = meta.get(P), infoJ = meta.get(J);
+        check('bedroomIslandsWait', infoP.ready && infoJ.ready && live && cut1 && cut2
+            && lit.fire.burning === 1 && lit.fire.flames > 0 && lit.kill.length === 3 && lit.turrets > 0 && held.every(hp => hp === 0)
+            // in the room: nothing burns on the page that lit the fire …
+            && pRoom.room === 'bedroom' && pRoom.fire.burning === 1 && pRoom.fire.flames === 0 && pRoom.fire.smoke === 0
+            // … and the joiner's kills wait: no unit of the islands in its scene, no wreck, no flame
+            && jRoom.room === 'bedroom' && jRoom.waiting >= 3 && jRoom.islandUnitsInScene === 0 && jRoom.fire.wrecks === 0 && jRoom.fire.flames === 0 && jRoom.fire.smoke === 0
+            // back on the islands: the fire burns again; the joiner's three units are destroyed there, and none is listed dead
+            && pBack.room === null && pBack.fire.burning === 1 && pBack.fire.flames > 0
+            && jBack.room === null && jBack.waiting === 0 && jBack.stillListed === 0 && jBack.deadListed === 0 && jBack.units <= lit.units - 3 && jBack.fire.wrecks >= 3
+            && infoP.loads === 1 && infoJ.loads === 1 && infoP.errors.length === 0 && infoJ.errors.length === 0,
+        { lit: lit.fire, kill: lit.kill, turrets: lit.turrets, serverHp: held, inRoom: { fire: pRoom.fire, joiner: jRoom }, back: { fire: pBack.fire, joiner: jBack }, units: [lit.units, jBack.units], errors: [...infoP.errors, ...infoJ.errors] });
+        await P.context().close(); await J.context().close();
     }
 } catch (e) {
     failures++;

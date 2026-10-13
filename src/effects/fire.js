@@ -7,6 +7,11 @@
  *   wrecks   every destroyed ground unit smoulders for a while
  *
  * Particles are two GPU point clouds (additive flames, soft smoke) — one draw call each, however many fires burn.
+ *
+ * pauseFires(on): the fires on the ground are held while a solid room is shown over the islands (world/bedroom/index.js
+ * sets it on entering and releases it on leaving). The burning units and the wrecks are the islands', parked with them:
+ * held, no flame or smoke rises from them (the clouds are scene roots of their own, never parked), no fire damage ticks on
+ * a parked unit and no wreck burns out unseen. Never set on a page that stays on the islands (single-player).
  */
 import { scene } from '../core/scene.js';
 import { markShared } from '../core/utils.js';
@@ -125,9 +130,15 @@ function burnAt(a, strength, spread) {
     if (Math.random() < strength * 0.45) emit(smoke, a.x + (Math.random() - 0.5) * spread, a.y + 2, a.z + (Math.random() - 0.5) * spread, 0.02 + Math.random() * 0.03, 0.09 + Math.random() * 0.05, (Math.random() - 0.5) * 0.03, 150 + Math.random() * 60, 4, 16 + strength * 10, SMOKE0, SMOKE1, 0.55);
 }
 
-/** Per simulated frame (effects.js). */
-export function updateFires(dt) {
-    updateBurningAir(dt);
+let paused = false;
+/** Hold the fires on the ground (true) or let them burn again (false). Holding drops the particles in the air: none is drawn from the next frame on. */
+export function pauseFires(on) {
+    paused = !!on;
+    if (paused) { flames.p.length = 0; smoke.p.length = 0; }
+}
+
+/** What burns on the ground this frame: the fires on ground units and on wrecks — their particles and their fire damage. */
+function burn(dt) {
     for (const [unit, e] of burning) {
         const ud = unit.userData;
         if (!(ud.hp > 0) || ud._alive === false) { burning.delete(unit); continue; }
@@ -147,6 +158,12 @@ export function updateFires(dt) {
         for (const a of w.anchors) for (let k = 0; k < Math.ceil(dt); k++) burnAt(a, s, 4 * w.size);
         if (w.life <= 0) wrecks.splice(i, 1);
     }
+}
+
+/** Per simulated frame (effects.js). */
+export function updateFires(dt) {
+    updateBurningAir(dt);
+    if (!paused) burn(dt);
     for (const c of [flames, smoke]) {
         let n = 0;
         for (let i = c.p.length - 1; i >= 0; i--) {

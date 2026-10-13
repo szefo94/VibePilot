@@ -32,8 +32,10 @@
  * What is parked: the snapshot's scene roots; ground units, fighters, obstacles, markers, collectibles, base markers,
  * base flags, tubes and searchlights wholesale; of the air units all but the proxies (another module's planes drawn as
  * air units stay); the bases and fences by id. The player's own shots in flight are removed: one must not home at a
- * parked unit. The parked items are kept in this module (`held`) for the way back — with the scene roots the park took
- * out (`held.roots`: the snapshot's that were scene children, plus the roots of held entries added after worldReady, `held.late`).
+ * parked unit. The islands' fires are held (effects/fire.js pauseFires): a damaged building's flames and smoke are drawn by
+ * two clouds of their own, which no park detaches, and a napalm fire would go on taking HP off a parked unit.
+ * The parked items are kept in this module (`held`) for the way back — with the scene roots the park took out
+ * (`held.roots`: the snapshot's that were scene children, plus the roots of held entries added after worldReady, `held.late`).
  * The page keeps one greybox: it has one authored arena.
  * Nothing three.js is built when this module loads (a uuid drawn then would shift a seeded map): the greybox is built on
  * the first enterRoom, which by construction comes after worldReady.
@@ -45,6 +47,7 @@ import { tubes } from '../../entities/tubes.js';
 import { _searchlights } from '../../entities/fences.js';
 import { onHook } from '../../game/hooks.js';
 import { pauseLightBudget } from '../../effects/lightBudget.js';
+import { pauseFires } from '../../effects/fire.js';
 import { createSolids, fanAngle } from '../../sim/solids.js';
 import { setRoomHold, setSolidWorld } from '../solidWorld.js';
 import { holdSky } from '../sky.js';
@@ -147,6 +150,7 @@ export function enterRoom(arena, { now = Date.now } = {}) {
     setGroundOverride(arena.floor); // heightAt answers the room's floor: the safe spawn and the HUD's PULL UP read it
     setRoomHold(true); // until the caller has placed the plane in the room
     pauseLightBudget(true); // no island searchlight lends a real light to the room
+    pauseFires(true);       // no island building burns in the room: its flames are not parked with it, and its fire would tick on
     setWaterVisible(false); // the sea plane lies half a unit over the floor
     holdSky(ROOM_SKY);      // fog, background and no dome
 }
@@ -168,6 +172,7 @@ export function leaveRoom() {
     holdSky(null);
     setWaterVisible(true);
     pauseLightBudget(false);
+    pauseFires(false);
     for (const [name, list] of Object.entries(LISTS)) list.unshift(...held[name]);
     Object.assign(basesById, held.basesById);
     Object.assign(_fenceRegistry, held._fenceRegistry);
