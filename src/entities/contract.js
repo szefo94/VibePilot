@@ -13,6 +13,9 @@
  */
 import { airUnits, enemies, groundUnits } from './registry.js';
 import { groundUnitWorldPos } from '../combat/damage.js';
+import { plane } from '../player/plane.js';
+import { solidWorld } from '../world/solidWorld.js';
+import { losFrom } from '../sim/planeContact.js';
 
 /** @param {Entity} e @returns {'ground'|'air'|'fighter'} */
 export const entityKind = e => (e.parts ? 'fighter' : e.group ? 'air' : 'ground');
@@ -42,11 +45,24 @@ export function entityPosition(e) {
     return (e.parts.find(p => p.userData.hp > 0) || e.parts[0]).position;
 }
 
-/** Everything missiles and the lock-on reticle may track: hostile ground units, air units but allies, legacy fighters. */
+/** Can the nose at `from`, pointing along the unit `forward`, see `e` through the room `sw`? (src/sim/planeContact.js losFrom) */
+function seenFrom(sw, from, forward, e) {
+    const p = entityPosition(e);
+    return losFrom(sw.solids, from.x, from.y, from.z, forward.x, forward.y, forward.z, p.x, p.y, p.z, sw.now());
+}
+
+const _noseDir = new THREE.Vector3();
+/**
+ * Everything missiles and the lock-on reticle may track: hostile ground units, air units but allies, legacy fighters.
+ * In a solid room (D-08) only what the plane's nose has a line of sight to: a target behind the monitor is neither shown by
+ * the reticle and the lead marker nor locked.
+ */
 export function* missileTargets() {
-    for (const u of groundUnits) if (isHostile(u)) yield u;
-    for (const au of airUnits) if (!au.friendly) yield au;
-    yield* enemies;
+    const sw = solidWorld();
+    if (sw) plane.getWorldDirection(_noseDir);
+    for (const u of groundUnits) if (isHostile(u) && (!sw || seenFrom(sw, plane.position, _noseDir, u))) yield u;
+    for (const au of airUnits) if (!au.friendly && (!sw || seenFrom(sw, plane.position, _noseDir, au))) yield au;
+    for (const en of enemies) if (!sw || seenFrom(sw, plane.position, _noseDir, en)) yield en;
 }
 
 /** Nearest living entity to `from`, or null. @param {THREE.Vector3} from @param {Iterable<Entity>} candidates */
@@ -58,6 +74,7 @@ const _lockTo = new THREE.Vector3();
  * LOCK.cone, so a boss straight ahead beats a closer escort off to the side; with nothing ahead, the nearest target.
  */
 export function lockTarget(from, forward, candidates = missileTargets()) {
+    const sw = solidWorld(); // in a room a candidate behind cover is never locked, whoever supplied it
     let best = null, bestCos = LOCK.cone;
     for (const e of candidates) {
         if (!isAlive(e)) continue;
@@ -65,14 +82,16 @@ export function lockTarget(from, forward, candidates = missileTargets()) {
         const d = _lockTo.length();
         if (d > LOCK.range || d < 1) continue;
         const c = forward.dot(_lockTo.divideScalar(d));
-        if (c > bestCos) { bestCos = c; best = e; }
+        if (c > bestCos && (!sw || seenFrom(sw, from, forward, e))) { bestCos = c; best = e; }
     }
-    return best ?? nearestAlive(from, candidates);
+    return best ?? nearestAlive(from, candidates, sw, forward);
 }
-export function nearestAlive(from, candidates) {
+/** @param {object|null} [sw] a solid room (world/solidWorld.js) and with it the nose `forward`: candidates behind cover are skipped */
+export function nearestAlive(from, candidates, sw = null, forward = null) {
     let best = null, bestSq = Infinity;
     for (const e of candidates) {
         if (!isAlive(e)) continue;
+        if (sw && forward && !seenFrom(sw, from, forward, e)) continue;
         const d = entityPosition(e).distanceToSquared(from);
         if (d < bestSq) { bestSq = d; best = e; }
     }
