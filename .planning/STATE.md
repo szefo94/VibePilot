@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: "08.1"
 current_phase_name: Bedroom in the Browser (Greybox)
 status: executing
-stopped_at: Completed 08.1-04-PLAN.md
-last_updated: "2026-10-13T07:50:52.111Z"
+stopped_at: Completed 08.1-05-PLAN.md
+last_updated: "2026-10-13T09:09:59.436Z"
 last_activity: 2026-10-13
 last_activity_desc: Phase 08.1 execution started
-state_head: 4cdef5fbae5c5d6bd3b3f1298be1a714de3df264
+state_head: 83ee4cb4fe53db4d4f5f05313b850889ba761ef2
 progress:
   total_phases: 10
   completed_phases: 2
   total_plans: 65
-  completed_plans: 57
+  completed_plans: 58
   percent: 20
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-10-02)
 ## Current Position
 
 Phase: 08.1 (Bedroom in the Browser (Greybox)) — EXECUTING
-Plan: 5 of 8
+Plan: 6 of 8
 Status: Ready to execute
 Last activity: 2026-10-13 — Phase 08.1 execution started
 
@@ -116,6 +116,7 @@ Progress: [██░░░░░░░░] 20%
 | Phase 08.1 P02 | 16 min | 3 tasks | 11 files |
 | Phase 08.1 P03 | 53 min | 3 tasks | 6 files |
 | Phase 08.1 P04 | 19 min | 3 tasks | 4 files |
+| Phase 08.1 P05 | 1h 16m | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -357,6 +358,12 @@ Recent decisions affecting current work:
 - [Phase 08.1]: 08.1-03: createAuthoredWorld works its epoch offset out at every use and epochAt is a getter (review WR-06); an injected epochAt stays fixed. Two live readings can differ by about a millisecond (the wall clock is in whole milliseconds): 0.15 u at a blade's tip
 - [Phase 08.1]: 08.1-03: a nose pointing straight into something soft is kept (nothing of it lies along the surface): slanted dives into the mattress are one touching frame and 8 HP, a vertical one costs 8 HP every 35 frames and is down 7 s after the first touch
 - [Phase 08.1]: 08.1-04: furniture is cover for the player's weapons in a room - bullets stop on any solid (r 0.3), bombs and missiles burst on it, napalm patches only upward-facing contacts (ny > 0.5), a lock and a cruising missile need losFrom; every branch is behind solidWorld()
+- [Phase 08.1]: 08.1-05: a multiplayer page follows the server's arena through syncWorld (src/mp/index.js), on 'online' and on every mode change, registered ahead of every other listener of the block: it enters the room when the step in force is capture the flag in an authored arena and roomFor accepts the descriptor (an own key of ARENAS, an authored row, this build's arenaHash), and leaves it otherwise; a refused room is never entered and the status chip's head line says 'out of date - reload the page' for the rest of the page's life
+- [Phase 08.1]: 08.1-05: no STATE is reported while the room is held (between entering or leaving it and the next placement); a plain room in an authored arena does not reload a joiner onto its seed, a rotation room still does; the TDM centre-flag blip is not shown in a solid room
+- [Phase 08.1]: 08.1-05: ctf.js builds an arena's flags only in that arena's world (fits) and takes them apart (dispose) when the page no longer shows that world or the step in force names another arena, on MODE and on WELCOME (takeArena); the islands' flags stay through TDM and co-op steps on the islands as Phase 4 left them; a solid arena gets no wall and no boundary line (walled), its poles stand on flags[team].y; ctf.js takes its masts out of obstacles before a park (onPark)
+- [Phase 08.1]: 08.1-05: while a solid room is in force the islands' ground fires are held (effects/fire.js pauseFires, set by enterRoom and released by leaveRoom) and damage for island units waits in coop.js until the first frame back on the islands - two leaks found on the real server page, not in the plan
+- [Phase 08.1]: 08.1-05: tests/bedroom-browser.mjs is eight checks (the plan's seven and bedroomIslandsWait) on its own server on port 0, about 65 s; bedroomRotationSwap delays whatever follows a MODE by 0.5 s through a socket route, so frames are drawn between MODE and SPAWN
+- [Phase 08.1]: 08.1-05: the owner's fallback (bedroom in plain CTF rooms only) was not raised: the rotation swap is green into and out of the room, by MODE and by WELCOME
 
 ### Pending Todos
 
@@ -388,6 +395,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-13T07:50:52.051Z
-Stopped at: Completed 08.1-04-PLAN.md
+Last session: 2026-10-13T09:09:52.123Z
+Stopped at: Completed 08.1-05-PLAN.md
 Resume file: None
