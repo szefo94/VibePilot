@@ -472,13 +472,114 @@ const probes = {
         });
         const turn = Math.PI * 2, off = Number.isFinite(blades.angle) ? Math.abs(blades.angle - blades.want) % turn : NaN, apart = Math.min(off, turn - off);
         const bladesFollow = apart < turn * 50 / blades.periodMs + 0.01;
+        // Plan 02: the leaks the islands had in the room are gone. Read after seconds of room time and several rendered frames
+        // (the dome's visibility is set per frame). The sea is the 12000 u plane, the dome the 3500 u sphere
+        const leaks = await page.evaluate(async () => {
+            const { heightAt } = await import('./src/world/terrain.js'), { lightBudgetStats } = await import('./src/effects/lightBudget.js'), { scene } = await import('./src/core/scene.js');
+            const water = scene.children.find(c => c.geometry?.parameters?.width === 12000), dome = scene.children.find(c => c.geometry?.parameters?.radius === 3500);
+            const lb = lightBudgetStats();
+            return { heightAt: [heightAt(0, 0), heightAt(300, -600)], pooledOn: lb.pooledOn, paused: lb.paused, water: water ? water.visible : null, dome: dome ? dome.visible : null, fog: scene.fog.density };
+        });
+        const leaksGone = leaks.heightAt[0] === -50 && leaks.heightAt[1] === -50 && leaks.pooledOn === 0 && leaks.paused === true && leaks.water === false && leaks.dome === false && Math.abs(leaks.fog - 0.00025) < 1e-6;
+
+        // Spawn and HUD. Every pose is read in ONE synchronous block (imports first, no await after): no frame runs between a
+        // pose and its reading, so the plane cannot drift, crash or be moved by the fly-through's respawn timer meanwhile.
+        // A pose is set directly, not through respawnPlayer (its safeHeading would turn away from what two poses must face).
+        // Yaw 0 is north (+z), π/2 east (+x), π south (−z). The poses were measured against the engine in Node (the plan)
+        const poses = await page.evaluate(async () => {
+            const { plane } = await import('./src/player/plane.js'), { state } = await import('./src/state.js'), { maxSpeed } = await import('./src/config.js');
+            const { respawnPlayer } = await import('./src/game/respawn.js'), { ARENAS, arenaSpawn } = await import('./src/net/arena.js');
+            const { setRoomHold, roomHold } = await import('./src/world/solidWorld.js'), { updateFlightWarnings } = await import('./src/ui/threats.js');
+            const { updateCivilianCollisions, civilianSites } = await import('./src/entities/civilians.js');
+            const el = document.getElementById('flight-warning');
+            const setPose = (x, y, z, yaw) => {
+                plane.position.set(x, y, z); plane.quaternion.setFromEuler(new THREE.Euler(0, yaw, 0, 'YXZ')); plane.updateMatrixWorld(true); state.speed = maxSpeed;
+            };
+            const warn = (x, y, z, yaw) => { setPose(x, y, z, yaw); updateFlightWarnings(); return { text: el.textContent, hidden: el.hidden }; };
+            // The spawn heading: Blue's centre start, held as enterRoom leaves the plane until the next placement
+            setRoomHold(true);
+            const s = arenaSpawn(ARENAS.bedroom, 1, 2);
+            respawnPlayer(new THREE.Vector3(...s.p), new THREE.Quaternion(...s.q));
+            const spawn = { q: plane.quaternion.toArray(), p: plane.position.toArray(), hold: roomHold() };
+            // The civilians: the floor's centre, and a house of the islands that lies inside the room's footprint (if the seed has one)
+            setPose(0, -45, 0, Math.PI); updateCivilianCollisions();
+            const centreDown = state._playerDown;
+            const houses = civilianSites().flatMap(site => (site.kind === 'lighthouse' ? [site] : site.houses)).filter(h => Math.abs(h.x) < 400 && Math.abs(h.z) < 800);
+            let houseDown = false;
+            if (houses.length) { setPose(houses[0].x, -45, houses[0].z, Math.PI); updateCivilianCollisions(); houseDown = state._playerDown; }
+            const w = [warn(250, 765, -300, 0), warn(0, 300, 720, 0), warn(370, 450, 0, Math.PI / 2), warn(300, -40, 0, 0), warn(250, 450, -300, 0)];
+            return { spawn, centreDown, houseDown, houses: houses.length, warnings: w, hp: state.planeHP };
+        });
+        const near = (a, b) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < 0.01);
+        const warnTexts = poses.warnings.map(w => w.text);
+        const warningsRight = warnTexts.join('|') === 'ALTITUDE LIMIT|OBSTACLE AHEAD|OBSTACLE AHEAD|PULL UP|' && poses.warnings[4].hidden === true && !warnTexts.includes('BOUNDARY — TURN BACK');
+        const spawnKeeps = near(poses.spawn.q, [0, 1, 0, 0]) && poses.spawn.hold === false && near(poses.spawn.p, [0, 450, 720]);
+        const civiliansSafe = poses.centreDown === false && poses.houseDown === false;
+
+        // The round trip, the whole of it in ONE synchronous block (imports first): enter → leave → [what a rotation page does
+        // to the islands: a marker flown, a replacement hoop and marker spawned] → enter → leave → enter. No frame runs in it,
+        // so no effect mesh comes or goes between two counts of scene.children; only the last draw-call reading waits for a frame
+        const trip = await page.evaluate(async () => {
+            const R = await import('./src/entities/registry.js'), { tubes } = await import('./src/entities/tubes.js'), { _searchlights } = await import('./src/entities/fences.js');
+            const { scene, renderer } = await import('./src/core/scene.js'), { state } = await import('./src/state.js'), { settings, overrideForSession } = await import('./src/core/settings.js');
+            const { enterRoom, leaveRoom, _roomDebug } = await import('./src/world/bedroom/index.js'), { ARENAS } = await import('./src/net/arena.js');
+            const { heightAt } = await import('./src/world/terrain.js'), { terrainFields } = await import('./src/world/terrain.js'), { lightBudgetStats } = await import('./src/effects/lightBudget.js');
+            const { spawnSingleHoopWithMarker } = await import('./src/entities/collectibles.js'), { solidWorld } = await import('./src/world/solidWorld.js');
+            const lists = { groundUnits: R.groundUnits, enemies: R.enemies, obstacles: R.obstacles, markers: R.markers, collectibles: R.collectibles, baseMarkers: R.baseMarkers, _flagMeshes: R._flagMeshes, tubes, _searchlights, airUnits: R.airUnits };
+            const tables = { basesById: R.basesById, _fenceRegistry: R._fenceRegistry };
+            const water = scene.children.find(c => c.geometry?.parameters?.width === 12000);
+            const lengths = () => ({ ...Object.fromEntries(Object.entries(lists).map(([k, v]) => [k, v.length])), ...Object.fromEntries(Object.entries(tables).map(([k, v]) => [k, Object.keys(v).length])) });
+            const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+            const t = {};
+            const parked1 = _roomDebug().parked, D = _roomDebug().deltaLength, inRoom = scene.children.length, day = settings.timeOfDay;
+            // A Settings change while the room's sky is held waits for the release (T-08.1-07)
+            overrideForSession('timeOfDay', 'night');
+            t.fogHeldAgainstSettings = Math.abs(scene.fog.density - 0.00025) < 1e-9;
+            leaveRoom();
+            t.fogAfterRelease = scene.fog.density; // night's 0.0013
+            overrideForSession('timeOfDay', day);
+            t.fogDay = scene.fog.density;
+            t.islandsBack = solidWorld() === null && heightAt(terrainFields()[0].islet.x, terrainFields()[0].islet.z) > -49;
+            t.lengths1 = lengths();
+            t.lengthsMatch = Object.keys(parked1).every(k => t.lengths1[k] === parked1[k]);
+            t.lightsBack = lightBudgetStats().paused === false; t.waterBack = water.visible === true;
+            t.children1 = scene.children.length; t.childrenWant1 = inRoom - 1 + D;
+            const obstacles1 = R.obstacles.slice(), markers1 = R.markers.slice();
+            // What a rotation page does to the islands between two bedroom steps
+            const flown = R.markers[0]; scene.remove(flown); R.markers.splice(0, 1);
+            spawnSingleHoopWithMarker();
+            const late = R.markers[R.markers.length - 1], hoop = late.userData.hoopMesh;
+            t.pairDrawn = late.parent === scene && hoop.parent === scene && R.obstacles[R.obstacles.length - 1] === hoop;
+            enterRoom(ARENAS.bedroom, { now: Date.now });
+            const dbg2 = _roomDebug();
+            t.entered2 = solidWorld() !== null && heightAt(0, 0) === -50 && hoop.parent === null && late.parent === null && R.obstacles.length === 0 && R.markers.length === 0 && dbg2.late === 2 && dbg2.deltaInScene === 0 && scene.children.length === inRoom;
+            t.late = dbg2.late; t.children2 = scene.children.length; t.inRoom = inRoom;
+            leaveRoom();
+            t.back2 = hoop.parent === scene && late.parent === scene && R.obstacles[R.obstacles.length - 1] === hoop && R.markers[R.markers.length - 1] === late
+                && R.markers.length === parked1.markers && R.obstacles.length === parked1.obstacles + 1;
+            t.order2 = same(R.obstacles, [...obstacles1, hoop]) && same(R.markers, [...markers1.slice(1), late]); // the islands come back in the order they left
+            t.flownBack = flown.parent !== null;
+            t.children3 = scene.children.length; t.childrenWant3 = inRoom + D;
+            enterRoom(ARENAS.bedroom, { now: Date.now });
+            const was = state._gameElapsed;
+            await new Promise(done => { const tick = () => (state._gameElapsed > was ? done() : requestAnimationFrame(tick)); requestAnimationFrame(tick); });
+            t.calls = renderer.info.render.calls;
+            return t;
+        });
+        const roundTrip = trip.fogHeldAgainstSettings && trip.fogAfterRelease === 0.0013 && trip.fogDay === 0.00085 && trip.islandsBack && trip.lengthsMatch && trip.lightsBack && trip.waterBack
+            && trip.children1 === trip.childrenWant1 && trip.pairDrawn && trip.entered2 && trip.back2 && trip.order2 && trip.flownBack === false && trip.children3 === trip.childrenWant3 && trip.calls <= 40;
         const onDesk = down && wreck?.id === 'desk.top' && wreck.p[1] <= 250.5 && wreck.p[2] > 600 && wreck.p[2] < 695;
         const round = v => +v.toFixed(1);
         return { arena: room.arena, start: room.start.map(round), registries: r, parked: room.dbg.parked, deltaLength: room.dbg.deltaLength, deltaInScene: room.dbg.deltaInScene,
             drawGroupChildren: room.dbg.drawGroupChildren, children: room.children, calls: room.calls, triangles: room.triangles,
             bladesAngle: blades.angle, bladesApart: apart,
             down, wreck: wreck?.id ?? null, wreckAt: wreck ? wreck.p.map(round) : null, respawned,
-            pass: room.arena === 'bedroom' && room.dbg.active && inRoom && parked && cheap && bladesFollow && onDesk && respawned };
+            heightAt: leaks.heightAt[0], pooledOn: leaks.pooledOn, water: leaks.water, dome: leaks.dome, fog: leaks.fog,
+            spawn: { q: poses.spawn.q.map(round), p: poses.spawn.p.map(round), hold: poses.spawn.hold }, civilians: { centreDown: poses.centreDown, houseDown: poses.houseDown, housesInRoom: poses.houses },
+            warnings: warnTexts, warningHidden: poses.warnings[4].hidden,
+            roundTrip, late: trip.late, flownBack: trip.flownBack, trip: { children: [trip.inRoom, trip.children1, trip.childrenWant1, trip.children2, trip.children3, trip.childrenWant3], fog: [trip.fogAfterRelease, trip.fogDay], calls: trip.calls, lengths: trip.lengths1 },
+            pass: room.arena === 'bedroom' && room.dbg.active && inRoom && parked && cheap && bladesFollow && onDesk && respawned
+                && leaksGone && spawnKeeps && civiliansSafe && warningsRight && roundTrip && trip.late === 2 && trip.flownBack === false };
     },
     // POL-02 / T-06-20: the page's modulepreload list is the single-player import graph. scripts/preload-list.mjs
     // --check agrees with index.html, and the page itself agrees with the list: every module it loaded (all but
