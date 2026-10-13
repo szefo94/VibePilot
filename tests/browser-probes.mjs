@@ -581,6 +581,122 @@ const probes = {
             pass: room.arena === 'bedroom' && room.dbg.active && inRoom && parked && cheap && bladesFollow && onDesk && respawned
                 && leaksGone && spawnKeeps && civiliansSafe && warningsRight && roundTrip && trip.late === 2 && trip.flownBack === false };
     },
+    // Phase 8.1 (D-05, D-06): what the room does to the player's plane, on the ?bedroom page — the desk kills, the gap under
+    // the bed is flyable, the mattress forgives, the ceiling kills, and the chase camera stays inside the room. Five
+    // straight flights flown by the page's own frame loop, the attitude HELD from the first frame to the contact: mouse
+    // steering is off for the whole probe (with the cursor at rest it levels the nose), no key is held and every rate is 0
+    // (a rate given once would decay: it is not a held attitude). Yaw 0 is north (+z); a POSITIVE pitch is nose DOWN
+    // (flight.js: plane.rotateX, forward = local +z). Each flight was flown in Node against the same engine first (the
+    // phase's plan 03); the comments give what that run measured.
+    async bedroomCollides(page) {
+        await page.goto(page.url().replace(/\?.*$/, '?bedroom&autostart&seed=4242'), { waitUntil: 'load' });
+        await page.evaluate(async () => { window.__sw = await import('./src/world/solidWorld.js'); }); // its own wait, as bedroomFlythrough: a parked page has no island units
+        await page.waitForFunction(() => window.__sw.solidWorld() !== null, null, { timeout: 60000 });
+        const softHp = await page.evaluate(async () => { // → SOFT_CONTACT.hp: what one touch of something soft costs
+            const { state } = await import('./src/state.js'), { settings } = await import('./src/core/settings.js'), { plane } = await import('./src/player/plane.js');
+            const { respawnPlayer } = await import('./src/game/respawn.js'), { maxSpeed } = await import('./src/config.js'), { camera } = await import('./src/core/scene.js');
+            const pc = await import('./src/sim/planeContact.js'), { SOFT } = await import('./src/sim/solids.js'), { ARENAS } = await import('./src/net/arena.js');
+            const blank = () => ({ kind: 0, id: null, nx: 0, ny: 0, nz: 0, depth: 0, t: 0, px: 0, py: 0, pz: 0 });
+            const bc = window.__bc = { state, plane, camera, settings, mouse: settings.mouseSteering, wreck: null, soft: null, cam: null, at: 0 };
+            settings.mouseSteering = false;
+            const under = ARENAS.bedroom.passages.find(g => g.id === 'underBed').box;
+            bc.underBed = { x: (under.min[0] + under.max[0]) / 2, y: (under.min[1] + under.max[1]) / 2, from: under.min[2] + 12, to: under.max[2] + 13 }; // the box's z centre line: in 12 u north of the headboard's face, out past the bed's open north face
+            /** One flight's start, in ONE synchronous block (no frame runs between its lines). The attitude is set after the
+             *  respawn, which answers a heading of its own (safeSpawn.js), and the spawn grace is ended: damagePlayer does nothing in it. */
+            bc.place = (pos, yaw, pitch) => {
+                bc.wreck = bc.soft = bc.cam = null;
+                respawnPlayer(new THREE.Vector3(...pos), plane.quaternion);
+                plane.quaternion.setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
+                plane.updateMatrixWorld(true);
+                state.speed = maxSpeed;
+                state.pitchRate = state.rollRate = state.yawRate = 0;
+                state._graceTimer = 0;
+                bc.at = state._gameElapsed;
+            };
+            /** Is the plane down? The wreck — where, and what the contact shape touches there — is read in the call that first sees it: the fly-through moves the plane 1.5 s later. */
+            bc.seeWreck = () => {
+                if (!state._playerDown) return false;
+                if (!bc.wreck) {
+                    const sw = window.__sw.solidWorld(), rec = blank(), p = plane.position, q = plane.quaternion;
+                    pc.contactAt(sw.solids, p.x, p.y, p.z, q.x, q.y, q.z, q.w, sw.now(), rec);
+                    bc.wreck = { p: p.toArray(), id: rec.id, ny: rec.ny };
+                }
+                return true;
+            };
+            /** Has the plane lost HP (or gone down)? In the call that first sees it: where the plane is, and what a sphere 1 u wider than its centre's touches there. */
+            bc.seeSoft = () => {
+                if (bc.seeWreck()) return true;
+                if (state.planeHP >= state.maxHP) return false;
+                if (!bc.soft) {
+                    const sw = window.__sw.solidWorld(), rec = blank(), p = plane.position;
+                    sw.solids.hit(p.x, p.y, p.z, pc.HUMAN.r + 1, sw.now(), rec);
+                    bc.soft = { p: p.toArray(), kind: rec.kind, id: rec.id, soft: rec.kind === SOFT, hp: state.planeHP, maxHp: state.maxHP, speed: state.speed, frames: state._gameElapsed - bc.at };
+                }
+                return true;
+            };
+            /** Have `frames` simulated frames passed since the placement? The camera and the plane are read together in the call that first sees it. */
+            bc.seeCamera = frames => {
+                if (state._gameElapsed - bc.at < frames) return false;
+                if (!bc.cam) bc.cam = { y: camera.position.y, at: camera.position.toArray(), planeY: plane.position.y, down: state._playerDown };
+                return true;
+            };
+            return pc.SOFT_CONTACT.hp;
+        });
+        const place = (pos, yaw, pitch) => page.evaluate(([p, a, b]) => window.__bc.place(p, a, b), [pos, yaw, pitch]);
+        const until = (test, timeout = 15000, arg = null) => page.waitForFunction(test, arg, { timeout }).then(() => true, () => false);
+        const read = () => page.evaluate(() => { const { state, plane, wreck, soft, cam } = window.__bc; return { down: state._playerDown, hp: state.planeHP, maxHp: state.maxHP, p: plane.position.toArray(), wreck, soft, cam }; });
+        /** After a flight that ended down: the fly-through's own respawn (1.5 s) must have happened before the next placement, or its timer moves the plane in mid-flight. */
+        const flownOut = async () => { if ((await read()).down) await until(() => window.__bc.state._playerDown === false, 3000); };
+
+        // 1. The desk: north, 20° nose down onto the bare slab [down at frame 130, the wreck at (−60, 249.8, 650.2)]
+        await place([-60, 290, 540], 0, 0.35);
+        const deskDown = await until(() => window.__bc.seeWreck()), deskRun = await read();
+        const desk = deskDown && deskRun.wreck?.id === 'desk.top' && deskRun.wreck.p[1] <= 250.5 && deskRun.wreck.p[2] > 600 && deskRun.wreck.p[2] < 695; // short of the keyboard (z 700) and the monitor (z 760)
+        await flownOut();
+
+        // 2. Under the bed: level, north, along the middle of the gap from the headboard to the open north face — 41 u under
+        // the frame and 41 u over the floor [out at frame 702, 11.7 s: with no throttle the speed decays from 0.8 to 0.45]
+        const gap = await page.evaluate(() => window.__bc.underBed);
+        await place([gap.x, gap.y, gap.from], 0, 0);
+        const bedOut = await until(to => window.__bc.plane.position.z > to || window.__bc.state._playerDown, 30000, gap.to), bedRun = await read();
+        const underBed = bedOut && bedRun.down === false && bedRun.hp === bedRun.maxHp && bedRun.p[2] > gap.to && Math.abs(bedRun.p[1] - gap.y) <= 0.5; // it flew THE GAP: a plane that came out over the bed did not
+        await flownOut();
+
+        // 3. The mattress: north, 8.6° nose down, from 20 u over the bedding [first contact bed.mattress at frame 138, at
+        // (−150, 117.9, −587.1); pushed out to y 118.5; HP 100 → 92]. One touch: after the push the plane skims 0.5 u clear,
+        // so two seconds later it has lost nothing more
+        await place([-150, 135, -700], 0, 0.15);
+        const softSeen = await until(() => window.__bc.seeSoft()), softRun = await read(), soft = softRun.soft;
+        const skimmed = softSeen && await until(() => window.__bc.state._gameElapsed - window.__bc.at >= 120 + (window.__bc.soft?.frames ?? 1e9) || window.__bc.state._playerDown), later = await read();
+        const mattress = softSeen && softRun.down === false && !!soft && soft.hp === soft.maxHp - softHp && soft.soft === true && soft.id === 'bed.mattress' && soft.p[1] >= 118
+            && skimmed && later.down === false && later.hp === soft.hp; // SOFT_CONTACT.hp, once
+        await flownOut();
+
+        // 4. The ceiling: north, 20° nose UP, 390 u from the fan's axis — never over the blade disc, nor near the rod
+        // [down at frame 289, the wreck at (250, 772.1, −102.5)]: the ceiling's own face, and no clamp held the plane lower
+        await place([250, 700, -300], 0, -0.35);
+        const ceilDown = await until(() => window.__bc.seeWreck()), ceilRun = await read();
+        const ceiling = ceilDown && ceilRun.wreck?.id === 'room' && ceilRun.wreck.ny === -1 && ceilRun.wreck.p[1] >= 771;
+        await flownOut();
+
+        // 5. The camera: level, north, 6 u under the ceiling — free air. The chase offset alone puts the camera 8 u over
+        // the plane: at y 777, above the ceiling (775), and two seconds of the chase lerp bring it there. On the boom the
+        // 1.5 u sweep from the plane meets the shell at 0.5625 of the way and the camera is held at y 772.99
+        await place([250, 769, -300], 0, 0);
+        const camSeen = await until(() => window.__bc.seeCamera(120)), camRun = await read(), cam = camRun.cam;
+        const cameraInside = camSeen && !!cam && cam.down === false && cam.y < 774 && cam.y > cam.planeY;
+
+        await page.evaluate(() => { window.__bc.settings.mouseSteering = window.__bc.mouse; });
+        const round = v => +v.toFixed(1);
+        return { pass: desk && underBed && mattress && ceiling && cameraInside,
+            desk, underBed, mattress, ceiling, cameraInside,
+            hpAfterMattress: soft?.hp ?? null, fullHp: soft?.maxHp ?? null, softHp,
+            wrecks: { desk: deskRun.wreck?.id ?? null, ceiling: ceilRun.wreck?.id ?? null }, softId: soft?.id ?? null, cameraY: cam ? +cam.y.toFixed(2) : null,
+            deskAt: deskRun.wreck ? deskRun.wreck.p.map(round) : null, ceilingAt: ceilRun.wreck ? ceilRun.wreck.p.map(round) : null, ceilingNormalY: ceilRun.wreck?.ny ?? null,
+            underBedAt: bedRun.p.map(round), underBedHp: bedRun.hp,
+            mattressAt: soft ? soft.p.map(round) : null, mattressFrames: soft ? Math.round(soft.frames) : null, mattressSpeed: soft ? +soft.speed.toFixed(3) : null, hpTwoSecondsLater: later ? later.hp : null,
+            planeY: cam ? round(cam.planeY) : null };
+    },
     // POL-02 / T-06-20: the page's modulepreload list is the single-player import graph. scripts/preload-list.mjs
     // --check agrees with index.html, and the page itself agrees with the list: every module it loaded (all but
     // src/main.js) is listed, every listed file was loaded — once: a preload the import could not reuse would be
