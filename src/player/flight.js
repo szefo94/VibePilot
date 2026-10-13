@@ -29,7 +29,6 @@ function updatePartBoxes() { corePlaneComponents.forEach((m, i) => planePartBoxe
  * that at most once per SOFT_CONTACT.cdFrames frames. Pushed out of something soft into something hard, it crashes.
  */
 function resolveRoomContact(sw, dt) {
-    if (roomHold()) { softCd = 0; return; } // between entering the room and the plane's placement in it: nothing is read off the pose
     softCd = Math.max(0, softCd - dt);
     const p = plane.position, q = plane.quaternion, tMs = sw.now();
     const kind = contactAt(sw.solids, p.x, p.y, p.z, q.x, q.y, q.z, q.w, tMs, _contact);
@@ -138,7 +137,12 @@ export function updatePhysics(dt) {
     updateWingTrail(wingTrailR, _wingTipR);
     // Boundary check
     const sw = solidWorld();
-    if (sw) {
+    if (roomHold()) {
+        // Held (world/solidWorld.js): between a world swap — into a room or out of it — and the plane's next placement it
+        // still stands at the other world's coordinates, and no crash is read off that pose (D-15). The hold is asked
+        // before "which world?": neither the room's contact test nor the islands' altitude limit, ground or map edge
+        softCd = 0;
+    } else if (sw) {
         // A solid room: its shell and its furniture are the edge (resolveRoomContact above). No altitude limit here: the
         // room has a ceiling to crash into, far above the islands' sky
         resolveRoomContact(sw, dt);

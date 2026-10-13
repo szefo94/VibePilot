@@ -915,6 +915,58 @@ const probes = {
             && r.layerOff && r.reliefDrawn && r.reliefAlpha > 100 && r.opaqueIslands < 10000 && r.layerBack && r.floorAgain;
         return { pass, ...r };
     },
+    // Phase 8.1 gap closure (D-15): the hold between a world swap and the plane's next placement, on its ENTERING side — a
+    // room in force and the hold set, the state enterRoom() leaves — read on a page that can crash: the ?bedroom fly-through
+    // has respawn on and no ?invulnerable, and its room is the real one (the engine createSolids built).
+    // updatePhysics is called directly on the plane standing in the middle of the desk's slab (16 u of something hard):
+    // with the hold released that is a crash, with the hold set the plane flies on, unmoved — which is true only while the
+    // hold is asked BEFORE the room's branch of the boundary block. A held plane handed to the islands' statements
+    // instead is not downed either, but ends at y 148 with a pitch rate: heldY and heldPitch are there for that.
+    // The whole of it is ONE synchronous block (imports first, no await after): no frame runs between a pose and its
+    // reading. A reading is: revive, set the hold, pose, updatePhysics(1), read, release the hold.
+    bedroomEnterHold: Object.assign(async page => {
+        await page.evaluate(async () => { window.__sw = await import('./src/world/solidWorld.js'); }); // its own wait, as bedroomFlythrough: a parked page has no island units
+        await page.waitForFunction(() => window.__sw.solidWorld() !== null, null, { timeout: 60000 });
+        const r = await page.evaluate(async () => {
+            const { state } = await import('./src/state.js'), { plane } = await import('./src/player/plane.js'), { settings } = await import('./src/core/settings.js');
+            const { solidWorld, setRoomHold } = await import('./src/world/solidWorld.js'), { updatePhysics } = await import('./src/player/flight.js');
+            const { contactAt, HARD } = await import('./src/sim/planeContact.js'), { ARENAS } = await import('./src/net/arena.js');
+            const { minSpeed } = await import('./src/config.js'), { RULES } = await import('./src/game/rules.js'), { DEBUG_PARAMS } = await import('./src/debug/params.js');
+            const sw = solidWorld(), arena = sw?.arena.id ?? null;
+            const paused = state.isPaused, mouse = settings.mouseSteering;
+            state.isPaused = true;
+            settings.mouseSteering = false; // with the cursor at rest it levels the nose
+            const revive = () => { state._playerDown = false; plane.visible = true; state.planeHP = state.maxHP; state._graceTimer = 0; };
+            const pose = ([x, y, z]) => {
+                plane.position.set(x, y, z); plane.quaternion.set(0, 0, 0, 1); plane.updateMatrixWorld(true);
+                state.speed = minSpeed; state.pitchRate = state.rollRate = state.yawRate = 0;
+            };
+            const slab = ARENAS.bedroom.solids.find(s => s.id === 'desk.top');
+            const INSIDE = slab.min.map((v, i) => (v + slab.max[i]) / 2), FREE = [250, 450, -300]; // [0, 239, 709.5]; free air (plan 02's control pose)
+            // The precondition: the room's own engine calls INSIDE hard, and names the slab
+            const rec = { kind: 0, id: null, nx: 0, ny: 0, nz: 0, depth: 0, t: 0, px: 0, py: 0, pz: 0 };
+            const hard = !!sw && contactAt(sw.solids, INSIDE[0], INSIDE[1], INSIDE[2], 0, 0, 0, 1, sw.now(), rec) === HARD, hardId = rec.id;
+            const reading = (at, hold) => {
+                revive(); setRoomHold(hold); pose(at);
+                updatePhysics(1);
+                const seen = { down: state._playerDown === true, y: plane.position.y, pitch: state.pitchRate }; // read before the hold is released
+                setRoomHold(false);
+                return seen;
+            };
+            const freeDown = reading(FREE, false).down; // the negative control: the procedure itself downs nothing
+            const control = reading(INSIDE, false).down;
+            const held = reading(INSIDE, true);
+            const again = reading(INSIDE, false).down;  // the room's test sees the plane again the moment the hold is gone
+            // Leave the page as it was. The fly-through's own respawn, 1.5 s after a wreck, then puts the plane at Red's start
+            revive(); setRoomHold(false); pose(FREE);
+            settings.mouseSteering = mouse; state.isPaused = paused;
+            return { arena, vulnerable: DEBUG_PARAMS.invulnerable === false && RULES.respawn === true, at: INSIDE, hard, hardId, freeDown, control,
+                held: held.down, heldY: held.y, heldPitch: held.pitch, again, gameOver: state.isGameOver };
+        });
+        const pass = r.arena === 'bedroom' && r.vulnerable && r.hard && r.hardId === 'desk.top' && r.freeDown === false && r.control === true
+            && r.held === false && Math.abs(r.heldY - r.at[1]) < 0.1 && r.heldPitch === 0 && r.again === true && r.gameOver === false;
+        return { ...r, pass };
+    }, { query: '?bedroom&autostart&seed=4242' }),
     // POL-02 / T-06-20: the page's modulepreload list is the single-player import graph. scripts/preload-list.mjs
     // --check agrees with index.html, and the page itself agrees with the list: every module it loaded (all but
     // src/main.js) is listed, every listed file was loaded — once: a preload the import could not reuse would be
