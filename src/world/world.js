@@ -10,6 +10,8 @@ const SEA_SIZE = 12000; // past the camera's far plane: the fog hides the edge
 export const waterMaterial = markShared(new THREE.MeshStandardMaterial({ color: 0x1d5c7e, roughness: 0.25, metalness: 0.15 })); // colour: world/sky.js
 const water = new THREE.Mesh(new THREE.PlaneGeometry(SEA_SIZE, SEA_SIZE), waterMaterial);
 water.rotation.x = -Math.PI / 2; water.position.y = waterLevel; scene.add(water);
+/** Hidden while a room is in force (world/bedroom): the sea plane lies half a unit over the room's floor. */
+export const setWaterVisible = v => { water.visible = v; };
 // --- Islets ---
 // ISLET_MODE: 'A' = midpoint displacement (organic), 'B' = Koch snowflake (geometric)
 const ISLET_MODE          = 'A';

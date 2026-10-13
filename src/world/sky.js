@@ -78,10 +78,12 @@ dome.frustumCulled = false;
 scene.add(dome);
 
 let current = null;
-/** Apply a preset: sky uniforms, fog, background, lights, water. */
+let held = null; // a room's sky ({ fogDensity, horizon, background }) while one is in force: Settings → Time of day waits until it is released
+/** Apply a preset: sky uniforms, fog, background, lights, water. While a room's sky is held only the key is recorded. */
 export function applyTimeOfDay(key) {
-    const P = PRESETS[key] || PRESETS.day;
     current = key;
+    if (held) return;
+    const P = PRESETS[key] || PRESETS.day;
     uniforms.uZenith.value.set(P.zenith); uniforms.uHorizon.value.set(P.horizon); uniforms.uHaze.value.set(P.haze);
     uniforms.uMountain.value.set(P.mountain); uniforms.uCloud.value.set(P.cloud); uniforms.uClouds.value = P.clouds; uniforms.uStars.value = P.stars;
     uniforms.uSunDir.value.set(...P.sunDir).normalize(); uniforms.uDisc.value.set(P.disc); uniforms.uGlow.value.set(P.glow); uniforms.uDiscSize.value = P.discSize;
@@ -94,11 +96,19 @@ export function applyTimeOfDay(key) {
 }
 export const timeOfDay = () => current;
 
+/** Hold the sky of a room (fog, background; the dome is hidden), or null to release it: the Settings' time of day returns. */
+export function holdSky(preset) {
+    held = preset ?? null;
+    if (!held) { applyTimeOfDay(current); return; }
+    scene.fog.density = held.fogDensity; scene.fog.color.set(held.horizon);
+    if (!colorModeEnabled()) scene.background = new THREE.Color(held.background); // colour mode keeps its own black background
+}
+
 /** Per rendered frame: the dome follows the camera, clouds drift, stars twinkle; hidden in colour-lines mode. */
 export function updateSky(rawDelta) {
     dome.position.copy(camera.position);
     uniforms.uTime.value += rawDelta;
-    dome.visible = !colorModeEnabled();
+    dome.visible = !held && !colorModeEnabled();
 }
 
 onSettingChange((key, value) => { if (key === 'timeOfDay') applyTimeOfDay(value); });

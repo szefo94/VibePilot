@@ -24,6 +24,7 @@ const glowGeo = markShared(new THREE.SphereGeometry(0.9, 8, 6));
 const virtualLights = [];
 const candidates = [];
 let realLightsEnabled = true;
+let paused = false;
 
 /** Register a searchlight; returns the virtual light whose color/intensity game code may change. */
 export function createVirtualLight(color, intensity, distance, x, y, z) {
@@ -50,8 +51,15 @@ export function disableRealLights() {
     pool.forEach(light => { light.visible = false; });
 }
 
+/** A room is in force (world/bedroom): the pool keeps its lights (the shader light count never changes) at intensity 0 and the lending loop idles. */
+export function pauseLightBudget(on) {
+    paused = !!on;
+    if (paused) for (const real of pool) real.intensity = 0;
+}
+
 /** Assign the pooled PointLights to the nearest lit searchlights; call once per frame. */
 export function updateLightBudget() {
+    if (paused) return;
     candidates.length = 0;
     for (const v of virtualLights) {
         const lit = v.intensity > 0;
@@ -75,5 +83,5 @@ export function updateLightBudget() {
 }
 
 export function lightBudgetStats() {
-    return { budget: LIGHT_BUDGET, searchlights: virtualLights.length, lit: virtualLights.filter(v => v.intensity > 0).length, pooledOn: pool.filter(l => l.visible && l.intensity > 0).length };
+    return { budget: LIGHT_BUDGET, searchlights: virtualLights.length, lit: virtualLights.filter(v => v.intensity > 0).length, pooledOn: pool.filter(l => l.visible && l.intensity > 0).length, paused };
 }
