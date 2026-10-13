@@ -315,10 +315,54 @@ try {
             && s3.obstacles === 2 && s3.mastsSolid === 2 && s3.obstacleMasts === 2
             && s4.room === null && s4.built === false && s4.drawn.length === 0 && s4.sceneMasts === 0 && s4.mastsSolid === 0 && s4.obstacles === n0 - 2 && s4.obstacleMasts === 0 && s4.orphans === 0 && s4.unique
             && s1.bases[0] !== 115 && s1.bases[1] !== 247 && info.loads === 1 && info.errors.length === 0,
-        { obstacles: [s1.obstacles, s2.obstacles, s3.obstacles, s4.obstacles], staleMasts: s4.obstacleMasts, n0, steps, arenaId: [s1.arenaId, s2.arenaId, s3.arenaId, s4.arenaId], built: [s1.built, s2.built, s3.built, s4.built],
+        { obstacles: [s1.obstacles, s2.obstacles, s3.obstacles, s4.obstacles], staleMasts: s4.obstacleMasts - s4.mastsSolid, n0, steps, arenaId: [s1.arenaId, s2.arenaId, s3.arenaId, s4.arenaId], built: [s1.built, s2.built, s3.built, s4.built],
             wall: [s1.wall, s2.wall, s3.wall, s4.wall], drawn: [s1.drawn.length, s2.drawn.length, s3.drawn.length, s4.drawn.length], sceneMasts: [s1.sceneMasts, s2.sceneMasts, s3.sceneMasts, s4.sceneMasts],
             mastsSolid: [s1.mastsSolid, s2.mastsSolid, s3.mastsSolid, s4.mastsSolid], bases: [s1.bases, s3.bases], orphans: s4.orphans, unique: s4.unique, reloads: info.loads, errors: info.errors });
         await R.context().close();
+    }
+
+    // --- The WELCOME path (D-15, T-08.1-27) -------------------------------------------------------------------------
+    // bedroomReconnectRebuild: a page reconnects into another step than the one it left. net.js reconnects on every close
+    // and no MODE comes with a WELCOME, so the WELCOME alone must bring the page to that step's world and flags. A rotation
+    // of two steps, one pilot a side: capture the flag on the islands, then in the bedroom — entered straight from an
+    // islands step, so the room's park meets two live, solid islands masts (the hand-over ctf.js registers with the park).
+    // Then the server closes the page's socket: the room, left empty, is deleted at once, and the page's own HELLO two
+    // seconds later creates it anew at its first step. The page stands in the room with the room's flags built, and is told
+    // 'capture the flag on the islands'. One direction is flown — out of the room by WELCOME; into it by WELCOME is
+    // bedroomRoomEnters, and taking the islands' flags apart on entering is bedroomRotationRebuild's third step
+    {
+        const key = 'rotation:rec', room = () => mp.debugRoom(key);
+        const K = await page('?mp=rotation&room=rec&rot=ctf.3.5.1.2,ctf.3.5.1.2.1&seed=4242&name=K&autostart&invulnerable', 'K', { room: false });
+        await count(K);
+        const builtFor = id => until(K, async want => {
+            const { net } = await import('./src/net/net.js'), c = (await import('./src/mp/ctf.js'))._ctfDebug();
+            return net.status === 'online' && net.arena?.id === want && c.built && c.arenaId === want;
+        }, id, 90000);
+        const ok1 = await builtFor('islands');                   // step 1: capture the flag on the islands
+        hold(key);
+        const s1 = await flags(K), n0 = s1.obstacles;
+        const ok2 = await cut(key) && await builtFor('bedroom'); // step 2, by MODE: the bedroom
+        hold(key);
+        const s2 = await flags(K), modes2 = await K.evaluate(() => window.__modes);
+        const record = [...(room()?.players.values() ?? [])][0];
+        record?.ws.close();                                      // the page reconnects by itself two seconds later
+        const deleted = await untilHere(() => room()?.players.get(record?.id) === undefined, 10000);
+        const back = await until(K, async () => {
+            const { net } = await import('./src/net/net.js'), c = (await import('./src/mp/ctf.js'))._ctfDebug();
+            return net.status === 'online' && net.arena?.id === 'islands' && c.built && c.arenaId === 'islands';
+        }, undefined, 30000);
+        const s3 = await flags(K), modes3 = await K.evaluate(() => window.__modes), idx = room()?.rot.idx ?? null;
+        const info = meta.get(K);
+        check('bedroomReconnectRebuild', info.ready && ok1 && ok2 && !!record && deleted && back
+            && s1.room === null && s1.arenaId === 'islands' && s1.obstacleMasts === 2 && s1.mastsSolid === 2
+            && s2.room === 'bedroom' && s2.arenaId === 'bedroom' && s2.obstacles === 2 && s2.mastsSolid === 2 && all(s2.drawn, 10, 'bedroom') && s2.sceneMasts === 2 && modes2 === 1
+            && s3.room === null && s3.arenaId === 'islands' && s3.arena === 'islands' && s3.wallBuilt === true && s3.wall === true && all(s3.drawn, 11, 'islands') && s3.sceneMasts === 2
+            && s3.mastsSolid === 2 && s3.obstacles === n0 && s3.obstacleMasts === 2 && s3.orphans === 0 && s3.unique
+            && modes3 === 1 && idx === 0 && info.loads === 1 && info.errors.length === 0,
+        { modes: modes3, obstacles: [s1.obstacles, s2.obstacles, s3.obstacles], staleMasts: s3.obstacleMasts - s3.mastsSolid, n0, room: [s1.room, s2.room, s3.room], arenaId: [s1.arenaId, s2.arenaId, s3.arenaId],
+            wall: [s1.wall, s2.wall, s3.wall], drawn: [s1.drawn.length, s2.drawn.length, s3.drawn.length], sceneMasts: [s1.sceneMasts, s2.sceneMasts, s3.sceneMasts], mastsSolid: [s1.mastsSolid, s2.mastsSolid, s3.mastsSolid],
+            orphans: s3.orphans, unique: s3.unique, rotIdx: idx, reloads: info.loads, errors: info.errors });
+        await K.context().close();
     }
 } catch (e) {
     failures++;
