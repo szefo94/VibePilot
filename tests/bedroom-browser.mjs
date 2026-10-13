@@ -14,7 +14,7 @@
 // So no check depends on what the bots do to the pilot. The flag also switches off the page's own crash; no check here
 // needs one (the crashes are bedroomFlythrough's and bedroomCollides', on the ?bedroom page).
 // The plain-room checks open `ctf:lobby`, which the server puts in the bedroom by its own table (LOBBY_RULES); no link of
-// this suite carries a map parameter (it reaches HELLO.rules only from plan 06 on).
+// this suite's room checks carries a map parameter (the Create-room checks at the end make theirs through the dialog).
 import { chromium } from 'playwright-core';
 import { startMpServer } from '../server/server.mjs';
 import { MSG } from '../src/net/protocol.js';
@@ -428,6 +428,133 @@ try {
             && infoP.loads === 1 && infoJ.loads === 1 && infoP.errors.length === 0 && infoJ.errors.length === 0,
         { lit: lit.fire, kill: lit.kill, turrets: lit.turrets, serverHp: held, inRoom: { fire: pRoom.fire, joiner: jRoom }, back: { fire: pBack.fire, joiner: jBack }, units: [lit.units, jBack.units], errors: [...infoP.errors, ...infoJ.errors] });
         await P.context().close(); await J.context().close();
+    }
+
+    // --- The Map choice in the dialogs (D-14, D-15, D-24) --------------------------------------------------------------
+    // The pages below open the room picker (the bare address) and make their rooms through the dialogs, as a player does.
+    // bedroomCreateRoomMap: the Create-room dialog's Map select for a capture-the-flag room — options by index, Islands
+    // first and selected; Bedroom makes a room the server cleans to the bedroom, the page enters it, and the list names the
+    // map in every row (the always-open lobby too). bedroomBuilderMap: the rotation builder's Map per capture-the-flag step,
+    // written to the rot string as the index (never the name); the default rotation's capture-the-flag step stays on the islands.
+    // bedroomMapByPad / bedroomMapTouchLayout: the select is reached and stepped by the D-pad, and fits a phone's landscape.
+    const pickerPage = async (tag, ctx) => {
+        const pg = await ctx.newPage();
+        pg.on('pageerror', e => errors.push(`${tag}: ${e.message}`));
+        pg.setDefaultTimeout(120000);
+        await pg.goto(`http://127.0.0.1:${mp.port}/`, { timeout: 120000 });
+        await pg.waitForSelector('#mp-rooms .mp-room', { timeout: 120000 });
+        return pg;
+    };
+    /** The list row naming `name`, as text ('' when it never shows). */
+    const rowOf = async (pg, name) => {
+        const listed = await pg.waitForFunction(n => [...document.querySelectorAll('#mp-rooms .mp-room')].some(e => e.innerText.includes(n)), name, { timeout: 60000 }).then(() => true, () => false);
+        return listed ? pg.$$eval('#mp-rooms .mp-room', (els, n) => els.map(e => e.innerText.replace(/\s+/g, ' ')).find(t => t.includes(n)), name) : '';
+    };
+    const mapField = pg => pg.$eval('#mp-rooms .mp-new-map', el => ({ options: [...el.options].map(o => `${o.value}=${o.textContent}`).join('|'), value: el.value, shown: !el.closest('.mp-rule').hidden }));
+    {
+        const ctx = await browser.newContext({ viewport: { width: 1100, height: 700 } });
+        const C = await pickerPage('MC', ctx);
+        const tdmShown = (await mapField(C)).shown;               // TDM (the default mode): no Map
+        await C.selectOption('#mp-rooms .mp-new-mode', 'ctf');
+        const field = await mapField(C);
+        // a room made with the default: the Islands
+        await C.fill('#mp-new-name', 'uat-isl');
+        await C.click('#mp-rooms .mp-new-room button[type=submit]');
+        await C.waitForURL(/room=uat-isl/, { timeout: 120000 });
+        const islUrl = new URL(C.url());
+        const islMade = await untilHere(() => !!mp.debugRoom('ctf:uat-isl')?.rules, 60000);
+        // … and one on the Bedroom, from a second page of the same player
+        const B = await pickerPage('MB', ctx);
+        await B.selectOption('#mp-rooms .mp-new-mode', 'ctf');
+        await B.selectOption('#mp-rooms .mp-new-map', '1');
+        await B.fill('#mp-new-name', 'uat-bed');
+        await B.click('#mp-rooms .mp-new-room button[type=submit]');
+        await B.waitForURL(/room=uat-bed/, { timeout: 120000 });
+        const bedUrl = new URL(B.url());
+        const bedMade = await untilHere(() => !!mp.debugRoom('ctf:uat-bed')?.rules, 60000);
+        const entered = await until(B, async () => (await import('./src/world/solidWorld.js')).solidWorld()?.arena.id === 'bedroom', undefined, 90000);
+        const L = await pickerPage('ML', ctx);
+        const bedRow = await rowOf(L, 'uat-bed'), islRow = await rowOf(L, 'uat-isl'), lobbyRow = await rowOf(L, 'Capture the flag · lobby');
+        check('bedroomCreateRoomMap', tdmShown === false && field.options === '0=Islands|1=Bedroom' && field.value === '0' && field.shown === true
+            && islUrl.searchParams.get('map') === '0' && islMade && mp.debugRoom('ctf:uat-isl')?.rules.map === 'islands'
+            && bedUrl.searchParams.get('map') === '1' && bedMade && mp.debugRoom('ctf:uat-bed')?.rules.map === 'bedroom' && entered
+            && bedRow.includes('3 captures · 10 min · 5 v 5 · Bedroom') && islRow.includes('5 v 5 · Islands') && lobbyRow.includes('5 v 5 · Bedroom'),
+        { tdmShown, field, islUrl: islUrl.search, bedUrl: bedUrl.search, islMap: mp.debugRoom('ctf:uat-isl')?.rules.map, bedMap: mp.debugRoom('ctf:uat-bed')?.rules.map, entered, bedRow, islRow, lobbyRow });
+        await ctx.close();
+    }
+
+    {
+        const ctx = await browser.newContext({ viewport: { width: 1100, height: 700 } });
+        const C = await pickerPage('RC', ctx);
+        await C.selectOption('#mp-rooms .mp-new-mode', 'rotation');
+        await C.fill('#mp-new-name', 'uat-rot');
+        await C.click('#mp-rooms .mp-new-room button[type=submit]');
+        await C.waitForSelector('#mp-rot .rot-block');
+        const blocks = await C.$$eval('#mp-rot .rot-block', els => els.map(e => e.textContent.replace(/^\d+\. /, '')).join());
+        await C.click('#mp-rot .rot-next');
+        const maps = await C.$$eval('#mp-rot .rot-fs', els => els.map(fs => `${fs.dataset.mode}:${fs.querySelector('.mp-new-map') ? fs.querySelector('.mp-new-map').value : '-'}`).join());
+        await C.selectOption('#mp-rot .rot-fs[data-mode=ctf] .mp-new-map', '1');
+        await C.click('#mp-rot .rot-create');
+        await C.waitForURL(/room=uat-rot/, { timeout: 120000 });
+        const rot = new URL(C.url()).searchParams.get('rot') ?? '';
+        const steps = rot.split(',').map(st => st.split('.'));
+        const made = await untilHere(() => !!mp.debugRoom('rotation:uat-rot')?.rot, 60000);
+        const cleaned = mp.debugRoom('rotation:uat-rot')?.rot.steps.map(st => `${st.mode}:${st.rules.map ?? '-'}`).join();
+        // D-24: the default rotation's capture-the-flag step stays on the islands
+        const D = await page('?mp=rotation&room=lobby&seed=4242&name=D&autostart&invulnerable', 'D', { room: false });
+        const dflt = mp.debugRoom('rotation:lobby')?.rot.steps.map(st => `${st.mode}:${st.rules.map ?? '-'}`).join();
+        check('bedroomBuilderMap', blocks === 'Team deathmatch,Capture the flag,Co-op' && maps === 'tdm:-,ctf:0,coop:-'
+            && steps.length === 3 && steps[1][0] === 'ctf' && steps[1].length === 6 && steps[1][5] === '1' && steps[0].length <= 5 && steps[2].length <= 6
+            && made && cleaned === 'tdm:-,ctf:bedroom,coop:-' && dflt === 'tdm:-,ctf:islands,coop:-',
+        { blocks, maps, rot, ctfStep: steps[1], cleaned, dflt });
+        await D.context().close(); await ctx.close();
+    }
+
+    {
+        const ctx = await browser.newContext({ viewport: { width: 1100, height: 700 } });
+        await ctx.addInitScript(id => { // one standard-mapped gamepad the page can read (as in tests/mp-browser.mjs)
+            const pad = { id, index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) };
+            navigator.getGamepads = () => [pad, null, null, null];
+            window.__press = (button, on = true) => { Object.assign(pad.buttons[button], { pressed: on, touched: on, value: on ? 1 : 0 }); };
+        }, 'Xbox 360 Controller (XInput STANDARD GAMEPAD)');
+        const P = await pickerPage('PD', ctx);
+        await P.waitForFunction(() => !document.getElementById('splash-screen'), undefined, { timeout: 120000 });
+        await P.selectOption('#mp-rooms .mp-new-mode', 'ctf');
+        /** One press of a pad button through the game's own frame loop; then what has the focus and the Map's value. */
+        const tap = button => P.evaluate(async button => {
+            const frames = async n => { for (let i = 0; i < n; i++) await new Promise(r => requestAnimationFrame(r)); };
+            if (button !== null) { window.__press(button); await frames(2); window.__press(button, false); await frames(2); }
+            const el = document.activeElement;
+            return { field: typeof el?.className === 'string' ? el.className : '', inPicker: !!el?.closest?.('#mp-rooms'), map: document.querySelector('#mp-rooms .mp-new-map').value, mode: document.querySelector('#mp-rooms .mp-new-mode').value };
+        }, button);
+        await P.focus('#mp-rooms .mp-new-mode');                   // the pad's own way from here: D-pad down to the Map select
+        let at = await tap(null), presses = 0;
+        for (; presses < 30 && !at.field.includes('mp-new-map'); presses++) at = await tap(13);
+        const onMap = at;
+        const right = await tap(15), left = await tap(14);
+        check('bedroomMapByPad', onMap.field.includes('mp-new-map') && onMap.inPicker && onMap.map === '0' && onMap.mode === 'ctf' && right.map === '1' && right.field.includes('mp-new-map') && left.map === '0',
+            { presses, onMap, right: right.map, left: left.map });
+        await ctx.close();
+    }
+
+    {
+        const ctx = await browser.newContext({ viewport: { width: 740, height: 360 }, hasTouch: true, isMobile: true });
+        const T = await pickerPage('TC', ctx);
+        await T.selectOption('#mp-rooms .mp-new-mode', 'ctf');
+        await T.locator('#mp-rooms .mp-new-map').scrollIntoViewIfNeeded();
+        const within = await T.evaluate(() => {
+            const d = document.getElementById('mp-rooms').getBoundingClientRect(), m = document.querySelector('#mp-rooms .mp-new-map').getBoundingClientRect(), b = document.querySelector('#mp-rooms .mp-new-room button[type=submit]').getBoundingClientRect();
+            const inside = r => r.width > 0 && r.height > 0 && r.left >= d.left && r.right <= d.right && r.top >= d.top && r.bottom <= d.bottom;
+            return { select: inside(m), size: [Math.round(m.width), Math.round(m.height)], submitBefore: inside(b) };
+        });
+        const picked = await T.selectOption('#mp-rooms .mp-new-map', '1');
+        await T.locator('#mp-rooms .mp-new-room button[type=submit]').scrollIntoViewIfNeeded();
+        const after = await T.evaluate(() => {
+            const d = document.getElementById('mp-rooms').getBoundingClientRect(), b = document.querySelector('#mp-rooms .mp-new-room button[type=submit]').getBoundingClientRect();
+            return { value: document.querySelector('#mp-rooms .mp-new-map').value, submit: b.top >= d.top && b.bottom <= d.bottom && b.left >= d.left && b.right <= d.right, touch: document.body.classList.contains('touch') };
+        });
+        check('bedroomMapTouchLayout', within.select && within.size[1] >= 20 && within.size[0] > 0 && picked.join() === '1' && after.value === '1' && after.submit, { within, picked, after });
+        await ctx.close();
     }
 } catch (e) {
     failures++;

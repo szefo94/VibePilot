@@ -135,6 +135,7 @@ export function openRotationBuilder({ caps, initial = DEFAULT_ROTATION } = {}) {
 
         // --- Step 2: each block's rules ---
         function renderRules() {
+            // a capture-the-flag block's set has the Map field; read() returns it as the index in MODES.ctf.maps (a number), so encodeRotation writes the fifth number, never a name
             sets = blocks.map(b => ruleControls(b.mode, caps));
             const wrap = document.createElement('div');
             wrap.className = 'rot-rules';

@@ -1736,10 +1736,10 @@ try {
         const ctfMade = await untilHere(() => !!mp.debugRoom('ctf:uat-ctf')?.rules, 60000), ctfRules = mp.debugRoom('ctf:uat-ctf')?.rules;
         const L3 = await picker('L3');
         const ctfRow = await rowOf(L3, 'uat-ctf');
-        check('ctfCreateRoomLabel', ctfForm.shown === 'sl,tl,ts,mh' && ctfForm.label === 'Captures' && ctfForm.slMax === '10' && ctfForm.sl === '3' && ctfForm.tl === '10' && viaCoop === '5' && ctfForm.mh === '10' && ctfForm.mhMax === '10'
+        check('ctfCreateRoomLabel', ctfForm.shown === 'sl,tl,ts,mh,map' && ctfForm.label === 'Captures' && ctfForm.slMax === '10' && ctfForm.sl === '3' && ctfForm.tl === '10' && viaCoop === '5' && ctfForm.mh === '10' && ctfForm.mhMax === '10'
             && tdmForm.label === 'Score limit' && tdmForm.slMax === '200' && tdmForm.sl === '30' && tdmForm.tl === '8' && tdmForm.mhMax === '10' && ctfClamped === '10'
             && cq('mp') === 'ctf' && cq('sl') === '5' && cq('tl') === '10' && cq('ts') === '5' && cq('mh') === '10' && cq('wv') === null && ctfMade
-            && JSON.stringify(ctfRules) === JSON.stringify({ scoreLimit: 5, timeLimitMs: 600000, teamSize: 5, maxHumans: 10, map: 'islands' }) // the form sends no map: the mode's own arena
+            && JSON.stringify(ctfRules) === JSON.stringify({ scoreLimit: 5, timeLimitMs: 600000, teamSize: 5, maxHumans: 10, map: 'islands' }) // the form's Map defaults to Islands (index 0), which the server cleans to the mode's own arena
             && ctfRow.includes('5 captures · 10 min · 5 v 5') && !/kill/i.test(ctfRow), { viaCoop, ctfForm, tdmForm, ctfClamped, url: cu.search, ctfRules, ctfRow });
         await ctx.close();
     }
@@ -1787,7 +1787,7 @@ try {
         const onMode = await downTo(f => f.field.includes('mp-new-mode'));
         const last = await D.$eval('#mp-rooms .mp-new-mode', el => el.selectedIndex === el.options.length - 1);
         const stepped = await tap(last ? 14 : 15);
-        const fields = { tdm: 'sl,tl,ts,mh', ctf: 'sl,tl,ts,mh', pvp: 'sl,tl,mh', coop: 'wv,lw,df,ts,mh', skies: 'mh' }; // the rule fields each mode shows: the form's own change handler ran
+        const fields = { tdm: 'sl,tl,ts,mh', ctf: 'sl,tl,ts,mh,map', pvp: 'sl,tl,mh', coop: 'wv,lw,df,ts,mh', skies: 'mh' }; // the rule fields each mode shows: the form's own change handler ran
         check('padCreateRoomAdjust', onMode.field.includes('mp-new-mode') && onMode.inPicker && !!stepped.mode && stepped.mode !== onMode.mode && stepped.rules === fields[stepped.mode]
             && stepped.field.includes('mp-new-mode'), { presses: onMode.presses, from: [onMode.mode, onMode.rules], to: [stepped.mode, stepped.rules] });
         // on to the Shared skies room, and join it with the confirm button
