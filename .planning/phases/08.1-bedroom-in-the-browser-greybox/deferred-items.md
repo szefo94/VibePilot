@@ -53,3 +53,81 @@ Out-of-scope discoveries made while executing this phase's plans. Not fixed here
   there — and solid: 100 u from a pole whose pickup radius is 45.
   **Suggested fix:** in `spawnCarrierStrikeGroup`, skip an islet that lies inside a keep-out site (a rejection only, as in
   `place()`: with no sites the same hangars are built); then re-record the capture-the-flag map hash.
+
+## Left out of Phase 8.1 on purpose (filed by 08.1-07)
+
+Each entry names the plan or phase that may take it.
+
+- Remote tracers and bot missiles do not stop on furniture on the page (research A8)
+  status: open
+  **What:** D-08 names only the player's weapons. The tracers and missiles drawn for other pilots fly through the bed, the desk and
+  the wall on the page, although the server's bots collide with them. Cosmetic: no score, no damage depends on it.
+  **Goes to:** Phase 8.2 (bedroom looks and effects) may take it as a cosmetic item.
+
+- The islands' hologram wall should show only when the plane is near it (the owner's wish, symptom 4 of the brief)
+  status: open
+  **What:** `ctf.js` `updateArena()` already runs per frame with `zoneOf`; a fade would multiply `wallFill.opacity` and the
+  lines material (RESEARCH.md locates it at `ctf.js:349-371` and `buildWall`). The bedroom builds no wall (`bedroomNoWall`), so
+  nothing in this phase touched it.
+  **Goes to:** the owner's quick task after this phase (a `/gsd-quick`), not a phase plan.
+
+- CR-01 / WR-03 / WR-05, the engine and server findings of the Phase 8 review
+  status: open
+  **What:** CR-01 (the server's solid re-check tests one point per report, so a modified client can hop through hard
+  furniture), WR-03 (`UNIT_HIT` reads `room.world`, not the world the step plays on) and WR-05 (`hit()` and `floorAt()` throw on
+  a non-finite x or z and the tick that calls them is unguarded). Phase 8.1 took WR-06 (the fan clock, 08.1-03) and added the
+  page-side non-finite guard for the human's own pose (plan 01), but did not edit the server's re-check or its tick.
+  **Goes to:** the Phase 8 gap closure (an `opus` plan: it edits `server/` and `src/sim/`).
+
+- The D-13 hiding gap (review WR-01)
+  status: open
+  **What:** a human inside any passage box is never fired on by the bots, which makes D-13's "hiding buys seconds, not safety"
+  false for a flag carrier with a lead. 8.1 did not touch the server's bots or the rule.
+  **Goes to:** the Phase 8 gap closure, together with the findings above.
+
+- A fitted minimap zoom (research A9)
+  status: open
+  **What:** the minimap keeps its default range in the room (`MINIMAP_VIEW_RANGE` 750 at normal): the 825 x 1650 u room is
+  220 x 440 minimap pixels, so normal range shows the whole width and about 91 % of the length in the square canvas, and far
+  range shows all of it. A zoom fitted to the room is a decision about feel.
+  **Goes to:** the owner at the playtest; if wanted, Phase 8.2 or a quick task (one value plus the `bedroomMinimapPlan` expectations).
+
+- Exception (a) to "nothing of the islands is drawn in the room": effect meshes alive at the instant of a swap
+  status: open
+  **What:** on a rotation page (one that changes between the islands and the room without a reload) an explosion's particles, a
+  pickup burst or a tracer that is alive when the swap happens is a scene child in no registry and in no snapshot, so the park
+  cannot detach it. It stays drawn until it expires: seconds.
+  **Why left:** harmless to play; the room's own swap checks (`bedroomRotationSwap`, `bedroomRotationRebuild`) pass with it.
+  **What would close it:** a registry of live effect meshes that the park can read and detach.
+  **Goes to:** Phase 8.2 (effects).
+
+- Exception (b): a hoop in its 3-second blink-out when the room is entered
+  status: open
+  **What:** a hoop that is blinking out (src/combat/collision.js line 138; src/effects/effects.js lines 101-106) is already out
+  of `obstacles` but still in the scene. The park detaches it with the snapshot and puts it back on leave, where nothing
+  removes it any more, so it stays on the islands after the visit.
+  **What would close it:** the park telling `_dyingMarkers` to finish (remove the dying hoops at once) before it takes the snapshot.
+  **Goes to:** Phase 8.2 or a gap-closure plan for the page's world swap.
+
+- The reconnect's other direction has no check of its own
+  status: open
+  **What:** a page that reconnects from the islands into a bedroom room by WELCOME, with the islands' flags already built, runs
+  the code that `bedroomReconnectRebuild` proves (the rebuild from the snapshot), but no check starts from that state.
+  **Goes to:** a later plan of the bedroom work (a check in `tests/bedroom-browser.mjs`); not a gap in the code as far as the
+  existing check shows.
+
+- Create-room Map default (A4) and the touch feel of the select
+  status: open
+  **What:** the default is Islands. Headless Chrome cannot open a native select's picker, so a thumb on a real phone has not
+  been tried.
+  **Goes to:** the owner at the playtest; the change to Bedroom is one line in `FIELD_HTML.map` and two Phase 4 expectations.
+
+- Feel of the room for a person (A1 human shape, A2 soft numbers, camera near walls, cover and lock loss, greybox colours)
+  status: open
+  **What:** measured for steadiness and gaps, not flown by a person. The numbers are the bots' (A2).
+  **Goes to:** the owner at the playtest; adjustments go to Phase 8.2 or a quick task.
+
+## Flakes seen during the 08.1-07 gate
+
+- None. Every suite passed on its first run on HEAD `a953400` (test:browser 82 PASS, test:mp-browser 84 PASS, tests/bedroom-browser.mjs 12 checks), so the
+  `bosses` and `questPanelMapTubes` entries above did not show in this run; both stay open.
