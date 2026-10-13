@@ -2,12 +2,13 @@
  * Team deathmatch: a big flag in the middle of the map, the contested ground between Red (south) and Blue (north).
  * Every player builds it the same way. The server's bots fly to it first after every spawn and then patrol around
  * it (server/sim, with the shared geometry in src/net/teamFlag.js), so that is where the fighting starts. The pole is solid (a 'stalagmite' cone in combat/collision.js)
- * and the flag has a minimap marker.
+ * and the flag has a minimap marker — on the islands only: while the page flies in a solid room the flag is parked with them.
  */
 import { scene } from '../core/scene.js';
 import { obstacles } from '../entities/registry.js';
 import { onHook } from '../game/hooks.js';
 import { heightAt } from '../world/terrain.js';
+import { solidWorld } from '../world/solidWorld.js';
 import { waterLevel } from '../config.js';
 import { TEAMS } from '../net/protocol.js';
 import { FLAG, flagTopY } from '../net/teamFlag.js';
@@ -69,5 +70,6 @@ function update(rawDelta) {
 export function startFlag() {
     onHook('worldReady', build);
     onHook('frame', update);
-    onHook('radarBlips', blips => blips.push({ wx: FLAG.x, wz: FLAG.z, color: '#ffffff', shape: 'square', label: '⚑ Flag' }));
+    // Not in a solid room (the bedroom): the flag and its mast are parked with the islands, and its marker would point at nothing
+    onHook('radarBlips', blips => { if (!solidWorld()) blips.push({ wx: FLAG.x, wz: FLAG.z, color: '#ffffff', shape: 'square', label: '⚑ Flag' }); });
 }

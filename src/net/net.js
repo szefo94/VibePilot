@@ -29,7 +29,8 @@
  * nothing in this file imports from src/mp (modeState imports this file: the other way round would be an import cycle).
  *
  * Joining a room whose map seed differs from ours reloads the page onto the room's seed, so everyone flies the
- * same world. Peers are updated from the server's room snapshots (SNAP); src/mp/ renders them.
+ * same world — except a plain room in an authored arena (WELCOME.arena.authored: the bedroom), whose pages never show their
+ * islands. Peers are updated from the server's room snapshots (SNAP); src/mp/ renders them.
  *
  * The socket is opened by startNet(), which src/mp/index.js calls from the worldReady hook: no message is received,
  * and no handler runs, before this page's world is built. A page that lands on another seed than the room's has
@@ -139,7 +140,10 @@ const addPeer = p => net.peers.set(p.id, { id: p.id, name: p.name, slot: p.slot,
 function receive(m) {
     switch (m.t) {
         case MSG.WELCOME:
-            if (m.seed !== window.__vpSeed) { // join the room's map
+            // Join the room's map — unless the room never shows it: a plain room in an authored arena (the bedroom) parks the
+            // islands this page built for as long as it is in it, so their seed does not matter and the reload would be for
+            // nothing. A rotation room keeps the reload: its other steps fly on the room's islands
+            if (m.seed !== window.__vpSeed && !(m.arena?.authored === true && !MODES[net.mode]?.rotation)) {
                 const u = new URL(location.href);
                 u.searchParams.set('seed', m.seed);
                 if (document.getElementById('start-menu')?.hidden) u.searchParams.set('autostart', ''); // already flying: don't show the menu again

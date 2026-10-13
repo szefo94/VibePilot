@@ -32,6 +32,14 @@
  * Co-op (coop): the wave run — every player on one team, the Wing, with the server's allied bots, against waves of the
  * server's enemy bots (waveHud.js: the wave banner, the breather's countdown, the announcements, the run's results).
  *
+ * The world follows the server's arena (D-15): while the step in force is capture the flag in an authored arena (the bedroom:
+ * WELCOME.arena / MODE.arena say so) the page flies in that room — syncWorld parks the islands and enters it
+ * (world/bedroom/index.js) — and leaves it when the next step is anything else, with no reload: the pilot keeps its slot,
+ * its team and its cycle row. The room is this page's own copy of the arena, never the server's data: the descriptor must
+ * name an authored row this build has, with this build's hash (roomFor), or the page stays on the islands and says it is
+ * out of date. The baseline is taken here, when the module is evaluated, and the islands' snapshot in the last worldReady
+ * hook — before the socket's first message.
+ *
  * PvP: every weapon hits other players. The shooter reports each hit (HIT, damage from PVP_DAMAGE);
  * the victim applies it with damagePlayer() — its flares still stop gun and missile hits, spawn protection still
  * applies — and at 0 HP reports DOWN with the attacker, which credits the kill. The server respawns the victim
@@ -47,7 +55,7 @@ import { playerDown, respawnPlayer } from '../game/respawn.js';
 import { state } from '../state.js';
 import { aimingLaser, plane } from '../player/plane.js';
 import { FLAGS, MODES, MSG, PVP_DAMAGE, PVP_KILL_XP, TEAMS } from '../net/protocol.js';
-import { needsRoomPick, net, netSend, onNet, startNet, updateNet } from '../net/net.js';
+import { needsRoomPick, net, netSend, onNet, serverNow, startNet, updateNet } from '../net/net.js';
 import { clearRemotePlanes, colorKey, cssColor, enablePvpTargets, peerPosition, remoteRadarBlips, updateRemotePlanes } from './remotePlanes.js';
 import { clearRemoteFx, onRemoteFire, updateRemoteFx } from './remoteFx.js';
 import { damagePlayer } from '../combat/collision.js';
@@ -61,8 +69,10 @@ import { COLLISION_MARK, botKiller, botRef, botRoster, botTag, feedLine, startBo
 import { startFlag } from './flag.js';
 import { startCtf, updateCtf } from './ctf.js';
 import { startWaveHud } from './waveHud.js';
-import { curMode, teamName } from './modeState.js';
-import { arenaFor, keepOutSites } from '../net/arena.js';
+import { curMode, onModeChange, teamName } from './modeState.js';
+import { ARENAS, arenaFor, arenaHash, keepOutSites } from '../net/arena.js';
+import { captureBaseline, enterRoom, leaveRoom, roomActive, snapshotWorld } from '../world/bedroom/index.js';
+import { roomHold } from '../world/solidWorld.js';
 import { openRoomPicker } from './rooms.js';
 import { startPlot, updatePlot } from './plot.js';
 import { offBackGuard, setMainMenuAction } from '../game/session.js';
@@ -73,6 +83,7 @@ import { careerPilot } from '../career/career.js';
 import { hideMapPicker } from '../ui/mapPicker.js';
 
 if (net.enabled) {
+    captureBaseline(); // what the scene holds before the world is populated (main.js builds it after this module): the rest is the islands'
     const enemies = MODES[net.mode].enemies;
     setRules({ enemies, roamingFighters: false, interceptors: false, ace: false, bosses: false, mission: false, respawn: true, // bosses: on for the host (plot.js); mission: the base-conquest panel is single-player's
         levelCap: curMode().levelCap ?? null, // tdm: the in-match level boost stops at level 3 (D-09)
@@ -86,6 +97,39 @@ if (net.enabled) {
     // with Freaky mode on and RULES.bosses, which the host's page has for its bosses), so no multiplayer page ever is one —
     // in any mode, whatever the pilot's own Freaky mode setting
     setQuestAuthority(false);
+
+    // --- The world follows the server's arena (D-15). Registered here, ahead of every other 'online' and mode-change listener
+    // of this block (startWorldManifest, startCtf, the handler that places the plane): the room's solids are in force when
+    // place(m.spawn) → respawnPlayer → safeHeading reads them, and when ctf.js decides what it may build ---
+    /** The fan's clock (D-07): the server's, estimated from its snapshots — and this device's until the first one has come (the offset starts at Infinity). */
+    const now = () => { const t = serverNow(); return Number.isFinite(t) ? t : Date.now(); };
+    /**
+     * This page's own row for an arena descriptor, or null. The id is a wire value: it must be an own key of the table
+     * (never '__proto__' or 'constructor'), the row an authored one, and its hash the descriptor's — the page and the server
+     * were built from the same room data.
+     */
+    const roomFor = a => (typeof a?.id === 'string' && Object.hasOwn(ARENAS, a.id) && ARENAS[a.id].authored === true && arenaHash(ARENAS[a.id]) === a.hash ? ARENAS[a.id] : null);
+    let outdated = false; // the server named a room this page cannot draw: the chip's head line says so from then on (renderChip)
+    /** Said once a page, the way worldManifest.js says WORLD_BAD; the chip keeps saying it (a notification is gone after 8.5 s). Fixed strings only. */
+    function outOfDate() {
+        if (outdated) return;
+        outdated = true;
+        showNotification('⚠ Your game is out of date — reload the page', true, { local: true });
+    }
+    /**
+     * Enter or leave the room for the step in force (WELCOME and MODE: net.js has stored the step and its arena). A room the
+     * page refuses is never entered, and a page that stands in the room when a refused descriptor comes (the server came
+     * back on another build) leaves it.
+     */
+    function syncWorld() {
+        const a = net.arena, want = curMode().objective === 'ctf' && a?.authored === true, row = want ? roomFor(a) : null;
+        if (want && !row) outOfDate();
+        if (row && !roomActive()) enterRoom(row, { now });
+        else if (!row && roomActive()) leaveRoom();
+    }
+    onNet('online', syncWorld);
+    onModeChange(syncWorld);
+
     // Before startCoop(): worldReady listeners run in the order they were added (game/hooks.js), and coop.js's can remove
     // units from the lists the manifest numbers. The manifest is of the world as built
     startWorldManifest(); // every mode: the room's terrain for the server (BOT-09), and a warning if our map differs
@@ -199,7 +243,9 @@ if (net.enabled) {
     onNet(MSG.EVENT, m => showNotification(`${nameOf(m.from)}: ${m.text}`, m.hl, { local: true }));
     onHook('radarBlips', remoteRadarBlips);
 
-    const report = () => state._playerDown ? null : {
+    // No report while the room is held (between entering or leaving it and the next placement): the plane still stands at the
+    // old world's coordinates, and the server would take that pose for a jump, or for a death past the new arena's bounds
+    const report = () => state._playerDown || roomHold() ? null : {
         p: plane.position.toArray().map(v => +v.toFixed(2)),
         q: plane.quaternion.toArray().map(v => +v.toFixed(4)),
         s: +state.speed.toFixed(3), hp: Math.max(0, state.planeHP), mh: state.maxHP,
@@ -222,9 +268,11 @@ if (net.enabled) {
         chip.dataset.status = net.status;
         const head = document.createElement('div');
         const mode = `${curMode().label}${net.steps ? ` · step ${net.step}/${net.steps}` : ''}`;
-        head.textContent = net.status === 'picking' ? '○ Multiplayer · choose a room'
+        // The head line is what a folded phone chip still shows, and it is repainted every quarter second: a refused room's notice stays here
+        head.textContent = (net.status === 'picking' ? '○ Multiplayer · choose a room'
             : net.status === 'online' ? `● ${mode} · room ${net.room} · ${net.rtt} ms`
-            : net.status === 'error' ? `✕ Multiplayer: ${net.error}` : `○ ${mode} · connecting${net.error ? ` — ${net.error}` : '…'}`;
+            : net.status === 'error' ? `✕ Multiplayer: ${net.error}` : `○ ${mode} · connecting${net.error ? ` — ${net.error}` : '…'}`)
+            + (outdated ? ' · ⚠ out of date — reload the page' : '');
         const rows = [head];
         if (net.status === 'online') {
             const row = (name, key, note, rank = 0) => { // rank: a player's insignia before the name (D-04); bots have none
@@ -316,4 +364,8 @@ if (net.enabled) {
     if (needsRoomPick()) { net.status = 'picking'; renderChip(); openRoomPicker(); }
     else if (!net.url) startNet(); // no server for this page (net.js): nothing to wait for, say so at once
     else onHook('worldReady', startNet);
+    // The LAST worldReady hook of this block (hooks run in the order they were added): everything the world built is in the
+    // scene, the TDM centre flag of flag.js included, and nothing the room's messages will add is — the socket startNet opens
+    // just above delivers its first message in a later task. What is in this snapshot is what a room parks
+    onHook('worldReady', snapshotWorld);
 }
