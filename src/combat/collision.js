@@ -23,10 +23,14 @@ import { destroyAirUnit } from '../entities/airUnits.js';
 import { runHooks } from '../game/hooks.js';
 import { disposeOwned } from '../core/utils.js';
 import { DEBUG_PARAMS } from '../debug/params.js';
+import { solidWorld } from '../world/solidWorld.js';
 import { collectibleRadius, markerRadius, spawnSingleHoopWithMarker } from '../entities/collectibles.js';
 import { TUBE_XP, _nearestTubeT, _tubeStatusEl, showTubeRibbon, tubeLocal, tubes } from '../entities/tubes.js';
 const _tubeP = new THREE.Vector3(), _orbP = new THREE.Vector3();
 import { _playerBulletPool } from './weapons.js';
+// A bullet against the room's solids (D-08): the engine's result record and the spark's place
+const _shotHit = { kind: 0, id: null, nx: 0, ny: 0, nz: 0, depth: 0, t: 0, px: 0, py: 0, pz: 0 }, _shotAt = new THREE.Vector3();
+const BULLET_SOLID_R = 0.3;
 
 // --- Collision Math ---
 function pillarHitsBox(px, pz, pr, box) {
@@ -349,8 +353,18 @@ export function resolveCollisions() {
     }
     // Player Bullets vs Units (§2.3 — spatial grid reduces checks)
     _gridBuild();
+    const sw = solidWorld(); // null on the islands: no branch below runs there
     for (let i = bullets.length - 1; i >= 0; i--) {
         const b = bullets[i]; if (!b.parent) continue;
+        // In a solid room furniture is cover (D-08): the path this step against the room, before any unit — bedding stops a bullet too
+        if (sw) {
+            const p0 = b.prevPosition ?? b.position;
+            if (sw.solids.segment(p0.x, p0.y, p0.z, b.position.x, b.position.y, b.position.z, BULLET_SOLID_R, sw.now(), _shotHit) !== 0) {
+                createExplosion(_shotAt.set(_shotHit.px, _shotHit.py, _shotHit.pz), 0.3); // small impact spark on the surface
+                removeBullet(b, i);
+                continue;
+            }
+        }
         let hit = false;
         // vs Enemies (no grid — enemy fighters scattered with bounding boxes)
         for (const e of enemies) {
