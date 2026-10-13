@@ -6,6 +6,8 @@ import { plane } from './plane.js';
 import { keys } from '../input.js';
 import { maxSpeed } from '../config.js';
 import { reducedMotion, settings } from '../core/settings.js';
+import { solidWorld } from '../world/solidWorld.js';
+import { cameraBoom } from '../sim/planeContact.js';
 
 // Game-over free-look orbit
 export const _gameOverPos = new THREE.Vector3();
@@ -26,6 +28,16 @@ function updateSpeedFov(dt) {
     if (Math.abs(camera.fov - fov) > 0.02) { camera.fov = fov; camera.updateProjectionMatrix(); }
 }
 
+// In a solid room (world/solidWorld.js) the camera is on a boom: where the line from the plane to the camera's point
+// meets the shell or the furniture, the point is drawn in along that line (sim/planeContact.js cameraBoom), so the camera
+// never leaves the room or stands inside a desk. On the islands there is no room and nothing changes.
+const _boom = { x: 0, y: 0, z: 0 };
+/** Draw `point` (a Vector3, changed in place) in along the line from `from` to it, when a solid room blocks that line. */
+function boomIn(from, point) {
+    const sw = solidWorld();
+    if (sw && cameraBoom(sw.solids, from.x, from.y, from.z, point.x, point.y, point.z, sw.now(), _boom)) point.set(_boom.x, _boom.y, _boom.z);
+}
+
 export function updateCamera(dt) {
     if (state.isGameOver || state._playerDown) { // game over or waiting to respawn: orbit the crash site
         const ORBIT_SPEED = 0.025 * dt; // radians per 60 fps frame
@@ -39,13 +51,18 @@ export function updateCamera(dt) {
             _gameOverPos.y + r * Math.sin(state._goOrbitPitch),
             _gameOverPos.z + r * Math.cos(state._goOrbitPitch) * Math.cos(state._goOrbitYaw)
         );
+        boomIn(_gameOverPos, camera.position);
         camera.lookAt(_gameOverPos);
         return;
     }
     const chase = CHASE[settings.cameraView] ?? CHASE.normal; // read every frame: a change glides in through the lerp below
     _camOffset.set(chase[0], chase[1], chase[2]).applyQuaternion(plane.quaternion);
     const camTarget = _sv1.copy(plane.position).add(_camOffset);
+    // The boom shortens the point the camera glides to, so it comes in and goes back out through the lerp, steadily (drawn
+    // in after the lerp instead, the camera crept into the wall's margin and was thrown back out every other frame) …
+    boomIn(plane.position, camTarget);
     _lookAt.set(0, 1, 20).applyQuaternion(plane.quaternion).add(plane.position);
     if (!state.isPaused) { camera.position.lerp(camTarget, 1 - Math.pow(1 - 0.06, dt)); updateSpeedFov(dt); } // 6 % per 60 fps frame, frame-rate independent
+    boomIn(plane.position, camera.position); // … and the camera itself, on its way there, is never left behind a corner
     camera.lookAt(_lookAt);
 }

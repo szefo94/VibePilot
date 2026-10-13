@@ -11,9 +11,40 @@ import { _gpAxes, _mouseLMB, keys } from '../input.js';
 import { settings } from '../core/settings.js';
 import { heightAt } from '../world/terrain.js';
 import { roomHold, solidWorld } from '../world/solidWorld.js';
-import { HARD, contactAt } from '../sim/planeContact.js';
+import { HARD, SOFT, SOFT_CONTACT, contactAt, resolveContact } from '../sim/planeContact.js';
+import { damagePlayer } from '../combat/collision.js';
 
-const _contact = { kind: 0, id: null, nx: 0, ny: 0, nz: 0, depth: 0, t: 0, px: 0, py: 0, pz: 0 }; // the engine's result record for the room's crash test
+const _contact = { kind: 0, id: null, nx: 0, ny: 0, nz: 0, depth: 0, t: 0, px: 0, py: 0, pz: 0 }; // the engine's result record for the room's contact test
+const _res = { x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 0, hard: false }; // resolveContact's answer to a soft contact
+let softCd = 0; // simulated frames until touching something soft may cost HP again (SOFT_CONTACT.cdFrames after each cost)
+
+/** The player's bounding boxes at the plane's present pose (§2.1 — applyMatrix4 avoids per-vertex iteration). */
+function updatePartBoxes() { corePlaneComponents.forEach((m, i) => planePartBoxes[i].copy(planePartLocalBoxes[i]).applyMatrix4(m.matrixWorld)); }
+
+/**
+ * The plane against a solid room (world/solidWorld.js), once per simulated step: decided by the engine the server runs,
+ * over the same data (D-06). Something hard — the shell, hard furniture, a fan blade — is a crash. Something soft
+ * (bedding, the curtain, the plush toy) forgives: the plane is pushed 0.5 u clear along the contact's normal, its nose
+ * turned to slide along the surface, its speed cut to SOFT_CONTACT.slow of what it was, and it loses SOFT_CONTACT.hp —
+ * that at most once per SOFT_CONTACT.cdFrames frames. Pushed out of something soft into something hard, it crashes.
+ */
+function resolveRoomContact(sw, dt) {
+    if (roomHold()) { softCd = 0; return; } // between entering the room and the plane's placement in it: nothing is read off the pose
+    softCd = Math.max(0, softCd - dt);
+    const p = plane.position, q = plane.quaternion, tMs = sw.now();
+    const kind = contactAt(sw.solids, p.x, p.y, p.z, q.x, q.y, q.z, q.w, tMs, _contact);
+    if (kind === HARD) { triggerGameOver(); return; }
+    if (kind !== SOFT) return;
+    _sv1.set(0, 0, 1).applyQuaternion(q); // the nose
+    resolveContact(sw.solids, _contact, p.x, p.y, p.z, _sv1.x, _sv1.y, _sv1.z, q.x, q.y, q.z, q.w, tMs, _res);
+    if (_res.hard) { triggerGameOver(); return; }
+    p.set(_res.x, _res.y, _res.z);
+    q.premultiply(_sq1.setFromUnitVectors(_sv1, _sv2.set(_res.fx, _res.fy, _res.fz))).normalize();
+    plane.updateMatrixWorld(true);
+    updatePartBoxes(); // the plane moved after its boxes were taken: this step's hits are tested where it now is
+    state.speed = Math.max(minSpeed, state.speed * SOFT_CONTACT.slow);
+    if (softCd <= 0) { softCd = SOFT_CONTACT.cdFrames; damagePlayer(SOFT_CONTACT.hp, _sv3.set(_contact.px, _contact.py, _contact.pz)); } // the hit arc points at the touched spot
+}
 
 // --- Sub-System Functions (§1.2) ---
 export function updatePhysics(dt) {
@@ -102,17 +133,15 @@ export function updatePhysics(dt) {
         state.shootCooldown = Math.max(state.shootCooldown, -shootCooldownTime); // don't bank shots past the cap
     }
     plane.updateMatrixWorld(true);
-    // Update player bounding boxes (§2.1 — applyMatrix4 avoids per-vertex iteration)
-    corePlaneComponents.forEach((m, i) => planePartBoxes[i].copy(planePartLocalBoxes[i]).applyMatrix4(m.matrixWorld));
+    updatePartBoxes();
     updateWingTrail(wingTrailL, _wingTipL);
     updateWingTrail(wingTrailR, _wingTipR);
     // Boundary check
     const sw = solidWorld();
     if (sw) {
-        // A solid room (world/solidWorld.js): its shell and its hard furniture are the edge, and touching one is a crash —
-        // decided by the engine the server runs, over the same data. No altitude limit here: the room has a ceiling to
-        // crash into, far above the islands' sky. Held off between entering the room and the plane's placement in it
-        if (!roomHold() && contactAt(sw.solids, plane.position.x, plane.position.y, plane.position.z, plane.quaternion.x, plane.quaternion.y, plane.quaternion.z, plane.quaternion.w, sw.now(), _contact) === HARD) triggerGameOver();
+        // A solid room: its shell and its furniture are the edge (resolveRoomContact above). No altitude limit here: the
+        // room has a ceiling to crash into, far above the islands' sky
+        resolveRoomContact(sw, dt);
     } else {
         // Altitude limit: held at the top and nosed gently down (the open sky has no ceiling to crash into)
         if (plane.position.y > ceilingLevel - 2) { plane.position.y = ceilingLevel - 2; state.pitchRate = Math.max(state.pitchRate, 0.006); }
