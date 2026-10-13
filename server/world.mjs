@@ -25,7 +25,10 @@
 //   floorAt(x, z, yFrom)    that surface query by its own name
 //   floor · ceiling · groundMargin · patrolY   the row's vertical limits and bot heights
 //   epochAt · toEpoch(simMs)   the sim steps on performance.now() stamps; the fan turns on epoch milliseconds, so every
-//                       client can draw the angle the bots die to. epochAt is the offset between the two (a test passes 0)
+//                       client can draw the angle the bots die to. epochAt is the offset between the two, worked out
+//                       each time it is asked for: it follows the wall clock, so a step of that clock (NTP's first
+//                       sync on a Pi that booted with a wrong one) moves the fan on the server as it moves it on
+//                       every client (review WR-06). A value passed in is kept as it is: that is for tests (they pass 0)
 import { randomUUID } from 'node:crypto';
 import { Vector3 } from '../three.module.min.js';
 import { heightAt as heightAtFields } from '../src/sim/heightField.js';
@@ -247,11 +250,14 @@ export function createRoomWorld({ key = '', log = () => {}, expect = null } = {}
 
 /**
  * The world of an authored arena (an ARENAS row with `authored`: the bedroom): the RoomWorld contract with no manifest,
- * ready from creation (see the module comment). `epochAt`: epoch ms at the sim clock's zero — the default pairs
- * performance.now() with Date.now(); a headless test passes 0 and drives the clock itself.
+ * ready from creation (see the module comment). `epochAt`: epoch ms at the sim clock's zero. Left out, it is the wall
+ * clock less the monotonic one, read at every use (WR-06: never latched, so it follows a step of the wall clock); a
+ * headless test passes 0 and drives the clock itself, and that value stays fixed. No message can set it.
  * Every function member is a closure that never reads `this`: callers hand `world.heightAt` on unbound.
  */
-export function createAuthoredWorld(arena, { epochAt = Date.now() - performance.now() } = {}) {
+export function createAuthoredWorld(arena, { epochAt } = {}) {
+    const live = epochAt === undefined;
+    const offset = () => (live ? Date.now() - performance.now() : epochAt);
     const solids = createSolids(arena), table = createUnitTable([]);
     const floorAt = (x, z, yFrom) => solids.floorAt(x, z, yFrom);
     return {
@@ -292,7 +298,8 @@ export function createAuthoredWorld(arena, { epochAt = Date.now() - performance.
         ceiling: arena.ceiling,
         groundMargin: arena.groundMargin,
         patrolY: arena.patrolY,
-        epochAt,
-        toEpoch: simMs => epochAt + simMs,
+        /** The offset as it is now (a getter: whoever reads `world.epochAt` gets today's, not creation's). */
+        get epochAt() { return offset(); },
+        toEpoch: simMs => offset() + simMs,
     };
 }
