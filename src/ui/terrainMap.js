@@ -20,6 +20,7 @@ export const TERRAIN_MAP = Object.freeze({ px: 800, contour: 10, index: 50, summ
 
 const HALF = MAP_BOUNDARY * 1.05, STEP = (HALF * 2) / TERRAIN_MAP.px;
 let image = null;
+let layer = null; // a room's floor plan ({ image, x0, z0, step }, world/bedroom/floorPlan.js) while a room is active
 const landmarks = []; // { kind: 'peak' | 'village' | 'ruin' | 'lighthouse' | 'stack', x, z, label? }
 
 // Elevation (m above the sea) → colour stops
@@ -93,14 +94,26 @@ export function drawMapPreview(canvas) {
 /** The highest summit's height above the sea (m), or 0. */
 export const highestSummit = () => landmarks.reduce((m, l) => (l.kind === 'peak' ? Math.max(m, parseInt(l.label, 10)) : m), 0);
 
+/** The minimap's terrain layer while a room is active: a baked floor plan instead of the islands' relief; null puts the relief back. */
+export const setMinimapLayer = l => { layer = l; };
+
 /** For tests: whether the layer is baked and what it marks. */
-export const terrainMapStats = () => ({ baked: !!image, size: image?.width ?? 0, landmarks: landmarks.reduce((n, m) => ({ ...n, [m.kind]: (n[m.kind] ?? 0) + 1 }), {}) });
+export const terrainMapStats = () => ({ layer: !!layer, baked: !!image, size: image?.width ?? 0, landmarks: landmarks.reduce((n, m) => ({ ...n, [m.kind]: (n[m.kind] ?? 0) + 1 }), {}) });
 
 /**
  * Draw the baked relief in the minimap's rotated frame, where a world point maps to (−(x − px)·scale, −(z − pz)·scale),
  * then the landmark icons. Returns false while nothing is baked (minimap.js then fills the islet outlines).
  */
 export function drawTerrainLayer(ctx, player, scale, time) {
+    if (layer) { // a room's floor plan, on the same convention as the relief below; no landmark of the islands
+        ctx.save();
+        ctx.translate(-(layer.x0 - player.x) * scale, -(layer.z0 - player.z) * scale);
+        ctx.scale(-scale * layer.step, -scale * layer.step);
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(layer.image, 0, 0);
+        ctx.restore();
+        return true;
+    }
     if (!image) return false;
     ctx.save();
     ctx.translate(-(-HALF - player.x) * scale, -(-HALF - player.z) * scale);
@@ -137,7 +150,7 @@ export function drawTerrainLayer(ctx, player, scale, time) {
 
 /** Upright labels (summit heights, villages) in screen space: `toScreen(x, y)` undoes the minimap's rotation. */
 export function drawLandmarkLabels(ctx, player, scale, toScreen) {
-    if (!image) return;
+    if (!image || layer) return;
     const R = ctx.canvas.width / 2;
     ctx.font = 'bold 9px Arial'; ctx.textAlign = 'center'; ctx.lineWidth = 2.5;
     for (const m of landmarks) {

@@ -19,6 +19,8 @@
  *   leaveRoom()         the way back: the greybox leaves, the seam answers the islands again, the parked items return to the
  *                       front of their registries in their original order and the scene gets back the roots the park took out
  *   roomActive()        is a room in force?
+ *                       enterRoom bakes the floor plan once (./floorPlan.js) and sets it as the minimap's terrain layer
+ *                       (ui/terrainMap.js setMinimapLayer); leaveRoom clears it
  *   onPark(fn)          fn() runs at the start of every park, before a scene root is detached or a registry emptied. For a
  *                       module that keeps entries of a parked registry by identity — src/mp/ctf.js: its two masts in
  *                       `obstacles` — to take them out itself, so the holder only ever has what is the islands'. The park
@@ -27,7 +29,7 @@
  *   _roomDebug()        for tests: { active, parked: how many of each registry are parked, drawGroupChildren: the
  *                       greybox group's children, deltaLength: the snapshot's roots, deltaInScene: how many of them are
  *                       scene children right now — 0 while a room is active, bladesAngle: the drawn blades' angle
- *                       (radians; null before a room with a fan was drawn) }
+ *                       (radians; null before a room with a fan was drawn), floorPlan: is the plan baked? }
  *
  * What is parked: the snapshot's scene roots; ground units, fighters, obstacles, markers, collectibles, base markers,
  * base flags, tubes and searchlights wholesale; of the air units all but the proxies (another module's planes drawn as
@@ -49,11 +51,13 @@ import { onHook } from '../../game/hooks.js';
 import { pauseLightBudget } from '../../effects/lightBudget.js';
 import { pauseFires } from '../../effects/fire.js';
 import { createSolids, fanAngle } from '../../sim/solids.js';
+import { setMinimapLayer } from '../../ui/terrainMap.js';
 import { setRoomHold, setSolidWorld } from '../solidWorld.js';
 import { holdSky } from '../sky.js';
 import { setGroundOverride } from '../terrain.js';
 import { setWaterVisible } from '../world.js';
 import { buildGreybox } from './greybox.js';
+import { bakeFloorPlan } from './floorPlan.js';
 
 // A dark neutral: 0.00025 leaves the far wall readable where the islands' 0.00085 hazes most of it (greybox look: discretion)
 const ROOM_SKY = Object.freeze({ fogDensity: 0.00025, horizon: 0x2a2826, background: 0x2a2826 });
@@ -63,6 +67,7 @@ let delta = [];      // the islands' scene roots: what the world added by worldR
 let held = null;     // the parked registry items, by registry
 let room = null;     // the room in force: what solidWorld() answers
 let drawn = null;    // the greybox, once built: { group, blades }
+let plan = null;     // the floor plan, once baked: the minimap's terrain layer while a room is active
 let turning = false; // is the frame hook that turns the blades registered?
 
 const parkers = []; // what to run before a park: the owners of registry entries the islands do not own (onPark)
@@ -153,6 +158,8 @@ export function enterRoom(arena, { now = Date.now } = {}) {
     pauseFires(true);       // no island building burns in the room: its flames are not parked with it, and its fire would tick on
     setWaterVisible(false); // the sea plane lies half a unit over the floor
     holdSky(ROOM_SKY);      // fog, background and no dome
+    plan ??= bakeFloorPlan(arena); // the row enterRoom was given, never a descriptor off the wire
+    setMinimapLayer(plan);  // the minimap shows the room's floor plan, not the islands' relief
 }
 
 /**
@@ -173,6 +180,7 @@ export function leaveRoom() {
     setWaterVisible(true);
     pauseLightBudget(false);
     pauseFires(false);
+    setMinimapLayer(null);
     for (const [name, list] of Object.entries(LISTS)) list.unshift(...held[name]);
     Object.assign(basesById, held.basesById);
     Object.assign(_fenceRegistry, held._fenceRegistry);
@@ -192,4 +200,5 @@ export const _roomDebug = () => ({
     deltaLength: delta.length,
     deltaInScene: delta.filter(c => c.parent === scene).length,
     bladesAngle: drawn?.blades?.rotation.y ?? null,
+    floorPlan: !!plan,
 });
