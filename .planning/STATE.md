@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: "08.1"
 current_phase_name: Bedroom in the Browser (Greybox)
 status: executing
-stopped_at: Completed 08.1-02-PLAN.md
-last_updated: "2026-10-13T06:09:00.316Z"
+stopped_at: Completed 08.1-03-PLAN.md
+last_updated: "2026-10-13T07:28:54.199Z"
 last_activity: 2026-10-13
 last_activity_desc: Phase 08.1 execution started
-state_head: fbd2a6fbad57f846cef090e2def8983fb6dc298b
+state_head: e69f38698b4fcefb87304020db5488fab0903603
 progress:
   total_phases: 10
   completed_phases: 2
   total_plans: 65
-  completed_plans: 55
+  completed_plans: 56
   percent: 20
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-10-02)
 ## Current Position
 
 Phase: 08.1 (Bedroom in the Browser (Greybox)) — EXECUTING
-Plan: 3 of 8
+Plan: 4 of 8
 Status: Ready to execute
 Last activity: 2026-10-13 — Phase 08.1 execution started
 
@@ -114,6 +114,7 @@ Progress: [██░░░░░░░░] 20%
 | Phase 08 P07 | 60 min | 2 tasks | 3 files |
 | Phase 08.1 P01 | 27 min | 2 tasks | 10 files |
 | Phase 08.1 P02 | 16 min | 3 tasks | 11 files |
+| Phase 08.1 P03 | 53 min | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -349,6 +350,11 @@ Recent decisions affecting current work:
 - [Phase 08.1]: 08.1-02: the room's sky is fog 0.00025 with a dark neutral 0x2a2826 background, the dome hidden and the lights untouched; Settings changes wait for the release (applyTimeOfDay records the key while held)
 - [Phase 08.1]: 08.1-02: the park keeps what it detaches (held.roots incl. registry entries added after worldReady, held.late) and leaveRoom re-adds exactly those; registries are unshifted in original order
 - [Phase 08.1]: 08.1-02: HUD forward probe reaches max(60, speed x 60) units and warns on HARD contacts only (OBSTACLE AHEAD, PULL UP when diving); no BOUNDARY warning in a room
+- [Phase 08.1]: 08.1-03: SOFT_CONTACT is { hp 8, cdFrames 30, slow 0.6, clear 0.5 } in src/sim/planeContact.js - the bots' numbers, held equal to roomSim's by tests/solids.mjs; a soft contact moves the player's plane depth + 0.5 along the normal, takes the inward part out of its forward, multiplies its speed by 0.6 on every touching step and costs 8 HP at most once per 30 simulated frames (counted in dt); pushed into something hard, the plane crashes
+- [Phase 08.1]: 08.1-03: the chase camera's boom (cameraBoom: radius 1.5, never nearer the plane than 2 u) shortens the lerp's target and the camera itself is checked afterwards; applied after the lerp it stepped 0.23 u every frame under the ceiling. The crash orbit camera is on the same boom
+- [Phase 08.1]: 08.1-03: losFrom(S, p, f, t, tMs) starts 4 u ahead of the nose with radius 1; any contact hides the target, soft too; a target within 4 u of the start is seen; a non-finite number is not seen. Plan 04 reads it for the lock
+- [Phase 08.1]: 08.1-03: createAuthoredWorld works its epoch offset out at every use and epochAt is a getter (review WR-06); an injected epochAt stays fixed. Two live readings can differ by about a millisecond (the wall clock is in whole milliseconds): 0.15 u at a blade's tip
+- [Phase 08.1]: 08.1-03: a nose pointing straight into something soft is kept (nothing of it lies along the surface): slanted dives into the mattress are one touching frame and 8 HP, a vertical one costs 8 HP every 35 frames and is down 7 s after the first touch
 
 ### Pending Todos
 
@@ -380,6 +386,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-13T06:09:00.259Z
-Stopped at: Completed 08.1-02-PLAN.md
+Last session: 2026-10-13T07:28:45.987Z
+Stopped at: Completed 08.1-03-PLAN.md
 Resume file: None

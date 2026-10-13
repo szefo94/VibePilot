@@ -332,7 +332,7 @@ Plans:
 **Goal:** A player can create a CTF room on the Bedroom map and play it in the browser as a greybox: the page swaps between the islands and the bedroom without a reload (also at a rotation step), the player's plane, bullets, missiles, bombs and missile lock collide with the furniture, the HUD and minimap fit the room, Create-room and the rotation builder offer the Map choice, and a debug URL opens the empty room.
 **Requirements**: TBD
 **Depends on:** Phase 8
-**Plans:** 2/8 plans executed
+**Plans:** 3/8 plans executed
 
 Plans:
 **Wave 1**
@@ -342,7 +342,7 @@ Plans:
 - [x] 08.1-02-PLAN.md — leaveRoom with the ordered unpark and the leak list (civilian colliders, pooled lights, water, sky / fog held, the heightAt override), the park keeping exactly what it detaches (a hoop spawned after the world was built is not drawn in the room, a flown marker does not come back), room-aware spawn and HUD warnings, the roomHold cleared on respawn; the probe's heightAt, leak, round-trip and warning assertions
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 08.1-03-PLAN.md — Soft contact (push, slow, HP cost), camera boom and line of sight as pure src/sim helpers with Node checks incl. every D-05 gap (opus); WR-06 fan clock derived at use; wired into flight.js and camera.js; bedroomCollides probe
+- [x] 08.1-03-PLAN.md — Soft contact (push, slow, HP cost), camera boom and line of sight as pure src/sim helpers with Node checks incl. every D-05 gap (opus); WR-06 fan clock derived at use; wired into flight.js and camera.js; bedroomCollides probe
 
 **Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 08.1-04-PLAN.md — Player weapons meet the room: bullets stop, bombs / missiles burst, napalm patches on tops only, lock needs line of sight; bedroomShots probe
