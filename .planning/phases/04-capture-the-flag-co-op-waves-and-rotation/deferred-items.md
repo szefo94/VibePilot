@@ -368,7 +368,10 @@
 
 
 - The arena a rotation page draws is the first one it meets
-  status: open
+  status: resolved
+  **Resolved by:** 08.1-05 (`f63f1a2`): `src/mp/ctf.js` builds an arena's flags only in that arena's world and takes them apart
+  when the page no longer shows that world or the step in force names another arena (`takeArena`, on MODE and on WELCOME);
+  `tests/bedroom-browser.mjs` `bedroomRotationRebuild` flies islands ctf → TDM → bedroom ctf → TDM and reads the poles' bases.
   **Found during:** 04-10, Task 1 (`src/mp/ctf.js` follows the steps).
   **What:** the flags' poles and the hologram wall are built once, from the arena object of the first capture-the-flag step the page
   sees (`net.arena`, from WELCOME or MODE), and put away and shown again at every later one; the two masts leave `obstacles` outside

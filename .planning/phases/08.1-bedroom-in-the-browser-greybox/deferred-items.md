@@ -37,3 +37,19 @@ Out-of-scope discoveries made while executing this phase's plans. Not fixed here
   **Why deferred:** not caused by 08.1-03 (reproduced on the tree before it); the probe and `src/game/quests.js` are outside
   the plan.
   **Suggested fix:** a fixed `seed=` and `&invulnerable` for the probe; then look at `begin()` in `src/game/quests.js` on seed 16.
+
+- A carrier group's hangars can stand at a flag site: the keep-out tests the fleet's centre, not where its hangars go
+  status: open
+  **Found during:** 08.1-05, a scratch run on a rotation page (seed 4242) that listed the island buildings inside the room's
+  footprint: hangars `g5`, `g6` and `g7` stand at (−77, 596), (−30, 568) and (18, 539) — 94, 87 and 112 u from the Blue flag
+  site at (0, 650), on the flag's own islet. The same run's `bedroomRotationRebuild` reads the Blue pole's base at −3.75: land.
+  **What:** `src/world/populate.js` `place()` keeps a base's CENTRE `keepOut.r + coastClearance` from each flag site
+  (`RULES.keepOut`), and `src/entities/bases.js` `spawnCarrierStrikeGroup(cx, cz)` then puts the group's two to four hangars
+  on the islet nearest to that centre (`getNearestIslet`) — which can be the flag site's islet. Read from the code and seen on
+  one seed; which other seeds have it, and whether a capture-the-flag room's own map (seed 4242: hash 3857bf1a) has the same
+  hangars, was not looked into.
+  **Why deferred:** Phase 4's map rule, not this plan's (the plan edits no world generation); a change moves the map hash of
+  every capture-the-flag and rotation room. In capture the flag the armed bases hold their fire, so the hangars are scenery
+  there — and solid: 100 u from a pole whose pickup radius is 45.
+  **Suggested fix:** in `spawnCarrierStrikeGroup`, skip an islet that lies inside a keep-out site (a rejection only, as in
+  `place()`: with no sites the same hangars are built); then re-record the capture-the-flag map hash.
