@@ -428,7 +428,7 @@ const probes = {
         const inRoom = Math.abs(x) < 412.5 && y > -50 && y < 775 && Math.abs(z) < 825 && Math.hypot(x, y - 450, z + 720) < 40;
         const parked = r.groundUnits === 0 && r.enemies === 0 && r.tubes === 0 && r.islandAirUnits === 0 && r.obstacles === 0 && room.dbg.parked.obstacles > 0 // a sea stack left in that list is solid to the plane in the room
             && room.dbg.deltaLength > 100 && room.dbg.deltaInScene === 0 && room.children <= 20;
-        const cheap = room.calls <= 40 && room.triangles < 60000;
+        const cheap = room.calls <= 40 && room.triangles < 60000 && room.dbg.drawGroupChildren === 5; // hard, soft, shell, edge lines, blades
 
         // The crash: a straight dive onto the bare desk top, the attitude held from the first frame to the contact. One
         // synchronous block (no frame runs inside it). Mouse steering is off for the flight — with the cursor at rest it
@@ -459,13 +459,26 @@ const probes = {
         }, null, { timeout: 15000 }).then(() => true, () => false);
         const wreck = await page.evaluate(() => window.__wreck ?? null);
         const respawned = down && await page.waitForFunction(() => window.__dive.state._playerDown === false, null, { timeout: 3000 }).then(() => true, () => false);
-        await page.evaluate(() => { window.__dive.settings.mouseSteering = window.__dive.mouse; });
+        // The drawn blades follow the engine's clock (D-07). Read here, seconds after the room was entered, so blades left
+        // at the angle they were built at would be far off: the page's angle and the engine's for this moment, read together
+        // right after a frame. Within 50 ms of turning (three frames at 60 fps); a whole turn apart counts as none
+        const blades = await page.evaluate(async () => {
+            const { _roomDebug } = await import('./src/world/bedroom/index.js'), { fanAngle } = await import('./src/sim/solids.js'), { ARENAS } = await import('./src/net/arena.js');
+            const { state, settings, mouse } = window.__dive, was = state._gameElapsed;
+            settings.mouseSteering = mouse;
+            await new Promise(done => { const tick = () => (state._gameElapsed > was ? done() : requestAnimationFrame(tick)); requestAnimationFrame(tick); });
+            const fan = ARENAS.bedroom.fan;
+            return { want: fanAngle(Date.now(), fan), angle: _roomDebug().bladesAngle, periodMs: fan.periodMs };
+        });
+        const turn = Math.PI * 2, off = Number.isFinite(blades.angle) ? Math.abs(blades.angle - blades.want) % turn : NaN, apart = Math.min(off, turn - off);
+        const bladesFollow = apart < turn * 50 / blades.periodMs + 0.01;
         const onDesk = down && wreck?.id === 'desk.top' && wreck.p[1] <= 250.5 && wreck.p[2] > 600 && wreck.p[2] < 695;
         const round = v => +v.toFixed(1);
         return { arena: room.arena, start: room.start.map(round), registries: r, parked: room.dbg.parked, deltaLength: room.dbg.deltaLength, deltaInScene: room.dbg.deltaInScene,
             drawGroupChildren: room.dbg.drawGroupChildren, children: room.children, calls: room.calls, triangles: room.triangles,
+            bladesAngle: blades.angle, bladesApart: apart,
             down, wreck: wreck?.id ?? null, wreckAt: wreck ? wreck.p.map(round) : null, respawned,
-            pass: room.arena === 'bedroom' && room.dbg.active && inRoom && parked && cheap && onDesk && respawned };
+            pass: room.arena === 'bedroom' && room.dbg.active && inRoom && parked && cheap && bladesFollow && onDesk && respawned };
     },
     // POL-02 / T-06-20: the page's modulepreload list is the single-player import graph. scripts/preload-list.mjs
     // --check agrees with index.html, and the page itself agrees with the list: every module it loaded (all but

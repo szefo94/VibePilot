@@ -12,12 +12,15 @@
  *                       hook (hooks run in the order they were added), so nothing built on that hook is missed
  *   enterRoom(arena, { now })   park the islands, build the collision engine the server builds (createSolids over the
  *                       same row), draw the greybox and put the room in force. `now()` gives epoch milliseconds, the
- *                       fan's clock (D-07). The room is held (roomHold) until the caller has placed the plane in it:
- *                       until then the plane stands at the islands' coordinates. Nothing happens if a room is active
+ *                       fan's clock (D-07): every frame the drawn blades are turned to fanAngle(now(), arena.fan), the
+ *                       angle the engine's own blade test stands at for the same moment. The room is held (roomHold)
+ *                       until the caller has placed the plane in it: until then the plane stands at the islands'
+ *                       coordinates. Nothing happens if a room is active
  *   roomActive()        is a room in force?
  *   _roomDebug()        for tests: { active, parked: how many of each registry are parked, drawGroupChildren: the
  *                       greybox group's children, deltaLength: the snapshot's roots, deltaInScene: how many of them are
- *                       scene children right now — 0 while a room is active }
+ *                       scene children right now — 0 while a room is active, bladesAngle: the drawn blades' angle
+ *                       (radians; null before a room with a fan was drawn) }
  *
  * What is parked: the snapshot's scene roots; ground units, fighters, obstacles, markers, collectibles, base markers,
  * base flags, tubes and searchlights wholesale; of the air units all but the proxies (another module's planes drawn as
@@ -32,7 +35,8 @@ import { disposeGroup } from '../../core/utils.js';
 import { _fenceRegistry, _flagMeshes, airUnits, baseMarkers, basesById, bombs, bullets, collectibles, enemies, groundUnits, markers, missiles, napalmBombs, napalmPatches, obstacles } from '../../entities/registry.js';
 import { tubes } from '../../entities/tubes.js';
 import { _searchlights } from '../../entities/fences.js';
-import { createSolids } from '../../sim/solids.js';
+import { onHook } from '../../game/hooks.js';
+import { createSolids, fanAngle } from '../../sim/solids.js';
 import { setRoomHold, setSolidWorld } from '../solidWorld.js';
 import { buildGreybox } from './greybox.js';
 
@@ -40,7 +44,8 @@ let baseline = null; // Set of the scene's children before the world was populat
 let delta = [];      // the islands' scene roots: what the world added by worldReady
 let held = null;     // the parked registry items, by registry
 let room = null;     // the room in force: what solidWorld() answers
-let drawn = null;    // the greybox, once built: { group }
+let drawn = null;    // the greybox, once built: { group, blades }
+let turning = false; // is the frame hook that turns the blades registered?
 
 export function captureBaseline() { baseline = new Set(scene.children); }
 
@@ -85,12 +90,19 @@ function park() {
 
 const count = v => (Array.isArray(v) ? v.length : Object.keys(v).length);
 
+/** Stand the drawn blades where the engine has them at this moment (the 'frame' hook, while a room is active). */
+function turnBlades() {
+    if (room && drawn?.blades) drawn.blades.rotation.y = fanAngle(room.now(), room.arena.fan);
+}
+
 export function enterRoom(arena, { now = Date.now } = {}) {
     if (room) return;
     park();
     room = { solids: createSolids(arena), arena, floor: arena.floor, ceiling: arena.ceiling, now };
     drawn ??= buildGreybox(arena);
     scene.add(drawn.group);
+    turnBlades(); // the first frame draws them where they are, not at angle 0
+    if (!turning) { turning = true; onHook('frame', turnBlades); }
     setSolidWorld(room);
     setRoomHold(true); // until the caller has placed the plane in the room
 }
@@ -103,4 +115,5 @@ export const _roomDebug = () => ({
     drawGroupChildren: drawn?.group.children.length ?? 0,
     deltaLength: delta.length,
     deltaInScene: delta.filter(c => c.parent === scene).length,
+    bladesAngle: drawn?.blades?.rotation.y ?? null,
 });

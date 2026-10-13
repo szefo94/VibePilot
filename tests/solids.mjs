@@ -6,6 +6,7 @@ import { RIVAL, groundLevel } from '../src/config.js';
 import { ARENAS, arenaRespawn, arenaSpawn, insideCylinder, zoneOf } from '../src/net/arena.js';
 import { mulberry32 } from '../src/sim/rng.js';
 import * as SOLIDS from '../src/sim/solids.js';
+import * as CONTACT from '../src/sim/planeContact.js';
 import { box, cyl, sph, ybox } from '../src/sim/bedroom.js';
 import { createAuthoredWorld } from '../server/world.mjs';
 import { createRoomSim } from '../server/sim/roomSim.mjs';
@@ -17,6 +18,7 @@ const check = (name, ok, info = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
 
 const A = ARENAS.bedroom;
 const { HARD, SOFT, MIN_HARD_THICKNESS, createSolids, primitiveHit, primitiveSegment, fanAngle, fanHit } = SOLIDS; // read off the namespace: a missing export is a failed check, not a load error
+const { HUMAN, contactAt } = CONTACT; // the player's contact shape (Phase 8.1), read the same way
 const r2 = v => +v.toFixed(2);
 /** Run a check's body; whatever it throws is that check's failure. */
 const guard = (name, body) => { try { body(); } catch (e) { check(name, false, String(e && e.message || e)); } };
@@ -686,6 +688,93 @@ guard('fanPassWindow', () => {
             report.push({ id: s.id, nodes: nodes.length, from: nodes[0][1], lastLevel: Math.round(level), lastOver: last[1] - s.y });
         }
         check('landingApproachReach', landings.length >= 6 && bad.length === 0 && report.length === landings.length, { probe: BOT_HALF_GAP, reach: BOT_REACH, report, bad: bad.slice(0, 8) });
+    });
+}
+
+// --- The player's plane in the room (Phase 8.1): the human contact shape, its guard, and the fan as it is drawn --------
+// src/sim/planeContact.js contactAt over the room's own engine. The shape is level in every check: a quaternion turned
+// by `yaw` about the vertical, so at yaw 0 the wingtips lie along x and at a quarter turn along z.
+{
+    const S = createSolids(A), R = A.room, out = blankOut();
+    const yawQ = yaw => [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)];
+    const at = (x, y, z, yaw = 0) => contactAt(S, x, y, z, ...yawQ(yaw), 0, out);
+    /** The primitive of material m whose top is the surface y at (x, z): what a pole there stands on. */
+    const surfaceUnder = (x, y, z, m) => A.solids.find(p => p.k === 'box' && p.m === m && p.max[1] === y && x >= p.min[0] && x <= p.max[0] && z >= p.min[2] && z <= p.max[2]);
+
+    guard('humanShapeHard', () => {
+        // 2 u over the Blue flag's surface the centre sphere (r 3) is in the desk's slab: hard, and named. 2 u over the
+        // Red flag's it is in the mattress: soft (D-06) — the hard frame is 55 u under the bedding
+        const [red, blue] = A.flags, slab = surfaceUnder(blue.x, blue.y, blue.z, HARD), bedding = surfaceUnder(red.x, red.y, red.z, SOFT);
+        const onDesk = at(blue.x, blue.y + 2, blue.z), deskId = out.id, deskDepth = out.depth;
+        const onBed = at(red.x, red.y + 2, red.z), bedId = out.id;
+        const clear = at(blue.x, blue.y + 2 + HUMAN.r, blue.z); // 5 u over the slab: nothing of the shape reaches it
+        check('humanShapeHard', !!slab && !!bedding && onDesk === HARD && deskId === slab.id && Math.abs(deskDepth - 1) < 1e-9 && onBed === SOFT && bedId === bedding.id && clear === 0
+            && HUMAN.r === 3 && HUMAN.wingOut === 6 && HUMAN.wingR === 2, { shape: HUMAN, desk: [onDesk, deskId], bed: [onBed, bedId], clear });
+    });
+
+    guard('humanShapeGaps', () => {
+        // D-05: the gaps the bots are routed through are flyable by the human shape (16 u across; a bot's is 30). For each
+        // routed passage, level at yaw 0 and at a quarter turn, the shape is free at every sample — every 10 u, both ends
+        // included — of (a) the passage box's two centre lines at the height its route flies (the far exit's), each from
+        // 12 u inside one face to 12 u inside the opposite one: four of those faces are solid and the wing reaches 8 u;
+        // (b) the straight line from one exit to the other; (c) the route nodes marked with the passage and the straight
+        // legs between them. And the wall: the wingtip's reach is the limit, 8 u from the shell.
+        const INSET = 12, STEP = 10, blocked = [], counts = {};
+        /** The points from a to b, about STEP apart, both ends included. */
+        const line = (a, b) => { const n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / STEP)); return Array.from({ length: n + 1 }, (_, i) => a.map((v, k) => v + (b[k] - v) * i / n)); };
+        const sweep = (id, name, points) => {
+            for (const [x, y, z] of points) for (const yaw of [0, Math.PI / 2]) if (at(x, y, z, yaw) !== 0 && blocked.length < 8) blocked.push([id, name, +x.toFixed(1), +y.toFixed(1), +z.toFixed(1), yaw ? 'quarter turn' : 'yaw 0', out.id]);
+            return points.length;
+        };
+        const routed = A.passages.filter(p => p.routed);
+        for (const p of routed) {
+            const { min, max } = p.box, y = p.exits[1][1], midX = (min[0] + max[0]) / 2, midZ = (min[2] + max[2]) / 2;
+            const nodes = A.routes.paths.flatMap(path => path.nodes.filter(n => n.passage === p.id).map(n => [n.x, n.y, n.z]));
+            counts[p.id] = {
+                alongX: sweep(p.id, 'alongX', line([min[0] + INSET, y, midZ], [max[0] - INSET, y, midZ])),
+                alongZ: sweep(p.id, 'alongZ', line([midX, y, min[2] + INSET], [midX, y, max[2] - INSET])),
+                exits: sweep(p.id, 'exits', line(p.exits[0], p.exits[1])),
+                nodes: nodes.length,
+                legs: nodes.slice(1).reduce((sum, n, i) => sum + sweep(p.id, `leg${i}`, line(nodes[i], n)), 0),
+            };
+        }
+        const marked = routed.every(p => counts[p.id].nodes >= 2);
+        const wallY = A.starts.y, tight = at(R.min[0] + 6.5, wallY, 0), tightId = out.id, roomy = at(R.min[0] + 9, wallY, 0);
+        const limit = at(R.min[0] + HUMAN.wingOut + HUMAN.wingR, wallY, 0) === HARD && at(R.min[0] + HUMAN.wingOut + HUMAN.wingR + 0.01, wallY, 0) === 0; // touching at exactly 8 u, free a hair beyond
+        check('humanShapeGaps', routed.length === 2 && blocked.length === 0 && marked && tight === HARD && tightId === 'room' && roomy === 0 && limit,
+            { passages: routed.map(p => p.id), counts, blocked, wall: { at6_5: [tight, tightId], at9: roomy, limit } });
+    });
+
+    guard('contactNaNGuard', () => {
+        // T-08.1-01 / review WR-05: a pose that is not a number is a hard contact named 'nan' — it never reaches the
+        // engine, whose own point query throws on such a coordinate (asserted: the guard is what keeps the frame loop alive)
+        const pose = [0, 450, 0, 0, 0, 0, 1, 0], bad = [];
+        let threw = null;
+        for (const value of [NaN, Infinity, -Infinity]) for (let i = 0; i < pose.length; i++) {
+            const args = pose.slice(); args[i] = value;
+            try { if (contactAt(S, ...args, out) !== HARD || out.id !== 'nan' || out.kind !== HARD) bad.push([i, String(value), out.id]); } catch (e) { threw = String(e && e.message || e); bad.push([i, String(value), 'threw']); }
+        }
+        const position = contactAt(S, NaN, 450, 0, 0, 0, 0, 1, 0, out) === HARD && out.id === 'nan', quaternion = contactAt(S, 0, 450, 0, NaN, 0, 0, 1, 0, out) === HARD && out.id === 'nan';
+        const fine = contactAt(S, ...pose, out) === 0 && out.id === null; // the same pose with every number finite: open air
+        let engineThrows = false;
+        try { S.hit(NaN, 450, 0, HUMAN.r, 0, out); } catch (e) { engineThrows = e instanceof TypeError; }
+        check('contactNaNGuard', bad.length === 0 && threw === null && position && quaternion && fine && engineThrows, { bad, threw, position, quaternion, fine, engineThrows });
+    });
+
+    guard('fanMeshConvention', () => {
+        // The greybox lays a blade along +z and turns the fan with blades.rotation.y = fanAngle(t, fan) (three's rotation
+        // about the vertical). The engine's blade test must find a blade exactly there: on the drawn blade's centre line a
+        // probe is on a blade, and midway between two blades it is free — at every moment tried
+        const fan = A.fan, [cx, cy, cz] = fan.c, rho = fan.hub + 60, up = new Vector3(0, 1, 0), d = new Vector3(), bad = [];
+        for (const t of [0, 700, 1125, 2250, 4500, 8999]) {
+            const a = fanAngle(t, fan);
+            d.set(0, 0, 1).applyAxisAngle(up, a);
+            const onBlade = fanHit(fan, cx + d.x * rho, cy, cz + d.z * rho, 1, t, out), id = out.id;
+            d.set(0, 0, 1).applyAxisAngle(up, a + Math.PI / fan.blades);
+            const between = fanHit(fan, cx + d.x * rho, cy, cz + d.z * rho, 1, t, out);
+            if (onBlade !== HARD || id !== 'fan' || between !== 0) bad.push({ t, a: +a.toFixed(4), onBlade, id, between });
+        }
+        check('fanMeshConvention', bad.length === 0 && fan.blades === 4, { fan: { blades: fan.blades, periodMs: fan.periodMs, phase: fan.phase }, radius: rho, bad });
     });
 }
 
