@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: "08.1"
 current_phase_name: Bedroom in the Browser (Greybox)
 status: executing
-stopped_at: Completed 08.1-01-PLAN.md
-last_updated: "2026-10-13T05:49:55.450Z"
+stopped_at: Completed 08.1-02-PLAN.md
+last_updated: "2026-10-13T06:09:00.316Z"
 last_activity: 2026-10-13
 last_activity_desc: Phase 08.1 execution started
-state_head: 70e755399a1ae4da8025e89b714df07c2555cfd4
+state_head: fbd2a6fbad57f846cef090e2def8983fb6dc298b
 progress:
   total_phases: 10
   completed_phases: 2
   total_plans: 65
-  completed_plans: 54
+  completed_plans: 55
   percent: 20
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-10-02)
 ## Current Position
 
 Phase: 08.1 (Bedroom in the Browser (Greybox)) — EXECUTING
-Plan: 2 of 8
+Plan: 3 of 8
 Status: Ready to execute
 Last activity: 2026-10-13 — Phase 08.1 execution started
 
@@ -113,6 +113,7 @@ Progress: [██░░░░░░░░] 20%
 | Phase 08 P06 | 20min | 3 tasks | 3 files |
 | Phase 08 P07 | 60 min | 2 tasks | 3 files |
 | Phase 08.1 P01 | 27 min | 2 tasks | 10 files |
+| Phase 08.1 P02 | 16 min | 3 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -345,6 +346,9 @@ Recent decisions affecting current work:
 - [Phase 08.1]: 08.1-01: ?bedroom (and no ?mp) is read in src/main.js next to ?mp, not in debug/params.js; the fly-through sets enemies off and respawn on, starts at Red's centre start and respawns there 1.5 s after a crash
 - [Phase 08.1]: 08.1-01: the greybox is five draw calls (hard, soft, shell, edge lines, blades); furniture faces carry a polygon offset so the edge lines lying on them do not flicker; blades.rotation.y = fanAngle(now, fan) is pinned to the engine by fanMeshConvention
 - [Phase 08.1]: 08.1-01: on the tracer's evidence the owner's fallback (bedroom in plain CTF rooms only) is not called for: entering the room works end to end and every leak seen is on plan 02's list; the way back (plan 02) and the multiplayer swap (plan 05) are still to be proved
+- [Phase 08.1]: 08.1-02: the room's sky is fog 0.00025 with a dark neutral 0x2a2826 background, the dome hidden and the lights untouched; Settings changes wait for the release (applyTimeOfDay records the key while held)
+- [Phase 08.1]: 08.1-02: the park keeps what it detaches (held.roots incl. registry entries added after worldReady, held.late) and leaveRoom re-adds exactly those; registries are unshifted in original order
+- [Phase 08.1]: 08.1-02: HUD forward probe reaches max(60, speed x 60) units and warns on HARD contacts only (OBSTACLE AHEAD, PULL UP when diving); no BOUNDARY warning in a room
 
 ### Pending Todos
 
@@ -376,6 +380,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-13T05:49:49.168Z
-Stopped at: Completed 08.1-01-PLAN.md
+Last session: 2026-10-13T06:09:00.259Z
+Stopped at: Completed 08.1-02-PLAN.md
 Resume file: None
