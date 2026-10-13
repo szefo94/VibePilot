@@ -44,8 +44,8 @@ import { cleanPilot } from '../career/catalog.js';
 const params = new URLSearchParams(location.search);
 const mpParam = params.get('mp');
 const { url, source } = resolveServer({ mpParam, protocol: location.protocol, host: location.host, hostname: location.hostname });
-/** HELLO.rules from the page's sl / tl / ts / mh and a co-op room's wv / lw / df (the numbers given; the server clamps them), or undefined without any. */
-const RULE_KEYS = ['sl', 'tl', 'ts', 'mh', 'wv', 'lw', 'df'];
+/** HELLO.rules from the page's sl / tl / ts / mh a co-op room's wv / lw / df and a capture-the-flag room's map (an index into MODES.ctf.maps; the numbers given; the server clamps them), or undefined without any. */
+const RULE_KEYS = ['sl', 'tl', 'ts', 'mh', 'wv', 'lw', 'df', 'map'];
 const ROT_CHARS = 200; // a rotation's step string, at most (src/net/rotation.js ROT_MAX_CHARS: the server refuses a longer one whole)
 const rotOk = !!params.get('rot')?.trim() && params.get('rot').trim().length <= ROT_CHARS;
 const rulesParam = RULE_KEYS.some(k => params.has(k)) || rotOk
