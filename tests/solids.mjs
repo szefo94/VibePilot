@@ -9,7 +9,7 @@ import * as SOLIDS from '../src/sim/solids.js';
 import * as CONTACT from '../src/sim/planeContact.js';
 import { box, cyl, sph, ybox } from '../src/sim/bedroom.js';
 import { createAuthoredWorld } from '../server/world.mjs';
-import { createRoomSim } from '../server/sim/roomSim.mjs';
+import { SOFT_CD, SOFT_HP, SOFT_SLOW, createRoomSim } from '../server/sim/roomSim.mjs';
 import { createFlags } from '../server/sim/flags.mjs';
 import { bedroomWorld } from './helpers/world.mjs';
 
@@ -18,7 +18,7 @@ const check = (name, ok, info = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
 
 const A = ARENAS.bedroom;
 const { HARD, SOFT, MIN_HARD_THICKNESS, createSolids, primitiveHit, primitiveSegment, fanAngle, fanHit } = SOLIDS; // read off the namespace: a missing export is a failed check, not a load error
-const { HUMAN, contactAt } = CONTACT; // the player's contact shape (Phase 8.1), read the same way
+const { HUMAN, SOFT_CONTACT, contactAt, resolveContact, cameraBoom, losFrom } = CONTACT; // the player's contact shape and its answers (Phase 8.1), read the same way
 const r2 = v => +v.toFixed(2);
 /** Run a check's body; whatever it throws is that check's failure. */
 const guard = (name, body) => { try { body(); } catch (e) { check(name, false, String(e && e.message || e)); } };
@@ -776,7 +776,173 @@ guard('fanPassWindow', () => {
         }
         check('fanMeshConvention', bad.length === 0 && fan.blades === 4, { fan: { blades: fan.blades, periodMs: fan.periodMs, phase: fan.phase }, radius: rho, bad });
     });
+
+    // --- What a contact costs, where the camera may stand, what the nose can see (plan 03) ----------------------------
+    // resolveContact, cameraBoom and losFrom of src/sim/planeContact.js: pure functions over the engine, each given the
+    // moment (tMs) and a record to answer into. Every number is read from the room's data.
+    const mattress = A.solids.find(p => p.id === 'bed.mattress'), monitor = A.solids.find(p => p.id === 'monitor');
+    const blankRes = () => ({ x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 0, hard: false }), res = blankRes();
+    const near = (v, w, eps = 1e-9) => Math.abs(v - w) <= eps;
+    const BANK = [0, 0, Math.SQRT1_2, Math.SQRT1_2]; // rolled a quarter turn about the nose: the left wingtip points straight down
+    /** The points from a to b, about `step` apart, both ends included. */
+    const lineOf = (a, b, step = 10) => { const n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / step)); return Array.from({ length: n + 1 }, (_, i) => a.map((v, k) => v + (b[k] - v) * i / n)); };
+    /** The plane at (x, y, z) with orientation q against engine T, answered by resolveContact: what touched, how it was moved, what it touches afterwards. */
+    const pushed = (T, x, y, z, q, f = [0, 0, 1]) => {
+        const before = contactAt(T, x, y, z, ...q, 0, out), id = out.id, depth = out.depth, n = [out.nx, out.ny, out.nz];
+        resolveContact(T, out, x, y, z, ...f, ...q, 0, res);
+        const d = [res.x - x, res.y - y, res.z - z], after = contactAt(T, res.x, res.y, res.z, ...q, 0, blankOut());
+        return { before, id, depth, n, move: Math.hypot(...d), along: d[0] * n[0] + d[1] * n[1] + d[2] * n[2], after, hard: res.hard, at: [res.x, res.y, res.z], f: [res.fx, res.fy, res.fz] };
+    };
+
+    guard('softPushClears', () => {
+        // D-06: a plane 1 u into the bedding — level, its centre 1 u under the mattress's top — is moved out along the
+        // contact's normal: free afterwards, 0.5 u clear, and moved by no more than the contact's depth + 0.5 (Pitfall 8).
+        // The same for a contact a wingtip won: banked a quarter turn, the lower tip 1 u into the bedding and the centre
+        // clear of it. The numbers are the bots' (server/sim/roomSim.mjs), so players and bots feel the same (A2)
+        const top = mattress.max[1], x = (mattress.min[0] + mattress.max[0]) / 2, z = (mattress.min[2] + mattress.max[2]) / 2;
+        const centre = pushed(S, x, top - 1, z, yawQ(0)), tip = pushed(S, x, top + HUMAN.wingOut + HUMAN.wingR - 1, z, BANK);
+        const ok = (p, depth) => p.before === SOFT && p.id === mattress.id && near(p.depth, depth) && near(p.n[1], 1) && near(p.move, depth + SOFT_CONTACT.clear)
+            && near(p.along, p.move) && p.move <= p.depth + 0.5 + 1e-9 && p.after === 0 && p.hard === false;
+        const numbers = Object.isFrozen(SOFT_CONTACT) && SOFT_CONTACT.hp === SOFT_HP && SOFT_CONTACT.cdFrames === SOFT_CD && SOFT_CONTACT.slow === SOFT_SLOW && SOFT_CONTACT.clear === 0.5
+            && SOFT_CONTACT.hp === 8 && SOFT_CONTACT.cdFrames === 30 && SOFT_CONTACT.slow === 0.6;
+        check('softPushClears', ok(centre, HUMAN.r + 1) && near(centre.at[1], top + HUMAN.r + SOFT_CONTACT.clear) && ok(tip, 1) && numbers,
+            { numbers: SOFT_CONTACT, centre: { depth: centre.depth, move: centre.move, y: centre.at[1], after: centre.after }, tip: { depth: tip.depth, move: tip.move, y: tip.at[1], after: tip.after } });
+    });
+
+    guard('softReflectsForward', () => {
+        // a nose pointing 30° into the bedding comes out along the surface: the part of the forward vector that pointed
+        // into the solid is gone and the rest is a unit vector again. A nose already pointing away is left as it is, and
+        // one pointing straight in — nothing of it lies along the surface — is kept (the push and the slow-down still act)
+        const top = mattress.max[1], x = (mattress.min[0] + mattress.max[0]) / 2, z = (mattress.min[2] + mattress.max[2]) / 2, a = Math.PI / 6;
+        const dot = p => p.f[0] * p.n[0] + p.f[1] * p.n[1] + p.f[2] * p.n[2], unit = p => near(Math.hypot(...p.f), 1, 1e-12);
+        const dive = pushed(S, x, top - 1, z, yawQ(0), [0, -Math.sin(a), Math.cos(a)]);
+        const climb = pushed(S, x, top - 1, z, yawQ(0), [0, Math.sin(a), Math.cos(a)]);
+        const plumb = pushed(S, x, top - 1, z, yawQ(0), [0, -1, 0]);
+        check('softReflectsForward', dive.before === SOFT && dot(dive) >= 0 && unit(dive) && near(dive.f[0], 0, 1e-12) && near(dive.f[1], 0, 1e-12) && near(dive.f[2], 1, 1e-12)
+            && unit(climb) && near(climb.f[1], Math.sin(a), 1e-12) && near(climb.f[2], Math.cos(a), 1e-12) && unit(plumb) && plumb.f[1] === -1,
+        { dive: dive.f, dot: dot(dive), climb: climb.f, plumb: plumb.f });
+    });
+
+    guard('softThenHardCrashes', () => {
+        // Pitfall 8 / T-08.1-08: pushed out of something soft into something hard, the plane is told so in the same call
+        // (res.hard: the caller crashes) instead of being passed back and forth. A soft pad with a hard lid 6.2 u over it:
+        // 1 u inside the pad the centre is 7.2 u under the lid (soft only); pushed 4.5 u it is 2.7 u under it. Without
+        // the lid the same push is just a push
+        const pad = box('pad', [-50, 60, -50], [50, 100, 50], SOFT), lid = box('lid', [-50, 106.2, -50], [50, 140, 50]);
+        const both = pushed(createSolids({ room: ROOM, solids: [pad, lid] }), 0, 99, 0, yawQ(0)), alone = pushed(createSolids({ room: ROOM, solids: [pad] }), 0, 99, 0, yawQ(0));
+        check('softThenHardCrashes', both.before === SOFT && both.id === 'pad' && both.hard === true && both.after === HARD && both.move <= both.depth + 0.5 + 1e-9
+            && alone.before === SOFT && alone.hard === false && alone.after === 0 && near(alone.at[1], both.at[1]),
+        { both: { before: both.before, move: both.move, after: both.after, hard: both.hard }, alone: { after: alone.after, hard: alone.hard } });
+    });
+
+    guard('boomStopsAtWall', () => {
+        // the chase camera's point — 22 u behind and 8 u over a plane that flies east 8 u from the west wall — lies 14 u
+        // beyond that wall. The boom puts the camera on the line from the plane to that point, short of the wall's inner
+        // face by more than its radius; never closer to the plane than 2 u; and in free air it leaves the point alone.
+        // A number that is not finite leaves it alone too, and nothing is thrown
+        const wall = R.min[0], y = A.starts.y, boom = blankRes();
+        const run = (px, py, pz, cx, cy, cz) => { const cut = cameraBoom(S, px, py, pz, cx, cy, cz, 0, boom); return { cut, at: [boom.x, boom.y, boom.z] }; };
+        const p = [wall + 8, y, 0], c = [p[0] - 22, y + 8, 0], len = Math.hypot(22, 8), hit = run(...p, ...c);
+        const d = Math.hypot(hit.at[0] - p[0], hit.at[1] - p[1], hit.at[2] - p[2]), onLine = near((hit.at[0] - p[0]) / (c[0] - p[0]), (hit.at[1] - p[1]) / (c[1] - p[1])) && hit.at[2] === 0;
+        const want = (8 - 1.5) / 22 * len - 1.5; // where a 1.5 u sphere meets the wall along that line, less 1.5
+        const close = run(wall + 3, y, 0, wall + 3 - 22, y + 8, 0), closeD = Math.hypot(close.at[0] - (wall + 3), close.at[1] - y);
+        const open = run(0, y, 300, -22, y + 8, 300);
+        const bad = run(NaN, y, 0, -22, y + 8, 0);
+        check('boomStopsAtWall', hit.cut === true && hit.at[0] > wall + 1.5 && onLine && near(d, want, 1e-6) && d < len
+            && close.cut === true && near(closeD, 2, 1e-9) && close.at[0] > wall
+            && open.cut === false && open.at[0] === -22 && open.at[1] === y + 8 && open.at[2] === 300
+            && bad.cut === false && bad.at[0] === -22,
+        { wall, camera: hit.at.map(r2), fromPlane: r2(d), of: r2(len), close: close.at.map(r2), open });
+    });
+
+    guard('losBehindMonitor', () => {
+        // D-08's groundwork: from a plane south of the desk, level with the middle of the monitor and flying at it, a
+        // point in the gap behind the monitor is out of sight; in a room without the monitor it is in sight. The line
+        // starts 4 u ahead of the nose (Pitfall 9): a start within the probe's radius of a surface would hide everything
+        // — shown by a point 0.8 u over the desk's slab with the nose 30° up, where the line itself, drawn from the
+        // point, is blocked at its start. A target within 4 u of the line's start is in sight
+        const slab = A.solids.find(p => p.id === 'desk.top'), bare = createSolids({ ...A, solids: A.solids.filter(s => s.id !== monitor.id) });
+        const y = (monitor.min[1] + monitor.max[1]) / 2, behind = [0, y, (monitor.max[2] + R.max[2]) / 2], from = [0, y, slab.min[2] - 94];
+        const hidden = losFrom(S, ...from, 0, 0, 1, ...behind, 0), shown = losFrom(bare, ...from, 0, 0, 1, ...behind, 0);
+        const low = [-170, slab.max[1] + 0.8, slab.min[2] + 40], up = [0, 0.5, Math.cos(Math.PI / 6)], above = [low[0], low[1] + 120, low[2]];
+        const raw = S.segment(...low, ...above, 1, 0, out), rawT = out.t, ahead = losFrom(S, ...low, ...up, ...above, 0);
+        const nearBy = losFrom(S, ...from, 0, 0, 1, from[0], from[1], from[2] + 7, 0);
+        const guarded = losFrom(S, NaN, y, 0, 0, 0, 1, ...behind, 0);
+        check('losBehindMonitor', hidden === false && shown === true && raw !== 0 && rawT === 0 && ahead === true && nearBy === true && guarded === false && from[2] < slab.min[2],
+            { from, behind, hidden, shown, startInside: [raw, rawT], ahead, nearBy, guarded });
+    });
+
+    guard('humanPassages', () => {
+        // D-05, with plan 01's humanShapeGaps every gap the decision names: the chandelier, the chair's base and the
+        // 35 u behind the monitor are flyable by the human shape. The shape is free at every sample — every 10 u, both
+        // ends included, level, at yaw 0 and at a quarter turn, and along a line that has a heading of its own at that
+        // heading too — of the lines below. Every number comes from the room's data; the brackets are today's values
+        const blocked = [], counts = {};
+        const box0 = id => A.passages.find(p => p.id === id).box, solid = id => A.solids.find(p => p.id === id);
+        const sweep = (name, points, yaws) => {
+            for (const [x, y, z] of points) for (const yaw of yaws) if (at(x, y, z, yaw) !== 0 && blocked.length < 8) blocked.push([name, r2(x), r2(y), r2(z), r2(yaw), out.id]);
+            counts[name] = points.length;
+        };
+        const YAWS = [0, Math.PI / 2];
+        /** The line on the bisector of two arms round (cx, cz) at height y, from `far` out to `close`: its points and its heading. */
+        const between = (a, b, cx, cz, y, far, close) => { const yaw = (a.yaw + b.yaw) / 2, s = Math.sin(yaw), c = Math.cos(yaw); return { yaw, points: lineOf([cx + s * far, y, cz + c * far], [cx + s * close, y, cz + c * close]) }; };
+
+        // the chandelier: the box's two centre lines at its mid height [y 550: x −130 … 130 at z 0, z −130 … 130 at x 0]
+        // — under the arms, between the trinkets — and between two arms at the arms' own height [567.5], along the
+        // bisector of arm 0 and arm 1 [yaw 30°] from 180 u out from the stem's axis in to 40 u
+        const ch = box0('chandelier'), chY = (ch.min[1] + ch.max[1]) / 2, chX = (ch.min[0] + ch.max[0]) / 2, chZ = (ch.min[2] + ch.max[2]) / 2, stem = solid('chandelier.stem');
+        sweep('chandelier.alongX', lineOf([ch.min[0], chY, chZ], [ch.max[0], chY, chZ]), YAWS);
+        sweep('chandelier.alongZ', lineOf([chX, chY, ch.min[2]], [chX, chY, ch.max[2]]), YAWS);
+        const arms = between(solid('chandelier.arm.0'), solid('chandelier.arm.1'), stem.cx, stem.cz, solid('chandelier.arm.0').c[1], 180, 40);
+        sweep('chandelier.betweenArms', arms.points, [...YAWS, arms.yaw]);
+
+        // the chair: not the box's centre lines — both run through the column, whose axis is the box's centre. Between
+        // two legs at leg height [−40], along the bisector of arm 0 and arm 1 [yaw 36°] from 200 u out from the column's
+        // axis (outside the ring of wheels) in to 50 u; and under the seat past the column, at the box's mid height
+        // [55], parallel to x across the box [−20 … 180], 40 u north and 40 u south of the column's axis [z 190, 110]
+        const cb = box0('chairBase'), column = solid('chair.column'), cbY = (cb.min[1] + cb.max[1]) / 2;
+        const legs = between(solid('chair.arm.0'), solid('chair.arm.1'), column.cx, column.cz, solid('chair.arm.0').c[1], 200, 50);
+        sweep('chair.betweenLegs', legs.points, [...YAWS, legs.yaw]);
+        for (const side of [40, -40]) sweep(`chair.underSeat${side > 0 ? 'North' : 'South'}`, lineOf([cb.min[0], cbY, column.cz + side], [cb.max[0], cbY, column.cz + side]), YAWS);
+        const centred = near((cb.min[0] + cb.max[0]) / 2, column.cx) && near((cb.min[2] + cb.max[2]) / 2, column.cz) && at(column.cx, cbY, column.cz) === HARD; // why the centre lines are not the check
+
+        // behind the monitor: midway between the monitor's back and the north wall [z 807.5, the middle of the 35 u gap],
+        // at the monitor's mid height [323.5], across its whole width [x −80 … 80]
+        const gapZ = (monitor.max[2] + R.max[2]) / 2, gapY = (monitor.min[1] + monitor.max[1]) / 2;
+        sweep('behindMonitor', lineOf([monitor.min[0], gapY, gapZ], [monitor.max[0], gapY, gapZ]), YAWS);
+
+        // and the lines are gaps, not open air: a little farther in the same shape touches. 30 u from either axis, flown
+        // along the bisector, the wings meet an arm; 20 u beside the column, flown along x, a wing meets the column
+        const inAt = (b, cx, cz, y, rho) => { const k = at(cx + Math.sin(b.yaw) * rho, y, cz + Math.cos(b.yaw) * rho, b.yaw); return [k, out.id]; };
+        const tightArms = inAt(arms, stem.cx, stem.cz, solid('chandelier.arm.0').c[1], 30), tightLegs = inAt(legs, column.cx, column.cz, solid('chair.arm.0').c[1], 30);
+        const tightSeat = [at(column.cx, cbY, column.cz + 20, Math.PI / 2), out.id];
+        const tight = tightArms[0] === HARD && tightArms[1].startsWith('chandelier.arm.') && tightLegs[0] === HARD && tightLegs[1].startsWith('chair.arm.') && tightSeat[0] === HARD && tightSeat[1] === column.id;
+
+        check('humanPassages', blocked.length === 0 && centred && tight && near(arms.yaw, Math.PI / 6) && near(legs.yaw, Math.PI / 5) && R.max[2] - monitor.max[2] === 35
+            && counts['chandelier.alongX'] === 27 && counts['chandelier.betweenArms'] === 15 && counts['chair.betweenLegs'] === 16 && counts['chair.underSeatNorth'] === 21 && counts.behindMonitor === 17,
+        { counts, headings: { chandelier: r2(arms.yaw), chair: r2(legs.yaw) }, heights: { chandelier: [chY, solid('chandelier.arm.0').c[1]], chair: [solid('chair.arm.0').c[1], cbY], monitor: gapY }, gapZ,
+            fartherIn: { arms: tightArms, legs: tightLegs, besideColumn: tightSeat }, blocked });
+    });
 }
+
+// --- The server's fan clock (review WR-06, D-07) ------------------------------------------------------------------------
+guard('authoredWorldLiveEpoch', () => {
+    // The fan turns on epoch milliseconds, the sim steps on the monotonic clock: an authored world answers
+    // toEpoch(simMs) with the offset between the two as it is NOW, so a step of the wall clock (NTP's first sync on a Pi
+    // that booted with a wrong one) moves the server's fan as it moves the fan every client draws. A world given its
+    // offset (every headless test passes 0) keeps it whatever the clock does
+    const wall = Date.now, STEP = 5000, live = createAuthoredWorld(A), fixed = createAuthoredWorld(A, { epochAt: 0 });
+    const before = live.toEpoch(0), offsetBefore = live.epochAt, fixedBefore = fixed.toEpoch(1000), nowApart = Math.abs(live.toEpoch(performance.now()) - wall());
+    let moved, offsetMoved, fixedMoved;
+    try {
+        Date.now = () => wall() + STEP; // the wall clock stepped forward
+        moved = live.toEpoch(0) - before; offsetMoved = live.epochAt - offsetBefore; fixedMoved = fixed.toEpoch(1000);
+    } finally { Date.now = wall; }
+    const back = live.toEpoch(0) - before; // and put back: the offset follows it back
+    check('authoredWorldLiveEpoch', Math.abs(moved - STEP) <= 50 && Math.abs(offsetMoved - STEP) <= 50 && Math.abs(back) <= 50 && nowApart <= 50
+        && fixedBefore === 1000 && fixedMoved === 1000 && fixed.epochAt === 0 && Date.now === wall,
+    { moved: r2(moved), offsetMoved: r2(offsetMoved), back: r2(back), nowApart: r2(nowApart), fixed: [fixedBefore, fixedMoved, fixed.epochAt] });
+});
 
 if (cost.point != null && cost.segmentShort != null) console.log(`INFO solidsCost ${JSON.stringify({ usPerPoint: cost.point, usPerPointWide: cost.pointWide, usPerSegmentShort: cost.segmentShort,
     usPerSegmentLong: cost.segmentLong, longSegmentUnits: cost.segmentLongMean, primitives: PARITY.solids.length })}`);
