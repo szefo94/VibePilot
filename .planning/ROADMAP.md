@@ -332,11 +332,11 @@ Plans:
 **Goal:** A player can create a CTF room on the Bedroom map and play it in the browser as a greybox: the page swaps between the islands and the bedroom without a reload (also at a rotation step), the player's plane, bullets, missiles, bombs and missile lock collide with the furniture, the HUD and minimap fit the room, Create-room and the rotation builder offer the Map choice, and a debug URL opens the empty room.
 **Requirements**: TBD
 **Depends on:** Phase 8
-**Plans:** 8 plans
+**Plans:** 1/8 plans executed
 
 Plans:
 **Wave 1**
-- [ ] 08.1-01-PLAN.md — Tracer (opus): `?bedroom` opens the greybox room with the islands parked and the plane crashing on furniture — solidWorld seam, planeContact shape, flight crash branch, enterRoom with the park, greybox meshes, bedroomFlythrough probe; then edge lines and the turning blades with Node checks for the human shape, the NaN guard and the fan convention
+- [x] 08.1-01-PLAN.md — Tracer (opus): `?bedroom` opens the greybox room with the islands parked and the plane crashing on furniture — solidWorld seam, planeContact shape, flight crash branch, enterRoom with the park, greybox meshes, bedroomFlythrough probe; then edge lines and the turning blades with Node checks for the human shape, the NaN guard and the fan convention
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 08.1-02-PLAN.md — leaveRoom with the ordered unpark and the leak list (civilian colliders, pooled lights, water, sky / fog held, the heightAt override), the park keeping exactly what it detaches (a hoop spawned after the world was built is not drawn in the room, a flown marker does not come back), room-aware spawn and HUD warnings, the roomHold cleared on respawn; the probe's heightAt, leak, round-trip and warning assertions

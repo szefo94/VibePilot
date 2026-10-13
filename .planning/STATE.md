@@ -1,18 +1,18 @@
 ---
 gsd_state_version: "1.0"
 current_phase: "08.1"
-current_phase_name: bedroom-in-the-browser-greybox
+current_phase_name: Bedroom in the Browser (Greybox)
 status: executing
-stopped_at: Completed 08-07-PLAN.md
-last_updated: "2026-10-12T19:08:36.588Z"
-last_activity: 2026-10-11
-last_activity_desc: Phase 08 execution started
-state_head: 8393b0dc695e64ceaf12c72d42811285541dc11d
+stopped_at: Completed 08.1-01-PLAN.md
+last_updated: "2026-10-13T05:49:55.450Z"
+last_activity: 2026-10-13
+last_activity_desc: Phase 08.1 execution started
+state_head: 70e755399a1ae4da8025e89b714df07c2555cfd4
 progress:
   total_phases: 10
   completed_phases: 2
   total_plans: 65
-  completed_plans: 53
+  completed_plans: 54
   percent: 20
 ---
 
@@ -25,14 +25,14 @@ Total Phases: 5
 See: .planning/PROJECT.md (updated 2026-10-02)
 
 **Core value:** A player — alone or with others, on PC or phone — always has a full, satisfying match or mission to play, and a reason to come back for the next one.
-**Current focus:** Phase 08 — Bedroom CTF Map
+**Current focus:** Phase 08.1 — Bedroom in the Browser (Greybox)
 
 ## Current Position
 
-Phase: 08.1 (bedroom-in-the-browser-greybox) — READY TO EXECUTE
-Plan: 7 of 7
+Phase: 08.1 (Bedroom in the Browser (Greybox)) — EXECUTING
+Plan: 2 of 8
 Status: Ready to execute
-Last activity: 2026-10-11 — Phase 08 execution started
+Last activity: 2026-10-13 — Phase 08.1 execution started
 
 Progress: [██░░░░░░░░] 20%
 
@@ -112,6 +112,7 @@ Progress: [██░░░░░░░░] 20%
 | Phase 08 P05 | 91min | 2 tasks | 6 files |
 | Phase 08 P06 | 20min | 3 tasks | 3 files |
 | Phase 08 P07 | 60 min | 2 tasks | 3 files |
+| Phase 08.1 P01 | 27 min | 2 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -338,6 +339,12 @@ Recent decisions affecting current work:
 - [Phase 08]: 08-06: the server re-checks an accepted human pose against hard solids with radius SOLID_RECHECK_R 1 (client crash test is 3); the fan and soft solids never down a human on the server
 - [Phase 08]: 08-07: bedroom sim-bench room includes the flag engine and objective layer (22.47 us/room-step vs islands 9.75, ratio 2.30; the Pi figure is an assumption, factor 3-5 not measured)
 - [Phase 08]: 08-07: HOLD - do not push master until Phase 8.1 ships; one-value revert LOBBY_RULES.ctf.map = 'islands' in src/net/protocol.js
+- [Phase 08.1]: 08.1-01: the client seam is src/world/solidWorld.js - solidWorld() answers { solids, arena, floor, ceiling, now } or null (the islands); it imports nothing and is part of the single-player graph; in a room flight.js crashes on contactAt === HARD and applies no altitude clamp (the clamp was the cause of the CORRECT loop)
+- [Phase 08.1]: 08.1-01: the human contact shape is centre r 3 plus wingtips 6 out r 2 (src/sim/planeContact.js HUMAN); a non-finite pose or clock is a hard contact 'nan' and the engine is never asked; src/sim/solids.js is now in the single-player preload list through flight.js -> planeContact.js (116 modules)
+- [Phase 08.1]: 08.1-01: the islands are parked by detaching the worldReady snapshot's scene roots and emptying the unit registries into module holders (src/world/bedroom/index.js); on ?bedroom, seed 4242: 363 roots detached, 15 scene roots left, 14 draw calls / 4924 triangles / 469 line segments with the whole room in view
+- [Phase 08.1]: 08.1-01: ?bedroom (and no ?mp) is read in src/main.js next to ?mp, not in debug/params.js; the fly-through sets enemies off and respawn on, starts at Red's centre start and respawns there 1.5 s after a crash
+- [Phase 08.1]: 08.1-01: the greybox is five draw calls (hard, soft, shell, edge lines, blades); furniture faces carry a polygon offset so the edge lines lying on them do not flicker; blades.rotation.y = fanAngle(now, fan) is pinned to the engine by fanMeshConvention
+- [Phase 08.1]: 08.1-01: on the tracer's evidence the owner's fallback (bedroom in plain CTF rooms only) is not called for: entering the room works end to end and every leak seen is on plan 02's list; the way back (plan 02) and the multiplayer swap (plan 05) are still to be proved
 
 ### Pending Todos
 
@@ -369,6 +376,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-11T21:14:50.479Z
-Stopped at: Completed 08-07-PLAN.md
+Last session: 2026-10-13T05:49:49.168Z
+Stopped at: Completed 08.1-01-PLAN.md
 Resume file: None
