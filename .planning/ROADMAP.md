@@ -332,7 +332,7 @@ Plans:
 **Goal:** A player can create a CTF room on the Bedroom map and play it in the browser as a greybox: the page swaps between the islands and the bedroom without a reload (also at a rotation step), the player's plane, bullets, missiles, bombs and missile lock collide with the furniture, the HUD and minimap fit the room, Create-room and the rotation builder offer the Map choice, and a debug URL opens the empty room.
 **Requirements**: TBD
 **Depends on:** Phase 8
-**Plans:** 7/8 plans executed
+**Plans:** 8/8 plans executed
 
 Plans:
 **Wave 1**
@@ -357,7 +357,7 @@ Plans:
 - [x] 08.1-06-PLAN.md — Create-room Map field and the builder's per-step map (index on the wire), room list line, RULE_KEYS, the moved ctfCreateRoomLabel expectation, pad and touch checks, docs
 
 **Wave 8** *(blocked on Wave 7 completion)*
-- [ ] 08.1-07-PLAN.md — Phase gate: every suite on the finished tree, numbers for 8.2, the HOLD resolved in writing, deferred-items.md
+- [x] 08.1-07-PLAN.md — Phase gate: every suite on the finished tree, numbers for 8.2, the HOLD resolved in writing, deferred-items.md
 
 ### Phase 08.2: Bedroom Looks and Effects (INSERTED)
 

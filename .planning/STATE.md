@@ -2,17 +2,17 @@
 gsd_state_version: "1.0"
 current_phase: "08.1"
 current_phase_name: Bedroom in the Browser (Greybox)
-status: executing
-stopped_at: Completed 08.1-06-PLAN.md
-last_updated: "2026-10-13T10:11:33.978Z"
+status: verifying
+stopped_at: Completed 08.1-07-PLAN.md
+last_updated: "2026-10-13T10:52:03.001Z"
 last_activity: 2026-10-13
 last_activity_desc: Phase 08.1 execution started
-state_head: 7ea7434162d47e02a9360beff0bdf6c652f5f30b
+state_head: d76ec8bad87790292e87fa9ecb43919804825f4b
 progress:
   total_phases: 10
   completed_phases: 2
   total_plans: 65
-  completed_plans: 60
+  completed_plans: 61
   percent: 20
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-10-02)
 
 Phase: 08.1 (Bedroom in the Browser (Greybox)) — EXECUTING
 Plan: 8 of 8
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-10-13 — Phase 08.1 execution started
 
 Progress: [██░░░░░░░░] 20%
@@ -119,6 +119,7 @@ Progress: [██░░░░░░░░] 20%
 | Phase 08.1 P05 | 1h 16m | 3 tasks | 9 files |
 | Phase 08.1 P08 | 17m | 2 tasks | 4 files |
 | Phase 08.1 P06 | 55m | 3 tasks | 7 files |
+| Phase 08.1 P07 | 75m | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -368,6 +369,7 @@ Recent decisions affecting current work:
 - [Phase 08.1]: 08.1-05: the owner's fallback (bedroom in plain CTF rooms only) was not raised: the rotation swap is green into and out of the room, by MODE and by WELCOME
 - [Phase 08.1]: 08.1-08: while a solid room is active the minimap's terrain layer is a floor plan baked once from the arena row's primitives (setMinimapLayer set in enterRoom, cleared in leaveRoom); no islands relief or landmark under it; default range kept (A9 still assumed)
 - [Phase 08.1]: 08.1-06: Create-room Map is a select whose value is the MODES.ctf.maps index (default Islands, A4); map=<index> on the link, fifth number in the rot string; rotationBuilder needed no code
+- [Phase 08.1]: 08.1-07: the reason for the HOLD on pushing master (a lobby no page could draw) is gone; whether to push stays the owner's, the revert LOBBY_RULES.ctf.map = 'islands' stays documented
 
 ### Pending Todos
 
@@ -399,6 +401,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-13T10:11:33.917Z
-Stopped at: Completed 08.1-06-PLAN.md
+Last session: 2026-10-13T10:52:02.940Z
+Stopped at: Completed 08.1-07-PLAN.md
 Resume file: None
