@@ -43,6 +43,7 @@ import { pauseLightBudget } from '../../effects/lightBudget.js';
 import { createSolids, fanAngle } from '../../sim/solids.js';
 import { setRoomHold, setSolidWorld } from '../solidWorld.js';
 import { holdSky } from '../sky.js';
+import { setGroundOverride } from '../terrain.js';
 import { setWaterVisible } from '../world.js';
 import { buildGreybox } from './greybox.js';
 
@@ -133,6 +134,7 @@ export function enterRoom(arena, { now = Date.now } = {}) {
     turnBlades(); // the first frame draws them where they are, not at angle 0
     if (!turning) { turning = true; onHook('frame', turnBlades); }
     setSolidWorld(room);
+    setGroundOverride(arena.floor); // heightAt answers the room's floor: the safe spawn and the HUD's PULL UP read it
     setRoomHold(true); // until the caller has placed the plane in the room
     pauseLightBudget(true); // no island searchlight lends a real light to the room
     setWaterVisible(false); // the sea plane lies half a unit over the floor
@@ -151,6 +153,7 @@ export function leaveRoom() {
     if (!room) return;
     scene.remove(drawn.group);
     setSolidWorld(null);
+    setGroundOverride(null);
     setRoomHold(true);
     holdSky(null);
     setWaterVisible(true);

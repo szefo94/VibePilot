@@ -7,6 +7,8 @@ import { state } from '../state.js';
 import { plane } from '../player/plane.js';
 import { relativeBearing } from '../game/mission.js';
 import { heightAt } from '../world/terrain.js';
+import { ceilingNow, solidWorld } from '../world/solidWorld.js';
+import { HARD } from '../sim/planeContact.js';
 
 const container = document.getElementById('hit-indicators');
 const warningEl = document.getElementById('flight-warning');
@@ -28,13 +30,22 @@ export function showHitDirection(source) {
     el.hideTimer = setTimeout(() => { el.style.opacity = '0'; }, ARC_VISIBLE_MS);
 }
 
-/** Show the most urgent flight warning; call every simulated frame. */
+const _fwd = new THREE.Vector3();
+const _out = { kind: 0, id: null, nx: 0, ny: 0, nz: 0, depth: 0, t: 0, px: 0, py: 0, pz: 0 };
+
+/** Show the most urgent flight warning; call every simulated frame. In a room (world/solidWorld.js) the floor and the
+ *  ceiling are the room's, a forward probe of one second of flight warns of furniture and walls, and there is no edge. */
 export function updateFlightWarnings() {
-    const p = plane.position;
+    const p = plane.position, sw = solidWorld(), ceiling = ceilingNow(ceilingLevel);
     let text = '';
     if (p.y < heightAt(p.x, p.z) + 15 || p.y < groundLevel + 15) text = 'PULL UP';
-    else if (p.y > ceilingLevel - 15) text = 'ALTITUDE LIMIT';
-    else if (Math.max(Math.abs(p.x), Math.abs(p.z)) > MAP_BOUNDARY - 200) text = 'BOUNDARY — TURN BACK';
+    else if (p.y > ceiling - 15) text = 'ALTITUDE LIMIT';
+    else if (sw) {
+        const reach = Math.max(60, state.speed * 60); // state.speed is per frame (flight.js: position += forward * speed * dt, dt 1 at 60 fps)
+        plane.getWorldDirection(_fwd);
+        if (sw.solids.segment(p.x, p.y, p.z, p.x + _fwd.x * reach, p.y + _fwd.y * reach, p.z + _fwd.z * reach, 3, sw.now(), _out) === HARD) text = _fwd.y < -0.2 ? 'PULL UP' : 'OBSTACLE AHEAD';
+        else if (state.planeHP <= 30) text = 'LOW HP';
+    } else if (Math.max(Math.abs(p.x), Math.abs(p.z)) > MAP_BOUNDARY - 200) text = 'BOUNDARY — TURN BACK';
     else if (state.planeHP <= 30) text = 'LOW HP';
     if (warningEl.textContent !== text) warningEl.textContent = text;
     warningEl.hidden = !text;

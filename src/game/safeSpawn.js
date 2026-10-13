@@ -6,6 +6,7 @@
  */
 import { MAP_BOUNDARY, ceilingLevel } from '../config.js';
 import { heightAt } from '../world/terrain.js';
+import { solidWorld } from '../world/solidWorld.js';
 import { airUnits, enemies, groundUnits, obstacles } from '../entities/registry.js';
 import { shapeHits } from '../combat/hitShapes.js';
 import { nearPartBoxes } from '../combat/partBoxes.js';
@@ -17,9 +18,11 @@ const _p = new THREE.Vector3(), _f = new THREE.Vector3(), _up = new THREE.Vector
 
 /** How far (world units, up to `reach`) the plane flies straight from `pos` along `dir` before hitting something. */
 export function clearRun(pos, dir, reach) {
+    const sw = solidWorld(); // a room: its shell and furniture decide, not the islands' ceiling and edge
     for (let d = SAFE_SPAWN.step; d <= reach; d += SAFE_SPAWN.step) {
         _p.copy(pos).addScaledVector(dir, d);
-        if (Math.abs(_p.x) > MAP_BOUNDARY - 20 || Math.abs(_p.z) > MAP_BOUNDARY - 20 || _p.y > ceilingLevel - 5) return d;
+        if (sw) { if (sw.solids.hit(_p.x, _p.y, _p.z, SAFE_SPAWN.clearance, sw.now()) !== 0) return d; } // clearance 10 <= GRID_PAD 20: one-cell lookup
+        else if (Math.abs(_p.x) > MAP_BOUNDARY - 20 || Math.abs(_p.z) > MAP_BOUNDARY - 20 || _p.y > ceilingLevel - 5) return d;
         if (_p.y < heightAt(_p.x, _p.z) + SAFE_SPAWN.clearance) return d;
         for (const o of obstacles) {
             if (o.userData.type === 'torus' && o.userData.matrixWorldInverse) { // a hoop's ring (the hole is fine)

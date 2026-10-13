@@ -11,6 +11,7 @@ import { createExplosion } from '../effects/effects.js';
 import { _gameOverPos } from '../player/camera.js';
 import { runHooks } from './hooks.js';
 import { safeHeading } from './safeSpawn.js';
+import { setRoomHold } from '../world/solidWorld.js';
 
 export function playerDown() {
     if (state._playerDown) return;
@@ -36,4 +37,5 @@ export function respawnPlayer(position, quaternion) {
     state._graceTimer = GRACE_PERIOD;
     plane.visible = true;
     state._playerDown = false;
+    setRoomHold(false); // the MODE -> SPAWN frame is over: the plane stands in the room, flight.js tests it again
 }

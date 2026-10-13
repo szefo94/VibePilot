@@ -129,8 +129,12 @@ export function addTerrainPad(x, z, r, blend = 60) {
 
 /** Ground height (world y) at (x, z): terrain on islets, the sea floor elsewhere. What the plane crashes into. */
 export function heightAt(x, z) {
-    return heightAtFields(fields, x, z);
+    return flat === null ? heightAtFields(fields, x, z) : flat;
 }
+
+/** A room is in force (world/bedroom): the ground is its floor at `level` everywhere; null gives the islands back. Floor only — furniture never enters heightAt. */
+let flat = null;
+export const setGroundOverride = level => { flat = level; };
 
 /** The islet height fields (read-only — do not mutate): the multiplayer World Manifest builder reads them after worldReady. */
 export const terrainFields = () => fields;
