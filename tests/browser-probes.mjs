@@ -697,6 +697,142 @@ const probes = {
             mattressAt: soft ? soft.p.map(round) : null, mattressFrames: soft ? Math.round(soft.frames) : null, mattressSpeed: soft ? +soft.speed.toFixed(3) : null, hpTwoSecondsLater: later ? later.hp : null,
             planeY: cam ? round(cam.planeY) : null };
     },
+    // D-08 / D-09 (phase 8.1, plan 04): furniture is cover for the player's weapons. Eight steps on the ?bedroom page, one per
+    // behaviour: bullets stop on a hard and on a soft solid; a lock needs line of sight, and a missile in cruise loses it when
+    // its target goes behind cover; a bomb bursts on the bedding and on the bare floor; napalm leaves a patch on a top and none
+    // on a wall. Every step begins with ONE synchronous block (place the plane, then call the weapon function itself: none of
+    // them checks ammo), so no frame runs between the placement and the shot; a projectile that has burst has left its array
+    // and the scene and keeps its position, so it is read from a reference kept when it was fired. What a step asserts is read
+    // in the predicate call that first sees the event. Each pose and limit was measured first in Node, on the real engine, with
+    // the integrators of projectiles.js and weapons.js (the plan's <verification>); the comments give those numbers [frame].
+    async bedroomShots(page) {
+        await page.goto(page.url().replace(/\?.*$/, '?bedroom&autostart&seed=4242'), { waitUntil: 'load' });
+        await page.evaluate(async () => { window.__sw = await import('./src/world/solidWorld.js'); }); // its own wait, as bedroomCollides
+        await page.waitForFunction(() => window.__sw.solidWorld() !== null, null, { timeout: 60000 });
+        await page.evaluate(async () => {
+            const { state } = await import('./src/state.js'), { settings } = await import('./src/core/settings.js'), { plane } = await import('./src/player/plane.js');
+            const { respawnPlayer } = await import('./src/game/respawn.js'), { maxSpeed } = await import('./src/config.js'), { scene } = await import('./src/core/scene.js');
+            const W = await import('./src/combat/weapons.js'), R = await import('./src/entities/registry.js'), C = await import('./src/entities/contract.js');
+            const bs = window.__bs = { state, plane, settings, mouse: settings.mouseSteering, kept: null, seen: null, before: null, target: null };
+            settings.mouseSteering = false; // with the cursor at rest it would level the nose; no key is held either
+            /** One start, in ONE synchronous block. Yaw 0 is north (+z), pi/2 east (+x); a positive pitch is nose down. The attitude is set after the respawn, which answers a heading of its own. */
+            const place = (pos, yaw, pitch, speed = 0.3) => {
+                bs.kept = bs.seen = null;
+                respawnPlayer(new THREE.Vector3(...pos), plane.quaternion);
+                plane.quaternion.setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
+                plane.updateMatrixWorld(true);
+                state.speed = speed;
+                state.pitchRate = state.rollRate = state.yawRate = 0;
+            };
+            const fresh = () => new Set(R.napalmPatches);
+            const toTarget = pos => bs.target.group.position.set(...pos);
+            bs.maxSpeed = maxSpeed;
+            bs.shootBullets = (pos, yaw, pitch) => { place(pos, yaw, pitch); for (let i = 0; i < 5; i++) W.fireBullet(); bs.kept = R.bullets.slice(-5); };
+            bs.seeBullets = () => {
+                if (R.bullets.length !== 0) return false;
+                bs.seen = bs.kept.map(b => b.position.z);
+                return true;
+            };
+            /** A proxy air unit shaped as src/mp/bots.js builds a server bot's: ai.js leaves it alone, a hit goes to proxy.damage. */
+            bs.addTarget = () => {
+                bs.target = { id: 'probe-target', type: 'fighter', group: new THREE.Object3D(), hp: 100, maxHp: 100, xpValue: 0, collisionRadius: 10, wingHalfSpan: 14, wingR: 5, wingType: 'q', isHostile: true, baseId: null, label: null, userData: { baseId: null }, shootCooldown: 0, proxy: { damage() {}, ram() {} } };
+                scene.add(bs.target.group); R.airUnits.push(bs.target);
+            };
+            bs.removeTarget = () => {
+                const i = R.airUnits.indexOf(bs.target);
+                if (i >= 0) R.airUnits.splice(i, 1);
+                scene.remove(bs.target.group); bs.target = null;
+            };
+            /** The lock and the reticle's candidates for a target at `at`, the plane placed north and level 600 u down the room. */
+            bs.lockAt = at => {
+                toTarget(at);
+                const fwd = plane.getWorldDirection(new THREE.Vector3());
+                return { locked: C.lockTarget(plane.position, fwd) === bs.target, listed: [...C.missileTargets()].includes(bs.target) };
+            };
+            bs.lockSteps = (start, hidden, visible) => {
+                place(start, 0, 0);
+                bs.addTarget();
+                const h = bs.lockAt(hidden), v = bs.lockAt(visible);
+                bs.removeTarget();
+                return { h, v };
+            };
+            bs.shootMissiles = (start, near, far) => {
+                place(start, 0, 0);
+                bs.addTarget(); toTarget(near);
+                W.fireMissile();
+                bs.kept = R.missiles.slice(-2);
+                const launched = bs.kept.length === 2 && bs.kept.every(m => !!m.target);
+                toTarget(far); // in the same block: the target goes behind the monitor before any frame runs
+                return launched;
+            };
+            bs.seeMissiles = () => {
+                if (R.missiles.length !== 0) return false;
+                bs.seen = bs.kept.map(m => ({ target: m.target, y: m.position.y }));
+                bs.removeTarget();
+                return true;
+            };
+            bs.dropBombs = (pos, speed) => { place(pos, 0, 0, speed); W.dropBomb(); bs.kept = R.bombs[R.bombs.length - 1]; };
+            bs.seeBomb = () => {
+                if (R.bombs.length !== 0) return false;
+                bs.seen = { y: bs.kept.position.y };
+                return true;
+            };
+            bs.dropNapalms = (pos, yaw, speed) => { bs.before = fresh(); place(pos, yaw, 0, speed); W.dropNapalm(); };
+            bs.seeNapalm = () => {
+                if (R.napalmBombs.length !== 0) return false;
+                const made = R.napalmPatches.filter(p => !bs.before.has(p)); // the earlier drop's patches expire during a later wait
+                bs.seen = { count: made.length, ys: made.map(p => p.pos.y) };
+                return true;
+            };
+        });
+        const go = (name, ...args) => page.evaluate(([n, a]) => window.__bs[n](...a), [name, args]);
+        const until = (name, timeout = 15000) => page.waitForFunction(n => window.__bs[n](), name, { timeout }).then(() => page.evaluate(() => window.__bs.seen), () => null);
+        const round = (v, d = 1) => +v.toFixed(d);
+
+        // 1. Bullets on something hard: north, level, 110 u south of the monitor's face (z 760). All five stop on `monitor`
+        // [frame 60, z 761.0]; one the room does not stop flies its 150 frames, 270 u, to z 923
+        await go('shootBullets', [0, 320, 650], 0, 0);
+        const hardZ = await until('seeBullets'), bulletMaxZ = hardZ && Math.max(...hardZ);
+        // 2. Bullets on something soft: 40 u over the bedding, 80 u south of the plush toy. They stop on `plush` [frame 43,
+        // z -539.6; unstopped -347]
+        await go('shootBullets', [-300, 155, -620], 0, 0);
+        const softZ = await until('seeBullets'), softBulletMaxZ = softZ && Math.max(...softZ);
+        // 3. The lock needs line of sight: the target straight ahead, 207 u away behind the monitor (the sight line meets it
+        // 155 u out) is neither locked nor listed; at 120 u, over the keyboard, with the line free, it is both
+        const lock = await go('lockSteps', [0, 320, 600], [0, 320, 807], [0, 320, 720]);
+        const lockHidden = lock.h.locked || lock.h.listed, lockVisible = lock.v.locked && lock.v.listed;
+        // 4. A missile loses its lock: locked at launch (target at 120 u), then the target goes behind the monitor in the same
+        // block. The drop phase [22 frames] does not home; the lock is dropped on the first cruise frame; both missiles burst
+        // on `desk.top` at about y 247.8 [frame 64]. A missile that kept its target flies on at y 320 and never touches the slab
+        const launched = await go('shootMissiles', [0, 320, 600], [0, 320, 720], [0, 320, 807]);
+        const missiles = await until('seeMissiles'), missileY = missiles && Math.max(...missiles.map(m => m.y));
+        const lockLost = launched && !!missiles && missiles.length === 2 && missiles.every(m => m.target === null) && missileY < 260;
+        // 5. A bomb on the bed: it bursts on `bed.mattress` [frame 207, y 115.9]; one the mattress does not stop falls to y -48
+        await go('dropBombs', [0, 300, -650], 0.3);
+        const bedBomb = await until('seeBomb'), bombBedY = bedBomb && bedBomb.y;
+        // 6. A bomb on the bare floor: the strip along the east wall, nothing stands on it [frame 215, y -48]
+        await go('dropBombs', [300, 150, 0], 0.3);
+        const floorBomb = await until('seeBomb'), bombFloorY = floorBomb && floorBomb.y;
+        // 7. Napalm on the desk top at the speed respawnPlayer gives: all fifty orbs land on `desk.top` [frames 141 to 155], so
+        // fifty patches, each at the slab's height + 0.2. (At the plane's full speed the orbs carry on to the keyboard and the
+        // monitor, and as few as 6 of the 50 land on the bare slab)
+        await go('dropNapalms', [0, 330, 600], 0, 0.3);
+        const top = await until('seeNapalm'), napalmPatches = top && top.count;
+        const napalmTopY = top && top.ys.length ? round(top.ys.reduce((a, y) => a + y, 0) / top.ys.length) : null;
+        const topFlat = !!top && top.ys.every(y => Math.abs(y - 247.2) <= 0.05);
+        // 8. Napalm against a wall: east, 32.5 u from the east wall at full speed. Every orb meets `room` on the wall's face
+        // [frames 25 to 82], normal (-1, 0, 0): no patch. (The plane meets that wall at frame 38; nothing is read from it)
+        const maxSpeed = await page.evaluate(() => window.__bs.maxSpeed);
+        await go('dropNapalms', [380, 450, 0], Math.PI / 2, maxSpeed);
+        const wall = await until('seeNapalm'), napalmWallPatches = wall && wall.count;
+        // the crash of step 8 is put right by the fly-through's respawn; wait for it so the page is left as it was found
+        await page.waitForFunction(() => window.__bs.state._playerDown === false, null, { timeout: 5000 }).catch(() => {});
+        await page.evaluate(() => { window.__bs.settings.mouseSteering = window.__bs.mouse; });
+        const pass = hardZ !== null && bulletMaxZ < 765 && softZ !== null && softBulletMaxZ < -535 && lockHidden === false && lockVisible === true && lockLost === true
+            && bedBomb !== null && bombBedY > 110 && floorBomb !== null && bombFloorY < -40 && napalmPatches === 50 && topFlat && napalmWallPatches === 0;
+        return { pass, bulletMaxZ: bulletMaxZ && round(bulletMaxZ), softBulletMaxZ: softBulletMaxZ && round(softBulletMaxZ), lockHidden, lockVisible, lockLost,
+            missileY: missileY && round(missileY), bombBedY: bombBedY && round(bombBedY), bombFloorY: bombFloorY && round(bombFloorY), napalmPatches, napalmTopY, napalmWallPatches };
+    },
     // POL-02 / T-06-20: the page's modulepreload list is the single-player import graph. scripts/preload-list.mjs
     // --check agrees with index.html, and the page itself agrees with the list: every module it loaded (all but
     // src/main.js) is listed, every listed file was loaded — once: a preload the import could not reuse would be
