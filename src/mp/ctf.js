@@ -26,6 +26,8 @@
  *   the warning  one line at the top (#ctf-caution): in the caution band 'TURN BACK — n s', the seconds to the wall on the
  *                present heading at the present speed; past the wall 'OUT OF BOUNDS' — the plane is destroyed here at once,
  *                and the server downs it on its own word whatever this page does (DOWN wall)
+ * While the plane is held after a world swap (roomHold, src/world/solidWorld.js) the line is hidden and no wall verdict is
+ * read off its pose; the wall is still drawn.
  * A solid arena (arena.solid: the bedroom) has neither (D-04): the room's shell is its edge, and the page crashes on it as on
  * any furniture. No wall is built and the line never says TURN BACK or OUT OF BOUNDS; the line itself exists in every
  * bounded arena, for the artillery's warning below. The poles stand on the surface the arena names (flags[team].y: the
@@ -67,7 +69,7 @@ import { createExplosion } from '../effects/effects.js';
 import { obstacles } from '../entities/registry.js';
 import { onHook } from '../game/hooks.js';
 import { heightAt } from '../world/terrain.js';
-import { solidWorld } from '../world/solidWorld.js';
+import { roomHold, solidWorld } from '../world/solidWorld.js';
 import { onPark } from '../world/bedroom/index.js';
 import { plane } from '../player/plane.js';
 import { CTF_XP, MSG, RADIO_IDS, TEAMS } from '../net/protocol.js';
@@ -421,6 +423,9 @@ function updateArena() {
     }
     if (!wall || arena?.solid) { setCaution(playing ? artilleryLine() : ''); return; }
     if (!playing) { setCaution(''); return; }
+    // Held after a world swap (D-15; src/world/solidWorld.js): the plane still stands at the other world's coordinates until
+    // the SPAWN places it, so no wall verdict and no warning is read off that pose
+    if (roomHold()) { setCaution(''); return; }
     if (state._playerDown || state.isGameOver) { // down: the wall's verdict stays up until the respawn
         pastWall = false;
         setCaution(wallDown ? 'OUT OF BOUNDS' : '', wallDown);

@@ -8,14 +8,14 @@
 //
 // One server for the whole suite: no warmup, results of 0.4 s (a rotation room switches its step in half a second), and a
 // room is deleted the moment its last player leaves. Nothing uses port 8787.
-// Every page but one is opened with &invulnerable, as every page of tests/mp-browser.mjs is: the always-open
+// Every page but two is opened with &invulnerable, as every page of tests/mp-browser.mjs is: the always-open
 // capture-the-flag room flies 5 v 5 with nine server bots from the moment it is created, an idle pilot stays at the start
 // height, which is the bots' own patrol height, and their hits reach the page as BOT_FIRE → damagePlayer — which does
 // nothing on such a page. So no check depends on what the bots do to the pilot. The flag also switches off the page's own
 // crash (game/gameOver.js), and with it whatever a crash would have shown.
-// The one page without the flag is pilot V of bedroomLeaveHold, which is there to see a crash that must not happen. It can
-// be vulnerable because its room is one pilot a side and both are humans — the server flies no bot in it — and an idle
-// plane at the start height meets nothing for minutes. bedroomRotationSwap's "no death" on leaving the room still sits
+// The two pages without the flag are pilot V of bedroomLeaveHold and pilot W of bedroomLeaveHoldWall, each there to see a
+// crash that must not happen. They can be vulnerable for the same reason: each room is one pilot a side and both are
+// humans — the server flies no bot in it — and an idle plane at the start height meets nothing for minutes. bedroomRotationSwap's "no death" on leaving the room still sits
 // behind the flag (five a side, nine bots); it is proved without the flag by bedroomLeaveHold. The crashes of a plane in
 // the room are bedroomFlythrough's, bedroomCollides' and bedroomEnterHold's, on the ?bedroom page.
 // The plain-room checks open `ctf:lobby`, which the server puts in the bedroom by its own table (LOBBY_RULES); no link of
@@ -395,6 +395,123 @@ try {
             hold: [gap.atMode?.hold ?? null, gap.hold, after.hold], room: [gap.atMode?.room ?? null, gap.room], high: gap.high, frames: gap.frames, simFrames: gap.simFrames,
             hp: [before.hp, gap.hp], corrects: after.corrects, placedAt: after.at, reloads: [infoH.loads, infoV.loads], errors: [...infoH.errors, ...infoV.errors] });
         await V.context().close(); await H.context().close();
+    }
+
+    // bedroomLeaveHoldWall (D-15, D-04, MATCH-05; the Phase 8.1 gap closure, plan 10): the hold between the MODE out of a
+    // bedroom step and its SPAWN when the next step is capture the flag on the islands — the step whose page draws the
+    // islands' hologram wall and destroys a plane past it (src/mp/ctf.js updateArena). The same two pilots and the same line
+    // as bedroomLeaveHold: H (invulnerable) and W, whose link has no &invulnerable, one a side, so the server flies no bot;
+    // MODE reaches W at once and everything after it waits at the gate. From a MODE listener of its own, run after
+    // leaveRoom(), the test stands the plane at
+    //   OUT [0, 450, 1100]  past the islands' wall (bounds 800 × 1000): zoneOf answers 'out'
+    // — a pose no authored room can hold today (dataInsideIslandsSafe in tests/solids.mjs); it stands for a room wider than
+    // the islands' safe band. The grace timer is set to 0 wherever the plane is stood: damagePlayer does nothing while it
+    // runs, and a pilot spawned less than 5 s before the MODE still has it — the hold must be the only thing between the
+    // plane and the wall. The gap is read BEFORE the SPAWN, the islands' wall built and visible; then the line is released,
+    // and the control stands the same pose with the hold cleared: the wall downs the plane
+    {
+        const key = 'rotation:lwall', room = () => mp.debugRoom(key);
+        const LINK = '?mp=rotation&room=lwall&rot=ctf.3.5.1.2.1,ctf.3.5.1.2&seed=4242';
+        const OUT = [0, 450, 1100];
+        let chain = Promise.resolve(), afterMode = false, release = () => {};
+        const gate = new Promise(done => { release = done; });
+        const prep = routed((o, raw, send) => {
+            const late = afterMode;
+            if (o?.t === MSG.MODE) afterMode = true; // … and it stays true: whatever follows a MODE waits at the gate
+            chain = chain.then(() => (late ? gate : null)).then(() => send(raw)).catch(() => {}); // a page that has gone takes nothing more
+        });
+        const H = await page(`${LINK}&name=H&autostart&invulnerable`, 'WH');
+        const W = await page(`${LINK}&name=W&autostart`, 'WV', { prep });
+        const bots = [room()?.sim?.bots.size ?? null];
+        const armed = await W.evaluate(async OUT => {
+            const { onNet, net } = await import('./src/net/net.js'), { MSG } = await import('./src/net/protocol.js'), { onHook } = await import('./src/game/hooks.js');
+            const { plane } = await import('./src/player/plane.js'), { state } = await import('./src/state.js');
+            const { solidWorld, roomHold } = await import('./src/world/solidWorld.js'), { _ctfDebug } = await import('./src/mp/ctf.js');
+            const { zoneOf } = await import('./src/net/arena.js'), { minSpeed } = await import('./src/config.js'), { DEBUG_PARAMS } = await import('./src/debug/params.js');
+            const lw = window.__lw = { vulnerable: DEBUG_PARAMS.invulnerable === false, downs: 0, atMode: null, frames: 0, simFrames: 0, done: false };
+            onHook('playerDown', () => { lw.downs++; });
+            // Park the plane at OUT, level and slow, with no grace: nothing but the hold stands between it and the wall
+            lw.stand = () => {
+                plane.position.set(OUT[0], OUT[1], OUT[2]); plane.quaternion.set(0, 0, 0, 1); plane.updateMatrixWorld(true);
+                state.speed = minSpeed; state.pitchRate = state.rollRate = state.yawRate = 0;
+                state._graceTimer = 0;
+            };
+            // The page's last listener of MODE: syncWorld → leaveRoom() and ctf.js's reset have run in this same dispatch
+            onNet(MSG.MODE, () => {
+                lw.atMode = { room: solidWorld()?.arena.id ?? null, hold: roomHold(), cur: net.cur, step: net.step, arena: net.arena?.id ?? null,
+                    zone: net.arena ? zoneOf(net.arena, OUT[0], OUT[2]) : null, grace: state._graceTimer };
+                lw.stand();
+                let rendered = 0;
+                const since = state._gameElapsed;
+                const tick = () => {
+                    rendered++;
+                    const simulated = state._gameElapsed - since;
+                    lw.frames = rendered; lw.simFrames = +simulated.toFixed(1);
+                    if (rendered >= 6 && simulated >= 12) { lw.done = true; return; }
+                    requestAnimationFrame(tick);
+                };
+                requestAnimationFrame(tick);
+            });
+            return { hp: state.planeHP, down: !!state._playerDown, id: net.id, wallHits: _ctfDebug().wallHits };
+        }, OUT);
+        await count(W);
+        const deaths = () => room()?.rot.cycle.rows[`p${armed.id}`]?.d ?? null;
+        bots.push(room()?.sim?.bots.size ?? null);
+        const before = { deaths: deaths(), ...await W.evaluate(async () => {
+            const { state } = await import('./src/state.js'), { _ctfDebug } = await import('./src/mp/ctf.js');
+            return { hp: state.planeHP, maxHp: state.maxHP, down: !!state._playerDown, wallHits: _ctfDebug().wallHits };
+        }) };
+        const cutOk = await cut(key); // the bedroom step ends: MODE, and behind it the SPAWN the gate holds back
+        const seen = await until(W, () => window.__lw.done === true || window.__lw.downs > 0, undefined, 30000);
+        await wait(300); // a DOWN the page sent has reached the server by now (the page's own messages are not gated)
+        const gap = await W.evaluate(async () => {
+            const { state } = await import('./src/state.js'), { net } = await import('./src/net/net.js'), { solidWorld, roomHold } = await import('./src/world/solidWorld.js');
+            const c = (await import('./src/mp/ctf.js'))._ctfDebug(), lw = window.__lw;
+            return { downs: lw.downs, down: !!state._playerDown, hold: roomHold(), room: solidWorld()?.arena.id ?? null, hp: state.planeHP, maxHp: state.maxHP,
+                cur: net.cur, step: net.step, arena: net.arena?.id ?? null, grace: state._graceTimer, frames: lw.frames, simFrames: lw.simFrames, atMode: lw.atMode, vulnerable: lw.vulnerable,
+                built: c.built, arenaId: c.arenaId, wallBuilt: c.wallBuilt, visible: c.wall?.visible ?? null, caution: c.caution, cautionOut: c.cautionOut, wallHits: c.wallHits };
+        });
+        const server = { deaths: deaths(), alive: room()?.players.get(armed.id)?.alive ?? null };
+        release(); // only now: SPAWN and whatever queued behind it
+        const placed = await until(W, async () => (await import('./src/world/solidWorld.js')).roomHold() === false, undefined, 10000);
+        const after = await W.evaluate(async () => {
+            const { state } = await import('./src/state.js'), { roomHold } = await import('./src/world/solidWorld.js');
+            return { down: !!state._playerDown, hold: roomHold(), corrects: window.__corrects };
+        });
+        const deathsAfter = deaths();
+        // The control: the same pose with the hold released, stood before every rendered frame — the wall downs the plane.
+        // Read in the very frame the loop sees it down (nothing the server sent later has been handled yet)
+        const control = await W.evaluate(async () => {
+            const { state } = await import('./src/state.js'), { _ctfDebug } = await import('./src/mp/ctf.js');
+            const t0 = performance.now(), lw = window.__lw;
+            while (!state._playerDown && performance.now() - t0 < 15000) {
+                lw.stand();
+                await new Promise(res => requestAnimationFrame(res));
+            }
+            const c = _ctfDebug();
+            return { down: !!state._playerDown, wallHits: c.wallHits, caution: c.caution, cautionOut: c.cautionOut, downs: lw.downs };
+        });
+        const infoH = meta.get(H), infoW = meta.get(W), at = gap.atMode;
+        check('bedroomLeaveHoldWall', infoH.ready && infoW.ready && infoH.loads === 1 && infoW.loads === 1 && infoH.errors.length === 0 && infoW.errors.length === 0 && cutOk && seen && placed
+            // a page that can crash, alone with another human, whole and up before the cut
+            && gap.vulnerable === true && bots[0] === 0 && bots[1] === 0
+            && before.hp === before.maxHp && !before.down && before.deaths === 0 && before.wallHits === 0
+            // at MODE the page has left the room and is held, in capture the flag on the islands, and OUT is past their wall
+            && at?.room === null && at?.hold === true && at?.cur === 'ctf' && at?.step === 2 && at?.arena === 'islands' && at?.zone === 'out'
+            // in the gap, before SPAWN: the islands' wall built and drawn, and nothing read off the plane — not downed, no warning
+            && gap.downs === 0 && !gap.down && gap.hold === true && gap.room === null && gap.hp === gap.maxHp && gap.cur === 'ctf' && gap.step === 2
+            && gap.built === true && gap.arenaId === 'islands' && gap.wallBuilt === true && gap.visible === true && gap.caution === '' && gap.wallHits === 0
+            && gap.grace === 0 && gap.frames >= 6 && gap.simFrames >= 12
+            && server.deaths === 0 && server.alive === true
+            // the SPAWN places the plane and clears the hold
+            && after.hold === false && !after.down && deathsAfter === 0 && after.corrects === 0
+            // the control: the same pose, the hold released — the wall downs the plane and says why
+            && control.down === true && control.wallHits === 1 && control.downs === 1 && control.caution === 'OUT OF BOUNDS' && control.cautionOut === true,
+        { vulnerable: gap.vulnerable, bots, atMode: at, wall: { built: gap.built, arenaId: gap.arenaId, wallBuilt: gap.wallBuilt, visible: gap.visible },
+            caution: [gap.caution, control.caution], wallHits: [before.wallHits, gap.wallHits, control.wallHits], downs: [gap.downs, control.downs],
+            deaths: [before.deaths, server.deaths, deathsAfter], alive: server.alive, hold: [at?.hold ?? null, gap.hold, after.hold], frames: gap.frames, simFrames: gap.simFrames,
+            grace: [at?.grace ?? null, gap.grace], hp: [before.hp, gap.hp], corrects: after.corrects, reloads: [infoH.loads, infoW.loads], errors: [...infoH.errors, ...infoW.errors] });
+        await W.context().close(); await H.context().close();
     }
 
     // bedroomRotationRebuild (D-02, the Phase 4 item 'the arena a rotation page draws is the first one it meets'): four steps,
