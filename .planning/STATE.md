@@ -1,17 +1,17 @@
 ---
 gsd_state_version: "1.0"
 current_phase: "08.1"
-current_phase_name: Bedroom in the Browser (Greybox) (INSERTED)
+current_phase_name: bedroom-in-the-browser-greybox
 status: executing
 stopped_at: Completed 08.1-09-PLAN.md
-last_updated: "2026-10-14T08:23:18.627Z"
+last_updated: "2026-10-14T10:03:25.318Z"
 last_activity: 2026-10-14
 last_activity_desc: 08.1-09 gap closure complete
-state_head: 6cee83fc618578af5885ce79eb1e923ebff8785f
+state_head: 3559168e1189b8542bfbabef0d3c449d03ce8890
 progress:
   total_phases: 10
   completed_phases: 2
-  total_plans: 66
+  total_plans: 67
   completed_plans: 62
   percent: 20
 ---
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-10-02)
 
 ## Current Position
 
-Phase: 08.1 (Bedroom in the Browser (Greybox) (INSERTED)) — EXECUTING
+Phase: 08.1 (bedroom-in-the-browser-greybox) — READY TO EXECUTE
 Plan: 9 of 9
 Status: All 9 plans executed — gap closure 08.1-09 complete, ready for re-verification
 Last activity: 2026-10-14 — 08.1-09 complete (the room hold honoured in both directions; gate green on 5092fcf)
