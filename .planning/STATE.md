@@ -1,18 +1,18 @@
 ---
 gsd_state_version: "1.0"
 current_phase: "08.1"
-current_phase_name: Bedroom in the Browser (Greybox)
+current_phase_name: Bedroom in the Browser (Greybox) (INSERTED)
 status: executing
-stopped_at: Completed 08.1-07-PLAN.md
-last_updated: "2026-10-13T17:33:54.584Z"
-last_activity: 2026-10-13
-last_activity_desc: Phase 08.1 execution started
-state_head: 4bee9635f1094e1d5e21b07dded03c53fdfcbc47
+stopped_at: Completed 08.1-09-PLAN.md
+last_updated: "2026-10-14T08:23:18.627Z"
+last_activity: 2026-10-14
+last_activity_desc: 08.1-09 gap closure complete
+state_head: 6cee83fc618578af5885ce79eb1e923ebff8785f
 progress:
   total_phases: 10
   completed_phases: 2
   total_plans: 66
-  completed_plans: 61
+  completed_plans: 62
   percent: 20
 ---
 
@@ -25,14 +25,14 @@ Total Phases: 5
 See: .planning/PROJECT.md (updated 2026-10-02)
 
 **Core value:** A player — alone or with others, on PC or phone — always has a full, satisfying match or mission to play, and a reason to come back for the next one.
-**Current focus:** Phase 08.1 — Bedroom in the Browser (Greybox)
+**Current focus:** Phase 08.1 — Bedroom in the Browser (Greybox) (INSERTED)
 
 ## Current Position
 
-Phase: 08.1 (Bedroom in the Browser (Greybox)) — READY TO EXECUTE
-Plan: 8 of 8
-Status: Ready to execute
-Last activity: 2026-10-13 — Phase 08.1 execution started
+Phase: 08.1 (Bedroom in the Browser (Greybox) (INSERTED)) — EXECUTING
+Plan: 9 of 9
+Status: All 9 plans executed — gap closure 08.1-09 complete, ready for re-verification
+Last activity: 2026-10-14 — 08.1-09 complete (the room hold honoured in both directions; gate green on 5092fcf)
 
 Progress: [██░░░░░░░░] 20%
 
@@ -120,6 +120,7 @@ Progress: [██░░░░░░░░] 20%
 | Phase 08.1 P08 | 17m | 2 tasks | 4 files |
 | Phase 08.1 P06 | 55m | 3 tasks | 7 files |
 | Phase 08.1 P07 | 75m | 2 tasks | 2 files |
+| Phase 08.1 P09 | 72min | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -370,6 +371,9 @@ Recent decisions affecting current work:
 - [Phase 08.1]: 08.1-08: while a solid room is active the minimap's terrain layer is a floor plan baked once from the arena row's primitives (setMinimapLayer set in enterRoom, cleared in leaveRoom); no islands relief or landmark under it; default range kept (A9 still assumed)
 - [Phase 08.1]: 08.1-06: Create-room Map is a select whose value is the MODES.ctf.maps index (default Islands, A4); map=<index> on the link, fifth number in the rot string; rotationBuilder needed no code
 - [Phase 08.1]: 08.1-07: the reason for the HOLD on pushing master (a lobby no page could draw) is gone; whether to push stays the owner's, the revert LOBBY_RULES.ctf.map = 'islands' stays documented
+- [Phase 08.1]: 08.1-09: roomHold() is the first question of every function that can take a crash off the pose (updatePhysics boundary block, resolveCollisions, updateCivilianCollisions, updateBasePerimeters), both directions of a world swap; resolveRoomContact no longer reads it
+- [Phase 08.1]: 08.1-09: updateBasePerimeters also returns while a room is in force (D-04, RESEARCH leak-table row)
+- [Phase 08.1]: 08.1-09: the searchlight sweep of src/main.js stays unguarded (T-08.1-33): named in the hold's contract as the one reader not held, since a guard would reorder the preload list
 
 ### Pending Todos
 
@@ -401,6 +405,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-13T10:52:02.940Z
-Stopped at: Completed 08.1-07-PLAN.md
+Last session: 2026-10-14T08:23:18.567Z
+Stopped at: Completed 08.1-09-PLAN.md
 Resume file: None
