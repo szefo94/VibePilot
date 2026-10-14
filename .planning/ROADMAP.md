@@ -332,7 +332,7 @@ Plans:
 **Goal:** A player can create a CTF room on the Bedroom map and play it in the browser as a greybox: the page swaps between the islands and the bedroom without a reload (also at a rotation step), the player's plane, bullets, missiles, bombs and missile lock collide with the furniture, the HUD and minimap fit the room, Create-room and the rotation builder offer the Map choice, and a debug URL opens the empty room.
 **Requirements**: TBD
 **Depends on:** Phase 8
-**Plans:** 9/9 plans executed
+**Plans:** 9/10 plans executed
 
 Plans:
 **Wave 1**
@@ -361,6 +361,7 @@ Plans:
 
 **Gap closure** *(from 08.1-VERIFICATION.md; run with /gsd-execute-phase 08.1 --gaps-only)*
 - [x] 08.1-09-PLAN.md — The room hold honoured leaving the bedroom as well as entering it (opus; WR-01): the hold asked first in flight.js, guards in collision.js, civilians.js and fences.js, the contract in solidWorld.js and MULTIPLAYER.md; bedroomLeaveHold on a page that can crash, bedroomEnterHold and bedroomHoldReaders probes
+- [ ] 08.1-10-PLAN.md — The islands' wall asks the hold too (opus; WR-04 narrowed): roomHold() guard in ctf.js updateArena, bedroomLeaveHoldWall on a page that can crash (bedroom → islands-CTF step, a pose past the wall, with its control), dataInsideIslandsSafe Node check, the hold's contract in solidWorld.js and MULTIPLAYER.md rewritten as lists of what is held and what is not
 
 ### Phase 08.2: Bedroom Looks and Effects (INSERTED)
 
