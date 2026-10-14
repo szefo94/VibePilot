@@ -370,6 +370,28 @@ guard('fanPassWindow', () => {
         check('dataInsideRoom', outside.length === 0 && unique && kinds && fanIn && shell, { primitives: ids.length, outside, unique, kinds, fanIn, shell });
     });
 
+    // dataInsideIslandsSafe: every authored room's footprint lies inside the islands' safe band (their bounds less their
+    // caution band). So a plane still at room coordinates when the page goes back to the islands — between the MODE and its
+    // SPAWN — is never in the islands' caution band nor past their wall. Since plan 08.1-10 updateArena in src/mp/ctf.js
+    // asks the hold as well (roomHold, src/world/solidWorld.js): this is the second reason the islands' wall reads no room
+    // pose, not the only one. A room wider than the band breaks this check on purpose: read the hold's contract in
+    // src/world/solidWorld.js before relaxing it. The control: zoneOf is not 'safe' 1 u past the band on x and on z, and is
+    // at the band's corner itself, so the check can fail for a wider room
+    guard('dataInsideIslandsSafe', () => {
+        const I = ARENAS.islands, bandX = I.bounds.x - I.caution, bandZ = I.bounds.z - I.caution;
+        const rows = Object.values(ARENAS).filter(a => a.room), rooms = rows.map(a => a.id), bad = [], margin = [];
+        for (const a of rows) {
+            const { min, max } = a.room;
+            for (const x of [min[0], max[0]]) for (const z of [min[2], max[2]]) {
+                const zone = zoneOf(I, x, z);
+                if (zone !== 'safe') bad.push([a.id, x, z, zone]);
+            }
+            margin.push([a.id, bandX - Math.max(Math.abs(min[0]), Math.abs(max[0])), bandZ - Math.max(Math.abs(min[2]), Math.abs(max[2]))]);
+        }
+        const control = zoneOf(I, bandX + 1, 0) !== 'safe' && zoneOf(I, 0, bandZ + 1) !== 'safe' && zoneOf(I, bandX, bandZ) === 'safe';
+        check('dataInsideIslandsSafe', rows.length >= 1 && rooms.includes('bedroom') && bad.length === 0 && control, { rooms, bad, margin, control });
+    });
+
     guard('dataMinThickness', () => {
         // nothing thinner than 8 u in any extent — hard pieces because of the tunnelling bound, soft ones alike
         const thin = A.solids.filter(p => extentsOf(p).some(e => !(e >= MIN_HARD_THICKNESS))).map(p => [p.id, extentsOf(p)]);
