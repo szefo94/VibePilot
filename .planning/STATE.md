@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: "08.1"
 current_phase_name: bedroom-in-the-browser-greybox
 status: executing
-stopped_at: Completed 08.1-09-PLAN.md
-last_updated: "2026-10-14T10:03:25.318Z"
+stopped_at: Completed 08.1-10-PLAN.md
+last_updated: "2026-10-14T12:05:25.813Z"
 last_activity: 2026-10-14
-last_activity_desc: 08.1-09 gap closure complete
-state_head: 3559168e1189b8542bfbabef0d3c449d03ce8890
+last_activity_desc: 08.1-10 gap closure complete
+state_head: a77a36b8f2f01b8eef6e0e33feadd988f441764b
 progress:
   total_phases: 10
   completed_phases: 2
   total_plans: 67
-  completed_plans: 62
+  completed_plans: 63
   percent: 20
 ---
 
@@ -29,10 +29,10 @@ See: .planning/PROJECT.md (updated 2026-10-02)
 
 ## Current Position
 
-Phase: 08.1 (bedroom-in-the-browser-greybox) — READY TO EXECUTE
-Plan: 9 of 9
-Status: All 9 plans executed — gap closure 08.1-09 complete, ready for re-verification
-Last activity: 2026-10-14 — 08.1-09 complete (the room hold honoured in both directions; gate green on 5092fcf)
+Phase: 08.1 (bedroom-in-the-browser-greybox) — EXECUTED, AWAITING RE-VERIFICATION
+Plan: 10 of 10
+Status: All 10 plans executed — gap closure 08.1-10 complete, ready for re-verification
+Last activity: 2026-10-14 — 08.1-10 complete (updateArena asks the room hold; dataInsideIslandsSafe; gate green on 7df7291)
 
 Progress: [██░░░░░░░░] 20%
 
@@ -121,6 +121,7 @@ Progress: [██░░░░░░░░] 20%
 | Phase 08.1 P06 | 55m | 3 tasks | 7 files |
 | Phase 08.1 P07 | 75m | 2 tasks | 2 files |
 | Phase 08.1 P09 | 72min | 3 tasks | 8 files |
+| Phase 08.1 P10 | 37 min | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -374,6 +375,8 @@ Recent decisions affecting current work:
 - [Phase 08.1]: 08.1-09: roomHold() is the first question of every function that can take a crash off the pose (updatePhysics boundary block, resolveCollisions, updateCivilianCollisions, updateBasePerimeters), both directions of a world swap; resolveRoomContact no longer reads it
 - [Phase 08.1]: 08.1-09: updateBasePerimeters also returns while a room is in force (D-04, RESEARCH leak-table row)
 - [Phase 08.1]: 08.1-09: the searchlight sweep of src/main.js stays unguarded (T-08.1-33): named in the hold's contract as the one reader not held, since a guard would reorder the preload list
+- [Phase 08.1]: 08.1-10: updateArena (src/mp/ctf.js) asks roomHold() after its playing checks and before zoneOf reads the pose, hiding the warning line while held (promote, not add-alongside); bedroomLeaveHoldWall proves it on a page that can crash
+- [Phase 08.1]: 08.1-10: the arena data fact (every authored room inside the islands' safe band) is a declared Node check, dataInsideIslandsSafe, the second reason next to the guard; rival.js, bosses.js and minions.js stay unguarded, named in the hold's contract with their reasons
 
 ### Pending Todos
 
@@ -405,6 +408,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-14T08:23:18.567Z
-Stopped at: Completed 08.1-09-PLAN.md
+Last session: 2026-10-14T12:05:20.873Z
+Stopped at: Completed 08.1-10-PLAN.md
 Resume file: None
