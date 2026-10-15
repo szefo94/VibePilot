@@ -422,7 +422,7 @@ A ctf room plays one of two arenas, both rows of `ARENAS` in `src/net/arena.js`:
 - [ ] Human checks still open: the BOT badge's look, how bot fire feels, bots working over a base.
 - [ ] pvp Ace Hunt aces are still run by the host (a later phase; co-op no longer has them since Phase 4).
 
-**Phase 4: Capture the flag, co-op waves and rotation (protocol v13) ✅** (eleven plans, all in `.planning/phases/04-capture-the-flag-co-op-waves-and-rotation/`)
+**Phase 4: Capture the flag, co-op waves and rotation (protocol v13) ✅** (eleven plans; its decisions and checks are kept in `docs/legacy/phases/04-capture-the-flag-co-op-waves-and-rotation/`)
 - [x] 04-01 Capture the flag, the tracer: a server-owned flag engine on the match clock, arena numbers as data (`src/net/arena.js`) sent in WELCOME, flags drawn on every screen, the keep-out map and silent bases.
 - [x] 04-02 The flag's life after a carrier goes down: the parachute, mid-air catch, return, 30 s home.
 - [x] 04-03 The arena and the stalemate: the ±800 × ±1000 bounds with a hologram wall and TURN BACK, and artillery after 60 s of both flags carried.
@@ -436,7 +436,7 @@ A ctf room plays one of two arenas, both rows of `ARENAS` in `src/net/arena.js`:
 - [x] 04-11 These docs and the phase's full gate.
 - [ ] Open for the Phase 4 playtest and the owner's nod: see §8 (the co-op level cap, the vote box's reach by pad, wave pacing, the assumptions listed there).
 
-**Phase 8: The bedroom CTF map, headless (protocol v14)** (`.planning/phases/08-bedroom-ctf-map/`, seven plans; Phase 8.1 draws it and Phase 8.2 dresses it)
+**Phase 8: The bedroom CTF map, headless (protocol v14)** (seven plans, decisions and checks in `docs/legacy/phases/08-bedroom-ctf-map/`; Phase 8.1 draws it and Phase 8.2 dresses it)
 - [x] 08-01 to 08-05 The solid-volume engine and the greybox room, the bots' flight round furniture, routes and the fan gate, the flag landing spots and the balance gate, the Map rule and protocol 14.
 - [x] 08-06 The server plays the map: `arenaOf` / `worldOf`, the authored room, the pose re-check, the descriptor on the wire (§3 The Map).
 - [ ] 08-07 The phase's full gate.

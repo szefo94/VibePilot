@@ -1,6 +1,0 @@
-- [Push and review policy](push-and-review-policy.md) — never push unless told; leave VibePilot.7z and backup/ alone
-- [VibePilot branches](vibepilot-branches.md) — single trunk since 2026-10-03: master in main folder holds SP+MP+server; multiplayer retired
-- [Running tests (Node 24)](running-tests-node18.md) — Node 24 since 2026-10-02, no playwright workaround; BROWSER_PATH to Chrome still needed
-- [Backlog loop retired](backlog-loop.md) — GSD .planning/ROADMAP.md (7 phases) replaced the BACKLOG.md /loop on 2026-10-02
-- [GSD executor dispatch](gsd-executor-dispatch.md) — sequential on master with isolation none; standing rules for every executor prompt
-- [Browser suites and CPU load](mp-browser-load-sensitivity.md) — suites fail at 90 %+ CPU; read load first, one suite at a time, rerun once

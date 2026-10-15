@@ -1,7 +1,7 @@
 ideas.txt
 refactor.md
 node_modules/
-.planning/research/.cache/
-# Raw capacity bench runs stay local (the redacted report is committed; 02-08)
-.planning/phases/02-live-on-the-pi/bench/*.ndjson
-.planning/phases/02-live-on-the-pi/bench/*.log
+# Raw capacity bench runs stay local (docs/multiplayer/capacity.md)
+bench/*.ndjson
+bench/*.log
+.DS_Store

@@ -1,1 +1,0 @@
-No external API integration: Phase 1 moves the ace AI into a shared src/sim module and runs TDM bots on the project's own Node ws server (protocol v12, POST /world); the only "API" mentions are the ESLint Node API used inside a local test and the game's own HTTP route, not a third-party service.

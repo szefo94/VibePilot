@@ -50,7 +50,7 @@ Caps are rounded down. The VPS table (2/4/8/16 GB, x86 and ARM) scales the Pi's 
 | `tests/sim-bench.mjs` | The same seeded bot workload timed on any machine (µs per room-step and bot-step). |
 | `scripts/bench-report.mjs` | Verdicts, costs, caps and the VPS table as `capacity-report.md` + `.json`. Refuses caps without a held 15-minute hold (exit 2). |
 
-Raw runs go to `.planning/phases/02-live-on-the-pi/bench/` (the NDJSON and log files there are git-ignored).
+Raw runs go to `bench/` (the NDJSON and log files there are git-ignored).
 
 ## The bench session, step by step
 
@@ -62,7 +62,7 @@ Plan about 3 hours. Nobody else should be playing on the server: the swarm check
 npm ci
 node tests/swarm.mjs --self-test --report      # every line PASS
 node scripts/bench-report.mjs --self-test       # every line PASS
-node tests/sim-bench.mjs --json > .planning/phases/02-live-on-the-pi/bench/sim-pc.json
+node tests/sim-bench.mjs --json > bench/sim-pc.json
 ```
 
 The PC should be on Ethernet, with nothing heavy running.
@@ -114,7 +114,7 @@ git clone <repo-url> vibepilot && cd vibepilot && npm ci --omit=dev
 
 ```bash
 node tests/swarm.mjs --url ws://<pi-lan>:8787/ --humans 10,20,30,40,60,80,100 \
-  --bench-url http://<pi-lan>:8787/bench --out .planning/phases/02-live-on-the-pi/bench/lan-a.ndjson
+  --bench-url http://<pi-lan>:8787/bench --out bench/lan-a.ndjson
 ```
 
 Each step takes about 5.5 minutes. The sweep ends early when the clients' SNAP p99 passes 150 ms, and exits with code 2 if it stopped because someone else was playing. If a step's swarm rows show `genEluMax` above 0.7, the PC was the limit: run again with more `--procs`, or from the CX33.
@@ -122,7 +122,7 @@ Each step takes about 5.5 minutes. The sweep ends early when the clients' SNAP p
 ### 6. Pick the hold from partial data
 
 ```bash
-node scripts/bench-report.mjs --in .planning/phases/02-live-on-the-pi/bench/lan-a.ndjson --allow-no-hold
+node scripts/bench-report.mjs --in bench/lan-a.ndjson --allow-no-hold
 ```
 
 The highest Sweep A load whose verdict is `held` is the hold load.
@@ -131,16 +131,16 @@ The highest Sweep A load whose verdict is `held` is the hold load.
 
 ```bash
 node tests/swarm.mjs --url ws://<pi-lan>:8787/ --humans <hold load> --per-room 5 \
-  --bench-url http://<pi-lan>:8787/bench --out .planning/phases/02-live-on-the-pi/bench/lan-a5.ndjson
+  --bench-url http://<pi-lan>:8787/bench --out bench/lan-a5.ndjson
 node tests/swarm.mjs --url ws://<pi-lan>:8787/ --bots 10,20,40,80,120 \
-  --bench-url http://<pi-lan>:8787/bench --out .planning/phases/02-live-on-the-pi/bench/lan-b.ndjson
+  --bench-url http://<pi-lan>:8787/bench --out bench/lan-b.ndjson
 ```
 
 ### 8. The 15-minute hold
 
 ```bash
 node tests/swarm.mjs --url ws://<pi-lan>:8787/ --humans <hold load> --hold-min 15 \
-  --bench-url http://<pi-lan>:8787/bench --out .planning/phases/02-live-on-the-pi/bench/lan-hold.ndjson
+  --bench-url http://<pi-lan>:8787/bench --out bench/lan-hold.ndjson
 ```
 
 If the report shows the hold `broke`, run it again at the next lower Sweep A load.
@@ -159,7 +159,7 @@ On the PC, record the server's rows for the length of the run:
 
 ```bash
 node tests/swarm.mjs --poll-only --bench-url http://<pi-lan>:8787/bench \
-  --out .planning/phases/02-live-on-the-pi/bench/net-server.ndjson        # Ctrl+C when the VPS is done
+  --out bench/net-server.ndjson        # Ctrl+C when the VPS is done
 ```
 
 On the CX33, through the tunnel to the public address:
@@ -177,7 +177,7 @@ On the CX33: `iperf3 -s`. On the Pi: `iperf3 -c <vps> -t 30`. The sender's Mbit/
 ### 12. Copy everything off and delete the VMs
 
 ```bash
-scp <user>@<pi-lan>:sim-pi.json <user>@<pi-lan>:pi-health.log .planning/phases/02-live-on-the-pi/bench/
+scp <user>@<pi-lan>:sim-pi.json <user>@<pi-lan>:pi-health.log bench/
 ```
 
 Then delete **both** servers in the Hetzner console.
@@ -202,7 +202,7 @@ Then: both VMs deleted in the Hetzner console, and Cloudflare Bot Fight Mode bac
 From the PC (LAN runs, Pi health and the micro-benchmarks):
 
 ```bash
-B=.planning/phases/02-live-on-the-pi/bench
+B=bench
 node scripts/bench-report.mjs --in $B/lan-a.ndjson,$B/lan-a5.ndjson,$B/lan-b.ndjson,$B/lan-hold.ndjson \
   --pi-health $B/pi-health.log --sim-bench pi=$B/sim-pi.json,pc=$B/sim-pc.json,x86=$B/sim-cx33.json,arm=$B/sim-cax11.json \
   --upload-mbit <measured upload> --ram-budget-mb <RAM the server may use> --out $B/report

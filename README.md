@@ -119,7 +119,7 @@ Options:
 
 The bench's host answers the way GitHub Pages serves the game: HTTP/2 and gzip. Requests to other hosts (the web fonts) are blocked.
 
-**Startup before and after the controls phase** — medians of 3 cold loads, headless Chrome with the software renderer, 150 ms latency at 10 Mbit/s over HTTP/2 with gzip. The numbers are in `.planning/phases/06-controls-and-first-run-polish/startup-before.json` and `startup-after.json`; each file is one run with the base commit `86b88f6` in it.
+**Startup before and after the controls phase** — medians of 3 cold loads, headless Chrome with the software renderer, 150 ms latency at 10 Mbit/s over HTTP/2 with gzip. The numbers are in `docs/legacy/phases/06-controls-and-first-run-polish/startup-before.json` and `startup-after.json`; each file is one run with the base commit `86b88f6` in it.
 
 | Run | Build | Requests | First frame | Playable |
 |---|---|---|---|---|
