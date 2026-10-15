@@ -37,6 +37,7 @@
     <link rel="modulepreload" href="src/ui/bossHud.js">
     <link rel="modulepreload" href="src/ui/questHud.js">
     <link rel="modulepreload" href="src/ui/mapPicker.js">
+    <link rel="modulepreload" href="src/ui/startFlow.js">
     <link rel="modulepreload" href="src/ui/splash.js">
     <link rel="modulepreload" href="src/ui/minimap.js">
     <link rel="modulepreload" href="src/entities/fences.js">
@@ -258,22 +259,50 @@
         GAME OVER!
     </div>
 
-    <!-- Start menu: the simulation waits here (skipped with ?autostart) -->
-    <div id="start-menu" class="menu-screen" role="dialog" aria-modal="true" aria-labelledby="start-title" hidden>
+    <!-- Start menu: the simulation waits here (skipped with ?autostart). Three steps (ui/startFlow.js): the map, then the
+         mode — the local ones and the online rooms the map has — then the difficulty and Start. A room page (?mp&room=…)
+         opens on the last step: the room has decided the map and the mode. -->
+    <div id="start-menu" class="menu-screen" role="dialog" aria-modal="true" aria-labelledby="start-title" data-step="map" hidden>
         <h1 id="start-title">Vibe Pilot</h1>
-        <p class="menu-sub">Destroy hostile bases · collect constellations · fly the tubes</p>
-        <div class="menu-buttons">
-            <button type="button" data-action="start">Start</button>
+        <ol class="start-steps" aria-label="Steps">
+            <li><button type="button" data-action="step" data-value="map">1 · Map</button></li>
+            <li><button type="button" data-action="step" data-value="mode">2 · Mode</button></li>
+            <li><button type="button" data-action="step" data-value="fly">3 · Fly</button></li>
+        </ol>
+        <section class="start-step" data-step="map" aria-label="Choose the map">
+            <div class="skill-toggle map-kinds" role="group" aria-label="Map">
+                <span class="skill-toggle-label">Map</span>
+                <button type="button" data-action="map-kind" data-value="islands">Islands</button>
+                <button type="button" data-action="map-kind" data-value="bedroom">Bedroom</button>
+            </div>
+            <p class="menu-sub map-kind-hint"></p>
+            <!-- ui/mapPicker.js puts the islands' seed chooser here -->
+            <div class="menu-buttons menu-row"><button type="button" class="start-next" data-action="step" data-value="mode">Next: mode ▶</button></div>
+        </section>
+        <section class="start-step" data-step="mode" aria-label="Choose the mode" hidden>
+            <p class="menu-sub start-on-map"></p>
+            <div class="mode-list" role="group" aria-label="Mode"></div>
+            <p class="menu-hint mode-note" aria-live="polite"></p>
+            <div class="menu-buttons menu-row"><button type="button" data-action="step" data-value="map">◀ Map</button></div>
+        </section>
+        <section class="start-step start-fly" data-step="fly" aria-label="Ready" hidden>
+            <p class="menu-sub start-summary"></p>
+            <div class="skill-toggle" role="group" aria-label="Difficulty">
+                <span class="skill-toggle-label">Difficulty</span>
+                <button type="button" data-action="difficulty" data-value="easy">Easy</button>
+                <button type="button" data-action="difficulty" data-value="normal">Normal</button>
+                <button type="button" data-action="difficulty" data-value="hard">Hard</button>
+            </div>
+            <!-- Start sits right above Hangar and Settings in focus order (a pad moves Start → Hangar → Settings) -->
+            <div class="menu-buttons menu-row start-go">
+                <button type="button" class="start-back" data-action="step" data-value="mode">◀ Mode</button>
+                <button type="button" data-action="start">Start</button>
+            </div>
+        </section>
+        <div class="menu-buttons menu-row start-common">
             <button type="button" data-action="hangar" disabled>Hangar</button>
             <button type="button" data-action="settings">Settings</button>
         </div>
-        <div class="skill-toggle" role="group" aria-label="Difficulty">
-            <span class="skill-toggle-label">Difficulty</span>
-            <button type="button" data-action="difficulty" data-value="easy">Easy</button>
-            <button type="button" data-action="difficulty" data-value="normal">Normal</button>
-            <button type="button" data-action="difficulty" data-value="hard">Hard</button>
-        </div>
-        <button type="button" class="freaky-toggle" data-action="freaky" aria-pressed="false">☣ Freaky mode <span class="freaky-state">off</span></button>
         <details class="menu-controls">
             <summary>Controls</summary>
             <p data-controls-list="keyboard"></p>
@@ -282,7 +311,7 @@
             <p data-controls-list="touch"><b>Touch</b>: left wheel pitch and yaw · right wheel throttle (up/down) and roll (Settings → Touch wheels to rearrange) · hold GUN · MSL / FLR / BOMB / NAP / LASER · TILT = steer by tilting the phone (LEVEL recentres) · ⛶ fullscreen</p>
             <p data-controls-list="gamepad"><b>Gamepad</b> (Arcade layout): left stick pitch/roll · right stick yaw/throttle · RT gun · LT missiles · LB flares · RB bombs · bottom button napalm · left button laser · top button day/night · D-pad ↕ camera distance, ↔ radar range · Start pause — the old Classic layout and per-controller tuning are in Settings → Controls → Gamepad</p>
         </details>
-        <p class="menu-hint">Best score <span id="start-best">0</span> · <span data-prompts="start">Enter to fly · shot down? R respawns you in the same session</span></p>
+        <p class="menu-hint">Best score <span id="start-best">0</span> · <span data-prompts="start">Enter to continue · shot down? R respawns you in the same session</span></p>
     </div>
 
     <!-- Settings (persisted) -->

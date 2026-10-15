@@ -398,7 +398,12 @@ In both cases pick an activation that suits you, for example "right trackpad tou
 
 ### Menus & Settings
 
-- **Start menu:** the world is generated behind it, but nothing moves or fires until **Start**. It also lists the controls and your best score.
+- **Start menu:** the world is generated behind it, but nothing moves or fires until **Start**. Three steps (`ui/startFlow.js`):
+  1. **Map** — the Islands (any seed: ◀ ▶, 🎲, or type one) or the Bedroom arena.
+  2. **Mode** — what that map has. Solo: **Conquest** and **Plot** (Freaky mode's monster story) on the islands, **Free flight** in the Bedroom. Online rooms: TDM, capture the flag, co-op, PvP, shared skies, rotation — choosing one opens the server's room picker with that mode and map preselected. The Plot is never a room mode.
+  3. **Fly** — the difficulty and Start. A gamepad's Start flies the choices shown from any step; `Enter` activates the focused button (Next → the mode in use → Start: three presses to fly).
+
+  A multiplayer room page opens on the last step only: the room has already chosen the map and the mode. The menu also lists the controls and your best score.
 - **Pause menu** (`Esc` / Start): Resume · Restart · Settings. On a phone it also has the one-tap preset switch.
 - **Game over and debrief:** Restart (a new map) · **Replay this map** (same seed). The debrief summary shows the map seed.
 

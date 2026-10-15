@@ -8,7 +8,7 @@
  * control (menuActivate), back sends Esc (menuBack), Start begins, pauses or resumes (menuStart). Nothing here can
  * do what a click or Esc cannot, so every dialog keeps its own checks. Restart reloads the page with
  * ?autostart (world init takes ~30 ms); "Replay this map" also keeps the current ?seed. "Main menu" goes back to the
- * start menu on the current map, where another can be chosen (ui/mapPicker.js); multiplayer replaces it with its
+ * start menu on the current map, where another map and mode can be chosen (ui/startFlow.js); multiplayer replaces it with its
  * room picker (setMainMenuAction). Each of these replaces the page's history entry (offBackGuard), so going back
  * never lands on an earlier sortie.
  */
@@ -219,14 +219,12 @@ function applyMotionClasses() {
     document.body.classList.toggle('motion-on', settings.reducedMotion === 'off');
 }
 motionQuery?.addEventListener?.('change', applyMotionClasses); // the system's preference changed while the page is open
-// Start-menu difficulty toggle mirrors Settings → Difficulty
-const syncFreakyToggle = () => document.querySelectorAll('[data-action="freaky"]').forEach(b => { b.setAttribute('aria-pressed', String(settings.freakyMode)); b.querySelector('.freaky-state').textContent = settings.freakyMode ? 'ON' : 'off'; });
+// Start-menu difficulty toggle mirrors Settings → Difficulty (Freaky mode is the start menu's Plot mode: ui/startFlow.js)
 const syncDifficultyToggle = () => document.querySelectorAll('[data-action="difficulty"]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.value === settings.difficulty)));
 onSettingChange(key => {
     if (key === 'showReferencePanels') applyReferencePanels();
     if (key === 'reducedMotion') applyMotionClasses();
     if (key === 'difficulty') syncDifficultyToggle();
-    if (key === 'freakyMode') syncFreakyToggle();
     if (key === 'mouseSteering') refresh();
     if (!settingsDialog.hidden) syncSettingsForm();
 });
@@ -244,7 +242,6 @@ document.addEventListener('click', e => {
     else if (action === 'hangar') openHangar();
     else if (action === 'close-settings') closeSettings();
     else if (action === 'difficulty') setSetting('difficulty', button.dataset.value);
-    else if (action === 'freaky') setSetting('freakyMode', !settings.freakyMode);
     else if (action === 'touch-preset') switchTouchPreset(button.dataset.value);
 });
 /** Move focus through the open menu's controls (D-pad or stick up / down); with nothing focused, to the first or the last one. */
@@ -314,7 +311,6 @@ export function menuStart() {
 applyReferencePanels();
 applyMotionClasses(); // at module load, before the first frame: a stored On never shows a pulse first
 syncDifficultyToggle();
-syncFreakyToggle();
 syncPresetSwitch();
 document.getElementById('start-best').textContent = state._highScore;
 // The Hangar opens once the world exists (03-06 builds its plane preview then)

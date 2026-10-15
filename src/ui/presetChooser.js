@@ -57,7 +57,7 @@ export function openPresetChooser() {
     }
     dialog.append(title, cards, el('div', 'menu-hint', 'Change it any time: pause menu or Settings'));
 
-    /** Close; `toStart` after a pick puts the focus on Start, otherwise it goes back where it was. */
+    /** Close; `toStart` after a pick puts the focus on Start where it is showing (the start menu's last step), otherwise it goes back where it was. */
     const close = (toStart = false) => {
         if (current?.dialog !== dialog) return;
         current = null;

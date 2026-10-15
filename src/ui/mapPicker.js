@@ -1,5 +1,5 @@
 /**
- * Map chooser on the start menu: a north-up preview of the current map (the minimap's baked relief, ui/terrainMap.js),
+ * The islands' seed chooser, on the start menu's map step (ui/startFlow.js): a north-up preview of the current map (the minimap's baked relief, ui/terrainMap.js),
  * its name and seed, islands, bases and the highest summit, and ways to fly a different one — the previous or next
  * seed, a random new map, or a typed seed. Every map comes from its seed (debug/seed-random.js), so choosing one
  * reloads the page onto it and comes back to this menu. "Main menu" (pause, game over, debrief) returns here.
@@ -43,7 +43,7 @@ box.innerHTML = `
         <form class="map-row map-seed"><input type="number" min="1" max="4294967295" placeholder="Seed" aria-label="Map seed"><button type="submit">Go</button></form>
     </div>`;
 const menu = document.getElementById('start-menu');
-menu.querySelector('.menu-buttons')?.after(box);
+menu.querySelector('.map-kind-hint')?.after(box);
 box.querySelector('.map-name').textContent = mapName(seed());
 
 box.addEventListener('click', e => {

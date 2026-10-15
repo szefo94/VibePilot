@@ -136,6 +136,7 @@ function roomUrl(mode, room, rules = null) {
         if (Number.isFinite(rules.map)) u.searchParams.set('map', rules.map); // a capture-the-flag room's arena, by index in MODES.ctf.maps
         if (typeof rules.rot === 'string' && rules.rot) u.searchParams.set('rot', rules.rot); // a rotation room's steps (the builder's), checked whole by the server
     }
+    if (rules && window.__vpSeed != null) u.searchParams.set('seed', window.__vpSeed); // a new room is made on this page's islands (the map the start menu chose); joining one reloads onto its own
     if (net.name) u.searchParams.set('name', net.name);
     u.searchParams.set('autostart', '');
     return u.href;
@@ -193,6 +194,8 @@ export function openRoomPicker({ canClose = false } = {}) {
         const newWv = dialog.querySelector('.mp-new-wv'), newLw = dialog.querySelector('.mp-new-lw'), newDf = dialog.querySelector('.mp-new-df'), slLabel = dialog.querySelector('.mp-sl-label');
         const capsHint = dialog.querySelector('.mp-caps-hint');
         newMode.value = net.mode;
+        const mapParam = new URLSearchParams(location.search).get('map'); // the start menu's map for this mode (ui/startFlow.js): an index into MODES.ctf.maps
+        if (mapParam !== null && [...newMap.options].some(o => o.value === mapParam)) newMap.value = mapParam;
         pilot.textContent = net.name || 'Pilot';
 
         // The new room's rules, clamped as the server will (it clamps again) to the caps of the server it is created on
@@ -280,7 +283,8 @@ export function openRoomPicker({ canClose = false } = {}) {
                 const { rooms, caps: serverCaps } = await res.json();
                 setCaps(serverCaps);
                 const focused = document.activeElement?.closest?.('.mp-room') ? [...list.children].indexOf(document.activeElement) : -1;
-                list.replaceChildren(...rooms.map(row));
+                const mine = r => (r.mode === net.mode ? 0 : 1); // the mode the page was opened for (the start menu's choice) first
+                list.replaceChildren(...[...rooms].sort((a, b) => mine(a) - mine(b)).map(row));
                 if (focused >= 0) list.children[Math.min(focused, list.children.length - 1)]?.focus(); // keep keyboard focus across refreshes
                 if (first) { first = false; list.querySelector('.mp-room:not(:disabled)')?.focus(); }
             } catch {

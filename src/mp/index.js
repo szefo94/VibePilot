@@ -81,6 +81,7 @@ import { startCareerLink } from './careerLink.js';
 import { insigniaSrc, startScoreboard } from './scoreboard.js';
 import { careerPilot } from '../career/career.js';
 import { hideMapPicker } from '../ui/mapPicker.js';
+import { lockStartFlow } from '../ui/startFlow.js';
 
 if (net.enabled) {
     captureBaseline(); // what the scene holds before the world is populated (main.js builds it after this module): the rest is the islands'
@@ -143,6 +144,7 @@ if (net.enabled) {
     startCareerLink(); // the career: match XP from the server (match modes) or the in-game XP × the MP bonus (skies)
     if (enemies) startPlot(); // the host-run boss and its minions for the whole room (the quest plot stays single-player)
     hideMapPicker(); // the room decides the map
+    lockStartFlow(`${MODES[net.mode].label} · room ${net.room}`); // … and the mode: the start menu is its last step only (the Plot is never a room mode)
     startScoreboard(); // Tab (⊞ on a phone): everyone's kills and deaths
     setMainMenuAction(() => openRoomPicker({ canClose: net.status !== 'picking' }), 'Rooms'); // "Main menu" (pause, debrief): the room picker
     if (!new URLSearchParams(location.search).get('name')) net.name = defaultCallsign();
@@ -338,7 +340,7 @@ if (net.enabled) {
     onHook('cosmeticsChanged', () => { if (net.status === 'online') rejoin(); });
 
     // "Callsign" button in the start and pause menus: pick a new one, then rejoin under it
-    for (const box of ['#start-menu', '#paused'].map(sel => document.querySelector(`${sel} .menu-buttons`)).filter(Boolean)) {
+    for (const box of ['#start-menu', '#paused'].map(sel => document.querySelector(sel === '#start-menu' ? '#start-menu .start-go' : `${sel} .menu-buttons`)).filter(Boolean)) {
         const b = document.createElement('button');
         b.type = 'button'; b.className = 'mp-callsign'; b.textContent = `Callsign: ${net.name}`;
         b.addEventListener('click', async () => {

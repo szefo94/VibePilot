@@ -845,6 +845,32 @@ body:has(#settings-dialog:not([hidden])) #paused { visibility: hidden; }
 .map-row button { padding: 4px 9px; font-size: 12px; }
 .map-seed input { width: 120px; padding: 3px 6px; font: inherit; font-size: 12px; background: rgba(0,0,0,0.4); color: inherit; border: 1px solid rgba(0,255,120,0.35); border-radius: 4px; }
 @media (max-width: 520px) { .map-pick { flex-direction: column; } .map-info { text-align: center; } .map-row { justify-content: center; } }
+/* The start menu's steps (ui/startFlow.js): map → mode → fly. A room page shows only the last (.start-locked). */
+.start-steps { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.start-steps button { font: 13px 'Share Tech Mono', 'Courier New', monospace; letter-spacing: 0.12em; text-transform: uppercase; color: var(--hud-primary);
+    background: transparent; border: 1px solid var(--hud-border); border-radius: 4px; padding: 4px 10px; opacity: 0.7; }
+.start-steps button[aria-current="true"] { opacity: 1; color: #000; background: var(--hud-primary); border-color: var(--hud-primary); text-shadow: none; }
+.start-steps button:hover, .start-steps button:focus-visible { opacity: 1; outline: 2px solid var(--hud-amber); outline-offset: 2px; }
+.start-locked .start-steps, .start-locked .start-back { display: none; }
+.start-step { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.start-step .menu-buttons { margin-top: 4px; }
+.start-go { flex-wrap: wrap; }
+.start-go [data-action="start"] { min-width: 180px; font-size: 22px; }
+.mode-list { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: min(680px, 92vw); }
+.mode-list > .mode-card { flex: 0 1 210px; }
+.mode-group { flex: 1 0 100%; margin-top: 4px; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; opacity: 0.7; }
+.mode-card { display: flex; flex-direction: column; gap: 3px; text-align: left; padding: 8px 12px; font-family: inherit; color: var(--hud-primary);
+    background: rgba(0, 30, 16, 0.9); border: 1px solid var(--hud-border-bright); border-radius: 4px; text-shadow: var(--text-glow); }
+.mode-card.online { border-style: dashed; }
+.mode-card[aria-pressed="true"] { background: rgba(0, 255, 136, 0.22); box-shadow: 0 0 12px rgba(0, 255, 136, 0.35); }
+.mode-card:hover, .mode-card:focus-visible { background: rgba(0, 255, 136, 0.18); outline: 2px solid var(--hud-amber); outline-offset: 2px; }
+.mode-title { font-size: 16px; letter-spacing: 0.1em; text-transform: uppercase; }
+.mode-hint { font-size: 12px; opacity: 0.8; }
+.mode-tag { margin-left: 8px; padding: 0 5px; font-size: 10px; letter-spacing: 0.1em; color: var(--hud-amber); border: 1px solid currentColor; border-radius: 3px; vertical-align: middle; }
+.mode-card[data-value="plot"] .mode-tag { color: #c9a0ff; }
+.mode-note:empty { display: none; }
+/* Phones held sideways: short cards, no hint lines */
+@media (max-height: 500px) { .mode-list > .mode-card { flex-basis: 180px; } .mode-hint { display: none; } #start-menu { gap: 8px; } }
 #objective.quest { border-color: rgba(255, 210, 58, 0.55); box-shadow: 0 0 14px rgba(255, 170, 0, 0.25); }
 #objective.quest #objective-kicker { display: block; font-size: 10px; letter-spacing: 0.16em; color: #ffd23a; text-transform: uppercase; margin-bottom: 2px; }
 #objective.quest #objective-name { color: #fff2b0; font-weight: bold; }
@@ -1081,11 +1107,7 @@ body.menu-open #combo-meter, body.menu-open #lead-marker { display: none; }
 body.reduced-motion #combo-meter.bump .cm-multi { animation-duration: 0.01s; }
 body.reduced-motion #combo-meter .cm-close.flash { animation: combo-close-still 1.6s steps(1) 1 !important; }
 
-/* Freaky mode (ui/bossHud.js): start-menu toggle, alert banner, vignette, boss HP frame */
-.freaky-toggle { margin-top: 6px; font: 15px 'Share Tech Mono', 'Courier New', monospace; letter-spacing: 0.1em; text-transform: uppercase; color: #c9a0ff;
-    background: rgba(30, 0, 40, 0.6); border: 1px solid rgba(201, 160, 255, 0.5); border-radius: 4px; padding: 6px 14px; cursor: pointer; }
-.freaky-toggle[aria-pressed="true"] { color: #000; background: #c9a0ff; box-shadow: 0 0 14px rgba(201, 160, 255, 0.7); }
-.freaky-toggle:focus-visible { outline: 2px solid var(--hud-amber); outline-offset: 2px; }
+/* Freaky mode (ui/bossHud.js): alert banner, vignette, boss HP frame */
 #boss-frame { --boss: #ff4848; position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 110; width: min(560px, 62vw); pointer-events: none;
     padding: 6px 12px 7px; background: rgba(10, 0, 4, 0.72); border: 1px solid var(--boss); border-top-width: 3px; border-radius: 4px;
     box-shadow: 0 0 18px color-mix(in srgb, var(--boss) 45%, transparent); font-family: 'Share Tech Mono', 'Courier New', monospace; color: #fff; }

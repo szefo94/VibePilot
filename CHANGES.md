@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Start menu: map first, then mode
+- **Three steps** (`ui/startFlow.js`): **Map** (Islands with the seed chooser, or the Bedroom) → **Mode** (only the modes that map has) → **Fly** (difficulty, Start).
+- **Modes:** Conquest and **Plot** (Freaky mode — replaces the start menu's Freaky toggle) on the islands, Free flight in the Bedroom (the `?bedroom` fly-through, now in the menu); the online rooms go to the server's room picker with the mode, the map (capture the flag's arena) and the islands' seed carried over.
+- **Plot only for non-room play:** a room page opens on the last step, locked; the Plot is never offered there.
+- **Room picker:** the chosen mode's rooms are listed first; a room created from it is made on the chosen islands.
+
 ### Freaky mode becomes a story; real hit shapes; detailed shots; minions
 - **Freaky mode is a quest plot** (`game/quests.js`, story in `game/questData.js`, HUD in `ui/questHud.js`).
   - **Arcs:** six of them, each a chain of quests that ends in its boss.

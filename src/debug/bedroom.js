@@ -1,6 +1,7 @@
 /**
  * ?bedroom — the greybox bedroom with no bots and no match (Phase 8.1, D-16). Developer-facing: tuning, screenshots,
- * a look around. It is in no menu, and a multiplayer page (?mp) ignores it: there the server's arena decides the room.
+ * a look around. The start menu's Bedroom map flies it as Free flight (ui/startFlow.js); a multiplayer page (?mp) ignores it:
+ * there the server's arena decides the room.
  *
  * src/main.js imports this module only with the flag, before its own body runs — so the rules below are set before the
  * world is populated, and the scene's baseline is taken before anything of the islands is in it. On worldReady the

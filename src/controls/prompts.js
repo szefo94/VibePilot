@@ -92,7 +92,7 @@ export function menuHint(screen, kind, style, ctx = {}) {
     if (kind === 'touch') return screen === 'pause' ? 'Tap to choose' : screen === 'start' ? 'Tap Start to fly' : '';
     if (screen === 'pause') return 'Esc resume · Tab move · Enter select';
     if (screen === 'settings') return 'Esc back';
-    if (screen === 'start') return `Enter to fly · shot down? ${codeLabel('KeyR', ctx?.layoutMap)} respawns you in the same session`; // R: the fixed respawn key at game over
+    if (screen === 'start') return `Enter to continue · shot down? ${codeLabel('KeyR', ctx?.layoutMap)} respawns you in the same session`; // R: the fixed respawn key at game over
     return '';
 }
 

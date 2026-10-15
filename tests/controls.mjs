@@ -323,8 +323,8 @@ guard('promptsMenuHint', () => {
     const ok = nintendo[0] === 'B resume · D-pad move · A select' && nintendo[1] === 'B back · D-pad ◄ ► adjust' && nintendo[2].startsWith('+ to fly') && nintendo[3] === 'B back · D-pad move · A select'
         && playstation[0] === '○ resume · D-pad move · ✕ select' && playstation[0].includes('✕') && playstation[0].includes('○') && playstation[2].startsWith('Options to fly')
         && xbox[0] === 'B resume · D-pad move · A select' && xbox[2].startsWith('Menu to fly') && same(deck, xbox) // a Deck's A / B / Menu read as an Xbox pad's
-        && same(kbm, ['Esc resume · Tab move · Enter select', 'Esc back', 'Enter to fly · shot down? R respawns you in the same session', ''])
-        && P.menuHint('start', 'kbm', undefined, { layoutMap: new Map([['KeyR', 'p']]) }) === 'Enter to fly · shot down? P respawns you in the same session' // IN-01: the key as printed on this keyboard
+        && same(kbm, ['Esc resume · Tab move · Enter select', 'Esc back', 'Enter to continue · shot down? R respawns you in the same session', ''])
+        && P.menuHint('start', 'kbm', undefined, { layoutMap: new Map([['KeyR', 'p']]) }) === 'Enter to continue · shot down? P respawns you in the same session' // IN-01: the key as printed on this keyboard
         && P.menuHint('start', 'kbm', undefined, { layoutMap: null }) === kbm[2] && P.menuHint('start', 'kbm', undefined, null) === kbm[2]
         && kbm[0].includes('Esc') && kbm[0].includes('Enter')
         && same(touch, ['Tap to choose', '', 'Tap Start to fly', ''])
