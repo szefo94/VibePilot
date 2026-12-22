@@ -5,7 +5,7 @@
  *   ?autostart       skip the start menu (restart, tests, benchmark)
  *   ?seed=N          deterministic Math.random (src/debug/seed-random.js, loaded before the game)
  *   ?disable=a,b     switch features off to measure their cost: searchlights, fences, labels
- *   ?terrain=new     the new island generator (src/world/landMode.js, docs/LANDSCAPE.md); single-player only
+ *   ?terrain=old     the island generator multiplayer uses, in single-player (src/world/landMode.js, docs/LANDSCAPE.md)
  */
 const params = new URLSearchParams(location.search);
 

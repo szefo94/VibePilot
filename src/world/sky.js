@@ -14,7 +14,7 @@ import { waterUniforms } from './water.js';
 import { plane } from '../player/plane.js';
 import { updateForests } from './forests.js';
 import { updateGroves } from './groves.js';
-import { landUniforms, updateLand } from './landMesh.js';
+import { setCloudShade, updateLand } from './landMesh.js';
 import { colorModeEnabled } from '../effects/colorMode.js';
 
 const PRESETS = {
@@ -93,7 +93,7 @@ export function applyTimeOfDay(key) {
     if (held) return;
     const P = PRESETS[key] || PRESETS.day;
     uniforms.uZenith.value.set(P.zenith); uniforms.uHorizon.value.set(P.horizon); uniforms.uHaze.value.set(P.haze);
-    uniforms.uMountain.value.set(P.mountain); uniforms.uCloud.value.set(P.cloud); uniforms.uClouds.value = P.clouds; uniforms.uStars.value = P.stars; landUniforms.uCloudShade.value = P.clouds * 0.5;
+    uniforms.uMountain.value.set(P.mountain); uniforms.uCloud.value.set(P.cloud); uniforms.uClouds.value = P.clouds; uniforms.uStars.value = P.stars; setCloudShade(P.clouds * 0.5);
     uniforms.uSunDir.value.set(...P.sunDir).normalize(); uniforms.uDisc.value.set(P.disc); uniforms.uGlow.value.set(P.glow); uniforms.uDiscSize.value = P.discSize;
     scene.fog.color.set(P.horizon); scene.fog.density = P.fogDensity;
     if (!colorModeEnabled()) scene.background = new THREE.Color(P.horizon); // colour mode keeps its own black background

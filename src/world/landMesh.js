@@ -14,7 +14,7 @@ import { markShared } from '../core/utils.js';
 import { FINE, LAND_HALF, SURFACE } from './landscape.js';
 
 const TEX = LAND_HALF * 2 / FINE, SUN_TEX = TEX / 2, TILE = 64, SKIRT = 7; // texels a side · tile in fine cells · units an edge hangs down, over the seam to a coarser neighbour
-const LOD_AT = [330, 720, 1400]; // distance at which a tile drops to every 2nd, 4th, 8th point
+const LOD_AT = [330, 720, 1400], LOW_LOD = 0.5; // distance at which a tile drops to every 2nd, 4th, 8th point · × that distance on the level 'low'
 
 const texture = (data, size, format) => {
     const t = new THREE.DataTexture(data, size, size, format);
@@ -31,7 +31,7 @@ const SUNLIGHT = /* glsl */`
         return mix(mix(gHash(i), gHash(i + vec2(1.0, 0.0)), f.x), mix(gHash(i + vec2(0.0, 1.0)), gHash(i + vec2(1.0, 1.0)), f.x), f.y); }
     float sunAt(vec3 at) {
         vec2 c = at.xz * 0.0026 + vec2(uTime * 0.010, uTime * 0.004);
-        float cloud = smoothstep(0.50, 0.72, gNoise(c) * 0.62 + gNoise(c * 2.7 + 5.0) * 0.38);
+        float cloud = uCloudShade > 0.0 ? smoothstep(0.50, 0.72, gNoise(c) * 0.62 + gNoise(c * 2.7 + 5.0) * 0.38) : 0.0;
         return texture2D(uRelief, at.xz / ${(LAND_HALF * 2).toFixed(1)} + 0.5).r * (1.0 - cloud * uCloudShade);
     }`;
 const LIGHTS = THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight ); directLight.color *= landSun;');
@@ -42,11 +42,22 @@ export function litByLandSun(shader, at) {
         .replace('#include <lights_fragment_begin>', `float landSun = sunAt(${at});\n${LIGHTS}`);
 }
 
-const ground = markShared(offSeed(() => new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.95, metalness: 0 })));
-ground.defines.FINE_GROUND = quality().detail ? 1 : 0;
-onQualityChange(level => { ground.defines.FINE_GROUND = level.detail ? 1 : 0; ground.needsUpdate = true; });
-ground.customProgramCacheKey = () => 'land';
-ground.onBeforeCompile = shader => {
+const tiles = []; // { mesh, x, y, z, r, levels: [geometry × 4] }
+
+/** The clouds' shadows, 0…1 (world/sky.js: by the time of day); none on the level 'low'. */
+let cloudShade = landUniforms.uCloudShade.value;
+export function setCloudShade(v = cloudShade) { cloudShade = v; landUniforms.uCloudShade.value = quality().detail ? v : 0; }
+
+/** The ground: with gloss and fine grain, or for the level 'low' the same colours with plain light. */
+const [fineGround, plainGround] = offSeed(() => [
+    new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.95, metalness: 0 }),
+    new THREE.MeshLambertMaterial({ flatShading: true }),
+]).map(markShared);
+fineGround.defines = { ...fineGround.defines, FINE_GROUND: 1 }; plainGround.defines = { FINE_GROUND: 0 };
+const ground = () => (quality().detail ? fineGround : plainGround);
+onQualityChange(() => { setCloudShade(); for (const t of tiles) t.mesh.material = ground(); });
+fineGround.customProgramCacheKey = plainGround.customProgramCacheKey = () => 'land';
+fineGround.onBeforeCompile = plainGround.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, { uShape: landUniforms.uShape, uCover: landUniforms.uCover });
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGround;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGround = position;'); // the tiles stand in world coordinates
@@ -78,7 +89,12 @@ ground.onBeforeCompile = shader => {
 
             // Rock where it is too steep for soil, in tilted layers; loose stones at its foot
             float bare = smoothstep(0.17, 0.30, steep + (patches - 0.5) * 0.09 + (tufts - 0.5) * 0.07 + smoothstep(50.0, 88.0, e) * 0.09);
-            float bed = e + p.x * 0.10 - p.y * 0.06 + (patches - 0.5) * 9.0, layer = gNoise(vec2(bed * 0.42, broad * 3.0)) * 0.65 + gNoise(vec2(bed * 1.5, patches * 2.0)) * 0.35 * mid + 0.17 * (1.0 - mid);
+            float bed = e + p.x * 0.10 - p.y * 0.06 + (patches - 0.5) * 9.0, layer = 0.5;
+            #if FINE_GROUND == 1
+                layer = gNoise(vec2(bed * 0.42, broad * 3.0)) * 0.65 + gNoise(vec2(bed * 1.5, patches * 2.0)) * 0.35 * mid + 0.17 * (1.0 - mid);
+            #else
+                if (bare > 0.0) layer = gNoise(vec2(bed * 0.42, broad * 3.0)) * 0.65 + 0.17;
+            #endif
             vec3 rock = mix(vec3(0.33, 0.30, 0.27), vec3(0.60, 0.555, 0.49), layer);
             rock = mix(rock, vec3(0.42, 0.42, 0.30), smoothstep(0.55, 0.8, tufts) * 0.35 * (1.0 - smoothstep(0.35, 0.5, steep)));   // lichen and grass in the cracks
             float scree = smoothstep(0.09, 0.19, steep + (tufts - 0.5) * 0.12) * (1.0 - bare) * smoothstep(10.0, 34.0, e);
@@ -96,7 +112,7 @@ ground.onBeforeCompile = shader => {
             c *= mix(0.62, 1.0, smoothstep(-0.7, 0.9, e + (tufts - 0.5) * 0.5));                     // wet by the waves
 
             // Streams, with wet stones on the banks
-            float ripple = gNoise(p * 0.45 + vec2(uTime * 0.4, -uTime * 0.7));
+            float ripple = shape.w > 0.3 ? gNoise(p * 0.45 + vec2(uTime * 0.4, -uTime * 0.7)) : 0.0;
             float bank = shape.w + (tufts - 0.5) * 0.16, water = smoothstep(0.44, 0.56, bank) * step(0.0, e);
             c = mix(c, vec3(0.34, 0.33, 0.26), smoothstep(0.10, 0.42, bank) * 0.55 * (1.0 - sand));
             c = mix(c, mix(mix(vec3(0.12, 0.29, 0.30), vec3(0.20, 0.50, 0.50), 1.0 - smoothstep(0.0, 26.0, inland)), vec3(0.62, 0.72, 0.74), smoothstep(0.10, 0.34, steep) * 0.75 + smoothstep(0.72, 0.9, ripple) * 0.25), water); // white where it falls
@@ -124,7 +140,7 @@ ground.onBeforeCompile = shader => {
 };
 
 // --- Tiles ----------------------------------------------------------------------------------------------------------------
-const side = TILE + 1, tiles = []; // { mesh, x, z, levels: [geometry × 4] }
+const side = TILE + 1;
 /** The triangles of one level: every `step`-th point, and a skirt round the edge. Shared by all tiles. */
 function indexFor(step) {
     const out = [], at = (i, j) => j * side + i, skirt = (edge, i) => side * side + edge * side + i;
@@ -170,7 +186,7 @@ export function buildLand(fields, woodAt) {
             const levels = indices.map(index => { const g = new THREE.BufferGeometry(); g.setAttribute('position', position); g.setIndex(index); return g; });
             levels[0].computeBoundingSphere();
             for (const g of levels) g.boundingSphere = levels[0].boundingSphere;
-            const mesh = new THREE.Mesh(levels[0], ground);
+            const mesh = new THREE.Mesh(levels[0], ground());
             mesh.castShadow = mesh.receiveShadow = true;
             mesh.matrixAutoUpdate = false;
             group.add(mesh);
@@ -217,11 +233,11 @@ export function updateLand(time, camera, sunDir) {
     if (!relief) return;
     landUniforms.uTime.value = time;
     bakeRelief(sunDir);
-    const p = camera.position;
+    const p = camera.position, scale = quality().detail ? 1 : LOW_LOD;
     for (const t of tiles) {
         const d = Math.hypot(p.x - t.x, p.y - t.y, p.z - t.z) - t.r;
         let l = 0;
-        while (l < 3 && d > LOD_AT[l]) l++;
+        while (l < 3 && d > LOD_AT[l] * scale) l++;
         t.mesh.geometry = t.levels[l];
     }
 }

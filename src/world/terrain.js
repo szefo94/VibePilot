@@ -130,7 +130,7 @@ export function initTerrain(islet) {
     fields.push({ islet, x0, z0, nx, nz, h, coast: field.d, pad: new Float32Array(nx * nz) });
 }
 
-/** ?terrain=new: raise the land once every coastline exists (world.js createIslets); a no-op otherwise. */
+/** Single-player (landMode.js): raise the land once every coastline exists (world.js createIslets); a no-op otherwise. */
 export function raiseIslands(islets) {
     if (!NEW_LAND) return;
     const t0 = performance.now();

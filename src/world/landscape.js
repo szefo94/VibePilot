@@ -1,5 +1,5 @@
 /**
- * The new islands (?terrain=new): instead of adding noise up to a hill, the land is raised and then worn down by water.
+ * The single-player islands (landMode.js): instead of adding noise up to a hill, the land is raised and then worn down by water.
  *
  *   1. outline    signed distance to the coastline polygons (world.js), all islets of a group as one landmass, bent by
  *                 noise into coves and headlands
