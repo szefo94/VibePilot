@@ -46,6 +46,12 @@
 - **The toy digger digs.** It reaches out, fills its bucket and flings the earth as clods; with its engine gone it whirls round with a full bucket. Clods leave the bucket one after the other there, instead of all at once.
 - **What drives rolls:** the digger's track links run round their wheels, and the wind-up trucks' wheels turn. The trucks' pea-shooters turn to the plane.
 - Damage and hit shapes are unchanged. The tanks on the islands stand still, so their tracks do too.
+### New sound and a soundtrack
+- **A soundtrack that follows the flight** (`src/audio/`): calm flight in two layers, a fight, a boss (louder once it is angry), victory and defeat, and the start menu. It changes on the bar line. Eleven original songs: the islands' own and one for each Toybox place, the kitchen, the tree house and the classroom included. Songs are data (`songs.js`); a new place without a song borrows the child's room's.
+- **No audio files:** some fifty instruments and sound beds are computed in code (`synth.js`), in a worker, when a song needs them.
+- **A new jet:** turbine, core, afterburner and wind, mixed by speed, throttle and turn. Each place has a sound of its own: surf, crickets at night, birds, a clock, a dripping tap, rain on the attic's roof, a computer.
+- **New effects:** hits, kills, pickups in tune with the music, enemy guns heard from their side, fly-bys and near misses, a ground warning, a heartbeat when badly hurt, fanfares, siren and roar, menu clicks, garbled radio voices (hook `talk`).
+- **Settings → Sound:** separate volumes for music and for effects. The music steps back for explosions and goes quiet behind the pause menu; everything sleeps while the page is hidden. A limiter keeps loud moments from distorting.
 
 ### Every model rebuilt, each enemy its own character
 - **All units, bosses, bases and toys have detailed looks**, at the level of the new player jet: smooth skins, bevelled plates, camouflage, scales, slime, rock, feathers, tin and painted wood. The kit is `core/skins.js`; the models are in `entities/looks/` and `toybox/looks.js`.
