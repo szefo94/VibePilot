@@ -56,7 +56,7 @@ async function bench(place) {
         window.B = { T, state, plane, airUnits, park: [-420, 480, -420],
             run(sec) { for (let i = 0; i < sec * 60; i++) { plane.position.set(...B.park); state.planeHP = 100; simulate(1); } },
             hit(u, n, weapon = 'bullet') { const was = u.hp, h = beginHits(weapon); h.damage(u, n); h.finish(); return was - u.hp; },
-            async shoot(at) { const { bullets } = await import('/src/entities/registry.js'); bullets.push(Object.assign(new THREE.Object3D(), { life: 5, velocity: new THREE.Vector3(), userData: {} })); bullets.at(-1).position.copy(at); T.stage().step(1); bullets.pop(); } };
+            async shoot(at) { const { bullets } = await import('/src/entities/registry.js'); bullets.push(Object.assign(new THREE.Object3D(), { life: 5, velocity: new THREE.Vector3(), userData: {} })); bullets.at(-1).position.copy(at); T.stage().step(1, 1 / 60); bullets.pop(); } };
     });
     const shot = async (name, from, to) => { if (!shots) return; const data = await page.evaluate(async ([from, to]) => {
         const { renderer, scene, camera } = await import('/src/core/scene.js'), { drawParticles } = await import('/src/effects/particles.js');
@@ -196,8 +196,39 @@ async function kitchen() {
     await page.context().close();
 }
 
+/** The tree house's chain: the winch and who gnaws at it, the bell and its shutters, and what each treasure does once it is back. */
+async function treehouse() {
+    const { page, shot } = await bench('treehouse');
+    await page.evaluate(() => { Object.assign(B, { hut: () => B.T.run.room.hut, swat() { for (const u of [...B.airUnits]) if (!u.isBoss && u.hp > 0) B.hit(u, 99); },
+        /** The plane in one spot for a moment. */ async at(p) { const { simulate } = await import('/src/game/simulation.js'); B.plane.position.copy(p); B.state.planeHP = 100; simulate(1); } }); B.park = [-430, 440, -160]; });
+    const wind = await page.evaluate(async () => { B.run(1); const crank = B.T.units()[0].group.position.clone(), n = [B.airUnits.length]; await B.shoot(crank); const once = B.hut().level; n.push(B.airUnits.length); B.run(9); const kept = B.hut().level; for (let i = 0; i < 40 && B.hut().level; i++) B.run(1); return { once, n, kept, slipped: B.hut().level, task: B.T.run.task }; });
+    check('tree house: a turn of the crank brings more ants; left alone at the winch they gnaw until the ladder runs back', wind.once === 1 && wind.n[1] === wind.n[0] + 2 && wind.kept === 1 && wind.slipped === 0 && wind.task === 0, wind);
+    await shot('treehouse-1-ants', [-60, 230, -90], [30, 60, -400]);
+    const shut = await page.evaluate(async () => { const crank = B.T.units()[0].group.position.clone(), n = B.airUnits.length; await B.shoot(crank); const again = B.airUnits.length - n; for (let i = 0; i < 2; i++) { B.swat(); B.run(4); await B.shoot(crank); } const lid = B.hut().shut; B.swat(); B.run(5); return { again, lid, shut: B.hut().shut, task: B.T.run.task }; });
+    check('tree house: a turn done twice brings nobody; after three the lid falls shut and the stage is over', shut.again === 0 && !shut.lid && shut.shut && shut.task === 1, shut);
+    const waves = []; for (let i = 0; i < 3; i++) {
+        waves.push(await page.evaluate(async i => { const armed = B.T.units().length === 1, crew = B.airUnits.length; await B.shoot(B.T.units()[0].group.position.clone()); B.run(3); return { armed, crew, open: B.hut().shutters.map(o => o.k > 0.9), came: B.airUnits.length, i }; }, i));
+        if (i === 1) { await shot('treehouse-2-paper', [330, 430, -300], [-160, 390, 420]); waves[1].rammed = await page.evaluate(async () => { const u = B.airUnits.find(o => o.hp > 0), n = B.airUnits.length; await B.at(u.group.position); return { n: n - B.airUnits.length, alive: !B.state._playerDown }; }); }
+        await page.evaluate(() => { B.swat(); B.run(0.5); });
+    }
+    check('tree house: the bell opens one shutter after the other, for good, and is still while its wave lives', waves.every((w, i) => w.armed && !w.crew && w.came === [3, 5, 6][i] && w.open.every((o, k) => o === (k <= i))), waves);
+    check('tree house: a paper plane flown into is gone, the plane is not', waves[1].rammed.n >= 1 && waves[1].rammed.alive, waves[1].rammed);
+    const drop = await page.evaluate(() => { B.run(3); const b = B.T.boss(), u = b.unit; let all = 0; for (let i = 0; i < 20; i++) all += B.hit(u, 5); B.run(0.1); const lies = !!b.item(), more = B.hit(u, 5), hp = u.hp; for (let i = 0; i < 60 && b.item(); i++) B.run(0.5); return { task: B.T.run.task, all, max: b.maxHp, lies, more, stolen: !b.item(), healed: u.hp - hp, phase: b.fight.index }; });
+    check('tree house: hurt by a third the Magpie drops the torch; left lying she takes it back and gets her breath', drop.task === 2 && Math.abs(drop.all - drop.max / 3) < 1 && drop.lies && drop.more === 0 && drop.stolen && drop.healed > 50 && drop.phase === 0, drop);
+    await shot('treehouse-3-magpie', [0, 420, -60], [400, 330, 40]);
+    const back = i => page.evaluate(async i => { const b = B.T.boss(); for (let k = 0; k < 30; k++) B.hit(b.unit, 5); B.run(0.1); const first = b.trigger(); await B.at(first.at); const held = b.item().held; await B.at(new THREE.Vector3(-420, 330, -200)); await B.at(b.trigger().at); B.run(0.1); return { held, phase: b.fight.index, fixed: !!b.fixed[i] }; }, i);
+    const torch = await back(0), glare = await page.evaluate(() => { const b = B.T.boss(); let n = 0; for (let i = 0; i < 80; i++) { B.run(0.25); if (b.dazzled()) n++; } return n; });
+    check('tree house: the torch back on its peg dazzles her now and then', torch.held && torch.phase === 1 && torch.fixed && glare > 8 && glare < 70, { torch, glare });
+    const sling = await back(1), pelted = await page.evaluate(() => { const u = B.T.boss().unit, hp = u.hp; B.run(9); return hp - u.hp; });
+    check('tree house: the slingshot back on its peg shoots at her by itself', sling.held && sling.phase === 2 && sling.fixed && pelted >= 16, { sling, pelted });
+    await shot('treehouse-4-shelf', [-180, 350, -240], [-440, 300, -540]);
+    const over = await page.evaluate(() => { B.hit(B.T.boss().unit, 999); B.run(1); return { done: B.T.run.done, left: B.airUnits.length }; });
+    check('tree house: the mission ends with her', over.done && over.left === 0, over);
+    await page.context().close();
+}
+
 const guard = (name, job) => job.catch(e => check(name, false, String(e.message ?? e).slice(0, 500)));
-const CHAINS = { bathroom, attic, workshop, kitchen }, only = process.argv.find(a => a.startsWith('--only='))?.slice(7).split(',');
+const CHAINS = { bathroom, attic, workshop, kitchen, treehouse }, only = process.argv.find(a => a.startsWith('--only='))?.slice(7).split(',');
 await Promise.all(Object.entries(CHAINS).filter(([place]) => !only || only.includes(place)).flatMap(([place, chain]) => [guard(`${place} mission`, mission(place, 3)), guard(`${place} chain`, chain())]));
 check('no page errors', !errors.length, errors.length ? errors.slice(0, 5) : undefined);
 await browser.close();
