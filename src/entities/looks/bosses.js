@@ -78,7 +78,7 @@ export const krakenLooks = lazyLooks(() => {
         const r = 3.6 - k * 0.4, r1 = r - 0.4;
         return [`arm${k}`, [
             P(link(UP, 7.5, r, r1, 18), ([, y, z]) => (z < -r * 0.45 ? PALE : mix(WINE, ROSE, 0.35 + 0.35 * Math.sin((y + k * 7.5) * 0.9) + (z > 0 ? 0 : 0.25))), SLIME),
-            ...range(4, i => SIDES.flatMap(s => { const y = 0.6 + i * 1.8, q = r + (r1 - r) * (y / 7.5), c = q * 0.42; return P(at(turned([[c * 0.4, 0.05], [c * 0.62, 0.42], [c, 0.3], [c * 0.95, -0.2]], 9).rotateX(-Math.PI / 2), s * q * 0.42, y, -q * 0.9), smooth(([, , z]) => (z < -q * 0.9 - 0.2 ? 0xffdcd2 : 0x9c4a5a)), SLIME); })),
+            ...range(4, i => SIDES.flatMap(s => { const y = 0.6 + i * 1.8, q = r + (r1 - r) * (y / 7.5), c = q * 0.42; return P(at(turned([[c * 0.95, -0.2], [c, 0.3], [c * 0.62, 0.42], [c * 0.4, 0.05]], 9).rotateX(-Math.PI / 2), s * q * 0.42, y, -q * 0.9), smooth(([, , z]) => (z < -q * 0.9 - 0.2 ? 0xffdcd2 : 0x9c4a5a)), SLIME); })),
             ...(k === 6 ? [thorn([0, 7, 0], [0, 1, 0], 6, r1, ROSE, 0.4, [0, 0, -1], SLIME)] : []),
         ]];
     }));

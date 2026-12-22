@@ -23,6 +23,8 @@ import { quality } from './quality.js';
 export const LOGIC_LAYER = 1;
 /** A model with a plain version (`far`) is drawn in detail within this many times its own radius, by graphics level. */
 const DETAIL_REACH = { low: 9, medium: 16, high: 28 };
+/** The same for scenery merged into one look: world units from its edge. */
+const SCENERY_REACH = { low: 150, medium: 600, high: 1400 };
 const SHADOW_REACH = 320; // casters this close to the eye are drawn even outside the view: their shadow may be inside it
 
 const batches = new Map(); // geometry → { opts, entries, capacity, levels: [near, far?] of { geometry, material, mesh, n } }
@@ -86,6 +88,7 @@ function build(b) {
  * One mesh out of many that stand still. Every piece keeps its own geometry object, now a view into the merged arrays,
  * so moving its vertices there (a sagging fence) moves them on screen: call touch(piece) afterwards.
  * `looks` draws other geometry in their place, one per mesh, in `material` (core/skins.js); the pieces keep their own.
+ * A single mesh with a look is drawn as itself from beyond SCENERY_REACH.
  * @returns {{ mesh: THREE.Mesh, touch: (piece: THREE.Mesh) => void } | null}
  */
 export function mergeStatic(meshes, { range = Infinity, castShadow = true, looks = null, material = meshes[0]?.material } = {}) {
@@ -122,7 +125,7 @@ export function mergeStatic(meshes, { range = Infinity, castShadow = true, looks
         mesh.castShadow = castShadow; mesh.receiveShadow = true;
         mesh.name = 'merged';
         gfxRoot.add(mesh);
-        merged.push({ mesh, pieces, range });
+        merged.push({ mesh, pieces, range, plain: looks && meshes.length === 1 ? meshes[0] : null });
         return { mesh, touch() { out.attributes.position.needsUpdate = true; if (out.attributes.normal) out.attributes.normal.needsUpdate = true; } };
     });
 }
@@ -168,8 +171,9 @@ export function updateBatches(camera, shadows) {
     for (const g of merged) {
         let any = false;
         for (const p of g.pieces) if (p.live && attached(p.mesh)) { any = true; break; }
-        const c = g.mesh.geometry.boundingSphere;
-        g.mesh.visible = any && (g.range === Infinity || _eye.distanceTo(c.center) - c.radius < g.range);
+        const c = g.mesh.geometry.boundingSphere, away = _eye.distanceTo(c.center) - c.radius, plain = !!g.plain && away > SCENERY_REACH[quality().name];
+        g.mesh.visible = any && !plain && (g.range === Infinity || away < g.range);
+        g.plain?.layers.set(plain ? 0 : LOGIC_LAYER);
         if (!any) continue; // all gone, or parked together by a room: they may come back
         for (const p of g.pieces) if (p.live && !attached(p.mesh)) collapse(g, p);
     }

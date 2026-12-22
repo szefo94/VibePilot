@@ -15,6 +15,17 @@
 - **Admiral Quack**, a rubber duck in three phases: shoot off her deck guns (rubber throws bullets back), pull the **bath plug** so that the water drains and she tips over, then finish the valve in her belly.
 - **Falling in the water** costs a crash like the floor does, until the bath is drained. Three hidden toys.
 - **Tests:** `npm run test:toybox-rooms`; the map is also checked in `tests/toybox.mjs`. Target times come from a scripted pilot, not from people.
+### Every model rebuilt, each enemy its own character
+- **All units, bosses, bases and toys have detailed looks**, at the level of the new player jet: smooth skins, bevelled plates, camouflage, scales, slime, rock, feathers, tin and painted wood. The kit is `core/skins.js`; the models are in `entities/looks/` and `toybox/looks.js`.
+- **The fight is unchanged:** what a unit collides with is still its old plain model (the hull), which is not drawn. Exceptions: the kraken's arms are turned half a step so two pairs face forward, TITAN-9 has a reactor on its back, and rivets and stripes on bosses no longer count as hit shapes.
+- **Cost:** a look is one geometry with one shared material, so draw calls stay about the same (105 instead of 100 in the chase view). Triangles roughly double close up; far away (`core/batches.js`, by graphics level) units are drawn as their plain model in matching colours.
+- **Bosses return `parts`**: nodes that can be hidden one by one, with a stump, wound or socket underneath, for fights in phases.
+- The wasp queen's swarm has a wasp of its own with few triangles (`swarmWasp`).
+
+### A new fighter
+- **The player's plane is a twin-tail, swing-wing carrier jet** (`entities/fighterModel.js`, on smooth skins from `core/loft.js`): two crew under glass, intakes, jet pipes, missiles on the gloves, panel lines, markings and a sky reflection, about 16,000 triangles in 6 draw calls (was 370 in 4). Other pilots and the Hangar show the same model; paints, decals and team bands fit it.
+- **It moves** (`player/surfaces.js`): the wings sweep back with speed and spread in slow flight and hard turns, the tailplanes tilt with pitch and roll, both engines have a flame. Other players' planes keep their wings spread.
+- **The fight is unchanged:** the collision boxes are the old ones, held apart from the look (`entities/models.js`, hull). Missiles now leave from the glove pylons, 2 units off the centre line instead of 6. Seeded maps are the same.
 
 ### The Bedroom, rebuilt
 - **A fourth Toybox mission, the Gamer's bedroom** (`?toybox=gamer`): three game cartridges to carry to the console; eight pixel invaders that march in step, faster the fewer are left; a robot vacuum shielded by the three batteries on its back.

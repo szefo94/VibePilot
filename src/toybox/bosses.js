@@ -22,7 +22,7 @@ import { groundLevel } from '../config.js';
 import { scene } from '../core/scene.js';
 import { plane } from '../player/plane.js';
 import { state } from '../state.js';
-import { JACK, TAP, VACUUM, diggerBody, diggerBoom, diggerEngine, diggerStick, diggerTrack, jackBox, jackCrank, jackHead, jackLatch, jackLid, jackSpring, queenCrown, sandHeap, vacuumBody, vacuumCell, vacuumCore, vacuumLidar, vacuumRing, vacuumTable, wasp } from './models.js';
+import { JACK, TAP, VACUUM, diggerBody, diggerBoom, diggerEngine, diggerStick, diggerTrack, jackBox, jackCrank, jackHead, jackLatch, jackLid, jackSpring, queenCrown, sandHeap, swarmWasp, vacuumBody, vacuumCell, vacuumCore, vacuumLidar, vacuumRing, vacuumTable, wasp } from './models.js';
 import { mount, nearest, phases, shaken } from './phases.js';
 import { aimPoint, along, headingToPlayer, makeUnit, sees, shoot, spawnWasp, turnTo } from './toys.js';
 import { cargo, trigger } from './triggers.js';
@@ -265,7 +265,7 @@ function queen({ at }, map) {
             step(dt) { fly(dt, { pace: 0.9, turn: 0.0045, dives: 470 }); call(dt, 660); sting(dt, 3, 115); } },
         { title: 'A swarm covers her!', sub: 'Spin up the merry-go-round: wind scatters wasps', note: () => (blown ? 'The wind takes the swarm…' : 'Behind her swarm: fly to the merry-go-round'),
             aim: () => (blown ? her() : roof.at), trigger: () => (blown ? null : roof), done: () => blown === 1,
-            enter() { dive = 0; const w = wasp(); swarm = new THREE.InstancedMesh(w.root.children[0].geometry, w.root.children[0].material, SWARM); swarm.frustumCulled = false; scene.add(swarm); drawSwarm(); roof.arm(); },
+            enter() { dive = 0; const one = swarmWasp(); swarm = new THREE.InstancedMesh(one.geometry, one.material, SWARM); swarm.frustumCulled = false; scene.add(swarm); drawSwarm(); roof.arm(); },
             step(dt) {
                 roof.step(dt); fly(dt, { pace: 0.6, turn: 0.003 }); sting(dt, 3, 130);
                 if (blown) { blown = Math.max(1, blown - dt); if (Math.random() < 0.6) emit(PUFF, round.x + (Math.random() - 0.5) * 300, groundLevel + 150 + Math.random() * 150, round.z + (Math.random() - 0.5) * 300, { vx: (group.position.x - round.x) * 0.4, vz: (group.position.z - round.z) * 0.4, vy: 10, life: 1.2, s0: 4, s1: 16, a: 0.25 }); }
