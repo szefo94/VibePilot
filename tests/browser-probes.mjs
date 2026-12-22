@@ -2236,25 +2236,25 @@ const probes = {
         return page.evaluate(async () => {
             const { state } = await import('./src/state.js'), { scene, camera, gfxRoot, renderer } = await import('./src/core/scene.js');
             const { groundUnits } = await import('./src/entities/registry.js'), { updateBatches, batchStats } = await import('./src/core/batches.js');
-            const { killGroundUnit } = await import('./src/entities/groundUnits.js'), { updateEffects } = await import('./src/effects/effects.js');
+            const { killGroundUnit } = await import('./src/entities/groundUnits.js'), { updateEffects } = await import('./src/effects/effects.js'), { tankHullLook } = await import('./src/entities/looks/armour.js');
             state.isPaused = true;
             await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
             const tank = groundUnits.find(u => u.userData.type === 'tank'), hull = tank.children[0], p = tank.getWorldPosition(new THREE.Vector3());
-            const drawn = () => { // is there a copy exactly where the hull is, and of which colour?
-                camera.position.copy(p).add(new THREE.Vector3(0, 20, 40)); camera.lookAt(p); camera.updateMatrixWorld(); scene.updateMatrixWorld(); updateBatches(camera, false);
-                const m = gfxRoot.children.find(o => o.isInstancedMesh && o.geometry === hull.geometry), at = new THREE.Matrix4(), c = new THREE.Color();
+            const drawn = (geometry = tankHullLook(), away = 1) => { // is there a copy exactly where the hull is, and of which colour?
+                camera.position.copy(p).add(new THREE.Vector3(0, 20 * away, 40 * away)); camera.lookAt(p); camera.updateMatrixWorld(); scene.updateMatrixWorld(); updateBatches(camera, false);
+                const m = gfxRoot.children.find(o => o.isInstancedMesh && o.geometry === geometry), at = new THREE.Matrix4(), c = new THREE.Color();
                 if (m.visible) for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, at); if (at.elements.every((v, k) => Math.abs(v - hull.matrixWorld.elements[k]) < 1e-3)) { m.getColorAt(i, c); return c.getHexString(); } }
                 return null;
             };
-            const plain = drawn();
+            const plain = drawn(), plainModelNear = drawn(hull.geometry), farAway = drawn(hull.geometry, 14), detailedFar = drawn(tankHullLook(), 14); // the detailed look near by, the plain model from afar
             hull.material.color.setHex(0xff0000); const tinted = drawn();
             tank.visible = false; const hidden = drawn(); tank.visible = true;
             tank.position.x += 5; p.x += 5; const moved = drawn();
             killGroundUnit(tank); for (let i = 0; i < 80; i++) updateEffects(1);
             const dead = drawn();
             const skipped = !hull.layers.test(camera.layers);
-            return { plain, tinted, hidden, moved, dead, skipped, stats: batchStats(), calls: renderer.info.render.calls, units: groundUnits.length,
-                pass: plain === 'ffffff' && tinted === 'ff0000' && hidden === null && moved === 'ff0000' && dead === null && skipped && renderer.info.render.calls < 300 };
+            return { plain, plainModelNear, farAway, detailedFar, tinted, hidden, moved, dead, skipped, stats: batchStats(), calls: renderer.info.render.calls, units: groundUnits.length,
+                pass: plain === 'ffffff' && plainModelNear === null && farAway === 'ffffff' && detailedFar === null && tinted === 'ff0000' && hidden === null && moved === 'ff0000' && dead === null && skipped && renderer.info.render.calls < 300 };
         });
     },
     // A fence section is part of one merged mesh: hit, it leaves the picture; leaning, it stays where it stands

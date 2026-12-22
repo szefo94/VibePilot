@@ -17,12 +17,15 @@
  */
 import { gfxRoot, scene } from './scene.js';
 import { offSeed } from './offSeed.js';
+import { quality } from './quality.js';
 
 /** Objects on this layer are in the scene but never drawn themselves. */
 export const LOGIC_LAYER = 1;
+/** A model with a plain version (`far`) is drawn in detail within this many times its own radius, by graphics level. */
+const DETAIL_REACH = { low: 9, medium: 16, high: 28 };
 const SHADOW_REACH = 320; // casters this close to the eye are drawn even outside the view: their shadow may be inside it
 
-const batches = new Map(); // geometry → { geo, opts, entries, mesh, capacity }
+const batches = new Map(); // geometry → { opts, entries, capacity, levels: [near, far?] of { geometry, material, mesh, n } }
 const merged = [];         // { mesh, pieces: [{ mesh, from, count, live }], range }
 const near = [];           // { obj, rangeSq | fn }
 
@@ -42,62 +45,69 @@ const attached = o => { let p = o; while (p.parent) p = p.parent; return p === s
  *   material          material of the instances; default: the mesh's own if `shared`, else a copy of it, white, and the
  *                     colour comes from each mesh's material (units tinted one by one)
  *   shared            every mesh uses the same material: draw with it, no colour per instance
+ *   look              the material of `geometry` when it is a detailed look (core/skins.js); it stays white, like the copy
+ *   far               the plain geometry drawn from further away than DETAIL_REACH, with a copy of the mesh's own material
  *   range             world units beyond which it is not drawn
  */
-export function batch(mesh, { geometry = mesh.geometry, scale = 1, shared = false, range = Infinity } = {}) {
+export function batch(mesh, { geometry = mesh.geometry, scale = 1, shared = false, range = Infinity, look = null, far = null } = {}) {
     let b = batches.get(geometry);
     if (!b) {
-        if (!geometry.boundingSphere) geometry.computeBoundingSphere();
-        const s = geometry.boundingSphere;
-        batches.set(geometry, b = { geometry, shared, range, entries: [], mesh: null, capacity: 0, source: mesh.material, reach: s.center.length() + s.radius });
+        const levels = [{ geometry, material: look ?? (shared ? mesh.material : null), mesh: null, n: 0 }];
+        if (far) levels.push({ geometry: far, material: null, mesh: null, n: 0 });
+        const reach = Math.max(...levels.map(({ geometry: g }) => { if (!g.boundingSphere) g.computeBoundingSphere(); return g.boundingSphere.center.length() + g.boundingSphere.radius; }));
+        batches.set(geometry, b = { shared, range, entries: [], levels, capacity: 0, source: mesh.material, reach });
     }
     mesh.layers.set(LOGIC_LAYER);
     b.entries.push({ mesh, scale });
     return mesh;
 }
+/** Draw `mesh` as the detailed `geometry` (core/skins.js) near by and as itself from afar; it goes on colliding as itself. */
+export const batchLook = (mesh, geometry, look, opts = {}) => batch(mesh, { geometry, look, far: mesh.geometry, ...opts });
 
 function build(b) {
     offSeed(() => {
-        if (b.mesh) { gfxRoot.remove(b.mesh); b.mesh.dispose(); }
         b.capacity = Math.ceil(b.entries.length * 1.25) + 4;
-        const material = b.mesh?.material ?? (b.shared ? b.source : b.source.clone());
-        if (!b.shared) material.color.setRGB(1, 1, 1);
-        b.mesh = new THREE.InstancedMesh(b.geometry, material, b.capacity);
-        b.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-        if (!b.shared) { b.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(b.capacity * 3).fill(1), 3); b.mesh.instanceColor.setUsage(THREE.DynamicDrawUsage); }
-        b.mesh.frustumCulled = false; // culled one by one below
-        b.mesh.matrixAutoUpdate = false;
-        b.mesh.castShadow = b.mesh.receiveShadow = true;
-        b.mesh.name = 'batch';
-        gfxRoot.add(b.mesh);
+        for (const level of b.levels) {
+            if (level.mesh) { gfxRoot.remove(level.mesh); level.mesh.dispose(); }
+            if (!level.material) { level.material = b.source.clone(); level.material.color.setRGB(1, 1, 1); }
+            const m = level.mesh = new THREE.InstancedMesh(level.geometry, level.material, b.capacity);
+            m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+            if (!b.shared) { m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(b.capacity * 3).fill(1), 3); m.instanceColor.setUsage(THREE.DynamicDrawUsage); }
+            m.frustumCulled = false; // culled one by one below
+            m.matrixAutoUpdate = false;
+            m.castShadow = m.receiveShadow = true;
+            m.name = 'batch';
+            gfxRoot.add(m);
+        }
     });
 }
 
 /**
  * One mesh out of many that stand still. Every piece keeps its own geometry object, now a view into the merged arrays,
  * so moving its vertices there (a sagging fence) moves them on screen: call touch(piece) afterwards.
+ * `looks` draws other geometry in their place, one per mesh, in `material` (core/skins.js); the pieces keep their own.
  * @returns {{ mesh: THREE.Mesh, touch: (piece: THREE.Mesh) => void } | null}
  */
-export function mergeStatic(meshes, { range = Infinity, castShadow = true } = {}) {
+export function mergeStatic(meshes, { range = Infinity, castShadow = true, looks = null, material = meshes[0]?.material } = {}) {
     if (!meshes.length) return null;
     return offSeed(() => {
-        const names = Object.keys(meshes[0].geometry.attributes), total = meshes.reduce((n, m) => n + m.geometry.attributes.position.count, 0);
+        const drawn = looks ?? meshes.map(m => m.geometry), model = drawn[0].attributes, names = Object.keys(model), total = drawn.reduce((n, g) => n + g.attributes.position.count, 0);
         const out = new THREE.BufferGeometry(), arrays = {};
         for (const name of names) {
-            const size = meshes[0].geometry.attributes[name].itemSize;
-            arrays[name] = new Float32Array(total * size);
-            out.setAttribute(name, new THREE.BufferAttribute(arrays[name], size));
+            const { itemSize, normalized, array } = model[name];
+            arrays[name] = new array.constructor(total * itemSize);
+            out.setAttribute(name, new THREE.BufferAttribute(arrays[name], itemSize, normalized));
         }
         const pieces = [];
         let from = 0;
-        for (const m of meshes) {
+        meshes.forEach((m, i) => {
             m.updateWorldMatrix(true, false);
-            const g = m.geometry, count = g.attributes.position.count, baked = !m.matrixWorld.equals(IDENTITY);
+            const g = drawn[i], count = g.attributes.position.count, baked = !m.matrixWorld.equals(IDENTITY);
             for (const name of names) {
                 const a = g.attributes[name], view = arrays[name].subarray(from * a.itemSize, (from + count) * a.itemSize);
                 view.set(a.array);
-                const moved = new THREE.BufferAttribute(view, a.itemSize);
-                if (!baked) g.setAttribute(name, moved);
+                const moved = new THREE.BufferAttribute(view, a.itemSize, a.normalized);
+                if (!baked) { if (!looks) g.setAttribute(name, moved); }
                 else if (name === 'position') moved.applyMatrix4(m.matrixWorld);
                 else if (name === 'normal') moved.applyNormalMatrix(_n.getNormalMatrix(m.matrixWorld));
             }
@@ -105,9 +115,9 @@ export function mergeStatic(meshes, { range = Infinity, castShadow = true } = {}
             m.matrixAutoUpdate = false; // it stands still: no matrix to compose every frame
             pieces.push({ mesh: m, from, count, live: true });
             from += count;
-        }
+        });
         out.computeBoundingSphere();
-        const mesh = new THREE.Mesh(out, meshes[0].material);
+        const mesh = new THREE.Mesh(out, material);
         mesh.matrixAutoUpdate = false;
         mesh.castShadow = castShadow; mesh.receiveShadow = true;
         mesh.name = 'merged';
@@ -128,10 +138,11 @@ export function updateBatches(camera, shadows) {
     frustum.setFromProjectionMatrix(_pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     _eye.setFromMatrixPosition(camera.matrixWorld);
     stats.instances = stats.batches = 0;
+    const detailReach = DETAIL_REACH[quality().name];
     for (const b of batches.values()) {
         if (b.entries.length > b.capacity) build(b);
-        const m = b.mesh, to = m.instanceMatrix.array, color = m.instanceColor?.array, rangeSq = b.range * b.range;
-        let n = 0;
+        const [near, far] = b.levels, rangeSq = b.range * b.range;
+        for (const level of b.levels) level.n = 0;
         for (let i = b.entries.length - 1; i >= 0; i--) {
             const { mesh, scale } = b.entries[i];
             if (!mesh.parent || !shown(mesh)) continue;
@@ -140,17 +151,19 @@ export function updateBatches(camera, shadows) {
             _sphere.center.set(e[12], e[13], e[14]);
             _sphere.radius = b.reach * scale * Math.sqrt(Math.max(e[0] * e[0] + e[1] * e[1] + e[2] * e[2], e[4] * e[4] + e[5] * e[5] + e[6] * e[6], e[8] * e[8] + e[9] * e[9] + e[10] * e[10]));
             if (!frustum.intersectsSphere(_sphere) && !(shadows && d2 < SHADOW_REACH * SHADOW_REACH)) continue;
-            const at = n * 16;
+            const level = far && d2 > (_sphere.radius * detailReach) ** 2 ? far : near;
+            const to = level.mesh.instanceMatrix.array, color = level.mesh.instanceColor?.array, n = level.n++, at = n * 16;
             if (scale === 1) to.set(e, at);
             else { for (let k = 0; k < 12; k++) to[at + k] = e[k] * scale; to[at + 12] = e[12]; to[at + 13] = e[13]; to[at + 14] = e[14]; to[at + 15] = 1; }
             if (color) { const c = mesh.material.color; color[n * 3] = c.r; color[n * 3 + 1] = c.g; color[n * 3 + 2] = c.b; }
-            n++;
         }
-        m.count = n; m.visible = n > 0;
-        if (!n) continue;
-        stats.instances += n; stats.batches++;
-        upload(m.instanceMatrix, n * 16);
-        if (color) upload(m.instanceColor, n * 3);
+        for (const { mesh: m, n } of b.levels) {
+            m.count = n; m.visible = n > 0;
+            if (!n) continue;
+            stats.instances += n; stats.batches++;
+            upload(m.instanceMatrix, n * 16);
+            if (m.instanceColor) upload(m.instanceColor, n * 3);
+        }
     }
     for (const g of merged) {
         let any = false;
