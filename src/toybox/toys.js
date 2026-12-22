@@ -57,6 +57,7 @@ const TOYS = { ball: { r: 4.4, make: juggleBall }, clod: { r: 4.8, make: clod } 
 /** Dress a pooled shot as something thrown, or as the plain tracer again. */
 function dress(b, kind, tint) {
     const key = kind && `${kind}${tint}`, worn = b.userData.toys ??= {};
+    b.thrown = !!kind; // (for who draws the tracers: not this one)
     if (kind && !worn[key]) {
         const m = worn[key] = TOYS[kind].make(tint);
         m.scale.setScalar(TOYS[kind].r); m.castShadow = false; m.material.emissive.set(0x4a4a4a); // (seen against dark walls too)
