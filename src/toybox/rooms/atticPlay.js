@@ -66,7 +66,7 @@ export function createAttic(scene) {
     });
     let t = 0, bolt = 1.2, flash = 0, glowK = 0, spin = 0, spots = 0, fall = 0, shed = 0, swing = 0;
     const room = {
-        lamps, powered: false, uncovered: false, dropped: false, opened: false, dawn: 0, get spinning() { return room.uncovered && !room.dropped; },
+        lamps, skylight: leaf.group, powered: false, uncovered: false, dropped: false, opened: false, dawn: 0, get spinning() { return room.uncovered && !room.dropped; },
         power() { room.powered = true; sparkle(V(ATTIC.fuseRing), WARM, 20); },
         cut() { room.powered = false; }, bare() { room.uncovered = true; }, open() { room.opened = true; },
         drop() { room.uncovered = room.dropped = true; },
