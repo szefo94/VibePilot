@@ -44,7 +44,7 @@ export async function flyMission({ limit = 600, skill = 1, only = 2 } = {}) {
         let bestCost = Infinity, pick = null;
         for (const u of T.targets()) {
             if (u.hp <= 0) continue;
-            const g = u.group.position.clone(); if (T.map.targets.kind !== 'wasp') g.y += 30;
+            const g = u.group.position.clone(); if (['soldier', 'truck'].includes(T.map.targets.kind)) g.y += 30;
             const d = g.distanceTo(plane.position); if (!sees(g)) continue;
             const cost = fwd.angleTo(probe.subVectors(g, plane.position)) * 170 + (d < 170 ? 400 : d); if (cost < bestCost) { bestCost = cost; pick = [u, g]; }
         }

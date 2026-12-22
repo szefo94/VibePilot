@@ -1,19 +1,20 @@
 /**
- * The three Toybox places: maps as data. An `arena` for the collision engine and the room seam (sim/solids.js,
+ * The Toybox places: maps as data. An `arena` for the collision engine and the room seam (sim/solids.js,
  * world/bedroom/index.js enterRoom), and what the mission puts in it (index.js). What is only looked at is in scenery.js.
  *
  *   arena      { id, room, floor, ceiling, solids, flags: [] }; an open-air place also has `edge` { x, z, top }: past it
  *              the plane is turned back (player/flight.js), well before it meets the invisible shell
  *   solids     primitives of sim/solids.js with a `color`; `hidden` ones are solid but drawn by scenery.js in a better shape
- *   sky        world/sky.js holdSky: `light` changes the day preset, `dome` leaves the sky open
+ *   sky        world/sky.js holdSky: `light` changes the day preset, `dome` leaves the sky open; without one, the Bedroom's (world/bedroom/look.js)
  *   starts     [x, y, z, heading]: the first begins the mission; after a crash the plane comes back at the nearest
- *   marbles    the trail of task 1, in flying order: it shows the way through the place
+ *   marbles    the trail of task 1, in flying order: it shows the way through the place; `coins`: they are arcade coins there
  *   targets    task 2, by kind (toys.js) · boss: task 3 (bosses.js) · toys: the three hidden ones
  *   tasks      { points, target }: score.js. Targets were set from the scripted flights of tests/toybox-browser.mjs
  *
  * Every y here is measured from the floor. Scale as in the Bedroom: 1 m is 330 units, the plane is fly-sized.
  */
 import { groundLevel } from '../config.js';
+import { BEDROOM } from '../sim/bedroom.js';
 import { HARD, SOFT } from '../sim/solids.js';
 
 const F = groundLevel;
@@ -147,4 +148,29 @@ const playground = {
     tasks: [{ points: 30, target: 60 }, { points: 35, target: 80 }, { points: 35, target: 75 }],
 };
 
-export const MAPS = Object.freeze({ room, sandbox, playground });
+// --- The gamer's bedroom -----------------------------------------------------------------------------------------------
+/** The multiplayer Bedroom's own room, furniture and fan (sim/bedroom.js), with a few more things to fly round. */
+const gamer = {
+    arena: {
+        id: 'toybox-gamer', room: BEDROOM.room, floor: F, ceiling: BEDROOM.ceiling, fan: BEDROOM.fan, flags: [],
+        solids: [
+            ...BEDROOM.solids,
+            box('shelf.board', -377, 330, 60, 70, 12, 300, 0xa87a50), box('shelf.books.0', -384, 342, 170, 52, 74, 60, 0xd23b46), box('shelf.books.1', -384, 342, 108, 52, 62, 44, 0x3fb6c9), box('shelf.console', -380, 342, 0, 60, 18, 90, 0x2a2c38),
+            ball('shelf.globe', -378, 372, -66, 24, 0x5fa8e8),
+            box('amp', 366, 0, 350, 76, 120, 110, 0x2a2c38), turned('guitar', 372, 0, 470, 34, 250, 80, 0, 0xd8412f, { hidden: true }),
+            box('speaker.w', -140, 297, 778, 44, 84, 40, 0x2a2c38), box('speaker.e', 140, 297, 778, 44, 84, 40, 0x2a2c38),
+            cyl('bin', -355, 0, 470, 38, 74, 0x4b5068), turned('skateboard', 330, 6, -90, 44, 14, 170, 0.25, 0xf0862e),
+            cyl('can.0', -300, 0, 560, 14, 50, 0x9dff5a), cyl('can.1', -262, 0, 548, 14, 50, 0xff3d9a),
+        ],
+    },
+    coins: true,
+    starts: up([[330, 120, -720, 0], [-240, 420, 520, 2.8], [250, 480, -300, -0.6]]),
+    marbles: up([[330, 116, -590], [330, 108, -470], [322, 100, -340], [262, 98, -200], [160, 92, -70], [48, 96, 70], [-10, 96, 210], [-40, 84, 350], [-44, 66, 480], [-66, 46, 610], [-150, 45, 700], [-275, 45, 712],
+        [-330, 110, 610], [-335, 220, 450], [-280, 350, 290], [-230, 470, 130], [-200, 580, -40], [-120, 600, -220], [-20, 500, -390], [90, 360, -530]]),
+    targets: { kind: 'invader', march: 95, at: up([[-150, 480, 430], [-50, 480, 430], [50, 480, 430], [150, 480, 430], [-150, 400, 430], [-50, 400, 430], [50, 400, 430], [150, 400, 430]]) },
+    boss: { kind: 'vacuum', path: up([[-320, 0, -290], [0, 0, -285], [-20, 0, -115], [-180, 0, 0], [-180, 0, 275], [-312, 0, 300], [-335, 0, 0]]) },
+    toys: up([[0, 370, 807], [-330, 40, -700], [120, 775, 0]]),
+    tasks: [{ points: 30, target: 60 }, { points: 35, target: 80 }, { points: 35, target: 75 }],
+};
+
+export const MAPS = Object.freeze({ room, sandbox, playground, gamer });

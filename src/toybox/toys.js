@@ -1,5 +1,5 @@
 /**
- * The hostile toys of a Toybox mission: tin soldiers, wind-up trucks and wasps — and what the bosses share with them.
+ * The hostile toys of a Toybox mission: tin soldiers, wind-up trucks, wasps and pixel invaders — and what the bosses share with them.
  *
  *   spawnTargets(map)    put task 2's targets into the air units → them
  *   makeUnit(o)          one air unit that brings its own behaviour (`think`, called by ai.js): the core shoots it, locks on
@@ -9,6 +9,7 @@
  *   aimPoint(from, speed, lead)   where the player will be when a shot of that speed gets there
  *   along(path, s, out)  the point `s` units along a closed path → the heading there
  *   wasp(colors)         the wasp model, for the queen too
+ *   coin()               the shape of what is collected where the map has `coins` instead of marbles
  *
  * HP counts in points where one gun bullet does BULLET: a missile (80) or a bomb (40) keeps its own damage. Models are
  * baked once per kind and shared; nothing three.js is built when this module loads.
@@ -178,7 +179,48 @@ export function spawnWasp([x, y, z], i, { hp = 50, name = 'Wasp' } = {}) {
     } });
 }
 
+// --- Pixel invaders: out of the arcade game, in rank and file. They step from side to side together, faster the fewer are left ---
+const SPRITE = ['..#.....#..', '...#...#...', '..#######..', '.##.###.##.', '###########', '#.#######.#'], LEGS = [['#.#.....#.#', '...##.##...'], ['..#.....#..', '.##.....##.']];
+/** A sprite as blocks, one for each run of pixels in a row. */
+function voxels(rows, color, cell = 4.4, top = 4) {
+    const out = [];
+    rows.forEach((row, j) => { for (const m of row.matchAll(/#+/g)) out.push(p(box(m[0].length * cell, cell, 10), color, (m.index + m[0].length / 2 - row.length / 2) * cell, (top - j - 0.5) * cell)); });
+    return out;
+}
+function invaders({ at, march }) {
+    const COLORS = [0xff3d9a, 0x5dff7a, 0x2fe0ff, 0xffd23a], squad = [], drill = { x: 0, dir: 1, wait: 40, beat: 0 };
+    /** The whole squad's next step: 12 units to one side, and at the end of the line about turn. */
+    const step = dt => {
+        if ((drill.wait -= dt) > 0) return;
+        drill.wait += 12 + 30 * squad.filter(u => u.hp > 0).length / squad.length;
+        if (Math.abs(drill.x + drill.dir * 12) > march) drill.dir *= -1;
+        drill.x += drill.dir * 12; drill.beat ^= 1;
+    };
+    at.forEach(([x, y, z], i) => {
+        const group = new THREE.Group(), color = COLORS[Math.floor(i / 4) * 2 + i % 2];
+        const body = model(`invader${color}`, () => voxels(SPRITE, color)), legs = LEGS.map((rows, k) => model(`invaderLegs${k}${color}`, () => voxels(rows, color, 4.4, -2)));
+        for (const m of [body, ...legs]) { m.material.emissive.set(color).multiplyScalar(0.35); group.add(m); }
+        legs[1].userData.noHit = true;
+        group.position.set(x, y, z); group.rotation.y = Math.PI;
+        let wait = 130 + i * 37;
+        squad.push(makeUnit({ group, name: 'Pixel invader', hp: 50, color: css(color), labelY: 32, think(au, dt) {
+            if (squad.find(u => u.hp > 0) === au) step(dt); // one beats time for all
+            group.position.x += (x + drill.x - group.position.x) * Math.min(1, 0.35 * dt);
+            legs[0].visible = !drill.beat; legs[1].visible = !!drill.beat;
+            turnTo(group, headingToPlayer(group), 0.03 * dt);
+            if ((wait -= dt) > 0) return;
+            _from.set(0, -8, 14).applyQuaternion(group.quaternion).add(group.position);
+            if (!sees(_from, 420)) { wait = 20; return; }
+            shoot(_from, aimPoint(_from, 0.8), { speed: 0.8, damage: 7, spread: 0.05 });
+            wait = 230 + Math.random() * 110;
+        } }));
+    });
+    return squad;
+}
+const css = n => `#${n.toString(16).padStart(6, '0')}`;
+
 export function spawnTargets({ targets }) {
+    if (targets.kind === 'invader') return invaders(targets);
     if (targets.kind === 'soldier') return targets.at.map(soldier);
     if (targets.kind === 'truck') return Array.from({ length: targets.count }, (_, i) => truck(targets.path, i));
     return targets.at.map((at, i) => spawnWasp(at, i));
@@ -194,6 +236,13 @@ export function lostToy(i) {
     mesh.scale.setScalar(1.15);
     mesh.material.emissive.set(0x554422);
     return mesh;
+}
+/** An arcade coin with a rim and a star-shaped hole punched through its middle, standing on edge. */
+export function coin() {
+    const disc = r => new THREE.Shape().absarc(0, 0, r, 0, Math.PI * 2, false), hole = new THREE.Path(), face = disc(9);
+    for (let i = 0; i <= 10; i++) { const a = i * Math.PI / 5 + Math.PI / 2, r = i % 2 ? 2 : 4.6; hole[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); }
+    face.holes.push(hole);
+    return new THREE.ExtrudeGeometry(face, { depth: 2, bevelEnabled: true, bevelSize: 0.7, bevelThickness: 0.7, bevelSegments: 1, curveSegments: 14 }).translate(0, 0, -1);
 }
 /** A slow turn and bob for what is there to be picked up. */
 export const bob = (mesh, y, t) => { mesh.rotation.y = t * 1.4; mesh.position.y = y + Math.sin(t * 2.2) * 2.5; };

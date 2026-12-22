@@ -1,11 +1,12 @@
 /**
- * The three Toybox bosses. Each has one thing to find out: when, or from where, it can be hurt.
+ * The Toybox bosses. Each has one thing to find out: when, or from where, it can be hurt.
  *
  *   jack    Jack-in-the-Box: the lid shuts out every shot; open, he sways on his spring and throws fans of balls
  *   digger  a toy excavator on the castle's road: its shovel side is armour, its engine at the back is not, nor is the cab from above
  *   queen   the wasp queen: circles over the playground, dives at the plane and calls small wasps
+ *   vacuum  a robot vacuum gone rogue: the batteries standing on its back keep its shield up. Shoot all three, then the robot
  *
- *   spawnBoss(map)   → { unit, name, hint, status() }: status() is what ui/bossHud.js shows (entities/bosses.js bossStatus)
+ *   spawnBoss(map)   → { unit, name, aim(), note(), status() }: status() is what ui/bossHud.js shows (entities/bosses.js bossStatus)
  * Below half its HP a boss is angry: faster, and with more shots.
  */
 import { playBossRoar, playSiren } from '../audio.js';
@@ -156,13 +157,84 @@ function queen(at) {
     return { unit, aim: () => _v.copy(group.position), note: () => (dive > 0 ? 'DIVING — BREAK!' : 'Follow her round and lead your shots') };
 }
 
+function vacuum(path) {
+    const group = new THREE.Group(), R = 58, WHITE = 0xeef0f5, DARK = 0x2b2d38, CELLS = 3, CELL_HP = 130, CORE_HP = 340, SIZE = 1.25;
+    group.scale.setScalar(SIZE);
+    group.add(model('vacuum.body', () => {
+        const out = [p(cyl(R, R, 18, 30), WHITE, 0, 17), p(cyl(R - 5, R, 6, 30), WHITE, 0, 29), p(cyl(R - 2, R - 8, 8, 30), DARK, 0, 5), p(new THREE.CylinderGeometry(R + 3, R + 3, 14, 20, 1, false, -1.2, 2.4), DARK, 0, 17), p(cyl(R - 9, R - 9, 1.6, 28), 0xd5d9e4, 0, 32.6)];
+        for (const s of [-1, 1]) { // side brushes, and eyes that mean it
+            for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; out.push(p(box(2, 1.6, 26), 0xffb648, s * 40 + Math.sin(a) * 13, 2.4, 40 + Math.cos(a) * 13, { ry: a })); }
+            out.push(p(box(15, 6, 3), 0xff3d3d, s * 17, 20, 59, { rz: -s * 0.32, ry: s * 0.27 }), p(cyl(3, 3, 2, 10), DARK, s * 9, 33.6, 40));
+        }
+        return out;
+    }));
+    const ring = model('vacuum.ring', () => [p(new THREE.TorusGeometry(R - 8, 2.4, 6, 40), 0x1c1e28, 0, 33, 0, { rx: Math.PI / 2 })]);
+    ring.userData.noHit = true;
+    const table = new THREE.Group(), hatch = new THREE.Group(); // what turns on its back: the battery sockets, the lidar, and under its lid the core
+    table.position.y = 32; table.add(model('vacuum.table', () => [p(cyl(40, 42, 4, 24), DARK, 0, 2), ...Array.from({ length: CELLS }, (_, i) => { const a = i / CELLS * Math.PI * 2; return p(cyl(14, 14, 4, 14), 0x8e96a3, Math.sin(a) * 27, 5, Math.cos(a) * 27); })]));
+    const core = model('vacuum.core', () => [p(ball(13, 14), 0xff4a3d, 0, 8), p(cyl(15, 15, 3, 18), 0xffb648, 0, 5)]);
+    core.material.emissive.set(0xff2a1a);
+    hatch.add(model('vacuum.lidar', () => [p(cyl(15, 17, 12, 20), WHITE, 0, 12), p(cyl(12.5, 12.5, 3, 18), 0xff3d3d, 0, 19)]));
+    table.add(core, hatch); group.add(table);
+    group.rotation.y = along(path, 0, group.position); shapeOf(group);
+    let s = 0, t = 0, wait = 110, spin = 520, spinning = 0, turn = 0;
+    const cells = Array.from({ length: CELLS }, (_, i) => {
+        const cell = new THREE.Group();
+        cell.add(model('vacuum.cell', () => [p(cyl(11, 11, 34, 16), 0x35c26a, 0, 17), p(cyl(11.2, 11.2, 12, 16), 0x23252e, 0, 6), p(cyl(11, 11, 3, 16), 0xe8b45a, 0, 35), p(cyl(4.5, 4.5, 5, 10), 0xe8b45a, 0, 39), p(box(9, 2.6, 1), 0xffffff, 0, 24, 11), p(box(2.6, 9, 1), 0xffffff, 0, 24, 11)]));
+        cell.scale.setScalar(SIZE); cell.children[0].material.emissive.set(0x0e5a2a);
+        return { cell, at: i / CELLS * Math.PI * 2, unit: makeUnit({ group: cell, name: 'Battery', hp: CELL_HP, color: '#5dff7a', labelY: 54, radius: 22, think() {} }) };
+    });
+    const left = () => cells.filter(c => c.unit.hp > 0).length;
+    const seat = () => {
+        group.updateMatrixWorld(true);
+        for (const c of cells) if (c.unit.hp > 0) { c.cell.position.set(Math.sin(c.at) * 27, 6, Math.cos(c.at) * 27).applyMatrix4(table.matrixWorld); c.cell.rotation.y = group.rotation.y + table.rotation.y + c.at; }
+    };
+    seat();
+    const unit = makeUnit({ group, name: 'Robot vacuum', hp: CORE_HP, color: '#ff5a5a', xp: 400, boss: true, radius: 80,
+        resist: amount => { if (!left()) return amount; clink(_v.copy(group.position).setY(group.position.y + 44)); return 0; },
+        think(au, dt) {
+            t += dt; const n = left(), mad = CELLS - n; // it gets worse with every battery it loses
+            s += (spinning > 0 ? 0 : 0.22 + 0.05 * mad) * dt;
+            const way = along(path, s, group.position);
+            if (spinning > 0) group.rotation.y += 0.16 * dt; else turnTo(group, way, 0.05 * dt);
+            turn += (n ? 0.012 : 0.05) * dt; table.rotation.y = turn;
+            hatch.position.y = Math.min(26, hatch.position.y + (n ? 0 : 0.5) * dt); hatch.rotation.z = hatch.position.y * 0.03;
+            ring.material.emissive.set(n ? 0x2f8cff : 0xff2a2a).multiplyScalar(0.7 + 0.3 * Math.sin(t * (n ? 0.06 : 0.25)));
+            seat();
+            // Every few seconds it stops, spins up and throws what it has swept up all the way round
+            if (spinning > 0) {
+                if ((spinning -= dt) > 0) return;
+                _from.set(group.position.x, group.position.y + 60, group.position.z);
+                const at = aimPoint(_from, 0.7, 0.3), shots = 12 + 2 * mad;
+                if (!state._playerDown) for (let i = 0; i < shots; i++) shoot(_from, at, { speed: 0.7, damage: 8, spread: 0.01, turn: (i + 0.5) / shots * Math.PI * 2 });
+                spin = 430 - 50 * mad; wait = 70;
+                return;
+            }
+            if ((spin -= dt) <= 0) { spinning = 70; playBossRoar(); return; }
+            if ((wait -= dt) > 0) return;
+            _from.set(0, 58, 78).applyQuaternion(group.quaternion).add(group.position);
+            if (!sees(_from, 560)) { wait = 15; return; }
+            const at = aimPoint(_from, 0.85, 0.7);
+            for (let i = -1; i <= 1; i++) shoot(_from, at, { speed: 0.85, damage: 8, spread: 0.02, turn: i * 0.1 });
+            wait = 105 - 10 * mad;
+        } });
+    const aim = () => {
+        let best = null, bestSq = Infinity;
+        for (const c of cells) { const d = c.cell.position.distanceToSquared(plane.position); if (c.unit.hp > 0 && d < bestSq) { bestSq = d; best = c.cell; } }
+        return best ? _v.copy(best.position).setY(best.position.y + 25) : _v.copy(group.position).setY(group.position.y + 50);
+    };
+    return { unit, aim, maxHp: CORE_HP + CELLS * CELL_HP, hp: () => unit.hp + cells.reduce((sum, c) => sum + Math.max(0, c.unit.hp), 0), angry: () => !left(),
+        note: () => (spinning > 0 ? 'SPINNING UP — KEEP AWAY!' : left() ? `Shielded: shoot the batteries on its back (${left()} left)` : 'SHIELD DOWN — FIRE!') };
+}
+
 const ABOUT = {
     jack: { name: 'JACK-IN-THE-BOX', title: 'he only hurts while the lid is up', make: b => jack(b.at) },
     digger: { name: 'TOY DIGGER', title: 'armoured in front', make: b => digger(b.path) },
     queen: { name: 'WASP QUEEN', title: 'and her brood', make: b => queen(b.at) },
+    vacuum: { name: 'ROBOT VACUUM', title: 'shielded by its batteries', make: b => vacuum(b.path) },
 };
 export function spawnBoss({ boss }) {
     const { name, title, make } = ABOUT[boss.kind], made = make(boss), { unit } = made;
     playSiren();
-    return { ...made, name, status: () => (unit.hp > 0 ? { kind: boss.kind, name, title, color: unit.blip.color, hp: Math.max(0, unit.hp), maxHp: unit.maxHp, enraged: angry(unit), phase: 'fight', position: unit.group.position } : null) };
+    return { ...made, name, status: () => (unit.hp > 0 ? { kind: boss.kind, name, title, color: unit.blip.color, hp: Math.max(0, made.hp?.() ?? unit.hp), maxHp: made.maxHp ?? unit.maxHp, enraged: made.angry?.() ?? angry(unit), phase: 'fight', position: unit.group.position } : null) };
 }

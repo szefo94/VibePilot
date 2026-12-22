@@ -41,7 +41,7 @@ async function menu() {
     await page.waitForSelector('.place-card');
     const seen = await page.evaluate(() => ({ cards: [...document.querySelectorAll('.place-card')].map(b => [b.dataset.value, b.getAttribute('aria-pressed'), b.querySelector('.place-stars').textContent]), kind: document.querySelector('[data-action="map-kind"][aria-pressed="true"]').dataset.value,
         difficulty: getComputedStyle(document.querySelector('.difficulty-toggle')).display, summary: document.querySelector('.start-summary').textContent }));
-    check('menu: three places, the page\'s one pressed, no stars yet', seen.cards.length === 3 && seen.cards[1][1] === 'true' && seen.cards.every(c => c[2] === '☆☆☆') && seen.kind === 'toybox', seen);
+    check('menu: four places, the page\'s one pressed, no stars yet', seen.cards.length === 4 && seen.cards[1][1] === 'true' && seen.cards.every(c => c[2] === '☆☆☆') && seen.kind === 'toybox', seen);
     check('menu: no difficulty to choose, the summary names the place', seen.difficulty === 'none' && seen.summary === 'Farm sandbox · Mission', seen.summary);
     await Promise.all([page.waitForURL(/toybox=playground/), page.click('.place-card[data-value="playground"]')]);
     await page.waitForSelector('.place-card');
@@ -65,7 +65,7 @@ async function mission(place) {
     });
     check(`${place}: results with the stars earned, saved for the menu`, end.over && end.on === r.stars && end.rows === 5 && end.saved[place]?.stars === r.stars && end.saved[place].points === r.points, end);
     check(`${place}: it leaves the islands' best score alone`, end.score === null);
-    check(`${place}: ${place === 'playground' ? 'the last place has no next' : 'the next place is offered'}`, end.next === (place !== 'playground'));
+    check(`${place}: ${place === 'gamer' ? 'the last place has no next' : 'the next place is offered'}`, end.next === (place !== 'gamer'));
     await page.evaluate(() => window.__release());
     if (place === 'room') {
         if (shots) { await page.setViewportSize({ width: 1280, height: 720 }); await wait(1500); await page.screenshot({ path: `${shots}/results.png` }); }
@@ -139,7 +139,7 @@ async function layout(tag, context, place) {
 // (the MSL and BOMB buttons of the phone reach towards the middle: the boss's bar must stay clear of them)
 const phone = { viewport: { width: 800, height: 360 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
 const guard = (name, job) => job.catch(e => check(name, false, String(e.message ?? e).slice(0, 400)));
-await Promise.all([guard('menu', menu()), guard('crashes', crashes()), ...['room', 'sandbox', 'playground'].map(p => guard(p, mission(p)))]);
+await Promise.all([guard('menu', menu()), guard('crashes', crashes()), ...['room', 'sandbox', 'playground', 'gamer'].map(p => guard(p, mission(p)))]);
 await Promise.all([guard('desktop', layout('desktop', { viewport: { width: 1280, height: 720 } }, 'room')), guard('phone', layout('phone', phone, 'sandbox'))]);
 check('no page errors', !errors.length, errors.length ? errors.slice(0, 5) : undefined);
 await browser.close();
