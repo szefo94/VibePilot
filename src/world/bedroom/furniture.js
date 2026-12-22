@@ -30,7 +30,7 @@ const up = 50; // the solids' y is the world's, ours the floor's
 /** A castor: two wheels on an axle under a hood, trailing behind its stem. */
 function castor(out, x, z, r, ry, top) {
     const at = inside(out, x, r, z, { ry });
-    for (const s of [-1, 1]) at(cyl(r, r, r * 0.55, 18), 0x34353f, s * r * 0.48, 0, 0, { rz: Math.PI / 2 }), at(cyl(r * 0.55, r * 0.55, r * 0.6, 12), METAL, s * r * 0.48, 0, 0, { rz: Math.PI / 2 }), at(cyl(r * 0.2, r * 0.2, r * 0.66, 8), PLASTIC, s * r * 0.48, 0, 0, { rz: Math.PI / 2 });
+    for (const s of [-1, 1]) at(cyl(r, r, r * 0.55, 14), 0x34353f, s * r * 0.48, 0, 0, { rz: Math.PI / 2 }), at(cyl(r * 0.55, r * 0.55, r * 0.6, 12), METAL, s * r * 0.48, 0, 0, { rz: Math.PI / 2 }), at(cyl(r * 0.2, r * 0.2, r * 0.66, 8), PLASTIC, s * r * 0.48, 0, 0, { rz: Math.PI / 2 });
     at(new THREE.CylinderGeometry(r * 1.1, r * 1.1, r * 0.5, 14, 1, false, -0.6, 2.4), PLASTIC, 0, 0, 0, { rz: Math.PI / 2 });
     if (top > r * 1.6) at(cyl(r * 0.24, r * 0.24, top - r, 8), CHROME, 0, (top - r) / 2, 0);
 }
@@ -284,12 +284,12 @@ export function drawBed(arena, { parts, cloth: cloths, lights, glow }) {
         return { x, y: top + 1 + h * (1 - turn) - Math.max(0, over - 12) - turn * 6, z: back + flat - 12 + Math.sin(turn * Math.PI / 2) * 14 + turn * (6 + waves + h * 0.12), h: h * (1 - turn * 0.5) + waves, s };
     };
     const NAVY = 0x4456a8, LINING = 0xaebcff;
-    cloths.push(cloth(56, 52, (u, v) => { const f = fold(u, v); return [f.x, f.y, f.z]; }, (u, v) => {
+    cloths.push(cloth(50, 46, (u, v) => { const f = fold(u, v); return [f.x, f.y, f.z]; }, (u, v) => {
         const f = fold(u, v), k = 0.55 + 0.6 * Math.min(1, Math.max(0, f.h) / (44 * K)), row = Math.round(v * 60) % 12;
         return rgb(u < 0.075 ? LINING : row === 1 ? PINK : row === 3 ? 0x5fd6ee : NAVY, k);
     }));
     // A knitted throw across the foot of the bed
-    cloths.push(cloth(20, 52, (u, v) => {
+    cloths.push(cloth(16, 42, (u, v) => {
         const s = 150 + v * (flat - 60 + 24 * noise(u * 5, 2)), x = x1 - 118 + u * 108 - s * 0.09 + 6 * Math.sin(s * 0.021), y = top + 10 + heap(x, Math.min(s, flat)) + 3 * ridge(noise(u * 6, s * 0.03));
         if (s <= flat - 12) return [x, y, back + s];
         const over = s - flat + 12, turn = Math.min(1, over / 24);
@@ -333,11 +333,11 @@ export function drawLamp(arena, { parts, lights, glow }) {
         parts.push(put(cyl(4, 4, y1 - y0, 12), BRASS, 0, (y0 + y1) / 2, 0), put(ball(11, 18), BRASS, 0, y0 + 9, 0, { sy: 0.8 }), put(ball(5, 12), BRASS, 0, y0 - 2, 0), put(cyl(9, 5, 7, 16), BRASS, 0, y1 - 8, 0));
         for (const s of arena.solids) if (s.id.startsWith('chandelier.arm')) { // a drawn rod in place of a beam
             const at = inside(parts, s.c[0], s.c[1] + up, s.c[2], { ry: s.yaw });
-            at(tube([[0, -2, -54], [0, -5, -20], [0, 3, 18], [0, 5, 46], [0, -3, 60], [0, -12, 60]], 3.2, 16, 6), BRASS);
+            at(tube([[0, -2, -54], [0, -5, -20], [0, 3, 18], [0, 5, 46], [0, -3, 60], [0, -12, 60]], 3.2, 10, 6), BRASS);
         } else if (s.id.startsWith('chandelier.trinket')) { // a bulb in a small shade
             const [x, y, z] = [s.c[0], s.c[1] + up, s.c[2]];
             parts.push(put(cyl(1, 1, 16, 6), PLASTIC, x, y + 29, z), put(new THREE.CylinderGeometry(6, 16, 14, 20, 1, true), 0x3a3b47, x, y + 13, z), put(new THREE.CylinderGeometry(5.6, 15.6, 13.6, 20, 1, true).scale(-1, 1, 1), 0xffd58a, x, y + 13, z), put(cyl(5, 6, 6, 14), BRASS, x, y + 21, z));
-            lights.push(put(ball(8.5, 16), 0xffd58a, x, y + 1, z, { sy: 1.15 }));
+            lights.push(put(ball(8.5, 10), 0xffd58a, x, y + 1, z, { sy: 1.15 }));
         }
     }
     if (stem || lamp) glow.push({ at: [0, 823, 0], w: 620, h: 620, color: AMBER, k: 0.5, rx: Math.PI / 2 }, { at: [0, 1.5, 0], w: 620, h: 700, color: AMBER, k: 0.22, rx: -Math.PI / 2 });
