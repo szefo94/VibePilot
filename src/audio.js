@@ -293,6 +293,16 @@ export function playBeamHum(seconds, vol = 1) {
         return last;
     });
 }
+/** A bulb or a mirror ball breaking: a burst of high splinters. */
+export function playGlass(vol = 1) {
+    counted('glass');
+    play(t => { let last = null; [2900, 4100, 3400, 5200, 2500].forEach((f, i) => { last = sweep(t + i * 0.035, 'triangle', f, f * 0.8, 0.12, 0.07 * vol, 0.16); }); heldNoise(t, 0.3, vol, 'highpass', 3000, 5000, 0.6, 0.16); return last; });
+}
+/** Thunder over the attic (toybox/rooms/atticPlay.js): a crack and a long roll. */
+export function playThunder(vol = 1) {
+    counted('thunder');
+    play(t => { heldNoise(t, 0.35, vol, 'lowpass', 1600, 500, 0.5, 0.22); return heldNoise(t + 0.15, 2.6, vol, 'lowpass', 240, 70, 0.6, 0.5); });
+}
 /** The phoenix's nova: a rising whoosh as the ring of fire bursts out. */
 export function playNova(vol = 1) {
     counted('nova');

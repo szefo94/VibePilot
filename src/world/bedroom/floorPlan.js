@@ -9,7 +9,7 @@
  *
  * Painted from the primitives the collision engine runs on (the arena row's own `solids`): the shell, then every footprint
  * in ascending order of its top, so the highest surface at a point is the one seen from above — shaded by that height,
- * soft pieces (bedding, curtains) tinted warm — then the fan's ring, the two flag sites in the team colours, the walls.
+ * soft pieces (bedding, curtains) tinted warm, one with `plan: false` (a roof) left out — then the fan's ring, the two flag sites in the team colours, the walls.
  * Canvas only: nothing three.js is built here, and nothing at all at module load but constants.
  */
 import { SOFT } from '../../sim/solids.js';
@@ -41,7 +41,7 @@ export function bakeFloorPlan(arena) {
     ctx.fillRect(0, 0, w, h);
 
     // Footprints, the lowest top first: the highest surface at a point is painted last
-    const order = arena.solids.map((p, i) => ({ p, i, top: topOf(p) })).sort((a, b) => a.top - b.top || a.i - b.i);
+    const order = arena.solids.filter(p => p.plan !== false).map((p, i) => ({ p, i, top: topOf(p) })).sort((a, b) => a.top - b.top || a.i - b.i);
     for (const { p, top } of order) {
         const l = 30 + 50 * (top - floor) / (ceiling - floor);
         ctx.fillStyle = p.m === SOFT ? `hsl(30, 35%, ${l}%)` : `hsl(0, 0%, ${l}%)`;

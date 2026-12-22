@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Toybox: the Stormy attic
+- **A sixth place** (`?toybox=attic`, `src/toybox/rooms/attic*.js`), played with light. A storm blew the fuse: by lightning and by the plane's torch, fetch the spare one and carry it to the fuse box. The power brings back the pull cords.
+- **Three lamps** to light by flying through their cords. Each keeps its corner lit and draws moths that smother it; shoot them, or fly into them.
+- **Count Brolly**, a bat made of an umbrella, can only be hurt in light. Lure him to a lamp and pull its cord (the lamp bursts afterwards; one lit in vain goes out and can be used again); shoot the cloth off the mirror ball, whose wandering spots stun him; open the skylight, and the morning burns the silk off his ribs.
+- **Painted light** (`atticLight.js`): lamps, torch, mirror ball, lightning and sun are sums in the materials' shader, not three.js lights, so nothing is recompiled when one goes on. The lightning is a single soft flash, weaker with reduced motion.
+- **Floor plan:** a solid with `plan: false` (the roof) is left out of the minimap.
+
 ### Toybox: the Bathroom
 - **A fifth place** (`?toybox=bathroom`, `src/toybox/rooms/bathroom*.js`) where every task leaves something behind for the next one. The tin fleet lies keel up in an empty bath; shoot the wheels of **both taps** and the bath fills, the boats right themselves and foam covers them.
 - **The fleet:** foam swallows shots. The **shower lever** on the wall washes it off for a while, and the falling water pushes the plane down; a missile or a bomb blows it away too.

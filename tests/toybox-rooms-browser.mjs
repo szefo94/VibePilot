@@ -1,8 +1,8 @@
 // Toybox places in files of their own (src/toybox/rooms) in a browser: each is flown from start to finish by the scripted
 // pilot, and what one step does to the next is checked by hand — the consequences the missions are built on.
 // Run with `npm run test:toybox-rooms`; set BROWSER_PATH to a Chromium-based browser (see browser-probes.mjs).
-//   node tests/toybox-rooms-browser.mjs --shots=DIR   also saves screenshots of the bathroom's stages
-/* global B: writable -- the page's own helpers, set by bathroom() */
+//   node tests/toybox-rooms-browser.mjs --shots=DIR   also saves screenshots of the stages
+/* global B: writable -- the page's own helpers, set by bench() */
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright-core';
 import { flyMission } from './helpers/toyboxPilot.mjs';
@@ -47,9 +47,9 @@ async function mission(place, stages) {
     await page.context().close();
 }
 
-/** The bathroom's chain, step by step: what is armour, what is hidden, what kills, before and after each switch. */
-async function bathroom() {
-    const page = await open('bathroom', shots ? { width: 1280, height: 720 } : undefined);
+/** A page in `place` for checks by hand, with the helpers in window.B → { page, shot }. */
+async function bench(place) {
+    const page = await open(place, shots ? { width: 1280, height: 720 } : undefined);
     await page.evaluate(async () => {
         const [{ _toyboxDebug: T }, { simulate }, { state }, { plane }, { beginHits }, { airUnits }] = await Promise.all(['toybox/index.js', 'game/simulation.js', 'state.js', 'player/plane.js', 'combat/hits.js', 'entities/registry.js'].map(m => import(`/src/${m}`)));
         // The plane is parked high in a corner; a shot is dealt where it is told
@@ -62,7 +62,12 @@ async function bathroom() {
         const { renderer, scene, camera } = await import('/src/core/scene.js'), { drawParticles } = await import('/src/effects/particles.js');
         camera.position.set(from[0], from[1] - 50, from[2]); camera.lookAt(to[0], to[1] - 50, to[2]); drawParticles(); scene.updateMatrixWorld(true); renderer.render(scene, camera); return renderer.domElement.toDataURL('image/jpeg', 0.9); }, [from, to]);
         (await import('node:fs')).writeFileSync(`${shots}/${name}.jpg`, Buffer.from(data.split(',')[1], 'base64')); };
+    return { page, shot };
+}
 
+/** The bathroom's chain, step by step: what is armour, what is hidden, what kills, before and after each switch. */
+async function bathroom() {
+    const { page, shot } = await bench('bathroom');
     const dry = await page.evaluate(() => { B.run(1); const r = B.T.run.room; return { level: r.bath.level, hurt: r.fleet.map(u => B.hit(u, 1)), wet: r.bath.wet({ x: 0, y: 0, z: 355 }) }; });
     check('bathroom: the tub is dry, and a boat turned over takes no harm', dry.level === 40 && dry.hurt.every(h => h === 0) && !dry.wet, dry);
     await shot('bathroom-1-dry', [330, 420, 30], [-60, 60, 400]);
@@ -96,8 +101,43 @@ async function bathroom() {
     await page.context().close();
 }
 
+/** The attic's chain: what is dark, what brings light, and what light does to the moths and to the bat. */
+async function attic() {
+    const { page, shot } = await bench('attic');
+    await page.evaluate(() => { Object.assign(B, { room: () => B.T.run.room.attic, bat: () => B.T.run.room.attic.bat,
+        go(at, sec = 0.1) { const was = B.park; B.park = [at.x, at.y, at.z]; B.run(sec); B.park = was; }, // fly to a point and back out of it
+        async fire(at) { const { bullets } = await import('/src/entities/registry.js'), s = Object.assign(new THREE.Object3D(), { life: 5, velocity: new THREE.Vector3(), userData: {} }); s.position.copy(at); bullets.push(s); B.T.boss().tick(1); bullets.splice(bullets.indexOf(s), 1); } }); B.park = [600, 250, 0]; });
+    const dark = await page.evaluate(() => { B.run(1); const r = B.room(); B.go({ x: 636, y: 240, z: -130 }); return { power: r.powered, lit: r.lamps.map(l => l.on), task: B.T.run.task }; });
+    check('attic: no power, no lamp, and the box does nothing without the fuse', !dark.power && dark.lit.every(l => !l) && dark.task === 0, dark);
+    await shot('attic-1-dark', [620, 380, -60], [-300, 200, 60]);
+    const power = await page.evaluate(() => { B.go(B.T.goal().clone()); const held = B.T.stage().count(); B.run(0.2); B.go(B.T.goal().clone()); B.run(1); return { held, power: B.room().powered, task: B.T.run.task }; });
+    check('attic: the fuse brings the power back', power.held === '1/2' && power.power && power.task === 1, power);
+    const moths = await page.evaluate(() => { const lamp = B.room().lamps[0]; B.go(lamp.cord); const n = B.T.units().length; B.park = [-600, 300, 60]; B.run(12); const k = lamp.k, one = B.T.units()[0]; for (const u of B.T.units()) B.hit(u, 99); B.run(1); return { on: lamp.on, n, dimmed: k, dead: one.hp <= 0, after: lamp.k, task: B.T.run.task }; });
+    check('attic: a lamp brings moths, they smother it, and without them it shines again', moths.on && moths.n === 3 && moths.dimmed < 0.5 && moths.dead && moths.after === 1 && moths.task === 1, moths);
+    await page.evaluate(() => { B.go(B.room().lamps[1].cord); B.run(6); }); await shot('attic-2-moths', [180, 340, -10], [-60, 262, -230]);
+    const swat = await page.evaluate(() => { const n = B.T.units().length, c = B.T.run.crashes; B.state._graceTimer = 0; B.go(B.T.units()[0].group.position.clone(), 0.02); return { n, now: B.T.units().length, crashed: B.T.run.crashes - c, down: B.state._playerDown }; });
+    check('attic: a moth flown into is gone, the plane is not', swat.now === swat.n - 1 && !swat.crashed && !swat.down, swat);
+    const woken = await page.evaluate(() => { for (const u of B.T.units()) B.hit(u, 99); B.go(B.room().lamps[2].cord); for (const u of B.T.units()) B.hit(u, 99); B.run(0.2); const r = B.room(), was = r.lamps.every(l => !l.on); B.run(2); return { task: B.T.run.task, was, dark: r.lamps.every(l => l.k === 0), power: r.powered, hurt: B.hit(B.T.boss().unit, 5) }; });
+    check('attic: the third lamp wakes the bat; he puts the lights out, and in the dark nothing hurts him', woken.task === 2 && woken.was && woken.dark && !woken.power && woken.hurt === 0, woken);
+    const vain = await page.evaluate(() => { const l = B.room().lamps[0]; B.bat().unit.group.position.set(-560, 200, 0); B.go(l.cord, 0.02); const on = l.on, stunned = B.bat().stunned; B.bat().unit.group.position.set(-560, 200, 0); for (let i = 0; i < 40; i++) { B.bat().unit.group.position.x = -560; B.run(0.1); } return { on, stunned, off: !l.on, whole: !l.broken }; });
+    check('attic: a lamp lit with him far away is wasted, but not lost', vain.on && !vain.stunned && vain.off && vain.whole, vain);
+    const lured = await page.evaluate(() => { const l = B.room().lamps[0]; B.bat().unit.group.position.set(l.at.x - 200, l.at.y - 60, l.at.z); B.go(l.cord, 0.05); B.run(0.3); const r = { stunned: B.bat().stunned, hurt: B.hit(B.bat().unit, 5) }; return r; });
+    await shot('attic-3-stunned', [470, 380, -150], [220, 330, 60]);
+    const burst = await page.evaluate(() => { B.run(9.5); const l = B.room().lamps[0]; return { broken: l.broken, stunned: B.bat().stunned, phase: B.bat().fight.index }; });
+    check('attic: near a lamp the light holds him and he can be hurt; when he comes to, that lamp is broken for good', lured.stunned && lured.hurt === 50 && burst.broken && !burst.stunned && burst.phase === 0, { ...lured, ...burst });
+    const ball = await page.evaluate(async () => { const b = B.bat(), l = B.room().lamps[1]; b.unit.group.position.set(l.at.x + 150, l.at.y, l.at.z + 60); B.go(l.cord, 0.05); B.hit(b.unit, 99); B.run(0.2); const phase = b.fight.index, broken = B.room().lamps.every(o => o.broken), knot = !!b.trigger?.() || !!B.T.boss().trigger(); await B.fire(B.T.goal()); let stuns = 0, was = false; for (let i = 0; i < 300; i++) { B.run(0.1); if (b.stunned && !was) stuns++; was = b.stunned; } return { phase, broken, knot, spinning: B.room().spinning, stuns, hp: b.unit.hp }; });
+    check('attic: the lamps are gone, and the spots of the mirror ball catch him again and again', ball.phase === 1 && ball.broken && ball.knot && ball.spinning && ball.stuns >= 2, ball);
+    await page.evaluate(() => { for (let i = 0; i < 200 && !B.bat().stunned; i++) B.run(0.1); }); await shot('attic-4-ball', [330, 330, -290], [-60, 280, 60]);
+    const dawn = await page.evaluate(async () => { const b = B.bat(); for (let i = 0; i < 200 && b.fight.index === 1; i++) { if (b.stunned) B.hit(b.unit, 99); B.run(0.1); } B.run(1.5); const r = { phase: b.fight.index, ball: B.room().dropped, before: B.hit(b.unit, 1) }; await B.fire(B.T.goal()); B.run(4); return { ...r, dawn: B.room().dawn, hurt: B.hit(b.unit, 1), stunned: b.stunned }; });
+    check('attic: the ball is down and only the open skylight bares him, for good', dawn.phase === 2 && dawn.ball && dawn.before === 0 && dawn.dawn === 1 && dawn.hurt === 10 && !dawn.stunned, dawn);
+    await shot('attic-5-dawn', [-300, 330, -240], [180, 260, 160]);
+    const over = await page.evaluate(() => { B.hit(B.bat().unit, 999); B.run(1); return { done: B.T.run.done, left: B.airUnits.length }; });
+    check('attic: the mission ends with him', over.done && over.left === 0, over);
+    await page.context().close();
+}
+
 const guard = (name, job) => job.catch(e => check(name, false, String(e.message ?? e).slice(0, 500)));
-await Promise.all([guard('bathroom mission', mission('bathroom', 3)), guard('bathroom chain', bathroom())]);
+await Promise.all([guard('bathroom mission', mission('bathroom', 3)), guard('bathroom chain', bathroom()), guard('attic mission', mission('attic', 3)), guard('attic chain', attic())]);
 check('no page errors', !errors.length, errors.length ? errors.slice(0, 5) : undefined);
 await browser.close();
 console.log(failures ? `${failures} failed` : 'all passed');
