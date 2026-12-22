@@ -6,6 +6,7 @@
  * drawn off the seeded stream (core/offSeed.js). Multiplayer has its own radio (src/mp).
  */
 import { fxRandom } from '../core/offSeed.js';
+import { settings } from '../core/settings.js';
 import { state } from '../state.js';
 import { onHook } from './hooks.js';
 import { RULES } from './rules.js';
@@ -49,7 +50,7 @@ onHook('playerKill', () => {
 onHook('frame', rawDelta => {
     if (state.isPaused || state.awaitingStart || state.isGameOver) return;
     quiet = Math.max(0, quiet - rawDelta);
-    if (!launched && state._gameElapsed > 6 * 60) { launched = true; command('launch'); }
+    if (!launched && state._gameElapsed > 6 * 60) { launched = true; if (!settings.freakyMode) command('launch'); } // the Plot opens with its own briefing
     const hurt = state.planeHP < 0.3 * state.maxHP, edge = !!state._edgeTurn;
     if (hurt && !wasHurt) command('hurt');
     if (edge && !wasEdge) command('edge');

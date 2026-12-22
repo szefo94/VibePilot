@@ -92,6 +92,8 @@
     <link rel="modulepreload" href="src/entities/contract.js">
     <link rel="modulepreload" href="src/game/progression.js">
     <link rel="modulepreload" href="src/entities/bosses.js">
+    <link rel="modulepreload" href="src/game/questData.js">
+    <link rel="modulepreload" href="src/ui/portraits.js">
     <link rel="modulepreload" href="src/game/session.js">
     <link rel="modulepreload" href="src/world/world.js">
     <link rel="modulepreload" href="src/ui/terrainMap.js">
@@ -128,7 +130,7 @@
     <link rel="modulepreload" href="src/game/respawn.js">
     <link rel="modulepreload" href="src/controls/layoutLabel.js">
     <link rel="modulepreload" href="src/entities/groundUnits.js">
-    <link rel="modulepreload" href="src/game/questData.js">
+    <link rel="modulepreload" href="src/game/storySave.js">
     <link rel="modulepreload" href="src/world/landMode.js">
     <link rel="modulepreload" href="src/world/landscape.js">
     <link rel="modulepreload" href="src/sim/heightField.js">
@@ -284,6 +286,8 @@
             <button type="button" data-action="touch-preset" data-value="pro">Wheels</button>
             <button type="button" data-action="touch-preset" data-value="hybrid">Hybrid</button>
         </div>
+        <!-- What the Plot's characters have said (ui/questHud.js); hidden until somebody speaks -->
+        <details id="story-log" hidden><summary>Story log</summary><div tabindex="0" role="region" aria-label="What was said"></div></details>
         <!-- hints follow the input in use (ui/promptHints.js); the text here shows until the scripts run -->
         <div class="menu-hint" data-prompts="pause">Esc resume · Tab move · Enter select</div>
     </div>
@@ -305,11 +309,10 @@
             <div class="skill-toggle map-kinds" role="group" aria-label="Map">
                 <span class="skill-toggle-label">Map</span>
                 <button type="button" data-action="map-kind" data-value="islands">Islands</button>
-                <button type="button" data-action="map-kind" data-value="toybox">Toybox</button>
+                <button type="button" data-action="map-kind" data-value="bedroom">Bedroom</button>
             </div>
             <p class="menu-sub map-kind-hint"></p>
-            <!-- ui/mapPicker.js puts the islands' seed chooser here; the Toybox's places (ui/startFlow.js) -->
-            <div class="place-list" role="group" aria-label="Place" hidden></div>
+            <!-- ui/mapPicker.js puts the islands' seed chooser here -->
             <div class="menu-buttons menu-row"><button type="button" class="start-next" data-action="step" data-value="mode">Next: mode ▶</button></div>
         </section>
         <section class="start-step" data-step="mode" aria-label="Choose the mode" hidden>
@@ -320,7 +323,12 @@
         </section>
         <section class="start-step start-fly" data-step="fly" aria-label="Ready" hidden>
             <p class="menu-sub start-summary"></p>
-            <div class="skill-toggle difficulty-toggle" role="group" aria-label="Difficulty">
+            <!-- The Plot's chapter: any chapter reached so far (ui/startFlow.js) -->
+            <div class="story-chapter" role="group" aria-label="Chapter" hidden>
+                <div class="skill-toggle"><button type="button" data-action="chapter" data-value="-1" aria-label="Previous chapter">◀</button><span class="chapter-name" aria-live="polite"></span><button type="button" data-action="chapter" data-value="1" aria-label="Next chapter">▶</button></div>
+                <p class="chapter-part"></p>
+            </div>
+            <div class="skill-toggle" role="group" aria-label="Difficulty">
                 <span class="skill-toggle-label">Difficulty</span>
                 <button type="button" data-action="difficulty" data-value="easy">Easy</button>
                 <button type="button" data-action="difficulty" data-value="normal">Normal</button>
@@ -366,7 +374,7 @@
                 </select>
             </label>
             <label><span>Ace Hunt (Shift+<span data-key-label="aceSpawn">H</span>)</span> <input type="checkbox" data-setting="aceHunt"></label>
-            <label><span>Freaky mode: a monster story — quests leading to giant bosses (<span data-key-label="bossSummon">K</span> summons one)</span> <input type="checkbox" data-setting="freakyMode"></label>
+            <label><span>Freaky mode: a story in ten chapters, each ending with a giant boss (<span data-key-label="bossSummon">K</span> summons one)</span> <input type="checkbox" data-setting="freakyMode"></label>
             <label><span>Time of day (<span data-key-label="dayNight">T</span>)</span>
                 <select data-setting="timeOfDay">
                     <option value="day">Day</option>

@@ -1182,11 +1182,17 @@ body.menu-open #parasite-warning { display: none; }
 body.touch #parasite-warning { white-space: normal; width: min(420px, 60vw); text-align: center; font-size: 13px; }
 
 /* Freaky mode quests (ui/questHud.js): radio comms and banners (the objective is in #objective) */
-#quest-comms { --speaker: #9fe8ff; position: fixed; left: 50%; bottom: 215px; transform: translateX(-50%); z-index: 115; width: min(560px, 80vw); pointer-events: none;
-    padding: 8px 12px; background: rgba(0, 8, 12, 0.82); border: 1px solid var(--speaker); border-left-width: 4px; border-radius: 3px;
-    font: 14px 'Share Tech Mono', 'Courier New', monospace; color: #e8f6ff; box-shadow: 0 0 16px color-mix(in srgb, var(--speaker) 35%, transparent); }
+/* The talking heads: on the left above the minimap, clear of the plane, the boss frame and the objective */
+#quest-comms { --speaker: #9fe8ff; position: fixed; left: 12px; bottom: calc(max(10px, env(safe-area-inset-bottom)) + min(400px, 42vmin) + 10px); z-index: 115; width: min(430px, 36vw); min-height: 128px; box-sizing: border-box; pointer-events: none;
+    display: grid; grid-template-columns: 104px 1fr; align-items: start; gap: 12px; padding: 7px;
+    background: linear-gradient(90deg, rgba(0, 8, 12, 0.9), rgba(0, 8, 12, 0.72)); border: 1px solid var(--speaker); border-left-width: 4px; border-radius: 3px;
+    font: 14px/1.35 'Share Tech Mono', 'Courier New', monospace; color: #e8f6ff; box-shadow: 0 0 16px color-mix(in srgb, var(--speaker) 35%, transparent); }
+#quest-comms.in { animation: comms-in 0.28s cubic-bezier(.2, 1.2, .4, 1); }
+@keyframes comms-in { from { opacity: 0; transform: translateX(-24px) scaleY(0.15); } }
+#quest-comms .qc-face { display: block; width: 104px; height: 120.6px; border-radius: 2px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--speaker) 60%, #000), 0 0 12px color-mix(in srgb, var(--speaker) 30%, transparent); }
+#quest-comms .qc-body { padding: 2px 4px 2px 0; min-width: 0; }
 #quest-comms[hidden] { display: none; }
-#quest-comms .qc-who { display: flex; align-items: baseline; gap: 8px; margin-bottom: 3px; }
+#quest-comms .qc-who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; margin-bottom: 4px; }
 #quest-comms .qc-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--speaker); box-shadow: 0 0 8px var(--speaker); animation: boss-blink 0.8s steps(2) infinite; }
 #quest-comms .qc-name { font-weight: bold; color: var(--speaker); letter-spacing: 0.1em; }
 #quest-comms .qc-role { font-size: 11px; opacity: 0.65; }
@@ -1200,9 +1206,25 @@ body.touch #parasite-warning { white-space: normal; width: min(420px, 60vw); tex
 #quest-banner.arc .qb-name { color: #ffd23a; font-size: clamp(24px, 5vw, 44px); }
 body.menu-open #quest-comms, body.menu-open #quest-banner { display: none; }
 /* Reduced motion: the banner comes without its scale-in */
-@media (prefers-reduced-motion: reduce) { body:not(.motion-on) #quest-banner { animation: none; } }
-body.reduced-motion #quest-banner { animation: none; }
-body.touch #quest-comms { bottom: auto; top: 30%; width: min(440px, 62vw); font-size: 12px; }
+@media (prefers-reduced-motion: reduce) { body:not(.motion-on) #quest-banner, body:not(.motion-on) #quest-comms { animation: none; } }
+body.reduced-motion #quest-banner, body.reduced-motion #quest-comms { animation: none; }
+body.touch #quest-comms { left: calc(max(8px, env(safe-area-inset-left)) + 30vmin + 8px); bottom: auto; top: 31%; width: min(400px, 47vw); /* between the radar and the weapon buttons */ min-height: 0; grid-template-columns: 62px 1fr; gap: 9px; padding: 5px; font-size: 12px; }
+body.touch.boss-up #quest-comms { top: calc(max(4px, env(safe-area-inset-top)) + 146px); } /* under the boss frame, which says the objective too */
+body.touch.boss-up:has(#quest-comms:not([hidden])) #objective { visibility: hidden; }
+body.touch #quest-comms .qc-face { width: 62px; height: 71.9px; }
+/* What was said, in the pause menu */
+#story-log { width: min(560px, 84vw); margin: 10px auto 0; text-align: left; font: 13px/1.4 'Share Tech Mono', 'Courier New', monospace; color: #cfe3ea; }
+#story-log[hidden] { display: none; }
+#story-log summary { cursor: pointer; text-align: center; color: var(--hud-primary); letter-spacing: 0.12em; }
+#story-log summary:focus-visible { outline: 2px solid var(--hud-amber); outline-offset: 2px; }
+#story-log div { text-transform: none; letter-spacing: normal; text-shadow: none; font-size: 13px; max-height: 28vh; overflow-y: auto; margin-top: 6px; padding: 6px 10px; background: rgba(0, 8, 12, 0.7); border: 1px solid rgba(0, 255, 136, 0.25); }
+#story-log p { margin: 0 0 6px; }
+/* The start menu's chapter (the Plot) */
+.story-chapter { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.story-chapter[hidden] { display: none; }
+.story-chapter > div { display: flex; align-items: center; gap: 8px; }
+.story-chapter .chapter-name { min-width: min(300px, 56vw); text-align: center; color: #ffd23a; }
+.story-chapter .chapter-part { margin: 0; font-size: 12px; opacity: 0.75; }
 
 /* First-flight controls hint (ui/firstFlightHint.js): a small panel at the top centre, once per input mode. Only the
    box takes the pointer (a click or tap on it dismisses it); it sits under every alert and every menu. */

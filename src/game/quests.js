@@ -1,10 +1,12 @@
 /**
- * Freaky mode is a plot: arcs of quests (game/questData.js) that build up to a boss finale.
+ * Freaky mode is a plot: ten chapters of quests (game/questData.js, flown in order), each building up to a boss finale.
  *
  *   flow      Freaky mode on → after a short wait the first quest is briefed (a radio message), its goal is shown in
  *             the tracker, a beacon of light stands over the objective and its targets are marked on the minimap.
  *             Completing it pays XP and briefs the next; the arc's last step is its boss. Beating the boss completes
  *             the arc (a bonus) and the next arc begins; after all of them a harder act starts over.
+ *   story     what is said goes out with the events as `say` (the briefing, what follows a quest, the outro, the calls
+ *             during the finale); the next quest waits until it has been said. The chapter reached is saved (storySave.js).
  *   targets   a destroy quest aims at units of that kind that already exist (the nearest ones); only when too few
  *             are left does it spawn new ones. A base quest takes the nearest enemy base, or builds a new one.
  *   variants  a step with several variants takes the first whose targets exist right now.
@@ -34,13 +36,14 @@ import { addXP } from './progression.js';
 import { scoreElement } from '../ui/dom.js';
 import { onHook, runHooks } from './hooks.js';
 import { RULES } from './rules.js';
-import { ARCS, SPEAKERS } from './questData.js';
+import { ARCS, ECHO, speakerOf, talkSeconds } from './questData.js';
+import { loadStory, saveStory } from './storySave.js';
 
 export const QUEST = Object.freeze({ firstDelay: 8 * 60, nextDelay: 6 * 60, bossReturn: 45 * 60, questXp: 220, arcXp: 600, pickupRadius: 16, actHp: 0.35 });
 const AIR = new Set(['helicopter', 'fighter', 'ac130', 'tanker']);
 
 let quest = null;        // the current quest: { arc, arcIndex, step, title, text, speaker, goal, act }
-let order = [], arcPos = 0, stepIdx = 0, act = 1, wait = QUEST.firstDelay, place = null, returnIn = 0;
+let { chapter: arcPos, act } = loadStory(), stepIdx = 0, fresh = true, wait = QUEST.firstDelay, place = null, returnIn = 0;
 const items = [];        // collect quests: { mesh, pos, taken }
 let beacon = null, nextItemId = 1;
 let authority = true, pilotsFn = () => [plane.position], newBases = true, remote = null;
@@ -53,9 +56,9 @@ export function setQuestOptions({ newBases: nb = true } = {}) { newBases = nb; }
 
 const alive = u => (u.group ? u.hp > 0 && airUnits.includes(u) : u.userData.hp > 0 && !!u.parent);
 const posOf = u => (u.group ? u.group.position : groundUnitWorldPos(u));
+const bossHp = g => (g.hpMul ?? 1) * (1 + QUEST.actHp * (act - 1));
 const kindOf = u => (u.group ? u.type : u.userData.type);
 const near = (list, p) => list.sort((a, b) => posOf(a).distanceToSquared(p) - posOf(b).distanceToSquared(p));
-const shuffled = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(([, v]) => v);
 
 // --- Places --------------------------------------------------------------------------------------------------------
 /** A gentle patch of low land 600–1300 from `from` (for spawned ground units), or null. */
@@ -151,8 +154,8 @@ function resolve(v) {
             items.push(makeItem(new THREE.Vector3(x, y, z), g.item));
         }
     } else if (g.type === 'boss') {
-        const kind = ARCS[order[arcPos]].boss;
-        const au = spawnBoss(kind, { near: place, hpMul: 1 + QUEST.actHp * (act - 1) });
+        const kind = ARCS[arcPos].boss;
+        const au = spawnBoss(kind, { near: place, hpMul: bossHp(g) });
         g.boss = au; g.kind = kind;
         if (!au) returnIn = 10 * 60; // nowhere to appear yet (or another boss is up): try again shortly
     }
@@ -207,28 +210,34 @@ function setBeacon(p) {
 
 // --- The flow --------------------------------------------------------------------------------------------------------
 function begin() {
-    if (!order.length) order = ['water', 'heat', ...shuffled(ARCS.slice(2).map(a => a.id))].map(id => ARCS.findIndex(a => a.id === id));
-    const arc = ARCS[order[arcPos]], variants = arc.steps[stepIdx];
+    const arc = ARCS[arcPos], variants = arc.steps[stepIdx];
     const v = variants.find(viable) ?? variants[0];
-    quest = { arc: arc.name, arcIndex: arcPos, arcCount: ARCS.length, step: stepIdx, steps: arc.steps.length, title: v.title, text: v.text, speaker: SPEAKERS[v.speaker], speakerKey: v.speaker, act, goal: null };
+    // A flight that starts in the middle of the story opens with where it stands; a new round with why it goes on
+    const opening = stepIdx > 0 ? [] : arcPos === 0 ? (act > 1 ? ECHO : []) : fresh && arc.recap ? [arc.recap] : [];
+    fresh = false;
+    quest = { arc: arc.name, arcIndex: arcPos, arcCount: ARCS.length, step: stepIdx, steps: arc.steps.length, title: v.title, text: v.say.map(l => l[2]).join(' '), speaker: speakerOf(v.say[0][0]), speakerKey: v.say[0][0], act, goal: null,
+        say: [...opening, ...v.say], after: v.after ?? [] };
     quest.goal = resolve(v);
     runHooks('questEvent', 'start', quest);
 }
 function complete() {
-    const g = quest.goal, last = stepIdx === ARCS[order[arcPos]].steps.length - 1;
+    const g = quest.goal, last = stepIdx === ARCS[arcPos].steps.length - 1;
     const xp = QUEST.questXp * act;
     state.score += xp; scoreElement.textContent = state.score; addXP(xp);
-    runHooks('questEvent', 'complete', { ...quest, xp });
+    let said = quest.after;
+    runHooks('questEvent', 'complete', { ...quest, xp, say: said });
     for (const t of g.targets ?? []) { if (t.group) t.questTarget = false; else t.userData.questTarget = false; }
     clearItems();
     if (last) {
         const bonus = QUEST.arcXp * act;
         state.score += bonus; scoreElement.textContent = state.score; addXP(bonus);
-        runHooks('questEvent', 'arcComplete', { ...quest, xp: bonus });
+        said = ARCS[arcPos].outro;
+        runHooks('questEvent', 'arcComplete', { ...quest, xp: bonus, say: said });
         stepIdx = 0; place = null;
-        if (++arcPos >= order.length) { arcPos = 0; act++; order = []; }
+        if (++arcPos >= ARCS.length) { arcPos = 0; act++; }
+        saveStory({ chapter: arcPos, act });
     } else stepIdx++;
-    quest = null; wait = QUEST.nextDelay;
+    quest = null; wait = Math.max(QUEST.nextDelay, talkSeconds(said) * 60); // the next briefing after the last word
 }
 
 /** Every simulation step (ai.js). */
@@ -249,8 +258,8 @@ export function updateQuests(dt) {
     if (!quest) { if ((wait -= dt) <= 0) begin(); setBeacon(null); return; }
     const g = quest.goal;
     if (g.type === 'boss' && returnIn > 0 && (returnIn -= dt) <= 0) {
-        g.boss = spawnBoss(g.kind, { near: place, hpMul: 1 + QUEST.actHp * (act - 1) });
-        if (g.boss) runHooks('questEvent', 'bossReturn', quest); else returnIn = 10 * 60;
+        g.boss = spawnBoss(g.kind, { near: place, hpMul: bossHp(g) });
+        if (g.boss) { runHooks('questEvent', 'bossReturn', quest); call('back'); } else returnIn = 10 * 60;
     }
     const p = progress(g);
     quest.done = p.done; quest.need = p.need;
@@ -258,17 +267,35 @@ export function updateQuests(dt) {
     if (p.done >= p.need) complete();
 }
 
+/** Somebody's remark on the finale: a line of the chapter's `fight`. */
+function call(event, stage = 0) {
+    const f = ARCS[arcPos].fight, line = event === 'stage' ? f.stages?.[stage] : f[event];
+    if (line) runHooks('questEvent', 'call', { ...quest, say: [line] });
+}
 onHook('bossEvent', (event, au) => {
     const g = quest?.goal;
     if (!g || g.type !== 'boss' || au !== g.boss) return;
     if (event === 'defeat') g.defeated = true;
     if (event === 'escape') returnIn = QUEST.bossReturn; // it will be back
+    if (['stage', 'enrage', 'reborn', 'escape'].includes(event)) call(event, au.boss.phases?.stage);
+    if (event === 'guard') call('stage', au.boss.phases.stage - 1); // a body stage ends without a banner: guarded again
 });
 onSettingChange((key, on) => {
     if (key !== 'freakyMode') return;
     if (on && !quest) wait = Math.min(wait, QUEST.firstDelay);
-    if (!on) { clearItems(); setBeacon(null); if (quest) { quest = null; wait = QUEST.firstDelay; } }
+    if (!on) { clearItems(); setBeacon(null); if (quest) { quest = null; wait = QUEST.firstDelay; } runHooks('questEvent', 'stop', null); }
 });
+
+/** The story so far, for the start menu: { chapter, best, act } (chapters from 0). */
+export const storyStatus = () => ({ ...loadStory(), chapter: arcPos, act });
+/** The start menu: fly chapter `n` next, one already reached. */
+export function chooseChapter(n) {
+    const { best } = loadStory();
+    if (quest || !Number.isInteger(n) || n < 0 || n > best) return false;
+    arcPos = n; stepIdx = 0; place = null; fresh = true;
+    saveStory({ chapter: n, act });
+    return true;
+}
 
 /** The quest in progress (for the HUD, the minimap and tests), or null. */
 export function questStatus() {
@@ -302,7 +329,7 @@ export const kindOfTarget = kindOf;
 export function questSnapshot() {
     if (!quest) return null;
     const p = progress(quest.goal), f = focus(quest.goal), r1 = v => +v.toFixed(1);
-    return { arc: quest.arc, step: quest.step, steps: quest.steps, act: quest.act, title: quest.title, text: quest.text, speaker: quest.speakerKey,
+    return { arc: quest.arc, arcIndex: quest.arcIndex, step: quest.step, steps: quest.steps, act: quest.act, title: quest.title, text: quest.text, speaker: quest.speakerKey,
         objective: goalText(quest.goal, p), done: p.done, need: p.need, focus: f ? [r1(f.x), r1(f.y), r1(f.z)] : null,
         items: items.map(i => [i.id, i.kind, r1(i.pos.x), r1(i.pos.y), r1(i.pos.z), i.taken ? 1 : 0]),
         targets: (quest.goal.targets ?? []).filter(alive).map(t => { const q = posOf(t); return [r1(q.x), r1(q.z)]; }) };
@@ -310,7 +337,7 @@ export function questSnapshot() {
 /** Others: show the host's quest (null clears it). */
 export function applyQuestSnapshot(s) {
     if (!s) { remote = null; clearItems(); return; }
-    remote = { ...s, speaker: SPEAKERS[s.speaker] ?? SPEAKERS.command, focus: s.focus ? new THREE.Vector3(...s.focus) : null };
+    remote = { ...s, speaker: speakerOf(s.speaker), focus: s.focus ? new THREE.Vector3(...s.focus) : null };
     const seen = new Set();
     for (const [id, kind, x, y, z, taken] of s.items) {
         seen.add(id);
@@ -321,4 +348,4 @@ export function applyQuestSnapshot(s) {
     for (let i = items.length - 1; i >= 0; i--) if (!seen.has(items[i].id)) { scene.remove(items[i].mesh); items.splice(i, 1); }
 }
 /** Others: the quest event to show, built from the host's snapshot. */
-export const remoteQuestEvent = s => ({ ...s, speaker: SPEAKERS[s.speaker] ?? SPEAKERS.command });
+export const remoteQuestEvent = s => ({ ...s, speaker: speakerOf(s.speaker) });

@@ -452,7 +452,16 @@ All menus work with mouse, keyboard (Tab, Enter/Space, Esc), touch and gamepad.
 
 ### Freaky mode: quest story and bosses
 
-Freaky mode (start menu toggle) turns the run into a quest story: arcs of four quests, each ending with a giant boss. K summons a boss at once.
+Freaky mode (the **Plot** mode in the start menu) is one story in ten chapters, flown in order. Each chapter is four quests and ends with a giant boss. K summons a boss at once.
+
+A low note is heard under the islands every 47 seconds, and it wakes things that should sleep. Commander Cole and Dr. Voss want to know who is ringing the Bell; Casimir Rook of Meridian, a private army, seems to be; a man who will not show his face knows more than he says.
+
+- **Talking heads:** whoever speaks is shown on a small screen above the minimap, drawn in code (`src/ui/portraits.js`): moods, blinking, a mouth that follows the text. They brief a quest, react when it is done and comment on the boss fight as its stages fall. Aces and wingmen have a face too, behind a visor.
+- **Progress is saved** in the browser when a chapter is finished. The last step of the start menu shows the chapter to fly, with ◀ ▶ for any chapter already reached. A flight that starts later in the story opens with a one-line recap.
+- **Story log:** the pause menu lists what has been said in this flight.
+- After chapter 10 the story starts again, with tougher bosses.
+
+The script is data: `src/game/questData.js`.
 
 | Boss | Where it appears | Attacks |
 |---|---|---|
@@ -476,7 +485,7 @@ Freaky mode (start menu toggle) turns the run into a quest story: arcs of four q
 
 ### Mission & Feedback
 
-- **Objective panel** (above the ammo bars): the one place for what to do next. With a Freaky mode quest running it shows the quest (act, arc, step, title, objective with a progress bar, distance and bearing to its beacon); otherwise the nearest base not yet eliminated, with units left, distance and a bearing arrow. Bases conquered sit underneath either way. Eliminate every base for **Mission complete** (+1000 score).
+- **Objective panel** (above the ammo bars): the one place for what to do next. With a Freaky mode quest running it shows the quest (chapter, step, title, objective with a progress bar, distance and bearing to its beacon); otherwise the nearest base not yet eliminated, with units left, distance and a bearing arrow. Bases conquered sit underneath either way. Eliminate every base for **Mission complete** (+1000 score).
 - **Threats:** a red arc at the screen edge points to where a hit came from. PULL UP, CEILING, BOUNDARY and LOW HP warnings blink before they end the run.
 - **Lock-on reticle:** green or orange for hostiles, blue ("NON-HOSTILE") for tankers and balloons. Missiles home on exactly what the reticle shows.
 - **Feedback:** an engine hum and wind follow airspeed. Kills flash the hit marker gold with a confirm sound. Explosion size depends on the weapon.

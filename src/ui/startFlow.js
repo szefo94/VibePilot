@@ -8,7 +8,7 @@
  *         islands, the Toybox's mission. Online ones are rooms on the multiplayer server: choosing one
  *         opens its room picker (src/mp/rooms.js) with that mode and this map preselected for a new room. The Plot is never a room
  *         mode: the quest story stays single-player (D-18).
- *   fly   What was chosen, the difficulty, Start.
+ *   fly   What was chosen, the Plot's chapter (any one reached so far, game/storySave.js), the difficulty, Start.
  * Start (Enter, a gamepad's Start) flies the choices shown from any step. A room page has its map and mode from the room:
  * it opens on the last step with no way back to the others (lockStartFlow) — "Rooms" picks another.
  *
@@ -18,6 +18,8 @@
 import { onSettingChange, setSetting, settings } from '../core/settings.js';
 import { offBackGuard } from '../game/session.js';
 import { PLACES, bestOf, placeOf, totalStars } from '../toybox/catalog.js';
+import { ARCS, PARTS } from '../game/questData.js';
+import { chooseChapter, storyStatus } from '../game/quests.js';
 import { mapName } from './mapPicker.js';
 
 const menu = document.getElementById('start-menu');
@@ -38,7 +40,7 @@ const MAP_HINT = {
  */
 const MODES = [
     { id: 'conquest', label: 'Conquest', hint: 'Take the hostile bases one by one', maps: ['islands'] },
-    { id: 'plot', label: 'Plot', tag: 'Freaky mode', hint: 'A monster story · quests leading to giant bosses', maps: ['islands'] },
+    { id: 'plot', label: 'Plot', tag: 'Freaky mode', hint: 'A story in ten chapters · each one ends with a giant boss', maps: ['islands'] },
     { id: 'free', label: 'Free flight', hint: 'No enemies · fly around the room', maps: ['bedroom'] },
     { id: 'mission', label: 'Mission', hint: PLACE.steps.join(' → '), maps: ['toybox'] },
     { id: 'tdm', online: true, label: 'Team deathmatch', hint: 'Red vs Blue · bots fill the teams', maps: ['islands'] },
@@ -112,6 +114,18 @@ function renderPlaces() {
 function renderSummary() {
     if (locked) return; // the room page's own line (lockStartFlow)
     menu.querySelector('.start-summary').textContent = `${mapTitle()} · ${byId(localMode()).label}`;
+    renderChapter();
+}
+/** The Plot's chapter line: where the story goes on, and ◀ ▶ over the chapters already reached. */
+function renderChapter() {
+    const box = menu.querySelector('.story-chapter');
+    box.hidden = locked || localMode() !== 'plot';
+    if (box.hidden) return;
+    const { chapter, best, act } = storyStatus(), arc = ARCS[chapter];
+    box.querySelector('.chapter-name').textContent = `Chapter ${chapter + 1} · ${arc.name}`;
+    box.querySelector('.chapter-part').textContent = `Part ${arc.part + 1}: ${PARTS[arc.part]}${act > 1 ? ` · round ${act}` : ''}`;
+    const [prev, next] = box.querySelectorAll('button');
+    prev.disabled = chapter <= 0; next.disabled = chapter >= best;
 }
 
 /** A local mode: Conquest and the Plot are the Freaky mode setting; then on to Start. */
@@ -150,6 +164,7 @@ export function lockStartFlow(summary) {
     locked = true;
     menu.classList.add('start-locked');
     menu.querySelector('.start-summary').textContent = summary;
+    menu.querySelector('.story-chapter').hidden = true;
     showStep('fly', { focus: !menu.hidden });
 }
 
@@ -158,6 +173,7 @@ menu.addEventListener('click', e => {
     if (!b || b.disabled) return;
     const { action, value } = b.dataset;
     if (action === 'step') showStep(value);
+    else if (action === 'chapter') { chooseChapter(storyStatus().chapter + Number(value)); renderChapter(); }
     else if (action === 'map-kind') chooseMap(value);
     else if (action === 'place') chooseMap('toybox', value);
     else if (action === 'mode') {
