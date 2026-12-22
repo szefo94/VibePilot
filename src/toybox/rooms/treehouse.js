@@ -75,4 +75,5 @@ export default {
     map, build: buildTreehouse, stages: { ladder, waves, boss },
     bosses: { magpie: { name: 'THE MAGPIE', title: 'what shines is hers', make: () => spawnMagpie(current) } },
     step(dt, s, run) { hutOf(run).step(s); },
+    downs: (p, r, run) => run.room.hut?.blocks(p, r) ?? false,
 };
