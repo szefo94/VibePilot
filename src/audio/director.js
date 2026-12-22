@@ -27,7 +27,7 @@ import { songOf } from './songs.js';
 import { setTuning } from './tuning.js';
 import { panOf } from './where.js';
 
-const TOYBOX = new URLSearchParams(location.search).get('toybox');
+const params = new URLSearchParams(location.search), TOYBOX = params.get('toybox') ?? (params.has('bedroom') ? 'room' : null); // the ?bedroom fly-through is a child's room too
 const PLACE = TOYBOX === null ? 'islands' : TOYBOX, SONG = songOf(PLACE);
 const HOT = 0.55, COOL = 0.2, COOLING = 0.045; // heat a second: a lone fight's music lasts some ten seconds past the last shot
 const AHEAD = 0.35; // seconds of music handed over in advance: a slow frame is not heard

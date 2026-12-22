@@ -269,7 +269,16 @@ const attic = {
         { i: 'strings', arp: '0.0.1.1.2.2.', at: 64, v: 0.18, from: 2, rev: 0.3 },
         { i: 'taiko', drum: ['X...........', 'X.......x...'], v: 0.36, from: 2, rev: 0.4 },
     ] },
-    boss: { ...room.boss, bpm: 156 },
+    boss: { bpm: 156, steps: 12, bars: ['Dm', 'Dm', 'Gm', 'Gm', 'A7', 'A7', 'Dm', 'Dm', 'Bb', 'Bb', 'F', 'F', 'Gm', 'Gm', 'A7', 'A7'], parts: [
+        { i: 'tuba', bass: ['r---........', '5---........'], at: 33, v: 0.46 },
+        { i: 'pizz', chord: '....x...x...', at: 62, v: 0.28, rev: 0.4 },
+        { i: 'choir', chord: 'x-----------', at: 62, v: 0.2, rev: 0.6 },
+        { i: 'musicBox', v: 0.34, rev: 0.6, dly: 0.2, tune: 'D6:8 A5:4 F6:8 D6:4 Bb5:8 D6:4 G6:12 E6:8 C#6:4 G6:4 E6:4 C#6:4 D6:4 F6:4 A6:4 D6:12 D6:8 F6:4 Bb6:8 F6:4 C6:8 F6:4 A6:12 Bb6:4 G6:4 D6:4 Bb5:4 D6:4 G6:4 E6:4 G6:4 C#6:4 A5:12' },
+        { i: 'taiko', drum: ['X...........', 'X.......x.x.'], v: 0.48, rev: 0.5 },
+        { i: 'wood', drum: 'x...o.x.o...', v: 0.13, pan: 0.4, rev: 0.5 },
+        { i: 'strings', arp: ['0.1.2.3.2.1.', '0.1.2.1.2.1.'], at: 57, v: 0.28, from: 2, rev: 0.3 },
+        { i: 'brass', bass: ['r-----------', '............'], at: 38, v: 0.28, from: 2, rev: 0.4 },
+    ] },
     win: { bpm: 100, steps: 12, bars: ['F', 'G', 'A', 'A'], parts: [
         { i: 'musicBox', v: 0.34, rev: 0.6, tune: 'C6:4 F6:4 A6:4 B6:4 G6:4 D6:4 C#6:4 E6:4 A6:12 -:4' },
         { i: 'pad', chord: ['x-----------', 'x-----------', 'x-----------', '------------'], at: 57, v: 0.4, rev: 0.6 },
@@ -277,6 +286,42 @@ const attic = {
     ] },
 };
 
-export const SONGS = { islands, room, sandbox, playground, gamer, bathroom, attic };
+/** Grandpa's workshop: he whistles while he works; the clockwork ticks along in swing. */
+const workshop = {
+    fly: { bpm: 118, swing: 0.22, bars: ['G', 'G', 'C', 'C', 'D7', 'D7', 'G', 'G', 'Em', 'Em', 'A7', 'A7', 'C', 'D7', 'G', 'G'], parts: [
+        { i: 'whistle', v: 0.14, rev: 0.35, on: '01', tune: 'D5:4 G5:4 B5:2 D6:2 B5:4 G5:8 D5:8 E5:4 G5:4 C6:2 E6:2 C6:4 G5:12 -:4 A5:4 C6:4 F#5:4 A5:4 D6:6 C6:2 A5:8 B5:4 D6:4 G5:4 B5:4 D5:12 -:4 '
+            + 'E5:4 G5:4 B5:4 E6:4 B5:8 G5:8 C#6:4 A5:4 E6:4 C#6:4 A5:12 -:4 G5:4 C6:4 E6:4 G6:4 F#6:4 D6:4 C6:4 A5:4 G5:14 -:2 -:16' },
+        { i: 'upright', bass: ['r-----..5-----..', 'r-----..5---3---'], at: 31, v: 0.46 },
+        { i: 'uke', chord: '....x-......x-x-', at: 65, v: 0.2, pan: -0.3 },
+        { i: 'wood', drum: 'x...o...x...o...', v: 0.12, pan: 0.45, rev: 0.2 },
+        { i: 'pizz', arp: ['0...1...2...1...', '0...2...1.2.3...'], at: 60, v: 0.18, pan: 0.25, on: '10' },
+        { i: 'brush', drum: '....x..o....x..o', v: 0.12, from: 1 },
+        { i: 'hat', drum: ['x.......x.......', 'x.......x...x.x.'], v: 0.07, from: 1, pan: 0.3 },
+        { i: 'tuba', bass: 'r--.....5--.....', at: 31, v: 0.24, from: 1 },
+        { i: 'kick', drum: 'X...X...X...X...', v: 0.4, from: 2 },
+        { i: 'snareSoft', drum: ['....x.......x...', '....x.......x.xx'], v: 0.24, from: 2 },
+        { i: 'marimba', arp: '0.1.2.1.0.1.2.3.', at: 67, v: 0.16, from: 2, pan: -0.2 },
+    ] },
+    boss: { bpm: 140, bars: ['Gm', 'Gm', 'Eb', 'Eb', 'Cm', 'Cm', 'D7', 'D7', 'Gm', 'Gm', 'F', 'F', 'Eb', 'Eb', 'D7', 'D7'], parts: [
+        { i: 'tuba', bass: 'r---5---r---5---', at: 31, v: 0.46 },
+        { i: 'taiko', drum: ['X.......X.......', 'X.......X.x.x...'], v: 0.5, rev: 0.25 },
+        { i: 'hatOpen', drum: '....X.......X...', v: 0.14, rev: 0.4, pan: 0.35 },
+        { i: 'wood', drum: 'x.oox.oox.oox.oo', v: 0.14, pan: -0.4 },
+        { i: 'pizz', arp: ['0.1.2.1.3.2.1.2.', '0.1.2.1.0.1.2.3.'], at: 62, v: 0.32, rev: 0.2 },
+        { i: 'strings', v: 0.26, rev: 0.3, on: '01', tune: 'G5:4 D5:4 G5:4 Bb5:4 D6:8 Bb5:8 Bb5:4 G5:4 Eb5:4 G5:4 Bb5:16 C6:4 G5:4 C6:4 Eb6:4 C6:8 G5:8 F#5:4 A5:4 C6:4 D6:4 F#5:12 -:4 '
+            + 'D6:4 Bb5:4 G5:4 Bb5:4 D6:16 C6:4 A5:4 F5:4 A5:4 C6:16 Bb5:4 G5:4 Eb5:4 G5:4 Bb5:8 Eb6:8 D6:4 C6:4 A5:4 F#5:4 D5:12 -:4' },
+        { i: 'kick', drum: 'X...X...X...X...', v: 0.5, from: 2 },
+        { i: 'snareSoft', drum: ['..x...x...x...x.', '..x...x...x.xxxx'], v: 0.24, from: 2 },
+        { i: 'brass', bass: ['r-----------....', '................'], at: 43, v: 0.28, from: 2, rev: 0.3 },
+    ] },
+    win: { bpm: 118, bars: ['C', 'D7', 'G', 'G'], parts: [
+        { i: 'whistle', v: 0.18, rev: 0.4, tune: 'E5:4 G5:4 C6:4 E6:4 F#6:4 D6:4 A6:8 G6:28 -:4' },
+        { i: 'uke', chord: ['x-x-x-x-x-x-x-x-', 'x-x-x-x-x-x-x-x-', 'x---------------', '................'], at: 65, v: 0.26 },
+        { i: 'tuba', bass: ['r---5---r---5---', 'r---5---r---5---', 'r---------------', '................'], at: 31, v: 0.4 },
+        { i: 'snareSoft', drum: ['....x.......x...', '....x...x.x.xxxx', 'X...............', '................'], v: 0.26 },
+    ] },
+};
+
+export const SONGS = { islands, workshop, room, sandbox, playground, gamer, bathroom, attic };
 /** The song of a Toybox place; a new place without its own borrows the child's room until it has one. */
 export const songOf = place => (Object.hasOwn(SONGS, place) ? place : place === 'islands' ? 'islands' : 'room');

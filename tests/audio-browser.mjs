@@ -30,7 +30,9 @@ async function checks() {
     check('silentBeforeAGesture', silent.song === undefined, silent);
     await page.keyboard.press('Shift');
     check('calmMusicStarts', await until(s => s.song === 'islands' && s.section === 'fly' && s.notes > 12), await status());
-    check('engineRuns', await page.waitForFunction(async () => (await import('./src/audio.js')).engineSoundStarted()).then(() => true, () => false));
+    const engine = () => page.evaluate(async () => (await import('./src/audio.js')).engineSoundStarted());
+    for (let i = 0; i < 60 && !(await engine()); i++) await page.waitForTimeout(200); // (waitForFunction does not await an async check)
+    check('engineRuns', await engine());
     await page.evaluate(async () => { const { _soundDebug } = await import('./src/audio/director.js'); _soundDebug.warm(1); });
     check('aFightHasItsMusic', await until(s => s.section === 'fight'), await status());
     await page.evaluate(async () => { const B = await import('./src/entities/bosses.js'); B.setRemoteBossStatus(() => ({ kind: 'kaiju', name: 'x', title: 'x', color: '#fff', hp: 10, maxHp: 100, enraged: true, phase: 'fight', position: new THREE.Vector3() })); });
@@ -64,7 +66,7 @@ async function record() {
     // The music, offline: each entry is a list of [section, level, bars] played one after the other
     const TOUR = [['fly', 0, 8], ['fly', 1, 16], ['fly', 2, 8], ['boss', 1, 8], ['boss', 2, 8], ['win', 2, 4]];
     const LISTS = { 'islands-menu': [['menu', 1, 16]], 'islands-flight': [['fly', 0, 8], ['fly', 1, 8], ['fly', 1, 16]], 'islands-fight': [['fight', 2, 32]], 'islands-boss': [['boss', 1, 16], ['boss', 2, 8], ['win', 2, 4]],
-        room: TOUR, sandbox: TOUR, playground: TOUR, gamer: TOUR, bathroom: TOUR, attic: TOUR };
+        room: TOUR, sandbox: TOUR, playground: TOUR, gamer: TOUR, bathroom: TOUR, attic: TOUR, workshop: TOUR };
     for (const [name, list] of Object.entries(LISTS)) if (chosen(name)) await save(`music-${name}`, await page.evaluate(async ([song, list]) => {
         const { createPlayer, kit } = await import('./src/audio/player.js'), { SONGS } = await import('./src/audio/songs.js'), S = await import('./src/audio/samples.js'), { buildDesk } = await import('./src/audio/mixer.js');
         const secs = list.map(([s, , bars]) => { const { bpm, steps = 16 } = SONGS[song][s]; return bars * steps * 15 / bpm; }), notes = list.flatMap(([s]) => kit(song, s)).concat([['crash', 0]]);

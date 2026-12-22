@@ -1,7 +1,7 @@
 /**
  * What a place sounds like when nothing happens: a quiet bed, and small sounds of its own now and then.
  *   islands: the sea when flying low over it, crickets over land at night · indoors: the room, a clock, a dripping tap, a
- *   computer · outdoors: birds. A Toybox place without an entry gets the plain room.
+ *   computer, rain on the attic's roof · outdoors: birds. A Toybox place without an entry gets the plain room.
  */
 import { fxRandom, fxRange } from '../core/offSeed.js';
 import { audible, ctx, effects } from './mixer.js';
@@ -39,7 +39,8 @@ const PLACES = {
     playground: { beds: ['wind'], mix: () => [0.018], now: [birds] },
     gamer: { beds: ['computer'], mix: () => [0.04], now: [beeps] },
     bathroom: { beds: ['room'], mix: () => [0.035], now: [drip] },
-    attic: { beds: ['wind'], mix: () => [0.02], now: [creak] },
+    attic: { beds: ['rain', 'wind'], mix: () => [0.05, 0.02], now: [creak] },
+    workshop: { beds: ['room'], mix: () => [0.035], now: [clock, creak] },
 };
 let beds = null, due = [], updateAt = 0;
 /** Once per rendered frame. `air`: { low 1 at the ground … 0 high up, water 1 over the sea … 0 inland, night }. */
