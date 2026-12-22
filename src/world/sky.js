@@ -88,8 +88,9 @@ let held = null; // a room's sky ({ fogDensity, horizon, background }) while one
 /** Apply a preset: sky uniforms, fog, background, lights, water. While a room's sky is held only the key is recorded. */
 export function applyTimeOfDay(key) {
     current = key;
-    if (held) return;
-    const P = PRESETS[key] || PRESETS.day;
+    if (!held) applyPreset(PRESETS[key] || PRESETS.day);
+}
+function applyPreset(P) {
     uniforms.uZenith.value.set(P.zenith); uniforms.uHorizon.value.set(P.horizon); uniforms.uHaze.value.set(P.haze);
     uniforms.uMountain.value.set(P.mountain); uniforms.uCloud.value.set(P.cloud); uniforms.uClouds.value = P.clouds; uniforms.uStars.value = P.stars;
     uniforms.uSunDir.value.set(...P.sunDir).normalize(); uniforms.uDisc.value.set(P.disc); uniforms.uGlow.value.set(P.glow); uniforms.uDiscSize.value = P.discSize;
@@ -105,10 +106,15 @@ export function applyTimeOfDay(key) {
 }
 export const timeOfDay = () => current;
 
-/** Hold the sky of a room (fog, background; the dome is hidden), or null to release it: the Settings' time of day returns. */
+/**
+ * Hold the sky of a room (fog, background; the dome is hidden), or null to release it: the Settings' time of day returns.
+ * `held.light`: changes to the day preset, lights included, for a place with a light of its own; `held.dome`: it is
+ * open to the sky, so the dome stays (src/toybox/places.js).
+ */
 export function holdSky(preset) {
     held = preset ?? null;
     if (!held) { applyTimeOfDay(current); return; }
+    if (held.light) applyPreset({ ...PRESETS.day, ...held.light });
     scene.fog.density = held.fogDensity; scene.fog.color.set(held.horizon);
     if (!colorModeEnabled()) scene.background = new THREE.Color(held.background); // colour mode keeps its own black background
 }
@@ -118,7 +124,7 @@ export function updateSky(rawDelta) {
     dome.position.copy(camera.position);
     uniforms.uTime.value += rawDelta;
     waterUniforms.uTime.value = uniforms.uTime.value;
-    dome.visible = !held && !colorModeEnabled();
+    dome.visible = (!held || !!held.dome) && !colorModeEnabled();
     aimSun(uniforms.uSunDir.value, plane.position, camera.getWorldDirection(_ahead).setY(0).normalize());
     updateForests(uniforms.uTime.value, !held);
 }

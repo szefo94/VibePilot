@@ -4,6 +4,9 @@
  * a limited colour palette per unit, everything joined per piece. Sizes match the old box models, so collision
  * radii, pivots and gameplay are unchanged. Every geometry here is built once and shared (markShared).
  *
+ * These are what units collide with, and what is drawn of them from afar; near by they are drawn as the detailed looks
+ * of entities/looks/, in the same colours, so the change is not seen (core/batches.js batchLook).
+ *
  * Coordinates are in each unit's local frame before its scale: +Z is forward (where barrels point), +Y is up.
  */
 import { bake, part, profile } from '../core/meshkit.js';
@@ -18,9 +21,9 @@ const top = (pts, height, c, t = {}) => part(profile(pts.map(([x, z]) => [x, -z]
 const shared = parts => markShared(bake(parts));
 
 // --- Palettes ---
-const OLIVE = 0x5b6a3a, OLIVE_D = 0x46522c, OLIVE_L = 0x6f7e48, TRACK = 0x2b2b27, WHEEL = 0x3a3a34, GUNMETAL = 0x3c3f3d;
-const NAVY = 0x5d6671, NAVY_D = 0x40464e, DECK = 0x3b4046, SUPER = 0x8a929a, BOOT = 0x6b2a25, WHITE = 0xe6e3da, YELLOW = 0xd8b43a, GLASS = 0x2b5d6e;
-const CONCRETE = 0x8a8778, ASPHALT = 0x39393b, HANGAR = 0x7c8474, HANGAR_D = 0x596055;
+const OLIVE = 0x5d6b3a, OLIVE_D = 0x454f2c, OLIVE_L = 0x66743f, TRACK = 0x2b2b27, WHEEL = 0x3a3a34, GUNMETAL = 0x3c3f3d;
+const NAVY = 0x7d8993, NAVY_D = 0x4d565f, DECK = 0x474b50, SUPER = 0x8f9da8, BOOT = 0x852d23, WHITE = 0xe6e3da, YELLOW = 0xd8b43a, GLASS = 0x2b5d6e;
+const CONCRETE = 0x8a8778, ASPHALT = 0x39393b, HANGAR = 0x82907f, HANGAR_D = 0x5a665b;
 
 // --- Tank (scale 3): hull, turret on its pivot (y 1.38), barrel on the barrel pivot -------------------------
 const TANK_BODY = [[-2.9, -0.2], [2.35, -0.2], [3.0, 0.22], [2.25, 0.76], [-2.75, 0.76], [-3.0, 0.32]]; // glacis front, sloped rear
@@ -75,7 +78,7 @@ export const aaBarrelGeo = shared([-0.28, 0.28].flatMap(x => [
 ]));
 
 // --- Truck (scale 2.5): cab, canvas-covered cargo bed, six wheels --------------------------------------------
-const TRUCK = 0x5f6440, CANVAS = 0x6f6c4c;
+const TRUCK = 0x83754a, CANVAS = 0x6f7951;
 export const truckGeo = shared([
     box(1.7, 0.22, 6.4, TRACK, { y: 0.02 }),                                             // chassis
     side([[1.9, 0.25], [3.35, 0.25], [3.35, 0.72], [2.6, 0.95], [1.9, 0.95]], 1.6, TRUCK), // sloped hood
@@ -192,7 +195,7 @@ export const carrierGeo = shared([
 
 // --- Air units (scaled ×3 by airUnits.js) -------------------------------------------------------------------------
 // Fighter: +Z forward (airUnits.js turns them with lookAt)
-const JET = 0x55606e, JET_D = 0x3e4752, JET_L = 0x6f7b89;
+const JET = 0x6288a4, JET_D = 0x3b5c7a, JET_L = 0x6a91ae;
 /** A fin: side profile [[z, y]…], then canted `cant` rad outward about the fuselage axis (Z). */
 const fin = (pts, thick, c, x, y, cant) => part(profile(pts, thick).rotateY(-Math.PI / 2).rotateZ(cant), c, { x, y });
 /** One wing from its root and tip chords (x = span, z = leading/trailing edge); mirror with s = -1. */
@@ -210,7 +213,7 @@ export const fighterGeo = shared([
     box(0.35, 0.35, 1.6, GUNMETAL, { x: 0.9, y: 0.1, z: 5.2 }),                                           // gun fairing
 ]);
 // Helicopter: the model faces +X inside airUnits.js's rotated inner group; here +Z is forward (the inner group turns it)
-const HELI = 0x4a5240, HELI_D = 0x353b2e;
+const HELI = 0x68763f, HELI_D = 0x5a6638;
 export const heliBodyGeo = shared([
     side([[-3.5, -1.3], [3, -1.3], [5, -0.3], [4, 1.3], [-2.5, 1.7], [-4, 0.6]], 3.2, HELI, {}),         // cabin
     side([[2.8, -0.1], [4.9, -0.2], [4, 1.25], [2.6, 1.4]], 3.3, GLASS, {}),                              // nose glazing
@@ -225,30 +228,30 @@ export const heliRotorGeo = shared([box(18, 0.12, 0.9, TRACK, {}), box(0.9, 0.12
 export const heliTailRotorGeo = shared([box(4.2, 0.5, 0.12, TRACK, {}), box(0.5, 4.2, 0.12, TRACK, {})]); // in its pivot's XY plane (spins about Z)
 // Tanker: +Z forward
 export const tankerGeo = shared([
-    part(new THREE.CylinderGeometry(3, 3, 30, 12), 0xc9ccd0, { rx: Math.PI / 2 }),
-    part(new THREE.SphereGeometry(3, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), 0xc9ccd0, { z: 15, rx: Math.PI / 2 }), // nose
-    part(new THREE.ConeGeometry(3, 7, 12), 0xc9ccd0, { z: -18.5, rx: -Math.PI / 2 }),                   // tail cone
+    part(new THREE.CylinderGeometry(3, 3, 30, 12), 0xe2e4e6, { rx: Math.PI / 2 }),
+    part(new THREE.SphereGeometry(3, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), 0xe2e4e6, { z: 15, rx: Math.PI / 2 }), // nose
+    part(new THREE.ConeGeometry(3, 7, 12), 0xe2e4e6, { z: -18.5, rx: -Math.PI / 2 }),                   // tail cone
     box(6.5, 1, 1.4, GLASS, { y: 1.6, z: 15.5 }),
-    top([[-2, 5], [-25, -5], [-25, -8], [-2, -3], [2, -3], [25, -8], [25, -5], [2, 5]], 0.9, 0xb7bbc0, { y: -1 }), // swept wings
-    top([[-1, -15], [-10, -19], [-10, -21], [10, -21], [10, -19], [1, -15]], 0.6, 0xb7bbc0, { y: 1.5 }),
-    side([[-21.5, 0], [-15, 0], [-19, 9], [-21.5, 9]], 0.6, 0xb7bbc0, { y: 1.5 }),                        // fin
+    top([[-2, 5], [-25, -5], [-25, -8], [-2, -3], [2, -3], [25, -8], [25, -5], [2, 5]], 0.9, 0xd3d7da, { y: -1 }), // swept wings
+    top([[-1, -15], [-10, -19], [-10, -21], [10, -21], [10, -19], [1, -15]], 0.6, 0xd3d7da, { y: 1.5 }),
+    side([[-21.5, 0], [-15, 0], [-19, 9], [-21.5, 9]], 0.6, 0xd3d7da, { y: 1.5 }),                        // fin
     ...[-14, -7, 7, 14].map(x => cyl(1.2, 1.3, 5, 10, 0x8d9197, { x, y: -2.4, z: 2 - Math.abs(x) * 0.25, rx: Math.PI / 2 })), // engines
     box(0.5, 0.5, 9, 0x8d9197, { y: -2.2, z: -22, rx: 0.35 }),                                            // refuelling boom
 ]);
 // AC-130: faces +X inside its rotated inner group, like the helicopter; +Z forward here
 export const ac130Geo = shared([
-    side([[-12, -3.2], [11, -3.2], [15.5, -1], [14, 2.8], [-4, 3.6], [-15, 2.5], [-16, 0.5]], 8, 0x3d3d2e, {}),  // fuselage
+    side([[-12, -3.2], [11, -3.2], [15.5, -1], [14, 2.8], [-4, 3.6], [-15, 2.5], [-16, 0.5]], 8, 0x363a40, {}),  // fuselage
     side([[11.2, 1], [14.3, 0.4], [13.6, 2.6], [11, 2.9]], 8.1, GLASS, {}),                                     // cockpit
-    box(55, 1.4, 6, 0x35352a, { y: 3.8, z: 2 }),                                                                 // high wing
-    ...[-19, -10, 10, 19].flatMap(x => [cyl(1.4, 1.5, 7, 10, 0x2e2e24, { x, y: 2.6, z: 3.5, rx: Math.PI / 2 }), box(0.35, 7.5, 0.5, TRACK, { x, y: 2.6, z: 7.2 })]), // engines + props
-    side([[-16, 2], [-9, 3.4], [-12, 14], [-16, 14]], 0.8, 0x35352a, {}),                                        // fin
-    box(22, 0.8, 5, 0x35352a, { y: 4, z: -13.5 }),                                                                // tailplane
+    box(55, 1.4, 6, 0x35393f, { y: 3.8, z: 2 }),                                                                 // high wing
+    ...[-19, -10, 10, 19].flatMap(x => [cyl(1.4, 1.5, 7, 10, 0x24272b, { x, y: 2.6, z: 3.5, rx: Math.PI / 2 }), box(0.35, 7.5, 0.5, TRACK, { x, y: 2.6, z: 7.2 })]), // engines + props
+    side([[-16, 2], [-9, 3.4], [-12, 14], [-16, 14]], 0.8, 0x35393f, {}),                                        // fin
+    box(22, 0.8, 5, 0x35393f, { y: 4, z: -13.5 }),                                                                // tailplane
     ...[0, 3.5, 7].map(z => cyl(0.25, 0.3, 2.8, 6, GUNMETAL, { x: -4.4, y: -0.8, z, rz: Math.PI / 2 })),         // side guns (port)
 ]);
 // Balloon: envelope with gores, basket, rigging
 export const balloonGeo = shared([
-    ...Array.from({ length: 8 }, (_, i) => part(new THREE.SphereGeometry(7, 3, 8, (i / 8) * Math.PI * 2, Math.PI / 4), i % 2 ? 0xdde8f0 : 0xb2413a, { y: 9 })),
-    part(new THREE.ConeGeometry(3.4, 4, 8, 1, true), 0xb2413a, { y: 2.6, rx: Math.PI }),                         // skirt
+    ...Array.from({ length: 8 }, (_, i) => part(new THREE.SphereGeometry(7, 3, 8, (i / 8) * Math.PI * 2, Math.PI / 4), i % 2 ? 0xf0e6c8 : 0xd2372c, { y: 9 })),
+    part(new THREE.ConeGeometry(3.4, 4, 8, 1, true), 0xd2372c, { y: 2.6, rx: Math.PI }),                         // skirt
     box(3, 1.8, 3, 0x8a7050, { y: -1.2 }),                                                                        // basket
     ...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sz]) => cyl(0.06, 0.06, 5, 4, 0x5a4a35, { x: sx * 1.3, y: 1.6, z: sz * 1.3, rx: sz * 0.16, rz: -sx * 0.16 })),
 ]);

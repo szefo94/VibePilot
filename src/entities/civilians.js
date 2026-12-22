@@ -9,6 +9,10 @@
 import { scene } from '../core/scene.js';
 import { markShared, randomRange } from '../core/utils.js';
 import { bake, kitMaterial, part, profile } from '../core/meshkit.js';
+import { mergeStatic } from '../core/batches.js';
+import { offSeed } from '../core/offSeed.js';
+import { look, lookMaterial, placeLooks } from '../core/skins.js';
+import { houseLook, lighthouseLook, ruinPiece } from './looks/buildings.js';
 import { TERRAIN, addTerrainPad, heightAt } from '../world/terrain.js';
 import { _pointInPolygon, distanceToCoast, islets } from '../world/world.js';
 import { placementReport } from '../world/populate.js';
@@ -112,14 +116,18 @@ export function placeCivilians() {
 }
 
 const material = markShared(kitMaterial({ roughness: 0.85 }));
-/** Stand the buildings on the finished terrain: one baked mesh per islet. Call after finalizeTerrain(). */
+const placeAt = t => new THREE.Matrix4().compose(new THREE.Vector3(t.x, t.y, t.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(t.rx || 0, t.ry || 0, t.rz || 0)), new THREE.Vector3(1, 1, 1));
+/** Stand the buildings on the finished terrain: one mesh per islet, drawn as its detailed look. Call after finalizeTerrain(). */
 export function buildCivilians() {
     const byIslet = new Map();
     const add = (isl, parts) => { if (!byIslet.has(isl)) byIslet.set(isl, []); byIslet.get(isl).push(...parts); };
+    const looks = new Map(); // islet → [{ geometry, matrix }]
+    const addLook = (isl, geometry, t) => offSeed(() => { if (!looks.has(isl)) looks.set(isl, []); looks.get(isl).push({ geometry: geometry(), matrix: placeAt(t) }); });
     for (const s of sites) {
         if (s.kind === 'lighthouse') {
             const y = heightAt(s.x, s.z);
             add(s.islet, [part(lighthouseGeo.clone(), null, { x: s.x, y, z: s.z, ry: s.heading })]);
+            addLook(s.islet, lighthouseLook, { x: s.x, y, z: s.z, ry: s.heading });
             colliders.push({ x: s.x, z: s.z, r: 3, top: y + 26 });
             continue;
         }
@@ -127,7 +135,9 @@ export function buildCivilians() {
             const y = heightAt(h.x, h.z) - 0.15; // sunk a touch so no wall floats on a slope
             if (h.ruin) {
                 const w = randomRange(6, 9), d = randomRange(6, 9);
-                add(s.islet, ruinParts(w, d).map(p => { // place each ruin piece in world space
+                const pieces = ruinParts(w, d);
+                addLook(s.islet, () => look(pieces.map(({ geo: { parameters: g }, color, t }) => { const q = ruinPiece(g.width, g.height, g.depth, color); q.geo.applyMatrix4(placeAt({ x: 0, y: 0, z: 0, ...t })); return q; }), { tile: 2.4 }), { x: h.x, y, z: h.z, ry: h.ry });
+                add(s.islet, pieces.map(p => { // place each ruin piece in world space
                     const c = Math.cos(h.ry), sn = Math.sin(h.ry), t = p.t, lx = t.x || 0, lz = t.z || 0;
                     return part(p.geo, p.color, { ...t, x: h.x + lx * c + lz * sn, y: y + (t.y || 0), z: h.z - lx * sn + lz * c, ry: (t.ry || 0) + h.ry });
                 }));
@@ -135,11 +145,16 @@ export function buildCivilians() {
             } else {
                 const [w, wh, d] = SHAPES[h.shape];
                 add(s.islet, [part(houseGeo(h.shape, h.wall, h.roof).clone(), null, { x: h.x, y, z: h.z, ry: h.ry })]);
+                addLook(s.islet, () => houseLook(h.shape, SHAPES[h.shape], h.wall, h.roof), { x: h.x, y, z: h.z, ry: h.ry });
                 colliders.push({ x: h.x, z: h.z, r: Math.max(w, d) * 0.5, top: y + wh + w * 0.45 });
             }
         }
     }
-    for (const parts of byIslet.values()) scene.add(new THREE.Mesh(bake(parts), material));
+    for (const [isl, parts] of byIslet) {
+        const m = new THREE.Mesh(bake(parts), material);
+        scene.add(m);
+        mergeStatic([m], { looks: [offSeed(() => placeLooks(looks.get(isl)))], material: lookMaterial() });
+    }
 }
 
 /** Per simulated frame while flying: buildings are solid. */

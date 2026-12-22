@@ -41,7 +41,8 @@ import { difficulty, onSettingChange, rivalSkill, setSetting, settings } from '.
 import { RULES } from '../game/rules.js';
 import { heightAt } from '../world/terrain.js';
 import { aceGeo } from './models.js';
-import { kitMaterial } from '../core/meshkit.js';
+import { newLookMaterial } from '../core/skins.js';
+import { aceLook } from './looks/aircraft.js';
 import { markShared } from '../core/utils.js';
 import { MISSILE_CLOSE, THREAT, reportThreat } from '../ui/threatTone.js';
 import { runHooks } from '../game/hooks.js';
@@ -380,9 +381,11 @@ function updateWarnings() {
 const aceMats = new Map(); // colour → kit material (shared by every ace in that colour)
 /** The ace airframe (entities/models.js aceGeo) tinted dark red, or `color`, scaled up so it is hittable. */
 export function createRivalVisual(color = 0x9a1a22) {
-    if (!aceMats.has(color)) aceMats.set(color, markShared(kitMaterial({ color, metalness: 0.3, roughness: 0.55 }))); // never disposed with an ace
+    if (!aceMats.has(color)) aceMats.set(color, markShared(newLookMaterial({ color }))); // never disposed with an ace
     const g = new THREE.Group();
-    g.add(new THREE.Mesh(aceGeo, aceMats.get(color)));
+    const look = aceLook();
+    look.userData.boxes ??= aceGeo.userData.boxes; // it collides as the plain model does (the server has a copy of those boxes)
+    g.add(new THREE.Mesh(look, aceMats.get(color)));
     g.scale.setScalar(RIVAL.scale);
     return g;
 }

@@ -40,6 +40,9 @@ const PLACES = {
     gamer: { beds: ['computer'], mix: () => [0.04], now: [beeps] },
     bathroom: { beds: ['room'], mix: () => [0.035], now: [drip] },
     attic: { beds: ['rain', 'wind'], mix: () => [0.05, 0.02], now: [creak] },
+    kitchen: { beds: ['room'], mix: () => [0.035], now: [clock, drip] },
+    treehouse: { beds: ['wind', 'crickets'], mix: () => [0.025, 0.006], now: [birds, creak] },
+    classroom: { beds: ['room'], mix: () => [0.03], now: [clock] },
     workshop: { beds: ['room'], mix: () => [0.035], now: [clock, creak] },
 };
 let beds = null, due = [], updateAt = 0;

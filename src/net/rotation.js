@@ -19,7 +19,7 @@
  *
  * The `rot` string (HELLO.rules.rot, the link's rot=): steps joined by ','; a step is its mode and its numbers joined by
  * '.', in a fixed order — tdm: mode.sl.tl.ts.mh (tl in minutes), ctf: mode.sl.tl.ts.mh.map (map: the index into
- * MODES.ctf.maps, 0 islands, 1 bedroom; left empty: islands), coop: mode.wv.lw.df.ts.mh. A number left empty
+ * MODES.ctf.maps, 0 islands; anything else, or left empty: islands), coop: mode.wv.lw.df.ts.mh. A number left empty
  * takes the step mode's default ('ctf...5' is capture the flag with five pilots a team and everything else default;
  * 'ctf.....1' is a default capture-the-flag step in the bedroom); trailing empty numbers may be left off ('tdm' alone is
  * a default TDM step, and a ctf step written before the map existed — four numbers — stays valid: the islands).
