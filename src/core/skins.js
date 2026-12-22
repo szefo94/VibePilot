@@ -25,6 +25,7 @@ export const PAINT = [0.24, 0.55, 0, L.PANEL, 1, 0], MATT = [0.03, 0.92, 0, L.PL
 export const CHROME = [0.8, 0.2, 0, L.PLATE, 0, 0], GLASS = [0.9, 0.08, 0, L.PLATE, 0, 0], RUBBER = [0.02, 0.95, 0, L.CLOTH, 0.7, 0], CLOTH = [0.02, 0.98, 0, L.CLOTH, 1, 0];
 export const LAMP = [0, 0.6, 0.9, L.PLATE, 0, 0], GLOW = [0, 0.8, 0.35, L.PLATE, 0, 0], PLAIN = [0.05, 0.85, 0, L.PLATE, 0, 0];
 export const SCALES = [0.2, 0.5, 0, L.SCALE, 1, 0], HIDE = [0.14, 0.6, 0, L.HIDE, 1, 0], SLIME = [0.5, 0.25, 0, L.HIDE, 0.8, 0], CHITIN = [0.6, 0.22, 0, L.HIDE, 0.5, 0], BONE = [0.15, 0.5, 0, L.HIDE, 0.5, 0];
+export const PLASTIC = [0.4, 0.3, 0, L.PLATE, 0, 0], WOOD = [0.16, 0.55, 0, L.HIDE, 0.35, 0], TIN = [0.35, 0.35, 0, L.PLATE, 0.35, 0];
 export const ROCK = [0.02, 0.98, 0, L.ROCK, 1, 0], CONCRETE = [0.02, 0.95, 0, L.ROCK, 0.45, 0], CORRUGATED = [0.12, 0.7, 0, L.RIB, 1, 0], FEATHERS = [0.12, 0.6, 0, L.FEATHER, 1, 0], BRICKS = [0.02, 0.95, 0, L.BRICK, 1, 0];
 const MARKING = [0.1, 0.7, 0, L.MARKS, 1, 0];
 /** A finish with camouflage over it: 'blotch' | 'splinter' | 'dazzle'. */

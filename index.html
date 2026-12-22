@@ -89,6 +89,7 @@
     <link rel="modulepreload" href="src/game/session.js">
     <link rel="modulepreload" href="src/world/world.js">
     <link rel="modulepreload" href="src/ui/terrainMap.js">
+    <link rel="modulepreload" href="src/toybox/catalog.js">
     <link rel="modulepreload" href="src/entities/compoundPlan.js">
     <link rel="modulepreload" href="src/core/meshkit.js">
     <link rel="modulepreload" href="src/core/skins.js">
@@ -294,10 +295,11 @@
             <div class="skill-toggle map-kinds" role="group" aria-label="Map">
                 <span class="skill-toggle-label">Map</span>
                 <button type="button" data-action="map-kind" data-value="islands">Islands</button>
-                <button type="button" data-action="map-kind" data-value="bedroom">Bedroom</button>
+                <button type="button" data-action="map-kind" data-value="toybox">Toybox</button>
             </div>
             <p class="menu-sub map-kind-hint"></p>
-            <!-- ui/mapPicker.js puts the islands' seed chooser here -->
+            <!-- ui/mapPicker.js puts the islands' seed chooser here; the Toybox's places (ui/startFlow.js) -->
+            <div class="place-list" role="group" aria-label="Place" hidden></div>
             <div class="menu-buttons menu-row"><button type="button" class="start-next" data-action="step" data-value="mode">Next: mode ▶</button></div>
         </section>
         <section class="start-step" data-step="mode" aria-label="Choose the mode" hidden>
@@ -308,7 +310,7 @@
         </section>
         <section class="start-step start-fly" data-step="fly" aria-label="Ready" hidden>
             <p class="menu-sub start-summary"></p>
-            <div class="skill-toggle" role="group" aria-label="Difficulty">
+            <div class="skill-toggle difficulty-toggle" role="group" aria-label="Difficulty">
                 <span class="skill-toggle-label">Difficulty</span>
                 <button type="button" data-action="difficulty" data-value="easy">Easy</button>
                 <button type="button" data-action="difficulty" data-value="normal">Normal</button>

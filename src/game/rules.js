@@ -10,6 +10,7 @@ export const RULES = {
     bosses: true,       // Freaky mode bosses and the K key (entities/bosses.js)
     mission: true,      // objective panel and "Mission complete" (game/mission.js)
     respawn: false,     // false: being shot down ends the run; true: game/respawn.js takes over
+    levels: true,       // kills and pickups raise the in-flight level — false: they only count for the career (src/toybox)
     levelCap: null, // in-match level whose stats stop rising (null: no cap; multiplayer tdm sets 3, D-09)
     keepOut: [],        // sites { x, z, r } the world generator keeps bases out of — empty: no keep-out; multiplayer CTF sets the two flag sites (D-06, R1)
     hostileFire: true,  // hostile ground and air units shoot the local player — false: they are scenery; multiplayer CTF sets false while its objective runs (OQ 8)

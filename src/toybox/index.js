@@ -1,0 +1,164 @@
+/**
+ * ?toybox=<place> — a Toybox mission: a small place from childhood, two to four things to do, one to three stars (single-player).
+ *
+ *   The stages of the map run in order (stages.js), each against a target time (score.js); three hidden toys are worth a few
+ *   points more. The mission cannot be failed: a crash costs points and a moment, and past five minutes only stars are lost.
+ *
+ * src/main.js imports this module only with the flag, before its own body runs, as src/debug/bedroom.js: the rules are set
+ * before the world is populated, and on worldReady the islands are parked and the place is entered over them. Time is
+ * counted in simulation steps (the 'step' hook), so a pause or a slow frame costs nothing.
+ *
+ *   places.js  the maps, rooms.js  maps in a file of their own · scenery.js  how they look · stages.js  what there is to do
+ *   toys.js, bosses.js, phases.js  who fights · triggers.js  what is switched on or carried · models.js  their meshes
+ *   score.js  the stars · hud.js · catalog.js  the menu's side and the saved results
+ */
+import { _playCollectCyan, _playKillConfirm, playRebirth } from '../audio.js';
+import { TARGET_FPS } from '../config.js';
+import { state } from '../state.js';
+import { scene } from '../core/scene.js';
+import { sparkle } from '../effects/particles.js';
+import { createExplosion } from '../effects/effects.js';
+import { setRemoteBossStatus } from '../entities/bosses.js';
+import { airUnits, enemyBullets } from '../entities/registry.js';
+import { triggerGameOver } from '../game/gameOver.js';
+import { onHook } from '../game/hooks.js';
+import { respawnPlayer } from '../game/respawn.js';
+import { setRules } from '../game/rules.js';
+import { offBackGuard, onGameOver } from '../game/session.js';
+import { _gameOverPos } from '../player/camera.js';
+import { plane } from '../player/plane.js';
+import { hideMapPicker } from '../ui/mapPicker.js';
+import { captureBaseline, enterRoom, snapshotWorld } from '../world/bedroom/index.js';
+import { solidWorld } from '../world/solidWorld.js';
+import { PLACES, placeOf, saveResult } from './catalog.js';
+import { banner, clock, hideHud, pointAt, showResults, updateHud } from './hud.js';
+import { MAPS } from './places.js';
+import { ROOMS } from './rooms.js';
+import { CRASH, SOFT_CAP, TOY, score, starLostIn } from './score.js';
+import { buildPlace, moverHit, placeMovers } from './scenery.js';
+import { STAGES, heal } from './stages.js';
+import { lostToy } from './models.js';
+import { bob } from './toys.js';
+
+const PLACE = placeOf(new URLSearchParams(location.search).get('toybox'));
+const ROOM = ROOMS[PLACE.id] ? (await ROOMS[PLACE.id]()).default : { map: MAPS[PLACE.id] }, MAP = ROOM.map;
+const RESPAWN_S = 1.5, GRACE_S = 2.5, END_S = 1.8;
+const PICK_TOY = 22;
+const CYAN = [0.4, 0.85, 1];
+
+setRules({ enemies: false, roamingFighters: false, interceptors: false, ace: false, bosses: false, mission: false, respawn: true, levels: false });
+captureBaseline();
+hideMapPicker(); // the place is the map
+// Three weapons are plenty here: no flares, no napalm (an ammo of 0 with nothing to reload)
+for (const k of ['flare', 'napalm']) { state[`${k}MaxAmmo`] = 0; state[`${k}Ammo`] = 0; }
+
+const LIST = MAP.stages, kinds = { ...STAGES, ...ROOM.stages };
+const run = { task: 0, times: LIST.map(() => 0), crashes: 0, toys: 0, t: 0, down: 0, ending: 0, done: false, room: {} };
+let toys = [], stage = null, starsAt = null;
+const over = []; // the stages that are done: some leave things behind
+const _at = new THREE.Vector3();
+const seconds = () => run.times.reduce((a, b) => a + b, 0);
+const result = () => score(LIST, run.times, run);
+
+/** The plane at the start pose nearest to where it went down. */
+function place(from = null) {
+    let best = MAP.starts[0];
+    if (from) for (const s of MAP.starts) if (from.distanceToSquared(_at.set(...s)) < from.distanceToSquared(new THREE.Vector3(...best))) best = s;
+    respawnPlayer(new THREE.Vector3(...best), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), best[3]));
+    state._graceTimer = GRACE_S;
+    state.speed = 0.45;
+}
+
+onHook('worldReady', () => {
+    snapshotWorld();
+    enterRoom(MAP.arena, { now: Date.now, build: ROOM.build ? arena => ROOM.build(arena, MAP) : buildPlace(PLACE.id, MAP), sky: MAP.sky, shadows: true });
+    toys = MAP.toys.map((at, i) => { const mesh = lostToy(i); mesh.position.set(...at); scene.add(mesh); return { at: mesh.position.clone(), mesh, taken: false }; });
+    place();
+    begin(0);
+});
+
+function begin(i) {
+    run.task = i; starsAt = null;
+    stage = kinds[LIST[i].kind](LIST[i], { map: MAP, run, extra: ROOM });
+    if (stage.boss) setRemoteBossStatus(stage.boss.status);
+    banner(`${i + 1}. ${PLACE.steps[i]}`, LIST[i].why ?? '');
+}
+function finishTask() {
+    playRebirth(); heal(state.maxHP);
+    stage.end?.(); over.push(stage);
+    if (run.task < LIST.length - 1) { begin(run.task + 1); return; }
+    run.done = true; run.ending = END_S;
+    for (const au of [...airUnits]) if (!au.proxy && au.hp > 0) { au.hp = 0; createExplosion(au.group.position, 0.6); scene.remove(au.group); airUnits.splice(airUnits.indexOf(au), 1); } // the boss's brood goes too
+    for (const b of enemyBullets) b.life = 0;
+    if (stage.boss) for (let k = 0; k < 5; k++) createExplosion(_at.copy(stage.boss.unit.group.position).add(new THREE.Vector3((Math.random() - 0.5) * 90, 20 + Math.random() * 90, (Math.random() - 0.5) * 90)), 1.4);
+    pointAt(null);
+    banner(`${PLACE.name}: done!`, clock(seconds()));
+}
+
+function pickUp() {
+    for (const t of toys) {
+        if (t.taken || t.at.distanceToSquared(plane.position) > PICK_TOY ** 2) continue;
+        t.taken = true; run.toys++; scene.remove(t.mesh); t.mesh.material.dispose();
+        sparkle(t.at, CYAN, 20); _playCollectCyan(); _playKillConfirm();
+        banner(`Hidden toy ${run.toys}/${toys.length}`, `+${TOY} points`);
+    }
+}
+
+onHook('step', dt => {
+    if (!stage) return; // the place is not entered yet
+    const s = dt / TARGET_FPS;
+    run.t += s;
+    placeMovers(MAP, run.t);
+    const solids = solidWorld()?.solids;
+    for (const b of enemyBullets) if (solids && solids.hit(b.position.x, b.position.y, b.position.z, 0.5, 0) !== 0) b.life = 0; // furniture stops their shots as it does the player's
+    if (run.done) { if (run.ending > 0 && (run.ending -= s) <= 0) end(); return; }
+    run.times[run.task] += s;
+    ROOM.step?.(dt, s, run);
+    if (state._playerDown) { if ((run.down -= s) <= 0) place(_gameOverPos); }
+    else {
+        if (state._graceTimer <= 0 && (moverHit(MAP, run.t, plane.position, 4) || ROOM.downs?.(plane.position, 4, run))) { triggerGameOver(); return; } // (RULES.respawn: a wreck, not the end)
+        pickUp();
+    }
+    for (const o of over) o.linger?.(dt, s);
+    stage.step(dt, s);
+    if (stage.done()) finishTask();
+});
+onHook('playerDown', () => { if (run.done) return; run.crashes++; run.down = RESPAWN_S; });
+
+/** The HUD's clock against the stars, worked out four times a second: how many are in reach, how long they stay so if nothing else goes wrong. */
+function outlook() {
+    if (!starsAt || run.t - starsAt.t > 0.25 || starsAt.crashes !== run.crashes || starsAt.toys !== run.toys) {
+        const left = starLostIn(LIST, run.times, run.task, run);
+        starsAt = { t: run.t, crashes: run.crashes, toys: run.toys, stars: result().stars, left, share: left === null ? 1 : left / (left + run.times[run.task]) };
+    }
+    return starsAt;
+}
+onHook('frame', () => {
+    if (!stage) return;
+    toys.forEach((t, i) => { if (!t.taken) bob(t.mesh, t.at.y, run.t + i); });
+    if (run.done || state.isGameOver) return;
+    const total = seconds(), { stars, left, share } = outlook();
+    updateHud({ stars, left, share, seconds: total, overtime: total > SOFT_CAP, title: `${run.task + 1}/${LIST.length} ${PLACE.steps[run.task]}`, toys: run.toys, count: stage.count?.() ?? '', note: stage.note?.() ?? '' });
+    pointAt(state._playerDown ? null : stage.goal());
+});
+
+/** The mission is over: the results, over the place the plane hangs in. */
+function end() {
+    const r = result(), i = PLACES.indexOf(PLACE), next = PLACES[i + 1] ?? null;
+    const { record } = saveResult(PLACE.id, { ...r, toys: run.toys });
+    _gameOverPos.copy(plane.position); state._goOrbitYaw = plane.rotation.y + Math.PI; state._goOrbitPitch = 0.3;
+    state.isGameOver = true; state.speed = 0;
+    hideHud(); setRemoteBossStatus(() => null);
+    onGameOver();
+    const rows = LIST.map((t, k) => [PLACE.steps[k], `${clock(run.times[k])} / target ${clock(t.target)}`, `${r.parts[k]} / ${t.points}`]);
+    rows.push(['Hidden toys', `${run.toys} / ${toys.length}`, `+${run.toys * TOY}`], ['Crashes', String(run.crashes), run.crashes ? `−${run.crashes * CRASH}` : '0']);
+    showResults({ place: PLACE.name, ...r, rows, record, next: next && { name: next.name, go() {
+        const u = new URL(location.href);
+        u.searchParams.set('toybox', next.id); u.searchParams.delete('seed'); u.searchParams.set('autostart', '');
+        offBackGuard(() => location.replace(u.href));
+    } } });
+}
+
+/** For tests/toybox-browser.mjs and its pilot. `skip` ends the stage in hand. */
+export const _toyboxDebug = { run, map: MAP, place: PLACE, stage: () => stage, toys: () => toys, units: () => stage.units?.() ?? [], boss: () => stage.boss ?? null, goal: () => stage.goal(), result, outlook,
+    skip() { for (const u of stage.units?.() ?? []) if (u.hp > 0) { u.hp = 0; u.group.visible = false; } finishTask(); } };

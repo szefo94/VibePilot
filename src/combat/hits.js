@@ -46,6 +46,7 @@ export function beginHits(weapon, { remote = false, shooter = null } = {}) {
             } else if (kind === 'air') {
                 if (!(target.hp > 0) || (target.friendly && !remote)) return false; // allies: the player's weapons pass them by
                 if (target.proxy) { target.proxy.damage(amount, weapon); anyHit = true; return true; }
+                if (target.resist && !((amount = target.resist(amount, weapon)) > 0)) return false; // armour: how much of it gets through (src/toybox/bosses.js)
                 target.hp -= amount;
                 updateUnitLabel(target.label, target.hp);
                 if (target.hp <= 0 && !target.cheatDeath?.()) dead.add(target); // cheatDeath: the phoenix rises again once
