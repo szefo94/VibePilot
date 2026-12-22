@@ -45,7 +45,7 @@ import { PAD_BUTTONS, buttonDown, padAxes, pickActivePad } from './controls/padL
 import { menuButtons, styleFor } from './controls/prompts.js';
 import { inputMode, notePadInput } from './controls/inputMode.js';
 import './ui/promptHints.js'; // hints and button names that follow the input in use
-import { ARCADE_PAGE, arcade, throttleTop, toggleArcade } from './player/flightMode.js';
+import { TRIAL, arcade, throttleTop, toggleArcade } from './player/flightMode.js';
 
 // --- Input Handling ---
 /** One flag per held action (pitchUp … fire): true while a key bound to it is down. Every entry is false at rest. */
@@ -194,7 +194,7 @@ document.addEventListener('keydown', e => {
     }
     if (state.isPaused) return;
     if (!actions) {
-        if (code === 'KeyY' && !e.repeat && ARCADE_PAGE) showNotification(`Flight: ${toggleArcade() ? 'ARCADE' : 'CLASSIC'} (Y)`, false, { local: true }); // the proposal beside the old way
+        if (code === 'KeyY' && !e.repeat && TRIAL) toggleArcade(); // the label (ui/flightLabel.js) says which it is
         if (code === 'KeyI' && !e.repeat && RULES.interceptors) spawnInterceptors(); // debug: instant interceptor wave
         return;
     }

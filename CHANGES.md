@@ -7,7 +7,8 @@
 - **Count Brolly finds his way:** he flies along free ways over the furniture and under the beams (`rooms/atticNav.js`) instead of straight at his goal, turns away from the plane towards open space, and leaves a spot where he hangs for more than a second.
 
 ### Arcade flight (a proposal, off by default)
-- **`?flight=arcade`** flies a second, quicker flight model, and **Y** switches between it and the classic one in the air (`src/player/arcade.js`, numbers in `src/player/flightMode.js`). Without the parameter nothing changes; multiplayer never flies it.
+- **Settings → Flight model → Arcade** flies a second, quicker flight model (`src/player/arcade.js`, numbers in `src/player/flightMode.js`). Classic stays the default, and multiplayer always flies it. A trial package (`FLIGHT_TRIAL` in `src/config.js`) starts in arcade, says so on the screen, and switches with **Y**.
+- **`npm run serve`** takes the next free port when 8000 is taken, instead of leaving the browser with an older copy of the game.
 - **It stays where you put it.** In the classic model, with mouse steering on, the plane levels itself between two taps of a key. Here taps add up, and a banked plane turns the way it leans.
 - **Speed:** it cruises by itself; throttle up is a boost while held, throttle down a brake that tightens the turns.
 - **Mouse:** it moves an aim point that stands still in the world, and the plane flies to it. The first shot captures the pointer; Esc gives it back and pauses.

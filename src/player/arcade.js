@@ -1,7 +1,6 @@
 /**
- * Arcade flight: a second flight model beside the one in flight.js, quicker and simpler to steer. A proposal: single-player
- * pages opened with ?flight=arcade fly it, and key Y switches between the two in the air. Without the parameter, and always
- * in multiplayer (?mp), nothing here is in force.
+ * Arcade flight: a second flight model beside the one in flight.js, quicker and simpler to steer. Settings → Flight model
+ * chooses it in single-player; multiplayer (?mp) always flies the classic one.
  *
  *   speed    the plane cruises by itself; throttle up is a boost while it is held, throttle down a brake that tightens the
  *            turns. Climbing costs nothing and diving gives nothing.

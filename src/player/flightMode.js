@@ -1,9 +1,10 @@
 /**
- * Which flight model is in force, and the numbers of the arcade one (player/arcade.js flies it; ?flight=arcade asks for it).
+ * Which flight model is in force, and the numbers of the arcade one (player/arcade.js flies it; Settings → Flight model asks for it).
  * Apart from arcade.js so that the input modules can ask without importing what reads them.
  */
-import { bulletSpeed, maxSpeed } from '../config.js';
+import { FLIGHT_TRIAL, bulletSpeed, maxSpeed } from '../config.js';
 import { CRUISE } from '../controls/assist.js';
+import { setSetting, settings } from '../core/settings.js';
 import { state } from '../state.js';
 
 /** Speeds in world units and rates in radians, per 60 fps frame. */
@@ -22,15 +23,15 @@ export const ARCADE = Object.freeze({
     wake: 12,                   // pixels the mouse has to travel, briskly, to take over from the keys
 });
 
-const params = new URLSearchParams(globalThis.location?.search ?? '');
-/** May this page fly arcade at all? */
-export const ARCADE_PAGE = params.get('flight') === 'arcade' && !params.has('mp');
-let on = ARCADE_PAGE;
-export const arcade = () => on;
-/** Switch between the two flight models → is it arcade now? */
-export function toggleArcade() { if (ARCADE_PAGE) on = !on; return on; }
+const online = new URLSearchParams(globalThis.location?.search ?? '').has('mp');
+/** Is arcade flight in force? Settings → Flight model; never in multiplayer. */
+export const arcade = () => !online && settings.flightModel === 'arcade';
+/** Switch between the two flight models and keep the choice → is it arcade now? */
+export function toggleArcade() { setSetting('flightModel', settings.flightModel === 'arcade' ? 'classic' : 'arcade'); return arcade(); }
+/** A trial package, in single-player: the label and key Y are there. */
+export const TRIAL = FLIGHT_TRIAL && !online;
 
 /** The top speed an automatic throttle reckons with: it holds CRUISE of it (controls/assist.js). */
-export const throttleTop = () => (on ? ARCADE.cruise / CRUISE : maxSpeed);
+export const throttleTop = () => (arcade() ? ARCADE.cruise / CRUISE : maxSpeed);
 /** How fast a bullet leaves: in a boost the plane must not catch up with its own. */
-export const muzzleSpeed = () => (on ? Math.max(bulletSpeed, state.speed + 1.2) : bulletSpeed);
+export const muzzleSpeed = () => (arcade() ? Math.max(bulletSpeed, state.speed + 1.2) : bulletSpeed);

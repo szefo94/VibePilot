@@ -1,5 +1,5 @@
 // Arcade flight (src/player/arcade.js) beside the classic model, in a browser: what taps, turns, the throttle and the mouse
-// do in each, and that without ?flight=arcade, or in multiplayer, nothing changes. `npm run test:arcade-flight`; BROWSER_PATH as in browser-probes.mjs.
+// do in each, and that multiplayer always flies the classic one. `npm run test:arcade-flight`; BROWSER_PATH as in browser-probes.mjs.
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright-core';
 
@@ -12,11 +12,13 @@ const browser = await chromium.launch({ executablePath: process.env.BROWSER_PATH
 let failures = 0;
 const check = (name, pass, detail) => { if (!pass) failures++; console.log(`${pass ? 'PASS' : 'FAIL'} ${name}${detail === undefined ? '' : ` ${JSON.stringify(detail)}`}`); };
 
-async function open(query) {
+async function open(query, model = 'classic') {
     const page = await (await browser.newContext({ viewport: { width: 640, height: 400 } })).newPage();
+    await page.addInitScript(m => localStorage.setItem('vibepilot_settings', JSON.stringify({ flightModel: m })), model);
     page.on('pageerror', e => check(`${query}: no page error`, false, e.message));
     await page.addInitScript(() => { const raf = requestAnimationFrame.bind(window); window.requestAnimationFrame = f => raf(t => { if (!window.__hold) f(t); }); });
     await page.goto(`${BASE}?${query}`);
+    if (query === 'mp') { await wait(1500); return page; }
     for (let i = 0; i < 150; i++, await wait(200)) if (await page.evaluate(async () => !!(await import('/src/world/solidWorld.js')).solidWorld()).catch(() => false)) break;
     await page.evaluate(() => { window.__hold = true; });
     return page;
@@ -52,7 +54,7 @@ const fly = page => page.evaluate(async () => {
 });
 
 const classic = await open('toybox=sandbox&seed=5&autostart'), old = await fly(classic);
-const page = await open('toybox=sandbox&seed=5&autostart&flight=arcade'); await page.evaluate(() => { window.__arcade = true; });
+const page = await open('toybox=sandbox&seed=5&autostart', 'arcade'); await page.evaluate(() => { window.__arcade = true; });
 const now = await fly(page);
 console.log('classic', JSON.stringify(old)); console.log('arcade ', JSON.stringify(now));
 check('classic: taps are taken back by the levelling (what the proposal is about)', Math.abs(old.pitchTaps[1]) < 5 && Math.abs(old.rollTaps[1]) < 5, [old.pitchTaps, old.rollTaps]);
@@ -63,11 +65,8 @@ check('arcade: the plane goes where the mouse pointed and stays, wings level', M
 check('arcade: a long swipe keeps it turning', now.swipe > 150, now.swipe);
 check('arcade: a knock of the mouse does not level the wings', Math.abs(now.knock[1] - now.knock[0]) < 3, now.knock);
 const mode = p => p.evaluate(async () => (await import('/src/player/flightMode.js')).arcade());
-check('classic without the parameter, and Y does nothing there', !await mode(classic) && (await classic.keyboard.press('KeyY'), !await mode(classic)));
-await page.keyboard.press('KeyY'); const off = await mode(page); await page.keyboard.press('KeyY');
-check('Y switches to classic and back', !off && await mode(page));
-const mp = await browser.newPage(); await mp.goto(`${BASE}?mp&flight=arcade`); await wait(1500);
-check('multiplayer never flies arcade', !await mode(mp));
+check('each page flies the model its setting names', !await mode(classic) && await mode(page));
+const mp = await open('mp', 'arcade'); check('multiplayer never flies arcade', !await mode(mp));
 
 await browser.close(); server.kill();
 console.log(failures ? `${failures} failed` : 'all passed');

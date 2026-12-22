@@ -1254,3 +1254,24 @@ body.touch #first-flight-hint .ffh-title { font-size: 9px; }
 body.touch #first-flight-hint button { font-size: 10px; }
 /* Settings → Show controls hint again: a secondary button, small enough for a 340 px dialog */
 #settings-dialog [data-action="reset-hints"] { font-size: 13px; letter-spacing: 0.08em; padding: 6px 14px; }
+
+/* A trial package only (src/ui/flightLabel.js): which flight model is flying */
+#flight-label {
+    position: fixed;
+    top: 12px;
+    right: 12px;
+    z-index: 210;
+    padding: 7px 12px;
+    font: 14px "Share Tech Mono", monospace;
+    color: #cfe;
+    background: rgba(0, 10, 20, 0.75);
+    border: 2px solid #8aa;
+    border-radius: 5px;
+    pointer-events: none;
+}
+#flight-label b { font-size: 18px; color: #fff; }
+#flight-label span { display: block; opacity: 0.8; }
+#flight-label.arcade { border-color: #ffb020; }
+#flight-label.arcade b { color: #ffb020; }
+body.menu-open #flight-label { display: none; }
+body.touch #flight-label { pointer-events: auto; }

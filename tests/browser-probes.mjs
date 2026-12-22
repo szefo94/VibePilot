@@ -121,6 +121,7 @@ const SETTINGS_AUDIT = [
     { key: 'promptStyle', def: 'auto', to: 'nintendo', by: 'select', was: 'xbox', now: 'nintendo' },     // controls/inputMode.js promptStyleNow()
     { key: 'showReferencePanels', def: false, to: true, by: 'check', was: false, now: true },            // #instructions is displayed
     // Controls
+    { key: 'flightModel', def: 'classic', to: 'arcade', by: 'select', was: false, now: true },            // player/flightMode.js arcade()
     { key: 'mouseSteering', def: true, to: false, by: 'check', inFlight: true, was: 'block', now: 'none' }, // #steer-cursor while flying
     { key: 'invertPitch', def: false, to: true, by: 'check', was: -1, now: 1 },                          // sign of the pitch rate after one step with the pitch-up key held
     // No control in the dialog on a desktop page
@@ -149,7 +150,7 @@ async function uncoveredControls(page) {
 const AUDIT_PAGE = async () => {
     const S = await import('./src/core/settings.js'), { state } = await import('./src/state.js'), { DIFFICULTY_PRESETS } = await import('./src/config.js');
     const audio = await import('./src/audio.js'), sky = await import('./src/world/sky.js'), mode = await import('./src/controls/inputMode.js');
-    const rival = await import('./src/entities/rival.js'), hint = await import('./src/ui/firstFlightHint.js');
+    const rival = await import('./src/entities/rival.js'), hint = await import('./src/ui/firstFlightHint.js'), flight = await import('./src/player/flightMode.js');
     const quality = await import('./src/core/quality.js'); let pace = 0;
     const { keys, _gpAxes } = await import('./src/input.js'), { updatePhysics } = await import('./src/player/flight.js');
     const heard = [];
@@ -180,6 +181,7 @@ const AUDIT_PAGE = async () => {
         radarRange: () => S.settings.radarRange,
         promptStyle: () => mode.promptStyleNow(),
         showReferencePanels: () => getComputedStyle(document.getElementById('instructions')).display !== 'none',
+        flightModel: () => flight.arcade(),
         mouseSteering: () => document.getElementById('steer-cursor').style.display,
         invertPitch: pitchSign,
         hintsSeen: () => hint._hintState().showing,
@@ -1472,7 +1474,7 @@ const probes = {
         });
         const shown = () => page.evaluate(() => !document.getElementById('settings-dialog').hidden);
         const fits = f => f.firstScreen && f.open.sound && f.open.game && !f.open.display && f.folded <= 0 && f.unfolded <= 0 && f.lost.length === 0
-            && f.settings === 17 && f.fields >= 28 && f.headers.length === 4 && f.headers.every(h => h >= 40) && f.done;
+            && f.settings === 18 && f.fields >= 28 && f.headers.length === 4 && f.headers.every(h => h >= 40) && f.done;
 
         await worldReady(page);
         await openSettings();
