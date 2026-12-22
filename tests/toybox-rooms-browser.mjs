@@ -1,7 +1,7 @@
 // Toybox places in files of their own (src/toybox/rooms) in a browser: each is flown from start to finish by the scripted
 // pilot, and what one step does to the next is checked by hand — the consequences the missions are built on.
 // Run with `npm run test:toybox-rooms`; set BROWSER_PATH to a Chromium-based browser (see browser-probes.mjs).
-//   node tests/toybox-rooms-browser.mjs --shots=DIR   also saves screenshots of the stages
+//   node tests/toybox-rooms-browser.mjs --shots=DIR   also saves screenshots of the stages · --only=kitchen,attic   just these places
 /* global B: writable -- the page's own helpers, set by bench() */
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright-core';
@@ -170,8 +170,35 @@ async function workshop() {
     await page.context().close();
 }
 
+/** The kitchen's chain: the steam and what takes it away, the pots in time and too late, and the Mixer's plug and motor. */
+async function kitchen() {
+    const { page, shot } = await bench('kitchen');
+    await page.evaluate(() => { Object.assign(B, { k: () => B.T.run.room.kitchen, swat() { for (const u of B.airUnits) if (!u.isBoss && u.hp > 0) B.hit(u, 99); },
+        async fire(at) { const { bullets } = await import('/src/entities/registry.js'), s = Object.assign(new THREE.Object3D(), { life: 5, velocity: new THREE.Vector3(), userData: {} }); s.position.copy(at); bullets.push(s); B.T.boss().tick(1); bullets.splice(bullets.indexOf(s), 1); } }); B.park = [300, 400, -420]; });
+    await page.evaluate(() => B.run(1)); await shot('kitchen-1-steam', [300, 420, -420], [-100, 300, 300]);
+    const steam = await page.evaluate(async () => { const { scene } = await import('/src/core/scene.js'), fog = [scene.fog.density]; for (let i = 0; i < 3; i++) { await B.shoot(B.T.units().find(u => u.hp > 0).group.position.clone()); B.run(2.4); fog.push(scene.fog.density); } return { fog, task: B.T.run.task, vents: B.k().vents }; });
+    check('kitchen: kettle, window and hood each take a third of the steam', steam.fog.every((d, i) => !i || d < steam.fog[i - 1] - 0.0008) && steam.fog[3] < 0.0003 && steam.task === 1 && Object.values(steam.vents).every(Boolean), steam);
+    const hood = await page.evaluate(() => { const p = { x: 0, y: 350, z: 520 }, q = { x: 0, y: 350, z: 100 }; B.k().draft(p, 1); B.k().draft(q, 1); return { over: p.y - 350, away: q.y - 350 }; });
+    check('kitchen: from now on the hood pulls at what flies over the stove', hood.over > 20 && hood.away === 0, hood);
+    const saved = await page.evaluate(async () => { const { pots } = B.k(), crew = () => B.airUnits.length; await B.shoot(pots[0].knobAt); const heat = pots[2].heat; B.run(1); const fast = pots[2].heat - heat; return { lit: pots.map(o => o.lit), crew: crew(), fast, spilt: pots[0].spilt }; });
+    check('kitchen: a burner turned off in time saves the pot, sends one pierog, and heats the others faster', !saved.lit[0] && saved.lit[1] && !saved.spilt && saved.crew === 1 && saved.fast > 1.05 / 42, saved);
+    const late = await page.evaluate(() => { B.swat(); for (let i = 0; i < 160 && !B.k().pots[1].spilt; i++) B.run(0.25); B.run(1.5); const at = { x: -168, y: -50 + 325, z: 520 }; return { spilt: B.k().pots.map(o => o.spilt), crew: B.airUnits.length, here: B.k().scalds(at, 4), there: B.k().scalds({ ...at, x: 60 }, 4), above: B.k().scalds({ ...at, y: -50 + 400 }, 4) }; });
+    check('kitchen: too late it boils over: three pierogi, and that part of the stove is scalding', late.spilt[1] && !late.spilt[0] && late.crew === 3 && late.here && !late.there && !late.above, late);
+    await shot('kitchen-2-spill', [-300, 440, 150], [-60, 330, 540]);
+    const boss = await page.evaluate(async () => { for (const i of [2, 3]) if (B.k().pots[i].lit) { await B.shoot(B.k().pots[i].knobAt); B.run(0.2); } for (let i = 0; i < 20 && B.T.run.task === 1; i++) { B.swat(); B.run(0.3); } const task = B.T.run.task; B.run(3); const b = B.T.boss(); return { task, still: B.k().pots[1].spilt, shell: B.hit(b.body, 5), motor: B.hit(b.unit, 5), tool: B.hit(b.tools[0].unit, 5) }; });
+    check('kitchen: the Mixer: enamel and motor take nothing, its tools do; the spilt soup stays', boss.task === 2 && boss.still && boss.shell === 0 && boss.motor === 0 && boss.tool === 50, boss);
+    await shot('kitchen-3-mixer', [-160, 410, 330], [0, 370, -60]);
+    const plug = await page.evaluate(async () => { const b = B.T.boss(); for (const o of b.tools) B.hit(o.unit, 999); B.run(1); const before = { phase: b.fight.index, motor: B.hit(b.unit, 5), trigger: !!b.trigger() }; await B.fire(b.trigger().at); B.run(0.2); let open = 0, shut = 0; for (let i = 0; i < 40; i++) { B.run(0.5); if (B.hit(b.unit, 0.1) > 0) open++; else shut++; } return { before, phase: b.fight.index, open, shut }; });
+    check('kitchen: only the plug goes on; unplugged it opens its head now and then, and only then can it be hurt', plug.before.phase === 1 && plug.before.motor === 0 && plug.before.trigger && plug.phase === 2 && plug.open > 8 && plug.shut > 5, plug);
+    await page.evaluate(() => { for (let i = 0; i < 60 && !(B.hit(B.T.boss().unit, 0.01) > 0); i++) B.run(0.25); B.run(0.5); }); await shot('kitchen-4-motor', [-330, 430, 120], [0, 380, -110]);
+    const over = await page.evaluate(() => { for (let i = 0; i < 60 && B.T.boss().unit.hp > 0; i++) { B.hit(B.T.boss().unit, 999); B.run(0.25); } B.run(1); return { done: B.T.run.done, left: B.airUnits.length }; });
+    check('kitchen: the mission ends with it', over.done && over.left === 0, over);
+    await page.context().close();
+}
+
 const guard = (name, job) => job.catch(e => check(name, false, String(e.message ?? e).slice(0, 500)));
-await Promise.all([guard('bathroom mission', mission('bathroom', 3)), guard('bathroom chain', bathroom()), guard('attic mission', mission('attic', 3)), guard('attic chain', attic()), guard('workshop mission', mission('workshop', 3)), guard('workshop chain', workshop())]);
+const CHAINS = { bathroom, attic, workshop, kitchen }, only = process.argv.find(a => a.startsWith('--only='))?.slice(7).split(',');
+await Promise.all(Object.entries(CHAINS).filter(([place]) => !only || only.includes(place)).flatMap(([place, chain]) => [guard(`${place} mission`, mission(place, 3)), guard(`${place} chain`, chain())]));
 check('no page errors', !errors.length, errors.length ? errors.slice(0, 5) : undefined);
 await browser.close();
 console.log(failures ? `${failures} failed` : 'all passed');

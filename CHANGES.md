@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Toybox: Grandma's kitchen
+- **An eighth place** (`?toybox=kitchen`, `src/toybox/rooms/kitchen*.js`), played against heat. It begins blind in thick steam: the kettle's knob, the window's latch and the hood's cord each take a third of it away. The hood then stays on, and pulls the plane up when it flies over the stove.
+- **Four pots** come to the boil one after the other; the lids jump the higher the nearer they are. Shoot the knob in time and one pieróg jumps out. Too late, and three do, and that part of the stove lies under scalding soup to the end of the mission. Every burner turned off makes the others boil faster.
+- **The Mixer**: shoot its three tools off its nose, pull its plug out of the socket, and on its reserve it has to open its head to cool, which bares the motor.
+
 ### Toybox: Grandpa's workshop
 - **A seventh place** (`?toybox=workshop`, `src/toybox/rooms/workshop*.js`), where one machine starts the next. Shoot the big switch: the lamps come on and the crane's battery charges, unless the wing nuts at its leads are left alone.
 - **The train** then takes the battery round the table. Its three points are set wrong: shoot each signal in time, or it runs into the siding of the saw, the paint tins or the vice and has to back out. Wing nuts that gather round it slow it down.
