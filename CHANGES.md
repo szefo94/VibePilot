@@ -44,6 +44,7 @@
 - **Tin soldiers aim.** They stand with the rifle lowered, bring it to the cheek when they see the plane, follow it along the barrel and fire only once it is in their sights, with a recoil and a puff of smoke.
 - **The Jack-in-the-Box juggles.** He has gloves on springs, swings them back before he throws, and what flies is his coloured balls; shut in, he lifts the lid and flicks two out.
 - **The toy digger digs.** It reaches out, fills its bucket and flings the earth as clods; with its engine gone it whirls round with a full bucket. Clods leave the bucket one after the other there, instead of all at once.
+- **Wasps sting.** A wasp, a hornet or the queen draws back, whips her tail under her at the plane, and a barb leaves the tip of the sting. The time between shots is the same.
 - **What drives rolls:** the digger's track links run round their wheels, and the wind-up trucks' wheels turn. The trucks' pea-shooters turn to the plane.
 - Damage and hit shapes are unchanged. The tanks on the islands stand still, so their tracks do too.
 ### New sound and a soundtrack

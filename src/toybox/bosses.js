@@ -26,11 +26,11 @@ import { plane } from '../player/plane.js';
 import { state } from '../state.js';
 import { JACK, TAP, VACUUM, diggerBody, diggerBoom, diggerEngine, diggerLoad, diggerStick, diggerTrack, jackBox, jackCrank, jackGlove, jackHead, jackLatch, jackLid, jackSpring, juggleBall, queenCrown, sandHeap, swarmWasp, vacuumBody, vacuumCell, vacuumCore, vacuumLidar, vacuumRing, vacuumTable, wasp } from './models.js';
 import { mount, nearest, phases, shaken } from './phases.js';
-import { aimPoint, along, headingToPlayer, makeUnit, sees, shoot, spawnWasp, turnTo } from './toys.js';
+import { STING, aimPoint, along, headingToPlayer, makeUnit, pitchTo, sees, shoot, spawnWasp, stinger, turnTo } from './toys.js';
 import { cargo, trigger } from './triggers.js';
 
 const _from = new THREE.Vector3(), _v = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
-const STEEL = [0.75, 0.85, 1], WATER = [0.55, 0.8, 1], SMOKE = [0.25, 0.24, 0.23], EARTH = [0.5, 0.36, 0.21];
+const STEEL = [0.75, 0.85, 1], WATER = [0.55, 0.8, 1], SMOKE = [0.25, 0.24, 0.23], EARTH = [0.5, 0.36, 0.21], VENOM = [0.8, 1, 0.35];
 const WHIRL = 57, CLODS = 11; // frames the digger's arm takes to go round once, and what flies out of the bucket meanwhile
 let clinkAt = -Infinity;
 /** The shot rang off the armour: say so where the player looks. */
@@ -265,9 +265,9 @@ function digger({ path, tap }) {
 }
 
 function queen({ at }, map) {
-    const { root, flap } = wasp({ body: 0xf08a1d, stripe: 0x3a1430 }), group = new THREE.Group(), home = new THREE.Vector3(...at), GUARD = 40, GUARDS = 4, HP = 560, HIDES = 300, SWARM = 90;
+    const self = wasp({ body: 0xf08a1d, stripe: 0x3a1430 }), { root, flap } = self, barbs = stinger(self), group = new THREE.Group(), home = new THREE.Vector3(...at), GUARD = 40, GUARDS = 4, HP = 560, HIDES = 300, SWARM = 90;
     root.scale.setScalar(2.7);
-    root.add(queenCrown());
+    self.body.add(queenCrown());
     group.add(root); group.position.copy(home).add(_v.set(190, 0, 0)); shapeOf(group);
     const round = map.movers.find(m => m.kind === 'round');
     let t = 0, a = Math.PI / 2, wait = 120, dive = 0, brood = 420, diveIn = 380, dazed = 0, blown = 0, wind = 0, swarm = null;
@@ -295,12 +295,14 @@ function queen({ at }, map) {
         turnTo(group, dive > 0 || wait < 50 ? headingToPlayer(group) : Math.atan2(_v.x, _v.z), 0.04 * dt);
     };
     const sting = (dt, n, every) => {
-        if ((wait -= dt) > 0) return;
-        _from.set(0, -10, 66).applyQuaternion(group.quaternion).add(group.position);
-        if (!sees(_from, 560)) { wait = 15; return; }
-        const aim = aimPoint(_from, 0.95, 0.75);
-        for (let i = 0; i < n; i++) shoot(_from, aim, { speed: 0.95, damage: 9, spread: 0.02, turn: (i - (n - 1) / 2) * 0.09 });
-        wait = every;
+        if (barbs.step(dt, barbs.busy ? pitchTo(group.position, plane.position) : 0)) {
+            const aim = aimPoint(self.tip(_from), 0.95, 0.75);
+            for (let i = 0; i < n; i++) shoot(_from, aim, { speed: 0.95, damage: 9, spread: 0.02, turn: (i - (n - 1) / 2) * 0.09, toy: 'barb' });
+            emit(PUFF, _from.x, _from.y, _from.z, { vy: 4, life: 0.5, s0: 4, s1: 13, color: VENOM, a: 0.6 });
+            wait = every;
+        }
+        if ((wait -= dt) > STING.lead || barbs.busy) return;
+        if (sees(_from.set(0, -10, 66).applyQuaternion(group.quaternion).add(group.position), 560)) barbs.start(); else wait = STING.lead + 15;
     };
     const call = (dt, every) => {
         if ((brood -= dt) > 0) return;
@@ -334,7 +336,7 @@ function queen({ at }, map) {
                 if (blown === 1) { scene.remove(swarm); swarm.dispose(); }
             } },
         { title: 'Blown away!', sub: 'She is dazed: now!', floor: 0, aim: her, note: () => (dazed > 0 ? 'DAZED — FIRE!' : dive > 0 ? 'DIVING — BREAK!' : 'She is furious: finish her'),
-            enter() { dazed = 300; diveIn = 420; },
+            enter() { dazed = 300; diveIn = 420; barbs.rest(); },
             step(dt) {
                 if (dazed > 0) { dazed -= dt; group.rotation.z = Math.sin(t * 0.11) * 0.35; group.position.y += (home.y - 30 - group.position.y) * 0.01 * dt; if (dazed <= 0) { group.rotation.z = 0; playBossRoar(); } return; }
                 fly(dt, { pace: 1, turn: 0.006, dives: 330 }); call(dt, 520); sting(dt, 5, 80);

@@ -6,8 +6,9 @@
  *                        to it and rams it as any other
  *   sees(from, range)    is the player in reach of a shot from there, with nothing solid between?
  *   shoot(from, at, o)   a shot of the enemy pool with a speed, damage and spread of its own
- *                        `toy`: thrown as a 'ball' (of colour `tint`) or a 'clod' of earth instead of a tracer
+ *                        `toy`: thrown as a 'ball' (of colour `tint`), a 'clod' of earth or a wasp's 'barb' instead of a tracer
  *   pitchTo(from, at)    how far something along +z has to tip about x to point from there to there
+ *   stinger(wasp)        how a wasp stings: she draws back, whips her tail under her at the plane, and a barb leaves the sting
  *   aimPoint(from, speed, lead)   where the player will be when a shot of that speed gets there
  *   along(path, s, out)  the point `s` units along a closed path → the heading there
  *   coin()               the shape of what is collected where the map has `coins` instead of marbles
@@ -24,7 +25,7 @@ import { state } from '../state.js';
 import { createUnitLabel } from '../ui/labels.js';
 import { solidWorld } from '../world/solidWorld.js';
 import { losFrom } from '../sim/planeContact.js';
-import { SOLDIER, TRUCK, clod, invaderModel, juggleBall, soldierModel, truckModel, wasp } from './models.js';
+import { SOLDIER, TRUCK, barb, clod, invaderModel, juggleBall, soldierModel, truckModel, wasp } from './models.js';
 
 export const BULLET = 10;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -53,7 +54,7 @@ export function sees(from, range = 420) {
     _dir.subVectors(q, from).normalize();
     return !sw || losFrom(sw.solids, from.x, from.y, from.z, _dir.x, _dir.y, _dir.z, q.x, q.y, q.z, 0);
 }
-const TOYS = { ball: { r: 4.4, make: juggleBall }, clod: { r: 4.8, make: clod } };
+const TOYS = { ball: { r: 4.4, make: juggleBall }, clod: { r: 4.8, make: clod }, barb: { r: 4.6, make: barb, straight: true } };
 /** Dress a pooled shot as something thrown, or as the plain tracer again. */
 function dress(b, kind, tint) {
     const key = kind && `${kind}${tint}`, worn = b.userData.toys ??= {};
@@ -61,7 +62,7 @@ function dress(b, kind, tint) {
     if (kind && !worn[key]) {
         const m = worn[key] = TOYS[kind].make(tint);
         m.scale.setScalar(TOYS[kind].r); m.castShadow = false; m.material.emissive.set(0x4a4a4a); // (seen against dark walls too)
-        m.onBeforeRender = () => { const s = performance.now() / 1000; m.rotation.set(s * 7, tint, s * 4); };
+        if (!TOYS[kind].straight) m.onBeforeRender = () => { const s = performance.now() / 1000; m.rotation.set(s * 7, tint, s * 4); };
         b.add(m);
     }
     for (const c of b.children) c.visible = kind ? c === worn[key] : !Object.values(worn).includes(c);
@@ -155,9 +156,34 @@ function truck(path, i, plated) {
     } });
 }
 
+/**
+ * The stinging of a wasp (models.js wasp). `busy`; start(); step(dt, pitch) → true in the moment the sting is out and the barb should
+ * go, `pitch` being how far she has to tip to face the plane. STING.lead: how many frames that is after start().
+ */
+export const STING = Object.freeze({ lead: 25, draw: 18, hold: 34, end: 58 });
+export function stinger(wasp) {
+    const REST = [0, 0, 0], DRAWN = [0.5, 0.35, -7], OUT = [-2.15, -0.6, 11]; // tail, body, along her front
+    const ease = u => u * u * (3 - 2 * u), mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+    let t = -1;
+    return {
+        get busy() { return t >= 0; },
+        start() { t = 0; },
+        rest() { t = -1; wasp.pose(0, 0, 0); },
+        step(dt, pitch = 0) {
+            if (t < 0) return false;
+            const was = t; t += dt;
+            const { lead, draw, hold, end } = STING, out = t < draw ? 0 : t < lead ? (t - draw) / (lead - draw) : t < hold ? 1 : Math.max(0, 1 - (t - hold) / (end - hold));
+            const p = t < draw ? mix(REST, DRAWN, ease(t / draw)) : t < hold ? mix(DRAWN, OUT, out * out) : mix(REST, OUT, ease(out));
+            wasp.pose(p[0], p[1] + Math.max(-0.9, Math.min(0.9, pitch)) * out, p[2]);
+            if (t >= end) { t = -1; wasp.pose(0, 0, 0); }
+            return was < lead && t >= lead;
+        },
+    };
+}
+
 // --- Wasp: hovers about its place, and comes at a plane that gets near ---
 export function spawnWasp([x, y, z], i, { hp = 50, name = 'Wasp' } = {}) {
-    const { root: group, flap } = wasp(), home = new THREE.Vector3(x, y, z), sw = solidWorld();
+    const her = wasp(), { root: group, flap } = her, sting = stinger(her), home = new THREE.Vector3(x, y, z), sw = solidWorld();
     group.position.copy(home);
     let t = i * 50, wait = 150 + i * 30, dart = 0;
     return makeUnit({ group, name, hp, color: '#ffd23a', labelY: 22, think(au, dt) {
@@ -169,11 +195,12 @@ export function spawnWasp([x, y, z], i, { hp = 50, name = 'Wasp' } = {}) {
         _dir.subVectors(_to, group.position).multiplyScalar(Math.min(1, 0.03 * dt));
         if (!sw?.solids.hit(group.position.x + _dir.x, group.position.y + _dir.y, group.position.z + _dir.z, 14, 0)) group.position.add(_dir); // (it does not fly into the furniture)
         turnTo(group, headingToPlayer(group), 0.05 * dt);
-        if ((wait -= dt) > 0) return;
-        _from.set(0, -4, 26).applyQuaternion(group.quaternion).add(group.position);
-        if (!sees(_from, 330)) { wait = 20; return; }
-        shoot(_from, aimPoint(_from, 0.95), { speed: 0.95, damage: 7, spread: 0.05 });
-        wait = 150 + Math.random() * 70;
+        if (sting.step(dt, sting.busy ? pitchTo(group.position, plane.position) : 0)) {
+            her.tip(_from); shoot(_from, aimPoint(_from, 0.95), { speed: 0.95, damage: 7, spread: 0.05, toy: 'barb' });
+            wait = 150 + Math.random() * 70;
+        }
+        if ((wait -= dt) > STING.lead || sting.busy) return;
+        if (sees(_from.set(0, -4, 26).applyQuaternion(group.quaternion).add(group.position), 330)) sting.start(); else wait = STING.lead + 20;
     } });
 }
 
