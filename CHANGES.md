@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Toybox: you can see what shoots at you
+- **Tin soldiers aim.** They stand with the rifle lowered, bring it to the cheek when they see the plane, follow it along the barrel and fire only once it is in their sights, with a recoil and a puff of smoke.
+- **The Jack-in-the-Box juggles.** He has gloves on springs, swings them back before he throws, and what flies is his coloured balls; shut in, he lifts the lid and flicks two out.
+- **The toy digger digs.** It reaches out, fills its bucket and flings the earth as clods; with its engine gone it whirls round with a full bucket. Clods leave the bucket one after the other there, instead of all at once.
+- **What drives rolls:** the digger's track links run round their wheels, and the wind-up trucks' wheels turn. The trucks' pea-shooters turn to the plane.
+- Damage and hit shapes are unchanged. The tanks on the islands stand still, so their tracks do too.
+
 ### Every model rebuilt, each enemy its own character
 - **All units, bosses, bases and toys have detailed looks**, at the level of the new player jet: smooth skins, bevelled plates, camouflage, scales, slime, rock, feathers, tin and painted wood. The kit is `core/skins.js`; the models are in `entities/looks/` and `toybox/looks.js`.
 - **The fight is unchanged:** what a unit collides with is still its old plain model (the hull), which is not drawn. Exceptions: the kraken's arms are turned half a step so two pairs face forward, TITAN-9 has a reactor on its back, and rivets and stripes on bosses no longer count as hit shapes.
