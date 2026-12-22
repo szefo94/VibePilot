@@ -2293,6 +2293,28 @@ const probes = {
         const [low, medium, high] = seen;
         return { levels: seen.map(s => s.level), trees: seen.map(s => s.trees), units: low.at.split(';').length, pass: seen.map(s => s.level).join() === 'low,medium,high' && low.at.length > 100 && low.at === medium.at && low.at === high.at && low.trees < medium.trees && medium.trees < high.trees };
     },
+    // ?terrain=new: bases stand where the old generator has them; units stand on level ground, nothing floats inside a hill, the
+    // drawn ground is the ground the plane meets, and the land is the same on every graphics level
+    async newLand(page) {
+        const load = async query => {
+            await page.goto(page.url().replace(/\?.*$/, `?autostart&seed=4242${query}`), { waitUntil: 'load' });
+            await worldReady(page);
+            return page.evaluate(async () => {
+                const { terrainFields, heightAt, TERRAIN } = await import('./src/world/terrain.js'), { placementReport } = await import('./src/world/populate.js'), R = await import('./src/entities/registry.js');
+                const { waterLevel } = await import('./src/config.js'), { islets } = await import('./src/world/world.js'), { groveStats } = await import('./src/world/groves.js');
+                const p = new THREE.Vector3(), uneven = [], fields = terrainFields();
+                for (const u of R.groundUnits) { u.getWorldPosition(p); if (p.y > waterLevel + 1 && Math.abs(heightAt(p.x, p.z) - TERRAIN.surface - 0.6) > 0.7) uneven.push(+(heightAt(p.x, p.z) - TERRAIN.surface).toFixed(1)); }
+                const buried = [...R.collectibles, ...(R.markers ?? [])].filter(c => c.getWorldPosition(p).y < heightAt(p.x, p.z)).length;
+                let sum = 0, peak = 0, bad = 0, off = 0;
+                for (const f of fields) for (let k = 0; k < f.h.length; k++) { if (!Number.isFinite(f.h[k])) bad++; peak = Math.max(peak, f.h[k]); sum = (sum * 31 + Math.round(f.h[k] * 100)) | 0; }
+                islets[0].mesh?.traverse(o => { const a = o.geometry?.attributes.position; if (a) for (let i = 0; i < 65 * 65; i += 7) if (a.getY(i) > waterLevel) off = Math.max(off, Math.abs(a.getY(i) - heightAt(a.getX(i), a.getZ(i)))); });
+                return { bases: placementReport.bases.map(b => `${b.kind}${Math.round(b.x)},${Math.round(b.z)}`).join(';'), cell: fields[0].cell ?? TERRAIN.cell, units: R.groundUnits.length, uneven, buried, bad, peak: Math.round(peak), sum, off: +off.toFixed(2), trees: groveStats().trees };
+            });
+        };
+        const old = await load('&graphics=low'), low = await load('&graphics=low&terrain=new'), high = await load('&graphics=medium&terrain=new');
+        return { old: { cell: old.cell, trees: old.trees }, low: { ...low, bases: undefined }, high: { ...high, bases: undefined },
+            pass: old.cell === 12 && old.trees === 0 && low.cell === 4 && low.bases === old.bases && low.sum === high.sum && low.trees > 500 && high.trees > low.trees && !low.uneven.length && !low.buried && !low.bad && low.peak > 40 && low.peak < 110 && low.off < 0.05 };
+    },
     // The map's edge turns the plane back instead of ending the run, from any angle and at full dive speed; then the pilot has it again
     edgeTurn: Object.assign(async page => {
         await worldReady(page);
