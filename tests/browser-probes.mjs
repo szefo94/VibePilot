@@ -441,7 +441,7 @@ const probes = {
         const inRoom = Math.abs(x) < 412.5 && y > -50 && y < 775 && Math.abs(z) < 825 && Math.hypot(x, y - 450, z + 720) < 40;
         const parked = r.groundUnits === 0 && r.enemies === 0 && r.tubes === 0 && r.islandAirUnits === 0 && r.obstacles === 0 && room.dbg.parked.obstacles > 0 // a sea stack left in that list is solid to the plane in the room
             && room.dbg.deltaLength > 100 && room.dbg.deltaInScene === 0 && room.children <= 20;
-        const cheap = room.calls <= 40 && room.triangles < 60000 && room.dbg.drawGroupChildren === 13; // floor, carpet, four walls, ceiling, the solids, lights, pictures, contact shadows, glow, blades
+        const cheap = room.calls <= 40 && room.triangles < 60000 && room.dbg.drawGroupChildren === 14; // floor, carpet, four walls, ceiling, the solids, fabric, lights, pictures, contact shadows, glow, blades
 
         // The crash: a straight dive onto the bare desk top, the attitude held from the first frame to the contact. One
         // synchronous block (no frame runs inside it). Mouse steering is off for the flight — with the cursor at rest it

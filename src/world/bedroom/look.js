@@ -1,13 +1,14 @@
 /**
  * What the Bedroom looks like: a gamer's room late in the evening — the PC still on, LED strips along the ceiling and the
  * desk, posters, an arcade carpet. It is the multiplayer capture-the-flag room (src/sim/bedroom.js through ARENAS.bedroom)
- * and, with a few more things standing in it, a Toybox place (toybox/places.js gamer).
+ * and, with a few more things standing in it, a Toybox place (toybox/places.js gamer). The desk, the chair, the bed and the fan are in ./furniture.js.
  *
  *   buildBedroom(arena)   → { group, blades }: the `build` of ./index.js enterRoom
  *                             solids    every solid of the arena, by id, in its own shape and colours, never sticking out of
  *                                       what the collision engine tests by more than a trim; one with a `color` of its own
  *                                       (the Toybox's extras) is drawn plainly in it, a `hidden` one not at all
  *                             lights    what shines by itself: LED strips, keys, fan rings, bulbs. One unlit mesh
+ *                             fabric    the bedding (furniture.js), drawn on both sides
  *                             glow      the light they throw on walls and floor (roomKit.js glows): no real light is added
  *                             floor, walls, ceiling, carpet, pictures   painted sheets
  *                             blades    the fan's blades at the fan's centre, or null. A blade lies along +z at angle 0, so
@@ -17,7 +18,8 @@
  * Every y here is measured from the floor. Nothing three.js is built when this module loads: a three.js object draws a
  * random uuid, which would shift a seeded map.
  */
-import { bake, kitMaterial, part, profile } from '../../core/meshkit.js';
+import { bake, kitMaterial } from '../../core/meshkit.js';
+import { FURNITURE, bladesMesh, drawBed, drawChair, drawDesk, drawLamp, screenOf } from './furniture.js';
 import { ball, block, canvasTexture, contactShadows, cyl, glows, groundShade, put, sheet, solidPart, star, stream } from '../roomKit.js';
 
 export const BEDROOM_SKY = Object.freeze({
@@ -30,18 +32,14 @@ const matt = map => { map.anisotropy = 4; return new THREE.MeshLambertMaterial({
 const TAU = Math.PI * 2;
 const PINK = 0xff3d9a, CYAN = 0x2fe0ff, VIOLET = 0x8a5cff, LIME = 0x9dff5a, AMBER = 0xffb648;
 const css = n => `#${n.toString(16).padStart(6, '0')}`;
-const INK = 0x23242e, STEEL = 0x8e96a3, WALNUT = 0x7a5138, OAK = 0xa87a50, RED = 0xd23b46, CREAM = 0xf0e6d6, NAVY = 0x33427a;
+const STEEL = 0x8e96a3, CREAM = 0xf0e6d6;
 const RUBIK = [0xffffff, 0xd8352f, 0x2f6fd8, 0xf0862e, 0x3aa655, 0xf4d13a];
 
 /** The colour of a solid drawn plainly, by its id or the first part of it. */
-const COLORS = {
-    'desk.top': OAK, desk: 0x2c2e39, pc: 0x1f212b, monitor: 0x1b1c24, keyboard: 0x2a2c38, mouse: 0xe9ebf2,
-    'bed.mattress': NAVY, 'bed.headboard': 0x51617e, bed: WALNUT,
-    'chair.column': STEEL, 'chair.wheel': 0x3b3d47, 'chair.arm': 0x4a4d59, chair: INK, chandelier: 0xb9a184, toy: 0x4aa8d8,
-};
-const colorOf = id => { const parts = id.split('.'); return COLORS[id] ?? COLORS[parts.slice(0, 2).join('.')] ?? COLORS[parts[0]] ?? STEEL; };
+const COLORS = { desk: 0x2c2e39, pc: 0x24252f, toy: 0x4aa8d8 };
+const colorOf = id => COLORS[id.split('.')[0]] ?? STEEL;
 /** These have a drawing of their own below. */
-const DRAWN = /^(curtain|plush|toy\..*|chandelier\.trinket\..*|bed\.mattress|chair\.back)$/;
+const DRAWN = /^(curtain|plush|toy\..*)$/;
 
 /** A cube puzzle, not quite solved: dark, with nine stickers a side. */
 function rubik(out, x, y, z, s, ry, rnd) {
@@ -54,65 +52,15 @@ function rubik(out, x, y, z, s, ry, rnd) {
     }
 }
 
-function furniture(arena, parts, lights, glow, rnd) {
+function belongings(arena, parts, lights, glow, rnd) {
     const has = id => arena.solids.some(s => s.id === id), byId = id => arena.solids.find(s => s.id === id);
-    for (const s of arena.solids) if (!s.hidden && !DRAWN.test(s.id)) parts.push(solidPart(s.color === undefined ? { ...s, color: colorOf(s.id) } : s));
+    for (const s of arena.solids) if (!s.hidden && !DRAWN.test(s.id) && !FURNITURE.test(s.id)) parts.push(solidPart(s.color === undefined ? { ...s, color: colorOf(s.id) } : s));
 
-    if (has('desk.top')) {
-        // LED strip under the desk's front edge, a desk mat, cables
-        lights.push(put(new THREE.BoxGeometry(424, 3, 3), VIOLET, 0, 279, 597));
-        glow.push({ at: [0, 130, 822], w: 640, h: 420, color: VIOLET, k: 0.5, ry: Math.PI }, { at: [0, 1.6, 700], w: 620, h: 420, color: VIOLET, k: 0.35, rx: -Math.PI / 2 });
-        parts.push(put(block(330, 1.6, 104), 0x1d1f2b, 40, 297.8, 690), put(cyl(13, 11, 30, 16), 0xe9ebf2, -196, 312, 640), put(new THREE.TorusGeometry(8, 2.2, 6, 14), 0xe9ebf2, -211, 312, 640), put(cyl(11, 11, 2, 16), 0x4b2d1c, -196, 326.6, 640));
-        parts.push(put(block(60, 5, 44), RED, -190, 299.5, 742, { ry: 0.2 }), put(block(54, 5, 40), 0x2f6fd8, -188, 304.5, 742, { ry: -0.1 }), put(block(50, 5, 40), 0xf0b92e, -190, 309.5, 741, { ry: 0.35 }));
-        for (let i = 0; i < 3; i++) parts.push(put(cyl(1.8, 1.8, 200, 5), 0x14151b, -30 + i * 12, 190, 820, { rz: (i - 1) * 0.1 }));
-    }
-    if (has('monitor')) { // the screen itself is a sheet (pictures); its light falls on the desk
-        parts.push(put(block(70, 4, 40), 0x2a2c38, 0, 299, 774));
-        lights.push(put(new THREE.BoxGeometry(5, 2, 1), LIME, 70, 301, 759.5));
-        glow.push({ at: [0, 298.8, 690], w: 420, h: 230, color: CYAN, k: 0.42, rx: -Math.PI / 2 }, { at: [0, 380, 822], w: 520, h: 420, color: PINK, k: 0.55, ry: Math.PI });
-    }
-    if (has('keyboard')) for (let r = 0; r < 4; r++) for (let i = 0; i < 18; i++) {
-        const x = -112 + i * 13.2, z = 706 + r * 12.4, hue = (i / 18 + r * 0.04) % 1;
-        if (r === 0 && i > 4 && i < 13) { if (i === 9) lights.push(put(new THREE.BoxGeometry(102, 2, 9), new THREE.Color().setHSL(hue, 0.9, 0.55), x - 7, 307.6, z)); continue; }
-        lights.push(put(new THREE.BoxGeometry(10.6, 2, 9.4), new THREE.Color().setHSL(hue, 0.9, 0.55), x, 307.6, z));
-    }
-    if (has('mouse')) { lights.push(put(new THREE.BoxGeometry(3, 1.5, 14), PINK, 175, 312.4, 662)); parts.push(put(block(1.5, 2, 18), INK, 175, 312, 684)); }
-    if (has('pc')) { // three glowing fans in its front, two and a glass pane on its open side
-        for (let i = 0; i < 3; i++) lights.push(put(new THREE.TorusGeometry(24, 3, 6, 26), [PINK, VIOLET, CYAN][i], 150, 40 + i * 58, 618.5));
-        for (let i = 0; i < 3; i++) for (let b = 0; b < 6; b++) parts.push(put(new THREE.BoxGeometry(5, 19, 1), 0x4b4e60, 150 + Math.sin(b * TAU / 6) * 11, 40 + i * 58 + Math.cos(b * TAU / 6) * 11, 619, { rz: -b * TAU / 6 }));
-        parts.push(put(new THREE.BoxGeometry(1.5, 170, 150), 0x3a3260, 99.4, 104, 710));
-        for (const [y, z, c] of [[70, 672, CYAN], [70, 742, PINK]]) lights.push(put(new THREE.TorusGeometry(22, 2.6, 6, 24), c, 98.4, y, z, { ry: Math.PI / 2 }));
-        lights.push(put(new THREE.BoxGeometry(1, 7, 110), VIOLET, 98.4, 140, 706));
-        glow.push({ at: [97, 100, 706], w: 220, h: 230, color: PINK, k: 0.5, ry: -Math.PI / 2 }, { at: [40, 1.8, 700], w: 200, h: 240, color: PINK, k: 0.45, rx: -Math.PI / 2 }, { at: [150, 1.8, 570], w: 230, h: 150, color: CYAN, k: 0.4, rx: -Math.PI / 2 });
-    }
-    if (has('bed.mattress')) {
-        // Sheet, duvet with its turned-down edge, two pillows; LEDs under the frame
-        parts.push(put(block(656, 40, 458), 0xd9dcea, -82, 130, -594), put(block(658, 26, 330), NAVY, -82, 153, -529), put(block(658, 27, 46), 0x8fa2e6, -82, 153.5, -672));
-        for (let i = 0; i < 5; i++) parts.push(put(block(658, 1.4, 12), i % 2 ? 0xff7ab8 : 0x5fd6ee, -82, 166, -400 - i * 52));
-        for (const [x, c, ry] of [[-250, CREAM, 0.05], [70, 0xc9b8ff, -0.06]]) parts.push(put(ball(60, 16), c, x, 160, -752, { sx: 1.75, sy: 0.3, sz: 0.62, ry }));
-        lights.push(put(new THREE.BoxGeometry(640, 3, 3), PINK, -82, 80, -365), put(new THREE.BoxGeometry(3, 3, 440), PINK, 246, 80, -594));
-        glow.push({ at: [-82, 1.6, -350], w: 860, h: 300, color: PINK, k: 0.42, rx: -Math.PI / 2 }, { at: [262, 1.6, -594], w: 260, h: 640, color: PINK, k: 0.36, rx: -Math.PI / 2 });
-        for (let i = 0; i < 6; i++) parts.push(put(block(98, 190, 7), i % 2 ? 0x5f7192 : 0x57688a, -357 + i * 110, 238, -798));
-    }
     if (has('plush')) { // a round ghost from the game
         const { c } = byId('plush'), y = c[1] + 50, k = 0xb58cff;
         parts.push(put(ball(39, 20), k, c[0], y, c[2]), put(ball(29, 16), 0xe6d6ff, c[0] + 8, y - 6, c[2] + 13, { sy: 0.85 }));
         for (const s of [-1, 1]) parts.push(put(ball(6, 10), 0x1a1430, c[0] + 12 + s * 12, y + 9, c[2] + 35), put(ball(2, 6), 0xffffff, c[0] + 14 + s * 12, y + 12, c[2] + 40), put(ball(4.5, 8), 0xff8ab8, c[0] + 12 + s * 21, y - 2, c[2] + 33, { sz: 0.4 }), put(ball(10, 10), k, c[0] + s * 34, y - 8, c[2] + 12), put(new THREE.ConeGeometry(9, 20, 8), k, c[0] + s * 19, y + 38, c[2], { rz: -s * 0.4 }));
     }
-    if (has('chair.back')) { // a racing chair: its back with shoulders, stripes and a head cushion
-        const b = byId('chair.back'), x = (b.min[0] + b.max[0]) / 2, z = (b.min[2] + b.max[2]) / 2;
-        parts.push(put(profile([[-78, 0], [78, 0], [99, 60], [99, 170], [74, 200], [66, 258], [-66, 258], [-74, 200], [-99, 170], [-99, 60]], 26, 2), INK, x, 211, z));
-        for (const f of [-1, 1]) for (const s of [-1, 1]) parts.push(put(profile([[s * 40, 8], [s * 56, 8], [s * 80, 62], [s * 80, 166], [s * 56, 196], [s * 50, 246], [s * 36, 246], [s * 42, 190], [s * 62, 160], [s * 62, 66]], 1.6), RED, x, 211, z + f * 15.2));
-        parts.push(put(block(84, 34, 6), RED, x, 432, z + 15), put(block(110, 40, 6), RED, x, 252, z + 16), put(block(60, 8, 1.4), CREAM, x, 432, z - 15.6));
-        const s = byId('chair.seat'), sx = (s.min[0] + s.max[0]) / 2, sz = (s.min[2] + s.max[2]) / 2;
-        for (const e of [-1, 1]) parts.push(put(block(30, 7, 190), RED, sx + e * 78, 241, sz), put(block(20, 3, 120), 0x3a3c49, sx + e * 90, 301, sz));
-    }
-    for (const s of arena.solids) if (s.id.startsWith('chandelier.trinket')) { // Edison bulbs
-        const [x, y, z] = s.c;
-        lights.push(put(ball(10.5, 14), 0xffd58a, x, y + 48, z, { sy: 1.15 })); parts.push(put(cyl(5, 5.5, 12, 10), 0xb9a184, x, y + 63, z), put(cyl(1.2, 1.2, 24, 5), INK, x, y + 78, z));
-    }
-    if (has('chandelier.stem')) glow.push({ at: [0, 823, 0], w: 620, h: 620, color: AMBER, k: 0.5, rx: Math.PI / 2 }, { at: [0, 1.5, 0], w: 620, h: 700, color: AMBER, k: 0.22, rx: -Math.PI / 2 });
-
     // Toys: two cube puzzles, two dice, a basketball and a football, a remote-controlled car
     for (const id of ['toy.block.a', 'toy.block.c']) if (has(id)) { const b = byId(id); rubik(parts, (b.min[0] + b.max[0]) / 2, 20, (b.min[2] + b.max[2]) / 2, 40, 0, rnd); }
     for (const id of ['toy.block.b', 'toy.block.d']) if (has(id)) {
@@ -137,30 +85,13 @@ function furniture(arena, parts, lights, glow, rnd) {
         parts.push(put(cyl(5, 5, 590, 8), STEEL, -75, 652, -814, { rz: Math.PI / 2 }), put(block(330, 10, 12), CREAM, -75, 356, -819), put(block(6, 290, 6), CREAM, -75, 500, -821), put(block(320, 6, 6), CREAM, -75, 520, -821));
         glow.push({ at: [-75, 1.4, -240], w: 420, h: 360, color: 0x6f8cff, k: 0.2, rx: -Math.PI / 2 });
     }
-    const fan = arena.fan;
-    if (fan) { // its hub and rod stand still
-        const [fx, fy, fz] = fan.c, top = arena.room.max[1];
-        parts.push(part(cyl(fan.hub, fan.hub * 0.8, fan.thick * 2.4, 16), 0x2b2d38, { x: fx, y: fy, z: fz }), part(cyl(6, 6, top - fy, 10), STEEL, { x: fx, y: (fy + top) / 2, z: fz }), part(cyl(26, 20, 14, 16), 0x2b2d38, { x: fx, y: top - 7, z: fz }));
-    }
-}
-
-/** The fan's blades about its centre, the first along +z: walnut, their tips lit so that they can be read against the ceiling. */
-function bladesMesh(fan) {
-    const length = fan.tip - fan.hub, mid = (fan.hub + fan.tip) / 2, parts = [];
-    for (let k = 0; k < fan.blades; k++) {
-        const ry = k * TAU / fan.blades, at = (geo, color, r) => parts.push(part(geo, color, { x: Math.sin(ry) * r, z: Math.cos(ry) * r, ry }));
-        at(block(fan.width, fan.thick, length), 0xc08a5a, mid); at(new THREE.BoxGeometry(fan.width + 1, fan.thick + 1, 16), 0xff5a5a, fan.tip - 8);
-    }
-    const mesh = new THREE.Mesh(bake(parts), kitMaterial({ emissive: 0x3a2418 }));
-    mesh.position.set(...fan.c);
-    return mesh;
 }
 
 // --- Pictures: everything flat with a drawing on it shares one canvas ---
 /** [x, y, w, h] on the canvas; the painters below work in a box of that size. */
 const ATLAS = 1024;
 const SPRITES = {
-    screen: [0, 0, 512, 484], city: [512, 0, 512, 448], ace: [0, 490, 250, 350], sun: [256, 490, 250, 350], invader: [512, 490, 250, 350], pilot: [768, 490, 250, 350],
+    screen: [0, 0, 512, 306], city: [512, 0, 512, 448], ace: [0, 490, 250, 350], sun: [256, 490, 250, 350], invader: [512, 490, 250, 350], pilot: [768, 490, 250, 350],
 };
 const PIXELS = ['..#.....#..', '...#...#...', '..#######..', '.##.###.##.', '###########', '#.#######.#', '#.#.....#.#', '...##.##...'];
 function pixels(ctx, x, y, s, color) { ctx.fillStyle = color; PIXELS.forEach((row, j) => [...row].forEach((c, i) => { if (c === '#') ctx.fillRect(x + i * s, y + j * s, s, s); })); }
@@ -175,10 +106,10 @@ const PAINT = {
     screen(ctx, w, h, rnd) { // the game that is still running
         const g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#120a3a'); g.addColorStop(1, '#3b1670'); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
         for (let i = 0; i < 90; i++) { ctx.fillStyle = `rgba(255,255,255,${rnd(0.3, 1)})`; ctx.fillRect(rnd(0, w), rnd(0, h), 2.5, 2.5); }
-        for (let r = 0; r < 3; r++) for (let i = 0; i < 5; i++) if (r !== 1 || i !== 3) pixels(ctx, 44 + i * 88, 74 + r * 74, 6, [css(PINK), css(LIME), css(CYAN)][r]);
-        jet(ctx, 246, 408, 0.9, '#ffffff');
-        ctx.fillStyle = css(AMBER); for (const y of [340, 306, 272]) ctx.fillRect(243, y, 6, 18);
-        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 32px monospace'; ctx.fillText('SCORE 013370', 20, 42); ctx.fillText('×3', w - 66, 42);
+        for (let r = 0; r < 3; r++) for (let i = 0; i < 5; i++) if (r !== 1 || i !== 3) pixels(ctx, 82 + i * 72, 52 + r * 46, 4.4, [css(PINK), css(LIME), css(CYAN)][r]);
+        jet(ctx, 246, 262, 0.6, '#ffffff');
+        ctx.fillStyle = css(AMBER); for (const y of [218, 198]) ctx.fillRect(243.5, y, 5, 12);
+        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 24px monospace'; ctx.fillText('SCORE 013370', 16, 30); ctx.fillText('×3', w - 50, 30);
     },
     city(ctx, w, h, rnd) {
         const g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#0b1238'); g.addColorStop(0.7, '#4b3a7c'); g.addColorStop(1, '#c8607e'); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
@@ -292,18 +223,23 @@ export function buildBedroom(arena) {
     const group = new THREE.Group(), rnd = stream(81), parts = [], lights = [], glow = [];
     group.name = `room:${arena.id}`;
     shell(arena, group, parts, lights, glow, rnd);
-    furniture(arena, parts, lights, glow, rnd);
-    const solid = new THREE.Mesh(groundShade(bake(parts), 60, 0.72), kitMaterial({ roughness: 0.6, metalness: 0.05 }));
+    belongings(arena, parts, lights, glow, rnd);
+    const out = { parts, lights, glow, cloth: [] };
+    drawDesk(arena, out); drawChair(arena, out); drawBed(arena, out); drawLamp(arena, out);
+    const solid = new THREE.Mesh(groundShade(bake(parts), 60, 0.72), kitMaterial({ roughness: 0.6, metalness: 0.05, flatShading: false }));
     solid.castShadow = solid.receiveShadow = true;
+    const fabric = out.cloth.length ? new THREE.Mesh(bake(out.cloth), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })) : null;
+    if (fabric) { fabric.castShadow = fabric.receiveShadow = true; group.add(fabric); }
     const X = arena.room.max[0] - 2.5, half = Math.PI / 2;
     const hung = [
         { name: 'sun', at: [-X, 420, 480], w: 150, h: 210, ry: half }, { name: 'invader', at: [-X, 400, 300], w: 130, h: 182, ry: half }, { name: 'pilot', at: [-X, 420, -240], w: 150, h: 210, ry: half },
         { name: 'ace', at: [X, 420, 130], w: 160, h: 224, ry: -half }, { name: 'pilot', at: [X, 400, 330], w: 125, h: 175, ry: -half }, { name: 'sun', at: [X, 420, -170], w: 150, h: 210, ry: -half },
     ];
-    if (arena.solids.some(s => s.id === 'monitor')) hung.push({ name: 'screen', at: [0, 374, 759.2], w: 152, h: 144, ry: Math.PI });
+    const screen = screenOf(arena);
+    if (screen) hung.push({ name: 'screen', at: [screen.x, screen.y, screen.z], w: screen.w, h: screen.h, ry: Math.PI });
     if (arena.solids.some(s => s.id === 'curtain')) hung.push({ name: 'city', at: [-75, 500, -822.5], w: 320, h: 280, ry: 0 });
     group.add(solid, new THREE.Mesh(bake(lights), new THREE.MeshBasicMaterial({ vertexColors: true })), pictures(hung, rnd), contactShadows(arena.solids), glows(glow));
-    const blades = arena.fan ? bladesMesh(arena.fan) : null;
-    if (blades) group.add(blades);
+    const blades = arena.fan ? new THREE.Mesh(bladesMesh(arena.fan), kitMaterial({ emissive: 0x1c120c, flatShading: false })) : null;
+    if (blades) { blades.position.set(...arena.fan.c); blades.castShadow = true; group.add(blades); }
     return { group, blades };
 }
