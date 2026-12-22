@@ -1,8 +1,9 @@
 /**
- * The Toybox mission on screen: a strip at the top — the stars still within reach, the clock, the task in hand with its
- * count and how much of its target time is left — a pointer to the next thing to do, and the results at the end.
+ * The Toybox mission on screen: a strip at the top — the stars still within reach, the clock, the stage in hand with its
+ * count, and how long the stars stay within reach: the bar is empty in the moment one goes out — a pointer to the next thing to do, and the results at the end.
  *
- *   updateHud(s)         s: { stars, seconds, overtime, title, note, count, left, toys } once per frame
+ *   updateHud(s)         s: { stars, seconds, overtime, title, note, count, left, share, toys } once per frame; left: seconds
+ *                        until the next star is lost, null when none can be; share: that as a part of the bar
  *   pointAt(pos, label)  the pointer at a world position: a ring on it, or an arrow at the edge of the screen; null hides it
  *   banner(text, sub)    a large line for a moment: a task begun or done
  *   showResults(r)       the results dialog (a .menu-screen, so keyboard and gamepad work: game/session.js)
@@ -19,20 +20,21 @@ const make = (id, html = '') => { const el = document.createElement('div'); el.i
 const strip = make('toybox-hud', `
     <div class="tb-row"><span class="tb-stars" role="img"><i>★</i><i>★</i><i>★</i></span><span class="tb-clock"></span><span class="tb-toys" title="Hidden toys"></span></div>
     <div class="tb-task"><span class="tb-title"></span> <b class="tb-count"></b></div>
-    <div class="tb-bar"><div></div></div>
+    <div class="tb-keep"><span class="tb-left"></span><div class="tb-bar"><div></div></div></div>
     <div class="tb-note"></div>`);
 const pointer = make('toybox-pointer', '<span class="tb-ring"></span><span class="tb-arrow">▲</span><span class="tb-label"></span>');
 const bannerEl = make('toybox-banner'); bannerEl.setAttribute('aria-live', 'polite');
 const $ = c => strip.querySelector(c);
-const starsEl = $('.tb-stars'), starEls = [...starsEl.children], clockEl = $('.tb-clock'), toysEl = $('.tb-toys'), titleEl = $('.tb-title'), countEl = $('.tb-count'), fill = $('.tb-bar div'), noteEl = $('.tb-note');
+const starsEl = $('.tb-stars'), starEls = [...starsEl.children], clockEl = $('.tb-clock'), toysEl = $('.tb-toys'), titleEl = $('.tb-title'), countEl = $('.tb-count'), fill = $('.tb-bar div'), noteEl = $('.tb-note'), leftEl = $('.tb-left');
 const arrow = pointer.querySelector('.tb-arrow'), pLabel = pointer.querySelector('.tb-label');
 /** Write only what changed: this runs every frame. */
 const text = (el, v) => { if (el.textContent !== v) el.textContent = v; };
 export const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 let shownStars = -1;
-export function updateHud({ stars, seconds, overtime, title, note, count, left, toys }) {
+export function updateHud({ stars, seconds, overtime, title, note, count, left, share, toys }) {
     if (stars !== shownStars) {
+        if (stars < shownStars) { starsEl.classList.remove('lost'); void starsEl.offsetWidth; starsEl.classList.add('lost'); }
         shownStars = stars;
         starEls.forEach((el, i) => el.classList.toggle('on', i < stars));
         starsEl.setAttribute('aria-label', `${stars} of 3 stars within reach`);
@@ -40,8 +42,9 @@ export function updateHud({ stars, seconds, overtime, title, note, count, left, 
     text(clockEl, clock(seconds)); clockEl.classList.toggle('over', overtime);
     text(titleEl, title); text(countEl, count); text(noteEl, note ?? '');
     text(toysEl, '◆'.repeat(toys) + '◇'.repeat(3 - toys));
-    fill.style.transform = `scaleX(${Math.max(0, left).toFixed(3)})`;
-    fill.classList.toggle('late', left <= 0.25);
+    text(leftEl, left === null ? '★ is yours' : `${'★'.repeat(stars)} for ${clock(Math.ceil(left))}`);
+    fill.style.transform = `scaleX(${share.toFixed(3)})`;
+    fill.classList.toggle('late', left !== null && left <= 15); fill.classList.toggle('sure', left === null);
 }
 export const hideHud = () => { strip.hidden = true; pointer.hidden = true; };
 

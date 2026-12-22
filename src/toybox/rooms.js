@@ -1,0 +1,14 @@
+/**
+ * Toybox places that live in a file of their own: map, looks, stages and boss together. The four first ones are spread over
+ * places.js, scenery.js and bosses.js; a new one is one module under rooms/ and three lines elsewhere: here, in catalog.js
+ * PLACES (the menu) and in CHANGES.md.
+ *
+ *   ROOMS[id]()    → a promise of the module; its default export is
+ *     { map,                    as in places.js: arena, sky, starts, stages, toys
+ *       build(arena, map),      → { group, blades }: what it looks like (default: the solids in their colours)
+ *       step(dt, s, run),       every simulation step from first to last, whatever the stage: a rising water level, a lamp
+ *       downs(p, r, run),       is a sphere of radius r at p in something deadly that is not one of the solids?
+ *       stages, bosses }        kinds of its own beside those of stages.js and bosses.js
+ *   All but `map` are optional. `run` (index.js) is the same object for all of them: a room may keep its own state on run.room.
+ */
+export const ROOMS = {};

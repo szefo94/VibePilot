@@ -2,17 +2,17 @@
  * A scripted pilot for the Toybox missions, run inside the page: it flies with the mouse-steering cursor, the throttle keys
  * and the fire button a player has, through the real simulation — stepped as fast as it goes, so a mission takes seconds.
  *
- *   await page.evaluate(flyMission, { limit, skill, only })   → { done, points, stars, times, crashes, toys, marbles, left, boss, reasons }
+ *   await page.evaluate(flyMission, { limit, skill, only })   → { done, points, stars, times, crashes, toys, left, boss, reasons, log }
  *     limit  seconds of mission time to give up after · skill  1 steady … 0 clumsy: aim, reaction, missiles
- *     only   stop when this task (0, 1, 2) is finished
+ *     only   stop when this stage (0, 1, …) is finished
  * The page's own loop has to be on hold (tests/toybox-browser.mjs), or both would fly the plane.
  */
-export async function flyMission({ limit = 600, skill = 1, only = 2 } = {}) {
-    const [{ _toyboxDebug: T }, { simulate }, { state }, { plane }, { keys }, { solidWorld }, { tryFireMissile }, { losFrom }] = await Promise.all(
-        ['toybox/index.js', 'game/simulation.js', 'state.js', 'player/plane.js', 'input.js', 'world/solidWorld.js', 'combat/weapons.js', 'sim/planeContact.js'].map(m => import(`/src/${m}`)));
+export async function flyMission({ limit = 600, skill = 1, only = 99 } = {}) {
+    const [{ _toyboxDebug: T }, { simulate }, { state }, { plane }, { keys }, { solidWorld }, { tryFireMissile }, { losFrom }, { airUnits }] = await Promise.all(
+        ['toybox/index.js', 'game/simulation.js', 'state.js', 'player/plane.js', 'input.js', 'world/solidWorld.js', 'combat/weapons.js', 'sim/planeContact.js', 'entities/registry.js'].map(m => import(`/src/${m}`)));
     const S = solidWorld().solids, V = THREE.Vector3, to = new V(), dir = new V(), probe = new V(), local = new V(), best = new V(), fwd = new V(), q = new THREE.Quaternion(), hit = {};
     let seed = 7; const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
-    const reasons = [], movers = T.map.movers ?? [];
+    const reasons = [], movers = T.map.movers ?? [], fighting = () => T.stage().fight?.() ?? false; // shoot at the goal, or fly through it?
     // How far the way is free along `d`, up to `reach` (walls, furniture, and the space the moving pieces sweep)
     const free = (d, reach) => {
         const p = plane.position; let k = 1;
@@ -21,8 +21,8 @@ export async function flyMission({ limit = 600, skill = 1, only = 2 } = {}) {
             const u = i / 8, x = p.x + d.x * reach * u - m.x, y = p.y + d.y * reach * u + 50, z = p.z + d.z * reach * u - m.z;
             if (m.kind === 'round' ? Math.hypot(x, z) < 165 && y < 205 : Math.abs(x) < 50 && Math.abs(z) < 190 && y < m.top) { k = Math.min(k, (i - 1) / 8); break; }
         }
-        for (const u of [...T.targets(), T.boss()?.unit]) if (u?.hp > 0) { // nor into a toy
-            probe.subVectors(u.group.position, p); probe.y += u.isBoss ? 60 : 25; const along = probe.dot(d), r = u.isBoss ? 115 : 34;
+        for (const u of airUnits) if (u.hp > 0 && u.name !== 'Jam balloon') { // nor into a toy
+            probe.subVectors(u.group.position, p); probe.y += u.isBoss ? 60 : 25; const along = probe.dot(d), r = u.isBoss ? (fighting() ? 115 : 60) : 34;
             if (along > 0 && along - r < reach && probe.addScaledVector(d, -along).length() < r) k = Math.min(k, Math.max(0, along - r) / reach);
         }
         return k;
@@ -42,27 +42,29 @@ export async function flyMission({ limit = 600, skill = 1, only = 2 } = {}) {
     const prey = () => {
         if (T.boss()) { const g = T.boss().aim().clone(), u = T.boss().unit; return sees(g) ? led(u, g) : null; }
         let bestCost = Infinity, pick = null;
-        for (const u of T.targets()) {
+        for (const u of T.units()) {
             if (u.hp <= 0) continue;
-            const g = u.group.position.clone(); if (['soldier', 'truck'].includes(T.map.targets.kind)) g.y += 30;
+            const g = u.group.position.clone(); g.y += T.stage().up ?? 0;
             const d = g.distanceTo(plane.position); if (!sees(g)) continue;
             const cost = fwd.angleTo(probe.subVectors(g, plane.position)) * 170 + (d < 170 ? 400 : d); if (cost < bestCost) { bestCost = cost; pick = [u, g]; }
         }
         return pick && led(...pick);
     };
+    const log = []; let phase = ''; // when each stage and boss phase began
     let wasDown = false, away = 0, wob = 0, cool = 0;
     for (let n = 0; n < limit * 60 && !T.run.done && T.run.task <= only; n++) {
         now = n;
+        const ph = `${T.run.task}.${T.boss()?.fight?.index ?? 0}`; if (ph !== phase) { phase = ph; log.push([ph, Math.round(T.run.t)]); }
         if (state._playerDown) { if (!wasDown) reasons.push([T.run.task, ...plane.position.toArray().map(Math.round), Math.round(state.planeHP)]); wasDown = true; simulate(1); continue; }
         wasDown = false;
-        const p = plane.position, fight = T.run.task > 0;
+        const p = plane.position, fight = fighting();
         if (n % (skill > 0.6 ? 3 : 8) === 0) {
             fwd.set(0, 0, 1).applyQuaternion(plane.quaternion);
             let g = fight ? prey() : T.goal(); const target = g;
             if (fight && (!g || away > 0)) { if (hubs[hub].distanceTo(p) < 110) { hub = Math.floor(rnd() * hubs.length); hubs[hub].y = T.map.arena.floor + 170 + rnd() * 190; } g = hubs[hub]; }
             to.subVectors(g, p); const dist = to.length();
             // Break off a pass that has come close, and one that is stuck circling round its goal
-            if (fight && target === g && dist < (T.boss() ? 170 : 115)) away = 240;
+            if (fight && target === g && dist < (T.boss() ? 170 : T.map.stages[T.run.task].kind === 'pop' ? 0 : 115)) away = 420;
             if (!fight && dist < 75 && fwd.dot(to) / dist < 0.5) away = 45;
             if (away > 0) away -= skill > 0.6 ? 3 : 8;
             if (fight && target && target.distanceTo(p) > (T.boss() ? 340 : 240)) away = 0; // far enough out for the next pass
@@ -92,5 +94,5 @@ export async function flyMission({ limit = 600, skill = 1, only = 2 } = {}) {
     }
     keys.fire = keys.throttleUp = keys.throttleDown = false;
     const r = T.result();
-    return { done: T.run.done || T.run.task > only, points: r.points, stars: r.stars, times: T.run.times.map(Math.round), crashes: T.run.crashes, toys: T.run.toys, marbles: T.run.marbles, left: T.targets().filter(u => u.hp > 0).map(u => [...u.group.position.toArray().map(Math.round), u.hp]), boss: T.boss()?.unit.hp ?? null, reasons };
+    return { done: T.run.done || T.run.task > only, points: r.points, stars: r.stars, times: T.run.times.map(Math.round), crashes: T.run.crashes, toys: T.run.toys, left: T.units().filter(u => u.hp > 0).map(u => [...u.group.position.toArray().map(Math.round), u.hp]), boss: T.boss() ? [T.boss().unit.hp, T.boss().fight?.index] : null, reasons, log };
 }
