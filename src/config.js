@@ -22,7 +22,6 @@ export const PLAYER_BASE_HP = 100, HP_PER_LEVEL = 5;
 export const SPLASH_ENABLED = false;      // typewriter intro (src/ui/splash.js); the simulation waits until it is dismissed
 
 // --- Flight Config (easy-edit tuning knobs) ---
-export const FLIGHT_TRIAL = false;         // true in a trial package: arcade flight (player/flightMode.js) by default, a label naming the model that flies, key Y to switch
 export const maxSpeed = .8, minSpeed = .02;
 export const acceleration = .003, deceleration = .002, naturalDeceleration = .0005;
 export const maxPitchRate = .025, maxRollRate = .035, maxYawRate = .030;

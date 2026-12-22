@@ -6,13 +6,15 @@
 - **The skylight is a real window:** an opening in the roof with a frame, and rain, clouds and lightning behind the glass from the first moment. Its latch turns, the leaf swings out over the roof, and the morning comes in through the open hole. Before, the leaf swung through the boards and was gone.
 - **Count Brolly finds his way:** he flies along free ways over the furniture and under the beams (`rooms/atticNav.js`) instead of straight at his goal, turns away from the plane towards open space, and leaves a spot where he hangs for more than a second.
 
-### Arcade flight (a proposal, off by default)
-- **Settings → Flight model → Arcade** flies a second, quicker flight model (`src/player/arcade.js`, numbers in `src/player/flightMode.js`). Classic stays the default, and multiplayer always flies it. A trial package (`FLIGHT_TRIAL` in `src/config.js`) starts in arcade, says so on the screen, and switches with **Y**.
-- **`npm run serve`** takes the next free port when 8000 is taken, instead of leaving the browser with an older copy of the game.
+### Arcade flight, and the keys on the screen
+- **A second, quicker flight model** (`src/player/arcade.js`, numbers in `src/player/flightMode.js`), for single-player. The Toybox starts in arcade, the islands in classic. **Y** or Settings → Controls switches it in either place, at any moment, and each place remembers its own choice. Multiplayer always flies classic.
 - **It stays where you put it.** In the classic model, with mouse steering on, the plane levels itself between two taps of a key. Here taps add up, and a banked plane turns the way it leans.
 - **Speed:** it cruises by itself; throttle up is a boost while held, throttle down a brake that tightens the turns.
 - **Mouse:** it moves an aim point that stands still in the world, and the plane flies to it. The first shot captures the pointer; Esc gives it back and pauses.
 - **Grazing a wall** costs 8 HP and glances the plane off. Head-on is still a crash.
+- **Stars are as hard in both.** Target times are written for classic flight; seconds flown in arcade count for more (`ARCADE_PACE`, 0.6, measured with the scripted pilot, not with people). The results show the target that applied.
+- **The key list:** **L**, or Settings → Show the keys, keeps a panel with every key and what it does on the screen until it is switched off. It follows the player's own keys, the place and the flight model. The short hint of the first flight names boost and brake in arcade.
+- **`npm run serve`** takes the next free port when 8000 is taken, and says so, instead of leaving the browser with an older copy of the game.
 
 ### Toybox: The classroom
 - **A tenth place** (`?toybox=classroom`, `src/toybox/rooms/classroom*.js`), and the first with two stages: a race, and what it leads to. The school bell starts two laps through hoops of pencils, rulers and beads.

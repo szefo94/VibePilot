@@ -65,13 +65,13 @@ export function renderControlsLists() {
         `${pair('throttleUp', 'throttleDown')} throttle`, `${firstKey('fire')} gun`, `${firstKey('bomb')} bomb`, `${firstKey('missile')} missiles`,
         `${firstKey('flares')} flares`, `${firstKey('napalm')} napalm`, `${firstKey('laser')} laser`, `${firstKey('dayNight')} day/night`,
         `${firstKey('camera')} camera distance`, `${firstKey('radar')} radar range`, 'Esc pause',
-        `${firstKey('mute')} mute`, `${aceHunt} Ace Hunt`, `${firstKey('bossSummon')} summon a boss`,
+        `${firstKey('mute')} mute`, `${aceHunt} Ace Hunt`, `${firstKey('bossSummon')} summon a boss`, `${firstKey('flightModel')} arcade / classic flight`, `${firstKey('keyList')} show the keys`,
     ].join(' · ');
     const lines = [
         `${pair('pitchUp', 'pitchDown')}: Pitch`, `${pair('rollLeft', 'rollRight')}: Roll`, `${pair('yawLeft', 'yawRight')}: Yaw`,
         `${pair('throttleUp', 'throttleDown')}: Increase/Decrease Speed`, `${firstKey('fire')}: Shoot`,
-        `${firstKey('bomb')}: Bomb · ${firstKey('napalm')}: Napalm`, `${firstKey('missile')}: Fire Missile (homing)`, `${firstKey('flares')}: Deploy Flares`,
-        `${firstKey('laser')}: Toggle Aiming Laser`,
+        `${firstKey('bomb')}: Bomb · ${firstKey('napalm')}: Napalm`, `${firstKey('missile')}: Fire Missile (homing)`, `${firstKey('flares')}: Deploy Flares · ${firstKey('laser')}: Toggle Aiming Laser`,
+        `${firstKey('flightModel')}: Arcade/Classic Flight · ${firstKey('keyList')}: Keys`,
         `${firstKey('mute')}: Mute · ${firstKey('dayNight')}: Day/Night`,
         `${firstKey('camera')}: Camera · ${firstKey('radar')}: Radar`, // one line with the bomb pair above: the panel has no spare height
         `${aceHunt}: Ace Hunt · ${ace}: Spawn Ace`,

@@ -7,6 +7,8 @@
  *
  *   stars      1  mission finished, however long it took
  *              2  STARS.two points      3  STARS.three points
+ *   quick      with a quicker plane (arcade flight) a second counts for more against the target: quick[i] is what is to be
+ *              added to times[i] for that, quickRate how much of it each further second adds. The caps go by the clock
  *   soft cap   past SOFT_CAP seconds at most two stars, past LAST_CALL one: the mission goes on, it never fails
  *
  * Pure numbers, no game state: tests/toybox.mjs.
@@ -28,8 +30,8 @@ export function starsFor(points, seconds) {
  * @param {number[]} times  seconds spent on each task so far; a task not begun counts as done on target, so in mid-flight
  *                          this is the best result still possible
  */
-export function score(tasks, times, { crashes = 0, toys = 0 } = {}) {
-    const parts = tasks.map((t, i) => t.points * pace(times[i] ?? 0, t.target));
+export function score(tasks, times, { crashes = 0, toys = 0, quick = [] } = {}) {
+    const parts = tasks.map((t, i) => t.points * pace((times[i] ?? 0) + (quick[i] ?? 0), t.target));
     const points = Math.max(0, Math.min(100, Math.round(parts.reduce((a, b) => a + b, 0) - crashes * CRASH + toys * TOY)));
     const seconds = times.reduce((a, b) => a + b, 0);
     return { points, parts: parts.map(Math.round), seconds, stars: starsFor(points, seconds) };
@@ -40,7 +42,8 @@ export function score(tasks, times, { crashes = 0, toys = 0 } = {}) {
  * target, no more crashes, no more toys), or null when there is none to lose: finishing earns the last one.
  */
 export function starLostIn(tasks, times, i, extra) {
-    const at = more => score(tasks, tasks.map((_, k) => (times[k] ?? 0) + (k === i ? more : 0)), extra).stars, now = at(0);
+    const { quick = [], quickRate = 0 } = extra ?? {}, plus = (list, more) => tasks.map((_, k) => (list[k] ?? 0) + (k === i ? more : 0));
+    const at = more => score(tasks, plus(times, more), { ...extra, quick: plus(quick, more * quickRate) }).stars, now = at(0);
     if (now === 1) return null;
     let low = 0, high = LAST_CALL + 1; // past the last call there is one star left at most
     while (high - low > 0.2) { const mid = (low + high) / 2; if (at(mid) < now) high = mid; else low = mid; }

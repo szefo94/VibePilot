@@ -1,8 +1,8 @@
 /**
- * Which flight model is in force, and the numbers of the arcade one (player/arcade.js flies it; Settings → Flight model asks for it).
+ * Which flight model is in force, and the numbers of the arcade one (player/arcade.js flies it; Settings → Controls and key Y choose it).
  * Apart from arcade.js so that the input modules can ask without importing what reads them.
  */
-import { FLIGHT_TRIAL, bulletSpeed, maxSpeed } from '../config.js';
+import { bulletSpeed, maxSpeed } from '../config.js';
 import { CRUISE } from '../controls/assist.js';
 import { setSetting, settings } from '../core/settings.js';
 import { state } from '../state.js';
@@ -23,13 +23,18 @@ export const ARCADE = Object.freeze({
     wake: 12,                   // pixels the mouse has to travel, briskly, to take over from the keys
 });
 
-const online = new URLSearchParams(globalThis.location?.search ?? '').has('mp');
-/** Is arcade flight in force? Settings → Flight model; never in multiplayer. */
-export const arcade = () => !online && settings.flightModel === 'arcade';
-/** Switch between the two flight models and keep the choice → is it arcade now? */
-export function toggleArcade() { setSetting('flightModel', settings.flightModel === 'arcade' ? 'classic' : 'arcade'); return arcade(); }
-/** A trial package, in single-player: the label and key Y are there. */
-export const TRIAL = FLIGHT_TRIAL && !online;
+/** In arcade flight a Toybox mission's target times are this share of the classic ones (toybox/index.js): so much sooner is it flown. */
+export const ARCADE_PACE = 0.6;
+
+const params = new URLSearchParams(globalThis.location?.search ?? '');
+/** Multiplayer always flies the classic model: the server knows no other. */
+export const ONLINE = params.has('mp');
+/** The setting that chooses the model on this page: the Toybox and the islands each keep their own. */
+export const FLIGHT_SETTING = params.has('toybox') ? 'flightToybox' : 'flightIslands';
+/** Is arcade flight in force? */
+export const arcade = () => !ONLINE && settings[FLIGHT_SETTING] === 'arcade';
+/** Switch between the two flight models here, and keep the choice → is it arcade now? */
+export function toggleArcade() { setSetting(FLIGHT_SETTING, arcade() ? 'classic' : 'arcade'); return arcade(); }
 
 /** The top speed an automatic throttle reckons with: it holds CRUISE of it (controls/assist.js). */
 export const throttleTop = () => (arcade() ? ARCADE.cruise / CRUISE : maxSpeed);

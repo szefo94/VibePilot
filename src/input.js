@@ -45,7 +45,7 @@ import { PAD_BUTTONS, buttonDown, padAxes, pickActivePad } from './controls/padL
 import { menuButtons, styleFor } from './controls/prompts.js';
 import { inputMode, notePadInput } from './controls/inputMode.js';
 import './ui/promptHints.js'; // hints and button names that follow the input in use
-import { TRIAL, arcade, throttleTop, toggleArcade } from './player/flightMode.js';
+import { ONLINE, arcade, throttleTop, toggleArcade } from './player/flightMode.js';
 
 // --- Input Handling ---
 /** One flag per held action (pitchUp … fire): true while a key bound to it is down. Every entry is false at rest. */
@@ -114,6 +114,8 @@ const tapHandlers = {
     bossSummon: () => { if (!spawnBoss()) showNotification('No boss can appear right now', false, { local: true }); }, // Freaky mode: summon a boss
     camera: () => stepView('cameraView', CAMERA_VIEWS, 1), // the next camera distance
     radar: () => stepView('radarRange', RADAR_RANGES, 1),  // the next radar range
+    flightModel: () => showNotification(ONLINE ? 'Arcade flight is for single-player' : `Flight: ${toggleArcade() ? 'ARCADE' : 'CLASSIC'}`, false, { local: true }),
+    keyList: () => setSetting('showKeys', !settings.showKeys), // ui/firstFlightHint.js
 };
 
 window.addEventListener('contextmenu', e => e.preventDefault()); // suppress right-click menu
@@ -194,7 +196,6 @@ document.addEventListener('keydown', e => {
     }
     if (state.isPaused) return;
     if (!actions) {
-        if (code === 'KeyY' && !e.repeat && TRIAL) toggleArcade(); // the label (ui/flightLabel.js) says which it is
         if (code === 'KeyI' && !e.repeat && RULES.interceptors) spawnInterceptors(); // debug: instant interceptor wave
         return;
     }

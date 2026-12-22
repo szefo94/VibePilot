@@ -19,7 +19,7 @@ let failures = 0;
 const errors = [];
 const check = (name, pass, detail) => { if (!pass) failures++; console.log(`${pass ? 'PASS' : 'FAIL'} ${name}${detail === undefined ? '' : ` ${JSON.stringify(detail)}`}`); };
 
-async function open(query, { context = {}, flying = true } = {}) {
+async function open(query, { context = {}, flying = true, flight = '' } = {}) {
     const ctx = await browser.newContext({ viewport: { width: 640, height: 400 }, ...context }), page = await ctx.newPage();
     page.on('pageerror', e => errors.push(`${query}: ${e.message}`));
     await page.addInitScript(() => { // window.__hold: the page's loop waits, a test steps the simulation
@@ -27,6 +27,7 @@ async function open(query, { context = {}, flying = true } = {}) {
         window.requestAnimationFrame = f => raf(t => { if (window.__hold) waiting.push(f); else f(t); });
         window.__release = () => { window.__hold = false; waiting.splice(0).forEach(f => raf(f)); };
     });
+    if (flight) await page.addInitScript(f => localStorage.setItem('vibepilot_settings', JSON.stringify({ flightToybox: f })), flight);
     await page.goto(`${BASE}?${query}`);
     if (flying) await ready(page);
     return page;
@@ -115,7 +116,7 @@ async function weapons() {
 }
 
 async function crashes() {
-    const page = await open('toybox=playground&seed=5&autostart');
+    const page = await open('toybox=playground&seed=5&autostart', { flight: 'classic' }); // arcade flight glances off what it only grazes: tests/arcade-flight.mjs
     await page.evaluate(() => { window.__hold = true; });
     const r = await debug(page, `async T => {
         const [{ simulate }, { plane }, { state }] = await Promise.all(['game/simulation.js', 'player/plane.js', 'state.js'].map(m => import('/src/' + m)));

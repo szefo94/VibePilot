@@ -14,7 +14,7 @@ const check = (name, pass, detail) => { if (!pass) failures++; console.log(`${pa
 
 async function open(query, model = 'classic') {
     const page = await (await browser.newContext({ viewport: { width: 640, height: 400 } })).newPage();
-    await page.addInitScript(m => localStorage.setItem('vibepilot_settings', JSON.stringify({ flightModel: m })), model);
+    await page.addInitScript(m => localStorage.setItem('vibepilot_settings', JSON.stringify({ flightToybox: m, flightIslands: m })), model);
     page.on('pageerror', e => check(`${query}: no page error`, false, e.message));
     await page.addInitScript(() => { const raf = requestAnimationFrame.bind(window); window.requestAnimationFrame = f => raf(t => { if (!window.__hold) f(t); }); });
     await page.goto(`${BASE}?${query}`);
@@ -66,6 +66,22 @@ check('arcade: a long swipe keeps it turning', now.swipe > 150, now.swipe);
 check('arcade: a knock of the mouse does not level the wings', Math.abs(now.knock[1] - now.knock[0]) < 3, now.knock);
 const mode = p => p.evaluate(async () => (await import('/src/player/flightMode.js')).arcade());
 check('each page flies the model its setting names', !await mode(classic) && await mode(page));
+// The switch and the key list, with the page's own loop running
+const live = await open('toybox=sandbox&seed=5&autostart', 'arcade'); await live.evaluate(() => { window.__hold = false; });
+await live.close(); const real = await (await browser.newContext({ viewport: { width: 1100, height: 700 } })).newPage(); real.on('pageerror', e => check('no page error', false, e.message));
+await real.goto(`${BASE}?toybox=sandbox&seed=5&autostart`); await wait(4000);
+const set = () => real.evaluate(async () => ({ ...(({ flightToybox, flightIslands, showKeys }) => ({ flightToybox, flightIslands, showKeys }))((await import('/src/core/settings.js')).settings), stored: JSON.parse(localStorage.getItem('vibepilot_settings') ?? '{}').flightToybox ?? null }));
+const panel = () => real.evaluate(() => { const e = document.getElementById('first-flight-hint'), r = e.getBoundingClientRect(), m = document.getElementById('minimap')?.getBoundingClientRect(); return { on: e.offsetParent !== null || getComputedStyle(e).display !== 'none', pinned: e.classList.contains('pinned'), rows: e.querySelectorAll('li').length, text: e.innerText, bottom: Math.round(r.bottom), mapTop: m ? Math.round(m.top) : null }; });
+check('a new player flies arcade in the Toybox and classic on the islands', (s => s.flightToybox === 'arcade' && s.flightIslands === 'classic')(await set()), await set());
+check('the first-flight hint speaks of boost and brake', /W boost/.test((await panel()).text));
+await real.keyboard.press('KeyL'); await wait(700); const list = await panel();
+if (process.argv[2]) await real.screenshot({ path: `${process.argv[2]}/keys.png` });
+check('L opens the full list, in arcade words, clear of the minimap', list.on && list.pinned && list.rows === 17 && /Boost while held/.test(list.text) && !/Napalm/.test(list.text) && (list.mapTop === null || list.bottom <= list.mapTop), list);
+await real.keyboard.press('KeyY'); await wait(700); const s2 = await set(), l2 = await panel();
+check('Y switches the Toybox only, keeps the choice, and the list follows', s2.flightToybox === 'classic' && s2.stored === 'classic' && s2.flightIslands === 'classic' && /Speed up/.test(l2.text), s2);
+await real.keyboard.press('KeyL'); await wait(500); check('L closes it again', !(await panel()).on && !(await set()).showKeys);
+const paced = await real.evaluate(async () => { const { _toyboxDebug: T } = await import('/src/toybox/index.js'); return [T.run.times[0], T.run.quick[0], T.run.quickRate]; });
+check('arcade seconds counted for more, and stopped doing so in classic flight', paced[1] > 0 && paced[1] < paced[0] * 0.7 && paced[2] === 0, paced);
 const mp = await open('mp', 'arcade'); check('multiplayer never flies arcade', !await mode(mp));
 
 await browser.close(); server.kill();

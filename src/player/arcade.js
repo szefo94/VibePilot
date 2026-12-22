@@ -1,6 +1,6 @@
 /**
- * Arcade flight: a second flight model beside the one in flight.js, quicker and simpler to steer. Settings → Flight model
- * chooses it in single-player; multiplayer (?mp) always flies the classic one.
+ * Arcade flight: a second flight model beside the one in flight.js, quicker and simpler to steer. Settings →
+ * Controls and key Y choose it, for the Toybox and for the islands apart; multiplayer (?mp) always flies the classic one.
  *
  *   speed    the plane cruises by itself; throttle up is a boost while it is held, throttle down a brake that tightens the
  *            turns. Climbing costs nothing and diving gives nothing.

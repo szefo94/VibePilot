@@ -121,12 +121,14 @@ const SETTINGS_AUDIT = [
     { key: 'promptStyle', def: 'auto', to: 'nintendo', by: 'select', was: 'xbox', now: 'nintendo' },     // controls/inputMode.js promptStyleNow()
     { key: 'showReferencePanels', def: false, to: true, by: 'check', was: false, now: true },            // #instructions is displayed
     // Controls
-    { key: 'flightModel', def: 'classic', to: 'arcade', by: 'select', was: false, now: true },            // player/flightMode.js arcade()
+    { key: 'flightToybox', def: 'arcade', to: 'classic', by: 'select', was: 'arcade', now: 'classic' },  // read only on a Toybox page: tests/arcade-flight.mjs
+    { key: 'flightIslands', def: 'classic', to: 'arcade', by: 'select', was: false, now: true },         // player/flightMode.js arcade()
+    { key: 'showKeys', def: false, to: true, by: 'check', was: false, now: true },                       // the key list: tests/arcade-flight.mjs
     { key: 'mouseSteering', def: true, to: false, by: 'check', inFlight: true, was: 'block', now: 'none' }, // #steer-cursor while flying
     { key: 'invertPitch', def: false, to: true, by: 'check', was: -1, now: 1 },                          // sign of the pitch rate after one step with the pitch-up key held
     // No control in the dialog on a desktop page
     { key: 'touchWheels', def: 'pitch,yaw,throttle,roll', to: 'roll,yaw,throttle,pitch', by: 'api' },    // the wheels exist on touch pages only: probes settingsPhone (live), touchTuning (pickers)
-    { key: 'hintsSeen', def: '', to: 'kbm', by: 'hint', was: true, now: false },                         // the first-flight hint is showing
+    { key: 'hintsSeen', def: '', to: 'kbm', by: 'hint', was: true, now: false, loaded: true },           // the first-flight hint is showing; after the reload the panel is up for showKeys
     { key: 'padInvertSeeded', def: false, fresh: true, to: true, by: 'load' },                           // a one-time marker (input.js; probe padInvertCarry)
 ];
 const IN_DIALOG = ['range', 'check', 'select'];
@@ -181,7 +183,9 @@ const AUDIT_PAGE = async () => {
         radarRange: () => S.settings.radarRange,
         promptStyle: () => mode.promptStyleNow(),
         showReferencePanels: () => getComputedStyle(document.getElementById('instructions')).display !== 'none',
-        flightModel: () => flight.arcade(),
+        flightToybox: () => S.settings.flightToybox,
+        flightIslands: () => flight.arcade(),
+        showKeys: () => S.settings.showKeys,
         mouseSteering: () => document.getElementById('steer-cursor').style.display,
         invertPitch: pitchSign,
         hintsSeen: () => hint._hintState().showing,
@@ -1255,6 +1259,8 @@ const probes = {
         const fromSeen = await mark();
         await page.click('#first-flight-hint', { timeout: 5000 }).catch(() => {});
         judge(hintRow, await look('hintsSeen', fromSeen), hintRow.to, hintRow.now, 'seen again');
+        // that click also put the key list away (showKeys); it is on again for the reload below
+        await page.evaluate(async () => { (await import('./src/core/settings.js')).setSetting('showKeys', true); });
         // padInvertSeeded is set by the game at load; the first write of anything stores it
         const seeded = await look('padInvertSeeded');
         check(seeded.value === true && seeded.stored === true, `padInvertSeeded: ${say(seeded.value)}, stored ${say(seeded.stored)}`);
@@ -1474,7 +1480,7 @@ const probes = {
         });
         const shown = () => page.evaluate(() => !document.getElementById('settings-dialog').hidden);
         const fits = f => f.firstScreen && f.open.sound && f.open.game && !f.open.display && f.folded <= 0 && f.unfolded <= 0 && f.lost.length === 0
-            && f.settings === 18 && f.fields >= 28 && f.headers.length === 4 && f.headers.every(h => h >= 40) && f.done;
+            && f.settings === 20 && f.fields >= 28 && f.headers.length === 4 && f.headers.every(h => h >= 40) && f.done;
 
         await worldReady(page);
         await openSettings();
@@ -1746,10 +1752,10 @@ const probes = {
         await page.keyboard.up('ArrowUp');
         const released = await read();
 
-        await bind({ missile: ['KeyY'] });
+        await bind({ missile: ['Digit7'] });
         await press('KeyR');
         const oldKey = await read();        // R no longer fires
-        await press('KeyY');
+        await press('Digit7');
         const newKey = await read();        // Y does, at once
 
         // a binding changed under a held key: nothing stays stuck
@@ -1770,7 +1776,7 @@ const probes = {
         const reloaded = await read();
         await press('KeyR');
         const reloadedOld = await read();
-        await press('KeyY');
+        await press('Digit7');
         const reloadedNew = await read();
         await page.keyboard.down('KeyW');
         const reloadedW = await read();
@@ -1784,10 +1790,10 @@ const probes = {
         const tracer = rest.names === HELD && rest.on === '' && pitching.on === 'pitchUp' && released.on === ''
             && oldKey.missiles === rest.missiles && newKey.missiles === rest.missiles - 1
             && heldW.on === 'throttleUp' && swapped.throttleUp === false && !swapped.any
-            && reloaded.missile.join() === 'KeyY' && reloaded.throttleUp.join() === 'KeyU' && reloaded.on === ''
+            && reloaded.missile.join() === 'Digit7' && reloaded.throttleUp.join() === 'KeyU' && reloaded.on === ''
             && reloadedOld.missiles === reloaded.missiles && reloadedNew.missiles === reloaded.missiles - 1
             && reloadedW.on === '' && reloadedU.on === 'throttleUp'
-            && stored?.v === 1 && stored.controls?.keys?.missile?.join() === 'KeyY';
+            && stored?.v === 1 && stored.controls?.keys?.missile?.join() === 'Digit7';
 
         // Settings → Invert pitch flips the keys only: an analog pitch (touch preset, gamepad) keeps its sign, so a
         // preset's own invert is never applied twice. Signs of the pitch rate after one step, each from rest.
@@ -1844,7 +1850,7 @@ const probes = {
 
         await page.click(slot('missile', 0));
         const waiting = await ui();
-        await page.keyboard.press('KeyY'); await wait(60);
+        await page.keyboard.press('Digit7'); await wait(60);
         const bound = await ui();            // missile: Y, Settings still open
         await capture('missile', 1, 'Escape');
         const cancelled = await ui();        // Esc cancels the wait — it does not close Settings or resume the game
@@ -1862,7 +1868,7 @@ const probes = {
         await page.keyboard.down('KeyJ');    // the second down without an up is an auto-repeat
         const repeating = await ui();
         await page.keyboard.up('KeyJ');
-        await page.keyboard.press('KeyL'); await wait(60);
+        await page.keyboard.press('Digit8'); await wait(60);
         const afterRepeat = await ui();
         await capture('fire', 1, 'Space');   // the key fire already has; its release must not start a new wait
         const spaceAgain = await ui();
@@ -1924,10 +1930,10 @@ const probes = {
 
         await capture('camera', 0, 'KeyJ');  // the two view actions are rows like any other
         await capture('radar', 1, 'KeyJ');
-        await capture('missile', 0, 'KeyY');
+        await capture('missile', 0, 'Digit7');
         await capture('missile', 1, 'KeyB'); // on a debug key
         await capture('bomb', 1, 'KeyP');    // on the profiler's key
-        await capture('fire', 1, 'KeyY');    // the key missiles already have
+        await capture('fire', 1, 'Digit7');    // the key missiles already have
         await capture('laser', 0, 'Backspace');
         await capture('dayNight', 0, 'KeyG'); // a free key: no flag, and the Settings label follows
         const marked = await flags();
@@ -1953,14 +1959,14 @@ const probes = {
         await hit('KeyP');
         const pausedP = await flags();       // paused: no bomb, still no profiler
         await page.keyboard.press('Escape');
-        await page.keyboard.down('KeyY'); await wait(80);
+        await page.keyboard.down('Digit7'); await wait(80);
         const holdingY = await flags();      // one key, two actions: the gun is held and one missile left
-        await page.keyboard.up('KeyY'); await wait(80);
+        await page.keyboard.up('Digit7'); await wait(80);
         const releasedY = await flags();
         // two keys on one action (the gun: Space and Y): letting go of one keeps it on while the other is down
-        await page.keyboard.down('Space'); await page.keyboard.down('KeyY'); await page.keyboard.up('Space'); await wait(60);
+        await page.keyboard.down('Space'); await page.keyboard.down('Digit7'); await page.keyboard.up('Space'); await wait(60);
         const oneOfTwo = await flags();
-        await page.keyboard.up('KeyY'); await wait(60);
+        await page.keyboard.up('Digit7'); await wait(60);
         const noneOfTwo = await flags();
 
         await page.keyboard.press('Escape');
@@ -1974,13 +1980,13 @@ const probes = {
         const debugBack = await flags();     // B is free again: the hitbox toggle answers
         await hit('KeyB');
 
-        const NAMES = 'Pitch up|Pitch down|Roll left|Roll right|Yaw left|Yaw right|Throttle up|Throttle down|Fire guns|Missiles|Bomb|Flares|Napalm|Aiming laser|Day / night|Mute|Spawn an ace|Summon a boss|Camera distance|Radar range';
+        const NAMES = 'Pitch up|Pitch down|Roll left|Roll right|Yaw left|Yaw right|Throttle up|Throttle down|Fire guns|Missiles|Bomb|Flares|Napalm|Aiming laser|Day / night|Mute|Spawn an ace|Summon a boss|Camera distance|Radar range|Arcade / classic flight|Show the keys';
         const has = (text, ...parts) => typeof text === 'string' && parts.every(p => text.includes(p));
         const flagsPass = clean.flagged === '' && clean.count === '0' && clean.names === NAMES
             && clean.labels.flares === 'A' && clean.labels.camera === 'Z' && clean.labels.radar === 'O'
             && has(clean.keyboardList, '↑/↓ pitch', 'A/D yaw', 'W/S throttle', 'Space gun', 'R missiles', 'A flares', 'F laser', 'Esc pause', 'Shift+H Ace Hunt')
             && has(clean.instructions, '↑/↓: Pitch', 'R: Fire Missile', 'A: Deploy Flares', 'F: Toggle Aiming Laser')
-            && clean.settingLabels === 'mute=V,aceSpawn=H,bossSummon=K,dayNight=T,camera=Z,radar=O' && marked.settingLabels === 'mute=V,aceSpawn=H,bossSummon=K,dayNight=G,camera=J,radar=O' && unflagged.settingLabels === clean.settingLabels
+            && clean.settingLabels === 'mute=V,aceSpawn=H,bossSummon=K,dayNight=T,camera=Z,radar=O,flightModel=Y,flightModel=Y,keyList=L' && marked.settingLabels === 'mute=V,aceSpawn=H,bossSummon=K,dayNight=G,camera=J,radar=O,flightModel=Y,flightModel=Y,keyList=L' && unflagged.settingLabels === clean.settingLabels
             && has(marked.keyboardList, 'G day/night') && has(marked.instructions, 'G: Day/Night')
             && perfOn.perf === !clean.perf && perfOff.perf === clean.perf
             && marked.camera === 'KeyJ' && marked.radar === 'KeyO,KeyJ' && marked.labels.camera === 'J'
@@ -1988,8 +1994,8 @@ const probes = {
             && has(marked.notes.missile, 'also: Fire guns', 'debug key B') && has(marked.notes.fire, 'also: Missiles')
             && has(marked.notes.bomb, 'debug key P') && has(marked.notes.camera, 'also: Radar range') && has(marked.notes.radar, 'also: Camera distance')
             && marked.notes.laser === ''
-            && has(marked.keyboardList, 'Y missiles', '— laser', 'A flares') && !has(marked.keyboardList, 'R missiles')
-            && has(marked.instructions, 'Y: Fire Missile', '—: Toggle Aiming Laser') && !has(marked.instructions, 'R: Fire Missile')
+            && has(marked.keyboardList, '7 missiles', '— laser', 'A flares') && !has(marked.keyboardList, 'R missiles')
+            && has(marked.instructions, '7: Fire Missile', '—: Toggle Aiming Laser') && !has(marked.instructions, 'R: Fire Missile')
             && damageShown === '7' && marked.damage !== null && has(marked.instructionsPanel, 'Gun damage', 'Mouse', 'Esc')
             && !armed.paused && armed.missiles === 3 && armed.bombs === 4
             && pressedB.missiles === 2 && pressedB.hitboxes === armed.hitboxes
@@ -2002,23 +2008,23 @@ const probes = {
             && debugBack.hitboxes === !armed.hitboxes;
 
         const stays = s => s.open && s.paused && s.capturing === 0;
-        const capturePass = opened.open && opened.rows === 20 && opened.slots === 40 && opened.missile === 'KeyY'
+        const capturePass = opened.open && opened.rows === 22 && opened.slots === 44 && opened.missile === 'Digit7'
             && resetFirst.defaults && resetFirst.slot0 === 'R' && resetFirst.slot1 === '—'
             && waiting.capturing === 1 && waiting.slot0 === 'Press a key…' && waiting.msg === 'Esc cancels · Backspace clears' && waiting.focus === 'missile'
-            && bound.missile === 'KeyY' && bound.slot0 === 'Y' && stays(bound)
-            && cancelled.missile === 'KeyY' && stays(cancelled)
-            && reservedEnter.missile === 'KeyY' && /reserved/.test(reservedEnter.msg) && stays(reservedEnter)
-            && reservedTab.missile === 'KeyY' && /reserved/.test(reservedTab.msg) && stays(reservedTab) && reservedTab.focus === 'missile'
-            && boundT.missile === 'KeyY,KeyT' && boundT.slot1 === 'T' && boundT.time === opened.time && stays(boundT)
-            && cleared.missile === 'KeyY' && cleared.slot1 === '—' && stays(cleared)
-            && repeating.capturing === 1 && repeating.missile === 'KeyY'
-            && afterRepeat.missile === 'KeyY,KeyL' && stays(afterRepeat)
+            && bound.missile === 'Digit7' && bound.slot0 === '7' && stays(bound)
+            && cancelled.missile === 'Digit7' && stays(cancelled)
+            && reservedEnter.missile === 'Digit7' && /reserved/.test(reservedEnter.msg) && stays(reservedEnter)
+            && reservedTab.missile === 'Digit7' && /reserved/.test(reservedTab.msg) && stays(reservedTab) && reservedTab.focus === 'missile'
+            && boundT.missile === 'Digit7,KeyT' && boundT.slot1 === 'T' && boundT.time === opened.time && stays(boundT)
+            && cleared.missile === 'Digit7' && cleared.slot1 === '—' && stays(cleared)
+            && repeating.capturing === 1 && repeating.missile === 'Digit7'
+            && afterRepeat.missile === 'Digit7,Digit8' && stays(afterRepeat)
             && spaceAgain.fire === 'Space' && stays(spaceAgain)
-            && modifier.missile === 'KeyY,ShiftLeft' && modifier.slot1 === 'L Shift' && stays(modifier)
-            && blurred.capturing === 0 && blurred.missile === 'KeyY,ShiftLeft' && blurred.open
+            && modifier.missile === 'Digit7,ShiftLeft' && modifier.slot1 === 'L Shift' && stays(modifier)
+            && blurred.capturing === 0 && blurred.missile === 'Digit7,ShiftLeft' && blurred.open
             && unbound.laser === '' && stays(unbound)
             && !flying.open && !flying.paused && noLaserKey.laserOn === flying.laserOn
-            && closedWhileWaiting.capturing === 0 && !closedWhileWaiting.open && closedWhileWaiting.paused && closedWhileWaiting.missile === 'KeyY,ShiftLeft'
+            && closedWhileWaiting.capturing === 0 && !closedWhileWaiting.open && closedWhileWaiting.paused && closedWhileWaiting.missile === 'Digit7,ShiftLeft'
             && resetLast.defaults && resetLast.open && resetLast.muted === opened.muted && resetLast.time === opened.time && resetLast.hitboxes === opened.hitboxes;
 
         const pass = tracer && invertPass && capturePass && flagsPass;
@@ -4982,7 +4988,7 @@ const probes = {
         const look = () => page.evaluate(() => window.__hint());
 
         await arm();
-        await page.evaluate(async () => { (await import('./src/controls/controls.js')).setControls({ keys: { missile: ['KeyY'] } }); });
+        await page.evaluate(async () => { (await import('./src/controls/controls.js')).setControls({ keys: { missile: ['Digit7'] } }); });
         const menu = await look();
         await enterToFly(page);
         const up = await page.waitForFunction(() => window.__hint().displayed, null, { timeout: 15000 }).then(() => true, () => false);
@@ -5013,7 +5019,7 @@ const probes = {
 
         const first = menu.awaiting && !menu.displayed && !menu.showing && menu.hidden === true && menu.seen === ''
             && up && shown.showing && shown.kind === 'kbm' && shown.shownAt !== null && shown.shownAt / 60 < 1
-            && ['↑', 'Space', 'Y'].every(part => shown.text.includes(part)) && shown.lines.some(line => line.includes('Y missiles')) && !shown.text.includes('R missiles')
+            && ['↑', 'Space', '7'].every(part => shown.text.includes(part)) && shown.lines.some(line => line.includes('7 missiles')) && !shown.text.includes('R missiles')
             && shown.lines.length >= 3 && shown.lines.length <= 6 && shown.text.includes('Got it') && shown.seen === '';
         // text from the keyboard's layout map is shown as text: no element is ever made from it
         const asText = shown.text.includes('<i>E</i> bombs') && shown.made === 0;

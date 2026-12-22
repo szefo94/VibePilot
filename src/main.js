@@ -39,7 +39,6 @@ import { spawnInterceptors } from './entities/airUnits.js';
 import { createAllUnits } from './world/populate.js';
 import { updateCamera } from './player/camera.js';
 import { drawAim } from './player/arcade.js';
-import './ui/flightLabel.js'; // a trial package only: which flight model is flying
 import { arcade } from './player/flightMode.js';
 import { pollGamepad } from './input.js';
 import { simulate } from './game/simulation.js';

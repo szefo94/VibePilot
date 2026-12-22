@@ -1255,23 +1255,10 @@ body.touch #first-flight-hint button { font-size: 10px; }
 /* Settings → Show controls hint again: a secondary button, small enough for a 340 px dialog */
 #settings-dialog [data-action="reset-hints"] { font-size: 13px; letter-spacing: 0.08em; padding: 6px 14px; }
 
-/* A trial package only (src/ui/flightLabel.js): which flight model is flying */
-#flight-label {
-    position: fixed;
-    top: 12px;
-    right: 12px;
-    z-index: 210;
-    padding: 7px 12px;
-    font: 14px "Share Tech Mono", monospace;
-    color: #cfe;
-    background: rgba(0, 10, 20, 0.75);
-    border: 2px solid #8aa;
-    border-radius: 5px;
-    pointer-events: none;
-}
-#flight-label b { font-size: 18px; color: #fff; }
-#flight-label span { display: block; opacity: 0.8; }
-#flight-label.arcade { border-color: #ffb020; }
-#flight-label.arcade b { color: #ffb020; }
-body.menu-open #flight-label { display: none; }
-body.touch #flight-label { pointer-events: auto; }
+/* The full key list (Settings → Show the keys, or key L): the same panel, kept open, at the left under the score */
+#first-flight-hint.pinned { top: calc(max(10px, env(safe-area-inset-top)) + 92px); left: 10px; transform: none; max-width: min(620px, 60vw); line-height: 1.4; } /* under the mission panel */
+#first-flight-hint.pinned li:has(.key) { display: grid; grid-template-columns: 7.5em 1fr; }
+#first-flight-hint.pinned .key { color: var(--hud-amber); }
+@media (max-height: 760px) { #first-flight-hint.pinned ul { columns: 2; column-gap: 18px; } #first-flight-hint.pinned li { break-inside: avoid; } }
+body.touch #first-flight-hint.pinned { left: var(--ffh-left); }
+body.touch #first-flight-hint.pinned ul { columns: 1; }
