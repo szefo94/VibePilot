@@ -90,7 +90,7 @@ const PART = Object.freeze({
     minHalf: 4.5,          // a small part is this big to hit, from its centre (world units)
     margin: 3,             // a round that reaches the guarded body this close to an open part strikes the part
     through: 110,          // … or that would have reached it within this distance (partNear)
-    openAfter: 80,         // frames the golem stays molten once its attack is over
+    openAfter: 110,        // frames the golem stays molten once its attack is over
 });
 
 const _box = new THREE.Box3(), _b = new THREE.Box3(), _m = new THREE.Matrix4(), _inv = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _end = new THREE.Vector3();
