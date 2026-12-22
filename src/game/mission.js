@@ -6,6 +6,7 @@
  * name, remaining units, distance and bearing plus overall progress, the minimap rings it, and eliminating every
  * base completes the mission — a victory end state with its own debrief.
  */
+import { tr } from '../core/i18n.js';
 import { state } from '../state.js';
 import { baseMarkers } from '../entities/registry.js';
 import { plane } from '../player/plane.js';
@@ -67,21 +68,21 @@ export function updateMission(rawDelta) {
     const { conquered, total } = missionProgress();
     const at = q ? q.focus : current.position;
     if (q) {
-        kickerEl.textContent = `☣ ${q.act > 1 ? `Round ${q.act} · ` : ''}Chapter ${q.arcIndex + 1} · ${q.arc} · ${q.step + 1}/${q.steps}`;
-        labelEl.textContent = 'Quest';
-        nameEl.textContent = q.title;
-        unitsEl.textContent = q.objective;
+        kickerEl.textContent = tr`☣ ${q.act > 1 ? tr`Round ${q.act} · ` : ''}Chapter ${q.arcIndex + 1} · ${q.arc} · ${q.step + 1}/${q.steps}`;
+        labelEl.textContent = tr('Quest');
+        nameEl.textContent = tr(q.title);
+        unitsEl.textContent = tr(q.objective);
         barEl.style.width = `${Math.round((q.done / Math.max(1, q.need)) * 100)}%`;
     } else {
-        labelEl.textContent = 'Objective';
-        nameEl.textContent = current.name;
-        unitsEl.textContent = `${current.alive}/${current.total} units`;
+        labelEl.textContent = tr('Objective');
+        nameEl.textContent = tr(current.name);
+        unitsEl.textContent = tr`${current.alive}/${current.total} units`;
     }
     distanceEl.textContent = at ? fmtDistance(Math.hypot(at.x - plane.position.x, at.z - plane.position.z)) : '—';
     arrowEl.style.visibility = at ? 'visible' : 'hidden';
     if (at) arrowEl.style.transform = `rotate(${relativeBearing(at.x, at.z)}rad)`;
     progressLabelEl.parentElement.hidden = !bases;
-    progressLabelEl.textContent = 'Bases conquered';
+    progressLabelEl.textContent = tr('Bases conquered');
     progressEl.textContent = `${conquered}/${total}`;
 }
 const fmtDistance = d => (d < 1000 ? `${Math.round(d)} m` : `${(d / 1000).toFixed(1)} km`);

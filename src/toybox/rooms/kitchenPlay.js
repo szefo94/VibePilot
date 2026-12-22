@@ -19,6 +19,7 @@
  */
 import { playBeamHum, playBossRoar, playScreech, playWaterJet } from '../../audio.js';
 import { groundLevel, TARGET_FPS } from '../../config.js';
+import { tr } from '../../core/i18n.js';
 import { FIRE, PUFF, SPARK, emit, sparkle } from '../../effects/particles.js';
 import { shapeOf } from '../../combat/hitShapes.js';
 import { createExplosion } from '../../effects/effects.js';
@@ -140,7 +141,7 @@ export function spawnMixer(kitchen) {
             head.rotation.x = -1.15 * lift + (i === 1 ? Math.sin(t * 31) * 0.05 : 0); group.rotation.z = i === 1 ? Math.sin(t * 37) * 0.03 : 0; bowl.rotation.y = t; seat(); motor.visible = i === 2;
         } });
     const fight = phases(() => unit.hp, [
-        { note: () => `Enamel all over: shoot off its tools (${left()} left)`, done: () => !left(), aim: () => { const o = nearest(tools); return o ? o.mid(_w) : _w.copy(group.position); } },
+        { note: () => tr`Enamel all over: shoot off its tools (${left()} left)`, done: () => !left(), aim: () => { const o = nearest(tools); return o ? o.mid(_w) : _w.copy(group.position); } },
         { title: 'Overheating!', sub: 'It draws all it can from the mains. Pull the plug beside the hood', enter() { createExplosion(_v.copy(group.position).setY(group.position.y + 130), 0.8); playBossRoar(); wait = 70; pull.arm(); }, note: () => 'PULL THE PLUG: shoot it or fly into it, right of the stove', trigger: () => (pull.armed ? pull : null), done: () => !pull.armed && pull.sets > 0, aim: () => pull.at, step: dt => pull.step(dt) },
         { title: 'On reserve', sub: 'It has to open its head to cool: that is when the motor is bare', floor: 0, open: isOpen, enter() { cooling = 200; wait = 100; a = Math.atan2(group.position.x - home.x, group.position.z - home.z); playScreech('gull'); }, note: () => (isOpen() ? 'THE MOTOR — FIRE!' : 'Closed: wait till it has to cool'), aim: () => _w.copy(motor.position) },
     ]);

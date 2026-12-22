@@ -11,11 +11,13 @@
  * value; the override lasts until the page is left.
  */
 import { DIFFICULTY_PRESETS, MOUSE_STEERING, RIVAL_SKILL, TIME_OF_DAY } from '../config.js';
+import { browserLanguage, LANGUAGES, setLanguage } from './i18n.js';
 import { storageGet, storageSet } from './storage.js';
 import { PROMPT_STYLES } from '../controls/prompts.js';
 
 const KEY = 'vibepilot_settings';
 const DEFAULTS = Object.freeze({
+    language: browserLanguage(), // 'en' or 'pl' (core/i18n.js): the browser's until the player chooses
     volume: 0.9,              // master volume 0..1
     muted: false,             // V key
     musicVolume: 0.6,         // the soundtrack's share of the master volume 0..1 (audio/mixer.js)
@@ -44,7 +46,7 @@ export const CAMERA_VIEWS = Object.freeze(['close', 'normal', 'far']);
 export const RADAR_RANGES = Object.freeze(['near', 'normal', 'far']);
 const VOLUMES = ['volume', 'musicVolume', 'effectsVolume'];
 const members = list => Object.freeze(Object.fromEntries(list.map(name => [name, true])));
-const ENUMS = { difficulty: DIFFICULTY_PRESETS, timeOfDay: TIME_OF_DAY, cameraView: members(CAMERA_VIEWS), radarRange: members(RADAR_RANGES), promptStyle: members(['auto', ...PROMPT_STYLES]),
+const ENUMS = { language: members(LANGUAGES), difficulty: DIFFICULTY_PRESETS, timeOfDay: TIME_OF_DAY, cameraView: members(CAMERA_VIEWS), radarRange: members(RADAR_RANGES), promptStyle: members(['auto', ...PROMPT_STYLES]),
     reducedMotion: members(['auto', 'on', 'off']), graphics: members(['auto', 'low', 'medium', 'high']), frameLimit: members(['off', '60', '30']) };
 /** Difficulty also sets how the aces fly and fight (config.js RIVAL_SKILL). */
 const ACE_TIER = Object.freeze({ easy: 'easy', normal: 'medium', hard: 'hard' });
@@ -70,9 +72,14 @@ function load() {
 }
 
 export const settings = load();
+setLanguage(settings.language); // before any other module makes a text
 const listeners = [];
 
 export function onSettingChange(fn) { listeners.push(fn); }
+function changed(key) {
+    if (key === 'language') setLanguage(settings.language); // first: listeners make their texts in the new language
+    for (const fn of listeners) fn(key, settings[key]);
+}
 
 /** Multipliers for the selected difficulty, read at the moment they apply (changes take effect immediately). */
 export const difficulty = () => DIFFICULTY_PRESETS[settings.difficulty];
@@ -117,7 +124,7 @@ export function overrideForSession(key, value) {
     if (!accepts(key, value)) return;
     if (!savedUnder.has(key)) savedUnder.set(key, settings[key]);
     settings[key] = clean(key, value);
-    for (const fn of listeners) fn(key, settings[key]);
+    changed(key);
 }
 
 /**
@@ -129,5 +136,5 @@ export function setSetting(key, value) {
     if (savedUnder.has(key)) savedUnder.set(key, clean(key, value));
     else settings[key] = clean(key, value);
     persist();
-    for (const fn of listeners) fn(key, settings[key]);
+    changed(key);
 }

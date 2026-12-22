@@ -172,6 +172,8 @@ src/
                         batches.js     one draw call per repeated shape (instances) and per block of fixed parts (merged)
                         quality.js     graphics levels, adaptive resolution, frame limit
                         offSeed.js     visual-only objects and random numbers that leave the seeded map alone
+                        i18n.js        tr() and the language switch; the English text is the key
+  lang/               the Polish dictionary (pl.js joins its parts) and Polish plurals
   world/              environment, islets, initial population, water shader (water.js), forests (forests.js)
   player/             plane mesh, flight physics, camera, wing trails, engine flame and damage smoke (exhaust.js)
   entities/           entity contract, registry, ground units, bases, fences (placed by compoundPlan.js), air units, collectibles, tubes, obstacles
@@ -417,7 +419,7 @@ In both cases pick an activation that suits you, for example "right trackpad tou
 - **Pause menu** (`Esc` / Start): Resume · Restart · Settings. On a phone it also has the one-tap preset switch.
 - **Game over and debrief:** Restart (a new map) · **Replay this map** (same seed). The debrief summary shows the map seed.
 
-**Settings** are saved in the browser and apply at once. The dialog has four folding groups:
+**Settings** are saved in the browser and apply at once. At the top is the **Language**: Polski or English (until you choose, your browser's language decides). Below it are four folding groups:
 
 | Group | Settings |
 |---|---|

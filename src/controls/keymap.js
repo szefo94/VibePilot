@@ -14,6 +14,7 @@
  *                               it (navigator.keyboard.getLayoutMap()), else a built-in US table, else the code
  * A key bound to two actions is allowed and drives both; the Settings section flags it. Nothing here throws.
  */
+import { tr } from '../core/i18n.js';
 import { ACTIONS, CODE_RE } from './schema.js';
 
 export const RESERVED = new Set(['Escape', 'Enter', 'NumpadEnter', 'Tab']);
@@ -94,7 +95,7 @@ const ACTION_LABELS = Object.freeze({
 });
 /** The action's name as the player reads it; an unknown action gives its own name back. */
 export function actionLabel(action) {
-    return Object.hasOwn(ACTION_LABELS, action) ? ACTION_LABELS[action] : String(action);
+    return Object.hasOwn(ACTION_LABELS, action) ? tr(ACTION_LABELS[action]) : String(action);
 }
 
 // Keys with a name of their own, and the US symbol of each punctuation key
@@ -120,7 +121,7 @@ export function codeLabel(code, layoutMap) {
     const name = String(code);
     const printed = typeof layoutMap?.get === 'function' ? layoutMap.get(name) : undefined;
     if (typeof printed === 'string' && printed.trim() !== '') return printed.length === 1 ? printed.toUpperCase() : printed;
-    if (Object.hasOwn(CODE_LABELS, name)) return CODE_LABELS[name];
+    if (Object.hasOwn(CODE_LABELS, name)) return tr(CODE_LABELS[name]);
     for (const [shape, prefix] of SHAPES) {
         const m = shape.exec(name);
         if (m) return prefix + m[1];

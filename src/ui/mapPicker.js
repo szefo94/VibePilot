@@ -4,6 +4,7 @@
  * seed, a random new map, or a typed seed. Every map comes from its seed (debug/seed-random.js), so choosing one
  * reloads the page onto it and comes back to this menu. "Main menu" (pause, game over, debrief) returns here.
  */
+import { tr } from '../core/i18n.js';
 import { onHook } from '../game/hooks.js';
 import { offBackGuard } from '../game/session.js';
 import { islets } from '../world/world.js';
@@ -44,7 +45,7 @@ box.innerHTML = `
     </div>`;
 const menu = document.getElementById('start-menu');
 menu.querySelector('.map-kind-hint')?.after(box);
-box.querySelector('.map-name').textContent = mapName(seed());
+box.querySelector('.map-name').textContent = tr(mapName(seed()));
 
 box.addEventListener('click', e => {
     const which = e.target.closest('[data-map]')?.dataset.map;
@@ -61,7 +62,7 @@ box.querySelector('.map-seed').addEventListener('submit', e => {
 onHook('worldReady', () => {
     drawMapPreview(box.querySelector('.map-preview'));
     const peak = highestSummit();
-    box.querySelector('.map-meta').textContent = `#${seed()} · ${islets.length} islands · ${baseMarkers.length} bases${peak ? ` · summit ${peak} m` : ''}`;
+    box.querySelector('.map-meta').textContent = tr`#${seed()} · ${islets.length} islands · ${baseMarkers.length} bases${peak ? tr` · summit ${peak} m` : ''}`;
 });
 
 /** Multiplayer: the room decides the map — no chooser. */

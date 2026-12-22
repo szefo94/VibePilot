@@ -1,5 +1,6 @@
 /** Air unit visuals, factory, squadron spawners, interceptor waves and legacy fighters. */
 import { AIR_UNIT_TYPES, ELITE, MAP_BOUNDARY, ceilingLevel, defaultEnemyHpOffsetY, enemyColors, enemyPartHP, enemyScale, enemySpeed, groundLevel, hostileUnitShootingCooldownTime } from '../config.js';
+import { tr } from '../core/i18n.js';
 import { state } from '../state.js';
 import { scene } from '../core/scene.js';
 import { randomRange } from '../core/utils.js';
@@ -135,7 +136,7 @@ export function spawnInterceptors() {
     const elites = elitesInWave(state._interceptorWave);
     const warnEl = document.createElement('div');
     warnEl.style.cssText = 'position:fixed;top:22%;left:50%;transform:translateX(-50%);color:#ff4455;font:bold 18px monospace;letter-spacing:3px;z-index:500;pointer-events:none;text-shadow:0 0 12px #ff0000;';
-    warnEl.textContent = `⚠ INTERCEPTORS INBOUND — WAVE ${state._interceptorWave} (${count} fighters${elites ? `, ${elites} ELITE` : ''})`;
+    warnEl.textContent = tr`⚠ INTERCEPTORS INBOUND — WAVE ${state._interceptorWave} (${count} fighters${elites ? tr`, ${elites} ELITE` : ''})`;
     document.body.appendChild(warnEl);
     setTimeout(() => warnEl.remove(), 4000);
     for (let _ii = 0; _ii < count; _ii++) {

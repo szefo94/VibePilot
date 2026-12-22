@@ -8,6 +8,7 @@
  * Single-player only (RULES.respawn false); multiplayer's server bots are tallied elsewhere. Hooks only: no three.js,
  * no src/mp or src/net import, and no Math.random — the nemesis changes a name, never how an ace flies or fights.
  */
+import { tr } from '../core/i18n.js';
 import { onHook } from '../game/hooks.js';
 import { RULES } from '../game/rules.js';
 import { lastAceAttacker } from '../combat/collision.js';
@@ -29,11 +30,11 @@ onHook('gameOver', ({ victory = false } = {}) => {
 });
 
 onHook('aceSpawned', au => {
-    if (au?.nemesis) radioSay(COMMAND, `Your nemesis ${au.callsign} is in the air!`);
+    if (au?.nemesis) radioSay(COMMAND, tr`Your nemesis ${au.callsign} is in the air!`);
 });
 
 onHook('rivalDown', r => {
     if (!r?.nemesis || !(r.hp <= 0) || r.crashed || r.gone) return; // revenge counts only when it is shot down
     addXP(NEMESIS_BONUS_XP, 'nemesis');
-    showNotification(`☠ Nemesis ${r.callsign} shot down  +${NEMESIS_BONUS_XP} XP`, true, { local: true });
+    showNotification(tr`☠ Nemesis ${r.callsign} shot down  +${NEMESIS_BONUS_XP} XP`, true, { local: true });
 });

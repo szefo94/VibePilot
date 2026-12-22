@@ -1,5 +1,6 @@
 /** Radar minimap with sweep snapshot. */
 import { MINIMAP_VIEW_RANGE } from '../config.js';
+import { tr } from '../core/i18n.js';
 import { state } from '../state.js';
 import { settings } from '../core/settings.js';
 import { _sv1, _wp } from '../core/scratch.js';
@@ -40,10 +41,10 @@ export function updateRadarSnapshot() {
     enemies.forEach(e => { if (e.parts.length > 0) _radarBlips.push({ wx: e.parts[0].position.x, wz: e.parts[0].position.z, color: 'red', shape: 'dot' }); });
     groundUnits.forEach(u => { if (u.userData.hp > 0) { u.getWorldPosition(_wp); _radarBlips.push({ wx: _wp.x, wz: _wp.z, color: u.userData.isHostile ? 'orange' : 'white', shape: 'dot' }); } });
     airUnits.forEach(au => { if (au.hp > 0 && !au.proxy && !au.noBlip) _radarBlips.push(au.blip ? { wx: au.group.position.x, wz: au.group.position.z, ...au.blip } : au.isRival
-        ? { wx: au.group.position.x, wz: au.group.position.z, color: au.blipColor ?? '#ff33cc', shape: 'ace', label: au.blipLabel ?? `ACE ${au.callsign}` }
+        ? { wx: au.group.position.x, wz: au.group.position.z, color: au.blipColor ?? '#ff33cc', shape: 'ace', label: au.blipLabel ?? tr`ACE ${au.callsign}` }
         : { wx: au.group.position.x, wz: au.group.position.z, color: au.isHostile ? '#ff4444' : '#aaddff', shape: 'triangle' }); });
     rivalMissilesInFlight().forEach(m => { if (!m.userData.decoyed) _radarBlips.push({ wx: m.position.x, wz: m.position.z, color: '#ff33cc', shape: 'dot' }); });
-    baseMarkers.forEach(bm => { if (!bm.eliminated) _radarBlips.push({ wx: bm.position.x, wz: bm.position.z, color: bm.isHostile ? '#ff8844' : '#88ccff', shape: 'square', label: `${bm.name} ${bm.alive}/${bm.total}` }); });
+    baseMarkers.forEach(bm => { if (!bm.eliminated) _radarBlips.push({ wx: bm.position.x, wz: bm.position.z, color: bm.isHostile ? '#ff8844' : '#88ccff', shape: 'square', label: tr`${bm.name} ${bm.alive}/${bm.total}` }); });
     tubes.forEach(t => { if (!t.completed) _radarBlips.push({ wx: t.mesh.position.x, wz: t.mesh.position.z, color: t.isChallenge ? '#00ccff' : '#ff8800', shape: 'ring', dashed: !t.isChallenge }); }); // dashed = fly-through
     runHooks('radarBlips', _radarBlips); // extra blips from optional systems (game/hooks.js)
 }
@@ -100,7 +101,7 @@ export function updateMinimap() {
     minimapCtx.rotate(playerAngle);
     const compassRadius = MINIMAP_SIZE / 2 - 12;
     minimapCtx.fillStyle = 'rgba(255,255,255,0.8)'; minimapCtx.font = 'bold 12px Arial'; minimapCtx.textAlign = 'center'; minimapCtx.textBaseline = 'middle';
-    minimapCtx.fillText('N', 0, -compassRadius); minimapCtx.fillText('S', 0, compassRadius); minimapCtx.fillText('E', compassRadius, 0); minimapCtx.fillText('W', -compassRadius, 0);
+    minimapCtx.fillText(tr('N'), 0, -compassRadius); minimapCtx.fillText(tr('S'), 0, compassRadius); minimapCtx.fillText(tr('E'), compassRadius, 0); minimapCtx.fillText(tr('W'), -compassRadius, 0);
     // Draw blips from last radar snapshot (positions frozen until next sweep)
     const namedLabels = [];
     _radarBlips.forEach(b => {
@@ -118,7 +119,7 @@ export function updateMinimap() {
             if (b.label) {
                 const sx = MINIMAP_SIZE / 2 + mp.x * Math.cos(playerAngle) - mp.y * Math.sin(playerAngle);
                 const sy = MINIMAP_SIZE / 2 + mp.x * Math.sin(playerAngle) + mp.y * Math.cos(playerAngle);
-                namedLabels.push({ sx, sy, name: b.label, color: b.color });
+                namedLabels.push({ sx, sy, name: tr(b.label), color: b.color });
             }
         } else if (b.shape === 'ring') {
             minimapCtx.strokeStyle = b.color; minimapCtx.lineWidth = 1.5;

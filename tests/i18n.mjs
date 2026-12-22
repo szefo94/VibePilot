@@ -1,0 +1,72 @@
+// The Polish version without a browser (src/core/i18n.js, src/lang): nothing the game says through tr() is left in English, and
+// the dictionary's templates take the values they are given.
+//   node tests/i18n.mjs       (part of npm run test:sim)
+import { readdirSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { fromEnglish, inEnglish, localize, setLanguage, tr } from '../src/core/i18n.js';
+import { count, plural } from '../src/lang/plural.js';
+import { PL } from '../src/lang/pl.js';
+import { ARCS } from '../src/game/questData.js';
+import { PLACES } from '../src/toybox/catalog.js';
+import { COSMETICS, MEDALS, RANKS } from '../src/career/catalog.js';
+import { MODES, TEAMS } from '../src/net/protocol.js';
+
+const acorn = createRequire(createRequire(import.meta.url).resolve('eslint'))('acorn');
+let failures = 0;
+const check = (name, pass, detail) => { if (!pass) failures++; console.log(`${pass ? 'PASS' : 'FAIL'} ${name}${pass || detail === undefined ? '' : ` ${JSON.stringify(detail)}`}`); };
+const missing = keys => [...new Set(keys)].filter(k => /\p{L}{2}/u.test(k) && !Object.hasOwn(PL, k) && !Object.hasOwn(PL, k.trim()));
+
+// Every tr`…` and tr('…') of the source
+const used = [];
+for (const file of readdirSync(new URL('../src', import.meta.url), { recursive: true }).filter(f => f.endsWith('.js') && !/^(lang|core[\\/]i18n)/.test(f))) {
+    (function walk(n) {
+        if (!n || typeof n !== 'object') return;
+        if (Array.isArray(n)) { n.forEach(walk); return; }
+        if (n.type === 'TaggedTemplateExpression' && n.tag.name === 'tr') used.push(n.quasi.quasis.map(q => q.value.cooked).reduce((out, s, i) => `${out}{${i - 1}}${s}`));
+        if (n.type === 'CallExpression' && n.callee.name === 'tr') {
+            const a = n.arguments[0];
+            for (const v of a.type === 'ConditionalExpression' ? [a.consequent, a.alternate] : [a]) if (v.type === 'Literal') used.push(v.value);
+        }
+        for (const key in n) walk(n[key]);
+    })(acorn.parse(readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8'), { ecmaVersion: 'latest', sourceType: 'module' }));
+}
+check('the source has texts to translate', used.length > 300, used.length);
+check('every text shown through tr() has a Polish form', !missing(used).length, missing(used));
+
+// Texts that live in data and go through tr() where they are shown
+const PROSE = new Set(['name', 'title', 'item', 'text', 'say', 'role', 'intro', 'brief', 'done', 'outro']);
+const prose = [];
+(function walk(v, key) {
+    if (typeof v === 'string') { if (/ /.test(v) || (PROSE.has(key) && !/^[a-z]+$/.test(v))) prose.push(v); } else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) walk(x, Array.isArray(v) ? key : k);
+})(ARCS);
+const NAMES = new Set(['GORGAZON', 'KRAKOTH', 'MAGMAROK', 'TITAN-9', 'VYRMATHRAX', 'PYRRHAX']); // the same in both languages
+check('the whole story is in Polish', prose.length > 150 && !missing(prose).filter(k => !NAMES.has(k)).length, missing(prose));
+check('the Toybox menu is in Polish', !missing(PLACES.flatMap(p => [p.name, p.hint, ...p.steps])).length, missing(PLACES.flatMap(p => [p.name, p.hint, ...p.steps])));
+const career = [...RANKS.map(r => r.name), ...MEDALS.flatMap(m => [m.name, m.desc]), ...Object.values(COSMETICS).flat().map(c => c.name)];
+check('ranks, medals and looks are in Polish', !missing(career).length, missing(career));
+check('modes and teams are in Polish', !missing([...Object.values(MODES).map(m => m.label), ...TEAMS.map(t => t.name)]).length);
+const holes = t => [...new Set(t.match(/\{\d+\}/g) ?? [])].sort().join();
+const wrong = Object.entries(PL).filter(([en, pl]) => typeof pl === 'string' && [...pl.matchAll(/\{\d+\}/g)].some(m => !en.includes(m[0]))).map(([en]) => en);
+check('no Polish text asks for a value it does not get', !wrong.length, wrong);
+const dropped = Object.entries(PL).filter(([en, pl]) => typeof pl === 'string' && holes(en) !== holes(pl)).map(([en]) => en);
+check('the only value a text drops is an English ending or a singular', dropped.every(k => /\w\{\d\}|\{0\} (points|times)|\{0\} WIN/.test(k)), dropped);
+
+// Plurals and values
+check('plurals: 1, 2–4, 5 and more, and the teens', [0, 1, 2, 4, 5, 11, 12, 14, 21, 22, 25, 112].map(n => plural(n, 'a', 'b', 'c')).join('') === 'cabbccccc' + 'bcc', [0, 1, 2, 4, 5, 11, 12, 14, 21, 22, 25, 112].map(n => plural(n, 'a', 'b', 'c')).join(''));
+check('plurals: a number already written out', count('1 234', 'punkt', 'punkty', 'punktów') === '1 234 punkty');
+const [n, base] = [3, 'Airbase Alpha'];
+check('English is the text itself', tr`◆ ${base} ELIMINATED  +${n} XP` === '◆ Airbase Alpha ELIMINATED  +3 XP');
+setLanguage('pl');
+const shown = tr`◆ ${base} ELIMINATED  +${n} XP`;
+check('Polish translates the values too', shown === '◆ Lotnisko Alfa — ZNISZCZONO  +3 XP', shown);
+check('a key is not a compass point', tr`${'E'} throttle`.startsWith('E '));
+check('what has no translation stays as it is', tr('No such text') === 'No such text' && tr(null) === null);
+// Between players: out in English, in by its template
+check('a notification travels in English', inEnglish(shown) === '◆ Airbase Alpha ELIMINATED  +3 XP', inEnglish(shown));
+check('and is shown in Polish', fromEnglish('◆ Airbase Alpha ELIMINATED  +3 XP') === shown, fromEnglish('◆ Airbase Alpha ELIMINATED  +3 XP'));
+check('a text of no template is left alone', fromEnglish('gg <b>wp</b> {0}') === 'gg <b>wp</b> {0}');
+setLanguage('en');
+check('and back', tr('Main menu') === 'Main menu' && typeof localize === 'function');
+
+console.log(failures ? `\n${failures} failed` : '\nall passed');
+process.exit(failures ? 1 : 0);

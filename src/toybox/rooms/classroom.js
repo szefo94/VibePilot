@@ -6,6 +6,7 @@
  * classroomLook.js draws the room, classroomModels.js has what moves in it, classroomPlay.js says how that behaves.
  */
 import { groundLevel } from '../../config.js';
+import { tr } from '../../core/i18n.js';
 import { scene } from '../../core/scene.js';
 import { sparkle } from '../../effects/particles.js';
 import { banner } from '../hud.js';
@@ -37,12 +38,12 @@ function race(stage, { run }) {
     function next() {
         sparkle(hoops[course[at]].at, CHALK, 16); if (++at < course.length) { hoops[course[at]].arm(); return; }
         if (lap === 1) { begin(2); return; }
-        room.stop(); room.plates = CLASS.plates.find(([s]) => room.clock <= s)[1]; over = true; banner(`${Math.round(room.clock)} seconds`, `The globe's crust has ${room.plates} plates`);
+        room.stop(); room.plates = CLASS.plates.find(([s]) => room.clock <= s)[1]; over = true; banner(tr`${Math.round(room.clock)} seconds`, tr`The globe's crust has ${room.plates} plates`);
     }
     return {
         step(dt) { bell.step(dt); for (const o of shots) o.step(dt); const h = course.length && !over && hoops[course[at]]; if (h) h.step(dt); },
         units: () => targets, fight: () => false, done: () => over, count: () => (lap ? `${(lap - 1) * 6 + at}/${lap === 1 ? 12 : 6 + course.length}` : '0/12'), goal: () => (lap ? hoops[course[Math.min(at, course.length - 1)]].at : bell.at),
-        note() { if (!lap) return 'Fly into the school bell over the blackboard, or shoot it'; const s = Math.round(room.clock), [limit, n] = CLASS.plates.find(([k]) => room.clock <= k); return `Lap ${lap}/2, ${s} s: ${limit === Infinity ? `the globe will have ${n} plates` : `${n} plates if you are in by ${limit} s`}`; },
+        note() { if (!lap) return 'Fly into the school bell over the blackboard, or shoot it'; const s = Math.round(room.clock), [limit, n] = CLASS.plates.find(([k]) => room.clock <= k); return tr`Lap ${lap}/2, ${s} s: ${limit === Infinity ? tr`the globe will have ${n} plates` : tr`${n} plates if you are in by ${limit} s`}`; },
         end() { bell.dispose(); for (const o of [...hoops, ...shots]) o.dispose(); },
     };
 }

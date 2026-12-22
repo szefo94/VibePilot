@@ -61,6 +61,7 @@
  * hold two live masts, they would be disposed while parked, and come back later as colliders nobody draws.
  */
 import { ceilingLevel, waterLevel } from '../config.js';
+import { tr } from '../core/i18n.js';
 import { state } from '../state.js';
 import { scene } from '../core/scene.js';
 import { reducedMotion } from '../core/settings.js';
@@ -392,7 +393,7 @@ const fallingFor = f => Math.max(0, engineNow() - f.t0);
 function setCaution(text, out = false) {
     if (text === cautionText && out === cautionOut) return;
     cautionText = text; cautionOut = out;
-    cautionEl.textContent = text;
+    cautionEl.textContent = tr(text);
     cautionEl.hidden = !text;
     cautionEl.classList.toggle('ctf-caution-out', out);
 }
@@ -408,7 +409,7 @@ function artilleryLine() {
     if (!stalemate || !flagsState?.some(f => f.state === 'carried' && f.by === `p${net.id}`)) return '';
     const ms = stalemate.next - engineNow();
     if (!shelled && ms > ARTILLERY_WARN_MS) return '';
-    return `ARTILLERY — bring the flag home · next burst in ${Math.max(1, Math.ceil(ms / 1000))} s`;
+    return tr`ARTILLERY — bring the flag home · next burst in ${Math.max(1, Math.ceil(ms / 1000))} s`;
 }
 /**
  * Per frame: the wall breathes, and the warning line says where this plane is — past the wall, in the caution band, or shelled.
@@ -441,7 +442,7 @@ function updateArena() {
         return;
     }
     pastWall = wallDown = false;
-    setCaution(zone === 'caution' ? `TURN BACK — ${secondsToWall()} s` : artilleryLine());
+    setCaution(zone === 'caution' ? tr`TURN BACK — ${secondsToWall()} s` : artilleryLine());
 }
 
 /**
@@ -584,9 +585,9 @@ function pilotName(by) {
     if (typeof by !== 'string' || !KEY.test(by)) return 'a pilot';
     if (/^p\d+$/.test(by)) {
         const id = Number(by.slice(1));
-        return id === net.id ? net.name : net.peers.get(id)?.name ?? 'a pilot';
+        return id === net.id ? net.name : net.peers.get(id)?.name ?? tr('a pilot');
     }
-    return botName(by) ?? 'a pilot';
+    return botName(by) ?? tr('a pilot');
 }
 
 /** Tell the player what happened to a flag (plain text only: names never reach the page as markup). */
@@ -595,18 +596,18 @@ function announce(ev) {
     const me = ev.by === `p${net.id}`, name = pilotName(ev.by), say = (text, hl = false) => showNotification(text, hl, { local: true });
     if (ev.type === 'pickup') {
         if (me) say('⚑ You have the flag — bring it home', true);
-        else if (ev.team === net.team) say(`⚠ ${name} took our flag!`, true);
-        else say(`⚑ ${name} has the ${teamName(ev.team)} flag`);
+        else if (ev.team === net.team) say(tr`⚠ ${name} took our flag!`, true);
+        else say(tr`⚑ ${name} has the ${teamName(ev.team)} flag`);
     } else if (ev.type === 'catch') {
         if (me) say('⚑ You caught the flag — bring it home', true);
-        else say(`⚑ ${name} caught the ${teamName(ev.team)} flag`, ev.team === net.team);
+        else say(tr`⚑ ${name} caught the ${teamName(ev.team)} flag`, ev.team === net.team);
     } else if (ev.type === 'capture') { // ev.team: the team that scored
-        if (me) say(`★ CAPTURE +${CTF_XP.capture}`, true);
-        else say(`★ ${teamName(ev.team)} captures! ${name}`, true);
-    } else if (ev.type === 'return') say(ev.reason === 'outside' ? '⚑ Flag returned — dropped out of bounds' : `⚑ ${teamName(ev.team)} flag returned`);
-    else if (ev.type === 'landed') say(`⚑ The ${teamName(ev.team)} flag is on the ground`);
+        if (me) say(tr`★ CAPTURE +${CTF_XP.capture}`, true);
+        else say(tr`★ ${teamName(ev.team)} captures! ${name}`, true);
+    } else if (ev.type === 'return') say(ev.reason === 'outside' ? '⚑ Flag returned — dropped out of bounds' : tr`⚑ ${teamName(ev.team)} flag returned`);
+    else if (ev.type === 'landed') say(tr`⚑ The ${teamName(ev.team)} flag is on the ground`);
     else if (ev.team === net.team) say('⚑ Our flag is falling — fly through it to return it', true); // drop: it comes down on its parachute
-    else say(`⚑ The ${teamName(ev.team)} flag is falling — catch it`);
+    else say(tr`⚑ The ${teamName(ev.team)} flag is falling — catch it`);
 }
 
 /**
@@ -617,11 +618,11 @@ function radarBlips(blips) {
     if (!arena || !built || curMode().objective !== 'ctf') return; // not built: flags this page does not draw (an arena of another world) get no marker either
     for (const team of [0, 1]) {
         const f = flagsState?.[team] ?? null, state = f?.state ?? 'home', color = TEAMS[team].css;
-        if (state === 'home') blips.push({ wx: arena.flags[team].x, wz: arena.flags[team].z, color, shape: 'square', label: `⚑ ${teamName(team)} flag` });
+        if (state === 'home') blips.push({ wx: arena.flags[team].x, wz: arena.flags[team].z, color, shape: 'square', label: tr`⚑ ${teamName(team)} flag` });
         else if (state === 'carried') {
             const at = carrierGroup(f.by)?.position ?? null;
             blips.push({ wx: at ? at.x : f.p[0], wz: at ? at.z : f.p[2], color, shape: 'square', label: `⚑ ${pilotName(f.by)}` });
-        } else blips.push({ wx: f.p[0], wz: f.p[2], color, shape: 'ring', label: 'Flag down' });
+        } else blips.push({ wx: f.p[0], wz: f.p[2], color, shape: 'ring', label: tr('Flag down') });
     }
 }
 

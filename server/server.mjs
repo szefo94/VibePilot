@@ -133,9 +133,9 @@ import { FLARE_DURATION, FLARE_MAX_AMMO, FLARE_RELOAD_TIME, GRACE_PERIOD, RIVAL 
 import { BOSS_KINDS, BOSS_RULES, cleanName, cleanRoom, cleanRules, COOP_XP, CTF_XP, decode, DEFAULT_MODE, MATCH, DEFAULT_PORT, DEFAULT_ROOM, encode, EVENT_TEXT_MAX, FIRE_WEAPONS, LIMITS, MAX_REPORTED_HP, maxHpAtLevel, MODES, MSG, PROTOCOL_VERSION, PVP_DAMAGE, PVP_KILL_XP, RADIO_IDS, respawnPoint, ROOM_CAPS, rulesWire, spawnSlot, TEAM_SIZE, teamRespawn, teamSpawn, UNIT_ID, UNIT_WEAPONS, VALIDATION, VOTE_OPTIONS, WORLD } from '../src/net/protocol.js';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2' };
 // Public files: the page, its stylesheet, three.js and the game modules. Never .git, server/, node_modules, docs.
-const PUBLIC = /^\/(index\.html|style\.css|three\.module\.min\.js|src\/[\w/.-]+\.(js|css))$/;
+const PUBLIC = /^\/(index\.html|style\.css|three\.module\.min\.js|assets\/fonts\/[\w-]+\.woff2|src\/[\w/.-]+\.(js|css))$/;
 
 const isVec = (a, n) => Array.isArray(a) && a.length === n && a.every(Number.isFinite);
 const HASH_RE = /^[0-9a-f]{8}$/; // a WORLD_HASH (src/net/hash.js)

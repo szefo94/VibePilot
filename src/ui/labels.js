@@ -5,6 +5,7 @@
  * the player gets close: its canvas is made and drawn the first time it comes within reach (Settings → Graphics sets
  * how far that is) and redrawn only when something on it changed while it is on screen.
  */
+import { tr } from '../core/i18n.js';
 import { nearOnly, unbatch } from '../core/batches.js';
 import { quality } from '../core/quality.js';
 import { scene } from '../core/scene.js';
@@ -42,7 +43,7 @@ function draw(data) {
     ctx.clearRect(0, 0, W, H);
     ctx.font = 'bold 22px system-ui, Arial, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.lineJoin = 'round';
     ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(6,12,18,0.85)'; // an outline instead of a box: the unit stays visible behind it
-    const words = [[marker === 'skull' ? '☠ ' : '', '#ff3b3b'], [`${level} `, '#ffd257'], [name, '#f4f8fb']];
+    const words = [[marker === 'skull' ? '☠ ' : '', '#ff3b3b'], [`${level} `, '#ffd257'], [tr(name), '#f4f8fb']];
     let x = (W - words.reduce((w, [text]) => w + ctx.measureText(text).width, 0)) / 2;
     for (const [text, color] of words) { ctx.strokeText(text, x, 30); ctx.fillStyle = color; ctx.fillText(text, x, 30); x += ctx.measureText(text).width; }
     ctx.fillStyle = 'rgba(6,12,18,0.72)'; ctx.fillRect(BAR.x - 3, BAR.y - 3, BAR.w + 6, BAR.h + 6);

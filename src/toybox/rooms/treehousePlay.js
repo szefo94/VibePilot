@@ -21,6 +21,7 @@ import { playGlass, playScreech, _playKeyClick, _playMissileLaunch } from '../..
 import { beginHits } from '../../combat/hits.js';
 import { shapeOf } from '../../combat/hitShapes.js';
 import { groundLevel, TARGET_FPS } from '../../config.js';
+import { tr } from '../../core/i18n.js';
 import { PUFF, SPARK, emit, sparkle } from '../../effects/particles.js';
 import { plane } from '../../player/plane.js';
 import { state } from '../../state.js';
@@ -119,7 +120,7 @@ export function spawnMagpie(hut) {
     const off = new THREE.Vector3(), v = new THREE.Vector3(-0.4, 0, 0), fixed = [null, null, null]; let item = null, held = 0;
     const peg = i => V([HUT.pegs[i], HUT.shelf[1] + [24, 46, 34][i], -520]);
     const shelf = trigger({ at: V(HUT.drop), r: 50, label: 'shelf', onSet() { const m = item.mesh, i = held; item.place(peg(i), 0); fixed[i] = m; item = null; playGlass(0.6); banner(i ? 'Slingshot back!' : 'Torch back!', i ? 'It shoots at her for you' : 'Its beam dazzles her: she hangs still'); } });
-    const drop = i => { loot[i].visible = false; const m = M.treasure(i); m.scale.setScalar(1.2); m.position.copy(group.position); group.parent.add(m); item = cargo(m, V(HUT.spots[i])); held = i; lies = 0; playScreech('gull'); banner(`She has let go of the ${NAMES[i]}!`, 'Take it to the shelf before she comes back for it'); sparkle(item.at, GOLD, 30); for (let k = 0; k < 24; k++) emit(PUFF, group.position.x, group.position.y, group.position.z, { vx: rnd(-90, 90), vy: rnd(-20, 90), vz: rnd(-90, 90), g: 40, drag: 1.5, life: 1.8, s0: 7, s1: 5, color: k % 2 ? BLACK : WHITE, a: 0.9 }); };
+    const drop = i => { loot[i].visible = false; const m = M.treasure(i); m.scale.setScalar(1.2); m.position.copy(group.position); group.parent.add(m); item = cargo(m, V(HUT.spots[i])); held = i; lies = 0; playScreech('gull'); banner(tr`She has let go of the ${NAMES[i]}!`, 'Take it to the shelf before she comes back for it'); sparkle(item.at, GOLD, 30); for (let k = 0; k < 24; k++) emit(PUFF, group.position.x, group.position.y, group.position.z, { vx: rnd(-90, 90), vy: rnd(-20, 90), vz: rnd(-90, 90), g: 40, drag: 1.5, life: 1.8, s0: 7, s1: 5, color: k % 2 ? BLACK : WHITE, a: 0.9 }); };
     const beam = M.beam(); beam.visible = false;
     const pull = new THREE.Vector3(-420, F + 380, -300), acorns = [];
     const unit = makeUnit({ group, name: 'Magpie', hp: HP, color: '#6fb4ff', xp: 400, boss: true, radius: 70, resist: amount => { const n = fight.take(amount); if (!n) sparkle(group.position, WHITE, 3); return n; },
@@ -133,7 +134,7 @@ export function spawnMagpie(hut) {
             _w.subVectors(group.position, plane.position); const d = _w.length(), scare = !fetch && !state._playerDown && dazzled <= 0 ? Math.max(0, 1 - Math.max(0, d - 90) / 110) : 0; _w.y = Math.abs(_w.y) + 20; off.lerp(_w.normalize().multiplyScalar(scare * 120), Math.min(1, 0.05 * dt)); _v.add(off);
             _v.x = near(0, _v.x, HALL.x - 110); _v.z = near(0, _v.z, HALL.z - 110); _v.y = Math.max(F + 130, Math.min(F + 540, _v.y));
             _w.subVectors(_v, group.position); const gap = _w.length(), speed = dazzled > 0 ? 0.08 : Math.min(pace * (fetch ? 1.5 : 1.7), 0.05 + gap * 0.03); v.lerp(_w.normalize().multiplyScalar(speed), Math.min(1, 0.08 * dt)); group.position.addScaledVector(v, dt);
-            if (fetch && gap < 26) { item.dispose(); item = null; loot[held].visible = true; unit.hp = Math.min(HP, unit.hp + 70); playScreech('gull'); banner(`She has the ${NAMES[held]} again!`, 'And she has got her breath back'); }
+            if (fetch && gap < 26) { item.dispose(); item = null; loot[held].visible = true; unit.hp = Math.min(HP, unit.hp + 70); playScreech('gull'); banner(tr`She has the ${NAMES[held]} again!`, 'And she has got her breath back'); }
             const aimed = dazzled > 0 || i === 2 ? headingToPlayer(group) : Math.atan2(v.x, v.z), before = group.rotation.y; turnTo(group, aimed, 0.05 * dt); const turn = group.rotation.y - before;
             group.rotation.z = near(group.rotation.z, dazzled > 0 ? Math.sin(t * 12) * 0.25 : -turn * 14, 0.03 * dt); group.rotation.x = near(group.rotation.x, dazzled > 0 ? -0.5 : -v.y * 0.6, 0.02 * dt);
             flap += sec * (dazzled > 0 ? 15 : 6 + 2.4 * i); const b = Math.sin(flap); for (const { w, hand } of wings) { w.rotation.z = 0.1 + 0.55 * b; hand.rotation.z = 0.35 * Math.sin(flap - 0.9); } tail.rotation.x = 0.12 * Math.sin(flap - 1.6); tail.rotation.y = turn * 8;
@@ -149,8 +150,8 @@ export function spawnMagpie(hut) {
     const pelt = dt => { const m = fixed[1]; if (m) { m.scale.setScalar(1.1); m.lookAt(_v.copy(group.position).setY(m.position.y)); if ((sling -= dt) <= 0) { sling = 230; const o = M.acorn(); o.position.copy(m.position).y += 40; group.parent.add(o); acorns.push({ o, from: o.position.clone(), k: 0 }); _playKeyClick(); } }
         for (const c of [...acorns]) { c.k = Math.min(1, c.k + dt / 44); c.o.position.lerpVectors(c.from, group.position, c.k).y += Math.sin(c.k * Math.PI) * 26; c.o.rotation.x += 0.3 * dt; if (c.k < 1) continue; acorns.splice(acorns.indexOf(c), 1); c.o.removeFromParent(); for (let k = 0; k < 10; k++) emit(SPARK, group.position.x, group.position.y, group.position.z, { vx: rnd(-70, 70), vy: rnd(-20, 80), vz: rnd(-70, 70), g: 120, life: 0.6, s0: 3, s1: 1, color: GOLD, glow: 1 }); const h = beginHits('missile'); h.damage(unit, 16); h.finish(); } };
     const errand = i => ({ floor: HP * (1 - (i + 1) / 3), open: () => !item,
-        note: () => (item ? (item.held ? `TO THE SHELF with the ${NAMES[i]}, over the crates` : lies > 9 ? `QUICK: she is coming back for the ${NAMES[i]}!` : `Fetch the ${NAMES[i]}: fly into it`) : `She holds your ${NAMES[i]}: hit her until she lets go`),
-        step(dt) { if (!item && unit.hp <= HP * (1 - (i + 1) / 3) + 0.01 && !fixed[i]) drop(i); if (!item) return; if (item.step(t)) { shelf.arm(); banner(`Got the ${NAMES[i]}`, 'To the shelf over the crates'); } lies = item.held ? 0 : lies + dt / TARGET_FPS; if (item.held) { if (!shelf.armed) shelf.arm(); shelf.step(dt); } else if (shelf.armed) shelf.rest(); },
+        note: () => (item ? (item.held ? tr`TO THE SHELF with the ${NAMES[i]}, over the crates` : lies > 9 ? tr`QUICK: she is coming back for the ${NAMES[i]}!` : tr`Fetch the ${NAMES[i]}: fly into it`) : tr`She holds your ${NAMES[i]}: hit her until she lets go`),
+        step(dt) { if (!item && unit.hp <= HP * (1 - (i + 1) / 3) + 0.01 && !fixed[i]) drop(i); if (!item) return; if (item.step(t)) { shelf.arm(); banner(tr`Got the ${NAMES[i]}`, 'To the shelf over the crates'); } lies = item.held ? 0 : lies + dt / TARGET_FPS; if (item.held) { if (!shelf.armed) shelf.arm(); shelf.step(dt); } else if (shelf.armed) shelf.rest(); },
         trigger: () => (item ? (item.held ? shelf : item) : null), done: () => !!fixed[i], aim: () => (item ? (item.held ? shelf.at : item.at) : _aim.copy(group.position)) });
     const next = (i, title, sub) => ({ title, sub, enter() { loot[i].visible = true; held = i; spare[i - 1].visible = false; sparkle(spare[i - 1].position, GOLD, 16); wait = 120; } });
     const fight = phases(() => unit.hp, [errand(0), { ...errand(1), ...next(1, 'She has the slingshot', 'The torch follows her: strike while she is dazzled') },

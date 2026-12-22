@@ -3,6 +3,7 @@
  * score multiplier (×2 … ×5); the bar drains in real time, so keeping the combo alive means staying aggressive.
  * Gun kills up close (game/progression.js CLOSE_KILL_RANGE) flash "CLOSE KILL ×1.5".
  */
+import { tr } from '../core/i18n.js';
 import { comboState } from '../game/progression.js';
 import { state } from '../state.js';
 
@@ -23,7 +24,7 @@ export function updateComboHud() {
     if (!visible || !comboOn) { shownMulti = 0; return; }
     if (c.multi !== shownMulti) {
         shownMulti = c.multi;
-        multiEl.textContent = `×${c.multi} COMBO`;
+        multiEl.textContent = tr`×${c.multi} COMBO`;
         el.dataset.level = String(Math.min(c.multi, 5));
         el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); // restart the pop animation
     }

@@ -18,6 +18,7 @@
  * A bound key stops at this listener (stopPropagation): it never reaches the window-level debug shortcuts
  * (debug/perf.js P). A listener that must see flight keys is registered on `document` or in the capture phase.
  */
+import { tr } from './core/i18n.js';
 import { state } from './state.js';
 import { memDebugEl } from './ui/dom.js';
 import { aimingLaser } from './player/plane.js';
@@ -94,14 +95,14 @@ const pressedLabel = e => (e.key.length === 1 && e.key !== ' ' ? e.key.toUpperCa
 /** Switch between day and night, and say so; `by` names the key that did it (a gamepad press names none). */
 function toggleDayNight(by = '') {
     setSetting('timeOfDay', settings.timeOfDay === 'night' ? 'day' : 'night');
-    showNotification(`${settings.timeOfDay === 'night' ? '☾ Night' : '☀ Day'}${by ? ` (${by})` : ''}`, false, { local: true });
+    showNotification(`${settings.timeOfDay === 'night' ? tr('☾ Night') : tr('☀ Day')}${by ? ` (${by})` : ''}`, false, { local: true });
 }
-const VIEW_NAMES = Object.freeze({ cameraView: 'Camera', radarRange: 'Radar' });
+const VIEW_NOTES = Object.freeze({ cameraView: v => tr`Camera: ${v}`, radarRange: v => tr`Radar: ${v}` });
 /** Step a view setting (camera distance, radar range) to its next (+1) or previous (−1) value, wrapping, and say so. */
 function stepView(key, steps, delta) {
     const i = steps.indexOf(settings[key]);
     setSetting(key, steps[(Math.max(0, i) + delta + steps.length) % steps.length]);
-    showNotification(`${VIEW_NAMES[key]}: ${settings[key]}`, false, { local: true });
+    showNotification(VIEW_NOTES[key](settings[key]), false, { local: true });
 }
 // One press of a key bound to a tap action (in flight only)
 const tapHandlers = {

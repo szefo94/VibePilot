@@ -1,5 +1,10 @@
 /* Google Fonts loaded via <link> in Index.html to avoid render-blocking @import */
 
+/* Neither font has the Polish letters: these files add them under the same names (assets/fonts, scripts/polish-fonts.py) */
+@font-face { font-family: 'Share Tech Mono'; font-weight: 400; font-display: swap; src: url('assets/fonts/polish-mono.woff2') format('woff2'); unicode-range: U+0104-0107, U+0118-0119, U+0141-0144, U+015A-015B, U+0179-017C; }
+@font-face { font-family: 'Orbitron'; font-weight: 700; font-display: swap; src: url('assets/fonts/polish-display-700.woff2') format('woff2'); unicode-range: U+0104-0107, U+0118-0119, U+0141-0144, U+015A-015B, U+0179-017C; }
+@font-face { font-family: 'Orbitron'; font-weight: 900; font-display: swap; src: url('assets/fonts/polish-display-900.woff2') format('woff2'); unicode-range: U+0104-0107, U+0118-0119, U+0141-0144, U+015A-015B, U+0179-017C; }
+
 :root {
     --hud-primary: #00ff88;
     --hud-amber: #ffcc00;
@@ -686,6 +691,7 @@ body.touch .touch-note { display: block; }
 .settings-group fieldset { min-width: 0; }
 body.touch #settings-dialog .settings-group label { margin-top: 8px; }
 body.touch #settings-dialog .settings-group fieldset label { margin-top: 4px; }
+.settings-language { width: min(340px, 90vw); }
 body.touch .settings-group > summary { min-height: 40px; line-height: 40px; padding: 0; } /* a finger-sized header */
 .settings-group > summary:hover, .settings-group > summary:focus-visible {
     background: rgba(0, 255, 136, 0.18);

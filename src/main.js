@@ -1,6 +1,7 @@
 /** Entry point: world initialisation and the per-frame update loop. */
 import './core/three.js'; // first: publishes the global THREE every other module uses
 import { MINIMAP_REFRESH_S, SPLASH_ENABLED, STEER_CURSOR_RADIUS, STEER_RETURN_DECAY, TARGET_FPS, maxSpeed } from './config.js';
+import { localize } from './core/i18n.js';
 import { difficulty, settings } from './core/settings.js';
 import { updateEngineSound } from './audio.js';
 import { updateMission } from './game/mission.js';
@@ -217,5 +218,6 @@ function animate(now = performance.now()) {
 }
 // Start rendering immediately — script is at end of <body> so DOM is ready.
 // window.onload would block until fonts finish loading, causing a blank screen.
+localize(document.body); // index.html and what the modules above built are in English until now (core/i18n.js)
 animate();
 if (SPLASH_ENABLED && !DEBUG_PARAMS.autostart) runSplash(); // game/session.js manages menus and the steering cursor

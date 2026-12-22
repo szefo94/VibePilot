@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Polish, and a language switch
+- **The whole game speaks Polish:** menus, HUD, Settings, the Toybox missions, the Islands' story with its radio, the bosses and multiplayer. About 2000 texts (`src/lang/`).
+- **Settings → Language** (at the top of the dialog) switches between Polski and English at once, without a reload. Until the player chooses, the browser's language decides.
+- **How it works** (`src/core/i18n.js`): the English text is the key, so the code still reads in English; `tr()` translates where a text is shown. A text without a translation appears in English. `npm run test:sim` lists missing ones (`tests/i18n.mjs`).
+- **Polish letters** for both game fonts, which lacked them: 16 glyphs each in `assets/fonts/`, built by `scripts/polish-fonts.py`.
+- In a multiplayer room each player reads the notices in their own language.
+
 ### Toybox: the attic's skylight and Count Brolly's ways
 - **The skylight is a real window:** an opening in the roof with a frame, and rain, clouds and lightning behind the glass from the first moment. Its latch turns, the leaf swings out over the roof, and the morning comes in through the open hole. Before, the leaf swung through the boards and was gone.
 - **Count Brolly finds his way:** he flies along free ways over the furniture and under the beams (`rooms/atticNav.js`) instead of straight at his goal, turns away from the plane towards open space, and leaves a spot where he hangs for more than a second.

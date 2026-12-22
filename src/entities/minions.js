@@ -14,6 +14,7 @@
  * 'minionHit', 'minionShake'), which the host applies (hitMinion, shakeOff).
  */
 import { maxRollRate } from '../config.js';
+import { tr } from '../core/i18n.js';
 import { state } from '../state.js';
 import { scene } from '../core/scene.js';
 import { plane } from '../player/plane.js';
@@ -128,7 +129,7 @@ export function updateMinions(dt) {
                 m.offset = new THREE.Vector3((Math.random() - 0.5) * 8, 0.8, (Math.random() - 0.5) * 3);
                 // One notice per wave: not again while another is already biting (the warning bar counts them)
                 if (m.target.local) playScreech(m.kind);
-                if (m.target.local && !minions.some(o => o !== m && o.phase === 'latched' && o.target?.local)) showNotification(`⚠ A ${MINION_NAMES[m.kind] ?? 'PARASITE'} LATCHED ON — ROLL HARD!`, true, { local: true });
+                if (m.target.local && !minions.some(o => o !== m && o.phase === 'latched' && o.target?.local)) showNotification(tr`⚠ A ${MINION_NAMES[m.kind] ?? 'PARASITE'} LATCHED ON — ROLL HARD!`, true, { local: true });
             }
         } else {
             const t = m.target;
@@ -152,7 +153,7 @@ export function updateMinions(dt) {
     }
     if (shake > MINION.shakeFrames && !onMe) shake = 0;
     warn.hidden = !onMe;
-    if (onMe) warn.textContent = `⚠ ${onMe} PARASITE${onMe > 1 ? 'S' : ''} BITING — ROLL HARD TO SHAKE ${onMe > 1 ? 'THEM' : 'IT'} OFF ${'▮'.repeat(Math.ceil((1 - worst) * 6))}`;
+    if (onMe) warn.textContent = tr`⚠ ${onMe} PARASITE${onMe > 1 ? 'S' : ''} BITING — ROLL HARD TO SHAKE ${onMe > 1 ? 'THEM' : 'IT'} OFF ${'▮'.repeat(Math.ceil((1 - worst) * 6))}`;
 }
 
 /** For tests and the multiplayer host: the minions in flight or latched. */
@@ -196,7 +197,7 @@ export function updateMinionGhosts(dt) {
     ghostShake = onMe && Math.abs(state.rollRate) > maxRollRate * MINION.shakeRate ? ghostShake + dt : 0;
     if (ghostShake > MINION.shakeFrames) { ghostShake = 0; runHooks('minionShake'); showNotification('Shook it off!', false, { local: true }); }
     warn.hidden = !onMe;
-    if (onMe) warn.textContent = `⚠ ${onMe} PARASITE${onMe > 1 ? 'S' : ''} BITING — ROLL HARD TO SHAKE ${onMe > 1 ? 'THEM' : 'IT'} OFF`;
+    if (onMe) warn.textContent = tr`⚠ ${onMe} PARASITE${onMe > 1 ? 'S' : ''} BITING — ROLL HARD TO SHAKE ${onMe > 1 ? 'THEM' : 'IT'} OFF`;
 }
 /** Others: forget every ghost (host gone or the boss is down). */
 export function clearMinionGhosts() { for (const gh of ghosts.values()) scene.remove(gh.group); ghosts.clear(); warn.hidden = true; }

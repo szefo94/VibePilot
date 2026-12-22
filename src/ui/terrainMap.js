@@ -10,6 +10,7 @@
  * then the landmark labels upright (drawLandmarkLabels).
  */
 import { MAP_BOUNDARY, waterLevel } from '../config.js';
+import { tr } from '../core/i18n.js';
 import { heightGrid } from '../world/terrain.js';
 import { islets } from '../world/world.js';
 import { civilianSites } from '../entities/civilians.js';
@@ -158,8 +159,8 @@ export function drawLandmarkLabels(ctx, player, scale, toScreen) {
         const x = -(m.x - player.x) * scale, y = -(m.z - player.z) * scale;
         if (x * x + y * y > (R - 14) * (R - 14)) continue;
         const s = toScreen(x, y);
-        ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ctx.strokeText(m.label, s.x, s.y + 13);
-        ctx.fillStyle = m.kind === 'peak' ? '#f4efe2' : '#e8c890'; ctx.fillText(m.label, s.x, s.y + 13);
+        ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ctx.strokeText(tr(m.label), s.x, s.y + 13);
+        ctx.fillStyle = m.kind === 'peak' ? '#f4efe2' : '#e8c890'; ctx.fillText(tr(m.label), s.x, s.y + 13);
     }
     ctx.lineWidth = 1;
 }

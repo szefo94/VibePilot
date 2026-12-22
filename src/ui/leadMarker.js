@@ -11,6 +11,7 @@
  *   HOT         on target and in gun range: the ring turns gold, glows and pulses, "» FIRE «" chevrons
  *   hit         each hit sends a ring out; a kill bursts "SPLASH!"
  */
+import { tr } from '../core/i18n.js';
 import { bulletLife, bulletSpeed } from '../config.js';
 import { camera } from '../core/scene.js';
 import { state } from '../state.js';
@@ -75,11 +76,11 @@ export function drawLeadMarker(rawDelta) {
 
     // Velocity from frame to frame (smoothed), then the intercept point: bullets fly bulletSpeed per frame along the nose
     const pos = entityPosition(target);
-    let tr = tracks.get(target);
-    if (!tr) tracks.set(target, tr = { p: pos.clone(), v: new THREE.Vector3() });
-    else if (frames > 0) { _to.subVectors(pos, tr.p).divideScalar(frames); tr.v.lerp(_to, 0.35); tr.p.copy(pos); }
+    let track = tracks.get(target);
+    if (!track) tracks.set(target, track = { p: pos.clone(), v: new THREE.Vector3() });
+    else if (frames > 0) { _to.subVectors(pos, track.p).divideScalar(frames); track.v.lerp(_to, 0.35); track.p.copy(pos); }
     let t = pos.distanceTo(plane.position) / bulletSpeed;
-    for (let i = 0; i < 2; i++) { _lead.copy(pos).addScaledVector(tr.v, t); t = _lead.distanceTo(plane.position) / bulletSpeed; }
+    for (let i = 0; i < 2; i++) { _lead.copy(pos).addScaledVector(track.v, t); t = _lead.distanceTo(plane.position) / bulletSpeed; }
     const dist = _lead.distanceTo(plane.position);
     plane.getWorldDirection(_fwd);
     _gun.copy(plane.position).addScaledVector(_fwd, dist);
@@ -135,7 +136,7 @@ export function drawLeadMarker(rawDelta) {
         const off = R * pulse + 14 + 4 * Math.sin(hotTime * 14);
         g.font = 'bold 16px "Share Tech Mono", monospace';
         g.fillText('»', L.x - off, L.y + 5); g.fillText('«', L.x + off, L.y + 5);
-        g.font = 'bold 12px "Share Tech Mono", monospace'; g.fillText('FIRE', L.x, L.y - R * pulse - 10);
+        g.font = 'bold 12px "Share Tech Mono", monospace'; g.fillText(tr('FIRE'), L.x, L.y - R * pulse - 10);
     }
     g.restore();
 }
@@ -153,7 +154,7 @@ function drawBursts(frames) {
         if (b.kind === 'kill') {
             g.font = `bold ${20 + 10 * (1 - k)}px "Share Tech Mono", monospace`; g.textAlign = 'center';
             g.fillStyle = HOT; g.shadowColor = '#ff8800'; g.shadowBlur = 12;
-            g.fillText('SPLASH!', b.x, b.y - 26 - k * 20);
+            g.fillText(tr('SPLASH!'), b.x, b.y - 26 - k * 20);
         }
         g.restore();
     }
