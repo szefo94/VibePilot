@@ -3244,7 +3244,8 @@ const probes = {
         });
     },
     // Freaky mode: every boss can appear, only one at a time, has an HP frame, and pays out when shot down
-    async bosses(page) {
+    // (invulnerable: the plane stands still for ten fights, and would now and then be shot down before the last)
+    bosses: Object.assign(async page => {
         await worldReady(page);
         return page.evaluate(async () => {
             const B = await import('./src/entities/bosses.js');
@@ -3268,7 +3269,7 @@ const probes = {
             const ok = Object.values(out).every(v => typeof v === 'object' && !v.second && v.frame && v.gone && v.paid && v.cleared);
             return { out, pass: ok && Object.keys(out).length === Object.keys(B.BOSS_TYPES).length };
         });
-    },
+    }, { query: '?autostart&invulnerable' }),
     // The phases of a boss fight (entities/bossPhases.js), every boss from full HP to its defeat: while it is guarded the body
     // takes nothing and can't be locked, its parts can; a broken part is hidden and gone; the serpent's coils go in order;
     // the HP only falls (but for the phoenix's rebirth); nothing of it is left behind
