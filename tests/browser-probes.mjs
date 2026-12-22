@@ -3277,13 +3277,80 @@ const probes = {
             for (const u of groundUnits.filter(g => g.userData.type === 'destroyer')) killGroundUnit(u, { reward: false });
             for (const a of airUnits.filter(x => x.type === 'helicopter')) destroyAirUnit(a, { reward: false });
             const p = first.goal.point; plane.position.set(p.x, 40, p.z); run(2);
-            run(7 * 60);
+            for (let i = 0; i < 40 && Q.questStatus()?.step !== 1; i++) run(60); // the next quest waits until the radio has finished
             const second = Q.questStatus();
             const targets = second?.goal.targets ?? [];
             setSetting('freakyMode', false);
             const fresh = targets.every(t => t.userData.hp > 0 && t.userData.type === 'destroyer');
             return { first: first?.title, second: second?.title, unit: second?.goal.unit, spawned: targets.length, fresh,
                 pass: first?.goal.type === 'scout' && second?.goal.unit === 'destroyer' && targets.length === 2 && fresh };
+        });
+    },
+    // The Plot: ten chapters in a fixed order; every line has a known speaker, face and mood and fits the panel; a chapter flown
+    // to its end is saved, the finale is commented on as its stages fall, and the start menu offers only the chapters reached
+    async story(page) {
+        await worldReady(page);
+        return page.evaluate(async () => {
+            const Q = await import('./src/game/quests.js'), D = await import('./src/game/questData.js'), F = await import('./src/ui/portraits.js'), S = await import('./src/game/storySave.js');
+            const { onHook } = await import('./src/game/hooks.js'), { setSetting } = await import('./src/core/settings.js'), { simulate } = await import('./src/game/simulation.js');
+            const { BOSS_TYPES } = await import('./src/entities/bosses.js'), { PLANS } = await import('./src/entities/bossPhases.js'), { storageSet } = await import('./src/core/storage.js');
+            const { state } = await import('./src/state.js'), { airUnits } = await import('./src/entities/registry.js');
+            const bad = [], check = (lines, where) => { for (const [who, mood, text] of lines) if (!Object.hasOwn(D.SPEAKERS, who) || !Object.hasOwn(F.FACES, D.SPEAKERS[who].face) || !F.MOOD_NAMES.includes(mood) || !text || text.length > 150) bad.push(`${where}: ${who} ${mood} ${text}`); };
+            for (const a of D.ARCS) {
+                a.steps.forEach((vs, i) => vs.forEach(v => { check([...v.say, ...(v.after ?? [])], `${a.id} ${i}`); if (!v.after && v.goal.type !== 'boss') bad.push(`${a.id} ${i}: nothing said after it`); }));
+                const { stages, ...rest } = a.fight;
+                check([...a.outro, ...(a.recap ? [a.recap] : []), ...stages, ...Object.values(rest)], a.id);
+                if (!BOSS_TYPES[a.boss] || !PLANS[a.boss]) bad.push(`${a.id}: no boss ${a.boss}`);
+            }
+            const seen = [], calls = [];
+            onHook('questEvent', (e, q) => { if (e === 'start') seen.push(`${q.arcIndex}.${q.step}`); if (e === 'call') calls.push(q.say[0][2]); });
+            const run = n => { for (let i = 0; i < n; i++) simulate(1); };
+            const next = key => { for (let i = 0; i < 60 && seen.at(-1) !== key; i++) run(60); return seen.at(-1) === key; };
+            const damaged = ['{', '{"chapter":99,"best":-1,"act":"x"}', '[]'].map(v => { storageSet('vibepilot_story', v); return JSON.stringify(S.loadStory()); });
+            storageSet('vibepilot_story', '{"chapter":0,"best":0,"act":1}');
+            state.isPaused = true; // the page's own frames stand still: only run() moves the world
+            setSetting('freakyMode', true);
+            const order = [];
+            for (let step = 0; step < 4; step++) { order.push(next(`0.${step}`)); if (step < 3) Q._debugComplete(); }
+            // The finale: break the kaiju's plates, then the body
+            const boss = airUnits.find(a => a.isBoss); run(260);
+            for (const p of airUnits.filter(a => a.isBossPart)) p.hp = 0;
+            run(3);
+            const plates = calls.includes(D.ARCS[0].fight.stages[0][2]);
+            boss.hp = boss.maxHp * 0.4; run(3);
+            const enraged = calls.includes(D.ARCS[0].fight.enrage[2]);
+            const { beginHits } = await import('./src/combat/hits.js'), h = beginHits('missile'); h.damage(boss, boss.hp + 1); h.finish(); run(3);
+            const saved = S.loadStory(), chapter2 = next('1.0');
+            setSetting('freakyMode', false);
+            const skip = Q.chooseChapter(5), back = Q.chooseChapter(0), again = Q.storyStatus();
+            return { bad, chapters: D.ARCS.length, order, plates, enraged, saved, chapter2, damaged, skip, back, again, log: document.querySelectorAll('#story-log p').length,
+                pass: !bad.length && D.ARCS.length === 10 && order.every(Boolean) && plates && enraged && saved.chapter === 1 && saved.best === 1 && chapter2 && damaged.every(d => d === '{"chapter":0,"best":0,"act":1}') && !skip && back && again.chapter === 0 && again.best === 1 };
+        });
+    },
+    // The talking heads: the panel opens with a painted face, its mouth moves while the line types, story lines follow one another
+    async talkingHeads(page) {
+        await worldReady(page);
+        return page.evaluate(async () => {
+            const { runHooks, onHook } = await import('./src/game/hooks.js'), H = await import('./src/ui/questHud.js'), { ARCS } = await import('./src/game/questData.js'), { state } = await import('./src/state.js');
+            state.isPaused = true;
+            const el = document.getElementById('quest-comms'), c = el.querySelector('canvas'), events = [], names = [];
+            onHook('talk', (e, face) => events.push(`${e} ${face}`));
+            const ink = () => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) n = (n * 31 + d[i] * 7 + d[i + 1] * 3 + d[i + 2]) >>> 0; return n; };
+            const say = ARCS[0].steps[0][0].say;
+            runHooks('questEvent', 'call', { say });
+            const frames = new Set();
+            for (let i = 0; i < 40 * 30 && !el.hidden; i++) { H.updateQuestHud(1 / 30); if (i % 6 === 0 && frames.size < 30) frames.add(ink()); const n = el.querySelector('.qc-name').textContent; if (names.at(-1) !== n) names.push(n); }
+            // Small talk gives way to the story; a callout waits for it
+            const chat = H.radioChat({ name: 'ACE X', role: '', color: '#fff' }, 'Nice weather.');
+            runHooks('questEvent', 'call', { say: [say[1]] });
+            for (let i = 0; i < 3; i++) H.updateQuestHud(1 / 30);
+            const overChat = el.querySelector('.qc-name').textContent;
+            H.radioSay({ name: 'COMMAND', role: '', color: '#fff' }, 'Your nemesis is here.');
+            const waits = el.querySelector('.qc-name').textContent;
+            for (let i = 0; i < 15 * 30 && el.querySelector('.qc-name').textContent !== 'COMMAND'; i++) H.updateQuestHud(1 / 30);
+            const then = el.querySelector('.qc-name').textContent;
+            const out = { names, frames: frames.size, syllables: events.filter(e => e.startsWith('syllable')).length, opens: events.filter(e => e.startsWith('open')), closed: events.some(e => e.startsWith('close')), chat, overChat, waits, then };
+            return { ...out, pass: names.join() === 'COMMANDER COLE,DR. ELKE VOSS' && frames.size > 15 && out.syllables > 15 && out.opens.slice(0, 2).join() === 'open cole,open voss' && out.closed && chat && overChat === 'DR. ELKE VOSS' && waits === 'DR. ELKE VOSS' && then === 'COMMAND' };
         });
     },
     // Boss facing: a boss behind which the player sits turns round before it attacks; its head points along its aim

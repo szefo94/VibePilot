@@ -1,6 +1,6 @@
 /**
  * The one objective panel. With a Freaky mode quest running (game/quests.js, the host's in multiplayer) it shows the
- * quest: act and arc, step and title, the objective with its progress bar, distance and bearing to its beacon — and
+ * quest: chapter, step and title, the objective with its progress bar, distance and bearing to its beacon — and
  * the bases still to conquer underneath. Otherwise:
  * Mission loop (review §5.1). The current objective is the nearest base that isn't eliminated yet; the HUD shows its
  * name, remaining units, distance and bearing plus overall progress, the minimap rings it, and eliminating every
@@ -21,7 +21,6 @@ const distanceEl = document.getElementById('objective-distance');
 const progressEl = document.getElementById('objective-progress');
 const labelEl = document.getElementById('objective-label'), kickerEl = document.getElementById('objective-kicker');
 const barEl = document.querySelector('#objective-bar div'), progressLabelEl = document.getElementById('objective-progress-label');
-const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI'];
 const _forward = new THREE.Vector3();
 let current = null, uiTimer = 0;
 
@@ -68,7 +67,7 @@ export function updateMission(rawDelta) {
     const { conquered, total } = missionProgress();
     const at = q ? q.focus : current.position;
     if (q) {
-        kickerEl.textContent = `☣ Act ${ROMAN[q.act] ?? q.act} · ${q.arc} · ${q.step + 1}/${q.steps}`;
+        kickerEl.textContent = `☣ ${q.act > 1 ? `Round ${q.act} · ` : ''}Chapter ${q.arcIndex + 1} · ${q.arc} · ${q.step + 1}/${q.steps}`;
         labelEl.textContent = 'Quest';
         nameEl.textContent = q.title;
         unitsEl.textContent = q.objective;
