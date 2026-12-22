@@ -151,7 +151,7 @@ export const destroyerHullLook = lazyLook(() => {
     const rings = shipHull(st, top, -1.05, -0.62), deck = st.map(([z, w]) => [[-w * 0.97, top(z) + 0.0, z], [w * 0.97, top(z) + 0.0, z]]);
     const dazzle = camo(PAINT, 'dazzle');
     const parts = [
-        P(skin(rings, { closed: false }), ([, y]) => (y < -0.66 ? BOOT : y < -0.5 ? SOOT : HAZE), dazzle), P(skin([rings[8].slice(), rings[8].map(() => [0, 0, -10.1])], { closed: false }), HAZE, dazzle),
+        P(skin(rings, { closed: false, flip: true }), ([, y]) => (y < -0.66 ? BOOT : y < -0.5 ? SOOT : HAZE), dazzle), P(skin([rings[8].slice(), rings[8].map(() => [0, 0.92, -10.1])], { closed: false, flip: true }), HAZE, dazzle),
         P(skin(deck, { closed: false, flip: true }), DECK, MATT),
         // Bridge block, stepped, with raked windows and wings
         P(slabX([[-0.9, 0.9], [3.5, 0.9], [3.2, 1.9], [-0.9, 1.9]], 2.5, 0.05), HAZE, dazzle), P(slabX([[-0.7, 1.9], [3.0, 1.9], [2.65, 2.75], [-0.7, 2.75]], 2.1, 0.05), HAZE, PAINT), P(slabX([[1.5, 2.3], [2.92, 2.3], [2.78, 2.6], [1.5, 2.6]], 2.14, 0.02), LENS, GLASS),
@@ -188,7 +188,7 @@ export const carrierLook = lazyLook(() => {
     const flat = (name, w, h, x, z, color, turn = 0, up = 0.06) => Pm(at(mark(name, w, h).rotateX(-Math.PI / 2).rotateY(turn), x, TOP + up, z), color);
     const line = (w, d, x, z, color, turn = 0) => P(at(new THREE.BoxGeometry(w, 0.03, d).rotateY(turn), x, TOP + 0.05, z), color, PLAIN);
     const parts = [
-        P(skin(rings, { closed: false }), ([, y]) => (y < -1.05 ? BOOT : y < -0.85 ? SOOT : HAZE_D)), P(skin([rings[7], rings[7].map(() => [0, 0, -17.6])], { closed: false }), HAZE_D),
+        P(skin(rings, { closed: false, flip: true }), ([, y]) => (y < -1.05 ? BOOT : y < -0.85 ? SOOT : HAZE_D)), P(skin([rings[7], rings[7].map(() => [0, 1.55, -17.6])], { closed: false, flip: true }), HAZE_D),
         // Flight deck with the angled landing strip jutting out to the left of the picture, and its catwalks
         P(slabY([[-2.6, 17.4], [2.6, 17.4], [4.2, 13], [6, 9], [6, -16.5], [-4.6, -16.5], [-6.6, -13], [-6.9, 2], [-4.6, 6.5], [-4.2, 13]], 0.5, 0.08).translate(0, 1.76, 0), DECK, [0.03, 0.9, 0, 1, 0.5, 0]),
         P(slabY([[4.8, 8.4], [6.35, 8.4], [6.35, -16], [4.8, -16]], 0.14).translate(0, 1.5, 0), HAZE_D), P(slabY([[-7.2, 1.6], [-5, 1.6], [-5, -12.6], [-6.9, -12.6]], 0.14).translate(0, 1.5, 0), HAZE_D),

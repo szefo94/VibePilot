@@ -47,8 +47,7 @@
  *                        (tests/solids.mjs dataInsideIslandsSafe), so the islands' wall would read no room pose even
  *                        unheld; updateArena asks the hold all the same.
  *                        A new reader that can down or hurt the plane in a mode a room can be swapped in asks the hold
- *                        first and gets a reading with its control (bedroomHoldReaders in tests/browser-probes.mjs;
- *                        bedroomLeaveHold and bedroomLeaveHoldWall in tests/bedroom-browser.mjs).
+ *                        first and gets a reading with its control (bedroomHoldReaders in tests/browser-probes.mjs).
  *   setRoomHold(v)       set by the room module on entering a room and on leaving it; cleared by whoever places the plane
  *                        next (respawnPlayer, src/game/respawn.js)
  *

@@ -417,7 +417,7 @@ const probes = {
         for (const end = Date.now() + 30000; !mpIndexWithMp && Date.now() < end; await wait(200)) mpIndexWithMp = urls.some(u => path(u) === '/src/mp/index.js');
         return { spRequests, mpRequestsWithoutMp, bedroomRequestsWithoutFlag, noSolidWorld, mpIndexWithMp, pass: mpRequestsWithoutMp.length === 0 && bedroomRequestsWithoutFlag.length === 0 && noSolidWorld && spRequests > 20 && mpIndexWithMp };
     },
-    // Phase 8.1 (D-16, D-04, D-05): ?bedroom opens the greybox bedroom with the islands parked — nothing the islands had
+    // Phase 8.1 (D-16, D-04, D-05): ?bedroom opens the empty bedroom with the islands parked — nothing the islands had
     // built by worldReady is a scene child, no island unit is in a registry — the plane starts at Red's start inside the
     // room, and a dive onto the bare desk top is a crash decided by the shared solids engine; the fly-through then
     // respawns it. The numbers of the dive were measured against the engine in Node (the phase's plan 01).
@@ -441,7 +441,7 @@ const probes = {
         const inRoom = Math.abs(x) < 412.5 && y > -50 && y < 775 && Math.abs(z) < 825 && Math.hypot(x, y - 450, z + 720) < 40;
         const parked = r.groundUnits === 0 && r.enemies === 0 && r.tubes === 0 && r.islandAirUnits === 0 && r.obstacles === 0 && room.dbg.parked.obstacles > 0 // a sea stack left in that list is solid to the plane in the room
             && room.dbg.deltaLength > 100 && room.dbg.deltaInScene === 0 && room.children <= 20;
-        const cheap = room.calls <= 40 && room.triangles < 60000 && room.dbg.drawGroupChildren === 5; // hard, soft, shell, edge lines, blades
+        const cheap = room.calls <= 40 && room.triangles < 78000 && room.dbg.drawGroupChildren === 14; // floor, carpet, four walls, ceiling, the solids, fabric, lights, pictures, contact shadows, glow, blades; triangles: half of what the islands draw (156 756)
 
         // The crash: a straight dive onto the bare desk top, the attitude held from the first frame to the contact. One
         // synchronous block (no frame runs inside it). Mouse steering is off for the flight — with the cursor at rest it
@@ -5317,7 +5317,7 @@ const probes = {
     // a page that is no room — then Start. A room page opens on the last step, locked there.
     startFlow: Object.assign(async page => {
         const ready = async ({ units = true } = {}) => {
-            if (units) await worldReady(page); // the Bedroom has no enemies
+            if (units) await worldReady(page); // the Toybox has no enemies yet
             await page.waitForFunction(() => !document.getElementById('splash-screen') && document.querySelector('[data-action="hangar"]')?.disabled === false, null, { timeout: 30000 });
         };
         const look = () => page.evaluate(async () => {
@@ -5350,11 +5350,12 @@ const probes = {
             && conquest.freaky === false && conquest.pressed === 'conquest' && conquest.summary.endsWith('· Conquest')
             && back.step === 'mode' && flying.awaiting === false;
 
-        // The Bedroom: free flight and capture the flag — no Conquest, no Plot
-        await page.goto(page.url().replace('?', '?bedroom&'), { waitUntil: 'load' });
+        // The Bedroom is a Toybox place: its mission alone — no online mode, no Free flight, no map button of its own
+        await page.goto(page.url().replace('?', '?toybox=gamer&'), { waitUntil: 'load' });
         await ready({ units: false });
         const bedroom = await look();
-        const room = bedroom.map === 'bedroom' && bedroom.modes === 'free,ctf' && bedroom.pressed === 'free' && bedroom.summary === 'Bedroom · Free flight';
+        const room = bedroom.map === 'toybox' && bedroom.modes === 'mission' && bedroom.pressed === 'mission' && bedroom.summary === 'Gamer\'s bedroom · Mission'
+            && await page.evaluate(() => [...document.querySelectorAll('[data-action="map-kind"]')].map(b => b.dataset.value).join()) === 'islands,toybox';
 
         // A room page (nothing listens on port 9): only the last step, the room's own line, no way to the Plot
         await page.goto(page.url().replace(/\?.*$/, '?mp=ws://127.0.0.1:9/&mode=ctf&room=probe'), { waitUntil: 'load' });

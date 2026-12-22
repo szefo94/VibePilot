@@ -1659,33 +1659,6 @@ const TO_LEVEL_3 = RIVAL.xpPerLevel * 1 + RIVAL.xpPerLevel * 2, LEVEL_3_TO_5 = R
         check('ctfCaptureRate', total.perMatch >= RATE_MIN && total.withCapture >= WITH_MIN && total.outside === 0 && total.wallDeaths === 0 && ms < 20000,
         { perMatch: total.perMatch, withCapture: `${total.withCapture}/${SEEDS}`, medianFirst: total.medianFirst, pickups: total.pickups, wallDeaths: total.wallDeaths, ms: Math.round(ms) });
     }
-
-    {   // bedroomCaptureRate (Phase 8, D-10, D-03): the same gate for the bedroom — sixteen bots-only matches of 300 s in the
-        // authored room, with its routes, passages, fan gate and landing spots: captures a match, matches with a capture,
-        // nobody at the wall or outside it, and the furniture's toll by itself (solidPerBotMinute: deaths on hard solids,
-        // the shell and bedding per minute of bot flight, without the fan's accepted losses — D-10's measure).
-        // Measured on the tree this was committed with (plan 08-04, 2026-10-11), node tests/ctf-balance.mjs --map bedroom:
-        //   seeds 1..16    1.38 captures / match, 14 / 16 with a capture, 0.042 furniture and 0.012 fan deaths a bot-minute,
-        //                  wall 0, outside 0, teams 9 : 13
-        //   seeds 1..128   1.16 captures / match, 100 / 128, 0.043 and 0.012, teams 66 : 83 (fair by fairSplit)
-        //   plan 08-03's spike, before the landing spots, seeds 1..16: 1.0, 10 / 16, 0.026 — its floor: 0.5, 8, 0.5
-        // The thresholds come from the 16-seed run by one rule, never looser than the spike's floor and never tighter than
-        // the measurement:
-        //   RATE_MIN_B   the larger of 0.5 and the measured rate less 0.3 (the harness's 16-match noise), rounded down to
-        //                one decimal: 1.38 − 0.3 = 1.08 → 1.0
-        //   WITH_MIN_B   the larger of 8 and the measured count less 2 (the islands gate's margin): 14 − 2 = 12
-        //   SOLID_MAX_B  the measured toll × 1.25, rounded up to two decimals, kept within 0.05 … 0.5: 0.0525 → 0.06
-        // A change that moves these numbers is judged against that rule: measure again, apply it again — never edit one
-        // constant by hand. The team split is printed and is NOT gated here: sixteen matches hold 8 to 25 captures, on which
-        // a balance line fails an even map about one time in three. Fairness (D-03) is decided over seeds 1..128 by
-        // tests/ctf-balance.mjs's fairSplit (plan 08-04's and 08-07's verify)
-        const SEEDS_B = 16, SECONDS_B = 300, RATE_MIN_B = 1.0, WITH_MIN_B = 12, SOLID_MAX_B = 0.06, t0 = performance.now();
-        const rows = Array.from({ length: SEEDS_B }, (_, i) => playMatch({ seed: i + 1, seconds: SECONDS_B, map: 'bedroom' })), total = summarise(rows), ms = performance.now() - t0;
-        console.log(`     bedroomCaptureRate per seed (captures red:blue @ first s): ${rows.map(r => `${r.seed}=${r.captures.join(':')}${r.firstCapture === null ? '' : `@${Math.round(r.firstCapture)}`}`).join('  ')}`);
-        check('bedroomCaptureRate', total.perMatch >= RATE_MIN_B && total.withCapture >= WITH_MIN_B && total.outside === 0 && total.wallDeaths === 0 && total.solidPerBotMinute <= SOLID_MAX_B && ms < 180000,
-        { perMatch: total.perMatch, withCapture: `${total.withCapture}/${SEEDS_B}`, medianFirst: total.medianFirst, pickups: total.pickups, wallDeaths: total.wallDeaths, outside: total.outside,
-            solidPerBotMinute: total.solidPerBotMinute, fanPerBotMinute: total.fanPerBotMinute, softHits: total.softHits, teamCaptures: total.teamCaptures, fair: total.fair, ms: Math.round(ms) });
-    }
 }
 
 // --- Phase 4 Plan 05: the co-op wave run — the shared curve, the grade, the run as a state machine ---------------------
@@ -2240,7 +2213,7 @@ function wingRoom({ seed = 71, world = hillyWorld(), waves = 6, radius = 300, ce
 // --- Phase 8, plan 05: the Map rule (D-14, D-15, D-24) — the arena of a capture-the-flag room as a cleaned rule ---------
 // A ctf room may play in any arena its mode row lists (MODES.ctf.maps). HELLO.rules.map names one, or gives its index in
 // that list — the form a rotation's `rot` string carries, as the ctf step's fifth number. Anything else is the mode's own
-// arena, the islands. The always-open ctf lobby takes the bedroom (LOBBY_RULES); the default rotation's ctf step does not.
+// arena, the islands. The islands are the only map listed since the bedroom left in 2026-12: its name and its old index (1) are junk like any other.
 {
     /** Run a check's body; whatever it throws is that check's failure. */
     const guard = (name, body) => { try { body(); } catch (e) { check(name, false, String(e && e.message || e)); } };
@@ -2251,24 +2224,24 @@ function wingRoom({ seed = 71, world = hillyWorld(), waves = 6, radius = 300, ce
 
     guard('mapRuleWhitelist', () => {
         // by name, by index (a number or a string of one, rounded as every wire number is), and the default
-        const named = [mapOf({ map: 'bedroom' }), mapOf({ map: 'islands' }), mapOf({}), mapOf(null), mapOf('bedroom'), mapOf(['bedroom'])];
-        const index = [mapOf({ map: 1 }), mapOf({ map: 0 }), mapOf({ map: '1' }), mapOf({ map: '0' }), mapOf({ map: ' 1 ' })];
+        const named = [mapOf({ map: 'islands' }), mapOf({}), mapOf(null), mapOf('bedroom'), mapOf(['bedroom'])];
+        const index = [mapOf({ map: 0 }), mapOf({ map: '0' }), mapOf({ map: ' 0 ' })];
         // everything else is the mode's own arena: unknown names, near misses, indices off the list, prototype keys, objects
-        const junk = ['kitchen', '', null, undefined, 7, -1, 1.5, 2, '2', '-1', NaN, Infinity, -Infinity, true, false, '__proto__', 'constructor', 'toString', 'hasOwnProperty', 'length',
+        const junk = ['bedroom', 1, '1', ' 1 ', 'kitchen', '', null, undefined, 7, -1, 1.5, 2, '2', '-1', NaN, Infinity, -Infinity, true, false, '__proto__', 'constructor', 'toString', 'hasOwnProperty', 'length',
             'Bedroom', 'BEDROOM', ' bedroom', 'bedroom ', 'bedroom\0', 'islands,bedroom', ['bedroom'], [1], { toString() { return 'bedroom'; } }, { valueOf() { return 1; } }, { 0: 'bedroom', length: 1 }];
         const refused = junk.map(map => mapOf({ map })), kept = refused.filter(m => m !== 'islands');
         // only a row that lists maps reads the rule
         const others = ['tdm', 'coop', 'pvp', 'skies', 'nope', undefined].map(mode => Object.hasOwn(cleanRules({ map: 'bedroom' }, {}, mode), 'map'));
         // a rotation room's own map is never read: its steps come from `rot` alone, and the room carries its first step's rules
         const rot = cleanRules({ map: 'bedroom' }, {}, 'rotation');
-        // the rule touches nothing else: a bedroom room's other rules are an islands room's
+        // the rule touches nothing else: a room that asked for the bedroom keeps its other rules
         const withMap = cleanRules({ sl: 2, tl: 5, ts: 3, mh: 4, map: 'bedroom' }, {}, 'ctf'), without = cleanRules({ sl: 2, tl: 5, ts: 3, mh: 4 }, {}, 'ctf');
         const forced = cleanRules({ map: 1 }, { caps: { teamSize: 2, humans: 3 }, overrides: { timeLimitMs: 0 } }, 'ctf');
-        check('mapRuleWhitelist', named.join() === 'bedroom,islands,islands,islands,islands,islands' && index.join() === 'bedroom,islands,bedroom,islands,bedroom'
+        check('mapRuleWhitelist', named.every(m => m === 'islands') && index.every(m => m === 'islands')
             && refused.length === junk.length && kept.length === 0 && others.every(has => has === false)
             && !Object.hasOwn(rot, 'map') && rot.steps.length === 3 && rot.steps[1].mode === 'ctf' && rot.steps[1].rules.map === 'islands'
-            && withMap.map === 'bedroom' && without.map === 'islands' && same({ ...withMap, map: 'islands' }, without) && withMap.scoreLimit === 2 && withMap.timeLimitMs === 300000 && withMap.teamSize === 3 && withMap.maxHumans === 4
-            && forced.map === 'bedroom' && forced.teamSize === 2 && forced.maxHumans === 3 && forced.timeLimitMs === 0
+            && without.map === 'islands' && same(withMap, without) && withMap.scoreLimit === 2 && withMap.timeLimitMs === 300000 && withMap.teamSize === 3 && withMap.maxHumans === 4
+            && forced.map === 'islands' && forced.teamSize === 2 && forced.maxHumans === 3 && forced.timeLimitMs === 0
             && ({}).map === undefined && Object.prototype.map === undefined,
         { named, index, kept, others, rotMap: rot.map, rotStep: rot.steps[1]?.rules.map, withMap, forced });
     });
@@ -2278,8 +2251,8 @@ function wingRoom({ seed = 71, world = hillyWorld(), waves = 6, radius = 300, ce
         const bed = cleanRules({ map: 'bedroom' }, {}, 'ctf'), isl = cleanRules({}, {}, 'ctf'), tdm = cleanRules({ map: 'bedroom' }, {}, 'tdm'), coop = cleanRules({ map: 'bedroom', wv: 7 }, {}, 'coop');
         const wire = { bed: rulesWire(bed), isl: rulesWire(isl), tdm: rulesWire(tdm), coop: rulesWire(coop) };
         const back = same(cleanRules(wire.bed, {}, 'ctf'), bed) && same(cleanRules(wire.isl, {}, 'ctf'), isl) && same(cleanRules(wire.tdm, {}, 'tdm'), tdm) && same(cleanRules(wire.coop, {}, 'coop'), coop);
-        check('mapRuleWire', wire.bed.map === 'bedroom' && wire.isl.map === 'islands' && !Object.hasOwn(wire.tdm, 'map') && !Object.hasOwn(wire.coop, 'map') && wire.coop.wv === 7
-            && same(wire.bed, { sl: 3, tl: 10, ts: 5, mh: 10, map: 'bedroom' }) && same(wire.tdm, { sl: 30, tl: 8, ts: 5, mh: 10 }) && back
+        check('mapRuleWire', wire.bed.map === 'islands' && wire.isl.map === 'islands' && !Object.hasOwn(wire.tdm, 'map') && !Object.hasOwn(wire.coop, 'map') && wire.coop.wv === 7
+            && same(wire.bed, { sl: 3, tl: 10, ts: 5, mh: 10, map: 'islands' }) && same(wire.tdm, { sl: 30, tl: 8, ts: 5, mh: 10 }) && back
             && typeof JSON.parse(JSON.stringify(wire.bed)).map === 'string', { wire, back });
     });
 
@@ -2290,7 +2263,7 @@ function wingRoom({ seed = 71, world = hillyWorld(), waves = 6, radius = 300, ce
         const four = ctfStep(3, 10, 5, 10), six = ctfStep(3, 10, 5, 10, 1, 9);            // an older string stays valid; one number too many is refused whole
         const fields = { map: decoded?.[1]?.rules.map, tdmHasNone: !Object.hasOwn(decoded?.[0]?.rules ?? {}, 'map'), coopHasNone: !Object.hasOwn(decoded?.[2]?.rules ?? {}, 'map'),
             four: decodeRotation(four)?.[0]?.rules, six: decodeRotation(six), tdmFive: decodeRotation('tdm.1.2.3.4.5'), sixClean: modes(clean(six)), sixMaps: maps(clean(six)) };
-        // the fifth number alone, everything before it left empty: only 1 is the bedroom
+        // the fifth number alone, everything before it left empty: the islands whatever it says
         const fifth = [1, 0, '', 7, -1, 'x', ' 1', 2].map(v => maps(clean(ctfStep('', '', '', '', v)))), short = ['ctf', 'ctf.2', ctfStep('', '', '', 1)].map(raw => maps(clean(raw)));
         const enc = { one: encodeRotation([{ mode: 'ctf', rules: { sl: 3, map: 1 } }]), zero: encodeRotation([{ mode: 'ctf', rules: { map: 0 } }]), round: encodeRotation(decodeRotation(s)),
             tdm: encodeRotation([{ mode: 'tdm', rules: { sl: 9, map: 1 } }]), name: encodeRotation([{ mode: 'ctf', rules: { map: 'bedroom' } }]) }; // the rot string's map is its index: a name is left empty
@@ -2299,33 +2272,23 @@ function wingRoom({ seed = 71, world = hillyWorld(), waves = 6, radius = 300, ce
         // D-24: the default rotation's ctf step plays the islands, and the list itself is what it was
         const dflt = { maps: maps(clean(DEFAULT_ROTATION)), none: maps(clean(undefined)), modes: DEFAULT_ROTATION.map(st => st.mode).join(), frozen: Object.isFrozen(DEFAULT_ROTATION) && DEFAULT_ROTATION.every(Object.isFrozen),
             bare: DEFAULT_ROTATION.every(st => Object.keys(st).join() === 'mode') };
-        check('rotationMapField', fields.map === 1 && fields.tdmHasNone && fields.coopHasNone && modes(cleaned) === 'tdm,ctf,coop' && maps(cleaned) === '-,bedroom,-'
+        check('rotationMapField', fields.map === 1 && fields.tdmHasNone && fields.coopHasNone && modes(cleaned) === 'tdm,ctf,coop' && maps(cleaned) === '-,islands,-'
             && cleaned.steps[1].rules.scoreLimit === 3 && cleaned.steps[1].rules.timeLimitMs === 600000 && cleaned.steps[0].rules.scoreLimit === 30 && cleaned.steps[2].rules.waves === 7
             && four === 'ctf.3.10.5.10' && fields.four !== undefined && fields.four.sl === 3 && fields.four.mh === 10 && fields.four.map === undefined && maps(clean(four)) === 'islands' && clean(four).steps[0].rules.maxHumans === 10
             && six === 'ctf.3.10.5.10.1.9' && fields.six === null && fields.tdmFive === null && fields.sixClean === 'tdm,ctf,coop' && fields.sixMaps === '-,islands,-'
-            && fifth.join() === 'bedroom,islands,islands,islands,islands,islands,bedroom,islands' && short.join() === 'islands,islands,islands'
+            && fifth.every(m => m === 'islands') && short.join() === 'islands,islands,islands'
             && enc.one === 'ctf.3....1' && enc.zero === ctfStep('', '', '', '', 0) && enc.round === s && enc.tdm === 'tdm.9' && enc.name === 'ctf'
-            && maps(list) === 'bedroom,bedroom,islands,-'
-            && viaRules.map === 'bedroom' && maps(viaRules) === 'bedroom,-' && !Object.hasOwn(viaDefault, 'map') && maps(viaDefault) === '-,islands,-'
+            && maps(list) === 'islands,islands,islands,-'
+            && viaRules.map === 'islands' && maps(viaRules) === 'islands,-' && !Object.hasOwn(viaDefault, 'map') && maps(viaDefault) === '-,islands,-'
             && dflt.maps === '-,islands,-' && dflt.none === '-,islands,-' && dflt.modes === 'tdm,ctf,coop' && dflt.frozen && dflt.bare && DEFAULT_ROTATION.length === 3,
         { fields, cleaned: maps(cleaned), fifth, short, enc, list: maps(list), viaRules: maps(viaRules), dflt });
-    });
-
-    guard('lobbyRules', () => {
-        // D-14: the wire-form rules of a mode's always-open room — the ctf lobby plays in the bedroom, and nothing else has an entry
-        const L = PROTOCOL.LOBBY_RULES, lobby = cleanRules(L?.ctf, {}, 'ctf'), plain = cleanRules({}, {}, 'ctf');
-        const keys = Object.keys(L ?? {}), listed = keys.every(mode => Object.hasOwn(MODES, mode) && Array.isArray(MODES[mode].maps) && MODES[mode].maps.includes(L[mode].map));
-        const none = ['tdm', 'coop', 'pvp', 'skies', 'rotation'].filter(mode => L && (Object.hasOwn(L, mode) || L[mode] !== undefined));
-        check('lobbyRules', L?.ctf?.map === 'bedroom' && lobby.map === 'bedroom' && keys.join() === 'ctf' && Object.keys(L.ctf).join() === 'map' && listed && none.length === 0
-            && Object.isFrozen(L) && Object.isFrozen(L.ctf) && plain.map === 'islands' && same({ ...lobby, map: 'islands' }, plain) && rulesWire(lobby).map === 'bedroom',
-        { lobbyRules: L ?? null, lobby: lobby.map ?? null, keys, none });
     });
 
     guard('protocolVersion14', () => {
         // the Map rule, the arena descriptor and DOWN solid change what a client must understand: a page cached before them reloads
         const row = MODES.ctf, withMaps = Object.keys(MODES).filter(mode => MODES[mode].maps !== undefined);
         const known = (row.maps ?? []).every(id => typeof id === 'string' && Object.hasOwn(ARENAS, id));
-        check('protocolVersion14', PROTOCOL_VERSION === 14 && PROTOCOL.PROTOCOL_VERSION === 14 && Array.isArray(row.maps) && row.maps.join() === 'islands,bedroom' && row.arena === 'islands' && row.maps.includes(row.arena)
+        check('protocolVersion14', PROTOCOL_VERSION === 14 && PROTOCOL.PROTOCOL_VERSION === 14 && Array.isArray(row.maps) && row.maps.join() === 'islands' && row.arena === 'islands' && row.maps.includes(row.arena)
             && known && withMaps.join() === 'ctf' && MODES.rotation.arena === 'islands' && MODES.rotation.maps === undefined,
         { v: PROTOCOL_VERSION, maps: row.maps ?? null, arena: row.arena, withMaps });
     });
@@ -2346,13 +2309,13 @@ function wingRoom({ seed = 71, world = hillyWorld(), waves = 6, radius = 300, ce
             .map(rules => id(arenaFor(ctf, rules)));
         const others = [arenaFor(MODES.rotation, { map: 'bedroom' }) === I, arenaFor(MODES.tdm, { map: 'bedroom' }) === null, arenaFor(MODES.coop, { map: 'bedroom' }) === null,
             arenaFor(MODES.pvp, { map: 'bedroom' }) === null, arenaFor(undefined, { map: 'bedroom' }) === null];
-        // with the rules as cleanRules makes them: a room's, the ctf lobby's, and each step's of a rotation (the step's own row)
-        const cleaned = [cleanRules({ map: 1 }, {}, 'ctf'), cleanRules({ map: 'bedroom' }, {}, 'ctf'), cleanRules(PROTOCOL.LOBBY_RULES?.ctf, {}, 'ctf'), cleanRules({}, {}, 'ctf'), cleanRules({ map: 7 }, {}, 'ctf')].map(rules => id(arenaFor(ctf, rules)));
+        // with the rules as cleanRules makes them: a room's and each step's of a rotation (the step's own row)
+        const cleaned = [cleanRules({ map: 1 }, {}, 'ctf'), cleanRules({ map: 'bedroom' }, {}, 'ctf'), cleanRules({}, {}, 'ctf'), cleanRules({ map: 7 }, {}, 'ctf')].map(rules => id(arenaFor(ctf, rules)));
         const steps = raw => cleanRotation(raw).steps.map(st => id(arenaFor(MODES[st.mode], st.rules)) ?? '-').join();
         const rot = [steps(`tdm,${ctfStep('', '', '', '', 1)},coop,ctf`), steps(DEFAULT_ROTATION), steps(undefined)];
-        check('arenaForRules', one.every(Boolean) && picked.join() === 'bedroom,islands,islands,islands,islands,islands,islands,islands,islands,islands,islands,islands'
-            && arenaFor(ctf, { map: 'bedroom' }) === B && others.every(Boolean) && cleaned.join() === 'bedroom,bedroom,bedroom,islands,islands'
-            && rot.join(' ') === '-,bedroom,-,islands -,islands,- -,islands,-', { one, picked, others, cleaned, rot });
+        check('arenaForRules', one.every(Boolean) && picked.every(m => m === 'islands')
+            && others.every(Boolean) && cleaned.every(m => m === 'islands')
+            && rot.join(' ') === '-,islands,-,islands -,islands,- -,islands,-', { one, picked, others, cleaned, rot });
     });
 
     guard('arenaWireShape', () => {
@@ -2406,7 +2369,7 @@ function wingRoom({ seed = 71, world = hillyWorld(), waves = 6, radius = 300, ce
         // RESEARCH Pitfall 5: an authored arena has no keepOut radius and places no bases — no site, never one with r undefined
         const bed = keepOutSites(B), isl = keepOutSites(I), page = keepOutSites(arenaFor(MODES.ctf)), rot = keepOutSites(arenaFor(MODES.rotation));
         const disks = list => list.length === 2 && list.every((d, t) => d.x === I.flags[t].x && d.z === I.flags[t].z && d.r === 400);
-        check('keepOutAuthored', Array.isArray(bed) && bed.length === 0 && keepOutSites(arenaFor(MODES.ctf, { map: 'bedroom' })).length === 0 && keepOutSites({ ...B }).length === 0
+        check('keepOutAuthored', Array.isArray(bed) && bed.length === 0 && keepOutSites({ ...B }).length === 0
             && disks(isl) && disks(page) && disks(rot) && keepOutSites(null).length === 0 && keepOutSites(undefined).length === 0 && B.keepOut === undefined,
         { bedroom: bed, islands: isl });
     });

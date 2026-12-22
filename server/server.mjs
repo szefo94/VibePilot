@@ -16,8 +16,8 @@
 // World Manifest (world.mjs): the first client to report its terrain hash (WORLD_HASH) is asked (WORLD_NEED) to upload
 // its world with POST /world?room=<mode:room>&token=<t>; every client's hash is then checked against the room's. A manifest
 // most of the room disagrees with (or whose uploader left with nobody else on that map) is dropped and asked for again.
-// Authored arenas (Phase 8, the bedroom): a ctf room whose cleaned rules.map names an authored arena (the always-open ctf:lobby
-// does; every other ctf room and the default rotation play the islands unless the creator says so) has no World Manifest.
+// Authored arenas (Phase 8, the bedroom): a ctf room whose cleaned rules.map names an authored arena has no World Manifest.
+// None can since 2026-12: the bedroom left MODES.ctf.maps, and what follows waits for the next arena listed there.
 // worldOf(room) builds createAuthoredWorld(arena) once per arena id for the room's life, so its sim, bots and flags exist at
 // creation, WELCOME.world is 'ready', no WORLD_NEED is ever sent, WORLD_HASH is ignored and reconsiderWorld never resets it.
 // A rotation room keeps its manifest world for its other steps and reaches the bedroom through worldOf at its ctf step.
@@ -130,7 +130,7 @@ import { mulberry32 } from '../src/sim/rng.js';
 import { cleanPilot, DRAW_BONUS, MEDALS, WIN_BONUS } from '../src/career/catalog.js';
 import { createMedalTracker } from '../src/career/medals.js';
 import { FLARE_DURATION, FLARE_MAX_AMMO, FLARE_RELOAD_TIME, GRACE_PERIOD, RIVAL } from '../src/config.js';
-import { BOSS_KINDS, BOSS_RULES, cleanName, cleanRoom, cleanRules, COOP_XP, CTF_XP, decode, DEFAULT_MODE, MATCH, DEFAULT_PORT, DEFAULT_ROOM, encode, EVENT_TEXT_MAX, FIRE_WEAPONS, LIMITS, LOBBY_RULES, MAX_REPORTED_HP, maxHpAtLevel, MODES, MSG, PROTOCOL_VERSION, PVP_DAMAGE, PVP_KILL_XP, RADIO_IDS, respawnPoint, ROOM_CAPS, rulesWire, spawnSlot, TEAM_SIZE, teamRespawn, teamSpawn, UNIT_ID, UNIT_WEAPONS, VALIDATION, VOTE_OPTIONS, WORLD } from '../src/net/protocol.js';
+import { BOSS_KINDS, BOSS_RULES, cleanName, cleanRoom, cleanRules, COOP_XP, CTF_XP, decode, DEFAULT_MODE, MATCH, DEFAULT_PORT, DEFAULT_ROOM, encode, EVENT_TEXT_MAX, FIRE_WEAPONS, LIMITS, MAX_REPORTED_HP, maxHpAtLevel, MODES, MSG, PROTOCOL_VERSION, PVP_DAMAGE, PVP_KILL_XP, RADIO_IDS, respawnPoint, ROOM_CAPS, rulesWire, spawnSlot, TEAM_SIZE, teamRespawn, teamSpawn, UNIT_ID, UNIT_WEAPONS, VALIDATION, VOTE_OPTIONS, WORLD } from '../src/net/protocol.js';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
@@ -218,7 +218,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
      */
     const roomList = () => {
         const row = (mode, name, room) => {
-            const rules = room?.rules ?? cleanRules(LOBBY_RULES[mode] ?? {}, { caps: roomCaps, defaults: match, overrides: matchOpt }, mode); // a default room not running yet: the defaults (the ctf lobby's map included)
+            const rules = room?.rules ?? cleanRules({}, { caps: roomCaps, defaults: match, overrides: matchOpt }, mode); // a default room not running yet: the defaults
             return { mode, label: MODES[mode].label, room: name, players: room ? room.players.size : 0, bots: room ? botCount(room) : 0,
                 max: rules.maxHumans, rules: rulesWire(rules), running: !!room, isDefault: name === DEFAULT_ROOM,
                 ...(MODES[mode].rotation ? { cur: room?.cur ?? DEFAULT_ROTATION[0].mode, step: (room?.rot?.idx ?? 0) + 1, steps: room?.rot?.steps.length ?? DEFAULT_ROTATION.length } : {}) };
@@ -374,10 +374,10 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
                 hostBots: new Map(), hostBotKillAt: -Infinity, // host-run aces (CR-02): bot id → { name, at } as BOT last listed it; the last credited host-reported kill
                 emptySince: null }; // when its last player left (kept emptyRoomTtlMs for a rejoin)
             // The room's rules (MATCH-07/08, D-11): only the HELLO that creates a non-default room sets them, within the caps;
-            // every 'lobby' room and every later joiner's HELLO leave them alone (Pitfall 8). The lobby's own are the server's
-            // table (LOBBY_RULES: the ctf lobby plays the bedroom, D-14); every other room without rules gets the defaults
+            // every 'lobby' room and every later joiner's HELLO leave them alone (Pitfall 8). The lobby and every other
+            // room without rules get the defaults
             const own = !!m.rules && typeof m.rules === 'object' && name !== DEFAULT_ROOM;
-            const raw = own ? m.rules : name === DEFAULT_ROOM ? (LOBBY_RULES[m.mode] ?? {}) : {};
+            const raw = own ? m.rules : {};
             room.rules = cleanRules(raw, { caps: roomCaps, defaults: match, overrides: matchOpt }, m.mode);
             // A rotation room (MATCH-05): its step list — the creator's (rules.rot: read by this HELLO alone and never for a
             // 'lobby', T-04-33), else the default TDM → CTF → co-op — and its first step in force: that step's rules are the
