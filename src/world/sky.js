@@ -22,7 +22,7 @@ const PRESETS = {
         fogDensity: 0.00085, ambient: 0.2, hemi: [0xd4e6ff, 0x55633a, 0.58], sun: [0xfff1dc, 1.02], water: [0x10506f, 0x4cb3aa, 0xf4fafa], glitter: 0xfff0cf,
     },
     night: {
-        zenith: 0x01030a, horizon: 0x15253d, haze: 0x0c1626, mountain: 0x0a1320, cloud: 0x243044, clouds: 0.35, stars: 1,
+        zenith: 0x01030a, horizon: 0x15253d, haze: 0x0c1626, mountain: 0x0a1320, cloud: 0x243044, clouds: 0.22, stars: 1,
         sunDir: [-0.45, 0.42, -0.6], disc: 0xdfe6ff, glow: 0x5d6f9a, discSize: 0.9995,
         fogDensity: 0.0013, ambient: 0.1, hemi: [0x2c4270, 0x0b0f08, 0.38], sun: [0x9fb4ff, 0.45], water: [0x051726, 0x0d3342, 0x6f8799], glitter: 0x9db2e8,
     },
