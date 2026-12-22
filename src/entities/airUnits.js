@@ -14,26 +14,29 @@ import { notifyBase } from '../ui/notifications.js';
 import { awardKill } from '../game/progression.js';
 import { finaliseBase } from './bases.js';
 import { kitMaterial } from '../core/meshkit.js';
-import { batch } from '../core/batches.js';
-import { offSeed } from '../core/offSeed.js';
+import { batch, batchLook } from '../core/batches.js';
+import { lookMaterial } from '../core/skins.js';
 import { ac130Geo, balloonGeo, fighterGeo, heliBodyGeo, heliRotorGeo, heliTailRotorGeo, tankerGeo } from './models.js';
+import { balloonLook, fighterLook, heliLook, heliRotorLook, heliTailRotorLook, spectreLook, tankerLook, warbirdLooks } from './looks/aircraft.js';
 
-// --- Airborne Unit Visuals (models: entities/models.js) ---
+// --- Airborne Unit Visuals ---
+// Each mesh is the plain model it collides with (entities/models.js); what is drawn is its look (looks/aircraft.js)
+const dressed = (geo, look, mat) => batchLook(new THREE.Mesh(geo, mat), look(), lookMaterial());
 function createHelicopterVisual() {
     const outer = new THREE.Group(), g = new THREE.Group(), mat = kitMaterial();
     g.rotation.y = -Math.PI / 2;
-    const rotor = batch(new THREE.Mesh(heliRotorGeo, mat)); rotor.position.y = 2.7; rotor.userData.spinY = 0.18;
+    const rotor = dressed(heliRotorGeo, heliRotorLook, mat); rotor.position.y = 2.7; rotor.userData.spinY = 0.18;
     const tailPivot = new THREE.Group(); tailPivot.position.set(0.75, 1.9, -12.1); tailPivot.rotation.y = Math.PI / 2; // spin axis across the boom
-    const tailRotor = batch(new THREE.Mesh(heliTailRotorGeo, mat)); tailRotor.userData.spinZ = 0.25; tailPivot.add(tailRotor);
-    g.add(batch(new THREE.Mesh(heliBodyGeo, mat)), rotor, tailPivot); outer.add(g); return outer;
+    const tailRotor = dressed(heliTailRotorGeo, heliTailRotorLook, mat); tailRotor.userData.spinZ = 0.25; tailPivot.add(tailRotor);
+    g.add(dressed(heliBodyGeo, heliLook, mat), rotor, tailPivot); outer.add(g); return outer;
 }
-function createBalloonVisual() { const g = new THREE.Group(); g.add(batch(new THREE.Mesh(balloonGeo, kitMaterial({ roughness: 0.5 })))); return g; }
-function createFighterVisual() { const g = new THREE.Group(); g.add(batch(new THREE.Mesh(fighterGeo, kitMaterial({ metalness: 0.3 })))); return g; }
-function createTankerVisual() { const g = new THREE.Group(); g.add(batch(new THREE.Mesh(tankerGeo, kitMaterial({ metalness: 0.3 })))); return g; }
+function createBalloonVisual() { const g = new THREE.Group(); g.add(dressed(balloonGeo, balloonLook, kitMaterial({ roughness: 0.5 }))); return g; }
+function createFighterVisual() { const g = new THREE.Group(); g.add(dressed(fighterGeo, fighterLook, kitMaterial({ metalness: 0.3 }))); return g; }
+function createTankerVisual() { const g = new THREE.Group(); g.add(dressed(tankerGeo, tankerLook, kitMaterial({ metalness: 0.3 }))); return g; }
 function createAC130Visual() {
     const outer = new THREE.Group(), g = new THREE.Group();
     g.rotation.y = -Math.PI / 2;
-    g.add(batch(new THREE.Mesh(ac130Geo, kitMaterial()))); outer.add(g); return outer;
+    g.add(dressed(ac130Geo, spectreLook, kitMaterial())); outer.add(g); return outer;
 }
 
 // --- Air Unit Factory & Destruction ---
@@ -156,8 +159,6 @@ export function spawnInterceptors() {
     }
     runHooks('interceptors', state._interceptorWave, count, elites);
 }
-// What is drawn for the parts of every legacy fighter (core/batches.js); each fighter still owns geometries like these for its hits
-const legacyPartGeos = offSeed(() => [new THREE.CylinderGeometry(.4, .5, 3, 10).rotateX(Math.PI / 2), new THREE.BoxGeometry(5, .2, 1), new THREE.BoxGeometry(5, .2, 1), new THREE.BoxGeometry(.2, 1.5, 1)]);
 export function spawnSingleEnemy() {
     const l = { id: THREE.MathUtils.generateUUID(), parts: [], velocity: new THREE.Vector3(), label: null, hpOffsetY: defaultEnemyHpOffsetY, type: "unknown", boundingBox: new THREE.Box3(), partLocalBoxes: null };
     const c = enemyColors[~~(Math.random() * enemyColors.length)], mat = new THREE.MeshStandardMaterial({ color: c }), lvl = ~~randomRange(1, 4);
@@ -178,7 +179,7 @@ export function spawnSingleEnemy() {
         const h = perPartHp + (pi === 0 ? extraHp : 0);
         p.position.add(cP); p.scale.set(enemyScale, enemyScale, enemyScale);
         p.userData = { type: "enemy_part", hp: h, logicalEnemyId: l.id, collisionRadius: enemyScale };
-        scene.add(batch(p, { geometry: legacyPartGeos[pi] }));
+        scene.add(batch(p, { geometry: warbirdLooks[pi](), look: lookMaterial() })); // its geometry is its own: no plain version to share
     });
     l.velocity.set(Math.random() > .5 ? enemySpeed : -enemySpeed, 0, Math.random() > .5 ? enemySpeed : -enemySpeed);
     l.label = createUnitLabel("Fighter", lvl, totalHp, totalHp); scene.add(l.label.sprite);

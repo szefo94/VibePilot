@@ -7,6 +7,9 @@ import { placementReport } from '../world/populate.js';
 import { bake, kitMaterial, part } from '../core/meshkit.js';
 import { obstacles } from './registry.js';
 import { mergeStatic } from '../core/batches.js';
+import { fxRandom, offSeed } from '../core/offSeed.js';
+import { lookMaterial } from '../core/skins.js';
+import { seaStackLook } from './looks/buildings.js';
 
 // --- Obstacle resources ---
 export const torusMaterial = markShared(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.5, metalness: 0.2, emissive: 0x220000 })); // hoops: striped (collectibles.js)
@@ -19,7 +22,7 @@ export const numHoopChains = 8;
  */
 const STACKS = 26, STACK_COL = { wet: 0x34393d, rock: 0x6a635a, rock2: 0x837b70, grass: 0x5d7a3a };
 export function createObstacles() {
-    const stacks = [];
+    const stacks = [], looks = [];
     for (let i = 0; i < STACKS; i++) {
         let x = 0, z = 0, ok = false;
         for (let tries = 0; tries < 40 && !ok; tries++) {
@@ -35,9 +38,9 @@ export function createObstacles() {
         m.updateMatrixWorld(true);
         // Collision cone: the column's base radius up to its (narrower) top
         m.userData = { type: 'stalagmite', coneApex: new THREE.Vector3(x, groundLevel + h, z), coneBase: new THREE.Vector3(x, groundLevel, z), coneBaseRadius: r, boundingBox: new THREE.Box3().setFromObject(m) };
-        obstacles.push(m); scene.add(m); stacks.push(m);
+        obstacles.push(m); scene.add(m); stacks.push(m); looks.push(offSeed(() => seaStackLook(h, r, fxRandom)));
     }
-    mergeStatic(stacks); // one draw call for all of them
+    mergeStatic(stacks, { looks, material: lookMaterial() }); // one draw call for all of them
 }
 const stackMaterial = markShared(kitMaterial({ roughness: 0.95 }));
 /** A jittered, tapering rock column in three bands plus a grass cap. */
