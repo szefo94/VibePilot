@@ -1015,9 +1015,25 @@ try {
     const hp0 = await Q1.evaluate(() => window.__boss.hp);
     await Q2.evaluate(async () => {
         const { airUnits } = await import('./src/entities/registry.js'); const { beginHits } = await import('./src/combat/hits.js');
-        const h = beginHits('missile'); h.damage(airUnits.find(a => a.id === 'boss-remote'), 120); h.finish();
+        const h = beginHits('missile'); h.damage(airUnits.find(a => a.id === 'boss-remote'), 120); h.finish(); // guarded: does nothing
+        const p = beginHits('missile'); p.damage(airUnits.filter(a => a.isBossPart)[2], 60); p.finish();
     });
-    check('plotBossOnGuestAndHit', bossOnGuest && await until(Q1, h => window.__boss.hp < h, hp0, 10000), hp0);
+    const partHit = await until(Q1, h => window.__boss.hp < h, hp0, 10000);
+    const partHp = await Q1.evaluate(() => window.__boss.boss.phases.parts.map(p => Math.round(p.maxHp - p.hp)));
+    check('plotBossOnGuestAndHit', bossOnGuest && partHit && partHp.join() === '0,0,60,0', { hp0, partHp });
+    // The guest breaks that arm off: gone on both pages; then the rest, and the body is open to the guest too
+    const armsOn = p => p.evaluate(async () => (await import('./src/entities/registry.js')).airUnits.filter(a => a.isBossPart).map(a => a.index).join());
+    const strikeParts = only => Q2.evaluate(async only => {
+        const { airUnits } = await import('./src/entities/registry.js'), { beginHits } = await import('./src/combat/hits.js');
+        for (const u of airUnits.filter(a => a.isBossPart && (only === null || a.index === only))) { const h = beginHits('missile'); h.damage(u, 280); h.finish(); }
+    }, only);
+    await strikeParts(2);
+    const armOff = await until(Q2, async () => (await import('./src/entities/registry.js')).airUnits.filter(a => a.isBossPart).map(a => a.index).join() === '0,1,3', undefined, 10000), arms = [await armsOn(Q1), await armsOn(Q2)];
+    for (let i = 0; i < 4 && (await armsOn(Q1)); i++) { await strikeParts(null); await Q2.waitForTimeout(1100); } // the server's budget: so much damage a second
+    const openOnGuest = await until(Q2, async () => (await import('./src/entities/bosses.js')).bossStatus()?.guarded === false, undefined, 10000);
+    const hpOpen = await Q1.evaluate(() => window.__boss.hp);
+    await Q2.evaluate(async () => { const { airUnits } = await import('./src/entities/registry.js'), { beginHits } = await import('./src/combat/hits.js'); const h = beginHits('missile'); h.damage(airUnits.find(a => a.id === 'boss-remote'), 50); h.finish(); });
+    check('plotBossPartsShared', armOff && arms.every(a => a === '0,1,3') && openOnGuest && await until(Q1, h => window.__boss.hp < h, hpOpen, 10000), { armOff, arms, openOnGuest, hpOpen });
     // Minions latch on the guest and bite (spawn grace off so the bites count)
     const gpos = await Q2.evaluate(async () => { (await import('./src/state.js')).state._graceTimer = 0; return (await import('./src/player/plane.js')).plane.position.toArray(); });
     const hpB0 = await Q2.evaluate(async () => (await import('./src/state.js')).state.planeHP);
@@ -1026,7 +1042,7 @@ try {
     check('plotMinionsBiteGuest', warned && await until(Q2, async h => (await import('./src/state.js')).state.planeHP < h, hpB0, 15000));
     // Defeat: both get the boss XP; the guest's boss goes away
     const xp = await Promise.all([Q1, Q2].map(p => p.evaluate(async () => (await import('./src/state.js')).state.score)));
-    await Q1.evaluate(async () => { const { beginHits } = await import('./src/combat/hits.js'); const h = beginHits('missile'); h.damage(window.__boss, window.__boss.hp + 1); h.finish(); });
+    await Q1.evaluate(async () => { const { beginHits } = await import('./src/combat/hits.js'); const h = beginHits('missile'); window.__boss.boss.phases._debugFinish(); h.damage(window.__boss, window.__boss.hp + 1); h.finish(); });
     await until(Q2, async () => !(await import('./src/entities/bosses.js')).bossStatus(), undefined, 10000);
     const xp2 = await Promise.all([Q1, Q2].map(p => p.evaluate(async () => (await import('./src/state.js')).state.score)));
     check('plotBossRewardShared', xp2[0] > xp[0] && xp2[1] > xp[1] && await Q2.evaluate(async () => !(await import('./src/entities/bosses.js')).bossStatus()), { xp, xp2 });
@@ -1435,6 +1451,7 @@ try {
             const { airUnits } = await import('./src/entities/registry.js'), { beginHits } = await import('./src/combat/hits.js');
             const au = airUnits.find(a => a.isBoss && a.hp > 0);
             if (!au) return null;
+            au.boss.phases._debugFinish(); // reborn, embers guard it (entities/bossPhases.js)
             const dmg = sh === null ? au.hp + 1 : Math.max(0, au.hp - Math.round(sh * au.maxHp));
             if (dmg > 0) { const h = beginHits('missile'); h.damage(au, dmg); h.finish(); }
             return Math.round(au.hp);

@@ -126,7 +126,7 @@ const spWorld = {
     targetById,
     fallbackTarget: () => localTarget,
     *traffic(au) {
-        for (const other of airUnits) if (other !== au && other.hp > 0 && !other.proxy) yield other.group.position;
+        for (const other of airUnits) if (other !== au && other.hp > 0 && !other.proxy && !other.isBossPart) yield other.group.position;
         if (!state.isGameOver && !state._playerDown) yield plane.position;
         yield* trafficFn();
     },
@@ -134,7 +134,7 @@ const spWorld = {
     pickups: () => spPickups,
     *farmUnits() {
         for (const u of groundUnits) yield farmEntry(u, false);
-        for (const a of airUnits) yield farmEntry(a, true);
+        for (const a of airUnits) if (!a.isBossPart) yield farmEntry(a, true);
     },
     decoy(m) { m.target = null; }, // projectiles.js "no target" branch flies it straight on
     onContact(au, t) { if (t.local && !au.quiet) banner(`⚠ ACE ${au.callsign.toUpperCase()} — VISUAL CONTACT`, 'alert'); },
@@ -180,7 +180,7 @@ const spWorld = {
         _tmp2.set(1, 0, 0).applyQuaternion(au.group.quaternion);
         const pts = [[pos, 4], [_hitA.copy(pos).addScaledVector(_tmp2, span), 2.5], [_hitB.copy(pos).addScaledVector(_tmp2, -span), 2.5]];
         for (const other of airUnits) {
-            if (other === au || other.proxy || !(other.hp > 0)) continue;
+            if (other === au || other.proxy || other.isBossPart || !(other.hp > 0)) continue;
             if (pointsHit(other.group, pts)) return other;
         }
         return null;

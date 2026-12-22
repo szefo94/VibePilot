@@ -319,7 +319,7 @@ export function resolveCollisions() {
             if (au.hp > 0 && pointsHit(au.group, planePts)) { // nose, tail, fin and wingtips against its real shape
                 // Direct impact: the other aircraft goes down too (a proxy is owned elsewhere: tell its owner)
                 if (au.proxy) au.proxy.ram?.();
-                else if (au.isBoss) { /* a boss shrugs it off */ }
+                else if (au.isBoss || au.isBossPart) { /* a boss shrugs it off */ }
                 else { runHooks('unitHit', au, au.hp, 'missile'); if (au.isRival) au.crashed = true; au.hp = 0; destroyAirUnit(au, { reward: false }); }
                 triggerGameOver(); break;
             }
@@ -372,7 +372,7 @@ export function resolveCollisions() {
                 // The bullet's path this step against the unit's real shape (combat/hitShapes.js)
                 if (segmentHits(au.group, b.prevPosition ?? b.position, b.position, b.userData.collisionRadius + 0.4)) {
                     removeBullet(b, i); hit = true;
-                    const hits = beginHits('bullet'); hits.damage(au, b.userData.damage); hits.finish();
+                    const hits = beginHits('bullet'); hits.damage(au.partNear?.(b.prevPosition ?? b.position, b.position, b.userData.collisionRadius + 0.4) ?? au, b.userData.damage); hits.finish(); // beside a boss's open part: the part
                 }
             } else {
                 // Ground unit — ineligible units (protected, bomb-only) don't stop bullets

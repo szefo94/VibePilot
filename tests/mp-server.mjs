@@ -220,13 +220,13 @@ check('coopHostBotIgnored', MODES.coop.serverBots === true && [g, g2].every(c =>
 h.ws.send(JSON.stringify({ t: 'quest', q: { title: 'Black Water', step: 0 }, event: 'start', xp: 99999 }));
 h.ws.send(JSON.stringify({ t: 'uspawn', id: 'g5000', spec: { type: 'tank', x: 1, z: 2 } }));
 h.ws.send(encode(MSG.BOSS, { s: { kind: 'kraken', hp: 900, maxHp: 1550 }, fx: [], m: [[1, 'squid', 0, 0, 0, 1, g.first.id]], ev: ['spawn'], hits: [{ target: g.first.id, dmg: 3, w: 'bite', bot: 'PARASITE' }, { target: g.first.id, dmg: 3, w: 'laser' }] }));
-g.ws.send(encode(MSG.BOSS_HIT, { dmg: 9999, w: 'missile' }));
+g.ws.send(encode(MSG.BOSS_HIT, { dmg: 9999, w: 'missile', p: 3 }));
 g.ws.send(encode(MSG.MINION_ACT, { hit: 1 }));
 g.ws.send(encode(MSG.MINION_ACT, { shake: true }));
 await wait(80);
 check('bossRelayed', got(g2, MSG.BOSS)[0]?.s?.kind === 'kraken' && got(g2, MSG.BOSS)[0].m.length === 1 && !('hits' in got(g2, MSG.BOSS)[0]) && got(h, MSG.BOSS).length === 0);
 check('bossHitsToTarget', got(g, MSG.BOT_FIRE).filter(f => f.w === 'bite').length === 1 && got(g, MSG.BOT_FIRE).length === 1 && got(g2, MSG.BOT_FIRE).length === 0);
-check('bossHitToHost', got(h, MSG.BOSS_HIT)[0]?.dmg === 300 && got(h, MSG.BOSS_HIT)[0].from === g.first.id && got(g2, MSG.BOSS_HIT).length === 0);
+check('bossHitToHost', got(h, MSG.BOSS_HIT)[0]?.dmg === 300 && got(h, MSG.BOSS_HIT)[0].p === 3 && got(h, MSG.BOSS_HIT)[0].from === g.first.id && got(g2, MSG.BOSS_HIT).length === 0);
 check('minionActToHost', got(h, MSG.MINION_ACT).length === 2 && got(h, MSG.MINION_ACT)[0].hit === 1 && got(h, MSG.MINION_ACT)[1].shake === true && got(h, MSG.MINION_ACT)[1].from === g.first.id);
 const g3 = await client({ mode: 'coop', room: 'war', name: 'Late' });
 check('plotMessagesGone', MSG.QUEST === undefined && MSG.UNIT_SPAWN === undefined && !Object.values(MSG).includes('quest') && !Object.values(MSG).includes('uspawn')

@@ -3200,13 +3200,64 @@ const probes = {
                 await frames(2);
                 const frame = !document.getElementById('boss-frame').hidden && document.querySelector('#boss-frame .bf-name').textContent === au.boss.def.name;
                 const score0 = state.score;
-                for (let k = 0; k < 2 && airUnits.includes(au); k++) { const h = beginHits('missile'); h.damage(au, au.hp + 1); h.finish(); simulate(1); } // the phoenix rises once
+                for (let k = 0; k < 2 && airUnits.includes(au); k++) { au.boss.phases._debugFinish(); const h = beginHits('missile'); h.damage(au, 4 * au.hp + 4); h.finish(); simulate(1); } // the phoenix rises once
                 out[kind] = { second: !!second, phase: au.boss.phase, frame, gone: !airUnits.includes(au), paid: state.score > score0, cleared: B.bossStatus() === null };
             }
             const ok = Object.values(out).every(v => typeof v === 'object' && !v.second && v.frame && v.gone && v.paid && v.cleared);
             return { out, pass: ok && Object.keys(out).length === Object.keys(B.BOSS_TYPES).length };
         });
     },
+    // The phases of a boss fight (entities/bossPhases.js), every boss from full HP to its defeat: while it is guarded the body
+    // takes nothing and can't be locked, its parts can; a broken part is hidden and gone; the serpent's coils go in order;
+    // the HP only falls (but for the phoenix's rebirth); nothing of it is left behind
+    bossPhases: Object.assign(async page => {
+        await worldReady(page);
+        return page.evaluate(async () => {
+            const B = await import('./src/entities/bosses.js'), { PLANS } = await import('./src/entities/bossPhases.js'), { airUnits } = await import('./src/entities/registry.js');
+            const { beginHits } = await import('./src/combat/hits.js'), { simulate } = await import('./src/game/simulation.js'), { plane } = await import('./src/player/plane.js'), { state } = await import('./src/state.js');
+            const hit = (t, n) => { const h = beginHits('missile'), r = h.damage(t, n); h.finish(); return r; };
+            const out = {};
+            for (const kind of Object.keys(B.BOSS_TYPES)) {
+                const au = B.spawnBoss(kind); if (!au) { out[kind] = 'no spot'; continue; }
+                const run = n => { for (let f = 0; f < n; f++) { plane.position.copy(au.group.position).add(new THREE.Vector3(200, 60, 0)); simulate(1); state.isGameOver = false; } };
+                run(260); au.boss.attackIn = 1e9;
+                const bad = [], stages = new Set(); let broken = 0, last = au.hp, reborn = false;
+                const step = () => { run(1); if (au.boss.reborn && !reborn) reborn = true; else if (au.hp > last + 0.01) bad.push(`hp rose ${last} → ${au.hp}`); last = au.hp; };
+                for (let i = 0; i < 40 && airUnits.includes(au); i++) {
+                    const ph = au.boss.phases, parts = ph.parts; stages.add(`${reborn}${ph.stage}`);
+                    if (!parts.length) { if (ph.guarded) bad.push('guarded without parts'); if (au.noLock) bad.push('open but not lockable'); hit(au, 4 * au.hp + 4); step(); continue; }
+                    if (hit(au, 50) || !au.noLock) bad.push('guarded body takes damage');
+                    if (kind === 'serpent' && parts.length > 1 && hit(parts[1], 5)) bad.push('coil out of turn');
+                    if (!ph.note().length) bad.push('no note');
+                    const p = parts[0], node = p.node, was = au.hp;
+                    if (!hit(p, 5)) bad.push('part takes nothing');
+                    step(); if (Math.abs(was - 5 - au.hp) > 0.01) bad.push('part damage is not on the boss');
+                    hit(p, p.hp + 100); step(); broken++;
+                    if (node.visible || airUnits.includes(p)) bad.push('broken part is still there');
+                }
+                run(40);
+                const want = PLANS[kind].reduce((n, s) => n + (s.parts ?? 0), 0) + (kind === 'phoenix' ? 3 : 0);
+                out[kind] = { stages: stages.size, broken, want, bad: [...new Set(bad)], gone: !airUnits.includes(au), left: airUnits.filter(a => a.isBossPart).length };
+            }
+            return { out, pass: Object.values(out).every(o => typeof o === 'object' && o.gone && !o.left && !o.bad.length && o.broken === o.want) };
+        });
+    }, { query: '?autostart&invulnerable' }),
+    // A new host carries a boss on at the HP the server holds: the fight resumes in that stage, with the parts already paid for gone
+    bossPhasesResume: Object.assign(async page => {
+        await worldReady(page);
+        return page.evaluate(async () => {
+            const B = await import('./src/entities/bosses.js'), { airUnits } = await import('./src/entities/registry.js'), { simulate } = await import('./src/game/simulation.js');
+            const at = (kind, hp, o = {}) => {
+                const au = B.spawnBoss(kind, { hp, maxHp: 1000, escape: false, ...o }); if (!au) return null;
+                simulate(1);
+                const r = [au.boss.phases.stage, au.boss.phases.parts.length, Math.round(au.hp)].join();
+                airUnits.splice(airUnits.indexOf(au), 1); au.group.parent.remove(au.group); simulate(1);
+                return r;
+            };
+            const got = [at('kraken', 1000), at('kraken', 850), at('kraken', 600), at('zombot', 740), at('phoenix', 900), at('phoenix', 400, { reborn: true })];
+            return { got, left: airUnits.filter(a => a.isBossPart).length, pass: got.join(' ') === '0,4,1000 0,3,850 1,0,600 1,1,740 0,0,900 0,2,400' && !airUnits.some(a => a.isBossPart) };
+        });
+    }, { query: '?autostart&invulnerable' }),
     // Freaky mode quests: a quest chain starts; destroy quests use existing units, or spawn new ones when none are left
     async quests(page) {
         await worldReady(page);
@@ -3290,7 +3341,7 @@ const probes = {
             const { simulate } = await import('./src/game/simulation.js'), { plane } = await import('./src/player/plane.js'), { airUnits } = await import('./src/entities/registry.js');
             const { beginHits } = await import('./src/combat/hits.js');
             const delta = (fn) => { const before = { ...soundCounts }; fn(); return Object.fromEntries(Object.entries(soundCounts).map(([k, v]) => [k, v - (before[k] ?? 0)]).filter(([, v]) => v)); };
-            const kill = au => { for (let k = 0; k < 2 && airUnits.includes(au); k++) { const h = beginHits('missile'); h.damage(au, au.hp + 1); h.finish(); simulate(1); } for (let f = 0; f < 60; f++) simulate(1); };
+            const kill = au => { for (let k = 0; k < 2 && airUnits.includes(au); k++) { au.boss.phases._debugFinish(); const h = beginHits('missile'); h.damage(au, 4 * au.hp + 4); h.finish(); simulate(1); } for (let f = 0; f < 60; f++) simulate(1); };
             const fight = (kind, attack, frames) => {
                 const au = B.spawnBoss(kind); if (!au) return { skipped: 'no spot' };
                 for (let f = 0; f < 260; f++) simulate(1);
@@ -3344,12 +3395,12 @@ const probes = {
             const hold = () => { plane.position.copy(from); plane.lookAt(g); plane.updateMatrixWorld(true); if (decoy) { decoy.group.position.copy(from).add(new THREE.Vector3(150, 0, 0)); decoy.group.updateMatrixWorld(true); } };
             hold();
             const fwd = plane.getWorldDirection(new THREE.Vector3());
-            const locked = C.lockTarget(plane.position, fwd), nearest = C.nearestAlive(plane.position, C.missileTargets());
+            const locked = C.lockTarget(plane.position, fwd), onBoss = locked === au || !!locked?.isBossPart, nearest = C.nearestAlive(plane.position, C.missileTargets());
             const hp0 = au.hp;
             W.fireMissile();
             for (let f = 0; f < 240; f++) { hold(); simulate(1); }
             const hit = hp0 - au.hp;
-            return { decoy: !!decoy, lockedBoss: locked === au, oldRuleWouldMiss: nearest !== au, hit, pass: locked === au && hit > 0 };
+            return { decoy: !!decoy, lockedBoss: onBoss, oldRuleWouldMiss: nearest !== locked, hit, pass: onBoss && hit > 0 };
         });
     }, { query: '?autostart&invulnerable' }),
     // The one objective panel shows the Freaky mode quest; the minimap's terrain layer is baked with its landmarks;

@@ -44,6 +44,7 @@ export function updateAI(dt) {
         if (!au) continue; // an earlier unit's mid-air collision removed two at once
         if (au.proxy) continue; // owned elsewhere (e.g. another player): its owner moves it and it never shoots from here
         if (au.hp <= 0) continue;
+        if (au.isBossPart) continue; // moves with its boss (entities/bossPhases.js)
         if (au.isRival) { updateRival(au, dt); continue; } // own flight model and weapons (may remove itself)
         if (au.isBoss) { updateBoss(au, dt); continue; }   // Freaky mode boss (entities/bosses.js)
         if (au.velocity) {

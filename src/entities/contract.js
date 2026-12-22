@@ -61,7 +61,7 @@ export function* missileTargets() {
     const sw = solidWorld();
     if (sw) plane.getWorldDirection(_noseDir);
     for (const u of groundUnits) if (isHostile(u) && (!sw || seenFrom(sw, plane.position, _noseDir, u))) yield u;
-    for (const au of airUnits) if (!au.friendly && (!sw || seenFrom(sw, plane.position, _noseDir, au))) yield au;
+    for (const au of airUnits) if (!au.friendly && !au.noLock && (!sw || seenFrom(sw, plane.position, _noseDir, au))) yield au;
     for (const en of enemies) if (!sw || seenFrom(sw, plane.position, _noseDir, en)) yield en;
 }
 

@@ -1127,6 +1127,13 @@ body.reduced-motion #combo-meter .cm-close.flash { animation: combo-close-still 
     box-shadow: 0 0 10px var(--boss); }
 #boss-frame .bf-bar::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgba(0, 0, 0, 0.5) calc(10% - 1px) 10%); }
 #boss-frame .bf-mark { position: absolute; left: 50%; top: -2px; bottom: -2px; width: 2px; background: #ffdd33; box-shadow: 0 0 6px #ffdd33; z-index: 2; }
+#boss-frame .bf-stage { position: absolute; top: -2px; bottom: -2px; width: 3px; margin-left: -1px; background: #fff; box-shadow: 0 0 5px #000; z-index: 2; }
+#boss-frame.guarded .bf-fill { filter: saturate(0.35) brightness(1.15); }
+#boss-frame .bf-note { margin-top: 4px; font-size: 13px; color: #ffe2a0; text-align: center; }
+#boss-frame .bf-note[hidden] { display: none; }
+#boss-frame .bf-note.flash { animation: boss-note 0.5s ease-out; }
+@keyframes boss-note { 0%, 40% { color: #fff; text-shadow: 0 0 10px #fff, 0 0 4px var(--boss); } }
+body.touch #boss-frame .bf-note { font-size: 11px; margin-top: 2px; }
 #boss-frame .bf-foot { display: flex; justify-content: space-between; margin-top: 3px; font-size: 11px; letter-spacing: 0.1em; }
 #boss-frame .bf-phase { color: var(--boss); font-weight: bold; }
 #boss-frame.enraged { animation: boss-enraged 0.6s ease-in-out infinite alternate; }

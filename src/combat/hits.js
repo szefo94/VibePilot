@@ -32,9 +32,10 @@ import { onUnitDamaged } from '../effects/fire.js';
 
 export function beginHits(weapon, { remote = false, shooter = null } = {}) {
     const dead = new Set();
-    let anyHit = false;
+    let anyHit = false, broke = false; // broke: a boss's part came off
     return {
         damage(target, amount, { part = null } = {}) {
+            target = target.takes?.(weapon) ?? target; // fire on a guarded boss goes to a part of it (entities/bossPhases.js)
             if (dead.has(target)) return false;
             const kind = entityKind(target);
             if (kind === 'ground') {
@@ -45,9 +46,11 @@ export function beginHits(weapon, { remote = false, shooter = null } = {}) {
                 if (target.userData.hp <= 0) dead.add(target);
             } else if (kind === 'air') {
                 if (!(target.hp > 0) || (target.friendly && !remote)) return false; // allies: the player's weapons pass them by
+                if (target.absorb && !((amount = target.absorb(amount)) > 0)) return false; // a guarded boss, a part whose turn it isn't
                 if (target.proxy) { target.proxy.damage(amount, weapon); anyHit = true; return true; }
                 target.hp -= amount;
-                updateUnitLabel(target.label, target.hp);
+                if (target.label) updateUnitLabel(target.label, target.hp);
+                if (target.isBossPart && target.hp <= 0) broke = true;
                 if (target.hp <= 0 && !target.cheatDeath?.()) dead.add(target); // cheatDeath: the phoenix rises again once
             } else {
                 if (entityHp(target) <= 0) return false;
@@ -76,7 +79,7 @@ export function beginHits(weapon, { remote = false, shooter = null } = {}) {
             const xp = [...dead].reduce((sum, t) => sum + (t.userData?.xpValue ?? t.xpValue ?? 0), 0);
             if (remote || shooter) { quietly(kill); return { hit: anyHit, kills: dead.size, xp }; }
             kill();
-            if (dead.size) { state._killMarkerTimer = 20; state._hitMarkerTimer = Math.max(state._hitMarkerTimer, 20); _playKillConfirm(); } // kill: gold marker
+            if (dead.size || broke) { state._killMarkerTimer = 20; state._hitMarkerTimer = Math.max(state._hitMarkerTimer, 20); _playKillConfirm(); } // kill: gold marker
             else if (anyHit) { state._hitMarkerTimer = 9; _playKeyClick(); } // idea 4: hit confirm
             return { hit: anyHit, kills: dead.size, xp };
         },

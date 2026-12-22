@@ -8,7 +8,7 @@
  *   phoenix  PYRRHAX      a firebird: blazing wings of long feathers, a crest of flame and streaming tail plumes
  *   hydra    THE HYDRA    a squat marsh beast with three heads on swaying necks
  */
-import { chain, detail, glowMat, mat, mesh, pivot } from './bossModels.js';
+import { chain, cluster, detail, glowMat, mat, mesh, pivot } from './bossModels.js';
 
 /** A flat membrane (wing, frill): a triangle fan from pts[0] through the rest, seen from both sides. */
 function membrane(pts, material, parent) {
@@ -80,7 +80,7 @@ export function buildDragon() {
     }
     g.scale.setScalar(1.3);
     return {
-        group: g, height: 70, emitter, head, glow: [fire],
+        group: g, height: 70, emitter, head, parts: wings, glow: [fire],
         animate(t, b) {
             const flap = Math.sin(t * (b.enraged ? 4.4 : 3.1));
             wings.forEach(w => { w.rotation.z = -w.userData.side * flap * 0.55; w.rotation.y = w.userData.side * 0.12 * Math.cos(t * 3.1); });
@@ -118,18 +118,19 @@ export function buildSerpent() {
     }
     const emitter = pivot(0, -0.6, 15, head);
     // Coils arching out of the waves behind it, and a tail fin
-    const coils = [];
+    const coils = [], parts = [];
     for (let i = 0; i < 4; i++) {
         const c = mesh(new THREE.TorusGeometry(10 - i * 1.4, 4.4 - i * 0.6, 14, 28, Math.PI), scales, 0, 0, -16 - i * 19, g);
         c.rotation.y = Math.PI / 2;
-        for (let k = 0; k < 5; k++) { const a = (k / 4) * Math.PI; detail(new THREE.ConeGeometry(0.8, 3, 6), finMat, 0, Math.sin(a) * (14.4 - i * 2), -16 - i * 19 + Math.cos(a) * (10 - i * 1.4), g); }
-        coils.push(c);
+        const fins = [];
+        for (let k = 0; k < 5; k++) { const a = (k / 4) * Math.PI; fins.push(detail(new THREE.ConeGeometry(0.8, 3, 6), finMat, 0, Math.sin(a) * (14.4 - i * 2), -16 - i * 19 + Math.cos(a) * (10 - i * 1.4), g)); }
+        coils.push(c); parts.unshift(cluster(c, ...fins)); // the tail end first
     }
     const tailFin = pivot(0, 0, -96, g);
     membrane([[0, 0, 0], [0, 10, -6], [0, 2, -12], [0, -2, -8]], finMat, tailFin);
     g.scale.setScalar(1.3);
     return {
-        group: g, height: 60, emitter, head, glow: [lume],
+        group: g, height: 60, emitter, head, parts, glow: [lume],
         animate(t, b) {
             coils.forEach((c, i) => { c.position.y = Math.sin(t * 1.3 - i * 0.9) * 2.4 - 1; });
             tailFin.rotation.y = Math.sin(t * 2) * 0.4;
@@ -206,10 +207,12 @@ export function buildHydra() {
     });
     const tdir = new THREE.Vector3(0, -0.2, -1).normalize();
     const tail = chain(pivot(0, -2, -20, g), 6, 6, 5, 1, skin, tdir);
-    const heads = [], emitters = [], necks = [], jaws = [];
+    const heads = [], emitters = [], necks = [], jaws = [], parts = [];
     for (const k of [-1, 0, 1]) {
         const ndir = new THREE.Vector3(k * 0.4, 0.75, 0.55).normalize();
-        const neck = chain(pivot(k * 8, 8, 16, g), 4, 7, 4.2, 2.8, skin, ndir);
+        const root = pivot(k * 8, 8, 16, g);
+        if (k) parts.push(root); // the outer heads can be cut off, neck and all
+        const neck = chain(root, 4, 7, 4.2, 2.8, skin, ndir);
         neck.forEach(j => detail(new THREE.ConeGeometry(0.7, 2.6, 6), dark, 0, 3.5, -2.6, j).rotation.x = -0.7);
         const head = chainEnd(neck, ndir, 7);
         mesh(new THREE.BoxGeometry(5, 4.4, 8), skin, 0, 0, 2.5, head);
@@ -226,7 +229,7 @@ export function buildHydra() {
     }
     g.scale.setScalar(1.25);
     return {
-        group: g, height: 80, emitter: emitters[1], head: heads[1], heads, emitters, glow: [venom],
+        group: g, height: 80, emitter: emitters[1], head: heads[1], heads, emitters, parts, glow: [venom],
         animate(t, b) {
             necks.forEach((neck, k) => neck.forEach((j, i) => { j.rotation.z = Math.sin(t * 1.2 + k * 2.1 + i * 0.5) * 0.09; j.rotation.x = Math.sin(t * 0.9 + k + i * 0.4) * 0.05; }));
             jaws.forEach((jaw, k) => { jaw.rotation.x = 0.1 + (b.attack ? 0.5 : 0.1 * (1 + Math.sin(t * 2.2 + k * 1.7))); });
