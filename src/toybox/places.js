@@ -147,7 +147,7 @@ const playground = {
     sky: { dome: true, fogDensity: 0.00024, horizon: 0xf2c79a, background: 0xf2c79a, light: { fogDensity: 0.00024, zenith: 0x5c7fb8, horizon: 0xf2c79a, haze: 0xd9a27c, mountain: 0x8a7a86, cloud: 0xffe3c4, glow: 0xffb469, disc: 0xffe2b0, ambient: 0.24, hemi: [0xffe0c0, 0x5d6b3c, 0.6], sun: [0xffcf92, 1.05], sunDir: [-0.7, 0.42, -0.35] } },
     starts: up([[560, 190, -640, -0.9], [-600, 260, 480, 2.5], [120, 330, 600, 3.1]]),
     stages: [
-        { kind: 'rings', points: 20, target: 40, why: 'The last one lets the balloons go', r: 40,
+        { kind: 'rings', points: 20, target: 50, why: 'The last one lets the balloons go', r: 40,
             at: up([[230, 85, -505], [0, 62, -430], [-250, 100, -340], [-540, 200, -150], [-540, 260, 200], [-300, 230, 380], [-40, 190, 385], [130, 210, 400], [410, 360, 400]]) },
         { kind: 'pop', points: 20, target: 40, why: 'Wasps can\'t resist spilt jam', need: 7,
             at: up([[410, 230, 60], [240, 280, -60], [60, 240, 120], [-120, 290, -40], [-280, 220, 160], [-40, 340, 330], [-260, 260, -220], [80, 220, -240], [540, 260, -160]]) },

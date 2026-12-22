@@ -22,7 +22,7 @@ export async function flyMission({ limit = 600, skill = 1, only = 99 } = {}) {
             if (m.kind === 'round' ? Math.hypot(x, z) < 165 && y < 205 : Math.abs(x) < 50 && Math.abs(z) < 190 && y < m.top) { k = Math.min(k, (i - 1) / 8); break; }
         }
         for (const u of airUnits) if (u.hp > 0 && u.name !== 'Jam balloon') { // nor into a toy
-            probe.subVectors(u.group.position, p); probe.y += u.isBoss ? 60 : 25; const along = probe.dot(d), r = u.isBoss ? (fighting() ? 115 : 60) : 34;
+            probe.subVectors(u.group.position, p); probe.y += u.name === 'Jack-in-the-Box' ? 110 : u.isBoss ? 60 : 25; const along = probe.dot(d), r = u.isBoss ? (fighting() ? 115 : 60) : 34;
             if (along > 0 && along - r < reach && probe.addScaledVector(d, -along).length() < r) k = Math.min(k, Math.max(0, along - r) / reach);
         }
         return k;
@@ -30,6 +30,7 @@ export async function flyMission({ limit = 600, skill = 1, only = 99 } = {}) {
     const sees = g => { const p = plane.position; probe.subVectors(g, p).normalize(); return losFrom(S, p.x, p.y, p.z, probe.x, probe.y, probe.z, g.x, g.y, g.z, 0); };
     // Between two passes: the start poses, now higher and now lower, are the open middle of the place
     const hubs = T.map.starts.slice(1).map(([x, y, z]) => new V(x, Math.max(y, T.map.arena.floor + 320), z)); hubs.push(hubs.reduce((a, h) => a.add(h), new V()).divideScalar(hubs.length), new V(0, hubs[0].y, 40), new V(-hubs[0].x * 0.5, hubs[0].y, -hubs[0].z * 0.5));
+    const flank = new V(), round = new V(); let partly = false; // where to come from for the boss's part in hand
     let hub = 0, now = 0;
     /** `g` on the unit `u`, moved to where it will be when a bullet gets there (u's way since the last look). */
     const was = new Map(), led = (u, g) => {
@@ -40,7 +41,14 @@ export async function flyMission({ limit = 600, skill = 1, only = 99 } = {}) {
     };
     /** What to fly at in a fight: the target in sight that takes the least turning, or null. */
     const prey = () => {
-        if (T.boss()) { const g = T.boss().aim().clone(), u = T.boss().unit; return sees(g) ? led(u, g) : null; }
+        if (T.boss()) { // a part on a side of what stands still is hit from there: else round to `round` first
+            const g = T.boss().aim().clone(), u = T.boss().unit, c = u.group.position, out = flank.set(g.x - c.x, 0, g.z - c.z), part = out.length() > 20 && ['Jack-in-the-Box', 'Toy digger'].includes(u.name);
+            partly = part; if (!part) out.set(c.x, 0, c.z);
+            out.normalize(); const p = plane.position, open = !part || (p.x - c.x) * out.x + (p.z - c.z) * out.z > 0.35 * Math.hypot(p.x - c.x, p.z - c.z);
+            round.copy(g).addScaledVector(out, 330); round.y = T.map.arena.floor + (part ? 170 : 230);
+            for (const k of ['x', 'z']) { const [lo, hi] = [T.map.arena.room.min, T.map.arena.room.max].map(v => v[k === 'x' ? 0 : 2]), m = T.map.arena.edge ? 220 : 60; round[k] = Math.max(lo + m, Math.min(hi - m, round[k])); }
+            return open && sees(g) ? led(u, g) : null;
+        }
         let bestCost = Infinity, pick = null;
         for (const u of T.units()) {
             if (u.hp <= 0) continue;
@@ -61,13 +69,20 @@ export async function flyMission({ limit = 600, skill = 1, only = 99 } = {}) {
         if (n % (skill > 0.6 ? 3 : 8) === 0) {
             fwd.set(0, 0, 1).applyQuaternion(plane.quaternion);
             let g = fight ? prey() : T.goal(); const target = g;
-            if (fight && (!g || away > 0)) { if (hubs[hub].distanceTo(p) < 110) { hub = Math.floor(rnd() * hubs.length); hubs[hub].y = T.map.arena.floor + 170 + rnd() * 190; } g = hubs[hub]; }
+            if (fight && (!g || away > 0)) { if (hubs[hub].distanceTo(p) < 110) { hub = Math.floor(rnd() * hubs.length); hubs[hub].y = T.map.arena.floor + 170 + rnd() * 190; } 
+                g = hubs[hub];
+                if (T.boss()) { // out to where the next pass starts: the side the part is on, or the open spot that takes the least turning
+                    const c = T.boss().aim(), at = [round, ...hubs].filter(h => h.distanceTo(c) > 250 && h.distanceTo(p) > 90);
+                    if (away <= 0 || partly) g = round.distanceTo(p) > 90 ? round : g;
+                    else if (at.length) g = at.reduce((x, y) => (fwd.angleTo(probe.subVectors(y, p)) < fwd.angleTo(flank.subVectors(x, p)) ? y : x));
+                }
+            }
             to.subVectors(g, p); const dist = to.length();
             // Break off a pass that has come close, and one that is stuck circling round its goal
             if (fight && target === g && dist < (T.boss() ? 170 : T.map.stages[T.run.task].kind === 'pop' ? 0 : 115)) away = 420;
             if (!fight && dist < 75 && fwd.dot(to) / dist < 0.5) away = 45;
             if (away > 0) away -= skill > 0.6 ? 3 : 8;
-            if (fight && target && target.distanceTo(p) > (T.boss() ? 340 : 240)) away = 0; // far enough out for the next pass
+            if (fight && target && target.distanceTo(p) > (T.boss() ? 300 : 240)) away = 0; // far enough out for the next pass
             if (away > 0 && !fight) to.copy(fwd).setY(0);
             to.normalize();
             wob += (rnd() - 0.5) * (1 - skill) * 0.3; wob *= 0.95;
