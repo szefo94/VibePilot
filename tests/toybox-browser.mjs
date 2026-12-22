@@ -7,6 +7,7 @@
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright-core';
 import { flyMission } from './helpers/toyboxPilot.mjs';
+import { PLACES } from '../src/toybox/catalog.js';
 
 const shots = process.argv.find(a => a.startsWith('--shots='))?.slice(8), PORT = 8791, BASE = `http://localhost:${PORT}/index.html`;
 const server = spawn(process.execPath, ['scripts/serve.mjs'], { env: { ...process.env, PORT: String(PORT) }, stdio: 'ignore' });
@@ -41,7 +42,7 @@ async function menu() {
     await page.waitForSelector('.place-card');
     const seen = await page.evaluate(() => ({ cards: [...document.querySelectorAll('.place-card')].map(b => [b.dataset.value, b.getAttribute('aria-pressed'), b.querySelector('.place-stars').textContent]), kind: document.querySelector('[data-action="map-kind"][aria-pressed="true"]').dataset.value,
         difficulty: getComputedStyle(document.querySelector('.difficulty-toggle')).display, summary: document.querySelector('.start-summary').textContent }));
-    check('menu: four places, the page\'s one pressed, no stars yet', seen.cards.length === 4 && seen.cards[1][1] === 'true' && seen.cards.every(c => c[2] === '☆☆☆') && seen.kind === 'toybox', seen);
+    check('menu: every place, the page\'s one pressed, no stars yet', seen.cards.length === PLACES.length && seen.cards[1][1] === 'true' && seen.cards.every(c => c[2] === '☆☆☆') && seen.kind === 'toybox', seen);
     check('menu: no difficulty to choose, the summary names the place', seen.difficulty === 'none' && seen.summary === 'Farm sandbox · Mission', seen.summary);
     await Promise.all([page.waitForURL(/toybox=playground/), page.click('.place-card[data-value="playground"]')]);
     await page.waitForSelector('.place-card');
@@ -56,6 +57,7 @@ async function mission(place) {
     await page.evaluate(() => { window.__hold = true; });
     const r = await page.evaluate(flyMission, { limit: 900, skill: 0.7 });
     check(`${place}: the scripted pilot finishes the mission`, r.done && r.stars >= 1, r);
+    check(`${place}: the boss went through every phase`, r.log.filter(([k]) => k.startsWith(`${r.times.length - 1}.`)).length === (r.boss?.[2] ?? 1), r.log);
     const end = await page.evaluate(async () => {
         const { simulate } = await import('/src/game/simulation.js'), { state } = await import('/src/state.js');
         for (let i = 0; i < 300 && !state.isGameOver; i++) simulate(1);
@@ -63,9 +65,9 @@ async function mission(place) {
         return { over: state.isGameOver, on: el?.querySelectorAll('.tb-final .on').length, rows: el?.querySelectorAll('tr').length, focus: document.activeElement?.textContent, next: !el?.querySelector('.tb-next').hidden,
             saved: JSON.parse(localStorage.getItem('vibepilot_toybox')), score: localStorage.getItem('vibepilot_hs') };
     });
-    check(`${place}: results with the stars earned, saved for the menu`, end.over && end.on === r.stars && end.rows === 5 && end.saved[place]?.stars === r.stars && end.saved[place].points === r.points, end);
+    check(`${place}: results with the stars earned, saved for the menu`, end.over && end.on === r.stars && end.rows === r.times.length + 2 && end.saved[place]?.stars === r.stars && end.saved[place].points === r.points, end);
     check(`${place}: it leaves the islands' best score alone`, end.score === null);
-    check(`${place}: ${place === 'gamer' ? 'the last place has no next' : 'the next place is offered'}`, end.next === (place !== 'gamer'));
+    check(`${place}: ${place === PLACES.at(-1).id ? 'the last place has no next' : 'the next place is offered'}`, end.next === (place !== PLACES.at(-1).id));
     await page.evaluate(() => window.__release());
     if (place === 'room') {
         if (shots) { await page.setViewportSize({ width: 1280, height: 720 }); await wait(1500); await page.screenshot({ path: `${shots}/results.png` }); }
@@ -86,7 +88,6 @@ async function crashes() {
     const r = await debug(page, `async T => {
         const [{ simulate }, { plane }, { state }] = await Promise.all(['game/simulation.js', 'player/plane.js', 'state.js'].map(m => import('/src/' + m)));
         const step = n => { for (let i = 0; i < n; i++) simulate(1); };
-        for (const b of T.marbles()) b.at.y += 5000; // nothing to collect meanwhile
         step(200);
         const t0 = T.run.times[0];
         plane.position.set(-475, 60, 105); step(3); // a leg of the slide
@@ -117,16 +118,43 @@ async function crashes() {
     await page.context().close();
 }
 
+/** What is carried and switched on, in the gamer's bedroom: the plane is set down at each spot. */
+async function switches() {
+    const page = await open('toybox=gamer&seed=5&autostart&invulnerable');
+    await page.evaluate(() => { window.__hold = true; });
+    const r = await debug(page, `async T => {
+        const [{ simulate }, { plane }, { state }, { trigger }, { _gameOverPos }] = await Promise.all(['game/simulation.js', 'player/plane.js', 'state.js', 'toybox/triggers.js', 'player/camera.js'].map(m => import('/src/' + m)));
+        const go = (at, n = 1) => { plane.position.copy(at); state.speed = 0.02; simulate(1); for (let i = 1; i < n; i++) simulate(1); }, V = THREE.Vector3, note = () => T.stage().note();
+        const { items, to } = T.map.stages[0], out = {};
+        go(new V(...items[0]), 2); out.held = note();
+        state._playerDown = true; T.run.down = 0.05; _gameOverPos.copy(plane.position); for (let i = 0; i < 6; i++) simulate(1); // a wreck loses it
+        out.lost = note();
+        for (const at of items) { go(new V(...at), 2); go(new V(0, 380, 0)); go(new V(...to.at), 2); }
+        out.next = T.run.task;
+        // A trigger by itself: from outside only, once for each arming, by a flight or not at all
+        let n = 0; const at = new V(0, 300, 200), t = trigger({ at, r: 30, onSet: () => n++ }), step = p => { plane.position.copy(p); t.step(1); return n; }, far = new V(0, 300, 300);
+        out.trigger = [step(at), (t.arm(), step(at)), step(far), step(at), step(far), step(at), (t.arm(), step(far)), step(at)];
+        t.dispose();
+        return out;
+    }`);
+    check('a cartridge is carried, lost in a crash, and three of them start the game', /^Carrying/.test(r.held) && /^Fetch/.test(r.lost) && r.next === 1, r);
+    check('a trigger: set off from outside, once for each arming', r.trigger.join() === '0,0,0,1,1,1,1,2', r.trigger);
+    const stars = await debug(page, `T => {
+        const seen = []; T.run.toys = 0; T.run.crashes = 0;
+        for (const s of [0, 60, 100, 180, 260, 400]) { T.run.times.fill(0); T.run.times[1] = s; T.run.t += 1; const o = T.outlook(); seen.push([s, o.stars, o.left === null ? null : Math.round(o.left), Math.round(o.share * 100) / 100]); }
+        return seen;
+    }`);
+    check('the star bar: empties as the stage goes on, starts anew for the next star, rests when only one is left', stars.every(([, n, left], i) => i === 0 || n < stars[i - 1][1] || left < stars[i - 1][2]) && stars[0][1] === 3 && stars.at(-1)[1] < 3, stars);
+    await page.context().close();
+}
+
 /** Rectangles of what is on screen, to see that nothing covers anything else. */
 const overlap = (a, b) => a && b && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2;
 async function layout(tag, context, place) {
     const page = await open(`toybox=${place}&seed=5&autostart&invulnerable`, { context });
     await page.evaluate(() => localStorage.setItem('vibepilot_first_flight', '1'));
     // To the boss at once: the fullest screen a mission has
-    await debug(page, 'T => { T.marbles().forEach(m => { m.at.copy(T.marbles()[0].at); }); T.run.marbles = 99; }');
-    await wait(1500);
-    await debug(page, 'T => { T.targets().forEach(u => { u.hp = 0; u.group.visible = false; }); }');
-    for (let i = 0; i < 40 && !(await debug(page, 'T => T.run.task === 2')); i++) await wait(200);
+    await debug(page, 'T => { while (T.run.task < T.map.stages.length - 1) T.skip(); }');
     await page.click('#first-flight-hint button', { timeout: 2000 }).catch(() => {});
     await wait(3200);
     const rects = await page.evaluate(() => Object.fromEntries(['#toybox-hud', '#boss-frame', '#ammo-hud', '#minimap-container', '#touch-controls [data-tap="missile"]', '#touch-controls [data-tap="bomb"]'].map(s => { const el = document.querySelector(s), r = el?.getBoundingClientRect(); return [s, r && r.width && getComputedStyle(el).display !== 'none' ? { left: r.left, right: r.right, top: r.top, bottom: r.bottom } : null]; })));
@@ -139,7 +167,7 @@ async function layout(tag, context, place) {
 // (the MSL and BOMB buttons of the phone reach towards the middle: the boss's bar must stay clear of them)
 const phone = { viewport: { width: 800, height: 360 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
 const guard = (name, job) => job.catch(e => check(name, false, String(e.message ?? e).slice(0, 400)));
-await Promise.all([guard('menu', menu()), guard('crashes', crashes()), ...['room', 'sandbox', 'playground', 'gamer'].map(p => guard(p, mission(p)))]);
+await Promise.all([guard('menu', menu()), guard('crashes', crashes()), guard('switches', switches()), ...PLACES.map(({ id: p }) => guard(p, mission(p)))]);
 await Promise.all([guard('desktop', layout('desktop', { viewport: { width: 1280, height: 720 } }, 'room')), guard('phone', layout('phone', phone, 'sandbox'))]);
 check('no page errors', !errors.length, errors.length ? errors.slice(0, 5) : undefined);
 await browser.close();

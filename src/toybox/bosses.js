@@ -99,7 +99,7 @@ function jack({ at, crank: crankAt }) {
                 explosion(_v.set(S / 2 + 10, S / 2, 0).applyMatrix4(group.matrixWorld), 0.6);
                 const part = jackCrank(); part.material.emissive.set(0x553311); part.scale.setScalar(1.25);
                 loose = cargo(part, new THREE.Vector3(...crankAt));
-                slot = trigger({ at: new THREE.Vector3(S / 2 + 62, S / 2 + 34, 0).applyMatrix4(group.matrixWorld), r: 42, label: 'Crank', onSet() { loose.dispose(); group.add(crank); winding = 100; } });
+                slot = trigger({ at: new THREE.Vector3(S / 2 + 40, S + 40, 0).applyMatrix4(group.matrixWorld), r: 46, label: 'Crank', onSet() { loose.dispose(); group.add(crank); winding = 100; } });
             },
             step(dt) {
                 if (winding) { // the tune, faster and faster, and up he comes
@@ -109,7 +109,7 @@ function jack({ at, crank: crankAt }) {
                 }
                 loose.step(t / 60);
                 if (loose.held && !slot.armed) slot.arm(); else if (!loose.held && slot.armed) slot.rest();
-                slot.step(dt); spit(dt, 130);
+                slot.step(dt); spit(dt, 170);
             }, done: () => winding === 1 },
         { title: 'Wound up!', sub: 'The lid is off: he can\'t hide any more', floor: 0, aim: face, note: 'NOWHERE TO HIDE — FIRE!',
             enter() { isOpen = gone = true; wait = 50; playBossRoar(); explosion(_v.set(x, y + S, z), 1.2); lid.userData.v = [1.6, 3.4, -1.2]; },
@@ -289,7 +289,7 @@ function queen({ at }, map) {
 }
 
 function vacuum({ path, dock, socket }) {
-    const group = new THREE.Group(), CELLS = VACUUM.cells, CELL_HP = 120, CORE_HP = 340, RUNS = 160, CHARGED = 230, SIZE = 1.25;
+    const group = new THREE.Group(), CELLS = VACUUM.cells, CELL_HP = 120, CORE_HP = 340, RUNS = 160, CHARGED = 210, SIZE = 1.25;
     group.scale.setScalar(SIZE);
     group.add(vacuumBody());
     const ring = vacuumRing();
@@ -353,7 +353,7 @@ function vacuum({ path, dock, socket }) {
                 if (Math.random() < 0.12) sparkle(_v.set(...dock.at).setY(_v.y + 26), [0.5, 1, 0.6], 2);
             } },
         { title: 'Power cut!', sub: 'It has stalled: now!', floor: 0, aim: back, note: spinNote(() => (stalled > 0 ? 'STALLED — FIRE!' : 'On its last charge: finish it')),
-            enter() { stalled = 260; spin = 160; wait = 60; },
+            enter() { stalled = 420; spin = 160; wait = 60; },
             step(dt) { if (stalled > 0) { stalled -= dt; group.rotation.z = Math.sin(t * 0.9) * 0.012; if (stalled <= 0) playBossRoar(); } else drive(dt, 4); } },
     ]);
     const unit = makeUnit({ group, name: 'Robot vacuum', hp: CORE_HP, color: '#ff5a5a', xp: 400, boss: true, radius: 80, resist: armour(() => fight, () => _v.copy(group.position).setY(group.position.y + 44)),
