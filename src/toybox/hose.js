@@ -23,8 +23,8 @@ import { solidWorld } from '../world/solidWorld.js';
 import { TAP, hoseNozzle, hoseReel } from './models.js';
 import { trigger } from './triggers.js';
 
-const UP = new THREE.Vector3(0, 1, 0), HANG = new THREE.Vector3(0, -8, -1), WATER = [0.62, 0.84, 1];
-const NODES = 56, SIDES = 7, HOSE_R = 3, SLACK = 1.05, IDLE = 130; // IDLE: the length that hangs between tap and nozzle
+const UP = new THREE.Vector3(0, 1, 0), HANG = new THREE.Vector3(0, -4.5, -1), WATER = [0.62, 0.84, 1];
+const NODES = 56, SIDES = 7, HOSE_R = 3, THIN = 0.7, SLACK = 1.05, IDLE = 130; // IDLE: the length that hangs between tap and nozzle
 const DROPS = 14, JET = 2.6, FALL = 0.05, REACH = 290;               // the water's speed out of the nozzle, its pull downwards (per frame), how far down it stays together
 const REEL_IN = 11, SETTLE = 300;                                    // how fast the dropped end comes home · frames until a hose left lying is at rest
 const REST = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2); // on the tap the nozzle stands up, the hose coming from below
@@ -56,13 +56,13 @@ function tube(points, radius, material, stripe = null) {
 export function hose(tap, { onTake = () => {} } = {}) {
     const from = new THREE.Vector3(...TAP.spout).applyAxisAngle(UP, tap.ry).add(_v.set(...tap.at)), home = new THREE.Vector3(...tap.ring), end = home.clone(), solids = () => solidWorld()?.solids;
     const nodes = Array.from({ length: NODES }, (_, i) => from.clone().lerp(home, i / (NODES - 1))), was = nodes.map(p => p.clone()), drops = Array.from({ length: DROPS }, () => new THREE.Vector3());
-    const line = tube(nodes, () => HOSE_R, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42 }), [0x2f9a4a, 0xf2d13c]);
-    const stream = tube(drops, i => 1.3 + 5.5 * (i / DROPS) ** 1.3, new THREE.MeshStandardMaterial({ color: 0x9ad6ff, transparent: true, opacity: 0.55, roughness: 0.08, emissive: 0x24587c, depthWrite: false }));
+    const line = tube(nodes, i => Math.min(HOSE_R, THIN + 0.03 * nodes[i].distanceTo(end) + (HOSE_R - THIN) * (1 - near)), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42 }), [0x2f9a4a, 0xf2d13c]);
+    const stream = tube(drops, i => 0.8 + 6 * (i / DROPS) ** 1.2, new THREE.MeshStandardMaterial({ color: 0x9ad6ff, transparent: true, opacity: 0.55, roughness: 0.08, emissive: 0x24587c, depthWrite: false }));
     const nozzle = hoseNozzle(), reel = hoseReel();
     line.mesh.castShadow = true; stream.mesh.visible = false; nozzle.userData.noHit = reel.userData.noHit = true;
     reel.position.set(...tap.at); reel.rotation.y = tap.ry;
     scene.add(line.mesh, stream.mesh, nozzle, reel);
-    let length = IDLE, t = 0, still = 0, sound = 0, away = false, fall = 0, closed = false;
+    let length = IDLE, near = 0, t = 0, still = 0, sound = 0, away = false, fall = 0, closed = false;
     const land = new THREE.Vector3();
     const me = {
         held: false, high: false, wet: false,
@@ -85,8 +85,9 @@ export function hose(tap, { onTake = () => {} } = {}) {
                 else end.set(home.x, home.y + Math.sin(t * 0.05) * 3, home.z);
                 me.valve.step(dt);
             }
+            near += ((me.held ? 1 : 0) - near) * Math.min(1, 0.06 * dt); // on the plane it is small and thin: the camera looks along it
             rope(dt); line.draw();
-            nozzle.position.copy(end);
+            nozzle.position.copy(end); nozzle.scale.setScalar(1 - 0.65 * near);
             if (me.held) nozzle.quaternion.copy(plane.quaternion);
             else nozzle.quaternion.slerp(_q.setFromAxisAngle(UP, tap.ry).multiply(REST), Math.min(1, 0.1 * dt));
             water(dt);
@@ -125,7 +126,7 @@ export function hose(tap, { onTake = () => {} } = {}) {
         stream.mesh.visible = me.held;
         if (!me.held) return;
         _d.set(0, 0, 1).applyQuaternion(plane.quaternion).setY(0).multiplyScalar(0.25);
-        _n.set(0, -5, 1).applyQuaternion(plane.quaternion).add(end); // the spout
+        _n.set(0, -2, 0.5).applyQuaternion(plane.quaternion).add(end); // the spout
         const ground = groundAt(_n), drop = Math.min(REACH, _n.y - ground), time = (Math.sqrt(JET * JET + 2 * FALL * Math.max(0, drop)) - JET) / FALL;
         for (let i = 0; i < DROPS; i++) {
             const u = i / (DROPS - 1) * time, sway = Math.sin(t * 0.35 - u * 0.3) * u * 0.05;
