@@ -20,6 +20,7 @@
 - **HUD:** lighter panels, readable unit labels, no doubled degree sign. The controls and debug panels are off by default (Settings → Display).
 - **Fixed: fences and gates in random places.** Hover and strike wings are bases too, and each one got a fence, a gate and watchtowers on the ground below it. Now only bases with something on the ground have a compound (`entities/compoundPlan.js`): the wire keeps out of water, cliffs, buildings, tanks and neighbouring compounds, meets the gate's pillars, and follows slopes; the gate stands on level ground.
 - **Fixed:** a leaning fence section swung about the centre of the world instead of its own foot.
+- **New islands in single-player** (`world/landscape.js`, `docs/LANDSCAPE.md`): simulated rivers wear the land down into valleys, ridges and gullies; streams, sea cliffs, smooth beaches, a per-pixel ground shader and woods that follow the land. Bases stay where a seed had them. Multiplayer keeps the old islands; `?terrain=old` brings them back in single-player.
 - **Seeds are unchanged:** visual-only objects are made with `offSeed` (`core/offSeed.js`), so a `?seed=` still gives the same map at every graphics level.
 
 ### Start menu: map first, then mode
