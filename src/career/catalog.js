@@ -55,10 +55,11 @@ export function rankInfo(xp) {
 
 // --- Cosmetics (D-05): every rank 2..20 unlocks at least one item ---
 const item = (id, name, unlock, extra = {}) => Object.freeze({ id, name, unlock, ...extra });
+/** A paint: [body, trim, accent, dark] (entities/fighterModel.js). The factory one: white, grey, blue, near-black. */
+export const FACTORY_PALETTE = Object.freeze([0xb3bbc4, 0x8f99a4, 0x1f4fa0, 0x2a3038]);
 export const COSMETICS = Object.freeze({
-    // palette: [body, trim, accent, dark] — factory is today's PL_WHITE / PL_GREY / PL_BLUE / PL_DARK
     paint: Object.freeze([
-        item('factory', 'Factory', 1, { palette: Object.freeze([0xc9d0d8, 0x98a2ad, 0x1f4fa0, 0x2a3038]) }),
+        item('factory', 'Factory', 1, { palette: FACTORY_PALETTE }),
         item('olive', 'Olive Drab', 2, { palette: Object.freeze([0x6b7340, 0x4f5530, 0xc9b458, 0x2b2e1c]) }),
         item('desert', 'Desert Sand', 5, { palette: Object.freeze([0xd2b48c, 0xb08f62, 0x7a4b24, 0x3b2f22]) }),
         item('arctic', 'Arctic', 8, { palette: Object.freeze([0xf2f5f8, 0xb8c4cf, 0x3a7bd5, 0x2c3440]) }),

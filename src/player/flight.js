@@ -3,8 +3,9 @@ import { EDGE_TURN, GUN_RELOAD_TIME, HIGH_G, MAP_BOUNDARY, STEER_AUTO_BANK_K, ST
 import { state } from '../state.js';
 import { _sq1, _sq2, _sv1, _sv2, _sv3 } from '../core/scratch.js';
 import { _playEmptyClip } from '../audio.js';
-import { corePlaneComponents, plane, planePartBoxes, planePartLocalBoxes } from './plane.js';
-import { _wingTipL, _wingTipR, updateWingTrail, wingTrailL, wingTrailR } from './wingTrails.js';
+import { plane, planePartBoxes, planePartLocalBoxes } from './plane.js';
+import { updateWingTrail, wingTrailL, wingTrailR } from './wingTrails.js';
+import { moveSurfaces, ownTipL, ownTipR } from './surfaces.js';
 import { triggerGameOver } from '../game/gameOver.js';
 import { fireBullet } from '../combat/weapons.js';
 import { _gpAxes, _mouseLMB, keys } from '../input.js';
@@ -21,7 +22,7 @@ const _nose = new THREE.Vector3();
 let softCd = 0; // simulated frames until touching something soft may cost HP again (SOFT_CONTACT.cdFrames after each cost)
 
 /** The player's bounding boxes at the plane's present pose (§2.1 — applyMatrix4 avoids per-vertex iteration). */
-function updatePartBoxes() { corePlaneComponents.forEach((m, i) => planePartBoxes[i].copy(planePartLocalBoxes[i]).applyMatrix4(m.matrixWorld)); }
+function updatePartBoxes() { planePartBoxes.forEach((b, i) => b.copy(planePartLocalBoxes[i]).applyMatrix4(plane.matrixWorld)); }
 
 /**
  * The plane against a solid room (world/solidWorld.js), once per simulated step: decided by the engine the server runs,
@@ -158,6 +159,7 @@ export function updatePhysics(dt) {
     const turn = Math.min(1, _nose.angleTo(_sv1) / (dt * maxPitchRate * (1 + HIGH_G.boost)));
     if (gee > 1) state.speed = Math.max(minSpeed, state.speed - deceleration * HIGH_G.bleed * turn * (gee - 1) / HIGH_G.boost * dt);
     updateExhaust(dt, turn);
+    moveSurfaces(dt, turn);
     plane.position.addScaledVector(_sv1, state.speed * dt);
     // Gun: the cooldown keeps its remainder, so the fire rate is the same at any frame rate (≤ 3 shots per frame)
     const trigger = keys.fire || _mouseLMB || _gpAxes.shoot;
@@ -172,8 +174,8 @@ export function updatePhysics(dt) {
     }
     plane.updateMatrixWorld(true);
     updatePartBoxes();
-    updateWingTrail(wingTrailL, _wingTipL);
-    updateWingTrail(wingTrailR, _wingTipR);
+    updateWingTrail(wingTrailL, ownTipL);
+    updateWingTrail(wingTrailR, ownTipR);
     // Boundary check
     const sw = solidWorld();
     if (roomHold()) {

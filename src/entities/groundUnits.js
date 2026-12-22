@@ -9,12 +9,23 @@ import { notifyBase } from '../ui/notifications.js';
 import { awardKill } from '../game/progression.js';
 import { groundUnitWorldPos, refreshGroundUnitWorldPos } from '../combat/damage.js';
 import { kitMaterial } from '../core/meshkit.js';
-import { batch } from '../core/batches.js';
+import { batchLook } from '../core/batches.js';
+import { lookMaterial } from '../core/skins.js';
 import { onUnitKilled } from '../effects/fire.js';
 import { aaBarrelGeo, aaBaseGeo, aaMountGeo, archHangarGeo, boxHangarGeo, carrierGeo, controlTowerGeo, destroyerBarrelGeo, destroyerHullGeo, destroyerTurretGeo, runwayGeo, tankBarrelGeo, tankHullGeo, tankTurretGeo, terminalGeo, truckGeo } from './models.js';
+import { aaBarrelLook, aaBaseLook, aaMountLook, carrierLook, destroyerBarrelLook, destroyerHullLook, destroyerTurretLook, tankBarrelLook, tankHullLook, tankTurretLook, truckLook } from './looks/armour.js';
+import { archHangarLook, boxHangarLook, controlTowerLook, runwayLook, terminalLook } from './looks/buildings.js';
+
+/** The plain model a mesh collides with → what is drawn for it. */
+const LOOKS = new Map([
+    [tankHullGeo, tankHullLook], [tankTurretGeo, tankTurretLook], [tankBarrelGeo, tankBarrelLook], [aaBaseGeo, aaBaseLook], [aaMountGeo, aaMountLook], [aaBarrelGeo, aaBarrelLook],
+    [truckGeo, truckLook], [destroyerHullGeo, destroyerHullLook], [destroyerTurretGeo, destroyerTurretLook], [destroyerBarrelGeo, destroyerBarrelLook], [carrierGeo, carrierLook],
+    [archHangarGeo, archHangarLook], [boxHangarGeo, boxHangarLook], [runwayGeo, runwayLook], [terminalGeo, terminalLook], [controlTowerGeo, controlTowerLook],
+]);
+const dressed = (geo, mat) => batchLook(new THREE.Mesh(geo, mat), LOOKS.get(geo)(), lookMaterial()); // drawn with every other unit of its kind (core/batches.js)
 
 // --- Unit Creation & Spawning ---
-// Models: entities/models.js (baked, shared geometries); one kit material per unit, so damage tints stay per unit
+// Collision: entities/models.js (baked, shared geometries); looks: looks/armour.js and looks/buildings.js; one kit material per unit, so damage tints stay per unit
 export function createGroundUnit(type) {
     const u = new THREE.Group();
     const stats = GROUND_UNIT_TYPES[type]; // config.js
@@ -22,7 +33,7 @@ export function createGroundUnit(type) {
     const hp = stats.perLevel ? stats.hp * l : stats.hp, xp = stats.perLevel ? stats.xp * l : stats.xp;
     let turretPivotRef = null, barrelPivotRef = null;
     const mat = kitMaterial();
-    const mesh = geo => batch(new THREE.Mesh(geo, mat)); // drawn with every other unit of its kind (core/batches.js)
+    const mesh = geo => dressed(geo, mat);
     /** Turret on a pivot at `y`, barrel on its own pivot inside (ai.js aims both). */
     const turretOn = (at, turretGeo, barrelGeo) => {
         const tp = new THREE.Group(); tp.position.copy(at);
@@ -69,7 +80,7 @@ export function createGroundUnit(type) {
 }
 export function createHangar(variant = 'box') {
     const u = new THREE.Group();
-    u.add(batch(new THREE.Mesh(variant === 'arch' ? archHangarGeo : boxHangarGeo, kitMaterial({ roughness: 0.7 }))));
+    u.add(dressed(variant === 'arch' ? archHangarGeo : boxHangarGeo, kitMaterial({ roughness: 0.7 })));
     u.position.y = groundLevel + 2;
     const hp = 200, n = 'Hangar', l = 3, xpVal = 150;
     const label = createUnitLabel(n, l, hp, hp); scene.add(label.sprite);

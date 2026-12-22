@@ -3,7 +3,7 @@
  * disposed when the overlay is switched off or the object leaves the world — safe to leave enabled.
  */
 import { state } from '../state.js';
-import { corePlaneComponents } from '../player/plane.js';
+import { plane, planePartLocalBoxes } from '../player/plane.js';
 import { airUnits, collectibles, enemies, groundUnits, obstacles } from '../entities/registry.js';
 import { collectibleRadius } from '../entities/collectibles.js';
 import { meshBoxes } from '../combat/partBoxes.js';
@@ -38,6 +38,13 @@ function boxHelpers(root, color, deep) {
     if (deep) root.traverse(c => { if (c.isMesh) add(c); }); else add(root);
     return out;
 }
+/** One of the plane's own boxes: they belong to no mesh of it. */
+function planeBoxHelper(box) {
+    const out = [], helper = new THREE.Box3Helper(box.clone(), 0x00ff00);
+    helper.userData.ownsResources = true;
+    attach(plane, helper, out);
+    return out;
+}
 /** Ground units: their oriented hitboxes (combat/partBoxes.js), drawn on each mesh so they turn with it. */
 function partHelpers(root, color) {
     const out = [];
@@ -70,7 +77,7 @@ export function updateDebugBoxes() {
     if (!state.debugCollision) { if (_helpers.size) releaseAll(); return; }
     const live = new Set();
     const track = (owner, build) => { live.add(owner); if (!_helpers.has(owner)) _helpers.set(owner, build()); };
-    corePlaneComponents.forEach(m => track(m, () => boxHelpers(m, 0x00ff00, false)));
+    track(plane, () => planePartLocalBoxes.flatMap(planeBoxHelper));
     obstacles.forEach(o => track(o, () => {
         const t = o.userData.type;
         if (t === 'torus' || t === 'pillar' || t === 'stalactite' || t === 'stalagmite') {

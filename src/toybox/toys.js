@@ -6,6 +6,8 @@
  *                        to it and rams it as any other
  *   sees(from, range)    is the player in reach of a shot from there, with nothing solid between?
  *   shoot(from, at, o)   a shot of the enemy pool with a speed, damage and spread of its own
+ *                        `toy`: thrown as a 'ball' (of colour `tint`) or a 'clod' of earth instead of a tracer
+ *   pitchTo(from, at)    how far something along +z has to tip about x to point from there to there
  *   aimPoint(from, speed, lead)   where the player will be when a shot of that speed gets there
  *   along(path, s, out)  the point `s` units along a closed path → the heading there
  *   coin()               the shape of what is collected where the map has `coins` instead of marbles
@@ -15,13 +17,14 @@
  */
 import { scene } from '../core/scene.js';
 import { spawnEnemyBullet } from '../combat/enemyBullets.js';
+import { GLOW, PUFF, emit } from '../effects/particles.js';
 import { airUnits, enemyBullets } from '../entities/registry.js';
 import { plane } from '../player/plane.js';
 import { state } from '../state.js';
 import { createUnitLabel } from '../ui/labels.js';
 import { solidWorld } from '../world/solidWorld.js';
 import { losFrom } from '../sim/planeContact.js';
-import { invaderModel, soldierModel, truckModel, wasp } from './models.js';
+import { SOLDIER, TRUCK, clod, invaderModel, juggleBall, soldierModel, truckModel, wasp } from './models.js';
 
 export const BULLET = 10;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -50,8 +53,21 @@ export function sees(from, range = 420) {
     _dir.subVectors(q, from).normalize();
     return !sw || losFrom(sw.solids, from.x, from.y, from.z, _dir.x, _dir.y, _dir.z, q.x, q.y, q.z, 0);
 }
+const TOYS = { ball: { r: 4.4, make: juggleBall }, clod: { r: 4.8, make: clod } };
+/** Dress a pooled shot as something thrown, or as the plain tracer again. */
+function dress(b, kind, tint) {
+    const key = kind && `${kind}${tint}`, worn = b.userData.toys ??= {};
+    b.thrown = !!kind; // (for who draws the tracers: not this one)
+    if (kind && !worn[key]) {
+        const m = worn[key] = TOYS[kind].make(tint);
+        m.scale.setScalar(TOYS[kind].r); m.castShadow = false; m.material.emissive.set(0x4a4a4a); // (seen against dark walls too)
+        m.onBeforeRender = () => { const s = performance.now() / 1000; m.rotation.set(s * 7, tint, s * 4); };
+        b.add(m);
+    }
+    for (const c of b.children) c.visible = kind ? c === worn[key] : !Object.values(worn).includes(c);
+}
 /** One shot from `from` towards `at`, turned by up to `spread` radians and by `turn` about the vertical. */
-export function shoot(from, at, { speed = 0.8, damage = 8, spread = 0.03, turn = 0, rise = 0 } = {}) {
+export function shoot(from, at, { speed = 0.8, damage = 8, spread = 0.03, turn = 0, rise = 0, toy = null, tint = 0 } = {}) {
     _dir.subVectors(at, from).normalize();
     _dir.x += (Math.random() - 0.5) * 2 * spread; _dir.y += (Math.random() - 0.5) * 2 * spread + rise; _dir.z += (Math.random() - 0.5) * 2 * spread;
     if (turn) _dir.applyAxisAngle(UP, turn);
@@ -60,6 +76,13 @@ export function shoot(from, at, { speed = 0.8, damage = 8, spread = 0.03, turn =
     const b = enemyBullets[enemyBullets.length - 1];
     b.velocity.copy(_dir).multiplyScalar(speed); b.quaternion.setFromUnitVectors(UP, _dir);
     b.userData.damage = damage;
+    dress(b, toy, tint);
+}
+
+/** Fire and a puff of smoke at a toy gun's muzzle. */
+function flash({ x, y, z }) {
+    emit(GLOW, x, y, z, { life: 0.12, s0: 5, s1: 9, color: [1, 0.75, 0.35], glow: 1 });
+    emit(PUFF, x, y, z, { vy: 6, life: 0.7, s0: 2.5, s1: 8, a: 0.45 });
 }
 
 export function along(path, s, out) {
@@ -80,21 +103,32 @@ export function turnTo(group, heading, rate) {
     const d = Math.atan2(Math.sin(heading - group.rotation.y), Math.cos(heading - group.rotation.y));
     group.rotation.y += Math.max(-rate, Math.min(rate, d));
 }
+export const pitchTo = (from, at) => -Math.atan2(at.y - from.y, Math.hypot(at.x - from.x, at.z - from.z));
 export const headingToPlayer = g => Math.atan2(plane.position.x - g.position.x, plane.position.z - g.position.z);
 
-// --- Tin soldier: stands where it was put, turns to the player and shoots now and then ---
+// --- Tin soldier: stands where it was put with his rifle lowered; brings it to his cheek when he sees the player, follows him along the barrel, and shoots now and then ---
 function soldier([x, y, z, ry = 0], i) {
     const group = new THREE.Group();
-    group.add(soldierModel()); group.position.set(x, y, z); group.rotation.y = ry;
-    let wait = 90 + i * 25, t = i;
+    const { body, head, arms } = soldierModel(), LOW = 0.75;
+    group.add(body); group.position.set(x, y, z); group.rotation.y = ry;
+    let wait = 90 + i * 25, t = i, look = 0, seen = false, up = 0, tip = 0, kick = 0;
     return makeUnit({ group, name: 'Tin soldier', hp: 60, color: '#ff5a4a', labelY: 76, think(au, dt) {
-        t += dt; group.position.y = y + Math.abs(Math.sin(t * 0.06)) * 1.6; // a wind-up hop
-        turnTo(group, headingToPlayer(group), 0.03 * dt);
+        t += dt; group.position.y = y + Math.abs(Math.sin(t * 0.06)) * 1.6 * (1 - up); // a wind-up hop, but not while he aims
+        _from.set(0, SOLDIER.shoulder + 7, 0).add(group.position);
+        if ((look -= dt) <= 0) { look = 12; seen = sees(_from, 400); }
+        const at = aimPoint(_from, 0.85), way = Math.atan2(at.x - _from.x, at.z - _from.z), off = Math.abs(Math.sin((way - group.rotation.y) / 2)), pitch = pitchTo(_from, at);
+        turnTo(group, seen ? way : headingToPlayer(group), (seen ? 0.06 : 0.03) * dt);
+        up = Math.max(0, Math.min(1, up + (seen ? 0.035 : -0.02) * dt)); kick = Math.max(0, kick - 0.07 * dt);
+        tip += (Math.max(-1.35, Math.min(0.6, pitch)) - tip) * Math.min(1, 0.14 * dt);
+        const k = up * up * (3 - 2 * up);
+        arms.rotation.x = LOW + (tip - LOW) * k - kick * 0.14; arms.position.z = -3 * kick;
+        head.rotation.x = Math.max(-0.75, tip * k);
         if ((wait -= dt) > 0) return;
-        _from.set(12, 32, 38).applyQuaternion(group.quaternion).add(group.position);
-        if (!sees(_from, 380)) { wait = 20; return; }
-        shoot(_from, aimPoint(_from, 0.85), { speed: 0.85, damage: 8, spread: 0.05 });
-        wait = 130 + Math.random() * 50;
+        if (!seen || up < 1 || off > 0.1 || Math.abs(pitch - tip) > 0.2) { wait = 6; return; } // not before he has him in his sights
+        group.updateWorldMatrix(true, true);
+        _from.set(...SOLDIER.muzzle).applyMatrix4(arms.matrixWorld);
+        shoot(_from, aimPoint(_from, 0.85), { speed: 0.85, damage: 8, spread: 0.05 }); flash(_from);
+        kick = 1; wait = 130 + Math.random() * 50;
     } });
 }
 
@@ -102,16 +136,21 @@ function soldier([x, y, z, ry = 0], i) {
 /** `plated`: behind steel, which bullets only scratch. */
 function truck(path, i, plated) {
     const group = new THREE.Group();
-    group.add(truckModel(i, plated));
+    const { body, gun, axles } = truckModel(i, plated);
+    group.add(body);
     let s = -i * 105, wait = 120 + i * 40;
     group.rotation.y = along(path, s, group.position);
     return makeUnit({ group, name: plated ? 'Armoured truck' : 'Wind-up truck', hp: plated ? 160 : 100, color: plated ? '#9fb4c4' : '#ff8a3a', labelY: 66, resist: plated ? (amount, weapon) => (weapon === 'bullet' ? amount * 0.4 : amount) : null, think(au, dt) {
         s += 0.34 * dt;
         turnTo(group, along(path, s, group.position), 0.05 * dt);
+        for (const a of axles) a.rotation.x = s / TRUCK.wheel;
+        _from.set(0, TRUCK.gun, -6).applyQuaternion(group.quaternion).add(group.position);
+        const at = aimPoint(_from, 0.85);
+        gun.rotation.set(Math.max(-1.3, Math.min(0.15, pitchTo(_from, at))), Math.atan2(at.x - _from.x, at.z - _from.z) - group.rotation.y, 0, 'YXZ');
         if ((wait -= dt) > 0) return;
-        _from.set(0, 52, 8).applyQuaternion(group.quaternion).add(group.position);
+        group.updateWorldMatrix(true, true); _from.set(...TRUCK.muzzle).applyMatrix4(gun.matrixWorld);
         if (!sees(_from, 380)) { wait = 20; return; }
-        shoot(_from, aimPoint(_from, 0.85), { speed: 0.85, damage: 8, spread: 0.06 });
+        shoot(_from, aimPoint(_from, 0.85), { speed: 0.85, damage: 8, spread: 0.06 }); flash(_from);
         wait = 170 + Math.random() * 60;
     } });
 }

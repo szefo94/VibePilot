@@ -78,7 +78,7 @@ export function createClass(scene) {
 }
 
 // --- The Globe ----------------------------------------------------------------------------------------------------------------
-const PLATE_HP = 70, HP = 260, LEFT = 100, SEE = Math.cos(1.05);
+const PLATE_HP = 55, HP = 240, LEFT = 100, SEE = Math.cos(1.05);
 export function spawnGlobe(room) {
     room.settle(); const n = room.plates;
     const group = new THREE.Group(), tilt = new THREE.Group(), spin = new THREE.Group(), caps = M.caps(), halves = [1, -1].map(s => { const g = new THREE.Group(); g.position.z = -M.GLOBE.mantle; g.add(M.mantle(s)); spin.add(g); return g; }), { group: heart, halo } = M.core();
