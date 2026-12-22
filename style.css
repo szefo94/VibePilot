@@ -847,14 +847,15 @@ body:has(#settings-dialog:not([hidden])) #paused { visibility: hidden; }
 .map-row button { padding: 4px 9px; font-size: 12px; }
 .map-seed input { width: 120px; padding: 3px 6px; font: inherit; font-size: 12px; background: rgba(0,0,0,0.4); color: inherit; border: 1px solid rgba(0,255,120,0.35); border-radius: 4px; }
 @media (max-width: 520px) { .map-pick { flex-direction: column; } .map-info { text-align: center; } .map-row { justify-content: center; } }
-.place-list { display: flex; gap: 10px; justify-content: center; margin: 12px auto 4px; }
+.place-list { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; width: min(900px, 94vw); margin: 10px auto 4px; }
 .place-list[hidden], .difficulty-toggle[hidden] { display: none; }
-.place-card { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 172px; padding: 10px 8px; font: inherit; color: inherit; cursor: pointer; background: rgba(0, 20, 12, 0.55); border: 1px solid var(--hud-border); border-radius: 8px; }
+.place-card { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 172px; padding: 7px 8px; font: inherit; color: inherit; cursor: pointer; background: rgba(0, 20, 12, 0.55); border: 1px solid var(--hud-border); border-radius: 8px; }
 .place-card[aria-pressed="true"], .place-card:hover, .place-card:focus-visible { border-color: var(--hud-amber); }
 .place-card[aria-pressed="true"] { box-shadow: 0 0 12px rgba(255, 176, 0, 0.35); }
 .place-icon { font-size: 34px; line-height: 1.2; text-shadow: none; }
 .place-stars { color: #ffd23a; font-size: 20px; letter-spacing: 3px; line-height: 1; }
 @media (max-width: 560px) { .place-list { gap: 5px; } .place-card { width: 30vw; } }
+@media (max-height: 500px) { .place-list { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 4px; } .place-card { flex: 0 0 150px; scroll-snap-align: center; } } /* a phone on its side: one row to swipe */
 /* The start menu's steps (ui/startFlow.js): map → mode → fly. A room page shows only the last (.start-locked). */
 .start-steps { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .start-steps button { font: 13px 'Share Tech Mono', 'Courier New', monospace; letter-spacing: 0.12em; text-transform: uppercase; color: var(--hud-primary);
