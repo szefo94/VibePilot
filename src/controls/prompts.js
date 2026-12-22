@@ -158,7 +158,8 @@ function keyHint(ctx) {
     const key = keyNames(ctx), pair = (a, b) => `${key(a)}/${key(b)}`;
     const lines = [
         tr`${pair('pitchUp', 'pitchDown')} pitch · ${pair('rollLeft', 'rollRight')} roll`,
-        ctx.arcade === true ? tr`${pair('yawLeft', 'yawRight')} yaw · ${key('throttleUp')} boost · ${key('throttleDown')} brake` : tr`${pair('yawLeft', 'yawRight')} yaw · ${pair('throttleUp', 'throttleDown')} throttle`,
+        ctx.arcade === true ? tr`${pair('yawLeft', 'yawRight')} yaw · ${key('throttleUp')} boost · ${key('throttleDown')} brake`
+            : tr`${pair('yawLeft', 'yawRight')} yaw · ${pair('throttleUp', 'throttleDown')} throttle`,
         tr`${key('fire')} guns · ${key('missile')} missiles · ${key('bomb')} bombs`,
         ctx.toybox === true ? tr`${key('laser')} laser` : tr`${key('flares')} flares · ${key('napalm')} napalm · ${key('laser')} laser`,
         ctx.online === true ? tr`Esc pause · ${key('keyList')} all keys` : tr`Esc pause · ${key('keyList')} all keys · ${key('flightModel')} flight model`,
@@ -182,9 +183,9 @@ export function keyTable(ctx) {
         [pair('yawLeft', 'yawRight'), 'Nose left / right'],
         [key('throttleUp'), arcade ? 'Boost while held' : 'Speed up'],
         [key('throttleDown'), arcade ? 'Brake: tighter turns' : 'Slow down: tighter turns'],
-        mouseSteering && ['Mouse', arcade ? 'Point where to fly' : 'Steer'],
-        [`${key('fire')} / LMB`, 'Guns'],
-        [`${key('missile')} / RMB`, 'Homing missile'],
+        mouseSteering && [tr('Mouse'), arcade ? 'Point where to fly' : 'Steer'],
+        [tr`${key('fire')} / LMB`, 'Guns'],
+        [tr`${key('missile')} / RMB`, 'Homing missile'],
         [key('bomb'), 'Bomb'],
         !toybox && [key('flares'), 'Flares: shake off missiles'],
         !toybox && [key('napalm'), 'Napalm'],
@@ -198,7 +199,7 @@ export function keyTable(ctx) {
         !online && [key('flightModel'), arcade ? 'Switch to classic flight' : 'Switch to arcade flight'],
         [key('keyList'), 'Show / hide this list'],
         ['Esc', 'Pause, settings, own keys'],
-    ].filter(Boolean);
+    ].filter(Boolean).map(([keys, what]) => [keys, tr(what)]);
 }
 
 const HINT_WEAPONS = 'GUN: hold to fire · MSL FLR BOMB NAP LASER';

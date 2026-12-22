@@ -115,7 +115,7 @@ const tapHandlers = {
     bossSummon: () => { if (!spawnBoss()) showNotification('No boss can appear right now', false, { local: true }); }, // Freaky mode: summon a boss
     camera: () => stepView('cameraView', CAMERA_VIEWS, 1), // the next camera distance
     radar: () => stepView('radarRange', RADAR_RANGES, 1),  // the next radar range
-    flightModel: () => showNotification(ONLINE ? 'Arcade flight is for single-player' : `Flight: ${toggleArcade() ? 'ARCADE' : 'CLASSIC'}`, false, { local: true }),
+    flightModel: () => showNotification(ONLINE ? tr('Arcade flight is for single-player') : toggleArcade() ? tr('Flight: ARCADE') : tr('Flight: CLASSIC'), false, { local: true }),
     keyList: () => setSetting('showKeys', !settings.showKeys), // ui/firstFlightHint.js
 };
 

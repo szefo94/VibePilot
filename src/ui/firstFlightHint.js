@@ -82,7 +82,7 @@ function context() {
 function setScale(preset) { el.style.setProperty('--tc-scale', String(fitTouchSize(touchTune(preset).size, window.innerWidth, window.innerHeight))); }
 /** Write a mode's lines into the panel; false when there are none (then nothing is shown). */
 function draw(mode) {
-    const ctx = context(), pinned = settings.showKeys, table = pinned && mode === 'kbm' ? keyTable(ctx).map(([keys, text]) => [tr(keys), tr(text)]) : null, lines = table ? table.map(row => row.join(' ')) : hintLines(mode, ctx);
+    const ctx = context(), pinned = settings.showKeys, table = pinned && mode === 'kbm' ? keyTable(ctx) : null, lines = table ? table.map(row => row.join(' ')) : hintLines(mode, ctx);
     if (!lines.length) return false;
     drawnPreset = ctx.preset;
     setScale(ctx.preset);

@@ -10,6 +10,7 @@ import { ARCS } from '../src/game/questData.js';
 import { PLACES } from '../src/toybox/catalog.js';
 import { COSMETICS, MEDALS, RANKS } from '../src/career/catalog.js';
 import { MODES, TEAMS } from '../src/net/protocol.js';
+import { keyTable } from '../src/controls/prompts.js';
 
 const acorn = createRequire(createRequire(import.meta.url).resolve('eslint'))('acorn');
 let failures = 0;
@@ -45,6 +46,8 @@ check('the Toybox menu is in Polish', !missing(PLACES.flatMap(p => [p.name, p.hi
 const career = [...RANKS.map(r => r.name), ...MEDALS.flatMap(m => [m.name, m.desc]), ...Object.values(COSMETICS).flat().map(c => c.name)];
 check('ranks, medals and looks are in Polish', !missing(career).length, missing(career));
 check('modes and teams are in Polish', !missing([...Object.values(MODES).map(m => m.label), ...TEAMS.map(t => t.name)]).length);
+const rows = [true, false].flatMap(arcade => [true, false].flatMap(mouseSteering => keyTable({ arcade, mouseSteering }).map(([, what]) => what)));
+check('the list of all keys is in Polish', rows.length > 60 && !missing(rows).length, missing(rows));
 const holes = t => [...new Set(t.match(/\{\d+\}/g) ?? [])].sort().join();
 const wrong = Object.entries(PL).filter(([en, pl]) => typeof pl === 'string' && [...pl.matchAll(/\{\d+\}/g)].some(m => !en.includes(m[0]))).map(([en]) => en);
 check('no Polish text asks for a value it does not get', !wrong.length, wrong);
