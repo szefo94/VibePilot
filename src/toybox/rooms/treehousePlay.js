@@ -36,18 +36,20 @@ const F = groundLevel, V = ([x, y, z]) => new THREE.Vector3(x, F + y, z);
 const DUST = [0.86, 0.74, 0.55], BLACK = [0.12, 0.13, 0.2], WHITE = [1, 1, 0.97], GOLD = [1, 0.84, 0.4];
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _from = new THREE.Vector3(), _aim = new THREE.Vector3(), _q = new THREE.Quaternion();
 const near = (a, b, rate) => a + Math.max(-rate, Math.min(rate, b - a)), rnd = (a, b) => a + Math.random() * (b - a), ease = k => k * k * (3 - 2 * k);
-const PULLEY = [-250, 596, -400], TOP = [44, 124, 208, 292]; // the ladder's upper end above the floor, by turns of the crank
+const PULLEY = [-250, 596, -400], TOP = [44, 178, 312, 446], LEAN = -1.66; // the ladder's upper end above the floor, by turns of the crank (at the last it hangs clear of the lid); how the open lid leans
 
 export function createHut(scene) {
     const add = (m, at, ry = 0) => { m.position.copy(V(at)); m.rotation.y = ry; scene.add(m); return m; };
-    const ladder = add(M.ladder(), [-250, TOP[0], -400]), drum = add(M.drum(), [HUT.winch[0], 118, HUT.winch[2]]), lid = add(M.lid(), HUT.hatch), bell = add(M.bell(), HUT.bell), ropes = [M.rope(), M.rope()];
-    lid.visible = false; for (const r of ropes) scene.add(r);
+    const ladder = add(M.ladder(), [-250, TOP[0], -400]), drum = add(M.drum(), [HUT.winch[0], 118, HUT.winch[2]]), lid = add(M.lid(), [HUT.hatch[0], 6, HUT.hatch[2] - 92]), bell = add(M.bell(), HUT.bell), ropes = [M.rope(), M.rope()];
+    lid.rotation.x = LEAN; for (const r of ropes) scene.add(r);
     const span = (r, a, b) => { r.position.copy(a); r.scale.set(1, a.distanceTo(b), 1); r.quaternion.setFromUnitVectors(_v.set(0, 1, 0), _w.subVectors(b, a).normalize()); };
     span(ropes[1], V([HUT.winch[0], 130, HUT.winch[2]]), V(PULLEY));
     const shutters = WINDOWS.map(({ at, ry }, i) => { const m = add(M.shutter(i), at, ry); return { m, open: false, k: 0, base: m.position.clone().add(_v.set(Math.sin(ry) * 25, 8, Math.cos(ry) * 25)), along: new THREE.Vector3(Math.cos(ry), 0, -Math.sin(ry)) }; });
     let y = TOP[0], t = 0, swing = 0, fall = 0; const teeth = new Map();
     const hut = {
-        level: 0, gnawed: 0, shutters, get shut() { return fall >= 1; },
+        level: 0, gnawed: 0, shutters, lid, get shut() { return fall >= 1; },
+        /** The lid, as long as it stands open, is as hard as a wall. */
+        blocks: (p, r) => !fall && Math.abs(p.x - HUT.hatch[0]) < 90 + r && Math.abs(p.z - HUT.hatch[2] + 106) < 14 + r && p.y - r < F + 188,
         wind() { hut.level = Math.min(3, hut.level + 1); hut.gnawed = 0; _playKeyClick(); },
         slip() { if (hut.level === 3 || !hut.level) return false; hut.level--; hut.gnawed = 0; for (let i = 0; i < 16; i++) emit(PUFF, HUT.winch[0] + rnd(-40, 40), F + 130, HUT.winch[2] + 30, { vx: rnd(-40, 40), vy: rnd(0, 50), vz: rnd(10, 60), life: 0.8, s0: 3, s1: 10, color: DUST, a: 0.6 }); return true; },
         /** Ant k at the rope for s seconds. One alone gets nowhere; two and more are through in a while. */
@@ -56,9 +58,9 @@ export function createHut(scene) {
         open(i) { if (!shutters[i].open) { shutters[i].open = true; hut.ring(); } },
         settle() { hut.level = 3; for (let i = 0; i < 3; i++) shutters[i].open = true; },
         step(s) {
-            t += s; const to = TOP[hut.level], was = y; y = near(y, to, s * (to < y ? 170 : 60)); drum.rotation.x += (y - was) * 0.04; ladder.position.y = F + y; ladder.rotation.z = Math.sin(t * 1.7) * 0.02;
+            t += s; const to = TOP[hut.level], was = y; y = near(y, to, s * (to < y ? 270 : 96)); drum.rotation.x += (y - was) * 0.025; ladder.position.y = F + y; ladder.rotation.z = Math.sin(t * 1.7) * 0.02;
             span(ropes[0], ladder.position, V(PULLEY));
-            if (hut.level === 3 && y >= TOP[3] && fall < 1) { lid.visible = true; fall = Math.min(1, fall + s * 1.6); lid.position.y = F + 6 + 150 * (1 - fall * fall); if (fall >= 1) for (let i = 0; i < 30; i++) emit(PUFF, HUT.hatch[0] + rnd(-100, 100), F + 6, HUT.hatch[2] + rnd(-100, 100), { vx: rnd(-50, 50), vy: rnd(5, 40), vz: rnd(-50, 50), drag: 1.4, life: 1.2, s0: 6, s1: 24, color: DUST, a: 0.5 }); }
+            if (hut.level === 3 && y >= TOP[3] && fall < 1) { fall = Math.min(1, fall + s * 1.1); lid.rotation.x = LEAN * (1 - fall * fall * fall); if (fall >= 1) for (let i = 0; i < 30; i++) emit(PUFF, HUT.hatch[0] + rnd(-100, 100), F + 6, HUT.hatch[2] + rnd(-100, 100), { vx: rnd(-50, 50), vy: rnd(5, 40), vz: rnd(-50, 50), drag: 1.4, life: 1.2, s0: 6, s1: 24, color: DUST, a: 0.5 }); }
             swing = Math.max(0, swing - s * 0.4); bell.rotation.x = Math.sin(t * 9) * 0.6 * swing;
             for (const o of shutters) { o.k = near(o.k, o.open ? 1 : 0, s * 0.8); o.m.position.copy(o.base).addScaledVector(o.along, (OPEN.w + 8) * ease(o.k)); }
         },

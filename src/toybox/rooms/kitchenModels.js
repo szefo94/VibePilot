@@ -16,12 +16,17 @@ import { cushion, tube } from '../../world/roomKit.js';
 import { ball, box, cyl, model, p } from '../models.js';
 import { COUNTER, POTS } from './kitchenMap.js';
 
-const TAU = Math.PI * 2, STEEL = 0xc0c9cf, DARK = 0x2d3138, RED = 0xd23f35, CREAM = 0xf6eed8, BRASS = 0xd9ae5a, DOUGH = 0xf3dfb4;
+const TAU = Math.PI * 2, STEEL = 0xc0c9cf, DARK = 0x2d3138, RED = 0xd23f35, CREAM = 0xf6eed8, MINT = 0x6fa892, BRASS = 0xd9ae5a, DOUGH = 0xf3dfb4;
 const smooth = (key, build, look = {}) => { const m = model(`kitchen.${key}`, build); Object.assign(m.material, { flatShading: false, roughness: 0.32, metalness: 0.08, ...look }); return m; };
 const lathe = (points, n = 28) => new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), n);
 
 export const kettle = () => smooth('kettle', () => [p(lathe([[0, 0], [34, 0], [39, 10], [38, 34], [26, 58], [16, 64], [0, 65]]), 0x3f8fa8, 0, 0), p(cyl(17, 17, 4, 24), CREAM, 0, 65), p(ball(6), DARK, 0, 73), p(tube([[-34, 48, 0], [-34, 88, 0], [0, 104, 0], [34, 88, 0], [34, 48, 0]], 4, 28, 8), DARK), p(tube([[0, 30, -30], [0, 44, -50], [0, 62, -62]], 7, 12, 10), 0x3f8fa8), p(cyl(9, 7, 7, 16), BRASS, 0, 65, -64, { rx: -0.7 }), ...Array.from({ length: 10 }, (_, i) => p(ball(4, 8), CREAM, Math.cos(i / 10 * TAU) * 38, 22, Math.sin(i / 10 * TAU) * 38))]);
-export const sash = s => smooth(`sash${s}`, () => [...[6, 134].map(x => p(cushion(12, 238, 10, 3), CREAM, s * x, 0)), ...[-114, 0, 114].map(y => p(cushion(138, y ? 12 : 6, 10, 3), CREAM, s * 70, y)), p(cushion(8, 22, 8, 3), BRASS, s * 134, 0, 8)]);
+/** (Its panes are misted over: mist(k) 0 clear … 1 white.) */
+export function sash(s) {
+    const group = new THREE.Group(), glass = new THREE.Mesh(new THREE.PlaneGeometry(124, 224), new THREE.MeshBasicMaterial({ color: 0xc3dbe2, transparent: true, depthWrite: false, side: THREE.DoubleSide })); glass.position.x = s * 70; glass.userData.noHit = true;
+    group.add(smooth(`sash${s}`, () => [...[6, 134].map(x => p(cushion(14, 240, 12, 3), MINT, s * x, 0)), ...[-114, 0, 114].map(y => p(cushion(138, y ? 14 : 8, 12, 3), MINT, s * 70, y)), p(cushion(9, 26, 6, 2), BRASS, s * 134, -30, 8), p(cushion(30, 8, 7, 3), BRASS, s * 122, -30, 14)]), glass);
+    return { group, mist(k) { glass.material.opacity = 0.12 + 0.76 * k; } };
+}
 export const cord = () => smooth('cord', () => [p(cyl(1.4, 1.4, 74, 6), CREAM, 0, 40), p(lathe([[0, -9], [8, -6], [11, 2], [6, 11], [0, 13]], 18), RED)]);
 
 // --- Pots ---

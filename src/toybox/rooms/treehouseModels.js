@@ -2,7 +2,7 @@
  * The tree house's moving pieces and its visitors: ladder, winch drum, bell, shutters, the three treasures, ants, paper
  * planes and the Magpie. Models only, about the origin with +z ahead; treehousePlay.js says what they do.
  *
- *   ladder               the rope ladder, its top at the origin, 260 long · rope: 1 long, up from the origin · drum, lid: the winch's drum with its crank, the hatch's lid lying shut
+ *   ladder               the rope ladder, its top at the origin, 260 long · rope: 1 long, up from the origin · drum, lid: the winch's drum with its crank, the hatch's lid lying shut, its hinges at the origin along x
  *   bell                 hanging from the origin · shutter(i): one window's shutter, facing +z
  *   treasure(i)          0 torch (its beam along +z), 1 slingshot, 2 alarm clock · acorn · beam: a cone of light along +z, 1 long
  *   ant(k)               { body, legs: [two sets] } · dart(i): a paper plane
@@ -20,7 +20,7 @@ const lathe = (points, n = 26) => new THREE.LatheGeometry(points.map(([r, y]) =>
 
 export const ladder = () => smooth('ladder', () => [...[-1, 1].map(s => p(tube([[s * 38, 0, 0], [s * 40, -90, 4], [s * 38, -180, -3], [s * 40, -260, 0]], 3.6, 20, 7), ROPE)), ...Array.from({ length: 8 }, (_, i) => p(cyl(4.6, 4.6, 92, 10), i % 2 ? PINE : OAK, 0, -14 - i * 33, 0, { rz: Math.PI / 2 }))]);
 export const drum = () => smooth('drum', () => [p(cyl(24, 24, 78, 24), PINE, 0, 0, 0, { rz: Math.PI / 2 }), ...Array.from({ length: 9 }, (_, i) => p(new THREE.TorusGeometry(26, 3.4, 7, 26), ROPE, -28 + i * 7, 0, 0, { ry: Math.PI / 2 })), p(cyl(5, 5, 130, 12), STEEL, 0, 0, 0, { rz: Math.PI / 2 }), p(cushion(8, 62, 10, 3), STEEL, 66, 26, 0), p(cyl(7, 7, 34, 14), RED, 82, 54, 0, { rz: Math.PI / 2 })]);
-export const lid = () => smooth('lid', () => [...[0, 1, 2, 3].map(i => p(cushion(43, 9, 172, 3), i % 2 ? PINE : OAK, (i - 1.5) * 44, 8, 0)), ...[-50, 50].map(z => p(cushion(176, 8, 16, 3), 0x9a8468, 0, 15, z))]);
+export const lid = () => smooth('lid', () => [...[0, 1, 2, 3].map(i => p(cushion(43, 9, 172, 3), i % 2 ? PINE : OAK, (i - 1.5) * 44, 8, 92)), ...[42, 142].flatMap(z => [15, 1].map(y => p(cushion(176, 8, 16, 3), 0x9a8468, 0, y, z))), p(new THREE.TorusGeometry(10, 2.6, 8, 18), 0xb9c2c8, 0, 0, 162)]);
 export const rope = () => smooth('rope', () => [p(new THREE.CylinderGeometry(3, 3, 1, 7).translate(0, 0.5, 0), ROPE)]);
 export const bell = () => smooth('bell', () => [p(lathe([[0, -14], [12, -16], [20, -26], [24, -50], [34, -66], [37, -68], [34, -71], [28, -64], [18, -46], [0, -30]]), BRASS), p(cyl(1.8, 1.8, 40, 8), DARK, 0, -56), p(ball(8), DARK, 0, -78), p(new THREE.TorusGeometry(8, 2.4, 8, 18), DARK, 0, -7), p(cyl(2, 2, 200, 6), ROPE, 0, 100), p(tube([[0, -84, 0], [3, -110, 0], [0, -134, 0]], 2.4, 8), RED), p(ball(6), RED, 0, -138)], { metalness: 0.4, roughness: 0.25 });
 export const shutter = i => smooth(`shutter${i}`, () => { const { w, h } = OPEN, C = [0x3f8f86, 0xd2643e, 0x4a78b4][i]; return [...[0, 1, 2, 3, 4].map(k => p(cushion(w / 5 - 2, h + 12, 9, 3), k % 2 ? C : new THREE.Color(C).multiplyScalar(0.86).getHex(), (k - 2) * w / 5, 0, 0)), ...[-70, 70].map(y => p(cushion(w + 4, 20, 8, 3), CREAM, 0, y, 7)), p(cushion(w * 0.9, 18, 8, 3), CREAM, 0, 0, 7, { rz: Math.atan2(140, w) }), ...[-1, 1].map(s => p(cyl(12, 12, 6, 20), DARK, s * w * 0.36, h / 2 + 22, 6, { rx: Math.PI / 2 })), ...[-1, 1].map(s => p(cushion(8, 34, 4, 2), DARK, s * w * 0.36, h / 2 + 6, 9))]; });

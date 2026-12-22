@@ -221,7 +221,7 @@ function digger({ path, tap }) {
         const a = Math.random() * Math.PI * 2, r = 70 + Math.random() * 60; // mud runs off
         emit(PUFF, group.position.x + Math.sin(a) * r, group.position.y + 12, group.position.z + Math.cos(a) * r, { vx: Math.sin(a) * 30, vy: 12, vz: Math.cos(a) * 30, g: 40, life: 0.8, s0: 3, s1: 11, color: Math.random() < 0.5 ? WATER : EARTH, a: 0.5 });
     };
-    const washNote = () => (!water.held ? 'Behind sand: fetch the garden hose from the tap' : water.high ? 'Too high: the water does not reach the ground' : !dry ? `Keep the water on the sand: ${Math.floor(wash * 100)}% washed away` : `Fly over the digger with the hose: ${Math.floor(wash * 100)}% washed away`);
+    const washNote = () => (!water.held ? 'Behind sand: fetch the garden hose from the tap' : water.high ? 'Too high: the water does not reach the ground' : !dry ? tr`Keep the water on the sand: ${Math.floor(wash * 100)}% washed away` : tr`Fly over the digger with the hose: ${Math.floor(wash * 100)}% washed away`);
     const over = { at: new THREE.Vector3(), label: 'Digger' }; // where to fly with the hose
     const fight = phases(() => unit.hp, [
         { note: () => tr`Armoured: shoot off its tracks (${alive(tracks)} left)`, aim: () => { const c = nearest(tracks); return c ? _v.copy(c.at) : mid(); }, done: () => !alive(tracks),

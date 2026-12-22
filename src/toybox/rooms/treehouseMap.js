@@ -23,7 +23,7 @@ export const TREEHOUSE = {
         id: 'toybox-treehouse', room: { min: [-HALL.x, F, -HALL.z], max: [HALL.x, F + HALL.h, HALL.z] }, floor: F, ceiling: F + HALL.h, flags: [],
         solids: [
             cyl('trunk', TRUNK.x, 0, TRUNK.z, TRUNK.r, HALL.h), { k: 'ybox', id: 'branch', c: [262, F + 420, 242], half: [130, 20, 22], yaw: -Math.PI / 4, m: HARD, hidden: true }, cyl('nest', HUT.nest[0], 442, HUT.nest[2], 62, 40, { m: SOFT }),
-            box('winch', HUT.winch[0], 0, HUT.winch[2], 110, 196, 70), box('hatch.lid', -250, 0, -470, 180, 150, 16),
+            box('winch', HUT.winch[0], 0, HUT.winch[2], 110, 196, 70),
             box('shelf', HUT.shelf[0], HUT.shelf[1] - 12, -530, 260, 12, 56), box('shelf.crates', -420, 0, -520, 230, 130, 76),
             box('table', -330, 112, 230, 230, 16, 150), box('table.crate', -330, 0, 230, 150, 112, 100), cyl('jar', -390, 128, 250, 24, 56), box('cake', -290, 128, 220, 70, 34, 60, { m: SOFT }), cyl('stump.a', -470, 0, 90, 44, 84), cyl('stump.b', -170, 0, 330, 44, 84),
             box('bed', 430, 0, 430, 290, 60, 200, { m: SOFT }), box('pillow', 520, 60, 440, 80, 40, 150, { m: SOFT }), box('comics', 330, 0, -470, 130, 74, 100), box('chest', 480, 0, -430, 160, 116, 110), cyl('telescope', 440, 0, 60, 40, 60), cyl('telescope.foot', 440, 60, 60, 12, 150), box('telescope.tube', 455, 210, 60, 130, 34, 34),

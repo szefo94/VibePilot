@@ -189,7 +189,11 @@ async function kitchen() {
     await page.evaluate(() => { Object.assign(B, { k: () => B.T.run.room.kitchen, swat() { for (const u of B.airUnits) if (!u.isBoss && u.hp > 0) B.hit(u, 99); },
         async fire(at) { const { bullets } = await import('/src/entities/registry.js'), s = Object.assign(new THREE.Object3D(), { life: 5, velocity: new THREE.Vector3(), userData: {} }); s.position.copy(at); bullets.push(s); B.T.boss().tick(1); bullets.splice(bullets.indexOf(s), 1); } }); B.park = [300, 400, -420]; });
     await page.evaluate(() => B.run(1)); await shot('kitchen-1-steam', [300, 420, -420], [-100, 300, 300]);
+    // The handles (the end of each leaf that is not hinged): together in the middle of the window, then apart and in the room
+    const leaves = () => page.evaluate(() => B.k().sashes.map((o, i) => { o.updateMatrixWorld(true); const v = o.localToWorld(new THREE.Vector3(i ? 134 : -134, 0, 0)); return [Math.round(v.x), Math.round(v.z)]; })), shut = await leaves();
     const steam = await page.evaluate(async () => { const { scene } = await import('/src/core/scene.js'), fog = [scene.fog.density]; for (let i = 0; i < 3; i++) { await B.shoot(B.T.units().find(u => u.hp > 0).group.position.clone()); B.run(2.4); fog.push(scene.fog.density); } return { fog, task: B.T.run.task, vents: B.k().vents }; });
+    const wide = await leaves();
+    check('kitchen: the window is shut until its latch is hit, and then stands open', shut.every(([x, z], i) => x < -615 && Math.abs(z - (i ? 66 : 54)) < 4) && wide.every(([x, z], i) => x > -520 && (z - 60) * (i ? 1 : -1) > 100), { shut, wide });
     check('kitchen: kettle, window and hood each take a third of the steam', steam.fog.every((d, i) => !i || d < steam.fog[i - 1] - 0.0008) && steam.fog[3] < 0.0003 && steam.task === 1 && Object.values(steam.vents).every(Boolean), steam);
     const hood = await page.evaluate(() => { const p = { x: 0, y: 350, z: 520 }, q = { x: 0, y: 350, z: 100 }; B.k().draft(p, 1); B.k().draft(q, 1); return { over: p.y - 350, away: q.y - 350 }; });
     check('kitchen: from now on the hood pulls at what flies over the stove', hood.over > 20 && hood.away === 0, hood);

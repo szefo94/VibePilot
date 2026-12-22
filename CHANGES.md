@@ -12,6 +12,9 @@
 - **How it works** (`src/core/i18n.js`): the English text is the key, so the code still reads in English; `tr()` translates where a text is shown. A text without a translation appears in English. `npm run test:sim` lists missing ones (`tests/i18n.mjs`).
 - **Polish letters** for both game fonts, which lacked them: 16 glyphs each in `assets/fonts/`, built by `scripts/polish-fonts.py`.
 - In a multiplayer room each player reads the notices in their own language.
+### Toybox: what is opened starts shut, and what is shut starts open
+- **Kitchen:** the window's leaves were hung the wrong way round, so it stood open from the start. It is shut now, its panes misted over; the latch lets both leaves swing into the room, the steam goes out and the glass clears. The curtain and the herbs are out of their way.
+- **Tree house:** the hatch has one lid. It leans open on its hinges and swings shut when the ladder is up (before, a second one appeared out of nowhere), and the ladder is pulled up clear of it.
 
 ### Toybox: the attic's skylight and Count Brolly's ways
 - **The skylight is a real window:** an opening in the roof with a frame, and rain, clouds and lightning behind the glass from the first moment. Its latch turns, the leaf swings out over the roof, and the morning comes in through the open hole. Before, the leaf swung through the boards and was gone.

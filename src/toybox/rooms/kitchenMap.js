@@ -29,7 +29,7 @@ export const KITCHEN = {
             cyl('table', TABLE.x, TABLE.y - 16, TABLE.z, TABLE.r, 16), cyl('table.leg', TABLE.x, 0, TABLE.z, 34, TABLE.y - 16), cyl('table.foot', TABLE.x, 0, TABLE.z, 110, 24),
             ...chair(0, -330, -110, [-1, 0]), ...chair(1, 330, -160, [1, 0]), ...chair(2, 40, -420, [0, -1]),
             box('dresser', -560, 0, -430, 160, 280, 300), box('dresser.top', -600, 280, -430, 80, 270, 300), cyl('churn', -560, 0, -180, 56, 170), box('tiles.stove', 560, 0, -440, 160, 420, 280), cyl('basket', 560, 0, -210, 60, 90, { m: SOFT }),
-            box('sill', -616, 330, 60, 48, 14, 320), cyl('herb.a', -612, 344, -40, 22, 60, { m: SOFT }), cyl('herb.b', -612, 344, 170, 22, 60, { m: SOFT }), box('garlic', 250, 360, -574, 50, 180, 50, { m: SOFT }),
+            box('sill', -616, 330, 60, 48, 14, 416), cyl('herb.a', -612, 344, -122, 22, 60, { m: SOFT }), cyl('herb.b', -612, 344, 242, 22, 60, { m: SOFT }), box('garlic', 250, 360, -574, 50, 180, 50, { m: SOFT }),
         ],
     },
     sky: { fogDensity: 0.0001, horizon: 0xf2ead8, background: 0xf2ead8, light: { ambient: 0.24, hemi: [0xfff3da, 0x9a8a70, 0.52], sun: [0xffe6b8, 0.9], sunDir: [-0.66, 0.6, -0.12] } },
