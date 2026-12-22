@@ -109,6 +109,9 @@ async function weapons() {
     const yard = await open1('sandbox'), digger = await fire(yard, 1, boss, '40, 170, -260');
     check('the digger flings earth, and its tracks run', digger.seen === 1 && /^clod/.test(digger.toys[0]) && digger.ran, digger);
     await yard.context().close();
+    const park = await open1('playground'), wasp = await fire(park, 2, '(T, all) => all.find(u => !u.isBoss && u.hp > 0).group', '20, 40, 150');
+    check('a wasp shoots a barb', wasp.seen === 1 && wasp.toys[0].startsWith('barb'), wasp);
+    await park.context().close();
 }
 
 async function crashes() {

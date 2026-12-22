@@ -13,7 +13,7 @@
 import { bake, kitMaterial, part, profile } from '../core/meshkit.js';
 import { look, newLookMaterial } from '../core/skins.js';
 import { markShared } from '../core/utils.js';
-import { ballLook, balloonLook, cartridgeLook, clodLook, crownLook, diggerLooks, dockLook, heapLook, hoopLook, invaderLook, jackLooks, jamLook, lostLook, soldierLooks, swarmLook, switchLooks, tapLooks, truckAxleLook, truckGunLook, truckLook, vacuumLooks, waspLook } from './looks.js';
+import { ballLook, balloonLook, barbLook, cartridgeLook, clodLook, crownLook, diggerLooks, dockLook, heapLook, hoopLook, invaderLook, jackLooks, jamLook, lostLook, soldierLooks, swarmLook, switchLooks, tapLooks, truckAxleLook, truckGunLook, truckLook, vacuumLooks, waspLook } from './looks.js';
 
 const TAU = Math.PI * 2;
 const models = new Map();
@@ -73,6 +73,7 @@ export const jackGlove = () => loose(model('jack.glove', () => [p(ball(8), 0xfff
 // --- What is thrown: radius 1 ---
 export const BALLS = Object.freeze([0xe2322b, 0x2f7ae0, 0xf2b01e, 0x35a853]);
 export const juggleBall = i => loose(model(`juggle${i % BALLS.length}`, () => [p(ball(1), BALLS[i % BALLS.length])], () => ballLook(BALLS[i % BALLS.length])));
+export const barb = () => loose(model('barb', () => [p(cyl(0.1, 0.3, 2.6), 0x3a2110)], barbLook));
 export const clod = () => loose(model('clod', () => [p(ball(1, 7), 0x7d5a34)], clodLook));
 
 // --- The toy digger: origin on the ground under its middle ---
@@ -164,22 +165,32 @@ export function truckModel(i, plated = false) {
 export const TRUCK = Object.freeze({ gun: 47, muzzle: [0, 0, 24], wheel: 8 });
 const truckBody = (i, plated = false) => model(plated ? 'truckPlated' : `truck${i % 5}`, () => (plated ? [...truckParts(0).map(q => ({ ...q, color: q.color === 0xd8c08a || q.color === 0xf1ead9 || q.color === 0xd8413a ? 0x7d8894 : q.color })),
     ...[-1, 1].flatMap(s => [p(box(3, 26, 56), 0x9aa7b3, s * 14.5, 23, -1), ...[-20, -4, 12].map(z => p(ball(1.8, 6), 0x4a525a, s * 16.4, 31, z))]), p(box(27, 20, 3), 0x9aa7b3, 0, 20, 35)] : truckParts(i)), () => truckLook(i, plated));
-/** A wasp in its colours, and what beats its wings: { root, flap(t) }. */
+/** Her waist, where the tail with the sting turns; the sting's tip as the tail sees it. */
+const WASP = Object.freeze({ waist: [0, -1, -2], tip: [0, -6.4, -36] });
+/**
+ * A wasp in its colours: { root, body, flap(t), pose(curl, pitch, lunge), tip(out) }. flap beats her wings; pose swings her tail (`curl`
+ * radians, below 0 under her and forward), tips her about x and moves her along her front; tip says where the end of the sting is.
+ * `body` is all of her: what she wears goes there.
+ */
 export function wasp({ body = 0xf2b61d, stripe = 0x241c14 } = {}) {
-    const root = new THREE.Group();
-    root.add(model(`wasp${body}`, () => {
+    const root = new THREE.Group(), all = new THREE.Group();
+    let looks = null; const drawn = part => (looks ??= waspLook(body, stripe))[part];
+    root.add(all);
+    all.add(model(`wasp${body}`, () => {
         const out = [p(ball(8), body, 0, 0, 6, { sz: 1.15 }), p(ball(6.4), stripe, 0, 1, 17), p(cyl(1.4, 0.2, 9, 6), stripe, 0, -5, -31, { rx: -Math.PI / 2 - 0.25 })];
         [[8.4, -4], [9, -10], [8.2, -16], [6.4, -21], [4, -26]].forEach(([r, z], i) => out.push(p(cyl(r, r * 0.94, 6.4, 12), i % 2 ? stripe : body, 0, -i * 0.8, z, { rx: Math.PI / 2 })));
         for (const s of [-1, 1]) { out.push(p(ball(2.9, 8), 0xb3261e, s * 4.4, 2.6, 20), p(cyl(0.5, 0.5, 11, 4), stripe, s * 3, 8, 23, { rx: 0.7, rz: -s * 0.4 })); for (const z of [2, 7, 11]) out.push(p(cyl(0.6, 0.6, 13, 4), stripe, s * 8, -9, z, { rz: s * 0.6 })); }
         return out;
-    }, () => waspLook(body, stripe)));
+    }, () => drawn('fore')));
+    const tail = loose(model(`wasp.tail${body}`, () => [p(ball(9), body, 0, 0, -14)], () => drawn('tail')));
+    tail.position.set(...WASP.waist); all.add(tail);
     const wings = [-1, 1].map(s => {
         const w = new THREE.Mesh(models.get('wing') ?? models.set('wing', markShared(new THREE.CircleGeometry(1, 14).rotateX(-Math.PI / 2).scale(14, 1, 6).translate(14, 0, 0))).get('wing'),
             new THREE.MeshStandardMaterial({ color: 0xeaf6ff, transparent: true, opacity: 0.5, side: THREE.DoubleSide, roughness: 0.2, depthWrite: false }));
         w.position.set(s * 3, 8, 6); w.scale.x = s; w.userData.noHit = true;
-        root.add(w); return w;
+        all.add(w); return w;
     });
-    return { root, flap: t => wings.forEach((w, i) => { w.rotation.z = (i ? 1 : -1) * (0.25 + 0.75 * Math.sin(t * 1.9)); }) };
+    return { root, body: all, pose(curl, pitch, lunge) { tail.rotation.x = curl; all.rotation.x = pitch; all.position.z = lunge; }, tip(out) { tail.updateWorldMatrix(true, false); return out.set(...WASP.tip).applyMatrix4(tail.matrixWorld); }, flap: t => wings.forEach((w, i) => { w.rotation.z = (i ? 1 : -1) * (0.25 + 0.75 * Math.sin(t * 1.9)); }) };
 }
 /** One wasp of a swarm, a mesh to make many instances of: few triangles, no wings. */
 export const swarmWasp = () => model('wasp.swarm', () => [p(ball(8), 0xf2b61d)], () => swarmLook(0xf2b61d, 0x241c14));

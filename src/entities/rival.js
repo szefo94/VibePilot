@@ -29,7 +29,8 @@ import { pointsHit } from '../combat/hitShapes.js';
 import { missile as missileModel } from '../effects/projectileModels.js';
 import { beginHits } from '../combat/hits.js';
 import { canDamageGround, groundUnitWorldPos } from '../combat/damage.js';
-import { _bombBodyGeo, _napClusterOrbGeo, _napClusterOrbMat, bombMaterial } from '../combat/resources.js';
+import { createBombMesh, createCanisterMesh } from '../combat/resources.js';
+import { flareSalvo } from '../effects/ordnanceFx.js';
 import { spawnEnemyBullet } from '../combat/enemyBullets.js';
 import { damagePlayer } from '../combat/collision.js';
 import { createExplosion } from '../effects/effects.js';
@@ -127,7 +128,7 @@ const spWorld = {
     targetById,
     fallbackTarget: () => localTarget,
     *traffic(au) {
-        for (const other of airUnits) if (other !== au && other.hp > 0 && !other.proxy) yield other.group.position;
+        for (const other of airUnits) if (other !== au && other.hp > 0 && !other.proxy && !other.isBossPart) yield other.group.position;
         if (!state.isGameOver && !state._playerDown) yield plane.position;
         yield* trafficFn();
     },
@@ -135,13 +136,13 @@ const spWorld = {
     pickups: () => spPickups,
     *farmUnits() {
         for (const u of groundUnits) yield farmEntry(u, false);
-        for (const a of airUnits) yield farmEntry(a, true);
+        for (const a of airUnits) if (!a.isBossPart) yield farmEntry(a, true);
     },
     decoy(m) { m.target = null; }, // projectiles.js "no target" branch flies it straight on
     onContact(au, t) { if (t.local && !au.quiet) banner(`⚠ ACE ${au.callsign.toUpperCase()} — VISUAL CONTACT`, 'alert'); },
     onFlares(au) {
-        au.group.localToWorld(_tmp.set(4, -1, -2)); createExplosion(_tmp, 0.25);
-        au.group.localToWorld(_tmp.set(-4, -1, -2)); createExplosion(_tmp, 0.25);
+        const from = { position: au.group.position, quaternion: au.group.quaternion, get speed() { return au.fl.speed; } };
+        flareSalvo(() => (au.hp > 0 && !au.crashed ? from : null));
     },
     fireGun(au, t, muzzle, aim, damage) {
         au.firingAt = performance.now(); // multiplayer shows the ace's tracers
@@ -165,8 +166,7 @@ const spWorld = {
     },
     launchMissile,
     dropBomb(au, weapon, pos, vel) {
-        const mesh = weapon === 'bomb' ? new THREE.Mesh(_bombBodyGeo, bombMaterial) : new THREE.Mesh(_napClusterOrbGeo, _napClusterOrbMat);
-        if (weapon === 'napalm') mesh.scale.setScalar(2.2);
+        const mesh = weapon === 'bomb' ? createBombMesh() : createCanisterMesh();
         mesh.position.copy(pos);
         scene.add(mesh);
         const v = vel.clone();
@@ -181,7 +181,7 @@ const spWorld = {
         _tmp2.set(1, 0, 0).applyQuaternion(au.group.quaternion);
         const pts = [[pos, 4], [_hitA.copy(pos).addScaledVector(_tmp2, span), 2.5], [_hitB.copy(pos).addScaledVector(_tmp2, -span), 2.5]];
         for (const other of airUnits) {
-            if (other === au || other.proxy || !(other.hp > 0)) continue;
+            if (other === au || other.proxy || other.isBossPart || !(other.hp > 0)) continue;
             if (pointsHit(other.group, pts)) return other;
         }
         return null;
@@ -325,7 +325,7 @@ function updateAceBombs(dt) {
         if (b.v.lengthSq() > 1e-6) b.mesh.lookAt(_tmp.copy(p).add(b.v));
         if (!burst) continue;
         scene.remove(b.mesh); aceBombs.splice(i, 1);
-        createExplosion(p, b.weapon === 'napalm' ? 1.6 : 1.2);
+        createExplosion(p, b.weapon === 'napalm' ? 1.6 : 1.2, b.weapon);
         blast = beginHits(b.weapon, { shooter: b.owner });
         bombBlast(b, spWorld);
         const { xp } = blast.finish();

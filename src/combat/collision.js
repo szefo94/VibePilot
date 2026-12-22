@@ -64,9 +64,8 @@ function segmentDistSq(a, b, c) {
 // Swept bullet test: the segment travelled since the last update, so fast bullets can't skip thin targets
 const bulletDistSq = (b, c) => b.prevPosition ? segmentDistSq(b.prevPosition, b.position, c) : b.position.distanceToSquared(c);
 
-// Return a player bullet (and its tracer) to the pool
+// Return a player bullet to the pool
 export function removeBullet(b, index) {
-    if (b.tracer) { scene.remove(b.tracer); b.tracer.geometry.dispose(); b.tracer = null; }
     scene.remove(b); _playerBulletPool.push(b); bullets.splice(index, 1);
 }
 
@@ -319,7 +318,7 @@ export function resolveCollisions() {
             if (au.hp > 0 && pointsHit(au.group, planePts)) { // nose, tail, fin and wingtips against its real shape
                 // Direct impact: the other aircraft goes down too (a proxy is owned elsewhere: tell its owner)
                 if (au.proxy) au.proxy.ram?.();
-                else if (au.isBoss) { /* a boss shrugs it off */ }
+                else if (au.isBoss || au.isBossPart) { /* a boss shrugs it off */ }
                 else { runHooks('unitHit', au, au.hp, 'missile'); if (au.isRival) au.crashed = true; au.hp = 0; destroyAirUnit(au, { reward: false }); }
                 triggerGameOver(); break;
             }
@@ -372,7 +371,7 @@ export function resolveCollisions() {
                 // The bullet's path this step against the unit's real shape (combat/hitShapes.js)
                 if (segmentHits(au.group, b.prevPosition ?? b.position, b.position, b.userData.collisionRadius + 0.4)) {
                     removeBullet(b, i); hit = true;
-                    const hits = beginHits('bullet'); hits.damage(au, b.userData.damage); hits.finish();
+                    const hits = beginHits('bullet'); hits.damage(au.partNear?.(b.prevPosition ?? b.position, b.position, b.userData.collisionRadius + 0.4) ?? au, b.userData.damage); hits.finish(); // beside a boss's open part: the part
                 }
             } else {
                 // Ground unit — ineligible units (protected, bomb-only) don't stop bullets

@@ -6,7 +6,8 @@
 // a latched minion off after SHAKE_AFTER frames, and swerves (ORBIT.swerve) while tentacles are telegraphed. Crashes
 // (flying into the boss) are counted apart, not as HP lost. When a beam or fire breath is
 // telegraphed (charging) or firing it reacts like a player who reads the warning line: full speed and a change of
-// height (ORBIT.dodge). No other dodging. It fires gun
+// height (ORBIT.dodge). No other dodging. While the boss is guarded (entities/bossPhases.js) it aims at the nearest part
+// that can be hurt, and flies round to its back (ORBIT.behind) when the parts are there. It fires gun
 // bursts with AIM.jitter of aim error per round while it has the boss in its sights (AIM.on s of every AIM.on + AIM.off)
 // and launches missiles then whenever they are loaded. It takes every real
 // boss attack (nothing else shoots: aces, waves and ground fire are held); HP lost is summed (the plane is refilled so it never goes down) and shown as a share of its max HP.
@@ -20,7 +21,7 @@ const arg = (name, def) => { const i = process.argv.indexOf(`--${name}`); return
 const LEVELS = arg('levels', '1,5').split(',').map(Number), CAP = Number(arg('cap', 180)), SEED = Number(arg('seed', 7));
 const ONLY = arg('bosses', ''), RUNS = Number(arg('runs', 3));
 const FLARE_AT = 350, SHAKE_AFTER = 120;
-const ORBIT = { radius: 260, speed: 0.55, dodge: { speed: 0.8, climb: 25 }, swerve: 70, above: 30 }, AIM = { jitter: 0.035, on: 4, off: 4 }, MISSILE_EVERY = 90; // on/off: seconds with the boss in the sights, then manoeuvring
+const ORBIT = { radius: 260, speed: 0.55, dodge: { speed: 0.8, climb: 25 }, swerve: 70, above: 30, behind: { radius: 170, speed: 0.9 } }, AIM = { jitter: 0.035, on: 4, off: 4 }, MISSILE_EVERY = 90; // on/off: seconds with the boss in the sights, then manoeuvring
 
 const web = await startServer(0);
 const browser = await chromium.launch({ executablePath: process.env.BROWSER_PATH || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -60,7 +61,7 @@ if (ORDNANCE) {
                 const au = B.spawnBoss(kind);
                 if (!au) return { kind, note: 'no spot on this map' };
                 for (let f = 0; f < 260; f++) { plane.position.set(au.group.position.x + 900, 140, au.group.position.z); simulate(1); }
-                au.boss.attackIn = 1e9; au.boss.def = { ...au.boss.def, speed: 0 }; // holds still and holds its fire
+                au.boss.phases._debugFinish(); au.boss.attackIn = 1e9; au.boss.def = { ...au.boss.def, speed: 0 }; // holds still and holds its fire
                 const g = au.group.position;
                 const above = () => { plane.position.set(g.x, Math.min(ceilingLevel - 6, g.y + 45), g.z); plane.quaternion.identity(); state.speed = 0.05; plane.updateMatrixWorld(true); };
                 const measure = (fire, frames) => { const hp = au.hp; fire(); for (let f = 0; f < frames; f++) { above(); simulate(1); state.isGameOver = false; } return hp - au.hp; };
@@ -70,7 +71,7 @@ if (ORDNANCE) {
                 const salvo = measure(() => { plane.position.set(g.x + 200, g.y + 50, g.z); /* high enough that the missiles' first drop clears the sea */ plane.lookAt(g); plane.updateMatrixWorld(true); W.fireMissile(); }, 200);
                 const maxHp = au.maxHp;
                 const { beginHits } = await import('./src/combat/hits.js');
-                for (let k = 0; k < 2 && airUnits.includes(au); k++) { const h = beginHits('missile'); h.damage(au, au.hp + 1); h.finish(); state.isGameOver = false; simulate(1); }
+                for (let k = 0; k < 2 && airUnits.includes(au); k++) { const h = beginHits('missile'); au.boss.phases._debugFinish(); h.damage(au, 4 * au.hp + 4); h.finish(); state.isGameOver = false; simulate(1); }
                 for (let f = 0; f < 60; f++) { state.isGameOver = false; simulate(1); } // a crash must not stop the boss being cleared
                 return { kind, level: window.__progress.level, maxHp, bomb, napalm, salvo };
             }, kind);
@@ -108,23 +109,29 @@ for (const level of LEVELS) {
             state.planeHP = state.maxHP; state._graceTimer = 0;
             for (const k of ['gun', 'missile', 'flare']) { state[`${k}Ammo`] = state[`${k}MaxAmmo`]; state[`${k}ReloadTimer`] = 0; }
             let a = Math.random() * Math.PI * 2, lost = 0, frames = 0, shots = 0, cd = 0, mcd = 30;
-            let dodgeY = 0, dodgeSide = 0, latched = 0, swerve = 0, crashes = 0;
+            let dodgeY = 0, dodgeSide = 0, latched = 0, swerve = 0, crashes = 0, radius = ORBIT.radius, way = 1;
+            const stages = []; // seconds at which each stage of its fight was over
             const by = {}; // HP lost by what the boss was doing (shots in flight count for the attack under way)
             const g = au.group.position;
             for (; frames < CAP * 60 && airUnits.includes(au); frames++) {
-                const ray = !!au.boss.beam, speed = ray ? ORBIT.dodge.speed : ORBIT.speed; // a beam / breath charging or firing: dodge
+                const ray = !!au.boss.beam, ph = au.boss.phases, rear = ph.turn < 1;
+                const speed = rear ? ORBIT.behind.speed : ray ? ORBIT.dodge.speed : ORBIT.speed; // a beam / breath charging or firing: dodge
                 dodgeY += ((ray ? ORBIT.dodge.climb * (dodgeSide = dodgeSide || (Math.random() < 0.5 ? -1 : 1)) : 0) - dodgeY) * 0.05;
                 if (!ray) dodgeSide = 0;
                 swerve += ((au.boss.attack === 'tentacles' ? ORBIT.swerve : 0) - swerve) * 0.04; // off the predicted line
-                const R = ORBIT.radius + swerve;
-                a += speed / R;
+                const R = (radius += ((rear ? ORBIT.behind.radius : ORBIT.radius) - radius) * 0.02) + swerve;
+                // its back is at angle `back` of this circle: to it and to and fro there; otherwise round and round
+                const back = Math.atan2(-Math.cos(au.group.rotation.y), -Math.sin(au.group.rotation.y)), off = Math.atan2(Math.sin(back - a), Math.cos(back - a));
+                if (rear && Math.abs(off) > 0.5) way = Math.sign(off); else if (!rear) way = 1;
+                a += way * speed / R;
                 const x = g.x + Math.cos(a) * R, z = g.z + Math.sin(a) * R;
                 const y = Math.min(ceilingLevel - 8, Math.max(g.y + ORBIT.above + dodgeY, heightAt(x, z) + 40));
                 plane.position.set(x, y, z); state.speed = speed;
-                plane.lookAt(x - Math.sin(a) * 50, y, z + Math.cos(a) * 50); // nose along its path (the way it is flying)
+                plane.lookAt(x - way * Math.sin(a) * 50, y, z + way * Math.cos(a) * 50); // nose along its path (the way it is flying)
                 plane.updateMatrixWorld(true);
                 const path = plane.quaternion.clone();
-                const faceBoss = () => { plane.lookAt(g); plane.updateMatrixWorld(true); };
+                const open = ph.parts.filter(u => !u.noLock).sort((p, q) => p.group.position.distanceToSquared(plane.position) - q.group.position.distanceToSquared(plane.position))[0];
+                const faceBoss = () => { plane.lookAt(open ? open.group.position : g); plane.updateMatrixWorld(true); };
                 const facePath = () => { plane.quaternion.copy(path); plane.updateMatrixWorld(true); };
                 const sights = (frames / 60) % (AIM.on + AIM.off) < AIM.on;
                 if (sights && --cd <= 0 && state.gunAmmo > 0) { // a gun round with aim error
@@ -142,16 +149,17 @@ for (const level of LEVELS) {
                 if (latched > SHAKE_AFTER) { M.shakeOff('local'); latched = 0; }
                 const hp = state.planeHP;
                 simulate(1);
+                while (stages.length < ph.stage) stages.push(Math.round(frames / 60));
                 if (state.isGameOver) { crashes++; state.isGameOver = false; state.planeHP = state.maxHP; continue; } // flew into it: not HP lost
                 if (state.planeHP < hp) { const d = hp - state.planeHP, k = au.boss.attack ?? 'shots/minions'; lost += d; by[k] = (by[k] ?? 0) + d; }
                 state.planeHP = state.maxHP; // never goes down: we only count
                 if (state.isGameOver) { state.isGameOver = false; }
             }
             const killed = !airUnits.includes(au);
-            if (!killed) { const { beginHits } = await import('./src/combat/hits.js'); for (let k = 0; k < 2 && airUnits.includes(au); k++) { const h = beginHits('missile'); h.damage(au, au.hp + 1); h.finish(); simulate(1); } }
+            if (!killed) { const { beginHits } = await import('./src/combat/hits.js'); for (let k = 0; k < 2 && airUnits.includes(au); k++) { au.boss.phases._debugFinish(); const h = beginHits('missile'); h.damage(au, 4 * au.hp + 4); h.finish(); simulate(1); } }
             for (let f = 0; f < 60; f++) simulate(1);
             const level = window.__progress.level, maxHP = window.__progress.maxHP;
-            return { kind, level, ttk: killed ? +(frames / 60).toFixed(1) : null, hpLostPct: Math.round(lost / maxHP * 100), maxHp: au.maxHp, shots, crashes,
+            return { kind, level, ttk: killed ? +(frames / 60).toFixed(1) : null, hpLostPct: Math.round(lost / maxHP * 100), maxHp: au.maxHp, shots, crashes, stages,
                 by: Object.fromEntries(Object.entries(by).map(([k, v]) => [k, Math.round(v / maxHP * 100)])) };
         }, { kind, CAP, ORBIT, AIM, MISSILE_EVERY, FLARE_AT, SHAKE_AFTER }));
         console.log(JSON.stringify(rows.at(-1)));

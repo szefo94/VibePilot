@@ -45,13 +45,13 @@
  * the first enterRoom, which by construction comes after worldReady.
  */
 import { holdShadows, scene } from '../../core/scene.js';
-import { disposeGroup } from '../../core/utils.js';
 import { _fenceRegistry, _flagMeshes, airUnits, baseMarkers, basesById, bombs, bullets, collectibles, enemies, groundUnits, markers, missiles, napalmBombs, napalmPatches, obstacles } from '../../entities/registry.js';
 import { tubes } from '../../entities/tubes.js';
 import { _searchlights } from '../../entities/fences.js';
 import { onHook } from '../../game/hooks.js';
 import { pauseLightBudget } from '../../effects/lightBudget.js';
 import { pauseFires } from '../../effects/fire.js';
+import { clearOrdnance } from '../../effects/ordnanceFx.js';
 import { createSolids, fanAngle } from '../../sim/solids.js';
 import { setMinimapLayer } from '../../ui/terrainMap.js';
 import { setRoomHold, setSolidWorld } from '../solidWorld.js';
@@ -90,14 +90,12 @@ function takeWhere(list, test) {
 
 /** Remove the player's shots in flight, as combat/projectiles.js removes each kind when it is spent. */
 function clearShots() {
-    for (const b of bullets.splice(0)) {
-        if (b.tracer) { scene.remove(b.tracer); b.tracer.geometry.dispose(); b.tracer = null; }
-        scene.remove(b);
-    }
+    for (const b of bullets.splice(0)) scene.remove(b);
     for (const b of bombs.splice(0)) scene.remove(b);
-    for (const m of missiles.splice(0)) { scene.remove(m); disposeGroup(m); }
-    for (const b of napalmBombs.splice(0)) { scene.remove(b); b.material.dispose(); }
-    for (const p of napalmPatches.splice(0)) { scene.remove(p.mesh); p.mesh.material.dispose(); }
+    for (const m of missiles.splice(0)) scene.remove(m);
+    for (const b of napalmBombs.splice(0)) scene.remove(b);
+    napalmPatches.length = 0;
+    clearOrdnance(); // scorch marks, burning ground, flares on their way out
 }
 
 /** The registries the island units live in, by the name `held` keeps them under (the order is the unpark's). */

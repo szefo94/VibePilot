@@ -486,7 +486,7 @@ export const MSG = Object.freeze({
                           //   won and the server pays COOP_XP.boss to every human (never s.xp). A defeat that does not count is not relayed;
                           //   in the boss wave neither is an s of null without one (the others keep their boss), and the host is told to
                           //   bring the boss back (HOST boss)
-    BOSS_HIT: 'bosshit',  // C→host { dmg, w } — a guest hit the boss: at most 300 a message and, per shooter, BOT_HIT_BUDGET_PER_S (server/sim/roomSim.mjs) a second
+    BOSS_HIT: 'bosshit',  // C→host { dmg, w, p? } — a guest hit the boss (p: the part of it, 0 … 15; src/entities/bossPhases.js): at most 300 a message and, per shooter, BOT_HIT_BUDGET_PER_S (server/sim/roomSim.mjs) a second
     MINION_ACT: 'minion', // C→host { hit: id } or { shake: true } — a guest shot a minion down / shook them off
     EVENT: 'event',       // C→S { text, hl } → others { from, text, hl } — a gameplay notification to show with the player's name
     ACTION: 'action',     // reserved: client → host { kind, ... }

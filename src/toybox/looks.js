@@ -102,16 +102,19 @@ export const diggerLooks = lazyLooks(() => {
 // --- The wasp: glossy and furry, its stripes in the colours asked for --------------------------------------------------------------------
 export const waspLook = (body, stripe) => {
     const banded = ([, , z]) => (Math.sin((z + 2) * 0.98) > -0.05 ? body : stripe);
-    return [
-        P(rounded([{ z: 0.6, w: 1.8, top: 1.4, bottom: -2.2 }, { z: -3, w: 7.6, top: 7, bottom: -7.8 }, { z: -9, w: 9.2, top: 8, bottom: -10 }, { z: -17, w: 8, top: 5.8, bottom: -9.8 }, { z: -24, w: 5, top: 1.8, bottom: -8 }, { z: -29, w: 1.8, top: -2.2, bottom: -6 }], { seg: 18, rings: 32 }), banded, SLIME), thorn([0, -4.4, -29], [0, -0.3, -1], 9, 1.2, 0x18110c, 0.15, [0, -1, 0], CHITIN, 10),
+    return { fore: [
         P(ball(8, 1, 1, 1.15, 22, 16).translate(0, 0, 6), smooth(([x, y, z]) => mix(stripe, body, 0.5 + noise([x, y, z], 2.6) * 0.5 + (y > 3 ? 0.3 : -0.2))), CLOTH), ...range(28, i => { const a = i * 2.4, y = 1 - (i + 0.5) / 28 * 1.3, r = Math.sqrt(1 - y * y), d = [Math.cos(a) * r, y, Math.sin(a) * r]; return thorn([d[0] * 7, d[1] * 7, 6 + d[2] * 8], d, 3.2, 1.3, i % 3 ? body : stripe, 0, undefined, CLOTH, 4); }),   // fur
         P(at(ball(6.4, 1.06, 1, 0.92, 22, 16), 0, 1, 17), smooth(([x, y]) => (y < -0.5 + Math.abs(x) * 0.4 && y > -4 ? body : stripe)), SLIME),
         ...SIDES.flatMap(s => [
             P(at(ball(3.5, 0.75, 1.25, 0.9, 16, 12).rotateZ(-s * 0.35), s * 4.4, 2.6, 19), 0xb3261e, CHROME), P(at(ball(0.9), s * 4.6, 4.8, 21.6), 0xffd0c8, PLAIN), P(pipe([[s * 2, 6, 20], [s * 4.4, 11, 24], [s * 6.6, 12.4, 29]], t => 0.62 - t * 0.2, 5, 6), stripe, CHITIN), P(at(ball(1), s * 6.6, 12.4, 29.2), stripe, CHITIN), thorn([s * 1.8, -3.6, 21], [-s * 0.2, -0.7, 0.7], 3.8, 0.9, 0x3a1c10, 0.5, [-s, 0, 0], CHITIN),
             ...[2, 7, 11].flatMap((z, i) => [P(pipe([[s * 5.4, -4, z], [s * 10, -5.4, z + (i - 1) * 2], [s * 11.6, -11, z + (i - 1) * 4.4], [s * 12.6, -15.4, z + (i - 1) * 5]], t => 0.95 - t * 0.6, 5, 7), smooth(([, y]) => mix(stripe, body, y < -9 ? 0.8 : 0)), CHITIN)]), P(at(ball(1.8), s * 3.4, 7, 5.6), stripe, CHITIN),
         ]),
-    ];
+    ], tail: [ // by itself, about the waist (models.js WASP): it swings under her when she stings
+        P(rounded([{ z: 0.6, w: 1.8, top: 1.4, bottom: -2.2 }, { z: -3, w: 7.6, top: 7, bottom: -7.8 }, { z: -9, w: 9.2, top: 8, bottom: -10 }, { z: -17, w: 8, top: 5.8, bottom: -9.8 }, { z: -24, w: 5, top: 1.8, bottom: -8 }, { z: -29, w: 1.8, top: -2.2, bottom: -6 }], { seg: 18, rings: 32 }), banded, SLIME), thorn([0, -4.4, -29], [0, -0.3, -1], 9, 1.2, 0x18110c, 0.15, [0, -1, 0], CHITIN, 10),
+    ].map(({ geo, ...rest }) => ({ geo: at(geo, 0, 1, 2), ...rest })) };
 };
+/** What she shoots: a barb with a drop of venom, along +y. */
+export const barbLook = () => [thorn([0, -0.9, 0], [0, 1, 0], 2.7, 0.3, 0x3a2110, 0, undefined, CHITIN, 8), P(at(ball(0.46, 1, 1.35, 1, 14, 10), 0, -0.75, 0), 0xd8ff3a, LAMP), P(at(ball(0.2), 0, -1.55, 0), 0xb4ee2a, LAMP)];
 /** The same wasp for a swarm of ninety: its shape and stripes, no more. */
 export const swarmLook = (body, stripe) => [
     P(rounded([{ z: 0, w: 4, top: 4, bottom: -4 }, { z: -6, w: 8.6, top: 7.6, bottom: -9.2 }, { z: -16, w: 8, top: 6, bottom: -9.8 }, { z: -26, w: 3.6, top: 0.4, bottom: -7.2 }], { seg: 9, rings: 9 }), ([, , z]) => (Math.floor((z + 40) / 4.4) % 2 ? body : stripe), CHITIN), P(ball(8, 1, 1, 1.15, 9, 6).translate(0, 0, 6), mix(stripe, body, 0.7), CLOTH), P(at(ball(6.4, 1, 1, 1, 8, 6), 0, 1, 17), stripe, CHITIN),

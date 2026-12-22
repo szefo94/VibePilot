@@ -12,7 +12,12 @@
  *   aceLevelUp  (ace)        an ace gained a level (entities/rival.js rewardAce)
  *   aceDropped  (ace, weapon, pos, velocity)  an ace released a bomb or napalm (entities/rival.js)
  *   aceImpact   (weapon, pos)        an ace's bomb or napalm hit the ground
- *   bossEvent   (event, boss)        Freaky mode: 'spawn' · 'enrage' · 'leaving' · 'escape' · 'defeat' (entities/bosses.js)
+ *   bossEvent   (event, boss)        Freaky mode: 'spawn' · 'enrage' · 'leaving' · 'escape' · 'defeat' (entities/bosses.js);
+ *                                    'part' · 'stage' (with its banner) · 'guard' · 'blocked' (entities/bossPhases.js)
+ *   questEvent  (event, quest)       the Plot (game/quests.js): 'start' · 'progress' · 'complete' · 'arcComplete' · 'bossReturn' · 'call' · 'stop';
+ *                                    quest.say = what is said, lines [speaker, mood, text]
+ *   talk        (event, face)        the comms panel (ui/questHud.js): 'open' a speaker comes on · 'syllable' its mouth opens · 'close';
+ *                                    face = a FACES key of ui/portraits.js
  *   playerFired (weapon, detail)  the player fired: 'gun' | 'missile' | 'bomb' | 'napalm' | 'flare' (combat/weapons.js);
  *                            detail holds live/scratch vectors — read them immediately, don't keep them
  *   playerKill  (target, weapon, kind)  a rewarded kill by this player, after it is applied: kind 'unit' | 'ace'
@@ -22,6 +27,7 @@
  *   gameOver    ({ victory, aces })  a single-player run ended: shot down or mission complete; aces = aces downed
  *                            on this page so far (game/gameOver.js)
  *   cosmeticsChanged (cosmetics)  the Hangar saved a new look for the pilot (ui/hangar.js, 03-06)
+ *   talk        (event, face)  the radio panel: 'open' · 'syllable' (a mouth opens) · 'close' (audio/director.js gives it a voice)
  *   matchPhase  (phase, m)   a multiplayer match changed phase: warmup · live · results (mp/match.js)
  */
 const lists = new Map();

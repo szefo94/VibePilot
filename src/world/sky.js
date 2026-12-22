@@ -13,6 +13,8 @@ import { onSettingChange, settings } from '../core/settings.js';
 import { waterUniforms } from './water.js';
 import { plane } from '../player/plane.js';
 import { updateForests } from './forests.js';
+import { updateGroves } from './groves.js';
+import { setCloudShade, updateLand } from './landMesh.js';
 import { colorModeEnabled } from '../effects/colorMode.js';
 
 const PRESETS = {
@@ -92,7 +94,7 @@ export function applyTimeOfDay(key) {
 }
 function applyPreset(P) {
     uniforms.uZenith.value.set(P.zenith); uniforms.uHorizon.value.set(P.horizon); uniforms.uHaze.value.set(P.haze);
-    uniforms.uMountain.value.set(P.mountain); uniforms.uCloud.value.set(P.cloud); uniforms.uClouds.value = P.clouds; uniforms.uStars.value = P.stars;
+    uniforms.uMountain.value.set(P.mountain); uniforms.uCloud.value.set(P.cloud); uniforms.uClouds.value = P.clouds; uniforms.uStars.value = P.stars; setCloudShade(P.clouds * 0.5);
     uniforms.uSunDir.value.set(...P.sunDir).normalize(); uniforms.uDisc.value.set(P.disc); uniforms.uGlow.value.set(P.glow); uniforms.uDiscSize.value = P.discSize;
     scene.fog.color.set(P.horizon); scene.fog.density = P.fogDensity;
     if (!colorModeEnabled()) scene.background = new THREE.Color(P.horizon); // colour mode keeps its own black background
@@ -127,6 +129,8 @@ export function updateSky(rawDelta) {
     dome.visible = (!held || !!held.dome) && !colorModeEnabled();
     aimSun(uniforms.uSunDir.value, plane.position, camera.getWorldDirection(_ahead).setY(0).normalize());
     updateForests(uniforms.uTime.value, !held);
+    updateGroves(uniforms.uTime.value, camera, !held);
+    if (!held) updateLand(uniforms.uTime.value, camera, uniforms.uSunDir.value);
 }
 
 onSettingChange((key, value) => { if (key === 'timeOfDay') applyTimeOfDay(value); });

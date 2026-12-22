@@ -105,6 +105,8 @@ const SETTINGS_AUDIT = [
     // Sound — the audio module's master level
     { key: 'volume', def: 0.9, to: 0.35, by: 'range', was: 0.9, now: 0.35, loaded: 0 }, // 0 after the reload: muted by then
     { key: 'muted', def: false, to: true, by: 'check', was: 0.9, now: 0 },
+    { key: 'musicVolume', def: 0.6, to: 0.25, by: 'range', was: 0.6, now: 0.25 },                        // audio/mixer.js reads both as they are
+    { key: 'effectsVolume', def: 1, to: 0.5, by: 'range', was: 1, now: 0.5 },
     // Game
     { key: 'difficulty', def: 'normal', to: 'hard', by: 'select', was: 'normal/normal', now: 'hard/hard' }, // difficulty()'s preset / the start menu's pressed button
     { key: 'aceHunt', def: true, to: false, by: 'check', was: true, now: false },                        // entities/rival.js rivalStatus().hunt
@@ -165,6 +167,8 @@ const AUDIT_PAGE = async () => {
     const live = {
         volume: () => audio._masterLevel?.() ?? null,
         muted: () => audio._masterLevel?.() ?? null,
+        musicVolume: () => S.settings.musicVolume,
+        effectsVolume: () => S.settings.effectsVolume,
         difficulty: () => `${Object.keys(DIFFICULTY_PRESETS).find(k => DIFFICULTY_PRESETS[k] === S.difficulty())}/${[...document.querySelectorAll('#start-menu [data-action="difficulty"][aria-pressed="true"]')].map(b => b.dataset.value).join()}`,
         aceHunt: () => rival.rivalStatus().hunt,
         freakyMode: () => ['plot', 'conquest'].map(m => document.querySelector(`#start-menu [data-action="mode"][data-value="${m}"]`)?.getAttribute('aria-pressed')).join('/'), // the start menu's Plot / Conquest cards
@@ -1468,7 +1472,7 @@ const probes = {
         });
         const shown = () => page.evaluate(() => !document.getElementById('settings-dialog').hidden);
         const fits = f => f.firstScreen && f.open.sound && f.open.game && !f.open.display && f.folded <= 0 && f.unfolded <= 0 && f.lost.length === 0
-            && f.settings === 15 && f.fields >= 28 && f.headers.length === 4 && f.headers.every(h => h >= 40) && f.done;
+            && f.settings === 17 && f.fields >= 28 && f.headers.length === 4 && f.headers.every(h => h >= 40) && f.done;
 
         await worldReady(page);
         await openSettings();
@@ -2332,11 +2336,40 @@ const probes = {
             await worldReady(page);
             seen.push(await page.evaluate(async () => {
                 const { groundUnits, obstacles } = await import('./src/entities/registry.js'), { quality } = await import('./src/core/quality.js'), { forestStats } = await import('./src/world/forests.js');
-                return { level: quality().name, at: groundUnits.concat(obstacles).map(u => `${u.position.x.toFixed(2)},${u.position.z.toFixed(2)}`).join(';'), trees: forestStats().trees };
+                return { level: quality().name, at: groundUnits.concat(obstacles).map(u => `${u.position.x.toFixed(2)},${u.position.z.toFixed(2)}`).join(';'), trees: forestStats().trees + (await import('./src/world/groves.js')).groveStats().trees };
             }));
         }
         const [low, medium, high] = seen;
         return { levels: seen.map(s => s.level), trees: seen.map(s => s.trees), units: low.at.split(';').length, pass: seen.map(s => s.level).join() === 'low,medium,high' && low.at.length > 100 && low.at === medium.at && low.at === high.at && low.trees < medium.trees && medium.trees < high.trees };
+    },
+    // The single-player islands: bases stand where the old generator has them; units stand on level ground, nothing floats inside a hill, the
+    // drawn ground is the ground the plane meets, and the land is the same on every graphics level
+    async newLand(page) {
+        const load = async query => {
+            await page.goto(page.url().replace(/\?.*$/, `?autostart&seed=4242${query}`), { waitUntil: 'load' });
+            await worldReady(page);
+            return page.evaluate(async () => {
+                const { terrainFields, heightAt, TERRAIN } = await import('./src/world/terrain.js'), { placementReport } = await import('./src/world/populate.js'), R = await import('./src/entities/registry.js');
+                const { waterLevel } = await import('./src/config.js'), { islets } = await import('./src/world/world.js'), { groveStats } = await import('./src/world/groves.js');
+                const p = new THREE.Vector3(), uneven = [], fields = terrainFields();
+                for (const u of R.groundUnits) { u.getWorldPosition(p); if (p.y > waterLevel + 1 && Math.abs(heightAt(p.x, p.z) - TERRAIN.surface - 0.6) > 0.7) uneven.push(+(heightAt(p.x, p.z) - TERRAIN.surface).toFixed(1)); }
+                const buried = [...R.collectibles, ...(R.markers ?? [])].filter(c => c.getWorldPosition(p).y < heightAt(p.x, p.z)).length;
+                let sum = 0, peak = 0, bad = 0, off = 0;
+                const crash = async () => { // under the highest ground
+                    const { plane } = await import('./src/player/plane.js'), { state } = await import('./src/state.js'), { simulate } = await import('./src/game/simulation.js');
+                    let top = { h: -99 };
+                    for (const f of fields) for (let k = 0; k < f.h.length; k++) if (f.h[k] > top.h) { const i = k % f.nx, c = f.cell ?? TERRAIN.cell; top = { h: f.h[k], x: f.x0 + i * c, z: f.z0 + (k - i) / f.nx * c }; }
+                    state._graceTimer = 0; plane.position.set(top.x, TERRAIN.surface + top.h - 0.5, top.z); simulate(1);
+                    return state.isGameOver;
+                };
+                for (const f of fields) for (let k = 0; k < f.h.length; k++) { if (!Number.isFinite(f.h[k])) bad++; peak = Math.max(peak, f.h[k]); sum = (sum * 31 + Math.round(f.h[k] * 100)) | 0; }
+                islets[0].mesh?.traverse(o => { const a = o.geometry?.attributes.position; if (a) for (let i = 0; i < 65 * 65; i += 7) if (a.getY(i) > waterLevel) off = Math.max(off, Math.abs(a.getY(i) - heightAt(a.getX(i), a.getZ(i)))); });
+                return { bases: placementReport.bases.map(b => `${b.kind}${Math.round(b.x)},${Math.round(b.z)}`).join(';'), cell: fields[0].cell ?? TERRAIN.cell, units: R.groundUnits.length, uneven, buried, bad, peak: Math.round(peak), sum, off: +off.toFixed(2), trees: groveStats().trees, crashed: await crash() };
+            });
+        };
+        const old = await load('&graphics=low&terrain=old'), low = await load('&graphics=low'), high = await load('&graphics=medium');
+        return { old: { cell: old.cell, trees: old.trees }, low: { ...low, bases: undefined }, high: { ...high, bases: undefined },
+            pass: old.cell === 12 && old.trees === 0 && low.cell === 4 && low.bases === old.bases && low.sum === high.sum && low.crashed && low.trees > 500 && high.trees > low.trees && !low.uneven.length && !low.buried && !low.bad && low.peak > 40 && low.peak < 110 && low.off < 0.05 };
     },
     // The map's edge turns the plane back instead of ending the run, from any angle and at full dive speed; then the pilot has it again
     edgeTurn: Object.assign(async page => {
@@ -2407,9 +2440,40 @@ const probes = {
             P.drawParticles(); const after = P.particleStats();
             for (let i = 0; i < 200; i++) P.explosion(plane.position, 1.8);
             P.drawParticles(); const flood = P.particleStats();
-            return { drawn, born, paused, after, flood, objects: scene.children.length - children, pass: drawn === 0 && born.alive && born.visible && paused.alive && !after.alive && !after.visible && flood.slots <= 3072 && scene.children.length === children };
+            return { drawn, born, paused, after, flood, objects: scene.children.length - children, pass: drawn === 0 && born.alive && born.visible && paused.alive && !after.alive && !after.visible && flood.slots <= P.MAX_PARTICLES && scene.children.length === children };
         });
     },
+    // The arsenal's look: nothing it draws comes from the map's random stream (but napalm's own spread), shots are no draw calls of
+    // their own, a fired pair leaves the plane, a dropped load ends as marks on the ground, and a world swap clears it all
+    arsenal: Object.assign(async page => {
+        await worldReady(page);
+        return page.evaluate(async () => {
+            const { state } = await import('./src/state.js'), W = await import('./src/combat/weapons.js'), { plane, corePlaneComponents } = await import('./src/player/plane.js'), R = await import('./src/entities/registry.js');
+            const { updateProjectiles } = await import('./src/combat/projectiles.js'), fx = await import('./src/effects/ordnanceFx.js'), S = await import('./src/effects/shots.js'), M = await import('./src/effects/groundMarks.js'), { waterLevel } = await import('./src/config.js');
+            const { createExplosion } = await import('./src/effects/effects.js'), { onRemoteFire, updateRemoteFx, clearRemoteFx } = await import('./src/mp/remoteFx.js'), { missile } = await import('./src/effects/projectileModels.js');
+            state.isPaused = true; for (const l of [R.enemyBullets, R.groundUnits, R.airUnits, R.enemies]) l.length = 0; // nobody in the way
+            const step = n => { for (let i = 0; i < n; i++) { updateProjectiles(1); fx.updateOrdnance(1); } };
+            plane.position.set(-1500, 60, -1500); plane.quaternion.identity(); plane.updateMatrixWorld(true); state.speed = 0.6;
+            // What the body draws at each load: fewer vertices with every pair gone, all of them again once drawn
+            const body = corePlaneComponents[0], g = body.geometry, drawn = [3, 2, 1, 0].map(n => { state.missileAmmo = n; body.onBeforeRender(null, null, null, g); const c = g.drawRange.count; body.onAfterRender(null, null, null, g); return c; }), restored = g.drawRange.count === Infinity;
+            state.missileAmmo = 3;
+            const random = Math.random; let taken = 0; Math.random = () => { taken++; return random(); };
+            for (let i = 0; i < 5; i++) W.fireBullet();
+            W.fireMissile(); W.dropBomb(); W.tryDeployFlares(); step(30);
+            const lit = R.missiles.every(m => m.userData.flame.visible && m.scale.x === 1); step(400);
+            const quiet = taken; Math.random = random;
+            W.dropNapalm(); S.drawShots();
+            const gel = { orbs: R.napalmBombs.length, streaks: S.shotStats().drawn, shells: fx.ordnanceStats().shells };
+            for (let i = 0; i < 400 && R.napalmBombs.length; i++) step(1);
+            const marks = M.markStats().marks;
+            createExplosion(plane.position.clone().setY(waterLevel), 1.4, 'bomb'); createExplosion(plane.position, 1.6, 'napalm');
+            for (const w of ['missile', 'bomb', 'napalm', 'flare']) onRemoteFire({ w, from: 'nobody', p: [0, 80, 0], p2: [3, 80, 0], d: [0, 0, 1], v: [0, 0, 0.6] });
+            for (let i = 0; i < 400; i++) { updateRemoteFx(1); fx.updateOrdnance(1); }
+            clearRemoteFx(); missile(0xff2233, 'y').userData.animate(0.1);
+            fx.clearOrdnance(); const left = { ...fx.ordnanceStats(), marks: M.markStats().marks, shots: R.bullets.length + R.bombs.length + R.missiles.length + R.napalmBombs.length };
+            return { drawn, restored, quiet, lit, gel, marks, left, pass: drawn.every((n, i) => n > 0 && (!i || n < drawn[i - 1])) && restored && quiet === 0 && lit && gel.orbs === 50 && gel.streaks >= 50 && gel.shells === 2 && marks > 3 && Object.values(left).every(n => n === 0) };
+        });
+    }, { query: '?autostart&seed=4242' }),
     // #11 destroying one tank must not dispose geometry shared with other tanks
     async sharedGeometry(page) {
         await worldReady(page);
@@ -2618,9 +2682,9 @@ const probes = {
         });
     },
     // #13 islet meshes match their polygons (not mirrored) and face up
-    // Islet terrain: a mesh per islet, beaches at sea level along the coastline, the mesh matches the collision
+    // The older islands (multiplayer, ?terrain=old): a mesh per islet, beaches at sea level along the coastline, the mesh matches the collision
     // heights, real mountains inland, and flying into a hillside ends the run
-    async islets(page) {
+    islets: Object.assign(async page => {
         await worldReady(page);
         return page.evaluate(async () => {
             const { islets } = await import('./src/world/world.js');
@@ -2648,7 +2712,7 @@ const probes = {
             return { islets: islets.length, meshes: islets.filter(i => i.mesh).length, coastDeviation: +coastDev.toFixed(2), matchRate: +matchRate.toFixed(3), peakAboveSea: +peak.toFixed(1), crashIntoHill: crashed, hillTop: +best.h.toFixed(1),
                 pass: islets.length > 0 && islets.every(i => i.mesh) && coastDev < 4 && matchRate > 0.95 && peak > 20 && crashed };
         });
-    },
+    }, { query: '?autostart&terrain=old' }),
     // #17 denied storage must not break startup or game over
     storageDenied: Object.assign(async page => {
         await worldReady(page);
@@ -3198,13 +3262,64 @@ const probes = {
                 await frames(2);
                 const frame = !document.getElementById('boss-frame').hidden && document.querySelector('#boss-frame .bf-name').textContent === au.boss.def.name;
                 const score0 = state.score;
-                for (let k = 0; k < 2 && airUnits.includes(au); k++) { const h = beginHits('missile'); h.damage(au, au.hp + 1); h.finish(); simulate(1); } // the phoenix rises once
+                for (let k = 0; k < 2 && airUnits.includes(au); k++) { au.boss.phases._debugFinish(); const h = beginHits('missile'); h.damage(au, 4 * au.hp + 4); h.finish(); simulate(1); } // the phoenix rises once
                 out[kind] = { second: !!second, phase: au.boss.phase, frame, gone: !airUnits.includes(au), paid: state.score > score0, cleared: B.bossStatus() === null };
             }
             const ok = Object.values(out).every(v => typeof v === 'object' && !v.second && v.frame && v.gone && v.paid && v.cleared);
             return { out, pass: ok && Object.keys(out).length === Object.keys(B.BOSS_TYPES).length };
         });
     },
+    // The phases of a boss fight (entities/bossPhases.js), every boss from full HP to its defeat: while it is guarded the body
+    // takes nothing and can't be locked, its parts can; a broken part is hidden and gone; the serpent's coils go in order;
+    // the HP only falls (but for the phoenix's rebirth); nothing of it is left behind
+    bossPhases: Object.assign(async page => {
+        await worldReady(page);
+        return page.evaluate(async () => {
+            const B = await import('./src/entities/bosses.js'), { PLANS } = await import('./src/entities/bossPhases.js'), { airUnits } = await import('./src/entities/registry.js');
+            const { beginHits } = await import('./src/combat/hits.js'), { simulate } = await import('./src/game/simulation.js'), { plane } = await import('./src/player/plane.js'), { state } = await import('./src/state.js');
+            const hit = (t, n) => { const h = beginHits('missile'), r = h.damage(t, n); h.finish(); return r; };
+            const out = {};
+            for (const kind of Object.keys(B.BOSS_TYPES)) {
+                const au = B.spawnBoss(kind); if (!au) { out[kind] = 'no spot'; continue; }
+                const run = n => { for (let f = 0; f < n; f++) { plane.position.copy(au.group.position).add(new THREE.Vector3(200, 60, 0)); simulate(1); state.isGameOver = false; } };
+                run(260); au.boss.attackIn = 1e9;
+                const bad = [], stages = new Set(); let broken = 0, last = au.hp, reborn = false;
+                const step = () => { run(1); if (au.boss.reborn && !reborn) reborn = true; else if (au.hp > last + 0.01) bad.push(`hp rose ${last} → ${au.hp}`); last = au.hp; };
+                for (let i = 0; i < 40 && airUnits.includes(au); i++) {
+                    const ph = au.boss.phases, parts = ph.parts; stages.add(`${reborn}${ph.stage}`);
+                    if (!parts.length) { if (ph.guarded) bad.push('guarded without parts'); if (au.noLock) bad.push('open but not lockable'); hit(au, 4 * au.hp + 4); step(); continue; }
+                    if (hit(au, 50) || !au.noLock) bad.push('guarded body takes damage');
+                    if (kind === 'serpent' && parts.length > 1 && hit(parts[1], 5)) bad.push('coil out of turn');
+                    if (!ph.note().length) bad.push('no note');
+                    const p = parts[0], node = p.node, was = au.hp;
+                    if (!hit(p, 5)) bad.push('part takes nothing');
+                    step(); if (Math.abs(was - 5 - au.hp) > 0.01) bad.push('part damage is not on the boss');
+                    hit(p, p.hp + 100); step(); broken++;
+                    if (node.visible || airUnits.includes(p)) bad.push('broken part is still there');
+                }
+                run(40);
+                const want = PLANS[kind].reduce((n, s) => n + (s.parts ?? 0), 0) + (kind === 'phoenix' ? 3 : 0);
+                out[kind] = { stages: stages.size, broken, want, bad: [...new Set(bad)], gone: !airUnits.includes(au), left: airUnits.filter(a => a.isBossPart).length };
+            }
+            return { out, pass: Object.values(out).every(o => typeof o === 'object' && o.gone && !o.left && !o.bad.length && o.broken === o.want) };
+        });
+    }, { query: '?autostart&invulnerable' }),
+    // A new host carries a boss on at the HP the server holds: the fight resumes in that stage, with the parts already paid for gone
+    bossPhasesResume: Object.assign(async page => {
+        await worldReady(page);
+        return page.evaluate(async () => {
+            const B = await import('./src/entities/bosses.js'), { airUnits } = await import('./src/entities/registry.js'), { simulate } = await import('./src/game/simulation.js');
+            const at = (kind, hp, o = {}) => {
+                const au = B.spawnBoss(kind, { hp, maxHp: 1000, escape: false, ...o }); if (!au) return null;
+                simulate(1);
+                const r = [au.boss.phases.stage, au.boss.phases.parts.length, Math.round(au.hp)].join();
+                airUnits.splice(airUnits.indexOf(au), 1); au.group.parent.remove(au.group); simulate(1);
+                return r;
+            };
+            const got = [at('kraken', 1000), at('kraken', 850), at('kraken', 600), at('zombot', 740), at('phoenix', 900), at('phoenix', 400, { reborn: true })];
+            return { got, left: airUnits.filter(a => a.isBossPart).length, pass: got.join(' ') === '0,4,1000 0,3,850 1,0,600 1,1,740 0,0,900 0,2,400' && !airUnits.some(a => a.isBossPart) };
+        });
+    }, { query: '?autostart&invulnerable' }),
     // Freaky mode quests: a quest chain starts; destroy quests use existing units, or spawn new ones when none are left
     async quests(page) {
         await worldReady(page);
@@ -3226,13 +3341,80 @@ const probes = {
             for (const u of groundUnits.filter(g => g.userData.type === 'destroyer')) killGroundUnit(u, { reward: false });
             for (const a of airUnits.filter(x => x.type === 'helicopter')) destroyAirUnit(a, { reward: false });
             const p = first.goal.point; plane.position.set(p.x, 40, p.z); run(2);
-            run(7 * 60);
+            for (let i = 0; i < 40 && Q.questStatus()?.step !== 1; i++) run(60); // the next quest waits until the radio has finished
             const second = Q.questStatus();
             const targets = second?.goal.targets ?? [];
             setSetting('freakyMode', false);
             const fresh = targets.every(t => t.userData.hp > 0 && t.userData.type === 'destroyer');
             return { first: first?.title, second: second?.title, unit: second?.goal.unit, spawned: targets.length, fresh,
                 pass: first?.goal.type === 'scout' && second?.goal.unit === 'destroyer' && targets.length === 2 && fresh };
+        });
+    },
+    // The Plot: ten chapters in a fixed order; every line has a known speaker, face and mood and fits the panel; a chapter flown
+    // to its end is saved, the finale is commented on as its stages fall, and the start menu offers only the chapters reached
+    async story(page) {
+        await worldReady(page);
+        return page.evaluate(async () => {
+            const Q = await import('./src/game/quests.js'), D = await import('./src/game/questData.js'), F = await import('./src/ui/portraits.js'), S = await import('./src/game/storySave.js');
+            const { onHook } = await import('./src/game/hooks.js'), { setSetting } = await import('./src/core/settings.js'), { simulate } = await import('./src/game/simulation.js');
+            const { BOSS_TYPES } = await import('./src/entities/bosses.js'), { PLANS } = await import('./src/entities/bossPhases.js'), { storageSet } = await import('./src/core/storage.js');
+            const { state } = await import('./src/state.js'), { airUnits } = await import('./src/entities/registry.js');
+            const bad = [], check = (lines, where) => { for (const [who, mood, text] of lines) if (!Object.hasOwn(D.SPEAKERS, who) || !Object.hasOwn(F.FACES, D.SPEAKERS[who].face) || !F.MOOD_NAMES.includes(mood) || !text || text.length > 150) bad.push(`${where}: ${who} ${mood} ${text}`); };
+            for (const a of D.ARCS) {
+                a.steps.forEach((vs, i) => vs.forEach(v => { check([...v.say, ...(v.after ?? [])], `${a.id} ${i}`); if (!v.after && v.goal.type !== 'boss') bad.push(`${a.id} ${i}: nothing said after it`); }));
+                const { stages, ...rest } = a.fight;
+                check([...a.outro, ...(a.recap ? [a.recap] : []), ...stages, ...Object.values(rest)], a.id);
+                if (!BOSS_TYPES[a.boss] || !PLANS[a.boss]) bad.push(`${a.id}: no boss ${a.boss}`);
+            }
+            const seen = [], calls = [];
+            onHook('questEvent', (e, q) => { if (e === 'start') seen.push(`${q.arcIndex}.${q.step}`); if (e === 'call') calls.push(q.say[0][2]); });
+            const run = n => { for (let i = 0; i < n; i++) simulate(1); };
+            const next = key => { for (let i = 0; i < 60 && seen.at(-1) !== key; i++) run(60); return seen.at(-1) === key; };
+            const damaged = ['{', '{"chapter":99,"best":-1,"act":"x"}', '[]'].map(v => { storageSet('vibepilot_story', v); return JSON.stringify(S.loadStory()); });
+            storageSet('vibepilot_story', '{"chapter":0,"best":0,"act":1}');
+            state.isPaused = true; // the page's own frames stand still: only run() moves the world
+            setSetting('freakyMode', true);
+            const order = [];
+            for (let step = 0; step < 4; step++) { order.push(next(`0.${step}`)); if (step < 3) Q._debugComplete(); }
+            // The finale: break the kaiju's plates, then the body
+            const boss = airUnits.find(a => a.isBoss); run(260);
+            for (const p of airUnits.filter(a => a.isBossPart)) p.hp = 0;
+            run(3);
+            const plates = calls.includes(D.ARCS[0].fight.stages[0][2]);
+            boss.hp = boss.maxHp * 0.4; run(3);
+            const enraged = calls.includes(D.ARCS[0].fight.enrage[2]);
+            const { beginHits } = await import('./src/combat/hits.js'), h = beginHits('missile'); h.damage(boss, boss.hp + 1); h.finish(); run(3);
+            const saved = S.loadStory(), chapter2 = next('1.0');
+            setSetting('freakyMode', false);
+            const skip = Q.chooseChapter(5), back = Q.chooseChapter(0), again = Q.storyStatus();
+            return { bad, chapters: D.ARCS.length, order, plates, enraged, saved, chapter2, damaged, skip, back, again, log: document.querySelectorAll('#story-log p').length,
+                pass: !bad.length && D.ARCS.length === 10 && order.every(Boolean) && plates && enraged && saved.chapter === 1 && saved.best === 1 && chapter2 && damaged.every(d => d === '{"chapter":0,"best":0,"act":1}') && !skip && back && again.chapter === 0 && again.best === 1 };
+        });
+    },
+    // The talking heads: the panel opens with a painted face, its mouth moves while the line types, story lines follow one another
+    async talkingHeads(page) {
+        await worldReady(page);
+        return page.evaluate(async () => {
+            const { runHooks, onHook } = await import('./src/game/hooks.js'), H = await import('./src/ui/questHud.js'), { ARCS } = await import('./src/game/questData.js'), { state } = await import('./src/state.js');
+            state.isPaused = true;
+            const el = document.getElementById('quest-comms'), c = el.querySelector('canvas'), events = [], names = [];
+            onHook('talk', (e, face) => events.push(`${e} ${face}`));
+            const ink = () => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) n = (n * 31 + d[i] * 7 + d[i + 1] * 3 + d[i + 2]) >>> 0; return n; };
+            const say = ARCS[0].steps[0][0].say;
+            runHooks('questEvent', 'call', { say });
+            const frames = new Set();
+            for (let i = 0; i < 40 * 30 && !el.hidden; i++) { H.updateQuestHud(1 / 30); if (i % 6 === 0 && frames.size < 30) frames.add(ink()); const n = el.querySelector('.qc-name').textContent; if (names.at(-1) !== n) names.push(n); }
+            // Small talk gives way to the story; a callout waits for it
+            const chat = H.radioChat({ name: 'ACE X', role: '', color: '#fff' }, 'Nice weather.');
+            runHooks('questEvent', 'call', { say: [say[1]] });
+            for (let i = 0; i < 3; i++) H.updateQuestHud(1 / 30);
+            const overChat = el.querySelector('.qc-name').textContent;
+            H.radioSay({ name: 'COMMAND', role: '', color: '#fff' }, 'Your nemesis is here.');
+            const waits = el.querySelector('.qc-name').textContent;
+            for (let i = 0; i < 15 * 30 && el.querySelector('.qc-name').textContent !== 'COMMAND'; i++) H.updateQuestHud(1 / 30);
+            const then = el.querySelector('.qc-name').textContent;
+            const out = { names, frames: frames.size, syllables: events.filter(e => e.startsWith('syllable')).length, opens: events.filter(e => e.startsWith('open')), closed: events.some(e => e.startsWith('close')), chat, overChat, waits, then };
+            return { ...out, pass: names.join() === 'COMMANDER COLE,DR. ELKE VOSS' && frames.size > 15 && out.syllables > 15 && out.opens.slice(0, 2).join() === 'open cole,open voss' && out.closed && chat && overChat === 'DR. ELKE VOSS' && waits === 'DR. ELKE VOSS' && then === 'COMMAND' };
         });
     },
     // Boss facing: a boss behind which the player sits turns round before it attacks; its head points along its aim
@@ -3288,7 +3470,7 @@ const probes = {
             const { simulate } = await import('./src/game/simulation.js'), { plane } = await import('./src/player/plane.js'), { airUnits } = await import('./src/entities/registry.js');
             const { beginHits } = await import('./src/combat/hits.js');
             const delta = (fn) => { const before = { ...soundCounts }; fn(); return Object.fromEntries(Object.entries(soundCounts).map(([k, v]) => [k, v - (before[k] ?? 0)]).filter(([, v]) => v)); };
-            const kill = au => { for (let k = 0; k < 2 && airUnits.includes(au); k++) { const h = beginHits('missile'); h.damage(au, au.hp + 1); h.finish(); simulate(1); } for (let f = 0; f < 60; f++) simulate(1); };
+            const kill = au => { for (let k = 0; k < 2 && airUnits.includes(au); k++) { au.boss.phases._debugFinish(); const h = beginHits('missile'); h.damage(au, 4 * au.hp + 4); h.finish(); simulate(1); } for (let f = 0; f < 60; f++) simulate(1); };
             const fight = (kind, attack, frames) => {
                 const au = B.spawnBoss(kind); if (!au) return { skipped: 'no spot' };
                 for (let f = 0; f < 260; f++) simulate(1);
@@ -3342,12 +3524,12 @@ const probes = {
             const hold = () => { plane.position.copy(from); plane.lookAt(g); plane.updateMatrixWorld(true); if (decoy) { decoy.group.position.copy(from).add(new THREE.Vector3(150, 0, 0)); decoy.group.updateMatrixWorld(true); } };
             hold();
             const fwd = plane.getWorldDirection(new THREE.Vector3());
-            const locked = C.lockTarget(plane.position, fwd), nearest = C.nearestAlive(plane.position, C.missileTargets());
+            const locked = C.lockTarget(plane.position, fwd), onBoss = locked === au || !!locked?.isBossPart, nearest = C.nearestAlive(plane.position, C.missileTargets());
             const hp0 = au.hp;
             W.fireMissile();
             for (let f = 0; f < 240; f++) { hold(); simulate(1); }
             const hit = hp0 - au.hp;
-            return { decoy: !!decoy, lockedBoss: locked === au, oldRuleWouldMiss: nearest !== au, hit, pass: locked === au && hit > 0 };
+            return { decoy: !!decoy, lockedBoss: onBoss, oldRuleWouldMiss: nearest !== locked, hit, pass: onBoss && hit > 0 };
         });
     }, { query: '?autostart&invulnerable' }),
     // The one objective panel shows the Freaky mode quest; the minimap's terrain layer is baked with its landmarks;
@@ -5194,7 +5376,7 @@ const probes = {
             if (diff) return { tier, ...diff, pass: false };
         }
         return { samples: counts, pass: true };
-    }, { query: '?seed=4242&invulnerable' }), // = TRACE_MAP_SEED; no autostart: the world waits for Start until the probe drives it
+    }, { query: '?seed=4242&invulnerable&terrain=old' }), // = TRACE_MAP_SEED, on the ground the fixture was recorded over; no autostart: the world waits for Start until the probe drives it
     // The start menu's steps (ui/startFlow.js): the map first, then the modes that map has — the Plot (Freaky mode) only on
     // a page that is no room — then Start. A room page opens on the last step, locked there.
     startFlow: Object.assign(async page => {

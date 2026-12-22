@@ -2,7 +2,7 @@
 import { MAP_BOUNDARY, waterLevel } from '../config.js';
 import { scene } from '../core/scene.js';
 import { randomRange } from '../core/utils.js';
-import { initTerrain } from './terrain.js';
+import { initTerrain, raiseIslands } from './terrain.js';
 import { waterMaterial } from './water.js';
 
 // --- Environment ---
@@ -124,6 +124,7 @@ export function createIslets(count) {
         islets.push(islet);
         initTerrain(islet);
     }
+    raiseIslands(islets);
 }
 
 // --- Spawn helpers ---

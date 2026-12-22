@@ -946,7 +946,7 @@ export function startMpServer({ port = DEFAULT_PORT, host = '127.0.0.1', allowed
                 const d = Math.round(Math.min(300, Math.max(0, +m.dmg || 0), BOT_HIT_BUDGET_PER_S - budget.used) * 100) / 100;
                 if (!(d > 0)) break;
                 budget.used += d;
-                send(host, MSG.BOSS_HIT, { from: c.id, dmg: d, w: m.w });
+                send(host, MSG.BOSS_HIT, { from: c.id, dmg: d, w: m.w, p: Number.isInteger(m.p) && m.p >= 0 && m.p < 16 ? m.p : undefined });
                 break;
             }
             case MSG.MINION_ACT: {

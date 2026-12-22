@@ -16,6 +16,7 @@
  * the lead marker work on it; ai.js hands it to updateBoss(). Every attack is telegraphed (glow, a warning line, a
  * ring on the water) and can be dodged. Below half HP it is ENRAGED and attacks faster; after BOSS.life it escapes
  * (unless it was summoned with escape: false — the boss that closes a multiplayer wave run).
+ * Most bosses are guarded at first: parts of them have to be broken off before the body can be hurt (bossPhases.js).
  * ui/bossHud.js draws the alert, the HP frame and the vignette from the 'bossEvent' hook.
  */
 import { MAP_BOUNDARY, ceilingLevel, waterLevel } from '../config.js';
@@ -37,6 +38,7 @@ import { MISSILE_CLOSE, THREAT, reportThreat } from '../ui/threatTone.js';
 import { clearMinions, spawnMinions, updateMinions } from './minions.js';
 import { buildAlien, buildGolem, buildKaiju, buildKraken, buildRobot, buildZombot } from './bossModels.js';
 import { buildDragon, buildHydra, buildPhoenix, buildSerpent } from './mythModels.js';
+import { createPhases } from './bossPhases.js';
 import { updateUnitLabel } from '../ui/labels.js';
 import { bossVolume, playBeamHum, playFireBreath, playNova, playWaterJet } from '../audio.js';
 import { acidBlob, lavaRock, missile as missileModel, orb, plasmaBolt } from '../effects/projectileModels.js';
@@ -173,10 +175,11 @@ function restY(kind, h, ground) {
  * @param {number|null} [options.maxHp] its full HP as an absolute number: the level and hpMul are then left out (a
  *   multiplayer run's boss is the same for every host, whatever its level)
  * @param {number|null} [options.hp] the HP it appears with, 1 … its full HP (a boss a new host carries on with); default: full
+ * @param {boolean} [options.reborn] a phoenix that has risen once already: it is in its second life
  * @param {boolean} [options.escape] false: it never leaves on its own after BOSS.life
  * Single-player passes none of the last three: a boss there is as tough as the level makes it, full, and escapes.
  */
-export function spawnBoss(kind = null, { near = null, hpMul = 1, hp = null, maxHp = null, escape = true } = {}) {
+export function spawnBoss(kind = null, { near = null, hpMul = 1, hp = null, maxHp = null, escape = true, reborn = false } = {}) {
     if (active || !RULES.bosses || state.isGameOver || state.awaitingStart) return null;
     const kinds = kind ? [kind] : Object.keys(BOSS_TYPES).filter(k => k !== lastKind).sort(() => Math.random() - 0.5);
     let def = null, spot = null, k = null;
@@ -201,7 +204,8 @@ export function spawnBoss(kind = null, { near = null, hpMul = 1, hp = null, maxH
         isHostile: true, baseId: null, label: createUnitLabel(def.name, 99, hp0, max0), shootCooldown: 0, userData: { baseId: null },
         isBoss: true, boss: b, blip: { color: def.color, shape: 'ace', label: `☠ ${def.name}` },
     };
-    b.rewardXp = au.xpValue;
+    b.rewardXp = au.xpValue; b.reborn = reborn;
+    b.phases = createPhases(au, model, { reborn, on: (event, text) => phaseEvent(au, event, text) });
     if (def.rebirth) au.cheatDeath = () => rebirth(au); // the phoenix: shot down once, it rises again (combat/hits.js)
     if (sharedReward) au.xpValue = 0; // multiplayer: paid to everyone instead
     airUnits.push(au);
@@ -217,14 +221,15 @@ export function bossSnapshot() {
     if (!active) return null;
     const b = active.boss, g = active.group, r2 = v => +v.toFixed(2);
     return { kind: b.kind, p: g.position.toArray().map(r2), ry: r2(g.rotation.y), pt: r2(b.pitch), hp: Math.round(active.hp), maxHp: active.maxHp, phase: b.phase,
-        attack: b.attack, charge: +b.charge.toFixed(2), enraged: b.enraged, walking: b.walking, xp: b.rewardXp,
+        attack: b.attack, charge: +b.charge.toFixed(2), enraged: b.enraged, walking: b.walking, xp: b.rewardXp, ph: b.phases.snapshot(),
         beam: b.beam ? { from: b.model.emitter.getWorldPosition(new THREE.Vector3()).toArray().map(r2), aim: b.aim.toArray().map(v => +v.toFixed(3)), firing: b.beam.mesh.visible, len: b.beam.len, w: b.beam.R.r, cone: b.beam.R.cone } : null };
 }
 export function bossStatus() {
     if (remoteStatus) return remoteStatus();
     if (!active) return null;
     const b = active.boss;
-    return { kind: b.kind, name: b.def.name, title: b.def.title, color: b.def.color, hp: Math.max(0, active.hp), maxHp: active.maxHp, enraged: b.enraged, phase: b.phase, position: active.group.position };
+    return { kind: b.kind, name: b.def.name, title: b.def.title, color: b.def.color, hp: Math.max(0, active.hp), maxHp: active.maxHp, enraged: b.enraged, phase: b.phase, position: active.group.position,
+        note: b.phases.note(), guarded: b.phases.guarded, marks: b.phases.marks() };
 }
 export const bossShots = () => shots;
 /**
@@ -247,6 +252,7 @@ export function updateBossSystem(dt) {
     updateMinions(dt);
     for (let i = effects.length - 1; i >= 0; i--) if (!effects[i].update(dt)) { scene.remove(effects[i].mesh); effects.splice(i, 1); }
     if (active && !airUnits.includes(active)) finish(active);
+    active?.boss.phases.step(dt);
     // Homing boss missiles sound the warning tone like an ace's
     let near = Infinity, homing = false;
     for (const s of shots) if (s.homing && !s.decoyed && s.target?.local) { homing = true; near = Math.min(near, s.mesh.position.distanceTo(plane.position)); }
@@ -260,6 +266,7 @@ function finish(au) {
         runHooks('bossEvent', 'defeat', au);
     } else runHooks('bossEvent', 'escape', au);
     clearAttack(b);
+    b.phases.clear();
     clearMinions();
     for (const e of effects) scene.remove(e.mesh);
     effects.length = 0;
@@ -293,6 +300,12 @@ export function updateBoss(au, dt) {
     b.charge = Math.max(0, b.charge - 0.01 * dt);
     b.model.animate(b.t, b);
     faceAim(b.model, b.aim);
+    b.phases.follow();
+}
+/** What happens in the phases of the fight, for the HUD and the other players: 'part', 'stage' (with its banner), 'guard', 'blocked'. */
+function phaseEvent(au, event, text) {
+    if (event === 'stage') { clearAttack(au.boss); au.boss.attackIn = Math.max(au.boss.attackIn, 60); } // staggered
+    runHooks('bossEvent', event, au, text);
 }
 
 /**
@@ -303,7 +316,7 @@ function turnToPilot(b, g, dt) {
     const from = b.model.emitter.getWorldPosition(_f);
     const yaw = Math.atan2(T.position.x - g.position.x, T.position.z - g.position.z);
     const beaming = !!b.beam?.mesh.visible; // a beam or breath firing: it sweeps slowly
-    const rate = (beaming ? BOSS.turnBeam : b.attack ? BOSS.turnAttack : BOSS.turn) * (b.enraged ? BOSS.enragedTurn : 1) * dt;
+    const rate = (beaming ? BOSS.turnBeam : b.attack ? BOSS.turnAttack : BOSS.turn) * (b.enraged ? BOSS.enragedTurn : 1) * b.phases.turn * dt;
     const dy = wrapAngle(yaw - g.rotation.y);
     g.rotation.y += THREE.MathUtils.clamp(dy, -rate, rate);
     b.facing = Math.abs(wrapAngle(yaw - g.rotation.y));
@@ -331,14 +344,16 @@ function move(au, dt) {
     const b = au.boss, g = au.group, p = g.position, def = b.def;
     const dist = Math.hypot(T.position.x - p.x, T.position.z - p.z);
     b.walking = false;
+    if (b.phases.grounded) { crash(au, dist, dt); return; } // the dragon without its wings
     if (def.flies && b.beam?.mesh.visible) { // hovers while its beam or breath fires: the sweep is escapable
         p.y += Math.sin(b.t * 1.3) * 0.05 * dt;
     } else if (def.flies) { // circles the player at a distance, bobbing
+        const crippled = b.kind === 'zombot' && b.phases.lostOf(0) === 2; // out of rockets it sinks low and drags itself along
         const a = Math.atan2(p.z - T.position.z, p.x - T.position.x) + 0.004 * dt, R = def.orbit ?? 280;
         const tx = T.position.x + Math.cos(a) * R, tz = T.position.z + Math.sin(a) * R;
         _v.set(tx - p.x, 0, tz - p.z);
-        if (_v.length() > 1) p.addScaledVector(_v.normalize(), Math.min(def.speed * dt, _v.length()));
-        const ty = Math.min(ceilingLevel - 25, Math.max(surface(p.x, p.z) + 70, T.position.y + 10)) + Math.sin(b.t * 1.3) * 8;
+        if (_v.length() > 1) p.addScaledVector(_v.normalize(), Math.min(def.speed * (crippled ? 0.4 : 1) * dt, _v.length()));
+        const ty = Math.min(ceilingLevel - 25, crippled ? surface(p.x, p.z) + 60 : Math.max(surface(p.x, p.z) + 70, T.position.y + 10)) + Math.sin(b.t * 1.3) * 8;
         p.y += THREE.MathUtils.clamp(ty - p.y, -0.6 * dt, 0.6 * dt);
     } else if (def.speed > 0 && dist > 220) {
         _v.set(T.position.x - p.x, 0, T.position.z - p.z).normalize().multiplyScalar(def.speed * dt);
@@ -351,6 +366,22 @@ function move(au, dt) {
     }
 }
 
+/** A dragon without wings: falls where it is, then crawls after the pilot, on land or through the shallows. */
+function crash(au, dist, dt) {
+    const b = au.boss, p = au.group.position, floor = surface(p.x, p.z) + b.model.height * 0.2;
+    if (p.y > floor + 0.5 && !b.landed) {
+        b.fall = (b.fall ?? 0) + 0.02 * dt;
+        p.y = Math.max(floor, p.y - b.fall * dt);
+        if (p.y > floor) return;
+    }
+    if (!b.landed) { b.landed = true; for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; createExplosion(_v.set(p.x + Math.cos(a) * 25, floor - 4, p.z + Math.sin(a) * 25), 2); } }
+    if (dist > 160) {
+        const k = 0.22 * dt / dist, nx = p.x + (T.position.x - p.x) * k, nz = p.z + (T.position.z - p.z) * k;
+        if (inMap(nx, nz)) { p.x = nx; p.z = nz; b.walking = true; }
+    }
+    p.y += THREE.MathUtils.clamp(surface(p.x, p.z) + b.model.height * 0.2 - p.y, -0.8 * dt, 0.8 * dt);
+}
+
 // --- Attacks ---------------------------------------------------------------------------------------------------------
 
 function attack(au, dt) {
@@ -359,9 +390,10 @@ function attack(au, dt) {
     if (!b.attack) {
         const far = T.position.distanceTo(au.group.position) > BOSS.range;
         if (far || (b.attackIn -= dt) > 0 || b.facing > BOSS.faceCone) return; // turns to the pilot first
-        const list = b.def.attacks;
+        const list = b.phases.attacks(b.def.attacks);
         b.attack = list[Math.floor(Math.random() * list.length)]; b.attackT = 0;
         b.attackIn = BOSS.attackEvery * difficulty().enemyFireInterval * (b.enraged ? BOSS.enragedFactor : 1);
+        if (b.kind === 'hydra') b.attackIn *= 1 - 0.12 * b.phases.lostOf(0); // the heads left are angrier
     }
     b.attackT += dt;
     const done = ATTACKS[b.attack](au, b, dt);
@@ -372,7 +404,12 @@ function clearAttack(b) {
     if (b.beam) { scene.remove(b.beam.mesh, b.beam.warn); b.beam = null; }
 }
 /** Where a shot leaves: the mouth — with several heads, each in turn. */
-const emitterPos = (b, out) => (b.model.emitters ? b.model.emitters[(b.shotN = (b.shotN ?? -1) + 1) % b.model.emitters.length] : b.model.emitter).getWorldPosition(out);
+function emitterPos(b, out) {
+    const mouths = b.model.emitters?.filter((_, i) => b.model.heads[i].visible && attached(b.model.heads[i])); // a head cut off spits no more
+    return (mouths?.length ? mouths[(b.shotN = (b.shotN ?? -1) + 1) % mouths.length] : b.model.emitter).getWorldPosition(out);
+}
+/** Is no node above `o` hidden (broken off)? */
+function attached(o) { for (; o; o = o.parent) if (!o.visible) return false; return true; }
 /** The phoenix's rebirth: at 0 HP the first time, it bursts into flame and rises again, enraged. */
 function rebirth(au) {
     const b = au.boss;
@@ -380,6 +417,7 @@ function rebirth(au) {
     b.reborn = true; b.enraged = true;
     au.hp = Math.round(au.maxHp * b.def.rebirth);
     updateUnitLabel(au.label, au.hp);
+    b.phases.rebirth();
     clearAttack(b); b.attackIn = 90;
     const p = au.group.position.clone();
     for (let i = 0; i < 8; i++) pending.push({ at: i * 6, fn: () => createExplosion(p.clone().add(new THREE.Vector3((Math.random() - 0.5) * 40, (Math.random() - 0.5) * 30, (Math.random() - 0.5) * 40)), 2.4) });
@@ -399,9 +437,11 @@ function aimAt(b, from, to, out) {
 /** Rays from the mouth: the beam (long, thin) and the breath (short, a widening cone of fire). Frames, world units. */
 /** A ray's sound, as it starts firing: fire breath roars, the serpent's jet hisses, beams hum. */
 export function rayStarts(b, R, from) {
-    const seconds = (R.fire[b.enraged ? 1 : 0]) / 60, vol = bossVolume(from.distanceTo(plane.position));
+    const seconds = fireTime(b, R) / 60, vol = bossVolume(from.distanceTo(plane.position));
     if (R.cone) playFireBreath(seconds, vol); else if (b.kind === 'serpent') playWaterJet(seconds, vol); else playBeamHum(seconds, vol);
 }
+/** How long a ray fires, in frames: every back plate the kaiju has lost costs it some breath. */
+const fireTime = (b, R) => R.fire[b.enraged ? 1 : 0] * (b.kind === 'kaiju' ? 1 - 0.15 * b.phases.lostOf(0) : 1);
 const RAYS = Object.freeze({
     beam: { len: 1300, r: 5, charge: 85, fire: [100, 130], every: 12, dmg: 4, cone: false },  // tuned with tests/boss-balance.mjs
     breath: { len: 430, r: 12, charge: 50, fire: [90, 120], every: 10, dmg: 3, cone: true },
@@ -436,7 +476,7 @@ function ray(au, b, dt, R) {
             if (along > 0 && along < R.len && off < width + 1 + planeSphereRadius) hitPilot(p, dmg(R.dmg), from);
         }
     }
-    return b.attackT > R.charge + R.fire[b.enraged ? 1 : 0];
+    return b.attackT > R.charge + fireTime(b, R);
 }
 
 const ATTACKS = {
@@ -475,7 +515,7 @@ const ATTACKS = {
     lava(au, b, dt) {
         b.charge = Math.min(1, b.attackT / 50);
         if (!crossed(b, dt, 50)) return b.attackT > 70;
-        const from = emitterPos(b, new THREE.Vector3()).add(_w.set(0, 10, 0)), n = b.enraged ? 5 : 3, T = 110, G = 0.02;
+        const from = emitterPos(b, new THREE.Vector3()).add(_w.set(0, 10, 0)), n = (b.enraged ? 5 : 3) - (b.phases.lostOf(0) === 2 ? 1 : 0), T = 110, G = 0.02;
         for (let i = 0; i < n; i++) {
             const to = predict(T, new THREE.Vector3()).add(_w.set((Math.random() - 0.5) * 70, 0, (Math.random() - 0.5) * 70));
             const v = to.sub(from).divideScalar(T); v.y += 0.5 * G * T;
@@ -487,6 +527,7 @@ const ATTACKS = {
     missiles(au, b, dt) {
         b.charge = Math.min(1, b.attackT / 40);
         for (const [i, at] of [40, 52, 64, 76].entries()) if (crossed(b, dt, at)) {
+            if (!b.model.pods[i % 2].visible) continue; // shot off
             const pod = b.model.pods[i % 2].getWorldPosition(new THREE.Vector3());
             fire(pod, _v.set(0, 0.9, 0), { dmg: 15, r: 2.4, color: b.def.shot, homing: true, life: 460, look: 'missile' });
         }
@@ -529,7 +570,7 @@ const ATTACKS = {
     // Tentacles burst from the water under the player, after a warning ring
     tentacles(au, b, dt) {
         b.charge = 1;
-        for (const at of [0.5, 60]) if (crossed(b, dt, at)) {
+        for (const at of b.kind === 'kraken' && b.phases.lostOf(0) === 4 ? [0.5] : [0.5, 60]) if (crossed(b, dt, at)) { // with its arms cut off one strike, not two
             const spot = predict(70, new THREE.Vector3());
             if (heightAt(spot.x, spot.z) < waterLevel) { effects.push(tentacleStrike(spot, b.def.shot)); fxOut?.push(['tentacle', +spot.x.toFixed(1), +spot.z.toFixed(1), b.def.shot]); }
         }

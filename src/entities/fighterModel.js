@@ -63,6 +63,8 @@ export const FIN = Object.freeze({ root: Object.freeze(FIN_ROOT), cant: CANT, ha
 export const PIVOTS = Object.freeze([[0, 0, 0], [-2.15, 0.1, 0], [2.15, 0.1, 0], [-1.42, -0.08, -3.95], [1.42, -0.08, -3.95], [0, 0, 0]].map(Object.freeze));
 /** Wing tip in its wing's own frame (side 1; mirror x), and the spot under each glove the missiles hang from. */
 export const WING_TIP = Object.freeze([3.85, 0, -0.75]);
+/** The three pairs of missiles under the plane (side 1; mirror x), in the order they are fired: glove, rail, belly. */
+export const MISSILE_PAIRS = Object.freeze([[1.98, -0.52, 0.35], [2.3, -0.14, 0.45], [0.24, -0.62, -0.5]].map(Object.freeze));
 /** Where the two jet pipes end. */
 export const NOZZLES = Object.freeze([-1, 1].map(s => Object.freeze([s * ENGINE_X, NOZZLE_Y, -4.95])));
 
@@ -153,12 +155,16 @@ function bodyParts() {
         add(skin([4.12, 3.95, 3.78, 3.6].map(z => [0.03, 0.075].map(y => [noseSide(y, z) + 0.005, y, z])), { closed: false }), STRIP, GLOW);
         // The glove pylon and what hangs from it
         add(boxAt(0.09, 0.4, 1.0, 1.98, -0.2, 0.3), BODY);
-        parts.push(...missile(s * 1.98, -0.52, 0.35, 2.3, 0.105, [[0.12, 0.17, 0.16], [-0.38, 0.16, 0.22]]));
         add(boxAt(0.22, 0.05, 0.6, 2.13, -0.12, 0.35), DARK);
-        parts.push(...missile(s * 2.3, -0.14, 0.45, 1.75, 0.065, [[0.3, 0.13, 0.12], [-0.4, 0.15, 0.2]]));
-        parts.push(...missile(s * 0.24, -0.62, -0.5, 2.5, 0.15, [[-0.05, 0.14, 0.5], [-0.42, 0.13, 0.2]]));
     }
     parts.push(P(at(new THREE.SphereGeometry(0.06, 10, 6).scale(0.5, 1, 3), noseSide(-0.3, 3.35), -0.3, 3.35), SOOT, MATT)); // the gun, on the left cheek
+    // The missiles come last, the first to be fired at the very end: drawing less of the geometry takes them off (player/stores.js)
+    const SHAPES = [[2.3, 0.105, [[0.12, 0.17, 0.16], [-0.38, 0.16, 0.22]]], [1.75, 0.065, [[0.3, 0.13, 0.12], [-0.4, 0.15, 0.2]]], [2.5, 0.15, [[-0.05, 0.14, 0.5], [-0.42, 0.13, 0.2]]]];
+    for (let k = MISSILE_PAIRS.length - 1; k >= 0; k--) {
+        const [x, y, z] = MISSILE_PAIRS[k], from = parts.length;
+        for (const s of [-1, 1]) parts.push(...missile(s * x, y, z, ...SHAPES[k]));
+        parts[from].stores = true; // assemble() notes where each pair begins
+    }
     return parts;
 }
 
@@ -295,9 +301,10 @@ function panelTexture() { // one channel, a quarter of the memory of a colour pi
 // --- Baking ---------------------------------------------------------------------------------------------------------------
 /** Parts → { geometry without colours, faces: each triangle's colour (a slot or a fixed colour) }. */
 function assemble(parts, pivot) {
-    const pos = [], nor = [], uv = [], fin = [], faces = [];
+    const pos = [], nor = [], uv = [], fin = [], faces = [], stores = [];
     const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3();
-    for (const { geo, color, finish } of parts) {
+    for (const { geo, color, finish, stores: pair } of parts) {
+        if (pair) stores.push(pos.length / 3);
         const g = geo.index ? geo.toNonIndexed() : geo, p = g.attributes.position.array, q = g.attributes.normal.array;
         const around = geo.userData.around, tone = []; // a skin is coloured by the quad, so no colour edge runs in teeth
         if (typeof color === 'function' && around) for (let i = 0; i < p.length; i += 18) {
@@ -330,6 +337,7 @@ function assemble(parts, pivot) {
     g.setAttribute('panelUv', new THREE.BufferAttribute(small(Uint16Array, 65535, uv), 2, true));
     g.setAttribute('finish', new THREE.BufferAttribute(small(Uint8Array, 255, fin.flatMap((v, i) => (i % 3 === 2 ? [v, 0] : [v]))), 4, true));
     g.computeBoundingBox(); g.computeBoundingSphere();
+    if (stores.length) g.userData.stores = [...stores, pos.length / 3]; // vertices to draw with 0, 1, 2, 3 pairs hanging
     return { geometry: g, faces };
 }
 let airframe = null; // the six pieces, uncoloured
@@ -343,7 +351,7 @@ export function fighterGeos(palette) {
             for (const [name, attribute] of Object.entries(geometry.attributes)) g.setAttribute(name, attribute);
             faces.forEach((f, i) => { c.set(f <= DARK ? palette[f] : f); for (let k = 0; k < 3; k++) rgb.set([c.r * 255, c.g * 255, c.b * 255, 255], i * 12 + k * 4); });
             g.setAttribute('color', new THREE.BufferAttribute(rgb, 4, true));
-            g.boundingBox = geometry.boundingBox.clone(); g.boundingSphere = geometry.boundingSphere.clone();
+            g.boundingBox = geometry.boundingBox.clone(); g.boundingSphere = geometry.boundingSphere.clone(); g.userData.stores = geometry.userData.stores;
             return markShared(g);
         });
     }));

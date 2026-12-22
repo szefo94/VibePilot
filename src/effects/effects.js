@@ -4,7 +4,10 @@ import { explosionMaxSize, gravity, groundLevel } from '../config.js';
 import { state } from '../state.js';
 import { scene } from '../core/scene.js';
 import { unbatch } from '../core/batches.js';
-import { disposeGroup, markShared, randomRange } from '../core/utils.js';
+import { keepDraws } from '../core/offSeed.js';
+import { bombBlast, fireball, updateOrdnance } from './ordnanceFx.js';
+import { playExplosion } from '../audio.js';
+import { disposeGroup, randomRange } from '../core/utils.js';
 import { hitMarkerEl, memDebugEl } from '../ui/dom.js';
 import { _planeMaterials, _playerMuzzleLight, plane } from '../player/plane.js';
 import { _fenceRegistry, activeExplosions, airUnits, bullets, collectibles, enemies, enemyBullets, groundUnits, markers, missiles } from '../entities/registry.js';
@@ -17,8 +20,7 @@ import { reducedMotion } from '../core/settings.js';
 let _motionTime = 0; // seconds of flight with motion on: drives the moving hearts and tubes
 const _onLoop = new WeakSet(); // hearts and tubes that have been laid on their loop once (reduced motion holds them there)
 
-// V5: bullet tracer shared material
-export const _tracerMat = markShared(new THREE.LineBasicMaterial({ color: 0xffcc44, transparent: true, opacity: 0.55 }));
+keepDraws(1); // the tracers' material (core/offSeed.js)
 let _graceBlinking = false; // plane emissive currently driven by the spawn-grace blink
 // --- Visual effects (ideas 1-6) ---
 export const _dyingMarkers   = []; // torus rings blink-out after marker pickup (idea 2)
@@ -29,17 +31,19 @@ const _planeDebris    = []; // debris pieces after player destruction (idea 6)
 /**
  * An explosion at `p`: fireball, smoke and sparks (effects/particles.js), and a jolt of the camera when it is close.
  * `size` scales it per weapon (1: a unit destroyed). activeExplosions keeps the recent ones for as long as the fireball lasts.
+ * kind: 'bomb' adds what a bomb throws up, 'napalm' a gulp of burning fuel (effects/ordnanceFx.js).
  */
-export function createExplosion(p, size = 1) {
-    explosion(p, size);
-    if (size >= 0.5) shakeFrom(p, size);
+export function createExplosion(p, size = 1, kind = '') {
+    if (kind === 'bomb') { bombBlast(p); explosion(p, size * 1.4); } // its blast reaches 50 units: show it
+    else { explosion(p, size); if (kind === 'napalm') fireball(p); }
+    if (size >= 0.5) { shakeFrom(p, size); playExplosion(size, plane.position.distanceTo(p)); }
     activeExplosions.push({ maxSize: explosionMaxSize * size, life: 60 });
 }
 export function updateExplosions(dt) { // §4.5: frame-rate independent
     for (let i = activeExplosions.length - 1; i >= 0; i--) if ((activeExplosions[i].life -= dt) <= 0) activeExplosions.splice(i, 1);
 }
 export function updateEffects(dt) {
-    updateParticles(dt); updateShake(dt);
+    updateParticles(dt); updateOrdnance(dt); updateShake(dt);
     updateFires(dt); // burning buildings, napalm, smouldering wrecks (effects/fire.js)
     // ── Heart collectible spin + bob + heartbeat glow ─────────────
     state._heartbeatPhase += 0.028 * dt; // ~1 beat per 3.5 s

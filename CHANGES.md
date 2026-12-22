@@ -48,8 +48,15 @@
 - **Tin soldiers aim.** They stand with the rifle lowered, bring it to the cheek when they see the plane, follow it along the barrel and fire only once it is in their sights, with a recoil and a puff of smoke.
 - **The Jack-in-the-Box juggles.** He has gloves on springs, swings them back before he throws, and what flies is his coloured balls; shut in, he lifts the lid and flicks two out.
 - **The toy digger digs.** It reaches out, fills its bucket and flings the earth as clods; with its engine gone it whirls round with a full bucket. Clods leave the bucket one after the other there, instead of all at once.
+- **Wasps sting.** A wasp, a hornet or the queen draws back, whips her tail under her at the plane, and a barb leaves the tip of the sting. The time between shots is the same.
 - **What drives rolls:** the digger's track links run round their wheels, and the wind-up trucks' wheels turn. The trucks' pea-shooters turn to the plane.
 - Damage and hit shapes are unchanged. The tanks on the islands stand still, so their tracks do too.
+### New sound and a soundtrack
+- **A soundtrack that follows the flight** (`src/audio/`): calm flight in two layers, a fight, a boss (louder once it is angry), victory and defeat, and the start menu. It changes on the bar line. Eleven original songs: the islands' own and one for each Toybox place, the kitchen, the tree house and the classroom included. Songs are data (`songs.js`); a new place without a song borrows the child's room's.
+- **No audio files:** some fifty instruments and sound beds are computed in code (`synth.js`), in a worker, when a song needs them.
+- **A new jet:** turbine, core, afterburner and wind, mixed by speed, throttle and turn. Each place has a sound of its own: surf, crickets at night, birds, a clock, a dripping tap, rain on the attic's roof, a computer.
+- **New effects:** hits, kills, pickups in tune with the music, enemy guns heard from their side, fly-bys and near misses, a ground warning, a heartbeat when badly hurt, fanfares, siren and roar, menu clicks, garbled radio voices (hook `talk`).
+- **Settings → Sound:** separate volumes for music and for effects. The music steps back for explosions and goes quiet behind the pause menu; everything sleeps while the page is hidden. A limiter keeps loud moments from distorting.
 
 ### Every model rebuilt, each enemy its own character
 - **All units, bosses, bases and toys have detailed looks**, at the level of the new player jet: smooth skins, bevelled plates, camouflage, scales, slime, rock, feathers, tin and painted wood. The kit is `core/skins.js`; the models are in `entities/looks/` and `toybox/looks.js`.
@@ -79,6 +86,17 @@
 - **Leaner than the main game:** no levels, no difficulty, no flares or napalm.
 - **Core seams for it:** air units with their own `think` and `resist`, the `step` hook, `RULES.levels`, `enterRoom` with its own scenery, sky and shadows, and an edge turn for open-air places.
 - **Tests:** `tests/toybox.mjs` (maps and scoring, in `npm run test:sim`), `npm run test:toybox-browser` (a scripted pilot flies every mission).
+### New sound and a soundtrack
+- **A soundtrack that follows the flight** (`src/audio/`): calm flight in two layers, a fight, a boss (louder once it is angry), victory and defeat, and the start menu. It changes on the bar line. Eight original songs: the islands' own and one for each Toybox place (child's room, sandbox, playground, gamer's room, bathroom, attic, workshop). Songs are data (`songs.js`); a new place without a song borrows the child's room's.
+- **No audio files:** some fifty instruments and sound beds are computed in code (`synth.js`), in a worker, when a song needs them.
+- **A new jet:** turbine, core, afterburner and wind, mixed by speed, throttle and turn. Each place has a sound of its own: surf, crickets at night, birds, a clock, a dripping tap, rain on the attic's roof, a computer.
+- **New effects:** hits, kills, pickups in tune with the music, enemy guns heard from their side, fly-bys and near misses, a ground warning, a heartbeat when badly hurt, fanfares, siren and roar, menu clicks, garbled radio voices (hook `talk`).
+- **Settings → Sound:** separate volumes for music and for effects. The music steps back for explosions and goes quiet behind the pause menu; everything sleeps while the page is hidden. A limiter keeps loud moments from distorting.
+
+### A new fighter
+- **The player's plane is a twin-tail, swing-wing carrier jet** (`entities/fighterModel.js`, on smooth skins from `core/loft.js`): two crew under glass, intakes, jet pipes, missiles on the gloves, panel lines, markings and a sky reflection, about 16,000 triangles in 6 draw calls (was 370 in 4). Other pilots and the Hangar show the same model; paints, decals and team bands fit it.
+- **It moves** (`player/surfaces.js`): the wings sweep back with speed and spread in slow flight and hard turns, the tailplanes tilt with pitch and roll, both engines have a flame. Other players' planes keep their wings spread.
+- **The fight is unchanged:** the collision boxes are the old ones, held apart from the look (`entities/models.js`, hull). Missiles now leave from the glove pylons, 2 units off the centre line instead of 6. Seeded maps are the same.
 
 ### Refresh: graphics, resource use, flight
 - **Far fewer draw calls** (`core/batches.js`): repeated parts of ground units, aircraft, collectibles and fences are drawn as instances, and fixed parts (obstacle stacks, fence sections) are merged. Same objects, same hit shapes.
@@ -90,7 +108,18 @@
 - **HUD:** lighter panels, readable unit labels, no doubled degree sign. The controls and debug panels are off by default (Settings → Display).
 - **Fixed: fences and gates in random places.** Hover and strike wings are bases too, and each one got a fence, a gate and watchtowers on the ground below it. Now only bases with something on the ground have a compound (`entities/compoundPlan.js`): the wire keeps out of water, cliffs, buildings, tanks and neighbouring compounds, meets the gate's pillars, and follows slopes; the gate stands on level ground.
 - **Fixed:** a leaning fence section swung about the centre of the world instead of its own foot.
+- **New islands in single-player** (`world/landscape.js`, `docs/LANDSCAPE.md`): simulated rivers wear the land down into valleys, ridges and gullies; streams, sea cliffs, smooth beaches, a per-pixel ground shader and woods that follow the land. Bases stay where a seed had them. Multiplayer keeps the old islands; `?terrain=old` brings them back in single-player.
 - **Seeds are unchanged:** visual-only objects are made with `offSeed` (`core/offSeed.js`), so a `?seed=` still gives the same map at every graphics level.
+
+### Boss fights in phases
+- **Break it first, then hurt it** (`entities/bossPhases.js`): bosses start guarded. Certain parts have to be shot off before the body takes full damage, and each boss comes apart in its own way:
+  - *Gorgazon*: the plates on its back (it turns slowly; every plate lost shortens its breath). *Krakoth*: four arms. *Leviathan*: the coils, one at a time from the tail. *The Hydra*: the two mortal heads.
+  - *Magmarok*: its fists, then a body that is brittle only while it glows. *TITAN-9*: the missile pods, then near the end the reactor on its back. *Specimen 47*: the acid sacs, and with them its brood.
+  - *Zombot*: its rockets, so it sinks low, then the plasma cannon. *Vyrmathrax*: its wings, so it falls and fights on from the ground. *Pyrrhax*: open in its first life; reborn, three embers circle it.
+- **Parts are real targets:** bullets, missiles, bombs, the lock-on and the lead marker work on them, and a ring shows through the boss where each one is. Fire on a guarded boss creeps to a part.
+- **HUD:** a line under the boss's HP bar says what to shoot now (it flashes when a hit did nothing), and white marks show where the stages meet.
+- **Same total HP:** the parts are a share of it, not extra. `npm run balance` fights in phases too.
+- **Multiplayer:** everyone sees and hits the same parts (`BOSS_HIT` names the part, the boss state carries `ph`). A new host resumes the fight from the HP the server holds.
 
 ### Start menu: map first, then mode
 - **Three steps** (`ui/startFlow.js`): **Map** (Islands with the seed chooser, or the Bedroom) → **Mode** (only the modes that map has) → **Fly** (difficulty, Start).
