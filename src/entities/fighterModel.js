@@ -18,6 +18,7 @@
 import { body, cap, curve, foil, ringZ, skin } from '../core/loft.js';
 import { offSeed } from '../core/offSeed.js';
 import { quality } from '../core/quality.js';
+import { at, boxAt, side, skyReflection, tubeZ } from '../core/skins.js';
 import { markShared } from '../core/utils.js';
 
 // Colours: a palette slot, or a fixed colour
@@ -67,17 +68,6 @@ export const NOZZLES = Object.freeze([-1, 1].map(s => Object.freeze([s * ENGINE_
 
 // --- Parts: { geo, color, finish }, color a value or a function of a face's centre, normal and place round its skin ------------------------------
 const P = (geo, color, finish = PAINT) => ({ geo, color, finish });
-const mirror = g => { // to the other side, faces turned back the right way round
-    g.scale(-1, 1, 1);
-    const i = g.index.array;
-    for (let k = 0; k < i.length; k += 3) { const t = i[k]; i[k] = i[k + 1]; i[k + 1] = t; }
-    g.computeVertexNormals();
-    return g;
-};
-const side = (s, g) => (s < 0 ? mirror(g) : g);
-const at = (g, x, y, z) => g.translate(x, y, z);
-const tubeZ = (r0, r1, len, seg = 14) => new THREE.CylinderGeometry(r0, r1, len, seg).rotateX(Math.PI / 2); // r0 at the front
-const boxAt = (w, h, d, x, y, z) => at(new THREE.BoxGeometry(w, h, d), x, y, z);
 const under = c => (p, n) => (n[1] < -0.35 ? TRIM : c); // light grey belly
 
 function missile(x, y, z, len, r, fins) {
@@ -361,8 +351,6 @@ export function fighterGeos(palette) {
 }
 
 // --- Material: a standard one, plus the panel map and a reflection of the sky -----------------------------------------------------
-// The sky is not a picture: its colours are the fog's (the horizon, set by world/sky.js) and the hemisphere light's, so it
-// is right by day and by night and costs a few instructions.
 function addPanelsAndSky(shader) {
     shader.uniforms.uPanels = { value: panelTexture() };
     shader.vertexShader = shader.vertexShader
@@ -373,23 +361,10 @@ function addPanelsAndSky(shader) {
         .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= texture2D(uPanels, vPanelUv).r * 1.992;')
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (vFinish.y > 0.0) roughnessFactor = vFinish.y;')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vFinish.z;')
-        .replace('#include <opaque_fragment>', /* glsl */`
-            {
-                vec3 toEye = normalize(vViewPosition), up = inverseTransformDirection(reflect(-toEye, normal), viewMatrix);
-                #ifdef USE_FOG
-                    vec3 horizon = fogColor;
-                #else
-                    vec3 horizon = vec3(0.73, 0.83, 0.9);
-                #endif
-                vec3 ground = horizon * vec3(0.3, 0.36, 0.38);
-                vec3 sky = up.y > 0.0 ? mix(horizon, horizon * vec3(0.32, 0.55, 0.88), sqrt(up.y)) : mix(horizon, ground, min(1.0, -up.y * 5.0));
-                float shine = vFinish.x * (0.22 + 0.78 * pow(1.0 - clamp(dot(normal, toEye), 0.0, 1.0), 3.5));
-                outgoingLight = mix(outgoingLight, sky, shine);
-                #ifdef GLASS
-                    diffuseColor.a = max(diffuseColor.a, shine);
-                #endif
-            }
-            #include <opaque_fragment>`);
+        .replace('#include <opaque_fragment>', skyReflection('vFinish.x', /* glsl */`
+            #ifdef GLASS
+                diffuseColor.a = max(diffuseColor.a, shine);
+            #endif`));
 }
 /** The airframe's material; one per plane that blinks by itself. Takes the same random draws as any one material. */
 export function fighterMaterial() {

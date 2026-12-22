@@ -50,6 +50,16 @@
 - **New islands in single-player** (`world/landscape.js`, `docs/LANDSCAPE.md`): simulated rivers wear the land down into valleys, ridges and gullies; streams, sea cliffs, smooth beaches, a per-pixel ground shader and woods that follow the land. Bases stay where a seed had them. Multiplayer keeps the old islands; `?terrain=old` brings them back in single-player.
 - **Seeds are unchanged:** visual-only objects are made with `offSeed` (`core/offSeed.js`), so a `?seed=` still gives the same map at every graphics level.
 
+### Boss fights in phases
+- **Break it first, then hurt it** (`entities/bossPhases.js`): bosses start guarded. Certain parts have to be shot off before the body takes full damage, and each boss comes apart in its own way:
+  - *Gorgazon*: the plates on its back (it turns slowly; every plate lost shortens its breath). *Krakoth*: four arms. *Leviathan*: the coils, one at a time from the tail. *The Hydra*: the two mortal heads.
+  - *Magmarok*: its fists, then a body that is brittle only while it glows. *TITAN-9*: the missile pods, then near the end the reactor on its back. *Specimen 47*: the acid sacs, and with them its brood.
+  - *Zombot*: its rockets, so it sinks low, then the plasma cannon. *Vyrmathrax*: its wings, so it falls and fights on from the ground. *Pyrrhax*: open in its first life; reborn, three embers circle it.
+- **Parts are real targets:** bullets, missiles, bombs, the lock-on and the lead marker work on them, and a ring shows through the boss where each one is. Fire on a guarded boss creeps to a part.
+- **HUD:** a line under the boss's HP bar says what to shoot now (it flashes when a hit did nothing), and white marks show where the stages meet.
+- **Same total HP:** the parts are a share of it, not extra. `npm run balance` fights in phases too.
+- **Multiplayer:** everyone sees and hits the same parts (`BOSS_HIT` names the part, the boss state carries `ph`). A new host resumes the fight from the HP the server holds.
+
 ### Start menu: map first, then mode
 - **Three steps** (`ui/startFlow.js`): **Map** (Islands with the seed chooser, or the Bedroom) → **Mode** (only the modes that map has) → **Fly** (difficulty, Start).
 - **Modes:** Conquest and **Plot** (Freaky mode — replaces the start menu's Freaky toggle) on the islands, Free flight in the Bedroom (the `?bedroom` fly-through, now in the menu); the online rooms go to the server's room picker with the mode, the map (capture the flag's arena) and the islands' seed carried over.

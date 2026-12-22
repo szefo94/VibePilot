@@ -24,6 +24,8 @@ import { difficulty } from '../core/settings.js';
 import { showNotification } from '../ui/notifications.js';
 import { runHooks } from '../game/hooks.js';
 import { playScreech } from '../audio.js';
+import { glowLook, wear } from './looks/creature.js';
+import { huggerLooks, squidLooks, wyrmlingLooks } from './looks/minions.js';
 
 export const MINION = Object.freeze({ max: 8, speed: 1.15, turn: 0.045, life: 720, drain: 0.12, latch: 360, bites: 12, shakeRate: 0.7, shakeFrames: 45, hp: 3 });
 
@@ -39,56 +41,37 @@ const _v = new THREE.Vector3(), _w = new THREE.Vector3();
 export function setMinionTargets(targets, onBite) { targetsFn = targets || (() => [localTarget]); remoteBite = onBite || null; }
 
 // --- Models ------------------------------------------------------------------------------------------------------------
-const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.55, flatShading: true, ...o });
-const glow = color => new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 1.3, flatShading: true });
+// (looks/minions.js; only a distance check hits them, so they have no hit shapes)
+const joint = (x, y, z, parent) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; };
+const glows = {}; // the glowing materials never change, so each colour is made once
+const glow = color => (glows[color] ??= glowLook(color, 1.3));
 function squidling() {
-    const g = new THREE.Group(), skin = mat(0xc04a7a), eye = glow(0xffe27a);
-    const mantle = new THREE.Mesh(new THREE.SphereGeometry(1.1, 14, 10), skin); mantle.scale.set(1, 1.7, 1); mantle.position.z = -0.8; mantle.rotation.x = Math.PI / 2; g.add(mantle);
-    for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), eye); e.position.set(s * 0.6, 0.3, 0.5); g.add(e); }
-    const arms = [];
+    const g = new THREE.Group(), L = squidLooks(), arms = [];
+    wear(g, L.body);
     for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI * 2, arm = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.2, 2.4, 8), skin);
-        arm.geometry.translate(0, -1.2, 0); arm.position.set(Math.cos(a) * 0.5, Math.sin(a) * 0.5, 0.6); arm.rotation.x = -Math.PI / 2;
-        g.add(arm); arms.push(arm);
+        const a = (i / 6) * Math.PI * 2, arm = joint(Math.cos(a) * 0.45, Math.sin(a) * 0.45, 0.6, g);
+        arm.rotation.x = -Math.PI / 2;
+        wear(arm, L.arm); arms.push(arm);
     }
-    return { group: g, animate: (t, latched) => arms.forEach((a, i) => { a.rotation.y = Math.sin(t * (latched ? 22 : 9) + i) * 0.5; }) };
+    return { group: g, animate: (t, latched) => arms.forEach((a, i) => { a.rotation.y = Math.sin(t * (latched ? 22 : 9) + i) * 0.5; a.rotation.z = Math.cos(t * (latched ? 17 : 7) + i * 2) * 0.35; }) };
 }
 function facehugger() {
-    const g = new THREE.Group(), flesh = mat(0xd8c49a, { roughness: 0.4 }), dark = mat(0x8a7350), eye = glow(0x8aff66);
-    const body = new THREE.Mesh(new THREE.SphereGeometry(1.1, 14, 10), flesh); body.scale.set(1, 0.45, 1.2); g.add(body);
-    for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), eye); e.position.set(s * 0.4, 0.4, 0.9); g.add(e); }
-    const legs = [];
-    for (let i = 0; i < 8; i++) {
-        const side = i < 4 ? -1 : 1, k = i % 4, leg = new THREE.Group();
-        leg.position.set(side * 0.8, 0, 0.7 - k * 0.5);
-        const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 1.4, 8), dark); upper.position.x = side * 0.6; upper.rotation.z = side * 1.2;
-        const lower = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 1.2, 8), dark); lower.position.set(side * 1.2, -0.45, 0); lower.rotation.z = -side * 0.4;
-        leg.add(upper, lower); g.add(leg); legs.push(leg);
-    }
-    const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.2, 3.2, 8), flesh); tail.position.z = -2.4; tail.rotation.x = Math.PI / 2; g.add(tail);
+    const g = new THREE.Group(), L = huggerLooks(), legs = [];
+    wear(g, L.body); wear(g, L.eyesGlow, glow(0x8aff66));
+    for (let i = 0; i < 8; i++) { const side = i < 4 ? -1 : 1, leg = joint(side * 0.8, 0, 0.7 - (i % 4) * 0.5, g); wear(leg, side < 0 ? L.legL : L.legR); legs.push(leg); }
+    const tail = joint(0, 0, -1.1, g);
+    wear(tail, L.tail);
     return { group: g, animate: (t, latched) => { legs.forEach((l, i) => { l.rotation.z = Math.sin(t * (latched ? 16 : 7) + i) * 0.35; }); tail.rotation.y = Math.sin(t * 6) * 0.4; } };
 }
 function wyrmling() { // the dragon's brood: a small red drake on flapping wings
-    const g = new THREE.Group(), scale = mat(0x9a2418), dark = mat(0x3a100a), wingMat = mat(0x6a1a12, { side: THREE.DoubleSide }), eye = glow(0xffd23a), ember = glow(0xff6a1a);
-    const body = new THREE.Mesh(new THREE.SphereGeometry(0.8, 12, 10), scale); body.scale.set(0.9, 0.8, 1.8); g.add(body);
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.6, 1.1), scale); head.position.set(0, 0.4, 1.7); g.add(head);
-    const throat = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6), ember); throat.position.set(0, 0.1, 2.25); g.add(throat);
-    for (const s of [-1, 1]) {
-        const e = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), eye); e.position.set(s * 0.25, 0.6, 2.1); g.add(e);
-        const horn = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.6, 6), dark); horn.position.set(s * 0.25, 0.85, 1.4); horn.rotation.x = -1; g.add(horn);
-    }
-    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.3, 2.6, 8), scale); tail.position.z = -2.4; tail.rotation.x = -Math.PI / 2; g.add(tail);
-    const wings = [-1, 1].map(s => {
-        const w = new THREE.Group(); w.position.set(s * 0.5, 0.4, 0.3);
-        const geo = new THREE.BufferGeometry();
-        geo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.4, s * 2.6, 0.2, -0.2, s * 2.2, 0, -1.2, 0, 0, 0.4, s * 2.2, 0, -1.2, 0, 0, -0.9], 3));
-        geo.computeVertexNormals();
-        w.add(new THREE.Mesh(geo, wingMat)); g.add(w); w.userData.side = s;
-        return w;
-    });
+    const g = new THREE.Group(), L = wyrmlingLooks();
+    wear(g, L.body); wear(g, L.throatGlow, glow(0xff6a1a));
+    const tail = joint(0, 0, -1.7, g);
+    wear(tail, L.tail);
+    const wings = [-1, 1].map(s => { const w = joint(s * 0.5, 0.4, 0.3, g); wear(w, s < 0 ? L.wingL : L.wingR); w.userData.side = s; return w; });
     return { group: g, animate: (t, latched) => { const f = Math.sin(t * (latched ? 26 : 14)); wings.forEach(w => { w.rotation.z = -w.userData.side * f * 0.7; }); tail.rotation.y = Math.sin(t * 5) * 0.3; } };
 }
-const MODELS = { squid: squidling, hugger: facehugger, wyrmling };
+export const MODELS = { squid: squidling, hugger: facehugger, wyrmling };
 const MINION_NAMES = { squid: 'SQUIDLING', hugger: 'FACEHUGGER', wyrmling: 'WYRMLING' };
 
 // --- Behaviour -----------------------------------------------------------------------------------------------------
