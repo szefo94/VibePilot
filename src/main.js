@@ -11,6 +11,9 @@ import { camera, renderer, scene } from './core/scene.js';
 import { adaptResolution, drawDue, frameDue, quality } from './core/quality.js';
 import { updateBatches } from './core/batches.js';
 import { drawParticles } from './effects/particles.js';
+import { drawShots } from './effects/shots.js';
+import './player/stores.js';
+import { drawMarks } from './effects/groundMarks.js';
 import { offSeed } from './core/offSeed.js';
 import { _sv1 } from './core/scratch.js';
 import { _steerCursorEl, enemyDistanceElement, groundDistanceElement, hpElement, markerDistanceElement, posXElement, posYElement, posZElement, rotBnkElement, rotHdgElement, rotPchElement } from './ui/dom.js';
@@ -82,7 +85,7 @@ function drawScene() {
     scene.updateMatrixWorld();
     camera.updateMatrixWorld();
     updateBatches(camera, quality().shadows > 0);
-    drawParticles();
+    drawParticles(); drawShots(); drawMarks();
     offSeed(() => renderer.render(scene, camera)); // the renderer makes its own targets and materials as it needs them: never from the map's stream
 }
 let firstFrame = true;

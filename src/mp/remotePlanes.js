@@ -248,6 +248,8 @@ export function updateRemotePlanes() {
 
 /** Every remote plane view: { group, shown, firing, speed, … } (remoteFx.js draws their gunfire). */
 export const remoteViews = () => views.values();
+/** One peer's view, or undefined. */
+export const remoteView = id => views.get(id);
 
 /** Current world position of a peer's plane (for hit-direction arcs), or null. */
 export const peerPosition = id => views.get(id)?.group.position ?? null;

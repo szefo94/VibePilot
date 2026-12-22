@@ -1,17 +1,18 @@
 /** Per-frame projectile updates: bullets, bombs, missiles, napalm, flares. */
-import { MAP_BOUNDARY, MISSILE_ACCEL, MISSILE_FINAL_SPEED, NAPALM_DURATION, NAPALM_TICK_INTERVAL, gravity, groundLevel, missileAoERadius, missileDamage, missileHomingStr, napalmDamage, napalmRadius, waterLevel } from '../config.js';
+import { MAP_BOUNDARY, MISSILE_ACCEL, MISSILE_DROP_PHASE, MISSILE_FINAL_SPEED, NAPALM_TICK_INTERVAL, gravity, groundLevel, missileAoERadius, missileDamage, missileHomingStr, napalmDamage, napalmRadius, waterLevel } from '../config.js';
 import { state } from '../state.js';
 import { scene } from '../core/scene.js';
 import { _sv1, _sv2, _up3 } from '../core/scratch.js';
 import { airUnits, bombs, bullets, enemies, enemyBullets, groundUnits, missiles, napalmBombs, napalmPatches } from '../entities/registry.js';
-import { _napClusterPatchGeo, _napClusterR, napalmPatchMat } from './resources.js';
+import { napalmPatchRadius } from './resources.js';
 import { _enemyBulletPool } from './enemyBullets.js';
 import { createExplosion, updateExplosions } from '../effects/effects.js';
 import { groundUnitWorldPos } from './damage.js';
 import { nearGroundUnit } from './partBoxes.js';
 import { shapeHits } from './hitShapes.js';
 import { igniteAirUnit } from '../effects/fire.js';
-import { flameLick, missileTrail } from '../effects/particles.js';
+import { gelLands, gelTrail, goesUnder, motorLights, napalmBurns, smokeTrail } from '../effects/ordnanceFx.js';
+import { fxRandom } from '../core/offSeed.js';
 const _bossAt = new THREE.Vector3();
 const BOMB_ON_BOSS = 2; // a bomb that bursts on a boss's body hits it twice as hard: the reward for flying over it
 /** A live boss whose body (its hit shape) is within `r` of `p` — bombs and napalm strike bosses, not just the ground. */
@@ -20,9 +21,8 @@ import { beginHits } from './hits.js';
 import { heightAt } from '../world/terrain.js';
 import { solidWorld } from '../world/solidWorld.js';
 import { losFrom } from '../sim/planeContact.js';
-import { disposeGroup } from '../core/utils.js';
 import { _damageFenceNear } from '../entities/fences.js';
-import { _playerBulletPool } from './weapons.js';
+import { LAUNCH_SCALE, _playerBulletPool } from './weapons.js';
 
 // Magazine reloads: an empty weapon refills to its (level-scaled) capacity when its reload timer runs out
 const RELOADS = ['gun', 'bomb', 'missile', 'flare', 'napalm'].map(w => ({ ammo: `${w}Ammo`, max: `${w}MaxAmmo`, timer: `${w}ReloadTimer` }));
@@ -44,12 +44,10 @@ const MISSILE_SOLID_R = 1.5, NAPALM_SOLID_R = 0.8, NAPALM_PATCH_LIFT = 0.2, NAPA
 const roomHit = (sw, prev, p, r) => sw.solids.segment(prev.x, prev.y, prev.z, p.x, p.y, p.z, r, sw.now(), _hit) !== 0;
 /** Remember where a projectile was before this step moves it (the start of its swept segment). */
 const markPrev = o => (o.prevPosition || (o.prevPosition = new THREE.Vector3())).copy(o.position);
-/** A small fire patch on a surface at (x, y, z): y is the surface's height, the disc sits just above it. */
-function addNapalmPatch(x, y, z) {
-    const pm = new THREE.Mesh(_napClusterPatchGeo, napalmPatchMat.clone());
-    pm.position.set(x, y + NAPALM_PATCH_LIFT, z);
-    scene.add(pm);
-    napalmPatches.push({ pos: pm.position, life: 90, maxLife: 90, tick: 0, vTick: 0, mesh: pm, patchR: _napClusterR });
+/** A gob of gel moving at `v` bursts on a surface at (x, y, z), y the surface's height: a small patch of burning ground. */
+function addNapalmPatch(x, y, z, v) {
+    napalmPatches.push({ pos: new THREE.Vector3(x, y + NAPALM_PATCH_LIFT, z), life: 90, maxLife: 90, tick: 0, vTick: 10 * fxRandom(), patchR: napalmPatchRadius });
+    gelLands(x, y, z, v, y <= waterLevel);
 }
 
 export function updateProjectiles(dt) {
@@ -59,15 +57,8 @@ export function updateProjectiles(dt) {
         const b = bullets[i];
         (b.prevPosition || (b.prevPosition = new THREE.Vector3())).copy(b.position); // swept collision segment start
         b.position.addScaledVector(b.velocity, dt); b.life -= dt;
-        // V5: update tracer endpoints
-        if (b.tracer) {
-            const _tp = b.tracer.geometry.attributes.position;
-            _tp.setXYZ(0, b.position.x - b.velocity.x * 4, b.position.y - b.velocity.y * 4, b.position.z - b.velocity.z * 4);
-            _tp.setXYZ(1, b.position.x, b.position.y, b.position.z);
-            _tp.needsUpdate = true;
-        }
+        goesUnder(b); // dust or a spout where it goes in (visual: what it can hit is combat/collision.js's business)
         if (b.life <= 0 || Math.abs(b.position.x) > MAP_BOUNDARY || Math.abs(b.position.z) > MAP_BOUNDARY) {
-            if (b.tracer) { scene.remove(b.tracer); b.tracer.geometry.dispose(); b.tracer = null; }
             scene.remove(b); _playerBulletPool.push(b); bullets.splice(i, 1);
         }
     }
@@ -79,7 +70,7 @@ export function updateProjectiles(dt) {
         if (b.velocity.lengthSq() > 0.001) b.quaternion.setFromUnitVectors(_sv1.set(0, 0, 1), _sv2.copy(b.velocity).normalize());
         const onBoss = bossAt(b.position, b.userData.collisionRadius + 1.5); // a bomb that strikes a boss bursts on it
         if (onBoss || b.position.y <= surfaceAt(b.position) + b.userData.collisionRadius || (sw && roomHit(sw, b.prevPosition, b.position, b.userData.collisionRadius))) {
-            createExplosion(b.position, 1.4); // weapon-sized blast
+            createExplosion(b.position, 1.4, 'bomb'); // weapon-sized blast
             const R = b.userData.aoERadius, hits = beginHits('bomb'), rSq = R * R;
             for (const gu of groundUnits) if (groundUnitWorldPos(gu).distanceToSquared(b.position) < rSq) hits.damage(gu, b.userData.damage);
             // Air units by their centre; a boss (or, in multiplayer, the host's boss as the others see it) by its body, so a blast at its feet or on its back reaches it
@@ -101,7 +92,11 @@ export function updateProjectiles(dt) {
             // Drop phase — fall downward, no homing, slow speed
             m.dropPhase -= dt;
             m.velocity.y -= 0.045 * dt; // pull down
+            m.scale.setScalar(Math.min(1, 1 - (1 - LAUNCH_SCALE) * m.dropPhase / MISSILE_DROP_PHASE));
         } else {
+            const flame = m.userData.flame;
+            if (!flame.visible) { flame.visible = true; m.scale.setScalar(1); motorLights(m.position, _sv2.copy(m.velocity).normalize()); }
+            flame.scale.set(1, 2.6 + 1.2 * fxRandom(), 1);
             // Cruise phase — speed ramp + homing
             m.speed = Math.min(MISSILE_FINAL_SPEED, m.speed + MISSILE_ACCEL * dt);
             // Cruising in a room: a target gone behind cover loses its lock and the missile flies straight on (D-08)
@@ -123,12 +118,7 @@ export function updateProjectiles(dt) {
         m.life -= dt;
         _sv2.copy(m.velocity).normalize();
         if (_sv2.length() > 0.001) m.quaternion.setFromUnitVectors(_up3, _sv2);
-        // Trail particles
-        m.trailTimer -= dt;
-        if (m.trailTimer <= 0) {
-            m.trailTimer = 2.5;
-            missileTrail(m.position);
-        }
+        if (m.dropPhase <= 0) smokeTrail(m, _sv1.copy(m.position).addScaledVector(_sv2, -3.2)); // from the nozzle
         const expired = m.life <= 0 || Math.abs(m.position.x) > MAP_BOUNDARY || Math.abs(m.position.z) > MAP_BOUNDARY;
         const groundHit = m.position.y <= surfaceAt(m.position) + 3 || (sw && roomHit(sw, m.prevPosition, m.position, MISSILE_SOLID_R)); // furniture bursts it like the ground
         // Collision check vs ground, air, enemies — remember the directly struck entity
@@ -158,7 +148,7 @@ export function updateProjectiles(dt) {
                 hits.finish();
                 _damageFenceNear(m.position, missileAoERadius * 0.5); // F5
             }
-            scene.remove(m); disposeGroup(m); missiles.splice(i, 1); // frees the cloned exhaust material
+            scene.remove(m); missiles.splice(i, 1);
         }
     }
     // Napalm cluster orbs (§5.7) — scatter on drop, each creates a small fire patch on landing
@@ -166,43 +156,33 @@ export function updateProjectiles(dt) {
         const b = napalmBombs[i];
         if (sw) markPrev(b);
         b.velocity.y -= gravity * dt; b.position.addScaledVector(b.velocity, dt);
+        if ((b.userData.trail -= dt) <= 0) { b.userData.trail = 7; gelTrail(b.position); }
         const onBoss = bossAt(b.position, 1.5);
         if (onBoss) { // splashes on a boss: it catches fire (effects/fire.js)
             igniteAirUnit(onBoss, b.position);
             createExplosion(b.position, 0.35);
-            scene.remove(b); b.material.dispose(); napalmBombs.splice(i, 1);
+            scene.remove(b); napalmBombs.splice(i, 1);
             continue;
         }
         // In a room an orb that touches something makes a patch only on an upward-facing surface (a desk top, the bedding, the
         // floor), at the contact's height; against a wall or an underside a flat disc would float, so the orb is simply gone (D-09)
         if (sw && roomHit(sw, b.prevPosition, b.position, NAPALM_SOLID_R)) {
-            if (_hit.ny > NAPALM_FLOOR_NY) addNapalmPatch(_hit.px, _hit.py, _hit.pz);
-            scene.remove(b); b.material.dispose(); napalmBombs.splice(i, 1);
+            if (_hit.ny > NAPALM_FLOOR_NY) addNapalmPatch(_hit.px, _hit.py, _hit.pz, b.velocity);
+            scene.remove(b); napalmBombs.splice(i, 1);
             continue;
         }
         if (b.position.y <= surfaceAt(b.position) + 0.8) {
             // Sit just above the surface the orb landed on (islet top or water), not below it
-            addNapalmPatch(b.position.x, surfaceAt(b.position), b.position.z); // on the hillside or the water it hit
-            scene.remove(b); b.material.dispose(); napalmBombs.splice(i, 1);
-        } else if (b.position.y < groundLevel - 30) { scene.remove(b); b.material.dispose(); napalmBombs.splice(i, 1); }
+            addNapalmPatch(b.position.x, surfaceAt(b.position), b.position.z, b.velocity); // on the hillside or the water it hit
+            scene.remove(b); napalmBombs.splice(i, 1);
+        } else if (b.position.y < groundLevel - 30) { scene.remove(b); napalmBombs.splice(i, 1); }
     }
     // Napalm patches — tick damage over time (§5.7)
     for (let i = napalmPatches.length - 1; i >= 0; i--) {
         const p = napalmPatches[i];
         p.life -= dt; p.tick -= dt; p.vTick -= dt;
-        const _pMaxLife = p.maxLife || NAPALM_DURATION;
         const _pR = p.patchR || napalmRadius;
-        p.mesh.material.opacity = 0.45 * Math.max(0, p.life / _pMaxLife);
-        // Spawn fire tongues: cluster patches get 1 particle per 14 frames, full patches get 4 per 7 frames
-        const _vInterval = p.patchR ? 14 : 7;
-        if (p.vTick <= 0) {
-            p.vTick = _vInterval;
-            for (let f = 0; f < (p.patchR ? 1 : 4); f++) {
-                const angle = Math.random() * Math.PI * 2;
-                const r = Math.sqrt(Math.random()) * _pR;
-                flameLick(p.pos.x + Math.cos(angle) * r, p.pos.y + 0.6, p.pos.z + Math.sin(angle) * r);
-            }
-        }
+        if (p.vTick <= 0) { p.vTick = 10; napalmBurns(p.pos, _pR * 0.7); }
         if (p.tick <= 0) {
             p.tick = NAPALM_TICK_INTERVAL;
             const dmg = Math.max(1, Math.round(napalmDamage * (p.patchR ? 0.05 : 1) * state.playerDamageMultiplier));
@@ -214,12 +194,13 @@ export function updateProjectiles(dt) {
             _bossAt.set(p.pos.x, p.pos.y + 2, p.pos.z);
             for (const au of airUnits) if (au.type === 'boss' && au.hp > 0 && !au.friendly && shapeHits(au.group, _bossAt, _pR)) igniteAirUnit(au, _bossAt);
         }
-        if (p.life <= 0) { scene.remove(p.mesh); p.mesh.material.dispose(); napalmPatches.splice(i, 1); }
+        if (p.life <= 0) napalmPatches.splice(i, 1);
     }
     // Enemy bullets
     for (let i = enemyBullets.length - 1; i >= 0; i--) {
         const b = enemyBullets[i];
         b.position.addScaledVector(b.velocity, dt); b.life -= dt;
+        goesUnder(b);
         if (b.life <= 0 || b.position.y < groundLevel || Math.abs(b.position.x) > MAP_BOUNDARY || Math.abs(b.position.z) > MAP_BOUNDARY) {
             scene.remove(b); _enemyBulletPool.push(b); enemyBullets.splice(i, 1);
         }

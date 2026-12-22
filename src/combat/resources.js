@@ -1,45 +1,23 @@
-/** Shared geometries and materials for bombs, missiles, napalm, flares and explosions. */
-import { markShared } from '../core/utils.js';
+/** What bombs, missiles and napalm are made of: shared meshes, sizes. Their look: effects/ordnance.js. */
+import { keepDraws, offSeed } from '../core/offSeed.js';
+import { bombGeo, canisterGeo, missileGeo, motorFlame, ordnanceMaterial } from '../effects/ordnance.js';
 
-
-// --- Bomb & explosion resources ---
-export const bombMaterial = markShared(new THREE.MeshStandardMaterial({ color: "#222", roughness: .7 }));
-// --- Missile resources (Y-aligned so setFromUnitVectors(_up3, vel) points nose along velocity) ---
-const _missileBodyGeo  = markShared(new THREE.CylinderGeometry(0.28, 0.35, 5.5, 7)); // Y-axis = missile length
-const _missileNoseGeo  = markShared((() => { const g = new THREE.ConeGeometry(0.28, 2.2, 7); g.translate(0, 3.85, 0); return g; })()); // tip at +Y
-const _missileFinGeo   = markShared((() => { const g = new THREE.BoxGeometry(0.1, 1.6, 1.1); g.translate(0, -2.6, 0); return g; })()); // delta fin at rear
-const _missileBodyMat  = markShared(new THREE.MeshStandardMaterial({ color: 0xd4d0c8, roughness: 0.5, metalness: 0.6 }));
-const _missileNoseMat  = markShared(new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.4 }));
-const _missileFinMat   = markShared(new THREE.MeshStandardMaterial({ color: 0x888880, roughness: 0.6 }));
-const _missileGlowGeo  = markShared(new THREE.SphereGeometry(0.38, 5, 4));
-const _missileGlowMat  = markShared(new THREE.MeshBasicMaterial({ color: 0xff8822, transparent: true, opacity: 0.9 }));
-export function _createMissileMesh() {
-    const g = new THREE.Group();
-    g.add(new THREE.Mesh(_missileBodyGeo, _missileBodyMat));
-    g.add(new THREE.Mesh(_missileNoseGeo, _missileNoseMat));
-    for (let _fi = 0; _fi < 4; _fi++) {
-        const fin = new THREE.Mesh(_missileFinGeo, _missileFinMat);
-        fin.rotation.y = _fi * Math.PI / 2; // spread 4 fins radially
-        fin.position.set(Math.sin(_fi * Math.PI / 2) * 0.35, 0, Math.cos(_fi * Math.PI / 2) * 0.35);
-        g.add(fin);
-    }
-    const glow = new THREE.Mesh(_missileGlowGeo, _missileGlowMat.clone());
-    glow.position.set(0, -2.8, 0); // engine exhaust at rear (-Y)
-    g.add(glow);
-    return g;
-}
-// --- Napalm resources ---
-export const napalmPatchMat = markShared(new THREE.MeshBasicMaterial({ color: 0xff4400, transparent: true, opacity: 0.65 }));
-// --- Napalm cluster resources (50-orb scatter redesign) ---
-export const _napClusterR = 15;
-export const _napClusterPatchGeo = markShared(new THREE.CylinderGeometry(_napClusterR, _napClusterR, 0.3, 10));
-export const _napClusterOrbGeo = markShared(new THREE.SphereGeometry(0.55, 5, 4));
-export const _napClusterOrbMat = markShared(new THREE.MeshBasicMaterial({ color: 0xff6600, transparent: true, opacity: 0.9 }));
 export const bombRadius = 1.5;
-// Pre-baked bomb visual geometries (shared, avoids per-drop GC stall)
-export const _bombBodyGeo = markShared((() => { const g = new THREE.CylinderGeometry(0.7, 0.9, 3.2, 8); g.rotateX(Math.PI / 2); return g; })());
-export const _bombNoseGeo = markShared((() => { const g = new THREE.ConeGeometry(0.7, 1.8, 8); g.rotateX(-Math.PI / 2); g.translate(0, 0, 2.5); return g; })());
-export const _bombFinGeo  = markShared(new THREE.BoxGeometry(0.12, 1.4, 0.7));
-// The explosion spheres, trail puffs and flashes that effects/particles.js replaced took 21 uuids of four draws each from
-// the seeded stream at load. The draws stay, so every ?seed= still gives the map it always gave (core/offSeed.js).
-for (let i = 0; i < 21 * 4; i++) Math.random();
+/** A bomb, nose along +Z. */
+export const createBombMesh = () => new THREE.Mesh(bombGeo, ordnanceMaterial);
+/** A napalm tank, nose along +Z (an ace's drop falls whole; the player's splits: effects/ordnanceFx.js napalmRelease). */
+export const createCanisterMesh = () => new THREE.Mesh(canisterGeo, ordnanceMaterial);
+/** A missile, nose along +Y, with its motor (userData.flame) not yet burning. Everything in it is shared: nothing to dispose. */
+export const createMissileMesh = () => offSeed(() => {
+    const g = new THREE.Group(), flame = motorFlame();
+    flame.position.y = -2.8; flame.visible = false;
+    g.add(new THREE.Mesh(missileGeo(), ordnanceMaterial), flame);
+    g.userData.flame = flame;
+    return g;
+});
+/** The radius one gob of burning gel covers. */
+export const napalmPatchRadius = 15;
+missileGeo(); // made now, not at the first launch
+// The 16 geometries and materials that were here, and the explosion spheres, trail puffs and flashes that effects/particles.js
+// replaced (21), took a uuid each from the seeded stream at load. The draws stay, so every ?seed= still gives the map it always gave.
+keepDraws(16 + 21);

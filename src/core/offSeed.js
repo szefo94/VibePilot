@@ -23,3 +23,5 @@ export function offSeed(fn) {
     Math.random = fxRandom;
     try { return fn(); } finally { Math.random = seeded; }
 }
+/** What stands in for `n` three.js objects that used to be made on the seeded stream: takes the four draws each of their uuids took. */
+export function keepDraws(n) { for (let i = 0; i < n * 4; i++) Math.random(); }

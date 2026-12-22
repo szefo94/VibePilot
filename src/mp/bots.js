@@ -36,8 +36,8 @@ import { onHook } from '../game/hooks.js';
 import { setRules } from '../game/rules.js';
 import { FLARE_DURATION, enemyBulletLife, waterLevel } from '../config.js';
 import { _up3 } from '../core/scratch.js';
-import { missile as missileModel, tracer } from '../effects/projectileModels.js';
-import { missileTrail } from '../effects/particles.js';
+import { missile as missileModel } from '../effects/projectileModels.js';
+import { STREAK, streaks } from '../effects/shots.js';
 import { state } from '../state.js';
 import { plane } from '../player/plane.js';
 import { showNotification } from '../ui/notifications.js';
@@ -129,10 +129,6 @@ const bots = new Map();     // bot id → { id, name, lvl, team, tier, group, la
 const roster = new Map();   // tdm: the server's bots, up or down: id → { id, name, team, tier, lvl, mh }
 const missiles = new Map(); // missile id → { mesh, p, v, at, target }
 const outgoing = new Map(); // `${bot}|${weapon}` → { dmg, p } to send (BOT_HIT)
-// Made on first use: a three.js geometry/material draws Math.random for its uuid, and doing that at module load would
-// shift the seeded (?seed=) map stream away from master's single-player game (and its golden aceTrace)
-let mslGeo = null, mslMat = null;
-const mslMesh = () => new THREE.Mesh(mslGeo ??= new THREE.CylinderGeometry(0.3, 0.3, 3, 6).rotateX(Math.PI / 2), mslMat ??= new THREE.MeshBasicMaterial({ color: 0xff2233 }));
 const warnEl = document.getElementById('rival-warning');
 let lastBotHit = null, warned = '';
 // tdm: a server bot's callsign → its tier's stars, from the roster; never cleared, so a bot between lives keeps them
@@ -306,7 +302,7 @@ function onSnapMissiles(list, time) {
         seen.add(id);
         let s = missiles.get(id);
         if (!s) {
-            s = { mesh: missileModel(0xff2233, 'y'), samples: [], trail: 0, endAt: null, server: true }; // the single-player ace missile
+            s = { mesh: missileModel(0xff2233, 'y'), samples: [], endAt: null, server: true }; // the single-player ace missile
             s.mesh.position.set(x, y, z);
             s.mesh.visible = false; // until the server clock reaches its first sample
             scene.add(s.mesh); missiles.set(id, s);
@@ -341,10 +337,6 @@ function updateServerMissiles(dt, t) {
         if (_mv.subVectors(_mp, s.mesh.position).lengthSq() > 1e-6) s.mesh.quaternion.setFromUnitVectors(_up3, _mv.normalize());
         s.mesh.position.copy(_mp);
         s.mesh.userData.animate?.(t * 0.003);
-        if (s.mesh.visible && (s.trail -= dt) <= 0) {
-            s.trail = 2.5;
-            missileTrail(_mp);
-        }
         if (s.mesh.visible && s.target === net.id) nearest = Math.min(nearest, _mp.distanceTo(plane.position));
     }
     return nearest;
@@ -353,10 +345,8 @@ function updateServerMissiles(dt, t) {
 // --- tdm: the server's bullets (SNAP.sh), drawn on the server clock -------------------------------------------------
 const FRAME_MS = 1000 / 60, MAX_SHOTS = 200;
 const shotQueue = [];  // { t, p, v } waiting for serverNow() − SERVER_DELAY to reach t (server ms)
-const tracers = [];    // { mesh, v, life } in flight
-const tracerPool = [];
+const tracers = streaks([], STREAK.enemy, enemyBulletLife); // { position, velocity, life } in flight, drawn by effects/shots.js like the single-player enemy's
 let shotsDrawn = 0, dropsDrawn = 0; // for botStats: tracers launched, bomb / napalm drops drawn
-const _dir = new THREE.Vector3();
 /** SNAP.sh: [[bot, t, x, y, z, vx, vy, vz]] — each bullet once, in the SNAP after it was fired. */
 function queueShots(sh) {
     if (!Array.isArray(sh)) return;
@@ -375,22 +365,18 @@ function updateTracers(dt, tNow) {
         shotQueue.splice(i, 1);
         const age = (tNow - s.t) / FRAME_MS;
         if (age >= enemyBulletLife) continue;
-        const mesh = tracerPool.pop() ?? tracer(0xff4a12), v = new THREE.Vector3().fromArray(s.v); // the single-player enemy bullet's look
-        mesh.position.fromArray(s.p).addScaledVector(v, age);
-        if (v.lengthSq() > 0) mesh.quaternion.setFromUnitVectors(_up3, _dir.copy(v).normalize());
-        scene.add(mesh);
-        tracers.push({ mesh, v, life: enemyBulletLife - age });
+        const velocity = new THREE.Vector3().fromArray(s.v);
+        tracers.push({ position: new THREE.Vector3().fromArray(s.p).addScaledVector(velocity, age), velocity, life: enemyBulletLife - age });
         shotsDrawn++;
     }
     for (let i = tracers.length - 1; i >= 0; i--) {
         const f = tracers[i];
-        f.mesh.position.addScaledVector(f.v, dt);
+        f.position.addScaledVector(f.velocity, dt);
         f.life -= dt;
-        if (f.life <= 0 || f.mesh.position.y < waterLevel) { scene.remove(f.mesh); tracerPool.push(f.mesh); tracers.splice(i, 1); }
+        if (f.life <= 0 || f.position.y < waterLevel) tracers.splice(i, 1);
     }
 }
 function clearTracers() {
-    for (const f of tracers) { scene.remove(f.mesh); tracerPool.push(f.mesh); }
     tracers.length = 0; shotQueue.length = 0;
 }
 /** pvp/coop guests: the host's aces (BOT), on local receive time. */
@@ -409,7 +395,7 @@ function onBots(m) {
     for (const [id, x, y, z, target] of Array.isArray(m.m) ? m.m.slice(0, MAX_BOTS) : []) {
         seen.add(id);
         let s = missiles.get(id);
-        if (!s) { s = { mesh: mslMesh(), p: new THREE.Vector3(x, y, z), v: new THREE.Vector3(), at: now }; scene.add(s.mesh); s.mesh.position.copy(s.p); missiles.set(id, s); }
+        if (!s) { s = { mesh: missileModel(0xff2233, 'z'), p: new THREE.Vector3(x, y, z), v: new THREE.Vector3(), at: now }; scene.add(s.mesh); s.mesh.position.copy(s.p); missiles.set(id, s); }
         else { s.v.set(x, y, z).sub(s.p).divideScalar(Math.max(1, now - s.at)); s.p.set(x, y, z); s.at = now; }
         s.target = target;
     }
@@ -433,6 +419,7 @@ function updateGuestBots(dt) {
         if (s.server) continue;
         s.mesh.position.copy(s.p).addScaledVector(s.v, Math.min(now - s.at, 200));
         if (s.v.lengthSq() > 0) s.mesh.lookAt(s.mesh.position.clone().add(s.v));
+        s.mesh.userData.animate(now * 0.003); // flame and smoke
         if (s.target === net.id) { threat = true; nearest = Math.min(nearest, s.mesh.position.distanceTo(plane.position)); }
     }
     setWarning(threat && !state._playerDown ? '⚠ MISSILE — FLARES (Q) / BREAK TURN' : '');

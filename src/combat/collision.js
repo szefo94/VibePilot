@@ -64,9 +64,8 @@ function segmentDistSq(a, b, c) {
 // Swept bullet test: the segment travelled since the last update, so fast bullets can't skip thin targets
 const bulletDistSq = (b, c) => b.prevPosition ? segmentDistSq(b.prevPosition, b.position, c) : b.position.distanceToSquared(c);
 
-// Return a player bullet (and its tracer) to the pool
+// Return a player bullet to the pool
 export function removeBullet(b, index) {
-    if (b.tracer) { scene.remove(b.tracer); b.tracer.geometry.dispose(); b.tracer = null; }
     scene.remove(b); _playerBulletPool.push(b); bullets.splice(index, 1);
 }
 
