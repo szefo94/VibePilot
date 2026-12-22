@@ -82,6 +82,33 @@ async function mission(place) {
     await page.context().close();
 }
 
+/** What the player sees of an enemy's shot: a rifle that points at him, balls out of the clown's box, earth out of the bucket. */
+async function weapons() {
+    const fire = (page, stage, unit, off) => debug(page, `async T => {
+        const [{ simulate }, { plane }, { state }, { enemyBullets, airUnits }] = await Promise.all(['game/simulation.js', 'player/plane.js', 'state.js', 'entities/registry.js'].map(m => import('/src/' + m)));
+        while (T.run.task < ${stage}) T.skip();
+        const g = (${unit})(T, airUnits), V = THREE.Vector3, links = []; let i = 0;
+        g.parent.traverse(o => { if (o.isInstancedMesh && o.count === 26 && o.userData.noHit) links.push(o); });
+        const link = links[0]?.instanceMatrix.array.slice(0, 16);
+        for (; i < 400 && !enemyBullets.length; i++) { plane.position.set(${off}).add(g.position); state.speed = 0.02; state.planeHP = 100; simulate(1); }
+        const b = enemyBullets.find(q => q.position.distanceTo(g.position) < 260), arms = g.children[0].children[1];
+        g.updateWorldMatrix(true, true);
+        const at = arms && arms.getWorldPosition(new V()), way = arms && new V(0, 0, 1).transformDirection(arms.matrixWorld);
+        return { frames: i, seen: b?.children.filter(c => c.visible).length, toys: Object.keys(b?.userData.toys ?? {}), off: at && way.angleTo(plane.position.clone().sub(at)), ran: !!link && link.some((v, k) => Math.abs(v - links[0].instanceMatrix.array[k]) > 0.01) };
+    }`);
+    const open1 = async place => { const page = await open(`toybox=${place}&seed=5&autostart&invulnerable`); await page.evaluate(() => { window.__hold = true; }); return page; };
+    const boss = 'T => T.boss().unit.group', room = await open1('room');
+    const soldier = await fire(room, 1, '(T, all) => all.find(u => !u.isBoss && u.hp > 0).group', '-40, 60, -200');
+    check('a tin soldier shoots with his rifle on the plane', soldier.frames < 400 && soldier.off < 0.25, soldier);
+    await room.context().close();
+    const again = await open1('room'), jack = await fire(again, 2, boss, '0, 260, 200');
+    check('Jack throws juggling balls', jack.seen === 1 && /^ball/.test(jack.toys[0]), jack);
+    await again.context().close();
+    const yard = await open1('sandbox'), digger = await fire(yard, 1, boss, '40, 170, -260');
+    check('the digger flings earth, and its tracks run', digger.seen === 1 && /^clod/.test(digger.toys[0]) && digger.ran, digger);
+    await yard.context().close();
+}
+
 async function crashes() {
     const page = await open('toybox=playground&seed=5&autostart');
     await page.evaluate(() => { window.__hold = true; });
@@ -167,7 +194,7 @@ async function layout(tag, context, place) {
 // (the MSL and BOMB buttons of the phone reach towards the middle: the boss's bar must stay clear of them)
 const phone = { viewport: { width: 800, height: 360 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
 const guard = (name, job) => job.catch(e => check(name, false, String(e.message ?? e).slice(0, 400)));
-await Promise.all([guard('menu', menu()), guard('crashes', crashes()), guard('switches', switches()), ...PLACES.map(({ id: p }) => guard(p, mission(p)))]);
+await Promise.all([guard('menu', menu()), guard('crashes', crashes()), guard('switches', switches()), guard('weapons', weapons()), ...PLACES.map(({ id: p }) => guard(p, mission(p)))]);
 await Promise.all([guard('desktop', layout('desktop', { viewport: { width: 1280, height: 720 } }, 'room')), guard('phone', layout('phone', phone, 'sandbox'))]);
 check('no page errors', !errors.length, errors.length ? errors.slice(0, 5) : undefined);
 await browser.close();

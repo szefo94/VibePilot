@@ -58,7 +58,12 @@ export const jackLooks = lazyLooks(() => {
         ...SIDES.flatMap(s => [P(pipe([[s * 11, 21, -3], [s * 22, 34, -3], [s * 32, 45, -3], [s * 37, 40, -2]], t => 11.5 * (1 - t) ** 0.8 + 1.4, 16, 18), s > 0 ? GREEN : BLUE, CLOTH), P(at(ball(6), s * 37, 38, -2), BRASS, CHROME), P(at(boxAt(8, 1.2, 1.2, 0, 0, 0), s * 37, 36, 3.6), 0x2a1c0a, MATT)]), // the cap's horns and bells
     ];
     const coil = [P(pipe(Array.from({ length: 73 }, (_, i) => { const a = i / 72 * Math.PI * 12; return [Math.cos(a) * 15, i / 72 * 120, Math.sin(a) * 15]; }), 2.4, 8, 190), 0xd5dce2, CHROME), ...[1.4, 118.6].map(y => P(at(new THREE.TorusGeometry(15, 2.6, 8, 28).rotateX(Math.PI / 2), 0, y, 0), 0x9aa4ad, METAL))];
-    return { box, crank, lid, latch, head, spring: coil };
+    // A white glove in a coloured cuff, its palm up, the fingers to +z
+    const glove = [
+        P(at(ball(8, 1, 0.62, 1.05, 18, 12), 0, 0, 0), 0xfbfbf6, CLOTH), ...range(4, i => P(pipe([[-5.4 + i * 3.6, 0, 6], [-6 + i * 4, 1.4, 11.4], [-6 + i * 4, 5.4, 14]], 2.3, 9, 8), 0xfbfbf6, CLOTH)), P(pipe([[6, 0, -1], [11, 2, 2], [12.4, 6.4, 4.6]], 2.4, 9, 8), 0xfbfbf6, CLOTH),
+        P(turned([[6, -4], [8.6, -3.4], [8.6, 3.4], [6, 4]], 22).rotateX(Math.PI / 2).translate(0, 0, -8.4), GOLD, CLOTH), ...range(8, i => { const a = i / 8 * Math.PI * 2; return P(at(ball(2.6), Math.cos(a) * 7.6, Math.sin(a) * 7.6, -11.4), i % 2 ? RED : BLUE, CLOTH); }), ...[-2.4, 0, 2.4].map(x => P(bar([x, -4.9, -3], [x * 1.4, -4.6, 4], 0.5), 0x2a2a30, CLOTH)),
+    ];
+    return { box, crank, lid, latch, head, spring: coil, glove };
 }, { tile: 40 });
 
 // --- The digger ----------------------------------------------------------------------------------------------------------------------
@@ -75,10 +80,10 @@ export const diggerLooks = lazyLooks(() => {
         P(brick(50, 8, 9, 0, 34, -39, 2), DARK, PLASTIC), ...range(6, i => P(boxAt(1.6, 13, 0.8, 9 + i * 3, 52, 26.2), DARK, MATT)), P(at(tubeY(4, 4, 26, 16), 20, 78, -26), GREY, CHROME), P(at(tubeY(5, 5, 13, 16), 20, 76, -26), DARK, METAL), P(pipe([[20, 88, -26], [20, 93, -26], [20, 95.4, -30]], 3.6, 12, 8), GREY, CHROME),
         ...SIDES.flatMap(s => [P(at(tubeX(7, 7, 14, 20), s * 30, 14, 0), GREY, METAL), Pm(at(mark('hazard', 60, 6).rotateY(s * Math.PI / 2), s * 30.1, 38, -4), YEL), Pm(at(mark('seven', 14, 14).rotateY(s * Math.PI / 2), s * 30.15, 51, -14), YEL), P(at(brick(4, 3, 14, 0, 0, 0, 1), s * 30.4, 47, 14), DARK, PLASTIC)]), ...joint(14, 60, 27, 5, 22), P(slabX([[24, 52], [32, 54], [31, 66], [24, 68]], 5, 1).translate(5, 0, 0), scuffed, PLASTIC), P(slabX([[24, 52], [32, 54], [31, 66], [24, 68]], 5, 1).translate(23, 0, 0), scuffed, PLASTIC),
     ];
-    const track = [
-        ...range(26, i => { const per = 2 * 70 + 2 * Math.PI * 13, d = i / 26 * per; let y, z, a; if (d < 70) { y = 13; z = -35 + d; a = 0; } else if (d < 70 + Math.PI * 13) { a = (d - 70) / 13; y = Math.cos(a) * 13; z = 35 + Math.sin(a) * 13; } else if (d < 140 + Math.PI * 13) { a = Math.PI; y = -13; z = 35 - (d - 70 - Math.PI * 13); } else { a = Math.PI + (d - 140 - Math.PI * 13) / 13; y = Math.cos(a) * 13; z = -35 + Math.sin(a) * 13; } return [P(brick(19, 3.4, 7.2, 0, 0, 0, 0.8).rotateX(a).translate(0, y, z), DARK, RUBBER), P(boxAt(19, 2.4, 2, 0, 0, 0).translate(0, 2.2, 0).rotateX(a).translate(0, y, z), 0x3c4148, RUBBER)]; }),
-        P(slabX([[-36, -7], [36, -7], [42, 0], [36, 7], [-36, 7], [-42, 0]], 12, 1.4), scuffed, PLASTIC), ...[-35, 35].map(z => [P(at(tubeX(10.6, 10.6, 16, 22), 0, 0, z), GREY, METAL), ...SIDES.flatMap(s => [P(at(tubeX(5, 5, 1.6, 18), s * 8.6, 0, z), RED, PLASTIC), ...range(6, i => P(at(tubeX(1, 1, 1, 8), s * 8.6, Math.sin(i * 1.047) * 7.6, z + Math.cos(i * 1.047) * 7.6), DARK, METAL))])]), ...[-17, 0, 17].map(z => P(at(tubeX(5.4, 5.4, 15, 18), 0, -7, z), GREY, METAL)),
-    ];
+    // A link of the track lying flat, an end wheel, and the frame between them: the links run round it (models.js diggerTrack)
+    const link = [P(brick(19, 3.4, 7.2, 0, 0, 0, 0.8), DARK, RUBBER), P(boxAt(19, 2.4, 2, 0, 2.2, 0), 0x3c4148, RUBBER)];
+    const sprocket = [P(tubeX(10.6, 10.6, 16, 22), GREY, METAL), ...SIDES.flatMap(s => [P(at(tubeX(5, 5, 1.6, 18), s * 8.6, 0, 0), RED, PLASTIC), ...range(3, i => P(boxAt(1.2, 18, 2.6, s * 8.2, 0, 0).rotateX(i * 1.047), DARK, METAL)), ...range(6, i => P(at(tubeX(1, 1, 1, 8), s * 8.6, Math.sin(i * 1.047) * 7.6, Math.cos(i * 1.047) * 7.6), YEL, METAL))])];
+    const track = [P(slabX([[-36, -7], [36, -7], [42, 0], [36, 7], [-36, 7], [-42, 0]], 12, 1.4), scuffed, PLASTIC), ...[-17, 0, 17].map(z => P(at(tubeX(5.4, 5.4, 15, 18), 0, -7, z), GREY, METAL))];
     const engine = [
         P(slabX([[-22, -15], [0, -15], [0, 15], [-17, 15], [-22, 9]], 50, 2.4), RED, PLASTIC), ...range(6, i => P(brick(40, 2.2, 1.8, 0, -10 + i * 4.2, -22.2, 0.5), 0xffd9b0, LAMP)), P(brick(43, 27, 0.8, 0, 0, -21.7, 0.3), 0x2a0c0c, MATT), ...[-14, 0].map(x => [P(at(tubeY(5, 5, 22, 18), x, 22, -10), GREY, CHROME), P(at(tubeY(3.8, 3.8, 0.6, 16), x, 33.1, -10), 0x101114, MATT), P(at(new THREE.TorusGeometry(5.2, 0.9, 8, 20).rotateX(Math.PI / 2), x, 30, -10), DARK, METAL)]),
         P(at(turned([[7, -1], [7, 3], [5, 5], [0, 5.4]], 20), 14, 16, -10), DARK, METAL), ...SIDES.flatMap(s => [P(at(tubeX(8, 8, 3, 22), s * 25.4, -1, -11), DARK, METAL), ...around(5, () => boxAt(1, 6, 2, 0, 4, 0), 'X').map(g => P(at(g, s * 27, -1, -11), GREY, METAL)), P(pipe([[s * 20, 10, -4], [s * 26, 6, -5], [s * 24, -8, -2]], 1.4, 8, 10), DARK, RUBBER)]),
@@ -89,7 +94,9 @@ export const diggerLooks = lazyLooks(() => {
         // The bucket: a curved scoop with steel teeth
         P(slabX([[-6, -46], [16, -50], [19, -70], [14, -75], [4, -76], [-6, -68], [-9, -56]], 38, 2), GREY, METAL), P(brick(33, 3, 9, 0, -52, 14.6, 0.8), 0x23272c, MATT), ...[-14, -4.7, 4.7, 14].map(x => P(slabX([[10, -77], [17, -83], [19, -73], [13, -71]], 5, 0.8).translate(x, 0, 0), 0xf1ead9, METAL)), ...SIDES.map(s => P(slabX([[-6, -48], [15, -51], [17, -68], [2, -73], [-6, -66]], 2, 0.4).translate(s * 19.4, 0, 0), 0x6f7a85, METAL)),
     ];
-    return { body, track, engine, boom, stick };
+    // What it digs up: a heap in the bucket
+    const load = [...range(9, i => P(at(ball(6 + (i * 5) % 4, 1.2, 0.8, 1, 8, 6), -13 + (i % 4) * 8.6, -52 + (i % 3) * 3, 3 + ((i * 7) % 5) * 3.4), [0x7d5a34, 0x94703f, 0x68492a][i % 3], ROCK))];
+    return { body, track, link, sprocket, engine, boom, stick, load };
 }, { tile: 40 });
 
 // --- The wasp: glossy and furry, its stripes in the colours asked for --------------------------------------------------------------------
@@ -139,30 +146,44 @@ export const vacuumLooks = lazyLooks(() => {
 }, { tile: 40 });
 
 // --- Soldiers, trucks, invaders --------------------------------------------------------------------------------------------------------
-export const soldierLook = () => {
+/** A tin soldier in three: `body`, `head` (it turns at the collar) and `arms` holding the rifle to the shoulder (they turn at the shoulders). */
+export const soldierLooks = lazyLooks(() => {
     const RED = 0xcf2a24, NAVY = 0x233a6a, SKIN = 0xf2c8a2, GOLD = 0xf2b82c, BLACK = 0x17171b;
-    return [
+    const body = [
         P(turned([[17, 0], [17, 1.6], [15.4, 4], [0, 4.1]], 32), 0x3f8d4b, PLASTIC), P(at(new THREE.TorusGeometry(16.6, 0.7, 6, 32).rotateX(Math.PI / 2), 0, 1.6, 0), GOLD, PLASTIC),
         ...SIDES.flatMap(s => [
-            P(turned([[3, 3], [3.5, 8], [3.2, 14], [3.8, 22], [0, 22.6]], 16).translate(s * 4.2, 0, 0), NAVY, PLASTIC), P(boxAt(0.9, 15, 0.8, s * 7.5, 14, 0), GOLD, PLASTIC), P(at(ball(4, 0.85, 0.7, 1.35), s * 4.2, 5.4, 2), BLACK, PLASTIC), P(pipe([[s * 8, 36, 0], [s * 12, 32, 0.4], [s * 12.6, 26, 1.4], [s * 12, 21, 3]], t => 2.9 - t * 0.6, 12, 12), RED, PLASTIC), P(at(new THREE.TorusGeometry(2.4, 0.8, 7, 16).rotateX(Math.PI / 2 - 0.3), s * 12.1, 22.4, 2.4), GOLD, PLASTIC), P(at(ball(2.7), s * 12, 20, 3.2), 0xffffff, PLASTIC),
+            P(turned([[3, 3], [3.5, 8], [3.2, 14], [3.8, 22], [0, 22.6]], 16).translate(s * 4.2, 0, 0), NAVY, PLASTIC), P(boxAt(0.9, 15, 0.8, s * 7.5, 14, 0), GOLD, PLASTIC), P(at(ball(4, 0.85, 0.7, 1.35), s * 4.2, 5.4, 2), BLACK, PLASTIC),
             P(at(ball(4, 1.1, 0.5, 1), s * 9, 37, 0), GOLD, PLASTIC), ...range(6, i => P(bar([s * 9 + Math.sin(i * 1.05) * 3.6, 36.6, Math.cos(i * 1.05) * 3.4], [s * 9.6 + Math.sin(i * 1.05) * 4.2, 33.8, Math.cos(i * 1.05) * 3.8], 0.6, 0.4, 5), GOLD, PLASTIC)), P(pipe([[s * 7.6, 37, 6.4], [0, 22.6, 10.2], [-s * 6, 21, 7]], 1, 6, 12), 0xffffff, CLOTH),                                     // epaulettes and crossbelts
-            P(at(ball(1, 0.8, 1.2, 0.5), s * 2.4, 45, 5.9), BLACK, PLASTIC), P(pipe([[s * 1.4, 47, 6.1], [s * 3.8, 47.4, 5.3]], 0.4, 5, 4), 0x3a2414, PLASTIC), P(at(ball(1.5, 1, 0.8, 0.4), s * 3.8, 42.6, 5.2), 0xe88a7a, PLASTIC), P(pipe([[0, 41.6, 6.6], [s * 2, 41.4, 6.6], [s * 4, 42.4, 5.6]], t => 0.7 - t * 0.4, 6, 6), 0x3a2414, PLASTIC), // a moustache
         ]),
         P(turned([[7.4, 20], [8.8, 22], [8, 27], [8.6, 34], [6.8, 38.6], [3, 39.6]], 28), RED, PLASTIC), P(at(tubeY(9, 9.2, 2.6, 28), 0, 22, 0), 0xffffff, PLASTIC), P(brick(4.4, 3.4, 1.4, 0, 22, 9, 0.4), GOLD, CHROME), ...range(4, i => P(at(ball(0.85), 0, 25.4 + i * 3.2, 8.6 - Math.abs(i - 2) * 0.1), GOLD, CHROME)), P(at(tubeY(4.6, 5, 2.4, 20), 0, 39.4, 0), GOLD, PLASTIC),
-        P(at(ball(6.4, 1, 1.05, 1, 22, 16), 0, 44, 0), SKIN, PLASTIC), P(at(ball(1.1), 0, 43.4, 6.7), 0xf0a890, PLASTIC), P(turned([[7.2, 47], [7.4, 50], [7, 56], [7.8, 61], [7, 62.6], [0, 63]], 28), BLACK, CLOTH), P(at(tubeY(7.5, 7.5, 1.8, 28), 0, 48.4, 0), GOLD, CHROME), P(slabY([[-5, 0], [5, 0], [3.4, 3.8], [-3.4, 3.8]], 0.8, 0.2).translate(0, 47.4, 6), BLACK, PLASTIC), P(slabZ(star(3, 0.5), 1, 0.2).translate(0, 55, 7.4), GOLD, CHROME), P(pipe([[0, 60, 6.6], [0, 66, 5], [0, 69, 2]], t => 1.6 + Math.sin(t * 3) * 0.8, 10, 8), 0xffffff, CLOTH), // the shako and its plume
-        P(bar([12, 24, -8], [12, 29.6, 20], 1.5, 1.2, 10), 0x6a4326, WOOD), P(slabX([[-14, 21], [-4, 24], [-5, 27.4], [-15, 25.4]], 2.4, 0.5).translate(12, 0, 0), 0x6a4326, WOOD), P(bar([12, 28.6, 10], [12, 32, 27], 0.85), STEEL, CHROME), P(slabX([[25, 31], [36.4, 34], [26, 33]], 0.7, 0.1).translate(12, 0, 0), 0xe6ebee, CHROME),
     ];
-};
+    const head = [
+        ...SIDES.flatMap(s => [
+            P(at(ball(1, 0.8, 1.2, 0.5), s * 2.4, 45, 5.9), BLACK, PLASTIC), P(pipe([[s * 1.4, 47, 6.1], [s * 3.8, 47.4, 5.3]], 0.4, 5, 4), 0x3a2414, PLASTIC), P(at(ball(1.5, 1, 0.8, 0.4), s * 3.8, 42.6, 5.2), 0xe88a7a, PLASTIC), P(pipe([[0, 41.6, 6.6], [s * 2, 41.4, 6.6], [s * 4, 42.4, 5.6]], t => 0.7 - t * 0.4, 6, 6), 0x3a2414, PLASTIC), // a moustache
+        ]),
+        P(at(ball(6.4, 1, 1.05, 1, 22, 16), 0, 44, 0), SKIN, PLASTIC), P(at(ball(1.1), 0, 43.4, 6.7), 0xf0a890, PLASTIC), P(turned([[7.2, 47], [7.4, 50], [7, 56], [7.8, 61], [7, 62.6], [0, 63]], 28), BLACK, CLOTH), P(at(tubeY(7.5, 7.5, 1.8, 28), 0, 48.4, 0), GOLD, CHROME), P(slabY([[-5, 0], [5, 0], [3.4, 3.8], [-3.4, 3.8]], 0.8, 0.2).translate(0, 47.4, 6), BLACK, PLASTIC), P(slabZ(star(3, 0.5), 1, 0.2).translate(0, 55, 7.4), GOLD, CHROME), P(pipe([[0, 60, 6.6], [0, 66, 5], [0, 69, 2]], t => 1.6 + Math.sin(t * 3) * 0.8, 10, 8), 0xffffff, CLOTH), // the shako and its plume
+    ].map(({ geo, ...rest }) => ({ geo: at(geo, 0, -39, 0), ...rest }));
+    // The rifle along +z at his right cheek: butt at the shoulder, one hand at the lock, the other under the barrel
+    const X = -5.6, arms = [
+        P(slabX([[1, -2], [2, 4.6], [9, 6.4], [15, 7], [15, 4.4], [9, 2.6]], 2.8, 0.6).translate(X, 0, 0), 0x6a4326, WOOD), P(bar([X, 5.4, 14], [X, 6, 33], 1.7, 1.3, 12), 0x6a4326, WOOD), P(bar([X, 7.4, 12], [X, 7.6, 42], 0.95, 0.85, 12), STEEL, CHROME), P(at(tubeZ(1.4, 1.4, 2, 12), X, 7.6, 41.6), GOLD, CHROME), ...[20, 30].map(z => P(at(tubeZ(2, 2, 1.4, 14), X, 6.6, z), GOLD, CHROME)),
+        P(slabX([[41, 5.4], [53, 6.2], [42, 6.8]], 0.7, 0.1).translate(X, 0, 0), 0xe6ebee, CHROME), P(boxAt(0.5, 1.8, 0.6, X, 9.2, 39), GOLD, CHROME), P(brick(2.6, 2.6, 5, X, 7.6, 13, 0.6), STEEL, CHROME), P(pipe([[X, 4, 12], [X, 1.8, 13.6], [X, 3.6, 16]], 0.45, 6, 8), GOLD, CHROME),
+        ...[[[-8, 1, 0], [-15, -1.6, 4.6], [-12, 0.4, 9.4], [X - 0.8, 2.6, 11.6]], [[8, 1, 0], [11.4, -3.6, 7], [6, -2.6, 15], [X + 1.6, 3, 23]]].flatMap(path => {
+            const [, , c, d] = path, k = (p, q, t) => p.map((v, n) => v + (q[n] - v) * t);
+            return [P(pipe(path, t => 3.1 - t * 0.8, 12, 16), RED, PLASTIC), P(bar(k(c, d, 0.62), k(c, d, 0.84), 2.9, 2.9, 14), GOLD, PLASTIC), P(at(ball(2.9, 1, 0.9, 1.15), ...d), 0xffffff, PLASTIC)];
+        }),
+    ];
+    return { body, head, arms };
+}, { tile: 40 });
 export const truckLook = (i, plated) => {
-    const C = [0xd23a32, 0x2f6cc0, 0xf2b01e, 0x429a50, 0xe0702a][i % 5], DARK = 0x33373d, CANVAS = plated ? 0x76818d : [0xe8dcc0, 0xd8c79a][i % 2], WHEEL = 0x1c1e22, wheel = (x, z) => [P(at(turned([[4.4, -3], [7.2, -3.2], [8, -2], [8, 2], [7.2, 3.2], [4.4, 3]], 24).rotateZ(Math.PI / 2), x, 8, z), WHEEL, RUBBER), P(at(tubeX(4.6, 4.6, 5.6, 20), x, 8, z), 0xf2b82c, PLASTIC), P(at(ball(1.9, 1, 1, 1), x + Math.sign(x) * 2.8, 8, z), STEEL, CHROME), ...around(12, () => boxAt(6.2, 1.4, 1.6, 0, 7.8, 0), 'X').map(g => P(at(g, x, 8, z), 0x26292e, RUBBER))];
+    const C = [0xd23a32, 0x2f6cc0, 0xf2b01e, 0x429a50, 0xe0702a][i % 5], DARK = 0x33373d, CANVAS = plated ? 0x76818d : [0xe8dcc0, 0xd8c79a][i % 2];
     const cab = plated ? 0x7d8894 : C, ARCH = [[-12, 19.6], [12, 19.6], ...Array.from({ length: 13 }, (_, k) => [Math.cos(k * Math.PI / 12) * 12, 28 + Math.sin(k * Math.PI / 12) * 12])]; // the canvas tilt, seen from behind
     return [
         P(slabX([[-28, 9], [30, 9], [30, 13], [-28, 13]], 22, 0.8), DARK, PLASTIC), P(slabX([[8, 13], [26, 13], [27, 22], [22.4, 32], [20, 33.4], [9, 33.4]], 23, 1.6), cab, PLASTIC), P(slabX([[24, 11], [34, 11], [35, 15], [33.4, 20.4], [25, 22]], 22, 1.6), cab, PLASTIC),
-        P(slabZ([[-9, 0], [9, 0], [8.2, 8], [-8.2, 8]], 1).rotateX(-0.42).translate(0, 22.8, 26.6), 0xa9d8ee, GLASS), ...SIDES.flatMap(s => [P(slabX([[12, 23], [22.6, 23], [19.6, 31], [12, 31]], 0.8).translate(s * 11.5, 0, 0), 0xa9d8ee, GLASS), P(slabX([[9, 9], [30, 9], [28, 16], [24, 18], [14, 18], [10.4, 16]], 3, 0.8).translate(s * 12.4, 0, 0), cab, PLASTIC), P(at(tubeZ(2.6, 2, 2.4, 16), s * 8, 16.4, 34), STEEL, CHROME), P(at(ball(2, 1, 1, 0.5), s * 8, 16.4, 35.2), 0xfff2b8, LAMP), ...wheel(s * 12, -17), ...wheel(s * 12, 19), P(brick(1.4, 2.4, 1, s * 11, 14, -28.6, 0.3), 0xff3a2a, LAMP)]),
+        P(slabZ([[-9, 0], [9, 0], [8.2, 8], [-8.2, 8]], 1).rotateX(-0.42).translate(0, 22.8, 26.6), 0xa9d8ee, GLASS), ...SIDES.flatMap(s => [P(slabX([[12, 23], [22.6, 23], [19.6, 31], [12, 31]], 0.8).translate(s * 11.5, 0, 0), 0xa9d8ee, GLASS), P(slabX([[9, 9], [30, 9], [28, 16], [24, 18], [14, 18], [10.4, 16]], 3, 0.8).translate(s * 12.4, 0, 0), cab, PLASTIC), P(at(tubeZ(2.6, 2, 2.4, 16), s * 8, 16.4, 34), STEEL, CHROME), P(at(ball(2, 1, 1, 0.5), s * 8, 16.4, 35.2), 0xfff2b8, LAMP), P(brick(1.4, 2.4, 1, s * 11, 14, -28.6, 0.3), 0xff3a2a, LAMP)]),
         P(boxAt(12, 5, 0.8, 0, 16, 34.8), DARK, MATT), ...range(5, k => P(boxAt(1, 5, 1.2, -4.8 + k * 2.4, 16, 35), STEEL, CHROME)), P(brick(23, 3, 2.4, 0, 10.6, 35, 0.8), STEEL, CHROME),
         P(slabX([[-25, 13], [7, 13], [7, 20], [-25, 20]], 24, 0.8), plated ? 0x6a7580 : timber(0x9a6b3e, 0x7a5230, 2), WOOD), P(slabZ(ARCH, 31, 1.2).translate(0, 0, -9), CANVAS, plated ? TIN : CLOTH), ...[-22, -13.4, -4.7, 4].map(z => P(pipe(ARCH.slice(1).concat([ARCH[0]]).map(([x, y]) => [x, y, z]), 0.6, 6, 26), plated ? 0x4a525a : 0xb8a070, CLOTH)),
         P(bar([0, 24, -24], [0, 24, -35], 1.6, 1.6, 12), STEEL, CHROME), P(brick(20, 9, 2.6, 0, 24, -36, 0.9), 0xf2b82c, PLASTIC), ...SIDES.map(s => P(at(tubeZ(2.4, 2.4, 3, 14), s * 6, 24, -36.2), DARK, MATT)),                                                                 // the wind-up key
-        P(turned([[4.4, 33], [4, 37], [3.4, 44], [3.6, 47], [0, 48.6]], 20).translate(0, 0, -6), DARK, PLASTIC), P(bar([0, 44, -5], [0, 49.4, 12], 2, 1.5, 14), DARK, METAL), P(bar([0, 49, 11], [0, 50, 14], 2.2, 2.2, 14), DARK, METAL), Pm(at(mark('star', 7, 7).rotateY(Math.PI / 2), 12.65, 26, -9), CANVAS), Pm(at(mark('star', 7, 7).rotateY(-Math.PI / 2), -12.65, 26, -9), CANVAS),
+        P(turned([[4.4, 33], [4, 37], [3.4, 44], [3.6, 47], [0, 48.6]], 20).translate(0, 0, -6), DARK, PLASTIC), Pm(at(mark('star', 7, 7).rotateY(Math.PI / 2), 12.65, 26, -9), CANVAS), Pm(at(mark('star', 7, 7).rotateY(-Math.PI / 2), -12.65, 26, -9), CANVAS),
         ...(plated ? [...SIDES.flatMap(s => [P(slabX([[-29, 11], [27, 11], [27, 34], [22, 36.4], [-25, 36.4], [-29, 32]], 3, 0.8).translate(s * 14.5, 0, 0), 0x9aa7b3, METAL), ...range(8, k => P(at(ball(1.5, 0.6, 1, 1, 8, 6), s * 16.2, k < 4 ? 33 : 13.6, -24 + (k % 4) * 15), 0x4a525a, METAL)), Pm(at(mark('hazard', 40, 5).rotateY(s * Math.PI / 2), s * 16.1, 23, -2), 0xd8b43a), P(boxAt(3.4, 2.6, 9, s * 14.5, 27.4, 15), 0x16181c, MATT)]), P(slabZ([[-13.5, 0], [13.5, 0], [11, 20], [-11, 20]], 3, 0.8).rotateX(-0.12).translate(0, 10, 36), 0x9aa7b3, METAL), ...SIDES.flatMap(s => [screw(s * 9, 13, 38), screw(s * 8, 26, 36.6)])] : []),
     ];
 };
@@ -232,3 +253,9 @@ export const lostLook = i => [
         ];
     },
 ][i % 3]();
+/** Its pea-shooter, turning on its post; and an axle with its two wheels, turning about x. */
+export const truckGunLook = () => [P(ball(3.8, 1, 0.9, 1, 16, 10), 0x33373d, METAL), P(bar([0, 0, 0], [0, 0, 18], 2, 1.5, 14), 0x33373d, METAL), P(bar([0, 0, 17], [0, 0, 21], 2.3, 2.3, 14), 0xf2b82c, METAL), P(at(tubeZ(1.3, 1.3, 0.4, 12), 0, 0, 21.1), 0x101114, MATT)];
+export const truckAxleLook = () => [P(tubeX(1.2, 1.2, 24, 8), 0x33373d, METAL), ...SIDES.flatMap(s => { const x = s * 12; return [P(at(turned([[4.4, -3], [7.2, -3.2], [8, -2], [8, 2], [7.2, 3.2], [4.4, 3]], 24).rotateZ(Math.PI / 2), x, 0, 0), 0x1c1e22, RUBBER), P(at(tubeX(4.6, 4.6, 5.6, 20), x, 0, 0), 0xf2b82c, PLASTIC), P(at(ball(1.9, 1, 1, 1), x + Math.sign(x) * 2.8, 0, 0), STEEL, CHROME), ...around(12, () => boxAt(6.2, 1.4, 1.6, 0, 7.8, 0), 'X').map(g => P(at(g, x, 0, 0), 0x26292e, RUBBER))]; })];
+/** What is thrown: a juggling ball in two colours, a clod of earth. */
+export const ballLook = c => [P(ball(1, 1, 1, 1, 24, 14), ([x, y, z]) => (Math.floor((Math.atan2(x, z) + Math.PI) / (Math.PI / 3)) % 2 ? c : 0xfff6e2), PLASTIC), ...SIDES.map(s => P(at(ball(0.34, 1, 0.4, 1), 0, s * 0.94, 0), c, PLASTIC))];
+export const clodLook = () => [...range(6, i => P(at(ball(0.62 + (i % 3) * 0.12, 1, 0.8, 1, 7, 5), Math.sin(i * 2.4) * 0.45, (i % 3 - 1) * 0.4, Math.cos(i * 2.4) * 0.45), [0x7d5a34, 0x94703f, 0x5e4226][i % 3], ROCK))];

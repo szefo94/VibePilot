@@ -3,9 +3,11 @@
  * what to shoot off first, when he is open, or where to fly to switch something on.
  *
  *   jack    Jack-in-the-Box: three padlocks hold his lid → he pops up on his spring and hides again → shut in for good, his
- *           crank flies off across the room: bring it back and wind him up → the lid is gone, he cannot hide any more
+ *           crank flies off across the room: bring it back and wind him up → the lid is gone, he cannot hide any more.
+ *           He juggles, and throws his balls; shut in, he flicks them out from under the lid
  *   digger  a toy excavator on the castle's road: its two tracks → stuck, it digs itself in behind a heap of sand: open the
- *           garden tap, the water washes the heap away → the engine at its back → the bare machine
+ *           garden tap, the water washes the heap away → the engine at its back → the bare machine. What it throws is the
+ *           earth it has dug up with its bucket
  *   queen   the wasp queen: four guards fly round her → herself, circling and diving → a swarm covers her: spin up the
  *           merry-go-round, its wind blows the swarm away → dazed, then furious
  *   vacuum  a robot vacuum gone rogue: the batteries standing on its back keep its shield up → its core → it runs to its
@@ -22,13 +24,14 @@ import { groundLevel } from '../config.js';
 import { scene } from '../core/scene.js';
 import { plane } from '../player/plane.js';
 import { state } from '../state.js';
-import { JACK, TAP, VACUUM, diggerBody, diggerBoom, diggerEngine, diggerStick, diggerTrack, jackBox, jackCrank, jackHead, jackLatch, jackLid, jackSpring, queenCrown, sandHeap, swarmWasp, vacuumBody, vacuumCell, vacuumCore, vacuumLidar, vacuumRing, vacuumTable, wasp } from './models.js';
+import { JACK, TAP, VACUUM, diggerBody, diggerBoom, diggerEngine, diggerLoad, diggerStick, diggerTrack, jackBox, jackCrank, jackGlove, jackHead, jackLatch, jackLid, jackSpring, juggleBall, queenCrown, sandHeap, swarmWasp, vacuumBody, vacuumCell, vacuumCore, vacuumLidar, vacuumRing, vacuumTable, wasp } from './models.js';
 import { mount, nearest, phases, shaken } from './phases.js';
 import { aimPoint, along, headingToPlayer, makeUnit, sees, shoot, spawnWasp, turnTo } from './toys.js';
 import { cargo, trigger } from './triggers.js';
 
 const _from = new THREE.Vector3(), _v = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
-const STEEL = [0.75, 0.85, 1], WATER = [0.55, 0.8, 1], SMOKE = [0.25, 0.24, 0.23];
+const STEEL = [0.75, 0.85, 1], WATER = [0.55, 0.8, 1], SMOKE = [0.25, 0.24, 0.23], EARTH = [0.5, 0.36, 0.21];
+const WHIRL = 57, CLODS = 11; // frames the digger's arm takes to go round once, and what flies out of the bucket meanwhile
 let clinkAt = -Infinity;
 /** The shot rang off the armour: say so where the player looks. */
 function clink(at) {
@@ -51,27 +54,49 @@ function jack({ at, crank: crankAt }) {
     spring.userData.noHit = true;
     crank.position.set(S / 2, S / 2, 0);
     group.add(jackBox(), lid, spring, head, crank);
-    let open = 1, isOpen = false, clock = 60, wait = 60, t = 0, winding = 0, gone = false, rattle = 0, loose = null, slot = null;
+    let open = 1, isOpen = false, clock = 60, wait = 60, t = 0, winding = 0, gone = false, rattle = 0, pop = 0, thrown = 0, loose = null, slot = null, tint = 0;
+    // Two gloves on springs, and what he juggles with them
+    const hands = [-1, 1].map(side => { const glove = jackGlove(), arm = jackSpring(); glove.scale.setScalar(1.25); arm.userData.noHit = true; group.add(glove, arm); return { side, glove, arm }; });
+    const balls = [0, 1, 2].map(i => { const b = juggleBall(i); b.scale.setScalar(5.4); group.add(b); return b; });
+    const shoulder = new THREE.Vector3();
+    const juggle = k => {
+        const ready = isOpen && wait < 24 ? 1 - Math.max(0, wait) / 24 : 0, up = open > 0.5; // his hands go back before he throws
+        for (const { side, glove, arm } of hands) {
+            glove.visible = arm.visible = up;
+            shoulder.set(side * 17, -27, 2).add(head.position);
+            glove.position.set(side * (46 - 14 * thrown), -18 + 5 * Math.sin(t * 0.13 + side) + 40 * ready + 22 * thrown, 30 - 34 * ready + 34 * thrown).multiplyScalar(k).add(head.position);
+            glove.rotation.x = -0.9 * ready + 1.1 * thrown;
+            _v.subVectors(glove.position, shoulder); const len = _v.length();
+            arm.position.copy(shoulder); arm.scale.set(0.27, len / JACK.coil, 0.27); arm.quaternion.setFromUnitVectors(UP, _v.divideScalar(len || 1));
+        }
+        balls.forEach((b, i) => {
+            b.visible = up && thrown < 0.1;
+            const u = (t * 0.011 + i * 2 / 3) % 2, w = u % 1, x = (u < 1 ? 1 : -1) * (2 * w - 1), hand = hands[x > 0 ? 1 : 0].glove.position;
+            b.position.set(x * 44, -8 + 62 * 4 * w * (1 - w), 38).add(head.position).lerp(_v.copy(hand).setY(hand.y + 9), ready);
+            b.rotation.set(t * 0.1, i, t * 0.07);
+        });
+    };
     const pose = () => {
         const k = open * open * (3 - 2 * open), tall = 34 + 128 * k;
-        if (!gone) lid.rotation.x = -2.1 * k - rattle * (0.03 + 0.05 * Math.abs(Math.sin(t * 0.31)));
+        if (!gone) lid.rotation.x = -2.1 * k - rattle * (0.03 + 0.05 * Math.abs(Math.sin(t * 0.31))) - 0.4 * pop * (1 - k);
         head.position.set(Math.sin(t * 0.045) * 34 * k, S - 62 + tall + Math.sin(t * 0.13) * 6 * k, Math.cos(t * 0.037) * 26 * k);
         head.visible = spring.visible = open > 0.02;
         spring.position.set(0, 26, 0); spring.scale.set(1, Math.max(1, head.position.y - 50) / JACK.coil, 1);
         spring.quaternion.setFromUnitVectors(UP, _from.set(head.position.x, head.position.y - 26, head.position.z).normalize());
+        juggle(k);
     };
     pose(); shapeOf(group); // measured standing up: the hit shape's reach covers the head too (combat/hitShapes.js)
     open = 0; pose();
     const locks = [[0, S / 2 + 4, 0], [-S / 2 - 4, 0, -Math.PI / 2], [0, -S / 2 - 4, Math.PI]].map(([lx, lz, ry]) => mount({ parent: group, mesh: jackLatch(), at: [lx, S - 22, lz], ry, scale: 1.5, name: 'Padlock', hp: LOCK, color: '#ffc928', radius: 20 }));
     const shake = shaken(locks, SHAKE);
-    /** Shut in, he still spits through the crack under the lid. */
+    /** Shut in, he lifts the lid a crack and flicks two balls out. */
     const spit = (dt, every) => {
         if ((wait -= dt) > 0) return;
         _from.subVectors(plane.position, group.position).setY(0).normalize().multiplyScalar(S * 0.75).add(group.position).setY(y + S + 4);
         if (!sees(_from, 460)) { wait = 20; return; }
         const to = aimPoint(_from, 0.75, 0.6);
-        for (const turn of [-0.07, 0.07]) shoot(_from, to, { speed: 0.75, damage: 7, spread: 0.03, turn });
-        wait = every;
+        for (const turn of [-0.07, 0.07]) shoot(_from, to, { speed: 0.75, damage: 7, spread: 0.03, turn, toy: 'ball', tint: tint++ % 4 });
+        pop = 1; wait = every;
     };
     const fan = (dt, n, every) => {
         turnTo(group, headingToPlayer(group), 0.02 * dt);
@@ -79,8 +104,12 @@ function jack({ at, crank: crankAt }) {
         _from.set(0, 0, 30).applyQuaternion(group.quaternion).add(_v.copy(head.position).applyQuaternion(group.quaternion)).add(group.position);
         if (!sees(_from, 620)) { wait = 15; return; }
         const to = aimPoint(_from, 0.8, 0.6);
-        for (let i = 0; i < n; i++) shoot(_from, to, { speed: 0.8, damage: 9, spread: 0.015, turn: (i - (n - 1) / 2) * 0.13 });
-        wait = every;
+        group.updateWorldMatrix(true, true);
+        for (let i = 0; i < n; i++) { // half of them out of either hand
+            const turn = (i - (n - 1) / 2) * 0.13;
+            shoot(hands[turn > 0 || (!turn && tint % 2) ? 1 : 0].glove.getWorldPosition(_from), to, { speed: 0.8, damage: 9, spread: 0.015, turn, toy: 'ball', tint: tint++ % 4 });
+        }
+        thrown = 1; wait = every;
     };
     const face = () => _v.set(x, y + (isOpen ? 170 : 60), z);
     const fight = phases(() => unit.hp, [
@@ -123,7 +152,7 @@ function jack({ at, crank: crankAt }) {
     ]);
     const unit = makeUnit({ group, name: 'Jack-in-the-Box', hp: HP, color: '#ff5a4a', xp: 400, boss: true, radius: 90, resist: armour(() => fight, () => _v.set(x, y + S * 0.7, z), shake),
         think(au, dt) {
-            t += dt; shake.step(); fight.step(dt);
+            t += dt; pop = Math.max(0, pop - 0.05 * dt); thrown = Math.max(0, thrown - 0.035 * dt); shake.step(); fight.step(dt);
             open = Math.max(0, Math.min(1, open + (isOpen ? 0.05 : -0.06) * dt)); pose();
             for (const c of locks) c.seat();
         } });
@@ -136,22 +165,43 @@ function digger({ path, tap }) {
     group.add(body);
     boom.position.set(14, 62, 26); boom.add(diggerBoom());
     stick.position.set(0, 0, 72); stick.add(diggerStick());
-    boom.add(stick); group.add(boom);
+    const load = diggerLoad();
+    stick.add(load); boom.add(stick); group.add(boom);
     boom.rotation.x = -0.75; shapeOf(group);
-    let s = 0, t = 0, wait = 120, dig = 0, wash = 0, heap = null, jet = null;
+    let s = 0, t = 0, wait = 120, arm = 0, whirl = 0, flung = 0, wash = 0, heap = null, jet = null;
     group.rotation.y = along(path, s, group.position);
-    const tracks = [-1, 1].map(k => mount({ parent: group, mesh: diggerTrack(), at: [k * 36, 14, 0], name: 'Track', hp: TRACK, color: '#ffb01e', labelY: 34, radius: 45 }));
+    const belts = [diggerTrack(), diggerTrack()];
+    const tracks = [-1, 1].map((k, i) => mount({ parent: group, mesh: belts[i].mesh, at: [k * 36, 14, 0], name: 'Track', hp: TRACK, color: '#ffb01e', labelY: 34, radius: 45 }));
     const engine = [mount({ parent: group, mesh: diggerEngine(), at: [0, 50, -37], name: 'Engine', hp: ENGINE, color: '#ff5a3a', labelY: 44, radius: 28, open: () => fight.index === 2 })];
     const shake = shaken(tracks, SHAKE);
-    /** It throws a shovel of sand: a loose cone. */
+    // The arm's round, in frames: reach out, dig, lift the load (and hold it till there is someone to throw it at), fling it
+    const LIFTED = 70, THROWN = 77, HOME = 115, ROUND = [[0, -0.5, 0.35], [18, 0.08, -0.55], [40, 0.1, 0.5], [LIFTED, -0.85, 0.8], [80, -0.6, -1.35], [HOME, -0.5, 0.35]];
+    /** The boom's angle and the stick's (as the ground sees it) at frame `f` of the round. */
+    const bend = f => {
+        let i = 1; while (i < ROUND.length - 1 && f > ROUND[i][0]) i++;
+        const [f0, a0, b0] = ROUND[i - 1], [f1, a1, b1] = ROUND[i], u = Math.max(0, Math.min(1, (f - f0) / (f1 - f0))), k = u * u * (3 - 2 * u);
+        boom.rotation.x = a0 + (a1 - a0) * k; stick.rotation.x = b0 + (b1 - b0) * k - boom.rotation.x;
+    };
+    /** The middle of the bucket. */
+    const bucket = out => { stick.updateWorldMatrix(true, false); return out.set(0, -60, 12).applyMatrix4(stick.matrixWorld); };
+    /** Earth flies: `n` puffs about a point, thrown the way of `out`. */
+    const crumbs = (at, n, out = null) => { for (let i = 0; i < n; i++) emit(PUFF, at.x + (Math.random() - 0.5) * 26, at.y + (Math.random() - 0.5) * 12, at.z + (Math.random() - 0.5) * 26, { vx: (out?.x ?? 0) * 40, vy: 8 + (out?.y ?? 0) * 40, vz: (out?.z ?? 0) * 40, life: 0.8, s0: 3, s1: 11, color: EARTH, a: 0.6, drag: 1.4 }); };
+    /** It digs a bucketful and flings it at the plane: a loose cone of clods. */
     const sling = (dt, n, every) => {
-        if ((wait -= dt) > 0) return;
-        _from.set(14, 122, 74).applyQuaternion(group.quaternion).add(group.position);
-        if (!sees(_from, 560)) { wait = 15; return; }
-        dig = 1;
-        const at = aimPoint(_from, 0.75, 0.7);
-        for (let i = n; i > 0; i--) shoot(_from, at, { speed: 0.65 + Math.random() * 0.25, damage: 8, spread: 0.16 });
-        wait = every;
+        wait -= dt;
+        if (!arm && wait > THROWN) return;
+        const was = arm; arm += dt;
+        if (arm > 20 && arm < 42 && Math.random() < 0.5 * dt) crumbs(bucket(_from).setY(group.position.y + 6), 2);
+        if (was <= LIFTED && arm > LIFTED) { _from.set(14, 122, 74).applyQuaternion(group.quaternion).add(group.position); if (!sees(_from, 560)) arm = LIFTED; }
+        if (was < THROWN && arm >= THROWN) {
+            bend(arm); bucket(_from);
+            if (!sees(_from, 620)) _from.set(14, 122, 74).applyQuaternion(group.quaternion).add(group.position); // (the bucket is behind a wall)
+            const at = aimPoint(_from, 0.75, 0.7).clone();
+            for (let i = n; i > 0; i--) shoot(_from, at, { speed: 0.65 + Math.random() * 0.25, damage: 8, spread: 0.16, toy: 'clod' });
+            crumbs(_from, 9, _v.subVectors(at, _from).normalize());
+            wait = every;
+        }
+        if (arm >= HOME) arm = 0;
     };
     const mid = () => _v.set(0, 60, 0).applyQuaternion(group.quaternion).add(group.position);
     const valve = trigger({ at: new THREE.Vector3(...tap.ring), r: 42, label: 'Tap', onSet() {
@@ -164,7 +214,7 @@ function digger({ path, tap }) {
     } });
     const fight = phases(() => unit.hp, [
         { note: () => `Armoured: shoot off its tracks (${alive(tracks)} left)`, aim: () => { const c = nearest(tracks); return c ? _v.copy(c.at) : mid(); }, done: () => !alive(tracks),
-            step(dt) { s += (alive(tracks) === 2 ? 0.24 : 0.12) * dt; const way = along(path, s, group.position); turnTo(group, way + (alive(tracks) === 1 ? (tracks[0].alive ? -0.3 : 0.3) : 0), 0.03 * dt); sling(dt, 6, 135); } },
+            step(dt) { s += (alive(tracks) === 2 ? 0.24 : 0.12) * dt; for (const b of belts) b.run(s); const way = along(path, s, group.position); turnTo(group, way + (alive(tracks) === 1 ? (tracks[0].alive ? -0.3 : 0.3) : 0), 0.03 * dt); sling(dt, 6, 135); } },
         { title: 'It is stuck, and digs itself in!', sub: 'Open the garden tap: water washes sand away', note: () => (wash ? 'The water washes the sand away…' : 'Behind sand: fly to the garden tap'),
             aim: () => (wash ? mid() : valve.at), trigger: () => (wash ? null : valve), done: () => wash === 1,
             enter() { heap = sandHeap(); heap.position.copy(group.position); heap.scale.y = 0.01; scene.add(heap); valve.arm(); wait = 90; },
@@ -181,23 +231,34 @@ function digger({ path, tap }) {
         { title: 'Washed out!', sub: 'Its engine is at the back', note: 'Stuck in the mud: get behind it, hit the engine', aim: () => (engine[0].alive ? _v.set(0, 50, -52).applyQuaternion(group.quaternion).add(group.position) : mid()), done: () => !engine[0].alive,
             step(dt) { sling(dt, 6, 130); } },
         { title: 'Engine out!', sub: 'No armour left: hit it anywhere', floor: 0, aim: mid, note: 'NO ARMOUR — FIRE!',
-            enter() { playBossRoar(); wait = 60; },
-            step(dt) { // the arm goes mad: sand all the way round
-                group.rotation.y += 0.035 * dt;
+            enter() { playBossRoar(); wait = 60; arm = 0; },
+            step(dt) { // the arm goes mad: it whirls round with a full bucket, and earth flies all the way round
+                group.rotation.y += (whirl > 0 ? 0.11 : 0.035) * dt;
                 if (Math.random() < 0.25 * dt) { _v.set(0, 60, -40).applyQuaternion(group.quaternion).add(group.position); emit(PUFF, _v.x, _v.y, _v.z, { vy: 22, life: 1.3, s0: 5, s1: 18, color: SMOKE, a: 0.5 }); }
+                if (whirl > 0) {
+                    whirl -= dt;
+                    for (; flung < CLODS && whirl <= (CLODS - 1 - flung) * WHIRL / CLODS; flung++) {
+                        bucket(_from); const at = aimPoint(_from, 0.75, 0.5), rise = at.y - _from.y, far = Math.hypot(at.x - _from.x, at.z - _from.z), h = group.rotation.y, near = Math.cos(Math.atan2(at.x - _from.x, at.z - _from.z) - h) > Math.cos(Math.PI / CLODS);
+                        _v.set(Math.sin(h) * far, rise, Math.cos(h) * far).add(_from); // out the way the arm points; at the plane when that is the way
+                        shoot(_from, near ? at : _v, { speed: 0.72, damage: 8, spread: 0.03, toy: 'clod' });
+                        crumbs(_from, 2);
+                    }
+                    return;
+                }
                 if ((wait -= dt) > 0) return;
                 _from.set(0, 118, 0).add(group.position);
                 if (!sees(_from, 560)) { wait = 15; return; }
-                const at = aimPoint(_from, 0.75, 0.5); dig = 1;
-                for (let i = 0; i < 11; i++) shoot(_from, at, { speed: 0.72, damage: 8, spread: 0.03, turn: i / 11 * Math.PI * 2 });
-                wait = 85;
+                whirl = WHIRL; flung = 0; wait = 85 - WHIRL;
             } },
     ]);
     const unit = makeUnit({ group, name: 'Toy digger', hp: HP, color: '#ffb01e', xp: 400, boss: true, radius: 80, resist: armour(() => fight, () => _v.copy(group.position).setY(group.position.y + 60), shake),
         think(au, dt) {
             t += dt; shake.step(); fight.step(dt);
-            dig = Math.max(0, dig - 0.02 * dt);
-            boom.rotation.x = -0.35 - 0.25 * Math.sin(t * 0.02) - 0.7 * Math.sin(dig * Math.PI); stick.rotation.x = 0.35 * Math.sin(t * 0.026) + 1.1 * Math.sin(dig * Math.PI);
+            if (fight.index < 3) { bend(arm); load.visible = arm > 30 && arm < THROWN; if (!arm) boom.rotation.x += 0.06 * Math.sin(t * 0.03); }
+            else { // out it goes for the whirl, down again for more
+                const k = Math.min(1, 0.12 * dt), out = whirl > 0 || wait < 14; load.visible = out;
+                boom.rotation.x += ((out ? -0.5 : 0.05) - boom.rotation.x) * k; stick.rotation.x += ((out ? -0.6 : 0.3) - stick.rotation.x) * k;
+            }
             for (const c of [...tracks, ...engine]) c.seat();
         } });
     return { unit, fight, maxHp: HP + 2 * TRACK + ENGINE, hp: () => unit.hp + sumHp(tracks) + sumHp(engine), angry: () => fight.index === 3, end() { valve.dispose(); } };

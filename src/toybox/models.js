@@ -13,7 +13,7 @@
 import { bake, kitMaterial, part, profile } from '../core/meshkit.js';
 import { look, newLookMaterial } from '../core/skins.js';
 import { markShared } from '../core/utils.js';
-import { balloonLook, cartridgeLook, crownLook, diggerLooks, dockLook, heapLook, hoopLook, invaderLook, jackLooks, jamLook, lostLook, soldierLook, swarmLook, switchLooks, tapLooks, truckLook, vacuumLooks, waspLook } from './looks.js';
+import { ballLook, balloonLook, cartridgeLook, clodLook, crownLook, diggerLooks, dockLook, heapLook, hoopLook, invaderLook, jackLooks, jamLook, lostLook, soldierLooks, swarmLook, switchLooks, tapLooks, truckAxleLook, truckGunLook, truckLook, vacuumLooks, waspLook } from './looks.js';
 
 const TAU = Math.PI * 2;
 const models = new Map();
@@ -31,6 +31,14 @@ function dressed(hull, drawn) {
     hull.dispose();
     return g;
 }
+/** `n` instances of a model in one mesh, for what is drawn many times over; it cannot be hit. */
+function many(key, build, drawn, n) {
+    const one = model(key, build, drawn), mesh = new THREE.InstancedMesh(one.geometry, one.material, n);
+    mesh.castShadow = mesh.userData.noHit = true;
+    return mesh;
+}
+/** Something to look at that no shot hits. */
+const loose = mesh => { mesh.userData.noHit = true; return mesh; };
 export const p = (geo, color, x = 0, y = 0, z = 0, t = {}) => part(geo, color, { x, y, z, ...t });
 export const box = (w, h, d) => new THREE.BoxGeometry(w, h, d), cyl = (a, b, h, n = 12) => new THREE.CylinderGeometry(a, b, h, n), ball = (r, n = 12) => new THREE.SphereGeometry(r, n, Math.round(n * 0.7));
 
@@ -59,13 +67,37 @@ export const jackHead = () => model('jack.head', () => {
     return out;
 }, () => jackLooks().head);
 export const jackSpring = () => model('jack.spring', () => { const pts = []; for (let i = 0; i <= 90; i++) { const a = i / 90 * Math.PI * 2 * 6; pts.push(new THREE.Vector3(Math.cos(a) * 15, i / 90 * JACK.coil, Math.sin(a) * 15)); } return [p(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 110, 2.6, 5), 0xc9d2d8)]; }, () => jackLooks().spring);
+/** One of his gloves, the palm up and the fingers to +z. */
+export const jackGlove = () => loose(model('jack.glove', () => [p(ball(8), 0xffffff)], () => jackLooks().glove));
+
+// --- What is thrown: radius 1 ---
+export const BALLS = Object.freeze([0xe2322b, 0x2f7ae0, 0xf2b01e, 0x35a853]);
+export const juggleBall = i => loose(model(`juggle${i % BALLS.length}`, () => [p(ball(1), BALLS[i % BALLS.length])], () => ballLook(BALLS[i % BALLS.length])));
+export const clod = () => loose(model('clod', () => [p(ball(1, 7), 0x7d5a34)], clodLook));
 
 // --- The toy digger: origin on the ground under its middle ---
 const YEL = 0xf2b01e, DARK = 0x2d3035;
 export const diggerBody = () => model('digger.body', () => [p(box(56, 12, 78), DARK, 0, 24), p(box(62, 34, 66), YEL, 0, 48, -4), p(box(30, 40, 36), YEL, -14, 84, 8), p(box(26, 26, 38), 0xbfe3f2, -14, 88, 9), p(box(34, 5, 42), DARK, -14, 106, 8), p(box(50, 8, 14), DARK, 0, 34, -42), p(cyl(4, 4, 26, 8), DARK, 20, 78, -26),
     ...[-1, 1].map(s => p(cyl(7, 7, 14, 12), 0x8fa0ad, s * 30, 14, 0, { rz: Math.PI / 2 }))], () => diggerLooks().body);
-/** A crawler track: its origin at its middle, 14 above the ground. */
-export const diggerTrack = () => model('digger.track', () => {
+const LINKS = 26, WHEEL_R = 13, WHEEL_Z = 35, LAP = 4 * WHEEL_Z + 2 * Math.PI * WHEEL_R, _spot = new THREE.Matrix4();
+/** A crawler track that runs: { mesh, run(d) }, `d` how far it has driven. The mesh's origin is at its middle, 14 above the ground. */
+export function diggerTrack() {
+    const mesh = trackFrame(), links = many('digger.link', () => [p(box(19, 5, 7), DARK)], () => diggerLooks().link, LINKS), wheels = many('digger.sprocket', () => [p(cyl(10, 10, 16), 0x8fa0ad, 0, 0, 0, { rz: Math.PI / 2 })], () => diggerLooks().sprocket, 2);
+    mesh.add(links, wheels);
+    const run = d => {
+        for (let i = 0; i < LINKS; i++) { // forward along the top, down round the front wheel, back along the ground
+            let s = (((i / LINKS) * LAP + d) % LAP + LAP) % LAP, y, z, a;
+            const back = s >= LAP / 2; if (back) s -= LAP / 2;
+            if (s < 2 * WHEEL_Z) { a = 0; y = WHEEL_R; z = s - WHEEL_Z; } else { a = (s - 2 * WHEEL_Z) / WHEEL_R; y = Math.cos(a) * WHEEL_R; z = WHEEL_Z + Math.sin(a) * WHEEL_R; }
+            links.setMatrixAt(i, _spot.makeRotationX(back ? a + Math.PI : a).setPosition(0, back ? -y : y, back ? -z : z));
+        }
+        for (const k of [0, 1]) wheels.setMatrixAt(k, _spot.makeRotationX(d / WHEEL_R).setPosition(0, 0, k ? WHEEL_Z : -WHEEL_Z));
+        links.instanceMatrix.needsUpdate = wheels.instanceMatrix.needsUpdate = true;
+    };
+    run(0);
+    return { mesh, run };
+}
+const trackFrame = () => model('digger.track', () => {
     const out = [p(box(18, 26, 96), DARK)];
     for (let i = 0; i < 4; i++) out.push(p(cyl(9, 9, 20, 12), 0x8fa0ad, 0, 0, -33 + i * 22, { rz: Math.PI / 2 }));
     for (let i = 0; i < 9; i++) out.push(p(box(19, 3, 5), 0x494d54, 0, 14, -42 + i * 10.5));
@@ -77,6 +109,8 @@ export const diggerEngine = () => model('digger.engine', () => {
     for (let i = 0; i < 5; i++) out.push(p(box(40, 3, 2), 0xffd9b0, 0, -9 + i * 5, -22.5));
     return out;
 }, () => diggerLooks().engine);
+/** The earth in its bucket: goes where the stick goes. */
+export const diggerLoad = () => loose(model('digger.load', () => [p(box(36, 12, 22), 0x7d5a34, 0, -52, 8)], () => diggerLooks().load));
 export const diggerBoom = () => model('digger.boom', () => [p(box(12, 14, 76), 0xf2b01e, 0, 0, 36), p(cyl(4, 4, 44, 8), 0xc9d2d8, 0, 12, 26, { rx: Math.PI / 2 - 0.1 })], () => diggerLooks().boom);
 export const diggerStick = () => model('digger.stick', () => [p(box(10, 58, 11), YEL, 0, -24, 0), p(profile([[-16, 0], [16, 0], [12, -26], [-10, -26]], 40), 0x8fa0ad, 0, -48, 6, { ry: Math.PI / 2 }), ...[-14, 0, 14].map(x => p(box(5, 12, 4), 0xf1ead9, x, -72, 14))], () => diggerLooks().stick);
 
@@ -105,18 +139,30 @@ const soldierParts = () => {
     const RED = 0xd8352f, NAVY = 0x263a63, SKIN = 0xf0c39a, GOLD = 0xf0b92e, out = [p(cyl(15, 17, 4, 16), 0x3f8d4b, 0, 2)];
     for (const s of [-1, 1]) out.push(p(box(6, 18, 7), NAVY, s * 4.2, 13), p(box(6.5, 5, 10), 0x1b1b1f, s * 4.2, 6, 1.5), p(box(4.5, 15, 5), RED, s * 11, 29, 1, { rz: s * 0.12 }), p(ball(2.6, 8), SKIN, s * 12, 20, 2), p(box(6, 2, 7), GOLD, s * 9, 37));
     out.push(p(cyl(7.5, 9, 18, 12), RED, 0, 30), p(box(3, 18, 1.5), 0xffffff, 0, 30, 8.4, { rz: 0.6 }), p(cyl(9.2, 9.2, 2.4, 12), GOLD, 0, 22), p(ball(6.4), SKIN, 0, 44), p(cyl(7, 6.6, 15, 14), 0x1b1b1f, 0, 55), p(cyl(6.8, 6.8, 2, 14), GOLD, 0, 48.6), p(ball(2, 6), RED, 0, 63, 3));
-    out.push(p(cyl(1.1, 1.1, 34, 6), 0x5b4a42, 12, 27, 9, { rx: Math.PI / 2 - 0.15 }), p(cyl(0.7, 0.7, 12, 6), 0xc9d2d8, 12, 30, 30, { rx: Math.PI / 2 - 0.15 }));
     return out;
 };
-export const soldierModel = () => model('soldier', soldierParts, soldierLook);
+/** Where his head and his arms turn, above the ground; the muzzle as his arms see it. */
+export const SOLDIER = Object.freeze({ neck: 39, shoulder: 35, muzzle: [-5.6, 7.6, 44] });
+/** A tin soldier: the body is what is hit; `head` and `arms` (with the rifle, along +z) tip about x. */
+export function soldierModel() {
+    const body = model('soldier', soldierParts, () => soldierLooks().body), head = loose(model('soldier.head', () => [p(ball(7), 0xf0c39a)], () => soldierLooks().head)), arms = loose(model('soldier.arms', () => [p(box(4, 4, 40), 0x5b4a42, -5, 5, 22)], () => soldierLooks().arms));
+    head.position.y = SOLDIER.neck; arms.position.y = SOLDIER.shoulder; body.add(head, arms);
+    return { body, head, arms };
+}
 const truckParts = i => {
     const C = [0xd8413a, 0x3b78c9, 0xf0b92e, 0x4ea45a, 0xe07a30][i % 5], out = [p(box(24, 6, 54), 0x3a3f45, 0, 11), p(box(23, 19, 17), C, 0, 23, 17), p(box(20, 9, 1.5), 0xbfe3f2, 0, 27, 26), p(box(23, 9, 9), C, 0, 17, 29), p(box(24, 14, 30), 0xd8c08a, 0, 21, -9), p(cyl(12, 12, 30, 14), 0xf1ead9, 0, 28, -9, { rx: Math.PI / 2 })];
     for (const s of [-1, 1]) { for (const z of [-17, 19]) out.push(p(cyl(8, 8, 6, 14), 0x1f2124, s * 12, 8, z, { rz: Math.PI / 2 }), p(cyl(3.6, 3.6, 7, 8), 0xf0b92e, s * 12, 8, z, { rz: Math.PI / 2 })); out.push(p(ball(2.4, 8), 0xfff2b8, s * 8, 17, 34)); }
     out.push(p(cyl(1.6, 1.6, 12, 6), 0xc9d2d8, 0, 24, -29, { rx: Math.PI / 2 }), p(box(20, 9, 2.5), 0xf0b92e, 0, 24, -36), p(cyl(3, 4, 7, 8), 0x3a3f45, 0, 44, -6), p(cyl(1.8, 1.8, 18, 8), 0x3a3f45, 0, 47, 3, { rx: Math.PI / 2 - 0.3 }));
     return out;
 };
-/** Truck i of a convoy; `plated`: behind steel. */
-export const truckModel = (i, plated = false) => model(plated ? 'truckPlated' : `truck${i % 5}`, () => (plated ? [...truckParts(0).map(q => ({ ...q, color: q.color === 0xd8c08a || q.color === 0xf1ead9 || q.color === 0xd8413a ? 0x7d8894 : q.color })),
+/** Truck i of a convoy; `plated`: behind steel. Its pea-shooter turns, its axles roll: { body, gun, axles }. */
+export function truckModel(i, plated = false) {
+    const body = truckBody(i, plated), gun = loose(model('truck.gun', () => [p(box(4, 4, 20), 0x3a3f45, 0, 0, 10)], truckGunLook)), axles = [-17, 19].map(z => { const a = loose(model('truck.axle', () => [p(box(30, 14, 14), 0x1f2124)], truckAxleLook)); a.position.set(0, 8, z); return a; });
+    gun.position.set(0, TRUCK.gun, -6); body.add(gun, ...axles);
+    return { body, gun, axles };
+}
+export const TRUCK = Object.freeze({ gun: 47, muzzle: [0, 0, 24], wheel: 8 });
+const truckBody = (i, plated = false) => model(plated ? 'truckPlated' : `truck${i % 5}`, () => (plated ? [...truckParts(0).map(q => ({ ...q, color: q.color === 0xd8c08a || q.color === 0xf1ead9 || q.color === 0xd8413a ? 0x7d8894 : q.color })),
     ...[-1, 1].flatMap(s => [p(box(3, 26, 56), 0x9aa7b3, s * 14.5, 23, -1), ...[-20, -4, 12].map(z => p(ball(1.8, 6), 0x4a525a, s * 16.4, 31, z))]), p(box(27, 20, 3), 0x9aa7b3, 0, 20, 35)] : truckParts(i)), () => truckLook(i, plated));
 /** A wasp in its colours, and what beats its wings: { root, flap(t) }. */
 export function wasp({ body = 0xf2b61d, stripe = 0x241c14 } = {}) {
