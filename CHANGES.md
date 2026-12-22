@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Toybox: Grandpa's workshop
+- **A seventh place** (`?toybox=workshop`, `src/toybox/rooms/workshop*.js`), where one machine starts the next. Shoot the big switch: the lamps come on and the crane's battery charges, unless the wing nuts at its leads are left alone.
+- **The train** then takes the battery round the table. Its three points are set wrong: shoot each signal in time, or it runs into the siding of the saw, the paint tins or the vice and has to back out. Wing nuts that gather round it slow it down.
+- **The Driller**, a cordless drill on rails. His shell is steel: shoot the battery at his foot and he stops on the line; call the crane (it works now, with the battery you brought), and its magnet lifts him off his truck by the bit; the motor under his lost cap takes every hit.
+- Nothing is a dead end: a mistake costs time, not the mission. Target times and hit points come from the scripted pilot, not from people.
+
 ### Toybox: the Stormy attic
 - **A sixth place** (`?toybox=attic`, `src/toybox/rooms/attic*.js`), played with light. A storm blew the fuse: by lightning and by the plane's torch, fetch the spare one and carry it to the fuse box. The power brings back the pull cords.
 - **Three lamps** to light by flying through their cords. Each keeps its corner lit and draws moths that smother it; shoot them, or fly into them.
