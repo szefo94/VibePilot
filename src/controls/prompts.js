@@ -145,23 +145,60 @@ export function touchControlsLine(preset) {
 
 // --- The first-flight hint ---
 const UNBOUND = '—';
-/** Keyboard and mouse: the pilot's own keys (the first key of each action; an action with no key shows —). */
-function keyHint(ctx) {
+/** The label of each action's first key in ctx.keys; an action with no key shows —. */
+function keyNames(ctx) {
     const keys = ctx.keys !== null && typeof ctx.keys === 'object' ? ctx.keys : {};
-    const key = action => {
+    return action => {
         const codes = Object.hasOwn(keys, action) && Array.isArray(keys[action]) ? keys[action].filter(bindable) : [];
         return codes.length ? codeLabel(codes[0], ctx.layoutMap) : UNBOUND;
     };
-    const pair = (a, b) => `${key(a)}/${key(b)}`;
+}
+/** Keyboard and mouse: the pilot's own keys. */
+function keyHint(ctx) {
+    const key = keyNames(ctx), pair = (a, b) => `${key(a)}/${key(b)}`;
     const lines = [
         tr`${pair('pitchUp', 'pitchDown')} pitch · ${pair('rollLeft', 'rollRight')} roll`,
-        tr`${pair('yawLeft', 'yawRight')} yaw · ${pair('throttleUp', 'throttleDown')} throttle`,
+        ctx.arcade === true ? tr`${pair('yawLeft', 'yawRight')} yaw · ${key('throttleUp')} boost · ${key('throttleDown')} brake` : tr`${pair('yawLeft', 'yawRight')} yaw · ${pair('throttleUp', 'throttleDown')} throttle`,
         tr`${key('fire')} guns · ${key('missile')} missiles · ${key('bomb')} bombs`,
-        tr`${key('flares')} flares · ${key('napalm')} napalm · ${key('laser')} laser`,
-        'Esc pause · rebind in Settings → Controls',
+        ctx.toybox === true ? tr`${key('laser')} laser` : tr`${key('flares')} flares · ${key('napalm')} napalm · ${key('laser')} laser`,
+        ctx.online === true ? tr`Esc pause · ${key('keyList')} all keys` : tr`Esc pause · ${key('keyList')} all keys · ${key('flightModel')} flight model`,
     ];
     if (ctx.mouseSteering === true) lines.push('Mouse steers · click guns · right-click missiles');
     return lines;
+}
+
+/**
+ * Every key of the keyboard and mouse and what it does on this page, for the list that stays open (ui/firstFlightHint.js).
+ * @param {object} [ctx] as for hintLines, and
+ *   arcade   the arcade flight model flies · toybox  a Toybox place: no flares, napalm, aces or bosses to call · online  multiplayer
+ * @returns {[string, string][]} [keys, description] rows
+ */
+export function keyTable(ctx) {
+    const c = ctx !== null && typeof ctx === 'object' ? ctx : {}, key = keyNames(c), pair = (a, b) => `${key(a)} ${key(b)}`;
+    const { arcade = false, toybox = false, online = false, mouseSteering = false } = c;
+    return [
+        [pair('pitchUp', 'pitchDown'), 'Nose up / down'],
+        [pair('rollLeft', 'rollRight'), arcade ? 'Lean and turn' : 'Roll left / right'],
+        [pair('yawLeft', 'yawRight'), 'Nose left / right'],
+        [key('throttleUp'), arcade ? 'Boost while held' : 'Speed up'],
+        [key('throttleDown'), arcade ? 'Brake: tighter turns' : 'Slow down: tighter turns'],
+        mouseSteering && ['Mouse', arcade ? 'Point where to fly' : 'Steer'],
+        [`${key('fire')} / LMB`, 'Guns'],
+        [`${key('missile')} / RMB`, 'Homing missile'],
+        [key('bomb'), 'Bomb'],
+        !toybox && [key('flares'), 'Flares: shake off missiles'],
+        !toybox && [key('napalm'), 'Napalm'],
+        [key('laser'), 'Aiming laser'],
+        [key('camera'), 'Camera distance'],
+        [key('radar'), 'Radar range'],
+        [key('dayNight'), 'Day / night'],
+        [key('mute'), 'Sound on / off'],
+        !toybox && !online && [key('aceSpawn'), 'Call an ace (Shift: hunt)'],
+        !toybox && !online && [key('bossSummon'), 'Summon a boss'],
+        !online && [key('flightModel'), arcade ? 'Switch to classic flight' : 'Switch to arcade flight'],
+        [key('keyList'), 'Show / hide this list'],
+        ['Esc', 'Pause, settings, own keys'],
+    ].filter(Boolean);
 }
 
 const HINT_WEAPONS = 'GUN: hold to fire · MSL FLR BOMB NAP LASER';
@@ -234,6 +271,7 @@ function padHint(ctx) {
  *   keys           the key bindings (schema.js `keys` shape: action → code list)                   — kbm
  *   layoutMap      the browser's keyboard layout map, when it has one (keymap.js codeLabel)        — kbm
  *   mouseSteering  true while mouse steering is on: adds the mouse line                             — kbm
+ *   arcade, toybox, online   as for keyTable                                                        — kbm
  *   preset         the phone preset being flown; an unknown name reads as the Arcade stick          — touch
  *   wheels         the Pro wheels' axes, "left ↕,left ↔,right ↕,right ↔" (settings.touchWheels)    — touch
  *   layout         'arcade' | 'classic' | 'joycon': what the pad flies; unknown reads as arcade    — pad

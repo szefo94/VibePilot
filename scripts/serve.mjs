@@ -38,6 +38,9 @@ export function startServer(port = 8000, host = '127.0.0.1', root = ROOT) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
     const port = Number(process.env.PORT) || 8000;
-    await startServer(port);
-    console.log(`VibePilot running at http://localhost:${port}/`);
+    let at = port; // taken (another copy of the game still running)? The next free one, or the browser would show that other copy
+    while (!process.env.PORT && at < port + 20 && !(await startServer(at).then(() => true, e => { if (e.code !== 'EADDRINUSE') throw e; return false; }))) at++;
+    if (process.env.PORT) await startServer(port);
+    if (at !== port) console.log(`Port ${port} is taken by another program, perhaps an older copy of the game: this copy is at another address.`);
+    console.log(`VibePilot running at http://localhost:${at}/`);
 }

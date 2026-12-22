@@ -23,7 +23,10 @@ let current = null;
 const classOf = run => (current = run.room.class ??= createClass(scene));
 
 function race(stage, { run }) {
-    const room = classOf(run), [middle, corner] = room.piles; let lap = 0, course = [], at = 0, over = false;
+    const room = classOf(run), [middle, corner] = room.piles, mine = run.task;
+    /** The limits on the race time, by the clock: shorter in so far as arcade flight has flown it (toybox/score.js `quick`). */
+    const limits = () => { const t = run.times[mine], k = t ? t / (t + run.quick[mine]) : 1; return CLASS.plates.map(([s, n]) => [s === Infinity ? s : Math.round(s * k), n]); };
+    let lap = 0, course = [], at = 0, over = false;
     const hoops = room.gates.map((g, i) => trigger({ at: g.at, r: 50, label: `hoop ${i + 1}`, onSet: next }));
     const shots = room.piles.map((o, i) => trigger({ at: o.at, r: 46, by: 'shot', label: 'books', onSet() { o.topple(true); banner('Timber!', i ? 'It fell to the wall: the last hoop is safe' : 'The way between the desks is free: a short cut on lap two'); } })), targets = shots.map(asTarget);
     const bell = trigger({ at: V(CLASS.ring), r: 50, by: 'both', label: 'bell', onSet() { room.ring(); begin(1); for (const o of shots) o.arm(); banner('Lap one', 'Shoot down the piles of books on the way, and lap two gets shorter'); } }); bell.arm();
@@ -38,12 +41,12 @@ function race(stage, { run }) {
     function next() {
         sparkle(hoops[course[at]].at, CHALK, 16); if (++at < course.length) { hoops[course[at]].arm(); return; }
         if (lap === 1) { begin(2); return; }
-        room.stop(); room.plates = CLASS.plates.find(([s]) => room.clock <= s)[1]; over = true; banner(tr`${Math.round(room.clock)} seconds`, tr`The globe's crust has ${room.plates} plates`);
+        room.stop(); room.plates = limits().find(([s]) => room.clock <= s)[1]; over = true; banner(tr`${Math.round(room.clock)} seconds`, tr`The globe's crust has ${room.plates} plates`);
     }
     return {
         step(dt) { bell.step(dt); for (const o of shots) o.step(dt); const h = course.length && !over && hoops[course[at]]; if (h) h.step(dt); },
         units: () => targets, fight: () => false, done: () => over, count: () => (lap ? `${(lap - 1) * 6 + at}/${lap === 1 ? 12 : 6 + course.length}` : '0/12'), goal: () => (lap ? hoops[course[Math.min(at, course.length - 1)]].at : bell.at),
-        note() { if (!lap) return 'Fly into the school bell over the blackboard, or shoot it'; const s = Math.round(room.clock), [limit, n] = CLASS.plates.find(([k]) => room.clock <= k); return tr`Lap ${lap}/2, ${s} s: ${limit === Infinity ? tr`the globe will have ${n} plates` : tr`${n} plates if you are in by ${limit} s`}`; },
+        note() { if (!lap) return 'Fly into the school bell over the blackboard, or shoot it'; const s = Math.round(room.clock), [limit, n] = limits().find(([k]) => room.clock <= k); return tr`Lap ${lap}/2, ${s} s: ${limit === Infinity ? tr`the globe will have ${n} plates` : tr`${n} plates if you are in by ${limit} s`}`; },
         end() { bell.dispose(); for (const o of [...hoops, ...shots]) o.dispose(); },
     };
 }

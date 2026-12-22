@@ -27,6 +27,7 @@ import { respawnPlayer } from '../game/respawn.js';
 import { setRules } from '../game/rules.js';
 import { offBackGuard, onGameOver } from '../game/session.js';
 import { _gameOverPos } from '../player/camera.js';
+import { ARCADE_PACE, arcade } from '../player/flightMode.js';
 import { plane } from '../player/plane.js';
 import { hideMapPicker } from '../ui/mapPicker.js';
 import { captureBaseline, enterRoom, snapshotWorld } from '../world/bedroom/index.js';
@@ -54,7 +55,7 @@ hideMapPicker(); // the place is the map
 for (const k of ['flare', 'napalm']) { state[`${k}MaxAmmo`] = 0; state[`${k}Ammo`] = 0; }
 
 const LIST = MAP.stages, kinds = { ...STAGES, ...ROOM.stages };
-const run = { task: 0, times: LIST.map(() => 0), crashes: 0, toys: 0, t: 0, down: 0, ending: 0, done: false, room: {} };
+const run = { task: 0, times: LIST.map(() => 0), quick: LIST.map(() => 0), quickRate: 0, crashes: 0, toys: 0, t: 0, down: 0, ending: 0, done: false, room: {} };
 let toys = [], stage = null, starsAt = null;
 const over = []; // the stages that are done: some leave things behind
 const _at = new THREE.Vector3();
@@ -114,6 +115,7 @@ onHook('step', dt => {
     for (const b of enemyBullets) if (solids && solids.hit(b.position.x, b.position.y, b.position.z, 0.5, 0) !== 0) b.life = 0; // furniture stops their shots as it does the player's
     if (run.done) { if (run.ending > 0 && (run.ending -= s) <= 0) end(); return; }
     run.times[run.task] += s;
+    run.quickRate = arcade() ? 1 / ARCADE_PACE - 1 : 0; run.quick[run.task] += s * run.quickRate; // score.js
     ROOM.step?.(dt, s, run);
     if (state._playerDown) { if ((run.down -= s) <= 0) place(_gameOverPos); }
     else {
@@ -128,9 +130,9 @@ onHook('playerDown', () => { if (run.done) return; run.crashes++; run.down = RES
 
 /** The HUD's clock against the stars, worked out four times a second: how many are in reach, how long they stay so if nothing else goes wrong. */
 function outlook() {
-    if (!starsAt || run.t - starsAt.t > 0.25 || starsAt.crashes !== run.crashes || starsAt.toys !== run.toys) {
+    if (!starsAt || run.t - starsAt.t > 0.25 || starsAt.crashes !== run.crashes || starsAt.toys !== run.toys || starsAt.rate !== run.quickRate) {
         const left = starLostIn(LIST, run.times, run.task, run);
-        starsAt = { t: run.t, crashes: run.crashes, toys: run.toys, stars: result().stars, left, share: left === null ? 1 : left / (left + run.times[run.task]) };
+        starsAt = { t: run.t, rate: run.quickRate, crashes: run.crashes, toys: run.toys, stars: result().stars, left, share: left === null ? 1 : left / (left + run.times[run.task]) };
     }
     return starsAt;
 }
@@ -151,7 +153,7 @@ function end() {
     state.isGameOver = true; state.speed = 0;
     hideHud(); setRemoteBossStatus(() => null);
     onGameOver();
-    const rows = LIST.map((t, k) => [PLACE.steps[k], tr`${clock(run.times[k])} / target ${clock(t.target)}`, `${r.parts[k]} / ${t.points}`]);
+    const rows = LIST.map((t, k) => [PLACE.steps[k], tr`${clock(run.times[k])} / target ${clock(t.target * run.times[k] / (run.times[k] + run.quick[k] || 1))}`, `${r.parts[k]} / ${t.points}`]);
     rows.push(['Hidden toys', `${run.toys} / ${toys.length}`, `+${run.toys * TOY}`], ['Crashes', String(run.crashes), run.crashes ? `−${run.crashes * CRASH}` : '0']);
     showResults({ place: PLACE.name, ...r, rows, record, next: next && { name: next.name, go() {
         const u = new URL(location.href);

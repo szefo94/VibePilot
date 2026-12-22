@@ -43,7 +43,7 @@
  */
 import { tr } from '../core/i18n.js';
 import { state } from '../state.js';
-import { maxSpeed } from '../config.js';
+import { throttleTop } from '../player/flightMode.js';
 import { onSettingChange, overrideForSession, setSetting, settings } from '../core/settings.js';
 import { controls, onControlsChange, setControls, touchPreset, touchTune } from '../controls/controls.js';
 import { TOUCH_LIMITS, TOUCH_PRESETS } from '../controls/schema.js';
@@ -493,7 +493,7 @@ function toggleTilt(button) {
 /** Automatic throttle (Arcade stick, Tilt): hold the cruise speed; BOOST is full throttle. */
 function cruiseThrottle() {
     if (boost) { _throttle.up = 1; _throttle.down = 0; }
-    else if (autoThrottleOn) autoThrottle(state.speed, maxSpeed, _throttle);
+    else if (autoThrottleOn) autoThrottle(state.speed, throttleTop(), _throttle);
     else _throttle.up = _throttle.down = 0;
     touchAxes.throttleUp = _throttle.up; touchAxes.throttleDown = _throttle.down;
 }

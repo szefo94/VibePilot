@@ -53,6 +53,8 @@
     <link rel="modulepreload" href="src/entities/airUnits.js">
     <link rel="modulepreload" href="src/world/populate.js">
     <link rel="modulepreload" href="src/player/camera.js">
+    <link rel="modulepreload" href="src/player/arcade.js">
+    <link rel="modulepreload" href="src/player/flightMode.js">
     <link rel="modulepreload" href="src/input.js">
     <link rel="modulepreload" href="src/game/simulation.js">
     <link rel="modulepreload" href="src/debug/perf.js">
@@ -115,6 +117,7 @@
     <link rel="modulepreload" href="src/entities/bases.js">
     <link rel="modulepreload" href="src/entities/looks/aircraft.js">
     <link rel="modulepreload" href="src/entities/obstacles.js">
+    <link rel="modulepreload" href="src/controls/assist.js">
     <link rel="modulepreload" href="src/ui/touch.js">
     <link rel="modulepreload" href="src/controls/schema.js">
     <link rel="modulepreload" href="src/controls/keymap.js">
@@ -137,7 +140,6 @@
     <link rel="modulepreload" href="src/audio/songs.js">
     <link rel="modulepreload" href="src/audio/where.js">
     <link rel="modulepreload" href="src/career/save.js">
-    <link rel="modulepreload" href="src/controls/assist.js">
     <link rel="modulepreload" href="src/lang/plGame.js">
     <link rel="modulepreload" href="src/lang/plMenus.js">
     <link rel="modulepreload" href="src/lang/plNames.js">
@@ -463,6 +465,19 @@
         <!-- Controls: on touch devices ui/touch.js puts its Touch controls first and opens the group; ui/controlsSettings.js fills the key bindings (#settings-keys) and the gamepad section (#settings-pad) -->
         <details class="settings-group" id="settings-controls">
             <summary>Controls</summary>
+            <label><span>Flight in the Toybox (<span data-key-label="flightModel">Y</span>)</span>
+                <select data-setting="flightToybox">
+                    <option value="arcade">Arcade — quick, stays as you steer it</option>
+                    <option value="classic">Classic — levels itself</option>
+                </select>
+            </label>
+            <label><span>Flight on the Islands, single-player (<span data-key-label="flightModel">Y</span>)</span>
+                <select data-setting="flightIslands">
+                    <option value="arcade">Arcade — quick, stays as you steer it</option>
+                    <option value="classic">Classic — levels itself</option>
+                </select>
+            </label>
+            <label><span>Show the keys in flight (<span data-key-label="keyList">L</span>)</span> <input type="checkbox" data-setting="showKeys"></label>
             <label><span>Mouse steering <small class="touch-note">(off while touch controls are active)</small></span> <input type="checkbox" data-setting="mouseSteering"></label>
             <label><span>Invert pitch (keyboard &amp; mouse)</span> <input type="checkbox" data-setting="invertPitch"></label>
             <div id="settings-keys"></div><div id="settings-pad"></div>

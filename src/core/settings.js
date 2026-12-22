@@ -22,6 +22,9 @@ const DEFAULTS = Object.freeze({
     muted: false,             // V key
     musicVolume: 0.6,         // the soundtrack's share of the master volume 0..1 (audio/mixer.js)
     effectsVolume: 1,         // the same for every other sound
+    flightToybox: 'arcade',   // how the plane flies in the Toybox and on the single-player islands: one of FLIGHT_MODELS (player/flightMode.js)
+    flightIslands: 'classic',
+    showKeys: false,          // the full key list stays on the screen in flight (ui/firstFlightHint.js)
     mouseSteering: MOUSE_STEERING,
     invertPitch: false,       // keyboard and mouse pitch (touch presets and gamepad types carry their own invert)
     showReferencePanels: false, // controls / debug / coordinates panels: they cover a third of the screen, so they are asked for
@@ -44,9 +47,10 @@ export const SETTING_DEFAULTS = DEFAULTS;
 /** The camera distances and the radar ranges, in the order a key or the D-pad steps through them. */
 export const CAMERA_VIEWS = Object.freeze(['close', 'normal', 'far']);
 export const RADAR_RANGES = Object.freeze(['near', 'normal', 'far']);
+export const FLIGHT_MODELS = Object.freeze(['classic', 'arcade']);
 const VOLUMES = ['volume', 'musicVolume', 'effectsVolume'];
 const members = list => Object.freeze(Object.fromEntries(list.map(name => [name, true])));
-const ENUMS = { language: members(LANGUAGES), difficulty: DIFFICULTY_PRESETS, timeOfDay: TIME_OF_DAY, cameraView: members(CAMERA_VIEWS), radarRange: members(RADAR_RANGES), promptStyle: members(['auto', ...PROMPT_STYLES]),
+const ENUMS = { language: members(LANGUAGES), difficulty: DIFFICULTY_PRESETS, timeOfDay: TIME_OF_DAY, cameraView: members(CAMERA_VIEWS), flightToybox: members(FLIGHT_MODELS), flightIslands: members(FLIGHT_MODELS), radarRange: members(RADAR_RANGES), promptStyle: members(['auto', ...PROMPT_STYLES]),
     reducedMotion: members(['auto', 'on', 'off']), graphics: members(['auto', 'low', 'medium', 'high']), frameLimit: members(['off', '60', '30']) };
 /** Difficulty also sets how the aces fly and fight (config.js RIVAL_SKILL). */
 const ACE_TIER = Object.freeze({ easy: 'easy', normal: 'medium', hard: 'hard' });
