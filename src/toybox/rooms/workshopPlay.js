@@ -1,6 +1,6 @@
 /**
  * What happens in the workshop, apart from the order it happens in (workshop.js): the room as a machine with a switch, a
- * charger, a railway and a crane; the wing nuts that undo it all; and the Driller.
+ * charger, a railway and a crane; the śrubodrons that undo it all; and the Driller.
  *
  *   createShop(scene)   → shop
  *     shop.step(s)      `s` seconds of the mission: lamps, charger, train, crane
@@ -9,7 +9,7 @@
  *                       train runs down the siding to its end, stands there a while and backs out again
  *     shop.train        { at, progress 0 … 1, home, branch }; shop.brake 0 … 1 is what holds the charger and the train up
  *     shop.arm()        the battery is in the crane · shop.lift(p, s)   the magnet comes for what stands at p → true once it holds it
- *   spawnNuts(shop, n, about, near)   n wing nuts that gather about the moving point about() and hold it up → units
+ *   spawnNuts(shop, n, about, near)   n śrubodrons that gather about the moving point about() and hold it up → units
  *   spawnDrill(shop)    the boss: { unit, fight, tick(dt), … } as bosses.js asks of one (fight: phases.js)
  *        pack     it rides the loop and drives screws at the plane; its steel shell takes nothing, the battery at its foot does
  *        crane    out of power it stands still on its last reserve and spins: call the crane, its magnet takes the Driller by the bit
@@ -112,13 +112,13 @@ export function createShop(scene) {
     return shop;
 }
 
-// --- Wing nuts ---------------------------------------------------------------------------------------------------------------
+// --- Śrubodrons ---------------------------------------------------------------------------------------------------------------
 export function spawnNuts(shop, n, about, reach = 100) {
     const units = Array.from({ length: n }, (_, i) => {
         const group = new THREE.Group(), wings = M.nutWings(), a0 = i / n * TAU + n; group.add(M.nutBody(), wings); wings.position.y = 20; group.rotation.order = 'YXZ'; group.scale.setScalar(1.15);
         const S = solidWorld()?.solids, c = about(); group.position.set(Math.max(-620, Math.min(620, c.x + Math.cos(a0) * 380)), F + 470 + i * 30, Math.max(-420, Math.min(420, c.z + Math.sin(a0) * 380))); shapeOf(group);
         let t = i * 31, wait = 170 + i * 55;
-        return makeUnit({ group, name: 'Wing nut', hp: 40, color: '#ffcf5a', labelY: 46, radius: 24, think(au, dt) {
+        return makeUnit({ group, name: 'Śrubodron', hp: 40, color: '#ffcf5a', labelY: 46, radius: 24, think(au, dt) {
             t += dt; wings.rotation.y = t * 0.7;
             const a = a0 + t * 0.012, at = about();
             _v.set(at.x + Math.cos(a) * 62, at.y + 78 + 16 * Math.sin(t * 0.04 + i), at.z + Math.sin(a) * 62).sub(group.position); const d = _v.length(); group.position.addScaledVector(_v, Math.min(1, 1.5 * dt / Math.max(1, d)));

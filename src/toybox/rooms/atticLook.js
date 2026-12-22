@@ -9,7 +9,7 @@
  */
 import { bake, kitMaterial, profile } from '../../core/meshkit.js';
 import { ball, block, canvasTexture, cloth, contactShadows, cushion, cyl, groundShade, inside, noise, put, sheet, speckle, star, stream, surface, tube } from '../../world/roomKit.js';
-import { ATTIC, BEAMS, HALF, RIDGE } from './atticMap.js';
+import { ATTIC, BEAMS, HALF, OPENING, RIDGE } from './atticMap.js';
 import { dress } from './atticLight.js';
 
 const TAU = Math.PI * 2, OAK = 0x9a6b40, DARK = 0x5a3d26, BRASS = 0xd9ae5a, IRON = 0x40454e, CREAM = 0xf0e2c4, RED = 0xb8402f, TEAL = 0x3f8a86, LEATHER = 0x7a4a2c;
@@ -37,7 +37,16 @@ function shell(group, wood, arena) {
     const floor = canvasTexture(1024, 1024, planks(30, 62, 10, 'rgba(18,12,8,0.9)'), [2, 1.5]), roof = canvasTexture(1024, 1024, planks(28, 50, 9, 'rgba(8,6,6,0.95)'), [2, 1]);
     group.add(sheet(W, D, surface(floor, 0.75), 0, 0, 0));
     const slope = HALF.z * Math.SQRT2, boards = surface(roof, 0.95);
-    for (const s of [-1, 1]) group.add(sheet(W, slope, boards, 0, RIDGE - HALF.z / 2, s * HALF.z / 2, { rx: Math.PI / 2 + s * Math.PI / 4 }));
+    group.add(sheet(W, slope, boards, 0, RIDGE - HALF.z / 2, -HALF.z / 2, { rx: Math.PI / 2 - Math.PI / 4 }));
+    // The slope at +z has the skylight's opening in it: four sheets round a hole, their boards running through; a lining as deep as the roof, and a frame
+    const [sx, sy, sz] = ATTIC.skylight, mid = HALF.z / 2, up = (mid - sz) * Math.SQRT2, X0 = sx - OPENING.x, X1 = sx + OPENING.x, Y0 = up - OPENING.slope, Y1 = up + OPENING.slope; // (`up`: the opening's middle, along the slope from the sheet's)
+    for (const [x0, x1, y0, y1] of [[-W / 2, X0, -slope / 2, slope / 2], [X1, W / 2, -slope / 2, slope / 2], [X0, X1, -slope / 2, Y0], [X0, X1, Y1, slope / 2]]) {
+        const m = sheet(x1 - x0, y1 - y0, boards, 0, RIDGE - mid, mid, { rx: Math.PI / 2 + Math.PI / 4 }), uv = m.geometry.attributes.uv; m.geometry.translate((x0 + x1) / 2, -(y0 + y1) / 2, 0); // (seen from below the sheet's own y runs down the slope)
+        for (let i = 0; i < uv.count; i++) uv.setXY(i, m.geometry.attributes.position.getX(i) / W + 0.5, m.geometry.attributes.position.getY(i) / slope + 0.5);
+        group.add(m);
+    }
+    const trim = (w, h, d, c, u, v, out) => wood.push(put(cushion(w, h, d, 2), c, sx + u, sy + (v + out) * Math.SQRT1_2, sz + (out - v) * Math.SQRT1_2, { rx: -Math.PI / 4 }));
+    for (const s of [-1, 1]) { trim(8, 2 * OPENING.slope + 16, 46, OAK, s * (OPENING.x + 4), 0, 20); trim(2 * OPENING.x + 16, 8, 46, OAK, 0, s * (OPENING.slope + 4), 20); trim(20, 2 * OPENING.slope + 44, 9, CREAM, s * (OPENING.x + 12), 0, -4); trim(2 * OPENING.x + 44, 20, 9, CREAM, 0, s * (OPENING.slope + 12), -4); }
     // Gables: upright boards as a five-cornered sheet; the low walls under the eaves
     const gable = canvasTexture(1024, 1024, planks(30, 54, 11, 'rgba(12,9,8,0.9)')), low = RIDGE - HALF.z;
     for (const s of [-1, 1]) {

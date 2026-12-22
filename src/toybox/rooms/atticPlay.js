@@ -30,6 +30,7 @@ import { trigger } from '../triggers.js';
 import { LIGHT, dress, spotAt, sunny } from './atticLight.js';
 import { ATTIC, BEAMS, roofAt } from './atticMap.js';
 import * as M from './atticModels.js';
+import { createNav } from './atticNav.js';
 
 const F = groundLevel, TAU = Math.PI * 2, V = ([x, y, z]) => new THREE.Vector3(x, F + y, z);
 const GLASS = [0.9, 0.95, 1], DUST = [0.75, 0.68, 0.55], WARM = [1, 0.8, 0.4], NIGHT = [0.5, 0.4, 0.8], STRING = [0xff6a4a, 0xffc83a, 0x5fd0ff, 0x7ae07a];
@@ -43,7 +44,7 @@ export function createAttic(scene) {
     const add = (m, at) => { m.position.copy(V(at)); scene.add(m); return m; };
     const lever = add(M.fuseLever(), [684, 264, -130]), ball = add(M.mirrorBall(), ATTIC.ball), cloth = add(M.ballCloth(), ATTIC.ball), leaf = M.skylight(), shaft = M.sunShaft([-0.22, -0.78, -0.58], 520);
     add(M.fuseBox(), ATTIC.fuseBox); add(shaft.mesh, [ATTIC.skylight[0], ATTIC.skylight[1], ATTIC.skylight[2]]); shaft.set(0);
-    leaf.group.rotation.x = -Math.PI / 4; add(leaf.group, [ATTIC.skylight[0], roofAt(176) - 6, 176]);
+    add(leaf.group, [ATTIC.skylight[0], roofAt(ATTIC.skylight[2]), ATTIC.skylight[2]]);
     // The string of coloured lights along the beams: one mesh of small bulbs
     const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(4.5, 10, 8), new THREE.MeshBasicMaterial(), BEAMS.length * 9), m4 = new THREE.Matrix4(), tint = new THREE.Color();
     BEAMS.forEach((x, j) => { for (let i = 0; i < 9; i++) bulbs.setMatrixAt(j * 9 + i, m4.makeTranslation(x + 13, F + 424 - Math.abs(Math.sin(i * Math.PI / 2)) * 12, -200 + i * 50)); });
@@ -63,7 +64,7 @@ export function createAttic(scene) {
         };
         return lamp;
     });
-    let t = 0, bolt = 1.2, flash = 0, glowK = 0, spin = 0, spots = 0, fall = 0, shed = 0;
+    let t = 0, bolt = 1.2, flash = 0, glowK = 0, spin = 0, spots = 0, fall = 0, shed = 0, swing = 0;
     const room = {
         lamps, powered: false, uncovered: false, dropped: false, opened: false, dawn: 0, get spinning() { return room.uncovered && !room.dropped; },
         power() { room.powered = true; sparkle(V(ATTIC.fuseRing), WARM, 20); },
@@ -76,7 +77,9 @@ export function createAttic(scene) {
             flash = Math.max(0, flash - s * 0.85);
             room.dawn = near(room.dawn, room.opened ? 1 : 0, s * 0.4); const e = room.dawn * room.dawn * (3 - 2 * room.dawn);
             LIGHT.flash = flash * flash * (reducedMotion() ? 0.35 : 0.9) * (1 - e); LIGHT.dawn = e; sunny(e); shaft.set(e);
-            leaf.pane.material.color.setRGB(0.05 + 0.6 * flash * flash + 1.2 * e, 0.07 + 0.68 * flash * flash + 0.95 * e, 0.14 + 0.8 * flash * flash + 0.6 * e); leaf.group.rotation.x = -Math.PI / 4 - 1.0 * e; // it swings in and down
+            // The window: the handle turns, the leaf comes loose with a jolt and swings out over the roof, and the light comes in behind it
+            if (room.opened) { if (!swing) playScreech('gull'); swing += s; if (swing > 0.35 && swing - s <= 0.35) { playGlass(0.25); for (let i = 0; i < 26; i++) emit(PUFF, ATTIC.skylight[0] + rnd(-90, 90), F + ATTIC.skylight[1] - 14 + rnd(-60, 60), ATTIC.skylight[2] - 14 + rnd(-60, 60), { vx: rnd(-20, 20), vy: -rnd(20, 90), vz: -rnd(20, 90), drag: 1.2, life: 1.8, s0: 5, s1: 22, color: DUST, a: 0.4 }); } }
+            const u = Math.max(0, swing - 0.35) / 1.5; leaf.set({ handle: Math.min(1, swing / 0.3), open: u <= 0 ? 0 : 1 - Math.exp(-3.2 * u) * Math.cos(5.2 * u), flash: flash * flash * (reducedMotion() ? 0.4 : 1), dawn: e, t });
             const g = near(glowK, room.powered ? 1 : 0, s * 1.6); if (g !== glowK) string(g); glowK = g; LIGHT.glow = g;
             lever.rotation.z = near(lever.rotation.z, room.fused ? 0.9 : 0, s * 5);
             for (const l of lamps) l.step(s);
@@ -128,15 +131,22 @@ export function spawnBat(room) {
     let t = 0, stun = 0, immune = 0, wait = 200, shy = 0, shyIn = 9, rise = 0, burn = 0, latest = null, lampS = 0, orbit = 0, glanceAt = 0;
     const vel = new THREE.Vector3(), to = new THREE.Vector3(), S = solidWorld()?.solids;
     const cords = room.lamps.map((lamp, i) => trigger({ at: lamp.cord, r: 38, by: 'fly', label: 'lamp', onSet() { lamp.light(); latest = lamp; lampS = BURN_S; for (const c of cords) c.rest(); } })), left = () => room.lamps.filter(l => !l.broken).length;
-    const knot = trigger({ at: V(ATTIC.knot), r: 48, by: 'shot', label: 'cloth', onSet() { room.bare(); } }), latch = trigger({ at: V(ATTIC.latch), r: 46, by: 'both', label: 'skylight', onSet() { room.open(); playScreech('gull'); } });
+    const knot = trigger({ at: V(ATTIC.knot), r: 48, by: 'shot', label: 'cloth', onSet() { room.bare(); } }), latch = trigger({ at: V(ATTIC.latch), r: 46, by: 'both', label: 'skylight', onSet() { room.open(); } });
     const dazzle = (sec, at) => { stun = sec; vel.set(0, 0, 0); playScreech('gull'); sparkle(at, WARM, 26); }, open = () => stun > 0 || (fight.index === 2 && room.dawn > 0.5);
     const closest = list => list.reduce((a, b) => (a && a.at.distanceToSquared(plane.position) <= b.at.distanceToSquared(plane.position) ? a : b), null);
-    const fly = (dt, top, turn = 0.05) => { // towards `to`, round what is in the way, and never into the plane
-        const off = group.position.distanceTo(plane.position); if (off < (room.dawn > 0.5 ? 165 : 215) && !state._playerDown) { to.subVectors(group.position, plane.position).setLength(240).add(group.position); to.y = Math.max(F + 150, Math.min(F + 420, to.y)); top = room.dawn > 0.5 ? 0.75 : 1.9; }
-        _v.subVectors(to, group.position); const d = _v.length(); _v.multiplyScalar(Math.min(top, d * 0.03) / Math.max(1, d)); vel.lerp(_v, Math.min(1, (top > 1.5 ? 0.14 : 0.05) * dt)); group.position.addScaledVector(vel, dt);
-        for (let i = 0; i < 2 && S?.hit(group.position.x, group.position.y, group.position.z, 40, 0, _hit); i++) { group.position.addScaledVector(_w.set(_hit.nx, _hit.ny, _hit.nz), _hit.depth + 0.2); if (_hit.id !== 'room') group.position.y += 0.5 * dt; }
+    // His ways through the room: over the furniture, under the beams, and nowhere he does not fit
+    const nav = S && createNav(S, { min: [-630, F + 150, -310], max: [630, F + 375, 330], step: 45, room: 52 }), goal = new THREE.Vector3(), leg = new THREE.Vector3(), lastAt = new THREE.Vector3(); let plan = 0, stuck = 0, detour = 0, fleeing = false;
+    const fly = (dt, top, turn = 0.05) => { // towards `to` by a way that is free, and never into the plane
+        const sec = dt / TARGET_FPS, off = group.position.distanceTo(plane.position), close = off < (room.dawn > 0.5 ? 165 : 215) && !state._playerDown; if (close) top = room.dawn > 0.5 ? 0.75 : 1.9;
+        if (close !== fleeing) { fleeing = close; plan = 0; }
+        if ((plan -= sec) <= 0 && nav) { plan = 0.27; if (close) nav.away(group.position, plane.position, goal); else if (detour <= 0) nav.settle(to, goal); nav.next(group.position, goal, leg); }
+        // Should he hang all the same, he gives up on that goal for a moment and makes for the open middle
+        detour -= sec; if (lastAt.distanceTo(group.position) > 14) { lastAt.copy(group.position); stuck = 0; }
+        else if (goal.distanceTo(group.position) > 70 && (stuck += sec) > 1) { stuck = 0; detour = 2; goal.set(0, F + 285, 60); plan = 0; }
+        _v.subVectors(leg, group.position); const d = _v.length(), far = goal.distanceTo(group.position); _v.multiplyScalar(Math.min(top, far * 0.03) / Math.max(1, d)); vel.lerp(_v, Math.min(1, (top > 1.5 ? 0.14 : 0.07) * dt)); group.position.addScaledVector(vel, dt);
+        for (let i = 0; i < 2 && S?.hit(group.position.x, group.position.y, group.position.z, 40, 0, _hit); i++) group.position.addScaledVector(_w.set(_hit.nx, _hit.ny, _hit.nz), _hit.depth + 0.2);
         under(group.position, 50);
-        turnTo(group, vel.lengthSq() > 0.05 && d > 120 ? Math.atan2(vel.x, vel.z) : headingToPlayer(group), turn * dt); group.rotation.z = near(group.rotation.z, Math.max(-0.5, Math.min(0.5, -vel.x * Math.cos(group.rotation.y) + vel.z * Math.sin(group.rotation.y))), 0.03 * dt);
+        turnTo(group, vel.lengthSq() > 0.05 && far > 120 ? Math.atan2(vel.x, vel.z) : headingToPlayer(group), turn * dt); group.rotation.z = near(group.rotation.z, Math.max(-0.5, Math.min(0.5, -vel.x * Math.cos(group.rotation.y) + vel.z * Math.sin(group.rotation.y))), 0.03 * dt);
     };
     const unit = makeUnit({ group, name: 'Count Brolly', hp: HP, color: '#a45cff', xp: 400, boss: true, radius: 70,
         resist: amount => { const n = fight.take(amount); if (!n && t - glanceAt > 0.16) { glanceAt = t; sparkle(group.position, NIGHT, 6); } return n; },

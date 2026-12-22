@@ -1,13 +1,13 @@
 /**
  * The workshop's moving pieces and its crew: the knife switch, the charger and its battery, the train, the signals at the
- * points, the crane with its magnet, the wing nuts and the Driller. Models only, about the origin with +z ahead;
+ * points, the crane with its magnet, the śrubodrons and the Driller. Models only, about the origin with +z ahead;
  * workshopPlay.js says what they do.
  *
  *   knife                    the switch's blades on their hinge (the origin), up; the plate behind them is part of workshopLook.js
  *   engine, wagon, battery   the train: origins on the rails; the battery stands on the wagon, or in the charger, or in the crane
  *   signal, arm              a post beside the points and its disc on top (the origin of `arm` is the disc's middle)
  *   bridge, trolley, hook    the crane: its beam along z, the trolley under it, the magnet; button: its push-button, hanging from the origin
- *   nutBody, nutWings        a wing nut: a bolt with eyes, and what it flies with
+ *   nutBody, nutWings        a śrubodron, a flying wing nut: a bolt with eyes, and what it flies with
  *   drillBody, drillChuck, drillPack, drillMotor, drillCart     the boss in its parts, `DRILL` says where they sit
  * Baked once per kind and shared (toybox/models.js model). Nothing three.js is built when this module loads.
  */
@@ -44,7 +44,7 @@ export const hook = () => smooth('hook', () => [p(cyl(30, 34, 12, 36), RED, 0, 6
 export const cable = () => smooth('cable', () => [p(cyl(1.8, 1.8, 1, 6), DARK, 0, -0.5)]);
 export const button = () => smooth('button', () => [p(cyl(2.4, 2.4, 280, 8), DARK, 0, 140), p(cushion(30, 62, 22, 6), YELLOW, 0, -20), p(cyl(10, 10, 8, 20), 0x3fbf5a, 0, -8, 12, { rx: Math.PI / 2 }), p(cyl(10, 10, 8, 20), RED, 0, -34, 12, { rx: Math.PI / 2 }), p(cyl(5, 8, 12, 12), DARK, 0, 14)]);
 
-// --- Wing nuts ---
+// --- Śrubodrons ---
 export const nutBody = () => smooth('nut.body', () => {
     const out = [p(hex(13, 13), STEEL, 0, -20), p(cyl(6.5, 6.5, 40, 14), 0x98a3ae, 0, 0), p(hex(15, 14), BRASS, 0, -2, 0, { ry: Math.PI / 6 }), p(cyl(17, 17, 2.4, 24), STEEL, 0, -10)];
     for (let i = 0; i < 9; i++) out.push(p(new THREE.TorusGeometry(6.6, 0.9, 5, 14), 0x6f7a85, 0, -16 + i * 4, 0, { rx: Math.PI / 2 + 0.1 }));

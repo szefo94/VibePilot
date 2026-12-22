@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Toybox: the attic's skylight and Count Brolly's ways
+- **The skylight is a real window:** an opening in the roof with a frame, and rain, clouds and lightning behind the glass from the first moment. Its latch turns, the leaf swings out over the roof, and the morning comes in through the open hole. Before, the leaf swung through the boards and was gone.
+- **Count Brolly finds his way:** he flies along free ways over the furniture and under the beams (`rooms/atticNav.js`) instead of straight at his goal, turns away from the plane towards open space, and leaves a spot where he hangs for more than a second.
+
 ### Toybox: The classroom
 - **A tenth place** (`?toybox=classroom`, `src/toybox/rooms/classroom*.js`), and the first with two stages: a race, and what it leads to. The school bell starts two laps through hoops of pencils, rulers and beads.
 - **Books change the second lap.** Shot down, the pile between the desks opens a short cut. The pile by the cabinet, left standing, falls on the last hoop and makes a detour under the ceiling.
@@ -21,8 +25,8 @@
 - **The Mixer**: shoot its three tools off its nose, pull its plug out of the socket, and on its reserve it has to open its head to cool, which bares the motor.
 
 ### Toybox: Grandpa's workshop
-- **A seventh place** (`?toybox=workshop`, `src/toybox/rooms/workshop*.js`), where one machine starts the next. Shoot the big switch: the lamps come on and the crane's battery charges, unless the wing nuts at its leads are left alone.
-- **The train** then takes the battery round the table. Its three points are set wrong: shoot each signal in time, or it runs into the siding of the saw, the paint tins or the vice and has to back out. Wing nuts that gather round it slow it down.
+- **A seventh place** (`?toybox=workshop`, `src/toybox/rooms/workshop*.js`), where one machine starts the next. Shoot the big switch: the lamps come on and the crane's battery charges, unless the śrubodrons at its leads are left alone.
+- **The train** then takes the battery round the table. Its three points are set wrong: shoot each signal in time, or it runs into the siding of the saw, the paint tins or the vice and has to back out. Śrubodrons that gather round it slow it down.
 - **The Driller**, a cordless drill on rails. His shell is steel: shoot the battery at his foot and he stops on the line; call the crane (it works now, with the battery you brought), and its magnet lifts him off his truck by the bit; the motor under his lost cap takes every hit.
 - Nothing is a dead end: a mistake costs time, not the mission. Target times and hit points come from the scripted pilot, not from people.
 

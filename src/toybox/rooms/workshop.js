@@ -1,6 +1,6 @@
 /**
  * Grandfather's workshop, a Toybox place in files of its own (toybox/rooms.js), where one machine sets off the next:
- *   charge   shoot the big switch: light, and the crane's battery charges, unless the wing nuts undo the leads
+ *   charge   shoot the big switch: light, and the crane's battery charges, unless the śrubodrons undo the leads
  *   convoy   the toy train takes the battery round the table: set the three points before it gets there, keep the nuts off it
  *   boss     the Driller comes for its tracks: its battery, then the crane that has one now, then its bare motor
  * workshopLook.js draws the room, workshopModels.js has what moves in it, workshopPlay.js says how that behaves.
@@ -25,12 +25,12 @@ let current = null;
 const shopOf = run => (current = run.room.shop ??= createShop(scene));
 
 function charge(stage, { run }) {
-    const shop = shopOf(run), over = V(SHOP.charger, 30), knife = trigger({ at: V(SHOP.knifeRing), r: 44, by: 'both', label: 'switch', onSet() { shop.power(); nuts = spawnNuts(shop, 4, () => over); banner('Power on', 'The battery is charging. Keep the wing nuts off it'); } }), target = asTarget(knife);
+    const shop = shopOf(run), over = V(SHOP.charger, 30), knife = trigger({ at: V(SHOP.knifeRing), r: 44, by: 'both', label: 'switch', onSet() { shop.power(); nuts = spawnNuts(shop, 4, () => over); banner('Power on', 'The battery is charging. Keep the śrubodrons off it'); } }), target = asTarget(knife);
     let nuts = null; knife.arm();
     const alive = () => (nuts ?? []).filter(u => u.hp > 0);
     return {
         step(dt) { knife.step(dt); shop.brake = nuts?.hold() ?? 0; }, units: () => (nuts ? alive() : [target]), fight: () => true, done: () => shop.charge >= 1, count: () => `${Math.floor(shop.charge * 100)}%`,
-        goal: () => (nuts ? nearest(alive()) : knife.at), note: () => (!nuts ? 'Shoot the big switch on the window wall, or fly into it' : alive().length ? `Wing nuts undo the leads: shoot them (${alive().length} left)` : 'Charging undisturbed…'),
+        goal: () => (nuts ? nearest(alive()) : knife.at), note: () => (!nuts ? 'Shoot the big switch on the window wall, or fly into it' : alive().length ? `Śrubodrons undo the leads: shoot them (${alive().length} left)` : 'Charging undisturbed…'),
         end() { knife.dispose(); shop.brake = 0; scatter(alive()); },
     };
 }
@@ -51,7 +51,7 @@ function convoy(stage, { run }) {
         },
         units: () => (urgent() ? [urgent()] : alive()), fight: () => true, done: () => shop.train.home, count: () => `${Math.floor(Math.min(1, shop.train.progress) * 100)}%`,
         goal: () => urgent()?.group.position ?? nearest(alive()) ?? shop.train.at,
-        note: () => (shop.train.branch >= 0 ? `Wrong track, into the ${LINE.points[shop.train.branch].name}! Set the point: it backs out` : urgent() ? 'Shoot the red signal before the train gets there' : alive().length ? `Wing nuts hold the train up: shoot them (${alive().length} left)` : 'The line is clear'),
+        note: () => (shop.train.branch >= 0 ? `Wrong track, into the ${LINE.points[shop.train.branch].name}! Set the point: it backs out` : urgent() ? 'Shoot the red signal before the train gets there' : alive().length ? `Śrubodrons hold the train up: shoot them (${alive().length} left)` : 'The line is clear'),
         end() { for (const p of points) p.dispose(); shop.brake = 0; scatter(alive()); },
     };
 }

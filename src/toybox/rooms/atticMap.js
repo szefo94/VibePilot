@@ -21,6 +21,9 @@ export const ATTIC = Object.freeze({
     ball: [0, 478, 40], knot: [0, 402, 40], skylight: [120, roofAt(250), 250], latch: [120, 318, 250], stand: [40, 0, -110],
 });
 
+/** Half the skylight's opening in the boards: across, and along the slope. */
+export const OPENING = Object.freeze({ x: 102, slope: 110 });
+
 const STEP = 43, steps = Array.from({ length: 10 }, (_, i) => 40 + i * STEP);
 export const ATTIC_MAP = {
     arena: {

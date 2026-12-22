@@ -4,13 +4,13 @@
  *
  *   lampBulb, lampShade, lampPaper      three lamps about the bulb's place; glowing(r) is the bulb itself, { mesh, set(k) }
  *   cord(n), fuse, fuseBox, fuseLever   a pull cord with its tassel, `n` long, hanging from the origin; the fuse box faces -x
- *   mirrorBall, ballCloth, skylight     the ball; its dust cloth; the window's leaf, hinged at the origin along x, hanging down the slope
+ *   mirrorBall, ballCloth, skylight     the ball; its dust cloth; the window in the roof with the sky behind it
  *   mothBody, mothWing(i)               a moth; its right wing (the left one is that mirrored)
  *   batBody, batEyes, batRibs, batSilk  the boss: ribs and silk are one right wing, its root at the origin
  * Baked once per kind and shared (toybox/models.js model), lit by atticLight.js. Nothing three.js is built when this module loads.
  */
 import { part, profile } from '../../core/meshkit.js';
-import { cushion, glows, tube } from '../../world/roomKit.js';
+import { canvasTexture, cushion, glows, stream, tube } from '../../world/roomKit.js';
 import { ball, box, cyl, model, p } from '../models.js';
 import { lit } from './atticLight.js';
 
@@ -64,10 +64,26 @@ export const mirrorBall = () => {
 };
 export const ballCloth = () => smooth('cloth', () => [skin(48, 14, (u, v) => { const a = u * TAU, fold = Math.sin(a * 7) * 7 * v * v, r = v < 0.45 ? 50 * Math.sin(v / 0.45 * Math.PI / 2) : v < 0.86 ? 50 - 30 * ((v - 0.45) / 0.41) ** 1.6 : 20 + (v - 0.86) * 90, y = v < 0.45 ? 50 * Math.cos(v / 0.45 * Math.PI / 2) : -(v - 0.45) * 190; return [Math.cos(a) * (r + fold), y, Math.sin(a) * (r + fold)]; }, 0xd7d0c0, (u, v) => 0.72 + 0.28 * Math.sin(u * TAU * 7) * v), p(new THREE.TorusGeometry(19, 3.4, 8, 24), RED, 0, -78, 0, { rx: Math.PI / 2 })], CLOTH);
 /** 190 wide, 210 down the slope. The pane is a mesh of its own: { group, pane }. */
+/**
+ * The skylight about the middle of its opening in the boards of the slope at +z: the leaf in it, hinged at its upper edge, and
+ * behind it the night: clouds, a moon and rain, which the morning takes the place of. set({ handle, open, flash, dawn, t }).
+ */
 export function skylight() {
-    const group = new THREE.Group(), pane = new THREE.Mesh(new THREE.PlaneGeometry(180, 200), new THREE.MeshBasicMaterial({ color: 0x1b2740, side: THREE.DoubleSide }));
-    pane.position.y = -105; group.add(smooth('skylight', () => [p(cushion(12, 214, 10, 3), CREAM, -94, -105), p(cushion(12, 214, 10, 3), CREAM, 94, -105), p(cushion(196, 12, 10, 3), CREAM, 0, -4), p(cushion(196, 14, 10, 3), CREAM, 0, -206), p(cushion(7, 204, 7, 2), CREAM, 0, -105), p(cushion(186, 7, 7, 2), CREAM, 0, -105), p(cyl(3, 3, 30, 10), BRASS, 0, -196, -10, { rz: Math.PI / 2 })]), pane);
-    return { group, pane };
+    const group = new THREE.Group(), leaf = new THREE.Group(), grip = smooth('sky.grip', () => [p(cyl(5, 5, 10, 14), BRASS, 0, 0, -5, { rx: Math.PI / 2 }), p(cushion(9, 40, 7, 3), BRASS, 0, 14, -11), p(cushion(26, 12, 4, 2), BRASS, 0, 0, -1)]);
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(182, 200), new THREE.MeshBasicMaterial({ color: 0x9fc4ff, transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide }));
+    glass.position.y = -107; leaf.position.y = 107; grip.position.set(0, -202, -5); group.rotation.x = -Math.PI / 4; // local +y up the slope, +z out into the night
+    leaf.add(smooth('skylight', () => [p(cushion(13, 214, 14, 3), CREAM, -93, -107), p(cushion(13, 214, 14, 3), CREAM, 93, -107), p(cushion(199, 13, 14, 3), CREAM, 0, -6), p(cushion(199, 16, 14, 3), CREAM, 0, -206), p(cushion(8, 204, 9, 2), CREAM, 0, -107), p(cushion(186, 8, 9, 2), CREAM, 0, -107), ...[-60, 60].map(x => p(cyl(5, 5, 26, 12), BRASS, x, 0, -4, { rz: Math.PI / 2 }))]), glass, grip);
+    const sky = (paint) => { const map = canvasTexture(512, 512, paint), m = new THREE.Mesh(new THREE.PlaneGeometry(1900, 1900), new THREE.MeshBasicMaterial({ map, transparent: true, fog: false, depthWrite: false })); m.rotation.y = Math.PI; return m; }, puffs = (ctx, w, h, colors, seed) => { const r = stream(seed); for (let i = 0; i < 150; i++) { const x = r(0, w), y = r(0, h), k = r(18, 54), g = ctx.createRadialGradient(x, y, 0, x, y, k); const c = colors[i % colors.length]; g.addColorStop(0, c); g.addColorStop(1, c.replace(/[\d.]+\)$/, '0)')); ctx.fillStyle = g; ctx.fillRect(x - k, y - k, 2 * k, 2 * k); } };
+    const morning = sky((ctx, w, h) => { const g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#7fbdf0'); g.addColorStop(0.55, '#ffe2a8'); g.addColorStop(1, '#ffb45e'); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); puffs(ctx, w, h, ['rgba(255,255,255,0.5)', 'rgba(255,220,180,0.4)'], 5); const s = ctx.createRadialGradient(236, 236, 8, 236, 236, 120); s.addColorStop(0, '#fffef0'); s.addColorStop(0.25, 'rgba(255,248,210,0.95)'); s.addColorStop(1, 'rgba(255,230,160,0)'); ctx.fillStyle = s; ctx.fillRect(0, 0, w, h); });
+    const night = sky((ctx, w, h) => { ctx.fillStyle = '#2c4a78'; ctx.fillRect(0, 0, w, h); const s = ctx.createRadialGradient(286, 236, 6, 286, 236, 110); s.addColorStop(0, '#f2f6ff'); s.addColorStop(0.13, '#dfe9ff'); s.addColorStop(0.17, 'rgba(150,185,240,0.6)'); s.addColorStop(1, 'rgba(110,150,215,0)'); ctx.fillStyle = s; ctx.fillRect(0, 0, w, h); puffs(ctx, w, h, ['rgba(20,32,58,0.5)', 'rgba(74,104,152,0.4)', 'rgba(14,22,42,0.5)'], 9); });
+    morning.position.z = 330; night.position.z = 328; night.renderOrder = -1; morning.renderOrder = -2;
+    const r = stream(31), drops = Array.from({ length: 70 }, () => [r(-260, 260), r(0, 500), r(20, 200)]), pos = new Float32Array(drops.length * 6), rain = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3)), new THREE.LineBasicMaterial({ color: 0xa9c6f2, transparent: true, opacity: 0.5, fog: false })); rain.frustumCulled = false;
+    group.add(leaf, morning, night, rain); group.traverse(o => { o.userData.noHit = true; });
+    return { group, set({ handle, open, flash, dawn, t }) {
+        grip.rotation.z = -handle * Math.PI / 2; leaf.rotation.x = -1.05 * open; // (its lower edge goes out)
+        night.material.color.setScalar(0.85 + 1.5 * flash); night.material.opacity = 1 - dawn; night.visible = dawn < 1; morning.visible = dawn > 0; rain.visible = dawn < 0.7; rain.material.opacity = 0.5 * (1 - dawn);
+        if (rain.visible) { drops.forEach(([x, y, z], i) => { const v = 250 - (y + t * 620) % 500; pos.set([x, v, z + v * 0.25, x + 4, v + 34, z + v * 0.25 + 9], i * 6); }); rain.geometry.attributes.position.needsUpdate = true; }
+    } };
 }
 
 // --- Moths ---
