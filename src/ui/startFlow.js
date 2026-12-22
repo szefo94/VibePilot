@@ -110,6 +110,8 @@ function renderPlaces() {
         b.querySelector('.mode-hint').textContent = best ? `Best ${best.points} points · ${Math.floor(best.seconds / 60)}:${String(best.seconds % 60).padStart(2, '0')}` : p.hint;
         return b;
     }));
+    const on = list.querySelector('[aria-pressed="true"]'); // where the places are one row to swipe: the chosen one in the middle
+    requestAnimationFrame(() => { list.scrollLeft = on.offsetLeft - list.offsetLeft - (list.clientWidth - on.offsetWidth) / 2; });
 }
 function renderSummary() {
     if (locked) return; // the room page's own line (lockStartFlow)

@@ -21,10 +21,11 @@ export async function flyMission({ limit = 600, skill = 1, only = 99 } = {}) {
             const u = i / 8, x = p.x + d.x * reach * u - m.x, y = p.y + d.y * reach * u + 50, z = p.z + d.z * reach * u - m.z;
             if (m.kind === 'round' ? Math.hypot(x, z) < 165 && y < 205 : Math.abs(x) < 50 && Math.abs(z) < 190 && y < m.top) { k = Math.min(k, (i - 1) / 8); break; }
         }
-        for (const u of airUnits) if (u.hp > 0 && u.name !== 'Jam balloon') { // nor into a toy
+        for (const u of airUnits) if (u.hp > 0 && u.name !== 'Jam balloon' && !u.group.userData.through) { // nor into a toy
+            if (u.type !== 'boss' && T.boss()?.plates) continue; // (the globe itself stands for the plates of its crust)
             const drill = u.blip?.label === 'Driller'; // (it reaches as far as its bit, about the middle of its shell)
-            if (drill) probe.set(0, 163, 0).applyQuaternion(u.group.quaternion).add(u.group.position).sub(p); else { probe.subVectors(u.group.position, p); probe.y += u.name === 'Jack-in-the-Box' ? 110 : u.isBoss ? 60 : 25; }
-            const along = probe.dot(d), r = drill ? Math.min([115, 200, 80][T.boss()?.fight.index ?? 0], probe.length() * 0.85) : u.isBoss ? (fighting() ? 115 : 60) : 34;
+            if (drill) probe.set(0, 163, 0).applyQuaternion(u.group.quaternion).add(u.group.position).sub(p); else { probe.subVectors(u.group.position, p); probe.y += u.name === 'Jack-in-the-Box' ? 110 : u.blip?.label === 'Globe' ? 0 : u.isBoss ? 60 : 25; }
+            const along = probe.dot(d), r = drill ? Math.min([115, 200, 80][T.boss()?.fight.index ?? 0], probe.length() * 0.85) : u.blip?.label === 'Globe' ? Math.min(135, probe.length() * 0.85) : u.isBoss ? (fighting() ? 115 : 60) : 34;
             if (along > 0 && along - r < reach && probe.addScaledVector(d, -along).length() < r) k = Math.min(k, Math.max(0, along - r) / reach);
         }
         return k;

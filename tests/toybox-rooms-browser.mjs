@@ -227,9 +227,38 @@ async function treehouse() {
     await page.context().close();
 }
 
+/** The classroom's chain: what each pile of books does to lap two, what the time does to the Globe, and its three layers. */
+async function classroom() {
+    const { page, shot } = await bench('classroom');
+    /** Fly the race: from hoop to hoop at one a second; `fell`: the piles to shoot down on lap one. */
+    const race = (page, fell, pause) => page.evaluate(async ([fell, pause]) => {
+        const { simulate } = await import('/src/game/simulation.js'), room = () => B.T.run.room.class, seen = []; B.park = [-560, 520, 480]; B.run(0.5); await B.shoot(B.T.goal()); const books = B.T.units(); for (const i of fell) await B.shoot(books[i].group.position.clone());
+        for (let i = 0; i < 20 && B.T.run.task === 0; i++) { B.run(pause); if (B.T.run.task) break; seen.push(B.T.goal().toArray().map(Math.round)); B.plane.position.copy(B.T.goal()); simulate(1); }
+        const at = { x: 0, y: 200, z: 70 }; return { hoops: seen.length, short: seen.some(q => Math.abs(q[0]) < 5), high: seen.some(q => q[1] > 440), piles: room().piles.map(o => o.down), plates: room().plates, clock: Math.round(room().clock), task: B.T.run.task, blocks: room().blocks(at, 4) };
+    }, [fell, pause]);
+    const stands = await page.evaluate(() => { B.run(0.5); const r = B.T.run.room.class; return { books: r.blocks({ x: 0, y: 200, z: 70 }, 4), above: r.blocks({ x: 0, y: 380, z: 70 }, 4), bell: B.T.stage().count() }; });
+    check('classroom: a pile of books is as hard as a wall, up to its top', stands.books && !stands.above, stands);
+    await shot('classroom-1-race', [560, 480, 470], [-200, 180, -350]);
+    const quick = await race(page, [0, 1], 2);
+    check('classroom: both piles shot down: a short cut, no detour, and a fast lap means four plates', quick.hoops === 11 && quick.short && !quick.high && quick.plates === 4 && quick.task === 1 && !quick.blocks, quick);
+    const other = await bench('classroom'), slow = await race(other.page, [], 12.5); await other.page.context().close();
+    check('classroom: left standing, one pile bars the way and the other falls on the last hoop; a slow race means eight plates', slow.hoops === 12 && !slow.short && slow.high && slow.plates === 8, slow);
+    const crust = await page.evaluate(() => { B.park = [-470, 440, 330]; B.run(5); const b = B.T.boss(), n = b.plates.length, ball = B.hit(b.unit, 5), plate = B.hit(b.plates[0].unit, 5); return { n, ball, plate, phase: b.fight.index }; });
+    check('classroom: the Globe has as many plates as the race left it, and only they can be hurt', crust.n === 4 && crust.ball === 0 && crust.plate === 50 && crust.phase === 0, crust);
+    await shot('classroom-2-globe', [-60, 430, -260], [0, 350, 100]);
+    const mantle = await page.evaluate(() => { const b = B.T.boss(); for (const o of b.plates) B.hit(o.unit, 99); B.run(1); let open = 0, shut = 0; for (let i = 0; i < 80; i++) { B.run(0.25); const f = b.faces(), n = B.hit(b.unit, 0.01); if (f !== n > 0) return { wrong: i }; if (f) open++; else shut++; } return { phase: b.fight.index, open, shut }; });
+    check('classroom: the mantle can only be hurt through its slot', mantle.phase === 1 && mantle.open > 8 && mantle.shut > 8, mantle);
+    const gape = await page.evaluate(() => { const b = B.T.boss(); for (let i = 0; i < 400 && b.fight.index < 2; i++) { B.run(0.1); B.hit(b.unit, 5); } let open = 0, shut = 0; for (let i = 0; i < 80; i++) { B.run(0.25); if (b.open()) open++; else shut++; } return { phase: b.fight.index, shots: B.hit(b.unit, 50), open, shut }; });
+    check('classroom: then it gapes and closes, and shots do nothing', gape.phase === 2 && gape.shots === 0 && gape.open > 20 && gape.shut > 15, gape);
+    await page.evaluate(() => { for (let i = 0; i < 80 && !B.T.boss().open(); i++) B.run(0.1); B.run(1); }); await shot('classroom-3-core', [-60, 430, -260], [0, 330, 40]);
+    const over = await page.evaluate(async () => { const { simulate } = await import('/src/game/simulation.js'); B.plane.position.copy(B.T.boss().trigger().at); simulate(1); const alive = !B.state._playerDown; B.run(1); return { done: B.T.run.done, alive, left: B.airUnits.length }; });
+    check('classroom: flown into, the core ends the mission and the plane is whole', over.done && over.alive && over.left === 0, over);
+    await page.context().close();
+}
+
 const guard = (name, job) => job.catch(e => check(name, false, String(e.message ?? e).slice(0, 500)));
-const CHAINS = { bathroom, attic, workshop, kitchen, treehouse }, only = process.argv.find(a => a.startsWith('--only='))?.slice(7).split(',');
-await Promise.all(Object.entries(CHAINS).filter(([place]) => !only || only.includes(place)).flatMap(([place, chain]) => [guard(`${place} mission`, mission(place, 3)), guard(`${place} chain`, chain())]));
+const CHAINS = { bathroom, attic, workshop, kitchen, treehouse, classroom }, only = process.argv.find(a => a.startsWith('--only='))?.slice(7).split(',');
+await Promise.all(Object.entries(CHAINS).filter(([place]) => !only || only.includes(place)).flatMap(([place, chain]) => [guard(`${place} mission`, mission(place, place === 'classroom' ? 2 : 3)), guard(`${place} chain`, chain())]));
 check('no page errors', !errors.length, errors.length ? errors.slice(0, 5) : undefined);
 await browser.close();
 console.log(failures ? `${failures} failed` : 'all passed');

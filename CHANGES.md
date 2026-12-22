@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Toybox: The classroom
+- **A tenth place** (`?toybox=classroom`, `src/toybox/rooms/classroom*.js`), and the first with two stages: a race, and what it leads to. The school bell starts two laps through hoops of pencils, rulers and beads.
+- **Books change the second lap.** Shot down, the pile between the desks opens a short cut. The pile by the cabinet, left standing, falls on the last hoop and makes a detour under the ceiling.
+- **Boss: the Globe.** The faster the race, the fewer plates has its crust (four, six or eight). Under it the mantle turns by jerks and can only be hurt through its one slot; then it gapes, and the plane has to fly into the core.
+
+### Toybox: a menu for ten places
+- The places' cards wrap into rows (on a phone on its side: one row to swipe, starting at the chosen place). With ten of them the outer ones had run off the screen, out of reach.
+
 ### Toybox: The tree house
 - **A ninth place** (`?toybox=treehouse`, `src/toybox/rooms/treehouse*.js`), a house to defend. Ants come up through the hatch: three turns of the winch's crank pull the rope ladder up and the lid falls shut. Ants that reach the winch gnaw at the rope, and the ladder runs back by a turn.
 - **You ring the enemy in.** Each ring of the bell slides one shutter open for good: hornets from the west, paper planes from the garden (they can be flown into), both from the east.
@@ -31,6 +39,7 @@
 - **Admiral Quack**, a rubber duck in three phases: shoot off her deck guns (rubber throws bullets back), pull the **bath plug** so that the water drains and she tips over, then finish the valve in her belly.
 - **Falling in the water** costs a crash like the floor does, until the bath is drained. Three hidden toys.
 - **Tests:** `npm run test:toybox-rooms`; the map is also checked in `tests/toybox.mjs`. Target times come from a scripted pilot, not from people.
+
 ### Toybox: you can see what shoots at you
 - **Tin soldiers aim.** They stand with the rifle lowered, bring it to the cheek when they see the plane, follow it along the barrel and fire only once it is in their sights, with a recoil and a puff of smoke.
 - **The Jack-in-the-Box juggles.** He has gloves on springs, swings them back before he throws, and what flies is his coloured balls; shut in, he lifts the lid and flicks two out.

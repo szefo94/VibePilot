@@ -44,6 +44,8 @@ async function menu() {
         difficulty: getComputedStyle(document.querySelector('.difficulty-toggle')).display, summary: document.querySelector('.start-summary').textContent }));
     check('menu: every place, the page\'s one pressed, no stars yet', seen.cards.length === PLACES.length && seen.cards[1][1] === 'true' && seen.cards.every(c => c[2] === '☆☆☆') && seen.kind === 'toybox', seen);
     check('menu: no difficulty to choose, the summary names the place', seen.difficulty === 'none' && seen.summary === 'Farm sandbox · Mission', seen.summary);
+    const out = await page.evaluate(() => { const l = document.querySelector('.place-list'), a = l.getBoundingClientRect(); return [...l.children].filter(c => { c.scrollIntoView({ inline: 'nearest', block: 'nearest' }); const r = c.getBoundingClientRect(); return r.left < a.left - 1 || r.right > a.right + 1 || r.left < 0 || r.right > innerWidth; }).map(c => c.dataset.value); });
+    check('menu: every place can be brought onto the screen', !out.length, out);
     await Promise.all([page.waitForURL(/toybox=playground/), page.click('.place-card[data-value="playground"]')]);
     await page.waitForSelector('.place-card');
     await Promise.all([page.waitForURL(u => !u.search.includes('toybox')), page.click('[data-action="map-kind"][data-value="islands"]')]);
