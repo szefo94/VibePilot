@@ -1,0 +1,96 @@
+/**
+ * A scripted pilot for the Toybox missions, run inside the page: it flies with the mouse-steering cursor, the throttle keys
+ * and the fire button a player has, through the real simulation — stepped as fast as it goes, so a mission takes seconds.
+ *
+ *   await page.evaluate(flyMission, { limit, skill, only })   → { done, points, stars, times, crashes, toys, marbles, left, boss, reasons }
+ *     limit  seconds of mission time to give up after · skill  1 steady … 0 clumsy: aim, reaction, missiles
+ *     only   stop when this task (0, 1, 2) is finished
+ * The page's own loop has to be on hold (tests/toybox-browser.mjs), or both would fly the plane.
+ */
+export async function flyMission({ limit = 600, skill = 1, only = 2 } = {}) {
+    const [{ _toyboxDebug: T }, { simulate }, { state }, { plane }, { keys }, { solidWorld }, { tryFireMissile }, { losFrom }] = await Promise.all(
+        ['toybox/index.js', 'game/simulation.js', 'state.js', 'player/plane.js', 'input.js', 'world/solidWorld.js', 'combat/weapons.js', 'sim/planeContact.js'].map(m => import(`/src/${m}`)));
+    const S = solidWorld().solids, V = THREE.Vector3, to = new V(), dir = new V(), probe = new V(), local = new V(), best = new V(), fwd = new V(), q = new THREE.Quaternion(), hit = {};
+    let seed = 7; const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+    const reasons = [], movers = T.map.movers ?? [];
+    // How far the way is free along `d`, up to `reach` (walls, furniture, and the space the moving pieces sweep)
+    const free = (d, reach) => {
+        const p = plane.position; let k = 1;
+        if (S.segment(p.x, p.y, p.z, p.x + d.x * reach, p.y + d.y * reach, p.z + d.z * reach, 11, 0, hit) !== 0) k = hit.t;
+        for (const m of movers) for (let i = 1; i <= 8; i++) {
+            const u = i / 8, x = p.x + d.x * reach * u - m.x, y = p.y + d.y * reach * u + 50, z = p.z + d.z * reach * u - m.z;
+            if (m.kind === 'round' ? Math.hypot(x, z) < 165 && y < 205 : Math.abs(x) < 50 && Math.abs(z) < 190 && y < m.top) { k = Math.min(k, (i - 1) / 8); break; }
+        }
+        for (const u of [...T.targets(), T.boss()?.unit]) if (u?.hp > 0) { // nor into a toy
+            probe.subVectors(u.group.position, p); probe.y += u.isBoss ? 60 : 25; const along = probe.dot(d), r = u.isBoss ? 115 : 34;
+            if (along > 0 && along - r < reach && probe.addScaledVector(d, -along).length() < r) k = Math.min(k, Math.max(0, along - r) / reach);
+        }
+        return k;
+    };
+    const sees = g => { const p = plane.position; probe.subVectors(g, p).normalize(); return losFrom(S, p.x, p.y, p.z, probe.x, probe.y, probe.z, g.x, g.y, g.z, 0); };
+    // Between two passes: the start poses, now higher and now lower, are the open middle of the place
+    const hubs = T.map.starts.slice(1).map(([x, y, z]) => new V(x, Math.max(y, T.map.arena.floor + 320), z)); hubs.push(hubs.reduce((a, h) => a.add(h), new V()).divideScalar(hubs.length), new V(0, hubs[0].y, 40), new V(-hubs[0].x * 0.5, hubs[0].y, -hubs[0].z * 0.5));
+    let hub = 0, now = 0;
+    /** `g` on the unit `u`, moved to where it will be when a bullet gets there (u's way since the last look). */
+    const was = new Map(), led = (u, g) => {
+        const w = was.get(u) ?? { at: u.group.position.clone(), n: now, v: new V() }, dn = now - w.n;
+        if (dn > 0) { w.v.subVectors(u.group.position, w.at).divideScalar(dn); w.at.copy(u.group.position); w.n = now; }
+        was.set(u, w);
+        return g.addScaledVector(w.v.lengthSq() < 4 ? w.v : probe.set(0, 0, 0), g.distanceTo(plane.position) / 1.8);
+    };
+    /** What to fly at in a fight: the target in sight that takes the least turning, or null. */
+    const prey = () => {
+        if (T.boss()) { const g = T.boss().aim().clone(), u = T.boss().unit; return sees(g) ? led(u, g) : null; }
+        let bestCost = Infinity, pick = null;
+        for (const u of T.targets()) {
+            if (u.hp <= 0) continue;
+            const g = u.group.position.clone(); if (T.map.targets.kind !== 'wasp') g.y += 30;
+            const d = g.distanceTo(plane.position); if (!sees(g)) continue;
+            const cost = fwd.angleTo(probe.subVectors(g, plane.position)) * 170 + (d < 170 ? 400 : d); if (cost < bestCost) { bestCost = cost; pick = [u, g]; }
+        }
+        return pick && led(...pick);
+    };
+    let wasDown = false, away = 0, wob = 0, cool = 0;
+    for (let n = 0; n < limit * 60 && !T.run.done && T.run.task <= only; n++) {
+        now = n;
+        if (state._playerDown) { if (!wasDown) reasons.push([T.run.task, ...plane.position.toArray().map(Math.round), Math.round(state.planeHP)]); wasDown = true; simulate(1); continue; }
+        wasDown = false;
+        const p = plane.position, fight = T.run.task > 0;
+        if (n % (skill > 0.6 ? 3 : 8) === 0) {
+            fwd.set(0, 0, 1).applyQuaternion(plane.quaternion);
+            let g = fight ? prey() : T.goal(); const target = g;
+            if (fight && (!g || away > 0)) { if (hubs[hub].distanceTo(p) < 110) { hub = Math.floor(rnd() * hubs.length); hubs[hub].y = T.map.arena.floor + 170 + rnd() * 190; } g = hubs[hub]; }
+            to.subVectors(g, p); const dist = to.length();
+            // Break off a pass that has come close, and one that is stuck circling round its goal
+            if (fight && target === g && dist < (T.boss() ? 170 : 115)) away = 240;
+            if (!fight && dist < 75 && fwd.dot(to) / dist < 0.5) away = 45;
+            if (away > 0) away -= skill > 0.6 ? 3 : 8;
+            if (fight && target && target.distanceTo(p) > (T.boss() ? 340 : 240)) away = 0; // far enough out for the next pass
+            if (away > 0 && !fight) to.copy(fwd).setY(0);
+            to.normalize();
+            wob += (rnd() - 0.5) * (1 - skill) * 0.3; wob *= 0.95;
+            // The clear direction nearest to the one wanted, out of a fan of them
+            let bestScore = -Infinity; const reach = 150, axis = Math.abs(to.y) < 0.9 ? new V(0, 1, 0) : new V(1, 0, 0), side = new V().crossVectors(to, axis).normalize(), up = new V().crossVectors(side, to);
+            for (let ring = 0; ring <= 4; ring++) for (let k = 0; k < (ring ? 8 : 1); k++) {
+                const a = ring * 0.32, b = k / 8 * Math.PI * 2;
+                dir.copy(to).multiplyScalar(Math.cos(a)).addScaledVector(side, Math.sin(a) * Math.cos(b)).addScaledVector(up, Math.sin(a) * Math.sin(b));
+                const len = away > 0 || fight ? reach : Math.min(reach, dist), f = free(dir, len);
+                const s = dir.dot(to) * 1.1 + f * 1.6 + dir.dot(fwd) * 0.25 - (Math.abs(dir.y) > 0.75 ? 0.6 : 0);
+                if (s > bestScore) { bestScore = s; best.copy(dir); }
+            }
+            local.copy(best).applyQuaternion(q.copy(plane.quaternion).invert());
+            const yaw = Math.atan2(local.x, local.z), pitch = Math.atan2(local.y, Math.hypot(local.x, local.z)), gain = 1.6;
+            state._mouseNDC.x = Math.max(-0.7, Math.min(0.7, -yaw * gain + wob)); state._mouseNDC.y = Math.max(-0.7, Math.min(0.7, pitch * gain + wob));
+            const off = fwd.angleTo(best), want = off > 0.7 ? 0.36 : off > 0.3 ? 0.5 : fight ? 0.6 : 0.68;
+            keys.throttleUp = state.speed < want; keys.throttleDown = state.speed > want + 0.06;
+            // Fire along the nose at what is in front of it
+            const aimed = fight && target && target === g && fwd.angleTo(probe.subVectors(g, p)) < 0.05 + 22 / dist && dist < 420 && losFrom(S, p.x, p.y, p.z, fwd.x, fwd.y, fwd.z, g.x, g.y, g.z, 0);
+            keys.fire = aimed;
+            if (aimed && --cool <= 0 && rnd() < skill * 0.5 && dist > 120) { tryFireMissile(); cool = 20; }
+        }
+        simulate(1);
+    }
+    keys.fire = keys.throttleUp = keys.throttleDown = false;
+    const r = T.result();
+    return { done: T.run.done || T.run.task > only, points: r.points, stars: r.stars, times: T.run.times.map(Math.round), crashes: T.run.crashes, toys: T.run.toys, marbles: T.run.marbles, left: T.targets().filter(u => u.hp > 0).map(u => [...u.group.position.toArray().map(Math.round), u.hp]), boss: T.boss()?.unit.hp ?? null, reasons };
+}

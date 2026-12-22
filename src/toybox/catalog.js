@@ -1,0 +1,45 @@
+/**
+ * The Toybox missions as the start menu knows them, and the pilot's best results.
+ *
+ *   PLACES                 id, name, one line about it, and the three things to do there, in order
+ *   placeOf(id)            the place of that id, else the first
+ *   bestOf(id)             { stars, points, seconds, toys } of the best flight there, or null
+ *   saveResult(id, r)      keep `r` where it beats the best: → { record, starsUp }
+ *   totalStars()           stars earned over all places
+ *
+ * Results have a storage key of their own, not a section of the career record: an older build drops the sections it does
+ * not know when it writes (career/save.js). Part of every single-player page, so nothing here loads three.js or a map.
+ */
+import { storageGet, storageSet } from '../core/storage.js';
+
+export const PLACES = Object.freeze([
+    { id: 'room', icon: '🧸', name: 'Attic bedroom', hint: 'Under the bunk, through the blocks', steps: ['Collect the marbles', 'Knock out the tin soldiers', 'Beat Jack-in-the-Box'] },
+    { id: 'sandbox', icon: '🏖️', name: 'Farm sandbox', hint: 'A castle, a bucket and a convoy', steps: ['Collect the marbles', 'Stop the wind-up convoy', 'Beat the digger'] },
+    { id: 'playground', icon: '🛝', name: 'Village playground', hint: 'Mind the swings', steps: ['Collect the marbles', 'Swat the wasps', 'Beat the wasp queen'] },
+]);
+export const placeOf = id => PLACES.find(p => p.id === id) ?? PLACES[0];
+
+const KEY = 'vibepilot_toybox';
+const whole = (v, max) => (Number.isFinite(v) ? Math.max(0, Math.min(max, Math.round(v))) : 0);
+const clean = r => (r && typeof r === 'object' ? { stars: whole(r.stars, 3), points: whole(r.points, 100), seconds: whole(r.seconds, 5999), toys: whole(r.toys, 9) } : null);
+
+function load() {
+    let raw = null;
+    try { raw = JSON.parse(storageGet(KEY) ?? 'null'); } catch { /* damaged: start again */ }
+    const out = {};
+    for (const { id } of PLACES) { const r = clean(raw?.[id]); if (r?.stars) out[id] = r; }
+    return out;
+}
+export const bestOf = id => load()[id] ?? null;
+export const totalStars = () => Object.values(load()).reduce((n, r) => n + r.stars, 0);
+
+export function saveResult(id, result) {
+    const all = load(), old = all[id], r = clean(result);
+    const record = !old || r.points > old.points || (r.points === old.points && r.seconds < old.seconds);
+    const starsUp = r.stars > (old?.stars ?? 0);
+    // Stars and points are kept apart: a slow flight with many points can earn fewer stars (score.js SOFT_CAP)
+    const best = record ? { ...r } : { ...old };
+    best.stars = Math.max(r.stars, old?.stars ?? 0);
+    storageSet(KEY, JSON.stringify({ ...all, [id]: best }));
+    return { record, starsUp };
+}

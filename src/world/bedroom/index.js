@@ -16,6 +16,8 @@
  *                       angle the engine's own blade test stands at for the same moment. The room is held (roomHold)
  *                       until the caller has placed the plane in it: until then the plane stands at the islands'
  *                       coordinates. Nothing happens if a room is active
+ *                       A place with a look of its own (src/toybox) also gives `build(arena)` → { group, blades } in place of the
+ *                       greybox, `sky` (world/sky.js holdSky) and `shadows: true` to keep the sun's shadows
  *   leaveRoom()         the way back: the greybox leaves, the seam answers the islands again, the parked items return to the
  *                       front of their registries in their original order and the scene gets back the roots the park took out
  *   roomActive()        is a room in force?
@@ -143,11 +145,11 @@ function turnBlades() {
     if (room && drawn?.blades) drawn.blades.rotation.y = fanAngle(room.now(), room.arena.fan);
 }
 
-export function enterRoom(arena, { now = Date.now } = {}) {
+export function enterRoom(arena, { now = Date.now, build = buildGreybox, sky = ROOM_SKY, shadows = false } = {}) {
     if (room) return;
     park();
     room = { solids: createSolids(arena), arena, floor: arena.floor, ceiling: arena.ceiling, now };
-    drawn ??= buildGreybox(arena);
+    drawn ??= build(arena);
     scene.add(drawn.group);
     turnBlades(); // the first frame draws them where they are, not at angle 0
     if (!turning) { turning = true; onHook('frame', turnBlades); }
@@ -157,8 +159,8 @@ export function enterRoom(arena, { now = Date.now } = {}) {
     pauseLightBudget(true); // no island searchlight lends a real light to the room
     pauseFires(true);       // no island building burns in the room: its flames are not parked with it, and its fire would tick on
     setWaterVisible(false); // the sea plane lies half a unit over the floor
-    holdShadows(true);
-    holdSky(ROOM_SKY);      // fog, background and no dome
+    holdShadows(!shadows);
+    holdSky(sky);           // fog, background and no dome
     plan ??= bakeFloorPlan(arena); // the row enterRoom was given, never a descriptor off the wire
     setMinimapLayer(plan);  // the minimap shows the room's floor plan, not the islands' relief
 }

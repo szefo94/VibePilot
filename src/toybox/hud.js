@@ -1,0 +1,97 @@
+/**
+ * The Toybox mission on screen: a strip at the top — the stars still within reach, the clock, the task in hand with its
+ * count and how much of its target time is left — a pointer to the next thing to do, and the results at the end.
+ *
+ *   updateHud(s)         s: { stars, seconds, overtime, title, note, count, left, toys } once per frame
+ *   pointAt(pos, label)  the pointer at a world position: a ring on it, or an arrow at the edge of the screen; null hides it
+ *   banner(text, sub)    a large line for a moment: a task begun or done
+ *   showResults(r)       the results dialog (a .menu-screen, so keyboard and gamepad work: game/session.js)
+ */
+import { camera } from '../core/scene.js';
+import { plane } from '../player/plane.js';
+import { STARS } from './score.js';
+
+const css = document.createElement('link');
+css.rel = 'stylesheet'; css.href = new URL('./toybox.css', import.meta.url).href;
+document.head.appendChild(css);
+
+const make = (id, html = '') => { const el = document.createElement('div'); el.id = id; el.innerHTML = html; document.body.appendChild(el); return el; };
+const strip = make('toybox-hud', `
+    <div class="tb-row"><span class="tb-stars" role="img"><i>★</i><i>★</i><i>★</i></span><span class="tb-clock"></span><span class="tb-toys" title="Hidden toys"></span></div>
+    <div class="tb-task"><span class="tb-title"></span> <b class="tb-count"></b></div>
+    <div class="tb-bar"><div></div></div>
+    <div class="tb-note"></div>`);
+const pointer = make('toybox-pointer', '<span class="tb-ring"></span><span class="tb-arrow">▲</span><span class="tb-label"></span>');
+const bannerEl = make('toybox-banner'); bannerEl.setAttribute('aria-live', 'polite');
+const $ = c => strip.querySelector(c);
+const starsEl = $('.tb-stars'), starEls = [...starsEl.children], clockEl = $('.tb-clock'), toysEl = $('.tb-toys'), titleEl = $('.tb-title'), countEl = $('.tb-count'), fill = $('.tb-bar div'), noteEl = $('.tb-note');
+const arrow = pointer.querySelector('.tb-arrow'), pLabel = pointer.querySelector('.tb-label');
+/** Write only what changed: this runs every frame. */
+const text = (el, v) => { if (el.textContent !== v) el.textContent = v; };
+export const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+let shownStars = -1;
+export function updateHud({ stars, seconds, overtime, title, note, count, left, toys }) {
+    if (stars !== shownStars) {
+        shownStars = stars;
+        starEls.forEach((el, i) => el.classList.toggle('on', i < stars));
+        starsEl.setAttribute('aria-label', `${stars} of 3 stars within reach`);
+    }
+    text(clockEl, clock(seconds)); clockEl.classList.toggle('over', overtime);
+    text(titleEl, title); text(countEl, count); text(noteEl, note ?? '');
+    text(toysEl, '◆'.repeat(toys) + '◇'.repeat(3 - toys));
+    fill.style.transform = `scaleX(${Math.max(0, left).toFixed(3)})`;
+    fill.classList.toggle('late', left <= 0.25);
+}
+export const hideHud = () => { strip.hidden = true; pointer.hidden = true; };
+
+const _p = new THREE.Vector3();
+export function pointAt(pos, label = '') {
+    if (!pos) { pointer.hidden = true; return; }
+    pointer.hidden = false;
+    _p.copy(pos).project(camera);
+    const behind = _p.z > 1, w = window.innerWidth, h = window.innerHeight;
+    let x = behind ? -_p.x : _p.x, y = behind ? -_p.y : _p.y;
+    const out = behind || Math.abs(x) > 0.86 || y > 0.62 || y < -0.72;
+    if (out) { // onto the edge of an ellipse inside the HUD's frame, pointing outward
+        const a = Math.atan2(y * h, x * w);
+        x = Math.cos(a) * 0.62; y = Math.sin(a) * 0.5;
+        arrow.style.transform = `translate(-50%, -50%) rotate(${(Math.PI / 2 - a).toFixed(3)}rad)`;
+    }
+    pointer.classList.toggle('out', out);
+    pointer.style.transform = `translate(${((x + 1) / 2 * w).toFixed(1)}px, ${((1 - y) / 2 * h).toFixed(1)}px)`;
+    text(pLabel, `${label} ${Math.round(pos.distanceTo(plane.position))}`);
+}
+
+let bannerTimer = 0;
+export function banner(title, sub = '') {
+    bannerEl.replaceChildren(Object.assign(document.createElement('div'), { className: 'tb-big', textContent: title }), Object.assign(document.createElement('div'), { className: 'tb-sub', textContent: sub }));
+    bannerEl.classList.remove('on'); void bannerEl.offsetWidth; bannerEl.classList.add('on');
+    clearTimeout(bannerTimer); bannerTimer = setTimeout(() => bannerEl.classList.remove('on'), 2600);
+}
+
+/** r: { place, stars, points, seconds, rows: [[label, detail, points]], record, starsUp, best, next: { name, go } | null } */
+export function showResults({ place, stars, points, seconds, rows, record, next }) {
+    const el = make('toybox-results', `
+        <h2 id="toybox-results-title"></h2>
+        <div class="tb-final" role="img" aria-label="${stars} of 3 stars">${[0, 1, 2].map(i => `<i class="${i < stars ? 'on' : ''}" style="--i:${i}">★</i>`).join('')}</div>
+        <p class="menu-sub"></p>
+        <table><tbody></tbody></table>
+        <p class="menu-hint"></p>
+        <div class="menu-buttons menu-row">
+            <button type="button" class="tb-next" hidden></button>
+            <button type="button" data-action="restart">Fly it again</button>
+            <button type="button" data-action="menu">Main menu</button>
+        </div>`);
+    el.className = 'menu-screen'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'toybox-results-title');
+    el.querySelector('h2').textContent = place;
+    el.querySelector('.menu-sub').textContent = `${points} points · ${clock(seconds)}${record ? ' · new best' : ''}`;
+    for (const row of rows) {
+        const tr = el.querySelector('tbody').insertRow();
+        row.forEach(v => { tr.insertCell().textContent = v; });
+    }
+    el.querySelector('.menu-hint').textContent = stars === 3 ? 'All three stars!' : `${stars === 1 ? `★★ from ${STARS.two}` : `★★★ from ${STARS.three}`} points · ★★★ only within five minutes`;
+    const nextBtn = el.querySelector('.tb-next');
+    if (next) { nextBtn.hidden = false; nextBtn.textContent = `Next: ${next.name}`; nextBtn.addEventListener('click', next.go); }
+    (next && stars > 1 ? nextBtn : el.querySelector('[data-action="restart"]')).focus();
+}

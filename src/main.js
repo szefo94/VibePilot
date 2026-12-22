@@ -54,6 +54,8 @@ import './ui/firstFlightHint.js'; // one-time controls hint for the input in use
 // ?bedroom (and no ?mp) is the same kind of page switch: the greybox bedroom fly-through, a debug page (src/debug/bedroom.js).
 if (new URLSearchParams(location.search).has('mp')) await import('./mp/index.js');
 else if (new URLSearchParams(location.search).has('bedroom')) await import('./debug/bedroom.js');
+// ?toybox=<place>: a Toybox mission (src/toybox), fetched only then
+else if (new URLSearchParams(location.search).has('toybox')) await import('./toybox/index.js');
 
 // --- THREE.Clock for delta-time (§3.6) ---
 const clock = new THREE.Clock();

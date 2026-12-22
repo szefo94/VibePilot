@@ -1,0 +1,36 @@
+/**
+ * How a Toybox mission is scored: time to finish each task against its target time, loosely.
+ *
+ * Every task is worth `points` (100 over the mission). Done within its `target` seconds it pays in full; after that it
+ * pays less, down to SLOWEST of it at twice the target and beyond — a task done late still counts. A crash costs a few
+ * points, a hidden toy adds a few, so a perfect flight is not needed for three stars and a detour can save one.
+ *
+ *   stars      1  mission finished, however long it took
+ *              2  STARS.two points      3  STARS.three points
+ *   soft cap   past SOFT_CAP seconds at most two stars, past LAST_CALL one: the mission goes on, it never fails
+ *
+ * Pure numbers, no game state: tests/toybox.mjs.
+ */
+export const STARS = Object.freeze({ two: 60, three: 85 });
+export const SLOWEST = 0.3, CRASH = 4, TOY = 4;
+export const SOFT_CAP = 300, LAST_CALL = 420;
+
+/** The share of a task's points that `seconds` earns against `target`: 1 … SLOWEST. */
+export const pace = (seconds, target) => Math.max(SLOWEST, Math.min(1, 1 - (1 - SLOWEST) * (seconds - target) / target));
+
+export function starsFor(points, seconds) {
+    const cap = seconds > LAST_CALL ? 1 : seconds > SOFT_CAP ? 2 : 3;
+    return Math.min(cap, points >= STARS.three ? 3 : points >= STARS.two ? 2 : 1);
+}
+
+/**
+ * @param {{ points: number, target: number }[]} tasks
+ * @param {number[]} times  seconds spent on each task so far; a task not begun counts as done on target, so in mid-flight
+ *                          this is the best result still possible
+ */
+export function score(tasks, times, { crashes = 0, toys = 0 } = {}) {
+    const parts = tasks.map((t, i) => t.points * pace(times[i] ?? 0, t.target));
+    const points = Math.max(0, Math.min(100, Math.round(parts.reduce((a, b) => a + b, 0) - crashes * CRASH + toys * TOY)));
+    const seconds = times.reduce((a, b) => a + b, 0);
+    return { points, parts: parts.map(Math.round), seconds, stars: starsFor(points, seconds) };
+}
