@@ -109,5 +109,5 @@ export async function flyMission({ limit = 600, skill = 1, only = 99 } = {}) {
     }
     keys.fire = keys.throttleUp = keys.throttleDown = false;
     const r = T.result();
-    return { done: T.run.done || T.run.task > only, points: r.points, stars: r.stars, times: T.run.times.map(Math.round), crashes: T.run.crashes, toys: T.run.toys, left: T.units().filter(u => u.hp > 0).map(u => [...u.group.position.toArray().map(Math.round), u.hp]), boss: T.boss() ? [T.boss().unit.hp, T.boss().fight?.index] : null, reasons, log };
+    return { done: T.run.done || T.run.task > only, points: r.points, stars: r.stars, times: T.run.times.map(Math.round), crashes: T.run.crashes, toys: T.run.toys, left: T.units().filter(u => u.hp > 0).map(u => [...u.group.position.toArray().map(Math.round), u.hp]), boss: T.boss() ? [T.boss().unit.hp, T.boss().fight?.index, T.boss().fight?.count] : null, reasons, log };
 }
