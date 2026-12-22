@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Toybox: The tree house
+- **A ninth place** (`?toybox=treehouse`, `src/toybox/rooms/treehouse*.js`), a house to defend. Ants come up through the hatch: three turns of the winch's crank pull the rope ladder up and the lid falls shut. Ants that reach the winch gnaw at the rope, and the ladder runs back by a turn.
+- **You ring the enemy in.** Each ring of the bell slides one shutter open for good: hornets from the west, paper planes from the garden (they can be flown into), both from the east.
+- **Boss: the Magpie.** She holds a treasure at a time and drops it when she is hurt; carried back to the shelf it fights for you. The torch follows her and dazzles her, the slingshot shoots acorns at her. A treasure left lying is stolen again, and heals her.
+
 ### Toybox: Grandma's kitchen
 - **An eighth place** (`?toybox=kitchen`, `src/toybox/rooms/kitchen*.js`), played against heat. It begins blind in thick steam: the kettle's knob, the window's latch and the hood's cord each take a third of it away. The hood then stays on, and pulls the plane up when it flies over the stove.
 - **Four pots** come to the boil one after the other; the lids jump the higher the nearer they are. Shoot the knob in time and one pieróg jumps out. Too late, and three do, and that part of the stove lies under scalding soup to the end of the mission. Every burner turned off makes the others boil faster.

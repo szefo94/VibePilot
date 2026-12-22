@@ -16,4 +16,5 @@ export const ROOMS = {
     attic: () => import('./rooms/attic.js'),
     workshop: () => import('./rooms/workshop.js'),
     kitchen: () => import('./rooms/kitchen.js'),
+    treehouse: () => import('./rooms/treehouse.js'),
 };
