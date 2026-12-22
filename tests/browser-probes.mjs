@@ -102,6 +102,7 @@ const worldReady = async page => {
  * A setting with no row fails the settings probe, so no setting can be added without being audited.
  */
 const SETTINGS_AUDIT = [
+    { key: 'language', def: 'en', to: 'pl', by: 'select', was: 'Settings', now: 'Ustawienia' }, // the dialog's own title (the switch itself: probe language)
     // Sound — the audio module's master level
     { key: 'volume', def: 0.9, to: 0.35, by: 'range', was: 0.9, now: 0.35, loaded: 0 }, // 0 after the reload: muted by then
     { key: 'muted', def: false, to: true, by: 'check', was: 0.9, now: 0 },
@@ -165,6 +166,7 @@ const AUDIT_PAGE = async () => {
         return sign;
     };
     const live = {
+        language: () => document.getElementById('settings-title').textContent,
         volume: () => audio._masterLevel?.() ?? null,
         muted: () => audio._masterLevel?.() ?? null,
         musicVolume: () => S.settings.musicVolume,
@@ -1154,6 +1156,25 @@ const probes = {
             && !resumed.paused && !resumed.pauseVisible && resumed.cursor === 'none';
         return { menu, blocked, started, paused, resumed, pass };
     }, { query: '' }),
+    // The Polish version (core/i18n.js): the switch in Settings works on the open page, both ways and without losing a text;
+    // what is made later (notifications, the radar's canvas letters) follows; a Polish browser starts in Polish; the fonts have the letters
+    language: Object.assign(async page => {
+        await worldReady(page);
+        const texts = () => page.evaluate(() => { const out = [], w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); for (let n = w.nextNode(); n; n = w.nextNode()) if (!/^(SCRIPT|STYLE)$/.test(n.parentNode.tagName) && /\p{L}{2}/u.test(n.data) && !n.parentElement.closest('#fps-counter, #coords, #instructions, .kill-notif')) out.push(n.data.trim()); return out; });
+        const pick = async language => { await page.evaluate(async () => (await import('./src/game/session.js')).openSettings()); await page.selectOption('#settings-dialog [data-setting="language"]', language); const title = await page.locator('#settings-title').textContent(); await page.evaluate(async () => (await import('./src/game/session.js')).closeSettings()); return title; };
+        const start = () => page.evaluate(() => ({ lang: document.documentElement.lang, steps: [...document.querySelectorAll('.start-steps button')].map(b => b.textContent).join('|'), label: document.querySelector('.start-steps').getAttribute('aria-label') }));
+        const before = await texts(), english = await start();
+        const title = await pick('pl'), polish = await start();
+        const notice = await page.evaluate(async () => { const { tr } = await import('./src/core/i18n.js'), { showNotification } = await import('./src/ui/notifications.js'); showNotification(tr`◆ ${'Airbase Alpha'} ELIMINATED  +${50} XP`); return document.body.lastElementChild.textContent; });
+        const fonts = await page.evaluate(async () => { const got = await Promise.all(["400 16px 'Share Tech Mono'", "700 16px Orbitron", "900 16px Orbitron"].map(f => document.fonts.load(f, 'ąĘłŻ'))); return got.map(list => list.length); });
+        await pick('en');
+        const after = await texts(), lost = before.filter(t => !after.includes(t));
+        const ctx = await page.context().browser().newContext({ locale: 'pl-PL' }), other = await ctx.newPage();
+        await other.goto(page.url(), { waitUntil: 'commit' });
+        const first = await other.waitForFunction(() => document.querySelector('.start-steps button')?.textContent === '1 · Mapa', null, { timeout: 60000 }).then(() => true, () => false);
+        await ctx.close();
+        return { pass: english.lang === 'en' && polish.lang === 'pl' && title === 'Ustawienia' && polish.steps === '1 · Mapa|2 · Tryb|3 · Lot' && polish.label === 'Kroki' && notice === '◆ Lotnisko Alfa — ZNISZCZONO  +50 XP' && fonts.every(n => n > 0) && !lost.length && first, english, polish, notice, fonts, lost, first };
+    }, { query: '?seed=5' }),
     // POL-03 (backlog P2.7) — the settings audit, from the SETTINGS_AUDIT table: every setting has a row (a setting
     // without one fails), starts at its documented default, takes its new value at once (the value, a listener, the
     // stored copy, its control, and what it does), and all of them changed one after another are still there after
@@ -1472,7 +1493,7 @@ const probes = {
         });
         const shown = () => page.evaluate(() => !document.getElementById('settings-dialog').hidden);
         const fits = f => f.firstScreen && f.open.sound && f.open.game && !f.open.display && f.folded <= 0 && f.unfolded <= 0 && f.lost.length === 0
-            && f.settings === 17 && f.fields >= 28 && f.headers.length === 4 && f.headers.every(h => h >= 40) && f.done;
+            && f.settings === 18 && f.fields >= 28 && f.headers.length === 4 && f.headers.every(h => h >= 40) && f.done;
 
         await worldReady(page);
         await openSettings();

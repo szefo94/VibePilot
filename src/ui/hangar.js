@@ -10,6 +10,7 @@
  */
 import { COSMETICS, RANKS, cleanCosmetics } from '../career/catalog.js';
 import { careerRank, careerView, flush, requestPersist, setCosmetics } from '../career/career.js';
+import { localize, tr } from '../core/i18n.js';
 import { runHooks } from '../game/hooks.js';
 import { applyOwnCosmetics, buildPaintedPlane } from '../player/paint.js';
 import { renderPilotTab } from './careerStats.js';
@@ -51,10 +52,10 @@ let lastGl = null;  // the last preview's context, so a probe can check it was r
 function startPreview(host) {
     const canvas = document.createElement('canvas');
     canvas.className = 'plane-preview-canvas';
-    canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', 'Your plane');
+    canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', tr('Your plane'));
     let renderer;
     try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' }); }
-    catch (e) { console.warn('hangar preview:', e); host.prepend('Preview unavailable'); return; }
+    catch (e) { console.warn('hangar preview:', e); host.prepend(tr('Preview unavailable')); return; }
     host.prepend(canvas);
     renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // the game's look (core/scene.js)
     renderer.useLegacyLights = true;
@@ -115,13 +116,13 @@ function drawTag(canvas) {
     const title = COSMETICS.title.find(t => t.id === draft.title)?.text ?? '';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillStyle = '#ffffff'; ctx.font = "bold 22px 'Share Tech Mono', monospace";
-    ctx.fillText('Pilot', TAG_W / 2 + 3, title ? 22 : TAG_H / 2);
-    if (title) { ctx.fillStyle = '#ffcc33'; ctx.font = "italic 15px 'Share Tech Mono', monospace"; ctx.fillText(title, TAG_W / 2 + 3, 46); }
-    canvas.setAttribute('aria-label', title ? `Name tag: Pilot, ${title}` : 'Name tag: Pilot');
+    ctx.fillText(tr('Pilot'), TAG_W / 2 + 3, title ? 22 : TAG_H / 2);
+    if (title) { ctx.fillStyle = '#ffcc33'; ctx.font = "italic 15px 'Share Tech Mono', monospace"; ctx.fillText(tr(title), TAG_W / 2 + 3, 46); }
+    canvas.setAttribute('aria-label', title ? tr`Name tag: Pilot, ${title}` : tr('Name tag: Pilot'));
 }
 
 // --- Plane tab ---
-const lockText = unlock => `🔒 Rank ${unlock} — ${RANKS[unlock - 1].name}`;
+const lockText = unlock => tr`🔒 Rank ${unlock} — ${RANKS[unlock - 1].name}`;
 
 function itemButton(kind, it, rank) {
     const b = document.createElement('button');
@@ -134,7 +135,7 @@ function itemButton(kind, it, rank) {
     }
     const name = document.createElement('span');
     name.className = kind === 'title' && it.text ? 'cos-name cos-title-text' : 'cos-name';
-    name.textContent = kind === 'title' && it.text ? `“${it.text}”` : it.name;
+    name.textContent = kind === 'title' && it.text ? `“${tr(it.text)}”` : tr(it.name);
     b.appendChild(name);
     if (it.unlock > rank) {
         b.disabled = true; b.classList.add('locked');
@@ -150,9 +151,9 @@ function renderPickers(box, onPick) {
     for (const { kind, label } of KINDS) {
         const row = document.createElement('div');
         row.className = `cos-row cos-${kind}`;
-        const title = document.createElement('h3'); title.textContent = label;
+        const title = document.createElement('h3'); title.textContent = tr(label);
         const items = document.createElement('div');
-        items.className = 'cos-items'; items.setAttribute('role', 'group'); items.setAttribute('aria-label', label);
+        items.className = 'cos-items'; items.setAttribute('role', 'group'); items.setAttribute('aria-label', tr(label));
         for (const it of COSMETICS[kind]) {
             const b = itemButton(kind, it, rank);
             b.addEventListener('click', () => onPick(kind, it.id));
@@ -164,13 +165,13 @@ function renderPickers(box, onPick) {
 }
 function renderBandToggle(box, onBand) {
     const row = document.createElement('div');
-    row.className = 'cos-band'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Team colours preview');
-    const label = document.createElement('span'); label.className = 'cos-band-label'; label.textContent = 'Team colours';
+    row.className = 'cos-band'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', tr('Team colours preview'));
+    const label = document.createElement('span'); label.className = 'cos-band-label'; label.textContent = tr('Team colours');
     row.appendChild(label);
     for (const [i, t] of [[null, { name: 'None' }], ...TEAM_BANDS.map((t, k) => [k, t])]) {
         const b = document.createElement('button');
         b.type = 'button'; b.className = 'cos-band-btn'; b.dataset.band = i === null ? 'none' : t.name.toLowerCase();
-        b.textContent = t.name;
+        b.textContent = tr(t.name);
         if (t.color) b.style.setProperty('--band', css(t.color));
         b.setAttribute('aria-pressed', String(band === i));
         b.addEventListener('click', () => {
@@ -236,6 +237,7 @@ export function openHangar({ tab = 'plane' } = {}) {
             <div class="hangar-panel" id="hangar-panel" role="tabpanel"></div>
             <div class="menu-buttons menu-row"><button type="button" class="hangar-done">Done</button></div>
             <div class="menu-hint">Esc closes</div>`;
+        localize(dialog);
         const tabBar = dialog.querySelector('.hangar-tabs'), panel = dialog.querySelector('.hangar-panel');
         let shown = null;
         const select = id => {
@@ -256,7 +258,7 @@ export function openHangar({ tab = 'plane' } = {}) {
         };
         for (const t of TABS) {
             const b = document.createElement('button');
-            b.type = 'button'; b.id = `hangar-tab-${t.id}`; b.dataset.tab = t.id; b.textContent = t.label;
+            b.type = 'button'; b.id = `hangar-tab-${t.id}`; b.dataset.tab = t.id; b.textContent = tr(t.label);
             b.setAttribute('role', 'tab'); b.setAttribute('aria-controls', 'hangar-panel');
             b.addEventListener('click', () => { if (shown?.id !== t.id) select(t.id); });
             tabBar.appendChild(b);

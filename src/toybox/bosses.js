@@ -18,6 +18,7 @@
  *        go for. `more`: bosses of a room of its own, { kind: { name, title, make(boss, map) } }
  */
 import { _playKeyClick, playBossRoar, playSiren } from '../audio.js';
+import { tr } from '../core/i18n.js';
 import { emit, explosion, PUFF, sparkle } from '../effects/particles.js';
 import { invalidateShape, shapeOf } from '../combat/hitShapes.js';
 import { groundLevel } from '../config.js';
@@ -116,7 +117,7 @@ function jack({ at, crank: crankAt }) {
     };
     const face = () => _v.set(x, y + (isOpen ? 170 : 60), z);
     const fight = phases(() => unit.hp, [
-        { note: () => `Shoot the padlocks off his lid (${alive(locks)} left)`, aim: () => { const c = nearest(locks); return c ? _v.copy(c.at) : face(); }, done: () => !alive(locks),
+        { note: () => tr`Shoot the padlocks off his lid (${alive(locks)} left)`, aim: () => { const c = nearest(locks); return c ? _v.copy(c.at) : face(); }, done: () => !alive(locks),
             step(dt) { rattle = 1 + 3 - alive(locks); spit(dt, 150); } },
         { title: 'The lid is loose!', sub: 'He only hurts while he is up', floor: HIDES, open: () => isOpen, aim: face, note: () => (isOpen ? 'OPEN — FIRE!' : 'Lid shut: wait for him'),
             enter() { rattle = 0; clock = 30; },
@@ -223,7 +224,7 @@ function digger({ path, tap }) {
     const washNote = () => (!water.held ? 'Behind sand: fetch the garden hose from the tap' : water.high ? 'Too high: the water does not reach the ground' : !dry ? `Keep the water on the sand: ${Math.floor(wash * 100)}% washed away` : `Fly over the digger with the hose: ${Math.floor(wash * 100)}% washed away`);
     const over = { at: new THREE.Vector3(), label: 'Digger' }; // where to fly with the hose
     const fight = phases(() => unit.hp, [
-        { note: () => `Armoured: shoot off its tracks (${alive(tracks)} left)`, aim: () => { const c = nearest(tracks); return c ? _v.copy(c.at) : mid(); }, done: () => !alive(tracks),
+        { note: () => tr`Armoured: shoot off its tracks (${alive(tracks)} left)`, aim: () => { const c = nearest(tracks); return c ? _v.copy(c.at) : mid(); }, done: () => !alive(tracks),
             step(dt) { s += (alive(tracks) === 2 ? 0.24 : 0.12) * dt; for (const b of belts) b.run(s); const way = along(path, s, group.position); turnTo(group, way + (alive(tracks) === 1 ? (tracks[0].alive ? -0.3 : 0.3) : 0), 0.03 * dt); sling(dt, 6, 135); } },
         { title: 'It is stuck, and digs itself in!', sub: 'Fetch the garden hose from the tap and wash the sand away', note: washNote,
             aim: () => (water.held ? over.at : water.valve.at), trigger: () => (water.held ? over : water.valve), done: () => wash === 1,
@@ -330,7 +331,7 @@ function queen({ at }, map) {
         swarm.instanceMatrix.needsUpdate = true;
     };
     const fight = phases(() => unit.hp, [
-        { note: () => `Her guards take every shot: ${alive(guards)} left`, aim: () => { const c = nearest(guards); return c ? _v.copy(c.at) : her(); }, done: () => !alive(guards),
+        { note: () => tr`Her guards take every shot: ${alive(guards)} left`, aim: () => { const c = nearest(guards); return c ? _v.copy(c.at) : her(); }, done: () => !alive(guards),
             step(dt) { fly(dt, { pace: 0.75, turn: 0.0038 }); sting(dt, 3, 140); } },
         { title: 'Her guards are down!', sub: 'Now the queen herself', floor: HIDES, aim: her, note: () => (dive > 0 ? 'DIVING — BREAK!' : 'Follow her round and lead your shots'),
             step(dt) { fly(dt, { pace: 0.9, turn: 0.0045, dives: 470 }); call(dt, 660); sting(dt, 3, 115); } },
@@ -410,7 +411,7 @@ function vacuum({ path, dock, socket }) {
     } });
     const spinNote = text => () => (spinning > 0 ? 'SPINNING UP — KEEP AWAY!' : typeof text === 'function' ? text() : text);
     const fight = phases(() => unit.hp, [
-        { note: spinNote(() => `Shielded: shoot the batteries on its back (${alive(cells)} left)`), aim: () => { const c = nearest(cells); return c ? _v.copy(c.at).setY(c.at.y + 25) : back(); }, done: () => !alive(cells),
+        { note: spinNote(() => tr`Shielded: shoot the batteries on its back (${alive(cells)} left)`), aim: () => { const c = nearest(cells); return c ? _v.copy(c.at).setY(c.at.y + 25) : back(); }, done: () => !alive(cells),
             step(dt) { drive(dt, CELLS - alive(cells)); } }, // it gets worse with every battery it loses
         { title: 'Shield down!', sub: 'Its core is open', floor: RUNS, aim: back, note: spinNote('SHIELD DOWN — FIRE!'), step(dt) { drive(dt, 3); } },
         { title: 'It runs for its dock!', sub: 'Switch the socket off before it is charged', note: () => (docked ? 'CHARGING: switch the socket off' : 'Going to charge: switch the socket off'), aim: () => power.at, trigger: () => power, done: () => power.sets > 0,

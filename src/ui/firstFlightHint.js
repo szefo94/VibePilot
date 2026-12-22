@@ -20,6 +20,7 @@
  * random number, no src/mp or src/net import.
  */
 import { TARGET_FPS } from '../config.js';
+import { onLanguage } from '../core/i18n.js';
 import { state } from '../state.js';
 import { onHook } from '../game/hooks.js';
 import { HINT_KINDS, onSettingChange, setSetting, settings } from '../core/settings.js';
@@ -133,6 +134,7 @@ onHook('frame', () => {
     if (seconds >= HINT_SECONDS) finish();
 });
 
+onLanguage(() => { if (kind !== null) draw(kind); });
 window.addEventListener('resize', () => { if (kind !== null) setScale(flownPreset()); });
 onInputModeChange(() => {
     if (flying()) follow();

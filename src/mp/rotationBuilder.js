@@ -18,6 +18,7 @@
  * lets go of the pointer: a stuck capture would swallow the screen's input (T-04-39).
  * Player-facing text is set through textContent; innerHTML only builds the static skeleton.
  */
+import { tr } from '../core/i18n.js';
 import { MODES } from '../net/protocol.js';
 import { DEFAULT_ROTATION, MAX_STEPS, STEP_MODES } from '../net/rotation.js';
 import { ruleControls } from './rooms.js';
@@ -26,7 +27,7 @@ const TEAM_STRIPE = Object.freeze({ tdm: '#ff6b6b', ctf: '#ffd24d', coop: '#5fd9
 const HINT = 'Arrange the modes · D-pad moves, ◀ ▶ reorder, ✕ removes · Next sets the rules';
 
 /** The mode a block shows: its label (the MODES row's own). */
-const labelOf = mode => MODES[mode]?.label ?? mode;
+const labelOf = mode => tr(MODES[mode]?.label ?? mode);
 
 /**
  * Open the builder over the room picker. `initial`: the steps to start from ([{ mode }]; the default rotation). Resolves with the
@@ -49,7 +50,7 @@ export function openRotationBuilder({ caps, initial = DEFAULT_ROTATION } = {}) {
 
         const button = (text, cls, onClick) => {
             const b = document.createElement('button');
-            b.type = 'button'; b.className = cls; b.textContent = text;
+            b.type = 'button'; b.className = cls; b.textContent = tr(text);
             if (onClick) b.addEventListener('click', onClick);
             return b;
         };
@@ -88,8 +89,8 @@ export function openRotationBuilder({ caps, initial = DEFAULT_ROTATION } = {}) {
         /** Draw the list and the palette; `focus`: [index, 'up' | 'down' | 'del' | 'block'] — the control that keeps the focus after a change. */
         function renderBlocks(focus = null) {
             const list = document.createElement('ol'), palette = document.createElement('div');
-            list.className = 'rot-blocks'; list.setAttribute('aria-label', 'Rotation order');
-            palette.className = 'rot-palette'; palette.setAttribute('role', 'group'); palette.setAttribute('aria-label', 'Add a mode');
+            list.className = 'rot-blocks'; list.setAttribute('aria-label', tr('Rotation order'));
+            palette.className = 'rot-palette'; palette.setAttribute('role', 'group'); palette.setAttribute('aria-label', tr('Add a mode'));
             blocks.forEach((b, i) => {
                 const item = document.createElement('li'), grip = document.createElement('span');
                 item.className = 'rot-item'; item.style.setProperty('--stripe', TEAM_STRIPE[b.mode] ?? '#cfd8dc');
@@ -100,7 +101,7 @@ export function openRotationBuilder({ caps, initial = DEFAULT_ROTATION } = {}) {
                 grip.addEventListener('pointercancel', () => endDrag(false));
                 const block = button(`${i + 1}. ${labelOf(b.mode)}`, 'rot-block');
                 const up = button('◀', 'rot-up', () => move(i, i - 1, 'up')), down = button('▶', 'rot-down', () => move(i, i + 1, 'down')), del = button('✕', 'rot-del', () => remove(i));
-                up.setAttribute('aria-label', `Move ${labelOf(b.mode)} up`); down.setAttribute('aria-label', `Move ${labelOf(b.mode)} down`); del.setAttribute('aria-label', `Remove ${labelOf(b.mode)}`);
+                up.setAttribute('aria-label', tr`Move ${labelOf(b.mode)} up`); down.setAttribute('aria-label', tr`Move ${labelOf(b.mode)} down`); del.setAttribute('aria-label', tr`Remove ${labelOf(b.mode)}`);
                 up.disabled = i === 0; down.disabled = i === blocks.length - 1;
                 item.append(grip, block, up, down, del);
                 list.append(item);
@@ -155,8 +156,8 @@ export function openRotationBuilder({ caps, initial = DEFAULT_ROTATION } = {}) {
         /** Show step 1 (the blocks) or step 2 (the rules). */
         function show(n) {
             step = n;
-            title.textContent = n === 1 ? 'Arrange the rotation' : 'Set each mode\'s rules';
-            hint.textContent = n === 1 ? HINT : 'The room plays them in this order, round and round · each block has its own rules';
+            title.textContent = tr(n === 1 ? 'Arrange the rotation' : 'Set each mode\'s rules');
+            hint.textContent = tr(n === 1 ? HINT : 'The room plays them in this order, round and round · each block has its own rules');
             buttons.replaceChildren(...(n === 1 ? [cancel, next] : [back, create]));
             if (n === 1) { renderBlocks(); (body.querySelector('.rot-block') ?? body.querySelector('.rot-add:not(:disabled)'))?.focus(); }
             else { renderRules(); body.querySelector('input, select')?.focus(); }

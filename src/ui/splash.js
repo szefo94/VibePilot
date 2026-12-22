@@ -1,4 +1,5 @@
 /** Typewriter splash screen, enabled with SPLASH_ENABLED in config.js. */
+import { tr } from '../core/i18n.js';
 import { maxSpeed } from '../config.js';
 import { settings } from '../core/settings.js';
 import { state } from '../state.js';
@@ -19,7 +20,7 @@ export function runSplash() {
     const subEl    = splash.querySelector('#splash-subtitle');
     const cursor   = splash.querySelector('#splash-cursor');
     const TITLE    = 'Vibe Pilot';
-    const SUBTITLE = 'Objective: Crush enemies';
+    const SUBTITLE = tr('Objective: Crush enemies');
     const TITLE_SPEED    = 110; // ms per character
     const SUBTITLE_SPEED = 55;
 
@@ -36,7 +37,7 @@ export function runSplash() {
     // Show "press any key" prompt — user gesture needed to unlock AudioContext
     const prompt = document.createElement('div');
     prompt.id = 'splash-prompt';
-    prompt.textContent = '— press any key —';
+    prompt.textContent = tr('— press any key —');
     splash.appendChild(prompt);
 
     function startTypeOut() {

@@ -6,6 +6,7 @@
  *   banners   "QUEST COMPLETE +XP", "ARC COMPLETE", "IT'S BACK"
  * The rest of the game speaks through the same panel: radioSay (a callout), radioChat (small talk).
  */
+import { tr } from '../core/i18n.js';
 import { onHook, runHooks } from '../game/hooks.js';
 import { questStatus } from '../game/quests.js';
 import { lineSeconds, speakerOf } from '../game/questData.js';
@@ -30,7 +31,7 @@ const ctx = canvas.getContext('2d');
 const TYPE_CPS = 36, FACE_FPS = 24;
 let speaker = null, face = 'ace', mood = 'calm', open = 0, burst = 0, clock = 0, paintIn = 0, sylIn = 0;
 /** How wide the mouth opens for a letter: vowels wide, m b p shut. */
-const mouthFor = ch => (/[aà]/i.test(ch) ? 1 : /[oei]/i.test(ch) ? 0.7 : /[uy]/i.test(ch) ? 0.5 : /[mbp\s.,!?…:;'’-]/i.test(ch) ? 0 : 0.28);
+const mouthFor = ch => (/[aàą]/i.test(ch) ? 1 : /[oeięó]/i.test(ch) ? 0.7 : /[uy]/i.test(ch) ? 0.5 : /[mbp\s.,!?…:;'’-]/i.test(ch) ? 0 : 0.28);
 function paintFace(dt, ch) {
     clock += dt; burst = Math.max(0, burst - dt * 2.6); sylIn -= dt;
     const want = ch ? mouthFor(ch) : 0;
@@ -52,7 +53,7 @@ function show(l) {
     const changed = comms.hidden || speaker?.name !== l.speaker.name;
     speaker = l.speaker; mood = l.mood ?? 'calm'; story = !!l.story;
     comms.style.setProperty('--speaker', speaker.color);
-    nameEl.textContent = speaker.name; roleEl.textContent = speaker.role;
+    nameEl.textContent = tr(speaker.name); roleEl.textContent = tr(speaker.role);
     typed = l.text; typeAt = 0; textEl.textContent = '';
     commsTimer = l.seconds;
     face = faceOf(speaker); paintIn = 0;
@@ -65,14 +66,15 @@ function show(l) {
     paintFace(0, '');
 }
 /** A line that takes the panel at once, unless the story is speaking (then it waits its turn) or a phone shows a banner. */
-function say(who, text, seconds = COMMS_MIN + text.length / COMMS_CPS) {
+function say(who, line, seconds = COMMS_MIN) {
+    const text = tr(line); seconds += text.length / COMMS_CPS;
     const l = { speaker: who, text, seconds };
     if (held() || (story && commsTimer > 0) || queue.some(q => q.story)) { const i = queue.findIndex(q => !q.story); if (i >= 0) queue.splice(i, 1); queue.push(l); return; } // one callout waits, the newest
     show(l);
 }
 /** The story's lines [speaker, mood, text], one after the other; small talk gives way to them. */
 function tell(lines) {
-    for (const [key, m, text] of lines ?? []) { const l = { speaker: speakerOf(key), mood: m, text, seconds: lineSeconds(text), story: true }; queue.push(l); remember(l); }
+    for (const [key, m, line] of lines ?? []) { const text = tr(line), l = { speaker: speakerOf(key), mood: m, text, seconds: lineSeconds(text), story: true }; queue.push(l); remember(l); }
     if (!story) commsTimer = Math.min(commsTimer, 0.01);
     pump();
 }
@@ -85,7 +87,7 @@ export function radioSay(who, text) { say(who, text); }
 /** Small talk (game/chatter.js): said only when nobody is speaking, and gone sooner. → was it said? */
 export function radioChat(who, text) {
     if (commsTimer > 0 || queue.length || !banner.hidden || bossAlertUp()) return false;
-    say(who, text, 3.5 + text.length / COMMS_CPS);
+    say(who, text, 3.5);
     return true;
 }
 
@@ -96,7 +98,7 @@ function remember({ speaker: who, text }) {
     if (!logList) return;
     logBox.hidden = false;
     const p = document.createElement('p'), b = document.createElement('b');
-    b.textContent = who.name; b.style.color = who.color;
+    b.textContent = tr(who.name); b.style.color = who.color;
     p.append(b, ` ${text}`);
     logList.append(p);
     while (logList.childElementCount > LOG_MAX) logList.firstChild.remove();
@@ -112,10 +114,10 @@ function shout(html, kind, seconds = 3.5) {
 }
 
 onHook('questEvent', (event, q) => {
-    if (event === 'start') { shout(`<div class="qb-kicker">☣ CHAPTER ${q.arcIndex + 1} · ${q.arc.toUpperCase()} · ${q.step + 1}/${q.steps}</div><div class="qb-name">${q.title}</div><div class="qb-line">${q.objective ?? questStatus()?.objective ?? ''}</div>`, 'start', 6); tell(q.say); } // the banner first: on a phone the briefing follows it
-    else if (event === 'complete') { shout(`<div class="qb-name">✔ QUEST COMPLETE</div><div class="qb-line">${q.title} · +${q.xp} XP</div>`, 'done', 5); hurry(); tell(q.say); }
-    else if (event === 'arcComplete') { shout(`<div class="qb-kicker">★ CHAPTER ${q.arcIndex + 1} COMPLETE ★</div><div class="qb-name">${q.arc}</div><div class="qb-line">+${q.xp} XP bonus</div>`, 'arc', 5); tell(q.say); }
-    else if (event === 'bossReturn') shout('<div class="qb-name">IT\'S BACK!</div>', 'done', 2.5);
+    if (event === 'start') { shout(`<div class="qb-kicker">${tr`☣ CHAPTER ${q.arcIndex + 1} · ${tr(q.arc).toUpperCase()} · ${q.step + 1}/${q.steps}`}</div><div class="qb-name">${tr(q.title)}</div><div class="qb-line">${tr(q.objective ?? questStatus()?.objective ?? '')}</div>`, 'start', 6); tell(q.say); } // the banner first: on a phone the briefing follows it
+    else if (event === 'complete') { shout(`<div class="qb-name">${tr('✔ QUEST COMPLETE')}</div><div class="qb-line">${tr(q.title)} · +${q.xp} XP</div>`, 'done', 5); hurry(); tell(q.say); }
+    else if (event === 'arcComplete') { shout(`<div class="qb-kicker">${tr`★ CHAPTER ${q.arcIndex + 1} COMPLETE ★`}</div><div class="qb-name">${tr(q.arc)}</div><div class="qb-line">${tr`+${q.xp} XP bonus`}</div>`, 'arc', 5); tell(q.say); }
+    else if (event === 'bossReturn') shout(`<div class="qb-name">${tr('IT\'S BACK!')}</div>`, 'done', 2.5);
     else if (event === 'call') { if (queue.length < 2) tell(q.say); } // a remark on the fight: not behind a pile of others
     else if (event === 'stop') { hurry(); if (story) commsTimer = Math.min(commsTimer, 0.01); }
 });

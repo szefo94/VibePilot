@@ -16,6 +16,7 @@
  * bottom button. Windows XInput and Steam Input hide a pad's real brand, so the guess can be wrong: the player's
  * pick always wins, for the names and for confirm / back alike.
  */
+import { tr } from '../core/i18n.js';
 import { PAD_BUTTONS } from './padLayouts.js';
 import { bindable, codeLabel } from './keymap.js';
 
@@ -39,7 +40,7 @@ export const GLYPHS = Object.freeze({
 export function glyph(style, index) {
     if (typeof style !== 'string' || !Object.hasOwn(GLYPHS, style)) return '';
     const table = GLYPHS[style];
-    return Object.hasOwn(table, index) ? table[index] : '';
+    return Object.hasOwn(table, index) ? tr(table[index]) : '';
 }
 
 /**
@@ -82,17 +83,17 @@ const known = style => (typeof style === 'string' && Object.hasOwn(GLYPHS, style
 export function menuHint(screen, kind, style, ctx = {}) {
     if (kind === 'pad') {
         const s = known(style), { confirm, back } = menuButtons(s);
-        const yes = glyph(s, confirm), no = glyph(s, back), move = s === 'joycon' ? 'stick' : 'D-pad'; // one Joy-Con has no D-pad
-        if (screen === 'pause') return `${no} resume · ${move} move · ${yes} select`;
-        if (screen === 'settings') return `${no} back · ${move} ◄ ► adjust`;
-        if (screen === 'start') return `${glyph(s, 9)} to fly · shot down? respawn from the menu`;
-        if (screen === 'dialog') return `${no} back · ${move} move · ${yes} select`;
+        const yes = glyph(s, confirm), no = glyph(s, back), move = tr(s === 'joycon' ? 'stick' : 'D-pad'); // one Joy-Con has no D-pad
+        if (screen === 'pause') return tr`${no} resume · ${move} move · ${yes} select`;
+        if (screen === 'settings') return tr`${no} back · ${move} ◄ ► adjust`;
+        if (screen === 'start') return tr`${glyph(s, 9)} to fly · shot down? respawn from the menu`;
+        if (screen === 'dialog') return tr`${no} back · ${move} move · ${yes} select`;
         return '';
     }
-    if (kind === 'touch') return screen === 'pause' ? 'Tap to choose' : screen === 'start' ? 'Tap Start to fly' : '';
-    if (screen === 'pause') return 'Esc resume · Tab move · Enter select';
-    if (screen === 'settings') return 'Esc back';
-    if (screen === 'start') return `Enter to continue · shot down? ${codeLabel('KeyR', ctx?.layoutMap)} respawns you in the same session`; // R: the fixed respawn key at game over
+    if (kind === 'touch') return tr(screen === 'pause' ? 'Tap to choose' : screen === 'start' ? 'Tap Start to fly' : '');
+    if (screen === 'pause') return tr('Esc resume · Tab move · Enter select');
+    if (screen === 'settings') return tr('Esc back');
+    if (screen === 'start') return tr`Enter to continue · shot down? ${codeLabel('KeyR', ctx?.layoutMap)} respawns you in the same session`; // R: the fixed respawn key at game over
     return '';
 }
 
@@ -112,26 +113,26 @@ export function padControlsLine(layout, style) {
     const of = buttons => [...new Set(buttons.map(g))].filter(Boolean).join(' / ');
     if (compact) {
         const b = PAD_BUTTONS.joycon, the = s === 'joycon' ? 'the ' : '';
-        return `single Joy-Con, held sideways — stick pitch / roll · throttle automatic, hold ${the}${g(0)} to boost · ${g(5)} gun · ${of(b.missile)} missiles`
-            + ` · ${of(b.bomb)} bombs · ${of(b.flares)} flares · ${of(b.napalm)} napalm · ${of(b.pause)} pause`;
+        return tr`single Joy-Con, held sideways — stick pitch / roll · throttle automatic, hold ${the}${g(0)} to boost · ${g(5)} gun · ${of(b.missile)} missiles`
+            + tr` · ${of(b.bomb)} bombs · ${of(b.flares)} flares · ${of(b.napalm)} napalm · ${of(b.pause)} pause`;
     }
     if (layout === 'classic') {
         const b = PAD_BUTTONS.classic;
-        return `Classic layout — left stick yaw / throttle · right stick roll / pitch · ${g(7)} gun · ${of(b.bomb)} bomb · ${of(b.missile)} missiles`
-            + ` · ${of(b.flares)} flares · ${of(b.napalm)} napalm · ${of(b.laser)} laser · ${VIEW_STEPS} · ${of(b.pause)} pause — ${SETTINGS_POINTER}`;
+        return tr`Classic layout — left stick yaw / throttle · right stick roll / pitch · ${g(7)} gun · ${of(b.bomb)} bomb · ${of(b.missile)} missiles`
+            + tr` · ${of(b.flares)} flares · ${of(b.napalm)} napalm · ${of(b.laser)} laser · ${VIEW_STEPS} · ${of(b.pause)} pause — ${SETTINGS_POINTER}`;
     }
     const b = PAD_BUTTONS.arcade;
-    return `Arcade layout — left stick pitch / roll · right stick yaw / throttle · ${g(7)} gun · ${of(b.missile)} missiles · ${of(b.flares)} flares`
-        + ` · ${of(b.bomb)} bombs · ${of(b.napalm)} napalm · ${of(b.laser)} laser · ${of(b.dayNight)} day / night · ${VIEW_STEPS} · ${of(b.pause)} pause — ${SETTINGS_POINTER}`;
+    return tr`Arcade layout — left stick pitch / roll · right stick yaw / throttle · ${g(7)} gun · ${of(b.missile)} missiles · ${of(b.flares)} flares`
+        + tr` · ${of(b.bomb)} bombs · ${of(b.napalm)} napalm · ${of(b.laser)} laser · ${of(b.dayNight)} day / night · ${VIEW_STEPS} · ${of(b.pause)} pause — ${SETTINGS_POINTER}`;
 }
 
 const TOUCH_WEAPONS = 'hold GUN · MSL / FLR / BOMB / NAP / LASER';
 const TOUCH_TAIL = '⛶ fullscreen · change it in the pause menu or Settings → Touch controls';
 const TOUCH_LINES = Object.freeze({
-    arcade: `Arcade stick — the left stick steers pitch and roll · throttle is automatic, hold BOOST for full throttle · ${TOUCH_WEAPONS}`,
-    tilt: `Tilt — tilt the phone to steer pitch and roll (LEVEL recentres) · throttle is automatic, hold BOOST for full throttle · ${TOUCH_WEAPONS}`,
-    pro: `Pro dual-wheels — left wheel pitch and yaw · right wheel throttle and roll (Settings → Touch wheels to rearrange) · ${TOUCH_WEAPONS} · TILT steers by tilting the phone (LEVEL recentres)`,
-    hybrid: `Hybrid — tilt the phone to steer pitch and roll (LEVEL recentres) · the small right stick gives yaw and throttle · ${TOUCH_WEAPONS}`,
+    arcade: () => tr`Arcade stick — the left stick steers pitch and roll · throttle is automatic, hold BOOST for full throttle · ${TOUCH_WEAPONS}`,
+    tilt: () => tr`Tilt — tilt the phone to steer pitch and roll (LEVEL recentres) · throttle is automatic, hold BOOST for full throttle · ${TOUCH_WEAPONS}`,
+    pro: () => tr`Pro dual-wheels — left wheel pitch and yaw · right wheel throttle and roll (Settings → Touch wheels to rearrange) · ${TOUCH_WEAPONS} · TILT steers by tilting the phone (LEVEL recentres)`,
+    hybrid: () => tr`Hybrid — tilt the phone to steer pitch and roll (LEVEL recentres) · the small right stick gives yaw and throttle · ${TOUCH_WEAPONS}`,
 });
 /**
  * What a phone preset does, in one sentence.
@@ -139,7 +140,7 @@ const TOUCH_LINES = Object.freeze({
  */
 export function touchControlsLine(preset) {
     const line = typeof preset === 'string' && Object.hasOwn(TOUCH_LINES, preset) ? TOUCH_LINES[preset] : TOUCH_LINES.arcade;
-    return `${line} · ${TOUCH_TAIL}`;
+    return `${line()} · ${tr(TOUCH_TAIL)}`;
 }
 
 // --- The first-flight hint ---
@@ -153,10 +154,10 @@ function keyHint(ctx) {
     };
     const pair = (a, b) => `${key(a)}/${key(b)}`;
     const lines = [
-        `${pair('pitchUp', 'pitchDown')} pitch · ${pair('rollLeft', 'rollRight')} roll`,
-        `${pair('yawLeft', 'yawRight')} yaw · ${pair('throttleUp', 'throttleDown')} throttle`,
-        `${key('fire')} guns · ${key('missile')} missiles · ${key('bomb')} bombs`,
-        `${key('flares')} flares · ${key('napalm')} napalm · ${key('laser')} laser`,
+        tr`${pair('pitchUp', 'pitchDown')} pitch · ${pair('rollLeft', 'rollRight')} roll`,
+        tr`${pair('yawLeft', 'yawRight')} yaw · ${pair('throttleUp', 'throttleDown')} throttle`,
+        tr`${key('fire')} guns · ${key('missile')} missiles · ${key('bomb')} bombs`,
+        tr`${key('flares')} flares · ${key('napalm')} napalm · ${key('laser')} laser`,
         'Esc pause · rebind in Settings → Controls',
     ];
     if (ctx.mouseSteering === true) lines.push('Mouse steers · click guns · right-click missiles');
@@ -179,7 +180,7 @@ function touchHint(ctx) {
     if (ctx.preset === 'hybrid') return [HINT_TILT, 'Small stick: yaw and throttle', HINT_WEAPONS, HINT_TOUCH_PAUSE];
     if (ctx.preset === 'pro') {
         const w = wheelAxes(ctx.wheels);
-        return [`Left wheel: ${w[0]} ↕ · ${w[1]} ↔`, `Right wheel: ${w[2]} ↕ · ${w[3]} ↔`, HINT_WEAPONS, 'TILT steers by tilting the phone · LEVEL recentres', HINT_TOUCH_PAUSE];
+        return [tr`Left wheel: ${w[0]} ↕ · ${w[1]} ↔`, tr`Right wheel: ${w[2]} ↕ · ${w[3]} ↔`, HINT_WEAPONS, 'TILT steers by tilting the phone · LEVEL recentres', HINT_TOUCH_PAUSE];
     }
     return ['Left stick: steer', HINT_BOOST, HINT_WEAPONS, HINT_TOUCH_PAUSE];
 }
@@ -198,30 +199,30 @@ function padHint(ctx) {
         const b = PAD_BUTTONS.joycon, the = s === 'joycon' ? 'the ' : '';
         return [
             'Stick: pitch and roll',
-            `Throttle is automatic — hold ${the}${g(0)} to boost`,
-            `${g(5)} guns · ${of(b.missile)} missiles`,
-            capital(`${of(b.bomb)} bombs · ${of(b.flares)} flares · ${of(b.napalm)} napalm`),
-            capital(`${of(b.pause)} pause`),
+            tr`Throttle is automatic — hold ${the}${g(0)} to boost`,
+            tr`${g(5)} guns · ${of(b.missile)} missiles`,
+            capital(tr`${of(b.bomb)} bombs · ${of(b.flares)} flares · ${of(b.napalm)} napalm`),
+            capital(tr`${of(b.pause)} pause`),
         ];
     }
     const [first, second] = ctx.swapSticks === true ? ['Right', 'Left'] : ['Left', 'Right'];
     if (ctx.layout === 'classic') {
         const b = PAD_BUTTONS.classic;
         return [
-            `${first} stick: yaw and throttle`,
-            `${second} stick: roll and pitch`,
-            `${g(7)} guns · ${of(b.missile)} missiles · ${of(b.bomb)} bombs`,
-            `${of(b.flares)} flares · ${of(b.napalm)} napalm · ${of(b.laser)} laser`,
-            `D-pad: camera and radar · ${of(b.pause)} pause`,
+            tr`${first} stick: yaw and throttle`,
+            tr`${second} stick: roll and pitch`,
+            tr`${g(7)} guns · ${of(b.missile)} missiles · ${of(b.bomb)} bombs`,
+            tr`${of(b.flares)} flares · ${of(b.napalm)} napalm · ${of(b.laser)} laser`,
+            tr`D-pad: camera and radar · ${of(b.pause)} pause`,
         ];
     }
     const b = PAD_BUTTONS.arcade;
     return [
-        `${first} stick: pitch and roll`,
-        `${second} stick: yaw and throttle`,
-        `${g(7)} guns · ${of(b.missile)} missiles`,
-        `${of(b.flares)} flares · ${of(b.bomb)} bombs · ${of(b.napalm)} napalm`,
-        `D-pad: camera and radar · ${of(b.pause)} pause`,
+        tr`${first} stick: pitch and roll`,
+        tr`${second} stick: yaw and throttle`,
+        tr`${g(7)} guns · ${of(b.missile)} missiles`,
+        tr`${of(b.flares)} flares · ${of(b.bomb)} bombs · ${of(b.napalm)} napalm`,
+        tr`D-pad: camera and radar · ${of(b.pause)} pause`,
         'Old layout? Settings → Controls → Gamepad → Classic',
     ];
 }
@@ -242,8 +243,8 @@ function padHint(ctx) {
  */
 export function hintLines(kind, ctx) {
     const c = ctx !== null && typeof ctx === 'object' ? ctx : {};
-    if (kind === 'kbm') return keyHint(c);
-    if (kind === 'touch') return touchHint(c);
-    if (kind === 'pad') return padHint(c);
+    if (kind === 'kbm') return keyHint(c).map(line => tr(line));
+    if (kind === 'touch') return touchHint(c).map(line => tr(line));
+    if (kind === 'pad') return padHint(c).map(line => tr(line));
     return [];
 }

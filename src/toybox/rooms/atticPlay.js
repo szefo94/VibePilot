@@ -18,6 +18,7 @@
  */
 import { playBossRoar, playGlass, playScreech, playThunder } from '../../audio.js';
 import { groundLevel, TARGET_FPS } from '../../config.js';
+import { tr } from '../../core/i18n.js';
 import { reducedMotion } from '../../core/settings.js';
 import { FIRE, GLOW, PUFF, SPARK, emit, sparkle } from '../../effects/particles.js';
 import { shapeOf } from '../../combat/hitShapes.js';
@@ -178,7 +179,7 @@ export function spawnBat(room) {
     const goCord = () => closest(cords.filter(c => c.armed));
     const fight = phases(() => unit.hp, [
         { floor: LURED, open: () => stun > 0, done: () => unit.hp <= LURED || (!left() && stun <= 0), enter() { playScreech('gull'); for (const l of room.lamps) l.out(); room.cut(); },
-            note: () => (stun > 0 ? 'The light holds him — FIRE!' : lampS > 0 ? 'He is too far from the lamp' : `Lure him to a lamp and pull its cord (${left()} left)`),
+            note: () => (stun > 0 ? 'The light holds him — FIRE!' : lampS > 0 ? 'He is too far from the lamp' : tr`Lure him to a lamp and pull its cord (${left()} left)`),
             trigger: () => (stun > 0 ? null : goCord()), aim: () => (stun > 0 ? _w.copy(group.position) : goCord()?.at ?? _w.copy(group.position)),
             step(dt) {
                 for (const c of cords) c.step(dt);

@@ -2,6 +2,7 @@
  * Ace rival panel (top right, under Targets): the ace's callsign, level and AI tier, an HP bar, bearing arrow,
  * distance and what it is doing — or, between aces in Ace Hunt, a countdown to the next launch.
  */
+import { tr } from '../core/i18n.js';
 import { state } from '../state.js';
 import { plane } from '../player/plane.js';
 import { relativeBearing } from '../game/mission.js';
@@ -25,17 +26,17 @@ export function updateRivalHud(rawDelta) {
     const { hunt, active, nextIn, downed, tier } = rivalStatus();
     panel.hidden = !active && !hunt;
     if (panel.hidden) return;
-    tierEl.textContent = tier.label;
+    tierEl.textContent = tr(tier.label);
     panel.classList.toggle('engaged', !!active && active.ai.mode !== 'hunt');
     hpTrack.hidden = arrowEl.hidden = !active;
     if (active) {
         const p = active.group.position;
-        nameEl.textContent = `Ace ${active.callsign} · Lv ${active.label.level}`;
+        nameEl.textContent = tr`Ace ${active.callsign} · Lv ${active.label.level}`;
         hpBar.style.width = `${Math.max(0, active.hp / active.maxHp) * 100}%`;
         arrowEl.style.transform = `rotate(${relativeBearing(p.x, p.z)}rad)`;
-        infoEl.textContent = `${Math.round(p.distanceTo(plane.position))} m · ${MODE_TEXT[active.ai.mode]}`;
+        infoEl.textContent = `${Math.round(p.distanceTo(plane.position))} m · ${tr(MODE_TEXT[active.ai.mode])}`;
     } else {
-        nameEl.textContent = 'Ace Hunt';
-        infoEl.textContent = `Next ace in ${Math.ceil(nextIn)} s${downed ? ` · downed ${downed}` : ''}`;
+        nameEl.textContent = tr('Ace Hunt');
+        infoEl.textContent = tr`Next ace in ${Math.ceil(nextIn)} s${downed ? tr` · downed ${downed}` : ''}`;
     }
 }

@@ -12,6 +12,7 @@
  * A Tilt or Hybrid card asks for motion access first, inside the tap (ui/motion.js). All text is fixed and set with
  * textContent.
  */
+import { localize } from '../core/i18n.js';
 import { state } from '../state.js';
 import { TOUCH_PRESETS } from '../controls/schema.js';
 import { controls, setControls } from '../controls/controls.js';
@@ -56,6 +57,7 @@ export function openPresetChooser() {
         cards.append(card);
     }
     dialog.append(title, cards, el('div', 'menu-hint', 'Change it any time: pause menu or Settings'));
+    localize(dialog);
 
     /** Close; `toStart` after a pick puts the focus on Start where it is showing (the start menu's last step), otherwise it goes back where it was. */
     const close = (toStart = false) => {

@@ -12,6 +12,7 @@
  * Where the wire, the gate and the towers stand is decided in entities/compoundPlan.js; this file builds and runs them.
  */
 import { waterLevel } from '../config.js';
+import { tr } from '../core/i18n.js';
 import { scene } from '../core/scene.js';
 import { heightAt } from '../world/terrain.js';
 import { _fenceRegistry, _flagMeshes, baseMarkers, groundUnits } from './registry.js';
@@ -238,7 +239,7 @@ export function updateBasePerimeters() {
                 if (!sl.idleColor) sl.idleColor = sl.spot.color.clone();
                 sl.spot.color.setHex(0xff4400); sl.alarmed = true;
             }
-            if (!P.warned) { P.warned = true; showNotification(`⚠ ${P.name} — perimeter breached, defences alerted`, false, { local: true }); }
+            if (!P.warned) { P.warned = true; showNotification(tr`⚠ ${P.name} — perimeter breached, defences alerted`, false, { local: true }); }
         } else if (!P.reg.alarmState) P.warned = false;
     }
 }

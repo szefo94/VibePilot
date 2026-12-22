@@ -18,6 +18,7 @@
 import { inputMode, onInputModeChange, promptStyleNow } from '../controls/inputMode.js';
 import { menuHint, padControlsLine, touchControlsLine } from '../controls/prompts.js';
 import { controls, onControlsChange, touchPreset } from '../controls/controls.js';
+import { onLanguage, tr } from '../core/i18n.js';
 import { onSettingChange } from '../core/settings.js';
 import { layoutMap, onLayoutMap } from '../controls/layoutLabel.js';
 
@@ -55,14 +56,15 @@ function renderPadHints(mode, style) {
 function render() {
     const mode = inputMode(), style = promptStyleNow();
     for (const el of document.querySelectorAll('[data-prompts]')) setText(el, menuHint(el.dataset.prompts, mode.kind, style, { layoutMap: layoutMap() }));
-    for (const el of document.querySelectorAll('[data-controls-list="gamepad"]')) setLine(el, 'Gamepad', padControlsLine(padLayout(mode), style));
-    for (const el of document.querySelectorAll('[data-controls-list="touch"]')) setLine(el, 'Touch', touchControlsLine(touchPreset()));
+    for (const el of document.querySelectorAll('[data-controls-list="gamepad"]')) setLine(el, tr('Gamepad'), padControlsLine(padLayout(mode), style));
+    for (const el of document.querySelectorAll('[data-controls-list="touch"]')) setLine(el, tr('Touch'), touchControlsLine(touchPreset()));
     renderPadHints(mode, style);
 }
 
 onInputModeChange(render);
 onLayoutMap(render); // the keyboard's layout map answered: the keys are named as printed
 onSettingChange(key => { if (key === 'promptStyle') render(); });
+onLanguage(render);
 onControlsChange(render); // another layout for this pad's type, another phone preset
 // A dialog opened (the Hangar, the chooser, a multiplayer dialog are added to <body>): it gets its line at once
 new MutationObserver(records => {

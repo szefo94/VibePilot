@@ -9,6 +9,7 @@
  * live in the tube's own frame, centred on its home; collisions test the plane in that frame (worldToLocal).
  * The motion uses no Math.random, so the seeded map is unchanged.
  */
+import { tr } from '../core/i18n.js';
 import { ceilingLevel, groundLevel } from '../config.js';
 import { scene } from '../core/scene.js';
 import { markShared, randomRange } from '../core/utils.js';
@@ -160,7 +161,7 @@ export const tubeLocal = (tube, world, out) => tube.mesh.worldToLocal(out.copy(w
 export function showTubeRibbon(name, xp = TUBE_XP) {
     const el = document.createElement('div');
     el.className = 'tube-ribbon';
-    el.innerHTML = `&#9889; ${name} &mdash; COMPLETE &#9889;<br><span style="font-size:16px">+${xp} XP &mdash; STRENGTH ENHANCED</span>`;
+    el.innerHTML = `${tr`⚡ ${name} — COMPLETE ⚡`}<br><span style="font-size:16px">${tr`+${xp} XP — STRENGTH ENHANCED`}</span>`;
     document.body.appendChild(el);
     requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('visible')));
     setTimeout(() => { el.classList.remove('visible'); el.classList.add('fade-out'); setTimeout(() => el.remove(), 800); }, 3500);

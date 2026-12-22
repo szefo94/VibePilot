@@ -17,6 +17,7 @@
  */
 import { _playKillConfirm } from '../audio.js';
 import { beginHits } from '../combat/hits.js';
+import { tr } from '../core/i18n.js';
 import { plane } from '../player/plane.js';
 import { banner } from './hud.js';
 import { makeUnit } from './toys.js';
@@ -39,7 +40,7 @@ export function phases(hp, list) {
             const p = me.now;
             return p.floor === undefined || (p.open && !p.open()) ? 0 : Math.max(0, Math.min(amount, hp() - p.floor));
         },
-        note() { const { note } = me.now; return `Phase ${me.index + 1}/${list.length}: ${typeof note === 'function' ? note() : note ?? ''}`; },
+        note() { const { note } = me.now; return tr`Phase ${me.index + 1}/${list.length}: ${typeof note === 'function' ? note() : note ?? ''}`; },
         aim: () => me.now.aim(),
         trigger: () => me.now.trigger?.() ?? null,
     };

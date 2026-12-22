@@ -7,6 +7,7 @@
  * treehouseLook.js draws the room, treehouseModels.js has what moves in it, treehousePlay.js says how that behaves.
  */
 import { groundLevel } from '../../config.js';
+import { tr } from '../../core/i18n.js';
 import { scene } from '../../core/scene.js';
 import { destroyAirUnit } from '../../entities/airUnits.js';
 import { plane } from '../../player/plane.js';
@@ -39,7 +40,7 @@ function ladder(stage, { run }) {
         },
         units: () => [...(crank.armed ? [target] : []), ...alive()], up: 16, fight: () => true, done: () => hut.shut && !alive().length, count: () => `${hut.level}/3`,
         goal: () => (crank.armed && alive().length < 5 ? crank.at : nearest(alive())),
-        note: () => (hut.level === 3 ? `Ants inside: ${alive().length}` : hut.gnawed > 0.5 && hut.level ? 'THEY GNAW AT THE ROPE: shoot them off the winch!' : crank.armed ? 'Shoot the crank of the winch, or fly through it' : 'The ladder comes up… keep the ants off'),
+        note: () => (hut.level === 3 ? tr`Ants inside: ${alive().length}` : hut.gnawed > 0.5 && hut.level ? 'THEY GNAW AT THE ROPE: shoot them off the winch!' : crank.armed ? 'Shoot the crank of the winch, or fly through it' : 'The ladder comes up… keep the ants off'),
         end() { crank.dispose(); clear(ants); },
     };
 }
@@ -60,7 +61,7 @@ function waves(stage, { run }) {
             if (!state._playerDown) for (const u of alive()) if (u.maxHp === 20 && u.group.position.distanceToSquared(plane.position) < 62 ** 2) clear([u]);
         },
         units: () => (bell.armed ? [target] : alive()), fight: () => true, done: () => n === 3 && !alive().length, count: () => `${n}/3`,
-        goal: () => (bell.armed ? bell.at : nearest(alive())), note: () => (bell.armed ? `Ring the bell for ${['the first', 'the second', 'the last'][n]} wave: that shutter stays open` : `Left of this wave: ${alive().length}`),
+        goal: () => (bell.armed ? bell.at : nearest(alive())), note: () => (bell.armed ? tr`Ring the bell for ${['the first', 'the second', 'the last'][n]} wave: that shutter stays open` : tr`Left of this wave: ${alive().length}`),
         end() { bell.dispose(); clear(units); },
     };
 }

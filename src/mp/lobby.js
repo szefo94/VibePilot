@@ -2,6 +2,7 @@
  * "Change callsign" dialog (start and pause menus). Players join straight away with a remembered or random
  * callsign (callsigns.js); this lets them pick their own. Resolves with the new name, or null when cancelled.
  */
+import { localize, tr } from '../core/i18n.js';
 import { cleanName, MODES } from '../net/protocol.js';
 import { randomCallsign } from './callsigns.js';
 
@@ -20,7 +21,8 @@ export function askName({ room, mode, current }) {
             <div class="mp-name-row"><input id="mp-name" name="name" maxlength="16" autocomplete="nickname" spellcheck="false" required><button type="button" class="mp-dice" aria-label="Random callsign">🎲</button></div>
             <div class="menu-buttons menu-row"><button type="submit">Save</button><button type="button" class="mp-cancel">Cancel</button></div>
             <div class="menu-hint">Letters, digits, space, _ . - · up to 16 characters · Esc cancels</div>`;
-        dialog.querySelector('.menu-sub').textContent = `${MODES[mode].label} · room ${room}`;
+        dialog.querySelector('.menu-sub').textContent = tr`${MODES[mode].label} · room ${room}`;
+        localize(dialog);
         const input = dialog.querySelector('input'), save = dialog.querySelector('[type="submit"]');
         input.value = current || '';
         const valid = () => input.value.replace(/[^\p{L}\p{N} _.-]/gu, '').trim().length > 0;

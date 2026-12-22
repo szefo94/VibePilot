@@ -14,6 +14,7 @@
  */
 import { _playCollectCyan, _playKillConfirm, playRebirth } from '../audio.js';
 import { TARGET_FPS } from '../config.js';
+import { tr } from '../core/i18n.js';
 import { state } from '../state.js';
 import { scene } from '../core/scene.js';
 import { sparkle } from '../effects/particles.js';
@@ -81,7 +82,7 @@ function begin(i) {
     run.task = i; starsAt = null;
     stage = kinds[LIST[i].kind](LIST[i], { map: MAP, run, extra: ROOM });
     if (stage.boss) setRemoteBossStatus(stage.boss.status);
-    banner(`${i + 1}. ${PLACE.steps[i]}`, LIST[i].why ?? '');
+    banner(tr`${i + 1}. ${PLACE.steps[i]}`, LIST[i].why ?? '');
 }
 function finishTask() {
     playRebirth(); heal(state.maxHP);
@@ -92,7 +93,7 @@ function finishTask() {
     for (const b of enemyBullets) b.life = 0;
     if (stage.boss) for (let k = 0; k < 5; k++) createExplosion(_at.copy(stage.boss.unit.group.position).add(new THREE.Vector3((Math.random() - 0.5) * 90, 20 + Math.random() * 90, (Math.random() - 0.5) * 90)), 1.4);
     pointAt(null);
-    banner(`${PLACE.name}: done!`, clock(seconds()));
+    banner(tr`${PLACE.name}: done!`, clock(seconds()));
 }
 
 function pickUp() {
@@ -100,7 +101,7 @@ function pickUp() {
         if (t.taken || t.at.distanceToSquared(plane.position) > PICK_TOY ** 2) continue;
         t.taken = true; run.toys++; scene.remove(t.mesh); t.mesh.material.dispose();
         sparkle(t.at, CYAN, 20); _playCollectCyan(); _playKillConfirm();
-        banner(`Hidden toy ${run.toys}/${toys.length}`, `+${TOY} points`);
+        banner(tr`Hidden toy ${run.toys}/${toys.length}`, tr`+${TOY} points`);
     }
 }
 
@@ -138,7 +139,7 @@ onHook('frame', () => {
     toys.forEach((t, i) => { if (!t.taken) bob(t.mesh, t.at.y, run.t + i); });
     if (run.done || state.isGameOver) return;
     const total = seconds(), { stars, left, share } = outlook();
-    updateHud({ stars, left, share, seconds: total, overtime: total > SOFT_CAP, title: `${run.task + 1}/${LIST.length} ${PLACE.steps[run.task]}`, toys: run.toys, count: stage.count?.() ?? '', note: stage.note?.() ?? '' });
+    updateHud({ stars, left, share, seconds: total, overtime: total > SOFT_CAP, title: `${run.task + 1}/${LIST.length} ${tr(PLACE.steps[run.task])}`, toys: run.toys, count: stage.count?.() ?? '', note: stage.note?.() ?? '' });
     pointAt(state._playerDown ? null : stage.goal());
 });
 
@@ -150,7 +151,7 @@ function end() {
     state.isGameOver = true; state.speed = 0;
     hideHud(); setRemoteBossStatus(() => null);
     onGameOver();
-    const rows = LIST.map((t, k) => [PLACE.steps[k], `${clock(run.times[k])} / target ${clock(t.target)}`, `${r.parts[k]} / ${t.points}`]);
+    const rows = LIST.map((t, k) => [PLACE.steps[k], tr`${clock(run.times[k])} / target ${clock(t.target)}`, `${r.parts[k]} / ${t.points}`]);
     rows.push(['Hidden toys', `${run.toys} / ${toys.length}`, `+${run.toys * TOY}`], ['Crashes', String(run.crashes), run.crashes ? `−${run.crashes * CRASH}` : '0']);
     showResults({ place: PLACE.name, ...r, rows, record, next: next && { name: next.name, go() {
         const u = new URL(location.href);

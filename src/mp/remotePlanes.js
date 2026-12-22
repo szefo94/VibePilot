@@ -15,6 +15,7 @@
  * Views are built only after worldReady: every three.js object draws Math.random for its uuid, and before the world exists
  * that is the seeded map stream (Pitfall 2) — a paint built early would move the map and break the World Manifest hash.
  */
+import { tr } from '../core/i18n.js';
 import { camera, scene } from '../core/scene.js';
 import { createExplosion } from '../effects/effects.js';
 import { airUnits } from '../entities/registry.js';
@@ -108,7 +109,7 @@ export function drawLabel(label, hp, maxHp = 100) {
     drawName(ctx, label);
     if (label.title) { // the catalog title, smaller and in italics under the name
         ctx.font = 'italic 34px sans-serif'; ctx.fillStyle = '#e6c25a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(label.title, 263, 112, 470);
+        ctx.fillText(tr(label.title), 263, 112, 470);
     }
     const x = 34, y = 142, w = 458, h = 40;
     ctx.fillStyle = 'rgba(255,68,68,0.45)'; ctx.fillRect(x, y, w, h);

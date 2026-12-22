@@ -74,8 +74,8 @@ export default [
             'no-unused-vars': ['warn', { args: 'none', caughtErrors: 'none' }],
             'no-restricted-imports': ['error', {
                 patterns: [{
-                    regex: '^(?!\\./[\\w-]+\\.js$)',
-                    message: 'pure controls modules may import only ./*.js',
+                    regex: '^(?!\\./[\\w-]+\\.js$|\\.\\./core/i18n\\.js$)',
+                    message: 'pure controls modules may import only ./*.js and ../core/i18n.js',
                 }],
             }],
             'no-restricted-globals': ['error', 'document', 'window', 'localStorage', 'navigator', 'THREE', 'performance'],

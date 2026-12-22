@@ -8,6 +8,7 @@
  *   banner(text, sub)    a large line for a moment: a task begun or done
  *   showResults(r)       the results dialog (a .menu-screen, so keyboard and gamepad work: game/session.js)
  */
+import { localize, tr } from '../core/i18n.js';
 import { camera } from '../core/scene.js';
 import { plane } from '../player/plane.js';
 import { STARS } from './score.js';
@@ -37,12 +38,12 @@ export function updateHud({ stars, seconds, overtime, title, note, count, left, 
         if (stars < shownStars) { starsEl.classList.remove('lost'); void starsEl.offsetWidth; starsEl.classList.add('lost'); }
         shownStars = stars;
         starEls.forEach((el, i) => el.classList.toggle('on', i < stars));
-        starsEl.setAttribute('aria-label', `${stars} of 3 stars within reach`);
+        starsEl.setAttribute('aria-label', tr`${stars} of 3 stars within reach`);
     }
     text(clockEl, clock(seconds)); clockEl.classList.toggle('over', overtime);
-    text(titleEl, title); text(countEl, count); text(noteEl, note ?? '');
+    text(titleEl, tr(title)); text(countEl, count); text(noteEl, tr(note ?? ''));
     text(toysEl, '◆'.repeat(toys) + '◇'.repeat(3 - toys));
-    text(leftEl, left === null ? '★ is yours' : `${'★'.repeat(stars)} for ${clock(Math.ceil(left))}`);
+    text(leftEl, left === null ? tr('★ is yours') : tr`${'★'.repeat(stars)} for ${clock(Math.ceil(left))}`);
     fill.style.transform = `scaleX(${share.toFixed(3)})`;
     fill.classList.toggle('late', left !== null && left <= 15); fill.classList.toggle('sure', left === null);
 }
@@ -63,12 +64,12 @@ export function pointAt(pos, label = '') {
     }
     pointer.classList.toggle('out', out);
     pointer.style.transform = `translate(${((x + 1) / 2 * w).toFixed(1)}px, ${((1 - y) / 2 * h).toFixed(1)}px)`;
-    text(pLabel, `${label} ${Math.round(pos.distanceTo(plane.position))}`);
+    text(pLabel, `${tr(label)} ${Math.round(pos.distanceTo(plane.position))}`);
 }
 
 let bannerTimer = 0;
 export function banner(title, sub = '') {
-    bannerEl.replaceChildren(Object.assign(document.createElement('div'), { className: 'tb-big', textContent: title }), Object.assign(document.createElement('div'), { className: 'tb-sub', textContent: sub }));
+    bannerEl.replaceChildren(Object.assign(document.createElement('div'), { className: 'tb-big', textContent: tr(title) }), Object.assign(document.createElement('div'), { className: 'tb-sub', textContent: tr(sub) }));
     bannerEl.classList.remove('on'); void bannerEl.offsetWidth; bannerEl.classList.add('on');
     clearTimeout(bannerTimer); bannerTimer = setTimeout(() => bannerEl.classList.remove('on'), 2600);
 }
@@ -87,14 +88,15 @@ export function showResults({ place, stars, points, seconds, rows, record, next 
             <button type="button" data-action="menu">Main menu</button>
         </div>`);
     el.className = 'menu-screen'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'toybox-results-title');
-    el.querySelector('h2').textContent = place;
-    el.querySelector('.menu-sub').textContent = `${points} points · ${clock(seconds)}${record ? ' · new best' : ''}`;
+    localize(el);
+    el.querySelector('h2').textContent = tr(place);
+    el.querySelector('.menu-sub').textContent = tr`${points} points · ${clock(seconds)}${record ? ' · new best' : ''}`;
     for (const row of rows) {
-        const tr = el.querySelector('tbody').insertRow();
-        row.forEach(v => { tr.insertCell().textContent = v; });
+        const line = el.querySelector('tbody').insertRow();
+        row.forEach(v => { line.insertCell().textContent = tr(v); });
     }
-    el.querySelector('.menu-hint').textContent = stars === 3 ? 'All three stars!' : `${stars === 1 ? `★★ from ${STARS.two}` : `★★★ from ${STARS.three}`} points · ★★★ only within five minutes`;
+    el.querySelector('.menu-hint').textContent = stars === 3 ? tr('All three stars!') : tr`${stars === 1 ? tr`★★ from ${STARS.two}` : tr`★★★ from ${STARS.three}`} points · ★★★ only within five minutes`;
     const nextBtn = el.querySelector('.tb-next');
-    if (next) { nextBtn.hidden = false; nextBtn.textContent = `Next: ${next.name}`; nextBtn.addEventListener('click', next.go); }
+    if (next) { nextBtn.hidden = false; nextBtn.textContent = tr`Next: ${next.name}`; nextBtn.addEventListener('click', next.go); }
     (next && stars > 1 ? nextBtn : el.querySelector('[data-action="restart"]')).focus();
 }

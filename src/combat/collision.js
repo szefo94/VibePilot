@@ -1,5 +1,6 @@
 /** Collision math and per-frame collision resolution. */
 import { TARGET_FPS } from '../config.js';
+import { tr } from '../core/i18n.js';
 import { state } from '../state.js';
 import { scene } from '../core/scene.js';
 import { _sv1 } from '../core/scratch.js';
@@ -151,11 +152,11 @@ export function resolveCollisions() {
                 if (done) {
                     cor.completed = true;
                     if (cor.axisLine) { scene.remove(cor.axisLine); cor.axisLine.geometry.dispose(); cor.axisLine.material.dispose(); cor.axisLine = null; }
-                    showNotification(`◆ ${cor.name} — ALL RINGS  +75 XP`, true);
+                    showNotification(tr`◆ ${cor.name} — ALL RINGS  +75 XP`, true);
                     if (!state.isGameOver) { addXP(75); _healPlayer(30); } // G6
-                    addToConqueredRow(`◆ ${cor.name}`, 'row3-scroll');
+                    addToConqueredRow(tr`◆ ${cor.name}`, 'row3-scroll');
                 } else {
-                    showNotification(`◆ ${cor.name}  ${cor.total - cor.remaining}/${cor.total}`);
+                    showNotification(tr`◆ ${cor.name}  ${cor.total - cor.remaining}/${cor.total}`);
                 }
             }
             spawnSingleHoopWithMarker();
@@ -177,11 +178,11 @@ export function resolveCollisions() {
                 const collected = con.total - con.remaining;
                 if (con.remaining <= 0) {
                     con.completed = true;
-                    showNotification(`★ ${con.name} Constellation — COMPLETE  +50 XP`, true);
+                    showNotification(tr`★ ${con.name} Constellation — COMPLETE  +50 XP`, true);
                     if (!state.isGameOver) { addXP(50); _healPlayer(15); } // G6
-                    addToConqueredRow(`★ ${con.name}`, 'row2-scroll');
+                    addToConqueredRow(tr`★ ${con.name}`, 'row2-scroll');
                 } else {
-                    showNotification(`★ ${con.name}  ${collected}/${con.total}`);
+                    showNotification(tr`★ ${con.name}  ${collected}/${con.total}`);
                 }
             }
         }
@@ -202,15 +203,15 @@ export function resolveCollisions() {
                 state._hitMarkerTimer = 9;
                 if (tube.isChallenge) {
                     tube.inRunCollected++;
-                    _tubeStatusEl.textContent = `${tube.name}  ${tube.inRunCollected} / ${tube.totalOrbs}`;
+                    _tubeStatusEl.textContent = tr`${tube.name}  ${tube.inRunCollected} / ${tube.totalOrbs}`;
                 } else if (tube.collectibles.length === 0) {
                     // Free tube: complete when all orbs collected
                     tube.completed = true;
                     scene.remove(tube.mesh); tube.geo.dispose(); tube.mesh.material.dispose();
                     if (!state.isGameOver) { addXP(TUBE_XP); state.score += TUBE_XP; scoreElement.textContent = state.score; _healPlayer(20); } // G6
-                    showNotification(`⚡ ${tube.name} COMPLETE  +${TUBE_XP} XP`, true);
+                    showNotification(tr`⚡ ${tube.name} COMPLETE  +${TUBE_XP} XP`, true);
                     showTubeRibbon(tube.name);
-                    addToConqueredRow(`⚡ ${tube.name}`, 'row4-scroll');
+                    addToConqueredRow(tr`⚡ ${tube.name}`, 'row4-scroll');
                 }
             }
         }
@@ -235,7 +236,7 @@ export function resolveCollisions() {
                 tube.wasInside = true;
                 _inAnyChallengeTube = true;
                 _tubeStatusEl.style.display = 'block';
-                _tubeStatusEl.textContent   = `${tube.name}  ${tube.inRunCollected} / ${tube.totalOrbs}`;
+                _tubeStatusEl.textContent   = tr`${tube.name}  ${tube.inRunCollected} / ${tube.totalOrbs}`;
             } else if (inside && !nearEnd) {
                 // Flew in through the wall from outside — fatal
                 triggerGameOver();
@@ -262,15 +263,15 @@ export function resolveCollisions() {
                         _tubeStatusEl.style.display = 'none';
                         if (!state.isGameOver) { addXP(xp); state.score += xp; scoreElement.textContent = state.score; _healPlayer(20); } // G6
                         const pct = Math.round(ratio * 100);
-                        showNotification(`⚡ ${tube.name}  ${tube.inRunCollected}/${tube.totalOrbs} orbs (${pct}%)  +${xp} XP`, true);
+                        showNotification(tr`⚡ ${tube.name}  ${tube.inRunCollected}/${tube.totalOrbs} orbs (${pct}%)  +${xp} XP`, true);
                         showTubeRibbon(tube.name, xp);
-                        addToConqueredRow(`⚡ ${tube.name}`, 'row4-scroll');
+                        addToConqueredRow(tr`⚡ ${tube.name}`, 'row4-scroll');
                     } else {
                         // Turned back — exit through same end resets run
                         tube.state = 'idle';
                         tube.wasInside = false;
                         _tubeStatusEl.style.display = 'none';
-                        showNotification(`✕ ${tube.name} aborted`);
+                        showNotification(tr`✕ ${tube.name} aborted`);
                     }
                 }
             }
@@ -278,7 +279,7 @@ export function resolveCollisions() {
     }
     if (!_inAnyChallengeTube) {
         _tubeStatusEl.style.display = nearWall ? 'block' : 'none';
-        if (nearWall) _tubeStatusEl.textContent = `⚠ ${nearWall.name}: SOLID WALL — ENTER AT A GLOWING GATE`;
+        if (nearWall) _tubeStatusEl.textContent = tr`⚠ ${nearWall.name}: SOLID WALL — ENTER AT A GLOWING GATE`;
     }
     // Player vs World obstacles
     for (const o of obstacles) {
