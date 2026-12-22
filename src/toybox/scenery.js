@@ -12,6 +12,7 @@
  */
 import { bake, kitMaterial, part, profile } from '../core/meshkit.js';
 import { groundLevel } from '../config.js';
+import { drawCan } from '../world/bedroom/furniture.js';
 import { buildBedroom } from '../world/bedroom/look.js';
 import { ball, block, canvasTexture, contactShadows, cyl, groundShade, mix, put, sheet, solidPart, speckle, star, stream, surface } from '../world/roomKit.js';
 
@@ -235,17 +236,17 @@ function gamerRoom(arena) {
     const g = (geo, color, y, z, x = 372, t = {}) => still.push(put(geo, color, x, y, z, { ry: Math.PI / 2, order: 'YXZ', ...t }));
     g(profile([[-34, -8], [-26, -38], [26, -38], [34, -8], [22, 14], [36, 46], [20, 52], [8, 26], [-8, 26], [-22, 60], [-36, 52], [-22, 14]], 16, 2), 0xd8412f, 44, 470); g(profile([[-20, -20], [20, -20], [14, 18], [-12, 22]], 2), WHITE, 46, 470, 362);
     g(block(11, 150, 9), 0x8d5d36, 146, 470, 370); g(block(18, 32, 9), 0x2b1d16, 234, 470, 370); for (const y of [30, 48]) g(block(24, 7, 4), BLACK, y, 470, 360);
-    for (const s of [-1, 1]) for (const [y, r] of [[322, 15], [358, 8]]) still.push(put(cyl(r, r, 3, 20), 0x4b4e60, s * 140, y, 757, { rx: Math.PI / 2 }), put(ball(r * 0.4, 8), 0xffb648, s * 140, y, 756));
-    // The skateboard's wheels and grip, the globe's land, books' backs, cans' lids, paper beside the bin
+    for (const s of [-1, 1]) for (const [y, r] of [[322, 15], [358, 8]]) still.push(put(cyl(r, r, 3, 20), 0x4b4e60, s * 160, y, 765, { rx: Math.PI / 2 }), put(ball(r * 0.4, 8), 0xffb648, s * 160, y, 764));
+    // The skateboard's wheels and grip, the globe's land, books' backs, cans, paper beside the bin
     const c = Math.cos(0.25), n = Math.sin(0.25);
     still.push(put(block(40, 1.4, 164), BLACK, 330, 20.6, -90, { ry: 0.25 }));
     for (const z of [-56, 56]) for (const x of [-15, 15]) still.push(put(cyl(7, 7, 9, 12), WHITE, 330 + x * c + z * n, 7, -90 - x * n + z * c, { rz: Math.PI / 2, ry: 0.25, order: 'YXZ' }));
     for (let i = 0; i < 6; i++) { const a = i * 2.2, u = -0.6 + i * 0.24, r = Math.sqrt(1 - u * u) * 19; still.push(put(ball(9, 8), 0x6cc070, -378 + Math.cos(a) * r, 372 + u * 19, -66 + Math.sin(a) * r)); }
     for (let i = 0; i < 4; i++) still.push(put(block(2, 60 - (i % 2) * 8, 10), [WHITE, 0xf0b92e, 0x3b78c9, WHITE][i], -358, 378, 148 + i * 14.5));
-    for (const [x, z] of [[-300, 560], [-262, 548]]) still.push(put(cyl(12, 13.6, 4, 14), 0xc9d2d8, x, 52, z), put(cyl(14.3, 14.3, 14, 14), WHITE, x, 26, z));
+    drawCan(still, -300, 0, 560, 0x9dff5a, { ry: 2.6 }); drawCan(still, -262, 0, 548, 0xff3d9a, { ry: 3.6 });
     for (const [x, z, r] of [[-310, 455, 9], [-322, 508, 8], [-290, 482, 7]]) still.push(put(new THREE.IcosahedronGeometry(r, 0), WHITE, x, r - 1, z));
     still.push(put(cyl(40, 40, 5, 22), 0x7a80a0, -355, 74, 470), put(cyl(34, 34, 2, 22), BLACK, -355, 76, 470), put(new THREE.IcosahedronGeometry(12, 0), WHITE, -350, 78, 462));
-    const mesh = new THREE.Mesh(bake(still), kitMaterial({ roughness: 0.6, metalness: 0 }));
+    const mesh = new THREE.Mesh(bake(still), kitMaterial({ roughness: 0.6, metalness: 0, flatShading: false }));
     mesh.castShadow = mesh.receiveShadow = true;
     group.add(mesh);
     return { group, blades };

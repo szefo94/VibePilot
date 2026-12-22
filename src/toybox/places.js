@@ -149,18 +149,31 @@ const playground = {
 };
 
 // --- The gamer's bedroom -----------------------------------------------------------------------------------------------
-/** The multiplayer Bedroom's own room, furniture and fan (sim/bedroom.js), with a few more things to fly round. */
+/**
+ * The multiplayer Bedroom's own room and furniture (sim/bedroom.js), with a few more things to fly round. That room's solids
+ * are the bots' and stay as they are; here nothing but the pilot has to fit, so the chair's arms and base, what stands on the
+ * desk and the bedding have the measures of what is drawn (world/bedroom/furniture.js), and a lamp hangs under the fan
+ * instead of the chandelier.
+ */
+const RESHAPED = /^(chair\.(arm|armrest|armpost)\.|keyboard|mouse|monitor|chandelier\.)/;
+const CHAIR = [80, 150];
 const gamer = {
     arena: {
-        id: 'toybox-gamer', room: BEDROOM.room, floor: F, ceiling: BEDROOM.ceiling, fan: BEDROOM.fan, flags: [],
+        id: 'toybox-gamer', room: BEDROOM.room, floor: F, ceiling: BEDROOM.ceiling, fan: { ...BEDROOM.fan, width: 34, periodMs: 3600 }, flags: [],
         solids: [
-            ...BEDROOM.solids,
+            ...BEDROOM.solids.filter(s => !RESHAPED.test(s.id)),
+            ...Array.from({ length: 5 }, (_, k) => { const a = k * 2 * Math.PI / 5; return turned(`chair.arm.${k}`, CHAIR[0] + Math.sin(a) * 80, 31, CHAIR[1] + Math.cos(a) * 80, 22, 14, 160, a); }),
+            ...[['w', -1], ['e', 1]].flatMap(([side, s]) => [box(`chair.armrest.${side}`, CHAIR[0] + s * 114, 294, CHAIR[1] - 4, 32, 14, 112), box(`chair.armpost.${side}`, CHAIR[0] + s * 112, 214, CHAIR[1] - 8, 16, 80, 34)]),
+            box('keyboard', 28, 297, 719, 172, 11, 56), box('mouse', -104, 297, 714, 28, 15, 46), box('monitor', 0, 341, 780, 232, 134, 14), box('monitor.stand', 0, 297, 790, 20, 90, 9),
+            cyl('desk.lamp', -212, 297, 792, 9, 128), cyl('headphones', 203, 297, 732, 22, 104),
+            box('bed.duvet', 60, 165, -582, 370, 24, 420, undefined, { ...soft, hidden: true }), box('bed.pillow', -326, 165, -600, 160, 34, 380, undefined, { ...soft, hidden: true }),
+            ball('fan.lamp', 0, 682, 0, 26),
             box('shelf.board', -377, 330, 60, 70, 12, 300, 0xa87a50), box('shelf.books.0', -384, 342, 170, 52, 74, 60, 0xd23b46), box('shelf.books.1', -384, 342, 108, 52, 62, 44, 0x3fb6c9), box('shelf.console', -380, 342, 0, 60, 18, 90, 0x2a2c38),
             ball('shelf.globe', -378, 372, -66, 24, 0x5fa8e8),
             box('amp', 366, 0, 350, 76, 120, 110, 0x2a2c38), turned('guitar', 372, 0, 470, 34, 250, 80, 0, 0xd8412f, { hidden: true }),
-            box('speaker.w', -140, 297, 778, 44, 84, 40, 0x2a2c38), box('speaker.e', 140, 297, 778, 44, 84, 40, 0x2a2c38),
+            box('speaker.w', -160, 297, 786, 44, 84, 40, 0x2a2c38), box('speaker.e', 160, 297, 786, 44, 84, 40, 0x2a2c38),
             cyl('bin', -355, 0, 470, 38, 74, 0x4b5068), turned('skateboard', 330, 6, -90, 44, 14, 170, 0.25, 0xf0862e),
-            cyl('can.0', -300, 0, 560, 14, 50, 0x9dff5a), cyl('can.1', -262, 0, 548, 14, 50, 0xff3d9a),
+            cyl('can.0', -300, 0, 560, 13, 66, 0x9dff5a, { hidden: true }), cyl('can.1', -262, 0, 548, 13, 66, 0xff3d9a, { hidden: true }),
         ],
     },
     coins: true,
@@ -169,7 +182,7 @@ const gamer = {
         [-330, 110, 610], [-335, 220, 450], [-280, 350, 290], [-230, 470, 130], [-200, 580, -40], [-120, 600, -220], [-20, 500, -390], [90, 360, -530]]),
     targets: { kind: 'invader', march: 95, at: up([[-150, 480, 430], [-50, 480, 430], [50, 480, 430], [150, 480, 430], [-150, 400, 430], [-50, 400, 430], [50, 400, 430], [150, 400, 430]]) },
     boss: { kind: 'vacuum', path: up([[-320, 0, -290], [0, 0, -285], [-20, 0, -115], [-180, 0, 0], [-180, 0, 275], [-312, 0, 300], [-335, 0, 0]]) },
-    toys: up([[0, 370, 807], [-330, 40, -700], [120, 775, 0]]),
+    toys: up([[0, 370, 810], [-330, 40, -700], [120, 775, 0]]),
     tasks: [{ points: 30, target: 60 }, { points: 35, target: 80 }, { points: 35, target: 75 }],
 };
 

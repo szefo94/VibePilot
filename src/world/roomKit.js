@@ -4,6 +4,9 @@
  *
  *   block, cyl, ball, put, solidPart   parts for core/meshkit.js bake: a chamfered box, a cylinder, a sphere; a part placed
  *                                      from the floor up; a primitive of the collision engine in its `color`
+ *   cushion, tube, inside              a rounded, padded box; a bent rod; a placer for the parts of one turned piece
+ *   cloth(nu, nv, at, color)           a sheet of fabric in any shape, darker in its folds, with both its faces drawn
+ *   noise(x, y)                        smooth repeatable noise, 0 … 1
  *   groundShade(geo)                   darken a baked mesh towards the floor
  *   canvasTexture, surface, sheet      a painted canvas, its material, a flat rectangle wearing it
  *   contactShadows(solids)             one mesh of soft dark patches under what stands on the floor
@@ -27,6 +30,60 @@ export function block(w, h, d) {
 }
 export const cyl = (r0, r1, h, n = 16) => new THREE.CylinderGeometry(r0, r1, h, n);
 export const ball = (r, n = 14) => new THREE.SphereGeometry(r, n, Math.round(n * 0.7));
+/**
+ * A box with round edges of radius r, its top and bottom swollen by `puff` in the middle: upholstery, pillows, moulded
+ * plastic. Its normals are the true ones, so it reads as round under a smooth material.
+ */
+export function cushion(w, h, d, r = 6, puff = 0) {
+    const long = Math.max(w, h, d), fine = v => (v < 7 || long < 26 ? 2 : v < 34 || !puff ? 4 : 8), half = [w / 2, h / 2, d / 2], g = new THREE.BoxGeometry(2, 2, 2, fine(w), fine(h), fine(d)), p = g.attributes.position, m = g.attributes.normal, v = [0, 0, 0], c = [0, 0, 0];
+    r = Math.min(r, ...half);
+    for (let i = 0; i < p.count; i++) {
+        for (let k = 0; k < 3; k++) { // half of the vertices are in the round edges, the rest between them
+            const t = p.getComponent(i, k), a = Math.abs(t), f = 0.5, flat = half[k] - r;
+            v[k] = Math.sign(t) * (a > f ? flat + r * (a - f) / (1 - f) : flat * a / f);
+            c[k] = Math.max(-flat, Math.min(flat, v[k]));
+        }
+        let x = v[0] - c[0], y = v[1] - c[1], z = v[2] - c[2]; const l = Math.hypot(x, y, z) || 1;
+        x /= l; y /= l; z /= l;
+        const a = v[0] / half[0], b = v[2] / half[2], swell = puff * Math.max(0, 1 - a * a) * Math.max(0, 1 - b * b);
+        p.setXYZ(i, c[0] + x * r, c[1] + y * r + Math.sign(y) * swell * Math.min(1, Math.abs(y) * 2), c[2] + z * r);
+        if (puff && Math.abs(y) > 0.5) { x += 2 * puff * a / half[0] * (1 - b * b); z += 2 * puff * b / half[2] * (1 - a * a); }
+        const q = Math.hypot(x, y, z); m.setXYZ(i, x / q, y / q, z / q);
+    }
+    return g;
+}
+/** A round rod of radius r through `points` ([x, y, z] each). */
+export const tube = (points, r, n = 14, sides = 6) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(q => new THREE.Vector3(...q))), n, r, sides);
+/**
+ * A placer for the parts of one piece that stands at (x, y, z) turned by rx, ry, rz ('YXZ'): (geo, color, dx, dy, dz, turn) pushes
+ * the part at that offset in the piece's own frame.
+ */
+export function inside(out, x, y, z, { rx = 0, ry = 0, rz = 0, s = 1 } = {}) {
+    const frame = new THREE.Matrix4().compose(new THREE.Vector3(x, F + y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), new THREE.Vector3(s, s, s));
+    return (geo, color, dx = 0, dy = 0, dz = 0, t = {}) => {
+        const own = new THREE.Matrix4().compose(new THREE.Vector3(dx, dy, dz), new THREE.Quaternion().setFromEuler(new THREE.Euler(t.rx ?? 0, t.ry ?? 0, t.rz ?? 0, t.order ?? 'XYZ')), new THREE.Vector3(t.sx ?? 1, t.sy ?? 1, t.sz ?? 1));
+        geo.applyMatrix4(own.premultiply(frame));
+        out.push(part(geo, color));
+    };
+}
+const dot = (i, j) => { const n = Math.imul(i * 374761393 + j * 668265263 | 0, 1274126177); return ((n ^ (n >>> 13)) >>> 0) % 4096 / 4095; };
+export function noise(x, y) {
+    const i = Math.floor(x), j = Math.floor(y), e = t => t * t * (3 - 2 * t), u = e(x - i), v = e(y - j);
+    return mix(mix(dot(i, j), dot(i + 1, j), u), mix(dot(i, j + 1), dot(i + 1, j + 1), u), v);
+}
+/**
+ * Fabric: a grid of nu × nv cells, at(u, v) → [x, y from the floor, z], color(u, v) → [r, g, b] (linear). A part for `bake`,
+ * to be drawn with a double-sided material.
+ */
+export function cloth(nu, nv, at, color) {
+    const pos = [], col = [], index = [];
+    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const [x, y, z] = at(i / nu, j / nv); pos.push(x, F + y, z); col.push(...color(i / nu, j / nv)); }
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, b = a + 1, c = a + nu + 1; index.push(a, c, b, b, c, c + 1); }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(index);
+    g.computeVertexNormals();
+    return part(g, null);
+}
 /** Parts placed with y measured from the floor. */
 export const put = (geo, color, x, y, z, t) => part(geo, color, { x, y: F + y, z, ...t });
 
