@@ -1,36 +1,82 @@
 /**
- * The bathroom: its map. The mission (stages, boss) is added with the stage engine.
- *
- * Every y is measured from the floor; 1 m is 330 units, the plane is fly-sized.
+ * The bathroom, a Toybox place in files of its own (toybox/rooms.js): a pirate fleet lies stranded in the dry tub. Each
+ * step makes the next one possible:
+ *   taps    shoot the two wheels: the water rises, rights the boats and lifts them over the rim
+ *   fleet   the boats hide in the foam the water made; the shower's lever rinses it off, for a while
+ *   boss    the rubber duck: her guns, then the bath plug, then the valve in her belly on the dry bottom
+ * bathroomLook.js draws the room, bathroomModels.js what moves in it, bathroomPlay.js says how that behaves.
  */
 import { groundLevel } from '../../config.js';
-import { HARD, SOFT } from '../../sim/solids.js';
+import { scene } from '../../core/scene.js';
+import { enemyBullets } from '../../entities/registry.js';
+import { plane } from '../../player/plane.js';
+import { state } from '../../state.js';
+import { banner } from '../hud.js';
+import { STAGES } from '../stages.js';
+import { trigger } from '../triggers.js';
 import { buildBathroom } from './bathroomLook.js';
+import { BATH, createBath, spawnDuck, spawnFleet } from './bathroomPlay.js';
+import { BATHROOM as map } from './bathroomMap.js';
 
-const F = groundLevel;
-const box = (id, x, y, z, w, h, d, more) => ({ k: 'box', id, min: [x - w / 2, F + y, z - d / 2], max: [x + w / 2, F + y + h, z + d / 2], m: HARD, hidden: true, ...more });
-const cyl = (id, x, y, z, r, h, more) => ({ k: 'cyl', id, cx: x, cz: z, r, y0: F + y, y1: F + y + h, m: HARD, hidden: true, ...more });
-const soft = { m: SOFT };
+const F = groundLevel, V = (x, y, z) => new THREE.Vector3(x, F + y, z);
+/** A trigger as the pointer and the scripted pilot see a target. */
+const asTarget = t => ({ group: { position: t.at }, get hp() { return t.armed ? 1 : 0; }, set hp(v) { if (v <= 0) t.rest(); } });
 
-export const bathroom = {
-    arena: {
-        id: 'toybox-bathroom', room: { min: [-620, F, -620], max: [620, F + 760, 620] }, floor: F, ceiling: F + 760, flags: [],
-        solids: [
-            box('tub.bottom', 0, 0, 355, 900, 40, 450), box('tub.south', 0, 40, 130, 900, 200, 40), box('tub.north', 0, 40, 580, 900, 200, 40), box('tub.west', -450, 40, 355, 40, 200, 410), box('tub.east', 450, 40, 355, 40, 200, 410),
-            box('tap.stand', -448, 240, 355, 36, 100, 30), box('tap.spout', -400, 322, 355, 100, 34, 26),
-            cyl('shower.pipe', 60, 300, 600, 8, 290), box('shower.arm', 60, 586, 500, 18, 20, 190), cyl('shower.rose', 60, 545, 382, 68, 24),
-            cyl('basin.foot', 565, 0, -150, 40, 200), box('basin.bowl', 545, 205, -150, 150, 72, 250), box('basin.tap', 560, 276, -150, 80, 68, 20),
-            box('mirror', 611, 316, -150, 18, 248, 234),
-            box('wc.foot', -486, 0, -330, 160, 90, 90), box('wc.bowl', -486, 90, -330, 180, 60, 136), box('wc.tank', -588, 138, -330, 64, 130, 156), box('wc.roll', -592, 160, -198, 56, 60, 60),
-            box('washer.west', 162, 0, -520, 24, 250, 180), box('washer.east', 338, 0, -520, 24, 250, 180), box('washer.top', 250, 196, -520, 200, 54, 180), box('washer.foot', 250, 0, -520, 200, 50, 180), box('washer.back', 250, 50, -600, 200, 150, 20), box('washer.door', 152, 50, -370, 40, 144, 116),
-            box('washer.pile', 206, 250, -516, 90, 56, 70, soft), box('washer.powder', 308, 250, -540, 58, 74, 32), cyl('basket', -90, 0, -540, 66, 160),
-            box('towel', -596, 270, -4, 38, 214, 112, soft), box('ladder', -604, 140, 0, 18, 390, 150),
-            cyl('stool', 470, 0, 60, 50, 150), cyl('stool.bottle', 452, 150, 48, 18, 84), cyl('stool.pump', 492, 150, 72, 14, 78),
-            box('shelf', 420, 415, 588, 210, 12, 60), cyl('shelf.0', 350, 427, 590, 19, 100), cyl('shelf.1', 398, 427, 586, 21, 88), cyl('shelf.2', 442, 427, 592, 16, 108),
-            box('scales', -330, 0, -480, 112, 18, 100), cyl('pot', -545, 0, -110, 44, 74), { k: 'sph', id: 'fern', c: [-545, F + 130, -110], r: 60, m: SOFT, hidden: true },
-        ],
+/** The bath and what lies in it, from the first moment on. */
+let current = null;
+function bathOf(run) {
+    if (!run.room.bath) { run.room.bath = createBath(scene); run.room.fleet = spawnFleet(run.room.bath); }
+    return (current = run.room);
+}
+
+function taps(stage, { run }) {
+    const { bath } = bathOf(run), wheels = BATH.wheels.map((z, i) => trigger({ at: V(BATH.tap[0], BATH.tap[1] + 62, z), r: 34, by: 'shot', label: i ? 'cold' : 'hot', onSet() {
+        bath.open(i === 0); banner(i ? 'Cold water' : 'Hot water', bath.taps[0] && bath.taps[1] ? 'The tub is filling: here they come' : i ? 'Now the red wheel' : 'Now the blue wheel');
+    } })), targets = wheels.map(asTarget), left = () => wheels.filter(w => w.armed);
+    for (const w of wheels) w.arm();
+    return {
+        step(dt) { for (const w of wheels) w.step(dt); }, units: () => targets, fight: () => true,
+        done: () => bath.afloat && !left().length, count: () => `${bath.taps[0] + bath.taps[1]}/2`,
+        goal: () => left().sort((a, b) => a.at.distanceToSquared(plane.position) - b.at.distanceToSquared(plane.position))[0]?.at ?? null,
+        note: () => (left().length ? 'Turned over, their keels are armour: shoot the wheels of the tap' : 'The water lifts them…'),
+        end() { for (const w of wheels) w.dispose(); },
+    };
+}
+
+const HIDDEN = 0.4;
+function fleet(stage, { run }) {
+    const { bath, fleet: boats } = bathOf(run); bath.open(true); bath.open(false);
+    const lever = trigger({ at: V(BATH.lever[0], BATH.lever[1] - 60, BATH.lever[2] - 22), r: 38, by: 'shot', label: 'shower', onSet() { bath.rinse(); banner('Shower on', 'The foam is going. Mind the falling water'); } }), pull = asTarget(lever);
+    const alive = () => boats.filter(u => u.hp > 0), bare = () => alive().filter(u => u.foam() < HIDDEN);
+    return {
+        step(dt) {
+            boats.tidy();
+            if (!lever.armed && !bath.rinsing && alive().some(u => u.foam() > HIDDEN)) lever.arm();
+            lever.step(dt);
+        },
+        units: () => [...bare(), ...(bare().length < 2 || lever.armed && !bare().length ? [pull] : [])], up: 26, fight: () => true,
+        done: () => !alive().length, count: () => `${boats.length - alive().length}/${boats.length}`,
+        goal() { const near = bare().map(u => u.group.position).sort((a, b) => a.distanceToSquared(plane.position) - b.distanceToSquared(plane.position))[0]; return near ? near.clone().setY(near.y + 26) : lever.armed ? lever.at : null; },
+        note: () => (bath.rinsing ? 'The shower is on: sink them while they are bare' : bare().length ? 'Foam swallows bullets. Missiles and bombs blow it off' : 'All in the foam: shoot the red shower lever'),
+        end() { boats.tidy(); lever.dispose(); },
+    };
+}
+
+/** The boss's stage is over when she has whistled her last round of the room. */
+function boss(stage, tools) {
+    bathOf(tools.run).bath.open(true); tools.run.room.bath.open(false);
+    const fight = STAGES.boss(stage, tools), duck = fight.boss; let gone = false;
+    return { ...fight, step(dt, s) { fight.step(dt, s); duck.tick(dt); if (fight.done() && !gone) gone = !duck.flight(s); }, done: () => gone };
+}
+
+export default {
+    map, build: buildBathroom, stages: { taps, fleet, boss },
+    bosses: { duck: { name: 'ADMIRAL QUACK', title: 'rubber, class dreadnought', make: () => spawnDuck(current.bath) } },
+    step(dt, s, run) {
+        const { bath } = bathOf(run), p = plane.position;
+        bath.step(s);
+        for (const b of enemyBullets) if (bath.wet(b.position)) { b.life = 0; }
+        if (bath.rinsing && !state._playerDown && p.y < F + 540 && Math.hypot(p.x - BATH.rose[0], p.z - BATH.rose[1]) < 58) p.y -= 30 * s; // the shower beats the plane down
     },
-    sky: { fogDensity: 0.0001, horizon: 0xd9ece6, background: 0xd9ece6, light: { ambient: 0.24, hemi: [0xfdf6e4, 0x8ab0ae, 0.52], sun: [0xffeccb, 0.85], sunDir: [-0.38, 0.7, 0.42] } },
-    starts: [[0, 330, -480, 0], [-420, 380, -120, 1.2], [430, 420, -330, -0.7]].map(([x, y, z, a]) => [x, F + y, z, a]),
+    downs: (p, r, run) => run.room.bath?.wet(p, r - 1) ?? false,
 };
-export const build = buildBathroom(bathroom);

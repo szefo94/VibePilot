@@ -13,7 +13,7 @@
  */
 import { profile } from '../../core/meshkit.js';
 import { canvasTexture, cushion, sheet, stream, tube } from '../../world/roomKit.js';
-import { ball, box, cyl, model, p } from '../toys.js';
+import { ball, box, cyl, model, p } from '../models.js';
 import { TUB, tubRing } from './bathroomLook.js';
 
 const TAU = Math.PI * 2;

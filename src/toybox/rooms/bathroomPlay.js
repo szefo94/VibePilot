@@ -9,7 +9,7 @@
  *     bath.rinsing, bath.afloat, bath.drained
  *   spawnFleet(bath)    the five boats → units. On the dry bottom they lie keel up, and tin turned over is armour; afloat they
  *                       right themselves and sail. Foam swallows bullets: rinse it off, or blow it away with a missile or a bomb
- *   spawnDuck(bath)     the boss: { unit, aim(), note(), status(), wantsPlug(), flight(s) }
+ *   spawnDuck(bath)     the boss: { unit, fight, tick(dt), flight(s), … } as bosses.js asks of one (fight: phases.js)
  *        guns     three turrets with HP of their own; her rubber throws every shot back
  *        plug     disarmed, she rams and splashes, and cannot be hurt until the player pulls the plug
  *        valve    on the dry bottom she lies on her side and rocks: the valve in her belly is open to a shot, or under her
@@ -25,11 +25,13 @@ import { airUnits } from '../../entities/registry.js';
 import { plane } from '../../player/plane.js';
 import { state } from '../../state.js';
 import { aimPoint, along, headingToPlayer, makeUnit, sees, shoot, turnTo } from '../toys.js';
+import { phases, shaken } from '../phases.js';
+import { trigger } from '../triggers.js';
 import { TUB } from './bathroomLook.js';
 import * as M from './bathroomModels.js';
 
 const F = groundLevel, TAU = Math.PI * 2;
-export const BATH = Object.freeze({ dry: 40, half: 112, full: 188, tap: [-448, 238, 355], wheels: [287, 423], shower: [60, 300, 600], rose: [60, 382], lever: [300, 330, 606], drain: [250, 42, 355], ring: [452, 268, 355] });
+export const BATH = Object.freeze({ dry: 40, half: 112, full: 188, tap: [-448, 238, 355], wheels: [287, 423], shower: [60, 300, 600], rose: [60, 382], lever: [300, 330, 606], drain: [250, 42, 355], ring: [452, 284, 355] });
 const RISE = 30, DRAIN = 24, RINSE_S = 6, FOAM_S = 13;
 const SUDS = [0.95, 0.98, 1], DROP = [0.72, 0.92, 0.97], STEAM = [0.97, 0.98, 0.98], STEEL = [0.75, 0.85, 1];
 const _v = new THREE.Vector3(), _from = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
@@ -151,17 +153,19 @@ const POND = [[-290, 0, 330], [-150, 0, 285], [0, 0, 330], [150, 0, 285], [290, 
 export function spawnDuck(bath) {
     const group = new THREE.Group(), head = new THREE.Group(), hat = M.duckHat(); group.rotation.order = 'YXZ';
     head.add(M.duckHead(), hat); hat.position.set(0, 68, -4); head.position.set(0, 62, 52); group.add(M.duckBody(), head);
-    let phase = 'guns', s = 0, t = 0, wait = 150, ram = 260, dash = 0, roll = 0, spin = 0, quack = 0, rise = 0, surge = null;
+    let s = 0, t = 0, wait = 150, ram = 260, dash = 0, roll = 0, spin = 0, quack = 0, rise = 0, surge = 0;
     const dashTo = new THREE.Vector3();
     group.rotation.y = along(POND, s, group.position); group.position.y = F + bath.level - 90; shapeOf(group);
     const body = makeUnit({ group, name: 'Rubber duck', hp: 1000, color: '#ffce2e', xp: 0, boss: true, radius: 90, think() {},
-        resist: () => { glance(_v.copy(group.position).setY(group.position.y + 70), [1, 0.85, 0.3], 7); if (quack <= 0) { quack = 0.5; } return 0; } }); // rubber
+        resist: amount => { if (open()) { belly.add(amount); return 0; } glance(_v.copy(group.position).setY(group.position.y + 70), [1, 0.85, 0.3], 7); if (quack <= 0) { quack = 0.5; } return 0; } }); // rubber
     const guns = GUNS.map(([x, y, z, a], i) => {
         const g = new THREE.Group(), barrel = M.duckBarrel(); g.add(M.duckTurret(), barrel); g.rotation.order = 'YXZ';
         return { g, barrel, x, y, z, a, wait: 120 + i * 45, unit: makeUnit({ group: g, name: 'Gun turret', hp: GUN_HP, color: '#ff5a5a', labelY: 48, radius: 24, think() {}, resist: amount => (rise < 1 ? 0 : amount) }) };
     });
-    const valve = new THREE.Group(); valve.add(M.duckValve());
-    const left = () => guns.filter(g => g.unit.hp > 0).length, open = () => phase === 'valve' && roll > 0.8;
+    const valve = new THREE.Group(); valve.add(M.duckValve()); valve.scale.setScalar(1.35);
+    const belly = shaken([{ at: valve.position, get alive() { return unit.hp > 0; }, get unit() { return unit; } }], 0.5); // a shot at her belly beside the valve does half
+    const left = () => guns.filter(g => g.unit.hp > 0).length, part = () => (fight.index === 1 && bath.pulled ? 'drain' : ['guns', 'plug', 'valve'][fight.index]), open = () => fight.index === 2 && roll > 0.8;
+    const ring = trigger({ at: new THREE.Vector3(BATH.ring[0], F + BATH.ring[1], BATH.ring[2]), r: 38, by: 'shot', label: 'plug', onSet() { bath.pull(); playSiren(); } });
     const seat = () => {
         group.updateMatrixWorld(true);
         for (const g of guns) if (g.unit.hp > 0) { g.g.position.set(g.x, g.y, g.z).applyMatrix4(group.matrixWorld); g.g.quaternion.setFromRotationMatrix(group.matrixWorld).multiply(_q.setFromEuler(_e.set(0, g.a, 0))); }
@@ -175,17 +179,17 @@ export function spawnDuck(bath) {
     const sail = dt => {
         if (dash > 0) { // straight at where the plane is over the water
             dash -= dt; _v.subVectors(dashTo, group.position).setY(0); const d = _v.length(); if (d < 14) dash = 0; else group.position.addScaledVector(_v, Math.min(d, 1.5 * dt) / d);
-            turnTo(group, Math.atan2(_v.x, _v.z), 0.09 * dt); surge = (surge ?? 0) - dt; if (surge <= 0) { surge = 7; bath.splash(group.position.x, group.position.z, 0.9); }
+            turnTo(group, Math.atan2(_v.x, _v.z), 0.09 * dt); surge -= dt; if (surge <= 0) { surge = 7; bath.splash(group.position.x, group.position.z, 0.9); }
             return;
         }
         s += (0.26 + 0.07 * (3 - left())) * dt; const way = along(POND, s, _v), d = Math.hypot(_v.x - group.position.x, _v.z - group.position.z), k = d > 6 ? Math.min(1, 0.9 * dt / d) : 1;
         group.position.x += (_v.x - group.position.x) * k; group.position.z += (_v.z - group.position.z) * k; turnTo(group, way, 0.035 * dt);
     };
     const unit = makeUnit({ group: valve, name: 'Rubber duck', hp: VALVE_HP, color: '#ffce2e', xp: 400, boss: true, radius: 30,
-        resist: amount => { if (open()) return amount; if (phase === 'valve') glance(valve.position, [1, 0.85, 0.3]); return 0; },
+        resist: amount => { const n = fight.take(amount); if (!n && fight.index === 2) glance(valve.position, [1, 0.85, 0.3]); return n; },
         think(au, dt) {
             const sec = dt / TARGET_FPS; t += sec; quack -= sec; rise = Math.min(1, rise + sec * 0.5);
-            const angry = 3 - left();
+            const angry = 3 - left(), phase = part();
             if (phase === 'guns' || phase === 'plug') {
                 sail(dt); rock(group, t, 1); group.position.y = F + bath.level - 14 + Math.sin(t * 1.4) * 2.5 - 90 * (1 - rise) ** 2;
                 head.rotation.y = Math.max(-1, Math.min(1, Math.atan2(Math.sin(headingToPlayer(group) - group.rotation.y), Math.cos(headingToPlayer(group) - group.rotation.y))));
@@ -201,41 +205,37 @@ export function spawnDuck(bath) {
                     const at = aimPoint(_from, 0.9, 0.7); for (const side of [-1, 1]) shoot(_from, at, { speed: 0.9, damage: 8, spread: 0.02, turn: side * 0.035 });
                     g.barrel.position.z = -9; g.wait = 175 - 40 * angry;
                 }
-                if (!left()) { phase = 'plug'; playBossRoar(); ram = 60; bath.splash(group.position.x, group.position.z, 2); }
             } else if (phase === 'plug') {
                 if ((ram -= dt) <= 0 && !state._playerDown) { ram = 250; dash = 130; dashTo.set(Math.max(-300, Math.min(300, plane.position.x)), 0, Math.max(300, Math.min(410, plane.position.z))); playScreech('gull'); }
                 if ((wait -= dt) <= 0) { splashFan(7, 0.12); wait = 130; }
-                if (bath.pulled) { phase = 'drain'; dash = 0; playSiren(); }
             } else if (phase === 'drain') { // round and round, down with the water
                 spin += dt * (0.02 + 0.05 * (1 - (bath.level - BATH.dry) / (BATH.full - BATH.dry))); const far = Math.max(0, (bath.level - BATH.dry) / (BATH.full - BATH.dry)) * 130, x = BATH.drain[0] - 60 + Math.cos(spin) * far, z = BATH.drain[2] + Math.sin(spin) * far * 0.6;
                 group.position.x += (x - group.position.x) * Math.min(1, 0.05 * dt); group.position.z += (z - group.position.z) * Math.min(1, 0.05 * dt); group.position.y = F + Math.max(BATH.dry + 14, bath.level - 14); group.rotation.y += 0.05 * dt; rock(group, t, 3); head.rotation.y = Math.sin(t * 9) * 0.5;
-                if (bath.drained) { phase = 'valve'; t = 0; wait = 90; createExplosion(_v.copy(group.position).setY(group.position.y + 40), 0.8); }
-            } else if (phase === 'valve') { // on her side, belly up to the south; now and then she rolls back over it
+            } else if (phase === 'valve') { // upside down on her head, belly up; now and then she rolls back over it
                 const down = t % 8.5 > 6.3; roll = near(roll, down ? 0 : 1, sec * (down ? 1.3 : 0.9));
-                const e = roll * roll * (3 - 2 * roll); group.rotation.y = near(group.rotation.y % TAU, Math.PI / 2, sec * 3); group.rotation.x = Math.sin(t * 7) * 0.04 * e; group.rotation.z = 2.15 * e + Math.sin(t * 5) * 0.05; group.position.y = F + BATH.dry + 14 + 52 * e;
+                const e = roll * roll * (3 - 2 * roll); group.rotation.y = near(group.rotation.y % TAU, Math.PI / 2, sec * 3); group.rotation.x = Math.sin(t * 7) * 0.04 * e; group.rotation.z = 2.6 * e + Math.sin(t * 5) * 0.05; group.position.y = F + BATH.dry + 14 + 122 * e;
                 head.rotation.y = Math.sin(t * 6) * 0.35;
                 if ((wait -= dt) <= 0) { wait = au.hp < VALVE_HP / 2 ? 85 : 120; _from.copy(group.position); _from.y += 110; if (sees(_from, 640)) { const at = aimPoint(_from, 0.7, 0.4); for (let i = 0; i < 6; i++) shoot(_from, at, { speed: 0.6 + Math.random() * 0.3, damage: 7, spread: 0.14 }); } }
             }
-            seat(); valve.visible = phase === 'valve';
+            seat(); valve.visible = fight.index === 2;
         } });
+    const fight = phases(() => unit.hp, [
+        { note: () => `Rubber throws bullets back: shoot her guns (${left()} left)`, done: () => !left(),
+            aim() { const g = guns.filter(o => o.unit.hp > 0).sort((a, b) => a.g.position.distanceToSquared(plane.position) - b.g.position.distanceToSquared(plane.position))[0]; return g ? _v.copy(g.g.position).setY(g.g.position.y + 16) : _v.copy(group.position); } },
+        { title: 'Disarmed', sub: 'Still rubber, still afloat: pull the plug. Shoot the gold ring', enter() { playBossRoar(); ram = 60; ring.arm(); bath.splash(group.position.x, group.position.z, 2); },
+            note: () => (bath.pulled ? 'Down she goes…' : 'PULL THE PLUG: shoot the gold ring at the end of the tub'), trigger: () => (ring.armed ? ring : null), done: () => bath.drained, aim: () => (ring.armed ? ring.at : _v.copy(group.position).setY(group.position.y + 60)), step: dt => ring.step(dt) },
+        { title: 'Aground', sub: 'Dive into the tub: the valve is in her belly', floor: 0, open, enter() { t = 0; wait = 90; dash = 0; createExplosion(_v.copy(group.position).setY(group.position.y + 40), 0.8); }, note: () => (open() ? 'THE VALVE — FIRE!' : 'She is lying on her valve: wait'), aim: () => _v.copy(valve.position) },
+    ]);
     seat(); valve.visible = false;
     let air = 0; const vel = new THREE.Vector3(), way = new THREE.Vector3();
     return {
-        unit, name: 'RUBBER DUCK', phase: () => phase, body, guns,
-        wantsPlug: () => phase === 'plug',
-        maxHp: VALVE_HP + GUN_HP * 3, hp: () => Math.max(0, unit.hp) + guns.reduce((n, g) => n + Math.max(0, g.unit.hp), 0),
-        aim() {
-            if (phase === 'plug') return _v.set(BATH.ring[0], F + BATH.ring[1], BATH.ring[2]);
-            if (phase !== 'guns') return _v.copy(valve.position);
-            let best = null, bestSq = Infinity; for (const g of guns) { const d = g.g.position.distanceToSquared(plane.position); if (g.unit.hp > 0 && d < bestSq) { bestSq = d; best = g; } }
-            return best ? _v.copy(best.g.position).setY(best.g.position.y + 16) : _v.copy(group.position);
-        },
-        note: () => ({ guns: `Bullets bounce off rubber: shoot her guns (${left()} left)`, plug: 'Disarmed, but still rubber: PULL THE PLUG! Shoot the gold ring', drain: 'Down she goes…', valve: open() ? 'THE VALVE — FIRE!' : 'She is lying on the valve: wait' })[phase],
+        unit, fight, body, guns, tick(dt) { if (unit.hp > 0) { belly.step(); fight.step(dt); } }, end: () => ring.dispose(),
+        maxHp: VALVE_HP + GUN_HP * 3, hp: () => Math.max(0, unit.hp) + guns.reduce((n, g) => n + Math.max(0, g.unit.hp), 0), angry: () => fight.index > 0,
         flight(sec) {
-            if (!air) { air = 0.001; phase = 'gone'; if (airUnits.includes(body)) airUnits.splice(airUnits.indexOf(body), 1); vel.set(-60, 260, -160); playScreech('gull'); }
-            air += sec; if (air > 4.2) { if (group.parent) { createExplosion(group.position, 0.5); group.parent.remove(group); } return false; }
+            if (!air) { air = 0.001; if (airUnits.includes(body)) airUnits.splice(airUnits.indexOf(body), 1); vel.set(-60, 260, -160); playScreech('gull'); }
+            air += sec; if (air > 3.2) { if (group.parent) { createExplosion(group.position, 0.5); group.parent.remove(group); } return false; }
             way.set(Math.sin(air * 5.3) * 420, F + 420 + Math.sin(air * 7.1) * 190, Math.cos(air * 4.1) * 380).sub(group.position); vel.addScaledVector(way, sec * 5).multiplyScalar(1 - sec * 1.6);
-            group.position.addScaledVector(vel, sec); group.rotation.x += sec * 9; group.rotation.z += sec * 13; const k = Math.max(0.16, 1 - air / 4.6); group.scale.set(k, k * (1 + 0.2 * Math.sin(air * 40)), k);
+            group.position.addScaledVector(vel, sec); group.rotation.x += sec * 9; group.rotation.z += sec * 13; const k = Math.max(0.16, 1 - air / 3.5); group.scale.set(k, k * (1 + 0.2 * Math.sin(air * 40)), k);
             for (let i = 0; i < 2; i++) emit(PUFF, group.position.x, group.position.y, group.position.z, { vx: -vel.x * 0.4, vy: -vel.y * 0.4, vz: -vel.z * 0.4, drag: 2, life: 0.8, s0: 5, s1: 16, color: STEAM, a: 0.6 });
             return true;
         },

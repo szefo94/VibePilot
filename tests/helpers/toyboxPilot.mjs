@@ -40,7 +40,7 @@ export async function flyMission({ limit = 600, skill = 1, only = 99 } = {}) {
     };
     /** What to fly at in a fight: the target in sight that takes the least turning, or null. */
     const prey = () => {
-        if (T.boss()) { const g = T.boss().aim().clone(), u = T.boss().unit; return sees(g) ? led(u, g) : null; }
+        if (T.boss()) { const g = T.boss().aim().clone(), u = T.boss().unit; return !sees(g) ? null : T.boss().trigger?.() ? g : led(u, g); }
         let bestCost = Infinity, pick = null;
         for (const u of T.units()) {
             if (u.hp <= 0) continue;
@@ -61,7 +61,7 @@ export async function flyMission({ limit = 600, skill = 1, only = 99 } = {}) {
         if (n % (skill > 0.6 ? 3 : 8) === 0) {
             fwd.set(0, 0, 1).applyQuaternion(plane.quaternion);
             let g = fight ? prey() : T.goal(); const target = g;
-            if (fight && (!g || away > 0)) { if (hubs[hub].distanceTo(p) < 110) { hub = Math.floor(rnd() * hubs.length); hubs[hub].y = T.map.arena.floor + 170 + rnd() * 190; } g = hubs[hub]; }
+            if (fight && (!g || away > 0)) { if (hubs[hub].distanceTo(p) < 110) { hub = Math.floor(rnd() * hubs.length); hubs[hub].y = T.map.arena.floor + (T.map.fightFrom ?? 170) + rnd() * 190; } g = hubs[hub]; }
             to.subVectors(g, p); const dist = to.length();
             // Break off a pass that has come close, and one that is stuck circling round its goal
             if (fight && target === g && dist < (T.boss() ? 170 : T.map.stages[T.run.task].kind === 'pop' ? 0 : 115)) away = 420;

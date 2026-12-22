@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Toybox: the Bathroom
+- **A fifth place** (`?toybox=bathroom`, `src/toybox/rooms/bathroom*.js`) where every task leaves something behind for the next one. The tin fleet lies keel up in an empty bath; shoot the wheels of **both taps** and the bath fills, the boats right themselves and foam covers them.
+- **The fleet:** foam swallows shots. The **shower lever** on the wall washes it off for a while, and the falling water pushes the plane down; a missile or a bomb blows it away too.
+- **Admiral Quack**, a rubber duck in three phases: shoot off her deck guns (rubber throws bullets back), pull the **bath plug** so that the water drains and she tips over, then finish the valve in her belly.
+- **Falling in the water** costs a crash like the floor does, until the bath is drained. Three hidden toys.
+- **Tests:** `npm run test:toybox-rooms`; the map is also checked in `tests/toybox.mjs`. Target times come from a scripted pilot, not from people.
+
 ### The Bedroom, rebuilt
 - **A fourth Toybox mission, the Gamer's bedroom** (`?toybox=gamer`): arcade coins past the bed, under the chair and under the desk; eight pixel invaders that march in step, faster the fewer are left; a robot vacuum shielded by the three batteries on its back.
 - **It replaces the solo Bedroom**, which had no goal: the Bedroom map and its Free flight are gone from the start menu.

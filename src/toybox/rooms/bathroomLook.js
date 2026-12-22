@@ -1,9 +1,9 @@
 /**
  * The bathroom as it stands before anything is switched on: tiles, tub, basin, washing machine and all that is only
  * looked at. What moves or changes in the mission (water, foam, taps, shower, plug, the steam on the mirror) is in
- * bathroomModels.js; the solids and the measures both follow are in bathroom.js.
+ * bathroomModels.js; the solids and the measures both follow are in bathroomMap.js.
  *
- *   buildBathroom(map)   → (arena) => { group, blades: null }: the `build` of world/bedroom/index.js enterRoom
+ *   buildBathroom         (arena) => { group, blades: null }: the `build` of world/bedroom/index.js enterRoom
  *   tubRing(a, off)      the point at angle `a` of the tub's rounded outline, `off` units outside (+) or inside (−) of it
  *
  * Every y is measured from the floor. Nothing three.js is built when this module loads.
@@ -198,7 +198,7 @@ function shell(group, matt, arena) {
     group.add(contactShadows(arena.solids.filter(s => !s.noShade)));
 }
 
-export const buildBathroom = map => arena => {
+export const buildBathroom = arena => {
     const group = new THREE.Group(), shiny = [], matt = arena.solids.filter(s => !s.hidden).map(solidPart), fabric = [];
     group.name = 'toybox:bathroom';
     shell(group, matt, arena); tub(shiny); basin(shiny, matt); mirror(group); toilet(shiny, matt); washer(shiny, matt); basket(matt); towels(shiny, fabric); smallThings(shiny, matt);
@@ -206,6 +206,5 @@ export const buildBathroom = map => arena => {
         const mesh = new THREE.Mesh(groundShade(bake(parts), 50, 0.74), kitMaterial({ flatShading: false, ...look }));
         mesh.castShadow = mesh.receiveShadow = true; group.add(mesh);
     }
-    map.dress?.(group); // the pieces the mission moves (bathroomModels.js)
     return { group, blades: null };
 };
