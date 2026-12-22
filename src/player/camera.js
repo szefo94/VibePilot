@@ -8,6 +8,7 @@ import { maxSpeed } from '../config.js';
 import { reducedMotion, settings } from '../core/settings.js';
 import { solidWorld } from '../world/solidWorld.js';
 import { cameraBoom } from '../sim/planeContact.js';
+import { applyShake } from '../effects/shake.js';
 
 // Game-over free-look orbit
 export const _gameOverPos = new THREE.Vector3();
@@ -65,4 +66,5 @@ export function updateCamera(dt) {
     if (!state.isPaused) { camera.position.lerp(camTarget, 1 - Math.pow(1 - 0.06, dt)); updateSpeedFov(dt); } // 6 % per 60 fps frame, frame-rate independent
     boomIn(plane.position, camera.position); // … and the camera itself, on its way there, is never left behind a corner
     camera.lookAt(_lookAt);
+    if (!state.isPaused) applyShake(camera); // explosions close by, hits taken (effects/shake.js)
 }

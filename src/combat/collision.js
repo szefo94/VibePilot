@@ -10,7 +10,9 @@ import { airUnits, bullets, collectibles, enemies, enemyBullets, groundUnits, ma
 import { constellations, corridors } from '../entities/names.js';
 import { _gridBuild, _gridQuery } from './spatialGrid.js';
 import { _enemyBulletPool } from './enemyBullets.js';
-import { _dyingMarkers, collectibleBursts, createExplosion } from '../effects/effects.js';
+import { _dyingMarkers, createExplosion } from '../effects/effects.js';
+import { sparkle } from '../effects/particles.js';
+import { addShake } from '../effects/shake.js';
 import { addToConqueredRow, showNotification } from '../ui/notifications.js';
 import { _healPlayer, addXP } from '../game/progression.js';
 import { triggerGameOver } from '../game/gameOver.js';
@@ -28,6 +30,8 @@ import { collectibleRadius, markerRadius, spawnSingleHoopWithMarker } from '../e
 import { TUBE_XP, _nearestTubeT, _tubeStatusEl, showTubeRibbon, tubeLocal, tubes } from '../entities/tubes.js';
 const _tubeP = new THREE.Vector3(), _orbP = new THREE.Vector3();
 import { _playerBulletPool } from './weapons.js';
+
+const GOLD = [1, 0.8, 0.2], GREEN = [0.2, 1, 0.45], CYAN = [0.2, 0.8, 1], ORANGE = [1, 0.55, 0.15]; // pickup glints
 // A bullet against the room's solids (D-08): the engine's result record and the spark's place
 const _shotHit = { kind: 0, id: null, nx: 0, ny: 0, nz: 0, depth: 0, t: 0, px: 0, py: 0, pz: 0 }, _shotAt = new THREE.Vector3();
 const BULLET_SOLID_R = 0.3;
@@ -60,9 +64,8 @@ function segmentDistSq(a, b, c) {
 // Swept bullet test: the segment travelled since the last update, so fast bullets can't skip thin targets
 const bulletDistSq = (b, c) => b.prevPosition ? segmentDistSq(b.prevPosition, b.position, c) : b.position.distanceToSquared(c);
 
-// Return a player bullet (and its tracer) to the pool
+// Return a player bullet to the pool
 export function removeBullet(b, index) {
-    if (b.tracer) { scene.remove(b.tracer); b.tracer.geometry.dispose(); b.tracer = null; }
     scene.remove(b); _playerBulletPool.push(b); bullets.splice(index, 1);
 }
 
@@ -82,6 +85,7 @@ export function damagePlayer(amount, source, attacker = null) {
     state._playerBlinkTimer = 45; // idea 3: plane red-emissive blink on damage
     showHitDirection(source);
     _playPlayerHit();
+    addShake(0.3);
     if (state.planeHP <= 0) { triggerGameOver(); return true; }
     return false;
 }
@@ -129,14 +133,7 @@ export function resolveCollisions() {
     for (let i = markers.length - 1; i >= 0; i--) {
         const m = markers[i];
         if (_planeMarkerBox.containsPoint(m.position)) {
-            // Yellow burst particles on marker pickup (idea 1 equivalent)
-            const _mPos = m.position.clone();
-            for (let _b = 0; _b < 8; _b++) {
-                const _a = (_b / 8) * Math.PI * 2;
-                const _bm = new THREE.Mesh(new THREE.SphereGeometry(0.5, 4, 3), new THREE.MeshBasicMaterial({ color: 0xFFD700, transparent: true }));
-                _bm.position.copy(_mPos); scene.add(_bm);
-                collectibleBursts.push({ mesh: _bm, velocity: new THREE.Vector3(Math.cos(_a) * 0.18, 0.12 + Math.random() * 0.1, Math.sin(_a) * 0.18), life: 35, maxLife: 35 });
-            }
+            sparkle(m.position, GOLD);
             scene.remove(m); // yellow sphere disappears immediately (idea 2)
             markers.splice(i, 1);
             if (m.userData.hoopMesh) {
@@ -169,16 +166,8 @@ export function resolveCollisions() {
         const _col = collectibles[i];
         if (_planePickupBox.containsPoint(_col.position)) {
             const sid = _col.userData.constellationId;
-            // Idea 1: burst particles at pickup position
-            const _bPos = _col.position.clone();
             scene.remove(_col); collectibles.splice(i, 1);
-            for (let _b = 0; _b < 8; _b++) {
-                const _a = (_b / 8) * Math.PI * 2;
-                const _bm = new THREE.Mesh(new THREE.SphereGeometry(0.4, 4, 3), new THREE.MeshBasicMaterial({ color: 0x00ff44, transparent: true }));
-                _bm.position.copy(_bPos);
-                scene.add(_bm);
-                collectibleBursts.push({ mesh: _bm, velocity: new THREE.Vector3(Math.cos(_a) * 0.16, 0.1 + Math.random() * 0.1, Math.sin(_a) * 0.16), life: 30, maxLife: 30 });
-            }
+            sparkle(_col.position, GREEN);
             state.score += 5; scoreElement.textContent = state.score; addXP(8);
             if (!state.isGameOver && state.planeHP < state.maxHP) { state.planeHP = Math.min(state.maxHP, state.planeHP + 5); hpElement.textContent = Math.max(0, state.planeHP); }
             _playCollectGreen();
@@ -205,16 +194,9 @@ export function resolveCollisions() {
         for (let i = tube.collectibles.length - 1; i >= 0; i--) {
             const tc = tube.collectibles[i];
             if (_planePickupBox.containsPoint(tc.getWorldPosition(_orbP))) { // orbs ride their (moving) tube
-                const _bPos = _orbP.clone();
                 tc.removeFromParent(); disposeOwned(tc.geometry); tc.material.dispose();
                 tube.collectibles.splice(i, 1);
-                const burstColor = tube.isChallenge ? 0x00ccff : 0xff8800;
-                for (let _b = 0; _b < 6; _b++) {
-                    const _a = (_b / 6) * Math.PI * 2;
-                    const _bm = new THREE.Mesh(new THREE.SphereGeometry(0.4, 4, 3), new THREE.MeshBasicMaterial({ color: burstColor, transparent: true }));
-                    _bm.position.copy(_bPos); scene.add(_bm);
-                    collectibleBursts.push({ mesh: _bm, velocity: new THREE.Vector3(Math.cos(_a) * 0.2, 0.15, Math.sin(_a) * 0.2), life: 25, maxLife: 25 });
-                }
+                sparkle(_orbP, tube.isChallenge ? CYAN : ORANGE, 8);
                 state.score += 5; scoreElement.textContent = state.score; addXP(10);
                 _playCollectCyan();
                 state._hitMarkerTimer = 9;
@@ -336,7 +318,7 @@ export function resolveCollisions() {
             if (au.hp > 0 && pointsHit(au.group, planePts)) { // nose, tail, fin and wingtips against its real shape
                 // Direct impact: the other aircraft goes down too (a proxy is owned elsewhere: tell its owner)
                 if (au.proxy) au.proxy.ram?.();
-                else if (au.isBoss) { /* a boss shrugs it off */ }
+                else if (au.isBoss || au.isBossPart) { /* a boss shrugs it off */ }
                 else { runHooks('unitHit', au, au.hp, 'missile'); if (au.isRival) au.crashed = true; au.hp = 0; destroyAirUnit(au, { reward: false }); }
                 triggerGameOver(); break;
             }
@@ -389,7 +371,7 @@ export function resolveCollisions() {
                 // The bullet's path this step against the unit's real shape (combat/hitShapes.js)
                 if (segmentHits(au.group, b.prevPosition ?? b.position, b.position, b.userData.collisionRadius + 0.4)) {
                     removeBullet(b, i); hit = true;
-                    const hits = beginHits('bullet'); hits.damage(au, b.userData.damage); hits.finish();
+                    const hits = beginHits('bullet'); hits.damage(au.partNear?.(b.prevPosition ?? b.position, b.position, b.userData.collisionRadius + 0.4) ?? au, b.userData.damage); hits.finish(); // beside a boss's open part: the part
                 }
             } else {
                 // Ground unit — ineligible units (protected, bomb-only) don't stop bullets

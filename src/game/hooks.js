@@ -1,6 +1,7 @@
 /**
  * Named extension points, so optional systems plug in without editing the core loop.
  *   frame       (rawDelta)   every rendered frame, after the scene is drawn (main.js)
+ *   step        (dt)         every simulation step (at most one 60 fps frame), after the AI moved (game/simulation.js)
  *   playerDown  ()           the player was shot down or crashed while RULES.respawn is on (game/respawn.js)
  *   radarBlips  (blips)      push extra minimap blips at each radar sweep (ui/minimap.js)
  *   notification (text, highlight)  a gameplay notification was shown (ui/notifications.js; device-only ones are not)
@@ -11,14 +12,22 @@
  *   aceLevelUp  (ace)        an ace gained a level (entities/rival.js rewardAce)
  *   aceDropped  (ace, weapon, pos, velocity)  an ace released a bomb or napalm (entities/rival.js)
  *   aceImpact   (weapon, pos)        an ace's bomb or napalm hit the ground
- *   bossEvent   (event, boss)        Freaky mode: 'spawn' · 'enrage' · 'leaving' · 'escape' · 'defeat' (entities/bosses.js)
+ *   bossEvent   (event, boss)        Freaky mode: 'spawn' · 'enrage' · 'leaving' · 'escape' · 'defeat' (entities/bosses.js);
+ *                                    'part' · 'stage' (with its banner) · 'guard' · 'blocked' (entities/bossPhases.js)
+ *   questEvent  (event, quest)       the Plot (game/quests.js): 'start' · 'progress' · 'complete' · 'arcComplete' · 'bossReturn' · 'call' · 'stop';
+ *                                    quest.say = what is said, lines [speaker, mood, text]
+ *   talk        (event, face)        the comms panel (ui/questHud.js): 'open' a speaker comes on · 'syllable' its mouth opens · 'close';
+ *                                    face = a FACES key of ui/portraits.js
  *   playerFired (weapon, detail)  the player fired: 'gun' | 'missile' | 'bomb' | 'napalm' | 'flare' (combat/weapons.js);
  *                            detail holds live/scratch vectors — read them immediately, don't keep them
  *   playerKill  (target, weapon, kind)  a rewarded kill by this player, after it is applied: kind 'unit' | 'ace'
  *                            (combat/hits.js; not for remote-applied hits or an ace's kills) — career stats listen
+ *   interceptors (wave, count, elites)  a wave of interceptors was launched at the player (entities/airUnits.js)
+ *   baseDown    (base)       the last unit of a base or wing was destroyed by this player (ui/notifications.js)
  *   gameOver    ({ victory, aces })  a single-player run ended: shot down or mission complete; aces = aces downed
  *                            on this page so far (game/gameOver.js)
  *   cosmeticsChanged (cosmetics)  the Hangar saved a new look for the pilot (ui/hangar.js, 03-06)
+ *   talk        (event, face)  the radio panel: 'open' · 'syllable' (a mouth opens) · 'close' (audio/director.js gives it a voice)
  *   matchPhase  (phase, m)   a multiplayer match changed phase: warmup · live · results (mp/match.js)
  */
 const lists = new Map();

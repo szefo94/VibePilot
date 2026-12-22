@@ -83,6 +83,10 @@ Small, checkable tasks that take the game from "it works" to "it feels finished"
 
 *(Runs add things here that need a human eye, ear or decision: screenshots to look at, sounds to hear, balance choices.)*
 
+- **Refresh (graphics, flight):** measured with a software renderer only.
+  - Check the frame rate with `?perf` on a real desktop and a real phone, at each graphics level (H5).
+  - Try the high-G turn, the turn at the map's edge and the elite interceptors: are the strength and the numbers right (`HIGH_G`, `EDGE_TURN`, `ELITE` in `src/config.js`)?
+
 - **Boss balance (P1.2):** play each boss once on Normal (H2). The bench says the **dragon**, **sea serpent** and **kraken** are the hardest, and every boss takes about 45–75 s, the serpent about 115 s.
   - Are the escapable beams and the gentler breath right?
   - Which bosses feel unfair or dull?

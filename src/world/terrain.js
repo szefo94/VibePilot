@@ -15,6 +15,14 @@
 import { groundLevel, waterLevel } from '../config.js';
 import { scene } from '../core/scene.js';
 import { markShared } from '../core/utils.js';
+import { bakeShore } from './water.js';
+import { plantForests } from './forests.js';
+import { NEW_LAND } from './landMode.js';
+import { finishLand, raiseLand } from './landscape.js';
+import { buildLand } from './landMesh.js';
+import { plantGroves, woodAt } from './groves.js';
+import { offSeed } from '../core/offSeed.js';
+import { record } from '../debug/perf.js';
 import { TERRAIN_SAMPLING, heightAt as heightAtFields, sampleField } from '../sim/heightField.js';
 
 export const TERRAIN = Object.freeze({
@@ -104,6 +112,7 @@ export function initTerrain(islet) {
     const nx = Math.ceil((maxX - minX + 2 * T.margin) / T.cell) + 1, nz = Math.ceil((maxZ - minZ + 2 * T.margin) / T.cell) + 1;
     // Per-islet character: how mountainous, where the range runs, and the elevation curve
     const rugged = 0.45 + Math.random() * 0.7, ox = Math.random() * 1000, oz = Math.random() * 1000, curve = 1.25 + Math.random() * 0.6;
+    if (NEW_LAND) return; // the numbers above are drawn all the same: bases stand where they do on the old islands of this seed
     const inland = Math.min(260, islet.radius * 0.65);
     const h = new Float32Array(nx * nz), field = coastField(poly, x0, z0, nx, nz, T.cell);
     for (let j = 0; j < nz; j++) {
@@ -119,6 +128,23 @@ export function initTerrain(islet) {
         }
     }
     fields.push({ islet, x0, z0, nx, nz, h, coast: field.d, pad: new Float32Array(nx * nz) });
+}
+
+/** Single-player (landMode.js): raise the land once every coastline exists (world.js createIslets); a no-op otherwise. */
+export function raiseIslands(islets) {
+    if (!NEW_LAND) return;
+    const t0 = performance.now();
+    fields.push(...raiseLand(islets));
+    record('init.raiseLand', performance.now() - t0);
+}
+function finishIslands() {
+    const t0 = performance.now();
+    finishLand(fields, pads);
+    const t1 = performance.now();
+    record('init.finishLand', t1 - t0);
+    offSeed(() => { buildLand(fields, woodAt); plantGroves(fields); });
+    record('init.drawLand', performance.now() - t1);
+    bakeShore((x, z) => heightAtFields(fields, x, z));
 }
 
 /** Flatten the ground to a plateau at TERRAIN.surface within r, blending back to the terrain over `blend`. */
@@ -142,9 +168,9 @@ export const terrainFields = () => fields;
 /** Ground heights (world y, as heightAt) on a grid of nx × nz samples from (x0, z0) every `step` — the minimap's relief. */
 export function heightGrid(x0, z0, step, nx, nz) {
     const out = new Float32Array(nx * nz).fill(-Infinity);
-    for (const f of fields) { // only the samples over each islet's field
-        const i0 = Math.max(0, Math.ceil((f.x0 - x0) / step)), i1 = Math.min(nx - 1, Math.floor((f.x0 + (f.nx - 1) * TERRAIN.cell - x0) / step));
-        const j0 = Math.max(0, Math.ceil((f.z0 - z0) / step)), j1 = Math.min(nz - 1, Math.floor((f.z0 + (f.nz - 1) * TERRAIN.cell - z0) / step));
+    for (const f of fields) { const cell = f.cell ?? TERRAIN.cell; // only the samples over each islet's field
+        const i0 = Math.max(0, Math.ceil((f.x0 - x0) / step)), i1 = Math.min(nx - 1, Math.floor((f.x0 + (f.nx - 1) * cell - x0) / step));
+        const j0 = Math.max(0, Math.ceil((f.z0 - z0) / step)), j1 = Math.min(nz - 1, Math.floor((f.z0 + (f.nz - 1) * cell - z0) / step));
         for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
             const v = sampleField(f, x0 + i * step, z0 + j * step), k = j * nx + i;
             if (v !== null && v > out[k]) out[k] = v;
@@ -170,11 +196,30 @@ const C = {
     pad: new THREE.Color(0x6b6448), seabed: new THREE.Color(0x3d5a5c),
 };
 const terrainMaterial = markShared(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95, metalness: 0 }));
+// The facets keep their hand-modelled look; within them the ground is broken up a little: tufts and stones close by,
+// drier and lusher stretches further off, and wet sand along the waterline
+terrainMaterial.onBeforeCompile = shader => {
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGround;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGround = position;'); // the meshes stand in world coordinates
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
+        varying vec3 vGround;
+        float gHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+        float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+            return mix(mix(gHash(i), gHash(i + vec2(1.0, 0.0)), f.x), mix(gHash(i + vec2(0.0, 1.0)), gHash(i + vec2(1.0, 1.0)), f.x), f.y); }`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+        {
+            float far = gNoise(vGround.xz * 0.021), close = exp(-vViewPosition.z * 0.006);
+            float grain = gNoise(vGround.xz * 0.55 + vGround.y * 0.4) * 0.6 + gNoise(vGround.xz * 1.7) * 0.4;
+            diffuseColor.rgb *= mix(vec3(0.90, 0.95, 0.88), vec3(1.12, 1.06, 0.98), far) * (1.0 + (grain - 0.5) * 0.34 * close);
+            diffuseColor.rgb *= mix(0.72, 1.0, smoothstep(${(waterLevel - 0.2).toFixed(2)}, ${(waterLevel + 1.5).toFixed(2)}, vGround.y));
+        }`);
+};
 
 /** Apply the pads and build one mesh per islet (islet.mesh). Call once, after every base and unit is placed. */
 export function finalizeTerrain() {
     if (finalized) return;
     finalized = true;
+    if (NEW_LAND) { finishIslands(); return; }
     const T = TERRAIN, col = new THREE.Color();
     for (const f of fields) {
         const { nx, nz, h, pad, coast } = f;
@@ -227,9 +272,13 @@ export function finalizeTerrain() {
         geo.setAttribute('color', new THREE.BufferAttribute(colors.subarray(0, n), 3));
         geo.computeVertexNormals();
         const mesh = new THREE.Mesh(geo, terrainMaterial);
+        mesh.castShadow = mesh.receiveShadow = true;
+        mesh.matrixAutoUpdate = false; // vertices are in world coordinates
         scene.add(mesh);
         f.islet.mesh = mesh;
     }
+    bakeShore((x, z) => heightAtFields(fields, x, z));
+    plantForests(fields, { cell: T.cell, surface: T.surface });
 }
 
 /** Sea level for convenience (the water plane). */

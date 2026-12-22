@@ -1,0 +1,278 @@
+// Toybox places in files of their own (src/toybox/rooms) in a browser: each is flown from start to finish by the scripted
+// pilot, and what one step does to the next is checked by hand — the consequences the missions are built on.
+// Run with `npm run test:toybox-rooms`; set BROWSER_PATH to a Chromium-based browser (see browser-probes.mjs).
+//   node tests/toybox-rooms-browser.mjs --shots=DIR   also saves screenshots of the stages · --only=kitchen,attic   just these places
+/* global B: writable -- the page's own helpers, set by bench() */
+import { spawn } from 'node:child_process';
+import { chromium } from 'playwright-core';
+import { flyMission } from './helpers/toyboxPilot.mjs';
+
+const shots = process.argv.find(a => a.startsWith('--shots='))?.slice(8), PORT = 8793, BASE = `http://localhost:${PORT}/index.html`;
+const server = spawn(process.execPath, ['scripts/serve.mjs'], { env: { ...process.env, PORT: String(PORT) }, stdio: 'ignore' });
+process.on('exit', () => server.kill());
+const wait = ms => new Promise(r => setTimeout(r, ms));
+for (let i = 0; i < 50 && !(await fetch(BASE).then(r => r.ok, () => false)); i++) await wait(100);
+const browser = await chromium.launch({ executablePath: process.env.BROWSER_PATH, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+let failures = 0;
+const errors = [];
+const check = (name, pass, detail) => { if (!pass) failures++; console.log(`${pass ? 'PASS' : 'FAIL'} ${name}${detail === undefined ? '' : ` ${JSON.stringify(detail)}`}`); };
+
+/** A page in the place, its own loop on hold: the test steps the simulation. */
+async function open(place, size = { width: 640, height: 400 }) {
+    const page = await (await browser.newContext({ viewport: size })).newPage();
+    page.on('pageerror', e => errors.push(`${place}: ${e.message}`));
+    await page.addInitScript(() => {
+        localStorage.setItem('vibepilot_first_flight', '1');
+        const raf = window.requestAnimationFrame.bind(window), waiting = [];
+        window.requestAnimationFrame = f => raf(t => { if (window.__hold) waiting.push(f); else f(t); });
+        window.__release = () => { window.__hold = false; waiting.splice(0).forEach(f => raf(f)); };
+    });
+    await page.goto(`${BASE}?toybox=${place}&seed=5&autostart`);
+    let ready = false;
+    for (let i = 0; i < 200 && !ready; i++, await wait(200)) ready = await page.evaluate(async () => !!(await import('/src/world/solidWorld.js')).solidWorld()).catch(() => false);
+    if (!ready) throw new Error('the place was not entered');
+    await page.evaluate(() => { window.__hold = true; });
+    return page;
+}
+
+async function mission(place, stages) {
+    const page = await open(place), r = await page.evaluate(flyMission, { limit: 600, skill: 0.7 });
+    check(`${place}: the scripted pilot finishes the mission`, r.done && r.stars >= 1 && r.times.length === stages, r);
+    const end = await page.evaluate(async () => {
+        const { simulate } = await import('/src/game/simulation.js'), { state } = await import('/src/state.js');
+        for (let i = 0; i < 300 && !state.isGameOver; i++) simulate(1);
+        return { over: state.isGameOver, saved: JSON.parse(localStorage.getItem('vibepilot_toybox')) };
+    });
+    check(`${place}: results, saved for the menu`, end.over && end.saved[place]?.stars === r.stars, end);
+    await page.context().close();
+}
+
+/** A page in `place` for checks by hand, with the helpers in window.B → { page, shot }. */
+async function bench(place) {
+    const page = await open(place, shots ? { width: 1280, height: 720 } : undefined);
+    await page.evaluate(async () => {
+        const [{ _toyboxDebug: T }, { simulate }, { state }, { plane }, { beginHits }, { airUnits }] = await Promise.all(['toybox/index.js', 'game/simulation.js', 'state.js', 'player/plane.js', 'combat/hits.js', 'entities/registry.js'].map(m => import(`/src/${m}`)));
+        // The plane is parked high in a corner; a shot is dealt where it is told
+        window.B = { T, state, plane, airUnits, park: [-420, 480, -420],
+            run(sec) { for (let i = 0; i < sec * 60; i++) { plane.position.set(...B.park); state.planeHP = 100; simulate(1); } },
+            hit(u, n, weapon = 'bullet') { const was = u.hp, h = beginHits(weapon); h.damage(u, n); h.finish(); return was - u.hp; },
+            async shoot(at) { const { bullets } = await import('/src/entities/registry.js'); bullets.push(Object.assign(new THREE.Object3D(), { life: 5, velocity: new THREE.Vector3(), userData: {} })); bullets.at(-1).position.copy(at); T.stage().step(1, 1 / 60); bullets.pop(); } };
+    });
+    const shot = async (name, from, to) => { if (!shots) return; const data = await page.evaluate(async ([from, to]) => {
+        const { renderer, scene, camera } = await import('/src/core/scene.js'), { drawParticles } = await import('/src/effects/particles.js');
+        camera.position.set(from[0], from[1] - 50, from[2]); camera.lookAt(to[0], to[1] - 50, to[2]); drawParticles(); scene.updateMatrixWorld(true); renderer.render(scene, camera); return renderer.domElement.toDataURL('image/jpeg', 0.9); }, [from, to]);
+        (await import('node:fs')).writeFileSync(`${shots}/${name}.jpg`, Buffer.from(data.split(',')[1], 'base64')); };
+    return { page, shot };
+}
+
+/** The bathroom's chain, step by step: what is armour, what is hidden, what kills, before and after each switch. */
+async function bathroom() {
+    const { page, shot } = await bench('bathroom');
+    const dry = await page.evaluate(() => { B.run(1); const r = B.T.run.room; return { level: r.bath.level, hurt: r.fleet.map(u => B.hit(u, 1)), wet: r.bath.wet({ x: 0, y: 0, z: 355 }) }; });
+    check('bathroom: the tub is dry, and a boat turned over takes no harm', dry.level === 40 && dry.hurt.every(h => h === 0) && !dry.wet, dry);
+    await shot('bathroom-1-dry', [330, 420, 30], [-60, 60, 400]);
+    const half = await page.evaluate(async () => { const t = B.T.units()[0].group.position; await B.shoot(t); B.run(6); return { taps: B.T.run.room.bath.taps, level: Math.round(B.T.run.room.bath.level), task: B.T.run.task }; });
+    check('bathroom: one tap fills half the tub and the stage goes on', half.taps.filter(Boolean).length === 1 && half.level === 112 && half.task === 0, half);
+    const full = await page.evaluate(async () => { const t = B.T.units().find(u => u.hp > 0).group.position; await B.shoot(t); B.run(4); const task = B.T.run.task; B.run(11); const r = B.T.run.room; return { task, foam: r.fleet.map(u => u.foam()), hurt: r.fleet.map(u => B.hit(u, 1)) }; });
+    check('bathroom: both taps float the fleet, and its foam swallows bullets', full.task === 1 && full.foam.every(f => f > 0.9) && full.hurt.every(h => h === 0), full);
+    await shot('bathroom-2-foam', [330, 420, 30], [-60, 150, 400]);
+    const blast = await page.evaluate(() => { const u = B.T.run.room.fleet[0]; return { first: B.hit(u, 10, 'missile'), foam: u.foam(), then: B.hit(u, 1) }; });
+    check('bathroom: a missile blows the foam off a boat', blast.first > 0 && blast.foam === 0 && blast.then > 0, blast);
+    const rinsed = await page.evaluate(async () => { const { bath, fleet } = B.T.run.room; B.run(0.1); await B.shoot(B.T.units().at(-1).group.position); const on = bath.rinsing; B.run(3); const bare = fleet.every(u => u.foam() === 0); const hurt = fleet.map(u => B.hit(u, 1) > 0); B.run(16); return { on, bare, hurt, back: Math.min(...fleet.filter(u => u.hp > 0).map(u => u.foam())) }; });
+    check('bathroom: the shower bares them all, and the foam comes back', rinsed.on && rinsed.bare && rinsed.hurt.every(Boolean) && rinsed.back > 0.5, rinsed);
+    const drowned = await page.evaluate(async () => { const { simulate } = await import('/src/game/simulation.js'); B.state._graceTimer = 0; const n = B.T.run.crashes; B.plane.position.set(-420 + 60, 100, 250); simulate(1); const down = B.state._playerDown; B.run(3); return { down, n, now: B.T.run.crashes }; });
+    check('bathroom: the water is deadly', drowned.down && drowned.now === drowned.n + 1, drowned);
+    const duck = await page.evaluate(() => { B.T.skip(); B.run(5); const b = B.T.boss(); return { phase: b.fight.index, body: B.hit(b.body, 50), valve: B.hit(b.unit, 50), gun: B.hit(b.guns[0].unit, 5) }; });
+    check('bathroom: rubber throws every shot back, her guns do not', duck.phase === 0 && duck.body === 0 && duck.valve === 0 && duck.gun === 50, duck);
+    await shot('bathroom-3-duck', [-100, 330, 60], [60, 200, 400]);
+    const plug = await page.evaluate(async () => {
+        const b = B.T.boss(); for (const g of b.guns) B.hit(g.unit, 999); B.run(0.5); const before = { phase: b.fight.index, trigger: !!b.trigger(), valve: B.hit(b.unit, 50) };
+        const { bullets } = await import('/src/entities/registry.js'); const s = Object.assign(new THREE.Object3D(), { life: 5, velocity: new THREE.Vector3(), userData: {} }); s.position.copy(b.trigger().at); bullets.push(s); b.tick(1); bullets.splice(bullets.indexOf(s), 1);
+        B.run(2.5); const mid = B.T.run.room.bath.level; return { ...before, pulled: B.T.run.room.bath.pulled, mid };
+    });
+    check('bathroom: disarmed she still cannot be hurt; the plug drains the tub', plug.phase === 1 && plug.trigger && plug.valve === 0 && plug.pulled && plug.mid < 160, plug);
+    await shot('bathroom-4-drain', [330, 480, 60], [200, 80, 370]);
+    const valve = await page.evaluate(() => { B.run(7); const b = B.T.boss(), r = { phase: b.fight.index, wet: B.T.run.room.bath.wet({ x: 0, y: 5, z: 355 }), open: 0, shut: 0 }; for (let i = 0; i < 20; i++) { B.run(0.5); if (B.hit(b.unit, 0.1) > 0) r.open++; else r.shut++; } return r; });
+    check('bathroom: aground her valve is open, and now and then under her; the dry tub can be flown into', valve.phase === 2 && !valve.wet && valve.open > 8 && valve.shut > 2, valve);
+    await page.evaluate(() => { for (let i = 0; i < 40 && !(B.hit(B.T.boss().unit, 0.01) > 0); i++) B.run(0.25); });
+    await shot('bathroom-5-valve', [250, 420, 110], [200, 110, 360]);
+    const over = await page.evaluate(() => { for (let i = 0; i < 40 && B.T.boss().unit.hp > 0; i++) { B.hit(B.T.boss().unit, 999); B.run(0.25); } const flying = !B.T.run.done; B.run(4); return { flying, done: B.T.run.done, left: B.airUnits.length }; });
+    check('bathroom: she whistles off before the mission ends, and nobody is left', over.flying && over.done && over.left === 0, over);
+    await page.context().close();
+}
+
+/** The attic's chain: what is dark, what brings light, and what light does to the moths and to the bat. */
+async function attic() {
+    const { page, shot } = await bench('attic');
+    await page.evaluate(() => { Object.assign(B, { room: () => B.T.run.room.attic, bat: () => B.T.run.room.attic.bat,
+        go(at, sec = 0.1) { const was = B.park; B.park = [at.x, at.y, at.z]; B.run(sec); B.park = was; }, // fly to a point and back out of it
+        async fire(at) { const { bullets } = await import('/src/entities/registry.js'), s = Object.assign(new THREE.Object3D(), { life: 5, velocity: new THREE.Vector3(), userData: {} }); s.position.copy(at); bullets.push(s); B.T.boss().tick(1); bullets.splice(bullets.indexOf(s), 1); } }); B.park = [600, 250, 0]; });
+    const dark = await page.evaluate(() => { B.run(1); const r = B.room(); B.go({ x: 636, y: 240, z: -130 }); return { power: r.powered, lit: r.lamps.map(l => l.on), task: B.T.run.task }; });
+    check('attic: no power, no lamp, and the box does nothing without the fuse', !dark.power && dark.lit.every(l => !l) && dark.task === 0, dark);
+    await shot('attic-1-dark', [620, 380, -60], [-300, 200, 60]);
+    const power = await page.evaluate(() => { B.go(B.T.goal().clone()); const held = B.T.stage().count(); B.run(0.2); B.go(B.T.goal().clone()); B.run(1); return { held, power: B.room().powered, task: B.T.run.task }; });
+    check('attic: the fuse brings the power back', power.held === '1/2' && power.power && power.task === 1, power);
+    const moths = await page.evaluate(() => { const lamp = B.room().lamps[0]; B.go(lamp.cord); const n = B.T.units().length; B.park = [-600, 300, 60]; B.run(12); const k = lamp.k, one = B.T.units()[0]; for (const u of B.T.units()) B.hit(u, 99); B.run(1); return { on: lamp.on, n, dimmed: k, dead: one.hp <= 0, after: lamp.k, task: B.T.run.task }; });
+    check('attic: a lamp brings moths, they smother it, and without them it shines again', moths.on && moths.n === 3 && moths.dimmed < 0.5 && moths.dead && moths.after === 1 && moths.task === 1, moths);
+    await page.evaluate(() => { B.go(B.room().lamps[1].cord); B.run(6); }); await shot('attic-2-moths', [180, 340, -10], [-60, 262, -230]);
+    const swat = await page.evaluate(() => { const n = B.T.units().length, c = B.T.run.crashes; B.state._graceTimer = 0; B.go(B.T.units()[0].group.position.clone(), 0.02); return { n, now: B.T.units().length, crashed: B.T.run.crashes - c, down: B.state._playerDown }; });
+    check('attic: a moth flown into is gone, the plane is not', swat.now === swat.n - 1 && !swat.crashed && !swat.down, swat);
+    const woken = await page.evaluate(() => { for (const u of B.T.units()) B.hit(u, 99); B.go(B.room().lamps[2].cord); for (const u of B.T.units()) B.hit(u, 99); B.run(0.2); const r = B.room(), was = r.lamps.every(l => !l.on); B.run(2); return { task: B.T.run.task, was, dark: r.lamps.every(l => l.k === 0), power: r.powered, hurt: B.hit(B.T.boss().unit, 5) }; });
+    check('attic: the third lamp wakes the bat; he puts the lights out, and in the dark nothing hurts him', woken.task === 2 && woken.was && woken.dark && !woken.power && woken.hurt === 0, woken);
+    const ways = await page.evaluate(async () => { // the plane chases him through the corners: he is never inside anything, nor hangs in one place
+        const park = B.park, { solidWorld } = await import('/src/world/solidWorld.js'), S = solidWorld().solids, g = B.bat().unit.group, last = g.position.clone(), P = [[-600, 280, 48], [600, 250, -10], [60, 250, 150], [-480, 250, -250], [420, 210, -200], [-200, 250, 150], [560, 210, 330], [-600, 200, -300]]; let inside = 0, still = 0, longest = 0;
+        for (let k = 0; k < 8; k++) for (let i = 0; i < 10; i++) { const a = P[k], b = P[(k * 3 + 1) % 8], f = i / 10; B.park = a.map((v, j) => v + (b[j] - v) * f); B.run(1); still = g.position.distanceTo(last) < 12 ? still + 1 : 0; longest = Math.max(longest, still); last.copy(g.position); if (S.hit(g.position.x, g.position.y, g.position.z, 38, 0)) inside++; }
+        B.park = park; return { inside, longest }; });
+    check('attic: the bat finds his way round the beams and the furniture', ways.inside === 0 && ways.longest <= 2, ways);
+    const vain = await page.evaluate(() => { const l = B.room().lamps[0]; B.bat().unit.group.position.set(-560, 200, 0); B.go(l.cord, 0.02); const on = l.on, stunned = B.bat().stunned; B.bat().unit.group.position.set(-560, 200, 0); for (let i = 0; i < 40; i++) { B.bat().unit.group.position.x = -560; B.run(0.1); } return { on, stunned, off: !l.on, whole: !l.broken }; });
+    check('attic: a lamp lit with him far away is wasted, but not lost', vain.on && !vain.stunned && vain.off && vain.whole, vain);
+    const lured = await page.evaluate(() => { const l = B.room().lamps[0]; B.bat().unit.group.position.set(l.at.x - 200, l.at.y - 60, l.at.z); B.go(l.cord, 0.05); B.run(0.3); const r = { stunned: B.bat().stunned, hurt: B.hit(B.bat().unit, 5) }; return r; });
+    await shot('attic-3-stunned', [470, 380, -150], [220, 330, 60]);
+    const burst = await page.evaluate(() => { B.run(9.5); const l = B.room().lamps[0]; return { broken: l.broken, stunned: B.bat().stunned, phase: B.bat().fight.index }; });
+    check('attic: near a lamp the light holds him and he can be hurt; when he comes to, that lamp is broken for good', lured.stunned && lured.hurt === 50 && burst.broken && !burst.stunned && burst.phase === 0, { ...lured, ...burst });
+    const ball = await page.evaluate(async () => { const b = B.bat(), l = B.room().lamps[1]; b.unit.group.position.set(l.at.x + 150, l.at.y, l.at.z + 60); B.go(l.cord, 0.05); B.hit(b.unit, 99); B.run(0.2); const phase = b.fight.index, broken = B.room().lamps.every(o => o.broken), knot = !!b.trigger?.() || !!B.T.boss().trigger(); await B.fire(B.T.goal()); let stuns = 0, was = false; for (let i = 0; i < 300; i++) { B.run(0.1); if (b.stunned && !was) stuns++; was = b.stunned; } return { phase, broken, knot, spinning: B.room().spinning, stuns, hp: b.unit.hp }; });
+    check('attic: the lamps are gone, and the spots of the mirror ball catch him again and again', ball.phase === 1 && ball.broken && ball.knot && ball.spinning && ball.stuns >= 2, ball);
+    await page.evaluate(() => { for (let i = 0; i < 200 && !B.bat().stunned; i++) B.run(0.1); }); await shot('attic-4-ball', [330, 330, -290], [-60, 280, 60]);
+    const night = await page.evaluate(() => { // from the middle of the room, straight at the skylight: is there glass before anything else, and are there boards behind it?
+        B.sky = () => { const leaf = B.room().skylight, seen = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; }, own = o => { for (; o; o = o.parent) if (o === leaf) return true; return false; };
+            let root = leaf; while (root.parent) root = root.parent; root.updateMatrixWorld(true);
+            const look = x => { const eye = new THREE.Vector3(x, 280, 130), to = new THREE.Vector3(0, 80, 120).normalize(), hits = new THREE.Raycaster(eye, to, 1, 700).intersectObject(root, true).filter(h => h.object.isMesh && seen(h.object)); return { sky: hits.some(h => own(h.object)), boards: hits.some(h => !own(h.object) && h.object.geometry.type === 'PlaneGeometry') }; };
+            return { view: look(150).sky, boards: look(150).boards, beside: look(300).boards, angle: leaf.children[0].rotation.x }; };
+        return B.sky(); });
+    const dawn = await page.evaluate(async () => { const b = B.bat(); for (let i = 0; i < 200 && b.fight.index === 1; i++) { if (b.stunned) B.hit(b.unit, 99); B.run(0.1); } B.run(1.5); const r = { phase: b.fight.index, ball: B.room().dropped, before: B.hit(b.unit, 1) }; await B.fire(B.T.goal()); B.run(4); return { ...r, ...B.sky(), dawn: B.room().dawn, hurt: B.hit(b.unit, 1), stunned: b.stunned }; });
+    check('attic: the skylight is an opening in the boards with its leaf in it; the leaf swings out over the roof and stays in sight', night.view && !night.boards && night.beside && night.angle === 0 && dawn.view && !dawn.boards && dawn.angle < -0.9 && dawn.angle > -1.2, { night, dawn });
+    check('attic: the ball is down and only the open skylight bares him, for good', dawn.phase === 2 && dawn.ball && dawn.before === 0 && dawn.dawn === 1 && dawn.hurt === 10 && !dawn.stunned, dawn);
+    await shot('attic-6-skylight', [-40, 250, 40], [120, 410, 250]);
+    await shot('attic-5-dawn', [-300, 330, -240], [180, 260, 160]);
+    const over = await page.evaluate(() => { B.hit(B.bat().unit, 999); B.run(1); return { done: B.T.run.done, left: B.airUnits.length }; });
+    check('attic: the mission ends with him', over.done && over.left === 0, over);
+    await page.context().close();
+}
+
+/** The workshop's chain: the switch, the charger, the train and its points, the crane, and what each does to the Driller. */
+async function workshop() {
+    const { page, shot } = await bench('workshop');
+    await page.evaluate(() => { Object.assign(B, { shop: () => B.T.run.room.shop, swat() { for (const u of B.airUnits) if (!u.isBoss && u.hp > 0) B.hit(u, 99); },
+        clear(sec) { for (let i = 0; i < sec * 4; i++) { B.swat(); B.run(0.25); } }, // the same with every śrubodron shot as it comes
+        async fire(at) { const { bullets } = await import('/src/entities/registry.js'), s = Object.assign(new THREE.Object3D(), { life: 5, velocity: new THREE.Vector3(), userData: {} }); s.position.copy(at); bullets.push(s); B.T.boss().tick(1); bullets.splice(bullets.indexOf(s), 1); } }); B.park = [-560, 440, 420]; });
+    const off = await page.evaluate(() => { B.run(4); return { on: B.shop().on, charge: B.shop().charge, units: B.airUnits.length }; });
+    check('workshop: nothing charges before the switch is thrown', !off.on && off.charge === 0 && off.units === 0, off);
+    await shot('workshop-1-off', [-560, 460, 440], [200, 180, -100]);
+    const charge = await page.evaluate(async () => { await B.shoot(B.T.goal().clone()); B.run(8); const n = B.airUnits.length, brake = B.shop().brake, was = B.shop().charge; B.run(1); const slow = B.shop().charge - was; B.swat(); B.run(0.2); const then = B.shop().charge; B.run(1); return { on: B.shop().on, n, brake, slow, fast: B.shop().charge - then }; });
+    await page.evaluate(() => { B.clear(0.1); });
+    check('workshop: śrubodrons at the charger hold it up, and without them it is quick', charge.on && charge.n === 4 && charge.brake > 0.6 && charge.fast > 2 * charge.slow, charge);
+    const lost = await page.evaluate(() => { for (let i = 0; i < 200 && B.T.run.task === 0; i++) B.clear(0.25); const task = B.T.run.task; for (let i = 0; i < 160 && B.shop().train.branch < 0; i++) B.clear(0.25); B.clear(2.5); return { task, branch: B.shop().train.branch, x: B.shop().engine.position.x }; });
+    await shot('workshop-2-siding', [300, 330, 20], [390, 225, 180]);
+    const back = await page.evaluate(async () => { await B.shoot(B.T.goal().clone()); for (let i = 0; i < 80 && B.shop().train.branch >= 0; i++) B.clear(0.25); const d = B.shop().train.d; B.clear(3); return { set: B.shop().route[0], branch: B.shop().train.branch, went: B.shop().train.d - d }; });
+    check('workshop: at a point set wrong the train runs into the siding, backs out, and then takes the loop', lost.task === 1 && lost.branch === 0 && lost.x > 250 && back.set && back.branch === -1 && back.went > 100, { ...lost, ...back });
+    const held = await page.evaluate(async () => { for (let i = 0; i < 2; i++) { while (!B.T.units().some(u => !u.label)) B.clear(0.25); await B.shoot(B.T.goal().clone()); } for (let i = 0; i < 160 && !B.T.units().some(u => u.label); i++) B.run(0.25); B.run(9); const d = B.shop().train.d; B.run(1); return { brake: B.shop().brake, slow: B.shop().train.d - d }; });
+    await shot('workshop-3-nuts', [190, 330, 30], [300, 240, -160]);
+    check('workshop: śrubodrons hold the train up', held.brake > 0.6 && held.slow < 35, held);
+    const home = await page.evaluate(() => { for (let i = 0; i < 200 && B.T.run.task === 1; i++) B.clear(0.25); B.run(0.2); return { task: B.T.run.task, armed: B.shop().armed, route: B.shop().route}; });
+    check('workshop: with the points set the train brings the battery to the crane', home.task === 2 && home.armed && home.route.every(Boolean), home);
+    const steel = await page.evaluate(() => { B.run(3); const b = B.T.boss(); return { phase: b.fight.index, shell: B.hit(b.body, 5), motor: B.hit(b.unit, 5), pack: B.hit(b.pack.unit, 5), trigger: !!b.trigger() }; });
+    check('workshop: the Driller is steel, his battery is not', steel.phase === 0 && steel.shell === 0 && steel.motor === 0 && steel.pack === 50 && !steel.trigger, steel);
+    await shot('workshop-4-driller', [-60, 400, 120], [260, 310, -40]);
+    const stuck = await page.evaluate(() => { const b = B.T.boss(), g = b.body.group.position; B.hit(b.pack.unit, 999); B.run(2); const x = g.x, z = g.z; B.run(3); return { phase: b.fight.index, moved: Math.hypot(g.x - x, g.z - z), motor: B.hit(b.unit, 5), trigger: !!b.trigger() }; });
+    check('workshop: without it he stands still, and only the crane can go on', stuck.phase === 1 && stuck.moved < 1 && stuck.motor === 0 && stuck.trigger, stuck);
+    const hung = await page.evaluate(async () => { const b = B.T.boss(); await B.fire(b.trigger().at); for (let i = 0; i < 60 && b.fight.index === 1; i++) B.run(0.25); B.run(1); return { phase: b.fight.index, held: B.shop().holding, height: b.unit.group.position.y + 50, shell: B.hit(b.body, 1), motor: B.hit(b.unit, 5) }; });
+    check('workshop: the magnet lifts him off his truck and bares the motor', hung.phase === 2 && hung.held && hung.height > 250 && hung.shell === 0 && hung.motor === 50, hung);
+    await shot('workshop-5-hook', [-250, 330, 200], [0, 390, 0]);
+    const over = await page.evaluate(() => { B.hit(B.T.boss().unit, 999); B.run(1); return { done: B.T.run.done, left: B.airUnits.length }; });
+    check('workshop: the mission ends with him', over.done && over.left === 0, over);
+    await page.context().close();
+}
+
+/** The kitchen's chain: the steam and what takes it away, the pots in time and too late, and the Mixer's plug and motor. */
+async function kitchen() {
+    const { page, shot } = await bench('kitchen');
+    await page.evaluate(() => { Object.assign(B, { k: () => B.T.run.room.kitchen, swat() { for (const u of B.airUnits) if (!u.isBoss && u.hp > 0) B.hit(u, 99); },
+        async fire(at) { const { bullets } = await import('/src/entities/registry.js'), s = Object.assign(new THREE.Object3D(), { life: 5, velocity: new THREE.Vector3(), userData: {} }); s.position.copy(at); bullets.push(s); B.T.boss().tick(1); bullets.splice(bullets.indexOf(s), 1); } }); B.park = [300, 400, -420]; });
+    await page.evaluate(() => B.run(1)); await shot('kitchen-1-steam', [300, 420, -420], [-100, 300, 300]);
+    const steam = await page.evaluate(async () => { const { scene } = await import('/src/core/scene.js'), fog = [scene.fog.density]; for (let i = 0; i < 3; i++) { await B.shoot(B.T.units().find(u => u.hp > 0).group.position.clone()); B.run(2.4); fog.push(scene.fog.density); } return { fog, task: B.T.run.task, vents: B.k().vents }; });
+    check('kitchen: kettle, window and hood each take a third of the steam', steam.fog.every((d, i) => !i || d < steam.fog[i - 1] - 0.0008) && steam.fog[3] < 0.0003 && steam.task === 1 && Object.values(steam.vents).every(Boolean), steam);
+    const hood = await page.evaluate(() => { const p = { x: 0, y: 350, z: 520 }, q = { x: 0, y: 350, z: 100 }; B.k().draft(p, 1); B.k().draft(q, 1); return { over: p.y - 350, away: q.y - 350 }; });
+    check('kitchen: from now on the hood pulls at what flies over the stove', hood.over > 20 && hood.away === 0, hood);
+    const saved = await page.evaluate(async () => { const { pots } = B.k(), crew = () => B.airUnits.length; await B.shoot(pots[0].knobAt); const heat = pots[2].heat; B.run(1); const fast = pots[2].heat - heat; return { lit: pots.map(o => o.lit), crew: crew(), fast, spilt: pots[0].spilt }; });
+    check('kitchen: a burner turned off in time saves the pot, sends one pierog, and heats the others faster', !saved.lit[0] && saved.lit[1] && !saved.spilt && saved.crew === 1 && saved.fast > 1.05 / 42, saved);
+    const late = await page.evaluate(() => { B.swat(); for (let i = 0; i < 160 && !B.k().pots[1].spilt; i++) B.run(0.25); B.run(1.5); const at = { x: -168, y: -50 + 325, z: 520 }; return { spilt: B.k().pots.map(o => o.spilt), crew: B.airUnits.length, here: B.k().scalds(at, 4), there: B.k().scalds({ ...at, x: 60 }, 4), above: B.k().scalds({ ...at, y: -50 + 400 }, 4) }; });
+    check('kitchen: too late it boils over: three pierogi, and that part of the stove is scalding', late.spilt[1] && !late.spilt[0] && late.crew === 3 && late.here && !late.there && !late.above, late);
+    await shot('kitchen-2-spill', [-300, 440, 150], [-60, 330, 540]);
+    const boss = await page.evaluate(async () => { for (const i of [2, 3]) if (B.k().pots[i].lit) { await B.shoot(B.k().pots[i].knobAt); B.run(0.2); } for (let i = 0; i < 20 && B.T.run.task === 1; i++) { B.swat(); B.run(0.3); } const task = B.T.run.task; B.run(3); const b = B.T.boss(); return { task, still: B.k().pots[1].spilt, shell: B.hit(b.body, 5), motor: B.hit(b.unit, 5), tool: B.hit(b.tools[0].unit, 5) }; });
+    check('kitchen: the Mixer: enamel and motor take nothing, its tools do; the spilt soup stays', boss.task === 2 && boss.still && boss.shell === 0 && boss.motor === 0 && boss.tool === 50, boss);
+    await shot('kitchen-3-mixer', [-160, 410, 330], [0, 370, -60]);
+    const plug = await page.evaluate(async () => { const b = B.T.boss(); for (const o of b.tools) B.hit(o.unit, 999); B.run(1); const before = { phase: b.fight.index, motor: B.hit(b.unit, 5), trigger: !!b.trigger() }; await B.fire(b.trigger().at); B.run(0.2); let open = 0, shut = 0; for (let i = 0; i < 40; i++) { B.run(0.5); if (B.hit(b.unit, 0.1) > 0) open++; else shut++; } return { before, phase: b.fight.index, open, shut }; });
+    check('kitchen: only the plug goes on; unplugged it opens its head now and then, and only then can it be hurt', plug.before.phase === 1 && plug.before.motor === 0 && plug.before.trigger && plug.phase === 2 && plug.open > 8 && plug.shut > 5, plug);
+    await page.evaluate(() => { for (let i = 0; i < 60 && !(B.hit(B.T.boss().unit, 0.01) > 0); i++) B.run(0.25); B.run(0.5); }); await shot('kitchen-4-motor', [-330, 430, 120], [0, 380, -110]);
+    const over = await page.evaluate(() => { for (let i = 0; i < 60 && B.T.boss().unit.hp > 0; i++) { B.hit(B.T.boss().unit, 999); B.run(0.25); } B.run(1); return { done: B.T.run.done, left: B.airUnits.length }; });
+    check('kitchen: the mission ends with it', over.done && over.left === 0, over);
+    await page.context().close();
+}
+
+/** The tree house's chain: the winch and who gnaws at it, the bell and its shutters, and what each treasure does once it is back. */
+async function treehouse() {
+    const { page, shot } = await bench('treehouse');
+    await page.evaluate(() => { Object.assign(B, { hut: () => B.T.run.room.hut, swat() { for (const u of [...B.airUnits]) if (!u.isBoss && u.hp > 0) B.hit(u, 99); },
+        /** The plane in one spot for a moment. */ async at(p) { const { simulate } = await import('/src/game/simulation.js'); B.plane.position.copy(p); B.state.planeHP = 100; simulate(1); } }); B.park = [-430, 440, -160]; });
+    const wind = await page.evaluate(async () => { B.run(1); const crank = B.T.units()[0].group.position.clone(), n = [B.airUnits.length]; await B.shoot(crank); const once = B.hut().level; n.push(B.airUnits.length); B.run(9); const kept = B.hut().level; for (let i = 0; i < 40 && B.hut().level; i++) B.run(1); return { once, n, kept, slipped: B.hut().level, task: B.T.run.task }; });
+    check('tree house: a turn of the crank brings more ants; left alone at the winch they gnaw until the ladder runs back', wind.once === 1 && wind.n[1] === wind.n[0] + 2 && wind.kept === 1 && wind.slipped === 0 && wind.task === 0, wind);
+    await shot('treehouse-1-ants', [-60, 230, -90], [30, 60, -400]);
+    const shut = await page.evaluate(async () => { const crank = B.T.units()[0].group.position.clone(), n = B.airUnits.length; await B.shoot(crank); const again = B.airUnits.length - n; for (let i = 0; i < 2; i++) { B.swat(); B.run(4); await B.shoot(crank); } const lid = B.hut().shut; B.swat(); B.run(5); return { again, lid, shut: B.hut().shut, task: B.T.run.task }; });
+    check('tree house: a turn done twice brings nobody; after three the lid falls shut and the stage is over', shut.again === 0 && !shut.lid && shut.shut && shut.task === 1, shut);
+    const waves = []; for (let i = 0; i < 3; i++) {
+        waves.push(await page.evaluate(async i => { const armed = B.T.units().length === 1, crew = B.airUnits.length; await B.shoot(B.T.units()[0].group.position.clone()); B.run(3); return { armed, crew, open: B.hut().shutters.map(o => o.k > 0.9), came: B.airUnits.length, i }; }, i));
+        if (i === 1) { await shot('treehouse-2-paper', [330, 430, -300], [-160, 390, 420]); waves[1].rammed = await page.evaluate(async () => { const u = B.airUnits.find(o => o.hp > 0), n = B.airUnits.length; await B.at(u.group.position); return { n: n - B.airUnits.length, alive: !B.state._playerDown }; }); }
+        await page.evaluate(() => { B.swat(); B.run(0.5); });
+    }
+    check('tree house: the bell opens one shutter after the other, for good, and is still while its wave lives', waves.every((w, i) => w.armed && !w.crew && w.came === [3, 5, 6][i] && w.open.every((o, k) => o === (k <= i))), waves);
+    check('tree house: a paper plane flown into is gone, the plane is not', waves[1].rammed.n >= 1 && waves[1].rammed.alive, waves[1].rammed);
+    const drop = await page.evaluate(() => { B.run(3); const b = B.T.boss(), u = b.unit; let all = 0; for (let i = 0; i < 20; i++) all += B.hit(u, 5); B.run(0.1); const lies = !!b.item(), more = B.hit(u, 5), hp = u.hp; for (let i = 0; i < 60 && b.item(); i++) B.run(0.5); return { task: B.T.run.task, all, max: b.maxHp, lies, more, stolen: !b.item(), healed: u.hp - hp, phase: b.fight.index }; });
+    check('tree house: hurt by a third the Magpie drops the torch; left lying she takes it back and gets her breath', drop.task === 2 && Math.abs(drop.all - drop.max / 3) < 1 && drop.lies && drop.more === 0 && drop.stolen && drop.healed > 50 && drop.phase === 0, drop);
+    await shot('treehouse-3-magpie', [0, 420, -60], [400, 330, 40]);
+    const back = i => page.evaluate(async i => { const b = B.T.boss(); for (let k = 0; k < 30; k++) B.hit(b.unit, 5); B.run(0.1); const first = b.trigger(); await B.at(first.at); const held = b.item().held; await B.at(new THREE.Vector3(-420, 330, -200)); await B.at(b.trigger().at); B.run(0.1); return { held, phase: b.fight.index, fixed: !!b.fixed[i] }; }, i);
+    const torch = await back(0), glare = await page.evaluate(() => { const b = B.T.boss(); let n = 0; for (let i = 0; i < 80; i++) { B.run(0.25); if (b.dazzled()) n++; } return n; });
+    check('tree house: the torch back on its peg dazzles her now and then', torch.held && torch.phase === 1 && torch.fixed && glare > 8 && glare < 70, { torch, glare });
+    const sling = await back(1), pelted = await page.evaluate(() => { const u = B.T.boss().unit, hp = u.hp; B.run(9); return hp - u.hp; });
+    check('tree house: the slingshot back on its peg shoots at her by itself', sling.held && sling.phase === 2 && sling.fixed && pelted >= 16, { sling, pelted });
+    await shot('treehouse-4-shelf', [-180, 350, -240], [-440, 300, -540]);
+    const over = await page.evaluate(() => { B.hit(B.T.boss().unit, 999); B.run(1); return { done: B.T.run.done, left: B.airUnits.length }; });
+    check('tree house: the mission ends with her', over.done && over.left === 0, over);
+    await page.context().close();
+}
+
+/** The classroom's chain: what each pile of books does to lap two, what the time does to the Globe, and its three layers. */
+async function classroom() {
+    const { page, shot } = await bench('classroom');
+    /** Fly the race: from hoop to hoop at one a second; `fell`: the piles to shoot down on lap one. */
+    const race = (page, fell, pause) => page.evaluate(async ([fell, pause]) => {
+        const { simulate } = await import('/src/game/simulation.js'), room = () => B.T.run.room.class, seen = []; B.park = [-560, 520, 480]; B.run(0.5); await B.shoot(B.T.goal()); const books = B.T.units(); for (const i of fell) await B.shoot(books[i].group.position.clone());
+        for (let i = 0; i < 20 && B.T.run.task === 0; i++) { B.run(pause); if (B.T.run.task) break; seen.push(B.T.goal().toArray().map(Math.round)); B.plane.position.copy(B.T.goal()); simulate(1); }
+        const at = { x: 0, y: 200, z: 70 }; return { hoops: seen.length, short: seen.some(q => Math.abs(q[0]) < 5), high: seen.some(q => q[1] > 440), piles: room().piles.map(o => o.down), plates: room().plates, clock: Math.round(room().clock), task: B.T.run.task, blocks: room().blocks(at, 4) };
+    }, [fell, pause]);
+    const stands = await page.evaluate(() => { B.run(0.5); const r = B.T.run.room.class; return { books: r.blocks({ x: 0, y: 200, z: 70 }, 4), above: r.blocks({ x: 0, y: 380, z: 70 }, 4), bell: B.T.stage().count() }; });
+    check('classroom: a pile of books is as hard as a wall, up to its top', stands.books && !stands.above, stands);
+    await shot('classroom-1-race', [560, 480, 470], [-200, 180, -350]);
+    const quick = await race(page, [0, 1], 2);
+    check('classroom: both piles shot down: a short cut, no detour, and a fast lap means four plates', quick.hoops === 11 && quick.short && !quick.high && quick.plates === 4 && quick.task === 1 && !quick.blocks, quick);
+    const other = await bench('classroom'), slow = await race(other.page, [], 12.5); await other.page.context().close();
+    check('classroom: left standing, one pile bars the way and the other falls on the last hoop; a slow race means eight plates', slow.hoops === 12 && !slow.short && slow.high && slow.plates === 8, slow);
+    const crust = await page.evaluate(() => { B.park = [-470, 440, 330]; B.run(5); const b = B.T.boss(), n = b.plates.length, ball = B.hit(b.unit, 5), plate = B.hit(b.plates[0].unit, 5); return { n, ball, plate, phase: b.fight.index }; });
+    check('classroom: the Globe has as many plates as the race left it, and only they can be hurt', crust.n === 4 && crust.ball === 0 && crust.plate === 50 && crust.phase === 0, crust);
+    await shot('classroom-2-globe', [-60, 430, -260], [0, 350, 100]);
+    const mantle = await page.evaluate(() => { const b = B.T.boss(); for (const o of b.plates) B.hit(o.unit, 99); B.run(1); let open = 0, shut = 0; for (let i = 0; i < 80; i++) { B.run(0.25); const f = b.faces(), n = B.hit(b.unit, 0.01); if (f !== n > 0) return { wrong: i }; if (f) open++; else shut++; } return { phase: b.fight.index, open, shut }; });
+    check('classroom: the mantle can only be hurt through its slot', mantle.phase === 1 && mantle.open > 8 && mantle.shut > 8, mantle);
+    const gape = await page.evaluate(() => { const b = B.T.boss(); for (let i = 0; i < 400 && b.fight.index < 2; i++) { B.run(0.1); B.hit(b.unit, 5); } let open = 0, shut = 0; for (let i = 0; i < 80; i++) { B.run(0.25); if (b.open()) open++; else shut++; } return { phase: b.fight.index, shots: B.hit(b.unit, 50), open, shut }; });
+    check('classroom: then it gapes and closes, and shots do nothing', gape.phase === 2 && gape.shots === 0 && gape.open > 20 && gape.shut > 15, gape);
+    await page.evaluate(() => { for (let i = 0; i < 80 && !B.T.boss().open(); i++) B.run(0.1); B.run(1); }); await shot('classroom-3-core', [-60, 430, -260], [0, 330, 40]);
+    const over = await page.evaluate(async () => { const { simulate } = await import('/src/game/simulation.js'); B.plane.position.copy(B.T.boss().trigger().at); simulate(1); const alive = !B.state._playerDown; B.run(1); return { done: B.T.run.done, alive, left: B.airUnits.length }; });
+    check('classroom: flown into, the core ends the mission and the plane is whole', over.done && over.alive && over.left === 0, over);
+    await page.context().close();
+}
+
+const guard = (name, job) => job.catch(e => check(name, false, String(e.message ?? e).slice(0, 500)));
+const CHAINS = { bathroom, attic, workshop, kitchen, treehouse, classroom }, only = process.argv.find(a => a.startsWith('--only='))?.slice(7).split(',');
+await Promise.all(Object.entries(CHAINS).filter(([place]) => !only || only.includes(place)).flatMap(([place, chain]) => [guard(`${place} mission`, mission(place, place === 'classroom' ? 2 : 3)), guard(`${place} chain`, chain())]));
+check('no page errors', !errors.length, errors.length ? errors.slice(0, 5) : undefined);
+await browser.close();
+console.log(failures ? `${failures} failed` : 'all passed');
+process.exit(failures ? 1 : 0);

@@ -36,6 +36,7 @@ import { createExplosion } from '../effects/effects.js';
 import { onHook, runHooks } from '../game/hooks.js';
 import { setRules } from '../game/rules.js';
 import { BOSS_TYPES, aimVector, applyRemoteFx, bossSnapshot, bossStatus, captureBossFx, clearRemoteBossFx, dismissBoss, drainBossFx, faceAim, setBossPilots, setRemoteBossStatus, shareBossReward, spawnBoss } from '../entities/bosses.js';
+import { createPhases } from '../entities/bossPhases.js';
 import { applyMinionSnapshot, clearMinionGhosts, hitMinion, minionSnapshot, setMinionTargets, shakeOff, updateMinionGhosts } from '../entities/minions.js';
 import { BOSS_KINDS, BOSS_RULES, LIMITS, MSG } from '../net/protocol.js';
 import { isHost, net, netSend, onNet } from '../net/net.js';
@@ -44,10 +45,11 @@ import { curMode } from './modeState.js';
 
 const SEND_MS = 100, RETRY_MS = 500;
 let hosting = null, sendTimer = 0, proxy = null, proxyWasUp = false;
-// The run's boss this page is to spawn once it hosts: { kind, opts: spawnBoss's options, reborn } — see the header
+// The run's boss this page is to spawn once it hosts: { kind, opts: spawnBoss's options } — see the header
 let want = null, inBossWave = false, retryIn = 0;
 const hits = [], events = [];
 const flareAt = new Map();
+const PHASE_EVENTS = new Set(['part', 'stage', 'guard', 'blocked']);
 const _v = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
 
 const pay = xp => { if (!xp || state.isGameOver) return; state.score += xp; scoreElement.textContent = state.score; addXP(xp); };
@@ -63,13 +65,13 @@ function freshBoss(m) {
     if (!kind) return null;
     const most = 1 + BOSS_RULES.hpMulPerHuman * (LIMITS.maxPlayers - 1), factor = Number.isFinite(m.hpMul) ? Math.min(most, Math.max(1, m.hpMul)) : 1;
     const target = Math.round(BOSS_TYPES[kind].hp * factor);
-    return { kind, opts: { hp: target, maxHp: target, escape: false }, reborn: false };
+    return { kind, opts: { hp: target, maxHp: target, escape: false } };
 }
 /** The boss as the server holds it (HOST boss, WELCOME.boss): the next host carries on at exactly that HP (D-25). */
 function heldBoss(b) {
     const kind = b && typeof b === 'object' ? poolKind(b.kind) : null;
     if (!kind || !Number.isFinite(b.hp) || !Number.isFinite(b.maxHp)) return null;
-    return { kind, opts: { hp: b.hp, maxHp: b.maxHp, escape: false }, reborn: b.reborn === true };
+    return { kind, opts: { hp: b.hp, maxHp: b.maxHp, escape: false, reborn: b.reborn === true } }; // a phoenix that has risen once does not rise again for the next host
 }
 /** A WAVE (or WELCOME.run): a boss wave that begins arms `want` once; any other state of the run drops it. */
 function noteWave(m) {
@@ -85,7 +87,6 @@ function spawnWanted(rawDelta) {
     if (bossStatus()) return; // one boss at a time: whatever is up goes first
     const au = spawnBoss(want.kind, want.opts);
     if (!au) return;
-    if (want.reborn) au.boss.reborn = true; // a phoenix that has risen once does not rise again for the next host
     want = null; retryIn = 0;
 }
 /** A host pilot id → ours: the host calls its own plane 'local'. */
@@ -116,7 +117,8 @@ function setHosting(on) {
     } else {
         setBossPilots(pilots, null); // visual homing toward the right plane
         setMinionTargets(null, null);
-        setRemoteBossStatus(() => (proxy ? { kind: proxy.kind, name: proxy.boss.def.name, title: proxy.boss.def.title, color: proxy.boss.def.color, hp: proxy.hp, maxHp: proxy.maxHp, enraged: proxy.enraged, phase: proxy.phase, position: proxy.group.position } : null));
+        setRemoteBossStatus(() => (proxy ? { kind: proxy.kind, name: proxy.boss.def.name, title: proxy.boss.def.title, color: proxy.boss.def.color, hp: proxy.hp, maxHp: proxy.maxHp, enraged: proxy.enraged, phase: proxy.phase, position: proxy.group.position,
+            note: proxy.phases.note(), guarded: proxy.phases.guarded, marks: proxy.phases.marks() } : null));
     }
 }
 
@@ -133,12 +135,16 @@ function makeProxy(s) {
     };
     proxy.group.position.copy(proxy.to); proxy.group.rotation.y = s.ry;
     airUnits.push(proxy);
+    // Its phases (entities/bossPhases.js): the parts are targets here too, and hits on them name the part
+    const mine = proxy;
+    proxy.phases = createPhases(proxy, model, { send: (p, amount, w) => netSend(MSG.BOSS_HIT, { dmg: +amount.toFixed(2), w, p }), on: (event, text) => runHooks('bossEvent', event, mine, text) });
     runHooks('bossEvent', 'spawn', proxy);
 }
 function clearProxy() {
     if (!proxy) return;
     const i = airUnits.indexOf(proxy); if (i >= 0) airUnits.splice(i, 1);
     scene.remove(proxy.group);
+    proxy.phases.clear();
     if (proxy.beam) scene.remove(proxy.beam.warn, proxy.beam.mesh);
     proxy = null;
     clearRemoteBossFx();
@@ -149,6 +155,7 @@ function updateProxyState(s) {
     if (!proxy) makeProxy(s);
     Object.assign(proxy, { hp: s.hp, maxHp: s.maxHp, phase: s.phase, enraged: s.enraged, ry: s.ry, pt: s.pt ?? 0 });
     Object.assign(proxy.boss, { charge: s.charge, attack: s.attack, enraged: s.enraged, walking: s.walking, rewardXp: s.xp });
+    proxy.phases.apply(s.ph);
     proxy.to.set(...s.p);
     proxy.beamState = s.beam;
 }
@@ -162,6 +169,7 @@ function animateProxy(dt) {
     g.rotation.y += dy * Math.min(1, 0.2 * dt);
     proxy.model.animate(proxy.t, proxy.boss);
     faceAim(proxy.model, aimVector(g.rotation.y, proxy.pt ?? 0, _aim)); // the head points where the host's boss aims
+    proxy.phases.step(dt); proxy.phases.follow();
     // The beam, as the host has it
     const bs = proxy.beamState, shape = bs ? `${bs.w ?? 5}:${bs.cone ? 1 : 0}` : null;
     if (bs && proxy.beam && proxy.beam.shape !== shape) { scene.remove(proxy.beam.warn, proxy.beam.mesh); proxy.beam = null; } // beam ↔ fire breath
@@ -189,7 +197,7 @@ export function startPlot() {
     onNet(MSG.FIRE, m => { if (m.w === 'flare') flareAt.set(m.from, performance.now()); });
     // Host side
     onHook('bossEvent', (event, au) => {
-        if (!hosting || au === proxy) return;
+        if (!hosting || au === proxy || PHASE_EVENTS.has(event)) return; // the others see the phases in the boss's state
         events.push([event]);
         if (event === 'defeat' && !inRun()) pay(au.boss.rewardXp); // shared: the host's own share (hits.js paid nobody); a wave run's boss is paid by the server
     });
@@ -197,7 +205,7 @@ export function startPlot() {
         if (!hosting) return;
         const au = airUnits.find(a => a.isBoss && a.hp > 0);
         if (!au || !(m.dmg > 0)) return;
-        const h = beginHits(m.w, { remote: true }); h.damage(au, m.dmg); h.finish();
+        const h = beginHits(m.w, { remote: true }); h.damage(au.boss.phases.partFor(Number.isInteger(m.p) ? m.p : null) ?? au, m.dmg); h.finish(); // p: the part it struck
     });
     onNet(MSG.MINION_ACT, m => { if (!hosting) return; if (m.hit != null) hitMinion(m.hit); if (m.shake) shakeOff(m.from); });
     // The others

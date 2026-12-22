@@ -4,6 +4,8 @@
  *   vignette  the screen edges pulse in the boss's colour for a few seconds
  *   frame     top centre while it lives: name, title, distance with a bearing arrow, a segmented HP bar whose lost
  *             part trails behind the fill, the 50 % mark where it turns ENRAGED, and its HP
+ *   note      what has to be shot now, while the boss is guarded (entities/bossPhases.js); it flashes on a hit that did
+ *             nothing. White marks on the bar: where the stages of the fight meet
  *   endings   "DEFEATED +XP" or "ESCAPED"
  */
 import { onHook } from '../game/hooks.js';
@@ -17,6 +19,7 @@ frame.id = 'boss-frame'; frame.hidden = true; frame.setAttribute('role', 'status
 frame.innerHTML = `
     <div class="bf-head"><span class="bf-skull">☠</span><span class="bf-name"></span><span class="bf-title"></span><span class="bf-dist"><span class="bf-arrow">▲</span><span class="bf-km"></span></span></div>
     <div class="bf-bar"><div class="bf-lag"></div><div class="bf-fill"></div><div class="bf-mark"></div></div>
+    <div class="bf-note" hidden></div>
     <div class="bf-foot"><span class="bf-phase"></span><span class="bf-hp"></span></div>`;
 document.body.appendChild(frame);
 const alertEl = document.createElement('div');
@@ -27,7 +30,8 @@ vignette.id = 'boss-vignette';
 document.body.appendChild(vignette);
 
 const $ = s => frame.querySelector(s);
-const nameEl = $('.bf-name'), titleEl = $('.bf-title'), kmEl = $('.bf-km'), arrowEl = $('.bf-arrow'), fill = $('.bf-fill'), lag = $('.bf-lag'), phaseEl = $('.bf-phase'), hpEl = $('.bf-hp');
+const nameEl = $('.bf-name'), titleEl = $('.bf-title'), kmEl = $('.bf-km'), arrowEl = $('.bf-arrow'), fill = $('.bf-fill'), lag = $('.bf-lag'), phaseEl = $('.bf-phase'), hpEl = $('.bf-hp'), noteEl = $('.bf-note'), bar = $('.bf-bar');
+let flashedAt = -Infinity, marksKey = '';
 let lagPct = 100, alertTimer = 0, shown = '';
 const _f = new THREE.Vector3();
 
@@ -55,7 +59,7 @@ function pulseVignette(color, seconds = 3) {
     setTimeout(() => vignette.classList.remove('on'), seconds * 1000);
 }
 
-onHook('bossEvent', (event, au) => {
+onHook('bossEvent', (event, au, text) => {
     const b = au.boss, d = b.def, at = whereIs(au.group.position);
     if (event === 'spawn') {
         playSiren(); setTimeout(playBossRoar, 1400);
@@ -66,6 +70,12 @@ onHook('bossEvent', (event, au) => {
         playBossRoar();
         showAlert('enrage', `<div class="ba-name">${d.name} IS ENRAGED</div><div class="ba-line">faster attacks · finish it!</div>`, d.color, 2.8);
         pulseVignette(d.color, 1.8);
+    } else if (event === 'stage' || event === 'guard') { // a phase is over; or the boss puts up its next guard
+        if (event === 'stage') playBossRoar();
+        showAlert('enrage', `<div class="ba-name">${event === 'stage' ? text : 'SHIELDED AGAIN'}</div><div class="ba-line">${event === 'stage' ? 'now strike!' : text}</div>`, d.color, 2.6);
+        pulseVignette(d.color, 1.2);
+    } else if (event === 'blocked') { // a hit that did nothing: the line that says what to shoot flashes
+        if (performance.now() - flashedAt > 700) { flashedAt = performance.now(); noteEl.classList.remove('flash'); void noteEl.offsetWidth; noteEl.classList.add('flash'); }
     } else if (event === 'reborn') {
         playRebirth(); setTimeout(playBossRoar, 450);
         showAlert('enrage', `<div class="ba-kicker">🔥 FROM THE ASHES 🔥</div><div class="ba-name">${d.name} IS REBORN</div><div class="ba-line">it will not rise a third time — finish it!</div>`, d.color, 3.5);
@@ -90,9 +100,19 @@ export function updateBossHud(rawDelta) {
     if (shown !== s.name) { shown = s.name; nameEl.textContent = s.name; titleEl.textContent = s.title; frame.style.setProperty('--boss', s.color); }
     const pct = Math.max(0, (s.hp / s.maxHp) * 100);
     lagPct = Math.max(pct, lagPct - rawDelta * 18); // the lost HP drains behind the fill
+    // Its phases (entities/bossPhases.js): what to shoot now, and where on the bar the stages meet
+    const note = s.note ?? '';
+    if (noteEl.textContent !== note) { noteEl.textContent = note; noteEl.hidden = !note; }
+    frame.classList.toggle('guarded', !!s.guarded);
+    const key = (s.marks ?? []).join();
+    if (key !== marksKey) {
+        marksKey = key;
+        bar.querySelectorAll('.bf-stage').forEach(e => e.remove());
+        for (const m of s.marks ?? []) { const e = document.createElement('div'); e.className = 'bf-stage'; e.style.left = `${m * 100}%`; bar.appendChild(e); }
+    }
     fill.style.width = `${pct}%`; lag.style.width = `${lagPct}%`;
     frame.classList.toggle('enraged', s.enraged);
-    phaseEl.textContent = s.phase === 'emerge' ? 'EMERGING' : s.enraged ? 'ENRAGED' : '';
+    phaseEl.textContent = s.phase === 'emerge' ? 'EMERGING' : `${s.guarded ? 'SHIELDED' : ''}${s.guarded && s.enraged ? ' · ' : ''}${s.enraged ? 'ENRAGED' : ''}`;
     hpEl.textContent = `${Math.ceil(s.hp)} / ${s.maxHp}`;
     const w = whereIs(s.position);
     kmEl.textContent = `${w.km.toFixed(1)} km`;

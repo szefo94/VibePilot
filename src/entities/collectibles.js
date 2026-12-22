@@ -7,6 +7,8 @@ import { collectibles, markers, obstacles } from './registry.js';
 import { CONSTELLATION_NAMES, CORRIDOR_NAMES, constellations, corridors } from './names.js';
 import { torusMaterial } from './obstacles.js';
 import { bake, part } from '../core/meshkit.js';
+import { batch, nearOnly } from '../core/batches.js';
+import { offSeed } from '../core/offSeed.js';
 
 // --- Marker / collectible resources ---
 // Hoop markers: a faceted gold crystal (collision stays the markerRadius sphere)
@@ -26,9 +28,9 @@ _heartShape.bezierCurveTo(_hox+35*_hhs,_hoy,           _hox+25*_hhs,_hoy+25*_hhs
 // Heart: a bevelled, faceted heart with a thin halo ring, baked into one geometry (no extra draw calls).
 // Tube hearts reuse the geometry with their own colour material (which ignores the baked colours).
 export const collectibleGeo = markShared((() => {
-    const heart = new THREE.ExtrudeGeometry(_heartShape, { depth: collectibleRadius * 0.5, bevelEnabled: true, bevelSize: 0.22, bevelThickness: 0.2, bevelSegments: 2, curveSegments: 9 });
+    const heart = new THREE.ExtrudeGeometry(_heartShape, { depth: collectibleRadius * 0.5, bevelEnabled: true, bevelSize: 0.22, bevelThickness: 0.2, bevelSegments: 1, curveSegments: 5 });
     heart.center();
-    const halo = new THREE.TorusGeometry(collectibleRadius * 1.45, 0.06, 3, 28);
+    const halo = new THREE.TorusGeometry(collectibleRadius * 1.45, 0.06, 3, 20);
     return bake([part(heart, 0x28f07a), part(halo, 0xc6ffd9, { rx: 0.35 })]);
 })());
 export const collectibleMat = markShared(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, emissive: 0x0b7a34, metalness: 0.25, roughness: 0.35 }));
@@ -58,8 +60,9 @@ export function moveCollectible(m, time) {
     const w = time * HEART_MOTION.swirlRate + u.k;
     m.position.x = x + Math.cos(w) * HEART_MOTION.swirl; m.position.z = z + Math.sin(w) * HEART_MOTION.swirl;
 }
+const PICKUP_RANGE = 1500, HOOP_RANGE = 2200, LINE_RANGE = 800; // further out the fog has swallowed them (core/batches.js)
 function addCollectibleAt(x, y, z, constellationId, chain = null) {
-    const m = new THREE.Mesh(collectibleGeo, collectibleMat);
+    const m = batch(new THREE.Mesh(collectibleGeo, collectibleMat), { shared: true, range: PICKUP_RANGE });
     m.rotation.z = Math.PI; // heart shape is extruded with Y-up convention; flip to appear right-side up in world
     y = Math.max(heightAt(x, z) + 10, Math.min(ceilingLevel - 8, y)); // never inside a hill
     m.position.set(x, y, z);
@@ -109,7 +112,15 @@ function _addHoopAxis(torusMesh, r) {
     const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, -r * 1.3), new THREE.Vector3(0, 0, r * 1.3)]);
     const line = new THREE.Line(geo, _hoopAxisMat);
     line.computeLineDistances();
-    torusMesh.add(line);
+    torusMesh.add(nearOnly(line, LINE_RANGE));
+}
+// One ring drawn for every hoop, scaled to its radius: the hoop's own geometry is only read by the collision code
+const _unitHoop = offSeed(() => markShared(hoopGeometry(1)));
+/** The hoop's ring and the crystal in its middle, drawn with all the others. */
+function batchHoop(m, r, mk) {
+    m.matrixAutoUpdate = false; // hoops stand still (its matrix was made for the bounding box above)
+    batch(m, { geometry: _unitHoop, scale: r, shared: true, range: HOOP_RANGE });
+    batch(mk, { shared: true, range: HOOP_RANGE });
 }
 export function spawnHoopChains(count) {
     const addHoop = (x, y, z, corridorId) => {
@@ -122,7 +133,7 @@ export function spawnHoopChains(count) {
         mk.userData = { type: 'marker', collisionRadius: markerRadius, hoopMesh: m, corridorId: corridorId || null };
         m.updateMatrixWorld(true);
         m.userData = { type: 'torus', markerMesh: mk, boundingBox: new THREE.Box3().setFromObject(m), matrixWorldInverse: new THREE.Matrix4().copy(m.matrixWorld).invert() }; // (§2.2)
-        markers.push(mk); obstacles.push(m); scene.add(m, mk);
+        markers.push(mk); obstacles.push(m); scene.add(m, mk); batchHoop(m, r, mk);
     };
     for (let i = 0; i < count; i++) {
         const id = `r${i}`;
@@ -153,5 +164,5 @@ export function spawnSingleHoopWithMarker() {
     mk.userData = { type: 'marker', collisionRadius: markerRadius, hoopMesh: m };
     m.updateMatrixWorld(true);
     m.userData = { type: 'torus', markerMesh: mk, boundingBox: new THREE.Box3().setFromObject(m), matrixWorldInverse: new THREE.Matrix4().copy(m.matrixWorld).invert() }; // (§2.2)
-    markers.push(mk); obstacles.push(m); scene.add(m, mk);
+    markers.push(mk); obstacles.push(m); scene.add(m, mk); batchHoop(m, r, mk);
 }

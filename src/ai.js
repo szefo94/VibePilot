@@ -1,5 +1,5 @@
 /** Enemy AI: movement, orbiting, targeting and firing for ground and air units. */
-import { HOSTILE_SHOOT_RANGE_SQ, MAP_BOUNDARY, ceilingLevel, groundLevel, hostileUnitShootingCooldownTime } from './config.js';
+import { ELITE, HOSTILE_SHOOT_RANGE_SQ, MAP_BOUNDARY, ceilingLevel, groundLevel, hostileUnitShootingCooldownTime } from './config.js';
 import { state } from './state.js';
 import { _sv1, _sv2, _sv3, _wp } from './core/scratch.js';
 import { plane } from './player/plane.js';
@@ -44,6 +44,8 @@ export function updateAI(dt) {
         if (!au) continue; // an earlier unit's mid-air collision removed two at once
         if (au.proxy) continue; // owned elsewhere (e.g. another player): its owner moves it and it never shoots from here
         if (au.hp <= 0) continue;
+        if (au.isBossPart) continue; // moves with its boss (entities/bossPhases.js)
+        if (au.think) { au.think(au, dt); continue; }      // brings its own behaviour (src/toybox/toys.js)
         if (au.isRival) { updateRival(au, dt); continue; } // own flight model and weapons (may remove itself)
         if (au.isBoss) { updateBoss(au, dt); continue; }   // Freaky mode boss (entities/bosses.js)
         if (au.velocity) {
@@ -52,7 +54,13 @@ export function updateAI(dt) {
                 _sv1.copy(plane.position).sub(au.group.position);
                 const _iTargetY = Math.max(groundLevel + 30, Math.min(ceilingLevel - 20, plane.position.y));
                 _sv1.y = (_iTargetY - au.group.position.y) * 0.05;
-                _sv1.normalize().multiplyScalar(au.interceptSpeed);
+                _sv1.normalize();
+                if (au.elite) { // an elite weaves across its line, harder to lead a shot on
+                    au.weave = (au.weave ?? 0) + ELITE.weaveRate * dt;
+                    const side = Math.sin(au.weave) * ELITE.weave;
+                    _sv1.set(_sv1.x - _sv1.z * side, _sv1.y, _sv1.z + _sv1.x * side).normalize();
+                }
+                _sv1.multiplyScalar(au.interceptSpeed);
                 au.velocity.lerp(_sv1, 0.025 * dt);
             }
             au.group.position.addScaledVector(au.velocity, dt);
@@ -79,7 +87,7 @@ export function updateAI(dt) {
             if (RULES.hostileFire && au.shootCooldown <= 0 && au.group.position.distanceToSquared(plane.position) < HOSTILE_SHOOT_RANGE_SQ) { // hostileFire off (multiplayer CTF): scenery
                 _sv3.copy(au.group.position).add(_sv2.set(0, 2, 0));
                 spawnEnemyBullet(_sv3, plane.position);
-                au.shootCooldown = hostileUnitShootingCooldownTime * difficulty().enemyFireInterval;
+                au.shootCooldown = hostileUnitShootingCooldownTime * difficulty().enemyFireInterval * (au.fireInterval ?? 1);
             }
         }
     }

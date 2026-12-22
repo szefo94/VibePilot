@@ -1015,9 +1015,25 @@ try {
     const hp0 = await Q1.evaluate(() => window.__boss.hp);
     await Q2.evaluate(async () => {
         const { airUnits } = await import('./src/entities/registry.js'); const { beginHits } = await import('./src/combat/hits.js');
-        const h = beginHits('missile'); h.damage(airUnits.find(a => a.id === 'boss-remote'), 120); h.finish();
+        const h = beginHits('missile'); h.damage(airUnits.find(a => a.id === 'boss-remote'), 120); h.finish(); // guarded: does nothing
+        const p = beginHits('missile'); p.damage(airUnits.filter(a => a.isBossPart)[2], 60); p.finish();
     });
-    check('plotBossOnGuestAndHit', bossOnGuest && await until(Q1, h => window.__boss.hp < h, hp0, 10000), hp0);
+    const partHit = await until(Q1, h => window.__boss.hp < h, hp0, 10000);
+    const partHp = await Q1.evaluate(() => window.__boss.boss.phases.parts.map(p => Math.round(p.maxHp - p.hp)));
+    check('plotBossOnGuestAndHit', bossOnGuest && partHit && partHp.join() === '0,0,60,0', { hp0, partHp });
+    // The guest breaks that arm off: gone on both pages; then the rest, and the body is open to the guest too
+    const armsOn = p => p.evaluate(async () => (await import('./src/entities/registry.js')).airUnits.filter(a => a.isBossPart).map(a => a.index).join());
+    const strikeParts = only => Q2.evaluate(async only => {
+        const { airUnits } = await import('./src/entities/registry.js'), { beginHits } = await import('./src/combat/hits.js');
+        for (const u of airUnits.filter(a => a.isBossPart && (only === null || a.index === only))) { const h = beginHits('missile'); h.damage(u, 280); h.finish(); }
+    }, only);
+    await strikeParts(2);
+    const armOff = await until(Q2, async () => (await import('./src/entities/registry.js')).airUnits.filter(a => a.isBossPart).map(a => a.index).join() === '0,1,3', undefined, 10000), arms = [await armsOn(Q1), await armsOn(Q2)];
+    for (let i = 0; i < 4 && (await armsOn(Q1)); i++) { await strikeParts(null); await Q2.waitForTimeout(1100); } // the server's budget: so much damage a second
+    const openOnGuest = await until(Q2, async () => (await import('./src/entities/bosses.js')).bossStatus()?.guarded === false, undefined, 10000);
+    const hpOpen = await Q1.evaluate(() => window.__boss.hp);
+    await Q2.evaluate(async () => { const { airUnits } = await import('./src/entities/registry.js'), { beginHits } = await import('./src/combat/hits.js'); const h = beginHits('missile'); h.damage(airUnits.find(a => a.id === 'boss-remote'), 50); h.finish(); });
+    check('plotBossPartsShared', armOff && arms.every(a => a === '0,1,3') && openOnGuest && await until(Q1, h => window.__boss.hp < h, hpOpen, 10000), { armOff, arms, openOnGuest, hpOpen });
     // Minions latch on the guest and bite (spawn grace off so the bites count)
     const gpos = await Q2.evaluate(async () => { (await import('./src/state.js')).state._graceTimer = 0; return (await import('./src/player/plane.js')).plane.position.toArray(); });
     const hpB0 = await Q2.evaluate(async () => (await import('./src/state.js')).state.planeHP);
@@ -1026,7 +1042,7 @@ try {
     check('plotMinionsBiteGuest', warned && await until(Q2, async h => (await import('./src/state.js')).state.planeHP < h, hpB0, 15000));
     // Defeat: both get the boss XP; the guest's boss goes away
     const xp = await Promise.all([Q1, Q2].map(p => p.evaluate(async () => (await import('./src/state.js')).state.score)));
-    await Q1.evaluate(async () => { const { beginHits } = await import('./src/combat/hits.js'); const h = beginHits('missile'); h.damage(window.__boss, window.__boss.hp + 1); h.finish(); });
+    await Q1.evaluate(async () => { const { beginHits } = await import('./src/combat/hits.js'); const h = beginHits('missile'); window.__boss.boss.phases._debugFinish(); h.damage(window.__boss, window.__boss.hp + 1); h.finish(); });
     await until(Q2, async () => !(await import('./src/entities/bosses.js')).bossStatus(), undefined, 10000);
     const xp2 = await Promise.all([Q1, Q2].map(p => p.evaluate(async () => (await import('./src/state.js')).state.score)));
     check('plotBossRewardShared', xp2[0] > xp[0] && xp2[1] > xp[1] && await Q2.evaluate(async () => !(await import('./src/entities/bosses.js')).bossStatus()), { xp, xp2 });
@@ -1435,6 +1451,7 @@ try {
             const { airUnits } = await import('./src/entities/registry.js'), { beginHits } = await import('./src/combat/hits.js');
             const au = airUnits.find(a => a.isBoss && a.hp > 0);
             if (!au) return null;
+            au.boss.phases._debugFinish(); // reborn, embers guard it (entities/bossPhases.js)
             const dmg = sh === null ? au.hp + 1 : Math.max(0, au.hp - Math.round(sh * au.maxHp));
             if (dmg > 0) { const h = beginHits('missile'); h.damage(au, dmg); h.finish(); }
             return Math.round(au.hp);
@@ -1736,10 +1753,10 @@ try {
         const ctfMade = await untilHere(() => !!mp.debugRoom('ctf:uat-ctf')?.rules, 60000), ctfRules = mp.debugRoom('ctf:uat-ctf')?.rules;
         const L3 = await picker('L3');
         const ctfRow = await rowOf(L3, 'uat-ctf');
-        check('ctfCreateRoomLabel', ctfForm.shown === 'sl,tl,ts,mh,map' && ctfForm.label === 'Captures' && ctfForm.slMax === '10' && ctfForm.sl === '3' && ctfForm.tl === '10' && viaCoop === '5' && ctfForm.mh === '10' && ctfForm.mhMax === '10'
+        check('ctfCreateRoomLabel', ctfForm.shown === 'sl,tl,ts,mh' && ctfForm.label === 'Captures' && ctfForm.slMax === '10' && ctfForm.sl === '3' && ctfForm.tl === '10' && viaCoop === '5' && ctfForm.mh === '10' && ctfForm.mhMax === '10'
             && tdmForm.label === 'Score limit' && tdmForm.slMax === '200' && tdmForm.sl === '30' && tdmForm.tl === '8' && tdmForm.mhMax === '10' && ctfClamped === '10'
             && cq('mp') === 'ctf' && cq('sl') === '5' && cq('tl') === '10' && cq('ts') === '5' && cq('mh') === '10' && cq('wv') === null && ctfMade
-            && JSON.stringify(ctfRules) === JSON.stringify({ scoreLimit: 5, timeLimitMs: 600000, teamSize: 5, maxHumans: 10, map: 'islands' }) // the form's Map defaults to Islands (index 0), which the server cleans to the mode's own arena
+            && JSON.stringify(ctfRules) === JSON.stringify({ scoreLimit: 5, timeLimitMs: 600000, teamSize: 5, maxHumans: 10, map: 'islands' }) // (capture the flag is played on the islands only)
             && ctfRow.includes('5 captures · 10 min · 5 v 5') && !/kill/i.test(ctfRow), { viaCoop, ctfForm, tdmForm, ctfClamped, url: cu.search, ctfRules, ctfRow });
         await ctx.close();
     }
@@ -1787,7 +1804,7 @@ try {
         const onMode = await downTo(f => f.field.includes('mp-new-mode'));
         const last = await D.$eval('#mp-rooms .mp-new-mode', el => el.selectedIndex === el.options.length - 1);
         const stepped = await tap(last ? 14 : 15);
-        const fields = { tdm: 'sl,tl,ts,mh', ctf: 'sl,tl,ts,mh,map', pvp: 'sl,tl,mh', coop: 'wv,lw,df,ts,mh', skies: 'mh' }; // the rule fields each mode shows: the form's own change handler ran
+        const fields = { tdm: 'sl,tl,ts,mh', ctf: 'sl,tl,ts,mh', pvp: 'sl,tl,mh', coop: 'wv,lw,df,ts,mh', skies: 'mh' }; // the rule fields each mode shows: the form's own change handler ran
         check('padCreateRoomAdjust', onMode.field.includes('mp-new-mode') && onMode.inPicker && !!stepped.mode && stepped.mode !== onMode.mode && stepped.rules === fields[stepped.mode]
             && stepped.field.includes('mp-new-mode'), { presses: onMode.presses, from: [onMode.mode, onMode.rules], to: [stepped.mode, stepped.rules] });
         // on to the Shared skies room, and join it with the confirm button

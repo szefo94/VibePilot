@@ -1,0 +1,63 @@
+/**
+ * What a place sounds like when nothing happens: a quiet bed, and small sounds of its own now and then.
+ *   islands: the sea when flying low over it, crickets over land at night · indoors: the room, a clock, a dripping tap, a
+ *   computer, rain on the attic's roof · outdoors: birds. A Toybox place without an entry gets the plain room.
+ */
+import { fxRandom, fxRange } from '../core/offSeed.js';
+import { audible, ctx, effects } from './mixer.js';
+import { sample, want } from './samples.js';
+
+/** One short sound of a place at time t: a sine that glides through `path` ([seconds, Hz], …), once per entry of `times`. */
+function chirp(t, path, peak, pan, times = [0]) {
+    const out = ctx.createStereoPanner?.() ?? ctx.createGain();
+    if (out.pan) out.pan.value = pan;
+    out.connect(effects);
+    let osc;
+    for (const at of times) {
+        osc = ctx.createOscillator(); const g = ctx.createGain(), end = path.at(-1)[0];
+        path.forEach(([s, hz], i) => (i ? osc.frequency.exponentialRampToValueAtTime(hz, t + at + s) : osc.frequency.setValueAtTime(hz, t + at)));
+        g.gain.setValueAtTime(0.0001, t + at); g.gain.exponentialRampToValueAtTime(peak, t + at + end * 0.25); g.gain.exponentialRampToValueAtTime(0.0001, t + at + end);
+        osc.connect(g); g.connect(out); osc.start(t + at); osc.stop(t + at + end + 0.02);
+    }
+    osc.onended = () => out.disconnect();
+}
+const side = () => fxRange(-0.8, 0.8);
+const birds = { every: [2.5, 7], play(t) {
+    const f = fxRange(2300, 3900), n = 1 + Math.floor(fxRandom() * 4);
+    chirp(t, fxRandom() < 0.5 ? [[0, f], [0.05, f * 1.35], [0.12, f * 0.9]] : [[0, f * 1.2], [0.09, f * 0.8]], 0.022, side(), Array.from({ length: n }, (_, i) => i * fxRange(0.13, 0.2)));
+} };
+let tock = 0;
+const clock = { every: [1, 1], play(t) { const f = tock++ % 2 ? 1900 : 2300; chirp(t, [[0, f], [0.012, f * 0.7]], 0.02, 0.4); } };
+const drip = { every: [1.6, 6], play(t) { const f = fxRange(700, 1300); chirp(t, [[0, f], [0.03, f * 0.8], [0.09, f * 1.9]], 0.035, side(), fxRandom() < 0.3 ? [0, 0.17] : [0]); } };
+const beeps = { every: [6, 15], play(t) { const f = fxRange(900, 1500); chirp(t, [[0, f], [0.05, f]], 0.008, -0.5, [0, 0.09, 0.21].slice(0, 1 + Math.floor(fxRandom() * 3))); } };
+const creak = { every: [7, 18], play(t) { const f = fxRange(150, 260); chirp(t, [[0, f], [0.25, f * 1.3], [0.5, f * 0.9]], 0.03, side()); } };
+
+const PLACES = {
+    islands: { beds: ['surf', 'crickets'], mix: ({ low, water, night }) => [0.13 * low * water, night ? 0.02 * low * (1 - water) : 0] },
+    room: { beds: ['room'], mix: () => [0.03], now: [clock] },
+    sandbox: { beds: ['wind'], mix: () => [0.022], now: [birds] },
+    playground: { beds: ['wind'], mix: () => [0.018], now: [birds] },
+    gamer: { beds: ['computer'], mix: () => [0.04], now: [beeps] },
+    bathroom: { beds: ['room'], mix: () => [0.035], now: [drip] },
+    attic: { beds: ['rain', 'wind'], mix: () => [0.05, 0.02], now: [creak] },
+    kitchen: { beds: ['room'], mix: () => [0.035], now: [clock, drip] },
+    treehouse: { beds: ['wind', 'crickets'], mix: () => [0.025, 0.006], now: [birds, creak] },
+    classroom: { beds: ['room'], mix: () => [0.03], now: [clock] },
+    workshop: { beds: ['room'], mix: () => [0.035], now: [clock, creak] },
+};
+let beds = null, due = [], updateAt = 0;
+/** Once per rendered frame. `air`: { low 1 at the ground … 0 high up, water 1 over the sea … 0 inland, night }. */
+export function updateAmbience(place, active, air) {
+    if (!audible('effects')) return;
+    const now = ctx.currentTime, p = PLACES[place] ?? PLACES.room;
+    if (now < updateAt) return;
+    updateAt = now + 0.15;
+    if (!beds) {
+        want(p.beds.map(name => [name, 0]));
+        if (!active || !p.beds.every(name => sample(name))) return;
+        beds = p.beds.map(name => { const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = sample(name).buffer; src.loop = true; g.gain.value = 0; src.connect(g); g.connect(effects); src.start(); return g; });
+        due = (p.now ?? []).map(() => now + 1);
+    }
+    p.mix(air).forEach((v, i) => beds[i].gain.setTargetAtTime(active ? v : 0, now, 0.5));
+    if (active) p.now?.forEach((s, i) => { if (now >= due[i]) { due[i] = now + fxRange(...s.every); s.play(now + 0.02); } });
+}

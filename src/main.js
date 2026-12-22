@@ -8,6 +8,14 @@ import { updateFlightWarnings } from './ui/threats.js';
 import { updateRivalHud } from './ui/rivalHud.js';
 import { state } from './state.js';
 import { camera, renderer, scene } from './core/scene.js';
+import { adaptResolution, drawDue, frameDue, quality } from './core/quality.js';
+import { updateBatches } from './core/batches.js';
+import { drawParticles } from './effects/particles.js';
+import { drawShots } from './effects/shots.js';
+import './player/stores.js';
+import { flightFeel } from './player/exhaust.js';
+import { drawMarks } from './effects/groundMarks.js';
+import { offSeed } from './core/offSeed.js';
 import { _sv1 } from './core/scratch.js';
 import { _steerCursorEl, enemyDistanceElement, groundDistanceElement, hpElement, markerDistanceElement, posXElement, posYElement, posZElement, rotBnkElement, rotHdgElement, rotPchElement } from './ui/dom.js';
 import { enemyArrow, groundTargetArrow, markerArrow, plane } from './player/plane.js';
@@ -40,15 +48,19 @@ import { updateSky } from './world/sky.js';
 import { updateMotionIndicator } from './ui/motionIndicator.js';
 import { updateCivilianCollisions } from './entities/civilians.js';
 import { runHooks } from './game/hooks.js';
+import './audio/director.js'; // music, the place's own sound, fanfares and warnings (hooks only)
+import './game/chatter.js'; // radio small talk in single-player (hooks only)
 import './career/career.js'; // the pilot career (src/career): hooks only, no three.js at load
 import './ui/phoneGuard.js'; // phone hardening: back guard, edge guard, low-power notice (no three.js at load)
 import './ui/firstFlightHint.js'; // one-time controls hint for the input in use
 // Multiplayer: the only core edit; everything else registers via game/hooks.js. Imported only with ?mp, so
 // single-player never fetches or evaluates src/mp/ or src/net/. With ?mp it runs here, before this module's body,
 // exactly as a static import would (its hooks register first).
-// ?bedroom (and no ?mp) is the same kind of page switch: the greybox bedroom fly-through, a debug page (src/debug/bedroom.js).
+// ?bedroom (and no ?mp) is the same kind of page switch: the empty bedroom fly-through, a debug page (src/debug/bedroom.js).
 if (new URLSearchParams(location.search).has('mp')) await import('./mp/index.js');
 else if (new URLSearchParams(location.search).has('bedroom')) await import('./debug/bedroom.js');
+// ?toybox=<place>: a Toybox mission (src/toybox), fetched only then
+else if (new URLSearchParams(location.search).has('toybox')) await import('./toybox/index.js');
 
 // --- THREE.Clock for delta-time (§3.6) ---
 const clock = new THREE.Clock();
@@ -69,9 +81,19 @@ requestAnimationFrame(() => requestAnimationFrame(() => {
     if (DEBUG_PARAMS.disable.has('searchlights')) disableRealLights();
     if (DEBUG_PARAMS.disable.has('labels')) scene.traverse(o => { if (o.isSprite) o.visible = false; });
 }));
+scene.matrixWorldAutoUpdate = false; // drawScene does it, before the instanced copies are placed
+/** Draw the world: world matrices, then the instanced copies that follow them (core/batches.js), then one render. */
+function drawScene() {
+    scene.updateMatrixWorld();
+    camera.updateMatrixWorld();
+    updateBatches(camera, quality().shadows > 0);
+    drawParticles(); drawShots(); drawMarks();
+    offSeed(() => renderer.render(scene, camera)); // the renderer makes its own targets and materials as it needs them: never from the map's stream
+}
 let firstFrame = true;
-function animate() {
+function animate(now = performance.now()) {
     requestAnimationFrame(animate);
+    if (!frameDue(now)) return; // Settings → Frame limit
     if (firstFrame) { firstFrame = false; perf.record('startup.firstFrameAt', performance.now()); }
     perf.frameBegin();
     perf.begin('gamepad'); pollGamepad(); perf.end('gamepad');
@@ -107,7 +129,7 @@ function animate() {
         perf.begin('effects'); updateEffects(dt); perf.end('effects'); // debris physics still runs on game over
     }
     perf.begin('debugBoxes'); updateDebugBoxes(); perf.end('debugBoxes');
-    updateEngineSound(state.speed / maxSpeed, !state.isGameOver && !state.isPaused && !splashActive && !state.awaitingStart);
+    updateEngineSound(state.speed / maxSpeed, !state.isGameOver && !state.isPaused && !splashActive && !state.awaitingStart, flightFeel);
     perf.begin('camera'); updateCamera(dt); perf.end('camera');
     perf.begin('cursor');
     // Decay steering cursor toward center when mouse is idle
@@ -186,7 +208,9 @@ function animate() {
     if (state._minimapTimer >= MINIMAP_REFRESH_S) { updateMinimap(); state._minimapTimer = 0; }
     perf.end('minimap');
     updateSky(rawDelta); // dome follows the camera (world/sky.js)
-    perf.renderBegin(); renderer.render(scene, camera); perf.renderEnd();
+    const idle = state.isPaused || splashActive || state.awaitingStart; // the world stands still behind a menu
+    if (!idle) adaptResolution(rawDelta);
+    if (drawDue(now, idle)) { perf.renderBegin(); drawScene(); perf.renderEnd(); }
     perf.begin('reticle'); _drawReticle(); drawLeadMarker(rawDelta); updateComboHud(); updateThreatTone(rawDelta); updateBossHud(rawDelta); updateQuestHud(rawDelta); perf.end('reticle');
     runHooks('frame', rawDelta); // optional systems (game/hooks.js)
     perf.frameEnd();

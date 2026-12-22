@@ -2,6 +2,125 @@
 
 ## [Unreleased]
 
+### Toybox: the attic's skylight and Count Brolly's ways
+- **The skylight is a real window:** an opening in the roof with a frame, and rain, clouds and lightning behind the glass from the first moment. Its latch turns, the leaf swings out over the roof, and the morning comes in through the open hole. Before, the leaf swung through the boards and was gone.
+- **Count Brolly finds his way:** he flies along free ways over the furniture and under the beams (`rooms/atticNav.js`) instead of straight at his goal, turns away from the plane towards open space, and leaves a spot where he hangs for more than a second.
+
+### Toybox: The classroom
+- **A tenth place** (`?toybox=classroom`, `src/toybox/rooms/classroom*.js`), and the first with two stages: a race, and what it leads to. The school bell starts two laps through hoops of pencils, rulers and beads.
+- **Books change the second lap.** Shot down, the pile between the desks opens a short cut. The pile by the cabinet, left standing, falls on the last hoop and makes a detour under the ceiling.
+- **Boss: the Globe.** The faster the race, the fewer plates has its crust (four, six or eight). Under it the mantle turns by jerks and can only be hurt through its one slot; then it gapes, and the plane has to fly into the core.
+
+### Toybox: a menu for ten places
+- The places' cards wrap into rows (on a phone on its side: one row to swipe, starting at the chosen place). With ten of them the outer ones had run off the screen, out of reach.
+
+### Toybox: The tree house
+- **A ninth place** (`?toybox=treehouse`, `src/toybox/rooms/treehouse*.js`), a house to defend. Ants come up through the hatch: three turns of the winch's crank pull the rope ladder up and the lid falls shut. Ants that reach the winch gnaw at the rope, and the ladder runs back by a turn.
+- **You ring the enemy in.** Each ring of the bell slides one shutter open for good: hornets from the west, paper planes from the garden (they can be flown into), both from the east.
+- **Boss: the Magpie.** She holds a treasure at a time and drops it when she is hurt; carried back to the shelf it fights for you. The torch follows her and dazzles her, the slingshot shoots acorns at her. A treasure left lying is stolen again, and heals her.
+
+### Toybox: Grandma's kitchen
+- **An eighth place** (`?toybox=kitchen`, `src/toybox/rooms/kitchen*.js`), played against heat. It begins blind in thick steam: the kettle's knob, the window's latch and the hood's cord each take a third of it away. The hood then stays on, and pulls the plane up when it flies over the stove.
+- **Four pots** come to the boil one after the other; the lids jump the higher the nearer they are. Shoot the knob in time and one pieróg jumps out. Too late, and three do, and that part of the stove lies under scalding soup to the end of the mission. Every burner turned off makes the others boil faster.
+- **The Mixer**: shoot its three tools off its nose, pull its plug out of the socket, and on its reserve it has to open its head to cool, which bares the motor.
+
+### Toybox: Grandpa's workshop
+- **A seventh place** (`?toybox=workshop`, `src/toybox/rooms/workshop*.js`), where one machine starts the next. Shoot the big switch: the lamps come on and the crane's battery charges, unless the śrubodrons at its leads are left alone.
+- **The train** then takes the battery round the table. Its three points are set wrong: shoot each signal in time, or it runs into the siding of the saw, the paint tins or the vice and has to back out. Śrubodrons that gather round it slow it down.
+- **The Driller**, a cordless drill on rails. His shell is steel: shoot the battery at his foot and he stops on the line; call the crane (it works now, with the battery you brought), and its magnet lifts him off his truck by the bit; the motor under his lost cap takes every hit.
+- Nothing is a dead end: a mistake costs time, not the mission. Target times and hit points come from the scripted pilot, not from people.
+
+### Toybox: the Stormy attic
+- **A sixth place** (`?toybox=attic`, `src/toybox/rooms/attic*.js`), played with light. A storm blew the fuse: by lightning and by the plane's torch, fetch the spare one and carry it to the fuse box. The power brings back the pull cords.
+- **Three lamps** to light by flying through their cords. Each keeps its corner lit and draws moths that smother it; shoot them, or fly into them.
+- **Count Brolly**, a bat made of an umbrella, can only be hurt in light. Lure him to a lamp and pull its cord (the lamp bursts afterwards; one lit in vain goes out and can be used again); shoot the cloth off the mirror ball, whose wandering spots stun him; open the skylight, and the morning burns the silk off his ribs.
+- **Painted light** (`atticLight.js`): lamps, torch, mirror ball, lightning and sun are sums in the materials' shader, not three.js lights, so nothing is recompiled when one goes on. The lightning is a single soft flash, weaker with reduced motion.
+- **Floor plan:** a solid with `plan: false` (the roof) is left out of the minimap.
+
+### Toybox: the Bathroom
+- **A fifth place** (`?toybox=bathroom`, `src/toybox/rooms/bathroom*.js`) where every task leaves something behind for the next one. The tin fleet lies keel up in an empty bath; shoot the wheels of **both taps** and the bath fills, the boats right themselves and foam covers them.
+- **The fleet:** foam swallows shots. The **shower lever** on the wall washes it off for a while, and the falling water pushes the plane down; a missile or a bomb blows it away too.
+- **Admiral Quack**, a rubber duck in three phases: shoot off her deck guns (rubber throws bullets back), pull the **bath plug** so that the water drains and she tips over, then finish the valve in her belly.
+- **Falling in the water** costs a crash like the floor does, until the bath is drained. Three hidden toys.
+- **Tests:** `npm run test:toybox-rooms`; the map is also checked in `tests/toybox.mjs`. Target times come from a scripted pilot, not from people.
+
+### Toybox: you can see what shoots at you
+- **Tin soldiers aim.** They stand with the rifle lowered, bring it to the cheek when they see the plane, follow it along the barrel and fire only once it is in their sights, with a recoil and a puff of smoke.
+- **The Jack-in-the-Box juggles.** He has gloves on springs, swings them back before he throws, and what flies is his coloured balls; shut in, he lifts the lid and flicks two out.
+- **The toy digger digs.** It reaches out, fills its bucket and flings the earth as clods; with its engine gone it whirls round with a full bucket. Clods leave the bucket one after the other there, instead of all at once.
+- **Wasps sting.** A wasp, a hornet or the queen draws back, whips her tail under her at the plane, and a barb leaves the tip of the sting. The time between shots is the same.
+- **What drives rolls:** the digger's track links run round their wheels, and the wind-up trucks' wheels turn. The trucks' pea-shooters turn to the plane.
+- Damage and hit shapes are unchanged. The tanks on the islands stand still, so their tracks do too.
+### New sound and a soundtrack
+- **A soundtrack that follows the flight** (`src/audio/`): calm flight in two layers, a fight, a boss (louder once it is angry), victory and defeat, and the start menu. It changes on the bar line. Eleven original songs: the islands' own and one for each Toybox place, the kitchen, the tree house and the classroom included. Songs are data (`songs.js`); a new place without a song borrows the child's room's.
+- **No audio files:** some fifty instruments and sound beds are computed in code (`synth.js`), in a worker, when a song needs them.
+- **A new jet:** turbine, core, afterburner and wind, mixed by speed, throttle and turn. Each place has a sound of its own: surf, crickets at night, birds, a clock, a dripping tap, rain on the attic's roof, a computer.
+- **New effects:** hits, kills, pickups in tune with the music, enemy guns heard from their side, fly-bys and near misses, a ground warning, a heartbeat when badly hurt, fanfares, siren and roar, menu clicks, garbled radio voices (hook `talk`).
+- **Settings → Sound:** separate volumes for music and for effects. The music steps back for explosions and goes quiet behind the pause menu; everything sleeps while the page is hidden. A limiter keeps loud moments from distorting.
+
+### Every model rebuilt, each enemy its own character
+- **All units, bosses, bases and toys have detailed looks**, at the level of the new player jet: smooth skins, bevelled plates, camouflage, scales, slime, rock, feathers, tin and painted wood. The kit is `core/skins.js`; the models are in `entities/looks/` and `toybox/looks.js`.
+- **The fight is unchanged:** what a unit collides with is still its old plain model (the hull), which is not drawn. Exceptions: the kraken's arms are turned half a step so two pairs face forward, TITAN-9 has a reactor on its back, and rivets and stripes on bosses no longer count as hit shapes.
+- **Cost:** a look is one geometry with one shared material, so draw calls stay about the same (105 instead of 100 in the chase view). Triangles roughly double close up; far away (`core/batches.js`, by graphics level) units are drawn as their plain model in matching colours.
+- **Bosses return `parts`**: nodes that can be hidden one by one, with a stump, wound or socket underneath, for fights in phases.
+- The wasp queen's swarm has a wasp of its own with few triangles (`swarmWasp`).
+
+### A new fighter
+- **The player's plane is a twin-tail, swing-wing carrier jet** (`entities/fighterModel.js`, on smooth skins from `core/loft.js`): two crew under glass, intakes, jet pipes, missiles on the gloves, panel lines, markings and a sky reflection, about 16,000 triangles in 6 draw calls (was 370 in 4). Other pilots and the Hangar show the same model; paints, decals and team bands fit it.
+- **It moves** (`player/surfaces.js`): the wings sweep back with speed and spread in slow flight and hard turns, the tailplanes tilt with pitch and roll, both engines have a flame. Other players' planes keep their wings spread.
+- **The fight is unchanged:** the collision boxes are the old ones, held apart from the look (`entities/models.js`, hull). Missiles now leave from the glove pylons, 2 units off the centre line instead of 6. Seeded maps are the same.
+
+### The Bedroom, rebuilt
+- **A fourth Toybox mission, the Gamer's bedroom** (`?toybox=gamer`): three game cartridges to carry to the console; eight pixel invaders that march in step, faster the fewer are left; a robot vacuum shielded by the three batteries on its back.
+- **It replaces the solo Bedroom**, which had no goal: the Bedroom map and its Free flight are gone from the start menu.
+- **Capture the flag is no longer played there.** It stays on the islands: the always-open room, new rooms and the rotation all use them, and the Map field is gone from the room dialogs. An old link that asks for the Bedroom gets the islands. The protocol version is unchanged; a running server has to be updated for its lobby to move.
+- **A real look for the room** (`world/bedroom/look.js`, in place of the grey blocks): a gamer's room at night with a lit PC, LED strips, posters, an arcade carpet and a window on the town. `world/roomKit.js` holds the drawing helpers it shares with the Toybox.
+- **Furniture modelled anew** (`world/bedroom/furniture.js`), all to one scale: a racing chair with padded cushions, armrests on brackets and twin-wheel castors; a desk with a monitor on its stand, a keyboard with real key sizes, a desk lamp, headphones, a mug, notebooks and biscuits; an unmade bed with a heaped duvet, creased sheet, two pillows and a throw. The mission's solids follow the new shapes.
+- **The ceiling fan reads as a fan:** pitched wooden blades on a motor. It always turned, but once in 9 seconds above a chandelier of thick beams that stood still. It now turns once in 3.6 seconds, with a lamp in the chandelier's place.
+
+### Toybox: short missions in childhood places
+- **A new map kind in the start menu** (`src/toybox/`, page `?toybox=<place>`): the **Attic bedroom**, the **Farm sandbox** and the **Village playground**, each with one mission of a few minutes for a fly-sized plane.
+- **Two to four stages a place, different in each** (`toybox/stages.js`), some 3½ minutes together, one opening the next. Attic: follow the marbles, knock out the tin soldiers, Jack-in-the-Box. Sandbox: a longer convoy with an armoured truck, then the digger it was to refuel. Playground: a race through hoops lets balloons with jam jars go; pop them, and the spilt jam brings the wasps, then their queen. Gamer's bedroom: carry three cartridges to the console, one at a time; the game starts and the invaders come out of the screen; the noise wakes the robot vacuum. Three hidden toys a place are worth a few extra points.
+- **Bosses in four phases** (`toybox/phases.js`), one of them something to fly to or switch on (`toybox/triggers.js`), with a consequence to see. Jack: three padlocks, his head while the lid is up, then he shuts himself in and his crank flies off: bring it back, wind him up, and the lid is gone. Digger: both tracks; it digs itself in, and the garden tap washes the sand away; the engine at its back; the bare machine. Queen: four guards; herself; a swarm covers her until the wind of the merry-go-round takes it; dazed. Vacuum: three batteries; its core; it charges at its dock until the socket is switched off; stalled.
+- **One to three stars** (`toybox/score.js`): each stage pays in full up to its target time and less after it, down to 30 %; a crash costs 4 points, a hidden toy adds 4. 60 points are two stars, 85 are three. Past 5:00 at most two stars, past 7:00 one: a mission never fails. Best results are kept in the browser (`vibepilot_toybox`). The bar on the HUD shows how long the stars in reach stay in reach ("★★★ for 0:44") and is empty in the moment one goes out; it used to show the stage's target time, which costs nothing by itself.
+- **Leaner than the main game:** no levels, no difficulty, no flares or napalm.
+- **Core seams for it:** air units with their own `think` and `resist`, the `step` hook, `RULES.levels`, `enterRoom` with its own scenery, sky and shadows, and an edge turn for open-air places.
+- **Tests:** `tests/toybox.mjs` (maps and scoring, in `npm run test:sim`), `npm run test:toybox-browser` (a scripted pilot flies every mission).
+### New sound and a soundtrack
+- **A soundtrack that follows the flight** (`src/audio/`): calm flight in two layers, a fight, a boss (louder once it is angry), victory and defeat, and the start menu. It changes on the bar line. Eight original songs: the islands' own and one for each Toybox place (child's room, sandbox, playground, gamer's room, bathroom, attic, workshop). Songs are data (`songs.js`); a new place without a song borrows the child's room's.
+- **No audio files:** some fifty instruments and sound beds are computed in code (`synth.js`), in a worker, when a song needs them.
+- **A new jet:** turbine, core, afterburner and wind, mixed by speed, throttle and turn. Each place has a sound of its own: surf, crickets at night, birds, a clock, a dripping tap, rain on the attic's roof, a computer.
+- **New effects:** hits, kills, pickups in tune with the music, enemy guns heard from their side, fly-bys and near misses, a ground warning, a heartbeat when badly hurt, fanfares, siren and roar, menu clicks, garbled radio voices (hook `talk`).
+- **Settings → Sound:** separate volumes for music and for effects. The music steps back for explosions and goes quiet behind the pause menu; everything sleeps while the page is hidden. A limiter keeps loud moments from distorting.
+
+### A new fighter
+- **The player's plane is a twin-tail, swing-wing carrier jet** (`entities/fighterModel.js`, on smooth skins from `core/loft.js`): two crew under glass, intakes, jet pipes, missiles on the gloves, panel lines, markings and a sky reflection, about 16,000 triangles in 6 draw calls (was 370 in 4). Other pilots and the Hangar show the same model; paints, decals and team bands fit it.
+- **It moves** (`player/surfaces.js`): the wings sweep back with speed and spread in slow flight and hard turns, the tailplanes tilt with pitch and roll, both engines have a flame. Other players' planes keep their wings spread.
+- **The fight is unchanged:** the collision boxes are the old ones, held apart from the look (`entities/models.js`, hull). Missiles now leave from the glove pylons, 2 units off the centre line instead of 6. Seeded maps are the same.
+
+### Refresh: graphics, resource use, flight
+- **Far fewer draw calls** (`core/batches.js`): repeated parts of ground units, aircraft, collectibles and fences are drawn as instances, and fixed parts (obstacle stacks, fence sections) are merged. Same objects, same hit shapes.
+- **Graphics levels** (`core/quality.js`): Low, Medium, High and Auto in Settings → Display, with a resolution that gives way when the frame rate stays low. **Frame limit** Off / 60 / 30. Menus and pause draw at most 30 frames a second.
+- **World:** shader water with surf along the shores, terrain detail, sun shadows, forests (scenery only: nothing collides with a tree), lit clouds.
+- **Effects** (`effects/particles.js`): fire, smoke, sparks and shock rings in one draw call instead of a mesh per puff; camera shake (off with reduced motion); engine flame, wing vapour in tight turns, smoke from a badly damaged plane; ribbon trails.
+- **Flight:** a high-G turn (brake while turning), and an autopilot that turns you back at the map's edge instead of ending the run.
+- **Elite interceptors** from the second wave on: tougher, faster, weaving, worth more. **Radio chatter** from Command and the aces in single player.
+- **HUD:** lighter panels, readable unit labels, no doubled degree sign. The controls and debug panels are off by default (Settings → Display).
+- **Fixed: fences and gates in random places.** Hover and strike wings are bases too, and each one got a fence, a gate and watchtowers on the ground below it. Now only bases with something on the ground have a compound (`entities/compoundPlan.js`): the wire keeps out of water, cliffs, buildings, tanks and neighbouring compounds, meets the gate's pillars, and follows slopes; the gate stands on level ground.
+- **Fixed:** a leaning fence section swung about the centre of the world instead of its own foot.
+- **New islands in single-player** (`world/landscape.js`, `docs/LANDSCAPE.md`): simulated rivers wear the land down into valleys, ridges and gullies; streams, sea cliffs, smooth beaches, a per-pixel ground shader and woods that follow the land. Bases stay where a seed had them. Multiplayer keeps the old islands; `?terrain=old` brings them back in single-player.
+- **Seeds are unchanged:** visual-only objects are made with `offSeed` (`core/offSeed.js`), so a `?seed=` still gives the same map at every graphics level.
+
+### Boss fights in phases
+- **Break it first, then hurt it** (`entities/bossPhases.js`): bosses start guarded. Certain parts have to be shot off before the body takes full damage, and each boss comes apart in its own way:
+  - *Gorgazon*: the plates on its back (it turns slowly; every plate lost shortens its breath). *Krakoth*: four arms. *Leviathan*: the coils, one at a time from the tail. *The Hydra*: the two mortal heads.
+  - *Magmarok*: its fists, then a body that is brittle only while it glows. *TITAN-9*: the missile pods, then near the end the reactor on its back. *Specimen 47*: the acid sacs, and with them its brood.
+  - *Zombot*: its rockets, so it sinks low, then the plasma cannon. *Vyrmathrax*: its wings, so it falls and fights on from the ground. *Pyrrhax*: open in its first life; reborn, three embers circle it.
+- **Parts are real targets:** bullets, missiles, bombs, the lock-on and the lead marker work on them, and a ring shows through the boss where each one is. Fire on a guarded boss creeps to a part.
+- **HUD:** a line under the boss's HP bar says what to shoot now (it flashes when a hit did nothing), and white marks show where the stages meet.
+- **Same total HP:** the parts are a share of it, not extra. `npm run balance` fights in phases too.
+- **Multiplayer:** everyone sees and hits the same parts (`BOSS_HIT` names the part, the boss state carries `ph`). A new host resumes the fight from the HP the server holds.
+
 ### Start menu: map first, then mode
 - **Three steps** (`ui/startFlow.js`): **Map** (Islands with the seed chooser, or the Bedroom) → **Mode** (only the modes that map has) → **Fly** (difficulty, Start).
 - **Modes:** Conquest and **Plot** (Freaky mode — replaces the start menu's Freaky toggle) on the islands, Free flight in the Bedroom (the `?bedroom` fly-through, now in the menu); the online rooms go to the server's room picker with the mode, the map (capture the flag's arena) and the islands' seed carried over.

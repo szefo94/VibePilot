@@ -27,6 +27,10 @@ export const acceleration = .003, deceleration = .002, naturalDeceleration = .00
 export const maxPitchRate = .025, maxRollRate = .035, maxYawRate = .030;
 export const rotAccel = .00085;
 export const rotDamping = .85;
+// High-G turn: braking (throttle down) while turning tightens the turn and burns the speed off (player/flight.js)
+export const HIGH_G = Object.freeze({ boost: 0.55, bleed: 2.2, fromSpeed: 0.3, fullSpeed: 0.6 }); // × the turn rates at most · × the braking in a full turn · shares of maxSpeed where it begins and is complete
+// The map's edge: this far inside it the autopilot takes over and flies a level turn back (player/flight.js)
+export const EDGE_TURN = Object.freeze({ margin: 110, rate: 0.045, bank: 0.95, heading: 0.75 }); // world units · rad per frame · rad · released once the nose points this much (cosine) to the centre
 // --- Mouse-aim steering ---
 export const MOUSE_STEERING      = true;  // set false to disable War Thunder-style mouse aim
 export const STEER_MAX_TURN_RATE = 0.022; // rad per dt-unit — max angular speed toward cursor
@@ -65,6 +69,8 @@ export const hostileUnitShootingRange = 600, hostileUnitShootingCooldownTime = 2
 // Enemy aim: 0 = no prediction / full random spread, 1 = perfect predictive aim
 export const ENEMY_AIM_ACCURACY = 0.95; // default 70% = 30% cone inaccuracy //single constant to tune. 1.0 = perfect lead shot, 0.0 = fully random scatter
 export const HOSTILE_SHOOT_RANGE_SQ = hostileUnitShootingRange * hostileUnitShootingRange; // §2.7
+// Elite fighters: from the second interceptor wave on, one in every two waves' worth flies among them (entities/airUnits.js, ai.js)
+export const ELITE = Object.freeze({ fromWave: 2, most: 3, hp: 2.5, xp: 3, speed: 2.1, fireInterval: 0.45, weave: 0.75, weaveRate: 0.045, color: 0xffb22e });
 export const numHoverWings = 3, numStrikeWings = 2;
 
 // --- Unit stats ---

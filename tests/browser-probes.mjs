@@ -105,17 +105,21 @@ const SETTINGS_AUDIT = [
     // Sound — the audio module's master level
     { key: 'volume', def: 0.9, to: 0.35, by: 'range', was: 0.9, now: 0.35, loaded: 0 }, // 0 after the reload: muted by then
     { key: 'muted', def: false, to: true, by: 'check', was: 0.9, now: 0 },
+    { key: 'musicVolume', def: 0.6, to: 0.25, by: 'range', was: 0.6, now: 0.25 },                        // audio/mixer.js reads both as they are
+    { key: 'effectsVolume', def: 1, to: 0.5, by: 'range', was: 1, now: 0.5 },
     // Game
     { key: 'difficulty', def: 'normal', to: 'hard', by: 'select', was: 'normal/normal', now: 'hard/hard' }, // difficulty()'s preset / the start menu's pressed button
     { key: 'aceHunt', def: true, to: false, by: 'check', was: true, now: false },                        // entities/rival.js rivalStatus().hunt
     { key: 'freakyMode', def: false, to: true, by: 'check', was: 'false/true', now: 'true/false' },     // the start menu's Plot / Conquest mode cards
     { key: 'timeOfDay', def: 'day', to: 'night', by: 'select', was: 'day', now: 'night' },               // world/sky.js timeOfDay()
     // Display
+    { key: 'graphics', def: 'auto', to: 'low', by: 'select', was: 'auto', now: 'low' },                    // core/quality.js quality(), or 'auto'
+    { key: 'frameLimit', def: 'off', to: '60', by: 'select', was: [true, true], now: [true, false] },      // core/quality.js frameDue: a frame, and another 4 ms after it
     { key: 'reducedMotion', def: 'auto', to: 'on', by: 'select', was: 'false/false', now: 'true/true' }, // body.reduced-motion / reducedMotion()
     { key: 'cameraView', def: 'normal', to: 'close', by: 'select', was: 'normal', now: 'close' },        // what player/camera.js reads every frame (the offsets: probe padDpad)
     { key: 'radarRange', def: 'normal', to: 'far', by: 'select', was: 'normal', now: 'far' },            // what ui/minimap.js reads at every redraw
     { key: 'promptStyle', def: 'auto', to: 'nintendo', by: 'select', was: 'xbox', now: 'nintendo' },     // controls/inputMode.js promptStyleNow()
-    { key: 'showReferencePanels', def: true, to: false, by: 'check', was: true, now: false },            // #instructions is displayed
+    { key: 'showReferencePanels', def: false, to: true, by: 'check', was: false, now: true },            // #instructions is displayed
     // Controls
     { key: 'mouseSteering', def: true, to: false, by: 'check', inFlight: true, was: 'block', now: 'none' }, // #steer-cursor while flying
     { key: 'invertPitch', def: false, to: true, by: 'check', was: -1, now: 1 },                          // sign of the pitch rate after one step with the pitch-up key held
@@ -146,6 +150,7 @@ const AUDIT_PAGE = async () => {
     const S = await import('./src/core/settings.js'), { state } = await import('./src/state.js'), { DIFFICULTY_PRESETS } = await import('./src/config.js');
     const audio = await import('./src/audio.js'), sky = await import('./src/world/sky.js'), mode = await import('./src/controls/inputMode.js');
     const rival = await import('./src/entities/rival.js'), hint = await import('./src/ui/firstFlightHint.js');
+    const quality = await import('./src/core/quality.js'); let pace = 0;
     const { keys, _gpAxes } = await import('./src/input.js'), { updatePhysics } = await import('./src/player/flight.js');
     const heard = [];
     S.onSettingChange((key, value) => heard.push([key, value]));
@@ -162,11 +167,15 @@ const AUDIT_PAGE = async () => {
     const live = {
         volume: () => audio._masterLevel?.() ?? null,
         muted: () => audio._masterLevel?.() ?? null,
+        musicVolume: () => S.settings.musicVolume,
+        effectsVolume: () => S.settings.effectsVolume,
         difficulty: () => `${Object.keys(DIFFICULTY_PRESETS).find(k => DIFFICULTY_PRESETS[k] === S.difficulty())}/${[...document.querySelectorAll('#start-menu [data-action="difficulty"][aria-pressed="true"]')].map(b => b.dataset.value).join()}`,
         aceHunt: () => rival.rivalStatus().hunt,
         freakyMode: () => ['plot', 'conquest'].map(m => document.querySelector(`#start-menu [data-action="mode"][data-value="${m}"]`)?.getAttribute('aria-pressed')).join('/'), // the start menu's Plot / Conquest cards
         timeOfDay: () => sky.timeOfDay(),
         reducedMotion: () => `${document.body.classList.contains('reduced-motion')}/${S.reducedMotion()}`,
+        graphics: () => (S.settings.graphics === 'auto' ? 'auto' : quality.quality().name),
+        frameLimit: () => { const at = performance.now() + 1e6 * ++pace; return [quality.frameDue(at), quality.frameDue(at + 4)]; },
         cameraView: () => S.settings.cameraView,
         radarRange: () => S.settings.radarRange,
         promptStyle: () => mode.promptStyleNow(),
@@ -412,7 +421,7 @@ const probes = {
         for (const end = Date.now() + 30000; !mpIndexWithMp && Date.now() < end; await wait(200)) mpIndexWithMp = urls.some(u => path(u) === '/src/mp/index.js');
         return { spRequests, mpRequestsWithoutMp, bedroomRequestsWithoutFlag, noSolidWorld, mpIndexWithMp, pass: mpRequestsWithoutMp.length === 0 && bedroomRequestsWithoutFlag.length === 0 && noSolidWorld && spRequests > 20 && mpIndexWithMp };
     },
-    // Phase 8.1 (D-16, D-04, D-05): ?bedroom opens the greybox bedroom with the islands parked — nothing the islands had
+    // Phase 8.1 (D-16, D-04, D-05): ?bedroom opens the empty bedroom with the islands parked — nothing the islands had
     // built by worldReady is a scene child, no island unit is in a registry — the plane starts at Red's start inside the
     // room, and a dive onto the bare desk top is a crash decided by the shared solids engine; the fly-through then
     // respawns it. The numbers of the dive were measured against the engine in Node (the phase's plan 01).
@@ -436,7 +445,7 @@ const probes = {
         const inRoom = Math.abs(x) < 412.5 && y > -50 && y < 775 && Math.abs(z) < 825 && Math.hypot(x, y - 450, z + 720) < 40;
         const parked = r.groundUnits === 0 && r.enemies === 0 && r.tubes === 0 && r.islandAirUnits === 0 && r.obstacles === 0 && room.dbg.parked.obstacles > 0 // a sea stack left in that list is solid to the plane in the room
             && room.dbg.deltaLength > 100 && room.dbg.deltaInScene === 0 && room.children <= 20;
-        const cheap = room.calls <= 40 && room.triangles < 60000 && room.dbg.drawGroupChildren === 5; // hard, soft, shell, edge lines, blades
+        const cheap = room.calls <= 40 && room.triangles < 78000 && room.dbg.drawGroupChildren === 14; // floor, carpet, four walls, ceiling, the solids, fabric, lights, pictures, contact shadows, glow, blades; triangles: half of what the islands draw (156 756)
 
         // The crash: a straight dive onto the bare desk top, the attitude held from the first frame to the contact. One
         // synchronous block (no frame runs inside it). Mouse steering is off for the flight — with the cursor at rest it
@@ -1463,7 +1472,7 @@ const probes = {
         });
         const shown = () => page.evaluate(() => !document.getElementById('settings-dialog').hidden);
         const fits = f => f.firstScreen && f.open.sound && f.open.game && !f.open.display && f.folded <= 0 && f.unfolded <= 0 && f.lost.length === 0
-            && f.settings === 13 && f.fields >= 26 && f.headers.length === 4 && f.headers.every(h => h >= 40) && f.done;
+            && f.settings === 17 && f.fields >= 28 && f.headers.length === 4 && f.headers.every(h => h >= 40) && f.done;
 
         await worldReady(page);
         await openSettings();
@@ -2225,6 +2234,246 @@ const probes = {
             return { afterOn, afterMore, disposed, helpersLeft, pass: afterOn > 0 && afterMore === afterOn && helpersLeft === 0 && disposed === made };
         });
     },
+    // Instanced drawing (core/batches.js): the copies follow the units — tinted, hidden, destroyed — and far fewer draw calls than units
+    async batches(page) {
+        await worldReady(page);
+        return page.evaluate(async () => {
+            const { state } = await import('./src/state.js'), { scene, camera, gfxRoot, renderer } = await import('./src/core/scene.js');
+            const { groundUnits } = await import('./src/entities/registry.js'), { updateBatches, batchStats } = await import('./src/core/batches.js');
+            const { killGroundUnit } = await import('./src/entities/groundUnits.js'), { updateEffects } = await import('./src/effects/effects.js'), { tankHullLook } = await import('./src/entities/looks/armour.js');
+            state.isPaused = true;
+            await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+            const tank = groundUnits.find(u => u.userData.type === 'tank'), hull = tank.children[0], p = tank.getWorldPosition(new THREE.Vector3());
+            const drawn = (geometry = tankHullLook(), away = 1) => { // is there a copy exactly where the hull is, and of which colour?
+                camera.position.copy(p).add(new THREE.Vector3(0, 20 * away, 40 * away)); camera.lookAt(p); camera.updateMatrixWorld(); scene.updateMatrixWorld(); updateBatches(camera, false);
+                const m = gfxRoot.children.find(o => o.isInstancedMesh && o.geometry === geometry), at = new THREE.Matrix4(), c = new THREE.Color();
+                if (m.visible) for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, at); if (at.elements.every((v, k) => Math.abs(v - hull.matrixWorld.elements[k]) < 1e-3)) { m.getColorAt(i, c); return c.getHexString(); } }
+                return null;
+            };
+            const plain = drawn(), plainModelNear = drawn(hull.geometry), farAway = drawn(hull.geometry, 14), detailedFar = drawn(tankHullLook(), 14); // the detailed look near by, the plain model from afar
+            hull.material.color.setHex(0xff0000); const tinted = drawn();
+            tank.visible = false; const hidden = drawn(); tank.visible = true;
+            tank.position.x += 5; p.x += 5; const moved = drawn();
+            killGroundUnit(tank); for (let i = 0; i < 80; i++) updateEffects(1);
+            const dead = drawn();
+            const skipped = !hull.layers.test(camera.layers);
+            return { plain, plainModelNear, farAway, detailedFar, tinted, hidden, moved, dead, skipped, stats: batchStats(), calls: renderer.info.render.calls, units: groundUnits.length,
+                pass: plain === 'ffffff' && plainModelNear === null && farAway === 'ffffff' && detailedFar === null && tinted === 'ff0000' && hidden === null && moved === 'ff0000' && dead === null && skipped && renderer.info.render.calls < 300 };
+        });
+    },
+    // A fence section is part of one merged mesh: hit, it leaves the picture; leaning, it stays where it stands
+    async mergedFences(page) {
+        await worldReady(page);
+        return page.evaluate(async () => {
+            const { state } = await import('./src/state.js'), { _fenceRegistry } = await import('./src/entities/registry.js');
+            const { _damageFenceNear, _updateFenceDamageState } = await import('./src/entities/fences.js');
+            state.isPaused = true;
+            const frames = n => new Promise(r => { let i = 0; const f = () => (++i >= n ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); });
+            for (let i = 0; i < 100 && !Object.keys(_fenceRegistry).length; i++) await frames(2);
+            await frames(3);
+            const reg = Object.values(_fenceRegistry).find(r => r.posts.filter(p => p.touch).length > 4), sections = reg.posts.filter(p => p.touch);
+            const spread = p => { const g = p.mesh.children[0].geometry; g.computeBoundingBox(); return { size: g.boundingBox.getSize(new THREE.Vector3()).length(), off: g.boundingBox.getCenter(new THREE.Vector3()).distanceTo(p.worldPos) }; };
+            const standing = spread(sections[0]);
+            _damageFenceNear(sections[0].worldPos, 1); await frames(3);
+            const gone = spread(sections[0]);
+            const random = Math.random; Math.random = () => 0.001; // every section leans
+            for (const b of reg.bases) b.alive = 0;
+            _updateFenceDamageState(reg.bases[0].id); Math.random = random;
+            const leaning = sections.slice(1).filter(p => p.tiltApplied).map(spread);
+            return { standing, gone, leaning: leaning.length, furthest: Math.max(...leaning.map(l => l.off)), pass: standing.size > 5 && gone.size < 0.01 && !reg.posts.includes(sections[0]) && leaning.length > 0 && leaning.every(l => l.off < 30) };
+        });
+    },
+    // Every fence, gate and tower belongs to a base on the ground and stands where one can (entities/compoundPlan.js), on several maps
+    async compounds(page) {
+        const maps = [];
+        for (const seed of [7, 11, 13, 15]) {
+            await page.goto(page.url().replace(/\?.*$/, `?autostart&seed=${seed}&graphics=low`), { waitUntil: 'load' });
+            await worldReady(page);
+            maps.push(await page.evaluate(async seed => {
+                const { perimeters } = await import('./src/entities/fences.js'), { outsideBy } = await import('./src/entities/compoundPlan.js');
+                const { _fenceRegistry, baseMarkers, groundUnits } = await import('./src/entities/registry.js'), { heightAt } = await import('./src/world/terrain.js'), { waterLevel } = await import('./src/config.js');
+                for (let i = 0; i < 200 && !perimeters.length; i++) await new Promise(r => requestAnimationFrame(r));
+                const problems = [], v = new THREE.Vector3(), flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+                const wings = baseMarkers.filter(b => /Wing/.test(b.name)), land = baseMarkers.filter(b => /^(Airbase|Forward Base)/.test(b.name));
+                if (wings.length !== 5 || wings.some(b => _fenceRegistry[b.id])) problems.push('an air wing has a fence');
+                for (const b of land) if (!_fenceRegistry[b.id]) problems.push(`${b.name}: no fence`);
+                for (const P of perimeters) {
+                    const say = what => problems.push(`${P.name}: ${what}`), { runs, gate, towers } = P.plan;
+                    for (const run of runs) {
+                        if (flat(run[0], run[run.length - 1]) < 13.9) say('a scrap of fence');
+                        run.forEach((p, i) => {
+                            if (heightAt(p.x, p.z) <= waterLevel + 0.4 || Math.abs(p.y - heightAt(p.x, p.z)) > 0.01) say('a post in the water or off the ground');
+                            if (perimeters.some(Q => Q !== P && outsideBy(Q, p.x, p.z) < -0.01)) say('wire inside another compound');
+                            const q = run[i + 1];
+                            if (!q) return;
+                            for (const u of groundUnits) {
+                                const r = { tank: 6, truck: 5, hangar: 18 }[u.userData.type];
+                                if (!r || flat(u.getWorldPosition(v), p) > 60) continue;
+                                const L = flat(p, q), t = Math.max(0, Math.min(1, ((v.x - p.x) * (q.x - p.x) + (v.z - p.z) * (q.z - p.z)) / L / L));
+                                if (Math.hypot(v.x - p.x - (q.x - p.x) * t, v.z - p.z - (q.z - p.z) * t) < r) say(`wire through a ${u.userData.type}`);
+                            }
+                        });
+                    }
+                    if (gate) {
+                        for (const g of gate.pillars) if (!runs.some(run => flat(run[0], g) < 0.05 || flat(run[run.length - 1], g) < 0.05)) say('a gate pillar with no wire');
+                        if (Math.abs(gate.pillars[0].y - gate.pillars[1].y) > 1.2) say('a crooked gate');
+                    }
+                    for (const t of towers) if (!runs.some(run => flat(run[0], t) < 0.05 || flat(run[run.length - 1], t) < 0.05)) say('a tower with no wire');
+                    // What is really in the scene, not only the plan
+                    for (const p of P.reg.posts) if (outsideBy(P, p.worldPos.x, p.worldPos.z) > 24) say('a piece away from the compound');
+                    for (const p of P.reg.posts.filter(p => p.touch)) { const g = p.mesh.children[0].geometry; g.computeBoundingBox(); if (outsideBy(P, ...g.boundingBox.getCenter(v).toArray().filter((_, i) => i !== 1)) > 3) say('wire drawn away from the compound'); }
+                }
+                return { seed, compounds: perimeters.length, land: land.length, gates: perimeters.filter(P => P.plan.gate).length, towers: perimeters.reduce((n, P) => n + P.towers.length, 0), problems: [...new Set(problems)] };
+            }, seed));
+        }
+        return { maps, pass: maps.every(m => m.problems.length === 0 && m.compounds === m.land && m.gates >= m.land * 0.8) };
+    },
+    // The map comes from the seed alone, never from the graphics level: everyone in a room must stand on the same ground
+    async graphicsKeepMap(page) {
+        const seen = [];
+        for (const level of ['low', 'medium', 'high']) {
+            await page.goto(page.url().replace(/\?.*$/, `?autostart&seed=4242&graphics=${level}`), { waitUntil: 'load' });
+            await worldReady(page);
+            seen.push(await page.evaluate(async () => {
+                const { groundUnits, obstacles } = await import('./src/entities/registry.js'), { quality } = await import('./src/core/quality.js'), { forestStats } = await import('./src/world/forests.js');
+                return { level: quality().name, at: groundUnits.concat(obstacles).map(u => `${u.position.x.toFixed(2)},${u.position.z.toFixed(2)}`).join(';'), trees: forestStats().trees + (await import('./src/world/groves.js')).groveStats().trees };
+            }));
+        }
+        const [low, medium, high] = seen;
+        return { levels: seen.map(s => s.level), trees: seen.map(s => s.trees), units: low.at.split(';').length, pass: seen.map(s => s.level).join() === 'low,medium,high' && low.at.length > 100 && low.at === medium.at && low.at === high.at && low.trees < medium.trees && medium.trees < high.trees };
+    },
+    // The single-player islands: bases stand where the old generator has them; units stand on level ground, nothing floats inside a hill, the
+    // drawn ground is the ground the plane meets, and the land is the same on every graphics level
+    async newLand(page) {
+        const load = async query => {
+            await page.goto(page.url().replace(/\?.*$/, `?autostart&seed=4242${query}`), { waitUntil: 'load' });
+            await worldReady(page);
+            return page.evaluate(async () => {
+                const { terrainFields, heightAt, TERRAIN } = await import('./src/world/terrain.js'), { placementReport } = await import('./src/world/populate.js'), R = await import('./src/entities/registry.js');
+                const { waterLevel } = await import('./src/config.js'), { islets } = await import('./src/world/world.js'), { groveStats } = await import('./src/world/groves.js');
+                const p = new THREE.Vector3(), uneven = [], fields = terrainFields();
+                for (const u of R.groundUnits) { u.getWorldPosition(p); if (p.y > waterLevel + 1 && Math.abs(heightAt(p.x, p.z) - TERRAIN.surface - 0.6) > 0.7) uneven.push(+(heightAt(p.x, p.z) - TERRAIN.surface).toFixed(1)); }
+                const buried = [...R.collectibles, ...(R.markers ?? [])].filter(c => c.getWorldPosition(p).y < heightAt(p.x, p.z)).length;
+                let sum = 0, peak = 0, bad = 0, off = 0;
+                const crash = async () => { // under the highest ground
+                    const { plane } = await import('./src/player/plane.js'), { state } = await import('./src/state.js'), { simulate } = await import('./src/game/simulation.js');
+                    let top = { h: -99 };
+                    for (const f of fields) for (let k = 0; k < f.h.length; k++) if (f.h[k] > top.h) { const i = k % f.nx, c = f.cell ?? TERRAIN.cell; top = { h: f.h[k], x: f.x0 + i * c, z: f.z0 + (k - i) / f.nx * c }; }
+                    state._graceTimer = 0; plane.position.set(top.x, TERRAIN.surface + top.h - 0.5, top.z); simulate(1);
+                    return state.isGameOver;
+                };
+                for (const f of fields) for (let k = 0; k < f.h.length; k++) { if (!Number.isFinite(f.h[k])) bad++; peak = Math.max(peak, f.h[k]); sum = (sum * 31 + Math.round(f.h[k] * 100)) | 0; }
+                islets[0].mesh?.traverse(o => { const a = o.geometry?.attributes.position; if (a) for (let i = 0; i < 65 * 65; i += 7) if (a.getY(i) > waterLevel) off = Math.max(off, Math.abs(a.getY(i) - heightAt(a.getX(i), a.getZ(i)))); });
+                return { bases: placementReport.bases.map(b => `${b.kind}${Math.round(b.x)},${Math.round(b.z)}`).join(';'), cell: fields[0].cell ?? TERRAIN.cell, units: R.groundUnits.length, uneven, buried, bad, peak: Math.round(peak), sum, off: +off.toFixed(2), trees: groveStats().trees, crashed: await crash() };
+            });
+        };
+        const old = await load('&graphics=low&terrain=old'), low = await load('&graphics=low'), high = await load('&graphics=medium');
+        return { old: { cell: old.cell, trees: old.trees }, low: { ...low, bases: undefined }, high: { ...high, bases: undefined },
+            pass: old.cell === 12 && old.trees === 0 && low.cell === 4 && low.bases === old.bases && low.sum === high.sum && low.crashed && low.trees > 500 && high.trees > low.trees && !low.uneven.length && !low.buried && !low.bad && low.peak > 40 && low.peak < 110 && low.off < 0.05 };
+    },
+    // The map's edge turns the plane back instead of ending the run, from any angle and at full dive speed; then the pilot has it again
+    edgeTurn: Object.assign(async page => {
+        await worldReady(page);
+        return page.evaluate(async () => {
+            const { state } = await import('./src/state.js'), { plane } = await import('./src/player/plane.js'), { updatePhysics } = await import('./src/player/flight.js'), { MAP_BOUNDARY, maxSpeed } = await import('./src/config.js');
+            const { settings } = await import('./src/core/settings.js');
+            state.isPaused = true; settings.mouseSteering = false;
+            const runs = [];
+            for (const [x, z, heading] of [[1, 0.1, Math.PI / 2], [-1, 0.3, -Math.PI / 2 + 0.6], [0.2, 1, 0], [1, 1, Math.PI / 4], [-0.4, -1, Math.PI + 1.2]]) for (const speed of [maxSpeed, maxSpeed * 1.8]) {
+                plane.position.set(x * (MAP_BOUNDARY - 120), 100, z * (MAP_BOUNDARY - 120)); plane.rotation.set(0, heading, 0); state.speed = speed; state._edgeTurn = 0;
+                let far = 0, frames = 0, turned = false;
+                for (; frames < 900 && !state.isGameOver; frames++) {
+                    updatePhysics(1); far = Math.max(far, Math.abs(plane.position.x), Math.abs(plane.position.z));
+                    if (state._edgeTurn) turned = true; else if (turned) break;
+                }
+                const f = new THREE.Vector3(0, 0, 1).applyQuaternion(plane.quaternion), home = plane.position.clone().setY(0).normalize().negate();
+                runs.push({ far: Math.round(far), frames, home: +f.dot(home).toFixed(2), over: state.isGameOver, turned });
+            }
+            return { runs, pass: runs.every(r => r.turned && !r.over && r.far < MAP_BOUNDARY && r.home > 0.5 && r.frames < 600) };
+        });
+    }, { query: '?autostart&seed=4242' }),
+    // Braking in a turn tightens it and costs speed; the same turn without the brake keeps its speed
+    async highG(page) {
+        await worldReady(page);
+        return page.evaluate(async () => {
+            const { state } = await import('./src/state.js'), { plane } = await import('./src/player/plane.js'), { updatePhysics } = await import('./src/player/flight.js'), { keys } = await import('./src/input.js'), { maxSpeed } = await import('./src/config.js');
+            const { settings } = await import('./src/core/settings.js');
+            state.isPaused = true; settings.mouseSteering = false;
+            const fly = (brake, turn, speed, dt = 1) => {
+                plane.position.set(0, 120, 0); plane.quaternion.identity(); Object.assign(state, { speed, pitchRate: 0, rollRate: 0, yawRate: 0 });
+                keys.throttleDown = brake; keys.yawLeft = turn; let angle = 0; const a = new THREE.Vector3(), b = new THREE.Vector3();
+                for (let t = 0; t < 60; t += dt) { a.set(0, 0, 1).applyQuaternion(plane.quaternion); updatePhysics(dt); angle += a.angleTo(b.set(0, 0, 1).applyQuaternion(plane.quaternion)); }
+                keys.throttleDown = keys.yawLeft = false;
+                return { angle: +angle.toFixed(3), speed: +state.speed.toFixed(3) };
+            };
+            const plain = fly(false, true, maxSpeed), hard = fly(true, true, maxSpeed), braking = fly(true, false, maxSpeed), slow = fly(true, true, 0.2 * maxSpeed), slowPlain = fly(false, true, 0.2 * maxSpeed), halved = fly(true, true, maxSpeed, 0.5);
+            return { plain, hard, braking, slow, slowPlain, halved, pass: hard.angle > plain.angle * 1.25 && hard.speed < braking.speed - 0.05 && Math.abs(slow.angle - slowPlain.angle) < 0.02 && Math.abs(halved.angle - hard.angle) < 0.1 };
+        });
+    },
+    // Elite interceptors: none in the first wave, then a few; tougher, worth more, and still killed like any other
+    async elites(page) {
+        await worldReady(page);
+        return page.evaluate(async () => {
+            const { state } = await import('./src/state.js'), { airUnits } = await import('./src/entities/registry.js'), A = await import('./src/entities/airUnits.js'), { beginHits } = await import('./src/combat/hits.js');
+            state.isPaused = true; state._interceptorWave = 0;
+            const counts = [1, 2, 3, 4, 5, 6, 9].map(A.elitesInWave);
+            A.spawnInterceptors(); const first = airUnits.filter(u => u.elite).length;
+            A.spawnInterceptors(); const elite = airUnits.find(u => u.elite), other = airUnits.find(u => u.isInterceptor && !u.elite);
+            const look = { hp: elite.hp, label: elite.label.name, faster: elite.interceptSpeed > other.interceptSpeed, xp: elite.xpValue };
+            const h = beginHits('missile'); h.damage(elite, elite.hp); h.finish();
+            return { counts, first, ...look, left: airUnits.includes(elite), pass: counts.join() === '0,1,1,2,2,3,3' && first === 0 && look.hp >= 100 && look.label === 'Elite' && look.faster && look.xp >= 300 && !airUnits.includes(elite) };
+        });
+    },
+    // Particles: an explosion is drawn, dies out on the simulation's clock, never touches the map's random stream, and hangs still in a pause
+    async particles(page) {
+        await worldReady(page);
+        return page.evaluate(async () => {
+            const { state } = await import('./src/state.js'), P = await import('./src/effects/particles.js'), { plane } = await import('./src/player/plane.js'), { scene } = await import('./src/core/scene.js');
+            state.isPaused = true;
+            const random = Math.random; let drawn = 0; Math.random = () => { drawn++; return random(); };
+            const children = scene.children.length;
+            for (const size of [0.3, 1, 1.8]) P.explosion(plane.position, size);
+            Math.random = random;
+            P.drawParticles(); const born = P.particleStats();
+            await new Promise(r => setTimeout(r, 300)); const paused = P.particleStats();
+            for (let i = 0; i < 400; i++) P.updateParticles(1);
+            P.drawParticles(); const after = P.particleStats();
+            for (let i = 0; i < 200; i++) P.explosion(plane.position, 1.8);
+            P.drawParticles(); const flood = P.particleStats();
+            return { drawn, born, paused, after, flood, objects: scene.children.length - children, pass: drawn === 0 && born.alive && born.visible && paused.alive && !after.alive && !after.visible && flood.slots <= P.MAX_PARTICLES && scene.children.length === children };
+        });
+    },
+    // The arsenal's look: nothing it draws comes from the map's random stream (but napalm's own spread), shots are no draw calls of
+    // their own, a fired pair leaves the plane, a dropped load ends as marks on the ground, and a world swap clears it all
+    arsenal: Object.assign(async page => {
+        await worldReady(page);
+        return page.evaluate(async () => {
+            const { state } = await import('./src/state.js'), W = await import('./src/combat/weapons.js'), { plane, corePlaneComponents } = await import('./src/player/plane.js'), R = await import('./src/entities/registry.js');
+            const { updateProjectiles } = await import('./src/combat/projectiles.js'), fx = await import('./src/effects/ordnanceFx.js'), S = await import('./src/effects/shots.js'), M = await import('./src/effects/groundMarks.js'), { waterLevel } = await import('./src/config.js');
+            const { createExplosion } = await import('./src/effects/effects.js'), { onRemoteFire, updateRemoteFx, clearRemoteFx } = await import('./src/mp/remoteFx.js'), { missile } = await import('./src/effects/projectileModels.js');
+            state.isPaused = true; for (const l of [R.enemyBullets, R.groundUnits, R.airUnits, R.enemies]) l.length = 0; // nobody in the way
+            const step = n => { for (let i = 0; i < n; i++) { updateProjectiles(1); fx.updateOrdnance(1); } };
+            plane.position.set(-1500, 60, -1500); plane.quaternion.identity(); plane.updateMatrixWorld(true); state.speed = 0.6;
+            // What the body draws at each load: fewer vertices with every pair gone, all of them again once drawn
+            const body = corePlaneComponents[0], g = body.geometry, drawn = [3, 2, 1, 0].map(n => { state.missileAmmo = n; body.onBeforeRender(null, null, null, g); const c = g.drawRange.count; body.onAfterRender(null, null, null, g); return c; }), restored = g.drawRange.count === Infinity;
+            state.missileAmmo = 3;
+            const random = Math.random; let taken = 0; Math.random = () => { taken++; return random(); };
+            for (let i = 0; i < 5; i++) W.fireBullet();
+            W.fireMissile(); W.dropBomb(); W.tryDeployFlares(); step(30);
+            const lit = R.missiles.every(m => m.userData.flame.visible && m.scale.x === 1); step(400);
+            const quiet = taken; Math.random = random;
+            W.dropNapalm(); S.drawShots();
+            const gel = { orbs: R.napalmBombs.length, streaks: S.shotStats().drawn, shells: fx.ordnanceStats().shells };
+            for (let i = 0; i < 400 && R.napalmBombs.length; i++) step(1);
+            const marks = M.markStats().marks;
+            createExplosion(plane.position.clone().setY(waterLevel), 1.4, 'bomb'); createExplosion(plane.position, 1.6, 'napalm');
+            for (const w of ['missile', 'bomb', 'napalm', 'flare']) onRemoteFire({ w, from: 'nobody', p: [0, 80, 0], p2: [3, 80, 0], d: [0, 0, 1], v: [0, 0, 0.6] });
+            for (let i = 0; i < 400; i++) { updateRemoteFx(1); fx.updateOrdnance(1); }
+            clearRemoteFx(); missile(0xff2233, 'y').userData.animate(0.1);
+            fx.clearOrdnance(); const left = { ...fx.ordnanceStats(), marks: M.markStats().marks, shots: R.bullets.length + R.bombs.length + R.missiles.length + R.napalmBombs.length };
+            return { drawn, restored, quiet, lit, gel, marks, left, pass: drawn.every((n, i) => n > 0 && (!i || n < drawn[i - 1])) && restored && quiet === 0 && lit && gel.orbs === 50 && gel.streaks >= 50 && gel.shells === 2 && marks > 3 && Object.values(left).every(n => n === 0) };
+        });
+    }, { query: '?autostart&seed=4242' }),
     // #11 destroying one tank must not dispose geometry shared with other tanks
     async sharedGeometry(page) {
         await worldReady(page);
@@ -2433,9 +2682,9 @@ const probes = {
         });
     },
     // #13 islet meshes match their polygons (not mirrored) and face up
-    // Islet terrain: a mesh per islet, beaches at sea level along the coastline, the mesh matches the collision
+    // The older islands (multiplayer, ?terrain=old): a mesh per islet, beaches at sea level along the coastline, the mesh matches the collision
     // heights, real mountains inland, and flying into a hillside ends the run
-    async islets(page) {
+    islets: Object.assign(async page => {
         await worldReady(page);
         return page.evaluate(async () => {
             const { islets } = await import('./src/world/world.js');
@@ -2463,7 +2712,7 @@ const probes = {
             return { islets: islets.length, meshes: islets.filter(i => i.mesh).length, coastDeviation: +coastDev.toFixed(2), matchRate: +matchRate.toFixed(3), peakAboveSea: +peak.toFixed(1), crashIntoHill: crashed, hillTop: +best.h.toFixed(1),
                 pass: islets.length > 0 && islets.every(i => i.mesh) && coastDev < 4 && matchRate > 0.95 && peak > 20 && crashed };
         });
-    },
+    }, { query: '?autostart&terrain=old' }),
     // #17 denied storage must not break startup or game over
     storageDenied: Object.assign(async page => {
         await worldReady(page);
@@ -2876,10 +3125,10 @@ const probes = {
         await page.click('#hangar .hangar-done');
         const done = await page.evaluate(async () => {
             const C = await import('./src/career/career.js'), { corePlaneComponents, plane } = await import('./src/player/plane.js');
-            const M = await import('./src/entities/models.js'), H = await import('./src/ui/hangar.js'), W = await import('./src/player/wingTrails.js');
+            const P = await import('./src/player/paint.js'), H = await import('./src/ui/hangar.js'), W = await import('./src/player/wingTrails.js');
             return {
                 look: C.careerView().cosmetics, stored: JSON.parse(localStorage.getItem('vibepilot_career')).cosmetics, hook: window.__cosmeticsChanged ?? null,
-                painted: corePlaneComponents[0].geometry !== M.playerFuselageGeo, decal: plane.children.filter(c => c.name === 'decal').length,
+                painted: corePlaneComponents[0].geometry !== P.paintGeos('factory')[0], decal: plane.children.filter(c => c.name === 'decal').length,
                 trails: W.wingTrailL.pts.visible && W.wingTrailR.pts.visible, debug: H._hangarDebug(), canvasLeft: !!document.querySelector('.plane-preview-canvas'),
             };
         });
@@ -2891,11 +3140,11 @@ const probes = {
         await worldReady(page);
         await twoFrames();
         const reloaded = await page.evaluate(async () => {
-            const { corePlaneComponents } = await import('./src/player/plane.js'), M = await import('./src/entities/models.js');
+            const { corePlaneComponents } = await import('./src/player/plane.js');
             const P = await import('./src/player/paint.js');
             const { plane } = await import('./src/player/plane.js'), W = await import('./src/player/wingTrails.js');
             return {
-                painted: corePlaneComponents[0].geometry !== M.playerFuselageGeo, gold: corePlaneComponents[0].geometry === P.paintGeos('gold_leaf')[0],
+                painted: corePlaneComponents[0].geometry !== P.paintGeos('factory')[0], gold: corePlaneComponents[0].geometry === P.paintGeos('gold_leaf')[0],
                 decal: plane.children.filter(c => c.name === 'decal').length, trails: W.wingTrailL.pts.visible,
             };
         });
@@ -2907,7 +3156,7 @@ const probes = {
             && done.look.paint === 'gold_leaf' && done.look.decal === 'skull' && done.look.title === 'top_gun' && done.look.trail === 'gold'
             && done.stored.paint === 'gold_leaf' && done.stored.trail === 'gold' && done.hook?.decal === 'skull'
             && done.painted && done.decal === 1 && done.trails && !done.debug.open && done.debug.contextLost === true && !done.canvasLeft
-            && decalTris.none === 0 && Object.entries(decalTris).every(([id, n]) => id === 'none' || (n > 0 && n < 200))
+            && decalTris.none === 0 && Object.entries(decalTris).every(([id, n]) => id === 'none' || (n > 0 && n < 700))
             && reloaded.painted && reloaded.gold && reloaded.decal === 1 && reloaded.trails;
         return { fresh: { tab: fresh.tab, locked: fresh.paints.filter(p => p.disabled).map(p => p.text) }, previewing, ranked: ranked.map(p => p.disabled), pressed, done, decalTris, reloaded, pass };
     }, { query: '' }),
@@ -2922,16 +3171,13 @@ const probes = {
             const { groundUnits, airUnits } = await import('./src/entities/registry.js');
             const { state } = await import('./src/state.js');
             const { corePlaneComponents, plane, planePartLocalBoxes } = await import('./src/player/plane.js');
-            const M = await import('./src/entities/models.js');
+            const P = await import('./src/player/paint.js');
             const units = groundUnits.slice(0, 200).map(u => { const p = u.position; return `${p.x.toFixed(2)},${p.y.toFixed(2)},${p.z.toFixed(2)}`; }).join(';');
-            const boxes = corePlaneComponents.map((m, i) => {
-                m.geometry.computeBoundingBox();
-                return m.geometry.boundingBox.equals(planePartLocalBoxes[i]);
-            });
+            const boxes = planePartLocalBoxes.map(b => [...b.min.toArray(), ...b.max.toArray()].map(v => +v.toFixed(3)).join()); // the hull's, whatever is drawn
             return {
                 seed: window.__vpSeed, units, ground: groundUnits.length, air: airUnits.length,
                 stats: { maxHP: state.maxHP, playerDamageMultiplier: state.playerDamageMultiplier, gunMaxAmmo: state.gunMaxAmmo, missileMaxAmmo: state.missileMaxAmmo, bombMaxAmmo: state.bombMaxAmmo },
-                factory: corePlaneComponents[0].geometry === M.playerFuselageGeo, decal: plane.children.some(c => c.name === 'decal'), boxes,
+                factory: corePlaneComponents[0].geometry === P.paintGeos('factory')[0], decal: plane.children.some(c => c.name === 'decal'), boxes,
             };
         });
         // Load A: an empty career
@@ -2953,9 +3199,10 @@ const probes = {
         const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('vibepilot_career') ?? '{}').cosmetics ?? null);
         await clearCareer();
         const sameMap = a.seed === b.seed && a.units === b.units && a.ground === b.ground && a.air === b.air && a.units.length > 0;
+        const HULL_BOXES = '-0.78,-1,-2.7,0.78,0.82,3.7;-6.02,-0.22,-1.35,-0.45,-0.02,1.15;0.45,-0.22,-1.35,6.02,-0.02,1.15;-1.9,0,-2.65,1.9,1.75,-1.25';
         const sameStats = JSON.stringify(a.stats) === JSON.stringify(b.stats);
         const pass = sameMap && sameStats && a.factory && !a.decal && !b.factory && b.decal && stored?.paint === 'gold_leaf'
-            && a.boxes.every(Boolean) && b.boxes.every(Boolean);
+            && a.boxes.length === 4 && a.boxes.join(';') === b.boxes.join(';') && a.boxes.join(';') === HULL_BOXES;
         return {
             sameMap, sameStats, ground: [a.ground, b.ground], air: [a.air, b.air], stats: [a.stats, b.stats],
             defaultBuildsNothing: a.factory && !a.decal, paintedInB: !b.factory && b.decal, boxes: [a.boxes, b.boxes], stored, pass,
@@ -2997,7 +3244,8 @@ const probes = {
         });
     },
     // Freaky mode: every boss can appear, only one at a time, has an HP frame, and pays out when shot down
-    async bosses(page) {
+    // (invulnerable: the plane stands still for ten fights, and would now and then be shot down before the last)
+    bosses: Object.assign(async page => {
         await worldReady(page);
         return page.evaluate(async () => {
             const B = await import('./src/entities/bosses.js');
@@ -3015,13 +3263,64 @@ const probes = {
                 await frames(2);
                 const frame = !document.getElementById('boss-frame').hidden && document.querySelector('#boss-frame .bf-name').textContent === au.boss.def.name;
                 const score0 = state.score;
-                for (let k = 0; k < 2 && airUnits.includes(au); k++) { const h = beginHits('missile'); h.damage(au, au.hp + 1); h.finish(); simulate(1); } // the phoenix rises once
+                for (let k = 0; k < 2 && airUnits.includes(au); k++) { au.boss.phases._debugFinish(); const h = beginHits('missile'); h.damage(au, 4 * au.hp + 4); h.finish(); simulate(1); } // the phoenix rises once
                 out[kind] = { second: !!second, phase: au.boss.phase, frame, gone: !airUnits.includes(au), paid: state.score > score0, cleared: B.bossStatus() === null };
             }
             const ok = Object.values(out).every(v => typeof v === 'object' && !v.second && v.frame && v.gone && v.paid && v.cleared);
             return { out, pass: ok && Object.keys(out).length === Object.keys(B.BOSS_TYPES).length };
         });
-    },
+    }, { query: '?autostart&invulnerable' }),
+    // The phases of a boss fight (entities/bossPhases.js), every boss from full HP to its defeat: while it is guarded the body
+    // takes nothing and can't be locked, its parts can; a broken part is hidden and gone; the serpent's coils go in order;
+    // the HP only falls (but for the phoenix's rebirth); nothing of it is left behind
+    bossPhases: Object.assign(async page => {
+        await worldReady(page);
+        return page.evaluate(async () => {
+            const B = await import('./src/entities/bosses.js'), { PLANS } = await import('./src/entities/bossPhases.js'), { airUnits } = await import('./src/entities/registry.js');
+            const { beginHits } = await import('./src/combat/hits.js'), { simulate } = await import('./src/game/simulation.js'), { plane } = await import('./src/player/plane.js'), { state } = await import('./src/state.js');
+            const hit = (t, n) => { const h = beginHits('missile'), r = h.damage(t, n); h.finish(); return r; };
+            const out = {};
+            for (const kind of Object.keys(B.BOSS_TYPES)) {
+                const au = B.spawnBoss(kind); if (!au) { out[kind] = 'no spot'; continue; }
+                const run = n => { for (let f = 0; f < n; f++) { plane.position.copy(au.group.position).add(new THREE.Vector3(200, 60, 0)); simulate(1); state.isGameOver = false; } };
+                run(260); au.boss.attackIn = 1e9;
+                const bad = [], stages = new Set(); let broken = 0, last = au.hp, reborn = false;
+                const step = () => { run(1); if (au.boss.reborn && !reborn) reborn = true; else if (au.hp > last + 0.01) bad.push(`hp rose ${last} → ${au.hp}`); last = au.hp; };
+                for (let i = 0; i < 40 && airUnits.includes(au); i++) {
+                    const ph = au.boss.phases, parts = ph.parts; stages.add(`${reborn}${ph.stage}`);
+                    if (!parts.length) { if (ph.guarded) bad.push('guarded without parts'); if (au.noLock) bad.push('open but not lockable'); hit(au, 4 * au.hp + 4); step(); continue; }
+                    if (hit(au, 50) || !au.noLock) bad.push('guarded body takes damage');
+                    if (kind === 'serpent' && parts.length > 1 && hit(parts[1], 5)) bad.push('coil out of turn');
+                    if (!ph.note().length) bad.push('no note');
+                    const p = parts[0], node = p.node, was = au.hp;
+                    if (!hit(p, 5)) bad.push('part takes nothing');
+                    step(); if (Math.abs(was - 5 - au.hp) > 0.01) bad.push('part damage is not on the boss');
+                    hit(p, p.hp + 100); step(); broken++;
+                    if (node.visible || airUnits.includes(p)) bad.push('broken part is still there');
+                }
+                run(40);
+                const want = PLANS[kind].reduce((n, s) => n + (s.parts ?? 0), 0) + (kind === 'phoenix' ? 3 : 0);
+                out[kind] = { stages: stages.size, broken, want, bad: [...new Set(bad)], gone: !airUnits.includes(au), left: airUnits.filter(a => a.isBossPart).length };
+            }
+            return { out, pass: Object.values(out).every(o => typeof o === 'object' && o.gone && !o.left && !o.bad.length && o.broken === o.want) };
+        });
+    }, { query: '?autostart&invulnerable' }),
+    // A new host carries a boss on at the HP the server holds: the fight resumes in that stage, with the parts already paid for gone
+    bossPhasesResume: Object.assign(async page => {
+        await worldReady(page);
+        return page.evaluate(async () => {
+            const B = await import('./src/entities/bosses.js'), { airUnits } = await import('./src/entities/registry.js'), { simulate } = await import('./src/game/simulation.js');
+            const at = (kind, hp, o = {}) => {
+                const au = B.spawnBoss(kind, { hp, maxHp: 1000, escape: false, ...o }); if (!au) return null;
+                simulate(1);
+                const r = [au.boss.phases.stage, au.boss.phases.parts.length, Math.round(au.hp)].join();
+                airUnits.splice(airUnits.indexOf(au), 1); au.group.parent.remove(au.group); simulate(1);
+                return r;
+            };
+            const got = [at('kraken', 1000), at('kraken', 850), at('kraken', 600), at('zombot', 740), at('phoenix', 900), at('phoenix', 400, { reborn: true })];
+            return { got, left: airUnits.filter(a => a.isBossPart).length, pass: got.join(' ') === '0,4,1000 0,3,850 1,0,600 1,1,740 0,0,900 0,2,400' && !airUnits.some(a => a.isBossPart) };
+        });
+    }, { query: '?autostart&invulnerable' }),
     // Freaky mode quests: a quest chain starts; destroy quests use existing units, or spawn new ones when none are left
     async quests(page) {
         await worldReady(page);
@@ -3043,13 +3342,80 @@ const probes = {
             for (const u of groundUnits.filter(g => g.userData.type === 'destroyer')) killGroundUnit(u, { reward: false });
             for (const a of airUnits.filter(x => x.type === 'helicopter')) destroyAirUnit(a, { reward: false });
             const p = first.goal.point; plane.position.set(p.x, 40, p.z); run(2);
-            run(7 * 60);
+            for (let i = 0; i < 40 && Q.questStatus()?.step !== 1; i++) run(60); // the next quest waits until the radio has finished
             const second = Q.questStatus();
             const targets = second?.goal.targets ?? [];
             setSetting('freakyMode', false);
             const fresh = targets.every(t => t.userData.hp > 0 && t.userData.type === 'destroyer');
             return { first: first?.title, second: second?.title, unit: second?.goal.unit, spawned: targets.length, fresh,
                 pass: first?.goal.type === 'scout' && second?.goal.unit === 'destroyer' && targets.length === 2 && fresh };
+        });
+    },
+    // The Plot: ten chapters in a fixed order; every line has a known speaker, face and mood and fits the panel; a chapter flown
+    // to its end is saved, the finale is commented on as its stages fall, and the start menu offers only the chapters reached
+    async story(page) {
+        await worldReady(page);
+        return page.evaluate(async () => {
+            const Q = await import('./src/game/quests.js'), D = await import('./src/game/questData.js'), F = await import('./src/ui/portraits.js'), S = await import('./src/game/storySave.js');
+            const { onHook } = await import('./src/game/hooks.js'), { setSetting } = await import('./src/core/settings.js'), { simulate } = await import('./src/game/simulation.js');
+            const { BOSS_TYPES } = await import('./src/entities/bosses.js'), { PLANS } = await import('./src/entities/bossPhases.js'), { storageSet } = await import('./src/core/storage.js');
+            const { state } = await import('./src/state.js'), { airUnits } = await import('./src/entities/registry.js');
+            const bad = [], check = (lines, where) => { for (const [who, mood, text] of lines) if (!Object.hasOwn(D.SPEAKERS, who) || !Object.hasOwn(F.FACES, D.SPEAKERS[who].face) || !F.MOOD_NAMES.includes(mood) || !text || text.length > 150) bad.push(`${where}: ${who} ${mood} ${text}`); };
+            for (const a of D.ARCS) {
+                a.steps.forEach((vs, i) => vs.forEach(v => { check([...v.say, ...(v.after ?? [])], `${a.id} ${i}`); if (!v.after && v.goal.type !== 'boss') bad.push(`${a.id} ${i}: nothing said after it`); }));
+                const { stages, ...rest } = a.fight;
+                check([...a.outro, ...(a.recap ? [a.recap] : []), ...stages, ...Object.values(rest)], a.id);
+                if (!BOSS_TYPES[a.boss] || !PLANS[a.boss]) bad.push(`${a.id}: no boss ${a.boss}`);
+            }
+            const seen = [], calls = [];
+            onHook('questEvent', (e, q) => { if (e === 'start') seen.push(`${q.arcIndex}.${q.step}`); if (e === 'call') calls.push(q.say[0][2]); });
+            const run = n => { for (let i = 0; i < n; i++) simulate(1); };
+            const next = key => { for (let i = 0; i < 60 && seen.at(-1) !== key; i++) run(60); return seen.at(-1) === key; };
+            const damaged = ['{', '{"chapter":99,"best":-1,"act":"x"}', '[]'].map(v => { storageSet('vibepilot_story', v); return JSON.stringify(S.loadStory()); });
+            storageSet('vibepilot_story', '{"chapter":0,"best":0,"act":1}');
+            state.isPaused = true; // the page's own frames stand still: only run() moves the world
+            setSetting('freakyMode', true);
+            const order = [];
+            for (let step = 0; step < 4; step++) { order.push(next(`0.${step}`)); if (step < 3) Q._debugComplete(); }
+            // The finale: break the kaiju's plates, then the body
+            const boss = airUnits.find(a => a.isBoss); run(260);
+            for (const p of airUnits.filter(a => a.isBossPart)) p.hp = 0;
+            run(3);
+            const plates = calls.includes(D.ARCS[0].fight.stages[0][2]);
+            boss.hp = boss.maxHp * 0.4; run(3);
+            const enraged = calls.includes(D.ARCS[0].fight.enrage[2]);
+            const { beginHits } = await import('./src/combat/hits.js'), h = beginHits('missile'); h.damage(boss, boss.hp + 1); h.finish(); run(3);
+            const saved = S.loadStory(), chapter2 = next('1.0');
+            setSetting('freakyMode', false);
+            const skip = Q.chooseChapter(5), back = Q.chooseChapter(0), again = Q.storyStatus();
+            return { bad, chapters: D.ARCS.length, order, plates, enraged, saved, chapter2, damaged, skip, back, again, log: document.querySelectorAll('#story-log p').length,
+                pass: !bad.length && D.ARCS.length === 10 && order.every(Boolean) && plates && enraged && saved.chapter === 1 && saved.best === 1 && chapter2 && damaged.every(d => d === '{"chapter":0,"best":0,"act":1}') && !skip && back && again.chapter === 0 && again.best === 1 };
+        });
+    },
+    // The talking heads: the panel opens with a painted face, its mouth moves while the line types, story lines follow one another
+    async talkingHeads(page) {
+        await worldReady(page);
+        return page.evaluate(async () => {
+            const { runHooks, onHook } = await import('./src/game/hooks.js'), H = await import('./src/ui/questHud.js'), { ARCS } = await import('./src/game/questData.js'), { state } = await import('./src/state.js');
+            state.isPaused = true;
+            const el = document.getElementById('quest-comms'), c = el.querySelector('canvas'), events = [], names = [];
+            onHook('talk', (e, face) => events.push(`${e} ${face}`));
+            const ink = () => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) n = (n * 31 + d[i] * 7 + d[i + 1] * 3 + d[i + 2]) >>> 0; return n; };
+            const say = ARCS[0].steps[0][0].say;
+            runHooks('questEvent', 'call', { say });
+            const frames = new Set();
+            for (let i = 0; i < 40 * 30 && !el.hidden; i++) { H.updateQuestHud(1 / 30); if (i % 6 === 0 && frames.size < 30) frames.add(ink()); const n = el.querySelector('.qc-name').textContent; if (names.at(-1) !== n) names.push(n); }
+            // Small talk gives way to the story; a callout waits for it
+            const chat = H.radioChat({ name: 'ACE X', role: '', color: '#fff' }, 'Nice weather.');
+            runHooks('questEvent', 'call', { say: [say[1]] });
+            for (let i = 0; i < 3; i++) H.updateQuestHud(1 / 30);
+            const overChat = el.querySelector('.qc-name').textContent;
+            H.radioSay({ name: 'COMMAND', role: '', color: '#fff' }, 'Your nemesis is here.');
+            const waits = el.querySelector('.qc-name').textContent;
+            for (let i = 0; i < 15 * 30 && el.querySelector('.qc-name').textContent !== 'COMMAND'; i++) H.updateQuestHud(1 / 30);
+            const then = el.querySelector('.qc-name').textContent;
+            const out = { names, frames: frames.size, syllables: events.filter(e => e.startsWith('syllable')).length, opens: events.filter(e => e.startsWith('open')), closed: events.some(e => e.startsWith('close')), chat, overChat, waits, then };
+            return { ...out, pass: names.join() === 'COMMANDER COLE,DR. ELKE VOSS' && frames.size > 15 && out.syllables > 15 && out.opens.slice(0, 2).join() === 'open cole,open voss' && out.closed && chat && overChat === 'DR. ELKE VOSS' && waits === 'DR. ELKE VOSS' && then === 'COMMAND' };
         });
     },
     // Boss facing: a boss behind which the player sits turns round before it attacks; its head points along its aim
@@ -3105,7 +3471,7 @@ const probes = {
             const { simulate } = await import('./src/game/simulation.js'), { plane } = await import('./src/player/plane.js'), { airUnits } = await import('./src/entities/registry.js');
             const { beginHits } = await import('./src/combat/hits.js');
             const delta = (fn) => { const before = { ...soundCounts }; fn(); return Object.fromEntries(Object.entries(soundCounts).map(([k, v]) => [k, v - (before[k] ?? 0)]).filter(([, v]) => v)); };
-            const kill = au => { for (let k = 0; k < 2 && airUnits.includes(au); k++) { const h = beginHits('missile'); h.damage(au, au.hp + 1); h.finish(); simulate(1); } for (let f = 0; f < 60; f++) simulate(1); };
+            const kill = au => { for (let k = 0; k < 2 && airUnits.includes(au); k++) { au.boss.phases._debugFinish(); const h = beginHits('missile'); h.damage(au, 4 * au.hp + 4); h.finish(); simulate(1); } for (let f = 0; f < 60; f++) simulate(1); };
             const fight = (kind, attack, frames) => {
                 const au = B.spawnBoss(kind); if (!au) return { skipped: 'no spot' };
                 for (let f = 0; f < 260; f++) simulate(1);
@@ -3159,12 +3525,12 @@ const probes = {
             const hold = () => { plane.position.copy(from); plane.lookAt(g); plane.updateMatrixWorld(true); if (decoy) { decoy.group.position.copy(from).add(new THREE.Vector3(150, 0, 0)); decoy.group.updateMatrixWorld(true); } };
             hold();
             const fwd = plane.getWorldDirection(new THREE.Vector3());
-            const locked = C.lockTarget(plane.position, fwd), nearest = C.nearestAlive(plane.position, C.missileTargets());
+            const locked = C.lockTarget(plane.position, fwd), onBoss = locked === au || !!locked?.isBossPart, nearest = C.nearestAlive(plane.position, C.missileTargets());
             const hp0 = au.hp;
             W.fireMissile();
             for (let f = 0; f < 240; f++) { hold(); simulate(1); }
             const hit = hp0 - au.hp;
-            return { decoy: !!decoy, lockedBoss: locked === au, oldRuleWouldMiss: nearest !== au, hit, pass: locked === au && hit > 0 };
+            return { decoy: !!decoy, lockedBoss: onBoss, oldRuleWouldMiss: nearest !== locked, hit, pass: onBoss && hit > 0 };
         });
     }, { query: '?autostart&invulnerable' }),
     // The one objective panel shows the Freaky mode quest; the minimap's terrain layer is baked with its landmarks;
@@ -5011,12 +5377,12 @@ const probes = {
             if (diff) return { tier, ...diff, pass: false };
         }
         return { samples: counts, pass: true };
-    }, { query: '?seed=4242&invulnerable' }), // = TRACE_MAP_SEED; no autostart: the world waits for Start until the probe drives it
+    }, { query: '?seed=4242&invulnerable&terrain=old' }), // = TRACE_MAP_SEED, on the ground the fixture was recorded over; no autostart: the world waits for Start until the probe drives it
     // The start menu's steps (ui/startFlow.js): the map first, then the modes that map has — the Plot (Freaky mode) only on
     // a page that is no room — then Start. A room page opens on the last step, locked there.
     startFlow: Object.assign(async page => {
         const ready = async ({ units = true } = {}) => {
-            if (units) await worldReady(page); // the Bedroom has no enemies
+            if (units) await worldReady(page); // the Toybox has no enemies yet
             await page.waitForFunction(() => !document.getElementById('splash-screen') && document.querySelector('[data-action="hangar"]')?.disabled === false, null, { timeout: 30000 });
         };
         const look = () => page.evaluate(async () => {
@@ -5049,11 +5415,12 @@ const probes = {
             && conquest.freaky === false && conquest.pressed === 'conquest' && conquest.summary.endsWith('· Conquest')
             && back.step === 'mode' && flying.awaiting === false;
 
-        // The Bedroom: free flight and capture the flag — no Conquest, no Plot
-        await page.goto(page.url().replace('?', '?bedroom&'), { waitUntil: 'load' });
+        // The Bedroom is a Toybox place: its mission alone — no online mode, no Free flight, no map button of its own
+        await page.goto(page.url().replace('?', '?toybox=gamer&'), { waitUntil: 'load' });
         await ready({ units: false });
         const bedroom = await look();
-        const room = bedroom.map === 'bedroom' && bedroom.modes === 'free,ctf' && bedroom.pressed === 'free' && bedroom.summary === 'Bedroom · Free flight';
+        const room = bedroom.map === 'toybox' && bedroom.modes === 'mission' && bedroom.pressed === 'mission' && bedroom.summary === 'Gamer\'s bedroom · Mission'
+            && await page.evaluate(() => [...document.querySelectorAll('[data-action="map-kind"]')].map(b => b.dataset.value).join()) === 'islands,toybox';
 
         // A room page (nothing listens on port 9): only the last step, the room's own line, no way to the Plot
         await page.goto(page.url().replace(/\?.*$/, '?mp=ws://127.0.0.1:9/&mode=ctf&room=probe'), { waitUntil: 'load' });

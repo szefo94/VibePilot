@@ -8,21 +8,25 @@
  * lights, so switching never recompiles shaders.
  */
 import { TIME_OF_DAY } from '../config.js';
-import { ambientLight, camera, hemiLight, scene, sunLight } from '../core/scene.js';
+import { aimSun, ambientLight, camera, hemiLight, scene, sunLight } from '../core/scene.js';
 import { onSettingChange, settings } from '../core/settings.js';
-import { waterMaterial } from './world.js';
+import { waterUniforms } from './water.js';
+import { plane } from '../player/plane.js';
+import { updateForests } from './forests.js';
+import { updateGroves } from './groves.js';
+import { setCloudShade, updateLand } from './landMesh.js';
 import { colorModeEnabled } from '../effects/colorMode.js';
 
 const PRESETS = {
     day: {
-        zenith: 0x2f6fc9, horizon: 0xbad3e6, haze: 0x9fb8cc, mountain: 0x7b8fa3, cloud: 0xffffff, clouds: 0.6, stars: 0,
+        zenith: 0x2f6fc9, horizon: 0xbad3e6, haze: 0x9fb8cc, mountain: 0x7b8fa3, cloud: 0xffffff, clouds: 0.85, stars: 0,
         sunDir: [0.42, 0.5, 0.52], disc: 0xfff6dc, glow: 0xffe9b8, discSize: 0.9993,
-        fogDensity: 0.00085, ambient: 0.2, hemi: [0xd4e6ff, 0x55633a, 0.58], sun: [0xfff1dc, 0.95], water: 0x1d5c7e,
+        fogDensity: 0.00085, ambient: 0.2, hemi: [0xd4e6ff, 0x55633a, 0.58], sun: [0xfff1dc, 1.02], water: [0x10506f, 0x4cb3aa, 0xf4fafa], glitter: 0xfff0cf,
     },
     night: {
-        zenith: 0x01030a, horizon: 0x15253d, haze: 0x0c1626, mountain: 0x0a1320, cloud: 0x243044, clouds: 0.35, stars: 1,
+        zenith: 0x01030a, horizon: 0x15253d, haze: 0x0c1626, mountain: 0x0a1320, cloud: 0x243044, clouds: 0.22, stars: 1,
         sunDir: [-0.45, 0.42, -0.6], disc: 0xdfe6ff, glow: 0x5d6f9a, discSize: 0.9995,
-        fogDensity: 0.0013, ambient: 0.1, hemi: [0x2c4270, 0x0b0f08, 0.38], sun: [0x9fb4ff, 0.45], water: 0x051726,
+        fogDensity: 0.0013, ambient: 0.1, hemi: [0x2c4270, 0x0b0f08, 0.38], sun: [0x9fb4ff, 0.45], water: [0x051726, 0x0d3342, 0x6f8799], glitter: 0x9db2e8,
     },
 };
 
@@ -52,8 +56,8 @@ const dome = new THREE.Mesh(new THREE.SphereGeometry(3500, 40, 20), new THREE.Sh
             vec3 col = el > 0.0 ? mix(uHorizon, uZenith, pow(clamp(el, 0.0, 1.0), 0.5)) : mix(uHorizon, uHaze, clamp(-el * 8.0, 0.0, 1.0));
             // Distant ranges: a far, hazy layer and a nearer, darker one
             float far = 0.018 + 0.05 * fbm(ring * 2.2 + 7.0), near = 0.006 + 0.035 * fbm(ring * 4.5 + 31.0);
-            if (el > -0.03 && el < far) col = mix(col, mix(uMountain, uHorizon, 0.45), 0.8);
-            if (el > -0.03 && el < near) col = mix(col, uMountain, 0.9);
+            if (el > -0.03 && el < far) col = mix(col, mix(uMountain, uHorizon, 0.55 + 0.35 * (1.0 - smoothstep(-0.03, far, el))), 0.85);
+            if (el > -0.03 && el < near) col = mix(col, mix(uMountain, uHorizon, 0.2 + 0.5 * (1.0 - smoothstep(-0.03, near, el))), 0.9); // the foot of each range lost in haze
             // Sun or moon: disc and glow
             float sd = dot(d, normalize(uSunDir));
             col += uGlow * (pow(max(sd, 0.0), 12.0) * 0.25 + pow(max(sd, 0.0), 180.0) * 0.6);
@@ -67,8 +71,11 @@ const dome = new THREE.Mesh(new THREE.SphereGeometry(3500, 40, 20), new THREE.Sh
             // Clouds on a plane overhead, drifting
             if (el > 0.01) {
                 vec2 cp = d.xz / (el + 0.12) * 1.4 + vec2(uTime * 0.004, uTime * 0.0015);
-                float c = smoothstep(0.52, 0.86, fbm(cp));
-                col = mix(col, uCloud * (0.85 + 0.15 * el), c * uClouds * smoothstep(0.01, 0.2, el));
+                float f = fbm(cp), c = smoothstep(0.46, 0.78, f);
+                // Lit from the sun's side: less cloud in that direction means more light gets here
+                float lit = clamp(0.55 + (f - fbm(cp + normalize(uSunDir.xz + 1e-4) * 0.16)) * 3.2, 0.0, 1.0);
+                vec3 cloud = mix(uCloud * 0.7 + uHaze * 0.12, uCloud, lit) + uGlow * pow(max(sd, 0.0), 8.0) * 0.18 * lit;
+                col = mix(col, cloud, c * uClouds * smoothstep(0.01, 0.2, el));
             }
             gl_FragColor = vec4(col, 1.0);
         }`,
@@ -77,38 +84,53 @@ dome.renderOrder = -1;
 dome.frustumCulled = false;
 scene.add(dome);
 
+const _ahead = new THREE.Vector3();
 let current = null;
 let held = null; // a room's sky ({ fogDensity, horizon, background }) while one is in force: Settings → Time of day waits until it is released
 /** Apply a preset: sky uniforms, fog, background, lights, water. While a room's sky is held only the key is recorded. */
 export function applyTimeOfDay(key) {
     current = key;
-    if (held) return;
-    const P = PRESETS[key] || PRESETS.day;
+    if (!held) applyPreset(PRESETS[key] || PRESETS.day);
+}
+function applyPreset(P) {
     uniforms.uZenith.value.set(P.zenith); uniforms.uHorizon.value.set(P.horizon); uniforms.uHaze.value.set(P.haze);
-    uniforms.uMountain.value.set(P.mountain); uniforms.uCloud.value.set(P.cloud); uniforms.uClouds.value = P.clouds; uniforms.uStars.value = P.stars;
+    uniforms.uMountain.value.set(P.mountain); uniforms.uCloud.value.set(P.cloud); uniforms.uClouds.value = P.clouds; uniforms.uStars.value = P.stars; setCloudShade(P.clouds * 0.5);
     uniforms.uSunDir.value.set(...P.sunDir).normalize(); uniforms.uDisc.value.set(P.disc); uniforms.uGlow.value.set(P.glow); uniforms.uDiscSize.value = P.discSize;
     scene.fog.color.set(P.horizon); scene.fog.density = P.fogDensity;
     if (!colorModeEnabled()) scene.background = new THREE.Color(P.horizon); // colour mode keeps its own black background
     ambientLight.intensity = P.ambient;
     hemiLight.color.set(P.hemi[0]); hemiLight.groundColor.set(P.hemi[1]); hemiLight.intensity = P.hemi[2];
-    sunLight.color.set(P.sun[0]); sunLight.intensity = P.sun[1]; sunLight.position.set(...P.sunDir).multiplyScalar(120);
-    waterMaterial.color.set(P.water);
+    sunLight.color.set(P.sun[0]); sunLight.intensity = P.sun[1]; aimSun(uniforms.uSunDir.value, plane.position, _ahead.set(0, 0, 0));
+    const W = waterUniforms;
+    W.uDeep.value.set(P.water[0]); W.uShallow.value.set(P.water[1]); W.uFoam.value.set(P.water[2]); W.uSun.value.set(P.glitter);
+    W.uZenith.value.copy(uniforms.uZenith.value); W.uHorizon.value.copy(uniforms.uHorizon.value); W.uSunDir.value.copy(uniforms.uSunDir.value);
+    W.uFogColor.value.set(P.horizon); W.uFogDensity.value = P.fogDensity;
 }
 export const timeOfDay = () => current;
 
-/** Hold the sky of a room (fog, background; the dome is hidden), or null to release it: the Settings' time of day returns. */
+/**
+ * Hold the sky of a room (fog, background; the dome is hidden), or null to release it: the Settings' time of day returns.
+ * `held.light`: changes to the day preset, lights included, for a place with a light of its own; `held.dome`: it is
+ * open to the sky, so the dome stays (src/toybox/places.js).
+ */
 export function holdSky(preset) {
     held = preset ?? null;
     if (!held) { applyTimeOfDay(current); return; }
+    if (held.light) applyPreset({ ...PRESETS.day, ...held.light });
     scene.fog.density = held.fogDensity; scene.fog.color.set(held.horizon);
     if (!colorModeEnabled()) scene.background = new THREE.Color(held.background); // colour mode keeps its own black background
 }
 
-/** Per rendered frame: the dome follows the camera, clouds drift, stars twinkle; hidden in colour-lines mode. */
+/** Per rendered frame: the dome follows the camera, clouds drift, stars twinkle, waves run, shadows follow the plane; the dome is hidden in colour-lines mode. */
 export function updateSky(rawDelta) {
     dome.position.copy(camera.position);
     uniforms.uTime.value += rawDelta;
-    dome.visible = !held && !colorModeEnabled();
+    waterUniforms.uTime.value = uniforms.uTime.value;
+    dome.visible = (!held || !!held.dome) && !colorModeEnabled();
+    aimSun(uniforms.uSunDir.value, plane.position, camera.getWorldDirection(_ahead).setY(0).normalize());
+    updateForests(uniforms.uTime.value, !held);
+    updateGroves(uniforms.uTime.value, camera, !held);
+    if (!held) updateLand(uniforms.uTime.value, camera, uniforms.uSunDir.value);
 }
 
 onSettingChange((key, value) => { if (key === 'timeOfDay') applyTimeOfDay(value); });

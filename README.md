@@ -56,6 +56,8 @@ Development checks (Node 24 LTS, run `npm install` once for ESLint and the brows
 | `npm run lint` | ESLint over `src/`, `scripts/`, `tests/` |
 | `npm run bench` | Performance benchmark in a real browser (see [Performance Tooling](#performance-tooling)) |
 | `npm run bench:startup` | Startup bench: time to the first frame and to playable (see [Performance Tooling](#performance-tooling)) |
+| `npm run test:toybox-browser` | The Toybox missions: menu, a scripted pilot flying all four, results and stars, phone layout (`tests/toybox-browser.mjs`; `BROWSER_PATH` as below). |
+| `npm run test:toybox-rooms` | The newer Toybox rooms (Bathroom, Stormy attic, Grandpa's workshop, Grandma's kitchen, the tree house, the classroom): each link of the chain of events, then a scripted mission to its end (`tests/toybox-rooms-browser.mjs`; `--shots=DIR` saves pictures, `--only=attic,kitchen` picks rooms). |
 | `npm run test:browser` | Headless regression probes for the review fixes (`tests/browser-probes.mjs`). Set `BROWSER_PATH` to a Chrome/Brave/Edge executable, or run `npx playwright-core install chromium` once. Pass probe names to run a subset. |
 
 ## Performance Tooling
@@ -166,12 +168,15 @@ src/
                         padLayouts.js  gamepad layouts (Arcade, Classic, single Joy-Con) and the pad in use
                         prompts.js     button names per controller, confirm / back, hint texts
                         inputMode.js   the input in use: keyboard and mouse, touch or gamepad
-  core/               scene/camera/renderer, scratch vectors, utils
-  world/              environment, islets, initial population
-  player/             plane mesh, flight physics, camera, wing trails
-  entities/           entity contract, registry, ground units, bases, fences, air units, collectibles, tubes, obstacles
+  core/               scene/camera/renderer, scratch vectors, utils; and for drawing cheaply:
+                        batches.js     one draw call per repeated shape (instances) and per block of fixed parts (merged)
+                        quality.js     graphics levels, adaptive resolution, frame limit
+                        offSeed.js     visual-only objects and random numbers that leave the seeded map alone
+  world/              environment, islets, initial population, water shader (water.js), forests (forests.js)
+  player/             plane mesh, flight physics, camera, wing trails, engine flame and damage smoke (exhaust.js)
+  entities/           entity contract, registry, ground units, bases, fences (placed by compoundPlan.js), air units, collectibles, tubes, obstacles
   combat/             weapons, projectiles, collision, spatial grid, enemy bullets, shared resources
-  effects/            explosions & effects, colour-lines mode, debug boxes
+  effects/            explosions & effects, GPU particles (particles.js), camera shake (shake.js), colour-lines mode, debug boxes
   game/               progression (score/XP/streaks), game over
   ui/                 HUD, notifications, labels, minimap, reticle, debrief, splash; and for controls:
                         touch.js             the phone overlay and its four presets
@@ -191,6 +196,11 @@ Modules import what they use explicitly; values that several systems reassign li
 ## Controls
 
 The game is flown with keyboard and mouse, a phone's touch screen, or a gamepad. Menu hints, the start menu's controls list and the first-flight hint follow whichever of them was used last.
+
+### Flight aids
+
+- **High-G turn:** brake while turning at speed and the turn tightens, at the cost of speed. It works with every kind of input.
+- **Map edge:** at the edge of the map the autopilot turns the plane back towards the islands, then gives the controls back.
 
 ### Keyboard and mouse
 
@@ -399,8 +409,8 @@ In both cases pick an activation that suits you, for example "right trackpad tou
 ### Menus & Settings
 
 - **Start menu:** the world is generated behind it, but nothing moves or fires until **Start**. Three steps (`ui/startFlow.js`):
-  1. **Map** — the Islands (any seed: ◀ ▶, 🎲, or type one) or the Bedroom arena.
-  2. **Mode** — what that map has. Solo: **Conquest** and **Plot** (Freaky mode's monster story) on the islands, **Free flight** in the Bedroom. Online rooms: TDM, capture the flag, co-op, PvP, shared skies, rotation — choosing one opens the server's room picker with that mode and map preselected. The Plot is never a room mode.
+  1. **Map** — the Islands (any seed: ◀ ▶, 🎲, or type one), or the **Toybox**: small places from childhood with a mission of a few minutes in each, one to three stars for time against target.
+  2. **Mode** — what that map has. Solo: **Conquest** and **Plot** (Freaky mode's monster story) on the islands, a **Mission** in each Toybox place. Online rooms: TDM, capture the flag, co-op, PvP, shared skies, rotation — choosing one opens the server's room picker with that mode and map preselected. The Plot is never a room mode.
   3. **Fly** — the difficulty and Start. A gamepad's Start flies the choices shown from any step; `Enter` activates the focused button (Next → the mode in use → Start: three presses to fly).
 
   A multiplayer room page opens on the last step only: the room has already chosen the map and the mode. The menu also lists the controls and your best score.
@@ -413,15 +423,18 @@ In both cases pick an activation that suits you, for example "right trackpad tou
 |---|---|
 | **Sound** | Volume · Mute |
 | **Game** | Difficulty (Easy / Normal / Hard — enemy damage, fire rate and interceptor timing) · Ace Hunt · Freaky mode · Time of day |
-| **Display** | Reduced motion · Camera distance · Radar range · Button prompts · Show controls & debug panels |
+| **Display** | Graphics · Frame limit · Reduced motion · Camera distance · Radar range · Button prompts · Show controls & debug panels |
 | **Controls** | Mouse steering · Invert pitch (keyboard and mouse) · Keyboard (key bindings) · Gamepad (tuning) · on a phone: Touch controls |
 
 Sound and Game start open; Display and Controls start folded. On a phone, Controls starts open with Touch controls first.
 
+- **Graphics** — Auto, Low, Medium or High. Auto picks High on a desktop, Medium on a touch device and Low without a graphics card, and lowers the drawing resolution while the frame rate stays low. The levels change shadows, forests, resolution, smoothing and particle counts, never the map or the flight. `?graphics=low|medium|high` overrides the setting for one page.
+- **Frame limit** — Off, 60 or 30 frames a second, to save battery and heat. The flight does not change with it. In menus and in pause the scene is drawn 30 times a second at most, whatever the choice.
+- **Show controls & debug panels** — off by default.
 - **Reduced motion** — Auto, On or Off. Auto follows the system's "reduce motion" setting; On and Off override it. With reduced motion:
   - tubes stop drifting, rising and swaying, and the hearts in them stop sliding;
   - free hearts stop swirling (they still spin, bob and glow);
-  - the camera's speed zoom stops at 80° instead of 88°;
+  - the camera's speed zoom stops at 80° instead of 88°, and explosions do not shake it;
   - the boss tint is steady, alerts and banners appear without zooming in, and warnings show steadily instead of blinking.
 - **Camera distance** — Close, Normal or Far. Also the `Z` key and D-pad ↑ / ↓.
 - **Radar range** — Near, Normal or Far. Also the `O` key and D-pad ← / →.
@@ -439,7 +452,16 @@ All menus work with mouse, keyboard (Tab, Enter/Space, Esc), touch and gamepad.
 
 ### Freaky mode: quest story and bosses
 
-Freaky mode (start menu toggle) turns the run into a quest story: arcs of four quests, each ending with a giant boss. K summons a boss at once.
+Freaky mode (the **Plot** mode in the start menu) is one story in ten chapters, flown in order. Each chapter is four quests and ends with a giant boss. K summons a boss at once.
+
+A low note is heard under the islands every 47 seconds, and it wakes things that should sleep. Commander Cole and Dr. Voss want to know who is ringing the Bell; Casimir Rook of Meridian, a private army, seems to be; a man who will not show his face knows more than he says.
+
+- **Talking heads:** whoever speaks is shown on a small screen above the minimap, drawn in code (`src/ui/portraits.js`): moods, blinking, a mouth that follows the text. They brief a quest, react when it is done and comment on the boss fight as its stages fall. Aces and wingmen have a face too, behind a visor.
+- **Progress is saved** in the browser when a chapter is finished. The last step of the start menu shows the chapter to fly, with ◀ ▶ for any chapter already reached. A flight that starts later in the story opens with a one-line recap.
+- **Story log:** the pause menu lists what has been said in this flight.
+- After chapter 10 the story starts again, with tougher bosses.
+
+The script is data: `src/game/questData.js`.
 
 | Boss | Where it appears | Attacks |
 |---|---|---|
@@ -456,13 +478,14 @@ Freaky mode (start menu toggle) turns the run into a quest story: arcs of four q
 
 **How bosses fight:**
 - **Facing:** a boss turns toward its target and attacks only along where its mouth faces. Beams and fire breath sweep slowly, so flying across them escapes.
+- **Phases:** bosses start guarded. Shoot off the parts marked with a ring (back plates, arms, wings, rockets…); the line under the boss's HP bar says which. Only then can the body be hurt.
 - **Bombs and napalm:** they work on bosses as well as guns and missiles. A bomb bursts on a boss's body, and its blast reaches the boss's feet or back. Napalm splashed on a boss, or a boss standing in burning napalm, sets it on fire; more napalm burns hotter.
 - **Enraged:** below half HP, a boss becomes enraged.
 - **Escape:** after 5 minutes, a boss escapes; in a quest it returns later.
 
 ### Mission & Feedback
 
-- **Objective panel** (above the ammo bars): the one place for what to do next. With a Freaky mode quest running it shows the quest (act, arc, step, title, objective with a progress bar, distance and bearing to its beacon); otherwise the nearest base not yet eliminated, with units left, distance and a bearing arrow. Bases conquered sit underneath either way. Eliminate every base for **Mission complete** (+1000 score).
+- **Objective panel** (above the ammo bars): the one place for what to do next. With a Freaky mode quest running it shows the quest (chapter, step, title, objective with a progress bar, distance and bearing to its beacon); otherwise the nearest base not yet eliminated, with units left, distance and a bearing arrow. Bases conquered sit underneath either way. Eliminate every base for **Mission complete** (+1000 score).
 - **Threats:** a red arc at the screen edge points to where a hit came from. PULL UP, CEILING, BOUNDARY and LOW HP warnings blink before they end the run.
 - **Lock-on reticle:** green or orange for hostiles, blue ("NON-HOSTILE") for tankers and balloons. Missiles home on exactly what the reticle shows.
 - **Feedback:** an engine hum and wind follow airspeed. Kills flash the hit marker gold with a confirm sound. Explosion size depends on the weapon.

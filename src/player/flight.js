@@ -1,10 +1,11 @@
 /** Player flight physics: throttle, rotation rates, mouse steering, boundaries. */
-import { GUN_RELOAD_TIME, MAP_BOUNDARY, STEER_AUTO_BANK_K, STEER_BANK_SMOOTH, STEER_CURSOR_RADIUS, STEER_DEADZONE, STEER_LEVEL_RATE, STEER_MAX_ANGLE, STEER_MAX_TURN_RATE, STEER_SMOOTHING, acceleration, ceilingLevel, deceleration, maxPitchRate, maxRollRate, maxSpeed, maxYawRate, minSpeed, naturalDeceleration, rotAccel, rotDamping, shootCooldownTime } from '../config.js';
+import { EDGE_TURN, GUN_RELOAD_TIME, HIGH_G, MAP_BOUNDARY, STEER_AUTO_BANK_K, STEER_BANK_SMOOTH, STEER_CURSOR_RADIUS, STEER_DEADZONE, STEER_LEVEL_RATE, STEER_MAX_ANGLE, STEER_MAX_TURN_RATE, STEER_SMOOTHING, acceleration, ceilingLevel, deceleration, maxPitchRate, maxRollRate, maxSpeed, maxYawRate, minSpeed, naturalDeceleration, rotAccel, rotDamping, shootCooldownTime } from '../config.js';
 import { state } from '../state.js';
 import { _sq1, _sq2, _sv1, _sv2, _sv3 } from '../core/scratch.js';
 import { _playEmptyClip } from '../audio.js';
-import { corePlaneComponents, plane, planePartBoxes, planePartLocalBoxes } from './plane.js';
-import { _wingTipL, _wingTipR, updateWingTrail, wingTrailL, wingTrailR } from './wingTrails.js';
+import { plane, planePartBoxes, planePartLocalBoxes } from './plane.js';
+import { updateWingTrail, wingTrailL, wingTrailR } from './wingTrails.js';
+import { moveSurfaces, ownTipL, ownTipR } from './surfaces.js';
 import { triggerGameOver } from '../game/gameOver.js';
 import { fireBullet } from '../combat/weapons.js';
 import { _gpAxes, _mouseLMB, keys } from '../input.js';
@@ -13,13 +14,15 @@ import { heightAt } from '../world/terrain.js';
 import { roomHold, solidWorld } from '../world/solidWorld.js';
 import { HARD, SOFT, SOFT_CONTACT, contactAt, resolveContact } from '../sim/planeContact.js';
 import { damagePlayer } from '../combat/collision.js';
+import { updateExhaust } from './exhaust.js';
 
 const _contact = { kind: 0, id: null, nx: 0, ny: 0, nz: 0, depth: 0, t: 0, px: 0, py: 0, pz: 0 }; // the engine's result record for the room's contact test
 const _res = { x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 0, hard: false }; // resolveContact's answer to a soft contact
+const _nose = new THREE.Vector3();
 let softCd = 0; // simulated frames until touching something soft may cost HP again (SOFT_CONTACT.cdFrames after each cost)
 
 /** The player's bounding boxes at the plane's present pose (§2.1 — applyMatrix4 avoids per-vertex iteration). */
-function updatePartBoxes() { corePlaneComponents.forEach((m, i) => planePartBoxes[i].copy(planePartLocalBoxes[i]).applyMatrix4(m.matrixWorld)); }
+function updatePartBoxes() { planePartBoxes.forEach((b, i) => b.copy(planePartLocalBoxes[i]).applyMatrix4(plane.matrixWorld)); }
 
 /**
  * The plane against a solid room (world/solidWorld.js), once per simulated step: decided by the engine the server runs,
@@ -45,14 +48,44 @@ function resolveRoomContact(sw, dt) {
     if (softCd <= 0) { softCd = SOFT_CONTACT.cdFrames; damagePlayer(SOFT_CONTACT.hp, _sv3.set(_contact.px, _contact.py, _contact.pz)); } // the hit arc points at the touched spot
 }
 
+const smoothstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+/**
+ * High-G turn: how much tighter the plane turns now, 1 … 1 + HIGH_G.boost. Braking hard while fast enough is all it
+ * takes, on every kind of input; it pays with speed (updatePhysics), and too slow it is gone.
+ */
+const highG = brake => 1 + HIGH_G.boost * brake * smoothstep(HIGH_G.fromSpeed * maxSpeed, HIGH_G.fullSpeed * maxSpeed, state.speed);
+
+const ISLANDS_EDGE = Object.freeze({ x: MAP_BOUNDARY - EDGE_TURN.margin, z: MAP_BOUNDARY - EDGE_TURN.margin });
+const _edgeQ = new THREE.Quaternion(), _edgeE = new THREE.Euler(0, 0, 0, 'YXZ');
+/**
+ * The islands' edge (or an open-air place's: `limX`, `limZ` from the middle). Within EDGE_TURN.margin of it and flying outward, the plane is turned back in a level, banked turn
+ * whatever the controls say, until it points inland again; then the pilot has it back. The turn fits inside the margin
+ * even at full dive speed, so the edge itself is only ever a wall for a plane put there by something else.
+ */
+function edgeTurn(dt, limX, limZ) {
+    const p = plane.position;
+    _sv1.set(0, 0, 1).applyQuaternion(plane.quaternion);
+    const out = (Math.abs(p.x) > limX && _sv1.x * p.x > 0) || (Math.abs(p.z) > limZ && _sv1.z * p.z > 0);
+    const heading = Math.atan2(_sv1.x, _sv1.z), home = Math.atan2(-p.x, -p.z);
+    const off = Math.atan2(Math.sin(home - heading), Math.cos(home - heading)); // the short way round to the map's centre
+    if (!state._edgeTurn) { if (!out) return; state._edgeTurn = off < 0 ? -1 : 1; }
+    if (Math.cos(off) > EDGE_TURN.heading) { state._edgeTurn = 0; return; }
+    const side = state._edgeTurn, step = side * EDGE_TURN.rate * dt; // the side chosen at the start: no wavering when the centre is dead astern
+    _edgeQ.setFromEuler(_edgeE.set(0, heading + step, -side * EDGE_TURN.bank)); // YXZ, nose level; the wing on the inside down
+    plane.quaternion.premultiply(_sq1.setFromAxisAngle(_sv2.set(0, 1, 0), step)).slerp(_edgeQ, 1 - Math.pow(0.9, dt)).normalize();
+    state.pitchRate = state.rollRate = state.yawRate = 0;
+}
+
 // --- Sub-System Functions (§1.2) ---
 export function updatePhysics(dt) {
     // Speed control — keyboard OR gamepad left stick Y
     // Keys are full strength; stick deflection scales proportionally
+    _nose.set(0, 0, 1).applyQuaternion(plane.quaternion); // to measure this step's turn
     const throttleUp = keys.throttleUp ? 1 : _gpAxes.throttleUp, throttleDown = keys.throttleDown ? 1 : _gpAxes.throttleDown;
     if (throttleUp > 0) state.speed = Math.min(maxSpeed, state.speed + acceleration * dt * throttleUp);
     else if (throttleDown > 0) state.speed = Math.max(minSpeed, state.speed - deceleration * dt * throttleDown);
     else state.speed = Math.max(minSpeed, state.speed - naturalDeceleration * dt);
+    const gee = throttleUp > 0 ? 1 : highG(throttleDown);
     // Dive boost: forward vector Y < 0 means nose-down — gravity adds speed up to +80 % of maxSpeed
     _sv2.set(0, 0, 1).applyQuaternion(plane.quaternion);
     const _diveY = -_sv2.y; // positive = diving, negative = climbing
@@ -84,7 +117,7 @@ export function updatePhysics(dt) {
             if (angle > 0.0001) {
                 // Exponential approach (smooth), hard-clamped to max turn rate
                 const smoothAng = angle * (1 - Math.pow(1 - STEER_SMOOTHING, dt));
-                const applied   = Math.min(smoothAng, STEER_MAX_TURN_RATE * dt);
+                const applied   = Math.min(smoothAng, STEER_MAX_TURN_RATE * gee * dt);
                 _sq1.setFromUnitVectors(_sv1, _sv2);
                 _sq2.identity().slerp(_sq1, applied / angle);
                 plane.quaternion.premultiply(_sq2).normalize();
@@ -111,14 +144,22 @@ export function updatePhysics(dt) {
     const pitchIn = Math.max(-1, Math.min(1, pitchKeys + _gpAxes.pitch));
     const rollIn  = Math.max(-1, Math.min(1, (keys.rollLeft ? -1 : 0) + (keys.rollRight ? 1 : 0) + _gpAxes.roll));
     const yawIn   = Math.max(-1, Math.min(1, (keys.yawLeft ? 1 : 0) + (keys.yawRight ? -1 : 0) + _gpAxes.yaw));
-    if (pitchIn !== 0) state.pitchRate = Math.max(-maxPitchRate, Math.min(maxPitchRate, state.pitchRate + pitchIn * rotAccel * dt));
+    const pitchMax = maxPitchRate * gee, yawMax = maxYawRate * gee, turnAccel = rotAccel * gee;
+    if (pitchIn !== 0) state.pitchRate = Math.max(-pitchMax, Math.min(pitchMax, state.pitchRate + pitchIn * turnAccel * dt));
     else state.pitchRate *= Math.pow(rotDamping, dt);
     if (rollIn  !== 0) state.rollRate  = Math.max(-maxRollRate,  Math.min(maxRollRate,  state.rollRate  + rollIn  * rotAccel * dt));
     else state.rollRate  *= Math.pow(rotDamping, dt);
-    if (yawIn   !== 0) state.yawRate   = Math.max(-maxYawRate,   Math.min(maxYawRate,   state.yawRate   + yawIn   * rotAccel * dt));
+    if (yawIn   !== 0) state.yawRate   = Math.max(-yawMax,       Math.min(yawMax,       state.yawRate   + yawIn   * turnAccel * dt));
     else state.yawRate   *= Math.pow(rotDamping, dt);
     plane.rotateX(state.pitchRate * dt); plane.rotateZ(state.rollRate * dt); plane.rotateY(state.yawRate * dt);
+    const edge = solidWorld() ? solidWorld().arena.edge : ISLANDS_EDGE; // a room has walls; an open-air place (src/toybox) an edge of its own
+    if (edge && !roomHold()) edgeTurn(dt, edge.x, edge.z); else state._edgeTurn = 0;
     _sv1.set(0, 0, 1).applyQuaternion(plane.quaternion);
+    // How hard this step turned, as a share of the tightest turn there is: it burns speed under braking and shows on the wings
+    const turn = Math.min(1, _nose.angleTo(_sv1) / (dt * maxPitchRate * (1 + HIGH_G.boost)));
+    if (gee > 1) state.speed = Math.max(minSpeed, state.speed - deceleration * HIGH_G.bleed * turn * (gee - 1) / HIGH_G.boost * dt);
+    updateExhaust(dt, turn);
+    moveSurfaces(dt, turn);
     plane.position.addScaledVector(_sv1, state.speed * dt);
     // Gun: the cooldown keeps its remainder, so the fire rate is the same at any frame rate (≤ 3 shots per frame)
     const trigger = keys.fire || _mouseLMB || _gpAxes.shoot;
@@ -133,8 +174,8 @@ export function updatePhysics(dt) {
     }
     plane.updateMatrixWorld(true);
     updatePartBoxes();
-    updateWingTrail(wingTrailL, _wingTipL);
-    updateWingTrail(wingTrailR, _wingTipR);
+    updateWingTrail(wingTrailL, ownTipL);
+    updateWingTrail(wingTrailR, ownTipR);
     // Boundary check
     const sw = solidWorld();
     if (roomHold()) {
@@ -144,7 +185,9 @@ export function updatePhysics(dt) {
         softCd = 0;
     } else if (sw) {
         // A solid room: its shell and its furniture are the edge (resolveRoomContact above). No altitude limit here: the
-        // room has a ceiling to crash into, far above the islands' sky
+        // room has a ceiling to crash into, far above the islands' sky — unless it is open to the sky
+        const top = sw.arena.edge?.top;
+        if (top != null && plane.position.y > top) { plane.position.y = top; state.pitchRate = Math.max(state.pitchRate, 0.006); }
         resolveRoomContact(sw, dt);
     } else {
         // Altitude limit: held at the top and nosed gently down (the open sky has no ceiling to crash into)

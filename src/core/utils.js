@@ -1,4 +1,5 @@
 /** Small shared helpers: random ranges and resource ownership/disposal. */
+import { unbatch } from './batches.js';
 // --- Helper Functions ---
 export function randomRange(min, max) { return Math.random() * (max - min) + min; }
 // rng helper for CHAIN_PATTERNS: [min,max] → randomRange; number → pass-through (§3.4)
@@ -23,6 +24,7 @@ export function disposeGroup(obj) {
     obj.traverse(child => {
         if (!child.isMesh && !child.isLine && !child.isPoints) return;
         if (child.userData?.debugHelper) return;
+        unbatch(child);
         disposeOwned(child.geometry);
         if (Array.isArray(child.material)) child.material.forEach(disposeOwned);
         else disposeOwned(child.material);

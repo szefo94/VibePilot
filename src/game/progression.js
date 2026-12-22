@@ -29,6 +29,7 @@ export function onXp(fn) { xpListeners.push(fn); }
 export function addXP(a, source = 'other') {
     if (state.isGameOver) return;
     for (const fn of xpListeners) fn(a, source);
+    if (!RULES.levels) return;
     state.xp += a;
     while (state.xp >= state.xpToNextLevel) {
         state.level++; state.xp -= state.xpToNextLevel; state.xpToNextLevel = Math.floor(state.xpToNextLevel * 1.5);
