@@ -6,6 +6,13 @@
 - **The skylight is a real window:** an opening in the roof with a frame, and rain, clouds and lightning behind the glass from the first moment. Its latch turns, the leaf swings out over the roof, and the morning comes in through the open hole. Before, the leaf swung through the boards and was gone.
 - **Count Brolly finds his way:** he flies along free ways over the furniture and under the beams (`rooms/atticNav.js`) instead of straight at his goal, turns away from the plane towards open space, and leaves a spot where he hangs for more than a second.
 
+### Arcade flight (a proposal, off by default)
+- **`?flight=arcade`** flies a second, quicker flight model, and **Y** switches between it and the classic one in the air (`src/player/arcade.js`, numbers in `src/player/flightMode.js`). Without the parameter nothing changes; multiplayer never flies it.
+- **It stays where you put it.** In the classic model, with mouse steering on, the plane levels itself between two taps of a key. Here taps add up, and a banked plane turns the way it leans.
+- **Speed:** it cruises by itself; throttle up is a boost while held, throttle down a brake that tightens the turns.
+- **Mouse:** it moves an aim point that stands still in the world, and the plane flies to it. The first shot captures the pointer; Esc gives it back and pauses.
+- **Grazing a wall** costs 8 HP and glances the plane off. Head-on is still a crash.
+
 ### Toybox: The classroom
 - **A tenth place** (`?toybox=classroom`, `src/toybox/rooms/classroom*.js`), and the first with two stages: a race, and what it leads to. The school bell starts two laps through hoops of pencils, rulers and beads.
 - **Books change the second lap.** Shot down, the pile between the desks opens a short cut. The pile by the cabinet, left standing, falls on the last hoop and makes a detour under the ceiling.

@@ -8,8 +8,8 @@
  * The page's own loop has to be on hold (tests/toybox-browser.mjs), or both would fly the plane.
  */
 export async function flyMission({ limit = 600, skill = 1, only = 99 } = {}) {
-    const [{ _toyboxDebug: T }, { simulate }, { state }, { plane }, { keys }, { solidWorld }, { tryFireMissile }, { losFrom }, { airUnits }] = await Promise.all(
-        ['toybox/index.js', 'game/simulation.js', 'state.js', 'player/plane.js', 'input.js', 'world/solidWorld.js', 'combat/weapons.js', 'sim/planeContact.js', 'entities/registry.js'].map(m => import(`/src/${m}`)));
+    const [{ _toyboxDebug: T }, { simulate }, { state }, { plane }, { keys }, { solidWorld }, { tryFireMissile }, { losFrom }, { airUnits }, { aimAt }, { arcade }] = await Promise.all(
+        ['toybox/index.js', 'game/simulation.js', 'state.js', 'player/plane.js', 'input.js', 'world/solidWorld.js', 'combat/weapons.js', 'sim/planeContact.js', 'entities/registry.js', 'player/arcade.js', 'player/flightMode.js'].map(m => import(`/src/${m}`)));
     const S = solidWorld().solids, V = THREE.Vector3, to = new V(), dir = new V(), probe = new V(), local = new V(), best = new V(), fwd = new V(), q = new THREE.Quaternion(), hit = {};
     let seed = 7; const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
     const reasons = [], movers = T.map.movers ?? [], fighting = () => T.stage().fight?.() ?? false; // shoot at the goal, or fly through it?
@@ -40,7 +40,7 @@ export async function flyMission({ limit = 600, skill = 1, only = 99 } = {}) {
         const w = was.get(u) ?? { at: u.group.position.clone(), n: now, v: new V() }, dn = now - w.n;
         if (dn > 0) { w.v.subVectors(u.group.position, w.at).divideScalar(dn); w.at.copy(u.group.position); w.n = now; }
         was.set(u, w);
-        return g.addScaledVector(w.v.lengthSq() < 4 ? w.v : probe.set(0, 0, 0), g.distanceTo(plane.position) / 1.8);
+        return g.addScaledVector(w.v.lengthSq() < 4 ? w.v : probe.set(0, 0, 0), g.distanceTo(plane.position) / (arcade() ? Math.max(1.8, state.speed + 1.2) : 1.8));
     };
     /** What to fly at in a fight: the target in sight that takes the least turning, or null. */
     const prey = () => {
@@ -102,7 +102,11 @@ export async function flyMission({ limit = 600, skill = 1, only = 99 } = {}) {
             const yaw = Math.atan2(local.x, local.z), pitch = Math.atan2(local.y, Math.hypot(local.x, local.z)), gain = 1.6;
             state._mouseNDC.x = Math.max(-0.7, Math.min(0.7, -yaw * gain + wob)); state._mouseNDC.y = Math.max(-0.7, Math.min(0.7, pitch * gain + wob));
             const off = fwd.angleTo(best), want = off > 0.7 ? 0.36 : off > 0.3 ? 0.5 : fight ? 0.6 : 0.68;
-            keys.throttleUp = state.speed < want; keys.throttleDown = state.speed > want + 0.06;
+            if (arcade()) { // arcade flight: the aim itself, and the throttle a player would use there
+                aimAt(best.addScaledVector(side, -wob * 0.6).addScaledVector(up, wob * 0.6).normalize());
+                const ahead = free(fwd, 260); // (it sees a wall in time to brake)
+                keys.throttleDown = off > 0.45 || ahead < 0.6; keys.throttleUp = !fight && off < 0.12 && ahead === 1 && dist > 200;
+            } else { keys.throttleUp = state.speed < want; keys.throttleDown = state.speed > want + 0.06; }
             // Fire along the nose at what is in front of it
             const aimed = fight && target && target === g && fwd.angleTo(probe.subVectors(g, p)) < 0.05 + 22 / dist && dist < 420 && losFrom(S, p.x, p.y, p.z, fwd.x, fwd.y, fwd.z, g.x, g.y, g.z, 0);
             keys.fire = aimed;

@@ -8,6 +8,8 @@ import { maxSpeed } from '../config.js';
 import { reducedMotion, settings } from '../core/settings.js';
 import { solidWorld } from '../world/solidWorld.js';
 import { cameraBoom } from '../sim/planeContact.js';
+import { aiming, cameraUp } from './arcade.js';
+import { arcade } from './flightMode.js';
 import { applyShake } from '../effects/shake.js';
 
 // Game-over free-look orbit
@@ -40,6 +42,7 @@ function boomIn(from, point) {
 }
 
 export function updateCamera(dt) {
+    camera.up.set(0, 1, 0);
     if (state.isGameOver || state._playerDown) { // game over or waiting to respawn: orbit the crash site
         const ORBIT_SPEED = 0.025 * dt; // radians per 60 fps frame
         if (keys.rollLeft  || keys.yawLeft)  state._goOrbitYaw   -= ORBIT_SPEED;
@@ -62,8 +65,11 @@ export function updateCamera(dt) {
     // The boom shortens the point the camera glides to, so it comes in and goes back out through the lerp, steadily (drawn
     // in after the lerp instead, the camera crept into the wall's margin and was thrown back out every other frame) …
     boomIn(plane.position, camTarget);
-    _lookAt.set(0, 1, 20).applyQuaternion(plane.quaternion).add(plane.position);
-    if (!state.isPaused) { camera.position.lerp(camTarget, 1 - Math.pow(1 - 0.06, dt)); updateSpeedFov(dt); } // 6 % per 60 fps frame, frame-rate independent
+    _lookAt.set(0, 1, 20).applyQuaternion(plane.quaternion);
+    if (aiming()) _lookAt.addScaledVector(aiming(), 20); // half way from the nose to where the mouse points
+    _lookAt.add(plane.position);
+    if (arcade()) camera.up.copy(cameraUp(state.isPaused ? 0 : dt, reducedMotion()));
+    if (!state.isPaused) { camera.position.lerp(camTarget, 1 - Math.pow(1 - (arcade() ? 0.11 : 0.06), dt)); updateSpeedFov(dt); } // 6 % per 60 fps frame, frame-rate independent
     boomIn(plane.position, camera.position); // … and the camera itself, on its way there, is never left behind a corner
     camera.lookAt(_lookAt);
     if (!state.isPaused) applyShake(camera); // explosions close by, hits taken (effects/shake.js)

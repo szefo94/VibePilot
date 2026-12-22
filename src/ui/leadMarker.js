@@ -11,14 +11,15 @@
  *   HOT         on target and in gun range: the ring turns gold, glows and pulses, "» FIRE «" chevrons
  *   hit         each hit sends a ring out; a kill bursts "SPLASH!"
  */
-import { bulletLife, bulletSpeed } from '../config.js';
+import { bulletLife } from '../config.js';
+import { muzzleSpeed } from '../player/flightMode.js';
 import { camera } from '../core/scene.js';
 import { state } from '../state.js';
 import { plane } from '../player/plane.js';
 import { entityKind, entityPosition, isAlive, isHostile, missileTargets } from '../entities/contract.js';
 
 const LEAD_RANGE = 650;                        // world units: the marker appears within this
-const GUN_RANGE = bulletLife * bulletSpeed;     // how far a bullet flies
+const gunRange = () => bulletLife * muzzleSpeed();    // how far a bullet flies
 const CONE = Math.cos(0.6);                     // targets within ~34° of the nose
 const COLD = '#33e6ff', WARM = '#ffb020', HOT = '#ffe066';
 
@@ -78,14 +79,14 @@ export function drawLeadMarker(rawDelta) {
     let tr = tracks.get(target);
     if (!tr) tracks.set(target, tr = { p: pos.clone(), v: new THREE.Vector3() });
     else if (frames > 0) { _to.subVectors(pos, tr.p).divideScalar(frames); tr.v.lerp(_to, 0.35); tr.p.copy(pos); }
-    let t = pos.distanceTo(plane.position) / bulletSpeed;
-    for (let i = 0; i < 2; i++) { _lead.copy(pos).addScaledVector(tr.v, t); t = _lead.distanceTo(plane.position) / bulletSpeed; }
+    let t = pos.distanceTo(plane.position) / muzzleSpeed();
+    for (let i = 0; i < 2; i++) { _lead.copy(pos).addScaledVector(tr.v, t); t = _lead.distanceTo(plane.position) / muzzleSpeed(); }
     const dist = _lead.distanceTo(plane.position);
     plane.getWorldDirection(_fwd);
     _gun.copy(plane.position).addScaledVector(_fwd, dist);
     const err = _fwd.angleTo(_to.subVectors(_lead, plane.position));
     const tol = Math.atan2(radiusOf(target) + 1, dist);
-    const inRange = dist < GUN_RANGE, aligned = err < tol, hot = inRange && aligned;
+    const inRange = dist < gunRange(), aligned = err < tol, hot = inRange && aligned;
     stats = { target: target.id ?? target.userData?.id ?? 'enemy', inRange, aligned, dist: Math.round(dist), err: +err.toFixed(3), tol: +tol.toFixed(3) };
 
     const L = toScreen(_lead), G = toScreen(_gun);
