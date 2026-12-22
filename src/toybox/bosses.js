@@ -28,7 +28,7 @@ function clink(at) {
 const angry = au => au.hp < au.maxHp / 2;
 
 function jack(at) {
-    const [x, y, z] = at, group = new THREE.Group(), S = 104;
+    const [x, y, z] = at, group = new THREE.Group(), S = 104, COIL = 120; // the crate's side; the spring's length as modelled
     group.position.set(x, y, z);
     const crate = model('jack.box', () => {
         const out = [p(box(S, S, S), 0x3b5fb8, 0, S / 2)];
@@ -48,7 +48,7 @@ function jack(at) {
         for (let i = 0; i < 7; i++) { const a = Math.PI * (0.18 + 0.64 * i / 6); out.push(p(ball(3, 6), 0xffffff, Math.cos(a) * 14, -4 - Math.sin(a) * 9, 23)); }
         return out;
     }));
-    const spring = model('jack.spring', () => { const pts = []; for (let i = 0; i <= 90; i++) { const a = i / 90 * Math.PI * 2 * 6; pts.push(new THREE.Vector3(Math.cos(a) * 15, i / 90, Math.sin(a) * 15)); } return [p(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 110, 2.6, 5), 0xc9d2d8)]; });
+    const spring = model('jack.spring', () => { const pts = []; for (let i = 0; i <= 90; i++) { const a = i / 90 * Math.PI * 2 * 6; pts.push(new THREE.Vector3(Math.cos(a) * 15, i / 90 * COIL, Math.sin(a) * 15)); } return [p(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 110, 2.6, 5), 0xc9d2d8)]; });
     spring.userData.noHit = true;
     group.add(crate, lid, spring, head);
     let open = 1, isOpen = false, clock = 110, wait = 60, t = 0;
@@ -57,7 +57,7 @@ function jack(at) {
         lid.rotation.x = -2.1 * k;
         head.position.set(Math.sin(t * 0.045) * 34 * k, S - 62 + tall + Math.sin(t * 0.13) * 6 * k, Math.cos(t * 0.037) * 26 * k);
         head.visible = spring.visible = open > 0.02;
-        spring.position.set(0, 26, 0); spring.scale.set(1, Math.max(1, head.position.y - 50), 1);
+        spring.position.set(0, 26, 0); spring.scale.set(1, Math.max(1, head.position.y - 50) / COIL, 1);
         spring.quaternion.setFromUnitVectors(_v.set(0, 1, 0), _from.set(head.position.x, head.position.y - 26, head.position.z).normalize());
     };
     pose(); shapeOf(group); // measured standing up: the hit shape's reach covers the head too (combat/hitShapes.js)
