@@ -5,25 +5,25 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
-import { startMpServer } from '../server/server.mjs';
+import { startServer } from '../scripts/serve.mjs';
 
 const at = process.argv.indexOf('--record'), folder = at > 0 ? process.argv[at + 1] : null, named = at > 0 ? process.argv.slice(at + 2) : [];
 const chosen = name => !named.length || named.includes(name);
-const site = await startMpServer({ port: 0, log() {} });
+const site = await startServer(0);
 const browser = await chromium.launch({ executablePath: process.env.BROWSER_PATH, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=user-gesture-required'] });
-const url = path => `http://127.0.0.1:${site.port}/${path}`;
+const url = path => `http://127.0.0.1:${site.address().port}/${path}`;
 let failures = 0;
 const check = (name, pass, detail) => { if (!pass) failures++; console.log(`${pass ? 'PASS' : 'FAIL'} ${name}${pass || detail === undefined ? '' : ` ${JSON.stringify(detail)}`}`); };
 
 if (folder) await record(); else await checks();
-await browser.close(); await site.close?.();
+await browser.close(); site.close();
 console.log(failures ? `${failures} failure(s)` : 'done');
 process.exit(failures ? 1 : 0);
 
 async function checks() {
     const page = await (await browser.newContext({ viewport: { width: 900, height: 600 } })).newPage(), errors = [];
     page.on('pageerror', e => errors.push(e.message)); page.setDefaultTimeout(90000);
-    await page.goto(url('?autostart&seed=5&invulnerable'));
+    await page.goto(url('index.html?autostart&seed=5&invulnerable'));
     const status = () => page.evaluate(async () => (await import('./src/audio/director.js'))._soundDebug.status());
     const until = async (fn, ms = 40000) => { let s; for (const end = Date.now() + ms; Date.now() < end; await page.waitForTimeout(200)) { s = await status(); if (fn(s)) return s; } return null; };
     const silent = await status();
