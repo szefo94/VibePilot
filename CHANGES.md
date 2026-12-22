@@ -66,6 +66,13 @@
 - **Leaner than the main game:** no levels, no difficulty, no flares or napalm.
 - **Core seams for it:** air units with their own `think` and `resist`, the `step` hook, `RULES.levels`, `enterRoom` with its own scenery, sky and shadows, and an edge turn for open-air places.
 - **Tests:** `tests/toybox.mjs` (maps and scoring, in `npm run test:sim`), `npm run test:toybox-browser` (a scripted pilot flies every mission).
+### New sound and a soundtrack
+- **A soundtrack that follows the flight** (`src/audio/`): calm flight in two layers, a fight, a boss (louder once it is angry), victory and defeat, and the start menu. It changes on the bar line. Eight original songs: the islands' own and one for each Toybox place (child's room, sandbox, playground, gamer's room, bathroom, attic, workshop). Songs are data (`songs.js`); a new place without a song borrows the child's room's.
+- **No audio files:** some fifty instruments and sound beds are computed in code (`synth.js`), in a worker, when a song needs them.
+- **A new jet:** turbine, core, afterburner and wind, mixed by speed, throttle and turn. Each place has a sound of its own: surf, crickets at night, birds, a clock, a dripping tap, rain on the attic's roof, a computer.
+- **New effects:** hits, kills, pickups in tune with the music, enemy guns heard from their side, fly-bys and near misses, a ground warning, a heartbeat when badly hurt, fanfares, siren and roar, menu clicks, garbled radio voices (hook `talk`).
+- **Settings → Sound:** separate volumes for music and for effects. The music steps back for explosions and goes quiet behind the pause menu; everything sleeps while the page is hidden. A limiter keeps loud moments from distorting.
+
 ### A new fighter
 - **The player's plane is a twin-tail, swing-wing carrier jet** (`entities/fighterModel.js`, on smooth skins from `core/loft.js`): two crew under glass, intakes, jet pipes, missiles on the gloves, panel lines, markings and a sky reflection, about 16,000 triangles in 6 draw calls (was 370 in 4). Other pilots and the Hangar show the same model; paints, decals and team bands fit it.
 - **It moves** (`player/surfaces.js`): the wings sweep back with speed and spread in slow flight and hard turns, the tailplanes tilt with pitch and roll, both engines have a flame. Other players' planes keep their wings spread.

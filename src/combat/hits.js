@@ -18,7 +18,7 @@
  * scanned; a target killed twice in one blast dies — and rewards — once.
  */
 import { state } from '../state.js';
-import { _playKeyClick, _playKillConfirm } from '../audio.js';
+import { _playKillConfirm, playHitMark } from '../audio.js';
 import { updateUnitLabel } from '../ui/labels.js';
 import { canDamageGround } from './damage.js';
 import { entityHp, entityKind, entityPosition } from '../entities/contract.js';
@@ -81,7 +81,7 @@ export function beginHits(weapon, { remote = false, shooter = null } = {}) {
             if (remote || shooter) { quietly(kill); return { hit: anyHit, kills: dead.size, xp }; }
             kill();
             if (dead.size || broke) { state._killMarkerTimer = 20; state._hitMarkerTimer = Math.max(state._hitMarkerTimer, 20); _playKillConfirm(); } // kill: gold marker
-            else if (anyHit) { state._hitMarkerTimer = 9; _playKeyClick(); } // idea 4: hit confirm
+            else if (anyHit) { state._hitMarkerTimer = 9; playHitMark(); } // idea 4: hit confirm
             return { hit: anyHit, kills: dead.size, xp };
         },
     };

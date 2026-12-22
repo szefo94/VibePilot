@@ -11,6 +11,8 @@
     "lint": "eslint src scripts tests server",
     "test:browser": "node tests/browser-probes.mjs",
     "test:sim": "node tests/sim-headless.mjs && node tests/solids.mjs && node tests/career.mjs && node tests/controls.mjs && node tests/toybox.mjs",
+    "test:audio": "node tests/audio.mjs",
+    "test:audio-browser": "node tests/audio-browser.mjs",
     "bench": "node tests/perf-bench.mjs",
     "bench:startup": "node tests/startup-bench.mjs",
     "mp-server": "node server/server.mjs",

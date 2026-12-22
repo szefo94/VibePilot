@@ -28,11 +28,14 @@ const [outer, inner] = offSeed(() => [[0.29, 0xff7a26], [0.19, 0x9fd4ff]].map(([
 
 const _at = new THREE.Vector3();
 let power = 0, sooty = 0;
+/** What the engine is doing, for its sound (audio/engine.js): `power` 0…1.25, `g` how hard the plane turns 0…1. */
+export const flightFeel = { power: 0, g: 0 };
 /** Per simulated step (player/flight.js): `g` is how hard the plane is turning, 0…1. */
 export function updateExhaust(dt, g) {
     const throttle = keys.throttleUp ? 1 : Math.max(0, _gpAxes.throttleUp), speed = state.speed / maxSpeed;
     const want = Math.min(1.25, 0.25 + 0.45 * Math.min(1, speed) + 0.5 * throttle);
     power += (want - power) * (1 - Math.pow(0.9, dt));
+    flightFeel.power = power; flightFeel.g = g;
     const flicker = 0.88 + 0.24 * fxRandom();
     outer.visible = inner.visible = true;
     outer.scale.set(1, 1, (1.2 + 3.4 * power * power) * flicker); inner.scale.set(1, 1, (0.8 + 2 * power * power) * flicker);

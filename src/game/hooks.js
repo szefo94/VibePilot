@@ -27,6 +27,7 @@
  *   gameOver    ({ victory, aces })  a single-player run ended: shot down or mission complete; aces = aces downed
  *                            on this page so far (game/gameOver.js)
  *   cosmeticsChanged (cosmetics)  the Hangar saved a new look for the pilot (ui/hangar.js, 03-06)
+ *   talk        (event, face)  the radio panel: 'open' · 'syllable' (a mouth opens) · 'close' (audio/director.js gives it a voice)
  *   matchPhase  (phase, m)   a multiplayer match changed phase: warmup · live · results (mp/match.js)
  */
 const lists = new Map();

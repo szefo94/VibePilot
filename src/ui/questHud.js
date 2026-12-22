@@ -10,7 +10,7 @@ import { onHook, runHooks } from '../game/hooks.js';
 import { questStatus } from '../game/quests.js';
 import { lineSeconds, speakerOf } from '../game/questData.js';
 import { reducedMotion } from '../core/settings.js';
-import { _playCollectCyan, _playKillConfirm } from '../audio.js';
+import { playRadio } from '../audio.js';
 import { PORTRAIT, drawPortrait, faceOf } from './portraits.js';
 
 const comms = document.createElement('div');
@@ -60,7 +60,7 @@ function show(l) {
         burst = 0.9; open = 0;
         comms.hidden = false; comms.classList.remove('in'); void comms.offsetWidth; comms.classList.add('in');
         runHooks('talk', 'open', face);
-        _playCollectCyan();
+        playRadio();
     }
     paintFace(0, '');
 }
@@ -113,7 +113,7 @@ function shout(html, kind, seconds = 3.5) {
 
 onHook('questEvent', (event, q) => {
     if (event === 'start') { shout(`<div class="qb-kicker">☣ CHAPTER ${q.arcIndex + 1} · ${q.arc.toUpperCase()} · ${q.step + 1}/${q.steps}</div><div class="qb-name">${q.title}</div><div class="qb-line">${q.objective ?? questStatus()?.objective ?? ''}</div>`, 'start', 6); tell(q.say); } // the banner first: on a phone the briefing follows it
-    else if (event === 'complete') { _playKillConfirm(); shout(`<div class="qb-name">✔ QUEST COMPLETE</div><div class="qb-line">${q.title} · +${q.xp} XP</div>`, 'done', 5); hurry(); tell(q.say); }
+    else if (event === 'complete') { shout(`<div class="qb-name">✔ QUEST COMPLETE</div><div class="qb-line">${q.title} · +${q.xp} XP</div>`, 'done', 5); hurry(); tell(q.say); }
     else if (event === 'arcComplete') { shout(`<div class="qb-kicker">★ CHAPTER ${q.arcIndex + 1} COMPLETE ★</div><div class="qb-name">${q.arc}</div><div class="qb-line">+${q.xp} XP bonus</div>`, 'arc', 5); tell(q.say); }
     else if (event === 'bossReturn') shout('<div class="qb-name">IT\'S BACK!</div>', 'done', 2.5);
     else if (event === 'call') { if (queue.length < 2) tell(q.say); } // a remark on the fight: not behind a pile of others

@@ -5,6 +5,7 @@ import { state } from '../state.js';
 import { scene } from '../core/scene.js';
 import { _sv1, _sv2, _up3 } from '../core/scratch.js';
 import { _playEnemyShot } from '../audio.js';
+import { panOf } from '../audio/where.js';
 import { plane } from '../player/plane.js';
 import { enemyBullets } from '../entities/registry.js';
 import { muzzle } from '../effects/particles.js';
@@ -40,7 +41,7 @@ export function spawnEnemyBullet(fromPos, targetPos) {
     // V4: muzzle flash at barrel origin
     muzzle(fromPos);
     // Only play shot sound when enemy is close enough to hear (~half the shooting range)
-    if (dist < hostileUnitShootingRange * 0.5) _playEnemyShot();
+    if (dist < hostileUnitShootingRange * 0.5) _playEnemyShot(1 - dist / (hostileUnitShootingRange * 0.5), panOf(b.position));
 }
 export function fireHostileBullet(u) {
     if (u.userData.turretPivot) {
