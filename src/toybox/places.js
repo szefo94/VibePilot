@@ -7,9 +7,10 @@
  *   solids     primitives of sim/solids.js with a `color`; `hidden` ones are solid but drawn by scenery.js in a better shape
  *   sky        world/sky.js holdSky: `light` changes the day preset, `dome` leaves the sky open; without one, the Bedroom's (world/bedroom/look.js)
  *   starts     [x, y, z, heading]: the first begins the mission; after a crash the plane comes back at the nearest
- *   marbles    the trail of task 1, in flying order: it shows the way through the place; `coins`: they are arcade coins there
- *   targets    task 2, by kind (toys.js) · boss: task 3 (bosses.js) · toys: the three hidden ones
- *   tasks      { points, target }: score.js. Targets were set from the scripted flights of tests/toybox-browser.mjs
+ *   stages     what there is to do, in order: { kind, points, target, why, … } — the kinds and what each needs are in
+ *              stages.js, points and target seconds in score.js; as many as the place wants, some 215 seconds together.
+ *              `why` is said when the stage begins. Targets were set from the scripted flights of tests/toybox-browser.mjs
+ *   toys       the three hidden ones
  *
  * Every y here is measured from the floor. Scale as in the Bedroom: 1 m is 330 units, the plane is fly-sized.
  */
@@ -60,16 +61,20 @@ const room = {
     },
     sky: { fogDensity: 0.00012, horizon: 0x3a2a24, background: 0x3a2a24, light: { ambient: 0.34, hemi: [0xfff0dc, 0x8a6a50, 0.6], sun: [0xffe4bd, 0.9], sunDir: [0.62, 0.66, -0.25] } },
     starts: up([[0, 84, -615, 0], [-60, 330, 420, Math.PI], [250, 330, 200, -2.3]]),
-    marbles: up([[0, 78, -500], [0, 66, -410], [0, 62, -330], [0, 62, -250], [0, 70, -110], [0, 74, 40], [40, 120, 170], [150, 210, 310], [200, 290, 450],
-        [90, 330, 560], [-90, 330, 540], [-230, 280, 420], [-270, 230, 250], [-290, 225, -50], [-310, 195, -300], [-310, 185, -420], [-230, 200, -560], [-60, 240, -560]]),
-    targets: { kind: 'soldier', at: up([[180, 218, 520, 3.1], [290, 218, 520, 3.4], [-385, 440, 390, 1.6], [350, 150, -40, -1.4], [-310, 316, -420, 0.8], [0, 142, -330, 0]]) },
-    boss: { kind: 'jack', at: up([[230, 0, -330]])[0] },
+    stages: [
+        { kind: 'collect', points: 30, target: 55, why: 'The trail shows you the room', spare: 4,
+            at: up([[0, 78, -500], [0, 66, -410], [0, 62, -330], [0, 62, -250], [0, 70, -110], [0, 74, 40], [40, 120, 170], [150, 210, 310], [200, 290, 450],
+                [90, 330, 560], [-90, 330, 540], [-230, 280, 420], [-270, 230, 250], [-290, 225, -50], [-310, 195, -300], [-310, 185, -420], [-230, 200, -560], [-60, 240, -560]]) },
+        { kind: 'fight', points: 30, target: 80, why: 'They stand guard for Jack', targets: { kind: 'soldier', at: up([[180, 218, 520, 3.1], [290, 218, 520, 3.4], [-385, 440, 390, 1.6], [350, 150, -40, -1.4], [-310, 316, -420, 0.8], [0, 142, -330, 0]]) } },
+        { kind: 'boss', points: 40, target: 95, why: 'Three padlocks hold his lid down', boss: { kind: 'jack', at: up([[230, 0, -330]])[0], crank: up([[-200, 112, 560]])[0] } },
+    ],
     toys: up([[-385, 210, 425], [215, 90, 560], [-310, 392, -440]]),
-    tasks: [{ points: 30, target: 60 }, { points: 35, target: 80 }, { points: 35, target: 75 }],
 };
 
 // --- The farm sandbox --------------------------------------------------------------------------------------------------
 const SAND = 0xe0c593, SAND_DARK = 0xd0b17a, PLANK = 0x9b6b40;
+/** The garden tap beside the sandpit, facing it; `ring` is where to fly to open it (bosses.js digger). */
+const TAP_AT = { at: [700, F, 250], ry: -Math.PI / 2, ring: [632, F + 160, 250] };
 const TOWERS = [[-190, -30], [190, -30], [-190, 350], [190, 350]];
 const sandbox = {
     arena: {
@@ -86,18 +91,19 @@ const sandbox = {
             box('pipe.west', -515, 0, 200, 14, 120, 240, 0xd2694a, { hidden: true }), box('pipe.east', -385, 0, 200, 14, 120, 240, 0xd2694a, { hidden: true }), box('pipe.top', -450, 112, 200, 144, 14, 240, 0xd2694a, { hidden: true }),
             cyl('bucket', 430, 0, -330, 88, 160, 0xe2473d, { hidden: true }),
             cyl('spade.handle', -330, 40, -360, 11, 250, WOOD, { hidden: true }), box('spade.blade', -330, 0, -360, 90, 60, 14, 0x3f86d6, { hidden: true }), box('spade.grip', -330, 284, -360, 76, 16, 18, 0x3f86d6),
+            box('tap', 714, 0, 250, 22, 184, 26, PLANK, { hidden: true }),
             cyl('can', 420, 0, 380, 80, 130, 0x4ea45a, { hidden: true }),
             ball('mound.0', 120, -70, -400, 130, SAND, soft), ball('mound.1', -500, -90, -80, 140, SAND, soft), ball('mound.2', 470, -80, 60, 130, SAND, soft), ball('mound.3', -130, -90, 570, 140, SAND, soft),
         ],
     },
     sky: { dome: true, fogDensity: 0.00022, horizon: 0xcfe3ec, background: 0xcfe3ec, light: { fogDensity: 0.00022, horizon: 0xcfe3ec, ambient: 0.24, hemi: [0xdfeeff, 0x9a7a45, 0.62], sun: [0xfff3da, 1.05], sunDir: [0.42, 0.72, -0.4] } },
     starts: up([[0, 135, -790, 0], [-480, 240, 480, 2.4], [560, 240, 200, -2]]),
-    marbles: up([[0, 120, -620], [0, 100, -480], [-20, 75, -300], [0, 62, -140], [0, 60, -30], [-30, 64, 110], [-30, 64, 240], [0, 62, 350], [-40, 90, 450], [-190, 150, 520], [-340, 130, 480],
-        [-450, 75, 400], [-450, 58, 300], [-450, 56, 200], [-450, 60, 90], [-440, 110, -60], [-390, 190, -200], [-230, 230, -330]]),
-    targets: { kind: 'truck', path: up([[-280, 0, -110], [0, 0, -190], [280, 0, -110], [290, 0, 160], [270, 0, 430], [0, 0, 440], [-270, 0, 430], [-280, 0, 160]]), count: 4 },
-    boss: { kind: 'digger', path: up([[-285, 0, -130], [0, 0, -190], [285, 0, -130], [290, 0, 160], [285, 0, 450], [0, 0, 465], [-285, 0, 450], [-290, 0, 160]]) },
+    tap: TAP_AT,
+    stages: [
+        { kind: 'fight', points: 45, target: 100, why: 'It brings the digger its fuel', tip: 'Steel trucks: missiles and bombs', targets: { kind: 'truck', count: 5, plated: [2], path: up([[-280, 0, -110], [0, 0, -190], [280, 0, -110], [290, 0, 160], [270, 0, 430], [0, 0, 440], [-270, 0, 430], [-280, 0, 160]]) } },
+        { kind: 'boss', points: 55, target: 115, why: 'No fuel left to run away with', boss: { kind: 'digger', tap: TAP_AT, path: up([[-285, 0, -130], [0, 0, -190], [285, 0, -130], [290, 0, 160], [285, 0, 450], [0, 0, 465], [-285, 0, 450], [-290, 0, 160]]) } },
+    ],
     toys: up([[-100, 60, 265], [430, 215, -330], [560, 40, 560]]),
-    tasks: [{ points: 30, target: 60 }, { points: 35, target: 80 }, { points: 35, target: 75 }],
 };
 
 // --- The village playground --------------------------------------------------------------------------------------------
@@ -136,16 +142,19 @@ const playground = {
     movers: [
         { kind: 'swing', x: 330, z: 270, top: 292, length: 215, swing: 0.75, period: 4.6, phase: 0 },
         { kind: 'swing', x: 490, z: 270, top: 292, length: 215, swing: 0.6, period: 5.4, phase: 2 },
-        { kind: 'round', x: 330, z: -300, r: 105, n: 4, y: 62, period: 14 },
+        { kind: 'round', x: 330, z: -300, r: 105, n: 4, y: 62, period: 14, ring: [330, F + 312, -300] },
     ],
     sky: { dome: true, fogDensity: 0.00024, horizon: 0xf2c79a, background: 0xf2c79a, light: { fogDensity: 0.00024, zenith: 0x5c7fb8, horizon: 0xf2c79a, haze: 0xd9a27c, mountain: 0x8a7a86, cloud: 0xffe3c4, glow: 0xffb469, disc: 0xffe2b0, ambient: 0.24, hemi: [0xffe0c0, 0x5d6b3c, 0.6], sun: [0xffcf92, 1.05], sunDir: [-0.7, 0.42, -0.35] } },
     starts: up([[560, 190, -640, -0.9], [-600, 260, 480, 2.5], [120, 330, 600, 3.1]]),
-    marbles: up([[330, 130, -540], [230, 85, -505], [120, 62, -470], [0, 62, -430], [-120, 62, -390], [-250, 100, -340], [-400, 160, -290], [-540, 200, -150], [-560, 220, 40], [-540, 260, 200], [-430, 268, 290],
-        [-300, 230, 380], [-200, 190, 385], [-95, 190, 385], [15, 190, 385], [130, 210, 400], [260, 270, 460], [410, 360, 400], [470, 370, 230]]),
-    targets: { kind: 'wasp', at: up([[-430, 250, -60], [-40, 330, 330], [410, 180, 90], [330, 270, -300], [-120, 170, -120], [120, 230, 120], [-500, 160, -430]]) },
-    boss: { kind: 'queen', at: up([[-40, 250, -20]])[0] },
+    stages: [
+        { kind: 'rings', points: 20, target: 50, why: 'The last one lets the balloons go', r: 40,
+            at: up([[230, 85, -505], [0, 62, -430], [-250, 100, -340], [-540, 200, -150], [-540, 260, 200], [-300, 230, 380], [-40, 190, 385], [130, 210, 400], [410, 360, 400]]) },
+        { kind: 'pop', points: 20, target: 40, why: 'Wasps can\'t resist spilt jam', need: 7,
+            at: up([[410, 230, 60], [240, 280, -60], [60, 240, 120], [-120, 290, -40], [-280, 220, 160], [-40, 340, 330], [-260, 260, -220], [80, 220, -240], [540, 260, -160]]) },
+        { kind: 'fight', points: 25, target: 50, why: 'Here they come for the jam', targets: { kind: 'wasp', at: up([[-280, 220, -60], [-40, 330, 330], [410, 180, 90], [330, 290, -300], [-120, 170, -120], [120, 230, 120]]) } },
+        { kind: 'boss', points: 35, target: 85, why: 'Her guards will not leave her', boss: { kind: 'queen', at: up([[-40, 250, -20]])[0] } },
+    ],
     toys: up([[-430, 262, 155], [375, 130, -300], [15, 60, 275]]),
-    tasks: [{ points: 30, target: 60 }, { points: 35, target: 80 }, { points: 35, target: 75 }],
 };
 
 // --- The gamer's bedroom -----------------------------------------------------------------------------------------------
@@ -157,6 +166,8 @@ const playground = {
  */
 const RESHAPED = /^(chair\.(arm|armrest|armpost)\.|keyboard|mouse|monitor|chandelier\.)/;
 const CHAIR = [80, 150];
+/** The robot vacuum's charging dock by the west wall and the switch of its socket across the room (bosses.js vacuum). */
+const DOCK = { at: [-398, F, 150], ry: Math.PI / 2, stop: [-324, F, 150] }, SOCKET = { at: [407, F + 215, 20], ry: -Math.PI / 2, ring: [362, F + 215, 20] };
 const gamer = {
     arena: {
         id: 'toybox-gamer', room: BEDROOM.room, floor: F, ceiling: BEDROOM.ceiling, fan: { ...BEDROOM.fan, width: 34, periodMs: 3600 }, flags: [],
@@ -176,14 +187,15 @@ const gamer = {
             cyl('can.0', -300, 0, 560, 13, 66, 0x9dff5a, { hidden: true }), cyl('can.1', -262, 0, 548, 13, 66, 0xff3d9a, { hidden: true }),
         ],
     },
-    coins: true,
+    dock: DOCK, socket: SOCKET,
     starts: up([[330, 120, -720, 0], [-240, 420, 520, 2.8], [250, 480, -300, -0.6]]),
-    marbles: up([[330, 116, -590], [330, 108, -470], [322, 100, -340], [262, 98, -200], [160, 92, -70], [48, 96, 70], [-10, 96, 210], [-40, 84, 350], [-44, 66, 480], [-66, 46, 610], [-150, 45, 700], [-275, 45, 712],
-        [-330, 110, 610], [-335, 220, 450], [-280, 350, 290], [-230, 470, 130], [-200, 580, -40], [-120, 600, -220], [-20, 500, -390], [90, 360, -530]]),
-    targets: { kind: 'invader', march: 95, at: up([[-150, 480, 430], [-50, 480, 430], [50, 480, 430], [150, 480, 430], [-150, 400, 430], [-50, 400, 430], [50, 400, 430], [150, 400, 430]]) },
-    boss: { kind: 'vacuum', path: up([[-320, 0, -290], [0, 0, -285], [-20, 0, -115], [-180, 0, 0], [-180, 0, 275], [-312, 0, 300], [-335, 0, 0]]) },
+    stages: [
+        { kind: 'deliver', points: 30, target: 60, why: 'Three cartridges lie about the room', items: up([[-60, 60, -150], [80, 275, 130], [-150, 240, -480]]),
+            to: { at: [-300, F + 392, 0], r: 44, ry: Math.PI / 2, slots: [-28, 0, 28].map(z => [-380, F + 380, z]) }, screen: { at: [0, F + 409, 771], w: 214, h: 116 } },
+        { kind: 'fight', points: 30, target: 65, why: 'The game is on, and out of the screen', targets: { kind: 'invader', march: 95, from: [0, F + 409, 750], at: up([[-150, 480, 430], [-50, 480, 430], [50, 480, 430], [150, 480, 430], [-150, 400, 430], [-50, 400, 430], [50, 400, 430], [150, 400, 430]]) } },
+        { kind: 'boss', points: 40, target: 95, why: 'The noise woke it up', boss: { kind: 'vacuum', dock: DOCK, socket: SOCKET, path: up([[-320, 0, -290], [0, 0, -285], [-20, 0, -115], [-180, 0, 0], [-180, 0, 275], [-312, 0, 300], [-335, 0, 0]]) } },
+    ],
     toys: up([[0, 370, 810], [-330, 40, -700], [120, 775, 0]]),
-    tasks: [{ points: 30, target: 60 }, { points: 35, target: 80 }, { points: 35, target: 75 }],
 };
 
 export const MAPS = Object.freeze({ room, sandbox, playground, gamer });

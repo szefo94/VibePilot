@@ -1,5 +1,5 @@
 /**
- * How a Toybox mission is scored: time to finish each task against its target time, loosely.
+ * How a Toybox mission is scored: time to finish each stage against its target time, loosely.
  *
  * Every task is worth `points` (100 over the mission). Done within its `target` seconds it pays in full; after that it
  * pays less, down to SLOWEST of it at twice the target and beyond — a task done late still counts. A crash costs a few
@@ -33,4 +33,16 @@ export function score(tasks, times, { crashes = 0, toys = 0 } = {}) {
     const points = Math.max(0, Math.min(100, Math.round(parts.reduce((a, b) => a + b, 0) - crashes * CRASH + toys * TOY)));
     const seconds = times.reduce((a, b) => a + b, 0);
     return { points, parts: parts.map(Math.round), seconds, stars: starsFor(points, seconds) };
+}
+
+/**
+ * Seconds until the next star is lost if stage `i` goes on that long and all goes well after it (the stages to come on
+ * target, no more crashes, no more toys), or null when there is none to lose: finishing earns the last one.
+ */
+export function starLostIn(tasks, times, i, extra) {
+    const at = more => score(tasks, tasks.map((_, k) => (times[k] ?? 0) + (k === i ? more : 0)), extra).stars, now = at(0);
+    if (now === 1) return null;
+    let low = 0, high = LAST_CALL + 1; // past the last call there is one star left at most
+    while (high - low > 0.2) { const mid = (low + high) / 2; if (at(mid) < now) high = mid; else low = mid; }
+    return high;
 }

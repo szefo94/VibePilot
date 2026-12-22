@@ -14,6 +14,7 @@ import { bake, kitMaterial, part, profile } from '../core/meshkit.js';
 import { groundLevel } from '../config.js';
 import { drawCan } from '../world/bedroom/furniture.js';
 import { buildBedroom } from '../world/bedroom/look.js';
+import { TAP, dockModel, switchPlate, switchRocker, tapPost, tapWheel } from './models.js';
 import { ball, block, canvasTexture, contactShadows, cyl, groundShade, mix, put, sheet, solidPart, speckle, star, stream, surface } from '../world/roomKit.js';
 
 const F = groundLevel, TAU = Math.PI * 2;
@@ -116,7 +117,9 @@ function sunflower(still, x, z, h, rnd) {
     for (const s of [-1, 1]) still.push(put(ball(14, 6), 0x5c8a3a, x + s * 14, h * 0.5, z, { sy: 0.25, sx: 1.4 }));
 }
 
-function sandpit(group, still) {
+function sandpit(group, still, { tap }) {
+    const post = stand(group, tapPost(), tap.at, tap.ry);
+    tap.wheel = tapWheel(); tap.wheel.position.set(...TAP.wheel); post.add(tap.wheel);
     const rnd = stream(23);
     const grass = surface(grassTexture(rnd, 88, [22, 22]), 1);
     group.add(sheet(7000, 7000, grass, 0, -1, 0));
@@ -153,6 +156,8 @@ function sandpit(group, still) {
     for (let i = 0; i < 16; i++) { const a = i / 16 * TAU + 0.2, r = rnd(2300, 3000); tree(still, rnd, Math.cos(a) * r, Math.sin(a) * r, rnd(3, 4.4)); }
     still.push(put(cyl(12, 16, 900, 8), 0x7d7f80, 600, 450, 1700), put(cyl(130, 80, 60, 12), 0x7a5a38, 600, 920, 1700), put(ball(44, 10), 0xffffff, 600, 1010, 1700, { sx: 1.5 }), put(cyl(9, 9, 110, 6), 0xffffff, 545, 1060, 1700, { rz: 0.3 }), put(ball(20, 8), 0xffffff, 527, 1118, 1700), put(new THREE.ConeGeometry(8, 90, 6), 0xd8412f, 475, 1106, 1700, { rz: Math.PI / 2 + 0.2 }));
 }
+/** Stand a model from models.js in the place. */
+function stand(group, mesh, [x, y, z], ry = 0) { mesh.position.set(x, y, z); mesh.rotation.y = ry; mesh.receiveShadow = true; group.add(mesh); return mesh; }
 /** The drain pipe: a ribbed half tunnel over the solids of its walls and roof. */
 function pipeParts(x, z, d) {
     const out = [];
@@ -210,7 +215,7 @@ function moverParts(m) {
     return out;
 }
 const swingAt = (m, t) => m.swing * Math.sin(t / m.period * TAU + m.phase);
-const roundAt = (m, t) => t / m.period * TAU;
+const roundAt = (m, t) => t / m.period * TAU + (m.turned ?? 0); // `turned`: what the wasp queen's fight has spun it by
 export function placeMovers(map, t) {
     for (const m of map.movers ?? []) if (m.mesh) { if (m.kind === 'swing') m.mesh.rotation.x = -swingAt(m, t); else m.mesh.rotation.y = roundAt(m, t); }
 }
@@ -228,7 +233,7 @@ export function moverHit(map, t, p, r) {
 }
 
 /** The gamer's bedroom is the multiplayer Bedroom (world/bedroom/look.js) with more in it: what the plain extras lack. */
-function gamerRoom(arena) {
+function gamerRoom(arena, map) {
     const { group, blades } = buildBedroom(arena), still = [], BLACK = 0x15161c, WHITE = 0xf4f1ea;
     // The amplifier's cloth and knobs, the guitar on the wall behind it, speakers
     still.push(put(block(4, 78, 96), 0x6a6478, 327, 48, 350), put(block(4, 18, 96), 0xc9a35a, 327, 104, 350));
@@ -246,6 +251,11 @@ function gamerRoom(arena) {
     drawCan(still, -300, 0, 560, 0x9dff5a, { ry: 2.6 }); drawCan(still, -262, 0, 548, 0xff3d9a, { ry: 3.6 });
     for (const [x, z, r] of [[-310, 455, 9], [-322, 508, 8], [-290, 482, 7]]) still.push(put(new THREE.IcosahedronGeometry(r, 0), WHITE, x, r - 1, z));
     still.push(put(cyl(40, 40, 5, 22), 0x7a80a0, -355, 74, 470), put(cyl(34, 34, 2, 22), BLACK, -355, 76, 470), put(new THREE.IcosahedronGeometry(12, 0), WHITE, -350, 78, 462));
+    stand(group, dockModel(), map.dock.at, map.dock.ry);
+    map.dock.lamp = new THREE.Mesh(new THREE.BoxGeometry(50, 4, 2), new THREE.MeshStandardMaterial({ color: 0x18201c, emissive: 0x0f5a2a })); // green while it has power
+    group.add(map.dock.lamp); map.dock.lamp.position.set(map.dock.at[0] - 2, F + 66, map.dock.at[2]); map.dock.lamp.rotation.y = map.dock.ry;
+    const plate = stand(group, switchPlate(), map.socket.at, map.socket.ry);
+    map.socket.rocker = switchRocker(); map.socket.rocker.rotation.x = -0.2; plate.add(map.socket.rocker);
     const mesh = new THREE.Mesh(bake(still), kitMaterial({ roughness: 0.6, metalness: 0, flatShading: false }));
     mesh.castShadow = mesh.receiveShadow = true;
     group.add(mesh);
@@ -253,7 +263,7 @@ function gamerRoom(arena) {
 }
 
 const BUILD = { room: bedroom, sandbox: sandpit, playground };
-export const buildPlace = (id, map) => (id === 'gamer' ? gamerRoom : arena => {
+export const buildPlace = (id, map) => (id === 'gamer' ? arena => gamerRoom(arena, map) : arena => {
     const group = new THREE.Group(), still = arena.solids.filter(s => !s.hidden).map(solidPart);
     group.name = `toybox:${id}`;
     BUILD[id](group, still, map);

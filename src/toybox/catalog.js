@@ -1,7 +1,7 @@
 /**
  * The Toybox missions as the start menu knows them, and the pilot's best results.
  *
- *   PLACES                 id, name, one line about it, and the three things to do there, in order
+ *   PLACES                 id, name, one line about it, and the things to do there, in order: one for each of the map's stages
  *   placeOf(id)            the place of that id, else the first
  *   bestOf(id)             { stars, points, seconds, toys } of the best flight there, or null
  *   saveResult(id, r)      keep `r` where it beats the best: → { record, starsUp }
@@ -13,10 +13,10 @@
 import { storageGet, storageSet } from '../core/storage.js';
 
 export const PLACES = Object.freeze([
-    { id: 'room', icon: '🧸', name: 'Attic bedroom', hint: 'Under the bunk, through the blocks', steps: ['Collect the marbles', 'Knock out the tin soldiers', 'Beat Jack-in-the-Box'] },
-    { id: 'sandbox', icon: '🏖️', name: 'Farm sandbox', hint: 'A castle, a bucket and a convoy', steps: ['Collect the marbles', 'Stop the wind-up convoy', 'Beat the digger'] },
-    { id: 'playground', icon: '🛝', name: 'Village playground', hint: 'Mind the swings', steps: ['Collect the marbles', 'Swat the wasps', 'Beat the wasp queen'] },
-    { id: 'gamer', icon: '🎮', name: 'Gamer\'s bedroom', hint: 'The game got out of the screen', steps: ['Collect the arcade coins', 'Shoot down the pixel invaders', 'Beat the robot vacuum'] },
+    { id: 'room', icon: '🧸', name: 'Attic bedroom', hint: 'Under the bunk, through the blocks', steps: ['Follow the marbles', 'Knock out the tin soldiers', 'Wind up Jack-in-the-Box'] },
+    { id: 'sandbox', icon: '🏖️', name: 'Farm sandbox', hint: 'A castle, a bucket and a convoy', steps: ['Stop the wind-up convoy', 'Beat the digger'] },
+    { id: 'playground', icon: '🛝', name: 'Village playground', hint: 'Mind the swings', steps: ['Race through the hoops', 'Pop the jam balloons', 'Swat the wasps', 'Beat the wasp queen'] },
+    { id: 'gamer', icon: '🎮', name: 'Gamer\'s bedroom', hint: 'The game got out of the screen', steps: ['Load the game console', 'Shoot down the pixel invaders', 'Beat the robot vacuum'] },
 ]);
 export const placeOf = id => PLACES.find(p => p.id === id) ?? PLACES[0];
 
