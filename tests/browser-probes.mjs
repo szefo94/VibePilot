@@ -2279,6 +2279,51 @@ const probes = {
             return { standing, gone, leaning: leaning.length, furthest: Math.max(...leaning.map(l => l.off)), pass: standing.size > 5 && gone.size < 0.01 && !reg.posts.includes(sections[0]) && leaning.length > 0 && leaning.every(l => l.off < 30) };
         });
     },
+    // Every fence, gate and tower belongs to a base on the ground and stands where one can (entities/compoundPlan.js), on several maps
+    async compounds(page) {
+        const maps = [];
+        for (const seed of [7, 11, 13, 15]) {
+            await page.goto(page.url().replace(/\?.*$/, `?autostart&seed=${seed}&graphics=low`), { waitUntil: 'load' });
+            await worldReady(page);
+            maps.push(await page.evaluate(async seed => {
+                const { perimeters } = await import('./src/entities/fences.js'), { outsideBy } = await import('./src/entities/compoundPlan.js');
+                const { _fenceRegistry, baseMarkers, groundUnits } = await import('./src/entities/registry.js'), { heightAt } = await import('./src/world/terrain.js'), { waterLevel } = await import('./src/config.js');
+                for (let i = 0; i < 200 && !perimeters.length; i++) await new Promise(r => requestAnimationFrame(r));
+                const problems = [], v = new THREE.Vector3(), flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+                const wings = baseMarkers.filter(b => /Wing/.test(b.name)), land = baseMarkers.filter(b => /^(Airbase|Forward Base)/.test(b.name));
+                if (wings.length !== 5 || wings.some(b => _fenceRegistry[b.id])) problems.push('an air wing has a fence');
+                for (const b of land) if (!_fenceRegistry[b.id]) problems.push(`${b.name}: no fence`);
+                for (const P of perimeters) {
+                    const say = what => problems.push(`${P.name}: ${what}`), { runs, gate, towers } = P.plan;
+                    for (const run of runs) {
+                        if (flat(run[0], run[run.length - 1]) < 13.9) say('a scrap of fence');
+                        run.forEach((p, i) => {
+                            if (heightAt(p.x, p.z) <= waterLevel + 0.4 || Math.abs(p.y - heightAt(p.x, p.z)) > 0.01) say('a post in the water or off the ground');
+                            if (perimeters.some(Q => Q !== P && outsideBy(Q, p.x, p.z) < -0.01)) say('wire inside another compound');
+                            const q = run[i + 1];
+                            if (!q) return;
+                            for (const u of groundUnits) {
+                                const r = { tank: 6, truck: 5, hangar: 18 }[u.userData.type];
+                                if (!r || flat(u.getWorldPosition(v), p) > 60) continue;
+                                const L = flat(p, q), t = Math.max(0, Math.min(1, ((v.x - p.x) * (q.x - p.x) + (v.z - p.z) * (q.z - p.z)) / L / L));
+                                if (Math.hypot(v.x - p.x - (q.x - p.x) * t, v.z - p.z - (q.z - p.z) * t) < r) say(`wire through a ${u.userData.type}`);
+                            }
+                        });
+                    }
+                    if (gate) {
+                        for (const g of gate.pillars) if (!runs.some(run => flat(run[0], g) < 0.05 || flat(run[run.length - 1], g) < 0.05)) say('a gate pillar with no wire');
+                        if (Math.abs(gate.pillars[0].y - gate.pillars[1].y) > 1.2) say('a crooked gate');
+                    }
+                    for (const t of towers) if (!runs.some(run => flat(run[0], t) < 0.05 || flat(run[run.length - 1], t) < 0.05)) say('a tower with no wire');
+                    // What is really in the scene, not only the plan
+                    for (const p of P.reg.posts) if (outsideBy(P, p.worldPos.x, p.worldPos.z) > 24) say('a piece away from the compound');
+                    for (const p of P.reg.posts.filter(p => p.touch)) { const g = p.mesh.children[0].geometry; g.computeBoundingBox(); if (outsideBy(P, ...g.boundingBox.getCenter(v).toArray().filter((_, i) => i !== 1)) > 3) say('wire drawn away from the compound'); }
+                }
+                return { seed, compounds: perimeters.length, land: land.length, gates: perimeters.filter(P => P.plan.gate).length, towers: perimeters.reduce((n, P) => n + P.towers.length, 0), problems: [...new Set(problems)] };
+            }, seed));
+        }
+        return { maps, pass: maps.every(m => m.problems.length === 0 && m.compounds === m.land && m.gates >= m.land * 0.8) };
+    },
     // The map comes from the seed alone, never from the graphics level: everyone in a room must stand on the same ground
     async graphicsKeepMap(page) {
         const seen = [];

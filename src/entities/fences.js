@@ -9,13 +9,14 @@
  *                and a fallen tower's searchlight goes dark. Towers are solid: flying into one is a crash.
  *   damage       the fence scorches and sags as the base loses units (_updateFenceDamageState)
  *
- * The perimeter is the smallest-area rectangle (any heading) around the core's footprint, plus a margin; posts
- * stand on the terrain and the fence stops where the rectangle reaches the sea (the shore is the barrier there).
+ * Where the wire, the gate and the towers stand is decided in entities/compoundPlan.js; this file builds and runs them.
  */
 import { waterLevel } from '../config.js';
 import { scene } from '../core/scene.js';
 import { heightAt } from '../world/terrain.js';
-import { _fenceRegistry, _flagMeshes, baseMarkers } from './registry.js';
+import { _fenceRegistry, _flagMeshes, baseMarkers, groundUnits } from './registry.js';
+import { civilianSites } from './civilians.js';
+import { planCompounds } from './compoundPlan.js';
 import { disposeGroup, markShared } from '../core/utils.js';
 import { createVirtualLight, removeVirtualLight } from '../effects/lightBudget.js';
 import { bake, kitMaterial, part } from '../core/meshkit.js';
@@ -27,15 +28,11 @@ import { roomHold, solidWorld } from '../world/solidWorld.js';
 import { showNotification } from '../ui/notifications.js';
 
 export const _searchlights = []; // F6: searchlight sweepers (towers here, control towers in bases.js)
-const perimeters = [];           // { name, reg, bases, cx, cz, cos, sin, hu, hv, ground, towers: [{ x, z, top, mesh }], warned }
+export const perimeters = [];    // read by tests/browser-probes.mjs; { name, reg, bases, cx, cz, cos, sin, hu, hv, ground, towers: [{ x, z, top, mesh }], plan, warned }
 
 const FENCE = Object.freeze({
-    margin: 16,        // beyond the core footprint
-    minHalf: 32,       // smallest half-size of a compound
-    postGap: 10,       // posts every 10 units
     chunkPanels: 5,    // fence sections (the destructible pieces) are 5 panels long
     height: 4.4,
-    gateWidth: 18,
     towerTop: 16.5,
     drawRange: 1500, linkRange: 900, // the chain link is thinner than a pixel long before the posts are
     alertAltitude: 70, // above the compound's ground: lower than this inside the fence trips the alarm
@@ -90,7 +87,7 @@ function footprint(bm) {
     const pts = [];
     for (const u of bm.units) {
         const type = u.userData?.type;
-        if (!type || type === 'tank') continue; // tanks guard the approaches outside the wire
+        if (!GROUND_CORE.has(type)) continue; // tanks guard the approaches outside the wire
         u.getWorldPosition(_wp);
         if (type === 'airport') {
             const c = Math.cos(u.rotation.y), s = Math.sin(u.rotation.y);
@@ -100,112 +97,90 @@ function footprint(bm) {
             pts.push([_wp.x - r, _wp.z - r], [_wp.x + r, _wp.z - r], [_wp.x + r, _wp.z + r], [_wp.x - r, _wp.z + r]);
         }
     }
-    if (!pts.length) pts.push([bm.position.x, bm.position.z]);
     return pts;
 }
 
-/** Smallest-area rectangle around the points, over headings 0…90° in 2.5° steps. */
-function fitRectangle(pts) {
-    let best = null;
-    for (let a = 0; a < Math.PI / 2; a += Math.PI / 72) {
-        const c = Math.cos(a), s = Math.sin(a);
-        let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
-        for (const [x, z] of pts) { const u = x * c + z * s, v = -x * s + z * c; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
-        const area = (u1 - u0 + 2 * FENCE.margin) * (v1 - v0 + 2 * FENCE.margin);
-        if (!best || area < best.area) best = { area, c, s, u: (u0 + u1) / 2, v: (v0 + v1) / 2, hu: Math.max(FENCE.minHalf, (u1 - u0) / 2 + FENCE.margin), hv: Math.max(FENCE.minHalf, (v1 - v0) / 2 + FENCE.margin) };
-    }
-    return { cx: best.u * best.c - best.v * best.s, cz: best.u * best.s + best.v * best.c, cos: best.c, sin: best.s, hu: best.hu, hv: best.hv };
+const GROUND_CORE = new Set(['airport', 'hangar', 'truck', 'turret']); // what a compound is built around
+const SOLID = { hangar: 20, truck: 6, tank: 7, turret: 6 };           // the wire keeps this far from the middle of one
+
+/** A base with something standing on land to fence in. Fleets are at sea, and hover and strike wings are bases in the air: neither has a compound. */
+function landCore(bm) {
+    if (bm.position.y <= waterLevel + 0.5) return false;
+    return bm.units.some(u => GROUND_CORE.has(u.userData?.type));
 }
 
-const onLand = (x, z) => heightAt(x, z) > waterLevel + 0.4;
-
 export function buildBaseFences() {
-    for (const bm of baseMarkers) {
-        if (!bm.units.length || bm.position.y <= waterLevel + 0.5) continue; // land bases only (fleets are at sea)
-        const R = fitRectangle(footprint(bm));
-        const toWorld = (u, v) => [R.cx + u * R.cos - v * R.sin, R.cz + u * R.sin + v * R.cos];
-        const reg = { posts: [], bases: [bm] };
-        _fenceRegistry[bm.id] = reg;
-        // One frame material and one mesh material per compound, so damage tints stay within it
-        const frameMat = markShared(kitMaterial());
-        const meshMat = markShared(new THREE.MeshStandardMaterial({ map: chainLinkTexture, alphaTest: 0.35, side: THREE.DoubleSide, color: 0xb8b8ae, metalness: 0.35, roughness: 0.6 }));
-        const P = { name: bm.name, reg, bases: [bm], cx: R.cx, cz: R.cz, cos: R.cos, sin: R.sin, hu: R.hu, hv: R.hv, ground: heightAt(R.cx, R.cz), towers: [], warned: false };
-        perimeters.push(P);
-
-        // Corners (counter-clockwise) and the gate edge: the one whose outward normal faces the map centre
-        const corners = CORNERS.map(([su, sv]) => toWorld(su * R.hu, sv * R.hv));
-        let gateEdge = 0, bestDot = -Infinity;
-        for (let e = 0; e < 4; e++) {
-            const [ax, az] = corners[e], [bx, bz] = corners[(e + 1) % 4], nx = (ax + bx) / 2 - R.cx, nz = (az + bz) / 2 - R.cz;
-            const dot = (nx * -R.cx + nz * -R.cz) / (Math.hypot(nx, nz) * (Math.hypot(R.cx, R.cz) || 1));
-            if (dot > bestDot) { bestDot = dot; gateEdge = e; }
+    offSeed(() => { // scenery: how many posts a map needs must not move anything drawn from its seed
+        const bases = baseMarkers.filter(landCore), solids = [];
+        for (const u of groundUnits) {
+            const r = SOLID[u.userData.type];
+            if (!r) continue;
+            u.getWorldPosition(_wp);
+            solids.push({ x: _wp.x, z: _wp.z, r, base: u.userData.type === 'tank' ? -1 : bases.findIndex(b => b.id === u.userData.baseId) });
         }
+        for (const site of civilianSites()) for (const h of site.houses ?? [site]) solids.push({ x: h.x, z: h.z, r: 8, base: -1 });
+        const plans = planCompounds(bases.map(bm => ({ core: footprint(bm) })), { heightAt, dryLevel: waterLevel + 0.4, solids });
+        plans.forEach((plan, i) => buildCompound(bases[i], plan));
+    });
+}
 
-        // Fence sections along each edge (leaving the gate gap), posts on the terrain, none over water
-        for (let e = 0; e < 4; e++) {
-            const [ax, az] = corners[e], [bx, bz] = corners[(e + 1) % 4];
-            const len = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / len, dz = (bz - az) / len;
-            const n = Math.max(1, Math.round(len / FENCE.postGap)), step = len / n;
-            const gapFrom = e === gateEdge ? len / 2 - FENCE.gateWidth / 2 : Infinity, gapTo = len / 2 + FENCE.gateWidth / 2;
-            const posts = [];
-            for (let k = 0; k <= n; k++) {
-                const t = k * step, x = ax + dx * t, z = az + dz * t;
-                posts.push(t > gapFrom && t < gapTo || !onLand(x, z) ? null : { x, z, y: heightAt(x, z) });
-            }
-            for (let k = 0; k < n; k += FENCE.chunkPanels) buildSection(posts.slice(k, k + FENCE.chunkPanels + 1), dx, dz, reg, frameMat, meshMat);
-        }
-        // The whole wire is two draw calls: every section's frame in one mesh, every section's chain link in another
-        const sections = reg.posts.map(p => p.mesh.children);
-        const frames = mergeStatic(sections.map(c => c[0]), { range: FENCE.drawRange }), links = mergeStatic(sections.map(c => c[1]).filter(Boolean), { range: FENCE.linkRange, castShadow: false });
-        for (const p of reg.posts) p.touch = () => { frames?.touch(); links?.touch(); };
-        // Watchtowers at the corners that stand on land
-        for (const [x, z] of corners) if (onLand(x, z)) buildTower(x, z, bm, reg, frameMat, P);
-        buildGate(corners[gateEdge], corners[(gateEdge + 1) % 4], R, reg, frameMat);
-    }
+function buildCompound(bm, plan) {
+    if (!plan.runs.length) return;
+    const reg = { posts: [], bases: [bm] };
+    _fenceRegistry[bm.id] = reg;
+    // One frame material and one mesh material per compound, so damage tints stay within it
+    const frameMat = markShared(kitMaterial());
+    const meshMat = markShared(new THREE.MeshStandardMaterial({ map: chainLinkTexture, alphaTest: 0.35, side: THREE.DoubleSide, color: 0xb8b8ae, metalness: 0.35, roughness: 0.6 }));
+    const P = { name: bm.name, reg, bases: [bm], plan, cx: plan.cx, cz: plan.cz, cos: plan.cos, sin: plan.sin, hu: plan.hu, hv: plan.hv, ground: heightAt(plan.cx, plan.cz), towers: [], warned: false };
+    perimeters.push(P);
+    for (const run of plan.runs) for (let k = 0; k < run.length - 1; k += FENCE.chunkPanels) buildSection(run.slice(k, k + FENCE.chunkPanels + 1), reg, frameMat, meshMat);
+    // The whole wire is two draw calls: every section's frame in one mesh, every section's chain link in another
+    const sections = reg.posts.map(p => p.mesh.children);
+    const frames = mergeStatic(sections.map(c => c[0]), { range: FENCE.drawRange }), links = mergeStatic(sections.map(c => c[1]), { range: FENCE.linkRange, castShadow: false });
+    for (const p of reg.posts) p.touch = () => { frames.touch(); links.touch(); };
+    for (const t of plan.towers) buildTower(t, bm, reg, frameMat, P);
+    if (plan.gate) buildGate(plan.gate, reg, frameMat);
 }
 
 /** One destructible fence section: posts, top rail and a barbed-wire coil (one baked frame), and chain-link panels. */
-function buildSection(posts, dx, dz, reg, frameMat, meshMat) {
+function buildSection(posts, reg, frameMat, meshMat) {
     const H = FENCE.height, parts = [], quads = [];
+    const first = posts[0], end = posts[posts.length - 1], L = Math.hypot(end.x - first.x, end.z - first.z), dx = (end.x - first.x) / L, dz = (end.z - first.z) / L;
     for (let i = 0; i < posts.length; i++) {
         const p = posts[i];
-        if (!p) continue;
-        parts.push(part(new THREE.BoxGeometry(0.28, H + 0.6, 0.28), COL.steel, { x: p.x, y: p.y + (H + 0.6) / 2, z: p.z }));
+        parts.push(part(new THREE.BoxGeometry(0.28, H + 1, 0.28), COL.steel, { x: p.x, y: p.y + (H + 0.2) / 2, z: p.z })); // 0.4 of it in the ground
         parts.push(part(new THREE.BoxGeometry(0.12, 0.12, 0.9), COL.darkSteel, { x: p.x - dz * 0.3, y: p.y + H + 0.55, z: p.z + dx * 0.3, ry: Math.atan2(-dz, dx) + Math.PI / 2, rx: -0.5 })); // outrigger
         const q = posts[i + 1];
         if (!q) continue;
         quads.push([p, q]);
-        const len = Math.hypot(q.x - p.x, q.z - p.z), top = Math.max(p.y, q.y) + H;
-        parts.push(part(new THREE.BoxGeometry(0.1, 0.1, len), COL.darkSteel, { x: (p.x + q.x) / 2, y: top, z: (p.z + q.z) / 2, ry: Math.atan2(q.x - p.x, q.z - p.z) }));
-        for (let s = 0; s < 6; s++) { // concertina coil: short slanted strands zig-zagging along the top (baked, no extra draw call)
-            const t = (s + 0.5) / 6;
-            parts.push(part(new THREE.BoxGeometry(0.07, 0.07, 0.9), 0x9a9a90, { x: p.x + (q.x - p.x) * t, y: top + 0.75, z: p.z + (q.z - p.z) * t, ry: Math.atan2(q.x - p.x, q.z - p.z) + (s % 2 ? 0.9 : -0.9), rx: s % 2 ? 0.5 : -0.5 }));
+        const len = Math.hypot(q.x - p.x, q.z - p.z), rise = q.y - p.y, ry = Math.atan2(q.x - p.x, q.z - p.z), top = (p.y + q.y) / 2 + H;
+        parts.push(part(new THREE.BoxGeometry(0.1, 0.1, Math.hypot(len, rise)), COL.darkSteel, { x: (p.x + q.x) / 2, y: top, z: (p.z + q.z) / 2, ry, rx: -Math.atan2(rise, len), order: 'YXZ' })); // follows the slope
+        const strands = Math.max(2, Math.round(len * 0.6));
+        for (let s = 0; s < strands; s++) { // concertina coil: short slanted strands zig-zagging along the top (baked, no extra draw call)
+            const t = (s + 0.5) / strands;
+            parts.push(part(new THREE.BoxGeometry(0.07, 0.07, 0.9), 0x9a9a90, { x: p.x + (q.x - p.x) * t, y: p.y + rise * t + H + 0.75, z: p.z + (q.z - p.z) * t, ry: ry + (s % 2 ? 0.9 : -0.9), rx: s % 2 ? 0.5 : -0.5 }));
         }
     }
-    if (!parts.length) return;
     const g = new THREE.Group();
     g.add(new THREE.Mesh(bake(parts), frameMat));
-    if (quads.length) {
-        const pos = [], uv = [], r = H / 1.6; // the texture repeats every 1.6 units
-        for (const [p, q] of quads) {
-            const u = Math.hypot(q.x - p.x, q.z - p.z) / 1.6;
-            pos.push(p.x, p.y, p.z, q.x, q.y, q.z, q.x, q.y + H, q.z, p.x, p.y, p.z, q.x, q.y + H, q.z, p.x, p.y + H, p.z);
-            uv.push(0, 0, u, 0, u, r, 0, 0, u, r, 0, r);
-        }
-        const geo = new THREE.BufferGeometry();
-        geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-        geo.computeVertexNormals();
-        g.add(new THREE.Mesh(geo, meshMat));
+    const pos = [], uv = [], r = H / 1.6; // the texture repeats every 1.6 units
+    for (const [p, q] of quads) {
+        const u = Math.hypot(q.x - p.x, q.z - p.z) / 1.6;
+        pos.push(p.x, p.y, p.z, q.x, q.y, q.z, q.x, q.y + H, q.z, p.x, p.y, p.z, q.x, q.y + H, q.z, p.x, p.y + H, p.z);
+        uv.push(0, 0, u, 0, u, r, 0, 0, u, r, 0, r);
     }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.computeVertexNormals();
+    g.add(new THREE.Mesh(geo, meshMat));
     scene.add(g);
-    const standing = posts.filter(Boolean), mid = standing[Math.floor(standing.length / 2)];
+    const mid = posts[Math.floor(posts.length / 2)];
     reg.posts.push({ mesh: g, worldPos: new THREE.Vector3(mid.x, mid.y + H / 2, mid.z) });
 }
 
 /** A corner watchtower with a sweeping searchlight (range 90 — the airport control-tower lights use 140). */
-function buildTower(x, z, bm, reg, frameMat, P) {
-    const y = heightAt(x, z);
+function buildTower({ x, y, z }, bm, reg, frameMat, P) {
     const m = batch(new THREE.Mesh(towerGeo, frameMat));
     m.position.set(x, y, z); m.rotation.y = Math.atan2(x - P.cx, z - P.cz); // searchlight side faces out
     scene.add(m);
@@ -219,28 +194,23 @@ function buildTower(x, z, bm, reg, frameMat, P) {
 }
 
 /** Striped pillars, a boom barrier, a guard booth inside and a sandbag chicane outside; one part down takes all. */
-function buildGate([ax, az], [bx, bz], R, reg, frameMat) {
-    const mx = (ax + bx) / 2, mz = (az + bz) / 2;
-    if (!onLand(mx, mz)) return;
-    const len = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / len, dz = (bz - az) / len;
-    const ol = Math.hypot(mx - R.cx, mz - R.cz), ox = (mx - R.cx) / ol, oz = (mz - R.cz) / ol; // outward
-    const along = Math.atan2(dx, dz), half = FENCE.gateWidth / 2, gy = heightAt(mx, mz), start = reg.posts.length;
-    const add = (geo, x, z, ry, y = gy) => { const m = batch(new THREE.Mesh(geo, frameMat)); m.position.set(x, y, z); m.rotation.y = ry; scene.add(m); reg.posts.push({ mesh: m, worldPos: new THREE.Vector3(x, y + 2, z) }); };
-    add(gatePillarGeo, mx - dx * half, mz - dz * half, along);
-    add(gatePillarGeo, mx + dx * half, mz + dz * half, along);
-    add(boomGeo, mx - dx * half, mz - dz * half, along, gy + 3.1);                 // pivots at one pillar, spans the gap
-    add(boothGeo, mx - dx * (half + 4) - ox * 6, mz - dz * (half + 4) - oz * 6, along);
-    add(sandbagWallGeo, mx + ox * 12 - dx * 4, mz + oz * 12 - dz * 4, along + Math.PI / 2);
-    add(sandbagWallGeo, mx + ox * 20 + dx * 4, mz + oz * 20 + dz * 4, along + Math.PI / 2);
+function buildGate(gate, reg, frameMat) {
+    const { dx, dz, pillars: [near, far] } = gate, along = Math.atan2(dx, dz), start = reg.posts.length;
+    const add = (geo, { x, y, z }, ry) => { const m = batch(new THREE.Mesh(geo, frameMat)); m.position.set(x, y, z); m.rotation.y = ry; scene.add(m); reg.posts.push({ mesh: m, worldPos: new THREE.Vector3(x, y + 2, z) }); };
+    add(gatePillarGeo, near, along);
+    add(gatePillarGeo, far, along);
+    add(boomGeo, { ...near, y: gate.y + 3.1 }, along); // pivots at one pillar, spans the gap
+    if (gate.booth) add(boothGeo, gate.booth, along);
+    for (const at of gate.sandbags) add(sandbagWallGeo, at, along + Math.PI / 2);
     // Flag over the gate (main.js turns it with the wind)
-    const fp = new THREE.Group(); fp.position.set(mx + dx * half, gy + 9.5, mz + dz * half);
+    const fp = new THREE.Group(); fp.position.set(far.x, far.y + 9.5, far.z);
     const pole = batch(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 3.4, 5), frameMat), { geometry: poleGeo, range: 900 }); pole.position.y = -1.7;
     const flag = batch(new THREE.Mesh(new THREE.PlaneGeometry(3.5, 1.8), flagMat.clone()), { geometry: flagGeo, range: 900 }); flag.position.set(1.75, -0.9, 0);
     fp.add(pole, flag); scene.add(fp);
     reg.posts.push({ mesh: fp, worldPos: fp.position.clone() });
     _flagMeshes.push({ mesh: fp });
-    const gate = reg.posts.slice(start);
-    for (const g of gate) g.gateGroup = gate;
+    const pieces = reg.posts.slice(start);
+    for (const g of pieces) g.gateGroup = pieces;
 }
 
 // --- Play ------------------------------------------------------------------------------------------------------
