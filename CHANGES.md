@@ -18,6 +18,7 @@
 - **Flight:** a high-G turn (brake while turning), and an autopilot that turns you back at the map's edge instead of ending the run.
 - **Elite interceptors** from the second wave on: tougher, faster, weaving, worth more. **Radio chatter** from Command and the aces in single player.
 - **HUD:** lighter panels, readable unit labels, no doubled degree sign. The controls and debug panels are off by default (Settings → Display).
+- **Fixed: fences and gates in random places.** Hover and strike wings are bases too, and each one got a fence, a gate and watchtowers on the ground below it. Now only bases with something on the ground have a compound (`entities/compoundPlan.js`): the wire keeps out of water, cliffs, buildings, tanks and neighbouring compounds, meets the gate's pillars, and follows slopes; the gate stands on level ground.
 - **Fixed:** a leaning fence section swung about the centre of the world instead of its own foot.
 - **Seeds are unchanged:** visual-only objects are made with `offSeed` (`core/offSeed.js`), so a `?seed=` still gives the same map at every graphics level.
 

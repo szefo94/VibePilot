@@ -173,7 +173,7 @@ src/
                         offSeed.js     visual-only objects and random numbers that leave the seeded map alone
   world/              environment, islets, initial population, water shader (water.js), forests (forests.js)
   player/             plane mesh, flight physics, camera, wing trails, engine flame and damage smoke (exhaust.js)
-  entities/           entity contract, registry, ground units, bases, fences, air units, collectibles, tubes, obstacles
+  entities/           entity contract, registry, ground units, bases, fences (placed by compoundPlan.js), air units, collectibles, tubes, obstacles
   combat/             weapons, projectiles, collision, spatial grid, enemy bullets, shared resources
   effects/            explosions & effects, GPU particles (particles.js), camera shake (shake.js), colour-lines mode, debug boxes
   game/               progression (score/XP/streaks), game over
