@@ -33,6 +33,9 @@ export function showHitDirection(source) {
 const _fwd = new THREE.Vector3();
 const _out = { kind: 0, id: null, nx: 0, ny: 0, nz: 0, depth: 0, t: 0, px: 0, py: 0, pz: 0 };
 
+/** The warning that is up now, or ''. */
+export const flightWarning = () => warningEl.textContent;
+
 /** Show the most urgent flight warning; call every simulated frame. In a room (world/solidWorld.js) the floor and the
  *  ceiling are the room's, a forward probe of one second of flight warns of furniture and walls, and there is no edge. */
 export function updateFlightWarnings() {

@@ -13,6 +13,7 @@ import { updateBatches } from './core/batches.js';
 import { drawParticles } from './effects/particles.js';
 import { drawShots } from './effects/shots.js';
 import './player/stores.js';
+import { flightFeel } from './player/exhaust.js';
 import { drawMarks } from './effects/groundMarks.js';
 import { offSeed } from './core/offSeed.js';
 import { _sv1 } from './core/scratch.js';
@@ -47,6 +48,7 @@ import { updateSky } from './world/sky.js';
 import { updateMotionIndicator } from './ui/motionIndicator.js';
 import { updateCivilianCollisions } from './entities/civilians.js';
 import { runHooks } from './game/hooks.js';
+import './audio/director.js'; // music, the place's own sound, fanfares and warnings (hooks only)
 import './game/chatter.js'; // radio small talk in single-player (hooks only)
 import './career/career.js'; // the pilot career (src/career): hooks only, no three.js at load
 import './ui/phoneGuard.js'; // phone hardening: back guard, edge guard, low-power notice (no three.js at load)
@@ -125,7 +127,7 @@ function animate(now = performance.now()) {
         perf.begin('effects'); updateEffects(dt); perf.end('effects'); // debris physics still runs on game over
     }
     perf.begin('debugBoxes'); updateDebugBoxes(); perf.end('debugBoxes');
-    updateEngineSound(state.speed / maxSpeed, !state.isGameOver && !state.isPaused && !splashActive && !state.awaitingStart);
+    updateEngineSound(state.speed / maxSpeed, !state.isGameOver && !state.isPaused && !splashActive && !state.awaitingStart, flightFeel);
     perf.begin('camera'); updateCamera(dt); perf.end('camera');
     perf.begin('cursor');
     // Decay steering cursor toward center when mouse is idle

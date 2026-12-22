@@ -6,7 +6,7 @@
  */
 import { onHook } from '../game/hooks.js';
 import { questStatus } from '../game/quests.js';
-import { _playCollectCyan, _playKillConfirm } from '../audio.js';
+import { playRadio } from '../audio.js';
 
 const comms = document.createElement('div');
 comms.id = 'quest-comms'; comms.hidden = true; comms.setAttribute('role', 'log');
@@ -27,7 +27,7 @@ function say(speaker, text) {
     $(comms, '.qc-name').textContent = speaker.name; $(comms, '.qc-role').textContent = speaker.role;
     typed = text; typeAt = 0; $(comms, '.qc-text').textContent = '';
     comms.hidden = false; commsTimer = COMMS_MIN + text.length / COMMS_CPS; // long enough to read twice
-    _playCollectCyan();
+    playRadio();
 }
 /** A radio line in the comms panel (speaker { name, role, color }); on a phone it waits behind a banner or boss alert. */
 export function radioSay(speaker, text) { say(speaker, text); }
@@ -48,7 +48,7 @@ function shout(html, kind, seconds = 3.5) {
 
 onHook('questEvent', (event, q) => {
     if (event === 'start') { shout(`<div class="qb-kicker">☣ ${q.arc.toUpperCase()} · ${q.step + 1}/${q.steps}</div><div class="qb-name">${q.title}</div><div class="qb-line">${q.objective ?? questStatus()?.objective ?? ''}</div>`, 'start', 6); say(q.speaker, q.text); } // the banner first: on a phone the briefing follows it
-    else if (event === 'complete') { _playKillConfirm(); shout(`<div class="qb-name">✔ QUEST COMPLETE</div><div class="qb-line">${q.title} · +${q.xp} XP</div>`, 'done', 5); }
+    else if (event === 'complete') shout(`<div class="qb-name">✔ QUEST COMPLETE</div><div class="qb-line">${q.title} · +${q.xp} XP</div>`, 'done', 5);
     else if (event === 'arcComplete') shout(`<div class="qb-kicker">★ ARC COMPLETE ★</div><div class="qb-name">${q.arc}</div><div class="qb-line">+${q.xp} XP bonus</div>`, 'arc', 5);
     else if (event === 'bossReturn') shout('<div class="qb-name">IT\'S BACK!</div>', 'done', 2.5);
 });

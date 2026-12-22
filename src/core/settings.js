@@ -3,7 +3,7 @@
  *
  * `settings` is the live object every module reads. setSetting validates a value, stores the whole object and tells
  * the listeners. A stored value of the wrong type, outside its list or malformed loads as that setting's default,
- * unknown stored keys are dropped, and the volume is clamped to 0…1.
+ * unknown stored keys are dropped, and the volumes are clamped to 0…1.
  *
  * Session overrides: overrideForSession(key, value) changes what the page reads without saving it (the touch overlay
  * suspends mouse steering that way). What is written to storage is always the player's own choice — savedSetting(key)
@@ -18,6 +18,8 @@ const KEY = 'vibepilot_settings';
 const DEFAULTS = Object.freeze({
     volume: 0.9,              // master volume 0..1
     muted: false,             // V key
+    musicVolume: 0.6,         // the soundtrack's share of the master volume 0..1 (audio/mixer.js)
+    effectsVolume: 1,         // the same for every other sound
     mouseSteering: MOUSE_STEERING,
     invertPitch: false,       // keyboard and mouse pitch (touch presets and gamepad types carry their own invert)
     showReferencePanels: false, // controls / debug / coordinates panels: they cover a third of the screen, so they are asked for
@@ -40,6 +42,7 @@ export const SETTING_DEFAULTS = DEFAULTS;
 /** The camera distances and the radar ranges, in the order a key or the D-pad steps through them. */
 export const CAMERA_VIEWS = Object.freeze(['close', 'normal', 'far']);
 export const RADAR_RANGES = Object.freeze(['near', 'normal', 'far']);
+const VOLUMES = ['volume', 'musicVolume', 'effectsVolume'];
 const members = list => Object.freeze(Object.fromEntries(list.map(name => [name, true])));
 const ENUMS = { difficulty: DIFFICULTY_PRESETS, timeOfDay: TIME_OF_DAY, cameraView: members(CAMERA_VIEWS), radarRange: members(RADAR_RANGES), promptStyle: members(['auto', ...PROMPT_STYLES]),
     reducedMotion: members(['auto', 'on', 'off']), graphics: members(['auto', 'low', 'medium', 'high']), frameLimit: members(['off', '60', '30']) };
@@ -60,7 +63,7 @@ function load() {
     for (const [key, def] of Object.entries(DEFAULTS)) if (typeof saved[key] === typeof def) loaded[key] = saved[key];
     if (saved.muted === undefined && storageGet('vibepilot_muted') === '1') loaded.muted = true; // pre-settings mute key
     if (!stored) loaded.padInvertSeeded = true; // a new player has no old "Invert pitch" to carry over
-    loaded.volume = Math.min(1, Math.max(0, loaded.volume));
+    for (const key of VOLUMES) loaded[key] = Math.min(1, Math.max(0, loaded[key]));
     for (const [key, table] of Object.entries(ENUMS)) if (!Object.hasOwn(table, loaded[key])) loaded[key] = DEFAULTS[key];
     for (const [key, ok] of Object.entries(VALID)) if (!ok(loaded[key])) loaded[key] = DEFAULTS[key];
     return loaded;
@@ -94,7 +97,7 @@ function accepts(key, value) {
     if (key in ENUMS && !Object.hasOwn(ENUMS[key], value)) return false;
     return !(key in VALID) || VALID[key](value);
 }
-const clean = (key, value) => (key === 'volume' ? Math.min(1, Math.max(0, value)) : value);
+const clean = (key, value) => (VOLUMES.includes(key) ? Math.min(1, Math.max(0, value)) : value);
 
 // --- Session overrides ---
 const savedUnder = new Map(); // key → the player's saved value, while an override holds that key for this page

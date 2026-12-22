@@ -1,45 +1,32 @@
 /**
- * Procedural game sound effects (Web Audio API). One shared AudioContext is created on the first user
- * gesture (browser autoplay policy); every sound routes through a master gain with a persisted mute,
- * noise buffers are generated once and reused, and simultaneous voices are capped.
+ * Procedural sound effects (Web Audio API): one function per event, built from noise and oscillators when it happens.
+ * They play into the effects channel of the mixing desk (audio/mixer.js: the AudioContext, the volumes, the limiter); noise
+ * buffers are made once and reused, and simultaneous voices are capped. The engine is audio/engine.js, the place's own sound
+ * audio/ambience.js, the music audio/director.js.
  */
-import { onSettingChange, setSetting, settings } from './core/settings.js';
+import { setSetting, settings } from './core/settings.js';
 import { fxRandom, fxRange } from './core/offSeed.js';
+import { audible, ctx, duckMusic, effects as master, masterLevel } from './audio/mixer.js';
+import { inTune } from './audio/tuning.js';
+export { engineSoundStarted, updateEngineSound } from './audio/engine.js';
 
-const MAX_VOICES = 24;
+const MAX_VOICES = 28;
 
-let ctx = null, master = null, activeVoices = 0;
-const masterGain = () => (settings.muted ? 0 : settings.volume);
+let activeVoices = 0;
 /** The master level every sound is played at right now: 0 while muted, else the volume. Read-only, for the settings audit probe. */
-export function _masterLevel() { return masterGain(); }
+export function _masterLevel() { return masterLevel(); }
 const noiseBuffers = new Map(); // `${duration}|${decay}` → AudioBuffer
-
-function unlock() {
-    if (!ctx) {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return;
-        ctx = new AudioCtx();
-        master = ctx.createGain();
-        master.gain.value = masterGain();
-        master.connect(ctx.destination);
-    }
-    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
-}
-for (const type of ['pointerdown', 'keydown', 'touchstart']) window.addEventListener(type, unlock, { capture: true, passive: true });
 
 /** Toggle mute (persisted in settings). Returns the new muted state. */
 export function toggleMute() {
     setSetting('muted', !settings.muted);
     return settings.muted;
 }
-onSettingChange(key => {
-    if ((key === 'muted' || key === 'volume') && master) master.gain.setTargetAtTime(masterGain(), ctx.currentTime, 0.02);
-});
 
 // Run a sound builder with the start time; skipped before unlock, while muted, or over the voice budget.
 // The builder returns the node that ends last, which releases the voice.
 function play(build) {
-    if (!ctx || ctx.state !== 'running' || masterGain() === 0 || activeVoices >= MAX_VOICES) return;
+    if (!audible('effects') || activeVoices >= MAX_VOICES) return;
     try {
         const last = build(ctx.currentTime);
         activeVoices++;
@@ -75,39 +62,39 @@ function sweep(t, type, f0, f1, sweepEnd, peak, end, out = master) {
     return osc;
 }
 
-// Green heart collectible — warm ascending C-E-G arpeggio (life gain feel)
-export function _playCollectGreen() {
-    play(t => {
-        let last;
-        [523, 659, 784].forEach((freq, i) => {
-            const t0 = t + i * 0.07;
-            const osc = ctx.createOscillator(), gain = ctx.createGain();
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(freq, t0);
-            gain.gain.setValueAtTime(0, t0);
-            gain.gain.linearRampToValueAtTime(0.18, t0 + 0.025);
-            gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.22);
-            osc.connect(gain); gain.connect(master);
-            osc.start(t0); osc.stop(t0 + 0.25);
-            last = osc;
-        });
-        return last;
-    });
+const hz = midi => 440 * 2 ** ((midi - 69) / 12);
+/** Everything a sound sends here is heard from `pan` (−1 left … 1 right). */
+function from(pan, out = master) {
+    const node = pan && ctx.createStereoPanner?.();
+    if (!node) return out;
+    node.pan.value = Math.max(-0.8, Math.min(0.8, pan)); node.connect(out);
+    return node;
 }
+/** A small bell: a sine and its bright, quickly fading overtone. */
+function chime(t, midi, peak, seconds, out = master) {
+    sweep(t, 'sine', hz(midi) * 3.01, hz(midi) * 3, seconds * 0.3, peak * 0.28, seconds * 0.35, out);
+    return sweep(t, 'sine', hz(midi) * 1.004, hz(midi), 0.05, peak, seconds, out);
+}
+/** Notes one after the other, each pulled to the chord the music is on (audio/tuning.js), so pickups play along with it. */
+function run(t, notes, gap, peak, seconds) { let last; notes.forEach((m, i) => { last = chime(t + i * gap, inTune(m), peak, seconds); }); return last; }
 
-// Cyan tube orb — sharper higher ping (1100→550 Hz), shorter
+// Green heart: three warm steps up (life regained)
+export function _playCollectGreen() { play(t => { sweep(t, 'triangle', hz(inTune(60)), hz(inTune(60)), 0.1, 0.12, 0.4); return run(t, [72, 76, 79], 0.075, 0.17, 0.42); }); }
+// Cyan orb: one light ping; orbs taken in a row climb
+let orbAt = -9, orbStep = 0;
 export function _playCollectCyan() {
-    play(t => sweep(t, 'sine', 1100, 550, 0.1, 0.18, 0.14));
+    play(t => { orbStep = t - orbAt < 1.6 ? Math.min(orbStep + 1, 7) : 0; orbAt = t; return chime(t, inTune(79 + orbStep * 2), 0.17, 0.3); });
 }
+// Yellow marker: two notes down, broader
+export function _playCollectYellow() { play(t => { sweep(t, 'triangle', hz(inTune(67)), hz(inTune(67)), 0.1, 0.16, 0.45); return run(t, [79, 72], 0.09, 0.15, 0.5); }); }
 
-// Yellow marker — warmer triangle wave, lower pitch (523→262 Hz), longer decay
-export function _playCollectYellow() {
-    play(t => sweep(t, 'triangle', 523, 262, 0.22, 0.25, 0.28));
-}
-
-// Enemy shot — short sawtooth "pew" (400→80 Hz, 90 ms)
-export function _playEnemyShot() {
-    play(t => sweep(t, 'sawtooth', 400, 80, 0.09, 0.10, 0.1));
+/** An enemy gun, `near` 1 (beside the player) … 0 (at the edge of hearing), from `pan`: a dry bark, duller with distance. */
+export function _playEnemyShot(near = 0.6, pan = 0) {
+    play(t => {
+        const out = from(pan), k = fxRange(0.86, 1.14), v = 0.35 + 0.65 * near;
+        burst(t, 'bandpass', (900 + 1500 * near) * k, 420 * k, 0.9, 0.17 * v, 0.07, out);
+        return sweep(t, 'triangle', 150 * k, 55, 0.07, 0.15 * v, 0.1, out);
+    });
 }
 
 /** Noise through a filter that sweeps from f0 to f1, loud at once and gone after `end` seconds. */
@@ -185,6 +172,7 @@ export function playExplosion(size, dist) {
     boomFree = ctx.currentTime + 0.045;
     play(now => {
         const t = now + dist / SOUND_SPEED, near = 1 - dist / 1150, peak = Math.min(0.75, 0.24 + 0.24 * size) * near * near, end = 0.7 + 0.6 * Math.min(2, size);
+        duckMusic(peak * 1.3, t);
         if (dist < 260) burst(t, 'highpass', 1400, 500, 0.5, peak * 0.4, 0.12); // the crack, only close by
         sweep(t, 'sine', 95, 26, 0.35, peak * 0.9, 0.55);
         return burst(t, 'lowpass', 300 + 1500 * near, 70, 0.4, peak, end);
@@ -216,77 +204,92 @@ export function _playNapalmDrop() {
     });
 }
 
+/** A hit on the player's plane: the thud through the airframe, torn metal and a rattle; it is felt more than anything else. */
 export function _playPlayerHit() {
     play(t => {
-        // Low thud — sine sweep downward; each layer ends on its own schedule
-        const thud = sweep(t, 'sine', 130, 35, 0.18, 0.5, 0.22);
-        // Short noise transient layered on top
-        const src = noiseSource(0.05, 4);
-        const noiseGain = ctx.createGain();
-        noiseGain.gain.setValueAtTime(0.35, t);
-        noiseGain.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
-        src.connect(noiseGain); noiseGain.connect(master);
-        src.start(t);
-        return thud;
+        const k = fxRange(0.9, 1.12);
+        duckMusic(0.5, t);
+        burst(t, 'bandpass', 2600 * k, 900, 1.2, 0.34, 0.07);
+        for (const [f, v] of [[613, 0.07], [977, 0.055], [1571, 0.035]]) sweep(t + 0.004, 'square', f * k, f * k * 0.97, 0.2, v, 0.16);
+        burst(t + 0.05, 'lowpass', 700, 160, 0.8, 0.3, 0.3);
+        return sweep(t, 'sine', 140, 34, 0.18, 0.55, 0.32);
     });
 }
-
-// Kill confirmation — two quick rising pings, distinct from the hit click
+/** A hit confirmed: a tick with a little metal in it, never twice at the same pitch. */
+export function playHitMark() {
+    play(t => { const k = fxRange(0.94, 1.08); burst(t, 'highpass', 3200, 2600, 0.8, 0.13, 0.025); return sweep(t, 'triangle', 1750 * k, 1250 * k, 0.03, 0.13, 0.05); });
+}
+// Kill confirmed: a low punch under two bright steps up, in the music's key
 export function _playKillConfirm() {
-    play(t => {
-        sweep(t, 'sine', 880, 1100, 0.06, 0.12, 0.09);
-        return sweep(t + 0.07, 'sine', 1320, 1760, 0.06, 0.12, 0.12);
-    });
+    play(t => { sweep(t, 'sine', 210, 70, 0.08, 0.2, 0.12); chime(t, inTune(81), 0.13, 0.16); return chime(t + 0.075, inTune(88), 0.14, 0.34); });
 }
 
-// --- Continuous engine hum and wind (review §5.3): pitch and level follow airspeed; wind rises at high speed ---
-let engine = null, engineUpdateAt = 0;
-function createEngine() {
-    const osc = ctx.createOscillator(); osc.type = 'sawtooth'; osc.frequency.value = 45;
-    const tone = ctx.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = 380;
-    const engineGain = ctx.createGain(); engineGain.gain.value = 0;
-    osc.connect(tone); tone.connect(engineGain); engineGain.connect(master); osc.start();
-    const wind = noiseSource(2, 0); wind.loop = true;
-    const band = ctx.createBiquadFilter(); band.type = 'bandpass'; band.frequency.value = 900; band.Q.value = 0.8;
-    const windGain = ctx.createGain(); windGain.gain.value = 0;
-    wind.connect(band); band.connect(windGain); windGain.connect(master); wind.start();
-    return { osc, engineGain, windGain };
+// --- Events of the flight (audio/director.js calls these from the game's hooks) ---
+/** A short brass call in the music's key: 'small' a quest or a stage · 'big' a base or a level. */
+export function playFanfare(size = 'small') {
+    play(t => {
+        const lp = ctx.createBiquadFilter(), notes = size === 'big' ? [60, 64, 67, 72] : [67, 72], gap = 0.11;
+        lp.type = 'lowpass'; lp.frequency.setValueAtTime(700, t); lp.frequency.linearRampToValueAtTime(3200, t + gap * notes.length); lp.connect(master);
+        let last;
+        notes.forEach((m, i) => { const end = i === notes.length - 1 ? 0.9 : 0.22, f = hz(inTune(m)); sweep(t + i * gap, 'sawtooth', f, f, 0.1, 0.09, end, lp); last = sweep(t + i * gap, 'sawtooth', f * 1.006, f * 1.006, 0.1, 0.09, end, lp); });
+        return last;
+    });
 }
-/** speedFraction: airspeed / max cruise speed (dives exceed 1); active: false in menus, while paused and after the run. */
-export function updateEngineSound(speedFraction, active) {
-    if (!ctx || ctx.state !== 'running') return;
-    const now = ctx.currentTime;
-    if (now < engineUpdateAt) return; // ~10 automation updates per second is plenty
-    engineUpdateAt = now + 0.1;
-    if (!engine) { if (!active) return; engine = createEngine(); }
-    const f = Math.max(0, Math.min(1.5, speedFraction));
-    engine.osc.frequency.setTargetAtTime(38 + 70 * f, now, 0.2);
-    engine.engineGain.gain.setTargetAtTime(active ? 0.03 + 0.04 * f : 0, now, 0.25);
-    engine.windGain.gain.setTargetAtTime(active && f > 0.6 ? Math.min(0.08, (f - 0.6) * 0.12) : 0, now, 0.3);
+/** The radio opens: a click of the squelch, a breath of static and the two tones of a call. */
+export function playRadio() {
+    play(t => { burst(t, 'bandpass', 1900, 1700, 1.6, 0.13, 0.12); sweep(t + 0.09, 'square', 1180, 1180, 0.03, 0.035, 0.07); return sweep(t + 0.17, 'square', 1570, 1570, 0.03, 0.035, 0.09); });
 }
-export const engineSoundStarted = () => !!engine;
+/** Ground proximity: the rising whoop of a cockpit. */
+export function playPullUp() { play(t => { sweep(t, 'square', 480, 1150, 0.26, 0.045, 0.34); return sweep(t, 'sawtooth', 482, 1155, 0.26, 0.045, 0.34); }); }
+/** Badly hurt: two beats of a tired heart. */
+export function playHeartbeat() { play(t => { sweep(t, 'sine', 74, 44, 0.1, 0.4, 0.16); return sweep(t + 0.21, 'sine', 66, 40, 0.1, 0.28, 0.18); }); }
+/** Something fast goes by: `near` 0…1, from `pan` to the other side, its pitch falling as it leaves. */
+export function playFlyby(near, pan) {
+    play(t => {
+        const node = ctx.createStereoPanner?.(), v = 0.1 + 0.25 * near;
+        if (node) { node.pan.setValueAtTime(pan * 0.8, t); node.pan.linearRampToValueAtTime(-pan * 0.5, t + 0.7); node.connect(master); }
+        const src = noiseSource(0.9, 0), bp = ctx.createBiquadFilter(), g = ctx.createGain(), k = fxRange(0.85, 1.15);
+        bp.type = 'bandpass'; bp.Q.value = 0.8; bp.frequency.setValueAtTime(1500 * k, t); bp.frequency.exponentialRampToValueAtTime(380 * k, t + 0.6);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.12); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.88);
+        src.connect(bp); bp.connect(g); g.connect(node ?? master); src.start(t); src.stop(t + 0.9);
+        return src;
+    });
+}
+/** A round that missed by little. */
+export function playWhizz(pan) { play(t => { const k = fxRange(0.8, 1.25); return burst(t, 'bandpass', 3400 * k, 1100 * k, 5, 0.2, 0.11, from(pan)); }); }
+/** Shot down where the flight goes on: the power runs out. */
+export function playDown() { play(t => { duckMusic(1, t); sweep(t, 'sawtooth', 320, 38, 1.1, 0.1, 1.2); return burst(t, 'lowpass', 900, 90, 0.7, 0.4, 1.3); }); }
+/** Menus: 'move' the focus or the pointer reaches a control · 'click' it is used. */
+export function playUi(kind) { play(t => (kind === 'click' ? (sweep(t, 'triangle', 620, 930, 0.04, 0.09, 0.09), burst(t, 'highpass', 4000, 3000, 0.7, 0.05, 0.02)) : sweep(t, 'sine', 1240, 1180, 0.02, 0.025, 0.035))); }
 
 // --- Freaky mode (ui/bossHud.js): an air-raid siren when a boss appears, and its roar ---
 export function playSiren() {
     play(t => {
-        const osc = ctx.createOscillator(), gain = ctx.createGain(), lp = ctx.createBiquadFilter();
-        osc.type = 'sawtooth'; lp.type = 'lowpass'; lp.frequency.value = 1800;
-        for (let i = 0; i < 3; i++) { osc.frequency.setValueAtTime(420, t + i * 0.9); osc.frequency.linearRampToValueAtTime(980, t + i * 0.9 + 0.55); osc.frequency.linearRampToValueAtTime(420, t + i * 0.9 + 0.9); }
-        gain.gain.setValueAtTime(0.0001, t); gain.gain.exponentialRampToValueAtTime(0.09, t + 0.25);
-        gain.gain.setValueAtTime(0.09, t + 2.4); gain.gain.exponentialRampToValueAtTime(0.0001, t + 2.8);
-        osc.connect(lp); lp.connect(gain); gain.connect(master);
-        osc.start(t); osc.stop(t + 2.8);
-        return osc;
+        const lp = ctx.createBiquadFilter(), gain = ctx.createGain(); let last;
+        lp.type = 'lowpass'; lp.frequency.value = 1500; lp.connect(gain); gain.connect(master);
+        for (const k of [1, 1.335]) { // two horns a fourth apart, as on a real mast
+            const osc = ctx.createOscillator(); osc.type = 'sawtooth'; osc.frequency.setValueAtTime(190 * k, t);
+            for (let i = 0; i < 2; i++) { osc.frequency.exponentialRampToValueAtTime(520 * k, t + i * 1.4 + 0.8); osc.frequency.exponentialRampToValueAtTime(330 * k, t + i * 1.4 + 1.4); }
+            osc.connect(lp); osc.start(t); osc.stop(t + 3); last = osc;
+        }
+        gain.gain.setValueAtTime(0.0001, t); gain.gain.exponentialRampToValueAtTime(0.085, t + 0.3);
+        gain.gain.setValueAtTime(0.085, t + 2.3); gain.gain.exponentialRampToValueAtTime(0.0001, t + 2.95);
+        return last;
     });
 }
+/** A giant's roar: a throat (a growl that shakes thirty times a second) under breath, with weight below both. */
 export function playBossRoar() {
     play(t => {
-        const src = noiseSource(1.6, 1.2), lp = ctx.createBiquadFilter(), g = ctx.createGain();
-        lp.type = 'lowpass'; lp.frequency.setValueAtTime(700, t); lp.frequency.exponentialRampToValueAtTime(160, t + 1.5);
-        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.32, t + 0.15); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.6);
-        src.connect(lp); lp.connect(g); g.connect(master); src.start(t);
-        sweep(t, 'sawtooth', 110, 48, 1.3, 0.12, 1.5);
-        return src;
+        const k = fxRange(0.85, 1.12), end = 1.8, throat = ctx.createOscillator(), shake = ctx.createOscillator(), depth = ctx.createGain(), mouth = ctx.createBiquadFilter(), g = ctx.createGain();
+        duckMusic(0.8, t);
+        throat.type = 'sawtooth'; throat.frequency.setValueAtTime(78 * k, t); throat.frequency.linearRampToValueAtTime(128 * k, t + 0.35); throat.frequency.exponentialRampToValueAtTime(46 * k, t + end);
+        shake.frequency.value = 31 * k; depth.gain.value = 26; shake.connect(depth); depth.connect(throat.frequency);
+        mouth.type = 'bandpass'; mouth.Q.value = 1.1; mouth.frequency.setValueAtTime(320, t); mouth.frequency.linearRampToValueAtTime(820 * k, t + 0.4); mouth.frequency.exponentialRampToValueAtTime(210, t + end);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.14); g.gain.setValueAtTime(0.5, t + 0.7); g.gain.exponentialRampToValueAtTime(0.0005, t + end);
+        const breath = noiseSource(end, 0); breath.connect(mouth); throat.connect(mouth); mouth.connect(g); g.connect(master);
+        throat.start(t); throat.stop(t + end); shake.start(t); shake.stop(t + end); breath.start(t); breath.stop(t + end);
+        sweep(t, 'sine', 62, 30, 1.2, 0.3, 1.5);
+        return throat;
     });
 }
 
@@ -364,4 +367,20 @@ export function updateWarningTone(level, seconds) {
     let on = level === 3;
     if (rate) { warn.phase = (warn.phase + seconds * rate) % 1; on = warn.phase < 0.42; }
     if (on !== warn.on) { warn.on = on; warn.gain.gain.setTargetAtTime(on ? 0.055 : 0, now, 0.005); }
+}
+
+// --- Radio voices (hook 'talk', ui/questHud.js): a garbled syllable for each opening of the mouth ---
+/** Who speaks how: [pitch in Hz, how much it wanders, first and second formant]; any other face gets the ace's voice. */
+const VOICES = { cole: [112, 0.1, 560, 1250], voss: [205, 0.14, 640, 1700], archivist: [150, 0.06, 480, 1500], otto: [128, 0.3, 700, 1150], rook: [92, 0.08, 430, 980], unknown: [70, 0.03, 380, 820], signal: [330, 0.5, 900, 2300], ace: [165, 0.18, 610, 1400] };
+export function playSyllable(face) {
+    play(t => {
+        const [f0, wander, a, b] = VOICES[face] ?? VOICES.ace, f = f0 * fxRange(1 - wander, 1 + wander), end = fxRange(0.07, 0.12), k = fxRange(0.8, 1.25);
+        const osc = ctx.createOscillator(), g = ctx.createGain(), radio = ctx.createBiquadFilter();
+        osc.type = 'sawtooth'; osc.frequency.setValueAtTime(f * 1.06, t); osc.frequency.linearRampToValueAtTime(f * 0.95, t + end);
+        radio.type = 'highpass'; radio.frequency.value = 380; radio.connect(master);
+        g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.13, t + 0.015); g.gain.linearRampToValueAtTime(0.0001, t + end); g.connect(radio);
+        for (const hzOf of [a * k, b / k]) { const vowel = ctx.createBiquadFilter(); vowel.type = 'bandpass'; vowel.Q.value = 5; vowel.frequency.value = hzOf; osc.connect(vowel); vowel.connect(g); }
+        osc.start(t); osc.stop(t + end);
+        return osc;
+    });
 }

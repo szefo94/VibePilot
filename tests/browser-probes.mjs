@@ -105,6 +105,8 @@ const SETTINGS_AUDIT = [
     // Sound — the audio module's master level
     { key: 'volume', def: 0.9, to: 0.35, by: 'range', was: 0.9, now: 0.35, loaded: 0 }, // 0 after the reload: muted by then
     { key: 'muted', def: false, to: true, by: 'check', was: 0.9, now: 0 },
+    { key: 'musicVolume', def: 0.6, to: 0.25, by: 'range', was: 0.6, now: 0.25 },                        // audio/mixer.js reads both as they are
+    { key: 'effectsVolume', def: 1, to: 0.5, by: 'range', was: 1, now: 0.5 },
     // Game
     { key: 'difficulty', def: 'normal', to: 'hard', by: 'select', was: 'normal/normal', now: 'hard/hard' }, // difficulty()'s preset / the start menu's pressed button
     { key: 'aceHunt', def: true, to: false, by: 'check', was: true, now: false },                        // entities/rival.js rivalStatus().hunt
@@ -165,6 +167,8 @@ const AUDIT_PAGE = async () => {
     const live = {
         volume: () => audio._masterLevel?.() ?? null,
         muted: () => audio._masterLevel?.() ?? null,
+        musicVolume: () => S.settings.musicVolume,
+        effectsVolume: () => S.settings.effectsVolume,
         difficulty: () => `${Object.keys(DIFFICULTY_PRESETS).find(k => DIFFICULTY_PRESETS[k] === S.difficulty())}/${[...document.querySelectorAll('#start-menu [data-action="difficulty"][aria-pressed="true"]')].map(b => b.dataset.value).join()}`,
         aceHunt: () => rival.rivalStatus().hunt,
         freakyMode: () => ['plot', 'conquest'].map(m => document.querySelector(`#start-menu [data-action="mode"][data-value="${m}"]`)?.getAttribute('aria-pressed')).join('/'), // the start menu's Plot / Conquest cards

@@ -27,6 +27,7 @@
     <link rel="modulepreload" href="src/effects/particles.js">
     <link rel="modulepreload" href="src/effects/shots.js">
     <link rel="modulepreload" href="src/player/stores.js">
+    <link rel="modulepreload" href="src/player/exhaust.js">
     <link rel="modulepreload" href="src/effects/groundMarks.js">
     <link rel="modulepreload" href="src/core/offSeed.js">
     <link rel="modulepreload" href="src/core/scratch.js">
@@ -61,6 +62,7 @@
     <link rel="modulepreload" href="src/ui/motionIndicator.js">
     <link rel="modulepreload" href="src/entities/civilians.js">
     <link rel="modulepreload" href="src/game/hooks.js">
+    <link rel="modulepreload" href="src/audio/director.js">
     <link rel="modulepreload" href="src/game/chatter.js">
     <link rel="modulepreload" href="src/career/career.js">
     <link rel="modulepreload" href="src/ui/phoneGuard.js">
@@ -68,6 +70,9 @@
     <link rel="modulepreload" href="three.module.min.js">
     <link rel="modulepreload" href="src/core/storage.js">
     <link rel="modulepreload" href="src/controls/prompts.js">
+    <link rel="modulepreload" href="src/audio/mixer.js">
+    <link rel="modulepreload" href="src/audio/tuning.js">
+    <link rel="modulepreload" href="src/audio/engine.js">
     <link rel="modulepreload" href="src/game/gameOver.js">
     <link rel="modulepreload" href="src/game/quests.js">
     <link rel="modulepreload" href="src/world/terrain.js">
@@ -77,8 +82,9 @@
     <link rel="modulepreload" href="src/effects/colorMode.js">
     <link rel="modulepreload" href="src/effects/ordnance.js">
     <link rel="modulepreload" href="src/combat/weapons.js">
-    <link rel="modulepreload" href="src/career/catalog.js">
+    <link rel="modulepreload" href="src/core/meshkit.js">
     <link rel="modulepreload" href="src/entities/fighterModel.js">
+    <link rel="modulepreload" href="src/career/catalog.js">
     <link rel="modulepreload" href="src/entities/models.js">
     <link rel="modulepreload" href="src/effects/fire.js">
     <link rel="modulepreload" href="src/effects/ordnanceFx.js">
@@ -96,7 +102,6 @@
     <link rel="modulepreload" href="src/world/world.js">
     <link rel="modulepreload" href="src/ui/terrainMap.js">
     <link rel="modulepreload" href="src/entities/compoundPlan.js">
-    <link rel="modulepreload" href="src/core/meshkit.js">
     <link rel="modulepreload" href="src/ui/notifications.js">
     <link rel="modulepreload" href="src/entities/names.js">
     <link rel="modulepreload" href="src/ui/labels.js">
@@ -117,8 +122,13 @@
     <link rel="modulepreload" href="src/combat/projectiles.js">
     <link rel="modulepreload" href="src/world/water.js">
     <link rel="modulepreload" href="src/world/forests.js">
+    <link rel="modulepreload" href="src/audio/ambience.js">
+    <link rel="modulepreload" href="src/audio/player.js">
+    <link rel="modulepreload" href="src/audio/songs.js">
+    <link rel="modulepreload" href="src/audio/where.js">
     <link rel="modulepreload" href="src/career/save.js">
     <link rel="modulepreload" href="src/controls/assist.js">
+    <link rel="modulepreload" href="src/audio/samples.js">
     <link rel="modulepreload" href="src/game/respawn.js">
     <link rel="modulepreload" href="src/controls/layoutLabel.js">
     <link rel="modulepreload" href="src/entities/groundUnits.js">
@@ -142,8 +152,9 @@
     <link rel="modulepreload" href="src/ui/motion.js">
     <link rel="modulepreload" href="src/ui/presetChooser.js">
     <link rel="modulepreload" href="src/player/surfaces.js">
-    <link rel="modulepreload" href="src/player/exhaust.js">
     <link rel="modulepreload" href="src/combat/spatialGrid.js">
+    <link rel="modulepreload" href="src/audio/score.js">
+    <link rel="modulepreload" href="src/audio/synth.js">
     <link rel="modulepreload" href="src/game/safeSpawn.js">
     <link rel="modulepreload" href="src/player/paint.js">
     <link rel="modulepreload" href="src/ui/careerStats.js">
@@ -339,6 +350,8 @@
         <details class="settings-group" id="settings-sound" open>
             <summary>Sound</summary>
             <label><span>Volume</span> <input type="range" min="0" max="1" step="0.05" data-setting="volume"></label>
+            <label><span>Music</span> <input type="range" min="0" max="1" step="0.05" data-setting="musicVolume"></label>
+            <label><span>Effects and engine</span> <input type="range" min="0" max="1" step="0.05" data-setting="effectsVolume"></label>
             <label><span>Mute (<span data-key-label="mute">V</span>)</span> <input type="checkbox" data-setting="muted"></label>
         </details>
         <details class="settings-group" id="settings-game" open>
