@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Toybox: the garden hose
+- **The digger behind its sand now takes some flying** (`src/toybox/hose.js`). Fly through the ring at the garden tap to take the hose; it stretches behind the plane, sags, lies on the ground and catches on the castle. Water rains from its nozzle.
+- **Keep the water on the sand for about 6½ seconds in all:** a ring round the digger fills up, the heap gets dark, sinks and runs off. Left dry, it is slowly dug up again. Too high up, the water never reaches the ground, and the digger goes on flinging earth.
+- **A crash drops the hose:** it is wound back to the tap, and what was washed away stays so. The boss's target time is 125 s instead of 115 s.
+
 ### Toybox: the attic's skylight and Count Brolly's ways
 - **The skylight is a real window:** an opening in the roof with a frame, and rain, clouds and lightning behind the glass from the first moment. Its latch turns, the leaf swings out over the roof, and the morning comes in through the open hole. Before, the leaf swung through the boards and was gone.
 - **Count Brolly finds his way:** he flies along free ways over the furniture and under the beams (`rooms/atticNav.js`) instead of straight at his goal, turns away from the plane towards open space, and leaves a spot where he hangs for more than a second.

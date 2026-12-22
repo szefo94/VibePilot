@@ -73,7 +73,7 @@ const room = {
 
 // --- The farm sandbox --------------------------------------------------------------------------------------------------
 const SAND = 0xe0c593, SAND_DARK = 0xd0b17a, PLANK = 0x9b6b40;
-/** The garden tap beside the sandpit, facing it; `ring` is where to fly to open it (bosses.js digger). */
+/** The garden tap beside the sandpit, facing it; `ring` is where its hose hangs, to be fetched by flying there (hose.js). */
 const TAP_AT = { at: [700, F, 250], ry: -Math.PI / 2, ring: [632, F + 160, 250] };
 const TOWERS = [[-190, -30], [190, -30], [-190, 350], [190, 350]];
 const sandbox = {
@@ -101,7 +101,7 @@ const sandbox = {
     tap: TAP_AT,
     stages: [
         { kind: 'fight', points: 45, target: 100, why: 'It brings the digger its fuel', tip: 'Steel trucks: missiles and bombs', targets: { kind: 'truck', count: 5, plated: [2], path: up([[-280, 0, -110], [0, 0, -190], [280, 0, -110], [290, 0, 160], [270, 0, 430], [0, 0, 440], [-270, 0, 430], [-280, 0, 160]]) } },
-        { kind: 'boss', points: 55, target: 115, why: 'No fuel left to run away with', boss: { kind: 'digger', tap: TAP_AT, path: up([[-285, 0, -130], [0, 0, -190], [285, 0, -130], [290, 0, 160], [285, 0, 450], [0, 0, 465], [-285, 0, 450], [-290, 0, 160]]) } },
+        { kind: 'boss', points: 55, target: 125, why: 'No fuel left to run away with', boss: { kind: 'digger', tap: TAP_AT, path: up([[-285, 0, -130], [0, 0, -190], [285, 0, -130], [290, 0, 160], [285, 0, 450], [0, 0, 465], [-285, 0, 450], [-290, 0, 160]]) } },
     ],
     toys: up([[-100, 60, 265], [430, 215, -330], [560, 40, 560]]),
 };

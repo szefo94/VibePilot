@@ -5,8 +5,8 @@
  *   jack    Jack-in-the-Box: three padlocks hold his lid → he pops up on his spring and hides again → shut in for good, his
  *           crank flies off across the room: bring it back and wind him up → the lid is gone, he cannot hide any more.
  *           He juggles, and throws his balls; shut in, he flicks them out from under the lid
- *   digger  a toy excavator on the castle's road: its two tracks → stuck, it digs itself in behind a heap of sand: open the
- *           garden tap, the water washes the heap away → the engine at its back → the bare machine. What it throws is the
+ *   digger  a toy excavator on the castle's road: its two tracks → stuck, it digs itself in behind a heap of sand: fetch
+ *           the garden hose from the tap and fly over it until the water has washed the heap away (hose.js) → the engine at its back → the bare machine. What it throws is the
  *           earth it has dug up with its bucket
  *   queen   the wasp queen: four guards fly round her → herself, circling and diving → a swarm covers her: spin up the
  *           merry-go-round, its wind blows the swarm away → dazed, then furious
@@ -24,7 +24,9 @@ import { groundLevel } from '../config.js';
 import { scene } from '../core/scene.js';
 import { plane } from '../player/plane.js';
 import { state } from '../state.js';
-import { JACK, TAP, VACUUM, diggerBody, diggerBoom, diggerEngine, diggerLoad, diggerStick, diggerTrack, jackBox, jackCrank, jackGlove, jackHead, jackLatch, jackLid, jackSpring, juggleBall, queenCrown, sandHeap, swarmWasp, vacuumBody, vacuumCell, vacuumCore, vacuumLidar, vacuumRing, vacuumTable, wasp } from './models.js';
+import { JACK, VACUUM, diggerBody, diggerBoom, diggerEngine, diggerLoad, diggerStick, diggerTrack, jackBox, jackCrank, jackGlove, jackHead, jackLatch, jackLid, jackSpring, juggleBall, queenCrown, sandHeap, swarmWasp, vacuumBody, vacuumCell, vacuumCore, vacuumLidar, vacuumRing, vacuumTable, wasp } from './models.js';
+import { hose, washRing } from './hose.js';
+import { banner } from './hud.js';
 import { mount, nearest, phases, shaken } from './phases.js';
 import { STING, aimPoint, along, headingToPlayer, makeUnit, pitchTo, sees, shoot, spawnWasp, stinger, turnTo } from './toys.js';
 import { cargo, trigger } from './triggers.js';
@@ -32,6 +34,7 @@ import { cargo, trigger } from './triggers.js';
 const _from = new THREE.Vector3(), _v = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 const STEEL = [0.75, 0.85, 1], WATER = [0.55, 0.8, 1], SMOKE = [0.25, 0.24, 0.23], EARTH = [0.5, 0.36, 0.21], VENOM = [0.8, 1, 0.35];
 const WHIRL = 57, CLODS = 11; // frames the digger's arm takes to go round once, and what flies out of the bucket meanwhile
+const WASH_R = 130, SOAK = 390, DIGS_IN = 4500; // the digger's sand: how near the water has to land, frames of it to wash all away, frames in which the digger heaps it all up again
 let clinkAt = -Infinity;
 /** The shot rang off the armour: say so where the player looks. */
 function clink(at) {
@@ -168,7 +171,7 @@ function digger({ path, tap }) {
     const load = diggerLoad();
     stick.add(load); boom.add(stick); group.add(boom);
     boom.rotation.x = -0.75; shapeOf(group);
-    let s = 0, t = 0, wait = 120, arm = 0, whirl = 0, flung = 0, wash = 0, heap = null, jet = null;
+    let s = 0, t = 0, wait = 120, arm = 0, whirl = 0, flung = 0, wash = 0, dry = 0, grown = 0, heap = null, puddle = null, ring = null;
     group.rotation.y = along(path, s, group.position);
     const belts = [diggerTrack(), diggerTrack()];
     const tracks = [-1, 1].map((k, i) => mount({ parent: group, mesh: belts[i].mesh, at: [k * 36, 14, 0], name: 'Track', hp: TRACK, color: '#ffb01e', labelY: 34, radius: 45 }));
@@ -204,29 +207,34 @@ function digger({ path, tap }) {
         if (arm >= HOME) arm = 0;
     };
     const mid = () => _v.set(0, 60, 0).applyQuaternion(group.quaternion).add(group.position);
-    const valve = trigger({ at: new THREE.Vector3(...tap.ring), r: 42, label: 'Tap', onSet() {
-        wash = 190;
-        const a = new THREE.Vector3(...TAP.spout).applyAxisAngle(UP, tap.ry).add(_v.set(...tap.at)), b = group.position.clone().setY(group.position.y + 30), m = a.clone().lerp(b, 0.5).setY(Math.max(a.y, b.y) + 190);
-        jet = new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, m, b), 40, 7, 8), new THREE.MeshStandardMaterial({ color: 0x8fd0ff, transparent: true, opacity: 0.65, roughness: 0.1, emissive: 0x1c4a6a, depthWrite: false }));
-        const puddle = new THREE.Mesh(new THREE.CircleGeometry(120, 36).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x7a6238, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.85 }));
-        puddle.position.copy(group.position).y += 0.8; puddle.scale.setScalar(0.01); jet.userData.puddle = puddle; puddle.receiveShadow = true;
-        scene.add(jet, puddle);
-    } });
+    const water = hose(tap, { onTake() { banner('Got the hose!', 'Fly over the digger and keep the water on the sand'); } });
+    /** The water has the heap of sand to wash away: `wash` goes from 0 to 1, and slowly back when it stays dry. */
+    const rinse = dt => {
+        if (water.wets(group.position, WASH_R)) { wash = Math.min(1, wash + dt / SOAK); dry = 0; } else if ((dry += dt) > 120) wash = Math.max(0, wash - dt / DIGS_IN);
+        grown = Math.min(1, grown + 0.012 * dt);
+        heap.scale.set(1 + wash * 0.4, 1.25 * grown * (1 - wash * 0.92) + 0.01, 1 + wash * 0.4);
+        heap.material.color.setScalar(1 - 0.35 * Math.min(1, wash * 4)); // (wet sand is darker)
+        puddle.visible = wash > 0; puddle.scale.setScalar(0.1 + wash); puddle.position.copy(group.position).y += 0.8;
+        ring.show(_v.copy(group.position).setY(group.position.y + 105), wash);
+        if (dry || Math.random() > 0.6 * dt) return;
+        const a = Math.random() * Math.PI * 2, r = 70 + Math.random() * 60; // mud runs off
+        emit(PUFF, group.position.x + Math.sin(a) * r, group.position.y + 12, group.position.z + Math.cos(a) * r, { vx: Math.sin(a) * 30, vy: 12, vz: Math.cos(a) * 30, g: 40, life: 0.8, s0: 3, s1: 11, color: Math.random() < 0.5 ? WATER : EARTH, a: 0.5 });
+    };
+    const washNote = () => (!water.held ? 'Behind sand: fetch the garden hose from the tap' : water.high ? 'Too high: the water does not reach the ground' : !dry ? `Keep the water on the sand: ${Math.floor(wash * 100)}% washed away` : `Fly over the digger with the hose: ${Math.floor(wash * 100)}% washed away`);
+    const over = { at: new THREE.Vector3(), label: 'Digger' }; // where to fly with the hose
     const fight = phases(() => unit.hp, [
         { note: () => `Armoured: shoot off its tracks (${alive(tracks)} left)`, aim: () => { const c = nearest(tracks); return c ? _v.copy(c.at) : mid(); }, done: () => !alive(tracks),
             step(dt) { s += (alive(tracks) === 2 ? 0.24 : 0.12) * dt; for (const b of belts) b.run(s); const way = along(path, s, group.position); turnTo(group, way + (alive(tracks) === 1 ? (tracks[0].alive ? -0.3 : 0.3) : 0), 0.03 * dt); sling(dt, 6, 135); } },
-        { title: 'It is stuck, and digs itself in!', sub: 'Open the garden tap: water washes sand away', note: () => (wash ? 'The water washes the sand away…' : 'Behind sand: fly to the garden tap'),
-            aim: () => (wash ? mid() : valve.at), trigger: () => (wash ? null : valve), done: () => wash === 1,
-            enter() { heap = sandHeap(); heap.position.copy(group.position); heap.scale.y = 0.01; scene.add(heap); valve.arm(); wait = 90; },
+        { title: 'It is stuck, and digs itself in!', sub: 'Fetch the garden hose from the tap and wash the sand away', note: washNote,
+            aim: () => (water.held ? over.at : water.valve.at), trigger: () => (water.held ? over : water.valve), done: () => wash === 1,
+            enter() {
+                heap = sandHeap(); heap.position.copy(group.position); heap.scale.y = 0.01; over.at.copy(group.position).y += 150;
+                puddle = new THREE.Mesh(new THREE.CircleGeometry(120, 36).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x7a6238, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.85 })); puddle.receiveShadow = true;
+                ring = washRing(WASH_R); scene.add(heap, puddle); water.arm(); wait = 90;
+            },
             step(dt) {
-                valve.step(dt);
-                if (!wash) { heap.scale.y = Math.min(1.25, heap.scale.y + 0.012 * dt); sling(dt, 5, 150); return; }
-                wash = Math.max(1, wash - dt);
-                if (tap.wheel) tap.wheel.rotation.y += 0.12 * dt;
-                const k = Math.min(1, (190 - wash) / 150);
-                heap.scale.set(1 + k * 0.5, 1.25 * (1 - k) + 0.01, 1 + k * 0.5); jet.userData.puddle.scale.setScalar(0.1 + k);
-                emit(PUFF, group.position.x + (Math.random() - 0.5) * 120, group.position.y + 20, group.position.z + (Math.random() - 0.5) * 120, { vy: 14, life: 0.7, s0: 3, s1: 12, color: WATER, a: 0.5 });
-                if (wash === 1) { scene.remove(heap, jet); jet.geometry.dispose(); jet.material.dispose(); }
+                rinse(dt); ring.mesh.visible = water.held; sling(dt, water.held ? 4 : 5, water.held ? 200 : 150);
+                if (wash === 1) { scene.remove(heap); ring.dispose(); water.close(); }
             } },
         { title: 'Washed out!', sub: 'Its engine is at the back', note: 'Stuck in the mud: get behind it, hit the engine', aim: () => (engine[0].alive ? _v.set(0, 50, -52).applyQuaternion(group.quaternion).add(group.position) : mid()), done: () => !engine[0].alive,
             step(dt) { sling(dt, 6, 130); } },
@@ -253,7 +261,7 @@ function digger({ path, tap }) {
     ]);
     const unit = makeUnit({ group, name: 'Toy digger', hp: HP, color: '#ffb01e', xp: 400, boss: true, radius: 80, resist: armour(() => fight, () => _v.copy(group.position).setY(group.position.y + 60), shake),
         think(au, dt) {
-            t += dt; shake.step(); fight.step(dt);
+            t += dt; shake.step(); water.step(dt); fight.step(dt);
             if (fight.index < 3) { bend(arm); load.visible = arm > 30 && arm < THROWN; if (!arm) boom.rotation.x += 0.06 * Math.sin(t * 0.03); }
             else { // out it goes for the whirl, down again for more
                 const k = Math.min(1, 0.12 * dt), out = whirl > 0 || wait < 14; load.visible = out;
@@ -261,7 +269,7 @@ function digger({ path, tap }) {
             }
             for (const c of [...tracks, ...engine]) c.seat();
         } });
-    return { unit, fight, maxHp: HP + 2 * TRACK + ENGINE, hp: () => unit.hp + sumHp(tracks) + sumHp(engine), angry: () => fight.index === 3, end() { valve.dispose(); } };
+    return { unit, fight, maxHp: HP + 2 * TRACK + ENGINE, hp: () => unit.hp + sumHp(tracks) + sumHp(engine), angry: () => fight.index === 3, end() { water.valve.dispose(); } };
 }
 
 function queen({ at }, map) {

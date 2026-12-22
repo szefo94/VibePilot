@@ -219,6 +219,10 @@ export const jamModel = () => model('jam', () => [p(cyl(8, 7.4, 15, 14), 0xb3203
 export const TAP = Object.freeze({ wheel: [0, 172, 6], spout: [0, 134, 42] });
 export const tapPost = () => model('tap.post', () => [p(box(26, 178, 22), 0x8d5d36, 0, 89, -14), p(box(34, 8, 30), 0x6d4a2e, 0, 180, -14), p(cyl(7, 7, 30, 12), 0xc9a040, 0, 146, 10, { rx: Math.PI / 2 }), p(cyl(10, 10, 14, 12), 0xc9a040, 0, 148, 6), p(cyl(4, 4, 18, 10), 0xe0bd62, 0, 162, 6), p(cyl(7, 6, 20, 12), 0xc9a040, 0, 144, 30, { rx: 0.9 }), p(cyl(7.5, 7.5, 6, 12), 0xe0bd62, 0, 136, 40, { rx: 0.5 })], () => tapLooks().post);
 export const tapWheel = () => model('tap.wheel', () => [p(new THREE.TorusGeometry(17, 3.4, 8, 20), 0xd8413a, 0, 0, 0, { rx: Math.PI / 2 }), p(cyl(4.5, 4.5, 6, 10), 0xe0bd62), ...[0, 1, 2].map(i => p(box(32, 3, 4), 0xd8413a, 0, 0, 0, { ry: i * Math.PI / 3 }))], () => tapLooks().wheel);
+/** The hose's nozzle, its origin where the plane holds it: the hose comes in from −z, the water leaves downwards. */
+export const hoseNozzle = () => model('tap.nozzle', () => [p(cyl(2.6, 2.6, 7, 10), 0xf2b82c, 0, 0, -3, { rx: Math.PI / 2 }), p(cyl(2.4, 3.4, 7, 10), 0xe2473d, 0, -3, 1)], () => tapLooks().nozzle);
+/** What is left of the hose on its hook at the post: stands as the post does. */
+export const hoseReel = () => model('tap.reel', () => [p(new THREE.TorusGeometry(20, 6, 8, 20), 0x2f9a4a, 0, 78, 4)], () => tapLooks().reel);
 /** The heap of sand the digger digs itself in behind: a ring of humps, 100 across, open at the top. */
 export const sandHeap = () => model('digger.heap', () => Array.from({ length: 14 }, (_, i) => { const a = i / 14 * TAU, k = i * 0.618 % 1; return p(new THREE.IcosahedronGeometry(1, 2), [0xe0c593, 0xd6b985, 0xcdb07a][i % 3], Math.sin(a) * 82, 6, Math.cos(a) * 82, { sx: 46, sz: 40, sy: 56 + 30 * k, ry: a }); }), heapLook);
 /** The vacuum's charging dock, its back to −z. */
