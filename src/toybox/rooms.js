@@ -13,4 +13,5 @@
  */
 export const ROOMS = {
     bathroom: () => import('./rooms/bathroom.js'),
+    attic: () => import('./rooms/attic.js'),
 };

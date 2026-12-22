@@ -3,10 +3,11 @@
 import { pace, score, SLOWEST, SOFT_CAP, LAST_CALL, STARS, starLostIn, starsFor } from '../src/toybox/score.js';
 import { MAPS as FIRST } from '../src/toybox/places.js';
 import { BATHROOM } from '../src/toybox/rooms/bathroomMap.js';
+import { ATTIC_MAP } from '../src/toybox/rooms/atticMap.js';
 import { PLACES } from '../src/toybox/catalog.js';
 import { MIN_HARD_THICKNESS, createSolids } from '../src/sim/solids.js';
 
-const MAPS = { ...FIRST, bathroom: BATHROOM }; // rooms in files of their own: their map is data without three.js
+const MAPS = { ...FIRST, bathroom: BATHROOM, attic: ATTIC_MAP }; // rooms in files of their own: their map is data without three.js
 let failures = 0;
 const check = (name, pass, detail) => { if (!pass) failures++; console.log(`${pass ? 'PASS' : 'FAIL'} ${name}${pass || detail === undefined ? '' : ` ${JSON.stringify(detail)}`}`); };
 const at = p => p.slice(0, 3).map(Math.round).join(',');
