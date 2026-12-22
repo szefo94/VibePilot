@@ -12,8 +12,6 @@ const box = (id, x, y, z, w, h, d, more) => ({ k: 'box', id, min: [x - w / 2, F 
 const cyl = (id, x, y, z, r, h, more) => ({ k: 'cyl', id, cx: x, cz: z, r, y0: F + y, y1: F + y + h, m: HARD, hidden: true, ...more });
 const soft = { m: SOFT };
 
-export const BATH = Object.freeze({ dry: 40, low: 62, full: 188, tap: [-448, 238, 355], shower: [60, 300, 600], lever: [300, 330, 606], drain: [250, 42, 355], ring: [452, 262, 355] });
-
 export const bathroom = {
     arena: {
         id: 'toybox-bathroom', room: { min: [-620, F, -620], max: [620, F + 760, 620] }, floor: F, ceiling: F + 760, flags: [],
