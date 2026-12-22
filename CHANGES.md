@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Toybox: The blanket fort
+- **An eleventh place** (`?toybox=fort`, `src/toybox/rooms/fort*.js`): a living room on a Friday evening, and a cardboard rocket to launch. Its three stages are each had in another way: from under the blanket, off a balloon, off the head of the sleeping cat. She is awake from then on, watches the plane and bats at it.
+- **The television counts down,** and lets out the Martians of tonight's film. While one tugs at the rocket the count runs back. At six the picture goes until the aerial is turned, at three the fuse has to be lit by hand.
+- **Boss: Titan 3000,** in a box the rocket knocks off the bookcase. Four phases: he opens his chest to shoot and can only be hurt then; the television steers him and his fists fly until his aerial is off; blind, he stops under the lamp the rocket hangs in; torn open, he spins and throws cogs.
+
 ### Polish, and a language switch
 - **The whole game speaks Polish:** menus, HUD, Settings, the Toybox missions, the Islands' story with its radio, the bosses and multiplayer. About 2000 texts (`src/lang/`).
 - **Settings → Language** (at the top of the dialog) switches between Polski and English at once, without a reload. Until the player chooses, the browser's language decides.

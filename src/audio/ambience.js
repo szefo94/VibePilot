@@ -43,6 +43,7 @@ const PLACES = {
     kitchen: { beds: ['room'], mix: () => [0.035], now: [clock, drip] },
     treehouse: { beds: ['wind', 'crickets'], mix: () => [0.025, 0.006], now: [birds, creak] },
     classroom: { beds: ['room'], mix: () => [0.03], now: [clock] },
+    fort: { beds: ['room', 'computer'], mix: () => [0.03, 0.012], now: [clock, creak] },
     workshop: { beds: ['room'], mix: () => [0.035], now: [clock, creak] },
 };
 let beds = null, due = [], updateAt = 0;

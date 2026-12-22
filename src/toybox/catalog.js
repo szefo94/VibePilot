@@ -23,6 +23,7 @@ export const PLACES = Object.freeze([
     { id: 'kitchen', icon: '🍲', name: 'Grandma\'s kitchen', hint: 'Turn it off before it boils over', steps: ['Clear the steam', 'Save the soups', 'Unplug the Mixer'] },
     { id: 'treehouse', icon: '🌳', name: 'The tree house', hint: 'Pull up the ladder', steps: ['Pull up the ladder', 'Ring them in', 'Rob the Magpie'] },
     { id: 'classroom', icon: '🏫', name: 'The classroom', hint: 'Beat the bell', steps: ['Race the bell', 'Crack the Globe'] },
+    { id: 'fort', icon: '🚀', name: 'The blanket fort', hint: 'Friday night, mission control', steps: ['Build the rocket', 'Count it down', 'Stop Titan 3000'] },
 ]);
 export const placeOf = id => PLACES.find(p => p.id === id) ?? PLACES[0];
 

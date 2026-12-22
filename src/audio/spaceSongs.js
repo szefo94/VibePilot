@@ -1,0 +1,36 @@
+/** The songs of the Toybox places with a space theme, in the format of songs.js. Every tune is original to the game. */
+
+/** The blanket fort: a tin march for mission control, whistled. Its boss marches too, by clockwork. */
+export const fort = {
+    fly: { bpm: 118, bars: ['D', 'D', 'G', 'A', 'D', 'Bm', 'Em', 'A', 'G', 'G', 'D', 'Bm', 'Em', 'A', 'D', 'D'], parts: [
+        { i: 'whistle', v: 0.26, rev: 0.35, dly: 0.2, on: '01', tune: 'D5:4 F#5:4 A5:8 F#5:4 A5:4 D6:8 B5:6 A5:2 G5:4 B5:4 A5:12 E5:4 D5:4 F#5:4 A5:8 F#5:4 B5:4 D6:8 E6:6 D6:2 B5:4 G5:4 A5:14 -:2 '
+            + 'B5:4 D6:4 G5:8 B5:4 D6:4 E6:8 D6:6 A5:2 F#5:8 B5:6 F#5:2 D5:8 E5:4 G5:4 B5:8 C#6:4 B5:4 A5:4 G5:4 F#5:4 A5:4 D6:8 D6:12 -:4' },
+        { i: 'tuba', bass: ['r...5...r...5...', 'r...5...r.3.5...'], at: 33, v: 0.4 },
+        { i: 'pizz', arp: ['..1...2...1...2.', '..1.2.1...1.2.3.'], at: 60, v: 0.2, pan: -0.3 },
+        { i: 'musicBox', arp: '3...2...4...2...', at: 77, v: 0.13, pan: 0.4, rev: 0.45, dly: 0.3 },
+        { i: 'brush', drum: 'o.xoo.x.o.xoo.xo', v: 0.13, pan: 0.2 },
+        { i: 'snareSoft', drum: ['x..xx.x.x..xx.x.', 'x..xx.x.x.xxx.xx'], v: 0.2, from: 1 },
+        { i: 'kickSoft', drum: 'X.......X.......', v: 0.36, from: 1 },
+        { i: 'brass', chord: ['x---....x---....', 'x---....x-x-x---'], at: 57, v: 0.13, from: 2, rev: 0.25 },
+        { i: 'strings', arp: '0.0.0.0.1.1.2.2.', at: 62, v: 0.15, from: 2 },
+        { i: 'bass', bass: 'r.r.5.r.r.r.5.o.', at: 33, v: 0.24, from: 2 },
+    ] },
+    boss: { bpm: 124, bars: ['Dm', 'Dm', 'Gm', 'A7', 'Dm', 'Dm', 'Bb', 'A7', 'Gm', 'Gm', 'Dm', 'Dm', 'Bb', 'C', 'A7', 'A7'], parts: [
+        { i: 'chipBass', bass: ['r.r.o.r.r.r.o.5.', 'r.r.o.r.r.3.5.o.'], at: 33, v: 0.32 },
+        { i: 'wood', drum: 'x.o.x.o.x.o.x.oo', v: 0.2, pan: 0.35 },
+        { i: 'taiko', drum: ['X.......X.......', 'X.......X...x.x.'], v: 0.5, rev: 0.3 },
+        { i: 'brass', v: 0.26, rev: 0.3, tune: 'D4:4 D4:2 F4:2 A4:8 G4:4 F4:2 E4:2 D4:8 G4:4 G4:2 Bb4:2 D5:8 C#5:4 A4:4 E4:8 D4:4 D4:2 F4:2 A4:8 D5:4 C5:2 A4:2 F4:8 D5:6 C5:2 Bb4:8 A4:12 -:4 '
+            + 'Bb4:4 G4:4 D5:8 D5:4 Bb4:4 G4:8 A4:4 F4:4 D5:8 F5:4 E5:4 D5:8 D5:4 Bb4:4 F5:8 G5:4 E5:4 C5:8 C#5:4 E5:4 A5:8 A5:12 -:4' },
+        { i: 'toyPiano', arp: ['0.3.1.4.2.4.1.3.', '0.3.1.4.2.5.4.2.'], at: 72, v: 0.15, pan: -0.35, on: '01', dly: 0.25 },
+        { i: 'strings', arp: '0.0.1.1.2.2.1.1.', at: 57, v: 0.2 },
+        { i: 'kick', drum: ['X...X...X...X...', 'X...X...X.x.X.x.'], v: 0.52, from: 2 },
+        { i: 'snare', drum: ['....X.......X...', '....X.......X.xx'], v: 0.36, rev: 0.2, from: 2 },
+        { i: 'hat', drum: 'x.x.x.x.x.x.x.x.', v: 0.11, from: 2, pan: 0.25 },
+    ] },
+    win: { bpm: 118, bars: ['G', 'A', 'D', 'D'], parts: [
+        { i: 'brass', v: 0.3, rev: 0.35, tune: 'B3:4 D4:4 G4:8 C#4:4 E4:4 A4:8 F#4:4 A4:4 D5:20 -:4' },
+        { i: 'musicBox', chord: ['x.......x.......', 'x.......x.......', 'x.x.x.x.x.......', '................'], at: 76, v: 0.24, rev: 0.4 },
+        { i: 'tuba', bass: ['r...5...r...5...', 'r...5...r...5...', 'r---------------', '................'], at: 33, v: 0.42 },
+        { i: 'snareSoft', drum: ['x..xx.x.x..xx.x.', 'x..xx.x.xxxxxxxx', 'X...............', '................'], v: 0.24 },
+    ] },
+};
