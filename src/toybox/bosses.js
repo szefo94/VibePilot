@@ -1,24 +1,34 @@
 /**
- * The Toybox bosses. Each has one thing to find out: when, or from where, it can be hurt.
+ * The Toybox bosses. Each is a fight in phases (phases.js), one opening the next, and each phase has one thing to find out:
+ * what to shoot off first, when he is open, or where to fly to switch something on.
  *
- *   jack    Jack-in-the-Box: the lid shuts out every shot; open, he sways on his spring and throws fans of balls
- *   digger  a toy excavator on the castle's road: its shovel side is armour, its engine at the back is not, nor is the cab from above
- *   queen   the wasp queen: circles over the playground, dives at the plane and calls small wasps
- *   vacuum  a robot vacuum gone rogue: the batteries standing on its back keep its shield up. Shoot all three, then the robot
+ *   jack    Jack-in-the-Box: three padlocks hold his lid → he pops up on his spring and hides again → shut in for good, his
+ *           crank flies off across the room: bring it back and wind him up → the lid is gone, he cannot hide any more
+ *   digger  a toy excavator on the castle's road: its two tracks → stuck, it digs itself in behind a heap of sand: open the
+ *           garden tap, the water washes the heap away → the engine at its back → the bare machine
+ *   queen   the wasp queen: four guards fly round her → herself, circling and diving → a swarm covers her: spin up the
+ *           merry-go-round, its wind blows the swarm away → dazed, then furious
+ *   vacuum  a robot vacuum gone rogue: the batteries standing on its back keep its shield up → its core → it runs to its
+ *           dock and charges: switch the socket off → no power left to hide behind
  *
- *   spawnBoss(map)   → { unit, name, aim(), note(), status() }: status() is what ui/bossHud.js shows (entities/bosses.js bossStatus)
- * Below half its HP a boss is angry: faster, and with more shots.
+ *   spawnBoss(boss, map, more)  → { unit, name, aim(), note(), trigger(), status(), end() }: status() is what ui/bossHud.js
+ *        shows (entities/bosses.js bossStatus); trigger() is what to fly through now (or shoot), null while it is the boss to
+ *        go for. `more`: bosses of a room of its own, { kind: { name, title, make(boss, map) } }
  */
-import { playBossRoar, playSiren } from '../audio.js';
-import { sparkle } from '../effects/particles.js';
-import { shapeOf } from '../combat/hitShapes.js';
-import { profile } from '../core/meshkit.js';
+import { _playKeyClick, playBossRoar, playSiren } from '../audio.js';
+import { emit, explosion, PUFF, sparkle } from '../effects/particles.js';
+import { invalidateShape, shapeOf } from '../combat/hitShapes.js';
+import { groundLevel } from '../config.js';
+import { scene } from '../core/scene.js';
 import { plane } from '../player/plane.js';
 import { state } from '../state.js';
-import { aimPoint, along, ball, box, cyl, headingToPlayer, makeUnit, model, p, sees, shoot, spawnWasp, turnTo, wasp } from './toys.js';
+import { JACK, TAP, VACUUM, diggerBody, diggerBoom, diggerEngine, diggerStick, diggerTrack, jackBox, jackCrank, jackHead, jackLatch, jackLid, jackSpring, queenCrown, sandHeap, vacuumBody, vacuumCell, vacuumCore, vacuumLidar, vacuumRing, vacuumTable, wasp } from './models.js';
+import { mount, nearest, phases, shaken } from './phases.js';
+import { aimPoint, along, headingToPlayer, makeUnit, sees, shoot, spawnWasp, turnTo } from './toys.js';
+import { cargo, trigger } from './triggers.js';
 
-const _from = new THREE.Vector3(), _v = new THREE.Vector3();
-const STEEL = [0.75, 0.85, 1];
+const _from = new THREE.Vector3(), _v = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+const STEEL = [0.75, 0.85, 1], WATER = [0.55, 0.8, 1], SMOKE = [0.25, 0.24, 0.23];
 let clinkAt = -Infinity;
 /** The shot rang off the armour: say so where the player looks. */
 function clink(at) {
@@ -26,215 +36,347 @@ function clink(at) {
     clinkAt = performance.now();
     sparkle(at, STEEL, 5);
 }
-const angry = au => au.hp < au.maxHp / 2;
+/** A boss's `resist`: what the phase lets through; where that is nothing, a clink at `at()` and a `shake` for its parts. */
+const armour = (fight, at, shake = null) => amount => { const n = fight().take(amount); if (!(n > 0)) { clink(at()); shake?.add(amount); } return n; };
+const SHAKE = 0.35;
+const sumHp = parts => parts.reduce((sum, c) => sum + Math.max(0, c.unit.hp), 0);
+const alive = parts => parts.filter(c => c.alive).length;
 
-function jack(at) {
-    const [x, y, z] = at, group = new THREE.Group(), S = 104, COIL = 120; // the crate's side; the spring's length as modelled
+function jack({ at, crank: crankAt }) {
+    const [x, y, z] = at, S = JACK.side, group = new THREE.Group(), LOCK = 80, HP = 620, HIDES = 280;
     group.position.set(x, y, z);
-    const crate = model('jack.box', () => {
-        const out = [p(box(S, S, S), 0x3b5fb8, 0, S / 2)];
-        for (const a of [-1, 1]) for (const b of [-1, 1]) out.push(p(box(9, S + 3, 9), 0xf0b92e, a * S / 2, S / 2, b * S / 2));
-        for (const h of [4, S - 3]) for (const s of [-1, 1]) out.push(p(box(S, 8, 6), 0xf0b92e, 0, h, s * S / 2), p(box(6, 8, S), 0xf0b92e, s * S / 2, h, 0));
-        for (let i = 0; i < 4; i++) { const c = [0xd8413a, 0x4ea45a, 0xd8413a, 0x4ea45a][i], a = i * Math.PI / 2; out.push(p(cyl(26, 26, 3, 5), c, Math.sin(a) * (S / 2 + 1), S / 2, Math.cos(a) * (S / 2 + 1), { rx: Math.PI / 2, ry: a, order: 'YXZ' })); }
-        out.push(p(cyl(3, 3, 18, 8), 0xc9d2d8, S / 2 + 9, S / 2, 0, { rz: Math.PI / 2 }), p(box(4, 26, 5), 0xc9d2d8, S / 2 + 18, S / 2 + 10, 0), p(ball(6), 0xd8413a, S / 2 + 22, S / 2 + 24, 0));
-        return out;
-    });
-    const lid = new THREE.Group(), lidMesh = model('jack.lid', () => [p(box(S + 4, 8, S + 4), 0xd8413a, 0, 4, S / 2), p(box(S - 20, 3, S - 20), 0xf0b92e, 0, 9, S / 2)]);
-    lid.add(lidMesh); lid.position.set(0, S, -S / 2);
-    const head = new THREE.Group();
-    head.add(model('jack.head', () => {
-        const out = [p(cyl(10, 26, 26, 12), 0x4ea45a, 0, -26), p(ball(27, 18), 0xf6d3ae), p(ball(7), 0xe2322b, 0, -1, 27), p(ball(25, 16), 0xd8413a, 0, 9, -5)];
-        for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; out.push(p(ball(7, 8), i % 2 ? 0xf0b92e : 0xd8413a, Math.cos(a) * 26, -22, Math.sin(a) * 26)); }
-        for (const s of [-1, 1]) out.push(p(ball(6.5), 0xffffff, s * 10, 7, 21), p(ball(3.2, 8), 0x14202c, s * 9.4, 6.4, 27), p(box(11, 2.6, 3), 0x5b2a1a, s * 10, 15.5, 23, { rz: -s * 0.35 }), p(new THREE.ConeGeometry(11, 46, 8), s > 0 ? 0x4ea45a : 0x3b5fb8, s * 22, 33, -3, { rz: -s * 0.65 }), p(ball(6), 0xf0b92e, s * 36, 52, -3), p(ball(6), 0xe88a7a, s * 15, -5, 19, { sz: 0.5 }));
-        for (let i = 0; i < 7; i++) { const a = Math.PI * (0.18 + 0.64 * i / 6); out.push(p(ball(3, 6), 0xffffff, Math.cos(a) * 14, -4 - Math.sin(a) * 9, 23)); }
-        return out;
-    }));
-    const spring = model('jack.spring', () => { const pts = []; for (let i = 0; i <= 90; i++) { const a = i / 90 * Math.PI * 2 * 6; pts.push(new THREE.Vector3(Math.cos(a) * 15, i / 90 * COIL, Math.sin(a) * 15)); } return [p(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 110, 2.6, 5), 0xc9d2d8)]; });
+    const lid = new THREE.Group(), head = new THREE.Group(), spring = jackSpring(), crank = jackCrank();
+    lid.add(jackLid()); lid.position.set(0, S, -S / 2);
+    head.add(jackHead());
     spring.userData.noHit = true;
-    group.add(crate, lid, spring, head);
-    let open = 1, isOpen = false, clock = 110, wait = 60, t = 0;
+    crank.position.set(S / 2, S / 2, 0);
+    group.add(jackBox(), lid, spring, head, crank);
+    let open = 1, isOpen = false, clock = 60, wait = 60, t = 0, winding = 0, gone = false, rattle = 0, loose = null, slot = null;
     const pose = () => {
         const k = open * open * (3 - 2 * open), tall = 34 + 128 * k;
-        lid.rotation.x = -2.1 * k;
+        if (!gone) lid.rotation.x = -2.1 * k - rattle * (0.03 + 0.05 * Math.abs(Math.sin(t * 0.31)));
         head.position.set(Math.sin(t * 0.045) * 34 * k, S - 62 + tall + Math.sin(t * 0.13) * 6 * k, Math.cos(t * 0.037) * 26 * k);
         head.visible = spring.visible = open > 0.02;
-        spring.position.set(0, 26, 0); spring.scale.set(1, Math.max(1, head.position.y - 50) / COIL, 1);
-        spring.quaternion.setFromUnitVectors(_v.set(0, 1, 0), _from.set(head.position.x, head.position.y - 26, head.position.z).normalize());
+        spring.position.set(0, 26, 0); spring.scale.set(1, Math.max(1, head.position.y - 50) / JACK.coil, 1);
+        spring.quaternion.setFromUnitVectors(UP, _from.set(head.position.x, head.position.y - 26, head.position.z).normalize());
     };
     pose(); shapeOf(group); // measured standing up: the hit shape's reach covers the head too (combat/hitShapes.js)
     open = 0; pose();
-    const unit = makeUnit({ group, name: 'Jack-in-the-Box', hp: 950, color: '#ff5a4a', xp: 400, boss: true, radius: 90,
-        resist: amount => { if (isOpen) return amount; clink(_v.set(x, y + S * 0.7, z)); return 0; },
+    const locks = [[0, S / 2 + 4, 0], [-S / 2 - 4, 0, -Math.PI / 2], [0, -S / 2 - 4, Math.PI]].map(([lx, lz, ry]) => mount({ parent: group, mesh: jackLatch(), at: [lx, S - 22, lz], ry, scale: 1.5, name: 'Padlock', hp: LOCK, color: '#ffc928', radius: 20 }));
+    const shake = shaken(locks, SHAKE);
+    /** Shut in, he still spits through the crack under the lid. */
+    const spit = (dt, every) => {
+        if ((wait -= dt) > 0) return;
+        _from.subVectors(plane.position, group.position).setY(0).normalize().multiplyScalar(S * 0.75).add(group.position).setY(y + S + 4);
+        if (!sees(_from, 460)) { wait = 20; return; }
+        const to = aimPoint(_from, 0.75, 0.6);
+        for (const turn of [-0.07, 0.07]) shoot(_from, to, { speed: 0.75, damage: 7, spread: 0.03, turn });
+        wait = every;
+    };
+    const fan = (dt, n, every) => {
+        turnTo(group, headingToPlayer(group), 0.02 * dt);
+        if (open < 0.9 || (wait -= dt) > 0) return;
+        _from.set(0, 0, 30).applyQuaternion(group.quaternion).add(_v.copy(head.position).applyQuaternion(group.quaternion)).add(group.position);
+        if (!sees(_from, 620)) { wait = 15; return; }
+        const to = aimPoint(_from, 0.8, 0.6);
+        for (let i = 0; i < n; i++) shoot(_from, to, { speed: 0.8, damage: 9, spread: 0.015, turn: (i - (n - 1) / 2) * 0.13 });
+        wait = every;
+    };
+    const face = () => _v.set(x, y + (isOpen ? 170 : 60), z);
+    const fight = phases(() => unit.hp, [
+        { note: () => `Shoot the padlocks off his lid (${alive(locks)} left)`, aim: () => { const c = nearest(locks); return c ? _v.copy(c.at) : face(); }, done: () => !alive(locks),
+            step(dt) { rattle = 1 + 3 - alive(locks); spit(dt, 150); } },
+        { title: 'The lid is loose!', sub: 'He only hurts while he is up', floor: HIDES, open: () => isOpen, aim: face, note: () => (isOpen ? 'OPEN — FIRE!' : 'Lid shut: wait for him'),
+            enter() { rattle = 0; clock = 30; },
+            step(dt) {
+                if ((clock -= dt) <= 0) { isOpen = !isOpen; clock = isOpen ? 520 : 140; wait = 40; if (isOpen) playBossRoar(); }
+                fan(dt, 5, 105);
+            } },
+        { title: 'He shut himself in!', sub: 'His crank flew off: fetch it and wind him up', note: () => (loose.held ? 'Bring the crank to the box' : winding ? 'Winding…' : 'Fetch the crank'),
+            aim: () => (loose.held || winding ? slot.at : loose.at), trigger: () => (winding ? null : loose.held ? slot : loose),
+            enter() {
+                isOpen = false; group.remove(crank); wait = 120;
+                explosion(_v.set(S / 2 + 10, S / 2, 0).applyMatrix4(group.matrixWorld), 0.6);
+                const part = jackCrank(); part.material.emissive.set(0x553311); part.scale.setScalar(1.25);
+                loose = cargo(part, new THREE.Vector3(...crankAt));
+                slot = trigger({ at: new THREE.Vector3(S / 2 + 62, S / 2 + 34, 0).applyMatrix4(group.matrixWorld), r: 42, label: 'Crank', onSet() { loose.dispose(); group.add(crank); winding = 100; } });
+            },
+            step(dt) {
+                if (winding) { // the tune, faster and faster, and up he comes
+                    const before = Math.floor(winding / 12); winding = Math.max(1, winding - dt); crank.rotation.x -= (0.1 + (100 - winding) * 0.004) * dt; rattle = (100 - winding) / 25;
+                    if (Math.floor(winding / 12) !== before) { _playKeyClick(); sparkle(_v.set(x, y + S + 14, z), [1, 0.8, 0.5], 4); }
+                    return;
+                }
+                loose.step(t / 60);
+                if (loose.held && !slot.armed) slot.arm(); else if (!loose.held && slot.armed) slot.rest();
+                slot.step(dt); spit(dt, 130);
+            }, done: () => winding === 1 },
+        { title: 'Wound up!', sub: 'The lid is off: he can\'t hide any more', floor: 0, aim: face, note: 'NOWHERE TO HIDE — FIRE!',
+            enter() { isOpen = gone = true; wait = 50; playBossRoar(); explosion(_v.set(x, y + S, z), 1.2); lid.userData.v = [1.6, 3.4, -1.2]; },
+            step(dt) {
+                if (lid.parent) { // the lid flies off over his shoulder
+                    const v = lid.userData.v; v[1] -= 0.07 * dt; lid.position.x += v[0] * dt; lid.position.y += v[1] * dt; lid.position.z += v[2] * dt; lid.rotation.x -= 0.14 * dt; lid.rotation.z += 0.09 * dt;
+                    if (lid.position.y < -20) { group.remove(lid); invalidateShape(group); }
+                }
+                fan(dt, 7, 70);
+            } },
+    ]);
+    const unit = makeUnit({ group, name: 'Jack-in-the-Box', hp: HP, color: '#ff5a4a', xp: 400, boss: true, radius: 90, resist: armour(() => fight, () => _v.set(x, y + S * 0.7, z), shake),
         think(au, dt) {
-            t += dt; const mad = angry(au);
-            if ((clock -= dt) <= 0) { isOpen = !isOpen; clock = isOpen ? (mad ? 480 : 540) : (mad ? 120 : 170); wait = 40; if (isOpen) playBossRoar(); }
+            t += dt; shake.step(); fight.step(dt);
             open = Math.max(0, Math.min(1, open + (isOpen ? 0.05 : -0.06) * dt)); pose();
-            turnTo(group, headingToPlayer(group), 0.02 * dt);
-            if (!isOpen || (wait -= dt) > 0) return;
-            _from.set(0, 0, 30).applyQuaternion(group.quaternion).add(_v.copy(head.position).applyQuaternion(group.quaternion)).add(group.position);
-            if (!sees(_from, 620)) { wait = 15; return; }
-            const n = mad ? 7 : 5, at = aimPoint(_from, 0.8, 0.6);
-            for (let i = 0; i < n; i++) shoot(_from, at, { speed: 0.8, damage: 9, spread: 0.015, turn: (i - (n - 1) / 2) * 0.13 });
-            wait = mad ? 75 : 105;
+            for (const c of locks) c.seat();
         } });
-    return { unit, aim: () => _v.set(x, y + (isOpen ? 170 : 60), z), note: () => (isOpen ? 'OPEN — FIRE!' : 'Lid shut: wait for him') };
+    return { unit, fight, maxHp: HP + 3 * LOCK, hp: () => unit.hp + sumHp(locks), angry: () => gone, end() { slot?.dispose(); } };
 }
 
-function digger(path) {
-    const group = new THREE.Group(), YEL = 0xf2b01e, DARK = 0x2d3035;
-    group.add(model('digger.body', () => {
-        const out = [p(box(56, 12, 78), DARK, 0, 24), p(box(62, 34, 66), YEL, 0, 48, -4), p(box(30, 40, 36), YEL, -14, 84, 8), p(box(26, 26, 38), 0xbfe3f2, -14, 88, 9), p(box(34, 5, 42), DARK, -14, 106, 8), p(box(50, 26, 20), 0xb5262a, 0, 50, -44), p(cyl(4, 4, 26, 8), DARK, 20, 78, -26)];
-        for (let i = 0; i < 5; i++) out.push(p(box(40, 3, 2), 0xffd9b0, 0, 41 + i * 5, -54.5)); // the engine's grille: its weak spot
-        for (const s of [-1, 1]) { out.push(p(box(18, 26, 96), DARK, s * 36, 14)); for (let i = 0; i < 4; i++) out.push(p(cyl(9, 9, 20, 12), 0x8fa0ad, s * 36, 14, -33 + i * 22, { rz: Math.PI / 2 })); for (let i = 0; i < 9; i++) out.push(p(box(19, 3, 5), 0x494d54, s * 36, 28, -42 + i * 10.5)); }
-        return out;
-    }));
-    const boom = new THREE.Group(), stick = new THREE.Group();
-    boom.position.set(14, 62, 26); boom.add(model('digger.boom', () => [p(box(12, 14, 76), 0xf2b01e, 0, 0, 36), p(cyl(4, 4, 44, 8), 0xc9d2d8, 0, 12, 26, { rx: Math.PI / 2 - 0.1 })]));
-    stick.position.set(0, 0, 72); stick.add(model('digger.stick', () => [p(box(10, 58, 11), YEL, 0, -24, 0), p(profile([[-16, 0], [16, 0], [12, -26], [-10, -26]], 40), 0x8fa0ad, 0, -48, 6, { ry: Math.PI / 2 }), ...[-14, 0, 14].map(x => p(box(5, 12, 4), 0xf1ead9, x, -72, 14))]));
+function digger({ path, tap }) {
+    const group = new THREE.Group(), boom = new THREE.Group(), stick = new THREE.Group(), TRACK = 90, ENGINE = 130, HP = 260;
+    const body = diggerBody();
+    group.add(body);
+    boom.position.set(14, 62, 26); boom.add(diggerBoom());
+    stick.position.set(0, 0, 72); stick.add(diggerStick());
     boom.add(stick); group.add(boom);
     boom.rotation.x = -0.75; shapeOf(group);
-    let s = 0, t = 0, wait = 120, dig = 0;
+    let s = 0, t = 0, wait = 120, dig = 0, wash = 0, heap = null, jet = null;
     group.rotation.y = along(path, s, group.position);
-    const unit = makeUnit({ group, name: 'Toy digger', hp: 700, color: '#ffb01e', xp: 400, boss: true, radius: 80,
-        resist: amount => {
-            _v.subVectors(plane.position, group.position); _v.y -= 50;
-            const flat = Math.hypot(_v.x, _v.z), ahead = (_v.x * Math.sin(group.rotation.y) + _v.z * Math.cos(group.rotation.y)) / Math.max(1, flat);
-            if (ahead < -0.3 || _v.y > flat * 0.8) return amount * 1.15; // from behind, or steeply from above
-            if (ahead < 0.35) return amount * 0.6;                       // its flank
-            clink(_v.copy(group.position).setY(group.position.y + 60));
-            return amount * 0.2;
-        },
+    const tracks = [-1, 1].map(k => mount({ parent: group, mesh: diggerTrack(), at: [k * 36, 14, 0], name: 'Track', hp: TRACK, color: '#ffb01e', labelY: 34, radius: 45 }));
+    const engine = [mount({ parent: group, mesh: diggerEngine(), at: [0, 50, -37], name: 'Engine', hp: ENGINE, color: '#ff5a3a', labelY: 44, radius: 28, open: () => fight.index === 2 })];
+    const shake = shaken(tracks, SHAKE);
+    /** It throws a shovel of sand: a loose cone. */
+    const sling = (dt, n, every) => {
+        if ((wait -= dt) > 0) return;
+        _from.set(14, 122, 74).applyQuaternion(group.quaternion).add(group.position);
+        if (!sees(_from, 560)) { wait = 15; return; }
+        dig = 1;
+        const at = aimPoint(_from, 0.75, 0.7);
+        for (let i = n; i > 0; i--) shoot(_from, at, { speed: 0.65 + Math.random() * 0.25, damage: 8, spread: 0.16 });
+        wait = every;
+    };
+    const mid = () => _v.set(0, 60, 0).applyQuaternion(group.quaternion).add(group.position);
+    const valve = trigger({ at: new THREE.Vector3(...tap.ring), r: 42, label: 'Tap', onSet() {
+        wash = 190;
+        const a = new THREE.Vector3(...TAP.spout).applyAxisAngle(UP, tap.ry).add(_v.set(...tap.at)), b = group.position.clone().setY(group.position.y + 30), m = a.clone().lerp(b, 0.5).setY(Math.max(a.y, b.y) + 190);
+        jet = new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, m, b), 40, 7, 8), new THREE.MeshStandardMaterial({ color: 0x8fd0ff, transparent: true, opacity: 0.65, roughness: 0.1, emissive: 0x1c4a6a, depthWrite: false }));
+        const puddle = new THREE.Mesh(new THREE.CircleGeometry(120, 36).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x7a6238, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.85 }));
+        puddle.position.copy(group.position).y += 0.8; puddle.scale.setScalar(0.01); jet.userData.puddle = puddle; puddle.receiveShadow = true;
+        scene.add(jet, puddle);
+    } });
+    const fight = phases(() => unit.hp, [
+        { note: () => `Armoured: shoot off its tracks (${alive(tracks)} left)`, aim: () => { const c = nearest(tracks); return c ? _v.copy(c.at) : mid(); }, done: () => !alive(tracks),
+            step(dt) { s += (alive(tracks) === 2 ? 0.24 : 0.12) * dt; const way = along(path, s, group.position); turnTo(group, way + (alive(tracks) === 1 ? (tracks[0].alive ? -0.3 : 0.3) : 0), 0.03 * dt); sling(dt, 6, 135); } },
+        { title: 'It is stuck, and digs itself in!', sub: 'Open the garden tap: water washes sand away', note: () => (wash ? 'The water washes the sand away…' : 'Behind sand: fly to the garden tap'),
+            aim: () => (wash ? mid() : valve.at), trigger: () => (wash ? null : valve), done: () => wash === 1,
+            enter() { heap = sandHeap(); heap.position.copy(group.position); heap.scale.y = 0.01; scene.add(heap); valve.arm(); wait = 90; },
+            step(dt) {
+                valve.step(dt);
+                if (!wash) { heap.scale.y = Math.min(1.25, heap.scale.y + 0.012 * dt); sling(dt, 5, 150); return; }
+                wash = Math.max(1, wash - dt);
+                if (tap.wheel) tap.wheel.rotation.y += 0.12 * dt;
+                const k = Math.min(1, (190 - wash) / 150);
+                heap.scale.set(1 + k * 0.5, 1.25 * (1 - k) + 0.01, 1 + k * 0.5); jet.userData.puddle.scale.setScalar(0.1 + k);
+                emit(PUFF, group.position.x + (Math.random() - 0.5) * 120, group.position.y + 20, group.position.z + (Math.random() - 0.5) * 120, { vy: 14, life: 0.7, s0: 3, s1: 12, color: WATER, a: 0.5 });
+                if (wash === 1) { scene.remove(heap, jet); jet.geometry.dispose(); jet.material.dispose(); }
+            } },
+        { title: 'Washed out!', sub: 'Its engine is at the back', note: 'Stuck in the mud: get behind it, hit the engine', aim: () => (engine[0].alive ? _v.set(0, 50, -52).applyQuaternion(group.quaternion).add(group.position) : mid()), done: () => !engine[0].alive,
+            step(dt) { sling(dt, 6, 130); } },
+        { title: 'Engine out!', sub: 'No armour left: hit it anywhere', floor: 0, aim: mid, note: 'NO ARMOUR — FIRE!',
+            enter() { playBossRoar(); wait = 60; },
+            step(dt) { // the arm goes mad: sand all the way round
+                group.rotation.y += 0.035 * dt;
+                if (Math.random() < 0.25 * dt) { _v.set(0, 60, -40).applyQuaternion(group.quaternion).add(group.position); emit(PUFF, _v.x, _v.y, _v.z, { vy: 22, life: 1.3, s0: 5, s1: 18, color: SMOKE, a: 0.5 }); }
+                if ((wait -= dt) > 0) return;
+                _from.set(0, 118, 0).add(group.position);
+                if (!sees(_from, 560)) { wait = 15; return; }
+                const at = aimPoint(_from, 0.75, 0.5); dig = 1;
+                for (let i = 0; i < 11; i++) shoot(_from, at, { speed: 0.72, damage: 8, spread: 0.03, turn: i / 11 * Math.PI * 2 });
+                wait = 85;
+            } },
+    ]);
+    const unit = makeUnit({ group, name: 'Toy digger', hp: HP, color: '#ffb01e', xp: 400, boss: true, radius: 80, resist: armour(() => fight, () => _v.copy(group.position).setY(group.position.y + 60), shake),
         think(au, dt) {
-            t += dt; const mad = angry(au);
-            s += (mad ? 0.32 : 0.22) * dt;
-            turnTo(group, along(path, s, group.position), 0.03 * dt);
+            t += dt; shake.step(); fight.step(dt);
             dig = Math.max(0, dig - 0.02 * dt);
             boom.rotation.x = -0.35 - 0.25 * Math.sin(t * 0.02) - 0.7 * Math.sin(dig * Math.PI); stick.rotation.x = 0.35 * Math.sin(t * 0.026) + 1.1 * Math.sin(dig * Math.PI);
-            if ((wait -= dt) > 0) return;
-            _from.set(14, 122, 74).applyQuaternion(group.quaternion).add(group.position);
-            if (!sees(_from, 560)) { wait = 15; return; }
-            dig = 1; // it throws a shovel of sand: a loose cone, thicker when angry
-            const at = aimPoint(_from, 0.75, 0.7);
-            for (let i = mad ? 9 : 6; i > 0; i--) shoot(_from, at, { speed: 0.65 + Math.random() * 0.25, damage: 8, spread: 0.16 });
-            wait = mad ? 95 : 135;
+            for (const c of [...tracks, ...engine]) c.seat();
         } });
-    return { unit, aim: () => _v.set(0, 50, -50).applyQuaternion(group.quaternion).add(group.position), note: () => 'Armoured in front: hit the engine at the back' };
+    return { unit, fight, maxHp: HP + 2 * TRACK + ENGINE, hp: () => unit.hp + sumHp(tracks) + sumHp(engine), angry: () => fight.index === 3, end() { valve.dispose(); } };
 }
 
-function queen(at) {
-    const { root, flap } = wasp({ body: 0xf08a1d, stripe: 0x3a1430 }), group = new THREE.Group(), home = new THREE.Vector3(...at);
+function queen({ at }, map) {
+    const { root, flap } = wasp({ body: 0xf08a1d, stripe: 0x3a1430 }), group = new THREE.Group(), home = new THREE.Vector3(...at), GUARD = 40, GUARDS = 4, HP = 560, HIDES = 300, SWARM = 90;
     root.scale.setScalar(2.7);
-    root.add(model('queen.crown', () => [p(cyl(5, 4.4, 2.4, 10), 0xffd23a, 0, 8.4, 16), ...Array.from({ length: 6 }, (_, i) => { const a = i / 6 * Math.PI * 2; return p(new THREE.ConeGeometry(1.4, 5, 5), 0xffd23a, Math.cos(a) * 4.2, 11.6, 16 + Math.sin(a) * 4.2); }), p(ball(1.4, 6), 0xd8413a, 0, 9, 20.6)]));
+    root.add(queenCrown());
     group.add(root); group.position.copy(home).add(_v.set(190, 0, 0)); shapeOf(group);
-    let t = 0, a = Math.PI / 2, wait = 120, dive = 0, brood = 420, diveIn = 380, prev = new THREE.Vector3();
-    const young = [], to = new THREE.Vector3(), target = new THREE.Vector3();
-    const unit = makeUnit({ group, name: 'Wasp queen', hp: 1200, color: '#ff8a1e', xp: 400, boss: true, radius: 80,
+    const round = map.movers.find(m => m.kind === 'round');
+    let t = 0, a = Math.PI / 2, wait = 120, dive = 0, brood = 420, diveIn = 380, dazed = 0, blown = 0, wind = 0, swarm = null;
+    const young = [], to = new THREE.Vector3(), target = new THREE.Vector3(), prev = new THREE.Vector3(), _m = new THREE.Matrix4();
+    const guards = Array.from({ length: GUARDS }, (_, i) => {
+        const guard = wasp({ body: 0xd8413a, stripe: 0x241c14 }), spot = guard.root.position;
+        guard.root.scale.setScalar(1.45);
+        const one = makeUnit({ group: guard.root, name: 'Royal guard', hp: GUARD, color: '#ff5a3a', labelY: 20, radius: 30, think() {} });
+        return { unit: one, at: spot, get alive() { return one.hp > 0; }, place() {
+            if (one.hp <= 0) return;
+            const b = t * 0.022 + i / GUARDS * Math.PI * 2; guard.flap(t + i * 9);
+            spot.set(Math.sin(b) * 92, Math.sin(b * 2 + i) * 20, Math.cos(b) * 92).add(group.position); turnTo(guard.root, headingToPlayer(guard.root), 1);
+        } };
+    });
+    /** She flies her round, dives at the plane and swerves from it. */
+    const fly = (dt, { pace, turn, dives = 0 }) => {
+        a += turn * dt;
+        to.set(Math.sin(a) * 190, Math.sin(t * 0.013) * 38, Math.cos(a) * 190).add(home);
+        if (dives && (diveIn -= dt) <= 0 && !state._playerDown) { dive = 110; diveIn = dives; target.copy(aimPoint(group.position, 1.1, 0.5)); target.y = Math.max(target.y, home.y - 110); playBossRoar(); }
+        if (dive > 0) { dive -= dt; if (target.distanceTo(home) < 330) to.copy(target); }
+        if (group.position.distanceTo(plane.position) < 130) { dive = 0; to.copy(group.position).addScaledVector(_v.subVectors(group.position, plane.position), 1); } // she swerves: what kills is a plane flown into her
+        prev.copy(group.position);
+        _v.subVectors(to, prev); const d = _v.length(), step = Math.min(d, (dive > 0 ? 1.1 : pace) * dt); if (d > 0.01) _v.multiplyScalar(step / d);
+        group.position.add(_v);
+        turnTo(group, dive > 0 || wait < 50 ? headingToPlayer(group) : Math.atan2(_v.x, _v.z), 0.04 * dt);
+    };
+    const sting = (dt, n, every) => {
+        if ((wait -= dt) > 0) return;
+        _from.set(0, -10, 66).applyQuaternion(group.quaternion).add(group.position);
+        if (!sees(_from, 560)) { wait = 15; return; }
+        const aim = aimPoint(_from, 0.95, 0.75);
+        for (let i = 0; i < n; i++) shoot(_from, aim, { speed: 0.95, damage: 9, spread: 0.02, turn: (i - (n - 1) / 2) * 0.09 });
+        wait = every;
+    };
+    const call = (dt, every) => {
+        if ((brood -= dt) > 0) return;
+        brood = every;
+        for (let i = young.length - 1; i >= 0; i--) if (young[i].hp <= 0) young.splice(i, 1);
+        for (let i = 0; i < 2 && young.length < 4; i++) young.push(spawnWasp([group.position.x + (i ? 40 : -40), group.position.y - 20, group.position.z], i, { hp: 20, name: 'Young wasp' }));
+    };
+    const her = () => _v.copy(group.position);
+    const roof = trigger({ at: new THREE.Vector3(...round.ring), r: 44, label: 'Merry-go-round', onSet() { blown = 150; wind = 1; } });
+    /** The swarm: small wasps close round her; blown, each is carried off the way it faces. */
+    const drawSwarm = () => {
+        const k = blown ? (150 - blown) / 150 : 0;
+        for (let i = 0; i < SWARM; i++) {
+            const u = 1 - 2 * (i + 0.5) / SWARM, r = Math.sqrt(1 - u * u), b = i * 2.4 + t * 0.03 * (i % 2 ? 1 : 1.4), R = 84 + 7 * Math.sin(t * 0.09 + i) + k * k * 620;
+            swarm.setMatrixAt(i, _m.makeRotationY(b + Math.PI / 2).scale(_from.setScalar(0.68)).setPosition(group.position.x + Math.sin(b) * r * R + k * 120, group.position.y + u * R * 0.8 + k * 90, group.position.z + Math.cos(b) * r * R));
+        }
+        swarm.instanceMatrix.needsUpdate = true;
+    };
+    const fight = phases(() => unit.hp, [
+        { note: () => `Her guards take every shot: ${alive(guards)} left`, aim: () => { const c = nearest(guards); return c ? _v.copy(c.at) : her(); }, done: () => !alive(guards),
+            step(dt) { fly(dt, { pace: 0.75, turn: 0.0038 }); sting(dt, 3, 140); } },
+        { title: 'Her guards are down!', sub: 'Now the queen herself', floor: HIDES, aim: her, note: () => (dive > 0 ? 'DIVING — BREAK!' : 'Follow her round and lead your shots'),
+            step(dt) { fly(dt, { pace: 0.9, turn: 0.0045, dives: 470 }); call(dt, 660); sting(dt, 3, 115); } },
+        { title: 'A swarm covers her!', sub: 'Spin up the merry-go-round: wind scatters wasps', note: () => (blown ? 'The wind takes the swarm…' : 'Behind her swarm: fly to the merry-go-round'),
+            aim: () => (blown ? her() : roof.at), trigger: () => (blown ? null : roof), done: () => blown === 1,
+            enter() { dive = 0; const w = wasp(); swarm = new THREE.InstancedMesh(w.root.children[0].geometry, w.root.children[0].material, SWARM); swarm.frustumCulled = false; scene.add(swarm); drawSwarm(); roof.arm(); },
+            step(dt) {
+                roof.step(dt); fly(dt, { pace: 0.6, turn: 0.003 }); sting(dt, 3, 130);
+                if (blown) { blown = Math.max(1, blown - dt); if (Math.random() < 0.6) emit(PUFF, round.x + (Math.random() - 0.5) * 300, groundLevel + 150 + Math.random() * 150, round.z + (Math.random() - 0.5) * 300, { vx: (group.position.x - round.x) * 0.4, vz: (group.position.z - round.z) * 0.4, vy: 10, life: 1.2, s0: 4, s1: 16, a: 0.25 }); }
+                drawSwarm();
+                if (blown === 1) { scene.remove(swarm); swarm.dispose(); }
+            } },
+        { title: 'Blown away!', sub: 'She is dazed: now!', floor: 0, aim: her, note: () => (dazed > 0 ? 'DAZED — FIRE!' : dive > 0 ? 'DIVING — BREAK!' : 'She is furious: finish her'),
+            enter() { dazed = 300; diveIn = 420; },
+            step(dt) {
+                if (dazed > 0) { dazed -= dt; group.rotation.z = Math.sin(t * 0.11) * 0.35; group.position.y += (home.y - 30 - group.position.y) * 0.01 * dt; if (dazed <= 0) { group.rotation.z = 0; playBossRoar(); } return; }
+                fly(dt, { pace: 1, turn: 0.006, dives: 330 }); call(dt, 520); sting(dt, 5, 80);
+            } },
+    ]);
+    const unit = makeUnit({ group, name: 'Wasp queen', hp: HP, color: '#ff8a1e', xp: 400, boss: true, radius: 80, resist: armour(() => fight, her),
         think(au, dt) {
-            t += dt; flap(t * 0.7); const mad = angry(au);
-            a += (mad ? 0.0062 : 0.0045) * dt;
-            to.set(Math.sin(a) * 190, Math.sin(t * 0.013) * 38, Math.cos(a) * 190).add(home);
-            if ((diveIn -= dt) <= 0 && !state._playerDown) { dive = 110; diveIn = mad ? 330 : 470; target.copy(aimPoint(group.position, 1.1, 0.5)); target.y = Math.max(target.y, home.y - 110); playBossRoar(); }
-            if (dive > 0) { dive -= dt; if (target.distanceTo(home) < 330) to.copy(target); }
-            const gap = group.position.distanceTo(plane.position);
-            if (gap < 130) { dive = 0; to.copy(group.position).addScaledVector(_v.subVectors(group.position, plane.position), 1); } // she swerves: what kills is a plane flown into her
-            prev.copy(group.position);
-            _v.subVectors(to, prev); const d = _v.length(), step = Math.min(d, (dive > 0 ? 1.1 : 0.9) * dt); if (d > 0.01) _v.multiplyScalar(step / d);
-            group.position.add(_v);
-            const facing = dive > 0 || wait < 50 ? headingToPlayer(group) : Math.atan2(_v.x, _v.z);
-            turnTo(group, facing, 0.04 * dt);
-            if ((brood -= dt) <= 0) {
-                brood = mad ? 480 : 660;
-                for (let i = young.length - 1; i >= 0; i--) if (young[i].hp <= 0) young.splice(i, 1);
-                for (let i = 0; i < 2 && young.length < 4; i++) young.push(spawnWasp([group.position.x + (i ? 40 : -40), group.position.y - 20, group.position.z], i, { hp: 20, name: 'Young wasp' }));
-            }
-            if ((wait -= dt) > 0) return;
-            _from.set(0, -10, 66).applyQuaternion(group.quaternion).add(group.position);
-            if (!sees(_from, 560)) { wait = 15; return; }
-            const n = mad ? 5 : 3, aim = aimPoint(_from, 0.95, 0.75);
-            for (let i = 0; i < n; i++) shoot(_from, aim, { speed: 0.95, damage: 9, spread: 0.02, turn: (i - (n - 1) / 2) * 0.09 });
-            wait = mad ? 80 : 115;
+            t += dt; flap(t * 0.7); fight.step(dt);
+            if (wind > 0) { round.turned = (round.turned ?? 0) + wind * 0.11 * dt; wind = Math.max(0, wind - 0.0016 * dt); } // the merry-go-round runs down again
+            for (const g of guards) g.place();
         } });
-    return { unit, aim: () => _v.copy(group.position), note: () => (dive > 0 ? 'DIVING — BREAK!' : 'Follow her round and lead your shots') };
+    return { unit, fight, maxHp: HP + GUARDS * GUARD, hp: () => unit.hp + sumHp(guards), angry: () => fight.index === 3, end() { roof.dispose(); } };
 }
 
-function vacuum(path) {
-    const group = new THREE.Group(), R = 58, WHITE = 0xeef0f5, DARK = 0x2b2d38, CELLS = 3, CELL_HP = 130, CORE_HP = 340, SIZE = 1.25;
+function vacuum({ path, dock, socket }) {
+    const group = new THREE.Group(), CELLS = VACUUM.cells, CELL_HP = 120, CORE_HP = 340, RUNS = 160, CHARGED = 230, SIZE = 1.25;
     group.scale.setScalar(SIZE);
-    group.add(model('vacuum.body', () => {
-        const out = [p(cyl(R, R, 18, 30), WHITE, 0, 17), p(cyl(R - 5, R, 6, 30), WHITE, 0, 29), p(cyl(R - 2, R - 8, 8, 30), DARK, 0, 5), p(new THREE.CylinderGeometry(R + 3, R + 3, 14, 20, 1, false, -1.2, 2.4), DARK, 0, 17), p(cyl(R - 9, R - 9, 1.6, 28), 0xd5d9e4, 0, 32.6)];
-        for (const s of [-1, 1]) { // side brushes, and eyes that mean it
-            for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; out.push(p(box(2, 1.6, 26), 0xffb648, s * 40 + Math.sin(a) * 13, 2.4, 40 + Math.cos(a) * 13, { ry: a })); }
-            out.push(p(box(15, 6, 3), 0xff3d3d, s * 17, 20, 59, { rz: -s * 0.32, ry: s * 0.27 }), p(cyl(3, 3, 2, 10), DARK, s * 9, 33.6, 40));
-        }
-        return out;
-    }));
-    const ring = model('vacuum.ring', () => [p(new THREE.TorusGeometry(R - 8, 2.4, 6, 40), 0x1c1e28, 0, 33, 0, { rx: Math.PI / 2 })]);
+    group.add(vacuumBody());
+    const ring = vacuumRing();
     ring.userData.noHit = true;
     const table = new THREE.Group(), hatch = new THREE.Group(); // what turns on its back: the battery sockets, the lidar, and under its lid the core
-    table.position.y = 32; table.add(model('vacuum.table', () => [p(cyl(40, 42, 4, 24), DARK, 0, 2), ...Array.from({ length: CELLS }, (_, i) => { const a = i / CELLS * Math.PI * 2; return p(cyl(14, 14, 4, 14), 0x8e96a3, Math.sin(a) * 27, 5, Math.cos(a) * 27); })]));
-    const core = model('vacuum.core', () => [p(ball(13, 14), 0xff4a3d, 0, 8), p(cyl(15, 15, 3, 18), 0xffb648, 0, 5)]);
+    table.position.y = 32; table.add(vacuumTable());
+    const core = vacuumCore();
     core.material.emissive.set(0xff2a1a);
-    hatch.add(model('vacuum.lidar', () => [p(cyl(15, 17, 12, 20), WHITE, 0, 12), p(cyl(12.5, 12.5, 3, 18), 0xff3d3d, 0, 19)]));
-    table.add(core, hatch); group.add(table);
+    hatch.add(vacuumLidar());
+    table.add(core, hatch); group.add(ring, table);
     group.rotation.y = along(path, 0, group.position); shapeOf(group);
-    let s = 0, t = 0, wait = 110, spin = 520, spinning = 0, turn = 0;
+    let s = 0, t = 0, wait = 110, spin = 520, spinning = 0, stalled = 0, docked = false;
     const cells = Array.from({ length: CELLS }, (_, i) => {
-        const cell = new THREE.Group();
-        cell.add(model('vacuum.cell', () => [p(cyl(11, 11, 34, 16), 0x35c26a, 0, 17), p(cyl(11.2, 11.2, 12, 16), 0x23252e, 0, 6), p(cyl(11, 11, 3, 16), 0xe8b45a, 0, 35), p(cyl(4.5, 4.5, 5, 10), 0xe8b45a, 0, 39), p(box(9, 2.6, 1), 0xffffff, 0, 24, 11), p(box(2.6, 9, 1), 0xffffff, 0, 24, 11)]));
-        cell.scale.setScalar(SIZE); cell.children[0].material.emissive.set(0x0e5a2a);
-        return { cell, at: i / CELLS * Math.PI * 2, unit: makeUnit({ group: cell, name: 'Battery', hp: CELL_HP, color: '#5dff7a', labelY: 54, radius: 22, think() {} }) };
+        const a = i / CELLS * Math.PI * 2, mesh = vacuumCell();
+        mesh.material.emissive.set(0x0e5a2a);
+        return mount({ parent: table, mesh, at: [Math.sin(a) * 27, 6, Math.cos(a) * 27], ry: a, scale: SIZE, name: 'Battery', hp: CELL_HP, color: '#5dff7a', labelY: 54, radius: 22 });
     });
-    const left = () => cells.filter(c => c.unit.hp > 0).length;
-    const seat = () => {
-        group.updateMatrixWorld(true);
-        for (const c of cells) if (c.unit.hp > 0) { c.cell.position.set(Math.sin(c.at) * 27, 6, Math.cos(c.at) * 27).applyMatrix4(table.matrixWorld); c.cell.rotation.y = group.rotation.y + table.rotation.y + c.at; }
+    const back = () => _v.copy(group.position).setY(group.position.y + 50);
+    /** It drives its round and shoots; every few seconds it stops, spins up and throws what it has swept up all the way round. `mad`: 0 … 4 */
+    const drive = (dt, mad) => {
+        s += (spinning > 0 ? 0 : 0.22 + 0.05 * mad) * dt;
+        const way = along(path, s, group.position);
+        if (spinning > 0) {
+            group.rotation.y += 0.16 * dt;
+            if ((spinning -= dt) > 0) return;
+            _from.set(group.position.x, group.position.y + 60, group.position.z);
+            const at = aimPoint(_from, 0.7, 0.3), shots = 12 + 2 * mad;
+            if (!state._playerDown) for (let i = 0; i < shots; i++) shoot(_from, at, { speed: 0.7, damage: 8, spread: 0.01, turn: (i + 0.5) / shots * Math.PI * 2 });
+            spin = 430 - 50 * mad; wait = 70;
+            return;
+        }
+        turnTo(group, way, 0.05 * dt);
+        if ((spin -= dt) <= 0) { spinning = 70; playBossRoar(); return; }
+        if ((wait -= dt) > 0) return;
+        _from.set(0, 58, 78).applyQuaternion(group.quaternion).add(group.position);
+        if (!sees(_from, 560)) { wait = 15; return; }
+        const at = aimPoint(_from, 0.85, 0.7);
+        for (let i = -1; i <= 1; i++) shoot(_from, at, { speed: 0.85, damage: 8, spread: 0.02, turn: i * 0.1 });
+        wait = 105 - 10 * mad;
     };
-    seat();
-    const unit = makeUnit({ group, name: 'Robot vacuum', hp: CORE_HP, color: '#ff5a5a', xp: 400, boss: true, radius: 80,
-        resist: amount => { if (!left()) return amount; clink(_v.copy(group.position).setY(group.position.y + 44)); return 0; },
+    const atDock = new THREE.Vector3(...dock.stop), total = () => path.lengths.reduce((x, y) => x + y, 0);
+    let dockS = 0, near = Infinity; for (let k = 0; k < total(); k += 6) { along(path, k, _v); const d = _v.distanceToSquared(atDock); if (d < near) { near = d; dockS = k; } }
+    const power = trigger({ at: new THREE.Vector3(...socket.ring), r: 44, by: 'both', label: 'Socket switch', onSet() {
+        if (socket.rocker) socket.rocker.rotation.x = 0.35;
+        if (dock.lamp) dock.lamp.material.emissive.set(0x000000);
+        explosion(_v.set(...dock.at).setY(_v.y + 30), 0.8); sparkle(back(), [0.6, 0.8, 1], 30);
+    } });
+    const spinNote = text => () => (spinning > 0 ? 'SPINNING UP — KEEP AWAY!' : typeof text === 'function' ? text() : text);
+    const fight = phases(() => unit.hp, [
+        { note: spinNote(() => `Shielded: shoot the batteries on its back (${alive(cells)} left)`), aim: () => { const c = nearest(cells); return c ? _v.copy(c.at).setY(c.at.y + 25) : back(); }, done: () => !alive(cells),
+            step(dt) { drive(dt, CELLS - alive(cells)); } }, // it gets worse with every battery it loses
+        { title: 'Shield down!', sub: 'Its core is open', floor: RUNS, aim: back, note: spinNote('SHIELD DOWN — FIRE!'), step(dt) { drive(dt, 3); } },
+        { title: 'It runs for its dock!', sub: 'Switch the socket off before it is charged', note: () => (docked ? 'CHARGING: switch the socket off' : 'Going to charge: switch the socket off'), aim: () => power.at, trigger: () => power, done: () => power.sets > 0,
+            enter() { spinning = 0; power.arm(); if (dock.lamp) dock.lamp.material.emissive.set(0x35ff6a); },
+            step(dt) {
+                power.step(dt);
+                const T = total(), gap = ((dockS - s) % T + T) % T, back2 = T - gap;
+                if (!docked) { const go = Math.min(gap, back2, 1.1 * dt); s += gap < back2 ? go : -go; const way = along(path, s, group.position); turnTo(group, gap < back2 ? way : way + Math.PI, 0.09 * dt); docked = Math.min(gap, back2) < 2; return; }
+                turnTo(group, dock.ry, 0.06 * dt);
+                unit.hp = Math.min(CHARGED, unit.hp + 0.12 * dt);
+                if (Math.random() < 0.12) sparkle(_v.set(...dock.at).setY(_v.y + 26), [0.5, 1, 0.6], 2);
+            } },
+        { title: 'Power cut!', sub: 'It has stalled: now!', floor: 0, aim: back, note: spinNote(() => (stalled > 0 ? 'STALLED — FIRE!' : 'On its last charge: finish it')),
+            enter() { stalled = 260; spin = 160; wait = 60; },
+            step(dt) { if (stalled > 0) { stalled -= dt; group.rotation.z = Math.sin(t * 0.9) * 0.012; if (stalled <= 0) playBossRoar(); } else drive(dt, 4); } },
+    ]);
+    const unit = makeUnit({ group, name: 'Robot vacuum', hp: CORE_HP, color: '#ff5a5a', xp: 400, boss: true, radius: 80, resist: armour(() => fight, () => _v.copy(group.position).setY(group.position.y + 44)),
         think(au, dt) {
-            t += dt; const n = left(), mad = CELLS - n; // it gets worse with every battery it loses
-            s += (spinning > 0 ? 0 : 0.22 + 0.05 * mad) * dt;
-            const way = along(path, s, group.position);
-            if (spinning > 0) group.rotation.y += 0.16 * dt; else turnTo(group, way, 0.05 * dt);
-            turn += (n ? 0.012 : 0.05) * dt; table.rotation.y = turn;
-            hatch.position.y = Math.min(26, hatch.position.y + (n ? 0 : 0.5) * dt); hatch.rotation.z = hatch.position.y * 0.03;
-            ring.material.emissive.set(n ? 0x2f8cff : 0xff2a2a).multiplyScalar(0.7 + 0.3 * Math.sin(t * (n ? 0.06 : 0.25)));
-            seat();
-            // Every few seconds it stops, spins up and throws what it has swept up all the way round
-            if (spinning > 0) {
-                if ((spinning -= dt) > 0) return;
-                _from.set(group.position.x, group.position.y + 60, group.position.z);
-                const at = aimPoint(_from, 0.7, 0.3), shots = 12 + 2 * mad;
-                if (!state._playerDown) for (let i = 0; i < shots; i++) shoot(_from, at, { speed: 0.7, damage: 8, spread: 0.01, turn: (i + 0.5) / shots * Math.PI * 2 });
-                spin = 430 - 50 * mad; wait = 70;
-                return;
-            }
-            if ((spin -= dt) <= 0) { spinning = 70; playBossRoar(); return; }
-            if ((wait -= dt) > 0) return;
-            _from.set(0, 58, 78).applyQuaternion(group.quaternion).add(group.position);
-            if (!sees(_from, 560)) { wait = 15; return; }
-            const at = aimPoint(_from, 0.85, 0.7);
-            for (let i = -1; i <= 1; i++) shoot(_from, at, { speed: 0.85, damage: 8, spread: 0.02, turn: i * 0.1 });
-            wait = 105 - 10 * mad;
+            t += dt; fight.step(dt);
+            const shut = fight.index === 0 || fight.index === 2, still = stalled > 0;
+            table.rotation.y += (still ? 0 : shut ? 0.012 : 0.05) * dt;
+            hatch.position.y = Math.max(0, Math.min(26, hatch.position.y + (shut ? -0.5 : 0.5) * dt)); hatch.rotation.z = hatch.position.y * 0.03;
+            ring.material.emissive.set(shut ? 0x2f8cff : 0xff2a2a).multiplyScalar(still ? (Math.random() < 0.2 ? 0.8 : 0.05) : 0.7 + 0.3 * Math.sin(t * (shut ? 0.06 : 0.25)));
+            for (const c of cells) c.seat();
         } });
-    const aim = () => {
-        let best = null, bestSq = Infinity;
-        for (const c of cells) { const d = c.cell.position.distanceToSquared(plane.position); if (c.unit.hp > 0 && d < bestSq) { bestSq = d; best = c.cell; } }
-        return best ? _v.copy(best.position).setY(best.position.y + 25) : _v.copy(group.position).setY(group.position.y + 50);
-    };
-    return { unit, aim, maxHp: CORE_HP + CELLS * CELL_HP, hp: () => unit.hp + cells.reduce((sum, c) => sum + Math.max(0, c.unit.hp), 0), angry: () => !left(),
-        note: () => (spinning > 0 ? 'SPINNING UP — KEEP AWAY!' : left() ? `Shielded: shoot the batteries on its back (${left()} left)` : 'SHIELD DOWN — FIRE!') };
+    return { unit, fight, maxHp: CORE_HP + CELLS * CELL_HP, hp: () => unit.hp + sumHp(cells), angry: () => fight.index > 0 && fight.index !== 2, end() { power.dispose(); } };
 }
 
-const ABOUT = {
-    jack: { name: 'JACK-IN-THE-BOX', title: 'he only hurts while the lid is up', make: b => jack(b.at) },
-    digger: { name: 'TOY DIGGER', title: 'armoured in front', make: b => digger(b.path) },
-    queen: { name: 'WASP QUEEN', title: 'and her brood', make: b => queen(b.at) },
-    vacuum: { name: 'ROBOT VACUUM', title: 'shielded by its batteries', make: b => vacuum(b.path) },
+const BOSSES = {
+    jack: { name: 'JACK-IN-THE-BOX', title: 'locked in, wound up', make: jack },
+    digger: { name: 'TOY DIGGER', title: 'armoured all round', make: digger },
+    queen: { name: 'WASP QUEEN', title: 'and her court', make: queen },
+    vacuum: { name: 'ROBOT VACUUM', title: 'shielded by its batteries', make: vacuum },
 };
-export function spawnBoss({ boss }) {
-    const { name, title, make } = ABOUT[boss.kind], made = make(boss), { unit } = made;
+export function spawnBoss(boss, map, more = {}) {
+    const { name, title, make } = more[boss.kind] ?? BOSSES[boss.kind], made = make(boss, map), { unit, fight } = made;
     playSiren();
-    return { ...made, name, status: () => (unit.hp > 0 ? { kind: boss.kind, name, title, color: unit.blip.color, hp: Math.max(0, made.hp?.() ?? unit.hp), maxHp: made.maxHp ?? unit.maxHp, enraged: made.angry?.() ?? angry(unit), phase: 'fight', position: unit.group.position } : null) };
+    return { aim: fight?.aim, note: fight?.note, trigger: fight?.trigger ?? (() => null), end() {}, ...made, name,
+        status: () => (unit.hp > 0 ? { kind: boss.kind, name, title, color: unit.blip.color, hp: Math.max(0, made.hp?.() ?? unit.hp), maxHp: made.maxHp ?? unit.maxHp, enraged: made.angry?.() ?? unit.hp < unit.maxHp / 2, phase: 'fight', position: unit.group.position } : null) };
 }
