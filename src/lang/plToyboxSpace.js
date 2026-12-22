@@ -23,4 +23,22 @@ const FORT = {
     'Torn open': 'Rozpruty', 'All his works are bare. Fire, before he shakes himself to pieces': 'Cały mechanizm na wierzchu. Strzelaj, zanim sam się rozleci', 'His works are bare: FIRE!': 'Mechanizm odsłonięty: OGNIA!',
 };
 
-export const SPACE = { ...FORT };
+const GARDEN = {
+    'Garden under the stars': 'Ogród pod gwiazdami', 'Somebody up there is listening': 'Ktoś tam na górze słucha', 'Play to the star': 'Zagraj gwieździe', 'Save the cows': 'Uratuj krowy', 'Down with the Mother Saucer': 'Strąć Spodek Matkę',
+    'A star is playing a tune. Play it back on the bottles: shoot them, or fly into them': 'Gwiazda gra melodię. Zagraj ją na butelkach: strzelaj w nie albo w nie wlatuj', 'Somebody has heard you. And they have come for the cows': 'Ktoś cię usłyszał. I przyleciał po krowy', 'Each cow they carried off means one more lamp to shoot out': 'Każda porwana krowa to jedna lampa więcej do zestrzelenia',
+    'bottle': 'butelka', 'tap': 'kran', 'Not quite': 'Prawie', 'Watch the star: it shows the next colour': 'Patrz na gwiazdę: pokaże następny kolor', 'It answers!': 'Odpowiada!', 'And it goes on: five notes now': 'I gra dalej: teraz pięć nut', 'They have understood': 'Zrozumieli', 'What did you say to them?': 'Tylko co im właściwie powiedziałeś?',
+    'They are coming…': 'Nadlatują…', 'Listen, and watch the colours': 'Słuchaj i patrz na kolory', 'Your turn: play the {0} notes in the same order': 'Twoja kolej: zagraj {0} nut w tej samej kolejności',
+    'Flying saucers!': 'Latające spodki!', 'Real ones, with teacups. They are after the cows: shoot who lifts one, and it falls back on the blanket': 'Prawdziwe, z filiżankami. Chcą porwać krowy: zestrzel porywacza, a krowa spadnie z powrotem na koc',
+    'Under glass': 'Pod kloszem', 'No shot gets through their covers. But they cannot stand water: turn on the tap of the sprinkler': 'Kloszy nic nie przebije. Ale nie znoszą wody: odkręć kran zraszacza',
+    'The harvester': 'Kombajn', 'A teapot. China is hard: the burner under its belly is not. Its beam pulls at you, too': 'Czajniczek. Porcelana jest twarda, ale palnik pod jego brzuchem już nie. Jego promień wciąga też ciebie',
+    'Water!': 'Woda!', 'It takes their covers off, for as long as they are wet': 'Dopóki są mokrzy, nie mają kloszy', 'THE TAP by the pool: shoot it or fly into it': 'KRAN przy basenie: strzel w niego albo w niego wleć', 'They are wet: the covers are off. FIRE!': 'Zmokli i nie mają kloszy: OGNIA!',
+    'Shoot the burner under the teapot, from below': 'Strzelaj od dołu w palnik pod czajniczkiem', 'A cow is going up: shoot who lifts it!': 'Porywają krowę: zestrzel porywacza!', 'cows: {0}/6': 'krowy: {0}/6', 'Teacups: {0}': 'Filiżanki: {0}',
+    'THE MOTHER SAUCER': 'SPODEK MATKA', 'milk, two sugars, six cows': 'mleko, dwie kostki cukru, sześć krów', 'Teacup': 'Filiżanka', 'Teapot': 'Czajniczek', 'Burner': 'Palnik', 'Mother Saucer': 'Spodek Matka', 'Lamp': 'Lampa',
+    'China all round: shoot out the lamps on her rim ({0} left)': 'Wszędzie porcelana: wystrzelaj lampy na jej brzegu (zostało: {0})',
+    'She wants you on her plate': 'Chce cię mieć na talerzu', 'Her beam swallows whatever it finds. Concrete would lie heavy: lead her over the garden gnomes': 'Jej promień połyka wszystko, co znajdzie. Beton leżałby na żołądku: zwab ją nad krasnale ogrodowe',
+    'She has got one!': 'Połyka krasnala!', 'That was heavy! Gnomes: {0} of {1}': 'Ciężkostrawny! Krasnale: {0} z {1}', 'Fly over a GNOME: she follows you with her beam ({0} of {1})': 'Przeleć nad KRASNALEM: ona leci za tobą z promieniem ({0} z {1})',
+    'Splashdown!': 'Wodowanie!', 'She lies in the paddling pool and her dome is cracked: fire at it': 'Leży w baseniku, a jej kopuła pękła: strzelaj w nią', 'She is going down!': 'Spada!', 'Her dome is cracked: FIRE!': 'Kopuła pękła: OGNIA!',
+    'The pilot bails out': 'Pilot ucieka', 'In a jam jar. After him!': 'W słoiku po dżemie. Za nim!', 'After the jam jar!': 'Goń słoik!',
+};
+
+export const SPACE = { ...FORT, ...GARDEN };

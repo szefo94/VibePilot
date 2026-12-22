@@ -19,4 +19,5 @@ export const ROOMS = {
     treehouse: () => import('./rooms/treehouse.js'),
     classroom: () => import('./rooms/classroom.js'),
     fort: () => import('./rooms/fort.js'),
+    garden: () => import('./rooms/garden.js'),
 };

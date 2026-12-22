@@ -34,3 +34,38 @@ export const fort = {
         { i: 'snareSoft', drum: ['x..xx.x.x..xx.x.', 'x..xx.x.xxxxxxxx', 'X...............', '................'], v: 0.24 },
     ] },
 };
+
+/** The garden at night: a lullaby in three over crickets, with the five notes of the bottles in it. Its boss is a tea dance gone wrong. */
+export const garden = {
+    fly: { bpm: 104, bars: ['C', 'C', 'Am', 'F', 'C', 'Em', 'F', 'G', 'Am', 'Am', 'F', 'C', 'Dm', 'F', 'G', 'C'], parts: [
+        { i: 'musicBox', v: 0.26, rev: 0.5, dly: 0.35, on: '01', tune: 'E5:4 G5:4 C6:8 A5:4 G5:4 E5:8 C5:4 E5:4 A5:8 A5:4 G5:4 F5:8 G5:4 E5:4 C5:8 B4:4 E5:4 G5:8 A5:6 C6:2 A5:8 G5:12 -:4 '
+            + 'A5:4 C6:4 E6:8 C6:4 A5:4 E5:8 F5:4 A5:4 C6:8 G5:4 E5:4 C5:8 D5:4 F5:4 A5:8 C6:4 A5:4 F5:8 D5:4 G5:4 B5:8 C6:12 -:4' },
+        { i: 'pad', chord: 'x---------------', at: 57, v: 0.15, rev: 0.5 },
+        { i: 'pizz', arp: ['0...2...1...2...', '0...2...1.2.3...'], at: 60, v: 0.18, pan: -0.3 },
+        { i: 'bass', bass: ['r.......5.......', 'r.......5...3...'], at: 33, v: 0.26 },
+        { i: 'whistle', arp: '........4.......', at: 72, v: 0.07, pan: 0.5, rev: 0.6, dly: 0.45, from: 1 },
+        { i: 'brush', drum: 'o...x...o...x.o.', v: 0.11, pan: 0.2, from: 1 },
+        { i: 'kickSoft', drum: 'X.......X.......', v: 0.28, from: 2 },
+        { i: 'strings', arp: '0.1.2.1.0.1.2.3.', at: 62, v: 0.13, from: 2 },
+        { i: 'toyPiano', arp: '4.......2.....3.', at: 77, v: 0.1, pan: 0.35, rev: 0.4, from: 2 },
+    ] },
+    boss: { bpm: 132, bars: ['Am', 'Am', 'F', 'E', 'Am', 'Am', 'Dm', 'E', 'F', 'G', 'C', 'Am', 'Dm', 'F', 'E', 'E'], parts: [
+        { i: 'chipBass', bass: ['r.r.r.o.r.r.5.o.', 'r.r.r.o.r.3.5.o.'], at: 33, v: 0.32 },
+        { i: 'whistle', v: 0.25, rev: 0.4, dly: 0.25, tune: 'A4:4 C5:4 E5:6 D5:2 C5:4 E5:4 A5:8 A5:6 G5:2 F5:4 C5:4 B4:4 E5:4 G#5:8 A5:4 E5:4 C5:6 B4:2 A4:4 C5:4 E5:8 F5:6 E5:2 D5:4 F5:4 E5:12 -:4 '
+            + 'A5:4 F5:4 C5:8 B5:4 G5:4 D5:8 G5:4 E5:4 C6:8 A5:4 E5:4 C5:8 D5:4 F5:4 A5:8 C6:4 A5:4 F5:8 E5:4 G#5:4 B5:8 E5:12 -:4' },
+        { i: 'toyPiano', arp: ['0.3.1.4.2.4.1.3.', '0.3.1.4.2.5.4.2.'], at: 72, v: 0.15, pan: -0.35, dly: 0.2 },
+        { i: 'taiko', drum: ['X.....X...X.....', 'X.....X...X.x.x.'], v: 0.46, rev: 0.3 },
+        { i: 'strings', arp: '0.0.1.1.2.2.1.1.', at: 57, v: 0.2 },
+        { i: 'wood', drum: 'x.oox.oox.oox.o.', v: 0.16, pan: 0.35 },
+        { i: 'brass', chord: ['x---....x-x-....', 'x---....x-x-x---'], at: 57, v: 0.16, rev: 0.25, from: 1 },
+        { i: 'kick', drum: ['X...X...X...X...', 'X...X...X.x.X.x.'], v: 0.5, from: 2 },
+        { i: 'snare', drum: ['....X.......X...', '....X.......X.xx'], v: 0.34, rev: 0.2, from: 2 },
+        { i: 'hat', drum: 'x.x.x.x.x.x.x.x.', v: 0.11, from: 2, pan: 0.25 },
+    ] },
+    win: { bpm: 112, bars: ['F', 'G', 'C', 'C'], parts: [
+        { i: 'musicBox', v: 0.34, rev: 0.45, dly: 0.25, tune: 'A4:4 C5:4 F5:8 B4:4 D5:4 G5:8 E5:4 G5:4 C6:20 -:4' },
+        { i: 'strings', chord: ['x-------x-------', 'x-------x-------', 'x---------------', 'x-------........'], at: 57, v: 0.2, rev: 0.4 },
+        { i: 'bass', bass: ['r...5...r...5...', 'r...5...r...5...', 'r---------------', '................'], at: 33, v: 0.34 },
+        { i: 'kickSoft', drum: ['X.......X.......', 'X.......X.......', 'X...............', '................'], v: 0.34 },
+    ] },
+};

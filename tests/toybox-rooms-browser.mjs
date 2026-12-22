@@ -305,7 +305,36 @@ async function fort() {
 }
 
 const guard = (name, job) => job.catch(e => check(name, false, String(e.message ?? e).slice(0, 500)));
-const CHAINS = { bathroom, attic, workshop, kitchen, treehouse, classroom, fort }, only = process.argv.find(a => a.startsWith('--only='))?.slice(7).split(',');
+/** The garden's chain: the tune, the cows in three phases, and the Mother Saucer's four. */
+async function garden() {
+    const { page, shot } = await bench('garden');
+    await page.evaluate(() => Object.assign(B, { f: () => B.T.run.room.garden, go(at, sec = 0.05) { const was = B.park; B.park = [at.x, at.y, at.z]; B.run(sec); B.park = was; }, until(f, n = 100) { for (let i = 0; i < n && !f(); i++) B.run(0.2); return f(); }, swat() { for (const u of [...B.airUnits]) if (!u.isBoss && u.hp > 0) B.hit(u, 999); } }));
+    await page.evaluate(() => B.run(0.5)); await shot('garden-1', [420, 330, 520], [-60, 120, -120]);
+    const tune = await page.evaluate(() => { const at = i => B.f().bottles[i].at, count = () => B.T.stage().count(); B.go(at(1)); const deaf = count(); B.run(4); B.go(at(1)); const one = count(); B.go(at(4)); B.run(1.5); const wrong = count(); for (const i of [3, 2]) B.go(at(i)); const three = count(); B.run(6); for (const i of [1, 3, 2, 0, 4]) B.go(at(i)); const all = count(); B.run(2); return { deaf, one, wrong, three, all, task: B.T.run.task }; });
+    check('garden: the bottles repeat the star\'s tune; a wrong note costs no progress', tune.deaf === '0/8' && tune.one === '1/8' && tune.wrong === '1/8' && tune.three === '3/8' && tune.all === '8/8' && tune.task === 1, tune);
+    const cow = await page.evaluate(() => { const up = B.until(() => B.f().cows.filter(c => c.state === 'lift' && c.at.y > c.home.y + 40).length > 0); return { up }; }); await shot('garden-2-teacups', [250, 200, 330], [-30, 110, 0]);
+    const saved = await page.evaluate(() => { B.swat(); B.run(1.6); return { home: B.f().cows.every(c => c.state === 'graze'), lost: B.f().lost }; });
+    check('garden: a teacup lifts a cow, and drops it when shot', cow.up && saved.home && saved.lost === 0, { ...cow, ...saved });
+    const glass = await page.evaluate(() => { B.until(() => B.f().cows.some(c => c.state === 'lift')); const u = B.T.stage().units(), dry = B.hit(B.airUnits[0], 5), tap = B.T.stage().goal().clone(); B.go(tap); B.run(1.5); return { armed: u.length === 1, dry, wet: B.hit(B.airUnits[0], 5), dropped: !B.f().cows.some(c => c.state === 'lift') }; });
+    await shot('garden-3-water', [330, 260, 280], [-20, 110, -60]);
+    check('garden: only water takes the glass covers off, and it frees the cows', glass.armed && glass.dry === 0 && glass.wet > 0 && glass.dropped, glass);
+    const pot = await page.evaluate(() => { B.swat(); B.run(3); B.until(() => B.f().beams.length > 0); const [body, flame] = B.airUnits; B.run(1); return { body: B.hit(body, 5), two: B.f().cows.filter(c => c.state === 'lift').length, flame: B.hit(flame, 5) }; }); await shot('garden-4-teapot', [260, 150, 330], [0, 190, 20]);
+    const lost = await page.evaluate(() => { B.until(() => B.f().lost === 2); const lost = B.f().lost; B.swat(); B.run(3); return { lost, task: B.T.run.task }; });
+    check('garden: of the teapot only the burner can be hurt; left alone it carries off two cows', pot.body === 0 && pot.two === 2 && pot.flame > 0 && lost.lost === 2 && lost.task === 2, { ...pot, ...lost });
+    await page.evaluate(() => B.run(6)); await shot('garden-5-mother', [330, 250, 420], [0, 280, 0]);
+    const lamps = await page.evaluate(() => { const b = B.T.boss(), china = B.hit(b.unit, 5), n = b.count; for (const o of b.lamps) B.hit(o.unit, 999); B.run(1); return { china, n, phase: b.fight.index }; });
+    check('garden: each cow lost is one more lamp of the Mother Saucer; her china cannot be hurt', lamps.china === 0 && lamps.n === 5 && lamps.phase === 1, lamps);
+    const gnomes = await page.evaluate(() => { const b = B.T.boss(), was = B.park, seen = []; for (let k = 0; k < 2; k++) { const g = B.T.stage().goal().clone(); B.park = [g.x, g.y - 60, g.z]; B.until(() => b.eaten() > k); B.run(2); seen.push([b.eaten(), B.f().gnomes.filter(o => o.state === 'gone').length]); } B.park = was; return { seen, down: B.until(() => b.afloat()), phase: b.fight.index }; });
+    await page.evaluate(() => B.run(1.5)); await shot('garden-6-pool', [170, 170, 100], [430, 80, 290]);
+    check('garden: led over two gnomes she swallows them and comes down in the pool', gnomes.seen[1][0] === 2 && gnomes.seen[1][1] === 2 && gnomes.down && gnomes.phase === 2, gnomes);
+    const jar = await page.evaluate(() => { const b = B.T.boss(), hurt = B.hit(b.unit, 5); B.hit(b.unit, 9999); const kept = b.unit.hp; B.run(2.5); const p = b.unit.group.position; return { hurt, kept, phase: b.fight.index, high: p.y + 50 > 200 }; });
+    check('garden: there her dome can be hurt; then her pilot flees in his jar', jar.hurt > 0 && jar.kept > 100 && jar.phase === 3 && jar.high, jar);
+    const over = await page.evaluate(() => { B.hit(B.T.boss().unit, 9999); B.run(1); return { done: B.T.run.done, left: B.airUnits.length, back: B.f().cows.every(c => c.g.visible) }; });
+    check('garden: the mission ends with him, and the cows come home', over.done && over.left === 0 && over.back, over);
+    await page.context().close();
+}
+
+const CHAINS = { bathroom, attic, workshop, kitchen, treehouse, classroom, fort, garden }, only = process.argv.find(a => a.startsWith('--only='))?.slice(7).split(',');
 await Promise.all(Object.entries(CHAINS).filter(([place]) => !only || only.includes(place)).flatMap(([place, chain]) => [guard(`${place} mission`, mission(place, place === 'classroom' ? 2 : 3)), guard(`${place} chain`, chain())]));
 check('no page errors', !errors.length, errors.length ? errors.slice(0, 5) : undefined);
 await browser.close();

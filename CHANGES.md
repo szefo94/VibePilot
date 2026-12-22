@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Toybox: Garden under the stars
+- **A twelfth place** (`?toybox=garden`, `src/toybox/rooms/garden*.js`): a summer night, the toy farm left out on the picnic blanket. A star plays a tune, and the five bottles on the clothes line play it back, by shots or by flying into them. Somebody understands.
+- **They come for the cows,** in three phases: teacups on their saucers lift one each with a beam, and drop it when shot; then teacups under glass covers, which only the garden sprinkler takes off; then a teapot whose burner is its one soft spot.
+- **Boss: the Mother Saucer.** Four phases: the lamps on her rim (one more for each cow carried off); her beam swallows what is under it, so she is led over two concrete gnomes; choked, she comes down in the paddling pool; her pilot flees in a jam jar. The cows come home by parachute.
+- After a crash the plane comes back at a start that is not beside the boss.
+
 ### Toybox: The blanket fort
 - **An eleventh place** (`?toybox=fort`, `src/toybox/rooms/fort*.js`): a living room on a Friday evening, and a cardboard rocket to launch. Its three stages are each had in another way: from under the blanket, off a balloon, off the head of the sleeping cat. She is awake from then on, watches the plane and bats at it.
 - **The television counts down,** and lets out the Martians of tonight's film. While one tugs at the rocket the count runs back. At six the picture goes until the aerial is turned, at three the fuse has to be lit by hand.

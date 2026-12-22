@@ -61,10 +61,11 @@ const _at = new THREE.Vector3();
 const seconds = () => run.times.reduce((a, b) => a + b, 0);
 const result = () => score(LIST, run.times, run);
 
-/** The plane at the start pose nearest to where it went down. */
+/** The plane at the start pose nearest to where it went down, but not in the arms of a boss. */
 function place(from = null) {
-    let best = MAP.starts[0];
-    if (from) for (const s of MAP.starts) if (from.distanceToSquared(_at.set(...s)) < from.distanceToSquared(new THREE.Vector3(...best))) best = s;
+    const boss = stage?.boss?.unit, free = MAP.starts.filter(([x, , z]) => !(boss?.hp > 0) || Math.hypot(x - boss.group.position.x, z - boss.group.position.z) > 300), starts = free.length ? free : MAP.starts;
+    let best = starts[0];
+    if (from) for (const s of starts) if (from.distanceToSquared(_at.set(...s)) < from.distanceToSquared(new THREE.Vector3(...best))) best = s;
     respawnPlayer(new THREE.Vector3(...best), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), best[3]));
     state._graceTimer = GRACE_S;
     state.speed = 0.45;
