@@ -10,8 +10,8 @@ import { plane } from './plane.js';
 // --- Wing Trails ---
 const TRAIL_LENGTH = 70;
 const _trailTip = new THREE.Vector3();
-export const _wingTipL = new THREE.Vector3(-6, 0, 0);
-export const _wingTipR = new THREE.Vector3(6, 0, 0);
+export const _wingTipL = new THREE.Vector3(-6, 0.1, -0.75);
+export const _wingTipR = new THREE.Vector3(6, 0.1, -0.75); // wings spread (other players' planes); the own plane's move: player/surfaces.js
 export const _rotFwd = new THREE.Vector3();
 const CONTRAIL = [0.80, 0.93, 1.0]; // the default white-blue
 

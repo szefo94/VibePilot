@@ -253,58 +253,33 @@ export const balloonGeo = shared([
     ...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sz]) => cyl(0.06, 0.06, 5, 4, 0x5a4a35, { x: sx * 1.3, y: 1.6, z: sz * 1.3, rx: sz * 0.16, rz: -sx * 0.16 })),
 ]);
 
-// --- Player plane (unscaled, +Z forward): four baked pieces, one collision box each (player/plane.js) -------------
-// A light swept-wing jet in the player's white-and-blue. Span ±6 (wing trails), wing-tip rails at ±5.9 (missiles).
-// The part lists take a palette [body, trim, accent, dark] so paints (player/paint.js) are the same airframe in other
-// colours: same parts, same shapes, so the collision boxes (player/plane.js planePartLocalBoxes) never change.
-const PL_WHITE = 0xc9d0d8, PL_GREY = 0x98a2ad, PL_BLUE = 0x1f4fa0, PL_DARK = 0x2a3038;
-const PL_FACTORY = [PL_WHITE, PL_GREY, PL_BLUE, PL_DARK];
-const playerFuselageParts = ([body, trim, accent, dark]) => [
-    side([[-2.4, -0.25], [1.8, -0.42], [3.35, -0.05], [2.2, 0.35], [-1.2, 0.45], [-2.5, 0.2]], 0.95, body, {}),
-    side([[0.35, 0.3], [1.95, 0.3], [1.35, 0.8], [0.6, 0.82]], 0.72, GLASS, {}),                         // canopy
-    part(new THREE.ConeGeometry(0.2, 0.5, 6), dark, { z: 3.45, rx: Math.PI / 2 }),                          // nose tip
-    ...[-1, 1].map(s => box(0.36, 0.46, 1.5, trim, { x: s * 0.6, y: -0.12, z: 0.35 })),                   // intakes
-    box(0.98, 0.12, 3.2, accent, { y: 0.06, z: 0.25 }),                                                     // cheat line
-    cyl(0.3, 0.34, 0.4, 8, dark, { z: -2.5, rx: Math.PI / 2 }),                                            // nozzle
-    cyl(0.28, 0.28, 2.0, 8, dark, { y: -0.72, z: 0.2, rx: Math.PI / 2 }),                                  // bomb pod
-    ...[-1, 1].map(s => cyl(0.17, 0.2, 1.4, 6, dark, { x: s * 0.36, y: -0.62, z: -1.4, rx: Math.PI / 2 })),    // napalm pods
+// --- Player plane: what it collides with (unscaled, +Z forward) -------------------------------------------------------
+// Never drawn: the plane you see is entities/fighterModel.js. These four plain pieces give the four collision boxes
+// (player/plane.js), so the look can change without changing the fight. They are also built where they always were,
+// on the seeded stream: every ?seed= map depends on those draws (core/offSeed.js).
+const hullFuselageParts = () => [
+    side([[-2.4, -0.25], [1.8, -0.42], [3.35, -0.05], [2.2, 0.35], [-1.2, 0.45], [-2.5, 0.2]], 0.95, 0, {}),
+    side([[0.35, 0.3], [1.95, 0.3], [1.35, 0.8], [0.6, 0.82]], 0.72, 0, {}),                             // canopy
+    part(new THREE.ConeGeometry(0.2, 0.5, 6), 0, { z: 3.45, rx: Math.PI / 2 }),                             // nose tip
+    ...[-1, 1].map(s => box(0.36, 0.46, 1.5, 0, { x: s * 0.6, y: -0.12, z: 0.35 })),                      // intakes
+    box(0.98, 0.12, 3.2, 0, { y: 0.06, z: 0.25 }),
+    cyl(0.3, 0.34, 0.4, 8, 0, { z: -2.5, rx: Math.PI / 2 }),                                               // nozzle
+    cyl(0.28, 0.28, 2.0, 8, 0, { y: -0.72, z: 0.2, rx: Math.PI / 2 }),                                     // stores under the belly
+    ...[-1, 1].map(s => cyl(0.17, 0.2, 1.4, 6, 0, { x: s * 0.36, y: -0.62, z: -1.4, rx: Math.PI / 2 })),
 ];
-const playerWingParts = (s, [body, , accent, dark]) => [
-    wing(s, { x: 0.45, lead: 1.15, trail: -1.35 }, { lead: 0.2, trail: -0.55 }, 5.9, 0.16, body, -0.12),
-    cyl(0.09, 0.09, 1.1, 6, dark, { x: s * 5.9, y: -0.12, z: 0.55, rx: Math.PI / 2 }),                   // missile rail
-    box(0.14, 0.2, 0.8, accent, { x: s * 5.95, y: -0.12, z: -0.15 }),                                      // tip cap
+const hullWingParts = s => [
+    wing(s, { x: 0.45, lead: 1.15, trail: -1.35 }, { lead: 0.2, trail: -0.55 }, 5.9, 0.16, 0, -0.12),
+    cyl(0.09, 0.09, 1.1, 6, 0, { x: s * 5.9, y: -0.12, z: 0.55, rx: Math.PI / 2 }),
+    box(0.14, 0.2, 0.8, 0, { x: s * 5.95, y: -0.12, z: -0.15 }),
 ];
-const playerTailParts = ([, trim, accent]) => [
-    fin([[-2.5, 0.2], [-1.25, 0.3], [-2.0, 1.75], [-2.65, 1.75]], 0.14, accent, 0, 0, 0),
-    ...[-1, 1].map(s => wing(s, { x: 0.3, lead: -1.35, trail: -2.4 }, { lead: -1.95, trail: -2.45 }, 1.9, 0.1, trim, 0.05)),
+const hullTailParts = () => [
+    fin([[-2.5, 0.2], [-1.25, 0.3], [-2.0, 1.75], [-2.65, 1.75]], 0.14, 0, 0, 0, 0),
+    ...[-1, 1].map(s => wing(s, { x: 0.3, lead: -1.35, trail: -2.4 }, { lead: -1.95, trail: -2.45 }, 1.9, 0.1, 0, 0.05)),
 ];
-// The factory look: built at module load (fuselage, tail) and on first call (each wing), exactly as before the paints
-export const playerFuselageGeo = shared(playerFuselageParts(PL_FACTORY));
-const playerWings = {};
-/** The player's wing on side s (-1 left, 1 right); built once per side. */
-export const playerWingGeo = s => playerWings[s] ??= shared(playerWingParts(s, PL_FACTORY));
-export const playerTailGeo = shared(playerTailParts(PL_FACTORY));
-
-const paintedPlanes = new Map(); // palette key → { fuselage, wingL, wingR, tail }
-/**
- * The player airframe in another palette [body, trim, accent, dark] → { fuselage, wingL, wingR, tail }, built once
- * per palette and shared. Call only after worldReady: every geometry draws Math.random for its uuid, and
- * Math.random is the seeded map stream (debug/seed-random.js), so building one earlier would shift the seeded map.
- * The factory palette returns the default geometries (nothing is built).
- */
-export function playerPlaneGeos(palette) {
-    const key = palette.join(',');
-    if (key === PL_FACTORY.join(',')) return { fuselage: playerFuselageGeo, wingL: playerWingGeo(-1), wingR: playerWingGeo(1), tail: playerTailGeo };
-    let geos = paintedPlanes.get(key);
-    if (!geos) {
-        geos = {
-            fuselage: shared(playerFuselageParts(palette)), wingL: shared(playerWingParts(-1, palette)),
-            wingR: shared(playerWingParts(1, palette)), tail: shared(playerTailParts(palette)),
-        };
-        paintedPlanes.set(key, geos);
-    }
-    return geos;
-}
+export const hullFuselageGeo = shared(hullFuselageParts());
+/** The hull's wing on side s (-1, 1); built when asked for. */
+export const hullWingGeo = s => shared(hullWingParts(s));
+export const hullTailGeo = shared(hullTailParts());
 
 // --- Ace (unscaled, +Z forward; rival.js scales it ×3): a heavier twin-tail delta with canards ----------------------
 // Baked in light and dark greys: the material's colour tints it (dark red for Ace Hunt, team colours for bots).

@@ -16,6 +16,10 @@
 - **Leaner than the main game:** no levels, no difficulty, no flares or napalm.
 - **Core seams for it:** air units with their own `think` and `resist`, the `step` hook, `RULES.levels`, `enterRoom` with its own scenery, sky and shadows, and an edge turn for open-air places.
 - **Tests:** `tests/toybox.mjs` (maps and scoring, in `npm run test:sim`), `npm run test:toybox-browser` (a scripted pilot flies every mission).
+### A new fighter
+- **The player's plane is a twin-tail, swing-wing carrier jet** (`entities/fighterModel.js`, on smooth skins from `core/loft.js`): two crew under glass, intakes, jet pipes, missiles on the gloves, panel lines, markings and a sky reflection, about 16,000 triangles in 6 draw calls (was 370 in 4). Other pilots and the Hangar show the same model; paints, decals and team bands fit it.
+- **It moves** (`player/surfaces.js`): the wings sweep back with speed and spread in slow flight and hard turns, the tailplanes tilt with pitch and roll, both engines have a flame. Other players' planes keep their wings spread.
+- **The fight is unchanged:** the collision boxes are the old ones, held apart from the look (`entities/models.js`, hull). Missiles now leave from the glove pylons, 2 units off the centre line instead of 6. Seeded maps are the same.
 
 ### Refresh: graphics, resource use, flight
 - **Far fewer draw calls** (`core/batches.js`): repeated parts of ground units, aircraft, collectibles and fences are drawn as instances, and fixed parts (obstacle stacks, fence sections) are merged. Same objects, same hit shapes.

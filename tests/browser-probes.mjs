@@ -3090,10 +3090,10 @@ const probes = {
         await page.click('#hangar .hangar-done');
         const done = await page.evaluate(async () => {
             const C = await import('./src/career/career.js'), { corePlaneComponents, plane } = await import('./src/player/plane.js');
-            const M = await import('./src/entities/models.js'), H = await import('./src/ui/hangar.js'), W = await import('./src/player/wingTrails.js');
+            const P = await import('./src/player/paint.js'), H = await import('./src/ui/hangar.js'), W = await import('./src/player/wingTrails.js');
             return {
                 look: C.careerView().cosmetics, stored: JSON.parse(localStorage.getItem('vibepilot_career')).cosmetics, hook: window.__cosmeticsChanged ?? null,
-                painted: corePlaneComponents[0].geometry !== M.playerFuselageGeo, decal: plane.children.filter(c => c.name === 'decal').length,
+                painted: corePlaneComponents[0].geometry !== P.paintGeos('factory')[0], decal: plane.children.filter(c => c.name === 'decal').length,
                 trails: W.wingTrailL.pts.visible && W.wingTrailR.pts.visible, debug: H._hangarDebug(), canvasLeft: !!document.querySelector('.plane-preview-canvas'),
             };
         });
@@ -3105,11 +3105,11 @@ const probes = {
         await worldReady(page);
         await twoFrames();
         const reloaded = await page.evaluate(async () => {
-            const { corePlaneComponents } = await import('./src/player/plane.js'), M = await import('./src/entities/models.js');
+            const { corePlaneComponents } = await import('./src/player/plane.js');
             const P = await import('./src/player/paint.js');
             const { plane } = await import('./src/player/plane.js'), W = await import('./src/player/wingTrails.js');
             return {
-                painted: corePlaneComponents[0].geometry !== M.playerFuselageGeo, gold: corePlaneComponents[0].geometry === P.paintGeos('gold_leaf')[0],
+                painted: corePlaneComponents[0].geometry !== P.paintGeos('factory')[0], gold: corePlaneComponents[0].geometry === P.paintGeos('gold_leaf')[0],
                 decal: plane.children.filter(c => c.name === 'decal').length, trails: W.wingTrailL.pts.visible,
             };
         });
@@ -3121,7 +3121,7 @@ const probes = {
             && done.look.paint === 'gold_leaf' && done.look.decal === 'skull' && done.look.title === 'top_gun' && done.look.trail === 'gold'
             && done.stored.paint === 'gold_leaf' && done.stored.trail === 'gold' && done.hook?.decal === 'skull'
             && done.painted && done.decal === 1 && done.trails && !done.debug.open && done.debug.contextLost === true && !done.canvasLeft
-            && decalTris.none === 0 && Object.entries(decalTris).every(([id, n]) => id === 'none' || (n > 0 && n < 200))
+            && decalTris.none === 0 && Object.entries(decalTris).every(([id, n]) => id === 'none' || (n > 0 && n < 700))
             && reloaded.painted && reloaded.gold && reloaded.decal === 1 && reloaded.trails;
         return { fresh: { tab: fresh.tab, locked: fresh.paints.filter(p => p.disabled).map(p => p.text) }, previewing, ranked: ranked.map(p => p.disabled), pressed, done, decalTris, reloaded, pass };
     }, { query: '' }),
@@ -3136,16 +3136,13 @@ const probes = {
             const { groundUnits, airUnits } = await import('./src/entities/registry.js');
             const { state } = await import('./src/state.js');
             const { corePlaneComponents, plane, planePartLocalBoxes } = await import('./src/player/plane.js');
-            const M = await import('./src/entities/models.js');
+            const P = await import('./src/player/paint.js');
             const units = groundUnits.slice(0, 200).map(u => { const p = u.position; return `${p.x.toFixed(2)},${p.y.toFixed(2)},${p.z.toFixed(2)}`; }).join(';');
-            const boxes = corePlaneComponents.map((m, i) => {
-                m.geometry.computeBoundingBox();
-                return m.geometry.boundingBox.equals(planePartLocalBoxes[i]);
-            });
+            const boxes = planePartLocalBoxes.map(b => [...b.min.toArray(), ...b.max.toArray()].map(v => +v.toFixed(3)).join()); // the hull's, whatever is drawn
             return {
                 seed: window.__vpSeed, units, ground: groundUnits.length, air: airUnits.length,
                 stats: { maxHP: state.maxHP, playerDamageMultiplier: state.playerDamageMultiplier, gunMaxAmmo: state.gunMaxAmmo, missileMaxAmmo: state.missileMaxAmmo, bombMaxAmmo: state.bombMaxAmmo },
-                factory: corePlaneComponents[0].geometry === M.playerFuselageGeo, decal: plane.children.some(c => c.name === 'decal'), boxes,
+                factory: corePlaneComponents[0].geometry === P.paintGeos('factory')[0], decal: plane.children.some(c => c.name === 'decal'), boxes,
             };
         });
         // Load A: an empty career
@@ -3167,9 +3164,10 @@ const probes = {
         const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('vibepilot_career') ?? '{}').cosmetics ?? null);
         await clearCareer();
         const sameMap = a.seed === b.seed && a.units === b.units && a.ground === b.ground && a.air === b.air && a.units.length > 0;
+        const HULL_BOXES = '-0.78,-1,-2.7,0.78,0.82,3.7;-6.02,-0.22,-1.35,-0.45,-0.02,1.15;0.45,-0.22,-1.35,6.02,-0.02,1.15;-1.9,0,-2.65,1.9,1.75,-1.25';
         const sameStats = JSON.stringify(a.stats) === JSON.stringify(b.stats);
         const pass = sameMap && sameStats && a.factory && !a.decal && !b.factory && b.decal && stored?.paint === 'gold_leaf'
-            && a.boxes.every(Boolean) && b.boxes.every(Boolean);
+            && a.boxes.length === 4 && a.boxes.join(';') === b.boxes.join(';') && a.boxes.join(';') === HULL_BOXES;
         return {
             sameMap, sameStats, ground: [a.ground, b.ground], air: [a.air, b.air], stats: [a.stats, b.stats],
             defaultBuildsNothing: a.factory && !a.decal, paintedInB: !b.factory && b.decal, boxes: [a.boxes, b.boxes], stored, pass,
