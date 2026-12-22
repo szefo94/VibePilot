@@ -5,7 +5,7 @@
  * with one material shared by the whole game, so detail costs no extra draw calls. It is only ever what a unit LOOKS
  * like: what it collides with stays the plain model of entities/models.js, bossModels.js … (the "hull").
  *
- *   P(geo, color, finish)      a part. `color` is a hex or a function (centre, normal, k) → hex per face
+ *   P(geo, color, finish)      a part. `color` is a hex or a function (centre, normal, k) → hex per face, or per corner when wrapped in smooth()
  *   look(parts, { tile })      bake parts into one geometry; `tile` is how many model units one repeat of the surface detail covers
  *   lookMaterial()             the material: vertex colours, surface detail (rivets, scales, rock …), camouflage, sky reflection
  *   lazyLook(fn, opts)         a look built the first time it is asked for, off the seeded stream
@@ -126,6 +126,9 @@ export function mark(name, w, h) { const g = new THREE.PlaneGeometry(w, h); g.us
 export function markOn(name, fn, nu = 8, nv = 4) { const g = grid(fn, nu, nv); g.userData.cell = CELLS.indexOf(name); return g; }
 export const Pm = (geo, color, finish = MARKING) => ({ geo, color, finish: [...finish.slice(0, 3), L.MARKS, 1, 0] });
 
+/** Marks a colour function whose colours run into each other (asked per corner, not per face). */
+export const smooth = fn => Object.assign(fn, { smooth: true });
+
 // --- Baking ------------------------------------------------------------------------------------------------------------------
 const _c = new THREE.Color();
 /** Parts (nested lists are fine) → one geometry. `dirt: [y0, y1, color]` muddies the parts near the ground: full at y0, none at y1. */
@@ -138,7 +141,7 @@ export function look(parts, { tile = 2, dirt = null } = {}) {
     list.forEach(({ color, finish }, gi) => {
         const g = geos[gi], p = g.attributes.position.array, q = g.attributes.normal.array, uv = g.attributes.uv?.array, n = g.attributes.position.count;
         const { around, cell } = g.userData, [shine, rough, glow, layer, strength, pattern] = finish;
-        const paint = typeof color === 'function' ? color : null;
+        const paint = typeof color === 'function' ? color : null, blend = paint?.smooth;
         let painted = -1;
         if (!paint) _c.set(color);
         for (let v = 0; v < n; v += 3) {
@@ -149,7 +152,7 @@ export function look(parts, { tile = 2, dirt = null } = {}) {
             if (len < 1e-9) continue; // a sliver at a tip
             nx /= len; ny /= len; nz /= len;
             const quad = around ? Math.floor(v / 6) : -1;
-            if (paint && (quad < 0 || quad !== painted)) { // a skin is coloured by the quad, so no colour edge runs in teeth
+            if (paint && !blend && (quad < 0 || quad !== painted)) { // a skin is coloured by the quad, so no colour edge runs in teeth
                 const from = around ? quad * 18 : i, corners = around ? 6 : 3;
                 const m = [0, 1, 2].map(k => { let sum = 0; for (let e = 0; e < corners; e++) sum += p[from + e * 3 + k]; return sum / corners; });
                 _c.set(paint(m, [nx, ny, nz], around ? quad % around : -1));
@@ -160,6 +163,7 @@ export function look(parts, { tile = 2, dirt = null } = {}) {
                 const s = i + k * 3, x = p[s], y = p[s + 1], z = p[s + 2];
                 pos[o * 3] = x; pos[o * 3 + 1] = y; pos[o * 3 + 2] = z;
                 for (let e = 0; e < 3; e++) nor[o * 4 + e] = Math.round(Math.max(-1, Math.min(1, q[s + e])) * 32767);
+                if (blend) _c.set(paint([x, y, z], [q[s], q[s + 1], q[s + 2]], -1));
                 let { r, g: gr, b } = _c;
                 if (mud) { const f = Math.min(1, Math.max(0, (dirt[1] - y) / (dirt[1] - dirt[0]))) * 0.75 * (1 - glow); r += (mud.r - r) * f; gr += (mud.g - gr) * f; b += (mud.b - b) * f; }
                 rgb[o * 4] = r * 255; rgb[o * 4 + 1] = gr * 255; rgb[o * 4 + 2] = b * 255; rgb[o * 4 + 3] = 255;
@@ -199,6 +203,9 @@ export function placeLooks(placed) {
 }
 /** A look built when it is first needed, and kept. */
 export function lazyLook(fn, opts) { let g = null; return () => (g ??= offSeed(() => markShared(look(fn(), opts)))); }
+
+/** Several looks made together: fn() → { name: parts }; the result has a geometry under every name. */
+export function lazyLooks(fn, opts) { let all = null; return () => (all ??= offSeed(() => Object.fromEntries(Object.entries(fn()).map(([name, parts]) => [name, markShared(look(parts, opts))])))); }
 
 // --- The detail pictures --------------------------------------------------------------------------------------------------------
 function detailPictures(size) {
@@ -366,7 +373,7 @@ function addDetail(shader) {
                 normal = normalize(abs(det) * normal + slope);
             }
             #endif`)
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vFinish.z;')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance = totalEmissiveRadiance * vColor.rgb * (0.4 + 1.2 * relief) + diffuseColor.rgb * vFinish.z;')
         .replace('#include <opaque_fragment>', skyReflection('vFinish.x'));
 }
 /** A look material of one's own, for a unit whose colour or glow is its own. */
