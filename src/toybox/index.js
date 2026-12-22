@@ -1,5 +1,5 @@
 /**
- * ?toybox=<place> — a Toybox mission: a small childhood place, three tasks, one to three stars (single-player).
+ * ?toybox=<place> — a Toybox mission: a small place from childhood, three tasks, one to three stars (single-player).
  *
  *   marbles → targets → boss, each against a target time (score.js); three hidden toys are worth a few points more. The
  *   mission cannot be failed: a crash costs points and a moment, and past five minutes only stars are lost.
@@ -36,7 +36,7 @@ import { banner, clock, hideHud, pointAt, showResults, updateHud } from './hud.j
 import { MAPS } from './places.js';
 import { CRASH, SOFT_CAP, TOY, score } from './score.js';
 import { buildPlace, moverHit, placeMovers } from './scenery.js';
-import { bob, lostToy, spawnTargets } from './toys.js';
+import { bob, coin, lostToy, spawnTargets } from './toys.js';
 
 const PLACE = placeOf(new URLSearchParams(location.search).get('toybox')), MAP = MAPS[PLACE.id];
 const RESPAWN_S = 1.5, GRACE_S = 2.5, END_S = 1.8;
@@ -67,8 +67,8 @@ function place(from = null) {
 
 function layOut() {
     marbles = MAP.marbles.map(at => ({ at: new THREE.Vector3(...at), taken: false }));
-    marbleMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(7.5, 20, 14), new THREE.MeshStandardMaterial({ roughness: 0.12, metalness: 0.1, emissive: 0xffffff, emissiveIntensity: 0.18 }), marbles.length);
-    marbles.forEach((m, i) => { marbleMesh.setMatrixAt(i, _m.makeTranslation(m.at)); marbleMesh.setColorAt(i, _color.set([0xff5a4a, 0x4aa8ff, 0xffd23a, 0x5fe07a][i % 4])); });
+    marbleMesh = new THREE.InstancedMesh(MAP.coins ? coin() : new THREE.SphereGeometry(7.5, 20, 14), new THREE.MeshStandardMaterial({ roughness: 0.12, metalness: 0.1, emissive: MAP.coins ? 0xffa020 : 0xffffff, emissiveIntensity: MAP.coins ? 0.22 : 0.18 }), marbles.length);
+    marbles.forEach((m, i) => { marbleMesh.setMatrixAt(i, _m.makeTranslation(m.at)); marbleMesh.setColorAt(i, _color.set(MAP.coins ? 0xf5b81e : [0xff5a4a, 0x4aa8ff, 0xffd23a, 0x5fe07a][i % 4])); });
     marbleMesh.frustumCulled = false; marbleMesh.castShadow = true;
     scene.add(marbleMesh);
     toys = MAP.toys.map((at, i) => { const mesh = lostToy(i); mesh.position.set(...at); scene.add(mesh); return { at: mesh.position.clone(), mesh, taken: false }; });
@@ -138,10 +138,16 @@ function goal() {
     if (run.task === 2) return boss.aim();
     let best = null, bestSq = Infinity;
     for (const u of targets) { const d = u.group.position.distanceToSquared(plane.position); if (u.hp > 0 && d < bestSq) { bestSq = d; best = u; } }
-    return best ? _at.copy(best.group.position).setY(best.group.position.y + (MAP.targets.kind === 'wasp' ? 0 : 30)) : null;
+    return best ? _at.copy(best.group.position).setY(best.group.position.y + (MAP.targets.kind === 'soldier' || MAP.targets.kind === 'truck' ? 30 : 0)) : null;
+}
+/** Coins spin, all alike. */
+function spinCoins() {
+    marbles.forEach((m, i) => { if (!m.taken) marbleMesh.setMatrixAt(i, _m.makeRotationY(run.t * 2.4 + i * 0.4).setPosition(m.at)); });
+    marbleMesh.instanceMatrix.needsUpdate = true;
 }
 onHook('frame', () => {
     if (!marbleMesh) return;
+    if (MAP.coins) spinCoins();
     toys.forEach((t, i) => { if (!t.taken) bob(t.mesh, t.at.y, run.t + i); });
     if (run.done || state.isGameOver) return;
     const task = MAP.tasks[run.task], total = seconds();

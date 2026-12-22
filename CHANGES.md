@@ -2,13 +2,18 @@
 
 ## [Unreleased]
 
+### The Bedroom, rebuilt
+- **A fourth Toybox mission, the Gamer's bedroom** (`?toybox=gamer`): arcade coins past the bed, under the chair and under the desk; eight pixel invaders that march in step, faster the fewer are left; a robot vacuum shielded by the three batteries on its back.
+- **It replaces the solo Bedroom**, which had no goal: the Bedroom map and its Free flight are gone from the start menu. Online capture the flag in the Bedroom stays, now chosen from the gamer's bedroom or in the room picker. Its solids, rules and protocol are unchanged.
+- **A real look for the room** (`world/bedroom/look.js`, in place of the grey blocks), online too: a gamer's room at night with a lit PC, LED strips, posters, an arcade carpet and a window on the town. `world/roomKit.js` holds the drawing helpers it shares with the Toybox.
+
 ### Toybox: short missions in childhood places
 - **A new map kind in the start menu** (`src/toybox/`, page `?toybox=<place>`): the **Attic bedroom**, the **Farm sandbox** and the **Village playground**, each with one mission of a few minutes for a fly-sized plane.
 - **Three tasks each:** collect a trail of marbles (four may be missed), knock out the hostile toys, beat a boss with one trick to find out: Jack-in-the-Box (only while his lid is open), the toy digger (armoured in front), the wasp queen (dives, calls small wasps). Three hidden toys are worth a few extra points.
 - **One to three stars** (`toybox/score.js`): each task pays in full up to its target time and less after it, down to 30 %; a crash costs 4 points, a hidden toy adds 4. 60 points are two stars, 85 are three. Past 5:00 at most two stars, past 7:00 one: a mission never fails. Best results are kept in the browser (`vibepilot_toybox`).
 - **Leaner than the main game:** no levels, no difficulty, no flares or napalm.
 - **Core seams for it:** air units with their own `think` and `resist`, the `step` hook, `RULES.levels`, `enterRoom` with its own scenery, sky and shadows, and an edge turn for open-air places.
-- **Tests:** `tests/toybox.mjs` (maps and scoring, in `npm run test:sim`), `npm run test:toybox-browser` (a scripted pilot flies all three missions).
+- **Tests:** `tests/toybox.mjs` (maps and scoring, in `npm run test:sim`), `npm run test:toybox-browser` (a scripted pilot flies every mission).
 
 ### Refresh: graphics, resource use, flight
 - **Far fewer draw calls** (`core/batches.js`): repeated parts of ground units, aircraft, collectibles and fences are drawn as instances, and fixed parts (obstacle stacks, fence sections) are merged. Same objects, same hit shapes.

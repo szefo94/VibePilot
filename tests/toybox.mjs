@@ -37,9 +37,15 @@ for (const [id, map] of Object.entries(MAPS)) {
     if (path) {
         const hits = path.map((p, i) => { const q = path[(i + 1) % path.length], out = {}; return S.segment(p[0], p[1] + 45, p[2], q[0], q[1] + 45, q[2], 22, 0, out) ? [at(p), at(q), out.id] : null; }).filter(Boolean);
         check(`${id}: the road is clear`, !hits.length, hits);
-        const big = map.boss.path.map((p, i, l) => { const q = l[(i + 1) % l.length], out = {}; return S.segment(p[0], p[1] + 60, p[2], q[0], q[1] + 60, q[2], 38, 0, out) ? [at(p), at(q), out.id] : null; }).filter(Boolean);
-        check(`${id}: the boss's road is clear`, !big.length, big);
+    } else if (map.targets.march) {
+        const { at: line, march } = map.targets, out = {};
+        check(`${id}: the squad has room to march`, line.every(([x, y, z]) => S.segment(x - march, y, z, x + march, y, z, 26, 0, out) === 0), out.id);
     } else check(`${id}: every target stands free`, map.targets.at.every(p => free([p[0], p[1] + 27, p[2]], 22)), map.targets.at.map(p => [at(p), S.hit(p[0], p[1] + 27, p[2], 22, 0)]));
+    if (map.boss.path) {
+        const [h, r] = map.boss.kind === 'vacuum' ? [73, 72] : [60, 38];
+        const big = map.boss.path.map((p, i, l) => { const q = l[(i + 1) % l.length], out = {}; return S.segment(p[0], p[1] + h, p[2], q[0], q[1] + h, q[2], r, 0, out) ? [at(p), at(q), out.id] : null; }).filter(Boolean);
+        check(`${id}: the boss's road is clear`, !big.length, big);
+    }
     if (arena.edge) check(`${id}: the edge turn has room`, max[0] - arena.edge.x >= 110 && max[2] - arena.edge.z >= 110);
     check(`${id}: tasks are worth 100 points, on target well inside the soft cap`, map.tasks.reduce((n, t) => n + t.points, 0) === 100 && map.tasks.reduce((n, t) => n + t.target, 0) <= SOFT_CAP * 0.8);
 }

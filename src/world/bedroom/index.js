@@ -3,7 +3,7 @@
  *
  * The islands are built once at load and have no teardown, so they are parked, not destroyed: their scene roots are
  * detached (nothing of them is drawn or traversed) and their units leave the registries (nothing of them is aimed at,
- * collided with or counted). The room is then drawn as a greybox (./greybox.js) and put in force through the seam every
+ * collided with or counted). The room is then drawn (./look.js) and put in force through the seam every
  * consumer asks (../solidWorld.js).
  *
  *   captureBaseline()   remember what the scene holds before the world is populated: lights, sky, sea, the plane, pools.
@@ -11,14 +11,14 @@
  *   snapshotWorld()     everything added to the scene since: the islands' roots. To be called from the LAST worldReady
  *                       hook (hooks run in the order they were added), so nothing built on that hook is missed
  *   enterRoom(arena, { now })   park the islands, build the collision engine the server builds (createSolids over the
- *                       same row), draw the greybox and put the room in force. `now()` gives epoch milliseconds, the
+ *                       same row), draw it and put the room in force. `now()` gives epoch milliseconds, the
  *                       fan's clock (D-07): every frame the drawn blades are turned to fanAngle(now(), arena.fan), the
  *                       angle the engine's own blade test stands at for the same moment. The room is held (roomHold)
  *                       until the caller has placed the plane in it: until then the plane stands at the islands'
  *                       coordinates. Nothing happens if a room is active
- *                       A place with a look of its own (src/toybox) also gives `build(arena)` → { group, blades } in place of the
- *                       greybox, `sky` (world/sky.js holdSky) and `shadows: true` to keep the sun's shadows
- *   leaveRoom()         the way back: the greybox leaves, the seam answers the islands again, the parked items return to the
+ *                       A place with a look of its own (src/toybox) also gives `build(arena)` → { group, blades } in place of
+ *                       the Bedroom's, `sky` (world/sky.js holdSky) and `shadows: true` to keep the sun's shadows
+ *   leaveRoom()         the way back: the room leaves, the seam answers the islands again, the parked items return to the
  *                       front of their registries in their original order and the scene gets back the roots the park took out
  *   roomActive()        is a room in force?
  *                       enterRoom bakes the floor plan once (./floorPlan.js) and sets it as the minimap's terrain layer
@@ -29,7 +29,7 @@
  *                       stays wholesale: a replacement hoop pushed after the world was built is the islands' and leaves the
  *                       room with the rest. Nobody registers on a ?bedroom page (ctf.js is not loaded there)
  *   _roomDebug()        for tests: { active, parked: how many of each registry are parked, drawGroupChildren: the
- *                       greybox group's children, deltaLength: the snapshot's roots, deltaInScene: how many of them are
+ *                       drawn group's children, deltaLength: the snapshot's roots, deltaInScene: how many of them are
  *                       scene children right now — 0 while a room is active, bladesAngle: the drawn blades' angle
  *                       (radians; null before a room with a fan was drawn), floorPlan: is the plan baked? }
  *
@@ -40,8 +40,8 @@
  * two clouds of their own, which no park detaches, and a napalm fire would go on taking HP off a parked unit.
  * The parked items are kept in this module (`held`) for the way back — with the scene roots the park took out
  * (`held.roots`: the snapshot's that were scene children, plus the roots of held entries added after worldReady, `held.late`).
- * The page keeps one greybox: it has one authored arena.
- * Nothing three.js is built when this module loads (a uuid drawn then would shift a seeded map): the greybox is built on
+ * The page keeps one drawn room: it has one authored arena.
+ * Nothing three.js is built when this module loads (a uuid drawn then would shift a seeded map): the room is built on
  * the first enterRoom, which by construction comes after worldReady.
  */
 import { holdShadows, scene } from '../../core/scene.js';
@@ -58,17 +58,14 @@ import { setRoomHold, setSolidWorld } from '../solidWorld.js';
 import { holdSky } from '../sky.js';
 import { setGroundOverride } from '../terrain.js';
 import { setWaterVisible } from '../world.js';
-import { buildGreybox } from './greybox.js';
+import { BEDROOM_SKY, buildBedroom } from './look.js';
 import { bakeFloorPlan } from './floorPlan.js';
-
-// A dark neutral: 0.00025 leaves the far wall readable where the islands' 0.00085 hazes most of it (greybox look: discretion)
-const ROOM_SKY = Object.freeze({ fogDensity: 0.00025, horizon: 0x2a2826, background: 0x2a2826 });
 
 let baseline = null; // Set of the scene's children before the world was populated
 let delta = [];      // the islands' scene roots: what the world added by worldReady
 let held = null;     // the parked registry items, by registry
 let room = null;     // the room in force: what solidWorld() answers
-let drawn = null;    // the greybox, once built: { group, blades }
+let drawn = null;    // the room as drawn, once built: { group, blades }
 let plan = null;     // the floor plan, once baked: the minimap's terrain layer while a room is active
 let turning = false; // is the frame hook that turns the blades registered?
 
@@ -145,7 +142,7 @@ function turnBlades() {
     if (room && drawn?.blades) drawn.blades.rotation.y = fanAngle(room.now(), room.arena.fan);
 }
 
-export function enterRoom(arena, { now = Date.now, build = buildGreybox, sky = ROOM_SKY, shadows = false } = {}) {
+export function enterRoom(arena, { now = Date.now, build = buildBedroom, sky = BEDROOM_SKY, shadows = false } = {}) {
     if (room) return;
     park();
     room = { solids: createSolids(arena), arena, floor: arena.floor, ceiling: arena.ceiling, now };
@@ -167,7 +164,7 @@ export function enterRoom(arena, { now = Date.now, build = buildGreybox, sky = R
 
 /**
  * Leave the room: the islands come back whole. The reverse of enterRoom, in the order that keeps a consumer from seeing a
- * half-built world: the greybox goes, the seam answers "the islands", and the plane is held until it is placed again
+ * half-built world: the drawn room goes, the seam answers "the islands", and the plane is held until it is placed again
  * (the next respawnPlayer clears the hold). The parked items go back to the FRONT of their registries in their original
  * order (net unit ids are array indices), whatever has been pushed meanwhile — in a multiplayer room ctf.js's two masts
  * of the room's own flags in `obstacles` — staying behind them; the by-id tables get their keys back; and the scene gets back exactly the roots

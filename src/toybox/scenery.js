@@ -2,7 +2,7 @@
  * What a Toybox place looks like: the solids of its map (places.js) in their colours, and around them everything that is
  * only looked at — walls and a window, farm fields, village houses.
  *
- *   buildPlace(id, map)      → (arena) => { group, blades: null }: the `build` of world/bedroom/index.js enterRoom
+ *   buildPlace(id, map)      → (arena) => { group, blades }: the `build` of world/bedroom/index.js enterRoom
  *   placeMovers(map, t)      stand the moving pieces (swings, riders) where they are `t` seconds into the mission
  *   moverHit(map, t, p, r)   is a sphere of radius r at p touching one of them?
  *
@@ -12,89 +12,10 @@
  */
 import { bake, kitMaterial, part, profile } from '../core/meshkit.js';
 import { groundLevel } from '../config.js';
+import { buildBedroom } from '../world/bedroom/look.js';
+import { ball, block, canvasTexture, contactShadows, cyl, groundShade, mix, put, sheet, solidPart, speckle, star, stream, surface } from '../world/roomKit.js';
 
 const F = groundLevel, TAU = Math.PI * 2;
-const mix = (a, b, t) => a + (b - a) * t;
-/** A repeatable random stream: the same flowers in the same places on every visit. */
-function stream(seed) { let s = seed >>> 0; return (lo = 0, hi = 1) => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return lo + (hi - lo) * s / 4294967296; }; }
-
-// --- Shapes ---
-/** A box with chamfered edges, centred: they catch the light and read as painted wood. */
-function block(w, h, d) {
-    const b = Math.min(4, Math.min(w, h, d) * 0.18);
-    return profile([[-w / 2 + b, -h / 2 + b], [w / 2 - b, -h / 2 + b], [w / 2 - b, h / 2 - b], [-w / 2 + b, h / 2 - b]], d - 2 * b, b);
-}
-const cyl = (r0, r1, h, n = 16) => new THREE.CylinderGeometry(r0, r1, h, n);
-const ball = (r, n = 14) => new THREE.SphereGeometry(r, n, Math.round(n * 0.7));
-/** Parts placed with y measured from the floor. */
-const put = (geo, color, x, y, z, t) => part(geo, color, { x, y: F + y, z, ...t });
-
-function solidPart(s) {
-    if (s.k === 'box') { const [a, b] = [s.min, s.max]; return part(block(b[0] - a[0], b[1] - a[1], b[2] - a[2]), s.color, { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, z: (a[2] + b[2]) / 2 }); }
-    if (s.k === 'ybox') return part(block(s.half[0] * 2, s.half[1] * 2, s.half[2] * 2), s.color, { x: s.c[0], y: s.c[1], z: s.c[2], ry: s.yaw });
-    if (s.k === 'cyl') return part(cyl(s.r, s.r, s.y1 - s.y0, s.r > 30 ? 24 : 10), s.color, { x: s.cx, y: (s.y0 + s.y1) / 2, z: s.cz });
-    return part(ball(s.r, s.r > 60 ? 24 : 16), s.color, { x: s.c[0], y: s.c[1], z: s.c[2] });
-}
-
-/** Darken a baked geometry's colours towards the floor. */
-function groundShade(geo, reach = 70, least = 0.62) {
-    const p = geo.attributes.position, c = geo.attributes.color;
-    for (let i = 0; i < p.count; i++) {
-        const k = mix(least, 1, Math.min(1, Math.max(0, (p.getY(i) - F) / reach)));
-        c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k);
-    }
-    return geo;
-}
-
-// --- Painted surfaces ---
-function canvasTexture(w, h, paint, repeat = null) {
-    const canvas = document.createElement('canvas');
-    canvas.width = w; canvas.height = h;
-    paint(canvas.getContext('2d'), w, h);
-    const t = new THREE.CanvasTexture(canvas);
-    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-    if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...repeat); }
-    return t;
-}
-const surface = (map, roughness = 0.9) => new THREE.MeshStandardMaterial({ map, roughness, metalness: 0 });
-/** A flat rectangle lying at height y, or standing (`rx: 0`) and turned by `ry`. */
-function sheet(w, h, material, x, y, z, { rx = -Math.PI / 2, ry = 0 } = {}) {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), material);
-    m.position.set(x, F + y, z); m.rotation.set(rx, ry, 0, 'YXZ');
-    m.receiveShadow = true;
-    return m;
-}
-function speckle(ctx, w, h, rnd, n, colors, r0, r1) {
-    for (let i = 0; i < n; i++) { ctx.fillStyle = colors[i % colors.length]; ctx.beginPath(); ctx.arc(rnd(0, w), rnd(0, h), rnd(r0, r1), 0, TAU); ctx.fill(); }
-}
-
-/** Soft dark patches under what stands on the floor: one mesh of quads. */
-function contactShadows(solids) {
-    const pos = [], uv = [], quad = [[-1, -1], [1, 1], [1, -1], [-1, -1], [-1, 1], [1, 1]];
-    for (const s of solids) {
-        let x, z, w, d, low, yaw = 0;
-        if (s.k === 'box') { low = s.min[1]; x = (s.min[0] + s.max[0]) / 2; z = (s.min[2] + s.max[2]) / 2; w = (s.max[0] - s.min[0]) / 2; d = (s.max[2] - s.min[2]) / 2; }
-        else if (s.k === 'ybox') { low = s.c[1] - s.half[1]; [x, , z] = s.c; [w, , d] = s.half; yaw = s.yaw; }
-        else if (s.k === 'cyl') { low = s.y0; x = s.cx; z = s.cz; w = d = s.r; }
-        else { low = s.c[1] - s.r; [x, , z] = s.c; w = d = s.r * 0.8; }
-        if (low - F > 60) continue; // too high up to darken the floor
-        const grow = 14 + Math.min(w, d) * 0.25, cos = Math.cos(yaw), sin = Math.sin(yaw);
-        for (const [a, b] of quad) {
-            const u = a * (w + grow), v = b * (d + grow);
-            pos.push(x + u * cos + v * sin, F + 0.5, z - u * sin + v * cos); uv.push((a + 1) / 2, (b + 1) / 2);
-        }
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    const map = canvasTexture(64, 64, (ctx, w, h) => {
-        const img = ctx.createImageData(w, h), edge = t => { const k = Math.min(1, Math.min(t, 1 - t) / 0.22); return k * k * (3 - 2 * k); };
-        for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) img.data[(j * w + i) * 4 + 3] = 135 * edge((i + 0.5) / w) * edge((j + 0.5) / h);
-        ctx.putImageData(img, 0, 0);
-    });
-    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-    mesh.renderOrder = -1;
-    return mesh;
-}
 
 // --- The attic bedroom ---
 function bedroom(group, still) {
@@ -163,12 +84,6 @@ function bedroom(group, still) {
     still.push(put(block(90, 1.5, 64), 0xffffff, 170, 219, 540, { ry: 0.2 }), put(cyl(3, 3, 60, 6), 0xf0b92e, 230, 222, 530, { rx: Math.PI / 2, ry: 0.6, order: 'YXZ' }));
     still.push(put(cyl(53, 53, 8, 24), 0xf1ead9, -200, 70, 560), put(cyl(54, 54, 8, 24), 0xf0b92e, -200, 8, 560)); // the drum's hoops
 }
-function star(ctx, x, y, r) {
-    ctx.beginPath();
-    for (let i = 0; i < 10; i++) { const a = i / 10 * TAU - Math.PI / 2, k = i % 2 ? r * 0.42 : r; ctx.lineTo(x + Math.cos(a) * k, y + Math.sin(a) * k); }
-    ctx.fill();
-}
-
 // --- Out of doors: what both yards share ---
 function grassTexture(rnd, tone, repeat) {
     return canvasTexture(512, 512, (ctx, w, h) => {
@@ -311,8 +226,33 @@ export function moverHit(map, t, p, r) {
     return false;
 }
 
+/** The gamer's bedroom is the multiplayer Bedroom (world/bedroom/look.js) with more in it: what the plain extras lack. */
+function gamerRoom(arena) {
+    const { group, blades } = buildBedroom(arena), still = [], BLACK = 0x15161c, WHITE = 0xf4f1ea;
+    // The amplifier's cloth and knobs, the guitar on the wall behind it, speakers
+    still.push(put(block(4, 78, 96), 0x6a6478, 327, 48, 350), put(block(4, 18, 96), 0xc9a35a, 327, 104, 350));
+    for (let i = 0; i < 5; i++) still.push(put(cyl(4, 4, 5, 10), BLACK, 324, 104, 318 + i * 16, { rz: Math.PI / 2 }));
+    const g = (geo, color, y, z, x = 372, t = {}) => still.push(put(geo, color, x, y, z, { ry: Math.PI / 2, order: 'YXZ', ...t }));
+    g(profile([[-34, -8], [-26, -38], [26, -38], [34, -8], [22, 14], [36, 46], [20, 52], [8, 26], [-8, 26], [-22, 60], [-36, 52], [-22, 14]], 16, 2), 0xd8412f, 44, 470); g(profile([[-20, -20], [20, -20], [14, 18], [-12, 22]], 2), WHITE, 46, 470, 362);
+    g(block(11, 150, 9), 0x8d5d36, 146, 470, 370); g(block(18, 32, 9), 0x2b1d16, 234, 470, 370); for (const y of [30, 48]) g(block(24, 7, 4), BLACK, y, 470, 360);
+    for (const s of [-1, 1]) for (const [y, r] of [[322, 15], [358, 8]]) still.push(put(cyl(r, r, 3, 20), 0x4b4e60, s * 140, y, 757, { rx: Math.PI / 2 }), put(ball(r * 0.4, 8), 0xffb648, s * 140, y, 756));
+    // The skateboard's wheels and grip, the globe's land, books' backs, cans' lids, paper beside the bin
+    const c = Math.cos(0.25), n = Math.sin(0.25);
+    still.push(put(block(40, 1.4, 164), BLACK, 330, 20.6, -90, { ry: 0.25 }));
+    for (const z of [-56, 56]) for (const x of [-15, 15]) still.push(put(cyl(7, 7, 9, 12), WHITE, 330 + x * c + z * n, 7, -90 - x * n + z * c, { rz: Math.PI / 2, ry: 0.25, order: 'YXZ' }));
+    for (let i = 0; i < 6; i++) { const a = i * 2.2, u = -0.6 + i * 0.24, r = Math.sqrt(1 - u * u) * 19; still.push(put(ball(9, 8), 0x6cc070, -378 + Math.cos(a) * r, 372 + u * 19, -66 + Math.sin(a) * r)); }
+    for (let i = 0; i < 4; i++) still.push(put(block(2, 60 - (i % 2) * 8, 10), [WHITE, 0xf0b92e, 0x3b78c9, WHITE][i], -358, 378, 148 + i * 14.5));
+    for (const [x, z] of [[-300, 560], [-262, 548]]) still.push(put(cyl(12, 13.6, 4, 14), 0xc9d2d8, x, 52, z), put(cyl(14.3, 14.3, 14, 14), WHITE, x, 26, z));
+    for (const [x, z, r] of [[-310, 455, 9], [-322, 508, 8], [-290, 482, 7]]) still.push(put(new THREE.IcosahedronGeometry(r, 0), WHITE, x, r - 1, z));
+    still.push(put(cyl(40, 40, 5, 22), 0x7a80a0, -355, 74, 470), put(cyl(34, 34, 2, 22), BLACK, -355, 76, 470), put(new THREE.IcosahedronGeometry(12, 0), WHITE, -350, 78, 462));
+    const mesh = new THREE.Mesh(bake(still), kitMaterial({ roughness: 0.6, metalness: 0 }));
+    mesh.castShadow = mesh.receiveShadow = true;
+    group.add(mesh);
+    return { group, blades };
+}
+
 const BUILD = { room: bedroom, sandbox: sandpit, playground };
-export const buildPlace = (id, map) => arena => {
+export const buildPlace = (id, map) => (id === 'gamer' ? gamerRoom : arena => {
     const group = new THREE.Group(), still = arena.solids.filter(s => !s.hidden).map(solidPart);
     group.name = `toybox:${id}`;
     BUILD[id](group, still, map);
@@ -325,4 +265,4 @@ export const buildPlace = (id, map) => arena => {
         group.add(m.mesh);
     }
     return { group, blades: null };
-};
+});

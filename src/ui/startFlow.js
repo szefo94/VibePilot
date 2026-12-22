@@ -1,11 +1,11 @@
 /**
  * The start menu's three steps: the map, then the mode, then the difficulty and Start.
  *
- *   map   Islands — any seed (ui/mapPicker.js chooses it) — the Bedroom, the capture-the-flag arena, or the Toybox, small
- *         places with a mission each (src/toybox), shown with the stars earned there. A different map is a different page
- *         (?seed=, ?bedroom, ?toybox=), so choosing one reloads onto it and comes back to this step.
+ *   map   Islands — any seed (ui/mapPicker.js chooses it) — or the Toybox, small places with a mission each (src/toybox),
+ *         shown with the stars earned there. A different map is a different page (?seed=, ?toybox=), so choosing one reloads
+ *         onto it and comes back to this step. The developer page ?bedroom has no button here.
  *   mode  The modes the map has. Local ones fly on this page: Conquest and the Plot (Freaky mode's monster story) on the
- *         islands, Free flight in the Bedroom, the Toybox's mission. Online ones are rooms on the multiplayer server: choosing one opens its
+ *         islands, the Toybox's mission. The Toybox's gamer's bedroom is also the online capture-the-flag room. Online ones are rooms on the multiplayer server: choosing one opens its
  *         room picker (src/mp/rooms.js) with that mode and this map preselected for a new room. The Plot is never a room
  *         mode: the quest story stays single-player (D-18).
  *   fly   What was chosen, the difficulty, Start.
@@ -23,14 +23,16 @@ import { mapName } from './mapPicker.js';
 const menu = document.getElementById('start-menu');
 const params = new URLSearchParams(location.search);
 const ROOM_PAGE = params.has('mp');
-/** The page's map: the Bedroom fly-through (?bedroom, src/debug/bedroom.js), a Toybox place (?toybox=, src/toybox) or the islands of ?seed. */
+/** The page's map: the developer's empty Bedroom (?bedroom, src/debug/bedroom.js), a Toybox place (?toybox=, src/toybox) or the islands of ?seed. */
 const MAP = ROOM_PAGE ? 'islands' : params.has('bedroom') ? 'bedroom' : params.has('toybox') ? 'toybox' : 'islands'; // (src/main.js picks in this order)
 const PLACE = placeOf(params.get('toybox'));
+/** What the modes below know the map as: the gamer's bedroom has a mode of its own beside the mission. */
+const HERE = MAP === 'toybox' && PLACE.id === 'gamer' ? 'gamer' : MAP;
 
 const MAP_HINT = {
     islands: 'Open sea and island chains · every seed is a different map',
-    bedroom: 'A giant\'s bedroom · the capture-the-flag arena',
-    toybox: `Three small places, a mission of a few minutes in each · ★ ${totalStars()} / ${PLACES.length * 3}`,
+    bedroom: 'The empty Bedroom · a developer page',
+    toybox: `Four small places, a mission of a few minutes in each · ★ ${totalStars()} / ${PLACES.length * 3}`,
 };
 /**
  * Every mode, in the list's order. `maps`: where it can be flown. An online mode's id is its MODES key in
@@ -40,16 +42,16 @@ const MODES = [
     { id: 'conquest', label: 'Conquest', hint: 'Take the hostile bases one by one', maps: ['islands'] },
     { id: 'plot', label: 'Plot', tag: 'Freaky mode', hint: 'A monster story · quests leading to giant bosses', maps: ['islands'] },
     { id: 'free', label: 'Free flight', hint: 'No enemies · fly around the room', maps: ['bedroom'] },
-    { id: 'mission', label: 'Mission', hint: PLACE.steps.join(' → '), maps: ['toybox'] },
+    { id: 'mission', label: 'Mission', hint: PLACE.steps.join(' → '), maps: ['toybox', 'gamer'] },
     { id: 'tdm', online: true, label: 'Team deathmatch', hint: 'Red vs Blue · bots fill the teams', maps: ['islands'] },
-    { id: 'ctf', online: true, label: 'Capture the flag', hint: 'Bring the enemy flag home · bots fill the teams', maps: ['islands', 'bedroom'], arena: { islands: 0, bedroom: 1 } },
+    { id: 'ctf', online: true, label: 'Capture the flag', hint: 'Bring the enemy flag home · bots fill the teams', maps: ['islands', 'gamer'], arena: { islands: 0, gamer: 1 } },
     { id: 'coop', online: true, label: 'Co-op', hint: 'Waves of bots · a shared pool · a boss at the end', maps: ['islands'] },
     { id: 'pvp', online: true, label: 'PvP', hint: 'Everyone for themselves · bases and aces', maps: ['islands'] },
     { id: 'skies', online: true, label: 'Shared skies', hint: 'Just flying together · no enemies', maps: ['islands'] },
     { id: 'rotation', online: true, label: 'Rotation', hint: 'TDM → CTF → Co-op, round and round', maps: ['islands'] },
 ];
 const byId = id => MODES.find(m => m.id === id);
-/** The local mode this page flies: the Bedroom's free flight, the Toybox's mission, or the islands' Conquest / Plot (Settings → Freaky mode). */
+/** The local mode this page flies: the Toybox's mission, or the islands' Conquest / Plot (Settings → Freaky mode). */
 const localMode = () => (MAP === 'bedroom' ? 'free' : MAP === 'toybox' ? 'mission' : settings.freakyMode ? 'plot' : 'conquest');
 const mapTitle = () => (MAP === 'bedroom' ? 'Bedroom' : MAP === 'toybox' ? PLACE.name : mapName(window.__vpSeed >>> 0));
 
@@ -72,7 +74,7 @@ export function showStep(step, { focus = true } = {}) {
 }
 
 function renderModes() {
-    const list = menu.querySelector('.mode-list'), here = MODES.filter(m => m.maps.includes(MAP));
+    const list = menu.querySelector('.mode-list'), here = MODES.filter(m => m.maps.includes(HERE));
     menu.querySelector('.start-on-map').textContent = `on ${mapTitle()}`;
     const group = (title, modes) => {
         if (!modes.length) return [];
@@ -128,10 +130,10 @@ async function chooseOnline(m) {
         ({ url } = resolveServer({ mpParam: m.id, protocol: location.protocol, host: location.host, hostname: location.hostname }));
     } catch { /* offline, or the module is missing: no server */ }
     if (!url) { note.textContent = 'No multiplayer server for this page · open the server\'s own link to fly online'; return; }
-    const u = new URL(location.pathname, location.href); // no old query: no ?sp, ?bedroom or ?autostart
+    const u = new URL(location.pathname, location.href); // no old query: no ?sp, ?toybox or ?autostart
     u.searchParams.set('mp', m.id);
     if (window.__vpSeed != null) u.searchParams.set('seed', window.__vpSeed);
-    if (m.arena) u.searchParams.set('map', m.arena[MAP]);
+    if (m.arena) u.searchParams.set('map', m.arena[HERE]);
     offBackGuard(() => location.replace(u.href));
 }
 
@@ -140,7 +142,7 @@ function chooseMap(kind, place = PLACE.id) {
     if (kind === MAP && place === PLACE.id) return;
     const u = new URL(location.href);
     u.searchParams.delete('bedroom'); u.searchParams.delete('toybox');
-    if (kind === 'bedroom') u.searchParams.set('bedroom', ''); else if (kind === 'toybox') u.searchParams.set('toybox', place);
+    if (kind === 'toybox') u.searchParams.set('toybox', place);
     u.searchParams.delete('autostart');
     if (window.__vpSeed != null) u.searchParams.set('seed', window.__vpSeed);
     offBackGuard(() => location.replace(u.href));

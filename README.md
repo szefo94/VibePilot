@@ -56,7 +56,7 @@ Development checks (Node 24 LTS, run `npm install` once for ESLint and the brows
 | `npm run lint` | ESLint over `src/`, `scripts/`, `tests/` |
 | `npm run bench` | Performance benchmark in a real browser (see [Performance Tooling](#performance-tooling)) |
 | `npm run bench:startup` | Startup bench: time to the first frame and to playable (see [Performance Tooling](#performance-tooling)) |
-| `npm run test:toybox-browser` | The Toybox missions: menu, a scripted pilot flying all three, results and stars, phone layout (`tests/toybox-browser.mjs`; `BROWSER_PATH` as below). |
+| `npm run test:toybox-browser` | The Toybox missions: menu, a scripted pilot flying all four, results and stars, phone layout (`tests/toybox-browser.mjs`; `BROWSER_PATH` as below). |
 | `npm run test:browser` | Headless regression probes for the review fixes (`tests/browser-probes.mjs`). Set `BROWSER_PATH` to a Chrome/Brave/Edge executable, or run `npx playwright-core install chromium` once. Pass probe names to run a subset. |
 
 ## Performance Tooling
@@ -408,8 +408,8 @@ In both cases pick an activation that suits you, for example "right trackpad tou
 ### Menus & Settings
 
 - **Start menu:** the world is generated behind it, but nothing moves or fires until **Start**. Three steps (`ui/startFlow.js`):
-  1. **Map** — the Islands (any seed: ◀ ▶, 🎲, or type one), the Bedroom arena, or the **Toybox**: three small childhood places with a mission of a few minutes in each, one to three stars for time against target.
-  2. **Mode** — what that map has. Solo: **Conquest** and **Plot** (Freaky mode's monster story) on the islands, **Free flight** in the Bedroom. Online rooms: TDM, capture the flag, co-op, PvP, shared skies, rotation — choosing one opens the server's room picker with that mode and map preselected. The Plot is never a room mode.
+  1. **Map** — the Islands (any seed: ◀ ▶, 🎲, or type one), or the **Toybox**: four small places from childhood with a mission of a few minutes in each, one to three stars for time against target.
+  2. **Mode** — what that map has. Solo: **Conquest** and **Plot** (Freaky mode's monster story) on the islands, a **Mission** in each Toybox place. Online rooms: TDM, capture the flag, co-op, PvP, shared skies, rotation — choosing one opens the server's room picker with that mode and map preselected. Capture the flag can also be played in the gamer's bedroom (choose it on the Toybox map). The Plot is never a room mode.
   3. **Fly** — the difficulty and Start. A gamepad's Start flies the choices shown from any step; `Enter` activates the focused button (Next → the mode in use → Start: three presses to fly).
 
   A multiplayer room page opens on the last step only: the room has already chosen the map and the mode. The menu also lists the controls and your best score.
