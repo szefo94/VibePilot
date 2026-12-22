@@ -22,6 +22,10 @@
     <link rel="modulepreload" href="src/ui/rivalHud.js">
     <link rel="modulepreload" href="src/state.js">
     <link rel="modulepreload" href="src/core/scene.js">
+    <link rel="modulepreload" href="src/core/quality.js">
+    <link rel="modulepreload" href="src/core/batches.js">
+    <link rel="modulepreload" href="src/effects/particles.js">
+    <link rel="modulepreload" href="src/core/offSeed.js">
     <link rel="modulepreload" href="src/core/scratch.js">
     <link rel="modulepreload" href="src/ui/dom.js">
     <link rel="modulepreload" href="src/player/plane.js">
@@ -54,6 +58,7 @@
     <link rel="modulepreload" href="src/ui/motionIndicator.js">
     <link rel="modulepreload" href="src/entities/civilians.js">
     <link rel="modulepreload" href="src/game/hooks.js">
+    <link rel="modulepreload" href="src/game/chatter.js">
     <link rel="modulepreload" href="src/career/career.js">
     <link rel="modulepreload" href="src/ui/phoneGuard.js">
     <link rel="modulepreload" href="src/ui/firstFlightHint.js">
@@ -66,11 +71,12 @@
     <link rel="modulepreload" href="src/world/solidWorld.js">
     <link rel="modulepreload" href="src/sim/planeContact.js">
     <link rel="modulepreload" href="src/entities/rival.js">
+    <link rel="modulepreload" href="src/effects/colorMode.js">
     <link rel="modulepreload" href="src/core/meshkit.js">
     <link rel="modulepreload" href="src/entities/models.js">
     <link rel="modulepreload" href="src/effects/fire.js">
     <link rel="modulepreload" href="src/core/utils.js">
-    <link rel="modulepreload" href="src/combat/resources.js">
+    <link rel="modulepreload" href="src/effects/shake.js">
     <link rel="modulepreload" href="src/entities/collectibles.js">
     <link rel="modulepreload" href="src/entities/tubes.js">
     <link rel="modulepreload" href="src/combat/partBoxes.js">
@@ -87,7 +93,6 @@
     <link rel="modulepreload" href="src/ui/labels.js">
     <link rel="modulepreload" href="src/entities/bases.js">
     <link rel="modulepreload" href="src/entities/obstacles.js">
-    <link rel="modulepreload" href="src/effects/colorMode.js">
     <link rel="modulepreload" href="src/ui/touch.js">
     <link rel="modulepreload" href="src/combat/weapons.js">
     <link rel="modulepreload" href="src/controls/schema.js">
@@ -102,6 +107,8 @@
     <link rel="modulepreload" href="src/ai.js">
     <link rel="modulepreload" href="src/combat/collision.js">
     <link rel="modulepreload" href="src/combat/projectiles.js">
+    <link rel="modulepreload" href="src/world/water.js">
+    <link rel="modulepreload" href="src/world/forests.js">
     <link rel="modulepreload" href="src/career/catalog.js">
     <link rel="modulepreload" href="src/career/save.js">
     <link rel="modulepreload" href="src/controls/assist.js">
@@ -114,6 +121,7 @@
     <link rel="modulepreload" href="src/combat/hitShapes.js">
     <link rel="modulepreload" href="src/effects/projectileModels.js">
     <link rel="modulepreload" href="src/combat/hits.js">
+    <link rel="modulepreload" href="src/combat/resources.js">
     <link rel="modulepreload" href="src/combat/enemyBullets.js">
     <link rel="modulepreload" href="src/sim/aceMissile.js">
     <link rel="modulepreload" href="src/sim/ace.js">
@@ -125,6 +133,7 @@
     <link rel="modulepreload" href="src/ui/hangar.js">
     <link rel="modulepreload" href="src/ui/motion.js">
     <link rel="modulepreload" href="src/ui/presetChooser.js">
+    <link rel="modulepreload" href="src/player/exhaust.js">
     <link rel="modulepreload" href="src/combat/spatialGrid.js">
     <link rel="modulepreload" href="src/game/safeSpawn.js">
     <link rel="modulepreload" href="src/player/paint.js">
@@ -182,9 +191,9 @@
         Y: <span id="pos-y">0</span><br>
         Z: <span id="pos-z">0</span><br>
         <strong>Rotation:</strong><br>
-        HDG: <span id="rot-hdg">0</span>°<br>
-        PCH: <span id="rot-pch">0</span>°<br>
-        BNK: <span id="rot-bnk">0</span>°<br>
+        HDG: <span id="rot-hdg">0°</span><br>
+        PCH: <span id="rot-pch">0°</span><br>
+        BNK: <span id="rot-bnk">0°</span><br>
         <strong>Angular Rates:</strong>
         <div class="rate-row"><div class="rate-track"><div id="rate-pitch-neg" class="rate-fill rate-fill-neg"></div></div><span class="rate-label">P</span><div class="rate-track"><div id="rate-pitch-pos" class="rate-fill"></div></div><span class="rate-val" id="rate-pitch-val">+0.000</span></div>
         <div class="rate-row"><div class="rate-track"><div id="rate-roll-neg"  class="rate-fill rate-fill-neg"></div></div><span class="rate-label">R</span><div class="rate-track"><div id="rate-roll-pos"  class="rate-fill"></div></div><span class="rate-val" id="rate-roll-val">+0.000</span></div>
@@ -343,6 +352,21 @@
         </details>
         <details class="settings-group" id="settings-display">
             <summary>Display</summary>
+            <label><span>Graphics</span>
+                <select data-setting="graphics">
+                    <option value="auto">Auto — fits this device, adapts the resolution</option>
+                    <option value="low">Low — fastest</option>
+                    <option value="medium">Medium — waves and woods</option>
+                    <option value="high">High — sun shadows, dense forests</option>
+                </select>
+            </label>
+            <label><span>Frame limit (lower saves battery and heat)</span>
+                <select data-setting="frameLimit">
+                    <option value="off">Off — as fast as the display</option>
+                    <option value="60">60 fps</option>
+                    <option value="30">30 fps</option>
+                </select>
+            </label>
             <label><span>Reduced motion (still tubes and hearts, calmer zoom and alerts)</span>
                 <select data-setting="reducedMotion">
                     <option value="auto">Auto — follow the system</option>

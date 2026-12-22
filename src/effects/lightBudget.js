@@ -9,6 +9,7 @@
  */
 import { scene } from '../core/scene.js';
 import { markShared } from '../core/utils.js';
+import { batch, unbatch } from '../core/batches.js';
 import { plane } from '../player/plane.js';
 
 export const LIGHT_BUDGET = 4;
@@ -28,7 +29,7 @@ let paused = false;
 
 /** Register a searchlight; returns the virtual light whose color/intensity game code may change. */
 export function createVirtualLight(color, intensity, distance, x, y, z) {
-    const glow = new THREE.Mesh(glowGeo, new THREE.MeshBasicMaterial({ color }));
+    const glow = batch(new THREE.Mesh(glowGeo, new THREE.MeshBasicMaterial({ color })), { range: 1500 });
     glow.position.set(x, y, z);
     scene.add(glow);
     const light = { isVirtualLight: true, color: new THREE.Color(color), intensity, distance, position: new THREE.Vector3(x, y, z), glow, distSq: 0 };
@@ -42,6 +43,7 @@ export function removeVirtualLight(light) {
     const i = virtualLights.indexOf(light);
     if (i > -1) virtualLights.splice(i, 1);
     scene.remove(light.glow);
+    unbatch(light.glow);
     light.glow.material.dispose();
 }
 

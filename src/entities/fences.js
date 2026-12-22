@@ -19,6 +19,8 @@ import { _fenceRegistry, _flagMeshes, baseMarkers } from './registry.js';
 import { disposeGroup, markShared } from '../core/utils.js';
 import { createVirtualLight, removeVirtualLight } from '../effects/lightBudget.js';
 import { bake, kitMaterial, part } from '../core/meshkit.js';
+import { batch, mergeStatic } from '../core/batches.js';
+import { offSeed } from '../core/offSeed.js';
 import { plane } from '../player/plane.js';
 import { triggerGameOver } from '../game/gameOver.js';
 import { roomHold, solidWorld } from '../world/solidWorld.js';
@@ -35,6 +37,7 @@ const FENCE = Object.freeze({
     height: 4.4,
     gateWidth: 18,
     towerTop: 16.5,
+    drawRange: 1500, linkRange: 900, // the chain link is thinner than a pixel long before the posts are
     alertAltitude: 70, // above the compound's ground: lower than this inside the fence trips the alarm
 });
 
@@ -48,6 +51,8 @@ const chainLinkTexture = markShared((() => {
     return t;
 })());
 const flagMat = new THREE.MeshBasicMaterial({ color: 0xcc2200, side: THREE.DoubleSide });
+// What is drawn for every gate's pole and flag (core/batches.js); each gate still owns a geometry like it
+const [poleGeo, flagGeo] = offSeed(() => [new THREE.CylinderGeometry(0.1, 0.1, 3.4, 5), new THREE.PlaneGeometry(3.5, 1.8)]);
 const COL = { steel: 0x7d7f78, darkSteel: 0x4a4c48, wood: 0x6b5236, roof: 0x3f4a35, lamp: 0xe8e0b0, red: 0xb3261e, white: 0xe8e4da, cream: 0xcfc6a8, window: 0x223038, sand: 0xa89668 };
 const CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
 
@@ -149,6 +154,10 @@ export function buildBaseFences() {
             }
             for (let k = 0; k < n; k += FENCE.chunkPanels) buildSection(posts.slice(k, k + FENCE.chunkPanels + 1), dx, dz, reg, frameMat, meshMat);
         }
+        // The whole wire is two draw calls: every section's frame in one mesh, every section's chain link in another
+        const sections = reg.posts.map(p => p.mesh.children);
+        const frames = mergeStatic(sections.map(c => c[0]), { range: FENCE.drawRange }), links = mergeStatic(sections.map(c => c[1]).filter(Boolean), { range: FENCE.linkRange, castShadow: false });
+        for (const p of reg.posts) p.touch = () => { frames?.touch(); links?.touch(); };
         // Watchtowers at the corners that stand on land
         for (const [x, z] of corners) if (onLand(x, z)) buildTower(x, z, bm, reg, frameMat, P);
         buildGate(corners[gateEdge], corners[(gateEdge + 1) % 4], R, reg, frameMat);
@@ -197,7 +206,7 @@ function buildSection(posts, dx, dz, reg, frameMat, meshMat) {
 /** A corner watchtower with a sweeping searchlight (range 90 — the airport control-tower lights use 140). */
 function buildTower(x, z, bm, reg, frameMat, P) {
     const y = heightAt(x, z);
-    const m = new THREE.Mesh(towerGeo, frameMat);
+    const m = batch(new THREE.Mesh(towerGeo, frameMat));
     m.position.set(x, y, z); m.rotation.y = Math.atan2(x - P.cx, z - P.cz); // searchlight side faces out
     scene.add(m);
     const slY = y + 13.3;
@@ -216,7 +225,7 @@ function buildGate([ax, az], [bx, bz], R, reg, frameMat) {
     const len = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / len, dz = (bz - az) / len;
     const ol = Math.hypot(mx - R.cx, mz - R.cz), ox = (mx - R.cx) / ol, oz = (mz - R.cz) / ol; // outward
     const along = Math.atan2(dx, dz), half = FENCE.gateWidth / 2, gy = heightAt(mx, mz), start = reg.posts.length;
-    const add = (geo, x, z, ry, y = gy) => { const m = new THREE.Mesh(geo, frameMat); m.position.set(x, y, z); m.rotation.y = ry; scene.add(m); reg.posts.push({ mesh: m, worldPos: new THREE.Vector3(x, y + 2, z) }); };
+    const add = (geo, x, z, ry, y = gy) => { const m = batch(new THREE.Mesh(geo, frameMat)); m.position.set(x, y, z); m.rotation.y = ry; scene.add(m); reg.posts.push({ mesh: m, worldPos: new THREE.Vector3(x, y + 2, z) }); };
     add(gatePillarGeo, mx - dx * half, mz - dz * half, along);
     add(gatePillarGeo, mx + dx * half, mz + dz * half, along);
     add(boomGeo, mx - dx * half, mz - dz * half, along, gy + 3.1);                 // pivots at one pillar, spans the gap
@@ -225,8 +234,8 @@ function buildGate([ax, az], [bx, bz], R, reg, frameMat) {
     add(sandbagWallGeo, mx + ox * 20 + dx * 4, mz + oz * 20 + dz * 4, along + Math.PI / 2);
     // Flag over the gate (main.js turns it with the wind)
     const fp = new THREE.Group(); fp.position.set(mx + dx * half, gy + 9.5, mz + dz * half);
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 3.4, 5), frameMat); pole.position.y = -1.7;
-    const flag = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 1.8), flagMat.clone()); flag.position.set(1.75, -0.9, 0);
+    const pole = batch(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 3.4, 5), frameMat), { geometry: poleGeo, range: 900 }); pole.position.y = -1.7;
+    const flag = batch(new THREE.Mesh(new THREE.PlaneGeometry(3.5, 1.8), flagMat.clone()), { geometry: flagGeo, range: 900 }); flag.position.set(1.75, -0.9, 0);
     fp.add(pole, flag); scene.add(fp);
     reg.posts.push({ mesh: fp, worldPos: fp.position.clone() });
     _flagMeshes.push({ mesh: fp });
@@ -290,6 +299,18 @@ export function _damageFenceNear(pos, radius) {
     }
 }
 
+const _lean = new THREE.Matrix4(), _leanEuler = new THREE.Euler();
+/**
+ * Lean a fence section about its foot. Its vertices are in world coordinates (its mesh sits at the world's origin), so
+ * turning the mesh itself would swing it away across the island.
+ */
+function leanSection(p, rx, rz) {
+    const { x, y, z } = p.worldPos, foot = y - FENCE.height / 2;
+    _lean.makeTranslation(x, foot, z).multiply(new THREE.Matrix4().makeRotationFromEuler(_leanEuler.set(rx, 0, rz))).multiply(new THREE.Matrix4().makeTranslation(-x, -foot, -z));
+    for (const piece of p.mesh.children) piece.geometry.attributes.position.applyMatrix4(_lean); // a view into the merged mesh
+    p.touch();
+}
+
 // F10: scorch and sag the compound as its base loses units
 export function _updateFenceDamageState(bmId) {
     const reg = _fenceRegistry[bmId];
@@ -302,8 +323,9 @@ export function _updateFenceDamageState(bmId) {
         if (p.mesh.isVirtualLight) return;
         p.mesh.traverse(child => { if (child.isMesh && child.material?.color && !child.material.map) child.material.color.copy(tint); });
         if (!p.tiltApplied && dmg > 0.15 && Math.random() < dmg * 0.2) {
-            p.mesh.rotation.z += (Math.random() - 0.5) * 0.3 * dmg;
-            p.mesh.rotation.x += (Math.random() - 0.5) * 0.2 * dmg;
+            const rz = (Math.random() - 0.5) * 0.3 * dmg, rx = (Math.random() - 0.5) * 0.2 * dmg;
+            if (p.touch) leanSection(p, rx, rz);
+            else { p.mesh.rotation.z += rz; p.mesh.rotation.x += rx; }
             p.tiltApplied = true;
         }
     });

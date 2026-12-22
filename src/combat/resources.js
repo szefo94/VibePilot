@@ -28,14 +28,6 @@ export function _createMissileMesh() {
     g.add(glow);
     return g;
 }
-export const _missileTrailGeo = markShared(new THREE.SphereGeometry(0.18, 4, 3));
-export const _missileTrailMat = markShared(new THREE.MeshBasicMaterial({ color: 0xffaa44, transparent: true }));
-// --- Napalm fire particle resources ---
-export const _napalmFireGeo = markShared(new THREE.SphereGeometry(1.5, 6, 4));
-export const _napalmFireMat = markShared(new THREE.MeshBasicMaterial({ color: 0xff5500, transparent: true }));
-// --- Flare particle resources ---
-export const _flarePGeo = markShared(new THREE.SphereGeometry(0.5, 6, 4));
-export const _flarePMatBase = markShared(new THREE.MeshBasicMaterial({ color: 0xffdd55, transparent: true }));
 // --- Napalm resources ---
 export const napalmPatchMat = markShared(new THREE.MeshBasicMaterial({ color: 0xff4400, transparent: true, opacity: 0.65 }));
 // --- Napalm cluster resources (50-orb scatter redesign) ---
@@ -48,7 +40,6 @@ export const bombRadius = 1.5;
 export const _bombBodyGeo = markShared((() => { const g = new THREE.CylinderGeometry(0.7, 0.9, 3.2, 8); g.rotateX(Math.PI / 2); return g; })());
 export const _bombNoseGeo = markShared((() => { const g = new THREE.ConeGeometry(0.7, 1.8, 8); g.rotateX(-Math.PI / 2); g.translate(0, 0, 2.5); return g; })());
 export const _bombFinGeo  = markShared(new THREE.BoxGeometry(0.12, 1.4, 0.7));
-export const explosionGeometry = markShared(new THREE.SphereGeometry(1, 16, 16));
-// --- Explosion material pool (§3.3) — eliminates material.clone() per explosion ---
-export const _expMatPool = [];
-for (let _i = 0; _i < 12; _i++) _expMatPool.push(new THREE.MeshBasicMaterial({ color: 0xffa500, transparent: true, opacity: 0.8 }));
+// The explosion spheres, trail puffs and flashes that effects/particles.js replaced took 21 uuids of four draws each from
+// the seeded stream at load. The draws stay, so every ?seed= still gives the map it always gave (core/offSeed.js).
+for (let i = 0; i < 21 * 4; i++) Math.random();

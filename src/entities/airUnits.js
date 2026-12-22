@@ -1,5 +1,5 @@
 /** Air unit visuals, factory, squadron spawners, interceptor waves and legacy fighters. */
-import { AIR_UNIT_TYPES, MAP_BOUNDARY, ceilingLevel, defaultEnemyHpOffsetY, enemyColors, enemyPartHP, enemyScale, enemySpeed, groundLevel, hostileUnitShootingCooldownTime } from '../config.js';
+import { AIR_UNIT_TYPES, ELITE, MAP_BOUNDARY, ceilingLevel, defaultEnemyHpOffsetY, enemyColors, enemyPartHP, enemyScale, enemySpeed, groundLevel, hostileUnitShootingCooldownTime } from '../config.js';
 import { state } from '../state.js';
 import { scene } from '../core/scene.js';
 import { randomRange } from '../core/utils.js';
@@ -8,29 +8,32 @@ import { plane } from '../player/plane.js';
 import { airUnits, baseMarkers, basesById, enemies } from './registry.js';
 import { hoverWingNames, strikeWingNames } from './names.js';
 import { _dyingAirUnits, _dyingEnemies, createExplosion } from '../effects/effects.js';
-import { createUnitLabel, destroyLabel } from '../ui/labels.js';
+import { createUnitLabel, destroyLabel, updateUnitLabel } from '../ui/labels.js';
+import { runHooks } from '../game/hooks.js';
 import { notifyBase } from '../ui/notifications.js';
 import { awardKill } from '../game/progression.js';
 import { finaliseBase } from './bases.js';
 import { kitMaterial } from '../core/meshkit.js';
+import { batch } from '../core/batches.js';
+import { offSeed } from '../core/offSeed.js';
 import { ac130Geo, balloonGeo, fighterGeo, heliBodyGeo, heliRotorGeo, heliTailRotorGeo, tankerGeo } from './models.js';
 
 // --- Airborne Unit Visuals (models: entities/models.js) ---
 function createHelicopterVisual() {
     const outer = new THREE.Group(), g = new THREE.Group(), mat = kitMaterial();
     g.rotation.y = -Math.PI / 2;
-    const rotor = new THREE.Mesh(heliRotorGeo, mat); rotor.position.y = 2.7; rotor.userData.spinY = 0.18;
+    const rotor = batch(new THREE.Mesh(heliRotorGeo, mat)); rotor.position.y = 2.7; rotor.userData.spinY = 0.18;
     const tailPivot = new THREE.Group(); tailPivot.position.set(0.75, 1.9, -12.1); tailPivot.rotation.y = Math.PI / 2; // spin axis across the boom
-    const tailRotor = new THREE.Mesh(heliTailRotorGeo, mat); tailRotor.userData.spinZ = 0.25; tailPivot.add(tailRotor);
-    g.add(new THREE.Mesh(heliBodyGeo, mat), rotor, tailPivot); outer.add(g); return outer;
+    const tailRotor = batch(new THREE.Mesh(heliTailRotorGeo, mat)); tailRotor.userData.spinZ = 0.25; tailPivot.add(tailRotor);
+    g.add(batch(new THREE.Mesh(heliBodyGeo, mat)), rotor, tailPivot); outer.add(g); return outer;
 }
-function createBalloonVisual() { const g = new THREE.Group(); g.add(new THREE.Mesh(balloonGeo, kitMaterial({ roughness: 0.5 }))); return g; }
-function createFighterVisual() { const g = new THREE.Group(); g.add(new THREE.Mesh(fighterGeo, kitMaterial({ metalness: 0.3 }))); return g; }
-function createTankerVisual() { const g = new THREE.Group(); g.add(new THREE.Mesh(tankerGeo, kitMaterial({ metalness: 0.3 }))); return g; }
+function createBalloonVisual() { const g = new THREE.Group(); g.add(batch(new THREE.Mesh(balloonGeo, kitMaterial({ roughness: 0.5 })))); return g; }
+function createFighterVisual() { const g = new THREE.Group(); g.add(batch(new THREE.Mesh(fighterGeo, kitMaterial({ metalness: 0.3 })))); return g; }
+function createTankerVisual() { const g = new THREE.Group(); g.add(batch(new THREE.Mesh(tankerGeo, kitMaterial({ metalness: 0.3 })))); return g; }
 function createAC130Visual() {
     const outer = new THREE.Group(), g = new THREE.Group();
     g.rotation.y = -Math.PI / 2;
-    g.add(new THREE.Mesh(ac130Geo, kitMaterial())); outer.add(g); return outer;
+    g.add(batch(new THREE.Mesh(ac130Geo, kitMaterial()))); outer.add(g); return outer;
 }
 
 // --- Air Unit Factory & Destruction ---
@@ -113,12 +116,23 @@ export function spawnStrikeWing(cx, cz) {
     }
     finaliseBase(bm, startIdx, airUnits, 500);
 }
+/** How many of a wave's fighters are elites: none in the first, one in waves 2 and 3, two in 4 and 5, three from then on. */
+export const elitesInWave = wave => (wave < ELITE.fromWave ? 0 : Math.min(ELITE.most, Math.floor(wave / 2)));
+/** An elite: gold, tougher, much faster, fires more often and weaves while it comes in (ai.js); worth more XP. */
+function makeElite(au) {
+    au.elite = true; au.fireInterval = ELITE.fireInterval;
+    au.hp = au.maxHp = Math.round(au.maxHp * ELITE.hp); au.xpValue *= ELITE.xp;
+    au.interceptSpeed *= ELITE.speed; au.velocity.multiplyScalar(ELITE.speed);
+    au.group.traverse(o => { if (o.isMesh) o.material.color.setHex(ELITE.color); });
+    Object.assign(au.label, { name: 'Elite', maxHp: au.maxHp }); updateUnitLabel(au.label, au.hp);
+}
 export function spawnInterceptors() {
     state._interceptorWave++;
     const count = Math.min(2 + state._interceptorWave, 6); // 3, 4, 5, 6 … cap at 6
+    const elites = elitesInWave(state._interceptorWave);
     const warnEl = document.createElement('div');
     warnEl.style.cssText = 'position:fixed;top:22%;left:50%;transform:translateX(-50%);color:#ff4455;font:bold 18px monospace;letter-spacing:3px;z-index:500;pointer-events:none;text-shadow:0 0 12px #ff0000;';
-    warnEl.textContent = `⚠ INTERCEPTORS INBOUND — WAVE ${state._interceptorWave} (${count} fighters)`;
+    warnEl.textContent = `⚠ INTERCEPTORS INBOUND — WAVE ${state._interceptorWave} (${count} fighters${elites ? `, ${elites} ELITE` : ''})`;
     document.body.appendChild(warnEl);
     setTimeout(() => warnEl.remove(), 4000);
     for (let _ii = 0; _ii < count; _ii++) {
@@ -137,9 +151,13 @@ export function spawnInterceptors() {
         au.velocity = _sv1.clone();
         au.isInterceptor = true;
         au.interceptSpeed = _ispd;
+        if (_ii < elites) makeElite(au);
         airUnits.push(au);
     }
+    runHooks('interceptors', state._interceptorWave, count, elites);
 }
+// What is drawn for the parts of every legacy fighter (core/batches.js); each fighter still owns geometries like these for its hits
+const legacyPartGeos = offSeed(() => [new THREE.CylinderGeometry(.4, .5, 3, 10).rotateX(Math.PI / 2), new THREE.BoxGeometry(5, .2, 1), new THREE.BoxGeometry(5, .2, 1), new THREE.BoxGeometry(.2, 1.5, 1)]);
 export function spawnSingleEnemy() {
     const l = { id: THREE.MathUtils.generateUUID(), parts: [], velocity: new THREE.Vector3(), label: null, hpOffsetY: defaultEnemyHpOffsetY, type: "unknown", boundingBox: new THREE.Box3(), partLocalBoxes: null };
     const c = enemyColors[~~(Math.random() * enemyColors.length)], mat = new THREE.MeshStandardMaterial({ color: c }), lvl = ~~randomRange(1, 4);
@@ -160,7 +178,7 @@ export function spawnSingleEnemy() {
         const h = perPartHp + (pi === 0 ? extraHp : 0);
         p.position.add(cP); p.scale.set(enemyScale, enemyScale, enemyScale);
         p.userData = { type: "enemy_part", hp: h, logicalEnemyId: l.id, collisionRadius: enemyScale };
-        scene.add(p);
+        scene.add(batch(p, { geometry: legacyPartGeos[pi] }));
     });
     l.velocity.set(Math.random() > .5 ? enemySpeed : -enemySpeed, 0, Math.random() > .5 ? enemySpeed : -enemySpeed);
     l.label = createUnitLabel("Fighter", lvl, totalHp, totalHp); scene.add(l.label.sprite);

@@ -42,7 +42,7 @@
  * Nothing three.js is built when this module loads (a uuid drawn then would shift a seeded map): the greybox is built on
  * the first enterRoom, which by construction comes after worldReady.
  */
-import { scene } from '../../core/scene.js';
+import { holdShadows, scene } from '../../core/scene.js';
 import { disposeGroup } from '../../core/utils.js';
 import { _fenceRegistry, _flagMeshes, airUnits, baseMarkers, basesById, bombs, bullets, collectibles, enemies, groundUnits, markers, missiles, napalmBombs, napalmPatches, obstacles } from '../../entities/registry.js';
 import { tubes } from '../../entities/tubes.js';
@@ -157,6 +157,7 @@ export function enterRoom(arena, { now = Date.now } = {}) {
     pauseLightBudget(true); // no island searchlight lends a real light to the room
     pauseFires(true);       // no island building burns in the room: its flames are not parked with it, and its fire would tick on
     setWaterVisible(false); // the sea plane lies half a unit over the floor
+    holdShadows(true);
     holdSky(ROOM_SKY);      // fog, background and no dome
     plan ??= bakeFloorPlan(arena); // the row enterRoom was given, never a descriptor off the wire
     setMinimapLayer(plan);  // the minimap shows the room's floor plan, not the islands' relief
@@ -176,6 +177,7 @@ export function leaveRoom() {
     setSolidWorld(null);
     setGroundOverride(null);
     setRoomHold(true);
+    holdShadows(false);
     holdSky(null);
     setWaterVisible(true);
     pauseLightBudget(false);

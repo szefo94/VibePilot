@@ -74,6 +74,7 @@ export function notifyBase(baseId) { // (§2.2) unified signature — pass baseI
         if (!quiet) { // the bonus belongs to whoever eliminated it
             showNotification(`◆ ${bm.name} ELIMINATED  +${bm.bonusXp} XP`, true);
             showCongratsBanner(bm.name);
+            runHooks('baseDown', bm);
             if (!state.isGameOver) { addXP(bm.bonusXp); state.score += Math.floor(bm.bonusXp / 2); scoreElement.textContent = state.score; }
         }
         bm.eliminated = true; addToConqueredPanel(bm.name);

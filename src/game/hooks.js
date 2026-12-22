@@ -16,6 +16,8 @@
  *                            detail holds live/scratch vectors — read them immediately, don't keep them
  *   playerKill  (target, weapon, kind)  a rewarded kill by this player, after it is applied: kind 'unit' | 'ace'
  *                            (combat/hits.js; not for remote-applied hits or an ace's kills) — career stats listen
+ *   interceptors (wave, count, elites)  a wave of interceptors was launched at the player (entities/airUnits.js)
+ *   baseDown    (base)       the last unit of a base or wing was destroyed by this player (ui/notifications.js)
  *   gameOver    ({ victory, aces })  a single-player run ended: shot down or mission complete; aces = aces downed
  *                            on this page so far (game/gameOver.js)
  *   cosmeticsChanged (cosmetics)  the Hangar saved a new look for the pilot (ui/hangar.js, 03-06)

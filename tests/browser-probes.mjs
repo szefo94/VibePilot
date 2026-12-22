@@ -111,11 +111,13 @@ const SETTINGS_AUDIT = [
     { key: 'freakyMode', def: false, to: true, by: 'check', was: 'false/true', now: 'true/false' },     // the start menu's Plot / Conquest mode cards
     { key: 'timeOfDay', def: 'day', to: 'night', by: 'select', was: 'day', now: 'night' },               // world/sky.js timeOfDay()
     // Display
+    { key: 'graphics', def: 'auto', to: 'low', by: 'select', was: 'auto', now: 'low' },                    // core/quality.js quality(), or 'auto'
+    { key: 'frameLimit', def: 'off', to: '60', by: 'select', was: [true, true], now: [true, false] },      // core/quality.js frameDue: a frame, and another 4 ms after it
     { key: 'reducedMotion', def: 'auto', to: 'on', by: 'select', was: 'false/false', now: 'true/true' }, // body.reduced-motion / reducedMotion()
     { key: 'cameraView', def: 'normal', to: 'close', by: 'select', was: 'normal', now: 'close' },        // what player/camera.js reads every frame (the offsets: probe padDpad)
     { key: 'radarRange', def: 'normal', to: 'far', by: 'select', was: 'normal', now: 'far' },            // what ui/minimap.js reads at every redraw
     { key: 'promptStyle', def: 'auto', to: 'nintendo', by: 'select', was: 'xbox', now: 'nintendo' },     // controls/inputMode.js promptStyleNow()
-    { key: 'showReferencePanels', def: true, to: false, by: 'check', was: true, now: false },            // #instructions is displayed
+    { key: 'showReferencePanels', def: false, to: true, by: 'check', was: false, now: true },            // #instructions is displayed
     // Controls
     { key: 'mouseSteering', def: true, to: false, by: 'check', inFlight: true, was: 'block', now: 'none' }, // #steer-cursor while flying
     { key: 'invertPitch', def: false, to: true, by: 'check', was: -1, now: 1 },                          // sign of the pitch rate after one step with the pitch-up key held
@@ -146,6 +148,7 @@ const AUDIT_PAGE = async () => {
     const S = await import('./src/core/settings.js'), { state } = await import('./src/state.js'), { DIFFICULTY_PRESETS } = await import('./src/config.js');
     const audio = await import('./src/audio.js'), sky = await import('./src/world/sky.js'), mode = await import('./src/controls/inputMode.js');
     const rival = await import('./src/entities/rival.js'), hint = await import('./src/ui/firstFlightHint.js');
+    const quality = await import('./src/core/quality.js'); let pace = 0;
     const { keys, _gpAxes } = await import('./src/input.js'), { updatePhysics } = await import('./src/player/flight.js');
     const heard = [];
     S.onSettingChange((key, value) => heard.push([key, value]));
@@ -167,6 +170,8 @@ const AUDIT_PAGE = async () => {
         freakyMode: () => ['plot', 'conquest'].map(m => document.querySelector(`#start-menu [data-action="mode"][data-value="${m}"]`)?.getAttribute('aria-pressed')).join('/'), // the start menu's Plot / Conquest cards
         timeOfDay: () => sky.timeOfDay(),
         reducedMotion: () => `${document.body.classList.contains('reduced-motion')}/${S.reducedMotion()}`,
+        graphics: () => (S.settings.graphics === 'auto' ? 'auto' : quality.quality().name),
+        frameLimit: () => { const at = performance.now() + 1e6 * ++pace; return [quality.frameDue(at), quality.frameDue(at + 4)]; },
         cameraView: () => S.settings.cameraView,
         radarRange: () => S.settings.radarRange,
         promptStyle: () => mode.promptStyleNow(),
@@ -1463,7 +1468,7 @@ const probes = {
         });
         const shown = () => page.evaluate(() => !document.getElementById('settings-dialog').hidden);
         const fits = f => f.firstScreen && f.open.sound && f.open.game && !f.open.display && f.folded <= 0 && f.unfolded <= 0 && f.lost.length === 0
-            && f.settings === 13 && f.fields >= 26 && f.headers.length === 4 && f.headers.every(h => h >= 40) && f.done;
+            && f.settings === 15 && f.fields >= 28 && f.headers.length === 4 && f.headers.every(h => h >= 40) && f.done;
 
         await worldReady(page);
         await openSettings();
@@ -2223,6 +2228,141 @@ const probes = {
             let helpersLeft = 0; scene.traverse(o => { if (o.userData.debugHelper) helpersLeft++; });
             THREE.Box3Helper = Original;
             return { afterOn, afterMore, disposed, helpersLeft, pass: afterOn > 0 && afterMore === afterOn && helpersLeft === 0 && disposed === made };
+        });
+    },
+    // Instanced drawing (core/batches.js): the copies follow the units — tinted, hidden, destroyed — and far fewer draw calls than units
+    async batches(page) {
+        await worldReady(page);
+        return page.evaluate(async () => {
+            const { state } = await import('./src/state.js'), { scene, camera, gfxRoot, renderer } = await import('./src/core/scene.js');
+            const { groundUnits } = await import('./src/entities/registry.js'), { updateBatches, batchStats } = await import('./src/core/batches.js');
+            const { killGroundUnit } = await import('./src/entities/groundUnits.js'), { updateEffects } = await import('./src/effects/effects.js');
+            state.isPaused = true;
+            await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+            const tank = groundUnits.find(u => u.userData.type === 'tank'), hull = tank.children[0], p = tank.getWorldPosition(new THREE.Vector3());
+            const drawn = () => { // is there a copy exactly where the hull is, and of which colour?
+                camera.position.copy(p).add(new THREE.Vector3(0, 20, 40)); camera.lookAt(p); camera.updateMatrixWorld(); scene.updateMatrixWorld(); updateBatches(camera, false);
+                const m = gfxRoot.children.find(o => o.isInstancedMesh && o.geometry === hull.geometry), at = new THREE.Matrix4(), c = new THREE.Color();
+                if (m.visible) for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, at); if (at.elements.every((v, k) => Math.abs(v - hull.matrixWorld.elements[k]) < 1e-3)) { m.getColorAt(i, c); return c.getHexString(); } }
+                return null;
+            };
+            const plain = drawn();
+            hull.material.color.setHex(0xff0000); const tinted = drawn();
+            tank.visible = false; const hidden = drawn(); tank.visible = true;
+            tank.position.x += 5; p.x += 5; const moved = drawn();
+            killGroundUnit(tank); for (let i = 0; i < 80; i++) updateEffects(1);
+            const dead = drawn();
+            const skipped = !hull.layers.test(camera.layers);
+            return { plain, tinted, hidden, moved, dead, skipped, stats: batchStats(), calls: renderer.info.render.calls, units: groundUnits.length,
+                pass: plain === 'ffffff' && tinted === 'ff0000' && hidden === null && moved === 'ff0000' && dead === null && skipped && renderer.info.render.calls < 300 };
+        });
+    },
+    // A fence section is part of one merged mesh: hit, it leaves the picture; leaning, it stays where it stands
+    async mergedFences(page) {
+        await worldReady(page);
+        return page.evaluate(async () => {
+            const { state } = await import('./src/state.js'), { _fenceRegistry } = await import('./src/entities/registry.js');
+            const { _damageFenceNear, _updateFenceDamageState } = await import('./src/entities/fences.js');
+            state.isPaused = true;
+            const frames = n => new Promise(r => { let i = 0; const f = () => (++i >= n ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); });
+            for (let i = 0; i < 100 && !Object.keys(_fenceRegistry).length; i++) await frames(2);
+            await frames(3);
+            const reg = Object.values(_fenceRegistry).find(r => r.posts.filter(p => p.touch).length > 4), sections = reg.posts.filter(p => p.touch);
+            const spread = p => { const g = p.mesh.children[0].geometry; g.computeBoundingBox(); return { size: g.boundingBox.getSize(new THREE.Vector3()).length(), off: g.boundingBox.getCenter(new THREE.Vector3()).distanceTo(p.worldPos) }; };
+            const standing = spread(sections[0]);
+            _damageFenceNear(sections[0].worldPos, 1); await frames(3);
+            const gone = spread(sections[0]);
+            const random = Math.random; Math.random = () => 0.001; // every section leans
+            for (const b of reg.bases) b.alive = 0;
+            _updateFenceDamageState(reg.bases[0].id); Math.random = random;
+            const leaning = sections.slice(1).filter(p => p.tiltApplied).map(spread);
+            return { standing, gone, leaning: leaning.length, furthest: Math.max(...leaning.map(l => l.off)), pass: standing.size > 5 && gone.size < 0.01 && !reg.posts.includes(sections[0]) && leaning.length > 0 && leaning.every(l => l.off < 30) };
+        });
+    },
+    // The map comes from the seed alone, never from the graphics level: everyone in a room must stand on the same ground
+    async graphicsKeepMap(page) {
+        const seen = [];
+        for (const level of ['low', 'medium', 'high']) {
+            await page.goto(page.url().replace(/\?.*$/, `?autostart&seed=4242&graphics=${level}`), { waitUntil: 'load' });
+            await worldReady(page);
+            seen.push(await page.evaluate(async () => {
+                const { groundUnits, obstacles } = await import('./src/entities/registry.js'), { quality } = await import('./src/core/quality.js'), { forestStats } = await import('./src/world/forests.js');
+                return { level: quality().name, at: groundUnits.concat(obstacles).map(u => `${u.position.x.toFixed(2)},${u.position.z.toFixed(2)}`).join(';'), trees: forestStats().trees };
+            }));
+        }
+        const [low, medium, high] = seen;
+        return { levels: seen.map(s => s.level), trees: seen.map(s => s.trees), units: low.at.split(';').length, pass: seen.map(s => s.level).join() === 'low,medium,high' && low.at.length > 100 && low.at === medium.at && low.at === high.at && low.trees < medium.trees && medium.trees < high.trees };
+    },
+    // The map's edge turns the plane back instead of ending the run, from any angle and at full dive speed; then the pilot has it again
+    edgeTurn: Object.assign(async page => {
+        await worldReady(page);
+        return page.evaluate(async () => {
+            const { state } = await import('./src/state.js'), { plane } = await import('./src/player/plane.js'), { updatePhysics } = await import('./src/player/flight.js'), { MAP_BOUNDARY, maxSpeed } = await import('./src/config.js');
+            const { settings } = await import('./src/core/settings.js');
+            state.isPaused = true; settings.mouseSteering = false;
+            const runs = [];
+            for (const [x, z, heading] of [[1, 0.1, Math.PI / 2], [-1, 0.3, -Math.PI / 2 + 0.6], [0.2, 1, 0], [1, 1, Math.PI / 4], [-0.4, -1, Math.PI + 1.2]]) for (const speed of [maxSpeed, maxSpeed * 1.8]) {
+                plane.position.set(x * (MAP_BOUNDARY - 120), 100, z * (MAP_BOUNDARY - 120)); plane.rotation.set(0, heading, 0); state.speed = speed; state._edgeTurn = 0;
+                let far = 0, frames = 0, turned = false;
+                for (; frames < 900 && !state.isGameOver; frames++) {
+                    updatePhysics(1); far = Math.max(far, Math.abs(plane.position.x), Math.abs(plane.position.z));
+                    if (state._edgeTurn) turned = true; else if (turned) break;
+                }
+                const f = new THREE.Vector3(0, 0, 1).applyQuaternion(plane.quaternion), home = plane.position.clone().setY(0).normalize().negate();
+                runs.push({ far: Math.round(far), frames, home: +f.dot(home).toFixed(2), over: state.isGameOver, turned });
+            }
+            return { runs, pass: runs.every(r => r.turned && !r.over && r.far < MAP_BOUNDARY && r.home > 0.5 && r.frames < 600) };
+        });
+    }, { query: '?autostart&seed=4242' }),
+    // Braking in a turn tightens it and costs speed; the same turn without the brake keeps its speed
+    async highG(page) {
+        await worldReady(page);
+        return page.evaluate(async () => {
+            const { state } = await import('./src/state.js'), { plane } = await import('./src/player/plane.js'), { updatePhysics } = await import('./src/player/flight.js'), { keys } = await import('./src/input.js'), { maxSpeed } = await import('./src/config.js');
+            const { settings } = await import('./src/core/settings.js');
+            state.isPaused = true; settings.mouseSteering = false;
+            const fly = (brake, turn, speed, dt = 1) => {
+                plane.position.set(0, 120, 0); plane.quaternion.identity(); Object.assign(state, { speed, pitchRate: 0, rollRate: 0, yawRate: 0 });
+                keys.throttleDown = brake; keys.yawLeft = turn; let angle = 0; const a = new THREE.Vector3(), b = new THREE.Vector3();
+                for (let t = 0; t < 60; t += dt) { a.set(0, 0, 1).applyQuaternion(plane.quaternion); updatePhysics(dt); angle += a.angleTo(b.set(0, 0, 1).applyQuaternion(plane.quaternion)); }
+                keys.throttleDown = keys.yawLeft = false;
+                return { angle: +angle.toFixed(3), speed: +state.speed.toFixed(3) };
+            };
+            const plain = fly(false, true, maxSpeed), hard = fly(true, true, maxSpeed), braking = fly(true, false, maxSpeed), slow = fly(true, true, 0.2 * maxSpeed), slowPlain = fly(false, true, 0.2 * maxSpeed), halved = fly(true, true, maxSpeed, 0.5);
+            return { plain, hard, braking, slow, slowPlain, halved, pass: hard.angle > plain.angle * 1.25 && hard.speed < braking.speed - 0.05 && Math.abs(slow.angle - slowPlain.angle) < 0.02 && Math.abs(halved.angle - hard.angle) < 0.1 };
+        });
+    },
+    // Elite interceptors: none in the first wave, then a few; tougher, worth more, and still killed like any other
+    async elites(page) {
+        await worldReady(page);
+        return page.evaluate(async () => {
+            const { state } = await import('./src/state.js'), { airUnits } = await import('./src/entities/registry.js'), A = await import('./src/entities/airUnits.js'), { beginHits } = await import('./src/combat/hits.js');
+            state.isPaused = true; state._interceptorWave = 0;
+            const counts = [1, 2, 3, 4, 5, 6, 9].map(A.elitesInWave);
+            A.spawnInterceptors(); const first = airUnits.filter(u => u.elite).length;
+            A.spawnInterceptors(); const elite = airUnits.find(u => u.elite), other = airUnits.find(u => u.isInterceptor && !u.elite);
+            const look = { hp: elite.hp, label: elite.label.name, faster: elite.interceptSpeed > other.interceptSpeed, xp: elite.xpValue };
+            const h = beginHits('missile'); h.damage(elite, elite.hp); h.finish();
+            return { counts, first, ...look, left: airUnits.includes(elite), pass: counts.join() === '0,1,1,2,2,3,3' && first === 0 && look.hp >= 100 && look.label === 'Elite' && look.faster && look.xp >= 300 && !airUnits.includes(elite) };
+        });
+    },
+    // Particles: an explosion is drawn, dies out on the simulation's clock, never touches the map's random stream, and hangs still in a pause
+    async particles(page) {
+        await worldReady(page);
+        return page.evaluate(async () => {
+            const { state } = await import('./src/state.js'), P = await import('./src/effects/particles.js'), { plane } = await import('./src/player/plane.js'), { scene } = await import('./src/core/scene.js');
+            state.isPaused = true;
+            const random = Math.random; let drawn = 0; Math.random = () => { drawn++; return random(); };
+            const children = scene.children.length;
+            for (const size of [0.3, 1, 1.8]) P.explosion(plane.position, size);
+            Math.random = random;
+            P.drawParticles(); const born = P.particleStats();
+            await new Promise(r => setTimeout(r, 300)); const paused = P.particleStats();
+            for (let i = 0; i < 400; i++) P.updateParticles(1);
+            P.drawParticles(); const after = P.particleStats();
+            for (let i = 0; i < 200; i++) P.explosion(plane.position, 1.8);
+            P.drawParticles(); const flood = P.particleStats();
+            return { drawn, born, paused, after, flood, objects: scene.children.length - children, pass: drawn === 0 && born.alive && born.visible && paused.alive && !after.alive && !after.visible && flood.slots <= 3072 && scene.children.length === children };
         });
     },
     // #11 destroying one tank must not dispose geometry shared with other tanks

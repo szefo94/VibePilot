@@ -14,6 +14,7 @@ import { scene } from '../core/scene.js';
 import { markShared, randomRange } from '../core/utils.js';
 import { onHook } from '../game/hooks.js';
 import { collectibleGeo } from './collectibles.js';
+import { nearOnly } from '../core/batches.js';
 
 // Shared looks (one set for every tube; per-tube meshes reuse the tube's own geometry)
 const WALL_MAT = markShared(new THREE.MeshStandardMaterial({ color: 0x00ccff, emissive: 0x00505e, roughness: 0.2, metalness: 0.3, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false }));
@@ -129,7 +130,7 @@ export function spawnTube(cx, cy, cz, type = 'challenge') {
         tcm.rotation.z = Math.PI; // match regular hearts — flip upside-down ExtrudeGeometry
         tcm.position.copy(pos);
         tcm.userData = { originY: pos.y, bobPhase: Math.random() * Math.PI * 2, t: k / numTC, dy: pos.y - curve.getPoint(k / numTC).y };
-        tubeMesh.add(tcm); // rides with the tube
+        tubeMesh.add(nearOnly(tcm, 900)); // rides with the tube
         tubeCols.push(tcm);
     }
     const totalOrbs = tubeCols.length;

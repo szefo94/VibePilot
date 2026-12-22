@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+### Refresh: graphics, resource use, flight
+- **Far fewer draw calls** (`core/batches.js`): repeated parts of ground units, aircraft, collectibles and fences are drawn as instances, and fixed parts (obstacle stacks, fence sections) are merged. Same objects, same hit shapes.
+- **Graphics levels** (`core/quality.js`): Low, Medium, High and Auto in Settings → Display, with a resolution that gives way when the frame rate stays low. **Frame limit** Off / 60 / 30. Menus and pause draw at most 30 frames a second.
+- **World:** shader water with surf along the shores, terrain detail, sun shadows, forests (scenery only: nothing collides with a tree), lit clouds.
+- **Effects** (`effects/particles.js`): fire, smoke, sparks and shock rings in one draw call instead of a mesh per puff; camera shake (off with reduced motion); engine flame, wing vapour in tight turns, smoke from a badly damaged plane; ribbon trails.
+- **Flight:** a high-G turn (brake while turning), and an autopilot that turns you back at the map's edge instead of ending the run.
+- **Elite interceptors** from the second wave on: tougher, faster, weaving, worth more. **Radio chatter** from Command and the aces in single player.
+- **HUD:** lighter panels, readable unit labels, no doubled degree sign. The controls and debug panels are off by default (Settings → Display).
+- **Fixed:** a leaning fence section swung about the centre of the world instead of its own foot.
+- **Seeds are unchanged:** visual-only objects are made with `offSeed` (`core/offSeed.js`), so a `?seed=` still gives the same map at every graphics level.
+
 ### Start menu: map first, then mode
 - **Three steps** (`ui/startFlow.js`): **Map** (Islands with the seed chooser, or the Bedroom) → **Mode** (only the modes that map has) → **Fly** (difficulty, Start).
 - **Modes:** Conquest and **Plot** (Freaky mode — replaces the start menu's Freaky toggle) on the islands, Free flight in the Bedroom (the `?bedroom` fly-through, now in the menu); the online rooms go to the server's room picker with the mode, the map (capture the flag's arena) and the islands' seed carried over.

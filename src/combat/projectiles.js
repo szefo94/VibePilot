@@ -3,14 +3,15 @@ import { MAP_BOUNDARY, MISSILE_ACCEL, MISSILE_FINAL_SPEED, NAPALM_DURATION, NAPA
 import { state } from '../state.js';
 import { scene } from '../core/scene.js';
 import { _sv1, _sv2, _up3 } from '../core/scratch.js';
-import { airUnits, bombs, bullets, enemies, enemyBullets, flareParticles, groundUnits, missileTrailParticles, missiles, napalmBombs, napalmFireParticles, napalmPatches } from '../entities/registry.js';
-import { _missileTrailGeo, _missileTrailMat, _napClusterPatchGeo, _napClusterR, _napalmFireGeo, _napalmFireMat, napalmPatchMat } from './resources.js';
+import { airUnits, bombs, bullets, enemies, enemyBullets, groundUnits, missiles, napalmBombs, napalmPatches } from '../entities/registry.js';
+import { _napClusterPatchGeo, _napClusterR, napalmPatchMat } from './resources.js';
 import { _enemyBulletPool } from './enemyBullets.js';
 import { createExplosion, updateExplosions } from '../effects/effects.js';
 import { groundUnitWorldPos } from './damage.js';
 import { nearGroundUnit } from './partBoxes.js';
 import { shapeHits } from './hitShapes.js';
 import { igniteAirUnit } from '../effects/fire.js';
+import { flameLick, missileTrail } from '../effects/particles.js';
 const _bossAt = new THREE.Vector3();
 const BOMB_ON_BOSS = 2; // a bomb that bursts on a boss's body hits it twice as hard: the reward for flying over it
 /** A live boss whose body (its hit shape) is within `r` of `p` — bombs and napalm strike bosses, not just the ground. */
@@ -92,15 +93,6 @@ export function updateProjectiles(dt) {
     if (state.bombCooldown > 0) state.bombCooldown -= dt;
     updateReloads(dt);
     if (state.flareTimer   > 0) state.flareTimer -= dt;
-    // Flare angel-wing particles
-    for (let i = flareParticles.length - 1; i >= 0; i--) {
-        const fp = flareParticles[i];
-        fp.position.addScaledVector(fp.velocity, dt);
-        fp.velocity.y -= 0.001 * dt; // negligible droop — stays spread
-        fp.life -= dt;
-        fp.material.opacity = Math.max(0, fp.life / fp.maxLife);
-        if (fp.life <= 0) { scene.remove(fp); fp.material.dispose(); flareParticles.splice(i, 1); }
-    }
     // Missiles (§5.7)
     for (let i = missiles.length - 1; i >= 0; i--) {
         const m = missiles[i];
@@ -135,10 +127,7 @@ export function updateProjectiles(dt) {
         m.trailTimer -= dt;
         if (m.trailTimer <= 0) {
             m.trailTimer = 2.5;
-            const tp = new THREE.Mesh(_missileTrailGeo, _missileTrailMat.clone());
-            tp.position.copy(m.position);
-            tp.life = tp.maxLife = 20;
-            missileTrailParticles.push(tp); scene.add(tp);
+            missileTrail(m.position);
         }
         const expired = m.life <= 0 || Math.abs(m.position.x) > MAP_BOUNDARY || Math.abs(m.position.z) > MAP_BOUNDARY;
         const groundHit = m.position.y <= surfaceAt(m.position) + 3 || (sw && roomHit(sw, m.prevPosition, m.position, MISSILE_SOLID_R)); // furniture bursts it like the ground
@@ -159,7 +148,7 @@ export function updateProjectiles(dt) {
                 // their centre), others when their collision surface lies within missileAoERadius.
                 // Deaths are applied after all scans — removal mutates the arrays being scanned.
                 const dmg = Math.round(missileDamage * state.playerDamageMultiplier);
-                createExplosion(m.position, 1.8); createExplosion(m.position); // missiles: large blast plus a core flash
+                createExplosion(m.position, 1.8);
                 const inBlast = (pos, radius) => m.position.distanceTo(pos) - radius < missileAoERadius;
                 const hits = beginHits('missile');
                 for (const gu of groundUnits) if (gu === struck || inBlast(groundUnitWorldPos(gu), gu.userData.collisionRadius || 0)) hits.damage(gu, dmg);
@@ -170,13 +159,6 @@ export function updateProjectiles(dt) {
             }
             scene.remove(m); disposeGroup(m); missiles.splice(i, 1); // frees the cloned exhaust material
         }
-    }
-    // Missile trail particles
-    for (let i = missileTrailParticles.length - 1; i >= 0; i--) {
-        const tp = missileTrailParticles[i];
-        tp.life -= dt;
-        tp.material.opacity = Math.max(0, (tp.life / tp.maxLife) * 0.75);
-        if (tp.life <= 0) { scene.remove(tp); tp.material.dispose(); missileTrailParticles.splice(i, 1); }
     }
     // Napalm cluster orbs (§5.7) — scatter on drop, each creates a small fire patch on landing
     for (let i = napalmBombs.length - 1; i >= 0; i--) {
@@ -217,11 +199,7 @@ export function updateProjectiles(dt) {
             for (let f = 0; f < (p.patchR ? 1 : 4); f++) {
                 const angle = Math.random() * Math.PI * 2;
                 const r = Math.sqrt(Math.random()) * _pR;
-                const nfp = new THREE.Mesh(_napalmFireGeo, _napalmFireMat.clone());
-                nfp.position.set(p.pos.x + Math.cos(angle) * r, p.pos.y + 0.3, p.pos.z + Math.sin(angle) * r);
-                nfp.velocity = new THREE.Vector3(0, 0.07 + Math.random() * 0.09, 0);
-                nfp.life = nfp.maxLife = (p.patchR ? 10 : 18) + Math.random() * 12;
-                napalmFireParticles.push(nfp); scene.add(nfp);
+                flameLick(p.pos.x + Math.cos(angle) * r, p.pos.y + 0.6, p.pos.z + Math.sin(angle) * r);
             }
         }
         if (p.tick <= 0) {
@@ -236,17 +214,6 @@ export function updateProjectiles(dt) {
             for (const au of airUnits) if (au.type === 'boss' && au.hp > 0 && !au.friendly && shapeHits(au.group, _bossAt, _pR)) igniteAirUnit(au, _bossAt);
         }
         if (p.life <= 0) { scene.remove(p.mesh); p.mesh.material.dispose(); napalmPatches.splice(i, 1); }
-    }
-    // Napalm fire particle animation
-    for (let i = napalmFireParticles.length - 1; i >= 0; i--) {
-        const nfp = napalmFireParticles[i];
-        nfp.position.addScaledVector(nfp.velocity, dt);
-        nfp.life -= dt;
-        const t = nfp.life / nfp.maxLife;           // 1→0 as it dies
-        const s = Math.sin(t * Math.PI);             // bell curve: 0 → peak → 0
-        nfp.scale.setScalar(s * 1.8 + 0.2);
-        nfp.material.opacity = Math.min(1, s * 1.5);
-        if (nfp.life <= 0) { scene.remove(nfp); nfp.material.dispose(); napalmFireParticles.splice(i, 1); }
     }
     // Enemy bullets
     for (let i = enemyBullets.length - 1; i >= 0; i--) {

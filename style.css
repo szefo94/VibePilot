@@ -5,11 +5,11 @@
     --hud-amber: #ffcc00;
     --hud-red: #ff4444;
     --hud-orange: #ff8800;
-    --hud-bg: rgba(0, 10, 6, 0.88);
-    --hud-border: rgba(0, 255, 136, 0.3);
-    --hud-border-bright: rgba(0, 255, 136, 0.7);
-    --hud-glow: 0 0 8px rgba(0, 255, 136, 0.35), 0 0 20px rgba(0, 255, 136, 0.12);
-    --text-glow: 0 0 5px rgba(0, 255, 136, 0.65);
+    --hud-bg: rgba(0, 12, 14, 0.62);
+    --hud-border: rgba(0, 255, 136, 0.2);
+    --hud-border-bright: rgba(0, 255, 136, 0.5);
+    --hud-glow: 0 2px 10px rgba(0, 0, 0, 0.35);
+    --text-glow: 0 0 3px rgba(0, 0, 0, 0.9), 0 0 5px rgba(0, 255, 136, 0.35);
 }
 
 /* ── Splash Screen ─────────────────────────────────────────────── */
@@ -119,6 +119,8 @@ canvas {
     left: 10px;
     max-width: 215px;
     top: 90px;
+    max-height: calc(100vh - 130px - min(400px, 42vmin)); /* ends above the minimap */
+    overflow: hidden;
     font-size: 11px;
 }
 

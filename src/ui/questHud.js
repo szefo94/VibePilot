@@ -31,6 +31,13 @@ function say(speaker, text) {
 }
 /** A radio line in the comms panel (speaker { name, role, color }); on a phone it waits behind a banner or boss alert. */
 export function radioSay(speaker, text) { say(speaker, text); }
+/** Small talk (game/chatter.js): said only when nobody is speaking, and gone sooner. → was it said? */
+export function radioChat(speaker, text) {
+    if (commsTimer > 0 || pendingSay || !banner.hidden || bossAlertUp()) return false;
+    say(speaker, text);
+    if (commsTimer > 0) commsTimer = 3.5 + text.length / COMMS_CPS;
+    return true;
+}
 let pending = null; // a banner waiting for a boss alert to clear
 const bossAlertUp = () => document.getElementById('boss-alert')?.hidden === false;
 function shout(html, kind, seconds = 3.5) {

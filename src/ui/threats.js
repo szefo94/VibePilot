@@ -45,7 +45,7 @@ export function updateFlightWarnings() {
         plane.getWorldDirection(_fwd);
         if (sw.solids.segment(p.x, p.y, p.z, p.x + _fwd.x * reach, p.y + _fwd.y * reach, p.z + _fwd.z * reach, 3, sw.now(), _out) === HARD) text = _fwd.y < -0.2 ? 'PULL UP' : 'OBSTACLE AHEAD';
         else if (state.planeHP <= 30) text = 'LOW HP';
-    } else if (Math.max(Math.abs(p.x), Math.abs(p.z)) > MAP_BOUNDARY - 200) text = 'BOUNDARY — TURN BACK';
+    } else if (Math.max(Math.abs(p.x), Math.abs(p.z)) > MAP_BOUNDARY - 200) text = state._edgeTurn ? 'EDGE OF THE MAP — AUTOPILOT TURNING BACK' : 'BOUNDARY — TURN BACK';
     else if (state.planeHP <= 30) text = 'LOW HP';
     if (warningEl.textContent !== text) warningEl.textContent = text;
     warningEl.hidden = !text;

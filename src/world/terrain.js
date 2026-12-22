@@ -15,6 +15,8 @@
 import { groundLevel, waterLevel } from '../config.js';
 import { scene } from '../core/scene.js';
 import { markShared } from '../core/utils.js';
+import { bakeShore } from './water.js';
+import { plantForests } from './forests.js';
 import { TERRAIN_SAMPLING, heightAt as heightAtFields, sampleField } from '../sim/heightField.js';
 
 export const TERRAIN = Object.freeze({
@@ -170,6 +172,24 @@ const C = {
     pad: new THREE.Color(0x6b6448), seabed: new THREE.Color(0x3d5a5c),
 };
 const terrainMaterial = markShared(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95, metalness: 0 }));
+// The facets keep their hand-modelled look; within them the ground is broken up a little: tufts and stones close by,
+// drier and lusher stretches further off, and wet sand along the waterline
+terrainMaterial.onBeforeCompile = shader => {
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGround;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGround = position;'); // the meshes stand in world coordinates
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
+        varying vec3 vGround;
+        float gHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+        float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+            return mix(mix(gHash(i), gHash(i + vec2(1.0, 0.0)), f.x), mix(gHash(i + vec2(0.0, 1.0)), gHash(i + vec2(1.0, 1.0)), f.x), f.y); }`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+        {
+            float far = gNoise(vGround.xz * 0.021), close = exp(-vViewPosition.z * 0.006);
+            float grain = gNoise(vGround.xz * 0.55 + vGround.y * 0.4) * 0.6 + gNoise(vGround.xz * 1.7) * 0.4;
+            diffuseColor.rgb *= mix(vec3(0.90, 0.95, 0.88), vec3(1.12, 1.06, 0.98), far) * (1.0 + (grain - 0.5) * 0.34 * close);
+            diffuseColor.rgb *= mix(0.72, 1.0, smoothstep(${(waterLevel - 0.2).toFixed(2)}, ${(waterLevel + 1.5).toFixed(2)}, vGround.y));
+        }`);
+};
 
 /** Apply the pads and build one mesh per islet (islet.mesh). Call once, after every base and unit is placed. */
 export function finalizeTerrain() {
@@ -227,9 +247,13 @@ export function finalizeTerrain() {
         geo.setAttribute('color', new THREE.BufferAttribute(colors.subarray(0, n), 3));
         geo.computeVertexNormals();
         const mesh = new THREE.Mesh(geo, terrainMaterial);
+        mesh.castShadow = mesh.receiveShadow = true;
+        mesh.matrixAutoUpdate = false; // vertices are in world coordinates
         scene.add(mesh);
         f.islet.mesh = mesh;
     }
+    bakeShore((x, z) => heightAtFields(fields, x, z));
+    plantForests(fields, { cell: T.cell, surface: T.surface });
 }
 
 /** Sea level for convenience (the water plane). */

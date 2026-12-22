@@ -22,6 +22,7 @@ import { net, serverNow } from '../net/net.js';
 import { FLAGS, TEAMS } from '../net/protocol.js';
 import { onHook } from '../game/hooks.js';
 import { buildPaintedPlane } from '../player/paint.js';
+import { _wingTipL, _wingTipR, createRibbon, feedRibbon } from '../player/wingTrails.js';
 import { COSMETICS, DEFAULT_COSMETICS } from '../career/catalog.js';
 import { drawInsignia } from '../ui/insignia.js';
 
@@ -54,39 +55,11 @@ function buildPlane(slot, pilot) {
     return g;
 }
 
-// --- Remote wing trails: a pilot's catalog trail colour (none for 'off'), like player/wingTrails.js — two Points ribbons fed
-// from the plane's wing tips at most 60 times a second while it is shown; the colour ramp is filled once, nothing is
-// allocated per frame (T-03-24)
-const TRAIL_LENGTH = 70, TRAIL_STEP_MS = 1000 / 60;
-const _tip = new THREE.Vector3(), TIP_L = new THREE.Vector3(-6, 0, 0), TIP_R = new THREE.Vector3(6, 0, 0);
-let trailMat = null; // one shared material: the colours are vertex colours
-function buildTrail(rgb) {
-    const ribbon = () => {
-        const positions = new Float32Array(TRAIL_LENGTH * 3), colors = new Float32Array(TRAIL_LENGTH * 3), geo = new THREE.BufferGeometry();
-        for (let i = 0; i < TRAIL_LENGTH; i++) { // the same falloff as the own trail, by age
-            const t = Math.pow(1 - i / TRAIL_LENGTH, 1.8);
-            for (let c = 0; c < 3; c++) colors[i * 3 + c] = rgb[c] * t + 0.067;
-        }
-        geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-        geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-        geo.setDrawRange(0, 0);
-        trailMat ??= new THREE.PointsMaterial({ size: 0.55, vertexColors: true, sizeAttenuation: true });
-        const pts = new THREE.Points(geo, trailMat);
-        pts.frustumCulled = false; pts.visible = false;
-        scene.add(pts);
-        return { pts, positions, count: 0 };
-    };
-    return { l: ribbon(), r: ribbon(), at: 0 };
-}
-function feedRibbon(ribbon, group, tipLocal) {
-    _tip.copy(tipLocal); group.localToWorld(_tip);
-    const pos = ribbon.positions;
-    pos.copyWithin(3, 0, (TRAIL_LENGTH - 1) * 3);
-    pos[0] = _tip.x; pos[1] = _tip.y; pos[2] = _tip.z;
-    ribbon.count = Math.min(ribbon.count + 1, TRAIL_LENGTH);
-    ribbon.pts.geometry.attributes.position.needsUpdate = true;
-    ribbon.pts.geometry.setDrawRange(0, ribbon.count);
-}
+// --- Remote wing trails: a pilot's catalog trail colour (none for 'off'): the ribbons of player/wingTrails.js, fed from
+// the plane's wing tips at most 60 times a second while it is shown (T-03-24)
+const TRAIL_STEP_MS = 1000 / 60;
+const _tip = new THREE.Vector3();
+const buildTrail = rgb => ({ l: createRibbon(rgb), r: createRibbon(rgb), at: 0 });
 /** Per frame: extend a shown plane's trail; a hidden plane's trail is cleared (no streak across a respawn). */
 function updateTrail(v, now) {
     const tr = v.trail;
@@ -96,10 +69,10 @@ function updateTrail(v, now) {
     if (now - tr.at < TRAIL_STEP_MS) return;
     tr.at = now;
     v.group.updateMatrixWorld();
-    feedRibbon(tr.l, v.group, TIP_L); feedRibbon(tr.r, v.group, TIP_R);
+    feedRibbon(tr.l, v.group.localToWorld(_tip.copy(_wingTipL))); feedRibbon(tr.r, v.group.localToWorld(_tip.copy(_wingTipR)));
 }
 function disposeTrail(tr) {
-    for (const ribbon of [tr.l, tr.r]) { scene.remove(ribbon.pts); ribbon.pts.geometry.dispose(); }
+    for (const ribbon of [tr.l, tr.r]) { scene.remove(ribbon.pts); ribbon.pts.geometry.dispose(); ribbon.pts.material.dispose(); }
 }
 
 /** A title id → its catalog text ('' for none or unknown): a tag never shows text a client sent. */

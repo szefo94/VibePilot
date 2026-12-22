@@ -9,12 +9,13 @@
  *
  * Timing and speeds follow the real weapons (config.js), so it looks like what the shooter sees.
  */
-import { MISSILE_ACCEL, MISSILE_DROP_PHASE, MISSILE_FINAL_SPEED, MISSILE_INITIAL_SPEED, bulletSpeed, gravity, missileLife, shootCooldownTime, waterLevel } from '../config.js';
+import { FLARE_DURATION, MISSILE_ACCEL, MISSILE_DROP_PHASE, MISSILE_FINAL_SPEED, MISSILE_INITIAL_SPEED, bulletSpeed, gravity, missileLife, shootCooldownTime, waterLevel } from '../config.js';
 import { scene } from '../core/scene.js';
 import { _up3 } from '../core/scratch.js';
 import { createExplosion } from '../effects/effects.js';
+import { flare, missileTrail } from '../effects/particles.js';
 import { plane } from '../player/plane.js';
-import { _bombBodyGeo, _createMissileMesh, _flarePGeo, _flarePMatBase, _missileTrailGeo, _missileTrailMat, _napClusterOrbGeo, _napClusterOrbMat, bombMaterial } from '../combat/resources.js';
+import { _bombBodyGeo, _createMissileMesh, _napClusterOrbGeo, _napClusterOrbMat, bombMaterial } from '../combat/resources.js';
 import { net } from '../net/net.js';
 import { peerPosition, remoteViews } from './remotePlanes.js';
 import { botViews } from './bots.js';
@@ -68,10 +69,8 @@ export function onRemoteFire(m) {
     } else if (m.w === 'flare') {
         for (let i = 0; i < 20; i++) {
             const a = Math.random() * Math.PI * 2;
-            const mesh = new THREE.Mesh(_flarePGeo, _flarePMatBase.clone());
-            mesh.position.fromArray(m.p);
             const vel = new THREE.Vector3(Math.cos(a), -0.3 - Math.random() * 0.3, Math.sin(a)).normalize().multiplyScalar(0.05 + Math.random() * 0.05);
-            add(mesh, { kind: 'flare', vel, life: 180, maxLife: 180, ownMaterial: true });
+            flare(_v.fromArray(m.p), vel, FLARE_DURATION);
         }
     } else if (m.w === 'bomb') {
         const mesh = new THREE.Mesh(_bombBodyGeo, bombMaterial);
@@ -111,15 +110,9 @@ export function updateRemoteFx(dt) {
             f.mesh.quaternion.setFromUnitVectors(_up3, _v.copy(f.vel).normalize());
             if ((f.trail -= dt) <= 0) { // smoke puffs, like the local missiles
                 f.trail = 2.5;
-                const puff = new THREE.Mesh(_missileTrailGeo, _missileTrailMat.clone());
-                puff.position.copy(p);
-                add(puff, { kind: 'puff', vel: new THREE.Vector3(), life: 20, maxLife: 20, ownMaterial: true });
+                missileTrail(p);
             }
             if (f.life <= 0 || p.y < waterLevel) { createExplosion(p, 0.8); remove(i); continue; }
-        } else if (f.kind === 'flare' || f.kind === 'puff') {
-            p.addScaledVector(f.vel, dt);
-            if (f.kind === 'flare') f.vel.y -= 0.001 * dt;
-            f.mesh.material.opacity = Math.max(0, f.life / f.maxLife);
         } else { // bomb, napalm: fall until the water line
             f.vel.y -= gravity * dt;
             p.addScaledVector(f.vel, dt);

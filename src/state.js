@@ -26,6 +26,7 @@ export const state = {
     _gameElapsed: 0, // seconds-equivalent (frame units at 60 fps)
     _interceptorTimer: (60 + Math.random() * 60) * TARGET_FPS * difficulty().interceptorDelay, // first wave: 1–2 min (× difficulty)
     _interceptorWave: 0,
+    _edgeTurn: 0,          // the autopilot is turning the plane back from the map's edge: 1 or -1, the side it turns to (player/flight.js)
     // Game-over free-look orbit
     _goOrbitYaw: 0,
     _goOrbitPitch: 0.3,

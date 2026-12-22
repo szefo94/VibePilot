@@ -37,7 +37,7 @@ import { setRules } from '../game/rules.js';
 import { FLARE_DURATION, enemyBulletLife, waterLevel } from '../config.js';
 import { _up3 } from '../core/scratch.js';
 import { missile as missileModel, tracer } from '../effects/projectileModels.js';
-import { _missileTrailGeo, _missileTrailMat } from '../combat/resources.js';
+import { missileTrail } from '../effects/particles.js';
 import { state } from '../state.js';
 import { plane } from '../player/plane.js';
 import { showNotification } from '../ui/notifications.js';
@@ -236,8 +236,6 @@ function clearGuestBots() {
     for (const id of [...bots.keys()]) removeBot(id);
     for (const x of missiles.values()) scene.remove(x.mesh);
     missiles.clear(); outgoing.clear();
-    for (const f of puffs) { scene.remove(f.mesh); f.mesh.material.dispose(); }
-    puffs.length = 0;
     clearTracers();
     setWarning('');
 }
@@ -297,7 +295,6 @@ function drawDrops(list) {
 
 // --- tdm: the server's missiles (SNAP.m), drawn on the server clock -------------------------------------------------
 const MAX_MISSILES = 40;
-const puffs = []; // smoke trail: { mesh, life }
 /** SNAP.m: [[id, x, y, z, targetId]] stamped with the SNAP's server time; one that is no longer listed ends at its last sample. */
 function onSnapMissiles(list, time) {
     if (!Array.isArray(list)) return;
@@ -346,16 +343,9 @@ function updateServerMissiles(dt, t) {
         s.mesh.userData.animate?.(t * 0.003);
         if (s.mesh.visible && (s.trail -= dt) <= 0) {
             s.trail = 2.5;
-            const puff = new THREE.Mesh(_missileTrailGeo, _missileTrailMat.clone());
-            puff.position.copy(_mp); scene.add(puff); puffs.push({ mesh: puff, life: 20 });
+            missileTrail(_mp);
         }
         if (s.mesh.visible && s.target === net.id) nearest = Math.min(nearest, _mp.distanceTo(plane.position));
-    }
-    for (let i = puffs.length - 1; i >= 0; i--) {
-        const f = puffs[i];
-        f.life -= dt;
-        f.mesh.material.opacity = Math.max(0, f.life / 20);
-        if (f.life <= 0) { scene.remove(f.mesh); f.mesh.material.dispose(); puffs.splice(i, 1); }
     }
     return nearest;
 }

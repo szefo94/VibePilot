@@ -20,11 +20,13 @@ const DEFAULTS = Object.freeze({
     muted: false,             // V key
     mouseSteering: MOUSE_STEERING,
     invertPitch: false,       // keyboard and mouse pitch (touch presets and gamepad types carry their own invert)
-    showReferencePanels: true, // controls / debug / coordinates panels
+    showReferencePanels: false, // controls / debug / coordinates panels: they cover a third of the screen, so they are asked for
     difficulty: 'normal',     // key of DIFFICULTY_PRESETS (config.js)
     aceHunt: true,            // Shift+H — hostile aces hunt the player (entities/rival.js)
     freakyMode: false,        // random giant boss events (entities/bosses.js)
     timeOfDay: 'day',         // key of TIME_OF_DAY (config.js); world/sky.js
+    graphics: 'auto',         // 'auto' or a level of GRAPHICS_LEVELS (core/quality.js)
+    frameLimit: 'off',        // frames per second at most: 'off', '60' or '30' (core/quality.js frameDue)
     touchWheels: 'pitch,yaw,throttle,roll', // phone wheels (ui/touch.js): left ↕, left ↔, right ↕, right ↔
     cameraView: 'normal',     // chase camera distance: one of CAMERA_VIEWS (player/camera.js)
     radarRange: 'normal',     // how far the minimap sees: one of RADAR_RANGES (ui/minimap.js)
@@ -40,7 +42,7 @@ export const CAMERA_VIEWS = Object.freeze(['close', 'normal', 'far']);
 export const RADAR_RANGES = Object.freeze(['near', 'normal', 'far']);
 const members = list => Object.freeze(Object.fromEntries(list.map(name => [name, true])));
 const ENUMS = { difficulty: DIFFICULTY_PRESETS, timeOfDay: TIME_OF_DAY, cameraView: members(CAMERA_VIEWS), radarRange: members(RADAR_RANGES), promptStyle: members(['auto', ...PROMPT_STYLES]),
-    reducedMotion: members(['auto', 'on', 'off']) };
+    reducedMotion: members(['auto', 'on', 'off']), graphics: members(['auto', 'low', 'medium', 'high']), frameLimit: members(['off', '60', '30']) };
 /** Difficulty also sets how the aces fly and fight (config.js RIVAL_SKILL). */
 const ACE_TIER = Object.freeze({ easy: 'easy', normal: 'medium', hard: 'hard' });
 /** The input modes the first-flight hint knows, in the order hintsSeen lists them (controls/inputMode.js kinds). */

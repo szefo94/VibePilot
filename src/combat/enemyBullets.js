@@ -7,7 +7,7 @@ import { _sv1, _sv2, _up3 } from '../core/scratch.js';
 import { _playEnemyShot } from '../audio.js';
 import { plane } from '../player/plane.js';
 import { enemyBullets } from '../entities/registry.js';
-import { _muzzleFlashGeo, _muzzleFlashMat, _muzzleFlashes } from '../effects/effects.js';
+import { muzzle } from '../effects/particles.js';
 import { tracer } from '../effects/projectileModels.js';
 import { aimEnemyBullet } from '../sim/combatRules.js';
 
@@ -35,8 +35,7 @@ export function spawnEnemyBullet(fromPos, targetPos) {
     b.userData.shooter = null; // pooled: an ace sets itself after the spawn (entities/rival.js), nothing else does
     enemyBullets.push(b); scene.add(b);
     // V4: muzzle flash at barrel origin
-    const _mf = new THREE.Mesh(_muzzleFlashGeo, _muzzleFlashMat.clone());
-    _mf.position.copy(fromPos); scene.add(_mf); _muzzleFlashes.push({ mesh: _mf, life: 5 });
+    muzzle(fromPos);
     // Only play shot sound when enemy is close enough to hear (~half the shooting range)
     if (dist < hostileUnitShootingRange * 0.5) _playEnemyShot();
 }

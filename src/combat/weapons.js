@@ -5,10 +5,11 @@ import { scene } from '../core/scene.js';
 import { _bombDroop, _bombOffset, _missileLTip, _missileRTip, _sv1, _sv2, _sv3, _up3, _wv1 } from '../core/scratch.js';
 import { _playBombDrop, _playGunShot, _playMissileLaunch, _playNapalmDrop } from '../audio.js';
 import { _playerMuzzleLight, plane } from '../player/plane.js';
-import { bombs, bullets, flareParticles, missiles, napalmBombs } from '../entities/registry.js';
+import { bombs, bullets, missiles, napalmBombs } from '../entities/registry.js';
 import { entityPosition, isAlive, lockTarget } from '../entities/contract.js';
-import { _bombBodyGeo, _bombFinGeo, _bombNoseGeo, _createMissileMesh, _flarePGeo, _flarePMatBase, _napClusterOrbGeo, _napClusterOrbMat, bombMaterial, bombRadius } from './resources.js';
+import { _bombBodyGeo, _bombFinGeo, _bombNoseGeo, _createMissileMesh, _napClusterOrbGeo, _napClusterOrbMat, bombMaterial, bombRadius } from './resources.js';
 import { _tracerMat } from '../effects/effects.js';
+import { flare } from '../effects/particles.js';
 import { markShared } from '../core/utils.js';
 import { runHooks } from '../game/hooks.js';
 
@@ -141,11 +142,7 @@ export function deployFlareEffect() {
                 -0.25 - t * 0.15,  // tips arc slightly lower, like spread wings
                 Math.sin(arc) * wing * _sv2.z + (-Math.cos(arc)) * _sv1.z
             ).normalize();
-            const fp = new THREE.Mesh(_flarePGeo, _flarePMatBase.clone());
-            fp.position.copy(plane.position);
-            fp.velocity = _sv3.clone().multiplyScalar(0.05 + Math.random() * 0.05);
-            fp.life = fp.maxLife = FLARE_DURATION;
-            flareParticles.push(fp); scene.add(fp);
+            flare(plane.position, _sv3.multiplyScalar(0.05 + Math.random() * 0.05), FLARE_DURATION);
         }
     }
 }

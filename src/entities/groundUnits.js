@@ -9,6 +9,7 @@ import { notifyBase } from '../ui/notifications.js';
 import { awardKill } from '../game/progression.js';
 import { groundUnitWorldPos, refreshGroundUnitWorldPos } from '../combat/damage.js';
 import { kitMaterial } from '../core/meshkit.js';
+import { batch } from '../core/batches.js';
 import { onUnitKilled } from '../effects/fire.js';
 import { aaBarrelGeo, aaBaseGeo, aaMountGeo, archHangarGeo, boxHangarGeo, carrierGeo, controlTowerGeo, destroyerBarrelGeo, destroyerHullGeo, destroyerTurretGeo, runwayGeo, tankBarrelGeo, tankHullGeo, tankTurretGeo, terminalGeo, truckGeo } from './models.js';
 
@@ -21,7 +22,7 @@ export function createGroundUnit(type) {
     const hp = stats.perLevel ? stats.hp * l : stats.hp, xp = stats.perLevel ? stats.xp * l : stats.xp;
     let turretPivotRef = null, barrelPivotRef = null;
     const mat = kitMaterial();
-    const mesh = geo => new THREE.Mesh(geo, mat);
+    const mesh = geo => batch(new THREE.Mesh(geo, mat)); // drawn with every other unit of its kind (core/batches.js)
     /** Turret on a pivot at `y`, barrel on its own pivot inside (ai.js aims both). */
     const turretOn = (at, turretGeo, barrelGeo) => {
         const tp = new THREE.Group(); tp.position.copy(at);
@@ -68,7 +69,7 @@ export function createGroundUnit(type) {
 }
 export function createHangar(variant = 'box') {
     const u = new THREE.Group();
-    u.add(new THREE.Mesh(variant === 'arch' ? archHangarGeo : boxHangarGeo, kitMaterial({ roughness: 0.7 })));
+    u.add(batch(new THREE.Mesh(variant === 'arch' ? archHangarGeo : boxHangarGeo, kitMaterial({ roughness: 0.7 }))));
     u.position.y = groundLevel + 2;
     const hp = 200, n = 'Hangar', l = 3, xpVal = 150;
     const label = createUnitLabel(n, l, hp, hp); scene.add(label.sprite);

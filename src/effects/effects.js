@@ -3,11 +3,13 @@ import { updateFires } from './fire.js';
 import { explosionMaxSize, gravity, groundLevel } from '../config.js';
 import { state } from '../state.js';
 import { scene } from '../core/scene.js';
+import { unbatch } from '../core/batches.js';
 import { disposeGroup, markShared, randomRange } from '../core/utils.js';
 import { hitMarkerEl, memDebugEl } from '../ui/dom.js';
 import { _planeMaterials, _playerMuzzleLight, plane } from '../player/plane.js';
-import { _fenceRegistry, activeExplosions, airUnits, bullets, collectibles, enemies, enemyBullets, groundUnits, markers, missiles, napalmFireParticles } from '../entities/registry.js';
-import { _expMatPool, explosionGeometry } from '../combat/resources.js';
+import { _fenceRegistry, activeExplosions, airUnits, bullets, collectibles, enemies, enemyBullets, groundUnits, markers, missiles } from '../entities/registry.js';
+import { explosion, updateParticles } from './particles.js';
+import { shakeFrom, updateShake } from './shake.js';
 import { HEART_MOTION, collectibleMat, moveCollectible } from '../entities/collectibles.js';
 import { moveTube, tubes } from '../entities/tubes.js';
 import { heightAt } from '../world/terrain.js';
@@ -17,40 +19,27 @@ const _onLoop = new WeakSet(); // hearts and tubes that have been laid on their 
 
 // V5: bullet tracer shared material
 export const _tracerMat = markShared(new THREE.LineBasicMaterial({ color: 0xffcc44, transparent: true, opacity: 0.55 }));
-// V4: hostile muzzle flash small spheres
-export const _muzzleFlashes = [];
-export const _muzzleFlashGeo = markShared(new THREE.SphereGeometry(0.5, 5, 4));
-export const _muzzleFlashMat = markShared(new THREE.MeshBasicMaterial({ color: 0xffffaa, transparent: true }));
 let _graceBlinking = false; // plane emissive currently driven by the spawn-grace blink
 // --- Visual effects (ideas 1-6) ---
-export const collectibleBursts = []; // green burst particles on collectible pickup (idea 1)
 export const _dyingMarkers   = []; // torus rings blink-out after marker pickup (idea 2)
 export const _dyingGround    = []; // ground units blink before final dispose (idea 5)
 export const _dyingAirUnits  = []; // air units blink before final dispose (idea 5)
 export const _dyingEnemies   = []; // enemy fighter parts blink before dispose (idea 5)
 const _planeDebris    = []; // debris pieces after player destruction (idea 6)
-export function createExplosion(p, size = 1) { // §4.5: tracked by updateExplosions(dt); size scales the final radius per weapon
-    const mat = _expMatPool.pop() || new THREE.MeshBasicMaterial({ color: 0xffa500, transparent: true, opacity: 0.8 });
-    mat.opacity = 0.8; // reset in case recycled
-    const e = new THREE.Mesh(explosionGeometry, mat);
-    e.position.copy(p); e.scale.set(.1, .1, .1); scene.add(e);
-    activeExplosions.push({ mesh: e, scale: .1, maxSize: explosionMaxSize * size });
+/**
+ * An explosion at `p`: fireball, smoke and sparks (effects/particles.js), and a jolt of the camera when it is close.
+ * `size` scales it per weapon (1: a unit destroyed). activeExplosions keeps the recent ones for as long as the fireball lasts.
+ */
+export function createExplosion(p, size = 1) {
+    explosion(p, size);
+    if (size >= 0.5) shakeFrom(p, size);
+    activeExplosions.push({ maxSize: explosionMaxSize * size, life: 60 });
 }
-export function updateExplosions(dt) { // §4.5: frame-rate independent, no disposal race
-    for (let i = activeExplosions.length - 1; i >= 0; i--) {
-        const ex = activeExplosions[i];
-        ex.scale *= Math.pow(1.15, dt);
-        ex.mesh.scale.setScalar(ex.scale);
-        ex.mesh.material.opacity *= Math.pow(0.96, dt);
-        if (ex.scale > ex.maxSize || ex.mesh.material.opacity < .01) {
-            scene.remove(ex.mesh);
-            ex.mesh.material.opacity = 0.8; // reset before returning to pool
-            _expMatPool.push(ex.mesh.material); // return to pool instead of dispose
-            activeExplosions.splice(i, 1);
-        }
-    }
+export function updateExplosions(dt) { // §4.5: frame-rate independent
+    for (let i = activeExplosions.length - 1; i >= 0; i--) if ((activeExplosions[i].life -= dt) <= 0) activeExplosions.splice(i, 1);
 }
 export function updateEffects(dt) {
+    updateParticles(dt); updateShake(dt);
     updateFires(dt); // burning buildings, napalm, smouldering wrecks (effects/fire.js)
     // ── Heart collectible spin + bob + heartbeat glow ─────────────
     state._heartbeatPhase += 0.028 * dt; // ~1 beat per 3.5 s
@@ -88,15 +77,6 @@ export function updateEffects(dt) {
             if (_tc.material && _tc.material.emissiveIntensity !== undefined) _tc.material.emissiveIntensity = _hbIntensity;
         }
     }
-    // ── Idea 1: Collectible burst particles ──────────────────────
-    for (let i = collectibleBursts.length - 1; i >= 0; i--) {
-        const b = collectibleBursts[i];
-        b.mesh.position.addScaledVector(b.velocity, dt);
-        b.life -= dt;
-        b.mesh.material.opacity = Math.max(0, b.life / b.maxLife);
-        b.mesh.scale.setScalar(1 + (1 - b.life / b.maxLife) * 2.5);
-        if (b.life <= 0) { scene.remove(b.mesh); b.mesh.geometry.dispose(); b.mesh.material.dispose(); collectibleBursts.splice(i, 1); }
-    }
     // ── Idea 2: Dying markers (torus blink-out over 3 s) ─────────
     for (let i = _dyingMarkers.length - 1; i >= 0; i--) {
         const d = _dyingMarkers[i];
@@ -128,7 +108,7 @@ export function updateEffects(dt) {
         const bp = Math.max(2, Math.round(d.timer * 0.22));
         const vis = (Math.floor(d.timer) % (bp * 2)) < bp;
         d.parts.forEach(p => p.visible = vis);
-        if (d.timer <= 0) { d.parts.forEach(p => { p.geometry.dispose(); scene.remove(p); }); if (d.mat) d.mat.dispose(); _dyingEnemies.splice(i, 1); }
+        if (d.timer <= 0) { d.parts.forEach(p => { unbatch(p); p.geometry.dispose(); scene.remove(p); }); if (d.mat) d.mat.dispose(); _dyingEnemies.splice(i, 1); }
     }
     // ── Idea 6: Plane debris physics ─────────────────────────────
     for (let i = _planeDebris.length - 1; i >= 0; i--) {
@@ -171,13 +151,6 @@ export function updateEffects(dt) {
     if (_playerMuzzleLight.intensity > 0) _playerMuzzleLight.intensity = Math.max(0, _playerMuzzleLight.intensity - 0.45 * dt);
     // ── V13: empty-clip flash ─────────────────────────────────────
     if (state._emptyClipFlash > 0) state._emptyClipFlash = Math.max(0, state._emptyClipFlash - dt);
-    // ── V4: hostile muzzle flashes ────────────────────────────────
-    for (let i = _muzzleFlashes.length - 1; i >= 0; i--) {
-        const mf = _muzzleFlashes[i]; mf.life -= dt;
-        mf.mesh.material.opacity = Math.max(0, mf.life / 5);
-        mf.mesh.scale.setScalar(1 + (1 - mf.life / 5) * 2);
-        if (mf.life <= 0) { scene.remove(mf.mesh); mf.mesh.material.dispose(); _muzzleFlashes.splice(i, 1); }
-    }
     // ── Idea 10: Memory / entity debug panel ─────────────────────
     state._memDebugTimer = Math.max(0, state._memDebugTimer - dt);
     if (state._memDebugTimer <= 0 && memDebugEl.classList.contains('active')) {
@@ -199,7 +172,6 @@ export function updateEffects(dt) {
             ['eBullet',    enemyBullets.length,                                            'proj'],
             ['missiles',   missiles.length,                                                'proj'],
             ['expl',       activeExplosions.length,                                        'fx'],
-            ['napFire',    napalmFireParticles.length,                                     'fx'],
             ['collect',    collectibles.length,                                            'items'],
             ['markers',    markers.length,                                                  'items'],
             ['tubeOrbs',   tubes.reduce((s, t) => s + t.collectibles.length, 0),          'items'],

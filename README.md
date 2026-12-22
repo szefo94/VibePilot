@@ -166,12 +166,15 @@ src/
                         padLayouts.js  gamepad layouts (Arcade, Classic, single Joy-Con) and the pad in use
                         prompts.js     button names per controller, confirm / back, hint texts
                         inputMode.js   the input in use: keyboard and mouse, touch or gamepad
-  core/               scene/camera/renderer, scratch vectors, utils
-  world/              environment, islets, initial population
-  player/             plane mesh, flight physics, camera, wing trails
+  core/               scene/camera/renderer, scratch vectors, utils; and for drawing cheaply:
+                        batches.js     one draw call per repeated shape (instances) and per block of fixed parts (merged)
+                        quality.js     graphics levels, adaptive resolution, frame limit
+                        offSeed.js     visual-only objects and random numbers that leave the seeded map alone
+  world/              environment, islets, initial population, water shader (water.js), forests (forests.js)
+  player/             plane mesh, flight physics, camera, wing trails, engine flame and damage smoke (exhaust.js)
   entities/           entity contract, registry, ground units, bases, fences, air units, collectibles, tubes, obstacles
   combat/             weapons, projectiles, collision, spatial grid, enemy bullets, shared resources
-  effects/            explosions & effects, colour-lines mode, debug boxes
+  effects/            explosions & effects, GPU particles (particles.js), camera shake (shake.js), colour-lines mode, debug boxes
   game/               progression (score/XP/streaks), game over
   ui/                 HUD, notifications, labels, minimap, reticle, debrief, splash; and for controls:
                         touch.js             the phone overlay and its four presets
@@ -191,6 +194,11 @@ Modules import what they use explicitly; values that several systems reassign li
 ## Controls
 
 The game is flown with keyboard and mouse, a phone's touch screen, or a gamepad. Menu hints, the start menu's controls list and the first-flight hint follow whichever of them was used last.
+
+### Flight aids
+
+- **High-G turn:** brake while turning at speed and the turn tightens, at the cost of speed. It works with every kind of input.
+- **Map edge:** at the edge of the map the autopilot turns the plane back towards the islands, then gives the controls back.
 
 ### Keyboard and mouse
 
@@ -413,15 +421,18 @@ In both cases pick an activation that suits you, for example "right trackpad tou
 |---|---|
 | **Sound** | Volume · Mute |
 | **Game** | Difficulty (Easy / Normal / Hard — enemy damage, fire rate and interceptor timing) · Ace Hunt · Freaky mode · Time of day |
-| **Display** | Reduced motion · Camera distance · Radar range · Button prompts · Show controls & debug panels |
+| **Display** | Graphics · Frame limit · Reduced motion · Camera distance · Radar range · Button prompts · Show controls & debug panels |
 | **Controls** | Mouse steering · Invert pitch (keyboard and mouse) · Keyboard (key bindings) · Gamepad (tuning) · on a phone: Touch controls |
 
 Sound and Game start open; Display and Controls start folded. On a phone, Controls starts open with Touch controls first.
 
+- **Graphics** — Auto, Low, Medium or High. Auto picks High on a desktop, Medium on a touch device and Low without a graphics card, and lowers the drawing resolution while the frame rate stays low. The levels change shadows, forests, resolution, smoothing and particle counts, never the map or the flight. `?graphics=low|medium|high` overrides the setting for one page.
+- **Frame limit** — Off, 60 or 30 frames a second, to save battery and heat. The flight does not change with it. In menus and in pause the scene is drawn 30 times a second at most, whatever the choice.
+- **Show controls & debug panels** — off by default.
 - **Reduced motion** — Auto, On or Off. Auto follows the system's "reduce motion" setting; On and Off override it. With reduced motion:
   - tubes stop drifting, rising and swaying, and the hearts in them stop sliding;
   - free hearts stop swirling (they still spin, bob and glow);
-  - the camera's speed zoom stops at 80° instead of 88°;
+  - the camera's speed zoom stops at 80° instead of 88°, and explosions do not shake it;
   - the boss tint is steady, alerts and banners appear without zooming in, and warnings show steadily instead of blinking.
 - **Camera distance** — Close, Normal or Far. Also the `Z` key and D-pad ↑ / ↓.
 - **Radar range** — Near, Normal or Far. Also the `O` key and D-pad ← / →.
