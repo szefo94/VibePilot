@@ -11,4 +11,6 @@
  *       stages, bosses }        kinds of its own beside those of stages.js and bosses.js
  *   All but `map` are optional. `run` (index.js) is the same object for all of them: a room may keep its own state on run.room.
  */
-export const ROOMS = {};
+export const ROOMS = {
+    bathroom: () => import('./rooms/bathroom.js'),
+};

@@ -30,7 +30,7 @@ const PLACE = placeOf(params.get('toybox'));
 const MAP_HINT = {
     islands: 'Open sea and island chains · every seed is a different map',
     bedroom: 'The empty Bedroom · a developer page',
-    toybox: `Four small places, a mission of a few minutes in each · ★ ${totalStars()} / ${PLACES.length * 3}`,
+    toybox: `Small places from childhood, a mission of a few minutes in each · ★ ${totalStars()} / ${PLACES.length * 3}`,
 };
 /**
  * Every mode, in the list's order. `maps`: where it can be flown. An online mode's id is its MODES key in

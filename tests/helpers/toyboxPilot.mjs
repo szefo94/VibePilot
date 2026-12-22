@@ -47,7 +47,7 @@ export async function flyMission({ limit = 600, skill = 1, only = 99 } = {}) {
             out.normalize(); const p = plane.position, open = !part || (p.x - c.x) * out.x + (p.z - c.z) * out.z > 0.35 * Math.hypot(p.x - c.x, p.z - c.z);
             round.copy(g).addScaledVector(out, 330); round.y = T.map.arena.floor + (part ? 170 : 230);
             for (const k of ['x', 'z']) { const [lo, hi] = [T.map.arena.room.min, T.map.arena.room.max].map(v => v[k === 'x' ? 0 : 2]), m = T.map.arena.edge ? 220 : 60; round[k] = Math.max(lo + m, Math.min(hi - m, round[k])); }
-            return open && sees(g) ? led(u, g) : null;
+            return !open || !sees(g) ? null : T.boss().trigger?.() ? g : led(u, g);
         }
         let bestCost = Infinity, pick = null;
         for (const u of T.units()) {
@@ -69,7 +69,7 @@ export async function flyMission({ limit = 600, skill = 1, only = 99 } = {}) {
         if (n % (skill > 0.6 ? 3 : 8) === 0) {
             fwd.set(0, 0, 1).applyQuaternion(plane.quaternion);
             let g = fight ? prey() : T.goal(); const target = g;
-            if (fight && (!g || away > 0)) { if (hubs[hub].distanceTo(p) < 110) { hub = Math.floor(rnd() * hubs.length); hubs[hub].y = T.map.arena.floor + 170 + rnd() * 190; } 
+            if (fight && (!g || away > 0)) { if (hubs[hub].distanceTo(p) < 110) { hub = Math.floor(rnd() * hubs.length); hubs[hub].y = T.map.arena.floor + (T.map.fightFrom ?? 170) + rnd() * 190; }
                 g = hubs[hub];
                 if (T.boss()) { // out to where the next pass starts: the side the part is on, or the open spot that takes the least turning
                     const c = T.boss().aim(), at = [round, ...hubs].filter(h => h.distanceTo(c) > 250 && h.distanceTo(p) > 90);
