@@ -3,7 +3,7 @@
  * napalm gel — in one draw call.
  *
  * The game keeps its shots in lists of its own; streaks(list, style) says once how a list looks and drawShots() reads
- * them all per drawn frame. A shot needs `position` and `velocity`; optional: `under` (inside the ground: not drawn),
+ * them all per drawn frame. A shot needs `position` and `velocity`; optional: `under` (inside the ground) or `thrown` (a thing of its own, toybox/toys.js): not drawn,
  * `life` with style.life (its age: a young streak is still short), `muzzle` (where it left the gun, relative to its
  * path: the picture starts there and slides onto the path).
  */
@@ -71,7 +71,7 @@ export function drawShots() {
     const at = mesh.instanceMatrix.array, color = mesh.instanceColor.array;
     let n = 0;
     for (const { list, style, life } of sources) for (const s of list) {
-        if (s.under || n >= MAX) continue;
+        if (s.under || s.thrown || n >= MAX) continue;
         const v = s.velocity, speed = Math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z), p = s.position, o = n * 16;
         if (speed < 1e-5) continue;
         const age = life ? life - s.life : 1e3, length = Math.min(style.length, 1 + age * speed), k = length / speed;
