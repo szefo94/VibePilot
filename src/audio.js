@@ -4,6 +4,7 @@
  * noise buffers are generated once and reused, and simultaneous voices are capped.
  */
 import { onSettingChange, setSetting, settings } from './core/settings.js';
+import { fxRandom, fxRange } from './core/offSeed.js';
 
 const MAX_VOICES = 24;
 
@@ -54,7 +55,7 @@ function noiseSource(duration, decay) {
     if (!buf) {
         buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * duration), ctx.sampleRate);
         const data = buf.getChannelData(0);
-        for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (decay ? Math.pow(1 - i / data.length, decay) : 1);
+        for (let i = 0; i < data.length; i++) data[i] = (fxRandom() * 2 - 1) * (decay ? Math.pow(1 - i / data.length, decay) : 1);
         noiseBuffers.set(key, buf);
     }
     const src = ctx.createBufferSource();
@@ -109,19 +110,22 @@ export function _playEnemyShot() {
     play(t => sweep(t, 'sawtooth', 400, 80, 0.09, 0.10, 0.1));
 }
 
-// Machinegun shot — short noise tick with low-pass to soften (quieter than hit-marker)
+/** Noise through a filter that sweeps from f0 to f1, loud at once and gone after `end` seconds. */
+function burst(t, type, f0, f1, q, peak, end, out = master) {
+    const src = noiseSource(Math.max(0.1, Math.ceil(end * 10) / 10), 0), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    f.type = type; f.Q.value = q;
+    f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + end);
+    g.gain.setValueAtTime(peak, t); g.gain.exponentialRampToValueAtTime(0.001, t + end);
+    src.connect(f); f.connect(g); g.connect(out); src.start(t); src.stop(t + end);
+    return src;
+}
+
+// The cannon: a crack over a short thump, no two rounds quite alike, so that a burst rips instead of ticking
 export function _playGunShot() {
     play(t => {
-        const dur = 0.045;
-        const src = noiseSource(dur, 3);
-        const filter = ctx.createBiquadFilter();
-        filter.type = 'lowpass'; filter.frequency.value = 3000;
-        const gain = ctx.createGain();
-        gain.gain.setValueAtTime(0.14, t);
-        gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
-        src.connect(filter); filter.connect(gain); gain.connect(master);
-        src.start(t);
-        return src;
+        const k = fxRange(0.88, 1.12);
+        burst(t, 'bandpass', 2300 * k, 700 * k, 0.7, 0.2, 0.06);
+        return sweep(t, 'triangle', 190 * k, 62, 0.06, 0.2, 0.085);
     });
 }
 
@@ -137,29 +141,53 @@ export function _playKeyClick() {
     });
 }
 
-// Bomb — falling whistle, descending sine
+// Bomb: the rack lets go with a clunk, then the whistle falls away
 export function _playBombDrop() {
-    play(t => sweep(t, 'sine', 600, 180, 0.35, 0.22, 0.38));
+    play(t => {
+        burst(t, 'bandpass', 900, 300, 2, 0.35, 0.07);
+        sweep(t, 'square', 120, 60, 0.05, 0.09, 0.07);
+        const osc = ctx.createOscillator(), g = ctx.createGain();
+        osc.type = 'sine'; osc.frequency.setValueAtTime(1350, t + 0.08); osc.frequency.exponentialRampToValueAtTime(420, t + 1.3);
+        g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.085, t + 0.3); g.gain.exponentialRampToValueAtTime(0.0005, t + 1.35);
+        osc.connect(g); g.connect(master); osc.start(t); osc.stop(t + 1.4);
+        return osc;
+    });
 }
 
+// Missile: off the rail with a clack; a third of a second later, when it has dropped clear (config.js MISSILE_DROP_PHASE), the motor catches
 export function _playMissileLaunch() {
     play(t => {
-        const dur = 1.6;
-        // Layer 1 — rocket hiss: band-passed noise, sustained then fading
-        const src = noiseSource(dur, 0);
-        const bp = ctx.createBiquadFilter(); bp.type = 'bandpass';
-        bp.frequency.setValueAtTime(2200, t); bp.frequency.linearRampToValueAtTime(800, t + dur);
-        bp.Q.value = 0.6;
-        const hiss = ctx.createGain();
-        hiss.gain.setValueAtTime(0.0, t);
-        hiss.gain.linearRampToValueAtTime(0.55, t + 0.06); // sharp ignition spike
-        hiss.gain.linearRampToValueAtTime(0.3, t + 0.3);   // settle into sizzle
-        hiss.gain.exponentialRampToValueAtTime(0.001, t + dur);
-        src.connect(bp); bp.connect(hiss); hiss.connect(master);
-        src.start(t);
-        // Layer 2 — low ignition thud: short sine bump on launch
-        sweep(t, 'sine', 140, 40, 0.18, 0.35, 0.22);
+        burst(t, 'bandpass', 1500, 500, 2, 0.3, 0.06);
+        const on = t + 0.35, dur = 1.9, src = noiseSource(dur, 0), bp = ctx.createBiquadFilter(), hiss = ctx.createGain();
+        bp.type = 'bandpass'; bp.Q.value = 0.5;
+        bp.frequency.setValueAtTime(700, on); bp.frequency.exponentialRampToValueAtTime(2600, on + 0.12); bp.frequency.exponentialRampToValueAtTime(420, on + dur);
+        hiss.gain.setValueAtTime(0.0001, on); hiss.gain.exponentialRampToValueAtTime(0.6, on + 0.05);
+        hiss.gain.linearRampToValueAtTime(0.32, on + 0.35); hiss.gain.exponentialRampToValueAtTime(0.001, on + dur);
+        src.connect(bp); bp.connect(hiss); hiss.connect(master); src.start(on); src.stop(on + dur);
+        sweep(on, 'sine', 150, 38, 0.25, 0.45, 0.34);
         return src;
+    });
+}
+
+/** One pair of flares leaves: a thud of the charge and the fizz of burning magnesium. */
+export function _playFlare() {
+    play(t => {
+        sweep(t, 'sine', 240, 80, 0.06, 0.22, 0.09);
+        return burst(t + 0.02, 'highpass', 2600, 5200, 0.6, 0.07, 0.6);
+    });
+}
+
+const SOUND_SPEED = 480; // world units per second: a far blast is seen first, then heard
+let boomFree = 0;
+/** An explosion of `size` (effects.js createExplosion), `dist` world units from the player. */
+export function playExplosion(size, dist) {
+    if (!ctx || dist > 1100 || ctx.currentTime < boomFree) return; // a chain of blasts is heard as a few
+    boomFree = ctx.currentTime + 0.045;
+    play(now => {
+        const t = now + dist / SOUND_SPEED, near = 1 - dist / 1150, peak = Math.min(0.75, 0.24 + 0.24 * size) * near * near, end = 0.7 + 0.6 * Math.min(2, size);
+        if (dist < 260) burst(t, 'highpass', 1400, 500, 0.5, peak * 0.4, 0.12); // the crack, only close by
+        sweep(t, 'sine', 95, 26, 0.35, peak * 0.9, 0.55);
+        return burst(t, 'lowpass', 300 + 1500 * near, 70, 0.4, peak, end);
     });
 }
 
@@ -175,9 +203,17 @@ export function _playEmptyClip() { // A11
     });
 }
 
-// Napalm — heavy thud + low rumble
+// Napalm: the tank splits and the fuel goes up with a long, soft roar
 export function _playNapalmDrop() {
-    play(t => sweep(t, 'sawtooth', 90, 30, 0.28, 0.35, 0.32));
+    play(t => {
+        burst(t, 'bandpass', 1100, 350, 1.5, 0.3, 0.08);
+        sweep(t + 0.05, 'sawtooth', 85, 34, 0.5, 0.16, 0.6);
+        const src = noiseSource(1.7, 0), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+        lp.type = 'lowpass'; lp.frequency.setValueAtTime(260, t); lp.frequency.exponentialRampToValueAtTime(1300, t + 0.35); lp.frequency.exponentialRampToValueAtTime(180, t + 1.6);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.6, t + 0.3); g.gain.exponentialRampToValueAtTime(0.001, t + 1.65);
+        src.connect(lp); lp.connect(g); g.connect(master); src.start(t);
+        return src;
+    });
 }
 
 export function _playPlayerHit() {

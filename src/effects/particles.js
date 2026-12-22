@@ -7,7 +7,7 @@
  *
  *   emit(kind, x, y, z, { ... })   one particle (PUFF, FIRE, SPARK, GLOW, RING)
  *   explosion(p, size)             flash, fireball, smoke, sparks, a shock ring on the ground or spray on the sea
- *   and small ones: missileTrail, flameLick, muzzle, sparkle, flare, vapour
+ *   and small ones: muzzle, sparkle, vapour, smoulder; the weapons' own are in ordnanceFx.js
  *
  * Time is the simulation's (updateParticles(dt) in 60 fps frames), so everything hangs still while the game is paused.
  * Randomness is private (core/offSeed.js): an explosion never changes what the seeded map stream gives next.
@@ -20,10 +20,11 @@ import { colorModeEnabled } from './colorMode.js';
 import { heightAt } from '../world/terrain.js';
 
 export const PUFF = 0, FIRE = 1, SPARK = 2, GLOW = 3, RING = 4;
-const MAX = 3072, STRIDE = 20;
+export const MAX_PARTICLES = 4096;
+const MAX = MAX_PARTICLES, STRIDE = 20;
 
 const buffer = new Float32Array(MAX * STRIDE);
-const uniforms = { uTime: { value: 0 }, uFog: { value: new THREE.Color() }, uFogDensity: { value: 0 } };
+const uniforms = { uTime: { value: 0 }, uFog: { value: new THREE.Color() }, uFogDensity: { value: 0 }, uLight: { value: 1 } };
 let data = null, geo = null, mesh = null; // made off the seeded stream when this module loads
 offSeed(() => {
     data = new THREE.InstancedInterleavedBuffer(buffer, STRIDE, 1);
@@ -66,7 +67,7 @@ offSeed(() => {
                 gl_Position = projectionMatrix * mv;
             }`,
         fragmentShader: /* glsl */`
-            uniform vec3 uFog; uniform float uFogDensity;
+            uniform vec3 uFog; uniform float uFogDensity; uniform float uLight;
             varying vec2 vUv; varying vec4 vColor; varying vec4 vInfo; varying float vFog;
             float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
             float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -87,7 +88,7 @@ offSeed(() => {
                         glow = smoothstep(0.25, 0.7, heat) * 0.75;
                         a *= 1.0 - smoothstep(0.55, 1.0, t);
                     } else {
-                        c *= 0.72 + 0.4 * n + 0.18 * vUv.y;
+                        c *= (0.72 + 0.4 * n + 0.18 * vUv.y) * uLight;
                         a *= smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.3, 1.0, t));
                     }
                 } else if (kind < 2.5) { a = smoothstep(1.0, 0.0, abs(vUv.x)) * smoothstep(1.0, 0.2, abs(vUv.y)) * (1.0 - t * t); }
@@ -132,6 +133,8 @@ export function drawParticles() {
     if (!alive) { next = 0; full = false; geo.instanceCount = 0; from = MAX; to = -1; return; }
     uniforms.uTime.value = time;
     uniforms.uFog.value.copy(scene.fog.color); uniforms.uFogDensity.value = scene.fog.density;
+    const { r, g, b } = scene.fog.color;
+    uniforms.uLight.value = Math.min(1, 0.32 + r * 0.3 + g * 0.5 + b * 0.2); // smoke is as bright as the horizon: white by day, dim at night
     geo.instanceCount = full ? MAX : next;
     if (to >= from) {
         data.clearUpdateRanges(); data.addUpdateRange(from * STRIDE, (to - from + 1) * STRIDE);
@@ -150,7 +153,7 @@ function scatter(speed, up = 0) {
     _d.x = Math.cos(a) * h * speed; _d.y = y * speed; _d.z = Math.sin(a) * h * speed;
     return _d;
 }
-const many = n => Math.max(1, Math.round(n * quality().particles));
+export const many = n => Math.max(1, Math.round(n * quality().particles));
 
 /** An explosion at `p`; `size` as in createExplosion (1: a unit destroyed, 0.3: a bullet's impact, 1.8: a missile). */
 export function explosion(p, size = 1) {
@@ -192,26 +195,12 @@ function impact({ x, y, z }, size) {
     for (let i = many(5); i > 0; i--) { const v = scatter(fxRange(8, 26), 0.3); emit(SPARK, x, y, z, { vx: v.x, vy: v.y, vz: v.z, drag: 1.5, g: 22, life: fxRange(0.2, 0.5), s0: 0.16, s1: 0.04, color: HOT, glow: 1 }); }
     emit(PUFF, x, y, z, { vy: 2, life: 0.6, s0: 0.7 * s, s1: 2.6 * s, color: ASH, a: 0.45 });
 }
-/** The burning exhaust and the smoke a missile leaves: call every couple of frames with its position. */
-export function missileTrail({ x, y, z }) {
-    emit(GLOW, x, y, z, { life: 0.12, s0: 1.5, s1: 0.8, color: EMBER, glow: 1 });
-    emit(PUFF, x, y, z, { vy: 0.5, life: fxRange(1.1, 1.7), s0: 0.45, s1: 2.1, color: [0.86, 0.86, 0.88], a: 0.5 });
-}
-/** A tongue of flame off burning ground. */
-export const flameLick = (x, y, z) => emit(FIRE, x, y, z, { vy: fxRange(4, 9), life: fxRange(0.35, 0.65), s0: fxRange(1.2, 2.2), s1: 0.8, a: 0.9 });
 /** An enemy gun fires. */
 export const muzzle = ({ x, y, z }) => emit(GLOW, x, y, z, { life: 0.09, s0: 1.8, s1: 3.4, color: FLASH, glow: 1 });
 /** Something was picked up: `n` glints in `color` fly apart. */
 export function sparkle({ x, y, z }, color, n = 12) {
     emit(GLOW, x, y, z, { life: 0.35, s0: 2, s1: 6, color, a: 0.8, glow: 1 });
     for (let i = many(n); i > 0; i--) { const v = scatter(fxRange(9, 20), 0.2); emit(GLOW, x, y, z, { vx: v.x, vy: v.y, vz: v.z, drag: 2, g: 5, life: fxRange(0.4, 0.8), s0: 0.9, s1: 0.2, color, glow: 1 }); }
-}
-/** A decoy flare thrown from `p` with velocity `v` (units per 60 fps frame), burning for `frames`: a bright core and the smoke it leaves on its way. */
-export function flare({ x, y, z }, v, frames) {
-    const life = frames / 60, vx = v.x * 60, vy = v.y * 60, vz = v.z * 60;
-    emit(GLOW, x, y, z, { vx, vy, vz, g: 3, life, s0: 2.2, s1: 1, color: HOT, glow: 1 });
-    emit(GLOW, x, y, z, { vx, vy, vz, g: 3, life, s0: 0.8, s1: 0.5, color: FLASH, glow: 1 });
-    for (let i = 1, n = many(9); i <= n; i++) { const t = (life * 0.8 * i) / n; emit(PUFF, x + vx * t, y + vy * t - 1.5 * t * t, z + vz * t, { vy: 0.6, life: 1.4, s0: 0.5, s1: 2, color: WHITE, a: 0.3 }, t); }
 }
 /** Condensation torn off a wing in a hard turn. */
 export const vapour = (x, y, z, a) => emit(PUFF, x, y, z, { life: 0.45, s0: 0.5, s1: 1.7, color: WHITE, a });

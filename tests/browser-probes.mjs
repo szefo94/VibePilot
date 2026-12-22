@@ -2407,9 +2407,40 @@ const probes = {
             P.drawParticles(); const after = P.particleStats();
             for (let i = 0; i < 200; i++) P.explosion(plane.position, 1.8);
             P.drawParticles(); const flood = P.particleStats();
-            return { drawn, born, paused, after, flood, objects: scene.children.length - children, pass: drawn === 0 && born.alive && born.visible && paused.alive && !after.alive && !after.visible && flood.slots <= 3072 && scene.children.length === children };
+            return { drawn, born, paused, after, flood, objects: scene.children.length - children, pass: drawn === 0 && born.alive && born.visible && paused.alive && !after.alive && !after.visible && flood.slots <= P.MAX_PARTICLES && scene.children.length === children };
         });
     },
+    // The arsenal's look: nothing it draws comes from the map's random stream (but napalm's own spread), shots are no draw calls of
+    // their own, a fired pair leaves the plane, a dropped load ends as marks on the ground, and a world swap clears it all
+    arsenal: Object.assign(async page => {
+        await worldReady(page);
+        return page.evaluate(async () => {
+            const { state } = await import('./src/state.js'), W = await import('./src/combat/weapons.js'), { plane, corePlaneComponents } = await import('./src/player/plane.js'), R = await import('./src/entities/registry.js');
+            const { updateProjectiles } = await import('./src/combat/projectiles.js'), fx = await import('./src/effects/ordnanceFx.js'), S = await import('./src/effects/shots.js'), M = await import('./src/effects/groundMarks.js'), { waterLevel } = await import('./src/config.js');
+            const { createExplosion } = await import('./src/effects/effects.js'), { onRemoteFire, updateRemoteFx, clearRemoteFx } = await import('./src/mp/remoteFx.js'), { missile } = await import('./src/effects/projectileModels.js');
+            state.isPaused = true; for (const l of [R.enemyBullets, R.groundUnits, R.airUnits, R.enemies]) l.length = 0; // nobody in the way
+            const step = n => { for (let i = 0; i < n; i++) { updateProjectiles(1); fx.updateOrdnance(1); } };
+            plane.position.set(-1500, 60, -1500); plane.quaternion.identity(); plane.updateMatrixWorld(true); state.speed = 0.6;
+            // What the body draws at each load: fewer vertices with every pair gone, all of them again once drawn
+            const body = corePlaneComponents[0], g = body.geometry, drawn = [3, 2, 1, 0].map(n => { state.missileAmmo = n; body.onBeforeRender(null, null, null, g); const c = g.drawRange.count; body.onAfterRender(null, null, null, g); return c; }), restored = g.drawRange.count === Infinity;
+            state.missileAmmo = 3;
+            const random = Math.random; let taken = 0; Math.random = () => { taken++; return random(); };
+            for (let i = 0; i < 5; i++) W.fireBullet();
+            W.fireMissile(); W.dropBomb(); W.tryDeployFlares(); step(30);
+            const lit = R.missiles.every(m => m.userData.flame.visible && m.scale.x === 1); step(400);
+            const quiet = taken; Math.random = random;
+            W.dropNapalm(); S.drawShots();
+            const gel = { orbs: R.napalmBombs.length, streaks: S.shotStats().drawn, shells: fx.ordnanceStats().shells };
+            for (let i = 0; i < 400 && R.napalmBombs.length; i++) step(1);
+            const marks = M.markStats().marks;
+            createExplosion(plane.position.clone().setY(waterLevel), 1.4, 'bomb'); createExplosion(plane.position, 1.6, 'napalm');
+            for (const w of ['missile', 'bomb', 'napalm', 'flare']) onRemoteFire({ w, from: 'nobody', p: [0, 80, 0], p2: [3, 80, 0], d: [0, 0, 1], v: [0, 0, 0.6] });
+            for (let i = 0; i < 400; i++) { updateRemoteFx(1); fx.updateOrdnance(1); }
+            clearRemoteFx(); missile(0xff2233, 'y').userData.animate(0.1);
+            fx.clearOrdnance(); const left = { ...fx.ordnanceStats(), marks: M.markStats().marks, shots: R.bullets.length + R.bombs.length + R.missiles.length + R.napalmBombs.length };
+            return { drawn, restored, quiet, lit, gel, marks, left, pass: drawn.every((n, i) => n > 0 && (!i || n < drawn[i - 1])) && restored && quiet === 0 && lit && gel.orbs === 50 && gel.streaks >= 50 && gel.shells === 2 && marks > 3 && Object.values(left).every(n => n === 0) };
+        });
+    }, { query: '?autostart&seed=4242' }),
     // #11 destroying one tank must not dispose geometry shared with other tanks
     async sharedGeometry(page) {
         await worldReady(page);

@@ -12,7 +12,5 @@ export const _wp = new THREE.Vector3(); // scratch for getWorldPosition
 export const _wv1 = new THREE.Vector3();
 export const _bombOffset  = new THREE.Vector3(0, -1.5,   0);   // bomb/napalm drop offset (const — never mutated)
 export const _bombDroop   = new THREE.Vector3(0, -0.05,  0);   // bomb/napalm droop (const — never mutated)
-export const _missileLTip = new THREE.Vector3(-1.98, -0.52, 0.35); // the missile under one glove, plane-local (entities/fighterModel.js)
-export const _missileRTip = new THREE.Vector3( 1.98, -0.52, 0.35); // and under the other
 // Deduplicated enemy bullet spawning (§3.2) — used by ground turrets and air units
 export const _up3 = new THREE.Vector3(0, 1, 0);
