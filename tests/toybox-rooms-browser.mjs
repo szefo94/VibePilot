@@ -136,8 +136,42 @@ async function attic() {
     await page.context().close();
 }
 
+/** The workshop's chain: the switch, the charger, the train and its points, the crane, and what each does to the Driller. */
+async function workshop() {
+    const { page, shot } = await bench('workshop');
+    await page.evaluate(() => { Object.assign(B, { shop: () => B.T.run.room.shop, swat() { for (const u of B.airUnits) if (!u.isBoss && u.hp > 0) B.hit(u, 99); },
+        clear(sec) { for (let i = 0; i < sec * 4; i++) { B.swat(); B.run(0.25); } }, // the same with every wing nut shot as it comes
+        async fire(at) { const { bullets } = await import('/src/entities/registry.js'), s = Object.assign(new THREE.Object3D(), { life: 5, velocity: new THREE.Vector3(), userData: {} }); s.position.copy(at); bullets.push(s); B.T.boss().tick(1); bullets.splice(bullets.indexOf(s), 1); } }); B.park = [-560, 440, 420]; });
+    const off = await page.evaluate(() => { B.run(4); return { on: B.shop().on, charge: B.shop().charge, units: B.airUnits.length }; });
+    check('workshop: nothing charges before the switch is thrown', !off.on && off.charge === 0 && off.units === 0, off);
+    await shot('workshop-1-off', [-560, 460, 440], [200, 180, -100]);
+    const charge = await page.evaluate(async () => { await B.shoot(B.T.goal().clone()); B.run(8); const n = B.airUnits.length, brake = B.shop().brake, was = B.shop().charge; B.run(1); const slow = B.shop().charge - was; B.swat(); B.run(0.2); const then = B.shop().charge; B.run(1); return { on: B.shop().on, n, brake, slow, fast: B.shop().charge - then }; });
+    await page.evaluate(() => { B.clear(0.1); });
+    check('workshop: wing nuts at the charger hold it up, and without them it is quick', charge.on && charge.n === 4 && charge.brake > 0.6 && charge.fast > 2 * charge.slow, charge);
+    const lost = await page.evaluate(() => { for (let i = 0; i < 200 && B.T.run.task === 0; i++) B.clear(0.25); const task = B.T.run.task; for (let i = 0; i < 160 && B.shop().train.branch < 0; i++) B.clear(0.25); B.clear(2.5); return { task, branch: B.shop().train.branch, x: B.shop().engine.position.x }; });
+    await shot('workshop-2-siding', [300, 330, 20], [390, 225, 180]);
+    const back = await page.evaluate(async () => { await B.shoot(B.T.goal().clone()); for (let i = 0; i < 80 && B.shop().train.branch >= 0; i++) B.clear(0.25); const d = B.shop().train.d; B.clear(3); return { set: B.shop().route[0], branch: B.shop().train.branch, went: B.shop().train.d - d }; });
+    check('workshop: at a point set wrong the train runs into the siding, backs out, and then takes the loop', lost.task === 1 && lost.branch === 0 && lost.x > 250 && back.set && back.branch === -1 && back.went > 100, { ...lost, ...back });
+    const held = await page.evaluate(async () => { for (let i = 0; i < 2; i++) { while (!B.T.units().some(u => !u.label)) B.clear(0.25); await B.shoot(B.T.goal().clone()); } for (let i = 0; i < 160 && !B.T.units().some(u => u.label); i++) B.run(0.25); B.run(9); const d = B.shop().train.d; B.run(1); return { brake: B.shop().brake, slow: B.shop().train.d - d }; });
+    await shot('workshop-3-nuts', [190, 330, 30], [300, 240, -160]);
+    check('workshop: wing nuts hold the train up', held.brake > 0.6 && held.slow < 35, held);
+    const home = await page.evaluate(() => { for (let i = 0; i < 200 && B.T.run.task === 1; i++) B.clear(0.25); B.run(0.2); return { task: B.T.run.task, armed: B.shop().armed, route: B.shop().route}; });
+    check('workshop: with the points set the train brings the battery to the crane', home.task === 2 && home.armed && home.route.every(Boolean), home);
+    const steel = await page.evaluate(() => { B.run(3); const b = B.T.boss(); return { phase: b.fight.index, shell: B.hit(b.body, 5), motor: B.hit(b.unit, 5), pack: B.hit(b.pack.unit, 5), trigger: !!b.trigger() }; });
+    check('workshop: the Driller is steel, his battery is not', steel.phase === 0 && steel.shell === 0 && steel.motor === 0 && steel.pack === 50 && !steel.trigger, steel);
+    await shot('workshop-4-driller', [-60, 400, 120], [260, 310, -40]);
+    const stuck = await page.evaluate(() => { const b = B.T.boss(), g = b.body.group.position; B.hit(b.pack.unit, 999); B.run(2); const x = g.x, z = g.z; B.run(3); return { phase: b.fight.index, moved: Math.hypot(g.x - x, g.z - z), motor: B.hit(b.unit, 5), trigger: !!b.trigger() }; });
+    check('workshop: without it he stands still, and only the crane can go on', stuck.phase === 1 && stuck.moved < 1 && stuck.motor === 0 && stuck.trigger, stuck);
+    const hung = await page.evaluate(async () => { const b = B.T.boss(); await B.fire(b.trigger().at); for (let i = 0; i < 60 && b.fight.index === 1; i++) B.run(0.25); B.run(1); return { phase: b.fight.index, held: B.shop().holding, height: b.unit.group.position.y + 50, shell: B.hit(b.body, 1), motor: B.hit(b.unit, 5) }; });
+    check('workshop: the magnet lifts him off his truck and bares the motor', hung.phase === 2 && hung.held && hung.height > 250 && hung.shell === 0 && hung.motor === 50, hung);
+    await shot('workshop-5-hook', [-250, 330, 200], [0, 390, 0]);
+    const over = await page.evaluate(() => { B.hit(B.T.boss().unit, 999); B.run(1); return { done: B.T.run.done, left: B.airUnits.length }; });
+    check('workshop: the mission ends with him', over.done && over.left === 0, over);
+    await page.context().close();
+}
+
 const guard = (name, job) => job.catch(e => check(name, false, String(e.message ?? e).slice(0, 500)));
-await Promise.all([guard('bathroom mission', mission('bathroom', 3)), guard('bathroom chain', bathroom()), guard('attic mission', mission('attic', 3)), guard('attic chain', attic())]);
+await Promise.all([guard('bathroom mission', mission('bathroom', 3)), guard('bathroom chain', bathroom()), guard('attic mission', mission('attic', 3)), guard('attic chain', attic()), guard('workshop mission', mission('workshop', 3)), guard('workshop chain', workshop())]);
 check('no page errors', !errors.length, errors.length ? errors.slice(0, 5) : undefined);
 await browser.close();
 console.log(failures ? `${failures} failed` : 'all passed');

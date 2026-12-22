@@ -22,7 +22,9 @@ export async function flyMission({ limit = 600, skill = 1, only = 99 } = {}) {
             if (m.kind === 'round' ? Math.hypot(x, z) < 165 && y < 205 : Math.abs(x) < 50 && Math.abs(z) < 190 && y < m.top) { k = Math.min(k, (i - 1) / 8); break; }
         }
         for (const u of airUnits) if (u.hp > 0 && u.name !== 'Jam balloon') { // nor into a toy
-            probe.subVectors(u.group.position, p); probe.y += u.name === 'Jack-in-the-Box' ? 110 : u.isBoss ? 60 : 25; const along = probe.dot(d), r = u.isBoss ? (fighting() ? 115 : 60) : 34;
+            const drill = u.blip?.label === 'Driller'; // (it reaches as far as its bit, about the middle of its shell)
+            if (drill) probe.set(0, 163, 0).applyQuaternion(u.group.quaternion).add(u.group.position).sub(p); else { probe.subVectors(u.group.position, p); probe.y += u.name === 'Jack-in-the-Box' ? 110 : u.isBoss ? 60 : 25; }
+            const along = probe.dot(d), r = drill ? Math.min([115, 200, 80][T.boss()?.fight.index ?? 0], probe.length() * 0.85) : u.isBoss ? (fighting() ? 115 : 60) : 34;
             if (along > 0 && along - r < reach && probe.addScaledVector(d, -along).length() < r) k = Math.min(k, Math.max(0, along - r) / reach);
         }
         return k;
@@ -45,7 +47,7 @@ export async function flyMission({ limit = 600, skill = 1, only = 99 } = {}) {
             const g = T.boss().aim().clone(), u = T.boss().unit, c = u.group.position, out = flank.set(g.x - c.x, 0, g.z - c.z), part = out.length() > 20 && ['Jack-in-the-Box', 'Toy digger'].includes(u.name);
             partly = part; if (!part) out.set(c.x, 0, c.z);
             out.normalize(); const p = plane.position, open = !part || (p.x - c.x) * out.x + (p.z - c.z) * out.z > 0.35 * Math.hypot(p.x - c.x, p.z - c.z);
-            round.copy(g).addScaledVector(out, 330); round.y = T.map.arena.floor + (part ? 170 : 230);
+            round.copy(g).addScaledVector(out, 330); round.y = T.map.arena.floor + (part ? 170 : Math.max(230, T.map.fightFrom ?? 0));
             for (const k of ['x', 'z']) { const [lo, hi] = [T.map.arena.room.min, T.map.arena.room.max].map(v => v[k === 'x' ? 0 : 2]), m = T.map.arena.edge ? 220 : 60; round[k] = Math.max(lo + m, Math.min(hi - m, round[k])); }
             return !open || !sees(g) ? null : T.boss().trigger?.() ? g : led(u, g);
         }
