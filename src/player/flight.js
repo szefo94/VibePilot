@@ -55,16 +55,17 @@ const smoothstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b
  */
 const highG = brake => 1 + HIGH_G.boost * brake * smoothstep(HIGH_G.fromSpeed * maxSpeed, HIGH_G.fullSpeed * maxSpeed, state.speed);
 
+const ISLANDS_EDGE = Object.freeze({ x: MAP_BOUNDARY - EDGE_TURN.margin, z: MAP_BOUNDARY - EDGE_TURN.margin });
 const _edgeQ = new THREE.Quaternion(), _edgeE = new THREE.Euler(0, 0, 0, 'YXZ');
 /**
- * The islands' edge. Within EDGE_TURN.margin of it and flying outward, the plane is turned back in a level, banked turn
+ * The islands' edge (or an open-air place's: `limX`, `limZ` from the middle). Within EDGE_TURN.margin of it and flying outward, the plane is turned back in a level, banked turn
  * whatever the controls say, until it points inland again; then the pilot has it back. The turn fits inside the margin
  * even at full dive speed, so the edge itself is only ever a wall for a plane put there by something else.
  */
-function edgeTurn(dt) {
-    const p = plane.position, lim = MAP_BOUNDARY - EDGE_TURN.margin;
+function edgeTurn(dt, limX, limZ) {
+    const p = plane.position;
     _sv1.set(0, 0, 1).applyQuaternion(plane.quaternion);
-    const out = (Math.abs(p.x) > lim && _sv1.x * p.x > 0) || (Math.abs(p.z) > lim && _sv1.z * p.z > 0);
+    const out = (Math.abs(p.x) > limX && _sv1.x * p.x > 0) || (Math.abs(p.z) > limZ && _sv1.z * p.z > 0);
     const heading = Math.atan2(_sv1.x, _sv1.z), home = Math.atan2(-p.x, -p.z);
     const off = Math.atan2(Math.sin(home - heading), Math.cos(home - heading)); // the short way round to the map's centre
     if (!state._edgeTurn) { if (!out) return; state._edgeTurn = off < 0 ? -1 : 1; }
@@ -151,7 +152,8 @@ export function updatePhysics(dt) {
     if (yawIn   !== 0) state.yawRate   = Math.max(-yawMax,       Math.min(yawMax,       state.yawRate   + yawIn   * turnAccel * dt));
     else state.yawRate   *= Math.pow(rotDamping, dt);
     plane.rotateX(state.pitchRate * dt); plane.rotateZ(state.rollRate * dt); plane.rotateY(state.yawRate * dt);
-    if (!solidWorld() && !roomHold()) edgeTurn(dt); else state._edgeTurn = 0;
+    const edge = solidWorld() ? solidWorld().arena.edge : ISLANDS_EDGE; // a room has walls; an open-air place (src/toybox) an edge of its own
+    if (edge && !roomHold()) edgeTurn(dt, edge.x, edge.z); else state._edgeTurn = 0;
     _sv1.set(0, 0, 1).applyQuaternion(plane.quaternion);
     // How hard this step turned, as a share of the tightest turn there is: it burns speed under braking and shows on the wings
     const turn = Math.min(1, _nose.angleTo(_sv1) / (dt * maxPitchRate * (1 + HIGH_G.boost)));
@@ -183,7 +185,9 @@ export function updatePhysics(dt) {
         softCd = 0;
     } else if (sw) {
         // A solid room: its shell and its furniture are the edge (resolveRoomContact above). No altitude limit here: the
-        // room has a ceiling to crash into, far above the islands' sky
+        // room has a ceiling to crash into, far above the islands' sky — unless it is open to the sky
+        const top = sw.arena.edge?.top;
+        if (top != null && plane.position.y > top) { plane.position.y = top; state.pitchRate = Math.max(state.pitchRate, 0.006); }
         resolveRoomContact(sw, dt);
     } else {
         // Altitude limit: held at the top and nosed gently down (the open sky has no ceiling to crash into)

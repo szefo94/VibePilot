@@ -2,10 +2,34 @@
 
 ## [Unreleased]
 
+### Every model rebuilt, each enemy its own character
+- **All units, bosses, bases and toys have detailed looks**, at the level of the new player jet: smooth skins, bevelled plates, camouflage, scales, slime, rock, feathers, tin and painted wood. The kit is `core/skins.js`; the models are in `entities/looks/` and `toybox/looks.js`.
+- **The fight is unchanged:** what a unit collides with is still its old plain model (the hull), which is not drawn. Exceptions: the kraken's arms are turned half a step so two pairs face forward, TITAN-9 has a reactor on its back, and rivets and stripes on bosses no longer count as hit shapes.
+- **Cost:** a look is one geometry with one shared material, so draw calls stay about the same (105 instead of 100 in the chase view). Triangles roughly double close up; far away (`core/batches.js`, by graphics level) units are drawn as their plain model in matching colours.
+- **Bosses return `parts`**: nodes that can be hidden one by one, with a stump, wound or socket underneath, for fights in phases.
+- The wasp queen's swarm has a wasp of its own with few triangles (`swarmWasp`).
+
 ### A new fighter
 - **The player's plane is a twin-tail, swing-wing carrier jet** (`entities/fighterModel.js`, on smooth skins from `core/loft.js`): two crew under glass, intakes, jet pipes, missiles on the gloves, panel lines, markings and a sky reflection, about 16,000 triangles in 6 draw calls (was 370 in 4). Other pilots and the Hangar show the same model; paints, decals and team bands fit it.
 - **It moves** (`player/surfaces.js`): the wings sweep back with speed and spread in slow flight and hard turns, the tailplanes tilt with pitch and roll, both engines have a flame. Other players' planes keep their wings spread.
 - **The fight is unchanged:** the collision boxes are the old ones, held apart from the look (`entities/models.js`, hull). Missiles now leave from the glove pylons, 2 units off the centre line instead of 6. Seeded maps are the same.
+
+### The Bedroom, rebuilt
+- **A fourth Toybox mission, the Gamer's bedroom** (`?toybox=gamer`): three game cartridges to carry to the console; eight pixel invaders that march in step, faster the fewer are left; a robot vacuum shielded by the three batteries on its back.
+- **It replaces the solo Bedroom**, which had no goal: the Bedroom map and its Free flight are gone from the start menu.
+- **Capture the flag is no longer played there.** It stays on the islands: the always-open room, new rooms and the rotation all use them, and the Map field is gone from the room dialogs. An old link that asks for the Bedroom gets the islands. The protocol version is unchanged; a running server has to be updated for its lobby to move.
+- **A real look for the room** (`world/bedroom/look.js`, in place of the grey blocks): a gamer's room at night with a lit PC, LED strips, posters, an arcade carpet and a window on the town. `world/roomKit.js` holds the drawing helpers it shares with the Toybox.
+- **Furniture modelled anew** (`world/bedroom/furniture.js`), all to one scale: a racing chair with padded cushions, armrests on brackets and twin-wheel castors; a desk with a monitor on its stand, a keyboard with real key sizes, a desk lamp, headphones, a mug, notebooks and biscuits; an unmade bed with a heaped duvet, creased sheet, two pillows and a throw. The mission's solids follow the new shapes.
+- **The ceiling fan reads as a fan:** pitched wooden blades on a motor. It always turned, but once in 9 seconds above a chandelier of thick beams that stood still. It now turns once in 3.6 seconds, with a lamp in the chandelier's place.
+
+### Toybox: short missions in childhood places
+- **A new map kind in the start menu** (`src/toybox/`, page `?toybox=<place>`): the **Attic bedroom**, the **Farm sandbox** and the **Village playground**, each with one mission of a few minutes for a fly-sized plane.
+- **Two to four stages a place, different in each** (`toybox/stages.js`), some 3½ minutes together, one opening the next. Attic: follow the marbles, knock out the tin soldiers, Jack-in-the-Box. Sandbox: a longer convoy with an armoured truck, then the digger it was to refuel. Playground: a race through hoops lets balloons with jam jars go; pop them, and the spilt jam brings the wasps, then their queen. Gamer's bedroom: carry three cartridges to the console, one at a time; the game starts and the invaders come out of the screen; the noise wakes the robot vacuum. Three hidden toys a place are worth a few extra points.
+- **Bosses in four phases** (`toybox/phases.js`), one of them something to fly to or switch on (`toybox/triggers.js`), with a consequence to see. Jack: three padlocks, his head while the lid is up, then he shuts himself in and his crank flies off: bring it back, wind him up, and the lid is gone. Digger: both tracks; it digs itself in, and the garden tap washes the sand away; the engine at its back; the bare machine. Queen: four guards; herself; a swarm covers her until the wind of the merry-go-round takes it; dazed. Vacuum: three batteries; its core; it charges at its dock until the socket is switched off; stalled.
+- **One to three stars** (`toybox/score.js`): each stage pays in full up to its target time and less after it, down to 30 %; a crash costs 4 points, a hidden toy adds 4. 60 points are two stars, 85 are three. Past 5:00 at most two stars, past 7:00 one: a mission never fails. Best results are kept in the browser (`vibepilot_toybox`). The bar on the HUD shows how long the stars in reach stay in reach ("★★★ for 0:44") and is empty in the moment one goes out; it used to show the stage's target time, which costs nothing by itself.
+- **Leaner than the main game:** no levels, no difficulty, no flares or napalm.
+- **Core seams for it:** air units with their own `think` and `resist`, the `step` hook, `RULES.levels`, `enterRoom` with its own scenery, sky and shadows, and an edge turn for open-air places.
+- **Tests:** `tests/toybox.mjs` (maps and scoring, in `npm run test:sim`), `npm run test:toybox-browser` (a scripted pilot flies every mission).
 
 ### Refresh: graphics, resource use, flight
 - **Far fewer draw calls** (`core/batches.js`): repeated parts of ground units, aircraft, collectibles and fences are drawn as instances, and fixed parts (obstacle stacks, fence sections) are merged. Same objects, same hit shapes.

@@ -48,6 +48,7 @@ export function beginHits(weapon, { remote = false, shooter = null } = {}) {
                 if (!(target.hp > 0) || (target.friendly && !remote)) return false; // allies: the player's weapons pass them by
                 if (target.absorb && !((amount = target.absorb(amount)) > 0)) return false; // a guarded boss, a part whose turn it isn't
                 if (target.proxy) { target.proxy.damage(amount, weapon); anyHit = true; return true; }
+                if (target.resist && !((amount = target.resist(amount, weapon)) > 0)) return false; // armour: how much of it gets through (src/toybox/bosses.js)
                 target.hp -= amount;
                 if (target.label) updateUnitLabel(target.label, target.hp);
                 if (target.isBossPart && target.hp <= 0) broke = true;
