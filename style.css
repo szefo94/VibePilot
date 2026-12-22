@@ -855,7 +855,7 @@ body:has(#settings-dialog:not([hidden])) #paused { visibility: hidden; }
 .place-icon { font-size: 34px; line-height: 1.2; text-shadow: none; }
 .place-stars { color: #ffd23a; font-size: 20px; letter-spacing: 3px; line-height: 1; }
 @media (max-width: 560px) { .place-list { gap: 5px; } .place-card { width: 30vw; } }
-@media (max-height: 500px) { .place-list { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 4px; } .place-card { flex: 0 0 150px; scroll-snap-align: center; } } /* a phone on its side: one row to swipe */
+@media (max-height: 500px) { .place-list { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; padding-bottom: 4px; } .place-card { flex: 0 0 150px; } } /* a phone on its side: one row to swipe */
 /* The start menu's steps (ui/startFlow.js): map → mode → fly. A room page shows only the last (.start-locked). */
 .start-steps { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .start-steps button { font: 13px 'Share Tech Mono', 'Courier New', monospace; letter-spacing: 0.12em; text-transform: uppercase; color: var(--hud-primary);
