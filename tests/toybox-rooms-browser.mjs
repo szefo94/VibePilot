@@ -334,7 +334,36 @@ async function garden() {
     await page.context().close();
 }
 
-const CHAINS = { bathroom, attic, workshop, kitchen, treehouse, classroom, fort, garden }, only = process.argv.find(a => a.startsWith('--only='))?.slice(7).split(',');
+/** The planetarium's chain: Sun, planets, Pluto; meteors that split, that are pushed, that melt; and Professor Nova's four phases. */
+async function planetarium() {
+    const { page, shot } = await bench('planetarium');
+    await page.evaluate(() => { Object.assign(B, { f: () => B.T.run.room.hall, park: [-420, 520, -300], go(at, sec = 0.05) { const was = B.park; B.park = [at.x, at.y, at.z]; B.run(sec); B.park = was; }, until(f, n = 100) { for (let i = 0; i < n && !f(); i++) B.run(0.2); return f(); } }); B.run(0.5); });
+    await shot('planetarium-1', [0, 330, -620], [0, 250, 0]);
+    const set = await page.evaluate(() => { const next = () => { B.go(B.T.stage().goal().clone()); B.run(0.2); }, f = B.f(); const dark = !f.lit; next(); const sun = f.lit; const r = []; for (let i = 0; i < 6; i++) { next(); r.push(f.planets.filter(o => o.lit).length); } const empty = f.planets[6].state; next(); next(); return { dark, sun, r, empty, pluto: f.planets[6].state, all: f.planets.every(o => o.lit && o.moving) }; });
+    check('planetarium: the Sun first, then six planets in order, then Pluto out of the basket', set.dark && set.sun && set.r.join() === '1,2,3,4,5,6' && set.empty === 'gone' && set.pluto === 'up' && set.all, set);
+    await page.evaluate(() => B.run(5)); await shot('planetarium-2-meteors', [-200, 300, -480], [60, 380, 60]);
+    const rocks = await page.evaluate(() => { const n = []; for (let k = 0; k < 3; k++) { n.push(B.airUnits.length); for (const u of [...B.airUnits]) B.hit(u, 999); B.run(0.2); } B.run(3); return { n, task: B.T.run.task }; });
+    check('planetarium: a plaster meteor breaks in two, and in two again', rocks.n.join() === '2,4,8' && rocks.task === 1, rocks);
+    const iron = await page.evaluate(() => { const u = B.airUnits[0], g = u.group.position, took = B.hit(u, 5); for (let k = 0; k < 40 && u.hp > 0; k++) { B.park = [g.x * 0.7, g.y, g.z * 0.7]; B.hit(u, 1); B.run(0.25); } const pushed = u.hp <= 0; B.park = [-420, 520, -300]; const hit = B.until(() => B.f().fallen().length > 0, 300); return { took, pushed, hit, up: B.f().up().length }; });
+    check('planetarium: iron does not break, but shots push it into the wall; left alone it knocks a planet down', iron.took === 0 && iron.pushed && iron.hit && iron.up === 6, iron);
+    const comet = await page.evaluate(() => { for (let k = 0; k < 400 && B.airUnits.length && B.airUnits[0].iron; k++) { const u = B.airUnits[0], g = u.group.position; B.park = [g.x * 0.7, g.y, g.z * 0.7]; B.hit(u, 1); B.run(0.2); } B.park = [-420, 520, -300]; B.run(3); const c = B.airUnits[0], far = () => Math.hypot(c.group.position.x, c.group.position.z); B.until(() => far() > 480, 200); const cold = B.hit(c, 1); B.until(() => far() < 300, 200); return { cold, warm: B.hit(c, 1) }; });
+    await shot('planetarium-3-comet', [-200, 330, -480], [60, 330, 60]);
+    check('planetarium: the comet can only be hurt where the Sun has melted her ice', comet.cold === 0 && comet.warm > 0, comet);
+    const bear = await page.evaluate(() => { const down = B.f().fallen().length; B.hit(B.airUnits[0], 999); B.run(4); const b = B.T.boss(), body = B.hit(b.unit, 5), thrown = B.until(() => B.f().fallen().length < down, 60); B.run(2); return { task: B.T.run.task, body, down, thrown, stars: b.left() }; }); await shot('planetarium-4-bear', [-330, 300, -480], [40, 230, 60]);
+    check('planetarium: behind the Great Bear the Professor cannot be hurt; she throws the planet that was knocked down', bear.task === 2 && bear.body === 0 && bear.thrown && bear.stars === 7, bear);
+    const hole = await page.evaluate(() => { const b = B.T.boss(); for (const o of b.stars) B.hit(o.unit, 99); B.run(1.5); const p = B.plane.position; p.set(300, 250, 0); for (let i = 0; i < 30; i++) B.f().drag(p, 1 / 60); return { phase: b.fight.index, body: B.hit(b.unit, 5), pulled: p.x < 299, core: B.f().hits({ x: 0, y: 250, z: 0 }, 4) }; });
+    await shot('planetarium-5-hole', [-420, 420, -420], [40, 260, 60]);
+    check('planetarium: then a black hole draws the plane in, and he still cannot be hurt', hole.phase === 1 && hole.body === 0 && hole.pulled && hole.core, hole);
+    const light = await page.evaluate(async () => { const b = B.T.boss(), n = []; for (let k = 0; k < 3; k++) { B.go(B.T.stage().goal().clone()); B.run(0.3); n.push(B.f().lights); } B.run(3); return { n, phase: b.fight.index, hole: !!B.f().hole, hurt: B.hit(b.unit, 5) }; }); await shot('planetarium-6-glare', [-420, 420, -420], [40, 200, 60]);
+    check('planetarium: three switches light the hall, the hole is gone and his shutter open', light.n.join() === '1,2,3' && light.phase === 2 && !light.hole && light.hurt > 0, light);
+    const head = await page.evaluate(() => { const b = B.T.boss(); B.hit(b.unit, 999); const kept = b.unit.hp; B.run(0.4); const early = B.hit(b.unit, 5), p = b.unit.group.position, was = p.clone(); B.run(2); return { kept, phase: b.fight.index, early, moved: Math.round(p.distanceTo(was)), hurt: B.hit(b.unit, 5) }; });
+    check('planetarium: his head jumps off, and can be hurt once it has landed', head.kept > 100 && head.phase === 3 && head.early === 0 && head.moved > 60 && head.hurt > 0, head);
+    const over = await page.evaluate(() => { B.hit(B.T.boss().unit, 999); B.run(1); return { done: B.T.run.done, left: B.airUnits.length }; });
+    check('planetarium: the mission ends with him', over.done && over.left === 0, over);
+    await page.context().close();
+}
+
+const CHAINS = { bathroom, attic, workshop, kitchen, treehouse, classroom, fort, garden, planetarium }, only = process.argv.find(a => a.startsWith('--only='))?.slice(7).split(',');
 await Promise.all(Object.entries(CHAINS).filter(([place]) => !only || only.includes(place)).flatMap(([place, chain]) => [guard(`${place} mission`, mission(place, place === 'classroom' ? 2 : 3)), guard(`${place} chain`, chain())]));
 check('no page errors', !errors.length, errors.length ? errors.slice(0, 5) : undefined);
 await browser.close();

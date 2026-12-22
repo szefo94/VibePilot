@@ -87,10 +87,10 @@ export async function flyMission({ limit = 600, skill = 1, only = 99 } = {}) {
             }
             to.subVectors(g, p); const dist = to.length();
             // Break off a pass that has come close, and one that is stuck circling round its goal
-            if (fight && target === g && dist < (T.boss() ? 170 : T.map.stages[T.run.task].kind === 'pop' ? 0 : 115)) { away = 420; if (!T.boss()) for (let i = 0; i < hubs.length && hubs[hub].distanceTo(target) < 260; i++) hub = (hub + 1) % hubs.length; } // (out to somewhere the next pass has room)
+            if (fight && target === g && dist < (T.boss() ? 170 : T.map.stages[T.run.task].kind === 'pop' ? 0 : 115)) { away = T.map.passFrom ? 660 : 420; if (!T.boss()) for (let i = 0; i < hubs.length && hubs[hub].distanceTo(target) < 260; i++) hub = (hub + 1) % hubs.length; } // (out to somewhere the next pass has room)
             if (!fight && dist < 75 && fwd.dot(to) / dist < 0.5) away = 45;
             if (away > 0) away -= skill > 0.6 ? 3 : 8;
-            if (fight && target && target.distanceTo(p) > (T.boss() ? 300 : 240)) away = 0; // far enough out for the next pass
+            if (fight && target && target.distanceTo(p) > (T.boss() ? T.map.passFrom ?? 300 : 240)) away = 0; // far enough out for the next pass
             if (away > 0 && !fight) to.copy(fwd).setY(0);
             to.normalize();
             wob += (rnd() - 0.5) * (1 - skill) * 0.3; wob *= 0.95;

@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Toybox: The planetarium
+- **A thirteenth place** (`?toybox=planetarium`, `src/toybox/rooms/planetarium*.js`): a round hall on a school trip, a painted sky that turns, an orrery on brass arms. Light the Sun, wind up the planets from the inside out; the last arm is empty, because somebody has thrown Pluto into the waste-paper basket.
+- **Meteors in three phases:** plaster ones break in two, and in two again; iron ones do not break, but shots push them, into the wall; a comet on a long ellipse, whose ice is off only near the Sun. A planet that is hit falls to the floor.
+- **Boss: Professor Nova,** the old star projector. Four phases: the Great Bear he projects, star by star (she throws the planets that were knocked down); a black hole that draws the plane in, until the house lights are on; his open shutter behind turning beams of light; his head, which jumps off and hops round the hall.
+
 ### Toybox: Garden under the stars
 - **A twelfth place** (`?toybox=garden`, `src/toybox/rooms/garden*.js`): a summer night, the toy farm left out on the picnic blanket. A star plays a tune, and the five bottles on the clothes line play it back, by shots or by flying into them. Somebody understands.
 - **They come for the cows,** in three phases: teacups on their saucers lift one each with a beam, and drop it when shot; then teacups under glass covers, which only the garden sprinkler takes off; then a teapot whose burner is its one soft spot.

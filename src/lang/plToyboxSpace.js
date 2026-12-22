@@ -41,4 +41,21 @@ const GARDEN = {
     'The pilot bails out': 'Pilot ucieka', 'In a jam jar. After him!': 'W słoiku po dżemie. Za nim!', 'After the jam jar!': 'Goń słoik!',
 };
 
-export const SPACE = { ...FORT, ...GARDEN };
+const PLANETARIUM = {
+    'The planetarium': 'Planetarium', 'A school trip to the stars': 'Szkolna wycieczka do gwiazd', 'Set the planets going': 'Rozrusz planety', 'Weather the meteors': 'Przetrwaj meteoryty', 'Put out Professor Nova': 'Zgaś Profesora Novę',
+    'The planets have stopped. Light the Sun, then wake them one by one, from the inside out': 'Planety stanęły. Zapal Słońce, a potem budź je po kolei, od środka na zewnątrz', 'The show begins: meteors! What they knock down will come back to you later': 'Zaczyna się pokaz: meteoryty! Co strącą, to później do ciebie wróci',
+    'The comet has melted, right into the old projector. It does not like that': 'Kometa stopniała prosto na stary projektor. Bardzo mu się to nie podoba',
+    'Mercury': 'Merkury', 'Venus': 'Wenus', 'Earth': 'Ziemia', 'Mars': 'Mars', 'Jupiter': 'Jowisz', 'Saturn': 'Saturn', 'Pluto': 'Pluton', 'Sun': 'Słońce', 'planet': 'planeta', 'light switch': 'włącznik',
+    'Let there be light': 'Niech stanie się światło', 'Now the planets, from the inside out: under each hangs the ring that winds it up': 'Teraz planety, od środka na zewnątrz: pod każdą wisi pierścień, który ją nakręca',
+    'One arm is empty': 'Jedno ramię jest puste', 'Somebody has thrown Pluto away. Look in the waste-paper basket': 'Ktoś wyrzucił Plutona. Zajrzyj do kosza na papiery', 'Got Pluto': 'Pluton zabrany', 'Hang him on the empty arm, right outside': 'Powieś go na pustym ramieniu, na samym zewnątrz', 'Pluto is back': 'Pluton wrócił', 'A planet or not: he belongs here': 'Planeta czy nie, jego miejsce jest tutaj',
+    'Light the Sun: fly through the ring under it': 'Zapal Słońce: przeleć przez pierścień pod nim', 'Everything turns': 'Wszystko się kręci', 'Wake {0}: through the ring under it': 'Teraz {0}: przeleć przez pierścień pod planetą', 'Hang Pluto on the empty arm, right outside': 'Powieś Plutona na pustym ramieniu, na samym zewnątrz', 'Pluto is in the waste-paper basket by the wall': 'Pluton leży w koszu na papiery pod ścianą',
+    'Meteors!': 'Meteoryty!', 'Plaster ones: each breaks in two, and in two again. Keep them off the planets': 'Gipsowe: każdy pęka na dwa, a potem znów na dwa. Nie daj im trafić w planety', 'Iron ones': 'Żelazne', 'No shot breaks them. But shots push: shove them into the wall': 'Pociski ich nie rozbiją, ale je popychają: wepchnij je w ścianę',
+    'A comet': 'Kometa', 'Ice all round, until the Sun melts it. Fire when she is near the Sun': 'Cała w lodzie, dopóki nie stopi go Słońce. Strzelaj, gdy jest blisko Słońca', 'PUSH the iron ones into the wall: shoot them outwards ({0} left)': 'WEPCHNIJ żelazne w ścianę: strzelaj od środka sali (zostało: {0})', 'Her ice has melted: FIRE!': 'Lód stopniał: OGNIA!', 'Wait until the comet comes near the Sun': 'Czekaj, aż kometa zbliży się do Słońca', 'Meteors: {0}. They are after the planets': 'Meteoryty: {0}. Lecą na planety', 'planets: {0}/7': 'planety: {0}/7',
+    'Meteor': 'Meteoryt', 'Iron meteorite': 'Żelazny meteoryt', 'Comet': 'Kometa', 'Projector': 'Projektor', 'PROFESSOR NOVA': 'PROFESOR NOVA', 'Professor Nova': 'Profesor Nova', 'knows every star by name': 'zna każdą gwiazdę po imieniu',
+    'The Great Bear is only light: put out her seven stars ({0} left)': 'Wielka Niedźwiedzica to tylko światło: zgaś jej siedem gwiazd (zostało: {0})',
+    'A black hole': 'Czarna dziura', 'It takes every shot meant for him, and it wants you too. But no picture stands the light: shoot the three switches by the wall': 'Połyka każdy strzał w Profesora i ciebie też by chciała. Ale żaden obraz nie znosi światła: strzel w trzy włączniki przy ścianie', 'HOUSE LIGHTS: {0} of 3. Fly wide round the hole': 'ŚWIATŁA NA SALI: {0} z 3. Omijaj dziurę szerokim łukiem',
+    'His lamp runs hot': 'Lampa się grzeje', 'His shutter is open: fire! Mind the beams, they burn': 'Przesłona otwarta: ognia! Uważaj na promienie, parzą', 'The beams are warming up': 'Promienie się rozgrzewają', 'FIRE at the Professor! Keep between the beams': 'OGNIA do Profesora! Trzymaj się między promieniami',
+    'He has lost his head': 'Stracił głowę', 'It hops round the hall by itself. After it!': 'Skacze teraz sama po sali. Za nią!', 'After the hopping head!': 'Goń skaczącą głowę!',
+};
+
+export const SPACE = { ...FORT, ...GARDEN, ...PLANETARIUM };

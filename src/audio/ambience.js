@@ -45,6 +45,7 @@ const PLACES = {
     classroom: { beds: ['room'], mix: () => [0.03], now: [clock] },
     fort: { beds: ['room', 'computer'], mix: () => [0.03, 0.012], now: [clock, creak] },
     garden: { beds: ['wind', 'crickets'], mix: () => [0.02, 0.03], now: [creak] },
+    planetarium: { beds: ['room', 'computer'], mix: () => [0.025, 0.014], now: [creak] },
     workshop: { beds: ['room'], mix: () => [0.035], now: [clock, creak] },
 };
 let beds = null, due = [], updateAt = 0;
