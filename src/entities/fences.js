@@ -20,7 +20,9 @@ import { planCompounds } from './compoundPlan.js';
 import { disposeGroup, markShared } from '../core/utils.js';
 import { createVirtualLight, removeVirtualLight } from '../effects/lightBudget.js';
 import { bake, kitMaterial, part } from '../core/meshkit.js';
-import { batch, mergeStatic } from '../core/batches.js';
+import { batch, batchLook, mergeStatic } from '../core/batches.js';
+import { lookMaterial } from '../core/skins.js';
+import { boomLook, boothLook, gatePillarLook, sandbagLook, watchtowerLook } from './looks/buildings.js';
 import { offSeed } from '../core/offSeed.js';
 import { plane } from '../player/plane.js';
 import { triggerGameOver } from '../game/gameOver.js';
@@ -50,7 +52,7 @@ const chainLinkTexture = markShared((() => {
 const flagMat = new THREE.MeshBasicMaterial({ color: 0xcc2200, side: THREE.DoubleSide });
 // What is drawn for every gate's pole and flag (core/batches.js); each gate still owns a geometry like it
 const [poleGeo, flagGeo] = offSeed(() => [new THREE.CylinderGeometry(0.1, 0.1, 3.4, 5), new THREE.PlaneGeometry(3.5, 1.8)]);
-const COL = { steel: 0x7d7f78, darkSteel: 0x4a4c48, wood: 0x6b5236, roof: 0x3f4a35, lamp: 0xe8e0b0, red: 0xb3261e, white: 0xe8e4da, cream: 0xcfc6a8, window: 0x223038, sand: 0xa89668 };
+const COL = { steel: 0x7d7f78, darkSteel: 0x4a4c48, wood: 0x7d6039, roof: 0x5e4430, lamp: 0xe8e0b0, red: 0xb3261e, white: 0xe8e4da, cream: 0xcfc6a8, window: 0x223038, sand: 0xa89668 };
 const CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
 
 // Baked, shared geometries (local space, one mesh each)
@@ -77,6 +79,9 @@ const boothGeo = markShared(bake([
 const sandbagWallGeo = markShared(bake(
     [0, 1, 2].flatMap(row => [-3, -1, 1, 3].map(i => part(new THREE.CylinderGeometry(0.55, 0.62, 1.9, 6), COL.sand, { x: i + (row % 2) * 0.9 - 0.45, y: 0.45 + row * 0.62, rz: Math.PI / 2, sx: 0.8 })))
 ));
+
+// What is drawn for each piece of a gate (looks/buildings.js)
+const GATE_LOOKS = new Map([[gatePillarGeo, gatePillarLook], [boomGeo, boomLook], [boothGeo, boothLook], [sandbagWallGeo, sandbagLook]]);
 
 // --- Build ---------------------------------------------------------------------------------------------------
 const _wp = new THREE.Vector3();
@@ -181,7 +186,7 @@ function buildSection(posts, reg, frameMat, meshMat) {
 
 /** A corner watchtower with a sweeping searchlight (range 90 — the airport control-tower lights use 140). */
 function buildTower({ x, y, z }, bm, reg, frameMat, P) {
-    const m = batch(new THREE.Mesh(towerGeo, frameMat));
+    const m = batchLook(new THREE.Mesh(towerGeo, frameMat), watchtowerLook(), lookMaterial());
     m.position.set(x, y, z); m.rotation.y = Math.atan2(x - P.cx, z - P.cz); // searchlight side faces out
     scene.add(m);
     const slY = y + 13.3;
@@ -196,7 +201,7 @@ function buildTower({ x, y, z }, bm, reg, frameMat, P) {
 /** Striped pillars, a boom barrier, a guard booth inside and a sandbag chicane outside; one part down takes all. */
 function buildGate(gate, reg, frameMat) {
     const { dx, dz, pillars: [near, far] } = gate, along = Math.atan2(dx, dz), start = reg.posts.length;
-    const add = (geo, { x, y, z }, ry) => { const m = batch(new THREE.Mesh(geo, frameMat)); m.position.set(x, y, z); m.rotation.y = ry; scene.add(m); reg.posts.push({ mesh: m, worldPos: new THREE.Vector3(x, y + 2, z) }); };
+    const add = (geo, { x, y, z }, ry) => { const m = batchLook(new THREE.Mesh(geo, frameMat), GATE_LOOKS.get(geo)(), lookMaterial()); m.position.set(x, y, z); m.rotation.y = ry; scene.add(m); reg.posts.push({ mesh: m, worldPos: new THREE.Vector3(x, y + 2, z) }); };
     add(gatePillarGeo, near, along);
     add(gatePillarGeo, far, along);
     add(boomGeo, { ...near, y: gate.y + 3.1 }, along); // pivots at one pillar, spans the gap

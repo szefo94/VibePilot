@@ -26,9 +26,8 @@
  *          after 60 s of that the server's artillery shells both carriers every 3 s, harder each time (8, 12, 16 … 40),
  *          until one goes down and drops its flag. The match is flown inside the arena's bounds: past them is instant
  *          death (DOWN wall), for players and bots alike.
- *          A room's creator picks its arena from the mode's maps (rules.map): the islands, or the bedroom — an authored
- *          room whose walls, floor, ceiling and hard furniture are death too (DOWN solid). The always-open room ('lobby')
- *          plays in the bedroom (LOBBY_RULES).
+ *          It plays on the islands, the only one of the mode's maps (rules.map). The bedroom — an authored room whose walls,
+ *          floor, ceiling and hard furniture are death too (DOWN solid) — was the second until 2026-12.
  *   pvp    every player for themselves: the enemy bases fight everyone (co-op), and every weapon also hits other players;
  *          timed matches with results (the most kills wins, a tie is a draw; a pilot reaching scoreLimit ends it early)
  *   coop   the wave run (D-18): every player flies on one team, the Wing, with the server's allied bots filling it; the
@@ -99,7 +98,7 @@ export const DEFAULT_PORT = 8787;
 export const MODES = Object.freeze({
     tdm:   { label: 'Team deathmatch', pvp: true, enemies: true, hostAuthority: true, teams: true, serverBots: true, match: 'teams', levelCap: 3 },
     ctf:   { label: 'Capture the flag', pvp: true, enemies: true, hostAuthority: true, teams: true, serverBots: true, match: 'teams', levelCap: 3,
-        objective: 'ctf', killScore: false, arena: 'islands', maps: ['islands', 'bedroom'], defaults: { scoreLimit: 3, timeLimitMs: 600000 }, bounds: { scoreMax: 10 } },
+        objective: 'ctf', killScore: false, arena: 'islands', maps: ['islands'], defaults: { scoreLimit: 3, timeLimitMs: 600000 }, bounds: { scoreMax: 10 } },
     pvp:   { label: 'PvP',         pvp: true,  enemies: true,  hostAuthority: true, match: 'ffa' },
     coop:  { label: 'Co-op',       pvp: false, enemies: true,  hostAuthority: true, teams: true, humanTeam: 0, teamNames: ['Wing', 'Enemy'], serverBots: true, match: 'waves', levelCap: 3,
         objective: 'waves', killScore: false, fill: [0], defaults: { timeLimitMs: 0 } },
@@ -150,13 +149,6 @@ export function respawnPoint(i, random = Math.random) {
 export const DEFAULT_MODE = 'tdm';
 /** Every mode has a default room of this name, always listed by the room picker (GET /rooms). */
 export const DEFAULT_ROOM = 'lobby';
-/**
- * The wire-form rules (as HELLO.rules; through cleanRules like any others) the server gives a mode's default room, which
- * no creator's HELLO ever sets: the always-open capture-the-flag room plays in the bedroom (D-14). A mode without an entry
- * takes its own defaults — so does the default rotation, whose capture-the-flag step stays on the islands (D-24). The room
- * picker shows it through GET /rooms (rulesWire).
- */
-export const LOBBY_RULES = Object.freeze({ ctf: Object.freeze({ map: 'bedroom' }) });
 export const TEAM_SIZE = 5;
 /**
  * Match lifecycle defaults (modes with MODES[mode].match; the server's tick owns the clock, paused while a room is empty):
@@ -205,8 +197,8 @@ export function setRotationCleaner(fn) { rotationCleaner = typeof fn === 'functi
  * (default: that maximum). Only the HELLO that creates a non-default room is read
  * (server.mjs). A mode row may carry its own `defaults` (over `defaults`: ctf is 3 captures, 10 min) and `bounds.scoreMax`
  * (ctf: sl 1..10); `overrides` (the server's `match` option, tests) win over both.
- * A room of a mode that lists maps (ctf) also reads { map } → { map }: one of the row's maps by name ('bedroom') or by its
- * index in that list (1, '1' — the rot string's form); anything else — missing, unknown, off the list, not a string or a
+ * A room of a mode that lists maps (ctf) also reads { map } → { map }: one of the row's maps by name ('islands') or by its
+ * index in that list (0, '0' — the rot string's form); anything else — missing, unknown, off the list, not a string or a
  * number — is the mode's own arena ('islands'). No other mode has this key.
  * A wave-run room (objective 'waves', COOP-01) also reads { wv, lw, df } → { waves, loneWolf, difficulty }: wv 5..8 (4 is 5,
  * 9 is 8; missing or non-numeric: 6), lw 1 = lone wolf (anything else: not), df 0..2 (default 0). No other mode has these keys.

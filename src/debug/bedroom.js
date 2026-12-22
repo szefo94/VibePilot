@@ -1,6 +1,6 @@
 /**
- * ?bedroom — the greybox bedroom with no bots and no match (Phase 8.1, D-16). Developer-facing: tuning, screenshots,
- * a look around. The start menu's Bedroom map flies it as Free flight (ui/startFlow.js); a multiplayer page (?mp) ignores it:
+ * ?bedroom — the bedroom with no bots and no match (Phase 8.1, D-16). Developer-facing: tuning, screenshots,
+ * a look around; the start menu has no button for it (its Bedroom is the Toybox mission ?toybox=gamer). A multiplayer page (?mp) ignores it:
  * there the server's arena decides the room.
  *
  * src/main.js imports this module only with the flag, before its own body runs — so the rules below are set before the
