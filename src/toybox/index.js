@@ -1,8 +1,11 @@
 /**
  * ?toybox=<place> — a Toybox mission: a small place from childhood, two to four things to do, one to three stars (single-player).
  *
- *   The stages of the map run in order (stages.js), each against a target time (score.js); three hidden toys are worth a few
+ *   The stages of the map run in order (stages.js, tasks.js), some of them drawn anew for every flight (draw.js), each against a target time (score.js); three hidden toys are worth a few
  *   points more. The mission cannot be failed: a crash costs points and a moment, and past five minutes only stars are lost.
+ *
+ * ?draw=classic flies the first of every alternative and nothing extra, ?draw=<id>,<id> the ones named; a page with a ?seed is
+ * classic unless ?draw says otherwise, so that it is the same every time.
  *
  * src/main.js imports this module only with the flag, before its own body runs, as src/debug/bedroom.js: the rules are set
  * before the world is populated, and on worldReady the islands are parked and the place is entered over them. Time is
@@ -35,17 +38,19 @@ import { VEHICLES } from '../player/vehicles/index.js';
 import { hideMapPicker } from '../ui/mapPicker.js';
 import { captureBaseline, enterRoom, snapshotWorld } from '../world/bedroom/index.js';
 import { solidWorld } from '../world/solidWorld.js';
-import { PLACES, placeOf, saveResult } from './catalog.js';
+import { PLACES, keepDraw, lastDraw, placeOf, saveResult, setPlan } from './catalog.js';
+import { capsOf, drawStages } from './draw.js';
 import { banner, clock, hideHud, pointAt, showResults, updateHud } from './hud.js';
 import { MAPS } from './places.js';
 import { ROOMS } from './rooms.js';
-import { CRASH, SOFT_CAP, TOY, score, starLostIn } from './score.js';
+import { CRASH, TOY, score, starLostIn } from './score.js';
 import { buildPlace, moverHit, placeMovers } from './scenery.js';
 import { STAGES, heal } from './stages.js';
 import { lostToy } from './models.js';
+import { TASKS } from './tasks.js';
 import { bob } from './toys.js';
 
-const PLACE = placeOf(new URLSearchParams(location.search).get('toybox'));
+const PARAMS = new URLSearchParams(location.search), PLACE = placeOf(PARAMS.get('toybox'));
 const ROOM = ROOMS[PLACE.id] ? (await ROOMS[PLACE.id]()).default : { map: MAPS[PLACE.id] }, MAP = ROOM.map;
 const RESPAWN_S = 1.5, GRACE_S = 2.5, END_S = 1.8;
 const PICK_TOY = 22;
@@ -57,10 +62,12 @@ hideMapPicker(); // the place is the map
 // Three weapons are plenty here: no flares, no napalm (an ammo of 0 with nothing to reload)
 for (const k of ['flare', 'napalm']) { state[`${k}MaxAmmo`] = 0; state[`${k}Ammo`] = 0; }
 
-const RIDES = Object.fromEntries(await Promise.all([...new Set([MAP, ...MAP.stages.flatMap(m => m.from ?? m.extra ?? m)].map(m => m.vehicle).filter(Boolean))].map(async id => [id, (await VEHICLES[id]()).default])));
+const WANT = PARAMS.get('draw') ?? (PARAMS.has('seed') ? 'classic' : null);
+const LIST = drawStages(MAP, PLACE.steps, { want: WANT === null || WANT === 'classic' ? WANT : WANT.split(','), last: lastDraw(PLACE.id) }), CAPS = capsOf(LIST), kinds = { ...STAGES, ...TASKS, ...ROOM.stages };
+setPlan(LIST.map(s => s.step));
+const RIDES = Object.fromEntries(await Promise.all([...new Set([MAP, ...LIST].map(m => m.vehicle).filter(Boolean))].map(async id => [id, (await VEHICLES[id]()).default])));
 
-const LIST = MAP.stages, kinds = { ...STAGES, ...ROOM.stages };
-const run = { task: 0, times: LIST.map(() => 0), quick: LIST.map(() => 0), quickRate: 0, crashes: 0, toys: 0, t: 0, down: 0, ending: 0, done: false, room: {} };
+const run = { caps: CAPS, task: 0, times: LIST.map(() => 0), quick: LIST.map(() => 0), quickRate: 0, crashes: 0, toys: 0, t: 0, down: 0, ending: 0, done: false, room: {} };
 let toys = [], stage = null, starsAt = null;
 const over = []; // the stages that are done: some leave things behind
 const _at = new THREE.Vector3();
@@ -102,7 +109,7 @@ function begin(i) {
     change(RIDES[LIST[i].vehicle === undefined ? MAP.vehicle : LIST[i].vehicle] ?? null);
     stage = kinds[LIST[i].kind](LIST[i], { map: MAP, run, extra: ROOM });
     if (stage.boss) setRemoteBossStatus(stage.boss.status);
-    banner(tr`${i + 1}. ${PLACE.steps[i]}`, LIST[i].why ?? '');
+    banner(tr`${i + 1}. ${LIST[i].step}`, LIST[i].why ?? '');
 }
 function finishTask() {
     playRebirth(); heal(state.maxHP);
@@ -128,6 +135,7 @@ function pickUp() {
 onHook('step', dt => {
     if (!stage) return; // the place is not entered yet
     const s = dt / TARGET_FPS;
+    if (!run.t && WANT === null) keepDraw(PLACE.id, LIST.map(t => t.id).filter(Boolean)); // it is flown, not only looked at from the menu
     run.t += s;
     placeMovers(MAP, run.t);
     const solids = solidWorld()?.solids;
@@ -160,8 +168,8 @@ onHook('frame', () => {
     toys.forEach((t, i) => { if (!t.taken) bob(t.mesh, t.at.y, run.t + i); });
     if (run.done || state.isGameOver) return;
     const total = seconds(), { stars, left, share } = outlook();
-    updateHud({ stars, left, share, seconds: total, overtime: total > SOFT_CAP, title: `${run.task + 1}/${LIST.length} ${tr(PLACE.steps[run.task])}`, toys: run.toys, count: stage.count?.() ?? '', note: stage.note?.() ?? '' });
-    pointAt(state._playerDown ? null : stage.goal());
+    updateHud({ stars, left, share, seconds: total, overtime: total > CAPS.soft, title: `${run.task + 1}/${LIST.length} ${tr(LIST[run.task].step)}`, toys: run.toys, count: stage.count?.() ?? '', note: stage.note?.() ?? '' });
+    pointAt(state._playerDown || stage.quiet?.() ? null : stage.goal());
 });
 
 /** The mission is over: the results, over the place the plane hangs in. */
@@ -172,15 +180,15 @@ function end() {
     state.isGameOver = true; state.speed = 0;
     hideHud(); setRemoteBossStatus(() => null);
     onGameOver();
-    const rows = LIST.map((t, k) => [PLACE.steps[k], tr`${clock(run.times[k])} / target ${clock(t.target * run.times[k] / (run.times[k] + run.quick[k] || 1))}`, `${r.parts[k]} / ${t.points}`]);
+    const rows = LIST.map((t, k) => [t.step, tr`${clock(run.times[k])} / target ${clock(t.target * run.times[k] / (run.times[k] + run.quick[k] || 1))}`, `${r.parts[k]} / ${t.points}`]);
     rows.push(['Hidden toys', `${run.toys} / ${toys.length}`, `+${run.toys * TOY}`], ['Crashes', String(run.crashes), run.crashes ? `−${run.crashes * CRASH}` : '0']);
-    showResults({ place: PLACE.name, ...r, rows, record, next: next && { name: next.name, go() {
+    showResults({ place: PLACE.name, ...r, rows, record, cap: CAPS.soft, next: next && { name: next.name, go() {
         const u = new URL(location.href);
-        u.searchParams.set('toybox', next.id); u.searchParams.delete('seed'); u.searchParams.set('autostart', '');
+        u.searchParams.set('toybox', next.id); u.searchParams.delete('seed'); u.searchParams.delete('draw'); u.searchParams.set('autostart', '');
         offBackGuard(() => location.replace(u.href));
     } } });
 }
 
 /** For tests/toybox-browser.mjs and its pilot. `skip` ends the stage in hand. */
-export const _toyboxDebug = { run, map: MAP, place: PLACE, stage: () => stage, toys: () => toys, units: () => stage.units?.() ?? [], boss: () => stage.boss ?? null, goal: () => stage.goal(), result, outlook,
+export const _toyboxDebug = { run, map: MAP, list: LIST, place: PLACE, stage: () => stage, toys: () => toys, units: () => stage.units?.() ?? [], boss: () => stage.boss ?? null, goal: () => stage.goal(), result, outlook,
     skip() { for (const u of stage.units?.() ?? []) if (u.hp > 0) { u.hp = 0; u.group.visible = false; } finishTask(); } };

@@ -8,7 +8,7 @@
  * The page's own loop has to be on hold (tests/toybox-browser.mjs), or both would fly the plane.
  */
 export async function flyMission({ limit = 600, skill = 1, only = 99 } = {}) {
-    const [{ _toyboxDebug: T }, { simulate }, { state }, { plane }, { keys }, { solidWorld }, { tryFireMissile }, { losFrom }, { airUnits }, { aimAt }, { arcade }, { sight, vehicle }] = await Promise.all(
+    const [{ _toyboxDebug: T }, { simulate }, { state }, { plane }, { keys }, { solidWorld }, { tryDropBomb, tryFireMissile }, { losFrom }, { airUnits }, { aimAt }, { arcade }, { sight, vehicle }] = await Promise.all(
         ['toybox/index.js', 'game/simulation.js', 'state.js', 'player/plane.js', 'input.js', 'world/solidWorld.js', 'combat/weapons.js', 'sim/planeContact.js', 'entities/registry.js', 'player/arcade.js', 'player/flightMode.js', 'player/vehicle.js'].map(m => import(`/src/${m}`)));
     const S = solidWorld().solids, V = THREE.Vector3, to = new V(), dir = new V(), probe = new V(), local = new V(), best = new V(), fwd = new V(), q = new THREE.Quaternion(), hit = {};
     let seed = 7; const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
@@ -71,9 +71,12 @@ export async function flyMission({ limit = 600, skill = 1, only = 99 } = {}) {
         const p = plane.position, flat = vehicle().sticks === 'drive', { yawLeft: l, yawRight: r } = keys;
         if (n % 3 === 0) {
             const g = T.goal(), fight = fighting(), foes = T.units().filter(u => u.hp > 0 && u.group.position.distanceTo(p) < (fight ? 420 : 300) && sees(probe2.copy(u.group.position).setY(u.group.position.y + (T.stage().up ?? 0)).clone()));
-            held = T.boss() ? { group: { position: T.boss().aim().clone() } } : foes.sort((a, b) => a.group.position.distanceTo(p) - b.group.position.distanceTo(p))[0] ?? null;
+            held = T.boss() ? { group: { position: T.boss().aim().clone() } } : (T.stage().gaze ? [] : foes).sort((a, b) => a.group.position.distanceTo(p) - b.group.position.distanceTo(p))[0] ?? null;
+            if (!g && !held) { tryDropBomb(); if (hubs[hub].distanceTo(p) < 120) hub = (hub + 1) % hubs.length; } // (nothing to go for: the sonar)
+            if (T.boss() && n % 120 === 0) tryDropBomb();
             to.subVectors(fight && held ? held.group.position : g ?? hubs[hub], p); const dist = to.length();
             if (fight && dist < 190) { if (n % 240 === 0) orbit = -orbit; to.set(to.z * orbit, to.y * 0.4, -to.x * orbit).addScaledVector(probe.subVectors(p, held?.group.position ?? p), dist < 120 ? 1 : 0); }
+            const u = T.boss()?.unit; if (u?.blip?.label === 'Professor Glove' && T.boss().fight.index === 1) { flank.subVectors(held.group.position, u.group.position).setY(0).setLength(200).add(u.group.position); round.subVectors(p, u.group.position).setY(0); const way = Math.atan2(flank.x - u.group.position.x, flank.z - u.group.position.z) - Math.atan2(round.x, round.z), turn = Math.atan2(Math.sin(way), Math.cos(way)); if (Math.abs(turn) > 0.5) { to.copy(round.normalize()).applyAxisAngle(UP, (Math.abs(turn) > 2.4 ? 1 : Math.sign(turn)) * 0.7).multiplyScalar(210).add(u.group.position).sub(p); held = null; } else to.subVectors(held.group.position, p); } // (his soft spot is on his back)
             if (flat) to.y = 0; to.normalize(); fwd.set(0, 0, 1).applyQuaternion(plane.quaternion); if (flat) fwd.setY(0).normalize();
             let top = -Infinity; const reach = Math.min(130, fight ? 130 : Math.max(20, dist));
             for (let i = 0; i < (flat ? 13 : 39); i++) { const a = (i % 13 - 6) * 0.26, e = flat ? 0 : (Math.floor(i / 13) - 1) * 0.5; dir.copy(to).applyAxisAngle(UP, a); dir.y += e; dir.normalize(); const s = dir.dot(to) + free(dir, reach) * 1.6 + dir.dot(fwd) * 0.15; if (s > top) { top = s; best.copy(dir); } }
@@ -82,6 +85,7 @@ export async function flyMission({ limit = 600, skill = 1, only = 99 } = {}) {
         keys.yawLeft = off > (l ? 0.03 : 0.09); keys.yawRight = off < -(r ? 0.03 : 0.09); keys.throttleUp = Math.abs(off) < 1; keys.pitchUp = !flat && best.y > 0.12; keys.pitchDown = !flat && best.y < -0.12;
         sight(probe, dir); const aim = held ? probe2.copy(held.group.position).setY(held.group.position.y + (T.boss() ? 0 : T.stage().up ?? 0)).sub(probe) : probe2.copy(best), way = Math.atan2(aim.x, aim.z) - Math.atan2(dir.x, dir.z), rise = Math.atan2(aim.y, Math.hypot(aim.x, aim.z)) - Math.asin(dir.y), hand = 0.02 + 0.05 * skill;
         const clampTo = v => Math.max(-hand, Math.min(hand, v)) / 0.0028; if (flat || held) { state._mouseMove.x = -clampTo(Math.atan2(Math.sin(way), Math.cos(way))); state._mouseMove.y = -clampTo(rise); }
+        if (T.stage().gaze) { const d = T.goal()?.distanceTo(p) ?? 0; keys.throttleUp &&= d > 150 && Math.abs(off) < 0.6; keys.throttleDown = d < 80; } // (something to be looked at)
         keys.fire = !!held && dir.angleTo(aim) < 0.06 + 14 / aim.length(); if (keys.fire && --cool <= 0 && rnd() < skill * 0.4) { tryFireMissile(); cool = 60; }
     }, letGo = () => { for (const k of ['yawLeft', 'yawRight', 'throttleUp', 'throttleDown', 'pitchUp', 'pitchDown', 'fire']) keys[k] = false; }, UP = new V(0, 1, 0), probe2 = new V();
     let driven = false;
@@ -109,7 +113,7 @@ export async function flyMission({ limit = 600, skill = 1, only = 99 } = {}) {
             }
             to.subVectors(g, p); const dist = to.length();
             // Break off a pass that has come close, and one that is stuck circling round its goal
-            if (fight && target === g && dist < (T.boss() ? 170 : T.map.stages[T.run.task].kind === 'pop' ? 0 : 115)) { away = T.map.passFrom ? 660 : 420; if (!T.boss()) for (let i = 0; i < hubs.length && hubs[hub].distanceTo(target) < 260; i++) hub = (hub + 1) % hubs.length; } // (out to somewhere the next pass has room)
+            if (fight && target === g && dist < (T.boss() ? 170 : T.list[T.run.task].kind === 'pop' ? 0 : 115)) { away = T.map.passFrom ? 660 : 420; if (!T.boss()) for (let i = 0; i < hubs.length && hubs[hub].distanceTo(target) < 260; i++) hub = (hub + 1) % hubs.length; } // (out to somewhere the next pass has room)
             if (!fight && dist < 75 && fwd.dot(to) / dist < 0.5) away = 45;
             if (away > 0) away -= skill > 0.6 ? 3 : 8;
             if (fight && target && target.distanceTo(p) > (T.boss() ? T.map.passFrom ?? 300 : 240)) away = 0; // far enough out for the next pass
@@ -137,6 +141,7 @@ export async function flyMission({ limit = 600, skill = 1, only = 99 } = {}) {
             // Fire along the nose at what is in front of it
             const aimed = fight && target && target === g && fwd.angleTo(probe.subVectors(g, p)) < 0.05 + 22 / dist && dist < 420 && losFrom(S, p.x, p.y, p.z, fwd.x, fwd.y, fwd.z, g.x, g.y, g.z, 0);
             keys.fire = aimed;
+            if (T.stage().aimed?.()) tryDropBomb();
             if (aimed && --cool <= 0 && rnd() < skill * 0.5 && dist > 120) { tryFireMissile(); cool = 20; }
         }
         simulate(1);

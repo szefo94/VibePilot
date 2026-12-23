@@ -2,6 +2,8 @@
  * The Toybox missions as the start menu knows them, and the pilot's best results.
  *
  *   PLACES                 id, name, one line about it, and the things to do there, in order: one for each of the map's stages
+ *   planOf(place)          what this page's flight there asks for: the place's own steps, or what was drawn (setPlan, by index.js)
+ *   lastDraw(id), keepDraw(id, ids)   what was drawn there for the flight before
  *   placeOf(id)            the place of that id, else the first
  *   bestOf(id)             { stars, points, seconds, toys } of the best flight there, or null
  *   saveResult(id, r)      keep `r` where it beats the best: → { record, starsUp }
@@ -27,6 +29,7 @@ export const PLACES = Object.freeze([
     { id: 'garden', icon: '🛸', name: 'Garden under the stars', hint: 'Somebody up there is listening', steps: ['Play to the star', 'Save the cows', 'Down with the Mother Saucer'] },
     { id: 'planetarium', icon: '🪐', name: 'The planetarium', hint: 'A school trip to the stars', steps: ['Set the planets going', 'Weather the meteors', 'Put out Professor Nova'] },
     { id: 'lake', icon: '⛵', name: 'The lake jetty', hint: 'Under the water, on it and over it', steps: ['Dive for the lost parts', 'Tow the seaplane out', 'Reel in the Wobbler'] },
+    { id: 'deep', icon: '🐙', name: 'The deep', hint: 'It is only dark down there', steps: ['Bring the lost toys home', 'Wake the swan\'s searchlight', 'Outshine Madame Lantern'] },
 ]);
 export const placeOf = id => PLACES.find(p => p.id === id) ?? PLACES[0];
 
@@ -54,3 +57,12 @@ export function saveResult(id, result) {
     storageSet(KEY, JSON.stringify({ ...all, [id]: best }));
     return { record, starsUp };
 }
+
+// --- What is drawn for a flight (draw.js) ---
+let plan = null;
+export const setPlan = steps => { plan = steps; };
+export const planOf = place => plan ?? place.steps;
+const DRAWN = 'vibepilot_toybox_drawn';
+function draws() { try { return JSON.parse(storageGet(DRAWN) ?? 'null') ?? {}; } catch { return {}; } }
+export function lastDraw(id) { const ids = draws()[id]; return Array.isArray(ids) ? ids : []; }
+export const keepDraw = (id, ids) => storageSet(DRAWN, JSON.stringify({ ...draws(), [id]: ids }));

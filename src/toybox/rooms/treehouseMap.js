@@ -9,6 +9,7 @@
  */
 import { groundLevel } from '../../config.js';
 import { HARD, SOFT } from '../../sim/solids.js';
+import { POOLS } from '../pools.js';
 
 const F = groundLevel;
 const box = (id, x, y, z, w, h, d, more) => ({ k: 'box', id, min: [x - w / 2, F + y, z - d / 2], max: [x + w / 2, F + y + h, z + d / 2], m: HARD, hidden: true, ...more });
@@ -34,6 +35,7 @@ export const TREEHOUSE = {
     starts: [[-60, 420, -440, -0.2], [-430, 440, -160, 0.7], [380, 420, -330, -1.1]].map(([x, y, z, a]) => [x, F + y, z, a]),
     stages: [
         { kind: 'ladder', points: 25, target: 60, why: 'The ants climb the rope ladder. Wind it up: three turns of the crank' },
+        { extra: POOLS.treehouse },
         { kind: 'waves', points: 35, target: 85, why: 'Ring the bell: a shutter opens, and what is behind it comes in' },
         { kind: 'boss', points: 40, target: 95, why: 'She has three treasures of yours. What you put back on the shelf helps you', boss: { kind: 'magpie' } },
     ],

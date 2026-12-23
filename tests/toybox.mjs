@@ -9,13 +9,16 @@ import { KITCHEN } from '../src/toybox/rooms/kitchenMap.js';
 import { CLASSROOM } from '../src/toybox/rooms/classroomMap.js';
 import { LIVING_ROOM } from '../src/toybox/rooms/fortMap.js';
 import { NIGHT_GARDEN } from '../src/toybox/rooms/gardenMap.js';
+import { DEEP_MAP } from '../src/toybox/rooms/deepMap.js';
 import { LAKE_MAP } from '../src/toybox/rooms/lakeMap.js';
 import { PLANETARIUM } from '../src/toybox/rooms/planetariumMap.js';
 import { TREEHOUSE } from '../src/toybox/rooms/treehouseMap.js';
 import { PLACES } from '../src/toybox/catalog.js';
+import { capsOf, drawStages, everyStage } from '../src/toybox/draw.js';
+import { SIZES } from '../src/toybox/pools.js';
 import { MIN_HARD_THICKNESS, createSolids } from '../src/sim/solids.js';
 
-const MAPS = { ...FIRST, bathroom: BATHROOM, attic: ATTIC_MAP, workshop: WORKSHOP, kitchen: KITCHEN, treehouse: TREEHOUSE, classroom: CLASSROOM, fort: LIVING_ROOM, garden: NIGHT_GARDEN, planetarium: PLANETARIUM, lake: LAKE_MAP }; // rooms in files of their own: their map is data without three.js
+const MAPS = { ...FIRST, bathroom: BATHROOM, attic: ATTIC_MAP, workshop: WORKSHOP, kitchen: KITCHEN, treehouse: TREEHOUSE, classroom: CLASSROOM, fort: LIVING_ROOM, garden: NIGHT_GARDEN, planetarium: PLANETARIUM, lake: LAKE_MAP, deep: DEEP_MAP }; // rooms in files of their own: their map is data without three.js
 let failures = 0;
 const check = (name, pass, detail) => { if (!pass) failures++; console.log(`${pass ? 'PASS' : 'FAIL'} ${name}${pass || detail === undefined ? '' : ` ${JSON.stringify(detail)}`}`); };
 const at = p => p.slice(0, 3).map(Math.round).join(',');
@@ -23,7 +26,7 @@ const at = p => p.slice(0, 3).map(Math.round).join(',');
 check('every place in the menu has a map', PLACES.every(p => MAPS[p.id]) && Object.keys(MAPS).length === PLACES.length);
 
 for (const [id, map] of Object.entries(MAPS)) {
-    const { arena } = map, S = createSolids(arena), free = (p, r) => S.hit(p[0], p[1], p[2], r, 0) === 0;
+    const { arena } = map, steps = PLACES.find(p => p.id === id).steps, classic = drawStages(map, steps, { want: 'classic' }), all = everyStage(map), S = createSolids(arena), free = (p, r) => S.hit(p[0], p[1], p[2], r, 0) === 0;
     const ids = arena.solids.map(s => s.id);
     check(`${id}: solid ids are unique`, new Set(ids).size === ids.length);
     const thin = arena.solids.filter(s => (s.k === 'box' ? Math.min(...s.max.map((v, i) => v - s.min[i])) : s.k === 'ybox' ? Math.min(...s.half) * 2 : 2 * s.r) < MIN_HARD_THICKNESS);
@@ -32,9 +35,9 @@ for (const [id, map] of Object.entries(MAPS)) {
     const outside = arena.solids.filter(s => s.k === 'box' && (s.min[0] < min[0] - 0.01 || s.max[0] > max[0] + 0.01 || s.min[2] < min[2] - 0.01 || s.max[2] > max[2] + 0.01 || s.max[1] > max[1]));
     check(`${id}: everything stands inside the place`, !outside.length, outside.map(s => s.id));
 
-    check(`${id}: a line in the menu for every stage, two to four of them, the boss last`, map.stages.length === PLACES.find(p => p.id === id).steps.length && map.stages.length >= 2 && map.stages.length <= 4 && map.stages.at(-1).kind === 'boss' && map.stages.every(s => s.why));
+    check(`${id}: a line in the menu for every stage of the classic flight, two to four of them, the boss last`, classic.length === steps.length && classic.length >= 2 && classic.length <= 4 && classic.at(-1).kind === 'boss' && all.every(s => s.why) && classic.every(s => s.step));
     // What is flown along can be flown: no marble or hoop in anything, and nothing solid between one and the next
-    for (const { kind, at: line, r } of map.stages.filter(s => ['collect', 'rings'].includes(s.kind))) {
+    for (const { kind, at: line, r } of all.filter(s => ['collect', 'rings'].includes(s.kind))) {
         const trail = [map.starts[0], ...line], blocked = [];
         for (let i = kind === 'collect' ? 1 : 2; i < trail.length; i++) {
             const [a, b] = [trail[i - 1], trail[i]], out = {};
@@ -46,12 +49,12 @@ for (const [id, map] of Object.entries(MAPS)) {
         if (kind === 'rings') check(`${id}: every hoop has air round its middle`, line.every(p => free(p, r * 0.6)), line.filter(p => !free(p, r * 0.6)).map(at));
     }
     // What is fetched, popped or switched on hangs where the plane can reach it
-    const { boss } = map.stages.at(-1), spots = map.stages.flatMap(s => [...(s.kind === 'pop' ? s.at : []), ...(s.items ?? []), ...(s.to ? [s.to.at] : [])]).concat([boss.crank, boss.tap?.ring, boss.socket?.ring].filter(Boolean), (map.movers ?? []).map(m => m.ring).filter(Boolean));
+    const { boss } = classic.at(-1), spots = all.flatMap(s => [...(s.kind === 'pop' ? s.at : []), ...(s.items ?? []), ...(s.to ? [s.to.at] : [])]).concat([boss.crank, boss.tap?.ring, boss.socket?.ring].filter(Boolean), (map.movers ?? []).map(m => m.ring).filter(Boolean));
     check(`${id}: everything to fetch, pop or switch on hangs free`, spots.every(p => free(p, 22)), spots.filter(p => !free(p, 22)).map(p => [at(p), S.hit(p[0], p[1], p[2], 22, 0)]));
     check(`${id}: starts are in the open`, map.starts.every(p => free(p, 25) && S.segment(p[0], p[1], p[2], p[0] + Math.sin(p[3]) * 130, p[1], p[2] + Math.cos(p[3]) * 130, 10, 0) === 0),
         map.starts.map(p => [at(p), S.segment(p[0], p[1], p[2], p[0] + Math.sin(p[3]) * 130, p[1], p[2] + Math.cos(p[3]) * 130, 10, 0)]));
     check(`${id}: three hidden toys, all within reach`, map.toys.length === 3 && map.toys.every(p => free(p, 12)), map.toys.map(p => [at(p), S.hit(p[0], p[1], p[2], 12, 0)]));
-    for (const { targets } of map.stages.filter(s => s.kind === 'fight')) {
+    for (const { targets } of all.filter(s => s.kind === 'fight')) {
         const { path, march, at: line } = targets, out = {};
         if (path) {
             const hits = path.map((p, i) => { const q = path[(i + 1) % path.length]; return S.segment(p[0], p[1] + 45, p[2], q[0], q[1] + 45, q[2], 22, 0, out) ? [at(p), at(q), out.id] : null; }).filter(Boolean);
@@ -65,11 +68,33 @@ for (const [id, map] of Object.entries(MAPS)) {
         check(`${id}: the boss's road is clear`, !big.length, big);
     }
     if (arena.edge) check(`${id}: the edge turn has room`, max[0] - arena.edge.x >= 110 && max[2] - arena.edge.z >= 110);
-    check(`${id}: stages are worth 100 points, and take about as long as on the other maps`, map.stages.reduce((n, t) => n + t.points, 0) === 100 && map.stages.reduce((n, t) => n + t.target, 0) <= SOFT_CAP * 0.8 && map.stages.reduce((n, t) => n + t.target, 0) >= SOFT_CAP * 0.68, map.stages.map(t => t.target));
+    check(`${id}: stages are worth 100 points, and take about as long as on the other maps`, classic.reduce((n, t) => n + t.points, 0) === 100 && classic.reduce((n, t) => n + t.target, 0) <= SOFT_CAP * 0.8 && classic.reduce((n, t) => n + t.target, 0) >= SOFT_CAP * 0.68, classic.map(t => t.target));
+    // The draw: whatever comes out is a mission
+    const choice = map.stages.filter(e => e.from || e.extra).flatMap(e => e.from ?? e.extra), ids2 = choice.map(s => s.id), seen = new Set(), bad = [];
+    let r = 1; const random = () => (r = (r * 48271) % 2147483647) / 2147483647;
+    for (let i = 0, last = []; i < 200; i++) {
+        const list = drawStages(map, steps, { last, random }), sum = list.reduce((n, t) => n + t.target, 0), caps = capsOf(list); last = list.map(s => s.id); last.forEach(k => seen.add(k));
+        if (list.reduce((n, t) => n + t.points, 0) !== 100 || list.length < 2 || list.length > 4 || list.at(-1).kind !== 'boss' || !list.every(s => s.step && s.points > 0) || sum > caps.soft * 0.85 || score(list, list.map(s => s.target)).stars !== 3) bad.push([list.map(s => s.id ?? s.kind), sum, caps.soft]);
+    }
+    check(`${id}: something to draw, and every draw is a mission: 100 points, two to four stages, the boss last, three stars on target`, choice.length > 1 && !bad.length, bad.slice(0, 3));
+    check(`${id}: what can be drawn has an id and a title of its own, and comes up`, ids2.every(Boolean) && new Set(ids2).size === ids2.length && map.stages.every(e => !e.extra || e.extra.every(s => s.step)) && map.stages.every(e => !e.from || e.from.slice(1).every(s => s.step)) && ids2.every(k => seen.has(k)), ids2.filter(k => !seen.has(k)));
+    // The additional tasks: their things stand on something, and the plane gets at them
+    const tall = (p, h, r) => { for (let y = r + 2; y < h; y += r) if (!free([p[0], p[1] + y, p[2]], r)) return false; return true; }, solid = p => p[1] < arena.floor + 0.5 || S.hit(p[0], p[1] - 3, p[2], 4, 0) !== 0;
+    for (const s of all.filter(s => s.id)) {
+        const { h } = s.kind === 'water' ? { h: 110 } : s.what && SIZES[s.what] || {}, wrong = [], look = (ok, what, p) => { if (!ok) wrong.push([what, at(p)]); };
+        const clear = (a, b, r) => S.segment(a[0], a[1], a[2], b[0], b[1], b[2], r, 0) === 0, lift = (p, y) => [p[0], p[1] + y, p[2]];
+        if (s.kind === 'knock') for (const { at: p, rows, ry } of s.stacks) for (let k = 0; k < rows; k++) { const off = (k - (rows - 1) / 2) * (SIZES[s.what ?? 'can'].w + 2), q = [p[0] + Math.cos(ry) * off, p[1], p[2] - Math.sin(ry) * off]; look(solid(q), 'nothing under it', q); look(free(lift(q, 16), 11), 'in something', q); look(tall(p, rows * SIZES[s.what ?? 'can'].h + 30, 14), 'no air over it', p); }
+        if (s.kind === 'chase') s.path.forEach((p, i) => { const q = s.path[(i + 1) % s.path.length]; look(clear(lift(p, h + 22), lift(q, h + 22), 22) && clear(lift(p, 22), lift(q, 22), 18), 'the way is blocked', p); });
+        if (['bombs', 'candles', 'light', 'water'].includes(s.kind)) for (const p of s.at) { look(solid(p), 'nothing under it', p); look(tall(p, h + (s.kind === 'bombs' ? 150 : 50), 16), 'no air over it', p); }
+        if (s.kind === 'catch') for (const p of s.at) look(clear(p, [p[0], arena.floor + 40, p[2]], 34), 'it falls on something', p);
+        if (s.kind === 'seek') for (const p of s.at) { look(s.vehicle === 'boat' || solid(lift(p, -6)), 'nothing under it', p); look(free(lift(p, 24), 14), 'out of reach', p); }
+        if (s.kind === 'guard') { look(tall(s.at, 120, 16), 'no air over it', s.at); for (const p of s.from) look(clear(lift(p, 26), lift(s.at, 26), 18), 'the way is blocked', p); }
+        check(`${id}: ${s.id}: everything stands where it can`, !wrong.length, wrong);
+    }
 }
 
 // --- Scoring ---
-const T = MAPS.room.stages, times = k => T.map(t => t.target * k);
+const T = drawStages(MAPS.room, PLACES[0].steps, { want: 'classic' }), times = k => T.map(t => t.target * k);
 check('on target pays in full, twice the target the least', pace(50, 60) === 1 && pace(60, 60) === 1 && Math.abs(pace(120, 60) - SLOWEST) < 1e-9 && pace(900, 60) === SLOWEST);
 check('a clean flight on target earns three stars', score(T, times(1)).points === 100 && score(T, times(1)).stars === 3);
 check('half as long again earns two', score(T, times(1.5)).stars === 2, score(T, times(1.5)));
@@ -83,6 +108,14 @@ check('the star bar runs out exactly when a star goes', lost([0, 0, 0], 0) && lo
 check('on target time no star is lost yet, however full the clock', starLostIn(T, [T[0].target, 0, 0], 0) > 5);
 check('the last star cannot be lost', starLostIn(T, [500, 0, 0], 0) === null);
 check('star thresholds', starsFor(STARS.two, 100) === 2 && starsFor(STARS.two - 1, 100) === 1 && starsFor(STARS.three, 100) === 3);
+
+// --- The draw ---
+const steps0 = ['a', 'b', 'c'], pool = { stages: [{ from: [{ id: 'x', points: 30, target: 60, kind: 'p' }, { id: 'y', step: 'Y', points: 30, target: 60, kind: 'p' }] }, { extra: [{ id: 'e', step: 'E', points: 25, target: 40, kind: 'p' }, { id: 'f', step: 'F', points: 25, target: 40, kind: 'p' }] }, { kind: 'q', points: 30, target: 60 }, { from: [{ id: 'b1', kind: 'boss', points: 40, target: 90 }, { id: 'b2', step: 'B2', needs: 'y', kind: 'boss', points: 40, target: 90 }] }] };
+const say = o => drawStages(pool, steps0, o).map(s => s.step).join();
+check('draw: classic is the first of every choice and nothing extra; named ones come where they can', say({ want: 'classic' }) === 'a,b,c' && say({ want: ['y', 'f', 'b2'] }) === 'Y,F,b,B2' && say({ want: ['b2'] }) === 'a,b,c', [say({ want: 'classic' }), say({ want: ['y', 'f', 'b2'] }), say({ want: ['b2'] })]);
+let again = 0, rr = 5; for (let i = 0, last = []; i < 3000; i++) { const now = drawStages(pool, steps0, { last, random: () => (rr = (rr * 48271) % 2147483647) / 2147483647 }).map(s => s.id); again += last.includes(now[1]); last = now; }
+check('draw: the same task comes twice running once in four with a pool of two', Math.abs(again / 3000 - 0.25) < 0.04, again / 3000);
+check('draw: what is extra has its own time on top', capsOf(drawStages(pool, steps0, { want: ['e'] })).soft === SOFT_CAP + 40 && starsFor(100, SOFT_CAP + 30, { soft: SOFT_CAP + 40, last: 999 }) === 3);
 
 console.log(failures ? `${failures} failed` : 'all passed');
 process.exit(failures ? 1 : 0);

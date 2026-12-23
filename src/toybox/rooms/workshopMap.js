@@ -9,6 +9,7 @@
  */
 import { groundLevel } from '../../config.js';
 import { HARD, SOFT } from '../../sim/solids.js';
+import { POOLS } from '../pools.js';
 
 const F = groundLevel;
 const box = (id, x, y, z, w, h, d, more) => ({ k: 'box', id, min: [x - w / 2, F + y, z - d / 2], max: [x + w / 2, F + y + h, z + d / 2], m: HARD, hidden: true, ...more });
@@ -53,6 +54,7 @@ export const WORKSHOP = {
     starts: [[-150, 400, -480, 0.3], [-560, 440, 420, 2.2], [420, 440, 430, -2]].map(([x, y, z, a]) => [x, F + y, z, a]),
     stages: [
         { kind: 'charge', points: 20, target: 45, why: 'The crane needs its battery, and the battery needs power: shoot the big switch' },
+        { extra: POOLS.workshop },
         { kind: 'convoy', points: 40, target: 70, why: 'All three points are set wrong. Shoot each signal before the train gets there' },
         { kind: 'boss', points: 40, target: 100, why: 'Its shell is steel. The battery at its foot is not', boss: { kind: 'drill' } },
     ],

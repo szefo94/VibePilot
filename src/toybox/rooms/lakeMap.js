@@ -8,6 +8,7 @@
  */
 import { groundLevel } from '../../config.js';
 import { HARD, SOFT } from '../../sim/solids.js';
+import { POOLS } from '../pools.js';
 
 const F = groundLevel, WATER = 330;
 const box = (id, x, y, z, w, h, d, more) => ({ k: 'box', id, min: [x - w / 2, F + y, z - d / 2], max: [x + w / 2, F + y + h, z + d / 2], m: HARD, hidden: true, ...more });
@@ -38,6 +39,7 @@ export const LAKE_MAP = {
     starts: [[0, 560, 420, Math.PI], [-560, 560, 100, 1.4], [560, 560, 60, -1.4]].map(([x, y, z, a]) => [x, F + y, z, a]),
     stages: [
         { kind: 'salvage', vehicle: 'sub', points: 30, target: 100, starts: [[0, 200, -120, 0], [-120, 200, 330, -1.9], [330, 200, 330, 0.4]].map(([x, y, z, a]) => [x, F + y, z, a]), why: 'Grandpa\'s toy seaplane has lost three parts in the lake. Bring them to the landing net' },
+        { extra: POOLS.lake },
         { kind: 'tow', vehicle: 'boat', points: 30, target: 55, starts: [[260, WATER, -400, 0.4], [40, WATER, 60, 0], [-380, WATER, 260, 2]].map(([x, y, z, a]) => [x, F + y, z, a]), why: 'It is whole again. Tow its raft out to where there is room to take off' },
         { kind: 'boss', vehicle: null, points: 40, target: 75, why: 'Something on grandpa\'s line has woken up', boss: { kind: 'wobbler' } },
     ],

@@ -5,7 +5,7 @@
  *   surface({ y, … })      the surface itself, seen from above and from below → a mesh
  *   sunk(material)         lets a material be lit by the water: ripples of light, the submarine's lamp, up to 8 lamps of the place
  *   dress(object)          sunk() for every such material under it → the object
- *   WATER                  the numbers behind both: set y, ripples (0 … 1), torch(p, dir, k), lamp(i, p, k, color), dark (what is left of the light far down)
+ *   WATER                  the numbers behind both: set y, ripples (0 … 1), torch(p, dir, k), lamp(i, p, k, color), ping(p, r, k): a sonar's ring runs over it, dark (what is left of the light far down)
  *   tick(s)                the waves move on
  *   dive(under, over)      call once per frame: fog and background for a camera below the surface and above it
  *   bubbles(at, n, o)      a few of them
@@ -19,6 +19,7 @@ const LAMPS = 8;
 let uniforms = null, time = 0;
 const make = () => ({
     uTime: { value: 0 }, uSurface: { value: 0 }, uRipples: { value: 1 }, uDark: { value: 1 },
+    uPing: { value: new THREE.Vector4(0, 0, 0, 0) }, uPingK: { value: 0 },
     uTorch: { value: new THREE.Vector4(0, 0, 0, 0) }, uTorchDir: { value: new THREE.Vector3(0, 0, 1) },
     uLamp: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4(0, 0, 0, 0)) }, uLampColor: { value: Array.from({ length: LAMPS }, () => new THREE.Vector3(1, 1, 1)) },
 });
@@ -27,13 +28,14 @@ export const WATER = {
     set y(v) { WATER.all.uSurface.value = v; }, get y() { return WATER.all.uSurface.value; },
     set ripples(v) { WATER.all.uRipples.value = v; }, set dark(v) { WATER.all.uDark.value = v; }, get dark() { return WATER.all.uDark.value; },
     torch(p, dir, k) { const u = WATER.all; u.uTorch.value.set(p.x, p.y, p.z, k); u.uTorchDir.value.copy(dir); },
+    ping(p, r, k) { const u = WATER.all; u.uPingK.value = k; if (k) u.uPing.value.set(p.x, p.y, p.z, r); },
     lamp(i, p, k, color) { const u = WATER.all; u.uLamp.value[i].set(p.x, p.y, p.z, k); if (color) u.uLampColor.value[i].set(...color); },
 };
 export const level = (x, z) => WATER.y + WAVES.reduce((h, [a, b, w, k]) => h + k * Math.sin(a * x + b * z + w * time), 0);
 export function tick(s) { time += s; WATER.all.uTime.value = time; }
 
 const LIGHT = /* glsl */`
-    uniform float uTime, uSurface, uRipples, uDark; uniform vec4 uTorch, uLamp[${LAMPS}]; uniform vec3 uTorchDir, uLampColor[${LAMPS}]; varying vec3 vSunk;
+    uniform float uTime, uSurface, uRipples, uDark, uPingK; uniform vec4 uPing, uTorch, uLamp[${LAMPS}]; uniform vec3 uTorchDir, uLampColor[${LAMPS}]; varying vec3 vSunk;
     float web(vec2 q) { // the net of light under moving water
         float t = uTime * 0.7, c = 1.0; vec2 i = q;
         for (int n = 0; n < 4; n++) { float a = t * (1.0 - 3.5 / float(n + 1)); i = q + vec2(cos(a - i.x) + sin(a + i.y), sin(a - i.y) + cos(a + i.x)); c += 1.0 / length(vec2(q.x / (sin(i.x + a) * 200.0), q.y / (cos(i.y + a) * 200.0))); }
@@ -42,8 +44,9 @@ const LIGHT = /* glsl */`
     vec3 waterLight(vec3 n) {
         vec3 sum = vec3(0.0), d; float r, deep = uSurface - vSunk.y;
         if (uRipples > 0.0 && deep > 0.0) sum += vec3(0.62, 0.8, 0.72) * uRipples * web(mod(vSunk.xz * 0.028, 6.2831853) - 250.0) * (0.25 + 0.75 * max(n.y, 0.0)) * exp(-deep * 0.0022);
-        if (uTorch.w > 0.0) { d = vSunk - uTorch.xyz; r = length(d); d /= max(r, 1.0); sum += vec3(1.0, 0.95, 0.80) * uTorch.w * 2.8 * smoothstep(0.80, 0.985, dot(d, uTorchDir)) * (0.35 + 0.65 * max(dot(n, -d), 0.0)) / (1.0 + r * r * 0.000022); }
+        if (uTorch.w > 0.0) { d = vSunk - uTorch.xyz; r = length(d); d /= max(r, 1.0); sum += vec3(1.0, 0.95, 0.80) * uTorch.w * 5.5 * smoothstep(0.76, 0.975, dot(d, uTorchDir)) * (0.35 + 0.65 * max(dot(n, -d), 0.0)) / (1.0 + r * r * 0.000018); }
         for (int i = 0; i < ${LAMPS}; i++) if (uLamp[i].w > 0.0) { d = uLamp[i].xyz - vSunk; r = length(d); sum += uLampColor[i] * uLamp[i].w * (0.5 + 0.5 * dot(n, d / max(r, 1.0))) * 2.2 / (1.0 + r * r * 0.00011); }
+        if (uPingK > 0.0) { r = distance(vSunk, uPing.xyz) - uPing.w; sum += vec3(0.25, 1.0, 0.85) * uPingK * (1.6 * exp(-r * r * 0.012) + 0.45 * exp(min(r, 0.0) * 0.012) * step(r, 0.0)); }
         return sum;
     }`;
 export function sunk(material) {

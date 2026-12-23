@@ -3,6 +3,7 @@
  * drive along it, and it glides to a halt by itself. It shoots corks and torpedoes; the bomb key is its sonar.
  *
  *   sonar.on(fn)     fn(position) at every ping: a room lets it show things (SONAR: how far and how fast the ring runs)
+ *   sonar.at, .r     where the ring started and how far it has come
  *   sonar.passes(p)  does the ring go over the point p in this step?
  *   lid(y)           the water's surface: it does not get out of it. Set by the room when it is entered
  */
@@ -17,7 +18,7 @@ import { TARGET_FPS } from '../../config.js';
 import { plane } from '../plane.js';
 import { helm, near, pose } from './helm.js';
 
-const TAU = Math.PI * 2, SPEED = 0.95, ASTERN = 0.45, TURN = 0.034, LIFT = 0.026;
+const TAU = Math.PI * 2, SPEED = 1.25, ASTERN = 0.6, TURN = 0.034, LIFT = 0.026;
 const YELLOW = 0xf4bd2a, RED = 0xd8412f, BRASS = 0xd6a24a, GLASS = 0x9fe6ff, DARK = 0x2e3238;
 export const SONAR = Object.freeze({ reach: 460, speed: 5.4, wait: 150 });
 const aim = helm({ up: 1.05, down: 1.05 }), _d = { v: null }, listeners = [];
@@ -26,7 +27,7 @@ let screw = null, key = null, ring = null, ringR = Infinity, ringWas = 0, roof =
 export const lid = y => { roof = y; };
 export const sonar = {
     on: fn => { listeners.push(fn); },
-    get running() { return ringR < SONAR.reach; },
+    get running() { return ringR < SONAR.reach; }, get at() { return ringAt; }, get r() { return ringR; },
     passes(q) { if (ringR >= SONAR.reach) return false; const d = q.distanceTo(ringAt); return d <= ringR && d > ringWas; },
     ping() {
         if (state.bombAmmo <= 0) return false;
