@@ -23,7 +23,7 @@ async function open(query, model = 'classic') {
     await page.evaluate(() => { window.__hold = true; });
     return page;
 }
-/** Every manoeuvre, flown on this page one 60 fps step at a time, high over the sandbox. Angles in degrees, times in seconds. */
+/** Every manoeuvre, flown on this page one 60 fps step at a time, high over the playground. Angles in degrees, times in seconds. */
 const fly = page => page.evaluate(async () => {
     const [{ updatePhysics }, { state }, { plane }, { keys }] = await Promise.all(['player/flight.js', 'state.js', 'player/plane.js', 'input.js'].map(m => import(`/src/${m}`)));
     const V = THREE.Vector3, deg = r => Math.round(r * 1800 / Math.PI) / 10, nose = () => new V(0, 0, 1).applyQuaternion(plane.quaternion);
@@ -53,8 +53,8 @@ const fly = page => page.evaluate(async () => {
     return out;
 });
 
-const classic = await open('toybox=sandbox&seed=5&autostart'), old = await fly(classic);
-const page = await open('toybox=sandbox&seed=5&autostart', 'arcade'); await page.evaluate(() => { window.__arcade = true; });
+const classic = await open('toybox=playground&seed=5&autostart'), old = await fly(classic);
+const page = await open('toybox=playground&seed=5&autostart', 'arcade'); await page.evaluate(() => { window.__arcade = true; });
 const now = await fly(page);
 console.log('classic', JSON.stringify(old)); console.log('arcade ', JSON.stringify(now));
 check('classic: taps are taken back by the levelling (what the proposal is about)', Math.abs(old.pitchTaps[1]) < 5 && Math.abs(old.rollTaps[1]) < 5, [old.pitchTaps, old.rollTaps]);
@@ -67,9 +67,9 @@ check('arcade: a knock of the mouse does not level the wings', Math.abs(now.knoc
 const mode = p => p.evaluate(async () => (await import('/src/player/flightMode.js')).arcade());
 check('each page flies the model its setting names', !await mode(classic) && await mode(page));
 // The switch and the key list, with the page's own loop running
-const live = await open('toybox=sandbox&seed=5&autostart', 'arcade'); await live.evaluate(() => { window.__hold = false; });
+const live = await open('toybox=playground&seed=5&autostart', 'arcade'); await live.evaluate(() => { window.__hold = false; });
 await live.close(); const real = await (await browser.newContext({ viewport: { width: 1100, height: 700 } })).newPage(); real.on('pageerror', e => check('no page error', false, e.message));
-await real.goto(`${BASE}?toybox=sandbox&seed=5&autostart`); await wait(4000);
+await real.goto(`${BASE}?toybox=playground&seed=5&autostart`); await wait(4000);
 const set = () => real.evaluate(async () => ({ ...(({ flightToybox, flightIslands, showKeys }) => ({ flightToybox, flightIslands, showKeys }))((await import('/src/core/settings.js')).settings), stored: JSON.parse(localStorage.getItem('vibepilot_settings') ?? '{}').flightToybox ?? null }));
 const panel = () => real.evaluate(() => { const e = document.getElementById('first-flight-hint'), r = e.getBoundingClientRect(), m = document.getElementById('minimap')?.getBoundingClientRect(); return { on: e.offsetParent !== null || getComputedStyle(e).display !== 'none', pinned: e.classList.contains('pinned'), rows: e.querySelectorAll('li').length, text: e.innerText, bottom: Math.round(r.bottom), mapTop: m ? Math.round(m.top) : null }; });
 check('a new player flies arcade in the Toybox and classic on the islands', (s => s.flightToybox === 'arcade' && s.flightIslands === 'classic')(await set()), await set());

@@ -72,7 +72,7 @@ export const TOYBOX_POOL = {
     'Out of time!': 'Wypadł z rytmu!', 'No key, no drum: now': 'Bez kluczyka i bębenka: teraz', 'OUT OF TIME — FIRE!': 'WYPADŁ Z RYTMU — OGNIA!',
 
     // --- The mole ---
-    'Drive out the mole': 'Przepędź kreta', 'All that driving over his head has woken him up': 'Obudziło go to jeżdżenie nad głową',
+    'Drive out the mole': 'Przepędź kreta',
     'THE MOLE': 'KRET', 'owner of the ground below': 'właściciel podziemia', 'Mole': 'Kret', 'Helmet': 'Kask',
     'HE IS UP: knock his helmet off!': 'WYSZEDŁ: zestrzel mu kask!', 'Under the sand: follow the running heap': 'Pod piaskiem: śledź pędzący kopczyk',
     'Off with his helmet!': 'Kask spadł!', 'Now it hurts, but only while he is up. A bomb on the running heap brings him up': 'Teraz go boli, ale tylko na górze. Bomba w pędzący kopczyk go wypłoszy',

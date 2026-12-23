@@ -17,7 +17,7 @@ export const TOYBOX = {
     // --- The menu: place, hint, stages (catalog.js) ---
     'Attic bedroom': 'Pokój na poddaszu', 'Under the bunk, through the blocks': 'Pod piętrowym łóżkiem, przez klocki',
     'Follow the marbles': 'Leć śladem kulek', 'Knock out the tin soldiers': 'Powal ołowiane żołnierzyki', 'Wind up Jack-in-the-Box': 'Nakręć Pajaca z Pudełka',
-    'Farm sandbox': 'Piaskownica na wsi', 'A castle, a bucket and a convoy': 'Zamek, wiaderko i konwój',
+    'Farm sandbox': 'Piaskownica na wsi',
     'Stop the wind-up convoy': 'Zatrzymaj nakręcany konwój', 'Beat the digger': 'Pokonaj koparkę',
     'Village playground': 'Plac zabaw', 'Mind the swings': 'Uważaj na huśtawki',
     'Race through the hoops': 'Przeleć przez obręcze', 'Pop the jam balloons': 'Przebij balony z dżemem', 'Swat the wasps': 'Przepędź osy', 'Beat the wasp queen': 'Pokonaj królową os',
@@ -74,7 +74,6 @@ export const TOYBOX = {
     'Power cut!': 'Prąd odcięty!', 'It has stalled: now!': 'Stanął: teraz!', 'STALLED — FIRE!': 'STOI — OGNIA!', 'On its last charge: finish it': 'Resztka baterii: dokończ to',
     // --- Why each stage matters (places.js) ---
     'The trail shows you the room': 'Ślad kulek oprowadzi cię po pokoju', 'They stand guard for Jack': 'Pilnują Pajaca', 'Three padlocks hold his lid down': 'Wieko trzymają trzy kłódki',
-    'It brings the digger its fuel': 'Wiezie paliwo dla koparki', 'Steel trucks: missiles and bombs': 'Stalowe ciężarówki: rakiety i bomby', 'No fuel left to run away with': 'Nie ma paliwa, żeby uciec',
     'The last one lets the balloons go': 'Ostatnia obręcz wypuści balony', 'Wasps can\'t resist spilt jam': 'Osy nie oprą się rozlanemu dżemowi', 'Here they come for the jam': 'Lecą na dżem', 'Her guards will not leave her': 'Gwardia nie odstąpi jej na krok',
     'Three cartridges lie about the room': 'W pokoju leżą trzy kartridże', 'The game is on, and out of the screen': 'Gra ruszyła i wyszła z ekranu', 'The noise woke it up': 'Obudził go hałas',
     // --- Stormy attic ---
