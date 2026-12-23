@@ -84,6 +84,11 @@ body.touch .mp-room-list { grid-template-columns: repeat(auto-fit, minmax(190px,
 #match-hud[data-phase="sudden"] { color: var(--hud-red, #ff4d4d); font-weight: bold; }
 body:has(#conquered-panel .has-content) #match-hud { top: 64px; }
 body.menu-open #match-hud { display: none; }
+/* the match line has the top centre: the mission line, the boss and the first hint go under it */
+body.touch #objective { top: calc(max(4px, env(safe-area-inset-top)) + 60px); }
+body.touch #boss-frame { top: calc(max(4px, env(safe-area-inset-top)) + 62px); }
+body.touch.boss-up #objective { top: calc(max(4px, env(safe-area-inset-top)) + 138px); }
+body.touch #first-flight-hint { top: calc(max(4px, env(safe-area-inset-top)) + 92px); }
 body.touch #match-hud { top: 6px; font-size: 10px; padding: 3px 8px; max-width: 46vw; }
 #match-hud[data-empty] { display: none; } /* nothing to say (a live co-op run without a time limit) */
 

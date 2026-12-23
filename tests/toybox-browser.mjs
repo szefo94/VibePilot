@@ -224,14 +224,14 @@ async function layout(tag, context, place) {
     await debug(page, 'T => { while (T.run.task < T.list.length - 1) T.skip(); }');
     await page.click('#first-flight-hint button', { timeout: 2000 }).catch(() => {});
     await wait(3200);
-    const rects = await page.evaluate(() => Object.fromEntries(['#toybox-hud', '#boss-frame', '#ammo-hud', '#minimap-container', '#touch-controls [data-tap="missile"]', '#touch-controls [data-tap="bomb"]'].map(s => { const el = document.querySelector(s), r = el?.getBoundingClientRect(); return [s, r && r.width && getComputedStyle(el).display !== 'none' ? { left: r.left, right: r.right, top: r.top, bottom: r.bottom } : null]; })));
+    const rects = await page.evaluate(() => Object.fromEntries(['#toybox-hud', '#boss-frame', '#ammo-hud', '#minimap-container', '#touch-controls .tc-weapons'].map(s => { const el = document.querySelector(s), r = el?.getBoundingClientRect(); return [s, r && r.width && getComputedStyle(el).display !== 'none' ? { left: r.left, right: r.right, top: r.top, bottom: r.bottom } : null]; })));
     const names = Object.keys(rects).filter(k => rects[k]), bad = names.flatMap((a, i) => names.slice(i + 1).filter(b => overlap(rects[a], rects[b])).map(b => `${a} × ${b}`));
     check(`${tag}: strip, boss bar, ammo and minimap do not cover each other`, rects['#toybox-hud'] && rects['#boss-frame'] && !bad.length, bad.length ? { bad, rects } : undefined);
     if (shots) await page.screenshot({ path: `${shots}/${tag}-${place}.png` });
     await page.context().close();
 }
 
-// (the MSL and BOMB buttons of the phone reach towards the middle: the boss's bar must stay clear of them)
+// (the phone's buttons reach towards the middle: the boss's bar must stay clear of them; each of them apart: touch-overlay-browser.mjs)
 const phone = { viewport: { width: 800, height: 360 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
 const guard = (name, job) => job.catch(e => check(name, false, String(e.message ?? e).slice(0, 400)));
 const only = process.argv.find(a => a.startsWith('--only='))?.slice(7).split(','); // --only=menu,room   just these parts

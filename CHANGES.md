@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Phone: controls of their own for every craft
+- **Each vehicle has a layout made for it** (`src/controls/touchLayouts.js`), in a colour of its own. The left thumb always does what W A S D do, the right one what the arrows do. Tank and boat: a drag anywhere on the right, or on the held gun, aims; let alone, the gun aims itself. Helicopter: a second stick climbs, sinks and banks. Submarine: a lever for the engine that stays where it is put, astern included (which a phone could not do before).
+- **The left stick comes to the thumb:** it is wherever the thumb lands on the left side, and follows one that drags too far.
+- **The plane:** the gun lies under the thumb and the rest round it. BRAKE is new. A thumb that holds the gun may slide on to BOOST or BRAKE, and the gun goes on firing.
+- **Buttons have pictures, their rounds and a ring** that fills while they reload, so the ammunition panel is gone from phones, and the mission line moves up to the edge.
+- The presets (Tilt, Pro wheels, Hybrid) are the plane's; a vehicle takes only their sensitivity, size and opacity.
+- **Full screen on an iPhone:** Share → Add to Home Screen opens the game without the browser's bars (`manifest.json`, icons).
+- `npm run serve:phone` serves the game to a phone in the same Wi-Fi and prints the address. `npm run test:touch`: real fingers on every craft.
+
 ### Toybox: The brick restaurant, by helicopter, tank and jet
 - **A place in three vehicles** (`?toybox=cafe`, `src/toybox/rooms/cafe*.js`), from handwritten notes: an English restaurant of orange brick, whose espresso machine is up to something. Its time limits are longer than those of the other places (nine minutes for the first star lost).
 - **Coffee** (helicopter): three trays from the counter to the guests, on the hook, past the steam of the machine.

@@ -7,6 +7,7 @@ import * as K from '../src/controls/keymap.js';
 import * as F from '../src/controls/padFamily.js';
 import * as L from '../src/controls/padLayouts.js';
 import * as P from '../src/controls/prompts.js';
+import * as TL from '../src/controls/touchLayouts.js';
 
 let failures = 0;
 const check = (name, ok, info = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info !== '' ? ' ' + JSON.stringify(info) : ''}`); if (!ok) failures++; };
@@ -360,6 +361,22 @@ guard('promptsPadLine', () => {
         && line('arcade', 'joycon') === arcade.nintendo // position names belong to the single Joy-Con's own layout
         && new Set([...Object.values(arcade), classic, joycon]).size === 6;
     check('promptsPadLine', ok, { xbox: arcade.xbox, nintendo: arcade.nintendo, classic, joycon });
+});
+guard('touchLayouts', () => {
+    // every arrangement of the phone overlay: nothing touches anything, thumb-sized, and all of it fits beside the left stick on a small phone
+    const bad = [];
+    for (const [name, layout] of Object.entries(TL.TOUCH_LAYOUTS)) {
+        const all = Object.entries(layout), [w, h] = TL.clusterSize(layout);
+        for (const [id, [x, y, across, up = across]] of all) if (Math.min(across, up) < 44 || x < across / 2 - 4 || y < up / 2 - 4) bad.push(`${name}.${id}`);
+        for (const [i, [a, p]] of all.entries()) for (const [b, q] of all.slice(i + 1)) {
+            const lever = p[3] ? p : q[3] ? q : null, round = lever === p ? q : p;
+            const gap = lever ? Math.hypot(Math.max(0, Math.abs(round[0] - lever[0]) - lever[2] / 2), Math.max(0, Math.abs(round[1] - lever[1]) - lever[3] / 2)) - round[2] / 2 : Math.hypot(p[0] - q[0], p[1] - q[1]) - (p[2] + q[2]) / 2;
+            if (gap < 5) bad.push(`${name}: ${a} ${b} ${gap.toFixed(1)}`);
+        }
+        if (w > 270 || h > 204) bad.push(`${name}: ${w} × ${h}`); // 667 wide: 170 for the stick, 20 for the corner; 331 high: 52 for the pause row
+    }
+    const notches = [-0.4, 0.1, 0.3, 0.6, 0.9, 2].map(at => TL.NOTCHES[TL.notchAt(at)][1]);
+    check('touchLayouts', !bad.length && notches.join() === '1,1,0.5,0,-1,-1' && TL.touchLayout('nope') === TL.TOUCH_LAYOUTS.tank && TL.touchLayout('constructor') === TL.TOUCH_LAYOUTS.tank, { bad, notches });
 });
 guard('promptsTouchLine', () => {
     const lines = C.TOUCH_PRESETS.map(P.touchControlsLine);

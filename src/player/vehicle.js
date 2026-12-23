@@ -33,7 +33,7 @@
  *   names: { gun, missile, bomb, flare }     on the ammunition display; a row without a name is hidden (default: all hidden)
  *   keys: [[actions or text, what], …]       rows of the key list (key L); an action is one of controls/schema.js
  *   touchHint, padHint: [line, …]            the same for a phone and for a gamepad
- *   labels: { shoot, missile, bomb, flare, boost }     the buttons on a phone; one without a label is hidden
+ *   labels: { shoot, missile, bomb, flare }            the buttons on a phone; one without a label is hidden (their places: controls/touchLayouts.js, by id)
  *   materials: []               blink when it is hit
  *   sound: { … }                its motor (audio/motor.js); `rev`, 0…1, is read off the vehicle itself
  *   debris: [colour × 6]        what is left of it

@@ -56,6 +56,8 @@ Development checks (Node 24 LTS, run `npm install` once for ESLint and the brows
 | `npm run lint` | ESLint over `src/`, `scripts/`, `tests/` |
 | `npm run bench` | Performance benchmark in a real browser (see [Performance Tooling](#performance-tooling)) |
 | `npm run bench:startup` | Startup bench: time to the first frame and to playable (see [Performance Tooling](#performance-tooling)) |
+| `npm run serve:phone` | The game for a phone in the same Wi-Fi: prints the address to open on it |
+| `npm run test:touch` | The phone overlay with real fingers: every craft is driven with it, and nothing may cover anything (`tests/touch-overlay-browser.mjs`; `BROWSER_PATH` as below) |
 | `npm run test:toybox-browser` | The Toybox missions: menu, a scripted pilot flying all four, results and stars, phone layout (`tests/toybox-browser.mjs`; `BROWSER_PATH` as below). |
 | `npm run test:toybox-rooms` | The newer Toybox rooms (Bathroom, Stormy attic, Grandpa's workshop, Grandma's kitchen, the tree house, the classroom, the blanket fort, the garden under the stars, the planetarium, the lake jetty, the deep, Christmas Eve by helicopter): each link of the chain of events, then a scripted mission to its end (`tests/toybox-rooms-browser.mjs`; `--shots=DIR` saves pictures, `--only=attic,kitchen` picks rooms). |
 | `npm run test:browser` | Headless regression probes for the review fixes (`tests/browser-probes.mjs`). Set `BROWSER_PATH` to a Chrome/Brave/Edge executable, or run `npx playwright-core install chromium` once. Pass probe names to run a subset. |
@@ -181,7 +183,7 @@ src/
   effects/            explosions & effects, GPU particles (particles.js), camera shake (shake.js), colour-lines mode, debug boxes
   game/               progression (score/XP/streaks), game over
   ui/                 HUD, notifications, labels, minimap, reticle, debrief, splash; and for controls:
-                        touch.js             the phone overlay and its four presets
+                        touch.js             the phone overlay: the plane's four presets, and a layout for each vehicle (places: controls/touchLayouts.js)
                         presetChooser.js     the first-launch phone chooser
                         motion.js            the motion (tilt) permission
                         phoneGuard.js        back = pause, edge touches, rotate prompt, low-frame-rate notice
@@ -263,12 +265,24 @@ On a touch screen the game shows on-screen controls. There are four presets:
 
 | Preset | Steering | Throttle |
 |---|---|---|
-| **Arcade stick** (the default) | One left stick: pitch and roll, with a little yaw into the turn | Automatic; hold **BOOST** for full throttle |
-| **Tilt** | Tilt the phone: pitch and roll; **LEVEL** makes the current hold level | Automatic; hold **BOOST** |
+| **Arcade stick** (the default) | One left stick: pitch and roll, with a little yaw into the turn | Automatic; hold **BOOST** for full throttle, **BRAKE** to slow down |
+| **Tilt** | Tilt the phone: pitch and roll; **LEVEL** makes the current hold level | Automatic; hold **BOOST** or **BRAKE** |
 | **Pro dual-wheels** | Two wheels: pitch, yaw, throttle and roll (Settings can rearrange them) | On a wheel |
 | **Hybrid** | Tilt for pitch and roll, a small right stick for yaw | On the small stick |
 
-Every preset keeps the weapon buttons: GUN (hold), MSL, FLR, BOMB, NAP and LASER.
+Every preset keeps the weapon buttons: GUN (hold), MSL, FLR, BOMB and NAP, each with its rounds and a ring that shows the reload; the laser (⌖) is at the top. The left stick comes to wherever the thumb lands on the left side. A thumb that holds GUN may slide on to BOOST or BRAKE: the gun goes on firing.
+
+**Vehicles** (Toybox) have layouts of their own, whichever preset is chosen:
+
+| Vehicle | Left thumb | Right thumb |
+|---|---|---|
+| **Tank, boat** | Drive and turn | A drag anywhere on the right, or on the held gun, aims; let alone, the gun aims itself |
+| **Helicopter** | Ahead, back and turn | A second stick: climb, sink and bank |
+| **Submarine** | Turn, rise and dive | A lever for the engine, which stays where it is put |
+
+**Full screen on an iPhone:** Safari → Share → Add to Home Screen. Opened from there the game has no browser bars. (An iPhone may keep the saves of that app apart from Safari's: carry them over with the export code.)
+
+**On a phone before it is published:** `npm run serve:phone` on a computer in the same Wi-Fi prints the address to open.
 
 **Choosing a preset:**
 

@@ -3992,7 +3992,7 @@ const probes = {
     // rotate prompt above every menu.
     phoneHardening: Object.assign(async page => {
         await worldReady(page);
-        const SAFE = ['.menu-screen', '#player-stats', '#minimap-container', '#ammo-hud', '#objective', '.tc-system', '.tc-wheel', '.tc-weapons'];
+        const SAFE = ['.menu-screen', '#player-stats', '#minimap-container', '#objective', '.tc-system', '.tc-wheel', '.tc-weapons'];
         const page0 = await page.evaluate(async selectors => {
             const css = await (await fetch('style.css')).text();
             const rule = sel => new RegExp(`${sel.replace(/[.#]/g, '\\$&')}[^{}]*\\{[^}]*safe-area-inset`).test(css);
@@ -4006,7 +4006,7 @@ const probes = {
             window.dispatchEvent(new Event('resize')); // as a turned phone does: the edge guard reads the insets again
             const { _phoneGuardState } = await import('./src/ui/phoneGuard.js');
             const box = sel => { const r = document.querySelector(sel).getBoundingClientRect(); return { left: Math.round(r.left), top: Math.round(r.top), right: Math.round(innerWidth - r.right), bottom: Math.round(innerHeight - r.bottom) }; };
-            const HUD = ['#player-stats', '#minimap-container', '#ammo-hud', '#objective', '#rival-panel', '#motion-indicator', '.tc-system', '.tc-left', '.tc-boost', '.tc-weapons', '.tc-gun'];
+            const HUD = ['#player-stats', '#minimap-container', '#objective', '#rival-panel', '#motion-indicator', '.tc-system', '.tc-left', '.tc-boost', '.tc-weapons', '.tc-gun'];
             return { guardInset: _phoneGuardState().inset, boxes: Object.fromEntries(HUD.map(sel => [sel, box(sel)])) };
         });
         /** A touch that starts at clientX on the page: was its default action cancelled? */
@@ -4056,11 +4056,11 @@ const probes = {
         const turnedBack = await prompt();
 
         const at = (l, sel) => l.boxes[sel];
-        // without insets every offset is the one from before this change
+        // without insets: 20 px from the corners for the thumbs' controls (controls/touchLayouts.js), 4 to 10 for the rest
         const unchanged = at(plain, '#player-stats').left === 10 && at(plain, '#player-stats').top === 10 && at(plain, '#minimap-container').left === 8 && at(plain, '#minimap-container').top === 44
-            && at(plain, '#ammo-hud').top === 4 && at(plain, '#objective').top === 64 && at(plain, '#rival-panel').top === 60 && at(plain, '#rival-panel').right === 10
+            && at(plain, '#objective').top === 4 && at(plain, '#rival-panel').top === 60 && at(plain, '#rival-panel').right === 10
             && at(plain, '.tc-system').top === 8 && at(plain, '.tc-system').right === 10 && at(plain, '.tc-left').left === 20 && at(plain, '.tc-left').bottom === 20
-            && at(plain, '.tc-boost').bottom === 30 && at(plain, '.tc-gun').bottom === 26 && at(plain, '.tc-weapons').bottom === 184 && at(plain, '.tc-weapons').right === 20
+            && at(plain, '.tc-boost').bottom === 22 && at(plain, '.tc-gun').bottom === 22 && at(plain, '.tc-weapons').bottom === 20 && at(plain, '.tc-weapons').right === 20
             && at(plain, '#motion-indicator').bottom === 22 && plain.guardInset.left === 0 && plain.guardInset.right === 0;
         // with insets nothing reaches into the notch or the home indicator
         const outside = notched ? Object.entries(notched.boxes).filter(([, b]) => b.left < insets.left || b.right < insets.right || b.top < insets.top || b.bottom < insets.bottom).map(([sel]) => sel) : [];
