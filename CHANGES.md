@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Toybox: The road rug, by tank
+- **A place driven through, not flown** (`?toybox=rug`, `src/toybox/rooms/rug*.js`): a children's room seen from the floor, in a wind-up tank (`src/player/vehicles/tank*.js`). A wall of books divides a polished floor, on which tracks slide, from a rug with streets and a town of building blocks.
+- **Simple controls, more to learn:** W S drive, A D turn, the mouse turns the turret, which aims by itself when the mouse rests. Shells bounce off a wall once and hit half as hard again after it; dots show the way, red when it hits. The mortar goes over walls into a ring on the floor, mines lie behind, and the spring leaps gaps and rams.
+- **Stages:** two rows of dominoes and a clothes peg hold the atlas that closes the town (a bullseye, another round a corner, a peg behind the book). Then one of two extras: bowling, or hoops over ruler ramps. Then the town, where a music box winds up every tank that is stopped, or three flags to raise and hold.
+- **One of two bosses:** the Crusher, a remote-controlled monster truck (lure him into a wall, drive over the red key of his remote control, mortar into his belly), or the Nutcracker (the key in his back, walnuts and the mortar, his leaps).
+- A march of its own on a toy piano; the music box plays "Wlazł kotek na płotek", an old Polish nursery tune.
+- `npm run test:toybox-tank`: how it drives, and a scripted driver through both ways.
+
 ### Toybox: two places in the water
 - **The lake jetty** (`src/toybox/rooms/lake.js`, `?toybox=lake`), in three stages with three vehicles: a wind-up submarine finds what the toy seaplane has lost (propeller, wind-up key, float), a motor boat tows it on its raft past the buoys while a paper fleet attacks, and then the seaplane itself takes on the Wobbler, a fishing lure that got away. Additional tasks: ducklings to find, tins on the islands.
 - **The deep** (`rooms/deep.js`, `?toybox=deep`), by submarine in the dark: a head lamp, a sonar that shows for a moment what is out there, three lost toys to bring home, each of which lights a lamp; a sunken swan boat whose searchlight is set turning again. Additional missions: shy fish, a grumpy clam, bottle post. The boss is drawn: Madame Lantern, who cannot stand light, or Professor Glove, who cannot stand the sonar.

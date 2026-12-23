@@ -3,7 +3,7 @@ import { tr } from '../core/i18n.js';
 import { state } from '../state.js';
 import { camera } from '../core/scene.js';
 import { _sv1, _sv2 } from '../core/scratch.js';
-import { sight } from '../player/vehicle.js';
+import { sight, vehicle } from '../player/vehicle.js';
 import { entityPosition, isAlive, isHostile, lockTarget } from '../entities/contract.js';
 const _reticleFwd = new THREE.Vector3(), _reticleAt = new THREE.Vector3();
 
@@ -22,7 +22,7 @@ let _reticleTarget = null, _reticleFrame = 0;
 export function _drawReticle() {
     const W = _reticleCanvas.width, H = _reticleCanvas.height;
     _reticleCtx.clearRect(0, 0, W, H);
-    if (state.isGameOver || state.missileAmmo <= 0) return;
+    if (state.isGameOver || state.missileAmmo <= 0 || vehicle()?.sightAt === 0) return;
 
     // Refresh target every 3 frames
     if (++_reticleFrame >= 3) {
