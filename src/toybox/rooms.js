@@ -24,4 +24,5 @@ export const ROOMS = {
     planetarium: () => import('./rooms/planetarium.js'),
     lake: () => import('./rooms/lake.js'),
     deep: () => import('./rooms/deep.js'),
+    christmas: () => import('./rooms/christmas.js'),
 };

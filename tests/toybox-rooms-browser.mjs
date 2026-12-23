@@ -5,6 +5,7 @@
 /* global B: writable -- the page's own helpers, set by bench() */
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright-core';
+import { flyHeli } from './helpers/heliPilot.mjs';
 import { flyMission } from './helpers/toyboxPilot.mjs';
 
 const shots = process.argv.find(a => a.startsWith('--shots='))?.slice(8), PORT = Number(process.env.TEST_PORT ?? 8793), BASE = `http://localhost:${PORT}/index.html`;
@@ -431,8 +432,49 @@ async function craft(place) {
     await page.context().close();
 }
 
-const CHAINS = { bathroom, attic, workshop, kitchen, treehouse, classroom, fort, garden, planetarium, lake, deep: () => Promise.all([deep(), glove()]) }, only = process.argv.find(a => a.startsWith('--only='))?.slice(7).split(',');
-await Promise.all(Object.entries(CHAINS).filter(([place]) => !only || only.includes(place)).flatMap(([place, chain]) => [guard(`${place} mission`, mission(place, place === 'classroom' ? 2 : 3)), guard(`${place} chain`, chain()), ...(['fort', 'garden', 'planetarium'].includes(place) ? [guard(`${place} craft`, craft(place))] : [])]));
+/** Christmas Eve: what the helicopter, its rope and its rotor do, and the two bosses' phases. Then both flights by the pilot. */
+async function christmas() {
+    const { page, shot } = await bench('christmas');
+    await page.evaluate(async () => {
+        const { heli, rope } = await import('/src/player/vehicles/heli.js'), { keys } = await import('/src/input.js'), { simulate } = await import('/src/game/simulation.js');
+        Object.assign(B, { heli, rope, keys, room: () => B.T.run.room.parlour, park: [-100, 430, -200],
+            /** Held at a point for so long, as a pilot who hovers. */
+            hold(at, sec) { const [x, y, z] = at.toArray?.() ?? at; for (let i = 0; i < sec * 60; i++) { B.plane.position.set(x, y, z); heli.vel.set(0, 0, 0); B.state.planeHP = 100; simulate(1); } },
+            fly(sec, ...held) { for (const k of held) keys[k] = true; for (let i = 0; i < sec * 60; i++) simulate(1); for (const k of held) keys[k] = false; },
+            set(at) { heli.vel.set(0, 0, 0); B.plane.position.set(...at); B.state.planeHP = 100; B.state._graceTimer = 0; } });
+    });
+    const hover = await page.evaluate(() => { B.set([-100, 300, -200]); const a = B.plane.position.clone(); B.fly(2); const still = a.distanceTo(B.plane.position); const was = B.heli.heading; B.fly(1, 'yawLeft'); const turned = B.heli.heading - was; B.fly(1, 'pitchUp'); const up = B.plane.position.y - a.y; const p = B.plane.position.clone(); B.fly(1.5, 'throttleUp'); return { still, turned, up, ahead: p.distanceTo(B.plane.position), weapons: [B.state.gunMaxAmmo, B.state.bombMaxAmmo] }; });
+    check('christmas: the helicopter hangs still by itself, and turns, climbs and flies ahead by its keys', hover.still < 0.5 && hover.turned > 0.8 && hover.up > 20 && hover.ahead > 50 && hover.weapons[1] === 0, hover);
+    const knock = await page.evaluate(() => { B.set([-100, 430, -400]); B.heli.heading = Math.PI; B.fly(3, 'throttleUp'); const r = { hp: B.state.planeHP, down: B.state._playerDown, z: B.plane.position.z }; B.heli.heading = 0; return r; });
+    check('christmas: flying into the wall hurts and does not bring it down', knock.hp < 100 && knock.hp > 40 && !knock.down && knock.z > -600, knock);
+    const lift = await page.evaluate(() => { const P = B.T.stage().people, o = P.next(); B.hold(o.perch.clone().setY(o.perch.y + 80), 4); const state = o.state, saved = P.saved(); B.set([-230, 222, 130]); B.fly(4, 'pitchDown'); return { state, saved, after: P.saved(), landed: B.heli.landed, others: P.list.filter(q => q.state === 'waits').length }; });
+    await shot('christmas-1-pad', [-330, 340, 20], [-230, 250, 130]);
+    check('christmas: over a gingerbread man the harness brings him up, on the table he gets out', lift.state === 'aboard' && lift.saved === 0 && lift.after === 1 && lift.landed === 'table' && lift.others === 2, lift);
+    await page.evaluate(() => { B.T.skip(); B.run(3); }); await shot('christmas-2-fire', [120, 380, -330], [270, 220, -527]);
+    const fire = await page.evaluate(() => {
+        const s = B.T.stage(), lit = s.blaze.lit().length, f = s.blaze.next().at.clone(), dry = B.heli.release(); B.hold([f.x, f.y + 40, f.z], 1); const fanned = s.blaze.fanned;
+        B.hold(B.room().tub, 2.5); const full = B.room().fill, g = s.blaze.next().at.clone(); B.hold([g.x, g.y + 95, g.z], 1); const n = s.blaze.lit().length; B.heli.release(); B.hold([g.x, g.y + 95, g.z], 1.5); return { lit, dry, fanned, full, n, left: s.blaze.lit().length, fill: B.room().fill }; });
+    check('christmas: the bucket fills in the tub and puts flames out; low down the rotor fans them', fire.lit >= 4 && fire.dry === false && fire.fanned && fire.full === 1 && fire.left < fire.n && fire.fill === 0, fire);
+    const star = await page.evaluate(() => { B.T.skip(); B.run(0.2); const o = B.room().star, dark = !B.room().lit; B.hold(o.at.clone().setY(o.at.y + 36), 2); const held = o.held; B.hold([440, -50 + 644 + 36, 340], 3); return { dark, held, placed: o.placed, lit: B.room().lit, task: B.T.run.task }; });
+    check('christmas: the star on the tree lights it and wakes the boss', star.dark && star.held && star.placed && star.lit && star.task === 3, star);
+    const nut = await page.evaluate(() => {
+        const b = B.T.boss(), r = { body: B.hit(b.unit, 5), arm: B.hit(b.arm.unit, 5) }; B.hit(b.arm.unit, 999); B.run(0.2); r.phase = b.fight.index; r.still = B.hit(b.unit, 5);
+        const o = B.room().golden[1]; B.hold(o.at.clone().setY(o.at.y + 40), 2); r.held = o.held; r.shut = r.open = 0;
+        for (let i = 0; i < 1500 && b.fight.index === 1; i++) { const m = b.mouth(new THREE.Vector3()), a = b.unit.group.rotation.y; B.hold([m.x + Math.sin(a) * 14, m.y + 44, m.z + Math.cos(a) * 14], 1 / 60); if (b.now.open > 0.6) r.open++; else r.shut++; }
+        const g = b.unit.group, way = g.rotation.y; r.jammed = b.fight.index; B.hold([g.position.x + Math.sin(way) * 200, 180, g.position.z + Math.cos(way) * 200], 0.1); r.front = B.hit(b.unit, 5); B.plane.position.set(g.position.x - Math.sin(g.rotation.y) * 200, 180, g.position.z - Math.cos(g.rotation.y) * 200); r.back = B.hit(b.unit, 5); return r; });
+    await shot('christmas-3-general', [-60, 330, -150], [150, 200, 60]);
+    check('christmas: the General is lacquer until his arm is off and a golden walnut stands in his open mouth, and then only from the front', nut.body === 0 && nut.arm === 50 && nut.phase === 1 && nut.still === 0 && nut.held && nut.jammed === 2 && nut.front === 50 && nut.back === 0, nut);
+    const over = await page.evaluate(() => { const g = B.T.boss().unit.group; B.hold([g.position.x + Math.sin(g.rotation.y) * 200, 180, g.position.z + Math.cos(g.rotation.y) * 200], 0.1); B.hit(B.T.boss().unit, 9999); B.run(1); return { done: B.T.run.done, left: B.airUnits.length }; });
+    check('christmas: the mission ends with him', over.done && over.left === 0, over);
+    await page.context().close();
+    for (const draw of ['rescue,fire,general', 'presents,candles,cat']) {
+        const p = await open('christmas', undefined, draw), r = await p.evaluate(flyHeli, { limit: 420 }), left = await p.evaluate(async () => (await import('/src/entities/registry.js')).airUnits.length);
+        check(`christmas: the scripted pilot finishes ${draw}`, r.done && r.stars >= 2 && !left, r); await p.context().close();
+    }
+}
+
+const CHAINS = { bathroom, attic, workshop, kitchen, treehouse, classroom, fort, garden, planetarium, lake, deep: () => Promise.all([deep(), glove()]), christmas }, only = process.argv.find(a => a.startsWith('--only='))?.slice(7).split(',');
+await Promise.all(Object.entries(CHAINS).filter(([place]) => !only || only.includes(place)).flatMap(([place, chain]) => [...(place === 'christmas' ? [] : [guard(`${place} mission`, mission(place, place === 'classroom' ? 2 : 3))]), guard(`${place} chain`, chain()), ...(['fort', 'garden', 'planetarium'].includes(place) ? [guard(`${place} craft`, craft(place))] : [])]));
 check('no page errors', !errors.length, errors.length ? errors.slice(0, 5) : undefined);
 await browser.close();
 console.log(failures ? `${failures} failed` : 'all passed');
