@@ -51,7 +51,8 @@ export async function flyMission({ limit = 600, skill = 1, only = 99 } = {}) {
         if (T.boss()) { // a part on a side of what stands still is hit from there: else round to `round` first
             const g = T.boss().aim().clone(), u = T.boss().unit, c = u.group.position, out = flank.set(g.x - c.x, 0, g.z - c.z), part = out.length() > 20 && (['Jack-in-the-Box', 'Toy digger'].includes(u.name) || u.blip.label === 'Cymbal monkey' && T.boss().fight.index === 1);
             const high = u.blip.label === 'Toaster' && T.boss().fight.index === 1; // (only from above is it open)
-            partly = part || high; if (!part) out.set(c.x, 0, c.z);
+            partly = part || high; if (!part) out.set(c.x, 0, c.z); if (u.blip.label === 'The cuckoo') out.set(0, 0, -1); // (her clock hangs on the end wall)
+            if (u.blip.label === 'The First King') out.set(0, 0, 1); // (the open field is before him)
             out.normalize(); const p = plane.position, open = !part || (p.x - c.x) * out.x + (p.z - c.z) * out.z > 0.35 * Math.hypot(p.x - c.x, p.z - c.z), steep = !high || p.y - g.y > 0.27 * p.distanceTo(g);
             round.copy(g).addScaledVector(out, 330); round.y = T.map.arena.floor + (part ? 170 : Math.max(230, T.map.fightFrom ?? 0)); if (high) { round.copy(g).add(probe.set(p.x > c.x ? 230 : -230, 190, p.z > c.z ? 200 : -200)); }
             for (const k of ['x', 'z']) { const [lo, hi] = [T.map.arena.room.min, T.map.arena.room.max].map(v => v[k === 'x' ? 0 : 2]), m = T.map.arena.edge ? 220 : 60; round[k] = Math.max(lo + m, Math.min(hi - m, round[k])); }
@@ -74,7 +75,7 @@ export async function flyMission({ limit = 600, skill = 1, only = 99 } = {}) {
             const g = T.goal(), fight = fighting(), foes = T.units().filter(u => u.hp > 0 && u.group.position.distanceTo(p) < (fight ? 420 : 300) && sees(probe2.copy(u.group.position).setY(u.group.position.y + (T.stage().up ?? 0)).clone()));
             held = T.boss() ? { group: { position: T.boss().aim().clone() } } : (T.stage().gaze ? [] : foes).sort((a, b) => a.group.position.distanceTo(p) - b.group.position.distanceTo(p))[0] ?? null;
             if (!g && !held) { tryDropBomb(); if (hubs[hub].distanceTo(p) < 120) hub = (hub + 1) % hubs.length; } // (nothing to go for: the sonar)
-            if (T.boss() && n % 120 === 0) tryDropBomb();
+            if (T.boss() ? n % 120 === 0 : T.stage().aimed?.()) tryDropBomb();
             to.subVectors(fight && held ? held.group.position : g ?? hubs[hub], p); const dist = to.length();
             if (fight && dist < 190) { if (n % 240 === 0) orbit = -orbit; to.set(to.z * orbit, to.y * 0.4, -to.x * orbit).addScaledVector(probe.subVectors(p, held?.group.position ?? p), dist < 120 ? 1 : 0); }
             const u = T.boss()?.unit; if (u?.blip?.label === 'Professor Glove' && T.boss().fight.index === 1) { flank.subVectors(held.group.position, u.group.position).setY(0).setLength(200).add(u.group.position); round.subVectors(p, u.group.position).setY(0); const way = Math.atan2(flank.x - u.group.position.x, flank.z - u.group.position.z) - Math.atan2(round.x, round.z), turn = Math.atan2(Math.sin(way), Math.cos(way)); if (Math.abs(turn) > 0.5) { to.copy(round.normalize()).applyAxisAngle(UP, (Math.abs(turn) > 2.4 ? 1 : Math.sign(turn)) * 0.7).multiplyScalar(210).add(u.group.position).sub(p); held = null; } else to.subVectors(held.group.position, p); } // (his soft spot is on his back)

@@ -43,9 +43,10 @@ export function tryFireMissile() {
 export function tryDeployFlares() {
     if (uses('flares')) return;
     if (state.flareAmmo <= 0) return;
-    state.flareTimer = FLARE_DURATION; deployFlareEffect();
-    runHooks('playerFired', 'flare', { p: plane.position });
-    if (--state.flareAmmo <= 0) state.flareReloadTimer = reloadOf('flare', FLARE_RELOAD_TIME);
+    const cry = craft.now?.cry; // a beast has no flares, but a voice
+    if (!cry) { state.flareTimer = FLARE_DURATION; deployFlareEffect(); }
+    runHooks('playerFired', cry ? 'cry' : 'flare', { p: plane.position });
+    if (--state.flareAmmo <= 0) state.flareReloadTimer = reloadOf('flare', cry?.reload ?? FLARE_RELOAD_TIME);
 }
 export function tryDropNapalm() {
     if (uses('napalm')) return;
@@ -87,7 +88,7 @@ export function fireBullet() {
     runHooks('playerFired', 'gun', { p: b.position, d: _sv1 });
 }
 export function dropBomb() {
-    const b = offSeed(createBombMesh);
+    const b = offSeed(craft.now?.bomb ?? createBombMesh);
     b.quaternion.copy(plane.quaternion);
     _wv1.set(0, 0, 1).applyQuaternion(plane.quaternion); // forward direction
     b.position.copy(plane.position).add(_bombOffset);

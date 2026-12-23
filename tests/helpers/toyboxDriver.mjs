@@ -4,9 +4,10 @@
  *
  *   await page.evaluate(driveMission, { limit, skill, only })   → { done, points, stars, times, crashes, toys, boss, log }
  *     limit  seconds of mission time to give up after · skill  1 steady … 0 clumsy · only  stop when this stage (0, 1, …) is over
+ *     more   the address of a module with plans for a place's own stages: its default(what the plans below use) → { kind: plan }
  *     build  false: without the turrets of the restaurant or the sandbox. It gives up the wheel when the place changes the tank for something else
  */
-export async function driveMission({ limit = 600, skill = 0.7, only = 99, debug = false, build = true } = {}) {
+export async function driveMission({ limit = 600, skill = 0.7, only = 99, debug = false, build = true, more = null } = {}) {
     const [{ _toyboxDebug: T }, { simulate }, { state }, { keys }, { solidWorld }, W, { shapeHits }, { bounce }, { tank }, { vehicle }] = await Promise.all(
         ['toybox/index.js', 'game/simulation.js', 'state.js', 'input.js', 'world/solidWorld.js', 'combat/weapons.js', 'combat/hitShapes.js', 'player/vehicles/tankDrive.js', 'player/vehicles/tank.js', 'player/vehicle.js'].map(m => import(`/src/${m}`)));
     const t = tank.drive, F = T.map.arena.floor, V = THREE.Vector3, hit = {}, log = [], S = () => solidWorld().solids, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -109,6 +110,7 @@ export async function driveMission({ limit = 600, skill = 0.7, only = 99, debug 
             }
         },
     };
+    if (more) Object.assign(plans, (await import(more)).default({ T, state, keys, W, tank, t, V, go, point, mortar, fight, nearest, clear, wouldHit, wrap, now: () => now }));
     let task = -1;
     for (const end = limit * 60; now < end && !T.run.done && T.run.task <= only && vehicle() === tank; now++) {
         if (T.run.task !== task) { task = T.run.task; phase = 0; log.push(`${(now / 60).toFixed(0)}s ${T.list[task].kind} hp ${Math.round(state.planeHP)}`); }

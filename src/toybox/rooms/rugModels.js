@@ -7,7 +7,7 @@
  *   peg                 a clothes peg standing on its jaws · atlas, the gate: its origin at the foot of its north side
  *   dominoes(at)        a row of them, `at` [{ x, y, z, a }]: { mesh, fall(d) }: the wave has run d along the row
  *   musicBox            { root, drum, crank, plates }: a tin drum with pins; three steel plates that turn round it
- *   flagModel, pin, foam, remoteModel
+ *   flagModel, pin, foam, remoteModel · arrow, its tip at the origin, pointing down · chalk(points, cross)   a dashed line on the floor
  *   CRUSHER, crusher    the monster truck: { root, body, wheels, pack, cover, motor, lamps, aerial }
  *   NUT, nutcracker     the Nutcracker: { root, body, head, jaw, armL, armR, legL, legR, lever, drum }
  * Baked once per kind and shared (toybox/models.js model). Nothing three.js is built when this module loads.
@@ -24,6 +24,13 @@ const flatDisc = (r, z, c) => p(cyl(r, r, 1, 30), c, 0, 0, z, { rx: Math.PI / 2 
 
 export const button = () => smooth('button', () => [p(cushion(30, 5, 22, 2), OAK, 0, 2.5), p(cushion(6, 14, 6, 1.5), OAK, 0, 10, -3), ...[[13, 0, RED], [9.6, 0.5, CREAM], [6.4, 1, RED], [3.2, 1.5, YELLOW]].map(([r, z, c]) => { const q = flatDisc(r, z, c); q.t.y = 21; return q; })]);
 export const plunger = () => still(smooth('plunger', () => [p(cyl(1.6, 1.6, 74, 10), STEEL, 0, 37), p(ball(3.4), RED, 0, 75)], { metalness: 0.6 }));
+export const arrow = () => { const m = still(smooth('arrow', () => [p(new THREE.ConeGeometry(13, 20, 24), RED, 0, 10, 0, { rx: Math.PI }), p(cyl(5, 5, 24, 20), YELLOW, 0, 32), p(ball(5.6), YELLOW, 0, 44)])); m.material.emissive.setHex(0x553311); m.castShadow = false; return m; };
+export function chalk(points, cross) {
+    const g = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ color: 0xfffbea, transparent: true, opacity: 0.85, depthWrite: false }), dash = (x, z, long, wide, a) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(wide, long).rotateX(-Math.PI / 2), mat); m.position.set(x, 0, z); m.rotation.y = a; g.add(m); };
+    points.slice(1).forEach(([x, z], i) => { const [u, v] = points[i], d = Math.hypot(x - u, z - v), a = Math.atan2(x - u, z - v); for (let s = 14; s < d - 6; s += 22) dash(u + (x - u) * s / d, v + (z - v) * s / d, 13, 3.4, a); });
+    for (const a of [Math.PI / 4, -Math.PI / 4]) dash(...cross, 34, 5, a);
+    return g;
+}
 export const peg = () => smooth('peg', () => [...[-1, 1].flatMap(s => [p(profile([[-4, 0], [4, 0], [5, 30], [3, 74], [-3, 74], [-4, 34]], 11, 1), 0xd9a765, 0, 0, s * 6.4, { rx: s * 0.075 })]), p(new THREE.TorusGeometry(5.4, 1.5, 8, 20), STEEL, 0, 33, 0, { ry: Math.PI / 2 }), p(cyl(2.4, 2.4, 15, 12), STEEL, 0, 33, 0, { rz: Math.PI / 2 })], { roughness: 0.7 });
 
 /** The atlas: a cover with a globe on it. Its origin at the bottom edge about which it falls to +z. */

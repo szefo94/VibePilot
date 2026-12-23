@@ -10,6 +10,8 @@
  *        high           is the plane so high that the water never gets down?
  *        close()        done with it: the water stops, and it falls to the ground
  *
+ *   flexTube(points, radius, material)   a tube along points that move, for other hoses → { mesh, draw() }
+ *
  * The hose is a rope of points that keep their distance, fall, lie on the ground and catch on what is solid. Only its look:
  * nothing collides with it, and it never holds the plane back.
  */
@@ -31,7 +33,7 @@ const REST = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0),
 const _d = new THREE.Vector3(), _n = new THREE.Vector3(), _b = new THREE.Vector3(), _v = new THREE.Vector3(), _q = new THREE.Quaternion();
 
 /** A tube along points that move: `radius(i)` at each of them. → { mesh, draw() } */
-function tube(points, radius, material, stripe = null) {
+export function flexTube(points, radius, material, stripe = null) {
     const n = points.length, pos = new Float32Array(n * SIDES * 3), nor = new Float32Array(n * SIDES * 3), index = [], g = new THREE.BufferGeometry();
     for (let i = 0; i < n - 1; i++) for (let k = 0; k < SIDES; k++) { const a = i * SIDES + k, b = i * SIDES + (k + 1) % SIDES; index.push(a, b, a + SIDES, b, b + SIDES, a + SIDES); }
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setIndex(index);
@@ -56,8 +58,8 @@ function tube(points, radius, material, stripe = null) {
 export function hose(tap, { onTake = () => {} } = {}) {
     const from = new THREE.Vector3(...TAP.spout).applyAxisAngle(UP, tap.ry).add(_v.set(...tap.at)), home = new THREE.Vector3(...tap.ring), end = home.clone(), solids = () => solidWorld()?.solids;
     const nodes = Array.from({ length: NODES }, (_, i) => from.clone().lerp(home, i / (NODES - 1))), was = nodes.map(p => p.clone()), drops = Array.from({ length: DROPS }, () => new THREE.Vector3());
-    const line = tube(nodes, i => Math.min(HOSE_R, THIN + 0.03 * nodes[i].distanceTo(end) + (HOSE_R - THIN) * (1 - near)), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42 }), [0x2f9a4a, 0xf2d13c]);
-    const stream = tube(drops, i => 0.8 + 6 * (i / DROPS) ** 1.2, new THREE.MeshStandardMaterial({ color: 0x9ad6ff, transparent: true, opacity: 0.55, roughness: 0.08, emissive: 0x24587c, depthWrite: false }));
+    const line = flexTube(nodes, i => Math.min(HOSE_R, THIN + 0.03 * nodes[i].distanceTo(end) + (HOSE_R - THIN) * (1 - near)), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42 }), [0x2f9a4a, 0xf2d13c]);
+    const stream = flexTube(drops, i => 0.8 + 6 * (i / DROPS) ** 1.2, new THREE.MeshStandardMaterial({ color: 0x9ad6ff, transparent: true, opacity: 0.55, roughness: 0.08, emissive: 0x24587c, depthWrite: false }));
     const nozzle = hoseNozzle(), reel = hoseReel();
     line.mesh.castShadow = true; stream.mesh.visible = false; nozzle.userData.noHit = reel.userData.noHit = true;
     reel.position.set(...tap.at); reel.rotation.y = tap.ry;

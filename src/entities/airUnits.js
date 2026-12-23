@@ -67,6 +67,13 @@ export function destroyAirUnit(au, { reward = true } = {}) {
     _dyingAirUnits.push({ group: au.group, timer: 50 });
 }
 
+/** Off the list of units without a bang; what it looked like stays in the scene, for whoever goes on with it (a skittle that falls over). */
+export function retireAirUnit(au) {
+    const idx = airUnits.indexOf(au);
+    if (idx < 0) return;
+    au.hp = 0; destroyLabel(au.label); airUnits.splice(idx, 1);
+}
+
 // --- Airborne Squadron Spawners ---
 export function spawnHoverWing(cx, cz) {
     const startIdx = airUnits.length;

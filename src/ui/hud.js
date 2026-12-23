@@ -6,6 +6,7 @@ import { enemyArrow, groundTargetArrow, markerArrow, plane } from '../player/pla
 import { _rotFwd } from '../player/wingTrails.js';
 import { enemies, groundUnits, markers } from '../entities/registry.js';
 import { groundUnitWorldPos } from '../combat/damage.js';
+import { craft, onCraft } from '../player/craft.js';
 import { onBoard } from '../player/vehicle.js';
 import { tr } from '../core/i18n.js';
 
@@ -61,9 +62,10 @@ const ROWS = [['gun', gunBarEl], ['bomb', bombBarEl], ['missile', missileBarEl],
 onBoard(v => { document.body.classList.toggle('own-vehicle', !!v); for (const r of ROWS) {
     r.jet ||= r.label.textContent;
     const name = v ? v.names?.[r.weapon] : r.jet;
-    r.row.hidden = !name; r.row.classList.toggle('own', !!v);
+    r.row.hidden = !name; r.row.classList.toggle('own', !!v || (r.weapon === 'flare' && !!craft.now?.cry));
     if (name) r.label.textContent = v ? tr(name) : name;
 } });
+onCraft(c => { if (!c.cry) return; const r = ROWS.find(o => o.weapon === 'flare'); r.label.textContent = r.jet = tr(c.cry.name); r.row.classList.add('own'); });
 function updateAmmoHUD() {
     // Gun: three-threshold colour
     const gunColor = state._emptyClipFlash > 0 ? 'var(--hud-red)' : state.gunAmmo < state.gunMaxAmmo * 0.25 ? 'var(--hud-red)' : state.gunAmmo < state.gunMaxAmmo * 0.5 ? 'var(--hud-amber)' : 'var(--hud-primary)';

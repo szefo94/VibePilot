@@ -2,6 +2,63 @@
 
 ## [Unreleased]
 
+### Toybox: The toy shop at night
+- **A new place** (`?toybox=toyshop`, `src/toybox/rooms/toyshop*.js`): an old-fashioned shop with its window on a street in the snow, shelves full of toys and a model railway on a ledge under the ceiling.
+- **Switch the shop on:** a spark runs through each of three neon signs, and the plane has to be at the other end before it. Each sign wakes a part of the shop, the last one the claw machine in the corner. Then the night express wants its two signals green.
+- **Free the robots:** the cellophane is shot off three boxes, and the price guns kept off the robots on their way. One with four labels is sold, and is missing in the last fight.
+- **Mister Grabski, the claw machine,** is there from the start and has four phases: his claw's three talons; the tokens the express shakes out of him when the signal is set; TILT, in which he hops behind a blind and the robots hold him open; and everybody behind the glass leaves by parachute.
+- **A craft of its own:** a wind-up tin rocket (`src/toybox/crafts/tinRocket.js`) with a turning key and party crackers for missiles.
+- Extra tasks: hula hoops, missing jigsaw pieces, a runaway toy car. Its own song: a clockwork lullaby, and a fairground galop for the boss.
+
+### Toybox: The living-room aquarium
+- **A new place for the submarine** (`rooms/aquarium.js`, `?toybox=aquarium`): a bright tank with a castle, a chest, a printed reef and a living room behind the glass, where a cat follows the submarine with its eyes.
+- **Air for the filter:** the water starts as green soup. Three snails pinch the air hose; each that lets go sends a gulp of air on, and with the third the filter runs and the water clears.
+- **The castle's gate**, one way of three is drawn: three pearls (one in the chest, whose lid only the air lifts), a hermit crab with the key, or big bubbles. Behind it waits Sir Swordtail.
+- **The nets:** the sonar's ping calls Sir Swordtail, who saws them open; the fish swim with the submarine from then on.
+- **Mr Pleco**, the caretaker, is on his pane from the start. The fish tickle him off it; without the lamp his coat of algae falls off; and the filter on MAX gets hold of him. He keeps the job.
+- A song of its own (`src/audio/aquariumSong.js`), a waltz with bubbles and a caretaker's march.
+
+### Toybox: The church tower
+- **A new place for the jet: the loft of a Gothic church tower** (`src/toybox/rooms/belfry*.js`): a star vault on ribs in blue and gold, five stained-glass windows and a rose, their colours on the floorboards, and a tower clock that has stood still for a hundred years.
+- **One thing leads to the next.** Open the shutters and scare the pigeons out (the bell scares them all at once); bring three gears back, each of which sets a deadly pendulum swinging; and the clock wakes who lives over it.
+- **The cuckoo, Her Punctuality:** she sleeps in her open door from the start. She only comes out on the hour and the half, so the player shoots the minute hand on. Then she pulls a gear out and time stands still; at twelve her spring breaks and she flies free, until the bell makes her call. A pendulum can hit her too.
+- Extra tasks: church mice, candles, dust to be blown off the windows. A song of its own for organ, choir and a ticking clock. The coloured light is painted, no lamp is added, and the lowest graphics level leaves the shafts out.
+- `npm run test:toybox-belfry`.
+
+### Toybox: The church fair, by helicopter
+- **A new place** (`?toybox=fair`, `src/toybox/rooms/fair*.js`): a Polish village fair while everybody is still at mass. Striped stalls with their wares, a chair-o-plane, a fire engine, the church with its onion tower, and a big wheel with a devil's face, in sight from the start.
+- **Stages:** catch runaway balloons, which pull the machine up, and tie them to the stall of their colour (or: tin ducks in the shooting gallery); drop three fuses into the turning roof of the merry-go-round, which goes faster with each; put out the candy-floss stall with the hose of the fire engine (or: wind candy floss on a stick).
+- **Boss, the Devil's Wheel:** pull its golden gondolas off with the hook, brake it with the wind of the rotor on the side that comes up, pull its plug and let go when the lamp turns red. Clay roosters that got away earlier ride in the gondolas and shoot.
+- A song of its own: an oberek for a village band, and a barrel organ turned too fast (`src/audio/fairSong.js`).
+- **Helicopter:** a place can give the trigger another job (`heli.trigger`, here water) and points to aim at (`heli.marks`).
+- **Fixed:** what was let go from the hook was caught again at once, on Christmas Eve and in the restaurant, too.
+- `npm run test:toybox-fair`: a scripted pilot through both draws, and the rules of the wheel.
+
+### Toybox: Barn at harvest, a second place for the wind-up tank
+- **A farm in July** (`src/toybox/rooms/barn*.js`): a red American barn to drive through, a granary, a hen coop, a field of stubble with wheat round it, and a village behind. The Bison, a blue combine harvester, stands in the field from the start.
+- **Out of the straw maze:** straw swallows every shell, but a round bale rolls. Shot or rammed hard enough, it breaks through a wall of square ones where the wall is thin. Scarecrows throw beets.
+- **Bring the grain in:** the mortar opens three hatches in the granary's roof, the wagon fills, and old Ciapek the tractor pulls it through the barn. Bales lie in his way and crows eat the load; an empty wagon loses the stage, and only that stage starts again. What is left of the grain is the Bison's bait: the more there is, the longer he stands still for it.
+- **Stop the Bison:** he hunts by the light of his four lamps; in the dark he goes by ear and eats all he drives over, until a rolling bale chokes him twice; then he turns on the spot and spits grain, with his engine open at the back.
+- **One additional task a flight, by lot:** drive the hens into their coop, or play billiards with round bales.
+- A song of its own (`src/audio/barnSong.js`): an oberek for a village band, and a heavy polka for the Bison. Polish texts in `src/lang/plBarn.js`.
+- `npm run test:toybox-barn`: a scripted driver through both draws, and the rules above by hand.
+
+### Toybox: The stream after the storm, by motor boat
+- **The boat's own place, and the first water that runs** (`?toybox=stream`, `src/toybox/rooms/stream*.js`). The current carries the boat but never turns it, is slack behind stones and along the banks, and is always slower than the engine. Streaks, foam and drifting leaves show how it runs. `sea.flow` and `sea.shore` (`src/player/vehicles/boat.js`) are there for other places.
+- **Frogs:** four of them ride along on deck and weigh down the lever of the stick gate; the pent-up water carries the boat through.
+- **Ducklings:** five follow the boat in a row to their nest, past whirlpools that pull them away.
+- **The Master Beaver** is in sight from the start, building. He mends the posts of his dam; when it bursts his lodge drifts off with the current; without its four kegs it has to be filled with water while he bails. Water in his face spoils a throw.
+- Additional tasks: a canoe slalom, a ferry for snails, dragonflies in cobwebs. A song of its own for fiddle and harp.
+- `npm run test:toybox-stream`: a scripted skipper, the current, and each link of the chain.
+
+### Toybox: The siege of Whitebell, where the wicked have to win
+- **A new place** (`?toybox=whitebell`): high fantasy seen from the other side. You are the Ashen Rider on a wyvern, over a white city on five terraces and the host that has come for it.
+- **Each thing done is what the next one needs.** Beacons: the beat of the wings puts them out, while torch-bearers ride to light the next; one that burns too long calls a falcon rider to the last fight. By lot, wake four war drums (the ram is pulled a third faster) or burn four banners (the trebuchets tire). Then the ram: trebuchets, the chains of the drawbridge, five blows at the gate against knights and boiling pitch. It can be lost; only that stage begins again.
+- **The First King**, a statue that stands over the city from the first second, in four phases: three lamps that feed him, three clasps of his shield, the bell tower he must be lured into striking twice, and his stone heart.
+- **The Shriek** (flare key, a button of its own on a phone): whoever is near loses his nerve for four seconds. Any craft may have such a cry (`cry` in `src/player/craft.js`).
+- **Music:** the city's hymn for horn, voice, harp and bells, with the host's march coming up from under it; the same hymn in minor for the king (`src/audio/whitebellSong.js`). All melodies, names and texts are original.
+- `npm run test:toybox-whitebell`: the chain by hand, the king's phases, a phone, and whole missions by the scripted pilot.
+
 ### Feedback from inside the game
 - **Key U stops the game and asks what should change** (`src/feedback/`), also from the pause menu, the mission's results and a ✎ button on a phone. Place, stage, craft, position, the address that opens the same map again and a picture with the displays on it are added by themselves.
 - **With the local server (`npm run serve`) a remark is saved** as a Markdown file and a JPEG in `feedback/`, which is not in git (`scripts/feedback.mjs`). Anywhere else, GitHub Pages included, it is copied for pasting into a chat, and the picture is shared or saved.
@@ -66,6 +123,7 @@
 - `npm run test:vehicle-controls`: real keys and a real mouse in the tank, the helicopter, the boat and the plane.
 
 ### Toybox: The road rug, by tank
+- **After Marcin's first drive**: arrows over the three holds of the gate and a chalk line round the corner; the sight shows where a shell comes off a wall, and is red where it will hurt, grey where it rings off; the mortar stands on the turret; skittles fall over and stay (`rugPins.js`); a higher, longer spring; the Nutcracker turns to every bang, which bares his key; sounds of their own for all the tank does (`_playTank`).
 - **A place driven through, not flown** (`?toybox=rug`, `src/toybox/rooms/rug*.js`): a children's room seen from the floor, in a wind-up tank (`src/player/vehicles/tank*.js`). A wall of books divides a polished floor, on which tracks slide, from a rug with streets and a town of building blocks.
 - **Simple controls, more to learn:** W S drive, A D turn, the arrows or the mouse turn the turret. Shells bounce off a wall once and hit half as hard again after it; dots show the way, red when it hits. The mortar goes over walls into a ring on the floor, mines lie behind, and the spring leaps gaps and rams.
 - **Stages:** two rows of dominoes and a clothes peg hold the atlas that closes the town (a bullseye, another round a corner, a peg behind the book). Then one of two extras: bowling, or hoops over ruler ramps. Then the town, where a music box winds up every tank that is stopped, or three flags to raise and hold.

@@ -57,7 +57,7 @@ async function checks() {
         await place.goto(url(`index.html?${query}&autostart&seed=5&invulnerable`)); await place.keyboard.press('Shift');
         if (kind) await place.evaluate(async k => { const B = await import('./src/entities/bosses.js'); B.setRemoteBossStatus(() => ({ kind: k, name: 'x', title: 'x', color: '#fff', hp: 90, maxHp: 100, enraged: false, phase: 'fight', position: new THREE.Vector3() })); }, kind);
     };
-    for (const [query, kind, song, section] of [['toybox=lake', null, 'lake', 'under'], ['toybox=deep', null, 'deep', 'fly'], ['toybox=christmas', 'general', 'christmas', 'boss_general'], ['toybox=christmas', 'cat', 'christmas', 'boss'], ['toybox=rug', 'nutcracker', 'rug', 'boss_nutcracker']]) {
+    for (const [query, kind, song, section] of [['toybox=lake', null, 'lake', 'under'], ['toybox=deep', null, 'deep', 'fly'], ['toybox=stream', null, 'stream', 'fly'], ['toybox=christmas', 'general', 'christmas', 'boss_general'], ['toybox=christmas', 'cat', 'christmas', 'boss'], ['toybox=rug', 'nutcracker', 'rug', 'boss_nutcracker']]) {
         await songIn(query, kind);
         check(`${query}${kind ? ` against ${kind}` : ''} plays ${section}`, await until(s => s.song === song && s.section === section && s.notes > 12, place), await status(place));
     }
@@ -78,7 +78,7 @@ async function record() {
     // The music, offline: each entry is a list of [section, level, bars] played one after the other
     const TOUR = [['fly', 0, 8], ['fly', 1, 16], ['fly', 2, 8], ['boss', 1, 8], ['boss', 2, 8], ['win', 2, 4]];
     const LISTS = { 'islands-menu': [['menu', 1, 16]], 'islands-flight': [['fly', 0, 8], ['fly', 1, 8], ['fly', 1, 16]], 'islands-fight': [['fight', 2, 32]], 'islands-boss': [['boss', 1, 16], ['boss', 2, 8], ['win', 2, 4]],
-        room: TOUR, sandbox: TOUR, playground: TOUR, gamer: TOUR, bathroom: TOUR, attic: TOUR, workshop: TOUR, kitchen: TOUR, treehouse: TOUR, classroom: TOUR, fort: TOUR, garden: TOUR, planetarium: TOUR, christmas: TOUR, lake: [['under', 1, 16], ['under', 2, 4], ...TOUR], deep: TOUR, rug: TOUR, cafe: TOUR, 'christmas-general': [['boss_general', 1, 16], ['boss_general', 2, 16]], 'rug-nutcracker': [['boss_nutcracker', 1, 16], ['boss_nutcracker', 2, 16]] };
+        room: TOUR, sandbox: TOUR, playground: TOUR, gamer: TOUR, bathroom: TOUR, attic: TOUR, workshop: TOUR, kitchen: TOUR, treehouse: TOUR, classroom: TOUR, fort: TOUR, garden: TOUR, planetarium: TOUR, christmas: TOUR, lake: [['under', 1, 16], ['under', 2, 4], ...TOUR], deep: TOUR, stream: TOUR, rug: TOUR, barn: TOUR, cafe: TOUR, toyshop: TOUR, belfry: TOUR, fair: TOUR, whitebell: TOUR, 'christmas-general': [['boss_general', 1, 16], ['boss_general', 2, 16]], 'rug-nutcracker': [['boss_nutcracker', 1, 16], ['boss_nutcracker', 2, 16]] };
     for (const [name, list] of Object.entries(LISTS)) if (chosen(name)) await save(`music-${name}`, await page.evaluate(async ([song, list]) => {
         const { createPlayer, kit } = await import('./src/audio/player.js'), { SONGS } = await import('./src/audio/songs.js'), S = await import('./src/audio/samples.js'), { buildDesk } = await import('./src/audio/mixer.js');
         const secs = list.map(([s, , bars]) => { const { bpm, steps = 16 } = SONGS[song][s]; return bars * steps * 15 / bpm; }), notes = list.flatMap(([s]) => kit(song, s)).concat([['crash', 0]]);
@@ -90,10 +90,10 @@ async function record() {
         return window.encode(b.getChannelData(0), b.getChannelData(1));
     }, [name.split('-')[0], list]));
     // The effects and a mock flight, in real time through the page's own desk
-    for (const take of ['effects', 'flight', 'flight-effects', 'flight-music']) if (chosen(take)) await save(take, await page.evaluate(async take => {
+    for (const take of ['effects', 'flight', 'flight-effects', 'flight-music', 'tank']) if (chosen(take)) await save(take, await page.evaluate(async take => {
         const M = await import('./src/audio/mixer.js'), A = await import('./src/audio.js'), S = await import('./src/audio/samples.js'), { createPlayer, kit } = await import('./src/audio/player.js'), { setSetting } = await import('./src/core/settings.js'), T = await import('./src/audio/tuning.js'), Amb = await import('./src/audio/ambience.js');
         document.querySelector('button').click(); window.dispatchEvent(new Event('pointerdown'));
-        setSetting('volume', 1); setSetting('musicVolume', take === 'flight-effects' || take === 'effects' ? 0 : 0.6); setSetting('effectsVolume', take === 'flight-music' ? 0 : 1);
+        setSetting('volume', 1); setSetting('musicVolume', take === 'flight-effects' || take === 'effects' || take === 'tank' ? 0 : 0.6); setSetting('effectsVolume', take === 'flight-music' ? 0 : 1);
         const c = M.ctx, notes = ['fly', 'fight', 'win'].flatMap(s => kit('islands', s)).concat([['turbine', 0], ['roar', 0], ['wind', 0], ['surf', 0], ['crickets', 0], ['crash', 0]]);
         S.want(notes); while (!S.ready(notes) || c.state !== 'running') await new Promise(r => setTimeout(r, 50));
         const code = URL.createObjectURL(new Blob(['registerProcessor("tap", class extends AudioWorkletProcessor { process([i]) { if (i[0]) this.port.postMessage([i[0].slice(), (i[1] ?? i[0]).slice()]); return true; } })'], { type: 'text/javascript' }));
@@ -104,14 +104,20 @@ async function record() {
         tap.port.onmessage = ({ data: [l, r] }) => { L.push(l); R.push(r); };
         let heat = 0, jet = [0.5, 0.4, 0], on = true;
         const player = createPlayer(c, M.music), beat = setInterval(() => {
-            if (take !== 'effects') { player.want({ song: 'islands', section: heat ? 'fight' : 'fly', level: heat ? 2 : 1 }); player.run(c.currentTime + 0.35); T.setTuning(player.key()); }
-            if (on && take !== 'effects') { A.updateEngineSound(jet[0], true, { power: jet[1], g: jet[2] }); Amb.updateAmbience('islands', true, { low: 0.4, water: 1, night: false }); }
+            if (take !== 'effects' && take !== 'tank') { player.want({ song: 'islands', section: heat ? 'fight' : 'fly', level: heat ? 2 : 1 }); player.run(c.currentTime + 0.35); T.setTuning(player.key()); }
+            if (on && take !== 'effects' && take !== 'tank') { A.updateEngineSound(jet[0], true, { power: jet[1], g: jet[2] }); Amb.updateAmbience('islands', true, { low: 0.4, water: 1, night: false }); }
         }, 40);
         const gun = async n => { for (let i = 0; i < n; i++) { A._playGunShot(); await wait(0.07); } };
         if (take === 'effects') {
             for (const f of [() => A.playUi('move'), () => A.playUi('click'), A._playCollectGreen, A._playCollectYellow, A._playCollectCyan, A._playCollectCyan, A._playCollectCyan, () => A._playEnemyShot(0.9, -0.6), () => A._playEnemyShot(0.2, 0.6), A.playHitMark, A.playHitMark, A._playKillConfirm, A._playPlayerHit, () => A.playFanfare('small'), () => A.playFanfare('big'), A.playPullUp, A.playPullUp, A.playHeartbeat, () => A.playFlyby(1, 0.8), () => A.playWhizz(-0.7), A.playRadio]) { f(); await wait(0.9); }
             for (const face of ['cole', 'voss', 'archivist', 'otto', 'rook', 'unknown', 'signal', 'ace']) { for (let i = 0; i < 8; i++) { A.playSyllable(face); await wait(0.13); } await wait(0.4); }
             for (const f of [A.playDown, A.playSiren, A.playBossRoar]) { f(); await wait(3); }
+        } else if (take === 'tank') { // each weapon twice, with a pause after it: shell, shell off a wall, mortar, mine, spring, skittles
+            const T = A._playTank, boom = () => A.playExplosion(1.8, 60);
+            for (let i = 0; i < 4; i++) { T('shell'); await wait(0.45); } await wait(1); for (let i = 0; i < 2; i++) { T('shell'); await wait(0.35); T('bounce'); await wait(0.8); } await wait(1);
+            for (let i = 0; i < 2; i++) { T('mortar'); await wait(0.45); T('whistle'); await wait(0.62); T('crump'); boom(); await wait(1.8); }
+            for (let i = 0; i < 2; i++) { T('mine'); await wait(0.6); T('armed'); await wait(1); T('mineBlast'); boom(); await wait(1.8); }
+            for (let i = 0; i < 2; i++) { T('spring'); await wait(1.2); } for (const s of [0.07, 0.05, 0.11, 0.06, 0.2, 0.09, 1]) { T('skittle'); await wait(s); }
         } else {
             await wait(6); jet = [1, 1.1, 0]; await wait(5); jet = [1.3, 1.1, 0.8]; A.playFlyby(0.8, -0.8); await wait(2); jet = [1, 0.7, 0.2]; heat = 1; await wait(3);
             for (let k = 0; k < 3; k++) { await gun(12); A.playHitMark(); await wait(0.3); A._playEnemyShot(0.7, 0.5); await wait(0.2); A._playEnemyShot(0.5, 0.4); A.playWhizz(0.5); await wait(0.5); await gun(8); A._playKillConfirm(); A.playExplosion(1, 120); await wait(1.6); A._playMissileLaunch(); await wait(1.8); A.playExplosion(1.6, 200); A._playPlayerHit(); await wait(1.5); }

@@ -368,6 +368,38 @@ async function planetarium() {
     await page.context().close();
 }
 
+/** The toy shop's chain: a spark to race at each sign, two signals for the express; robots that can be sold; Mister Grabski's four phases. */
+async function toyshop() {
+    const { page, shot } = await bench('toyshop');
+    await page.evaluate(() => { Object.assign(B, { f: () => B.T.run.room.shop, guns: () => B.airUnits.filter(o => o.blip.color === '#ffb02e'), park: [-130, 330, -330], go(at, sec = 0.05) { const was = B.park; B.park = [at.x, at.y, at.z]; B.run(sec); B.park = was; }, until(f, n = 100) { for (let i = 0; i < n && !f(); i++) B.run(0.2); return f(); } }); B.run(0.5); });
+    await shot('toyshop-1-dark', [-560, 400, -420], [300, 200, 330]);
+    const race = await page.evaluate(() => { const s = B.T.stage(), st = s.state, boss = B.f().machine().group.parent !== null; B.go(s.goal().clone()); const began = st().racing; B.run(14); const late = st().n === 0 && !st().racing; B.go(s.goal().clone()); B.run(1); return { boss, began, late }; });
+    await shot('toyshop-2-spark', [-300, 480, 120], [-740, 535, -60]);
+    check('toyshop: he stands there from the start; the spark waits for nobody, and the race can be run again', race.boss && race.began && race.late, race);
+    const signs = await page.evaluate(() => { const s = B.T.stage(), n = []; B.go(s.goal().clone()); n.push(s.state().n, B.f().signs[0].lit); for (let k = 0; k < 2; k++) { B.go(s.goal().clone()); B.go(s.goal().clone()); n.push(s.state().n); } return { n, awake: B.f().awake, arch: s.state().arch }; });
+    await page.evaluate(() => B.run(3)); await shot('toyshop-3-lit', [-560, 400, -420], [300, 200, 330]);
+    check('toyshop: three signs, and the third wakes the machine and starts the express', signs.n.join() === '1,true,2,3' && signs.awake && signs.arch === 0, signs);
+    const train = await page.evaluate(() => { const f = B.f(), was = f.train.s; B.run(20); const held = f.train.s, still = !f.train.moving; B.go(B.T.stage().goal().clone()); B.run(20); const second = f.train.s, y = f.machine().group.position.y; B.go(B.T.stage().goal().clone()); B.until(() => B.T.run.task === 1, 100); return { was, held, still, second, y, end: f.train.s, task: B.T.run.task }; });
+    check('toyshop: the express stops at each signal until it is green, and ends at the station', train.held > train.was && train.still && train.second > train.held && train.end > train.second && train.task === 1, train);
+    const free = await page.evaluate(() => { const u = B.T.units(), g = B.f(); B.hit(u[0], 999); B.run(0.3); const guns = B.guns().length; for (const o of B.guns()) B.hit(o, 999); B.run(1.2); return { boxes: u.length, guns, walk: g.robots.map(o => o.state) }; }); await shot('toyshop-4-robot', [-120, 190, 470], [-330, 60, 270]);
+    const crew = await page.evaluate(() => { const g = B.f(); B.until(() => g.free() === 1, 200); const one = g.free(); B.hit(B.T.units()[0], 999); B.until(() => g.robots.some(o => o.state === 'sold'), 200); return { one, states: g.robots.map(o => o.state), labels: g.robots.map(o => o.labels) }; }); await shot('toyshop-5-sold', [300, 200, 120], [120, 60, 280]);
+    check('toyshop: a robot out of its box walks to the machine; left to the price guns it is sold', free.boxes === 3 && free.guns === 2 && crew.one === 1 && crew.states.includes('sold'), { ...free, ...crew });
+    const boss = await page.evaluate(() => { const g = B.f(); for (let k = 0; k < 400 && B.T.run.task === 1; k++) { for (const o of B.guns()) B.hit(o, 999); if (!g.robots.some(o => o.state === 'walk')) for (const u of B.T.units()) B.hit(u, 999); B.run(0.2); } B.run(4); const b = B.T.boss(); return { task: B.T.run.task, crew: g.free(), body: b ? B.hit(b.unit, 5) : null, phase: b?.fight.index, same: b?.unit.group === g.machine().group }; });
+    check('toyshop: then his claw comes; the machine itself cannot be hurt', boss.task === 2 && boss.crew === 2 && boss.body === 0 && boss.phase === 0 && boss.same, boss);
+    await shot('toyshop-6-claw', [-80, 260, -40], [440, 260, 350]);
+    const dive = await page.evaluate(() => { const b = B.T.boss(), q = b.hand.position, seen = new Set(); let hurt = 0; B.park = [200, 250, 100]; for (let i = 0; i < 1500; i++) { const was = b.mode(); B.run(1 / 60); seen.add(was); if (was === 'dive') hurt++; } B.park = [-130, 330, -330]; return { seen: [...seen].sort().join(), hurt, far: Math.round(q.distanceTo(b.unit.group.position)) }; });
+    check('toyshop: the claw glows, darts and then hangs limp', dive.seen === 'aim,dive,hang,hover', dive);
+    const tokens = await page.evaluate(() => { const b = B.T.boss(); for (const o of b.fingers) B.hit(o.unit ?? o, 999); B.run(0.5); const r = { phase: b.fight.index, glass: B.hit(b.unit, 5), armed: b.signal.armed }; B.go(b.signal.at.clone()); r.spilt = B.until(() => b.tokens.length > 0, 200); B.run(1.3); r.n = b.tokens.length; return r; }); await shot('toyshop-7-tokens', [180, 250, -40], [470, 130, 330]);
+    const tilt = await page.evaluate(() => { const b = B.T.boss(); for (let k = 0; k < 40 && b.fight.index === 1; k++) { if (b.tokens.length) B.go(b.tokens[0].mesh.position.clone(), 0.1); else if (b.signal.armed) B.go(b.signal.at.clone()); else B.run(1); } B.run(0.6); return { got: b.got(), phase: b.fight.index, open: B.hit(b.unit, 5), act: b.act() }; }); await shot('toyshop-8-held', [180, 250, 60], [540, 170, 420]);
+    check('toyshop: no claw, no tokens: the signal sends the express over him, he spills four, and six are enough', tokens.phase === 1 && tokens.glass === 0 && tokens.armed && tokens.spilt && tokens.n === 4 && tilt.got === 6 && tilt.phase === 2, { ...tokens, ...tilt });
+    const hop = await page.evaluate(() => { const b = B.T.boss(), at = b.unit.group.position.clone(); B.until(() => b.act() === 'free', 60); const shut = B.hit(b.unit, 5), moved = Math.round(at.distanceTo(b.unit.group.position)); B.until(() => b.act() === 'held', 60); B.run(0.6); return { shut, moved, open: B.hit(b.unit, 5) }; }); await shot('toyshop-9-hop', [-130, 230, 130], [130, 130, 400]);
+    check('toyshop: he hops behind his blind, and can be hurt when the robots have hold of him', tilt.open > 0 && hop.shut === 0 && hop.moved > 200 && hop.open > 0, hop);
+    const out = await page.evaluate(() => { const b = B.T.boss(); B.hit(b.unit, 9999); B.run(1.6); return { phase: b.fight.index, done: B.T.run.done }; }); await shot('toyshop-10-out', [-130, 260, 130], [130, 200, 400]);
+    const over = await page.evaluate(() => { B.run(4); return { done: B.T.run.done, left: B.airUnits.length }; });
+    check('toyshop: the glass is gone, everybody leaves, and the mission ends', out.phase === 3 && !out.done && over.done && over.left === 0, { ...out, ...over });
+    await page.context().close();
+}
+
 /** What a chain on the water needs besides window.B: which vehicle it is, a ping, and a way round `points` at a walking pace. */
 const afloat = page => page.evaluate(async () => {
     const [{ vehicle }, { tryDropBomb }] = await Promise.all(['player/vehicle.js', 'combat/weapons.js'].map(m => import(`/src/${m}`)));
@@ -473,8 +505,24 @@ async function christmas() {
     }
 }
 
-const CHAINS = { bathroom, attic, workshop, kitchen, treehouse, classroom, fort, garden, planetarium, lake, deep: () => Promise.all([deep(), glove()]), christmas }, only = process.argv.find(a => a.startsWith('--only='))?.slice(7).split(',');
-await Promise.all(Object.entries(CHAINS).filter(([place]) => !only || only.includes(place)).flatMap(([place, chain]) => [...(place === 'christmas' ? [] : [guard(`${place} mission`, mission(place, place === 'classroom' ? 2 : 3))]), guard(`${place} chain`, chain()), ...(['fort', 'garden', 'planetarium'].includes(place) ? [guard(`${place} craft`, craft(place))] : [])]));
+/** The aquarium: air clears the water, the gate lets the knight out, his saw frees the fish, and those are what tickles Mr Pleco. */
+async function aquarium() {
+    const { page, shot } = await bench('aquarium'); await page.evaluate(async () => { const { sonar } = await import('/src/player/vehicles/sub.js'); Object.assign(B, { tank: () => B.T.run.room.tank, ping() { B.state.bombAmmo = 1; sonar.ping(); } }); B.park = [60, 200, 300]; });
+    const air = await page.evaluate(() => { const S = B.T.stage(), snails = [...B.airUnits], r = { idle: !!B.tank().idle.group.parent, later: B.hit(snails[1], 2) }; for (const u of snails) { B.run(0.6); while (u.hp > 0) { B.hit(u, 3); B.run(1.5); } B.run(1.6); (r.clear ??= []).push(+B.tank().clarity.toFixed(2)); } r.power = B.tank().power; B.run(3); return { ...r, over: S !== B.T.stage(), task: B.T.run.task }; });
+    check('aquarium: Mr Pleco is there from the start, the snails let go in order, and each makes the water clearer', air.idle && air.later === 0 && air.clear[0] < air.clear[1] && air.clear[1] < air.clear[2] && air.power === 1 && air.task === 1, air); await shot('aquarium-1-clear', [60, 300, 380], [40, 230, -400]);
+    const gate = await page.evaluate(() => { const tank = B.tank(), was = tank.knight.isFree, up = []; for (let i = 0; i < 3; i++) { for (let k = 0; k < 40 && !B.T.stage().note().startsWith('To the gate'); k++) { B.park = B.T.goal().toArray(); B.run(0.25); } B.park = [-268, 180, 120]; B.run(0.1); B.park = [-268, 42, -30]; B.run(1.2); up.push(+tank.gateUp.toFixed(2)); } B.park = [0, 200, 100]; B.run(3); return { was, up, free: tank.knight.isFree, task: B.T.run.task }; });
+    check('aquarium: every pearl lifts the gate, and Sir Swordtail comes out', !gate.was && gate.up[0] > 0.1 && gate.up[0] < gate.up[1] && gate.up[1] < gate.up[2] && gate.free && gate.task === 2, gate);
+    const nets = await page.evaluate(() => { const list = B.tank().shoals, r = { silent: 0, n: [] }; B.park = [60, 200, 300]; B.run(1); r.silent = list.filter(o => o.state === 'free').length; for (const o of list) { B.park = [o.at.x + 120, o.at.y - 40, o.at.z * 0.6]; B.run(1); B.ping(); B.run(7); r.n.push(list.filter(q => q.state === 'free').length); } B.run(2.5); return { ...r, task: B.T.run.task }; });
+    check('aquarium: a ping near a net sends the knight to saw it open', nets.silent === 0 && nets.n.at(-1) === 3 && nets.task === 3, nets);
+    const boss = await page.evaluate(() => { const b = B.T.boss(), u = b.unit, r = {}; B.park = [130, 280, -160]; B.run(1); r.glass = B.hit(u, 5); B.ping(); B.run(1.5); r.laughs = B.hit(u, 5); B.hit(u, 999); B.run(6); r.lamp = b.fight.index; r.fur = B.hit(u, 5); B.park = [0, 240, 250]; B.run(0.2); B.park = [0, 412, 60]; B.run(0.4); B.park = [-300, 300, 250]; B.run(1.5); r.lit = B.tank().lit; r.dark = B.hit(u, 5); B.run(16); r.again = B.tank().lit; r.fur2 = B.hit(u, 5); return r; });
+    check('aquarium: his back rings until the fish tickle him, his fur swallows shots until the lamp is out, and he lights it again', boss.glass === 0 && boss.laughs === 50 && boss.lamp === 1 && boss.fur === 0 && !boss.lit && boss.dark === 50 && boss.again && boss.fur2 === 0, boss);
+    const end = await page.evaluate(() => { const b = B.T.boss(), u = b.unit, r = {}; B.park = [0, 240, 250]; B.run(0.2); B.park = [0, 412, 60]; B.run(0.4); B.park = [-300, 300, 250]; B.run(1.5); B.hit(u, 999); B.run(0.2); r.phase = b.fight.index; r.mad = B.hit(u, 5); B.park = [600, 164, 160]; for (let i = 0; i < 80 && !b.stuck(); i++) B.run(0.25); B.run(0.5); r.stuck = B.hit(u, 5); B.hit(u, 999); B.run(4); return { ...r, done: B.T.run.done, left: B.airUnits.length }; });
+    check('aquarium: the filter gets hold of him, and that is the end of it', end.phase === 2 && end.mad === 0 && end.stuck === 50 && end.done && end.left === 0, end); await shot('aquarium-2-keeper', [560, 300, 170], [690, 250, 332]);
+    await page.context().close();
+}
+
+const CHAINS = { bathroom, attic, workshop, kitchen, treehouse, classroom, fort, garden, planetarium, toyshop, lake, deep: () => Promise.all([deep(), glove()]), aquarium, christmas }, only = process.argv.find(a => a.startsWith('--only='))?.slice(7).split(',');
+await Promise.all(Object.entries(CHAINS).filter(([place]) => !only || only.includes(place)).flatMap(([place, chain]) => [...(place === 'christmas' ? [] : [guard(`${place} mission`, mission(place, { classroom: 2, aquarium: 4 }[place] ?? 3))]), guard(`${place} chain`, chain()), ...(['fort', 'garden', 'planetarium', 'toyshop'].includes(place) ? [guard(`${place} craft`, craft(place))] : [])]));
 check('no page errors', !errors.length, errors.length ? errors.slice(0, 5) : undefined);
 await browser.close();
 console.log(failures ? `${failures} failed` : 'all passed');

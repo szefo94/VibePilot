@@ -12,7 +12,9 @@
  *             (toybox/rooms/christmasPlay.js): a harness, a bucket, a hook with a load.
  *
  *   heli      { heading, vel, landed: the id of what it stands on, or null, wash(p): how hard the rotor blows on the point p, 0 … 1,
- *             release: what the bomb key does here, set by the room }
+ *             release: what the bomb key does here, set by the room,
+ *             trigger: what the gun does instead of firing, every step it is held → true, marks: points the gun turns to instead of enemies,
+ *             muzzleOf(origin, dir): where it points }
  *   rope      { out: length asked for, len, end: the weight's place, vel, heavy: 0 … 1, tool: the mesh on it }
  *   setTool(mesh, length)    hang another thing on the rope, or null for none · stow() puts it out of sight
  * The default export is the vehicle as player/vehicle.js knows it.
@@ -46,7 +48,8 @@ const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _d = new THREE.Vector3
 
 let model = null, line = null, mark = null, byMouse = false, knock = 0, quiet = 0, pitch = 0, offset = 0, turning = 0, leanX = 0, leanZ = 0, spin = 0, disc = 0, bumped = 0, stood = 0, t = 0;
 export const heli = {
-    heading: 0, vel: new THREE.Vector3(), landed: null, release: null, carrying: null,
+    heading: 0, vel: new THREE.Vector3(), landed: null, release: null, carrying: null, trigger: null, marks: null,
+    muzzleOf(origin, dir) { aim(origin, dir); origin.addScaledVector(dir, 4); },
     /** How hard the rotor blows at p: straight down, fading with the distance below and to the side. */
     wash(p) {
         const below = plane.position.y - p.y, off = Math.hypot(p.x - plane.position.x, p.z - plane.position.z);
@@ -78,11 +81,11 @@ function readControls(dt, { forward = 0, strafe = 0, turn = 0, lift = 0, mouseX 
 /** The enemy the gun turns to by itself: in sight and nearest to the nose. */
 function prey() {
     let best = null, least = FLY.seek; const S = solidWorld()?.solids, p = plane.position;
-    for (const u of airUnits) {
-        if (!(u.hp > 0) || !u.isHostile || u.group.userData.spare) continue;
-        u.group.getWorldPosition(_v); _v.y += u.aimUp ?? 0; _d.subVectors(_v, p); const far = _d.length(); if (far > FLY.reach || far < 8) continue;
+    for (const u of heli.marks ?? airUnits) {
+        if (heli.marks) _v.copy(u); else { if (!(u.hp > 0) || !u.isHostile || u.group.userData.spare) continue; u.group.getWorldPosition(_v); _v.y += u.aimUp ?? 0; }
+        _d.subVectors(_v, p); const far = _d.length(); if (far > FLY.reach || far < 8) continue;
         const off = Math.hypot(wrap(Math.atan2(_d.x, _d.z) - heli.heading), Math.atan2(_d.y, Math.hypot(_d.x, _d.z)) * 0.5);
-        if (off < least && (!S || losFrom(S, p.x, p.y, p.z, _d.x / far, _d.y / far, _d.z / far, _v.x, _v.y, _v.z, 0))) { least = off; best = _w.copy(_d); }
+        if (off < least && (!S || heli.marks || losFrom(S, p.x, p.y, p.z, _d.x / far, _d.y / far, _d.z / far, _v.x, _v.y, _v.z, 0))) { least = off; best = _w.copy(_d); }
     }
     return best;
 }
@@ -202,6 +205,7 @@ function aim(origin, direction) {
 }
 /** What the bomb key does with the rope is the room's business; the machine carries no flares and no napalm. */
 function use(action) {
+    if (action === 'fire') return heli.trigger?.() ?? false;
     if (action === 'bomb') heli.release?.();
     return action !== 'fire' && action !== 'missile';
 }
@@ -213,7 +217,7 @@ export default {
     place, fly, use, aim, camera: follow, contact(solids, dt) { contact(solids, dt); swing(dt); blow(dt); },
     muzzle(out) { aim(out, _d); out.addScaledVector(_d, 4); },
     get rev() { return heli.landed ? 0.15 : 0.45 + 0.3 * ask.lift + 0.25 * Math.min(1, heli.vel.length() / FLY.ahead); },
-    leave() { setTool(null); heli.release = heli.carrying = null; }, sightAt: 220,
+    leave() { setTool(null); heli.release = heli.carrying = heli.trigger = heli.marks = null; }, sightAt: 220,
     ammo: { gun: { max: 90, reload: 1.4 * TARGET_FPS }, missile: { max: 4, reload: 7 * TARGET_FPS } },
     names: { gun: 'GUN', missile: 'ROCKET' },
     keys: [['throttleUp throttleDown', 'Forward / back'], ['yawLeft yawRight', 'Turn left / right'], ['pitchUp pitchDown', 'Climb / sink'], ['rollLeft rollRight', 'Tilt the rotor: sideways, or a curve'], ['bomb', 'Let go of what hangs on the rope'], ['fire', 'Gun: it aims by itself, or by mouse'], ['missile', 'Rocket'], ['Mouse', 'Turn and aim']],

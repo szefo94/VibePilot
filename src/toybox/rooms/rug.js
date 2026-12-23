@@ -23,10 +23,11 @@ import { STAGES, heal } from '../stages.js';
 import { makeUnit } from '../toys.js';
 import { crusherFigure, spawnCrusher } from './rugCrusher.js';
 import { buildRug } from './rugLook.js';
-import { BOX, FLAGS, HOLDS, MAT, RAMPS, REMOTE, RUG_MAP as map } from './rugMap.js';
+import { BANK, BOX, FLAGS, GATE, HOLDS, MAT, RAMPS, REMOTE, RUG_MAP as map } from './rugMap.js';
 import * as M from './rugModels.js';
 import { nutcrackerFigure, spawnNutcracker } from './rugNutcracker.js';
-import { V, clank, clearDrops, createRug, spawnTank, tumble } from './rugPlay.js';
+import { rackPins } from './rugPins.js';
+import { V, clank, clearDrops, createRug, spawnTank } from './rugPlay.js';
 
 const F = groundLevel, TAU = Math.PI * 2;
 const _v = new THREE.Vector3();
@@ -44,35 +45,29 @@ const rugOf = run => {
 /** Something still that is shot at or lobbed at: a unit without a mind. */
 const target = (mesh, at, ry, { hp = 10, only = null, name, up = 0, radius = 26 }) => {
     const group = new THREE.Group(); group.add(mesh); group.position.copy(V(at)); group.rotation.y = ry; scene.add(group);
-    const u = makeUnit({ group, name, hp, color: '#ff5a4a', labelY: 0, radius, think() {}, resist: (n, weapon) => (only && !only.includes(weapon) ? 0 : n) }); u.aimUp = up; return u;
+    const u = makeUnit({ group, name, hp, color: '#ff5a4a', labelY: 0, radius, think() {}, resist: (n, weapon) => (only && !only.includes(weapon) ? 0 : n) }); u.aimUp = up; if (only) u.sealed = () => true; return u;
 };
 
 function dominoes(stage, { run }) {
     const rug = rugOf(run), said = [['The first row runs', 'Two more hold the book'], ['Round the corner!', 'A shell that has bounced hits half as hard again'], ['The peg is off', 'That is what the mortar is for']];
     const units = [target(M.button(), HOLDS.west, Math.PI, { name: 'Button', up: 21 }), target(M.button(), HOLDS.east, Math.PI / 2, { name: 'Button', up: 21 }), target(new THREE.Mesh(new THREE.BoxGeometry(24, 74, 24), new THREE.MeshBasicMaterial({ visible: false })).translateY(37), HOLDS.peg, 0, { name: 'Clothes peg', only: ['missile', 'bomb'] })];
-    const done = [false, false, false], left = () => units.filter(u => u.hp > 0), way = ['Shoot the bullseye by the wall', 'The second bullseye hides round the corner: bounce a shell off the wall', 'The peg stands behind the book: mortar, over the top'];
+    const done = [false, false, false], left = () => units.filter(u => u.hp > 0), way = ['Shoot the bullseye by the wall', 'A bullseye hides in the den of books: from the chalk cross, shell off the wall', 'The peg stands behind the book: mortar, over the top'];
+    // An arrow over each, seen from all over the yard, and the way round the corner in chalk
+    const over = [[HOLDS.west[0], 60, HOLDS.west[2]], [HOLDS.east[0], 88, HOLDS.east[2]], [0, 176, GATE.z]].map(at => { const m = M.arrow(); m.position.copy(V(at)); scene.add(m); return m; }), line = M.chalk(BANK, BANK[0]); line.position.y = F + 1.7; scene.add(line); let t = 0;
+    const first = () => left().reduce((a, b) => (a && a.group.position.distanceToSquared(plane.position) <= b.group.position.distanceToSquared(plane.position) ? a : b), null);
     return {
-        step() { units.forEach((u, i) => { if (u.hp > 0 || done[i]) return; done[i] = true; rug.let(i); banner(...said[i]); heal(10); }); },
+        step(dt) { t += dt; over.forEach((m, i) => { m.visible = units[i].hp > 0; m.position.y = F + [60, 88, 176][i] + 7 * Math.abs(Math.sin(t * 0.06)); m.rotation.y = t * 0.03; }); line.visible = units[1].hp > 0; units.forEach((u, i) => { if (u.hp > 0 || done[i]) return; done[i] = true; rug.let(i); banner(...said[i]); heal(10); }); },
         units: left, up: 20, fight: () => true, done: () => rug.open, count: () => `${3 - left().length}/3`,
-        goal: () => (left().length ? _v.copy(left()[0].group.position).setY(F + (left()[0] === units[2] ? 170 : 40)) : V([0, 60, -26])), note: () => (left().length ? way[units.indexOf(left()[0])] : 'There it goes…'),
-        end() { rid(units); rug.unlock(); },
+        goal: () => { const u = first(); return u ? _v.copy(u.group.position).setY(F + (u === units[2] ? 170 : 40)) : V([0, 60, -26]); }, note: () => { const u = first(); return u ? way[units.indexOf(u)] : 'There it goes…'; },
+        end() { rid(units); rug.unlock(); scene.remove(...over, line); },
     };
 }
 
 function pins(stage, { run }) {
-    rugOf(run); const units = [], need = 16, racks = [[MAT.x, MAT.z + 20, 0], [-560, -350, -Math.PI / 2], [440, -380, 0.9]]; let sink = 0;
-    const topple = (u, dx, dz, push = 1) => { const g = u.group.position, d = Math.hypot(dx, dz) || 1; u.hp = 0; u.down = true; const m = M.pin(); m.position.copy(g); m.scale.setScalar(1.1); scene.add(m); tumble(m, new THREE.Vector3(dx / d * 1.5, 1.1, dz / d * 1.5), { life: 5, floor: 9 }); u.wave = { t: 7, dx: dx / d, dz: dz / d, push }; destroyAirUnit(u, { reward: false }); u.group.visible = false; sink++; if (sink === need) _playKillConfirm(); };
-    for (const [cx, cz, yaw] of racks) for (let r = 0; r < 3; r++) for (let i = 0; i <= r; i++) { // three racks of six
-        const u0 = (i - r / 2) * 40, v0 = r * 34, sin = Math.sin(yaw), cos = Math.cos(yaw);
-        const group = new THREE.Group(), m = M.pin(); m.scale.setScalar(1.1); group.add(m); group.position.copy(V([cx + u0 * cos + v0 * sin, 0, cz - u0 * sin + v0 * cos])); scene.add(group);
-        const u = makeUnit({ group, name: 'Skittle', hp: 10, color: '#fff3dc', labelY: 0, radius: 14, resist: n => { const v = struck(group); topple.v = v ? [v.x, v.z] : null; return n; }, think(self) { const t = tank.drive, dx = group.position.x - t.x, dz = group.position.z - t.z; if (Math.hypot(dx, dz) < 27) topple(self, dx + t.vx * 12, dz + t.vz * 12, 0.6 + Math.hypot(t.vx, t.vz) * 0.5); } });
-        u.cheatDeath = () => { const g = group.position, v = topple.v ?? [g.x - plane.position.x, g.z - plane.position.z]; topple(u, ...v, topple.v ? 1 : 1.6); return true; }; u.aimUp = 26; units.push(u);
-    }
-    const up = () => units.filter(u => !u.down);
+    rugOf(run); const need = 16, racks = rackPins([[MAT.x, MAT.z + 20, 0], [-560, -350, -Math.PI / 2], [440, -380, 0.9]], { onStrike() { banner('STRIKE!', 'All six at once'); _playKillConfirm(); heal(10); } });
+    const up = () => racks.units.filter(u => u.hp > 0), sink = () => racks.units.length - up().length;
     return {
-        step(dt) { for (const u of units) if (u.wave && u.wave.t > 0 && (u.wave.t -= dt) <= 0 && u.wave.push > 0.5) // each has less of it to pass on
-                 for (const o of up()) { const dx = o.group.position.x - u.group.position.x, dz = o.group.position.z - u.group.position.z, d = Math.hypot(dx, dz); if (d < 56 && (dx * u.wave.dx + dz * u.wave.dz) / d > 0.55) topple(o, dx + u.wave.dx * 20, dz + u.wave.dz * 20, u.wave.push * 0.6); } },
-        units: up, up: 26, fight: () => true, done: () => sink >= need, count: () => `${Math.min(sink, need)}/${need}`, goal: () => nearest(up()), note: () => 'Shell, mortar or the spring: straight through the middle', end() { rid(up()); },
+        step() {}, units: up, up: 26, fight: () => true, done: () => sink() >= need && racks.calm(), count: () => `${Math.min(sink(), need)}/${need}`, goal: () => nearest(up()), note: () => 'Shell, mortar or the spring: straight through the middle', end: racks.end,
     };
 }
 
@@ -95,15 +90,15 @@ const tanksOf = (rug, list, hunt) => { const units = list.map(([kind, x, z], i) 
 function town(stage, { run }) {
     const rug = rugOf(run), { box } = PLACE; rug.unlock(); rug.wound = true;
     let wait = 0, note = 0, late = false; const units = tanksOf(rug, [['scout', -160, 330], ['scout', 160, 330], ['brick', -160, 570], ['howitzer', 480, 570]]);
+    const plated = v => { const a = Math.atan2(-v.x, -v.z) - box.plates.rotation.y, third = TAU / 3; return Math.abs(((a % third) + third * 1.5) % third - third / 2) < 0.6; }; // from the middle of the nearest plate
     const music = makeUnit({ group: box.root, name: 'Music box', hp: 320, color: '#ffd23a', labelY: 112, radius: 50, think(au, dt) {
         box.plates.rotation.y += 0.011 * dt; box.drum.rotation.y -= 0.03 * dt; box.crank.rotation.x += 0.09 * dt; if ((wait -= dt / TARGET_FPS) > 0) return;
         const [midi, beats] = TUNE[note++ % TUNE.length]; wait = beats * 0.36; playNote(midi + 12, Math.max(0.12, 0.7 - box.root.position.distanceTo(plane.position) / 1100));
     }, resist(n, weapon) {
         if (weapon !== 'bullet') return n * 0.7; const v = struck(box.root); if (!v) return n;
-        const a = Math.atan2(-v.x, -v.z) - box.plates.rotation.y, third = TAU / 3, off = Math.abs(((a % third) + third * 1.5) % third - third / 2); // from the middle of the nearest plate
-        if (off < 0.6) { clank(_v.copy(box.root.position).setY(F + 30)); return 0; } return n;
+        if (plated(v)) { clank(_v.copy(box.root.position).setY(F + 30)); return 0; } return n;
     } });
-    music.kind = 'box'; music.aimUp = 30; invalidateShape(box.root);
+    music.kind = 'box'; music.aimUp = 30; music.sealed = v => music.userData.decoy || plated(v); invalidateShape(box.root);
     music.cheatDeath = () => { music.hp = 0.001; music.userData.decoy = true; music.resist = () => 0; music.think = () => {}; music.label.sprite.visible = false; rug.wound = false; createExplosion(_v.copy(box.root.position).setY(F + 40), 0.8); box.plates.visible = false; box.crank.visible = false; _playKillConfirm(); banner('The music has stopped', 'Nobody winds them up any more'); return true; };
     const playing = () => rug.wound;
     return {

@@ -34,6 +34,7 @@ const drip = { every: [1.6, 6], play(t) { const f = fxRange(700, 1300); chirp(t,
 const beeps = { every: [6, 15], play(t) { const f = fxRange(900, 1500); chirp(t, [[0, f], [0.05, f]], 0.008, -0.5, [0, 0.09, 0.21].slice(0, 1 + Math.floor(fxRandom() * 3))); } };
 const creak = { every: [7, 18], play(t) { const f = fxRange(150, 260); chirp(t, [[0, f], [0.25, f * 1.3], [0.5, f * 0.9]], 0.03, side()); } };
 const moan = { every: [9, 20], play(t) { const f = fxRange(70, 120); chirp(t, [[0, f], [0.9, f * 1.7], [2.2, f * 0.8]], 0.05, side()); } }; // something large, far away
+const horns = { every: [11, 24], play(t) { const f = fxRange(150, 190); chirp(t, [[0, f], [0.35, f * 1.01], [1.5, f]], 0.022, side(), [0, 1.7].slice(0, 1 + Math.floor(fxRandom() * 2))); } }; // of an army
 
 const PLACES = {
     islands: { beds: ['surf', 'crickets'], mix: ({ low, water, night }) => [0.13 * low * water, night ? 0.02 * low * (1 - water) : 0] },
@@ -51,9 +52,16 @@ const PLACES = {
     planetarium: { beds: ['room', 'computer'], mix: () => [0.025, 0.014], now: [creak] },
     lake: { beds: ['wind', 'surf', 'room'], mix: ({ under }) => (under ? [0, 0.012, 0.06] : [0.014, 0.05, 0]), now: [only(a => !a.under, birds), only(a => !a.under, drip), only(a => a.under, bubbles)] },
     deep: { beds: ['computer', 'room'], mix: () => [0.02, 0.03], now: [creak, bubbles, moan] },
+    aquarium: { beds: ['room', 'computer'], mix: () => [0.035, 0.008], now: [bubbles, clock] },
+    stream: { beds: ['surf', 'wind'], mix: () => [0.05, 0.012], now: [birds, drip, bubbles] },
     christmas: { beds: ['room', 'wind'], mix: () => [0.03, 0.01], now: [clock] },
+    barn: { beds: ['wind', 'crickets'], mix: () => [0.022, 0.012], now: [birds] },
     rug: { beds: ['room'], mix: () => [0.03], now: [clock, birds] },
+    toyshop: { beds: ['room', 'wind'], mix: () => [0.028, 0.012], now: [clock, creak] },
+    belfry: { beds: ['wind', 'room'], mix: () => [0.022, 0.02], now: [clock, creak] },
     cafe: { beds: ['room'], mix: () => [0.035], now: [clock, drip] },
+    fair: { beds: ['wind'], mix: () => [0.02], now: [birds] },
+    whitebell: { beds: ['wind'], mix: () => [0.05], now: [horns, moan] },
     workshop: { beds: ['room'], mix: () => [0.035], now: [clock, creak] },
 };
 let beds = null, due = [], updateAt = 0;

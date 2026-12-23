@@ -31,6 +31,7 @@ import { hintLines, keyTable } from '../controls/prompts.js';
 import { fitTouchSize } from '../controls/assist.js';
 import { controls, onControlsChange, touchPreset, touchTune } from '../controls/controls.js';
 import { FLIGHT_SETTING, ONLINE, arcade } from '../player/flightMode.js';
+import { craft, onCraft } from '../player/craft.js';
 import { onBoard, vehicle } from '../player/vehicle.js';
 import { splashActive } from './splash.js';
 import { showNotification } from './notifications.js';
@@ -71,7 +72,7 @@ function context() {
     const mode = inputMode(), pads = controls().pad;
     const tune = mode.family !== null && Object.hasOwn(pads, mode.family) ? pads[mode.family] : null;
     return {
-        keys: controls().keys, mouseSteering: settings.mouseSteering, layoutMap, arcade: arcade(), toybox: FLIGHT_SETTING === 'flightToybox', online: ONLINE, vehicle: vehicle(),
+        keys: controls().keys, mouseSteering: settings.mouseSteering, layoutMap, arcade: arcade(), toybox: FLIGHT_SETTING === 'flightToybox', online: ONLINE, vehicle: vehicle(), cry: craft.now?.cry,
         preset: flownPreset(), wheels: settings.touchWheels,
         layout: mode.single ? 'joycon' : tune?.layout ?? 'arcade', // one Joy-Con flies its own compact layout
         swapSticks: !mode.single && tune?.swapSticks === true,
@@ -146,6 +147,7 @@ onHook('frame', () => {
 
 /** In or out of a vehicle: other controls, so its hint is shown whether or not the plane's has been seen; once per page. */
 const met = new Set();
+onCraft(() => { if (kind) draw(kind); });
 onBoard(v => {
     if (v && !met.has(v.id)) { met.add(v.id); show(inputMode().kind); }
     else if (kind !== null) draw(kind);
