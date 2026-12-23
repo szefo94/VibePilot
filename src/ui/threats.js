@@ -6,6 +6,7 @@ import { tr } from '../core/i18n.js';
 import { MAP_BOUNDARY, ceilingLevel, groundLevel } from '../config.js';
 import { state } from '../state.js';
 import { plane } from '../player/plane.js';
+import { vehicle } from '../player/vehicle.js';
 import { relativeBearing } from '../game/mission.js';
 import { heightAt } from '../world/terrain.js';
 import { ceilingNow, solidWorld } from '../world/solidWorld.js';
@@ -42,7 +43,8 @@ export const flightWarning = () => warningEl.textContent;
 export function updateFlightWarnings() {
     const p = plane.position, sw = solidWorld(), ceiling = ceilingNow(ceilingLevel);
     let text = '';
-    if (p.y < heightAt(p.x, p.z) + 15 || p.y < groundLevel + 15) text = 'PULL UP';
+    if (vehicle()) text = state.planeHP <= 30 ? 'LOW HP' : ''; // nothing to pull up from
+    else if (p.y < heightAt(p.x, p.z) + 15 || p.y < groundLevel + 15) text = 'PULL UP';
     else if (p.y > ceiling - 15) text = 'ALTITUDE LIMIT';
     else if (sw) {
         const reach = Math.max(60, state.speed * 60); // state.speed is per frame (flight.js: position += forward * speed * dt, dt 1 at 60 fps)

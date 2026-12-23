@@ -2,10 +2,62 @@
 
 ## [Unreleased]
 
+### Toybox: The brick restaurant, by helicopter, tank and jet
+- **A place in three vehicles** (`?toybox=cafe`, `src/toybox/rooms/cafe*.js`), from handwritten notes: an English restaurant of orange brick, whose espresso machine is up to something. Its time limits are longer than those of the other places (nine minutes for the first star lost).
+- **Coffee** (helicopter): three trays from the counter to the guests, on the hook, past the steam of the machine.
+- **Sugar monsters** (tank): built of sixteen cubes each, they run for the bowls of coffee. Those that jump in come out in a rage, and dissolve after a while. Those shot fall to pieces, and their cubes hop off and build a castle, a sixth of it each.
+- **Ants** (tank): they want the castle. Sugar buys turrets, by driving onto a price tag: a coffee grinder (machine gun), a shaker (freezes), a moka pot (bombs), and a second level for each.
+- **The Barista:** the ants' scientists have rebuilt the espresso machine, and it walks to the castle. On two legs (knee valves), on six (three scientists under glass; each that is cracked throws him back), then an android that flies, for which the player changes into the jet.
+- **It can be lost, for the first time in the Toybox:** when the ants carry the castle off, or the Barista gets to it. The stage begins again (the boss at his current phase), for six points. Other places are as before.
+- Rooms can now change the vehicle within a stage (`ride`), lose one (`lose`) and set their own time limits (`caps`).
+- `npm run test:toybox-cafe`: scripted players through all four stages, and the rules of castle, shop and losing.
+
+### Vehicles: the arrows are a hand of their own, and the mouse stays in the window
+- **A D turn the machine, the arrows do the other turn:** in the tank ← → turn the turret and ↑ ↓ send the mortar's ring farther and nearer, in the boat they aim the water cannon, in the helicopter ← → tilt the rotor: it banks and slides sideways, and at speed it flies a curve. The mouse no longer changes what the helicopter's keys do.
+- **The turret stays where it is put** and rides on the hull, the view with it. It aims by itself on a phone, and again after four seconds of driving on without a hand on it.
+- **The game holds the mouse from the first key or click** (single-player, the plane too), not only after a shot, so it no longer leaves a browser window. Esc lets it go and pauses. Online it stays free, for there are buttons to click in flight.
+- `npm run test:vehicle-controls`: real keys and a real mouse in the tank, the helicopter, the boat and the plane.
+
+### Toybox: The road rug, by tank
+- **A place driven through, not flown** (`?toybox=rug`, `src/toybox/rooms/rug*.js`): a children's room seen from the floor, in a wind-up tank (`src/player/vehicles/tank*.js`). A wall of books divides a polished floor, on which tracks slide, from a rug with streets and a town of building blocks.
+- **Simple controls, more to learn:** W S drive, A D turn, the arrows or the mouse turn the turret. Shells bounce off a wall once and hit half as hard again after it; dots show the way, red when it hits. The mortar goes over walls into a ring on the floor, mines lie behind, and the spring leaps gaps and rams.
+- **Stages:** two rows of dominoes and a clothes peg hold the atlas that closes the town (a bullseye, another round a corner, a peg behind the book). Then one of two extras: bowling, or hoops over ruler ramps. Then the town, where a music box winds up every tank that is stopped, or three flags to raise and hold.
+- **One of two bosses:** the Crusher, a remote-controlled monster truck (lure him into a wall, drive over the red key of his remote control, mortar into his belly), or the Nutcracker (the key in his back, walnuts and the mortar, his leaps).
+- A march of its own on a toy piano; the music box plays "Wlazł kotek na płotek", an old Polish nursery tune.
+- `npm run test:toybox-tank`: how it drives, and a scripted driver through both ways.
+
+### Toybox: two places in the water
+- **The lake jetty** (`src/toybox/rooms/lake.js`, `?toybox=lake`), in three stages with three vehicles: a wind-up submarine finds what the toy seaplane has lost (propeller, wind-up key, float), a motor boat tows it on its raft past the buoys while a paper fleet attacks, and then the seaplane itself takes on the Wobbler, a fishing lure that got away. Additional tasks: ducklings to find, tins on the islands.
+- **The deep** (`rooms/deep.js`, `?toybox=deep`), by submarine in the dark: a head lamp, a sonar that shows for a moment what is out there, three lost toys to bring home, each of which lights a lamp; a sunken swan boat whose searchlight is set turning again. Additional missions: shy fish, a grumpy clam, bottle post. The boss is drawn: Madame Lantern, who cannot stand light, or Professor Glove, who cannot stand the sonar.
+- Music, ambience and Polish texts of their own.
+
+### Toybox: Christmas Eve, by helicopter
+- **A fourteenth place** (`?toybox=christmas`, `src/toybox/rooms/christmas*.js`): a living room before supper, and a toy rescue helicopter (`src/player/vehicles/heli.js`). It hangs still by itself, leans into a turn of speed and drifts out of it, bounces off the furniture for some health, lands on its skids, and its chin gun finds its own target. W S A D fly and turn, the arrows climb, sink and go sideways, E lets go of the load; with the mouse A D go sideways. On a phone UP and DOWN are held.
+- **Missions for a helicopter, drawn anew for each flight:** winch gingerbread people off the furniture, two at a time, and land them on the table, or carry three parcels on the hook; fight the burning Advent wreath with a bucket out of the carp's tub (low down the rotor fans the flames), or blow six candles out with the rotor. Then the star goes on the tree: it lights up, and somebody wakes.
+- **One of two bosses, asleep in the room from the start.** General Nut: shoot off his sabre arm, hang a golden walnut in his mouth while it is open, shoot into the jammed jaw from the front. The cat, who is not to be hurt: tire him with a ball of wool on the hook, two buckets of water while he is at the fish, and lead him to his basket.
+- A carol and a mazurka of its own, all in Polish too. The phone's DOWN button takes the place of the flares.
+
+### Something else than a plane
+- **A place can put the player into a vehicle** (`src/player/vehicle.js`, `drive.js`, `vehicles/`): it moves by its own rules, bumps into walls instead of crashing, and brings its own camera, sight, weapons, ammunition display, key list (also on phones and gamepads) and motor. `vehicle: 'boat'` in a Toybox map, or in one of its stages, is all a place has to say; a stage may name `starts` of its own. The first two are a wind-up submarine and a tin motor boat.
+
+### Toybox: something else each time
+- **Every place has a pool of tasks, and a flight draws from it** (`src/toybox/draw.js`, `pools.js`): the stages that carry the story stay, one of three additional tasks joins them, and what was flown last time is drawn less often. 36 tasks of ten new kinds (`tasks.js`): stacked tins that topple, a wind-up toy to run down, bombs into buckets, a cake to guard, trick candles, lanterns, falling things to catch, hide and seek by warmer and colder, tidying up, watering.
+- **On the playground the stages themselves have alternatives:** a runaway pup, a picnic to defend. In the attic bedroom the castle gate may want finishing.
+- **Six other bosses may come instead** (`rivals.js`, `rooms/kitchenToaster.js`, `rooms/classroomStapler.js`), each in three or four phases: the Cymbal monkey (attic bedroom), the Mole (sandbox), the Dragon kite (playground), the Racing drone (gamer's bedroom), the Toaster (kitchen), the Stapler (classroom; the race decides how many strips of staples it has).
+- **Stars go by what was drawn:** the points always make 100, and the soft and hard time limits grow by the target of the additional task.
+- `?draw=classic` flies a place as it was, `?draw=mole,buckets` asks for these; with `?seed=` nothing is drawn. `npm run test:toybox-pool` flies every task and boss that can be drawn.
+
 ### Toybox: the garden hose
 - **The digger behind its sand now takes some flying** (`src/toybox/hose.js`). Fly through the ring at the garden tap to take the hose; it stretches behind the plane, sags, lies on the ground and catches on the castle. Water rains from its nozzle.
 - **Keep the water on the sand for about 6½ seconds in all:** a ring round the digger fills up, the heap gets dark, sinks and runs off. Left dry, it is slowly dug up again. Too high up, the water never reaches the ground, and the digger goes on flinging earth.
 - **A crash drops the hose:** it is wound back to the tap, and what was washed away stays so. The boss's target time is 125 s instead of 115 s.
+
+### Toybox: a craft of their own for the space maps
+- **The jet stays at home** on the three space maps. The blanket fort has a shuttle of cardboard boxes and parcel tape, flown by a bear with a colander on his head, that fires corks and felt pens. The garden has the Firefly, a glow-in-the-dark toy starfighter with a lamp in its tail and wing cases that open when the power is on. The planetarium has the plastic shuttle from the gift shop, whose hold opens for a bomb, with an astronaut in it who waves.
+- **They move:** flaps, rudders, engine bells, feelers and thrusters follow the controls; the missiles under the wings go when they are fired. Each has its own shots, gun sound and engine sound.
+- **They fly like the jet** and are hit like it: the look is new, the numbers are not.
+- **For other places** (`src/player/craft.js`): a room's `craft()` returns what the player flies there.
+
 ### Toybox: The planetarium
 - **A thirteenth place** (`?toybox=planetarium`, `src/toybox/rooms/planetarium*.js`): a round hall on a school trip, a painted sky that turns, an orrery on brass arms. Light the Sun, wind up the planets from the inside out; the last arm is empty, because somebody has thrown Pluto into the waste-paper basket.
 - **Meteors in three phases:** plaster ones break in two, and in two again; iron ones do not break, but shots push them, into the wall; a comet on a long ellipse, whose ice is off only near the Sun. A planet that is hit falls to the floor.

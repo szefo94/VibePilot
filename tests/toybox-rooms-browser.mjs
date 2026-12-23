@@ -5,9 +5,10 @@
 /* global B: writable -- the page's own helpers, set by bench() */
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright-core';
+import { flyHeli } from './helpers/heliPilot.mjs';
 import { flyMission } from './helpers/toyboxPilot.mjs';
 
-const shots = process.argv.find(a => a.startsWith('--shots='))?.slice(8), PORT = 8793, BASE = `http://localhost:${PORT}/index.html`;
+const shots = process.argv.find(a => a.startsWith('--shots='))?.slice(8), PORT = Number(process.env.TEST_PORT ?? 8793), BASE = `http://localhost:${PORT}/index.html`;
 const server = spawn(process.execPath, ['scripts/serve.mjs'], { env: { ...process.env, PORT: String(PORT) }, stdio: 'ignore' });
 process.on('exit', () => server.kill());
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -18,7 +19,7 @@ const errors = [];
 const check = (name, pass, detail) => { if (!pass) failures++; console.log(`${pass ? 'PASS' : 'FAIL'} ${name}${detail === undefined ? '' : ` ${JSON.stringify(detail)}`}`); };
 
 /** A page in the place, its own loop on hold: the test steps the simulation. */
-async function open(place, size = { width: 640, height: 400 }) {
+async function open(place, size = { width: 640, height: 400 }, draw = '') {
     const page = await (await browser.newContext({ viewport: size })).newPage();
     page.on('pageerror', e => errors.push(`${place}: ${e.message}`));
     await page.addInitScript(() => {
@@ -27,7 +28,7 @@ async function open(place, size = { width: 640, height: 400 }) {
         window.requestAnimationFrame = f => raf(t => { if (window.__hold) waiting.push(f); else f(t); });
         window.__release = () => { window.__hold = false; waiting.splice(0).forEach(f => raf(f)); };
     });
-    await page.goto(`${BASE}?toybox=${place}&seed=5&autostart`);
+    await page.goto(`${BASE}?toybox=${place}&seed=5&autostart${draw ? `&draw=${draw}` : ''}`);
     let ready = false;
     for (let i = 0; i < 200 && !ready; i++, await wait(200)) ready = await page.evaluate(async () => !!(await import('/src/world/solidWorld.js')).solidWorld()).catch(() => false);
     if (!ready) throw new Error('the place was not entered');
@@ -48,8 +49,8 @@ async function mission(place, stages) {
 }
 
 /** A page in `place` for checks by hand, with the helpers in window.B → { page, shot }. */
-async function bench(place) {
-    const page = await open(place, shots ? { width: 1280, height: 720 } : undefined);
+async function bench(place, draw = '') {
+    const page = await open(place, shots ? { width: 1280, height: 720 } : undefined, draw);
     await page.evaluate(async () => {
         const [{ _toyboxDebug: T }, { simulate }, { state }, { plane }, { beginHits }, { airUnits }] = await Promise.all(['toybox/index.js', 'game/simulation.js', 'state.js', 'player/plane.js', 'combat/hits.js', 'entities/registry.js'].map(m => import(`/src/${m}`)));
         // The plane is parked high in a corner; a shot is dealt where it is told
@@ -367,8 +368,113 @@ async function planetarium() {
     await page.context().close();
 }
 
-const CHAINS = { bathroom, attic, workshop, kitchen, treehouse, classroom, fort, garden, planetarium }, only = process.argv.find(a => a.startsWith('--only='))?.slice(7).split(',');
-await Promise.all(Object.entries(CHAINS).filter(([place]) => !only || only.includes(place)).flatMap(([place, chain]) => [guard(`${place} mission`, mission(place, place === 'classroom' ? 2 : 3)), guard(`${place} chain`, chain())]));
+/** What a chain on the water needs besides window.B: which vehicle it is, a ping, and a way round `points` at a walking pace. */
+const afloat = page => page.evaluate(async () => {
+    const [{ vehicle }, { tryDropBomb }] = await Promise.all(['player/vehicle.js', 'combat/weapons.js'].map(m => import(`/src/${m}`)));
+    Object.assign(B, { rides: () => vehicle()?.id ?? 'plane', ping() { tryDropBomb(); B.run(1.3); }, via(...points) { for (const p of points) { B.park = p.toArray?.() ?? p; B.run(0.2); } }, until(f, n = 100) { for (let i = 0; i < n && !f(); i++) B.run(0.1); return f(); } });
+});
+
+/** The lake: three stages, three vehicles, and each hands the next one what it needs. */
+async function lake() {
+    const { page, shot } = await bench('lake'); await afloat(page);
+    const sub = await page.evaluate(() => { B.via([0, 200, -130]); const r = B.T.run.room.lake, S = () => B.T.stage(), out = { rides: B.rides(), counts: [] }; for (let i = 0; i < 3; i++) { B.via(S().goal().clone(), [60, 200, -130], [0, 150, -200]); if (i < 2) { B.via([0, 200, -300]); out.counts.push(S().count()); } else { B.via([0, 200, -300]); } } B.run(2.5); return { ...out, task: B.T.run.task, now: B.rides(), towed: r.raft.towed }; });
+    check('lake: the submarine brings the three parts home, then a boat is waiting', sub.rides === 'sub' && sub.counts.join() === '1/3,2/3' && sub.task === 1 && sub.now === 'boat', sub); await shot('lake-1-boat', [330, 470, -180], [150, 340, -360]);
+    const tow = await page.evaluate(() => { const r = B.T.run.room.lake; B.via(r.raft.at.clone().setY(280)); const towed = r.raft.towed; for (const b of r.buoys) B.via([0, 280, -150], [b.at.x, 280, b.at.z]); const off = r.raft.towed; B.park = [-100, 400, 350]; B.run(3); return { towed, off, task: B.T.run.task, now: B.rides() }; });
+    check('lake: the boat tows the raft past the buoys, and the seaplane takes off', tow.towed && !tow.off && tow.task === 2 && tow.now === 'plane', tow);
+    const wet = await page.evaluate(() => { const w = B.T.boss(); B.until(() => !w.up()); const under = B.hit(w.hooks[1].unit, 2); B.until(() => w.up()); const above = B.hit(w.hooks[1].unit, 2), body = B.hit(w.unit, 3); for (const h of w.hooks) B.hit(h.unit, 30); B.run(4); return { under, above, body, phase: w.fight.index, trigger: !!w.trigger() }; });
+    check('lake: the Wobbler can be hurt only at its hooks, and only out of the water', wet.under === 0 && wet.above > 0 && wet.body === 0 && wet.phase === 1 && wet.trigger, wet);
+    const bell = await page.evaluate(() => { const w = B.T.boss(), was = w.mode(); B.via([40, 560, -100], [40, 610, -190]); B.park = [150, 480, 200]; B.run(3); return { was, mode: w.mode(), ring: B.hit(w.rings[0].unit, 30) + B.hit(w.rings[1].unit, 30) }; }); await shot('lake-2-rod', [330, 560, 150], [40, 520, -190]);
+    check('lake: the bell on the rod pulls it out, and its rings come within reach', bell.mode !== bell.was && bell.ring > 0, bell);
+    const end = await page.evaluate(() => { const w = B.T.boss(); B.run(1.3); const phase = w.fight.index; B.until(() => w.gape() < 0.1); const shut = B.hit(w.unit, 1); B.until(() => w.gape() > 0.6); const open = B.hit(w.unit, 999); B.run(1); return { phase, shut, open, done: B.T.run.done }; });
+    check('lake: in the end only its open mouth is soft', end.phase === 2 && end.shut === 0 && end.open > 0 && end.done, end);
+    await page.context().close();
+}
+
+/** The deep: what the sonar and the lamp are good for, and what each toy brought home leaves behind. */
+async function deep() {
+    const { page, shot } = await bench('deep'); await afloat(page);
+    const lost = await page.evaluate(() => { B.via([0, 100, 330]); const d = B.T.run.room.deep, S = () => B.T.stage(), blind = S().goal(), dark = d.light; B.ping(); const heard = !!B.until(() => S().goal(), 60), out = []; for (let i = 0; i < 3; i++) { for (let k = 0; k < 9 && !S().goal(); k++) B.run(6); B.via(S().goal().clone(), [0, 150, 300]); B.via([0, 70, 505]); out.push(+d.light.toFixed(2)); } B.run(4); return { blind, heard, rides: B.rides(), dark, out, task: B.T.run.task }; });
+    check('deep: only a ping shows the way, and every toy brought home makes it lighter', !lost.blind && lost.heard && lost.rides === 'sub' && lost.dark < lost.out[0] && lost.out[0] < lost.out[1] && lost.out[1] < lost.out[2] && lost.task === 1, lost); await shot('deep-1-bell', [180, 190, 330], [-10, 130, 600]);
+    const swan = await page.evaluate(() => { const turn = () => { for (let i = 0; i < 3; i++) B.via([200, 100, -200], [300, 46, -330]); }; turn(); const stuck = B.T.stage().count(); for (const u of [...B.airUnits]) B.hit(u, 99); B.run(0.3); for (let i = 0; i < 6 && B.T.run.task === 1; i++) turn(); B.park = [60, 150, 100]; B.run(3); return { stuck, task: B.T.run.task }; });
+    check('deep: the paddle wheel turns once the weed is off', swan.task === 2, swan); await shot('deep-2-swan', [60, 240, -150], [330, 170, -420]);
+    const lamp = await page.evaluate(() => { B.park = [0, 150, 200]; B.run(4); const w = B.T.boss(), body = B.hit(w.unit, 3); for (let i = 0; i < 3; i++) { B.hit(w.light.unit, 999); B.run(0.5); } return { body, phase: w.fight.index, armed: w.beam.armed }; });
+    check('deep: Madame Lantern hides behind her lamps; shot out, the searchlight can be switched on', lamp.body === 0 && lamp.phase === 1 && lamp.armed, lamp);
+    const heart = await page.evaluate(() => { const w = B.T.boss(); B.run(1); const blind = B.hit(w.unit, 3); B.via(w.fight.phase?.at ?? [500, 160, -262]); B.run(0.3); const lit = w.shine(); B.park = [-20, 70, -40]; B.until(() => w.dazed() > 0, 250); const open = B.hit(w.unit, 999); B.run(0.3); return { blind, lit, open, phase: w.fight.index }; });
+    check('deep: dazzled by the searchlight she shows her heart', heart.blind === 0 && !!heart.lit && heart.open > 0 && heart.phase === 2, heart);
+    const end = await page.evaluate(() => { const w = B.T.boss(); B.park = [0, 150, 250]; B.until(() => w.open()); B.run(0.4); const open = B.hit(w.unit, 999); B.run(3); return { open, done: B.T.run.done }; }); await shot('deep-3-asleep', [200, 260, 300], [0, 120, 0]);
+    check('deep: hit in the open mouth she goes to sleep', end.open > 0 && end.done, end);
+    await page.context().close();
+}
+
+/** The other boss of the deep. */
+async function glove() {
+    const { page, shot } = await bench('deep', 'glove'); await afloat(page);
+    const r = await page.evaluate(() => { while (B.T.run.task < B.T.list.length - 1) B.T.skip(); B.park = [0, 150, 150]; B.run(4.5); const w = B.T.boss(), g = w.unit.group, body = B.hit(w.unit, 3); for (const o of w.tips) B.hit(o.unit, 999); B.run(3); const phase = w.fight.index, front = B.hit(w.unit, 3); B.ping(); const stun = w.stun(); B.park = [g.position.x - Math.sin(g.rotation.y) * 150, g.position.y, g.position.z - Math.cos(g.rotation.y) * 150]; B.run(0.1); const back = B.hit(w.unit, 999); B.run(1); const flies = w.fight.index; B.hit(w.unit, 999); B.run(3); return { name: w.name, body, phase, front, stun, back, flies, done: B.T.run.done }; });
+    check('deep: Professor Glove is soft at the fingertips, then only from behind while the sonar holds him', r.body === 0 && r.phase === 1 && r.front === 0 && r.stun > 0 && r.back > 0 && r.flies === 2 && r.done, r); await shot('deep-4-glove', [200, 260, 300], [0, 150, 0]);
+    await page.context().close();
+}
+
+/** The craft of a space map: in the jet's place, with guns, missiles and moving parts of its own, and the jet's hull. */
+async function craft(place) {
+    const { page } = await bench(place);
+    const r = await page.evaluate(async () => {
+        const [{ craft }, P, W, { runHooks }, { missiles, bullets }] = await Promise.all(['player/craft.js', 'player/plane.js', 'combat/weapons.js', 'game/hooks.js', 'entities/registry.js'].map(m => import(`/src/${m}`)));
+        const c = craft.now, { state, plane } = B, hung = () => { runHooks('frame', 1); return c.stores.reduce((n, p) => n + p.meshes.filter(m => m.visible).length, 0); };
+        B.run(0.2); (await import('/src/player/paint.js')).applyOwnCosmetics(); // the pilot's emblem would go on now
+        const jet = P.corePlaneComponents.some(m => m.visible) || plane.children.some(m => m.name === 'decal' && m.visible), pose = () => { const out = []; c.group.traverse(o => out.push(...o.rotation.toArray().slice(0, 3), o.position.y)); return out; };
+        const rest = pose(); for (let i = 0; i < 40; i++) c.step(1, 1 / 60, { pitch: 1, roll: -1, yaw: 1, turn: 1, speed: 0.3, power: 1.25, brake: 1 });
+        const moved = pose().filter((v, i) => Math.abs(v - rest[i]) > 0.05).length;
+        plane.updateMatrixWorld(true); const n = bullets.length; W.fireBullet(); W.fireBullet(); const [a, b] = bullets.slice(n).map(x => x.muzzle.clone()); bullets.splice(n);
+        state.missileAmmo = state.missileMaxAmmo; const full = hung(), from = missiles.length; W.tryFireMissile(); const left = hung(), own = missiles.slice(from).every(m => m.children[0].geometry === c.stores[0].meshes[0].geometry && m.userData.flame);
+        return { on: c.group.parent === plane, jet, boxes: P.planePartLocalBoxes.length, moved, apart: a.distanceTo(b), full, left, own };
+    });
+    check(`${place}: its craft is in the jet's place, moves its parts, fires from both guns, and a pair of its own missiles goes`, r.on && !r.jet && r.boxes === 4 && r.moved >= 6 && r.apart > 1 && r.full === 6 && r.left === 4 && r.own, r);
+    await page.context().close();
+}
+
+/** Christmas Eve: what the helicopter, its rope and its rotor do, and the two bosses' phases. Then both flights by the pilot. */
+async function christmas() {
+    const { page, shot } = await bench('christmas');
+    await page.evaluate(async () => {
+        const { heli, rope } = await import('/src/player/vehicles/heli.js'), { keys } = await import('/src/input.js'), { simulate } = await import('/src/game/simulation.js');
+        Object.assign(B, { heli, rope, keys, room: () => B.T.run.room.parlour, park: [-100, 430, -200],
+            /** Held at a point for so long, as a pilot who hovers. */
+            hold(at, sec) { const [x, y, z] = at.toArray?.() ?? at; for (let i = 0; i < sec * 60; i++) { B.plane.position.set(x, y, z); heli.vel.set(0, 0, 0); B.state.planeHP = 100; simulate(1); } },
+            fly(sec, ...held) { for (const k of held) keys[k] = true; for (let i = 0; i < sec * 60; i++) simulate(1); for (const k of held) keys[k] = false; },
+            set(at) { heli.vel.set(0, 0, 0); B.plane.position.set(...at); B.state.planeHP = 100; B.state._graceTimer = 0; } });
+    });
+    const hover = await page.evaluate(() => { B.set([-100, 300, -200]); const a = B.plane.position.clone(); B.fly(2); const still = a.distanceTo(B.plane.position); const was = B.heli.heading; B.fly(1, 'yawLeft'); const turned = B.heli.heading - was; B.fly(1, 'pitchUp'); const up = B.plane.position.y - a.y; const p = B.plane.position.clone(); B.fly(1.5, 'throttleUp'); return { still, turned, up, ahead: p.distanceTo(B.plane.position), weapons: [B.state.gunMaxAmmo, B.state.bombMaxAmmo] }; });
+    check('christmas: the helicopter hangs still by itself, and turns, climbs and flies ahead by its keys', hover.still < 0.5 && hover.turned > 0.8 && hover.up > 20 && hover.ahead > 50 && hover.weapons[1] === 0, hover);
+    const knock = await page.evaluate(() => { B.set([-100, 430, -400]); B.heli.heading = Math.PI; B.fly(3, 'throttleUp'); const r = { hp: B.state.planeHP, down: B.state._playerDown, z: B.plane.position.z }; B.heli.heading = 0; return r; });
+    check('christmas: flying into the wall hurts and does not bring it down', knock.hp < 100 && knock.hp > 40 && !knock.down && knock.z > -600, knock);
+    const lift = await page.evaluate(() => { const P = B.T.stage().people, o = P.next(); B.hold(o.perch.clone().setY(o.perch.y + 80), 4); const state = o.state, saved = P.saved(); B.set([-230, 222, 130]); B.fly(4, 'pitchDown'); return { state, saved, after: P.saved(), landed: B.heli.landed, others: P.list.filter(q => q.state === 'waits').length }; });
+    await shot('christmas-1-pad', [-330, 340, 20], [-230, 250, 130]);
+    check('christmas: over a gingerbread man the harness brings him up, on the table he gets out', lift.state === 'aboard' && lift.saved === 0 && lift.after === 1 && lift.landed === 'table' && lift.others === 2, lift);
+    await page.evaluate(() => { B.T.skip(); B.run(3); }); await shot('christmas-2-fire', [120, 380, -330], [270, 220, -527]);
+    const fire = await page.evaluate(() => {
+        const s = B.T.stage(), lit = s.blaze.lit().length, f = s.blaze.next().at.clone(), dry = B.heli.release(); B.hold([f.x, f.y + 40, f.z], 1); const fanned = s.blaze.fanned;
+        B.hold(B.room().tub, 2.5); const full = B.room().fill, g = s.blaze.next().at.clone(); B.hold([g.x, g.y + 95, g.z], 1); const n = s.blaze.lit().length; B.heli.release(); B.hold([g.x, g.y + 95, g.z], 1.5); return { lit, dry, fanned, full, n, left: s.blaze.lit().length, fill: B.room().fill }; });
+    check('christmas: the bucket fills in the tub and puts flames out; low down the rotor fans them', fire.lit >= 4 && fire.dry === false && fire.fanned && fire.full === 1 && fire.left < fire.n && fire.fill === 0, fire);
+    const star = await page.evaluate(() => { B.T.skip(); B.run(0.2); const o = B.room().star, dark = !B.room().lit; B.hold(o.at.clone().setY(o.at.y + 36), 2); const held = o.held; B.hold([440, -50 + 644 + 36, 340], 3); return { dark, held, placed: o.placed, lit: B.room().lit, task: B.T.run.task }; });
+    check('christmas: the star on the tree lights it and wakes the boss', star.dark && star.held && star.placed && star.lit && star.task === 3, star);
+    const nut = await page.evaluate(() => {
+        const b = B.T.boss(), r = { body: B.hit(b.unit, 5), arm: B.hit(b.arm.unit, 5) }; B.hit(b.arm.unit, 999); B.run(0.2); r.phase = b.fight.index; r.still = B.hit(b.unit, 5);
+        const o = B.room().golden[1]; B.hold(o.at.clone().setY(o.at.y + 40), 2); r.held = o.held; r.shut = r.open = 0;
+        for (let i = 0; i < 1500 && b.fight.index === 1; i++) { const m = b.mouth(new THREE.Vector3()), a = b.unit.group.rotation.y; B.hold([m.x + Math.sin(a) * 14, m.y + 44, m.z + Math.cos(a) * 14], 1 / 60); if (b.now.open > 0.6) r.open++; else r.shut++; }
+        const g = b.unit.group, way = g.rotation.y; r.jammed = b.fight.index; B.hold([g.position.x + Math.sin(way) * 200, 180, g.position.z + Math.cos(way) * 200], 0.1); r.front = B.hit(b.unit, 5); B.plane.position.set(g.position.x - Math.sin(g.rotation.y) * 200, 180, g.position.z - Math.cos(g.rotation.y) * 200); r.back = B.hit(b.unit, 5); return r; });
+    await shot('christmas-3-general', [-60, 330, -150], [150, 200, 60]);
+    check('christmas: the General is lacquer until his arm is off and a golden walnut stands in his open mouth, and then only from the front', nut.body === 0 && nut.arm === 50 && nut.phase === 1 && nut.still === 0 && nut.held && nut.jammed === 2 && nut.front === 50 && nut.back === 0, nut);
+    const over = await page.evaluate(() => { const g = B.T.boss().unit.group; B.hold([g.position.x + Math.sin(g.rotation.y) * 200, 180, g.position.z + Math.cos(g.rotation.y) * 200], 0.1); B.hit(B.T.boss().unit, 9999); B.run(1); return { done: B.T.run.done, left: B.airUnits.length }; });
+    check('christmas: the mission ends with him', over.done && over.left === 0, over);
+    await page.context().close();
+    for (const draw of ['rescue,fire,general', 'presents,candles,cat']) {
+        const p = await open('christmas', undefined, draw), r = await p.evaluate(flyHeli, { limit: 420 }), left = await p.evaluate(async () => (await import('/src/entities/registry.js')).airUnits.length);
+        check(`christmas: the scripted pilot finishes ${draw}`, r.done && r.stars >= 2 && !left, r); await p.context().close();
+    }
+}
+
+const CHAINS = { bathroom, attic, workshop, kitchen, treehouse, classroom, fort, garden, planetarium, lake, deep: () => Promise.all([deep(), glove()]), christmas }, only = process.argv.find(a => a.startsWith('--only='))?.slice(7).split(',');
+await Promise.all(Object.entries(CHAINS).filter(([place]) => !only || only.includes(place)).flatMap(([place, chain]) => [...(place === 'christmas' ? [] : [guard(`${place} mission`, mission(place, place === 'classroom' ? 2 : 3))]), guard(`${place} chain`, chain()), ...(['fort', 'garden', 'planetarium'].includes(place) ? [guard(`${place} craft`, craft(place))] : [])]));
 check('no page errors', !errors.length, errors.length ? errors.slice(0, 5) : undefined);
 await browser.close();
 console.log(failures ? `${failures} failed` : 'all passed');

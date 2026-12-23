@@ -7,6 +7,7 @@ import { _sv1 } from '../core/scratch.js';
 import { _playCollectCyan, _playCollectGreen, _playCollectYellow, _playPlayerHit } from '../audio.js';
 import { hpElement, scoreElement } from '../ui/dom.js';
 import { plane, planePartBoxes, planeSphereRadius } from '../player/plane.js';
+import { vehicle } from '../player/vehicle.js';
 import { airUnits, bullets, collectibles, enemies, enemyBullets, groundUnits, markers, obstacles } from '../entities/registry.js';
 import { constellations, corridors } from '../entities/names.js';
 import { _gridBuild, _gridQuery } from './spatialGrid.js';
@@ -67,7 +68,7 @@ const bulletDistSq = (b, c) => b.prevPosition ? segmentDistSq(b.prevPosition, b.
 
 // Return a player bullet to the pool
 export function removeBullet(b, index) {
-    scene.remove(b); _playerBulletPool.push(b); bullets.splice(index, 1);
+    scene.remove(b); if (!b.own) _playerBulletPool.push(b); bullets.splice(index, 1);
 }
 
 // The last hostile ace whose bullet or missile hit the player: { callsign, at } (at = state._gameElapsed, frames)
@@ -111,10 +112,28 @@ const PLANE_POINTS = [[0, 0, 0, 1.4], [0, 0, 3.2, 0.8], [0, 0.4, -2.4, 0.8], [0,
 const _planePts = PLANE_POINTS.map(([, r]) => [new THREE.Vector3(), r]);
 const AIR_REFRESH_SQ = 600 * 600;  // air units nearer than this get fresh world matrices each collision pass
 const PLANE_REACH = planeSphereRadius * 4; // the plane's part boxes all lie within this of its position (wingspan)
+const _ownPts = new WeakMap(); // a vehicle's body, as spheres in the world
 function planePoints() {
     plane.updateMatrixWorld();
+    const v = vehicle();
+    if (v) {
+        if (!_ownPts.has(v)) _ownPts.set(v, v.points.map(([, , , r]) => [new THREE.Vector3(), r]));
+        const pts = _ownPts.get(v);
+        v.points.forEach(([x, y, z], i) => pts[i][0].set(x, y, z).applyMatrix4(plane.matrixWorld));
+        return pts;
+    }
     PLANE_POINTS.forEach(([local], i) => _planePts[i][0].copy(local).applyMatrix4(plane.matrixWorld));
     return _planePts;
+}
+const _push = new THREE.Vector3();
+let ramAt = -Infinity; // when running into a toy last cost health (state._gameElapsed)
+/** A vehicle ran into a toy: its own answer (player/vehicle.js `touch`), else both are shoved apart and it hurts a little. */
+function ram(v, au) {
+    if (v.touch?.(au)) return;
+    _push.subVectors(plane.position, au.group.position).setY(0);
+    if (_push.lengthSq() < 1) _push.set(1, 0, 0);
+    _push.normalize(); plane.position.addScaledVector(_push, 1.2); v.velocity.addScaledVector(_push, Math.max(0, 0.5 - v.velocity.dot(_push)));
+    if (Math.abs(state._gameElapsed - ramAt) > 45) { ramAt = state._gameElapsed; damagePlayer(12, au.group.position); }
 }
 export function resolveCollisions() {
     // Held (world/solidWorld.js): between a world swap and its next placement the plane stands at the other world's coordinates —
@@ -317,6 +336,7 @@ export function resolveCollisions() {
     if (!state.isGameOver && !protectedSpawn) {
         for (const au of airUnits) {
             if (au.hp > 0 && pointsHit(au.group, planePts)) { // nose, tail, fin and wingtips against its real shape
+                if (vehicle()) { ram(vehicle(), au); if (state.isGameOver || state._playerDown) break; continue; } // shoved apart, or whatever it does
                 // Direct impact: the other aircraft goes down too (a proxy is owned elsewhere: tell its owner)
                 if (au.proxy) au.proxy.ram?.();
                 else if (au.isBoss || au.isBossPart) { /* a boss shrugs it off */ }
@@ -329,7 +349,8 @@ export function resolveCollisions() {
     if (!state.isGameOver) {
         for (let i = enemyBullets.length - 1; i >= 0; i--) {
             const b = enemyBullets[i];
-            if (plane.position.distanceToSquared(b.position) < (planeSphereRadius + b.userData.collisionRadius) ** 2) {
+            const near = vehicle() ? planePts.some(([c, r]) => c.distanceToSquared(b.position) < (r + b.userData.collisionRadius) ** 2) : plane.position.distanceToSquared(b.position) < (planeSphereRadius + b.userData.collisionRadius) ** 2;
+            if (near) {
                 createExplosion(b.position, 0.3); // small impact spark
                 scene.remove(b); _enemyBulletPool.push(b); enemyBullets.splice(i, 1);
                 if (state.flareTimer > 0) continue; // flares deflect bullets

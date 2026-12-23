@@ -31,6 +31,7 @@ const clock = { every: [1, 1], play(t) { const f = tock++ % 2 ? 1900 : 2300; chi
 const drip = { every: [1.6, 6], play(t) { const f = fxRange(700, 1300); chirp(t, [[0, f], [0.03, f * 0.8], [0.09, f * 1.9]], 0.035, side(), fxRandom() < 0.3 ? [0, 0.17] : [0]); } };
 const beeps = { every: [6, 15], play(t) { const f = fxRange(900, 1500); chirp(t, [[0, f], [0.05, f]], 0.008, -0.5, [0, 0.09, 0.21].slice(0, 1 + Math.floor(fxRandom() * 3))); } };
 const creak = { every: [7, 18], play(t) { const f = fxRange(150, 260); chirp(t, [[0, f], [0.25, f * 1.3], [0.5, f * 0.9]], 0.03, side()); } };
+const moan = { every: [9, 20], play(t) { const f = fxRange(70, 120); chirp(t, [[0, f], [0.9, f * 1.7], [2.2, f * 0.8]], 0.05, side()); } }; // something large, far away
 
 const PLACES = {
     islands: { beds: ['surf', 'crickets'], mix: ({ low, water, night }) => [0.13 * low * water, night ? 0.02 * low * (1 - water) : 0] },
@@ -46,6 +47,11 @@ const PLACES = {
     fort: { beds: ['room', 'computer'], mix: () => [0.03, 0.012], now: [clock, creak] },
     garden: { beds: ['wind', 'crickets'], mix: () => [0.02, 0.03], now: [creak] },
     planetarium: { beds: ['room', 'computer'], mix: () => [0.025, 0.014], now: [creak] },
+    lake: { beds: ['wind', 'surf'], mix: () => [0.014, 0.05], now: [birds, drip] },
+    deep: { beds: ['computer', 'room'], mix: () => [0.02, 0.03], now: [creak, drip, moan] },
+    christmas: { beds: ['room', 'wind'], mix: () => [0.03, 0.01], now: [clock] },
+    rug: { beds: ['room'], mix: () => [0.03], now: [clock, birds] },
+    cafe: { beds: ['room'], mix: () => [0.035], now: [clock, drip] },
     workshop: { beds: ['room'], mix: () => [0.035], now: [clock, creak] },
 };
 let beds = null, due = [], updateAt = 0;

@@ -13,6 +13,7 @@ import { scene } from '../../core/scene.js';
 import { SPARK, emit } from '../../effects/particles.js';
 import { banner } from '../hud.js';
 import { trigger } from '../triggers.js';
+import { cardboardShuttle } from '../crafts/cardboard.js';
 import { buildFort } from './fortLook.js';
 import { FORT, FUSE, LIVING_ROOM as map, ROCKET } from './fortMap.js';
 import { createFort, martianWays, spawnMartians, spawnTitan } from './fortPlay.js';
@@ -77,7 +78,7 @@ function launch(stage, { run }) {
 }
 
 export default {
-    map, build: buildFort, stages: { build, launch, boss: bossStage(run => { const fort = fortOf(run); fort.settle(); fort.launch(); }) },
+    map, craft: cardboardShuttle, build: buildFort, stages: { build, launch, boss: bossStage(run => { const fort = fortOf(run); fort.settle(); fort.launch(); }) },
     bosses: { titan: { name: 'TITAN 3000', title: 'batteries not included', make: () => spawnTitan(current) } },
     step(dt, s, run) { fortOf(run).step(s); },
     downs: (p, r, run) => run.room.fort?.blocks(p, r) ?? false,

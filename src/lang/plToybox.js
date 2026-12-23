@@ -8,7 +8,7 @@ const plates = n => count(n, 'płytę', 'płyty', 'płyt');
 const TREASURE = { latarka: ['latarkę', 'latarki', 'latarką'], proca: ['procę', 'procy', 'procą'], budzik: ['budzik', 'budzika', 'budzikiem'] };
 const loot = (what, form) => TREASURE[what]?.[form] ?? what;
 /** What is carried in the fetching stages. */
-const CARGO = { kartridż: ['kartridż', 'kartridżem'] };
+const CARGO = { kartridż: ['kartridż', 'kartridżem'], klocek: ['klocek'], skarpetka: ['skarpetkę'], 'klucz płaski': ['klucz płaski'] };
 const cargo = (what, form) => CARGO[what]?.[form] ?? what;
 const POT = { red: 'CZERWONYM', blue: 'NIEBIESKIM', green: 'ZIELONYM', steel: 'STALOWYM' };
 const POT_NEXT = { red: 'czerwony', blue: 'niebieski', green: 'zielony', steel: 'stalowy' };
@@ -37,7 +37,7 @@ export const TOYBOX = {
     '{0} of 3 stars within reach': 'W zasięgu gwiazdki: {0} z 3', '{0} for {1}': '{0} jeszcze {1}', '★ is yours': '★ już jest twoja',
     '{0} of 3 stars': 'Gwiazdki: {0} z 3',
     '{0} points · {1}{2}': (n, time, best) => `${count(n, 'punkt', 'punkty', 'punktów')} · ${time}${best}`, '· new best': '· nowy rekord', ' · new best': ' · nowy rekord',
-    '{0} points · ★★★ only within five minutes': '{0} punktów · ★★★ tylko w ciągu pięciu minut', '★★ from {0}': '★★ od {0}', '★★★ from {0}': '★★★ od {0}',
+    '{0} points · ★★★ only within {1}': '{0} punktów · ★★★ tylko w czasie do {1}', '★★ from {0}': '★★ od {0}', '★★★ from {0}': '★★★ od {0}',
     'All three stars!': 'Wszystkie trzy gwiazdki!', 'Next: {0}': 'Dalej: {0}', 'Fly it again': 'Leć jeszcze raz',
     '{0}. {1}': '{0}. {1}', '{0}: done!': '{0}: gotowe!', 'Hidden toy {0}/{1}': 'Ukryta zabawka {0}/{1}', '+{0} points': n => `+${count(n, 'punkt', 'punkty', 'punktów')}`,
     '{0} / target {1}': '{0} / cel {1}', 'Hidden toys': 'Ukryte zabawki', 'Crashes': 'Kraksy',

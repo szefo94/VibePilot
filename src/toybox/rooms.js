@@ -8,6 +8,7 @@
  *       build(arena, map),      → { group, blades }: what it looks like (default: the solids in their colours)
  *       step(dt, s, run),       every simulation step from first to last, whatever the stage: a rising water level, a lamp
  *       downs(p, r, run),       is a sphere of radius r at p in something deadly that is not one of the solids?
+ *       craft(),                what the player flies here instead of the jet (player/craft.js)
  *       stages, bosses }        kinds of its own beside those of stages.js and bosses.js
  *   All but `map` are optional. `run` (index.js) is the same object for all of them: a room may keep its own state on run.room.
  */
@@ -21,4 +22,9 @@ export const ROOMS = {
     fort: () => import('./rooms/fort.js'),
     garden: () => import('./rooms/garden.js'),
     planetarium: () => import('./rooms/planetarium.js'),
+    rug: () => import('./rooms/rug.js'),
+    lake: () => import('./rooms/lake.js'),
+    deep: () => import('./rooms/deep.js'),
+    christmas: () => import('./rooms/christmas.js'),
+    cafe: () => import('./rooms/cafe.js'),
 };

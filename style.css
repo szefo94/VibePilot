@@ -861,6 +861,7 @@ body:has(#settings-dialog:not([hidden])) #paused { visibility: hidden; }
 .place-icon { font-size: 34px; line-height: 1.2; text-shadow: none; }
 .place-stars { color: #ffd23a; font-size: 20px; letter-spacing: 3px; line-height: 1; }
 @media (min-width: 900px) and (min-height: 501px) and (max-height: 900px) { .place-list { width: min(1150px, 96vw); gap: 6px; margin-top: 4px; } .place-card { width: 154px; padding: 4px 6px; } .place-icon { font-size: 26px; } .place-stars { font-size: 16px; } } /* a laptop: seven in a row, so that the title and the map switch stay on screen */
+@media (min-width: 1260px) and (min-height: 501px) and (max-height: 900px) { .place-list { width: 96vw; max-width: 1230px; } .place-card { width: 130px; padding: 4px; } } /* and nine in a row where they fit: seventeen places are two rows */
 @media (max-width: 560px) { .place-list { gap: 5px; } .place-card { width: 30vw; } }
 @media (max-height: 500px) { .place-list { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; padding-bottom: 4px; } .place-card { flex: 0 0 150px; } } /* a phone on its side: one row to swipe */
 /* The start menu's steps (ui/startFlow.js): map → mode → fly. A room page shows only the last (.start-locked). */
@@ -1246,6 +1247,10 @@ body.touch #quest-comms .qc-face { width: 62px; height: 71.9px; }
 #first-flight-hint ul { grid-column: 1 / -1; grid-row: 2; margin: 0; padding: 0; list-style: none; }
 #first-flight-hint button { grid-column: 2; grid-row: 1; padding: 1px 10px; font: inherit; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer;
     color: var(--hud-primary); background: rgba(0, 30, 16, 0.9); border: 1px solid var(--hud-border-bright); text-shadow: var(--text-glow); }
+/* While the game holds the mouse there is nothing to click with: the panel names the key instead (pinned, it goes by its own key) */
+body.mouse-held #first-flight-hint button { font-size: 0; }
+body.mouse-held #first-flight-hint button::after { content: 'Enter'; font-size: 11px; }
+body.mouse-held #first-flight-hint.pinned button { visibility: hidden; }
 #first-flight-hint button:hover { background: rgba(0, 255, 136, 0.18); }
 /* phones: smaller, in the free column of the screen — under the objective line, right of the left stick (and the
    minimap above it), short of the weapon row (four 50px buttons, LASER 58px, four 8px gaps). It grows downwards;
@@ -1269,3 +1274,12 @@ body.touch #first-flight-hint button { font-size: 10px; }
 @media (max-height: 760px) { #first-flight-hint.pinned ul { columns: 2; column-gap: 18px; } #first-flight-hint.pinned li { break-inside: avoid; } }
 body.touch #first-flight-hint.pinned { left: var(--ffh-left); }
 body.touch #first-flight-hint.pinned ul { columns: 1; }
+
+/* Where a vehicle's gun points (player/drive.js) */
+#vehicle-sight { position: fixed; width: 26px; height: 26px; transform: translate(-50%, -50%); pointer-events: none; z-index: 99; border: 1.5px solid rgba(232, 255, 244, 0.8); border-radius: 50%; box-shadow: 0 0 6px rgba(0, 0, 0, 0.5); }
+#vehicle-sight::after { content: ''; position: absolute; left: 50%; top: 50%; width: 3px; height: 3px; margin: -1.5px; border-radius: 50%; background: #e8fff4; }
+#vehicle-sight[hidden], body.menu-open #vehicle-sight, .ammo-row[hidden], #touch-controls button[hidden] { display: none; }
+/* How the plane pitches, rolls and yaws: nothing to do with a vehicle */
+body.own-vehicle #motion-indicator { display: none; }
+/* The moment between two craft (toybox/index.js) */
+#toybox-fade { position: fixed; inset: 0; z-index: 98; background: #04121a; opacity: 0; pointer-events: none; }

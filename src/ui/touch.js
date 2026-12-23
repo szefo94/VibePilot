@@ -44,6 +44,7 @@
 import { tr } from '../core/i18n.js';
 import { state } from '../state.js';
 import { throttleTop } from '../player/flightMode.js';
+import { onBoard, vehicle } from '../player/vehicle.js';
 import { onSettingChange, overrideForSession, setSetting, settings } from '../core/settings.js';
 import { controls, onControlsChange, setControls, touchPreset, touchTune } from '../controls/controls.js';
 import { TOUCH_LIMITS, TOUCH_PRESETS } from '../controls/schema.js';
@@ -56,7 +57,7 @@ import { tryDeployFlares, tryDropBomb, tryDropNapalm, tryFireMissile } from '../
 import { togglePause } from '../game/session.js';
 import { showNotification } from './notifications.js';
 
-export const touchAxes = { pitch: 0, roll: 0, yaw: 0, throttleUp: 0, throttleDown: 0, shoot: false };
+export const touchAxes = { push: 0, pitch: 0, roll: 0, yaw: 0, throttleUp: 0, throttleDown: 0, shoot: false };
 
 const WHEEL_TRAVEL = 56;      // px — knob travel from the centre, at button size 1
 const SMALL_STICK = 110 / 150; // Hybrid's small stick against a full wheel (style.css .tc-small)
@@ -78,7 +79,7 @@ const TILT_NOTICE = Object.freeze({
 });
 // tilt: { g, ref, samples, pitch, roll, source, by, deadzone, since, silent } while the motion sensor is read
 let enabled = false, tilt = null, laserButton = null;
-let root = null, boost = false, autoThrottleOn = false; // the overlay element · BOOST held · automatic throttle may run
+let root = null, boost = false, sink = false, autoThrottleOn = false; // the overlay element · BOOST held · automatic throttle may run
 let overlay = 'arcade', settled = false;                // the preset being flown · the page has finished loading its modules
 const noticed = new Set();                              // TILT_NOTICE reasons already shown on this page
 const _stick = [0, 0], _throttle = { up: 0, down: 0 };  // scratch for the shaping helpers (no per-frame garbage)
@@ -161,6 +162,7 @@ function enable() {
     syncDayNight();
     buildTouchSettings();
     applyPreset();
+    onBoard(labelButtons); labelButtons(vehicle());
     window.addEventListener('resize', applyScale); // a turned or resized phone: the size that fits changes (nothing is let go)
     window.addEventListener('orientationchange', applyScale);
     onControlsChange(applyPreset);
@@ -189,6 +191,10 @@ function enable() {
         b.addEventListener('touchstart', e => { e.preventDefault(); tap(b.dataset.tap, b); }, { passive: false });
         b.addEventListener('click', () => tap(b.dataset.tap, b));
     }
+    // A vehicle that hovers sinks while this one is held, as it climbs on BOOST (player/vehicle.js)
+    const down = root.querySelector('[data-tap="flare"]'), sinks = on => { sink = on && vehicle()?.sticks === 'hover'; down.classList.toggle('held', sink); };
+    down.addEventListener('touchstart', () => sinks(true), { passive: true });
+    for (const end of ['touchend', 'touchcancel']) down.addEventListener(end, () => sinks(false));
     // Fullscreen and motion access need a user activation, which browsers grant on touchend/click, not touchstart
     for (const b of root.querySelectorAll('[data-activate]')) {
         b.addEventListener('touchend', e => { e.preventDefault(); activate(b.dataset.activate, b); }, { passive: false });
@@ -199,17 +205,25 @@ function enable() {
     document.addEventListener('fullscreenchange', () => root.querySelector('[data-activate="fullscreen"]').setAttribute('aria-pressed', String(!!document.fullscreenElement)));
 }
 
+const JET_LABELS = { shoot: 'GUN', missile: 'MSL', flare: 'FLR', bomb: 'BOMB', napalm: 'NAP', laser: 'LASER', boost: 'BOOST' };
+/** The buttons of what is driven (player/vehicle.js `labels`): one without a label is hidden. */
+function labelButtons(v) {
+    const labels = v ? v.labels ?? {} : JET_LABELS;
+    root.toggleAttribute('data-vehicle', !!v);
+    for (const b of root.querySelectorAll('.tc-weapons button, .tc-boost')) { const text = labels[b.dataset.hold ?? b.dataset.tap]; b.hidden = !text; if (text) b.textContent = tr(text); }
+}
+
 /** Let go of everything held: both wheels (or the stick), BOOST and GUN. */
 function releaseAll() {
     for (const w of Object.values(wheels)) w.release();
-    touchAxes.shoot = false; boost = false;
+    touchAxes.shoot = boost = sink = false;
     for (const b of root.querySelectorAll('[data-hold]')) b.classList.remove('held');
 }
 
 function tap(action, button) {
     if (action === 'pause') { togglePause(); return; }
     if (action === 'daynight') { setSetting('timeOfDay', settings.timeOfDay === 'night' ? 'day' : 'night'); return; } // the glyph follows the setting (syncDayNight)
-    if (action === 'laser') { aimingLaser.visible = !aimingLaser.visible; button.setAttribute('aria-pressed', String(aimingLaser.visible)); return; }
+    if (action === 'laser' && !vehicle()) { aimingLaser.visible = !aimingLaser.visible; button.setAttribute('aria-pressed', String(aimingLaser.visible)); return; }
     if (!flying()) return;
     if (action === 'missile') tryFireMissile();
     else if (action === 'flare') tryDeployFlares();
@@ -490,9 +504,9 @@ function toggleTilt(button) {
     });
 }
 
-/** Automatic throttle (Arcade stick, Tilt): hold the cruise speed; BOOST is full throttle. */
+/** Automatic throttle (Arcade stick, Tilt): hold the cruise speed; BOOST is full throttle. A vehicle stands still without it. */
 function cruiseThrottle() {
-    if (boost) { _throttle.up = 1; _throttle.down = 0; }
+    if (boost || vehicle()) { _throttle.up = boost ? 1 : 0; _throttle.down = sink ? 1 : 0; }
     else if (autoThrottleOn) autoThrottle(state.speed, throttleTop(), _throttle);
     else _throttle.up = _throttle.down = 0;
     touchAxes.throttleUp = _throttle.up; touchAxes.throttleDown = _throttle.down;
@@ -511,7 +525,7 @@ export function updateTouchAxes() {
         const tune = touchTune('arcade'), stick = wheels.left;
         stickRadial(stick.x, stick.y, tune.deadzone, tune.sensitivity, _stick);
         touchAxes.pitch = _stick[1] * (tune.invert ? -1 : 1);
-        touchAxes.roll = _stick[0];
+        touchAxes.roll = _stick[0]; touchAxes.push = -_stick[1];
         touchAxes.yaw = coordinatedYaw(touchAxes.roll);
         cruiseThrottle();
         return;
@@ -520,7 +534,7 @@ export function updateTouchAxes() {
         // The phone is the stick: its tilt away from the reference steers pitch and roll
         const tune = touchTune(overlay);
         touchAxes.pitch = clamp1(tilt.pitch * tune.sensitivity) * (tune.invert ? -1 : 1);
-        touchAxes.roll = clamp1(tilt.roll * tune.sensitivity);
+        touchAxes.roll = clamp1(tilt.roll * tune.sensitivity); touchAxes.push = clamp1(tilt.pitch * tune.sensitivity);
         if (overlay === 'tilt') { touchAxes.yaw = coordinatedYaw(touchAxes.roll); cruiseThrottle(); return; } // the throttle looks after itself
         // Hybrid: the small stick under the right thumb — right = yaw right, up = more throttle
         const stick = wheels.right, throttle = axis(-stick.y, tune.deadzone, tune.sensitivity);
@@ -533,7 +547,7 @@ export function updateTouchAxes() {
     const tune = touchTune('pro'), invert = tune.invert ? -1 : 1, v = {};
     layout().forEach((name, i) => { const [wheel, dir] = SLOTS[i], w = wheels[wheel]; v[name] = axis(dir === 'y' ? -w.y : w.x, tune.deadzone, tune.sensitivity); });
     touchAxes.pitch = (tilt ? clamp1(tilt.pitch) : -v.pitch) * invert;
-    touchAxes.roll = tilt ? clamp1(tilt.roll) : v.roll;
+    touchAxes.roll = tilt ? clamp1(tilt.roll) : v.roll; touchAxes.push = tilt ? clamp1(tilt.pitch) : v.pitch;
     touchAxes.yaw = clamp1(-v.yaw - (tilt ? touchAxes.roll * TILT.yawMix : 0));
     touchAxes.throttleUp = Math.max(0, v.throttle);
     touchAxes.throttleDown = Math.max(0, -v.throttle);

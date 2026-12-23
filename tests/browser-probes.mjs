@@ -4335,7 +4335,7 @@ const probes = {
             const pad = window.__pads[0], box = document.getElementById('settings-pad');
             if (pad) pad.axes = [...axes];
             pollGamepad();
-            const out = { ..._gpAxes };
+            const out = { ..._gpAxes }; delete out.push; // (push is the same stick, for vehicles: no setting turns it round)
             if (pad) pad.axes = [0, 0, 0, 0];
             pollGamepad();
             const q = sel => box.querySelector(sel);
@@ -5019,7 +5019,7 @@ const probes = {
         await page.keyboard.up('ArrowUp');
         await seenByFrames(page, `state => state._gameElapsed > ${flying.elapsed}`);
         const later = await look();                      // … and the game was never paused for it
-        await page.click('#first-flight-hint button');
+        await page.keyboard.press('Enter');              // the game holds the mouse by now: the panel names the key
         const gone = await look();
         await page.reload({ waitUntil: 'load' });
         await arm();

@@ -13,6 +13,7 @@ import { plane } from '../../player/plane.js';
 import { state } from '../../state.js';
 import { banner } from '../hud.js';
 import { cargo, trigger } from '../triggers.js';
+import { giftShopShuttle } from '../crafts/shuttle.js';
 import { buildPlanetarium } from './planetariumLook.js';
 import { HALL, PLANETS, PLANETARIUM as map, SUN } from './planetariumMap.js';
 import { planet } from './planetariumModels.js';
@@ -66,7 +67,7 @@ function meteors(stage, { run }) {
 }
 
 export default {
-    map, build: buildPlanetarium, stages: { orrery, meteors, boss: bossStage(run => { hallOf(run); }) },
+    map, craft: giftShopShuttle, build: buildPlanetarium, stages: { orrery, meteors, boss: bossStage(run => { hallOf(run); }) },
     bosses: { nova: { name: 'PROFESSOR NOVA', title: 'knows every star by name', make: () => spawnNova(current) } },
     step(dt, s, run) { const hall = hallOf(run); hall.step(s); if (!state._playerDown) hall.drag(plane.position, s); },
     downs: (p, r, run) => run.room.hall?.hits(p, r) ?? false,

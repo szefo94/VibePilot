@@ -118,6 +118,14 @@ export function _playGunShot() {
     });
 }
 
+/** The guns of the toy craft (player/craft.js): a cork, a tin ray gun with a falling whistle, a glassy double blip. */
+const TOY_GUN = {
+    cork(t, k) { burst(t, 'bandpass', 1500 * k, 420 * k, 1.6, 0.16, 0.045); return sweep(t, 'sine', 640 * k, 210 * k, 0.045, 0.2, 0.08); },
+    ray(t, k) { sweep(t, 'square', 1750 * k, 260 * k, 0.11, 0.045, 0.13); return sweep(t, 'triangle', 2300 * k, 330 * k, 0.12, 0.13, 0.14); },
+    glass(t, k) { sweep(t, 'sine', 1320 * k, 880 * k, 0.07, 0.13, 0.1); return sweep(t + 0.028, 'triangle', 1980 * k, 990 * k, 0.07, 0.07, 0.1); },
+};
+export function _playToyGun(kind) { play(t => TOY_GUN[kind](t, fxRange(0.93, 1.07))); }
+
 export function _playKeyClick() {
     play(t => {
         const src = noiseSource(0.04, 8);
@@ -358,6 +366,16 @@ export function playRebirth() {
 export function playScreech(kind) {
     counted('screech');
     play(t => (kind === 'squid' ? sweep(t, 'sawtooth', 620, 180, 0.25, 0.1, 0.3) : sweep(t, 'sawtooth', 1900, 850, 0.22, 0.09, 0.3)));
+}
+
+/** The cat (toybox/rooms/christmasBosses.js): 'meow', 'hiss' or 'purr'. */
+export function playCat(kind) {
+    soundCounts[kind] = (soundCounts[kind] ?? 0) + 1;
+    play(t => {
+        if (kind === 'hiss') return burst(t, 'highpass', 2600, 4200, 0.8, 0.16, 0.5);
+        if (kind === 'purr') { let end = t; for (let i = 0; i < 40; i++) end = sweep(t + i * 0.045, 'sawtooth', 62, 48, 0.03, 0.07, 0.04); return end; }
+        sweep(t, 'sawtooth', 430, 760, 0.18, 0.06, 0.24); return sweep(t + 0.2, 'sawtooth', 760, 380, 0.34, 0.07, 0.4);
+    });
 }
 
 // --- Missile warning tone (ui/threatTone.js): 0 off · 1 slow beeps · 2 fast beeps · 3 solid tone ---

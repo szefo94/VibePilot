@@ -153,8 +153,14 @@ function keyNames(ctx) {
         return codes.length ? codeLabel(codes[0], ctx.layoutMap) : UNBOUND;
     };
 }
+/** The rows of a vehicle's own key list (player/vehicle.js `keys`): actions are written as the keys bound to them. */
+function vehicleRows(ctx) {
+    const key = keyNames(ctx), names = what => what.split(' ').map(a => (Object.hasOwn(ctx.keys ?? {}, a) ? key(a) : tr(a))).join(' ');
+    return ctx.vehicle.keys.map(([what, text]) => [names(what), text]);
+}
 /** Keyboard and mouse: the pilot's own keys. */
 function keyHint(ctx) {
+    if (ctx.vehicle) return [...vehicleRows(ctx).slice(0, 5).map(([k, text]) => `${k}  ${tr(text)}`), tr`Esc pause · ${keyNames(ctx)('keyList')} all keys`];
     const key = keyNames(ctx), pair = (a, b) => `${key(a)}/${key(b)}`;
     const lines = [
         tr`${pair('pitchUp', 'pitchDown')} pitch · ${pair('rollLeft', 'rollRight')} roll`,
@@ -177,6 +183,8 @@ function keyHint(ctx) {
 export function keyTable(ctx) {
     const c = ctx !== null && typeof ctx === 'object' ? ctx : {}, key = keyNames(c), pair = (a, b) => `${key(a)} ${key(b)}`;
     const { arcade = false, toybox = false, online = false, mouseSteering = false } = c;
+    if (c.vehicle) return [...vehicleRows(c), [key('camera'), 'Camera distance'], [key('radar'), 'Radar range'], [key('dayNight'), 'Day / night'], [key('mute'), 'Sound on / off'],
+        [key('keyList'), 'Show / hide this list'], ['Esc', 'Pause, settings, own keys']].map(([keys, what]) => [keys, tr(what)]);
     return [
         [pair('pitchUp', 'pitchDown'), 'Nose up / down'],
         [pair('rollLeft', 'rollRight'), arcade ? 'Lean and turn' : 'Roll left / right'],
@@ -272,6 +280,7 @@ function padHint(ctx) {
  *   keys           the key bindings (schema.js `keys` shape: action → code list)                   — kbm
  *   layoutMap      the browser's keyboard layout map, when it has one (keymap.js codeLabel)        — kbm
  *   mouseSteering  true while mouse steering is on: adds the mouse line                             — kbm
+ *   vehicle        what is driven in place of the plane (player/vehicle.js): its keys, touchHint, padHint
  *   arcade, toybox, online   as for keyTable                                                        — kbm
  *   preset         the phone preset being flown; an unknown name reads as the Arcade stick          — touch
  *   wheels         the Pro wheels' axes, "left ↕,left ↔,right ↕,right ↔" (settings.touchWheels)    — touch
@@ -283,6 +292,8 @@ function padHint(ctx) {
 export function hintLines(kind, ctx) {
     const c = ctx !== null && typeof ctx === 'object' ? ctx : {};
     if (kind === 'kbm') return keyHint(c).map(line => tr(line));
+    if (c.vehicle && kind === 'touch') return [...(c.vehicle.touchHint ?? []), HINT_TOUCH_PAUSE].map(line => tr(line));
+    if (c.vehicle && kind === 'pad') return [...(c.vehicle.padHint ?? []), 'Menu: pause'].map(line => tr(line));
     if (kind === 'touch') return touchHint(c).map(line => tr(line));
     if (kind === 'pad') return padHint(c).map(line => tr(line));
     return [];

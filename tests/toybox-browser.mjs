@@ -6,10 +6,12 @@
 // same on every run and does not depend on how fast this machine draws.
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright-core';
+import { flyHeli } from './helpers/heliPilot.mjs';
+import { driveMission } from './helpers/toyboxDriver.mjs';
 import { flyMission } from './helpers/toyboxPilot.mjs';
 import { PLACES } from '../src/toybox/catalog.js';
 
-const shots = process.argv.find(a => a.startsWith('--shots='))?.slice(8), PORT = 8791, BASE = `http://localhost:${PORT}/index.html`;
+const shots = process.argv.find(a => a.startsWith('--shots='))?.slice(8), PORT = Number(process.env.TEST_PORT ?? 8791), BASE = `http://localhost:${PORT}/index.html`;
 const server = spawn(process.execPath, ['scripts/serve.mjs'], { env: { ...process.env, PORT: String(PORT) }, stdio: 'ignore' });
 process.on('exit', () => server.kill());
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -58,9 +60,11 @@ async function menu() {
 async function mission(place) {
     const page = await open(`toybox=${place}&seed=5&autostart`);
     await page.evaluate(() => { window.__hold = true; });
-    const r = await page.evaluate(flyMission, { limit: 900, skill: 0.7 });
+    if (place === 'cafe') { await page.evaluate(flyHeli, { limit: 300, tasks: 1, cruise: 410 }); await page.evaluate(driveMission, { limit: 600, skill: 0.7 }); } // (three vehicles; the jet's part is what is left)
+    const r = await page.evaluate({ christmas: flyHeli, rug: driveMission }[place] ?? flyMission, { limit: 900, skill: 0.7 });
     check(`${place}: the scripted pilot finishes the mission`, r.done && r.stars >= 1, r);
-    check(`${place}: the boss went through every phase`, r.log.filter(([k]) => k.startsWith(`${r.times.length - 1}.`)).length === (r.boss?.[2] ?? 1), r.log);
+    // (the tank's driver keeps no log of phases: tests/toybox-tank-browser.mjs and toybox-cafe-browser.mjs check them)
+    if (!['rug', 'cafe'].includes(place)) check(`${place}: the boss went through every phase`, r.log.filter(([k]) => k.startsWith(`${r.times.length - 1}.`)).length === (r.boss?.[2] ?? 1), r.log);
     const end = await page.evaluate(async () => {
         const { simulate } = await import('/src/game/simulation.js'), { state } = await import('/src/state.js');
         for (let i = 0; i < 300 && !state.isGameOver; i++) simulate(1);
@@ -188,7 +192,7 @@ async function switches() {
     const r = await debug(page, `async T => {
         const [{ simulate }, { plane }, { state }, { trigger }, { _gameOverPos }] = await Promise.all(['game/simulation.js', 'player/plane.js', 'state.js', 'toybox/triggers.js', 'player/camera.js'].map(m => import('/src/' + m)));
         const go = (at, n = 1) => { plane.position.copy(at); state.speed = 0.02; simulate(1); for (let i = 1; i < n; i++) simulate(1); }, V = THREE.Vector3, note = () => T.stage().note();
-        const { items, to } = T.map.stages[0], out = {};
+        const { items, to } = T.list[0], out = {};
         go(new V(...items[0]), 2); out.held = note();
         state._playerDown = true; T.run.down = 0.05; _gameOverPos.copy(plane.position); for (let i = 0; i < 6; i++) simulate(1); // a wreck loses it
         out.lost = note();
@@ -217,7 +221,7 @@ async function layout(tag, context, place) {
     const page = await open(`toybox=${place}&seed=5&autostart&invulnerable`, { context });
     await page.evaluate(() => localStorage.setItem('vibepilot_first_flight', '1'));
     // To the boss at once: the fullest screen a mission has
-    await debug(page, 'T => { while (T.run.task < T.map.stages.length - 1) T.skip(); }');
+    await debug(page, 'T => { while (T.run.task < T.list.length - 1) T.skip(); }');
     await page.click('#first-flight-hint button', { timeout: 2000 }).catch(() => {});
     await wait(3200);
     const rects = await page.evaluate(() => Object.fromEntries(['#toybox-hud', '#boss-frame', '#ammo-hud', '#minimap-container', '#touch-controls [data-tap="missile"]', '#touch-controls [data-tap="bomb"]'].map(s => { const el = document.querySelector(s), r = el?.getBoundingClientRect(); return [s, r && r.width && getComputedStyle(el).display !== 'none' ? { left: r.left, right: r.right, top: r.top, bottom: r.bottom } : null]; })));
@@ -230,8 +234,10 @@ async function layout(tag, context, place) {
 // (the MSL and BOMB buttons of the phone reach towards the middle: the boss's bar must stay clear of them)
 const phone = { viewport: { width: 800, height: 360 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
 const guard = (name, job) => job.catch(e => check(name, false, String(e.message ?? e).slice(0, 400)));
-await Promise.all([guard('menu', menu()), guard('crashes', crashes()), guard('switches', switches()), guard('weapons', weapons()), guard('hose', gardenHose()), ...PLACES.map(({ id: p }) => guard(p, mission(p)))]);
-await Promise.all([guard('desktop', layout('desktop', { viewport: { width: 1280, height: 720 } }, 'room')), guard('phone', layout('phone', phone, 'sandbox'))]);
+const only = process.argv.find(a => a.startsWith('--only='))?.slice(7).split(','); // --only=menu,room   just these parts
+const parts = { menu, crashes, switches, weapons, hose: gardenHose, ...Object.fromEntries(PLACES.map(({ id }) => [id, () => mission(id)])) };
+await Promise.all(Object.entries(parts).filter(([name]) => !only || only.includes(name)).map(([name, part]) => guard(name, part())));
+if (!only) await Promise.all([guard('desktop', layout('desktop', { viewport: { width: 1280, height: 720 } }, 'room')), guard('phone', layout('phone', phone, 'sandbox'))]);
 check('no page errors', !errors.length, errors.length ? errors.slice(0, 5) : undefined);
 await browser.close();
 console.log(failures ? `${failures} failed` : 'all passed');

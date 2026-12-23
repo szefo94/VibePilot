@@ -13,6 +13,7 @@ import { plane } from '../../player/plane.js';
 import { state } from '../../state.js';
 import { banner } from '../hud.js';
 import { trigger } from '../triggers.js';
+import { firefly } from '../crafts/firefly.js';
 import { buildGarden } from './gardenLook.js';
 import { GARDEN, NIGHT_GARDEN as map } from './gardenMap.js';
 import { createGarden, spawnMother, spawnSaucers, spawnTeapot } from './gardenPlay.js';
@@ -71,7 +72,7 @@ function herd(stage, { run }) {
 }
 
 export default {
-    map, build: buildGarden, stages: { call, herd, boss: bossStage(run => { gardenOf(run); }) },
+    map, craft: firefly, build: buildGarden, stages: { call, herd, boss: bossStage(run => { gardenOf(run); }) },
     bosses: { mother: { name: 'THE MOTHER SAUCER', title: 'milk, two sugars, six cows', make: () => spawnMother(current) } },
     step(dt, s, run) { const garden = gardenOf(run); garden.step(s); if (!state._playerDown) garden.pull(plane.position, s); },
     downs: (p, r, run) => run.room.garden?.drowns(p, r) ?? false,

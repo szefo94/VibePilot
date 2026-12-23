@@ -19,6 +19,9 @@ import { drawMarks } from './effects/groundMarks.js';
 import { offSeed } from './core/offSeed.js';
 import { _sv1 } from './core/scratch.js';
 import { _steerCursorEl, enemyDistanceElement, groundDistanceElement, hpElement, markerDistanceElement, posXElement, posYElement, posZElement, rotBnkElement, rotHdgElement, rotPchElement } from './ui/dom.js';
+import { craft } from './player/craft.js';
+import { vehicle } from './player/vehicle.js';
+import { updateMotor } from './audio/motor.js';
 import { enemyArrow, groundTargetArrow, markerArrow, plane } from './player/plane.js';
 import { _fenceRegistry, _flagMeshes } from './entities/registry.js';
 import { updateEffects } from './effects/effects.js';
@@ -132,17 +135,20 @@ function animate(now = performance.now()) {
         perf.begin('effects'); updateEffects(dt); perf.end('effects'); // debris physics still runs on game over
     }
     perf.begin('debugBoxes'); updateDebugBoxes(); perf.end('debugBoxes');
-    updateEngineSound(state.speed / maxSpeed, !state.isGameOver && !state.isPaused && !splashActive && !state.awaitingStart, flightFeel);
+    const running = !state.isGameOver && !state.isPaused && !splashActive && !state.awaitingStart, driven = vehicle();
+    updateEngineSound(state.speed / maxSpeed, running && !driven, flightFeel, craft.now?.engine);
+    updateMotor(driven?.sound ?? null, driven?.rev, running && !state._playerDown);
     perf.begin('camera'); updateCamera(dt); perf.end('camera');
     perf.begin('cursor');
     // Decay steering cursor toward center when mouse is idle
-    if (settings.mouseSteering && !arcade()) {
+    if (settings.mouseSteering && !arcade() && !driven) {
         const _decay = Math.pow(1 - STEER_RETURN_DECAY, dt);
         state._mouseNDC.x *= _decay;
         state._mouseNDC.y *= _decay;
     }
     // Update steering cursor position (clamped to effective steering circle)
-    if (_steerCursorEl.style.display !== 'none' && arcade()) drawAim(_steerCursorEl, camera);
+    if (driven) _steerCursorEl.style.opacity = '0'; // it has a sight of its own (player/drive.js)
+    else if (_steerCursorEl.style.display !== 'none' && arcade()) drawAim(_steerCursorEl, camera);
     else if (_steerCursorEl.style.display !== 'none') {
         _steerCursorEl.style.opacity = '';
         let cx = state._mouseNDC.x, cy = state._mouseNDC.y;

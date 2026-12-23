@@ -8,6 +8,7 @@
  */
 import { groundLevel } from '../../config.js';
 import { HARD, SOFT } from '../../sim/solids.js';
+import { ALT, POOLS } from '../pools.js';
 
 const F = groundLevel;
 const box = (id, x, y, z, w, h, d, more) => ({ k: 'box', id, min: [x - w / 2, F + y, z - d / 2], max: [x + w / 2, F + y + h, z + d / 2], m: HARD, hidden: true, ...more });
@@ -36,8 +37,9 @@ export const KITCHEN = {
     starts: [[300, 420, -420, -0.6], [-420, 440, 240, 1.7], [380, 430, 330, -2]].map(([x, y, z, a]) => [x, F + y, z, a]),
     stages: [
         { kind: 'steam', points: 20, target: 45, why: 'You can hardly see the walls. Turn the kettle off, open the window, start the hood' },
+        { extra: POOLS.kitchen },
         { kind: 'soup', points: 40, target: 75, why: 'The pot whose lid jumps most boils over first. Shoot its knob' },
-        { kind: 'boss', points: 40, target: 95, why: 'It mixes with three tools: shoot them off', boss: { kind: 'mixer' } },
+        { from: [{ id: 'mixer', kind: 'boss', points: 40, target: 95, why: 'It mixes with three tools: shoot them off', boss: { kind: 'mixer' } }, ALT.kitchen.toaster] },
     ],
     fightFrom: 340, // the scripted pilot of the tests keeps above the table and the counter
     toys: [[120, 90, -60], [-430, 666, 555], [610, 460, -440]].map(([x, y, z]) => [x, F + y, z]),

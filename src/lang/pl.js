@@ -2,12 +2,17 @@
  * The Polish dictionary: English text → Polish (core/i18n.js tr). Split by where the texts are shown; one table here.
  * A text missing from it shows in English; tests/i18n.mjs lists the missing ones.
  */
+import { CHRISTMAS } from './plChristmas.js';
 import { FLIGHT } from './plFlight.js';
 import { GAME } from './plGame.js';
 import { MENUS } from './plMenus.js';
 import { NAMES } from './plNames.js';
 import { STORY } from './plStory.js';
 import { TOYBOX } from './plToybox.js';
+import { TOYBOX_POOL } from './plToyboxPool.js';
 import { SPACE } from './plToyboxSpace.js';
+import { CAFE } from './plCafe.js';
+import { RUG } from './plRug.js';
+import { WATER } from './plWater.js';
 
-export const PL = Object.freeze({ ...NAMES, ...STORY, ...TOYBOX, ...SPACE, ...GAME, ...MENUS, ...FLIGHT });
+export const PL = Object.freeze({ ...NAMES, ...STORY, ...TOYBOX, ...SPACE, ...TOYBOX_POOL, ...WATER, ...CHRISTMAS, ...CAFE, ...RUG, ...GAME, ...MENUS, ...FLIGHT });
