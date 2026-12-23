@@ -2001,7 +2001,7 @@ const probes = {
         const debugBack = await flags();     // B is free again: the hitbox toggle answers
         await hit('KeyB');
 
-        const NAMES = 'Pitch up|Pitch down|Roll left|Roll right|Yaw left|Yaw right|Throttle up|Throttle down|Fire guns|Missiles|Bomb|Flares|Napalm|Aiming laser|Day / night|Mute|Spawn an ace|Summon a boss|Camera distance|Radar range|Arcade / classic flight|Show the keys';
+        const NAMES = 'Pitch up|Pitch down|Roll left|Roll right|Yaw left|Yaw right|Throttle up|Throttle down|Fire guns|Missiles|Bomb|Flares|Napalm|Aiming laser|Day / night|Mute|Spawn an ace|Summon a boss|Camera distance|Radar range|Arcade / classic flight|Show the keys|Give feedback';
         const has = (text, ...parts) => typeof text === 'string' && parts.every(p => text.includes(p));
         const flagsPass = clean.flagged === '' && clean.count === '0' && clean.names === NAMES
             && clean.labels.flares === 'A' && clean.labels.camera === 'Z' && clean.labels.radar === 'O'

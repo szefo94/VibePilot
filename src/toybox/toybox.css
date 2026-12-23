@@ -76,3 +76,5 @@ body.touch #first-flight-hint { top: 130px; }
 #toybox-lost .tb-big { font-size: clamp(26px, 6vw, 54px); color: #ff6a4a; text-shadow: 0 2px 12px #000; }
 #toybox-lost .tb-again { margin-top: 14px; color: #fff6df; opacity: 0.85; }
 @keyframes tb-dark { from { opacity: 0; } }
+/* A phone: the line at the top keeps clear of the four buttons in the corner (.tc-system), on both sides since it is centred */
+@media (max-width: 900px) { body.touch #toybox-hud { max-width: calc(100vw - 2 * (222px + env(safe-area-inset-right, 0px))); box-sizing: border-box; } }

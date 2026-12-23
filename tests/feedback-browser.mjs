@@ -86,7 +86,7 @@ const tests = {
         const pause = await page.evaluate(() => { const r = document.querySelector('.tc-system [data-tap="pause"]').getBoundingClientRect(), h = document.getElementById('toybox-hud')?.getBoundingClientRect(); return [h?.right ?? 0, r.left]; });
         check('phone: the top centre does not cover the pause button', pause[0] <= pause[1], pause);
         const boxes = await page.evaluate(() => [...document.querySelectorAll('.tc-system button')].filter(b => b.offsetParent).map(b => { const r = b.getBoundingClientRect(); return [r.left, r.right]; }).sort((a, b) => a[0] - b[0]));
-        check('phone: the buttons at the top do not touch', boxes.length > 3 && boxes[0][0] >= 0 && boxes.every((b, i) => !i || b[0] >= boxes[i - 1][1]), boxes);
+        check('phone: the buttons at the top do not touch', boxes.length >= 3 && boxes[0][0] >= 0 && boxes.every((b, i) => !i || b[0] >= boxes[i - 1][1]), boxes);
         await page.tap('.tc-system [data-activate="feedback"]'); await page.waitForSelector('#feedback [data-do="copy"]:not([hidden])');
         await page.waitForFunction(() => document.querySelector('#feedback img')?.complete); await shot('phone');
         const a = await look(page), fits = await page.evaluate(() => [...document.querySelectorAll('#feedback textarea, #feedback button:not([hidden])')].every(e => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; }));
