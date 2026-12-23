@@ -5019,7 +5019,7 @@ const probes = {
         await page.keyboard.up('ArrowUp');
         await seenByFrames(page, `state => state._gameElapsed > ${flying.elapsed}`);
         const later = await look();                      // … and the game was never paused for it
-        await page.click('#first-flight-hint button');
+        await page.keyboard.press('Enter');              // the game holds the mouse by now: the panel names the key
         const gone = await look();
         await page.reload({ waitUntil: 'load' });
         await arm();

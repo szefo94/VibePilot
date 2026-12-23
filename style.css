@@ -1247,7 +1247,10 @@ body.touch #quest-comms .qc-face { width: 62px; height: 71.9px; }
 #first-flight-hint ul { grid-column: 1 / -1; grid-row: 2; margin: 0; padding: 0; list-style: none; }
 #first-flight-hint button { grid-column: 2; grid-row: 1; padding: 1px 10px; font: inherit; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer;
     color: var(--hud-primary); background: rgba(0, 30, 16, 0.9); border: 1px solid var(--hud-border-bright); text-shadow: var(--text-glow); }
-body.mouse-held #first-flight-hint button { visibility: hidden; } /* nothing to click with: it goes by itself, or by its key */
+/* While the game holds the mouse there is nothing to click with: the panel names the key instead (pinned, it goes by its own key) */
+body.mouse-held #first-flight-hint button { font-size: 0; }
+body.mouse-held #first-flight-hint button::after { content: 'Enter'; font-size: 11px; }
+body.mouse-held #first-flight-hint.pinned button { visibility: hidden; }
 #first-flight-hint button:hover { background: rgba(0, 255, 136, 0.18); }
 /* phones: smaller, in the free column of the screen — under the objective line, right of the left stick (and the
    minimap above it), short of the weapon row (four 50px buttons, LASER 58px, four 8px gaps). It grows downwards;
