@@ -7,6 +7,7 @@
 - **Water:** in the lake's submarine a calm song of bubbles (section `under`); once the boat is on the water the barcarole comes back. The deep has a night of its own: a sonar that listens, a slow sea and a music box far down.
 - **Space** (fort, garden, planetarium): ambient, wide and a little sad, without drums until there is a fight. The garden plays the bottles' five notes.
 - **Haunted gentry** (`src/audio/hauntedSongs.js`): a merry, slightly creepy waltz for the attic, with harpsichord, pipe organ, fiddle and choir for Count Brolly. In the same manner: Madame Lantern and Professor Glove, Professor Nova at the organ, General Nut and the Nutcracker.
+- **Playground:** an old, holy forest: a lone voice, choir and harp in flight, horns and war drums against the boss (`src/audio/ancientSong.js`).
 - A boss can have a song to himself (`boss_<kind>` in a place's song). New instruments: oud, ney, goblet drum, riq, harpsichord, pipe organ, violin, theremin, glass, sonar and more, all computed (`src/audio/synth.js`). All melodies are original.
 - In the lake's submarine bubbles are heard instead of birds.
 

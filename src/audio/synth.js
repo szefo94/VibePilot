@@ -165,6 +165,11 @@ export const INSTRUMENTS = {
         const raw = saws(5, 0.007, () => 5000, t => attack(t, 0.22), { vibrato: 0.004 })(f, rate, n, R), q = [[680, 1], [1120, 0.6], [2650, 0.25]].map(([hz, a]) => ({ v: filter(rate), hz, a }));
         return raw.map(x => q.reduce((sum, { v, hz, a }) => { v.run(x, hz, 0.22); return sum + a * v.band * 0.4; }, 0));
     } },
+    soprano: { zones: [59, 88, 4], seconds: 3.6, rate: 32000, make: (f, rate, n, R) => { // one voice on "ah"
+        const raw = saws(2, 0.0015, () => 6000, t => attack(t, 0.16), { vibrato: 0.011 })(f, rate, n, R), body = filter(rate), q = [[850, 0.9], [1250, 0.6], [2900, 0.3]].map(([hz, a]) => ({ v: filter(rate), hz, a }));
+        return raw.map(x => q.reduce((sum, { v, hz, a }) => { v.run(x, hz, 0.35); return sum + a * v.band * 0.4; }, 0.8 * body.run(x, f * 1.3, 1)));
+    } },
+    horn: { zones: [38, 82, 4], seconds: 3.6, make: saws(3, 0.0025, (t, f) => f * 1.4 + 900 * attack(t, 0.14) * (0.5 + 0.5 * fall(t, 1.8)), held(0.07, 0.8, 1.5), { damp: 1.3, drive: 1.1 }) },
     strings: { zones: [45, 89, 4], seconds: 0.5, make: saws(5, 0.006, (t, f) => 1500 + f * 2, t => attack(t, 0.014) * fall(Math.max(0, t - 0.05), 7)) },
     brass: { zones: [33, 77, 4], seconds: 3.2, make: saws(4, 0.004, (t, f) => f * 1.5 + 2600 * attack(t, 0.09) * (0.45 + 0.55 * fall(t, 2.2)), held(0.03, 0.75, 2), { drive: 1.7, damp: 1 }) },
     lead: { zones: [57, 93, 4], seconds: 2.6, make: saws(3, 0.004, (t, f) => 1700 + f * 2, held(0.012, 0.8, 2), { vibrato: 0.006, damp: 1 }) },
@@ -188,6 +193,7 @@ export const INSTRUMENTS = {
     marimba: { zones: [45, 93, 5], seconds: 0.8, ring: true, make: struck([[1, 1, 7], [3.93, 0.3, 19], [9.6, 0.1, 46]], { hit: 0.35 }) },
     vibes: { zones: [52, 92, 5], seconds: 2.4, ring: true, make: struck([[1, 1, 1.7], [3.98, 0.16, 5], [9.9, 0.05, 20]], { tremolo: 0.35 }) },
     oud: { zones: [40, 84, 4], seconds: 1.5, ring: true, make: together([[1, 1, plucked(0.99, 2600)], [1.0022, 0.8, plucked(0.988, 1900)]]) }, // strings in pairs
+    harp: { zones: [45, 88, 4], seconds: 2.4, ring: true, make: plucked(0.998, 1900) },
     harpsichord: { zones: [40, 90, 5], seconds: 1.5, ring: true, make: together([[1, 1, plucked(0.995, 9000)], [2.002, 0.4, plucked(0.992, 9000)]]) },
     sonar: { zones: [62, 86, 6], seconds: 3.6, rate: 24000, ring: true, make: (f, rate, n) => Float32Array.from({ length: n }, (_, i) => { const t = i / rate; let x = 0; for (const [at, a] of [[0, 1], [0.62, 0.24], [1.24, 0.08]]) if (t > at) x += a * Math.sin(TAU * f * (t - at)) * attack(t - at, 0.012) * (0.75 * fall(t - at, 6) + 0.25 * fall(t - at, 1.5)); return x; }) }, // a ping, and what comes back of it
     uke: { zones: [55, 84, 3], seconds: 1.1, ring: true, make: plucked(0.993, 3200) },

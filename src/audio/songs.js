@@ -20,6 +20,7 @@
  *   tune   'A4:4 -:2 …' notes with their length in steps, over the whole section
  * In the patterns '-' holds the note before it and '.' is silence; a list of patterns gives one per bar, in turn.
  */
+import { playground } from './ancientSong.js';
 import { cafe } from './cafeSongs.js';
 import { christmas } from './christmasSong.js';
 import { sandbox } from './desertSong.js';
@@ -128,41 +129,6 @@ const room = {
         { i: 'toyPiano', chord: ['x---x---x---', 'x---x---x---', 'x-----------', '------------'], at: 64, v: 0.22, rev: 0.3 },
         { i: 'upright', bass: ['r-----------', 'r-----------', 'r-----------', '------------'], at: 36, v: 0.45 },
         { i: 'snareSoft', drum: ['x...x...x...', 'x.x.x.x.xxxx', 'X...........', '............'], v: 0.22 },
-    ] },
-};
-
-/** The playground at golden hour: ukulele and a whistle. */
-const playground = {
-    fly: { bpm: 122, swing: 0.2, bars: ['D', 'Bm', 'G', 'A', 'D', 'Bm', 'G', 'A', 'G', 'A', 'F#m', 'Bm', 'G', 'A', 'D', 'D'], parts: [
-        { i: 'uke', chord: ['x-..x-x-..x-x-..', 'x-..x-x-..x-x-x-'], at: 66, v: 0.24, pan: -0.25 },
-        { i: 'upright', bass: ['r---..5-r---....', 'r---..5-r---3-5-'], at: 33, v: 0.45 },
-        { i: 'whistle', v: 0.15, rev: 0.4, dly: 0.15, on: '01', tune: 'F#5:4 A5:4 D6:6 -:2 B5:6 A5:2 F#5:6 -:2 G5:4 B5:4 D6:4 B5:4 A5:12 -:4 F#5:4 A5:4 D6:4 F#6:4 D6:6 B5:2 F#5:8 G5:4 B5:4 A5:4 G5:4 E5:12 -:4 '
-            + 'B5:6 D6:2 G6:6 -:2 E6:6 C#6:2 A5:6 -:2 A5:4 C#6:4 F#6:4 C#6:4 D6:8 B5:6 -:2 B5:4 D6:4 B5:4 G5:4 A5:4 C#6:4 E6:4 C#6:4 D6:14 -:2 -:16' },
-        { i: 'brush', drum: '....x.......x...', v: 0.13 },
-        { i: 'keys', arp: '0...2...1...3...', at: 62, v: 0.12, pan: 0.35, dly: 0.3, on: '10' },
-        { i: 'kickSoft', drum: 'X.....x.X.......', v: 0.45, from: 1 },
-        { i: 'clap', drum: '....x.......x...', v: 0.18, from: 1, rev: 0.2 },
-        { i: 'shaker', drum: 'x.o.x.o.x.o.x.o.', v: 0.11, from: 1, pan: 0.3 },
-        { i: 'guitarMute', bass: 'r.r.r.r.r.r.r.5.', at: 38, v: 0.16, from: 2, pan: 0.3 },
-        { i: 'snare', drum: ['....X.......X...', '....X.......X.xx'], v: 0.28, from: 2, rev: 0.2 },
-        { i: 'tom', drum: ['................', '..........x.xxx.'], v: 0.3, from: 2 },
-    ] },
-    boss: { bpm: 150, bars: ['Bm', 'Bm', 'G', 'G', 'Em', 'Em', 'F#', 'F#', 'Bm', 'Bm', 'A', 'A', 'G', 'G', 'F#', 'F#'], parts: [
-        { i: 'bass', bass: 'r.r.r.r.r.r.r.o.', at: 35, v: 0.4 },
-        { i: 'strings', arp: ['0.1.2.1.0.1.2.1.', '0.1.2.1.3.2.1.2.'], at: 59, v: 0.28, rev: 0.2, pan: -0.2 },
-        { i: 'kick', drum: 'X..x..X.X..x..X.', v: 0.52 },
-        { i: 'snare', drum: ['....X.......X...', '....X.......X.xx'], v: 0.34, rev: 0.2 },
-        { i: 'brass', bass: ['r-----------....', '................'], at: 40, v: 0.3, rev: 0.3 },
-        { i: 'uke', chord: '..x...x...x...x.', at: 66, v: 0.16, pan: 0.35 },
-        { i: 'lead', v: 0.24, rev: 0.3, dly: 0.2, on: '01', tune: 'B5:6 F#5:6 D5:4 F#5:8 B5:8 D6:6 B5:6 G5:4 B5:16 G5:6 B5:6 E6:4 B5:8 G5:8 F#5:4 A#5:4 C#6:4 F#6:4 C#6:16 D6:6 B5:6 F#5:4 D6:16 C#6:6 A5:6 E5:4 C#6:16 B5:6 D6:6 G6:4 D6:8 B5:8 A#5:8 C#6:8 F#5:16' },
-        { i: 'guitarMute', bass: 'r.rr.rr.r.rr.rr.', at: 38, v: 0.3, from: 2, pan: -0.4 },
-        { i: 'choir', chord: 'x---------------', at: 62, v: 0.2, from: 2, rev: 0.5 },
-    ] },
-    win: { bpm: 122, bars: ['G', 'A', 'D', 'D'], parts: [
-        { i: 'whistle', v: 0.19, rev: 0.4, tune: 'B5:4 D6:4 G6:8 A6:4 E6:4 C#6:8 D6:28 -:4' },
-        { i: 'uke', chord: ['x-x-x-x-x-x-x-x-', 'x-x-x-x-x-x-x-x-', 'x---------------', '................'], at: 66, v: 0.28 },
-        { i: 'upright', bass: ['r-------5-------', 'r-------5-------', 'r---------------', '................'], at: 33, v: 0.45 },
-        { i: 'clap', drum: ['....x.......x...', '....x...x.x.x.x.', 'X...............', '................'], v: 0.24, rev: 0.3 },
     ] },
 };
 
