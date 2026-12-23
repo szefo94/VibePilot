@@ -68,3 +68,11 @@ body.touch #boss-frame .bf-name { font-size: 12px; flex: 1; text-align: left; }
 body.touch #boss-frame .bf-bar { height: 8px; margin-top: 2px; }
 body.touch #first-flight-hint { top: 130px; }
 @media (max-height: 480px) { #toybox-results { gap: 6px; } #toybox-results table { font-size: 12px; } #toybox-results td { padding: 1px 12px; } }
+
+/* A stage is lost (index.js lose): dark, and what happened, until it is set back */
+#toybox-lost { position: fixed; inset: 0; z-index: 110; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 0 24px; text-align: center; pointer-events: none;
+    font: 17px 'Share Tech Mono', 'Courier New', monospace; color: #ffe2a0; background: radial-gradient(circle, rgba(40, 8, 4, 0.72), rgba(10, 2, 2, 0.97)); animation: tb-dark 1s; }
+#toybox-lost[hidden] { display: none; }
+#toybox-lost .tb-big { font-size: clamp(26px, 6vw, 54px); color: #ff6a4a; text-shadow: 0 2px 12px #000; }
+#toybox-lost .tb-again { margin-top: 14px; color: #fff6df; opacity: 0.85; }
+@keyframes tb-dark { from { opacity: 0; } }

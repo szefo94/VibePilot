@@ -14,13 +14,14 @@ import { LAKE_MAP } from '../src/toybox/rooms/lakeMap.js';
 import { RUG_MAP } from '../src/toybox/rooms/rugMap.js';
 import { PLANETARIUM } from '../src/toybox/rooms/planetariumMap.js';
 import { CHRISTMAS } from '../src/toybox/rooms/christmasMap.js';
+import { CAFE_MAP } from '../src/toybox/rooms/cafeMap.js';
 import { TREEHOUSE } from '../src/toybox/rooms/treehouseMap.js';
 import { PLACES } from '../src/toybox/catalog.js';
 import { capsOf, drawStages, everyStage } from '../src/toybox/draw.js';
 import { SIZES } from '../src/toybox/pools.js';
 import { MIN_HARD_THICKNESS, createSolids } from '../src/sim/solids.js';
 
-const MAPS = { ...FIRST, bathroom: BATHROOM, attic: ATTIC_MAP, workshop: WORKSHOP, kitchen: KITCHEN, treehouse: TREEHOUSE, classroom: CLASSROOM, fort: LIVING_ROOM, garden: NIGHT_GARDEN, planetarium: PLANETARIUM, christmas: CHRISTMAS, lake: LAKE_MAP, deep: DEEP_MAP, rug: RUG_MAP }; // rooms in files of their own: their map is data without three.js
+const MAPS = { ...FIRST, bathroom: BATHROOM, attic: ATTIC_MAP, workshop: WORKSHOP, kitchen: KITCHEN, treehouse: TREEHOUSE, classroom: CLASSROOM, fort: LIVING_ROOM, garden: NIGHT_GARDEN, planetarium: PLANETARIUM, christmas: CHRISTMAS, cafe: CAFE_MAP, lake: LAKE_MAP, deep: DEEP_MAP, rug: RUG_MAP }; // rooms in files of their own: their map is data without three.js
 let failures = 0;
 const check = (name, pass, detail) => { if (!pass) failures++; console.log(`${pass ? 'PASS' : 'FAIL'} ${name}${pass || detail === undefined ? '' : ` ${JSON.stringify(detail)}`}`); };
 const at = p => p.slice(0, 3).map(Math.round).join(',');
@@ -70,13 +71,13 @@ for (const [id, map] of Object.entries(MAPS)) {
         check(`${id}: the boss's road is clear`, !big.length, big);
     }
     if (arena.edge) check(`${id}: the edge turn has room`, max[0] - arena.edge.x >= 110 && max[2] - arena.edge.z >= 110);
-    check(`${id}: stages are worth 100 points, and take about as long as on the other maps`, classic.reduce((n, t) => n + t.points, 0) === 100 && classic.reduce((n, t) => n + t.target, 0) <= SOFT_CAP * 0.8 && classic.reduce((n, t) => n + t.target, 0) >= SOFT_CAP * 0.68, classic.map(t => t.target));
+    check(`${id}: stages are worth 100 points, and take about as long as on the other maps`, classic.reduce((n, t) => n + t.points, 0) === 100 && classic.reduce((n, t) => n + t.target, 0) <= (map.caps?.soft ?? SOFT_CAP) * 0.8 && classic.reduce((n, t) => n + t.target, 0) >= (map.caps?.soft ?? SOFT_CAP) * 0.68, classic.map(t => t.target));
     // The draw: whatever comes out is a mission
     const choice = map.stages.filter(e => e.from || e.extra).flatMap(e => e.from ?? e.extra), ids2 = choice.map(s => s.id), seen = new Set(), bad = [];
     let r = 1; const random = () => (r = (r * 48271) % 2147483647) / 2147483647;
     for (let i = 0, last = []; i < 200; i++) {
-        const list = drawStages(map, steps, { last, random }), sum = list.reduce((n, t) => n + t.target, 0), caps = capsOf(list); last = list.map(s => s.id); last.forEach(k => seen.add(k));
-        if (list.reduce((n, t) => n + t.points, 0) !== 100 || list.length < 2 || list.length > 4 || list.at(-1).kind !== 'boss' || !list.every(s => s.step && s.points > 0) || sum > caps.soft * 0.85 || score(list, list.map(s => s.target)).stars !== 3) bad.push([list.map(s => s.id ?? s.kind), sum, caps.soft]);
+        const list = drawStages(map, steps, { last, random }), sum = list.reduce((n, t) => n + t.target, 0), caps = capsOf(list, map.caps); last = list.map(s => s.id); last.forEach(k => seen.add(k));
+        if (list.reduce((n, t) => n + t.points, 0) !== 100 || list.length < 2 || list.length > 4 || list.at(-1).kind !== 'boss' || !list.every(s => s.step && s.points > 0) || sum > caps.soft * 0.85 || score(list, list.map(s => s.target), { caps }).stars !== 3) bad.push([list.map(s => s.id ?? s.kind), sum, caps.soft]);
     }
     check(`${id}: every draw is a mission: 100 points, two to four stages, the boss last, three stars on target`, !bad.length, bad.slice(0, 3));
     check(`${id}: what can be drawn has an id and a title of its own, and comes up`, ids2.every(Boolean) && new Set(ids2).size === ids2.length && map.stages.every(e => !e.extra || e.extra.every(s => s.step)) && map.stages.every(e => !e.from || e.from.slice(1).every(s => s.step)) && ids2.every(k => seen.has(k)), ids2.filter(k => !seen.has(k)));
@@ -102,6 +103,7 @@ check('a clean flight on target earns three stars', score(T, times(1)).points ==
 check('half as long again earns two', score(T, times(1.5)).stars === 2, score(T, times(1.5)));
 check('a very slow flight still earns one', score(T, times(5), { crashes: 20 }).stars === 1);
 check('crashes cost and hidden toys pay', score(T, times(1.2), { crashes: 2 }).points < score(T, times(1.2)).points && score(T, times(1.2), { toys: 3 }).points > score(T, times(1.2)).points);
+check('a stage lost and begun again costs more than a crash', score(T, times(1.2), { losses: 1 }).points < score(T, times(1.2), { crashes: 1 }).points);
 check('nothing begun yet: everything is still possible', score(T, []).points === 100);
 check('the soft cap takes stars, never the mission', starsFor(100, SOFT_CAP) === 3 && starsFor(100, SOFT_CAP + 1) === 2 && starsFor(100, LAST_CALL + 1) === 1 && starsFor(0, 9999) === 1);
 // The bar that says how long the stars last: a moment before its end they are all there, a moment after one is gone

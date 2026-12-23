@@ -51,6 +51,7 @@ const PLACES = {
     deep: { beds: ['computer', 'room'], mix: () => [0.02, 0.03], now: [creak, drip, moan] },
     christmas: { beds: ['room', 'wind'], mix: () => [0.03, 0.01], now: [clock] },
     rug: { beds: ['room'], mix: () => [0.03], now: [clock, birds] },
+    cafe: { beds: ['room'], mix: () => [0.035], now: [clock, drip] },
     workshop: { beds: ['room'], mix: () => [0.035], now: [clock, creak] },
 };
 let beds = null, due = [], updateAt = 0;

@@ -14,7 +14,7 @@
  *       want    'classic': the first of every alternative and nothing extra; or a list of ids: those wherever they can be
  *               had and else the classic ones; null: by lot
  *       last    the ids of the flight before: they are drawn a third as often, so that something is new every time
- *   capsOf(list)            → { soft, last }: score.js SOFT_CAP and LAST_CALL, later by the target times of what is extra
+ *   capsOf(list, caps)      → { soft, last }: score.js SOFT_CAP and LAST_CALL, or the `caps` of a longer map, later by the target times of what is extra
  *   everyStage(map)         every stage there is, for tests and tools
  *
  * `points` are weights: 100 is shared out among what was drawn. Pure data, no game state: tests/toybox.mjs.
@@ -48,7 +48,7 @@ export function drawStages(map, steps, { want = null, last = [], random = Math.r
     return list;
 }
 
-export function capsOf(list) {
+export function capsOf(list, { soft, last } = { soft: SOFT_CAP, last: LAST_CALL }) {
     const more = list.reduce((sum, s) => sum + (s.extra ? s.target : 0), 0);
-    return { soft: SOFT_CAP + more, last: LAST_CALL + more };
+    return { soft: soft + more, last: last + more };
 }

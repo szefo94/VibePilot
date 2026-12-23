@@ -1,11 +1,11 @@
 /**
  * A scripted pilot for the Toybox helicopter (src/toybox/rooms/christmas.js), run inside the page with page.evaluate(flyHeli, options).
  * It presses the same keys as a player: straight to the stage's goal where the way is clear, else up, over the furniture and down.
- *   { limit: seconds, tasks: stop after so many stages, react: seconds between two decisions } → { done, stars, points, times, crashes, boss, log }
+ *   { limit: seconds, tasks: stop after so many stages, react: seconds between two decisions, cruise: how high it crosses the room, aside: x of a clear way up } → { done, stars, points, times, crashes, boss, log }
  */
-export async function flyHeli({ limit = 420, tasks = 9, react = 0.1 } = {}) {
+export async function flyHeli({ limit = 420, tasks = 9, react = 0.1, cruise = 505, aside = 110 } = {}) {
     const [{ _toyboxDebug: T }, { simulate }, { state }, { plane }, { keys }, { heli, rope }, { solidWorld }, { airUnits, enemyBullets }] = await Promise.all(['toybox/index.js', 'game/simulation.js', 'state.js', 'player/plane.js', 'input.js', 'player/vehicles/heli.js', 'world/solidWorld.js', 'entities/registry.js'].map(m => import(`/src/${m}`)));
-    const F = T.map.arena.floor, CRUISE = F + 505, S = solidWorld().solids, p = plane.position, to = new THREE.Vector3(), log = [], ACTIONS = ['throttleUp', 'throttleDown', 'yawLeft', 'yawRight', 'rollLeft', 'rollRight', 'pitchUp', 'pitchDown', 'fire'];
+    const F = T.map.arena.floor, CRUISE = F + cruise, S = solidWorld().solids, p = plane.position, to = new THREE.Vector3(), log = [], ACTIONS = ['throttleUp', 'throttleDown', 'yawLeft', 'yawRight', 'rollLeft', 'rollRight', 'pitchUp', 'pitchDown', 'fire'];
     const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), clear = (a, b, r = 22) => { const d = a.distanceTo(b), n = Math.ceil(d / 14); for (let i = 1; i < n; i++) { const k = i / n; if (S.hit(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, a.z + (b.z - a.z) * k, r, 0)) return false; } return true; };
     const held = (plus, minus, want, have, dead = 0.07) => { keys[plus] = want - have > dead; keys[minus] = have - want > dead; };
     let over = false, face = null, still = 0, phase = '', damage = 0, hp = state.planeHP;
@@ -37,7 +37,7 @@ export async function flyHeli({ limit = 420, tasks = 9, react = 0.1 } = {}) {
         if (state._playerDown) { for (const a of ACTIONS) keys[a] = false; simulate(1); hp = state.planeHP; continue; }
         if ((wait -= 1 / 60) <= 0) {
             wait = react; const drop = plan(), direct = flat(p, to) < 12 || clear(p, to); if (!direct && flat(p, to) > 34) over = true; if (direct) over = false;
-            const ty = over && flat(p, to) > 30 ? Math.max(CRUISE, to.y) : to.y, low = over && p.y < CRUISE - 40 && !clear(p, to.clone().setY(p.y)); const roof = low && S.hit(p.x, p.y + 40, p.z, 14, 0); const s = Math.sin(heli.heading), c = Math.cos(heli.heading), dx = roof ? 110 - p.x : low ? 0 : to.x - p.x, dz = roof ? -130 - p.z : low ? 0 : to.z - p.z, d = Math.hypot(dx, dz), v = Math.min(1.4, d * 0.022), wx = d ? dx / d * v : 0, wz = d ? dz / d * v : 0;
+            const ty = over && flat(p, to) > 30 ? Math.max(CRUISE, to.y) : to.y, low = over && p.y < CRUISE - 40 && !clear(p, to.clone().setY(p.y)); const roof = low && S.hit(p.x, p.y + 40, p.z, 14, 0); const s = Math.sin(heli.heading), c = Math.cos(heli.heading), dx = roof ? aside - p.x : low ? 0 : to.x - p.x, dz = roof ? -130 - p.z : low ? 0 : to.z - p.z, d = Math.hypot(dx, dz), v = Math.min(1.4, d * 0.022), wx = d ? dx / d * v : 0, wz = d ? dz / d * v : 0;
             held('throttleUp', 'throttleDown', wx * s + wz * c, heli.vel.x * s + heli.vel.z * c); held('rollRight', 'rollLeft', -wx * c + wz * s, -heli.vel.x * c + heli.vel.z * s); held('pitchUp', 'pitchDown', Math.max(-0.75, Math.min(0.75, ((roof ? p.y : ty) - p.y) * 0.03)), heli.vel.y, 0.05);
             const look = face ?? (d > 60 ? to : null), off = look ? Math.atan2(Math.sin(Math.atan2(look.x - p.x, look.z - p.z) - heli.heading), Math.cos(Math.atan2(look.x - p.x, look.z - p.z) - heli.heading)) : 0; keys.yawLeft = off > 0.1; keys.yawRight = off < -0.1; keys.fire = !!face && Math.abs(off) < 0.3;
             if (drop) heli.release?.();

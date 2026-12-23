@@ -11,7 +11,8 @@ import { STORY } from './plStory.js';
 import { TOYBOX } from './plToybox.js';
 import { TOYBOX_POOL } from './plToyboxPool.js';
 import { SPACE } from './plToyboxSpace.js';
+import { CAFE } from './plCafe.js';
 import { RUG } from './plRug.js';
 import { WATER } from './plWater.js';
 
-export const PL = Object.freeze({ ...NAMES, ...STORY, ...TOYBOX, ...SPACE, ...TOYBOX_POOL, ...WATER, ...CHRISTMAS, ...RUG, ...GAME, ...MENUS, ...FLIGHT });
+export const PL = Object.freeze({ ...NAMES, ...STORY, ...TOYBOX, ...SPACE, ...TOYBOX_POOL, ...WATER, ...CHRISTMAS, ...CAFE, ...RUG, ...GAME, ...MENUS, ...FLIGHT });

@@ -4,10 +4,11 @@
  *
  *   await page.evaluate(driveMission, { limit, skill, only })   → { done, points, stars, times, crashes, toys, boss, log }
  *     limit  seconds of mission time to give up after · skill  1 steady … 0 clumsy · only  stop when this stage (0, 1, …) is over
+ *     build  false: without the turrets of the restaurant. It gives up the wheel when the place changes the tank for something else
  */
-export async function driveMission({ limit = 600, skill = 0.7, only = 99, debug = false } = {}) {
-    const [{ _toyboxDebug: T }, { simulate }, { state }, { keys }, { solidWorld }, W, { shapeHits }, { bounce }, { tank }] = await Promise.all(
-        ['toybox/index.js', 'game/simulation.js', 'state.js', 'input.js', 'world/solidWorld.js', 'combat/weapons.js', 'combat/hitShapes.js', 'player/vehicles/tankDrive.js', 'player/vehicles/tank.js'].map(m => import(`/src/${m}`)));
+export async function driveMission({ limit = 600, skill = 0.7, only = 99, debug = false, build = true } = {}) {
+    const [{ _toyboxDebug: T }, { simulate }, { state }, { keys }, { solidWorld }, W, { shapeHits }, { bounce }, { tank }, { vehicle }] = await Promise.all(
+        ['toybox/index.js', 'game/simulation.js', 'state.js', 'input.js', 'world/solidWorld.js', 'combat/weapons.js', 'combat/hitShapes.js', 'player/vehicles/tankDrive.js', 'player/vehicles/tank.js', 'player/vehicle.js'].map(m => import(`/src/${m}`)));
     const t = tank.drive, F = T.map.arena.floor, V = THREE.Vector3, hit = {}, log = [], S = () => solidWorld().solids, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
     let seed = 7; const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
 
@@ -76,7 +77,18 @@ export async function driveMission({ limit = 600, skill = 0.7, only = 99, debug 
         },
         town() { const list = T.units(), box = list.find(u => u.kind === 'box'); const u = box ?? nearest(list); if (!u) return; const brick = u.kind === 'brick'; fight(u, { lob: brick || u.kind === 'howitzer' || !!box, range: box ? 130 : 190 }); if (box && !keys.fire) keys.fire = now % 50 < 25 && Math.hypot(t.x, t.z - 210) < 200; },
         flags() { const g = T.goal(), u = nearest(T.units()); if (!g) return; const d = Math.hypot(g.x - t.x, g.z - t.z), foe = u && Math.hypot(u.group.position.x - t.x, u.group.position.z - t.z) < 330 ? u : null; if (foe && Math.hypot(foe.group.position.x - g.x, foe.group.position.z - g.z) < 90) { fight(foe, { lob: foe.kind !== 'scout', range: 140 }); return; } go(g.x, g.z, 34); if (foe) { const p = foe.group.position; if (foe.kind !== 'scout' && d < 60) mortar(p.x, p.z); else point(p.x, p.z); keys.fire = wouldHit(tank.turret, foe, 14) > 0; } },
+        // The brick restaurant
+        cubes() { const list = T.units(), u = nearest(list.filter(o => o.mode === 'rage')) ?? nearest(list.filter(o => o.mode === 'run')) ?? nearest(list); if (!u) return; if (u.mode === 'rage' && Math.hypot(u.group.position.x - t.x, u.group.position.z - t.z) < 110) { const a = Math.atan2(t.x - u.group.position.x, t.z - u.group.position.z) + 0.5; go(Math.max(-560, Math.min(420, t.x + Math.sin(a) * 120)), Math.max(-560, Math.min(380, t.z + Math.cos(a) * 120)), 5); point(u.group.position.x, u.group.position.z); keys.fire = true; } else fight(u, { range: 190 }); },
+        ants() {
+            const shop = T.stage().shop, sugar = T.run.room.cafe.sugar, u = nearest(T.units().filter(o => o.gnaws)) ?? nearest(T.units()), spot = shop.spots.find(o => !o.kind), kind = ['gun', 'freeze', 'bomb', 'gun'][shop.kinds];
+            if (build && spot && sugar >= { gun: 30, freeze: 25, bomb: 45 }[kind] && (!u || Math.hypot(u.group.position.x - t.x, u.group.position.z - t.z) > 160)) { const p = spot.tags.find(o => o.kind === kind).mesh.position; go(p.x, p.z, 6); if (u) { point(u.group.position.x, u.group.position.z); keys.fire = wouldHit(tank.turret, u, 13) > 0; } return; }
+            if (u) fight(u, { range: 130, lob: u.kind === 'soldier' }); else go(0, -200, 40);
+        },
         boss() {
+            if (T.boss().knees) { // the Barista, as long as he walks
+                const b = T.boss(), c = b.unit.group.position, u = nearest([b.knees, b.glass][b.fight.index]?.filter(o => o.alive).map(o => o.unit) ?? []); if (!u) return; const q = u.group.position, far = b.fight.index ? 250 : 190; if (now % 300 === 0) side = -side;
+                go(Math.max(-250, Math.min(300, c.x + side * 130)), Math.max(-290, c.z - far), 20); if (point(q.x, q.z)) keys.fire = true; if (b.charge() < 0.9 && b.fight.index && Math.abs(t.x - c.x) < 150 && c.z - t.z < 230) W.tryDeployFlares(); return;
+            }
             const b = T.boss(), g = b.unit.group.position, i = b.fight.index;
             if (b.pack) { // the Crusher
                 const c = b.body.group.position, yaw = b.body.group.rotation.y, d = Math.hypot(c.x - t.x, c.z - t.z);
@@ -90,7 +102,7 @@ export async function driveMission({ limit = 600, skill = 0.7, only = 99, debug 
         },
     };
     let task = -1;
-    for (const end = limit * 60; now < end && !T.run.done && T.run.task <= only; now++) {
+    for (const end = limit * 60; now < end && !T.run.done && T.run.task <= only && vehicle() === tank; now++) {
         if (T.run.task !== task) { task = T.run.task; phase = 0; log.push(`${(now / 60).toFixed(0)}s ${T.list[task].kind} hp ${Math.round(state.planeHP)}`); }
         keys.fire = false;
         if (!state._playerDown) plans[T.list[task].kind]();

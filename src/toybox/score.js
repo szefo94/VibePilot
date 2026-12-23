@@ -3,7 +3,7 @@
  *
  * Every task is worth `points` (100 over the mission). Done within its `target` seconds it pays in full; after that it
  * pays less, down to SLOWEST of it at twice the target and beyond — a task done late still counts. A crash costs a few
- * points, a hidden toy adds a few, so a perfect flight is not needed for three stars and a detour can save one.
+ * points, so does a stage that was lost and had to be begun again (LOSS), a hidden toy adds a few, so a perfect flight is not needed for three stars and a detour can save one.
  *
  *   stars      1  mission finished, however long it took
  *              2  STARS.two points      3  STARS.three points
@@ -15,7 +15,7 @@
  * Pure numbers, no game state: tests/toybox.mjs.
  */
 export const STARS = Object.freeze({ two: 60, three: 85 });
-export const SLOWEST = 0.3, CRASH = 4, TOY = 4;
+export const SLOWEST = 0.3, CRASH = 4, TOY = 4, LOSS = 6;
 export const SOFT_CAP = 300, LAST_CALL = 420;
 
 /** The share of a task's points that `seconds` earns against `target`: 1 … SLOWEST. */
@@ -32,9 +32,9 @@ export function starsFor(points, seconds, caps = CAPS) {
  * @param {number[]} times  seconds spent on each task so far; a task not begun counts as done on target, so in mid-flight
  *                          this is the best result still possible
  */
-export function score(tasks, times, { crashes = 0, toys = 0, quick = [], caps = CAPS } = {}) {
+export function score(tasks, times, { crashes = 0, losses = 0, toys = 0, quick = [], caps = CAPS } = {}) {
     const parts = tasks.map((t, i) => t.points * pace((times[i] ?? 0) + (quick[i] ?? 0), t.target));
-    const points = Math.max(0, Math.min(100, Math.round(parts.reduce((a, b) => a + b, 0) - crashes * CRASH + toys * TOY)));
+    const points = Math.max(0, Math.min(100, Math.round(parts.reduce((a, b) => a + b, 0) - crashes * CRASH - losses * LOSS + toys * TOY)));
     const seconds = times.reduce((a, b) => a + b, 0);
     return { points, parts: parts.map(Math.round), seconds, stars: starsFor(points, seconds, caps) };
 }

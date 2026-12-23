@@ -19,6 +19,7 @@ import { invalidateShape } from '../../combat/hitShapes.js';
 import { TARGET_FPS, groundLevel } from '../../config.js';
 import { createExplosion } from '../../effects/effects.js';
 import { GLOW, PUFF, emit, sparkle } from '../../effects/particles.js';
+import { scene as scene0 } from '../../core/scene.js';
 import { addShake } from '../../effects/shake.js';
 import { destroyAirUnit } from '../../entities/airUnits.js';
 import { plane } from '../../player/plane.js';
@@ -50,10 +51,8 @@ function stepLoose(dt, s) {
         if (o.life < 0.5) o.mesh.scale.setScalar(Math.max(0.01, o.life * 2)); if (o.life <= 0) { scene0.remove(o.mesh); loose.splice(i, 1); }
     }
 }
-let scene0 = null;
 
 export function createRug(scene) {
-    scene0 = scene;
     const solids = movables(solidWorld()), add = (m, at, ry = 0) => { m.position.copy(V(at)); m.rotation.y = ry; scene.add(m); return m; };
     field.floorAt = (x, z, y) => Math.max(solidWorld().solids.floorAt(x, z, y), rampAt(x, z, y)); field.grip = grip;
     const book = M.atlas(GATE); add(book, [0, 0, GATE.z]); solids.add(GATE.stands);
@@ -84,7 +83,7 @@ export function createRug(scene) {
                     for (let i = 0; i < 26; i++) emit(PUFF, rnd(-66, 66), F + 6, rnd(20, 150), { vx: rnd(-30, 30), vy: rnd(4, 18), vz: rnd(0, 40), life: rnd(0.8, 1.5), s0: 5, s1: 18, color: [0.8, 0.74, 0.64], a: 0.4 });
                 }
             }
-            stepLoose(dt, s); stepDrops(dt); stepRings(dt);
+            stepFlying(dt, s);
             for (const b of tank.shells) { const p = b.position; for (const o of stacks) if (o.there && Math.abs(p.x - o.x) < 22 && Math.abs(p.z - o.z) < 22) { b.life = 0; rug.scatter(b.prevPosition, 40); break; } }
         },
     };
@@ -111,6 +110,8 @@ function stepDrops(dt) {
         o.onLand?.(o.at);
     }
 }
+/** Everything above moves on: once a step, by the place it is used in (the restaurant uses it too: cafePlay.js). */
+export function stepFlying(dt, s) { stepLoose(dt, s); stepDrops(dt); stepRings(dt); }
 export function clearDrops() { for (const o of drops.splice(0)) scene0.remove(o.mesh); for (const o of rings.splice(0)) scene0.remove(o.out, o.closing); }
 
 // --- The wind-up tanks --------------------------------------------------------------------------------------------------------------
