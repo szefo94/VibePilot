@@ -66,7 +66,7 @@ const LEFT = [150, 230]; // where the left thumb lands: not the middle of the st
 
 const tests = {
     async plane() {
-        const t = await open('toybox=sandbox&seed=5'); await tidy(t, 'plane');
+        const t = await open('toybox=playground&seed=5'); await tidy(t, 'plane');
         const home = await t.middle('.tc-left');
         await t.down(1, ...LEFT); const at = await t.middle('.tc-left'), rest = (await t.over(1)).b.axes;
         check('plane: the stick comes to the thumb, at rest', Math.hypot(at[0] - LEFT[0], at[1] - LEFT[1]) < 1.5 && rest.pitch === 0 && rest.roll === 0, [home, at, rest]);
@@ -87,7 +87,7 @@ const tests = {
     async islands() { const t = await open('mode=islands&seed=5'); await tidy(t, 'islands'); await t.close(); },
     async small() { // the smallest iPhone there is, sideways in Safari
         const none = { left: 0, right: 0, bottom: 0, top: 0 };
-        for (const [place, name] of [['sandbox', 'small plane'], ['christmas', 'small heli'], ['deep', 'small sub']]) { const t = await open(`toybox=${place}`, { width: 667, height: 331, insets: none }); await tidy(t, name, none); await t.close(); }
+        for (const [place, name] of [['playground', 'small plane'], ['christmas', 'small heli'], ['deep', 'small sub']]) { const t = await open(`toybox=${place}`, { width: 667, height: 331, insets: none }); await tidy(t, name, none); await t.close(); }
     },
     async tank() {
         const t = await open('toybox=rug'); await tidy(t, 'tank');
