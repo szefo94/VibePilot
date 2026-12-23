@@ -21,6 +21,7 @@ import { bake, kitMaterial, part } from '../core/meshkit.js';
 import { offSeed } from '../core/offSeed.js';
 import { markShared } from '../core/utils.js';
 import { bandParts, buildFighter, fighterGeos, fighterMaterial, FIN, noseSide } from '../entities/fighterModel.js';
+import { craft } from './craft.js';
 import { _planeMaterials, corePlaneComponents, plane } from './plane.js';
 import { setTrailColor, wingTrailL, wingTrailR } from './wingTrails.js';
 
@@ -151,13 +152,13 @@ export function buildPaintedPlane(pilot, { band = null } = {}) {
 let ownDecal = null, ownTrail; // the decal mesh on the plane; the trail id last applied (undefined: none yet)
 /** Dress the player's own plane in the career's saved look: paint (geometry swap), decal, trail. */
 export function applyOwnCosmetics() {
-    const { cosmetics } = careerView();
+    const { cosmetics } = careerView(), decalId = craft.now ? 'none' : cosmetics.decal; // the emblem belongs on the jet's fin
     const geos = paintGeos(cosmetics.paint);
     corePlaneComponents.forEach((m, i) => { m.geometry = geos[i]; });
-    if (ownDecal?.userData.decal !== cosmetics.decal) {
+    if (ownDecal?.userData.decal !== decalId) {
         if (ownDecal) plane.remove(ownDecal);
-        ownDecal = decalMesh(cosmetics.decal, _planeMaterials[0]); // the plane's material: it blinks with the plane when hit
-        if (ownDecal) { ownDecal.userData.decal = cosmetics.decal; plane.add(ownDecal); }
+        ownDecal = decalMesh(decalId, _planeMaterials[0]); // the plane's material: it blinks with the plane when hit
+        if (ownDecal) { ownDecal.userData.decal = decalId; plane.add(ownDecal); }
     }
     if (ownTrail !== cosmetics.trail) { // a new choice sets the trails; otherwise N's toggle stands
         ownTrail = cosmetics.trail;

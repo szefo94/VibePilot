@@ -118,6 +118,14 @@ export function _playGunShot() {
     });
 }
 
+/** The guns of the toy craft (player/craft.js): a cork, a tin ray gun with a falling whistle, a glassy double blip. */
+const TOY_GUN = {
+    cork(t, k) { burst(t, 'bandpass', 1500 * k, 420 * k, 1.6, 0.16, 0.045); return sweep(t, 'sine', 640 * k, 210 * k, 0.045, 0.2, 0.08); },
+    ray(t, k) { sweep(t, 'square', 1750 * k, 260 * k, 0.11, 0.045, 0.13); return sweep(t, 'triangle', 2300 * k, 330 * k, 0.12, 0.13, 0.14); },
+    glass(t, k) { sweep(t, 'sine', 1320 * k, 880 * k, 0.07, 0.13, 0.1); return sweep(t + 0.028, 'triangle', 1980 * k, 990 * k, 0.07, 0.07, 0.1); },
+};
+export function _playToyGun(kind) { play(t => TOY_GUN[kind](t, fxRange(0.93, 1.07))); }
+
 export function _playKeyClick() {
     play(t => {
         const src = noiseSource(0.04, 8);

@@ -4,7 +4,8 @@ import { muzzleSpeed } from '../player/flightMode.js';
 import { state } from '../state.js';
 import { scene } from '../core/scene.js';
 import { _bombDroop, _bombOffset, _sv1, _sv2, _sv3, _up3, _wv1 } from '../core/scratch.js';
-import { _playBombDrop, _playFlare, _playGunShot, _playMissileLaunch, _playNapalmDrop } from '../audio.js';
+import { _playBombDrop, _playFlare, _playGunShot, _playToyGun, _playMissileLaunch, _playNapalmDrop } from '../audio.js';
+import { craft } from '../player/craft.js';
 import { _playerMuzzleLight, plane } from '../player/plane.js';
 import { bombs, bullets, missiles, napalmBombs } from '../entities/registry.js';
 import { entityPosition, isAlive, lockTarget } from '../entities/contract.js';
@@ -21,6 +22,7 @@ streaks(bullets, STREAK.cannon, bulletLife);
 streaks(napalmBombs, STREAK.gel);
 keepDraws(2); // the round's own geometry and material, once (core/offSeed.js)
 const GUN_PORT = new THREE.Vector3(noseSide(-0.3, 3.35) + 0.06, -0.3, 3.7); // on the left cheek (entities/fighterModel.js)
+let barrel = 0; // of a craft with several guns
 const GUN_LIGHT = 0xffa500, FLARE_LIGHT = 0xfff0d0;
 
 // --- Single-press weapon actions (shared by keyboard, mouse and gamepad) ---
@@ -58,12 +60,13 @@ export function fireBullet() {
     b.userData = { type: 'bullet', collisionRadius: .3, damage: Math.round(bulletDamage * state.playerDamageMultiplier) };
     bullets.push(b); scene.add(b);
     // The round flies down the middle of the plane, where the sight is; it is drawn leaving the gun and sliding onto that line
-    _sv2.copy(GUN_PORT).applyMatrix4(plane.matrixWorld);
+    const own = craft.now, gun = own?.guns?.[barrel++ % own.guns.length];
+    (gun ? _sv2.set(...gun) : _sv2.copy(GUN_PORT)).applyMatrix4(plane.matrixWorld);
     muzzleBlast(_sv2, _sv1, state.speed);
     (b.muzzle ??= new THREE.Vector3()).copy(_sv2).sub(b.position);
     b.muzzle.addScaledVector(_sv1, -b.muzzle.dot(_sv1));
-    _playGunShot();
-    _playerMuzzleLight.color.setHex(GUN_LIGHT); _playerMuzzleLight.intensity = 2.5; // V13
+    if (own?.shot?.sound) _playToyGun(own.shot.sound); else _playGunShot();
+    _playerMuzzleLight.color.setHex(own?.shot?.light ?? GUN_LIGHT); _playerMuzzleLight.intensity = 2.5; // V13
     runHooks('playerFired', 'gun', { p: b.position, d: _sv1 });
 }
 export function dropBomb() {
@@ -87,11 +90,11 @@ export function fireMissile() {
     const target = entity && { pos: () => entityPosition(entity), alive: () => isAlive(entity) };
     plane.getWorldDirection(_sv1); // forward
     // The pair that goes is the one that disappears from under the plane (player/stores.js)
-    const [x, y, z] = MISSILE_PAIRS[MISSILE_PAIRS.length - Math.max(1, pairsLeft())];
+    const i = MISSILE_PAIRS.length - Math.max(1, pairsLeft()), [x, y, z] = craft.now?.stores?.[i]?.at ?? MISSILE_PAIRS[i];
     _wv1.set(-x, y, z).applyMatrix4(plane.matrixWorld);
     _sv3.set(x, y, z).applyMatrix4(plane.matrixWorld);
     const spawnOne = (origin) => {
-        const m = createMissileMesh();
+        const m = craft.now?.missile?.() ?? createMissileMesh();
         m.position.copy(origin);
         m.scale.setScalar(LAUNCH_SCALE); // it hangs at the plane's scale and grows to its own as it drops
         // Initial velocity: slow forward + downward drop
