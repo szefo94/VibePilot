@@ -20,6 +20,12 @@
 - A boss can have a song to himself (`boss_<kind>` in a place's song). New instruments: oud, ney, goblet drum, riq, harpsichord, pipe organ, violin, theremin, glass, sonar and more, all computed (`src/audio/synth.js`). All melodies are original.
 - In the lake's submarine bubbles are heard instead of birds.
 
+### Toybox: More room in the brick restaurant
+- **The hall is a third wider, almost half as long again, and higher:** 1920 by 2000 units, 780 high (was 1440 by 1360, 660).
+- **The barman can stand behind his counter:** the walk is 210 units wide (was 30), and open at its west end.
+- **Furniture people fit on:** round tables 300 across (was 190), chair seats 112 (was 62), booth benches 330 by 120 (was 230 by 62) at a table of 290 by 170. A third round table and two bar stools are new.
+- Routes, pace of ants and Barista, reach of the turrets, star targets and time limits (ten minutes for the first star lost) follow the longer ways.
+
 ### Toybox: The brick restaurant, by helicopter, tank and jet
 - **A place in three vehicles** (`?toybox=cafe`, `src/toybox/rooms/cafe*.js`), from handwritten notes: an English restaurant of orange brick, whose espresso machine is up to something. Its time limits are longer than those of the other places (nine minutes for the first star lost).
 - **Coffee** (helicopter): three trays from the counter to the guests, on the hook, past the steam of the machine.

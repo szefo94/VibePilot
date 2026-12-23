@@ -43,7 +43,7 @@ function coffee(stage, { run }) {
                 if (Math.random() < 0.08 * dt) emit(PUFF, o.at.x + rnd(-10, 10), o.at.y - 34, o.at.z + rnd(-4, 4), { vx: rnd(-3, 3), vy: rnd(12, 20), life: 1.3, s0: 2, s1: 10, color: STEAM, a: 0.3 }); // hot
                 const at = homes[i]; if (o.placed || flat(o.at, at) > 34 || Math.abs(o.at.y - TRAY.tall - at.y) > 26 || (o.held && rope.vel.length() > 0.8)) return;
                 o.put(over(at, TRAY.tall)); n++; sparkle(o.at, GOLD, 26); playRebirth(); heal(15);
-                if (n === 1) { wasps.push(spawnWasp([-150, F + 330, -20], 0), spawnWasp([230, F + 340, 60], 1)); banner('One served', 'And the smell of syrup has brought two wasps in'); } else banner(n === 2 ? 'Two served' : 'All served!', n === 2 ? 'One more' : '');
+                if (n === 1) { wasps.push(spawnWasp([-220, F + 330, 20], 0), spawnWasp([330, F + 340, 80], 1)); banner('One served', 'And the smell of syrup has brought two wasps in'); } else banner(n === 2 ? 'Two served' : 'All served!', n === 2 ? 'One more' : '');
             });
         },
         units: () => living(wasps), fight: () => false, done: () => n === 3, count: () => `☕ ${n}/3`,
@@ -95,7 +95,7 @@ function ants(stage, { run, lose }) {
 }
 
 function boss(stage, tools) {
-    const room = roomOf(tools.run); room.castle.whole(); room.castle.mend(); room.clearBowls(); room.tools = tools; room.shop.open = true; const fight = KINDS.boss(stage, tools), b = fight.boss, metres = () => (b.left() * 1.7).toFixed(1); playGlass(1);
+    const room = roomOf(tools.run); room.castle.whole(); room.castle.mend(); room.clearBowls(); room.tools = tools; room.shop.open = true; const fight = KINDS.boss(stage, tools), b = fight.boss, metres = () => (b.left() * 2.6).toFixed(1); playGlass(1);
     return { ...fight, get starts() { return b.starts() ?? undefined; }, units: () => b.ants(), count: () => tr`🏰 ${metres()} m to go`, step(dt, s) { fight.step(dt, s); b.tick(dt); room.shop.step(dt, s, b.foes()); }, end() { fight.end?.(); room.shop.open = false; } };
 }
 
