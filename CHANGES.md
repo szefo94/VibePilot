@@ -31,6 +31,7 @@
 ### Toybox: what is opened starts shut, and what is shut starts open
 - **Kitchen:** the window's leaves were hung the wrong way round, so it stood open from the start. It is shut now, its panes misted over; the latch lets both leaves swing into the room, the steam goes out and the glass clears. The curtain and the herbs are out of their way.
 - **Tree house:** the hatch has one lid. It leans open on its hinges and swings shut when the ladder is up (before, a second one appeared out of nowhere), and the ladder is pulled up clear of it.
+- **The menu on a laptop screen:** the places' cards are smaller, seven in a row, so that the title and the switch to the islands stay in view.
 
 ### Toybox: the attic's skylight and Count Brolly's ways
 - **The skylight is a real window:** an opening in the roof with a frame, and rain, clouds and lightning behind the glass from the first moment. Its latch turns, the leaf swings out over the roof, and the morning comes in through the open hole. Before, the leaf swung through the boards and was gone.
