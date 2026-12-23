@@ -3,6 +3,7 @@
  * water cannon on its bow that is aimed apart from where it goes.
  *
  *   sea.level(x, z)   the height of the water there: set by the room
+ *   sea.load          0 … 1: what it has on its rope slows it down by so much
  *   sea.wake(at, speed)   called every step with where it is and how fast it goes: a room's things rock in its wash
  */
 import { smooth } from '../../toybox/rooms/spaceKit.js';
@@ -16,7 +17,7 @@ import { angle, helm, near, pose } from './helm.js';
 
 const SPEED = 1.35, ASTERN = 0.5, TURN = 0.034, GRIP = 0.09, GUN = [0, 11.5, 9];
 const RED = 0xd2392e, CREAM = 0xf4ead0, WOOD = 0xb7793f, BRASS = 0xd6a24a, BLUE = 0x2f6ba8, DARK = 0x2e3238, GLASS = 0xbfeaf6;
-export const sea = { level: () => groundLevel, wake: null };
+export const sea = { level: () => groundLevel, wake: null, load: 0 };
 const aim = helm({ up: 1.05, down: 0.3 });
 let heading = 0, spin = 0, dip = 0, roll = 0, t = 0, gun = null, _v = null, _w = null;
 
@@ -42,7 +43,7 @@ const boat = {
     fly(dt, input) {
         const v = boat.velocity, q = plane.position; t += dt;
         _v.set(Math.sin(heading), 0, Math.cos(heading));
-        const along = v.dot(_v), go = input.forward * (input.forward > 0 ? SPEED : ASTERN);
+        const along = v.dot(_v), go = input.forward * (input.forward > 0 ? SPEED : ASTERN) * (1 - sea.load);
         const way = near(along, go, input.forward ? 0.035 : 0.022, dt);
         spin = near(spin, input.turn * TURN * (0.35 + 0.65 * Math.min(1, Math.abs(along) / SPEED)) * (along < -0.05 ? -1 : 1), 0.14, dt);
         heading = angle(heading - spin * dt);

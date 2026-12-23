@@ -22,4 +22,5 @@ export const ROOMS = {
     fort: () => import('./rooms/fort.js'),
     garden: () => import('./rooms/garden.js'),
     planetarium: () => import('./rooms/planetarium.js'),
+    lake: () => import('./rooms/lake.js'),
 };

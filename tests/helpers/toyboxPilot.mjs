@@ -8,8 +8,8 @@
  * The page's own loop has to be on hold (tests/toybox-browser.mjs), or both would fly the plane.
  */
 export async function flyMission({ limit = 600, skill = 1, only = 99 } = {}) {
-    const [{ _toyboxDebug: T }, { simulate }, { state }, { plane }, { keys }, { solidWorld }, { tryFireMissile }, { losFrom }, { airUnits }, { aimAt }, { arcade }] = await Promise.all(
-        ['toybox/index.js', 'game/simulation.js', 'state.js', 'player/plane.js', 'input.js', 'world/solidWorld.js', 'combat/weapons.js', 'sim/planeContact.js', 'entities/registry.js', 'player/arcade.js', 'player/flightMode.js'].map(m => import(`/src/${m}`)));
+    const [{ _toyboxDebug: T }, { simulate }, { state }, { plane }, { keys }, { solidWorld }, { tryFireMissile }, { losFrom }, { airUnits }, { aimAt }, { arcade }, { sight, vehicle }] = await Promise.all(
+        ['toybox/index.js', 'game/simulation.js', 'state.js', 'player/plane.js', 'input.js', 'world/solidWorld.js', 'combat/weapons.js', 'sim/planeContact.js', 'entities/registry.js', 'player/arcade.js', 'player/flightMode.js', 'player/vehicle.js'].map(m => import(`/src/${m}`)));
     const S = solidWorld().solids, V = THREE.Vector3, to = new V(), dir = new V(), probe = new V(), local = new V(), best = new V(), fwd = new V(), q = new THREE.Quaternion(), hit = {};
     let seed = 7; const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
     const reasons = [], movers = T.map.movers ?? [], fighting = () => T.stage().fight?.() ?? false; // shoot at the goal, or fly through it?
@@ -65,6 +65,26 @@ export async function flyMission({ limit = 600, skill = 1, only = 99 } = {}) {
         }
         return pick && led(...pick);
     };
+    /** At the helm of a boat or a submarine (player/vehicle.js): steer with the keys, aim with the mouse, fire at what is near. */
+    let held = null, orbit = 1;
+    const helm = n => {
+        const p = plane.position, flat = vehicle().sticks === 'drive', { yawLeft: l, yawRight: r } = keys;
+        if (n % 3 === 0) {
+            const g = T.goal(), fight = fighting(), foes = T.units().filter(u => u.hp > 0 && u.group.position.distanceTo(p) < (fight ? 420 : 300) && sees(probe2.copy(u.group.position).setY(u.group.position.y + (T.stage().up ?? 0)).clone()));
+            held = T.boss() ? { group: { position: T.boss().aim().clone() } } : foes.sort((a, b) => a.group.position.distanceTo(p) - b.group.position.distanceTo(p))[0] ?? null;
+            to.subVectors(fight && held ? held.group.position : g ?? hubs[hub], p); const dist = to.length();
+            if (fight && dist < 190) { if (n % 240 === 0) orbit = -orbit; to.set(to.z * orbit, to.y * 0.4, -to.x * orbit).addScaledVector(probe.subVectors(p, held?.group.position ?? p), dist < 120 ? 1 : 0); }
+            if (flat) to.y = 0; to.normalize(); fwd.set(0, 0, 1).applyQuaternion(plane.quaternion); if (flat) fwd.setY(0).normalize();
+            let top = -Infinity; const reach = Math.min(130, fight ? 130 : Math.max(20, dist));
+            for (let i = 0; i < (flat ? 13 : 39); i++) { const a = (i % 13 - 6) * 0.26, e = flat ? 0 : (Math.floor(i / 13) - 1) * 0.5; dir.copy(to).applyAxisAngle(UP, a); dir.y += e; dir.normalize(); const s = dir.dot(to) + free(dir, reach) * 1.6 + dir.dot(fwd) * 0.15; if (s > top) { top = s; best.copy(dir); } }
+        }
+        const turn = Math.atan2(best.x, best.z) - Math.atan2(fwd.set(0, 0, 1).applyQuaternion(plane.quaternion).x, fwd.z), off = Math.atan2(Math.sin(turn), Math.cos(turn));
+        keys.yawLeft = off > (l ? 0.03 : 0.09); keys.yawRight = off < -(r ? 0.03 : 0.09); keys.throttleUp = Math.abs(off) < 1; keys.pitchUp = !flat && best.y > 0.12; keys.pitchDown = !flat && best.y < -0.12;
+        sight(probe, dir); const aim = held ? probe2.copy(held.group.position).setY(held.group.position.y + (T.boss() ? 0 : T.stage().up ?? 0)).sub(probe) : probe2.copy(best), way = Math.atan2(aim.x, aim.z) - Math.atan2(dir.x, dir.z), rise = Math.atan2(aim.y, Math.hypot(aim.x, aim.z)) - Math.asin(dir.y), hand = 0.02 + 0.05 * skill;
+        const clampTo = v => Math.max(-hand, Math.min(hand, v)) / 0.0028; if (flat || held) { state._mouseMove.x = -clampTo(Math.atan2(Math.sin(way), Math.cos(way))); state._mouseMove.y = -clampTo(rise); }
+        keys.fire = !!held && dir.angleTo(aim) < 0.06 + 14 / aim.length(); if (keys.fire && --cool <= 0 && rnd() < skill * 0.4) { tryFireMissile(); cool = 60; }
+    }, letGo = () => { for (const k of ['yawLeft', 'yawRight', 'throttleUp', 'throttleDown', 'pitchUp', 'pitchDown', 'fire']) keys[k] = false; }, UP = new V(0, 1, 0), probe2 = new V();
+    let driven = false;
     const log = []; let phase = ''; // when each stage and boss phase began
     let wasDown = false, away = 0, wob = 0, cool = 0;
     for (let n = 0; n < limit * 60 && !T.run.done && T.run.task <= only; n++) {
@@ -72,6 +92,8 @@ export async function flyMission({ limit = 600, skill = 1, only = 99 } = {}) {
         const ph = `${T.run.task}.${T.boss()?.fight?.index ?? 0}`; if (ph !== phase) { phase = ph; log.push([ph, Math.round(T.run.t)]); }
         if (state._playerDown) { if (!wasDown) reasons.push([T.run.task, ...plane.position.toArray().map(Math.round), Math.round(state.planeHP)]); wasDown = true; simulate(1); continue; }
         wasDown = false;
+        if (vehicle()) { driven = true; helm(n); simulate(1); continue; }
+        if (driven) { driven = false; letGo(); }
         const p = plane.position, fight = fighting();
         if (n % (skill > 0.6 ? 3 : 8) === 0) {
             fwd.set(0, 0, 1).applyQuaternion(plane.quaternion);
@@ -119,7 +141,7 @@ export async function flyMission({ limit = 600, skill = 1, only = 99 } = {}) {
         }
         simulate(1);
     }
-    keys.fire = keys.throttleUp = keys.throttleDown = false;
+    letGo();
     const r = T.result();
     return { done: T.run.done || T.run.task > only, points: r.points, stars: r.stars, times: T.run.times.map(Math.round), crashes: T.run.crashes, toys: T.run.toys, left: T.units().filter(u => u.hp > 0).map(u => [...u.group.position.toArray().map(Math.round), u.hp]), boss: T.boss() ? [T.boss().unit.hp, T.boss().fight?.index, T.boss().fight?.count] : null, reasons, log };
 }
