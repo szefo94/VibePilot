@@ -1,8 +1,8 @@
-/** Christmas Eve (toybox/rooms/christmas.js), in the format of songs.js: a carol in three, original to the game. The cat gets a mazurka, General Nut the officers' ball (hauntedSongs.js). */
-import { officers } from './hauntedSongs.js';
+/** Christmas Eve (toybox/rooms/christmas.js), in the format of songs.js: a carol in three, original to the game. The cat gets a mazurka, General Nut a frozen throne (ancientSongs.js). */
+import { frozen } from './ancientSongs.js';
 
 export const christmas = {
-    boss_general: officers,
+    boss_general: frozen,
     fly: { bpm: 108, steps: 12, bars: ['G', 'G', 'C', 'G', 'Em', 'Am', 'D', 'G', 'C', 'G', 'Am', 'Em', 'C', 'G', 'D', 'G'], parts: [
         { i: 'musicBox', v: 0.27, rev: 0.45, dly: 0.25, on: '01', tune: 'D5:4 G5:4 B5:4 A5:6 G5:2 D5:4 E5:4 G5:4 C6:4 B5:12 G5:4 B5:4 E6:4 D6:6 C6:2 A5:4 F#5:4 A5:4 D5:4 G5:8 -:4 '
             + 'E5:4 G5:4 C6:4 D6:6 B5:2 G5:4 A5:4 C6:4 E6:4 B5:12 C6:4 A5:4 G5:4 B5:6 A5:2 G5:4 A5:4 F#5:4 D5:4 G5:8 -:4' },
