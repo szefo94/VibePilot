@@ -7,6 +7,7 @@
  *   sees(from, range)    is the player in reach of a shot from there, with nothing solid between?
  *   shoot(from, at, o)   a shot of the enemy pool with a speed, damage and spread of its own
  *                        `toy`: thrown as a 'ball' (of colour `tint`), a 'clod' of earth or a wasp's 'barb' instead of a tracer
+ *   ownShot(kind, o)     one more kind of `toy`, for a room in a file of its own
  *   pitchTo(from, at)    how far something along +z has to tip about x to point from there to there
  *   stinger(wasp)        how a wasp stings: she draws back, whips her tail under her at the plane, and a barb leaves the sting
  *   aimPoint(from, speed, lead)   where the player will be when a shot of that speed gets there
@@ -55,6 +56,8 @@ export function sees(from, range = 420) {
     return !sw || losFrom(sw.solids, from.x, from.y, from.z, _dir.x, _dir.y, _dir.z, q.x, q.y, q.z, 0);
 }
 const TOYS = { ball: { r: 4.4, make: juggleBall }, clod: { r: 4.8, make: clod }, barb: { r: 4.6, make: barb, straight: true } };
+/** A room's own kind of thrown shot: { r: its size, make(tint): its mesh, of radius 1 with its nose at +y, straight: it does not tumble }. */
+export const ownShot = (kind, o) => { TOYS[kind] = o; };
 /** Dress a pooled shot as something thrown, or as the plain tracer again. */
 function dress(b, kind, tint) {
     const key = kind && `${kind}${tint}`, worn = b.userData.toys ??= {};

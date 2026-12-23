@@ -48,6 +48,7 @@
  * downs both, each credited with the other's kill (DOWN col, shown with COLLISION_MARK). A DOWN naming this player
  * while it is still flying (it was rammed) puts it down here too: the server's word is final.
  */
+import { fromEnglish, tr } from '../core/i18n.js';
 import { setRules } from '../game/rules.js';
 import { setQuestAuthority } from '../game/quests.js';
 import { onHook } from '../game/hooks.js';
@@ -144,7 +145,7 @@ if (net.enabled) {
     startCareerLink(); // the career: match XP from the server (match modes) or the in-game XP × the MP bonus (skies)
     if (enemies) startPlot(); // the host-run boss and its minions for the whole room (the quest plot stays single-player)
     hideMapPicker(); // the room decides the map
-    lockStartFlow(`${MODES[net.mode].label} · room ${net.room}`); // … and the mode: the start menu is its last step only (the Plot is never a room mode)
+    lockStartFlow(tr`${MODES[net.mode].label} · room ${net.room}`); // … and the mode: the start menu is its last step only (the Plot is never a room mode)
     startScoreboard(); // Tab (⊞ on a phone): everyone's kills and deaths
     setMainMenuAction(() => openRoomPicker({ canClose: net.status !== 'picking' }), 'Rooms'); // "Main menu" (pause, debrief): the room picker
     if (!new URLSearchParams(location.search).get('name')) net.name = defaultCallsign();
@@ -190,7 +191,7 @@ if (net.enabled) {
     // --- PvP ---
     const pvp = MODES[net.mode].pvp;
     let lastHit = null; // { by, at } — who to credit if we go down soon after
-    const nameOf = id => id === net.id ? net.name : net.peers.get(id)?.name ?? 'someone';
+    const nameOf = id => id === net.id ? net.name : net.peers.get(id)?.name ?? tr('someone');
     if (pvp) {
         enablePvpTargets((peerId, amount, weapon) => { if (PVP_DAMAGE[weapon]) netSend(MSG.HIT, { target: peerId, dmg: PVP_DAMAGE[weapon], w: weapon }); },
             peerId => (curMode().teams ? netSend(MSG.HIT, { target: peerId, ram: true }) : null)); // a ram claim, checked by the server (BOT-10); read at the moment: a rotation's co-op step has teams too
@@ -209,21 +210,21 @@ if (net.enabled) {
     onNet(MSG.DOWN, ({ id, by, bot, col }) => {
         if (id === net.id && !state._playerDown) playerDown(); // the server downed this plane (a ram): not triggerGameOver, so ?invulnerable can't stay up
         if (col) { // a collision (BOT-10): both went down, each credited with the other (by / bot: the other plane, when an enemy)
-            const partner = by !== null && by !== undefined ? nameOf(by) : bot ? botRef(bot) : 'another plane'; // a bot: badged (never a player's name)
-            if (by === net.id) { awardKill(PVP_KILL_XP); showNotification(`${COLLISION_MARK} ${nameOf(id)} went down in a collision with you  +${PVP_KILL_XP}`, true, { local: true }); }
-            else if (id === net.id) feedLine([`${COLLISION_MARK} Collided with `, partner, ' — respawning'], false);
-            else feedLine([`${COLLISION_MARK} `, nameOf(id), ' collided with ', partner], false);
+            const partner = by !== null && by !== undefined ? nameOf(by) : bot ? botRef(bot) : tr('another plane'); // a bot: badged (never a player's name)
+            if (by === net.id) { awardKill(PVP_KILL_XP); showNotification(tr`${COLLISION_MARK} ${nameOf(id)} went down in a collision with you  +${PVP_KILL_XP}`, true, { local: true }); }
+            else if (id === net.id) feedLine([tr`${COLLISION_MARK} Collided with `, partner, tr(' — respawning')], false);
+            else feedLine([`${COLLISION_MARK} `, nameOf(id), tr(' collided with '), partner], false);
             return;
         }
         if (by === null && bot) { // a bot got them
-            if (id === net.id) feedLine(['Shot down by ', botRef(bot), ' — respawning'], false);
-            else feedLine([botRef(bot), ' shot down ', nameOf(id)], false);
+            if (id === net.id) feedLine([tr('Shot down by '), botRef(bot), tr(' — respawning')], false);
+            else feedLine([botRef(bot), tr(' shot down '), nameOf(id)], false);
             return;
         }
         const feed = (text, hl = false) => showNotification(text, hl, { local: true }); // everyone sees DOWN already
-        if (by === net.id) { awardKill(PVP_KILL_XP); feed(`★ You shot down ${nameOf(id)}  +${PVP_KILL_XP}`, true); }
-        else if (id === net.id) feed(by !== null ? `Shot down by ${nameOf(by)} — respawning` : 'You went down — respawning');
-        else feed(by === null ? `${nameOf(id)} went down` : `${nameOf(by)} shot down ${nameOf(id)}`);
+        if (by === net.id) { awardKill(PVP_KILL_XP); feed(tr`★ You shot down ${nameOf(id)}  +${PVP_KILL_XP}`, true); }
+        else if (id === net.id) feed(by !== null ? tr`Shot down by ${nameOf(by)} — respawning` : 'You went down — respawning');
+        else feed(by === null ? tr`${nameOf(id)} went down` : tr`${nameOf(by)} shot down ${nameOf(id)}`);
     });
 
     // --- A rotation room switches its mode (MODE; net.js stored the step, the teams, the arena and the rules, and modeState.js
@@ -236,13 +237,13 @@ if (net.enabled) {
         lastHit = null;
         clearRemotePlanes(); clearRemoteFx();
         applyStepRules();
-        showNotification(`Next up: ${curMode().label}`, true, { local: true });
+        showNotification(tr`Next up: ${curMode().label}`, true, { local: true });
         renderChip(); // the chip names the new mode and step at once, not at its next quarter-second
     });
 
     // --- Notifications: ours go to everyone, theirs are shown with their name ---
     onHook('notification', (text, hl) => netSend(MSG.EVENT, { text, hl: !!hl }));
-    onNet(MSG.EVENT, m => showNotification(`${nameOf(m.from)}: ${m.text}`, m.hl, { local: true }));
+    onNet(MSG.EVENT, m => showNotification(`${nameOf(m.from)}: ${fromEnglish(m.text)}`, m.hl, { local: true }));
     onHook('radarBlips', remoteRadarBlips);
 
     // No report while the room is held (between entering or leaving it and the next placement): the plane still stands at the
@@ -269,12 +270,12 @@ if (net.enabled) {
     function renderChip() {
         chip.dataset.status = net.status;
         const head = document.createElement('div');
-        const mode = `${curMode().label}${net.steps ? ` · step ${net.step}/${net.steps}` : ''}`;
+        const mode = `${tr(curMode().label)}${net.steps ? tr` · step ${net.step}/${net.steps}` : ''}`;
         // The head line is what a folded phone chip still shows, and it is repainted every quarter second: a refused room's notice stays here
-        head.textContent = (net.status === 'picking' ? '○ Multiplayer · choose a room'
-            : net.status === 'online' ? `● ${mode} · room ${net.room} · ${net.rtt} ms`
-            : net.status === 'error' ? `✕ Multiplayer: ${net.error}` : `○ ${mode} · connecting${net.error ? ` — ${net.error}` : '…'}`)
-            + (outdated ? ' · ⚠ out of date — reload the page' : '');
+        head.textContent = (net.status === 'picking' ? tr('○ Multiplayer · choose a room')
+            : net.status === 'online' ? tr`● ${mode} · room ${net.room} · ${net.rtt} ms`
+            : net.status === 'error' ? tr`✕ Multiplayer: ${net.error}` : tr`○ ${mode} · connecting${net.error ? ` — ${net.error}` : '…'}`)
+            + (outdated ? tr(' · ⚠ out of date — reload the page') : '');
         const rows = [head];
         if (net.status === 'online') {
             const row = (name, key, note, rank = 0) => { // rank: a player's insignia before the name (D-04); bots have none
@@ -282,7 +283,7 @@ if (net.enabled) {
                 const dot = document.createElement('span'); dot.className = 'net-dot'; dot.style.background = cssColor(key);
                 el.append(dot);
                 const src = insigniaSrc(rank);
-                if (src) { const img = document.createElement('img'); img.className = 'mp-ins'; img.src = src; img.alt = `Rank ${rank}`; el.append(img); }
+                if (src) { const img = document.createElement('img'); img.className = 'mp-ins'; img.src = src; img.alt = tr`Rank ${rank}`; el.append(img); }
                 el.append(`${name}${note}`);
                 return el;
             };
@@ -291,20 +292,20 @@ if (net.enabled) {
             const kdText = ({ k, d }) => ` · ${k}K/${d}D`;
             const pilots = [];
             const add = (team, key, name, colour, note, rank = 0) => { const s = kd(key); pilots.push({ team, k: s.k, d: s.d, el: row(name, colour, `${note}${kdText(s)}`, rank) }); };
-            add(net.team, `p${net.id}`, net.name, myKey, state._playerDown ? ' (you · down)' : ` (you) · ${Math.max(0, state.planeHP)} HP`, careerPilot().rank);
+            add(net.team, `p${net.id}`, net.name, myKey, state._playerDown ? tr(' (you · down)') : tr` (you) · ${Math.max(0, state.planeHP)} HP`, careerPilot().rank);
             for (const peer of net.peers.values()) {
                 const last = peer.samples[peer.samples.length - 1];
-                add(peer.team, `p${peer.id}`, peer.name, colorKey(peer), last && !last.alive ? ' (down)' : last ? ` · ${last.hp} HP` : '', peer.pilot?.rank ?? 0);
+                add(peer.team, `p${peer.id}`, peer.name, colorKey(peer), last && !last.alive ? tr(' (down)') : last ? ` · ${last.hp} HP` : '', peer.pilot?.rank ?? 0);
             }
             const listed = new Set();
             for (const b of botRoster()) { // the server's team bots (tdm, tagged BOT and their tier's stars by botTag) or the host's aces
                 const key = b.team === null ? 'ace' : `t${b.team}`, target = b.target != null && b.team === null ? ` → ${nameOf(b.target)}` : '';
                 listed.add(b.name);
-                add(b.team, `b:${b.name}`, b.team === null ? `☠ ${b.name}` : `${b.name} ${botTag(b.name)}`, key, b.down ? ' (down)' : ` · LV ${b.lvl} · ${b.hp} HP${target}`);
+                add(b.team, `b:${b.name}`, b.team === null ? `☠ ${b.name}` : `${b.name} ${botTag(b.name)}`, key, b.down ? tr(' (down)') : tr` · LV ${b.lvl} · ${b.hp} HP${target}`);
             }
             if (curMode().teams) { // team bots between lives: the server still has their record
                 for (const [key, s] of Object.entries(net.stats ?? {})) {
-                    if (key.startsWith('b:') && !listed.has(key.slice(2)) && (s.team === 0 || s.team === 1)) add(s.team, key, `${key.slice(2)} ${botTag(key.slice(2))}`, `t${s.team}`, ' (down)');
+                    if (key.startsWith('b:') && !listed.has(key.slice(2)) && (s.team === 0 || s.team === 1)) add(s.team, key, `${key.slice(2)} ${botTag(key.slice(2))}`, `t${s.team}`, tr(' (down)'));
                 }
             }
             pilots.sort((a, b) => b.k - a.k || a.d - b.d); // best first
@@ -315,7 +316,7 @@ if (net.enabled) {
                 rows.push(board);
                 for (const team of [0, 1]) {
                     const h = document.createElement('div'); h.className = 'net-team'; h.style.color = TEAMS[team].css;
-                    h.textContent = `${teamName(team)} team${team === net.team ? ' (yours)' : ''}`;
+                    h.textContent = tr`${teamName(team)} team${team === net.team ? ' (yours)' : ''}`;
                     rows.push(h, ...pilots.filter(p => p.team === team).map(p => p.el));
                 }
             } else rows.push(...pilots.map(p => p.el));
@@ -342,7 +343,7 @@ if (net.enabled) {
     // "Callsign" button in the start and pause menus: pick a new one, then rejoin under it
     for (const box of ['#start-menu', '#paused'].map(sel => document.querySelector(sel === '#start-menu' ? '#start-menu .start-go' : `${sel} .menu-buttons`)).filter(Boolean)) {
         const b = document.createElement('button');
-        b.type = 'button'; b.className = 'mp-callsign'; b.textContent = `Callsign: ${net.name}`;
+        b.type = 'button'; b.className = 'mp-callsign'; b.textContent = tr`Callsign: ${net.name}`;
         b.addEventListener('click', async () => {
             const name = await askName({ room: net.room, mode: net.mode, current: net.name });
             if (!name || name === net.name) return;

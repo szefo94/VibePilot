@@ -20,6 +20,7 @@
  * for XP: guns, plus bombs and napalm on ground units from a level run (the kill pays the bot, not the player).
  */
 import { MAP_BOUNDARY, RIVAL, ceilingLevel, groundLevel } from '../config.js';
+import { tr } from '../core/i18n.js';
 import { state } from '../state.js';
 import { scene } from '../core/scene.js';
 import { _up3 } from '../core/scratch.js';
@@ -139,7 +140,7 @@ const spWorld = {
         for (const a of airUnits) if (!a.isBossPart) yield farmEntry(a, true);
     },
     decoy(m) { m.target = null; }, // projectiles.js "no target" branch flies it straight on
-    onContact(au, t) { if (t.local && !au.quiet) banner(`⚠ ACE ${au.callsign.toUpperCase()} — VISUAL CONTACT`, 'alert'); },
+    onContact(au, t) { if (t.local && !au.quiet) banner(tr`⚠ ACE ${au.callsign.toUpperCase()} — VISUAL CONTACT`, 'alert'); },
     onFlares(au) {
         const from = { position: au.group.position, quaternion: au.group.quaternion, get speed() { return au.fl.speed; } };
         flareSalvo(() => (au.hp > 0 && !au.crashed ? from : null));
@@ -215,13 +216,13 @@ export function spawnRival() {
     scene.add(group);
     const tier = rivalSkill();
     const hp = Math.round(RIVAL.baseHp * tier.hp * (1 + RIVAL.hpPerAce * (aceLevel - 1)) * state.playerDamageMultiplier);
-    const label = createUnitLabel(`ACE ${callsign}`, aceLevel, hp, hp, { marker: foe ? 'skull' : null }); scene.add(label.sprite);
+    const label = createUnitLabel(tr`ACE ${callsign}`, aceLevel, hp, hp, { marker: foe ? 'skull' : null }); scene.add(label.sprite);
     // the id is drawn here, at the same point as before the extraction (4 Math.random draws)
     const au = createAce({ id: THREE.MathUtils.generateUUID(), callsign, group, hp, xp: RIVAL.xpPerAce * aceLevel, level: aceLevel, tier, lastKnown: plane.position.clone() });
     au.label = label;
     if (foe) au.nemesis = true;
     airUnits.push(au); rivals.push(au); activeRival = au;
-    banner(`☠ ACE ${callsign.toUpperCase()} (LV ${aceLevel} · ${tier.label.toUpperCase()}) IS HUNTING YOU`, 'threat');
+    banner(tr`☠ ACE ${callsign.toUpperCase()} (LV ${aceLevel} · ${tr(tier.label).toUpperCase()}) IS HUNTING YOU`, 'threat');
     runHooks('aceSpawned', au);
     return au;
 }
@@ -248,7 +249,7 @@ export function spawnAce({ callsign, level = 1, position, heading = 0, color, fr
 }
 
 /** The key that switches Ace Hunt, as the pilot has it bound (Shift + the spawn-an-ace key), for a notification: ' (Shift+H)', or '' when unbound. */
-const aceKeyNote = () => { const code = controls().keys.aceSpawn?.[0]; return code ? ` (Shift+${keyLabel(code)})` : ''; };
+const aceKeyNote = () => { const code = controls().keys.aceSpawn?.[0]; return code ? tr` (Shift+${keyLabel(code)})` : ''; };
 
 /** Shift+H (or the key bound to spawning an ace): flip the persisted Ace Hunt setting; switching it on mid-flight launches an ace at once. */
 export function toggleRivalMode() {
@@ -274,8 +275,8 @@ export function updateRivalSystem(dt) {
         if (airUnits.includes(r)) continue;
         rivals.splice(i, 1);
         runHooks('rivalDown', r);
-        if (r.quiet) { /* team bots: whoever spawned them reports it */ } else if (r.crashed) { acesDowned++; banner(`✈ ACE ${r.callsign.toUpperCase()} CRASHED`, 'win'); }
-        else if (r.hp <= 0) { acesDowned++; banner(`★ ACE ${r.callsign.toUpperCase()} SHOT DOWN  +${r.xpValue} XP`, 'win'); }
+        if (r.quiet) { /* team bots: whoever spawned them reports it */ } else if (r.crashed) { acesDowned++; banner(tr`✈ ACE ${r.callsign.toUpperCase()} CRASHED`, 'win'); }
+        else if (r.hp <= 0) { acesDowned++; banner(tr`★ ACE ${r.callsign.toUpperCase()} SHOT DOWN  +${r.xpValue} XP`, 'win'); }
         if (r === activeRival) { activeRival = null; respawnTimer = RIVAL.respawnDelay; }
     }
     if (RULES.ace && settings.aceHunt && !activeRival && !state.isGameOver && (respawnTimer -= dt) <= 0) spawnRival();
@@ -354,14 +355,14 @@ function banner(text, kind) {
     bannerEl?.remove();
     const el = bannerEl = document.createElement('div');
     el.className = `rival-banner ${kind}`;
-    el.textContent = text;
+    el.textContent = tr(text);
     document.body.appendChild(el);
     setTimeout(() => { el.remove(); if (bannerEl === el) bannerEl = null; }, 3500);
 }
 
 function setWarning(text) {
     if (text === warnText) return;
-    warnText = text; warnEl.textContent = text; warnEl.hidden = !text;
+    warnText = text; warnEl.textContent = tr(text); warnEl.hidden = !text;
 }
 
 function updateWarnings() {

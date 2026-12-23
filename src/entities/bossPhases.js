@@ -22,6 +22,7 @@
  *   phoenix  nothing in its first life; reborn, embers circle it
  *   hydra    the two mortal heads; the middle one is the body
  */
+import { tr } from '../core/i18n.js';
 import { scene } from '../core/scene.js';
 import { airUnits } from './registry.js';
 import { createUnitLabel, destroyLabel, updateUnitLabel } from '../ui/labels.js';
@@ -307,7 +308,7 @@ export function createPhases(au, model, { reborn = false, send = null, on = () =
         /** For the HUD. */
         note() {
             const { def } = stage();
-            if (def.parts) return def.parts > 1 ? `${def.note} (${live().length} left)` : def.note;
+            if (def.parts) return def.parts > 1 ? tr`${def.note} (${live().length} left)` : def.note;
             return def.window ? (openFor > 0 ? def.open : def.note) : '';
         },
         /** Where the stages meet, as shares of the full HP. */

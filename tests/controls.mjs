@@ -17,15 +17,15 @@ const bindings = (patch = {}) => ({ ...Object.fromEntries(C.ACTIONS.map(a => [a,
 
 // --- keymap ---
 guard('keymapDefaultsMatchToday', () => {
-    // the keys the game has always had, plus the two view keys (camera distance, radar range)
+    // the keys the game has always had, plus the two view keys (camera distance, radar range), the flight model and the key list
     const today = {
         pitchUp: 'ArrowUp', pitchDown: 'ArrowDown', rollLeft: 'ArrowLeft', rollRight: 'ArrowRight',
         yawLeft: 'KeyA', yawRight: 'KeyD', throttleUp: 'KeyW', throttleDown: 'KeyS', fire: 'Space',
         missile: 'KeyR', bomb: 'KeyE', flares: 'KeyQ', napalm: 'KeyX', laser: 'KeyF',
-        dayNight: 'KeyT', mute: 'KeyV', aceSpawn: 'KeyH', bossSummon: 'KeyK', camera: 'KeyZ', radar: 'KeyO',
+        dayNight: 'KeyT', mute: 'KeyV', aceSpawn: 'KeyH', bossSummon: 'KeyK', camera: 'KeyZ', radar: 'KeyO', flightModel: 'KeyY', keyList: 'KeyL',
     };
     const got = Object.fromEntries(C.ACTIONS.map(a => [a, C.DEFAULT_BINDINGS[a].join()]));
-    check('keymapDefaultsMatchToday', same(got, today) && C.ACTIONS.length === 20 && same(Object.keys(C.DEFAULT_BINDINGS), C.ACTIONS)
+    check('keymapDefaultsMatchToday', same(got, today) && C.ACTIONS.length === 22 && same(Object.keys(C.DEFAULT_BINDINGS), C.ACTIONS)
         && C.ACTIONS.every(a => C.DEFAULT_BINDINGS[a].every(K.bindable)), got);
 });
 guard('keymapNoDefaultConflicts', () => {
@@ -35,12 +35,12 @@ guard('keymapNoDefaultConflicts', () => {
 guard('keymapConflicts', () => {
     const shared = K.conflicts(bindings({ fire: ['KeyJ'], missile: ['KeyJ'] }));
     const debug = K.conflicts(bindings({ bomb: ['KeyB'] }));
-    const both = K.conflicts(bindings({ bomb: ['KeyE', 'KeyP'], laser: ['KeyP'], fire: ['Space', 'KeyY'], missile: ['KeyY'] }));
+    const both = K.conflicts(bindings({ bomb: ['KeyE', 'KeyP'], laser: ['KeyP'], fire: ['Space', 'KeyU'], missile: ['KeyU'] }));
     const second = K.conflicts(bindings({ fire: ['Space', 'KeyR'] })); // a second slot on another action's first key
     const debugCodes = [...K.DEBUG_CODES].sort().join();
     const ok = same(shared, [{ code: 'KeyJ', actions: ['fire', 'missile'], debug: false }])
         && same(debug, [{ code: 'KeyB', actions: ['bomb'], debug: true }])
-        && same(both, [{ code: 'KeyY', actions: ['fire', 'missile'], debug: false }, { code: 'KeyP', actions: ['bomb', 'laser'], debug: true }])
+        && same(both, [{ code: 'KeyU', actions: ['fire', 'missile'], debug: false }, { code: 'KeyP', actions: ['bomb', 'laser'], debug: true }])
         && same(second, [{ code: 'KeyR', actions: ['fire', 'missile'], debug: false }])
         && debugCodes === 'KeyB,KeyC,KeyI,KeyM,KeyN,KeyP'
         && same(K.conflicts(null), []) && same(K.conflicts({ fire: 'KeyJ', missile: 7 }), []); // nothing usable: nothing flagged
@@ -71,7 +71,7 @@ guard('keymapCodeOf', () => {
     // WR-04: a keyboard whose events carry no code binds by the printed key, so the default keys still fly
     const ev = (key, code) => ({ key, code });
     const defaults = C.ACTIONS.flatMap(a => C.DEFAULT_BINDINGS[a]);
-    const printed = { KeyA: 'a', KeyD: 'D', KeyW: 'w', KeyS: 's', KeyR: 'r', KeyE: 'e', KeyQ: 'q', KeyX: 'x', KeyF: 'f', KeyT: 't', KeyV: 'v', KeyH: 'h', KeyK: 'k', KeyZ: 'z', KeyO: 'o', Space: ' ', ArrowUp: 'ArrowUp', ArrowDown: 'ArrowDown', ArrowLeft: 'ArrowLeft', ArrowRight: 'ArrowRight' };
+    const printed = { KeyA: 'a', KeyD: 'D', KeyW: 'w', KeyS: 's', KeyR: 'r', KeyE: 'e', KeyQ: 'q', KeyX: 'x', KeyF: 'f', KeyT: 't', KeyV: 'v', KeyH: 'h', KeyK: 'k', KeyZ: 'z', KeyO: 'o', KeyY: 'y', KeyL: 'l', Space: ' ', ArrowUp: 'ArrowUp', ArrowDown: 'ArrowDown', ArrowLeft: 'ArrowLeft', ArrowRight: 'ArrowRight' };
     const ok = same(Object.keys(printed).sort(), [...new Set(defaults)].sort()) // every default key is covered by this table
         && Object.entries(printed).every(([code, key]) => K.codeOf(ev(key, '')) === code && K.codeOf(ev(key, 'Unidentified')) === code)
         && K.codeOf(ev('a', 'KeyQ')) === 'KeyQ' && K.codeOf(ev('q', 'KeyA')) === 'KeyA'            // a code that is there wins (AZERTY)
@@ -86,7 +86,7 @@ guard('keymapCodeMap', () => {
     const ok = same(map.get('Space'), ['fire']) && same(map.get('KeyJ'), ['fire', 'missile', 'bomb']) // ACTIONS order, one entry per action
         && !map.has('KeyF') && ![...map.values()].some(actions => actions.includes('laser'))   // an unbound action is under no key
         && !map.has('KeyR') && !map.has('KeyE')
-        && defaults.size === 20 && C.ACTIONS.every(a => same(defaults.get(C.DEFAULT_BINDINGS[a][0]), [a]))
+        && defaults.size === 22 && C.ACTIONS.every(a => same(defaults.get(C.DEFAULT_BINDINGS[a][0]), [a]))
         && K.codeMap(undefined).size === 0 && K.codeMap({ fire: 'Space', nope: ['KeyA'] }).size === 0;
     check('keymapCodeMap', ok, { keyJ: map.get('KeyJ'), size: defaults.size });
 });
@@ -99,7 +99,7 @@ guard('keymapLabels', () => {
         && same(mapped, ['A', 'Z', 'M', 'É', "'", 'E', '↑'])                       // the layout's letter in upper case; a blank or missing entry falls back
         && K.codeLabel('IntlBackslash') === 'IntlBackslash' && K.codeLabel('F5') === 'F5' // unknown code → the code
         && K.codeLabel('KeyQ', {}) === 'Q' && K.codeLabel('KeyQ', null) === 'Q'
-        && actions.every(l => typeof l === 'string' && l.length > 2) && new Set(actions).size === 20
+        && actions.every(l => typeof l === 'string' && l.length > 2) && new Set(actions).size === 22
         && K.actionLabel('fire') === 'Fire guns' && K.actionLabel('camera') === 'Camera distance' && K.actionLabel('radar') === 'Radar range'
         && K.actionLabel('nope') === 'nope' && K.actionLabel('constructor') === 'constructor';
     check('keymapLabels', ok, { builtIn, mapped });
@@ -382,11 +382,17 @@ guard('promptsHintLines', () => {
     const reserved = P.hintLines('kbm', { keys: bindings({ missile: ['Enter', 'KeyY'], bomb: ['Tab'] }) }); // a stored reserved key drives nothing: it is not named
     const printed = P.hintLines('kbm', { keys: bindings(), layoutMap: { get: code => (code === 'KeyQ' ? 'a' : undefined) } });
     const bare = [P.hintLines('kbm'), P.hintLines('kbm', null), P.hintLines('kbm', { keys: 7 }), P.hintLines('kbm', { keys: { fire: 'Space', missile: [7, null] } })];
-    const keysOk = has(kbm, '↑/↓ pitch', '←/→ roll', 'A/D yaw', 'W/S throttle', 'Space guns', 'R missiles', 'E bombs', 'Q flares', 'X napalm', 'F laser', 'Esc pause', 'Settings → Controls')
+    const keysOk = has(kbm, '↑/↓ pitch', '←/→ roll', 'A/D yaw', 'W/S throttle', 'Space guns', 'R missiles', 'E bombs', 'Q flares', 'X napalm', 'F laser', 'Esc pause', 'L all keys', 'Y flight model')
         && lacks(kbm, 'Mouse') && kbm.length === 5 && mouse.length === 6 && mouse.some(line => line.startsWith('Mouse')) && same(mouse.slice(0, 5), kbm)
         && has(rebound, 'Y missiles') && lacks(rebound, 'R missiles') && has(unbound, '— laser') && lacks(unbound, 'F laser')
         && has(reserved, 'Y missiles', '— bombs') && lacks(reserved, 'Enter', 'Tab') && has(printed, 'A flares') && lacks(printed, 'Q flares')
         && bare.every(lines => has(lines, '—/— pitch', '— guns', '— missiles', 'Esc pause'));
+    // the full list, by place and flight model
+    const table = (extra = {}) => P.keyTable({ keys: bindings(), mouseSteering: true, ...extra }), names = rows => rows.map(r => r[0]).join('|'), says = (rows, k) => rows.find(r => r[0] === k)?.[1] ?? '';
+    const full = table(), toy = table({ toybox: true, arcade: true }), net = table({ online: true });
+    check('promptsKeyTable', full.length === 21 && full.every(r => r.length === 2 && r.every(v => typeof v === 'string' && v)) && ['Q', 'X', 'H', 'K'].every(k => says(full, k) && !says(toy, k))
+        && says(toy, 'W').startsWith('Boost') && says(full, 'W') === 'Speed up' && says(toy, 'Y').includes('to classic') && !says(net, 'Y') && !says(net, 'H') && says(net, 'Q')
+        && names(P.keyTable(null)).startsWith('— —') && names(table({ keys: bindings({ bomb: ['KeyJ'] }) })).includes('J'), { full, toy: names(toy), net: names(net) });
     // touch: one hint per phone preset, naming only what that preset has on screen
     const touch = Object.fromEntries(C.TOUCH_PRESETS.map(preset => [preset, P.hintLines('touch', { preset })]));
     const rewired = P.hintLines('touch', { preset: 'pro', wheels: 'roll,pitch,yaw,throttle' });

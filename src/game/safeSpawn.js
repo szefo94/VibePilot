@@ -6,6 +6,7 @@
  */
 import { MAP_BOUNDARY, ceilingLevel } from '../config.js';
 import { heightAt } from '../world/terrain.js';
+import { ARCADE, arcade } from '../player/flightMode.js';
 import { solidWorld } from '../world/solidWorld.js';
 import { airUnits, enemies, groundUnits, obstacles } from '../entities/registry.js';
 import { shapeHits } from '../combat/hitShapes.js';
@@ -48,7 +49,7 @@ export function clearRun(pos, dir, reach) {
 
 /** The quaternion to spawn with at `pos`: `quaternion` if its path is clear, else the nearest clear level heading. */
 export function safeHeading(pos, quaternion, speed) {
-    const reach = Math.max(SAFE_SPAWN.minDistance, speed * 60 * SAFE_SPAWN.seconds);
+    const reach = Math.max(SAFE_SPAWN.minDistance, Math.max(speed, arcade() ? ARCADE.cruise : 0) * 60 * SAFE_SPAWN.seconds);
     _f.set(0, 0, 1).applyQuaternion(quaternion);
     if (clearRun(pos, _f, reach) >= reach) return quaternion;
     const yaw0 = Math.atan2(_f.x, _f.z);

@@ -15,6 +15,7 @@
  * as rot= (src/net/rotation.js encodeRotation). The builder's rule fields are made by ruleControls() below, from the same
  * markup as this form's. A rotation room's row in the list says where its cycle is: 'now: Capture the flag · 2 of 3'.
  */
+import { localize, tr } from '../core/i18n.js';
 import { cleanRoom, MATCH, MODES, ROOM_CAPS, RULE_BOUNDS } from '../net/protocol.js';
 import { COOP } from '../net/coopRun.js';
 import { httpOrigin, net } from '../net/net.js';
@@ -60,7 +61,7 @@ const limitsOf = mode => ({ sl: MODES[mode]?.defaults?.scoreLimit ?? MATCH.score
  */
 const FIELD_HTML = Object.freeze({
     sl: () => `<span class="mp-sl-label">Score limit</span> <input class="mp-new-sl" type="number" inputmode="numeric" min="${RULE_BOUNDS.scoreMin}" max="${RULE_BOUNDS.scoreMax}" step="1" value="${MATCH.scoreLimit}">`,
-    tl: () => `Time limit <select class="mp-new-tl">${TIME_CHOICES.map(m => `<option value="${m}"${m === DEFAULT_MINUTES ? ' selected' : ''}>${m ? `${m} min` : 'No limit'}</option>`).join('')}</select>`,
+    tl: () => `Time limit <select class="mp-new-tl">${TIME_CHOICES.map(m => `<option value="${m}"${m === DEFAULT_MINUTES ? ' selected' : ''}>${m ? tr`${m} min` : 'No limit'}</option>`).join('')}</select>`,
     wv: () => `Waves <select class="mp-new-wv">${WAVE_CHOICES.map(n => `<option value="${n}"${n === COOP.defaultWaves ? ' selected' : ''}>${n}</option>`).join('')}</select>`,
     lw: () => 'Lone wolf <select class="mp-new-lw"><option value="0" selected>Bots fill the wing</option><option value="1">Humans only (+1 life each)</option></select>',
     df: () => `Difficulty <select class="mp-new-df">${DIFFICULTY.map((name, i) => `<option value="${i}"${i === 0 ? ' selected' : ''}>${name}</option>`).join('')}</select>`,
@@ -74,7 +75,7 @@ function ruleField(key) {
     label.className = 'mp-rule'; label.dataset.rule = key;
     if (FIELD_TITLE[key]) label.title = FIELD_TITLE[key];
     label.innerHTML = FIELD_HTML[key]();
-    return label;
+    return localize(label);
 }
 /** An input's whole number within lo..hi (empty or junk: its default), written back to the field. */
 function clampField(input, lo, hi) {
@@ -95,7 +96,7 @@ export function ruleControls(mode, caps = FALLBACK_CAPS) {
     const maxHumans = () => (teams ? Math.min(caps.humans, side * Number(ts?.value || caps.teamSize)) : caps.humans);
     if (sl) {
         sl.max = lim.slMax; sl.defaultValue = String(lim.sl); sl.value = lim.sl;
-        fields.find(f => f.dataset.rule === 'sl').querySelector('.mp-sl-label').textContent = MODES[mode]?.objective === 'ctf' ? 'Captures' : 'Score limit';
+        fields.find(f => f.dataset.rule === 'sl').querySelector('.mp-sl-label').textContent = tr(MODES[mode]?.objective === 'ctf' ? 'Captures' : 'Score limit');
     }
     if (tl && TIME_CHOICES.includes(lim.tl)) tl.value = String(lim.tl);
     if (ts) { ts.defaultValue = String(caps.teamSize); ts.value = caps.teamSize; }
@@ -144,14 +145,14 @@ function roomUrl(mode, room, rules = null) {
  */
 function rulesLine(r) {
     const x = r.rules, mode = MODES[r.mode];
-    if (mode?.rotation) return Number.isInteger(r.step) && Number.isInteger(r.steps) ? `now: ${MODES[r.cur]?.label ?? MODES.tdm.label} · ${r.step} of ${r.steps}` : ''; // where its cycle is (the step in force)
+    if (mode?.rotation) return Number.isInteger(r.step) && Number.isInteger(r.steps) ? tr`now: ${MODES[r.cur]?.label ?? MODES.tdm.label} · ${r.step} of ${r.steps}` : ''; // where its cycle is (the step in force)
     if (!x || !mode?.match) return '';
-    const time = x.tl > 0 ? `${x.tl} min` : 'no time limit';
+    const time = x.tl > 0 ? tr`${x.tl} min` : tr('no time limit');
     if (mode.match === 'waves') {
         if (!Number.isFinite(x.wv)) return '';
-        return [`${x.wv} waves`, ...(x.lw ? ['lone wolf'] : []), DIFFICULTY[Number.isInteger(x.df) && x.df >= 0 && x.df < DIFFICULTY.length ? x.df : 0], ...(x.tl > 0 ? [time] : [])].join(' · ');
+        return [tr`${x.wv} waves`, ...(x.lw ? [tr('lone wolf')] : []), tr(DIFFICULTY[Number.isInteger(x.df) && x.df >= 0 && x.df < DIFFICULTY.length ? x.df : 0]), ...(x.tl > 0 ? [time] : [])].join(' · ');
     }
-    const noun = mode.objective === 'ctf' ? 'capture' : 'kill', score = `${x.sl} ${noun}${x.sl === 1 ? '' : 's'}`;
+    const score = mode.objective === 'ctf' ? tr`${x.sl} capture${x.sl === 1 ? '' : 's'}` : tr`${x.sl} kill${x.sl === 1 ? '' : 's'}`;
     return mode.teams ? `${score} · ${time} · ${x.ts} v ${x.ts}` : `${time} · ${score}`;
 }
 
@@ -180,6 +181,7 @@ export function openRoomPicker({ canClose = false } = {}) {
             </form>
             <div class="menu-buttons menu-row">${canClose ? '<button type="button" class="mp-back">Back to the flight</button>' : ''}<button type="button" class="mp-sp">Single-player</button></div>
             <div class="menu-hint">A room starts when its first pilot joins · the list refreshes every 2 s${canClose ? ' · Esc goes back' : ''}</div>`;
+        localize(dialog);
         const submit = dialog.querySelector('.mp-new-room button[type=submit]');
         for (const key of ['sl', 'tl', 'wv', 'lw', 'df', 'ts', 'mh']) submit.before(ruleField(key)); // the form's order; the markup is ruleField's, the builder's too
         const list = dialog.querySelector('.mp-room-list'), pilot = dialog.querySelector('.mp-pilot b');
@@ -188,7 +190,7 @@ export function openRoomPicker({ canClose = false } = {}) {
         const newWv = dialog.querySelector('.mp-new-wv'), newLw = dialog.querySelector('.mp-new-lw'), newDf = dialog.querySelector('.mp-new-df'), slLabel = dialog.querySelector('.mp-sl-label');
         const capsHint = dialog.querySelector('.mp-caps-hint');
         newMode.value = net.mode;
-        pilot.textContent = net.name || 'Pilot';
+        pilot.textContent = net.name || tr('Pilot');
 
         // The new room's rules, clamped as the server will (it clamps again) to the caps of the server it is created on
         let caps = FALLBACK_CAPS, capsKey = '';
@@ -215,8 +217,8 @@ export function openRoomPicker({ canClose = false } = {}) {
             // Max humans left at its maximum follows the new mode's maximum (a co-op wing has half the places of two teams)
             if (newMh.max !== '' && Number(newMh.value) === Number(newMh.max)) newMh.value = maxHumans();
             for (const el of dialog.querySelectorAll('.mp-rule')) el.hidden = !used.includes(el.dataset.rule);
-            slLabel.textContent = MODES[newMode.value]?.objective === 'ctf' ? 'Captures' : 'Score limit';
-            submit.textContent = MODES[newMode.value]?.rotation ? 'Arrange & join' : 'Create & join'; // a rotation's rules are asked block by block
+            slLabel.textContent = tr(MODES[newMode.value]?.objective === 'ctf' ? 'Captures' : 'Score limit');
+            submit.textContent = tr(MODES[newMode.value]?.rotation ? 'Arrange & join' : 'Create & join'); // a rotation's rules are asked block by block
             newSl.max = lim.slMax;
             if (key !== limitsShown) {
                 limitsShown = key;
@@ -232,7 +234,7 @@ export function openRoomPicker({ canClose = false } = {}) {
             if (key === capsKey) return;
             const atMax = !capsKey || (Number(newTs.value) === caps.teamSize && Number(newMh.value) === maxHumans());
             caps = next; capsKey = key;
-            capsHint.textContent = `Server maximum: ${caps.teamSize} a side · ${caps.humans} humans`;
+            capsHint.textContent = tr`Server maximum: ${caps.teamSize} a side · ${caps.humans} humans`;
             newTs.defaultValue = caps.teamSize;
             newMh.defaultValue = caps.humans;
             if (atMax) { newTs.value = caps.teamSize; newMh.value = maxHumans(); }
@@ -255,16 +257,16 @@ export function openRoomPicker({ canClose = false } = {}) {
             const b = document.createElement('button');
             b.type = 'button'; b.className = `mp-room${r.running ? ' running' : ''}${here ? ' here' : ''}`; b.setAttribute('role', 'listitem');
             b.disabled = full || here;
-            const players = `${r.players} / ${r.max} player${r.max === 1 ? '' : 's'}`, bots = `${r.bots} bot${r.bots === 1 ? '' : 's'}`;
+            const players = tr`${r.players} / ${r.max} player${r.max === 1 ? '' : 's'}`, bots = tr`${r.bots} bot${r.bots === 1 ? '' : 's'}`;
             b.innerHTML = '<span class="mp-room-title"></span><span class="mp-room-hint"></span><span class="mp-room-rules"></span><span class="mp-room-counts"><span class="mp-room-players"></span><span class="mp-room-bots"></span></span><span class="mp-room-state"></span>';
-            b.querySelector('.mp-room-title').textContent = `${r.label} · ${r.room}`;
-            b.querySelector('.mp-room-hint').textContent = MODE_HINT[r.mode] ?? '';
+            b.querySelector('.mp-room-title').textContent = `${tr(r.label)} · ${r.room}`;
+            b.querySelector('.mp-room-hint').textContent = tr(MODE_HINT[r.mode] ?? '');
             const rules = rulesLine(r);
             b.querySelector('.mp-room-rules').textContent = rules;
             b.querySelector('.mp-room-players').textContent = `👤 ${players}`;
             b.querySelector('.mp-room-bots').textContent = `🤖 ${bots}`;
-            b.querySelector('.mp-room-state').textContent = here ? 'you are here' : full ? 'full' : r.running ? 'running · join' : 'empty · starts when you join';
-            b.setAttribute('aria-label', `${r.label}, room ${r.room}: ${rules ? `${rules}, ` : ''}${players}, ${bots}, ${r.running ? 'running' : 'empty'}`);
+            b.querySelector('.mp-room-state').textContent = tr(here ? 'you are here' : full ? 'full' : r.running ? 'running · join' : 'empty · starts when you join');
+            b.setAttribute('aria-label', tr`${r.label}, room ${r.room}: ${rules ? `${rules}, ` : ''}${players}, ${bots}, ${r.running ? 'running' : 'empty'}`);
             b.addEventListener('click', () => offBackGuard(() => location.replace(roomUrl(r.mode, r.room))));
             return b;
         };
@@ -280,7 +282,7 @@ export function openRoomPicker({ canClose = false } = {}) {
                 if (focused >= 0) list.children[Math.min(focused, list.children.length - 1)]?.focus(); // keep keyboard focus across refreshes
                 if (first) { first = false; list.querySelector('.mp-room:not(:disabled)')?.focus(); }
             } catch {
-                list.replaceChildren(Object.assign(document.createElement('p'), { className: 'mp-room-empty', textContent: 'Cannot reach the server — retrying…' }));
+                list.replaceChildren(Object.assign(document.createElement('p'), { className: 'mp-room-empty', textContent: tr('Cannot reach the server — retrying…') }));
             }
             timer = setTimeout(refresh, REFRESH_MS);
         };
@@ -303,7 +305,7 @@ export function openRoomPicker({ canClose = false } = {}) {
         dialog.querySelector('.mp-new-room').addEventListener('submit', async e => {
             e.preventDefault();
             const room = cleanRoom(newName.value.toLowerCase().replace(/\s+/g, '-'));
-            if (!room) { newName.setCustomValidity('Letters, digits, - and _ only'); newName.reportValidity(); return; }
+            if (!room) { newName.setCustomValidity(tr('Letters, digits, - and _ only')); newName.reportValidity(); return; }
             if (MODES[newMode.value]?.rotation) { // the builder arranges the steps (null: cancelled — back to this form); its result rides the link
                 const steps = await openRotationBuilder({ caps });
                 if (steps) offBackGuard(() => location.replace(roomUrl('rotation', room, { rot: encodeRotation(steps) })));

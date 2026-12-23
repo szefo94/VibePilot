@@ -11,7 +11,7 @@ import { bake, kitMaterial, profile } from '../../core/meshkit.js';
 import { ball, canvasTexture, cloth, contactShadows, cushion, cyl, glows, groundShade, inside, noise, put, sheet, speckle, stream, surface, tube } from '../../world/roomKit.js';
 import { HALL, HUT, OPEN, TRUNK, WINDOWS } from './treehouseMap.js';
 
-const TAU = Math.PI * 2, OAK = 0xa87442, PINE = 0xcf9f62, GREY = 0x9a8468, BARK = 0x6d5138, CREAM = 0xf3e8cf, RED = 0xcf4334, BLUE = 0x3d74b4, TEAL = 0x2f8a86, YELLOW = 0xecb430, DARK = 0x33302e, STEEL = 0xb3bcc3, BRASS = 0xd4a64e, ROPE = 0xcdb37c;
+const TAU = Math.PI * 2, OAK = 0xa87442, PINE = 0xcf9f62, GREY = 0x9a8468, BARK = 0x6d5138, CREAM = 0xf3e8cf, RED = 0xcf4334, BLUE = 0x3d74b4, TEAL = 0x2f8a86, YELLOW = 0xecb430, DARK = 0x33302e, BRASS = 0xd4a64e, ROPE = 0xcdb37c;
 const lathe = (points, n = 24) => new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), n);
 const LEAF = [[0, -19], [6, -11], [9, -1], [7, 9], [0, 20], [-7, 9], [-9, -1], [-6, -11]];
 const TONES = ['#a97b4a', '#b98a55', '#9c6f43', '#c0935e', '#ad8252', '#8f6a45'];
@@ -50,9 +50,9 @@ function shell(group, wood, matt, arena) {
     group.add(glows([{ at: [WINDOWS[0].at[0] + 20, 380, 60], w: 520, h: 470, color: 0xffc070, k: 0.12, ry: Math.PI / 2 }]), contactShadows(arena.solids));
 }
 function things(group, wood, matt, shiny) {
-    // The hatch: a hole with the garden far below, its lid leaning back; the winch by it
+    // The hatch: a hole with the garden far below, (its lid moves: treehouseModels.js); the winch by it
     const down = canvasTexture(128, 128, (ctx, w, h) => { const g = ctx.createRadialGradient(64, 64, 6, 64, 64, 90); g.addColorStop(0, '#7f9c4e'); g.addColorStop(1, '#2c3a22'); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); const r = stream(4); speckle(ctx, w, h, r, 500, ['rgba(220,230,150,0.2)', 'rgba(20,40,10,0.3)'], 1, 3); });
-    const [hx, , hz] = HUT.hatch; group.add(sheet(168, 168, new THREE.MeshBasicMaterial({ map: down }), hx, 0.9, hz)); for (const s of [-1, 1]) wood.push(put(cushion(196, 12, 14, 3), OAK, hx, 6, hz + s * 90), put(cushion(14, 12, 196, 3), OAK, hx + s * 90, 6, hz)); for (let i = 0; i < 4; i++) wood.push(put(cushion(42, 150, 8, 3), i % 2 ? PINE : OAK, -250 + (i - 1.5) * 44, 76, -470, { rx: -0.05 })); for (const y of [36, 116]) wood.push(put(cushion(176, 16, 8, 3), GREY, -250, y, -461)); shiny.push(put(new THREE.TorusGeometry(10, 2.6, 8, 18), STEEL, -250, 140, -458));
+    const [hx, , hz] = HUT.hatch; group.add(sheet(168, 168, new THREE.MeshBasicMaterial({ map: down }), hx, 0.9, hz)); for (const s of [-1, 1]) wood.push(put(cushion(196, 12, 14, 3), OAK, hx, 6, hz + s * 90), put(cushion(14, 12, 196, 3), OAK, hx + s * 90, 6, hz));
     let t = inside(wood, ...HUT.winch); for (const s of [-1, 1]) { t(cushion(16, 196, 22, 4), OAK, s * 47, 98, 0); t(cushion(20, 12, 72, 4), OAK, s * 47, 6, 0); t(cushion(10, 90, 14, 3), GREY, s * 47, 46, 22, { rx: -0.5 }); } t(cushion(110, 14, 22, 4), OAK, 0, 192, 0);
     // The treasure shelf: three pegs, each with the outline of what belongs there
     wood.push(put(cushion(264, 12, 58, 3), PINE, HUT.shelf[0], HUT.shelf[1] - 6, -530), put(cushion(264, 104, 8, 3), CREAM, HUT.shelf[0], HUT.shelf[1] + 52, -553)); for (const s of [-1, 1]) wood.push(put(profile([[0, 0], [44, 0], [0, -44]], 8), OAK, HUT.shelf[0] + s * 100, HUT.shelf[1] - 12, -556, { ry: -Math.PI / 2 }));

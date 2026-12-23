@@ -71,6 +71,7 @@ export const state = {
     _killMarkerTimer: 0, // frames the hit marker shows the kill confirmation
     _playerBlinkTimer: 0, // frames remaining for plane red-blink on damage (idea 3)
     _graceTimer: GRACE_PERIOD, // seconds of spawn invincibility remaining
+    _mouseMove: { x: 0, y: 0 }, // pixels the mouse has moved since the last simulation step (player/arcade.js)
     _mouseNDC: { x: 0, y: 0 }, // mouse position in normalized device coords for steering
     _memDebugTimer: 0,
     // Spawn name counters

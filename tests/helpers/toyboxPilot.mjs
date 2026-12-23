@@ -8,8 +8,8 @@
  * The page's own loop has to be on hold (tests/toybox-browser.mjs), or both would fly the plane.
  */
 export async function flyMission({ limit = 600, skill = 1, only = 99 } = {}) {
-    const [{ _toyboxDebug: T }, { simulate }, { state }, { plane }, { keys }, { solidWorld }, { tryFireMissile }, { losFrom }, { airUnits }] = await Promise.all(
-        ['toybox/index.js', 'game/simulation.js', 'state.js', 'player/plane.js', 'input.js', 'world/solidWorld.js', 'combat/weapons.js', 'sim/planeContact.js', 'entities/registry.js'].map(m => import(`/src/${m}`)));
+    const [{ _toyboxDebug: T }, { simulate }, { state }, { plane }, { keys }, { solidWorld }, { tryFireMissile }, { losFrom }, { airUnits }, { aimAt }, { arcade }] = await Promise.all(
+        ['toybox/index.js', 'game/simulation.js', 'state.js', 'player/plane.js', 'input.js', 'world/solidWorld.js', 'combat/weapons.js', 'sim/planeContact.js', 'entities/registry.js', 'player/arcade.js', 'player/flightMode.js'].map(m => import(`/src/${m}`)));
     const S = solidWorld().solids, V = THREE.Vector3, to = new V(), dir = new V(), probe = new V(), local = new V(), best = new V(), fwd = new V(), q = new THREE.Quaternion(), hit = {};
     let seed = 7; const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
     const reasons = [], movers = T.map.movers ?? [], fighting = () => T.stage().fight?.() ?? false; // shoot at the goal, or fly through it?
@@ -20,6 +20,9 @@ export async function flyMission({ limit = 600, skill = 1, only = 99 } = {}) {
         for (const m of movers) for (let i = 1; i <= 8; i++) {
             const u = i / 8, x = p.x + d.x * reach * u - m.x, y = p.y + d.y * reach * u + 50, z = p.z + d.z * reach * u - m.z;
             if (m.kind === 'round' ? Math.hypot(x, z) < 165 && y < 205 : Math.abs(x) < 50 && Math.abs(z) < 190 && y < m.top) { k = Math.min(k, (i - 1) / 8); break; }
+        }
+        for (const o of T.run.room.hazards?.() ?? []) for (let i = 1; i <= 8; i++) { // what stands in the way without being one of the solids: { x, z, r, top, foot }
+            const u = i / 8, y = p.y + d.y * reach * u + 50; if (y < o.top + 14 && y > (o.foot ?? 0) - 14 && Math.hypot(p.x + d.x * reach * u - o.x, p.z + d.z * reach * u - o.z) < o.r + 16) { k = Math.min(k, (i - 1) / 8); break; }
         }
         for (const u of airUnits) if (u.hp > 0 && u.name !== 'Jam balloon' && !u.group.userData.through) { // nor into a toy
             if (u.type !== 'boss' && T.boss()?.plates) continue; // (the globe itself stands for the plates of its crust)
@@ -33,6 +36,7 @@ export async function flyMission({ limit = 600, skill = 1, only = 99 } = {}) {
     const sees = g => { const p = plane.position; probe.subVectors(g, p).normalize(); return losFrom(S, p.x, p.y, p.z, probe.x, probe.y, probe.z, g.x, g.y, g.z, 0); };
     // Between two passes: the start poses, now higher and now lower, are the open middle of the place
     const hubs = T.map.starts.slice(1).map(([x, y, z]) => new V(x, Math.max(y, T.map.arena.floor + 320), z)); hubs.push(hubs.reduce((a, h) => a.add(h), new V()).divideScalar(hubs.length), new V(0, hubs[0].y, 40), new V(-hubs[0].x * 0.5, hubs[0].y, -hubs[0].z * 0.5));
+    const over = h => (T.run.room.hazards?.() ?? []).some(o => Math.hypot(h.x - o.x, h.z - o.z) < o.r + 90); // (right above such a thing there is no way down)
     const flank = new V(), round = new V(); let partly = false; // where to come from for the boss's part in hand
     let hub = 0, now = 0;
     /** `g` on the unit `u`, moved to where it will be when a bullet gets there (u's way since the last look). */
@@ -40,7 +44,7 @@ export async function flyMission({ limit = 600, skill = 1, only = 99 } = {}) {
         const w = was.get(u) ?? { at: u.group.position.clone(), n: now, v: new V() }, dn = now - w.n;
         if (dn > 0) { w.v.subVectors(u.group.position, w.at).divideScalar(dn); w.at.copy(u.group.position); w.n = now; }
         was.set(u, w);
-        return g.addScaledVector(w.v.lengthSq() < 4 ? w.v : probe.set(0, 0, 0), g.distanceTo(plane.position) / 1.8);
+        return g.addScaledVector(w.v.lengthSq() < 4 ? w.v : probe.set(0, 0, 0), g.distanceTo(plane.position) / (arcade() ? Math.max(1.8, state.speed + 1.2) : 1.8));
     };
     /** What to fly at in a fight: the target in sight that takes the least turning, or null. */
     const prey = () => {
@@ -73,6 +77,7 @@ export async function flyMission({ limit = 600, skill = 1, only = 99 } = {}) {
             fwd.set(0, 0, 1).applyQuaternion(plane.quaternion);
             let g = fight ? prey() : T.goal(); const target = g;
             if (fight && (!g || away > 0)) { if (hubs[hub].distanceTo(p) < 110) { hub = Math.floor(rnd() * hubs.length); hubs[hub].y = T.map.arena.floor + (T.map.fightFrom ?? 170) + rnd() * 190; }
+                for (let i = 0; i < hubs.length && over(hubs[hub]); i++) hub = (hub + 1) % hubs.length;
                 g = hubs[hub];
                 if (T.boss()) { // out to where the next pass starts: the side the part is on, or the open spot that takes the least turning
                     const c = T.boss().aim(), at = [round, ...hubs].filter(h => h.distanceTo(c) > 250 && h.distanceTo(p) > 90);
@@ -82,10 +87,10 @@ export async function flyMission({ limit = 600, skill = 1, only = 99 } = {}) {
             }
             to.subVectors(g, p); const dist = to.length();
             // Break off a pass that has come close, and one that is stuck circling round its goal
-            if (fight && target === g && dist < (T.boss() ? 170 : T.map.stages[T.run.task].kind === 'pop' ? 0 : 115)) away = 420;
+            if (fight && target === g && dist < (T.boss() ? 170 : T.map.stages[T.run.task].kind === 'pop' ? 0 : 115)) { away = T.map.passFrom ? 660 : 420; if (!T.boss()) for (let i = 0; i < hubs.length && hubs[hub].distanceTo(target) < 260; i++) hub = (hub + 1) % hubs.length; } // (out to somewhere the next pass has room)
             if (!fight && dist < 75 && fwd.dot(to) / dist < 0.5) away = 45;
             if (away > 0) away -= skill > 0.6 ? 3 : 8;
-            if (fight && target && target.distanceTo(p) > (T.boss() ? 300 : 240)) away = 0; // far enough out for the next pass
+            if (fight && target && target.distanceTo(p) > (T.boss() ? T.map.passFrom ?? 300 : 240)) away = 0; // far enough out for the next pass
             if (away > 0 && !fight) to.copy(fwd).setY(0);
             to.normalize();
             wob += (rnd() - 0.5) * (1 - skill) * 0.3; wob *= 0.95;
@@ -102,7 +107,11 @@ export async function flyMission({ limit = 600, skill = 1, only = 99 } = {}) {
             const yaw = Math.atan2(local.x, local.z), pitch = Math.atan2(local.y, Math.hypot(local.x, local.z)), gain = 1.6;
             state._mouseNDC.x = Math.max(-0.7, Math.min(0.7, -yaw * gain + wob)); state._mouseNDC.y = Math.max(-0.7, Math.min(0.7, pitch * gain + wob));
             const off = fwd.angleTo(best), want = off > 0.7 ? 0.36 : off > 0.3 ? 0.5 : fight ? 0.6 : 0.68;
-            keys.throttleUp = state.speed < want; keys.throttleDown = state.speed > want + 0.06;
+            if (arcade()) { // arcade flight: the aim itself, and the throttle a player would use there
+                aimAt(best.addScaledVector(side, -wob * 0.6).addScaledVector(up, wob * 0.6).normalize());
+                const ahead = free(fwd, 260); // (it sees a wall in time to brake)
+                keys.throttleDown = off > 0.45 || ahead < 0.6; keys.throttleUp = !fight && off < 0.12 && ahead === 1 && dist > 200;
+            } else { keys.throttleUp = state.speed < want; keys.throttleDown = state.speed > want + 0.06; }
             // Fire along the nose at what is in front of it
             const aimed = fight && target && target === g && fwd.angleTo(probe.subVectors(g, p)) < 0.05 + 22 / dist && dist < 420 && losFrom(S, p.x, p.y, p.z, fwd.x, fwd.y, fwd.z, g.x, g.y, g.z, 0);
             keys.fire = aimed;

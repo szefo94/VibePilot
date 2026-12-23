@@ -5,6 +5,7 @@
  * GAP seconds of the last line, and no line carries anything the HUD does not show. Hooks only: which line is said is
  * drawn off the seeded stream (core/offSeed.js). Multiplayer has its own radio (src/mp).
  */
+import { tr } from '../core/i18n.js';
 import { fxRandom } from '../core/offSeed.js';
 import { settings } from '../core/settings.js';
 import { state } from '../state.js';
@@ -18,7 +19,7 @@ const LINES = {
     launch: ['Good hunting, pilot. Hostile bases on every island you can see.', 'You are cleared hot. Pick a base and make some noise.', 'Radar is all yours. Stay low and they will see you late.'],
     wave: ['Fast movers inbound. Check your six.', 'Interceptors are up, and they know where you are.', 'Company coming. Keep some flares back.'],
     elite: ['Gold paint on the leader. That one is an elite, lead your shots.', 'An elite is flying with them. It weaves, so wait for the turn.'],
-    base: [b => `${b} is off the map. Clean work.`, b => `No more signals from ${b}. On to the next.`, b => `${b} has gone quiet. Command owes you a drink.`],
+    base: [b => tr`${b} is off the map. Clean work.`, b => tr`No more signals from ${b}. On to the next.`, b => tr`${b} has gone quiet. Command owes you a drink.`],
     streak: ['Somebody down there is having a very bad day.', 'Slow down, you are making the others look bad.', 'I have stopped counting. Keep going.'],
     hurt: ['You are trailing smoke. Hearts patch you up, go and find one.', 'That airframe will not take much more. Break off.'],
     edge: ['That is the edge of our airspace. Autopilot is bringing you round.', 'Nothing out there but water. Turning you back.'],
@@ -41,8 +42,8 @@ const command = (topic, ...args) => { const list = LINES[topic], line = list[Mat
 
 onHook('interceptors', (wave, count, elites) => command(elites ? 'elite' : 'wave'));
 onHook('baseDown', base => command('base', base.name));
-onHook('aceSpawned', ace => { if (ace && !ace.nemesis) { const v = voice(ace); chat({ name: `ACE ${ace.callsign}`, role: v.role, color: '#ff5d8f' }, v.up); } }); // the nemesis is COMMAND's to announce (career/nemesis.js)
-onHook('rivalDown', ace => { if (ace && ace.hp <= 0 && !ace.crashed && !ace.gone) { const v = voice(ace); chat({ name: `ACE ${ace.callsign}`, role: v.role, color: '#ff5d8f' }, v.down); } });
+onHook('aceSpawned', ace => { if (ace && !ace.nemesis) { const v = voice(ace); chat({ name: tr`ACE ${ace.callsign}`, role: v.role, color: '#ff5d8f' }, v.up); } }); // the nemesis is COMMAND's to announce (career/nemesis.js)
+onHook('rivalDown', ace => { if (ace && ace.hp <= 0 && !ace.crashed && !ace.gone) { const v = voice(ace); chat({ name: tr`ACE ${ace.callsign}`, role: v.role, color: '#ff5d8f' }, v.down); } });
 onHook('playerKill', () => {
     kills = state._gameElapsed - killAt < 8 * 60 ? kills + 1 : 1; killAt = state._gameElapsed; // within 8 s of the last one
     if (kills === 5) command('streak');

@@ -37,6 +37,7 @@
 import { controls, onControlsChange, setControls } from '../controls/controls.js';
 import { ACTIONS, DEFAULT_BINDINGS, MAX_CODES, PAD_FAMILIES, PAD_LIMITS } from '../controls/schema.js';
 import { RESERVED, actionLabel, bindable, codeLabel, codeOf, conflicts } from '../controls/keymap.js';
+import { localize, onLanguage, tr } from '../core/i18n.js';
 
 const UNBOUND = '—';
 const MSG_CAPTURE = 'Esc cancels · Backspace clears';
@@ -59,25 +60,25 @@ const firstKey = action => { const codes = slotsOf(action); return codes.length 
  */
 export function renderControlsLists() {
     const pair = (a, b) => `${firstKey(a)}/${firstKey(b)}`;
-    const ace = firstKey('aceSpawn'), aceHunt = ace === UNBOUND ? UNBOUND : `Shift+${ace}`; // Shift with the ace key
+    const ace = firstKey('aceSpawn'), aceHunt = ace === UNBOUND ? UNBOUND : tr`Shift+${ace}`; // Shift with the ace key
     const sentence = [
-        `${pair('pitchUp', 'pitchDown')} pitch`, `${pair('rollLeft', 'rollRight')} roll`, `${pair('yawLeft', 'yawRight')} yaw`,
-        `${pair('throttleUp', 'throttleDown')} throttle`, `${firstKey('fire')} gun`, `${firstKey('bomb')} bomb`, `${firstKey('missile')} missiles`,
-        `${firstKey('flares')} flares`, `${firstKey('napalm')} napalm`, `${firstKey('laser')} laser`, `${firstKey('dayNight')} day/night`,
-        `${firstKey('camera')} camera distance`, `${firstKey('radar')} radar range`, 'Esc pause',
-        `${firstKey('mute')} mute`, `${aceHunt} Ace Hunt`, `${firstKey('bossSummon')} summon a boss`,
+        tr`${pair('pitchUp', 'pitchDown')} pitch`, tr`${pair('rollLeft', 'rollRight')} roll`, tr`${pair('yawLeft', 'yawRight')} yaw`,
+        tr`${pair('throttleUp', 'throttleDown')} throttle`, tr`${firstKey('fire')} gun`, tr`${firstKey('bomb')} bomb`, tr`${firstKey('missile')} missiles`,
+        tr`${firstKey('flares')} flares`, tr`${firstKey('napalm')} napalm`, tr`${firstKey('laser')} laser`, tr`${firstKey('dayNight')} day/night`,
+        tr`${firstKey('camera')} camera distance`, tr`${firstKey('radar')} radar range`, tr('Esc pause'),
+        tr`${firstKey('mute')} mute`, tr`${aceHunt} Ace Hunt`, tr`${firstKey('bossSummon')} summon a boss`, tr`${firstKey('flightModel')} arcade / classic flight`, tr`${firstKey('keyList')} show the keys`,
     ].join(' · ');
     const lines = [
-        `${pair('pitchUp', 'pitchDown')}: Pitch`, `${pair('rollLeft', 'rollRight')}: Roll`, `${pair('yawLeft', 'yawRight')}: Yaw`,
-        `${pair('throttleUp', 'throttleDown')}: Increase/Decrease Speed`, `${firstKey('fire')}: Shoot`,
-        `${firstKey('bomb')}: Bomb · ${firstKey('napalm')}: Napalm`, `${firstKey('missile')}: Fire Missile (homing)`, `${firstKey('flares')}: Deploy Flares`,
-        `${firstKey('laser')}: Toggle Aiming Laser`,
-        `${firstKey('mute')}: Mute · ${firstKey('dayNight')}: Day/Night`,
-        `${firstKey('camera')}: Camera · ${firstKey('radar')}: Radar`, // one line with the bomb pair above: the panel has no spare height
-        `${aceHunt}: Ace Hunt · ${ace}: Spawn Ace`,
-        `${firstKey('bossSummon')}: Summon a boss now (Freaky mode is a quest story)`,
+        tr`${pair('pitchUp', 'pitchDown')}: Pitch`, tr`${pair('rollLeft', 'rollRight')}: Roll`, tr`${pair('yawLeft', 'yawRight')}: Yaw`,
+        tr`${pair('throttleUp', 'throttleDown')}: Increase/Decrease Speed`, tr`${firstKey('fire')}: Shoot`,
+        tr`${firstKey('bomb')}: Bomb · ${firstKey('napalm')}: Napalm`, tr`${firstKey('missile')}: Fire Missile (homing)`, tr`${firstKey('flares')}: Deploy Flares · ${firstKey('laser')}: Toggle Aiming Laser`,
+        tr`${firstKey('flightModel')}: Arcade/Classic Flight · ${firstKey('keyList')}: Keys`,
+        tr`${firstKey('mute')}: Mute · ${firstKey('dayNight')}: Day/Night`,
+        tr`${firstKey('camera')}: Camera · ${firstKey('radar')}: Radar`, // one line with the bomb pair above: the panel has no spare height
+        tr`${aceHunt}: Ace Hunt · ${ace}: Spawn Ace`,
+        tr`${firstKey('bossSummon')}: Summon a boss now (Freaky mode is a quest story)`,
     ];
-    for (const el of document.querySelectorAll('[data-controls-list="keyboard"]')) el.replaceChildren(make('b', { textContent: 'Keyboard' }), `: ${sentence}`);
+    for (const el of document.querySelectorAll('[data-controls-list="keyboard"]')) el.replaceChildren(make('b', { textContent: tr('Keyboard') }), `: ${sentence}`);
     for (const el of document.querySelectorAll('[data-controls-list="instructions"]')) el.replaceChildren(...lines.flatMap(line => [`- ${line}`, document.createElement('br')]));
     // a key named inside a fixed label, e.g. Settings → "Mute (V)"
     for (const el of document.querySelectorAll('[data-key-label]')) if (ACTIONS.includes(el.dataset.keyLabel)) el.textContent = firstKey(el.dataset.keyLabel);
@@ -109,17 +110,17 @@ function buildKeyboardSection() {
     host.append(make('fieldset', { className: 'key-list' }, make('legend', { textContent: 'Keyboard' }), ...rows.map(r => r.row), summary, message, reset));
 
     let capture = null; // { action, slot, button } while a slot waits for a key
-    const say = text => { message.textContent = text; };
+    const say = text => { message.textContent = tr(text); };
 
     /** Every slot shows its key (or — when it has none) and every conflict is marked; a waiting slot keeps its prompt. */
     function render() {
         const found = conflicts(controls().keys), notes = new Map();
         const note = (action, text) => notes.set(action, [...(notes.get(action) ?? []), text]);
         for (const { actions } of found) {
-            if (actions.length > 1) for (const action of actions) note(action, `also: ${actions.filter(a => a !== action).map(actionLabel).join(', ')}`);
+            if (actions.length > 1) for (const action of actions) note(action, tr`also: ${actions.filter(a => a !== action).map(actionLabel).join(', ')}`);
         }
         for (const { code, actions, debug } of found) {
-            if (debug) for (const action of actions) note(action, `shadows the debug key ${keyLabel(code)}`);
+            if (debug) for (const action of actions) note(action, tr`shadows the debug key ${keyLabel(code)}`);
         }
         for (const row of rows) {
             const codes = slotsOf(row.action), text = notes.get(row.action);
@@ -127,13 +128,13 @@ function buildKeyboardSection() {
                 if (capture?.button === button) return;
                 const label = slot < codes.length ? keyLabel(codes[slot]) : UNBOUND;
                 button.textContent = label;
-                button.setAttribute('aria-label', `${actionLabel(row.action)}, key ${slot + 1}: ${slot < codes.length ? label : 'none'}`);
+                button.setAttribute('aria-label', tr`${actionLabel(row.action)}, key ${slot + 1}: ${slot < codes.length ? label : 'none'}`);
             });
             row.row.classList.toggle('ctl-conflict', !!text);
             row.note.textContent = text ? text.join(' · ') : '';
         }
         summary.dataset.conflicts = String(found.length);
-        summary.textContent = found.length ? `${found.length} conflict${found.length > 1 ? 's' : ''} — see the marked rows` : '';
+        summary.textContent = found.length ? tr`${found.length} conflict${found.length > 1 ? 's' : ''} — see the marked rows` : '';
     }
 
     function endCapture(text = '') {
@@ -152,7 +153,7 @@ function buildKeyboardSection() {
         endCapture();
         capture = { action: button.dataset.keyAction, slot: Number(button.dataset.keySlot), button };
         button.classList.add('capturing');
-        button.textContent = 'Press a key…';
+        button.textContent = tr('Press a key…');
         button.focus(); // some browsers don't focus a clicked button; losing focus is what ends the wait
         button.addEventListener('blur', onSlotBlur);
         document.addEventListener('keydown', onCaptureKey, true);
@@ -249,8 +250,8 @@ function buildGamepadSection() {
     function render() {
         const f = family(), tune = controls().pad[f];
         // device text: cut short and set as text
-        name.textContent = padInUse ? `Controller: ${String(padInUse.id).slice(0, PAD_NAME_MAX)}` : MSG_NO_PAD;
-        type.textContent = padInUse ? `Type: ${FAMILY_NAMES[f]}${padInUse.layout === 'joycon' ? ' — single Joy-Con, compact layout' : ''}` : '';
+        name.textContent = padInUse ? tr`Controller: ${String(padInUse.id).slice(0, PAD_NAME_MAX)}` : tr(MSG_NO_PAD);
+        type.textContent = padInUse ? tr`Type: ${FAMILY_NAMES[f]}${padInUse.layout === 'joycon' ? ' — single Joy-Con, compact layout' : ''}` : '';
         type.hidden = !padInUse;
         familyRow.hidden = !!padInUse;
         familySelect.value = f;
@@ -285,6 +286,7 @@ function buildSections() {
     renderPad = buildGamepadSection();
     renderKeys?.();
     renderPad?.();
+    localize(settingsDialog);
 }
 const settingsDialog = document.getElementById('settings-dialog');
 /** Settings was shown: the sections exist from now on; with a pad in use the Controls group is open, so the D-pad reaches the Gamepad section. */
@@ -314,6 +316,7 @@ function renderAll() {
     renderControlsLists();
 }
 onControlsChange(renderAll);
+onLanguage(renderAll);
 renderAll();
 // The printed letters, asked for once; a browser without a layout map (or one that refuses) keeps the built-in labels
 try {

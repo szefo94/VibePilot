@@ -7,6 +7,7 @@
  * kitchenLook.js draws the room, kitchenModels.js has what moves in it, kitchenPlay.js says how that behaves.
  */
 import { groundLevel } from '../../config.js';
+import { tr } from '../../core/i18n.js';
 import { scene } from '../../core/scene.js';
 import { destroyAirUnit } from '../../entities/airUnits.js';
 import { plane } from '../../player/plane.js';
@@ -46,7 +47,7 @@ function soup(stage, { run }) {
     const urgent = () => { const i = next(); return i !== undefined && (time(i) < 14 || !alive().length) ? i : -1; };
     return {
         step(dt) { for (const o of knobs) o.step(dt); }, units: () => (urgent() >= 0 ? [targets[urgent()]] : alive()), fight: () => true, done: () => !left().length && !alive().length, count: () => `${4 - left().length}/4`,
-        goal: () => (urgent() >= 0 ? knobs[urgent()].at : nearest(alive())), note() { const i = next(); return i === undefined ? `Pierogi left: ${alive().length}` : time(i) < 6 ? `THE ${POTS[i].name.toUpperCase()} POT IS BOILING OVER!` : `Next to boil over: the ${POTS[i].name} pot. Shoot its knob`; },
+        goal: () => (urgent() >= 0 ? knobs[urgent()].at : nearest(alive())), note() { const i = next(); return i === undefined ? tr`Pierogi left: ${alive().length}` : time(i) < 6 ? tr`THE ${POTS[i].name.toUpperCase()} POT IS BOILING OVER!` : tr`Next to boil over: the ${POTS[i].name} pot. Shoot its knob`; },
         end() { k.onSpill = null; for (const o of knobs) o.dispose(); for (const u of alive()) { u.hp = 0; destroyAirUnit(u, { reward: false }); } },
     };
 }

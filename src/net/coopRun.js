@@ -19,6 +19,7 @@
  * measured fights follow a square law (power grows with the square of the head count), so 1.5 on the count would make
  * wave 8 about 41 times wave 1; 1.15 makes it about 13.5 times (RESEARCH Pattern 6.3, assumption A2).
  */
+import { tr } from '../core/i18n.js';
 export const COOP = Object.freeze({
     minWaves: 5, maxWaves: 8, defaultWaves: 6,     // the creator's choice of run length (D-23)
     poolPerHuman: 3, loneWolfPoolBonus: 1,         // the shared respawn pool: lives a human, and one more each in a lone-wolf room
@@ -92,4 +93,4 @@ export const SECTORS = Object.freeze({ north: Object.freeze([0, 1]), east: Objec
 /** Side n (any whole number, taken modulo 4) by name. */
 export const spawnSector = n => ['north', 'east', 'south', 'west'][n & 3];
 /** A wave's ground objective in words (D-32), by the side of the wing it lies on: 'base to the south — destroy it'. */
-export const describeObjective = side => (Object.hasOwn(SECTORS, side) ? `base to the ${side} — destroy it` : 'an enemy base — destroy it');
+export const describeObjective = side => (Object.hasOwn(SECTORS, side) ? tr`base to the ${side} — destroy it` : 'an enemy base — destroy it');

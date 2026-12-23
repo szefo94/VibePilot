@@ -1,5 +1,6 @@
 /** Player weapon actions: gun, bombs, missiles, napalm, flares. */
-import { BOMB_RELOAD_TIME, FLARE_DURATION, FLARE_RELOAD_TIME, MISSILE_DROP_PHASE, MISSILE_INITIAL_SPEED, MISSILE_RELOAD_TIME, NAPALM_RELOAD_TIME, bombAoERadius, bombCooldownTime, bombDamage, bulletDamage, bulletLife, bulletSpeed, missileLife } from '../config.js';
+import { BOMB_RELOAD_TIME, FLARE_DURATION, FLARE_RELOAD_TIME, MISSILE_DROP_PHASE, MISSILE_INITIAL_SPEED, MISSILE_RELOAD_TIME, NAPALM_RELOAD_TIME, bombAoERadius, bombCooldownTime, bombDamage, bulletDamage, bulletLife, missileLife } from '../config.js';
+import { muzzleSpeed } from '../player/flightMode.js';
 import { state } from '../state.js';
 import { scene } from '../core/scene.js';
 import { _bombDroop, _bombOffset, _sv1, _sv2, _sv3, _up3, _wv1 } from '../core/scratch.js';
@@ -51,7 +52,7 @@ export function fireBullet() {
     const b = _playerBulletPool.pop() || offSeed(() => new THREE.Object3D());
     plane.getWorldDirection(_sv1);
     b.position.copy(plane.position).addScaledVector(_sv1, 3);
-    b.velocity = _sv1.clone().multiplyScalar(bulletSpeed); // clone needed — velocity persists on bullet
+    b.velocity = _sv1.clone().multiplyScalar(muzzleSpeed()); // clone needed — velocity persists on bullet
     (b.prevPosition || (b.prevPosition = new THREE.Vector3())).copy(b.position); // pooled bullets: reset swept segment
     b.life = bulletLife; b.under = false;
     b.userData = { type: 'bullet', collisionRadius: .3, damage: Math.round(bulletDamage * state.playerDamageMultiplier) };

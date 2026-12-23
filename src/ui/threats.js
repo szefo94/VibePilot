@@ -2,6 +2,7 @@
  * Readable threats (review §5.2): a red arc at the screen edge points toward where damage came from, and a blinking
  * warning calls out the ground, the ceiling, the map boundary and low HP before they end the run.
  */
+import { tr } from '../core/i18n.js';
 import { MAP_BOUNDARY, ceilingLevel, groundLevel } from '../config.js';
 import { state } from '../state.js';
 import { plane } from '../player/plane.js';
@@ -50,6 +51,7 @@ export function updateFlightWarnings() {
         else if (state.planeHP <= 30) text = 'LOW HP';
     } else if (Math.max(Math.abs(p.x), Math.abs(p.z)) > MAP_BOUNDARY - 200) text = state._edgeTurn ? 'EDGE OF THE MAP — AUTOPILOT TURNING BACK' : 'BOUNDARY — TURN BACK';
     else if (state.planeHP <= 30) text = 'LOW HP';
+    text = tr(text);
     if (warningEl.textContent !== text) warningEl.textContent = text;
     warningEl.hidden = !text;
 }

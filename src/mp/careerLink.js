@@ -20,6 +20,7 @@
  * as the server scores them: warmup and results kills are free flight (WR-03).
  * A rotation room's cycle winner (commitCycle) gets the cycle bonus × MP_BONUS once per cycle, from the last step's MATCH end.
  */
+import { tr } from '../core/i18n.js';
 import { MSG } from '../net/protocol.js';
 import { net, onNet } from '../net/net.js';
 import { curMode, onModeChange } from './modeState.js';
@@ -90,7 +91,7 @@ export function commitCycle(m) {
     const xp = Math.round(Math.min(c.bonus, CYCLE_BONUS_XP) * MP_BONUS);
     addCareerXp(xp, 'mp-cycle');
     scheduleFlush();
-    showNotification(`★ Cycle winner +${xp} career XP`, true, { local: true });
+    showNotification(tr`★ Cycle winner +${xp} career XP`, true, { local: true });
     return true;
 }
 
@@ -119,7 +120,7 @@ export function checkNemesisRoster(list) {
     const bot = list.find(b => sameName(b?.name, nem.callsign) && enemyTeam(b.team));
     if (!bot) return;
     calledOut = true;
-    radioSay(COMMAND, `Your nemesis ${bot.name} is in the air!`);
+    radioSay(COMMAND, tr`Your nemesis ${bot.name} is in the air!`);
 }
 
 /** BOT_DOWN { by, name, col, gone }: this pilot shot its nemesis down (not a ram) → the revenge bonus in the career. */
@@ -133,7 +134,7 @@ export function handleNemesisDown(m) {
     const xp = Math.round(NEMESIS_BONUS_XP * MP_BONUS);
     addCareerXp(xp, 'nemesis');
     scheduleFlush();
-    showNotification(`☠ Nemesis ${nem.callsign} down  +${xp} career XP`, true, { local: true });
+    showNotification(tr`☠ Nemesis ${nem.callsign} down  +${xp} career XP`, true, { local: true });
 }
 
 /**

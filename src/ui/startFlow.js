@@ -15,6 +15,7 @@
  * No src/mp or src/net import at load: single-player never fetches them. The server check (src/net/servers.js) is
  * imported only when an online mode is chosen.
  */
+import { onLanguage, tr } from '../core/i18n.js';
 import { onSettingChange, setSetting, settings } from '../core/settings.js';
 import { offBackGuard } from '../game/session.js';
 import { PLACES, bestOf, placeOf, totalStars } from '../toybox/catalog.js';
@@ -32,7 +33,7 @@ const PLACE = placeOf(params.get('toybox'));
 const MAP_HINT = {
     islands: 'Open sea and island chains · every seed is a different map',
     bedroom: 'The empty Bedroom · a developer page',
-    toybox: `Small places from childhood, a mission of a few minutes in each · ★ ${totalStars()} / ${PLACES.length * 3}`,
+    get toybox() { return tr`Small places from childhood, a mission of a few minutes in each · ★ ${totalStars()} / ${PLACES.length * 3}`; },
 };
 /**
  * Every mode, in the list's order. `maps`: where it can be flown. An online mode's id is its MODES key in
@@ -42,7 +43,7 @@ const MODES = [
     { id: 'conquest', label: 'Conquest', hint: 'Take the hostile bases one by one', maps: ['islands'] },
     { id: 'plot', label: 'Plot', tag: 'Freaky mode', hint: 'A story in ten chapters · each one ends with a giant boss', maps: ['islands'] },
     { id: 'free', label: 'Free flight', hint: 'No enemies · fly around the room', maps: ['bedroom'] },
-    { id: 'mission', label: 'Mission', hint: PLACE.steps.join(' → '), maps: ['toybox'] },
+    { id: 'mission', label: 'Mission', get hint() { return PLACE.steps.map(step => tr(step)).join(' → '); }, maps: ['toybox'] },
     { id: 'tdm', online: true, label: 'Team deathmatch', hint: 'Red vs Blue · bots fill the teams', maps: ['islands'] },
     { id: 'ctf', online: true, label: 'Capture the flag', hint: 'Bring the enemy flag home · bots fill the teams', maps: ['islands'] },
     { id: 'coop', online: true, label: 'Co-op', hint: 'Waves of bots · a shared pool · a boss at the end', maps: ['islands'] },
@@ -53,7 +54,7 @@ const MODES = [
 const byId = id => MODES.find(m => m.id === id);
 /** The local mode this page flies: the Toybox's mission, or the islands' Conquest / Plot (Settings → Freaky mode). */
 const localMode = () => (MAP === 'bedroom' ? 'free' : MAP === 'toybox' ? 'mission' : settings.freakyMode ? 'plot' : 'conquest');
-const mapTitle = () => (MAP === 'bedroom' ? 'Bedroom' : MAP === 'toybox' ? PLACE.name : mapName(window.__vpSeed >>> 0));
+const mapTitle = () => tr(MAP === 'bedroom' ? 'Bedroom' : MAP === 'toybox' ? PLACE.name : mapName(window.__vpSeed >>> 0));
 
 const section = step => menu.querySelector(`.start-step[data-step="${step}"]`);
 const note = menu.querySelector('.mode-note');
@@ -75,11 +76,11 @@ export function showStep(step, { focus = true } = {}) {
 
 function renderModes() {
     const list = menu.querySelector('.mode-list'), here = MODES.filter(m => m.maps.includes(MAP));
-    menu.querySelector('.start-on-map').textContent = `on ${mapTitle()}`;
+    menu.querySelector('.start-on-map').textContent = tr`on ${mapTitle()}`;
     const group = (title, modes) => {
         if (!modes.length) return [];
         const head = document.createElement('div');
-        head.className = 'mode-group'; head.textContent = title;
+        head.className = 'mode-group'; head.textContent = tr(title);
         return [head, ...modes.map(card)];
     };
     list.replaceChildren(...group('Solo', here.filter(m => !m.online)), ...group('Online room', here.filter(m => m.online)));
@@ -90,9 +91,9 @@ function card(m) {
     b.dataset.action = 'mode'; b.dataset.value = m.id;
     if (!m.online) b.setAttribute('aria-pressed', String(m.id === localMode()));
     b.innerHTML = '<span class="mode-title"></span><span class="mode-hint"></span>';
-    b.querySelector('.mode-title').textContent = m.label;
-    if (m.tag || m.online) b.querySelector('.mode-title').append(Object.assign(document.createElement('span'), { className: 'mode-tag', textContent: m.tag ?? 'online' }));
-    b.querySelector('.mode-hint').textContent = m.hint;
+    b.querySelector('.mode-title').textContent = tr(m.label);
+    if (m.tag || m.online) b.querySelector('.mode-title').append(Object.assign(document.createElement('span'), { className: 'mode-tag', textContent: tr(m.tag ?? 'online') }));
+    b.querySelector('.mode-hint').textContent = tr(m.hint);
     return b;
 }
 /** The Toybox's places, each with the stars earned there. No difficulty to choose: the stars are the difficulty. */
@@ -105,9 +106,9 @@ function renderPlaces() {
         b.type = 'button'; b.className = 'place-card'; b.dataset.action = 'place'; b.dataset.value = p.id;
         b.setAttribute('aria-pressed', String(p.id === PLACE.id));
         b.innerHTML = '<span class="place-icon" aria-hidden="true"></span><span class="mode-title"></span><span class="place-stars"></span><span class="mode-hint"></span>';
-        b.querySelector('.place-icon').textContent = p.icon; b.querySelector('.mode-title').textContent = p.name;
-        const s = b.querySelector('.place-stars'); s.textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars); s.setAttribute('role', 'img'); s.setAttribute('aria-label', `${stars} of 3 stars`);
-        b.querySelector('.mode-hint').textContent = best ? `Best ${best.points} points · ${Math.floor(best.seconds / 60)}:${String(best.seconds % 60).padStart(2, '0')}` : p.hint;
+        b.querySelector('.place-icon').textContent = p.icon; b.querySelector('.mode-title').textContent = tr(p.name);
+        const s = b.querySelector('.place-stars'); s.textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars); s.setAttribute('role', 'img'); s.setAttribute('aria-label', tr`${stars} of 3 stars`);
+        b.querySelector('.mode-hint').textContent = best ? tr`Best ${best.points} points · ${Math.floor(best.seconds / 60)}:${String(best.seconds % 60).padStart(2, '0')}` : tr(p.hint);
         return b;
     }));
     const on = list.querySelector('[aria-pressed="true"]'); // where the places are one row to swipe: the chosen one in the middle
@@ -115,7 +116,7 @@ function renderPlaces() {
 }
 function renderSummary() {
     if (locked) return; // the room page's own line (lockStartFlow)
-    menu.querySelector('.start-summary').textContent = `${mapTitle()} · ${byId(localMode()).label}`;
+    menu.querySelector('.start-summary').textContent = `${mapTitle()} · ${tr(byId(localMode()).label)}`;
     renderChapter();
 }
 /** The Plot's chapter line: where the story goes on, and ◀ ▶ over the chapters already reached. */
@@ -124,8 +125,8 @@ function renderChapter() {
     box.hidden = locked || localMode() !== 'plot';
     if (box.hidden) return;
     const { chapter, best, act } = storyStatus(), arc = ARCS[chapter];
-    box.querySelector('.chapter-name').textContent = `Chapter ${chapter + 1} · ${arc.name}`;
-    box.querySelector('.chapter-part').textContent = `Part ${arc.part + 1}: ${PARTS[arc.part]}${act > 1 ? ` · round ${act}` : ''}`;
+    box.querySelector('.chapter-name').textContent = tr`Chapter ${chapter + 1} · ${arc.name}`;
+    box.querySelector('.chapter-part').textContent = tr`Part ${arc.part + 1}: ${PARTS[arc.part]}${act > 1 ? tr` · round ${act}` : ''}`;
     const [prev, next] = box.querySelectorAll('button');
     prev.disabled = chapter <= 0; next.disabled = chapter >= best;
 }
@@ -137,13 +138,13 @@ function chooseLocal(id) {
 }
 /** An online mode: the server's room picker for it, carrying this map (a room created there is made on it). */
 async function chooseOnline(m) {
-    note.textContent = 'Looking for the server…';
+    note.textContent = tr('Looking for the server…');
     let url = '';
     try {
         const { resolveServer } = await import('../net/servers.js');
         ({ url } = resolveServer({ mpParam: m.id, protocol: location.protocol, host: location.host, hostname: location.hostname }));
     } catch { /* offline, or the module is missing: no server */ }
-    if (!url) { note.textContent = 'No multiplayer server for this page · open the server\'s own link to fly online'; return; }
+    if (!url) { note.textContent = tr('No multiplayer server for this page · open the server\'s own link to fly online'); return; }
     const u = new URL(location.pathname, location.href); // no old query: no ?sp, ?toybox or ?autostart
     u.searchParams.set('mp', m.id);
     if (window.__vpSeed != null) u.searchParams.set('seed', window.__vpSeed);
@@ -183,6 +184,12 @@ menu.addEventListener('click', e => {
         if (m?.online) chooseOnline(m); else if (m) chooseLocal(m.id);
     }
 });
+onLanguage(() => {
+    menu.querySelector('.map-kind-hint').textContent = tr(MAP_HINT[MAP]);
+    if (MAP === 'toybox') renderPlaces();
+    renderModes();
+    renderSummary();
+});
 onSettingChange(key => {
     if (key !== 'freakyMode') return;
     for (const b of menu.querySelectorAll('.mode-card[aria-pressed]')) b.setAttribute('aria-pressed', String(b.dataset.value === localMode()));
@@ -191,7 +198,7 @@ onSettingChange(key => {
 
 // --- Initial state ---
 for (const b of menu.querySelectorAll('[data-action="map-kind"]')) b.setAttribute('aria-pressed', String(b.dataset.value === MAP));
-menu.querySelector('.map-kind-hint').textContent = MAP_HINT[MAP];
+menu.querySelector('.map-kind-hint').textContent = tr(MAP_HINT[MAP]);
 if (MAP === 'toybox') renderPlaces();
 renderModes(); // the cards exist from the start (their pressed state follows Freaky mode)
 renderSummary();

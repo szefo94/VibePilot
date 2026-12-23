@@ -18,6 +18,7 @@
  * A bound key stops at this listener (stopPropagation): it never reaches the window-level debug shortcuts
  * (debug/perf.js P). A listener that must see flight keys is registered on `document` or in the capture phase.
  */
+import { tr } from './core/i18n.js';
 import { state } from './state.js';
 import { memDebugEl } from './ui/dom.js';
 import { aimingLaser } from './player/plane.js';
@@ -45,7 +46,7 @@ import { PAD_BUTTONS, buttonDown, padAxes, pickActivePad } from './controls/padL
 import { menuButtons, styleFor } from './controls/prompts.js';
 import { inputMode, notePadInput } from './controls/inputMode.js';
 import './ui/promptHints.js'; // hints and button names that follow the input in use
-import { maxSpeed } from './config.js';
+import { ONLINE, arcade, throttleTop, toggleArcade } from './player/flightMode.js';
 
 // --- Input Handling ---
 /** One flag per held action (pitchUp … fire): true while a key bound to it is down. Every entry is false at rest. */
@@ -94,14 +95,14 @@ const pressedLabel = e => (e.key.length === 1 && e.key !== ' ' ? e.key.toUpperCa
 /** Switch between day and night, and say so; `by` names the key that did it (a gamepad press names none). */
 function toggleDayNight(by = '') {
     setSetting('timeOfDay', settings.timeOfDay === 'night' ? 'day' : 'night');
-    showNotification(`${settings.timeOfDay === 'night' ? '☾ Night' : '☀ Day'}${by ? ` (${by})` : ''}`, false, { local: true });
+    showNotification(`${settings.timeOfDay === 'night' ? tr('☾ Night') : tr('☀ Day')}${by ? ` (${by})` : ''}`, false, { local: true });
 }
-const VIEW_NAMES = Object.freeze({ cameraView: 'Camera', radarRange: 'Radar' });
+const VIEW_NOTES = Object.freeze({ cameraView: v => tr`Camera: ${v}`, radarRange: v => tr`Radar: ${v}` });
 /** Step a view setting (camera distance, radar range) to its next (+1) or previous (−1) value, wrapping, and say so. */
 function stepView(key, steps, delta) {
     const i = steps.indexOf(settings[key]);
     setSetting(key, steps[(Math.max(0, i) + delta + steps.length) % steps.length]);
-    showNotification(`${VIEW_NAMES[key]}: ${settings[key]}`, false, { local: true });
+    showNotification(VIEW_NOTES[key](settings[key]), false, { local: true });
 }
 // One press of a key bound to a tap action (in flight only)
 const tapHandlers = {
@@ -114,6 +115,8 @@ const tapHandlers = {
     bossSummon: () => { if (!spawnBoss()) showNotification('No boss can appear right now', false, { local: true }); }, // Freaky mode: summon a boss
     camera: () => stepView('cameraView', CAMERA_VIEWS, 1), // the next camera distance
     radar: () => stepView('radarRange', RADAR_RANGES, 1),  // the next radar range
+    flightModel: () => showNotification(ONLINE ? tr('Arcade flight is for single-player') : toggleArcade() ? tr('Flight: ARCADE') : tr('Flight: CLASSIC'), false, { local: true }),
+    keyList: () => setSetting('showKeys', !settings.showKeys), // ui/firstFlightHint.js
 };
 
 window.addEventListener('contextmenu', e => e.preventDefault()); // suppress right-click menu
@@ -121,12 +124,21 @@ window.addEventListener('mousedown', e => {
     if (!canAct()) return;
     if (e.button === 0) _mouseLMB = true;
     if (e.button === 2) tryFireMissile();
+    if (arcade() && settings.mouseSteering) captureMouse();
 });
 window.addEventListener('mouseup', e => { if (e.button === 0) _mouseLMB = false; });
 window.addEventListener('mousemove', e => {
+    if (arcade()) { state._mouseMove.x += e.movementX || 0; state._mouseMove.y += e.movementY || 0; }
     state._mouseNDC.x = (e.clientX / window.innerWidth)  * 2 - 1;
     state._mouseNDC.y = -(e.clientY / window.innerHeight) * 2 + 1;
 });
+// Arcade flight (player/arcade.js) steers by how far the mouse has moved. The first shot captures the pointer, so that it
+// never runs out of screen; a menu lets it go, and Esc, which the browser keeps for itself then, pauses the game
+function captureMouse() {
+    if (document.pointerLockElement) return;
+    try { document.body.requestPointerLock?.()?.catch?.(() => {}); } catch { /* refused: it steers all the same, up to the window's edge */ }
+}
+document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && arcade() && canAct()) togglePause(); });
 // Losing focus never delivers keyup/mouseup — clear held input so nothing sticks
 window.addEventListener('blur', clearHeldInput);
 document.addEventListener('visibilitychange', () => { if (document.hidden) clearHeldInput(); });
@@ -290,6 +302,7 @@ window.addEventListener('gamepaddisconnected', e => {
 export function _activePad() { return active; }
 
 export function pollGamepad() {
+    if (document.pointerLockElement && !(arcade() && canAct())) document.exitPointerLock();
     const gp = pickActivePad(readPads(), padMemo);
     if (!gp) {
         _gpAxes.pitch = _gpAxes.roll = _gpAxes.yaw = _gpAxes.throttleUp = _gpAxes.throttleDown = 0; _gpAxes.shoot = false;
@@ -307,7 +320,7 @@ export function pollGamepad() {
     if (padUsed(gp, tune.deadzone)) notePadInput(kind.family, kind.deck, kind.single); // prompts follow the input in use
     // One Joy-Con holds a cruise speed by itself — but only while it is what the pilot flies with: connected and
     // put down, it would take the throttle from the keyboard (no speed → no automatic throttle)
-    padAxes(gp, layout, tune, kind.single && inputMode().kind !== 'pad' ? NaN : state.speed, maxSpeed, _gpAxes);
+    padAxes(gp, layout, tune, kind.single && inputMode().kind !== 'pad' ? NaN : state.speed, throttleTop(), _gpAxes);
     addTouch();
     // One-shot actions — fire only on button press (not while held)
     const buttons = PAD_BUTTONS[layout];
