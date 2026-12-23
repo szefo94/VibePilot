@@ -6,6 +6,7 @@
  * and 116 high and scaled to the canvas. Randomness is fxRandom: a portrait must not move the seeded map.
  *
  *   FACES   key → painter; the keys are what SPEAKERS (game/questData.js) and faceOf() name
+ *   addFace a face that belongs to one place only (key, { paint(c, p, color), noise }), painted with the same `brush`
  *   MOODS   calm · glad · worried · angry · sad · shock
  */
 import { fxRandom } from '../core/offSeed.js';
@@ -294,8 +295,12 @@ export const FACES = Object.freeze({
     signal: { paint: stahlmond, noise: 0.5 },
     ace: { paint: pilot, noise: 0.14 },
 });
+const MORE = new Map();
+export const addFace = (key, face) => { MORE.set(key, face); };
+export const brush = Object.freeze({ blob, poly, line, curve, oval, grad });
+const known = key => MORE.get(key) ?? (Object.hasOwn(FACES, key) ? FACES[key] : null);
 /** The face of a speaker { name, face? }: its own, COMMAND's, or a pilot behind a visor. */
-export const faceOf = speaker => (Object.hasOwn(FACES, speaker?.face ?? '') ? speaker.face : speaker?.name === 'COMMAND' ? 'cole' : 'ace');
+export const faceOf = speaker => (known(speaker?.face ?? '') ? speaker.face : speaker?.name === 'COMMAND' ? 'cole' : 'ace');
 
 /** When this face blinks: 0 open … 1 shut. Two sines with no common period, so it never looks like a metronome. */
 const blinkAt = t => { const k = (t + Math.sin(t * 0.37) * 1.3) % 3.4; return k < 0.16 ? Math.sin((k / 0.16) * Math.PI) : 0; };
@@ -313,7 +318,7 @@ const blinkAt = t => { const k = (t + Math.sin(t * 0.37) * 1.3) % 3.4; return k 
  * @param {boolean} [o.still] reduced motion: no sway, no flicker
  */
 export function drawPortrait(c, face, { t, open, mood = 'calm', color, burst = 0, still = false }) {
-    const f = FACES[face] ?? FACES.ace, { width, height } = c.canvas, noise = Math.min(1, f.noise + burst);
+    const f = known(face) ?? FACES.ace, { width, height } = c.canvas, noise = Math.min(1, f.noise + burst);
     const k = still ? 0 : 1;
     c.setTransform(width / PORTRAIT.w, 0, 0, height / PORTRAIT.h, 0, 0);
     c.globalAlpha = 1;

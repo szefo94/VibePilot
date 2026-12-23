@@ -138,7 +138,7 @@ function begin(i, there = false) {
     run.task = i; starsAt = null; stage = null;
     change(RIDES[LIST[i].vehicle === undefined ? MAP.vehicle : LIST[i].vehicle] ?? null);
     stage = kinds[LIST[i].kind](LIST[i], { map: MAP, run, extra: ROOM, ride: id => change(RIDES[id] ?? null), lose });
-    if (stage.boss) setRemoteBossStatus(stage.boss.status);
+    setRemoteBossStatus(stage.boss?.status ?? (() => null));
     banner(tr`${i + 1}. ${LIST[i].step}`, LIST[i].why ?? '');
 }
 function finishTask(skipped = false) {

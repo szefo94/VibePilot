@@ -401,7 +401,8 @@ export function updateWarningTone(level, seconds) {
 
 // --- Radio voices (hook 'talk', ui/questHud.js): a garbled syllable for each opening of the mouth ---
 /** Who speaks how: [pitch in Hz, how much it wanders, first and second formant]; any other face gets the ace's voice. */
-const VOICES = { cole: [112, 0.1, 560, 1250], voss: [205, 0.14, 640, 1700], archivist: [150, 0.06, 480, 1500], otto: [128, 0.3, 700, 1150], rook: [92, 0.08, 430, 980], unknown: [70, 0.03, 380, 820], signal: [330, 0.5, 900, 2300], ace: [165, 0.18, 610, 1400] };
+const VOICES = { cole: [112, 0.1, 560, 1250], voss: [205, 0.14, 640, 1700], archivist: [150, 0.06, 480, 1500], otto: [128, 0.3, 700, 1150], rook: [92, 0.08, 430, 980], unknown: [70, 0.03, 380, 820], signal: [330, 0.5, 900, 2300], ace: [165, 0.18, 610, 1400],
+    'raid.button': [122, 0.16, 520, 1500], 'raid.tamtam': [290, 0.35, 780, 2100], 'raid.moss': [178, 0.22, 600, 1450], 'raid.frost': [96, 0.1, 350, 2300], 'raid.nightcap': [140, 0.28, 460, 1100], 'raid.rogal': [84, 0.22, 620, 1050], 'raid.stove': [62, 0.08, 400, 760], 'raid.archimoth': [74, 0.12, 450, 1700] };
 export function playSyllable(face) {
     play(t => {
         const [f0, wander, a, b] = VOICES[face] ?? VOICES.ace, f = f0 * fxRange(1 - wander, 1 + wander), end = fxRange(0.07, 0.12), k = fxRange(0.8, 1.25);

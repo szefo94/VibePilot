@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Toybox: The raid under the World Tree
+- **A new place** (`?toybox=raid`) after the great defences of the raid games: nine short phases in three camps, up a valley from an old wardrobe to the World Tree. Two waves and a captain in each camp; the survivors march on with you, and what is behind them burns.
+- **The tin soldiers' fort:** teddies at the gate and a mender who sews them up again; clothes moths on the banner; Frostislav (fetch an ember) or Baron Nightcap (ring the bell), by lot.
+- **The cymbal monkeys' camp:** yarn spiders wind the drummers in; patchwork giants burst into three, and the great drum throws them back; the Rocking Khan (his mark, the drum) or Cinderbelly (dampers, the open door), by lot.
+- **The grove:** coals on the roots, dew from the spring; coat-hanger wyrms with fireflies in jars; Archimoth, who has come a camp nearer each time: three lanterns, folded wings, a climb up the tree that three horns have to stop, burnt wings.
+- **A camp can fall,** and then only that phase begins again.
+- **Talking heads:** eight characters with faces and voices of their own announce every phase and tell one story. A place can now add faces (`addFace` in `src/ui/portraits.js`) and speak through the comms panel (`radioStory` in `src/ui/questHud.js`).
+- **Music** of its own (`src/audio/raidSong.js`). All names, texts and melodies are original.
+- `npm run test:toybox-raid`: the chain by hand, all five bosses, a phone, and whole missions by the scripted pilot.
+
 ### Feedback from inside the game
 - **Key U stops the game and asks what should change** (`src/feedback/`), also from the pause menu, the mission's results and a ✎ button on a phone. Place, stage, craft, position, the address that opens the same map again and a picture with the displays on it are added by themselves.
 - **With the local server (`npm run serve`) a remark is saved** as a Markdown file and a JPEG in `feedback/`, which is not in git (`scripts/feedback.mjs`). Anywhere else, GitHub Pages included, it is copied for pasting into a chat, and the picture is shared or saved.

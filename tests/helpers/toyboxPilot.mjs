@@ -38,7 +38,9 @@ export async function flyMission({ limit = 600, skill = 1, only = 99 } = {}) {
     const hubs = T.map.starts.slice(1).map(([x, y, z]) => new V(x, Math.max(y, T.map.arena.floor + 320), z)); hubs.push(hubs.reduce((a, h) => a.add(h), new V()).divideScalar(hubs.length), new V(0, hubs[0].y, 40), new V(-hubs[0].x * 0.5, hubs[0].y, -hubs[0].z * 0.5));
     const over = h => (T.run.room.hazards?.() ?? []).some(o => Math.hypot(h.x - o.x, h.z - o.z) < o.r + 90); // (right above such a thing there is no way down)
     const flank = new V(), round = new V(); let partly = false; // where to come from for the boss's part in hand
-    let hub = 0, now = 0;
+    let hub = 0, now = 0, base = T.map.starts;
+    /** Where a stage has starts of its own (the raid's three camps), the open middle moves with it. */
+    const moved = () => { const s = T.stage()?.starts; if (!s || s === base) return; base = s; hubs.splice(0, hubs.length, ...s.map(([x, y, z]) => new V(x, y + 60, z))); hub = 0; };
     /** `g` on the unit `u`, moved to where it will be when a bullet gets there (u's way since the last look). */
     const was = new Map(), led = (u, g) => {
         const w = was.get(u) ?? { at: u.group.position.clone(), n: now, v: new V() }, dn = now - w.n;
@@ -99,6 +101,7 @@ export async function flyMission({ limit = 600, skill = 1, only = 99 } = {}) {
         wasDown = false;
         if (vehicle()) { driven = true; helm(n); simulate(1); continue; }
         if (driven) { driven = false; letGo(); }
+        moved();
         const p = plane.position, fight = fighting();
         if (n % (skill > 0.6 ? 3 : 8) === 0) {
             fwd.set(0, 0, 1).applyQuaternion(plane.quaternion);
