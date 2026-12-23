@@ -39,7 +39,7 @@ const straws = () => (looks ??= (() => {
     const mat = map => new THREE.MeshStandardMaterial({ map, roughness: 0.95, metalness: 0 });
     const spiral = strawMap(256, 256, { lie: 1, n: 700, seed: 9, ink(c, w, h, r) { for (let k = 0; k < 900; k++) { const d = r(4, 126), a = r(0, TAU); c.strokeStyle = `hsla(${r(40, 49)}, ${r(38, 62)}%, ${r(44, 80)}%, 0.8)`; c.lineWidth = r(1, 3); c.beginPath(); c.arc(w / 2, h / 2, d, a, a + r(0.2, 0.7)); c.stroke(); } c.strokeStyle = 'rgba(84,50,10,0.42)'; c.lineWidth = 2.4; c.beginPath(); for (let a = 0; a < TAU * 8; a += 0.1) c.lineTo(w / 2 + Math.cos(a) * a * 2.4, h / 2 + Math.sin(a) * a * 2.4); c.stroke(); } });
     const wrapped = strawMap(512, 512, { lie: 0.16, n: 6000, seed: 5, ink(c, w, h) { for (let i = 0; i < 16; i++) { c.fillStyle = 'rgba(255,250,232,0.4)'; c.fillRect(0, 16 + i * 32, w, 2); } } });
-    return { square: mat(strawMap(256, 160, { strings: [0.27, 0.73], n: 1500 })), round: mat(wrapped), end: mat(spiral) };
+    return { square: mat(strawMap(256, 160, { strings: [0.27, 0.73], n: 1500 })), round: mat(wrapped), end: mat(spiral), hay: mat(strawMap(512, 256, { lie: 0.8, n: 4200, seed: 21 })) };
 })());
 export const strawLook = () => straws().square;
 let baleGeo = null;
@@ -100,6 +100,28 @@ export function wagon() {
     const heap = new THREE.PlaneGeometry(74, 126, 12, 16).rotateX(-Math.PI / 2), P = heap.attributes.position; for (let i = 0; i < P.count; i++) { const a = P.getX(i) / 37, b = P.getZ(i) / 63; P.setY(i, 14 * Math.max(0, 1 - a * a) * Math.max(0, 1 - b * b) + 1.1 * Math.sin(P.getX(i) * 0.7) * Math.cos(P.getZ(i) * 0.5)); } heap.computeVertexNormals();
     const grain = new THREE.Mesh(heap, grainLook()); grain.receiveShadow = true; root.add(grain); const wheels = [[-37, 42], [37, 42], [-37, -42], [37, -42]].map(([x, z]) => Object.assign(hung(root, still(wheel('wagon', 18, 10, RED, 12)), x, 18, z), { r: 18 }));
     return { root, wheels, grain(k) { grain.visible = k > 0.01; grain.position.y = 38 + 33 * k; grain.scale.set(0.86 + 0.14 * k, 0.3 + 0.7 * k, 1); } };
+}
+/** A ladder wagon (wóz drabiniasty) piled with hay, its shaft (forwards, -x) let down to the ground. 150 long without the shaft. */
+export function ladderWagon() {
+    const root = new THREE.Group(), IRON = 0x3a3c40, BEAM = 0x6b4527, POLE = 0xb98a55, r = stream(31), lean = Math.atan2(24, 54), out = [];
+    out.push(p(cushion(142, 5, 46, 2), 0x8a5f38, 0, 41), p(cushion(128, 7, 9, 2), BEAM, 0, 35), p(cushion(12, 14, 58, 2), BEAM, 46, 33), p(cushion(12, 14, 58, 2), BEAM, -46, 32), p(cyl(3, 3, 88, 10), IRON, 46, 29, 0, { rx: Math.PI / 2 }), p(cyl(3, 3, 88, 10), IRON, -46, 24, 0, { rx: Math.PI / 2 }));
+    for (const s of [-1, 1]) { // the ladders: two poles and rungs, leaning out over the wheels, wider at the top; a stake holds each end
+        for (const [t, x] of [[0, 72], [0.55, 77], [1, 82]]) out.push(p(cyl(2.6, 2.6, x * 2, 10), POLE, 0, 44 + 54 * t, s * (22 + 24 * t), { rz: Math.PI / 2 })); for (let k = 0; k < 12; k++) out.push(p(cyl(1.7, 1.7, 60, 8), 0xcda06a, -66 + k * 12, 71, s * 34, { rx: s * lean }));
+        for (const x of [-46, 46]) out.push(p(cushion(5, 62, 5, 1.4), BEAM, x, 64, s * 35, { rx: s * lean }));
+    }
+    for (const x of [-71, 71]) for (const y of [52, 62]) out.push(p(cushion(4, 6, 50 + (y - 52) * 0.9, 1.2), 0x8a5f38, x, y));
+    out.push(p(tube([[-44, 27, 0], [-90, 17, 0], [-152, 3.5, 0]], 3.4, 16, 10), POLE), p(cyl(2.2, 2.2, 50, 8), BEAM, -76, 23, 0, { rx: Math.PI / 2 }), ...[-1, 1].map(s => p(new THREE.TorusGeometry(3, 0.9, 6, 14), IRON, -76, 19, s * 23)), p(cyl(4, 4, 5, 12), IRON, -147, 4.6, 0, { rz: 1.35 }));
+    for (const [x, q] of [[46, 29], [-46, 24]]) for (const s of [-1, 1]) { // spoked wheels with an iron tyre
+        out.push(p(new THREE.TorusGeometry(q - 3.6, 3, 8, 36), 0x8a5a30, x, q, s * 42), p(new THREE.CylinderGeometry(q, q, 6, 40, 1, true), IRON, x, q, s * 42, { rx: Math.PI / 2 }), p(cyl(5.4, 6.4, 13, 16), BEAM, x, q, s * 43, { rx: Math.PI / 2 }), p(cyl(2.2, 2.2, 15, 10), IRON, x, q, s * 43, { rx: Math.PI / 2 }));
+        for (let k = 0; k < 5; k++) out.push(p(cushion(3, q * 2 - 6, 3, 0.8), POLE, x, q, s * 42, { rz: k / 5 * Math.PI + 0.2 }));
+    }
+    out.push(p(cyl(1.5, 1.5, 78, 8), 0xcda06a, 30, 132, 6, { rz: -0.5 })); // a fork left standing in the hay
+    const frame = smooth('ladderWagon', () => out, { roughness: 0.85 }); frame.material.side = THREE.DoubleSide; root.add(frame);
+    const g = new THREE.SphereGeometry(1, 36, 18), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), n = 1 + 0.07 * Math.sin(x * 7 + z * 3) * Math.cos(y * 5 + x * 2) + 0.04 * Math.sin(z * 13 + y * 9), up = y > 0; P.setXYZ(i, Math.sign(x) * Math.abs(x) ** 0.6 * 74 * n, up ? 84 + y * 36 * n : 84 + y * 40, z * (up ? 45 : 45 + y * 22) * n); } g.computeVertexNormals();
+    const hay = new THREE.Mesh(g, straws().hay); hay.castShadow = hay.receiveShadow = true; root.add(hay);
+    const tufts = new THREE.InstancedMesh(new THREE.BoxGeometry(26, 0.9, 1.3), new THREE.MeshStandardMaterial({ color: 0xd8bd62, roughness: 0.95 }), 220), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1); // stalks sticking out, and hanging between the rungs
+    for (let i = 0; i < 220; i++) { const a = r(0, TAU), b = r(0, 1.35), x = Math.cos(a) * Math.cos(b), z = Math.sin(a) * Math.cos(b); m.compose(new THREE.Vector3(Math.sign(x) * Math.abs(x) ** 0.6 * 72, 82 + Math.sin(b) * 37, z * 45), q.setFromEuler(e.set(r(-0.6, 0.6), r(0, TAU), r(-0.7, 0.7))), one); tufts.setMatrixAt(i, m); } tufts.castShadow = true; root.add(tufts);
+    return root;
 }
 let grainMat = null;
 export const grainLook = () => (grainMat ??= new THREE.MeshStandardMaterial({ roughness: 0.9, map: canvasTexture(256, 256, (c, w, h) => { const r = stream(12); c.fillStyle = '#c8892f'; c.fillRect(0, 0, w, h); for (let i = 0; i < 5200; i++) { c.fillStyle = `hsl(${r(32, 42)}, ${r(55, 76)}%, ${r(42, 70)}%)`; c.beginPath(); c.ellipse(r(0, w), r(0, h), 3.6, 1.8, r(0, TAU), 0, TAU); c.fill(); } }) }));

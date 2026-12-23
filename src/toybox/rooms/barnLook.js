@@ -11,7 +11,7 @@ import { groundLevel } from '../../config.js';
 import { bake, kitMaterial, profile } from '../../core/meshkit.js';
 import { ball, block, canvasTexture, contactShadows, cushion, cyl, glows, groundShade, inside, noise, put, sheet, speckle, star, stream, surface, tube } from '../../world/roomKit.js';
 import { BARN, COOP, CROWS, GRANARY, LOFT_POSTS, PEN, ROAD, RUTS, YARD } from './barnMap.js';
-import { squareBales } from './barnModels.js';
+import { ladderWagon, squareBales } from './barnModels.js';
 
 const F = groundLevel, TAU = Math.PI * 2, WHITE = 0xf6f0e0, RED = 0xb32d23, DARK = 0x2c2a2a, STEEL = 0xaeb6bc, OAK = 0x8a6440, RUST = 0x94573a, YELLOW = 0xe9b53c, GREEN = 0x5c8a3c, STONE = 0x9a9488;
 const { x: BX, z0: Z0, z1: Z1, w: BW, h: BH, door: DOOR, doorH: DOORH, side: SIDE, loft: LOFT } = BARN, ZM = (Z0 + Z1) / 2, L = Z1 - Z0;
@@ -143,9 +143,7 @@ function things(wood, matt, shiny) {
     t = inside(shiny, -560, 0, 330); for (const [x, z, s] of [[0, 0, 1], [-34, 12, 0.92], [-10, 36, 0.86]]) { t(cyl(15 * s, 16 * s, 34 * s, 22), 0xc3cacf, x, 17 * s, z); t(cyl(9 * s, 15 * s, 9 * s, 22), 0xb2babf, x, 38 * s, z); t(cyl(10 * s, 9 * s, 6 * s, 22), 0xd4dade, x, 45 * s, z); t(new THREE.TorusGeometry(6 * s, 1.4, 6, 14, Math.PI), 0x8a9298, x, 47 * s, z); }
     const r = stream(23); for (let j = 0; j < 5; j++) for (let i = 0; i < 12; i++) { matt.push(put(cyl(5.6, 5.8, 38, 9), [0x8a6440, 0x7a5636, 0x9a7650][(i + j) % 3], -600 + r(-2, 2), 6 + j * 11, -20 - 66 + i * 12 + (j % 2) * 5, { rz: Math.PI / 2 })); for (const s of [-1, 1]) matt.push(put(cyl(4.8, 4.8, 1, 9), 0xd9b98a, -600 + s * 19.4, 6 + j * 11, -20 - 66 + i * 12 + (j % 2) * 5, { rz: Math.PI / 2 })); }
     t = inside(shiny, 560, 0, -300); t(cyl(30, 27, 24, 28), 0x9aa3a9, 0, 12, 0); t(cyl(27.6, 27.6, 1, 28), 0x5f93a8, 0, 22, 0); t(new THREE.TorusGeometry(30, 2, 8, 34), 0x7f888e, 0, 24, 0, { rx: Math.PI / 2 }); t(cyl(3, 3, 52, 10), 0x3f6d52, 0, 26, 34); t(tube([[0, 50, 34], [0, 56, 26], [0, 46, 16]], 3, 10, 8), 0x3f6d52); t(cushion(4, 30, 5, 1.4), 0x3f6d52, 0, 54, 46, { rx: 0.9 });
-    // An old hay cart, one wheel off; tractor tyres with flowers in them; the oak with a swing
-    t = inside(wood, -640, 0, -560, { ry: 0.4, rz: 0.07 }); t(cushion(124, 6, 62, 2), OAK, 0, 40, 0); for (const s of [-1, 1]) for (let k = 0; k < 9; k++) t(cushion(4, 34, 4, 1), 0x9a7650, -56 + k * 14, 58, s * 34, { rx: s * 0.25 }); for (const s of [-1, 1]) t(cushion(124, 5, 4, 1), OAK, 0, 74, s * 38); const spoke = (o, x, y, z, ry, q) => { const u = inside(o, x, y, z, { ry, rz: 0 }); u(new THREE.TorusGeometry(q, 3.4, 8, 30), 0x7a5636); u(cyl(6, 6, 12, 14), 0x7a5636, 0, 0, 0, { rx: Math.PI / 2 }); for (let k = 0; k < 6; k++) u(cushion(3.6, q * 2, 3.6, 1), 0x9a7650, 0, 0, 0, { rz: k / 6 * Math.PI }); };
-    spoke(matt, -680, 30, -520, 0.4, 28); spoke(matt, -594, 30, -560, 0.4, 28); t = inside(matt, -575, 9, -515, { rx: 1.45 }); t(new THREE.TorusGeometry(28, 3.4, 8, 30), 0x7a5636); for (let k = 0; k < 6; k++) t(cushion(3.6, 56, 3.6, 1), 0x9a7650, 0, 0, 0, { rz: k / 6 * Math.PI });
+    // Tractor tyres with flowers in them; the oak with a swing
     for (let k = 0; k < 3; k++) matt.push(put(new THREE.TorusGeometry(32, 11, 12, 32), [0x2f3134, 0x37393d][k % 2], -560 + k * 2, 11 + k * 18, -820 - k * 2, { rx: Math.PI / 2 })); for (let k = 0; k < 16; k++) { const a = k * 2.4, q = r(4, 24); matt.push(put(cyl(1, 1, 24, 5), GREEN, -556 + Math.sin(a) * q, 60, -824 + Math.cos(a) * q), put(ball(6, 8), [0xe0503f, 0xf1c23a, 0xf4efe2, 0xb36ac0][k % 4], -556 + Math.sin(a) * q, 73 + (k % 3) * 4, -824 + Math.cos(a) * q, { sy: 0.6 })); }
     tree(wood, matt, r, 700, -640, 1); for (const s of [-1, 1]) matt.push(put(cyl(1, 1, 170, 5), 0xcdb27a, 790 + s * 15, 125, -600)); wood.push(put(cushion(40, 5, 16, 1.6), 0xa67c4c, 790, 38, -600)); wood.push(put(cyl(7, 11, 150, 10), 0x6a4c34, 760, 214, -612, { rz: Math.PI / 2 - 0.15, ry: 0.25 }));
     // Sunflowers along the barn's west side, a milk bench, a cat's dish, a forgotten ball
@@ -183,6 +181,7 @@ function growth(group) {
 export function buildBarn(arena) {
     const group = new THREE.Group(), wood = [], matt = [], shiny = []; ground(group); barn(group, wood, matt, shiny); stores(group, wood, matt, shiny); things(wood, matt, shiny); beyond(group, wood, matt, shiny); growth(group);
     for (const [parts, look] of [[wood, { roughness: 0.86 }], [matt, { roughness: 0.92 }], [shiny, { roughness: 0.36, metalness: 0.25 }]]) { const m = new THREE.Mesh(groundShade(bake(parts), 34, 0.72), kitMaterial({ flatShading: false, side: THREE.DoubleSide, ...look })); m.castShadow = m.receiveShadow = true; group.add(m); }
+    const cart = ladderWagon(); cart.position.set(-640, F, -560); cart.rotation.y = 0.4; group.add(cart);
     // Bales in the loft, and a stack of them by the field
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), spots = []; for (let k = 0; k < 6; k++) spots.push([BX + BW / 2 - 56, LOFT + 27 + (k % 2) * 34, Z1 - 70 - Math.floor(k / 2) * 64, Math.PI / 2 + 0.03 * k], [BX - BW / 2 + 56, LOFT + 27 + (k % 2) * 34, Z0 + 70 + Math.floor(k / 2) * 64, Math.PI / 2 - 0.03 * k]);
     const loft = squareBales(spots.length); spots.forEach(([x, y, z, a], i) => loft.setMatrixAt(i, m4.compose(new THREE.Vector3(x, F + y, z), q.setFromAxisAngle(up, a), new THREE.Vector3(1, 1, 1)))); group.add(loft);
