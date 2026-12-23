@@ -1,11 +1,12 @@
 /**
  * The toy tanks: Rudy, the player's own, and the wind-up tanks he meets. Tin on rubber tracks, a key in the back.
  *
- *   tankModel(look)   → { root, turret, barrel, key, tracks: [left, right], run(left, right) }
+ *   tankModel(look)   → { root, turret, barrel, mortar, key, tracks: [left, right], run(left, right) }
  *       root     origin on the ground under the middle, +z ahead; turret turns about y, barrel tips about x, both by their own origin
  *       run      how far each track has run
- *       look     { hull, trim, dark, number, plate, small, howitzer }: colours, a steel plate on the front, a short fat barrel
- *   MUZZLE        the muzzle, in the barrel's own space
+ *       mortar   only with look.mortar: a tube behind the turret, tipped about x (0 is straight up), with `round`, the shell that peeps out of it
+ *       look     { hull, trim, dark, number, plate, small, howitzer, mortar }: colours, a steel plate on the front, a short fat barrel
+ *   MUZZLE        the muzzle, in the barrel's own space · TUBE   the mortar's, in its own
  *   shellBall, bigShell, mineModel, keyModel     what they fire, lay, and are wound up with
  */
 import { profile } from '../../core/meshkit.js';
@@ -13,8 +14,8 @@ import { ball, box, cyl, model, p } from '../../toybox/models.js';
 import { cushion } from '../../world/roomKit.js';
 
 const TAU = Math.PI * 2, BRASS = 0xe0b356, STEEL = 0xb9c4cf, RUBBER = 0x24272c;
-export const RUDY = Object.freeze({ id: 'rudy', hull: 0x5f7a3a, trim: 0xd8552b, dark: 0x3d5127, number: '102' });
-export const MUZZLE = Object.freeze([0, 0, 25]);
+export const RUDY = Object.freeze({ id: 'rudy', hull: 0x5f7a3a, trim: 0xd8552b, dark: 0x3d5127, number: '102', mortar: true });
+export const MUZZLE = Object.freeze([0, 0, 25]), TUBE = Object.freeze([0, 17, 0]);
 const smooth = (key, build, look = {}) => { const m = model(`tank.${key}`, build); Object.assign(m.material, { flatShading: false, roughness: 0.42, metalness: 0.25, ...look }); return m; };
 const still = m => { m.userData.noHit = true; return m; };
 
@@ -45,6 +46,11 @@ const turretParts = ({ hull, dark, trim, number: n, small }) => {
 const barrelParts = ({ dark, howitzer }) => (howitzer
     ? [p(cyl(5, 4.2, 15, 18), dark, 0, 0, 9, { rx: Math.PI / 2 }), p(cyl(6, 6, 3.4, 18), BRASS, 0, 0, 17, { rx: Math.PI / 2 }), p(cyl(3.7, 3.7, 0.6, 16), 0x111315, 0, 0, 18.8, { rx: Math.PI / 2 })]
     : [p(cyl(1.7, 2.2, 23, 16), dark, 0, 0, 11, { rx: Math.PI / 2 }), p(cyl(2.7, 2.7, 4.6, 16), BRASS, 0, 0, 22.4, { rx: Math.PI / 2 }), p(cyl(1.5, 1.5, 0.5, 12), 0x111315, 0, 0, 24.8, { rx: Math.PI / 2 })]);
+/** The mortar: a fat tin tube on a ring and two struts, open at the top (its origin at its foot, the tube along +y). */
+const mortarTube = ({ dark, trim }) => {
+    const bore = new THREE.LatheGeometry([[0, 1], [3.5, 1], [3.5, 17], [4.9, 17], [4.9, 14.6], [4.3, 14.2], [4.3, 2.4], [5, 0], [0, 0]].map(([r, y]) => new THREE.Vector2(r, y)), 22);
+    return [p(bore, dark), p(cyl(5.1, 5.1, 2, 22), trim, 0, 7.6), p(cyl(5.3, 5.3, 1.1, 22), BRASS, 0, 16), ...[-1, 1].map(s => p(cyl(0.8, 0.8, 11, 8), STEEL, s * 5.4, 4.4, 1.6, { rx: 0.3 }))];
+};
 /** A wind-up key: two round ears on a stem along −z. */
 export const keyModel = () => still(smooth('key', () => [p(cyl(1.3, 1.3, 9, 10), BRASS, 0, 0, -4, { rx: Math.PI / 2 }), ...[-1, 1].map(s => p(new THREE.TorusGeometry(4, 1.5, 8, 18), BRASS, s * 5, 0, -9.5))], { metalness: 0.7, roughness: 0.3 }));
 
@@ -72,8 +78,14 @@ export function tankModel(look = RUDY) {
     turret.add(smooth(`${id}.turret`, () => turretParts(look)), barrel); turret.position.set(0, 17, -1);
     barrel.add(smooth(`${id}.barrel`, () => barrelParts(look), { metalness: 0.45 })); barrel.position.set(0, 4.8, 11);
     key.position.set(0, 11, -21);
+    let mortar = null;
+    if (look.mortar) {
+        mortar = new THREE.Group(); const round = bigShell(); round.scale.setScalar(0.66); round.position.y = 16.4; mortar.round = round;
+        mortar.add(still(smooth(`${id}.mortar`, () => mortarTube(look), { metalness: 0.45, side: THREE.DoubleSide })), round); mortar.position.set(-9, 6.4, -10); mortar.scale.setScalar(0.88); // beside the line of sight, on the side without the aerial
+        turret.add(mortar);
+    }
     if (look.small) root.scale.setScalar(0.8);
-    return { root, turret, barrel, key, tracks, run(l, r) { tracks[0].run(l); tracks[1].run(r); } };
+    return { root, turret, barrel, mortar, key, tracks, run(l, r) { tracks[0].run(l); tracks[1].run(r); } };
 }
 
 export const shellBall = tint => { const m = still(smooth(`shell${tint}`, () => [p(ball(2.6, 14), tint), p(new THREE.TorusGeometry(2.62, 0.35, 6, 20), 0xfff4d8, 0, 0, 0, { rx: Math.PI / 2 })], { roughness: 0.55, metalness: 0 })); m.material.emissive.setHex(tint).multiplyScalar(0.35); return m; };

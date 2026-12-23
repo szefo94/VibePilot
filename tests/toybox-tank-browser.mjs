@@ -44,6 +44,17 @@ async function rules() {
         const box = B.T.units().find(u => u.kind === 'box'); box.cheatDeath(); kill(); return { slept, back, still: B.T.run.room.rug.wound };
     });
     check('town: a stopped tank is wound up again while the music plays, and not after', town.slept && town.back && !town.still, town); await page.context().close();
+    page = await open('pins,nutcracker');
+    const nut = await page.evaluate(async () => {
+        const cross = [430, -255], [, east] = B.T.units(); B.put(...cross, Math.atan2(697 - cross[0], -142 - cross[1])); B.fire(1.5); const bank = east.hp <= 0;
+        B.T.skip(); B.run(1); const list = B.T.units(), models = list.map(u => u.group); B.put(0, -480, 0, 205); B.W.tryFireMissile(); B.run(5); const gone = list.map((u, i) => (u.hp <= 0 ? models[i] : null)).filter(Boolean), fell = gone.length, lie = gone.every(g => g.parent && g.visible && Math.abs(new THREE.Vector3(0, 1, 0).applyQuaternion(g.quaternion).y) < 0.2 && g.position.y < -30);
+        B.T.skip(); B.run(1); B.T.skip(); B.run(14); const b = B.T.boss(), g = b.unit.group, t = B.tank.drive, back = () => Math.cos(g.rotation.y - Math.atan2(t.x - g.position.x, t.z - g.position.z)); B.put(150, -200, 0); B.run(8);
+        const d = Math.hypot(g.position.x - t.x, g.position.z - t.z), before = back(), sealed = b.unit.sealed() && !b.key.unit.sealed; B.tank.aimAt(Math.atan2(g.position.x - t.x, g.position.z - t.z), d + 110); B.run(0.6); B.W.tryFireMissile(); B.run(2.8);
+        return { bank, fell, lie, before, after: back(), lured: b.lured(), sealed };
+    });
+    check('from the chalk cross a shell finds the hidden bullseye', nut.bank, nut);
+    check('skittles that are hit fall over and stay in sight', nut.fell >= 5 && nut.lie, nut);
+    check('nutcracker: a mortar shell behind him turns his back to the tank', nut.before > 0.7 && nut.after < -0.7 && nut.lured && nut.sealed, nut); await page.context().close();
     page = await open('crusher');
     const boss = await page.evaluate(async () => {
         const { beginHits } = await import('/src/combat/hits.js'), hit = (u, n, w) => { const was = u.hp, h = beginHits(w); h.damage(u, n); h.finish(); return was - u.hp; }; B.T.skip(); B.T.skip(); B.run(1); const b = B.T.boss(), armour = hit(b.unit, 50, 'missile'), shut = hit(b.pack.unit, 50, 'missile');

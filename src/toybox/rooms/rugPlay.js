@@ -29,6 +29,7 @@ import { state } from '../../state.js';
 import { solidWorld } from '../../world/solidWorld.js';
 import { movables } from '../movables.js';
 import { makeUnit, sees, shoot, turnTo } from '../toys.js';
+import { stepPins } from './rugPins.js';
 import { GATE, HOLDS, LOOSE, STREETS, WALL, grip, rampAt } from './rugMap.js';
 import * as M from './rugModels.js';
 
@@ -63,6 +64,7 @@ export function createRug(scene) {
     const stacks = LOOSE.map(({ x, z, n }, i) => { const blocks = Array.from({ length: n }, (_, k) => add(M.foam(i + k), [x, 13 + k * 26, z], (i * 0.7 + k * 0.5) % 0.5)), solid = solids.add({ k: 'box', id: `foam.${i}`, min: [x - 15, F, z - 15], max: [x + 15, F + n * 26, z + 15], m: 2 }); return { x, z, blocks, solid, there: true }; });
     const off = [false, false, false], ran = [-1, -1]; let falling = 0, pegged = 0;
     const rug = {
+        heard: null, // (at): a charge of the tank's went off there
         solids, open: false, wound: false, book, peg, off, stacks,
         let(i) { if (off[i]) return; off[i] = true; if (i < 2) { ran[i] = 0; rods[i].position.y += 26; _playKeyClick(); } else { tumble(peg, new THREE.Vector3(0.8, 2.2, 1.2), { life: 6, floor: 5 }); pegged = 1; } },
         unlock() { for (const i of [0, 1, 2]) rug.let(i); ran[0] = ran[1] = 600; falling = Math.max(falling, 0.9); },
@@ -83,11 +85,11 @@ export function createRug(scene) {
                     for (let i = 0; i < 26; i++) emit(PUFF, rnd(-66, 66), F + 6, rnd(20, 150), { vx: rnd(-30, 30), vy: rnd(4, 18), vz: rnd(0, 40), life: rnd(0.8, 1.5), s0: 5, s1: 18, color: [0.8, 0.74, 0.64], a: 0.4 });
                 }
             }
-            stepFlying(dt, s);
+            stepFlying(dt, s); stepPins(dt, s);
             for (const b of tank.shells) { const p = b.position; for (const o of stacks) if (o.there && Math.abs(p.x - o.x) < 22 && Math.abs(p.z - o.z) < 22) { b.life = 0; rug.scatter(b.prevPosition, 40); break; } }
         },
     };
-    field.onBlast = (at, r) => rug.scatter(at, r); field.onRam = t => { if (t.spring > 0) rug.scatter({ x: t.x, z: t.z }, 26); };
+    field.onBlast = (at, r) => { rug.scatter(at, r); rug.heard?.(at); }; field.onRam = t => { if (t.spring > 0) rug.scatter({ x: t.x, z: t.z }, 26); };
     return rug;
 }
 
@@ -128,13 +130,14 @@ export function spawnTank(rug, kind, at, { hunt = null, wait = 90 } = {}) {
     const K = KINDS[kind], m = tankModel(K.look), group = m.root; let here = closest(at), goal = here, before = null, s = 0, gun = 0, load = wait, look = 0, seen = false, warned = 0, asleep = 0, bounceBack = 0, t = Math.random() * 90;
     group.position.set(here.x, F, here.z); group.rotation.y = Math.atan2(-here.x, 60 - here.z);
     const steel = kind === 'brick';
+    /** Does a shell flying along v ring off the plate? 1: right on it, −1: from behind. */
+    const facing = v => -(v.x * Math.sin(group.rotation.y) + v.z * Math.cos(group.rotation.y)) / (Math.hypot(v.x, v.z) || 1), PLATE = 0.55;
     const au = makeUnit({ group, name: K.name, hp: K.hp, color: K.color, labelY: 52, radius: 26,
         resist(amount, weapon) {
             if (asleep > 0) return 0;
             const v = steel && weapon === 'bullet' ? struck(group) : null; if (!v) return amount;
-            const facing = -(v.x * Math.sin(group.rotation.y) + v.z * Math.cos(group.rotation.y)) / (Math.hypot(v.x, v.z) || 1); // 1: right on the plate, −1: from behind
-            if (facing > 0.55) { clank(_v.set(Math.sin(group.rotation.y) * 24, 14, Math.cos(group.rotation.y) * 24).add(group.position)); return 0; }
-            return facing < -0.5 ? amount * 2 : amount;
+            const f = facing(v); if (f > PLATE) { clank(_v.set(Math.sin(group.rotation.y) * 24, 14, Math.cos(group.rotation.y) * 24).add(group.position)); return 0; }
+            return f < -0.5 ? amount * 2 : amount;
         },
         think(self, dt) {
             const sec = dt / TARGET_FPS; t += dt; m.key.rotation.z += (asleep > 0 ? 0 : 0.09) * dt;
@@ -150,8 +153,8 @@ export function spawnTank(rug, kind, at, { hunt = null, wait = 90 } = {}) {
             if ((look -= dt) <= 0) { look = 10; seen = sees(_from.set(0, 26, 0).add(group.position), 460); }
             const halt = kind === 'howitzer' ? far < 520 && far > 130 : seen && far < (kind === 'scout' ? 150 : 260) && far > 60, still = kind === 'howitzer' && warned > 0;
             if (d < 14) { const from = here; here = goal; const list = here.next.filter(n => n !== before || here.next.length === 1); before = from; goal = list.reduce((a, b) => (Math.hypot(a.x - want.x, a.z - want.z) + a.salt <= Math.hypot(b.x - want.x, b.z - want.z) + b.salt ? a : b), Object.assign(list[0], { salt: rnd(0, 200) })); for (const n of list) n.salt = rnd(0, 220); }
-            const facing = halt && steel ? Math.atan2(p.x - group.position.x, p.z - group.position.z) : Math.atan2(dx, dz), off = Math.abs(wrap(facing - group.rotation.y));
-            turnTo(group, facing, K.turn * dt);
+            const face = halt && steel ? Math.atan2(p.x - group.position.x, p.z - group.position.z) : Math.atan2(dx, dz), off = Math.abs(wrap(face - group.rotation.y));
+            turnTo(group, face, K.turn * dt);
             const go = halt || still || off > 0.7 ? 0 : K.speed; gun += (go - gun) * Math.min(1, 0.06 * dt); s += gun * dt; const was = [group.position.x, group.position.z];
             group.position.x += Math.sin(group.rotation.y) * gun * dt; group.position.z += Math.cos(group.rotation.y) * gun * dt; m.run(s, s);
             if (gun > 0.2) rug.scatter(group.position, 14);
@@ -167,7 +170,7 @@ export function spawnTank(rug, kind, at, { hunt = null, wait = 90 } = {}) {
                 const a = group.rotation.y + m.turret.rotation.y; shoot(_from, _v.set(_from.x + Math.sin(a) * 100, _from.y - 100 * Math.min(0.12, 10 / Math.max(60, far)), _from.z + Math.cos(a) * 100), { speed: 2.1, damage: kind === 'scout' ? 7 : 12, spread: 0.025, toy: 'ball', tint: kind === 'scout' ? 2 : 0 }); return; }
             if (load <= 0) { if (kind === 'howitzer' ? far < 620 && Math.abs(swing) < 0.2 : seen && Math.abs(swing) < 0.09) warned = kind === 'howitzer' ? 34 : 24; else load = 8; }
         } });
-    au.userData.girth = 20; au.aimUp = 15; au.kind = kind;
+    au.userData.girth = 20; au.aimUp = 15; au.kind = kind; au.sealed = v => asleep > 0 || (steel && facing(v) > PLATE);
     au.cheatDeath = () => { if (!rug.wound) return false; asleep = REWIND; warned = 0; au.hp = 1; au.userData.decoy = true; createExplosion(group.position, 0.5); _playKillConfirm(); state._killMarkerTimer = 20; return true; };
     au.die = () => { au.hp = 0; destroyAirUnit(au, { reward: false }); createExplosion(group.position, 0.7); };
     Object.defineProperty(au, 'asleep', { get: () => asleep > 0 });

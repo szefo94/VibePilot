@@ -10,10 +10,12 @@
  *   field     what the place tells the tank: { floorAt(x, z, y), grip(x, z), onBlast(at, r), onRam(t), onBounce(b) }, all optional
  *   struck(group)   the way the shell flew that hits this unit just now, or null when it is hit by something else: armour asks
  *   blast(at, r, damage, weapon)   an explosion of the tank's kind, for whoever needs one
+ *                blastAt is where one is going off, while it deals its damage
  *   targetNear(from, dir, cone, range)   the hostile unit nearest to that line that can be seen
+ * The dots of the sight ask a unit `sealed(dir)`: would a shell flying that way ring off it? Then they turn grey, not red.
  * Shells are bullets of the game (entities/registry.js): they hit, spark and set off triggers as those do.
  */
-import { _playBombDrop, _playEmptyClip, _playGunShot, _playKeyClick, _playMissileLaunch } from '../../audio.js';
+import { _playEmptyClip, _playKeyClick, _playTank } from '../../audio.js';
 import { beginHits } from '../../combat/hits.js';
 import { shapeHits } from '../../combat/hitShapes.js';
 import { bulletLife, groundLevel } from '../../config.js';
@@ -27,7 +29,7 @@ import { state } from '../../state.js';
 import { solidWorld } from '../../world/solidWorld.js';
 import { plane } from '../plane.js';
 import { TANK, ahead, bounce, bump, drive, lob, newDrive, springOff } from './tankDrive.js';
-import { MUZZLE, RUDY, bigShell, mineModel, shellBall, tankModel } from './tankModel.js';
+import { MUZZLE, RUDY, TUBE, bigShell, mineModel, shellBall, tankModel } from './tankModel.js';
 
 export const GUN = Object.freeze({ speed: 5, damage: 4, every: 24, banked: 1.5, r: 1.6 }), MORTAR = Object.freeze({ near: 70, far: 470, r: 54, damage: 85 }), MINE = Object.freeze({ r: 30, blast: 62, damage: 90, arm: 36, most: 4 }), RAM = 45;
 const RIDE = 14, EYE = Object.freeze({ back: 94, up: 58, ahead: 100 }); // plane.position is RIDE over the ground: the middle of the tank
@@ -35,8 +37,9 @@ const TINTS = [0xffc83a, 0x4aa8ff, 0xff6a4a, 0x6fe07a, 0xffffff], DUST = [0.72, 
 
 export const field = { floorAt: null, grip: null, onBlast: null };
 const t = newDrive();
-let model = null, aimYaw = 0, eyeYaw = 0, knock = 0, reach = 200, turretYaw = 0, tip = 0, runL = 0, runR = 0, wait = 0, tint = 0, kick = 0, still = 999, lean = 0, nod = 0, jolt = 0, locked = null, look = 0, snap = true, tall = 0;
+let model = null, aimYaw = 0, eyeYaw = 0, knock = 0, reach = 200, turretYaw = 0, tip = 0, runL = 0, runR = 0, wait = 0, tint = 0, kick = 0, cough = 0, still = 999, lean = 0, nod = 0, jolt = 0, locked = null, look = 0, snap = true, tall = 0;
 const shells = [], lobbed = [], mines = [];
+export let blastAt = null;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _o = new THREE.Vector3(), _d = new THREE.Vector3(), _m = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0);
 const _hit = { kind: 0, id: null, nx: 0, ny: 0, nz: 0, depth: 0, t: 0, px: 0, py: 0, pz: 0 };
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), ease = (k, dt) => 1 - Math.pow(1 - k, dt);
@@ -90,28 +93,41 @@ function steerTurret(input, dt) {
 export function landing(out) { out.set(t.x + Math.sin(turretYaw) * reach, 0, t.z + Math.cos(turretYaw) * reach); out.y = ground(out.x, out.z, Infinity > t.y ? t.y + 400 : t.y); return out; }
 
 // --- Dots along the shell's path, its bounce included, and the ring of the mortar -------------------------------------------
-const DOTS = 34, GAP = 13; let dots = null, ring = null;
+const DOTS = 44, GAP = 13, FACING = new THREE.Vector3(0, 0, 1), LINE = { straight: 0xfff0b8, banked: 0x62e6ff, hit: 0xff4a1e, sealed: 0x93a4b8, empty: 0x8a8f96 }, _c = new THREE.Color(); let dots = null, ghost = null, ring = null, spot = null;
+/** The unit a shell meets at `at`: rather one it hurts than the armour round it. */
+function met(at) {
+    let armour = null;
+    for (const u of airUnits) {
+        if (!(u.hp > 0) || u.friendly || (u.userData.decoy && !u.sealed) || !shapeHits(u.group, at, 3)) continue;
+        if (!u.sealed?.(_d)) return u; armour = u;
+    }
+    return armour;
+}
 function sight() {
     if (!dots) {
         dots = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.8, depthWrite: false }), DOTS); dots.frustumCulled = false;
         ring = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide })); // seen through what the mortar goes over
         ring.renderOrder = 5;
         for (let i = 0; i < 4; i++) { const tick = new THREE.Mesh(new THREE.PlaneGeometry(0.06, 0.3).rotateX(-Math.PI / 2), ring.material); tick.rotation.y = i * Math.PI / 2; tick.position.set(Math.sin(i * Math.PI / 2) * 0.72, 0, Math.cos(i * Math.PI / 2) * 0.72); ring.add(tick); }
-        scene.add(dots, ring);
+        spot = new THREE.Mesh(new THREE.RingGeometry(3.4, 5, 24), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide })); spot.renderOrder = 4; // where it comes off the wall
+        ghost = new THREE.InstancedMesh(dots.geometry, dots.material.clone(), DOTS); ghost.instanceMatrix = dots.instanceMatrix; ghost.material.depthTest = false; ghost.material.opacity = 0.4; ghost.frustumCulled = false; ghost.renderOrder = 4; // the same dots, faint, through whatever hides them: the way round a corner
+        scene.add(dots, ghost, ring, spot);
     }
-    const S = solidWorld()?.solids, on = plane.visible && !state._playerDown && !state.isGameOver; dots.visible = ring.visible = on; if (!on || !S) return;
+    const S = solidWorld()?.solids, on = plane.visible && !state._playerDown && !state.isGameOver; dots.visible = ghost.visible = ring.visible = on; spot.visible = false; if (!on || !S) return;
     muzzle(_o, _d);
-    let left = 0, bounced = false, hot = false;
+    let left = 0, bounced = DOTS, end = null;
     for (let i = 0; i < DOTS; i++) {
         _v.copy(_o).addScaledVector(_d, GAP);
         if (left > 0 || S.segment(_o.x, _o.y, _o.z, _v.x, _v.y, _v.z, GUN.r, 0, _hit) === 0) _o.copy(_v);
-        else if (bounced || Math.abs(_hit.ny) > 0.7) left = 1;
-        else { _o.addScaledVector(_d, _hit.t * GAP).addScaledVector(_w.set(_hit.nx, _hit.ny, _hit.nz), 0.4); bounce(_d, _w, _d); bounced = true; }
-        if (!left && !hot) hot = airUnits.some(u => u.hp > 0 && !u.friendly && !u.userData.decoy && shapeHits(u.group, _o, 3));
-        const s = left || (bounced && Math.hypot(_o.x - t.x, _o.z - t.z) < 28) ? 0 : (bounced ? 1.25 : 0.95) * (1 - 0.55 * i / DOTS);
+        else if (bounced < DOTS || Math.abs(_hit.ny) > 0.7) left = 1;
+        else { _o.addScaledVector(_d, _hit.t * GAP).addScaledVector(_w.set(_hit.nx, _hit.ny, _hit.nz), 0.4); bounce(_d, _w, _d); bounced = i; spot.visible = true; spot.position.copy(_o); spot.quaternion.setFromUnitVectors(FACING, _w.normalize()); }
+        const s = left || (bounced < DOTS && Math.hypot(_o.x - t.x, _o.z - t.z) < 28) ? 0 : bounced < DOTS ? 1.7 - 0.6 * i / DOTS : 1.05 - 0.4 * i / DOTS;
+        if (!left && (end = met(_o))) left = 1; // as far as it flies
         dots.setMatrixAt(i, _m.makeScale(s, s, s).setPosition(_o));
     }
-    dots.instanceMatrix.needsUpdate = true; dots.material.color.setHex(state.gunAmmo > 0 ? (hot ? 0xff5a2a : 0xfff0b8) : 0x8a8f96); // red: this one will hit
+    const flat = !(state.gunAmmo > 0) ? LINE.empty : !end ? 0 : end.sealed?.(_d) ? LINE.sealed : LINE.hit; // red: this one will hurt; grey: it will ring off
+    for (let i = 0; i < DOTS; i++) dots.setColorAt(i, _c.setHex(flat || (i >= bounced ? LINE.banked : LINE.straight)));
+    dots.instanceMatrix.needsUpdate = dots.instanceColor.needsUpdate = true; ghost.instanceColor = dots.instanceColor; spot.material.color.setHex(flat || LINE.banked);
     landing(ring.position).y += 1.2; const ready = state.missileAmmo > 0; ring.scale.setScalar(MORTAR.r * (ready ? 0.72 : 0.5)); ring.material.color.setHex(ready ? 0xffc83a : 0x8a8f96); ring.material.opacity = ready ? 0.85 : 0.35;
 }
 
@@ -130,7 +146,7 @@ function fire() {
     bullets.push(b); shells.push(b); scene.add(b);
     emit(GLOW, _o.x, _o.y, _o.z, { life: 0.14, s0: 8, s1: 15, color: SPARKS, glow: 1 }); smoke(_o, 4, 22);
     t.vx -= Math.sin(turretYaw) * 0.35; t.vz -= Math.cos(turretYaw) * 0.35; nod -= 0.05; // it kicks
-    _playGunShot();
+    _playTank('shell');
 }
 /** A shell meets a wall: the first time it comes back off it (the path since its last step is still to be judged by combat/collision.js). */
 function bounceShells(S) {
@@ -141,7 +157,7 @@ function bounceShells(S) {
         if (_hit.ny > 0.7) continue;
         b.position.lerpVectors(a, b.position, Math.max(0, _hit.t)); b.position.addScaledVector(_w.set(_hit.nx, _hit.ny, _hit.nz), 0.5); b.prevPosition.copy(b.position);
         bounce(b.velocity, _w, b.velocity); b.bounced = true; b.userData.damage *= GUN.banked; b.life = Math.max(b.life, 90);
-        sparkle(b.position, SPARKS, 5); _playKeyClick(); field.onBounce?.(b);
+        sparkle(b.position, SPARKS, 5); _playTank('bounce'); field.onBounce?.(b);
     }
 }
 export function struck(group) {
@@ -150,17 +166,17 @@ export function struck(group) {
     return best ? best.velocity : null;
 }
 export function blast(at, r, damage, weapon) {
-    createExplosion(at, r / 30, weapon === 'bomb' ? 'bomb' : ''); smoke(at, 8, 60);
-    const hits = beginHits(weapon); for (const u of [...airUnits]) if (u.hp > 0 && shapeHits(u.group, at, r)) hits.damage(u, damage); hits.finish();
+    createExplosion(at, r / 30, weapon === 'bomb' ? 'bomb' : ''); smoke(at, 8, 60); _playTank(weapon === 'bomb' ? 'mineBlast' : 'crump'); blastAt = at;
+    const hits = beginHits(weapon); for (const u of [...airUnits]) if (u.hp > 0 && shapeHits(u.group, at, r)) hits.damage(u, damage); hits.finish(); blastAt = null;
     field.onBlast?.(at, r); addShake(Math.max(0, 0.35 - at.distanceTo(plane.position) / 900));
 }
 function mortar() {
-    const mesh = bigShell(), from = _o.set(t.x, t.y + 30, t.z).clone(), to = landing(new THREE.Vector3()); scene.add(mesh); mesh.position.copy(from);
-    lobbed.push({ mesh, from, to, t: 0, ...lob(reach) }); nod -= 0.12; smoke(from, 8, 26); _playMissileLaunch();
+    const mesh = bigShell(), from = model.mortar.localToWorld(_o.set(...TUBE)).clone(), to = landing(new THREE.Vector3()); scene.add(mesh); mesh.position.copy(from);
+    lobbed.push({ mesh, from, to, t: 0, ...lob(reach) }); nod -= 0.12; cough = 1; smoke(from, 8, 26); emit(GLOW, from.x, from.y, from.z, { life: 0.12, s0: 7, s1: 12, color: SPARKS, glow: 1 }); _playTank('mortar');
 }
 function stepLobbed(dt, S) {
     for (let i = lobbed.length - 1; i >= 0; i--) {
-        const s = lobbed[i]; s.t += dt; const k = Math.min(1, s.t / s.time); _v.copy(s.mesh.position);
+        const s = lobbed[i]; s.t += dt; if (!s.heard && s.time - s.t < 37) { s.heard = true; _playTank('whistle'); } const k = Math.min(1, s.t / s.time); _v.copy(s.mesh.position);
         s.mesh.position.lerpVectors(s.from, s.to, k).y += 4 * s.height * k * (1 - k);
         s.mesh.quaternion.setFromUnitVectors(UP, _w.subVectors(s.mesh.position, _v).normalize());
         const p = s.mesh.position, wall = k > 0.06 && S && S.segment(_v.x, _v.y, _v.z, p.x, p.y, p.z, 3, 0, _hit) !== 0;
@@ -171,17 +187,17 @@ function stepLobbed(dt, S) {
 }
 function layMine() {
     const mesh = mineModel(), x = t.x - Math.sin(t.heading) * 30, z = t.z - Math.cos(t.heading) * 30; mesh.position.set(x, ground(x, z, t.y + TANK.step), z); scene.add(mesh);
-    mines.push({ mesh, wait: MINE.arm }); if (mines.length > MINE.most) scene.remove(mines.shift().mesh); _playBombDrop();
+    mines.push({ mesh, wait: MINE.arm }); if (mines.length > MINE.most) scene.remove(mines.shift().mesh); _playTank('mine');
 }
 function stepMines(dt) {
     for (let i = mines.length - 1; i >= 0; i--) {
-        const m = mines[i], p = m.mesh.position; if ((m.wait -= dt) > 0) continue;
+        const m = mines[i], p = m.mesh.position; if ((m.wait -= dt) > 0) continue; if (!m.armed) { m.armed = true; _playTank('armed'); }
         m.mesh.material.emissive.setHex(Math.sin(performance.now() / 160) > 0.6 ? 0x661008 : 0);
         if (!airUnits.some(u => u.hp > 0 && !u.friendly && !u.userData.decoy && shapeHits(u.group, p, MINE.r * 0.6))) continue;
         scene.remove(m.mesh); mines.splice(i, 1); blast(p.clone().setY(p.y + 4), MINE.blast, MINE.damage, 'bomb');
     }
 }
-function spring() { springOff(t); smoke(_o.set(t.x, t.y + 4, t.z), 10, 40); for (let i = 0; i < 6; i++) emit(GLOW, t.x, t.y + 14, t.z, { vx: (Math.random() - 0.5) * 60, vy: 20, vz: (Math.random() - 0.5) * 60, life: 0.4, s0: 4, s1: 1, color: SPARKS, glow: 1 }); _playKeyClick(); }
+function spring() { springOff(t); smoke(_o.set(t.x, t.y + 4, t.z), 10, 40); for (let i = 0; i < 6; i++) emit(GLOW, t.x, t.y + 14, t.z, { vx: (Math.random() - 0.5) * 60, vy: 20, vz: (Math.random() - 0.5) * 60, life: 0.4, s0: 4, s1: 1, color: SPARKS, glow: 1 }); _playTank('spring'); }
 
 // --- Driving ------------------------------------------------------------------------------------------------------------------
 function pose(dt) {
@@ -193,6 +209,7 @@ function pose(dt) {
     plane.updateMatrixWorld(true);
     model.turret.rotation.y = wrap(turretYaw - t.heading); kick = Math.max(0, kick - 0.09 * dt);
     model.barrel.rotation.x = -tip + (-nod) * -Math.cos(model.turret.rotation.y); model.barrel.position.z = 11 - 5 * kick * kick;
+    const arc = lob(reach); cough = Math.max(0, cough - 0.07 * dt); model.mortar.rotation.x = Math.atan2(reach, 4 * arc.height) + 0.12; model.mortar.position.y = 6.4 - 3 * cough * cough; model.mortar.round.visible = state.missileAmmo > 0 && cough < 0.3; // it leans the way it will throw
     const v = ahead(t); runL += (v - t.rate * 13.4) * dt; runR += (v + t.rate * 13.4) * dt; model.run(runL, runR); model.key.rotation.z += (0.02 + Math.abs(v) * 0.05 + (t.spring > 0 ? 0.6 : 0)) * dt;
     if (!t.air && Math.abs(v) > 0.9 && Math.random() < 0.12 * dt) for (const r of [-13, 13]) emit(PUFF, t.x - s * 20 + c * r, t.y + 2, t.z - c * 20 - s * r, { vy: 4, life: 0.6, s0: 1.5, s1: 5, color: DUST, a: 0.25 });
 }
@@ -251,7 +268,7 @@ export const tank = {
     labels: { shoot: 'SHELL', missile: 'MORTAR', bomb: 'MINE', flare: 'SPRING' },
     sound: { wave: 'square', hz: [44, 88], cut: [180, 620], beat: [9, 26], depth: 0.8, gain: [0.012, 0.04] },
     debris: [0x5f7a3a, 0x43572a, 0xd8552b, 0xdcae52, 0x2a2e35, 0xf5ead0],
-    leave() { if (dots) dots.visible = ring.visible = false; for (const list of [lobbed, mines]) for (const o of list.splice(0)) scene.remove(o.mesh); shells.length = 0; },
+    leave() { if (dots) dots.visible = ghost.visible = ring.visible = spot.visible = false; for (const list of [lobbed, mines]) for (const o of list.splice(0)) scene.remove(o.mesh); shells.length = 0; },
 };
 const turning = { forward: 0, turn: 0 };
 const settle = (dt, input) => { tank.rev += (Math.max(Math.min(1, Math.abs(ahead(t)) / TANK.speed), Math.abs(input.turn) * 0.5) - tank.rev) * ease(0.1, dt); };

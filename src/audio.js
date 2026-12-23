@@ -126,6 +126,35 @@ const TOY_GUN = {
 };
 export function _playToyGun(kind) { play(t => TOY_GUN[kind](t, fxRange(0.93, 1.07))); }
 
+/** The wind-up tank (player/vehicles/tank.js): each weapon is told by ear, and so is what it does on the way. */
+const TANK = {
+    /** The gun: a crack, the thump in the chest, and the air that rolls after it. */
+    shell(t, k) { burst(t, 'highpass', 1900 * k, 900, 0.6, 0.2, 0.05); burst(t + 0.01, 'lowpass', 1100 * k, 120, 0.7, 0.42, 0.34); sweep(t, 'triangle', 310 * k, 70, 0.05, 0.16, 0.08); return sweep(t, 'sine', 165 * k, 42, 0.13, 0.5, 0.3); },
+    /** The mortar: a hollow tube coughs, and rings for a moment. */
+    mortar(t, k) { burst(t, 'bandpass', 420 * k, 170, 3.2, 0.85, 0.2); sweep(t, 'sine', 250 * k, 64, 0.11, 0.55, 0.26); burst(t + 0.02, 'bandpass', 760 * k, 700 * k, 14, 0.5, 0.4); return burst(t + 0.05, 'lowpass', 500, 90, 0.5, 0.2, 0.55); },
+    /** Its shell comes down. */
+    whistle(t, k) { const osc = ctx.createOscillator(), g = ctx.createGain(), end = 0.62; osc.type = 'sine'; osc.frequency.setValueAtTime(1750 * k, t); osc.frequency.exponentialRampToValueAtTime(620 * k, t + end); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.1, t + end * 0.85); g.gain.linearRampToValueAtTime(0.0001, t + end); osc.connect(g); g.connect(master); osc.start(t); osc.stop(t + end); return osc; },
+    crump(t, k) { burst(t, 'lowpass', 900 * k, 60, 0.6, 0.5, 0.7); return sweep(t, 'sine', 120 * k, 28, 0.22, 0.55, 0.5); },
+    /** A mine: tin set down on the floor, and its spring wound three clicks. */
+    mine(t, k) { for (const [f, v] of [[540, 0.1], [835, 0.075], [1390, 0.045]]) sweep(t, 'square', f * k, f * k * 0.96, 0.1, v, 0.13); burst(t, 'bandpass', 1300, 500, 1.4, 0.3, 0.06); let last; for (let i = 0; i < 3; i++) last = burst(t + 0.17 + i * 0.085, 'highpass', 2600 + i * 500, 2300, 1.2, 0.17, 0.025); return last; },
+    armed(t) { sweep(t, 'square', 1320, 1320, 0.05, 0.05, 0.06); return sweep(t + 0.11, 'square', 1760, 1760, 0.06, 0.055, 0.09); },
+    /** It goes off: shorter and harder than the mortar, with bits of tin flying. */
+    mineBlast(t, k) { burst(t, 'highpass', 1500, 700, 0.6, 0.3, 0.09); sweep(t, 'sine', 190 * k, 34, 0.14, 0.6, 0.36); let last; for (const [i, f] of [1450, 2150, 1780, 2600].entries()) last = sweep(t + 0.09 + i * 0.07, 'triangle', f * k, f * k * 0.9, 0.08, 0.06, 0.14); return last; },
+    /** The spring lets go: boing. */
+    spring(t, k) {
+        const osc = ctx.createOscillator(), shake = ctx.createOscillator(), depth = ctx.createGain(), g = ctx.createGain(), end = 0.62;
+        osc.type = 'triangle'; osc.frequency.setValueAtTime(135 * k, t); osc.frequency.exponentialRampToValueAtTime(430 * k, t + 0.16); osc.frequency.exponentialRampToValueAtTime(250 * k, t + end);
+        shake.frequency.setValueAtTime(30, t); shake.frequency.linearRampToValueAtTime(17, t + end); depth.gain.setValueAtTime(95, t); depth.gain.exponentialRampToValueAtTime(8, t + end); shake.connect(depth); depth.connect(osc.frequency);
+        g.gain.setValueAtTime(0.32, t); g.gain.exponentialRampToValueAtTime(0.001, t + end); osc.connect(g); g.connect(master); burst(t, 'bandpass', 1900, 800, 2, 0.2, 0.05);
+        shake.start(t); shake.stop(t + end); osc.start(t); osc.stop(t + end); return osc;
+    },
+    /** Rubber off a wall. */
+    bounce(t, k) { burst(t, 'bandpass', 1700 * k, 900, 1.5, 0.12, 0.03); return sweep(t, 'sine', 330 * k, 560 * k, 0.05, 0.26, 0.12); },
+    /** A wooden skittle is struck, or strikes another. */
+    skittle(t, k) { burst(t, 'bandpass', 2100 * k, 1300 * k, 3, 0.4, 0.04); sweep(t, 'triangle', 1180 * k, 1090 * k, 0.04, 0.17, 0.09); return sweep(t, 'sine', 610 * k, 560 * k, 0.05, 0.22, 0.12); },
+};
+export function _playTank(kind) { counted(`tank.${kind}`); play(t => TANK[kind](t, fxRange(0.93, 1.07))); }
+
 export function _playKeyClick() {
     play(t => {
         const src = noiseSource(0.04, 8);
