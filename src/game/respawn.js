@@ -11,6 +11,7 @@ import { createExplosion } from '../effects/effects.js';
 import { _gameOverPos } from '../player/camera.js';
 import { runHooks } from './hooks.js';
 import { safeHeading } from './safeSpawn.js';
+import { vehicle } from '../player/vehicle.js';
 import { setRoomHold } from '../world/solidWorld.js';
 
 export function playerDown() {
@@ -27,9 +28,10 @@ export function playerDown() {
 /** Put the player back in the air at `position` facing `quaternion` (turned if a hill, sea stack or base is straight
  *  ahead: game/safeSpawn.js), full HP (state.maxHP), with spawn protection. */
 export function respawnPlayer(position, quaternion) {
-    const speed = Math.max(minSpeed, 0.3);
+    const v = vehicle(), speed = v ? 0 : Math.max(minSpeed, 0.3);
     plane.position.copy(position);
-    plane.quaternion.copy(safeHeading(position, quaternion, speed));
+    plane.quaternion.copy(v ? quaternion : safeHeading(position, quaternion, speed));
+    if (v) { v.velocity.set(0, 0, 0); v.place(plane.position, new THREE.Euler().setFromQuaternion(quaternion, 'YXZ').y); }
     plane.updateMatrixWorld(true);
     state.planeHP = state.maxHP; hpElement.textContent = state.planeHP;
     state.speed = speed;

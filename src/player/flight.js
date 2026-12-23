@@ -1,13 +1,12 @@
 /** Player flight physics: throttle, rotation rates, mouse steering, boundaries. */
-import { EDGE_TURN, GUN_RELOAD_TIME, HIGH_G, MAP_BOUNDARY, STEER_AUTO_BANK_K, STEER_BANK_SMOOTH, STEER_CURSOR_RADIUS, STEER_DEADZONE, STEER_LEVEL_RATE, STEER_MAX_ANGLE, STEER_MAX_TURN_RATE, STEER_SMOOTHING, acceleration, ceilingLevel, deceleration, maxPitchRate, maxRollRate, maxSpeed, maxYawRate, minSpeed, naturalDeceleration, rotAccel, rotDamping, shootCooldownTime } from '../config.js';
+import { EDGE_TURN, HIGH_G, MAP_BOUNDARY, STEER_AUTO_BANK_K, STEER_BANK_SMOOTH, STEER_CURSOR_RADIUS, STEER_DEADZONE, STEER_LEVEL_RATE, STEER_MAX_ANGLE, STEER_MAX_TURN_RATE, STEER_SMOOTHING, acceleration, ceilingLevel, deceleration, maxPitchRate, maxRollRate, maxSpeed, maxYawRate, minSpeed, naturalDeceleration, rotAccel, rotDamping } from '../config.js';
 import { state } from '../state.js';
 import { _sq1, _sq2, _sv1, _sv2, _sv3 } from '../core/scratch.js';
-import { _playEmptyClip } from '../audio.js';
 import { plane, planePartBoxes, planePartLocalBoxes } from './plane.js';
 import { updateWingTrail, wingTrailL, wingTrailR } from './wingTrails.js';
 import { moveSurfaces, ownTipL, ownTipR } from './surfaces.js';
 import { triggerGameOver } from '../game/gameOver.js';
-import { fireBullet } from '../combat/weapons.js';
+import { pullTrigger } from '../combat/weapons.js';
 import { _gpAxes, _mouseLMB, keys } from '../input.js';
 import { settings } from '../core/settings.js';
 import { heightAt } from '../world/terrain.js';
@@ -17,6 +16,8 @@ import { damagePlayer } from '../combat/collision.js';
 import { updateExhaust } from './exhaust.js';
 import { flyArcade, glancedOff } from './arcade.js';
 import { ARCADE, arcade } from './flightMode.js';
+import { drive } from './drive.js';
+import { vehicle } from './vehicle.js';
 
 const _contact = { kind: 0, id: null, nx: 0, ny: 0, nz: 0, depth: 0, t: 0, px: 0, py: 0, pz: 0 }; // the engine's result record for the room's contact test
 const _res = { x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 0, hard: false }; // resolveContact's answer to a soft contact
@@ -163,6 +164,7 @@ function flyClassic(dt) {
 
 // --- Sub-System Functions (§1.2) ---
 export function updatePhysics(dt) {
+    if (vehicle()) { drive(dt); return; } // a submarine, a tank: rules of its own
     _nose.set(0, 0, 1).applyQuaternion(plane.quaternion); // to measure this step's turn
     let gee = 1; // (arcade flight pays nothing for a tight turn)
     if (arcade()) flyArcade(dt); else gee = flyClassic(dt);
@@ -175,17 +177,7 @@ export function updatePhysics(dt) {
     updateExhaust(dt, turn);
     moveSurfaces(dt, turn);
     plane.position.addScaledVector(_sv1, state.speed * dt);
-    // Gun: the cooldown keeps its remainder, so the fire rate is the same at any frame rate (≤ 3 shots per frame)
-    const trigger = keys.fire || _mouseLMB || _gpAxes.shoot;
-    state.shootCooldown -= dt;
-    if (!trigger) state.shootCooldown = Math.max(0, state.shootCooldown);
-    else {
-        for (let shots = 0; shots < 3 && state.shootCooldown <= 0; shots++) {
-            if (state.gunAmmo > 0) { fireBullet(); state.shootCooldown += shootCooldownTime; if (--state.gunAmmo <= 0) state.gunReloadTimer = GUN_RELOAD_TIME; }
-            else { state._emptyClipFlash = 8; state.shootCooldown = shootCooldownTime; _playEmptyClip(); break; } // V13 / A11
-        }
-        state.shootCooldown = Math.max(state.shootCooldown, -shootCooldownTime); // don't bank shots past the cap
-    }
+    pullTrigger(dt, keys.fire || _mouseLMB || _gpAxes.shoot);
     plane.updateMatrixWorld(true);
     updatePartBoxes();
     updateWingTrail(wingTrailL, ownTipL);

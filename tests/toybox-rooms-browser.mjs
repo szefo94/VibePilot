@@ -7,7 +7,7 @@ import { spawn } from 'node:child_process';
 import { chromium } from 'playwright-core';
 import { flyMission } from './helpers/toyboxPilot.mjs';
 
-const shots = process.argv.find(a => a.startsWith('--shots='))?.slice(8), PORT = 8793, BASE = `http://localhost:${PORT}/index.html`;
+const shots = process.argv.find(a => a.startsWith('--shots='))?.slice(8), PORT = Number(process.env.TEST_PORT ?? 8793), BASE = `http://localhost:${PORT}/index.html`;
 const server = spawn(process.execPath, ['scripts/serve.mjs'], { env: { ...process.env, PORT: String(PORT) }, stdio: 'ignore' });
 process.on('exit', () => server.kill());
 const wait = ms => new Promise(r => setTimeout(r, ms));

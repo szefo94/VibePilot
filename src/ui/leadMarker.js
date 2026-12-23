@@ -16,7 +16,7 @@ import { bulletLife } from '../config.js';
 import { muzzleSpeed } from '../player/flightMode.js';
 import { camera } from '../core/scene.js';
 import { state } from '../state.js';
-import { plane } from '../player/plane.js';
+import { sight } from '../player/vehicle.js';
 import { entityKind, entityPosition, isAlive, isHostile, missileTargets } from '../entities/contract.js';
 
 const LEAD_RANGE = 650;                        // world units: the marker appears within this
@@ -33,7 +33,7 @@ const resize = () => { canvas.width = innerWidth; canvas.height = innerHeight; }
 resize(); addEventListener('resize', resize);
 
 const tracks = new WeakMap(); // entity → { p: last position, v: smoothed velocity per frame }
-const _fwd = new THREE.Vector3(), _to = new THREE.Vector3(), _lead = new THREE.Vector3(), _gun = new THREE.Vector3(), _s = new THREE.Vector3();
+const _from = new THREE.Vector3(), _fwd = new THREE.Vector3(), _to = new THREE.Vector3(), _lead = new THREE.Vector3(), _gun = new THREE.Vector3(), _s = new THREE.Vector3();
 let target = null, pickFrame = 0, spin = 0, hotTime = 0, lastHitTimer = 0;
 const bursts = []; // { x, y, age, kind: 'hit' | 'kill' }
 let lastScreen = null, lastTargetAlive = null, stats = { target: null, inRange: false, aligned: false };
@@ -42,11 +42,11 @@ const radiusOf = e => (entityKind(e) === 'ground' ? e.userData.collisionRadius :
 
 /** The hostile closest to the nose, within range and the forward cone. */
 function pickTarget() {
-    plane.getWorldDirection(_fwd);
+    sight(_from, _fwd);
     let best = null, bestCos = CONE;
     for (const e of missileTargets()) {
         if (!isAlive(e) || !isHostile(e)) continue;
-        _to.copy(entityPosition(e)).sub(plane.position);
+        _to.copy(entityPosition(e)).sub(_from);
         const d = _to.length();
         if (d > LEAD_RANGE || d < 1) continue;
         const c = _fwd.dot(_to.divideScalar(d));
@@ -66,7 +66,7 @@ function toScreen(p) {
 export function drawLeadMarker(rawDelta) {
     g.clearRect(0, 0, canvas.width, canvas.height);
     const frames = Math.min(rawDelta * 60, 6);
-    if (state.isGameOver || state.isPaused || state.awaitingStart || state._playerDown) { target = null; bursts.length = 0; return; }
+    if (state.isGameOver || state.isPaused || state.awaitingStart || state._playerDown || state.gunMaxAmmo <= 0) { target = null; bursts.length = 0; return; }
 
     if (++pickFrame >= 4 || (target && !isAlive(target))) { pickFrame = 0; target = pickTarget(); }
     // A kill of the marked target: SPLASH!
@@ -80,12 +80,12 @@ export function drawLeadMarker(rawDelta) {
     let track = tracks.get(target);
     if (!track) tracks.set(target, track = { p: pos.clone(), v: new THREE.Vector3() });
     else if (frames > 0) { _to.subVectors(pos, track.p).divideScalar(frames); track.v.lerp(_to, 0.35); track.p.copy(pos); }
-    let t = pos.distanceTo(plane.position) / muzzleSpeed();
-    for (let i = 0; i < 2; i++) { _lead.copy(pos).addScaledVector(track.v, t); t = _lead.distanceTo(plane.position) / muzzleSpeed(); }
-    const dist = _lead.distanceTo(plane.position);
-    plane.getWorldDirection(_fwd);
-    _gun.copy(plane.position).addScaledVector(_fwd, dist);
-    const err = _fwd.angleTo(_to.subVectors(_lead, plane.position));
+    sight(_from, _fwd);
+    let t = pos.distanceTo(_from) / muzzleSpeed();
+    for (let i = 0; i < 2; i++) { _lead.copy(pos).addScaledVector(track.v, t); t = _lead.distanceTo(_from) / muzzleSpeed(); }
+    const dist = _lead.distanceTo(_from);
+    _gun.copy(_from).addScaledVector(_fwd, dist);
+    const err = _fwd.angleTo(_to.subVectors(_lead, _from));
     const tol = Math.atan2(radiusOf(target) + 1, dist);
     const inRange = dist < gunRange(), aligned = err < tol, hot = inRange && aligned;
     stats = { target: target.id ?? target.userData?.id ?? 'enemy', inRange, aligned, dist: Math.round(dist), err: +err.toFixed(3), tol: +tol.toFixed(3) };

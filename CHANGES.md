@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Something else than a plane
+- **A place can put the player into a vehicle** (`src/player/vehicle.js`, `drive.js`, `vehicles/`): it moves by its own rules, bumps into walls instead of crashing, and brings its own camera, sight, weapons, ammunition display, key list (also on phones and gamepads) and motor. `vehicle: 'boat'` in a Toybox map, or in one of its stages, is all a place has to say; a stage may name `starts` of its own. The first two are a wind-up submarine and a tin motor boat.
+
 ### Toybox: the garden hose
 - **The digger behind its sand now takes some flying** (`src/toybox/hose.js`). Fly through the ring at the garden tap to take the hose; it stretches behind the plane, sags, lies on the ground and catches on the castle. Water rains from its nozzle.
 - **Keep the water on the sand for about 6½ seconds in all:** a ring round the digger fills up, the heap gets dark, sinks and runs off. Left dry, it is slowly dug up again. Too high up, the water never reaches the ground, and the digger goes on flinging earth.

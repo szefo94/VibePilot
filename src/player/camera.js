@@ -10,6 +10,7 @@ import { solidWorld } from '../world/solidWorld.js';
 import { cameraBoom } from '../sim/planeContact.js';
 import { aiming, cameraUp } from './arcade.js';
 import { arcade } from './flightMode.js';
+import { sight, vehicle } from './vehicle.js';
 import { applyShake } from '../effects/shake.js';
 
 // Game-over free-look orbit
@@ -26,7 +27,7 @@ const BASE_FOV = 75;
 export const fastFov = () => (reducedMotion() ? 80 : 88);
 let fov = BASE_FOV;
 function updateSpeedFov(dt) {
-    const k = THREE.MathUtils.clamp((state.speed - 0.3 * maxSpeed) / (1.3 * maxSpeed), 0, 1); // ~cruise → nothing; full dive → all
+    const k = vehicle() ? 0 : THREE.MathUtils.clamp((state.speed - 0.3 * maxSpeed) / (1.3 * maxSpeed), 0, 1); // ~cruise → nothing; full dive → all
     fov += (BASE_FOV + (fastFov() - BASE_FOV) * k * k * (3 - 2 * k) - fov) * (1 - Math.pow(0.94, dt)); // smoothstep, eased
     if (Math.abs(camera.fov - fov) > 0.02) { camera.fov = fov; camera.updateProjectionMatrix(); }
 }
@@ -39,6 +40,19 @@ const _boom = { x: 0, y: 0, z: 0 };
 function boomIn(from, point) {
     const sw = solidWorld();
     if (sw && cameraBoom(sw.solids, from.x, from.y, from.z, point.x, point.y, point.z, sw.now(), _boom)) point.set(_boom.x, _boom.y, _boom.z);
+}
+
+const BEHIND = Object.freeze({ back: 46, up: 20, ahead: 40, ease: 0.1 }), REACH = Object.freeze({ close: 0.75, normal: 1, far: 1.35 });
+const _at = new THREE.Vector3(), _dir = new THREE.Vector3();
+/** A vehicle without a camera of its own (player/vehicle.js `chase`): behind its aim and above it. */
+function chaseVehicle(dt, v) {
+    const c = v.chase ?? BEHIND, k = REACH[settings.cameraView] ?? 1;
+    sight(_at, _dir);
+    _at.copy(plane.position).addScaledVector(_dir, -c.back * k); _at.y += c.up * k;
+    boomIn(plane.position, _at);
+    camera.position.lerp(_at, 1 - Math.pow(1 - c.ease, dt));
+    boomIn(plane.position, camera.position);
+    camera.lookAt(_at.copy(plane.position).addScaledVector(_dir, c.ahead).setY(plane.position.y + _dir.y * c.ahead + c.up * k * 0.35));
 }
 
 export function updateCamera(dt) {
@@ -57,6 +71,13 @@ export function updateCamera(dt) {
         );
         boomIn(_gameOverPos, camera.position);
         camera.lookAt(_gameOverPos);
+        return;
+    }
+    const v = vehicle();
+    if (v) {
+        if (state.isPaused) return;
+        if (v.camera) { v.camera(dt, camera); boomIn(plane.position, camera.position); } else chaseVehicle(dt, v);
+        updateSpeedFov(dt); applyShake(camera);
         return;
     }
     const chase = CHASE[settings.cameraView] ?? CHASE.normal; // read every frame: a change glides in through the lerp below

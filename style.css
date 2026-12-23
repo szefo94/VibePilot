@@ -1269,3 +1269,10 @@ body.touch #first-flight-hint button { font-size: 10px; }
 @media (max-height: 760px) { #first-flight-hint.pinned ul { columns: 2; column-gap: 18px; } #first-flight-hint.pinned li { break-inside: avoid; } }
 body.touch #first-flight-hint.pinned { left: var(--ffh-left); }
 body.touch #first-flight-hint.pinned ul { columns: 1; }
+
+/* Where a vehicle's gun points (player/drive.js) */
+#vehicle-sight { position: fixed; width: 26px; height: 26px; transform: translate(-50%, -50%); pointer-events: none; z-index: 99; border: 1.5px solid rgba(232, 255, 244, 0.8); border-radius: 50%; box-shadow: 0 0 6px rgba(0, 0, 0, 0.5); }
+#vehicle-sight::after { content: ''; position: absolute; left: 50%; top: 50%; width: 3px; height: 3px; margin: -1.5px; border-radius: 50%; background: #e8fff4; }
+#vehicle-sight[hidden], body.menu-open #vehicle-sight, .ammo-row[hidden], #touch-controls button[hidden] { display: none; }
+/* The moment between two craft (toybox/index.js) */
+#toybox-fade { position: fixed; inset: 0; z-index: 98; background: #04121a; opacity: 0; pointer-events: none; }

@@ -22,6 +22,7 @@ import { spawnEnemyBullet } from '../combat/enemyBullets.js';
 import { GLOW, PUFF, emit } from '../effects/particles.js';
 import { airUnits, enemyBullets } from '../entities/registry.js';
 import { plane } from '../player/plane.js';
+import { velocity } from '../player/vehicle.js';
 import { state } from '../state.js';
 import { createUnitLabel } from '../ui/labels.js';
 import { solidWorld } from '../world/solidWorld.js';
@@ -46,7 +47,7 @@ export function makeUnit({ group, name, hp, color, xp = 60, think, resist = null
 
 export function aimPoint(from, speed, lead = 0.7) {
     const t = from.distanceTo(plane.position) / speed;
-    return _aim.set(0, 0, 1).applyQuaternion(plane.quaternion).multiplyScalar(state.speed * t * lead).add(plane.position);
+    return velocity(_aim).multiplyScalar(t * lead).add(plane.position);
 }
 /** Can the player be shot from `from`? Not while waiting to respawn, nor through furniture. */
 export function sees(from, range = 420) {

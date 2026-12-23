@@ -9,5 +9,6 @@ import { NAMES } from './plNames.js';
 import { STORY } from './plStory.js';
 import { TOYBOX } from './plToybox.js';
 import { SPACE } from './plToyboxSpace.js';
+import { WATER } from './plWater.js';
 
-export const PL = Object.freeze({ ...NAMES, ...STORY, ...TOYBOX, ...SPACE, ...GAME, ...MENUS, ...FLIGHT });
+export const PL = Object.freeze({ ...NAMES, ...STORY, ...TOYBOX, ...SPACE, ...WATER, ...GAME, ...MENUS, ...FLIGHT });

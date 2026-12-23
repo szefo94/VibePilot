@@ -10,6 +10,7 @@ import { playExplosion } from '../audio.js';
 import { disposeGroup, randomRange } from '../core/utils.js';
 import { hitMarkerEl, memDebugEl } from '../ui/dom.js';
 import { craft } from '../player/craft.js';
+import { vehicle } from '../player/vehicle.js';
 import { _planeMaterials, _playerMuzzleLight, plane } from '../player/plane.js';
 import { _fenceRegistry, activeExplosions, airUnits, bullets, collectibles, enemies, enemyBullets, groundUnits, markers, missiles } from '../entities/registry.js';
 import { explosion, updateParticles } from './particles.js';
@@ -191,7 +192,7 @@ export function spawnPlaneDebris() {
     const fwd   = new THREE.Vector3(0, 0, 1).applyQuaternion(plane.quaternion);
     const right = new THREE.Vector3(1, 0, 0).applyQuaternion(plane.quaternion);
     const up    = new THREE.Vector3(0, 1, 0).applyQuaternion(plane.quaternion);
-    const colors = craft.now?.debris ?? [0xffffff, 0xffffff, 0x001f5a, 0xffffff, 0x333344, 0xffffff];
+    const colors = vehicle()?.debris ?? craft.now?.debris ?? [0xffffff, 0xffffff, 0x001f5a, 0xffffff, 0x333344, 0xffffff];
     for (let _i = 0; _i < 6; _i++) {
         const geo = new THREE.BoxGeometry(randomRange(1.5, 4.5), randomRange(0.15, 0.6), randomRange(1, 4.5));
         const mat = new THREE.MeshStandardMaterial({ color: colors[_i] });
