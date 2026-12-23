@@ -51,7 +51,7 @@ export async function flyMission({ limit = 600, skill = 1, only = 99 } = {}) {
         if (T.boss()) { // a part on a side of what stands still is hit from there: else round to `round` first
             const g = T.boss().aim().clone(), u = T.boss().unit, c = u.group.position, out = flank.set(g.x - c.x, 0, g.z - c.z), part = out.length() > 20 && (['Jack-in-the-Box', 'Toy digger'].includes(u.name) || u.blip.label === 'Cymbal monkey' && T.boss().fight.index === 1);
             const high = u.blip.label === 'Toaster' && T.boss().fight.index === 1; // (only from above is it open)
-            partly = part || high; if (!part) out.set(c.x, 0, c.z);
+            partly = part || high; if (!part) out.set(c.x, 0, c.z); if (u.blip.label === 'The cuckoo') out.set(0, 0, -1); // (her clock hangs on the end wall)
             out.normalize(); const p = plane.position, open = !part || (p.x - c.x) * out.x + (p.z - c.z) * out.z > 0.35 * Math.hypot(p.x - c.x, p.z - c.z), steep = !high || p.y - g.y > 0.27 * p.distanceTo(g);
             round.copy(g).addScaledVector(out, 330); round.y = T.map.arena.floor + (part ? 170 : Math.max(230, T.map.fightFrom ?? 0)); if (high) { round.copy(g).add(probe.set(p.x > c.x ? 230 : -230, 190, p.z > c.z ? 200 : -200)); }
             for (const k of ['x', 'z']) { const [lo, hi] = [T.map.arena.room.min, T.map.arena.room.max].map(v => v[k === 'x' ? 0 : 2]), m = T.map.arena.edge ? 220 : 60; round[k] = Math.max(lo + m, Math.min(hi - m, round[k])); }

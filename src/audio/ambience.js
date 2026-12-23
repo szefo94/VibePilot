@@ -53,6 +53,7 @@ const PLACES = {
     deep: { beds: ['computer', 'room'], mix: () => [0.02, 0.03], now: [creak, bubbles, moan] },
     christmas: { beds: ['room', 'wind'], mix: () => [0.03, 0.01], now: [clock] },
     rug: { beds: ['room'], mix: () => [0.03], now: [clock, birds] },
+    belfry: { beds: ['wind', 'room'], mix: () => [0.022, 0.02], now: [clock, creak] },
     cafe: { beds: ['room'], mix: () => [0.035], now: [clock, drip] },
     workshop: { beds: ['room'], mix: () => [0.035], now: [clock, creak] },
 };

@@ -28,4 +28,5 @@ export const ROOMS = {
     deep: () => import('./rooms/deep.js'),
     christmas: () => import('./rooms/christmas.js'),
     cafe: () => import('./rooms/cafe.js'),
+    belfry: () => import('./rooms/belfry.js'),
 };
