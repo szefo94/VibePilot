@@ -20,16 +20,19 @@ import { solidWorld } from '../../world/solidWorld.js';
 import { mount, phases, shaken } from '../phases.js';
 import { makeUnit, turnTo } from '../toys.js';
 import { trigger } from '../triggers.js';
-import { REMOTE, SOFA } from './rugMap.js';
+import { PARKED, REMOTE } from './rugMap.js';
 import { CRUSHER, crusher, crusherMotor, crusherPack } from './rugModels.js';
 import { V, clank, drop, hurt, shove, spiral } from './rugPlay.js';
 
 const F = groundLevel, HP = { pack: 200, motor: 400 }, SMOKE = [0.3, 0.3, 0.32], HOT = [1, 0.7, 0.3], YARD = { x: 640, z0: -590, z1: -78 }, OVER = [-60, -330];
 const _v = new THREE.Vector3(), _hit = {}, rnd = (a, b) => a + Math.random() * (b - a), near = (a, b, k) => a + Math.max(-k, Math.min(k, b - a)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
+/** The Crusher as he is parked before his stage (toybox/waiting.js): his lamps are out. */
+export function crusherFigure() { const m = crusher(); for (const l of m.lamps) l.material.color.setRGB(0.15, 0.14, 0.1); return m.root; }
+
 export function spawnCrusher(rug, remote) {
     const m = crusher(), group = m.root, g = group.position; group.rotation.order = 'YXZ';
-    g.set(SOFA.x + 60, F, SOFA.z + 50); group.rotation.y = 0;
+    g.set(PARKED[0], F, PARKED[1]); group.rotation.y = 0;
     let mode = 'enter', clock = 0, speed = 0, t = 0, tip = 0, spin = 0, throwIn = 150, hitAt = -999, steer = 0;
     const to = next => { mode = next; clock = 0; };
     const body = makeUnit({ group, name: 'Crusher', hp: 9999, color: '#b06aff', xp: 0, boss: true, radius: 70, think() {}, resist: (amount, weapon) => { if (fight.index === 2 && weapon === 'bullet') scratch.add(amount); clank(_v.copy(g).setY(F + 50)); return 0; } });

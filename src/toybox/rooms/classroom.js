@@ -16,7 +16,7 @@ import { trigger } from '../triggers.js';
 import { buildClassroom } from './classroomLook.js';
 import { CLASS, CLASSROOM as map } from './classroomMap.js';
 import { createClass, spawnGlobe } from './classroomPlay.js';
-import { spawnStapler } from './classroomStapler.js';
+import { spawnStapler, staplerFigure } from './classroomStapler.js';
 
 const V = ([x, y, z]) => new THREE.Vector3(x, groundLevel + y, z), CHALK = [1, 1, 0.9];
 /** A trigger as the pointer sees a target. */
@@ -61,7 +61,7 @@ function boss(stage, tools) {
 
 export default {
     map, build: buildClassroom, stages: { race, boss },
-    bosses: { globe: { name: 'THE GLOBE', title: 'hard crust, hot heart', make: () => spawnGlobe(current) }, stapler: { name: 'THE STAPLER', title: 'bites, and holds on', make: () => spawnStapler(current) } },
+    bosses: { globe: { name: 'THE GLOBE', title: 'hard crust, hot heart', make: () => spawnGlobe(current) }, stapler: { name: 'THE STAPLER', title: 'bites, and holds on', make: () => spawnStapler(current), figure: staplerFigure } },
     step(dt, s, run) { classOf(run).step(s); },
     downs: (p, r, run) => run.room.class?.blocks(p, r) ?? false,
 };

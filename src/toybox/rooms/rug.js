@@ -21,11 +21,11 @@ import { banner } from '../hud.js';
 import { hoopModel } from '../models.js';
 import { STAGES, heal } from '../stages.js';
 import { makeUnit } from '../toys.js';
-import { spawnCrusher } from './rugCrusher.js';
+import { crusherFigure, spawnCrusher } from './rugCrusher.js';
 import { buildRug } from './rugLook.js';
 import { BOX, FLAGS, HOLDS, MAT, RAMPS, REMOTE, RUG_MAP as map } from './rugMap.js';
 import * as M from './rugModels.js';
-import { spawnNutcracker } from './rugNutcracker.js';
+import { nutcrackerFigure, spawnNutcracker } from './rugNutcracker.js';
 import { V, clank, clearDrops, createRug, spawnTank, tumble } from './rugPlay.js';
 
 const F = groundLevel, TAU = Math.PI * 2;
@@ -144,8 +144,8 @@ function boss(stage, tools) {
 export default {
     map, build: buildRug, stages: { dominoes, pins, jumps, town, flags, boss },
     bosses: {
-        crusher: { name: 'THE CRUSHER', title: 'remote-controlled, out of control', make: () => spawnCrusher(current, PLACE.remote) },
-        nutcracker: { name: 'THE NUTCRACKER', title: 'he has seen harder nuts than you', make: () => spawnNutcracker(current) },
+        crusher: { name: 'THE CRUSHER', title: 'remote-controlled, out of control', make: () => spawnCrusher(current, PLACE.remote), figure: crusherFigure },
+        nutcracker: { name: 'THE NUTCRACKER', title: 'he has seen harder nuts than you', make: () => spawnNutcracker(current), figure: nutcrackerFigure },
     },
     step(dt, s, run) { rugOf(run).step(s, dt); const { remote } = PLACE; remote.press = Math.max(0, remote.press - s * 0.5); remote.key.position.y = 15 - 3 * Math.min(1, remote.press * 3); },
 };

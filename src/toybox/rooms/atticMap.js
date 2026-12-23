@@ -38,7 +38,7 @@ export const ATTIC_MAP = {
             cyl('form.pole', 210, 0, -260, 9, 130), cyl('form.body', 210, 130, -260, 44, 150), box('horse', 270, 0, 260, 66, 170, 190),
             box('carton.a', 580, 0, 230, 170, 120, 170), box('carton.b', 590, 120, 236, 110, 92, 116), box('carton.c', 430, 0, 340, 130, 96, 120),
             box('clock', 652, 0, 90, 84, 390, 84), box('armchair', -120, 0, 270, 180, 180, 160, { m: SOFT }), cyl('umbrellas', 40, 0, -110, 34, 112),
-            box('books', 340, 0, -90, 84, 74, 64), box('cases', 130, 0, -400, 170, 104, 90), box('baubles', -300, 0, 380, 120, 70, 90),
+            box('books', 340, 0, -90, 84, 71, 64), box('cases', 130, 0, -400, 170, 95, 90), box('baubles', -300, 0, 380, 120, 70, 90),
             cyl('cage', 240, 280, -110, 42, 104), { k: 'sph', id: 'ball', c: [0, F + 478, 40], r: 44, m: HARD, hidden: true },
         ],
     },

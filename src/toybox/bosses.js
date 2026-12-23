@@ -17,7 +17,8 @@
  *
  *   spawnBoss(boss, map, more)  → { unit, name, aim(), note(), trigger(), status(), end() }: status() is what ui/bossHud.js
  *        shows (entities/bosses.js bossStatus); trigger() is what to fly through now (or shoot), null while it is the boss to
- *        go for. `more`: bosses of a room of its own, { kind: { name, title, make(boss, map) } }
+ *        go for. `more`: bosses of a room of its own, { kind: { name, title, make(boss, map), figure() } }
+ *   figureOf(boss, more)        → what makes his model, to stand there before his stage (waiting.js)
  */
 import { _playKeyClick, playBossRoar, playSiren } from '../audio.js';
 import { tr } from '../core/i18n.js';
@@ -394,7 +395,9 @@ function vacuum({ path, dock, socket }) {
         wait = 105 - 10 * mad;
     };
     const atDock = new THREE.Vector3(...dock.stop), total = () => path.lengths.reduce((x, y) => x + y, 0);
-    let dockS = 0, near = Infinity; for (let k = 0; k < total(); k += 6) { along(path, k, _v); const d = _v.distanceToSquared(atDock); if (d < near) { near = d; dockS = k; } }
+    let dockS = 0, near = Infinity;
+    for (let k = 0; k < total(); k += 6) { along(path, k, _v); const d = _v.distanceToSquared(atDock); if (d < near) { near = d; dockS = k; } }
+    s = dockS; group.rotation.y = along(path, s, group.position); // it wakes where it is parked
     const power = trigger({ at: new THREE.Vector3(...socket.ring), r: 44, by: 'both', label: 'Socket switch', onSet() {
         if (socket.rocker) socket.rocker.rotation.x = 0.35;
         if (dock.lamp) dock.lamp.material.emissive.set(0x000000);
@@ -431,14 +434,34 @@ function vacuum({ path, dock, socket }) {
     return { unit, fight, maxHp: CORE_HP + CELLS * CELL_HP, hp: () => unit.hp + sumHp(cells), angry: () => fight.index > 0 && fight.index !== 2, end() { power.dispose(); } };
 }
 
+const put = (mesh, [x, y, z], ry = 0, scale = 1) => { mesh.position.set(x, y, z); mesh.rotation.y = ry; mesh.scale.setScalar(scale); return mesh; };
+/** The bosses as they stand before their stage (waiting.js), put together as they are above. */
+function stillJack() {
+    const S = JACK.side;
+    return new THREE.Group().add(jackBox(), put(jackLid(), [0, S, -S / 2]), put(jackCrank(), [S / 2, S / 2, 0]), ...[[0, S / 2 + 4, 0], [-S / 2 - 4, 0, -Math.PI / 2], [0, -S / 2 - 4, Math.PI]].map(([x, z, ry]) => put(jackLatch(), [x, S - 22, z], ry, 1.5)));
+}
+function stillDigger() {
+    const boom = put(diggerBoom(), [0, 0, 0]), stick = diggerStick(), arm = new THREE.Group(), fore = put(new THREE.Group(), [0, 0, 72]);
+    fore.add(stick); fore.rotation.x = 0.85; arm.add(boom, fore); arm.position.set(14, 62, 26); arm.rotation.x = -0.5;
+    return new THREE.Group().add(diggerBody(), arm, ...[-1, 1].map(k => put(diggerTrack().mesh, [k * 36, 14, 0])), put(diggerEngine(), [0, 50, -37]));
+}
+function stillVacuum() {
+    const ring = vacuumRing(), top = put(new THREE.Group(), [0, 32, 0]), group = new THREE.Group(); ring.material.emissive.set(0x0a1c33);
+    top.add(vacuumTable(), vacuumCore(), vacuumLidar(), ...Array.from({ length: VACUUM.cells }, (_, i) => { const a = i / VACUUM.cells * Math.PI * 2; return put(vacuumCell(), [Math.sin(a) * 27, 6, Math.cos(a) * 27], a); }));
+    group.scale.setScalar(1.25);
+    return group.add(vacuumBody(), ring, top);
+}
+
 const BOSSES = {
-    jack: { name: 'JACK-IN-THE-BOX', title: 'locked in, wound up', make: jack },
-    digger: { name: 'TOY DIGGER', title: 'armoured all round', make: digger },
+    jack: { name: 'JACK-IN-THE-BOX', title: 'locked in, wound up', make: jack, figure: stillJack },
+    digger: { name: 'TOY DIGGER', title: 'armoured all round', make: digger, figure: stillDigger },
     queen: { name: 'WASP QUEEN', title: 'and her court', make: queen },
-    vacuum: { name: 'ROBOT VACUUM', title: 'shielded by its batteries', make: vacuum },
+    vacuum: { name: 'ROBOT VACUUM', title: 'shielded by its batteries', make: vacuum, figure: stillVacuum },
 };
+const kindOf = (boss, more = {}) => more[boss.kind] ?? BOSSES[boss.kind] ?? RIVALS[boss.kind];
+export const figureOf = (boss, more) => kindOf(boss, more).figure;
 export function spawnBoss(boss, map, more = {}) {
-    const { name, title, make } = more[boss.kind] ?? BOSSES[boss.kind] ?? RIVALS[boss.kind], made = make(boss, map), { unit, fight } = made;
+    const { name, title, make } = kindOf(boss, more), made = make(boss, map), { unit, fight } = made;
     playSiren();
     return { aim: fight?.aim, note: fight?.note, trigger: fight?.trigger ?? (() => null), end() {}, ...made, name,
         status: () => (unit.hp > 0 ? { kind: boss.kind, name, title, color: unit.blip.color, hp: Math.max(0, made.hp?.() ?? unit.hp), maxHp: made.maxHp ?? unit.maxHp, enraged: made.angry?.() ?? unit.hp < unit.maxHp / 2, phase: 'fight', position: unit.group.position } : null) };

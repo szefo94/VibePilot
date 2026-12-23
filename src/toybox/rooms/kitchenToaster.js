@@ -24,12 +24,18 @@ const _from = new THREE.Vector3(), _v = new THREE.Vector3(), _w = new THREE.Vect
 const V = ([x, y, z]) => new THREE.Vector3(x, groundLevel + y, z), rnd = (a, b) => a + Math.random() * (b - a);
 const LEVER = 150, HP = 500, HOT = 370, SIZE = 1.1;
 
+/** The Toaster as it stands on the table before its stage (toybox/waiting.js). */
+export function toasterFigure() {
+    const group = new THREE.Group(), glow = M.toasterGlow(); glow.position.y = 110; glow.material.emissiveIntensity = 0.05; group.scale.setScalar(SIZE);
+    return group.add(M.toasterBody(), glow, ...[-1, 1].map(s => { const lever = M.toasterLever(); lever.position.set(s * 86, 66, 0); lever.rotation.y = s < 0 ? Math.PI : 0; return lever; }));
+}
+
 export function spawnToaster() {
     const group = new THREE.Group(), glow = M.toasterGlow(), home = V([TABLE.x, TABLE.y, TABLE.z]); group.scale.setScalar(SIZE); glow.position.y = 110; group.add(M.toasterBody(), glow); group.position.copy(home); shapeOf(group);
     ownShot('toast', { r: 7, make: M.toast });
     const far = [[90, 60, TABLE.z + 290], [130, 5, 220], [200, 5, 380], [236, 40, 452], [242, 200, 454], [250, COUNTER.y + 12, 462], [280, COUNTER.y + 6, 520], [SPOT.socket[0], SPOT.socket[1] - 40, 566], [SPOT.socket[0], SPOT.socket[1], 566]];
     const cord = cable('toaster', [[0, TABLE.y + 10, TABLE.z - 30], [40, TABLE.y + 5, TABLE.z + 200], [70, TABLE.y - 20, TABLE.z + 252], ...far]), plug = plugModel(); plug.position.copy(V([SPOT.socket[0], SPOT.socket[1], 580])); scene.add(cord, plug);
-    let t = 0, wait = 120, pop = 0, rise = 0, hop = 0, a = 0, jump = 0;
+    let t = 0, wait = 120, pop = 0, hop = 0, a = 0, jump = 0;
     const levers = [-1, 1].map(s => mount({ parent: group, mesh: M.toasterLever(), at: [s * 86, 66, 0], ry: s < 0 ? Math.PI : 0, scale: SIZE, name: 'Lever', hp: LEVER, color: '#ff5a4a', radius: 30, labelY: 34 })), shake = shaken(levers, SHAKE);
     const top = () => _w.copy(group.position).setY(group.position.y + 100), above = () => { _v.subVectors(plane.position, top()); return _v.y > 0.24 * _v.length(); };
     const toast = (n, arc) => { _from.copy(group.position).setY(group.position.y + 134); if (!volley(_from, n, arc, { speed: 0.72, toy: 'toast', damage: 9 }, 640)) return false; pop = 1; for (let i = 0; i < 8; i++) emit(PUFF, _from.x + rnd(-50, 50), _from.y - 10, _from.z + rnd(-16, 16), { vy: rnd(20, 60), life: 0.9, s0: 3, s1: 9, color: CRUMB, a: 0.7 }); return true; };
@@ -46,8 +52,8 @@ export function spawnToaster() {
     ]);
     const unit = makeUnit({ group, name: 'Toaster', hp: HP, color: '#9fd0c4', xp: 400, boss: true, radius: 95, resist: armour(() => fight, () => _v.copy(group.position).setY(group.position.y + 70), { add: n => { if (fight.index === 0) shake.add(n); } }),
         think(au, dt) {
-            t += dt; shake.step(); fight.step(dt); pop = Math.max(0, pop - 0.06 * dt); rise = Math.min(1, rise + 0.012 * dt); const i = fight.index, hot = i === 1 || i === 2;
-            group.position.y = home.y + 240 * (1 - rise) ** 2 + (i === 3 ? jump * 44 : pop * 5) ; group.rotation.z = i === 2 ? Math.sin(t * 0.7) * 0.02 : i === 3 ? Math.sin(hop * Math.PI) * 0.1 : 0;
+            t += dt; shake.step(); fight.step(dt); pop = Math.max(0, pop - 0.06 * dt); const i = fight.index, hot = i === 1 || i === 2;
+            group.position.y = home.y + (i === 3 ? jump * 44 : pop * 5); group.rotation.z = i === 2 ? Math.sin(t * 0.7) * 0.02 : i === 3 ? Math.sin(hop * Math.PI) * 0.1 : 0;
             glow.material.emissiveIntensity = i === 3 ? 0.05 : hot ? 1.1 + 0.4 * Math.sin(t * 0.15) : 0.35; glow.position.y = 110 + pop * 4; for (const c of levers) c.seat();
         } });
     return { unit, fight, maxHp: HP + 2 * LEVER, hp: () => unit.hp + sumHp(levers), angry: () => fight.index > 1, tick() {}, end() { pull.dispose(); cord.visible = false; } };
