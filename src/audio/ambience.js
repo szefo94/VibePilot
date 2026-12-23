@@ -57,6 +57,7 @@ const PLACES = {
     toyshop: { beds: ['room', 'wind'], mix: () => [0.028, 0.012], now: [clock, creak] },
     belfry: { beds: ['wind', 'room'], mix: () => [0.022, 0.02], now: [clock, creak] },
     cafe: { beds: ['room'], mix: () => [0.035], now: [clock, drip] },
+    fair: { beds: ['wind'], mix: () => [0.02], now: [birds] },
     workshop: { beds: ['room'], mix: () => [0.035], now: [clock, creak] },
 };
 let beds = null, due = [], updateAt = 0;
