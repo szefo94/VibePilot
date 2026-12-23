@@ -2,7 +2,8 @@
  * The classroom, a Toybox place in files of its own (toybox/rooms.js): two stages only, a race and what it leads to.
  *   race    the bell starts two laps through six hoops. Two piles of books change the second one: with the one between the desks
  *           shot down the way is shorter by a hoop; the other, left standing, falls on the last hoop and makes a detour
- *   boss    the Globe: the faster the race, the fewer plates has its crust; then the mantle with one slot; then into the core
+ *   boss    the Globe: the faster the race, the fewer plates has its crust; then the mantle with one slot; then into the core. Or, if drawn, the Stapler
+ *           (classroomStapler.js), with a strip of staples for each plate
  * classroomLook.js draws the room, classroomModels.js has what moves in it, classroomPlay.js says how that behaves.
  */
 import { groundLevel } from '../../config.js';
@@ -15,6 +16,7 @@ import { trigger } from '../triggers.js';
 import { buildClassroom } from './classroomLook.js';
 import { CLASS, CLASSROOM as map } from './classroomMap.js';
 import { createClass, spawnGlobe } from './classroomPlay.js';
+import { spawnStapler } from './classroomStapler.js';
 
 const V = ([x, y, z]) => new THREE.Vector3(x, groundLevel + y, z), CHALK = [1, 1, 0.9];
 /** A trigger as the pointer sees a target. */
@@ -23,7 +25,7 @@ let current = null;
 const classOf = run => (current = run.room.class ??= createClass(scene));
 
 function race(stage, { run }) {
-    const room = classOf(run), [middle, corner] = room.piles, mine = run.task;
+    const room = classOf(run), [middle, corner] = room.piles, mine = run.task, stapler = run.list.at(-1).id === 'stapler'; // who the race's time arms
     /** The limits on the race time, by the clock: shorter in so far as arcade flight has flown it (toybox/score.js `quick`). */
     const limits = () => { const t = run.times[mine], k = t ? t / (t + run.quick[mine]) : 1; return CLASS.plates.map(([s, n]) => [s === Infinity ? s : Math.round(s * k), n]); };
     let lap = 0, course = [], at = 0, over = false;
@@ -41,12 +43,12 @@ function race(stage, { run }) {
     function next() {
         sparkle(hoops[course[at]].at, CHALK, 16); if (++at < course.length) { hoops[course[at]].arm(); return; }
         if (lap === 1) { begin(2); return; }
-        room.stop(); room.plates = limits().find(([s]) => room.clock <= s)[1]; over = true; banner(tr`${Math.round(room.clock)} seconds`, tr`The globe's crust has ${room.plates} plates`);
+        room.stop(); room.plates = limits().find(([s]) => room.clock <= s)[1]; over = true; banner(tr`${Math.round(room.clock)} seconds`, stapler ? tr`The Stapler has ${room.plates} strips of staples` : tr`The globe's crust has ${room.plates} plates`);
     }
     return {
         step(dt) { bell.step(dt); for (const o of shots) o.step(dt); const h = course.length && !over && hoops[course[at]]; if (h) h.step(dt); },
         units: () => targets, fight: () => false, done: () => over, count: () => (lap ? `${(lap - 1) * 6 + at}/${lap === 1 ? 12 : 6 + course.length}` : '0/12'), goal: () => (lap ? hoops[course[Math.min(at, course.length - 1)]].at : bell.at),
-        note() { if (!lap) return 'Fly into the school bell over the blackboard, or shoot it'; const s = Math.round(room.clock), [limit, n] = limits().find(([k]) => room.clock <= k); return tr`Lap ${lap}/2, ${s} s: ${limit === Infinity ? tr`the globe will have ${n} plates` : tr`${n} plates if you are in by ${limit} s`}`; },
+        note() { if (!lap) return 'Fly into the school bell over the blackboard, or shoot it'; const s = Math.round(room.clock), [limit, n] = limits().find(([k]) => room.clock <= k); return tr`Lap ${lap}/2, ${s} s: ${stapler ? limit === Infinity ? tr`the Stapler will have ${n} strips of staples` : tr`${n} strips of staples if you are in by ${limit} s` : limit === Infinity ? tr`the globe will have ${n} plates` : tr`${n} plates if you are in by ${limit} s`}`; },
         end() { bell.dispose(); for (const o of [...hoops, ...shots]) o.dispose(); },
     };
 }
@@ -59,7 +61,7 @@ function boss(stage, tools) {
 
 export default {
     map, build: buildClassroom, stages: { race, boss },
-    bosses: { globe: { name: 'THE GLOBE', title: 'hard crust, hot heart', make: () => spawnGlobe(current) } },
+    bosses: { globe: { name: 'THE GLOBE', title: 'hard crust, hot heart', make: () => spawnGlobe(current) }, stapler: { name: 'THE STAPLER', title: 'bites, and holds on', make: () => spawnStapler(current) } },
     step(dt, s, run) { classOf(run).step(s); },
     downs: (p, r, run) => run.room.class?.blocks(p, r) ?? false,
 };

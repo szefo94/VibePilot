@@ -3,7 +3,7 @@
  *   steam   nobody sees a thing: the kettle's knob, the window's latch, the hood's cord. The hood then pulls at the plane too
  *   soup    four pots on the fire: turn each off before it boils over, or its part of the stove is scalding for good. Out of
  *           each pot jump pierogi, more of them when it has boiled over
- *   boss    the Mixer: its tools, then its plug, then its motor when it opens its head to cool
+ *   boss    the Mixer: its tools, then its plug, then its motor when it opens its head to cool; or, if drawn, the Toaster (kitchenToaster.js)
  * kitchenLook.js draws the room, kitchenModels.js has what moves in it, kitchenPlay.js says how that behaves.
  */
 import { groundLevel } from '../../config.js';
@@ -18,6 +18,7 @@ import { trigger } from '../triggers.js';
 import { buildKitchen } from './kitchenLook.js';
 import { KITCHEN as map, POTS, SPOT } from './kitchenMap.js';
 import { createKitchen, spawnMixer, spawnPierogi } from './kitchenPlay.js';
+import { spawnToaster } from './kitchenToaster.js';
 
 const V = ([x, y, z]) => new THREE.Vector3(x, groundLevel + y, z);
 /** A trigger as the pointer and the scripted pilot see a target. */
@@ -60,7 +61,7 @@ function boss(stage, tools) {
 
 export default {
     map, build: buildKitchen, stages: { steam, soup, boss },
-    bosses: { mixer: { name: 'THE MIXER', title: 'three speeds, no mercy', make: () => spawnMixer(current) } },
+    bosses: { mixer: { name: 'THE MIXER', title: 'three speeds, no mercy', make: () => spawnMixer(current) }, toaster: { name: 'THE TOASTER', title: 'set to nine, stuck on ten', make: () => spawnToaster() } },
     step(dt, s, run) { const k = kitchenOf(run); k.step(s); if (!state._playerDown) k.draft(plane.position, s); },
     downs: (p, r, run) => run.room.kitchen?.scalds(p, r) ?? false,
 };

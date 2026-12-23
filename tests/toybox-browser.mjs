@@ -230,8 +230,10 @@ async function layout(tag, context, place) {
 // (the MSL and BOMB buttons of the phone reach towards the middle: the boss's bar must stay clear of them)
 const phone = { viewport: { width: 800, height: 360 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
 const guard = (name, job) => job.catch(e => check(name, false, String(e.message ?? e).slice(0, 400)));
-await Promise.all([guard('menu', menu()), guard('crashes', crashes()), guard('switches', switches()), guard('weapons', weapons()), guard('hose', gardenHose()), ...PLACES.map(({ id: p }) => guard(p, mission(p)))]);
-await Promise.all([guard('desktop', layout('desktop', { viewport: { width: 1280, height: 720 } }, 'room')), guard('phone', layout('phone', phone, 'sandbox'))]);
+const only = process.argv.find(a => a.startsWith('--only='))?.slice(7).split(','); // --only=menu,room   just these parts
+const parts = { menu, crashes, switches, weapons, hose: gardenHose, ...Object.fromEntries(PLACES.map(({ id }) => [id, () => mission(id)])) };
+await Promise.all(Object.entries(parts).filter(([name]) => !only || only.includes(name)).map(([name, part]) => guard(name, part())));
+if (!only) await Promise.all([guard('desktop', layout('desktop', { viewport: { width: 1280, height: 720 } }, 'room')), guard('phone', layout('phone', phone, 'sandbox'))]);
 check('no page errors', !errors.length, errors.length ? errors.slice(0, 5) : undefined);
 await browser.close();
 console.log(failures ? `${failures} failed` : 'all passed');

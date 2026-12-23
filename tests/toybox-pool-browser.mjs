@@ -1,7 +1,7 @@
 // What is drawn for a Toybox mission (src/toybox/draw.js, pools.js) in a browser: the scripted pilot flies every additional task
 // and every alternative, and a flight without a seed really is another one each time.
 // Run with `npm run test:toybox-pool`; set BROWSER_PATH to a Chromium-based browser (see browser-probes.mjs).
-//   node tests/toybox-pool-browser.mjs --only=room,kitchen   just these places · --id=mole   just this stage · --shots=DIR   a picture of each
+//   node tests/toybox-pool-browser.mjs --only=room,kitchen   just these places · --id=mole,kite   just these stages · --shots=DIR   a picture of each (--look: and no flight)
 //   --skill=0.7   how steady the pilot is
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright-core';
@@ -10,7 +10,7 @@ import { PLACES } from '../src/toybox/catalog.js';
 import { capsOf } from '../src/toybox/draw.js';
 
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3);
-const shots = arg('shots'), only = arg('only')?.split(','), onlyId = arg('id'), skill = +(arg('skill') ?? 0.7), PORT = 8795, BASE = `http://localhost:${PORT}/index.html`;
+const shots = arg('shots'), only = arg('only')?.split(','), onlyIds = arg('id')?.split(','), skill = +(arg('skill') ?? 0.7), PORT = +(arg('port') ?? 8795), BASE = `http://localhost:${PORT}/index.html`;
 const server = spawn(process.execPath, ['scripts/serve.mjs'], { env: { ...process.env, PORT: String(PORT) }, stdio: 'ignore' });
 process.on('exit', () => server.kill());
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -48,7 +48,7 @@ async function pool(place) {
 async function fly(place, { id, target, boss }) {
     const page = await open(`toybox=${place}&seed=5&autostart&draw=${id}`);
     const at = await page.evaluate(`import('/src/toybox/index.js').then(({ _toyboxDebug: T }) => { const i = T.list.findIndex(s => s.id === '${id}'); while (T.run.task < i) T.skip(); return i; })`);
-    if (shots) { await page.evaluate(() => window.__release()); await wait(6500); await page.screenshot({ path: `${shots}/${place}-${id}.png` }); await page.evaluate(() => { window.__hold = true; }); }
+    if (shots) { await page.evaluate(() => window.__release()); await wait(6500); await page.screenshot({ path: `${shots}/${place}-${id}.png` }); await page.evaluate(() => { window.__hold = true; }); if (process.argv.includes('--look')) { await page.context().close(); return; } }
     const r = await page.evaluate(flyMission, { limit: 420, skill, only: at });
     check(`${place}: ${id}: the scripted pilot does it, no more than half as long again as its target`, r.done && r.times[at] <= target * 1.5, { target, took: r.times[at], crashes: r.crashes, ...(r.done && !boss ? {} : { left: r.left, boss: r.boss, reasons: r.reasons, log: r.log }) });
     await page.context().close();
@@ -71,8 +71,8 @@ async function byLot() {
 }
 
 const guard = (name, job) => job().catch(e => check(name, false, String(e.message ?? e).slice(0, 400)));
-const jobs = only || onlyId ? [] : [() => guard('by lot', byLot)];
-for (const { id: place } of PLACES.filter(p => !only || only.includes(p.id))) for (const s of await pool(place)) if (!onlyId || onlyId === s.id) jobs.push(() => guard(`${place}: ${s.id}`, () => fly(place, s)));
+const jobs = only || onlyIds ? [] : [() => guard('by lot', byLot)];
+for (const { id: place } of PLACES.filter(p => !only || only.includes(p.id))) for (const s of await pool(place)) if (!onlyIds || onlyIds.includes(s.id)) jobs.push(() => guard(`${place}: ${s.id}`, () => fly(place, s)));
 await Promise.all(Array.from({ length: 4 }, async () => { while (jobs.length) await jobs.shift()(); }));
 check('no page errors', !errors.length, errors.length ? errors.slice(0, 5) : undefined);
 await browser.close();

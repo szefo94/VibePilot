@@ -18,7 +18,7 @@ const errors = [];
 const check = (name, pass, detail) => { if (!pass) failures++; console.log(`${pass ? 'PASS' : 'FAIL'} ${name}${detail === undefined ? '' : ` ${JSON.stringify(detail)}`}`); };
 
 /** A page in the place, its own loop on hold: the test steps the simulation. */
-async function open(place, size = { width: 640, height: 400 }) {
+async function open(place, size = { width: 640, height: 400 }, draw = '') {
     const page = await (await browser.newContext({ viewport: size })).newPage();
     page.on('pageerror', e => errors.push(`${place}: ${e.message}`));
     await page.addInitScript(() => {
@@ -27,7 +27,7 @@ async function open(place, size = { width: 640, height: 400 }) {
         window.requestAnimationFrame = f => raf(t => { if (window.__hold) waiting.push(f); else f(t); });
         window.__release = () => { window.__hold = false; waiting.splice(0).forEach(f => raf(f)); };
     });
-    await page.goto(`${BASE}?toybox=${place}&seed=5&autostart`);
+    await page.goto(`${BASE}?toybox=${place}&seed=5&autostart${draw ? `&draw=${draw}` : ''}`);
     let ready = false;
     for (let i = 0; i < 200 && !ready; i++, await wait(200)) ready = await page.evaluate(async () => !!(await import('/src/world/solidWorld.js')).solidWorld()).catch(() => false);
     if (!ready) throw new Error('the place was not entered');
@@ -48,8 +48,8 @@ async function mission(place, stages) {
 }
 
 /** A page in `place` for checks by hand, with the helpers in window.B → { page, shot }. */
-async function bench(place) {
-    const page = await open(place, shots ? { width: 1280, height: 720 } : undefined);
+async function bench(place, draw = '') {
+    const page = await open(place, shots ? { width: 1280, height: 720 } : undefined, draw);
     await page.evaluate(async () => {
         const [{ _toyboxDebug: T }, { simulate }, { state }, { plane }, { beginHits }, { airUnits }] = await Promise.all(['toybox/index.js', 'game/simulation.js', 'state.js', 'player/plane.js', 'combat/hits.js', 'entities/registry.js'].map(m => import(`/src/${m}`)));
         // The plane is parked high in a corner; a shot is dealt where it is told
@@ -367,7 +367,53 @@ async function planetarium() {
     await page.context().close();
 }
 
-const CHAINS = { bathroom, attic, workshop, kitchen, treehouse, classroom, fort, garden, planetarium }, only = process.argv.find(a => a.startsWith('--only='))?.slice(7).split(',');
+/** What a chain on the water needs besides window.B: which vehicle it is, a ping, and a way round `points` at a walking pace. */
+const afloat = page => page.evaluate(async () => {
+    const [{ vehicle }, { tryDropBomb }] = await Promise.all(['player/vehicle.js', 'combat/weapons.js'].map(m => import(`/src/${m}`)));
+    Object.assign(B, { rides: () => vehicle()?.id ?? 'plane', ping() { tryDropBomb(); B.run(1.3); }, via(...points) { for (const p of points) { B.park = p.toArray?.() ?? p; B.run(0.2); } }, until(f, n = 100) { for (let i = 0; i < n && !f(); i++) B.run(0.1); return f(); } });
+});
+
+/** The lake: three stages, three vehicles, and each hands the next one what it needs. */
+async function lake() {
+    const { page, shot } = await bench('lake'); await afloat(page);
+    const sub = await page.evaluate(() => { B.via([0, 200, -130]); const r = B.T.run.room.lake, S = () => B.T.stage(), out = { rides: B.rides(), counts: [] }; for (let i = 0; i < 3; i++) { B.via(S().goal().clone(), [60, 200, -130], [0, 150, -200]); if (i < 2) { B.via([0, 200, -300]); out.counts.push(S().count()); } else { B.via([0, 200, -300]); } } B.run(2.5); return { ...out, task: B.T.run.task, now: B.rides(), towed: r.raft.towed }; });
+    check('lake: the submarine brings the three parts home, then a boat is waiting', sub.rides === 'sub' && sub.counts.join() === '1/3,2/3' && sub.task === 1 && sub.now === 'boat', sub); await shot('lake-1-boat', [330, 470, -180], [150, 340, -360]);
+    const tow = await page.evaluate(() => { const r = B.T.run.room.lake; B.via(r.raft.at.clone().setY(280)); const towed = r.raft.towed; for (const b of r.buoys) B.via([0, 280, -150], [b.at.x, 280, b.at.z]); const off = r.raft.towed; B.park = [-100, 400, 350]; B.run(3); return { towed, off, task: B.T.run.task, now: B.rides() }; });
+    check('lake: the boat tows the raft past the buoys, and the seaplane takes off', tow.towed && !tow.off && tow.task === 2 && tow.now === 'plane', tow);
+    const wet = await page.evaluate(() => { const w = B.T.boss(); B.until(() => !w.up()); const under = B.hit(w.hooks[1].unit, 2); B.until(() => w.up()); const above = B.hit(w.hooks[1].unit, 2), body = B.hit(w.unit, 3); for (const h of w.hooks) B.hit(h.unit, 30); B.run(4); return { under, above, body, phase: w.fight.index, trigger: !!w.trigger() }; });
+    check('lake: the Wobbler can be hurt only at its hooks, and only out of the water', wet.under === 0 && wet.above > 0 && wet.body === 0 && wet.phase === 1 && wet.trigger, wet);
+    const bell = await page.evaluate(() => { const w = B.T.boss(), was = w.mode(); B.via([40, 560, -100], [40, 610, -190]); B.park = [150, 480, 200]; B.run(3); return { was, mode: w.mode(), ring: B.hit(w.rings[0].unit, 30) + B.hit(w.rings[1].unit, 30) }; }); await shot('lake-2-rod', [330, 560, 150], [40, 520, -190]);
+    check('lake: the bell on the rod pulls it out, and its rings come within reach', bell.mode !== bell.was && bell.ring > 0, bell);
+    const end = await page.evaluate(() => { const w = B.T.boss(); B.run(1.3); const phase = w.fight.index; B.until(() => w.gape() < 0.1); const shut = B.hit(w.unit, 1); B.until(() => w.gape() > 0.6); const open = B.hit(w.unit, 999); B.run(1); return { phase, shut, open, done: B.T.run.done }; });
+    check('lake: in the end only its open mouth is soft', end.phase === 2 && end.shut === 0 && end.open > 0 && end.done, end);
+    await page.context().close();
+}
+
+/** The deep: what the sonar and the lamp are good for, and what each toy brought home leaves behind. */
+async function deep() {
+    const { page, shot } = await bench('deep'); await afloat(page);
+    const lost = await page.evaluate(() => { B.via([0, 100, 330]); const d = B.T.run.room.deep, S = () => B.T.stage(), blind = S().goal(), dark = d.light; B.ping(); const heard = !!B.until(() => S().goal(), 60), out = []; for (let i = 0; i < 3; i++) { for (let k = 0; k < 9 && !S().goal(); k++) B.run(6); B.via(S().goal().clone(), [0, 150, 300]); B.via([0, 70, 505]); out.push(+d.light.toFixed(2)); } B.run(4); return { blind, heard, rides: B.rides(), dark, out, task: B.T.run.task }; });
+    check('deep: only a ping shows the way, and every toy brought home makes it lighter', !lost.blind && lost.heard && lost.rides === 'sub' && lost.dark < lost.out[0] && lost.out[0] < lost.out[1] && lost.out[1] < lost.out[2] && lost.task === 1, lost); await shot('deep-1-bell', [180, 190, 330], [-10, 130, 600]);
+    const swan = await page.evaluate(() => { const turn = () => { for (let i = 0; i < 3; i++) B.via([200, 100, -200], [300, 46, -330]); }; turn(); const stuck = B.T.stage().count(); for (const u of [...B.airUnits]) B.hit(u, 99); B.run(0.3); for (let i = 0; i < 6 && B.T.run.task === 1; i++) turn(); B.park = [60, 150, 100]; B.run(3); return { stuck, task: B.T.run.task }; });
+    check('deep: the paddle wheel turns once the weed is off', swan.task === 2, swan); await shot('deep-2-swan', [60, 240, -150], [330, 170, -420]);
+    const lamp = await page.evaluate(() => { B.park = [0, 150, 200]; B.run(4); const w = B.T.boss(), body = B.hit(w.unit, 3); for (let i = 0; i < 3; i++) { B.hit(w.light.unit, 999); B.run(0.5); } return { body, phase: w.fight.index, armed: w.beam.armed }; });
+    check('deep: Madame Lantern hides behind her lamps; shot out, the searchlight can be switched on', lamp.body === 0 && lamp.phase === 1 && lamp.armed, lamp);
+    const heart = await page.evaluate(() => { const w = B.T.boss(); B.run(1); const blind = B.hit(w.unit, 3); B.via(w.fight.phase?.at ?? [500, 160, -262]); B.run(0.3); const lit = w.shine(); B.park = [-20, 70, -40]; B.until(() => w.dazed() > 0, 250); const open = B.hit(w.unit, 999); B.run(0.3); return { blind, lit, open, phase: w.fight.index }; });
+    check('deep: dazzled by the searchlight she shows her heart', heart.blind === 0 && !!heart.lit && heart.open > 0 && heart.phase === 2, heart);
+    const end = await page.evaluate(() => { const w = B.T.boss(); B.park = [0, 150, 250]; B.until(() => w.open()); B.run(0.4); const open = B.hit(w.unit, 999); B.run(3); return { open, done: B.T.run.done }; }); await shot('deep-3-asleep', [200, 260, 300], [0, 120, 0]);
+    check('deep: hit in the open mouth she goes to sleep', end.open > 0 && end.done, end);
+    await page.context().close();
+}
+
+/** The other boss of the deep. */
+async function glove() {
+    const { page, shot } = await bench('deep', 'glove'); await afloat(page);
+    const r = await page.evaluate(() => { while (B.T.run.task < B.T.list.length - 1) B.T.skip(); B.park = [0, 150, 150]; B.run(4.5); const w = B.T.boss(), g = w.unit.group, body = B.hit(w.unit, 3); for (const o of w.tips) B.hit(o.unit, 999); B.run(3); const phase = w.fight.index, front = B.hit(w.unit, 3); B.ping(); const stun = w.stun(); B.park = [g.position.x - Math.sin(g.rotation.y) * 150, g.position.y, g.position.z - Math.cos(g.rotation.y) * 150]; B.run(0.1); const back = B.hit(w.unit, 999); B.run(1); const flies = w.fight.index; B.hit(w.unit, 999); B.run(3); return { name: w.name, body, phase, front, stun, back, flies, done: B.T.run.done }; });
+    check('deep: Professor Glove is soft at the fingertips, then only from behind while the sonar holds him', r.body === 0 && r.phase === 1 && r.front === 0 && r.stun > 0 && r.back > 0 && r.flies === 2 && r.done, r); await shot('deep-4-glove', [200, 260, 300], [0, 150, 0]);
+    await page.context().close();
+}
+
+const CHAINS = { bathroom, attic, workshop, kitchen, treehouse, classroom, fort, garden, planetarium, lake, deep: () => Promise.all([deep(), glove()]) }, only = process.argv.find(a => a.startsWith('--only='))?.slice(7).split(',');
 await Promise.all(Object.entries(CHAINS).filter(([place]) => !only || only.includes(place)).flatMap(([place, chain]) => [guard(`${place} mission`, mission(place, place === 'classroom' ? 2 : 3)), guard(`${place} chain`, chain())]));
 check('no page errors', !errors.length, errors.length ? errors.slice(0, 5) : undefined);
 await browser.close();

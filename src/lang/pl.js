@@ -8,7 +8,8 @@ import { MENUS } from './plMenus.js';
 import { NAMES } from './plNames.js';
 import { STORY } from './plStory.js';
 import { TOYBOX } from './plToybox.js';
+import { TOYBOX_POOL } from './plToyboxPool.js';
 import { SPACE } from './plToyboxSpace.js';
 import { WATER } from './plWater.js';
 
-export const PL = Object.freeze({ ...NAMES, ...STORY, ...TOYBOX, ...SPACE, ...WATER, ...GAME, ...MENUS, ...FLIGHT });
+export const PL = Object.freeze({ ...NAMES, ...STORY, ...TOYBOX, ...SPACE, ...TOYBOX_POOL, ...WATER, ...GAME, ...MENUS, ...FLIGHT });
