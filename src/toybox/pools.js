@@ -43,7 +43,7 @@ export const POOLS = {
     ],
     attic: [
         task('mice', 'seek', 40, 'Find the mice', 'Something scratches in the dark. Warmer means nearer', { what: 'mouse', at: up([[-560, 180, 170], [520, 124, 158], [346, 75, -92], [130, 99, -400], [-385, 4, 385], [-480, 134, -360]]) }),
-        task('birthday', 'candles', 60, 'Blow out the birthday candles', 'They are trick candles: they light themselves again', { what: 'candle', at: up([[-560, 176, 80], [130, 95, -400], [346, 71, -92], [430, 96, 340], [-385, 0, 385]]) }),
+        task('birthday', 'candles', 50, 'Blow out the birthday candles', 'They are trick candles: they light themselves again', { what: 'candle', at: up([[-560, 176, 80], [130, 95, -400], [346, 71, -92], [430, 96, 340]]) }),
         task('tins', 'knock', 45, 'Shoot down the old tins', 'Paint from three wallpapers ago', { what: 'tin', stacks: stacks([[-560, 176, 160, 3, Math.PI / 2], [140, 95, -403, 2], [570, 120, 158, 2]]) }),
     ],
     workshop: [
