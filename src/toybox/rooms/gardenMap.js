@@ -9,6 +9,7 @@
  */
 import { groundLevel } from '../../config.js';
 import { HARD, SOFT } from '../../sim/solids.js';
+import { POOLS } from '../pools.js';
 
 const F = groundLevel;
 const box = (id, x, y, z, w, h, d, more) => ({ k: 'box', id, min: [x - w / 2, F + y, z - d / 2], max: [x + w / 2, F + y + h, z + d / 2], m: HARD, hidden: true, ...more });
@@ -38,6 +39,7 @@ export const NIGHT_GARDEN = {
     starts: [[0, 270, 420, Math.PI], [-620, 330, -60, 1.3], [600, 330, -480, -0.9]].map(([x, y, z, a]) => [x, F + y, z, a]),
     stages: [
         { kind: 'call', points: 20, target: 60, why: 'A star is playing a tune. Play it back on the bottles: shoot them, or fly into them' },
+        { extra: POOLS.garden },
         { kind: 'herd', points: 35, target: 70, why: 'Somebody has heard you. And they have come for the cows' },
         { kind: 'boss', points: 45, target: 100, why: 'Each cow they carried off means one more lamp to shoot out', boss: { kind: 'mother' } },
     ],

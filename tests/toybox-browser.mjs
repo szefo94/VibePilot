@@ -188,7 +188,7 @@ async function switches() {
     const r = await debug(page, `async T => {
         const [{ simulate }, { plane }, { state }, { trigger }, { _gameOverPos }] = await Promise.all(['game/simulation.js', 'player/plane.js', 'state.js', 'toybox/triggers.js', 'player/camera.js'].map(m => import('/src/' + m)));
         const go = (at, n = 1) => { plane.position.copy(at); state.speed = 0.02; simulate(1); for (let i = 1; i < n; i++) simulate(1); }, V = THREE.Vector3, note = () => T.stage().note();
-        const { items, to } = T.map.stages[0], out = {};
+        const { items, to } = T.list[0], out = {};
         go(new V(...items[0]), 2); out.held = note();
         state._playerDown = true; T.run.down = 0.05; _gameOverPos.copy(plane.position); for (let i = 0; i < 6; i++) simulate(1); // a wreck loses it
         out.lost = note();
@@ -217,7 +217,7 @@ async function layout(tag, context, place) {
     const page = await open(`toybox=${place}&seed=5&autostart&invulnerable`, { context });
     await page.evaluate(() => localStorage.setItem('vibepilot_first_flight', '1'));
     // To the boss at once: the fullest screen a mission has
-    await debug(page, 'T => { while (T.run.task < T.map.stages.length - 1) T.skip(); }');
+    await debug(page, 'T => { while (T.run.task < T.list.length - 1) T.skip(); }');
     await page.click('#first-flight-hint button', { timeout: 2000 }).catch(() => {});
     await wait(3200);
     const rects = await page.evaluate(() => Object.fromEntries(['#toybox-hud', '#boss-frame', '#ammo-hud', '#minimap-container', '#touch-controls [data-tap="missile"]', '#touch-controls [data-tap="bomb"]'].map(s => { const el = document.querySelector(s), r = el?.getBoundingClientRect(); return [s, r && r.width && getComputedStyle(el).display !== 'none' ? { left: r.left, right: r.right, top: r.top, bottom: r.bottom } : null]; })));

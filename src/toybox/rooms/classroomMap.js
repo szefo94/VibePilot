@@ -11,6 +11,7 @@
  */
 import { groundLevel } from '../../config.js';
 import { HARD, SOFT } from '../../sim/solids.js';
+import { POOLS } from '../pools.js';
 
 const F = groundLevel;
 const box = (id, x, y, z, w, h, d, more) => ({ k: 'box', id, min: [x - w / 2, F + y, z - d / 2], max: [x + w / 2, F + y + h, z + d / 2], m: HARD, hidden: true, ...more });
@@ -34,6 +35,7 @@ export const CLASSROOM = {
     sky: { fogDensity: 0.0001, horizon: 0xdcecf5, background: 0xdcecf5, light: { ambient: 0.27, hemi: [0xf4f8fc, 0x8c8272, 0.66], sun: [0xfff0d4, 0.7], sunDir: [0.72, 0.5, 0.1] } },
     starts: [[0, 400, 60, Math.PI], [-470, 440, 330, 2.4], [470, 440, 300, -2.4]].map(([x, y, z, a]) => [x, F + y, z, a]),
     stages: [
+        { extra: POOLS.classroom },
         { kind: 'race', points: 45, target: 115, why: 'The bell starts it: two laps through the hoops. Your time says how thick the globe\'s crust is' },
         { kind: 'boss', points: 55, target: 115, why: 'Crust, mantle, core: from the outside in', boss: { kind: 'globe' } },
     ],

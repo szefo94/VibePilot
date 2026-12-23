@@ -75,7 +75,7 @@ export function banner(title, sub = '') {
 }
 
 /** r: { place, stars, points, seconds, rows: [[label, detail, points]], record, starsUp, best, next: { name, go } | null } */
-export function showResults({ place, stars, points, seconds, rows, record, next }) {
+export function showResults({ place, stars, points, seconds, rows, record, next, cap }) {
     const el = make('toybox-results', `
         <h2 id="toybox-results-title"></h2>
         <div class="tb-final" role="img" aria-label="${stars} of 3 stars">${[0, 1, 2].map(i => `<i class="${i < stars ? 'on' : ''}" style="--i:${i}">★</i>`).join('')}</div>
@@ -95,7 +95,7 @@ export function showResults({ place, stars, points, seconds, rows, record, next 
         const line = el.querySelector('tbody').insertRow();
         row.forEach(v => { line.insertCell().textContent = tr(v); });
     }
-    el.querySelector('.menu-hint').textContent = stars === 3 ? tr('All three stars!') : tr`${stars === 1 ? tr`★★ from ${STARS.two}` : tr`★★★ from ${STARS.three}`} points · ★★★ only within five minutes`;
+    el.querySelector('.menu-hint').textContent = stars === 3 ? tr('All three stars!') : tr`${stars === 1 ? tr`★★ from ${STARS.two}` : tr`★★★ from ${STARS.three}`} points · ★★★ only within ${clock(cap)}`;
     const nextBtn = el.querySelector('.tb-next');
     if (next) { nextBtn.hidden = false; nextBtn.textContent = tr`Next: ${next.name}`; nextBtn.addEventListener('click', next.go); }
     (next && stars > 1 ? nextBtn : el.querySelector('[data-action="restart"]')).focus();

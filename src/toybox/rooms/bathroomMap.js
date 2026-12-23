@@ -5,6 +5,7 @@
  */
 import { groundLevel } from '../../config.js';
 import { HARD, SOFT } from '../../sim/solids.js';
+import { POOLS } from '../pools.js';
 
 const F = groundLevel;
 const box = (id, x, y, z, w, h, d, more) => ({ k: 'box', id, min: [x - w / 2, F + y, z - d / 2], max: [x + w / 2, F + y + h, z + d / 2], m: HARD, hidden: true, ...more });
@@ -32,6 +33,7 @@ export const BATHROOM = {
     sky: { fogDensity: 0.0001, horizon: 0xd9ece6, background: 0xd9ece6, light: { ambient: 0.24, hemi: [0xfdf6e4, 0x8ab0ae, 0.52], sun: [0xffeccb, 0.85], sunDir: [-0.38, 0.7, 0.42] } },
     starts: [[0, 330, -480, 0], [-420, 380, -120, 1.2], [430, 420, -330, -0.7]].map(([x, y, z, a]) => [x, F + y, z, a]),
     stages: [
+        { extra: POOLS.bathroom },
         { kind: 'taps', points: 20, target: 45, why: 'The pirates are stranded: they fight when they float. Shoot the wheels' },
         { kind: 'fleet', points: 40, target: 70, why: 'They hide in the foam. The shower lever rinses it off' },
         { kind: 'boss', points: 40, target: 100, why: 'Rubber throws bullets back: her guns first', boss: { kind: 'duck' } },

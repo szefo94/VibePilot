@@ -18,7 +18,7 @@
 import { onLanguage, tr } from '../core/i18n.js';
 import { onSettingChange, setSetting, settings } from '../core/settings.js';
 import { offBackGuard } from '../game/session.js';
-import { PLACES, bestOf, placeOf, totalStars } from '../toybox/catalog.js';
+import { PLACES, bestOf, placeOf, planOf, totalStars } from '../toybox/catalog.js';
 import { ARCS, PARTS } from '../game/questData.js';
 import { chooseChapter, storyStatus } from '../game/quests.js';
 import { mapName } from './mapPicker.js';
@@ -43,7 +43,7 @@ const MODES = [
     { id: 'conquest', label: 'Conquest', hint: 'Take the hostile bases one by one', maps: ['islands'] },
     { id: 'plot', label: 'Plot', tag: 'Freaky mode', hint: 'A story in ten chapters · each one ends with a giant boss', maps: ['islands'] },
     { id: 'free', label: 'Free flight', hint: 'No enemies · fly around the room', maps: ['bedroom'] },
-    { id: 'mission', label: 'Mission', get hint() { return PLACE.steps.map(step => tr(step)).join(' → '); }, maps: ['toybox'] },
+    { id: 'mission', label: 'Mission', get hint() { return planOf(PLACE).map(step => tr(step)).join(' → '); }, maps: ['toybox'] },
     { id: 'tdm', online: true, label: 'Team deathmatch', hint: 'Red vs Blue · bots fill the teams', maps: ['islands'] },
     { id: 'ctf', online: true, label: 'Capture the flag', hint: 'Bring the enemy flag home · bots fill the teams', maps: ['islands'] },
     { id: 'coop', online: true, label: 'Co-op', hint: 'Waves of bots · a shared pool · a boss at the end', maps: ['islands'] },

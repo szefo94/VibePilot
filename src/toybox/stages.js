@@ -7,6 +7,7 @@
  *     done()        is it finished?                         goal()   the point to go for, or null
  *     fight()       is that point to be shot at (true) or to be flown through?        count(), note()   for the HUD
  *     units()       the hostile units it put out            boss     the boss, in a boss fight
+ *     quiet()       true: the HUD's pointer keeps its secret for now
  *     linger(dt, s) goes on after the stage is over (what it left lying about), and end() clears up: all but step, done and goal optional
  *
  *   collect   fly along a trail: { at, coins, spare }: so many may be missed, no turning back for a single one
@@ -15,7 +16,7 @@
  *   deliver   take the things lying at { items } one by one to { to: { at, r, slots } }; the last one lights { screen }
  *   fight     shoot them all: { targets } (toys.js spawnTargets)
  *   boss      { boss } (bosses.js)
- * A room in a file of its own can bring more kinds and bosses: rooms.js.
+ * More kinds, for the tasks that are drawn (draw.js), are in tasks.js; a room in a file of its own can bring its own, and bosses: rooms.js.
  */
 import { _playCollectGreen, _playKeyClick, playRebirth } from '../audio.js';
 import { groundLevel } from '../config.js';
@@ -131,8 +132,8 @@ function pop({ at, need = at.length, reach = 32 }) {
     };
 }
 
-function deliver({ items, to, screen, what = 'cartridge', where = 'console' }) {
-    const things = vectors(items).map((v, i) => { const mesh = cartridgeModel(i); mesh.scale.setScalar(1.1); mesh.material.emissive.set(0x33333a); return cargo(mesh, v); });
+function deliver({ items, to, screen, what = 'cartridge', where = 'console', make = cartridgeModel }) {
+    const things = vectors(items).map((v, i) => { const mesh = make(i); mesh.scale.setScalar(1.1); mesh.material.emissive.set(0x33333a); return cargo(mesh, v); });
     let n = 0, t = 0;
     const held = () => things.find(c => c.held), slot = trigger({ at: new THREE.Vector3(...to.at), r: to.r ?? 42, label: where, onSet() {
         const c = held(); c.place(_v.set(...to.slots[n]), to.ry ?? 0); n++; playRebirth(); heal(20);

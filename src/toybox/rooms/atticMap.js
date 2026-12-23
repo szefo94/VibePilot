@@ -6,6 +6,7 @@
  */
 import { groundLevel } from '../../config.js';
 import { HARD, SOFT } from '../../sim/solids.js';
+import { POOLS } from '../pools.js';
 
 const F = groundLevel;
 const box = (id, x, y, z, w, h, d, more) => ({ k: 'box', id, min: [x - w / 2, F + y, z - d / 2], max: [x + w / 2, F + y + h, z + d / 2], m: HARD, hidden: true, ...more });
@@ -46,6 +47,7 @@ export const ATTIC_MAP = {
     stages: [
         { kind: 'fuses', points: 20, target: 45, why: 'The storm blew the fuse. The lightning shows where the spare one lies' },
         { kind: 'lamps', points: 35, target: 75, why: 'Fly through the pull cords. Light brings the moths, and they smother it' },
+        { extra: POOLS.attic },
         { kind: 'boss', points: 45, target: 105, why: 'In the dark nothing hurts him. Lure him to a lamp', boss: { kind: 'bat' } },
     ],
     toys: [[-640, 356, -160], [-440, 50, -90], [600, 44, 400]].map(([x, y, z]) => [x, F + y, z]),
