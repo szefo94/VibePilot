@@ -47,7 +47,7 @@ async function pool(place) {
 }
 
 async function fly(place, { id, target, boss }) {
-    if (place === 'rug') return; // a tank needs its own driver: tests/toybox-tank-browser.mjs takes it through every draw
+    if (place === 'rug' || place === 'barn') return; // a tank needs its own driver: tests/toybox-tank-browser.mjs and toybox-barn-browser.mjs take it through every draw
     const page = await open(`toybox=${place}&seed=5&autostart&draw=${id}`);
     const at = await page.evaluate(`import('/src/toybox/index.js').then(({ _toyboxDebug: T }) => { const i = T.list.findIndex(s => s.id === '${id}'); while (T.run.task < i) T.skip(); return i; })`);
     if (shots) { await page.evaluate(() => window.__release()); await wait(6500); await page.screenshot({ path: `${shots}/${place}-${id}.png` }); await page.evaluate(() => { window.__hold = true; }); if (process.argv.includes('--look')) { await page.context().close(); return; } }

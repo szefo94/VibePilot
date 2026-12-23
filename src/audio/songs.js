@@ -22,6 +22,7 @@
  */
 import { fel, playground, treehouse } from './ancientSongs.js';
 import { belfry } from './belfrySong.js';
+import { barn } from './barnSong.js';
 import { cafe } from './cafeSongs.js';
 import { christmas } from './christmasSong.js';
 import { fair } from './fairSong.js';
@@ -300,7 +301,7 @@ const classroom = {
     ] },
 };
 
-export const SONGS = { aquarium, belfry, cafe, toyshop, fair, lake, deep, rug, kitchen, treehouse, classroom, fort, garden, planetarium, christmas, islands, workshop, room, sandbox, playground, gamer, bathroom, attic };
+export const SONGS = { aquarium, belfry, cafe, toyshop, fair, lake, deep, barn, rug, kitchen, treehouse, classroom, fort, garden, planetarium, christmas, islands, workshop, room, sandbox, playground, gamer, bathroom, attic };
 /** The song of a Toybox place; a new place without its own borrows the child's room until it has one. */
 export const songOf = place => (Object.hasOwn(SONGS, place) ? place : place === 'islands' ? 'islands' : 'room');
 /** The section for this moment: the place's own variant of it ('boss_general', 'under') if it has one, else `section`. */

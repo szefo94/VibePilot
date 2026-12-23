@@ -29,6 +29,7 @@ export const PLACES = Object.freeze([
     { id: 'garden', icon: '🛸', name: 'Garden under the stars', hint: 'Somebody up there is listening', steps: ['Play to the star', 'Save the cows', 'Down with the Mother Saucer'] },
     { id: 'planetarium', icon: '🪐', name: 'The planetarium', hint: 'A school trip to the stars', steps: ['Set the planets going', 'Weather the meteors', 'Put out Professor Nova'] },
     { id: 'rug', icon: '🪖', name: 'The road rug', hint: 'In a wind-up tank, for once', steps: ['Topple the dominoes', 'Take the town back', 'Turn the Crusher over'] },
+    { id: 'barn', icon: '🌾', name: 'Barn at harvest', hint: 'By tank: bales to roll, grain to guard', steps: ['Out of the straw maze', 'Bring the grain in', 'Stop the Bison'] },
     { id: 'lake', icon: '⛵', name: 'The lake jetty', hint: 'Under the water, on it and over it', steps: ['Dive for the lost parts', 'Tow the seaplane out', 'Reel in the Wobbler'] },
     { id: 'deep', icon: '🐙', name: 'The deep', hint: 'It is only dark down there', steps: ['Bring the lost toys home', 'Wake the swan\'s searchlight', 'Outshine Madame Lantern'] },
     { id: 'christmas', icon: '🎄', name: 'Christmas Eve', hint: 'By helicopter, with a hook and a bucket', steps: ['Rescue the gingerbread people', 'Put out the wreath', 'Hang up the first star', 'Crack General Nut'] },
