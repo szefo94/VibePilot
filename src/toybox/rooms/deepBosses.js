@@ -93,7 +93,7 @@ export function spawnLady(deep) {
 }
 
 // --- Professor Glove ---------------------------------------------------------------------------------------------------------
-const TIP = 75, VALVE = 500, FLIGHT = 200;
+const TIP = 75, VALVE = 400, FLIGHT = 200;
 export function spawnGlove(deep) {
     inked(); const { group, monocle, valve, fingers } = M.glove(), G = M.GLOVE; group.scale.setScalar(1.25); dress(group); shapeOf(group); group.position.set(0, F + 90, -300);
     let t = 0, rise = 0, wait = 160, lash = -1, reach = 0, stun = 0, deaf = 0, path = 0, puff = 0, warned = 0; const v = new THREE.Vector3(), limp = fingers.map(() => 0), dir = new THREE.Vector3(), q = new THREE.Quaternion(), tail = new THREE.Vector3();
@@ -113,7 +113,7 @@ export function spawnGlove(deep) {
     }, think(au, dt) {
         const s = dt / TARGET_FPS, i = fight.index; t += s; stun = Math.max(0, stun - s); deaf = Math.max(0, deaf - s);
         if (rise < 1) { rise = Math.min(1, rise + s / 2.4); group.position.y = F + 90 + 170 * ease(rise); group.rotation.y = toPlayer(group); wave(s); seat(); if (rise >= 1) playBossRoar(); return; }
-        if (sonar.passes(group.position) && !deaf && i === 1) { stun = 10; deaf = 12; playScreech('squid'); banner('His poor ears!', 'He cannot turn: get behind him'); burst(group.position, 16, { color: [0.4, 1, 0.9], v: 80, glow: 1 }); }
+        if (sonar.passes(group.position) && !deaf && i === 1) { stun = 11; deaf = 12; playScreech('squid'); banner('His poor ears!', 'He cannot turn: get behind him'); burst(group.position, 16, { color: [0.4, 1, 0.9], v: 80, glow: 1 }); }
         if (i === 2) { rocket(s, dt); wave(s); seat(); return; }
         _w.set(Math.sin(t * 0.22) * 190, F + 250 + 30 * Math.sin(t * 0.6), Math.cos(t * 0.17) * 170); if (!stun) { _v.subVectors(_w, group.position); const d = _v.length(); _v.multiplyScalar(Math.min(0.6, d * 0.02) / Math.max(1, d)); v.lerp(_v, 0.04 * dt); group.position.addScaledVector(v, dt); group.rotation.y = turnBy(group.rotation.y, toPlayer(group), (i ? 0.034 : 0.022) * dt); } group.rotation.z = stun ? Math.sin(t * 14) * 0.08 : Math.sin(t * 0.8) * 0.06; monocle.position.y = 14 - (stun ? 26 * clamp01(stun) : 0);
         if (i === 0) { if (lash >= 0) { reach = near(reach, wait > 0 ? 1 : 0, 0.028 * dt); wait -= dt; if (reach > 0.85 && tips[lash].alive && tips[lash].at.distanceTo(plane.position) < 40 && !state._playerDown) { damagePlayer(10, group.position); bubbles(plane.position, 12); wait = 0; } if (wait <= 0 && reach < 0.05) { lash = -1; wait = 100; } } else if ((wait -= dt) <= 0) { const o = nearest(tips); if (o && sees(group.position, 330)) { lash = tips.indexOf(o); wait = 85; } else if (sees(group.position, 460)) { squirt(3); wait = 130; } else wait = 25; } }

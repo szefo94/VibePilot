@@ -90,7 +90,7 @@ const sub = {
     use: action => (action === 'bomb' ? (sonar.ping(), true) : action === 'flares' || action === 'napalm'),
     ammo: { gun: { max: 40, reload: 1.6 * TARGET_FPS }, missile: { max: 2, reload: 6 * TARGET_FPS }, bomb: { max: 1, reload: SONAR.wait } },
     names: { gun: 'CORK', missile: 'TORP', bomb: 'SONAR' },
-    keys: [['throttleUp throttleDown', 'Ahead / astern'], ['Mouse', 'Look where to go'], ['yawLeft yawRight', 'Turn left / right'], ['pitchUp pitchDown', 'Up / down'], ['fire', 'Cork gun'], ['missile', 'Torpedo'], ['bomb', 'Sonar: shows what is hidden']],
+    keys: [['throttleUp throttleDown', 'Ahead / astern'], ['Mouse', 'Look where to go'], ['pitchUp pitchDown', 'Up / down'], ['fire', 'Cork gun'], ['bomb', 'Sonar: shows what is hidden'], ['missile', 'Torpedo'], ['yawLeft yawRight', 'Turn left / right']],
     touchHint: ['Stick: turn, up and down', 'Hold GO to swim ahead', 'SONAR shows what is hidden'], padHint: ['Left stick: turn, up and down', 'Right stick up: ahead', 'Bomb button: sonar'],
     labels: { shoot: 'CORK', missile: 'TORP', bomb: 'SONAR', boost: 'GO' },
     sound: { wave: 'triangle', hz: [46, 78], cut: [240, 620], beat: [5, 13], depth: 0.6, gain: [0.05, 0.13] },

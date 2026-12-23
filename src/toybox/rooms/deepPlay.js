@@ -29,7 +29,7 @@ import { WATER, bubbles, dive, dress } from './waterKit.js';
 
 const F = groundLevel, AMBER = [1, 0.76, 0.4], COLD = [0.7, 0.9, 1], EYE = [1, 0.85, 0.35], HALF = 0.42; // the lamp's cone, radians either side
 const _p = new THREE.Vector3(), _d = new THREE.Vector3(), _v = new THREE.Vector3(), _w = new THREE.Vector3();
-const DARK = new THREE.Color(0x031018), DUSK = new THREE.Color(0x0f4654), _c = new THREE.Color();
+const DARK = new THREE.Color(0x05181f), DUSK = new THREE.Color(0x0f4654), _c = new THREE.Color();
 
 export function createDeep(scene) {
     lid(F + DEEP.lid);
@@ -40,7 +40,7 @@ export function createDeep(scene) {
     const wheel = add(dress(M.wheel()), V(DEEP.wheel)), eye = add(new THREE.Group(), V(DEEP.eye)), pane = M.glass(); eye.add(dress(M.lampEye()), pane); pane.material.emissive.set(0xffe9a8); pane.material.emissiveIntensity = 0;
     const ray = M.cone(16, 78, 820, 0xffeeb0, 0.3); eye.add(ray); ray.visible = false; const target = V(DEEP.beam); eye.lookAt(target); wheel.userData.noHit = true;
     const watchers = Array.from({ length: 7 }, (_, i) => ({ at: new THREE.Vector3(), t: i * 1.3, gap: 5 + 5 * pick(i) }));
-    let t = 0, light = 0.12, want = 0.12, dark = 0, shade = 0, spin = 0.1, power = 0; const boss = { at: new THREE.Vector3(), k: 0 };
+    let t = 0, light = 0.2, want = 0.2, dark = 0, shade = 0, spin = 0.1, power = 0; const boss = { at: new THREE.Vector3(), k: 0 };
     const under = { color: 0, density: 0 };
     const deep = {
         posts, scares, get light() { return light * (1 - shade); }, more(k) { want = Math.min(1, want + k); }, dim(k) { dark = k; }, lamp(p, k) { boss.k = k; if (p) boss.at.copy(p); },
@@ -54,7 +54,7 @@ export function createDeep(scene) {
         },
         step(s) {
             t += s; const dt = s * TARGET_FPS; light = near(light, want, 0.007 * dt); shade = near(shade, dark, 0.012 * dt); const L = light * (1 - shade);
-            _c.copy(DARK).lerp(DUSK, L * 0.85); under.color = _c; under.density = 0.0054 - 0.0030 * L; dive(under, under); WATER.dark = 0.27 + 0.4 * L;
+            _c.copy(DARK).lerp(DUSK, L * 0.85); under.color = _c; under.density = 0.0042 - 0.0019 * L; dive(under, under); WATER.dark = 0.64 + 0.3 * L;
             // The lamp on the submarine's nose, its cone, what drifts in it
             const on = !!vehicle() && !state._playerDown; beam.visible = on; if (on) { sight(_p, _d); _p.copy(plane.position); beam.position.copy(_p).addScaledVector(_d, 14); beam.lookAt(_w.copy(beam.position).add(_d)); WATER.torch(beam.position, _d, 1); for (let i = 0; i < 2; i++) if (Math.random() < s * 26) { const k = rnd(24, 200), r = k * 0.4; emit(PUFF, beam.position.x + _d.x * k + rnd(-r, r), beam.position.y + _d.y * k + rnd(-r, r), beam.position.z + _d.z * k + rnd(-r, r), { vx: rnd(-3, 3), vy: rnd(-5, 1), vz: rnd(-3, 3), life: 2.4, s0: 0.5, s1: 0.9, color: COLD, a: 0.7, glow: 0.7 }); } } else WATER.torch(_p, _d.set(0, 0, 1), 0);
             WATER.ping(sonar.at ?? _p, sonar.r, sonar.running ? 1 - sonar.r / SONAR.reach : 0);
