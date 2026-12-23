@@ -122,6 +122,7 @@ export function _playGunShot() {
 const TOY_GUN = {
     cork(t, k) { burst(t, 'bandpass', 1500 * k, 420 * k, 1.6, 0.16, 0.045); return sweep(t, 'sine', 640 * k, 210 * k, 0.045, 0.2, 0.08); },
     ray(t, k) { sweep(t, 'square', 1750 * k, 260 * k, 0.11, 0.045, 0.13); return sweep(t, 'triangle', 2300 * k, 330 * k, 0.12, 0.13, 0.14); },
+    spit(t, k) { burst(t, 'lowpass', 1500 * k, 260 * k, 0.6, 0.24, 0.13); return sweep(t, 'sawtooth', 300 * k, 90 * k, 0.1, 0.06, 0.14); }, // a gob of cold fire
     glass(t, k) { sweep(t, 'sine', 1320 * k, 880 * k, 0.07, 0.13, 0.1); return sweep(t + 0.028, 'triangle', 1980 * k, 990 * k, 0.07, 0.07, 0.1); },
 };
 export function _playToyGun(kind) { play(t => TOY_GUN[kind](t, fxRange(0.93, 1.07))); }
@@ -352,6 +353,31 @@ export function playThunder(vol = 1) {
     counted('thunder');
     play(t => { heldNoise(t, 0.35, vol, 'lowpass', 1600, 500, 0.5, 0.22); return heldNoise(t + 0.15, 2.6, vol, 'lowpass', 240, 70, 0.6, 0.5); });
 }
+/** One beat of a pair of great leather wings (toybox/crafts/wyvern.js). */
+export function playWingbeat(vol = 1) {
+    counted('wingbeat');
+    play(t => { const k = fxRange(0.9, 1.1); sweep(t, 'sine', 92 * k, 44, 0.16, 0.1 * vol, 0.22); burst(t, 'bandpass', 240 * k, 620 * k, 0.7, 0.16 * vol, 0.24); return burst(t + 0.05, 'bandpass', 900 * k, 300, 0.8, 0.05 * vol, 0.2); });
+}
+/** The shriek of the Ashen Rider: two voices that slide past each other, and a cold breath under them. */
+export function playShriek(vol = 1) {
+    counted('shriek');
+    play(t => {
+        duckMusic(0.6, t); let last = null;
+        for (const [f, d, pan] of [[1480, 1.5, -0.3], [1570, 1.42, 0.3], [740, 1.3, 0]]) { const o = ctx.createOscillator(), q = ctx.createBiquadFilter(), g = ctx.createGain(), p = ctx.createStereoPanner?.() ?? ctx.createGain(); if (p.pan) p.pan.value = pan; o.type = 'sawtooth'; o.frequency.setValueAtTime(f * 0.6, t); o.frequency.exponentialRampToValueAtTime(f * 1.25, t + 0.22); o.frequency.linearRampToValueAtTime(f * 1.1, t + 0.8); o.frequency.exponentialRampToValueAtTime(f * 0.45, t + d); q.type = 'bandpass'; q.frequency.value = 2100; q.Q.value = 0.8; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.11 * vol, t + 0.09); g.gain.setValueAtTime(0.11 * vol, t + 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(q); q.connect(g); g.connect(p); p.connect(master); o.start(t); o.stop(t + d); last ??= o; }
+        heldNoise(t, 1.2, vol, 'bandpass', 1400, 3200, 1.6, 0.07); return last;
+    });
+}
+/** A great bronze bell (toybox/rooms/whitebellPlay.js): its partials, each with a slow beat. */
+export function playGreatBell(vol = 1, hz = 98) {
+    counted('greatBell');
+    play(t => { let last = null; for (const [k, a, d] of [[0.5, 0.5, 5], [1, 1, 4], [1.19, 0.6, 3], [1.5, 0.4, 2.4], [2, 0.7, 2.6], [2.74, 0.35, 1.4], [4.07, 0.2, 0.8]]) for (const w of [1, 1.004]) last = sweep(t, 'sine', hz * k * w, hz * k * w * 0.999, d, 0.09 * a * vol, d); burst(t, 'bandpass', 2400, 900, 1, 0.08 * vol, 0.07); return last; });
+}
+/** Wood and iron on a gate, or stone on stone. */
+export function playThud(vol = 1) {
+    counted('thud');
+    play(t => { burst(t, 'lowpass', 900, 90, 0.7, 0.5 * vol, 0.4); burst(t + 0.02, 'bandpass', 1900, 500, 1.2, 0.1 * vol, 0.12); return sweep(t, 'sine', 110, 34, 0.22, 0.6 * vol, 0.55); });
+}
+
 /** The phoenix's nova: a rising whoosh as the ring of fire bursts out. */
 export function playNova(vol = 1) {
     counted('nova');

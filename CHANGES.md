@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Toybox: The siege of Whitebell, where the wicked have to win
+- **A new place** (`?toybox=whitebell`): high fantasy seen from the other side. You are the Ashen Rider on a wyvern, over a white city on five terraces and the host that has come for it.
+- **Each thing done is what the next one needs.** Beacons: the beat of the wings puts them out, while torch-bearers ride to light the next; one that burns too long calls a falcon rider to the last fight. By lot, wake four war drums (the ram is pulled a third faster) or burn four banners (the trebuchets tire). Then the ram: trebuchets, the chains of the drawbridge, five blows at the gate against knights and boiling pitch. It can be lost; only that stage begins again.
+- **The First King**, a statue that stands over the city from the first second, in four phases: three lamps that feed him, three clasps of his shield, the bell tower he must be lured into striking twice, and his stone heart.
+- **The Shriek** (flare key, a button of its own on a phone): whoever is near loses his nerve for four seconds. Any craft may have such a cry (`cry` in `src/player/craft.js`).
+- **Music:** the city's hymn for horn, voice, harp and bells, with the host's march coming up from under it; the same hymn in minor for the king (`src/audio/whitebellSong.js`). All melodies, names and texts are original.
+- `npm run test:toybox-whitebell`: the chain by hand, the king's phases, a phone, and whole missions by the scripted pilot.
+
 ### Feedback from inside the game
 - **Key U stops the game and asks what should change** (`src/feedback/`), also from the pause menu, the mission's results and a ✎ button on a phone. Place, stage, craft, position, the address that opens the same map again and a picture with the displays on it are added by themselves.
 - **With the local server (`npm run serve`) a remark is saved** as a Markdown file and a JPEG in `feedback/`, which is not in git (`scripts/feedback.mjs`). Anywhere else, GitHub Pages included, it is copied for pasting into a chat, and the picture is shared or saved.
