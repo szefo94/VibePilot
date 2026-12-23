@@ -33,8 +33,9 @@ export const BOOTH = Object.freeze({ w: 330, table: [290, 200, 170], bench: [120
 export const ORDERS = Object.freeze([[-660, 200, 230], [740, 200, -240], [-650, 200, -330]]);
 export const CHAIRS = Object.freeze([[-660, 436, Math.PI], [-452, 255, -Math.PI / 2], [-858, -330, Math.PI / 2], [-650, -536, 0], [-440, -810, -Math.PI / 2], [-846, -790, Math.PI / 2]]), CHAIR = Object.freeze({ seat: 112, r: 58 });
 export const STOOLS = Object.freeze([[390, 530], [530, 530]]), STOOL = Object.freeze({ r: 44, h: 156 });
-export const LAMPS = Object.freeze([[-320, 330], [-320, -300], [330, 330], [330, -300], [-660, 230], [-650, -330], [-640, -800]]);
-export const LAMP = Object.freeze({ y: 580, r: 44, h: 54 });
+/** [x, y of the rim, z]: every wire has its own length. Four over the aisle, one over each round table, two over the counter. */
+export const LAMPS = Object.freeze([[-320, 600, 330], [-320, 530, -300], [330, 560, 330], [330, 620, -300], [-660, 500, 230], [-650, 540, -330], [-640, 480, -800], [-250, 590, 610], [430, 545, 600]]);
+export const LAMP = Object.freeze({ r: 64, h: 80 });
 export const CARTON = Object.freeze({ x: -330, z: 470, w: 170, h: 84, d: 100, yaw: 0.16 });
 export const BOWLS = Object.freeze([[-200, 220], [330, 150], [-60, -130]]), BOWL = Object.freeze({ r: 42, h: 32 });
 
@@ -70,12 +71,12 @@ export const CAFE_MAP = {
             box('pastry', -340, COUNTER.h, 666, 180, 112, 104),
             ...TABLES.flatMap(({ x, z, r, h }, i) => [cyl(`table.${i}`, x, h - 12, z, r, 12), cyl(`table.${i}.leg`, x, 0, z, 16, h - 12), cyl(`table.${i}.foot`, x, 0, z, 60, 10)]),
             ...CHAIRS.map(chair), ...STOOLS.map(([x, z], i) => cyl(`stool.${i}`, x, 0, z, STOOL.r, STOOL.h)), ...BOOTHS.flatMap(booth),
-            ...LAMPS.map(([x, z], i) => cyl(`lamp.${i}`, x, LAMP.y, z, LAMP.r, LAMP.h)),
+            ...LAMPS.map(([x, y, z], i) => cyl(`lamp.${i}`, x, y, z, LAMP.r, LAMP.h)),
             box('duct', 640, HALL.h - 80, 0, 70, 70, 2 * HALL.z), turned('carton', CARTON.x, 0, CARTON.z, CARTON.w, CARTON.h, CARTON.d, CARTON.yaw, { m: SOFT }),
             cyl('barrel', 830, 0, 470, 62, 170), cyl('plant', -870, 0, 640, 44, 120), cyl('stand', -890, 0, -930, 34, 230),
         ],
     },
-    sky: { fogDensity: 0.0001, horizon: 0x5a3a26, background: 0x5a3a26, light: { ambient: 0.34, hemi: [0xffe6c4, 0x7a4a2c, 0.72], sun: [0xffd9a0, 1.15], sunDir: [-0.72, 0.6, 0.2] } },
+    sky: { fogDensity: 0.0001, horizon: 0x5a3a26, background: 0x5a3a26, light: { ambient: 0.27, hemi: [0xe9e6e2, 0x6a412a, 0.62], sun: [0xf4efe6, 1.05], sunDir: [-0.72, 0.6, 0.2] } },
     starts: [[60, 320, 60, 0], [-140, 360, -440, 0], [400, 320, -60, -0.6]].map(([x, y, z, a]) => [x, F + y, z, a]),
     stages: [
         { kind: 'coffee', points: 18, target: 100, why: 'Three orders are up. By air, on the hook, and do not bump the guests' },

@@ -6,6 +6,8 @@
 - **The hall is a third wider, almost half as long again, and higher:** 1920 by 2000 units, 780 high (was 1440 by 1360, 660).
 - **The barman can stand behind his counter:** the walk is 210 units wide (was 30), and open at its west end.
 - **Furniture people fit on:** round tables 300 across (was 190), chair seats 112 (was 62), booth benches 330 by 120 (was 230 by 62) at a table of 290 by 170. A third round table and two bar stools are new.
+- **Lamps:** wide copper domes on long wires, each at its own height, bright inside, with a pool of warm light below; two more over the counter.
+- **Windows:** tall arches set deep in the brick, thin black steel with a fan of panes on top, pale daylight that falls over the boards, plants on the sills. The room is dimmer and less orange for it.
 - Routes, pace of ants and Barista, reach of the turrets, star targets and time limits (ten minutes for the first star lost) follow the longer ways.
 
 ### Toybox: The brick restaurant, by helicopter, tank and jet
