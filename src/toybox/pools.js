@@ -17,6 +17,10 @@ export const SIZES = Object.freeze({
 });
 
 export const POOLS = {
+    lake: [
+        task('ducklings', 'seek', 45, 'Find the ducklings', 'Three of them have hidden among the reeds and the lilies. Warmer means nearer', { vehicle: 'boat', what: 'duckling', at: up([[-600, 326, 180], [500, 326, -290], [-150, 326, 380], [560, 326, 250], [-560, 326, -300], [330, 326, 560]]) }),
+        task('tins', 'knock', 45, 'Win at the lake\'s shooting gallery', 'Somebody has put tins on the islands. The water cannon will do', { vehicle: 'boat', stacks: stacks([[-650, 374, 460], [640, 368, 470], [16, 388, -400, 2]]) }),
+    ],
     room: [
         task('cans', 'knock', 45, 'Win at the shooting gallery', 'Somebody has built towers out of tins', { stacks: stacks([[-200, 74, 560], [100, 218, 530], [350, 150, -40, 2]]) }),
         task('mouse', 'chase', 30, 'Catch the wind-up mouse', 'It runs for as long as its spring is wound', { what: 'mouse', path: up([[0, 0, -150], [0, 0, 200], [200, 0, 400], [-140, 0, 400], [-170, 0, -150]]) }),

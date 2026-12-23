@@ -1,0 +1,93 @@
+/**
+ * Drives the vehicle in force (player/vehicle.js): what the pilot asks for, the step, the walls, the sight. (The camera: player/camera.js.)
+ *
+ *   input   { forward, turn, strafe, lift: −1…1, + is ahead, right, right, up;  mouseX, mouseY: radians the pilot has moved
+ *             the aim by since the last step, + is right and up (the mouse, and the right stick where it is free);
+ *             fire: the trigger is held }
+ *   sticks  'drive'   W S or ↑ ↓ ahead and back, A D or ← → turn · left stick the same, right stick aims · phone: the stick drives
+ *           'dive'    W S ahead and back, A D or ← → turn, ↑ ↓ lift · left stick turns and lifts, right stick goes ahead and back · phone: BOOST goes ahead
+ *           'hover'   W S ahead and back, A D turn, ← → sideways, ↑ ↓ lift · left stick ahead and sideways, right stick turns and lifts · phone: the stick
+ *                     goes ahead and turns
+ */
+import { settings } from '../core/settings.js';
+import { state } from '../state.js';
+import { camera } from '../core/scene.js';
+import { pullTrigger } from '../combat/weapons.js';
+import { onHook } from '../game/hooks.js';
+import { _gpAxes, _mouseLMB, keys } from '../input.js';
+import { inputMode } from '../controls/inputMode.js';
+import { roomHold, solidWorld } from '../world/solidWorld.js';
+import { plane, planePartBoxes } from './plane.js';
+import { hideJet, sight, vehicle } from './vehicle.js';
+
+const MOUSE = 0.0028, PAD_AIM = 0.032; // radians per pixel, and per frame at full stick
+const input = { forward: 0, turn: 0, strafe: 0, lift: 0, mouseX: 0, mouseY: 0, fire: false };
+const _p = new THREE.Vector3(), _d = new THREE.Vector3(), _n = new THREE.Vector3(), _at = new THREE.Vector3(), _hit = {};
+const unit = v => Math.max(-1, Math.min(1, v)), key = (plus, minus) => (keys[plus] ? 1 : 0) - (keys[minus] ? 1 : 0);
+
+function readInput(sticks, dt) {
+    const g = _gpAxes, phone = inputMode().kind === 'touch', gas = g.throttleUp - g.throttleDown, side = key('rollRight', 'rollLeft'), nose = key('pitchUp', 'pitchDown');
+    let aimX = 0, aimY = 0;
+    input.strafe = input.lift = 0;
+    input.forward = key('throttleUp', 'throttleDown'); input.turn = key('yawRight', 'yawLeft');
+    if (sticks === 'dive') {
+        input.forward += gas; input.turn += side + g.roll;
+        input.lift = nose * (settings.invertPitch ? -1 : 1) - g.pitch;
+    } else if (sticks === 'hover') {
+        input.lift = nose + gas; input.forward += g.push; input.strafe = side;
+        if (phone) input.turn += g.roll; else { input.strafe += g.roll; input.turn -= g.yaw; }
+    } else {
+        input.forward += nose + g.push; input.turn += side + g.roll;
+        if (phone) input.forward += gas; else { aimX = -g.yaw; aimY = gas; }
+    }
+    for (const k of ['forward', 'turn', 'strafe', 'lift']) input[k] = unit(input[k]);
+    const m = state._mouseMove, on = settings.mouseSteering ? MOUSE : 0;
+    input.mouseX = m.x * on + aimX * PAD_AIM * dt; input.mouseY = -m.y * on * (settings.invertPitch ? -1 : 1) + aimY * PAD_AIM * dt;
+    m.x = m.y = 0;
+    input.fire = !!(keys.fire || _mouseLMB || g.shoot);
+    return input;
+}
+
+/** Walls and furniture: out of them again, and what is left of the way goes along them. */
+function bump(v, solids, now) {
+    for (let round = 0; round < 3; round++) {
+        let deep = 0;
+        for (const [x, y, z, r] of v.points) {
+            _p.set(x, y, z).applyQuaternion(plane.quaternion).add(plane.position);
+            if (solids.hit(_p.x, _p.y, _p.z, r, now, _hit) !== 0 && _hit.depth > deep) { deep = _hit.depth; _n.set(_hit.nx, _hit.ny, _hit.nz); }
+        }
+        if (!deep) return;
+        plane.position.addScaledVector(_n, deep + 0.05);
+        const into = -v.velocity.dot(_n);
+        if (into > 0) { v.velocity.addScaledVector(_n, into); v.bumped?.(into, _n); }
+    }
+}
+
+/** One simulated step (player/flight.js). */
+export function drive(dt) {
+    const v = vehicle(), sw = solidWorld();
+    v.fly(dt, readInput(v.sticks, dt));
+    if (sw && !roomHold()) {
+        const { edge } = sw.arena, p = plane.position;
+        if (v.contact) v.contact(sw.solids, dt, sw.now()); else bump(v, sw.solids, sw.now());
+        if (edge) { p.x = Math.max(-edge.x, Math.min(edge.x, p.x)); p.z = Math.max(-edge.z, Math.min(edge.z, p.z)); if (edge.top != null) p.y = Math.min(edge.top, p.y); }
+    }
+    state.speed = v.velocity.length();
+    plane.updateMatrixWorld(true);
+    // One box round each of the first few spheres, for what is picked up by touch
+    planePartBoxes.forEach((b, i) => { const [x, y, z, r] = v.points[i % v.points.length]; b.min.copy(b.max.set(x, y, z).applyMatrix4(plane.matrixWorld)); b.expandByScalar(r); });
+    if (!input.fire || !v.use?.('fire')) pullTrigger(dt, input.fire);
+}
+
+// The sight: a ring where the gun points, for vehicles without a nose to look along
+const ring = Object.assign(document.createElement('div'), { id: 'vehicle-sight', hidden: true });
+document.body.appendChild(ring);
+onHook('frame', () => {
+    const v = vehicle();
+    hideJet();
+    ring.hidden = !v || v.sightAt === 0 || state._playerDown || state.isGameOver || state.isPaused;
+    if (ring.hidden) return;
+    sight(_at, _d); _at.addScaledVector(_d, v.sightAt ?? 260).project(camera);
+    ring.hidden = _at.z > 1;
+    ring.style.left = `${(_at.x + 1) * 50}%`; ring.style.top = `${(1 - _at.y) * 50}%`;
+});

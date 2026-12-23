@@ -9,6 +9,8 @@ import { KITCHEN } from '../src/toybox/rooms/kitchenMap.js';
 import { CLASSROOM } from '../src/toybox/rooms/classroomMap.js';
 import { LIVING_ROOM } from '../src/toybox/rooms/fortMap.js';
 import { NIGHT_GARDEN } from '../src/toybox/rooms/gardenMap.js';
+import { DEEP_MAP } from '../src/toybox/rooms/deepMap.js';
+import { LAKE_MAP } from '../src/toybox/rooms/lakeMap.js';
 import { PLANETARIUM } from '../src/toybox/rooms/planetariumMap.js';
 import { TREEHOUSE } from '../src/toybox/rooms/treehouseMap.js';
 import { PLACES } from '../src/toybox/catalog.js';
@@ -16,7 +18,7 @@ import { capsOf, drawStages, everyStage } from '../src/toybox/draw.js';
 import { SIZES } from '../src/toybox/pools.js';
 import { MIN_HARD_THICKNESS, createSolids } from '../src/sim/solids.js';
 
-const MAPS = { ...FIRST, bathroom: BATHROOM, attic: ATTIC_MAP, workshop: WORKSHOP, kitchen: KITCHEN, treehouse: TREEHOUSE, classroom: CLASSROOM, fort: LIVING_ROOM, garden: NIGHT_GARDEN, planetarium: PLANETARIUM }; // rooms in files of their own: their map is data without three.js
+const MAPS = { ...FIRST, bathroom: BATHROOM, attic: ATTIC_MAP, workshop: WORKSHOP, kitchen: KITCHEN, treehouse: TREEHOUSE, classroom: CLASSROOM, fort: LIVING_ROOM, garden: NIGHT_GARDEN, planetarium: PLANETARIUM, lake: LAKE_MAP, deep: DEEP_MAP }; // rooms in files of their own: their map is data without three.js
 let failures = 0;
 const check = (name, pass, detail) => { if (!pass) failures++; console.log(`${pass ? 'PASS' : 'FAIL'} ${name}${pass || detail === undefined ? '' : ` ${JSON.stringify(detail)}`}`); };
 const at = p => p.slice(0, 3).map(Math.round).join(',');
@@ -85,7 +87,7 @@ for (const [id, map] of Object.entries(MAPS)) {
         if (s.kind === 'chase') s.path.forEach((p, i) => { const q = s.path[(i + 1) % s.path.length]; look(clear(lift(p, h + 22), lift(q, h + 22), 22) && clear(lift(p, 22), lift(q, 22), 18), 'the way is blocked', p); });
         if (['bombs', 'candles', 'light', 'water'].includes(s.kind)) for (const p of s.at) { look(solid(p), 'nothing under it', p); look(tall(p, h + (s.kind === 'bombs' ? 150 : 50), 16), 'no air over it', p); }
         if (s.kind === 'catch') for (const p of s.at) look(clear(p, [p[0], arena.floor + 40, p[2]], 34), 'it falls on something', p);
-        if (s.kind === 'seek') for (const p of s.at) { look(solid(lift(p, -6)), 'nothing under it', p); look(free(lift(p, 24), 14), 'out of reach', p); }
+        if (s.kind === 'seek') for (const p of s.at) { look(s.vehicle === 'boat' || solid(lift(p, -6)), 'nothing under it', p); look(free(lift(p, 24), 14), 'out of reach', p); }
         if (s.kind === 'guard') { look(tall(s.at, 120, 16), 'no air over it', s.at); for (const p of s.from) look(clear(lift(p, 26), lift(s.at, 26), 18), 'the way is blocked', p); }
         check(`${id}: ${s.id}: everything stands where it can`, !wrong.length, wrong);
     }

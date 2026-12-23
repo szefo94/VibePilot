@@ -47,6 +47,7 @@ import { menuButtons, styleFor } from './controls/prompts.js';
 import { inputMode, notePadInput } from './controls/inputMode.js';
 import './ui/promptHints.js'; // hints and button names that follow the input in use
 import { ONLINE, arcade, throttleTop, toggleArcade } from './player/flightMode.js';
+import { vehicle } from './player/vehicle.js';
 
 // --- Input Handling ---
 /** One flag per held action (pitchUp … fire): true while a key bound to it is down. Every entry is false at rest. */
@@ -54,6 +55,8 @@ export const keys = Object.fromEntries(HELD_ACTIONS.map(action => [action, false
 const heldCodes = new Set(); // the keys that are down and drive a held action
 export let _mouseLMB = false; // left mouse button held — machinegun
 
+/** Is it the mouse's movement that steers, not where the cursor is? */
+const byMovement = () => arcade() || !!vehicle();
 const splashActive = () => !!document.getElementById('splash-screen');
 // Gameplay actions (weapons, spawns) are only accepted while actually flying
 const canAct = () => !state.isGameOver && !state.isPaused && !state.awaitingStart && !splashActive() && !settingsOpen();
@@ -106,7 +109,7 @@ function stepView(key, steps, delta) {
 }
 // One press of a key bound to a tap action (in flight only)
 const tapHandlers = {
-    laser: () => { aimingLaser.visible = !aimingLaser.visible; },
+    laser: () => { if (!vehicle()) aimingLaser.visible = !aimingLaser.visible; },
     bomb: () => tryDropBomb(),
     missile: () => tryFireMissile(),
     flares: () => tryDeployFlares(),
@@ -115,7 +118,7 @@ const tapHandlers = {
     bossSummon: () => { if (!spawnBoss()) showNotification('No boss can appear right now', false, { local: true }); }, // Freaky mode: summon a boss
     camera: () => stepView('cameraView', CAMERA_VIEWS, 1), // the next camera distance
     radar: () => stepView('radarRange', RADAR_RANGES, 1),  // the next radar range
-    flightModel: () => showNotification(ONLINE ? tr('Arcade flight is for single-player') : toggleArcade() ? tr('Flight: ARCADE') : tr('Flight: CLASSIC'), false, { local: true }),
+    flightModel: () => vehicle() || showNotification(ONLINE ? tr('Arcade flight is for single-player') : toggleArcade() ? tr('Flight: ARCADE') : tr('Flight: CLASSIC'), false, { local: true }),
     keyList: () => setSetting('showKeys', !settings.showKeys), // ui/firstFlightHint.js
 };
 
@@ -124,11 +127,11 @@ window.addEventListener('mousedown', e => {
     if (!canAct()) return;
     if (e.button === 0) _mouseLMB = true;
     if (e.button === 2) tryFireMissile();
-    if (arcade() && settings.mouseSteering) captureMouse();
+    if (byMovement() && settings.mouseSteering) captureMouse();
 });
 window.addEventListener('mouseup', e => { if (e.button === 0) _mouseLMB = false; });
 window.addEventListener('mousemove', e => {
-    if (arcade()) { state._mouseMove.x += e.movementX || 0; state._mouseMove.y += e.movementY || 0; }
+    if (byMovement()) { state._mouseMove.x += e.movementX || 0; state._mouseMove.y += e.movementY || 0; }
     state._mouseNDC.x = (e.clientX / window.innerWidth)  * 2 - 1;
     state._mouseNDC.y = -(e.clientY / window.innerHeight) * 2 + 1;
 });
@@ -138,7 +141,7 @@ function captureMouse() {
     if (document.pointerLockElement) return;
     try { document.body.requestPointerLock?.()?.catch?.(() => {}); } catch { /* refused: it steers all the same, up to the window's edge */ }
 }
-document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && arcade() && canAct()) togglePause(); });
+document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && byMovement() && canAct()) togglePause(); });
 // Losing focus never delivers keyup/mouseup — clear held input so nothing sticks
 window.addEventListener('blur', clearHeldInput);
 document.addEventListener('visibilitychange', () => { if (document.hidden) clearHeldInput(); });
@@ -208,11 +211,13 @@ document.addEventListener('keyup', e => release(codeOf(e)));
 
 // --- Gamepads ---
 // Continuous analog state read each frame: the active pad's layout (controls/padLayouts.js) plus the touch overlay
-export const _gpAxes = { pitch: 0, roll: 0, yaw: 0, throttleUp: 0, throttleDown: 0, shoot: false };
+// `push`: the stick that pitches, up = 1, whatever is inverted: for what drives and does not fly (player/drive.js)
+export const _gpAxes = { push: 0, pitch: 0, roll: 0, yaw: 0, throttleUp: 0, throttleDown: 0, shoot: false };
 /** Phone / tablet overlay (ui/touch.js) adds to the gamepad axes, so flight.js reads one set of analog inputs. */
 function addTouch() {
     updateTouchAxes();
     const c = v => Math.max(-1, Math.min(1, v));
+    _gpAxes.push = c(_gpAxes.push + touchAxes.push);
     _gpAxes.pitch = c(_gpAxes.pitch + touchAxes.pitch); _gpAxes.roll = c(_gpAxes.roll + touchAxes.roll); _gpAxes.yaw = c(_gpAxes.yaw + touchAxes.yaw);
     _gpAxes.throttleUp = Math.max(_gpAxes.throttleUp, touchAxes.throttleUp); _gpAxes.throttleDown = Math.max(_gpAxes.throttleDown, touchAxes.throttleDown);
     _gpAxes.shoot = _gpAxes.shoot || touchAxes.shoot;
@@ -302,10 +307,10 @@ window.addEventListener('gamepaddisconnected', e => {
 export function _activePad() { return active; }
 
 export function pollGamepad() {
-    if (document.pointerLockElement && !(arcade() && canAct())) document.exitPointerLock();
+    if (document.pointerLockElement && !(byMovement() && canAct())) document.exitPointerLock();
     const gp = pickActivePad(readPads(), padMemo);
     if (!gp) {
-        _gpAxes.pitch = _gpAxes.roll = _gpAxes.yaw = _gpAxes.throttleUp = _gpAxes.throttleDown = 0; _gpAxes.shoot = false;
+        _gpAxes.push = _gpAxes.pitch = _gpAxes.roll = _gpAxes.yaw = _gpAxes.throttleUp = _gpAxes.throttleDown = 0; _gpAxes.shoot = false;
         addTouch();
         if (active) { active = null; _gpPrev.length = 0; setActivePadInfo(null); }
         return;
@@ -320,7 +325,8 @@ export function pollGamepad() {
     if (padUsed(gp, tune.deadzone)) notePadInput(kind.family, kind.deck, kind.single); // prompts follow the input in use
     // One Joy-Con holds a cruise speed by itself — but only while it is what the pilot flies with: connected and
     // put down, it would take the throttle from the keyboard (no speed → no automatic throttle)
-    padAxes(gp, layout, tune, kind.single && inputMode().kind !== 'pad' ? NaN : state.speed, throttleTop(), _gpAxes);
+    padAxes(gp, layout, tune, (kind.single && inputMode().kind !== 'pad') || vehicle() ? NaN : state.speed, throttleTop(), _gpAxes);
+    _gpAxes.push = _gpAxes.pitch * (tune.invertPitch ? 1 : -1) || 0;
     addTouch();
     // One-shot actions — fire only on button press (not while held)
     const buttons = PAD_BUTTONS[layout];

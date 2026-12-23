@@ -6,6 +6,8 @@ import { enemyArrow, groundTargetArrow, markerArrow, plane } from '../player/pla
 import { _rotFwd } from '../player/wingTrails.js';
 import { enemies, groundUnits, markers } from '../entities/registry.js';
 import { groundUnitWorldPos } from '../combat/damage.js';
+import { onBoard } from '../player/vehicle.js';
+import { tr } from '../core/i18n.js';
 
 // HUD nearest-enemy cache — recomputed every 6 frames (~10 fps at 60 fps) (§3.1)
 let _hudEnemyFrame = 0, _hudNearestEnemy = null, _hudNearestEnemyDist = Infinity;
@@ -54,6 +56,14 @@ function updateAmmoBar(barEl, statusEl, ammo, maxAmmo, reloadTimer, barColor, st
     statusEl.textContent = ammo <= 0 ? (reloadTimer / TARGET_FPS).toFixed(1) + 's' : ammo + '/' + maxAmmo;
     statusEl.style.color = ammo <= 0 ? 'var(--hud-red)' : statusColor;
 }
+// A vehicle's weapons have names of their own (player/vehicle.js `names`), and no row when it has none
+const ROWS = [['gun', gunBarEl], ['bomb', bombBarEl], ['missile', missileBarEl], ['flare', flareBarEl], ['napalm', napalmBarEl]].map(([weapon, bar]) => ({ weapon, row: bar.closest('.ammo-row'), label: bar.closest('.ammo-row').querySelector('.ammo-label'), jet: '' }));
+onBoard(v => { for (const r of ROWS) {
+    r.jet ||= r.label.textContent;
+    const name = v ? v.names?.[r.weapon] : r.jet;
+    r.row.hidden = !name;
+    if (name) r.label.textContent = v ? tr(name) : name;
+} });
 function updateAmmoHUD() {
     // Gun: three-threshold colour
     const gunColor = state._emptyClipFlash > 0 ? 'var(--hud-red)' : state.gunAmmo < state.gunMaxAmmo * 0.25 ? 'var(--hud-red)' : state.gunAmmo < state.gunMaxAmmo * 0.5 ? 'var(--hud-amber)' : 'var(--hud-primary)';

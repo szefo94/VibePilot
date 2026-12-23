@@ -3,9 +3,9 @@ import { tr } from '../core/i18n.js';
 import { state } from '../state.js';
 import { camera } from '../core/scene.js';
 import { _sv1, _sv2 } from '../core/scratch.js';
-import { plane } from '../player/plane.js';
+import { sight } from '../player/vehicle.js';
 import { entityPosition, isAlive, isHostile, lockTarget } from '../entities/contract.js';
-const _reticleFwd = new THREE.Vector3();
+const _reticleFwd = new THREE.Vector3(), _reticleAt = new THREE.Vector3();
 
 // G20: lock-on reticle overlay canvas
 const _reticleCanvas = document.createElement('canvas');
@@ -27,7 +27,8 @@ export function _drawReticle() {
     // Refresh target every 3 frames
     if (++_reticleFrame >= 3) {
         _reticleFrame = 0;
-        const entity = lockTarget(plane.position, plane.getWorldDirection(_reticleFwd)); // same rule as missile homing
+        sight(_reticleAt, _reticleFwd);
+        const entity = lockTarget(_reticleAt, _reticleFwd); // same rule as missile homing
         _reticleTarget = entity && { pos: () => entityPosition(entity), alive: () => isAlive(entity), hostile: isHostile(entity) };
     }
     if (!_reticleTarget || !_reticleTarget.alive()) { _reticleTarget = null; return; }
@@ -38,8 +39,8 @@ export function _drawReticle() {
     if (sx < -60 || sx > W + 60 || sy < -60 || sy > H + 60) return; // off screen
 
     // Determine if target is roughly in front (dot product of forward vs target dir)
-    plane.getWorldDirection(_sv1);
-    _sv2.copy(_reticleTarget.pos()).sub(plane.position).normalize();
+    sight(_reticleAt, _sv1);
+    _sv2.copy(_reticleTarget.pos()).sub(_reticleAt).normalize();
     const inFront = _sv1.dot(_sv2) > 0.7; // within ~45 deg cone
     // Hostile locks are green/orange; non-hostile targets (tankers, balloons) blue so they aren't mistaken for threats
     const color = _reticleTarget.hostile ? (inFront ? '#44ff88' : '#ff8800') : (inFront ? '#66ccff' : '#4a7fa8');

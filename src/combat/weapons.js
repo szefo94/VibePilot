@@ -1,10 +1,12 @@
 /** Player weapon actions: gun, bombs, missiles, napalm, flares. */
-import { BOMB_RELOAD_TIME, FLARE_DURATION, FLARE_RELOAD_TIME, MISSILE_DROP_PHASE, MISSILE_INITIAL_SPEED, MISSILE_RELOAD_TIME, NAPALM_RELOAD_TIME, bombAoERadius, bombCooldownTime, bombDamage, bulletDamage, bulletLife, missileLife } from '../config.js';
+import { BOMB_RELOAD_TIME, FLARE_DURATION, FLARE_RELOAD_TIME, GUN_RELOAD_TIME, MISSILE_DROP_PHASE, MISSILE_INITIAL_SPEED, MISSILE_RELOAD_TIME, NAPALM_RELOAD_TIME, bombAoERadius, bombCooldownTime, bombDamage, bulletDamage, bulletLife, missileLife, shootCooldownTime } from '../config.js';
 import { muzzleSpeed } from '../player/flightMode.js';
 import { state } from '../state.js';
 import { scene } from '../core/scene.js';
 import { _bombDroop, _bombOffset, _sv1, _sv2, _sv3, _up3, _wv1 } from '../core/scratch.js';
-import { _playBombDrop, _playFlare, _playGunShot, _playMissileLaunch, _playNapalmDrop } from '../audio.js';
+import { _playBombDrop, _playEmptyClip, _playFlare, _playGunShot, _playToyGun, _playMissileLaunch, _playNapalmDrop } from '../audio.js';
+import { craft } from '../player/craft.js';
+import { reloadOf, sight, uses, vehicle } from '../player/vehicle.js';
 import { _playerMuzzleLight, plane } from '../player/plane.js';
 import { bombs, bullets, missiles, napalmBombs } from '../entities/registry.js';
 import { entityPosition, isAlive, lockTarget } from '../entities/contract.js';
@@ -21,49 +23,67 @@ streaks(bullets, STREAK.cannon, bulletLife);
 streaks(napalmBombs, STREAK.gel);
 keepDraws(2); // the round's own geometry and material, once (core/offSeed.js)
 const GUN_PORT = new THREE.Vector3(noseSide(-0.3, 3.35) + 0.06, -0.3, 3.7); // on the left cheek (entities/fighterModel.js)
+let barrel = 0; // of a craft with several guns
 const GUN_LIGHT = 0xffa500, FLARE_LIGHT = 0xfff0d0;
 
 // --- Single-press weapon actions (shared by keyboard, mouse and gamepad) ---
 // Each checks ammo/cooldown, fires, and starts the reload when the magazine empties.
 export function tryDropBomb() {
+    if (uses('bomb')) return;
     if (state.bombCooldown > 0 || state.bombAmmo <= 0) return;
     dropBomb(); state.bombCooldown = bombCooldownTime;
-    if (--state.bombAmmo <= 0) state.bombReloadTimer = BOMB_RELOAD_TIME;
+    if (--state.bombAmmo <= 0) state.bombReloadTimer = reloadOf('bomb', BOMB_RELOAD_TIME);
 }
 export function tryFireMissile() {
+    if (uses('missile')) return;
     if (state.missileAmmo <= 0) return;
     fireMissile();
-    if (--state.missileAmmo <= 0) state.missileReloadTimer = MISSILE_RELOAD_TIME;
+    if (--state.missileAmmo <= 0) state.missileReloadTimer = reloadOf('missile', MISSILE_RELOAD_TIME);
 }
 export function tryDeployFlares() {
+    if (uses('flares')) return;
     if (state.flareAmmo <= 0) return;
     state.flareTimer = FLARE_DURATION; deployFlareEffect();
     runHooks('playerFired', 'flare', { p: plane.position });
-    if (--state.flareAmmo <= 0) state.flareReloadTimer = FLARE_RELOAD_TIME;
+    if (--state.flareAmmo <= 0) state.flareReloadTimer = reloadOf('flare', FLARE_RELOAD_TIME);
 }
 export function tryDropNapalm() {
+    if (uses('napalm')) return;
     if (state.napalmAmmo <= 0) return;
     dropNapalm();
     if (--state.napalmAmmo <= 0) state.napalmReloadTimer = NAPALM_RELOAD_TIME;
 }
 
+/** The gun, once per simulated step. The cooldown keeps its remainder, so the fire rate is the same at any frame rate (≤ 3 shots per step). */
+export function pullTrigger(dt, held) {
+    state.shootCooldown -= dt;
+    if (!held) { state.shootCooldown = Math.max(0, state.shootCooldown); return; }
+    if (vehicle() && state.gunMaxAmmo <= 0) return; // it has none
+    for (let shots = 0; shots < 3 && state.shootCooldown <= 0; shots++) {
+        if (state.gunAmmo > 0) { fireBullet(); state.shootCooldown += shootCooldownTime; if (--state.gunAmmo <= 0) state.gunReloadTimer = reloadOf('gun', GUN_RELOAD_TIME); }
+        else { state._emptyClipFlash = 8; state.shootCooldown = shootCooldownTime; _playEmptyClip(); break; } // V13 / A11
+    }
+    state.shootCooldown = Math.max(state.shootCooldown, -shootCooldownTime); // don't bank shots past the cap
+}
+
 // --- Actions & Events ---
 export function fireBullet() {
     const b = _playerBulletPool.pop() || offSeed(() => new THREE.Object3D());
-    plane.getWorldDirection(_sv1);
-    b.position.copy(plane.position).addScaledVector(_sv1, 3);
+    sight(b.position, _sv1); b.position.addScaledVector(_sv1, 3);
     b.velocity = _sv1.clone().multiplyScalar(muzzleSpeed()); // clone needed — velocity persists on bullet
     (b.prevPosition || (b.prevPosition = new THREE.Vector3())).copy(b.position); // pooled bullets: reset swept segment
     b.life = bulletLife; b.under = false;
     b.userData = { type: 'bullet', collisionRadius: .3, damage: Math.round(bulletDamage * state.playerDamageMultiplier) };
     bullets.push(b); scene.add(b);
     // The round flies down the middle of the plane, where the sight is; it is drawn leaving the gun and sliding onto that line
-    _sv2.copy(GUN_PORT).applyMatrix4(plane.matrixWorld);
+    const own = craft.now, gun = own?.guns?.[barrel++ % own.guns.length];
+    if (vehicle()) { _sv2.copy(b.position); vehicle().muzzle?.(_sv2); }
+    else (gun ? _sv2.set(...gun) : _sv2.copy(GUN_PORT)).applyMatrix4(plane.matrixWorld);
     muzzleBlast(_sv2, _sv1, state.speed);
     (b.muzzle ??= new THREE.Vector3()).copy(_sv2).sub(b.position);
     b.muzzle.addScaledVector(_sv1, -b.muzzle.dot(_sv1));
-    _playGunShot();
-    _playerMuzzleLight.color.setHex(GUN_LIGHT); _playerMuzzleLight.intensity = 2.5; // V13
+    if (own?.shot?.sound) _playToyGun(own.shot.sound); else _playGunShot();
+    _playerMuzzleLight.color.setHex(own?.shot?.light ?? GUN_LIGHT); _playerMuzzleLight.intensity = 2.5; // V13
     runHooks('playerFired', 'gun', { p: b.position, d: _sv1 });
 }
 export function dropBomb() {
@@ -82,16 +102,17 @@ export const LAUNCH_SCALE = 0.4;
 export const pairsLeft = () => Math.ceil(MISSILE_PAIRS.length * Math.min(1, state.missileAmmo / state.missileMaxAmmo));
 export function fireMissile() {
     // Home on what the lock-on reticle shows: the target nearest the nose, else the nearest (entities/contract.js)
-    plane.getWorldDirection(_sv1);
-    const entity = lockTarget(plane.position, _sv1);
+    const v = vehicle();
+    sight(_sv2, _sv1);
+    const entity = lockTarget(_sv2, _sv1);
     const target = entity && { pos: () => entityPosition(entity), alive: () => isAlive(entity) };
-    plane.getWorldDirection(_sv1); // forward
+    sight(_wv1, _sv1); // forward
     // The pair that goes is the one that disappears from under the plane (player/stores.js)
-    const [x, y, z] = MISSILE_PAIRS[MISSILE_PAIRS.length - Math.max(1, pairsLeft())];
-    _wv1.set(-x, y, z).applyMatrix4(plane.matrixWorld);
-    _sv3.set(x, y, z).applyMatrix4(plane.matrixWorld);
+    const i = MISSILE_PAIRS.length - Math.max(1, pairsLeft()), [x, y, z] = craft.now?.stores?.[i]?.at ?? MISSILE_PAIRS[i];
+    if (v) { v.muzzle?.(_wv1); _sv3.copy(_wv1); } // (a vehicle fires them one by one)
+    else { _wv1.set(-x, y, z).applyMatrix4(plane.matrixWorld); _sv3.set(x, y, z).applyMatrix4(plane.matrixWorld); }
     const spawnOne = (origin) => {
-        const m = createMissileMesh();
+        const m = craft.now?.missile?.() ?? createMissileMesh();
         m.position.copy(origin);
         m.scale.setScalar(LAUNCH_SCALE); // it hangs at the plane's scale and grows to its own as it drops
         // Initial velocity: slow forward + downward drop
@@ -106,7 +127,7 @@ export function fireMissile() {
         missiles.push(m); scene.add(m);
     };
     spawnOne(_wv1); // lTip
-    spawnOne(_sv3); // rTip
+    if (!v) spawnOne(_sv3); // rTip
     _playMissileLaunch();
     runHooks('playerFired', 'missile', { origins: [_wv1, _sv3], d: _sv1, target: entity });
 }

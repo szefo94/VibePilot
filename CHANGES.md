@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Toybox: two places in the water
+- **The lake jetty** (`src/toybox/rooms/lake.js`, `?toybox=lake`), in three stages with three vehicles: a wind-up submarine finds what the toy seaplane has lost (propeller, wind-up key, float), a motor boat tows it on its raft past the buoys while a paper fleet attacks, and then the seaplane itself takes on the Wobbler, a fishing lure that got away. Additional tasks: ducklings to find, tins on the islands.
+- **The deep** (`rooms/deep.js`, `?toybox=deep`), by submarine in the dark: a head lamp, a sonar that shows for a moment what is out there, three lost toys to bring home, each of which lights a lamp; a sunken swan boat whose searchlight is set turning again. Additional missions: shy fish, a grumpy clam, bottle post. The boss is drawn: Madame Lantern, who cannot stand light, or Professor Glove, who cannot stand the sonar.
+- Music, ambience and Polish texts of their own.
+
+### Something else than a plane
+- **A place can put the player into a vehicle** (`src/player/vehicle.js`, `drive.js`, `vehicles/`): it moves by its own rules, bumps into walls instead of crashing, and brings its own camera, sight, weapons, ammunition display, key list (also on phones and gamepads) and motor. `vehicle: 'boat'` in a Toybox map, or in one of its stages, is all a place has to say; a stage may name `starts` of its own. The first two are a wind-up submarine and a tin motor boat.
+
 ### Toybox: something else each time
 - **Every place has a pool of tasks, and a flight draws from it** (`src/toybox/draw.js`, `pools.js`): the stages that carry the story stay, one of three additional tasks joins them, and what was flown last time is drawn less often. 36 tasks of ten new kinds (`tasks.js`): stacked tins that topple, a wind-up toy to run down, bombs into buckets, a cake to guard, trick candles, lanterns, falling things to catch, hide and seek by warmer and colder, tidying up, watering.
 - **On the playground the stages themselves have alternatives:** a runaway pup, a picnic to defend. In the attic bedroom the castle gate may want finishing.

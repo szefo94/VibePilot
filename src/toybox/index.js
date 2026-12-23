@@ -31,7 +31,10 @@ import { setRules } from '../game/rules.js';
 import { offBackGuard, onGameOver } from '../game/session.js';
 import { _gameOverPos } from '../player/camera.js';
 import { ARCADE_PACE, arcade } from '../player/flightMode.js';
+import { flyCraft } from '../player/flyCraft.js';
 import { plane } from '../player/plane.js';
+import { board, vehicle } from '../player/vehicle.js';
+import { VEHICLES } from '../player/vehicles/index.js';
 import { hideMapPicker } from '../ui/mapPicker.js';
 import { captureBaseline, enterRoom, snapshotWorld } from '../world/bedroom/index.js';
 import { solidWorld } from '../world/solidWorld.js';
@@ -62,6 +65,8 @@ for (const k of ['flare', 'napalm']) { state[`${k}MaxAmmo`] = 0; state[`${k}Ammo
 const WANT = PARAMS.get('draw') ?? (PARAMS.has('seed') ? 'classic' : null);
 const LIST = drawStages(MAP, PLACE.steps, { want: WANT === null || WANT === 'classic' ? WANT : WANT.split(','), last: lastDraw(PLACE.id) }), CAPS = capsOf(LIST), kinds = { ...STAGES, ...TASKS, ...ROOM.stages };
 setPlan(LIST.map(s => s.step));
+const RIDES = Object.fromEntries(await Promise.all([...new Set([MAP, ...LIST].map(m => m.vehicle).filter(Boolean))].map(async id => [id, (await VEHICLES[id]()).default])));
+
 const run = { list: LIST, caps: CAPS, task: 0, times: LIST.map(() => 0), quick: LIST.map(() => 0), quickRate: 0, crashes: 0, toys: 0, t: 0, down: 0, ending: 0, done: false, room: {} };
 let toys = [], stage = null, starsAt = null;
 const over = []; // the stages that are done: some leave things behind
@@ -71,24 +76,37 @@ const result = () => score(LIST, run.times, run);
 
 /** The plane at the start pose nearest to where it went down, but not in the arms of a boss. */
 function place(from = null) {
-    const boss = stage?.boss?.unit, free = MAP.starts.filter(([x, , z]) => !(boss?.hp > 0) || Math.hypot(x - boss.group.position.x, z - boss.group.position.z) > 300), starts = free.length ? free : MAP.starts;
+    const boss = stage?.boss?.unit, poses = LIST[run.task].starts ?? MAP.starts, free = poses.filter(([x, , z]) => !(boss?.hp > 0) || Math.hypot(x - boss.group.position.x, z - boss.group.position.z) > 300), starts = free.length ? free : poses;
     let best = starts[0];
     if (from) for (const s of starts) if (from.distanceToSquared(_at.set(...s)) < from.distanceToSquared(new THREE.Vector3(...best))) best = s;
     respawnPlayer(new THREE.Vector3(...best), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), best[3]));
     state._graceTimer = GRACE_S;
-    state.speed = 0.45;
+    if (!vehicle()) state.speed = 0.45;
 }
 
 onHook('worldReady', () => {
     snapshotWorld();
     enterRoom(MAP.arena, { now: Date.now, build: ROOM.build ? arena => ROOM.build(arena, MAP) : buildPlace(PLACE.id, MAP), sky: MAP.sky, shadows: true });
     toys = MAP.toys.map((at, i) => { const mesh = lostToy(i); mesh.position.set(...at); scene.add(mesh); return { at: mesh.position.clone(), mesh, taken: false }; });
-    place();
+    if (ROOM.craft) flyCraft(ROOM.craft()); // not the jet, but something that belongs here
     begin(0);
+    place();
 });
 
+const curtain = Object.assign(document.createElement('div'), { id: 'toybox-fade' });
+document.body.appendChild(curtain);
+/** Into another craft (player/vehicle.js; null: the plane), at the nearest of the stage's own starts, behind a short curtain. */
+function change(ride) {
+    if (ride === vehicle()) return;
+    const from = plane.position.clone(), first = run.t === 0;
+    board(ride);
+    if (first) return;
+    place(from);
+    curtain.animate([{ opacity: 1 }, { opacity: 1, offset: 0.3 }, { opacity: 0 }], 900);
+}
 function begin(i) {
     run.task = i; starsAt = null;
+    change(RIDES[LIST[i].vehicle === undefined ? MAP.vehicle : LIST[i].vehicle] ?? null);
     stage = kinds[LIST[i].kind](LIST[i], { map: MAP, run, extra: ROOM });
     if (stage.boss) setRemoteBossStatus(stage.boss.status);
     banner(tr`${i + 1}. ${LIST[i].step}`, LIST[i].why ?? '');
@@ -124,7 +142,7 @@ onHook('step', dt => {
     for (const b of enemyBullets) if (solids && solids.hit(b.position.x, b.position.y, b.position.z, 0.5, 0) !== 0) b.life = 0; // furniture stops their shots as it does the player's
     if (run.done) { if (run.ending > 0 && (run.ending -= s) <= 0) end(); return; }
     run.times[run.task] += s;
-    run.quickRate = arcade() ? 1 / ARCADE_PACE - 1 : 0; run.quick[run.task] += s * run.quickRate; // score.js
+    run.quickRate = arcade() && !vehicle() ? 1 / ARCADE_PACE - 1 : 0; run.quick[run.task] += s * run.quickRate; // score.js
     ROOM.step?.(dt, s, run);
     if (state._playerDown) { if ((run.down -= s) <= 0) place(_gameOverPos); }
     else {
