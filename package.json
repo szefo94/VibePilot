@@ -20,6 +20,7 @@
     "test:mp-browser": "node tests/mp-browser.mjs",
     "test:toybox-browser": "node tests/toybox-browser.mjs",
     "test:arcade-flight": "node tests/arcade-flight.mjs",
+    "test:vehicle-controls": "node tests/vehicle-controls-browser.mjs",
     "test:toybox-tank": "node tests/tank.mjs && node tests/toybox-tank-browser.mjs",
     "test:toybox-rooms": "node tests/toybox-rooms-browser.mjs",
     "test:toybox-pool": "node tests/toybox-pool-browser.mjs",

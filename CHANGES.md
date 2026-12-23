@@ -2,9 +2,15 @@
 
 ## [Unreleased]
 
+### Vehicles: the arrows are a hand of their own, and the mouse stays in the window
+- **A D turn the machine, the arrows do the other turn:** in the tank ← → turn the turret and ↑ ↓ send the mortar's ring farther and nearer, in the boat they aim the water cannon, in the helicopter ← → tilt the rotor: it banks and slides sideways, and at speed it flies a curve. The mouse no longer changes what the helicopter's keys do.
+- **The turret stays where it is put** and rides on the hull, the view with it. It aims by itself on a phone, and again after four seconds of driving on without a hand on it.
+- **The game holds the mouse from the first key or click** (single-player, the plane too), not only after a shot, so it no longer leaves a browser window. Esc lets it go and pauses. Online it stays free, for there are buttons to click in flight.
+- `npm run test:vehicle-controls`: real keys and a real mouse in the tank, the helicopter, the boat and the plane.
+
 ### Toybox: The road rug, by tank
 - **A place driven through, not flown** (`?toybox=rug`, `src/toybox/rooms/rug*.js`): a children's room seen from the floor, in a wind-up tank (`src/player/vehicles/tank*.js`). A wall of books divides a polished floor, on which tracks slide, from a rug with streets and a town of building blocks.
-- **Simple controls, more to learn:** W S drive, A D turn, the mouse turns the turret, which aims by itself when the mouse rests. Shells bounce off a wall once and hit half as hard again after it; dots show the way, red when it hits. The mortar goes over walls into a ring on the floor, mines lie behind, and the spring leaps gaps and rams.
+- **Simple controls, more to learn:** W S drive, A D turn, the arrows or the mouse turn the turret. Shells bounce off a wall once and hit half as hard again after it; dots show the way, red when it hits. The mortar goes over walls into a ring on the floor, mines lie behind, and the spring leaps gaps and rams.
 - **Stages:** two rows of dominoes and a clothes peg hold the atlas that closes the town (a bullseye, another round a corner, a peg behind the book). Then one of two extras: bowling, or hoops over ruler ramps. Then the town, where a music box winds up every tank that is stopped, or three flags to raise and hold.
 - **One of two bosses:** the Crusher, a remote-controlled monster truck (lure him into a wall, drive over the red key of his remote control, mortar into his belly), or the Nutcracker (the key in his back, walnuts and the mortar, his leaps).
 - A march of its own on a toy piano; the music box plays "Wlazł kotek na płotek", an old Polish nursery tune.

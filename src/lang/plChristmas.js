@@ -1,7 +1,7 @@
 /** Polish texts of Christmas Eve (toybox/rooms/christmas*.js) and of the rescue helicopter (player/vehicles/heli.js). */
 const HELICOPTER = {
     'Rescue helicopter': 'Śmigłowiec ratowniczy', 'DROP': 'PUŚĆ', 'UP': 'W GÓRĘ', 'DOWN': 'W DÓŁ', 'Rocket': 'Rakieta',
-    'Forward / back': 'Do przodu / do tyłu', 'Turn (sideways once you steer by mouse)': 'Obrót (a gdy sterujesz myszą: w bok)', 'Climb / sink': 'W górę / w dół', 'Sideways': 'W bok', 'Let go of what hangs on the rope': 'Puść to, co wisi na linie', 'Gun: it aims by itself, or by mouse': 'Działko: celuje samo albo myszą', 'Turn and aim': 'Obracaj się i celuj',
+    'Forward / back': 'Do przodu / do tyłu', 'Climb / sink': 'W górę / w dół', 'Tilt the rotor: sideways, or a curve': 'Pochyl wirnik: lot w bok albo łuk', 'Let go of what hangs on the rope': 'Puść to, co wisi na linie', 'Gun: it aims by itself, or by mouse': 'Działko: celuje samo albo myszą', 'Turn and aim': 'Obracaj się i celuj',
     'Stick: forward, back and turn': 'Gałka: przód, tył i obrót', 'UP and DOWN: hold to climb and sink': 'W GÓRĘ i W DÓŁ: przytrzymaj', 'It hovers by itself. DROP lets go of the load': 'Wisi w miejscu samo. PUŚĆ zwalnia ładunek', 'Left stick: forward, back, sideways': 'Lewa gałka: przód, tył, w bok', 'Right stick: turn, climb and sink': 'Prawa gałka: obrót, w górę i w dół', 'Bomb button: let go of the load': 'Przycisk bomby: puść ładunek',
 };
 const PLACE = {

@@ -1,7 +1,7 @@
 /** Polish: the wind-up tank (player/vehicles/tank.js) and the place it is driven in (toybox/rooms/rug*.js). */
 const TANK = {
     'Wind-up tank': 'Nakręcany czołg', 'SHELL': 'POCISK', 'MORTAR': 'MOŹDZ.', 'MINE': 'MINA', 'SPRING': 'SKOK',
-    'Forward / backward': 'Naprzód / do tyłu', 'Turret and mortar ring': 'Wieża i pierścień moździerza', 'Shell: bounces off a wall once': 'Pocisk: raz odbija się od ściany', 'Mortar: over walls, into the ring': 'Moździerz: ponad ścianami, w pierścień',
+    'Forward / backward': 'Naprzód / do tyłu', 'Turret left / right (or the mouse)': 'Lufa w lewo / w prawo (albo mysz)', 'Mortar ring farther / nearer': 'Pierścień moździerza dalej / bliżej', 'Shell: bounces off a wall once': 'Pocisk: raz odbija się od ściany', 'Mortar: over walls, into the ring': 'Moździerz: ponad ścianami, w pierścień',
     'Spring: leap and ram': 'Sprężyna: skok i taranowanie', 'Mine, laid behind you': 'Mina, zostaje za tobą', 'Stick: drive and turn': 'Gałka: jazda i skręty', 'The turret aims by itself': 'Wieża celuje sama', 'MORTAR: over walls, into the ring': 'MOŹDZ.: ponad ścianami, w pierścień', 'SPRING: leap and ram': 'SKOK: przeskakuje i taranuje',
     'Left stick: drive and turn': 'Lewa gałka: jazda i skręty', 'Right stick: turret and mortar ring': 'Prawa gałka: wieża i pierścień moździerza',
 };

@@ -32,10 +32,11 @@ import { BELLY, ROTOR, heliModel, ropeModel } from './heliModel.js';
 
 /** Speeds in units and rates in radians, per 60 fps frame. */
 export const FLY = Object.freeze({
-    ahead: 1.4, back: 0.8, side: 0.9, lift: 0.75,
+    ahead: 1.4, back: 0.8, side: 1.15, lift: 0.75,
     ease: 0.045, liftEase: 0.075,       // the share of the way to the speed asked for, per frame
     turn: 0.031, turnEase: 0.14, look: 0.75, // look: how far up and down the gun can be pointed
-    lean: 0.36, bank: 0.34,             // how far it leans at full speed
+    curve: 0.013,                       // banked at full speed it flies a curve, radians per frame on top of `turn`
+    lean: 0.36, bank: 0.62,             // how far it leans at full speed
     loaded: 0.78,                       // what is left of its speed with a full load
     bump: 0.34, hurt: 26,               // a touch slower than `bump` is free; above it, HP per unit of speed
     seek: 0.32, reach: 430,             // how far off the nose the gun looks for a target by itself, and how far away
@@ -43,7 +44,7 @@ export const FLY = Object.freeze({
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), share = (k, dt) => 1 - Math.pow(1 - k, dt), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _d = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _hit = {}, UP = new THREE.Vector3(0, 1, 0);
 
-let model = null, line = null, mark = null, byMouse = false, knock = 0, pitch = 0, offset = 0, turning = 0, leanX = 0, leanZ = 0, spin = 0, bumped = 0, stood = 0, t = 0;
+let model = null, line = null, mark = null, byMouse = false, knock = 0, quiet = 0, pitch = 0, offset = 0, turning = 0, leanX = 0, leanZ = 0, spin = 0, disc = 0, bumped = 0, stood = 0, t = 0;
 export const heli = {
     heading: 0, vel: new THREE.Vector3(), landed: null, release: null, carrying: null,
     /** How hard the rotor blows at p: straight down, fading with the distance below and to the side. */
@@ -67,10 +68,10 @@ export function setTool(mesh, length = 0) {
 const ask = { ahead: 0, side: 0, lift: 0, turn: 0 };
 function readControls(dt, { forward = 0, strafe = 0, turn = 0, lift = 0, mouseX = 0, mouseY = 0 }) {
     if (!settings.mouseSteering || inputMode().kind !== 'kbm') byMouse = false;
-    else if (!byMouse) { knock = knock * Math.pow(0.9, dt) + Math.hypot(mouseX, mouseY); if (knock > 0.035) byMouse = true; } // (a real movement, not a knock)
+    else if (!byMouse) { knock = knock * Math.pow(0.9, dt) + Math.hypot(mouseX, mouseY); if (knock > 0.035) { byMouse = true; knock = quiet = 0; } } // (a real movement, not a knock)
+    else if (mouseX || mouseY) quiet = 0; else if ((quiet += dt) > 240 && turn) byMouse = false; // flown by keys again: the gun aims by itself
     ask.ahead = forward; ask.lift = lift;
-    // With a hand on the mouse, that turns the machine, and A D go sideways
-    ask.side = byMouse ? clamp(strafe + turn, -1, 1) : strafe; ask.turn = byMouse ? 0 : -turn;
+    ask.side = strafe; ask.turn = -turn; // the rotor's tilt, and the tail
     if (byMouse) { heli.heading -= mouseX; pitch = clamp(pitch - mouseY, -FLY.look, FLY.look); }
 }
 
@@ -96,7 +97,8 @@ function pointGun(dt) {
 function fly(dt, input) {
     t += dt; readControls(dt, input);
     const load = 1 - (1 - FLY.loaded) * rope.heavy, v = heli.vel;
-    turning += (ask.turn * FLY.turn - turning) * share(FLY.turnEase, dt); heli.heading = wrap(heli.heading + turning * dt);
+    const quick = clamp((v.x * Math.sin(heli.heading) + v.z * Math.cos(heli.heading)) / FLY.ahead, 0, 1);
+    turning += (ask.turn * FLY.turn - ask.side * FLY.curve * quick - turning) * share(FLY.turnEase, dt); heli.heading = wrap(heli.heading + turning * dt);
     const s = Math.sin(heli.heading), c = Math.cos(heli.heading), k = share(FLY.ease * load, dt);
     let ahead = ask.ahead * (ask.ahead > 0 ? FLY.ahead : FLY.back) * load, up = ask.lift * FLY.lift * load; const side = ask.side * FLY.side * load;
     if (byMouse && ask.ahead) { up += -Math.sin(pitch) * ahead * 0.8; ahead *= Math.cos(pitch); } // it goes where the pilot looks
@@ -113,6 +115,8 @@ function pose(dt, s, c, v) {
     leanZ += ((heli.landed ? 0 : FLY.bank * (side / FLY.side * 0.6 + ask.side * 0.4) - turning * 4 * clamp(fwd, 0, 1)) - leanZ) * k;
     const idle = heli.landed ? 0 : 0.012;
     model.group.rotation.set(leanX + Math.sin(t * 0.05) * idle, 0, leanZ + Math.sin(t * 0.037) * idle, 'YXZ');
+    // The rotor tilts first and the machine follows under it
+    disc += ((heli.landed ? 0 : ask.side * 0.2) - disc) * share(0.25, dt); model.rotor.rotation.order = 'ZXY'; model.rotor.rotation.z = disc;
     spin += 0.62 * dt; model.rotor.rotation.y = spin; model.tail.rotation.x = spin * 1.7;
     model.chin.quaternion.copy(model.group.quaternion).invert().multiply(_q.setFromEuler(_e.set(pitch, offset, 0)));
 }
@@ -212,7 +216,7 @@ export default {
     leave() { setTool(null); heli.release = heli.carrying = null; }, sightAt: 220,
     ammo: { gun: { max: 90, reload: 1.4 * TARGET_FPS }, missile: { max: 4, reload: 7 * TARGET_FPS } },
     names: { gun: 'GUN', missile: 'ROCKET' },
-    keys: [['throttleUp throttleDown', 'Forward / back'], ['yawLeft yawRight', 'Turn (sideways once you steer by mouse)'], ['pitchUp pitchDown', 'Climb / sink'], ['rollLeft rollRight', 'Sideways'], ['bomb', 'Let go of what hangs on the rope'], ['fire', 'Gun: it aims by itself, or by mouse'], ['missile', 'Rocket'], ['Mouse', 'Turn and aim']],
+    keys: [['throttleUp throttleDown', 'Forward / back'], ['yawLeft yawRight', 'Turn left / right'], ['pitchUp pitchDown', 'Climb / sink'], ['rollLeft rollRight', 'Tilt the rotor: sideways, or a curve'], ['bomb', 'Let go of what hangs on the rope'], ['fire', 'Gun: it aims by itself, or by mouse'], ['missile', 'Rocket'], ['Mouse', 'Turn and aim']],
     touchHint: ['Stick: forward, back and turn', 'UP and DOWN: hold to climb and sink', 'It hovers by itself. DROP lets go of the load'], padHint: ['Left stick: forward, back, sideways', 'Right stick: turn, climb and sink', 'Bomb button: let go of the load'],
     labels: { shoot: 'GUN', missile: 'ROCKET', bomb: 'DROP', boost: 'UP', flare: 'DOWN' },
     sound: { wave: 'sawtooth', hz: [46, 64], cut: [240, 620], beat: [15, 21], depth: 0.9, gain: [0.05, 0.085] },

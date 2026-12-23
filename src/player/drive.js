@@ -2,11 +2,12 @@
  * Drives the vehicle in force (player/vehicle.js): what the pilot asks for, the step, the walls, the sight. (The camera: player/camera.js.)
  *
  *   input   { forward, turn, strafe, lift: −1…1, + is ahead, right, right, up;  mouseX, mouseY: radians the pilot has moved
- *             the aim by since the last step, + is right and up (the mouse, and the right stick where it is free);
+ *             the aim by since the last step, + is right and up (the mouse, the arrows of 'drive', and the right stick where it is free);
+ *             byKeys: the arrows are moving it;
  *             fire: the trigger is held }
- *   sticks  'drive'   W S or ↑ ↓ ahead and back, A D or ← → turn · left stick the same, right stick aims · phone: the stick drives
+ *   sticks  'drive'   W S ahead and back, A D turn, the arrows aim · left stick the same, right stick aims · phone: the stick drives
  *           'dive'    W S ahead and back, A D or ← → turn, ↑ ↓ lift · left stick turns and lifts, right stick goes ahead and back · phone: BOOST goes ahead
- *           'hover'   W S ahead and back, A D turn, ← → sideways, ↑ ↓ lift · left stick ahead and sideways, right stick turns and lifts · phone: the stick
+ *           'hover'   W S ahead and back, A D turn, ← → bank (sideways), ↑ ↓ lift · left stick ahead and sideways, right stick turns and lifts · phone: the stick
  *                     goes ahead and turns
  */
 import { settings } from '../core/settings.js';
@@ -20,8 +21,9 @@ import { roomHold, solidWorld } from '../world/solidWorld.js';
 import { plane, planePartBoxes } from './plane.js';
 import { hideJet, sight, vehicle } from './vehicle.js';
 
-const MOUSE = 0.0028, PAD_AIM = 0.032; // radians per pixel, and per frame at full stick
-const input = { forward: 0, turn: 0, strafe: 0, lift: 0, mouseX: 0, mouseY: 0, fire: false };
+const MOUSE = 0.0028, PAD_AIM = 0.032, KEY_AIM = [0.034, 0.022], TAP = 0.3, RAMP = 14; // radians per pixel, and per frame at full stick, and at a held arrow, which starts at TAP of it for fine aiming and takes RAMP frames
+const input = { forward: 0, turn: 0, strafe: 0, lift: 0, mouseX: 0, mouseY: 0, byKeys: false, fire: false };
+let heldAim = 0;
 const _p = new THREE.Vector3(), _d = new THREE.Vector3(), _n = new THREE.Vector3(), _at = new THREE.Vector3(), _hit = {};
 const unit = v => Math.max(-1, Math.min(1, v)), key = (plus, minus) => (keys[plus] ? 1 : 0) - (keys[minus] ? 1 : 0);
 
@@ -37,12 +39,15 @@ function readInput(sticks, dt) {
         input.lift = nose + gas; input.forward += g.push; input.strafe = side;
         if (phone) input.turn += g.roll; else { input.strafe += g.roll; input.turn -= g.yaw; }
     } else {
-        input.forward += nose + g.push; input.turn += side + g.roll;
+        input.forward += g.push; input.turn += g.roll;
         if (phone) input.forward += gas; else { aimX = -g.yaw; aimY = gas; }
     }
+    input.byKeys = sticks === 'drive' && !!(side || nose);
+    heldAim = input.byKeys ? heldAim + dt : 0;
+    const arrow = input.byKeys ? Math.min(1, TAP + (1 - TAP) * heldAim / RAMP) * dt : 0;
     for (const k of ['forward', 'turn', 'strafe', 'lift']) input[k] = unit(input[k]);
     const m = state._mouseMove, on = settings.mouseSteering ? MOUSE : 0;
-    input.mouseX = m.x * on + aimX * PAD_AIM * dt; input.mouseY = -m.y * on * (settings.invertPitch ? -1 : 1) + aimY * PAD_AIM * dt;
+    input.mouseX = m.x * on + aimX * PAD_AIM * dt + side * KEY_AIM[0] * arrow; input.mouseY = -m.y * on * (settings.invertPitch ? -1 : 1) + aimY * PAD_AIM * dt + nose * KEY_AIM[1] * arrow;
     m.x = m.y = 0;
     input.fire = !!(keys.fire || _mouseLMB || g.shoot);
     return input;

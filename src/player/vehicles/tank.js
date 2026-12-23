@@ -35,7 +35,7 @@ const TINTS = [0xffc83a, 0x4aa8ff, 0xff6a4a, 0x6fe07a, 0xffffff], DUST = [0.72, 
 
 export const field = { floorAt: null, grip: null, onBlast: null };
 const t = newDrive();
-let model = null, aimYaw = 0, reach = 200, turretYaw = 0, tip = 0, runL = 0, runR = 0, wait = 0, tint = 0, kick = 0, still = 999, lean = 0, nod = 0, jolt = 0, locked = null, look = 0, snap = true, tall = 0;
+let model = null, aimYaw = 0, eyeYaw = 0, knock = 0, reach = 200, turretYaw = 0, tip = 0, runL = 0, runR = 0, wait = 0, tint = 0, kick = 0, still = 999, lean = 0, nod = 0, jolt = 0, locked = null, look = 0, snap = true, tall = 0;
 const shells = [], lobbed = [], mines = [];
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _o = new THREE.Vector3(), _d = new THREE.Vector3(), _m = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0);
 const _hit = { kind: 0, id: null, nx: 0, ny: 0, nz: 0, depth: 0, t: 0, px: 0, py: 0, pz: 0 };
@@ -62,12 +62,21 @@ function muzzle(o, d) {
     o.set(...MUZZLE).applyMatrix4(model.barrel.matrixWorld);
     d.set(0, 0, 1).transformDirection(model.barrel.matrixWorld);
 }
-/** The turret goes after the mouse; when nobody has touched it for a while, after the nearest thing worth a shell, else ahead. */
+/**
+ * The turret is the pilot's with the arrows, the mouse or the right stick, and then it stays where it is put, riding on the hull.
+ * On a phone, and after ALONE frames of driving on without a hand on it, it goes after the nearest thing worth a shell, else ahead.
+ */
+const ALONE = 240, WAKE = 0.035; // WAKE: a real movement of the mouse, not a knock
 function steerTurret(input, dt) {
-    const mx = input.mouseX, my = input.mouseY;
-    if (mx || my) { still = 0; aimYaw = wrap(aimYaw - mx); reach = clamp(reach * Math.exp(-my * 1.6), MORTAR.near, MORTAR.far); } else still += dt;
-    if ((look -= dt) <= 0) { look = 8; _o.copy(plane.position).y += 8; locked = targetNear(_o, still > 150 ? t.heading : aimYaw, still > 150 ? 1.1 : 0.1, 620); }
-    if (still > 150) { // on a phone, or with both hands on the keys
+    let mx = input.mouseX, my = input.mouseY;
+    if (still > ALONE && !input.byKeys && (knock = knock * Math.pow(0.9, dt) + Math.hypot(mx, my)) < WAKE) mx = my = 0;
+    if (mx || my) {
+        if (still > ALONE) aimYaw = turretYaw; // taken over where it points
+        still = knock = 0; aimYaw = wrap(aimYaw - mx); reach = clamp(reach * Math.exp(my * 1.6), MORTAR.near, MORTAR.far);
+    } else if (input.fire && still <= ALONE) still = 0; else if (input.forward || still > ALONE) still += dt;
+    const alone = still > ALONE;
+    if ((look -= dt) <= 0) { look = 8; _o.copy(plane.position).y += 8; locked = targetNear(_o, alone ? t.heading : aimYaw, alone ? 1.1 : 0.1, 620); }
+    if (alone) {
         const g = locked?.group.position, want = g ? Math.atan2(g.x - t.x, g.z - t.z) : t.heading;
         aimYaw = wrap(aimYaw + clamp(wrap(want - aimYaw), -0.045 * dt, 0.045 * dt));
         if (g) reach += (clamp(Math.hypot(g.x - t.x, g.z - t.z), MORTAR.near, MORTAR.far) - reach) * ease(0.1, dt);
@@ -205,11 +214,13 @@ export const tank = {
     aimAt(yaw, distance = reach) { aimYaw = wrap(yaw); reach = clamp(distance, MORTAR.near, MORTAR.far); still = 0; },
     place(position, heading) {
         Object.assign(t, newDrive(position.x, ground(position.x, position.z, position.y + TANK.step), position.z, heading));
-        aimYaw = turretYaw = heading; tip = lean = nod = kick = 0; locked = null; still = 999; snap = true; tank.velocity.set(0, 0, 0); pose(1);
+        aimYaw = turretYaw = eyeYaw = heading; knock = 0; tip = lean = nod = kick = 0; locked = null; still = 999; snap = true; tank.velocity.set(0, 0, 0); pose(1);
     },
     fly(dt, input) {
         wait = Math.max(0, wait - dt); const S = solidWorld()?.solids;
-        steerTurret(input, dt); turning.forward = input.forward; turning.turn = -input.turn; drive(t, turning, dt, world);
+        steerTurret(input, dt); turning.forward = input.forward; turning.turn = -input.turn;
+        const was = t.heading; drive(t, turning, dt, world); const by = t.heading - was; aimYaw = wrap(aimYaw + by); turretYaw = wrap(turretYaw + by); eyeYaw = wrap(eyeYaw + by); // it rides on the hull
+        eyeYaw = wrap(eyeYaw + wrap((still > ALONE ? t.heading + 0.35 * wrap(aimYaw - t.heading) : aimYaw) - eyeYaw) * ease(0.16, dt)); // by itself it does not drag the view along
         if (t.landed > 0.5) { smoke(_o.set(t.x, t.y + 3, t.z), 8, 40); addShake(0.12); _playKeyClick(); }
         bounceShells(S); stepLobbed(dt, S); stepMines(dt); pose(dt); settle(dt, input);
     },
@@ -220,7 +231,7 @@ export const tank = {
     },
     touch: () => true, // pushOff above has seen to it
     camera(dt, camera) {
-        const s = Math.sin(aimYaw), c = Math.cos(aimYaw), far = (reach - MORTAR.near) / (MORTAR.far - MORTAR.near), up = EYE.up + 16 * far, k = snap ? 1 : ease(0.2, dt); snap = false;
+        const s = Math.sin(eyeYaw), c = Math.cos(eyeYaw), far = (reach - MORTAR.near) / (MORTAR.far - MORTAR.near), up = EYE.up + 16 * far, k = snap ? 1 : ease(0.2, dt); snap = false;
         tall += ((locked?.hp > 0 && locked.aimUp > 60 && locked.group.position.distanceTo(plane.position) < 320 ? 1 : 0) - tall) * ease(0.05, dt); // a giant: farther back, and up to his face
         const back = EYE.back + 50 * tall;
         _v.set(t.x - s * back, t.y + up - 14 * tall, t.z - c * back); camera.position.lerp(_v, k);
@@ -235,7 +246,7 @@ export const tank = {
     },
     ammo: { gun: { max: 5, reload: 80 }, missile: { max: 2, reload: 260 }, bomb: { max: 3, reload: 420 }, flare: { max: 1, reload: 170 } },
     names: { gun: 'SHELL', missile: 'MORTAR', bomb: 'MINE', flare: 'SPRING' },
-    keys: [['throttleUp throttleDown', 'Forward / backward'], ['yawLeft yawRight', 'Turn left / right'], ['Mouse', 'Turret and mortar ring'], ['fire', 'Shell: bounces off a wall once'], ['missile', 'Mortar: over walls, into the ring'], ['flares', 'Spring: leap and ram'], ['bomb', 'Mine, laid behind you']],
+    keys: [['throttleUp throttleDown', 'Forward / backward'], ['yawLeft yawRight', 'Turn left / right'], ['rollLeft rollRight', 'Turret left / right (or the mouse)'], ['fire', 'Shell: bounces off a wall once'], ['missile', 'Mortar: over walls, into the ring'], ['pitchUp pitchDown', 'Mortar ring farther / nearer'], ['flares', 'Spring: leap and ram'], ['bomb', 'Mine, laid behind you']],
     touchHint: ['Stick: drive and turn', 'The turret aims by itself', 'MORTAR: over walls, into the ring', 'SPRING: leap and ram'], padHint: ['Left stick: drive and turn', 'Right stick: turret and mortar ring'],
     labels: { shoot: 'SHELL', missile: 'MORTAR', bomb: 'MINE', flare: 'SPRING' },
     sound: { wave: 'square', hz: [44, 88], cut: [180, 620], beat: [9, 26], depth: 0.8, gain: [0.012, 0.04] },

@@ -68,7 +68,7 @@ const boat = {
     use: action => action === 'flares' || action === 'napalm' || action === 'bomb',
     ammo: { gun: { max: 70, reload: 1.5 * TARGET_FPS }, missile: { max: 3, reload: 6 * TARGET_FPS } },
     names: { gun: 'WATER', missile: 'ROCKET' },
-    keys: [['throttleUp throttleDown', 'Ahead / astern'], ['yawLeft yawRight', 'Rudder left / right'], ['Mouse', 'Aim the water cannon'], ['fire', 'Water cannon'], ['missile', 'Firework rocket']],
+    keys: [['throttleUp throttleDown', 'Ahead / astern'], ['yawLeft yawRight', 'Rudder left / right'], ['rollLeft rollRight', 'Aim the water cannon (or the mouse)'], ['fire', 'Water cannon'], ['missile', 'Firework rocket']],
     touchHint: ['Stick: steer the boat', 'The cannon aims by itself', 'WATER: hold to fire'], padHint: ['Left stick: steer the boat', 'Right stick: aim the cannon'],
     labels: { shoot: 'WATER', missile: 'ROCKET' },
     sound: { wave: 'sawtooth', hz: [38, 92], cut: [260, 900], beat: [11, 34], depth: 0.75, gain: [0.045, 0.1] },
