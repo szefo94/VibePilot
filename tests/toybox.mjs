@@ -39,6 +39,14 @@ for (const [id, map] of Object.entries(MAPS)) {
     check(`${id}: everything stands inside the place`, !outside.length, outside.map(s => s.id));
 
     check(`${id}: a line in the menu for every stage of the classic flight, two to four of them, the boss last`, classic.length === steps.length && classic.length >= 2 && classic.length <= 4 && classic.at(-1).kind === 'boss' && all.every(s => s.why) && classic.every(s => s.step));
+    // The boss who waits in the place from the start stands on something, in nothing, and in nobody's way
+    for (const { kind, wait: w } of all.map(s => s.boss).filter(b => b?.wait)) {
+        const waiting = createSolids({ ...arena, solids: [{ k: 'cyl', id: 'waiting', cx: w.at[0], cz: w.at[2], r: w.r, y0: w.at[1], y1: w.at[1] + w.h, m: 2 }] }), meets = (a, b) => waiting.segment(...a.slice(0, 3), ...b.slice(0, 3), 14, 0) !== 0;
+        const core = Math.min(w.r * 0.6, 40), under = w.at[1] < arena.floor + 40 || S.hit(w.at[0], w.at[1] - 3, w.at[2], 4, 0) !== 0;
+        check(`${id}: ${kind}: there is a place for the boss to wait`, under && free([w.at[0], w.at[1] + core + 2, w.at[2]], core), [at(w.at), S.hit(w.at[0], w.at[1] + core + 2, w.at[2], core, 0)]);
+        const crossed = all.flatMap(s => (['collect', 'rings'].includes(s.kind) ? s.at.slice(1).map((p, i) => [s.kind, at(p), meets(s.at[i], p)]) : [])).concat(map.starts.map(p => ['start', at(p), meets(p, [p[0] + Math.sin(p[3]) * 130, p[1], p[2] + Math.cos(p[3]) * 130])])).filter(c => c[2]);
+        check(`${id}: ${kind}: waiting, the boss is in nobody's way`, !crossed.length, crossed);
+    }
     // What is flown along can be flown: no marble or hoop in anything, and nothing solid between one and the next
     for (const { kind, at: line, r } of all.filter(s => ['collect', 'rings'].includes(s.kind))) {
         const trail = [map.starts[0], ...line], blocked = [];

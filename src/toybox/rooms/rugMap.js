@@ -28,6 +28,7 @@ export const GATE = Object.freeze({ ...atlas, z: -26, stands: box('gate', 0, 0, 
 export const HOLDS = Object.freeze({ west: [-600, 0, -66], east: [610, 0, -96], peg: [0, 0, 28] });
 export const REMOTE = Object.freeze({ x: 540, z: -520, yaw: 0.5, w: 62, d: 170, h: 12 });
 export const BOX = Object.freeze({ x: 0, z: 210 }), SOFA = Object.freeze({ x: -60, w: 860, z: -640, d: 120, gap: 60 });
+export const PARKED = Object.freeze([SOFA.x + 60, SOFA.z + 50]); // the Crusher, half under the sofa
 export const FLAGS = Object.freeze([[-480, 330], [480, 330], [0, 570]]);
 
 const house = (id, x, z, w, h, d) => box(`house.${id}`, x, 0, z, w, h, d);
@@ -84,8 +85,8 @@ export const RUG_MAP = {
             { id: 'flags', step: 'Raise the three flags', kind: 'flags', points: 38, target: 80, why: 'Stand by a flag until it is up. They will try to pull it down' },
         ] },
         { from: [
-            { id: 'crusher', step: 'Turn the Crusher over', kind: 'boss', points: 40, target: 100, why: 'He sees nothing but you. Stand in front of something hard', boss: { kind: 'crusher' } },
-            { id: 'nutcracker', step: 'Crack the Nutcracker', kind: 'boss', points: 40, target: 100, why: 'His drum stops everything from the front', boss: { kind: 'nutcracker' } },
+            { id: 'crusher', step: 'Turn the Crusher over', kind: 'boss', points: 40, target: 100, why: 'He sees nothing but you. Stand in front of something hard', boss: { kind: 'crusher', wait: { at: [PARKED[0], F, PARKED[1]], r: 48, h: 60 } } },
+            { id: 'nutcracker', step: 'Crack the Nutcracker', kind: 'boss', points: 40, target: 100, why: 'His drum stops everything from the front', boss: { kind: 'nutcracker', wait: { at: [0, F, 655], ry: Math.PI, r: 30, h: 180, to: [0, F, 110], hop: 120 } } },
         ] },
     ],
     toys: [[PILE.x, PILE.h + 18, PILE.z], [600, 18, -64], [-60, 20, -650]].map(([x, y, z]) => [x, F + y, z]),

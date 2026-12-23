@@ -68,7 +68,7 @@ const room = {
                 [90, 330, 560], [-90, 330, 540], [-230, 280, 420], [-270, 230, 250], [-290, 225, -50], [-310, 195, -300], [-310, 185, -420], [-230, 200, -560], [-60, 240, -560]]) }, ALT.room.gate] },
         { extra: POOLS.room },
         { kind: 'fight', points: 30, target: 80, why: 'They stand guard for Jack', targets: { kind: 'soldier', at: up([[180, 218, 520, 3.1], [290, 218, 520, 3.4], [-385, 440, 390, 1.6], [350, 150, -40, -1.4], [-310, 316, -420, 0.8], [0, 142, -330, 0]]) } },
-        { from: [{ id: 'jack', kind: 'boss', points: 40, target: 95, why: 'Three padlocks hold his lid down', boss: { kind: 'jack', at: up([[230, 0, -330]])[0], crank: up([[-200, 112, 560]])[0] } }, ALT.room.monkey] },
+        { from: [{ id: 'jack', kind: 'boss', points: 40, target: 95, why: 'Three padlocks hold his lid down', boss: { kind: 'jack', at: up([[230, 0, -330]])[0], wait: { at: up([[230, 0, -330]])[0], r: 82, h: 120 }, crank: up([[-200, 112, 560]])[0] } }, ALT.room.monkey] },
     ],
     toys: up([[-385, 210, 425], [215, 90, 560], [-310, 392, -440]]),
 };
@@ -105,7 +105,7 @@ const sandbox = {
     stages: [
         { kind: 'fight', points: 45, target: 100, why: 'It brings the digger its fuel', tip: 'Steel trucks: missiles and bombs', targets: { kind: 'truck', count: 5, plated: [2], path: up([[-280, 0, -110], [0, 0, -190], [280, 0, -110], [290, 0, 160], [270, 0, 430], [0, 0, 440], [-270, 0, 430], [-280, 0, 160]]) } },
         { extra: POOLS.sandbox },
-        { from: [{ id: 'digger', kind: 'boss', points: 55, target: 125, why: 'No fuel left to run away with', boss: { kind: 'digger', tap: TAP_AT, path: ROAD } }, mole] },
+        { from: [{ id: 'digger', kind: 'boss', points: 55, target: 125, why: 'No fuel left to run away with', boss: { kind: 'digger', tap: TAP_AT, path: ROAD, wait: { at: up([[-480, 0, -250]])[0], ry: 0.9, r: 60, h: 110, to: ROAD[0], turn: Math.atan2(ROAD[1][0] - ROAD[0][0], ROAD[1][2] - ROAD[0][2]) } } }, mole] },
     ],
     toys: up([[-100, 60, 265], [430, 215, -330], [560, 40, 560]]),
 };
@@ -139,7 +139,7 @@ const playground = {
             ...[125, 250].flatMap(y => FRAME.flatMap(k => [box(`frame.x.${y}.${k}`, -40, y, k + 330, 220, 12, 12, YELLOW), box(`frame.z.${y}.${k}`, k - 40, y, 330, 12, 12, 220, YELLOW)])),
             ...TYRES.at.flatMap(tyre),
             turned('seesaw', -560, 34, -430, 250, 12, 34, 0.5, RED), cyl('seesaw.foot', -560, 0, -430, 16, 34, STEEL),
-            box('bench.seat', 660, 44, -60, 60, 10, 220, WOOD), box('bench.back', 688, 70, -60, 10, 56, 220, WOOD), box('bench.leg.0', 660, 0, -150, 50, 44, 14, STEEL), box('bench.leg.1', 660, 0, 30, 50, 44, 14, STEEL),
+            box('bench.seat', 660, 44, -60, 60, 10, 220, WOOD), box('bench.back', 688, 70, -60, 10, 56, 220, WOOD), box('bench.leg.0', 660, 0, -150, 50, 44, 14, STEEL), box('bench.leg.1', 660, 0, 30, 50, 44, 14, STEEL), box('bench.post.0', 696, 0, -150, 8, 118, 14, STEEL), box('bench.post.1', 696, 0, 30, 8, 118, 14, STEEL),
         ],
     },
     slide: SLIDE, tyres: TYRES,
@@ -198,7 +198,7 @@ const gamer = {
         { kind: 'deliver', points: 30, target: 60, why: 'Three cartridges lie about the room', items: up([[-60, 60, -150], [80, 275, 130], [-150, 240, -480]]),
             to: { at: [-300, F + 392, 0], r: 44, ry: Math.PI / 2, slots: [-28, 0, 28].map(z => [-380, F + 380, z]) }, screen: { at: [0, F + 409, 771], w: 214, h: 116 } },
         { kind: 'fight', points: 30, target: 65, why: 'The game is on, and out of the screen', targets: { kind: 'invader', march: 95, from: [0, F + 409, 750], at: up([[-150, 480, 430], [-50, 480, 430], [50, 480, 430], [150, 480, 430], [-150, 400, 430], [-50, 400, 430], [50, 400, 430], [150, 400, 430]]) } },
-        { from: [{ id: 'vacuum', kind: 'boss', points: 40, target: 95, why: 'The noise woke it up', boss: { kind: 'vacuum', dock: DOCK, socket: SOCKET, path: up([[-320, 0, -290], [0, 0, -285], [-20, 0, -115], [-180, 0, 0], [-180, 0, 275], [-312, 0, 300], [-335, 0, 0]]) } }, ALT.gamer.drone] },
+        { from: [{ id: 'vacuum', kind: 'boss', points: 40, target: 95, why: 'The noise woke it up', boss: { kind: 'vacuum', wait: { at: DOCK.stop, ry: Math.atan2(-23, -300), r: 82, h: 98 }, dock: DOCK, socket: SOCKET, path: up([[-320, 0, -290], [0, 0, -285], [-20, 0, -115], [-180, 0, 0], [-180, 0, 275], [-312, 0, 300], [-335, 0, 0]]) } }, ALT.gamer.drone] },
     ],
     toys: up([[0, 370, 810], [-330, 40, -700], [120, 775, 0]]),
 };

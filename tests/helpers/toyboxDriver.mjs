@@ -85,6 +85,7 @@ export async function driveMission({ limit = 600, skill = 0.7, only = 99, debug 
             if (u) fight(u, { range: 130, lob: u.kind === 'soldier' }); else go(0, -200, 40);
         },
         boss() {
+            if (!T.boss()) return; // still on his way in (toybox/waiting.js)
             if (T.boss().knees) { // the Barista, as long as he walks
                 const b = T.boss(), c = b.unit.group.position, u = nearest([b.knees, b.glass][b.fight.index]?.filter(o => o.alive).map(o => o.unit) ?? []); if (!u) return; const q = u.group.position, far = b.fight.index ? 250 : 190; if (now % 300 === 0) side = -side;
                 go(Math.max(-250, Math.min(300, c.x + side * 130)), Math.max(-290, c.z - far), 20); if (point(q.x, q.z)) keys.fire = true; if (b.charge() < 0.9 && b.fight.index && Math.abs(t.x - c.x) < 150 && c.z - t.z < 230) W.tryDeployFlares(); return;

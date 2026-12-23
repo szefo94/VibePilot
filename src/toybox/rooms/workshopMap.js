@@ -32,7 +32,7 @@ export const LINE = Object.freeze({
 });
 /** What is switched and where: the knife switch on the west wall, the signal beside each of the points, the crane's push-button. */
 export const SHOP = Object.freeze({
-    knife: [-706, 330, 150], knifeRing: [-664, 330, 150], charger: [-415, TOP, 0], signals: [[212, TOP, 232], [388, TOP, -62], [-212, TOP, -232]], button: [150, 330, -330], magnet: [-150, 548, 0],
+    knife: [-706, 330, 195], knifeRing: [-664, 330, 195], charger: [-415, TOP, 0], signals: [[212, TOP, 232], [388, TOP, -62], [-212, TOP, -232]], button: [150, 330, -330], magnet: [-150, 548, 0],
 });
 
 const T = 26;
@@ -46,7 +46,7 @@ export const WORKSHOP = {
             box('bench', -120, 0, 545, 1100, 250, 110), box('bench.box', -480, 250, 555, 150, 90, 80), box('bench.radio', 120, 250, 560, 120, 76, 60), box('bench.grinder', 330, 250, 545, 120, 84, 70),
             box('shelf.low', 672, 170, -40, 96, 14, 520), box('shelf.high', 672, 380, -40, 96, 14, 520), box('shelf.north', 672, 0, 226, 96, 480, 14), box('shelf.south', 672, 0, -306, 96, 480, 14),
             box('shelf.crate', 668, 184, 110, 84, 90, 130), cyl('shelf.tin', 668, 184, -40, 34, 80), box('shelf.case', 668, 184, -190, 80, 100, 160), cyl('shelf.oil', 668, 394, 60, 30, 90), box('shelf.toolbox', 668, 394, -160, 74, 70, 150),
-            cyl('tyres', 560, 0, -480, 100, 170), cyl('barrel', -600, 0, -460, 74, 230), box('stove', -640, 0, -230, 130, 200, 130), cyl('stove.pipe', -650, 200, -230, 17, 500),
+            cyl('tyres', 560, 0, -480, 100, 170), cyl('barrel', -600, 0, -460, 74, 222), box('stove', -640, 0, -230, 130, 200, 130), cyl('stove.pipe', -650, 200, -230, 17, 500),
             box('horse', -100, 0, -460, 300, 130, 60), box('plank', -100, 130, -460, 420, 14, 46), box('mower', 270, 0, -500, 130, 90, 130), cyl('stool', -560, 0, 330, 46, 160), box('rope', 712 - 24, 300, 420, 40, 120, 110, { m: SOFT }),
         ],
     },
@@ -56,7 +56,7 @@ export const WORKSHOP = {
         { kind: 'charge', points: 20, target: 45, why: 'The crane needs its battery, and the battery needs power: shoot the big switch' },
         { extra: POOLS.workshop },
         { kind: 'convoy', points: 40, target: 70, why: 'All three points are set wrong. Shoot each signal before the train gets there' },
-        { kind: 'boss', points: 40, target: 100, why: 'Its shell is steel. The battery at its foot is not', boss: { kind: 'drill' } },
+        { kind: 'boss', points: 40, target: 100, why: 'Its shell is steel. The battery at its foot is not', boss: { kind: 'drill', wait: { at: [-130, F + 251, 525], ry: Math.PI / 2, r: 45, h: 200, to: [A, F + RAIL, 0], turn: Math.PI, hop: 130 } } },
     ],
     fightFrom: 300, // the scripted pilot of the tests keeps above the table: what it hunts is on it
     toys: [[0, 60, 60], [668, 440, -30], [-640, 260, -350]].map(([x, y, z]) => [x, F + y, z]),

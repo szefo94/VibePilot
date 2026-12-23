@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Toybox: the bosses are there from the start, and things stand where they should
+- **Eleven bosses no longer come out of nothing** (`src/toybox/waiting.js`): the boss that was drawn stands in the place from the first second, solid as furniture. The jack-in-the-box and the monkey sit in their corner, the vacuum is in its dock, the digger is parked at the edge of the sand, the drone lies by the bed, the Mixer stands on the tiled stove, the Toaster on the dresser, the Driller on the bench, the Stapler lies on the classroom floor, the Crusher is parked under the sofa, the Nutcracker waits at the end of the town. Those who fight elsewhere go there in a second when their stage begins.
+- **The dragon kite is drawn only after the wasps:** it is their wind that lifts it. After the ants' picnic it made no sense.
+- **Placement:** the Christmas chandelier hangs from the ceiling, the playground bench has something to hold its back, the tree house's crates have corner posts, the workshop's light switch is clear of the window sill. Things of the additional tasks that hung in the air or stood inside other things now stand on something you can see (bedroom desk, bathroom basin, attic, workshop bench and barrel, classroom, fort, garden, planetarium); a few solids were lowered to what is drawn.
+- A hidden toy of the kitchen moved from the tiled stove to the top of the dresser.
+- `tests/toybox.mjs`: a waiting boss stands on something, in nothing, and in nobody's way.
+
 ### Toybox: The brick restaurant, by helicopter, tank and jet
 - **A place in three vehicles** (`?toybox=cafe`, `src/toybox/rooms/cafe*.js`), from handwritten notes: an English restaurant of orange brick, whose espresso machine is up to something. Its time limits are longer than those of the other places (nine minutes for the first star lost).
 - **Coffee** (helicopter): three trays from the counter to the guests, on the hook, past the steam of the machine.
