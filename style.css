@@ -854,6 +854,7 @@ body:has(#settings-dialog:not([hidden])) #paused { visibility: hidden; }
 .place-card[aria-pressed="true"] { box-shadow: 0 0 12px rgba(255, 176, 0, 0.35); }
 .place-icon { font-size: 34px; line-height: 1.2; text-shadow: none; }
 .place-stars { color: #ffd23a; font-size: 20px; letter-spacing: 3px; line-height: 1; }
+@media (min-width: 900px) and (min-height: 501px) and (max-height: 900px) { .place-list { width: min(1150px, 96vw); gap: 6px; margin-top: 4px; } .place-card { width: 154px; padding: 4px 6px; } .place-icon { font-size: 26px; } .place-stars { font-size: 16px; } } /* a laptop: seven in a row, so that the title and the map switch stay on screen */
 @media (max-width: 560px) { .place-list { gap: 5px; } .place-card { width: 30vw; } }
 @media (max-height: 500px) { .place-list { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; padding-bottom: 4px; } .place-card { flex: 0 0 150px; } } /* a phone on its side: one row to swipe */
 /* The start menu's steps (ui/startFlow.js): map → mode → fly. A room page shows only the last (.start-locked). */
