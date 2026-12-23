@@ -1,4 +1,6 @@
 /** WebGL availability check, Three.js scene, camera, renderer and global lights. */
+import './settings.js'; // the player's language, before the message below
+import { localize } from './i18n.js';
 import { offSeed } from './offSeed.js';
 import { onQualityChange, onResolutionChange, pixelRatio, quality } from './quality.js';
 // --- Core Three.js Setup ---
@@ -18,6 +20,7 @@ import { onQualityChange, onResolutionChange, pixelRatio, quality } from './qual
             + '• Enable hardware acceleration in browser settings<br>'
             + '• Install/update GPU drivers (mesa: <code>sudo apt install mesa-utils</code>)'
             + '</div></div>';
+        localize(document.body);
         throw new Error('WebGL not available');
     }
 })();

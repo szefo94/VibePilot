@@ -36,6 +36,7 @@
  * and no handler runs, before this page's world is built. A page that lands on another seed than the room's has
  * therefore built one world before WELCOME sends it to the room's.
  */
+import { tr } from '../core/i18n.js';
 import { cleanName, cleanRoom, decode, DEFAULT_MODE, DEFAULT_ROOM, encode, LIMITS, MODES, MSG, PROTOCOL_VERSION } from './protocol.js';
 import { resolveServer } from './servers.js';
 import { careerPilot, nemesis } from '../career/career.js';
@@ -118,8 +119,8 @@ export function netSend(t, data) {
 function setStatus(status, error = '') { net.status = status; net.error = error; emit('status', net); }
 
 function connect() {
-    setStatus('connecting', retry ? `reconnecting (${retry})…` : '');
-    try { ws = new WebSocket(url); } catch { fail(`bad server URL: ${url}`); return; }
+    setStatus('connecting', retry ? tr`reconnecting (${retry})…` : '');
+    try { ws = new WebSocket(url); } catch { fail(tr`bad server URL: ${url}`); return; }
     ws.onopen = () => ws.send(encode(MSG.HELLO, { v: PROTOCOL_VERSION, mode: net.mode, room: net.room, name: net.name, seed: window.__vpSeed, rules: rulesParam, nem: nemesis()?.callsign, pilot: careerPilot() }));
     ws.onmessage = e => { const m = decode(e.data); if (m) receive(m); };
     ws.onclose = () => {
@@ -128,7 +129,7 @@ function connect() {
         if (was === 'online') emit('offline');
         if (rejected) return;
         retry++;
-        setStatus('connecting', `reconnecting (${retry})…`);
+        setStatus('connecting', tr`reconnecting (${retry})…`);
         clearTimeout(retryTimer);
         retryTimer = setTimeout(connect, Math.min(30000, 1000 * 2 ** Math.min(retry, 5)));
     };

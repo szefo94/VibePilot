@@ -6,6 +6,7 @@
  * workshopLook.js draws the room, workshopModels.js has what moves in it, workshopPlay.js says how that behaves.
  */
 import { groundLevel } from '../../config.js';
+import { tr } from '../../core/i18n.js';
 import { scene } from '../../core/scene.js';
 import { destroyAirUnit } from '../../entities/airUnits.js';
 import { plane } from '../../player/plane.js';
@@ -30,7 +31,7 @@ function charge(stage, { run }) {
     const alive = () => (nuts ?? []).filter(u => u.hp > 0);
     return {
         step(dt) { knife.step(dt); shop.brake = nuts?.hold() ?? 0; }, units: () => (nuts ? alive() : [target]), fight: () => true, done: () => shop.charge >= 1, count: () => `${Math.floor(shop.charge * 100)}%`,
-        goal: () => (nuts ? nearest(alive()) : knife.at), note: () => (!nuts ? 'Shoot the big switch on the window wall, or fly into it' : alive().length ? `Śrubodrons undo the leads: shoot them (${alive().length} left)` : 'Charging undisturbed…'),
+        goal: () => (nuts ? nearest(alive()) : knife.at), note: () => (!nuts ? 'Shoot the big switch on the window wall, or fly into it' : alive().length ? tr`Śrubodrons undo the leads: shoot them (${alive().length} left)` : 'Charging undisturbed…'),
         end() { knife.dispose(); shop.brake = 0; scatter(alive()); },
     };
 }
@@ -38,7 +39,7 @@ function charge(stage, { run }) {
 const WAVES = [130, 620, 1120]; // how far the train is when three more nuts come for it
 function convoy(stage, { run }) {
     const shop = shopOf(run), nuts = []; let waves = 0; shop.depart();
-    const points = SHOP.signals.map((at, i) => trigger({ at: V(at, 78), r: 40, by: 'shot', label: LINE.points[i].name, onSet() { shop.set(i); banner(`${i + 1}. point set`, points.some(p => p.armed) ? 'On to the next signal' : 'The line is clear'); } })), targets = points.map(asTarget);
+    const points = SHOP.signals.map((at, i) => trigger({ at: V(at, 78), r: 40, by: 'shot', label: LINE.points[i].name, onSet() { shop.set(i); banner(tr`${i + 1}. point set`, points.some(p => p.armed) ? 'On to the next signal' : 'The line is clear'); } })), targets = points.map(asTarget);
     for (const p of points) p.arm();
     const alive = () => nuts.flat().filter(u => u.hp > 0), next = () => points.findIndex((p, i) => p.armed && LINE.points[i].s > shop.train.d - 200);
     /** The point ahead comes first, when the train is near it or nothing is at the train. */
@@ -51,7 +52,7 @@ function convoy(stage, { run }) {
         },
         units: () => (urgent() ? [urgent()] : alive()), fight: () => true, done: () => shop.train.home, count: () => `${Math.floor(Math.min(1, shop.train.progress) * 100)}%`,
         goal: () => urgent()?.group.position ?? nearest(alive()) ?? shop.train.at,
-        note: () => (shop.train.branch >= 0 ? `Wrong track, into the ${LINE.points[shop.train.branch].name}! Set the point: it backs out` : urgent() ? 'Shoot the red signal before the train gets there' : alive().length ? `Śrubodrons hold the train up: shoot them (${alive().length} left)` : 'The line is clear'),
+        note: () => (shop.train.branch >= 0 ? tr`Wrong track, into the ${LINE.points[shop.train.branch].name}! Set the point: it backs out` : urgent() ? 'Shoot the red signal before the train gets there' : alive().length ? tr`Śrubodrons hold the train up: shoot them (${alive().length} left)` : 'The line is clear'),
         end() { for (const p of points) p.dispose(); shop.brake = 0; scatter(alive()); },
     };
 }

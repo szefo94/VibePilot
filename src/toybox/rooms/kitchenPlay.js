@@ -19,6 +19,7 @@
  */
 import { playBeamHum, playBossRoar, playScreech, playWaterJet } from '../../audio.js';
 import { groundLevel, TARGET_FPS } from '../../config.js';
+import { tr } from '../../core/i18n.js';
 import { FIRE, PUFF, SPARK, emit, sparkle } from '../../effects/particles.js';
 import { shapeOf } from '../../combat/hitShapes.js';
 import { createExplosion } from '../../effects/effects.js';
@@ -39,7 +40,7 @@ const glance = at => { if (performance.now() - rangAt > 150) { rangAt = performa
 
 export function createKitchen(scene) {
     const add = (m, at, ry = 0) => { m.position.copy(V(at)); m.rotation.y = ry; scene.add(m); return m; };
-    const kettle = add(M.kettle(), [470, COUNTER.y, 530]), dial = add(M.knob(3), [470, COUNTER.y - 38, SPOT.knobZ + 16]), sashes = [-1, 1].map(s => add(M.sash(-s), [-HALL.x + 16, 466, 60 + s * 140], Math.PI / 2)), cord = add(M.cord(), SPOT.cord);
+    const kettle = add(M.kettle(), [470, COUNTER.y, 530]), dial = add(M.knob(3), [470, COUNTER.y - 38, SPOT.knobZ + 16]), sashes = [-1, 1].map(s => { const o = M.sash(s); add(o.group, [-HALL.x + 16, 466, 60 + s * 140], Math.PI / 2); return o; }), cord = add(M.cord(), SPOT.cord);
     const colors = POTS.map(q => new THREE.Color(q.soup)), pots = POTS.map((q, i) => {
         const at = [q.x, COUNTER.y + 6, 540]; add(M.pot(i), at);
         const o = { lit: false, heat: 0, spilt: false, out: 0, flame: add(M.flame(), [q.x, COUNTER.y + 2, 540]), lid: add(M.lid(i), [q.x, COUNTER.y + 73, 540]), soup: add(M.soup(i), [q.x, COUNTER.y + 52, 540]), knob: add(M.knob(i), [q.x, SPOT.knobY, SPOT.knobZ + 18]), spill: M.spill(i), at: V([q.x, COUNTER.y + 70, 540]), knobAt: V([q.x, SPOT.knobY, SPOT.knobZ]), rgb: colors[i].toArray() };
@@ -48,7 +49,7 @@ export function createKitchen(scene) {
     const vents = { kettle: false, window: false, hood: false }, fog = scene.fog;
     let t = 0, thick = 1, open = 0, spray = 0, gas = 1;
     const k = {
-        vents, pots, cooking: false, onSpill: null, get steam() { return thick; }, get clear() { return thick < 0.05; },
+        vents, pots, sashes: sashes.map(o => o.group), cooking: false, onSpill: null, get steam() { return thick; }, get clear() { return thick < 0.05; },
         vent(name) { if (vents[name]) return; vents[name] = true; if (name === 'window') playScreech('gull'); else if (name === 'hood') playBeamHum(3, 0.7); else playWaterJet(0.8, 0.5); },
         light() { if (k.cooking) return; for (const n of Object.keys(vents)) k.vent(n); k.cooking = true; for (const o of pots) { o.lit = true; o.flame.visible = true; } },
         off(i) { const o = pots[i]; if (!o.lit) return; o.lit = false; gas += 0.12; playWaterJet(0.5, 0.4); },
@@ -60,7 +61,10 @@ export function createKitchen(scene) {
             t += s; const left = 3 - Object.values(vents).filter(Boolean).length;
             thick = near(thick, left / 3, s * 0.16);
             fog.density = KITCHEN.sky.fogDensity + (THICK - KITCHEN.sky.fogDensity) * thick; // (the room's own fog: no cost beyond what it has)
-            open = near(open, vents.window ? 1 : 0, s * 1.1); const e = open * open * (3 - 2 * open); sashes.forEach((m, i) => { m.rotation.y = Math.PI / 2 + (i ? 1 : -1) * (1.75 * e + 0.03 * e * Math.sin(t * 1.3 + i)); });
+            // The window is shut, its panes misted over; its leaves swing into the room, past the end and back, and the steam goes out through it
+            if (vents.window) open += s; const e = open ? 1 - Math.exp(-2.2 * open) * Math.cos(3 * open) : 0;
+            sashes.forEach((o, i) => { o.group.rotation.y = Math.PI / 2 + (i ? -1 : 1) * (1.6 * e + 0.03 * Math.min(1, open) * Math.sin(t * 1.3 + i)); o.mist(Math.max(0, 1 - open / 2)); });
+            if (open > 0 && open < 5 && Math.random() < s * 24) emit(PUFF, -HALL.x + rnd(90, 200), F + 466 + rnd(-90, 90), 60 + rnd(-110, 110), { vx: -rnd(60, 110), vy: rnd(0, 14), life: 1.4, s0: 12, s1: 34, color: STEAM, a: 0.3 });
             dial.rotation.z = near(dial.rotation.z, vents.kettle ? 0 : 1.6, s * 6); cord.position.y = F + SPOT.cord[1] + (vents.hood ? -7 : 0) + Math.sin(t * 2) * 0.8; kettle.rotation.z = vents.kettle ? 0 : Math.sin(t * 41) * 0.02;
             for (const o of pots) {
                 const i = pots.indexOf(o);
@@ -140,7 +144,7 @@ export function spawnMixer(kitchen) {
             head.rotation.x = -1.15 * lift + (i === 1 ? Math.sin(t * 31) * 0.05 : 0); group.rotation.z = i === 1 ? Math.sin(t * 37) * 0.03 : 0; bowl.rotation.y = t; seat(); motor.visible = i === 2;
         } });
     const fight = phases(() => unit.hp, [
-        { note: () => `Enamel all over: shoot off its tools (${left()} left)`, done: () => !left(), aim: () => { const o = nearest(tools); return o ? o.mid(_w) : _w.copy(group.position); } },
+        { note: () => tr`Enamel all over: shoot off its tools (${left()} left)`, done: () => !left(), aim: () => { const o = nearest(tools); return o ? o.mid(_w) : _w.copy(group.position); } },
         { title: 'Overheating!', sub: 'It draws all it can from the mains. Pull the plug beside the hood', enter() { createExplosion(_v.copy(group.position).setY(group.position.y + 130), 0.8); playBossRoar(); wait = 70; pull.arm(); }, note: () => 'PULL THE PLUG: shoot it or fly into it, right of the stove', trigger: () => (pull.armed ? pull : null), done: () => !pull.armed && pull.sets > 0, aim: () => pull.at, step: dt => pull.step(dt) },
         { title: 'On reserve', sub: 'It has to open its head to cool: that is when the motor is bare', floor: 0, open: isOpen, enter() { cooling = 200; wait = 100; a = Math.atan2(group.position.x - home.x, group.position.z - home.z); playScreech('gull'); }, note: () => (isOpen() ? 'THE MOTOR — FIRE!' : 'Closed: wait till it has to cool'), aim: () => _w.copy(motor.position) },
     ]);

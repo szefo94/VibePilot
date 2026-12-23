@@ -19,6 +19,7 @@
  */
 import { _playCollectGreen, _playKeyClick, playRebirth } from '../audio.js';
 import { groundLevel } from '../config.js';
+import { tr } from '../core/i18n.js';
 import { hpElement } from '../ui/dom.js';
 import { scene } from '../core/scene.js';
 import { sparkle } from '../effects/particles.js';
@@ -143,11 +144,11 @@ function deliver({ items, to, screen, what = 'cartridge', where = 'console' }) {
     return {
         step(dt, s) {
             t += s;
-            if (!held()) { if (slot.armed) slot.rest(); for (const c of things) if (c.step(t)) { banner(`Got the ${what}`, `Take it to the ${where}`); break; } } // one at a time
+            if (!held()) { if (slot.armed) slot.rest(); for (const c of things) if (c.step(t)) { banner(tr`Got the ${what}`, tr`Take it to the ${where}`); break; } } // one at a time
             else { for (const c of things) c.step(t); if (held() && !slot.armed) slot.arm(); }
             if (held()) slot.step(dt);
         },
-        done: () => n === things.length, count: () => `${n}/${things.length}`, note: () => (held() ? `Carrying a ${what}: to the ${where}` : `Fetch a ${what}: one at a time`),
+        done: () => n === things.length, count: () => `${n}/${things.length}`, note: () => (held() ? tr`Carrying a ${what}: to the ${where}` : tr`Fetch a ${what}: one at a time`),
         goal() {
             if (held()) return slot.at;
             let best = null; for (const c of things) if (!c.placed && (!best || c.at.distanceToSquared(plane.position) < best.distanceToSquared(plane.position))) best = c.at;

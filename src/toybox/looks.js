@@ -225,6 +225,13 @@ export const tapLooks = lazyLooks(() => ({
         P(turned([[9, 140], [10.4, 146], [9, 153], [6, 156], [5, 160], [6, 162], [4, 165], [4, 171]], 26).translate(0, 0, 6), BRASS, CHROME), P(at(ball(2, 1, 1.7, 1), 0, 127.6, 41.4), 0x9fd8f0, GLASS), ...range(3, i => P(pipe([[-12 + i * 5, 4, -2], [-14 + i * 7, 14 + i * 4, 1], [-15 + i * 8, 22 + i * 6, 5]], t => 1 - t * 0.9, 5, 8), 0x4f8f3a, PLASTIC)),          // a drop, and grass at its foot
     ],
     wheel: [P(new THREE.TorusGeometry(17, 3.2, 14, 44).rotateX(Math.PI / 2), 0xd23a32, PLASTIC), ...around(12, () => at(ball(2.4, 0.9, 1.5, 0.7), 0, 0, 19)).map(g => P(g, 0xd23a32, PLASTIC)), ...around(5, () => brick(4.4, 3, 16, 0, 0, 9, 1)).map(g => P(g, 0xb52a26, PLASTIC)), P(turned([[6, -3], [6.4, 0], [5, 3], [0, 3.6]], 24), BRASS, CHROME), P(at(tubeY(2.4, 2.4, 2, 6), 0, 4, 0), STEEL, METAL)],
+    nozzle: [
+        P(pipe([[0, 0, -8], [0, 0, -3], [0, -0.6, 0], [0, -3, 1.2], [0, -5, 1.4]], () => 2.3, 14, 14), 0xf2b82c, PLASTIC), P(at(turned([[2.2, 0], [3.6, -0.4], [4.2, -2.6], [3.8, -3.2], [0, -3]], 20), 0, -4.4, 1.4), 0xd63a32, PLASTIC), ...around(6, () => at(ball(0.5), 0, 0, 2)).map(g => P(at(g, 0, -7.7, 1.4), 0x2a2d33, MATT)),
+        P(at(turned([[2.4, -1.4], [3.3, -1], [3.3, 1], [2.4, 1.4]], 18).rotateX(Math.PI / 2), 0, 0, -7), BRASS, CHROME), P(pipe([[0, 2, -5], [0, 3.6, -2], [0, 3, 1.6]], () => 0.7, 8, 8), STEEL, METAL),
+    ],
+    reel: [ // coils over a hook, no two alike
+        P(brick(8, 6, 14, 0, 98, 0, 1), 0x4a525a, METAL), ...range(6, i => P(at(new THREE.TorusGeometry(19 + (i * 7 % 4), 2.5, 9, 40), (i % 3 - 1) * 1.4, 78 - (i * 5 % 4), -1 + i * 3.4, 0, 0, 0), i % 3 ? 0x2f9a4a : 0x37a855, PLASTIC)),
+    ],
 }), { tile: 40 });
 export const heapLook = () => { // a crater of sand, its rim uneven, with a toy spade's marks and pebbles
     const rim = a => 62 + 13 * Math.sin(a * 3 + 1) + 9 * Math.sin(a * 5 + 2) + 5 * Math.sin(a * 11), R = [126, 118, 104, 92, 84, 76, 64, 50, 40], H = [0, 0.1, 0.42, 0.8, 0.97, 1, 0.7, 0.24, 0];

@@ -1,6 +1,7 @@
 /** Entry point: world initialisation and the per-frame update loop. */
 import './core/three.js'; // first: publishes the global THREE every other module uses
 import { MINIMAP_REFRESH_S, SPLASH_ENABLED, STEER_CURSOR_RADIUS, STEER_RETURN_DECAY, TARGET_FPS, maxSpeed } from './config.js';
+import { localize } from './core/i18n.js';
 import { difficulty, settings } from './core/settings.js';
 import { updateEngineSound } from './audio.js';
 import { updateMission } from './game/mission.js';
@@ -38,6 +39,8 @@ import { _searchlights, buildBaseFences, updateBasePerimeters } from './entities
 import { spawnInterceptors } from './entities/airUnits.js';
 import { createAllUnits } from './world/populate.js';
 import { updateCamera } from './player/camera.js';
+import { drawAim } from './player/arcade.js';
+import { arcade } from './player/flightMode.js';
 import { pollGamepad } from './input.js';
 import { simulate } from './game/simulation.js';
 import * as perf from './debug/perf.js';
@@ -133,13 +136,15 @@ function animate(now = performance.now()) {
     perf.begin('camera'); updateCamera(dt); perf.end('camera');
     perf.begin('cursor');
     // Decay steering cursor toward center when mouse is idle
-    if (settings.mouseSteering) {
+    if (settings.mouseSteering && !arcade()) {
         const _decay = Math.pow(1 - STEER_RETURN_DECAY, dt);
         state._mouseNDC.x *= _decay;
         state._mouseNDC.y *= _decay;
     }
     // Update steering cursor position (clamped to effective steering circle)
-    if (_steerCursorEl.style.display !== 'none') {
+    if (_steerCursorEl.style.display !== 'none' && arcade()) drawAim(_steerCursorEl, camera);
+    else if (_steerCursorEl.style.display !== 'none') {
+        _steerCursorEl.style.opacity = '';
         let cx = state._mouseNDC.x, cy = state._mouseNDC.y;
         const cr = Math.sqrt(cx * cx + cy * cy);
         if (cr > STEER_CURSOR_RADIUS) { cx *= STEER_CURSOR_RADIUS / cr; cy *= STEER_CURSOR_RADIUS / cr; }
@@ -217,5 +222,6 @@ function animate(now = performance.now()) {
 }
 // Start rendering immediately — script is at end of <body> so DOM is ready.
 // window.onload would block until fonts finish loading, causing a blank screen.
+localize(document.body); // index.html and what the modules above built are in English until now (core/i18n.js)
 animate();
 if (SPLASH_ENABLED && !DEBUG_PARAMS.autostart) runSplash(); // game/session.js manages menus and the steering cursor

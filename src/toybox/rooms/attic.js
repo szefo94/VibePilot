@@ -7,6 +7,7 @@
  * atticLook.js draws the room, atticLight.js lights it, atticModels.js has what moves in it, atticPlay.js says how that behaves.
  */
 import { groundLevel } from '../../config.js';
+import { tr } from '../../core/i18n.js';
 import { scene } from '../../core/scene.js';
 import { destroyAirUnit } from '../../entities/airUnits.js';
 import { plane } from '../../player/plane.js';
@@ -36,7 +37,7 @@ function fuses(stage, { run }) {
 
 function lamps(stage, { run }) {
     const room = atticOf(run), swarms = [null, null, null]; room.power();
-    const cords = room.lamps.map((lamp, i) => trigger({ at: lamp.cord, r: 38, label: 'lamp', onSet() { lamp.light(); swarms[i] = spawnMoths(lamp, i); banner(`Lamp ${swarms.filter(Boolean).length} of 3`, 'Here come the moths'); } }));
+    const cords = room.lamps.map((lamp, i) => trigger({ at: lamp.cord, r: 38, label: 'lamp', onSet() { lamp.light(); swarms[i] = spawnMoths(lamp, i); banner(tr`Lamp ${swarms.filter(Boolean).length} of 3`, 'Here come the moths'); } }));
     for (const c of cords) c.arm();
     const moths = () => swarms.flatMap(s => s ?? []).filter(u => u.hp > 0), clear = i => swarms[i] && swarms[i].every(u => u.hp <= 0), lit = () => cords.filter((c, i) => clear(i)).length;
     return {
@@ -48,7 +49,7 @@ function lamps(stage, { run }) {
         },
         units: moths, fight: () => moths().length > 0, done: () => lit() === 3, count: () => `${lit()}/3`,
         goal: () => nearest(moths().length ? moths().map(u => u.group.position) : cords.filter(c => c.armed).map(c => c.at)) ?? cords[0].at,
-        note: () => (moths().length ? `The moths smother the light: shoot them (${moths().length} left)` : 'Fly through the next pull cord'), end() { for (const c of cords) c.dispose(); for (const l of room.lamps) l.smother = 0; },
+        note: () => (moths().length ? tr`The moths smother the light: shoot them (${moths().length} left)` : 'Fly through the next pull cord'), end() { for (const c of cords) c.dispose(); for (const l of room.lamps) l.smother = 0; },
     };
 }
 

@@ -1,4 +1,5 @@
 /** Mission debrief graphs (G key / game over). */
+import { tr } from '../core/i18n.js';
 // Death debrief stat tracking (sampled every ~1 s)
 export const _statHp = [100], _statScore = [0], _statXp = [0], _statLvl = [1];
 // Filled by gameOver.js: how the run ended
@@ -39,14 +40,14 @@ export function _drawDeathGraph() {
             }); ctx.stroke();
         }
         ctx.fillStyle = row.color; ctx.font = '11px monospace';
-        ctx.fillText(`${row.label}  (peak: ${Math.max(...row.data)})`, pad + 2, y0 - 4);
+        ctx.fillText(tr`${row.label}  (peak: ${Math.max(...row.data)})`, pad + 2, y0 - 4);
     });
     const secs = _statHp.length - 1;
     ctx.fillStyle = '#334'; ctx.font = '10px monospace';
     ctx.fillText(`0 s`, pad, H - 6); ctx.fillText(`${secs} s`, W - pad - 20, H - 6);
     // Text summary of the charts (also the canvas's accessible name)
     const { outcome, conquered, total, difficulty, respawns } = debriefInfo;
-    const summary = `${outcome || 'Run ended'} after ${secs} s · final score ${_statScore[_statScore.length - 1]} · level ${Math.max(..._statLvl)} · bases ${conquered}/${total}${respawns ? ` · respawns ${respawns}` : ''} · ${difficulty || 'normal'} · map seed ${window.__vpSeed ?? '—'}`;
+    const summary = tr`${outcome || 'Run ended'} after ${secs} s · final score ${_statScore[_statScore.length - 1]} · level ${Math.max(..._statLvl)} · bases ${conquered}/${total}${respawns ? tr` · respawns ${respawns}` : ''} · ${difficulty || 'normal'} · map seed ${window.__vpSeed ?? '—'}`;
     cv.setAttribute('aria-label', summary);
     const summaryEl = document.getElementById('_deathSummary');
     if (summaryEl) summaryEl.textContent = summary;

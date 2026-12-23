@@ -8,6 +8,7 @@
  *             nothing. White marks on the bar: where the stages of the fight meet
  *   endings   "DEFEATED +XP" or "ESCAPED"
  */
+import { tr } from '../core/i18n.js';
 import { onHook } from '../game/hooks.js';
 import { bossStatus } from '../entities/bosses.js';
 import { plane } from '../player/plane.js';
@@ -42,7 +43,7 @@ function whereIs(pos) {
     const rel = Math.atan2(dx, dz) - Math.atan2(_f.x, _f.z);
     return { km: Math.hypot(dx, dz) / 1000, bearing: -Math.atan2(Math.sin(rel), Math.cos(rel)) };
 }
-const compass = pos => { const a = (Math.atan2(pos.x - plane.position.x, pos.z - plane.position.z) * 180 / Math.PI + 360) % 360; return ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(a / 45) % 8]; };
+const compass = pos => { const a = (Math.atan2(pos.x - plane.position.x, pos.z - plane.position.z) * 180 / Math.PI + 360) % 360; return tr(['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(a / 45) % 8]); };
 
 function showAlert(kind, html, color, seconds = 4) {
     alertEl.className = `boss-alert-${kind}`;
@@ -63,30 +64,30 @@ onHook('bossEvent', (event, au, text) => {
     const b = au.boss, d = b.def, at = whereIs(au.group.position);
     if (event === 'spawn') {
         playSiren(); setTimeout(playBossRoar, 1400);
-        showAlert('spawn', `<div class="ba-kicker">⚠ FREAKY EVENT ⚠</div><div class="ba-name">${d.name}</div><div class="ba-line">${d.verb} · ${at.km.toFixed(1)} km ${compass(au.group.position)}</div>`, d.color, 4.5);
+        showAlert('spawn', `<div class="ba-kicker">${tr('⚠ FREAKY EVENT ⚠')}</div><div class="ba-name">${tr(d.name)}</div><div class="ba-line">${tr(d.verb)} · ${at.km.toFixed(1)} km ${compass(au.group.position)}</div>`, d.color, 4.5);
         pulseVignette(d.color, 3.6);
         lagPct = 100;
     } else if (event === 'enrage') {
         playBossRoar();
-        showAlert('enrage', `<div class="ba-name">${d.name} IS ENRAGED</div><div class="ba-line">faster attacks · finish it!</div>`, d.color, 2.8);
+        showAlert('enrage', `<div class="ba-name">${tr`${d.name} IS ENRAGED`}</div><div class="ba-line">${tr('faster attacks · finish it!')}</div>`, d.color, 2.8);
         pulseVignette(d.color, 1.8);
     } else if (event === 'stage' || event === 'guard') { // a phase is over; or the boss puts up its next guard
         if (event === 'stage') playBossRoar();
-        showAlert('enrage', `<div class="ba-name">${event === 'stage' ? text : 'SHIELDED AGAIN'}</div><div class="ba-line">${event === 'stage' ? 'now strike!' : text}</div>`, d.color, 2.6);
+        showAlert('enrage', `<div class="ba-name">${tr(event === 'stage' ? text : 'SHIELDED AGAIN')}</div><div class="ba-line">${tr(event === 'stage' ? 'now strike!' : text)}</div>`, d.color, 2.6);
         pulseVignette(d.color, 1.2);
     } else if (event === 'blocked') { // a hit that did nothing: the line that says what to shoot flashes
         if (performance.now() - flashedAt > 700) { flashedAt = performance.now(); noteEl.classList.remove('flash'); void noteEl.offsetWidth; noteEl.classList.add('flash'); }
     } else if (event === 'reborn') {
         playRebirth(); setTimeout(playBossRoar, 450);
-        showAlert('enrage', `<div class="ba-kicker">🔥 FROM THE ASHES 🔥</div><div class="ba-name">${d.name} IS REBORN</div><div class="ba-line">it will not rise a third time — finish it!</div>`, d.color, 3.5);
+        showAlert('enrage', `<div class="ba-kicker">${tr('🔥 FROM THE ASHES 🔥')}</div><div class="ba-name">${tr`${d.name} IS REBORN`}</div><div class="ba-line">${tr('it will not rise a third time — finish it!')}</div>`, d.color, 3.5);
         pulseVignette(d.color, 2.4);
         lagPct = 100;
     } else if (event === 'defeat') {
-        showAlert('defeat', `<div class="ba-kicker">★ BOSS DEFEATED ★</div><div class="ba-name">${d.name}</div><div class="ba-line">+${au.boss.rewardXp ?? au.xpValue} XP</div>`, '#ffdd33', 4.5);
+        showAlert('defeat', `<div class="ba-kicker">${tr('★ BOSS DEFEATED ★')}</div><div class="ba-name">${tr(d.name)}</div><div class="ba-line">+${au.boss.rewardXp ?? au.xpValue} XP</div>`, '#ffdd33', 4.5);
     } else if (event === 'leaving') {
-        showAlert('escape', `<div class="ba-name">${d.name} IS LEAVING</div><div class="ba-line">last chance</div>`, d.color, 2.5);
+        showAlert('escape', `<div class="ba-name">${tr`${d.name} IS LEAVING`}</div><div class="ba-line">${tr('last chance')}</div>`, d.color, 2.5);
     } else if (event === 'escape') {
-        showAlert('escape', `<div class="ba-name">${d.name} ESCAPED</div>`, '#aaaaaa', 2.5);
+        showAlert('escape', `<div class="ba-name">${tr`${d.name} ESCAPED`}</div>`, '#aaaaaa', 2.5);
     }
 });
 
@@ -97,11 +98,11 @@ export function updateBossHud(rawDelta) {
     const visible = !!s && s.phase !== 'leave' && !state.isGameOver;
     if (frame.hidden === visible) { frame.hidden = !visible; document.body.classList.toggle('boss-up', visible); } // touch layout moves the objective below it
     if (!visible) return;
-    if (shown !== s.name) { shown = s.name; nameEl.textContent = s.name; titleEl.textContent = s.title; frame.style.setProperty('--boss', s.color); }
+    if (shown !== tr(s.name)) { shown = tr(s.name); nameEl.textContent = shown; titleEl.textContent = tr(s.title); frame.style.setProperty('--boss', s.color); }
     const pct = Math.max(0, (s.hp / s.maxHp) * 100);
     lagPct = Math.max(pct, lagPct - rawDelta * 18); // the lost HP drains behind the fill
     // Its phases (entities/bossPhases.js): what to shoot now, and where on the bar the stages meet
-    const note = s.note ?? '';
+    const note = tr(s.note ?? '');
     if (noteEl.textContent !== note) { noteEl.textContent = note; noteEl.hidden = !note; }
     frame.classList.toggle('guarded', !!s.guarded);
     const key = (s.marks ?? []).join();
@@ -112,7 +113,7 @@ export function updateBossHud(rawDelta) {
     }
     fill.style.width = `${pct}%`; lag.style.width = `${lagPct}%`;
     frame.classList.toggle('enraged', s.enraged);
-    phaseEl.textContent = s.phase === 'emerge' ? 'EMERGING' : `${s.guarded ? 'SHIELDED' : ''}${s.guarded && s.enraged ? ' · ' : ''}${s.enraged ? 'ENRAGED' : ''}`;
+    phaseEl.textContent = s.phase === 'emerge' ? tr('EMERGING') : [s.guarded && tr('SHIELDED'), s.enraged && tr('ENRAGED')].filter(Boolean).join(' · ');
     hpEl.textContent = `${Math.ceil(s.hp)} / ${s.maxHp}`;
     const w = whereIs(s.position);
     kmEl.textContent = `${w.km.toFixed(1)} km`;

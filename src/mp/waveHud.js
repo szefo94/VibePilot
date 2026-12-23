@@ -42,6 +42,7 @@
  * first kit — long after the world, so no seeded draw moves). Every value of a WAVE is checked before it is used, and all
  * of it reaches the page as text (textContent), never as markup.
  */
+import { localize, tr } from '../core/i18n.js';
 import { BOSS_KINDS, MSG, UNIT_ID, VOTE_OPTIONS } from '../net/protocol.js';
 import { COOP, SECTORS, describeObjective, describeWave } from '../net/coopRun.js';
 import { net, netSend, onNet } from '../net/net.js';
@@ -146,10 +147,10 @@ function enemiesLeft() {
 /** The banner's text now ('' — nothing to show: no run, a finished one, or a match that is not live). */
 function bannerText() {
     if (!run || phase === 'end' || phase === 'warmup') return '';
-    if (run.state === 'wave' && isBenched()) return `SPECTATING ${follow?.name ?? 'the wing'} · WAVE ${run.w} / ${run.of}`;
-    if (run.state === 'wave' && run.kind === 'boss') { const n = enemiesLeft(); return `FINAL WAVE — ${bossDef()?.name ?? 'THE BOSS'}${n > 0 ? ` · ${n} escort${n === 1 ? '' : 's'}` : ''}`; } // the escort does not gate the win
-    if (run.state === 'wave') { const n = enemiesLeft(); return `WAVE ${run.w} / ${run.of} · ${n} enem${n === 1 ? 'y' : 'ies'} left`; }
-    if (run.state === 'breather') return `WAVE ${run.w} CLEARED · next wave in ${Math.max(0, Math.ceil((run.left - (performance.now() - at)) / 1000))} s`;
+    if (run.state === 'wave' && isBenched()) return tr`SPECTATING ${follow?.name ?? 'the wing'} · WAVE ${run.w} / ${run.of}`;
+    if (run.state === 'wave' && run.kind === 'boss') { const n = enemiesLeft(); return tr`FINAL WAVE — ${bossDef()?.name ?? 'THE BOSS'}${n > 0 ? tr` · ${n} escort${n === 1 ? '' : 's'}` : ''}`; } // the escort does not gate the win
+    if (run.state === 'wave') { const n = enemiesLeft(); return tr`WAVE ${run.w} / ${run.of} · ${n} enem${n === 1 ? 'y' : 'ies'} left`; }
+    if (run.state === 'breather') return tr`WAVE ${run.w} CLEARED · next wave in ${Math.max(0, Math.ceil((run.left - (performance.now() - at)) / 1000))} s`;
     return '';
 }
 function tick() {
@@ -157,15 +158,15 @@ function tick() {
     if (!el && !text) return;
     const box = banner();
     if (text !== shown) { shown = text; main.textContent = text; }
-    const lives = text ? `♥ ${run.pool} ${run.pool === 1 ? 'life' : 'lives'}` : '';
+    const lives = text ? tr`♥ ${run.pool} ${run.pool === 1 ? 'life' : 'lives'}` : '';
     if (poolEl.textContent !== lives) poolEl.textContent = lives;
     poolEl.classList.toggle('low', !!text && run.pool <= humans()); // no more than one life a pilot: red
     const o = text && run.state === 'wave' ? run.objective : null; // a ground wave: the base, and how much of it stands
-    const base = !o ? '' : o.left > 0 ? `DESTROY THE BASE · ${o.left} / ${o.total} left` : 'BASE DESTROYED · clear the sky';
+    const base = !o ? '' : o.left > 0 ? tr`DESTROY THE BASE · ${o.left} / ${o.total} left` : tr('BASE DESTROYED · clear the sky');
     if (objEl.textContent !== base) objEl.textContent = base;
     // READY: only in the breather and only for a pilot who flies; the count is the server's
     const offer = !!text && run.state === 'breather' && !state._playerDown, mine = offer && run.ready.includes(ownKey());
-    const label = offer ? `${mine ? '✓ ' : ''}READY ${Math.min(run.ready.length, living())} / ${living()}` : '';
+    const label = offer ? tr`${mine ? '✓ ' : ''}READY ${Math.min(run.ready.length, living())} / ${living()}` : '';
     if (readyBtn.textContent !== label) readyBtn.textContent = label;
     readyBtn.hidden = !offer;
     readyBtn.disabled = mine || performance.now() - readyAt < READY_HOLD_MS;
@@ -294,13 +295,13 @@ function apply(m) {
     const key = `${run.w}:${run.state}`, again = !before && run.retried ? 'Retry — ' : ''; // the first wave this page hears of a run begun by the vote
     if (key !== said) {
         said = key;
-        if (run.state === 'wave' && run.kind === 'boss') { const def = bossDef(); command(def ? `Final wave: ${def.name} ${def.verb}!` : 'Final wave: the boss!'); } // D-32: the boss by its name
-        else if (run.state === 'wave' && run.objective) command(`${again}Wave ${run.w}: ${describeObjective(run.objective.side)}`); // D-32: a ground wave is named by its base
-        else if (run.state === 'wave') command(`${again}Wave ${run.w}: ${describeWave(run.tiers)}${run.from ? ` from the ${run.from}` : ''}`);
-        else if (run.state === 'breather') command(run.kits.length ? `Wave cleared — medkits where it ended, next wave in ${Math.round(run.left / 1000)} s` : `Wave cleared — breathe, next one in ${Math.round(run.left / 1000)} s`);
+        if (run.state === 'wave' && run.kind === 'boss') { const def = bossDef(); command(def ? tr`Final wave: ${def.name} ${def.verb}!` : 'Final wave: the boss!'); } // D-32: the boss by its name
+        else if (run.state === 'wave' && run.objective) command(tr`${again}Wave ${run.w}: ${describeObjective(run.objective.side)}`); // D-32: a ground wave is named by its base
+        else if (run.state === 'wave') command(tr`${again}Wave ${run.w}: ${describeWave(run.tiers)}${run.from ? tr` from the ${run.from}` : ''}`);
+        else if (run.state === 'breather') command(run.kits.length ? tr`Wave cleared — medkits where it ended, next wave in ${Math.round(run.left / 1000)} s` : tr`Wave cleared — breathe, next one in ${Math.round(run.left / 1000)} s`);
     } else if (run.state === 'wave' && run.objective && before?.objective && before.w === run.w) {
         if (before.objective.left > 0 && run.objective.left === 0) command('Base destroyed — now clear the sky');
-        else if (whole(m.reinforce, 0, 99) > 0) command(`The base called for help — ${whole(m.reinforce, 0, 99)} more${run.from ? ` from the ${run.from}` : ''}`);
+        else if (whole(m.reinforce, 0, 99) > 0) command(tr`The base called for help — ${whole(m.reinforce, 0, 99)} more${run.from ? tr` from the ${run.from}` : ''}`);
     }
     tick();
 }
@@ -314,7 +315,7 @@ function resetRun() {
 }
 
 /** The run in a few words for the roster chip and the scoreboard ('wave 2 / 6'), or '' without one. */
-export function waveStatusText() { return run && (run.state === 'wave' || run.state === 'breather') ? `wave ${run.w} / ${run.of}` : ''; }
+export function waveStatusText() { return run && (run.state === 'wave' || run.state === 'breather') ? tr`wave ${run.w} / ${run.of}` : ''; }
 
 /** Called once by src/mp/index.js in a room whose mode is a wave run. */
 export function startWaveHud() {
@@ -337,7 +338,6 @@ export function startWaveHud() {
 }
 
 const clock = ms => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 /**
  * The results of a run in `el` (#match-end): m — a MATCH end of kind 'run' { won, grade, waves, cleared, bossCleared,
@@ -351,11 +351,12 @@ export function renderRunEnd(el, m, career = null) {
     el.innerHTML = `<div class="me-kicker"></div><div class="run-grade"></div><div class="run-stats"></div>
         ${careerLines(career, false, medalsOf(m, `p${net.id}`))}
         <div class="me-next">Next run in <b></b> s</div>`;
-    el.querySelector('.me-kicker').textContent = m.won === true ? 'RUN COMPLETE · VICTORY' : `RUN OVER · ${m.reason === 'time' ? 'OUT OF TIME — ' : ''}THE WING WAS LOST`;
+    localize(el);
+    el.querySelector('.me-kicker').textContent = m.won === true ? tr('RUN COMPLETE · VICTORY') : tr`RUN OVER · ${m.reason === 'time' ? 'OUT OF TIME — ' : ''}THE WING WAS LOST`;
     const box = el.querySelector('.run-grade');
-    box.textContent = grade; box.setAttribute('aria-label', `Grade ${grade}`);
-    el.querySelector('.run-stats').textContent = [`${done} / ${waves} waves`, ...(m.bossCleared === true ? ['boss down'] : []), `${count(whole(m.livesUsed, 0, 999), 'life', 'lives')} used`, clock(+m.ms || 0),
-        ...(m.loneWolf === true ? ['lone wolf'] : []), ...(m.retried === true ? ['retry (max B)'] : [])].join(' · ');
+    box.textContent = grade; box.setAttribute('aria-label', tr`Grade ${grade}`);
+    el.querySelector('.run-stats').textContent = [tr`${done} / ${waves} waves`, ...(m.bossCleared === true ? [tr('boss down')] : []), tr`${whole(m.livesUsed, 0, 999)} ${whole(m.livesUsed, 0, 999) === 1 ? 'life' : 'lives'} used`, clock(+m.ms || 0),
+        ...(m.loneWolf === true ? [tr('lone wolf')] : []), ...(m.retried === true ? [tr('retry (max B)')] : [])].join(' · ');
     // The wing: every human present, then the allied bots (the server keeps no row for an enemy of the run)
     const wingTeam = curMode()?.humanTeam ?? net.team ?? 0, num = v => (Number.isFinite(+v) ? +v : 0);
     const bots = Object.entries(stats).filter(([key, s]) => key.startsWith('b:') && s?.team === wingTeam)
@@ -388,7 +389,7 @@ function paintVote() {
     if (!voteEl) return;
     for (const v of VOTE_OPTIONS) {
         const { btn, count } = voteBtn[v], mine = chosen === v;
-        count.textContent = `${mine ? '✓ ' : ''}${v === 'retry' ? 'Retry' : 'Restart'} ${Math.min(tally[v], tally.humans)} / ${tally.humans}`;
+        count.textContent = `${mine ? '✓ ' : ''}${tr(v === 'retry' ? 'Retry' : 'Restart')} ${Math.min(tally[v], tally.humans)} / ${tally.humans}`;
         btn.classList.toggle('chosen', mine);
         btn.setAttribute('aria-pressed', String(mine));
     }
@@ -431,15 +432,15 @@ function syncVote(m) {
     voteId = id; voteWave = wave; chosen = null; tally = { restart: 0, retry: 0, humans: humans() };
     voteEl = document.createElement('div');
     voteEl.id = 'run-vote'; voteEl.className = 'menu-screen run-vote';
-    voteEl.setAttribute('role', 'dialog'); voteEl.setAttribute('aria-label', 'Run lost — vote');
+    voteEl.setAttribute('role', 'dialog'); voteEl.setAttribute('aria-label', tr('Run lost — vote'));
     const panel = document.createElement('div'), ask = document.createElement('div'), row = document.createElement('div'), note = document.createElement('div'), keys = document.createElement('span');
     panel.className = 'rv-panel'; ask.className = 'rv-ask'; row.className = 'rv-row'; note.className = 'rv-note'; keys.className = 'rv-keys';
-    ask.textContent = 'Run lost — what next?';
+    ask.textContent = tr('Run lost — what next?');
     for (const v of VOTE_OPTIONS) {
         const btn = document.createElement('button'), label = document.createElement('span'), count = document.createElement('span');
         btn.type = 'button'; btn.className = 'rv-btn'; btn.dataset.v = v;
         label.className = 'rv-label'; count.className = 'rv-count';
-        label.textContent = v === 'retry' ? `Retry wave ${wave}` : 'Restart from wave 1';
+        label.textContent = v === 'retry' ? tr`Retry wave ${wave}` : tr('Restart from wave 1');
         btn.append(label, count);
         // A click or a touch (detail > 0) leaves the button unfocused again — a pilot's Space or Enter must not vote; the
         // pad's confirm (a click with no pointer, detail 0) keeps its place between the two buttons
@@ -447,8 +448,8 @@ function syncVote(m) {
         voteBtn[v] = { btn, count };
         row.append(btn);
     }
-    note.textContent = 'Retry: fresh lives, grade B at most · needs more than half of the wing';
-    keys.textContent = ' · keys 1 / 2';
+    note.textContent = tr('Retry: fresh lives, grade B at most · needs more than half of the wing');
+    keys.textContent = tr(' · keys 1 / 2');
     note.append(keys);
     panel.append(ask, row, note);
     voteEl.append(panel);

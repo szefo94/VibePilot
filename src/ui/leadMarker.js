@@ -11,14 +11,16 @@
  *   HOT         on target and in gun range: the ring turns gold, glows and pulses, "» FIRE «" chevrons
  *   hit         each hit sends a ring out; a kill bursts "SPLASH!"
  */
-import { bulletLife, bulletSpeed } from '../config.js';
+import { tr } from '../core/i18n.js';
+import { bulletLife } from '../config.js';
+import { muzzleSpeed } from '../player/flightMode.js';
 import { camera } from '../core/scene.js';
 import { state } from '../state.js';
 import { plane } from '../player/plane.js';
 import { entityKind, entityPosition, isAlive, isHostile, missileTargets } from '../entities/contract.js';
 
 const LEAD_RANGE = 650;                        // world units: the marker appears within this
-const GUN_RANGE = bulletLife * bulletSpeed;     // how far a bullet flies
+const gunRange = () => bulletLife * muzzleSpeed();    // how far a bullet flies
 const CONE = Math.cos(0.6);                     // targets within ~34° of the nose
 const COLD = '#33e6ff', WARM = '#ffb020', HOT = '#ffe066';
 
@@ -75,17 +77,17 @@ export function drawLeadMarker(rawDelta) {
 
     // Velocity from frame to frame (smoothed), then the intercept point: bullets fly bulletSpeed per frame along the nose
     const pos = entityPosition(target);
-    let tr = tracks.get(target);
-    if (!tr) tracks.set(target, tr = { p: pos.clone(), v: new THREE.Vector3() });
-    else if (frames > 0) { _to.subVectors(pos, tr.p).divideScalar(frames); tr.v.lerp(_to, 0.35); tr.p.copy(pos); }
-    let t = pos.distanceTo(plane.position) / bulletSpeed;
-    for (let i = 0; i < 2; i++) { _lead.copy(pos).addScaledVector(tr.v, t); t = _lead.distanceTo(plane.position) / bulletSpeed; }
+    let track = tracks.get(target);
+    if (!track) tracks.set(target, track = { p: pos.clone(), v: new THREE.Vector3() });
+    else if (frames > 0) { _to.subVectors(pos, track.p).divideScalar(frames); track.v.lerp(_to, 0.35); track.p.copy(pos); }
+    let t = pos.distanceTo(plane.position) / muzzleSpeed();
+    for (let i = 0; i < 2; i++) { _lead.copy(pos).addScaledVector(track.v, t); t = _lead.distanceTo(plane.position) / muzzleSpeed(); }
     const dist = _lead.distanceTo(plane.position);
     plane.getWorldDirection(_fwd);
     _gun.copy(plane.position).addScaledVector(_fwd, dist);
     const err = _fwd.angleTo(_to.subVectors(_lead, plane.position));
     const tol = Math.atan2(radiusOf(target) + 1, dist);
-    const inRange = dist < GUN_RANGE, aligned = err < tol, hot = inRange && aligned;
+    const inRange = dist < gunRange(), aligned = err < tol, hot = inRange && aligned;
     stats = { target: target.id ?? target.userData?.id ?? 'enemy', inRange, aligned, dist: Math.round(dist), err: +err.toFixed(3), tol: +tol.toFixed(3) };
 
     const L = toScreen(_lead), G = toScreen(_gun);
@@ -135,7 +137,7 @@ export function drawLeadMarker(rawDelta) {
         const off = R * pulse + 14 + 4 * Math.sin(hotTime * 14);
         g.font = 'bold 16px "Share Tech Mono", monospace';
         g.fillText('»', L.x - off, L.y + 5); g.fillText('«', L.x + off, L.y + 5);
-        g.font = 'bold 12px "Share Tech Mono", monospace'; g.fillText('FIRE', L.x, L.y - R * pulse - 10);
+        g.font = 'bold 12px "Share Tech Mono", monospace'; g.fillText(tr('FIRE'), L.x, L.y - R * pulse - 10);
     }
     g.restore();
 }
@@ -153,7 +155,7 @@ function drawBursts(frames) {
         if (b.kind === 'kill') {
             g.font = `bold ${20 + 10 * (1 - k)}px "Share Tech Mono", monospace`; g.textAlign = 'center';
             g.fillStyle = HOT; g.shadowColor = '#ff8800'; g.shadowBlur = 12;
-            g.fillText('SPLASH!', b.x, b.y - 26 - k * 20);
+            g.fillText(tr('SPLASH!'), b.x, b.y - 26 - k * 20);
         }
         g.restore();
     }

@@ -12,6 +12,7 @@
  * room picker (setMainMenuAction). Each of these replaces the page's history entry (offBackGuard), so going back
  * never lands on an earlier sortie.
  */
+import { tr } from '../core/i18n.js';
 import { respawnHere } from './gameOver.js';
 import { state } from '../state.js';
 import { DEBUG_PARAMS } from '../debug/params.js';
@@ -169,7 +170,7 @@ let mainMenuAction = () => { // back to the start menu, on this map
 export function setMainMenuAction(fn, label) {
     mainMenuAction = fn;
     mainMenuLabel = label;
-    document.querySelectorAll('[data-action="menu"]').forEach(b => { b.textContent = label; });
+    document.querySelectorAll('[data-action="menu"]').forEach(b => { b.textContent = tr(label); });
 }
 export let mainMenuLabel = 'Main menu';
 export const goToMainMenu = () => mainMenuAction();
@@ -195,7 +196,7 @@ export function openSettings() {
     settingsReturnFocus = document.activeElement;
     settingsDialog.hidden = false;
     syncSettingsForm();
-    focusFirst(settingsDialog);
+    settingsDialog.querySelector('summary').focus(); // not the language above it: a stray push on a gamepad would switch it
     refresh();
 }
 export function closeSettings() {

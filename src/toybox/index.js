@@ -14,6 +14,7 @@
  */
 import { _playCollectCyan, _playKillConfirm, playRebirth } from '../audio.js';
 import { TARGET_FPS } from '../config.js';
+import { tr } from '../core/i18n.js';
 import { state } from '../state.js';
 import { scene } from '../core/scene.js';
 import { sparkle } from '../effects/particles.js';
@@ -26,6 +27,7 @@ import { respawnPlayer } from '../game/respawn.js';
 import { setRules } from '../game/rules.js';
 import { offBackGuard, onGameOver } from '../game/session.js';
 import { _gameOverPos } from '../player/camera.js';
+import { ARCADE_PACE, arcade } from '../player/flightMode.js';
 import { plane } from '../player/plane.js';
 import { hideMapPicker } from '../ui/mapPicker.js';
 import { captureBaseline, enterRoom, snapshotWorld } from '../world/bedroom/index.js';
@@ -53,17 +55,18 @@ hideMapPicker(); // the place is the map
 for (const k of ['flare', 'napalm']) { state[`${k}MaxAmmo`] = 0; state[`${k}Ammo`] = 0; }
 
 const LIST = MAP.stages, kinds = { ...STAGES, ...ROOM.stages };
-const run = { task: 0, times: LIST.map(() => 0), crashes: 0, toys: 0, t: 0, down: 0, ending: 0, done: false, room: {} };
+const run = { task: 0, times: LIST.map(() => 0), quick: LIST.map(() => 0), quickRate: 0, crashes: 0, toys: 0, t: 0, down: 0, ending: 0, done: false, room: {} };
 let toys = [], stage = null, starsAt = null;
 const over = []; // the stages that are done: some leave things behind
 const _at = new THREE.Vector3();
 const seconds = () => run.times.reduce((a, b) => a + b, 0);
 const result = () => score(LIST, run.times, run);
 
-/** The plane at the start pose nearest to where it went down. */
+/** The plane at the start pose nearest to where it went down, but not in the arms of a boss. */
 function place(from = null) {
-    let best = MAP.starts[0];
-    if (from) for (const s of MAP.starts) if (from.distanceToSquared(_at.set(...s)) < from.distanceToSquared(new THREE.Vector3(...best))) best = s;
+    const boss = stage?.boss?.unit, free = MAP.starts.filter(([x, , z]) => !(boss?.hp > 0) || Math.hypot(x - boss.group.position.x, z - boss.group.position.z) > 300), starts = free.length ? free : MAP.starts;
+    let best = starts[0];
+    if (from) for (const s of starts) if (from.distanceToSquared(_at.set(...s)) < from.distanceToSquared(new THREE.Vector3(...best))) best = s;
     respawnPlayer(new THREE.Vector3(...best), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), best[3]));
     state._graceTimer = GRACE_S;
     state.speed = 0.45;
@@ -81,7 +84,7 @@ function begin(i) {
     run.task = i; starsAt = null;
     stage = kinds[LIST[i].kind](LIST[i], { map: MAP, run, extra: ROOM });
     if (stage.boss) setRemoteBossStatus(stage.boss.status);
-    banner(`${i + 1}. ${PLACE.steps[i]}`, LIST[i].why ?? '');
+    banner(tr`${i + 1}. ${PLACE.steps[i]}`, LIST[i].why ?? '');
 }
 function finishTask() {
     playRebirth(); heal(state.maxHP);
@@ -92,7 +95,7 @@ function finishTask() {
     for (const b of enemyBullets) b.life = 0;
     if (stage.boss) for (let k = 0; k < 5; k++) createExplosion(_at.copy(stage.boss.unit.group.position).add(new THREE.Vector3((Math.random() - 0.5) * 90, 20 + Math.random() * 90, (Math.random() - 0.5) * 90)), 1.4);
     pointAt(null);
-    banner(`${PLACE.name}: done!`, clock(seconds()));
+    banner(tr`${PLACE.name}: done!`, clock(seconds()));
 }
 
 function pickUp() {
@@ -100,7 +103,7 @@ function pickUp() {
         if (t.taken || t.at.distanceToSquared(plane.position) > PICK_TOY ** 2) continue;
         t.taken = true; run.toys++; scene.remove(t.mesh); t.mesh.material.dispose();
         sparkle(t.at, CYAN, 20); _playCollectCyan(); _playKillConfirm();
-        banner(`Hidden toy ${run.toys}/${toys.length}`, `+${TOY} points`);
+        banner(tr`Hidden toy ${run.toys}/${toys.length}`, tr`+${TOY} points`);
     }
 }
 
@@ -113,6 +116,7 @@ onHook('step', dt => {
     for (const b of enemyBullets) if (solids && solids.hit(b.position.x, b.position.y, b.position.z, 0.5, 0) !== 0) b.life = 0; // furniture stops their shots as it does the player's
     if (run.done) { if (run.ending > 0 && (run.ending -= s) <= 0) end(); return; }
     run.times[run.task] += s;
+    run.quickRate = arcade() ? 1 / ARCADE_PACE - 1 : 0; run.quick[run.task] += s * run.quickRate; // score.js
     ROOM.step?.(dt, s, run);
     if (state._playerDown) { if ((run.down -= s) <= 0) place(_gameOverPos); }
     else {
@@ -127,9 +131,9 @@ onHook('playerDown', () => { if (run.done) return; run.crashes++; run.down = RES
 
 /** The HUD's clock against the stars, worked out four times a second: how many are in reach, how long they stay so if nothing else goes wrong. */
 function outlook() {
-    if (!starsAt || run.t - starsAt.t > 0.25 || starsAt.crashes !== run.crashes || starsAt.toys !== run.toys) {
+    if (!starsAt || run.t - starsAt.t > 0.25 || starsAt.crashes !== run.crashes || starsAt.toys !== run.toys || starsAt.rate !== run.quickRate) {
         const left = starLostIn(LIST, run.times, run.task, run);
-        starsAt = { t: run.t, crashes: run.crashes, toys: run.toys, stars: result().stars, left, share: left === null ? 1 : left / (left + run.times[run.task]) };
+        starsAt = { t: run.t, rate: run.quickRate, crashes: run.crashes, toys: run.toys, stars: result().stars, left, share: left === null ? 1 : left / (left + run.times[run.task]) };
     }
     return starsAt;
 }
@@ -138,7 +142,7 @@ onHook('frame', () => {
     toys.forEach((t, i) => { if (!t.taken) bob(t.mesh, t.at.y, run.t + i); });
     if (run.done || state.isGameOver) return;
     const total = seconds(), { stars, left, share } = outlook();
-    updateHud({ stars, left, share, seconds: total, overtime: total > SOFT_CAP, title: `${run.task + 1}/${LIST.length} ${PLACE.steps[run.task]}`, toys: run.toys, count: stage.count?.() ?? '', note: stage.note?.() ?? '' });
+    updateHud({ stars, left, share, seconds: total, overtime: total > SOFT_CAP, title: `${run.task + 1}/${LIST.length} ${tr(PLACE.steps[run.task])}`, toys: run.toys, count: stage.count?.() ?? '', note: stage.note?.() ?? '' });
     pointAt(state._playerDown ? null : stage.goal());
 });
 
@@ -150,7 +154,7 @@ function end() {
     state.isGameOver = true; state.speed = 0;
     hideHud(); setRemoteBossStatus(() => null);
     onGameOver();
-    const rows = LIST.map((t, k) => [PLACE.steps[k], `${clock(run.times[k])} / target ${clock(t.target)}`, `${r.parts[k]} / ${t.points}`]);
+    const rows = LIST.map((t, k) => [PLACE.steps[k], tr`${clock(run.times[k])} / target ${clock(t.target * run.times[k] / (run.times[k] + run.quick[k] || 1))}`, `${r.parts[k]} / ${t.points}`]);
     rows.push(['Hidden toys', `${run.toys} / ${toys.length}`, `+${run.toys * TOY}`], ['Crashes', String(run.crashes), run.crashes ? `−${run.crashes * CRASH}` : '0']);
     showResults({ place: PLACE.name, ...r, rows, record, next: next && { name: next.name, go() {
         const u = new URL(location.href);

@@ -15,6 +15,7 @@
  * Flush points: every 60 s of flying, game over, pagehide and visibilitychange → hidden, rank-ups, cosmetics and
  * control choices (coalesced to one flush within 1 s).
  */
+import { tr } from '../core/i18n.js';
 import { state } from '../state.js';
 import { onHook } from '../game/hooks.js';
 import { onXp } from '../game/progression.js';
@@ -80,7 +81,7 @@ export function addCareerXp(a, source = 'other') {
     const rank = rankForXp(lastLoaded.xp + pending.xp);
     if (rank > seenRank()) {
         pending.seen = { rank };
-        showNotification(`RANK UP — ${RANKS[rank - 1].name}`, true, { local: true });
+        showNotification(tr`RANK UP — ${RANKS[rank - 1].name}`, true, { local: true });
         scheduleFlush();
     }
 }

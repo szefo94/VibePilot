@@ -41,8 +41,9 @@
  * until an overlay control is touched, so a stray tap on the screen never takes the throttle away from the keyboard.
  * Fullscreen and motion access need a completed tap, so those buttons (and LEVEL) act on touchend/click.
  */
+import { tr } from '../core/i18n.js';
 import { state } from '../state.js';
-import { maxSpeed } from '../config.js';
+import { throttleTop } from '../player/flightMode.js';
 import { onSettingChange, overrideForSession, setSetting, settings } from '../core/settings.js';
 import { controls, onControlsChange, setControls, touchPreset, touchTune } from '../controls/controls.js';
 import { TOUCH_LIMITS, TOUCH_PRESETS } from '../controls/schema.js';
@@ -325,10 +326,10 @@ function tiltNotice() {
 function setWheel(w, { off = false, label = '', up = '', down = '', side = '' } = {}) {
     w.lockX = w.lockY = false;
     w.el.classList.toggle('tc-off', off); w.el.classList.remove('tc-narrow');
-    w.el.setAttribute('aria-label', label);
-    w.el.querySelector('.tc-up').textContent = up;
-    w.el.querySelector('.tc-down').textContent = down;
-    w.el.querySelector('.tc-left-hint').textContent = side;
+    w.el.setAttribute('aria-label', tr(label));
+    w.el.querySelector('.tc-up').textContent = tr(up);
+    w.el.querySelector('.tc-down').textContent = tr(down);
+    w.el.querySelector('.tc-left-hint').textContent = tr(side);
 }
 
 /**
@@ -388,11 +389,11 @@ function applyLayout() {
         w.lockY = phone(v); w.lockX = phone(h);
         w.el.classList.toggle('tc-off', w.lockX && w.lockY);
         w.el.classList.toggle('tc-narrow', w.lockX && !w.lockY);
-        w.el.setAttribute('aria-label', `${AXES[v]} up/down, ${AXES[h]} left/right`);
+        w.el.setAttribute('aria-label', tr`${AXES[v]} up/down, ${AXES[h]} left/right`);
         const [up, down, side] = ['.tc-up', '.tc-down', '.tc-left-hint'].map(s => w.el.querySelector(s));
-        up.textContent = w.lockY ? '' : v === 'throttle' ? 'FWD' : v.toUpperCase();
-        down.textContent = !w.lockY && v === 'throttle' ? 'BACK' : '';
-        side.textContent = w.lockX ? '' : h.toUpperCase();
+        up.textContent = w.lockY ? '' : tr(v === 'throttle' ? 'FWD' : v.toUpperCase());
+        down.textContent = !w.lockY && v === 'throttle' ? tr('BACK') : '';
+        side.textContent = w.lockX ? '' : tr(h.toUpperCase());
         w.release();
     }
 }
@@ -427,7 +428,7 @@ function buildTouchSettings() {
     onTouchScale(size => {
         const chosen = touchTune(touchPreset()).size, drawn = fitTouchSize(chosen, window.innerWidth, window.innerHeight);
         sizeNote.hidden = drawn >= chosen;
-        sizeNote.textContent = drawn < chosen ? `Button size ${chosen} is drawn at ${drawn} on this screen — it is the most that fits beside the other controls` : '';
+        sizeNote.textContent = drawn < chosen ? tr`Button size ${chosen} is drawn at ${drawn} on this screen — it is the most that fits beside the other controls` : '';
     });
     const box = make('fieldset', { className: 'tc-layout' }, make('legend', { textContent: 'Touch controls' }),
         row('Preset', presetSelect), sliders.sensitivity, sliders.deadzone, invert, sliders.size, sizeNote, sliders.opacity, wheelPickers);
@@ -492,7 +493,7 @@ function toggleTilt(button) {
 /** Automatic throttle (Arcade stick, Tilt): hold the cruise speed; BOOST is full throttle. */
 function cruiseThrottle() {
     if (boost) { _throttle.up = 1; _throttle.down = 0; }
-    else if (autoThrottleOn) autoThrottle(state.speed, maxSpeed, _throttle);
+    else if (autoThrottleOn) autoThrottle(state.speed, throttleTop(), _throttle);
     else _throttle.up = _throttle.down = 0;
     touchAxes.throttleUp = _throttle.up; touchAxes.throttleDown = _throttle.down;
 }

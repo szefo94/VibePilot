@@ -24,6 +24,7 @@
  *             the host. BOT_FIRE damages this player (flares stop missiles); BOT_DOWN pays the shooter its XP.
  *             If the host leaves, the next host starts its own aces (the old ones vanish with it).
  */
+import { tr } from '../core/i18n.js';
 import { scene, camera } from '../core/scene.js';
 import { createExplosion } from '../effects/effects.js';
 import { airUnits } from '../entities/registry.js';
@@ -67,7 +68,7 @@ const hitsOwed = new Map();  // `${peer}|${weapon}|${bot}` → damage to send wi
 const drops = [];            // bombs / napalm released since the last BOT: [weapon, x, y, z, vx, vy, vz]
 const hostViews = new Map(); // ace → { group, firing, speed, shown } for tracers at remote pilots (local ones are real bullets)
 
-const displayName = r => `ACE ${r.callsign}`;
+const displayName = r => tr`ACE ${r.callsign}`;
 const nameOf = id => (id === net.id ? net.name : net.peers.get(id)?.name ?? 'someone');
 const aceNamed = name => rivalList().find(r => r.hp > 0 && !r.gone && displayName(r) === name) ?? null;
 
@@ -133,7 +134,7 @@ const warnEl = document.getElementById('rival-warning');
 let lastBotHit = null, warned = '';
 // tdm: a server bot's callsign → its tier's stars, from the roster; never cleared, so a bot between lives keeps them
 const starsByName = new Map();
-const tagFor = stars => (stars > 0 ? `BOT ${'★'.repeat(stars)}` : 'BOT');
+const tagFor = stars => (stars > 0 ? tr`BOT ${'★'.repeat(stars)}` : 'BOT');
 
 /** A team bot's tag after its callsign: BOT and its tier's stars (★ weak … ★★★ ace) when known — the roster chip and the kill feed (D-01, D-02). */
 export function botTag(name) { return tagFor(starsByName.get(name) ?? 0); }
@@ -215,7 +216,7 @@ function botFor(m) {
             airUnits.push(b.unit);
         }
         bots.set(m.id, b);
-        if (team === null) feed(`☠ ${b.name.toUpperCase()} (LV ${b.lvl}) is hunting the room`, true);
+        if (team === null) feed(tr`☠ ${b.name.toUpperCase()} (LV ${b.lvl}) is hunting the room`, true);
     }
     return b;
 }
@@ -237,7 +238,7 @@ function clearGuestBots() {
 }
 function setWarning(text) {
     if (!warnEl || text === warned) return;
-    warned = text; warnEl.textContent = text; warnEl.hidden = !text;
+    warned = text; warnEl.textContent = tr(text); warnEl.hidden = !text;
 }
 
 /** tdm: the server's roster (WELCOME.bots, BOT_ROSTER); a bot no longer in it is gone. */
@@ -478,7 +479,7 @@ export function startBots(mode) {
         if (m.gone) return;
         if (m.by === net.id) { // our kill: shot down, or rammed (a collision, BOT-10: we went down too)
             awardKill(+m.xp || 0);
-            feedLine(m.col ? [`${COLLISION_MARK} You rammed `, botRef(m.name), `  +${+m.xp || 0} XP`] : ['★ You shot down ', botRef(m.name), `  +${m.xp} XP`], true);
+            feedLine(m.col ? [tr`${COLLISION_MARK} You rammed `, botRef(m.name), `  +${+m.xp || 0} XP`] : [tr('★ You shot down '), botRef(m.name), `  +${m.xp} XP`], true);
         } else feedLine(downText(m.name, m.by, m.byBot, m.col), false);
     });
     onHook('radarBlips', blips => {
@@ -490,8 +491,8 @@ export function startBots(mode) {
 const downText = (name, by, byBot, col = false) => {
     const pilot = by !== null && by !== undefined ? nameOf(by) : byBot ? botRef(byBot) : null;
     const victim = botRef(name);
-    if (col) return [`${COLLISION_MARK} `, victim, ' collided with ', pilot ?? 'a teammate']; // no enemy credited: a teammate (BOT-10)
-    return pilot ? [pilot, ' shot down ', victim] : ['✈ ', victim, ' crashed'];
+    if (col) return [`${COLLISION_MARK} `, victim, tr(' collided with '), pilot ?? tr('a teammate')]; // no enemy credited: a teammate (BOT-10)
+    return pilot ? [pilot, tr(' shot down '), victim] : ['✈ ', victim, tr(' crashed')];
 };
 
 /** Per rendered frame. */

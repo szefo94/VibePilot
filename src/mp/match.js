@@ -23,6 +23,7 @@
  * 'CYCLE n COMPLETE', who won it, the +bonus XP for a winner and the top five of the cycle table, then 'Next cycle in n s'. The
  * winner's bonus is committed once per cycle (careerLink.js commitCycle), at the live end only, never from a WELCOME copy.
  */
+import { localize, tr } from '../core/i18n.js';
 import { LIMITS, MSG, TEAMS } from '../net/protocol.js';
 import { cleanCycle, net, onNet } from '../net/net.js';
 import { runHooks } from '../game/hooks.js';
@@ -44,12 +45,12 @@ let current = null, endsAt = 0, timer = null, committed = null; // committed: { 
 let cycleOn = false; // the results panel shows the cycle winner screen (the end has a cycle and its last seconds are on)
 
 const pilotName = key => {
-    if (typeof key !== 'string') return 'pilot';
+    if (typeof key !== 'string') return tr('pilot');
     if (key.startsWith('b:')) return key.slice(2);
     const id = Number(key.slice(1));
-    return id === net.id ? net.name : net.peers.get(id)?.name ?? 'pilot';
+    return id === net.id ? net.name : net.peers.get(id)?.name ?? tr('pilot');
 };
-const nameOf = key => (typeof key === 'string' && key.startsWith('b:') ? `${pilotName(key)} · bot` : key === `p${net.id}` ? `${net.name} (you)` : pilotName(key));
+const nameOf = key => (typeof key === 'string' && key.startsWith('b:') ? tr`${pilotName(key)} · bot` : key === `p${net.id}` ? tr`${net.name} (you)` : pilotName(key));
 /** A human pilot's key in a match end: 'p' and the id (anything else — a bot, a hostile key — is not a pilot row). */
 const HUMAN_KEY = /^p\d{1,9}$/;
 const insignias = new Map(); // rank → data URL
@@ -60,13 +61,13 @@ const insigniaSrc = rank => {
     return insignias.get(rank);
 };
 /** An insignia <img> as HTML (the rank line), or ''. */
-const insignia = rank => { const src = insigniaSrc(rank); return src ? `<img class="mp-ins" src="${src}" alt="Rank ${rank}">` : ''; };
+const insignia = rank => { const src = insigniaSrc(rank); return src ? `<img class="mp-ins" src="${src}" alt="${tr`Rank ${rank}`}">` : ''; };
 /** The same insignia as an element (the pilot rows), or null. */
 const insigniaImg = rank => {
     const src = insigniaSrc(rank);
     if (!src) return null;
     const img = document.createElement('img');
-    img.className = 'mp-ins'; img.src = src; img.alt = `Rank ${rank}`;
+    img.className = 'mp-ins'; img.src = src; img.alt = tr`Rank ${rank}`;
     return img;
 };
 /** A player key's rank: yours from the career, a peer's from its pilot; null for a bot or someone no longer here. */
@@ -81,7 +82,7 @@ const ffa = () => curMode()?.match === 'ffa';
 /** A co-op wave run: the server's run decides the end, nothing is scored. */
 const waves = () => curMode()?.match === 'waves';
 /** What a point is in this mode: a capture in capture the flag (kills never score there), else a kill. */
-const scoreNoun = () => (curMode()?.objective === 'ctf' ? 'capture' : 'kill');
+const scoreNoun = () => tr(curMode()?.objective === 'ctf' ? 'capture' : 'kill');
 /** The wave the run about to start begins at, when the wing voted for a retry (MATCH retry: a whole number 2 … 8), else 0. */
 const retryFrom = () => (Number.isInteger(current?.retry) && current.retry >= 2 && current.retry <= 8 ? current.retry : 0);
 /** Whole seconds left in the current phase, or null when it has no limit. */
@@ -96,7 +97,7 @@ export function medalsOf(m, key) {
     return MEDALS.filter(md => n.has(md.id)).map(md => ({ name: md.name, n: n.get(md.id) }));
 }
 /** Medal chips ("Double Kill ×2"), or '' for none (HTML: the pilot's own itemised block). */
-const medalChips = list => (list.length ? `<span class="me-medals">${list.map(md => `<i class="me-medal">${esc(md.name)}${md.n > 1 ? ` ×${md.n}` : ''}</i>`).join('')}</span>` : '');
+const medalChips = list => (list.length ? `<span class="me-medals">${list.map(md => `<i class="me-medal">${esc(tr(md.name))}${md.n > 1 ? ` ×${md.n}` : ''}</i>`).join('')}</span>` : '');
 /**
  * One results row, built from DOM nodes: insignia + name (team colour), K/D (and the XP total with `xp`), then the medal chips with `xp`.
  * A bot's row (r.bot: an allied bot of a co-op wing) has a small BOT plate after the name and no XP.
@@ -126,7 +127,7 @@ function pilotRow(r, { xp = false } = {}) {
         for (const md of r.medals) {
             const chip = document.createElement('i');
             chip.className = 'me-medal';
-            chip.textContent = `${md.name}${md.n > 1 ? ` ×${md.n}` : ''}`;
+            chip.textContent = `${tr(md.name)}${md.n > 1 ? ` ×${md.n}` : ''}`;
             chips.append(chip);
         }
         li.append(chips);
@@ -137,7 +138,7 @@ function pilotRow(r, { xp = false } = {}) {
 export function rowList(cls, caption, rows, xp) {
     if (!rows.length) return null;
     const box = document.createElement('div'), cap = document.createElement('div'), ol = document.createElement('ol');
-    box.className = `me-list ${cls}-box`; cap.className = 'me-cap'; cap.textContent = caption; ol.className = cls;
+    box.className = `me-list ${cls}-box`; cap.className = 'me-cap'; cap.textContent = tr(caption); ol.className = cls;
     for (const r of rows) ol.append(pilotRow(r, { xp }));
     box.append(cap, ol);
     return { box, ol };
@@ -162,28 +163,28 @@ export function humanRows(m, stats, xp) {
  */
 export function matchStatusText(brief = false) {
     const limit = current?.scoreLimit ?? net.scoreLimit, run = waves();
-    const first = !ffa() && !run && limit ? `first to ${limit}` : '';
+    const first = !ffa() && !run && limit ? tr`first to ${limit}` : '';
     if (!current) return first;
-    const s = secondsLeft(), time = s === null ? 'no time limit' : `${clock(s)} left`;
+    const s = secondsLeft(), time = s === null ? tr('no time limit') : tr`${clock(s)} left`;
     if (run) { // co-op: the wave the run is on (waveHud.js) and, only where the room has a time limit, the clock
         const wave = waveStatusText();
-        if (brief) return { warmup: `warmup ${s ?? 0} s`, live: [wave, s === null ? '' : time].filter(Boolean).join(' · '), end: 'run over' }[current.phase] ?? '';
+        if (brief) return { warmup: tr`warmup ${s ?? 0} s`, live: [wave, s === null ? '' : time].filter(Boolean).join(' · '), end: tr('run over') }[current.phase] ?? '';
         switch (current.phase) {
-            case 'warmup': return retryFrom() ? `WARMUP — retry from wave ${retryFrom()} in ${s ?? 0} s` : `WARMUP — the run starts in ${s ?? 0} s`;
+            case 'warmup': return retryFrom() ? tr`WARMUP — retry from wave ${retryFrom()} in ${s ?? 0} s` : tr`WARMUP — the run starts in ${s ?? 0} s`;
             case 'live': return s === null ? '' : `${wave ? `${wave.toUpperCase()} · ` : ''}${clock(s)}`; // no limit: nothing to say here — the wave banner has it
-            case 'end': return `RUN OVER — next run in ${s ?? 0} s`;
+            case 'end': return tr`RUN OVER — next run in ${s ?? 0} s`;
         }
         return '';
     }
     if (brief) {
-        const what = { warmup: `warmup ${s ?? 0} s`, live: time, sudden: 'sudden death', end: 'match over' }[current.phase] ?? '';
+        const what = { warmup: tr`warmup ${s ?? 0} s`, live: time, sudden: tr('sudden death'), end: tr('match over') }[current.phase] ?? '';
         return [first, what].filter(Boolean).join(' · ');
     }
     switch (current.phase) {
-        case 'warmup': return `WARMUP — match starts in ${s ?? 0} s · nothing scores`;
-        case 'live': return ffa() ? `${time} · most kills wins` : `${first} · ${time}`;
-        case 'sudden': return `SUDDEN DEATH — next ${scoreNoun()} wins${s === null ? '' : ` · ${clock(s)}`}`;
-        case 'end': return `MATCH OVER — next match in ${s ?? 0} s`;
+        case 'warmup': return tr`WARMUP — match starts in ${s ?? 0} s · nothing scores`;
+        case 'live': return ffa() ? tr`${time} · most kills wins` : `${first} · ${time}`;
+        case 'sudden': return tr`SUDDEN DEATH — next ${scoreNoun()} wins${s === null ? '' : ` · ${clock(s)}`}`;
+        case 'end': return tr`MATCH OVER — next match in ${s ?? 0} s`;
     }
     return '';
 }
@@ -191,12 +192,12 @@ export function matchStatusText(brief = false) {
 /** The pilot's own XP line, itemised (career: commitMatchEnd's result) with its medals, and the rank after the commit. */
 export function careerLines(career, draw, medals = []) {
     if (!career) return '';
-    const l = career.line, part = (label, v) => `${label} ${num(v) > 0 ? `+${num(v)}` : '—'}`;
+    const l = career.line, part = (label, v) => `${tr(label)} ${num(v) > 0 ? `+${num(v)}` : '—'}`;
     const items = [part('Kills', l.kills), part('Objectives', l.objectives), part('Medals', l.medals), part(draw ? 'Draw bonus' : 'Win bonus', l.win)];
     const rk = career.rank, next = rk.next === null ? null : RANKS[rk.rank]?.name;
-    return `<div class="me-xp">${esc(items.join(' · '))} · <b>Total ${num(l.total)}</b> · Career +${num(career.careerXp)} (multiplayer +${Math.round((MP_BONUS - 1) * 100)} %)${medalChips(medals)}</div>
-        <div class="me-rank">${insignia(rk.rank)}<span class="me-rank-name">${esc(rk.name)}</span><span class="me-rank-bar"><i style="width:${Math.round(num(rk.progress) * 100)}%"></i></span>
-        <span class="me-rank-next">${next ? `${num(rk.toNext)} XP to ${esc(next)}` : 'top rank'}</span></div>`;
+    return `<div class="me-xp">${esc(items.join(' · '))} · <b>${tr`Total ${num(l.total)}`}</b> · ${tr`Career +${num(career.careerXp)} (multiplayer +${Math.round((MP_BONUS - 1) * 100)} %)`}${medalChips(medals)}</div>
+        <div class="me-rank">${insignia(rk.rank)}<span class="me-rank-name">${esc(tr(rk.name))}</span><span class="me-rank-bar"><i style="width:${Math.round(num(rk.progress) * 100)}%"></i></span>
+        <span class="me-rank-next">${next ? tr`${num(rk.toNext)} XP to ${esc(tr(next))}` : tr('top rank')}</span></div>`;
 }
 
 /**
@@ -221,18 +222,19 @@ export function showMatchEnd(m, career = null) {
         .sort((a, b) => b.k - a.k || a.d - b.d || a.name.localeCompare(b.name)).slice(0, 5);
     const yours = draw ? 'DRAW' : pilotWin ? (m.winner === `p${net.id}` ? 'YOU WIN' : '')
         : net.team === 0 || net.team === 1 ? (net.team === m.winner ? 'YOUR TEAM WINS' : 'YOUR TEAM LOST') : '';
-    const headline = draw ? 'DRAW' : pilotWin ? `${pilotName(m.winner).toUpperCase()} WINS` : `${team.name.toUpperCase()} WINS`;
+    const headline = draw ? tr('DRAW') : pilotWin ? tr`${pilotName(m.winner).toUpperCase()} WINS` : tr`${tr(team.name).toUpperCase()} WINS`;
     const reason = m.reason === 'draw' ? (pilotWin || ffa() ? 'time — tied on kills' : 'sudden death timed out') : REASONS[m.reason] ?? '';
     const top = best[0]?.k ?? 0;
-    const score = ffa() || pilotWin ? `<span>${top} kill${top === 1 ? '' : 's'}</span>`
+    const score = ffa() || pilotWin ? `<span>${tr`${top} kill${top === 1 ? '' : 's'}`}</span>`
         : TEAMS.map((t, i) => `<span style="color:${t.css}">${num(m.score?.[i])}</span>`).join(' : ');
     el.style.setProperty('--team', team ? team.css : draw ? '#cfd8dc' : '#ffd24d');
-    el.innerHTML = `<div class="me-kicker">MATCH OVER${yours ? ` · ${yours}` : ''}</div>
+    el.innerHTML = `<div class="me-kicker">${tr('MATCH OVER')}${yours ? ` · ${tr(yours)}` : ''}</div>
         <div class="me-winner"></div>
-        ${reason ? `<div class="me-reason">${esc(reason)}</div>` : ''}
+        ${reason ? `<div class="me-reason">${esc(tr(reason))}</div>` : ''}
         <div class="me-score">${score}</div>
         ${careerLines(career, draw, medalsOf(m, `p${net.id}`))}
         <div class="me-next">Next match in <b></b> s</div>`;
+    localize(el);
     el.querySelector('.me-winner').textContent = headline; // the PvP winner's name never goes through HTML
     const next = el.querySelector('.me-next');
     const pilots = rowList('me-pilots', 'Pilots', humanRows(m, stats, xp), true);
@@ -269,19 +271,20 @@ function showCycleEnd(m) {
     el.style.setProperty('--team', '#ffd24d');
     el.classList.remove('me-wide');
     el.innerHTML = '<div class="me-kicker me-cycle"></div><div class="me-winner"></div><div class="me-bonus"></div><div class="me-next">Next cycle in <b></b> s</div>';
-    el.querySelector('.me-kicker').textContent = `CYCLE ${c.n} COMPLETE`;
-    el.querySelector('.me-winner').textContent = c.winners.length ? `${c.winners.map(k => pilotName(k).toUpperCase()).join(' & ')} WIN${c.winners.length > 1 ? '' : 'S'} THE CYCLE` : 'NO CYCLE WINNER';
+    localize(el);
+    el.querySelector('.me-kicker').textContent = tr`CYCLE ${c.n} COMPLETE`;
+    el.querySelector('.me-winner').textContent = c.winners.length ? tr`${c.winners.map(k => pilotName(k).toUpperCase()).join(' & ')} WIN${c.winners.length > 1 ? '' : 'S'} THE CYCLE` : tr('NO CYCLE WINNER');
     el.querySelector('.me-bonus').textContent = mine && c.bonus > 0 ? `+${c.bonus} XP` : '';
     const top = Object.entries(c.rows).map(([key, r]) => ({ key, name: pilotName(key), ...r }))
         .sort((a, b) => b.pts - a.pts || b.k - a.k || a.name.localeCompare(b.name)).slice(0, 5);
     if (top.length) {
         const box = document.createElement('div'), cap = document.createElement('div'), ol = document.createElement('ol');
-        box.className = 'me-list me-cyc-box'; cap.className = 'me-cap'; cap.textContent = 'Pilot · Pts · K / Caps / Waves'; ol.className = 'me-pilots me-cyc';
+        box.className = 'me-list me-cyc-box'; cap.className = 'me-cap'; cap.textContent = tr('Pilot · Pts · K / Caps / Waves'); ol.className = 'me-pilots me-cyc';
         for (const r of top) {
             const li = document.createElement('li'), name = document.createElement('span'), line = document.createElement('span');
             if (r.key === `p${net.id}`) li.className = 'me-you';
             name.className = 'me-name'; name.textContent = r.name;
-            line.className = 'me-line'; line.textContent = `${r.pts} pts · ${r.k}K / ${r.caps} caps / ${r.waves} waves`;
+            line.className = 'me-line'; line.textContent = tr`${r.pts} pts · ${r.k}K / ${r.caps} caps / ${r.waves} waves`;
             li.append(name, line); ol.append(li);
         }
         box.append(cap, ol);
@@ -329,8 +332,8 @@ export function handleMatch(m, welcome = false) {
     tick();
     if (!changed) return;
     if (m.phase === 'live') resetProgression(); // a fresh match: everyone starts at level 1, as the server's bots do (Pitfall 5)
-    if (m.phase === 'live') showNotification(waves() ? (retryFrom() ? `Retry — wave ${retryFrom()} incoming · grade B at most` : 'Run started — wave 1 incoming') : ffa() ? 'Match started — most kills wins' : `Match started — first to ${net.scoreLimit}`, true, { local: true });
-    else if (m.phase === 'sudden') showNotification(`SUDDEN DEATH — next ${scoreNoun()} wins`, true, { local: true });
+    if (m.phase === 'live') showNotification(waves() ? (retryFrom() ? tr`Retry — wave ${retryFrom()} incoming · grade B at most` : 'Run started — wave 1 incoming') : ffa() ? 'Match started — most kills wins' : tr`Match started — first to ${net.scoreLimit}`, true, { local: true });
+    else if (m.phase === 'sudden') showNotification(tr`SUDDEN DEATH — next ${scoreNoun()} wins`, true, { local: true });
     runHooks('matchPhase', m.phase, current);
 }
 

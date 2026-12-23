@@ -20,6 +20,7 @@
  * ui/bossHud.js draws the alert, the HP frame and the vignette from the 'bossEvent' hook.
  */
 import { MAP_BOUNDARY, ceilingLevel, waterLevel } from '../config.js';
+import { tr } from '../core/i18n.js';
 import { state } from '../state.js';
 import { scene } from '../core/scene.js';
 import { plane, planeSphereRadius } from '../player/plane.js';
@@ -202,7 +203,7 @@ export function spawnBoss(kind = null, { near = null, hpMul = 1, hp = null, maxH
     const au = {
         id: THREE.MathUtils.generateUUID(), type: 'boss', group: g, hp: hp0, maxHp: max0, collisionRadius: def.radius, xpValue: def.xp + 40 * (state.level - 1),
         isHostile: true, baseId: null, label: createUnitLabel(def.name, 99, hp0, max0), shootCooldown: 0, userData: { baseId: null },
-        isBoss: true, boss: b, blip: { color: def.color, shape: 'ace', label: `☠ ${def.name}` },
+        isBoss: true, boss: b, blip: { color: def.color, shape: 'ace', label: tr`☠ ${def.name}` },
     };
     b.rewardXp = au.xpValue; b.reborn = reborn;
     b.phases = createPhases(au, model, { reborn, on: (event, text) => phaseEvent(au, event, text) });

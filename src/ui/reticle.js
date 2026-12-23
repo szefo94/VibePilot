@@ -1,4 +1,5 @@
 /** Missile lock-on reticle overlay canvas. */
+import { tr } from '../core/i18n.js';
 import { state } from '../state.js';
 import { camera } from '../core/scene.js';
 import { _sv1, _sv2 } from '../core/scratch.js';
@@ -59,7 +60,7 @@ export function _drawReticle() {
     // "LOCK" label when on target
     if (inFront) {
         ctx.fillStyle = color; ctx.font = 'bold 11px monospace'; ctx.textAlign = 'center';
-        ctx.fillText(_reticleTarget.hostile ? 'LOCK' : 'LOCK · NON-HOSTILE', sx, sy + R + 14);
+        ctx.fillText(tr(_reticleTarget.hostile ? 'LOCK' : 'LOCK · NON-HOSTILE'), sx, sy + R + 14);
     }
     ctx.restore();
 }

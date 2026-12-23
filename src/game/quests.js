@@ -18,6 +18,7 @@
  * the same; the others show the host's quest from questSnapshot() through applyQuestSnapshot().
  */
 import { MAP_BOUNDARY, ceilingLevel, groundLevel, waterLevel } from '../config.js';
+import { tr } from '../core/i18n.js';
 import { state } from '../state.js';
 import { scene } from '../core/scene.js';
 import { settings, onSettingChange } from '../core/settings.js';
@@ -178,11 +179,11 @@ function focus(g) {
 }
 /** What the tracker says. */
 export function goalText(g, p) {
-    if (g.type === 'destroy') return `Destroy ${g.unit === 'ac130' ? 'AC-130' : g.unit}${g.count > 1 ? 's' : ''} ${p.done}/${p.need}`;
-    if (g.type === 'base') return `Eliminate ${g.base?.name ?? 'the base'}${g.base ? ` ${g.base.total - g.base.alive}/${g.base.total}` : ''}`;
+    if (g.type === 'destroy') return tr`Destroy ${g.unit === 'ac130' ? 'AC-130' : g.unit}${g.count > 1 ? 's' : ''} ${p.done}/${p.need}`;
+    if (g.type === 'base') return tr`Eliminate ${g.base?.name ?? 'the base'}${g.base ? ` ${g.base.total - g.base.alive}/${g.base.total}` : ''}`;
     if (g.type === 'scout') return g.where === 'high' ? 'Climb to the ceiling over the beacon' : 'Fly to the beacon';
-    if (g.type === 'collect') return `Collect ${g.item}s ${p.done}/${p.need}`;
-    return `Defeat ${bossStatus()?.name ?? 'the boss'}${returnIn > 0 ? ' — it will return' : ''}`;
+    if (g.type === 'collect') return tr`Collect ${g.item}s ${p.done}/${p.need}`;
+    return tr`Defeat ${bossStatus()?.name ?? 'the boss'}${returnIn > 0 ? ' — it will return' : ''}`;
 }
 
 // --- Story items and the beacon -------------------------------------------------------------------------------------
@@ -237,7 +238,7 @@ function complete() {
         if (++arcPos >= ARCS.length) { arcPos = 0; act++; }
         saveStory({ chapter: arcPos, act });
     } else stepIdx++;
-    quest = null; wait = Math.max(QUEST.nextDelay, talkSeconds(said) * 60); // the next briefing after the last word
+    quest = null; wait = Math.max(QUEST.nextDelay, talkSeconds(said.map(([who, mood, text]) => [who, mood, tr(text)])) * 60); // the next briefing after the last word
 }
 
 /** Every simulation step (ai.js). */
@@ -309,7 +310,7 @@ export function questBlips(blips) {
     if (!authority) { // the host's quest
         for (const [x, z] of remote?.targets ?? []) blips.push({ wx: x, wz: z, color: '#ffd23a', shape: 'ring' });
         for (const i of items) if (!i.taken) blips.push({ wx: i.pos.x, wz: i.pos.z, color: '#ffd23a', shape: 'dot' });
-        if (remote?.focus) blips.push({ wx: remote.focus.x, wz: remote.focus.z, color: '#ffd23a', shape: 'square', label: `◆ ${remote.title}` });
+        if (remote?.focus) blips.push({ wx: remote.focus.x, wz: remote.focus.z, color: '#ffd23a', shape: 'square', label: tr`◆ ${remote.title}` });
         return;
     }
     const g = quest?.goal;
@@ -317,7 +318,7 @@ export function questBlips(blips) {
     for (const t of g.targets ?? []) if (alive(t)) { const p = posOf(t); blips.push({ wx: p.x, wz: p.z, color: '#ffd23a', shape: 'ring' }); }
     for (const i of items) if (!i.taken) blips.push({ wx: i.pos.x, wz: i.pos.z, color: '#ffd23a', shape: 'dot' });
     const f = focus(g);
-    if (f) blips.push({ wx: f.x, wz: f.z, color: '#ffd23a', shape: 'square', label: `◆ ${quest.title}` });
+    if (f) blips.push({ wx: f.x, wz: f.z, color: '#ffd23a', shape: 'square', label: tr`◆ ${quest.title}` });
 }
 /** For tests: skip ahead (finish the current goal). */
 export function _debugComplete() { if (quest) { if (quest.goal.type === 'boss') quest.goal.defeated = true; else complete(); } }

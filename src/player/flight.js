@@ -15,6 +15,8 @@ import { roomHold, solidWorld } from '../world/solidWorld.js';
 import { HARD, SOFT, SOFT_CONTACT, contactAt, resolveContact } from '../sim/planeContact.js';
 import { damagePlayer } from '../combat/collision.js';
 import { updateExhaust } from './exhaust.js';
+import { flyArcade, glancedOff } from './arcade.js';
+import { ARCADE, arcade } from './flightMode.js';
 
 const _contact = { kind: 0, id: null, nx: 0, ny: 0, nz: 0, depth: 0, t: 0, px: 0, py: 0, pz: 0 }; // the engine's result record for the room's contact test
 const _res = { x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 0, hard: false }; // resolveContact's answer to a soft contact
@@ -30,21 +32,26 @@ function updatePartBoxes() { planePartBoxes.forEach((b, i) => b.copy(planePartLo
  * (bedding, the curtain, the plush toy) forgives: the plane is pushed 0.5 u clear along the contact's normal, its nose
  * turned to slide along the surface, its speed cut to SOFT_CONTACT.slow of what it was, and it loses SOFT_CONTACT.hp —
  * that at most once per SOFT_CONTACT.cdFrames frames. Pushed out of something soft into something hard, it crashes.
+ * In arcade flight (flightMode.js) something hard that is only grazed costs the same and glances the plane off; the fan never forgives.
  */
 function resolveRoomContact(sw, dt) {
     softCd = Math.max(0, softCd - dt);
     const p = plane.position, q = plane.quaternion, tMs = sw.now();
     const kind = contactAt(sw.solids, p.x, p.y, p.z, q.x, q.y, q.z, q.w, tMs, _contact);
-    if (kind === HARD) { triggerGameOver(); return; }
-    if (kind !== SOFT) return;
+    if (kind !== HARD && kind !== SOFT) return;
     _sv1.set(0, 0, 1).applyQuaternion(q); // the nose
+    const graze = kind === HARD && arcade() && _contact.id !== 'fan' && -(_sv1.x * _contact.nx + _sv1.y * _contact.ny + _sv1.z * _contact.nz) < ARCADE.graze;
+    if (kind === HARD && !graze) { triggerGameOver(); return; }
     resolveContact(sw.solids, _contact, p.x, p.y, p.z, _sv1.x, _sv1.y, _sv1.z, q.x, q.y, q.z, q.w, tMs, _res);
     if (_res.hard) { triggerGameOver(); return; }
     p.set(_res.x, _res.y, _res.z);
-    q.premultiply(_sq1.setFromUnitVectors(_sv1, _sv2.set(_res.fx, _res.fy, _res.fz))).normalize();
+    _sv2.set(_res.fx, _res.fy, _res.fz);
+    if (graze) _sv2.addScaledVector(_sv3.set(_contact.nx, _contact.ny, _contact.nz), ARCADE.glance).normalize(); // a little away from it, not along it
+    q.premultiply(_sq1.setFromUnitVectors(_sv1, _sv2)).normalize();
     plane.updateMatrixWorld(true);
     updatePartBoxes(); // the plane moved after its boxes were taken: this step's hits are tested where it now is
-    state.speed = Math.max(minSpeed, state.speed * SOFT_CONTACT.slow);
+    if (arcade()) glancedOff();
+    state.speed = Math.max(minSpeed, state.speed * (graze ? ARCADE.grazeSlow : SOFT_CONTACT.slow));
     if (softCd <= 0) { softCd = SOFT_CONTACT.cdFrames; damagePlayer(SOFT_CONTACT.hp, _sv3.set(_contact.px, _contact.py, _contact.pz)); } // the hit arc points at the touched spot
 }
 
@@ -76,11 +83,10 @@ function edgeTurn(dt, limX, limZ) {
     state.pitchRate = state.rollRate = state.yawRate = 0;
 }
 
-// --- Sub-System Functions (§1.2) ---
-export function updatePhysics(dt) {
+/** The flight model the game has always had: throttle, dive boost, mouse steering, keys → how much tighter braking makes the turns. */
+function flyClassic(dt) {
     // Speed control — keyboard OR gamepad left stick Y
     // Keys are full strength; stick deflection scales proportionally
-    _nose.set(0, 0, 1).applyQuaternion(plane.quaternion); // to measure this step's turn
     const throttleUp = keys.throttleUp ? 1 : _gpAxes.throttleUp, throttleDown = keys.throttleDown ? 1 : _gpAxes.throttleDown;
     if (throttleUp > 0) state.speed = Math.min(maxSpeed, state.speed + acceleration * dt * throttleUp);
     else if (throttleDown > 0) state.speed = Math.max(minSpeed, state.speed - deceleration * dt * throttleDown);
@@ -152,6 +158,14 @@ export function updatePhysics(dt) {
     if (yawIn   !== 0) state.yawRate   = Math.max(-yawMax,       Math.min(yawMax,       state.yawRate   + yawIn   * turnAccel * dt));
     else state.yawRate   *= Math.pow(rotDamping, dt);
     plane.rotateX(state.pitchRate * dt); plane.rotateZ(state.rollRate * dt); plane.rotateY(state.yawRate * dt);
+    return gee;
+}
+
+// --- Sub-System Functions (§1.2) ---
+export function updatePhysics(dt) {
+    _nose.set(0, 0, 1).applyQuaternion(plane.quaternion); // to measure this step's turn
+    let gee = 1; // (arcade flight pays nothing for a tight turn)
+    if (arcade()) flyArcade(dt); else gee = flyClassic(dt);
     const edge = solidWorld() ? solidWorld().arena.edge : ISLANDS_EDGE; // a room has walls; an open-air place (src/toybox) an edge of its own
     if (edge && !roomHold()) edgeTurn(dt, edge.x, edge.z); else state._edgeTurn = 0;
     _sv1.set(0, 0, 1).applyQuaternion(plane.quaternion);

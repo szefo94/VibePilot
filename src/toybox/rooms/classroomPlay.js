@@ -19,6 +19,7 @@ import { playBossRoar, playGlass, playScreech, _playKeyClick } from '../../audio
 import { beginHits } from '../../combat/hits.js';
 import { invalidateShape, shapeOf } from '../../combat/hitShapes.js';
 import { groundLevel, TARGET_FPS } from '../../config.js';
+import { tr } from '../../core/i18n.js';
 import { FIRE, PUFF, SPARK, emit, sparkle } from '../../effects/particles.js';
 import { createExplosion } from '../../effects/effects.js';
 import { plane } from '../../player/plane.js';
@@ -105,7 +106,7 @@ export function spawnGlobe(room) {
         } });
     const lost = plates.map(() => false);
     const fight = phases(() => unit.hp, [
-        { note: () => `Crack the crust: ${left()} of ${n} plates left`, done: () => !left(), aim: () => (nearest(plates)?.at ?? group.position) },
+        { note: () => tr`Crack the crust: ${left()} of ${n} plates left`, done: () => !left(), aim: () => (nearest(plates)?.at ?? group.position) },
         { title: 'The mantle', sub: 'One slot leads in. It turns, then stands for a while: shoot into it', floor: LEFT, open: faces, enter() { createExplosion(group.position, 1.1); caps.visible = false; caps.userData.noHit = true; invalidateShape(group); beat = 0; wait = 90; playBossRoar(); }, note: () => (faces() ? 'THE SLOT — FIRE!' : 'Wait for the slot, or fly round to it'), aim: () => group.position },
         { title: 'It gapes!', sub: 'Shots do nothing now: fly into the core while it is open', floor: 0, open: () => struck, enter() { beat = 0; group.userData.through = true; group.traverse(o => { o.userData.noHit = true; }); invalidateShape(group); playBossRoar(); }, note: () => (target.armed ? 'FLY INTO THE CORE!' : 'Closed: turn round for the next run'), trigger: () => (target.armed ? target : null), aim: () => group.position },
     ]);

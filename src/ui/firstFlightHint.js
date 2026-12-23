@@ -15,18 +15,22 @@
  * mode has not been seen; the hint it replaces is not counted as seen and starts over when its input is back.
  * The hint never gets in the way: it does not pause the game, never takes the focus, and stops no key, button,
  * stick or touch (no preventDefault, no stopPropagation) — a click on it reaches the game as well.
+ * Settings → Show the keys (settings.showKeys, key L) keeps the panel open: with a keyboard it then lists every key and what
+ * it does on this page and in the flight model in force (controls/prompts.js keyTable). Got it reads Hide and turns it off.
  *   _hintState()   { showing, kind, seconds } for probes
  * All text comes from controls/prompts.js hintLines and is set as text, never as markup. No three.js object, no
  * random number, no src/mp or src/net import.
  */
 import { TARGET_FPS } from '../config.js';
+import { onLanguage, tr } from '../core/i18n.js';
 import { state } from '../state.js';
 import { onHook } from '../game/hooks.js';
 import { HINT_KINDS, onSettingChange, setSetting, settings } from '../core/settings.js';
 import { inputMode, onInputModeChange, promptStyleNow } from '../controls/inputMode.js';
-import { hintLines } from '../controls/prompts.js';
+import { hintLines, keyTable } from '../controls/prompts.js';
 import { fitTouchSize } from '../controls/assist.js';
 import { controls, onControlsChange, touchPreset, touchTune } from '../controls/controls.js';
+import { FLIGHT_SETTING, ONLINE, arcade } from '../player/flightMode.js';
 import { splashActive } from './splash.js';
 import { showNotification } from './notifications.js';
 
@@ -35,9 +39,9 @@ const HINT_SECONDS = 12; // flight seconds before the hint leaves by itself
 const make = (tag, props) => Object.assign(document.createElement(tag), props);
 const el = make('div', { id: 'first-flight-hint', hidden: true });
 el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
-const list = make('ul', {});
+const list = make('ul', {}), button = make('button', { type: 'button', tabIndex: -1, textContent: 'Got it' });
 // tabIndex -1: Tab never reaches it — the hint is not part of any menu
-el.append(make('div', { className: 'ffh-title', textContent: 'Controls' }), list, make('button', { type: 'button', tabIndex: -1, textContent: 'Got it' }));
+el.append(make('div', { className: 'ffh-title', textContent: 'Controls' }), list, button);
 document.body.appendChild(el);
 
 let kind = null;      // the input mode whose hint is showing, or null
@@ -66,7 +70,7 @@ function context() {
     const mode = inputMode(), pads = controls().pad;
     const tune = mode.family !== null && Object.hasOwn(pads, mode.family) ? pads[mode.family] : null;
     return {
-        keys: controls().keys, mouseSteering: settings.mouseSteering, layoutMap,
+        keys: controls().keys, mouseSteering: settings.mouseSteering, layoutMap, arcade: arcade(), toybox: FLIGHT_SETTING === 'flightToybox', online: ONLINE,
         preset: flownPreset(), wheels: settings.touchWheels,
         layout: mode.single ? 'joycon' : tune?.layout ?? 'arcade', // one Joy-Con flies its own compact layout
         swapSticks: !mode.single && tune?.swapSticks === true,
@@ -78,14 +82,18 @@ function context() {
 function setScale(preset) { el.style.setProperty('--tc-scale', String(fitTouchSize(touchTune(preset).size, window.innerWidth, window.innerHeight))); }
 /** Write a mode's lines into the panel; false when there are none (then nothing is shown). */
 function draw(mode) {
-    const ctx = context(), lines = hintLines(mode, ctx);
+    const ctx = context(), pinned = settings.showKeys, table = pinned && mode === 'kbm' ? keyTable(ctx) : null, lines = table ? table.map(row => row.join(' ')) : hintLines(mode, ctx);
     if (!lines.length) return false;
     drawnPreset = ctx.preset;
     setScale(ctx.preset);
+    el.classList.toggle('pinned', pinned); button.textContent = tr(pinned ? 'Hide' : 'Got it');
     const text = lines.join('\n');
     if (text !== shownText) {
         shownText = text;
-        list.replaceChildren(...lines.map(line => make('li', { textContent: line })));
+        list.replaceChildren(...lines.map((line, i) => {
+            if (!table) return make('li', { textContent: line });
+            const li = make('li', {}); li.append(make('span', { className: 'key', textContent: table[i][0] }), ` ${table[i][1]}`); return li;
+        }));
     }
     return true;
 }
@@ -103,12 +111,13 @@ function hide() {
 function finish(mode = kind) {
     if (mode === null) return;
     hide();
+    if (settings.showKeys) setSetting('showKeys', false);
     if (!seen(mode)) setSetting('hintsSeen', HINT_KINDS.filter(k => k === mode || seen(k)).join(','));
 }
 /** The input in use, if its hint has not been seen yet, takes the panel (from another mode's hint, too). */
 function follow() {
     const mode = inputMode().kind;
-    if (mode !== kind && !seen(mode)) show(mode);
+    if (mode !== kind && (settings.showKeys || !seen(mode))) show(mode);
 }
 
 /** For probes: is a hint up, for which input mode, and how many flight seconds it has used. */
@@ -120,19 +129,21 @@ export function _hintState() { return { showing: kind !== null, kind, seconds };
 el.addEventListener('pointerdown', () => { pressed = kind; });
 el.addEventListener('click', () => finish(pressed ?? kind));
 // Capture phase: dialogs stop keys, and input.js stops bound ones. Enter is never a flight key (controls/keymap.js)
-document.addEventListener('keydown', e => { if (e.isTrusted && e.key === 'Enter' && !e.repeat && flying()) finish(); }, true);
+document.addEventListener('keydown', e => { if (e.isTrusted && e.key === 'Enter' && !e.repeat && flying() && !settings.showKeys) finish(); }, true);
 
 onHook('frame', () => {
     if (!flying()) return;
     follow();
     if (kind === null) return;
     if (kind === 'touch' && flownPreset() !== drawnPreset) draw(kind); // tilt came alive, or fell back to the stick
+    if (settings.showKeys) return; // it stays
     const elapsed = state._gameElapsed;
     if (elapsed > lastElapsed) seconds += (elapsed - lastElapsed) / TARGET_FPS;
     lastElapsed = elapsed;
     if (seconds >= HINT_SECONDS) finish();
 });
 
+onLanguage(() => { if (kind !== null) draw(kind); });
 window.addEventListener('resize', () => { if (kind !== null) setScale(flownPreset()); });
 onInputModeChange(() => {
     if (flying()) follow();
@@ -141,7 +152,11 @@ onInputModeChange(() => {
 onControlsChange(() => { if (kind !== null) draw(kind); }); // other keys, another phone preset, another pad layout
 onSettingChange(key => {
     if (key === 'hintsSeen') { if (settings.hintsSeen === '') hide(); } // asked for again: every hint starts over
-    else if (kind !== null && (key === 'promptStyle' || key === 'mouseSteering' || key === 'touchWheels')) draw(kind);
+    else if (key === 'showKeys') {
+        if (settings.showKeys) hide(); // the next frame of flight shows it in its new form
+        else finish();                 // the full list was read: the short hint does not come back after it
+    }
+    else if (kind !== null && (key === 'promptStyle' || key === 'mouseSteering' || key === 'touchWheels' || key === FLIGHT_SETTING)) draw(kind);
 });
 
 // Settings → Show controls hint again

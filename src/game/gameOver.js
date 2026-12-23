@@ -3,6 +3,7 @@
  * Shot down in single-player, the pilot can also carry on (respawnHere): same map, score, level and XP, a new plane.
  */
 import { MAP_BOUNDARY, MISSION_COMPLETE_BONUS, ceilingLevel, groundLevel } from '../config.js';
+import { localize, tr } from '../core/i18n.js';
 import { state } from '../state.js';
 import { storageSet } from '../core/storage.js';
 import { settings } from '../core/settings.js';
@@ -34,7 +35,7 @@ let debriefTimer = 0, lastVictory = false;
 function gameOverHint(victory) {
     const keys = controls().keys;
     const orbit = ['pitchUp', 'pitchDown', 'rollLeft', 'rollRight'].map(action => keys[action]?.[0]).filter(Boolean).map(keyLabel).join(' ');
-    return `${victory ? '' : `${keyLabel('KeyR')} respawn here (keep score and level) · `}Enter restart · ${keyLabel('KeyG')} debrief${orbit ? ` · ${orbit} orbit the camera` : ''}`;
+    return tr`${victory ? '' : tr`${keyLabel('KeyR')} respawn here (keep score and level) · `}Enter restart · ${keyLabel('KeyG')} debrief${orbit ? tr` · ${orbit} orbit the camera` : ''}`;
 }
 
 export function triggerGameOver({ victory = false } = {}) {
@@ -50,10 +51,11 @@ export function triggerGameOver({ victory = false } = {}) {
     const _isNewBest = state.score >= state._highScore;
     const { conquered, total } = missionProgress(), aces = acesShotDown();
     gameOverElement.classList.toggle('victory', victory);
-    gameOverElement.innerHTML = `${victory ? 'MISSION COMPLETE' : 'GAME OVER!'}<br><span style="font-size:24px">Score: ${state.score}${_isNewBest ? '  ★ NEW BEST' : ''}</span>` +
-        `<br><span style="font-size:16px">Best: ${state._highScore} · Bases ${conquered}/${total}${aces ? ` · Aces ${aces}` : ''}${state.respawns ? ` · Respawns ${state.respawns}` : ''}${victory ? ` · +${MISSION_COMPLETE_BONUS} mission bonus` : ''}</span>` +
+    gameOverElement.innerHTML = `${tr(victory ? 'MISSION COMPLETE' : 'GAME OVER!')}<br><span style="font-size:24px">${tr`Score: ${state.score}`}${_isNewBest ? `  ${tr('★ NEW BEST')}` : ''}</span>` +
+        `<br><span style="font-size:16px">${tr`Best: ${state._highScore} · Bases ${conquered}/${total}`}${aces ? tr` · Aces ${aces}` : ''}${state.respawns ? tr` · Respawns ${state.respawns}` : ''}${victory ? tr` · +${MISSION_COMPLETE_BONUS} mission bonus` : ''}</span>` +
         `<div class="menu-buttons menu-row">${victory ? '' : '<button type="button" data-action="respawn">Respawn</button>'}<button type="button" data-action="restart">Restart</button><button type="button" data-action="replay">Replay this map</button><button type="button" data-action="menu">${mainMenuLabel}</button></div>` +
         '<div class="menu-hint"></div>';
+    localize(gameOverElement);
     gameOverElement.querySelector('.menu-hint').textContent = gameOverHint(victory); // key names are text, never markup
     gameOverElement.style.display = 'block';
     onGameOver(); // cursor, focus, menu mode
@@ -87,6 +89,6 @@ export function respawnHere() {
     const heading = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(-x, -z)); // towards the middle
     respawnPlayer(new THREE.Vector3(x, y, z), heading);
     onRespawnHere();
-    showNotification(`Back in the air — respawn ${state.respawns} (score and level kept)`, false, { local: true });
+    showNotification(tr`Back in the air — respawn ${state.respawns} (score and level kept)`, false, { local: true });
     return true;
 }

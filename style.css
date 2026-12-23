@@ -1,5 +1,10 @@
 /* Google Fonts loaded via <link> in Index.html to avoid render-blocking @import */
 
+/* Neither font has the Polish letters: these files add them under the same names (assets/fonts, scripts/polish-fonts.py) */
+@font-face { font-family: 'Share Tech Mono'; font-weight: 400; font-display: swap; src: url('assets/fonts/polish-mono.woff2') format('woff2'); unicode-range: U+0104-0107, U+0118-0119, U+0141-0144, U+015A-015B, U+0179-017C; }
+@font-face { font-family: 'Orbitron'; font-weight: 700; font-display: swap; src: url('assets/fonts/polish-display-700.woff2') format('woff2'); unicode-range: U+0104-0107, U+0118-0119, U+0141-0144, U+015A-015B, U+0179-017C; }
+@font-face { font-family: 'Orbitron'; font-weight: 900; font-display: swap; src: url('assets/fonts/polish-display-900.woff2') format('woff2'); unicode-range: U+0104-0107, U+0118-0119, U+0141-0144, U+015A-015B, U+0179-017C; }
+
 :root {
     --hud-primary: #00ff88;
     --hud-amber: #ffcc00;
@@ -686,6 +691,7 @@ body.touch .touch-note { display: block; }
 .settings-group fieldset { min-width: 0; }
 body.touch #settings-dialog .settings-group label { margin-top: 8px; }
 body.touch #settings-dialog .settings-group fieldset label { margin-top: 4px; }
+.settings-language { width: min(340px, 90vw); }
 body.touch .settings-group > summary { min-height: 40px; line-height: 40px; padding: 0; } /* a finger-sized header */
 .settings-group > summary:hover, .settings-group > summary:focus-visible {
     background: rgba(0, 255, 136, 0.18);
@@ -854,6 +860,7 @@ body:has(#settings-dialog:not([hidden])) #paused { visibility: hidden; }
 .place-card[aria-pressed="true"] { box-shadow: 0 0 12px rgba(255, 176, 0, 0.35); }
 .place-icon { font-size: 34px; line-height: 1.2; text-shadow: none; }
 .place-stars { color: #ffd23a; font-size: 20px; letter-spacing: 3px; line-height: 1; }
+@media (min-width: 900px) and (min-height: 501px) and (max-height: 900px) { .place-list { width: min(1150px, 96vw); gap: 6px; margin-top: 4px; } .place-card { width: 154px; padding: 4px 6px; } .place-icon { font-size: 26px; } .place-stars { font-size: 16px; } } /* a laptop: seven in a row, so that the title and the map switch stay on screen */
 @media (max-width: 560px) { .place-list { gap: 5px; } .place-card { width: 30vw; } }
 @media (max-height: 500px) { .place-list { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; padding-bottom: 4px; } .place-card { flex: 0 0 150px; } } /* a phone on its side: one row to swipe */
 /* The start menu's steps (ui/startFlow.js): map → mode → fly. A room page shows only the last (.start-locked). */
@@ -1254,3 +1261,11 @@ body.touch #first-flight-hint .ffh-title { font-size: 9px; }
 body.touch #first-flight-hint button { font-size: 10px; }
 /* Settings → Show controls hint again: a secondary button, small enough for a 340 px dialog */
 #settings-dialog [data-action="reset-hints"] { font-size: 13px; letter-spacing: 0.08em; padding: 6px 14px; }
+
+/* The full key list (Settings → Show the keys, or key L): the same panel, kept open, at the left under the score */
+#first-flight-hint.pinned { top: calc(max(10px, env(safe-area-inset-top)) + 92px); left: 10px; transform: none; max-width: min(620px, 60vw); line-height: 1.4; } /* under the mission panel */
+#first-flight-hint.pinned li:has(.key) { display: grid; grid-template-columns: 7.5em 1fr; }
+#first-flight-hint.pinned .key { color: var(--hud-amber); }
+@media (max-height: 760px) { #first-flight-hint.pinned ul { columns: 2; column-gap: 18px; } #first-flight-hint.pinned li { break-inside: avoid; } }
+body.touch #first-flight-hint.pinned { left: var(--ffh-left); }
+body.touch #first-flight-hint.pinned ul { columns: 1; }

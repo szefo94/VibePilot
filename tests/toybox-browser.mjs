@@ -19,7 +19,7 @@ let failures = 0;
 const errors = [];
 const check = (name, pass, detail) => { if (!pass) failures++; console.log(`${pass ? 'PASS' : 'FAIL'} ${name}${detail === undefined ? '' : ` ${JSON.stringify(detail)}`}`); };
 
-async function open(query, { context = {}, flying = true } = {}) {
+async function open(query, { context = {}, flying = true, flight = '' } = {}) {
     const ctx = await browser.newContext({ viewport: { width: 640, height: 400 }, ...context }), page = await ctx.newPage();
     page.on('pageerror', e => errors.push(`${query}: ${e.message}`));
     await page.addInitScript(() => { // window.__hold: the page's loop waits, a test steps the simulation
@@ -27,6 +27,7 @@ async function open(query, { context = {}, flying = true } = {}) {
         window.requestAnimationFrame = f => raf(t => { if (window.__hold) waiting.push(f); else f(t); });
         window.__release = () => { window.__hold = false; waiting.splice(0).forEach(f => raf(f)); };
     });
+    if (flight) await page.addInitScript(f => localStorage.setItem('vibepilot_settings', JSON.stringify({ flightToybox: f })), flight);
     await page.goto(`${BASE}?${query}`);
     if (flying) await ready(page);
     return page;
@@ -114,8 +115,38 @@ async function weapons() {
     await park.context().close();
 }
 
+/** The digger behind its sand: the hose has to be fetched, trails from the tap, and washes only what the plane stays over. */
+async function gardenHose() {
+    const page = await open('toybox=sandbox&seed=5&autostart&invulnerable');
+    await page.evaluate(() => { window.__hold = true; });
+    const r = await debug(page, `async T => {
+        const [{ simulate }, { plane }, { state }, { airUnits }] = await Promise.all(['game/simulation.js', 'player/plane.js', 'state.js', 'entities/registry.js'].map(m => import('/src/' + m)));
+        while (T.run.task < 1) T.skip();
+        const B = T.boss(), dig = B.unit.group.position, V = THREE.Vector3, floor = T.map.arena.floor, out = {}, washed = () => +(/(\\d+)%/.exec(B.note())?.[1] ?? -1);
+        const stay = (at, n) => { for (let i = 0; i < n; i++) { plane.position.copy(at); state.speed = 0.02; state.planeHP = 100; simulate(1); } };
+        const over = h => new V(dig.x, floor + h, dig.z), take = () => { const at = new V(...T.map.tap.ring); stay(at.clone().add(new V(-70, 0, 0)), 2); stay(at, 2); };
+        stay(new V(0, floor + 420, 0), 60);
+        take(); out.early = B.fight.index;
+        for (const u of airUnits) if (u.label && u.collisionRadius === 45) u.hp = 0; // its tracks
+        stay(new V(0, floor + 420, 0), 5); out.phase = B.fight.index;
+        stay(over(170), 60); out.without = B.note();
+        take(); out.taken = washed();
+        stay(new V(300, floor + 200, -350), 60); out.beside = washed();
+        stay(over(170), 120); out.some = washed();
+        stay(over(400), 60); out.high = B.note();
+        state._playerDown = true; T.run.down = 0.05; stay(over(170), 1); stay(over(170), 60); out.dropped = B.note();
+        stay(new V(0, floor + 420, 0), 150); take(); out.kept = washed();
+        let n = 0; while (B.fight.index === 1 && n < 900) { stay(over(170), 1); n++; } out.frames = n; out.next = B.fight.index;
+        return out;
+    }`);
+    check('the hose: nothing to take before the digger is stuck, nothing washed without it or beside the digger', r.early === 0 && r.phase === 1 && /fetch/.test(r.without) && r.taken === 0 && r.beside === 0, r);
+    check('the hose: over the digger the sand goes bit by bit, not from too high up', r.some > 20 && r.some < 50 && /Too high/.test(r.high), r);
+    check('the hose: a crash drops it; fetched again, it goes on where it was', /fetch/.test(r.dropped) && r.kept > r.some - 15 && r.kept <= r.some && r.next === 2 && r.frames > 150 && r.frames < 400, r);
+    await page.context().close();
+}
+
 async function crashes() {
-    const page = await open('toybox=playground&seed=5&autostart');
+    const page = await open('toybox=playground&seed=5&autostart', { flight: 'classic' }); // arcade flight glances off what it only grazes: tests/arcade-flight.mjs
     await page.evaluate(() => { window.__hold = true; });
     const r = await debug(page, `async T => {
         const [{ simulate }, { plane }, { state }] = await Promise.all(['game/simulation.js', 'player/plane.js', 'state.js'].map(m => import('/src/' + m)));
@@ -199,7 +230,7 @@ async function layout(tag, context, place) {
 // (the MSL and BOMB buttons of the phone reach towards the middle: the boss's bar must stay clear of them)
 const phone = { viewport: { width: 800, height: 360 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
 const guard = (name, job) => job.catch(e => check(name, false, String(e.message ?? e).slice(0, 400)));
-await Promise.all([guard('menu', menu()), guard('crashes', crashes()), guard('switches', switches()), guard('weapons', weapons()), ...PLACES.map(({ id: p }) => guard(p, mission(p)))]);
+await Promise.all([guard('menu', menu()), guard('crashes', crashes()), guard('switches', switches()), guard('weapons', weapons()), guard('hose', gardenHose()), ...PLACES.map(({ id: p }) => guard(p, mission(p)))]);
 await Promise.all([guard('desktop', layout('desktop', { viewport: { width: 1280, height: 720 } }, 'room')), guard('phone', layout('phone', phone, 'sandbox'))]);
 check('no page errors', !errors.length, errors.length ? errors.slice(0, 5) : undefined);
 await browser.close();
