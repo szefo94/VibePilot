@@ -368,6 +368,16 @@ export function playScreech(kind) {
     play(t => (kind === 'squid' ? sweep(t, 'sawtooth', 620, 180, 0.25, 0.1, 0.3) : sweep(t, 'sawtooth', 1900, 850, 0.22, 0.09, 0.3)));
 }
 
+/** The cat (toybox/rooms/christmasBosses.js): 'meow', 'hiss' or 'purr'. */
+export function playCat(kind) {
+    soundCounts[kind] = (soundCounts[kind] ?? 0) + 1;
+    play(t => {
+        if (kind === 'hiss') return burst(t, 'highpass', 2600, 4200, 0.8, 0.16, 0.5);
+        if (kind === 'purr') { let end = t; for (let i = 0; i < 40; i++) end = sweep(t + i * 0.045, 'sawtooth', 62, 48, 0.03, 0.07, 0.04); return end; }
+        sweep(t, 'sawtooth', 430, 760, 0.18, 0.06, 0.24); return sweep(t + 0.2, 'sawtooth', 760, 380, 0.34, 0.07, 0.4);
+    });
+}
+
 // --- Missile warning tone (ui/threatTone.js): 0 off · 1 slow beeps · 2 fast beeps · 3 solid tone ---
 let warn = null;
 function createWarn() {

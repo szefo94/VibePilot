@@ -79,7 +79,7 @@ const TILT_NOTICE = Object.freeze({
 });
 // tilt: { g, ref, samples, pitch, roll, source, by, deadzone, since, silent } while the motion sensor is read
 let enabled = false, tilt = null, laserButton = null;
-let root = null, boost = false, autoThrottleOn = false; // the overlay element · BOOST held · automatic throttle may run
+let root = null, boost = false, sink = false, autoThrottleOn = false; // the overlay element · BOOST held · automatic throttle may run
 let overlay = 'arcade', settled = false;                // the preset being flown · the page has finished loading its modules
 const noticed = new Set();                              // TILT_NOTICE reasons already shown on this page
 const _stick = [0, 0], _throttle = { up: 0, down: 0 };  // scratch for the shaping helpers (no per-frame garbage)
@@ -191,6 +191,10 @@ function enable() {
         b.addEventListener('touchstart', e => { e.preventDefault(); tap(b.dataset.tap, b); }, { passive: false });
         b.addEventListener('click', () => tap(b.dataset.tap, b));
     }
+    // A vehicle that hovers sinks while this one is held, as it climbs on BOOST (player/vehicle.js)
+    const down = root.querySelector('[data-tap="flare"]'), sinks = on => { sink = on && vehicle()?.sticks === 'hover'; down.classList.toggle('held', sink); };
+    down.addEventListener('touchstart', () => sinks(true), { passive: true });
+    for (const end of ['touchend', 'touchcancel']) down.addEventListener(end, () => sinks(false));
     // Fullscreen and motion access need a user activation, which browsers grant on touchend/click, not touchstart
     for (const b of root.querySelectorAll('[data-activate]')) {
         b.addEventListener('touchend', e => { e.preventDefault(); activate(b.dataset.activate, b); }, { passive: false });
@@ -211,7 +215,7 @@ function labelButtons(v) {
 /** Let go of everything held: both wheels (or the stick), BOOST and GUN. */
 function releaseAll() {
     for (const w of Object.values(wheels)) w.release();
-    touchAxes.shoot = false; boost = false;
+    touchAxes.shoot = boost = sink = false;
     for (const b of root.querySelectorAll('[data-hold]')) b.classList.remove('held');
 }
 
@@ -501,7 +505,7 @@ function toggleTilt(button) {
 
 /** Automatic throttle (Arcade stick, Tilt): hold the cruise speed; BOOST is full throttle. A vehicle stands still without it. */
 function cruiseThrottle() {
-    if (boost || vehicle()) { _throttle.up = boost ? 1 : 0; _throttle.down = 0; }
+    if (boost || vehicle()) { _throttle.up = boost ? 1 : 0; _throttle.down = sink ? 1 : 0; }
     else if (autoThrottleOn) autoThrottle(state.speed, throttleTop(), _throttle);
     else _throttle.up = _throttle.down = 0;
     touchAxes.throttleUp = _throttle.up; touchAxes.throttleDown = _throttle.down;

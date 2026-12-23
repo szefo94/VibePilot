@@ -59,7 +59,8 @@ for (const k of ['flare', 'napalm']) { state[`${k}MaxAmmo`] = 0; state[`${k}Ammo
 
 const RIDES = Object.fromEntries(await Promise.all([...new Set([MAP, ...MAP.stages.flatMap(m => m.from ?? m.extra ?? m)].map(m => m.vehicle).filter(Boolean))].map(async id => [id, (await VEHICLES[id]()).default])));
 
-const LIST = MAP.stages, kinds = { ...STAGES, ...ROOM.stages };
+const DRAW = new URLSearchParams(location.search), named = DRAW.get('draw')?.split(',') ?? [], SURE = DRAW.has('seed') || named[0] === 'classic';
+const LIST = MAP.stages.map(m => (m.from ? m.from.find(o => named.includes(o.id)) ?? m.from[SURE ? 0 : Math.floor(Math.random() * m.from.length)] : m)), kinds = { ...STAGES, ...ROOM.stages };
 const run = { task: 0, times: LIST.map(() => 0), quick: LIST.map(() => 0), quickRate: 0, crashes: 0, toys: 0, t: 0, down: 0, ending: 0, done: false, room: {} };
 let toys = [], stage = null, starsAt = null;
 const over = []; // the stages that are done: some leave things behind
@@ -102,7 +103,7 @@ function begin(i) {
     change(RIDES[LIST[i].vehicle === undefined ? MAP.vehicle : LIST[i].vehicle] ?? null);
     stage = kinds[LIST[i].kind](LIST[i], { map: MAP, run, extra: ROOM });
     if (stage.boss) setRemoteBossStatus(stage.boss.status);
-    banner(tr`${i + 1}. ${PLACE.steps[i]}`, LIST[i].why ?? '');
+    banner(tr`${i + 1}. ${LIST[i].step ?? PLACE.steps[i]}`, LIST[i].why ?? '');
 }
 function finishTask() {
     playRebirth(); heal(state.maxHP);
@@ -111,7 +112,7 @@ function finishTask() {
     run.done = true; run.ending = END_S;
     for (const au of [...airUnits]) if (!au.proxy && au.hp > 0) { au.hp = 0; createExplosion(au.group.position, 0.6); scene.remove(au.group); airUnits.splice(airUnits.indexOf(au), 1); } // the boss's brood goes too
     for (const b of enemyBullets) b.life = 0;
-    if (stage.boss) for (let k = 0; k < 5; k++) createExplosion(_at.copy(stage.boss.unit.group.position).add(new THREE.Vector3((Math.random() - 0.5) * 90, 20 + Math.random() * 90, (Math.random() - 0.5) * 90)), 1.4);
+    if (stage.boss && !stage.boss.gentle) for (let k = 0; k < 5; k++) createExplosion(_at.copy(stage.boss.unit.group.position).add(new THREE.Vector3((Math.random() - 0.5) * 90, 20 + Math.random() * 90, (Math.random() - 0.5) * 90)), 1.4);
     pointAt(null);
     banner(tr`${PLACE.name}: done!`, clock(seconds()));
 }
@@ -160,7 +161,7 @@ onHook('frame', () => {
     toys.forEach((t, i) => { if (!t.taken) bob(t.mesh, t.at.y, run.t + i); });
     if (run.done || state.isGameOver) return;
     const total = seconds(), { stars, left, share } = outlook();
-    updateHud({ stars, left, share, seconds: total, overtime: total > SOFT_CAP, title: `${run.task + 1}/${LIST.length} ${tr(PLACE.steps[run.task])}`, toys: run.toys, count: stage.count?.() ?? '', note: stage.note?.() ?? '' });
+    updateHud({ stars, left, share, seconds: total, overtime: total > SOFT_CAP, title: `${run.task + 1}/${LIST.length} ${tr(LIST[run.task].step ?? PLACE.steps[run.task])}`, toys: run.toys, count: stage.count?.() ?? '', note: stage.note?.() ?? '' });
     pointAt(state._playerDown ? null : stage.goal());
 });
 
@@ -172,7 +173,7 @@ function end() {
     state.isGameOver = true; state.speed = 0;
     hideHud(); setRemoteBossStatus(() => null);
     onGameOver();
-    const rows = LIST.map((t, k) => [PLACE.steps[k], tr`${clock(run.times[k])} / target ${clock(t.target * run.times[k] / (run.times[k] + run.quick[k] || 1))}`, `${r.parts[k]} / ${t.points}`]);
+    const rows = LIST.map((t, k) => [t.step ?? PLACE.steps[k], tr`${clock(run.times[k])} / target ${clock(t.target * run.times[k] / (run.times[k] + run.quick[k] || 1))}`, `${r.parts[k]} / ${t.points}`]);
     rows.push(['Hidden toys', `${run.toys} / ${toys.length}`, `+${run.toys * TOY}`], ['Crashes', String(run.crashes), run.crashes ? `−${run.crashes * CRASH}` : '0']);
     showResults({ place: PLACE.name, ...r, rows, record, next: next && { name: next.name, go() {
         const u = new URL(location.href);
