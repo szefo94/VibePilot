@@ -5065,18 +5065,21 @@ const probes = {
             await window.__frames(6);
             const root = document.getElementById('touch-controls');
             const box = el => { const r = el.getBoundingClientRect(), shown = getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden' && r.width > 0 && r.height > 0; return shown ? { l: r.left, t: r.top, r: r.right, b: r.bottom } : null; };
-            const buttons = [...root.querySelectorAll('.tc-weapons button')].map(el => ({ name: el.textContent, box: box(el) })).filter(b => b.box);
+            const buttons = [...root.querySelectorAll('.tc-weapons button')].map(el => ({ el, name: el.textContent, box: box(el) })).filter(b => b.box);
             const others = {
                 objective: '#objective', ace: '#rival-panel', hint: '#first-flight-hint', pause: '.tc-system', boost: '.tc-boost', stickL: '.tc-left', stickR: '.tc-right',
             };
             const found = Object.fromEntries(Object.entries(others).map(([name, sel]) => { const el = document.querySelector(sel); return [name, el ? box(el) : null]; }));
             const area = (a, b) => ({ w: Math.max(0, Math.min(a.r, b.r) - Math.max(a.l, b.l)), h: Math.max(0, Math.min(a.b, b.b) - Math.max(a.t, b.t)) });
+            // buttons and sticks are round: two of them are clear of each other when their circles are, whatever the corners of their boxes do
+            const round = new Set(['boost', 'stickL', 'stickR']), apart = (a, b) => Math.hypot(a.l + a.r - b.l - b.r, a.t + a.b - b.t - b.b) / 2 >= (a.r - a.l + b.r - b.l) / 2 - 0.5;
             const overlaps = [];
             for (const b of buttons) {
-                for (const [name, other] of Object.entries(found)) if (other) { const o = area(b.box, other); if (o.w > 0.5 && o.h > 0.5) overlaps.push(`${b.name}×${name} ${Math.round(o.w)}×${Math.round(o.h)}`); }
+                for (const [name, other] of Object.entries(found)) if (other && !b.el.matches(others[name]) && !(round.has(name) && apart(b.box, other))) { const o = area(b.box, other); if (o.w > 0.5 && o.h > 0.5) overlaps.push(`${b.name}×${name} ${Math.round(o.w)}×${Math.round(o.h)}`); }
             }
             for (let i = 0; i < buttons.length; i++) for (let j = i + 1; j < buttons.length; j++) {
                 const o = area(buttons[i].box, buttons[j].box);
+                if (apart(buttons[i].box, buttons[j].box)) continue;
                 if (o.w > 0.5 && o.h > 0.5) overlaps.push(`${buttons[i].name}×${buttons[j].name} ${Math.round(o.w)}×${Math.round(o.h)}`);
             }
             const offScreen = buttons.filter(b => b.box.l < 0 || b.box.t < 0 || b.box.r > innerWidth || b.box.b > innerHeight).map(b => b.name);
@@ -5104,8 +5107,8 @@ const probes = {
             for (const preset of ['arcade', 'tilt', 'pro', 'hybrid']) {
                 for (const size of [1, 1.25, 1.5]) {
                     const m = await measure(screen, preset, size);
-                    table[`${width}x${height} ${preset} ${size}`] = `${m.flown} top ${m.top} ${m.overlaps.length ? m.overlaps.join(', ') : 'clear'}${m.offScreen.length ? ` OFF ${m.offScreen}` : ''}${m.small.length ? ` SMALL ${m.small}` : ''}`;
-                    if (m.overlaps.length || m.offScreen.length || m.small.length || m.buttons !== 6) bad++;
+                    table[`${width}x${height} ${preset} ${size}`] = `${m.flown} top ${m.top} ${m.overlaps.length ? m.overlaps.join(', ') : 'clear'}${m.offScreen.length ? ` OFF ${m.offScreen}` : ''}${m.small.length ? ` SMALL ${m.small}` : ''} · ${m.buttons} buttons, drawn ${m.drawn}${m.note ? ' (noted)' : ''}`;
+                    if (m.overlaps.length || m.offScreen.length || m.small.length || m.buttons !== (preset === 'arcade' || preset === 'tilt' ? 7 : 5)) bad++; // five weapons; BOOST and BRAKE where no stick does the throttle
                     if (!(m.seen.objective && m.seen.ace && m.seen.hint)) seenAll = false;
                     if (m.flown !== preset) flownRight = false;
                     // the chosen size stays what the slider says; the overlay draws less where the screen cannot hold it, and Settings says so
