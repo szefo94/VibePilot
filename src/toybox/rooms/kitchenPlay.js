@@ -109,10 +109,17 @@ export function spawnPierogi(kitchen, i, n) {
 
 // --- The Mixer ---------------------------------------------------------------------------------------------------------------
 const TOOL_HP = 130, MOTOR_HP = 300, SIZE = 1.25, TOOLS = ['Whisk', 'Dough hook', 'Beater'];
+/** The Mixer as it stands on the table before its stage (toybox/waiting.js). */
+export function mixerFigure() {
+    const D = M.MIX, put = (mesh, at) => { mesh.position.set(...at); return mesh; }, group = new THREE.Group(), head = put(new THREE.Group(), D.hinge), hub = put(new THREE.Group(), D.tools); group.scale.setScalar(SIZE);
+    for (let i = 0; i < 3; i++) { const b = i / 3 * TAU, tool = put(M.mixerTool(i), [Math.sin(b) * 8, -Math.cos(b) * 8, 0]); tool.rotation.set(0, 0, b, 'ZYX'); hub.add(tool); }
+    head.add(M.mixerHead(), hub); return group.add(M.mixerBase(), put(M.mixerBowl(), D.bowl), head);
+}
+
 export function spawnMixer(kitchen) {
     const group = new THREE.Group(), head = new THREE.Group(), carrier = new THREE.Group(), D = M.MIX; group.rotation.order = 'YXZ'; group.scale.setScalar(SIZE);
     group.add(M.mixerBase(), head); const bowl = M.mixerBowl(); bowl.position.set(...D.bowl); group.add(bowl); head.position.set(...D.hinge); head.add(M.mixerHead(), carrier); carrier.position.set(...D.tools);
-    const home = V([TABLE.x, TABLE.y, TABLE.z]); let t = 0, rise = 0, spin = 0.05, wait = 150, slam = 0, lift = 0, hop = 0, a = 0, cooling = 0;
+    const home = V([TABLE.x, TABLE.y, TABLE.z]); let t = 0, spin = 0.05, wait = 150, slam = 0, lift = 0, hop = 0, a = 0, cooling = 0;
     group.position.copy(home); shapeOf(group);
     const cord = M.cable('on', [[0, TABLE.y + 12, TABLE.z + 90], [40, TABLE.y + 6, TABLE.z + 200], [70, TABLE.y - 20, TABLE.z + 252], [90, 60, TABLE.z + 290], [130, 5, 220], [200, 5, 380], [236, 40, 452], [242, 200, 454], [250, COUNTER.y + 12, 462], [280, COUNTER.y + 6, 520], [SPOT.socket[0], SPOT.socket[1] - 40, 566], [SPOT.socket[0], SPOT.socket[1], 566]]), off = M.cable('off', [[0, TABLE.y + 12, TABLE.z + 90], [40, TABLE.y + 6, TABLE.z + 200], [70, TABLE.y - 20, TABLE.z + 252], [90, 60, TABLE.z + 290], [130, 5, 220], [200, 5, 330], [120, 5, 390], [20, 5, 350]]), plug = M.plug();
     plug.position.copy(V([SPOT.socket[0], SPOT.socket[1], 580])); off.visible = false;
@@ -130,10 +137,10 @@ export function spawnMixer(kitchen) {
     const seat = () => { group.updateMatrixWorld(true); for (const o of tools) o.seat(); motor.position.set(...D.motor).applyMatrix4(group.matrixWorld); motor.quaternion.copy(group.quaternion); motor.updateMatrixWorld(true); };
     const unit = makeUnit({ group: motor, name: 'Mixer', hp: MOTOR_HP, color: '#ff5a4a', xp: 400, boss: true, radius: 40, resist: amount => { const n = fight.take(amount); if (!n) glance(motor.position); return n; },
         think(au, dt) {
-            const sec = dt / TARGET_FPS, i = fight.index; t += sec; rise = Math.min(1, rise + sec * 0.7);
+            const sec = dt / TARGET_FPS, i = fight.index; t += sec;
             const fast = i === 1 ? 0.3 : i === 2 ? 0.02 : 0.03 + 0.015 * (3 - left()); spin = near(spin, fast, 0.003 * dt); carrier.rotation.z += spin * dt; for (const o of tools) if (o.alive) o.unit.group.children[0].rotation.y -= 0.3 * dt;
-            if (i < 2) { turnTo(group, headingToPlayer(group), (i ? 0.03 : 0.018) * dt); group.position.set(home.x + (i ? Math.sin(t * 47) * 2.4 : 0), home.y + 300 * (1 - rise) ** 2, home.z + (i ? Math.cos(t * 41) * 2.4 : 0)); }
-            if (i === 0 && rise >= 1) { if ((wait -= dt) <= 0) wait = spit(3 + (3 - left()), 0.1) ? 130 : 15; if ((slam += dt) > 420) { slam = 0; ring(9); playBossRoar(); } }
+            if (i < 2) { turnTo(group, headingToPlayer(group), (i ? 0.03 : 0.018) * dt); group.position.set(home.x + (i ? Math.sin(t * 47) * 2.4 : 0), home.y, home.z + (i ? Math.cos(t * 41) * 2.4 : 0)); }
+            if (i === 0) { if ((wait -= dt) <= 0) wait = spit(3 + (3 - left()), 0.1) ? 130 : 15; if ((slam += dt) > 420) { slam = 0; ring(9); playBossRoar(); } }
             if (i === 1) { if ((wait -= dt) <= 0) { ring(11); wait = 120; } if (Math.random() < sec * 14) emit(FIRE, group.position.x + rnd(-20, 20), group.position.y + 200, group.position.z + rnd(-20, 20), { vy: 20, life: 0.5, s0: 6, s1: 2, a: 0.9 }); }
             if (i === 2) { // hop, hop, stop and open to cool
                 cooling -= dt; if (cooling < -230) cooling = 250; const cool = cooling > 0; lift = near(lift, cool ? 1 : 0, sec * 1.8);

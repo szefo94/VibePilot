@@ -3992,7 +3992,7 @@ const probes = {
     // rotate prompt above every menu.
     phoneHardening: Object.assign(async page => {
         await worldReady(page);
-        const SAFE = ['.menu-screen', '#player-stats', '#minimap-container', '#ammo-hud', '#objective', '.tc-system', '.tc-wheel', '.tc-weapons'];
+        const SAFE = ['.menu-screen', '#player-stats', '#minimap-container', '#objective', '.tc-system', '.tc-wheel', '.tc-weapons'];
         const page0 = await page.evaluate(async selectors => {
             const css = await (await fetch('style.css')).text();
             const rule = sel => new RegExp(`${sel.replace(/[.#]/g, '\\$&')}[^{}]*\\{[^}]*safe-area-inset`).test(css);
@@ -4006,7 +4006,7 @@ const probes = {
             window.dispatchEvent(new Event('resize')); // as a turned phone does: the edge guard reads the insets again
             const { _phoneGuardState } = await import('./src/ui/phoneGuard.js');
             const box = sel => { const r = document.querySelector(sel).getBoundingClientRect(); return { left: Math.round(r.left), top: Math.round(r.top), right: Math.round(innerWidth - r.right), bottom: Math.round(innerHeight - r.bottom) }; };
-            const HUD = ['#player-stats', '#minimap-container', '#ammo-hud', '#objective', '#rival-panel', '#motion-indicator', '.tc-system', '.tc-left', '.tc-boost', '.tc-weapons', '.tc-gun'];
+            const HUD = ['#player-stats', '#minimap-container', '#objective', '#rival-panel', '#motion-indicator', '.tc-system', '.tc-left', '.tc-boost', '.tc-weapons', '.tc-gun'];
             return { guardInset: _phoneGuardState().inset, boxes: Object.fromEntries(HUD.map(sel => [sel, box(sel)])) };
         });
         /** A touch that starts at clientX on the page: was its default action cancelled? */
@@ -4056,11 +4056,11 @@ const probes = {
         const turnedBack = await prompt();
 
         const at = (l, sel) => l.boxes[sel];
-        // without insets every offset is the one from before this change
+        // without insets: 20 px from the corners for the thumbs' controls (controls/touchLayouts.js), 4 to 10 for the rest
         const unchanged = at(plain, '#player-stats').left === 10 && at(plain, '#player-stats').top === 10 && at(plain, '#minimap-container').left === 8 && at(plain, '#minimap-container').top === 44
-            && at(plain, '#ammo-hud').top === 4 && at(plain, '#objective').top === 64 && at(plain, '#rival-panel').top === 60 && at(plain, '#rival-panel').right === 10
+            && at(plain, '#objective').top === 4 && at(plain, '#rival-panel').top === 60 && at(plain, '#rival-panel').right === 10
             && at(plain, '.tc-system').top === 8 && at(plain, '.tc-system').right === 10 && at(plain, '.tc-left').left === 20 && at(plain, '.tc-left').bottom === 20
-            && at(plain, '.tc-boost').bottom === 30 && at(plain, '.tc-gun').bottom === 26 && at(plain, '.tc-weapons').bottom === 184 && at(plain, '.tc-weapons').right === 20
+            && at(plain, '.tc-boost').bottom === 22 && at(plain, '.tc-gun').bottom === 22 && at(plain, '.tc-weapons').bottom === 20 && at(plain, '.tc-weapons').right === 20
             && at(plain, '#motion-indicator').bottom === 22 && plain.guardInset.left === 0 && plain.guardInset.right === 0;
         // with insets nothing reaches into the notch or the home indicator
         const outside = notched ? Object.entries(notched.boxes).filter(([, b]) => b.left < insets.left || b.right < insets.right || b.top < insets.top || b.bottom < insets.bottom).map(([sel]) => sel) : [];
@@ -5065,18 +5065,21 @@ const probes = {
             await window.__frames(6);
             const root = document.getElementById('touch-controls');
             const box = el => { const r = el.getBoundingClientRect(), shown = getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden' && r.width > 0 && r.height > 0; return shown ? { l: r.left, t: r.top, r: r.right, b: r.bottom } : null; };
-            const buttons = [...root.querySelectorAll('.tc-weapons button')].map(el => ({ name: el.textContent, box: box(el) })).filter(b => b.box);
+            const buttons = [...root.querySelectorAll('.tc-weapons button')].map(el => ({ el, name: el.textContent, box: box(el) })).filter(b => b.box);
             const others = {
                 objective: '#objective', ace: '#rival-panel', hint: '#first-flight-hint', pause: '.tc-system', boost: '.tc-boost', stickL: '.tc-left', stickR: '.tc-right',
             };
             const found = Object.fromEntries(Object.entries(others).map(([name, sel]) => { const el = document.querySelector(sel); return [name, el ? box(el) : null]; }));
             const area = (a, b) => ({ w: Math.max(0, Math.min(a.r, b.r) - Math.max(a.l, b.l)), h: Math.max(0, Math.min(a.b, b.b) - Math.max(a.t, b.t)) });
+            // buttons and sticks are round: two of them are clear of each other when their circles are, whatever the corners of their boxes do
+            const round = new Set(['boost', 'stickL', 'stickR']), apart = (a, b) => Math.hypot(a.l + a.r - b.l - b.r, a.t + a.b - b.t - b.b) / 2 >= (a.r - a.l + b.r - b.l) / 2 - 0.5;
             const overlaps = [];
             for (const b of buttons) {
-                for (const [name, other] of Object.entries(found)) if (other) { const o = area(b.box, other); if (o.w > 0.5 && o.h > 0.5) overlaps.push(`${b.name}×${name} ${Math.round(o.w)}×${Math.round(o.h)}`); }
+                for (const [name, other] of Object.entries(found)) if (other && !b.el.matches(others[name]) && !(round.has(name) && apart(b.box, other))) { const o = area(b.box, other); if (o.w > 0.5 && o.h > 0.5) overlaps.push(`${b.name}×${name} ${Math.round(o.w)}×${Math.round(o.h)}`); }
             }
             for (let i = 0; i < buttons.length; i++) for (let j = i + 1; j < buttons.length; j++) {
                 const o = area(buttons[i].box, buttons[j].box);
+                if (apart(buttons[i].box, buttons[j].box)) continue;
                 if (o.w > 0.5 && o.h > 0.5) overlaps.push(`${buttons[i].name}×${buttons[j].name} ${Math.round(o.w)}×${Math.round(o.h)}`);
             }
             const offScreen = buttons.filter(b => b.box.l < 0 || b.box.t < 0 || b.box.r > innerWidth || b.box.b > innerHeight).map(b => b.name);
@@ -5104,8 +5107,8 @@ const probes = {
             for (const preset of ['arcade', 'tilt', 'pro', 'hybrid']) {
                 for (const size of [1, 1.25, 1.5]) {
                     const m = await measure(screen, preset, size);
-                    table[`${width}x${height} ${preset} ${size}`] = `${m.flown} top ${m.top} ${m.overlaps.length ? m.overlaps.join(', ') : 'clear'}${m.offScreen.length ? ` OFF ${m.offScreen}` : ''}${m.small.length ? ` SMALL ${m.small}` : ''}`;
-                    if (m.overlaps.length || m.offScreen.length || m.small.length || m.buttons !== 6) bad++;
+                    table[`${width}x${height} ${preset} ${size}`] = `${m.flown} top ${m.top} ${m.overlaps.length ? m.overlaps.join(', ') : 'clear'}${m.offScreen.length ? ` OFF ${m.offScreen}` : ''}${m.small.length ? ` SMALL ${m.small}` : ''} · ${m.buttons} buttons, drawn ${m.drawn}${m.note ? ' (noted)' : ''}`;
+                    if (m.overlaps.length || m.offScreen.length || m.small.length || m.buttons !== (preset === 'arcade' || preset === 'tilt' ? 7 : 5)) bad++; // five weapons; BOOST and BRAKE where no stick does the throttle
                     if (!(m.seen.objective && m.seen.ace && m.seen.hint)) seenAll = false;
                     if (m.flown !== preset) flownRight = false;
                     // the chosen size stays what the slider says; the overlay draws less where the screen cannot hold it, and Settings says so

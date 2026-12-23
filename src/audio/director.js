@@ -15,6 +15,7 @@ import { bossStatus } from '../entities/bosses.js';
 import { airUnits, enemyBullets } from '../entities/registry.js';
 import { onHook } from '../game/hooks.js';
 import { plane } from '../player/plane.js';
+import { vehicle } from '../player/vehicle.js';
 import { state } from '../state.js';
 import { threatLevel } from '../ui/threatTone.js';
 import { flightWarning } from '../ui/threats.js';
@@ -23,7 +24,7 @@ import { timeOfDay } from '../world/sky.js';
 import { updateAmbience } from './ambience.js';
 import { audible, ctx, music, onAudio } from './mixer.js';
 import { createPlayer } from './player.js';
-import { songOf } from './songs.js';
+import { songOf, variantOf } from './songs.js';
 import { setTuning } from './tuning.js';
 import { panOf } from './where.js';
 
@@ -34,15 +35,16 @@ const AHEAD = 0.35; // seconds of music handed over in advance: a slow frame is 
 
 let player = null, tone = null, heat = 0, fighting = false, ended = false, wasOver = false;
 const flying = () => !state.awaitingStart && !state.isPaused && !state.isGameOver;
+const diving = () => vehicle()?.id === 'sub';
 const warm = (amount, most = 1) => { if (heat < most) heat = Math.min(most, heat + amount); };
 
 function wanted() {
     if (state.awaitingStart) return { song: 'islands', section: 'menu', level: 1 };
     if (state.isGameOver) return SONG === 'islands' ? { song: SONG, section: 'menu', level: 1 } : { song: SONG, section: 'fly', level: 0 };
     const boss = bossStatus();
-    if (boss && boss.phase !== 'leave') return { song: SONG, section: 'boss', level: boss.enraged || boss.hp < boss.maxHp * 0.4 ? 2 : 1 };
+    if (boss && boss.phase !== 'leave') return { song: SONG, section: variantOf(SONG, `boss_${boss.kind}`, 'boss'), level: boss.enraged || boss.hp < boss.maxHp * 0.4 ? 2 : 1 };
     if (fighting) return { song: SONG, section: 'fight', level: 2 };
-    return { song: SONG, section: 'fly', level: heat > 0.08 || TOYBOX !== null ? 1 : 0 };
+    return { song: SONG, section: diving() ? variantOf(SONG, 'under', 'fly') : 'fly', level: heat > 0.08 || TOYBOX !== null ? 1 : 0 };
 }
 /** Hands over the next notes; a timer runs it, so the music does not depend on the frame rate. */
 function conduct() {
@@ -121,7 +123,7 @@ onHook('frame', rawDelta => {
     wasOver = state.isGameOver;
     if (tone) tone.frequency.setTargetAtTime(state.isPaused ? 520 : 18000, ctx.currentTime, 0.12); // paused: the music goes on behind a door
     const p = plane.position, ground = SONG === 'islands' ? heightAt(p.x, p.z) : 0;
-    updateAmbience(PLACE, on, { low: Math.max(0, 1 - (p.y - Math.max(waterLevel, ground)) / (ceilingLevel * 0.45)), water: ground <= waterLevel ? 1 : 0.15, night: timeOfDay() === 'night' });
+    updateAmbience(PLACE, on, { low: Math.max(0, 1 - (p.y - Math.max(waterLevel, ground)) / (ceilingLevel * 0.45)), water: ground <= waterLevel ? 1 : 0.15, night: timeOfDay() === 'night', under: diving() });
 });
 
 // --- Menus: every button is heard, whatever made it (mouse, touch, keys, gamepad) ---

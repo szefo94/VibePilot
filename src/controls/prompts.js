@@ -213,7 +213,7 @@ export function keyTable(ctx) {
 const HINT_WEAPONS = 'GUN: hold to fire · MSL FLR BOMB NAP LASER';
 const HINT_TOUCH_PAUSE = '⏸ pause — change controls there'; // the pause menu has the one-tap preset switch
 const HINT_TILT = 'Tilt the phone to steer · LEVEL recentres';
-const HINT_BOOST = 'Throttle is automatic — hold BOOST for speed';
+const HINT_BOOST = 'Throttle is automatic · slide from GUN to BOOST or BRAKE';
 const WHEEL_AXES = Object.freeze(['pitch', 'yaw', 'throttle', 'roll']); // the wheels as they come: left ↕, left ↔, right ↕, right ↔
 /** The Pro wheels' axes in wheel order; anything but each of the four axes exactly once gives the default order. */
 function wheelAxes(wheels) {

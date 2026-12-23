@@ -17,7 +17,7 @@
  * counted in simulation steps (the 'step' hook), so a pause or a slow frame costs nothing.
  *
  *   places.js  the maps, rooms.js  maps in a file of their own · scenery.js  how they look · stages.js  what there is to do
- *   toys.js, bosses.js, phases.js  who fights · triggers.js  what is switched on or carried · models.js  their meshes
+ *   toys.js, bosses.js, phases.js  who fights · waiting.js  the boss before his stage · triggers.js  what is switched on or carried · models.js  their meshes
  *   score.js  the stars · hud.js · catalog.js  the menu's side and the saved results
  */
 import { _playCollectCyan, _playKillConfirm, playDown, playRebirth } from '../audio.js';
@@ -54,6 +54,8 @@ import { STAGES, heal } from './stages.js';
 import { lostToy } from './models.js';
 import { TASKS } from './tasks.js';
 import { bob } from './toys.js';
+import { figureOf } from './bosses.js';
+import { standBy } from './waiting.js';
 
 const PARAMS = new URLSearchParams(location.search), PLACE = placeOf(PARAMS.get('toybox'));
 const ROOM = ROOMS[PLACE.id] ? (await ROOMS[PLACE.id]()).default : { map: MAPS[PLACE.id] }, MAP = ROOM.map;
@@ -73,7 +75,7 @@ setPlan(LIST.map(s => s.step));
 const RIDES = Object.fromEntries(await Promise.all([...new Set([MAP, ...LIST].flatMap(m => [m.vehicle, ...m.rides ?? []]).filter(Boolean))].map(async id => [id, (await VEHICLES[id]()).default])));
 
 const run = { list: LIST, caps: CAPS, task: 0, times: LIST.map(() => 0), quick: LIST.map(() => 0), quickRate: 0, crashes: 0, losses: 0, lost: null, toys: 0, t: 0, down: 0, ending: 0, done: false, room: {} };
-let toys = [], stage = null, starsAt = null;
+let toys = [], stage = null, starsAt = null, waiting = null; // waiting: the boss, before his stage (waiting.js)
 const over = []; // the stages that are done: some leave things behind
 const _at = new THREE.Vector3();
 const seconds = () => run.times.reduce((a, b) => a + b, 0);
@@ -94,6 +96,8 @@ onHook('worldReady', () => {
     enterRoom(MAP.arena, { now: Date.now, build: ROOM.build ? arena => ROOM.build(arena, MAP) : buildPlace(PLACE.id, MAP), sky: MAP.sky, shadows: true });
     toys = MAP.toys.map((at, i) => { const mesh = lostToy(i); mesh.position.set(...at); scene.add(mesh); return { at: mesh.position.clone(), mesh, taken: false }; });
     if (ROOM.craft) flyCraft(ROOM.craft()); // not the jet, but something that belongs here
+    const last = LIST.at(-1).boss, figure = last?.wait && figureOf(last, ROOM.bosses);
+    if (figure) waiting = standBy(figure, last.wait);
     begin(0);
     place();
 });
@@ -122,17 +126,25 @@ function stepLost(s) {
     const { reset } = run.lost; run.lost = null; dark.hidden = true; for (const b of enemyBullets) b.life = 0;
     reset(); heal(state.maxHP); place();
 }
-function begin(i) {
+/** The boss goes from where he has stood to where he begins, and only then does his stage. */
+function comes(i) {
+    const { group } = waiting, wait = { step(dt, s) { if (waiting.enter(s)) begin(i, true); }, done: () => false, goal: () => group.position };
+    run.task = i; starsAt = null; stage = wait;
+    banner(tr`${i + 1}. ${LIST[i].step}`, LIST[i].why ?? '');
+}
+/** `there`: whoever fights in it is in his place already. */
+function begin(i, there = false) {
+    if (LIST[i].boss && waiting) { if (waiting.travels && !there) { comes(i); return; } waiting.leave(); waiting = null; }
     run.task = i; starsAt = null; stage = null;
     change(RIDES[LIST[i].vehicle === undefined ? MAP.vehicle : LIST[i].vehicle] ?? null);
     stage = kinds[LIST[i].kind](LIST[i], { map: MAP, run, extra: ROOM, ride: id => change(RIDES[id] ?? null), lose });
     if (stage.boss) setRemoteBossStatus(stage.boss.status);
     banner(tr`${i + 1}. ${LIST[i].step}`, LIST[i].why ?? '');
 }
-function finishTask() {
+function finishTask(skipped = false) {
     playRebirth(); heal(state.maxHP);
     stage.end?.(); over.push(stage);
-    if (run.task < LIST.length - 1) { begin(run.task + 1); return; }
+    if (run.task < LIST.length - 1) { begin(run.task + 1, skipped); return; }
     run.done = true; run.ending = END_S;
     for (const au of [...airUnits]) if (!au.proxy && au.hp > 0) { au.hp = 0; createExplosion(au.group.position, 0.6); scene.remove(au.group); airUnits.splice(airUnits.indexOf(au), 1); } // the boss's brood goes too
     for (const b of enemyBullets) b.life = 0;
@@ -221,4 +233,4 @@ function end() {
 
 /** For tests/toybox-browser.mjs and its pilot. `skip` ends the stage in hand. */
 export const _toyboxDebug = { run, map: MAP, list: LIST, place: PLACE, stage: () => stage, toys: () => toys, units: () => stage.units?.() ?? [], boss: () => stage.boss ?? null, goal: () => stage.goal(), result, outlook,
-    skip() { for (const u of stage.units?.() ?? []) if (u.hp > 0) { u.hp = 0; u.group.visible = false; } finishTask(); } };
+    skip() { for (const u of stage.units?.() ?? []) if (u.hp > 0) { u.hp = 0; u.group.visible = false; } finishTask(true); } };

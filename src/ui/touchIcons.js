@@ -1,0 +1,23 @@
+/** The pictures on the phone overlay's buttons (ui/touch.js), by the button's English label. Drawn in a 24 × 24 box. */
+const ICONS = {
+    GUN: '<circle cx="12" cy="12" r="6.5"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/>',
+    MSL: '<path d="M12 2c2.6 2.6 3 5 3 8v6H9v-6c0-3 .4-5.4 3-8zM9 13l-3 4v2h3M15 13l3 4v2h-3M12 19v3"/>',
+    FLR: '<path d="M12 9V2M12 15v7M9 12H2M15 12h7M9.8 9.8 5 5M14.2 14.2 19 19M14.2 9.8 19 5M9.8 14.2 5 19"/>',
+    BOMB: '<path d="M12 22c-3.5-2.5-5-5.5-5-9 0-2.5 2-5 5-5s5 2.5 5 5c0 3.5-1.5 6.5-5 9zM8 2l4 6 4-6M8 2h8"/>',
+    NAP: '<path d="M12 22c-4 0-6.5-2.7-6.5-6.300C5.5 11 10 9.5 9.5 3c4 2 5 5 5 7.5 1-.5 1.5-1.5 1.7-2.5 1.5 2 2.3 4.5 2.3 7.200C18.5 19.3 16 22 12 22z"/>',
+    BOOST: '<path d="m5 12 7-8 7 8M5 20l7-8 7 8"/>',
+    BRAKE: '<path d="m5 4 7 8 7-8M5 12l7 8 7-8"/>',
+    SHELL: '<path d="M8 21V10c0-4 2-6 4-8 2 2 4 4 4 8v11zM8 17h8M4 21V11M20 21V11"/>',
+    MORTAR: '<path d="M3 15C5 5 16 3 19 13M15.5 11l3.7 3L22 10M14 20h8M2 20h5"/>',
+    MINE: '<path d="M4 16a8 6 0 0 1 16 0zM2 20h20M12 10V6M6 11 4 8M18 11l2-3"/>',
+    SPRING: '<path d="M6 21h12M7 18l10-2.500M7 13l10 2.500M7 13l10-2.500M12 8V2M8.5 5.5 12 2l3.5 3.5"/>',
+    WATER: '<path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11zM9 14a3 3 0 0 0 3 3"/>',
+    CORK: '<path d="M8 5h8l-1 8H9zM9 13l-1 6h8l-1-6M10 8h4"/>',
+    TORP: '<path d="M2 12c3-4 6-4 9-4h7v8h-7c-3 0-6 0-9-4zM18 8l4-3v14l-4-3"/>',
+    SONAR: '<circle cx="12" cy="12" r="2"/><path d="M7.5 16.500a6.4 6.4 0 0 1 0-9M16.5 7.500a6.4 6.4 0 0 1 0 9M4 20a11 11 0 0 1 0-16M20 4a11 11 0 0 1 0 16"/>',
+    DROP: '<path d="M12 2v7M12 9a3.5 3.5 0 1 1-3.5 3.500M5 19l7 3 7-3"/>',
+};
+ICONS.ROCKET = ICONS.MSL;
+
+/** The picture for a label as markup (fixed text of this file only); a label without one has none. */
+export const touchIcon = label => (Object.hasOwn(ICONS, label) ? `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[label]}</svg>` : '');
