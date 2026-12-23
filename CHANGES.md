@@ -18,6 +18,13 @@
 - **Mr Pleco**, the caretaker, is on his pane from the start. The fish tickle him off it; without the lamp his coat of algae falls off; and the filter on MAX gets hold of him. He keeps the job.
 - A song of its own (`src/audio/aquariumSong.js`), a waltz with bubbles and a caretaker's march.
 
+### Toybox: The church tower
+- **A new place for the jet: the loft of a Gothic church tower** (`src/toybox/rooms/belfry*.js`): a star vault on ribs in blue and gold, five stained-glass windows and a rose, their colours on the floorboards, and a tower clock that has stood still for a hundred years.
+- **One thing leads to the next.** Open the shutters and scare the pigeons out (the bell scares them all at once); bring three gears back, each of which sets a deadly pendulum swinging; and the clock wakes who lives over it.
+- **The cuckoo, Her Punctuality:** she sleeps in her open door from the start. She only comes out on the hour and the half, so the player shoots the minute hand on. Then she pulls a gear out and time stands still; at twelve her spring breaks and she flies free, until the bell makes her call. A pendulum can hit her too.
+- Extra tasks: church mice, candles, dust to be blown off the windows. A song of its own for organ, choir and a ticking clock. The coloured light is painted, no lamp is added, and the lowest graphics level leaves the shafts out.
+- `npm run test:toybox-belfry`.
+
 ### Feedback from inside the game
 - **Key U stops the game and asks what should change** (`src/feedback/`), also from the pause menu, the mission's results and a ✎ button on a phone. Place, stage, craft, position, the address that opens the same map again and a picture with the displays on it are added by themselves.
 - **With the local server (`npm run serve`) a remark is saved** as a Markdown file and a JPEG in `feedback/`, which is not in git (`scripts/feedback.mjs`). Anywhere else, GitHub Pages included, it is copied for pasting into a chat, and the picture is shared or saved.
