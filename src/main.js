@@ -19,6 +19,7 @@ import { drawMarks } from './effects/groundMarks.js';
 import { offSeed } from './core/offSeed.js';
 import { _sv1 } from './core/scratch.js';
 import { _steerCursorEl, enemyDistanceElement, groundDistanceElement, hpElement, markerDistanceElement, posXElement, posYElement, posZElement, rotBnkElement, rotHdgElement, rotPchElement } from './ui/dom.js';
+import { craft } from './player/craft.js';
 import { enemyArrow, groundTargetArrow, markerArrow, plane } from './player/plane.js';
 import { _fenceRegistry, _flagMeshes } from './entities/registry.js';
 import { updateEffects } from './effects/effects.js';
@@ -132,7 +133,7 @@ function animate(now = performance.now()) {
         perf.begin('effects'); updateEffects(dt); perf.end('effects'); // debris physics still runs on game over
     }
     perf.begin('debugBoxes'); updateDebugBoxes(); perf.end('debugBoxes');
-    updateEngineSound(state.speed / maxSpeed, !state.isGameOver && !state.isPaused && !splashActive && !state.awaitingStart, flightFeel);
+    updateEngineSound(state.speed / maxSpeed, !state.isGameOver && !state.isPaused && !splashActive && !state.awaitingStart, flightFeel, craft.now?.engine);
     perf.begin('camera'); updateCamera(dt); perf.end('camera');
     perf.begin('cursor');
     // Decay steering cursor toward center when mouse is idle

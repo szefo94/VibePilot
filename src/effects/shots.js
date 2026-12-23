@@ -20,6 +20,8 @@ export const STREAK = Object.freeze({
 const sources = [];
 /** Draw every shot of `list` in `style` from now on. `life`: what a new shot's `life` starts at. */
 export function streaks(list, style, life = 0) { sources.push({ list, style, life }); return list; }
+/** Another style for a list already drawn. */
+export function restyle(list, style) { for (const s of sources) if (s.list === list) s.style = style; }
 
 const mesh = offSeed(() => {
     const geo = new THREE.BufferGeometry();
