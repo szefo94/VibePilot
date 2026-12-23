@@ -6,10 +6,11 @@
 // same on every run and does not depend on how fast this machine draws.
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright-core';
+import { flyHeli } from './helpers/heliPilot.mjs';
 import { flyMission } from './helpers/toyboxPilot.mjs';
 import { PLACES } from '../src/toybox/catalog.js';
 
-const shots = process.argv.find(a => a.startsWith('--shots='))?.slice(8), PORT = 8791, BASE = `http://localhost:${PORT}/index.html`;
+const shots = process.argv.find(a => a.startsWith('--shots='))?.slice(8), PORT = Number(process.env.TEST_PORT ?? 8791), BASE = `http://localhost:${PORT}/index.html`;
 const server = spawn(process.execPath, ['scripts/serve.mjs'], { env: { ...process.env, PORT: String(PORT) }, stdio: 'ignore' });
 process.on('exit', () => server.kill());
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -58,7 +59,7 @@ async function menu() {
 async function mission(place) {
     const page = await open(`toybox=${place}&seed=5&autostart`);
     await page.evaluate(() => { window.__hold = true; });
-    const r = await page.evaluate(flyMission, { limit: 900, skill: 0.7 });
+    const r = await page.evaluate(place === 'christmas' ? flyHeli : flyMission, { limit: 900, skill: 0.7 });
     check(`${place}: the scripted pilot finishes the mission`, r.done && r.stars >= 1, r);
     check(`${place}: the boss went through every phase`, r.log.filter(([k]) => k.startsWith(`${r.times.length - 1}.`)).length === (r.boss?.[2] ?? 1), r.log);
     const end = await page.evaluate(async () => {

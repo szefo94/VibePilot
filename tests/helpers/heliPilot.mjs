@@ -1,14 +1,14 @@
 /**
  * A scripted pilot for the Toybox helicopter (src/toybox/rooms/christmas.js), run inside the page with page.evaluate(flyHeli, options).
  * It presses the same keys as a player: straight to the stage's goal where the way is clear, else up, over the furniture and down.
- *   { limit: seconds, tasks: stop after so many stages, react: seconds between two decisions } → { done, stars, times, crashes, hp, log }
+ *   { limit: seconds, tasks: stop after so many stages, react: seconds between two decisions } → { done, stars, points, times, crashes, boss, log }
  */
 export async function flyHeli({ limit = 420, tasks = 9, react = 0.1 } = {}) {
     const [{ _toyboxDebug: T }, { simulate }, { state }, { plane }, { keys }, { heli, rope }, { solidWorld }, { airUnits, enemyBullets }] = await Promise.all(['toybox/index.js', 'game/simulation.js', 'state.js', 'player/plane.js', 'input.js', 'player/vehicles/heli.js', 'world/solidWorld.js', 'entities/registry.js'].map(m => import(`/src/${m}`)));
     const F = T.map.arena.floor, CRUISE = F + 505, S = solidWorld().solids, p = plane.position, to = new THREE.Vector3(), log = [], ACTIONS = ['throttleUp', 'throttleDown', 'yawLeft', 'yawRight', 'rollLeft', 'rollRight', 'pitchUp', 'pitchDown', 'fire'];
     const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), clear = (a, b, r = 22) => { const d = a.distanceTo(b), n = Math.ceil(d / 14); for (let i = 1; i < n; i++) { const k = i / n; if (S.hit(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, a.z + (b.z - a.z) * k, r, 0)) return false; } return true; };
     const held = (plus, minus, want, have, dead = 0.07) => { keys[plus] = want - have > dead; keys[minus] = have - want > dead; };
-    let over = false, face = null, still = 0, task = -1, damage = 0, hp = state.planeHP;
+    let over = false, face = null, still = 0, phase = '', damage = 0, hp = state.planeHP;
     /** Where to be, what to look at, and whether to press "let go". */
     function plan() {
         const stage = T.stage(), boss = stage.boss, goal = stage.goal(); face = null; let drop = false; to.copy(goal ?? p);
@@ -33,7 +33,7 @@ export async function flyHeli({ limit = 420, tasks = 9, react = 0.1 } = {}) {
     }
     let wait = 0;
     for (let n = 0; n < limit * 60 && !T.run.done && T.run.task < tasks; n++) {
-        if (T.run.task !== task) { task = T.run.task; log.push([Math.round(T.run.t), T.map.stages.length && T.stage().boss?.name || task]); }
+        const now = `${T.run.task}.${T.boss()?.fight?.index ?? 0}`; if (now !== phase) { phase = now; log.push([now, Math.round(T.run.t)]); }
         if (state._playerDown) { for (const a of ACTIONS) keys[a] = false; simulate(1); hp = state.planeHP; continue; }
         if ((wait -= 1 / 60) <= 0) {
             wait = react; const drop = plan(), direct = flat(p, to) < 12 || clear(p, to); if (!direct && flat(p, to) > 34) over = true; if (direct) over = false;
@@ -46,5 +46,5 @@ export async function flyHeli({ limit = 420, tasks = 9, react = 0.1 } = {}) {
         if (heli.vel.length() < 0.02) still++;
     }
     for (const a of ACTIONS) keys[a] = false;
-    return { done: T.run.done, task: T.run.task, stars: T.result().stars, points: T.result().points, times: T.run.times.map(t => Math.round(t)), crashes: T.run.crashes, damage: Math.round(damage), still: Math.round(still / 60), log, at: p.toArray().map(Math.round), to: to.toArray().map(Math.round), note: T.run.done ? '' : T.stage().note?.(), shots: enemyBullets.length };
+    return { done: T.run.done, task: T.run.task, stars: T.result().stars, points: T.result().points, times: T.run.times.map(t => Math.round(t)), crashes: T.run.crashes, boss: T.boss() ? [T.boss().unit.hp, T.boss().fight?.index, T.boss().fight?.count] : null, damage: Math.round(damage), still: Math.round(still / 60), log, at: p.toArray().map(Math.round), to: to.toArray().map(Math.round), note: T.run.done ? '' : T.stage().note?.(), shots: enemyBullets.length };
 }
