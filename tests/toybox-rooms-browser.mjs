@@ -273,8 +273,101 @@ async function classroom() {
     await page.context().close();
 }
 
+/** The blanket fort's chain: three ways to a piece of the rocket, the count and who holds it up, and Titan's four phases. */
+async function fort() {
+    const { page, shot } = await bench('fort');
+    await page.evaluate(() => { Object.assign(B, { f: () => B.T.run.room.fort, park: [-420, 480, -420], swat() { for (const u of [...B.airUnits]) if (!u.isBoss && u.hp > 0) B.hit(u, 99); }, count: () => +B.T.stage().count().slice(2),
+        go(at, sec = 0.05) { const was = B.park; B.park = [at.x, at.y, at.z]; B.run(sec); B.park = was; } }); B.run(0.5); });
+    await shot('fort-1-room', [-300, 470, -420], [80, 130, 300]);
+    const built = await page.evaluate(async () => { const f = B.f(), r = []; const carry = () => { B.go(B.T.goal().clone()); const held = f.items.some(o => o.held); B.go(B.T.goal().clone()); B.run(0.6); r.push([held, f.placed]); };
+        carry(); const hung = f.items[1].at.y; B.go(f.items[1].at.clone()); const early = f.items[1].held; await B.shoot(B.T.goal().clone()); B.run(4); const fell = hung - f.items[1].at.y; carry(); const slept = !f.cat.eyes.open.visible; carry(); return { r, early, fell, slept, awake: f.cat.eyes.open.visible || f.cat.eyes.shut.visible, task: B.T.run.task }; });
+    check('fort: tube, can and hat are stacked in order; the can only once its balloon has burst', built.r.every(([held, n], i) => held && n === i + 1) && !built.early && built.fell > 200 && built.slept && built.task === 1, built);
+    const tall = await page.evaluate(() => { const f = B.f(); return { inside: f.blocks({ x: 0, y: 100, z: 20 }, 4), above: f.blocks({ x: 0, y: 290, z: 20 }, 4) }; });
+    check('fort: the rocket stands in the way, up to its tip', tall.inside && !tall.above, tall);
+    await page.evaluate(async () => { await B.shoot(B.T.goal().clone()); B.run(7); }); await shot('fort-2-martians', [230, 170, -200], [0, 60, -40]);
+    const count = await page.evaluate(() => { const pulled = B.f().pull, a = B.count(); B.run(3); const b = B.count(); B.swat(); B.run(3); return { pulled, a, b, c: B.count(), mode: B.f().tv.mode }; });
+    check('fort: the television counts; with Martians at the rocket it runs back, without them down', count.pulled === 3 && count.b >= count.a && count.c < count.b && count.mode === 'count', count);
+    const hatch = await page.evaluate(async () => { for (let i = 0; i < 20 && B.f().tv.mode === 'count'; i++) { B.swat(); B.run(0.5); } const lost = B.f().tv.mode, at = B.count(); B.run(2); const held = B.count() === at; B.go(B.T.goal().clone()); const back = B.f().tv.mode; for (let i = 0; i < 30 && !/FUSE/.test(B.T.stage().note()); i++) { B.swat(); B.run(0.5); } return { lost, at, held, back, now: B.count(), flight: B.f().flight }; });
+    check('fort: at six the picture goes, and the count stands until the aerial is turned; at three it waits for the fuse', hatch.lost === 'snow' && hatch.at === 6 && hatch.held && hatch.back === 'count' && hatch.now === 3 && hatch.flight < 0, hatch);
+    const start = await page.evaluate(async () => { B.swat(); await B.shoot(B.T.goal().clone()); B.run(1); const burning = B.f().flight < 0; B.run(2.4); return { burning, up: B.f().flight }; });
+    await shot('fort-3-launch', [-330, 260, -330], [120, 300, 20]);
+    const after = await page.evaluate(() => { B.run(4); return { fallen: B.f().fallen, task: B.T.run.task }; });
+    check('fort: the fuse burns down first; the rocket knocks the box off the bookcase, and Titan is in it', start.burning && start.up > 0 && after.fallen && after.task === 2, { ...start, ...after });
+    const chest = await page.evaluate(() => { B.run(3); const b = B.T.boss(); let open = 0, shut = 0; B.park = [0, 220, -330]; for (let i = 0; i < 60; i++) { B.run(0.35); if (B.hit(b.unit, 0.1) > 0) open++; else shut++; } return { open, shut, aerial: B.hit(b.mast.unit, 1), phase: b.fight.index }; });
+    check('fort: Titan is tin until he opens his chest to shoot', chest.open > 10 && chest.shut > 20 && chest.aerial === 0 && chest.phase === 0, chest);
+    await page.evaluate(() => { for (let i = 0; i < 60 && !B.T.boss().wide(); i++) B.run(0.2); B.run(0.5); }); await shot('fort-4-titan', [20, 230, -260], [60, 140, 20]);
+    const steered = await page.evaluate(() => { const b = B.T.boss(); for (let i = 0; i < 60 && b.fight.index === 0; i++) { if (b.wide()) B.hit(b.unit, 20); B.run(0.2); } B.run(2.5); return { phase: b.fight.index, tv: B.f().tv.mode, body: B.hit(b.unit, 5), flies: b.fists.some(o => o.fly >= 0), fist: B.hit(b.fists[0].unit, 1), aerial: B.hit(b.mast.unit, 1) }; });
+    check('fort: then the television steers him: his fists fly, and only aerial and fists can be hurt', steered.phase === 1 && steered.tv === 'face' && steered.body === 0 && steered.flies && steered.fist === 10 && steered.aerial === 10, steered);
+    const lamp = await page.evaluate(() => { const b = B.T.boss(); B.hit(b.mast.unit, 99); B.run(0.2); let armed = 0, off = 0, far = 0; for (let i = 0; i < 200; i++) { B.run(0.1); if (b.drop.armed) { armed++; far = Math.max(far, b.under()); } else off++; } return { phase: b.fight.index, tv: B.f().tv.mode, body: B.hit(b.unit, 5), armed, off, far: Math.round(far) }; });
+    check('fort: without the aerial he stops under the lamp now and then, and only there the rocket can be brought down', lamp.phase === 2 && lamp.tv === 'snow' && lamp.body === 0 && lamp.armed > 20 && lamp.off > 20 && lamp.far < 40, lamp);
+    const torn = await page.evaluate(async () => { const b = B.T.boss(), { bullets } = await import('/src/entities/registry.js'); for (let i = 0; i < 200 && !b.drop.armed; i++) B.run(0.1); const s = Object.assign(new THREE.Object3D(), { life: 5, velocity: new THREE.Vector3(), userData: {} }); s.position.copy(b.drop.at); bullets.push(s); b.tick(1); bullets.splice(bullets.indexOf(s), 1); B.run(2.5); return { phase: b.fight.index, struck: B.f().struck, body: B.hit(b.unit, 5) }; });
+    check('fort: the rocket tears him open, and he can be hurt from all sides', torn.phase === 3 && torn.struck && torn.body === 50, torn);
+    await shot('fort-5-torn', [-60, 260, -240], [20, 150, 20]);
+    const over = await page.evaluate(() => { B.hit(B.T.boss().unit, 999); B.run(1); return { done: B.T.run.done, left: B.airUnits.length }; });
+    check('fort: the mission ends with him', over.done && over.left === 0, over);
+    await page.context().close();
+}
+
 const guard = (name, job) => job.catch(e => check(name, false, String(e.message ?? e).slice(0, 500)));
-const CHAINS = { bathroom, attic, workshop, kitchen, treehouse, classroom }, only = process.argv.find(a => a.startsWith('--only='))?.slice(7).split(',');
+/** The garden's chain: the tune, the cows in three phases, and the Mother Saucer's four. */
+async function garden() {
+    const { page, shot } = await bench('garden');
+    await page.evaluate(() => Object.assign(B, { f: () => B.T.run.room.garden, go(at, sec = 0.05) { const was = B.park; B.park = [at.x, at.y, at.z]; B.run(sec); B.park = was; }, until(f, n = 100) { for (let i = 0; i < n && !f(); i++) B.run(0.2); return f(); }, swat() { for (const u of [...B.airUnits]) if (!u.isBoss && u.hp > 0) B.hit(u, 999); } }));
+    await page.evaluate(() => B.run(0.5)); await shot('garden-1', [420, 330, 520], [-60, 120, -120]);
+    const tune = await page.evaluate(() => { const at = i => B.f().bottles[i].at, count = () => B.T.stage().count(); B.go(at(1)); const deaf = count(); B.run(4); B.go(at(1)); const one = count(); B.go(at(4)); B.run(1.5); const wrong = count(); for (const i of [3, 2]) B.go(at(i)); const three = count(); B.run(6); for (const i of [1, 3, 2, 0, 4]) B.go(at(i)); const all = count(); B.run(2); return { deaf, one, wrong, three, all, task: B.T.run.task }; });
+    check('garden: the bottles repeat the star\'s tune; a wrong note costs no progress', tune.deaf === '0/8' && tune.one === '1/8' && tune.wrong === '1/8' && tune.three === '3/8' && tune.all === '8/8' && tune.task === 1, tune);
+    const cow = await page.evaluate(() => { const up = B.until(() => B.f().cows.filter(c => c.state === 'lift' && c.at.y > c.home.y + 40).length > 0); return { up }; }); await shot('garden-2-teacups', [250, 200, 330], [-30, 110, 0]);
+    const saved = await page.evaluate(() => { B.swat(); B.run(1.6); return { home: B.f().cows.every(c => c.state === 'graze'), lost: B.f().lost }; });
+    check('garden: a teacup lifts a cow, and drops it when shot', cow.up && saved.home && saved.lost === 0, { ...cow, ...saved });
+    const glass = await page.evaluate(() => { B.until(() => B.f().cows.some(c => c.state === 'lift')); const u = B.T.stage().units(), dry = B.hit(B.airUnits[0], 5), tap = B.T.stage().goal().clone(); B.go(tap); B.run(1.5); return { armed: u.length === 1, dry, wet: B.hit(B.airUnits[0], 5), dropped: !B.f().cows.some(c => c.state === 'lift') }; });
+    await shot('garden-3-water', [330, 260, 280], [-20, 110, -60]);
+    check('garden: only water takes the glass covers off, and it frees the cows', glass.armed && glass.dry === 0 && glass.wet > 0 && glass.dropped, glass);
+    const pot = await page.evaluate(() => { B.swat(); B.run(3); B.until(() => B.f().beams.length > 0); const [body, flame] = B.airUnits; B.run(1); return { body: B.hit(body, 5), two: B.f().cows.filter(c => c.state === 'lift').length, flame: B.hit(flame, 5) }; }); await shot('garden-4-teapot', [260, 150, 330], [0, 190, 20]);
+    const lost = await page.evaluate(() => { B.until(() => B.f().lost === 2); const lost = B.f().lost; B.swat(); B.run(3); return { lost, task: B.T.run.task }; });
+    check('garden: of the teapot only the burner can be hurt; left alone it carries off two cows', pot.body === 0 && pot.two === 2 && pot.flame > 0 && lost.lost === 2 && lost.task === 2, { ...pot, ...lost });
+    await page.evaluate(() => B.run(6)); await shot('garden-5-mother', [330, 250, 420], [0, 280, 0]);
+    const lamps = await page.evaluate(() => { const b = B.T.boss(), china = B.hit(b.unit, 5), n = b.count; for (const o of b.lamps) B.hit(o.unit, 999); B.run(1); return { china, n, phase: b.fight.index }; });
+    check('garden: each cow lost is one more lamp of the Mother Saucer; her china cannot be hurt', lamps.china === 0 && lamps.n === 5 && lamps.phase === 1, lamps);
+    const gnomes = await page.evaluate(() => { const b = B.T.boss(), was = B.park, seen = []; for (let k = 0; k < 2; k++) { const g = B.T.stage().goal().clone(); B.park = [g.x, g.y - 60, g.z]; B.until(() => b.eaten() > k); B.run(2); seen.push([b.eaten(), B.f().gnomes.filter(o => o.state === 'gone').length]); } B.park = was; return { seen, down: B.until(() => b.afloat()), phase: b.fight.index }; });
+    await page.evaluate(() => B.run(1.5)); await shot('garden-6-pool', [170, 170, 100], [430, 80, 290]);
+    check('garden: led over two gnomes she swallows them and comes down in the pool', gnomes.seen[1][0] === 2 && gnomes.seen[1][1] === 2 && gnomes.down && gnomes.phase === 2, gnomes);
+    const jar = await page.evaluate(() => { const b = B.T.boss(), hurt = B.hit(b.unit, 5); B.hit(b.unit, 9999); const kept = b.unit.hp; B.run(2.5); const p = b.unit.group.position; return { hurt, kept, phase: b.fight.index, high: p.y + 50 > 200 }; });
+    check('garden: there her dome can be hurt; then her pilot flees in his jar', jar.hurt > 0 && jar.kept > 100 && jar.phase === 3 && jar.high, jar);
+    const over = await page.evaluate(() => { B.hit(B.T.boss().unit, 9999); B.run(1); return { done: B.T.run.done, left: B.airUnits.length, back: B.f().cows.every(c => c.g.visible) }; });
+    check('garden: the mission ends with him, and the cows come home', over.done && over.left === 0 && over.back, over);
+    await page.context().close();
+}
+
+/** The planetarium's chain: Sun, planets, Pluto; meteors that split, that are pushed, that melt; and Professor Nova's four phases. */
+async function planetarium() {
+    const { page, shot } = await bench('planetarium');
+    await page.evaluate(() => { Object.assign(B, { f: () => B.T.run.room.hall, park: [-420, 520, -300], go(at, sec = 0.05) { const was = B.park; B.park = [at.x, at.y, at.z]; B.run(sec); B.park = was; }, until(f, n = 100) { for (let i = 0; i < n && !f(); i++) B.run(0.2); return f(); } }); B.run(0.5); });
+    await shot('planetarium-1', [0, 330, -620], [0, 250, 0]);
+    const set = await page.evaluate(() => { const next = () => { B.go(B.T.stage().goal().clone()); B.run(0.2); }, f = B.f(); const dark = !f.lit; next(); const sun = f.lit; const r = []; for (let i = 0; i < 6; i++) { next(); r.push(f.planets.filter(o => o.lit).length); } const empty = f.planets[6].state; next(); next(); return { dark, sun, r, empty, pluto: f.planets[6].state, all: f.planets.every(o => o.lit && o.moving) }; });
+    check('planetarium: the Sun first, then six planets in order, then Pluto out of the basket', set.dark && set.sun && set.r.join() === '1,2,3,4,5,6' && set.empty === 'gone' && set.pluto === 'up' && set.all, set);
+    await page.evaluate(() => B.run(5)); await shot('planetarium-2-meteors', [-200, 300, -480], [60, 380, 60]);
+    const rocks = await page.evaluate(() => { const n = []; for (let k = 0; k < 3; k++) { n.push(B.airUnits.length); for (const u of [...B.airUnits]) B.hit(u, 999); B.run(0.2); } B.run(3); return { n, task: B.T.run.task }; });
+    check('planetarium: a plaster meteor breaks in two, and in two again', rocks.n.join() === '2,4,8' && rocks.task === 1, rocks);
+    const iron = await page.evaluate(() => { const u = B.airUnits[0], g = u.group.position, took = B.hit(u, 5); for (let k = 0; k < 40 && u.hp > 0; k++) { B.park = [g.x * 0.7, g.y, g.z * 0.7]; B.hit(u, 1); B.run(0.25); } const pushed = u.hp <= 0; B.park = [-420, 520, -300]; const hit = B.until(() => B.f().fallen().length > 0, 300); return { took, pushed, hit, up: B.f().up().length }; });
+    check('planetarium: iron does not break, but shots push it into the wall; left alone it knocks a planet down', iron.took === 0 && iron.pushed && iron.hit && iron.up === 6, iron);
+    const comet = await page.evaluate(() => { for (let k = 0; k < 400 && B.airUnits.length && B.airUnits[0].iron; k++) { const u = B.airUnits[0], g = u.group.position; B.park = [g.x * 0.7, g.y, g.z * 0.7]; B.hit(u, 1); B.run(0.2); } B.park = [-420, 520, -300]; B.run(3); const c = B.airUnits[0], far = () => Math.hypot(c.group.position.x, c.group.position.z); B.until(() => far() > 480, 200); const cold = B.hit(c, 1); B.until(() => far() < 300, 200); return { cold, warm: B.hit(c, 1) }; });
+    await shot('planetarium-3-comet', [-200, 330, -480], [60, 330, 60]);
+    check('planetarium: the comet can only be hurt where the Sun has melted her ice', comet.cold === 0 && comet.warm > 0, comet);
+    const bear = await page.evaluate(() => { const down = B.f().fallen().length; B.hit(B.airUnits[0], 999); B.run(4); const b = B.T.boss(), body = B.hit(b.unit, 5), thrown = B.until(() => B.f().fallen().length < down, 60); B.run(2); return { task: B.T.run.task, body, down, thrown, stars: b.left() }; }); await shot('planetarium-4-bear', [-330, 300, -480], [40, 230, 60]);
+    check('planetarium: behind the Great Bear the Professor cannot be hurt; she throws the planet that was knocked down', bear.task === 2 && bear.body === 0 && bear.thrown && bear.stars === 7, bear);
+    const hole = await page.evaluate(() => { const b = B.T.boss(); for (const o of b.stars) B.hit(o.unit, 99); B.run(1.5); const p = B.plane.position; p.set(300, 250, 0); for (let i = 0; i < 30; i++) B.f().drag(p, 1 / 60); return { phase: b.fight.index, body: B.hit(b.unit, 5), pulled: p.x < 299, core: B.f().hits({ x: 0, y: 250, z: 0 }, 4) }; });
+    await shot('planetarium-5-hole', [-420, 420, -420], [40, 260, 60]);
+    check('planetarium: then a black hole draws the plane in, and he still cannot be hurt', hole.phase === 1 && hole.body === 0 && hole.pulled && hole.core, hole);
+    const light = await page.evaluate(async () => { const b = B.T.boss(), n = []; for (let k = 0; k < 3; k++) { B.go(B.T.stage().goal().clone()); B.run(0.3); n.push(B.f().lights); } B.run(3); return { n, phase: b.fight.index, hole: !!B.f().hole, hurt: B.hit(b.unit, 5) }; }); await shot('planetarium-6-glare', [-420, 420, -420], [40, 200, 60]);
+    check('planetarium: three switches light the hall, the hole is gone and his shutter open', light.n.join() === '1,2,3' && light.phase === 2 && !light.hole && light.hurt > 0, light);
+    const head = await page.evaluate(() => { const b = B.T.boss(); B.hit(b.unit, 999); const kept = b.unit.hp; B.run(0.4); const early = B.hit(b.unit, 5), p = b.unit.group.position, was = p.clone(); B.run(2); return { kept, phase: b.fight.index, early, moved: Math.round(p.distanceTo(was)), hurt: B.hit(b.unit, 5) }; });
+    check('planetarium: his head jumps off, and can be hurt once it has landed', head.kept > 100 && head.phase === 3 && head.early === 0 && head.moved > 60 && head.hurt > 0, head);
+    const over = await page.evaluate(() => { B.hit(B.T.boss().unit, 999); B.run(1); return { done: B.T.run.done, left: B.airUnits.length }; });
+    check('planetarium: the mission ends with him', over.done && over.left === 0, over);
+    await page.context().close();
+}
+
+const CHAINS = { bathroom, attic, workshop, kitchen, treehouse, classroom, fort, garden, planetarium }, only = process.argv.find(a => a.startsWith('--only='))?.slice(7).split(',');
 await Promise.all(Object.entries(CHAINS).filter(([place]) => !only || only.includes(place)).flatMap(([place, chain]) => [guard(`${place} mission`, mission(place, place === 'classroom' ? 2 : 3)), guard(`${place} chain`, chain())]));
 check('no page errors', !errors.length, errors.length ? errors.slice(0, 5) : undefined);
 await browser.close();

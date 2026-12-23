@@ -85,6 +85,8 @@ let orbAt = -9, orbStep = 0;
 export function _playCollectCyan() {
     play(t => { orbStep = t - orbAt < 1.6 ? Math.min(orbStep + 1, 7) : 0; orbAt = t; return chime(t, inTune(79 + orbStep * 2), 0.17, 0.3); });
 }
+/** One struck note of a melody the player has to repeat (midi), as clear as a bottle with water in it. */
+export function playNote(midi, vol = 1) { play(t => { sweep(t, 'triangle', hz(midi), hz(midi), 0.5, 0.16 * vol, 0.7); return chime(t, midi + 12, 0.15 * vol, 0.7); }); }
 // Yellow marker: two notes down, broader
 export function _playCollectYellow() { play(t => { sweep(t, 'triangle', hz(inTune(67)), hz(inTune(67)), 0.1, 0.16, 0.45); return run(t, [79, 72], 0.09, 0.15, 0.5); }); }
 

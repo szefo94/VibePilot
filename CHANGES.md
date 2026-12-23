@@ -6,6 +6,22 @@
 - **The digger behind its sand now takes some flying** (`src/toybox/hose.js`). Fly through the ring at the garden tap to take the hose; it stretches behind the plane, sags, lies on the ground and catches on the castle. Water rains from its nozzle.
 - **Keep the water on the sand for about 6½ seconds in all:** a ring round the digger fills up, the heap gets dark, sinks and runs off. Left dry, it is slowly dug up again. Too high up, the water never reaches the ground, and the digger goes on flinging earth.
 - **A crash drops the hose:** it is wound back to the tap, and what was washed away stays so. The boss's target time is 125 s instead of 115 s.
+### Toybox: The planetarium
+- **A thirteenth place** (`?toybox=planetarium`, `src/toybox/rooms/planetarium*.js`): a round hall on a school trip, a painted sky that turns, an orrery on brass arms. Light the Sun, wind up the planets from the inside out; the last arm is empty, because somebody has thrown Pluto into the waste-paper basket.
+- **Meteors in three phases:** plaster ones break in two, and in two again; iron ones do not break, but shots push them, into the wall; a comet on a long ellipse, whose ice is off only near the Sun. A planet that is hit falls to the floor.
+- **Boss: Professor Nova,** the old star projector. Four phases: the Great Bear he projects, star by star (she throws the planets that were knocked down); a black hole that draws the plane in, until the house lights are on; his open shutter behind turning beams of light; his head, which jumps off and hops round the hall.
+
+### Toybox: Garden under the stars
+- **A twelfth place** (`?toybox=garden`, `src/toybox/rooms/garden*.js`): a summer night, the toy farm left out on the picnic blanket. A star plays a tune, and the five bottles on the clothes line play it back, by shots or by flying into them. Somebody understands.
+- **They come for the cows,** in three phases: teacups on their saucers lift one each with a beam, and drop it when shot; then teacups under glass covers, which only the garden sprinkler takes off; then a teapot whose burner is its one soft spot.
+- **Boss: the Mother Saucer.** Four phases: the lamps on her rim (one more for each cow carried off); her beam swallows what is under it, so she is led over two concrete gnomes; choked, she comes down in the paddling pool; her pilot flees in a jam jar. The cows come home by parachute.
+- After a crash the plane comes back at a start that is not beside the boss.
+
+### Toybox: The blanket fort
+- **An eleventh place** (`?toybox=fort`, `src/toybox/rooms/fort*.js`): a living room on a Friday evening, and a cardboard rocket to launch. Its three stages are each had in another way: from under the blanket, off a balloon, off the head of the sleeping cat. She is awake from then on, watches the plane and bats at it.
+- **The television counts down,** and lets out the Martians of tonight's film. While one tugs at the rocket the count runs back. At six the picture goes until the aerial is turned, at three the fuse has to be lit by hand.
+- **Boss: Titan 3000,** in a box the rocket knocks off the bookcase. Four phases: he opens his chest to shoot and can only be hurt then; the television steers him and his fists fly until his aerial is off; blind, he stops under the lamp the rocket hangs in; torn open, he spins and throws cogs.
+
 ### Polish, and a language switch
 - **The whole game speaks Polish:** menus, HUD, Settings, the Toybox missions, the Islands' story with its radio, the bosses and multiplayer. About 2000 texts (`src/lang/`).
 - **Settings → Language** (at the top of the dialog) switches between Polski and English at once, without a reload. Until the player chooses, the browser's language decides.
