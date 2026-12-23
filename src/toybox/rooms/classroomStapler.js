@@ -21,11 +21,17 @@ const _from = new THREE.Vector3(), _v = new THREE.Vector3(), _w = new THREE.Vect
 const V = ([x, y, z]) => new THREE.Vector3(x, groundLevel + y, z), rnd = (a, b) => a + Math.random() * (b - a);
 const STRIP = 45, HP = 330, PATH = [[-380, 0, -235], [380, 0, -235], [380, 0, -150], [-380, 0, -150]].map(([x, y, z]) => [x, groundLevel + y, z]), BOX = [-20, 200, -360];
 
+/** The Stapler as it lies on the floor before its stage (toybox/waiting.js). */
+export function staplerFigure() {
+    const group = new THREE.Group(), jaw = M.staplerJaw(), strips = M.staplerStaples(); jaw.position.set(...M.STAPLER.hinge); jaw.rotation.x = -0.11; strips.position.set(0, 30, 22); group.scale.setScalar(1.15);
+    return group.add(M.staplerBase(), jaw, strips);
+}
+
 export function spawnStapler(room) {
     room.settle(true); const n = room.plates, group = new THREE.Group(), jaw = new THREE.Group(); jaw.position.set(...M.STAPLER.hinge); jaw.add(M.staplerJaw()); group.add(M.staplerBase(), jaw); group.scale.setScalar(1.15);
     ownShot('staple', { r: 5, make: M.staple });
     const box = M.stapleBox(); box.position.copy(V(BOX)); scene.add(box); const slip = { v: null };
-    let s = 760, t = 0, open = 0, wide = false, clock = 80, wait = 70, hop = 0, tall = 0, leap = 0; group.rotation.y = along(PATH, s, group.position); shapeOf(group);
+    let s = 680, t = 0, open = 0, wide = false, clock = 80, wait = 70, hop = 0, tall = 0, leap = 0; group.rotation.y = along(PATH, s, group.position); shapeOf(group);
     const strips = mount({ parent: group, mesh: M.staplerStaples(), at: [0, 30, 22], scale: 1.15, name: 'Staples', hp: STRIP * n, color: '#c8d4dc', radius: 40, labelY: 40, open: () => open > 0.45 }), shake = shaken([strips], 0.6), left = () => Math.max(0, Math.ceil(strips.unit.hp / STRIP));
     const mouth = () => _from.set(0, 52, 92).applyQuaternion(group.quaternion).add(group.position), mid = () => _w.set(0, 34 + 100 * Math.sin(0.95 * open) * 0.8, -74 + 85 * Math.cos(0.95 * open)).multiplyScalar(1.15).applyQuaternion(group.quaternion).add(group.position); // the middle of its jaw
     /** Snap, snap, a hop ahead with each; now and then it stands, turns to the plane and gapes. */

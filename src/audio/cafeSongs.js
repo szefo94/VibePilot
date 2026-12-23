@@ -1,19 +1,11 @@
 /**
- * The brick restaurant (toybox/rooms/cafe.js), in the format of songs.js, original to the game: a slow swing for the coffee, and
- * a tango for the Barista, which is his step.
+ * The brick restaurant (toybox/rooms/cafe.js), in the format of songs.js, original to the game: a golden court for the coffee
+ * (ancientSongs.js), and a tango for the Barista, which is his step.
  */
+import { court } from './ancientSongs.js';
+
 export const cafe = {
-    fly: { bpm: 104, bars: ['F', 'Dm', 'Gm', 'C', 'F', 'Dm', 'Gm', 'C', 'Bb', 'F', 'Bb', 'F', 'Gm', 'C', 'F', 'C'], parts: [
-        { i: 'whistle', v: 0.13, rev: 0.4, dly: 0.2, on: '01', tune: 'A4:6 C5:2 F5:6 E5:2 D5:8 A4:8 Bb4:6 D5:2 G5:6 F5:2 E5:8 -:8 A4:6 C5:2 F5:6 A5:2 G5:4 F5:4 D5:8 Bb4:4 D5:4 F5:4 D5:4 C5:12 -:4 '
-            + 'D5:6 F5:2 Bb5:8 A5:6 F5:2 C5:8 D5:4 F5:4 A5:4 G5:4 F5:12 -:4 G5:6 F5:2 D5:4 Bb4:4 C5:4 E5:4 G5:8 F5:12 -:4 E5:4 D5:4 C5:8' },
-        { i: 'tuba', bass: ['r...3...5...3...', 'r...3...5.....3.'], at: 33, v: 0.26 },
-        { i: 'brush', drum: ['x..ox...x..ox..o', 'x..ox...x..ox.oo'], v: 0.13, pan: 0.2 },
-        { i: 'pizz', arp: ['....0.1.....2.1.', '....2.1.....0.1.'], at: 60, v: 0.18, pan: -0.3 },
-        { i: 'kickSoft', drum: 'X.......X.......', v: 0.26, from: 1 },
-        { i: 'toyPiano', chord: ['....x.....x.....', '....x.....x..x..'], at: 60, v: 0.09, rev: 0.3, pan: 0.3, from: 1 },
-        { i: 'strings', arp: '0...1...2...1...', at: 60, v: 0.11, rev: 0.3, from: 2 },
-        { i: 'snare', drum: ['....x.......x...', '....x.......x.oo'], v: 0.1, rev: 0.2, from: 2 },
-    ] },
+    fly: court,
     boss: { bpm: 126, bars: ['Dm', 'Dm', 'A', 'A', 'Dm', 'Dm', 'Gm', 'A', 'Bb', 'F', 'Gm', 'Dm', 'Bb', 'Gm', 'A', 'A'], parts: [
         { i: 'chipBass', bass: ['r.....r.5...r...', 'r.....r.5...3.r.'], at: 33, v: 0.32 },
         { i: 'strings', v: 0.24, rev: 0.3, dly: 0.15, tune: 'A4:6 G#4:2 A4:4 D5:4 F5:6 E5:2 D5:8 E5:6 D5:2 C#5:4 A4:4 G5:4 F5:2 E5:2 C#5:8 A4:6 G#4:2 A4:4 D5:4 A5:6 G5:2 F5:8 G5:4 Bb5:4 A5:4 G5:4 A5:12 -:4 '

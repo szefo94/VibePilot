@@ -13,6 +13,7 @@
  *   All but `map` are optional. `run` (index.js) is the same object for all of them: a room may keep its own state on run.room.
  */
 export const ROOMS = {
+    sandbox: () => import('./rooms/sandbox.js'), // (only its stages: the map and the looks are with the first four)
     bathroom: () => import('./rooms/bathroom.js'),
     attic: () => import('./rooms/attic.js'),
     workshop: () => import('./rooms/workshop.js'),

@@ -137,10 +137,16 @@ export function spawnNuts(shop, n, about, reach = 100) {
 
 // --- The Driller ---------------------------------------------------------------------------------------------------------------
 const PACK_HP = 320, MOTOR_HP = 280, SIZE = 1.15;
+/** The Driller as it stands on the bench before its stage (toybox/waiting.js). */
+export function drillFigure() {
+    const D = M.DRILL, group = new THREE.Group(), chuck = M.drillChuck(), pack = M.drillPack(); chuck.position.set(0, D.axis, D.chuck); pack.position.set(...D.pack); group.scale.setScalar(SIZE);
+    return group.add(M.drillCart(), M.drillBody(), chuck, pack);
+}
+
 export function spawnDrill(shop) {
     const group = new THREE.Group(), top = new THREE.Group(), chuck = M.drillChuck(), cart = M.drillCart(), D = M.DRILL; group.rotation.order = 'YXZ'; group.scale.setScalar(SIZE);
     top.add(M.drillBody(), chuck); chuck.position.set(0, D.axis, D.chuck); group.add(cart, top);
-    let s = LINE.length * 0.5, t = 0, wait = 150, burst = 0, rise = 0, spin = 0.2, speed = 0, lifted = 0, swing = 0, kick = 260, yaw = 0, whirl = 0, taken = false, from0 = 0;
+    let s = LINE.length * 0.5, t = 0, wait = 150, burst = 0, spin = 0.2, speed = 0, lifted = 0, swing = 0, kick = 260, yaw = 0, whirl = 0, taken = false, from0 = 0;
     group.rotation.y = along(LOOP, s, group.position); group.position.y = F + RAIL; shapeOf(group);
     const body = makeUnit({ group, name: 'Driller', hp: 2000, color: '#2fd0c8', xp: 0, boss: true, radius: 90, think() {}, resist: amount => { if (fight.index === 2) motorShare.add(amount); else if (fight.index === 0) packShare.add(amount); glance(_v.copy(group.position).setY(group.position.y + 120)); return 0; } });
     const pack = mount({ parent: top, mesh: M.drillPack(), at: D.pack, scale: SIZE, name: 'Battery', hp: PACK_HP, color: '#ff5a4a', radius: 36, labelY: 0 }), packShare = shaken([pack], 0.25);
@@ -155,15 +161,15 @@ export function spawnDrill(shop) {
     const seat = () => { group.updateMatrixWorld(true); pack.seat(); motor.position.set(0, D.axis, D.motor - 4).applyMatrix4(top.matrixWorld); top.getWorldQuaternion(motor.quaternion); motor.updateMatrixWorld(true); };
     const unit = makeUnit({ group: motor, name: 'Motor', hp: MOTOR_HP, color: '#2fd0c8', xp: 400, boss: true, radius: 40, resist: amount => { const n = fight.take(amount); if (!n) glance(_v.copy(group.position).setY(group.position.y + 120)); return n; },
         think(au, dt) {
-            const sec = dt / TARGET_FPS, i = fight.index; t += sec; rise = Math.min(1, rise + sec * 0.8);
+            const sec = dt / TARGET_FPS, i = fight.index; t += sec;
             spin = near(spin, burst > 0 || i === 1 && !shop.holding ? 1.1 : i === 2 ? 0.05 + 0.6 * whirl : 0.18, 0.02 * dt); chuck.rotation.z += spin * dt;
             if (i < 2) { // on the rails: riding, then running down
-                speed = near(speed, i === 0 && rise >= 1 ? 0.5 : 0, 0.006 * dt); s += speed * dt;
-                const way = along(LOOP, s, _v); group.position.set(_v.x, F + RAIL + 260 * (1 - rise) ** 2, _v.z); turnTo(group, way, 0.05 * dt);
+                speed = near(speed, i === 0 ? 0.5 : 0, 0.006 * dt); s += speed * dt;
+                const way = along(LOOP, s, _v); group.position.set(_v.x, F + RAIL, _v.z); turnTo(group, way, 0.05 * dt);
                 const want = headingToPlayer(group) - group.rotation.y; if (i === 0) yaw += Math.max(-0.035 * dt, Math.min(0.035 * dt, Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw)))); else if (!taken) yaw += 0.006 * dt; // (without its battery it cannot aim)
                 if (!shop.holding) top.rotation.set(0, yaw, 0);
             }
-            if (i === 0 && rise >= 1) { if (burst > 0) { const was = Math.floor(burst / 12); burst -= dt; if (Math.floor(burst / 12) !== was) screws(2, 0.07); } else if ((wait -= dt) <= 0) { if (sees(_from.copy(bit()), 640)) { burst = 48; wait = 150; } else wait = 15; } }
+            if (i === 0) { if (burst > 0) { const was = Math.floor(burst / 12); burst -= dt; if (Math.floor(burst / 12) !== was) screws(2, 0.07); } else if ((wait -= dt) <= 0) { if (sees(_from.copy(bit()), 640)) { burst = 48; wait = 150; } else wait = 15; } }
             if (i === 1) { if (Math.random() < sec * 16) emit(PUFF, group.position.x + rnd(-14, 14), group.position.y + 60, group.position.z + rnd(-14, 14), { vy: rnd(20, 40), life: 1.4, s0: 6, s1: 22, color: SMOKE, a: 0.4 }); if (!taken && (wait -= dt) <= 0) { round(9); wait = 140; }
                 if (taken) { if (!shop.holding && shop.lift(_v.copy(bit()).setY(_w.y + 6), sec)) hold(); } }
             if (shop.holding) { // by its bit, nose up, off the truck: a pendulum that turns on its cable

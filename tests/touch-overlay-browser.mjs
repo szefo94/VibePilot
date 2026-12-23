@@ -1,0 +1,143 @@
+// The phone overlay (src/ui/touch.js) with real fingers in a real page: every craft is driven with it. Run with `npm run test:touch`
+// (one part: `npm run test:touch -- tank`); BROWSER_PATH as in browser-probes.mjs. SHOTS=folder keeps a picture of each craft.
+/* global V -- the page's own helpers */
+import { chromium } from 'playwright-core';
+import { startServer } from '../scripts/serve.mjs';
+
+const site = await startServer(0), only = process.argv.slice(2);
+const browser = await chromium.launch({ executablePath: process.env.BROWSER_PATH, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+let failures = 0;
+const check = (name, pass, detail) => { if (!pass) failures++; console.log(`${pass ? 'PASS' : 'FAIL'} ${name}${pass || detail === undefined ? '' : ` ${JSON.stringify(detail)}`}`); };
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+const INSETS = { left: 47, right: 47, bottom: 21, top: 0 }; // an iPhone with a notch, held sideways, in Safari with its bar
+
+async function open(query, { width = 844, height = 340, insets = INSETS } = {}) {
+    const context = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true, locale: 'pl-PL' }), page = await context.newPage(), cdp = await context.newCDPSession(page);
+    page.on('pageerror', e => check(`${query}: no error`, false, e.message));
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets });
+    await page.goto(`http://127.0.0.1:${site.address().port}/?${query}&autostart&invulnerable`);
+    await page.waitForFunction(() => document.querySelector('#touch-controls'), null, { timeout: 60000 });
+    await page.evaluate(async () => {
+        window.V = { ...await import('/src/state.js'), ...await import('/src/player/vehicle.js'), ...await import('/src/player/plane.js'), ...await import('/src/ui/touch.js'), ...await import('/src/entities/registry.js') };
+    });
+    await page.waitForFunction(() => V.state._gameElapsed > 2, null, { timeout: 60000 });
+    const fingers = new Map();
+    const send = type => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...fingers].map(([id, [x, y]]) => ({ id, x, y })) });
+    const t = {
+        page, close: () => context.close(),
+        down: (id, x, y) => { fingers.set(id, [x, y]); return send('touchStart'); },
+        async move(id, x, y) { const [a, b] = fingers.get(id); for (let i = 1; i <= 4; i++) { fingers.set(id, [a + (x - a) * i / 4, b + (y - b) * i / 4]); await send('touchMove'); } },
+        up: id => { fingers.delete(id); return send('touchEnd'); },
+        async allUp() { fingers.clear(); await send('touchEnd'); },
+        middle: sel => page.evaluate(s => { const r = document.querySelector(`#touch-controls ${s}`).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width, r.height]; }, sel),
+        frames: n => page.evaluate(() => V.state._gameElapsed).then(from => page.waitForFunction(at => V.state._gameElapsed >= at, from + n, { timeout: 60000 })),
+        look: () => page.evaluate(() => {
+            const v = V.vehicle(), o = new THREE.Vector3(), d = new THREE.Vector3(), q = new THREE.Vector3(0, 0, 1).applyQuaternion(V.plane.quaternion), p = V.plane.position; V.sight(o, d);
+            return { id: v?.id ?? 'plane', hull: Math.atan2(q.x, q.z), gun: v?.turret ?? Math.atan2(d.x, d.z), reach: v?.reach, x: p.x, y: p.y, z: p.z, speed: V.state.speed, rounds: V.state.gunAmmo, axes: { ...V.touchAxes }, drive: { ...V.touchDrive } };
+        }),
+        /** What happens in n frames → before, after, and the way made ahead and to the right of where it pointed. */
+        async over(n) { const a = await t.look(); await t.frames(n); const b = await t.look(), dx = b.x - a.x, dz = b.z - a.z; return { a, b, turned: wrap(b.hull - a.hull), ahead: dx * Math.sin(a.hull) + dz * Math.cos(a.hull), right: dz * Math.sin(a.hull) - dx * Math.cos(a.hull), up: b.y - a.y }; },
+    };
+    return t;
+}
+/** Everything on the overlay and round it: on screen, clear of the notch and of each other. */
+async function tidy(t, name, insets = INSETS) {
+    await t.page.click('#first-flight-hint button', { timeout: 1500 }).catch(() => {});
+    if (process.env.SHOTS) await t.page.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
+    const bad = await t.page.evaluate(insets => {
+        const box = e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width && s.display !== 'none' && s.visibility !== 'hidden' ? r : null; };
+        const round = e => e.matches('.tc-wheel, .tc-weapons button'), all = [...document.querySelectorAll('.tc-wheel, .tc-weapons button, .tc-lever, .tc-system button, #minimap-container, #toybox-hud, #player-stats, #objective, #boss-frame, #rival-panel')].map(e => [e, box(e)]).filter(([, r]) => r), out = [];
+        const say = e => e.id || e.dataset.tap || e.dataset.hold || e.dataset.activate || e.className;
+        for (const [i, [e, r]] of all.entries()) {
+            if (r.left < insets.left - 1 || r.right > innerWidth - insets.right + 1 || r.bottom > innerHeight - insets.bottom + 1 || r.top < 0) out.push(`${say(e)} off`);
+            const name = e.querySelector('.tc-name'); if (name && name.scrollWidth > r.width) out.push(`${say(e)} text`);
+            for (const [f, q] of all.slice(i + 1)) {
+                if (Math.min(r.right, q.right) - Math.max(r.left, q.left) <= 2 || Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) <= 2) continue;
+                if (round(e) && round(f) && Math.hypot(r.x + r.width / 2 - q.x - q.width / 2, r.y + r.height / 2 - q.y - q.height / 2) >= (r.width + q.width) / 2) continue;
+                if (e.matches('.tc-lever') !== f.matches('.tc-lever') && Math.min(r.right, q.right) - Math.max(r.left, q.left) <= 2) continue;
+                out.push(`${say(e)} × ${say(f)}`);
+            }
+        }
+        return out;
+    }, insets);
+    check(`${name}: nothing covers anything, nothing under the notch`, !bad.length, bad);
+}
+const LEFT = [150, 230]; // where the left thumb lands: not the middle of the stick
+
+const tests = {
+    async plane() {
+        const t = await open('toybox=playground&seed=5'); await tidy(t, 'plane');
+        const home = await t.middle('.tc-left');
+        await t.down(1, ...LEFT); const at = await t.middle('.tc-left'), rest = (await t.over(1)).b.axes;
+        check('plane: the stick comes to the thumb, at rest', Math.hypot(at[0] - LEFT[0], at[1] - LEFT[1]) < 1.5 && rest.pitch === 0 && rest.roll === 0, [home, at, rest]);
+        await t.move(1, LEFT[0] + 120, LEFT[1]); await t.move(1, LEFT[0] + 60, LEFT[1]); await t.frames(1);
+        const back = (await t.look()).axes; check('plane: dragged too far it follows, so turning back works at once', back.roll < 0.05, back);
+        const [gx, gy] = await t.middle('.tc-gun'), [bx, by] = await t.middle('.tc-boost'), [kx, ky] = await t.middle('.tc-brake');
+        await t.down(2, gx, gy); await t.frames(2); const gun = await t.look();
+        await t.move(2, bx, by); await t.frames(2); const both = await t.look();
+        await t.move(2, kx, ky); await t.frames(2); const slow = await t.look();
+        check('plane: a thumb slides from the gun on to boost and brake, and the gun goes on', gun.axes.shoot && both.axes.shoot && both.axes.throttleUp === 1 && slow.axes.shoot && slow.axes.throttleDown === 1 && slow.axes.throttleUp === 0, [gun.axes, both.axes, slow.axes]);
+        await t.allUp(); await t.frames(2); const off = await t.look(), rested = await t.middle('.tc-left');
+        check('plane: let go, all is at rest and the stick is home', !off.axes.shoot && off.axes.roll === 0 && Math.hypot(rested[0] - home[0], rested[1] - home[1]) < 1, off.axes);
+        const rounds = await t.page.evaluate(() => { V.state.missileAmmo = 0; V.state.missileReloadTimer = 300; return document.querySelector('[data-tap="missile"] .tc-rounds').textContent; });
+        await t.frames(2); const empty = await t.page.evaluate(() => { const b = document.querySelector('[data-tap="missile"]'); return [b.hasAttribute('data-empty'), b.querySelector('.tc-rounds').textContent]; });
+        check('plane: a button shows its rounds, and its reload when empty', rounds === '3' && empty[0] && Number(empty[1]) >= 4, [rounds, empty]);
+        await t.close();
+    },
+    async islands() { const t = await open('mode=islands&seed=5'); await tidy(t, 'islands'); await t.close(); },
+    async small() { // the smallest iPhone there is, sideways in Safari
+        const none = { left: 0, right: 0, bottom: 0, top: 0 };
+        for (const [place, name] of [['playground', 'small plane'], ['christmas', 'small heli'], ['deep', 'small sub']]) { const t = await open(`toybox=${place}`, { width: 667, height: 331, insets: none }); await tidy(t, name, none); await t.close(); }
+    },
+    async tank() {
+        const t = await open('toybox=rug'); await tidy(t, 'tank');
+        await t.down(1, ...LEFT); await t.move(1, LEFT[0], LEFT[1] - 50); const go = await t.over(40);
+        check('tank: the left stick up drives ahead', go.ahead > 20 && Math.abs(go.turned) < 0.1, go);
+        await t.move(1, LEFT[0] + 50, LEFT[1]); const turn = await t.over(30); check('tank: to the right turns right', turn.turned < -0.3, turn); await t.allUp(); await t.frames(20);
+        const [gx, gy] = await t.middle('.tc-gun'), a = await t.look();
+        await t.down(2, 560, 150); await t.move(2, 460, 150); await t.frames(30); const b = await t.look(); await t.allUp();
+        check('tank: a drag to the left turns the turret left, not the hull', wrap(b.gun - a.gun) > 0.4 && Math.abs(wrap(b.hull - a.hull)) < 0.05 && b.rounds === a.rounds, [a, b]);
+        await t.down(2, gx, gy); await t.move(2, gx + 60, gy - 60); await t.frames(30); const c = await t.look(); await t.allUp();
+        check('tank: a drag on the held gun fires and aims, up is farther', c.rounds < b.rounds && wrap(c.gun - b.gun) < -0.2 && c.reach > b.reach + 10, [b, c]);
+        await t.close();
+    },
+    async boat() {
+        const t = await open('toybox=lake');
+        await t.page.evaluate(async () => { const b = (await import('/src/player/vehicles/boat.js')).default; V.board(b); b.place(V.plane.position, 0); }); await tidy(t, 'boat');
+        await t.down(1, ...LEFT); await t.move(1, LEFT[0], LEFT[1] - 50); const go = await t.over(50); await t.allUp(); check('boat: the left stick up goes ahead', go.ahead > 15, go);
+        const a = await t.look(); await t.down(2, 560, 150); await t.move(2, 460, 150); await t.frames(10); const b = await t.look(); await t.allUp(); await t.frames(40); const c = await t.look();
+        check('boat: a drag turns the cannon, and there it stays a while', wrap(b.gun - b.hull - a.gun + a.hull) > 0.4 && Math.abs(wrap(c.gun - c.hull - b.gun + b.hull)) < 0.1, [a, b, c]);
+        await t.close();
+    },
+    async heli() {
+        const t = await open('toybox=christmas'); await tidy(t, 'heli'); const [x, y] = await t.middle('.tc-right');
+        await t.down(2, x, y); await t.move(2, x, y - 45); const up = await t.over(50); check('helicopter: the right stick up climbs', up.up > 12, up);
+        await t.move(2, x + 45, y); await t.frames(20); const side = await t.over(50); check('helicopter: to the right it banks and slides right, the nose stays', side.right > 12 && Math.abs(side.turned) < 0.15, side);
+        await t.allUp(); await t.frames(40);
+        await t.down(1, ...LEFT); await t.move(1, LEFT[0] - 50, LEFT[1]); const turn = await t.over(30); await t.allUp(); check('helicopter: the left stick to the left turns left', turn.turned > 0.4, turn);
+        const drop = await t.page.evaluate(() => document.querySelector('[data-tap="bomb"]').hasAttribute('data-empty')); check('helicopter: DROP has no rounds to run out of', !drop);
+        await t.close();
+    },
+    async sub() {
+        const t = await open('toybox=deep'); await tidy(t, 'sub'); const [x, y, , h] = await t.middle('.tc-lever');
+        await t.down(2, x, y); await t.move(2, x, y - h / 2 + 10); await t.allUp(); await t.frames(20); const go = await t.over(60);
+        check('submarine: the engine lever stays ahead when let go', go.b.drive.forward === 1 && go.ahead > 25, go);
+        await t.down(1, ...LEFT); await t.move(1, LEFT[0], LEFT[1] - 50); const rise = await t.over(40); await t.allUp(); check('submarine: the left stick up rises', rise.up > 5, rise);
+        await t.down(2, x, y); await t.move(2, x, y + h / 2 - 10); await t.allUp(); await t.frames(50); const aft = await t.over(12); check('submarine: at the bottom it goes astern', aft.b.drive.forward === -1 && aft.ahead < -2, aft);
+        await t.close();
+    },
+    async change() { // from one craft into another with the thumbs down (the restaurant does this)
+        const t = await open('toybox=cafe'); const [x, y] = await t.middle('.tc-right');
+        await t.down(1, ...LEFT); await t.move(1, LEFT[0], LEFT[1] - 50); await t.down(2, x, y - 40); await t.frames(3);
+        await t.page.evaluate(async () => { V.board((await import('/src/player/vehicles/tank.js')).default); }); await t.frames(2); const tank = await t.look();
+        check('change: what was held in the old craft is let go', tank.id === 'tank' && Object.values(tank.drive).every(v => v === 0), tank); await t.allUp();
+        const seen = () => t.page.evaluate(() => [...document.querySelectorAll('.tc-weapons button, .tc-wheel, .tc-lever')].filter(e => e.getBoundingClientRect().width > 0).map(e => e.dataset.hold ?? e.dataset.tap ?? e.className.split(' ').at(-1)).join());
+        const asTank = await seen(); await t.page.evaluate(() => V.board(null)); await t.frames(2); const asPlane = await seen();
+        check('change: each craft brings its own controls', asTank === 'tc-left,shoot,missile,flare,bomb' && asPlane.includes('boost') && asPlane.includes('brake') && !asPlane.includes('tc-right'), [asTank, asPlane]);
+        await t.close();
+    },
+};
+const jobs = Object.entries(tests).filter(([n]) => !only.length || only.includes(n));
+await Promise.all([0, 1, 2, 3].map(async () => { while (jobs.length) { const [n, run] = jobs.shift(); await run().catch(e => check(`${n} ran to its end`, false, e.message)); } }));
+await browser.close(); site.close();
+console.log(failures ? `${failures} failure(s)` : 'all passed'); process.exit(failures ? 1 : 0);

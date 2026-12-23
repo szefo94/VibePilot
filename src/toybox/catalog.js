@@ -16,7 +16,7 @@ import { storageGet, storageSet } from '../core/storage.js';
 
 export const PLACES = Object.freeze([
     { id: 'room', icon: '🧸', name: 'Attic bedroom', hint: 'Under the bunk, through the blocks', steps: ['Follow the marbles', 'Knock out the tin soldiers', 'Wind up Jack-in-the-Box'] },
-    { id: 'sandbox', icon: '🏖️', name: 'Farm sandbox', hint: 'A castle, a bucket and a convoy', steps: ['Stop the wind-up convoy', 'Beat the digger'] },
+    { id: 'sandbox', icon: '🏖️', name: 'Farm sandbox', hint: 'By tank and by plane: a castle to hold', steps: ['Stop the wind-up convoy', 'Hold the sand castle', 'Beat the digger'] },
     { id: 'playground', icon: '🛝', name: 'Village playground', hint: 'Mind the swings', steps: ['Race through the hoops', 'Pop the jam balloons', 'Swat the wasps', 'Beat the wasp queen'] },
     { id: 'gamer', icon: '🎮', name: 'Gamer\'s bedroom', hint: 'The game got out of the screen', steps: ['Load the game console', 'Shoot down the pixel invaders', 'Beat the robot vacuum'] },
     { id: 'bathroom', icon: '🛁', name: 'Bathroom', hint: 'A sea battle in the tub', steps: ['Turn on the taps', 'Sink the tin fleet', 'Beat Admiral Quack'] },

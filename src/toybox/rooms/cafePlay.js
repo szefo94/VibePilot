@@ -16,11 +16,8 @@
  *   fire(from, at, o)      something the player's side throws: { mesh, time, height, onLand }
  * Every height is measured from the floor.
  */
-import { _playKeyClick, _playKillConfirm, _playToyGun, playBossRoar, playExplosion, playGlass, playRebirth } from '../../audio.js';
-import { beginHits } from '../../combat/hits.js';
-import { shapeHits } from '../../combat/hitShapes.js';
+import { _playKeyClick, _playKillConfirm, playBossRoar, playExplosion, playGlass, playRebirth } from '../../audio.js';
 import { TARGET_FPS, groundLevel } from '../../config.js';
-import { createExplosion } from '../../effects/effects.js';
 import { GLOW, PUFF, SPARK, emit, sparkle } from '../../effects/particles.js';
 import { destroyAirUnit } from '../../entities/airUnits.js';
 import { plane } from '../../player/plane.js';
@@ -32,6 +29,7 @@ import { solidWorld } from '../../world/solidWorld.js';
 import { banner } from '../hud.js';
 import { movables } from '../movables.js';
 import { aimPoint, makeUnit, ownShot, sees, shoot, turnTo } from '../toys.js';
+import { PRICE, createShop, thrower } from '../turretShop.js';
 import { BOWL, BOWLS, CARTON, CASTLE, LANES, MACHINE, PADS, PLATE, machineSolid } from './cafeMap.js';
 import * as M from './cafeModels.js';
 import { barista } from './cafeRobotModel.js';
@@ -41,8 +39,8 @@ import { TAU, V, burst, clamp01, ease, near, pick, rnd } from './spaceKit.js';
 export const STAGES = 6;
 const F = groundLevel, POOL = 320, BODY = 14, EACH = 16, LIFE = 30; // LIFE: cubes the ants may carry off before they are in
 const GOLD = [1, 0.85, 0.4], SUGAR = [1, 0.98, 0.92], STEAM = [0.95, 0.96, 0.98], BROWN = [0.36, 0.18, 0.08], FROST = [0.72, 0.9, 1];
-const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _m = new THREE.Matrix4(), _s = new THREE.Vector3(), ONE = new THREE.Quaternion();
-const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _m = new THREE.Matrix4(), _s = new THREE.Vector3(), ONE = new THREE.Quaternion();
+const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 ownShot('lump', { r: 5, make: () => { const m = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.6, 1.6), new THREE.MeshStandardMaterial({ color: 0xfaf6ea, roughness: 0.6 })); return m; } });
 ownShot('coffee', { r: 7, make: () => M.blob() }); ownShot('steam', { r: 8, make: () => M.puffball() });
 
@@ -62,7 +60,7 @@ export function createCafe(scene) {
     const bowls = BOWLS.map(([x, z]) => { const b = M.bowl(); b.root.position.copy(V([x, 0, z])); scene.add(b.root); return { ...b, at: V([x, 0, z]), taken: null, there: true, solid: solids.add({ k: 'cyl', id: `bowl.${x}`, cx: x, cz: z, r: BOWL.r, y0: F, y1: F + BOWL.h, m: 2 }) }; });
     const flag = M.flag(); flag.position.copy(V([CASTLE.x, 80, CASTLE.z + 2.5 * CASTLE.cube])); flag.visible = false; scene.add(flag);
     const crew = [[-104, 152, 10], [70, 152, 20], [-20, 90, 58]].map(([x, y, z]) => { const a = M.ant('scientist'); a.root.position.set(x, y, z); a.root.visible = false; a.root.userData.home = [x, z]; machine.body.add(a.root); return a; });
-    let t = 0, hiss = 4, seized = 0; const flying = [], beans = [];
+    let t = 0, hiss = 4, seized = 0; const thrown = thrower(scene), beans = [];
 
     // --- Sugar cubes, all of them in one draw call: a monster's, the ones in the air, the castle's
     const take = n => { const out = []; for (const c of cubes) { if (out.length === n) break; if (c.free) { c.free = false; c.fly = null; c.brown = 0; c.s = 0; out.push(c); } } return out; };
@@ -112,11 +110,11 @@ export function createCafe(scene) {
         get seized() { return seized; }, seize(k) { seized = k; crew.forEach((a, i) => { a.root.visible = k > i * 0.25 && machine.form === 'machine'; }); },
         launch() { solids.remove(stand); for (const a of crew) a.root.visible = false; }, land() { solids.add(stand); },
         clearBowls() { for (const b of bowls) if (b.there) { b.there = false; b.root.visible = false; solids.remove(b.solid); playGlass(0.5); burst(b.at.clone().setY(F + 16), 16, { v: 70, up: 30, s0: 3, s1: 9, color: BROWN, a: 0.7 }); } },
-        fire(from, at, o) { const { mesh: m, time = 20, height = 0 } = o; m.position.copy(from); scene.add(m); flying.push({ ...o, m, from: from.clone(), at: at.clone(), t: 0, time, height }); },
+        fire: thrown.fire,
         bean() { const b = beans.find(o => !o.visible) ?? (beans.push(M.bean()), beans.at(-1)); b.visible = true; b.scale.setScalar(2.6); b.castShadow = false; b.userData.kept = true; return b; },
         step(dt, s) {
             t += dt; for (const c of cubes) if (c.fly) stepCube(c, dt); draw(); stepFlying(dt, s); flag.rotation.y = Math.sin(t * 0.03) * 0.4; if (!flag.visible && castle.built >= STAGES && castle.done()) { flag.visible = true; playRebirth(); sparkle(flag.position, GOLD, 30); }
-            for (let i = flying.length - 1; i >= 0; i--) { const o = flying[i]; o.t += dt; const k = Math.min(1, o.t / o.time); _v.copy(o.m.position); o.m.position.lerpVectors(o.from, o.at, k).y += o.height * 4 * k * (1 - k); o.m.rotation.x += 0.2 * dt; if (k < 1) continue; flying.splice(i, 1); if (o.m.userData.kept) o.m.visible = false; else scene.remove(o.m); o.onLand?.(o.at); }
+            thrown.step(dt);
             if (machine.form === 'machine') idle(dt, s);
         },
     };
@@ -130,50 +128,16 @@ export function createCafe(scene) {
         b.body.position.x = seized * Math.sin(t * 0.9) * 1.6; b.body.rotation.z = seized * Math.sin(t * 0.7) * 0.008; b.lamps(seized > 0.5 && Math.sin(t * 0.2) > 0 ? 0xff3a2a : 0xffb04a);
         crew.forEach((a, i) => { if (!a.root.visible) return; const [x] = a.root.userData.home, w = t * (0.4 + i * 0.1); a.root.position.x = x + Math.sin(w * 0.05) * 34; a.root.rotation.set(i === 2 ? -0.5 : 0, Math.cos(w * 0.05) > 0 ? 1.4 : -1.4, 0); a.step(w * 1.4); if (Math.random() < 0.16 * dt) { a.root.getWorldPosition(_v); for (let k = 0; k < 3; k++) emit(SPARK, _v.x, _v.y + 6, _v.z - 10, { vx: rnd(-50, 50), vy: rnd(20, 80), vz: rnd(-60, 10), g: 180, life: 0.6, s0: 2, s1: 0.8, color: [0.6, 0.85, 1], glow: 1 }); emit(GLOW, _v.x, _v.y + 4, _v.z - 10, { life: 0.12, s0: 10, s1: 20, color: [0.6, 0.85, 1], glow: 1 }); } });
     }
-    room.shop = createShop(room); return room;
+    room.shop = shopOf(room); return room;
 }
 
 // --- Turrets for sugar --------------------------------------------------------------------------------------------------------------------
-export const PRICE = Object.freeze({ gun: 30, freeze: 25, bomb: 45, more: 35 });
-const KINDS = ['gun', 'freeze', 'bomb'], REACH = { gun: 260, freeze: 175, bomb: 330 }, EVERY = { gun: 13, freeze: 58, bomb: 150 }, SAID = { gun: ['The grinder is up', 'It fires beans at whatever comes near'], freeze: ['The shaker is up', 'What it hits goes slow for a while'], bomb: ['The moka pot is up', 'It lobs hot coffee into the thick of them'] };
-const damage = (list, n) => { const hits = beginHits('missile', { remote: true }); for (const u of list) hits.damage(u, n); hits.finish(); };
-function createShop(room) {
-    const { scene, solids } = room, spots = PADS.map(({ x, z, turn }) => {
-        const mark = M.chalk(); mark.position.copy(V([x, 1.4, z])); scene.add(mark); const at = V([x, 0, z]);
-        const tag = (kind, a) => { const m = M.plate(kind, PRICE[kind]); m.position.set(x + Math.sin(a) * PLATE.out, F + 1.8, z + Math.cos(a) * PLATE.out); m.scale.setScalar(PLATE.r); m.visible = false; scene.add(m); return { kind, mesh: m, dwell: 0 }; };
-        return { at, mark, turn, tags: KINDS.map((k, i) => tag(k, turn + (i - 1) * 1.15)), more: tag('more', turn), turret: null, kind: null, level: 0, wait: 0, heat: 0, solid: { k: 'cyl', id: `turret.${x}`, cx: x, cz: z, r: 19, y0: F, y1: F + 44, m: 2 } };
-    });
-    function build(o, kind, level = 1) { if (o.turret) scene.remove(o.turret.root); o.kind = kind; o.level = level; o.turret = kind ? M.turret(kind) : null; if (!kind) { solids.remove(o.solid); return; } o.turret.root.position.copy(o.at); o.turret.root.scale.setScalar(level > 1 ? 1.3 : 1.08); scene.add(o.turret.root); solids.add(o.solid); }
-    const best = (o, foes, reach) => { let u = null, d = reach; for (const f of foes) if (f.hp > 0 && (f.isBoss || !f.userData.decoy)) { const q = flat(f.group.position, o.at) - (f.isBoss ? 60 : 0) + (o.kind === 'freeze' && f.cold > 0 ? 120 : 0); if (q < d) { d = q; u = f; } } return u; };
-    function work(o, dt, foes) {
-        const { head, barrel, muzzle } = o.turret, strong = o.level > 1 ? 1.7 : 1, u = best(o, foes, REACH[o.kind] * (o.level > 1 ? 1.15 : 1)); o.wait -= dt; o.heat = Math.max(0, o.heat - 0.08 * dt); barrel.position.z = -4 * o.heat;
-        if (!u) { head.rotation.y += Math.sin(o.at.x + performance.now() / 1500) * 0.006 * dt; return; }
-        const g = u.group.position, y = g.y + (u.aimUp ?? 12), d = flat(g, o.at), off = wrap(Math.atan2(g.x - o.at.x, g.z - o.at.z) - head.rotation.y); head.rotation.y += Math.max(-0.09 * dt, Math.min(0.09 * dt, off)); barrel.rotation.x = o.kind === 'bomb' ? 0.55 : -Math.atan2(y - o.at.y - head.position.y, d);
-        if (o.wait > 0 || Math.abs(off) > 0.2) return;
-        o.wait = EVERY[o.kind] * (o.kind === 'gun' ? 1 : rnd(0.9, 1.1)); o.heat = 1; barrel.updateWorldMatrix(true, false); _v.set(...muzzle).applyMatrix4(barrel.matrixWorld);
-        const part = u.part?.() ?? u, share = strong * (u.isBoss ? 0.2 : 1); // (a boss is the tank's business)
-        if (o.kind === 'gun') { emit(GLOW, _v.x, _v.y, _v.z, { life: 0.08, s0: 5, s1: 9, color: GOLD, glow: 1 }); room.fire(_v, _w.set(g.x + rnd(-6, 6), y, g.z + rnd(-6, 6)), { mesh: room.bean(), time: 4 + d / 24, onLand: () => { if (part.hp > 0) damage([part], 8 * share); } }); if (Math.random() < 0.4) _playToyGun('cork'); }
-        if (o.kind === 'freeze') { for (let i = 0; i < 16; i++) { const a = head.rotation.y + rnd(-0.4, 0.4), v = rnd(120, 300); emit(PUFF, _v.x, _v.y, _v.z, { vx: Math.sin(a) * v, vy: rnd(-20, 24), vz: Math.cos(a) * v, drag: 1.7, life: 0.9, s0: 3, s1: 20, color: FROST, a: 0.5 }); } const cold = foes.filter(f => f.hp > 0 && flat(f.group.position, o.at) < REACH.freeze * 1.1 && Math.abs(wrap(Math.atan2(f.group.position.x - o.at.x, f.group.position.z - o.at.z) - head.rotation.y)) < 0.55); for (const f of cold) f.cold = 170 * strong; damage(cold.filter(f => !f.isBoss), 6 * strong); }
-        if (o.kind === 'bomb') { const m = M.blob(); m.scale.setScalar(7 * (o.level > 1 ? 1.25 : 1)); const time = 46 + d * 0.06, lead = u.speedNow ?? 0; _w.set(g.x + Math.sin(u.group.rotation.y) * lead * time, F + 4, g.z + Math.cos(u.group.rotation.y) * lead * time); emit(PUFF, _v.x, _v.y, _v.z, { vy: 20, life: 0.8, s0: 5, s1: 16, color: STEAM, a: 0.5 }); room.fire(_v, _w, { mesh: m, time, height: 60 + d * 0.2, onLand: at => { createExplosion(at, 1.1); burst(at, 14, { v: 90, up: 40, s0: 4, s1: 12, color: BROWN, a: 0.8 }); damage(foes.filter(f => f.hp > 0 && !f.isBoss && shapeHits(f.group, at, 58)), 75 * strong); if (u.isBoss && part.hp > 0 && flat(u.group.position, at) < 90) damage([part], 75 * share); } }); }
-    }
-    const shop = {
-        spots, open: false, get kinds() { return spots.filter(o => o.kind).length; }, bought: null,
-        step(dt, s, foes) {
-            for (const o of spots) {
-                o.mark.visible = !o.kind; if (o.turret) work(o, dt, foes);
-                for (const tag of [...o.tags, o.more]) {
-                    const forNow = tag === o.more ? !!o.kind && o.level < 2 : !o.kind, m = tag.mesh, price = PRICE[tag.kind], can = room.sugar >= price; m.visible = forNow && shop.open; if (!m.visible) { tag.dwell = 0; continue; }
-                    m.material.opacity = can ? 1 : 0.38; const on = can && vehicle() === tank && !state._playerDown && Math.hypot(tank.drive.x - m.position.x, tank.drive.z - m.position.z) < PLATE.r + 5;
-                    tag.dwell = on ? tag.dwell + s : 0; m.scale.setScalar(PLATE.r * (on ? 1.18 - 0.25 * tag.dwell : 1)); m.material.emissiveIntensity = on ? 0.9 : 0.35; if (tag.dwell < 0.55) continue;
-                    room.sugar -= price; tag.dwell = 0; const kind = tag === o.more ? o.kind : tag.kind; build(o, kind, tag === o.more ? 2 : 1); o.wait = 20; sparkle(_v.copy(o.at).setY(F + 30), GOLD, 30); playRebirth(); banner(...(tag === o.more ? ['A stronger one', 'It reaches farther, too'] : SAID[kind])); shop.bought?.(kind); break;
-                }
-            }
-        },
-        save: () => ({ sugar: room.sugar, spots: spots.map(o => [o.kind, o.level]) }), load(k) { room.sugar = k.sugar; spots.forEach((o, i) => build(o, ...k.spots[i])); },
-        build(i, kind, level) { build(spots[i], kind, level); }, near: (g, r) => spots.find(o => o.kind && flat(g, o.at) < r),
-    };
-    return shop;
-}
+export { PRICE };
+const REACH = { gun: 310, freeze: 210, bomb: 390 }, SAID = { gun: ['The grinder is up', 'It fires beans at whatever comes near'], freeze: ['The shaker is up', 'What it hits goes slow for a while'], bomb: ['The moka pot is up', 'It lobs hot coffee into the thick of them'] };
+const shopOf = room => createShop({
+    scene: room.scene, solids: room.solids, fire: room.fire, purse: { get left() { return room.sugar; }, set left(n) { room.sugar = n; } }, pads: PADS, plate: PLATE, reach: REACH, said: SAID,
+    looks: { turret: M.turret, coin: M.lump, shot: room.bean, bomb: M.blob, splash: BROWN, smoke: STEAM, cold: FROST },
+});
 
 // --- Sugar monsters --------------------------------------------------------------------------------------------------------------------------
 /** Where each of the sixteen sits on the monster, in cubes: [x, y, z, limb]; limbs swing about their upper end. */
@@ -187,12 +151,12 @@ export function spawnCube(room, { bowl, onKill, onDissolve, i = 0 }) {
         const s = dt / TARGET_FPS, p = plane.position; clock += s; t += dt; let speed = 0, heading = group.rotation.y;
         if (mode === 'rise' && clock > 1.1) { mode = 'run'; clock = 0; }
         else if (mode === 'run') {
-            const d = flat(g, bowl.at); heading = Math.atan2(bowl.at.x - g.x, bowl.at.z - g.z); speed = u.cold > 0 ? 0.35 : 0.62; if (d < 74) { mode = 'leap'; clock = 0; jump = g.clone(); }
+            const d = flat(g, bowl.at); heading = Math.atan2(bowl.at.x - g.x, bowl.at.z - g.z); speed = u.cold > 0 ? 0.42 : 0.74; if (d < 74) { mode = 'leap'; clock = 0; jump = g.clone(); }
             if ((wait -= dt) < 0) { wait = 150 + rnd(0, 90); _v.copy(g).y += 62; if (sees(_v, 320)) shoot(_v, aimPoint(_v, 1.5), { speed: 1.5, damage: 6, spread: 0.06, toy: 'lump' }); }
         } else if (mode === 'leap') { const k = Math.min(1, clock / 0.75); g.x = jump.x + (bowl.at.x - jump.x) * k; g.z = jump.z + (bowl.at.z - jump.z) * k; g.y = F + 95 * 4 * k * (1 - k) + 10 * k; if (k >= 1) { mode = 'soak'; clock = 0; playGlass(0.25); burst(_v.copy(bowl.at).setY(F + 34), 26, { v: 80, up: 70, s0: 3, s1: 8, color: BROWN, a: 0.85 }); } }
         else if (mode === 'soak') { brown = Math.min(1, clock / 1.2); g.y = F + 10 - 26 * Math.sin(Math.min(1, clock / 1.4) * Math.PI); if (clock > 1.5) { mode = 'rage'; clock = 0; u.hp = u.maxHp = 160; u.label.sprite.visible = true; bowl.taken = null; bowl.coffee.position.y = -4; banner('CAFFEINE!', 'It is in a rage, but not for long: coffee dissolves sugar'); playBossRoar(); const a = Math.atan2(p.x - g.x, p.z - g.z); jump = { x: g.x, z: g.z, a }; } }
         else if (mode === 'rage') {
-            if (clock < 0.6) { const k = clock / 0.6; g.x = jump.x + Math.sin(jump.a) * 72 * k; g.z = jump.z + Math.cos(jump.a) * 72 * k; g.y = F + 60 * 4 * k * (1 - k); } else { g.y = F; const d = Math.hypot(p.x - g.x, p.z - g.z); heading = Math.atan2(p.x - g.x, p.z - g.z); speed = state._playerDown ? 0 : d > 36 ? 1.3 : 0; if (d < 48 && t - hitAt > 48) { hitAt = t; hurt(11, g); shove((p.x - g.x) / Math.max(8, d) * 3.2, (p.z - g.z) / Math.max(8, d) * 3.2); _playKeyClick(); } }
+            if (clock < 0.6) { const k = clock / 0.6; g.x = jump.x + Math.sin(jump.a) * 72 * k; g.z = jump.z + Math.cos(jump.a) * 72 * k; g.y = F + 60 * 4 * k * (1 - k); } else { g.y = F; const d = Math.hypot(p.x - g.x, p.z - g.z); heading = Math.atan2(p.x - g.x, p.z - g.z); speed = state._playerDown ? 0 : d > 36 ? 1.4 : 0; if (d < 48 && t - hitAt > 48) { hitAt = t; hurt(11, g); shove((p.x - g.x) / Math.max(8, d) * 3.2, (p.z - g.z) / Math.max(8, d) * 3.2); _playKeyClick(); } }
             size = near(size, 1.28, 0.02 * dt); if (Math.random() < 0.3 * dt) emit(PUFF, g.x + rnd(-16, 16), g.y + rnd(40, 100), g.z + rnd(-10, 10), { vy: 30, life: 0.8, s0: 4, s1: 15, color: STEAM, a: 0.4 });
             if (clock > RAGE) { mode = 'melt'; clock = 0; u.userData.decoy = true; } else if (clock > RAGE - HOLD && Math.random() < 0.4 * dt) emit(PUFF, g.x + rnd(-14, 14), g.y + rnd(10, 60), g.z, { vy: -20, life: 0.6, s0: 3, s1: 6, color: BROWN, a: 0.8 });
         } else if (mode === 'melt') { size = 1.28 * (1 - ease(Math.min(1, clock / 1.6))); if (clock > 1.6) { for (let k = 0; k < 14; k++) emit(PUFF, g.x + rnd(-24, 24), F + 3, g.z + rnd(-24, 24), { vy: 5, life: 1.2, s0: 5, s1: 14, color: BROWN, a: 0.7 }); u.drop(); u.hp = 0; destroyAirUnit(u, { reward: false }); group.visible = false; onDissolve?.(u); return; } }
@@ -218,7 +182,7 @@ export function spawnCube(room, { bowl, onKill, onDissolve, i = 0 }) {
 const UP = new THREE.Vector3(0, 1, 0);
 
 // --- Ants --------------------------------------------------------------------------------------------------------------------------------------
-export const ANT = Object.freeze({ worker: { name: 'Ant', hp: 40, speed: 0.62, bite: 1.5, pays: 4, color: '#ff8a4a', tall: 40 }, soldier: { name: 'Soldier ant', hp: 170, speed: 0.4, bite: 0.9, pays: 10, color: '#ff4a3a', tall: 58 } });
+export const ANT = Object.freeze({ worker: { name: 'Ant', hp: 40, speed: 0.8, bite: 1.5, pays: 4, color: '#ff8a4a', tall: 40 }, soldier: { name: 'Soldier ant', hp: 170, speed: 0.52, bite: 0.9, pays: 10, color: '#ff4a3a', tall: 58 } });
 export function spawnAnt(room, kind, lane, { from = null, onLost = null } = {}) {
     const A = ANT[kind], m = M.ant(kind), group = m.root, g = group.position, path = LANES[lane].map(([x, z]) => [x, z]), slip = rnd(-15, 15); let i = 1, way = rnd(0, 9), gnaw = 0, nip = 0, seat = null, tinted = 0;
     if (from) { path[0] = [from.x, from.z]; while (path.length > 2 && path[1][1] > from.z - 20) path.splice(1, 1); } g.copy(V([path[0][0], 0, path[0][1]])); group.rotation.y = Math.atan2(path[1][0] - g.x, path[1][1] - g.z);

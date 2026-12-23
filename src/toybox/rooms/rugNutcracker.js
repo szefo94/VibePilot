@@ -26,6 +26,12 @@ const _v = new THREE.Vector3(), _from = new THREE.Vector3(), rnd = (a, b) => a +
 ownShot('walnut', { r: 6, make: walnut });
 const bigNut = () => { const m = walnut(); m.scale.setScalar(9); return m; };
 
+/** The Nutcracker as he stands at the end of the town before his stage (toybox/waiting.js). */
+export function nutcrackerFigure() {
+    const m = nutcracker(), drum = nutDrum(), key = nutKey(); drum.position.set(0, 26, 36); drum.rotation.x = 0.35; key.position.set(0, 38, -24); m.body.add(drum, key);
+    m.arms.forEach((a, k) => { a.rotation.set(-0.95, 0, k ? -0.3 : 0.3); }); return m.root;
+}
+
 export function spawnNutcracker(rug) {
     const m = nutcracker(), group = m.root, g = group.position, drum = nutDrum(); drum.position.set(0, 26, 36); drum.rotation.x = 0.35; m.body.add(drum); g.set(0, F, 110); group.rotation.y = Math.PI;
     let t = 0, clock = 0, step = 0, open = 0, wants = 0, bites = 0, wait = 150, beat = 0, leap = null, sway = 0, gone = false, arrived = false, hitAt = -999;

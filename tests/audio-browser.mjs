@@ -24,8 +24,8 @@ async function checks() {
     const page = await (await browser.newContext({ viewport: { width: 900, height: 600 } })).newPage(), errors = [];
     page.on('pageerror', e => errors.push(e.message)); page.setDefaultTimeout(90000);
     await page.goto(url('index.html?autostart&seed=5&invulnerable'));
-    const status = () => page.evaluate(async () => (await import('./src/audio/director.js'))._soundDebug.status());
-    const until = async (fn, ms = 40000) => { let s; for (const end = Date.now() + ms; Date.now() < end; await page.waitForTimeout(200)) { s = await status(); if (fn(s)) return s; } return null; };
+    const status = (on = page) => on.evaluate(async () => (await import('./src/audio/director.js'))._soundDebug.status());
+    const until = async (fn, on = page, ms = 40000) => { let s; for (const end = Date.now() + ms; Date.now() < end; await on.waitForTimeout(200)) { s = await status(on); if (fn(s)) return s; } return null; };
     const silent = await status();
     check('silentBeforeAGesture', silent.song === undefined, silent);
     await page.keyboard.press('Shift');
@@ -49,6 +49,18 @@ async function checks() {
     await page.evaluate(async () => { (await import('./src/game/gameOver.js')).triggerGameOver({ victory: true }); });
     check('victoryIsPlayed', await until(s => s.section === 'win'), await status());
     check('thenTheMenuMusic', await until(s => s.section === 'menu'), await status());
+    await page.close();
+    // A place's own variants: under water in the lake, and a boss that has a song to himself
+    let place = null;
+    const songIn = async (query, kind) => { // a page of its own each time: a place's scene is heavy
+        await place?.close(); place = await (await browser.newContext({ viewport: { width: 480, height: 320 } })).newPage(); place.on('pageerror', e => errors.push(e.message)); place.setDefaultTimeout(90000);
+        await place.goto(url(`index.html?${query}&autostart&seed=5&invulnerable`)); await place.keyboard.press('Shift');
+        if (kind) await place.evaluate(async k => { const B = await import('./src/entities/bosses.js'); B.setRemoteBossStatus(() => ({ kind: k, name: 'x', title: 'x', color: '#fff', hp: 90, maxHp: 100, enraged: false, phase: 'fight', position: new THREE.Vector3() })); }, kind);
+    };
+    for (const [query, kind, song, section] of [['toybox=lake', null, 'lake', 'under'], ['toybox=deep', null, 'deep', 'fly'], ['toybox=christmas', 'general', 'christmas', 'boss_general'], ['toybox=christmas', 'cat', 'christmas', 'boss'], ['toybox=rug', 'nutcracker', 'rug', 'boss_nutcracker']]) {
+        await songIn(query, kind);
+        check(`${query}${kind ? ` against ${kind}` : ''} plays ${section}`, await until(s => s.song === song && s.section === section && s.notes > 12, place), await status(place));
+    }
     check('noErrors', errors.length === 0, errors);
 }
 
@@ -66,7 +78,7 @@ async function record() {
     // The music, offline: each entry is a list of [section, level, bars] played one after the other
     const TOUR = [['fly', 0, 8], ['fly', 1, 16], ['fly', 2, 8], ['boss', 1, 8], ['boss', 2, 8], ['win', 2, 4]];
     const LISTS = { 'islands-menu': [['menu', 1, 16]], 'islands-flight': [['fly', 0, 8], ['fly', 1, 8], ['fly', 1, 16]], 'islands-fight': [['fight', 2, 32]], 'islands-boss': [['boss', 1, 16], ['boss', 2, 8], ['win', 2, 4]],
-        room: TOUR, sandbox: TOUR, playground: TOUR, gamer: TOUR, bathroom: TOUR, attic: TOUR, workshop: TOUR, kitchen: TOUR, treehouse: TOUR, classroom: TOUR, fort: TOUR, garden: TOUR, planetarium: TOUR, christmas: TOUR, lake: TOUR, deep: TOUR, rug: TOUR };
+        room: TOUR, sandbox: TOUR, playground: TOUR, gamer: TOUR, bathroom: TOUR, attic: TOUR, workshop: TOUR, kitchen: TOUR, treehouse: TOUR, classroom: TOUR, fort: TOUR, garden: TOUR, planetarium: TOUR, christmas: TOUR, lake: [['under', 1, 16], ['under', 2, 4], ...TOUR], deep: TOUR, rug: TOUR, cafe: TOUR, 'christmas-general': [['boss_general', 1, 16], ['boss_general', 2, 16]], 'rug-nutcracker': [['boss_nutcracker', 1, 16], ['boss_nutcracker', 2, 16]] };
     for (const [name, list] of Object.entries(LISTS)) if (chosen(name)) await save(`music-${name}`, await page.evaluate(async ([song, list]) => {
         const { createPlayer, kit } = await import('./src/audio/player.js'), { SONGS } = await import('./src/audio/songs.js'), S = await import('./src/audio/samples.js'), { buildDesk } = await import('./src/audio/mixer.js');
         const secs = list.map(([s, , bars]) => { const { bpm, steps = 16 } = SONGS[song][s]; return bars * steps * 15 / bpm; }), notes = list.flatMap(([s]) => kit(song, s)).concat([['crash', 0]]);

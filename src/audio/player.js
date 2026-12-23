@@ -68,8 +68,8 @@ export function createPlayer(context, out) {
         const full = s.buffer.duration / s.rate;
         let end = full;
         if (inst.zones && !inst.ring) { // held as long as it is written, then let go
-            const hold = Math.min(full - 0.03, e.len * stepS * 0.96), release = e.len > 8 ? 0.35 : 0.07;
-            if (hold + release < full) { g.gain.setValueAtTime(e.vel, t + hold); g.gain.linearRampToValueAtTime(0, t + hold + release); end = hold + release; }
+            const hold = Math.min(full - 0.03, e.len * stepS * 0.96), release = Math.min(full - hold, e.part.rel ?? (e.len > 8 ? 0.35 : 0.07));
+            if (hold + release < full || e.part.rel) { g.gain.setValueAtTime(e.vel, t + hold); g.gain.linearRampToValueAtTime(0, t + hold + release); end = hold + release; }
         }
         src.connect(g); g.connect(strip(e.part)); src.start(t); src.stop(t + end);
         src.onended = () => g.disconnect();
@@ -81,7 +81,7 @@ export function createPlayer(context, out) {
         echo.delayTime.setTargetAtTime(60 / now.score.bpm * 0.75, time, 0.05);
         if (marked) note({ name: 'crash', midi: 0, vel: 0.34, len: 1, part: { rev: 0.4 } }, time, 0);
     }
-    const mark = section => section === 'fight' || section === 'boss';
+    const mark = section => section === 'fight' || section.startsWith('boss');
 
     return {
         bus,

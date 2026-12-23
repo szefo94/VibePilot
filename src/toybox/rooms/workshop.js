@@ -15,7 +15,7 @@ import { STAGES } from '../stages.js';
 import { trigger } from '../triggers.js';
 import { buildWorkshop } from './workshopLook.js';
 import { LINE, SHOP, WORKSHOP as map } from './workshopMap.js';
-import { createShop, spawnDrill, spawnNuts } from './workshopPlay.js';
+import { createShop, drillFigure, spawnDrill, spawnNuts } from './workshopPlay.js';
 
 const V = ([x, y, z], up = 0) => new THREE.Vector3(x, groundLevel + y + up, z);
 /** A trigger as the pointer and the scripted pilot see a target. */
@@ -65,6 +65,6 @@ function boss(stage, tools) {
 
 export default {
     map, build: buildWorkshop, stages: { charge, convoy, boss },
-    bosses: { drill: { name: 'THE DRILLER', title: 'eighteen volts of bad temper', make: () => (current.drill = spawnDrill(current)) } },
+    bosses: { drill: { name: 'THE DRILLER', title: 'eighteen volts of bad temper', make: () => (current.drill = spawnDrill(current)), figure: drillFigure } },
     step(dt, s, run) { shopOf(run).step(s); },
 };

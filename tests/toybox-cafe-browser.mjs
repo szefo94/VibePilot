@@ -40,18 +40,18 @@ async function rules() {
     let page = await open();
     const cubes = await page.evaluate(() => {
         B.T.skip(); const C = B.T.run.room.cafe; B.until(() => B.T.units().some(u => u.mode === 'run'), 8); const u = B.T.units().find(o => o.mode === 'run'); B.hit(u, 999); const paid = C.sugar; B.run(5); const lot = C.castle.built;
-        B.put(-600, -500); const raged = B.until(() => B.T.units().some(o => o.mode === 'rage'), 40), before = C.castle.built; const melted = B.until(() => B.T.stage().melted() > 0, 30); return { paid, lot, raged, melted, before, after: C.castle.built };
+        B.put(-840, -560); const raged = B.until(() => B.T.units().some(o => o.mode === 'rage'), 40), before = C.castle.built; const melted = B.until(() => B.T.stage().melted() > 0, 30); return { paid, lot, raged, melted, before, after: C.castle.built };
     });
     check('sugar monsters: a dead one builds a lot of the castle and pays; an enraged one dissolves and leaves nothing', cubes.paid === 16 && cubes.lot === 1 && cubes.raged && cubes.melted && cubes.after === cubes.before, cubes);
     const ants = await page.evaluate(() => {
         B.T.skip(); const C = B.T.run.room.cafe, had = C.sugar, tag = C.shop.spots[0].tags[0].mesh.position, points = B.T.result().points; B.run(1); B.put(tag.x, tag.z); B.run(1.2); const bought = [C.shop.spots[0].kind, had - C.sugar]; C.shop.build(0, null); C.sugar = 5; B.put(tag.x, tag.z); B.run(1.2); const poor = C.shop.spots[0].kind;
-        B.put(-600, -600); const lost = B.until(() => B.T.run.lost, 70), left = C.castle.left; B.run(4); return { bought, poor, lost: !!lost, left, again: [B.T.run.task, C.castle.left, C.sugar === had, B.T.run.losses], fewer: points - B.T.result().points };
+        B.put(-840, -560); const lost = B.until(() => B.T.run.lost, 70), left = C.castle.left; B.run(4); return { bought, poor, lost: !!lost, left, again: [B.T.run.task, C.castle.left, C.sugar === had, B.T.run.losses], fewer: points - B.T.result().points };
     });
     check('ants: a turret costs sugar; whoever does nothing loses the castle, and begins the stage again', ants.bought[0] && ants.bought[1] >= 25 && ants.poor === null && ants.lost && ants.left === 0 && ants.again.join() === '2,1,true,1' && ants.fewer > 0, ants); await page.context().close();
     page = await open();
     const boss = await page.evaluate(() => {
-        B.T.skip(); B.T.skip(); B.T.skip(); B.run(5); const b = B.T.boss(), was = b.unit.hp; B.hit(b.unit, 60); const armour = b.unit.hp === was, from = b.left(); B.put(-600, -600); B.run(8); const nearer = b.left() < from;
-        B.hit(b.knees[0].unit, 999); b._near(-245); const lost = !!B.until(() => B.T.run.lost, 5); B.run(4); const again = [b.scene(), b.knees[0].alive, b.left() > 0.9]; B.hit(b.knees[1].unit, 999); B.run(3); const ant = b.scene(), at = b.left(); b._near(0); B.run(0.2); const close = b.left(); B.hit(b.glass[0].unit, 999); B.run(2); const thrown = b.left() - close;
+        B.T.skip(); B.T.skip(); B.T.skip(); B.run(5); const b = B.T.boss(), was = b.unit.hp; B.hit(b.unit, 60); const armour = b.unit.hp === was, from = b.left(); B.put(-840, -560); B.run(8); const nearer = b.left() < from;
+        B.hit(b.knees[0].unit, 999); b._near(-442); const lost = !!B.until(() => B.T.run.lost, 5); B.run(4); const again = [b.scene(), b.knees[0].alive, b.left() > 0.9]; B.hit(b.knees[1].unit, 999); B.run(3); const ant = b.scene(), at = b.left(); b._near(0); B.run(0.2); const close = b.left(); B.hit(b.glass[0].unit, 999); B.run(2); const thrown = b.left() - close;
         for (const c of b.glass) B.hit(c.unit, 999); B.run(1); const jet = [b.scene(), B.vehicle() === null, B.plane.position.y > 150]; const core = b.unit.hp; B.hit(b.unit, 60); const shut = b.unit.hp === core; for (const c of b.cuffs) B.hit(c.unit, 999); B.run(0.5); B.hit(b.unit, 9999); B.run(4); return { armour, nearer, lost, again, ant, at, thrown, jet, shut, done: B.T.run.done };
     });
     check('Barista: he walks to the castle and can win; legs, ant, android; each scientist throws him back; the jet for the end', boss.armour && boss.nearer && boss.lost && boss.again.join() === 'coffee,false,true' && boss.ant === 'ant' && boss.thrown > 0.15 && boss.jet.join() === 'android,true,true' && boss.shut && boss.done, boss); await page.context().close();

@@ -64,7 +64,7 @@ function muzzle(o, d) {
 }
 /**
  * The turret is the pilot's with the arrows, the mouse or the right stick, and then it stays where it is put, riding on the hull.
- * On a phone, and after ALONE frames of driving on without a hand on it, it goes after the nearest thing worth a shell, else ahead.
+ * Until then, and after ALONE frames of driving on without a hand on it, it goes after the nearest thing worth a shell, else ahead.
  */
 const ALONE = 240, WAKE = 0.035; // WAKE: a real movement of the mouse, not a knock
 function steerTurret(input, dt) {
@@ -247,7 +247,7 @@ export const tank = {
     ammo: { gun: { max: 5, reload: 80 }, missile: { max: 2, reload: 260 }, bomb: { max: 3, reload: 420 }, flare: { max: 1, reload: 170 } },
     names: { gun: 'SHELL', missile: 'MORTAR', bomb: 'MINE', flare: 'SPRING' },
     keys: [['throttleUp throttleDown', 'Forward / backward'], ['yawLeft yawRight', 'Turn left / right'], ['rollLeft rollRight', 'Turret left / right (or the mouse)'], ['fire', 'Shell: bounces off a wall once'], ['missile', 'Mortar: over walls, into the ring'], ['pitchUp pitchDown', 'Mortar ring farther / nearer'], ['flares', 'Spring: leap and ram'], ['bomb', 'Mine, laid behind you']],
-    touchHint: ['Stick: drive and turn', 'The turret aims by itself', 'MORTAR: over walls, into the ring', 'SPRING: leap and ram'], padHint: ['Left stick: drive and turn', 'Right stick: turret and mortar ring'],
+    touchHint: ['Stick: drive and turn', 'The turret aims by itself, or drag on the right', 'MORTAR: over walls, into the ring', 'SPRING: leap and ram'], padHint: ['Left stick: drive and turn', 'Right stick: turret and mortar ring'],
     labels: { shoot: 'SHELL', missile: 'MORTAR', bomb: 'MINE', flare: 'SPRING' },
     sound: { wave: 'square', hz: [44, 88], cut: [180, 620], beat: [9, 26], depth: 0.8, gain: [0.012, 0.04] },
     debris: [0x5f7a3a, 0x43572a, 0xd8552b, 0xdcae52, 0x2a2e35, 0xf5ead0],

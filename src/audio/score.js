@@ -3,7 +3,7 @@
  * An event: { step, len (steps), name, midi, vel, part }. Pure: tests/audio.mjs checks every song through it.
  */
 const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
-const QUALITY = { '': [0, 4, 7], m: [0, 3, 7], 7: [0, 4, 7, 10], maj7: [0, 4, 7, 11], m7: [0, 3, 7, 10], sus4: [0, 5, 7] };
+const QUALITY = { '': [0, 4, 7], m: [0, 3, 7], 7: [0, 4, 7, 10], maj7: [0, 4, 7, 11], m7: [0, 3, 7, 10], sus4: [0, 5, 7], 5: [0, 7] };
 const pitchClass = name => (PC[name[0]] + (name[1] === '#' ? 1 : name[1] === 'b' ? 11 : 0)) % 12;
 export function chordOf(name) {
     const [, root, quality] = /^([A-G][#b]?)(.*)$/.exec(name), base = pitchClass(root);

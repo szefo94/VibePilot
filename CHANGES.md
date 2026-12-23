@@ -2,6 +2,48 @@
 
 ## [Unreleased]
 
+### Phone: controls of their own for every craft
+- **Each vehicle has a layout made for it** (`src/controls/touchLayouts.js`), in a colour of its own. The left thumb always does what W A S D do, the right one what the arrows do. Tank and boat: a drag anywhere on the right, or on the held gun, aims; let alone, the gun aims itself. Helicopter: a second stick climbs, sinks and banks. Submarine: a lever for the engine that stays where it is put, astern included (which a phone could not do before).
+- **The left stick comes to the thumb:** it is wherever the thumb lands on the left side, and follows one that drags too far.
+- **The plane:** the gun lies under the thumb and the rest round it. BRAKE is new. A thumb that holds the gun may slide on to BOOST or BRAKE, and the gun goes on firing.
+- **Buttons have pictures, their rounds and a ring** that fills while they reload, so the ammunition panel is gone from phones, and the mission line moves up to the edge.
+- The presets (Tilt, Pro wheels, Hybrid) are the plane's; a vehicle takes only their sensitivity, size and opacity.
+- **Full screen on an iPhone:** Share → Add to Home Screen opens the game without the browser's bars (`manifest.json`, icons).
+- `npm run serve:phone` serves the game to a phone in the same Wi-Fi and prints the address. `npm run test:touch`: real fingers on every craft.
+
+### Music: every climate has its own
+- **Sandbox:** a caravan in the Middle Eastern mode Hijaz, for oud, ney and goblet drum (`src/audio/desertSong.js`).
+- **Water:** in the lake's submarine a calm song of bubbles (section `under`); once the boat is on the water the barcarole comes back. The deep has a night of its own: a sonar that listens, a slow sea and a music box far down.
+- **Space** (fort, garden, planetarium): ambient, wide and a little sad, without drums until there is a fight. The garden plays the bottles' five notes.
+- **Haunted gentry** (`src/audio/hauntedSongs.js`): a merry, slightly creepy waltz for the attic, with harpsichord, pipe organ, fiddle and choir for Count Brolly. In the same manner: Madame Lantern and Professor Glove, Professor Nova at the organ, and the Nutcracker.
+- **Playground:** an old, holy forest: a lone voice, choir and harp in flight, horns and war drums against the boss (`src/audio/ancientSongs.js`).
+- **Tree house:** a wood at dusk, for reed flute, harp and a far voice. **Restaurant:** a golden, elegant court (the Barista keeps his tango). **General Nut:** a frozen throne, with a low choir and a mourning horn. **The Driller:** a dark temple, with hand drums, low voices and a wail.
+- A boss can have a song to himself (`boss_<kind>` in a place's song). New instruments: oud, ney, goblet drum, riq, harpsichord, pipe organ, violin, theremin, glass, sonar and more, all computed (`src/audio/synth.js`). All melodies are original.
+- In the lake's submarine bubbles are heard instead of birds.
+
+### Toybox: More room in the brick restaurant
+- **The hall is a third wider, almost half as long again, and higher:** 1920 by 2000 units, 780 high (was 1440 by 1360, 660).
+- **The barman can stand behind his counter:** the walk is 210 units wide (was 30), and open at its west end.
+- **Furniture people fit on:** round tables 300 across (was 190), chair seats 112 (was 62), booth benches 330 by 120 (was 230 by 62) at a table of 290 by 170. A third round table and two bar stools are new.
+- **Lamps:** wide copper domes on long wires, each at its own height, bright inside, with a pool of warm light below; two more over the counter.
+- **Windows:** tall arches set deep in the brick, thin black steel with a fan of panes on top, pale daylight that falls over the boards, plants on the sills. The room is dimmer and less orange for it.
+- Routes, pace of ants and Barista, reach of the turrets, star targets and time limits (ten minutes for the first star lost) follow the longer ways.
+
+### Toybox: The sandbox gets a tank, a siege and a wall that falls
+- **The convoy is stopped by tank now.** The trucks carry seashells; they lie about where a truck was stopped, and the tank picks them up.
+- **Hold the castle** (new): tin soldiers come over the frame on two planks and out of the drain pipe, and haul down the flag in the yard. Seashells buy turrets on five spots: a juice carton that spits cherry stones, a watering can that slows, a catapult out of a spade. A drummer makes those near him march faster, a grenadier pulls like three. The flag goes up again when nobody pulls; all the way down, this stage is lost and begins again.
+- **Then the west wall falls**, to the digger or to the mole's tunnel, and the boss is fought by plane before the hole in it. The turrets stay and help a little.
+- An additional task, where one is drawn, now comes first, so the plane is left and entered once. The sandbox has a time limit of its own (six minutes for the first star lost).
+- The turret shop is out of the restaurant and shared (`src/toybox/turretShop.js`); the restaurant plays as before.
+- `npm run test:toybox-sandbox`: a scripted driver and pilot from the convoy to either boss, and the rules of shells, turrets, flag, losing and wall.
+
+### Toybox: the bosses are there from the start, and things stand where they should
+- **Eleven bosses no longer come out of nothing** (`src/toybox/waiting.js`): the boss that was drawn stands in the place from the first second, solid as furniture. The jack-in-the-box and the monkey sit in their corner, the vacuum is in its dock, the digger is parked at the edge of the sand, the drone lies by the bed, the Mixer stands on the tiled stove, the Toaster on the dresser, the Driller on the bench, the Stapler lies on the classroom floor, the Crusher is parked under the sofa, the Nutcracker waits at the end of the town. Those who fight elsewhere go there in a second when their stage begins.
+- **The dragon kite is drawn only after the wasps:** it is their wind that lifts it. After the ants' picnic it made no sense.
+- **Placement:** the Christmas chandelier hangs from the ceiling, the playground bench has something to hold its back, the tree house's crates have corner posts, the workshop's light switch is clear of the window sill. Things of the additional tasks that hung in the air or stood inside other things now stand on something you can see (bedroom desk, bathroom basin, attic, workshop bench and barrel, classroom, fort, garden, planetarium); a few solids were lowered to what is drawn.
+- A hidden toy of the kitchen moved from the tiled stove to the top of the dresser.
+- `tests/toybox.mjs`: a waiting boss stands on something, in nothing, and in nobody's way.
+
 ### Toybox: The brick restaurant, by helicopter, tank and jet
 - **A place in three vehicles** (`?toybox=cafe`, `src/toybox/rooms/cafe*.js`), from handwritten notes: an English restaurant of orange brick, whose espresso machine is up to something. Its time limits are longer than those of the other places (nine minutes for the first star lost).
 - **Coffee** (helicopter): three trays from the counter to the guests, on the hook, past the steam of the machine.

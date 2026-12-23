@@ -5,6 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Vibe Pilot</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>✈️</text></svg>">
+    <!-- Opened from the phone's home screen it has no browser bars: the only full screen an iPhone gives a page -->
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="assets/icon-180.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Vibe Pilot">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@700;900&display=swap" media="print" onload="this.media='all'">
@@ -154,6 +161,7 @@
     <link rel="modulepreload" href="src/lang/plToyboxSpace.js">
     <link rel="modulepreload" href="src/lang/plCafe.js">
     <link rel="modulepreload" href="src/lang/plRug.js">
+    <link rel="modulepreload" href="src/lang/plSandbox.js">
     <link rel="modulepreload" href="src/lang/plWater.js">
     <link rel="modulepreload" href="src/audio/samples.js">
     <link rel="modulepreload" href="src/game/respawn.js">
@@ -181,13 +189,18 @@
     <link rel="modulepreload" href="src/ui/hangar.js">
     <link rel="modulepreload" href="src/ui/motion.js">
     <link rel="modulepreload" href="src/ui/presetChooser.js">
+    <link rel="modulepreload" href="src/controls/touchLayouts.js">
+    <link rel="modulepreload" href="src/ui/touchIcons.js">
     <link rel="modulepreload" href="src/player/surfaces.js">
     <link rel="modulepreload" href="src/player/drive.js">
     <link rel="modulepreload" href="src/combat/spatialGrid.js">
     <link rel="modulepreload" href="src/audio/score.js">
     <link rel="modulepreload" href="src/audio/synth.js">
+    <link rel="modulepreload" href="src/audio/ancientSongs.js">
     <link rel="modulepreload" href="src/audio/cafeSongs.js">
     <link rel="modulepreload" href="src/audio/christmasSong.js">
+    <link rel="modulepreload" href="src/audio/desertSong.js">
+    <link rel="modulepreload" href="src/audio/hauntedSongs.js">
     <link rel="modulepreload" href="src/audio/spaceSongs.js">
     <link rel="modulepreload" href="src/audio/rugSongs.js">
     <link rel="modulepreload" href="src/audio/waterSongs.js">

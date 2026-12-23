@@ -110,6 +110,20 @@ const plucked = (damp, bright) => (f, rate, n, R) => {
     }
     return out;
 };
+/** Several voices at once, each [ratio of f, level, maker]. */
+const together = voices => (f, rate, n, R) => { const out = new Float32Array(n); for (const [k, a, make] of voices) make(f * k, rate, n, R).forEach((x, i) => { out[i] += a * x; }); return out; };
+/** Breath over a tone that is blown or bowed into being: partials [ratio, level], vibrato [depth, Hz, from second]. */
+const blown = (partials, rise, breath, [deep, hz, from], scoop = 0) => (f, rate, n, R) => {
+    const q = filter(rate); let p = 0;
+    return Float32Array.from({ length: n }, (_, i) => {
+        const t = i / rate; p += f * (1 - scoop * fall(t, 30)) * (1 + deep * Math.min(1, Math.max(0, t - from) * 3) * Math.sin(TAU * hz * t)) / rate;
+        let x = 0; for (const [k, a] of partials) if (f * k < rate * 0.45) x += a * Math.sin(TAU * k * p);
+        if (breath) { q.run(R(), f * 2, 0.5); x += breath * q.band * (0.5 + fall(t, 12)); }
+        return x * attack(t, rise);
+    });
+};
+/** Air bubbles: [start, Hz, level], each a chirp upwards. */
+const bubbles = list => (f, rate, n) => { const out = new Float32Array(n); for (const [at, hz, a] of list) for (let i = Math.floor(at * rate), p = 0; i < n; i++) { const t = i / rate - at; if (t > 0.25) break; p += hz * (1 + 7 * t) / rate; out[i] += a * Math.sin(TAU * p) * attack(t, 0.008) * fall(t, 22); } return out; };
 /** Endless noise, shaped by `shape(noise, t, rate)`; render() joins its ends. */
 const bed = shape => (f, rate, n, R) => { const run = shape(rate); return Float32Array.from({ length: n }, (_, i) => run(R, i / rate)); };
 
@@ -134,6 +148,11 @@ export const INSTRUMENTS = {
     wood: { seconds: 0.12, make: struck([[1, 1, 48], [1.52, 0.6, 60]].map(([k, a, d]) => [k * 880 / 440, a, d]), { hit: 0.4 }) },
     conga: { seconds: 0.35, make: skin(205, 262, 60, 13, { noise: 0.4, noiseHz: 2200, noiseDecay: 90, drive: 1.1 }) },
     bubble: { seconds: 0.16, make: (f, rate, n) => { let p = 0; return Float32Array.from({ length: n }, (_, i) => { const t = i / rate; p += (420 + 5200 * t) / rate; return Math.sin(TAU * p) * attack(t, 0.006) * fall(t, 24); }); } },
+    gurgle: { seconds: 1.3, make: bubbles([[0, 240, 1], [0.13, 330, 0.8], [0.22, 290, 0.6], [0.41, 460, 0.7], [0.5, 380, 0.5], [0.68, 560, 0.5], [0.83, 700, 0.35], [0.98, 620, 0.25]]) },
+    // The goblet drum of the Middle East: `dum` in the middle of the skin, `tek` on its rim; and the jingles of the riq
+    dum: { seconds: 0.55, make: skin(88, 142, 40, 8.5, { noise: 0.35, noiseHz: 900, noiseDecay: 70, drive: 1.3 }) },
+    tek: { seconds: 0.2, make: (f, rate, n, R) => { const q = filter(rate); return Float32Array.from({ length: n }, (_, i) => { const t = i / rate; q.run(R(), 2900, 0.5); return 0.8 * q.band * fall(t, 75) + (0.5 * Math.sin(TAU * 690 * t) + 0.35 * Math.sin(TAU * 1130 * t)) * fall(t, 42); }); } },
+    riq: { seconds: 0.3, make: (f, rate, n, R) => { const q = filter(rate); return Float32Array.from({ length: n }, (_, i) => { const t = i / rate; q.run(R(), 6800, 0.7); let x = q.band; for (const hz of [5230, 6470, 7910, 9350]) x += 0.22 * Math.sin(TAU * hz * t); return x * attack(t, 0.004) * (0.6 * fall(t, 34) + 0.4 * fall(t, 13)); }); } },
     // --- Basses ---
     bass: { zones: [28, 56, 4], seconds: 1.1, make: saws(2, 0.003, (t, f) => 240 + f * 2 + 2300 * fall(t, 9), held(0.004, 0.55, 3), { damp: 0.8, sub: 0.7, drive: 1.5 }) },
     sub: { zones: [26, 50, 6], seconds: 4.4, rate: 22050, make: saws(2, 0.002, (t, f) => 170 + f, t => attack(t, 0.03), { sub: 1 }) },
@@ -146,12 +165,23 @@ export const INSTRUMENTS = {
         const raw = saws(5, 0.007, () => 5000, t => attack(t, 0.22), { vibrato: 0.004 })(f, rate, n, R), q = [[680, 1], [1120, 0.6], [2650, 0.25]].map(([hz, a]) => ({ v: filter(rate), hz, a }));
         return raw.map(x => q.reduce((sum, { v, hz, a }) => { v.run(x, hz, 0.22); return sum + a * v.band * 0.4; }, 0));
     } },
+    soprano: { zones: [59, 88, 4], seconds: 3.6, rate: 32000, make: (f, rate, n, R) => { // one voice on "ah"
+        const raw = saws(2, 0.0015, () => 6000, t => attack(t, 0.16), { vibrato: 0.011 })(f, rate, n, R), body = filter(rate), q = [[850, 0.9], [1250, 0.6], [2900, 0.3]].map(([hz, a]) => ({ v: filter(rate), hz, a }));
+        return raw.map(x => q.reduce((sum, { v, hz, a }) => { v.run(x, hz, 0.35); return sum + a * v.band * 0.4; }, 0.8 * body.run(x, f * 1.3, 1)));
+    } },
+    horn: { zones: [38, 82, 4], seconds: 3.6, make: saws(3, 0.0025, (t, f) => f * 1.4 + 900 * attack(t, 0.14) * (0.5 + 0.5 * fall(t, 1.8)), held(0.07, 0.8, 1.5), { damp: 1.3, drive: 1.1 }) },
     strings: { zones: [45, 89, 4], seconds: 0.5, make: saws(5, 0.006, (t, f) => 1500 + f * 2, t => attack(t, 0.014) * fall(Math.max(0, t - 0.05), 7)) },
     brass: { zones: [33, 77, 4], seconds: 3.2, make: saws(4, 0.004, (t, f) => f * 1.5 + 2600 * attack(t, 0.09) * (0.45 + 0.55 * fall(t, 2.2)), held(0.03, 0.75, 2), { drive: 1.7, damp: 1 }) },
     lead: { zones: [57, 93, 4], seconds: 2.6, make: saws(3, 0.004, (t, f) => 1700 + f * 2, held(0.012, 0.8, 2), { vibrato: 0.006, damp: 1 }) },
     guitarLead: { zones: [57, 93, 4], seconds: 2.8, make: guitar([1], 5, 3300, held(0.004, 0.7, 1.4), 0.007) },
     guitar: { zones: [33, 57, 3], seconds: 2.6, make: guitar([1, 1.4983, 2], 5.5, 3000, t => 0.25 + 0.75 * fall(t, 1.3)) },
     guitarMute: { zones: [33, 57, 3], seconds: 0.24, make: guitar([1, 1.4983], 5, 1500, t => fall(t, 17)) },
+    ney: { zones: [60, 88, 4], seconds: 2.6, make: blown([[1, 1], [2, 0.34], [3, 0.2], [4, 0.05]], 0.06, 0.5, [0.009, 5, 0.22], 0.05) }, // a reed flute
+    violin: { zones: [55, 91, 4], seconds: 2.8, make: saws(2, 0.0012, (t, f) => 1500 + f * 1.6, held(0.07, 0.85, 2), { vibrato: 0.0075, damp: 0.8 }) },
+    theremin: { zones: [57, 91, 5], seconds: 3.4, make: blown([[1, 1], [2, 0.22], [3, 0.07]], 0.14, 0, [0.013, 5.3, 0.12], 0.06) },
+    organ: { zones: [36, 88, 4], seconds: 4.2, rate: 32000, make: together([[1, 1, blown([[1, 1], [2, 0.7], [3, 0.35], [4, 0.45], [6, 0.2], [8, 0.22]], 0.025, 0.12, [0, 1, 9])], [1.003, 0.6, blown([[1, 1], [2, 0.5], [4, 0.3]], 0.05, 0, [0, 1, 9])]]) },
+    nebula: { zones: [38, 74, 4], seconds: 6.5, rate: 22050, make: saws(7, 0.011, (t, f) => 260 + f * 1.1 + 900 * Math.sin(Math.min(1, t / 5) * Math.PI) ** 2, t => attack(t, 1.3), { damp: 1.2, sub: 0.5 }) }, // a pad that opens and closes like a slow breath
+    glass: { zones: [57, 93, 4], seconds: 5, rate: 32000, make: together([[1, 1, blown([[1, 1], [2, 0.12], [3.01, 0.05]], 0.24, 0.03, [0.002, 4, 0.5])], [1.004, 0.7, blown([[1, 1], [2, 0.06]], 0.4, 0, [0, 1, 9])]]) }, // a wet finger round a rim
     whistle: { zones: [67, 96, 5], seconds: 2, make: (f, rate, n, R) => { const q = filter(rate); let p = 0; return Float32Array.from({ length: n }, (_, i) => { const t = i / rate; p += f * (1 - 0.05 * fall(t, 40)) * (1 + 0.006 * attack(t, 0.35) * Math.sin(TAU * 5.6 * t)) / rate; q.run(R(), f, 0.12); return attack(t, 0.035) * (Math.sin(TAU * p) + 0.09 * Math.sin(2 * TAU * p) + 0.05 * q.band); }); } },
     chip: { zones: [52, 96, 6], seconds: 1, make: (f, rate, n) => { const o = pulseOsc(0.25); return Float32Array.from({ length: n }, (_, i) => { const t = i / rate; return o(f * (1 + 0.005 * attack(t, 0.25) * Math.sin(TAU * 6 * t)) / rate) * Math.ceil(15 * held(0.002, 0.4, 5)(t)) / 15; }); } },
     chipLead: { zones: [57, 96, 5], seconds: 1.6, make: (f, rate, n) => { const o = pulseOsc(0.5); return Float32Array.from({ length: n }, (_, i) => { const t = i / rate; return o(f * (1 + 0.008 * Math.min(1, Math.max(0, t - 0.15) * 5) * Math.sin(TAU * 6 * t)) / rate) * held(0.002, 0.65, 3)(t); }); } },
@@ -162,6 +192,10 @@ export const INSTRUMENTS = {
     toyPiano: { zones: [55, 96, 5], seconds: 1.1, ring: true, make: struck([[1, 1, 5], [2.74, 0.5, 8], [5.35, 0.22, 15], [0.5, 0.12, 7]], { hit: 0.6 }) },
     marimba: { zones: [45, 93, 5], seconds: 0.8, ring: true, make: struck([[1, 1, 7], [3.93, 0.3, 19], [9.6, 0.1, 46]], { hit: 0.35 }) },
     vibes: { zones: [52, 92, 5], seconds: 2.4, ring: true, make: struck([[1, 1, 1.7], [3.98, 0.16, 5], [9.9, 0.05, 20]], { tremolo: 0.35 }) },
+    oud: { zones: [40, 84, 4], seconds: 1.5, ring: true, make: together([[1, 1, plucked(0.99, 2600)], [1.0022, 0.8, plucked(0.988, 1900)]]) }, // strings in pairs
+    harp: { zones: [45, 88, 4], seconds: 2.4, ring: true, make: plucked(0.998, 1900) },
+    harpsichord: { zones: [40, 90, 5], seconds: 1.5, ring: true, make: together([[1, 1, plucked(0.995, 9000)], [2.002, 0.4, plucked(0.992, 9000)]]) },
+    sonar: { zones: [62, 86, 6], seconds: 3.6, rate: 24000, ring: true, make: (f, rate, n) => Float32Array.from({ length: n }, (_, i) => { const t = i / rate; let x = 0; for (const [at, a] of [[0, 1], [0.62, 0.24], [1.24, 0.08]]) if (t > at) x += a * Math.sin(TAU * f * (t - at)) * attack(t - at, 0.012) * (0.75 * fall(t - at, 6) + 0.25 * fall(t - at, 1.5)); return x; }) }, // a ping, and what comes back of it
     uke: { zones: [55, 84, 3], seconds: 1.1, ring: true, make: plucked(0.993, 3200) },
     pizz: { zones: [45, 84, 4], seconds: 0.5, ring: true, make: plucked(0.965, 2200) },
     // --- Beds: seamless loops for the engine (engine.js) and for places (ambience.js) ---

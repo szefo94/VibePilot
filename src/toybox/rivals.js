@@ -212,9 +212,20 @@ function drone({ at, remote }) {
     return { unit, fight, maxHp: HP + 4 * ROTOR, hp: () => unit.hp + sumHp(mounts), angry: () => fight.index > 0, end() { off.dispose(); invalidateShape(group); } };
 }
 
+const put = (mesh, [x, y, z], ry = 0, scale = 1) => { mesh.position.set(x, y, z); mesh.rotation.y = ry; mesh.scale.setScalar(scale); return mesh; };
+/** As they stand before their stage (waiting.js), put together as they are above. */
+function stillMonkey() {
+    const [x, y, z] = M.MONKEY.shoulder;
+    return new THREE.Group().add(M.monkeyBody(), put(M.monkeyHead(), M.MONKEY.head), put(windKey(), M.MONKEY.key, Math.PI, 1.7), ...[-1, 1].map((s, i) => put(new THREE.Group(), [s * x, y, z], s * 0.55).add(M.monkeyArm(s), put(M.cymbal(), [0, -4, M.MONKEY.reach], i ? Math.PI : 0, 1.15))));
+}
+function stillDrone() {
+    const A = M.DRONE.arm, group = new THREE.Group(); group.scale.setScalar(1.15);
+    return group.add(M.droneBody(), ...[[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([x, z], i) => put(M.droneRotor(i), [x * A, 17, z * A])));
+}
+
 export const RIVALS = {
-    monkey: { name: 'CYMBAL MONKEY', title: 'never misses a beat', make: monkey },
+    monkey: { name: 'CYMBAL MONKEY', title: 'never misses a beat', make: monkey, figure: stillMonkey },
     mole: { name: 'THE MOLE', title: 'owner of the ground below', make: mole },
     kite: { name: 'THE DRAGON KITE', title: 'paper, string and bad manners', make: kite },
-    drone: { name: 'THE RACING DRONE', title: 'four rotors, no licence', make: drone },
+    drone: { name: 'THE RACING DRONE', title: 'four rotors, no licence', make: drone, figure: stillDrone },
 };

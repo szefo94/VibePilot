@@ -217,8 +217,8 @@ export default {
     ammo: { gun: { max: 90, reload: 1.4 * TARGET_FPS }, missile: { max: 4, reload: 7 * TARGET_FPS } },
     names: { gun: 'GUN', missile: 'ROCKET' },
     keys: [['throttleUp throttleDown', 'Forward / back'], ['yawLeft yawRight', 'Turn left / right'], ['pitchUp pitchDown', 'Climb / sink'], ['rollLeft rollRight', 'Tilt the rotor: sideways, or a curve'], ['bomb', 'Let go of what hangs on the rope'], ['fire', 'Gun: it aims by itself, or by mouse'], ['missile', 'Rocket'], ['Mouse', 'Turn and aim']],
-    touchHint: ['Stick: forward, back and turn', 'UP and DOWN: hold to climb and sink', 'It hovers by itself. DROP lets go of the load'], padHint: ['Left stick: forward, back, sideways', 'Right stick: turn, climb and sink', 'Bomb button: let go of the load'],
-    labels: { shoot: 'GUN', missile: 'ROCKET', bomb: 'DROP', boost: 'UP', flare: 'DOWN' },
+    touchHint: ['Left stick: forward, back and turn', 'Right stick: climb, sink and bank', 'It hovers by itself. DROP lets go of the load'], padHint: ['Left stick: forward, back, sideways', 'Right stick: turn, climb and sink', 'Bomb button: let go of the load'],
+    labels: { shoot: 'GUN', missile: 'ROCKET', bomb: 'DROP' },
     sound: { wave: 'sawtooth', hz: [46, 64], cut: [240, 620], beat: [15, 21], depth: 0.9, gain: [0.05, 0.085] },
     debris: [0xc8242c, 0xf8f6f0, 0x28539c, 0xf0bf48, 0xc8242c, 0xbcc5cc],
 };

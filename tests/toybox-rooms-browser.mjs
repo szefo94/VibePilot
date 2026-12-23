@@ -169,7 +169,7 @@ async function workshop() {
     const held = await page.evaluate(async () => { for (let i = 0; i < 2; i++) { while (!B.T.units().some(u => !u.label)) B.clear(0.25); await B.shoot(B.T.goal().clone()); } for (let i = 0; i < 160 && !B.T.units().some(u => u.label); i++) B.run(0.25); B.run(9); const d = B.shop().train.d; B.run(1); return { brake: B.shop().brake, slow: B.shop().train.d - d }; });
     await shot('workshop-3-nuts', [190, 330, 30], [300, 240, -160]);
     check('workshop: śrubodrons hold the train up', held.brake > 0.6 && held.slow < 35, held);
-    const home = await page.evaluate(() => { for (let i = 0; i < 200 && B.T.run.task === 1; i++) B.clear(0.25); B.run(0.2); return { task: B.T.run.task, armed: B.shop().armed, route: B.shop().route}; });
+    const home = await page.evaluate(() => { for (let i = 0; i < 200 && B.T.run.task === 1; i++) B.clear(0.25); B.run(1.5); return { task: B.T.run.task, armed: B.shop().armed, route: B.shop().route}; });
     check('workshop: with the points set the train brings the battery to the crane', home.task === 2 && home.armed && home.route.every(Boolean), home);
     const steel = await page.evaluate(() => { B.run(3); const b = B.T.boss(); return { phase: b.fight.index, shell: B.hit(b.body, 5), motor: B.hit(b.unit, 5), pack: B.hit(b.pack.unit, 5), trigger: !!b.trigger() }; });
     check('workshop: the Driller is steel, his battery is not', steel.phase === 0 && steel.shell === 0 && steel.motor === 0 && steel.pack === 50 && !steel.trigger, steel);

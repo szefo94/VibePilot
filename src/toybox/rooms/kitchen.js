@@ -17,8 +17,8 @@ import { STAGES } from '../stages.js';
 import { trigger } from '../triggers.js';
 import { buildKitchen } from './kitchenLook.js';
 import { KITCHEN as map, POTS, SPOT } from './kitchenMap.js';
-import { createKitchen, spawnMixer, spawnPierogi } from './kitchenPlay.js';
-import { spawnToaster } from './kitchenToaster.js';
+import { createKitchen, mixerFigure, spawnMixer, spawnPierogi } from './kitchenPlay.js';
+import { spawnToaster, toasterFigure } from './kitchenToaster.js';
 
 const V = ([x, y, z]) => new THREE.Vector3(x, groundLevel + y, z);
 /** A trigger as the pointer and the scripted pilot see a target. */
@@ -61,7 +61,7 @@ function boss(stage, tools) {
 
 export default {
     map, build: buildKitchen, stages: { steam, soup, boss },
-    bosses: { mixer: { name: 'THE MIXER', title: 'three speeds, no mercy', make: () => spawnMixer(current) }, toaster: { name: 'THE TOASTER', title: 'set to nine, stuck on ten', make: () => spawnToaster() } },
+    bosses: { mixer: { name: 'THE MIXER', title: 'three speeds, no mercy', make: () => spawnMixer(current), figure: mixerFigure }, toaster: { name: 'THE TOASTER', title: 'set to nine, stuck on ten', make: () => spawnToaster(), figure: toasterFigure } },
     step(dt, s, run) { const k = kitchenOf(run); k.step(s); if (!state._playerDown) k.draft(plane.position, s); },
     downs: (p, r, run) => run.room.kitchen?.scalds(p, r) ?? false,
 };
