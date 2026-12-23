@@ -13,7 +13,7 @@ import { BACKBAR, BOOTH, BOOTHS, CARTON, CASTLE, CHAIR, CHAIRS, COUNTER, HALL, L
 
 const TAU = Math.PI * 2, OAK = 0x7a4526, WALNUT = 0x55301b, HONEY = 0xb0743c, BRASS = 0xd9a94a, COPPER = 0xc06a3a, IRON = 0x2a2c30, STEEL = 0xb9c0c6, LEATHER = 0x7c3520, HIDE = 0x92452a, CREAM = 0xf4ead4, WHITE = 0xf8f5ee, GREEN = 0x4c8a48, BOTTLE = 0x2f5a40, RED = 0xb9382c;
 const lathe = (points, n = 24) => new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), n);
-const WINDOWS = [-790, -290, 230], WIN = { w: 300, y0: 236, rise: 250 }; // the arch adds w / 2 on top
+const WINDOWS = [-790, -290, 230], WIN = { w: 264, y0: 236, rise: 326, deep: 46 }; // the arch adds w / 2 on top; the glass stands `deep` back in the wall
 
 // --- Surfaces -------------------------------------------------------------------------------------------------------------------
 function brick(rnd) {
@@ -57,27 +57,49 @@ function chalkboard(rnd, title, lines) {
 }
 
 // --- Walls, windows, ceiling ----------------------------------------------------------------------------------------------------------
-function shell(group, wood, metal, rnd) {
+/** The outline of a window, from its sill up, `more` wider than the glass on every side but the lowest. */
+const outline = (path, more = 0, x = 0, y = 0) => { const a = WIN.w / 2 + more; path.moveTo(x - a, y); path.lineTo(x + a, y); path.lineTo(x + a, y + WIN.rise); path.absarc(x, y + WIN.rise, a, 0, Math.PI, false); path.lineTo(x - a, y); return path; };
+/** The west wall with its windows: tall arches cut deep into the brick, thin black steel with a fan of panes on top, grey daylight. */
+function windows(group, wood, metal, base, rnd) {
+    const { x: X, z: Z, h: H } = HALL, F = sheet(1, 1, null, 0, 0, 0).position.y, a = WIN.w / 2, back = -X - WIN.deep, flat = (geo, w, h) => { const uv = geo.attributes.uv, p = geo.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i) / w + 0.5, p.getY(i) / h); return geo; };
+    const add = (geo, look, x, y, z) => { const m = new THREE.Mesh(geo, look); m.position.set(x, F + y, z); m.rotation.y = Math.PI / 2; m.receiveShadow = true; group.add(m); };
+    // The wall: x of the shape runs against z of the room
+    const face = new THREE.Shape(); face.moveTo(-Z, 0); face.lineTo(Z, 0); face.lineTo(Z, H); face.lineTo(-Z, H); face.lineTo(-Z, 0); for (const z of WINDOWS) face.holes.push(outline(new THREE.Path(), 0, -z, WIN.y0));
+    const map = base.clone(); map.repeat.set(Math.round(2 * Z / 512), H / 512); map.needsUpdate = true; add(flat(new THREE.ShapeGeometry(face, 32), 2 * Z, H), surface(map, 0.92), -X, 0, 0);
+    // Outside: a pale morning, the houses across the street no more than a hint
+    const street = canvasTexture(256, 448, (c, w, h) => {
+        const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#f4f6f5'); g.addColorStop(0.6, '#e6eae9'); g.addColorStop(1, '#cfd3d0'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+        for (let i = 0; i < 3; i++) { const x = i * 96 - 20, y = [170, 120, 200][i]; c.fillStyle = `hsl(${rnd(16, 26)}, 24%, ${rnd(72, 78)}%)`; c.fillRect(x, y, 92, h); c.fillStyle = 'hsl(20, 14%, 66%)'; c.fillRect(x - 3, y - 8, 98, 10); for (let k = 0; k < 6; k++) for (const q of [14, 54]) { c.fillStyle = 'hsl(200, 12%, 62%)'; c.fillRect(x + q, y + 22 + k * 58, 24, 36); c.fillStyle = 'rgba(255,255,255,0.7)'; c.fillRect(x + q, y + 38 + k * 58, 24, 3); } }
+        c.fillStyle = 'rgba(246,248,247,0.38)'; c.fillRect(0, 0, w, h);
+    }), view = new THREE.MeshBasicMaterial({ map: street, fog: false }), pane = flat(new THREE.ShapeGeometry(outline(new THREE.Shape(), 2), 24), WIN.w + 4, WIN.rise + a);
+    for (const z of WINDOWS) {
+        add(pane, view, back, WIN.y0, z);
+        // The depth of the wall round the glass, lit by the day: plaster at the sides and under the arch
+        const w = inside(wood, back, WIN.y0, z, { ry: Math.PI / 2 }), LIT = 0xb9a08a, d = WIN.deep; for (const s of [-1, 1]) w(block(8, WIN.rise, d), LIT, s * (a + 3), WIN.rise / 2, d / 2 - 1); for (let i = 0; i < 20; i++) { const e = (i + 0.5) / 20 * Math.PI; w(block(23, 8, d), LIT, Math.cos(e) * (a + 3), WIN.rise + Math.sin(e) * (a + 3), d / 2 - 1, { rz: e - Math.PI / 2 }); }
+        // Bricks on end round the arch, and the sill
+        for (let i = -10; i <= 10; i++) { const e = i / 10 * Math.PI / 2; w(block(24, 50, 10), [0x9c4a2c, 0x87402a, 0xa85634][(i + 30) % 3], Math.sin(e) * (a + 31), WIN.rise + Math.cos(e) * (a + 31), d + 2, { rz: -e }); } w(cushion(WIN.w + 44, 14, d + 40, 4), WALNUT, 0, -8, d / 2 + 14);
+        // Steel: a stout frame, four panes across, a heavier bar where the arch begins, and the fan
+        const t = inside(metal, back + 5, WIN.y0, z, { ry: Math.PI / 2 }), BLACK = 0x1c1e21; for (const s of [-1, 1]) t(block(11, WIN.rise, 12), BLACK, s * (a - 4), WIN.rise / 2); t(new THREE.TorusGeometry(a - 4, 6, 6, 32, Math.PI), BLACK, 0, WIN.rise); for (const [y, h] of [[5, 11], [WIN.rise, 10]]) t(block(WIN.w - 6, h, 12), BLACK, 0, y);
+        for (const x of [-a / 2, 0, a / 2]) t(block(x ? 4.5 : 7, WIN.rise, 7), BLACK, x, WIN.rise / 2); for (let i = 1; i < 5; i++) t(block(WIN.w - 8, 4.5, 7), BLACK, 0, i * WIN.rise / 5);
+        t(new THREE.TorusGeometry(a * 0.5, 2.8, 6, 24, Math.PI), BLACK, 0, WIN.rise); for (const e of [0.25, 0.5, 0.75]) t(block(a * (e === 0.5 ? 0.98 : 0.5), 4.5, 7), BLACK, Math.cos(e * Math.PI) * a * (e === 0.5 ? 0.49 : 0.73), WIN.rise + Math.sin(e * Math.PI) * a * (e === 0.5 ? 0.49 : 0.73), 0, { rz: e * Math.PI });
+        // On the sill: herbs in a clay pot, and something spikier in a white one
+        for (const [x, clay, tall, leaves] of [[-74, 0xb8643e, 1, 26], [66, 0xe6ded0, 0.8, 18]]) { w(lathe([[0, 0], [14 * tall, 0], [20 * tall, 28 * tall], [23 * tall, 28 * tall], [23 * tall, 36 * tall], [0, 35 * tall]], 18), clay, x, 0, d + 4); for (let i = 0; i < leaves; i++) { const e = i * 2.4, q = i / leaves; w(cushion(tall < 1 ? 5 : 11, 3, 34 - 12 * q, 1.2, 0.8), i % 3 ? GREEN : 0x6aa858, x + Math.sin(e) * (15 - 9 * q), 36 * tall + 6 + q * 26, d + 4 + Math.cos(e) * (15 - 9 * q), { ry: e, rx: -0.35 - q, order: 'YXZ' }); } }
+    }
+    // Daylight on the boards: each window drawn out over the floor, bars and all
+    const shine = canvasTexture(128, 256, (c, w, h) => { c.fillStyle = '#000'; c.fillRect(0, 0, w, h); c.filter = 'blur(3px)'; c.fillStyle = '#fff'; const m = w / 2, r = m - 10, y = 10 + r; c.beginPath(); c.moveTo(m - r, h - 10); c.lineTo(m - r, y); c.arc(m, y, r, Math.PI, 0); c.lineTo(m + r, h - 10); c.fill(); c.strokeStyle = '#000'; c.lineWidth = 5; for (const x of [m - r / 2, m, m + r / 2]) { c.beginPath(); c.moveTo(x, y); c.lineTo(x, h); c.stroke(); } for (let i = 0; i < 5; i++) { const q = y + i * (h - 10 - y) / 5; c.beginPath(); c.moveTo(0, q); c.lineTo(w, q); c.stroke(); } c.beginPath(); c.arc(m, y, r / 2, Math.PI, 0); c.stroke(); });
+    const pos = [], uv = []; for (const z of WINDOWS) { const at = (s, y) => [-X + y * 1.15, F + 2, z + s * a - y * 0.32]; for (const [s, y] of [[-1, 0], [1, 0], [1, 1], [-1, 0], [1, 1], [-1, 1]]) { pos.push(...at(s, WIN.y0 + y * (WIN.rise + a))); uv.push((1 - s) / 2, y); } }
+    const pool = new THREE.BufferGeometry(); pool.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); pool.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); const sunlit = new THREE.Mesh(pool, new THREE.MeshBasicMaterial({ map: shine, color: 0x3c444a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); sunlit.renderOrder = 1; group.add(sunlit);
+}
+function shell(group, wood, metal, matt, rnd) {
     const { x: X, z: Z, h: H } = HALL, base = brick(rnd), wall = (w, x, z, ry) => { const map = base.clone(); map.repeat.set(Math.round(w / 512), H / 512); map.needsUpdate = true; group.add(sheet(w, H, surface(map, 0.92), x, H / 2, z, { rx: 0, ry })); };
-    wall(2 * X, 0, Z, Math.PI); wall(2 * X, 0, -Z, 0); wall(2 * Z, X, 0, -Math.PI / 2); wall(2 * Z, -X, 0, Math.PI / 2);
+    wall(2 * X, 0, Z, Math.PI); wall(2 * X, 0, -Z, 0); wall(2 * Z, X, 0, -Math.PI / 2); windows(group, wood, metal, base, rnd);
     // Dark panelling to the height of a chair's back, and a brass-topped rail
     const dado = (x, z, w, side) => { const t = inside(wood, x, 0, z, { ry: side }); const n = Math.round(w / 90); t(block(w, 176, 6), WALNUT, 0, 88, 3); for (let i = 0; i < n; i++) t(cushion(w / n - 22, 112, 6, 3), OAK, (i - (n - 1) / 2) * w / n, 98, 7); t(cushion(w, 14, 16, 4), OAK, 0, 180, 6); t(cushion(w, 26, 12, 3), WALNUT, 0, 13, 6); };
     dado(-X, 0, 2 * Z, Math.PI / 2); dado(X, 0, 2 * Z, -Math.PI / 2); for (const s of [-1, 1]) dado(s * (X + 170) / 2, -Z, X - 170, 0);
-    // The windows: tall arches with iron bars, a street of brick houses in the late sun
-    const street = canvasTexture(256, 384, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#fbe6bc'); g.addColorStop(0.7, '#ffd796'); g.addColorStop(1, '#e0a566'); c.fillStyle = g; c.fillRect(0, 0, w, h); for (let i = 0; i < 6; i++) { const x = i * 48 - 10, y = rnd(150, 210); c.fillStyle = `hsl(${rnd(14, 26)}, 42%, ${rnd(40, 54)}%)`; c.fillRect(x, y, 46, h); c.fillStyle = `hsl(18, 30%, 32%)`; c.beginPath(); c.moveTo(x - 3, y); c.lineTo(x + 23, y - 26); c.lineTo(x + 49, y); c.fill(); c.fillRect(x + 30, y - 34, 8, 24); c.fillStyle = 'rgba(255,240,200,0.75)'; for (const a of [8, 27]) for (let k = 0; k < 3; k++) c.fillRect(x + a, y + 16 + k * 44, 11, 20); } c.fillStyle = 'rgba(255,244,214,0.35)'; c.fillRect(0, 0, w, h); });
-    const arch = new THREE.Shape(), a = WIN.w / 2; arch.moveTo(-a, 0); arch.lineTo(a, 0); arch.lineTo(a, WIN.rise); arch.absarc(0, WIN.rise, a, 0, Math.PI, false); arch.lineTo(-a, 0);
-    const pane = new THREE.ShapeGeometry(arch, 24), uv = pane.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) + a) / WIN.w, uv.getY(i) / (WIN.rise + a)); const view = new THREE.MeshBasicMaterial({ map: street, fog: false });
-    for (const z of WINDOWS) {
-        const m = new THREE.Mesh(pane, view); m.position.set(-X + 3, sheet(1, 1, null, 0, WIN.y0, 0).position.y, z); m.rotation.y = Math.PI / 2; group.add(m);
-        const t = inside(metal, -X + 6, WIN.y0, z, { ry: Math.PI / 2 }); t(new THREE.TorusGeometry(a, 7, 6, 28, Math.PI), IRON, 0, WIN.rise); for (const s of [-1, 1]) t(block(12, WIN.rise, 12), IRON, s * a, WIN.rise / 2); for (const x of [-a / 2, 0, a / 2]) t(block(5, WIN.rise + Math.sqrt(a * a - x * x), 7), IRON, x, (WIN.rise + Math.sqrt(a * a - x * x)) / 2); for (const y of [83, 167, 250]) t(block(WIN.w, 5, 7), IRON, 0, y); t(new THREE.TorusGeometry(a / 2, 3, 6, 20, Math.PI), IRON, 0, WIN.rise);
-        const b = inside(wood, -X + 14, WIN.y0, z, { ry: Math.PI / 2 }); b(cushion(WIN.w + 40, 12, 40, 4), WALNUT, 0, -8, 0); for (let i = -7; i <= 7; i++) { const e = i / 7 * Math.PI / 2; b(block(27, 40, 8), i % 2 ? 0xb75a34 : 0xa24a28, Math.sin(e) * (a + 26), WIN.rise + Math.cos(e) * (a + 26), -8, { rz: -e }); }
-        // On the sill: a pot of herbs
-        b(lathe([[0, 0], [12, 0], [17, 24], [19, 24], [19, 30], [0, 30]], 16), 0xb8643e, -70, 0, 6); for (let i = 0; i < 16; i++) b(cushion(8, 3, 14, 1.2, 0.8), i % 3 ? GREEN : 0x6aa858, -70 + Math.cos(i * 2.4) * (4 + i * 0.7), 32 + (i % 5) * 6, 6 + Math.sin(i * 2.4) * (4 + i * 0.5), { ry: i * 2.4, rx: -0.5 });
-    }
     // Ceiling: planks between black beams, the duct with its bands, pipes
     const planks = canvasTexture(512, 512, (c, w, h) => { for (let i = 0; i < 8; i++) { c.fillStyle = `hsl(24, ${rnd(28, 38)}%, ${rnd(15, 22)}%)`; c.fillRect(i * w / 8, 0, w / 8, h); c.fillStyle = 'rgba(0,0,0,0.6)'; c.fillRect(i * w / 8, 0, 2, h); } speckle(c, w, h, rnd, 1200, ['rgba(255,200,150,0.05)', 'rgba(0,0,0,0.16)'], 1, 3); }, [4, 4]);
     group.add(sheet(2 * X, 2 * Z, new THREE.MeshStandardMaterial({ map: planks, roughness: 1, emissive: 0x1a0f08 }), 0, H, 0, { rx: Math.PI / 2 }));
-    for (let z = -780; z <= 780; z += 260) wood.push(put(cushion(2 * X, 40, 38, 5), 0x3a2114, 0, H - 20, z)); for (const x of [-480, 240]) wood.push(put(cushion(28, 24, 2 * Z, 4), 0x3a2114, x, H - 50, 0));
+    for (let z = -780; z <= 780; z += 260) matt.push(put(cushion(2 * X, 40, 38, 5), 0x3a2114, 0, H - 20, z)); for (const x of [-480, 240]) matt.push(put(cushion(28, 24, 2 * Z, 4), 0x3a2114, x, H - 50, 0));
     metal.push(put(cyl(35, 35, 2 * Z, 26), 0x8d949a, 640, H - 45, 0, { rx: Math.PI / 2 })); for (let z = -920; z <= 930; z += 141) metal.push(put(new THREE.TorusGeometry(36, 2.6, 6, 28), 0xaeb5ba, 640, H - 45, z)); for (const z of [-520, 0, 520]) { metal.push(put(block(46, 7, 26), 0x6a7076, 640, H - 82, z)); for (let i = 0; i < 4; i++) metal.push(put(block(42, 2, 3), IRON, 640, H - 86, z - 9 + i * 6)); }
     for (const [x, r, c] of [[740, 9, COPPER], [770, 6, 0x7a5a48], [788, 6, 0x9a3a2a]]) metal.push(put(cyl(r, r, 2 * Z, 12), c, x, H - 38, 0, { rx: Math.PI / 2 })); metal.push(put(tube([[740, H - 38, Z - 20], [740, H - 120, Z - 16], [740, 300, Z - 16], [740, 0, Z - 16]], 8, 30, 8), COPPER));
     // Holes in the skirting where the ants live: gnawed, dark, crumbs before them
@@ -128,11 +150,16 @@ function guests(group, wood, shiny, metal, matt, rnd) {
         }
         wood.push(put(cushion(BOOTH.table[0], 12, BOOTH.table[2], 6), HONEY, x + 15, 194, z)); metal.push(put(block(20, 182, 20), IRON, x + 15, 94, z), put(cushion(130, 7, 80, 3), IRON, x + 15, 4, z)); for (const s of [-1, 1]) setting(x + 62, 200, z + s * 46, 0.1); table(x + 124, 200, z - 4);
     }
-    // Copper lamps on long wires, a warm bulb in each
-    for (const [x, z] of LAMPS) { const t = inside(metal, x, LAMP.y, z); t(lathe([[LAMP.r, 0], [LAMP.r - 2, 2], [32, 26], [14, 40], [9, 54], [0, 54], [0, 50], [7, 48], [12, 37], [30, 23], [LAMP.r - 4, 0]], 32), COPPER); t(cyl(1.2, 1.2, HALL.h - LAMP.y - 54, 6), IRON, 0, 54 + (HALL.h - LAMP.y - 54) / 2, 0); t(cyl(6, 6, 12, 12), IRON, 0, 44, 0); }
-    const bulbs = new THREE.Mesh(bake(LAMPS.map(([x, z]) => put(ball(10, 14), 0xffe9b8, x, LAMP.y + 14, z))), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })); group.add(bulbs);
-    group.add(glows([...LAMPS.flatMap(([x, z], i) => [{ at: [x, LAMP.y - 2, z], w: 170, h: 170, color: 0xffc070, k: 0.5, rx: Math.PI / 2 }, { at: [x, i < 4 ? 2.4 : 204.5, z], w: i < 4 ? 520 : 300, h: i < 4 ? 520 : 300, color: 0xffa850, k: i < 4 ? 0.2 : 0.26, rx: -Math.PI / 2 }]),
-        ...WINDOWS.flatMap(z => [{ at: [-HALL.x + 24, 420, z], w: 520, h: 620, color: 0xffd9a0, k: 0.26, ry: Math.PI / 2 }, { at: [-HALL.x + 250, 2.2, z - 40], w: 460, h: 300, color: 0xffcf90, k: 0.2, rx: -Math.PI / 2 }]), { at: [70, 440, HALL.z - 20], w: 1060, h: 460, color: 0xffb060, k: 0.18, ry: Math.PI }]));
+    // Copper lamps on long wires, each at its own height: a wide dome with a stepped neck, bright inside, a warm bulb and its pool of light
+    const lit = [], { r, h } = LAMP;
+    for (const [x, y, z] of LAMPS) {
+        const t = inside(metal, x, y, z), g = inside(lit, x, y, z), cord = HALL.h - y - h; t(lathe([[r - 2, 0], [r, 1], [r, 5], [r - 5, 10], [r - 13, 24], [r - 26, 36], [22, 45], [17, 48], [16, 58], [19, 59], [19, 63], [12, 66], [10, 76], [4, h], [0, h]], 40), COPPER); t(cyl(1.6, 1.6, cord, 6), 0x15161a, 0, h + cord / 2, 0); t(cyl(16, 18, 8, 20), IRON, 0, HALL.h - y - 4, 0);
+        for (const [points, color] of [[[[r - 3, 1], [r - 8, 9]], 0x9a4f22], [[[r - 8, 9], [r - 15, 21]], 0xc97834], [[[r - 15, 21], [r - 28, 33]], 0xeda654], [[[r - 28, 33], [0, 42]], 0xffd48a]]) g(lathe(points, 40), color); g(ball(15, 18), 0xfff0c8, 0, 14, 0); g(cyl(8, 8, 14, 14), 0xb98a4a, 0, 32, 0);
+    }
+    group.add(new THREE.Mesh(bake(lit), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide })));
+    const under = ([x, , z], i) => (i < 4 ? [2.4, 640, 0.34] : i < 7 ? [204.5, 320, 0.36] : [COUNTER.h + 1.5, 260, 0.3]).concat(x, z);
+    group.add(glows([...LAMPS.flatMap((l, i) => { const [y, w, k, x, z] = under(l, i); return [{ at: [x, l[1] - 3, z], w: 250, h: 250, color: 0xffb060, k: 0.42, rx: Math.PI / 2 }, { at: [x, y, z], w, h: w, color: 0xffa04a, k, rx: -Math.PI / 2 }, ...(i > 3 && i < 7 ? [{ at: [x, 2.4, z], w: 620, h: 620, color: 0xffa04a, k: 0.16, rx: -Math.PI / 2 }] : [])]; }),
+        ...WINDOWS.map(z => ({ at: [-HALL.x + 10, WIN.y0 + 230, z], w: 620, h: 800, color: 0xc4d6e4, k: 0.2, ry: Math.PI / 2 })), { at: [70, 440, HALL.z - 20], w: 1060, h: 460, color: 0xffb060, k: 0.18, ry: Math.PI }]));
     // The door: bottle green, panes of glass, a bell; the mat before it. A dartboard, pictures of ships and of the Queen's horse
     const s1 = 1.3, d = inside(wood, 0, 0, -HALL.z + 6, { s: s1 }), pane = inside(shiny, 0, 0, -HALL.z + 6, { s: s1 }), knob = inside(metal, 0, 0, -HALL.z + 6, { s: s1 }); d(block(250, 460, 8), WALNUT, 0, 230, 0); for (const s of [-1, 1]) { d(cushion(104, 420, 10, 4), BOTTLE, s * 55, 214, 5); d(cushion(80, 120, 8, 4), 0x274b36, s * 55, 84, 9); pane(block(74, 220, 4), 0xf6d9a2, s * 55, 300, 10); d(block(5, 220, 7), BOTTLE, s * 55, 300, 13); for (const y of [246, 300, 354]) d(block(74, 5, 7), BOTTLE, s * 55, y, 13); knob(cyl(3, 3, 60, 10), BRASS, s * 12, 210, 20); } d(cushion(270, 22, 20, 6), OAK, 0, 452, 6);
     const sign = canvasTexture(512, 128, (c, w, h) => { c.fillStyle = '#1f3d2c'; c.fillRect(0, 0, w, h); c.strokeStyle = '#d9a94a'; c.lineWidth = 6; c.strokeRect(9, 9, w - 18, h - 18); c.fillStyle = '#e9c069'; c.textAlign = 'center'; c.font = '700 58px Georgia, serif'; c.fillText('The Brick & Bean', w / 2, 82); }); group.add(sheet(340, 85, surface(sign, 0.6), 0, 664, -HALL.z + 6, { rx: 0 }));
@@ -159,9 +186,9 @@ function carton(group, wood, matt, rnd) {
 
 export const buildCafe = arena => {
     const group = new THREE.Group(), wood = [], matt = [], shiny = [], metal = [], rnd = stream(41); group.name = 'toybox:cafe';
-    floors(group, rnd); shell(group, wood, metal, rnd); counter(group, wood, shiny, metal, rnd); guests(group, wood, shiny, metal, matt, rnd); carton(group, wood, matt, rnd);
+    floors(group, rnd); shell(group, wood, metal, matt, rnd); counter(group, wood, shiny, metal, rnd); guests(group, wood, shiny, metal, matt, rnd); carton(group, wood, matt, rnd);
     group.add(contactShadows(arena.solids.filter(s => s.id !== 'duct')));
-    for (const [parts, look] of [[wood, { roughness: 0.58 }], [matt, { roughness: 0.8, side: THREE.DoubleSide }], [shiny, { roughness: 0.22, metalness: 0.02, side: THREE.DoubleSide }], [metal, { roughness: 0.3, metalness: 0.45, side: THREE.DoubleSide }]]) {
+    for (const [parts, look] of [[wood, { roughness: 0.58 }], [matt, { roughness: 0.95, side: THREE.DoubleSide }], [shiny, { roughness: 0.22, metalness: 0.02, side: THREE.DoubleSide }], [metal, { roughness: 0.3, metalness: 0.45, side: THREE.DoubleSide }]]) {
         const mesh = new THREE.Mesh(groundShade(bake(parts), 60, 0.72), kitMaterial({ flatShading: false, metalness: 0, ...look })); mesh.castShadow = mesh.receiveShadow = true; group.add(mesh);
     }
     return { group, blades: null };
