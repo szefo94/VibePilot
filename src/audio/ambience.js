@@ -26,6 +26,8 @@ const birds = { every: [2.5, 7], play(t) {
     const f = fxRange(2300, 3900), n = 1 + Math.floor(fxRandom() * 4);
     chirp(t, fxRandom() < 0.5 ? [[0, f], [0.05, f * 1.35], [0.12, f * 0.9]] : [[0, f * 1.2], [0.09, f * 0.8]], 0.022, side(), Array.from({ length: n }, (_, i) => i * fxRange(0.13, 0.2)));
 } };
+const bubbles = { every: [1.2, 4.5], play(t) { const f = fxRange(300, 620); chirp(t, [[0, f], [0.09, f * 1.9]], 0.03, side(), Array.from({ length: 2 + Math.floor(fxRandom() * 5) }, (_, i) => i * fxRange(0.09, 0.15))); } };
+const only = (when, s) => ({ every: s.every, play(t, air) { if (when(air)) s.play(t); } });
 let tock = 0;
 const clock = { every: [1, 1], play(t) { const f = tock++ % 2 ? 1900 : 2300; chirp(t, [[0, f], [0.012, f * 0.7]], 0.02, 0.4); } };
 const drip = { every: [1.6, 6], play(t) { const f = fxRange(700, 1300); chirp(t, [[0, f], [0.03, f * 0.8], [0.09, f * 1.9]], 0.035, side(), fxRandom() < 0.3 ? [0, 0.17] : [0]); } };
@@ -47,15 +49,15 @@ const PLACES = {
     fort: { beds: ['room', 'computer'], mix: () => [0.03, 0.012], now: [clock, creak] },
     garden: { beds: ['wind', 'crickets'], mix: () => [0.02, 0.03], now: [creak] },
     planetarium: { beds: ['room', 'computer'], mix: () => [0.025, 0.014], now: [creak] },
-    lake: { beds: ['wind', 'surf'], mix: () => [0.014, 0.05], now: [birds, drip] },
-    deep: { beds: ['computer', 'room'], mix: () => [0.02, 0.03], now: [creak, drip, moan] },
+    lake: { beds: ['wind', 'surf', 'room'], mix: ({ under }) => (under ? [0, 0.012, 0.06] : [0.014, 0.05, 0]), now: [only(a => !a.under, birds), only(a => !a.under, drip), only(a => a.under, bubbles)] },
+    deep: { beds: ['computer', 'room'], mix: () => [0.02, 0.03], now: [creak, bubbles, moan] },
     christmas: { beds: ['room', 'wind'], mix: () => [0.03, 0.01], now: [clock] },
     rug: { beds: ['room'], mix: () => [0.03], now: [clock, birds] },
     cafe: { beds: ['room'], mix: () => [0.035], now: [clock, drip] },
     workshop: { beds: ['room'], mix: () => [0.035], now: [clock, creak] },
 };
 let beds = null, due = [], updateAt = 0;
-/** Once per rendered frame. `air`: { low 1 at the ground … 0 high up, water 1 over the sea … 0 inland, night }. */
+/** Once per rendered frame. `air`: { low 1 at the ground … 0 high up, water 1 over the sea … 0 inland, night, under: in the submarine }. */
 export function updateAmbience(place, active, air) {
     if (!audible('effects')) return;
     const now = ctx.currentTime, p = PLACES[place] ?? PLACES.room;
@@ -68,5 +70,5 @@ export function updateAmbience(place, active, air) {
         due = (p.now ?? []).map(() => now + 1);
     }
     p.mix(air).forEach((v, i) => beds[i].gain.setTargetAtTime(active ? v : 0, now, 0.5));
-    if (active) p.now?.forEach((s, i) => { if (now >= due[i]) { due[i] = now + fxRange(...s.every); s.play(now + 0.02); } });
+    if (active) p.now?.forEach((s, i) => { if (now >= due[i]) { due[i] = now + fxRange(...s.every); s.play(now + 0.02, air); } });
 }

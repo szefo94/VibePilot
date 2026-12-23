@@ -11,6 +11,15 @@
 - **Full screen on an iPhone:** Share → Add to Home Screen opens the game without the browser's bars (`manifest.json`, icons).
 - `npm run serve:phone` serves the game to a phone in the same Wi-Fi and prints the address. `npm run test:touch`: real fingers on every craft.
 
+### Music: every climate has its own
+- **Sandbox:** a caravan in the Middle Eastern mode Hijaz, for oud, ney and goblet drum (`src/audio/desertSong.js`).
+- **Water:** in the lake's submarine a calm song of bubbles (section `under`); once the boat is on the water the barcarole comes back. The deep has a night of its own: a sonar that listens, a slow sea and a music box far down.
+- **Space** (fort, garden, planetarium): ambient, wide and a little sad, without drums until there is a fight. The garden plays the bottles' five notes.
+- **Haunted gentry** (`src/audio/hauntedSongs.js`): a merry, slightly creepy waltz for the attic, with harpsichord, pipe organ, fiddle and choir for Count Brolly. In the same manner: Madame Lantern and Professor Glove, Professor Nova at the organ, General Nut and the Nutcracker.
+- **Playground:** an old, holy forest: a lone voice, choir and harp in flight, horns and war drums against the boss (`src/audio/ancientSong.js`).
+- A boss can have a song to himself (`boss_<kind>` in a place's song). New instruments: oud, ney, goblet drum, riq, harpsichord, pipe organ, violin, theremin, glass, sonar and more, all computed (`src/audio/synth.js`). All melodies are original.
+- In the lake's submarine bubbles are heard instead of birds.
+
 ### Toybox: The brick restaurant, by helicopter, tank and jet
 - **A place in three vehicles** (`?toybox=cafe`, `src/toybox/rooms/cafe*.js`), from handwritten notes: an English restaurant of orange brick, whose espresso machine is up to something. Its time limits are longer than those of the other places (nine minutes for the first star lost).
 - **Coffee** (helicopter): three trays from the counter to the guests, on the hook, past the steam of the machine.
