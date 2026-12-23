@@ -7,6 +7,7 @@ import { fromEnglish, inEnglish, localize, setLanguage, tr } from '../src/core/i
 import { count, plural } from '../src/lang/plural.js';
 import { PL } from '../src/lang/pl.js';
 import { ARCS } from '../src/game/questData.js';
+import { ALT, POOLS } from '../src/toybox/pools.js';
 import { PLACES } from '../src/toybox/catalog.js';
 import { COSMETICS, MEDALS, RANKS } from '../src/career/catalog.js';
 import { MODES, TEAMS } from '../src/net/protocol.js';
@@ -43,6 +44,18 @@ const prose = [];
 const NAMES = new Set(['GORGAZON', 'KRAKOTH', 'MAGMAROK', 'TITAN-9', 'VYRMATHRAX', 'PYRRHAX']); // the same in both languages
 check('the whole story is in Polish', prose.length > 150 && !missing(prose).filter(k => !NAMES.has(k)).length, missing(prose));
 check('the Toybox menu is in Polish', !missing(PLACES.flatMap(p => [p.name, p.hint, ...p.steps])).length, missing(PLACES.flatMap(p => [p.name, p.hint, ...p.steps])));
+// What may be drawn (toybox/pools.js), and the files whose texts all go through tr() where they are shown
+const drawn = [], FILES = ['tasks', 'rivals', 'rooms/kitchenToaster', 'rooms/classroomStapler'], SHOWN = new Set(['name', 'title', 'sub', 'note', 'step', 'why', 'where', 'what', 'thing', 'label']);
+for (const s of [...Object.values(POOLS).flat(), ...Object.values(ALT).flatMap(a => Object.values(a))]) drawn.push(s.step, s.why, s.name ?? '', ...(s.kind === 'tidy' ? [s.what, s.where] : []));
+for (const file of FILES) (function walk(n, key) {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) { n.forEach(x => walk(x, key)); return; }
+    if (n.type === 'ImportDeclaration') return;
+    if (n.type === 'Literal' && typeof n.value === 'string' && (/\p{L}{2,} /u.test(n.value) || key === 'label' || (SHOWN.has(key) && !/^[a-z]+$/.test(n.value)))) drawn.push(n.value);
+    if (n.type === 'Property') { walk(n.value, n.key.name); return; }
+    for (const k in n) walk(n[k], key);
+})(acorn.parse(readFileSync(new URL(`../src/toybox/${file}.js`, import.meta.url), 'utf8'), { ecmaVersion: 'latest', sourceType: 'module' }));
+check('the tasks and bosses that may be drawn are in Polish', drawn.length > 150 && !missing(drawn).length, missing(drawn));
 const career = [...RANKS.map(r => r.name), ...MEDALS.flatMap(m => [m.name, m.desc]), ...Object.values(COSMETICS).flat().map(c => c.name)];
 check('ranks, medals and looks are in Polish', !missing(career).length, missing(career));
 check('modes and teams are in Polish', !missing([...Object.values(MODES).map(m => m.label), ...TEAMS.map(t => t.name)]).length);

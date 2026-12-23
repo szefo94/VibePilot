@@ -14,14 +14,17 @@
  *                      { unit, alive, at, seat() }; the boss calls seat() after it has moved. `open()`: can it be hurt yet?
  *   shaken(parts, share)   lets a share of what hits the armour through to the parts
  *   nearest(parts)     the living part nearest to the plane, or null
+ *   armour(fight, at, shake)   a boss's `resist`; sumHp(parts), alive(parts): what is left of them
  */
 import { _playKillConfirm } from '../audio.js';
 import { beginHits } from '../combat/hits.js';
 import { tr } from '../core/i18n.js';
+import { sparkle } from '../effects/particles.js';
 import { plane } from '../player/plane.js';
 import { banner } from './hud.js';
 import { makeUnit } from './toys.js';
 
+const STEEL = [0.75, 0.85, 1];
 const _q = new THREE.Quaternion(), _turn = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
 
 export function phases(hp, list) {
@@ -81,3 +84,16 @@ export function nearest(parts) {
     for (const c of parts) { const d = c.at.distanceToSquared(plane.position); if (c.alive && d < bestSq) { bestSq = d; best = c; } }
     return best;
 }
+
+let clinkAt = -Infinity;
+/** The shot rang off the armour: say so where the player looks. */
+function clink(at) {
+    if (performance.now() - clinkAt < 160) return;
+    clinkAt = performance.now();
+    sparkle(at, STEEL, 5);
+}
+/** A boss's `resist`: what the phase lets through; where that is nothing, a clink at `at()` and a `shake` for its parts. */
+export const armour = (fight, at, shake = null) => amount => { const n = fight().take(amount); if (!(n > 0)) { clink(at()); shake?.add(amount); } return n; };
+export const SHAKE = 0.35;
+export const sumHp = parts => parts.reduce((sum, c) => sum + Math.max(0, c.unit.hp), 0);
+export const alive = parts => parts.filter(c => c.alive).length;

@@ -11,7 +11,7 @@
  */
 import { groundLevel } from '../../config.js';
 import { HARD, SOFT } from '../../sim/solids.js';
-import { POOLS } from '../pools.js';
+import { ALT, POOLS } from '../pools.js';
 
 const F = groundLevel;
 const box = (id, x, y, z, w, h, d, more) => ({ k: 'box', id, min: [x - w / 2, F + y, z - d / 2], max: [x + w / 2, F + y + h, z + d / 2], m: HARD, hidden: true, ...more });
@@ -37,7 +37,7 @@ export const CLASSROOM = {
     stages: [
         { extra: POOLS.classroom },
         { kind: 'race', points: 45, target: 115, why: 'The bell starts it: two laps through the hoops. Your time says how thick the globe\'s crust is' },
-        { kind: 'boss', points: 55, target: 115, why: 'Crust, mantle, core: from the outside in', boss: { kind: 'globe' } },
+        { from: [{ id: 'globe', kind: 'boss', points: 55, target: 115, why: 'Crust, mantle, core: from the outside in', boss: { kind: 'globe' } }, ALT.classroom.stapler] },
     ],
     fightFrom: 280, // the scripted pilot of the tests keeps to the upper half of the room
     toys: [[-315, 80, 40], [-560, 420, -200], [500, 60, 380]].map(([x, y, z]) => [x, F + y, z]),

@@ -65,7 +65,7 @@ for (const k of ['flare', 'napalm']) { state[`${k}MaxAmmo`] = 0; state[`${k}Ammo
 const WANT = PARAMS.get('draw') ?? (PARAMS.has('seed') ? 'classic' : null);
 const LIST = drawStages(MAP, PLACE.steps, { want: WANT === null || WANT === 'classic' ? WANT : WANT.split(','), last: lastDraw(PLACE.id) }), CAPS = capsOf(LIST), kinds = { ...STAGES, ...TASKS, ...ROOM.stages };
 setPlan(LIST.map(s => s.step));
-const run = { caps: CAPS, task: 0, times: LIST.map(() => 0), quick: LIST.map(() => 0), quickRate: 0, crashes: 0, toys: 0, t: 0, down: 0, ending: 0, done: false, room: {} };
+const run = { list: LIST, caps: CAPS, task: 0, times: LIST.map(() => 0), quick: LIST.map(() => 0), quickRate: 0, crashes: 0, toys: 0, t: 0, down: 0, ending: 0, done: false, room: {} };
 const RIDES = Object.fromEntries(await Promise.all([...new Set([MAP, ...LIST].map(m => m.vehicle).filter(Boolean))].map(async id => [id, (await VEHICLES[id]()).default])));
 let toys = [], stage = null, starsAt = null;
 const over = []; // the stages that are done: some leave things behind

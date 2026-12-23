@@ -46,5 +46,5 @@ export async function flyHeli({ limit = 420, tasks = 9, react = 0.1 } = {}) {
         if (heli.vel.length() < 0.02) still++;
     }
     for (const a of ACTIONS) keys[a] = false;
-    return { done: T.run.done, task: T.run.task, stars: T.result().stars, points: T.result().points, times: T.run.times.map(t => Math.round(t)), crashes: T.run.crashes, boss: T.boss() ? [T.boss().unit.hp, T.boss().fight?.index, T.boss().fight?.count] : null, damage: Math.round(damage), still: Math.round(still / 60), log, at: p.toArray().map(Math.round), to: to.toArray().map(Math.round), note: T.run.done ? '' : T.stage().note?.(), shots: enemyBullets.length };
+    return { done: T.run.done || T.run.task >= tasks, task: T.run.task, stars: T.result().stars, points: T.result().points, times: T.run.times.map(t => Math.round(t)), crashes: T.run.crashes, boss: T.boss() ? [T.boss().unit.hp, T.boss().fight?.index, T.boss().fight?.count] : null, damage: Math.round(damage), still: Math.round(still / 60), log, at: p.toArray().map(Math.round), to: to.toArray().map(Math.round), note: T.run.done ? '' : T.stage().note?.(), shots: enemyBullets.length };
 }
