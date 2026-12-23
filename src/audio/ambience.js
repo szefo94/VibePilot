@@ -51,6 +51,7 @@ const PLACES = {
     planetarium: { beds: ['room', 'computer'], mix: () => [0.025, 0.014], now: [creak] },
     lake: { beds: ['wind', 'surf', 'room'], mix: ({ under }) => (under ? [0, 0.012, 0.06] : [0.014, 0.05, 0]), now: [only(a => !a.under, birds), only(a => !a.under, drip), only(a => a.under, bubbles)] },
     deep: { beds: ['computer', 'room'], mix: () => [0.02, 0.03], now: [creak, bubbles, moan] },
+    aquarium: { beds: ['room', 'computer'], mix: () => [0.035, 0.008], now: [bubbles, clock] },
     christmas: { beds: ['room', 'wind'], mix: () => [0.03, 0.01], now: [clock] },
     rug: { beds: ['room'], mix: () => [0.03], now: [clock, birds] },
     cafe: { beds: ['room'], mix: () => [0.035], now: [clock, drip] },

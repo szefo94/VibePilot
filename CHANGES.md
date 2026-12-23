@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Toybox: The living-room aquarium
+- **A new place for the submarine** (`rooms/aquarium.js`, `?toybox=aquarium`): a bright tank with a castle, a chest, a printed reef and a living room behind the glass, where a cat follows the submarine with its eyes.
+- **Air for the filter:** the water starts as green soup. Three snails pinch the air hose; each that lets go sends a gulp of air on, and with the third the filter runs and the water clears.
+- **The castle's gate**, one way of three is drawn: three pearls (one in the chest, whose lid only the air lifts), a hermit crab with the key, or big bubbles. Behind it waits Sir Swordtail.
+- **The nets:** the sonar's ping calls Sir Swordtail, who saws them open; the fish swim with the submarine from then on.
+- **Mr Pleco**, the caretaker, is on his pane from the start. The fish tickle him off it; without the lamp his coat of algae falls off; and the filter on MAX gets hold of him. He keeps the job.
+- A song of its own (`src/audio/aquariumSong.js`), a waltz with bubbles and a caretaker's march.
+
 ### Feedback from inside the game
 - **Key U stops the game and asks what should change** (`src/feedback/`), also from the pause menu, the mission's results and a ✎ button on a phone. Place, stage, craft, position, the address that opens the same map again and a picture with the displays on it are added by themselves.
 - **With the local server (`npm run serve`) a remark is saved** as a Markdown file and a JPEG in `feedback/`, which is not in git (`scripts/feedback.mjs`). Anywhere else, GitHub Pages included, it is copied for pasting into a chat, and the picture is shared or saved.
