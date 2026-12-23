@@ -27,5 +27,6 @@ export const ROOMS = {
     lake: () => import('./rooms/lake.js'),
     deep: () => import('./rooms/deep.js'),
     christmas: () => import('./rooms/christmas.js'),
+    toyshop: () => import('./rooms/toyshop.js'),
     cafe: () => import('./rooms/cafe.js'),
 };

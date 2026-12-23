@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Toybox: The toy shop at night
+- **A new place** (`?toybox=toyshop`, `src/toybox/rooms/toyshop*.js`): an old-fashioned shop with its window on a street in the snow, shelves full of toys and a model railway on a ledge under the ceiling.
+- **Switch the shop on:** a spark runs through each of three neon signs, and the plane has to be at the other end before it. Each sign wakes a part of the shop, the last one the claw machine in the corner. Then the night express wants its two signals green.
+- **Free the robots:** the cellophane is shot off three boxes, and the price guns kept off the robots on their way. One with four labels is sold, and is missing in the last fight.
+- **Mister Grabski, the claw machine,** is there from the start and has four phases: his claw's three talons; the tokens the express shakes out of him when the signal is set; TILT, in which he hops behind a blind and the robots hold him open; and everybody behind the glass leaves by parachute.
+- **A craft of its own:** a wind-up tin rocket (`src/toybox/crafts/tinRocket.js`) with a turning key and party crackers for missiles.
+- Extra tasks: hula hoops, missing jigsaw pieces, a runaway toy car. Its own song: a clockwork lullaby, and a fairground galop for the boss.
+
 ### Feedback from inside the game
 - **Key U stops the game and asks what should change** (`src/feedback/`), also from the pause menu, the mission's results and a ✎ button on a phone. Place, stage, craft, position, the address that opens the same map again and a picture with the displays on it are added by themselves.
 - **With the local server (`npm run serve`) a remark is saved** as a Markdown file and a JPEG in `feedback/`, which is not in git (`scripts/feedback.mjs`). Anywhere else, GitHub Pages included, it is copied for pasting into a chat, and the picture is shared or saved.
