@@ -7,6 +7,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { networkInterfaces, hostname } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { feedbackDesk } from './feedback.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const TYPES = {
@@ -21,11 +22,13 @@ const TYPES = {
     '.woff2': 'font/woff2',
 };
 
-/** Serve `root` (default: the project root); resolves with the listening http.Server. */
-export function startServer(port = 8000, host = '127.0.0.1', root = ROOT) {
+/** Serve `root` (default: the project root); resolves with the listening http.Server. Remarks made in the game go to `remarks`. */
+export function startServer(port = 8000, host = '127.0.0.1', root = ROOT, remarks = join(root, 'feedback')) {
     const server = createServer(async (req, res) => {
         try {
             let path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+            if (path === '/feedback') { await feedbackDesk(req, res, remarks); return; }
+            if (path.startsWith('/feedback/')) { res.writeHead(404).end('Not found'); return; } // written here, read on the disk
             if (path.endsWith('/')) path += 'index.html';
             if (/(^|\/)\./.test(path)) { res.writeHead(403).end(); return; } // .git and the like are nobody's business on a network
             const file = normalize(join(root, path));

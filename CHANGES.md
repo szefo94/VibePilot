@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Feedback from inside the game
+- **Key U stops the game and asks what should change** (`src/feedback/`), also from the pause menu, the mission's results and a ✎ button on a phone. Place, stage, craft, position, the address that opens the same map again and a picture with the displays on it are added by themselves.
+- **With the local server (`npm run serve`) a remark is saved** as a Markdown file and a JPEG in `feedback/`, which is not in git (`scripts/feedback.mjs`). Anywhere else, GitHub Pages included, it is copied for pasting into a chat, and the picture is shared or saved.
+- `npm run test:feedback`: the window with real keys and touches, and what the server refuses.
+
 ### Phone: controls of their own for every craft
 - **Each vehicle has a layout made for it** (`src/controls/touchLayouts.js`), in a colour of its own. The left thumb always does what W A S D do, the right one what the arrows do. Tank and boat: a drag anywhere on the right, or on the held gun, aims; let alone, the gun aims itself. Helicopter: a second stick climbs, sinks and banks. Submarine: a lever for the engine that stays where it is put, astern included (which a phone could not do before).
 - **The left stick comes to the thumb:** it is wherever the thumb lands on the left side, and follows one that drags too far.

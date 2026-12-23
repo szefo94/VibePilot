@@ -25,7 +25,7 @@ export const PAD_LAYOUTS = Object.freeze(['arcade', 'classic']);
 
 export const HELD_ACTIONS = Object.freeze(['pitchUp', 'pitchDown', 'rollLeft', 'rollRight', 'yawLeft', 'yawRight', 'throttleUp', 'throttleDown', 'fire']);
 // camera and radar step the camera distance and the radar range (their settings and handlers arrive with the pad plan)
-export const TAP_ACTIONS = Object.freeze(['missile', 'bomb', 'flares', 'napalm', 'laser', 'dayNight', 'mute', 'aceSpawn', 'bossSummon', 'camera', 'radar', 'flightModel', 'keyList']);
+export const TAP_ACTIONS = Object.freeze(['missile', 'bomb', 'flares', 'napalm', 'laser', 'dayNight', 'mute', 'aceSpawn', 'bossSummon', 'camera', 'radar', 'flightModel', 'keyList', 'feedback']);
 export const ACTIONS = Object.freeze([...HELD_ACTIONS, ...TAP_ACTIONS]);
 
 const list = (...items) => Object.freeze(items);
@@ -34,7 +34,7 @@ export const DEFAULT_BINDINGS = Object.freeze({
     yawLeft: list('KeyA'), yawRight: list('KeyD'), throttleUp: list('KeyW'), throttleDown: list('KeyS'), fire: list('Space'),
     missile: list('KeyR'), bomb: list('KeyE'), flares: list('KeyQ'), napalm: list('KeyX'), laser: list('KeyF'),
     dayNight: list('KeyT'), mute: list('KeyV'), aceSpawn: list('KeyH'), bossSummon: list('KeyK'),
-    camera: list('KeyZ'), radar: list('KeyO'), flightModel: list('KeyY'), keyList: list('KeyL'),
+    camera: list('KeyZ'), radar: list('KeyO'), flightModel: list('KeyY'), keyList: list('KeyL'), feedback: list('KeyU'),
 });
 
 export const DEFAULT_TOUCH_TUNE = Object.freeze({ sensitivity: 1, deadzone: 0.12, invert: false, size: 1, opacity: 1 });

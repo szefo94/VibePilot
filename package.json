@@ -20,6 +20,7 @@
     "test:mp": "node tests/mp-server.mjs && node tests/mp-sim.mjs",
     "test:mp-browser": "node tests/mp-browser.mjs",
     "test:toybox-browser": "node tests/toybox-browser.mjs",
+    "test:feedback": "node tests/feedback-browser.mjs",
     "test:arcade-flight": "node tests/arcade-flight.mjs",
     "test:touch": "node tests/touch-overlay-browser.mjs",
     "test:vehicle-controls": "node tests/vehicle-controls-browser.mjs",

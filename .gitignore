@@ -4,4 +4,6 @@ node_modules/
 # Raw capacity bench runs stay local (docs/multiplayer/capacity.md)
 bench/*.ndjson
 bench/*.log
+# Remarks made in the game (scripts/feedback.mjs): for reading on this computer
+/feedback/
 .DS_Store

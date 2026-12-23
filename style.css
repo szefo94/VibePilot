@@ -673,6 +673,16 @@ body.touch #settings-dialog { gap: 8px; }
 .menu-hint { margin-top: 8px; font-size: 12px; letter-spacing: 0.05em; opacity: 0.75; text-transform: none; }
 .menu-controls { max-width: min(600px, 92vw); font-size: 13px; text-align: left; line-height: 1.6; }
 .menu-controls summary { text-align: center; font-size: 15px; }
+/* The feedback window (src/feedback/window.js), over whatever menu is open */
+#feedback { z-index: 950; background: rgba(0, 8, 4, 0.92); gap: 8px; }
+#feedback h2 { margin-bottom: 0; letter-spacing: 0.1em; }
+.fb-body { display: flex; align-items: stretch; gap: 14px; width: min(820px, 92vw); }
+#feedback textarea { flex: 1 1 0; min-width: 0; box-sizing: border-box; padding: 10px; resize: vertical; font: 17px/1.4 'Share Tech Mono', 'Courier New', monospace; color: #e8fff4; background: rgba(0, 20, 11, 0.9); border: 1px solid var(--hud-border-bright); user-select: text; -webkit-user-select: text; cursor: text; }
+#feedback textarea:focus-visible { outline: 2px solid var(--hud-amber); outline-offset: 2px; }
+#feedback figure { flex: 0 0 38%; margin: 0; font-size: 12px; color: var(--hud-amber); }
+#feedback img { display: block; width: 100%; max-height: 40vh; object-fit: contain; margin-bottom: 6px; }
+#feedback .menu-hint, #feedback .menu-buttons { margin: 0; }
+@media (max-width: 900px) { .tc-system [data-tap="daynight"] { display: none; } } /* a phone: ✎ needs the room, or the top centre covers ⏸ (day and night are in Settings too) */
 #settings-dialog label { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-width: min(340px, 90vw); font-size: 15px; }
 #settings-dialog input[type="range"] { width: 160px; accent-color: #00ff88; }
 #settings-dialog input[type="checkbox"] { width: 18px; height: 18px; accent-color: #00ff88; }
