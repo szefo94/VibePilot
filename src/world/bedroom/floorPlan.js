@@ -39,6 +39,7 @@ export function bakeFloorPlan(arena) {
 
     ctx.fillStyle = FLOOR_PLAN.floor;
     ctx.fillRect(0, 0, w, h);
+    arena.paint?.(ctx, px, pz, step); // a place whose ground is not made of solids: a stream
 
     // Footprints, the lowest top first: the highest surface at a point is painted last
     const order = arena.solids.filter(p => p.plan !== false).map((p, i) => ({ p, i, top: topOf(p) })).sort((a, b) => a.top - b.top || a.i - b.i);

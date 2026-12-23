@@ -43,6 +43,14 @@
 - A song of its own (`src/audio/barnSong.js`): an oberek for a village band, and a heavy polka for the Bison. Polish texts in `src/lang/plBarn.js`.
 - `npm run test:toybox-barn`: a scripted driver through both draws, and the rules above by hand.
 
+### Toybox: The stream after the storm, by motor boat
+- **The boat's own place, and the first water that runs** (`?toybox=stream`, `src/toybox/rooms/stream*.js`). The current carries the boat but never turns it, is slack behind stones and along the banks, and is always slower than the engine. Streaks, foam and drifting leaves show how it runs. `sea.flow` and `sea.shore` (`src/player/vehicles/boat.js`) are there for other places.
+- **Frogs:** four of them ride along on deck and weigh down the lever of the stick gate; the pent-up water carries the boat through.
+- **Ducklings:** five follow the boat in a row to their nest, past whirlpools that pull them away.
+- **The Master Beaver** is in sight from the start, building. He mends the posts of his dam; when it bursts his lodge drifts off with the current; without its four kegs it has to be filled with water while he bails. Water in his face spoils a throw.
+- Additional tasks: a canoe slalom, a ferry for snails, dragonflies in cobwebs. A song of its own for fiddle and harp.
+- `npm run test:toybox-stream`: a scripted skipper, the current, and each link of the chain.
+
 ### Feedback from inside the game
 - **Key U stops the game and asks what should change** (`src/feedback/`), also from the pause menu, the mission's results and a ✎ button on a phone. Place, stage, craft, position, the address that opens the same map again and a picture with the displays on it are added by themselves.
 - **With the local server (`npm run serve`) a remark is saved** as a Markdown file and a JPEG in `feedback/`, which is not in git (`scripts/feedback.mjs`). Anywhere else, GitHub Pages included, it is copied for pasting into a chat, and the picture is shared or saved.

@@ -31,6 +31,7 @@
     "test:toybox-belfry": "node tests/toybox-belfry-browser.mjs",
     "test:toybox-sandbox": "node tests/toybox-sandbox-browser.mjs",
     "test:toybox-rooms": "node tests/toybox-rooms-browser.mjs",
+    "test:toybox-stream": "node tests/toybox-stream-browser.mjs",
     "test:toybox-pool": "node tests/toybox-pool-browser.mjs",
     "balance": "node tests/boss-balance.mjs",
     "balance:ctf": "node tests/ctf-balance.mjs",

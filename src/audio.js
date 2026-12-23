@@ -368,6 +368,19 @@ export function playScreech(kind) {
     play(t => (kind === 'squid' ? sweep(t, 'sawtooth', 620, 180, 0.25, 0.1, 0.3) : sweep(t, 'sawtooth', 1900, 850, 0.22, 0.09, 0.3)));
 }
 
+/** The small voices of the stream (toybox/rooms/streamPlay.js): 'frog', 'duckling', 'duck' or 'beaver'. */
+export function playCritter(kind, vol = 1) {
+    counted(kind);
+    play(t => {
+        const k = fxRange(0.9, 1.12), v = 0.12 * vol; let last = null;
+        if (kind === 'frog') for (let i = 0; i < 7; i++) last = sweep(t + i * 0.026, 'square', 210 * k + i * 14, 120 * k, 0.02, v * 0.6, 0.032);
+        else if (kind === 'duckling') for (let i = 0; i < 2; i++) last = sweep(t + i * 0.11, 'sine', 2300 * k, 3300 * k, 0.05, v * 0.8, 0.09);
+        else if (kind === 'duck') for (let i = 0; i < 3; i++) { sweep(t + i * 0.19, 'square', 540 * k, 380 * k, 0.12, v * 0.35, 0.14); last = sweep(t + i * 0.19, 'sawtooth', 270 * k, 190 * k, 0.12, v * 0.6, 0.15); }
+        else for (let i = 0; i < 4; i++) last = sweep(t + i * 0.075, 'sawtooth', (330 + 60 * (i % 2)) * k, 210 * k, 0.05, v * 0.6, 0.07); // he chatters through his teeth
+        return last;
+    });
+}
+
 /** The cat (toybox/rooms/christmasBosses.js): 'meow', 'hiss' or 'purr'. */
 export function playCat(kind) {
     soundCounts[kind] = (soundCounts[kind] ?? 0) + 1;
