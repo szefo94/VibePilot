@@ -13,6 +13,8 @@
  *   vacuum  a robot vacuum gone rogue: the batteries standing on its back keep its shield up → its core → it runs to its
  *           dock and charges: switch the socket off → no power left to hide behind
  *
+ * The bosses that may be drawn instead of them (draw.js) are in rivals.js.
+ *
  *   spawnBoss(boss, map, more)  → { unit, name, aim(), note(), trigger(), status(), end() }: status() is what ui/bossHud.js
  *        shows (entities/bosses.js bossStatus); trigger() is what to fly through now (or shoot), null while it is the boss to
  *        go for. `more`: bosses of a room of its own, { kind: { name, title, make(boss, map) } }
@@ -28,26 +30,15 @@ import { state } from '../state.js';
 import { JACK, VACUUM, diggerBody, diggerBoom, diggerEngine, diggerLoad, diggerStick, diggerTrack, jackBox, jackCrank, jackGlove, jackHead, jackLatch, jackLid, jackSpring, juggleBall, queenCrown, sandHeap, swarmWasp, vacuumBody, vacuumCell, vacuumCore, vacuumLidar, vacuumRing, vacuumTable, wasp } from './models.js';
 import { hose, washRing } from './hose.js';
 import { banner } from './hud.js';
-import { mount, nearest, phases, shaken } from './phases.js';
+import { SHAKE, alive, armour, mount, nearest, phases, shaken, sumHp } from './phases.js';
+import { RIVALS } from './rivals.js';
 import { STING, aimPoint, along, headingToPlayer, makeUnit, pitchTo, sees, shoot, spawnWasp, stinger, turnTo } from './toys.js';
 import { cargo, trigger } from './triggers.js';
 
 const _from = new THREE.Vector3(), _v = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
-const STEEL = [0.75, 0.85, 1], WATER = [0.55, 0.8, 1], SMOKE = [0.25, 0.24, 0.23], EARTH = [0.5, 0.36, 0.21], VENOM = [0.8, 1, 0.35];
+const WATER = [0.55, 0.8, 1], SMOKE = [0.25, 0.24, 0.23], EARTH = [0.5, 0.36, 0.21], VENOM = [0.8, 1, 0.35];
 const WHIRL = 57, CLODS = 11; // frames the digger's arm takes to go round once, and what flies out of the bucket meanwhile
 const WASH_R = 130, SOAK = 390, DIGS_IN = 4500; // the digger's sand: how near the water has to land, frames of it to wash all away, frames in which the digger heaps it all up again
-let clinkAt = -Infinity;
-/** The shot rang off the armour: say so where the player looks. */
-function clink(at) {
-    if (performance.now() - clinkAt < 160) return;
-    clinkAt = performance.now();
-    sparkle(at, STEEL, 5);
-}
-/** A boss's `resist`: what the phase lets through; where that is nothing, a clink at `at()` and a `shake` for its parts. */
-const armour = (fight, at, shake = null) => amount => { const n = fight().take(amount); if (!(n > 0)) { clink(at()); shake?.add(amount); } return n; };
-const SHAKE = 0.35;
-const sumHp = parts => parts.reduce((sum, c) => sum + Math.max(0, c.unit.hp), 0);
-const alive = parts => parts.filter(c => c.alive).length;
 
 function jack({ at, crank: crankAt }) {
     const [x, y, z] = at, S = JACK.side, group = new THREE.Group(), LOCK = 80, HP = 620, HIDES = 280;
@@ -447,7 +438,7 @@ const BOSSES = {
     vacuum: { name: 'ROBOT VACUUM', title: 'shielded by its batteries', make: vacuum },
 };
 export function spawnBoss(boss, map, more = {}) {
-    const { name, title, make } = more[boss.kind] ?? BOSSES[boss.kind], made = make(boss, map), { unit, fight } = made;
+    const { name, title, make } = more[boss.kind] ?? BOSSES[boss.kind] ?? RIVALS[boss.kind], made = make(boss, map), { unit, fight } = made;
     playSiren();
     return { aim: fight?.aim, note: fight?.note, trigger: fight?.trigger ?? (() => null), end() {}, ...made, name,
         status: () => (unit.hp > 0 ? { kind: boss.kind, name, title, color: unit.blip.color, hp: Math.max(0, made.hp?.() ?? unit.hp), maxHp: made.maxHp ?? unit.maxHp, enraged: made.angry?.() ?? unit.hp < unit.maxHp / 2, phase: 'fight', position: unit.group.position } : null) };

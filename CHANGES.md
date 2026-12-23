@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Toybox: something else each time
+- **Every place has a pool of tasks, and a flight draws from it** (`src/toybox/draw.js`, `pools.js`): the stages that carry the story stay, one of three additional tasks joins them, and what was flown last time is drawn less often. 36 tasks of ten new kinds (`tasks.js`): stacked tins that topple, a wind-up toy to run down, bombs into buckets, a cake to guard, trick candles, lanterns, falling things to catch, hide and seek by warmer and colder, tidying up, watering.
+- **On the playground the stages themselves have alternatives:** a runaway pup, a picnic to defend. In the attic bedroom the castle gate may want finishing.
+- **Six other bosses may come instead** (`rivals.js`, `rooms/kitchenToaster.js`, `rooms/classroomStapler.js`), each in three or four phases: the Cymbal monkey (attic bedroom), the Mole (sandbox), the Dragon kite (playground), the Racing drone (gamer's bedroom), the Toaster (kitchen), the Stapler (classroom; the race decides how many strips of staples it has).
+- **Stars go by what was drawn:** the points always make 100, and the soft and hard time limits grow by the target of the additional task.
+- `?draw=classic` flies a place as it was, `?draw=mole,buckets` asks for these; with `?seed=` nothing is drawn. `npm run test:toybox-pool` flies every task and boss that can be drawn.
+
 ### Toybox: the garden hose
 - **The digger behind its sand now takes some flying** (`src/toybox/hose.js`). Fly through the ring at the garden tap to take the hose; it stretches behind the plane, sags, lies on the ground and catches on the castle. Water rains from its nozzle.
 - **Keep the water on the sand for about 6½ seconds in all:** a ring round the digger fills up, the heap gets dark, sinks and runs off. Left dry, it is slowly dug up again. Too high up, the water never reaches the ground, and the digger goes on flinging earth.

@@ -65,7 +65,7 @@ export const POOLS = {
     fort: [
         task('mice', 'seek', 40, 'Find the cat\'s toy mice', 'She wants them back. Warmer means nearer', { what: 'mouse', at: up([[556, 344, -220], [-345, 110, -390], [0, 142, 430], [-300, 4, -250], [237, 204, 440], [300, 4, -300]]) }),
         task('lanterns', 'light', 50, 'Light the camp lanterns', 'No camp without light: all of them at once', { what: 'lantern', at: up([[556, 340, -230], [-70, 284, -478], [-360, 106, -410], [330, 0, -230]]) }),
-        task('cans', 'knock', 35, 'Shoot down the space cans', 'Target practice before the launch', { stacks: stacks([[-352, 106, -410], [170, 118, -470], [556, 340, -230, 2, Math.PI / 2]]) }),
+        task('cans', 'knock', 40, 'Shoot down the space cans', 'Target practice before the launch', { stacks: stacks([[-352, 106, -410], [170, 118, -470], [556, 340, -230, 2, Math.PI / 2]]) }),
     ],
     garden: [
         task('stars', 'catch', 40, 'Catch the falling stars', 'Make a wish for every one', { what: 'star', at: up([[-150, 400, -150], [300, 400, 20], [0, 400, 330], [300, 400, -320]]) }),
@@ -81,9 +81,15 @@ export const POOLS = {
 
 /** Alternatives to a stage that is there otherwise: each does for the mission what that one does. */
 export const ALT = {
-    room: { gate: { id: 'gate', kind: 'tidy', points: 30, target: 60, step: 'Finish the castle gate', why: 'Three blocks are missing at the top', thing: 'block', what: 'block', where: 'castle gate', items: up([[-330, 196, 60], [215, 242, 530], [-385, 464, 390]]), to: { at: up([[0, 318, 40]])[0], r: 46, slots: up([[-98, 194, 40], [98, 194, 40], [0, 264, 40]]) } } },
+    room: { gate: { id: 'gate', kind: 'tidy', points: 30, target: 60, step: 'Finish the castle gate', why: 'Three blocks are missing at the top', thing: 'block', what: 'block', where: 'castle gate', items: up([[-330, 196, 60], [215, 242, 530], [-385, 464, 390]]), to: { at: up([[0, 318, 40]])[0], r: 46, slots: up([[-98, 194, 40], [98, 194, 40], [0, 264, 40]]) } },
+        monkey: { id: 'monkey', kind: 'boss', points: 40, target: 95, step: 'Silence the cymbal monkey', why: 'He claps, and he will not stop', boss: { kind: 'monkey', at: up([[230, 0, -330]])[0], drum: up([[-200, 120, 560]])[0] } } },
+    sandbox: { mole: { id: 'mole', kind: 'boss', points: 55, target: 125, step: 'Drive out the mole', why: 'All that driving over his head has woken him up', boss: { kind: 'mole', hills: up([[-330, 0, -190], [10, 0, -250], [330, 0, -140], [330, 0, 220], [0, 0, 520], [-300, 0, 490]]) } } },
+    gamer: { drone: { id: 'drone', kind: 'boss', points: 40, target: 95, step: 'Bring down the racing drone', why: 'The game was over, so somebody unpacked it', boss: { kind: 'drone', at: up([[0, 545, 60]])[0], remote: { at: up([[60, 189, -520]])[0], ry: 0.4, ring: up([[60, 238, -500]])[0] } } } },
+    kitchen: { toaster: { id: 'toaster', kind: 'boss', points: 40, target: 105, step: 'Pull the plug on the Toaster', why: 'Breakfast is ready, and it is angry', boss: { kind: 'toaster' } } },
+    classroom: { stapler: { id: 'stapler', kind: 'boss', points: 55, target: 115, step: 'Jam the Stapler', why: 'Your race says how many strips of staples it has', boss: { kind: 'stapler' } } },
     playground: {
         pup: { id: 'pup', kind: 'chase', points: 20, target: 35, step: 'Catch the runaway pup', why: 'It has the string of the balloons in its mouth', what: 'pup', path: up([[-260, 0, -230], [80, 0, -230], [120, 0, 80], [140, 0, 520], [-260, 0, 520]]) },
         picnic: { id: 'picnic', kind: 'guard', points: 25, target: 60, step: 'Defend the picnic', why: 'Ants can\'t resist spilt jam either', what: 'ant', name: 'Ant', prize: 'cake', at: up([[90, 0, -60]])[0], from: up([[-290, 0, -160], [150, 0, 200], [-180, 0, 180], [440, 0, -40]]), waves: [2, 3, 3] },
+        kite: { id: 'kite', kind: 'boss', points: 35, target: 85, step: 'Tear down the dragon kite', why: 'The wind the wasps made has lifted it off the frame', boss: { kind: 'kite', at: up([[0, 270, 40]])[0], knot: up([[-40, 300, 330]])[0] } },
     },
 };

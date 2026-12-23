@@ -8,7 +8,7 @@
  *     room.gates[i]        { at, show(on), drop() }: the six hoops, then the two for a changed course (6: short cut, 7: detour)
  *     room.piles[i]        { down, at, topple(away) }: standing it is as hard as a wall (room.blocks(p, r)); it falls once, for good
  *     room.plates          of how many plates the globe's crust will be: what the race decides
- *     room.settle()        the race is over: hoops away, piles down, and the globe on the desk makes way for the real one
+ *     room.settle()        the race is over: hoops away, piles down, and the globe on the desk makes way for the real one (unless `keep`)
  *   spawnGlobe(room)       the boss: { unit, fight, tick(dt), … } as bosses.js asks of one (fight: phases.js)
  *        crust    plates with HP of their own: as many as the race left it
  *        mantle   turns by jerks, and has one slot: only through that can it be hurt
@@ -67,7 +67,7 @@ export function createClass(scene) {
     const room = {
         gates, piles, plates: 6, get clock() { return clock; },
         ring() { ringing = 1.6; tick = 0; timing = true; clock = 0; }, stop() { timing = false; ringing = 0.8; },
-        settle() { timing = false; globe.visible = false; for (const g of gates) g.show(false); for (const o of piles) o.topple(true); },
+        settle(keep = false) { timing = false; globe.visible = keep; for (const g of gates) g.show(false); for (const o of piles) o.topple(true); },
         blocks: (q, r) => piles.some((o, i) => !o.down && q.y - r < F + o.top && Math.hypot(q.x - PILES[i].at[0], q.z - PILES[i].at[1]) < 56 + r),
         step(s) {
             t += s; if (timing) clock += s; hands[1].rotation.z = -clock / 60 * TAU; hands[0].rotation.z = -clock / 720 * TAU;
