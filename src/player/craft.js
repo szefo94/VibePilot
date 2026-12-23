@@ -16,8 +16,16 @@
  *     stores: [{ at, meshes }…],       up to three pairs of missiles in the order they are fired; `at` on the left side
  *     debris: [colour × 6],   what is left of it in a crash
  *     missile(i),             what is fired from stores[i], nose along +Y (default: the jet's missile)
+ *     bomb(),                 what is dropped (default: the jet's bomb)
+ *     cry: { name, text, short, max, reload },   what the flare key does instead, on a map without flares: its label on the HUD and on a
+ *                             phone, its line in the list of keys, the word after the key in the first hint, how often, and frames to
+ *                             get its breath back. What comes of it is up to the place: hook playerFired('cry')
  *     engine: { turbine, roar, rate } })   its sound beside the jet's (audio/engine.js); each 1 when left out
  *
  * Everything but `group` may be left out. One craft per page: there is no way back to the jet.
  */
 export const craft = { now: null };
+const listeners = [];
+/** fn(craft) once something else than the jet is flown. */
+export const onCraft = fn => { listeners.push(fn); };
+export const craftChanged = () => { for (const fn of listeners) fn(craft.now); };

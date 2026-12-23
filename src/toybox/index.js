@@ -95,7 +95,7 @@ onHook('worldReady', () => {
     snapshotWorld();
     enterRoom(MAP.arena, { now: Date.now, build: ROOM.build ? arena => ROOM.build(arena, MAP) : buildPlace(PLACE.id, MAP), sky: MAP.sky, shadows: true });
     toys = MAP.toys.map((at, i) => { const mesh = lostToy(i); mesh.position.set(...at); scene.add(mesh); return { at: mesh.position.clone(), mesh, taken: false }; });
-    if (ROOM.craft) flyCraft(ROOM.craft()); // not the jet, but something that belongs here
+    if (ROOM.craft) { const own = ROOM.craft(); flyCraft(own); if (own.cry) state.flareMaxAmmo = state.flareAmmo = own.cry.max; } // not the jet, but something that belongs here
     const last = LIST.at(-1).boss, figure = last?.wait && figureOf(last, ROOM.bosses);
     if (figure) waiting = standBy(figure, last.wait);
     begin(0);

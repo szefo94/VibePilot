@@ -61,7 +61,7 @@ onAudio(() => {
 
 // --- What raises the heat, and what is worth a call ---
 onHook('unitHit', (target, amount, weapon, shooter) => { if (!shooter) warm(0.09); });
-onHook('playerFired', weapon => { if (weapon !== 'flare') warm(weapon === 'gun' ? 0.012 : 0.06, 0.5); }); // shooting at nothing is no fight
+onHook('playerFired', weapon => { if (weapon !== 'flare' && weapon !== 'cry') warm(weapon === 'gun' ? 0.012 : 0.06, 0.5); }); // shooting at nothing is no fight
 onHook('interceptors', () => warm(0.7));
 onHook('aceSpawned', () => warm(0.6));
 onHook('playerDown', () => { heat = 0; playDown(); });

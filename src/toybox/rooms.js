@@ -34,4 +34,5 @@ export const ROOMS = {
     aquarium: () => import('./rooms/aquarium.js'),
     belfry: () => import('./rooms/belfry.js'),
     fair: () => import('./rooms/fair.js'),
+    whitebell: () => import('./rooms/whitebell.js'),
 };

@@ -22,5 +22,6 @@ import { SANDBOX } from './plSandbox.js';
 import { TOYSHOP } from './plToyshop.js';
 import { STREAM } from './plStream.js';
 import { WATER } from './plWater.js';
+import { WHITEBELL } from './plWhitebell.js';
 
-export const PL = Object.freeze({ ...NAMES, ...STORY, ...TOYBOX, ...SPACE, ...TOYBOX_POOL, ...WATER, ...STREAM, ...CHRISTMAS, ...BELFRY, ...CAFE, ...FAIR, ...RUG, ...BARN, ...SANDBOX, ...TOYSHOP, ...AQUARIUM, ...GAME, ...MENUS, ...FLIGHT, ...FEEDBACK });
+export const PL = Object.freeze({ ...NAMES, ...STORY, ...TOYBOX, ...SPACE, ...TOYBOX_POOL, ...WATER, ...STREAM, ...CHRISTMAS, ...BELFRY, ...CAFE, ...FAIR, ...RUG, ...BARN, ...SANDBOX, ...TOYSHOP, ...AQUARIUM, ...WHITEBELL, ...GAME, ...MENUS, ...FLIGHT, ...FEEDBACK });

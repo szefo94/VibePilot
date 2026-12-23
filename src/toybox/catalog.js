@@ -39,6 +39,7 @@ export const PLACES = Object.freeze([
     { id: 'aquarium', icon: '🐠', name: 'The living-room aquarium', hint: 'By submarine, and the cat is watching', steps: ['Give the filter its air', 'Free Sir Swordtail', 'Let the fish out of the weed', 'Find Mr Pleco another job'] },
     { id: 'belfry', icon: '⛪', name: 'The church tower', hint: 'She is never late, and never early', steps: ['Shoo the pigeons out', 'Mend the clock', 'Beat Her Punctuality'] },
     { id: 'fair', icon: '🎡', name: 'The church fair', hint: 'By helicopter, before mass is over', steps: ['Catch the runaway balloons', 'Start the merry-go-round', 'Save the candy floss stall', 'Tame the Devil\'s Wheel'] },
+    { id: 'whitebell', icon: '🐉', name: 'The siege of Whitebell', hint: 'For once, the wicked have to win', steps: ['Put out the beacons', 'Bring the ram to the gate', 'Topple the First King'] },
 ]);
 export const placeOf = id => PLACES.find(p => p.id === id) ?? PLACES[0];
 
