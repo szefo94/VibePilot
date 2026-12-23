@@ -65,7 +65,7 @@ export const BARN_MAP = {
             box('granary', GRANARY.x, 0, GRANARY.z, GRANARY.w, GRANARY.floor + GRANARY.h, GRANARY.d),
             cyl('silo', 470, 0, 110, 46, 330), turned('coop', COOP.x, 0, COOP.z, COOP.w, 92, COOP.d, 0),
             cyl('well', -700, 0, -120, 40, 52), turned('plough', -720, 0, 180, 150, 44, 60, 0.5), cyl('churns', -560, 0, 330, 20, 46), turned('woodpile', -600, 0, -20, 40, 60, 150, 0),
-            cyl('trough', 560, 0, -300, 30, 30), turned('cart', -640, 0, -560, 130, 70, 74, 0.4), cyl('oak', 700, 0, -640, 34, 420), cyl('tyres', -560, 0, -820, 44, 56),
+            cyl('trough', 560, 0, -300, 30, 30), turned('cart', -640, 0, -560, 160, 116, 92, 0.4), cyl('oak', 700, 0, -640, 34, 420), cyl('tyres', -560, 0, -820, 44, 56),
         ],
     },
     sky: { dome: true, fogDensity: 0.00022, horizon: 0xf6d9a4, background: 0xf6d9a4, light: { fogDensity: 0.00022, zenith: 0x5b93c9, horizon: 0xf6d9a4, haze: 0xe9b87a, mountain: 0x8b9a72, cloud: 0xffeccb, clouds: 0.62, stars: 0, disc: 0xfff0c4, glow: 0xffc06a, discSize: 0.9994, ambient: 0.27, hemi: [0xfff3e0, 0x9a8458, 0.62], sun: [0xffe9c4, 1.12], sunDir: [-0.62, 0.52, -0.44] } },
