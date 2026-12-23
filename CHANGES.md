@@ -115,6 +115,7 @@
 - `npm run test:vehicle-controls`: real keys and a real mouse in the tank, the helicopter, the boat and the plane.
 
 ### Toybox: The road rug, by tank
+- **After Marcin's first drive**: arrows over the three holds of the gate and a chalk line round the corner; the sight shows where a shell comes off a wall, and is red where it will hurt, grey where it rings off; the mortar stands on the turret; skittles fall over and stay (`rugPins.js`); a higher, longer spring; the Nutcracker turns to every bang, which bares his key; sounds of their own for all the tank does (`_playTank`).
 - **A place driven through, not flown** (`?toybox=rug`, `src/toybox/rooms/rug*.js`): a children's room seen from the floor, in a wind-up tank (`src/player/vehicles/tank*.js`). A wall of books divides a polished floor, on which tracks slide, from a rug with streets and a town of building blocks.
 - **Simple controls, more to learn:** W S drive, A D turn, the arrows or the mouse turn the turret. Shells bounce off a wall once and hit half as hard again after it; dots show the way, red when it hits. The mortar goes over walls into a ring on the floor, mines lie behind, and the spring leaps gaps and rams.
 - **Stages:** two rows of dominoes and a clothes peg hold the atlas that closes the town (a bullseye, another round a corner, a peg behind the book). Then one of two extras: bowling, or hoops over ruler ramps. Then the town, where a music box winds up every tank that is stopped, or three flags to raise and hold.

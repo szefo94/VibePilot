@@ -15,8 +15,8 @@ const turnBy = f => run(run(newDrive(), { forward: f, turn: 0 }, 90), { forward:
 check('a fast tank turns wider than a standing one', turnBy(0) > turnBy(1) * 1.2, [turnBy(0), turnBy(1)]);
 const slip = g => { const t = run(run(newDrive(), { forward: 1, turn: 0 }, 90), { forward: 1, turn: 1 }, 30, flat(g)); return Math.abs(t.vx * Math.cos(t.heading) - t.vz * Math.sin(t.heading)); };
 check('it slides on a polished floor and holds on the rug', slip(0.12) > slip(1) * 3, [slip(0.12), slip(1)]);
-const j = run(newDrive(), { forward: 1, turn: 0 }, 90), z0 = j.z; springOff(j); let top = 0; for (let i = 0; i < 40; i++) { drive(j, { forward: 1, turn: 0 }, 1, flat()); top = Math.max(top, j.y); }
-check('the spring carries it well ahead, and off the ground', j.z - z0 > 100 && top > 5 && !j.air, [j.z - z0, top]);
+const j = run(newDrive(), { forward: 1, turn: 0 }, 90), z0 = j.z; springOff(j); let top = 0; for (let i = 0; i < 60; i++) { drive(j, { forward: 1, turn: 0 }, 1, flat()); top = Math.max(top, j.y); }
+check('the spring carries it well ahead, and off the ground', j.z - z0 > 200 && top > 18 && top < 30 && !j.air, [j.z - z0, top]);
 const out = bounce({ x: 1, y: 0, z: 1 }, { x: -1, y: 0, z: 0 }); check('a shell comes off a wall as it came', out.x === -1 && out.z === 1 && out.y === 0, out);
 check('the mortar clears the atlas from the edge of the mat', (() => { const { height } = lob(250), k = (GATE.z + 185) / 250; return 4 * height * k * (1 - k) > GATE.h; })());
 

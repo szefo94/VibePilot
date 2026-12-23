@@ -26,6 +26,8 @@ const atlas = { w: 122, h: 156, t: 12 };
 export const GATE = Object.freeze({ ...atlas, z: -26, stands: box('gate', 0, 0, -26, atlas.w, atlas.h, 14), lies: box('gate.down', 0, 0, -26 + atlas.h / 2, atlas.w, atlas.t, atlas.h) });
 /** What holds the gate: a button to shoot at, one round the corner, and a clothes peg behind the book. */
 export const HOLDS = Object.freeze({ west: [-600, 0, -66], east: [610, 0, -96], peg: [0, 0, 28] });
+/** The way round the corner, as chalked on the floor: from the cross to the room's wall and off it to the second bullseye. */
+export const BANK = Object.freeze([[430, -255], [697, -142], [634, -115]].map(Object.freeze));
 export const REMOTE = Object.freeze({ x: 540, z: -520, yaw: 0.5, w: 62, d: 170, h: 12 });
 export const BOX = Object.freeze({ x: 0, z: 210 }), SOFA = Object.freeze({ x: -60, w: 860, z: -640, d: 120, gap: 60 });
 export const PARKED = Object.freeze([SOFA.x + 60, SOFA.z + 50]); // the Crusher, half under the sofa
