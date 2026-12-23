@@ -1,5 +1,8 @@
 /** The song of the road rug, in the format of songs.js: a march for a tin tank, original to the game. */
+import { officers } from './hauntedSongs.js';
+
 export const rug = {
+    boss_nutcracker: officers,
     fly: { bpm: 112, bars: ['C', 'C', 'G', 'G', 'C', 'C', 'F', 'G', 'F', 'C', 'F', 'C', 'Dm', 'G', 'C', 'G'], parts: [
         { i: 'toyPiano', v: 0.24, rev: 0.3, dly: 0.2, on: '01', tune: 'C5:4 E5:4 G5:4 E5:4 G5:6 E5:2 C5:8 D5:4 G5:4 B5:4 G5:4 B5:6 A5:2 G5:8 C5:4 E5:4 G5:4 C6:4 E6:6 C6:2 G5:8 A5:4 C6:4 A5:4 F5:4 G5:12 -:4 '
             + 'A5:4 F5:4 C6:8 G5:4 E5:4 C6:8 A5:4 C6:2 A5:2 F5:8 E5:4 G5:4 C5:8 D5:4 F5:4 A5:8 B5:4 A5:4 G5:4 F5:4 E5:6 G5:2 C6:4 E5:4 D5:4 G5:8 -:4' },
