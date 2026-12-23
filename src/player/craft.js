@@ -15,7 +15,7 @@
  *     shot: { style, light, sound },   as effects/shots.js STREAK, the colour of the flash, audio.js TOY_GUN's name
  *     stores: [{ at, meshes }…],       up to three pairs of missiles in the order they are fired; `at` on the left side
  *     debris: [colour × 6],   what is left of it in a crash
- *     missile(),              what is fired, nose along +Y (default: the jet's missile)
+ *     missile(i),             what is fired from stores[i], nose along +Y (default: the jet's missile)
  *     engine: { turbine, roar, rate } })   its sound beside the jet's (audio/engine.js); each 1 when left out
  *
  * Everything but `group` may be left out. One craft per page: there is no way back to the jet.
