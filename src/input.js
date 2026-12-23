@@ -49,6 +49,7 @@ import { inputMode, notePadInput } from './controls/inputMode.js';
 import './ui/promptHints.js'; // hints and button names that follow the input in use
 import { ONLINE, arcade, throttleTop, toggleArcade } from './player/flightMode.js';
 import { vehicle } from './player/vehicle.js';
+import { openFeedback } from './feedback/window.js';
 
 // --- Input Handling ---
 /** One flag per held action (pitchUp … fire): true while a key bound to it is down. Every entry is false at rest. */
@@ -194,6 +195,8 @@ document.addEventListener('keydown', e => {
     if (actions && !e.repeat) captureMouse();
     if (actions) e.stopPropagation(); // a bound key is the game's: it never reaches the window-level debug shortcuts (debug/perf.js P)
     if (settingsOpen()) { if (e.key === 'Escape' && !e.repeat) closeSettings(); return; }
+    // What should change? Any time: in flight, in a menu, over the results. The letter itself must not land in the field that opens
+    if (actions?.includes('feedback') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.target.closest?.('input, textarea, select')) { e.preventDefault(); openFeedback(); return; }
     if (e.key === ' ' && menuOpen() && !onControl(e)) e.preventDefault(); // no page scroll behind menus
     if (state.awaitingStart) {
         if (e.key === 'Enter' && !e.repeat && !onControl(e)) startGame();

@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Feedback from inside the game
+- **Key U stops the game and asks what should change** (`src/feedback/`), also from the pause menu, the mission's results and a ✎ button on a phone. Place, stage, craft, position, the address that opens the same map again and a picture with the displays on it are added by themselves.
+- **With the local server (`npm run serve`) a remark is saved** as a Markdown file and a JPEG in `feedback/`, which is not in git (`scripts/feedback.mjs`). Anywhere else, GitHub Pages included, it is copied for pasting into a chat, and the picture is shared or saved.
+- `npm run test:feedback`: the window with real keys and touches, and what the server refuses.
+
 ### Toybox: The brick restaurant, by helicopter, tank and jet
 - **A place in three vehicles** (`?toybox=cafe`, `src/toybox/rooms/cafe*.js`), from handwritten notes: an English restaurant of orange brick, whose espresso machine is up to something. Its time limits are longer than those of the other places (nine minutes for the first star lost).
 - **Coffee** (helicopter): three trays from the counter to the guests, on the hook, past the steam of the machine.

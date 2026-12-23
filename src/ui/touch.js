@@ -56,6 +56,7 @@ import { aimingLaser } from '../player/plane.js';
 import { tryDeployFlares, tryDropBomb, tryDropNapalm, tryFireMissile } from '../combat/weapons.js';
 import { togglePause } from '../game/session.js';
 import { showNotification } from './notifications.js';
+import { openFeedback } from '../feedback/window.js';
 
 export const touchAxes = { push: 0, pitch: 0, roll: 0, yaw: 0, throttleUp: 0, throttleDown: 0, shoot: false };
 
@@ -149,6 +150,7 @@ function enable() {
             <button type="button" data-activate="tilt" aria-pressed="false">TILT</button>
             <button type="button" data-activate="level" class="tc-level" aria-label="Recentre tilt">LEVEL</button>
             <button type="button" data-tap="daynight" aria-label="Day or night">☾</button>
+            <button type="button" data-activate="feedback" aria-label="Give feedback">✎</button>
             <button type="button" data-activate="fullscreen" aria-label="Fullscreen">⛶</button>
         </div>`;
     document.body.appendChild(root);
@@ -232,6 +234,7 @@ function tap(action, button) {
 }
 function activate(action, button) {
     if (action === 'fullscreen') toggleFullscreen();
+    else if (action === 'feedback') openFeedback();
     else if (action === 'tilt') toggleTilt(button);
     else if (action === 'level') level();
 }

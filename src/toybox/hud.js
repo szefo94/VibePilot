@@ -86,6 +86,7 @@ export function showResults({ place, stars, points, seconds, rows, record, next,
             <button type="button" class="tb-next" hidden></button>
             <button type="button" data-action="restart">Fly it again</button>
             <button type="button" data-action="menu">Main menu</button>
+            <button type="button" data-action="feedback">Give feedback</button>
         </div>`);
     el.className = 'menu-screen'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'toybox-results-title');
     localize(el);

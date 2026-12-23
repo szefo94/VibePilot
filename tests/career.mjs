@@ -377,8 +377,8 @@ guard('controlsDefaults', () => {
         && def.touch.preset === null && C.PAD_FAMILIES.every(f => def.pad[f].layout === 'arcade')
         && C.TOUCH_PRESETS.join() === 'arcade,tilt,pro,hybrid' && C.TOUCH_PRESETS.every(p => same(def.touch.tune[p], C.DEFAULT_TOUCH_TUNE))
         && C.PAD_FAMILIES.every(f => same(def.pad[f], C.DEFAULT_PAD_TUNE))
-        && same(C.ACTIONS, [...C.HELD_ACTIONS, ...C.TAP_ACTIONS]) && new Set(C.ACTIONS).size === 22 && C.ACTIONS.every(a => same(def.keys[a], C.DEFAULT_BINDINGS[a]))
-        && allCodes.length === 22 && new Set(allCodes).size === 22 && allCodes.every(c => C.CODE_RE.test(c)) // one key each, no two actions share one
+        && same(C.ACTIONS, [...C.HELD_ACTIONS, ...C.TAP_ACTIONS]) && new Set(C.ACTIONS).size === 23 && C.ACTIONS.every(a => same(def.keys[a], C.DEFAULT_BINDINGS[a]))
+        && allCodes.length === 23 && new Set(allCodes).size === 23 && allCodes.every(c => C.CODE_RE.test(c)) // one key each, no two actions share one
         && def.keys.fire[0] === 'Space' && def.keys.throttleUp[0] === 'KeyW' && def.keys.pitchUp[0] === 'ArrowUp'
         && same(S.emptyRecord().controls, def) && same(S.sanitize({ v: 1 }).controls, def) && same(S.sanitize({ v: 1, controls: 'x' }).controls, def);
     check('controlsDefaults', ok, { preset: def.touch.preset, actions: C.ACTIONS.length });

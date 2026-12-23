@@ -257,6 +257,13 @@ The game is flown with keyboard and mouse, a phone's touch screen, or a gamepad.
 
 **Invert pitch** (Settings → Controls) flips the keyboard and mouse steering only. Each phone preset and each gamepad type has its own Invert pitch.
 
+### Feedback from inside the game
+
+`U` (or ✎ on a phone, or **Give feedback** in the pause menu and after a mission) stops the game and asks what should change. The place, stage, craft, position and a picture are added by themselves; `Ctrl`/`Cmd` + `Enter` sends, `Esc` goes back and keeps the draft.
+
+- **On the local server** (`npm run serve`) each remark is saved in `feedback/` as a Markdown file with a JPEG of the same name. The folder is not in git. Move a remark to `feedback/done/` once it has been dealt with.
+- **Anywhere else** (GitHub Pages, the multiplayer server) nothing can be saved: **Copy** puts the remark on the clipboard for a chat, **Picture** shares or downloads the picture.
+
 ### Phone controls
 
 On a touch screen the game shows on-screen controls. There are four presets:

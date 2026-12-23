@@ -191,6 +191,16 @@ onHook('frame', () => {
     pointAt(state._playerDown || run.lost || stage.quiet?.() ? null : stage.goal());
 });
 
+onHook('feedback', facts => {
+    const now = LIST[run.task], boss = stage?.boss?.unit, ids = LIST.map(s => s.id).filter(Boolean);
+    facts.place = `${PLACE.name} (toybox=${PLACE.id})`;
+    facts.stage = `${run.task + 1}/${LIST.length} ${now.step} (${now.id ? `${now.kind}, ${now.id}` : now.kind})`;
+    if (boss) facts.boss = `${boss.name}, ${Math.max(0, Math.round(boss.hp))} hp`;
+    facts.time = `${clock(seconds())} · stage ${clock(run.times[run.task])} · crashes ${run.crashes} · stages lost ${run.losses}${run.done ? ' · mission over' : ''}`;
+    facts.player = facts.player.replace(/ · score.*/, ''); facts.mode = '';
+    facts.page += ids.length ? `&draw=${ids.join()}` : '';
+});
+
 /** The mission is over: the results, over the place the plane hangs in. */
 function end() {
     const r = result(), i = PLACES.indexOf(PLACE), next = PLACES[i + 1] ?? null;

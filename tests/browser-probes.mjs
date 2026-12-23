@@ -1785,7 +1785,7 @@ const probes = {
         const swapped = await page.evaluate(async () => {
             const { keys } = await import('./src/input.js');
             const { setControls } = await import('./src/controls/controls.js');
-            setControls({ keys: { throttleUp: ['KeyU'] } });
+            setControls({ keys: { throttleUp: ['KeyJ'] } });
             return { throttleUp: keys.throttleUp, any: Object.values(keys).some(Boolean) }; // read in the same task as the change
         });
         await page.keyboard.up('KeyW');
@@ -1802,16 +1802,16 @@ const probes = {
         await page.keyboard.down('KeyW');
         const reloadedW = await read();
         await page.keyboard.up('KeyW');
-        await page.keyboard.down('KeyU');
+        await page.keyboard.down('KeyJ');
         const reloadedU = await read();
-        await page.keyboard.up('KeyU');
+        await page.keyboard.up('KeyJ');
         const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('vibepilot_career') ?? 'null'));
 
         const HELD = 'pitchUp,pitchDown,rollLeft,rollRight,yawLeft,yawRight,throttleUp,throttleDown,fire';
         const tracer = rest.names === HELD && rest.on === '' && pitching.on === 'pitchUp' && released.on === ''
             && oldKey.missiles === rest.missiles && newKey.missiles === rest.missiles - 1
             && heldW.on === 'throttleUp' && swapped.throttleUp === false && !swapped.any
-            && reloaded.missile.join() === 'Digit7' && reloaded.throttleUp.join() === 'KeyU' && reloaded.on === ''
+            && reloaded.missile.join() === 'Digit7' && reloaded.throttleUp.join() === 'KeyJ' && reloaded.on === ''
             && reloadedOld.missiles === reloaded.missiles && reloadedNew.missiles === reloaded.missiles - 1
             && reloadedW.on === '' && reloadedU.on === 'throttleUp'
             && stored?.v === 1 && stored.controls?.keys?.missile?.join() === 'Digit7';
@@ -2029,7 +2029,7 @@ const probes = {
             && debugBack.hitboxes === !armed.hitboxes;
 
         const stays = s => s.open && s.paused && s.capturing === 0;
-        const capturePass = opened.open && opened.rows === 22 && opened.slots === 44 && opened.missile === 'Digit7'
+        const capturePass = opened.open && opened.rows === 23 && opened.slots === 46 && opened.missile === 'Digit7'
             && resetFirst.defaults && resetFirst.slot0 === 'R' && resetFirst.slot1 === '—'
             && waiting.capturing === 1 && waiting.slot0 === 'Press a key…' && waiting.msg === 'Esc cancels · Backspace clears' && waiting.focus === 'missile'
             && bound.missile === 'Digit7' && bound.slot0 === '7' && stays(bound)
