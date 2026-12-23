@@ -28,7 +28,7 @@ import { STAND, capsule, panel } from './cafeRobotModel.js';
 import { clearDrops, drop, hurt, shove, tumble } from './rugPlay.js';
 import { burst, clamp01, clear, ease, near, rnd, smooth } from './spaceKit.js';
 
-const F = groundLevel, HP = { knee: 300, glass: 200, arm: 230, core: 460 }, PACE = { coffee: 0.105, ant: 0.1, android: 0.115 }, HOVER = 176, CRAWL = 54;
+const F = groundLevel, HP = { knee: 300, glass: 200, arm: 230, core: 460 }, PACE = { coffee: 0.15, ant: 0.142, android: 0.165 }, HOVER = 176, CRAWL = 54;
 const STEAM = [0.95, 0.96, 0.98], HOT = [1, 0.5, 0.2], BROWN = [0.36, 0.18, 0.08], BOLT = [1, 0.8, 0.45];
 const _v = new THREE.Vector3(), _from = new THREE.Vector3(), _q = new THREE.Quaternion(), _p = new THREE.Quaternion(), _m = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0);
 const valve = () => smooth('barista')('valve', () => [part(ball(15, 18), 0xff5a2a), part(new THREE.TorusGeometry(19, 4, 8, 26), 0xd9a94a), ...[0, 1, 2, 3].map(i => part(cyl(2.4, 2.4, 40, 8), 0x9a3a2a, 0, 0, 5, { rz: i * Math.PI / 4 }))], { emissive: 0x5a1604, roughness: 0.3 });
@@ -67,19 +67,19 @@ export function spawnBarista(room, { ride, lose }) {
     const pace = v => v * (unit.cold > 0 ? 0.6 : 1);
     const forms = {
         coffee(dt) {
-            const limp = alive(knees) === 1 ? 0.55 : 1, v = pace(PACE.coffee) * limp, was = Math.floor(way / Math.PI); z -= v * dt; way += (0.036 * limp) * dt; if (Math.floor(way / Math.PI) !== was) step();
+            const limp = alive(knees) === 1 ? 0.55 : 1, v = pace(PACE.coffee) * limp, was = Math.floor(way / Math.PI); z -= v * dt; way += (0.05 * limp) * dt; if (Math.floor(way / Math.PI) !== was) step();
             m.legs.forEach((l, i) => { const a = way + i * Math.PI, dead = !knees[i].alive; l.hip.rotation.x = -Math.sin(a) * (dead ? 0.12 : 0.42); l.knee.rotation.x = (dead ? 0.1 : 0.12 + Math.max(0, -Math.cos(a)) * 0.75); });
             m.body.position.y = STAND - 7 + Math.abs(Math.cos(way)) * 6 - (limp < 1 ? 5 : 0); m.body.rotation.z = Math.sin(way) * 0.035 + (knees[0].alive === knees[1].alive ? 0 : knees[0].alive ? -0.07 : 0.07); m.body.rotation.x = 0.03; aimArms(dt); cannons(dt, 130); spitCoffee(dt, 235, 3); trample(84, 15);
             knees.forEach((k, i) => { if (!k.alive && Math.random() < 0.3 * dt) { m.legs[i].knee.getWorldPosition(_v); emit(PUFF, _v.x, _v.y, _v.z, { vx: rnd(-40, 40), vy: rnd(10, 50), vz: rnd(-40, 40), life: 0.9, s0: 5, s1: 20, color: STEAM, a: 0.5 }); } });
         },
         ant(dt, s) {
-            if (stagger > 0) { stagger -= s; back = Math.max(0, back - 1.5 * dt); if (back > 0) z = Math.min(MARCH.z0, z + 1.5 * dt); m.body.rotation.z = Math.sin(t * 0.6) * 0.06; }
-            else { charge -= s; const rush = charge < 0 && charge > -1; if (charge < 0.9 && charge > 0.9 - s) { playScreech('ant'); } if (charge < -1) charge = rnd(6, 8); const v = pace(rush ? 0.95 : PACE.ant) * (charge > 0 && charge < 0.9 ? 0 : 1); z -= v * dt; way += (rush ? 0.5 : 0.17) * dt; x = MARCH.x * near_() + Math.sin(t * 0.008) * 60 * near_(); jaws = near(jaws, charge < 0.9 && charge > -1 ? 0.75 : 0.25 + 0.15 * Math.sin(t * 0.1), 0.05 * dt); m.body.rotation.z = Math.sin(way) * 0.02; m.body.rotation.x = charge > 0 && charge < 0.9 ? -0.16 : near(m.body.rotation.x, 0.04, 0.02 * dt); if (rush) trample(150, 20); }
+            if (stagger > 0) { stagger -= s; back = Math.max(0, back - 2 * dt); if (back > 0) z = Math.min(MARCH.z0, z + 2 * dt); m.body.rotation.z = Math.sin(t * 0.6) * 0.06; }
+            else { charge -= s; const rush = charge < 0 && charge > -1; if (charge < 0.9 && charge > 0.9 - s) { playScreech('ant'); } if (charge < -1) charge = rnd(6, 8); const v = pace(rush ? 0.95 : PACE.ant) * (charge > 0 && charge < 0.9 ? 0 : 1); z -= v * dt; way += (rush ? 0.5 : 0.22) * dt; x = MARCH.x * near_() + Math.sin(t * 0.008) * 60 * near_(); jaws = near(jaws, charge < 0.9 && charge > -1 ? 0.75 : 0.25 + 0.15 * Math.sin(t * 0.1), 0.05 * dt); m.body.rotation.z = Math.sin(way) * 0.02; m.body.rotation.x = charge > 0 && charge < 0.9 ? -0.16 : near(m.body.rotation.x, 0.04, 0.02 * dt); if (rush) trample(150, 20); }
             m.body.position.y = near(m.body.position.y, CRAWL + Math.sin(way * 2) * 2, 2 * dt); m.six.forEach((l, i) => { const side = i < 3 ? -1 : 1, a = way * 1.5 + ((i + (i > 2 ? 1 : 0)) % 2) * Math.PI; l.rotation.y = -side * (i % 3 - 1) * 0.42 + Math.sin(a) * 0.2; l.rotation.z = Math.max(0, Math.cos(a)) * 0.16 * side; }); m.jaws.forEach((j, i) => { j.rotation.y = (i ? 1 : -1) * (jaws - 0.2); });
             trample(96, 10); spitCoffee(dt, 270, 2); if (!state._playerDown && (brood -= dt) < 0) { brood = 330; if (count() < 5) { m.port(_from); playScreech('ant'); ants.push(spawnAnt(room, Math.random() < 0.25 ? 'soldier' : 'worker', 2, { from: _from, onLost: gone })); burst(_from, 10, { v: 40, color: BROWN }); } }
         },
         android(dt) {
-            if (back > 0) { back -= dt; z = near(z, MARCH.z0, 3.6 * dt); x = near(x, MARCH.x, 1.5 * dt); up = near(up, HOVER, 1.4 * dt); warmed = 0; } else { z -= pace(PACE.android) * dt; x = MARCH.x * near_() + Math.sin(t * 0.011) * 90 * near_(); cannons(dt, 95);
+            if (back > 0) { back -= dt; z = near(z, MARCH.z0, 4.6 * dt); x = near(x, MARCH.x, 1.5 * dt); up = near(up, HOVER, 1.4 * dt); warmed = 0; } else { z -= pace(PACE.android) * dt; x = MARCH.x * near_() + Math.sin(t * 0.011) * 90 * near_(); cannons(dt, 95);
                 if ((ring -= dt) < 0 && !state._playerDown) { ring = alive(cuffs) ? 300 : 170; m.core.getWorldPosition(_from); for (let i = 0; i < 9; i++) shoot(_from, aimPoint(_from, 1.25, 0.7), { speed: 1.25, damage: 9, spread: 0.01, turn: (i - 4) * 0.13, toy: 'coffee' }); burst(_from, 12, { v: 80, color: BROWN }); } }
             if (unit.userData.decoy && !alive(cuffs)) { unit.userData.decoy = false; } m.droid.position.y = up + Math.sin(t * 0.04) * 7; const way_ = state._playerDown ? Math.PI : Math.atan2(plane.position.x - g.x, plane.position.z - g.z); m.droid.rotation.y = 0; turnTo(root, way_, 0.02 * dt); aimArms(dt, 0.12);
             m.core.material.emissiveIntensity = alive(cuffs) ? 0.5 : 1.3 + 0.6 * Math.sin(t * 0.25); m.droid.rotation.x = -0.06 + 0.04 * Math.sin(t * 0.03);
@@ -89,7 +89,7 @@ export function spawnBarista(room, { ride, lose }) {
     const gone = () => fail('The ants are in!', 'They have carried the castle off from under him');
     function fail(title, sub) {
         room.castle.crumble(); lose(title, sub, () => { // back to where this phase began; what has been shot off stays off
-            clear(ants); clearDrops(); room.castle.mend(); z = fight.index === 1 ? 210 : MARCH.z0; charge = 6; stagger = 0; back = 0; spit = 200; wait = 160; burstLeft = 0; place();
+            clear(ants); clearDrops(); room.castle.mend(); z = fight.index === 1 ? 290 : MARCH.z0; charge = 6; stagger = 0; back = 0; spit = 200; wait = 160; burstLeft = 0; place();
         });
     }
     const place = () => { g.set(x, F, z); };
@@ -104,7 +104,7 @@ export function spawnBarista(room, { ride, lose }) {
     const fight = phases(() => unit.hp, [
         { note: () => (scene === 'wake' ? 'It is getting up…' : 'Shoot the glowing valves on his knees'), aim: () => nearest(knees)?.at ?? m.at(0, 90, 0, _v), done: () => alive(knees) === 0 },
         { title: 'Down he goes. And up again, on six!', sub: 'Three scientists steer him, under glass: crack them', enter() {
-            crash(3); clearDrops(); playBossRoar(); scene = 'ant'; shape('ant'); m.body.rotation.set(0, 0, 0); stagger = 1.8; back = 150; charge = 7; m.lamps(0x9aff3a); unit.userData.girth = 84;
+            crash(3); clearDrops(); playBossRoar(); scene = 'ant'; shape('ant'); m.body.rotation.set(0, 0, 0); stagger = 1.8; back = 200; charge = 7; m.lamps(0x9aff3a); unit.userData.girth = 84;
             for (const x0 of [-92, 0, 92]) glass.push(mount({ parent: m.body, mesh: capsule(), at: [x0, 112, 62], name: 'Scientist', hp: HP.glass, color: '#c8ff5a', radius: 32, labelY: 0 })); for (const c of glass) c.unit.aimUp = 0;
         }, note: () => (stagger > 0 ? 'He reels back: at him!' : charge < 0.9 && charge > -1 ? 'HE CHARGES: out of his way!' : 'Crack the glass on his front: each throws him back'), aim: () => nearest(glass)?.at ?? g, done: () => alive(glass) === 0 },
         { title: 'There is somebody inside!', sub: 'The housing is off, and he flies. Into the jet!', floor: 0, open: () => alive(cuffs) === 0, enter() {
@@ -119,7 +119,7 @@ export function spawnBarista(room, { ride, lose }) {
         _near(v) { z = v; }, // (tests)
         tick(dt) {
             if (unit.hp <= 0) return; const s = dt / TARGET_FPS; t += dt; if (unit.cold > 0) unit.cold -= dt; if (scene === 'wake') wake(dt, s); else { forms[scene](dt, s); place(); if (scene !== 'android') root.rotation.y = Math.PI; }
-            for (const c of [...knees, ...glass, ...cuffs]) { if (c.alive) c.seat(); else if (!crippled.has(c)) { crippled.add(c); createExplosion(c.at, 0.9); sparkle(c.at, BOLT, 24); playBossRoar(); if (glass.includes(c) && alive(glass)) { stagger = 1.6; back = 120; charge = 5; } if (cuffs.includes(c)) { m.arms[cuffs.indexOf(c)].root.visible = false; for (const o of [0, 1, 2]) { const q = panel(o); q.scale.setScalar(0.3); q.position.copy(c.at); room.scene.add(q); tumble(q, new THREE.Vector3(rnd(-2, 2), rnd(0, 2), rnd(-2, 2)), { life: 4 }); } invalidateShape(root); } } }
+            for (const c of [...knees, ...glass, ...cuffs]) { if (c.alive) c.seat(); else if (!crippled.has(c)) { crippled.add(c); createExplosion(c.at, 0.9); sparkle(c.at, BOLT, 24); playBossRoar(); if (glass.includes(c) && alive(glass)) { stagger = 1.6; back = 185; charge = 5; } if (cuffs.includes(c)) { m.arms[cuffs.indexOf(c)].root.visible = false; for (const o of [0, 1, 2]) { const q = panel(o); q.scale.setScalar(0.3); q.position.copy(c.at); room.scene.add(q); tumble(q, new THREE.Vector3(rnd(-2, 2), rnd(0, 2), rnd(-2, 2)), { life: 4 }); } invalidateShape(root); } } }
             const chim = (cool -= dt) < 0; if (chim && scene !== 'android' && scene !== 'wake') { cool = 7; for (const k of [-1, 1]) { m.at(k * 128, 200, -44, _v); emit(PUFF, _v.x, _v.y, _v.z, { vx: rnd(-8, 8), vy: 46, vz: rnd(0, 30), life: 1.8, s0: 9, s1: 40, color: STEAM, a: 0.34 }); } }
             fight.step(dt); if (scene !== 'wake' && near_() <= 0) fail('He has the castle!', 'The Barista stirs it into his coffee');
         },

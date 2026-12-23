@@ -135,7 +135,7 @@ export function createCafe(scene) {
 
 // --- Turrets for sugar --------------------------------------------------------------------------------------------------------------------
 export const PRICE = Object.freeze({ gun: 30, freeze: 25, bomb: 45, more: 35 });
-const KINDS = ['gun', 'freeze', 'bomb'], REACH = { gun: 260, freeze: 175, bomb: 330 }, EVERY = { gun: 13, freeze: 58, bomb: 150 }, SAID = { gun: ['The grinder is up', 'It fires beans at whatever comes near'], freeze: ['The shaker is up', 'What it hits goes slow for a while'], bomb: ['The moka pot is up', 'It lobs hot coffee into the thick of them'] };
+const KINDS = ['gun', 'freeze', 'bomb'], REACH = { gun: 310, freeze: 210, bomb: 390 }, EVERY = { gun: 13, freeze: 58, bomb: 150 }, SAID = { gun: ['The grinder is up', 'It fires beans at whatever comes near'], freeze: ['The shaker is up', 'What it hits goes slow for a while'], bomb: ['The moka pot is up', 'It lobs hot coffee into the thick of them'] };
 const damage = (list, n) => { const hits = beginHits('missile', { remote: true }); for (const u of list) hits.damage(u, n); hits.finish(); };
 function createShop(room) {
     const { scene, solids } = room, spots = PADS.map(({ x, z, turn }) => {
@@ -187,12 +187,12 @@ export function spawnCube(room, { bowl, onKill, onDissolve, i = 0 }) {
         const s = dt / TARGET_FPS, p = plane.position; clock += s; t += dt; let speed = 0, heading = group.rotation.y;
         if (mode === 'rise' && clock > 1.1) { mode = 'run'; clock = 0; }
         else if (mode === 'run') {
-            const d = flat(g, bowl.at); heading = Math.atan2(bowl.at.x - g.x, bowl.at.z - g.z); speed = u.cold > 0 ? 0.35 : 0.62; if (d < 74) { mode = 'leap'; clock = 0; jump = g.clone(); }
+            const d = flat(g, bowl.at); heading = Math.atan2(bowl.at.x - g.x, bowl.at.z - g.z); speed = u.cold > 0 ? 0.42 : 0.74; if (d < 74) { mode = 'leap'; clock = 0; jump = g.clone(); }
             if ((wait -= dt) < 0) { wait = 150 + rnd(0, 90); _v.copy(g).y += 62; if (sees(_v, 320)) shoot(_v, aimPoint(_v, 1.5), { speed: 1.5, damage: 6, spread: 0.06, toy: 'lump' }); }
         } else if (mode === 'leap') { const k = Math.min(1, clock / 0.75); g.x = jump.x + (bowl.at.x - jump.x) * k; g.z = jump.z + (bowl.at.z - jump.z) * k; g.y = F + 95 * 4 * k * (1 - k) + 10 * k; if (k >= 1) { mode = 'soak'; clock = 0; playGlass(0.25); burst(_v.copy(bowl.at).setY(F + 34), 26, { v: 80, up: 70, s0: 3, s1: 8, color: BROWN, a: 0.85 }); } }
         else if (mode === 'soak') { brown = Math.min(1, clock / 1.2); g.y = F + 10 - 26 * Math.sin(Math.min(1, clock / 1.4) * Math.PI); if (clock > 1.5) { mode = 'rage'; clock = 0; u.hp = u.maxHp = 160; u.label.sprite.visible = true; bowl.taken = null; bowl.coffee.position.y = -4; banner('CAFFEINE!', 'It is in a rage, but not for long: coffee dissolves sugar'); playBossRoar(); const a = Math.atan2(p.x - g.x, p.z - g.z); jump = { x: g.x, z: g.z, a }; } }
         else if (mode === 'rage') {
-            if (clock < 0.6) { const k = clock / 0.6; g.x = jump.x + Math.sin(jump.a) * 72 * k; g.z = jump.z + Math.cos(jump.a) * 72 * k; g.y = F + 60 * 4 * k * (1 - k); } else { g.y = F; const d = Math.hypot(p.x - g.x, p.z - g.z); heading = Math.atan2(p.x - g.x, p.z - g.z); speed = state._playerDown ? 0 : d > 36 ? 1.3 : 0; if (d < 48 && t - hitAt > 48) { hitAt = t; hurt(11, g); shove((p.x - g.x) / Math.max(8, d) * 3.2, (p.z - g.z) / Math.max(8, d) * 3.2); _playKeyClick(); } }
+            if (clock < 0.6) { const k = clock / 0.6; g.x = jump.x + Math.sin(jump.a) * 72 * k; g.z = jump.z + Math.cos(jump.a) * 72 * k; g.y = F + 60 * 4 * k * (1 - k); } else { g.y = F; const d = Math.hypot(p.x - g.x, p.z - g.z); heading = Math.atan2(p.x - g.x, p.z - g.z); speed = state._playerDown ? 0 : d > 36 ? 1.4 : 0; if (d < 48 && t - hitAt > 48) { hitAt = t; hurt(11, g); shove((p.x - g.x) / Math.max(8, d) * 3.2, (p.z - g.z) / Math.max(8, d) * 3.2); _playKeyClick(); } }
             size = near(size, 1.28, 0.02 * dt); if (Math.random() < 0.3 * dt) emit(PUFF, g.x + rnd(-16, 16), g.y + rnd(40, 100), g.z + rnd(-10, 10), { vy: 30, life: 0.8, s0: 4, s1: 15, color: STEAM, a: 0.4 });
             if (clock > RAGE) { mode = 'melt'; clock = 0; u.userData.decoy = true; } else if (clock > RAGE - HOLD && Math.random() < 0.4 * dt) emit(PUFF, g.x + rnd(-14, 14), g.y + rnd(10, 60), g.z, { vy: -20, life: 0.6, s0: 3, s1: 6, color: BROWN, a: 0.8 });
         } else if (mode === 'melt') { size = 1.28 * (1 - ease(Math.min(1, clock / 1.6))); if (clock > 1.6) { for (let k = 0; k < 14; k++) emit(PUFF, g.x + rnd(-24, 24), F + 3, g.z + rnd(-24, 24), { vy: 5, life: 1.2, s0: 5, s1: 14, color: BROWN, a: 0.7 }); u.drop(); u.hp = 0; destroyAirUnit(u, { reward: false }); group.visible = false; onDissolve?.(u); return; } }
@@ -218,7 +218,7 @@ export function spawnCube(room, { bowl, onKill, onDissolve, i = 0 }) {
 const UP = new THREE.Vector3(0, 1, 0);
 
 // --- Ants --------------------------------------------------------------------------------------------------------------------------------------
-export const ANT = Object.freeze({ worker: { name: 'Ant', hp: 40, speed: 0.62, bite: 1.5, pays: 4, color: '#ff8a4a', tall: 40 }, soldier: { name: 'Soldier ant', hp: 170, speed: 0.4, bite: 0.9, pays: 10, color: '#ff4a3a', tall: 58 } });
+export const ANT = Object.freeze({ worker: { name: 'Ant', hp: 40, speed: 0.8, bite: 1.5, pays: 4, color: '#ff8a4a', tall: 40 }, soldier: { name: 'Soldier ant', hp: 170, speed: 0.52, bite: 0.9, pays: 10, color: '#ff4a3a', tall: 58 } });
 export function spawnAnt(room, kind, lane, { from = null, onLost = null } = {}) {
     const A = ANT[kind], m = M.ant(kind), group = m.root, g = group.position, path = LANES[lane].map(([x, z]) => [x, z]), slip = rnd(-15, 15); let i = 1, way = rnd(0, 9), gnaw = 0, nip = 0, seat = null, tinted = 0;
     if (from) { path[0] = [from.x, from.z]; while (path.length > 2 && path[1][1] > from.z - 20) path.splice(1, 1); } g.copy(V([path[0][0], 0, path[0][1]])); group.rotation.y = Math.atan2(path[1][0] - g.x, path[1][1] - g.z);
