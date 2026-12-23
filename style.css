@@ -870,10 +870,10 @@ body:has(#settings-dialog:not([hidden])) #paused { visibility: hidden; }
 .place-card[aria-pressed="true"] { box-shadow: 0 0 12px rgba(255, 176, 0, 0.35); }
 .place-icon { font-size: 34px; line-height: 1.2; text-shadow: none; }
 .place-stars { color: #ffd23a; font-size: 20px; letter-spacing: 3px; line-height: 1; }
-/* Twenty-four places: eight in a row where they fit, so that title, map switch and the Next button share the screen with them */
-@media (min-width: 1260px) { .place-list { width: min(1440px, 96vw); } }
+/* Twenty-five places: nine in a row where they fit, so that title, map switch and the Next button share the screen with them */
 @media (min-width: 900px) and (min-height: 501px) and (max-height: 940px) { .place-list { width: min(1230px, 96vw); gap: 6px; margin-top: 4px; } .place-card { width: 148px; padding: 4px 6px; } .place-card .mode-title { font-size: 14px; } .place-icon { font-size: 24px; } .place-stars { font-size: 15px; } }
 @media (min-width: 900px) and (min-height: 501px) and (max-height: 800px) { .place-card { padding: 2px 6px; } .place-icon { font-size: 20px; } .place-card .mode-hint { display: none; } } /* a laptop's browser window: the hint is the card's tooltip */
+@media (min-width: 1260px) { .place-list { width: min(1500px, 96vw); gap: 6px; } .place-card { flex: 0 0 calc((100% - 49px) / 9); padding-inline: 4px; } .place-card .mode-title { letter-spacing: 0.05em; } }
 @media (max-width: 560px) { .place-list { gap: 5px; } .place-card { width: 30vw; } }
 /* a phone on its side: two rows to swipe, the icon beside the name */
 @media (max-height: 500px) {
