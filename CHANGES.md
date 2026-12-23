@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Toybox: The church fair, by helicopter
+- **A new place** (`?toybox=fair`, `src/toybox/rooms/fair*.js`): a Polish village fair while everybody is still at mass. Striped stalls with their wares, a chair-o-plane, a fire engine, the church with its onion tower, and a big wheel with a devil's face, in sight from the start.
+- **Stages:** catch runaway balloons, which pull the machine up, and tie them to the stall of their colour (or: tin ducks in the shooting gallery); drop three fuses into the turning roof of the merry-go-round, which goes faster with each; put out the candy-floss stall with the hose of the fire engine (or: wind candy floss on a stick).
+- **Boss, the Devil's Wheel:** pull its golden gondolas off with the hook, brake it with the wind of the rotor on the side that comes up, pull its plug and let go when the lamp turns red. Clay roosters that got away earlier ride in the gondolas and shoot.
+- A song of its own: an oberek for a village band, and a barrel organ turned too fast (`src/audio/fairSong.js`).
+- **Helicopter:** a place can give the trigger another job (`heli.trigger`, here water) and points to aim at (`heli.marks`).
+- **Fixed:** what was let go from the hook was caught again at once, on Christmas Eve and in the restaurant, too.
+- `npm run test:toybox-fair`: a scripted pilot through both draws, and the rules of the wheel.
+
 ### Feedback from inside the game
 - **Key U stops the game and asks what should change** (`src/feedback/`), also from the pause menu, the mission's results and a ✎ button on a phone. Place, stage, craft, position, the address that opens the same map again and a picture with the displays on it are added by themselves.
 - **With the local server (`npm run serve`) a remark is saved** as a Markdown file and a JPEG in `feedback/`, which is not in git (`scripts/feedback.mjs`). Anywhere else, GitHub Pages included, it is copied for pasting into a chat, and the picture is shared or saved.

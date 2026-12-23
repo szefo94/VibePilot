@@ -6,6 +6,7 @@
 // same on every run and does not depend on how fast this machine draws.
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright-core';
+import { flyFair } from './helpers/fairPilot.mjs';
 import { flyHeli } from './helpers/heliPilot.mjs';
 import { driveMission } from './helpers/toyboxDriver.mjs';
 import { flyMission } from './helpers/toyboxPilot.mjs';
@@ -62,7 +63,7 @@ async function mission(place) {
     await page.evaluate(() => { window.__hold = true; });
     if (place === 'cafe') { await page.evaluate(flyHeli, { limit: 300, tasks: 1, cruise: 410 }); await page.evaluate(driveMission, { limit: 600, skill: 0.7 }); } // (three vehicles; the jet's part is what is left)
     if (place === 'sandbox') await page.evaluate(driveMission, { limit: 420, skill: 0.7 }); // (a tank, then the plane)
-    const r = await page.evaluate({ christmas: flyHeli, rug: driveMission }[place] ?? flyMission, { limit: 900, skill: 0.7 });
+    const r = await page.evaluate({ christmas: flyHeli, fair: flyFair, rug: driveMission }[place] ?? flyMission, { limit: 900, skill: 0.7 });
     check(`${place}: the scripted pilot finishes the mission`, r.done && r.stars >= 1, r);
     // (the tank's driver keeps no log of phases: tests/toybox-tank-browser.mjs and toybox-cafe-browser.mjs check them)
     if (!['rug', 'cafe'].includes(place)) check(`${place}: the boss went through every phase`, r.log.filter(([k]) => k.startsWith(`${r.times.length - 1}.`)).length === (r.boss?.[2] ?? 1), r.log);

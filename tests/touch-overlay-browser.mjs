@@ -118,6 +118,15 @@ const tests = {
         const drop = await t.page.evaluate(() => document.querySelector('[data-tap="bomb"]').hasAttribute('data-empty')); check('helicopter: DROP has no rounds to run out of', !drop);
         await t.close();
     },
+    async fair() { // the church fair: the trigger is a fire hose, DROP lets go of the hook's load
+        const t = await open('toybox=fair&draw=balloons,fire'); await tidy(t, 'fair');
+        const put = (fn, arg) => t.page.evaluate(`Promise.all([import('/src/toybox/index.js'), import('/src/player/vehicles/heli.js'), import('/src/config.js')]).then(([m, h, c]) => (${fn})(m._toyboxDebug, h.heli, c.groundLevel, ${JSON.stringify(arg ?? null)}))`);
+        await put(T => T.skip()); await t.frames(130); await put((T, heli) => { const o = T.run.room.fair.fuses[0]; o.held = true; heli.carrying = o; });
+        const [bx, by] = await t.middle('[data-tap="bomb"]'); await t.down(2, bx, by); await t.frames(4); await t.allUp(); await t.frames(10); const load = await put((T, heli) => !!heli.carrying); check('fair: DROP lets go of the fuse', !load);
+        await put(T => T.skip()); await t.frames(130); await put((T, heli, F) => { V.plane.position.set(560, F + 96, 400); heli.vel.set(0, 0, 0); }); await t.frames(3); await put((T, heli, F) => { V.plane.position.set(655, F + 96, 400); }); await t.frames(3);
+        const [gx, gy] = await t.middle('[data-hold="shoot"]'); await t.down(1, gx, gy); await t.frames(8); const s = await put(T => ({ hose: T.stage().blaze.held, water: T.stage().blaze.jet, rounds: V.state.gunAmmo })); await t.allUp(); check('fair: the held gun is a hose, and spends no rounds', s.hose && s.water && s.rounds === 90, s);
+        await t.close();
+    },
     async sub() {
         const t = await open('toybox=deep'); await tidy(t, 'sub'); const [x, y, , h] = await t.middle('.tc-lever');
         await t.down(2, x, y); await t.move(2, x, y - h / 2 + 10); await t.allUp(); await t.frames(20); const go = await t.over(60);

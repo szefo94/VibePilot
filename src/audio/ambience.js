@@ -54,6 +54,7 @@ const PLACES = {
     christmas: { beds: ['room', 'wind'], mix: () => [0.03, 0.01], now: [clock] },
     rug: { beds: ['room'], mix: () => [0.03], now: [clock, birds] },
     cafe: { beds: ['room'], mix: () => [0.035], now: [clock, drip] },
+    fair: { beds: ['wind'], mix: () => [0.02], now: [birds] },
     workshop: { beds: ['room'], mix: () => [0.035], now: [clock, creak] },
 };
 let beds = null, due = [], updateAt = 0;
