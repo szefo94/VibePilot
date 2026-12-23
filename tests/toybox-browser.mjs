@@ -62,10 +62,10 @@ async function mission(place) {
     await page.evaluate(() => { window.__hold = true; });
     if (place === 'cafe') { await page.evaluate(flyHeli, { limit: 300, tasks: 1, cruise: 410 }); await page.evaluate(driveMission, { limit: 600, skill: 0.7 }); } // (three vehicles; the jet's part is what is left)
     if (place === 'sandbox') await page.evaluate(driveMission, { limit: 420, skill: 0.7 }); // (a tank, then the plane)
-    const r = await page.evaluate({ christmas: flyHeli, rug: driveMission }[place] ?? flyMission, { limit: 900, skill: 0.7 });
+    const r = await page.evaluate({ christmas: flyHeli, rug: driveMission, barn: driveMission }[place] ?? flyMission, { limit: 900, skill: 0.7, more: place === 'barn' ? '/tests/helpers/barnPlans.js' : null });
     check(`${place}: the scripted pilot finishes the mission`, r.done && r.stars >= 1, r);
-    // (the tank's driver keeps no log of phases: tests/toybox-tank-browser.mjs and toybox-cafe-browser.mjs check them)
-    if (!['rug', 'cafe'].includes(place)) check(`${place}: the boss went through every phase`, r.log.filter(([k]) => k.startsWith(`${r.times.length - 1}.`)).length === (r.boss?.[2] ?? 1), r.log);
+    // (the tank's driver keeps no log of phases: tests/toybox-tank-browser.mjs, toybox-barn-browser.mjs and toybox-cafe-browser.mjs check them)
+    if (!['rug', 'barn', 'cafe'].includes(place)) check(`${place}: the boss went through every phase`, r.log.filter(([k]) => k.startsWith(`${r.times.length - 1}.`)).length === (r.boss?.[2] ?? 1), r.log);
     const end = await page.evaluate(async () => {
         const { simulate } = await import('/src/game/simulation.js'), { state } = await import('/src/state.js');
         for (let i = 0; i < 300 && !state.isGameOver; i++) simulate(1);

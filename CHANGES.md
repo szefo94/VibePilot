@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Toybox: Barn at harvest, a second place for the wind-up tank
+- **A farm in July** (`src/toybox/rooms/barn*.js`): a red American barn to drive through, a granary, a hen coop, a field of stubble with wheat round it, and a village behind. The Bison, a blue combine harvester, stands in the field from the start.
+- **Out of the straw maze:** straw swallows every shell, but a round bale rolls. Shot or rammed hard enough, it breaks through a wall of square ones where the wall is thin. Scarecrows throw beets.
+- **Bring the grain in:** the mortar opens three hatches in the granary's roof, the wagon fills, and old Ciapek the tractor pulls it through the barn. Bales lie in his way and crows eat the load; an empty wagon loses the stage, and only that stage starts again. What is left of the grain is the Bison's bait: the more there is, the longer he stands still for it.
+- **Stop the Bison:** he hunts by the light of his four lamps; in the dark he goes by ear and eats all he drives over, until a rolling bale chokes him twice; then he turns on the spot and spits grain, with his engine open at the back.
+- **One additional task a flight, by lot:** drive the hens into their coop, or play billiards with round bales.
+- A song of its own (`src/audio/barnSong.js`): an oberek for a village band, and a heavy polka for the Bison. Polish texts in `src/lang/plBarn.js`.
+- `npm run test:toybox-barn`: a scripted driver through both draws, and the rules above by hand.
+
 ### Feedback from inside the game
 - **Key U stops the game and asks what should change** (`src/feedback/`), also from the pause menu, the mission's results and a ✎ button on a phone. Place, stage, craft, position, the address that opens the same map again and a picture with the displays on it are added by themselves.
 - **With the local server (`npm run serve`) a remark is saved** as a Markdown file and a JPEG in `feedback/`, which is not in git (`scripts/feedback.mjs`). Anywhere else, GitHub Pages included, it is copied for pasting into a chat, and the picture is shared or saved.
