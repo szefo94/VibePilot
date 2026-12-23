@@ -3,7 +3,7 @@
  * time. Merry, but nobody has danced here for a hundred years. Original to the game.
  *
  *   attic      the stormy attic and its Count Brolly
- *   officers   a mazurka for the two nutcrackers (General Nut on Christmas Eve, the Nutcracker on the road rug)
+ *   officers   a mazurka for the Nutcracker on the road rug
  * The gentry of the deep have theirs in waterSongs.js, Professor Nova his organ in spaceSongs.js.
  */
 const WALTZ = 'A4:2 B4:2 C5:4 E5:4 A5:6 E5:2 C5:4 B4:2 C5:2 D5:4 G#5:4 A5:8 -:4 G5:4 E5:4 C5:4 D5:2 E5:2 F5:4 B5:4 B5:6 G#5:2 E5:4 C5:2 B4:2 A4:4 -:4 '
