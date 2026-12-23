@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Toybox: The brick restaurant, by helicopter, tank and jet
+- **A place in three vehicles** (`?toybox=cafe`, `src/toybox/rooms/cafe*.js`), from handwritten notes: an English restaurant of orange brick, whose espresso machine is up to something. Its time limits are longer than those of the other places (nine minutes for the first star lost).
+- **Coffee** (helicopter): three trays from the counter to the guests, on the hook, past the steam of the machine.
+- **Sugar monsters** (tank): built of sixteen cubes each, they run for the bowls of coffee. Those that jump in come out in a rage, and dissolve after a while. Those shot fall to pieces, and their cubes hop off and build a castle, a sixth of it each.
+- **Ants** (tank): they want the castle. Sugar buys turrets, by driving onto a price tag: a coffee grinder (machine gun), a shaker (freezes), a moka pot (bombs), and a second level for each.
+- **The Barista:** the ants' scientists have rebuilt the espresso machine, and it walks to the castle. On two legs (knee valves), on six (three scientists under glass; each that is cracked throws him back), then an android that flies, for which the player changes into the jet.
+- **It can be lost, for the first time in the Toybox:** when the ants carry the castle off, or the Barista gets to it. The stage begins again (the boss at his current phase), for six points. Other places are as before.
+- Rooms can now change the vehicle within a stage (`ride`), lose one (`lose`) and set their own time limits (`caps`).
+- `npm run test:toybox-cafe`: scripted players through all four stages, and the rules of castle, shop and losing.
+
 ### Vehicles: the arrows are a hand of their own, and the mouse stays in the window
 - **A D turn the machine, the arrows do the other turn:** in the tank ← → turn the turret and ↑ ↓ send the mortar's ring farther and nearer, in the boat they aim the water cannon, in the helicopter ← → tilt the rotor: it banks and slides sideways, and at speed it flies a curve. The mouse no longer changes what the helicopter's keys do.
 - **The turret stays where it is put** and rides on the hull, the view with it. It aims by itself on a phone, and again after four seconds of driving on without a hand on it.
