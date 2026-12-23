@@ -6,6 +6,7 @@
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright-core';
 import { flyHeli } from './helpers/heliPilot.mjs';
+import { sailStream } from './helpers/streamPilot.mjs';
 import { flyMission } from './helpers/toyboxPilot.mjs';
 import { PLACES } from '../src/toybox/catalog.js';
 import { capsOf } from '../src/toybox/draw.js';
@@ -51,7 +52,7 @@ async function fly(place, { id, target, boss }) {
     const page = await open(`toybox=${place}&seed=5&autostart&draw=${id}`);
     const at = await page.evaluate(`import('/src/toybox/index.js').then(({ _toyboxDebug: T }) => { const i = T.list.findIndex(s => s.id === '${id}'); while (T.run.task < i) T.skip(); return i; })`);
     if (shots) { await page.evaluate(() => window.__release()); await wait(6500); await page.screenshot({ path: `${shots}/${place}-${id}.png` }); await page.evaluate(() => { window.__hold = true; }); if (process.argv.includes('--look')) { await page.context().close(); return; } }
-    const r = place === 'christmas' ? await page.evaluate(flyHeli, { limit: 420, tasks: at + 1 }) : await page.evaluate(flyMission, { limit: 420, skill, only: at });
+    const r = place === 'christmas' ? await page.evaluate(flyHeli, { limit: 420, tasks: at + 1 }) : await page.evaluate(place === 'stream' ? sailStream : flyMission, { limit: 420, skill, only: at });
     check(`${place}: ${id}: the scripted pilot does it, no more than half as long again as its target`, r.done && r.times[at] <= target * 1.5, { target, took: r.times[at], crashes: r.crashes, ...(r.done && !boss ? {} : { left: r.left, boss: r.boss, reasons: r.reasons, log: r.log }) });
     await page.context().close();
 }

@@ -31,6 +31,7 @@ export const PLACES = Object.freeze([
     { id: 'rug', icon: '🪖', name: 'The road rug', hint: 'In a wind-up tank, for once', steps: ['Topple the dominoes', 'Take the town back', 'Turn the Crusher over'] },
     { id: 'lake', icon: '⛵', name: 'The lake jetty', hint: 'Under the water, on it and over it', steps: ['Dive for the lost parts', 'Tow the seaplane out', 'Reel in the Wobbler'] },
     { id: 'deep', icon: '🐙', name: 'The deep', hint: 'It is only dark down there', steps: ['Bring the lost toys home', 'Wake the swan\'s searchlight', 'Outshine Madame Lantern'] },
+    { id: 'stream', icon: '🦫', name: 'The stream after the storm', hint: 'Somebody is building without a permit', steps: ['Open the stick gate with the frogs', 'Lead the ducklings to the nest', 'Stop the Master Beaver'] },
     { id: 'christmas', icon: '🎄', name: 'Christmas Eve', hint: 'By helicopter, with a hook and a bucket', steps: ['Rescue the gingerbread people', 'Put out the wreath', 'Hang up the first star', 'Crack General Nut'] },
     { id: 'cafe', icon: '☕', name: 'The brick restaurant', hint: 'Helicopter, tank and jet against an espresso machine', steps: ['Deliver the coffee', 'Fight the sugar monsters', 'Hold the castle against the ants', 'Stop the Barista'] },
 ]);
