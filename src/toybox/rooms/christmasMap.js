@@ -22,11 +22,11 @@ export const TABLE = Object.freeze({ x: -230, z: 130, w: 460, d: 260, top: 250 }
 export const CHAIRS = Object.freeze([[-340, 335, Math.PI], [-130, 335, Math.PI], [-230, -60, 0]]);
 export const WINDOW = Object.freeze({ x: -150, y: 370, w: 330, h: 300, rod: 570 });
 export const ROOM = Object.freeze({
-    pad: [-230, TABLE.top + 5, 130], tub: [-20, 0, -330], tubR: 88, water: 82, wreath: [270, 214, -520], wreathR: 78, star: [150, 10, 60], rug: [120, 30, 270],
+    pad: [-230, TABLE.top + 5, 130], tub: [-20, 0, -330], tubR: 88, water: 82, wreath: [270, 214, -527], wreathR: 60, star: [150, 10, 60], rug: [120, 30, 270],
     chair: [470, 95, -150], basket: [-560, 0, 330], basketR: 74, nut: [215, 0, 470], golden: [[400, 14, 30], [-90, 14, 470], [140, 14, -405]], yarn: [330, 20, -330], fish: [-80, TABLE.top, 150], lamp: [600, 0, -440], clock: [645, 0, 60], chandelier: [40, 548, 30],
 });
 export const PERCH = Object.freeze([[-470, 460, -556], [-622, 317, -190], [-335, 577, 570], [116, 564, 30], [640, 422, 60], [600, 502, -440], [535, 327, -150], [-622, 317, 110]].map(Object.freeze));
-export const PERCHED = 4;
+export const PERCHED = 3;
 export const GIFTS = Object.freeze([[-560, 0, -430], [560, 0, -330], [-430, 0, 480]].map(Object.freeze));
 export const HOMES = Object.freeze([[-596, 317, -40], [300, 62, 180], [-20, 251, 90]].map(Object.freeze)); // mantelpiece, on the big box under the tree, the end of the table
 export const CANDLES = Object.freeze([[-20, 196, 575], [-280, 196, 575], [-622, 317, 60], [120, 200, -530], [420, 200, -530], [-400, 250, 60]].map(Object.freeze));
@@ -46,24 +46,24 @@ export const CHRISTMAS = {
             box('armchair', 470, 0, -150, 210, 94, 190, { m: SOFT }), box('armchair.back', 548, 94, -150, 54, 232, 190, { m: SOFT }), ...[-1, 1].map(s => box(`armchair.arm${s}`, 455, 94, -150 + s * 84, 170, 52, 26, { m: SOFT })),
             cyl('chandelier', ROOM.chandelier[0], ROOM.chandelier[1], ROOM.chandelier[2], 100, 14), cyl('chandelier.rod', ROOM.chandelier[0], 562, ROOM.chandelier[2], 9, HALL.h - 562),
             box('gift.big', 300, 0, 180, 96, 60, 84), box('gift.tall', 585, 0, 215, 74, 120, 74), box('gift.flat', 330, 0, 270, 70, 44, 60),
-            cyl('basket', ROOM.basket[0], 0, ROOM.basket[2], ROOM.basketR, 34, { m: SOFT }), box('logs', -590, 0, 215, 90, 80, 60),
+            cyl('basket', ROOM.basket[0], 0, ROOM.basket[2], ROOM.basketR, 34, { m: SOFT }), box('logs', -632, 0, 215, 90, 80, 60),
         ],
     },
     sky: { fogDensity: 0.00012, horizon: 0x2a1c1a, background: 0x140f1c, light: { ambient: 0.3, hemi: [0xffe6c4, 0x6a4a3c, 0.85], sun: [0xffd8a0, 1.0], sunDir: [-0.25, 0.9, 0.3] } },
     starts: [[-230, 330, -330, 0.35], [110, 330, 300, Math.PI], [-430, 380, -60, 1.2]].map(([x, y, z, a]) => [x, F + y, z, a]),
     stages: [
         { from: [
-            { id: 'rescue', step: 'Rescue the gingerbread people', kind: 'rescue', points: 28, target: 85, why: 'They climbed for sweets and cannot get down. Hover right over one: the winch goes down by itself' },
-            { id: 'presents', step: 'Deliver the presents', kind: 'presents', points: 28, target: 80, why: 'Three small presents lie about. Pick them up with the hook and set each down where it belongs' },
+            { id: 'rescue', step: 'Rescue the gingerbread people', kind: 'rescue', points: 28, target: 70, why: 'They climbed for sweets and cannot get down. Hover right over one: the winch goes down by itself' },
+            { id: 'presents', step: 'Deliver the presents', kind: 'presents', points: 28, target: 72, why: 'Three small presents lie about. Pick them up with the hook and set each down where it belongs' },
         ] },
         { from: [
-            { id: 'fire', step: 'Put out the wreath', kind: 'fire', points: 22, target: 60, why: 'A candle has fallen over! Dip the bucket in the carp\'s tub and pour it over the flames' },
-            { id: 'candles', step: 'Blow the candles out', kind: 'candles', points: 22, target: 55, why: 'Six candles burn where they should not. Hover low over each: your rotor blows it out' },
+            { id: 'fire', step: 'Put out the wreath', kind: 'fire', points: 22, target: 50, why: 'A candle has fallen over! Dip the bucket in the carp\'s tub and pour it over the flames' },
+            { id: 'candles', step: 'Blow the candles out', kind: 'snuff', points: 22, target: 54, why: 'Six candles burn where they should not. Hover low over each: your rotor blows it out' },
         ] },
-        { kind: 'star', step: 'Hang up the first star', points: 15, target: 35, why: 'Supper begins with the first star. Hook it up and set it on the top of the tree' },
+        { kind: 'star', step: 'Hang up the first star', points: 15, target: 30, why: 'Supper begins with the first star. Hook it up and set it on the top of the tree' },
         { from: [
-            { id: 'general', step: 'Crack General Nut', kind: 'boss', points: 35, target: 95, why: 'The lights have woken the nutcracker. He takes the tree for his parade ground', boss: { kind: 'general' } },
-            { id: 'cat', step: 'Put the cat to bed', kind: 'boss', points: 35, target: 95, why: 'The lights have woken the cat. He wants the fish. Or you', boss: { kind: 'cat' } },
+            { id: 'general', step: 'Crack General Nut', kind: 'boss', points: 35, target: 80, why: 'The lights have woken the nutcracker. He takes the tree for his parade ground', boss: { kind: 'general' } },
+            { id: 'cat', step: 'Put the cat to bed', kind: 'boss', points: 35, target: 80, why: 'The lights have woken the cat. He wants the fish. Or you', boss: { kind: 'cat' } },
         ] },
     ],
     toys: [[-630, 60, -40], [-230, 110, 130], [440, 40, -400]].map(([x, y, z]) => [x, F + y, z]), // in the cold hearth, under the table, behind the armchair

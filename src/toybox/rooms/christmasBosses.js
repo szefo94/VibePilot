@@ -39,13 +39,13 @@ const ARM = 320, JAW = 820, REACH = 165, PARADE = { x: 145, z: 50, r: 105 };
 export function spawnGeneral(room) {
     const { group, head, jaw, arms, legs, sabre } = room.general, unitPos = group.position; room.asleep = true; // (the cat sleeps through it)
     const limb = new THREE.Group(); arms[0].removeFromParent(); arms[0].position.set(0, 0, 0); limb.add(arms[0]);
-    let t = 0, way = Math.atan2(unitPos.x - PARADE.x, unitPos.z - PARADE.z), walk = 0, open = 0, wide = 0, clock = 200, wait = 120, volley = 0, slash = -1, jammed = false, nut = null, mad = 0, hop = 0, told = false, kick = 0;
+    let t = 0, way = Math.atan2(unitPos.x - PARADE.x, unitPos.z - PARADE.z), walk = 0, open = 0, wide = 0, clock = 200, wait = 120, volley = 0, slash = -1, jammed = false, nut = null, mad = 0, hop = 0, told = false, kick = 0, look = 0, seen = false;
     const mouth = out => head.localToWorld(out.set(0, 14, 34)), front = () => Math.cos(headingToPlayer(group) - group.rotation.y) > 0.35;
     /** He spits a walnut from his mouth: the jaw drops first. */
     const spit = (n, fan, speed = 0.85) => { mouth(_from); const at = aimPoint(_from, speed, 0.7); for (let i = 0; i < n; i++) shoot(_from, at, { speed, damage: 9, spread: 0.02, turn: (i - (n - 1) / 2) * fan, toy: 'walnut' }); emit(PUFF, _from.x, _from.y, _from.z, { life: 0.6, s0: 6, s1: 16, a: 0.5 }); _playKeyClick(); kick = 1; };
     const march = (dt, pace) => {
         const bx = unitPos.x, bz = unitPos.z; way += pace * dt / PARADE.r; walk += pace * dt * 0.07; const gx = PARADE.x + Math.sin(way) * PARADE.r, gz = PARADE.z + Math.cos(way) * PARADE.r;
-        unitPos.x = near(unitPos.x, gx, 1.2 * dt); unitPos.z = near(unitPos.z, gz, 1.2 * dt); if (sees(_from.copy(unitPos).setY(F + 200), 600) && wait < 100) turnTo(group, headingToPlayer(group), 0.045 * dt); else turnTo(group, Math.atan2(unitPos.x - bx, unitPos.z - bz), 0.035 * dt);
+        unitPos.x = near(unitPos.x, gx, 1.2 * dt); unitPos.z = near(unitPos.z, gz, 1.2 * dt); if ((look -= dt) < 0 ? (look = 14, seen = sees(_from.copy(unitPos).setY(F + 230), 620)) : seen) turnTo(group, headingToPlayer(group), 0.045 * dt); else turnTo(group, Math.atan2(unitPos.x - bx, unitPos.z - bz), 0.035 * dt);
     };
     /** The sabre: up, a moment to get away, and down. */
     const fence = dt => {
@@ -87,12 +87,12 @@ export function spawnGeneral(room) {
             if (slash < 0) arms[0].rotation.x = near(arms[0].rotation.x, -s * 0.5, 0.06 * dt); arms[1].rotation.x = mad ? -2.2 + 1.6 * kick : s * 0.5; sabre.visible = true; arm.seat();
             if (nut) { mouth(nut.mesh.position); nut.mesh.position.y += 14; nut.mesh.position.addScaledVector(_w.set(Math.sin(group.rotation.y), 0, Math.cos(group.rotation.y)), -8); if (Math.random() < 0.1 * dt) emit(GLOW, nut.at.x, nut.at.y - 12, nut.at.z, { vy: 20, life: 0.5, s0: 4, s1: 1, color: GOLD, glow: 1 }); }
         } });
-    return { unit, fight, mouth, arm, get open() { return open; }, tick() {}, maxHp: JAW + ARM, hp: () => unit.hp + Math.max(0, arm.unit.hp), angry: () => fight.index === 2,
+    return { unit, fight, mouth, arm, now: { get open() { return open; } }, tick() {}, maxHp: JAW + ARM, hp: () => unit.hp + Math.max(0, arm.unit.hp), angry: () => fight.index === 2,
         end() { room.gear(null); if (nut) { nut.mesh.visible = false; } explosion(_v.copy(unitPos).setY(F + 150), 1); burst(_v, 40, { color: SPLINTER, v: 160, g: 180, s0: 8, s1: 4 }); } };
 }
 
 // --- The cat --------------------------------------------------------------------------------------------------------------------
-const TIRED = 15, SOAKED = 2, SEATS = [[-80, 150], [-330, 90], [-200, 190], [-390, 190]];
+const TIRED = 12, SOAKED = 2, SEATS = [[-80, 150], [-330, 90], [-200, 190], [-390, 190]];
 export function spawnTom(room) {
     const cat = room.cat, { group, body, head, tail, legs } = cat, p = group.position, basket = V(ROOM.basket), fish = V(ROOM.fish);
     room.asleep = false; wake(cat);
@@ -105,14 +105,14 @@ export function spawnTom(room) {
     };
     /** He strikes at a helicopter that is low and near: the paw goes up first. */
     const strike = dt => {
-        const near3 = !state._playerDown && plane.position.distanceTo(_v.copy(p).setY(p.y + 95)) < 105;
+        const near3 = !state._playerDown && plane.position.distanceTo(_v.copy(p).setY(p.y + 80)) < 80;
         if (paw < 0) { if (near3 && daze <= 0) { paw = 0; playCat('hiss'); } return; }
         const was = paw; paw += dt; if (was < 46 && paw >= 46 && near3) swat(p, 14, 1); if (paw > 130) paw = -1;
     };
     const lure = () => yarn.held && !state._playerDown && rope.end.y < p.y + 150 && flat(rope.end, p) < 330;
     /** Has he got the wool? Then it flies off, and he with it for a moment. */
     const caught = () => { if (!yarn.held || flat(yarn.at, p) > 46 || yarn.at.y > p.y + 105) return false; yarn.drop(); const a = Math.random() * TAU; yarn.at.set(ROOM.rug[0] + Math.sin(a) * 130, F + 60, ROOM.rug[1] - 60 + Math.cos(a) * 130); burst(p, 14, { color: WOOL, v: 60 }); playCat('meow'); daze = 80; return true; };
-    const fetch = dt => { if (yarn.step(dt)) banner('The wool is on the hook', fight.index ? 'Slowly now, to the basket by the fire: he follows' : 'Tow it low before his nose, and keep ahead of him'); };
+    const fetch = dt => { if (yarn.step(dt)) banner('The wool is on the hook', fight.index ? 'Slowly now, to the basket by the hearth: he follows' : 'Tow it low before his nose, and keep ahead of him'); };
     const splash = (at, r) => {
         if (fight.index !== 1 || mode !== 'eat' || flat(at, p) > r + 34 || at.y < p.y - 20) return; wet++; playCat('hiss'); burst(_v.copy(p).setY(p.y + 70), 30, { color: WATER, v: 120, g: 160, s0: 3, s1: 6 }); seat = (seat + 1) % SEATS.length; const [x, z] = SEATS[seat];
         if (wet < SOAKED) { leap(V([x, TABLE.top, z]), 'eat', 60); banner('Bullseye!', 'He has only changed his seat: once more'); }
@@ -122,8 +122,8 @@ export function spawnTom(room) {
         { note: () => (!yarn.held ? 'Hook the ball of wool on the floor' : lure() ? tr`He is after it! Keep ahead: ${Math.round(100 * Math.max(0, 1 - breath / TIRED))}% breath left` : 'Lower, and nearer to him: he must see the wool'), aim: () => (yarn.held ? _v.copy(p).setY(p.y + 100) : yarn.at), trigger: () => (yarn.held ? null : yarn),
             enter() { room.gear('hook', 44); yarn.idle = false; }, step(dt) { fetch(dt); }, done: () => breath >= TIRED && mode === 'hunt' },
         { title: 'Out of breath. And hungry!', sub: 'He goes for the fish on the table: fetch water', enter() { yarn.drop(); room.gear('bucket'); breath = 0; paw = -1; leap(V([SEATS[0][0], TABLE.top, SEATS[0][1]]), 'eat', 120); playCat('meow'); },
-            note: () => (room.fill < 0.25 ? 'Fill the bucket in the carp\'s tub' : 'Over the cat, and let the water go'), aim: () => (room.fill < 0.25 ? V([ROOM.tub[0], 125, ROOM.tub[2]]) : _v.copy(p).setY(p.y + 150)), trigger: () => (room.fill < 0.25 ? { at: V([ROOM.tub[0], 125, ROOM.tub[2]]) } : null), done: () => wet >= SOAKED },
-        { title: 'Wet, cold and sorry', sub: 'Lead him with the wool to his basket by the fire', enter() { room.gear('hook', 44); yarn.back(); leap(V([-330, 0, -130]), 'follow', 40); playCat('meow'); }, step(dt) { fetch(dt); }, floor: 0, open: () => false, done: () => false,
+            note: () => (room.fill < 0.25 ? 'Fill the bucket in the carp\'s tub' : 'Over the cat, and let the water go'), aim: () => (room.fill < 0.25 ? room.tub : _v.copy(p).setY(p.y + 150)), trigger: () => (room.fill < 0.25 ? { at: room.tub } : null), done: () => wet >= SOAKED },
+        { title: 'Wet, cold and sorry', sub: 'Lead him with the wool to his basket by the hearth', enter() { room.gear('hook', 44); yarn.home.copy(V([-250, 29, -330])); yarn.back(); leap(V([-330, 0, -130]), 'follow', 40); playCat('meow'); }, step(dt) { fetch(dt); }, floor: 0, open: () => false, done: () => false,
             note: () => (home ? 'Good night, cat' : !yarn.held ? 'Hook the ball of wool once more' : lure() ? 'He follows: lower the wool over the basket' : 'Lower, and nearer to him'), aim: () => (yarn.held && lure() ? _v.copy(basket).setY(F + 110) : yarn.held ? _v.copy(p).setY(p.y + 110) : yarn.at), trigger: () => (yarn.held ? null : yarn) },
     ]);
     const act = {
@@ -147,7 +147,7 @@ export function spawnTom(room) {
         head.rotation.x = mode === 'eat' ? 0.5 + 0.16 * Math.sin(t * 0.18) : daze > 0 ? 0.3 : -0.25 * clamp01((plane.position.y - p.y - 110) / 150) + 0.05 * Math.sin(t * 0.04); if (mode !== 'eat') { _e.set(0, 0, 0); head.rotation.y = near(head.rotation.y, THREE.MathUtils.clamp(Math.atan2(Math.sin(headingToPlayer(group) - heading), Math.cos(headingToPlayer(group) - heading)), -0.9, 0.9), 0.05 * dt); } else head.rotation.y = 0;
         tail.forEach((l, i) => l.rotation.set(-0.16 + (i < 3 ? 0.42 : -0.06), 0.13 * Math.sin(t * (paw >= 0 ? 0.2 : 0.05) - i * 0.55), 0)); if (wet && Math.random() < 0.12 * dt * wet) emit(PUFF, p.x + (Math.random() - 0.5) * 70, p.y + 30, p.z + (Math.random() - 0.5) * 70, { g: 130, life: 0.6, s0: 2, s1: 1, color: WATER, a: 0.8 });
     } });
-    return { unit, fight, cat, gentle: true, tick() {}, get mode() { return mode; }, get breath() { return breath / TIRED; }, get wet() { return wet; }, get lured() { return lure(); }, basket, maxHp: 100,
+    return { unit, fight, cat, gentle: true, tick() {}, now: { get mode() { return mode; }, get breath() { return breath / TIRED; }, get wet() { return wet; }, get lured() { return lure(); } }, basket, maxHp: 100,
         hp: () => (done ? 0 : fight.index === 0 ? 100 - 40 * Math.min(1, breath / TIRED) : fight.index === 1 ? 60 - 15 * wet : home ? 1 : 30), angry: () => paw >= 0,
         end() { room.onWater.splice(room.onWater.indexOf(splash), 1); room.gear(null); } };
 }

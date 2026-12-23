@@ -18,7 +18,7 @@ import { banner } from '../hud.js';
 import { heal } from '../stages.js';
 import { spawnGeneral, spawnTom } from './christmasBosses.js';
 import { buildChristmas } from './christmasLook.js';
-import { CHRISTMAS as map, GIFTS, HOMES, ROOM, TREE } from './christmasMap.js';
+import { CHRISTMAS as map, GIFTS, HOMES, TREE } from './christmasMap.js';
 import { parcel } from './christmasModels.js';
 import { SHINE, createParlour, flat, load, shatter, spawnBomber, spawnCandles, spawnFire, spawnPeople } from './christmasPlay.js';
 import { V, bossStage, clear } from './spaceKit.js';
@@ -40,7 +40,7 @@ function rescue(stage, { run }) {
     return {
         people, step(dt, s) { people.step(dt, s); foes.step(); }, linger: people.linger, units: () => foes.left(), fight: () => false, done: () => people.saved() === people.list.length, count: () => `${people.saved()}/${people.list.length}`,
         goal: () => (home() ? over(people.pad, heli.landed ? 0 : 20) : people.next() ? over(people.next().perch, 80) : over(people.pad, 20)),
-        note: () => (people.list.some(o => o.state === 'hangs') ? 'Hold it there: the winch is bringing them up' : home() ? (heli.landed === 'table' ? 'They are getting out…' : 'Cabin full: land on the table, in the ring of napkins') : people.below ? 'Hold still: the harness is on its way down' : 'Hover right over a gingerbread man, about a rotor and a half above'),
+        note: () => (people.list.some(o => o.state === 'hangs') ? 'Hold it there: the winch is bringing them up' : home() ? (heli.landed === 'table' ? 'They are getting out…' : 'Cabin full: land on the table, on the big H') : people.below ? 'Hold still: the harness is on its way down' : 'Hover right over a gingerbread man, about a rotor and a half above'),
         end() { foes.end(); room.gear(null); people.below = null; },
     };
 }
@@ -66,13 +66,13 @@ function presents(stage, { run }) {
 }
 
 function fire(stage, { run }) {
-    const room = roomOf(run), blaze = spawnFire(room), tub = V([ROOM.tub[0], 125, ROOM.tub[2]]); let hurt = 0;
+    const room = roomOf(run), blaze = spawnFire(room), { tub } = room; let hurt = 0;
     return {
         blaze, step(dt, s) { hurt -= s; if (blaze.step(dt, s) === 'singe' && hurt <= 0) { hurt = 0.7; damagePlayer(7, plane.position); } }, units: () => blaze.units(), fight: () => false, done: () => !blaze.lit().length, count: () => `🔥 ${blaze.lit().length}`,
         goal: () => (room.fill < 0.3 ? tub : blaze.lit().length ? over(blaze.next().at, 95) : null), note: () => (blaze.fanned ? 'TOO LOW: your rotor fans the flames!' : room.fill < 0.3 ? 'Dip the bucket in the tub' : room.fill < 1 && flat(plane.position, tub) < 100 ? 'Filling…' : 'Over the flames, then let the water go: from higher up it spreads wider'), end: () => blaze.end(),
     };
 }
-function candles(stage, { run }) {
+function snuff(stage, { run }) {
     roomOf(run); const six = spawnCandles(current);
     return { six, step: six.step, units: six.units, fight: () => false, done: () => !six.left().length, count: () => `🕯 ${six.left().length}`, goal: () => { const c = six.next(); return c && over(c.at, 34); }, note: () => (six.units().length ? 'A spark is on its way: shoot it down, or it lights one again' : 'Hover low over the flame until it goes out'), end: () => six.end() };
 }
@@ -89,7 +89,7 @@ function star(stage, { run }) {
 }
 
 export default {
-    map, build: buildChristmas, stages: { rescue, presents, fire, candles, star, boss: bossStage(run => { const room = roomOf(run); if (!room.star.placed) { room.star.put(V([TREE.x, TREE.tip + 34, TREE.z])); room.shine(); } }) },
+    map, build: buildChristmas, stages: { rescue, presents, fire, snuff, star, boss: bossStage(run => { const room = roomOf(run); if (!room.star.placed) { room.star.put(V([TREE.x, TREE.tip + 34, TREE.z])); room.shine(); } }) },
     bosses: { general: { name: 'GENERAL NUT', title: 'cracks everything', make: () => spawnGeneral(current) }, cat: { name: 'THE CAT', title: 'not to be hurt, only tired out', make: () => spawnTom(current) } },
     step(dt, s, run) { roomOf(run).step(dt, s); },
 };

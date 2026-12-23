@@ -14,19 +14,21 @@ export async function flyHeli({ limit = 420, tasks = 9, react = 0.1 } = {}) {
         const stage = T.stage(), boss = stage.boss, goal = stage.goal(); face = null; let drop = false; to.copy(goal ?? p);
         const foe = airUnits.filter(u => u.hp > 0 && u.isHostile && !u.isBoss && u !== boss?.arm?.unit).sort((a, b) => a.group.position.distanceTo(p) - b.group.position.distanceTo(p))[0];
         if (foe && foe.group.position.distanceTo(p) < 380) face = foe.group.position;
-        if (stage.blaze && goal) drop = T.run.room.parlour.fill > 0.95 && stage.blaze.lit().some(f => flat(f.at, rope.end) < 24) && Math.abs(p.y - to.y) < 30;
+        if (stage.blaze && goal && T.run.room.parlour.fill < 0.95 && flat(p, T.run.room.parlour.tub) < 90) to.copy(T.run.room.parlour.tub);
+        if (stage.blaze && goal) drop = T.run.room.parlour.fill > 0.6 && stage.blaze.lit().some(f => flat(f.at, rope.end) < 24) && Math.abs(p.y - to.y) < 30;
         if (stage.people && flat(to, stage.people.pad) < 1) to.y = stage.people.pad.y - 6; // down onto the skids
         if (!boss) return drop;
         const g = boss.unit.group.position, room = T.run.room.parlour, i = boss.fight.index;
         if (boss.arm) { // the General
-            const off = new THREE.Vector3().subVectors(p, g).setY(0).normalize(), carrying = room.golden.some(o => o.held);
+            const off = new THREE.Vector3().subVectors(p, g).setY(0).normalize().add(new THREE.Vector3(-20, 0, -150).sub(g).setY(0).normalize()).normalize(), carrying = room.golden.some(o => o.held);
             if (i === 0) { face = boss.arm.at; to.copy(g).addScaledVector(off, 260).setY(F + 230); } else if (i === 1 && !carrying) { to.copy(goal).setY(goal.y + 40); }
-            else if (i === 1) { const m = boss.mouth(new THREE.Vector3()), a = boss.unit.group.rotation.y; to.set(m.x + Math.sin(a) * (boss.open > 0.5 ? 12 : 80), m.y + 42, m.z + Math.cos(a) * (boss.open > 0.5 ? 12 : 80)); } else { const a = boss.unit.group.rotation.y; to.set(g.x + Math.sin(a) * 200, F + 215, g.z + Math.cos(a) * 200); face = boss.mouth(new THREE.Vector3()); }
+            else if (i === 1) { const m = boss.mouth(new THREE.Vector3()), a = boss.unit.group.rotation.y; to.set(m.x + Math.sin(a) * (boss.now.open > 0.5 ? 12 : 80), m.y + 42, m.z + Math.cos(a) * (boss.now.open > 0.5 ? 12 : 80)); } else { const a = boss.unit.group.rotation.y; to.set(g.x + Math.sin(a) * 200, F + 215, g.z + Math.cos(a) * 200); face = boss.mouth(new THREE.Vector3()); }
         } else if (i === 1) { // the cat on the table
-            if (room.fill < 0.95) to.set(T.goal().x, F + 118, T.goal().z); else { to.copy(g).setY(g.y + 165); drop = flat(rope.end, g) < 40; }
+            const tub = room.tub; if (room.fill < 0.25 || (room.fill < 0.95 && flat(p, tub) < 90)) to.copy(tub); else { to.copy(g).setY(g.y + 165); drop = flat(rope.end, g) < 40; }
         } else if (!room.yarn.held) to.copy(goal).setY(room.yarn.at.y + 48);
-        else if (!boss.lured) to.set(i ? -330 : 150, 0, 60).sub(g).setY(0).setLength(150).add(g).setY(g.y + 150);
-        else if (i === 0) { const a = Math.atan2(p.x - 150, p.z - 60) + 0.9; to.set(150 + Math.sin(a) * 210, F + 125, 60 + Math.cos(a) * 190); } else to.copy(boss.basket).setY(F + 125);
+        else if (i && boss.now.lured && flat(p, g) > 190) to.copy(p).setY(F + 125);
+        else if (!boss.now.lured) (i ? (g.z < -120 ? to.set(-525, 0, -90) : to.copy(boss.basket)) : to.set(150, 0, 60)).sub(g).setY(0).setLength(150).add(g).setY(g.y + 150);
+        else if (i === 0) { const a = Math.atan2(p.x - 150, p.z - 60) + 0.9; to.set(150 + Math.sin(a) * 210, F + 125, 60 + Math.cos(a) * 190); } else if (p.z < 0 && p.x > -490) to.set(-525, F + 125, -90); else to.copy(boss.basket).setY(F + 125).setX(-535);
         return drop;
     }
     let wait = 0;
@@ -35,8 +37,8 @@ export async function flyHeli({ limit = 420, tasks = 9, react = 0.1 } = {}) {
         if (state._playerDown) { for (const a of ACTIONS) keys[a] = false; simulate(1); hp = state.planeHP; continue; }
         if ((wait -= 1 / 60) <= 0) {
             wait = react; const drop = plan(), direct = flat(p, to) < 12 || clear(p, to); if (!direct && flat(p, to) > 34) over = true; if (direct) over = false;
-            const ty = over && flat(p, to) > 30 ? Math.max(CRUISE, to.y) : to.y, low = over && p.y < CRUISE - 40 && !clear(p, to.clone().setY(p.y)); const roof = low && S.hit(p.x, p.y + 40, p.z, 14, 0); const s = Math.sin(heli.heading), c = Math.cos(heli.heading), dx = roof ? 110 - p.x : low ? 0 : to.x - p.x, dz = roof ? -130 - p.z : low ? 0 : to.z - p.z, d = Math.hypot(dx, dz), v = Math.min(1.1, d * 0.022), wx = d ? dx / d * v : 0, wz = d ? dz / d * v : 0;
-            held('throttleUp', 'throttleDown', wx * s + wz * c, heli.vel.x * s + heli.vel.z * c); held('rollRight', 'rollLeft', -wx * c + wz * s, -heli.vel.x * c + heli.vel.z * s); held('pitchUp', 'pitchDown', Math.max(-0.6, Math.min(0.6, ((roof ? p.y : ty) - p.y) * 0.03)), heli.vel.y, 0.05);
+            const ty = over && flat(p, to) > 30 ? Math.max(CRUISE, to.y) : to.y, low = over && p.y < CRUISE - 40 && !clear(p, to.clone().setY(p.y)); const roof = low && S.hit(p.x, p.y + 40, p.z, 14, 0); const s = Math.sin(heli.heading), c = Math.cos(heli.heading), dx = roof ? 110 - p.x : low ? 0 : to.x - p.x, dz = roof ? -130 - p.z : low ? 0 : to.z - p.z, d = Math.hypot(dx, dz), v = Math.min(1.4, d * 0.022), wx = d ? dx / d * v : 0, wz = d ? dz / d * v : 0;
+            held('throttleUp', 'throttleDown', wx * s + wz * c, heli.vel.x * s + heli.vel.z * c); held('rollRight', 'rollLeft', -wx * c + wz * s, -heli.vel.x * c + heli.vel.z * s); held('pitchUp', 'pitchDown', Math.max(-0.75, Math.min(0.75, ((roof ? p.y : ty) - p.y) * 0.03)), heli.vel.y, 0.05);
             const look = face ?? (d > 60 ? to : null), off = look ? Math.atan2(Math.sin(Math.atan2(look.x - p.x, look.z - p.z) - heli.heading), Math.cos(Math.atan2(look.x - p.x, look.z - p.z) - heli.heading)) : 0; keys.yawLeft = off > 0.1; keys.yawRight = off < -0.1; keys.fire = !!face && Math.abs(off) < 0.3;
             if (drop) heli.release?.();
         }

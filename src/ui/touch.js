@@ -209,6 +209,7 @@ const JET_LABELS = { shoot: 'GUN', missile: 'MSL', flare: 'FLR', bomb: 'BOMB', n
 /** The buttons of what is driven (player/vehicle.js `labels`): one without a label is hidden. */
 function labelButtons(v) {
     const labels = v ? v.labels ?? {} : JET_LABELS;
+    root.toggleAttribute('data-vehicle', !!v);
     for (const b of root.querySelectorAll('.tc-weapons button, .tc-boost')) { const text = labels[b.dataset.hold ?? b.dataset.tap]; b.hidden = !text; if (text) b.textContent = tr(text); }
 }
 

@@ -4,7 +4,7 @@
  *   createParlour(scene)   → room, the state that lasts from the first stage to the last
  *     room.step(dt, s)     the carp, the water in the air, the tree's lamps, whoever is not a boss yet
  *     room.gear(kind)      what hangs on the winch: 'harness' (up under the belly until somebody is to be fetched), 'hook', 'bucket', null
- *     room.fill            0 … 1, the bucket; it fills in the tub and is emptied by the bomb key (room.pour)
+ *     room.fill            0 … 1, the bucket; it fills in the tub (room.tub: where to hover for that) and is emptied by the bomb key (room.pour)
  *     room.onWater         [fn(point, radius)]: called where a load of water lands · room.shine() the star is up: the tree lights
  *     room.general, room.cat   the sleeping figures the bosses are made of; room.golden, room.yarn, room.star: what the hook can take
  *   load(mesh, home, o)    a thing for the hook → { at, held, placed, step(dt), drop(), put(at), home }. `at` is its upper end, where the hook goes;
@@ -47,7 +47,7 @@ export function createParlour(scene) {
     const cat = M.cat(); sleep(cat); add(cat.group, V([ROOM.chair[0] - 14, ROOM.chair[1], ROOM.chair[2]]), -Math.PI / 2);
     let t = 0, glow = 0; const drops = [];
     const room = {
-        kind: null, fill: 0, onWater: [], lit: false, general, cat, asleep: true, drill: true, tree,
+        kind: null, fill: 0, tub: V([ROOM.tub[0], 125, ROOM.tub[2]]), onWater: [], lit: false, general, cat, asleep: true, drill: true, tree,
         golden: ROOM.golden.map(at => load(add(M.walnut(true), V(at)), V([at[0], at[1] + 10, at[2]]), { tall: 24, heavy: 0.45, idle: true })),
         yarn: load(add(M.yarn(), V(ROOM.yarn)), V([ROOM.yarn[0], 29, ROOM.yarn[2]]), { tall: 29, heavy: 0.25, idle: true }), star: load(M.starTop(), V([ROOM.star[0], 48, ROOM.star[2]]), { tall: 44, heavy: 0.5, idle: true }),
         gear(kind, length = HANG[kind] ?? 0) { room.kind = kind; room.fill = 0; const tool = tools[kind]; setTool(tool?.group ?? tool ?? null, length); heli.release = kind === 'bucket' ? room.pour : null; if (tool?.water) tool.water.visible = false; },
@@ -151,10 +151,11 @@ export function spawnPeople(room) {
 // --- Fire -----------------------------------------------------------------------------------------------------------------------
 const burn = (at, k, dt) => { if (Math.random() < 0.34 * dt * (0.5 + k)) emit(FIRE, at.x + rnd(-7, 7), at.y + rnd(0, 5), at.z + rnd(-7, 7), { vx: rnd(-5, 5), vy: rnd(34, 62) * (0.6 + 0.5 * k), vz: rnd(-5, 5), life: rnd(0.45, 0.75), s0: 10 * (0.6 + 0.5 * k), s1: 3, a: 0.95 }); if (Math.random() < 0.04 * dt) emit(PUFF, at.x, at.y + 44, at.z, { vy: 38, life: 2, s0: 7, s1: 24, color: [0.2, 0.18, 0.18], a: 0.3 }); };
 export function spawnFire(room) {
-    const [wx, wy, wz] = ROOM.wreath, N = 8, embers = []; let spread = 9, send = 7, fanned = false;
-    const flames = Array.from({ length: N }, (_, i) => { const a = i / N * TAU + 0.4; return { at: V([wx + Math.sin(a) * ROOM.wreathR, wy + 10, wz + Math.cos(a) * ROOM.wreathR]), k: i < 5 ? 0.8 : 0, wet: 0 }; });
+    const [wx, wy, wz] = ROOM.wreath, N = 8, embers = []; let spread = 12, send = 7, fanned = false;
+    const flames = Array.from({ length: N }, (_, i) => { const a = i / N * TAU + 0.4; return { at: V([wx + Math.sin(a) * ROOM.wreathR, wy + 10, wz + Math.cos(a) * ROOM.wreathR]), k: i < 4 ? 0.8 : 0, wet: 0 }; });
     const lit = () => flames.filter(f => f.k > 0), catchFire = i => { for (const d of [1, N - 1]) { const f = flames[(i + d) % N]; if (!f.k && f.wet <= 0) { f.k = 0.3; return true; } } return false; };
     const splash = (at, r) => { let n = 0; for (const f of flames) if (f.at.distanceTo(at) < r + 12) { if (f.k) { n++; burst(f.at, 7, { v: 22, up: 50, life: 1.4, s0: 6, s1: 22, color: STEAM, a: 0.5 }); } f.k = 0; f.wet = 14; } if (n) banner(['', 'One flame out', 'Two flames out', 'Three flames out'][n] ?? 'A good load!', lit().length ? 'Back to the tub for more' : ''); };
+    splash.early = at => flames.some(f => flat(f.at, at) < 26 && Math.abs(at.y - f.at.y) < 14); // the wreath stands out over the edge
     room.onWater.push(splash); room.gear('bucket');
     return {
         flames, lit, units: () => embers.filter(u => u.hp > 0), get fanned() { return fanned; }, 
@@ -163,13 +164,13 @@ export function spawnFire(room) {
         step(dt, s) {
             fanned = false;
             for (const f of flames) { f.wet -= s; if (!f.k) continue; const w = heli.wash(f.at); if (w > 0.34) { fanned = true; f.k = Math.min(1.5, f.k + s * w); spread -= s * w; } else f.k = near(f.k, 0.9, s * 0.12); burn(f.at, f.k, dt); }
-            if ((spread -= s) <= 0 && lit().length) { spread = 10; for (let i = 0, a = Math.floor(rnd(0, N)); i < N; i++) if (flames[(a + i) % N].k && catchFire((a + i) % N)) break; }
+            if ((spread -= s) <= 0 && lit().length) { spread = 13; for (let i = 0, a = Math.floor(rnd(0, N)); i < N; i++) if (flames[(a + i) % N].k && catchFire((a + i) % N)) break; }
             if ((send -= s) <= 0 && lit().length) { send = 8; if (embers.filter(u => u.hp > 0).length < 2) embers.push(spawnEmber(room, lit()[0].at, () => _w.copy(plane.position), null)); }
             // Flying into the flames singes
             if (!state._playerDown) for (const f of lit()) if (flat(f.at, plane.position) < 20 && plane.position.y - f.at.y < 46 * f.k && plane.position.y > f.at.y - 8 && Math.random() < 0.05 * dt) return 'singe';
             return null;
         },
-        end() { room.onWater.splice(room.onWater.indexOf(splash), 1); for (const u of embers) if (u.hp > 0) { u.hp = 0; destroyAirUnit(u, { reward: false }); } room.gear(null); },
+        end() { room.onWater.splice(room.onWater.indexOf(splash), 1); for (const u of embers) { u.hp = 0; destroyAirUnit(u, { reward: false }); } room.gear(null); },
     };
 }
 export function spawnCandles(room) {
@@ -185,7 +186,7 @@ export function spawnCandles(room) {
             }
             if ((send -= s) <= 0) { send = 13; const out = list.filter(c => !c.lit), from = list.find(c => c.lit); if (out.length && from && !embers.some(u => u.hp > 0)) { const c = out[Math.floor(rnd(0, out.length))]; embers.push(spawnEmber(room, from.at, () => c.at, () => { c.lit = true; c.k = 1; banner('It burns again!', 'Shoot the sparks down before they get there'); })); banner('A spark!', 'It is off to light a candle again: shoot it down'); } }
         },
-        end() { for (const u of embers) if (u.hp > 0) { u.hp = 0; destroyAirUnit(u, { reward: false }); } },
+        end() { for (const u of embers) { u.hp = 0; destroyAirUnit(u, { reward: false }); } },
     };
 }
 export function spawnEmber(room, from, to, onArrive) {

@@ -32,9 +32,9 @@ import { BELLY, ROTOR, heliModel, ropeModel } from './heliModel.js';
 
 /** Speeds in units and rates in radians, per 60 fps frame. */
 export const FLY = Object.freeze({
-    ahead: 1.15, back: 0.65, side: 0.75, lift: 0.62,
+    ahead: 1.4, back: 0.8, side: 0.9, lift: 0.75,
     ease: 0.045, liftEase: 0.075,       // the share of the way to the speed asked for, per frame
-    turn: 0.036, turnEase: 0.14, look: 0.75, // look: how far up and down the gun can be pointed
+    turn: 0.031, turnEase: 0.14, look: 0.75, // look: how far up and down the gun can be pointed
     lean: 0.36, bank: 0.34,             // how far it leans at full speed
     loaded: 0.78,                       // what is left of its speed with a full load
     bump: 0.34, hurt: 26,               // a touch slower than `bump` is free; above it, HP per unit of speed
@@ -43,7 +43,7 @@ export const FLY = Object.freeze({
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), share = (k, dt) => 1 - Math.pow(1 - k, dt), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _d = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _hit = {}, UP = new THREE.Vector3(0, 1, 0);
 
-let model = null, line = null, byMouse = false, knock = 0, pitch = 0, offset = 0, turning = 0, leanX = 0, leanZ = 0, spin = 0, bumped = 0, stood = 0, t = 0;
+let model = null, line = null, mark = null, byMouse = false, knock = 0, pitch = 0, offset = 0, turning = 0, leanX = 0, leanZ = 0, spin = 0, bumped = 0, stood = 0, t = 0;
 export const heli = {
     heading: 0, vel: new THREE.Vector3(), landed: null, release: null, carrying: null,
     /** How hard the rotor blows at p: straight down, fading with the distance below and to the side. */
@@ -55,10 +55,10 @@ export const heli = {
 export const rope = { out: 0, len: 0, end: new THREE.Vector3(), vel: new THREE.Vector3(), heavy: 0, tool: null, slack: true };
 
 /** Out of sight: after a crash, until it is hung out again. */
-export function stow() { if (line) line.visible = false; if (rope.tool) rope.tool.visible = false; }
+export function stow() { if (line) line.visible = false; if (mark) mark.visible = false; if (rope.tool) rope.tool.visible = false; }
 export function setTool(mesh, length = 0) {
     if (rope.tool && rope.tool !== mesh) scene.remove(rope.tool);
-    if (!mesh && line) line.visible = false;
+    if (!mesh) stow();
     rope.tool = mesh; rope.out = length; rope.heavy = 0;
     if (mesh) { mesh.userData.noHit = true; scene.add(mesh); }
 }
@@ -145,7 +145,7 @@ function swing(dt) {
     const p = plane.position, e = rope.end, S = solidWorld()?.solids;
     rope.len += clamp(rope.out - rope.len, -1.1 * dt, 1.1 * dt);
     line ??= scene.add(ropeModel()) && scene.children.at(-1);
-    const shown = !!rope.tool && !state._playerDown; line.visible = shown; if (rope.tool) rope.tool.visible = shown;
+    const shown = !!rope.tool && !state._playerDown && (rope.len >= 5 || rope.out > 0); line.visible = shown; spot(shown && rope.len > 10); if (rope.tool) rope.tool.visible = shown;
     if (rope.len < 4 || !shown) { e.copy(p).y -= 7 + rope.len; rope.vel.copy(heli.vel); if (shown) hang(); return; }
     rope.vel.y -= 0.03 * dt; rope.vel.multiplyScalar(Math.pow(0.987, dt)); _v.copy(e); e.addScaledVector(rope.vel, dt);
     if (S?.hit(e.x, e.y, e.z, 5, 0, _hit)) e.addScaledVector(_d.set(_hit.nx, _hit.ny, _hit.nz), _hit.depth);
@@ -154,6 +154,12 @@ function swing(dt) {
     if (far > rope.len) e.copy(_d).addScaledVector(_w, rope.len / far);
     rope.vel.subVectors(e, _v).divideScalar(Math.max(0.2, dt)); if (rope.vel.length() > 2.2) rope.vel.setLength(2.2);
     hang();
+}
+/** A thin ring on whatever is right under the load: from behind and above nobody can tell how far down that is. */
+function spot(shown) {
+    mark ??= scene.add(new THREE.Mesh(new THREE.RingGeometry(0.72, 1, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: 0.6, depthWrite: false }))) && scene.children.at(-1);
+    mark.visible = shown; if (!shown) return;
+    const e = rope.end, low = solidWorld()?.solids.floorAt(e.x, e.z, e.y + 6) ?? e.y; mark.userData.noHit = true; mark.position.set(e.x, low + 1.2, e.z); mark.scale.setScalar(5 + 9 * clamp((e.y - low) / 160, 0, 1));
 }
 function hang() {
     _d.set(plane.position.x, plane.position.y - 6, plane.position.z); _w.subVectors(rope.end, _d); const far = Math.max(0.5, _w.length());
@@ -166,9 +172,9 @@ const eye = new THREE.Vector3(), look = new THREE.Vector3(); let down = 0;
 const CHASE = Object.freeze({ close: 0.75, normal: 1, far: 1.4 });
 function follow(dt, camera) {
     down += ((rope.tool && rope.len > 8 ? 1 : 0) - down) * share(0.03, dt);
-    const s = Math.sin(heli.heading), c = Math.cos(heli.heading), k = CHASE[settings.cameraView] ?? 1, back = (44 - 4 * down) * k, up = (15 + 24 * down) * k, p = plane.position, tip = byMouse ? pitch : pitch * 0.35;
+    const s = Math.sin(heli.heading), c = Math.cos(heli.heading), k = CHASE[settings.cameraView] ?? 1, back = (44 + 14 * down) * k, up = (15 + 31 * down) * k, p = plane.position, tip = byMouse ? pitch : pitch * 0.35;
     eye.set(p.x - s * back, p.y + up + Math.sin(tip) * back * 0.7, p.z - c * back);
-    look.set(p.x + s * 40, p.y + 2 - 16 * down - Math.sin(tip) * 46, p.z + c * 40);
+    const ahead = 40 - 22 * down; look.set(p.x + s * ahead, p.y + 2 - 24 * down - Math.sin(tip) * 46, p.z + c * ahead);
     camera.position.lerp(eye, share(0.12, dt)); camera.lookAt(look);
 }
 
