@@ -10,6 +10,7 @@
  */
 import { groundLevel } from '../../config.js';
 import { HARD, SOFT } from '../../sim/solids.js';
+import { POOLS } from '../pools.js';
 
 const F = groundLevel;
 const box = (id, x, y, z, w, h, d, more) => ({ k: 'box', id, min: [x - w / 2, F + y, z - d / 2], max: [x + w / 2, F + y + h, z + d / 2], m: HARD, hidden: true, ...more });
@@ -42,6 +43,7 @@ export const LIVING_ROOM = {
     starts: [[0, 390, -330, 0], [-360, 420, 330, 2.3], [400, 440, -330, -0.8]].map(([x, y, z, a]) => [x, F + y, z, a]),
     stages: [
         { kind: 'build', points: 25, target: 65, why: 'A cardboard tube, a can and a party hat: bring them to the launch pad, bottom first' },
+        { extra: POOLS.fort },
         { kind: 'launch', points: 30, target: 70, why: 'Switch the television on: it counts down. But look what is on tonight' },
         { kind: 'boss', points: 45, target: 95, why: 'The rocket has knocked a box off the bookcase. It was his', boss: { kind: 'titan' } },
     ],

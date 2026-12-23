@@ -10,6 +10,7 @@
  */
 import { groundLevel } from '../../config.js';
 import { HARD, SOFT } from '../../sim/solids.js';
+import { POOLS } from '../pools.js';
 
 const F = groundLevel, TAU = Math.PI * 2;
 const cyl = (id, x, y, z, r, h, more) => ({ k: 'cyl', id, cx: x, cz: z, r, y0: F + y, y1: F + y + h, m: HARD, hidden: true, ...more });
@@ -41,6 +42,7 @@ export const PLANETARIUM = {
     starts: [[0, 240, -560, 0], [520, 250, 190, -1.92], [-520, 250, 190, 1.92]].map(([x, y, z, a]) => [x, F + y, z, a]),
     stages: [
         { kind: 'orrery', points: 25, target: 75, why: 'The planets have stopped. Light the Sun, then wake them one by one, from the inside out' },
+        { extra: POOLS.planetarium },
         { kind: 'meteors', points: 30, target: 70, why: 'The show begins: meteors! What they knock down will come back to you later' },
         { kind: 'boss', points: 45, target: 95, why: 'The comet has melted, right into the old projector. It does not like that', boss: { kind: 'nova' } },
     ],

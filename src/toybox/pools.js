@@ -1,0 +1,89 @@
+/**
+ * What is not in every flight: for each Toybox place the additional tasks (tasks.js) and alternatives that draw.js picks from.
+ * The maps (places.js, rooms/*Map.js) say where in the mission they come: { extra: POOLS.kitchen }, { from: [stage, ALT.room.gate] }.
+ *
+ * A stage here has an `id`, a `step` (its title) and a `why`, beside what its kind needs. Points are weights: 25 is a quarter of a
+ * mission of 100. Targets were set from the scripted flights of tests/toybox-pool-browser.mjs. Every y is measured from the floor.
+ */
+import { groundLevel } from '../config.js';
+
+const up = list => list.map(([x, y, z, ...rest]) => [x, groundLevel + y, z, ...rest]);
+const stacks = list => list.map(([x, y, z, rows = 3, ry = 0]) => ({ at: [x, groundLevel + y, z], rows, ry }));
+const task = (id, kind, target, step, why, o) => ({ id, kind, points: 25, target, step, why, ...o });
+
+/** How big the things of wares.js are: w wide, h high; `hang`: the origin is where it hangs, not its foot. */
+export const SIZES = Object.freeze({
+    can: { w: 26, h: 40 }, skittle: { w: 30, h: 58 }, cup: { w: 36, h: 34 }, tin: { w: 40, h: 46 }, bottle: { w: 28, h: 62 }, block: { w: 34, h: 34 }, sock: { w: 30, h: 40 }, spanner: { w: 20, h: 60 }, chalk: { w: 14, h: 44 }, mouse: { w: 40, h: 40 }, car: { w: 44, h: 34 }, beetle: { w: 44, h: 30 }, pup: { w: 40, h: 46 }, ant: { w: 34, h: 24 }, cake: { w: 86, h: 60 }, popcorn: { w: 80, h: 56 }, jumper: { w: 24, h: 34, hang: true }, apple: { w: 28, h: 26, hang: true }, star: { w: 34, h: 34, hang: true }, bucket: { w: 72, h: 58 }, mug: { w: 60, h: 48 }, candle: { w: 18, h: 52 }, lantern: { w: 42, h: 58 }, duckling: { w: 26, h: 28 }, ticket: { w: 36, h: 22 },
+});
+
+export const POOLS = {
+    room: [
+        task('cans', 'knock', 45, 'Win at the shooting gallery', 'Somebody has built towers out of tins', { stacks: stacks([[-200, 74, 560], [100, 218, 530], [350, 150, -40, 2]]) }),
+        task('mouse', 'chase', 30, 'Catch the wind-up mouse', 'It runs for as long as its spring is wound', { what: 'mouse', path: up([[0, 0, -150], [0, 0, 200], [200, 0, 400], [-140, 0, 400], [-170, 0, -150]]) }),
+        task('jumpers', 'catch', 35, 'Rescue the parachutists', 'They jump off the lamp, and the floor is lava', { what: 'jumper', at: up([[150, 560, -200], [-150, 560, -90], [200, 560, 350], [-100, 560, 220]]) }),
+    ],
+    sandbox: [
+        task('buckets', 'bombs', 40, 'Fill the buckets from the air', 'Four buckets, and you carry the sand', { what: 'bucket', at: up([[-170, 0, -480], [490, 0, -110], [-520, 0, 430], [240, 0, 555]]) }),
+        task('skittles', 'knock', 45, 'Bowl the skittles over', 'They stand on the edge of the sandpit', { what: 'skittle', stacks: stacks([[-200, 56, -620], [300, 56, -620], [630, 56, -120, 3, Math.PI / 2]]) }),
+        task('sunflowers', 'water', 45, 'Water the sunflowers', 'Grandma asked you to, before the sun gets high', { at: up([[-320, 0, 710], [0, 0, 710], [320, 0, 710]]) }),
+    ],
+    gamer: [
+        task('drinks', 'knock', 45, 'Clear away the energy drinks', 'You cannot see the console for tins', { stacks: stacks([[366, 120, 350, 2], [100, 189, -560], [200, 0, -230]]) }),
+        task('racer', 'chase', 30, 'Stop the remote-controlled car', 'Somebody sat down on its remote control', { what: 'car', speed: 0.5, path: up([[-320, 0, -290], [0, 0, -285], [-20, 0, -115], [-180, 0, 0], [-180, 0, 275], [-312, 0, 300], [-335, 0, 0]]) }),
+        task('supplies', 'catch', 45, 'Catch the reinforcements', 'They bail out of the battle royale on the poster', { what: 'jumper', at: up([[-230, 640, 420], [190, 640, -280], [-160, 640, -160], [250, 640, 420]]) }),
+    ],
+    bathroom: [
+        task('ducklings', 'seek', 40, 'Find the ducklings', 'The Admiral has lost three of her children. Warmer means nearer', { what: 'duckling', at: up([[-330, 22, -480], [-90, 164, -540], [530, 282, -60], [250, 254, -455], [-400, 4, -60], [470, 4, -330]]) }),
+        task('laundry', 'tidy', 60, 'Put the socks in the wash', 'The washing machine is hungry', { thing: 'sock', what: 'sock', where: 'washing machine', items: up([[-90, 186, -540], [-330, 34, -200], [530, 306, -60]]), to: { at: up([[250, 132, -368]])[0], r: 50, slots: up([[212, 62, -520], [250, 62, -520], [288, 62, -520]]) } }),
+        task('plants', 'water', 35, 'Water the flowers', 'The bath is dry, and so are they', { at: up([[-200, 0, -200], [210, 0, -220], [430, 0, -400]]) }),
+    ],
+    attic: [
+        task('mice', 'seek', 40, 'Find the mice', 'Something scratches in the dark. Warmer means nearer', { what: 'mouse', at: up([[-560, 180, 170], [590, 216, 236], [340, 78, -90], [130, 108, -390], [-300, 74, 370], [-480, 134, -360]]) }),
+        task('birthday', 'candles', 50, 'Blow out the birthday candles', 'They are trick candles: they light themselves again', { what: 'candle', at: up([[-560, 176, 80], [130, 104, -380], [340, 74, -90], [270, 170, 240], [-300, 70, 370]]) }),
+        task('tins', 'knock', 45, 'Shoot down the old tins', 'Paint from three wallpapers ago', { what: 'tin', stacks: stacks([[-560, 176, 160, 3, Math.PI / 2], [130, 104, -385, 2], [580, 212, 240, 2]]) }),
+    ],
+    workshop: [
+        task('spanners', 'tidy', 60, 'Put the spanners away', 'Grandpa says: everything has its place, on top of the toolbox', { thing: 'spanner', what: 'spanner', where: 'toolbox', items: up([[-60, 266, 40], [-560, 186, 330], [560, 196, -480]]), to: { at: up([[600, 505, -160]])[0], r: 46, slots: up([[668, 464, -200], [668, 464, -160], [668, 464, -120]]) } }),
+        task('beetle', 'chase', 30, 'Run the tin beetle down', 'Grandpa wound it up in 1962, and it has not stopped since', { what: 'beetle', path: up([[-500, 0, -340], [500, 0, -340], [540, 0, 330], [-460, 0, 390]]) }),
+        task('paint', 'knock', 40, 'Shoot down the paint tins', 'They stand in the way on the bench', { what: 'tin', stacks: stacks([[-300, 250, 530], [-80, 250, 530], [-600, 230, -460]]) }),
+    ],
+    kitchen: [
+        task('mice', 'guard', 60, 'Guard the cake', 'It smells so good that the mice come out', { what: 'mouse', name: 'Mouse', prize: 'cake', at: up([[0, 250, -110]])[0], from: up([[195, 250, -110], [-195, 250, -110], [0, 250, 85], [0, 250, -305]]), waves: [2, 3, 3] }),
+        task('tea', 'bombs', 30, 'Sweeten the tea', 'One lump of sugar in every mug, please. From above', { what: 'mug', at: up([[130, 250, -50], [-120, 250, -200], [-60, 250, 30]]) }),
+        task('apples', 'catch', 45, 'Catch the apples', 'They roll off the top of the fridge', { what: 'apple', at: up([[300, 620, 330], [-330, 620, 280], [-300, 620, -420], [330, 620, -380]]) }),
+    ],
+    treehouse: [
+        task('gallery', 'knock', 35, 'Shoot down the tins', 'With the slingshot it took all summer', { stacks: stacks([[480, 116, -430], [-470, 84, 90, 2], [330, 74, -470]]) }),
+        task('apples', 'catch', 35, 'Catch the apples', 'The wind shakes the tree', { what: 'apple', at: up([[-60, 600, -250], [290, 600, -250], [-40, 600, 380], [-290, 600, -80]]) }),
+        task('lanterns', 'light', 35, 'Light the lanterns', 'It is getting dark: all four have to burn at once', { what: 'lantern', at: up([[-470, 84, 90], [-170, 84, 330], [330, 74, -470], [480, 116, -430]]) }),
+    ],
+    classroom: [
+        task('chalk', 'seek', 40, 'Find the chalk', 'No lesson without it. Warmer means nearer', { what: 'chalk', at: up([[-250, 208, 60], [250, 208, 0], [-60, 90, 494], [-568, 356, -200], [580, 136, -110], [60, 206, -350]]) }),
+        task('plants', 'water', 35, 'Water the class plants', 'It is your week', { at: up([[-250, 84, 494], [120, 84, 494], [-568, 350, -250]]) }),
+        task('cups', 'knock', 40, 'Knock down the towers of cups', 'What happens when the teacher leaves the room', { what: 'cup', stacks: stacks([[-275, 204, 50], [262, 204, 0], [-60, 84, 494]]) }),
+    ],
+    fort: [
+        task('mice', 'seek', 40, 'Find the cat\'s toy mice', 'She wants them back. Warmer means nearer', { what: 'mouse', at: up([[556, 344, -220], [-345, 110, -390], [0, 142, 430], [-300, 4, -250], [237, 204, 440], [300, 4, -300]]) }),
+        task('lanterns', 'light', 50, 'Light the camp lanterns', 'No camp without light: all of them at once', { what: 'lantern', at: up([[556, 340, -230], [-70, 284, -478], [-360, 106, -410], [330, 0, -230]]) }),
+        task('cans', 'knock', 35, 'Shoot down the space cans', 'Target practice before the launch', { stacks: stacks([[-352, 106, -410], [170, 118, -470], [556, 340, -230, 2, Math.PI / 2]]) }),
+    ],
+    garden: [
+        task('stars', 'catch', 40, 'Catch the falling stars', 'Make a wish for every one', { what: 'star', at: up([[-150, 400, -150], [300, 400, 20], [0, 400, 330], [300, 400, -320]]) }),
+        task('flowers', 'water', 35, 'Water the night flowers', 'They only open in the dark', { at: up([[-330, 0, -240], [220, 0, -330], [340, 0, -40]]) }),
+        task('lanterns', 'light', 35, 'Light the garden lanterns', 'So that they can find the way here', { what: 'lantern', at: up([[0, 56, 550], [-300, 64, 530], [-215, 96, 100], [350, 0, -80]]) }),
+    ],
+    planetarium: [
+        task('tickets', 'seek', 40, 'Find the lost tickets', 'Class 3b cannot get out without them. Warmer means nearer', { what: 'ticket', at: up([[0, 10, 450], [450, 10, 0], [0, 10, -450], [540, 154, 344], [-320, 100, -554], [-200, 6, 150]]) }),
+        task('stars', 'catch', 40, 'Catch the falling stars', 'The oldest ones come off the ceiling', { what: 'star', fall: 0.26, at: up([[180, 310, 120], [-200, 310, 60], [40, 310, -220], [-60, 310, 230]]) }),
+        task('cups', 'knock', 45, 'Knock down the towers of cups', 'The class before you had a long break', { what: 'cup', stacks: stacks([[-320, 96, -554, 3, 0.52], [0, 0, -190], [540, 150, 344, 2]]) }),
+    ],
+};
+
+/** Alternatives to a stage that is there otherwise: each does for the mission what that one does. */
+export const ALT = {
+    room: { gate: { id: 'gate', kind: 'tidy', points: 30, target: 60, step: 'Finish the castle gate', why: 'Three blocks are missing at the top', thing: 'block', what: 'block', where: 'castle gate', items: up([[-330, 196, 60], [215, 242, 530], [-385, 464, 390]]), to: { at: up([[0, 318, 40]])[0], r: 46, slots: up([[-98, 194, 40], [98, 194, 40], [0, 264, 40]]) } } },
+    playground: {
+        pup: { id: 'pup', kind: 'chase', points: 20, target: 35, step: 'Catch the runaway pup', why: 'It has the string of the balloons in its mouth', what: 'pup', path: up([[-260, 0, -230], [80, 0, -230], [120, 0, 80], [140, 0, 520], [-260, 0, 520]]) },
+        picnic: { id: 'picnic', kind: 'guard', points: 25, target: 60, step: 'Defend the picnic', why: 'Ants can\'t resist spilt jam either', what: 'ant', name: 'Ant', prize: 'cake', at: up([[90, 0, -60]])[0], from: up([[-290, 0, -160], [150, 0, 200], [-180, 0, 180], [440, 0, -40]]), waves: [2, 3, 3] },
+    },
+};

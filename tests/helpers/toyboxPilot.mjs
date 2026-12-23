@@ -8,7 +8,7 @@
  * The page's own loop has to be on hold (tests/toybox-browser.mjs), or both would fly the plane.
  */
 export async function flyMission({ limit = 600, skill = 1, only = 99 } = {}) {
-    const [{ _toyboxDebug: T }, { simulate }, { state }, { plane }, { keys }, { solidWorld }, { tryFireMissile }, { losFrom }, { airUnits }, { aimAt }, { arcade }] = await Promise.all(
+    const [{ _toyboxDebug: T }, { simulate }, { state }, { plane }, { keys }, { solidWorld }, { tryDropBomb, tryFireMissile }, { losFrom }, { airUnits }, { aimAt }, { arcade }] = await Promise.all(
         ['toybox/index.js', 'game/simulation.js', 'state.js', 'player/plane.js', 'input.js', 'world/solidWorld.js', 'combat/weapons.js', 'sim/planeContact.js', 'entities/registry.js', 'player/arcade.js', 'player/flightMode.js'].map(m => import(`/src/${m}`)));
     const S = solidWorld().solids, V = THREE.Vector3, to = new V(), dir = new V(), probe = new V(), local = new V(), best = new V(), fwd = new V(), q = new THREE.Quaternion(), hit = {};
     let seed = 7; const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
@@ -87,7 +87,7 @@ export async function flyMission({ limit = 600, skill = 1, only = 99 } = {}) {
             }
             to.subVectors(g, p); const dist = to.length();
             // Break off a pass that has come close, and one that is stuck circling round its goal
-            if (fight && target === g && dist < (T.boss() ? 170 : T.map.stages[T.run.task].kind === 'pop' ? 0 : 115)) { away = T.map.passFrom ? 660 : 420; if (!T.boss()) for (let i = 0; i < hubs.length && hubs[hub].distanceTo(target) < 260; i++) hub = (hub + 1) % hubs.length; } // (out to somewhere the next pass has room)
+            if (fight && target === g && dist < (T.boss() ? 170 : T.list[T.run.task].kind === 'pop' ? 0 : 115)) { away = T.map.passFrom ? 660 : 420; if (!T.boss()) for (let i = 0; i < hubs.length && hubs[hub].distanceTo(target) < 260; i++) hub = (hub + 1) % hubs.length; } // (out to somewhere the next pass has room)
             if (!fight && dist < 75 && fwd.dot(to) / dist < 0.5) away = 45;
             if (away > 0) away -= skill > 0.6 ? 3 : 8;
             if (fight && target && target.distanceTo(p) > (T.boss() ? T.map.passFrom ?? 300 : 240)) away = 0; // far enough out for the next pass
@@ -115,6 +115,7 @@ export async function flyMission({ limit = 600, skill = 1, only = 99 } = {}) {
             // Fire along the nose at what is in front of it
             const aimed = fight && target && target === g && fwd.angleTo(probe.subVectors(g, p)) < 0.05 + 22 / dist && dist < 420 && losFrom(S, p.x, p.y, p.z, fwd.x, fwd.y, fwd.z, g.x, g.y, g.z, 0);
             keys.fire = aimed;
+            if (T.stage().aimed?.()) tryDropBomb();
             if (aimed && --cool <= 0 && rnd() < skill * 0.5 && dist > 120) { tryFireMissile(); cool = 20; }
         }
         simulate(1);

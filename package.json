@@ -21,6 +21,7 @@
     "test:toybox-browser": "node tests/toybox-browser.mjs",
     "test:arcade-flight": "node tests/arcade-flight.mjs",
     "test:toybox-rooms": "node tests/toybox-rooms-browser.mjs",
+    "test:toybox-pool": "node tests/toybox-pool-browser.mjs",
     "balance": "node tests/boss-balance.mjs",
     "balance:ctf": "node tests/ctf-balance.mjs",
     "balance:waves": "node tests/wave-balance.mjs"
