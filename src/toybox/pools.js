@@ -13,13 +13,18 @@ const task = (id, kind, target, step, why, o) => ({ id, kind, points: 25, target
 
 /** How big the things of wares.js are: w wide, h high; `hang`: the origin is where it hangs, not its foot. */
 export const SIZES = Object.freeze({
-    can: { w: 26, h: 40 }, skittle: { w: 30, h: 58 }, cup: { w: 36, h: 34 }, tin: { w: 40, h: 46 }, bottle: { w: 28, h: 62 }, block: { w: 34, h: 34 }, sock: { w: 30, h: 40 }, spanner: { w: 20, h: 60 }, chalk: { w: 14, h: 44 }, mouse: { w: 40, h: 40 }, car: { w: 44, h: 34 }, beetle: { w: 44, h: 30 }, pup: { w: 40, h: 46 }, ant: { w: 34, h: 24 }, cake: { w: 86, h: 60 }, popcorn: { w: 80, h: 56 }, jumper: { w: 24, h: 34, hang: true }, apple: { w: 28, h: 26, hang: true }, star: { w: 34, h: 34, hang: true }, bucket: { w: 72, h: 58 }, mug: { w: 60, h: 48 }, candle: { w: 18, h: 52 }, lantern: { w: 42, h: 58 }, duckling: { w: 26, h: 28 }, ticket: { w: 36, h: 22 },
+    can: { w: 26, h: 40 }, skittle: { w: 30, h: 58 }, cup: { w: 36, h: 34 }, tin: { w: 40, h: 46 }, bottle: { w: 28, h: 62 }, block: { w: 34, h: 34 }, sock: { w: 30, h: 40 }, spanner: { w: 20, h: 60 }, chalk: { w: 14, h: 44 }, mouse: { w: 40, h: 40 }, car: { w: 44, h: 34 }, beetle: { w: 44, h: 30 }, pup: { w: 40, h: 46 }, ant: { w: 34, h: 24 }, cake: { w: 86, h: 60 }, popcorn: { w: 80, h: 56 }, jumper: { w: 24, h: 34, hang: true }, apple: { w: 28, h: 26, hang: true }, star: { w: 34, h: 34, hang: true }, bucket: { w: 72, h: 58 }, mug: { w: 60, h: 48 }, candle: { w: 18, h: 52 }, lantern: { w: 42, h: 58 }, duckling: { w: 26, h: 28 }, ticket: { w: 36, h: 22 }, jigsaw: { w: 34, h: 34 },
 });
 
 export const POOLS = {
     lake: [
         task('ducklings', 'seek', 45, 'Find the ducklings', 'Three of them have hidden among the reeds and the lilies. Warmer means nearer', { vehicle: 'boat', what: 'duckling', at: up([[-600, 326, 180], [500, 326, -290], [-150, 326, 380], [560, 326, 250], [-560, 326, -300], [330, 326, 560]]) }),
         task('tins', 'knock', 45, 'Win at the lake\'s shooting gallery', 'Somebody has put tins on the islands. The water cannon will do', { vehicle: 'boat', stacks: stacks([[-650, 374, 460], [640, 368, 470], [16, 388, -400, 2]]) }),
+    ],
+    stream: [
+        task('slalom', 'slalom', 45, 'Run the canoe slalom', 'Green gates with the current, red ones from below. Without touching a pole'),
+        task('ferry', 'ferry', 50, 'Ferry the snails across', 'They have been waiting for a bridge since Tuesday'),
+        task('webs', 'webs', 40, 'Rinse the dragonflies free', 'The storm has blown them into the cobwebs. The water jet washes those away'),
     ],
     room: [
         task('cans', 'knock', 45, 'Win at the shooting gallery', 'Somebody has built towers out of tins', { stacks: stacks([[-200, 74, 560], [100, 218, 530], [350, 150, -40, 2]]) }),
@@ -80,6 +85,11 @@ export const POOLS = {
         task('tickets', 'seek', 40, 'Find the lost tickets', 'Class 3b cannot get out without them. Warmer means nearer', { what: 'ticket', at: up([[0, 10, 450], [450, 10, 0], [0, 10, -450], [300, 4, 270], [-262, 96, -588], [-200, 6, 150]]) }),
         task('stars', 'catch', 40, 'Catch the falling stars', 'The oldest ones come off the ceiling', { what: 'star', fall: 0.26, at: up([[180, 310, 120], [-200, 310, 60], [40, 310, -220], [-60, 310, 230]]) }),
         task('cups', 'knock', 45, 'Knock down the towers of cups', 'The class before you had a long break', { what: 'cup', stacks: stacks([[-300, 0, 40, 3, Math.PI / 2], [0, 0, -190], [40, 0, 330, 2]]) }),
+    ],
+    toyshop: [
+        task('hoops', 'rings', 40, 'Fly through the hula hoops', 'They hang from the ceiling, and the shop is closed: who is to forbid it?', { gone: 'The next hoop glows. They hang in order', r: 48, at: up([[-140, 300, -150], [-140, 340, 120], [-520, 300, 200], [-520, 330, -200], [-130, 300, -380], [280, 330, -300], [290, 300, 60], [290, 330, 280]]) }),
+        task('jigsaw', 'seek', 40, 'Find the missing jigsaw pieces', 'A thousand pieces, says the box. It is three short. Warmer means nearer', { what: 'jigsaw', at: up([[-335, 172, 20], [95, 172, 0], [-420, 112, 435], [-70, 76, -420], [560, 2, -250], [-160, 2, 180], [-540, 2, 60]]) }),
+        task('car', 'chase', 30, 'Catch the runaway test drive', 'Somebody has wound the car up and gone home', { what: 'car', path: up([[-120, 0, -300], [-120, 0, 300], [290, 0, 300], [290, 0, -330]]) }),
     ],
 };
 

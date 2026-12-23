@@ -21,14 +21,21 @@
  * In the patterns '-' holds the note before it and '.' is silence; a list of patterns gives one per bar, in turn.
  */
 import { fel, playground, treehouse } from './ancientSongs.js';
+import { belfry } from './belfrySong.js';
+import { barn } from './barnSong.js';
 import { cafe } from './cafeSongs.js';
 import { christmas } from './christmasSong.js';
+import { fair } from './fairSong.js';
 import { sandbox } from './desertSong.js';
 import { attic } from './hauntedSongs.js';
 import { fort, garden, planetarium } from './spaceSongs.js';
 import { rug } from './rugSongs.js';
+import { toyshop } from './shopSongs.js';
+import { stream } from './streamSong.js';
 import { raid } from './raidSong.js';
 import { deep, lake } from './waterSongs.js';
+import { aquarium } from './aquariumSong.js';
+import { whitebell } from './whitebellSong.js';
 
 const FLY_TUNE = 'A4:6 D5:6 E5:4 F5:8 E5:4 D5:4 C5:12 A4:4 G4:8 C5:8 A4:6 D5:6 F5:4 G5:6 F5:6 D5:4 D5:6 C5:6 Bb4:4 A4:16 '
     + 'F5:6 D5:6 Bb4:4 C5:6 E5:6 G5:4 A5:8 F5:4 E5:4 F5:6 C5:6 A4:4 Bb4:6 D5:6 F5:4 E5:6 D5:2 C5:8 D5:8 E5:8 C#5:12 -:4';
@@ -297,7 +304,7 @@ const classroom = {
     ] },
 };
 
-export const SONGS = { raid, cafe, lake, deep, rug, kitchen, treehouse, classroom, fort, garden, planetarium, christmas, islands, workshop, room, sandbox, playground, gamer, bathroom, attic };
+export const SONGS = { raid, aquarium, belfry, whitebell, cafe, toyshop, fair, lake, deep, barn, stream, rug, kitchen, treehouse, classroom, fort, garden, planetarium, christmas, islands, workshop, room, sandbox, playground, gamer, bathroom, attic };
 /** The song of a Toybox place; a new place without its own borrows the child's room until it has one. */
 export const songOf = place => (Object.hasOwn(SONGS, place) ? place : place === 'islands' ? 'islands' : 'room');
 /** The section for this moment: the place's own variant of it ('boss_general', 'under') if it has one, else `section`. */

@@ -36,7 +36,7 @@ export function spawnCrusher(rug, remote) {
     let mode = 'enter', clock = 0, speed = 0, t = 0, tip = 0, spin = 0, throwIn = 150, hitAt = -999, steer = 0;
     const to = next => { mode = next; clock = 0; };
     const body = makeUnit({ group, name: 'Crusher', hp: 9999, color: '#b06aff', xp: 0, boss: true, radius: 70, think() {}, resist: (amount, weapon) => { if (fight.index === 2 && weapon === 'bullet') scratch.add(amount); clank(_v.copy(g).setY(F + 50)); return 0; } });
-    body.userData.girth = 46; body.userData.wreck = true; body.userData.decoy = true;
+    body.userData.girth = 46; body.userData.wreck = true; body.userData.decoy = true; body.sealed = () => true;
     const pack = mount({ parent: m.body, mesh: crusherPack(), at: [0, 42, -53], name: 'Battery', hp: HP.pack, color: '#ffd23a', radius: 24, labelY: 0, open: () => mode === 'dazed' });
     pack.unit.aimUp = 0; pack.unit.group.visible = false;
     const motor = new THREE.Group(); motor.add(crusherMotor()); motor.visible = false; const scratch = shaken([{ at: motor.position, get alive() { return unit.hp > 0; }, get unit() { return unit; } }], 0.6);

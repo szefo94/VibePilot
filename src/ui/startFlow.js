@@ -109,9 +109,10 @@ function renderPlaces() {
         b.querySelector('.place-icon').textContent = p.icon; b.querySelector('.mode-title').textContent = tr(p.name);
         const s = b.querySelector('.place-stars'); s.textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars); s.setAttribute('role', 'img'); s.setAttribute('aria-label', tr`${stars} of 3 stars`);
         b.querySelector('.mode-hint').textContent = best ? tr`Best ${best.points} points · ${Math.floor(best.seconds / 60)}:${String(best.seconds % 60).padStart(2, '0')}` : tr(p.hint);
+        b.title = tr(p.hint); // where the window is too low for the line itself (style.css)
         return b;
     }));
-    const on = list.querySelector('[aria-pressed="true"]'); // where the places are one row to swipe: the chosen one in the middle
+    const on = list.querySelector('[aria-pressed="true"]'); // where the places are rows to swipe: the chosen one in the middle
     requestAnimationFrame(() => { list.scrollLeft = on.offsetLeft - list.offsetLeft - (list.clientWidth - on.offsetWidth) / 2; });
 }
 function renderSummary() {

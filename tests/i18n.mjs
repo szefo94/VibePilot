@@ -45,7 +45,7 @@ const NAMES = new Set(['GORGAZON', 'KRAKOTH', 'MAGMAROK', 'TITAN-9', 'VYRMATHRAX
 check('the whole story is in Polish', prose.length > 150 && !missing(prose).filter(k => !NAMES.has(k)).length, missing(prose));
 check('the Toybox menu is in Polish', !missing(PLACES.flatMap(p => [p.name, p.hint, ...p.steps])).length, missing(PLACES.flatMap(p => [p.name, p.hint, ...p.steps])));
 // What may be drawn (toybox/pools.js), and the files whose texts all go through tr() where they are shown
-const drawn = [], FILES = ['tasks', 'rivals', 'rooms/kitchenToaster', 'rooms/classroomStapler', 'rooms/raidMap', 'rooms/raid', 'rooms/raidPlay', 'rooms/raidBosses', 'rooms/raidTalk'], SHOWN = new Set(['name', 'title', 'sub', 'note', 'step', 'why', 'where', 'what', 'thing', 'label']);
+const drawn = [], FILES = ['tasks', 'rivals', 'rooms/kitchenToaster', 'rooms/classroomStapler', 'rooms/toyshop', 'rooms/toyshopPlay', 'rooms/toyshopMap', 'rooms/belfryMap', 'rooms/belfry', 'rooms/belfryPlay', 'rooms/stream', 'rooms/streamPlay', 'rooms/streamTasks', 'rooms/streamBoss', 'rooms/whitebellMap', 'rooms/whitebell', 'rooms/whitebellPlay', 'rooms/raidMap', 'rooms/raid', 'rooms/raidPlay', 'rooms/raidBosses', 'rooms/raidTalk'], SHOWN = new Set(['name', 'title', 'sub', 'note', 'step', 'why', 'where', 'what', 'thing', 'label']);
 for (const s of [...Object.values(POOLS).flat(), ...Object.values(ALT).flatMap(a => Object.values(a))]) drawn.push(s.step, s.why, s.name ?? '', ...(s.kind === 'tidy' ? [s.what, s.where] : []));
 for (const file of FILES) (function walk(n, key) {
     if (!n || typeof n !== 'object') return;

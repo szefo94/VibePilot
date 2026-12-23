@@ -1,7 +1,7 @@
 /**
  * The Nutcracker, the road rug's other boss, in three phases (phases.js):
  *   drum    he keeps his drum between himself and the tank, and turns after it; the key in his back is what drives him. Drive
- *           round him, or bank a shell off a wall
+ *           round him, or bank a shell off a wall. Or fool him: he turns to look at every bang behind him, and stands there a while
  *   nuts    without a spring he lives on walnuts: now and then he throws his head back and opens his jaws. The mortar, into them
  *   splints his jaw is jammed and he has let go of the drum: open to every shot, and he leaps
  *
@@ -11,6 +11,7 @@ import { _playKeyClick, playBossRoar } from '../../audio.js';
 import { TARGET_FPS, groundLevel } from '../../config.js';
 import { createExplosion } from '../../effects/effects.js';
 import { PUFF, SPARK, emit, sparkle } from '../../effects/particles.js';
+import { canvasTexture } from '../../world/roomKit.js';
 import { addShake } from '../../effects/shake.js';
 import { plane } from '../../player/plane.js';
 import { tank } from '../../player/vehicles/tank.js';
@@ -24,6 +25,8 @@ import { clank, drop, hurt, shove, spiral, tumble, warn } from './rugPlay.js';
 const F = groundLevel, HP = { key: 280, body: 480 }, BITES = 3, SPLINTER = [0.85, 0.6, 0.35], WOOD = [0.8, 0.72, 0.6];
 const _v = new THREE.Vector3(), _from = new THREE.Vector3(), rnd = (a, b) => a + Math.random() * (b - a), near = (a, b, k) => a + Math.max(-k, Math.min(k, b - a)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 ownShot('walnut', { r: 6, make: walnut });
+const LURE = Object.freeze({ s: 4, rest: 3, near: 20, far: 480, turn: 0.05 }); // how long he looks, how long he then minds nothing, how far he hears
+const huh = () => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTexture(128, 128, c => { c.font = 'bold 118px Georgia, serif'; c.textAlign = 'center'; c.lineWidth = 12; c.strokeStyle = '#3a1c08'; c.fillStyle = '#ffd23a'; c.strokeText('?', 64, 104); c.fillText('?', 64, 104); }), depthWrite: false, depthTest: false })); m.scale.setScalar(48); m.position.set(56, 128, 0); m.visible = false; return m; };
 const bigNut = () => { const m = walnut(); m.scale.setScalar(9); return m; };
 
 /** The Nutcracker as he stands at the end of the town before his stage (toybox/waiting.js). */
@@ -34,17 +37,18 @@ export function nutcrackerFigure() {
 
 export function spawnNutcracker(rug) {
     const m = nutcracker(), group = m.root, g = group.position, drum = nutDrum(); drum.position.set(0, 26, 36); drum.rotation.x = 0.35; m.body.add(drum); g.set(0, F, 110); group.rotation.y = Math.PI;
-    let t = 0, clock = 0, step = 0, open = 0, wants = 0, bites = 0, wait = 150, beat = 0, leap = null, sway = 0, gone = false, arrived = false, hitAt = -999;
+    let t = 0, clock = 0, step = 0, open = 0, wants = 0, bites = 0, wait = 150, beat = 0, leap = null, sway = 0, gone = false, arrived = false, hitAt = -999, lured = 0, noise = 0; const what = huh(); group.add(what);
+    rug.heard = at => { const x = at.x - g.x, z = at.z - g.z, d = Math.hypot(x, z), a = Math.atan2(x, z); if (fight.index || !arrived || lured > -LURE.rest || d < LURE.near || d > LURE.far || Math.abs(wrap(a - group.rotation.y)) < 0.7) return; lured = LURE.s; noise = a; _playKeyClick(); };
     const unit = makeUnit({ group, name: 'Nutcracker', hp: HP.body, color: '#ff5a4a', xp: 400, boss: true, radius: 60,
         resist(amount, weapon) {
             if (fight.index === 1 && weapon === 'missile' && open > 0.6) { bites++; wants = 0; clock = 0; open = 0.2; sparkle(_v.copy(g).setY(F + NUT.mouth), SPLINTER, 26); createExplosion(_v, 0.5); playBossRoar(); return 0; }
             const n = fight.take(amount); if (n) for (let i = 0; i < 3; i++) emit(SPARK, g.x, F + rnd(50, 120), g.z, { vx: rnd(-60, 60), vy: rnd(10, 60), vz: rnd(-60, 60), g: 150, life: 0.6, s0: 3, s1: 1.4, color: SPLINTER }); else clank(_v.copy(g).setY(F + 74)); return n;
         },
         think(au, dt) {
-            const sec = dt / TARGET_FPS, p = plane.position, dx = p.x - g.x, dz = p.z - g.z, d = Math.hypot(dx, dz), way = Math.atan2(dx, dz), i = fight.index; t += dt; clock += sec;
+            const sec = dt / TARGET_FPS, p = plane.position, dx = p.x - g.x, dz = p.z - g.z, d = Math.hypot(dx, dz), way = Math.atan2(dx, dz), i = fight.index; t += dt; clock += sec; lured -= sec; const looks = i === 0 && lured > 0; what.visible = looks; if (looks) { what.position.y = 128 + 5 * Math.sin(t * 0.15); wait = Math.max(wait, 50); }
             // He marches: stiff legs, a body that sways over the one he stands on
-            const inYard = g.z < -230 || (arrived && g.z < -90), mayGo = !state._playerDown && open < 0.1 && !leap && (inYard ? d > 130 : true), pace = i === 2 ? 0.7 : 0.55;
-            if (g.z < -230) arrived = true; const heading = inYard ? way : Math.PI; turnTo(group, heading, (inYard ? (i === 0 ? (beat > 0 ? 0.002 : 0.0085) : 0.02) : 0.03) * dt);
+            const inYard = g.z < -230 || (arrived && g.z < -90), mayGo = !state._playerDown && open < 0.1 && !leap && !looks && (inYard ? d > 130 : true), pace = i === 2 ? 0.7 : 0.55;
+            if (g.z < -230) arrived = true; const heading = looks ? noise : inYard ? way : Math.PI; turnTo(group, heading, (looks ? LURE.turn : inYard ? (i === 0 ? (beat > 0 ? 0.002 : 0.0085) : 0.02) : 0.03) * dt);
             if (mayGo && Math.abs(wrap(heading - group.rotation.y)) < 0.9) {
                 const x = g.x + Math.sin(group.rotation.y) * pace * dt, z = g.z + Math.cos(group.rotation.y) * pace * dt; if ((z < -84 || !arrived) && !solidWorld().solids.hit(x, F + 60, z, 18, 0)) { g.x = x; g.z = z; } const was = Math.floor(step / Math.PI); step += 0.085 * dt; if (Math.floor(step / Math.PI) !== was) { _playKeyClick(); emit(PUFF, g.x, F + 3, g.z, { vy: 4, life: 0.6, s0: 4, s1: 12, color: WOOD, a: 0.3 }); }
             } else step = near(step, Math.round(step / Math.PI) * Math.PI, 0.05 * dt);
@@ -64,14 +68,14 @@ export function spawnNutcracker(rug) {
             }
             if (d < 44 && !leap && t - hitAt > 60) { hitAt = t; hurt(9, g); shove(dx / d * 3, dz / d * 3); }
         } });
-    unit.userData.girth = 26; unit.aimUp = 74;
+    unit.userData.girth = 26; unit.aimUp = 74; unit.sealed = () => fight.index < 2;
     const key = mount({ parent: m.body, mesh: nutKey(), at: [0, 38, -24], name: 'Key', hp: HP.key, color: '#ffd23a', radius: 24, labelY: 0 }); key.unit.aimUp = 0;
     const fight = phases(() => unit.hp, [
-        { note: () => 'His drum stops everything: get at the key in his back, or bank a shell off a wall', aim: () => key.at, done: () => !key.alive, step() { key.unit.group.rotation.z += 0; } },
+        { note: () => (lured > 0 ? 'HE LOOKS ROUND: shoot the key in his back!' : 'He turns to every bang: mortar behind him, then shoot the key. Or bank a shell'), aim: () => key.at, done: () => !key.alive, step() { key.unit.group.rotation.z += 0; } },
         { title: 'Out of spring!', sub: 'Now he lives on nuts, and has to open wide for each', enter() { createExplosion(key.at, 0.7); playBossRoar(); clock = 0; wait = 90; }, note: () => (open > 0.5 ? 'JAWS OPEN: mortar!' : `${bites}/${BITES}`), aim: () => _v.copy(g).setY(F + (open > 0.5 ? NUT.mouth : 80)), done: () => bites >= BITES },
         { title: 'He has bitten on something hard!', sub: 'No drum, no jaw, no manners: keep firing', floor: 0, enter() { gone = true; drum.getWorldPosition(_v); m.body.remove(drum); const loose = nutDrum(); loose.position.copy(_v); group.parent.add(loose); tumble(loose, new THREE.Vector3(Math.sin(group.rotation.y) * 2, 2.4, Math.cos(group.rotation.y) * 2), { life: 5, floor: 30 }); wait = 80; }, note: () => (leap ? 'HE LEAPS: out of the ring!' : 'Everything you have'), aim: () => _v.copy(g).setY(F + 74) },
     ]);
-    return { unit, fight, key, open: () => open, bites: () => bites, bare: () => gone, tick(dt) { if (unit.hp <= 0) return; key.seat(); fight.step(dt); },
-        end() { for (let i = 0; i < 40; i++) emit(SPARK, g.x, F + rnd(20, 160), g.z, { vx: rnd(-110, 110), vy: rnd(10, 120), vz: rnd(-110, 110), g: 150, life: rnd(0.6, 1.2), s0: 4, s1: 1.5, color: SPLINTER }); },
+    return { unit, fight, key, open: () => open, bites: () => bites, bare: () => gone, lured: () => lured > 0, tick(dt) { if (unit.hp <= 0) return; key.seat(); fight.step(dt); },
+        end() { rug.heard = null; for (let i = 0; i < 40; i++) emit(SPARK, g.x, F + rnd(20, 160), g.z, { vx: rnd(-110, 110), vy: rnd(10, 120), vz: rnd(-110, 110), g: 150, life: rnd(0.6, 1.2), s0: 4, s1: 1.5, color: SPLINTER }); },
         maxHp: HP.key + HP.body, hp: () => Math.max(0, unit.hp) + Math.max(0, key.unit.hp), angry: () => fight.index > 0 };
 }

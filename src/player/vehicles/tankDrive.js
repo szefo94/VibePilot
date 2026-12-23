@@ -19,7 +19,7 @@ export const TANK = Object.freeze({
     turn: 0.04, turnFast: 0.028, turnEase: 0.2,
     grip: 0.3, slide: 0.045,            // the share of the sideways speed lost per frame, on a carpet and on a polished floor
     gravity: 0.09,
-    spring: 24, springSpeed: 4.4, springHop: 1.15,
+    spring: 24, springSpeed: 4.6, springHop: 2, // half its own length high, and some five lengths far
 });
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));

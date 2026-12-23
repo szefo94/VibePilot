@@ -167,7 +167,7 @@ function keyHint(ctx) {
         ctx.arcade === true ? tr`${pair('yawLeft', 'yawRight')} yaw · ${key('throttleUp')} boost · ${key('throttleDown')} brake`
             : tr`${pair('yawLeft', 'yawRight')} yaw · ${pair('throttleUp', 'throttleDown')} throttle`,
         tr`${key('fire')} guns · ${key('missile')} missiles · ${key('bomb')} bombs`,
-        ctx.toybox === true ? tr`${key('laser')} laser` : tr`${key('flares')} flares · ${key('napalm')} napalm · ${key('laser')} laser`,
+        ctx.toybox === true ? (ctx.cry ? `${key('flares')} ${tr(ctx.cry.short)} · ` : '') + tr`${key('laser')} laser` : tr`${key('flares')} flares · ${key('napalm')} napalm · ${key('laser')} laser`,
         ctx.online === true ? tr`Esc pause · ${key('keyList')} all keys` : tr`Esc pause · ${key('keyList')} all keys · ${key('flightModel')} flight model`,
     ];
     if (ctx.mouseSteering === true) lines.push('Mouse steers · click guns · right-click missiles');
@@ -178,6 +178,7 @@ function keyHint(ctx) {
  * Every key of the keyboard and mouse and what it does on this page, for the list that stays open (ui/firstFlightHint.js).
  * @param {object} [ctx] as for hintLines, and
  *   arcade   the arcade flight model flies · toybox  a Toybox place: no flares, napalm, aces or bosses to call · online  multiplayer
+ *   cry      what a craft has in place of flares (player/craft.js)
  * @returns {[string, string][]} [keys, description] rows
  */
 export function keyTable(ctx) {
@@ -196,6 +197,7 @@ export function keyTable(ctx) {
         [tr`${key('missile')} / RMB`, 'Homing missile'],
         [key('bomb'), 'Bomb'],
         !toybox && [key('flares'), 'Flares: shake off missiles'],
+        c.cry && [key('flares'), c.cry.text],
         !toybox && [key('napalm'), 'Napalm'],
         [key('laser'), 'Aiming laser'],
         [key('camera'), 'Camera distance'],

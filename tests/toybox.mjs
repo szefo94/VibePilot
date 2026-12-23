@@ -11,18 +11,25 @@ import { LIVING_ROOM } from '../src/toybox/rooms/fortMap.js';
 import { NIGHT_GARDEN } from '../src/toybox/rooms/gardenMap.js';
 import { DEEP_MAP } from '../src/toybox/rooms/deepMap.js';
 import { LAKE_MAP } from '../src/toybox/rooms/lakeMap.js';
+import { BARN_MAP } from '../src/toybox/rooms/barnMap.js';
+import { STREAM_MAP } from '../src/toybox/rooms/streamMap.js';
 import { RUG_MAP } from '../src/toybox/rooms/rugMap.js';
 import { PLANETARIUM } from '../src/toybox/rooms/planetariumMap.js';
 import { CHRISTMAS } from '../src/toybox/rooms/christmasMap.js';
+import { BELFRY } from '../src/toybox/rooms/belfryMap.js';
 import { CAFE_MAP } from '../src/toybox/rooms/cafeMap.js';
+import { TOYSHOP } from '../src/toybox/rooms/toyshopMap.js';
+import { AQUARIUM } from '../src/toybox/rooms/aquariumMap.js';
+import { FAIR } from '../src/toybox/rooms/fairMap.js';
 import { TREEHOUSE } from '../src/toybox/rooms/treehouseMap.js';
+import { WHITEBELL } from '../src/toybox/rooms/whitebellMap.js';
 import { RAID_MAP } from '../src/toybox/rooms/raidMap.js';
 import { PLACES } from '../src/toybox/catalog.js';
 import { capsOf, drawStages, everyStage } from '../src/toybox/draw.js';
 import { SIZES } from '../src/toybox/pools.js';
 import { MIN_HARD_THICKNESS, createSolids } from '../src/sim/solids.js';
 
-const MAPS = { ...FIRST, raid: RAID_MAP, bathroom: BATHROOM, attic: ATTIC_MAP, workshop: WORKSHOP, kitchen: KITCHEN, treehouse: TREEHOUSE, classroom: CLASSROOM, fort: LIVING_ROOM, garden: NIGHT_GARDEN, planetarium: PLANETARIUM, christmas: CHRISTMAS, cafe: CAFE_MAP, lake: LAKE_MAP, deep: DEEP_MAP, rug: RUG_MAP }; // rooms in files of their own: their map is data without three.js
+const MAPS = { ...FIRST, raid: RAID_MAP, belfry: BELFRY, whitebell: WHITEBELL, bathroom: BATHROOM, attic: ATTIC_MAP, workshop: WORKSHOP, kitchen: KITCHEN, treehouse: TREEHOUSE, classroom: CLASSROOM, fort: LIVING_ROOM, garden: NIGHT_GARDEN, planetarium: PLANETARIUM, christmas: CHRISTMAS, cafe: CAFE_MAP, toyshop: TOYSHOP, fair: FAIR, lake: LAKE_MAP, deep: DEEP_MAP, rug: RUG_MAP, aquarium: AQUARIUM, barn: BARN_MAP, stream: STREAM_MAP }; // rooms in files of their own: their map is data without three.js
 let failures = 0;
 const check = (name, pass, detail) => { if (!pass) failures++; console.log(`${pass ? 'PASS' : 'FAIL'} ${name}${pass || detail === undefined ? '' : ` ${JSON.stringify(detail)}`}`); };
 const at = p => p.slice(0, 3).map(Math.round).join(',');

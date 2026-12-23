@@ -122,9 +122,39 @@ export function _playGunShot() {
 const TOY_GUN = {
     cork(t, k) { burst(t, 'bandpass', 1500 * k, 420 * k, 1.6, 0.16, 0.045); return sweep(t, 'sine', 640 * k, 210 * k, 0.045, 0.2, 0.08); },
     ray(t, k) { sweep(t, 'square', 1750 * k, 260 * k, 0.11, 0.045, 0.13); return sweep(t, 'triangle', 2300 * k, 330 * k, 0.12, 0.13, 0.14); },
+    spit(t, k) { burst(t, 'lowpass', 1500 * k, 260 * k, 0.6, 0.24, 0.13); return sweep(t, 'sawtooth', 300 * k, 90 * k, 0.1, 0.06, 0.14); }, // a gob of cold fire
     glass(t, k) { sweep(t, 'sine', 1320 * k, 880 * k, 0.07, 0.13, 0.1); return sweep(t + 0.028, 'triangle', 1980 * k, 990 * k, 0.07, 0.07, 0.1); },
 };
 export function _playToyGun(kind) { play(t => TOY_GUN[kind](t, fxRange(0.93, 1.07))); }
+
+/** The wind-up tank (player/vehicles/tank.js): each weapon is told by ear, and so is what it does on the way. */
+const TANK = {
+    /** The gun: a crack, the thump in the chest, and the air that rolls after it. */
+    shell(t, k) { burst(t, 'highpass', 1900 * k, 900, 0.6, 0.2, 0.05); burst(t + 0.01, 'lowpass', 1100 * k, 120, 0.7, 0.42, 0.34); sweep(t, 'triangle', 310 * k, 70, 0.05, 0.16, 0.08); return sweep(t, 'sine', 165 * k, 42, 0.13, 0.5, 0.3); },
+    /** The mortar: a hollow tube coughs, and rings for a moment. */
+    mortar(t, k) { burst(t, 'bandpass', 420 * k, 170, 3.2, 0.85, 0.2); sweep(t, 'sine', 250 * k, 64, 0.11, 0.55, 0.26); burst(t + 0.02, 'bandpass', 760 * k, 700 * k, 14, 0.5, 0.4); return burst(t + 0.05, 'lowpass', 500, 90, 0.5, 0.2, 0.55); },
+    /** Its shell comes down. */
+    whistle(t, k) { const osc = ctx.createOscillator(), g = ctx.createGain(), end = 0.62; osc.type = 'sine'; osc.frequency.setValueAtTime(1750 * k, t); osc.frequency.exponentialRampToValueAtTime(620 * k, t + end); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.1, t + end * 0.85); g.gain.linearRampToValueAtTime(0.0001, t + end); osc.connect(g); g.connect(master); osc.start(t); osc.stop(t + end); return osc; },
+    crump(t, k) { burst(t, 'lowpass', 900 * k, 60, 0.6, 0.5, 0.7); return sweep(t, 'sine', 120 * k, 28, 0.22, 0.55, 0.5); },
+    /** A mine: tin set down on the floor, and its spring wound three clicks. */
+    mine(t, k) { for (const [f, v] of [[540, 0.1], [835, 0.075], [1390, 0.045]]) sweep(t, 'square', f * k, f * k * 0.96, 0.1, v, 0.13); burst(t, 'bandpass', 1300, 500, 1.4, 0.3, 0.06); let last; for (let i = 0; i < 3; i++) last = burst(t + 0.17 + i * 0.085, 'highpass', 2600 + i * 500, 2300, 1.2, 0.17, 0.025); return last; },
+    armed(t) { sweep(t, 'square', 1320, 1320, 0.05, 0.05, 0.06); return sweep(t + 0.11, 'square', 1760, 1760, 0.06, 0.055, 0.09); },
+    /** It goes off: shorter and harder than the mortar, with bits of tin flying. */
+    mineBlast(t, k) { burst(t, 'highpass', 1500, 700, 0.6, 0.3, 0.09); sweep(t, 'sine', 190 * k, 34, 0.14, 0.6, 0.36); let last; for (const [i, f] of [1450, 2150, 1780, 2600].entries()) last = sweep(t + 0.09 + i * 0.07, 'triangle', f * k, f * k * 0.9, 0.08, 0.06, 0.14); return last; },
+    /** The spring lets go: boing. */
+    spring(t, k) {
+        const osc = ctx.createOscillator(), shake = ctx.createOscillator(), depth = ctx.createGain(), g = ctx.createGain(), end = 0.62;
+        osc.type = 'triangle'; osc.frequency.setValueAtTime(135 * k, t); osc.frequency.exponentialRampToValueAtTime(430 * k, t + 0.16); osc.frequency.exponentialRampToValueAtTime(250 * k, t + end);
+        shake.frequency.setValueAtTime(30, t); shake.frequency.linearRampToValueAtTime(17, t + end); depth.gain.setValueAtTime(95, t); depth.gain.exponentialRampToValueAtTime(8, t + end); shake.connect(depth); depth.connect(osc.frequency);
+        g.gain.setValueAtTime(0.32, t); g.gain.exponentialRampToValueAtTime(0.001, t + end); osc.connect(g); g.connect(master); burst(t, 'bandpass', 1900, 800, 2, 0.2, 0.05);
+        shake.start(t); shake.stop(t + end); osc.start(t); osc.stop(t + end); return osc;
+    },
+    /** Rubber off a wall. */
+    bounce(t, k) { burst(t, 'bandpass', 1700 * k, 900, 1.5, 0.12, 0.03); return sweep(t, 'sine', 330 * k, 560 * k, 0.05, 0.26, 0.12); },
+    /** A wooden skittle is struck, or strikes another. */
+    skittle(t, k) { burst(t, 'bandpass', 2100 * k, 1300 * k, 3, 0.4, 0.04); sweep(t, 'triangle', 1180 * k, 1090 * k, 0.04, 0.17, 0.09); return sweep(t, 'sine', 610 * k, 560 * k, 0.05, 0.22, 0.12); },
+};
+export function _playTank(kind) { counted(`tank.${kind}`); play(t => TANK[kind](t, fxRange(0.93, 1.07))); }
 
 export function _playKeyClick() {
     play(t => {
@@ -352,6 +382,31 @@ export function playThunder(vol = 1) {
     counted('thunder');
     play(t => { heldNoise(t, 0.35, vol, 'lowpass', 1600, 500, 0.5, 0.22); return heldNoise(t + 0.15, 2.6, vol, 'lowpass', 240, 70, 0.6, 0.5); });
 }
+/** One beat of a pair of great leather wings (toybox/crafts/wyvern.js). */
+export function playWingbeat(vol = 1) {
+    counted('wingbeat');
+    play(t => { const k = fxRange(0.9, 1.1); sweep(t, 'sine', 92 * k, 44, 0.16, 0.1 * vol, 0.22); burst(t, 'bandpass', 240 * k, 620 * k, 0.7, 0.16 * vol, 0.24); return burst(t + 0.05, 'bandpass', 900 * k, 300, 0.8, 0.05 * vol, 0.2); });
+}
+/** The shriek of the Ashen Rider: two voices that slide past each other, and a cold breath under them. */
+export function playShriek(vol = 1) {
+    counted('shriek');
+    play(t => {
+        duckMusic(0.6, t); let last = null;
+        for (const [f, d, pan] of [[1480, 1.5, -0.3], [1570, 1.42, 0.3], [740, 1.3, 0]]) { const o = ctx.createOscillator(), q = ctx.createBiquadFilter(), g = ctx.createGain(), p = ctx.createStereoPanner?.() ?? ctx.createGain(); if (p.pan) p.pan.value = pan; o.type = 'sawtooth'; o.frequency.setValueAtTime(f * 0.6, t); o.frequency.exponentialRampToValueAtTime(f * 1.25, t + 0.22); o.frequency.linearRampToValueAtTime(f * 1.1, t + 0.8); o.frequency.exponentialRampToValueAtTime(f * 0.45, t + d); q.type = 'bandpass'; q.frequency.value = 2100; q.Q.value = 0.8; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.11 * vol, t + 0.09); g.gain.setValueAtTime(0.11 * vol, t + 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(q); q.connect(g); g.connect(p); p.connect(master); o.start(t); o.stop(t + d); last ??= o; }
+        heldNoise(t, 1.2, vol, 'bandpass', 1400, 3200, 1.6, 0.07); return last;
+    });
+}
+/** A great bronze bell (toybox/rooms/whitebellPlay.js): its partials, each with a slow beat. */
+export function playGreatBell(vol = 1, hz = 98) {
+    counted('greatBell');
+    play(t => { let last = null; for (const [k, a, d] of [[0.5, 0.5, 5], [1, 1, 4], [1.19, 0.6, 3], [1.5, 0.4, 2.4], [2, 0.7, 2.6], [2.74, 0.35, 1.4], [4.07, 0.2, 0.8]]) for (const w of [1, 1.004]) last = sweep(t, 'sine', hz * k * w, hz * k * w * 0.999, d, 0.09 * a * vol, d); burst(t, 'bandpass', 2400, 900, 1, 0.08 * vol, 0.07); return last; });
+}
+/** Wood and iron on a gate, or stone on stone. */
+export function playThud(vol = 1) {
+    counted('thud');
+    play(t => { burst(t, 'lowpass', 900, 90, 0.7, 0.5 * vol, 0.4); burst(t + 0.02, 'bandpass', 1900, 500, 1.2, 0.1 * vol, 0.12); return sweep(t, 'sine', 110, 34, 0.22, 0.6 * vol, 0.55); });
+}
+
 /** The phoenix's nova: a rising whoosh as the ring of fire bursts out. */
 export function playNova(vol = 1) {
     counted('nova');
@@ -366,6 +421,19 @@ export function playRebirth() {
 export function playScreech(kind) {
     counted('screech');
     play(t => (kind === 'squid' ? sweep(t, 'sawtooth', 620, 180, 0.25, 0.1, 0.3) : sweep(t, 'sawtooth', 1900, 850, 0.22, 0.09, 0.3)));
+}
+
+/** The small voices of the stream (toybox/rooms/streamPlay.js): 'frog', 'duckling', 'duck' or 'beaver'. */
+export function playCritter(kind, vol = 1) {
+    counted(kind);
+    play(t => {
+        const k = fxRange(0.9, 1.12), v = 0.12 * vol; let last = null;
+        if (kind === 'frog') for (let i = 0; i < 7; i++) last = sweep(t + i * 0.026, 'square', 210 * k + i * 14, 120 * k, 0.02, v * 0.6, 0.032);
+        else if (kind === 'duckling') for (let i = 0; i < 2; i++) last = sweep(t + i * 0.11, 'sine', 2300 * k, 3300 * k, 0.05, v * 0.8, 0.09);
+        else if (kind === 'duck') for (let i = 0; i < 3; i++) { sweep(t + i * 0.19, 'square', 540 * k, 380 * k, 0.12, v * 0.35, 0.14); last = sweep(t + i * 0.19, 'sawtooth', 270 * k, 190 * k, 0.12, v * 0.6, 0.15); }
+        else for (let i = 0; i < 4; i++) last = sweep(t + i * 0.075, 'sawtooth', (330 + 60 * (i % 2)) * k, 210 * k, 0.05, v * 0.6, 0.07); // he chatters through his teeth
+        return last;
+    });
 }
 
 /** The cat (toybox/rooms/christmasBosses.js): 'meow', 'hiss' or 'purr'. */

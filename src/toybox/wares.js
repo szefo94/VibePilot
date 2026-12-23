@@ -48,6 +48,7 @@ const WARES = {
     lantern: { build: () => [p(cyl(19, 21, 6, 24), 0x5a3a20, 0, 3), ...[0, 1, 2, 3].map(k => p(cyl(1.5, 1.5, 40, 8), 0x5a3a20, Math.cos(k * TAU / 4 + 0.8) * 17, 26, Math.sin(k * TAU / 4 + 0.8) * 17)), p(lathe([[21, 46], [22, 48], [7, 57], [0, 58]]), 0x5a3a20), p(ring(6, 1.4), STEEL, 0, 62), p(cyl(8, 8, 22, 16), WHITE, 0, 17)] },
     // --- What hides ---
     duckling: { build: () => [p(ball(12, 18), 0xffd23a, 0, 11, 0, { sy: 0.85, sz: 1.2 }), p(ball(8, 16), 0xffd23a, 0, 24, 6), p(cushion(7, 2.6, 6, 1.2), 0xf08a24, 0, 23, 15), ...[-1, 1].map(s => p(ball(1.4), DARK, s * 4, 26, 12))] },
+    jigsaw: { build: i => { const s = new THREE.Shape(); s.moveTo(-13, 0); s.lineTo(-4, 0); s.absarc(0, 4, 5.4, -2.4, -0.75, true); s.lineTo(13, 0); s.lineTo(13, 9); s.absarc(17, 13, 5.4, -2.4, 2.4, false); s.lineTo(13, 26); s.lineTo(-13, 26); s.lineTo(-13, 0); return [p(new THREE.ExtrudeGeometry(s, { depth: 4, bevelEnabled: true, bevelSize: 0.8, bevelThickness: 0.8, bevelSegments: 1 }).translate(0, 1, -2), hue(i))]; } },
     ticket: { build: i => [p(cushion(38, 21, 2, 0.8), hue(i), 0, 12), p(cushion(26, 13, 2.8, 0.8), WHITE, -3, 12), ...[0, 1, 2].map(k => p(ball(1.6), DARK, 16, 6 + k * 6, 1.4))] },
 };
 

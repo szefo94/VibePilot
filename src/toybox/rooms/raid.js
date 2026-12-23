@@ -31,11 +31,11 @@ import { talk } from './raidTalk.js';
 import { V, bossStage, burst, clear, nearest, rnd } from './spaceKit.js';
 
 const F = groundLevel;
-let current = null, dark = null, foe = null; // the raid, what a boss calls when he has won, and the boss in hand { unit, kind }
+let current = null, dark = null, foe = null; // the raid, what a boss calls when he has won, and the boss in hand { unit, fight, kind }
 const HIGH = { archimoth: 290, frost: 170, rogal: 170, stove: 215 }, tall = (g, high) => (g.visible ? [{ x: g.position.x, z: g.position.z, r: 55, foot: 0, top: g.position.y - F + high }] : []);
 const alive = list => list.filter(u => u.hp > 0), camp = () => tr`camp: ${Math.ceil(current.hold)} %`;
 function raidOf(run) {
-    if (!run.room.raid) { run.room.raid = createRaid(scene, run.list); run.room.hazards = () => [...tall(run.room.raid.figure('archimoth'), HIGH.archimoth), ...(foe?.unit.hp > 0 ? tall(foe.unit.group, HIGH[foe.kind] ?? 0) : [])]; }
+    if (!run.room.raid) { run.room.raid = createRaid(scene, run.list); run.room.hazards = () => [...tall(run.room.raid.figure('archimoth'), HIGH.archimoth), ...(foe?.unit.hp > 0 && foe.fight.trigger() ? tall(foe.unit.group, HIGH[foe.kind] ?? 0) : [])]; }
     return (current = run.room.raid);
 }
 /** What all nine have in common: the camp that is defended, what is said, and the way back when it falls. */
@@ -85,7 +85,7 @@ function moths(stage, tools) {
 }
 // --- 3 and 6: a captain of the moth-eaten ---------------------------------------------------------------------------------------
 function captain(stage, tools) {
-    const raid = raidOf(tools.run); raid.march(stage.camp); raid.stand(); say(stage, 0); const fight = STAGES.boss({ boss: stage.captain }, tools); foe = { unit: fight.boss.unit, kind: stage.captain.kind };
+    const raid = raidOf(tools.run); raid.march(stage.camp); raid.stand(); say(stage, 0); const fight = STAGES.boss({ boss: stage.captain }, tools); foe = { unit: fight.boss.unit, fight: fight.boss.fight, kind: stage.captain.kind };
     return { ...fight, starts: STARTS[stage.camp], step(dt, s) { fight.step(dt, s); fight.boss.tick(dt); }, end() { fight.end(); say(stage, 1); } };
 }
 // --- 4: yarn spiders and the drummers -------------------------------------------------------------------------------------------
@@ -154,7 +154,7 @@ function wyrms(stage, tools) {
 }
 
 export default {
-    map, build: buildRaid, stages: { bears, moths, captain, spiders, giants, coals, wyrms, boss: (stage, tools) => { dark = tools.lose; const made = bossStage(run => { const raid = raidOf(run); raid.march(2); raid.stand(); raid.glow(6); say(stage, 0); })(stage, tools); foe = { unit: made.boss.unit, kind: 'archimoth' }; return { ...made, starts: STARTS[2], end() { made.end(); say(stage, 1); } }; } },
+    map, build: buildRaid, stages: { bears, moths, captain, spiders, giants, coals, wyrms, boss: (stage, tools) => { dark = tools.lose; const made = bossStage(run => { const raid = raidOf(run); raid.march(2); raid.stand(); raid.glow(6); say(stage, 0); })(stage, tools); foe = { unit: made.boss.unit, fight: made.boss.fight, kind: 'archimoth' }; return { ...made, starts: STARTS[2], end() { made.end(); say(stage, 1); } }; } },
     bosses: {
         frost: { name: 'FROSTISLAV', title: 'forgotten at the bottom of the freezer', figure: () => raidFigure('frost'), make: () => spawnFrost(current) },
         nightcap: { name: 'BARON NIGHTCAP', title: 'he sings you to sleep', figure: () => raidFigure('nightcap'), make: () => spawnNightcap(current) },

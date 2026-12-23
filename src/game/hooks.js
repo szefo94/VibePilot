@@ -19,7 +19,7 @@
  *                                    quest.say = what is said, lines [speaker, mood, text]
  *   talk        (event, face)        the comms panel (ui/questHud.js): 'open' a speaker comes on · 'syllable' its mouth opens · 'close';
  *                                    face = a FACES key of ui/portraits.js
- *   playerFired (weapon, detail)  the player fired: 'gun' | 'missile' | 'bomb' | 'napalm' | 'flare' (combat/weapons.js);
+ *   playerFired (weapon, detail)  the player fired: 'gun' | 'missile' | 'bomb' | 'napalm' | 'flare' | 'cry' (combat/weapons.js);
  *                            detail holds live/scratch vectors — read them immediately, don't keep them
  *   playerKill  (target, weapon, kind)  a rewarded kill by this player, after it is applied: kind 'unit' | 'ace'
  *                            (combat/hits.js; not for remote-applied hits or an ace's kills) — career stats listen

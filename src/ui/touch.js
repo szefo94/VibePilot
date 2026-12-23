@@ -53,6 +53,7 @@ import { tr } from '../core/i18n.js';
 import { TARGET_FPS } from '../config.js';
 import { state } from '../state.js';
 import { throttleTop } from '../player/flightMode.js';
+import { craft, onCraft } from '../player/craft.js';
 import { onBoard, vehicle } from '../player/vehicle.js';
 import { onSettingChange, overrideForSession, setSetting, settings } from '../core/settings.js';
 import { controls, onControlsChange, setControls, touchPreset, touchTune } from '../controls/controls.js';
@@ -273,7 +274,7 @@ function enable() {
     syncDayNight();
     buildTouchSettings();
     applyPreset();
-    onBoard(applyPreset);
+    onBoard(applyPreset); onCraft(applyPreset);
     window.addEventListener('resize', applyScale); // a turned or resized phone: the size that fits changes (nothing is let go)
     window.addEventListener('orientationchange', applyScale);
     onControlsChange(applyPreset);
@@ -310,8 +311,9 @@ const JET_LABELS = { shoot: 'GUN', missile: 'MSL', flare: 'FLR', bomb: 'BOMB', n
 const WEAPON = { shoot: 'gun', missile: 'missile', flare: 'flare', bomb: 'bomb', napalm: 'napalm' }; // button → its rounds in state.js
 /** The buttons of what is flown or driven: those that have both a label (player/vehicle.js `labels`) and a place in the layout. */
 function layButtons(v) {
-    const labels = v ? v.labels ?? {} : JET_LABELS, places = touchLayout(v ? v.id : overlay), box = root.querySelector('.tc-weapons');
+    const cry = v ? null : craft.now?.cry, labels = v ? v.labels ?? {} : cry ? { ...JET_LABELS, flare: cry.name } : JET_LABELS, places = touchLayout(v ? v.id : overlay), box = root.querySelector('.tc-weapons');
     if (v) root.dataset.vehicle = v.id; else delete root.dataset.vehicle;
+    root.toggleAttribute('data-cry', !!cry);
     const put = (el, [x, y, w, h = w]) => { for (const [name, value] of Object.entries({ x, y, w, h })) el.style.setProperty(`--${name}`, String(value)); };
     put(box, [0, 0, ...clusterSize(places)]);
     meters = [];

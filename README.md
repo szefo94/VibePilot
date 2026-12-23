@@ -59,7 +59,11 @@ Development checks (Node 24 LTS, run `npm install` once for ESLint and the brows
 | `npm run serve:phone` | The game for a phone in the same Wi-Fi: prints the address to open on it |
 | `npm run test:touch` | The phone overlay with real fingers: every craft is driven with it, and nothing may cover anything (`tests/touch-overlay-browser.mjs`; `BROWSER_PATH` as below) |
 | `npm run test:toybox-browser` | The Toybox missions: menu, a scripted pilot flying all four, results and stars, phone layout (`tests/toybox-browser.mjs`; `BROWSER_PATH` as below). |
-| `npm run test:toybox-rooms` | The newer Toybox rooms (Bathroom, Stormy attic, Grandpa's workshop, Grandma's kitchen, the tree house, the classroom, the blanket fort, the garden under the stars, the planetarium, the lake jetty, the deep, Christmas Eve by helicopter): each link of the chain of events, then a scripted mission to its end (`tests/toybox-rooms-browser.mjs`; `--shots=DIR` saves pictures, `--only=attic,kitchen` picks rooms). |
+| `npm run test:toybox-barn` | The barn at harvest: a scripted driver takes the tank through both additional tasks to the Bison's end, and the rules of the place by hand (`tests/toybox-barn-browser.mjs`). |
+| `npm run test:toybox-belfry` | The church tower: shutters, pigeons, gears and pendulums, the cuckoo's clock, and a scripted mission to its end (`tests/toybox-belfry-browser.mjs`). |
+| `npm run test:toybox-fair` | The church fair by helicopter: a scripted pilot through both draws, and the rules of the Devil's Wheel (`tests/toybox-fair-browser.mjs`). |
+| `npm run test:toybox-rooms` | The newer Toybox rooms (Bathroom, Stormy attic, Grandpa's workshop, Grandma's kitchen, the tree house, the classroom, the blanket fort, the garden under the stars, the planetarium, the toy shop at night, the lake jetty, the deep, the living-room aquarium, Christmas Eve by helicopter): each link of the chain of events, then a scripted mission to its end (`tests/toybox-rooms-browser.mjs`; `--shots=DIR` saves pictures, `--only=attic,kitchen` picks rooms). |
+| `npm run test:toybox-stream` | The stream after the storm: the current can always be sailed against and never turns the boat, frogs, gate, ducklings and whirlpools, each link of the Master Beaver, and a scripted skipper from start to finish |
 | `npm run test:browser` | Headless regression probes for the review fixes (`tests/browser-probes.mjs`). Set `BROWSER_PATH` to a Chrome/Brave/Edge executable, or run `npx playwright-core install chromium` once. Pass probe names to run a subset. |
 
 ## Performance Tooling

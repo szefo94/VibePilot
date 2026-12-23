@@ -67,7 +67,7 @@ export function spawnFrost(raid) {
 
 // --- Baron Nightcap -----------------------------------------------------------------------------------------------------------
 export function spawnNightcap(raid) {
-    const o = M.nightcap(), g = new THREE.Group(), from = raid.meet('nightcap'), HP = 620, SLEEPS = 330; g.add(o.root); g.position.copy(from.at).y += 62; g.rotation.y = from.ry; const [mx, mz] = TIN.mast, perch = V([mx + 22, CAMPS[0].top + 104, mz + 6]), c = CAMPS[0].at;
+    const o = M.nightcap(), g = new THREE.Group(), from = raid.meet('nightcap'), HP = 540, SLEEPS = 300; g.add(o.root); g.position.copy(from.at).y += 62; g.rotation.y = from.ry; const [mx, mz] = TIN.mast, perch = V([mx + 22, CAMPS[0].top + 104, mz + 6]), c = CAMPS[0].at;
     let t = 0, wait = 110, asleep = 0, rung = false, zz = 0; const bellAt = V([TIN.bell[0], CAMPS[0].top + TIN.bellHigh + 14, TIN.bell[1]]), mouth = new THREE.Vector3(), v = new THREE.Vector3();
     const rope = trigger({ at: bellAt, r: 34, by: 'both', label: 'bell', onSet() { rung = true; raid.bell.rotation.z = 1; for (let k = 0; k < 4; k++) emit(RING, bellAt.x, bellAt.y - 20, bellAt.z, { life: 1, s0: 10, s1: 190, color: FLY, glow: 1 }, k * 0.25); playThunder(0.3); playGlass(0.5); } });
     const unit = named({ group: g, name: 'Baron Nightcap', hp: HP, color: '#c0b0ff', radius: 44, resist: armour(() => fight, () => g.position), think(au, dt) {
@@ -89,13 +89,13 @@ export function spawnNightcap(raid) {
 
 // --- The Rocking Khan ---------------------------------------------------------------------------------------------------------
 export function spawnRogal(raid) {
-    const o = M.rogal(), g = o.root, from = raid.meet('rogal'), HP = 560, THROWN = 230, PART = 120, STAND = [64, 296]; g.position.copy(from.at); g.rotation.y = from.ry;
+    const o = M.rogal(), g = o.root, from = raid.meet('rogal'), HP = 460, THROWN = 170, PART = 90, STAND = [44, 304]; g.position.copy(from.at); g.rotation.y = from.ry;
     let t = 0, there = false, wait = 130, stomp = 4, off = 0, s0 = 0, mark = 0, calls = 7, spear = 0; const chest = new THREE.Vector3(), tip = new THREE.Vector3(), low = new THREE.Vector3();
     const parts = [-1, 1].map(k => mount({ parent: o.sway, mesh: M.rocker(k), at: [k * 24, 0, 0], name: 'Rocker', hp: PART, color: '#ff8a6a', radius: 40, labelY: 26 })), share = shaken(parts, 0.35), drumAt = raid.drum.root.position.clone().add(new THREE.Vector3(0, 52, 0));
     const skin = trigger({ at: drumAt, r: 40, label: 'drum', onSet() { mark = 0; calls = 11; raid.beat(); banner('The mark is gone', 'The great drum has shaken it off you'); } });
     const unit = named({ group: g, name: 'The Rocking Khan', hp: HP, color: '#ffb070', resist: armour(() => fight, () => chest, share), think(au, dt) {
         const s = dt / TARGET_FPS, i = fight.index; t += s; skin.step(dt); off = near(off, i === 2 ? 1 : 0, 1.4 * s); const beat = Math.sin(t * 3.1);
-        if (!there) there = stroll(g, STAND, 52, s); else if (i === 1) { s0 += 0.34 * s; const a = s0, x = STAND[0] + 95 * Math.sin(a), z = STAND[1] + 60 * Math.sin(2 * a); turnTo(g, Math.atan2(x - g.position.x, z - g.position.z), 0.05 * dt); g.position.x = x; g.position.z = z; } else turnTo(g, headingToPlayer(g), 0.018 * dt);
+        if (!there) there = stroll(g, STAND, 52, s); else if (i === 1) { s0 += 0.34 * s; const a = s0, x = STAND[0] + 60 * Math.sin(a), z = STAND[1] + 56 * Math.sin(2 * a); turnTo(g, Math.atan2(x - g.position.x, z - g.position.z), 0.05 * dt); g.position.x = x; g.position.z = z; } else turnTo(g, headingToPlayer(g), (i === 2 ? 0.006 : 0.018) * dt);
         standOn(g); o.sway.rotation.x = (i === 2 ? 0.05 : 0.2) * beat; o.sway.rotation.z = 0.32 * off; o.torso.position.set(-64 * off, 70 - 44 * ease(off), 28 + 26 * off); o.torso.rotation.z = -0.36 * off; g.updateMatrixWorld(true); for (const q of parts) q.seat(); chest.set(0, 34, 6).applyMatrix4(o.torso.matrixWorld);
         if (!there) return; wait -= dt; spear = near(spear, wait < 34 ? 1 : 0, 2.6 * s); o.arm.rotation.x = -0.9 * spear; o.arm.position.z = 2 - 18 * spear;
         if (wait <= 0 && !state._playerDown) { tip.set(34, 46, 110).applyMatrix4(o.torso.matrixWorld); if (sees(tip, 460)) { fan(tip, i === 0 ? 3 : 4, 0.08, { toy: 'spark', speed: 0.95, damage: 7, spread: 0.02 }); _playKeyClick(); } wait = i === 2 ? 85 : 115; spear = 0; }
@@ -141,7 +141,7 @@ export function spawnStove(raid) {
 // --- Archimoth ----------------------------------------------------------------------------------------------------------------
 const CLIMB = 62, TOP = 236; // seconds he needs up to the light, and how high above the grove his feet are then
 export function spawnArchimoth(raid, lose) {
-    const o = M.archimoth(), g = o.root, from = raid.meet('archimoth'), HP = 1150, WINGS = 520, PART = 110, STAND = [0, -236], BARK = [TREE.at[0], TREE.at[1] + TREE.r + 30], top = CAMPS[2].top; g.position.copy(from.at); g.rotation.y = from.ry;
+    const o = M.archimoth(), g = o.root, from = raid.meet('archimoth'), HP = 1150, WINGS = 520, PART = 110, STAND = [0, -236], OPEN = [0, -350], BARK = [TREE.at[0], TREE.at[1] + TREE.r + 30], top = CAMPS[2].top; g.position.copy(from.at); g.rotation.y = from.ry;
     let t = 0, there = false, wait = 120, spread = 0, cycle = 0, gust = 0, gale = 6, climb = 0, bound = 0, fall = 0, crawl = 5, lost = false; const chest = new THREE.Vector3(), heads = [], push = new THREE.Vector3();
     const parts = M.MOTH.lamps.map(at => mount({ parent: o.body, mesh: M.lantern(), at, scale: 1.1, name: 'Stolen lantern', hp: PART, color: '#aef0ff', radius: 20, labelY: 40 })), share = shaken(parts, 0.2);
     const KINDS = { bugle, drum: () => drum().root, dew: dewBell };
@@ -151,7 +151,7 @@ export function spawnArchimoth(raid, lose) {
     const again = () => { climb = 0; bound = 0; lost = false; raid.swarm(null); for (const q of calls) q.trigger.arm(); };
     const unit = named({ group: g, name: 'Archimoth', hp: HP, color: '#ff9a6a', xp: 600, radius: 80, resist: armour(() => fight, () => chest, share), think(au, dt) {
         const s = dt / TARGET_FPS, i = fight.index; t += s; for (const q of calls) q.trigger.step(dt); stepHeads(s); if (Math.random() < 5 * s) emit(PUFF, g.position.x + rnd(-90, 90), g.position.y + rnd(60, 230), g.position.z + rnd(-20, 20), { vy: -9, life: 3, s0: 2, s1: 7, color: FUR, a: 0.5 });
-        if (i < 2) { if (!there) there = stroll(g, STAND, 56, s); else turnTo(g, headingToPlayer(g), 0.014 * dt); standOn(g); if (!there) g.position.y += Math.abs(Math.sin(t * 4)) * 6; } else if (i === 2) hang(s, dt); else { turnTo(g, headingToPlayer(g), 0.02 * dt); standOn(g); }
+        if (i < 2) { if (!there) there = stroll(g, STAND, 56, s); else turnTo(g, headingToPlayer(g), 0.014 * dt); standOn(g); if (!there) g.position.y += Math.abs(Math.sin(t * 4)) * 6; } else if (i === 2) hang(s, dt); else { if (stroll(g, OPEN, 26, s)) turnTo(g, headingToPlayer(g), 0.02 * dt); standOn(g); }
         // His wings: a cloak while he is safe, spread when he strikes
         cycle += s; const want = !there && i === 0 ? 0 : i === 0 ? (gust > 0 ? 1 : 0.15) : i === 1 ? (cycle % 7.5 < 4.4 ? 1 : 0) : i === 2 ? 0.8 : 1; spread = near(spread, want, 1.5 * s); const f = Math.sin(t * (gust > 0 ? 13 : 2.2)) * (gust > 0 ? 0.35 : 0.08); o.wings.forEach((w, k) => { w.rotation.y = (k ? -1 : 1) * (0.95 * (1 - ease(spread)) + f); }); o.arms.forEach((a, k) => { a.rotation.x = i === 2 ? -2.3 + 0.5 * Math.sin(t * 2.4 + k * Math.PI) * (bound > 0 ? 0 : 1) : near(a.rotation.x, wait < 34 && k === 1 ? -1.9 : 0.08 * Math.sin(t + k), 3 * s); });
         o.head.rotation.x = i === 2 ? -0.4 : Math.max(-0.5, Math.min(0.5, pitchTo(_v.copy(g.position).setY(g.position.y + 210), plane.position))) * 0.6; g.updateMatrixWorld(true); for (const q of parts) q.seat(); chest.set(0, M.MOTH.chest, 24).applyMatrix4(o.body.matrixWorld);

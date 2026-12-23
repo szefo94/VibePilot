@@ -94,7 +94,7 @@ function rays() {
 
 // --- Loads ----------------------------------------------------------------------------------------------------------------------
 export function load(mesh, home, { tall = 30, heavy = 0.4, idle = false, what = '' } = {}) {
-    let v = 0; mesh.position.copy(home); mesh.userData.noHit = true;
+    let v = 0, loose = false; mesh.position.copy(home); mesh.userData.noHit = true; // loose: just let go, and still beside the hook
     const me = {
         mesh, at: mesh.position, home: home.clone(), held: false, placed: false, what, idle, v: 0,
         /** → true in the step in which the hook takes it */
@@ -104,10 +104,11 @@ export function load(mesh, home, { tall = 30, heavy = 0.4, idle = false, what = 
             const S = solidWorld().solids, floor = S.floorAt(me.at.x, me.at.z, me.at.y - tall + 8) + tall;
             if (me.at.y > floor + 0.3) { v += 0.05 * dt; me.at.y = Math.max(floor, me.at.y - v * dt); if (me.at.y === floor && v > 0.6) { _playKeyClick(); burst(me.at.clone().setY(floor - tall + 3), 6, { v: 30, up: 10, s0: 2, s1: 6, color: STEAM, a: 0.4 }); } } else { me.at.y = floor; v = 0; }
             mesh.rotation.set(0, mesh.rotation.y, 0);
-            if (me.idle || state._playerDown || !rope.tool || rope.len < 12 || heli.carrying || me.at.distanceTo(rope.end) > 17) return false;
+            if (loose && me.at.distanceTo(rope.end) > 24) loose = false;
+            if (me.idle || loose || state._playerDown || !rope.tool || rope.len < 12 || heli.carrying || me.at.distanceTo(rope.end) > 17) return false;
             me.held = true; heli.carrying = me; rope.heavy = heavy; sparkle(me.at, GOLD, 14); _playCollectGreen(); return true;
         },
-        drop() { if (!me.held) return false; me.held = false; heli.carrying = null; rope.heavy = 0; v = Math.max(0, -rope.vel.y); return true; },
+        drop() { if (!me.held) return false; me.held = false; loose = true; heli.carrying = null; rope.heavy = 0; v = Math.max(0, -rope.vel.y); return true; },
         put(at, ry = 0) { me.drop(); me.placed = true; mesh.position.copy(at); mesh.rotation.set(0, ry, 0); },
         back() { me.drop(); me.placed = false; mesh.position.copy(me.home); v = 0; },
     };

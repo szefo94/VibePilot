@@ -5,6 +5,9 @@
  *   sea.level(x, z)   the height of the water there: set by the room
  *   sea.load          0 … 1: what it has on its rope slows it down by so much
  *   sea.wake(at, speed)   called every step with where it is and how fast it goes: a room's things rock in its wash
+ *   sea.flow(x, z, out)   the current there, units per frame ({ x, z }), or null for still water. It carries the boat along without
+ *                         turning it: rudder and engine do in it what they do anywhere
+ *   sea.shore(at, r, out) how deep a sphere of radius r at `at` is in the bank, and the way out of it ({ x, z }): 0 for not at all
  */
 import { smooth } from '../../toybox/rooms/spaceKit.js';
 import { ball, cyl, p } from '../../toybox/models.js';
@@ -17,7 +20,8 @@ import { angle, helm, near, pose } from './helm.js';
 
 const SPEED = 1.35, ASTERN = 0.5, TURN = 0.034, GRIP = 0.09, GUN = [0, 11.5, 9];
 const RED = 0xd2392e, CREAM = 0xf4ead0, WOOD = 0xb7793f, BRASS = 0xd6a24a, BLUE = 0x2f6ba8, DARK = 0x2e3238, GLASS = 0xbfeaf6;
-export const sea = { level: () => groundLevel, wake: null, load: 0 };
+export const sea = { level: () => groundLevel, wake: null, load: 0, flow: null, shore: null };
+const drift = { x: 0, z: 0 }, out_ = { x: 0, z: 0 }; // drift: what the current adds to its own way just now
 const aim = helm({ up: 1.05, down: 0.3 });
 let heading = 0, spin = 0, dip = 0, roll = 0, t = 0, gun = null, _v = null, _w = null;
 
@@ -39,9 +43,10 @@ function build() {
 const boat = {
     id: 'boat', name: 'Motor boat', sticks: 'drive', points: [[0, 4, 12, 6.4], [0, 4, 0, 8], [0, 4, -12, 7.6]],
     velocity: null, rev: 0, materials: [], mesh: build,
-    place(position, way) { heading = way; aim.yaw = aim.pitch = 0; spin = dip = roll = 0; position.y = sea.level(position.x, position.z); },
+    place(position, way) { heading = way; aim.yaw = aim.pitch = 0; spin = dip = roll = drift.x = drift.z = 0; position.y = sea.level(position.x, position.z); },
     fly(dt, input) {
         const v = boat.velocity, q = plane.position; t += dt;
+        v.x -= drift.x; v.z -= drift.z; // from here on its way through the water
         _v.set(Math.sin(heading), 0, Math.cos(heading));
         const along = v.dot(_v), go = input.forward * (input.forward > 0 ? SPEED : ASTERN) * (1 - sea.load);
         const way = near(along, go, input.forward ? 0.035 : 0.022, dt);
@@ -50,7 +55,12 @@ const boat = {
         // What goes sideways is what is left of the old way: the water takes it off little by little
         _w.copy(v).addScaledVector(_v, -along); _w.y = 0; _w.multiplyScalar(Math.pow(1 - GRIP, dt));
         v.set(Math.sin(heading), 0, Math.cos(heading)).multiplyScalar(way).add(_w);
+        if (sea.flow) { sea.flow(q.x, q.z, out_); drift.x = near(drift.x, out_.x, 0.12, dt); drift.z = near(drift.z, out_.z, 0.12, dt); v.x += drift.x; v.z += drift.z; }
         q.x += v.x * dt; q.z += v.z * dt;
+        if (sea.shore) for (const [, , z, r] of boat.points) { // along the bank, not into it
+            const deep = sea.shore(_w.set(q.x + _v.x * z, 0, q.z + _v.z * z), r, out_); if (!(deep > 0)) continue;
+            q.x += out_.x * deep; q.z += out_.z * deep; const into = -(v.x * out_.x + v.z * out_.z); if (into > 0) { v.x += out_.x * into; v.z += out_.z * into; }
+        }
         const at = z => sea.level(q.x + _v.x * z, q.z + _v.z * z), fore = at(14), aft = at(-14), quick = Math.min(1, Math.abs(along) / SPEED);
         q.y = near(q.y, (fore + aft) / 2 + quick * 1.2, 0.3, dt);
         dip = near(dip, Math.atan2(fore - aft, 28) + quick * 0.1 + (go > along ? 0.05 : 0), 0.12, dt); roll = near(roll, spin * 9 * quick + Math.sin(t * 0.045) * 0.03, 0.1, dt);
