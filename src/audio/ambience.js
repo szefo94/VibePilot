@@ -49,6 +49,7 @@ const PLACES = {
     planetarium: { beds: ['room', 'computer'], mix: () => [0.025, 0.014], now: [creak] },
     lake: { beds: ['wind', 'surf'], mix: () => [0.014, 0.05], now: [birds, drip] },
     deep: { beds: ['computer', 'room'], mix: () => [0.02, 0.03], now: [creak, drip, moan] },
+    rug: { beds: ['room'], mix: () => [0.03], now: [clock, birds] },
     workshop: { beds: ['room'], mix: () => [0.035], now: [clock, creak] },
 };
 let beds = null, due = [], updateAt = 0;

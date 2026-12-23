@@ -2,4 +2,5 @@
 export const VEHICLES = {
     sub: () => import('./sub.js'),
     boat: () => import('./boat.js'),
+    tank: () => import('./tank.js'),
 };

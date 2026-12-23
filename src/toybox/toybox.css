@@ -39,8 +39,8 @@ body.reduced-motion .tb-stars.lost { animation: none; }
 #boss-frame { top: calc(max(8px, env(safe-area-inset-top)) + 84px); width: min(480px, 52vw); }
 #combo-meter { display: none; }
 /* No levels, no score, no bases, no flares, no napalm: their readouts go too */
-#target-info, #score-display, #level-display, #xp-display, .ammo-row:has(#flare-bar), .ammo-row:has(#napalm-bar) { display: none; }
-#touch-controls [data-tap="flare"], #touch-controls [data-tap="napalm"] { visibility: hidden; }
+#target-info, #score-display, #level-display, #xp-display, .ammo-row:has(#flare-bar):not(.own), .ammo-row:has(#napalm-bar):not(.own) { display: none; }
+body:not(.own-vehicle) #touch-controls [data-tap="flare"], #touch-controls [data-tap="napalm"] { visibility: hidden; }
 body:not(.touch) #first-flight-hint { top: 70px; left: 10px; transform: none; }
 body:not(.touch) #first-flight-hint.pinned { top: 100px; } /* the full key list is wide: under the mission panel */
 body.menu-open #toybox-hud, body.menu-open #toybox-pointer, body.menu-open #toybox-banner, body.menu-open #boss-frame { display: none; }

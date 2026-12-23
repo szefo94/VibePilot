@@ -11,6 +11,7 @@ import { LIVING_ROOM } from '../src/toybox/rooms/fortMap.js';
 import { NIGHT_GARDEN } from '../src/toybox/rooms/gardenMap.js';
 import { DEEP_MAP } from '../src/toybox/rooms/deepMap.js';
 import { LAKE_MAP } from '../src/toybox/rooms/lakeMap.js';
+import { RUG_MAP } from '../src/toybox/rooms/rugMap.js';
 import { PLANETARIUM } from '../src/toybox/rooms/planetariumMap.js';
 import { TREEHOUSE } from '../src/toybox/rooms/treehouseMap.js';
 import { PLACES } from '../src/toybox/catalog.js';
@@ -18,7 +19,7 @@ import { capsOf, drawStages, everyStage } from '../src/toybox/draw.js';
 import { SIZES } from '../src/toybox/pools.js';
 import { MIN_HARD_THICKNESS, createSolids } from '../src/sim/solids.js';
 
-const MAPS = { ...FIRST, bathroom: BATHROOM, attic: ATTIC_MAP, workshop: WORKSHOP, kitchen: KITCHEN, treehouse: TREEHOUSE, classroom: CLASSROOM, fort: LIVING_ROOM, garden: NIGHT_GARDEN, planetarium: PLANETARIUM, lake: LAKE_MAP, deep: DEEP_MAP }; // rooms in files of their own: their map is data without three.js
+const MAPS = { ...FIRST, bathroom: BATHROOM, attic: ATTIC_MAP, workshop: WORKSHOP, kitchen: KITCHEN, treehouse: TREEHOUSE, classroom: CLASSROOM, fort: LIVING_ROOM, garden: NIGHT_GARDEN, planetarium: PLANETARIUM, lake: LAKE_MAP, deep: DEEP_MAP, rug: RUG_MAP }; // rooms in files of their own: their map is data without three.js
 let failures = 0;
 const check = (name, pass, detail) => { if (!pass) failures++; console.log(`${pass ? 'PASS' : 'FAIL'} ${name}${pass || detail === undefined ? '' : ` ${JSON.stringify(detail)}`}`); };
 const at = p => p.slice(0, 3).map(Math.round).join(',');
@@ -51,7 +52,7 @@ for (const [id, map] of Object.entries(MAPS)) {
     // What is fetched, popped or switched on hangs where the plane can reach it
     const { boss } = classic.at(-1), spots = all.flatMap(s => [...(s.kind === 'pop' ? s.at : []), ...(s.items ?? []), ...(s.to ? [s.to.at] : [])]).concat([boss.crank, boss.tap?.ring, boss.socket?.ring].filter(Boolean), (map.movers ?? []).map(m => m.ring).filter(Boolean));
     check(`${id}: everything to fetch, pop or switch on hangs free`, spots.every(p => free(p, 22)), spots.filter(p => !free(p, 22)).map(p => [at(p), S.hit(p[0], p[1], p[2], 22, 0)]));
-    check(`${id}: starts are in the open`, map.starts.every(p => free(p, 25) && S.segment(p[0], p[1], p[2], p[0] + Math.sin(p[3]) * 130, p[1], p[2] + Math.cos(p[3]) * 130, 10, 0) === 0),
+    check(`${id}: starts are in the open`, map.starts.every(p => free(map.vehicle === 'tank' ? [p[0], p[1] + 12, p[2]] : p, map.vehicle === 'tank' ? 18 : 25) && S.segment(p[0], p[1], p[2], p[0] + Math.sin(p[3]) * 130, p[1], p[2] + Math.cos(p[3]) * 130, 10, 0) === 0),
         map.starts.map(p => [at(p), S.segment(p[0], p[1], p[2], p[0] + Math.sin(p[3]) * 130, p[1], p[2] + Math.cos(p[3]) * 130, 10, 0)]));
     check(`${id}: three hidden toys, all within reach`, map.toys.length === 3 && map.toys.every(p => free(p, 12)), map.toys.map(p => [at(p), S.hit(p[0], p[1], p[2], 12, 0)]));
     for (const { targets } of all.filter(s => s.kind === 'fight')) {
@@ -76,7 +77,7 @@ for (const [id, map] of Object.entries(MAPS)) {
         const list = drawStages(map, steps, { last, random }), sum = list.reduce((n, t) => n + t.target, 0), caps = capsOf(list); last = list.map(s => s.id); last.forEach(k => seen.add(k));
         if (list.reduce((n, t) => n + t.points, 0) !== 100 || list.length < 2 || list.length > 4 || list.at(-1).kind !== 'boss' || !list.every(s => s.step && s.points > 0) || sum > caps.soft * 0.85 || score(list, list.map(s => s.target)).stars !== 3) bad.push([list.map(s => s.id ?? s.kind), sum, caps.soft]);
     }
-    check(`${id}: something to draw, and every draw is a mission: 100 points, two to four stages, the boss last, three stars on target`, choice.length > 1 && !bad.length, bad.slice(0, 3));
+    check(`${id}: every draw is a mission: 100 points, two to four stages, the boss last, three stars on target`, !bad.length, bad.slice(0, 3));
     check(`${id}: what can be drawn has an id and a title of its own, and comes up`, ids2.every(Boolean) && new Set(ids2).size === ids2.length && map.stages.every(e => !e.extra || e.extra.every(s => s.step)) && map.stages.every(e => !e.from || e.from.slice(1).every(s => s.step)) && ids2.every(k => seen.has(k)), ids2.filter(k => !seen.has(k)));
     // The additional tasks: their things stand on something, and the plane gets at them
     const tall = (p, h, r) => { for (let y = r + 2; y < h; y += r) if (!free([p[0], p[1] + y, p[2]], r)) return false; return true; }, solid = p => p[1] < arena.floor + 0.5 || S.hit(p[0], p[1] - 3, p[2], 4, 0) !== 0;

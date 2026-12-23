@@ -68,7 +68,7 @@ const bulletDistSq = (b, c) => b.prevPosition ? segmentDistSq(b.prevPosition, b.
 
 // Return a player bullet to the pool
 export function removeBullet(b, index) {
-    scene.remove(b); _playerBulletPool.push(b); bullets.splice(index, 1);
+    scene.remove(b); if (!b.own) _playerBulletPool.push(b); bullets.splice(index, 1);
 }
 
 // The last hostile ace whose bullet or missile hit the player: { callsign, at } (at = state._gameElapsed, frames)

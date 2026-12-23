@@ -58,10 +58,10 @@ function updateAmmoBar(barEl, statusEl, ammo, maxAmmo, reloadTimer, barColor, st
 }
 // A vehicle's weapons have names of their own (player/vehicle.js `names`), and no row when it has none
 const ROWS = [['gun', gunBarEl], ['bomb', bombBarEl], ['missile', missileBarEl], ['flare', flareBarEl], ['napalm', napalmBarEl]].map(([weapon, bar]) => ({ weapon, row: bar.closest('.ammo-row'), label: bar.closest('.ammo-row').querySelector('.ammo-label'), jet: '' }));
-onBoard(v => { for (const r of ROWS) {
+onBoard(v => { document.body.classList.toggle('own-vehicle', !!v); for (const r of ROWS) {
     r.jet ||= r.label.textContent;
     const name = v ? v.names?.[r.weapon] : r.jet;
-    r.row.hidden = !name;
+    r.row.hidden = !name; r.row.classList.toggle('own', !!v);
     if (name) r.label.textContent = v ? tr(name) : name;
 } });
 function updateAmmoHUD() {

@@ -16,7 +16,7 @@ import { bulletLife } from '../config.js';
 import { muzzleSpeed } from '../player/flightMode.js';
 import { camera } from '../core/scene.js';
 import { state } from '../state.js';
-import { sight } from '../player/vehicle.js';
+import { sight, vehicle } from '../player/vehicle.js';
 import { entityKind, entityPosition, isAlive, isHostile, missileTargets } from '../entities/contract.js';
 
 const LEAD_RANGE = 650;                        // world units: the marker appears within this
@@ -66,7 +66,7 @@ function toScreen(p) {
 export function drawLeadMarker(rawDelta) {
     g.clearRect(0, 0, canvas.width, canvas.height);
     const frames = Math.min(rawDelta * 60, 6);
-    if (state.isGameOver || state.isPaused || state.awaitingStart || state._playerDown || state.gunMaxAmmo <= 0) { target = null; bursts.length = 0; return; }
+    if (state.isGameOver || state.isPaused || state.awaitingStart || state._playerDown || state.gunMaxAmmo <= 0 || vehicle()?.sightAt === 0) { target = null; bursts.length = 0; return; }
 
     if (++pickFrame >= 4 || (target && !isAlive(target))) { pickFrame = 0; target = pickTarget(); }
     // A kill of the marked target: SPLASH!

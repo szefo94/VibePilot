@@ -1,0 +1,259 @@
+/**
+ * Rudy, a wind-up toy tank: the vehicle of the road rug (toybox/rooms/rug.js), as player/vehicle.js asks of one.
+ *
+ *   drive     W / S and A / D, tankDrive.js; the turret follows the mouse, or without one looks after the target by itself
+ *   fire      a rubber shell that flies level and bounces off a wall once, worth half as much again after it. Five, then a reload
+ *   missile   the mortar: over walls and houses into the ring on the floor, which the mouse pushes away and pulls near
+ *   bomb      a mine behind the tank; whoever drives over it finds out
+ *   flares    the spring: a leap ahead that jumps gaps and rams what is in the way
+ *
+ *   field     what the place tells the tank: { floorAt(x, z, y), grip(x, z), onBlast(at, r), onRam(t), onBounce(b) }, all optional
+ *   struck(group)   the way the shell flew that hits this unit just now, or null when it is hit by something else: armour asks
+ *   blast(at, r, damage, weapon)   an explosion of the tank's kind, for whoever needs one
+ *   targetNear(from, dir, cone, range)   the hostile unit nearest to that line that can be seen
+ * Shells are bullets of the game (entities/registry.js): they hit, spark and set off triggers as those do.
+ */
+import { _playBombDrop, _playEmptyClip, _playGunShot, _playKeyClick, _playMissileLaunch } from '../../audio.js';
+import { beginHits } from '../../combat/hits.js';
+import { shapeHits } from '../../combat/hitShapes.js';
+import { bulletLife, groundLevel } from '../../config.js';
+import { scene } from '../../core/scene.js';
+import { createExplosion } from '../../effects/effects.js';
+import { GLOW, PUFF, emit, sparkle } from '../../effects/particles.js';
+import { addShake } from '../../effects/shake.js';
+import { airUnits, bullets } from '../../entities/registry.js';
+import { losFrom } from '../../sim/planeContact.js';
+import { state } from '../../state.js';
+import { solidWorld } from '../../world/solidWorld.js';
+import { plane } from '../plane.js';
+import { TANK, ahead, bounce, bump, drive, lob, newDrive, springOff } from './tankDrive.js';
+import { MUZZLE, RUDY, bigShell, mineModel, shellBall, tankModel } from './tankModel.js';
+
+export const GUN = Object.freeze({ speed: 5, damage: 4, every: 24, banked: 1.5, r: 1.6 }), MORTAR = Object.freeze({ near: 70, far: 470, r: 54, damage: 85 }), MINE = Object.freeze({ r: 30, blast: 62, damage: 90, arm: 36, most: 4 }), RAM = 45;
+const RIDE = 14, EYE = Object.freeze({ back: 94, up: 58, ahead: 100 }); // plane.position is RIDE over the ground: the middle of the tank
+const TINTS = [0xffc83a, 0x4aa8ff, 0xff6a4a, 0x6fe07a, 0xffffff], DUST = [0.72, 0.66, 0.56], SPARKS = [1, 0.8, 0.4];
+
+export const field = { floorAt: null, grip: null, onBlast: null };
+const t = newDrive();
+let model = null, aimYaw = 0, reach = 200, turretYaw = 0, tip = 0, runL = 0, runR = 0, wait = 0, tint = 0, kick = 0, still = 999, lean = 0, nod = 0, jolt = 0, locked = null, look = 0, snap = true, tall = 0;
+const shells = [], lobbed = [], mines = [];
+const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _o = new THREE.Vector3(), _d = new THREE.Vector3(), _m = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0);
+const _hit = { kind: 0, id: null, nx: 0, ny: 0, nz: 0, depth: 0, t: 0, px: 0, py: 0, pz: 0 };
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), ease = (k, dt) => 1 - Math.pow(1 - k, dt);
+
+const ground = (x, z, y = Infinity) => field.floorAt?.(x, z, y) ?? solidWorld()?.solids.floorAt(x, z, y) ?? groundLevel;
+const world = { floorAt: ground, grip: (x, z) => field.grip?.(x, z) ?? 1 };
+
+// --- Aim -------------------------------------------------------------------------------------------------------------------
+export function targetNear(from, yaw, cone, range) {
+    const S = solidWorld()?.solids; let best = null, least = Infinity;
+    for (const u of airUnits) {
+        if (!(u.hp > 0) || u.friendly || u.userData.decoy) continue;
+        const g = u.group.position, dx = g.x - from.x, dz = g.z - from.z, d = Math.hypot(dx, dz), off = Math.abs(wrap(Math.atan2(dx, dz) - yaw));
+        if (d > range || off > cone) continue;
+        const cost = d + off * 260; if (cost >= least) continue;
+        if (S && !losFrom(S, from.x, from.y, from.z, dx / d, 0, dz / d, g.x, from.y, g.z, 0)) continue;
+        best = u; least = cost;
+    }
+    return best;
+}
+function muzzle(o, d) {
+    model.root.updateWorldMatrix(true, true);
+    o.set(...MUZZLE).applyMatrix4(model.barrel.matrixWorld);
+    d.set(0, 0, 1).transformDirection(model.barrel.matrixWorld);
+}
+/** The turret goes after the mouse; when nobody has touched it for a while, after the nearest thing worth a shell, else ahead. */
+function steerTurret(input, dt) {
+    const mx = input.mouseX, my = input.mouseY;
+    if (mx || my) { still = 0; aimYaw = wrap(aimYaw - mx); reach = clamp(reach * Math.exp(-my * 1.6), MORTAR.near, MORTAR.far); } else still += dt;
+    if ((look -= dt) <= 0) { look = 8; _o.copy(plane.position).y += 8; locked = targetNear(_o, still > 150 ? t.heading : aimYaw, still > 150 ? 1.1 : 0.1, 620); }
+    if (still > 150) { // on a phone, or with both hands on the keys
+        const g = locked?.group.position, want = g ? Math.atan2(g.x - t.x, g.z - t.z) : t.heading;
+        aimYaw = wrap(aimYaw + clamp(wrap(want - aimYaw), -0.045 * dt, 0.045 * dt));
+        if (g) reach += (clamp(Math.hypot(g.x - t.x, g.z - t.z), MORTAR.near, MORTAR.far) - reach) * ease(0.1, dt);
+    }
+    turretYaw = wrap(turretYaw + clamp(wrap(aimYaw - turretYaw), -0.075 * dt, 0.075 * dt));
+    // The barrel finds the height by itself: what is in its line, up or down a step
+    let up = 0; if (locked?.hp > 0) { const g = locked.group.position, h = g.y + (locked.aimUp ?? 14) - (t.y + 22); up = clamp(Math.atan2(h, Math.hypot(g.x - t.x, g.z - t.z)), -0.14, 0.8); }
+    tip += (up - tip) * ease(0.2, dt);
+}
+/** Where the ring lies: the mortar's landing place. */
+export function landing(out) { out.set(t.x + Math.sin(turretYaw) * reach, 0, t.z + Math.cos(turretYaw) * reach); out.y = ground(out.x, out.z, Infinity > t.y ? t.y + 400 : t.y); return out; }
+
+// --- Dots along the shell's path, its bounce included, and the ring of the mortar -------------------------------------------
+const DOTS = 34, GAP = 13; let dots = null, ring = null;
+function sight() {
+    if (!dots) {
+        dots = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.8, depthWrite: false }), DOTS); dots.frustumCulled = false;
+        ring = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide })); // seen through what the mortar goes over
+        ring.renderOrder = 5;
+        for (let i = 0; i < 4; i++) { const tick = new THREE.Mesh(new THREE.PlaneGeometry(0.06, 0.3).rotateX(-Math.PI / 2), ring.material); tick.rotation.y = i * Math.PI / 2; tick.position.set(Math.sin(i * Math.PI / 2) * 0.72, 0, Math.cos(i * Math.PI / 2) * 0.72); ring.add(tick); }
+        scene.add(dots, ring);
+    }
+    const S = solidWorld()?.solids, on = plane.visible && !state._playerDown && !state.isGameOver; dots.visible = ring.visible = on; if (!on || !S) return;
+    muzzle(_o, _d);
+    let left = 0, bounced = false, hot = false;
+    for (let i = 0; i < DOTS; i++) {
+        _v.copy(_o).addScaledVector(_d, GAP);
+        if (left > 0 || S.segment(_o.x, _o.y, _o.z, _v.x, _v.y, _v.z, GUN.r, 0, _hit) === 0) _o.copy(_v);
+        else if (bounced || Math.abs(_hit.ny) > 0.7) left = 1;
+        else { _o.addScaledVector(_d, _hit.t * GAP).addScaledVector(_w.set(_hit.nx, _hit.ny, _hit.nz), 0.4); bounce(_d, _w, _d); bounced = true; }
+        if (!left && !hot) hot = airUnits.some(u => u.hp > 0 && !u.friendly && !u.userData.decoy && shapeHits(u.group, _o, 3));
+        const s = left || (bounced && Math.hypot(_o.x - t.x, _o.z - t.z) < 28) ? 0 : (bounced ? 1.25 : 0.95) * (1 - 0.55 * i / DOTS);
+        dots.setMatrixAt(i, _m.makeScale(s, s, s).setPosition(_o));
+    }
+    dots.instanceMatrix.needsUpdate = true; dots.material.color.setHex(state.gunAmmo > 0 ? (hot ? 0xff5a2a : 0xfff0b8) : 0x8a8f96); // red: this one will hit
+    landing(ring.position).y += 1.2; const ready = state.missileAmmo > 0; ring.scale.setScalar(MORTAR.r * (ready ? 0.72 : 0.5)); ring.material.color.setHex(ready ? 0xffc83a : 0x8a8f96); ring.material.opacity = ready ? 0.85 : 0.35;
+}
+
+// --- What it fires ------------------------------------------------------------------------------------------------------------
+/** One round out of the magazine; the last one starts the reload. */
+const spend = weapon => { if (state[`${weapon}Ammo`] > 0 && --state[`${weapon}Ammo`] === 0) state[`${weapon}ReloadTimer`] = tank.ammo[weapon].reload; };
+const smoke = (at, n, speed = 30, color = DUST) => { for (let i = 0; i < n; i++) emit(PUFF, at.x, at.y, at.z, { vx: (Math.random() - 0.5) * speed, vy: 6 + Math.random() * speed * 0.5, vz: (Math.random() - 0.5) * speed, life: 0.5 + Math.random() * 0.5, s0: 3, s1: 9, color, a: 0.45 }); };
+function fire() {
+    if (wait > 0) return;
+    if (state.gunAmmo <= 0) { wait = 20; state._emptyClipFlash = 8; _playEmptyClip(); return; }
+    spend('gun');
+    wait = GUN.every; kick = 1; muzzle(_o, _d);
+    const b = new THREE.Object3D(), ball = shellBall(TINTS[tint = (tint + 1) % TINTS.length]);
+    b.add(ball); b.position.copy(_o); b.prevPosition = b.position.clone(); b.velocity = _d.clone().multiplyScalar(GUN.speed); b.life = Math.max(bulletLife, 130); b.under = false; b.bounced = false; b.own = true; // (not one for the plane's pool)
+    b.userData = { type: 'bullet', collisionRadius: 2.6, damage: GUN.damage };
+    bullets.push(b); shells.push(b); scene.add(b);
+    emit(GLOW, _o.x, _o.y, _o.z, { life: 0.14, s0: 8, s1: 15, color: SPARKS, glow: 1 }); smoke(_o, 4, 22);
+    t.vx -= Math.sin(turretYaw) * 0.35; t.vz -= Math.cos(turretYaw) * 0.35; nod -= 0.05; // it kicks
+    _playGunShot();
+}
+/** A shell meets a wall: the first time it comes back off it (the path since its last step is still to be judged by combat/collision.js). */
+function bounceShells(S) {
+    for (let i = shells.length - 1; i >= 0; i--) {
+        const b = shells[i], a = b.prevPosition;
+        if (!b.parent || b.life <= 0) { shells.splice(i, 1); continue; }
+        if (b.bounced || !S || S.segment(a.x, a.y, a.z, b.position.x, b.position.y, b.position.z, GUN.r, 0, _hit) === 0) continue;
+        if (_hit.ny > 0.7) continue;
+        b.position.lerpVectors(a, b.position, Math.max(0, _hit.t)); b.position.addScaledVector(_w.set(_hit.nx, _hit.ny, _hit.nz), 0.5); b.prevPosition.copy(b.position);
+        bounce(b.velocity, _w, b.velocity); b.bounced = true; b.userData.damage *= GUN.banked; b.life = Math.max(b.life, 90);
+        sparkle(b.position, SPARKS, 5); _playKeyClick(); field.onBounce?.(b);
+    }
+}
+export function struck(group) {
+    let best = null, least = 70 * 70;
+    for (const b of shells) { if (bullets.includes(b)) continue; const d = b.position.distanceToSquared(group.position); if (d < least + 60 * 60 && (!best || d < least)) { least = d; best = b; } }
+    return best ? best.velocity : null;
+}
+export function blast(at, r, damage, weapon) {
+    createExplosion(at, r / 30, weapon === 'bomb' ? 'bomb' : ''); smoke(at, 8, 60);
+    const hits = beginHits(weapon); for (const u of [...airUnits]) if (u.hp > 0 && shapeHits(u.group, at, r)) hits.damage(u, damage); hits.finish();
+    field.onBlast?.(at, r); addShake(Math.max(0, 0.35 - at.distanceTo(plane.position) / 900));
+}
+function mortar() {
+    const mesh = bigShell(), from = _o.set(t.x, t.y + 30, t.z).clone(), to = landing(new THREE.Vector3()); scene.add(mesh); mesh.position.copy(from);
+    lobbed.push({ mesh, from, to, t: 0, ...lob(reach) }); nod -= 0.12; smoke(from, 8, 26); _playMissileLaunch();
+}
+function stepLobbed(dt, S) {
+    for (let i = lobbed.length - 1; i >= 0; i--) {
+        const s = lobbed[i]; s.t += dt; const k = Math.min(1, s.t / s.time); _v.copy(s.mesh.position);
+        s.mesh.position.lerpVectors(s.from, s.to, k).y += 4 * s.height * k * (1 - k);
+        s.mesh.quaternion.setFromUnitVectors(UP, _w.subVectors(s.mesh.position, _v).normalize());
+        const p = s.mesh.position, wall = k > 0.06 && S && S.segment(_v.x, _v.y, _v.z, p.x, p.y, p.z, 3, 0, _hit) !== 0;
+        if (Math.random() < 0.5 * dt) emit(PUFF, p.x, p.y, p.z, { life: 0.5, s0: 2, s1: 5, a: 0.3 });
+        if (k < 1 && !wall) continue;
+        scene.remove(s.mesh); lobbed.splice(i, 1); blast(p.clone(), MORTAR.r, MORTAR.damage, 'missile');
+    }
+}
+function layMine() {
+    const mesh = mineModel(), x = t.x - Math.sin(t.heading) * 30, z = t.z - Math.cos(t.heading) * 30; mesh.position.set(x, ground(x, z, t.y + TANK.step), z); scene.add(mesh);
+    mines.push({ mesh, wait: MINE.arm }); if (mines.length > MINE.most) scene.remove(mines.shift().mesh); _playBombDrop();
+}
+function stepMines(dt) {
+    for (let i = mines.length - 1; i >= 0; i--) {
+        const m = mines[i], p = m.mesh.position; if ((m.wait -= dt) > 0) continue;
+        m.mesh.material.emissive.setHex(Math.sin(performance.now() / 160) > 0.6 ? 0x661008 : 0);
+        if (!airUnits.some(u => u.hp > 0 && !u.friendly && !u.userData.decoy && shapeHits(u.group, p, MINE.r * 0.6))) continue;
+        scene.remove(m.mesh); mines.splice(i, 1); blast(p.clone().setY(p.y + 4), MINE.blast, MINE.damage, 'bomb');
+    }
+}
+function spring() { springOff(t); smoke(_o.set(t.x, t.y + 4, t.z), 10, 40); for (let i = 0; i < 6; i++) emit(GLOW, t.x, t.y + 14, t.z, { vx: (Math.random() - 0.5) * 60, vy: 20, vz: (Math.random() - 0.5) * 60, life: 0.4, s0: 4, s1: 1, color: SPARKS, glow: 1 }); _playKeyClick(); }
+
+// --- Driving ------------------------------------------------------------------------------------------------------------------
+function pose(dt) {
+    const s = Math.sin(t.heading), c = Math.cos(t.heading), at = (f, r) => ground(t.x + s * f + c * r, t.z + c * f - s * r, t.y + TANK.step + 6);
+    const lift = t.air ? clamp(t.vy * 0.2, -0.35, 0.35) : clamp(Math.atan2(at(15, 0) - at(-15, 0), 30), -0.6, 0.6), roll = t.air ? 0 : clamp(Math.atan2(at(0, 12) - at(0, -12), 24), -0.5, 0.5);
+    lean += (roll - lean) * ease(0.25, dt); nod += (lift - nod) * ease(0.2, dt); jolt *= Math.pow(0.86, dt);
+    plane.position.set(t.x, t.y + RIDE, t.z);
+    plane.quaternion.setFromEuler(new THREE.Euler(-nod, t.heading, lean + Math.sin(performance.now() / 34) * 0.004 * Math.min(1, Math.abs(ahead(t))), 'YXZ'));
+    plane.updateMatrixWorld(true);
+    model.turret.rotation.y = wrap(turretYaw - t.heading); kick = Math.max(0, kick - 0.09 * dt);
+    model.barrel.rotation.x = -tip + (-nod) * -Math.cos(model.turret.rotation.y); model.barrel.position.z = 11 - 5 * kick * kick;
+    const v = ahead(t); runL += (v - t.rate * 13.4) * dt; runR += (v + t.rate * 13.4) * dt; model.run(runL, runR); model.key.rotation.z += (0.02 + Math.abs(v) * 0.05 + (t.spring > 0 ? 0.6 : 0)) * dt;
+    if (!t.air && Math.abs(v) > 0.9 && Math.random() < 0.12 * dt) for (const r of [-13, 13]) emit(PUFF, t.x - s * 20 + c * r, t.y + 2, t.z - c * 20 - s * r, { vy: 4, life: 0.6, s0: 1.5, s1: 5, color: DUST, a: 0.25 });
+}
+
+const LOADED = { missile: ['missile', mortar], bomb: ['bomb', layMine], flares: ['flare', spring] };
+/** Metal on metal costs nobody anything, unless the spring is behind it. */
+function ram(unit) {
+    if (t.spring <= 0 || state._gameElapsed - (rammed.get(unit) ?? -99) < 36) return;
+    rammed.set(unit, state._gameElapsed); const hits = beginHits('missile'); hits.damage(unit, RAM); hits.finish();
+    t.vx *= -0.4; t.vz *= -0.4; t.spring = 0; addShake(0.2); _playKeyClick();
+}
+const rammed = new WeakMap(); // when each was last run into
+
+export const tank = {
+    id: 'tank', name: 'Wind-up tank', sticks: 'drive', points: [[0, 0, 11, 14], [0, 0, -11, 14], [0, 10, 0, 10]], velocity: new THREE.Vector3(), rev: 0, materials: [],
+    mesh() { if (!model) { model = tankModel(RUDY); model.root.position.y = -RIDE; model.root.traverse(o => { if (o.material?.emissive && !tank.materials.includes(o.material)) tank.materials.push(o.material); }); } return model.root; },
+    get drive() { return t; }, get turret() { return turretYaw; }, get reach() { return reach; }, get locked() { return locked; }, mines, shells, lobbed,
+    /** For the tests and the scripted driver: point the turret as the mouse would. */
+    aimAt(yaw, distance = reach) { aimYaw = wrap(yaw); reach = clamp(distance, MORTAR.near, MORTAR.far); still = 0; },
+    place(position, heading) {
+        Object.assign(t, newDrive(position.x, ground(position.x, position.z, position.y + TANK.step), position.z, heading));
+        aimYaw = turretYaw = heading; tip = lean = nod = kick = 0; locked = null; still = 999; snap = true; tank.velocity.set(0, 0, 0); pose(1);
+    },
+    fly(dt, input) {
+        wait = Math.max(0, wait - dt); const S = solidWorld()?.solids;
+        steerTurret(input, dt); turning.forward = input.forward; turning.turn = -input.turn; drive(t, turning, dt, world);
+        if (t.landed > 0.5) { smoke(_o.set(t.x, t.y + 3, t.z), 8, 40); addShake(0.12); _playKeyClick(); }
+        bounceShells(S); stepLobbed(dt, S); stepMines(dt); pose(dt); settle(dt, input);
+    },
+    contact(solids, dt, now) {
+        const hard = Math.max(bump(t, solids, now), pushOff());
+        if (hard > 1.3 && jolt < 0.1) { jolt = 1; addShake(Math.min(0.3, hard * 0.07)); _playKeyClick(); field.onRam?.(t, hard); }
+        plane.position.set(t.x, t.y + RIDE, t.z); tank.velocity.set(t.vx, 0, t.vz);
+    },
+    touch: () => true, // pushOff above has seen to it
+    camera(dt, camera) {
+        const s = Math.sin(aimYaw), c = Math.cos(aimYaw), far = (reach - MORTAR.near) / (MORTAR.far - MORTAR.near), up = EYE.up + 16 * far, k = snap ? 1 : ease(0.2, dt); snap = false;
+        tall += ((locked?.hp > 0 && locked.aimUp > 60 && locked.group.position.distanceTo(plane.position) < 320 ? 1 : 0) - tall) * ease(0.05, dt); // a giant: farther back, and up to his face
+        const back = EYE.back + 50 * tall;
+        _v.set(t.x - s * back, t.y + up - 14 * tall, t.z - c * back); camera.position.lerp(_v, k);
+        _w.set(t.x + s * EYE.ahead, t.y + 20 - 10 * (1 - far) + 44 * tall, t.z + c * EYE.ahead); camera.lookAt(_w);
+        sight();
+    },
+    aim(origin, dir) { muzzle(origin, dir); }, sightAt: 0,
+    use(action) {
+        if (action === 'fire') fire();
+        const own = LOADED[action]; if (own && state[`${own[0]}Ammo`] > 0) { spend(own[0]); own[1](); }
+        return true;
+    },
+    ammo: { gun: { max: 5, reload: 80 }, missile: { max: 2, reload: 260 }, bomb: { max: 3, reload: 420 }, flare: { max: 1, reload: 170 } },
+    names: { gun: 'SHELL', missile: 'MORTAR', bomb: 'MINE', flare: 'SPRING' },
+    keys: [['throttleUp throttleDown', 'Forward / backward'], ['yawLeft yawRight', 'Turn left / right'], ['Mouse', 'Turret and mortar ring'], ['fire', 'Shell: bounces off a wall once'], ['missile', 'Mortar: over walls, into the ring'], ['flares', 'Spring: leap and ram'], ['bomb', 'Mine, laid behind you']],
+    touchHint: ['Stick: drive and turn', 'The turret aims by itself', 'MORTAR: over walls, into the ring', 'SPRING: leap and ram'], padHint: ['Left stick: drive and turn', 'Right stick: turret and mortar ring'],
+    labels: { shoot: 'SHELL', missile: 'MORTAR', bomb: 'MINE', flare: 'SPRING' },
+    sound: { wave: 'square', hz: [44, 88], cut: [180, 620], beat: [9, 26], depth: 0.8, gain: [0.012, 0.04] },
+    debris: [0x5f7a3a, 0x43572a, 0xd8552b, 0xdcae52, 0x2a2e35, 0xf5ead0],
+    leave() { if (dots) dots.visible = ring.visible = false; for (const list of [lobbed, mines]) for (const o of list.splice(0)) scene.remove(o.mesh); shells.length = 0; },
+};
+const turning = { forward: 0, turn: 0 };
+const settle = (dt, input) => { tank.rev += (Math.max(Math.min(1, Math.abs(ahead(t)) / TANK.speed), Math.abs(input.turn) * 0.5) - tank.rev) * ease(0.1, dt); };
+/** Out of the units that stand in the way: `userData.girth` is how wide one is. */
+function pushOff() {
+    let hard = 0;
+    for (const u of airUnits) {
+        const r = u.userData.girth; if (!r || !(u.hp > 0 || u.userData.wreck)) continue;
+        const g = u.group.position, dx = t.x - g.x, dz = t.z - g.z, d = Math.hypot(dx, dz), least = r + 17;
+        if (d >= least || d < 0.01 || Math.abs(g.y - t.y) > 40) continue;
+        const nx = dx / d, nz = dz / d; t.x += nx * (least - d); t.z += nz * (least - d);
+        const into = -(t.vx * nx + t.vz * nz); if (into > 0) { if (t.spring > 0) ram(u); else { t.vx += nx * into; t.vz += nz * into; } hard = Math.max(hard, into); }
+    }
+    return hard;
+}
+export default tank;
