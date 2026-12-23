@@ -21,6 +21,13 @@
 - **The digger behind its sand now takes some flying** (`src/toybox/hose.js`). Fly through the ring at the garden tap to take the hose; it stretches behind the plane, sags, lies on the ground and catches on the castle. Water rains from its nozzle.
 - **Keep the water on the sand for about 6½ seconds in all:** a ring round the digger fills up, the heap gets dark, sinks and runs off. Left dry, it is slowly dug up again. Too high up, the water never reaches the ground, and the digger goes on flinging earth.
 - **A crash drops the hose:** it is wound back to the tap, and what was washed away stays so. The boss's target time is 125 s instead of 115 s.
+
+### Toybox: a craft of their own for the space maps
+- **The jet stays at home** on the three space maps. The blanket fort has a shuttle of cardboard boxes and parcel tape, flown by a bear with a colander on his head, that fires corks and felt pens. The garden has the Firefly, a glow-in-the-dark toy starfighter with a lamp in its tail and wing cases that open when the power is on. The planetarium has the plastic shuttle from the gift shop, whose hold opens for a bomb, with an astronaut in it who waves.
+- **They move:** flaps, rudders, engine bells, feelers and thrusters follow the controls; the missiles under the wings go when they are fired. Each has its own shots, gun sound and engine sound.
+- **They fly like the jet** and are hit like it: the look is new, the numbers are not.
+- **For other places** (`src/player/craft.js`): a room's `craft()` returns what the player flies there.
+
 ### Toybox: The planetarium
 - **A thirteenth place** (`?toybox=planetarium`, `src/toybox/rooms/planetarium*.js`): a round hall on a school trip, a painted sky that turns, an orrery on brass arms. Light the Sun, wind up the planets from the inside out; the last arm is empty, because somebody has thrown Pluto into the waste-paper basket.
 - **Meteors in three phases:** plaster ones break in two, and in two again; iron ones do not break, but shots push them, into the wall; a comet on a long ellipse, whose ice is off only near the Sun. A planet that is hit falls to the floor.

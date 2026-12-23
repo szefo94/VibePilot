@@ -413,8 +413,26 @@ async function glove() {
     await page.context().close();
 }
 
+/** The craft of a space map: in the jet's place, with guns, missiles and moving parts of its own, and the jet's hull. */
+async function craft(place) {
+    const { page } = await bench(place);
+    const r = await page.evaluate(async () => {
+        const [{ craft }, P, W, { runHooks }, { missiles, bullets }] = await Promise.all(['player/craft.js', 'player/plane.js', 'combat/weapons.js', 'game/hooks.js', 'entities/registry.js'].map(m => import(`/src/${m}`)));
+        const c = craft.now, { state, plane } = B, hung = () => { runHooks('frame', 1); return c.stores.reduce((n, p) => n + p.meshes.filter(m => m.visible).length, 0); };
+        B.run(0.2); (await import('/src/player/paint.js')).applyOwnCosmetics(); // the pilot's emblem would go on now
+        const jet = P.corePlaneComponents.some(m => m.visible) || plane.children.some(m => m.name === 'decal' && m.visible), pose = () => { const out = []; c.group.traverse(o => out.push(...o.rotation.toArray().slice(0, 3), o.position.y)); return out; };
+        const rest = pose(); for (let i = 0; i < 40; i++) c.step(1, 1 / 60, { pitch: 1, roll: -1, yaw: 1, turn: 1, speed: 0.3, power: 1.25, brake: 1 });
+        const moved = pose().filter((v, i) => Math.abs(v - rest[i]) > 0.05).length;
+        plane.updateMatrixWorld(true); const n = bullets.length; W.fireBullet(); W.fireBullet(); const [a, b] = bullets.slice(n).map(x => x.muzzle.clone()); bullets.splice(n);
+        state.missileAmmo = state.missileMaxAmmo; const full = hung(), from = missiles.length; W.tryFireMissile(); const left = hung(), own = missiles.slice(from).every(m => m.children[0].geometry === c.stores[0].meshes[0].geometry && m.userData.flame);
+        return { on: c.group.parent === plane, jet, boxes: P.planePartLocalBoxes.length, moved, apart: a.distanceTo(b), full, left, own };
+    });
+    check(`${place}: its craft is in the jet's place, moves its parts, fires from both guns, and a pair of its own missiles goes`, r.on && !r.jet && r.boxes === 4 && r.moved >= 6 && r.apart > 1 && r.full === 6 && r.left === 4 && r.own, r);
+    await page.context().close();
+}
+
 const CHAINS = { bathroom, attic, workshop, kitchen, treehouse, classroom, fort, garden, planetarium, lake, deep: () => Promise.all([deep(), glove()]) }, only = process.argv.find(a => a.startsWith('--only='))?.slice(7).split(',');
-await Promise.all(Object.entries(CHAINS).filter(([place]) => !only || only.includes(place)).flatMap(([place, chain]) => [guard(`${place} mission`, mission(place, place === 'classroom' ? 2 : 3)), guard(`${place} chain`, chain())]));
+await Promise.all(Object.entries(CHAINS).filter(([place]) => !only || only.includes(place)).flatMap(([place, chain]) => [guard(`${place} mission`, mission(place, place === 'classroom' ? 2 : 3)), guard(`${place} chain`, chain()), ...(['fort', 'garden', 'planetarium'].includes(place) ? [guard(`${place} craft`, craft(place))] : [])]));
 check('no page errors', !errors.length, errors.length ? errors.slice(0, 5) : undefined);
 await browser.close();
 console.log(failures ? `${failures} failed` : 'all passed');

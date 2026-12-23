@@ -112,7 +112,7 @@ export function fireMissile() {
     if (v) { v.muzzle?.(_wv1); _sv3.copy(_wv1); } // (a vehicle fires them one by one)
     else { _wv1.set(-x, y, z).applyMatrix4(plane.matrixWorld); _sv3.set(x, y, z).applyMatrix4(plane.matrixWorld); }
     const spawnOne = (origin) => {
-        const m = craft.now?.missile?.() ?? createMissileMesh();
+        const m = craft.now?.missile?.(i) ?? createMissileMesh();
         m.position.copy(origin);
         m.scale.setScalar(LAUNCH_SCALE); // it hangs at the plane's scale and grows to its own as it drops
         // Initial velocity: slow forward + downward drop
