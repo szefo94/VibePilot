@@ -77,7 +77,26 @@ const room = {
 const SAND = 0xe0c593, SAND_DARK = 0xd0b17a, PLANK = 0x9b6b40;
 /** The garden tap beside the sandpit, facing it; `ring` is where its hose hangs, to be fetched by flying there (hose.js). */
 const TAP_AT = { at: [700, F, 250], ry: -Math.PI / 2, ring: [632, F + 160, 250] };
-const ROAD = up([[-285, 0, -130], [0, 0, -190], [285, 0, -130], [290, 0, 160], [285, 0, 450], [0, 0, 465], [-285, 0, 450], [-290, 0, 160]]), mole = { ...ALT.sandbox.mole, boss: { ...ALT.sandbox.mole.boss, tap: TAP_AT, path: ROAD } };
+/** The road round the castle. Both bosses begin at its first point, before the wall they have just brought down (BREACH). */
+const ROAD = up([[-290, 0, 160], [-285, 0, -130], [0, 0, -190], [285, 0, -130], [290, 0, 160], [285, 0, 450], [0, 0, 465], [-285, 0, 450]]);
+const mole = { ...ALT.sandbox.mole, boss: { ...ALT.sandbox.mole.boss, tap: TAP_AT, path: ROAD, hills: [ROAD[0], ...ALT.sandbox.mole.boss.hills.slice(1)] } };
+/** The piece of the castle's west wall that falls when the siege is over: not one of the solids, for it goes (rooms/sandbox.js). */
+const BREACH = box('castle.breach', -190, 0, 160, 40, 110, 130, SAND_DARK);
+/**
+ * The siege (rooms/sandbox.js): `pole` the castle's flagpole { x, z, low, high }: how far down and up the flag goes · `pads` where a turret can be
+ * built, its price tags round it at `plate` · `tins` the biscuit tins the soldiers live in, `planks` how they get over the frame { x, z, s }: s the
+ * side they come from · `lanes` their ways to the pole, [x, y, z]
+ */
+const SIEGE = {
+    pole: { x: -45, z: 160, low: 34, high: 158 }, plate: { out: 44, r: 16 },
+    pads: [{ x: -95, z: -100, turn: Math.PI }, { x: 95, z: -100, turn: Math.PI }, { x: -98, z: 398, turn: 0 }, { x: 98, z: 398, turn: 0 }, { x: 75, z: 74, turn: Math.PI }],
+    tins: [[-60, -880, 0], [190, 880, Math.PI]], planks: [{ x: -60, z: -620, s: -1 }, { x: 190, z: 620, s: 1 }],
+    lanes: [
+        [[-60, 0, -860], [-60, 0, -780], [-60, 62, -645], [-60, 62, -600], [-60, 0, -490], [-30, 0, -300], [0, 0, -190], [0, 0, -20], [-45, 0, 160]],
+        [[190, 0, 860], [190, 0, 780], [190, 62, 645], [190, 62, 600], [175, 0, 500], [60, 0, 450], [0, 0, 395], [0, 0, 330], [-45, 0, 160]],
+        [[-450, 0, 180], [-450, 0, 350], [-330, 0, 430], [-60, 0, 442], [0, 0, 395], [0, 0, 330], [-45, 0, 160]],
+    ],
+};
 const TOWERS = [[-190, -30], [190, -30], [-190, 350], [190, 350]];
 const sandbox = {
     arena: {
@@ -88,8 +107,9 @@ const sandbox = {
             // The castle: four towers, walls with a gate in the south and the north, a keep in the yard
             ...TOWERS.map(([x, z], i) => cyl(`castle.tower.${i}`, x, 0, z, 52, 190, SAND)),
             ...[-30, 350].flatMap(z => [box(`castle.wall.${z}.w`, -113, 0, z, 120, 110, 40, SAND_DARK), box(`castle.wall.${z}.e`, 113, 0, z, 120, 110, 40, SAND_DARK), box(`castle.arch.${z}`, 0, 110, z, 150, 34, 44, SAND)]),
-            box('castle.west', -190, 0, 160, 40, 110, 290, SAND_DARK), box('castle.east', 190, 0, 160, 40, 110, 290, SAND_DARK),
-            cyl('castle.keep', 95, 0, 200, 46, 250, SAND),
+            box('castle.west.s', -190, 0, 55, 40, 110, 80, SAND_DARK), box('castle.west.n', -190, 0, 265, 40, 110, 80, SAND_DARK), box('castle.east', 190, 0, 160, 40, 110, 290, SAND_DARK),
+            cyl('castle.keep', 95, 0, 200, 46, 250, SAND), cyl('castle.pole', SIEGE.pole.x, 0, SIEGE.pole.z, 5, 190, WOOD),
+            ...SIEGE.planks.map(({ x, z, s }) => box(`plank.${s}`, x, 0, z - s * 48, 60, 34, 50, PLANK, { hidden: true })), // (the steep end of it: no tank gets up there)
             // A drain pipe, half dug in
             box('pipe.west', -515, 0, 200, 14, 120, 240, 0xd2694a, { hidden: true }), box('pipe.east', -385, 0, 200, 14, 120, 240, 0xd2694a, { hidden: true }), box('pipe.top', -450, 112, 200, 144, 14, 240, 0xd2694a, { hidden: true }),
             cyl('bucket', 430, 0, -330, 88, 160, 0xe2473d, { hidden: true }),
@@ -101,11 +121,12 @@ const sandbox = {
     },
     sky: { dome: true, fogDensity: 0.00022, horizon: 0xcfe3ec, background: 0xcfe3ec, light: { fogDensity: 0.00022, horizon: 0xcfe3ec, ambient: 0.24, hemi: [0xdfeeff, 0x9a7a45, 0.62], sun: [0xfff3da, 1.05], sunDir: [0.42, 0.72, -0.4] } },
     starts: up([[0, 135, -790, 0], [-480, 240, 480, 2.4], [560, 240, 200, -2]]),
-    tap: TAP_AT,
+    tap: TAP_AT, breach: BREACH, siege: SIEGE, caps: { soft: 360, last: 480 }, // a stage more than there was
     stages: [
-        { kind: 'fight', points: 45, target: 100, why: 'It brings the digger its fuel', tip: 'Steel trucks: missiles and bombs', targets: { kind: 'truck', count: 5, plated: [2], path: up([[-280, 0, -110], [0, 0, -190], [280, 0, -110], [290, 0, 160], [270, 0, 430], [0, 0, 440], [-270, 0, 430], [-280, 0, 160]]) } },
         { extra: POOLS.sandbox },
-        { from: [{ id: 'digger', kind: 'boss', points: 55, target: 125, why: 'No fuel left to run away with', boss: { kind: 'digger', tap: TAP_AT, path: ROAD } }, mole] },
+        { kind: 'convoy', vehicle: 'tank', starts: up([[-60, 20, -440, 0], [540, 20, 225, -2.2], [-560, 20, 480, 2.3], [560, 20, -520, -0.8]]), points: 28, target: 60, why: 'It carries your seashells off, and the digger\'s fuel', tip: 'A steel truck shrugs off shells: use the mortar', targets: { kind: 'truck', count: 5, plated: [2], path: up([[-280, 0, -110], [0, 0, -190], [280, 0, -110], [290, 0, 160], [270, 0, 430], [0, 0, 440], [-270, 0, 430], [-280, 0, 160]]) } },
+        { kind: 'siege', vehicle: 'tank', starts: up([[0, 20, 40, Math.PI], [-60, 20, -400, 0], [60, 20, 540, Math.PI]]), points: 32, target: 90, why: 'The tin soldiers want the castle. If your flag comes down, it is lost' },
+        { from: [{ id: 'digger', kind: 'boss', points: 55, target: 125, why: 'It has broken through the wall, but it is nearly out of fuel', boss: { kind: 'digger', tap: TAP_AT, path: ROAD } }, mole] },
     ],
     toys: up([[-100, 60, 265], [430, 215, -330], [560, 40, 560]]),
 };

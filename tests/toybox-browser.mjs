@@ -61,6 +61,7 @@ async function mission(place) {
     const page = await open(`toybox=${place}&seed=5&autostart`);
     await page.evaluate(() => { window.__hold = true; });
     if (place === 'cafe') { await page.evaluate(flyHeli, { limit: 300, tasks: 1, cruise: 410 }); await page.evaluate(driveMission, { limit: 600, skill: 0.7 }); } // (three vehicles; the jet's part is what is left)
+    if (place === 'sandbox') await page.evaluate(driveMission, { limit: 420, skill: 0.7 }); // (a tank, then the plane)
     const r = await page.evaluate({ christmas: flyHeli, rug: driveMission }[place] ?? flyMission, { limit: 900, skill: 0.7 });
     check(`${place}: the scripted pilot finishes the mission`, r.done && r.stars >= 1, r);
     // (the tank's driver keeps no log of phases: tests/toybox-tank-browser.mjs and toybox-cafe-browser.mjs check them)
@@ -111,7 +112,7 @@ async function weapons() {
     const again = await open1('room'), jack = await fire(again, 2, boss, '0, 260, 200');
     check('Jack throws juggling balls', jack.seen === 1 && /^ball/.test(jack.toys[0]), jack);
     await again.context().close();
-    const yard = await open1('sandbox'), digger = await fire(yard, 1, boss, '40, 170, -260');
+    const yard = await open1('sandbox'), digger = await fire(yard, 2, boss, '40, 170, -260');
     check('the digger flings earth, and its tracks run', digger.seen === 1 && /^clod/.test(digger.toys[0]) && digger.ran, digger);
     await yard.context().close();
     const park = await open1('playground'), wasp = await fire(park, 2, '(T, all) => all.find(u => !u.isBoss && u.hp > 0).group', '20, 40, 150');
@@ -125,7 +126,7 @@ async function gardenHose() {
     await page.evaluate(() => { window.__hold = true; });
     const r = await debug(page, `async T => {
         const [{ simulate }, { plane }, { state }, { airUnits }] = await Promise.all(['game/simulation.js', 'player/plane.js', 'state.js', 'entities/registry.js'].map(m => import('/src/' + m)));
-        while (T.run.task < 1) T.skip();
+        while (T.run.task < 2) T.skip();
         const B = T.boss(), dig = B.unit.group.position, V = THREE.Vector3, floor = T.map.arena.floor, out = {}, washed = () => +(/(\\d+)%/.exec(B.note())?.[1] ?? -1);
         const stay = (at, n) => { for (let i = 0; i < n; i++) { plane.position.copy(at); state.speed = 0.02; state.planeHP = 100; simulate(1); } };
         const over = h => new V(dig.x, floor + h, dig.z), take = () => { const at = new V(...T.map.tap.ring); stay(at.clone().add(new V(-70, 0, 0)), 2); stay(at, 2); };

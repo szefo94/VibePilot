@@ -4,7 +4,7 @@
  *
  *   await page.evaluate(driveMission, { limit, skill, only })   → { done, points, stars, times, crashes, toys, boss, log }
  *     limit  seconds of mission time to give up after · skill  1 steady … 0 clumsy · only  stop when this stage (0, 1, …) is over
- *     build  false: without the turrets of the restaurant. It gives up the wheel when the place changes the tank for something else
+ *     build  false: without the turrets of the restaurant or the sandbox. It gives up the wheel when the place changes the tank for something else
  */
 export async function driveMission({ limit = 600, skill = 0.7, only = 99, debug = false, build = true } = {}) {
     const [{ _toyboxDebug: T }, { simulate }, { state }, { keys }, { solidWorld }, W, { shapeHits }, { bounce }, { tank }, { vehicle }] = await Promise.all(
@@ -83,6 +83,13 @@ export async function driveMission({ limit = 600, skill = 0.7, only = 99, debug 
             const shop = T.stage().shop, sugar = T.run.room.cafe.sugar, u = nearest(T.units().filter(o => o.gnaws)) ?? nearest(T.units()), spot = shop.spots.find(o => !o.kind), kind = ['gun', 'freeze', 'bomb', 'gun'][shop.kinds];
             if (build && spot && sugar >= { gun: 30, freeze: 25, bomb: 45 }[kind] && (!u || Math.hypot(u.group.position.x - t.x, u.group.position.z - t.z) > 160)) { const p = spot.tags.find(o => o.kind === kind).mesh.position; go(p.x, p.z, 6); if (u) { point(u.group.position.x, u.group.position.z); keys.fire = wouldHit(tank.turret, u, 13) > 0; } return; }
             if (u) fight(u, { range: 130, lob: u.kind === 'soldier' }); else go(0, -200, 40);
+        },
+        // The farm sandbox
+        convoy() { const list = T.units(), u = nearest(list.filter(o => o.name !== 'Armoured truck')) ?? nearest(list); if (u) fight(u, { lob: u.name === 'Armoured truck', range: 150 }); },
+        siege() {
+            const { shop } = T.stage(), shells = T.run.room.sandbox.shells, all = T.units(), pole = T.map.siege.pole, away = u => Math.hypot(u.group.position.x - pole.x, u.group.position.z - pole.z), u = all.reduce((a, b) => (a && away(a) <= away(b) ? a : b), null), i = [0, 2, 4, 3, 1].find(k => !shop.spots[k].kind), kind = ['gun', 'gun', 'bomb', 'freeze', 'gun'][shop.kinds];
+            if (build && i !== undefined && shells >= { gun: 30, freeze: 25, bomb: 45 }[kind] && (!u || away(u) > 200)) { const p = shop.spots[i].tags.find(o => o.kind === kind).mesh.position; go(p.x, p.z, 6); if (u) { point(u.group.position.x, u.group.position.z); keys.fire = wouldHit(tank.turret, u, u.aimUp) > 0; } return; }
+            if (u) fight(u, { range: 120, lob: u.kind === 'grenadier' }); else go(0, 100, 40);
         },
         boss() {
             if (T.boss().knees) { // the Barista, as long as he walks

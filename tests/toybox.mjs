@@ -56,6 +56,11 @@ for (const [id, map] of Object.entries(MAPS)) {
     check(`${id}: everything to fetch, pop or switch on hangs free`, spots.every(p => free(p, 22)), spots.filter(p => !free(p, 22)).map(p => [at(p), S.hit(p[0], p[1], p[2], 22, 0)]));
     check(`${id}: starts are in the open`, map.starts.every(p => free(map.vehicle === 'tank' ? [p[0], p[1] + 12, p[2]] : p, map.vehicle === 'tank' ? 18 : 25) && S.segment(p[0], p[1], p[2], p[0] + Math.sin(p[3]) * 130, p[1], p[2] + Math.cos(p[3]) * 130, 10, 0) === 0),
         map.starts.map(p => [at(p), S.segment(p[0], p[1], p[2], p[0] + Math.sin(p[3]) * 130, p[1], p[2] + Math.cos(p[3]) * 130, 10, 0)]));
+    if (map.siege) { // the siege of the sandbox: room to build, room for the tank at every price tag, and no soldier through a wall
+        const { pads, plate, lanes } = map.siege, F0 = arena.floor, on = (x, z, r) => S.hit(x, F0 + 30, z, r, 0) === 0, tags = pads.flatMap(({ x, z, turn }) => [-1, 0, 1].map(k => [x + Math.sin(turn + k * 1.15) * plate.out, z + Math.cos(turn + k * 1.15) * plate.out])), stops = [...pads.filter(p => !on(p.x, p.z, 19)), ...tags.filter(t => !on(t[0], t[1], 17))], blocked = [];
+        for (const [n, lane] of lanes.entries()) for (let i = 1; i < lane.length; i++) { const [a, b] = [lane[i - 1], lane[i]], end = i === lane.length - 1 ? 0.75 : 1; for (let k = 0; k <= end; k += 0.05) { const q = a.map((v, j) => v + (b[j] - v) * k); if (Math.abs(q[2]) < 560 && Math.abs(q[0]) < 560 && S.hit(q[0], F0 + q[1] + 40, q[2], 20, 0) !== 0) blocked.push([n, i, ...at(q)]); } }
+        check(`${id}: turrets and price tags stand free, and the soldiers' ways are clear`, !stops.length && !blocked.length, { stops, blocked });
+    }
     check(`${id}: three hidden toys, all within reach`, map.toys.length === 3 && map.toys.every(p => free(p, 12)), map.toys.map(p => [at(p), S.hit(p[0], p[1], p[2], 12, 0)]));
     for (const { targets } of all.filter(s => s.kind === 'fight')) {
         const { path, march, at: line } = targets, out = {};

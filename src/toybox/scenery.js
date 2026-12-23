@@ -117,7 +117,7 @@ function sunflower(still, x, z, h, rnd) {
     for (const s of [-1, 1]) still.push(put(ball(14, 6), 0x5c8a3a, x + s * 14, h * 0.5, z, { sy: 0.25, sx: 1.4 }));
 }
 
-function sandpit(group, still, { tap }) {
+function sandpit(group, still, { tap, breach, siege }) {
     const post = stand(group, tapPost(), tap.at, tap.ry);
     tap.wheel = tapWheel(); tap.wheel.position.set(...TAP.wheel); post.add(tap.wheel);
     const rnd = stream(23);
@@ -141,7 +141,16 @@ function sandpit(group, still, { tap }) {
         still.push(put(cyl(r + 3, r + 6, 10, 24), 0xc99c54, x, h - 14, z), put(cyl(1.6, 1.6, 74, 5), 0x8d5d36, x, h + 36, z), put(profile([[0, 0], [34, 11], [0, 22]], 1.5), [0xd8413a, 0x3b78c9, 0xf0b92e, 0x4ea45a, 0xffffff][flag], x, h + 50, z));
     });
     for (const z of [-30, 350]) for (const x of [-150, -112, -74, 74, 112, 150]) still.push(put(block(18, 16, 30), 0xe2bd77, x, 118, z));
-    for (const x of [-190, 190]) for (let z = 50; z < 300; z += 40) still.push(put(block(30, 16, 18), 0xe2bd77, x, 118, z));
+    for (const x of [-190, 190]) for (let z = 50; z < 300; z += 40) if (x > 0 || z < 95 || z > 225) still.push(put(block(30, 16, 18), 0xe2bd77, x, 118, z));
+    // The piece of wall that will fall, by itself; the flagpole's knob and foot; the soldiers' tins and their planks over the frame
+    breach.mesh = new THREE.Mesh(groundShade(bake([solidPart(breach), ...[130, 170, 210].map(z => put(block(30, 16, 18), 0xe2bd77, -190, 118, z))])), kitMaterial({ roughness: 0.72, metalness: 0 }));
+    breach.mesh.castShadow = breach.mesh.receiveShadow = true; group.add(breach.mesh);
+    still.push(put(ball(9), 0xf0b92e, siege.pole.x, 196, siege.pole.z), put(new THREE.ConeGeometry(30, 22, 20), 0xe2bd77, siege.pole.x, 11, siege.pole.z));
+    for (const [x, z, ry] of siege.tins) biscuitTin(still, x, z, ry);
+    for (const { x, z, s } of siege.planks) for (const [from, to, y0, y1] of [[160, 24, 0, 60], [24, -24, 60, 60], [-24, -132, 60, 0]]) {
+        const len = Math.hypot(to - from, y1 - y0) + 3, mid = z + s * (from + to) / 2, tilt = Math.atan2(y1 - y0, to - from); // up, across the frame, and down into the sand
+        still.push(put(new THREE.BoxGeometry(58, 5, len), 0xc08a55, x, (y0 + y1) / 2, mid, { rx: -s * tilt })); for (let k = 0.15; y0 !== y1 && k < 1; k += 0.18) still.push(put(new THREE.BoxGeometry(50, 3, 5), 0x8d5d36, x, y0 + (y1 - y0) * k + 4, z + s * (from + (to - from) * k), { rx: -s * tilt }));
+    }
     // Bucket, half pipe, spade, watering can: drawn over their simple solids
     still.push(put(cyl(90, 72, 158, 24), 0xe2473d, 430, 79, -330), put(new THREE.TorusGeometry(90, 5, 6, 28), 0xf4ead2, 430, 158, -330, { rx: Math.PI / 2 }), put(cyl(80, 80, 6, 24), 0xd9b26a, 430, 158, -330), put(new THREE.TorusGeometry(88, 3.5, 6, 20, Math.PI), 0xf4ead2, 430, 158, -330, { ry: 0.5, rx: -0.5 }));
     still.push(...pipeParts(-450, 200, 240));
@@ -155,6 +164,14 @@ function sandpit(group, still, { tap }) {
     for (let i = 0; i < 7; i++) still.push(put(cyl(90, 90, 150, 18), i % 2 ? 0xd9b858 : 0xcdaa4b, -2100 + (i % 3) * 230, 90, -900 + i * 330, { rx: Math.PI / 2, ry: i, order: 'YXZ' }));
     for (let i = 0; i < 16; i++) { const a = i / 16 * TAU + 0.2, r = rnd(2300, 3000); tree(still, rnd, Math.cos(a) * r, Math.sin(a) * r, rnd(3, 4.4)); }
     still.push(put(cyl(12, 16, 900, 8), 0x7d7f80, 600, 450, 1700), put(cyl(130, 80, 60, 12), 0x7a5a38, 600, 920, 1700), put(ball(44, 10), 0xffffff, 600, 1010, 1700, { sx: 1.5 }), put(cyl(9, 9, 110, 6), 0xffffff, 545, 1060, 1700, { rz: 0.3 }), put(ball(20, 8), 0xffffff, 527, 1118, 1700), put(new THREE.ConeGeometry(8, 90, 6), 0xd8412f, 475, 1106, 1700, { rz: Math.PI / 2 + 0.2 }));
+}
+/** A biscuit tin on its side, open to the front (+z turned by ry), its lid leaning on it: big enough to house a company. */
+function biscuitTin(still, x, z, ry) {
+    const c = Math.cos(ry), n = Math.sin(ry), at = (geo, color, dx, y, dz, t = {}) => still.push(put(geo, color, x + dx * c + dz * n, y, z - dx * n + dz * c, { ry, order: 'YXZ', ...t }));
+    for (const s of [-1, 1]) at(block(6, 110, 130), 0x2f5fa8, s * 80, 55, 0); at(block(166, 6, 130), 0x2f5fa8, 0, 110, 0); at(block(166, 110, 6), 0x24487f, 0, 55, -62); at(block(154, 104, 2), 0x141a26, 0, 54, -57);
+    for (const s of [-1, 1]) at(block(8, 114, 6), 0xf0b92e, s * 80, 57, 64); at(block(168, 8, 6), 0xf0b92e, 0, 111, 64);
+    for (let i = 0; i < 3; i++) for (const s of [-1, 1]) at(cyl(15, 15, 3, 18), i % 2 ? 0xf1ead9 : 0xd8a860, s * 84, 55, -40 + i * 40, { rz: Math.PI / 2 });
+    at(cyl(62, 62, 8, 32), 0xd8413a, 142, 58, 20, { rx: 1.35 }); at(cyl(44, 44, 10, 32), 0xf1ead9, 142, 58, 20, { rx: 1.35 });
 }
 /** Stand a model from models.js in the place. */
 function stand(group, mesh, [x, y, z], ry = 0) { mesh.position.set(x, y, z); mesh.rotation.y = ry; mesh.receiveShadow = true; group.add(mesh); return mesh; }

@@ -26,6 +26,14 @@
 - **Furniture people fit on:** round tables 300 across (was 190), chair seats 112 (was 62), booth benches 330 by 120 (was 230 by 62) at a table of 290 by 170. A third round table and two bar stools are new.
 - Routes, pace of ants and Barista, reach of the turrets, star targets and time limits (ten minutes for the first star lost) follow the longer ways.
 
+### Toybox: The sandbox gets a tank, a siege and a wall that falls
+- **The convoy is stopped by tank now.** The trucks carry seashells; they lie about where a truck was stopped, and the tank picks them up.
+- **Hold the castle** (new): tin soldiers come over the frame on two planks and out of the drain pipe, and haul down the flag in the yard. Seashells buy turrets on five spots: a juice carton that spits cherry stones, a watering can that slows, a catapult out of a spade. A drummer makes those near him march faster, a grenadier pulls like three. The flag goes up again when nobody pulls; all the way down, this stage is lost and begins again.
+- **Then the west wall falls**, to the digger or to the mole's tunnel, and the boss is fought by plane before the hole in it. The turrets stay and help a little.
+- An additional task, where one is drawn, now comes first, so the plane is left and entered once. The sandbox has a time limit of its own (six minutes for the first star lost).
+- The turret shop is out of the restaurant and shared (`src/toybox/turretShop.js`); the restaurant plays as before.
+- `npm run test:toybox-sandbox`: a scripted driver and pilot from the convoy to either boss, and the rules of shells, turrets, flag, losing and wall.
+
 ### Toybox: The brick restaurant, by helicopter, tank and jet
 - **A place in three vehicles** (`?toybox=cafe`, `src/toybox/rooms/cafe*.js`), from handwritten notes: an English restaurant of orange brick, whose espresso machine is up to something. Its time limits are longer than those of the other places (nine minutes for the first star lost).
 - **Coffee** (helicopter): three trays from the counter to the guests, on the hook, past the steam of the machine.

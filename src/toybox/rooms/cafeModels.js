@@ -8,7 +8,7 @@
  *   face()           two coffee beans for eyes and a jagged mouth
  *   ant(kind)        → { root, step(s) }  'worker' | 'soldier' | 'scientist'; step(s): its legs after s units of way
  *   turret(kind)     → { root, head, barrel, muzzle: [x, y, z] of the barrel }  'gun' a coffee grinder · 'freeze' a shaker · 'bomb' a moka pot
- *   plate(kind, price)   its price tag on the floor · chalk()  the ring where one can be built
+ *   lump(c, m)       paints a sugar cube on a price tag (toybox/turretShop.js)
  * Nothing three.js is built when this module loads.
  */
 import { canvasTexture, cushion, tube } from '../../world/roomKit.js';
@@ -72,24 +72,7 @@ export function turret(kind) {
     add(root, 'foot', T.build); add(head, 'top', T.top); add(barrel, 'arm', T.arm); head.position.y = T.head; head.add(barrel); root.add(head); return { root, head, barrel, muzzle: T.muzzle, kind };
 }
 
-const TINTS = { gun: '#e0a020', freeze: '#3f9ad8', bomb: '#c8392c', more: '#4c9a58' }, tags = {};
-/** A round price tag to lie on the floor, radius 1: what it buys, and for how much sugar. */
-export function plate(kind, price) {
-    const map = tags[`${kind}${price}`] ??= canvasTexture(256, 256, (c, w) => {
-        const m = w / 2; c.fillStyle = '#fbf3df'; c.beginPath(); c.arc(m, m, m - 2, 0, TAU); c.fill(); c.lineWidth = 20; c.strokeStyle = TINTS[kind]; c.beginPath(); c.arc(m, m, m - 13, 0, TAU); c.stroke(); c.fillStyle = c.strokeStyle = TINTS[kind]; c.lineCap = 'round';
-        if (kind === 'gun') for (const x of [-34, 0, 34]) { c.beginPath(); c.ellipse(m + x, 84, 11, 34, 0, Math.PI, 0); c.lineTo(m + x + 11, 118); c.lineTo(m + x - 11, 118); c.fill(); }
-        if (kind === 'freeze') { c.lineWidth = 10; for (let i = 0; i < 6; i++) { c.save(); c.translate(m, 86); c.rotate(i * TAU / 6); c.beginPath(); c.moveTo(0, 0); c.lineTo(0, -46); c.moveTo(-14, -40); c.lineTo(0, -26); c.lineTo(14, -40); c.stroke(); c.restore(); } }
-        if (kind === 'bomb') { c.beginPath(); c.arc(m - 4, 96, 35, 0, TAU); c.fill(); c.lineWidth = 9; c.beginPath(); c.moveTo(m + 18, 68); c.quadraticCurveTo(m + 26, 40, m + 46, 50); c.stroke(); c.fillStyle = '#ffb02a'; c.beginPath(); c.arc(m + 50, 50, 11, 0, TAU); c.fill(); }
-        if (kind === 'more') { c.beginPath(); c.moveTo(m, 40); c.lineTo(m + 46, 92); c.lineTo(m + 18, 92); c.lineTo(m + 18, 128); c.lineTo(m - 18, 128); c.lineTo(m - 18, 92); c.lineTo(m - 46, 92); c.fill(); }
-        c.fillStyle = '#3a2412'; c.textAlign = 'center'; c.font = '800 68px Georgia, serif'; c.fillText(price, m + 18, 200); c.fillStyle = '#ffffff'; c.strokeStyle = '#8a7a60'; c.lineWidth = 4; c.beginPath(); c.rect(m - 62, 164, 32, 32); c.fill(); c.stroke();
-    });
-    const m = new THREE.Mesh(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map, roughness: 0.8, transparent: true, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.35, polygonOffset: true, polygonOffsetFactor: -4 })); m.userData.noHit = true; m.receiveShadow = true; return m;
-}
-let ringMap = null;
-export function chalk() {
-    ringMap ??= canvasTexture(256, 256, (c, w) => { c.clearRect(0, 0, w, w); c.strokeStyle = 'rgba(255,250,235,0.9)'; for (let k = 0; k < 3; k++) { c.lineWidth = 3 + k; c.setLineDash([26, 9 + k * 5]); c.beginPath(); c.arc(w / 2 + k - 1, w / 2, 116 - k * 4, k, TAU + k); c.stroke(); } c.setLineDash([]); c.lineWidth = 6; for (const a of [0, 1]) { c.beginPath(); c.moveTo(w / 2 - 20 * (1 - a), w / 2 - 20 * a); c.lineTo(w / 2 + 20 * (1 - a), w / 2 + 20 * a); c.stroke(); } });
-    const m = new THREE.Mesh(new THREE.CircleGeometry(24, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: ringMap, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 })); m.userData.noHit = true; return m;
-}
+export const lump = (c, m) => { c.fillStyle = '#ffffff'; c.strokeStyle = '#8a7a60'; c.lineWidth = 4; c.beginPath(); c.rect(m - 62, 164, 32, 32); c.fill(); c.stroke(); };
 export const bean = () => smooth('bean', () => [p(ball(1, 10), 0x5a2f16, 0, 0, 0, { sy: 1.5, sz: 0.8 }), p(cushion(0.16, 2.4, 0.3, 0.05), 0x1c0c05, 0, 0, 0.72)]);
 export const blob = () => smooth('blob', () => [p(ball(1, 14), 0x5a2c12), p(ball(0.6, 10), 0x7a4420, 0.5, 0.6, 0.2), p(ball(0.5, 10), 0x44200c, -0.6, -0.5, 0.3)], { roughness: 0.12 });
 export const puffball = () => smooth('puffball', () => [p(ball(1, 12), 0xf6f8fa), p(ball(0.7, 10), 0xe6ecf0, 0.6, 0.4, 0), p(ball(0.7, 10), 0xffffff, -0.5, 0.5, 0.3)], { roughness: 0.9 });
