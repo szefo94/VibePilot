@@ -14,6 +14,7 @@ import { TARGET_FPS, groundLevel } from '../../config.js';
 import { createExplosion } from '../../effects/effects.js';
 import { GLOW, PUFF, SPARK, emit } from '../../effects/particles.js';
 import { addShake } from '../../effects/shake.js';
+import { gentle } from '../../player/copilot/mode.js';
 import { plane } from '../../player/plane.js';
 import { tank } from '../../player/vehicles/tank.js';
 import { state } from '../../state.js';
@@ -73,13 +74,13 @@ export function spawnBison(barn) {
             else { speed = near(speed, 0, 0.08 * dt); reel += 0.1 * dt; const k = clamp01(1 - clock / Math.max(0.1, meal)); heap.scale.y = Math.max(1, heap.scale.y * (1 - 0.004 * dt)); heap.visible = k > 0; if (Math.random() < 0.5 * dt) emit(SPARK, HEAP[0] + rnd(-40, 40), F + 16, HEAP[1] + rnd(-40, 40), { vx: rnd(-20, 20), vy: rnd(20, 50), vz: rnd(-20, 20), g: 80, life: 0.8, s0: 2.4, color: GRAIN }); if (k <= 0) { to('hunt'); playBossRoar(); banner('He has eaten up', 'Now he is looking for you: keep out of his light'); } }
         } else if (mode === 'hunt') {
             if (fight.index === 0) { sway += dt; const roam = Math.atan2(-g.x, 690 - g.z); if (sees) { turnTo(group, way, 0.0058 * dt); go(yaw, 1.35, 0.03, dt); if (!said) { said = true; playSiren(); } } else { said = false; turnTo(group, d < 520 && !down ? way : roam + Math.sin(sway * 0.008) * 0.9, 0.0055 * dt); go(yaw, 0.55, 0.03, dt); } }
-            else { if (!down && (tank.shells.length || d < 280 || !heard)) heard = [p.x, p.z]; const w = heard ? Math.atan2(heard[0] - g.x, heard[1] - g.z) : yaw; speed = near(speed, 0.3, 0.05 * dt); turnTo(group, w, 0.024 * dt); if (Math.abs(wrap(w - group.rotation.y)) < 0.1 && clock > 1) to('aim'); }
-        } else if (mode === 'aim') { speed = near(speed, 0, 0.08 * dt); reel += 0.25 * dt; if (clock > 0.7) { to('charge'); playBossRoar(); } }
-        else if (mode === 'charge') { turnTo(group, way, 0.003 * dt); if (!go(yaw, jams ? 2.9 : 2.5, 0.06, dt) || clock > 3.4) to('turn'); }
+            else { if (!down && (tank.shells.length || d < 280 || !heard)) heard = [p.x, p.z]; const w = heard ? Math.atan2(heard[0] - g.x, heard[1] - g.z) : yaw; speed = near(speed, 0.3, 0.05 * dt); turnTo(group, w, 0.024 * gentle() * dt); if (Math.abs(wrap(w - group.rotation.y)) < 0.1 && clock > 1) to('aim'); }
+        } else if (mode === 'aim') { speed = near(speed, 0, 0.08 * dt); reel += 0.25 * dt; if (clock > 0.7 / gentle()) { to('charge'); playBossRoar(); } }
+        else if (mode === 'charge') { turnTo(group, way, 0.003 * dt); if (!go(yaw, (jams ? 2.9 : 2.5) * Math.sqrt(gentle()), 0.06, dt) || clock > 3.4) to('turn'); }
         else if (mode === 'turn') { turnTo(group, Math.atan2(-g.x, 700 - g.z), 0.02 * dt); go(yaw, -0.6, 0.06, dt); if (clock > 1.3) { heard = null; to('hunt'); } }
         else if (mode === 'choke') { speed = 0; m.body.rotation.z = Math.sin(t * 1.3) * 0.018; smoke(0.7 * dt, [0, 50, 140], 60); smoke(0.4 * dt, [40, 206, -110], 90); if (Math.random() < 0.4 * dt) { const q = at(rnd(-110, 110), 40, 170); emit(SPARK, q.x, q.y, q.z, { vx: rnd(-50, 50), vy: rnd(20, 80), vz: rnd(-50, 50), g: 150, life: 0.5, s0: 2.6, s1: 1, color: HOT, glow: 1 }); } if (clock > 3 && jams < JAMS) { m.body.rotation.z = 0; heard = null; to('hunt'); } }
         else if (mode === 'spin') { // he cannot drive with it: he turns, and spits
-            m.body.rotation.z = Math.sin(t * 0.8) * 0.006; speed = 0; const left = unit.hp / HP.engine; turnTo(group, way, (spit > 0 ? 0.0012 : 0.0034 + 0.0008 * (1 - left)) * dt); smoke(0.18 * dt, [0, 50, 150], 40); smoke((0.1 + 0.4 * (1 - left)) * dt, [0, 120, -176], 60);
+            m.body.rotation.z = Math.sin(t * 0.8) * 0.006; speed = 0; const left = unit.hp / HP.engine; turnTo(group, way, (spit > 0 ? 0.0012 : 0.0034 + 0.0008 * (1 - left)) * gentle() * dt); smoke(0.18 * dt, [0, 50, 150], 40); smoke((0.1 + 0.4 * (1 - left)) * dt, [0, 120, -176], 60);
             const want = wrap(way - group.rotation.y), swing = wrap(want - pipe); pipe += clamp(swing, -0.03 * dt, 0.03 * dt); m.pipe.rotation.y = pipe; m.pipe.rotation.x = 0.16;
             if (spit > 0) { spit -= dt; const q = m.pipe.localToWorld(_w.set(...SPOUT)); for (let i = 0; i < 2; i++) emit(SPARK, q.x, q.y, q.z, { vx: Math.sin(yaw + pipe) * 120 + rnd(-16, 16), vy: rnd(-6, 24), vz: Math.cos(yaw + pipe) * 120 + rnd(-16, 16), g: 110, life: 1, s0: 2.6, color: GRAIN }); if (Math.floor(spit / 7) !== Math.floor((spit + dt) / 7) && d > 70) { const a = yaw + pipe + Math.sin(spit * 0.09) * 0.2; shoot(q, _v.set(q.x + Math.sin(a) * d, F + 14, q.z + Math.cos(a) * d), { speed: 2.4, damage: 4, spread: 0.03, toy: 'grain' }); } if (spit <= 0) spitIn = 120 + 60 * left; }
             else if (!down && (spitIn -= dt) <= 0 && Math.abs(swing) < 0.25) { spit = 100; _playBombDrop(); } else if (spitIn < 40) { const q = m.pipe.localToWorld(_w.set(...SPOUT)); emit(GLOW, q.x, q.y, q.z, { life: 0.1, s0: 7, s1: 13, color: HOT, glow: 1 }); }

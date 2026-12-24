@@ -17,12 +17,25 @@ import { updateExhaust } from './exhaust.js';
 import { flyArcade, glancedOff } from './arcade.js';
 import { ARCADE, arcade } from './flightMode.js';
 import { drive } from './drive.js';
+import { copilot } from './copilot/mode.js';
+import { copilotTrigger, flyCopilot } from './copilot/fly.js';
 import { vehicle } from './vehicle.js';
 
 const _contact = { kind: 0, id: null, nx: 0, ny: 0, nz: 0, depth: 0, t: 0, px: 0, py: 0, pz: 0 }; // the engine's result record for the room's contact test
 const _res = { x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 0, hard: false }; // resolveContact's answer to a soft contact
 const _nose = new THREE.Vector3();
 let softCd = 0; // simulated frames until touching something soft may cost HP again (SOFT_CONTACT.cdFrames after each cost)
+
+// With the co-pilot nobody crashes into what stands still
+const _safe = new THREE.Vector3(Infinity, 0, 0);
+/** Wedged between hard things: back to where it last was free. */
+function backOff() { if (_safe.distanceTo(plane.position) < 120) plane.position.copy(_safe); state.speed = minSpeed; plane.updateMatrixWorld(true); updatePartBoxes(); }
+/** The ground pushes it up again. */
+function offGround() {
+    const p = plane.position, lim = MAP_BOUNDARY - 1; p.x = Math.max(-lim, Math.min(lim, p.x)); p.z = Math.max(-lim, Math.min(lim, p.z)); p.y = Math.max(p.y, heightAt(p.x, p.z) + 3);
+    _sv1.set(0, 0, 1).applyQuaternion(plane.quaternion); _sv2.copy(_sv1); _sv2.y = Math.max(0.25, _sv2.y); plane.quaternion.premultiply(_sq1.setFromUnitVectors(_sv1, _sv2.normalize())).normalize(); glancedOff();
+    plane.updateMatrixWorld(true); updatePartBoxes();
+}
 
 /** The player's bounding boxes at the plane's present pose (§2.1 — applyMatrix4 avoids per-vertex iteration). */
 function updatePartBoxes() { planePartBoxes.forEach((b, i) => b.copy(planePartLocalBoxes[i]).applyMatrix4(plane.matrixWorld)); }
@@ -39,12 +52,12 @@ function resolveRoomContact(sw, dt) {
     softCd = Math.max(0, softCd - dt);
     const p = plane.position, q = plane.quaternion, tMs = sw.now();
     const kind = contactAt(sw.solids, p.x, p.y, p.z, q.x, q.y, q.z, q.w, tMs, _contact);
-    if (kind !== HARD && kind !== SOFT) return;
+    if (kind !== HARD && kind !== SOFT) { _safe.copy(p); return; }
     _sv1.set(0, 0, 1).applyQuaternion(q); // the nose
-    const graze = kind === HARD && arcade() && _contact.id !== 'fan' && -(_sv1.x * _contact.nx + _sv1.y * _contact.ny + _sv1.z * _contact.nz) < ARCADE.graze;
+    const graze = kind === HARD && arcade() && _contact.id !== 'fan' && (copilot() || -(_sv1.x * _contact.nx + _sv1.y * _contact.ny + _sv1.z * _contact.nz) < ARCADE.graze);
     if (kind === HARD && !graze) { triggerGameOver(); return; }
     resolveContact(sw.solids, _contact, p.x, p.y, p.z, _sv1.x, _sv1.y, _sv1.z, q.x, q.y, q.z, q.w, tMs, _res);
-    if (_res.hard) { triggerGameOver(); return; }
+    if (_res.hard) { if (copilot()) backOff(); else triggerGameOver(); return; }
     p.set(_res.x, _res.y, _res.z);
     _sv2.set(_res.fx, _res.fy, _res.fz);
     if (graze) _sv2.addScaledVector(_sv3.set(_contact.nx, _contact.ny, _contact.nz), ARCADE.glance).normalize(); // a little away from it, not along it
@@ -167,7 +180,7 @@ export function updatePhysics(dt) {
     if (vehicle()) { drive(dt); return; } // a submarine, a tank: rules of its own
     _nose.set(0, 0, 1).applyQuaternion(plane.quaternion); // to measure this step's turn
     let gee = 1; // (arcade flight pays nothing for a tight turn)
-    if (arcade()) flyArcade(dt); else gee = flyClassic(dt);
+    if (copilot()) flyCopilot(dt); else if (arcade()) flyArcade(dt); else gee = flyClassic(dt);
     const edge = solidWorld() ? solidWorld().arena.edge : ISLANDS_EDGE; // a room has walls; an open-air place (src/toybox) an edge of its own
     if (edge && !roomHold()) edgeTurn(dt, edge.x, edge.z); else state._edgeTurn = 0;
     _sv1.set(0, 0, 1).applyQuaternion(plane.quaternion);
@@ -177,7 +190,8 @@ export function updatePhysics(dt) {
     updateExhaust(dt, turn);
     moveSurfaces(dt, turn);
     plane.position.addScaledVector(_sv1, state.speed * dt);
-    pullTrigger(dt, keys.fire || _mouseLMB || _gpAxes.shoot);
+    const fire = keys.fire || _mouseLMB || _gpAxes.shoot;
+    pullTrigger(dt, copilot() ? copilotTrigger(dt, !!fire) : fire);
     plane.updateMatrixWorld(true);
     updatePartBoxes();
     updateWingTrail(wingTrailL, ownTipL);
@@ -198,6 +212,6 @@ export function updatePhysics(dt) {
     } else {
         // Altitude limit: held at the top and nosed gently down (the open sky has no ceiling to crash into)
         if (plane.position.y > ceilingLevel - 2) { plane.position.y = ceilingLevel - 2; state.pitchRate = Math.max(state.pitchRate, 0.006); }
-        if (plane.position.y < heightAt(plane.position.x, plane.position.z) + 1.5 || Math.abs(plane.position.x) > MAP_BOUNDARY || Math.abs(plane.position.z) > MAP_BOUNDARY) triggerGameOver();
+        if (plane.position.y < heightAt(plane.position.x, plane.position.z) + 1.5 || Math.abs(plane.position.x) > MAP_BOUNDARY || Math.abs(plane.position.z) > MAP_BOUNDARY) { if (copilot()) offGround(); else triggerGameOver(); }
     }
 }

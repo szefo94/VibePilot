@@ -124,6 +124,8 @@ const SETTINGS_AUDIT = [
     // Controls
     { key: 'flightToybox', def: 'arcade', to: 'classic', by: 'select', was: 'arcade', now: 'classic' },  // read only on a Toybox page: tests/arcade-flight.mjs
     { key: 'flightIslands', def: 'classic', to: 'arcade', by: 'select', was: false, now: true },         // player/flightMode.js arcade()
+    { key: 'copilot', def: 'off', to: 'arcade', by: 'select', was: null, now: 'arcade' },                 // player/copilot/mode.js copilot(): tests/copilot-browser.mjs
+    { key: 'copilotHelp', def: 'all', to: 'steer', by: 'select', was: 'all', now: 'steer' },
     { key: 'showKeys', def: false, to: true, by: 'check', was: false, now: true },                       // the key list: tests/arcade-flight.mjs
     { key: 'mouseSteering', def: true, to: false, by: 'check', inFlight: true, was: 'block', now: 'none' }, // #steer-cursor while flying
     { key: 'invertPitch', def: false, to: true, by: 'check', was: -1, now: 1 },                          // sign of the pitch rate after one step with the pitch-up key held
@@ -153,7 +155,7 @@ async function uncoveredControls(page) {
 const AUDIT_PAGE = async () => {
     const S = await import('./src/core/settings.js'), { state } = await import('./src/state.js'), { DIFFICULTY_PRESETS } = await import('./src/config.js');
     const audio = await import('./src/audio.js'), sky = await import('./src/world/sky.js'), mode = await import('./src/controls/inputMode.js');
-    const rival = await import('./src/entities/rival.js'), hint = await import('./src/ui/firstFlightHint.js'), flight = await import('./src/player/flightMode.js');
+    const rival = await import('./src/entities/rival.js'), hint = await import('./src/ui/firstFlightHint.js'), flight = await import('./src/player/flightMode.js'); const pilot = await import('./src/player/copilot/mode.js');
     const quality = await import('./src/core/quality.js'); let pace = 0;
     const { keys, _gpAxes } = await import('./src/input.js'), { updatePhysics } = await import('./src/player/flight.js');
     const heard = [];
@@ -187,6 +189,8 @@ const AUDIT_PAGE = async () => {
         showReferencePanels: () => getComputedStyle(document.getElementById('instructions')).display !== 'none',
         flightToybox: () => S.settings.flightToybox,
         flightIslands: () => flight.arcade(),
+        copilot: () => pilot.copilot(),
+        copilotHelp: () => pilot.helps(),
         showKeys: () => S.settings.showKeys,
         mouseSteering: () => document.getElementById('steer-cursor').style.display,
         invertPitch: pitchSign,
@@ -1501,7 +1505,7 @@ const probes = {
         });
         const shown = () => page.evaluate(() => !document.getElementById('settings-dialog').hidden);
         const fits = f => f.firstScreen && f.open.sound && f.open.game && !f.open.display && f.folded <= 0 && f.unfolded <= 0 && f.lost.length === 0
-            && f.settings === 21 && f.fields >= 28 && f.headers.length === 4 && f.headers.every(h => h >= 40) && f.done;
+            && f.settings === 23 && f.fields >= 28 && f.headers.length === 4 && f.headers.every(h => h >= 40) && f.done;
 
         await worldReady(page);
         await openSettings();
@@ -1956,7 +1960,7 @@ const probes = {
         await capture('bomb', 1, 'KeyP');    // on the profiler's key
         await capture('fire', 1, 'Digit7');    // the key missiles already have
         await capture('laser', 0, 'Backspace');
-        await capture('dayNight', 0, 'KeyG'); // a free key: no flag, and the Settings label follows
+        await capture('dayNight', 0, 'Digit9'); // a free key: no flag, and the Settings label follows
         const marked = await flags();
         const damageShown = await page.evaluate(async () => { // the gun damage value outside the generated lines still updates
             const { state } = await import('./src/state.js');
@@ -2001,14 +2005,14 @@ const probes = {
         const debugBack = await flags();     // B is free again: the hitbox toggle answers
         await hit('KeyB');
 
-        const NAMES = 'Pitch up|Pitch down|Roll left|Roll right|Yaw left|Yaw right|Throttle up|Throttle down|Fire guns|Missiles|Bomb|Flares|Napalm|Aiming laser|Day / night|Mute|Spawn an ace|Summon a boss|Camera distance|Radar range|Arcade / classic flight|Show the keys|Give feedback';
+        const NAMES = 'Pitch up|Pitch down|Roll left|Roll right|Yaw left|Yaw right|Throttle up|Throttle down|Fire guns|Missiles|Bomb|Flares|Napalm|Aiming laser|Day / night|Mute|Spawn an ace|Summon a boss|Camera distance|Radar range|Arcade / classic flight|Co-pilot: normal / arcade / off|Show the keys|Give feedback';
         const has = (text, ...parts) => typeof text === 'string' && parts.every(p => text.includes(p));
         const flagsPass = clean.flagged === '' && clean.count === '0' && clean.names === NAMES
             && clean.labels.flares === 'A' && clean.labels.camera === 'Z' && clean.labels.radar === 'O'
             && has(clean.keyboardList, '↑/↓ pitch', 'A/D yaw', 'W/S throttle', 'Space gun', 'R missiles', 'A flares', 'F laser', 'Esc pause', 'Shift+H Ace Hunt')
             && has(clean.instructions, '↑/↓: Pitch', 'R: Fire Missile', 'A: Deploy Flares', 'F: Toggle Aiming Laser')
-            && clean.settingLabels === 'mute=V,aceSpawn=H,bossSummon=K,dayNight=T,camera=Z,radar=O,flightModel=Y,flightModel=Y,keyList=L' && marked.settingLabels === 'mute=V,aceSpawn=H,bossSummon=K,dayNight=G,camera=J,radar=O,flightModel=Y,flightModel=Y,keyList=L' && unflagged.settingLabels === clean.settingLabels
-            && has(marked.keyboardList, 'G day/night') && has(marked.instructions, 'G: Day/Night')
+            && clean.settingLabels === 'mute=V,aceSpawn=H,bossSummon=K,dayNight=T,camera=Z,radar=O,copilot=G,flightModel=Y,flightModel=Y,keyList=L' && marked.settingLabels === 'mute=V,aceSpawn=H,bossSummon=K,dayNight=9,camera=J,radar=O,copilot=G,flightModel=Y,flightModel=Y,keyList=L' && unflagged.settingLabels === clean.settingLabels
+            && has(marked.keyboardList, '9 day/night') && has(marked.instructions, '9: Day/Night')
             && perfOn.perf === !clean.perf && perfOff.perf === clean.perf
             && marked.camera === 'KeyJ' && marked.radar === 'KeyO,KeyJ' && marked.labels.camera === 'J'
             && marked.flagged === 'fire,missile,bomb,camera,radar' && marked.count === '4' && has(marked.summary, '4')
@@ -2029,7 +2033,7 @@ const probes = {
             && debugBack.hitboxes === !armed.hitboxes;
 
         const stays = s => s.open && s.paused && s.capturing === 0;
-        const capturePass = opened.open && opened.rows === 23 && opened.slots === 46 && opened.missile === 'Digit7'
+        const capturePass = opened.open && opened.rows === 24 && opened.slots === 48 && opened.missile === 'Digit7'
             && resetFirst.defaults && resetFirst.slot0 === 'R' && resetFirst.slot1 === '—'
             && waiting.capturing === 1 && waiting.slot0 === 'Press a key…' && waiting.msg === 'Esc cancels · Backspace clears' && waiting.focus === 'missile'
             && bound.missile === 'Digit7' && bound.slot0 === '7' && stays(bound)

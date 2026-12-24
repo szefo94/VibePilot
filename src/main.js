@@ -46,6 +46,8 @@ import { drawAim } from './player/arcade.js';
 import { arcade } from './player/flightMode.js';
 import { pollGamepad } from './input.js';
 import { simulate } from './game/simulation.js';
+import { copilotTime } from './player/copilot/time.js';
+import './ui/copilotHud.js';
 import * as perf from './debug/perf.js';
 import { DEBUG_PARAMS } from './debug/params.js';
 import { disableRealLights, updateLightBudget } from './effects/lightBudget.js';
@@ -111,11 +113,12 @@ function animate(now = performance.now()) {
         state._statTimer -= dt;
         if (state._statTimer <= 0) { state._statTimer = 60; _statHp.push(Math.max(0, state.planeHP)); _statScore.push(state.score); _statXp.push(state.xp); _statLvl.push(state.level); }
     }
+    const playing = !state.isGameOver && !state.isPaused && !splashActive && !state.awaitingStart, passed = playing ? copilotTime(dt) : dt; // (the co-pilot stops the flight to let its pilot think)
     // Interceptor event timer
-    if (!state.isGameOver && !state.isPaused && !splashActive && !state.awaitingStart) {
-        state._gameElapsed += dt;
+    if (playing) {
+        state._gameElapsed += passed;
         if (RULES.interceptors && state._gameElapsed >= 60 * TARGET_FPS) { // arm after 1 minute
-            state._interceptorTimer -= dt;
+            state._interceptorTimer -= passed;
             if (state._interceptorTimer <= 0) {
                 spawnInterceptors();
                 state._interceptorTimer = (90 + Math.random() * 60) * TARGET_FPS * difficulty().interceptorDelay; // next wave 90–150 s (× difficulty)
@@ -124,7 +127,7 @@ function animate(now = performance.now()) {
     }
     if (!state.isGameOver && !state.isPaused && !splashActive && !state.awaitingStart) {
         perf.markSimulated();
-        simulate(dt); // bounded sub-steps: game/simulation.js
+        simulate(passed); // bounded sub-steps: game/simulation.js
         if (!state._playerDown && !state.isGameOver) { updateBasePerimeters(); updateCivilianCollisions(); } // base alarms; towers and buildings are solid
         perf.begin('hud'); updateHUD(); updateMotionIndicator(); updateMission(rawDelta); updateRivalHud(rawDelta); updateFlightWarnings(); perf.end('hud');
     } else if (state.isGameOver) {

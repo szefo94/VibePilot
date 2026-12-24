@@ -6,6 +6,8 @@ import { bulletSpeed, maxSpeed } from '../config.js';
 import { CRUISE } from '../controls/assist.js';
 import { setSetting, settings } from '../core/settings.js';
 import { state } from '../state.js';
+import { copilot } from './copilot/mode.js';
+import { ONLINE } from './online.js';
 
 /** Speeds in world units and rates in radians, per 60 fps frame. */
 export const ARCADE = Object.freeze({
@@ -27,16 +29,15 @@ export const ARCADE = Object.freeze({
 export const ARCADE_PACE = 0.6;
 
 const params = new URLSearchParams(globalThis.location?.search ?? '');
-/** Multiplayer always flies the classic model: the server knows no other. */
-export const ONLINE = params.has('mp');
+export { ONLINE }; // (multiplayer always flies the classic model: the server knows no other)
 /** The setting that chooses the model on this page: the Toybox and the islands each keep their own. */
 export const FLIGHT_SETTING = params.has('toybox') ? 'flightToybox' : 'flightIslands';
-/** Is arcade flight in force? */
-export const arcade = () => !ONLINE && settings[FLIGHT_SETTING] === 'arcade';
+/** Is arcade flight in force? The co-pilot flies nothing else. */
+export const arcade = () => !ONLINE && (settings[FLIGHT_SETTING] === 'arcade' || !!copilot());
 /** Switch between the two flight models here, and keep the choice → is it arcade now? */
 export function toggleArcade() { setSetting(FLIGHT_SETTING, arcade() ? 'classic' : 'arcade'); return arcade(); }
 
 /** The top speed an automatic throttle reckons with: it holds CRUISE of it (controls/assist.js). */
 export const throttleTop = () => (arcade() ? ARCADE.cruise / CRUISE : maxSpeed);
-/** How fast a bullet leaves: in a boost the plane must not catch up with its own. */
-export const muzzleSpeed = () => (arcade() ? Math.max(bulletSpeed, state.speed + 1.2) : bulletSpeed);
+/** How fast a bullet leaves: in a boost the plane must not catch up with its own. With the co-pilot it is quicker still: what it aims at is hit. */
+export const muzzleSpeed = () => (copilot() ? Math.max(3.4, state.speed + 1.2) : arcade() ? Math.max(bulletSpeed, state.speed + 1.2) : bulletSpeed);

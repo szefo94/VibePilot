@@ -23,6 +23,7 @@
 import { _playCollectCyan, _playKillConfirm, playDown, playRebirth } from '../audio.js';
 import { TARGET_FPS } from '../config.js';
 import { tr } from '../core/i18n.js';
+import { onSettingChange } from '../core/settings.js';
 import { state } from '../state.js';
 import { scene } from '../core/scene.js';
 import { sparkle } from '../effects/particles.js';
@@ -36,6 +37,8 @@ import { setRules } from '../game/rules.js';
 import { offBackGuard, onGameOver } from '../game/session.js';
 import { _gameOverPos } from '../player/camera.js';
 import { ARCADE_PACE, arcade } from '../player/flightMode.js';
+import { setBrief } from '../player/copilot/brief.js';
+import { copilot, nextHelp } from '../player/copilot/mode.js';
 import { flyCraft } from '../player/flyCraft.js';
 import { plane } from '../player/plane.js';
 import { board, vehicle } from '../player/vehicle.js';
@@ -53,6 +56,7 @@ import { buildPlace, moverHit, placeMovers } from './scenery.js';
 import { STAGES, heal } from './stages.js';
 import { lostToy } from './models.js';
 import { TASKS } from './tasks.js';
+import { loadHints, special, standing } from './copilotHints.js';
 import { bob } from './toys.js';
 import { figureOf } from './bosses.js';
 import { standBy } from './waiting.js';
@@ -74,6 +78,8 @@ const LIST = drawStages(MAP, PLACE.steps, { want: WANT === null || WANT === 'cla
 setPlan(LIST.map(s => s.step));
 const RIDES = Object.fromEntries(await Promise.all([...new Set([MAP, ...LIST].flatMap(m => [m.vehicle, ...m.rides ?? []]).filter(Boolean))].map(async id => [id, (await VEHICLES[id]()).default])));
 
+if (copilot()) await loadHints(PLACE.id);
+onSettingChange(() => { if (copilot()) loadHints(PLACE.id); });
 const run = { list: LIST, caps: CAPS, task: 0, times: LIST.map(() => 0), quick: LIST.map(() => 0), quickRate: 0, crashes: 0, losses: 0, lost: null, toys: 0, t: 0, down: 0, ending: 0, done: false, room: {} };
 let toys = [], stage = null, starsAt = null, waiting = null; // waiting: the boss, before his stage (waiting.js)
 const over = []; // the stages that are done: some leave things behind
@@ -173,7 +179,7 @@ onHook('step', dt => {
     if (run.done) { if (run.ending > 0 && (run.ending -= s) <= 0) end(); return; }
     if (run.lost) { state._graceTimer = GRACE_S; stepLost(s); return; }
     run.times[run.task] += s;
-    run.quickRate = arcade() && !vehicle() ? 1 / ARCADE_PACE - 1 : 0; run.quick[run.task] += s * run.quickRate; // score.js
+    run.quickRate = arcade() && !copilot() && !vehicle() ? 1 / ARCADE_PACE - 1 : 0; run.quick[run.task] += s * run.quickRate; // score.js
     ROOM.step?.(dt, s, run);
     if (state._playerDown) { if ((run.down -= s) <= 0) place(_gameOverPos); }
     else {
@@ -183,6 +189,14 @@ onHook('step', dt => {
     for (const o of over) o.linger?.(dt, s);
     stage.step(dt, s);
     if (stage.done()) finishTask();
+});
+/** What the co-pilot is to do (player/copilot/brief.js). */
+setBrief(() => {
+    if (!stage || run.done || run.lost) return null;
+    const now = LIST[run.task], fight = stage.boss?.fight, phase = fight?.now, goal = stage.goal();
+    const b = { key: `${run.task}.${fight?.index ?? 0}`, title: phase?.title ?? now.step, why: phase?.title ? phase.sub ?? '' : now.why ?? '', goal, fight: stage.fight?.() ?? false,
+        units: stage.units?.() ?? (stage.boss ? [stage.boss.unit] : []), up: stage.up ?? 0, boss: stage.boss?.unit ?? null, aimed: !!stage.aimed?.(), hazards: standing(MAP, run), special: null };
+    b.special = special({ b, stage, run, map: MAP, kind: now.kind }); return b;
 });
 onHook('playerDown', () => { if (run.done || run.lost) return; run.crashes++; run.down = RESPAWN_S; });
 
@@ -224,7 +238,7 @@ function end() {
     const rows = LIST.map((t, k) => [t.step, tr`${clock(run.times[k])} / target ${clock(t.target * run.times[k] / (run.times[k] + run.quick[k] || 1))}`, `${r.parts[k]} / ${t.points}`]);
     rows.push(['Hidden toys', `${run.toys} / ${toys.length}`, `+${run.toys * TOY}`], ['Crashes', String(run.crashes), run.crashes ? `−${run.crashes * CRASH}` : '0']);
     if (run.losses) rows.push(['Lost and begun again', String(run.losses), `−${run.losses * LOSS}`]);
-    showResults({ place: PLACE.name, ...r, rows, record, cap: CAPS.soft, next: next && { name: next.name, go() {
+    showResults({ place: PLACE.name, ...r, rows, record, cap: CAPS.soft, grow: copilot() && r.stars > 1 ? nextHelp() : null, next: next && { name: next.name, go() {
         const u = new URL(location.href);
         u.searchParams.set('toybox', next.id); u.searchParams.delete('seed'); u.searchParams.delete('draw'); u.searchParams.set('autostart', '');
         offBackGuard(() => location.replace(u.href));

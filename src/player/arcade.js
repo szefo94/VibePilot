@@ -77,15 +77,22 @@ function flyToAim(dt, agility) {
     plane.rotateZ(clamp(d * ARCADE.bankGain, -ARCADE.roll, ARCADE.roll) * flat * dt);
 }
 
-/** Speed and attitude for one simulation step (flight.js moves the plane). */
-export function flyArcade(dt) {
+/**
+ * Speed and attitude for one simulation step (flight.js moves the plane). `pilot`: the co-pilot's hand on it (copilot/fly.js), each
+ * part where it is given: { dir: where to fly, whatever the keys say, speed: in place of the throttle's, turn: × its agility }.
+ */
+export function flyArcade(dt, pilot = null) {
     if (last.distanceToSquared(plane.position) > 400) reset(); // placed somewhere else (a respawn), or back from classic flight
     if (state._edgeTurn) nose(aim); // the edge's autopilot has the plane
     last.copy(plane.position);
     const up = keys.throttleUp ? 1 : _gpAxes.throttleUp, down = up > 0 ? 0 : keys.throttleDown ? 1 : _gpAxes.throttleDown;
-    const speed = ARCADE.cruise + (ARCADE.boost - ARCADE.cruise) * up - (ARCADE.cruise - ARCADE.brake) * down;
+    const speed = pilot?.speed ?? ARCADE.cruise + (ARCADE.boost - ARCADE.cruise) * up - (ARCADE.cruise - ARCADE.brake) * down;
     state.speed += (speed - state.speed) * share(ARCADE.throttleEase, dt);
-    const agility = 1 + ARCADE.brakeTurn * down;
+    const agility = (1 + ARCADE.brakeTurn * down) * (pilot?.turn ?? 1);
+    if (pilot?.dir) {
+        state._mouseMove.x = state._mouseMove.y = 0; byMouse = true; rollKept = 0; aim.copy(pilot.dir);
+        state.pitchRate = state.rollRate = state.yawRate = 0; flyToAim(dt, agility); plane.quaternion.normalize(); return;
+    }
 
     const pitch = input('pitch', key('pitchDown', 'pitchUp') * (settings.invertPitch ? -1 : 1), _gpAxes.pitch, dt);
     const roll = input('roll', key('rollRight', 'rollLeft'), _gpAxes.roll, dt), yaw = input('yaw', key('yawLeft', 'yawRight'), _gpAxes.yaw, dt);

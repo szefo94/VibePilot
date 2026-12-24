@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### The co-pilot: easy steering for one key
+- **A co-pilot flies along** (key G, the start menu, Settings → Controls), for children and for people who rarely play. It finds the way, snaps to the next target and picks the weapon; holding SPACE is enough to finish any Toybox place. Single-player only, and off at first.
+- **Two moods.** Normal is calm: the plane hangs still before its target, and at everything new time stops until a key is pressed. Arcade is quick: it circles its target, and time only slows down for a second.
+- **The key to press is shown near the middle of the screen**, with what it does; corners close in on what is snapped to. On a phone the key is a button.
+- **The tank's barrel and mortar ring snap to the target.** The arrow keys have them back at once, from where they were last steered to; let alone for five seconds they snap again. Any steering key takes the plane over in the same way.
+- **Growing out of it:** after a flight with two stars the results offer to take over the next control: steering, then speed, then all of it.
+- Hits hurt less (35 % in the calm mood, 60 % in the quick one), and the plane's own bullets are a little faster. Stars count as always.
+- For authors of places: `src/player/copilot/mode.js` is the way in; what a stage needs to be told is in `src/toybox/hints/`. `npm run test:copilot` flies every place with SPACE alone.
+
 ### Toybox: The toy shop at night
 - **A new place** (`?toybox=toyshop`, `src/toybox/rooms/toyshop*.js`): an old-fashioned shop with its window on a street in the snow, shelves full of toys and a model railway on a ledge under the ceiling.
 - **Switch the shop on:** a spark runs through each of three neon signs, and the plane has to be at the other end before it. Each sign wakes a part of the shop, the last one the claw machine in the corner. Then the night express wants its two signals green.

@@ -185,7 +185,7 @@ export function keyTable(ctx) {
     const c = ctx !== null && typeof ctx === 'object' ? ctx : {}, key = keyNames(c), pair = (a, b) => `${key(a)} ${key(b)}`;
     const { arcade = false, toybox = false, online = false, mouseSteering = false } = c;
     if (c.vehicle) return [...vehicleRows(c), [key('camera'), 'Camera distance'], [key('radar'), 'Radar range'], [key('dayNight'), 'Day / night'], [key('mute'), 'Sound on / off'],
-        [key('feedback'), 'Say what should change'], [key('keyList'), 'Show / hide this list'], ['Esc', 'Pause, settings, own keys']].map(([keys, what]) => [keys, tr(what)]);
+        [key('copilot'), 'Co-pilot: normal / arcade / off'], [key('feedback'), 'Say what should change'], [key('keyList'), 'Show / hide this list'], ['Esc', 'Pause, settings, own keys']].map(([keys, what]) => [keys, tr(what)]);
     return [
         [pair('pitchUp', 'pitchDown'), 'Nose up / down'],
         [pair('rollLeft', 'rollRight'), arcade ? 'Lean and turn' : 'Roll left / right'],
@@ -206,6 +206,7 @@ export function keyTable(ctx) {
         [key('mute'), 'Sound on / off'],
         !toybox && !online && [key('aceSpawn'), 'Call an ace (Shift: hunt)'],
         !toybox && !online && [key('bossSummon'), 'Summon a boss'],
+        !online && [key('copilot'), 'Co-pilot: normal / arcade / off'],
         !online && [key('flightModel'), arcade ? 'Switch to classic flight' : 'Switch to arcade flight'],
         [key('feedback'), 'Say what should change'], [key('keyList'), 'Show / hide this list'],
         ['Esc', 'Pause, settings, own keys'],

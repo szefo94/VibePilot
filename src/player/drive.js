@@ -20,6 +20,8 @@ import { touchDrive } from '../ui/touch.js';
 import { roomHold, solidWorld } from '../world/solidWorld.js';
 import { plane, planePartBoxes } from './plane.js';
 import { hideJet, sight, vehicle } from './vehicle.js';
+import { copilot } from './copilot/mode.js';
+import { steer, steerTrigger } from './copilot/steer.js';
 
 const MOUSE = 0.0028, PAD_AIM = 0.032, KEY_AIM = [0.034, 0.022], TAP = 0.3, RAMP = 14; // radians per pixel, and per frame at full stick, and at a held arrow, which starts at TAP of it for fine aiming and takes RAMP frames
 const input = { forward: 0, turn: 0, strafe: 0, lift: 0, mouseX: 0, mouseY: 0, byKeys: false, fire: false };
@@ -70,7 +72,9 @@ function bump(v, solids, now) {
 /** One simulated step (player/flight.js). */
 export function drive(dt) {
     const v = vehicle(), sw = solidWorld();
-    v.fly(dt, readInput(v.sticks, dt));
+    readInput(v.sticks, dt);
+    if (copilot()) { steer(dt, v, input); input.fire = steerTrigger(dt, input.fire); } // it presses what the pilot leaves alone
+    v.fly(dt, input);
     if (sw && !roomHold()) {
         const { edge } = sw.arena, p = plane.position;
         if (v.contact) v.contact(sw.solids, dt, sw.now()); else bump(v, sw.solids, sw.now());
