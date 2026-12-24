@@ -43,6 +43,8 @@ function build() {
 const boat = {
     id: 'boat', name: 'Motor boat', sticks: 'drive', points: [[0, 4, 12, 6.4], [0, 4, 0, 8], [0, 4, -12, 7.6]],
     velocity: null, rev: 0, materials: [], mesh: build,
+    /** How high its middle is there, or null where it cannot be (player/copilot/steer.js). */
+    rideAt: (x, z) => (sea.shore && sea.shore(_w.set(x, 0, z), 13, { x: 0, z: 0 }) > 0 ? null : sea.level(x, z) + 17),
     place(position, way) { heading = way; aim.yaw = aim.pitch = 0; spin = dip = roll = drift.x = drift.z = 0; position.y = sea.level(position.x, position.z); },
     fly(dt, input) {
         const v = boat.velocity, q = plane.position; t += dt;

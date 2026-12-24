@@ -16,6 +16,8 @@ import { tr } from '../core/i18n.js';
 import { respawnHere } from './gameOver.js';
 import { state } from '../state.js';
 import { DEBUG_PARAMS } from '../debug/params.js';
+import { ONLINE } from '../player/online.js';
+import { nextCopilot } from '../player/copilot/mode.js';
 import { motionQuery, onSettingChange, reducedMotion, savedSetting, setSetting, settings } from '../core/settings.js';
 import { _steerCursorEl, gameOverElement, pausedElement } from '../ui/dom.js';
 import { _deathGraphEl } from '../ui/debrief.js';
@@ -231,10 +233,14 @@ function applyMotionClasses() {
 motionQuery?.addEventListener?.('change', applyMotionClasses); // the system's preference changed while the page is open
 // Start-menu difficulty toggle mirrors Settings → Difficulty (Freaky mode is the start menu's Plot mode: ui/startFlow.js)
 const syncDifficultyToggle = () => document.querySelectorAll('[data-action="difficulty"]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.value === settings.difficulty)));
+/** The start menu's co-pilot button says what is chosen. */
+const COPILOT_NAMES = { off: 'Co-pilot: off', normal: 'Co-pilot: normal', arcade: 'Co-pilot: arcade' };
+function syncCopilot() { for (const b of document.querySelectorAll('[data-action="copilot"]')) { b.textContent = tr(COPILOT_NAMES[savedSetting('copilot')]); b.setAttribute('aria-pressed', String(savedSetting('copilot') !== 'off')); b.hidden = ONLINE; } }
 onSettingChange(key => {
     if (key === 'showReferencePanels') applyReferencePanels();
     if (key === 'reducedMotion') applyMotionClasses();
     if (key === 'difficulty') syncDifficultyToggle();
+    if (key === 'copilot' || key === 'language') syncCopilot();
     if (key === 'mouseSteering') refresh();
     if (!settingsDialog.hidden) syncSettingsForm();
 });
@@ -252,6 +258,7 @@ document.addEventListener('click', e => {
     else if (action === 'hangar') openHangar();
     else if (action === 'close-settings') closeSettings();
     else if (action === 'difficulty') setSetting('difficulty', button.dataset.value);
+    else if (action === 'copilot') nextCopilot();
     else if (action === 'touch-preset') switchTouchPreset(button.dataset.value);
 });
 /** Move focus through the open menu's controls (D-pad or stick up / down); with nothing focused, to the first or the last one. */
@@ -323,6 +330,7 @@ export function menuStart() {
 applyReferencePanels();
 applyMotionClasses(); // at module load, before the first frame: a stored On never shows a pulse first
 syncDifficultyToggle();
+syncCopilot();
 syncPresetSwitch();
 // The Hangar opens once the world exists (03-06 builds its plane preview then)
 onHook('worldReady', () => document.querySelectorAll('[data-action="hangar"]').forEach(b => { b.disabled = false; }));

@@ -23,7 +23,7 @@ guard('keymapDefaultsMatchToday', () => {
         pitchUp: 'ArrowUp', pitchDown: 'ArrowDown', rollLeft: 'ArrowLeft', rollRight: 'ArrowRight',
         yawLeft: 'KeyA', yawRight: 'KeyD', throttleUp: 'KeyW', throttleDown: 'KeyS', fire: 'Space',
         missile: 'KeyR', bomb: 'KeyE', flares: 'KeyQ', napalm: 'KeyX', laser: 'KeyF',
-        dayNight: 'KeyT', mute: 'KeyV', aceSpawn: 'KeyH', bossSummon: 'KeyK', camera: 'KeyZ', radar: 'KeyO', flightModel: 'KeyY', keyList: 'KeyL', feedback: 'KeyU', fullHud: 'Digit0',
+        dayNight: 'KeyT', mute: 'KeyV', aceSpawn: 'KeyH', bossSummon: 'KeyK', camera: 'KeyZ', radar: 'KeyO', flightModel: 'KeyY', copilot: 'KeyG', keyList: 'KeyL', feedback: 'KeyU', fullHud: 'Digit0',
     };
     const got = Object.fromEntries(C.ACTIONS.map(a => [a, C.DEFAULT_BINDINGS[a].join()]));
     check('keymapDefaultsMatchToday', same(got, today) && C.ACTIONS.length === 24 && same(Object.keys(C.DEFAULT_BINDINGS), C.ACTIONS)
@@ -36,12 +36,12 @@ guard('keymapNoDefaultConflicts', () => {
 guard('keymapConflicts', () => {
     const shared = K.conflicts(bindings({ fire: ['KeyJ'], missile: ['KeyJ'] }));
     const debug = K.conflicts(bindings({ bomb: ['KeyB'] }));
-    const both = K.conflicts(bindings({ bomb: ['KeyE', 'KeyP'], laser: ['KeyP'], fire: ['Space', 'KeyG'], missile: ['KeyG'] }));
+    const both = K.conflicts(bindings({ bomb: ['KeyE', 'KeyP'], laser: ['KeyP'], fire: ['Space', 'KeyJ'], missile: ['KeyJ'] }));
     const second = K.conflicts(bindings({ fire: ['Space', 'KeyR'] })); // a second slot on another action's first key
     const debugCodes = [...K.DEBUG_CODES].sort().join();
     const ok = same(shared, [{ code: 'KeyJ', actions: ['fire', 'missile'], debug: false }])
         && same(debug, [{ code: 'KeyB', actions: ['bomb'], debug: true }])
-        && same(both, [{ code: 'KeyG', actions: ['fire', 'missile'], debug: false }, { code: 'KeyP', actions: ['bomb', 'laser'], debug: true }])
+        && same(both, [{ code: 'KeyJ', actions: ['fire', 'missile'], debug: false }, { code: 'KeyP', actions: ['bomb', 'laser'], debug: true }])
         && same(second, [{ code: 'KeyR', actions: ['fire', 'missile'], debug: false }])
         && debugCodes === 'KeyB,KeyC,KeyI,KeyM,KeyN,KeyP'
         && same(K.conflicts(null), []) && same(K.conflicts({ fire: 'KeyJ', missile: 7 }), []); // nothing usable: nothing flagged
@@ -72,7 +72,7 @@ guard('keymapCodeOf', () => {
     // WR-04: a keyboard whose events carry no code binds by the printed key, so the default keys still fly
     const ev = (key, code) => ({ key, code });
     const defaults = C.ACTIONS.flatMap(a => C.DEFAULT_BINDINGS[a]);
-    const printed = { KeyA: 'a', KeyD: 'D', KeyW: 'w', KeyS: 's', KeyR: 'r', KeyE: 'e', KeyQ: 'q', KeyX: 'x', KeyF: 'f', KeyT: 't', KeyV: 'v', KeyH: 'h', KeyK: 'k', KeyZ: 'z', KeyO: 'o', KeyY: 'y', KeyL: 'l', KeyU: 'u', Digit0: '0', Space: ' ', ArrowUp: 'ArrowUp', ArrowDown: 'ArrowDown', ArrowLeft: 'ArrowLeft', ArrowRight: 'ArrowRight' };
+    const printed = { KeyA: 'a', KeyD: 'D', KeyW: 'w', KeyS: 's', KeyR: 'r', KeyE: 'e', KeyQ: 'q', KeyX: 'x', KeyF: 'f', KeyT: 't', KeyV: 'v', KeyH: 'h', KeyK: 'k', KeyZ: 'z', KeyO: 'o', KeyY: 'y', KeyL: 'l', KeyU: 'u', KeyG: 'g', Digit0: '0', Space: ' ', ArrowUp: 'ArrowUp', ArrowDown: 'ArrowDown', ArrowLeft: 'ArrowLeft', ArrowRight: 'ArrowRight' };
     const ok = same(Object.keys(printed).sort(), [...new Set(defaults)].sort()) // every default key is covered by this table
         && Object.entries(printed).every(([code, key]) => K.codeOf(ev(key, '')) === code && K.codeOf(ev(key, 'Unidentified')) === code)
         && K.codeOf(ev('a', 'KeyQ')) === 'KeyQ' && K.codeOf(ev('q', 'KeyA')) === 'KeyA'            // a code that is there wins (AZERTY)

@@ -27,6 +27,8 @@ import { airUnits, bullets } from '../../entities/registry.js';
 import { losFrom } from '../../sim/planeContact.js';
 import { state } from '../../state.js';
 import { solidWorld } from '../../world/solidWorld.js';
+import { copilot } from '../copilot/mode.js';
+import { snapPoint } from '../copilot/plan.js';
 import { plane } from '../plane.js';
 import { TANK, ahead, bounce, bump, drive, lob, newDrive, springOff } from './tankDrive.js';
 import { MUZZLE, RUDY, TUBE, bigShell, mineModel, shellBall, tankModel } from './tankModel.js';
@@ -70,7 +72,28 @@ function muzzle(o, d) {
  * Until then, and after ALONE frames of driving on without a hand on it, it goes after the nearest thing worth a shell, else ahead.
  */
 const ALONE = 240, WAKE = 0.035; // WAKE: a real movement of the mouse, not a knock
+/**
+ * With the co-pilot (player/copilot) turret and mortar ring snap to its target. The arrows, the mouse or the right stick have them
+ * back at once: they return to where the pilot last put them and go on from there. REST frames after his hand has gone they snap again;
+ * after FORGET frames his place is forgotten, and he would take over from where they point.
+ */
+const REST = 45, FORGET = 300, own = { yaw: 0, reach: 200 };
+let snapped = false, free = Infinity;
+function snapTurret(input, dt) {
+    const mx = input.mouseX, my = input.mouseY; knock = knock * Math.pow(0.9, dt) + Math.hypot(mx, my);
+    if (input.byKeys || knock > WAKE) {
+        if (snapped || free > FORGET) { if (free > FORGET) { own.yaw = turretYaw; own.reach = reach; } snapped = false; }
+        free = 0; own.yaw = wrap(own.yaw - mx); own.reach = clamp(own.reach * Math.exp(my * 1.6), MORTAR.near, MORTAR.far);
+    } else free += dt;
+    const at = free > REST ? snapPoint() : null; let far = own.reach; still = free > REST ? 999 : 0;
+    if (at) { snapped = true; aimYaw = Math.atan2(at.x - t.x, at.z - t.z); far = clamp(Math.hypot(at.x - t.x, at.z - t.z), MORTAR.near, MORTAR.far); }
+    else if (free > FORGET) aimYaw = t.heading; else { snapped = false; aimYaw = own.yaw; }
+    reach += (far - reach) * ease(0.2, dt); turretYaw = wrap(turretYaw + clamp(wrap(aimYaw - turretYaw), -0.075 * dt, 0.075 * dt));
+    let up = 0; if (at) up = clamp(Math.atan2(at.y - (t.y + 22), Math.hypot(at.x - t.x, at.z - t.z)), -0.14, 0.8);
+    tip += (up - tip) * ease(0.2, dt); locked = null;
+}
 function steerTurret(input, dt) {
+    if (copilot()) { snapTurret(input, dt); return; }
     let mx = input.mouseX, my = input.mouseY;
     if (still > ALONE && !input.byKeys && (knock = knock * Math.pow(0.9, dt) + Math.hypot(mx, my)) < WAKE) mx = my = 0;
     if (mx || my) {
@@ -226,17 +249,21 @@ const rammed = new WeakMap(); // when each was last run into
 export const tank = {
     id: 'tank', name: 'Wind-up tank', sticks: 'drive', points: [[0, 0, 11, 14], [0, 0, -11, 14], [0, 10, 0, 10]], velocity: new THREE.Vector3(), rev: 0, materials: [],
     mesh() { if (!model) { model = tankModel(RUDY); model.root.position.y = -RIDE; model.root.traverse(o => { if (o.material?.emissive && !tank.materials.includes(o.material)) tank.materials.push(o.material); }); } return model.root; },
-    get drive() { return t; }, get turret() { return turretYaw; }, get reach() { return reach; }, get locked() { return locked; }, mines, shells, lobbed,
+    get drive() { return t; }, get turret() { return turretYaw; },     /** How high its body is there, or null where it cannot climb to (player/copilot/steer.js). */
+    rideAt(x, z) { const y = ground(x, z, t.y + 13); return Math.abs(y - t.y) > 14 ? null : y + 31; },
+    get reach() { return reach; }, get snapped() { return snapped; },
+    /** Where the pilot last had it pointed, while that is remembered (player/copilot/steer.js). */
+    get ownAim() { return free < FORGET ? own.yaw : null; }, get locked() { return locked; }, mines, shells, lobbed,
     /** For the tests and the scripted driver: point the turret as the mouse would. */
     aimAt(yaw, distance = reach) { aimYaw = wrap(yaw); reach = clamp(distance, MORTAR.near, MORTAR.far); still = 0; },
     place(position, heading) {
         Object.assign(t, newDrive(position.x, ground(position.x, position.z, position.y + TANK.step), position.z, heading));
-        aimYaw = turretYaw = eyeYaw = heading; knock = 0; tip = lean = nod = kick = 0; locked = null; still = 999; snap = true; tank.velocity.set(0, 0, 0); pose(1);
+        aimYaw = turretYaw = eyeYaw = heading; knock = 0; tip = lean = nod = kick = 0; locked = null; still = 999; free = Infinity; snapped = false; snap = true; tank.velocity.set(0, 0, 0); pose(1);
     },
     fly(dt, input) {
         wait = Math.max(0, wait - dt); const S = solidWorld()?.solids;
         steerTurret(input, dt); turning.forward = input.forward; turning.turn = -input.turn;
-        const was = t.heading; drive(t, turning, dt, world); const by = t.heading - was; aimYaw = wrap(aimYaw + by); turretYaw = wrap(turretYaw + by); eyeYaw = wrap(eyeYaw + by); // it rides on the hull
+        const was = t.heading; drive(t, turning, dt, world); const by = t.heading - was; aimYaw = wrap(aimYaw + by); turretYaw = wrap(turretYaw + by); own.yaw = wrap(own.yaw + by); eyeYaw = wrap(eyeYaw + by); // it rides on the hull
         eyeYaw = wrap(eyeYaw + wrap((still > ALONE ? t.heading + 0.35 * wrap(aimYaw - t.heading) : aimYaw) - eyeYaw) * ease(0.16, dt)); // by itself it does not drag the view along
         if (t.landed > 0.5) { smoke(_o.set(t.x, t.y + 3, t.z), 8, 40); addShake(0.12); _playKeyClick(); }
         bounceShells(S); stepLobbed(dt, S); stepMines(dt); pose(dt); settle(dt, input);

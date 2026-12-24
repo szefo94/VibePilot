@@ -10,6 +10,7 @@
  */
 import { localize, tr } from '../core/i18n.js';
 import { camera } from '../core/scene.js';
+import { setSetting } from '../core/settings.js';
 import { plane } from '../player/plane.js';
 import { STARS } from './score.js';
 
@@ -78,9 +79,11 @@ export function banner(title, sub = '') {
     clearTimeout(bannerTimer); bannerTimer = setTimeout(() => bannerEl.classList.remove('on'), 2600);
 }
 
-/** r: { place, stars, points, seconds, rows: [[label, detail, points]], record, starsUp, best, next: { name, go } | null,
+/** What the pilot can take over from the co-pilot next (player/copilot/mode.js): the offer after a good flight. */
+const GROW = { steer: ['Well flown! Will you steer yourself next time?', 'Yes, I steer'], speed: ['Well flown! Will you mind the speed, too?', 'Yes, I fly'], off: ['You hardly need the co-pilot any more. Alone next time?', 'Yes, alone'] };
+/** r: { place, stars, points, seconds, rows: [[label, detail, points]], record, starsUp, best, next: { name, go } | null, grow: 'steer' | 'speed' | 'off' | null,
  *  story: { title, text, lines: [[who, what]] }: a chapter of the story, told above the figures, which fold away } */
-export function showResults({ place, stars, points, seconds, rows, record, next, cap, story }) {
+export function showResults({ place, stars, points, seconds, rows, record, next, cap, story, grow }) {
     const el = make('toybox-results', `
         <h2 id="toybox-results-title"></h2>
         <div class="tb-final" role="img" aria-label="${stars} of 3 stars">${[0, 1, 2].map(i => `<i class="${i < stars ? 'on' : ''}" style="--i:${i}">★</i>`).join('')}</div>
@@ -88,6 +91,7 @@ export function showResults({ place, stars, points, seconds, rows, record, next,
         <div class="tb-story" hidden><dl></dl><p></p></div>
         <table><tbody></tbody></table>
         <p class="menu-hint"></p>
+        <div class="menu-buttons menu-row tb-grow" hidden><span></span><button type="button"></button></div>
         <div class="menu-buttons menu-row">
             <button type="button" class="tb-next" hidden></button>
             <button type="button" data-action="restart">Fly it again</button>
@@ -108,6 +112,10 @@ export function showResults({ place, stars, points, seconds, rows, record, next,
         row.forEach(v => { line.insertCell().textContent = tr(v); });
     }
     el.querySelector('.menu-hint').textContent = stars === 3 ? tr('All three stars!') : tr`${stars === 1 ? tr`★★ from ${STARS.two}` : tr`★★★ from ${STARS.three}`} points · ★★★ only within ${clock(cap)}`;
+    if (grow) {
+        const box = el.querySelector('.tb-grow'), [ask, yes] = GROW[grow], button = box.querySelector('button'); box.hidden = false; box.querySelector('span').textContent = tr(ask); button.textContent = tr(yes);
+        button.addEventListener('click', () => { if (grow === 'off') { setSetting('copilot', 'off'); setSetting('copilotHelp', 'all'); } else setSetting('copilotHelp', grow); box.querySelector('span').textContent = tr('Agreed. Settings → Controls takes it back'); button.hidden = true; el.querySelector('[data-action="restart"]').focus(); });
+    }
     const nextBtn = el.querySelector('.tb-next');
     if (next) { nextBtn.hidden = false; nextBtn.textContent = story ? tr`Through the hidden way: ${next.name}` : tr`Next: ${next.name}`; nextBtn.addEventListener('click', next.go); }
     (next && (story || stars > 1) ? nextBtn : el.querySelector('[data-action="restart"]')).focus();

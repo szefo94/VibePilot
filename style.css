@@ -1412,3 +1412,39 @@ body.touch.hud-no-radar:not(.boss-up) #quest-comms { left: max(8px, env(safe-are
 .settings-note { margin: 6px 0 0; font-size: 12px; opacity: 0.75; }
 .settings-group small { opacity: 0.7; }
 body.touch #settings-dialog .settings-group .not-touch { display: none; } /* a phone's weapon buttons carry their rounds */
+
+/* The co-pilot (ui/copilotHud.js): the key to press, just under the middle of the screen */
+#copilot-hud { position: fixed; left: 50%; top: 62%; transform: translateX(-50%); z-index: 112; display: flex; flex-direction: column; align-items: center; gap: 7px; pointer-events: none;
+    color: #fff6df; font: 700 15px/1.25 'Share Tech Mono', 'Courier New', monospace; text-align: center; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9); }
+#copilot-hud[hidden], #copilot-hud [hidden], #copilot-lock[hidden], body.menu-open #copilot-hud, body.menu-open #copilot-lock { display: none; }
+#copilot-hud kbd { font: inherit; box-sizing: border-box; min-width: 1.9em; padding: 2px 9px 3px; color: #1b2a2e; text-shadow: none; background: #fff6df; border-radius: 7px; box-shadow: 0 3px 0 #a99f86, 0 4px 8px rgba(0, 0, 0, 0.5); }
+#copilot-hud .cp-big { display: flex; align-items: center; gap: 12px; padding: 8px 18px 10px 12px; font-size: 24px; background: rgba(6, 26, 34, 0.72); border: 2px solid rgba(255, 210, 58, 0.55); border-radius: 14px; }
+#copilot-hud .cp-big.go { border-color: #ffd23a; animation: cp-beat 0.9s ease-in-out infinite; }
+#copilot-hud .cp-big.calm { opacity: 0.62; font-size: 18px; }
+#copilot-hud .cp-big.down kbd { transform: translateY(3px); box-shadow: 0 0 0 #a99f86; }
+#copilot-hud .cp-row { display: flex; gap: 8px; }
+#copilot-hud .cp-small { display: flex; align-items: center; gap: 7px; padding: 4px 10px 5px 6px; background: rgba(6, 26, 34, 0.55); border-radius: 9px; font-size: 14px; }
+#copilot-hud .cp-who { font-size: 12px; font-weight: 400; opacity: 0.8; }
+#copilot-hud .cp-card { display: flex; flex-direction: column; gap: 4px; max-width: min(560px, 74vw); padding: 12px 22px 13px; background: rgba(6, 26, 34, 0.86); border: 1px solid rgba(255, 210, 58, 0.45); border-radius: 14px; font-weight: 400; }
+#copilot-hud .cp-card b { font: 900 clamp(18px, 2.4vw, 28px) 'Orbitron', 'Share Tech Mono', sans-serif; color: #ffd23a; }
+#copilot-hud .cp-card span:empty { display: none; }
+#copilot-hud.halt { top: 52%; }
+.tb-grow { align-items: center; color: #ffd23a; } .tb-grow[hidden] { display: none; }
+body.copilot-halt #toybox-banner { opacity: 0; } /* (the card says the same) */
+body.copilot-halt .congrats-banner { top: 30%; }
+body.copilot #first-flight-hint:not(.pinned) { display: none; }
+#copilot-lock { position: fixed; left: 0; top: 0; z-index: 100; pointer-events: none; }
+#copilot-lock i { position: absolute; width: 32%; height: 32%; border: 0 solid #ffd23a; filter: drop-shadow(0 0 3px rgba(0, 0, 0, 0.8)); }
+#copilot-lock i:nth-child(1) { left: 0; top: 0; border-width: 3px 0 0 3px; } #copilot-lock i:nth-child(2) { right: 0; top: 0; border-width: 3px 3px 0 0; }
+#copilot-lock i:nth-child(3) { left: 0; bottom: 0; border-width: 0 0 3px 3px; } #copilot-lock i:nth-child(4) { right: 0; bottom: 0; border-width: 0 3px 3px 0; }
+#copilot-lock.snap i { animation: cp-snap 0.24s cubic-bezier(0.2, 1.4, 0.4, 1); }
+@keyframes cp-beat { 50% { transform: scale(1.06); box-shadow: 0 0 18px rgba(255, 210, 58, 0.6); } }
+@keyframes cp-snap { from { scale: 2.6; opacity: 0; } }
+body.reduced-motion #copilot-hud .cp-big.go, body.reduced-motion #copilot-lock.snap i { animation: none; }
+body.touch #copilot-hud { top: 56%; font-size: 12px; gap: 5px; }
+body.touch #copilot-hud .cp-big { pointer-events: auto; touch-action: none; padding: 9px 18px 10px 12px; font-size: 19px; }
+body.touch #copilot-hud .cp-big.calm { font-size: 15px; }
+body.touch #copilot-hud .cp-small, body.touch #copilot-hud .cp-card { pointer-events: auto; touch-action: none; }
+body.touch #copilot-hud .cp-small { font-size: 12px; padding: 7px 10px; }
+body.touch #copilot-hud .cp-card { max-width: min(300px, 40vw); padding: 7px 14px 8px; }
+body.touch #copilot-hud.halt { top: 38%; }

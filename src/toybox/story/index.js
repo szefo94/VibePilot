@@ -20,6 +20,7 @@ import { groundLevel } from '../../config.js';
 import { tr } from '../../core/i18n.js';
 import { GLOW, emit, sparkle } from '../../effects/particles.js';
 import { offBackGuard } from '../../game/session.js';
+import { copilot } from '../../player/copilot/mode.js';
 import { plane } from '../../player/plane.js';
 import { state } from '../../state.js';
 import { radioStory } from '../../ui/questHud.js';
@@ -68,7 +69,7 @@ export function storyOf(place) {
             const main = ways[0], teeth = new Set(pieces().map(k => PIECES[k].note).filter(n => n !== undefined));
             let t = 0, mote = 0, glint = 0, heard = null, far = 1, outside = false;
             const tune = musicBox(playNote, { teeth, to: SNAPS_AT, vol: () => (heard ? (heard.main ? 0.12 : 0.1) + 0.7 * (1 - far) ** 1.6 : 0) });
-            const dist = w => w.at.distanceTo(plane.position), points = () => t > (known ? KNOWN_S : POINT_S);
+            const dist = w => w.at.distanceTo(plane.position), points = () => t > (known || copilot() ? KNOWN_S : POINT_S); // (the co-pilot flies where the pointer is)
             return {
                 ways, get heard() { return heard; }, title: 'Find the way out', clue: chapter.clues[main.to],
                 step(dt, s) {

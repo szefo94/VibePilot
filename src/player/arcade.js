@@ -97,12 +97,19 @@ export function readPilot(dt) {
     return wish;
 }
 
-/** Speed and attitude for one simulation step (flight.js moves the plane). */
-export function flyArcade(dt) {
+/**
+ * Speed and attitude for one simulation step (flight.js moves the plane). `pilot`: the co-pilot's hand on it (copilot/fly.js), each
+ * part where it is given: { dir: where to fly, whatever the keys say, speed: in place of the throttle's, turn: × its agility }.
+ */
+export function flyArcade(dt, pilot = null) {
     const { up, down, pitch, roll, yaw } = readPilot(dt);
-    const speed = ARCADE.cruise + (ARCADE.boost - ARCADE.cruise) * up - (ARCADE.cruise - ARCADE.brake) * down;
+    const speed = pilot?.speed ?? ARCADE.cruise + (ARCADE.boost - ARCADE.cruise) * up - (ARCADE.cruise - ARCADE.brake) * down;
     state.speed += (speed - state.speed) * share(ARCADE.throttleEase, dt);
-    const agility = 1 + ARCADE.brakeTurn * down;
+    const agility = (1 + ARCADE.brakeTurn * down) * (pilot?.turn ?? 1);
+    if (pilot?.dir) {
+        state._mouseMove.x = state._mouseMove.y = 0; byMouse = true; rollKept = 0; aim.copy(pilot.dir);
+        state.pitchRate = state.rollRate = state.yawRate = 0; flyToAim(dt, agility); plane.quaternion.normalize(); return;
+    }
 
     if (roll) rollKept = ARCADE.rollKeep;
     const k = share(ARCADE.respond, dt);

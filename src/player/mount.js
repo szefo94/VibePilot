@@ -87,6 +87,15 @@ export function flyMount(dt) {
     blown.set(0, 0, 0); air?.(p, blown);
 }
 
+/** The wings alone, while the co-pilot flies the beast (copilot/fly.js): they beat, harder when it climbs or stands in the air. */
+export function beatAlong(dt) {
+    const f = flightNumbers(), rise = Math.asin(clamp(_v.set(0, 0, 1).applyQuaternion(plane.quaternion).y, -1, 1)), slow = 1 - smooth(0.1, 0.5, state.speed);
+    wings.flare += (slow - wings.flare) * share(0.09, dt); wings.effort += (Math.max(0.35, slow, Math.sin(rise)) - wings.effort) * share(0.07, dt);
+    wings.spread += (0 - wings.spread) * share(0.06, dt); wings.wide += (0.4 + 0.6 * wings.effort - wings.wide) * share(0.1, dt); wings.yaw = wings.rise = 0;
+    wings.lean = _e.setFromQuaternion(plane.quaternion).z; wings.phase += dt / 60 * (f.rest + (f.pace - f.rest) * wings.effort); wings.stroke = Math.sin(wings.phase + 0.45 * Math.sin(wings.phase));
+    push.set(0, 0, 0); sinking = 0; blown.set(0, 0, 0);
+}
+
 /** What moves the beast besides its own way forward, into `out`. */
 export const drift = out => out.copy(blown).add(push).setY(blown.y + push.y - sinking);
 /** Is a wall met this way (normal n) only brushed? Judged by the beast's own speed, whatever the wind does. */

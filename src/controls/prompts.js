@@ -187,7 +187,7 @@ export function keyTable(ctx) {
     const c = ctx !== null && typeof ctx === 'object' ? ctx : {}, key = keyNames(c), pair = (a, b) => `${key(a)} ${key(b)}`;
     const { arcade = false, toybox = false, online = false, mouseSteering = false, mount = false, names = {} } = c, word = name => { const w = tr(name).toLowerCase(); return w.charAt(0).toUpperCase() + w.slice(1); };
     if (c.vehicle) return [...vehicleRows(c), [key('camera'), 'Camera distance'], [key('radar'), 'Radar range'], [key('dayNight'), 'Day / night'], [key('mute'), 'Sound on / off'],
-        [key('fullHud'), 'All panels / clean screen'], [key('feedback'), 'Say what should change'], [key('keyList'), 'Show / hide this list'], ['Esc', 'Pause, settings, own keys']].map(([keys, what]) => [keys, tr(what)]);
+        [key('fullHud'), 'All panels / clean screen'], [key('copilot'), 'Co-pilot: normal / arcade / off'], [key('feedback'), 'Say what should change'], [key('keyList'), 'Show / hide this list'], ['Esc', 'Pause, settings, own keys']].map(([keys, what]) => [keys, tr(what)]);
     return [
         [pair('pitchUp', 'pitchDown'), mount ? 'Climb / dive' : 'Nose up / down'],
         [pair('rollLeft', 'rollRight'), mount ? 'Throw it on its side: a tight turn' : arcade ? 'Lean and turn' : 'Roll left / right'],
@@ -209,6 +209,7 @@ export function keyTable(ctx) {
         [key('fullHud'), 'All panels / clean screen'],
         !toybox && !online && [key('aceSpawn'), 'Call an ace (Shift: hunt)'],
         !toybox && !online && [key('bossSummon'), 'Summon a boss'],
+        !online && [key('copilot'), 'Co-pilot: normal / arcade / off'],
         !online && !mount && [key('flightModel'), arcade ? 'Switch to classic flight' : 'Switch to arcade flight'],
         [key('feedback'), 'Say what should change'], [key('keyList'), 'Show / hide this list'],
         ['Esc', 'Pause, settings, own keys'],
