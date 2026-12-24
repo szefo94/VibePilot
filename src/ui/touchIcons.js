@@ -16,6 +16,11 @@ const ICONS = {
     TORP: '<path d="M2 12c3-4 6-4 9-4h7v8h-7c-3 0-6 0-9-4zM18 8l4-3v14l-4-3"/>',
     SHRIEK: '<path d="M4 9v6l6 1V8zM13 8.500a5 5 0 0 1 0 7M16 5.500a9 9 0 0 1 0 13M19 3a13 13 0 0 1 0 18"/>',
     SONAR: '<circle cx="12" cy="12" r="2"/><path d="M7.5 16.500a6.4 6.4 0 0 1 0-9M16.5 7.500a6.4 6.4 0 0 1 0 9M4 20a11 11 0 0 1 0-16M20 4a11 11 0 0 1 0 16"/>',
+    HORN: '<path d="M3 10v4h4l9 5V5l-9 5zM19 9a4 4 0 0 1 0 6"/>',
+    PLOUGH: '<path d="M2 6h20M6 6v6c0 4 2 6 6 7-1-3-1-5-1-7V6M15 6v5c0 3 2 5 5 6-1-3-1-4-1-6V6"/>',
+    UNLOAD: '<path d="M3 5h11l5 4M19 9v2M19 14v1M17 17h4M3 5v5M4 21h16l-2-4H6z"/>',
+    BUCKET: '<path d="M3 5l8 4 3 4M14 9v11h8c-1-5-3-9-8-11zM16 20v2M19 20v2"/>',
+    TURBO: '<path d="m4 5 7 7-7 7M12 5l7 7-7 7"/>',
     DROP: '<path d="M12 2v7M12 9a3.5 3.5 0 1 1-3.5 3.500M5 19l7 3 7-3"/>',
 };
 ICONS.ROCKET = ICONS.MSL;

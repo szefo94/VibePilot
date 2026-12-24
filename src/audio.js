@@ -156,6 +156,24 @@ const TANK = {
 };
 export function _playTank(kind) { counted(`tank.${kind}`); play(t => TANK[kind](t, fxRange(0.93, 1.07))); }
 
+/** The farm (player/vehicles/farm.js, toybox/rooms/field*.js): three horns, and what goes on in a field. */
+const honk = (t, notes, end) => { let last; for (const f of notes) { burst(t, 'bandpass', f * 3, f * 3, 6, 0.05, end); last = sweep(t, 'sawtooth', f, f * 0.985, end, 0.07, end); } return last; };
+const FARM = {
+    'horn.tractor': t => { honk(t, [392, 494], 0.12); return honk(t + 0.17, [392, 494], 0.24); },
+    'horn.combine': t => honk(t, [147, 185, 220], 0.55),
+    'horn.loader': t => { honk(t, [622], 0.08); return honk(t + 0.12, [622], 0.1); },
+    tool: (t, k) => { burst(t, 'bandpass', 700 * k, 260, 2, 0.24, 0.12); return sweep(t, 'triangle', 150 * k, 90, 0.12, 0.16, 0.16); },
+    turbo: (t, k) => { burst(t, 'bandpass', 300, 2400 * k, 1.2, 0.18, 0.7); return sweep(t, 'sawtooth', 60 * k, 130, 0.5, 0.1, 0.7); },
+    snort: (t, k) => { burst(t, 'bandpass', 420 * k, 240, 3, 0.4, 0.16); return burst(t + 0.2, 'bandpass', 380 * k, 200, 3, 0.45, 0.22); },
+    squeak: (t, k) => { sweep(t, 'sine', 900 * k, 1500 * k, 0.07, 0.14, 0.09); return sweep(t + 0.1, 'sine', 1300 * k, 800 * k, 0.1, 0.12, 0.13); },
+    slurp: (t, k) => { burst(t, 'lowpass', 300 * k, 1500, 3, 0.3, 0.3); return sweep(t + 0.24, 'sine', 180 * k, 520 * k, 0.06, 0.3, 0.1); },
+    creak: (t, k) => { sweep(t, 'sawtooth', 92 * k, 124 * k, 0.24, 0.07, 0.3); return burst(t, 'bandpass', 700 * k, 1100 * k, 9, 0.16, 0.3); },
+    snap: (t, k) => { burst(t, 'highpass', 1600 * k, 900, 0.7, 0.3, 0.05); return sweep(t, 'triangle', 420 * k, 110, 0.07, 0.24, 0.12); },
+    pop: (t, k) => { burst(t, 'lowpass', 900, 90, 0.7, 0.5, 0.4); return sweep(t, 'sine', 130 * k, 640 * k, 0.12, 0.42, 0.18); },
+    pour: (t, k) => burst(t, 'bandpass', 3200 * k, 2600 * k, 0.8, 0.06, 0.2),
+};
+export function _playFarm(kind) { counted(`farm.${kind}`); play(t => FARM[kind](t, fxRange(0.94, 1.06))); }
+
 export function _playKeyClick() {
     play(t => {
         const src = noiseSource(0.04, 8);
