@@ -21,9 +21,14 @@ const MINIMAP_HALF_R_SQ = (MINIMAP_SIZE / 2) * (MINIMAP_SIZE / 2); // §2.7 squa
 // --- Static minimap rings — rendered once onto offscreen canvas, composited each frame (§3.4) ---
 const _ringsCanvas = document.createElement('canvas');
 _ringsCanvas.width = MINIMAP_SIZE; _ringsCanvas.height = MINIMAP_SIZE;
-{ const rc = _ringsCanvas.getContext('2d'), cx = MINIMAP_SIZE / 2, maxR = MINIMAP_SIZE / 2;
-  rc.lineWidth = 1;
-  [0.33, 0.66, 1.0].forEach(f => { rc.strokeStyle = `rgba(0,210,90,${f === 1.0 ? 0.25 : 0.12})`; rc.beginPath(); rc.arc(cx, cx, maxR * f, 0, Math.PI * 2); rc.stroke(); }); }
+let radarInk = '0,255,90'; // r,g,b of the sweep and the rings; a skin may bring its own (toybox/skins)
+export function setRadarInk(ink) { radarInk = ink; drawRings(ink); }
+function drawRings(ink) {
+    const rc = _ringsCanvas.getContext('2d'), cx = MINIMAP_SIZE / 2, maxR = MINIMAP_SIZE / 2;
+    rc.clearRect(0, 0, MINIMAP_SIZE, MINIMAP_SIZE); rc.lineWidth = 1;
+    [0.33, 0.66, 1.0].forEach(f => { rc.strokeStyle = `rgba(${ink},${f === 1.0 ? 0.25 : 0.12})`; rc.beginPath(); rc.arc(cx, cx, maxR * f, 0, Math.PI * 2); rc.stroke(); });
+}
+drawRings('0,210,90');
 
 // Settings → Radar range (settings.radarRange): how much of the world the minimap shows; "normal" is MINIMAP_VIEW_RANGE
 const RANGE_SCALE = Object.freeze({ near: 0.5, normal: 1, far: 2 });
@@ -84,14 +89,14 @@ export function updateMinimap() {
         minimapCtx.moveTo(cx, cy);
         minimapCtx.arc(cx, cy, maxR, a0, a1);
         minimapCtx.closePath();
-        minimapCtx.fillStyle = `rgba(0,255,90,${0.09 * t * t})`;
+        minimapCtx.fillStyle = `rgba(${radarInk},${0.09 * t * t})`;
         minimapCtx.fill();
     }
     // Sweep line
     minimapCtx.beginPath();
     minimapCtx.moveTo(cx, cy);
     minimapCtx.lineTo(cx + Math.cos(state._radarSweepAngle) * maxR, cy + Math.sin(state._radarSweepAngle) * maxR);
-    minimapCtx.strokeStyle = 'rgba(0,255,90,0.65)';
+    minimapCtx.strokeStyle = `rgba(${radarInk},0.65)`;
     minimapCtx.lineWidth = 1.5;
     minimapCtx.stroke();
     minimapCtx.lineWidth = 1;

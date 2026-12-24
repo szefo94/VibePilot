@@ -8,7 +8,9 @@ import { count, plural } from '../src/lang/plural.js';
 import { PL } from '../src/lang/pl.js';
 import { ARCS } from '../src/game/questData.js';
 import { ALT, POOLS } from '../src/toybox/pools.js';
+import { BRIEFS } from '../src/toybox/briefs.js';
 import { PLACES } from '../src/toybox/catalog.js';
+import { craftName } from '../src/ui/craftIcons.js';
 import { COSMETICS, MEDALS, RANKS } from '../src/career/catalog.js';
 import { MODES, TEAMS } from '../src/net/protocol.js';
 import { keyTable } from '../src/controls/prompts.js';
@@ -44,14 +46,22 @@ const prose = [];
 const NAMES = new Set(['GORGAZON', 'KRAKOTH', 'MAGMAROK', 'TITAN-9', 'VYRMATHRAX', 'PYRRHAX']); // the same in both languages
 check('the whole story is in Polish', prose.length > 150 && !missing(prose).filter(k => !NAMES.has(k)).length, missing(prose));
 check('the Toybox menu is in Polish', !missing(PLACES.flatMap(p => [p.name, p.hint, ...p.steps])).length, missing(PLACES.flatMap(p => [p.name, p.hint, ...p.steps])));
+const briefs = Object.values(BRIEFS).flatMap(b => [b.about, b.foe, ...b.rides.map(craftName)]), modes = [];
+(function walk(n) { // the modes of the start menu: every text handed to mode(…) and online(…)
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) { n.forEach(walk); return; }
+    if (n.type === 'CallExpression' && ['mode', 'online'].includes(n.callee.name)) modes.push(...n.arguments.slice(1).filter(a => a.type === 'Literal').map(a => a.value));
+    for (const k in n) walk(n[k]);
+})(acorn.parse(readFileSync(new URL('../src/ui/startFlow.js', import.meta.url), 'utf8'), { ecmaVersion: 'latest', sourceType: 'module' }));
+check('what the start menu says about the missions is in Polish', briefs.length > 70 && modes.length > 40 && !missing([...briefs, ...modes, 'Goal', 'Against', 'You are in', 'Best']).length, missing([...briefs, ...modes, 'Goal', 'Against', 'You are in', 'Best']));
 // What may be drawn (toybox/pools.js), and the files whose texts all go through tr() where they are shown
-const drawn = [], FILES = ['tasks', 'rivals', 'rooms/kitchenToaster', 'rooms/classroomStapler', 'rooms/toyshop', 'rooms/toyshopPlay', 'rooms/toyshopMap', 'rooms/belfryMap', 'rooms/belfry', 'rooms/belfryPlay', 'rooms/stream', 'rooms/streamPlay', 'rooms/streamTasks', 'rooms/streamBoss', 'rooms/whitebellMap', 'rooms/whitebell', 'rooms/whitebellPlay'], SHOWN = new Set(['name', 'title', 'sub', 'note', 'step', 'why', 'where', 'what', 'thing', 'label']);
+const drawn = [], FILES = ['../player/vehicles/farm', 'rooms/fieldMap', 'rooms/field', 'rooms/fieldPlay', 'rooms/fieldTurnip', 'tasks', 'rivals', 'rooms/kitchenToaster', 'rooms/classroomStapler', 'rooms/toyshop', 'rooms/toyshopPlay', 'rooms/toyshopMap', 'rooms/belfryMap', 'rooms/belfry', 'rooms/belfryPlay', 'rooms/stream', 'rooms/streamPlay', 'rooms/streamTasks', 'rooms/streamBoss', 'rooms/whitebellMap', 'rooms/whitebell', 'rooms/whitebellPlay', 'rooms/raidMap', 'rooms/raid', 'rooms/raidPlay', 'rooms/raidBosses', 'rooms/raidTalk', 'rooms/christmasDancer', 'story/prologue', 'story/index'], SHOWN = new Set(['name', 'title', 'sub', 'note', 'step', 'why', 'where', 'what', 'thing', 'label']);
 for (const s of [...Object.values(POOLS).flat(), ...Object.values(ALT).flatMap(a => Object.values(a))]) drawn.push(s.step, s.why, s.name ?? '', ...(s.kind === 'tidy' ? [s.what, s.where] : []));
 for (const file of FILES) (function walk(n, key) {
     if (!n || typeof n !== 'object') return;
     if (Array.isArray(n)) { n.forEach(x => walk(x, key)); return; }
     if (n.type === 'ImportDeclaration') return;
-    if (n.type === 'Literal' && typeof n.value === 'string' && (/\p{L}{2,} /u.test(n.value) || key === 'label' || (SHOWN.has(key) && !/^[a-z]+$/.test(n.value)))) drawn.push(n.value);
+    if (n.type === 'Literal' && typeof n.value === 'string' && ((/\p{L}{2,} /u.test(n.value) && !/^(throttle|yaw|roll)/.test(n.value)) || key === 'label' || (SHOWN.has(key) && !/^[a-z]+$/.test(n.value)))) drawn.push(n.value);
     if (n.type === 'Property') { walk(n.value, n.key.name); return; }
     for (const k in n) walk(n[k], key);
 })(acorn.parse(readFileSync(new URL(`../src/toybox/${file}.js`, import.meta.url), 'utf8'), { ecmaVersion: 'latest', sourceType: 'module' }));

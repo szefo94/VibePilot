@@ -3,8 +3,11 @@
  * A text missing from it shows in English; tests/i18n.mjs lists the missing ones.
  */
 import { BARN } from './plBarn.js';
+import { BRIEF } from './plBriefs.js';
 import { CHRISTMAS } from './plChristmas.js';
+import { FIELD } from './plField.js';
 import { FEEDBACK } from './plFeedback.js';
+import { COPILOT } from './plCopilot.js';
 import { FLIGHT } from './plFlight.js';
 import { GAME } from './plGame.js';
 import { MENUS } from './plMenus.js';
@@ -17,11 +20,13 @@ import { BELFRY } from './plBelfry.js';
 import { CAFE } from './plCafe.js';
 import { AQUARIUM } from './plAquarium.js';
 import { FAIR } from './plFair.js';
+import { RAID } from './plRaid.js';
 import { RUG } from './plRug.js';
 import { SANDBOX } from './plSandbox.js';
 import { TOYSHOP } from './plToyshop.js';
+import { TALE } from './plTale.js';
 import { STREAM } from './plStream.js';
 import { WATER } from './plWater.js';
 import { WHITEBELL } from './plWhitebell.js';
 
-export const PL = Object.freeze({ ...NAMES, ...STORY, ...TOYBOX, ...SPACE, ...TOYBOX_POOL, ...WATER, ...STREAM, ...CHRISTMAS, ...BELFRY, ...CAFE, ...FAIR, ...RUG, ...BARN, ...SANDBOX, ...TOYSHOP, ...AQUARIUM, ...WHITEBELL, ...GAME, ...MENUS, ...FLIGHT, ...FEEDBACK });
+export const PL = Object.freeze({ ...NAMES, ...STORY, ...TOYBOX, ...SPACE, ...TOYBOX_POOL, ...WATER, ...STREAM, ...CHRISTMAS, ...BELFRY, ...CAFE, ...FAIR, ...RUG, ...BARN, ...FIELD, ...SANDBOX, ...TOYSHOP, ...AQUARIUM, ...WHITEBELL, ...RAID, ...TALE, ...GAME, ...MENUS, ...BRIEF, ...FLIGHT, ...COPILOT, ...FEEDBACK });

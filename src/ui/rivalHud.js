@@ -28,6 +28,7 @@ export function updateRivalHud(rawDelta) {
     if (panel.hidden) return;
     tierEl.textContent = tr(tier.label);
     panel.classList.toggle('engaged', !!active && active.ai.mode !== 'hunt');
+    panel.classList.toggle('idle', !active); // nobody to look for: gone from a clean screen
     hpTrack.hidden = arrowEl.hidden = !active;
     if (active) {
         const p = active.group.position;

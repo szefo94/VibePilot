@@ -70,13 +70,14 @@ check('each page flies the model its setting names', !await mode(classic) && awa
 const live = await open('toybox=playground&seed=5&autostart', 'arcade'); await live.evaluate(() => { window.__hold = false; });
 await live.close(); const real = await (await browser.newContext({ viewport: { width: 1100, height: 700 } })).newPage(); real.on('pageerror', e => check('no page error', false, e.message));
 await real.goto(`${BASE}?toybox=playground&seed=5&autostart`); await wait(4000);
+await real.evaluate(async () => (await import('/src/core/settings.js')).setSetting('fullHud', true)); // the list keeps clear of the radar
 const set = () => real.evaluate(async () => ({ ...(({ flightToybox, flightIslands, showKeys }) => ({ flightToybox, flightIslands, showKeys }))((await import('/src/core/settings.js')).settings), stored: JSON.parse(localStorage.getItem('vibepilot_settings') ?? '{}').flightToybox ?? null }));
 const panel = () => real.evaluate(() => { const e = document.getElementById('first-flight-hint'), r = e.getBoundingClientRect(), m = document.getElementById('minimap')?.getBoundingClientRect(); return { on: e.offsetParent !== null || getComputedStyle(e).display !== 'none', pinned: e.classList.contains('pinned'), rows: e.querySelectorAll('li').length, text: e.innerText, bottom: Math.round(r.bottom), mapTop: m ? Math.round(m.top) : null }; });
 check('a new player flies arcade in the Toybox and classic on the islands', (s => s.flightToybox === 'arcade' && s.flightIslands === 'classic')(await set()), await set());
 check('the first-flight hint speaks of boost and brake', /W boost/.test((await panel()).text));
 await real.keyboard.press('KeyL'); await wait(700); const list = await panel();
 if (process.argv[2]) await real.screenshot({ path: `${process.argv[2]}/keys.png` });
-check('L opens the full list, in arcade words, clear of the minimap', list.on && list.pinned && list.rows === 17 && /Boost while held/.test(list.text) && !/Napalm/.test(list.text) && (list.mapTop === null || list.bottom <= list.mapTop), list);
+check('L opens the full list, in arcade words, clear of the minimap', list.on && list.pinned && list.rows === 20 && /Boost while held/.test(list.text) && !/Napalm/.test(list.text) && (list.mapTop === null || list.bottom <= list.mapTop), list);
 await real.keyboard.press('KeyY'); await wait(700); const s2 = await set(), l2 = await panel();
 check('Y switches the Toybox only, keeps the choice, and the list follows', s2.flightToybox === 'classic' && s2.stored === 'classic' && s2.flightIslands === 'classic' && /Speed up/.test(l2.text), s2);
 await real.keyboard.press('KeyL'); await wait(500); check('L closes it again', !(await panel()).on && !(await set()).showKeys);

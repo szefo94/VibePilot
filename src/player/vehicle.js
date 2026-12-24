@@ -8,7 +8,7 @@
  *   vehicle()          the vehicle in force, or null: the plane
  *   board(v)           get into `v`; null: back into the plane. The caller places the player afterwards (game/respawn.js)
  *   onBoard(fn)        fn(v or null) after every change
- *   sight(origin, dir) where the guns point from and to: both are written to (the plane: its middle and its nose)
+ *   sight(origin, dir) where the guns point from and to: both are written to (the plane: its middle and its nose; a beast, player/mount.js: where its head looks)
  *   velocity(out)      how the player moves, world units per 60 fps frame
  *   uses(action)       'fire' (every step while held), 'missile', 'bomb', 'flares', 'napalm' → true when the vehicle has seen to it
  *
@@ -41,6 +41,8 @@
  */
 import { state } from '../state.js';
 import { wingTrailL, wingTrailR } from './wingTrails.js';
+import { mounted } from './flightMode.js';
+import { look } from './mountState.js';
 import { _planeMaterials, aimingLaser, plane } from './plane.js';
 
 const HIDDEN = 30, WEAPONS = ['gun', 'missile', 'bomb', 'flare', 'napalm']; // HIDDEN: a layer no camera draws
@@ -55,7 +57,7 @@ export const reloadOf = (weapon, frames) => now?.ammo?.[weapon]?.reload ?? frame
 
 export function sight(origin, dir) {
     origin.copy(plane.position); dir.set(0, 0, 1).applyQuaternion(plane.quaternion);
-    now?.aim?.(origin, dir);
+    if (now) now.aim?.(origin, dir); else if (mounted()) look(dir); // a beast spits where it looks
 }
 export const velocity = out => (now ? out.copy(now.velocity) : out.set(0, 0, 1).applyQuaternion(plane.quaternion).multiplyScalar(state.speed));
 

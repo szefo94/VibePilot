@@ -2,6 +2,55 @@
 
 ## [Unreleased]
 
+### Toybox: The raid under the World Tree
+- **A new place** (`?toybox=raid`) after the great defences of the raid games: nine short phases in three camps, up a valley to the World Tree. Two waves and a captain in each camp; the survivors march on with you, and what is behind them burns.
+- **A valley more than six thousand units long:** each camp has a country of its own, as large as another whole place: autumn fields round the tin soldiers' fort, the monkeys' village on a table of rock in a gorge, the gnomes' grove between the roots of a tree fifteen hundred units high, in sight from the first second.
+- **You ride a gryphon** (`src/toybox/crafts/gryphon.js`, on the mount's flying model): crossbow, storm hammers that break into lightning, barrels of fire, and a cry that makes whoever is near stand and shiver. Each sounds like what it is; there is no engine.
+- **They come out of holes in the air.** Waves by three roads at once; no captain and no lord is to be seen before his hour: the sky darkens, a portal tears open, he steps out, and only then the fight begins.
+- **Between two camps** a current of warm air carries you up the valley, over the marching column, with moths about you.
+- **Begin at any of the three camps** (in the menu, beside Start, or `?from=drums`, `?from=grove`), with stars of its own for each.
+- **The tin soldiers' fort:** teddies at the gates and a mender who sews them up again; clothes moths on the banner; Frostislav (fetch an ember) or Baron Nightcap (ring the bell), by lot.
+- **The cymbal monkeys' camp:** yarn spiders wind the drummers in; patchwork giants burst into three, and the great drum throws them back; the Rocking Khan (his mark, the drum) or Cinderbelly (dampers, the open door), by lot.
+- **The grove:** coals on the roots, dew from the spring; coat-hanger wyrms with fireflies in jars; Archimoth: three lanterns, folded wings, a climb up the tree that three horns have to stop, burnt wings.
+- **A camp can fall,** and then only that phase begins again.
+- **Fixed:** in a room longer than the islands bullets and missiles (theirs, too) vanished past the islands' edge.
+- **Talking heads:** eight characters with faces and voices of their own announce every phase and tell one story. A place can now add faces (`addFace` in `src/ui/portraits.js`) and speak through the comms panel (`radioStory` in `src/ui/questHud.js`).
+- **Music** of its own (`src/audio/raidSong.js`). All names, texts and melodies are original.
+- `npm run test:toybox-raid`: the chain by hand, all five bosses, a phone, and whole missions by the scripted pilot.
+
+### Toybox: Grandpa's field, a day without a gun
+- **A new, quiet place** (`?toybox=field`, `src/toybox/rooms/field*.js`): a smallholding in late summer, with two fields, a muddy lane, storks that follow the plough, and an enormous Turnip in the vegetable patch, in sight from the start.
+- **Three machines** (`src/player/vehicles/farm.js`, pure driving in `farmDrive.js`): Ciapek the tractor with a plough, the Bison combine, who has mended his ways since the barn, and a small loader. No weapons and no damage: a horn, one tool each, and a turbo. A knock only shoves them and clogs their wheels with mud for a moment.
+- **Encounters are solved by the work itself:** a mole does not cross a furrow, so close him in and he moves out; boars lose their hiding place as the wheat is mown, and the horn turns the one who charges; Grandpa, a cow and a little car are towed out of the lane with feeling, because the rope slips if one only pulls.
+- **The Turnip**, after the rhyme, has four phases: mow the weeds round her while she slaps with her leaves; cut her five roots with the plough; pull, and honk for everybody who was towed out to come and help; then chase her with the loader and tip her into the cart.
+- A song of its own (`src/audio/fieldSong.js`), a slow kujawiak. `npm run test:toybox-field`.
+
+### A clean screen
+- **In flight the screen starts almost empty.** Radar, health, weapons, score and level, the Toybox's stars and clock, target distances and the turn gauge are off until switched on in Settings → On the screen (`src/ui/screenParts.js`). Key 0 shows everything and puts it away again.
+- **What matters still shows by itself:** health after a hit and below half, a weapon while it reloads, the stars and the clock for the last 15 seconds before a star goes, the panel of an ace while there is one. The task, the way to it, the boss, the sights and the warnings always stay.
+
+### Start menu: one screen
+- **The three steps (map, mode, fly) are gone.** The tabs Islands and Toybox, everything that can be flown there, and Start share one screen. Choosing a Toybox place no longer loads its page; Start does, straight into the flight. The page opens on the tab and place used last.
+- **A brief for every mission,** under the mouse, under the focus or after a tap: what it is, the goal, whom it is against, what you fly or drive (name and silhouette) and the best result. Texts in `src/toybox/briefs.js` and `src/ui/startFlow.js`, silhouettes in `src/ui/craftIcons.js`; English and Polish.
+- A second click on the chosen entry flies it. The arrow keys and the D-pad go about the grid, Enter and the pad's confirm fly at once.
+- **Fixed:** a Toybox mission begun from the menu had always the same tasks and boss where the address carried an islands seed; now they are drawn anew.
+
+### Toybox: A story through all its places, "The Broken Lullaby"
+- **A third way to fly the Toybox** (menu: Story; `?toybox=<place>&story`, `src/toybox/story/`): Grandpa's music box broke off in the middle of the lullaby, and no toy can sleep. Fourteen chapters look for its eleven pieces, from the bedroom to Christmas Eve; eleven side chapters bring a guest each to the supper.
+- **Hidden ways from place to place.** After the boss the way out has to be found: it hums the unfinished lullaby, nearer and louder, with the teeth of the comb found so far. A riddle helps, sparks drift there after 40 seconds, and the pointer shows it after 90. The ways to the side chapters hum an octave higher and are never pointed at.
+- **Tasks and bosses are chosen for the story** and get reasons that follow from the chapter before; 28 speakers with painted heads talk over the radio. The single missions are as they were.
+- **A new last fight, the Dancer** (`rooms/christmasDancer.js`): mirrors, a whirl that is slowed by the rotor's wind, a key for her box and a lid to be held open. Every guest at the table makes it easier. She is also drawn in the single mission on Christmas Eve.
+- Progress is kept in the browser (`vibepilot_toybox_story`). `npm run test:toybox-story`.
+
+### The co-pilot: easy steering for one key
+- **A co-pilot flies along** (key G, the start menu, Settings → Controls), for children and for people who rarely play. It finds the way, snaps to the next target and picks the weapon; holding SPACE is enough to finish any Toybox place. Single-player only, and off at first.
+- **Two moods.** Normal is calm: the plane hangs still before its target, and at everything new time stops until a key is pressed. Arcade is quick: it circles its target, and time only slows down for a second.
+- **The key to press is shown near the middle of the screen**, with what it does; corners close in on what is snapped to. On a phone the key is a button.
+- **The tank's barrel and mortar ring snap to the target.** The arrow keys have them back at once, from where they were last steered to; let alone for five seconds they snap again. Any steering key takes the plane over in the same way.
+- **Growing out of it:** after a flight with two stars the results offer to take over the next control: steering, then speed, then all of it.
+- Hits hurt less (35 % in the calm mood, 60 % in the quick one), and the plane's own bullets are a little faster. Stars count as always.
+- For authors of places: `src/player/copilot/mode.js` is the way in; what a stage needs to be told is in `src/toybox/hints/`. `npm run test:copilot` flies every place with SPACE alone.
+
 ### Toybox: The toy shop at night
 - **A new place** (`?toybox=toyshop`, `src/toybox/rooms/toyshop*.js`): an old-fashioned shop with its window on a street in the snow, shelves full of toys and a model railway on a ledge under the ceiling.
 - **Switch the shop on:** a spark runs through each of three neon signs, and the plane has to be at the other end before it. Each sign wakes a part of the shop, the last one the claw machine in the corner. Then the night express wants its two signals green.
@@ -58,6 +107,12 @@
 - **The Shriek** (flare key, a button of its own on a phone): whoever is near loses his nerve for four seconds. Any craft may have such a cry (`cry` in `src/player/craft.js`).
 - **Music:** the city's hymn for horn, voice, harp and bells, with the host's march coming up from under it; the same hymn in minor for the king (`src/audio/whitebellSong.js`). All melodies, names and texts are original.
 - `npm run test:toybox-whitebell`: the chain by hand, the king's phases, a phone, and whole missions by the scripted pilot.
+
+### Toybox: The high fantasy maps get menus and a flight display of their own
+- **A look that a place asks for** with `skin: 'ashen'` or `'grove'` (`src/toybox/skins/*`): framed panels, stone buttons and other letters for every menu, the mission strip, the boss's bar, the talking heads and the radar. Whitebell wears iron, thorns and withered leaves; the grove's living branches and moonstones are ready for the raid under the World Tree. No other place loads any of it.
+- **The weapons as pictures** with their key and rounds; an empty one uncovers like a clock while it is reloaded. The mount's health stands beside them. On a phone the buttons keep their places and sizes and get the same pictures.
+- Everything is drawn in code when the place opens, without image files. Letters: Almendra (its missing Polish ones made by `scripts/polish-fonts.py`) and Alegreya.
+- `npm run test:toybox-skins`.
 
 ### Feedback from inside the game
 - **Key U stops the game and asks what should change** (`src/feedback/`), also from the pause menu, the mission's results and a ✎ button on a phone. Place, stage, craft, position, the address that opens the same map again and a picture with the displays on it are added by themselves.

@@ -123,6 +123,10 @@ const TOY_GUN = {
     cork(t, k) { burst(t, 'bandpass', 1500 * k, 420 * k, 1.6, 0.16, 0.045); return sweep(t, 'sine', 640 * k, 210 * k, 0.045, 0.2, 0.08); },
     ray(t, k) { sweep(t, 'square', 1750 * k, 260 * k, 0.11, 0.045, 0.13); return sweep(t, 'triangle', 2300 * k, 330 * k, 0.12, 0.13, 0.14); },
     spit(t, k) { burst(t, 'lowpass', 1500 * k, 260 * k, 0.6, 0.24, 0.13); return sweep(t, 'sawtooth', 300 * k, 90 * k, 0.1, 0.06, 0.14); }, // a gob of cold fire
+    /** A mouthful of acid: a wet cough, and what bubbles after it. */
+    acid(t, k) { burst(t, 'bandpass', 620 * k, 1500 * k, 1.1, 0.26, 0.09); burst(t + 0.03, 'highpass', 3400 * k, 5200, 0.7, 0.05, 0.2); sweep(t + 0.05, 'sine', 210 * k, 520 * k, 0.05, 0.09, 0.07); return sweep(t + 0.1, 'sine', 260 * k, 700 * k, 0.045, 0.06, 0.13); },
+    /** A crossbow: the string slaps, the stock knocks, the bolt is gone. */
+    bolt(t, k) { sweep(t, 'triangle', 196 * k, 138 * k, 0.05, 0.2, 0.13); sweep(t + 0.004, 'sawtooth', 392 * k, 290 * k, 0.03, 0.045, 0.07); burst(t, 'bandpass', 1500 * k, 800, 2.4, 0.3, 0.035); return burst(t + 0.02, 'bandpass', 2600 * k, 5200, 2, 0.07, 0.12); },
     glass(t, k) { sweep(t, 'sine', 1320 * k, 880 * k, 0.07, 0.13, 0.1); return sweep(t + 0.028, 'triangle', 1980 * k, 990 * k, 0.07, 0.07, 0.1); },
 };
 export function _playToyGun(kind) { play(t => TOY_GUN[kind](t, fxRange(0.93, 1.07))); }
@@ -155,6 +159,24 @@ const TANK = {
     skittle(t, k) { burst(t, 'bandpass', 2100 * k, 1300 * k, 3, 0.4, 0.04); sweep(t, 'triangle', 1180 * k, 1090 * k, 0.04, 0.17, 0.09); return sweep(t, 'sine', 610 * k, 560 * k, 0.05, 0.22, 0.12); },
 };
 export function _playTank(kind) { counted(`tank.${kind}`); play(t => TANK[kind](t, fxRange(0.93, 1.07))); }
+
+/** The farm (player/vehicles/farm.js, toybox/rooms/field*.js): three horns, and what goes on in a field. */
+const honk = (t, notes, end) => { let last; for (const f of notes) { burst(t, 'bandpass', f * 3, f * 3, 6, 0.05, end); last = sweep(t, 'sawtooth', f, f * 0.985, end, 0.07, end); } return last; };
+const FARM = {
+    'horn.tractor': t => { honk(t, [392, 494], 0.12); return honk(t + 0.17, [392, 494], 0.24); },
+    'horn.combine': t => honk(t, [147, 185, 220], 0.55),
+    'horn.loader': t => { honk(t, [622], 0.08); return honk(t + 0.12, [622], 0.1); },
+    tool: (t, k) => { burst(t, 'bandpass', 700 * k, 260, 2, 0.24, 0.12); return sweep(t, 'triangle', 150 * k, 90, 0.12, 0.16, 0.16); },
+    turbo: (t, k) => { burst(t, 'bandpass', 300, 2400 * k, 1.2, 0.18, 0.7); return sweep(t, 'sawtooth', 60 * k, 130, 0.5, 0.1, 0.7); },
+    snort: (t, k) => { burst(t, 'bandpass', 420 * k, 240, 3, 0.4, 0.16); return burst(t + 0.2, 'bandpass', 380 * k, 200, 3, 0.45, 0.22); },
+    squeak: (t, k) => { sweep(t, 'sine', 900 * k, 1500 * k, 0.07, 0.14, 0.09); return sweep(t + 0.1, 'sine', 1300 * k, 800 * k, 0.1, 0.12, 0.13); },
+    slurp: (t, k) => { burst(t, 'lowpass', 300 * k, 1500, 3, 0.3, 0.3); return sweep(t + 0.24, 'sine', 180 * k, 520 * k, 0.06, 0.3, 0.1); },
+    creak: (t, k) => { sweep(t, 'sawtooth', 92 * k, 124 * k, 0.24, 0.07, 0.3); return burst(t, 'bandpass', 700 * k, 1100 * k, 9, 0.16, 0.3); },
+    snap: (t, k) => { burst(t, 'highpass', 1600 * k, 900, 0.7, 0.3, 0.05); return sweep(t, 'triangle', 420 * k, 110, 0.07, 0.24, 0.12); },
+    pop: (t, k) => { burst(t, 'lowpass', 900, 90, 0.7, 0.5, 0.4); return sweep(t, 'sine', 130 * k, 640 * k, 0.12, 0.42, 0.18); },
+    pour: (t, k) => burst(t, 'bandpass', 3200 * k, 2600 * k, 0.8, 0.06, 0.2),
+};
+export function _playFarm(kind) { counted(`farm.${kind}`); play(t => FARM[kind](t, fxRange(0.94, 1.06))); }
 
 export function _playKeyClick() {
     play(t => {
@@ -387,6 +409,57 @@ export function playWingbeat(vol = 1) {
     counted('wingbeat');
     play(t => { const k = fxRange(0.9, 1.1); sweep(t, 'sine', 92 * k, 44, 0.16, 0.1 * vol, 0.22); burst(t, 'bandpass', 240 * k, 620 * k, 0.7, 0.16 * vol, 0.24); return burst(t + 0.05, 'bandpass', 900 * k, 300, 0.8, 0.05 * vol, 0.2); });
 }
+/** What a beast's rider lets go of, and what comes of it (toybox/crafts/wyvern.js): nothing here has an engine or a fuse. */
+const BEAST = {
+    /** Acid on stone, wood or armour: it spits, sizzles and gives off a last bubble. */
+    sizzle(t, k, v) { burst(t, 'bandpass', 900 * k, 380, 1.2, 0.2 * v, 0.07); burst(t + 0.02, 'highpass', 5200 * k, 2600, 0.8, 0.13 * v, 0.55); return sweep(t + 0.12, 'sine', 300 * k, 820 * k, 0.05, 0.05 * v, 0.45); },
+    /** The beast heaves: a grunt from deep in the chest, and claws that let go of rock. */
+    heave(t, k, v) {
+        const o = ctx.createOscillator(), q = ctx.createBiquadFilter(), g = ctx.createGain(); o.type = 'sawtooth';
+        o.frequency.setValueAtTime(74 * k, t); o.frequency.linearRampToValueAtTime(112 * k, t + 0.1); o.frequency.exponentialRampToValueAtTime(52 * k, t + 0.42);
+        q.type = 'bandpass'; q.Q.value = 1.4; q.frequency.setValueAtTime(330, t); q.frequency.linearRampToValueAtTime(620, t + 0.12); q.frequency.linearRampToValueAtTime(260, t + 0.42);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5 * v, t + 0.05); g.gain.exponentialRampToValueAtTime(0.001, t + 0.45); o.connect(q); q.connect(g); g.connect(master); o.start(t); o.stop(t + 0.46);
+        burst(t, 'bandpass', 480, 700, 0.8, 0.12 * v, 0.35); burst(t + 0.1, 'bandpass', 1500 * k, 700, 1.6, 0.22 * v, 0.1); return burst(t + 0.2, 'bandpass', 1100 * k, 500, 1.8, 0.14 * v, 0.1);
+    },
+    /** A boulder comes down: the ground gives, the rock breaks, and the pieces roll. */
+    rockfall(t, k, v) {
+        sweep(t, 'sine', 88 * k, 27, 0.3, 0.75 * v, 0.6); burst(t, 'lowpass', 1300, 110, 0.7, 0.6 * v, 0.4); burst(t, 'bandpass', 2100 * k, 600, 0.9, 0.3 * v, 0.13); let last = null;
+        for (let i = 0; i < 9; i++) { const at = t + 0.12 + i * 0.075 + fxRange(0, 0.05), s = (1 - i / 11) * v; last = burst(at, 'bandpass', fxRange(700, 2200), 420, 2.4, 0.26 * s, 0.07); }
+        return last;
+    },
+    /** An arm goes over, and a long shaft cuts the air. */
+    hurl(t, k, v) { burst(t, 'bandpass', 380 * k, 900, 1, 0.16 * v, 0.12); burst(t + 0.06, 'bandpass', 900 * k, 3200 * k, 2.2, 0.3 * v, 0.2); return burst(t + 0.2, 'bandpass', 2900 * k, 1100, 3, 0.13 * v, 0.4); },
+    /** The point goes in, and the shaft hums. */
+    impale(t, k, v) { burst(t, 'bandpass', 1700 * k, 500, 1.3, 0.4 * v, 0.07); sweep(t, 'sine', 170 * k, 60, 0.07, 0.5 * v, 0.16); sweep(t + 0.02, 'triangle', 118 * k, 112 * k, 0.4, 0.16 * v, 0.42); return sweep(t + 0.02, 'triangle', 126 * k, 119 * k, 0.4, 0.13 * v, 0.42); },
+    /** A bolt goes into wood or straw. */
+    thunk(t, k, v) { burst(t, 'bandpass', 1250 * k, 480, 1.6, 0.2 * v, 0.05); return sweep(t, 'triangle', 240 * k, 150 * k, 0.05, 0.14 * v, 0.1); },
+    /** A storm hammer strikes: iron rings, and a small thunder breaks out of it. */
+    storm(t, k, v) {
+        for (const [f, a, d] of [[523, 0.2, 0.9], [1187, 0.12, 0.6], [1930, 0.07, 0.4]]) sweep(t, 'sine', f * k, f * k * 0.995, d * 0.4, a * v, d);
+        burst(t, 'highpass', 5200, 1900, 0.7, 0.4 * v, 0.07); let last = null; for (let i = 0; i < 5; i++) last = burst(t + 0.03 + i * 0.05 + fxRange(0, 0.02), 'bandpass', fxRange(2200, 5200), 900, 1.4, (0.3 - 0.05 * i) * v, 0.05);
+        sweep(t, 'sine', 110 * k, 34, 0.2, 0.55 * v, 0.4); heldNoise(t + 0.08, 1.1, v, 'lowpass', 420, 80, 0.6, 0.3); return last;
+    },
+    /** A barrel is let go: hoops creak, a strap slaps, and what is in it slops. */
+    barrel(t, k, v) { sweep(t, 'sawtooth', 150 * k, 105 * k, 0.12, 0.07 * v, 0.2); burst(t + 0.05, 'bandpass', 900 * k, 420, 2.2, 0.3 * v, 0.08); return burst(t + 0.14, 'lowpass', 620 * k, 240, 1.4, 0.2 * v, 0.24); },
+    /** It bursts: staves crack, and the fire takes a deep breath and runs out over the ground. */
+    blaze(t, k, v) {
+        burst(t, 'bandpass', 1700 * k, 500, 1.2, 0.5 * v, 0.08); burst(t + 0.05, 'bandpass', 2300 * k, 800, 2, 0.26 * v, 0.06); sweep(t + 0.03, 'sine', 96 * k, 30, 0.26, 0.6 * v, 0.5);
+        heldNoise(t + 0.03, 1.5, v, 'lowpass', 1500, 260, 0.6, 0.42); let last = null; for (let i = 0; i < 9; i++) last = burst(t + 0.3 + i * 0.11 + fxRange(0, 0.07), 'highpass', fxRange(2200, 4200), 1500, 1, 0.1 * v * (1 - i / 11), 0.03); return last;
+    },
+    /** A great bird, content or at work: a low chirr in the throat. */
+    chirr(t, k, v) { let last = null; for (let i = 0; i < 6; i++) last = sweep(t + i * 0.055, 'sawtooth', (230 + 14 * i) * k, (190 + 10 * i) * k, 0.02, 0.035 * v, 0.05); heldNoise(t, 0.6, v, 'bandpass', 620 * k, 380 * k, 1.4, 0.06); return last; },
+    /** Breath through a long throat, in or out. */
+    breath(t, k, v) { heldNoise(t, 0.75, v, 'bandpass', 340 * k, 620 * k, 1.3, 0.12); return heldNoise(t + 0.7, 0.95, v, 'bandpass', 560 * k, 210 * k, 1.1, 0.15); },
+    /** Claws and shoulder against stone. */
+    scrape(t, k, v) { burst(t, 'lowpass', 700, 120, 0.7, 0.45 * v, 0.2); return burst(t + 0.03, 'bandpass', 2600 * k, 1500 * k, 5, 0.3 * v, 0.28); },
+};
+let sizzled = 0;
+/** One of them, `dist` world units from the player. */
+export function playBeast(kind, dist = 0) {
+    if (dist > 900) return;
+    if (kind === 'sizzle') { const now = ctx?.currentTime ?? 0; if (now - sizzled < 0.07) return; sizzled = now; } // a mouthful is heard as a few
+    counted(`beast.${kind}`); play(t => BEAST[kind](t + dist / SOUND_SPEED, fxRange(0.92, 1.08), (1 - dist / 950) ** 2));
+}
 /** The shriek of the Ashen Rider: two voices that slide past each other, and a cold breath under them. */
 export function playShriek(vol = 1) {
     counted('shriek');
@@ -394,6 +467,15 @@ export function playShriek(vol = 1) {
         duckMusic(0.6, t); let last = null;
         for (const [f, d, pan] of [[1480, 1.5, -0.3], [1570, 1.42, 0.3], [740, 1.3, 0]]) { const o = ctx.createOscillator(), q = ctx.createBiquadFilter(), g = ctx.createGain(), p = ctx.createStereoPanner?.() ?? ctx.createGain(); if (p.pan) p.pan.value = pan; o.type = 'sawtooth'; o.frequency.setValueAtTime(f * 0.6, t); o.frequency.exponentialRampToValueAtTime(f * 1.25, t + 0.22); o.frequency.linearRampToValueAtTime(f * 1.1, t + 0.8); o.frequency.exponentialRampToValueAtTime(f * 0.45, t + d); q.type = 'bandpass'; q.frequency.value = 2100; q.Q.value = 0.8; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.11 * vol, t + 0.09); g.gain.setValueAtTime(0.11 * vol, t + 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(q); q.connect(g); g.connect(p); p.connect(master); o.start(t); o.stop(t + d); last ??= o; }
         heldNoise(t, 1.2, vol, 'bandpass', 1400, 3200, 1.6, 0.07); return last;
+    });
+}
+/** The cry of the gryphon: an eagle's, far too large: it falls, breaks twice, and a lion growls under it. */
+export function playGryphonCry(vol = 1) {
+    counted('gryphonCry');
+    play(t => {
+        duckMusic(0.5, t); let last = null;
+        for (const [at, f, d, a] of [[0, 1950, 0.75, 0.15], [0.62, 1750, 0.3, 0.1], [0.9, 1600, 0.45, 0.08]]) for (const off of [1, 1.507]) { const o = ctx.createOscillator(), shake = ctx.createOscillator(), depth = ctx.createGain(), g = ctx.createGain(), q = ctx.createBiquadFilter(), T = t + at; o.type = 'sawtooth'; o.frequency.setValueAtTime(f * off * 0.7, T); o.frequency.exponentialRampToValueAtTime(f * off * 1.15, T + 0.07); o.frequency.exponentialRampToValueAtTime(f * off * 0.62, T + d); shake.frequency.value = 37; depth.gain.value = f * 0.05; shake.connect(depth); depth.connect(o.frequency); q.type = 'bandpass'; q.frequency.value = 2500; q.Q.value = 1.1; g.gain.setValueAtTime(0.0001, T); g.gain.exponentialRampToValueAtTime(a * vol, T + 0.04); g.gain.exponentialRampToValueAtTime(0.0001, T + d); o.connect(q); q.connect(g); g.connect(master); o.start(T); shake.start(T); o.stop(T + d); shake.stop(T + d); last = o; }
+        sweep(t + 0.05, 'sawtooth', 92, 58, 0.7, 0.12 * vol, 1.1); heldNoise(t, 1.1, vol, 'bandpass', 2100, 1200, 1.2, 0.09); return last;
     });
 }
 /** A great bronze bell (toybox/rooms/whitebellPlay.js): its partials, each with a slow beat. */
@@ -469,7 +551,8 @@ export function updateWarningTone(level, seconds) {
 
 // --- Radio voices (hook 'talk', ui/questHud.js): a garbled syllable for each opening of the mouth ---
 /** Who speaks how: [pitch in Hz, how much it wanders, first and second formant]; any other face gets the ace's voice. */
-const VOICES = { cole: [112, 0.1, 560, 1250], voss: [205, 0.14, 640, 1700], archivist: [150, 0.06, 480, 1500], otto: [128, 0.3, 700, 1150], rook: [92, 0.08, 430, 980], unknown: [70, 0.03, 380, 820], signal: [330, 0.5, 900, 2300], ace: [165, 0.18, 610, 1400] };
+const VOICES = { cole: [112, 0.1, 560, 1250], voss: [205, 0.14, 640, 1700], archivist: [150, 0.06, 480, 1500], otto: [128, 0.3, 700, 1150], rook: [92, 0.08, 430, 980], unknown: [70, 0.03, 380, 820], signal: [330, 0.5, 900, 2300], ace: [165, 0.18, 610, 1400],
+    'raid.button': [122, 0.16, 520, 1500], 'raid.tamtam': [290, 0.35, 780, 2100], 'raid.moss': [178, 0.22, 600, 1450], 'raid.frost': [96, 0.1, 350, 2300], 'raid.nightcap': [140, 0.28, 460, 1100], 'raid.rogal': [84, 0.22, 620, 1050], 'raid.stove': [62, 0.08, 400, 760], 'raid.archimoth': [74, 0.12, 450, 1700] };
 export function playSyllable(face) {
     play(t => {
         const [f0, wander, a, b] = VOICES[face] ?? VOICES.ace, f = f0 * fxRange(1 - wander, 1 + wander), end = fxRange(0.07, 0.12), k = fxRange(0.8, 1.25);
@@ -482,3 +565,5 @@ export function playSyllable(face) {
         return osc;
     });
 }
+/** The voice of a face that belongs to one place only (ui/portraits.js addFace). */
+export const addVoice = (face, voice) => { VOICES[face] = voice; };

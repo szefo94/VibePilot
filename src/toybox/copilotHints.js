@@ -1,0 +1,29 @@
+/**
+ * What the co-pilot (player/copilot) has to know about a place beyond the stage's own goal: where to go instead, what to look at,
+ * which key is the one just now. Only the co-pilot reads this; a room needs a file in hints/ only where goal(), fight() and
+ * aimed() do not say enough.
+ *
+ *   await loadHints(id)   once, before the first stage
+ *   special(c)            c: { b, stage, run, map, kind }, b the brief so far → null, or any of
+ *       to, near      go there, and that close is there · straight: without looking for a way round
+ *       face, unit    look there (and shoot, where the key says so), and whose part it is
+ *       act, ready    the key just now (an action of controls/schema.js), and whether it would do anything yet
+ *       tap           the key is a tool, not a shot: nothing has to be aimed at
+ *       linger        there is something to stay for
+ *   standing(map, run)    what stands in the way without being one of the solids: swings, the merry-go-round, a room's own hazards
+ *
+ * A file in hints/ exports by default { [kind of stage]: c => special }; `boss` for the boss.
+ */
+const NONE = Object.freeze([]), around = new WeakMap();
+const FILES = { field: () => import('./hints/field.js'), barn: () => import('./hints/barn.js'), rug: () => import('./hints/rug.js'), sandbox: () => import('./hints/sandbox.js'), christmas: () => import('./hints/christmas.js'), fair: () => import('./hints/fair.js'), stream: () => import('./hints/water.js'), aquarium: () => import('./hints/water.js'), deep: () => import('./hints/water.js'), planetarium: () => import('./hints/planetarium.js') };
+let hints = {};
+
+export const loadHints = async id => { hints = FILES[id] ? (await FILES[id]()).default : {}; };
+export const special = c => hints[c.kind]?.(c) ?? null;
+
+export function standing(map, run) {
+    if (!around.has(map)) around.set(map, (map.movers ?? []).map(m => (m.kind === 'round' ? { x: m.x, z: m.z, r: 150, top: 160 } : { x: m.x, z: m.z, r: 130, top: (m.top ?? 200) - 50 })));
+    const mine = around.get(map), room = run.room.hazards?.() ?? NONE;
+    const carts = run.room.barn?.blocks ?? NONE; // the tractor and its wagon
+    return room.length || carts.length ? [...mine, ...room, ...carts.map(c => ({ x: c.x, z: c.z, r: c.r, top: Infinity }))] : mine;
+}

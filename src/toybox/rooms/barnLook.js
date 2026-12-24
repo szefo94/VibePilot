@@ -5,6 +5,8 @@
  *
  *   buildBarn   (arena) => { group, blades: null }: the `build` of world/bedroom/index.js enterRoom
  *
+ *   slab, boards, shingles, at, crown, tree, poplar    what fieldLook.js builds with as well
+ *
  * Every y is measured from the ground. Nothing three.js is built when this module loads.
  */
 import { groundLevel } from '../../config.js';
@@ -20,7 +22,7 @@ const GABLE = [[-BW / 2, 0], [BW / 2, 0], [BW / 2 - 58, 122], [0, 198], [-BW / 2
 // --- Painted surfaces: one texture is 128 units across, on whatever it is put ---------------------------------------------------------
 const TILE = 128;
 /** Boards side by side: [hue, saturation, lightness] and how weathered they are. */
-const boards = ([h, s, l], { wide = 16, seed = 1, worn = 0.3 } = {}) => canvasTexture(512, 512, (c, W, H) => {
+export const boards = ([h, s, l], { wide = 16, seed = 1, worn = 0.3 } = {}) => canvasTexture(512, 512, (c, W, H) => {
     const r = stream(seed), n = Math.round(TILE / wide), w = W / n;
     for (let i = 0; i < n; i++) {
         c.fillStyle = `hsl(${h + r(-2, 2)}, ${s + r(-6, 6)}%, ${l + r(-4, 4)}%)`; c.fillRect(i * w, 0, w, H); c.save(); c.beginPath(); c.rect(i * w, 0, w, H); c.clip();
@@ -31,14 +33,14 @@ const boards = ([h, s, l], { wide = 16, seed = 1, worn = 0.3 } = {}) => canvasTe
         for (const y of [60, 316]) { c.fillStyle = 'rgba(25,20,18,0.7)'; c.beginPath(); c.arc(i * w + w * 0.3, y, 2, 0, TAU); c.arc(i * w + w * 0.75, y, 2, 0, TAU); c.fill(); }
     }
 }, [1 / TILE, 1 / TILE]);
-const shingles = () => canvasTexture(512, 512, (c, W, H) => { const r = stream(17), rows = 12, h = H / rows; for (let j = 0; j < rows; j++) { let x = -r(0, 30); while (x < W) { const w = r(24, 40); c.fillStyle = `hsl(${r(18, 32)}, ${r(8, 16)}%, ${r(27, 40)}%)`; c.fillRect(x, j * h, w - 1.6, h + 4); c.fillStyle = 'rgba(0,0,0,0.42)'; c.fillRect(x, j * h, w, 4); c.fillStyle = `rgba(150,160,96,${r() < 0.16 ? 0.24 : 0})`; c.fillRect(x, j * h, w, h); x += w; } } }, [1 / TILE, 1 / TILE]);
+export const shingles = () => canvasTexture(512, 512, (c, W, H) => { const r = stream(17), rows = 12, h = H / rows; for (let j = 0; j < rows; j++) { let x = -r(0, 30); while (x < W) { const w = r(24, 40); c.fillStyle = `hsl(${r(18, 32)}, ${r(8, 16)}%, ${r(27, 40)}%)`; c.fillRect(x, j * h, w - 1.6, h + 4); c.fillStyle = 'rgba(0,0,0,0.42)'; c.fillRect(x, j * h, w, 4); c.fillStyle = `rgba(150,160,96,${r() < 0.16 ? 0.24 : 0})`; c.fillRect(x, j * h, w, h); x += w; } } }, [1 / TILE, 1 / TILE]);
 /** A box whose texture has the same size on every side. */
-function slab(w, h, d) {
+export function slab(w, h, d) {
     const g = new THREE.BoxGeometry(w, h, d), n = g.attributes.normal, p = g.attributes.position, uv = g.attributes.uv;
     for (let i = 0; i < p.count; i++) uv.setXY(i, Math.abs(n.getX(i)) > 0.5 ? p.getZ(i) + d / 2 : p.getX(i) + w / 2, Math.abs(n.getY(i)) > 0.5 ? p.getZ(i) + d / 2 : p.getY(i) + h / 2);
     return g;
 }
-const at = (group, geo, mat, x, y, z, { rx = 0, ry = 0, rz = 0 } = {}) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, F + y, z); m.rotation.set(rx, ry, rz, 'YXZ'); m.castShadow = m.receiveShadow = true; group.add(m); return m; };
+export const at = (group, geo, mat, x, y, z, { rx = 0, ry = 0, rz = 0 } = {}) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, F + y, z); m.rotation.set(rx, ry, rz, 'YXZ'); m.castShadow = m.receiveShadow = true; group.add(m); return m; };
 
 // --- The ground ------------------------------------------------------------------------------------------------------------------------------
 function ground(group) {
@@ -149,14 +151,17 @@ function things(wood, matt, shiny) {
     // Sunflowers along the barn's west side, a milk bench, a cat's dish, a forgotten ball
     for (let k = 0; k < 15; k++) { const x = -548 + r(-8, 8), z = -70 + k * 29, h = r(92, 132), a = -2.2 + r(-0.3, 0.3); matt.push(put(cyl(1.8, 2.6, h, 7), 0x6d8f3c, x, h / 2, z)); t = inside(matt, x, h, z, { ry: a, rx: 0.35 }); t(cyl(9, 9, 4, 18), 0x4a3018, 0, 0, 3, { rx: Math.PI / 2 }); for (let i = 0; i < 14; i++) { const q = i / 14 * TAU; t(cushion(6, 13, 1.4, 0.6), [YELLOW, 0xf4c94e][i % 2], Math.sin(q) * 14, Math.cos(q) * 14, 2, { rz: -q }); } for (let i = 0; i < 4; i++) t(cushion(17, 2, 13, 0.8), 0x6f9a3e, Math.sin(i * 2) * 11, -26 - i * 17, Math.cos(i * 2) * 9, { ry: i * 2, rz: 0.4 }); }
 }
-function crown(matt, r, x, y, z, q, tints) { const g = new THREE.SphereGeometry(q, 18, 13), P = g.attributes.position, k = r(0, 90); for (let i = 0; i < P.count; i++) { const n = 0.78 + 0.42 * noise(P.getX(i) / q * 3 + k, P.getY(i) / q * 3 + P.getZ(i) / q * 2.4 + k); P.setXYZ(i, P.getX(i) * n, P.getY(i) * n, P.getZ(i) * n); } g.computeVertexNormals(); matt.push(put(g, tints[Math.floor(r(0, tints.length))], x, y, z)); }
-function tree(wood, matt, r, x, z, s) {
+export function crown(matt, r, x, y, z, q, tints) { const g = new THREE.SphereGeometry(q, 18, 13), P = g.attributes.position, k = r(0, 90); for (let i = 0; i < P.count; i++) { const n = 0.78 + 0.42 * noise(P.getX(i) / q * 3 + k, P.getY(i) / q * 3 + P.getZ(i) / q * 2.4 + k); P.setXYZ(i, P.getX(i) * n, P.getY(i) * n, P.getZ(i) * n); } g.computeVertexNormals(); matt.push(put(g, tints[Math.floor(r(0, tints.length))], x, y, z)); }
+export function tree(wood, matt, r, x, z, s) {
     wood.push(put(cyl(20 * s, 34 * s, 230 * s, 14), 0x6a4c34, x, 115 * s, z)); for (const [a, b] of [[0.7, 0], [-0.8, 1.3], [0.6, 2.6], [-0.5, 4]]) wood.push(put(cyl(7 * s, 14 * s, 130 * s, 9), 0x6a4c34, x + Math.sin(b) * 40 * s, 250 * s, z + Math.cos(b) * 40 * s, { rx: Math.cos(b) * Math.abs(a), rz: -Math.sin(b) * Math.abs(a) }));
     for (let k = 0; k < 15; k++) { const a = k * 2.4, q = Math.sqrt(k / 15) * 125 * s; crown(matt, r, x + Math.sin(a) * q, (330 + r(-34, 70) - q * 0.12) * s, z + Math.cos(a) * q, r(56, 82) * s, [0x6d8f3a, 0x7f9c42, 0x5d8036, 0x93a648]); }
 }
+export function poplar(wood, matt, r, x, z, h) {
+    wood.push(put(cyl(8, 15, h * 0.3, 8), 0x6f5a44, x, h * 0.13, z)); const g = new THREE.SphereGeometry(1, 22, 26), P = g.attributes.position, k = r(0, 90), v = new THREE.Vector3(); for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); const n = 0.74 + 0.5 * noise(Math.atan2(v.x, v.z) * 2.2 + k + v.y * 3, v.y * 9 + k), low = v.y < 0 ? 1 - 0.25 * v.y * v.y : 1 - 0.5 * v.y * v.y; P.setXYZ(i, v.x * n * low, v.y * (0.94 + 0.1 * n), v.z * n * low); } g.computeVertexNormals(); matt.push(put(g, [0x66863a, 0x738f42, 0x5a7a38][Math.floor(r(0, 3))], x, h * 0.55, z, { sx: h * 0.115, sz: h * 0.115, sy: h * 0.46 }));
+}
 function beyond(group, wood, matt, shiny) {
-    const r = stream(51), poplar = (x, z, h) => { wood.push(put(cyl(8, 15, h * 0.3, 8), 0x6f5a44, x, h * 0.13, z)); const g = new THREE.SphereGeometry(1, 22, 26), P = g.attributes.position, k = r(0, 90), v = new THREE.Vector3(); for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); const n = 0.74 + 0.5 * noise(Math.atan2(v.x, v.z) * 2.2 + k + v.y * 3, v.y * 9 + k), low = v.y < 0 ? 1 - 0.25 * v.y * v.y : 1 - 0.5 * v.y * v.y; P.setXYZ(i, v.x * n * low, v.y * (0.94 + 0.1 * n), v.z * n * low); } g.computeVertexNormals(); matt.push(put(g, [0x66863a, 0x738f42, 0x5a7a38][Math.floor(r(0, 3))], x, h * 0.55, z, { sx: h * 0.115, sz: h * 0.115, sy: h * 0.46 })); };
-    for (let i = 0; i < 16; i++) poplar(-1130 + r(-14, 14), -900 + i * 128, r(480, 660)); for (let i = 0; i < 9; i++) poplar(1160 + r(-14, 14), -940 + i * 150, r(440, 600)); for (const [x, , z] of CROWS) poplar(x * 1.34, z * 1.3, 620);
+    const r = stream(51);
+    for (let i = 0; i < 16; i++) poplar(wood, matt, r, -1130 + r(-14, 14), -900 + i * 128, r(480, 660)); for (let i = 0; i < 9; i++) poplar(wood, matt, r, 1160 + r(-14, 14), -940 + i * 150, r(440, 600)); for (const [x, , z] of CROWS) poplar(wood, matt, r, x * 1.34, z * 1.3, 620);
     for (let i = 0; i < 26; i++) { const a = i / 26 * TAU + r(-0.1, 0.1), d = r(2100, 3400); tree(wood, matt, r, Math.sin(a) * d, Math.cos(a) * d, r(0.9, 1.5)); }
     // The farmhouse over the fence, the village and its church, a wind pump whose sails turn
     const house = (x, z, s, ry, wall, roof) => { const t = inside(matt, x, 0, z, { ry, s }); t(block(190, 100, 130), wall, 0, 50, 0); t(profile([[-80, 0], [80, 0], [0, 76]], 206), roof, 0, 98, 0, { ry: Math.PI / 2 }); t(block(20, 60, 20), 0x9a5a48, 50, 160, 0); for (const q of [-58, 0, 58]) { t(block(28, 34, 4), WHITE, q, 58, 66); t(block(20, 26, 5), q ? 0x51697a : 0x7a4a30, q, 58, 66.6); } t(block(34, 62, 4), 0x4f7a56, 0, 31, 66); };

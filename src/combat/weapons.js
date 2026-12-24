@@ -1,6 +1,7 @@
 /** Player weapon actions: gun, bombs, missiles, napalm, flares. */
 import { BOMB_RELOAD_TIME, FLARE_DURATION, FLARE_RELOAD_TIME, GUN_RELOAD_TIME, MISSILE_DROP_PHASE, MISSILE_INITIAL_SPEED, MISSILE_RELOAD_TIME, NAPALM_RELOAD_TIME, bombAoERadius, bombCooldownTime, bombDamage, bulletDamage, bulletLife, missileLife, shootCooldownTime } from '../config.js';
-import { muzzleSpeed } from '../player/flightMode.js';
+import { mounted, muzzleSpeed } from '../player/flightMode.js';
+import { blown } from '../player/mountState.js';
 import { state } from '../state.js';
 import { scene } from '../core/scene.js';
 import { _bombDroop, _bombOffset, _sv1, _sv2, _sv3, _up3, _wv1 } from '../core/scratch.js';
@@ -72,6 +73,7 @@ export function fireBullet() {
     const b = _playerBulletPool.pop() || offSeed(() => new THREE.Object3D());
     sight(b.position, _sv1); b.position.addScaledVector(_sv1, 3);
     b.velocity = _sv1.clone().multiplyScalar(muzzleSpeed()); // clone needed — velocity persists on bullet
+    if (mounted()) b.velocity.add(blown);
     (b.prevPosition || (b.prevPosition = new THREE.Vector3())).copy(b.position); // pooled bullets: reset swept segment
     b.life = bulletLife; b.under = false;
     b.userData = { type: 'bullet', collisionRadius: .3, damage: Math.round(bulletDamage * state.playerDamageMultiplier) };
@@ -80,7 +82,7 @@ export function fireBullet() {
     const own = craft.now, gun = own?.guns?.[barrel++ % own.guns.length];
     if (vehicle()) { _sv2.copy(b.position); vehicle().muzzle?.(_sv2); }
     else (gun ? _sv2.set(...gun) : _sv2.copy(GUN_PORT)).applyMatrix4(plane.matrixWorld);
-    muzzleBlast(_sv2, _sv1, state.speed);
+    if (own?.shot?.leaves) own.shot.leaves(_sv2, _sv1, state.speed); else muzzleBlast(_sv2, _sv1, state.speed);
     (b.muzzle ??= new THREE.Vector3()).copy(_sv2).sub(b.position);
     b.muzzle.addScaledVector(_sv1, -b.muzzle.dot(_sv1));
     if (own?.shot?.sound) _playToyGun(own.shot.sound); else _playGunShot();
@@ -95,10 +97,11 @@ export function dropBomb() {
     b.velocity = _wv1.clone().multiplyScalar(state.speed).add(_bombDroop);
     b.userData = { type: 'bomb', collisionRadius: bombRadius, damage: Math.round(bombDamage * state.playerDamageMultiplier), aoERadius: bombAoERadius };
     bombs.push(b); scene.add(b);
-    _playBombDrop();
+    if (craft.now?.sounds?.bomb) craft.now.sounds.bomb(); else _playBombDrop();
     runHooks('playerFired', 'bomb', { p: b.position, v: b.velocity });
 }
 export const LAUNCH_SCALE = 0.4;
+const THROWN = Object.freeze({ speed: 1.7, free: 5 }); // what is thrown (craft.js `thrown`) leaves the hand fast, and homes after so many frames
 /** Missile pairs still under the plane, 1…3 while any is left: a magazine larger than three pairs empties them in step. */
 export const pairsLeft = () => Math.ceil(MISSILE_PAIRS.length * Math.min(1, state.missileAmmo / state.missileMaxAmmo));
 export function fireMissile() {
@@ -112,24 +115,26 @@ export function fireMissile() {
     const i = MISSILE_PAIRS.length - Math.max(1, pairsLeft()), [x, y, z] = craft.now?.stores?.[i]?.at ?? MISSILE_PAIRS[i];
     if (v) { v.muzzle?.(_wv1); _sv3.copy(_wv1); } // (a vehicle fires them one by one)
     else { _wv1.set(-x, y, z).applyMatrix4(plane.matrixWorld); _sv3.set(x, y, z).applyMatrix4(plane.matrixWorld); }
+    const thrown = v ? null : craft.now?.thrown;
     const spawnOne = (origin) => {
         const m = craft.now?.missile?.(i) ?? createMissileMesh();
         m.position.copy(origin);
         m.scale.setScalar(LAUNCH_SCALE); // it hangs at the plane's scale and grows to its own as it drops
         // Initial velocity: slow forward + downward drop
-        m.velocity = _sv1.clone().multiplyScalar(MISSILE_INITIAL_SPEED);
-        m.velocity.y -= 0.18;
-        m.target = target;
+        m.velocity = _sv1.clone().multiplyScalar(thrown ? THROWN.speed : MISSILE_INITIAL_SPEED);
+        if (!thrown) m.velocity.y -= 0.18;
+        m.target = target; m.userData.thrown = thrown;
         m.life = missileLife;
-        m.speed = MISSILE_INITIAL_SPEED;
-        m.dropPhase = MISSILE_DROP_PHASE;
+        m.speed = thrown ? THROWN.speed : MISSILE_INITIAL_SPEED;
+        m.dropPhase = thrown ? THROWN.free : MISSILE_DROP_PHASE;
+        if (thrown) m.scale.setScalar(1);
         _sv2.copy(m.velocity).normalize();
         m.quaternion.setFromUnitVectors(_up3, _sv2);
         missiles.push(m); scene.add(m);
     };
     spawnOne(_wv1); // lTip
     if (!v) spawnOne(_sv3); // rTip
-    _playMissileLaunch();
+    if (!v && craft.now?.sounds?.missile) craft.now.sounds.missile(); else _playMissileLaunch();
     runHooks('playerFired', 'missile', { origins: [_wv1, _sv3], d: _sv1, target: entity });
 }
 export function dropNapalm() {

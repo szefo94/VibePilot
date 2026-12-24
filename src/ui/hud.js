@@ -62,10 +62,13 @@ const ROWS = [['gun', gunBarEl], ['bomb', bombBarEl], ['missile', missileBarEl],
 onBoard(v => { document.body.classList.toggle('own-vehicle', !!v); for (const r of ROWS) {
     r.jet ||= r.label.textContent;
     const name = v ? v.names?.[r.weapon] : r.jet;
-    r.row.hidden = !name; r.row.classList.toggle('own', !!v || (r.weapon === 'flare' && !!craft.now?.cry));
+    r.row.hidden = !name; r.row.classList.toggle('own', !!v || (r.weapon === 'flare' && !!craft.now?.cry) || !!craft.now?.names?.[r.weapon]);
     if (name) r.label.textContent = v ? tr(name) : name;
 } });
-onCraft(c => { if (!c.cry) return; const r = ROWS.find(o => o.weapon === 'flare'); r.label.textContent = r.jet = tr(c.cry.name); r.row.classList.add('own'); });
+onCraft(c => { for (const r of ROWS) { // … and so may a craft's (player/craft.js `names`, `cry`)
+    const name = (r.weapon === 'flare' && c.cry?.name) || c.names?.[r.weapon];
+    if (name) { r.label.textContent = r.jet = tr(name); r.row.classList.add('own'); }
+} });
 function updateAmmoHUD() {
     // Gun: three-threshold colour
     const gunColor = state._emptyClipFlash > 0 ? 'var(--hud-red)' : state.gunAmmo < state.gunMaxAmmo * 0.25 ? 'var(--hud-red)' : state.gunAmmo < state.gunMaxAmmo * 0.5 ? 'var(--hud-amber)' : 'var(--hud-primary)';

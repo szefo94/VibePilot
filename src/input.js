@@ -47,7 +47,8 @@ import { PAD_BUTTONS, buttonDown, padAxes, pickActivePad } from './controls/padL
 import { menuButtons, styleFor } from './controls/prompts.js';
 import { inputMode, notePadInput } from './controls/inputMode.js';
 import './ui/promptHints.js'; // hints and button names that follow the input in use
-import { ONLINE, arcade, throttleTop, toggleArcade } from './player/flightMode.js';
+import { copilot, nextCopilot } from './player/copilot/mode.js';
+import { ONLINE, arcade, mounted, throttleTop, toggleArcade } from './player/flightMode.js';
 import { vehicle } from './player/vehicle.js';
 import { openFeedback } from './feedback/window.js';
 
@@ -111,7 +112,7 @@ function stepView(key, steps, delta) {
 }
 // One press of a key bound to a tap action (in flight only)
 const tapHandlers = {
-    laser: () => { if (!vehicle()) aimingLaser.visible = !aimingLaser.visible; },
+    laser: () => { if (!vehicle() && !mounted()) aimingLaser.visible = !aimingLaser.visible; },
     bomb: () => tryDropBomb(),
     missile: () => tryFireMissile(),
     flares: () => tryDeployFlares(),
@@ -120,8 +121,10 @@ const tapHandlers = {
     bossSummon: () => { if (!spawnBoss()) showNotification('No boss can appear right now', false, { local: true }); }, // Freaky mode: summon a boss
     camera: () => stepView('cameraView', CAMERA_VIEWS, 1), // the next camera distance
     radar: () => stepView('radarRange', RADAR_RANGES, 1),  // the next radar range
-    flightModel: () => vehicle() || showNotification(ONLINE ? tr('Arcade flight is for single-player') : toggleArcade() ? tr('Flight: ARCADE') : tr('Flight: CLASSIC'), false, { local: true }),
+    copilot: () => showNotification(ONLINE ? tr('The co-pilot is for single-player') : { normal: tr('Co-pilot: normal'), arcade: tr('Co-pilot: arcade'), off: tr('Co-pilot: off') }[nextCopilot()], false, { local: true }),
+    flightModel: () => vehicle() || mounted() || (copilot() && showNotification('The co-pilot flies its own way', false, { local: true }), copilot()) || showNotification(ONLINE ? tr('Arcade flight is for single-player') : toggleArcade() ? tr('Flight: ARCADE') : tr('Flight: CLASSIC'), false, { local: true }),
     keyList: () => setSetting('showKeys', !settings.showKeys), // ui/firstFlightHint.js
+    fullHud: () => { setSetting('fullHud', !settings.fullHud); showNotification(settings.fullHud ? 'All panels' : 'Clean screen', false, { local: true }); }, // ui/screenParts.js
 };
 
 window.addEventListener('contextmenu', e => e.preventDefault()); // suppress right-click menu

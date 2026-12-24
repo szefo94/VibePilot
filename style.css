@@ -358,6 +358,7 @@ canvas {
     gap: 8px;
 }
 
+.ammo-row.own .ammo-label { width: 62px; } /* a craft's or a vehicle's own names are longer */
 .ammo-label {
     width: 36px;
     color: var(--hud-amber);
@@ -860,38 +861,90 @@ body:has(#settings-dialog:not([hidden])) #paused { visibility: hidden; }
 .map-name { font: bold 18px 'Orbitron', 'Share Tech Mono', sans-serif; color: var(--hud-amber, #ffb000); }
 .map-meta { font-size: 11px; opacity: 0.8; margin: 2px 0 6px; }
 .map-row { display: flex; gap: 6px; margin-top: 4px; }
-.map-row button { padding: 4px 9px; font-size: 12px; }
+.map-row button { padding: 4px 9px; font: 12px 'Share Tech Mono', 'Courier New', monospace; color: var(--hud-primary); background: rgba(0, 30, 16, 0.9); border: 1px solid var(--hud-border-bright); border-radius: 4px; }
+.map-row button:hover, .map-row button:focus-visible { background: rgba(0, 255, 136, 0.18); outline: 2px solid var(--hud-amber); outline-offset: 1px; }
 .map-seed input { width: 120px; padding: 3px 6px; font: inherit; font-size: 12px; background: rgba(0,0,0,0.4); color: inherit; border: 1px solid rgba(0,255,120,0.35); border-radius: 4px; }
 @media (max-width: 520px) { .map-pick { flex-direction: column; } .map-info { text-align: center; } .map-row { justify-content: center; } }
-.place-list { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; width: min(900px, 94vw); margin: 10px auto 4px; }
-.place-list[hidden], .difficulty-toggle[hidden] { display: none; }
-.place-card { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 172px; padding: 7px 8px; font: inherit; color: inherit; cursor: pointer; background: rgba(0, 20, 12, 0.55); border: 1px solid var(--hud-border); border-radius: 8px; }
-.place-card[aria-pressed="true"], .place-card:hover, .place-card:focus-visible { border-color: var(--hud-amber); }
-.place-card[aria-pressed="true"] { box-shadow: 0 0 12px rgba(255, 176, 0, 0.35); }
-.place-icon { font-size: 34px; line-height: 1.2; text-shadow: none; }
-.place-stars { color: #ffd23a; font-size: 20px; letter-spacing: 3px; line-height: 1; }
-/* Twenty-five places: nine in a row where they fit, so that title, map switch and the Next button share the screen with them */
-@media (min-width: 900px) and (min-height: 501px) and (max-height: 940px) { .place-list { width: min(1230px, 96vw); gap: 6px; margin-top: 4px; } .place-card { width: 148px; padding: 4px 6px; } .place-card .mode-title { font-size: 14px; } .place-icon { font-size: 24px; } .place-stars { font-size: 15px; } }
-@media (min-width: 900px) and (min-height: 501px) and (max-height: 800px) { .place-card { padding: 2px 6px; } .place-icon { font-size: 20px; } .place-card .mode-hint { display: none; } } /* a laptop's browser window: the hint is the card's tooltip */
-@media (min-width: 1260px) { .place-list { width: min(1500px, 96vw); gap: 6px; } .place-card { flex: 0 0 calc((100% - 49px) / 9); padding-inline: 4px; } .place-card .mode-title { letter-spacing: 0.05em; } }
-@media (max-width: 560px) { .place-list { gap: 5px; } .place-card { width: 30vw; } }
-/* a phone on its side: two rows to swipe, the icon beside the name */
-@media (max-height: 500px) {
-    .place-list { display: grid; grid-template-rows: repeat(2, 1fr); grid-auto-flow: column; grid-auto-columns: 172px; gap: 6px; justify-content: start; overflow-x: auto; padding-bottom: 4px; }
-    .place-card { display: grid; grid-template-columns: 34px 1fr; column-gap: 6px; align-content: center; width: auto; min-height: 64px; padding: 4px 6px; text-align: left; }
-    .place-card .mode-title { font-size: 13px; line-height: 1.15; letter-spacing: 0.04em; } .place-icon { grid-row: 1 / 3; align-self: center; font-size: 26px; } .place-stars { font-size: 14px; }
+/* The start menu (ui/startFlow.js): tabs, what can be flown, and beside it the brief with Start. A room page shows only Start (.start-locked). */
+#start-menu { gap: 10px; }
+#start-menu #start-title { font-size: clamp(1.6rem, 4.6vh, 3.2rem); }
+.start-tabs { display: flex; gap: 8px; }
+.start-tabs button { font: 17px 'Share Tech Mono', 'Courier New', monospace; letter-spacing: 0.12em; text-transform: uppercase; color: var(--hud-primary); background: rgba(0, 30, 16, 0.9); border: 1px solid var(--hud-border-bright); border-radius: 4px; padding: 7px 22px; }
+.start-tabs button[aria-pressed="true"] { color: #000; background: var(--hud-primary); text-shadow: none; }
+.start-tabs button:hover, .start-tabs button:focus-visible { outline: 2px solid var(--hud-amber); outline-offset: 2px; }
+.start-board { display: grid; grid-template-columns: minmax(0, 1fr) minmax(270px, 340px); gap: 14px; width: min(1180px, 100%); flex: 0 1 auto; min-height: 0; }
+.start-choice { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; min-height: 0; }
+.start-choice .map-pick { margin: 2px auto; }
+#start-menu:not([data-map="islands"]) .map-pick { display: none; }
+.entry-list { display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-start; gap: 8px; width: 100%; box-sizing: border-box; padding: 4px; }
+.entry-list > .mode-card { flex: 0 1 230px; }
+[data-map="toybox"] .entry-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(142px, 1fr)); overflow-y: auto; scrollbar-width: thin; }
+.place-card { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 2px; min-width: 0; padding: 5px 6px 6px; font: inherit; color: inherit; cursor: pointer; background: rgba(0, 20, 12, 0.55); border: 1px solid var(--hud-border); border-radius: 8px; }
+.place-card[aria-pressed="true"], .place-card:hover, .place-card:focus-visible { border-color: var(--hud-amber); background: rgba(40, 34, 6, 0.6); outline: none; }
+.place-card[aria-pressed="true"] { box-shadow: 0 0 0 1px var(--hud-amber), 0 0 12px rgba(255, 176, 0, 0.35); }
+.place-card .mode-title { font-size: 13px; line-height: 1.15; letter-spacing: 0.04em; }
+.place-icon { font-size: 25px; line-height: 1.15; text-shadow: none; }
+.place-rides { position: absolute; top: 6px; right: 6px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px; width: 48px; opacity: 0.75; }
+.place-stars { color: #ffd23a; font-size: 15px; letter-spacing: 3px; line-height: 1; }
+.craft-icon { display: block; width: 22px; height: 14px; fill: currentColor; }
+.start-brief { display: flex; flex-direction: column; gap: 8px; box-sizing: border-box; min-height: 0; padding: 12px 16px 14px; text-align: left; background: rgba(0, 20, 12, 0.75); border: 1px solid var(--hud-border-bright); border-radius: 8px; }
+.brief-head { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; }
+.brief-icon { grid-row: 1 / 3; font-size: 36px; line-height: 1; text-shadow: none; }
+.brief-icon:empty { display: none; }
+.brief-name { grid-column: 2; margin: 0; font: bold 18px/1.2 'Orbitron', 'Share Tech Mono', sans-serif; color: var(--hud-amber); }
+.brief-icon:empty + .brief-name { grid-column: 1 / 3; }
+.brief-head .place-stars { grid-column: 2; font-size: 18px; margin-top: 3px; }
+.brief-text { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; text-shadow: none; }
+.brief-about { margin: 0 0 10px; font-size: 14px; line-height: 1.4; color: #e8fff4; }
+.brief-facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0; font-size: 13px; line-height: 1.35; }
+.brief-facts dt { color: var(--hud-amber); opacity: 0.9; }
+.brief-facts dd { margin: 0; color: #cfeee0; }
+.brief-rides { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--hud-primary); }
+.brief-rides > span { display: inline-flex; align-items: center; gap: 6px; }
+.brief-rides b { font-weight: normal; }
+.brief-rides .craft-icon { width: 30px; height: 19px; }
+.start-brief .difficulty-toggle, .start-brief .story-chapter, .start-brief .mode-note { margin: 0 auto; text-align: center; }
+.start-brief .difficulty-toggle { flex-wrap: wrap; justify-content: center; row-gap: 4px; }
+.start-brief .difficulty-toggle .skill-toggle-label { flex: 1 0 100%; margin: 0; font-size: 12px; }
+.start-brief .story-chapter > div { width: 100%; justify-content: space-between; }
+.start-brief .story-chapter .chapter-name { min-width: 0; font-size: 14px; }
+.start-brief .menu-buttons { margin-top: 0; min-width: 0; flex-wrap: wrap; }
+.start-go [data-action="start"] { flex: 1 1 100%; font-size: 22px; }
+.start-common { margin-top: 0; }
+.start-locked .start-tabs, .start-locked .start-choice, .start-locked .brief-head, .start-locked .brief-text { display: none; }
+.start-locked .start-board { display: block; width: min(480px, 100%); }
+.start-locked .start-brief { align-items: center; }
+/* A desktop window: the board takes what is left of the height, and only the list scrolls in it */
+@media (min-width: 701px) { #start-menu:not(.start-locked) { max-height: 100dvh; box-sizing: border-box; } #start-menu:not(.start-locked) .start-board { flex: 0 1 620px; } }
+@media (min-width: 701px) and (min-height: 501px) { [data-map="islands"] .start-board, .start-board { min-height: 380px !important; } }
+@media (min-width: 701px) { [data-map="islands"] .start-choice { overflow-y: auto; scrollbar-width: thin; } }
+/* A laptop's browser window: twenty-five places on one screen; the modes' hint lines are in the brief anyway */
+@media (min-width: 701px) and (min-height: 501px) and (max-height: 800px) {
+    #start-menu { gap: 7px; padding-block: 12px; }
+    .start-tabs button { padding-block: 5px; } .start-common button { font-size: 15px; padding: 6px 14px; } #start-menu > .menu-hint { margin-top: 0; } #start-menu > .menu-controls summary { font-size: 13px; }
+    [data-map="toybox"] .entry-list { gap: 6px; padding-block: 2px; } .place-icon { font-size: 26px; } .place-card .mode-title { font-size: 12.5px; }
+    .entry-list > .mode-card .mode-hint { display: none; }
 }
-/* The start menu's steps (ui/startFlow.js): map → mode → fly. A room page shows only the last (.start-locked). */
-.start-steps { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.start-steps button { font: 13px 'Share Tech Mono', 'Courier New', monospace; letter-spacing: 0.12em; text-transform: uppercase; color: var(--hud-primary);
-    background: transparent; border: 1px solid var(--hud-border); border-radius: 4px; padding: 4px 10px; opacity: 0.7; }
-.start-steps button[aria-current="true"] { opacity: 1; color: #000; background: var(--hud-primary); border-color: var(--hud-primary); text-shadow: none; }
-.start-steps button:hover, .start-steps button:focus-visible { opacity: 1; outline: 2px solid var(--hud-amber); outline-offset: 2px; }
-.start-locked .start-steps, .start-locked .start-back { display: none; }
-.start-step { display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.start-step .menu-buttons { margin-top: 4px; }
-.start-go { flex-wrap: wrap; }
-.start-go [data-action="start"] { min-width: 180px; font-size: 22px; }
+/* A phone on its side: title, tabs, Hangar and Settings in one line, the rest is the board's */
+@media (min-width: 701px) and (max-height: 500px), (min-width: 560px) and (max-height: 430px) {
+    #start-menu:not(.start-locked) { display: grid; grid-template: auto minmax(0, 1fr) / auto 1fr auto; align-content: start; gap: 6px 10px; padding-block: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-bottom)); height: 100dvh; box-sizing: border-box; overflow: hidden; }
+    #start-menu:not(.start-locked) #start-title { margin: 0; align-self: center; font-size: 15px; letter-spacing: 0.08em; }
+    #start-menu:not(.start-locked) .start-tabs { justify-content: center; }
+    #start-menu:not(.start-locked) .start-tabs button { font-size: 14px; padding: 6px 12px; min-height: 36px; }
+    #start-menu:not(.start-locked) .start-common { grid-area: 1 / 3; min-width: 0; gap: 6px; }
+    #start-menu:not(.start-locked) .start-common button { font-size: 13px; padding: 6px 10px; letter-spacing: 0.04em; min-height: 36px; }
+    #start-menu:not(.start-locked) .start-board { grid-area: 2 / 1 / 3 / 4; width: 100%; height: 100%; grid-template-columns: minmax(0, 1fr) minmax(250px, 42%); gap: 10px; }
+    #start-menu:not(.start-locked) > .menu-controls, #start-menu:not(.start-locked) > .menu-hint, #start-menu .map-kind-hint { display: none; }
+    [data-map="islands"] .start-choice { overflow-y: auto; }
+    [data-map="toybox"] .entry-list { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
+    .place-icon { font-size: 21px; } .place-card .mode-title { font-size: 12px; } .place-stars { font-size: 13px; } .place-rides .craft-icon { width: 18px; height: 11px; }
+    .start-brief { padding: 8px 12px 10px; gap: 6px; } .brief-icon { font-size: 26px; } .brief-name { font-size: 15px; } .brief-head .place-stars { font-size: 14px; }
+    .brief-about { margin-bottom: 6px; font-size: 12.5px; line-height: 1.3; } .brief-facts { font-size: 12px; gap: 3px 8px; line-height: 1.25; }
+    .start-go [data-action="start"] { padding: 8px; font-size: 18px; }
+    .map-preview { width: 84px; height: 84px; }
+}
+/* Upright and narrow: the brief first, so that Start is on the screen */
+@media (max-width: 700px) and (min-height: 431px) { .start-board { grid-template-columns: minmax(0, 1fr); } .start-brief { order: -1; } }
 .mode-list { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: min(680px, 92vw); }
 .mode-list > .mode-card { flex: 0 1 210px; }
 .mode-group { flex: 1 0 100%; margin-top: 4px; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; opacity: 0.7; }
@@ -906,7 +959,7 @@ body:has(#settings-dialog:not([hidden])) #paused { visibility: hidden; }
 .mode-card[data-value="plot"] .mode-tag { color: #c9a0ff; }
 .mode-note:empty { display: none; }
 /* Phones held sideways: short cards, no hint lines */
-@media (max-height: 500px) { .mode-list > .mode-card { flex-basis: 180px; } .mode-hint { display: none; } #start-menu { gap: 8px; } }
+@media (max-height: 500px) { .mode-list > .mode-card { flex-basis: 180px; } .entry-list > .mode-card { flex-basis: 150px; padding: 6px 8px; } .mode-title { font-size: 13px; } .mode-hint { display: none; } }
 #objective.quest { border-color: rgba(255, 210, 58, 0.55); box-shadow: 0 0 14px rgba(255, 170, 0, 0.25); }
 #objective.quest #objective-kicker { display: block; font-size: 10px; letter-spacing: 0.16em; color: #ffd23a; text-transform: uppercase; margin-bottom: 2px; }
 #objective.quest #objective-name { color: #fff2b0; font-weight: bold; }
@@ -1270,6 +1323,18 @@ body.touch #quest-comms .qc-face { width: 62px; height: 71.9px; }
 #story-log div { text-transform: none; letter-spacing: normal; text-shadow: none; font-size: 13px; max-height: 28vh; overflow-y: auto; margin-top: 6px; padding: 6px 10px; background: rgba(0, 8, 12, 0.7); border: 1px solid rgba(0, 255, 136, 0.25); }
 #story-log p { margin: 0 0 6px; }
 /* The start menu's chapter (the Plot) */
+.base-choice { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.base-choice[hidden] { display: none; }
+.base-choice .menu-sub { margin: 0; }
+.base-choice .place-stars { font-size: 13px; }
+/* In the brief: a line for each base, the chosen one with its hint */
+.start-brief .base-choice { align-items: stretch; gap: 4px; }
+.start-brief .base-choice .mode-list { flex-flow: column nowrap; align-items: stretch; gap: 4px; width: auto; }
+.start-brief .base-choice .mode-card { flex: none; display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 8px; padding: 5px 10px; text-align: left; }
+.start-brief .base-choice .mode-title { font-size: 13px; line-height: 1.2; }
+.start-brief .base-choice .mode-hint { grid-column: 1 / 3; font-size: 11.5px; }
+.start-brief .base-choice .mode-card[aria-pressed="false"] .mode-hint { display: none; }
+@media (max-height: 500px) { .start-brief .base-choice .menu-sub, .start-brief .base-choice .mode-hint { display: none; } .start-brief .base-choice .mode-card { padding: 3px 8px; } .start-brief .base-choice .mode-title { font-size: 12px; } }
 .story-chapter { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .story-chapter[hidden] { display: none; }
 .story-chapter > div { display: flex; align-items: center; gap: 8px; }
@@ -1324,3 +1389,62 @@ body.touch #first-flight-hint.pinned ul { columns: 1; }
 body.own-vehicle #motion-indicator { display: none; }
 /* The moment between two craft (toybox/index.js) */
 #toybox-fade { position: fixed; inset: 0; z-index: 98; background: #04121a; opacity: 0; pointer-events: none; }
+
+/* ── A clean screen (ui/screenParts.js): each hud-no-… is a part switched off; what matters right now shows all the same ── */
+body.hud-no-radar #minimap-container, body.hud-no-motion #motion-indicator,
+body.hud-no-score :is(#score-display, #level-display, #xp-display, #combo-meter),
+body.hud-no-targets :is(#target-info, #conquered-panel, #rival-panel.idle),
+body.hud-no-health:not(.hp-matters) :is(#hp-display, .sk-hp),
+body.hud-no-score.hud-no-health:not(.hp-matters) #player-stats,
+body.hud-no-weapons .ammo-row:not(.need),
+body.hud-no-weapons:not(.skin) #ammo-hud:not(:has(.ammo-row.need:not([hidden]))),
+body.skin.hud-no-weapons.hud-no-health:not(.hp-matters) #ammo-hud:not(:has(.ammo-row.need:not([hidden]))) { display: none; } /* .skin, .sk-hp: the fantasy maps keep the health among the weapons */
+body.hud-no-targets #rival-panel { top: max(10px, env(safe-area-inset-top)); }
+body.touch.hud-no-targets #rival-panel { top: calc(max(8px, env(safe-area-inset-top)) + 52px); }
+/* The objective: one line without a box, and lower, where the weapons stood */
+body.hud-no-targets #objective { background: rgba(0, 12, 8, 0.32); border-radius: 10px; padding-block: 2px; border-color: transparent; box-shadow: none; text-shadow: 0 0 3px #000, 0 1px 4px #000; }
+body.hud-no-targets #objective :is(.objective-label, .objective-progress, #objective-kicker) { display: none; }
+body.hud-no-weapons:not(.touch) #objective { bottom: max(14px, env(safe-area-inset-bottom)); }
+body.hud-no-weapons:not(.touch, .skin) #ammo-hud { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 66px); background: none; border-color: transparent; box-shadow: none; }
+/* Whoever speaks takes the radar's place */
+body.hud-no-radar:not(.touch) #quest-comms { bottom: max(14px, env(safe-area-inset-bottom)); }
+body.touch.hud-no-radar:not(.boss-up) #quest-comms { left: max(8px, env(safe-area-inset-left)); top: calc(max(4px, env(safe-area-inset-top)) + 62px); } /* above the stick, under the task */
+.settings-note { margin: 6px 0 0; font-size: 12px; opacity: 0.75; }
+.settings-group small { opacity: 0.7; }
+body.touch #settings-dialog .settings-group .not-touch { display: none; } /* a phone's weapon buttons carry their rounds */
+
+/* The co-pilot (ui/copilotHud.js): the key to press, just under the middle of the screen */
+#copilot-hud { position: fixed; left: 50%; top: 62%; transform: translateX(-50%); z-index: 112; display: flex; flex-direction: column; align-items: center; gap: 7px; pointer-events: none;
+    color: #fff6df; font: 700 15px/1.25 'Share Tech Mono', 'Courier New', monospace; text-align: center; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9); }
+#copilot-hud[hidden], #copilot-hud [hidden], #copilot-lock[hidden], body.menu-open #copilot-hud, body.menu-open #copilot-lock { display: none; }
+#copilot-hud kbd { font: inherit; box-sizing: border-box; min-width: 1.9em; padding: 2px 9px 3px; color: #1b2a2e; text-shadow: none; background: #fff6df; border-radius: 7px; box-shadow: 0 3px 0 #a99f86, 0 4px 8px rgba(0, 0, 0, 0.5); }
+#copilot-hud .cp-big { display: flex; align-items: center; gap: 12px; padding: 8px 18px 10px 12px; font-size: 24px; background: rgba(6, 26, 34, 0.72); border: 2px solid rgba(255, 210, 58, 0.55); border-radius: 14px; }
+#copilot-hud .cp-big.go { border-color: #ffd23a; animation: cp-beat 0.9s ease-in-out infinite; }
+#copilot-hud .cp-big.calm { opacity: 0.62; font-size: 18px; }
+#copilot-hud .cp-big.down kbd { transform: translateY(3px); box-shadow: 0 0 0 #a99f86; }
+#copilot-hud .cp-row { display: flex; gap: 8px; }
+#copilot-hud .cp-small { display: flex; align-items: center; gap: 7px; padding: 4px 10px 5px 6px; background: rgba(6, 26, 34, 0.55); border-radius: 9px; font-size: 14px; }
+#copilot-hud .cp-who { font-size: 12px; font-weight: 400; opacity: 0.8; }
+#copilot-hud .cp-card { display: flex; flex-direction: column; gap: 4px; max-width: min(560px, 74vw); padding: 12px 22px 13px; background: rgba(6, 26, 34, 0.86); border: 1px solid rgba(255, 210, 58, 0.45); border-radius: 14px; font-weight: 400; }
+#copilot-hud .cp-card b { font: 900 clamp(18px, 2.4vw, 28px) 'Orbitron', 'Share Tech Mono', sans-serif; color: #ffd23a; }
+#copilot-hud .cp-card span:empty { display: none; }
+#copilot-hud.halt { top: 52%; }
+.tb-grow { align-items: center; color: #ffd23a; } .tb-grow[hidden] { display: none; }
+body.copilot-halt #toybox-banner { opacity: 0; } /* (the card says the same) */
+body.copilot-halt .congrats-banner { top: 30%; }
+body.copilot #first-flight-hint:not(.pinned) { display: none; }
+#copilot-lock { position: fixed; left: 0; top: 0; z-index: 100; pointer-events: none; }
+#copilot-lock i { position: absolute; width: 32%; height: 32%; border: 0 solid #ffd23a; filter: drop-shadow(0 0 3px rgba(0, 0, 0, 0.8)); }
+#copilot-lock i:nth-child(1) { left: 0; top: 0; border-width: 3px 0 0 3px; } #copilot-lock i:nth-child(2) { right: 0; top: 0; border-width: 3px 3px 0 0; }
+#copilot-lock i:nth-child(3) { left: 0; bottom: 0; border-width: 0 0 3px 3px; } #copilot-lock i:nth-child(4) { right: 0; bottom: 0; border-width: 0 3px 3px 0; }
+#copilot-lock.snap i { animation: cp-snap 0.24s cubic-bezier(0.2, 1.4, 0.4, 1); }
+@keyframes cp-beat { 50% { transform: scale(1.06); box-shadow: 0 0 18px rgba(255, 210, 58, 0.6); } }
+@keyframes cp-snap { from { scale: 2.6; opacity: 0; } }
+body.reduced-motion #copilot-hud .cp-big.go, body.reduced-motion #copilot-lock.snap i { animation: none; }
+body.touch #copilot-hud { top: 56%; font-size: 12px; gap: 5px; }
+body.touch #copilot-hud .cp-big { pointer-events: auto; touch-action: none; padding: 9px 18px 10px 12px; font-size: 19px; }
+body.touch #copilot-hud .cp-big.calm { font-size: 15px; }
+body.touch #copilot-hud .cp-small, body.touch #copilot-hud .cp-card { pointer-events: auto; touch-action: none; }
+body.touch #copilot-hud .cp-small { font-size: 12px; padding: 7px 10px; }
+body.touch #copilot-hud .cp-card { max-width: min(300px, 40vw); padding: 7px 14px 8px; }
+body.touch #copilot-hud.halt { top: 38%; }

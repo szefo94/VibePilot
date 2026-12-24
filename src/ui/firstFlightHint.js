@@ -30,7 +30,7 @@ import { inputMode, onInputModeChange, promptStyleNow } from '../controls/inputM
 import { hintLines, keyTable } from '../controls/prompts.js';
 import { fitTouchSize } from '../controls/assist.js';
 import { controls, onControlsChange, touchPreset, touchTune } from '../controls/controls.js';
-import { FLIGHT_SETTING, ONLINE, arcade } from '../player/flightMode.js';
+import { FLIGHT_SETTING, ONLINE, arcade, mounted } from '../player/flightMode.js';
 import { craft, onCraft } from '../player/craft.js';
 import { onBoard, vehicle } from '../player/vehicle.js';
 import { splashActive } from './splash.js';
@@ -72,7 +72,7 @@ function context() {
     const mode = inputMode(), pads = controls().pad;
     const tune = mode.family !== null && Object.hasOwn(pads, mode.family) ? pads[mode.family] : null;
     return {
-        keys: controls().keys, mouseSteering: settings.mouseSteering, layoutMap, arcade: arcade(), toybox: FLIGHT_SETTING === 'flightToybox', online: ONLINE, vehicle: vehicle(), cry: craft.now?.cry,
+        keys: controls().keys, mouseSteering: settings.mouseSteering, layoutMap, arcade: arcade(), toybox: FLIGHT_SETTING === 'flightToybox', online: ONLINE, vehicle: vehicle(), cry: craft.now?.cry, names: craft.now?.names, mount: mounted(),
         preset: flownPreset(), wheels: settings.touchWheels,
         layout: mode.single ? 'joycon' : tune?.layout ?? 'arcade', // one Joy-Con flies its own compact layout
         swapSticks: !mode.single && tune?.swapSticks === true,

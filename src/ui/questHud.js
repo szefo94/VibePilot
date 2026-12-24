@@ -4,7 +4,7 @@
  *             everything the story says is kept for the log in the pause menu
  *   (the objective itself — quest, progress, distance and bearing — is in the one objective panel, game/mission.js)
  *   banners   "QUEST COMPLETE +XP", "ARC COMPLETE", "IT'S BACK"
- * The rest of the game speaks through the same panel: radioSay (a callout), radioChat (small talk).
+ * The rest of the game speaks through the same panel: radioSay (a callout), radioChat (small talk), radioStory (a story of its own).
  */
 import { tr } from '../core/i18n.js';
 import { onHook, runHooks } from '../game/hooks.js';
@@ -47,8 +47,9 @@ let typed = '', typeAt = 0, commsTimer = 0, bannerTimer = 0, story = false;
 const queue = []; // lines waiting: { speaker, mood, text, seconds, story }
 const COMMS_MIN = 9, COMMS_CPS = 14; // a callout stays up for COMMS_MIN s + its length at COMMS_CPS chars a second
 
-/** On a phone the panel waits for a banner or boss alert: one message at a time. */
-const held = () => document.body.classList.contains('touch') && (bossAlertUp() || !banner.hidden);
+const hintUp = () => document.querySelector('#first-flight-hint:not(.pinned)')?.hidden === false;
+/** On a phone the panel waits for a banner, a boss alert or the first flight's controls hint (in the same place): one message at a time. */
+const held = () => document.body.classList.contains('touch') && (bossAlertUp() || !banner.hidden || hintUp());
 function show(l) {
     const changed = comms.hidden || speaker?.name !== l.speaker.name;
     speaker = l.speaker; mood = l.mood ?? 'calm'; story = !!l.story;
@@ -72,9 +73,9 @@ function say(who, line, seconds = COMMS_MIN) {
     if (held() || (story && commsTimer > 0) || queue.some(q => q.story)) { const i = queue.findIndex(q => !q.story); if (i >= 0) queue.splice(i, 1); queue.push(l); return; } // one callout waits, the newest
     show(l);
 }
-/** The story's lines [speaker, mood, text], one after the other; small talk gives way to them. */
+/** The story's lines [speaker (a SPEAKERS key, or a speaker), mood, text], one after the other; small talk gives way to them. */
 function tell(lines) {
-    for (const [key, m, line] of lines ?? []) { const text = tr(line), l = { speaker: speakerOf(key), mood: m, text, seconds: lineSeconds(text), story: true }; queue.push(l); remember(l); }
+    for (const [key, m, line] of lines ?? []) { const text = tr(line), l = { speaker: typeof key === 'string' ? speakerOf(key) : key, mood: m, text, seconds: lineSeconds(text), story: true }; queue.push(l); remember(l); }
     if (!story) commsTimer = Math.min(commsTimer, 0.01);
     pump();
 }
@@ -90,6 +91,8 @@ export function radioChat(who, text) {
     say(who, text, 3.5);
     return true;
 }
+/** The story of a place of its own (toybox/rooms/raidTalk.js): what is left of the last scene gives way to these lines, unless they `wait` for it. */
+export function radioStory(lines, wait = false) { if (!wait) hurry(); tell(lines); }
 
 // --- The log in the pause menu -----------------------------------------------------------------------------------------
 const logBox = document.getElementById('story-log'), logList = logBox?.querySelector('div');

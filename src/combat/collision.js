@@ -1,12 +1,14 @@
 /** Collision math and per-frame collision resolution. */
 import { TARGET_FPS } from '../config.js';
 import { tr } from '../core/i18n.js';
+import { copilot, pace } from '../player/copilot/mode.js';
 import { state } from '../state.js';
 import { scene } from '../core/scene.js';
 import { _sv1 } from '../core/scratch.js';
 import { _playCollectCyan, _playCollectGreen, _playCollectYellow, _playPlayerHit } from '../audio.js';
 import { hpElement, scoreElement } from '../ui/dom.js';
 import { plane, planePartBoxes, planeSphereRadius } from '../player/plane.js';
+import { craft } from '../player/craft.js';
 import { vehicle } from '../player/vehicle.js';
 import { airUnits, bullets, collectibles, enemies, enemyBullets, groundUnits, markers, obstacles } from '../entities/registry.js';
 import { constellations, corridors } from '../entities/names.js';
@@ -68,6 +70,7 @@ const bulletDistSq = (b, c) => b.prevPosition ? segmentDistSq(b.prevPosition, b.
 
 // Return a player bullet to the pool
 export function removeBullet(b, index) {
+    if (!b.own && !vehicle()) craft.now?.hits?.gun?.(b.position);
     scene.remove(b); if (!b.own) _playerBulletPool.push(b); bullets.splice(index, 1);
 }
 
@@ -82,6 +85,7 @@ let lastAceHit = null;
 export function damagePlayer(amount, source, attacker = null) {
     if (state.isGameOver || state._graceTimer > 0 || DEBUG_PARAMS.invulnerable) return false;
     if (attacker?.callsign && !attacker.friendly) lastAceHit = { callsign: attacker.callsign, at: state._gameElapsed ?? 0 };
+    if (copilot()) amount = Math.max(1, Math.round(amount * pace().hurt)); // hits are forgiven to whoever flies with the co-pilot
     state.planeHP -= amount; hpElement.textContent = Math.max(0, state.planeHP);
     document.body.style.backgroundColor = '#500'; setTimeout(() => document.body.style.backgroundColor = '#111', 100);
     state._playerBlinkTimer = 45; // idea 3: plane red-emissive blink on damage
@@ -367,7 +371,8 @@ export function resolveCollisions() {
         if (sw) {
             const p0 = b.prevPosition ?? b.position;
             if (sw.solids.segment(p0.x, p0.y, p0.z, b.position.x, b.position.y, b.position.z, BULLET_SOLID_R, sw.now(), _shotHit) !== 0) {
-                createExplosion(_shotAt.set(_shotHit.px, _shotHit.py, _shotHit.pz), 0.3); // small impact spark on the surface
+                _shotAt.set(_shotHit.px, _shotHit.py, _shotHit.pz);
+                if (craft.now?.hits?.gun && !vehicle()) b.position.copy(_shotAt); else createExplosion(_shotAt, 0.3); // small impact spark on the surface
                 removeBullet(b, i);
                 continue;
             }

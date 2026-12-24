@@ -24,10 +24,14 @@ const DEFAULTS = Object.freeze({
     effectsVolume: 1,         // the same for every other sound
     flightToybox: 'arcade',   // how the plane flies in the Toybox and on the single-player islands: one of FLIGHT_MODELS (player/flightMode.js)
     flightIslands: 'classic',
+    copilot: 'off',           // the co-pilot: 'off' or one of COPILOT_MODES (player/copilot/mode.js)
+    copilotHelp: 'all',       // how much it does: one of COPILOT_HELP
     showKeys: false,          // the full key list stays on the screen in flight (ui/firstFlightHint.js)
     mouseSteering: MOUSE_STEERING,
     invertPitch: false,       // keyboard and mouse pitch (touch presets and gamepad types carry their own invert)
     showReferencePanels: false, // controls / debug / coordinates panels: they cover a third of the screen, so they are asked for
+    fullHud: false,           // every panel at once (its key: fullHud); off, only the ones switched on below (ui/screenParts.js)
+    hudRadar: false, hudWeapons: false, hudHealth: false, hudScore: false, hudStars: false, hudTargets: false, hudMotion: false,
     difficulty: 'normal',     // key of DIFFICULTY_PRESETS (config.js)
     aceHunt: true,            // Shift+H — hostile aces hunt the player (entities/rival.js)
     freakyMode: false,        // random giant boss events (entities/bosses.js)
@@ -48,9 +52,10 @@ export const SETTING_DEFAULTS = DEFAULTS;
 export const CAMERA_VIEWS = Object.freeze(['close', 'normal', 'far']);
 export const RADAR_RANGES = Object.freeze(['near', 'normal', 'far']);
 export const FLIGHT_MODELS = Object.freeze(['classic', 'arcade']);
+export const COPILOT_MODES = Object.freeze(['normal', 'arcade']), COPILOT_HELP = Object.freeze(['all', 'steer', 'speed']);
 const VOLUMES = ['volume', 'musicVolume', 'effectsVolume'];
 const members = list => Object.freeze(Object.fromEntries(list.map(name => [name, true])));
-const ENUMS = { language: members(LANGUAGES), difficulty: DIFFICULTY_PRESETS, timeOfDay: TIME_OF_DAY, cameraView: members(CAMERA_VIEWS), flightToybox: members(FLIGHT_MODELS), flightIslands: members(FLIGHT_MODELS), radarRange: members(RADAR_RANGES), promptStyle: members(['auto', ...PROMPT_STYLES]),
+const ENUMS = { copilot: members(['off', ...COPILOT_MODES]), copilotHelp: members(COPILOT_HELP), language: members(LANGUAGES), difficulty: DIFFICULTY_PRESETS, timeOfDay: TIME_OF_DAY, cameraView: members(CAMERA_VIEWS), flightToybox: members(FLIGHT_MODELS), flightIslands: members(FLIGHT_MODELS), radarRange: members(RADAR_RANGES), promptStyle: members(['auto', ...PROMPT_STYLES]),
     reducedMotion: members(['auto', 'on', 'off']), graphics: members(['auto', 'low', 'medium', 'high']), frameLimit: members(['off', '60', '30']) };
 /** Difficulty also sets how the aces fly and fight (config.js RIVAL_SKILL). */
 const ACE_TIER = Object.freeze({ easy: 'easy', normal: 'medium', hard: 'hard' });

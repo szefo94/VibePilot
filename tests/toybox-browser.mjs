@@ -8,6 +8,7 @@ import { spawn } from 'node:child_process';
 import { chromium } from 'playwright-core';
 import { flyFair } from './helpers/fairPilot.mjs';
 import { flyHeli } from './helpers/heliPilot.mjs';
+import { workField } from './helpers/fieldDriver.mjs';
 import { driveMission } from './helpers/toyboxDriver.mjs';
 import { sailStream } from './helpers/streamPilot.mjs';
 import { flyMission } from './helpers/toyboxPilot.mjs';
@@ -45,17 +46,22 @@ const debug = (page, fn, arg) => page.evaluate(`import('/src/toybox/index.js').t
 async function menu() {
     const page = await open('toybox=sandbox', { flying: false });
     await page.waitForSelector('.place-card');
-    const seen = await page.evaluate(() => ({ cards: [...document.querySelectorAll('.place-card')].map(b => [b.dataset.value, b.getAttribute('aria-pressed'), b.querySelector('.place-stars').textContent]), kind: document.querySelector('[data-action="map-kind"][aria-pressed="true"]').dataset.value,
-        difficulty: getComputedStyle(document.querySelector('.difficulty-toggle')).display, summary: document.querySelector('.start-summary').textContent }));
-    check('menu: every place, the page\'s one pressed, no stars yet', seen.cards.length === PLACES.length && seen.cards[1][1] === 'true' && seen.cards.every(c => c[2] === '☆☆☆') && seen.kind === 'toybox', seen);
-    check('menu: no difficulty to choose, the summary names the place', seen.difficulty === 'none' && seen.summary === 'Farm sandbox · Mission', seen.summary);
-    const out = await page.evaluate(() => { const l = document.querySelector('.place-list'), a = l.getBoundingClientRect(); return [...l.children].filter(c => { c.scrollIntoView({ inline: 'nearest', block: 'nearest' }); const r = c.getBoundingClientRect(); return r.left < a.left - 1 || r.right > a.right + 1 || r.left < 0 || r.right > innerWidth; }).map(c => c.dataset.value); });
+    const seen = await page.evaluate(() => ({ first: document.querySelector('.place-card').dataset.value, cards: [...document.querySelectorAll('.place-card:not([data-value="tale"])')].map(b => [b.dataset.value, b.getAttribute('aria-pressed'), b.querySelector('.place-stars').textContent]), kind: document.querySelector('[data-action="map-kind"][aria-pressed="true"]').dataset.value,
+        difficulty: getComputedStyle(document.querySelector('.difficulty-toggle')).display, brief: document.querySelector('.brief-name').textContent, facts: [...document.querySelectorAll('.brief-facts dt')].map(dt => dt.textContent).join() }));
+    check('menu: every place, the page\'s one pressed, no stars yet', seen.cards.length === PLACES.length && seen.cards[1][1] === 'true' && seen.cards.every(c => c[2] === '☆☆☆') && seen.kind === 'toybox' && seen.first === 'tale', seen);
+    check('menu: no difficulty to choose, the brief is about the place', seen.difficulty === 'none' && seen.brief === 'Farm sandbox' && seen.facts === 'Goal,Against,You are in,Best', seen);
+    const out = await page.evaluate(() => { const l = document.querySelector('.entry-list'), a = l.getBoundingClientRect(); return [...l.children].filter(c => { c.scrollIntoView({ inline: 'nearest', block: 'nearest' }); const r = c.getBoundingClientRect(); return r.top < a.top - 1 || r.bottom > a.bottom + 1 || r.left < a.left - 1 || r.right > a.right + 1 || r.left < 0 || r.right > innerWidth; }).map(c => c.dataset.value); });
     check('menu: every place can be brought onto the screen', !out.length, out);
-    await Promise.all([page.waitForURL(/toybox=playground/), page.click('.place-card[data-value="playground"]')]);
+    await page.click('.place-card[data-value="playground"]');
+    check('menu: choosing a place stays on the page and shows its brief', /toybox=sandbox/.test(page.url()) && await page.textContent('.brief-name') === 'Village playground');
+    await Promise.all([page.waitForURL(/toybox=playground.*autostart/), page.click('#start-menu [data-action="start"]')]);
+    await ready(page);
+    check('menu: Start flies it straight away', await page.evaluate(async () => !(await import('/src/state.js')).state.awaitingStart && document.getElementById('start-menu').hidden));
+    await page.goto(`${BASE}?toybox=playground`);
     await page.waitForSelector('.place-card');
     await Promise.all([page.waitForURL(u => !u.search.includes('toybox')), page.click('[data-action="map-kind"][data-value="islands"]')]);
-    await page.waitForSelector('.map-pick');
-    check('menu: back on the islands there are no places and the difficulty returns', await page.evaluate(() => document.querySelector('.place-list').hidden && !document.querySelector('.difficulty-toggle').hidden && !performance.getEntriesByType('resource').some(r => /toybox\/(index|places|scenery)\.js/.test(r.name))));
+    await page.waitForSelector('.map-pick:visible');
+    check('menu: back on the islands there are no places and the difficulty returns', await page.evaluate(() => !document.querySelector('.place-card') && !document.querySelector('.difficulty-toggle').hidden && !performance.getEntriesByType('resource').some(r => /toybox\/(index|places|scenery)\.js/.test(r.name))));
     await page.context().close();
 }
 
@@ -64,10 +70,10 @@ async function mission(place) {
     await page.evaluate(() => { window.__hold = true; });
     if (place === 'cafe') { await page.evaluate(flyHeli, { limit: 300, tasks: 1, cruise: 410 }); await page.evaluate(driveMission, { limit: 600, skill: 0.7 }); } // (three vehicles; the jet's part is what is left)
     if (place === 'sandbox') await page.evaluate(driveMission, { limit: 420, skill: 0.7 }); // (a tank, then the plane)
-    const r = await page.evaluate({ christmas: flyHeli, fair: flyFair, rug: driveMission, barn: driveMission, stream: sailStream }[place] ?? flyMission, { limit: 900, skill: 0.7, more: place === 'barn' ? '/tests/helpers/barnPlans.js' : null });
+    const r = await page.evaluate({ christmas: flyHeli, fair: flyFair, rug: driveMission, barn: driveMission, field: workField, stream: sailStream }[place] ?? flyMission, { limit: 900, skill: 0.7, more: place === 'barn' ? '/tests/helpers/barnPlans.js' : null });
     check(`${place}: the scripted pilot finishes the mission`, r.done && r.stars >= 1, r);
-    // (the tank's driver keeps no log of phases: tests/toybox-tank-browser.mjs, toybox-barn-browser.mjs and toybox-cafe-browser.mjs check them)
-    if (!['rug', 'barn', 'cafe'].includes(place)) check(`${place}: the boss went through every phase`, r.log.filter(([k]) => k.startsWith(`${r.times.length - 1}.`)).length === (r.boss?.[2] ?? 1), r.log);
+    // (the tank's driver keeps no log of phases: tests/toybox-tank-browser.mjs, toybox-barn-browser.mjs, toybox-field-browser.mjs and toybox-cafe-browser.mjs check them)
+    if (!['rug', 'barn', 'cafe', 'field'].includes(place)) check(`${place}: the boss went through every phase`, r.log.filter(([k]) => k.startsWith(`${r.times.length - 1}.`)).length === (r.boss?.[2] ?? 1), r.log);
     const end = await page.evaluate(async () => {
         const { simulate } = await import('/src/game/simulation.js'), { state } = await import('/src/state.js');
         for (let i = 0; i < 300 && !state.isGameOver; i++) simulate(1);
@@ -75,7 +81,7 @@ async function mission(place) {
         return { over: state.isGameOver, on: el?.querySelectorAll('.tb-final .on').length, rows: el?.querySelectorAll('tr').length, focus: document.activeElement?.textContent, next: !el?.querySelector('.tb-next').hidden,
             saved: JSON.parse(localStorage.getItem('vibepilot_toybox')), score: localStorage.getItem('vibepilot_hs') };
     });
-    check(`${place}: results with the stars earned, saved for the menu`, end.over && end.on === r.stars && end.rows === r.times.length + 2 && end.saved[place]?.stars === r.stars && end.saved[place].points === r.points, end);
+    check(`${place}: results with the stars earned, saved for the menu`, end.over && end.on === r.stars && [2, 3].includes(end.rows - r.times.length) /* (a third for stages lost) */ && end.saved[place]?.stars === r.stars && end.saved[place].points === r.points, end);
     check(`${place}: it leaves the islands' best score alone`, end.score === null);
     check(`${place}: ${place === PLACES.at(-1).id ? 'the last place has no next' : 'the next place is offered'}`, end.next === (place !== PLACES.at(-1).id));
     await page.evaluate(() => window.__release());
@@ -222,7 +228,7 @@ async function switches() {
 const overlap = (a, b) => a && b && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2;
 async function layout(tag, context, place) {
     const page = await open(`toybox=${place}&seed=5&autostart&invulnerable`, { context });
-    await page.evaluate(() => localStorage.setItem('vibepilot_first_flight', '1'));
+    await page.evaluate(async () => { localStorage.setItem('vibepilot_first_flight', '1'); (await import('/src/core/settings.js')).setSetting('fullHud', true); }); // every panel there is
     // To the boss at once: the fullest screen a mission has
     await debug(page, 'T => { while (T.run.task < T.list.length - 1) T.skip(); }');
     await page.click('#first-flight-hint button', { timeout: 2000 }).catch(() => {});
@@ -240,7 +246,8 @@ const guard = (name, job) => job.catch(e => check(name, false, String(e.message 
 const only = process.argv.find(a => a.startsWith('--only='))?.slice(7).split(','); // --only=menu,room   just these parts
 const parts = { menu, crashes, switches, weapons, hose: gardenHose, ...Object.fromEntries(PLACES.map(({ id }) => [id, () => mission(id)])) };
 await Promise.all(Object.entries(parts).filter(([name]) => !only || only.includes(name)).map(([name, part]) => guard(name, part())));
-if (!only) await Promise.all([guard('desktop', layout('desktop', { viewport: { width: 1280, height: 720 } }, 'room')), guard('phone', layout('phone', phone, 'sandbox'))]);
+const layouts = { desktop: () => layout('desktop', { viewport: { width: 1280, height: 720 } }, 'room'), phone: () => layout('phone', phone, 'sandbox') };
+await Promise.all(Object.entries(layouts).filter(([name]) => !only || only.includes(name)).map(([name, part]) => guard(name, part())));
 check('no page errors', !errors.length, errors.length ? errors.slice(0, 5) : undefined);
 await browser.close();
 console.log(failures ? `${failures} failed` : 'all passed');

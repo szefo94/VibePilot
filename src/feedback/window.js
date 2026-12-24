@@ -15,7 +15,7 @@ import { inputMode } from '../controls/inputMode.js';
 import { onHook, runHooks } from '../game/hooks.js';
 import { sessionPhase, setPaused } from '../game/session.js';
 import { craft } from '../player/craft.js';
-import { ONLINE, arcade } from '../player/flightMode.js';
+import { ONLINE, arcade, mounted } from '../player/flightMode.js';
 import { plane } from '../player/plane.js';
 import { vehicle } from '../player/vehicle.js';
 import { state } from '../state.js';
@@ -41,7 +41,7 @@ function facts() {
     const v = vehicle(), nose = new THREE.Vector3(0, 0, 1).applyQuaternion(plane.quaternion), eye = camera.getWorldDirection(new THREE.Vector3());
     const out = {
         place: ONLINE ? 'Multiplayer' : 'Islands',
-        craft: v ? `${v.name} (${v.id})` : `${craft.now ? 'plane in another shape' : 'jet'}, ${arcade() ? 'arcade' : 'classic'} flight`,
+        craft: v ? `${v.name} (${v.id})` : mounted() ? 'a beast (player/mount.js)' : `${craft.now ? 'plane in another shape' : 'jet'}, ${arcade() ? 'arcade' : 'classic'} flight`,
         position: `${round(plane.position)} · heading ${degrees(nose)}°`,
         camera: `${round(camera.position)} · looks ${degrees(eye)}°, ${Math.round(Math.asin(eye.y) * 180 / Math.PI)}° up`,
         time: `${Math.round(state._gameElapsed / 60)} s in flight`,

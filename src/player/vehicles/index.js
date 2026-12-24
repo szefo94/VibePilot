@@ -4,4 +4,7 @@ export const VEHICLES = {
     boat: () => import('./boat.js'),
     heli: () => import('./heli.js'),
     tank: () => import('./tank.js'),
+    tractor: () => import('./farm.js').then(m => ({ default: m.tractor })),
+    combine: () => import('./farm.js').then(m => ({ default: m.combine })),
+    loader: () => import('./farm.js').then(m => ({ default: m.loader })),
 };

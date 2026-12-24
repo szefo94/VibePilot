@@ -16,7 +16,9 @@
  */
 import { part, profile } from '../core/meshkit.js';
 import { groundLevel } from '../config.js';
+import { noise } from '../core/noise.js';
 
+export { noise };
 const F = groundLevel, TAU = Math.PI * 2;
 export const mix = (a, b, t) => a + (b - a) * t;
 /** A repeatable random stream: the same flowers in the same places on every visit. */
@@ -65,11 +67,6 @@ export function inside(out, x, y, z, { rx = 0, ry = 0, rz = 0, s = 1 } = {}) {
         geo.applyMatrix4(own.premultiply(frame));
         out.push(part(geo, color));
     };
-}
-const dot = (i, j) => { const n = Math.imul(i * 374761393 + j * 668265263 | 0, 1274126177); return ((n ^ (n >>> 13)) >>> 0) % 4096 / 4095; };
-export function noise(x, y) {
-    const i = Math.floor(x), j = Math.floor(y), e = t => t * t * (3 - 2 * t), u = e(x - i), v = e(y - j);
-    return mix(mix(dot(i, j), dot(i + 1, j), u), mix(dot(i, j + 1), dot(i + 1, j + 1), u), v);
 }
 /**
  * Fabric: a grid of nu × nv cells, at(u, v) → [x, y from the floor, z], color(u, v) → [r, g, b] (linear). A part for `bake`,

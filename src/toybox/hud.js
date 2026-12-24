@@ -10,6 +10,7 @@
  */
 import { localize, tr } from '../core/i18n.js';
 import { camera } from '../core/scene.js';
+import { setSetting } from '../core/settings.js';
 import { plane } from '../player/plane.js';
 import { STARS } from './score.js';
 
@@ -32,14 +33,17 @@ const arrow = pointer.querySelector('.tb-arrow'), pLabel = pointer.querySelector
 const text = (el, v) => { if (el.textContent !== v) el.textContent = v; };
 export const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
-let shownStars = -1;
+const WARN_SECONDS = 15, LOST_SECONDS = 4; // with the stars switched off (ui/screenParts.js) they still show this long before and after one goes
+let shownStars = -1, lostAt = -Infinity;
 export function updateHud({ stars, seconds, overtime, title, note, count, left, share, toys }) {
     if (stars !== shownStars) {
         if (stars < shownStars) { starsEl.classList.remove('lost'); void starsEl.offsetWidth; starsEl.classList.add('lost'); }
+        if (stars < shownStars) lostAt = seconds;
         shownStars = stars;
         starEls.forEach((el, i) => el.classList.toggle('on', i < stars));
         starsEl.setAttribute('aria-label', tr`${stars} of 3 stars within reach`);
     }
+    strip.classList.toggle('urgent', (left !== null && left <= WARN_SECONDS) || (seconds >= lostAt && seconds < lostAt + LOST_SECONDS));
     text(clockEl, clock(seconds)); clockEl.classList.toggle('over', overtime);
     text(titleEl, tr(title)); text(countEl, count); text(noteEl, tr(note ?? ''));
     text(toysEl, '◆'.repeat(toys) + '◇'.repeat(3 - toys));
@@ -67,6 +71,7 @@ export function pointAt(pos, label = '') {
     text(pLabel, `${tr(label)} ${Math.round(pos.distanceTo(plane.position))}`);
 }
 
+export const bannerUp = () => bannerEl.classList.contains('on');
 let bannerTimer = 0;
 export function banner(title, sub = '') {
     bannerEl.replaceChildren(Object.assign(document.createElement('div'), { className: 'tb-big', textContent: tr(title) }), Object.assign(document.createElement('div'), { className: 'tb-sub', textContent: tr(sub) }));
@@ -74,14 +79,19 @@ export function banner(title, sub = '') {
     clearTimeout(bannerTimer); bannerTimer = setTimeout(() => bannerEl.classList.remove('on'), 2600);
 }
 
-/** r: { place, stars, points, seconds, rows: [[label, detail, points]], record, starsUp, best, next: { name, go } | null } */
-export function showResults({ place, stars, points, seconds, rows, record, next, cap }) {
+/** What the pilot can take over from the co-pilot next (player/copilot/mode.js): the offer after a good flight. */
+const GROW = { steer: ['Well flown! Will you steer yourself next time?', 'Yes, I steer'], speed: ['Well flown! Will you mind the speed, too?', 'Yes, I fly'], off: ['You hardly need the co-pilot any more. Alone next time?', 'Yes, alone'] };
+/** r: { place, stars, points, seconds, rows: [[label, detail, points]], record, starsUp, best, next: { name, go } | null, grow: 'steer' | 'speed' | 'off' | null,
+ *  story: { title, text, lines: [[who, what]] }: a chapter of the story, told above the figures, which fold away } */
+export function showResults({ place, stars, points, seconds, rows, record, next, cap, story, grow }) {
     const el = make('toybox-results', `
         <h2 id="toybox-results-title"></h2>
         <div class="tb-final" role="img" aria-label="${stars} of 3 stars">${[0, 1, 2].map(i => `<i class="${i < stars ? 'on' : ''}" style="--i:${i}">★</i>`).join('')}</div>
         <p class="menu-sub"></p>
+        <div class="tb-story" hidden><dl></dl><p></p></div>
         <table><tbody></tbody></table>
         <p class="menu-hint"></p>
+        <div class="menu-buttons menu-row tb-grow" hidden><span></span><button type="button"></button></div>
         <div class="menu-buttons menu-row">
             <button type="button" class="tb-next" hidden></button>
             <button type="button" data-action="restart">Fly it again</button>
@@ -92,12 +102,21 @@ export function showResults({ place, stars, points, seconds, rows, record, next,
     localize(el);
     el.querySelector('h2').textContent = tr(place);
     el.querySelector('.menu-sub').textContent = tr`${points} points · ${clock(seconds)}${record ? ' · new best' : ''}`;
+    if (story) {
+        el.classList.add('told'); el.querySelector('h2').textContent = tr(story.title);
+        const box = el.querySelector('.tb-story'); box.hidden = false; box.querySelector('p').textContent = tr(story.text);
+        for (const [who, what] of story.lines) box.querySelector('dl').append(Object.assign(document.createElement('dt'), { textContent: who }), Object.assign(document.createElement('dd'), { textContent: what }));
+    }
     for (const row of rows) {
         const line = el.querySelector('tbody').insertRow();
         row.forEach(v => { line.insertCell().textContent = tr(v); });
     }
     el.querySelector('.menu-hint').textContent = stars === 3 ? tr('All three stars!') : tr`${stars === 1 ? tr`★★ from ${STARS.two}` : tr`★★★ from ${STARS.three}`} points · ★★★ only within ${clock(cap)}`;
+    if (grow) {
+        const box = el.querySelector('.tb-grow'), [ask, yes] = GROW[grow], button = box.querySelector('button'); box.hidden = false; box.querySelector('span').textContent = tr(ask); button.textContent = tr(yes);
+        button.addEventListener('click', () => { if (grow === 'off') { setSetting('copilot', 'off'); setSetting('copilotHelp', 'all'); } else setSetting('copilotHelp', grow); box.querySelector('span').textContent = tr('Agreed. Settings → Controls takes it back'); button.hidden = true; el.querySelector('[data-action="restart"]').focus(); });
+    }
     const nextBtn = el.querySelector('.tb-next');
-    if (next) { nextBtn.hidden = false; nextBtn.textContent = tr`Next: ${next.name}`; nextBtn.addEventListener('click', next.go); }
-    (next && stars > 1 ? nextBtn : el.querySelector('[data-action="restart"]')).focus();
+    if (next) { nextBtn.hidden = false; nextBtn.textContent = story ? tr`Through the hidden way: ${next.name}` : tr`Next: ${next.name}`; nextBtn.addEventListener('click', next.go); }
+    (next && (story || stars > 1) ? nextBtn : el.querySelector('[data-action="restart"]')).focus();
 }

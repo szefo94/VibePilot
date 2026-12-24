@@ -8,7 +8,7 @@ import { entityPosition, isAlive, isHostile, lockTarget } from '../entities/cont
 const _reticleFwd = new THREE.Vector3(), _reticleAt = new THREE.Vector3();
 
 // G20: lock-on reticle overlay canvas
-const _reticleCanvas = document.createElement('canvas');
+const _reticleCanvas = document.createElement('canvas'); _reticleCanvas.id = 'lock-reticle';
 _reticleCanvas.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:100;';
 document.body.appendChild(_reticleCanvas);
 const _reticleCtx = _reticleCanvas.getContext('2d');

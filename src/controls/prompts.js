@@ -90,10 +90,10 @@ export function menuHint(screen, kind, style, ctx = {}) {
         if (screen === 'dialog') return tr`${no} back · ${move} move · ${yes} select`;
         return '';
     }
-    if (kind === 'touch') return tr(screen === 'pause' ? 'Tap to choose' : screen === 'start' ? 'Tap Start to fly' : '');
+    if (kind === 'touch') return tr(screen === 'pause' ? 'Tap to choose' : screen === 'start' ? 'Tap a mission to read about it, Start to fly' : '');
     if (screen === 'pause') return tr('Esc resume · Tab move · Enter select');
     if (screen === 'settings') return tr('Esc back');
-    if (screen === 'start') return tr`Enter to continue · shot down? ${codeLabel('KeyR', ctx?.layoutMap)} respawns you in the same session`; // R: the fixed respawn key at game over
+    if (screen === 'start') return tr`Enter to fly · arrows to choose · shot down? ${codeLabel('KeyR', ctx?.layoutMap)} respawns you in the same session`; // R: the fixed respawn key at game over
     return '';
 }
 
@@ -162,15 +162,17 @@ function vehicleRows(ctx) {
 function keyHint(ctx) {
     if (ctx.vehicle) return [...vehicleRows(ctx).slice(0, 5).map(([k, text]) => `${k}  ${tr(text)}`), tr`Esc pause · ${keyNames(ctx)('keyList')} all keys`];
     const key = keyNames(ctx), pair = (a, b) => `${key(a)}/${key(b)}`;
+    const own = ctx.names, call = (action, name) => `${key(action)} ${tr(name).toLowerCase()}`;
     const lines = [
-        tr`${pair('pitchUp', 'pitchDown')} pitch · ${pair('rollLeft', 'rollRight')} roll`,
-        ctx.arcade === true ? tr`${pair('yawLeft', 'yawRight')} yaw · ${key('throttleUp')} boost · ${key('throttleDown')} brake`
+        ctx.mount === true ? tr`${pair('pitchUp', 'pitchDown')} climb, dive · ${pair('rollLeft', 'rollRight')} tight turn` : tr`${pair('pitchUp', 'pitchDown')} pitch · ${pair('rollLeft', 'rollRight')} roll`,
+        ctx.mount === true ? tr`${pair('yawLeft', 'yawRight')} turn · ${key('throttleUp')} beat hard · ${key('throttleDown')} hover` : ctx.arcade === true ? tr`${pair('yawLeft', 'yawRight')} yaw · ${key('throttleUp')} boost · ${key('throttleDown')} brake`
             : tr`${pair('yawLeft', 'yawRight')} yaw · ${pair('throttleUp', 'throttleDown')} throttle`,
-        tr`${key('fire')} guns · ${key('missile')} missiles · ${key('bomb')} bombs`,
-        ctx.toybox === true ? (ctx.cry ? `${key('flares')} ${tr(ctx.cry.short)} · ` : '') + tr`${key('laser')} laser` : tr`${key('flares')} flares · ${key('napalm')} napalm · ${key('laser')} laser`,
-        ctx.online === true ? tr`Esc pause · ${key('keyList')} all keys` : tr`Esc pause · ${key('keyList')} all keys · ${key('flightModel')} flight model`,
+        own ? [call('fire', own.gun ?? 'GUN'), call('missile', own.missile ?? 'MSL'), call('bomb', own.bomb ?? 'BOMB')].join(' · ') : tr`${key('fire')} guns · ${key('missile')} missiles · ${key('bomb')} bombs`,
+        ctx.mount === true ? (ctx.cry ? `${key('flares')} ${tr(ctx.cry.short)}` : '') : ctx.toybox === true ? (ctx.cry ? `${key('flares')} ${tr(ctx.cry.short)} · ` : '') + tr`${key('laser')} laser` : tr`${key('flares')} flares · ${key('napalm')} napalm · ${key('laser')} laser`,
+        ctx.online === true || ctx.mount === true ? tr`Esc pause · ${key('keyList')} all keys` : tr`Esc pause · ${key('keyList')} all keys · ${key('flightModel')} flight model`,
     ];
-    if (ctx.mouseSteering === true) lines.push('Mouse steers · click guns · right-click missiles');
+    if (ctx.mount === true && !ctx.cry) lines.splice(3, 1); // (it has nothing on that key)
+    if (ctx.mouseSteering === true) lines.push(own ? tr`Mouse steers · click ${tr(own.gun ?? 'GUN').toLowerCase()} · right-click ${tr(own.missile ?? 'MSL').toLowerCase()}` : 'Mouse steers · click guns · right-click missiles');
     return lines;
 }
 
@@ -178,35 +180,37 @@ function keyHint(ctx) {
  * Every key of the keyboard and mouse and what it does on this page, for the list that stays open (ui/firstFlightHint.js).
  * @param {object} [ctx] as for hintLines, and
  *   arcade   the arcade flight model flies · toybox  a Toybox place: no flares, napalm, aces or bosses to call · online  multiplayer
- *   cry      what a craft has in place of flares (player/craft.js)
+ *   cry      what a craft has in place of flares · names  what it calls its weapons (player/craft.js) · mount  it is a beast (player/mount.js)
  * @returns {[string, string][]} [keys, description] rows
  */
 export function keyTable(ctx) {
     const c = ctx !== null && typeof ctx === 'object' ? ctx : {}, key = keyNames(c), pair = (a, b) => `${key(a)} ${key(b)}`;
-    const { arcade = false, toybox = false, online = false, mouseSteering = false } = c;
+    const { arcade = false, toybox = false, online = false, mouseSteering = false, mount = false, names = {} } = c, word = name => { const w = tr(name).toLowerCase(); return w.charAt(0).toUpperCase() + w.slice(1); };
     if (c.vehicle) return [...vehicleRows(c), [key('camera'), 'Camera distance'], [key('radar'), 'Radar range'], [key('dayNight'), 'Day / night'], [key('mute'), 'Sound on / off'],
-        [key('feedback'), 'Say what should change'], [key('keyList'), 'Show / hide this list'], ['Esc', 'Pause, settings, own keys']].map(([keys, what]) => [keys, tr(what)]);
+        [key('fullHud'), 'All panels / clean screen'], [key('copilot'), 'Co-pilot: normal / arcade / off'], [key('feedback'), 'Say what should change'], [key('keyList'), 'Show / hide this list'], ['Esc', 'Pause, settings, own keys']].map(([keys, what]) => [keys, tr(what)]);
     return [
-        [pair('pitchUp', 'pitchDown'), 'Nose up / down'],
-        [pair('rollLeft', 'rollRight'), arcade ? 'Lean and turn' : 'Roll left / right'],
-        [pair('yawLeft', 'yawRight'), 'Nose left / right'],
-        [key('throttleUp'), arcade ? 'Boost while held' : 'Speed up'],
-        [key('throttleDown'), arcade ? 'Brake: tighter turns' : 'Slow down: tighter turns'],
-        mouseSteering && [tr('Mouse'), arcade ? 'Point where to fly' : 'Steer'],
-        [tr`${key('fire')} / LMB`, 'Guns'],
-        [tr`${key('missile')} / RMB`, 'Homing missile'],
-        [key('bomb'), 'Bomb'],
+        [pair('pitchUp', 'pitchDown'), mount ? 'Climb / dive' : 'Nose up / down'],
+        [pair('rollLeft', 'rollRight'), mount ? 'Throw it on its side: a tight turn' : arcade ? 'Lean and turn' : 'Roll left / right'],
+        [pair('yawLeft', 'yawRight'), mount ? 'A flat turn' : 'Nose left / right'],
+        [key('throttleUp'), mount ? 'Beat the wings hard' : arcade ? 'Boost while held' : 'Speed up'],
+        [key('throttleDown'), mount ? 'Spread the wings: slow down, hover' : arcade ? 'Brake: tighter turns' : 'Slow down: tighter turns'],
+        mouseSteering && [tr('Mouse'), mount ? 'Point where to fly and spit' : arcade ? 'Point where to fly' : 'Steer'],
+        [tr`${key('fire')} / LMB`, names.gun ? word(names.gun) : 'Guns'],
+        [tr`${key('missile')} / RMB`, names.missile ? word(names.missile) : 'Homing missile'],
+        [key('bomb'), names.bomb ? word(names.bomb) : 'Bomb'],
         !toybox && [key('flares'), 'Flares: shake off missiles'],
         c.cry && [key('flares'), c.cry.text],
         !toybox && [key('napalm'), 'Napalm'],
-        [key('laser'), 'Aiming laser'],
+        !mount && [key('laser'), 'Aiming laser'],
         [key('camera'), 'Camera distance'],
         [key('radar'), 'Radar range'],
         [key('dayNight'), 'Day / night'],
         [key('mute'), 'Sound on / off'],
+        [key('fullHud'), 'All panels / clean screen'],
         !toybox && !online && [key('aceSpawn'), 'Call an ace (Shift: hunt)'],
         !toybox && !online && [key('bossSummon'), 'Summon a boss'],
-        !online && [key('flightModel'), arcade ? 'Switch to classic flight' : 'Switch to arcade flight'],
+        !online && [key('copilot'), 'Co-pilot: normal / arcade / off'],
+        !online && !mount && [key('flightModel'), arcade ? 'Switch to classic flight' : 'Switch to arcade flight'],
         [key('feedback'), 'Say what should change'], [key('keyList'), 'Show / hide this list'],
         ['Esc', 'Pause, settings, own keys'],
     ].filter(Boolean).map(([keys, what]) => [keys, tr(what)]);
@@ -293,7 +297,7 @@ function padHint(ctx) {
  */
 export function hintLines(kind, ctx) {
     const c = ctx !== null && typeof ctx === 'object' ? ctx : {};
-    if (kind === 'kbm') return keyHint(c).map(line => tr(line));
+    if (kind === 'kbm') return keyHint(c).map(line => tr(line) + (line.startsWith(tr('Esc pause')) ? tr` · ${keyNames(c)('fullHud')} all panels` : ''));
     if (c.vehicle && kind === 'touch') return [...(c.vehicle.touchHint ?? []), HINT_TOUCH_PAUSE].map(line => tr(line));
     if (c.vehicle && kind === 'pad') return [...(c.vehicle.padHint ?? []), 'Menu: pause'].map(line => tr(line));
     if (kind === 'touch') return touchHint(c).map(line => tr(line));

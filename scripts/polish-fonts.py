@@ -1,7 +1,8 @@
-"""The sixteen Polish letters that the game's two fonts lack, built from the fonts' own glyphs and accents into assets/fonts.
+"""The Polish letters that the game's fonts lack, built from the fonts' own glyphs and accents into assets/fonts.
 
     pip install fonttools brotli
     python3 scripts/polish-fonts.py ShareTechMono-Regular.ttf Orbitron.ttf      (from github.com/google/fonts, ofl/)
+    python3 scripts/polish-fonts.py Almendra-Bold.ttf                           (the headings of the high fantasy maps, toybox/skins)
 
 New names, because the OFL reserves the old ones for the originals; style.css puts both under the same CSS family.
 """
@@ -16,6 +17,10 @@ from fontTools import subset
 LETTERS = 'ĄĆĘŁŃŚŹŻąćęłńśźż'
 BASE = dict(zip(LETTERS, 'ACELNSZZacelnszz'))
 MARK = dict(zip(LETTERS, ['ogonek', 'acute', 'ogonek', 'slash', 'acute', 'acute', 'acute', 'dot'] * 2))
+def hook(pen, x, y):
+    """An ogonek for a font without one, its root ending at x on the line y: a broad-nib hook like the rest of Almendra."""
+    pen.moveTo((x, y + 24)); pen.qCurveTo((x - 62, y - 40), (x - 58, y - 104)); pen.qCurveTo((x - 52, y - 142), (x + 2, y - 128)); pen.lineTo((x + 26, y - 104))
+    pen.lineTo((x + 38, y - 138)); pen.qCurveTo((x - 20, y - 214), (x - 92, y - 196)); pen.qCurveTo((x - 156, y - 172), (x - 142, y - 92)); pen.qCurveTo((x - 124, y - 20), (x - 74, y + 24)); pen.closePath()
 def build(src, out, family, weight, style, ogonek, slash, dy_cap, ogonek_up, notice):
     f = TTFont(src)
     if 'fvar' in f: f = instantiateVariableFont(f, {'wght': weight})
@@ -29,8 +34,9 @@ def build(src, out, family, weight, style, ogonek, slash, dy_cap, ogonek_up, not
         base = cmap[ord(BASE[ch])]; pen = TTGlyphPen(None); draw(pen, base)
         x0, y0, x1, y1 = bounds(base); mark = MARK[ch]
         if mark in ('acute', 'dot'):
-            name = cmap[0xB4 if mark == 'acute' else 0x2D9]; m = bounds(name)
+            name = cmap[0xB4] if mark == 'acute' else cmap.get(0x2D9, 'dotaccentcmb'); m = bounds(name)
             draw(pen, name, (x0 + x1) / 2 - (m[0] + m[2]) / 2 + (12 if mark == 'acute' else 0), dy_cap if ch.isupper() else 0)
+        elif mark == 'ogonek' and 'ogonek' not in gs: hook(pen, x1 + ogonek.get(ch, 0), ogonek_up)
         elif mark == 'ogonek':
             m = bounds('ogonek'); draw(pen, 'ogonek', x1 - m[2] + ogonek.get(ch, 0), ogonek_up)
         elif (cp := ord(ch)) in cmap:
@@ -53,6 +59,10 @@ def build(src, out, family, weight, style, ogonek, slash, dy_cap, ogonek_up, not
     for i, v in {0: notice, 1: family, 2: style, 3: f'{family} {style}', 4: f'{family} {style}', 6: f'{family.replace(" ", "")}-{style}', 13: 'SIL Open Font License, Version 1.1', 14: 'https://openfontlicense.org'}.items(): n.setName(v, i, 3, 1, 0x409)
     f.flavor = 'woff2'; f.save(out)
 
+if len(sys.argv) == 2:
+    build(sys.argv[1], 'assets/fonts/polish-fantasy.woff2', 'VibePilot Fantasy PL', 700, 'Bold', {'Ą': -10, 'ą': -10, 'Ę': -60, 'ę': -70}, {}, 170, 0,
+          'Copyright (c) 2011-2012, Ana Sanfelippo. Polish letters derived from it for VibePilot.')
+    sys.exit()
 build(sys.argv[1], 'assets/fonts/polish-mono.woff2', 'VibePilot Mono PL', 400, 'Regular', {'Ą': 20, 'ą': 10, 'Ę': 10, 'ę': -40}, {}, 126, 0,
       'Copyright (c) 2012, Carrois Type Design, Ralph du Carrois. Polish letters derived from it for VibePilot.')
 for w, st in ((700, 'Bold'), (900, 'Black')):

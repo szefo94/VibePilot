@@ -9,6 +9,7 @@
  *       step(dt, s, run),       every simulation step from first to last, whatever the stage: a rising water level, a lamp
  *       downs(p, r, run),       is a sphere of radius r at p in something deadly that is not one of the solids?
  *       craft(),                what the player flies here instead of the jet (player/craft.js)
+ *       skin,                   the name of a look of its own for the menus and the flight display (skins/index.js)
  *       stages, bosses }        kinds of its own beside those of stages.js and bosses.js
  *   All but `map` are optional. `run` (index.js) is the same object for all of them: a room may keep its own state on run.room.
  */
@@ -24,12 +25,14 @@ export const ROOMS = {
     garden: () => import('./rooms/garden.js'),
     planetarium: () => import('./rooms/planetarium.js'),
     rug: () => import('./rooms/rug.js'),
+    field: () => import('./rooms/field.js'),
     barn: () => import('./rooms/barn.js'),
     lake: () => import('./rooms/lake.js'),
     deep: () => import('./rooms/deep.js'),
     stream: () => import('./rooms/stream.js'),
     christmas: () => import('./rooms/christmas.js'),
     toyshop: () => import('./rooms/toyshop.js'),
+    raid: () => import('./rooms/raid.js'),
     cafe: () => import('./rooms/cafe.js'),
     aquarium: () => import('./rooms/aquarium.js'),
     belfry: () => import('./rooms/belfry.js'),
