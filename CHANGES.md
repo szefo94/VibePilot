@@ -18,6 +18,13 @@
 - **Music** of its own (`src/audio/raidSong.js`). All names, texts and melodies are original.
 - `npm run test:toybox-raid`: the chain by hand, all five bosses, a phone, and whole missions by the scripted pilot.
 
+### Toybox: Grandpa's field, a day without a gun
+- **A new, quiet place** (`?toybox=field`, `src/toybox/rooms/field*.js`): a smallholding in late summer, with two fields, a muddy lane, storks that follow the plough, and an enormous Turnip in the vegetable patch, in sight from the start.
+- **Three machines** (`src/player/vehicles/farm.js`, pure driving in `farmDrive.js`): Ciapek the tractor with a plough, the Bison combine, who has mended his ways since the barn, and a small loader. No weapons and no damage: a horn, one tool each, and a turbo. A knock only shoves them and clogs their wheels with mud for a moment.
+- **Encounters are solved by the work itself:** a mole does not cross a furrow, so close him in and he moves out; boars lose their hiding place as the wheat is mown, and the horn turns the one who charges; Grandpa, a cow and a little car are towed out of the lane with feeling, because the rope slips if one only pulls.
+- **The Turnip**, after the rhyme, has four phases: mow the weeds round her while she slaps with her leaves; cut her five roots with the plough; pull, and honk for everybody who was towed out to come and help; then chase her with the loader and tip her into the cart.
+- A song of its own (`src/audio/fieldSong.js`), a slow kujawiak. `npm run test:toybox-field`.
+
 ### Toybox: The toy shop at night
 - **A new place** (`?toybox=toyshop`, `src/toybox/rooms/toyshop*.js`): an old-fashioned shop with its window on a street in the snow, shelves full of toys and a model railway on a ledge under the ceiling.
 - **Switch the shop on:** a spark runs through each of three neon signs, and the plane has to be at the other end before it. Each sign wakes a part of the shop, the last one the claw machine in the corner. Then the night express wants its two signals green.

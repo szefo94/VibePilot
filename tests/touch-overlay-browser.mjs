@@ -89,6 +89,15 @@ const tests = {
         const none = { left: 0, right: 0, bottom: 0, top: 0 };
         for (const [place, name] of [['playground', 'small plane'], ['christmas', 'small heli'], ['deep', 'small sub']]) { const t = await open(`toybox=${place}`, { width: 667, height: 331, insets: none }); await tidy(t, name, none); await t.close(); }
     },
+    async farm() { // three machines, one overlay: the horn, the machine's tool, the turbo
+        const t = await open('toybox=field&seed=5'); await tidy(t, 'tractor'); await t.page.evaluate(async () => { window.V = { ...V, ...await import('/src/player/vehicles/farm.js') }; });
+        await t.down(1, ...LEFT); await t.move(1, LEFT[0], LEFT[1] - 50); const go = await t.over(50); check('farm: the left stick up drives ahead', go.ahead > 25 && Math.abs(go.turned) < 0.1, go);
+        await t.move(1, LEFT[0] + 50, LEFT[1] - 30); const turn = await t.over(40); check('farm: to the right turns right', turn.turned < -0.3, turn); await t.allUp();
+        const [x, y] = await t.middle('[data-tap="missile"]'), was = await t.page.evaluate(() => V.rig.tool); await t.down(2, x, y); await t.frames(2); await t.allUp(); await t.frames(2); check('farm: one button lets the plough down', !was && await t.page.evaluate(() => V.rig.tool));
+        const [gx, gy] = await t.middle('.tc-gun'); await t.page.evaluate(() => { window.honks = 0; const f = V.rig.onHorn; V.rig.onHorn = a => { window.honks++; f?.(a); }; }); await t.down(2, gx, gy); await t.frames(3); await t.allUp(); check('farm: the big one is the horn', await t.page.evaluate(() => window.honks) === 1);
+        for (const id of ['combine', 'loader']) { await t.page.evaluate(id => { V.board(V[id]); }, id); await t.frames(3); await tidy(t, id); }
+        await t.close();
+    },
     async tank() {
         const t = await open('toybox=rug'); await tidy(t, 'tank');
         await t.down(1, ...LEFT); await t.move(1, LEFT[0], LEFT[1] - 50); const go = await t.over(40);
