@@ -67,6 +67,7 @@ export function pointAt(pos, label = '') {
     text(pLabel, `${tr(label)} ${Math.round(pos.distanceTo(plane.position))}`);
 }
 
+export const bannerUp = () => bannerEl.classList.contains('on');
 let bannerTimer = 0;
 export function banner(title, sub = '') {
     bannerEl.replaceChildren(Object.assign(document.createElement('div'), { className: 'tb-big', textContent: tr(title) }), Object.assign(document.createElement('div'), { className: 'tb-sub', textContent: tr(sub) }));
@@ -74,12 +75,14 @@ export function banner(title, sub = '') {
     clearTimeout(bannerTimer); bannerTimer = setTimeout(() => bannerEl.classList.remove('on'), 2600);
 }
 
-/** r: { place, stars, points, seconds, rows: [[label, detail, points]], record, starsUp, best, next: { name, go } | null } */
-export function showResults({ place, stars, points, seconds, rows, record, next, cap }) {
+/** r: { place, stars, points, seconds, rows: [[label, detail, points]], record, starsUp, best, next: { name, go } | null,
+ *  story: { title, text, lines: [[who, what]] }: a chapter of the story, told above the figures, which fold away } */
+export function showResults({ place, stars, points, seconds, rows, record, next, cap, story }) {
     const el = make('toybox-results', `
         <h2 id="toybox-results-title"></h2>
         <div class="tb-final" role="img" aria-label="${stars} of 3 stars">${[0, 1, 2].map(i => `<i class="${i < stars ? 'on' : ''}" style="--i:${i}">★</i>`).join('')}</div>
         <p class="menu-sub"></p>
+        <div class="tb-story" hidden><dl></dl><p></p></div>
         <table><tbody></tbody></table>
         <p class="menu-hint"></p>
         <div class="menu-buttons menu-row">
@@ -92,12 +95,17 @@ export function showResults({ place, stars, points, seconds, rows, record, next,
     localize(el);
     el.querySelector('h2').textContent = tr(place);
     el.querySelector('.menu-sub').textContent = tr`${points} points · ${clock(seconds)}${record ? ' · new best' : ''}`;
+    if (story) {
+        el.classList.add('told'); el.querySelector('h2').textContent = tr(story.title);
+        const box = el.querySelector('.tb-story'); box.hidden = false; box.querySelector('p').textContent = tr(story.text);
+        for (const [who, what] of story.lines) box.querySelector('dl').append(Object.assign(document.createElement('dt'), { textContent: who }), Object.assign(document.createElement('dd'), { textContent: what }));
+    }
     for (const row of rows) {
         const line = el.querySelector('tbody').insertRow();
         row.forEach(v => { line.insertCell().textContent = tr(v); });
     }
     el.querySelector('.menu-hint').textContent = stars === 3 ? tr('All three stars!') : tr`${stars === 1 ? tr`★★ from ${STARS.two}` : tr`★★★ from ${STARS.three}`} points · ★★★ only within ${clock(cap)}`;
     const nextBtn = el.querySelector('.tb-next');
-    if (next) { nextBtn.hidden = false; nextBtn.textContent = tr`Next: ${next.name}`; nextBtn.addEventListener('click', next.go); }
-    (next && stars > 1 ? nextBtn : el.querySelector('[data-action="restart"]')).focus();
+    if (next) { nextBtn.hidden = false; nextBtn.textContent = story ? tr`Through the hidden way: ${next.name}` : tr`Next: ${next.name}`; nextBtn.addEventListener('click', next.go); }
+    (next && (story || stars > 1) ? nextBtn : el.querySelector('[data-action="restart"]')).focus();
 }

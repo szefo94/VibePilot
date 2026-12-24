@@ -482,3 +482,5 @@ export function playSyllable(face) {
         return osc;
     });
 }
+/** The voice of a face that belongs to one place only (ui/portraits.js addFace). */
+export const addVoice = (face, voice) => { VOICES[face] = voice; };

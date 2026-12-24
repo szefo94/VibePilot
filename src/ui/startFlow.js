@@ -8,7 +8,8 @@
  *         islands, the Toybox's mission. Online ones are rooms on the multiplayer server: choosing one
  *         opens its room picker (src/mp/rooms.js) with that mode and this map preselected for a new room. The Plot is never a room
  *         mode: the quest story stays single-player (D-18).
- *   fly   What was chosen, the Plot's chapter (any one reached so far, game/storySave.js), the difficulty, Start.
+ *         The Toybox has a second one, the Story (toybox/story, ?story): its places as the chapters of one road.
+ *   fly   What was chosen, the story's chapter (any one reached so far, game/storySave.js, toybox/story/save.js), the difficulty, Start.
  * Start (Enter, a gamepad's Start) flies the choices shown from any step. A room page has its map and mode from the room:
  * it opens on the last step with no way back to the others (lockStartFlow) — "Rooms" picks another.
  *
@@ -19,6 +20,8 @@ import { onLanguage, tr } from '../core/i18n.js';
 import { onSettingChange, setSetting, settings } from '../core/settings.js';
 import { offBackGuard } from '../game/session.js';
 import { PLACES, bestOf, placeOf, planOf, totalStars } from '../toybox/catalog.js';
+import { MAIN, PARTS as TALE_PARTS, ROUTE } from '../toybox/story/route.js';
+import { go, guestsOf, reached, saga } from '../toybox/story/save.js';
 import { ARCS, PARTS } from '../game/questData.js';
 import { chooseChapter, storyStatus } from '../game/quests.js';
 import { mapName } from './mapPicker.js';
@@ -28,7 +31,7 @@ const params = new URLSearchParams(location.search);
 const ROOM_PAGE = params.has('mp');
 /** The page's map: the developer's empty Bedroom (?bedroom, src/debug/bedroom.js), a Toybox place (?toybox=, src/toybox) or the islands of ?seed. */
 const MAP = ROOM_PAGE ? 'islands' : params.has('bedroom') ? 'bedroom' : params.has('toybox') ? 'toybox' : 'islands'; // (src/main.js picks in this order)
-const PLACE = placeOf(params.get('toybox'));
+const PLACE = placeOf(params.get('toybox')), TALE = MAP === 'toybox' && params.has('story');
 
 const MAP_HINT = {
     islands: 'Open sea and island chains · every seed is a different map',
@@ -43,7 +46,8 @@ const MODES = [
     { id: 'conquest', label: 'Conquest', hint: 'Take the hostile bases one by one', maps: ['islands'] },
     { id: 'plot', label: 'Plot', tag: 'Freaky mode', hint: 'A story in ten chapters · each one ends with a giant boss', maps: ['islands'] },
     { id: 'free', label: 'Free flight', hint: 'No enemies · fly around the room', maps: ['bedroom'] },
-    { id: 'mission', label: 'Mission', get hint() { return planOf(PLACE).map(step => tr(step)).join(' → '); }, maps: ['toybox'] },
+    { id: 'mission', label: 'Mission', get hint() { return (TALE ? PLACE.steps : planOf(PLACE)).map(step => tr(step)).join(' → '); }, maps: ['toybox'] },
+    { id: 'tale', label: 'Story', tag: 'The Broken Lullaby', hint: 'One story through all the places · every way on is hidden', maps: ['toybox'] },
     { id: 'tdm', online: true, label: 'Team deathmatch', hint: 'Red vs Blue · bots fill the teams', maps: ['islands'] },
     { id: 'ctf', online: true, label: 'Capture the flag', hint: 'Bring the enemy flag home · bots fill the teams', maps: ['islands'] },
     { id: 'coop', online: true, label: 'Co-op', hint: 'Waves of bots · a shared pool · a boss at the end', maps: ['islands'] },
@@ -53,7 +57,7 @@ const MODES = [
 ];
 const byId = id => MODES.find(m => m.id === id);
 /** The local mode this page flies: the Toybox's mission, or the islands' Conquest / Plot (Settings → Freaky mode). */
-const localMode = () => (MAP === 'bedroom' ? 'free' : MAP === 'toybox' ? 'mission' : settings.freakyMode ? 'plot' : 'conquest');
+const localMode = () => (MAP === 'bedroom' ? 'free' : MAP === 'toybox' ? (TALE ? 'tale' : 'mission') : settings.freakyMode ? 'plot' : 'conquest');
 const mapTitle = () => tr(MAP === 'bedroom' ? 'Bedroom' : MAP === 'toybox' ? PLACE.name : mapName(window.__vpSeed >>> 0));
 
 const section = step => menu.querySelector(`.start-step[data-step="${step}"]`);
@@ -123,8 +127,9 @@ function renderSummary() {
 /** The Plot's chapter line: where the story goes on, and ◀ ▶ over the chapters already reached. */
 function renderChapter() {
     const box = menu.querySelector('.story-chapter');
-    box.hidden = locked || localMode() !== 'plot';
+    box.hidden = locked || !['plot', 'tale'].includes(localMode());
     if (box.hidden) return;
+    if (TALE) { renderTale(box); return; }
     const { chapter, best, act } = storyStatus(), arc = ARCS[chapter];
     box.querySelector('.chapter-name').textContent = tr`Chapter ${chapter + 1} · ${arc.name}`;
     box.querySelector('.chapter-part').textContent = tr`Part ${arc.part + 1}: ${PARTS[arc.part]}${act > 1 ? tr` · round ${act}` : ''}`;
@@ -132,8 +137,33 @@ function renderChapter() {
     prev.disabled = chapter <= 0; next.disabled = chapter >= best;
 }
 
+// --- The Toybox's story ---
+let turned = null, turning = 0; // the chapter leafed to: its page is loaded once the leafing stops
+function renderTale(box) {
+    const id = turned ?? PLACE.id, open = reached(), at = open.indexOf(id), { title, part, side } = ROUTE[id], guests = guestsOf().length;
+    box.querySelector('.chapter-name').textContent = tr`${side ? tr('Aside') : tr`Chapter ${MAIN.indexOf(id) + 1}`} · ${title}`;
+    box.querySelector('.chapter-part').textContent = tr`Part ${part + 1}: ${TALE_PARTS[part]}${guests ? tr` · guests for supper: ${guests} of 11` : ''}`;
+    const [prev, next] = box.querySelectorAll('button');
+    prev.disabled = !open.slice(0, at < 0 ? 0 : at).length; next.disabled = at >= open.length - 1;
+}
+function leaf(by) {
+    const open = reached(), id = open[Math.max(0, Math.min(open.length - 1, open.indexOf(turned ?? PLACE.id) + by))];
+    turned = id; renderChapter(); clearTimeout(turning);
+    turning = setTimeout(() => { if (id !== PLACE.id) openTale(id); else turned = null; }, 700);
+}
+/** The story's page for a chapter: at this menu, on the last step. */
+function openTale(id) {
+    go(id);
+    const u = new URL(location.href);
+    for (const k of ['seed', 'draw', 'autostart', 'bedroom']) u.searchParams.delete(k);
+    u.searchParams.set('toybox', id); u.searchParams.set('story', '');
+    offBackGuard(() => location.replace(u.href));
+}
+
 /** A local mode: Conquest and the Plot are the Freaky mode setting; then on to Start. */
 function chooseLocal(id) {
+    if (id === 'tale' && !TALE) { openTale(saga().at); return; }
+    if (id === 'mission' && TALE) { chooseMap('toybox', PLACE.id); return; }
     if (id === 'conquest' || id === 'plot') setSetting('freakyMode', id === 'plot');
     showStep('fly');
 }
@@ -154,9 +184,9 @@ async function chooseOnline(m) {
 
 /** Another map kind (or another `place` of the Toybox): reload onto it, at this menu, keeping the islands' seed. */
 function chooseMap(kind, place = PLACE.id) {
-    if (kind === MAP && place === PLACE.id) return;
+    if (kind === MAP && place === PLACE.id && !TALE) return;
     const u = new URL(location.href);
-    u.searchParams.delete('bedroom'); u.searchParams.delete('toybox');
+    u.searchParams.delete('bedroom'); u.searchParams.delete('toybox'); u.searchParams.delete('story');
     if (kind === 'toybox') u.searchParams.set('toybox', place);
     u.searchParams.delete('autostart');
     if (window.__vpSeed != null) u.searchParams.set('seed', window.__vpSeed);
@@ -177,6 +207,7 @@ menu.addEventListener('click', e => {
     if (!b || b.disabled) return;
     const { action, value } = b.dataset;
     if (action === 'step') showStep(value);
+    else if (action === 'chapter' && TALE) leaf(Number(value));
     else if (action === 'chapter') { chooseChapter(storyStatus().chapter + Number(value)); renderChapter(); }
     else if (action === 'map-kind') chooseMap(value);
     else if (action === 'place') chooseMap('toybox', value);
@@ -203,4 +234,4 @@ menu.querySelector('.map-kind-hint').textContent = tr(MAP_HINT[MAP]);
 if (MAP === 'toybox') renderPlaces();
 renderModes(); // the cards exist from the start (their pressed state follows Freaky mode)
 renderSummary();
-showStep('map', { focus: !menu.hidden });
+showStep(TALE ? 'fly' : 'map', { focus: !menu.hidden });

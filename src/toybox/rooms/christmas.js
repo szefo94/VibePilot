@@ -4,7 +4,7 @@
  *   rescue | presents    fetch gingerbread people off the furniture, two at a time, and land them on the table | carry parcels on the hook
  *   fire | candles       the Advent wreath burns: water from the carp's tub | blow out six candles by hovering over them
  *   star                 hang the star on the tree: its lights come on, and wake
- *   general | cat        the boss (christmasBosses.js)
+ *   general | cat | dancer   the boss (christmasBosses.js, christmasDancer.js)
  * christmasMap.js has the room as data, christmasLook.js draws it, christmasModels.js has what moves, christmasPlay.js says how that behaves.
  */
 import { _playCollectGreen, playRebirth } from '../../audio.js';
@@ -17,6 +17,7 @@ import { heli, rope } from '../../player/vehicles/heli.js';
 import { banner } from '../hud.js';
 import { heal } from '../stages.js';
 import { spawnGeneral, spawnTom } from './christmasBosses.js';
+import { spawnDancer } from './christmasDancer.js';
 import { buildChristmas } from './christmasLook.js';
 import { CHRISTMAS as map, GIFTS, HOMES, TREE } from './christmasMap.js';
 import { parcel } from './christmasModels.js';
@@ -90,6 +91,6 @@ function star(stage, { run }) {
 
 export default {
     map, build: buildChristmas, stages: { rescue, presents, fire, snuff, star, boss: bossStage(run => { const room = roomOf(run); if (!room.star.placed) { room.star.put(V([TREE.x, TREE.tip + 34, TREE.z])); room.shine(); } }) },
-    bosses: { general: { name: 'GENERAL NUT', title: 'cracks everything', make: () => spawnGeneral(current) }, cat: { name: 'THE CAT', title: 'not to be hurt, only tired out', make: () => spawnTom(current) } },
+    bosses: { general: { name: 'GENERAL NUT', title: 'cracks everything', make: () => spawnGeneral(current) }, cat: { name: 'THE CAT', title: 'not to be hurt, only tired out', make: () => spawnTom(current) }, dancer: { name: 'DA CAPO', title: 'the dancer from the music box', make: boss => spawnDancer(current, boss) } },
     step(dt, s, run) { roomOf(run).step(dt, s); },
 };

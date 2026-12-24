@@ -1,0 +1,50 @@
+/**
+ * The Toybox's story, "The Broken Lullaby", as a road (the menu needs it too: pure data). What is said on it is in script.js.
+ *
+ * ROUTE[id]   { title, part: 0 … 3 (PARTS), side: not on the main road, from: the chapter a side leaves,
+ *               next: the chapter the main way out leads to, null at the end,
+ *               exits: { place: { at: [x, y above the floor, z], r, door } }: where the hidden ways are, the main one first; door: what marks it, where
+ *                      the place has nothing of its own to look at (doors.js),
+ *               gain: what the boss gives up (PIECES), guest: { name, dish }: who comes to supper for it, from a side }
+ * ORDER       every chapter, each side after the one it leaves · MAIN  the main road
+ * PIECES      the parts of the music box in the order they are found; a tooth has its `note`, as a pitch class (0 = C)
+ */
+export const PARTS = Object.freeze(['Nobody can sleep', 'Seven teeth', 'Time moves on', 'The empty place']);
+export const PIECES = Object.freeze({
+    spring: { name: 'the spring' }, cylinder: { name: 'the cylinder' },
+    g: { name: 'tooth G', note: 7 }, d: { name: 'tooth D', note: 2 }, b: { name: 'tooth B', note: 11 }, e: { name: 'tooth E', note: 4 }, a: { name: 'tooth A', note: 9 }, c: { name: 'tooth C', note: 0 }, fis: { name: 'tooth F sharp', note: 6 },
+    key: { name: 'the key' }, box: { name: 'the box itself' },
+});
+const guest = (name, dish) => ({ name, dish });
+
+export const ROUTE = Object.freeze({
+    room: { title: 'The tune that broke off', part: 0, next: 'rug', gain: 'spring', exits: { rug: { at: [130, 70, 595], r: 40, door: { kind: 'hole', at: [130, 0, 648], ry: Math.PI } }, aquarium: { at: [405, 50, -560], r: 40, door: { kind: 'hole', at: [448, 0, -560], ry: -Math.PI / 2, glow: 0x6ad8e8 } } } },
+    aquarium: { title: 'The green soup', part: 0, side: true, from: 'room', next: 'rug', guest: guest('MR PLECO', 'mushroom soup'), exits: { rug: { at: [90, 85, 0], r: 44 } } },
+    rug: { title: 'A march played backwards', part: 0, next: 'sandbox', gain: 'cylinder', exits: { sandbox: { at: [200, 14, 660], r: 40, door: { kind: 'slit', at: [200, 0, 690], ry: Math.PI } } } },
+    sandbox: { title: 'The first tooth', part: 1, next: 'workshop', gain: 'g', exits: { workshop: { at: [-480, 40, -250], r: 44, door: { kind: 'pit', at: [-480, 0, -250] } }, bathroom: { at: [-450, 55, 200], r: 40 } } },
+    bathroom: { title: 'The Admiral\'s last watch', part: 1, side: true, from: 'sandbox', next: 'workshop', guest: guest('ADMIRAL QUACK', 'herring in oil'), exits: { workshop: { at: [250, 124, -500], r: 42 } } },
+    workshop: { title: 'Grandpa\'s drawing', part: 1, next: 'kitchen', gain: 'd', exits: { kitchen: { at: [-545, 80, -230], r: 42 }, barn: { at: [665, 70, -40], r: 40, door: { kind: 'hole', at: [718, 0, -40], ry: -Math.PI / 2 } } } },
+    barn: { title: 'The harvest that never ends', part: 1, side: true, from: 'workshop', next: 'kitchen', guest: guest('THE BISON', 'kutia, and hay for under the tablecloth'), exits: { kitchen: { at: [250, 14, -70], r: 44 } } },
+    kitchen: { title: 'The open window', part: 1, next: 'treehouse', exits: { treehouse: { at: [-590, 430, 60], r: 44 }, playground: { at: [600, 60, 362], r: 40, door: { kind: 'hole', at: [638, 0, 362], ry: -Math.PI / 2, glow: 0xffa040 } } } },
+    playground: { title: 'Jam for the Queen', part: 1, side: true, from: 'kitchen', next: 'treehouse', guest: guest('WASP QUEEN', 'gingerbread with jam'), exits: { treehouse: { at: [-560, 90, -430], r: 44 } } },
+    treehouse: { title: 'Three treasures', part: 1, next: 'stream', gain: 'b', exits: { stream: { at: [-250, 30, -360], r: 40 }, garden: { at: [335, 230, 60], r: 36 } } },
+    garden: { title: 'Somebody knows the tune', part: 1, side: true, from: 'treehouse', next: 'stream', guest: guest('THE MOTHER SAUCER', 'pierogi'), exits: { stream: { at: [430, 85, 290], r: 44 } } },
+    stream: { title: 'A nail in the dam', part: 1, next: 'lake', gain: 'e', exits: { lake: { at: [690, 38, -880], r: 64 } } },
+    lake: { title: 'What the flood took', part: 1, next: 'belfry', gain: 'a', exits: { belfry: { at: [-370, 395, -470], r: 44 }, deep: { at: [-160, 358, 240], r: 40, door: { kind: 'whirl', at: [-160, 331, 240], glow: 0xd8f4ff } } } },
+    deep: { title: 'Those who stayed below', part: 1, side: true, from: 'lake', next: 'belfry', guest: guest('MADAME LANTERN', 'glowing cranberry jelly'), exits: { belfry: { at: [0, 48, 600], r: 44 } } },
+    belfry: { title: 'A hundred years of the same evening', part: 2, next: 'classroom', gain: 'c', exits: { classroom: { at: [0, 650, 520], r: 44 }, fair: { at: [0, 45, -400], r: 40, door: { kind: 'pit', at: [0, 0, -400], glow: 0xff8ac0 } } } },
+    fair: { title: 'The last fair of the summer', part: 2, side: true, from: 'belfry', next: 'classroom', guest: guest('THE DEVIL\'S WHEEL', 'a string of pretzels'), exits: { classroom: { at: [-495, 70, 250], r: 48 } } },
+    classroom: { title: 'The seventh tooth', part: 2, next: 'planetarium', gain: 'fis', exits: { planetarium: { at: [90, 60, 372], r: 40 }, cafe: { at: [262, 125, -440], r: 36 } } },
+    cafe: { title: 'Coffee is no answer', part: 2, side: true, from: 'classroom', next: 'planetarium', guest: guest('THE BARISTA', 'coffee, decaf'), exits: { planetarium: { at: [-320, 560, 330], r: 44 } } },
+    planetarium: { title: 'Who the lady is', part: 2, next: 'toyshop', exits: { toyshop: { at: [-560, 110, -36], r: 42 }, fort: { at: [-474, 110, -325], r: 38 } } },
+    fort: { title: 'Mission control, over', part: 2, side: true, from: 'planetarium', next: 'toyshop', guest: guest('TITAN 3000', 'cabbage with peas, tinned'), exits: { toyshop: { at: [0, 200, -385], r: 44 } } },
+    toyshop: { title: 'Nobody has ever won', part: 2, next: 'attic', gain: 'key', exits: { attic: { at: [-590, 140, 345], r: 38 }, gamer: { at: [680, 60, 540], r: 40, door: { kind: 'screen', at: [712, 0, 578], ry: -2.4, glow: 0x2a2a7a } } } },
+    gamer: { title: 'Only one more level', part: 2, side: true, from: 'toyshop', next: 'attic', guest: guest('ROBOT VACUUM', 'poppy-seed cake'), exits: { attic: { at: [150, 100, 580], r: 42 }, whitebell: { at: [0, 409, 735], r: 44 } } },
+    whitebell: { title: 'His last level', part: 2, side: true, from: 'gamer', next: 'attic', guest: guest('THE ASHEN RIDER', 'red borscht'), exits: { attic: { at: [-250, 60, 520], r: 44 } } },
+    attic: { title: 'Where one puts what nobody needs', part: 3, next: 'christmas', gain: 'box', exits: { christmas: { at: [-215, 260, -70], r: 42 } } },
+    christmas: { title: 'The empty place', part: 3, next: null, exits: {} },
+});
+export const ORDER = Object.freeze(Object.keys(ROUTE));
+export const MAIN = Object.freeze(ORDER.filter(id => !ROUTE[id].side));
+export const SIDES = Object.freeze(ORDER.filter(id => ROUTE[id].side));
+export const waysOut = id => Object.entries(ROUTE[id].exits).map(([to, e]) => ({ to, ...e, main: to === ROUTE[id].next }));
