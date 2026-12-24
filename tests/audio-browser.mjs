@@ -55,7 +55,7 @@ async function checks() {
     const songIn = async (query, kind) => { // a page of its own each time: a place's scene is heavy
         await place?.close(); place = await (await browser.newContext({ viewport: { width: 480, height: 320 } })).newPage(); place.on('pageerror', e => errors.push(e.message)); place.setDefaultTimeout(90000);
         await place.goto(url(`index.html?${query}&autostart&seed=5&invulnerable`)); await place.keyboard.press('Shift');
-        if (kind) await place.evaluate(async k => { const B = await import('./src/entities/bosses.js'); B.setRemoteBossStatus(() => ({ kind: k, name: 'x', title: 'x', color: '#fff', hp: 90, maxHp: 100, enraged: false, phase: 'fight', position: new THREE.Vector3() })); }, kind);
+        if (kind) await place.evaluate(async k => { await import('./src/toybox/index.js'); const B = await import('./src/entities/bosses.js'); B.setRemoteBossStatus(() => ({ kind: k, name: 'x', title: 'x', color: '#fff', hp: 90, maxHp: 100, enraged: false, phase: 'fight', position: new THREE.Vector3() })); }, kind);
     };
     for (const [query, kind, song, section] of [['toybox=lake', null, 'lake', 'under'], ['toybox=deep', null, 'deep', 'fly'], ['toybox=stream', null, 'stream', 'fly'], ['toybox=christmas', 'general', 'christmas', 'boss_general'], ['toybox=christmas', 'cat', 'christmas', 'boss'], ['toybox=rug', 'nutcracker', 'rug', 'boss_nutcracker']]) {
         await songIn(query, kind);

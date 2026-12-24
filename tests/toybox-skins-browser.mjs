@@ -20,6 +20,7 @@ async function open(query, context = { viewport: { width: 1280, height: 720 } })
     await page.goto(`${BASE}?${query}&seed=5`);
     let ready = false; for (let i = 0; i < 200 && !ready; i++, await wait(200)) ready = await page.evaluate(async () => !!(await import('/src/world/solidWorld.js')).solidWorld()).catch(() => false);
     if (!ready) throw new Error('the place was not entered');
+    await page.evaluate(async () => (await import('/src/core/settings.js')).setSetting('fullHud', true)); // every panel there is
     return page;
 }
 /** What the skin has put where: boxes on the screen, and which pairs of them cover each other. */
@@ -41,8 +42,8 @@ async function menus() {
     const walk = [];
     for (const key of ['Tab', 'Tab']) { await page.keyboard.press(key); walk.push(await page.evaluate(() => document.activeElement?.textContent.trim().slice(0, 20))); }
     check('Tab goes from button to button in the panel', walk[0] !== walk[1] && await page.evaluate(() => !!document.activeElement.closest('.sk-panel')), walk);
-    const lit = await page.evaluate(() => { const b = document.querySelector('.start-steps [aria-current="true"]'); return getComputedStyle(b).borderImageSource === getComputedStyle(document.documentElement).getPropertyValue('--sk-btnon'); });
-    check('the step one is at has the lit button', lit);
+    const lit = await page.evaluate(() => { const b = document.querySelector('.start-tabs [aria-pressed="true"]'); return getComputedStyle(b).borderImageSource === getComputedStyle(document.documentElement).getPropertyValue('--sk-btnon'); });
+    check('the tab one is on has the lit button', lit);
     await page.close();
 }
 

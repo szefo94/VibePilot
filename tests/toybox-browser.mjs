@@ -81,7 +81,7 @@ async function mission(place) {
         return { over: state.isGameOver, on: el?.querySelectorAll('.tb-final .on').length, rows: el?.querySelectorAll('tr').length, focus: document.activeElement?.textContent, next: !el?.querySelector('.tb-next').hidden,
             saved: JSON.parse(localStorage.getItem('vibepilot_toybox')), score: localStorage.getItem('vibepilot_hs') };
     });
-    check(`${place}: results with the stars earned, saved for the menu`, end.over && end.on === r.stars && end.rows === r.times.length + 2 && end.saved[place]?.stars === r.stars && end.saved[place].points === r.points, end);
+    check(`${place}: results with the stars earned, saved for the menu`, end.over && end.on === r.stars && [2, 3].includes(end.rows - r.times.length) /* (a third for stages lost) */ && end.saved[place]?.stars === r.stars && end.saved[place].points === r.points, end);
     check(`${place}: it leaves the islands' best score alone`, end.score === null);
     check(`${place}: ${place === PLACES.at(-1).id ? 'the last place has no next' : 'the next place is offered'}`, end.next === (place !== PLACES.at(-1).id));
     await page.evaluate(() => window.__release());

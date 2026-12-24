@@ -88,7 +88,7 @@ const tough = u => !!u && (u.isBoss || (u.hp ?? u.userData?.hp ?? 0) >= 40);
 
 function propose(b, o) {
     const say = (action, ready = loaded(action)) => ({ action, label: labelOf(action), ready });
-    if (b.special?.act) return say(b.special.act, b.special.ready ?? loaded(b.special.act));
+    if (b.special?.act) return { ...say(b.special.act, b.special.ready ?? loaded(b.special.act)), tap: !!b.special.tap };
     if (b.aimed) return say('bomb');
     const d = plan.foe ? plan.at.distanceTo(o.eye) : Infinity;
     if (plan.foe && o.lob) { // behind a wall, or behind armour a shell rings off: over it
@@ -110,7 +110,7 @@ export let hurry = false;
 export function trigger(dt, held, aligned) {
     const pressed = held && !wasHeld, a = plan.act; wasHeld = held; repeat = held ? repeat - dt : 0; hurry = held && a?.action === 'boost';
     if (!held || !a || a.action === 'boost') return held && !a;
-    if (a.action === 'fire') return aligned && a.ready;
-    if ((pressed || repeat <= 0) && a.ready && (aligned || a.action !== 'missile')) { repeat = 28; if (a.action === 'missile') cool = 100; TAPS[a.action]?.(); }
+    if (a.action === 'fire') return (aligned || !!a.tap) && a.ready;
+    if ((pressed || repeat <= 0) && a.ready && (aligned || a.tap || a.action !== 'missile')) { repeat = 28; if (a.action === 'missile') cool = 100; TAPS[a.action]?.(); }
     return a.action === 'missile' && aligned && plan.seen; // (the gun goes on between the rockets)
 }

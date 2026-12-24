@@ -8,13 +8,14 @@
  *       to, near      go there, and that close is there · straight: without looking for a way round
  *       face, unit    look there (and shoot, where the key says so), and whose part it is
  *       act, ready    the key just now (an action of controls/schema.js), and whether it would do anything yet
+ *       tap           the key is a tool, not a shot: nothing has to be aimed at
  *       linger        there is something to stay for
  *   standing(map, run)    what stands in the way without being one of the solids: swings, the merry-go-round, a room's own hazards
  *
  * A file in hints/ exports by default { [kind of stage]: c => special }; `boss` for the boss.
  */
 const NONE = Object.freeze([]), around = new WeakMap();
-const FILES = { barn: () => import('./hints/barn.js'), rug: () => import('./hints/rug.js'), sandbox: () => import('./hints/sandbox.js'), christmas: () => import('./hints/christmas.js'), fair: () => import('./hints/fair.js'), stream: () => import('./hints/water.js'), aquarium: () => import('./hints/water.js'), deep: () => import('./hints/water.js'), planetarium: () => import('./hints/planetarium.js') };
+const FILES = { field: () => import('./hints/field.js'), barn: () => import('./hints/barn.js'), rug: () => import('./hints/rug.js'), sandbox: () => import('./hints/sandbox.js'), christmas: () => import('./hints/christmas.js'), fair: () => import('./hints/fair.js'), stream: () => import('./hints/water.js'), aquarium: () => import('./hints/water.js'), deep: () => import('./hints/water.js'), planetarium: () => import('./hints/planetarium.js') };
 let hints = {};
 
 export const loadHints = async id => { hints = FILES[id] ? (await FILES[id]()).default : {}; };

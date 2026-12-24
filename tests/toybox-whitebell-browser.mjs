@@ -74,6 +74,7 @@ async function chain() {
     const gate = await page.evaluate(() => { const b = B.battle(); let n = 0; while (!B.named('Knight').length && n++ < 20) B.run(0.5); B.run(3); return { knights: B.named('Knight').length, pushed: b.ram.pushed, hp: b.ram.hp }; });
     check('ram: at the gate the knights make a sally', gate.knights >= 2 && gate.pushed === 1, gate);
     await shot('bialodzwon-4-brama', [58, 44, 60], [0, 26, -60]);
+    await page.evaluate(async () => (await import('/src/core/settings.js')).setSetting('fullHud', true)); // every panel there is
     const shriek = await page.evaluate(async () => { const { tryDeployFlares } = await import('/src/combat/weapons.js'); const u = B.named('Knight')[0], was = B.park; B.park = [u.group.position.x, 90, u.group.position.z]; B.run(0.05); const had = B.state.flareAmmo; tryDeployFlares(); const at = u.group.position.clone(); B.run(1.5); const moved = at.distanceTo(u.group.position); B.park = was; return { had, left: B.state.flareAmmo, row: document.getElementById('flare-bar').closest('.ammo-row').offsetParent !== null, scared: B.battle().scared(u.group.position), moved }; });
     check('the shriek: whoever is near stands still for it', shriek.had === 2 && shriek.left === 1 && shriek.row && shriek.scared && shriek.moved < 3, shriek);
     const open1 = await page.evaluate(() => { const b = B.battle(); let n = 0; while (!b.open && n++ < 120) { B.run(0.5); for (const u of [...B.named('Knight'), ...B.named('Cauldron')]) B.hit(u, 999); } return { open: b.open, hp: b.ram.hp }; });
