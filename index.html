@@ -119,7 +119,9 @@
     <link rel="modulepreload" href="src/game/session.js">
     <link rel="modulepreload" href="src/world/world.js">
     <link rel="modulepreload" href="src/ui/terrainMap.js">
+    <link rel="modulepreload" href="src/toybox/briefs.js">
     <link rel="modulepreload" href="src/toybox/catalog.js">
+    <link rel="modulepreload" href="src/ui/craftIcons.js">
     <link rel="modulepreload" href="src/entities/compoundPlan.js">
     <link rel="modulepreload" href="src/core/skins.js">
     <link rel="modulepreload" href="src/entities/looks/buildings.js">
@@ -155,6 +157,7 @@
     <link rel="modulepreload" href="src/audio/where.js">
     <link rel="modulepreload" href="src/career/save.js">
     <link rel="modulepreload" href="src/lang/plBarn.js">
+    <link rel="modulepreload" href="src/lang/plBriefs.js">
     <link rel="modulepreload" href="src/lang/plChristmas.js">
     <link rel="modulepreload" href="src/lang/plField.js">
     <link rel="modulepreload" href="src/lang/plFeedback.js">
@@ -374,51 +377,45 @@
     <!-- Start menu: the simulation waits here (skipped with ?autostart). Three steps (ui/startFlow.js): the map, then the
          mode — the local ones and the online rooms the map has — then the difficulty and Start. A room page (?mp&room=…)
          opens on the last step: the room has decided the map and the mode. -->
-    <div id="start-menu" class="menu-screen" role="dialog" aria-modal="true" aria-labelledby="start-title" data-step="map" hidden>
+    <div id="start-menu" class="menu-screen" role="dialog" aria-modal="true" aria-labelledby="start-title" hidden>
         <h1 id="start-title">Vibe Pilot</h1>
-        <ol class="start-steps" aria-label="Steps">
-            <li><button type="button" data-action="step" data-value="map">1 · Map</button></li>
-            <li><button type="button" data-action="step" data-value="mode">2 · Mode</button></li>
-            <li><button type="button" data-action="step" data-value="fly">3 · Fly</button></li>
-        </ol>
-        <section class="start-step" data-step="map" aria-label="Choose the map">
-            <div class="skill-toggle map-kinds" role="group" aria-label="Map">
-                <span class="skill-toggle-label">Map</span>
-                <button type="button" data-action="map-kind" data-value="islands">Islands</button>
-                <button type="button" data-action="map-kind" data-value="toybox">Toybox</button>
-            </div>
-            <p class="menu-sub map-kind-hint"></p>
-            <!-- ui/mapPicker.js puts the islands' seed chooser here; the Toybox's places (ui/startFlow.js) -->
-            <div class="place-list" role="group" aria-label="Place" hidden></div>
-            <div class="menu-buttons menu-row"><button type="button" class="start-next" data-action="step" data-value="mode">Next: mode ▶</button></div>
-        </section>
-        <section class="start-step" data-step="mode" aria-label="Choose the mode" hidden>
-            <p class="menu-sub start-on-map"></p>
-            <div class="mode-list" role="group" aria-label="Mode"></div>
-            <p class="menu-hint mode-note" aria-live="polite"></p>
-            <div class="menu-buttons menu-row"><button type="button" data-action="step" data-value="map">◀ Map</button></div>
-        </section>
-        <section class="start-step start-fly" data-step="fly" aria-label="Ready" hidden>
-            <p class="menu-sub start-summary"></p>
-            <!-- The Plot's chapter: any chapter reached so far (ui/startFlow.js) -->
-            <div class="story-chapter" role="group" aria-label="Chapter" hidden>
-                <div class="skill-toggle"><button type="button" data-action="chapter" data-value="-1" aria-label="Previous chapter">◀</button><span class="chapter-name" aria-live="polite"></span><button type="button" data-action="chapter" data-value="1" aria-label="Next chapter">▶</button></div>
-                <p class="chapter-part"></p>
-            </div>
-            <div class="skill-toggle difficulty-toggle" role="group" aria-label="Difficulty">
-                <span class="skill-toggle-label">Difficulty</span>
-                <button type="button" data-action="difficulty" data-value="easy">Easy</button>
-                <button type="button" data-action="difficulty" data-value="normal">Normal</button>
-                <button type="button" data-action="difficulty" data-value="hard">Hard</button>
-            </div>
-            <!-- A Toybox place with bases (the raid): where to begin -->
-            <div class="base-choice" role="group" aria-label="Where to begin" hidden><p class="menu-sub"></p><div class="mode-list"></div></div>
-            <!-- Start sits right above Hangar and Settings in focus order (a pad moves Start → Hangar → Settings) -->
-            <div class="menu-buttons menu-row start-go">
-                <button type="button" class="start-back" data-action="step" data-value="mode">◀ Mode</button>
-                <button type="button" data-action="start">Start</button>
-            </div>
-        </section>
+        <!-- One screen (ui/startFlow.js): the maps, what can be flown there, and beside it what is chosen, with Start -->
+        <div class="start-tabs" role="group" aria-label="Map">
+            <button type="button" data-action="map-kind" data-value="islands">Islands</button>
+            <button type="button" data-action="map-kind" data-value="toybox">Toybox</button>
+        </div>
+        <div class="start-board">
+            <section class="start-choice" aria-label="Missions">
+                <p class="menu-sub map-kind-hint"></p>
+                <!-- ui/mapPicker.js puts the islands' seed chooser here -->
+                <div class="entry-list" role="group" aria-label="Missions"></div>
+            </section>
+            <section class="start-brief" aria-label="About the mission">
+                <div class="brief-head"><span class="brief-icon" aria-hidden="true"></span><h2 class="brief-name"></h2><span class="place-stars" role="img"></span></div>
+                <div class="brief-text"><p class="brief-about"></p><dl class="brief-facts"></dl></div>
+                <!-- A room page's own line, instead of all the above (lockStartFlow) -->
+                <p class="menu-sub start-summary" hidden></p>
+                <!-- The Plot's chapter: any chapter reached so far -->
+                <div class="story-chapter" role="group" aria-label="Chapter" hidden>
+                    <div class="skill-toggle"><button type="button" data-action="chapter" data-value="-1" aria-label="Previous chapter">◀</button><span class="chapter-name" aria-live="polite"></span><button type="button" data-action="chapter" data-value="1" aria-label="Next chapter">▶</button></div>
+                    <p class="chapter-part"></p>
+                </div>
+                <!-- A Toybox place with bases (the raid): where to begin -->
+                <div class="base-choice" role="group" aria-label="Where do you begin?" hidden>
+                    <p class="menu-sub"></p>
+                    <div class="mode-list"></div>
+                </div>
+                <div class="skill-toggle difficulty-toggle" role="group" aria-label="Difficulty">
+                    <span class="skill-toggle-label">Difficulty</span>
+                    <button type="button" data-action="difficulty" data-value="easy">Easy</button>
+                    <button type="button" data-action="difficulty" data-value="normal">Normal</button>
+                    <button type="button" data-action="difficulty" data-value="hard">Hard</button>
+                </div>
+                <p class="menu-hint mode-note" aria-live="polite"></p>
+                <!-- Start sits right above Hangar and Settings in focus order (a pad moves Start → Hangar → Settings) -->
+                <div class="menu-buttons menu-row start-go"><button type="button" data-action="start">Start</button></div>
+            </section>
+        </div>
         <div class="menu-buttons menu-row start-common">
             <button type="button" data-action="hangar" disabled>Hangar</button>
             <button type="button" data-action="settings">Settings</button>
@@ -431,7 +428,7 @@
             <p data-controls-list="touch"><b>Touch</b>: left wheel pitch and yaw · right wheel throttle (up/down) and roll (Settings → Touch wheels to rearrange) · hold GUN · MSL / FLR / BOMB / NAP / LASER · TILT = steer by tilting the phone (LEVEL recentres) · ⛶ fullscreen</p>
             <p data-controls-list="gamepad"><b>Gamepad</b> (Arcade layout): left stick pitch/roll · right stick yaw/throttle · RT gun · LT missiles · LB flares · RB bombs · bottom button napalm · left button laser · top button day/night · D-pad ↕ camera distance, ↔ radar range · Start pause — the old Classic layout and per-controller tuning are in Settings → Controls → Gamepad</p>
         </details>
-        <p class="menu-hint">Best score <span id="start-best">0</span> · <span data-prompts="start">Enter to continue · shot down? R respawns you in the same session</span></p>
+        <p class="menu-hint"><span data-prompts="start">Enter to fly · arrows to choose</span></p>
     </div>
 
     <!-- Settings (persisted) -->

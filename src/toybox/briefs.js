@@ -1,0 +1,38 @@
+/**
+ * What the start menu says about each Toybox place (ui/startFlow.js), beside the steps and the results of catalog.js.
+ *
+ *   about   what it is, in a sentence or two
+ *   foe     against whom: the usual crowd, then the boss; where the boss is drawn (draw.js), both of them
+ *   rides   what is flown or driven there, in the order it comes: ids of ui/craftIcons.js
+ *
+ * A new place needs an entry here: tests/toybox.mjs asks for one, and compares `rides` with the vehicles of the map's stages.
+ */
+export const BRIEFS = Object.freeze({
+    room: { rides: ['jet'], foe: 'Tin soldiers, then Jack-in-the-Box or the cymbal monkey', about: 'A toy-sized dogfight under the roof: between the bunk bed, the desk and a gate made of blocks.' },
+    sandbox: { rides: ['tank', 'jet'], foe: 'A wind-up convoy and tin soldiers, then the toy digger or the mole', about: 'By tank you hold a sand castle and build turrets round it, then you take the plane against whoever broke the wall down. The castle can be lost.' },
+    playground: { rides: ['jet'], foe: 'Wasps or ants, then the wasp queen or the dragon kite', about: 'A race between slide, tyres and swings, until spilt jam brings trouble.' },
+    gamer: { rides: ['jet'], foe: 'Pixel invaders, then the robot vacuum or the racing drone', about: 'You feed the console its cartridges, and the game climbs out of the screen into the room.' },
+    bathroom: { rides: ['jet'], foe: 'A tin pirate fleet and Admiral Quack, a rubber duck with guns', about: 'Turn on the taps, and the pirates of the bath set sail and fight.' },
+    attic: { rides: ['jet'], foe: 'Moths, and Count Brolly, the umbrella bat', about: 'A dark attic in a thunderstorm. Bring the light back: in the dark nothing hurts the Count.' },
+    workshop: { rides: ['jet'], foe: 'Screw drones and the Driller in his steel shell', about: 'A chain of machines: the battery wakes the crane, the crane helps the train, and the train wakes somebody else.' },
+    kitchen: { rides: ['jet'], foe: 'Flying pierogi, then the Mixer or the Toaster', about: 'Everything on the stove boils over at once. Clear the steam, save the soups and pull the plug.' },
+    treehouse: { rides: ['jet'], foe: 'Ants, hornets and paper planes, then the Magpie', about: 'A fort in the branches to defend: ladder up, bell rung, and three stolen treasures to win back.' },
+    classroom: { rides: ['jet'], foe: 'The clock, then the Globe or the Stapler', about: 'Two laps through the hoops before the bell. The faster you are, the weaker the boss.' },
+    fort: { rides: ['cardboard'], foe: 'Martians from the television, then Titan 3000, a toy robot', about: 'Friday night in the living room: build a rocket out of rubbish and get it off the ground.' },
+    garden: { rides: ['firefly'], foe: 'Flying saucers made of teacups, then the Mother Saucer', about: 'You play a tune to a star on glass bottles. Somebody answers, and they have come for the cows.' },
+    planetarium: { rides: ['shuttle'], foe: 'Meteors, then Professor Nova, the old projector', about: 'Set the planets going one by one, and guard them when the show gets out of hand.' },
+    rug: { rides: ['tank'], foe: 'Wind-up tanks, then the Crusher or the Nutcracker', about: 'A tank battle on a rug with streets: flank them, bank your shells and win the toy town back.' },
+    barn: { rides: ['tank'], foe: 'Scarecrows and crows, then the Bison, a combine harvester', about: 'Roll bales through a straw maze, bring the grain in, and lure the combine out with it.' },
+    lake: { rides: ['sub', 'boat', 'jet'], foe: 'Crayfish and paper boats, then the Wobbler, a fishing lure', about: 'One lake, three ways across it: dive for the parts of a seaplane, tow it out, and take off.' },
+    deep: { rides: ['sub'], foe: 'A moray made of a sock, then Madame Lantern or Professor Glove', about: 'A slow, dark dive by sonar: find lost toys by ear and bring them to the diving bell.' },
+    stream: { rides: ['boat'], foe: 'Beaver apprentices, then the Master Beaver on his dam', about: 'Ride the current after the storm with frogs and ducklings on board, up to a dam without a permit.' },
+    christmas: { rides: ['heli'], foe: 'Angry baubles and flying sparks, then General Nut or the cat', about: 'Christmas Eve by rescue helicopter: with a hook and a bucket over the laid table, until the first star hangs.' },
+    cafe: { rides: ['heli', 'tank', 'jet'], foe: 'Sugar monsters and ants, then the Barista, an espresso machine on legs', about: 'Deliver coffee, then defend the sugar castle with turrets. The castle can be lost.' },
+    toyshop: { rides: ['rocket'], foe: 'Price guns and Mister Grabski, the claw machine', about: 'Wake the shop up neon sign by neon sign, and free three robots who will hold the boss for you.' },
+    aquarium: { rides: ['sub'], foe: 'Snails and a pufferfish, then Mr Pleco, the caretaker', about: 'Clear the green water, free Sir Swordtail and his fish, and give the caretaker something better to do.' },
+    belfry: { rides: ['jet'], foe: 'Pigeons, pendulums and Her Punctuality, the cuckoo', about: 'Get a clock going that has stood still for a hundred years. Then wind it on: the boss only comes out when it strikes.' },
+    fair: { rides: ['heli'], foe: 'Clay rooster whistles and the Devil\'s Wheel', about: 'A village fair before mass is over: runaway balloons, a merry-go-round without fuses and a stall on fire.' },
+    whitebell: { rides: ['wyvern'], foe: 'The defenders of the city, then the First King of stone', about: 'You are the dark rider this time: put out the beacons, bring the ram to the gate and break the white city.' },
+    raid: { rides: ['gryphon'], foe: 'Moth-eaten toys from the old wardrobe, their four captains, and Archimoth', about: 'Ride a gryphon beside three camps in one long valley, wave after wave, up to the tree where every night lamp shines. A camp can fall.' },
+    field: { rides: ['tractor', 'combine', 'loader'], foe: 'Three moles, wild boars and one enormous Turnip', about: 'A calm day on grandpa\'s farm, with no guns at all: plough, bring in the wheat, pull the neighbours out of the mud.' },
+});

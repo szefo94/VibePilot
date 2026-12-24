@@ -25,7 +25,9 @@ import { FAIR } from '../src/toybox/rooms/fairMap.js';
 import { TREEHOUSE } from '../src/toybox/rooms/treehouseMap.js';
 import { WHITEBELL } from '../src/toybox/rooms/whitebellMap.js';
 import { RAID_MAP } from '../src/toybox/rooms/raidMap.js';
+import { BRIEFS } from '../src/toybox/briefs.js';
 import { PLACES } from '../src/toybox/catalog.js';
+import { craftIcon } from '../src/ui/craftIcons.js';
 import { capsOf, drawStages, everyStage } from '../src/toybox/draw.js';
 import { SIZES } from '../src/toybox/pools.js';
 import { MIN_HARD_THICKNESS, createSolids } from '../src/sim/solids.js';
@@ -36,6 +38,12 @@ const check = (name, pass, detail) => { if (!pass) failures++; console.log(`${pa
 const at = p => p.slice(0, 3).map(Math.round).join(',');
 
 check('every place in the menu has a map', PLACES.every(p => MAPS[p.id]) && Object.keys(MAPS).length === PLACES.length);
+const unsaid = PLACES.filter(p => !BRIEFS[p.id]?.about || !BRIEFS[p.id].foe || !BRIEFS[p.id].rides.length || !BRIEFS[p.id].rides.every(craftIcon)).map(p => p.id);
+check('every place in the menu has a brief: about, foe, rides with a picture', !unsaid.length && Object.keys(BRIEFS).every(id => MAPS[id]), unsaid);
+// The brief's vehicles are those of the stages; a place that has no vehicle is flown by the jet or by a craft of its own (its room file's `craft`)
+const CRAFT = { fort: 'cardboard', garden: 'firefly', planetarium: 'shuttle', toyshop: 'rocket', whitebell: 'wyvern', raid: 'gryphon' };
+const misled = Object.entries(MAPS).map(([id, map]) => [id, [...new Set(everyStage(map).flatMap(s => [s.vehicle === undefined ? map.vehicle : s.vehicle, ...s.rides ?? []]).map(v => v ?? CRAFT[id] ?? 'jet'))].sort().join(), [...BRIEFS[id]?.rides ?? []].sort().join()]).filter(([, a, b]) => a !== b);
+check('the briefs name the vehicles of the stages', !misled.length, misled);
 
 for (const [id, map] of Object.entries(MAPS)) {
     const { arena } = map, steps = PLACES.find(p => p.id === id).steps, classic = drawStages(map, steps, { want: 'classic' }), all = everyStage(map), S = createSolids(arena), free = (p, r) => S.hit(p[0], p[1], p[2], r, 0) === 0;

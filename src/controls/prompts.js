@@ -90,10 +90,10 @@ export function menuHint(screen, kind, style, ctx = {}) {
         if (screen === 'dialog') return tr`${no} back · ${move} move · ${yes} select`;
         return '';
     }
-    if (kind === 'touch') return tr(screen === 'pause' ? 'Tap to choose' : screen === 'start' ? 'Tap Start to fly' : '');
+    if (kind === 'touch') return tr(screen === 'pause' ? 'Tap to choose' : screen === 'start' ? 'Tap a mission to read about it, Start to fly' : '');
     if (screen === 'pause') return tr('Esc resume · Tab move · Enter select');
     if (screen === 'settings') return tr('Esc back');
-    if (screen === 'start') return tr`Enter to continue · shot down? ${codeLabel('KeyR', ctx?.layoutMap)} respawns you in the same session`; // R: the fixed respawn key at game over
+    if (screen === 'start') return tr`Enter to fly · arrows to choose · shot down? ${codeLabel('KeyR', ctx?.layoutMap)} respawns you in the same session`; // R: the fixed respawn key at game over
     return '';
 }
 

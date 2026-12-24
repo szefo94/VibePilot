@@ -3,6 +3,7 @@
  * A text missing from it shows in English; tests/i18n.mjs lists the missing ones.
  */
 import { BARN } from './plBarn.js';
+import { BRIEF } from './plBriefs.js';
 import { CHRISTMAS } from './plChristmas.js';
 import { FIELD } from './plField.js';
 import { FEEDBACK } from './plFeedback.js';
@@ -26,4 +27,4 @@ import { STREAM } from './plStream.js';
 import { WATER } from './plWater.js';
 import { WHITEBELL } from './plWhitebell.js';
 
-export const PL = Object.freeze({ ...NAMES, ...STORY, ...TOYBOX, ...SPACE, ...TOYBOX_POOL, ...WATER, ...STREAM, ...CHRISTMAS, ...BELFRY, ...CAFE, ...FAIR, ...RUG, ...BARN, ...FIELD, ...SANDBOX, ...TOYSHOP, ...AQUARIUM, ...WHITEBELL, ...RAID, ...GAME, ...MENUS, ...FLIGHT, ...FEEDBACK });
+export const PL = Object.freeze({ ...NAMES, ...STORY, ...TOYBOX, ...SPACE, ...TOYBOX_POOL, ...WATER, ...STREAM, ...CHRISTMAS, ...BELFRY, ...CAFE, ...FAIR, ...RUG, ...BARN, ...FIELD, ...SANDBOX, ...TOYSHOP, ...AQUARIUM, ...WHITEBELL, ...RAID, ...GAME, ...MENUS, ...BRIEF, ...FLIGHT, ...FEEDBACK });

@@ -8,7 +8,7 @@
 - **You ride a gryphon** (`src/toybox/crafts/gryphon.js`, on the mount's flying model): crossbow, storm hammers that break into lightning, barrels of fire, and a cry that makes whoever is near stand and shiver. Each sounds like what it is; there is no engine.
 - **They come out of holes in the air.** Waves by three roads at once; no captain and no lord is to be seen before his hour: the sky darkens, a portal tears open, he steps out, and only then the fight begins.
 - **Between two camps** a current of warm air carries you up the valley, over the marching column, with moths about you.
-- **Begin at any of the three camps** (the last step of the menu, or `?from=drums`, `?from=grove`), with stars of its own for each.
+- **Begin at any of the three camps** (in the menu, beside Start, or `?from=drums`, `?from=grove`), with stars of its own for each.
 - **The tin soldiers' fort:** teddies at the gates and a mender who sews them up again; clothes moths on the banner; Frostislav (fetch an ember) or Baron Nightcap (ring the bell), by lot.
 - **The cymbal monkeys' camp:** yarn spiders wind the drummers in; patchwork giants burst into three, and the great drum throws them back; the Rocking Khan (his mark, the drum) or Cinderbelly (dampers, the open door), by lot.
 - **The grove:** coals on the roots, dew from the spring; coat-hanger wyrms with fireflies in jars; Archimoth: three lanterns, folded wings, a climb up the tree that three horns have to stop, burnt wings.
@@ -28,6 +28,12 @@
 ### A clean screen
 - **In flight the screen starts almost empty.** Radar, health, weapons, score and level, the Toybox's stars and clock, target distances and the turn gauge are off until switched on in Settings → On the screen (`src/ui/screenParts.js`). Key 0 shows everything and puts it away again.
 - **What matters still shows by itself:** health after a hit and below half, a weapon while it reloads, the stars and the clock for the last 15 seconds before a star goes, the panel of an ace while there is one. The task, the way to it, the boss, the sights and the warnings always stay.
+
+### Start menu: one screen
+- **The three steps (map, mode, fly) are gone.** The tabs Islands and Toybox, everything that can be flown there, and Start share one screen. Choosing a Toybox place no longer loads its page; Start does, straight into the flight. The page opens on the tab and place used last.
+- **A brief for every mission,** under the mouse, under the focus or after a tap: what it is, the goal, whom it is against, what you fly or drive (name and silhouette) and the best result. Texts in `src/toybox/briefs.js` and `src/ui/startFlow.js`, silhouettes in `src/ui/craftIcons.js`; English and Polish.
+- A second click on the chosen entry flies it. The arrow keys and the D-pad go about the grid, Enter and the pad's confirm fly at once.
+- **Fixed:** a Toybox mission begun from the menu had always the same tasks and boss where the address carried an islands seed; now they are drawn anew.
 
 ### Toybox: The toy shop at night
 - **A new place** (`?toybox=toyshop`, `src/toybox/rooms/toyshop*.js`): an old-fashioned shop with its window on a street in the snow, shelves full of toys and a model railway on a ledge under the ceiling.
