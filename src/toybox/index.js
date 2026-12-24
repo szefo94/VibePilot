@@ -59,7 +59,6 @@ import { standBy } from './waiting.js';
 
 const PARAMS = new URLSearchParams(location.search), PLACE = placeOf(PARAMS.get('toybox'));
 const ROOM = ROOMS[PLACE.id] ? (await ROOMS[PLACE.id]()).default : { map: MAPS[PLACE.id] }, MAP = ROOM.map;
-if (ROOM.skin) (await import('./skins/index.js')).wear(ROOM.skin); // menus and display of its own
 const RESPAWN_S = 1.5, GRACE_S = 2.5, END_S = 1.8, LOST_S = 3.4;
 const PICK_TOY = 22;
 const CYAN = [0.4, 0.85, 1];
@@ -67,6 +66,7 @@ const CYAN = [0.4, 0.85, 1];
 setRules({ enemies: false, roamingFighters: false, interceptors: false, ace: false, bosses: false, mission: false, respawn: true, levels: false });
 captureBaseline();
 hideMapPicker(); // the place is the map
+if (ROOM.skin) (await import('./skins/index.js')).wear(ROOM.skin); // menus and display of its own
 // Three weapons are plenty here: no flares, no napalm (an ammo of 0 with nothing to reload)
 for (const k of ['flare', 'napalm']) { state[`${k}MaxAmmo`] = 0; state[`${k}Ammo`] = 0; }
 
