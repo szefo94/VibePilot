@@ -56,6 +56,9 @@ import { openFeedback } from './feedback/window.js';
 /** One flag per held action (pitchUp … fire): true while a key bound to it is down. Every entry is false at rest. */
 export const keys = Object.fromEntries(HELD_ACTIONS.map(action => [action, false]));
 const heldCodes = new Set(); // the keys that are down and drive a held action
+const carried = new Set(); // keys known only by their auto-repeat: held since before this page was there, or before everything was released
+/** Is a fire key, button or touch down that was pressed here? One merely still held from before does not count. */
+export const firePressed = () => (keys.fire && !controls().keys.fire.some(c => carried.has(c))) || _mouseLMB || _gpAxes.shoot;
 export let _mouseLMB = false; // left mouse button held — machinegun
 
 /** Is it the mouse's movement that steers, not where the cursor is? */
@@ -71,6 +74,7 @@ function clearHeldInput() {
     Object.keys(keys).forEach(k => keys[k] = false);
     heldCodes.clear();
     _mouseLMB = false;
+    carried.clear();
     state.pitchRate = state.rollRate = state.yawRate = 0;
 }
 onInputRelease(clearHeldInput);
@@ -92,6 +96,7 @@ function hold(code, actions) {
 }
 /** Key up: a held action bound to it stays on only while its other key is still down. */
 function release(code) {
+    carried.delete(code);
     if (!heldCodes.delete(code)) return;
     const bindings = controls().keys;
     for (const action of byCode.get(code) ?? []) if (Object.hasOwn(keys, action)) keys[action] = bindings[action].some(c => heldCodes.has(c));
@@ -231,6 +236,7 @@ document.addEventListener('keydown', e => {
         if (code === 'KeyI' && !e.repeat && RULES.interceptors) spawnInterceptors(); // debug: instant interceptor wave
         return;
     }
+    if (!e.repeat) carried.delete(code); else if (!heldCodes.has(code)) carried.add(code);
     hold(code, actions);
     if (e.repeat) return;
     for (const action of actions) tapHandlers[action]?.(e); // a key bound to several actions runs them all
