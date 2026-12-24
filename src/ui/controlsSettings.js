@@ -66,7 +66,7 @@ export function renderControlsLists() {
         tr`${pair('throttleUp', 'throttleDown')} throttle`, tr`${firstKey('fire')} gun`, tr`${firstKey('bomb')} bomb`, tr`${firstKey('missile')} missiles`,
         tr`${firstKey('flares')} flares`, tr`${firstKey('napalm')} napalm`, tr`${firstKey('laser')} laser`, tr`${firstKey('dayNight')} day/night`,
         tr`${firstKey('camera')} camera distance`, tr`${firstKey('radar')} radar range`, tr('Esc pause'),
-        tr`${firstKey('mute')} mute`, tr`${aceHunt} Ace Hunt`, tr`${firstKey('bossSummon')} summon a boss`, tr`${firstKey('flightModel')} arcade / classic flight`, tr`${firstKey('keyList')} show the keys`, tr`${firstKey('feedback')} give feedback`,
+        tr`${firstKey('mute')} mute`, tr`${aceHunt} Ace Hunt`, tr`${firstKey('bossSummon')} summon a boss`, tr`${firstKey('flightModel')} arcade / classic flight`, tr`${firstKey('keyList')} show the keys`, tr`${firstKey('feedback')} give feedback`, tr`${firstKey('fullHud')} all panels / clean screen`,
     ].join(' · ');
     const lines = [
         tr`${pair('pitchUp', 'pitchDown')}: Pitch`, tr`${pair('rollLeft', 'rollRight')}: Roll`, tr`${pair('yawLeft', 'yawRight')}: Yaw`,

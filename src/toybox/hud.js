@@ -32,14 +32,17 @@ const arrow = pointer.querySelector('.tb-arrow'), pLabel = pointer.querySelector
 const text = (el, v) => { if (el.textContent !== v) el.textContent = v; };
 export const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
-let shownStars = -1;
+const WARN_SECONDS = 15, LOST_SECONDS = 4; // with the stars switched off (ui/screenParts.js) they still show this long before and after one goes
+let shownStars = -1, lostAt = -Infinity;
 export function updateHud({ stars, seconds, overtime, title, note, count, left, share, toys }) {
     if (stars !== shownStars) {
         if (stars < shownStars) { starsEl.classList.remove('lost'); void starsEl.offsetWidth; starsEl.classList.add('lost'); }
+        if (stars < shownStars) lostAt = seconds;
         shownStars = stars;
         starEls.forEach((el, i) => el.classList.toggle('on', i < stars));
         starsEl.setAttribute('aria-label', tr`${stars} of 3 stars within reach`);
     }
+    strip.classList.toggle('urgent', (left !== null && left <= WARN_SECONDS) || (seconds >= lostAt && seconds < lostAt + LOST_SECONDS));
     text(clockEl, clock(seconds)); clockEl.classList.toggle('over', overtime);
     text(titleEl, tr(title)); text(countEl, count); text(noteEl, tr(note ?? ''));
     text(toysEl, '◆'.repeat(toys) + '◇'.repeat(3 - toys));

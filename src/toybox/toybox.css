@@ -77,3 +77,9 @@ body.touch #first-flight-hint { top: 130px; }
 @keyframes tb-dark { from { opacity: 0; } }
 /* A phone: the line at the top keeps clear of the four buttons in the corner (.tc-system), on both sides since it is centred */
 @media (max-width: 900px) { body.touch #toybox-hud { max-width: calc(100vw - 2 * (222px + env(safe-area-inset-right, 0px))); box-sizing: border-box; } }
+
+/* The stars, the clock and the toys switched off (ui/screenParts.js): the task alone, until a star is about to go */
+body.hud-no-stars #toybox-hud:not(.urgent) :is(.tb-row, .tb-keep) { display: none; }
+body.hud-no-stars:not(.skin) #toybox-hud:not(.urgent) { min-width: 0; background: rgba(38, 24, 12, 0.3); border-color: transparent; }
+body.hud-no-health:not(.hp-matters) #player-stats { display: none; } /* the score has no place here: without the health the box is empty */
+body.hud-no-weapons:not(.touch, .skin) #ammo-hud { bottom: max(14px, env(safe-area-inset-bottom)); } /* no objective line below it */

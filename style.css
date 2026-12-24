@@ -1324,3 +1324,26 @@ body.touch #first-flight-hint.pinned ul { columns: 1; }
 body.own-vehicle #motion-indicator { display: none; }
 /* The moment between two craft (toybox/index.js) */
 #toybox-fade { position: fixed; inset: 0; z-index: 98; background: #04121a; opacity: 0; pointer-events: none; }
+
+/* ── A clean screen (ui/screenParts.js): each hud-no-… is a part switched off; what matters right now shows all the same ── */
+body.hud-no-radar #minimap-container, body.hud-no-motion #motion-indicator,
+body.hud-no-score :is(#score-display, #level-display, #xp-display, #combo-meter),
+body.hud-no-targets :is(#target-info, #conquered-panel, #rival-panel.idle),
+body.hud-no-health:not(.hp-matters) :is(#hp-display, .sk-hp),
+body.hud-no-score.hud-no-health:not(.hp-matters) #player-stats,
+body.hud-no-weapons .ammo-row:not(.need),
+body.hud-no-weapons:not(.skin) #ammo-hud:not(:has(.ammo-row.need:not([hidden]))),
+body.skin.hud-no-weapons.hud-no-health:not(.hp-matters) #ammo-hud:not(:has(.ammo-row.need:not([hidden]))) { display: none; } /* .skin, .sk-hp: the fantasy maps keep the health among the weapons */
+body.hud-no-targets #rival-panel { top: max(10px, env(safe-area-inset-top)); }
+body.touch.hud-no-targets #rival-panel { top: calc(max(8px, env(safe-area-inset-top)) + 52px); }
+/* The objective: one line without a box, and lower, where the weapons stood */
+body.hud-no-targets #objective { background: rgba(0, 12, 8, 0.32); border-radius: 10px; padding-block: 2px; border-color: transparent; box-shadow: none; text-shadow: 0 0 3px #000, 0 1px 4px #000; }
+body.hud-no-targets #objective :is(.objective-label, .objective-progress, #objective-kicker) { display: none; }
+body.hud-no-weapons:not(.touch) #objective { bottom: max(14px, env(safe-area-inset-bottom)); }
+body.hud-no-weapons:not(.touch, .skin) #ammo-hud { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 66px); background: none; border-color: transparent; box-shadow: none; }
+/* Whoever speaks takes the radar's place */
+body.hud-no-radar:not(.touch) #quest-comms { bottom: max(14px, env(safe-area-inset-bottom)); }
+body.touch.hud-no-radar:not(.boss-up) #quest-comms { left: max(8px, env(safe-area-inset-left)); top: calc(max(4px, env(safe-area-inset-top)) + 62px); } /* above the stick, under the task */
+.settings-note { margin: 6px 0 0; font-size: 12px; opacity: 0.75; }
+.settings-group small { opacity: 0.7; }
+body.touch #settings-dialog .settings-group .not-touch { display: none; } /* a phone's weapon buttons carry their rounds */

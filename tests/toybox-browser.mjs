@@ -222,7 +222,7 @@ async function switches() {
 const overlap = (a, b) => a && b && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2;
 async function layout(tag, context, place) {
     const page = await open(`toybox=${place}&seed=5&autostart&invulnerable`, { context });
-    await page.evaluate(() => localStorage.setItem('vibepilot_first_flight', '1'));
+    await page.evaluate(async () => { localStorage.setItem('vibepilot_first_flight', '1'); (await import('/src/core/settings.js')).setSetting('fullHud', true); }); // every panel there is
     // To the boss at once: the fullest screen a mission has
     await debug(page, 'T => { while (T.run.task < T.list.length - 1) T.skip(); }');
     await page.click('#first-flight-hint button', { timeout: 2000 }).catch(() => {});
@@ -240,7 +240,8 @@ const guard = (name, job) => job.catch(e => check(name, false, String(e.message 
 const only = process.argv.find(a => a.startsWith('--only='))?.slice(7).split(','); // --only=menu,room   just these parts
 const parts = { menu, crashes, switches, weapons, hose: gardenHose, ...Object.fromEntries(PLACES.map(({ id }) => [id, () => mission(id)])) };
 await Promise.all(Object.entries(parts).filter(([name]) => !only || only.includes(name)).map(([name, part]) => guard(name, part())));
-if (!only) await Promise.all([guard('desktop', layout('desktop', { viewport: { width: 1280, height: 720 } }, 'room')), guard('phone', layout('phone', phone, 'sandbox'))]);
+const layouts = { desktop: () => layout('desktop', { viewport: { width: 1280, height: 720 } }, 'room'), phone: () => layout('phone', phone, 'sandbox') };
+await Promise.all(Object.entries(layouts).filter(([name]) => !only || only.includes(name)).map(([name, part]) => guard(name, part())));
 check('no page errors', !errors.length, errors.length ? errors.slice(0, 5) : undefined);
 await browser.close();
 console.log(failures ? `${failures} failed` : 'all passed');

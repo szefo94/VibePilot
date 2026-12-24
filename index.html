@@ -59,6 +59,7 @@
     <link rel="modulepreload" href="src/ui/startFlow.js">
     <link rel="modulepreload" href="src/ui/splash.js">
     <link rel="modulepreload" href="src/ui/minimap.js">
+    <link rel="modulepreload" href="src/ui/screenParts.js">
     <link rel="modulepreload" href="src/entities/fences.js">
     <link rel="modulepreload" href="src/entities/airUnits.js">
     <link rel="modulepreload" href="src/world/populate.js">
@@ -435,7 +436,7 @@
                 <option value="en" lang="en">English</option>
             </select>
         </label>
-        <!-- Four folding groups keep the first screen short on a phone; Sound and Game start open -->
+        <!-- Five folding groups keep the first screen short on a phone; Sound and Game start open -->
         <details class="settings-group" id="settings-sound" open>
             <summary>Sound</summary>
             <label><span>Volume</span> <input type="range" min="0" max="1" step="0.05" data-setting="volume"></label>
@@ -508,6 +509,19 @@
                     <option value="deck">Steam Deck</option>
                 </select>
             </label>
+        </details>
+        <!-- Everything here starts off: the view comes first (ui/screenParts.js) -->
+        <details class="settings-group" id="settings-screen">
+            <summary>On the screen</summary>
+            <p class="settings-note">Always there: the task, the way to it, the boss and the warnings.</p>
+            <label><span>Show everything (<span data-key-label="fullHud">0</span>)</span> <input type="checkbox" data-setting="fullHud"></label>
+            <label><span>Radar</span> <input type="checkbox" data-setting="hudRadar"></label>
+            <label><span>Health <small>(otherwise only after a hit and when low)</small></span> <input type="checkbox" data-setting="hudHealth"></label>
+            <label class="not-touch"><span>Weapons <small>(otherwise only while one reloads)</small></span> <input type="checkbox" data-setting="hudWeapons"></label>
+            <label><span>Toybox: stars, clock and toys <small>(otherwise only when a star is about to go)</small></span> <input type="checkbox" data-setting="hudStars"></label>
+            <label><span>Islands: score, level and combo</span> <input type="checkbox" data-setting="hudScore"></label>
+            <label><span>Islands: distances, bases taken and next ace</span> <input type="checkbox" data-setting="hudTargets"></label>
+            <label><span>Turn and speed gauge</span> <input type="checkbox" data-setting="hudMotion"></label>
             <label><span>Show controls &amp; debug panels</span> <input type="checkbox" data-setting="showReferencePanels"></label>
         </details>
         <!-- Controls: on touch devices ui/touch.js puts its Touch controls first and opens the group; ui/controlsSettings.js fills the key bindings (#settings-keys) and the gamepad section (#settings-pad) -->

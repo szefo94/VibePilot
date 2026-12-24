@@ -42,6 +42,7 @@ async function open(query, { width = 844, height = 340, insets = INSETS } = {}) 
 }
 /** Everything on the overlay and round it: on screen, clear of the notch and of each other. */
 async function tidy(t, name, insets = INSETS) {
+    await t.page.evaluate(async () => (await import('/src/core/settings.js')).setSetting('fullHud', true)); // every panel there is
     await t.page.click('#first-flight-hint button', { timeout: 1500 }).catch(() => {});
     if (process.env.SHOTS) await t.page.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
     const bad = await t.page.evaluate(insets => {
