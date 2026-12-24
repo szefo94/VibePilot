@@ -35,6 +35,13 @@
 - A second click on the chosen entry flies it. The arrow keys and the D-pad go about the grid, Enter and the pad's confirm fly at once.
 - **Fixed:** a Toybox mission begun from the menu had always the same tasks and boss where the address carried an islands seed; now they are drawn anew.
 
+### Toybox: A story through all its places, "The Broken Lullaby"
+- **A third way to fly the Toybox** (menu: Story; `?toybox=<place>&story`, `src/toybox/story/`): Grandpa's music box broke off in the middle of the lullaby, and no toy can sleep. Fourteen chapters look for its eleven pieces, from the bedroom to Christmas Eve; eleven side chapters bring a guest each to the supper.
+- **Hidden ways from place to place.** After the boss the way out has to be found: it hums the unfinished lullaby, nearer and louder, with the teeth of the comb found so far. A riddle helps, sparks drift there after 40 seconds, and the pointer shows it after 90. The ways to the side chapters hum an octave higher and are never pointed at.
+- **Tasks and bosses are chosen for the story** and get reasons that follow from the chapter before; 28 speakers with painted heads talk over the radio. The single missions are as they were.
+- **A new last fight, the Dancer** (`rooms/christmasDancer.js`): mirrors, a whirl that is slowed by the rotor's wind, a key for her box and a lid to be held open. Every guest at the table makes it easier. She is also drawn in the single mission on Christmas Eve.
+- Progress is kept in the browser (`vibepilot_toybox_story`). `npm run test:toybox-story`.
+
 ### Toybox: The toy shop at night
 - **A new place** (`?toybox=toyshop`, `src/toybox/rooms/toyshop*.js`): an old-fashioned shop with its window on a street in the snow, shelves full of toys and a model railway on a ledge under the ceiling.
 - **Switch the shop on:** a spark runs through each of three neon signs, and the plane has to be at the other end before it. Each sign wakes a part of the shop, the last one the claw machine in the corner. Then the night express wants its two signals green.

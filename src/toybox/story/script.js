@@ -1,0 +1,250 @@
+/**
+ * The Toybox's story, "The Broken Lullaby": what is said and asked for in each chapter. Where the chapters lie, how they are joined and what they
+ * yield is in route.js; how it runs, in index.js. Fetched only on a story page (?toybox=<place>&story).
+ *
+ * The story. Grandpa built a music box, and its lullaby puts every toy in the neighbourhood to sleep. One evening it breaks off in the middle of a
+ * bar. Whoever cannot sleep gets cross, and that is all that is wrong with the bosses here: nobody is wicked, everybody is overtired.
+ *   I    Nobody can sleep   A lady on one leg has taken the box to pieces and given them away. The spring is in Jack, the cylinder in the town on the rug.
+ *   II   Seven teeth        The comb has seven teeth, one for each note. The trail goes to the grandparents: one thing leads to the next, and
+ *                           often it is the pilot's own doing (the window opened in the kitchen lets the magpie in, the broken dam floods the lake).
+ *   III  Time moves on      The church clock has stood still, so the evening has never ended. Mended, it lets the year go on: school, autumn, December.
+ *                           In the planetarium the lady turns out to be the dancer from the box herself. The key is in the toy shop.
+ *   IV   The empty place    When the lullaby ends, the lid shuts, and she stays in the dark. So the box is not mended by force: somebody holds the
+ *                           lid open, and she sits down on Christmas Eve at the place that is always laid for one more.
+ *
+ * CHAPTERS[id]   { draw     the ids of the stages this chapter wants where the place has a choice (draw.js); the others are the classic ones
+ *                  why      { stage id or kind: the line said when it begins }: the place's own where there is none
+ *                  step     { stage id or kind: a title of its own }
+ *                  intro    said on arrival · before: { stage id or kind: lines } · outro: said when the boss is beaten
+ *                  clues    { place: the riddle of the way there }; the way to a place off the road is only a rumour, said in passing }
+ *                  own      the place has scenes of its own (the raid): the story's lines wait until those are said
+ * A line is [speaker, mood, text]: a key of CAST, a mood of ui/portraits.js, one or two short sentences.
+ */
+export const CHAPTERS = Object.freeze({
+    // --- I. Nobody can sleep -----------------------------------------------------------------------------------------
+    room: {
+        draw: ['marbles', 'jack'],
+        why: { lullaby: 'It is bedtime. Fly to the music box on the desk and start the lullaby', marbles: 'Somebody ran off in the dark and knocked the marbles over. Follow them', fight: 'They have not slept, and they let nobody near the box with the crank', jack: 'That spring he bounces on is far too good for a clown in a box' },
+        intro: [['teddy', 'calm', 'Evening, pilot. Teddy Oatmeal, night watch. Lamp off, blankets up, and now the lullaby, as every night.']],
+        before: {
+            marbles: [['teddy', 'shock', 'It broke off! In the middle of a bar! In sixty years it has never done that.'], ['teddy', 'worried', 'Without it nobody here can sleep. And toys who have not slept… you will see. Follow the marbles, somebody was in a hurry.']],
+            jack: [['jack', 'angry', 'Sleep? SLEEP? I have a new spring! A lady gave it to me. She said: from today, no more bedtime!']],
+        },
+        outro: [['jack', 'sad', 'Take it. It never lets me sit down. She hopped off on one leg… only on one. Good night.'], ['teddy', 'glad', 'The spring of our music box! So she took it apart and gave the pieces away. Find the way she left by.']],
+        clues: { rug: 'Homework is done up on the desk. Nobody ever looks down below it', aquarium: 'And I keep hearing bubbles in the corner behind Jack. I am a bear, I may be wrong.' },
+    },
+    aquarium: {
+        draw: ['pearls'],
+        why: { air: 'Nobody has slept, nobody has cleaned, and the water is soup. Follow the hose: three snails are sitting on it', boss: 'He has been scraping the glass for three nights and dreams of nothing but dirt' },
+        intro: [['teddy', 'glad', 'So it was bubbles! The living-room aquarium. The lullaby used to come down through the floor to them.']],
+        before: { boss: [['pleco', 'angry', 'Do not touch my green. As long as I scrub, I do not have to notice that I am tired.']] },
+        outro: [['pleco', 'glad', 'Clean water… You know what? I will come on Christmas Eve and bring mushroom soup. It is NOT made of algae.']],
+        clues: { rug: 'Every treasure chest has a map in it. This one is a plan of a town' },
+    },
+    rug: {
+        draw: ['town', 'crusher'],
+        why: { dominoes: 'The gates of the town are shut. Topple the dominoes, and the atlas falls and opens them', town: 'Our cylinder is in the music box on the square, back to front: a lullaby backwards is a march. It winds up every tank in town', crusher: 'He has been marching since that night. Stand in front of something hard' },
+        intro: [['teddy', 'worried', 'The town on the rug. You can hear music, but listen: that is our lullaby, and it is running backwards.'], ['teddy', 'calm', 'No runway here. Take the wind-up tank.']],
+        before: { crusher: [['crusher', 'angry', 'LEFT! RIGHT! LEFT! A lady on one leg gave us the tune. She could only do LEFT!']] },
+        outro: [['crusher', 'sad', 'On my back at last. So this is what lying down is like…'], ['teddy', 'glad', 'Spring and cylinder! Only the comb is missing, the one that rings the notes. But look: his trucks are driving off with something shiny!']],
+        clues: { sandbox: 'A road does not end where the rug ends. Follow it past the station, to the light under the door' },
+    },
+
+    // --- II. Seven teeth ---------------------------------------------------------------------------------------------
+    sandbox: {
+        draw: ['digger'],
+        why: { convoy: 'The Crusher\'s last trucks are carrying off a tooth of the comb, and the digger\'s fuel', siege: 'They followed us from the bedroom, and now they want the tooth back. If your flag comes down, it is lost', digger: 'It has dug all night because it cannot stop. Now it has broken through the wall and taken the tooth' },
+        intro: [['teddy', 'calm', 'Grandpa\'s farm! We drove further than I thought. Under a door, everything is a little nearer than it is by car.'], ['teddy', 'worried', 'Stop those trucks. A comb without teeth cannot play.']],
+        before: { digger: [['digger', 'angry', 'She said: bury it so deep that nobody finds it. How deep is that? I shall just keep going!']] },
+        outro: [['digger', 'sad', 'Out of fuel. Oh. Is it always this quiet?'], ['teddy', 'glad', 'The first tooth: G! Listen, the lullaby has one note again. The comb had seven, and grandpa will know where to look.']],
+        clues: { workshop: 'Why did that digger stand in the same spot all day? What was it sitting on?', bathroom: 'The drain pipe is gurgling. Somebody is running a bath at the other end.' },
+    },
+    bathroom: {
+        why: { taps: 'Bath time was before bedtime. No bedtime, no bath: the tub is dry. Shoot the taps on', boss: 'She has been on watch since the lullaby stopped. Her guns first' },
+        intro: [['teddy', 'glad', 'Out of the plughole! Every pipe in this house knows every other pipe.']],
+        before: { boss: [['quack', 'angry', 'Nobody has relieved me! An Admiral does not leave the bridge until somebody says good night!']] },
+        outro: [['quack', 'glad', 'Good night, you say? At last. I shall bring herring in oil on Christmas Eve. Do not ask what a duck has to do with herring.']],
+        clues: { workshop: 'Grandpa\'s overalls are in the wash. Sawdust in the drum: it all goes back to where it came from' },
+    },
+    workshop: {
+        why: { charge: 'The drawing of the box is up on the crane, and the crane is dead. Shoot the big switch to charge its battery', convoy: 'The train brings the drawing round. All three points are set wrong: shoot each signal before it gets there', boss: 'That is not a bit in his chuck, it is a tooth of our comb. The battery at his foot is his weak spot' },
+        intro: [['grandpa', 'calm', '"Music box, for Helena. Spring, cylinder, comb of seven teeth, key. And the little dancer." That is my writing. Look after it.'], ['teddy', 'calm', 'He is on the road, and home on Christmas Eve. By then it has to play, pilot.']],
+        before: { boss: [['driller', 'angry', 'Finest steel I ever held! Sings when it turns! And as long as it sings, I do not nod off!']] },
+        outro: [['driller', 'sad', 'Pull the plug. Please. My ears are ringing.'], ['teddy', 'glad', 'Tooth two: D! And there is flour on the floor, with small round dots in it. The tips of one shoe. Always one.']],
+        clues: { kitchen: 'One chimney, two stoves. It smells of soup in here, and nobody is cooking', barn: 'Under the shelves there is straw. Now who carries straw into a workshop?' },
+    },
+    barn: {
+        draw: ['hens'],
+        why: { maze: 'He mowed all night and laid the bales round himself like a wall. Straw swallows shells: roll a round one through', hens: 'The hens do not know whether it is morning or evening. Neither do we. Drive them home', grain: 'Bring the grain in before he eats that as well. It is what lures him out' },
+        intro: [['teddy', 'worried', 'It has been the same evening for an awfully long time. Look at the sun: it does not move.']],
+        before: { boss: [['bison', 'angry', 'Grandpa says: we rest when the sun is down. IT WILL NOT GO DOWN!']] },
+        outro: [['bison', 'glad', 'Mown is mown. I will bring kutia on Christmas Eve, from my own wheat. And hay to go under the tablecloth.']],
+        clues: { kitchen: 'Grain, mill, flour, kitchen. Drive to where the grain is on its way to becoming bread', field: 'Beyond the yard the stubble goes on, and there somebody is ploughing.' },
+    },
+    field: {
+        why: { plough: 'Whoever has worked all day falls asleep without a lullaby. Let us try that on the moles', harvest: 'The boars have not closed an eye for days. Take the wheat away, and they go home to bed', mud: 'Three neighbours wanted to go and look for the tune. This is how far they got', boss: 'She is the only one far and wide who sleeps soundly. We need to know how she does it' },
+        intro: [['teddy', 'glad', 'Grandpa\'s field! Put the guns away, pilot. Nobody shoots here. Here we plough.']],
+        before: { boss: [['teddy', 'worried', 'Shh. The Turnip. She has slept since the spring, and now we have to get her out of bed. I am ashamed of myself.']] },
+        outro: [['grandpa', 'calm', '"If you cannot do it alone, call the others. It worked for the turnip, too." That is on the back of the drawing.'], ['teddy', 'glad', 'She is not coming to supper as a guest, she says. She is coming as a turnip, and she will be in every dish.']],
+        clues: { kitchen: 'The cart with the Turnip stops in front of the cottage. Whoever is at home there is making soup' },
+    },
+    kitchen: {
+        draw: ['mixer'],
+        why: { steam: 'You can hardly see your own nose. Kettle off, hood on, and open that window', soup: 'Grandma has dozed off on her feet. Save her soups: the lid that jumps most boils over first', mixer: 'Our tooth is whirling in his bowl. He mixes with three tools: shoot them off' },
+        intro: [['teddy', 'glad', 'Grandma\'s kitchen. I smell gingerbread. We are allowed to save a tooth and lick a spoon, in that order.']],
+        before: { mixer: [['mixer', 'glad', 'Faster! FASTER! The lady said: whoever stops, falls asleep! So I am whipping AIR!']] },
+        outro: [['mixer', 'shock', 'Oops. Something flew out of the bowl.'], ['teddy', 'shock', 'The tooth! It is on the sill… no! A magpie! She came in by the window. By the window that WE opened.']],
+        clues: { treehouse: 'She went out the way she came in. You opened it for her yourself', playground: 'Behind the fridge it buzzes, and it smells of jam. I would not put my nose in there.' },
+    },
+    playground: {
+        draw: ['rings', 'wasps', 'queen'],
+        why: { rings: 'Nobody has called the children home, for it does not get dark. Fly the hoops: the last one lets the balloons go', pop: 'Grandma\'s jam, seven jars. It will bring them all out', queen: 'A hive that never sleeps has a queen who never sleeps' },
+        intro: [['teddy', 'calm', 'The village playground. The same evening here too, and still not a mother calling anybody in.']],
+        before: { queen: [['queen', 'angry', 'Ten thousand children, and not one of them will go to bed! Do you know what that is LIKE?']] },
+        outro: [['queen', 'glad', 'A moment\'s peace. I will come on Christmas Eve with gingerbread, filled with jam. Without the children.']],
+        clues: { treehouse: 'Down on one end, up on the other. That is how you get into a tree without a ladder' },
+    },
+    treehouse: {
+        why: { ladder: 'The ants smell the gingerbread on you. Pull the ladder up: three turns of the crank', waves: 'She is hiding behind her lodgers. Ring the bell: a shutter opens, and what is behind it comes in', boss: 'Our tooth is in her nest, among everything else that shines' },
+        intro: [['teddy', 'worried', 'There is her nest, up in the corner. Do not be cross with her. She collects bright things because she is afraid of the dark.']],
+        before: { boss: [['magpie', 'angry', 'Mine! What shines is mine! I swapped with the lady too: a tooth for a feather, a tooth for a feather!']] },
+        outro: [['magpie', 'sad', 'Take it. The other one I dropped in the stream, in the storm. The beaver has it. He says it makes a splendid nail.'], ['teddy', 'glad', 'Tooth three: B! Now it nearly sounds like something. And down to the stream.']],
+        clues: { stream: 'We pulled the ladder up. But the hole the ladder came through is still there', garden: 'Somebody has left the telescope pointing at the garden. In the garden it is already night. How can that be?' },
+    },
+    garden: {
+        draw: ['flowers'],
+        why: { call: 'That star up there is playing our lullaby, the piece we still have. Play it back on the bottles', boss: 'She has heard it every evening for sixty years, from very far away. And now it has stopped' },
+        intro: [['teddy', 'shock', 'Night! It is night only here, as if somebody had saved up a little piece of it. And up there somebody is humming.']],
+        before: { boss: [['saucer', 'worried', 'WHERE IS THE SMALL SONG. WE NAVIGATE BY IT. WITHOUT IT WE HAVE COLLECTED COWS.']] },
+        outro: [['saucer', 'glad', 'COWS RETURNED. WE SHALL COME ON THE EVENING OF THE FIRST STAR. WE BRING PIEROGI. THEY HAVE OUR SHAPE.']],
+        clues: { stream: 'The pool is overflowing, and the water knows the way downhill' },
+    },
+    stream: {
+        why: { frogs: 'The stick gate is jammed, and its lever wants weight. Take four frogs along', boss: 'Our tooth is a nail in his dam. If the dam goes, the water goes too. All of it' },
+        intro: [['teddy', 'calm', 'Into the boat. I am not coming along: a teddy bear and water, that is three days on the washing line.']],
+        before: { boss: [['beaver', 'angry', 'It has been a working day since that tune stopped! Overtime! Eleven dams! And this one gets a STEEL nail!']] },
+        outro: [['beaver', 'shock', 'My dam! Oh dear. There is a lake down there. And there is somebody\'s seaplane on the lake.'], ['teddy', 'worried', 'Tooth four: E! And a flood, and that was us. We had better go after it.']],
+        clues: { lake: 'Do not look for the way. Turn the engine down and let the water take you to where it wants to go' },
+    },
+    lake: {
+        why: { salvage: 'Our flood has tipped grandpa\'s seaplane over. Three parts of it lie on the bottom: bring them to the landing net', tow: 'What we broke, we mend. Tow it out to where there is room to take off', boss: 'It snaps at everything that glitters, and the flood brought it a tooth' },
+        intro: [['grandpa', 'calm', '"The seaplane is for flying to Helena across the lake. It takes four minutes, and I always wish it were longer."'], ['teddy', 'worried', 'And we have sunk it. Quick, before he reads on.']],
+        before: { boss: [['wobbler', 'angry', 'Gulp! Bright! Gulp! Brighter! It tinkles in my belly and I cannot SLEEP!']] },
+        outro: [['wobbler', 'sad', 'Hic. Out it is. Oh, that is good.'], ['teddy', 'glad', 'Tooth five: A! But do you see the sun? It has been setting since the first day. Somewhere time has stopped.']],
+        clues: { belfry: 'On Sundays grandpa rows across to church. His boat could find the way by itself', deep: 'There is a whirl turning in the middle of the lake. Do not fly too near, it goes down very, very deep.' },
+    },
+    deep: {
+        draw: ['shy', 'lantern'],
+        why: { home: 'Three toys the flood has carried down, and they are afraid. Ping, listen, and bring them to the diving bell', boss: 'She lights the way for everybody who cannot sleep. The way into her mouth' },
+        intro: [['teddy', 'worried', 'Can you hear me? It is always night here. And yet they do not sleep either: it is not the dark that does it.']],
+        before: { boss: [['lantern', 'calm', 'Come to the light, little one. I have been awake so long that I have forgotten what I was waiting for.']] },
+        outro: [['lantern', 'glad', 'For company, then! That was it. I will come on Christmas Eve, with cranberry jelly. It glows. It is supposed to.']],
+        clues: { belfry: 'A bell is a bell, whether it dives or rings. Swim into it from below' },
+    },
+
+    // --- III. Time moves on --------------------------------------------------------------------------------------------
+    belfry: {
+        why: { pigeons: 'The clock has stopped, and so has the evening. Open the shutters and shoo the pigeons out of the works', gears: 'Three gears are missing. Each one you put back moves the evening on a little: mind the pendulums', boss: 'She is a hundred years late, and she wants it all back at once. She only comes out on the hour: move the hands' },
+        intro: [['teddy', 'shock', 'So that is it. The church clock. There is a tooth of our comb stuck in the works, and the whole world is waiting for the next tick.'], ['lady', 'calm', 'Leave it as it is. It is a beautiful evening. Why must it ever be over?']],
+        before: { boss: [['cuckoo', 'angry', 'LATE! Late by thirty-six thousand five hundred evenings! WHO SIGNED FOR THIS?']] },
+        outro: [['cuckoo', 'calm', 'Cuckoo. One tick. Everything on time. Autumn, you may come in.'], ['teddy', 'shock', 'Tooth six: C! And… the leaves are turning. Pilot, the summer is over. We did that. Christmas Eve is no longer far off!']],
+        clues: { classroom: 'She comes out by her little door on the hour. Nobody has ever asked what is behind it', fair: 'Hear the barrel organ? It comes up through the hole where the bell rope hangs.' },
+    },
+    fair: {
+        draw: ['gallery', 'fire'],
+        why: { gallery: 'The merry-go-round has blown its fuses, turning since for ever. First prize at the gallery: three new ones', boss: 'The clock has struck, it is time to go home, and he does not want to stop. First take his gondolas away' },
+        intro: [['teddy', 'glad', 'The church fair! It should have been packed up a hundred years ago. One round. ONE.']],
+        before: { boss: [['wheel', 'angry', 'One more time! One more time! Everybody always says: ONE MORE TIME!']] },
+        outro: [['wheel', 'glad', 'Stopped… and the world goes on turning by itself. I will roll by on Christmas Eve with a string of pretzels.']],
+        clues: { classroom: 'The first of September. At the toy stall they now sell satchels' },
+    },
+    classroom: {
+        draw: ['chalk', 'globe'],
+        why: { chalk: 'First lesson of the year, and the chalk is gone. Warmer means nearer', race: 'The clock is going again, so the bell is ringing again. Two laps: your time says how thick the globe\'s crust is', globe: 'The last tooth is at the core of him. Crust, mantle, core: from the outside in' },
+        intro: [['teddy', 'calm', 'September. It went by in one tick. The dots lead over the blackboard, and she has written on it.'], ['lady', 'sad', '"Whoever is grown up puts their toys away. You are helping them hurry."']],
+        before: { globe: [['globe', 'worried', 'Day here, night there, day here! With something that rings inside me, how is one supposed to turn OVER?']] },
+        outro: [['globe', 'calm', 'Ah. Half of me may sleep now. We will take turns.'], ['teddy', 'glad', 'Tooth seven: F sharp! The comb is whole, pilot! Only the key is missing. And… who she is. I have a feeling I know that voice.']],
+        clues: { planetarium: 'School trip today! Whoever wants to come gets in where the sandwiches are', cafe: 'There is a paper cup in the bin, still warm. The teacher has a secret.' },
+    },
+    cafe: {
+        why: { coffee: 'Since nobody sleeps, everybody drinks coffee. Three orders are up: by air, on the hook, and do not bump the guests', boss: 'It has not had a break since the lullaby stopped. The ants have rebuilt it, and it wants the castle' },
+        intro: [['teddy', 'worried', 'A restaurant full of people with rings under their eyes. This is what a town looks like without a lullaby.']],
+        before: { boss: [['barista', 'angry', 'DOUBLE! TRIPLE! They all want to stay awake, and who makes sure that I may SIT DOWN?']] },
+        outro: [['barista', 'glad', 'Closed. What a lovely word. On Christmas Eve I will make the coffee after supper. Decaf.']],
+        clues: { planetarium: 'Look up. That lamp hangs there like a planet, and planets know each other' },
+    },
+    planetarium: {
+        draw: ['stars'],
+        why: { orrery: 'The old projector remembers everything that was ever under the sky. Light the Sun and set the planets going', stars: 'The oldest stars come off the ceiling. We shall need one of them on Christmas Eve', meteors: 'She does not want you to see this. What her meteors knock down will come back to you later', boss: 'He is to show you what happened that night, and he has been told not to' },
+        intro: [['teddy', 'calm', 'Professor Nova\'s projector has recorded every evening there ever was. Ours as well. If he lets us look.'], ['lady', 'angry', 'Turn back. Please. Some things look worse from the front row.']],
+        before: { boss: [['nova', 'angry', 'I gave a lady my word! And I have not closed the dome for ninety nights! I am seeing stars!']] },
+        outro: [
+            ['nova', 'sad', 'Look, then. A box on a desk. The lullaby. And when it ends… the lid comes down. Every night. Upon her.'],
+            ['teddy', 'shock', 'The dancer! Our own little dancer! Everybody fell asleep, and she stayed there alone in the dark. And I was the night watch. I never noticed.'],
+            ['capo', 'sad', 'Now you know. And you will wind it up all the same. The key is where nobody ever gets anything out.'],
+        ],
+        clues: { toyshop: 'Every comet in the souvenir basket has a label. Read where they come from', fort: 'The little hatch of that rocket is open. Somebody has been building one like it out of cardboard.' },
+    },
+    fort: {
+        draw: ['lanterns'],
+        why: { build: 'They want to fly to the little dancer\'s star. A cardboard tube, a can and a party hat: bottom first', launch: 'Switch the television on: it counts down. But look what is on tonight', boss: 'Put away in a box since 1998, on top of the bookcase. He knows how she feels' },
+        intro: [['teddy', 'glad', 'A fort of blankets! Here nobody is asleep, and that is quite all right: it is Friday.']],
+        before: { boss: [['titan', 'angry', 'TITAN 3000. TWENTY-SIX YEARS IN THE ORIGINAL BOX. "WORTH MORE THAT WAY." WORTH MORE TO WHOM?']] },
+        outro: [['titan', 'glad', 'SOMEBODY HAS PLAYED WITH ME. VALUE: ZERO. MOOD: EXCELLENT. ON CHRISTMAS EVE I BRING CABBAGE WITH PEAS. TINNED.']],
+        clues: { toyshop: 'And now a word from our sponsor: the toy shop. The advertisement looks almost real' },
+    },
+    toyshop: {
+        why: { express: 'December, and closed. Three neon signs, and each wakes a part of the shop. The last one wakes somebody else', robots: 'Three robots, still in their boxes. Set them free: you will need their hands', boss: 'The key is in there, right at the bottom, under all the plush' },
+        intro: [['teddy', 'calm', 'Look at them all. They are not asleep because they are waiting. Nobody has ever loved them yet. I had forgotten what that was like.']],
+        before: { boss: [['grabski', 'glad', 'Step right up! One coin, one try! Nobody has won since 1987, and the key stays down there for ever!']] },
+        outro: [['grabski', 'sad', 'Won. Fair and square. Do you know that I have never been allowed to give anybody anything?'], ['teddy', 'worried', 'The key! Now we have everything but the box. It is not on the desk any more, though. Where does one take what nobody needs?']],
+        clues: { attic: 'In the doll\'s house a light is burning at the very top. Under the roof', gamer: 'In the corner a console is running, and nobody is holding the pad.' },
+    },
+    gamer: {
+        draw: ['vacuum'],
+        why: { deliver: 'He has been awake for three days, "only one more level". Load the console, so that he can finish and go to bed', vacuum: 'The noise woke it. It wants to clean up, always, everywhere, at three in the morning' },
+        intro: [['teddy', 'calm', 'I know this room. He used to sleep in the one with the bunk bed, and he held me by the ear. He has grown.']],
+        before: { vacuum: [['vacuum', 'angry', 'CRUMBS DETECTED. CRUMBS DETECTED. SLEEP MODE NOT FOUND.']] },
+        outro: [['vacuum', 'glad', 'SLEEP MODE FOUND. I HAVE COLLECTED EVERY POPPY SEED IN THIS HOUSE. ON CHRISTMAS EVE: POPPY-SEED CAKE.']],
+        clues: { attic: 'Warm air rises. Behind the computer it goes up, and up, right under the roof', whitebell: 'He left the game running. The screen says: continue?' },
+    },
+    whitebell: {
+        draw: ['drums'],
+        why: { beacons: 'The level he could not finish: this time you play the wicked. Fly through the flames, the beat of your wings puts them out', boss: 'The last boss. When he falls, somebody can finally switch off and go to sleep' },
+        intro: [['rider', 'calm', 'You there, behind the glass. For three nights that boy has sent me against this gate. Let us get it over with. I am tired too.']],
+        before: { boss: [['rider', 'angry', 'Do you hear that bell? It never lets anybody sleep, on either side of the wall.']] },
+        outro: [['rider', 'glad', 'Victory. And the boy sleeps. I am told there is a supper with an empty place. I shall bring borscht. Very red.']],
+        clues: { attic: 'Beyond the ruined arch the picture ends. Go to the edge of the screen', raid: 'Behind the city the picture goes on: a long valley, and a tree full of little lights.' },
+    },
+    raid: {
+        own: true, why: {}, before: {},
+        intro: [['teddy', 'shock', 'All those night lamps in one tree! I know every one of them by name. So they cannot sleep here either.']],
+        outro: [['teddy', 'sad', 'Put away in a wardrobe, in the dark, and nobody came back for them. Whom does that remind me of?'], ['capo', 'sad', 'You said to them that there is room. You said that to MOTHS. And to me?']],
+        clues: { attic: 'Where does it stand, the wardrobe they all came out of? Where one puts what nobody needs' },
+    },
+
+    // --- IV. The empty place -------------------------------------------------------------------------------------------
+    attic: {
+        why: { fuses: 'The first winter storm has blown the fuse. The lightning shows where the spare one lies', lamps: 'Nobody up here has had any light for years. Fly through the pull cords, and mind the moths', boss: 'He keeps the box, and the dark with it. In the dark nothing hurts him: lure him to a lamp' },
+        intro: [['teddy', 'sad', 'The attic. I was up here once, for a whole winter, by mistake. One does not forget that.'], ['capo', 'calm', 'He understands me. Nobody has opened him for eleven years. You all come up here only for the baubles.']],
+        before: { boss: [['brolly', 'angry', 'I have kept the rain off this family for thirty years! And then? A new one, telescopic, with DOTS!']] },
+        outro: [['brolly', 'sad', 'Take the box. She has already gone downstairs: she wants to see it once, the Christmas tree with its lights on. Before you shut the lid.'], ['teddy', 'worried', 'It is Christmas Eve, pilot. We have the spring, the cylinder, the comb, the key and the box. And I am no longer sure we should put them together.']],
+        clues: { christmas: 'Think. Who comes into the house tonight, and which way?' },
+    },
+    christmas: {
+        draw: ['presents', 'candles', 'dancer'],
+        why: { presents: 'The guests are coming, and nothing is ready. Three presents on the hook, each to where it belongs', candles: 'Six candles in the wrong places? She has set herself out a stage. It is lovely, but it is a carpet. Hover low and blow them out', star: 'Supper begins with the first star. Hook it up and set it on the top of the tree', dancer: 'The key fits only her box. But look at what happens to the lid' },
+        intro: [['teddy', 'glad', 'Home! And how it looks. Take the helicopter, pilot: tonight we carry and we hang up, tonight nobody shoots at the tree.']],
+        before: {
+            star: [['grandpa', 'glad', 'Helena, I am back! Is the box playing? No? Well, then we shall wait. One can wait on Christmas Eve.']],
+            dancer: [['capo', 'worried', 'So that is what it looks like with the lights on. Now wind it up, go on. The tune ends, the lid shuts, and you all sleep so WELL.'], ['capo', 'angry', 'But first I shall dance! Once! Until I stop by myself!']],
+        },
+        outro: [
+            ['capo', 'shock', 'It has played to the end. And the lid… is open. You are holding it.'],
+            ['teddy', 'glad', 'There is a place laid at the table that is always left empty. For somebody nobody expects. I think it was yours all along.'],
+            ['grandpa', 'calm', 'I ought to have built it without a lid. Sixty years, and nobody told me. Sit down, little one, the soup is getting cold.'],
+            ['capo', 'glad', 'Then… once more from the beginning? Da capo. And quietly: they are falling asleep.'],
+        ],
+        clues: {},
+    },
+});

@@ -91,8 +91,8 @@ export function radioChat(who, text) {
     say(who, text, 3.5);
     return true;
 }
-/** The story of a place of its own (toybox/rooms/raidTalk.js): what is left of the last scene gives way to these lines. */
-export function radioStory(lines) { hurry(); tell(lines); }
+/** The story of a place of its own (toybox/rooms/raidTalk.js): what is left of the last scene gives way to these lines, unless they `wait` for it. */
+export function radioStory(lines, wait = false) { if (!wait) hurry(); tell(lines); }
 
 // --- The log in the pause menu -----------------------------------------------------------------------------------------
 const logBox = document.getElementById('story-log'), logList = logBox?.querySelector('div');

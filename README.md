@@ -59,6 +59,7 @@ Development checks (Node 24 LTS, run `npm install` once for ESLint and the brows
 | `npm run serve:phone` | The game for a phone in the same Wi-Fi: prints the address to open on it |
 | `npm run test:touch` | The phone overlay with real fingers: every craft is driven with it, and nothing may cover anything (`tests/touch-overlay-browser.mjs`; `BROWSER_PATH` as below) |
 | `npm run test:toybox-browser` | The Toybox missions: menu, a scripted pilot flying all four, results and stars, phone layout (`tests/toybox-browser.mjs`; `BROWSER_PATH` as below). |
+| `npm run test:toybox-story` | The Toybox's story: every chapter opens with its own stages, goes on searching after its boss and lets the player out by each hidden way; the first evening, the menu and the finale (`tests/toybox-story-browser.mjs`; `-- --only=room,finale`) |
 | `npm run test:toybox-barn` | The barn at harvest: a scripted driver takes the tank through both additional tasks to the Bison's end, and the rules of the place by hand (`tests/toybox-barn-browser.mjs`). |
 | `npm run test:toybox-belfry` | The church tower: shutters, pigeons, gears and pendulums, the cuckoo's clock, and a scripted mission to its end (`tests/toybox-belfry-browser.mjs`). |
 | `npm run test:toybox-fair` | The church fair by helicopter: a scripted pilot through both draws, and the rules of the Devil's Wheel (`tests/toybox-fair-browser.mjs`). |

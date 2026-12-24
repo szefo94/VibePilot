@@ -1,0 +1,38 @@
+/**
+ * What there is to see of a hidden way where the place itself has nothing for it: a hole in the skirting board, light under a door. Drawn on
+ * story pages only, from the first second on: whoever looks closely can wonder about it before it matters.
+ *
+ *   furnish(ways)   ways: route.js waysOut(place) with a `door`: { kind, at: [x, y above the floor, z], ry, glow }
+ *       hole    an arched mouse hole in a wall · pit: a hole in the ground · slit: light under a door · whirl: water going round
+ *       screen  a small television showing a game that nobody plays
+ */
+import { groundLevel } from '../../config.js';
+import { scene } from '../../core/scene.js';
+import { cushion } from '../../world/roomKit.js';
+import { ball, cyl, p } from '../models.js';
+import { smooth as kit } from '../rooms/spaceKit.js';
+
+const smooth = kit('storydoor'), DARK = 0x0a0808, WOOD = 0x8a6040;
+const glowing = (geometry, color, opacity = 0.9) => { const m = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide })); m.userData.noHit = true; return m; };
+const KINDS = {
+    hole(glow) {
+        const g = new THREE.Group(), arch = (w, h) => { const s = new THREE.Shape(); s.moveTo(-w, 0); s.lineTo(-w, h - w); s.absarc(0, h - w, w, Math.PI, 0, true); s.lineTo(w, 0); return new THREE.ShapeGeometry(s, 20); };
+        const rim = new THREE.Mesh(arch(27, 68), new THREE.MeshStandardMaterial({ color: WOOD, roughness: 0.8 })), dark = glowing(arch(22, 62), DARK, 1), light = glowing(arch(14, 40), glow, 0.5); dark.material.depthWrite = true; rim.position.z = 0.6; dark.position.z = 1.2; light.position.z = 1.8; g.add(rim, dark, light);
+        g.add(smooth('crumbs', () => Array.from({ length: 9 }, (_, i) => p(ball(1.4 + i % 3 * 0.6, 7), [0xe8c87a, 0xc8a058, 0xf0dca0][i % 3], Math.sin(i * 2.3) * 24, 1, 6 + (i * 7) % 26)))); return g;
+    },
+    pit(glow) { const g = new THREE.Group(), dark = glowing(new THREE.CircleGeometry(30, 32).rotateX(-Math.PI / 2), DARK, 1), light = glowing(new THREE.CircleGeometry(17, 28).rotateX(-Math.PI / 2), glow, 0.45); dark.position.y = 0.9; light.position.y = 1.3; dark.material.depthWrite = true; g.add(dark, light, smooth('rubble', () => Array.from({ length: 16 }, (_, i) => p(ball(3 + i % 4, 7), [0x8a6a44, 0x6a5034, 0xa88458][i % 3], Math.sin(i * 0.393) * (32 + i % 3 * 3), 1, Math.cos(i * 0.393) * (32 + i % 3 * 3), { sy: 0.6 })))); return g; },
+    slit(glow) { const g = new THREE.Group(), strip = glowing(new THREE.PlaneGeometry(210, 9), glow, 0.95), floor = glowing(new THREE.PlaneGeometry(210, 60).rotateX(-Math.PI / 2), glow, 0.22); strip.position.set(0, 5, 1); floor.position.set(0, 1.2, 31); g.add(strip, floor); return g; },
+    whirl(glow) { const g = new THREE.Group(); for (let i = 0; i < 5; i++) { const r = glowing(new THREE.RingGeometry(8 + i * 9, 12.5 + i * 9, 40, 1, i * 1.3, 4.6).rotateX(-Math.PI / 2), glow, 0.95 - i * 0.12); r.position.y = 1 + i * 0.7; r.onBeforeRender = () => { r.rotation.y = performance.now() / (260 + i * 160); }; g.add(r); } return g; },
+    screen(glow) {
+        const g = new THREE.Group(), pic = glowing(new THREE.PlaneGeometry(58, 40), glow, 0.95); pic.position.set(0, 46, 17.4);
+        g.add(pic, smooth('tv', () => [p(cushion(76, 58, 32, 5), 0x3a3440, 0, 46, 0), p(cushion(50, 12, 28, 3), 0x5a4a3a, 0, 9, 0), p(cyl(3, 3, 4, 14), 0xffc040, 34, 34, 16.6, { rx: Math.PI / 2 }), p(cushion(26, 6, 14, 3), 0xc8ccd4, -8, 3, 40), p(ball(1.8, 8), 0xd83a4a, -2, 7, 40), p(ball(1.8, 8), 0x3a8ad8, -14, 7, 40)]));
+        const bits = [[-16, 10], [-6, 10], [4, 10], [14, 10], [-11, 1], [9, 1], [-1, -12]]; for (const [x, y] of bits) { const b = glowing(new THREE.PlaneGeometry(5, 4), y < -5 ? 0xffffff : 0xff5a9a); b.position.set(x, 46 + y, 18); g.add(b); } return g;
+    },
+};
+export function furnish(ways) {
+    for (const { door } of ways) {
+        if (!door) continue;
+        const { kind, at, ry = 0, glow = 0xffd890 } = door, g = KINDS[kind](glow);
+        g.position.set(at[0], groundLevel + at[1], at[2]); g.rotation.y = ry; scene.add(g);
+    }
+}

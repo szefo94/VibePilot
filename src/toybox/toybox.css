@@ -55,6 +55,18 @@ body.reduced-motion .tb-final i.on { animation: none; }
 #toybox-results td { padding: 3px 14px; border-bottom: 1px solid rgba(255, 220, 150, 0.18); text-align: left; }
 #toybox-results td:last-child { text-align: right; color: #ffd23a; }
 
+/* A chapter of the story: what was found comes first, the figures are small */
+#toybox-results.told .tb-final i { font-size: clamp(26px, 5vh, 44px); }
+#toybox-results.told table { font-size: 12px; opacity: 0.8; }
+.tb-story { max-width: min(720px, 90vw); text-align: center; }
+.tb-story[hidden] { display: none; }
+.tb-story dl { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 16px; margin: 4px 0; font-size: 15px; }
+.tb-story dt { text-align: right; color: #ffd23a; }
+.tb-story dd { margin: 0; text-align: left; }
+.tb-story p { margin: 6px 0; font-size: 15px; line-height: 1.45; color: #ffe2a0; }
+.tb-story p:empty { display: none; }
+#toybox-snap { position: fixed; inset: 0; z-index: 80; background: #05030a; opacity: 0; pointer-events: none; }
+
 /* Phones: the strip takes the top centre, the boss's bar is a slim one under the strip */
 body.touch #toybox-hud { top: max(4px, env(safe-area-inset-top)); min-width: 200px; padding: 2px 10px 4px; font-size: 11px; }
 body.touch #toybox-hud .tb-stars i { font-size: 15px; }
@@ -66,7 +78,8 @@ body.touch #boss-frame .bf-foot, body.touch #boss-frame .bf-title { display: non
 body.touch #boss-frame .bf-name { font-size: 12px; flex: 1; text-align: left; }
 body.touch #boss-frame .bf-bar { height: 8px; margin-top: 2px; }
 body.touch #first-flight-hint { top: 130px; }
-@media (max-height: 480px) { #toybox-results { gap: 6px; } #toybox-results table { font-size: 12px; } #toybox-results td { padding: 1px 12px; } }
+@media (max-height: 480px) { #toybox-results { gap: 6px; } #toybox-results table { font-size: 12px; } #toybox-results td { padding: 1px 12px; }
+    #toybox-results.told table { display: none; } #toybox-results.told .menu-buttons button { padding: 12px; font-size: 13px; } }
 
 /* A stage is lost (index.js lose): dark, and what happened, until it is set back */
 #toybox-lost { position: fixed; inset: 0; z-index: 110; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 0 24px; text-align: center; pointer-events: none;

@@ -6,6 +6,7 @@
  *     room.gear(kind)      what hangs on the winch: 'harness' (up under the belly until somebody is to be fetched), 'hook', 'bucket', null
  *     room.fill            0 … 1, the bucket; it fills in the tub (room.tub: where to hover for that) and is emptied by the bomb key (room.pour)
  *     room.onWater         [fn(point, radius)]: called where a load of water lands · room.shine() the star is up: the tree lights
+ *     room.stage           the music box with its dancer, and the key (story/musicBox.js; the boss is christmasDancer.js)
  *     room.general, room.cat   the sleeping figures the bosses are made of; room.golden, room.yarn, room.star: what the hook can take
  *   load(mesh, home, o)    a thing for the hook → { at, held, placed, step(dt), drop(), put(at), home }. `at` is its upper end, where the hook goes;
  *                          `tall` how far it reaches below, `heavy` 0 … 1. Let go, it falls and lies where it falls
@@ -26,6 +27,7 @@ import { solidWorld } from '../../world/solidWorld.js';
 import { banner } from '../hud.js';
 import { aimPoint, headingToPlayer, makeUnit, ownShot, sees, shoot, turnTo } from '../toys.js';
 import { heli, rope, setTool, stow } from '../../player/vehicles/heli.js';
+import { BOX, boxModel, dancerModel, keyModel } from '../story/musicBox.js';
 import * as M from './christmasModels.js';
 import { CANDLES, HALL, PERCH, PERCHED, ROOM, TREE, WINDOW } from './christmasMap.js';
 import { TAU, V, burst, clamp01, near, rnd } from './spaceKit.js';
@@ -45,9 +47,11 @@ export function createParlour(scene) {
     const evening = new THREE.Mesh(new THREE.PlaneGeometry(150, 150), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, map: rays() })); add(evening, V([WINDOW.x - 60, WINDOW.y + 84, HALL.z - 5]), Math.PI);
     const general = M.general(); add(general.group, V(ROOM.nut), Math.PI); general.arms[0].add(general.sabre); general.sabre.position.set(0, -70, 0); general.sabre.rotation.x = 0.9; general.jaw.position.y = 14;
     const cat = M.cat(); sleep(cat); add(cat.group, V([ROOM.chair[0] - 14, ROOM.chair[1], ROOM.chair[2]]), -Math.PI / 2);
+    const box = boxModel(), dancer = dancerModel(), winder = keyModel(); add(box.group, V(ROOM.box)); add(dancer.group, V([ROOM.box[0], BOX.seat, ROOM.box[2]])); winder.visible = false; winder.rotation.z = Math.PI / 2; winder.position.x = 32;
     let t = 0, glow = 0; const drops = [];
     const room = {
         kind: null, fill: 0, tub: V([ROOM.tub[0], 125, ROOM.tub[2]]), onWater: [], lit: false, general, cat, asleep: true, drill: true, tree,
+        stage: { box, dancer, winder, idle: true, seated: false, key: load(add(keyModel(), V(ROOM.key)), V([ROOM.key[0], 36, ROOM.key[2]]), { tall: 34, heavy: 0.35, idle: true }) },
         golden: ROOM.golden.map(at => load(add(M.walnut(true), V(at)), V([at[0], at[1] + 10, at[2]]), { tall: 24, heavy: 0.45, idle: true })),
         yarn: load(add(M.yarn(), V(ROOM.yarn)), V([ROOM.yarn[0], 29, ROOM.yarn[2]]), { tall: 29, heavy: 0.25, idle: true }), star: load(M.starTop(), V([ROOM.star[0], 48, ROOM.star[2]]), { tall: 44, heavy: 0.5, idle: true }),
         gear(kind, length = HANG[kind] ?? 0) { room.kind = kind; room.fill = 0; const tool = tools[kind]; setTool(tool?.group ?? tool ?? null, length); heli.release = kind === 'bucket' ? room.pour : null; if (tool?.water) tool.water.visible = false; },
@@ -65,6 +69,7 @@ export function createParlour(scene) {
             for (const [i, f] of flames.entries()) if (f) { f.scale.set(1, 1 + 0.16 * Math.sin(t * 11 + i * 2), 1); f.rotation.z = 0.08 * Math.sin(t * 7 + i); }
             glow = near(glow, room.lit ? 1 : 0, s * 0.8); if (glow) { tree.light(glow * (0.8 + 0.2 * Math.sin(t * 3))); evening.material.opacity = glow * (0.85 + 0.15 * Math.sin(t * 5)); }
             if (room.asleep) { cat.body.scale.y = 0.86 + 0.02 * Math.sin(t * 1.5); cat.tail.forEach((l, i) => { l.rotation.y = 0.36 + 0.07 * Math.sin(t * 0.9 - i * 0.5); }); }
+            if (room.stage.idle || room.stage.seated) { dancer.turn.rotation.y = room.stage.seated ? 0.25 * Math.sin(t * 0.8) : t * 0.5; dancer.pose(0.25 + 0.1 * Math.sin(t)); }
             if (room.kind === 'bucket') bucket(dt, s);
             for (const d of [...drops]) fall(d, dt);
         },

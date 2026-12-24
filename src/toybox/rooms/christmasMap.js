@@ -5,7 +5,7 @@
  * Every y is measured from the floor; 1 m is 330 units, the helicopter as long as a finger.
  *   HALL    half the width and depth, and the height       TREE   where it stands, its tiers [radius, from, to], its tip
  *   ROOM    what is used and where: the pad on the table, the tub with the carp, the wreath, where the star lies, the open floor (`rug`: middle
- *           and radius), the cat's armchair and basket, the nutcracker's place, the golden nuts, the yarn
+ *           and radius), the cat's armchair and basket, the nutcracker's place, the golden nuts, the yarn, the music box and its key
  *   PERCH   where the gingerbread people have got stuck (their feet); PERCHED of them are, each flight others
  *   GIFTS   where the small presents lie, HOMES where they belong · CANDLES the ones that burn where they should not
  */
@@ -23,7 +23,7 @@ export const CHAIRS = Object.freeze([[-340, 335, Math.PI], [-130, 335, Math.PI],
 export const WINDOW = Object.freeze({ x: -150, y: 370, w: 330, h: 300, rod: 570 });
 export const ROOM = Object.freeze({
     pad: [-230, TABLE.top + 5, 130], tub: [-20, 0, -330], tubR: 88, water: 82, wreath: [270, 214, -527], wreathR: 60, star: [150, 10, 60], rug: [120, 30, 270],
-    chair: [470, 95, -150], basket: [-560, 0, 330], basketR: 74, nut: [215, 0, 470], golden: [[400, 14, 30], [-90, 14, 470], [140, 14, -405]], yarn: [330, 20, -330], fish: [-80, TABLE.top, 150], lamp: [600, 0, -440], clock: [645, 0, 60], chandelier: [40, 548, 30],
+    chair: [470, 95, -150], basket: [-560, 0, 330], basketR: 74, nut: [215, 0, 470], golden: [[400, 14, 30], [-90, 14, 470], [140, 14, -405]], yarn: [330, 20, -330], fish: [-80, TABLE.top, 150], lamp: [600, 0, -440], clock: [645, 0, 60], box: [130, 0, -190], key: [-130, 14, -470], chandelier: [40, 548, 30],
 });
 export const PERCH = Object.freeze([[-470, 460, -556], [-622, 317, -190], [-335, 577, 570], [116, 564, 30], [640, 422, 60], [600, 502, -440], [535, 327, -150], [-622, 317, 110]].map(Object.freeze));
 export const PERCHED = 3;
@@ -46,7 +46,7 @@ export const CHRISTMAS = {
             box('armchair', 470, 0, -150, 210, 94, 190, { m: SOFT }), box('armchair.back', 548, 94, -150, 54, 232, 190, { m: SOFT }), ...[-1, 1].map(s => box(`armchair.arm${s}`, 455, 94, -150 + s * 84, 170, 52, 26, { m: SOFT })),
             cyl('chandelier', ROOM.chandelier[0], ROOM.chandelier[1], ROOM.chandelier[2], 100, 14), cyl('chandelier.rod', ROOM.chandelier[0], 562, ROOM.chandelier[2], 9, HALL.h - 562),
             box('gift.big', 300, 0, 180, 96, 60, 84), box('gift.tall', 585, 0, 215, 74, 120, 74), box('gift.flat', 330, 0, 270, 70, 44, 60),
-            cyl('basket', ROOM.basket[0], 0, ROOM.basket[2], ROOM.basketR, 34, { m: SOFT }), box('logs', -632, 0, 215, 90, 80, 60),
+            cyl('basket', ROOM.basket[0], 0, ROOM.basket[2], ROOM.basketR, 34, { m: SOFT }), box('logs', -632, 0, 215, 90, 80, 60), box('musicbox', ROOM.box[0], 0, ROOM.box[2], 138, 56, 108),
         ],
     },
     sky: { fogDensity: 0.00012, horizon: 0x2a1c1a, background: 0x140f1c, light: { ambient: 0.3, hemi: [0xffe6c4, 0x6a4a3c, 0.85], sun: [0xffd8a0, 1.0], sunDir: [-0.25, 0.9, 0.3] } },
@@ -64,6 +64,7 @@ export const CHRISTMAS = {
         { from: [
             { id: 'general', step: 'Crack General Nut', kind: 'boss', points: 35, target: 80, why: 'The lights have woken the nutcracker. He takes the tree for his parade ground', boss: { kind: 'general' } },
             { id: 'cat', step: 'Put the cat to bed', kind: 'boss', points: 35, target: 80, why: 'The lights have woken the cat. He wants the fish. Or you', boss: { kind: 'cat' } },
+            { id: 'dancer', step: 'Dance with the dancer', kind: 'boss', points: 35, target: 80, why: 'The lights have woken the dancer in the music box. She is porcelain: shoot the mirrors, not her', boss: { kind: 'dancer' } },
         ] },
     ],
     toys: [[-630, 60, -40], [-230, 110, 130], [440, 40, -400]].map(([x, y, z]) => [x, F + y, z]), // in the cold hearth, under the table, behind the armchair

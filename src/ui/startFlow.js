@@ -4,8 +4,9 @@
  *   tabs    Islands — any seed (ui/mapPicker.js chooses it) — or the Toybox, small places with a mission each (src/toybox).
  *   list    What can be flown there. Islands: Conquest and the Plot (Freaky mode's monster story) on this page, and the online
  *           modes, which are rooms on the multiplayer server: Start opens the room picker (src/mp/rooms.js) with that mode
- *           and this map preselected. The Plot is never a room mode: the quest story stays single-player (D-18). Toybox: its places.
- *   brief   What is chosen: what it is, the goal, against whom, in what, the best result, and its own choices (the Plot's
+ *           and this map preselected. The Plot is never a room mode: the quest story stays single-player (D-18). Toybox: its
+ *           story (toybox/story, ?story), a road through all the places, and the places.
+ *   brief   What is chosen: what it is, the goal, against whom, in what, the best result, and its own choices (a story's
  *           chapter, any one reached so far; the camp a raid begins at, ?from=; the difficulty), then Start.
  *
  * The brief shows the entry under the mouse or the focus, and otherwise the chosen one. A click or a tap chooses, another one on
@@ -26,6 +27,8 @@ import { onHook } from '../game/hooks.js';
 import { offBackGuard, setStartMenu, startGame } from '../game/session.js';
 import { BRIEFS } from '../toybox/briefs.js';
 import { PLACES, baseOf, bestOf, placeOf, planOf, resultId, totalStars } from '../toybox/catalog.js';
+import { MAIN, PARTS as TALE_PARTS, PIECES, ROUTE } from '../toybox/story/route.js';
+import { go, guestsOf, pieces, reached, saga } from '../toybox/story/save.js';
 import { ARCS, PARTS } from '../game/questData.js';
 import { chooseChapter, storyStatus } from '../game/quests.js';
 import { state } from '../state.js';
@@ -36,10 +39,13 @@ const params = new URLSearchParams(location.search);
 const ROOM_PAGE = params.has('mp');
 /** The page's map: the developer's empty Bedroom (?bedroom, src/debug/bedroom.js), a Toybox place (?toybox=, src/toybox) or the islands of ?seed. */
 const MAP = ROOM_PAGE ? 'islands' : params.has('bedroom') ? 'bedroom' : params.has('toybox') ? 'toybox' : 'islands'; // (src/main.js picks in this order)
-const PLACE = placeOf(params.get('toybox')), BASE = MAP === 'toybox' ? baseOf(PLACE, params.get('from')) : 0;
+const PLACE = placeOf(params.get('toybox')), BASE = MAP === 'toybox' ? baseOf(PLACE, params.get('from')) : 0, TALE = MAP === 'toybox' && params.has('story');
 /** Where the flight will begin, by place: the number of one of its `bases`; without an entry the first. */
 const begin = { [PLACE.id]: BASE }, beginAt = p => begin[p.id] ?? 0;
-const onPage = p => MAP === 'toybox' && p === PLACE && beginAt(p) === BASE;
+/** The chapter of the Toybox's story that Start flies. */
+let turned = TALE ? PLACE.id : saga().at;
+/** Is this entry of the Toybox what the page has loaded? */
+const onPage = e => (e.id === 'tale' ? TALE && turned === PLACE.id : MAP === 'toybox' && !TALE && e.id === PLACE.id && beginAt(PLACE) === BASE);
 
 const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const HINT = {
@@ -67,12 +73,16 @@ const ENTRIES = {
         online('rotation', 'Rotation', 'TDM → CTF → Co-op, round and round', 'Three modes in turn, for a longer evening with friends.', 'Win team deathmatch, capture the flag and co-op in turn', 'The other team, and bots in co-op'),
     ],
     bedroom: [mode('free', 'Free flight', 'No enemies · fly around the room', 'The empty Bedroom · a developer page', 'None: just fly', 'Nobody')],
-    toybox: PLACES.map(p => ({ // (a place without a brief of its own has its hint)
+    toybox: [{
+        id: 'tale', icon: '🎼', name: 'Story', tag: 'The Broken Lullaby', hint: 'One story through all the places · every way on is hidden', rides: ['jet', 'tank', 'heli', 'sub'],
+        about: 'Grandpa\'s music box breaks off in the middle of the lullaby, and no toy can sleep. One story through all the places, and every way on is hidden.', foe: 'Overtired toys, and a lady on one leg',
+        goal: () => tr('Find the pieces of the music box'), best: () => (saga().done.length ? tr`${pieces().length} of ${Object.keys(PIECES).length} pieces of the music box` : null),
+    }, ...PLACES.map(p => ({ // (a place without a brief of its own has its hint)
         rides: [], about: p.hint, ...BRIEFS[p.id], id: p.id, icon: p.icon, name: p.name, hint: p.hint, place: p,
         goal: () => (onPage(p) ? planOf(p) : p.steps).map(step => tr(step)).join(' → '),
         stars: () => bestOf(p.id)?.stars ?? 0,
         best() { const b = bestOf(resultId(p, beginAt(p))); return b && tr`${b.points} points · ${clock(b.seconds)} · toys ${b.toys}/3`; },
-    })),
+    }))],
 };
 const localMode = () => (settings.freakyMode ? 'plot' : 'conquest');
 
@@ -82,7 +92,7 @@ function last() { try { return JSON.parse(storageGet(LAST) ?? 'null') ?? {}; } c
 const remember = more => storageSet(LAST, JSON.stringify({ ...last(), ...more }));
 
 let kind = MAP, locked = false, hovered = null, focused = null;
-const picked = { islands: localMode(), bedroom: 'free', toybox: MAP === 'toybox' ? PLACE.id : placeOf(last().place).id };
+const picked = { islands: localMode(), bedroom: 'free', toybox: TALE || (MAP !== 'toybox' && last().place === 'tale') ? 'tale' : MAP === 'toybox' ? PLACE.id : placeOf(last().place).id };
 const list = $('.entry-list'), note = $('.mode-note'), startButton = $('[data-action="start"]');
 const entryOf = id => ENTRIES[kind].find(e => e.id === id);
 /** The entry the brief shows, which is the one Start flies. */
@@ -100,9 +110,9 @@ function card(e) {
     b.dataset.action = 'entry'; b.dataset.value = e.id;
     b.innerHTML = e.icon ? `<span class="place-icon" aria-hidden="true">${e.icon}</span><span class="place-rides">${e.rides.map(craftIcon).join('')}</span><span class="mode-title"></span><span class="place-stars" role="img"></span>` : '<span class="mode-title"></span><span class="mode-hint"></span>';
     b.querySelector('.mode-title').textContent = tr(e.name);
-    if (e.icon) setStars(b.querySelector('.place-stars'), e.stars());
-    else b.querySelector('.mode-hint').textContent = tr(e.hint);
-    if (e.tag || e.online) b.querySelector('.mode-title').append(Object.assign(document.createElement('span'), { className: 'mode-tag', textContent: tr(e.tag ?? 'online') }));
+    if (e.stars) setStars(b.querySelector('.place-stars'), e.stars()); else b.querySelector('.place-stars')?.remove();
+    if (!e.icon) b.querySelector('.mode-hint').textContent = tr(e.hint);
+    if ((e.tag && !e.icon) || e.online) b.querySelector('.mode-title').append(Object.assign(document.createElement('span'), { className: 'mode-tag', textContent: tr(e.tag ?? 'online') }));
     return b;
 }
 function renderList() {
@@ -124,7 +134,7 @@ function renderBrief() {
     if (locked) return;
     const e = shown(), stars = $('.start-brief .place-stars');
     $('.brief-icon').textContent = e.icon ?? '';
-    $('.brief-name').textContent = tr(e.name);
+    $('.brief-name').textContent = e.id === 'tale' ? tr(e.tag) : tr(e.name);
     stars.hidden = !e.stars;
     if (e.stars) setStars(stars, e.stars());
     $('.brief-about').textContent = tr(e.about);
@@ -159,16 +169,31 @@ function renderBases(place) {
     }));
     if (had) box.querySelector(`[data-value="${had}"]`).focus({ preventScroll: true });
 }
-/** The Plot's chapter line: where the story goes on, and ◀ ▶ over the chapters already reached. */
+/** A story's chapter line, of the Plot or the Toybox's: where it goes on, and ◀ ▶ over the chapters already reached. */
 function renderChapter(e = shown()) {
     const box = $('.story-chapter');
-    box.hidden = e.id !== 'plot';
+    box.hidden = !['plot', 'tale'].includes(e.id);
     if (box.hidden) return;
+    if (e.id === 'tale') { renderTale(box); return; }
     const { chapter, best, act } = storyStatus(), arc = ARCS[chapter];
     box.querySelector('.chapter-name').textContent = tr`Chapter ${chapter + 1} · ${arc.name}`;
     box.querySelector('.chapter-part').textContent = tr`Part ${arc.part + 1}: ${PARTS[arc.part]}${act > 1 ? tr` · round ${act}` : ''}`;
     const [prev, next] = box.querySelectorAll('button');
     prev.disabled = chapter <= 0; next.disabled = chapter >= best;
+}
+
+function renderTale(box) {
+    const open = reached(), at = open.indexOf(turned), { title, part, side } = ROUTE[turned], guests = guestsOf().length;
+    box.querySelector('.chapter-name').textContent = tr`${side ? tr('Aside') : tr`Chapter ${MAIN.indexOf(turned) + 1}`} · ${title}`;
+    box.querySelector('.chapter-part').textContent = tr`Part ${part + 1}: ${TALE_PARTS[part]}${guests ? tr` · guests for supper: ${guests} of 11` : ''}`;
+    const [prev, next] = box.querySelectorAll('button');
+    prev.disabled = at <= 0; next.disabled = at >= open.length - 1;
+}
+function leaf(by) {
+    if (shown().id !== 'tale') { chooseChapter(storyStatus().chapter + by); renderChapter(); return; }
+    const open = reached(); pick('tale');
+    turned = open[Math.max(0, Math.min(open.length - 1, open.indexOf(turned) + by))];
+    renderBrief();
 }
 
 // --- Choosing and flying ---
@@ -187,14 +212,14 @@ function showMap(value) {
     revealPick();
 }
 const revealPick = () => { if (!menu.hidden) cardOf(picked[kind])?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); };
-/** Another page: the islands at this menu, or a Toybox `place` in the air. The islands' seed is kept. */
-function leaveFor(map, place = null) {
+/** Another page: the islands at this menu, or a Toybox `place` in the air, `story`: as a chapter of the story. The islands' seed is kept. */
+function leaveFor(map, place = null, story = false) {
     const u = new URL(location.href);
-    for (const k of ['bedroom', 'toybox', 'draw', 'from', 'autostart']) u.searchParams.delete(k);
+    for (const k of ['bedroom', 'toybox', 'draw', 'from', 'story', 'autostart']) u.searchParams.delete(k);
     if (window.__vpSeed != null) u.searchParams.set('seed', window.__vpSeed);
-    const base = place ? beginAt(placeOf(place)) : 0;
+    const base = place && !story ? beginAt(placeOf(place)) : 0;
     if (base) u.searchParams.set('from', placeOf(place).bases[base].id);
-    if (place) { u.searchParams.set('toybox', place); u.searchParams.delete('seed'); u.searchParams.set('autostart', ''); } // (a page with a seed draws nothing anew: toybox/index.js)
+    if (place) { u.searchParams.set('toybox', place); if (story) u.searchParams.set('story', ''); u.searchParams.delete('seed'); u.searchParams.set('autostart', ''); } // (a page with a seed draws nothing anew: toybox/index.js)
     startButton.textContent = tr('Loading…');
     offBackGuard(() => location.replace(u.href));
 }
@@ -219,9 +244,11 @@ function launch(asked) {
     pick(e.id);
     if (e.online) { openRooms(e); return true; }
     if (kind !== 'toybox') { remember({ map: 'islands' }); return false; }
-    if (onPage(e.place)) return false;
-    if (asked) asked.then(() => leaveFor('toybox', e.id)); // the phone is asking about its motion sensors: not from under that
-    else leaveFor('toybox', e.id);
+    const story = e.id === 'tale', fly = () => leaveFor('toybox', story ? turned : e.id, story);
+    if (story) go(turned);
+    if (onPage(e)) return false;
+    if (asked) asked.then(fly); // the phone is asking about its motion sensors: not from under that
+    else fly();
     return true;
 }
 
@@ -239,7 +266,7 @@ menu.addEventListener('click', e => {
     const b = e.target.closest('[data-action]');
     if (!b || b.disabled) return;
     const { action, value } = b.dataset;
-    if (action === 'chapter') { chooseChapter(storyStatus().chapter + Number(value)); renderChapter(); }
+    if (action === 'chapter') leaf(Number(value));
     else if (action === 'map-kind') showMap(value);
     else if (action === 'base') { const e = shown(); pick(e.id); begin[e.id] = baseOf(e.place, value); renderBrief(); }
     else if (action === 'entry') { if (!e.detail || picked[kind] === value) { hovered = value; startGame(); } else pick(value); } // (no detail: a key or a gamepad)
@@ -291,7 +318,7 @@ onHook('worldReady', renderBrief); // what the mission has drawn is known by now
 
 // --- Initial state ---
 setStartMenu({ launch, arrows });
-if (MAP === 'toybox') remember({ map: 'toybox', place: PLACE.id });
+if (MAP === 'toybox') remember({ map: 'toybox', place: TALE ? 'tale' : PLACE.id });
 else if (MAP === 'islands' && !ROOM_PAGE && !params.has('seed') && last().map === 'toybox') kind = 'toybox';
 renderList();
 if (!menu.hidden) { startButton.focus({ preventScroll: true }); revealPick(); }

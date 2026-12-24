@@ -14,6 +14,9 @@
  * ?draw=classic flies the first of every alternative and nothing extra, ?draw=<id>,<id> the ones named; a page with a ?seed is
  * classic unless ?draw says otherwise, so that it is the same every time.
  *
+ * &story flies the place as a chapter of the story (story/index.js): it chooses the stages, speaks, and after the boss the mission
+ * goes on (`run.after`) until a hidden way to another place is found.
+ *
  * src/main.js imports this module only with the flag, before its own body runs, as src/debug/bedroom.js: the rules are set
  * before the world is populated, and on worldReady the islands are parked and the place is entered over them. Time is
  * counted in simulation steps (the 'step' hook), so a pause or a slow frame costs nothing.
@@ -74,14 +77,15 @@ if (ROOM.skin) (await import('./skins/index.js')).wear(ROOM.skin); // menus and 
 // Three weapons are plenty here: no flares, no napalm (an ammo of 0 with nothing to reload)
 for (const k of ['flare', 'napalm']) { state[`${k}MaxAmmo`] = 0; state[`${k}Ammo`] = 0; }
 
-const WANT = PARAMS.get('draw') ?? (PARAMS.has('seed') ? 'classic' : null);
-const LIST = drawStages(FROM ? { ...MAP, stages: MAP.stages.slice(FROM) } : MAP, PLACE.steps.slice(FROM), { want: WANT === null || WANT === 'classic' ? WANT : WANT.split(','), last: lastDraw(PLACE.id) });
+const STORY = PARAMS.has('story') ? (await import('./story/index.js')).storyOf(PLACE) : null;
+const WANT = PARAMS.get('draw') ?? STORY?.draw.join() ?? (PARAMS.has('seed') ? 'classic' : null);
+const DRAWN = drawStages(FROM ? { ...MAP, stages: MAP.stages.slice(FROM) } : MAP, PLACE.steps.slice(FROM), { want: WANT === null || WANT === 'classic' ? WANT : WANT.split(','), last: lastDraw(PLACE.id) }), LIST = STORY?.dress(DRAWN) ?? DRAWN;
 if (FROM) LIST[0].target -= LIST[0].way ?? 0; // (the flight there from the base before is not flown)
-const SHARE = LIST.reduce((n, s) => n + s.target, 0) / (FROM ? drawStages(MAP, PLACE.steps, { want: 'classic' }).reduce((n, s) => n + s.target, 0) : 1), CAPS = capsOf(LIST, FROM ? { soft: Math.round(MAP.caps.soft * SHARE), last: Math.round(MAP.caps.last * SHARE) } : MAP.caps), kinds = { ...STAGES, ...TASKS, ...ROOM.stages };
+const SHARE = LIST.reduce((n, s) => n + s.target, 0) / (FROM ? drawStages(MAP, PLACE.steps, { want: 'classic' }).reduce((n, s) => n + s.target, 0) : 1), CAPS = capsOf(LIST, FROM ? { soft: Math.round(MAP.caps.soft * SHARE), last: Math.round(MAP.caps.last * SHARE) } : MAP.caps), kinds = { ...STAGES, ...TASKS, ...ROOM.stages, ...STORY?.stages };
 setPlan(LIST.map(s => s.step));
 const RIDES = Object.fromEntries(await Promise.all([...new Set([MAP, ...LIST].flatMap(m => [m.vehicle, ...m.rides ?? []]).filter(Boolean))].map(async id => [id, (await VEHICLES[id]()).default])));
 
-const run = { list: LIST, caps: CAPS, task: 0, times: LIST.map(() => 0), quick: LIST.map(() => 0), quickRate: 0, crashes: 0, losses: 0, lost: null, toys: 0, t: 0, down: 0, ending: 0, done: false, room: {} };
+const run = { list: LIST, caps: CAPS, task: 0, times: LIST.map(() => 0), quick: LIST.map(() => 0), quickRate: 0, crashes: 0, losses: 0, lost: null, toys: 0, t: 0, down: 0, ending: 0, done: false, after: null, room: {} };
 let toys = [], stage = null, starsAt = null, waiting = null; // waiting: the boss, before his stage (waiting.js)
 const over = []; // the stages that are done: some leave things behind
 const _at = new THREE.Vector3();
@@ -101,6 +105,7 @@ function place(from = null) {
 onHook('worldReady', () => {
     snapshotWorld();
     enterRoom(MAP.arena, { now: Date.now, build: ROOM.build ? arena => ROOM.build(arena, MAP) : buildPlace(PLACE.id, MAP), sky: MAP.sky, shadows: true });
+    STORY?.furnish();
     toys = MAP.toys.map((at, i) => { const mesh = lostToy(i); mesh.position.set(...at); scene.add(mesh); return { at: mesh.position.clone(), mesh, taken: false }; });
     if (ROOM.craft) { const own = ROOM.craft(); flyCraft(own); if (own.cry) state.flareMaxAmmo = state.flareAmmo = own.cry.max; } // not the jet, but something that belongs here
     const last = LIST.at(-1).boss, figure = last?.wait && figureOf(last, ROOM.bosses);
@@ -147,12 +152,13 @@ function begin(i, there = false) {
     stage = kinds[LIST[i].kind](LIST[i], { map: MAP, run, extra: ROOM, ride: id => change(RIDES[id] ?? null), lose });
     setRemoteBossStatus(() => stage.boss?.status() ?? null); // (some come later in their stage)
     banner(tr`${i + 1}. ${LIST[i].step}`, LIST[i].why ?? '');
+    STORY?.begins(i);
 }
 function finishTask(skipped = false) {
     playRebirth(); heal(state.maxHP);
     stage.end?.(); over.push(stage);
     if (run.task < LIST.length - 1) { begin(run.task + 1, skipped); return; }
-    run.done = true; run.ending = END_S;
+    run.done = true; run.ending = END_S; STORY?.ends();
     for (const au of [...airUnits]) if (!au.proxy && au.hp > 0) { au.hp = 0; createExplosion(au.group.position, 0.6); scene.remove(au.group); airUnits.splice(airUnits.indexOf(au), 1); } // the boss's brood goes too
     for (const b of enemyBullets) b.life = 0;
     if (stage.boss && !stage.boss.gentle) for (let k = 0; k < 5; k++) createExplosion(_at.copy(stage.boss.unit.group.position).add(new THREE.Vector3((Math.random() - 0.5) * 90, 20 + Math.random() * 90, (Math.random() - 0.5) * 90)), 1.4);
@@ -169,6 +175,21 @@ function pickUp() {
     }
 }
 
+/** The player in the place: back after a crash, hit by what swings there, taking the hidden toys along. → is the step to go on? */
+function fly(s) {
+    if (state._playerDown) { if ((run.down -= s) <= 0) place(_gameOverPos); return true; }
+    if (state._graceTimer <= 0 && (moverHit(MAP, run.t, plane.position, 4) || ROOM.downs?.(plane.position, 4, run))) { triggerGameOver(); return false; } // (RULES.respawn: a wreck, not the end)
+    pickUp(); return true;
+}
+/** The story, after the boss: the clock stands still, and the place is open to look for the way out of it. */
+function search(dt, s) {
+    if (state.isGameOver) return;
+    ROOM.step?.(dt, s, run);
+    if (!fly(s)) return;
+    for (const o of over) o.linger?.(dt, s);
+    const to = run.after.step(dt, s); if (to) end(to);
+}
+
 onHook('step', dt => {
     if (!stage) return; // the place is not entered yet
     const s = dt / TARGET_FPS;
@@ -177,21 +198,19 @@ onHook('step', dt => {
     placeMovers(MAP, run.t);
     const solids = solidWorld()?.solids;
     for (const b of enemyBullets) if (solids && solids.hit(b.position.x, b.position.y, b.position.z, 0.5, 0) !== 0) b.life = 0; // furniture stops their shots as it does the player's
-    if (run.done) { if (run.ending > 0 && (run.ending -= s) <= 0) end(); return; }
+    STORY?.step(s);
+    if (run.after) { search(dt, s); return; }
+    if (run.done) { if (run.ending > 0 && (run.ending -= s) <= 0 && !(run.after = STORY?.search())) end(); return; }
     if (run.lost) { state._graceTimer = GRACE_S; stepLost(s); return; }
     run.times[run.task] += s;
     run.quickRate = arcade() && !mounted() && !vehicle() ? 1 / ARCADE_PACE - 1 : 0; run.quick[run.task] += s * run.quickRate; // score.js
     ROOM.step?.(dt, s, run);
-    if (state._playerDown) { if ((run.down -= s) <= 0) place(_gameOverPos); }
-    else {
-        if (state._graceTimer <= 0 && (moverHit(MAP, run.t, plane.position, 4) || ROOM.downs?.(plane.position, 4, run))) { triggerGameOver(); return; } // (RULES.respawn: a wreck, not the end)
-        pickUp();
-    }
+    if (!fly(s)) return;
     for (const o of over) o.linger?.(dt, s);
     stage.step(dt, s);
     if (stage.done()) finishTask();
 });
-onHook('playerDown', () => { if (run.done || run.lost) return; run.crashes++; run.down = RESPAWN_S; });
+onHook('playerDown', () => { if (run.lost || (run.done && !run.after)) return; if (!run.done) run.crashes++; run.down = RESPAWN_S; });
 
 /** The HUD's clock against the stars, worked out four times a second: how many are in reach, how long they stay so if nothing else goes wrong. */
 function outlook() {
@@ -204,7 +223,8 @@ function outlook() {
 onHook('frame', () => {
     if (!stage) return;
     toys.forEach((t, i) => { if (!t.taken) bob(t.mesh, t.at.y, run.t + i); });
-    if (run.done || state.isGameOver) return;
+    if (state.isGameOver || (run.done && !run.after)) return;
+    if (run.after) { const { stars } = outlook(), { after } = run; updateHud({ stars, left: null, share: 1, seconds: seconds(), overtime: false, title: after.title, toys: run.toys, count: after.count(), note: after.note() }); pointAt(state._playerDown ? null : after.goal()); return; }
     const total = seconds(), { stars, left, share } = outlook();
     updateHud({ stars, left, share, seconds: total, overtime: total > CAPS.soft, title: `${run.task + 1}/${LIST.length} ${tr(LIST[run.task].step)}`, toys: run.toys, count: stage.count?.() ?? '', note: stage.note?.() ?? '' });
     pointAt(state._playerDown || run.lost || stage.quiet?.() ? null : stage.goal());
@@ -217,13 +237,13 @@ onHook('feedback', facts => {
     if (boss) facts.boss = `${boss.name}, ${Math.max(0, Math.round(boss.hp))} hp`;
     facts.time = `${clock(seconds())} · stage ${clock(run.times[run.task])} · crashes ${run.crashes} · stages lost ${run.losses}${run.done ? ' · mission over' : ''}`;
     facts.player = facts.player.replace(/ · score.*/, ''); facts.mode = '';
-    facts.page += BASE && !/[?&]from=/.test(facts.page) ? `&from=${PLACE.bases[BASE].id}` : ''; facts.page += ids.length ? `&draw=${ids.join()}` : '';
+    facts.page += BASE && !/[?&]from=/.test(facts.page) ? `&from=${PLACE.bases[BASE].id}` : ''; facts.page += STORY ? '&story' : ids.length ? `&draw=${ids.join()}` : '';
 });
 
-/** The mission is over: the results, over the place the plane hangs in. */
-function end() {
+/** The mission is over: the results, over the place the plane hangs in. `to`: the place whose hidden way the player has found (the story). */
+function end(to = null) {
     const r = result(), i = PLACES.indexOf(PLACE), next = PLACES[i + 1] ?? null;
-    const { record } = saveResult(resultId(PLACE, BASE), { ...r, toys: run.toys });
+    const story = STORY?.closing(to), { record } = saveResult(resultId(PLACE, BASE), { ...r, toys: run.toys });
     _gameOverPos.copy(plane.position); state._goOrbitYaw = plane.rotation.y + Math.PI; state._goOrbitPitch = 0.3;
     state.isGameOver = true; state.speed = 0;
     hideHud(); setRemoteBossStatus(() => null);
@@ -231,7 +251,7 @@ function end() {
     const rows = LIST.map((t, k) => [t.step, tr`${clock(run.times[k])} / target ${clock(t.target * run.times[k] / (run.times[k] + run.quick[k] || 1))}`, `${r.parts[k]} / ${t.points}`]);
     rows.push(['Hidden toys', `${run.toys} / ${toys.length}`, `+${run.toys * TOY}`], ['Crashes', String(run.crashes), run.crashes ? `−${run.crashes * CRASH}` : '0']);
     if (run.losses) rows.push(['Lost and begun again', String(run.losses), `−${run.losses * LOSS}`]);
-    showResults({ place: PLACE.name, ...r, rows, record, cap: CAPS.soft, next: next && { name: next.name, go() {
+    showResults({ place: PLACE.name, ...r, rows, record, cap: CAPS.soft, story, next: story ? story.next : next && { name: next.name, go() {
         const u = new URL(location.href);
         u.searchParams.set('toybox', next.id); u.searchParams.delete('seed'); u.searchParams.delete('draw'); u.searchParams.delete('from'); u.searchParams.set('autostart', '');
         offBackGuard(() => location.replace(u.href));
@@ -239,5 +259,5 @@ function end() {
 }
 
 /** For tests/toybox-browser.mjs and its pilot. `skip` ends the stage in hand. */
-export const _toyboxDebug = { run, map: MAP, list: LIST, place: PLACE, stage: () => stage, toys: () => toys, units: () => stage.units?.() ?? [], boss: () => stage.boss ?? null, goal: () => stage.goal(), result, outlook,
+export const _toyboxDebug = { run, map: MAP, list: LIST, place: PLACE, stage: () => stage, toys: () => toys, units: () => stage.units?.() ?? [], boss: () => stage.boss ?? null, goal: () => (run.after ?? stage).goal(), story: STORY, result, outlook,
     skip() { for (const u of stage.units?.() ?? []) if (u.hp > 0) { u.hp = 0; u.group.visible = false; } finishTask(true); } };
