@@ -255,7 +255,7 @@ export const TALE = {
     'mushroom soup': 'zupa grzybowa',
     'A march played backwards': 'Marsz grany od tyłu',
     'The first tooth': 'Pierwszy ząbek',
-    'The Admiral\'s last watch': 'Ostatnia wachta Admirał Kwak',
+    'The Admiral\'s last watch': 'Ostatnia wachta Admirała Kwaka',
     'herring in oil': 'śledź w oleju',
     'Grandpa\'s drawing': 'Rysunek dziadka',
     'The harvest that never ends': 'Żniwa bez końca',
