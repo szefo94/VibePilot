@@ -71,6 +71,12 @@ if (part('arrival')) jobs.push(async () => {
         B.run(0.5); return { ...out, over: !T.arrival(), craft: T.run.t > 0, y: B.plane.position.y - T.map.arena.floor };
     });
     check('out of the hole in the floor the jet turns into the submarine over the water and falls in, before the clock starts', r.on && r.hidden && r.high > 620 && !r.early && r.over && r.craft && Math.abs(r.y - 230) < 20, r); await page.context().close();
+    const again = await open('toybox=aquarium&story&via=room&autostart', at), k = await again.evaluate(() => {
+        const { B } = window, { T } = B, key = (type, repeat = false) => document.dispatchEvent(new KeyboardEvent(type, { code: 'Space', key: ' ', repeat, bubbles: true })), out = {};
+        B.run(0.5); key('keydown', true); B.run(0.5); out.carried = !!T.arrival(); // held since the page before
+        key('keyup'); B.run(0.1); out.released = !!T.arrival(); key('keydown'); B.run(0.1); out.pressed = !!T.arrival(); key('keyup'); return out;
+    });
+    check('a fire key still held from before does not skip the arrival, a new press does', k.carried && k.released && !k.pressed, k); await again.context().close();
     const plain = await open('toybox=aquarium&story&autostart', at); check('from the menu the chapter begins at once', await plain.evaluate(() => !window.B.T.arrival())); await plain.context().close();
 });
 if (part('finale')) for (const guests of [0, 11]) jobs.push(async () => {

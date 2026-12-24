@@ -4,7 +4,7 @@
 
 ### Toybox story: the way into the aquarium
 - The way from the bedroom to the aquarium is a hole in the floorboards with water shining up, not a mouse hole.
-- Whoever leaves a place in the jet and goes on in something else sees it happen: the jet flies in, goes *poof*, and the submarine (tank, boat, helicopter) falls to where the chapter begins (`src/toybox/story/arrive.js`). Fire skips it, reduced motion leaves it out.
+- Whoever leaves a place in the jet and goes on in something else sees it happen: the jet flies in, goes *poof*, and the submarine (tank, boat, helicopter) falls to where the chapter begins (`src/toybox/story/arrive.js`). A new press of fire skips it (a key held all along, as with the co-pilot, does not), reduced motion leaves it out.
 
 ### Toybox: The raid under the World Tree
 - **A new place** (`?toybox=raid`) after the great defences of the raid games: nine short phases in three camps, up a valley to the World Tree. Two waves and a captain in each camp; the survivors march on with you, and what is behind them burns.
