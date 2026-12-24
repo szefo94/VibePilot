@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Start menu: one screen
+- **The three steps (map, mode, fly) are gone.** The tabs Islands and Toybox, everything that can be flown there, and Start share one screen. Choosing a Toybox place no longer loads its page; Start does, straight into the flight. The page opens on the tab and place used last.
+- **A brief for every mission,** under the mouse, under the focus or after a tap: what it is, the goal, whom it is against, what you fly or drive (name and silhouette) and the best result. Texts in `src/toybox/briefs.js` and `src/ui/startFlow.js`, silhouettes in `src/ui/craftIcons.js`; English and Polish.
+- A second click on the chosen entry flies it. The arrow keys and the D-pad go about the grid, Enter and the pad's confirm fly at once.
+- **Fixed:** a Toybox mission begun from the menu had always the same tasks and boss where the address carried an islands seed; now they are drawn anew.
+
 ### Toybox: The toy shop at night
 - **A new place** (`?toybox=toyshop`, `src/toybox/rooms/toyshop*.js`): an old-fashioned shop with its window on a street in the snow, shelves full of toys and a model railway on a ledge under the ceiling.
 - **Switch the shop on:** a spark runs through each of three neon signs, and the plane has to be at the other end before it. Each sign wakes a part of the shop, the last one the claw machine in the corner. Then the night express wants its two signals green.

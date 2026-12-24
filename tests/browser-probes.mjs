@@ -78,13 +78,12 @@ const unfoldSettings = page => page.evaluate(() => { for (const group of documen
  * probe leaned on the runner's fixed pause after the load.
  */
 /** The start menu's last step (ui/startFlow.js: map → mode → fly), where Start and the difficulty are. `how`: 'click' or 'tap'. */
-const toFlyStep = (page, how = 'click') => page.locator('#start-menu .start-steps [data-value="fly"]')[how]();
 /** Start the flight from the start menu, as a player does: to the last step, then Start. */
 /** Enter through the start menu's steps (Next, the mode in use, Start) until the flight starts: a keyboard player's way. */
 const enterToFly = async page => {
     for (let i = 0; i < 4 && await page.evaluate(async () => (await import('./src/state.js')).state.awaitingStart); i++) await page.keyboard.press('Enter');
 };
-const startFlight = async (page, how = 'click') => { await toFlyStep(page, how); await page.locator('#start-menu [data-action="start"]')[how](); };
+const startFlight = async (page, how = 'click') => { await page.locator('#start-menu [data-action="start"]')[how](); };
 const worldReady = async page => {
     await page.evaluate(async () => { window.__world = await import('./src/entities/registry.js'); });
     await page.waitForFunction(() => window.__world.groundUnits.length > 20, null, { timeout: 60000 });
@@ -176,7 +175,7 @@ const AUDIT_PAGE = async () => {
         effectsVolume: () => S.settings.effectsVolume,
         difficulty: () => `${Object.keys(DIFFICULTY_PRESETS).find(k => DIFFICULTY_PRESETS[k] === S.difficulty())}/${[...document.querySelectorAll('#start-menu [data-action="difficulty"][aria-pressed="true"]')].map(b => b.dataset.value).join()}`,
         aceHunt: () => rival.rivalStatus().hunt,
-        freakyMode: () => ['plot', 'conquest'].map(m => document.querySelector(`#start-menu [data-action="mode"][data-value="${m}"]`)?.getAttribute('aria-pressed')).join('/'), // the start menu's Plot / Conquest cards
+        freakyMode: () => ['plot', 'conquest'].map(m => document.querySelector(`#start-menu [data-action="entry"][data-value="${m}"]`)?.getAttribute('aria-pressed')).join('/'), // the start menu's Plot / Conquest cards
         timeOfDay: () => sky.timeOfDay(),
         reducedMotion: () => `${document.body.classList.contains('reduced-motion')}/${S.reducedMotion()}`,
         graphics: () => (S.settings.graphics === 'auto' ? 'auto' : quality.quality().name),
@@ -1168,7 +1167,7 @@ const probes = {
         await worldReady(page);
         const texts = () => page.evaluate(() => { const out = [], w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); for (let n = w.nextNode(); n; n = w.nextNode()) if (!/^(SCRIPT|STYLE)$/.test(n.parentNode.tagName) && /\p{L}{2}/u.test(n.data) && !n.parentElement.closest('#fps-counter, #coords, #instructions, .kill-notif')) out.push(n.data.trim()); return out; });
         const pick = async language => { await page.evaluate(async () => (await import('./src/game/session.js')).openSettings()); await page.selectOption('#settings-dialog [data-setting="language"]', language); const title = await page.locator('#settings-title').textContent(); await page.evaluate(async () => (await import('./src/game/session.js')).closeSettings()); return title; };
-        const start = () => page.evaluate(() => ({ lang: document.documentElement.lang, steps: [...document.querySelectorAll('.start-steps button')].map(b => b.textContent).join('|'), label: document.querySelector('.start-steps').getAttribute('aria-label') }));
+        const start = () => page.evaluate(() => ({ lang: document.documentElement.lang, tabs: [...document.querySelectorAll('.start-tabs button')].map(b => b.textContent).join('|'), label: document.querySelector('.start-choice').getAttribute('aria-label') }));
         const before = await texts(), english = await start();
         const title = await pick('pl'), polish = await start();
         const notice = await page.evaluate(async () => { const { tr } = await import('./src/core/i18n.js'), { showNotification } = await import('./src/ui/notifications.js'); showNotification(tr`◆ ${'Airbase Alpha'} ELIMINATED  +${50} XP`); return document.body.lastElementChild.textContent; });
@@ -1177,9 +1176,9 @@ const probes = {
         const after = await texts(), lost = before.filter(t => !after.includes(t));
         const ctx = await page.context().browser().newContext({ locale: 'pl-PL' }), other = await ctx.newPage();
         await other.goto(page.url(), { waitUntil: 'commit' });
-        const first = await other.waitForFunction(() => document.querySelector('.start-steps button')?.textContent === '1 · Mapa', null, { timeout: 60000 }).then(() => true, () => false);
+        const first = await other.waitForFunction(() => document.querySelector('.start-tabs button')?.textContent === 'Wyspy', null, { timeout: 60000 }).then(() => true, () => false);
         await ctx.close();
-        return { pass: english.lang === 'en' && polish.lang === 'pl' && title === 'Ustawienia' && polish.steps === '1 · Mapa|2 · Tryb|3 · Lot' && polish.label === 'Kroki' && notice === '◆ Lotnisko Alfa — ZNISZCZONO  +50 XP' && fonts.every(n => n > 0) && !lost.length && first, english, polish, notice, fonts, lost, first };
+        return { pass: english.lang === 'en' && polish.lang === 'pl' && title === 'Ustawienia' && polish.tabs === 'Wyspy|Pudło z zabawkami' && polish.label === 'Misje' && notice === '◆ Lotnisko Alfa — ZNISZCZONO  +50 XP' && fonts.every(n => n > 0) && !lost.length && first, english, polish, notice, fonts, lost, first };
     }, { query: '?seed=5' }),
     // POL-03 (backlog P2.7) — the settings audit, from the SETTINGS_AUDIT table: every setting has a row (a setting
     // without one fails), starts at its documented default, takes its new value at once (the value, a listener, the
@@ -1330,7 +1329,6 @@ const probes = {
         await page.evaluate(() => localStorage.removeItem('vibepilot_settings'));
         await page.goto(page.url().replace('autostart&', ''), { waitUntil: 'load' });
         await install();
-        await toFlyStep(page);
         await page.click('#start-menu [data-action="difficulty"][data-value="easy"]');
         await page.click('#start-menu [data-action="settings"]');
         const easy = await pairs();                         // the start-menu button → the Settings select
@@ -1339,8 +1337,7 @@ const probes = {
         await page.click(SEL('freakyMode'));
         const freakyOn = await pairs();                     // the checkbox → the start-menu toggle
         await page.click(DONE);
-        await page.click('#start-menu .start-steps [data-value="mode"]');
-        await page.click('#start-menu [data-action="mode"][data-value="conquest"]'); // the Plot is Freaky mode: Conquest switches it off
+        await page.click('#start-menu [data-action="entry"][data-value="conquest"]'); // the Plot is Freaky mode: Conquest switches it off
         await page.click('#start-menu [data-action="settings"]');
         const freakyOff = await pairs();                    // … and the toggle → the checkbox
         await page.click(DONE);
@@ -3737,7 +3734,7 @@ const probes = {
             && offered.focused === 'arcade' && offered.tags.join() === 'Recommended,,,' && offered.minHeight >= 64 && offered.startInert
             && offered.savedPreset === null && offered.asked === 0
             && picked.perm.length === 1 && picked.perm[0] === true && picked.savedPreset === 'tilt' && !picked.open && !picked.dialog
-            && picked.focused === 'step' && !picked.startInert // back on the map step's Next (Start is on the last step: ui/startFlow.js)
+            && picked.focused === 'start' && !picked.startInert // on Start
             && flying.perm.length === 1 && !flying.awaiting
             && flying.level.pitch === 0 && flying.level.roll === 0 && flying.tilted.pitch !== 0 && flying.tilted.roll !== 0
             && flying.overlay === 'tilt' && !flying.left && !flying.right && flying.boost && flying.levelButton && !flying.tiltToggle && flying.weapons === 6
@@ -4615,11 +4612,9 @@ const probes = {
             await worldReady(page);
             await page.waitForFunction(() => !document.getElementById('splash-screen') && document.querySelector('[data-action="hangar"]')?.disabled === false, null, { timeout: 30000 });
             await page.evaluate(async () => {
-                const { state } = await import('./src/state.js'), { settings, onSettingChange } = await import('./src/core/settings.js');
+                const { state } = await import('./src/state.js'), { settings } = await import('./src/core/settings.js');
                 const { controls } = await import('./src/controls/controls.js'), { pollGamepad } = await import('./src/input.js');
                 window.__poll = pollGamepad;
-                window.__toggles = 0; // Freaky mode changes
-                onSettingChange(key => { if (key === 'freakyMode') window.__toggles++; });
                 /** How the menus stand. */
                 window.__look = () => {
                     const el = document.activeElement, d = el?.dataset ?? {};
@@ -4636,7 +4631,7 @@ const probes = {
                         chooser: !!document.getElementById('preset-chooser'), preset: controls().touch.preset,
                         volume: settings.volume, storedVolume: stored.volume ?? null, difficulty: settings.difficulty, freaky: settings.freakyMode,
                         group: document.getElementById('settings-controls').open, capturing: !!document.querySelector('.key-slot.capturing'),
-                        toggles: window.__toggles, step: document.getElementById('start-menu').dataset.step,
+                        brief: document.querySelector('.brief-name').textContent,
                     };
                 };
             });
@@ -4687,10 +4682,15 @@ const probes = {
         await ready();
 
         // --- A Switch Pro Controller: A (right, 1) confirms, B (bottom, 0) goes back ---
-        // The start menu opens on its map step, on Next; A takes it to the mode step (on the mode in use), A on that to Start
-        const atMap = await press(null);
-        const toMode = await press(1);
-        const atStart = await press(1);
+        // The start menu opens on Start. Left of it is the mode in use, the D-pad goes about the modes (the brief follows), right of them is Start again
+        const opened = await press(null);
+        const onMode = await press(14);
+        const nextMode = await press(15);         // the Plot
+        const atStart = await press(15);          // nothing right of it: chosen, and on Start
+        const withPlot = atStart.freaky;
+        await press(14); await press(14);         // back to Conquest, for the rest
+        await press(15); await page.evaluate(async () => { (await import('./src/core/settings.js')).setSetting('freakyMode', false); });
+        await focusOn('start', 12);
         const bAtStart = await press(0);          // B on the focused Start: back does nothing at the start menu
         const aStarts = await press(1);           // A: the flight starts
         const plusPauses = await press(9);
@@ -4699,8 +4699,8 @@ const probes = {
         const plusInSettings = await press(9);    // + while Settings is open: nothing (no resume underneath it)
         const bCloses = await press(0);           // B: Settings closes, the pause menu stays
         const bResumes = await press(0);          // B again: back to the flight (and no napalm, though B is napalm in flight)
-        const nintendo = atMap.step === 'map' && atMap.focus === 'step' && toMode.step === 'mode' && toMode.focus === 'mode'
-            && atStart.awaiting && atStart.step === 'fly' && atStart.focus === 'start'
+        const nintendo = opened.focus === 'start' && onMode.focus === 'entry' && onMode.brief === 'Conquest' && nextMode.brief === 'Plot' && !nextMode.freaky && withPlot
+            && atStart.awaiting && atStart.focus === 'start' && atStart.brief === 'Plot'
             && bAtStart.awaiting && !bAtStart.settings
             && !aStarts.awaiting && !aStarts.paused
             && plusPauses.paused && plusPauses.pauseShown && plusPauses.focus === 'resume'
@@ -4743,7 +4743,7 @@ const probes = {
         const tabLeft = await press(14);          // … and back
         const intoPanel = await press(13);        // D-pad down: on into the Hangar's own controls
         const hangarBack = await press(1);        // B closes it; the focus is back on the Hangar button
-        const hangar = menu.awaiting && menu.focus === 'step' && onHangar.focus === 'hangar'
+        const hangar = menu.awaiting && menu.focus === 'start' && onHangar.focus === 'hangar'
             && hangarOpens.hangar && hangarOpens.inHangar && !!hangarOpens.tab && hangarOpens.focus === hangarOpens.tab
             && tabRight.tab !== hangarOpens.tab && tabRight.focus === tabRight.tab && tabLeft.tab === hangarOpens.tab
             && intoPanel.inHangar && intoPanel.focus !== tabLeft.focus
@@ -4789,23 +4789,21 @@ const probes = {
             && waiting.capturing && waiting.settings && !cancelled.capturing && cancelled.settings && cancelled.focus === 'key:pitchUp'
             && !settingsBack.settings && settingsBack.awaiting && settingsBack.focus === 'settings';
 
-        // One press, one action (Enter): A on the map step's Next while the same press types Enter, in either order — once
-        // is the mode step, on a mode card; twice would have clicked that card too (the last step)
+        // One press, one action (Enter): A on the Settings button while the same press types Enter, in either order, is one
+        // click on it (counted, and kept from the button, so that the focus stays for a second one)
         await wait(SETTLE);
-        const toMap = () => page.evaluate(async () => { (await import('./src/ui/startFlow.js')).showStep('map'); return window.__look(); });
-        const onNext = await toMap();
-        const confirmThenEnter = await padThenKey(0, 'Enter');
-        await toMap();
-        const enterThenConfirm = await keyThenPad('Enter', 0);
-        await toMap();
-        const enterAlone = await keyAlone('Enter');
-        await toMap();
-        const confirmAlone = await press(0);
-        const once = onNext.focus === 'step' && onNext.step === 'map'
-            && [confirmThenEnter, enterThenConfirm, enterAlone, confirmAlone].every(r => r.step === 'mode' && r.focus === 'mode' && r.awaiting && r.toggles === 0);
+        await page.evaluate(() => {
+            const button = document.querySelector('#start-menu [data-action="settings"]');
+            button.focus(); window.__clicks = 0;
+            window.__count = e => { if (e.target === button) { window.__clicks++; e.stopImmediatePropagation(); } };
+            document.addEventListener('click', window.__count, true);
+        });
+        const clicks = async act => { await page.evaluate(() => { window.__clicks = 0; }); await act(); return page.evaluate(() => window.__clicks); };
+        const presses = [await clicks(() => padThenKey(0, 'Enter')), await clicks(() => keyThenPad('Enter', 0)), await clicks(() => keyAlone('Enter')), await clicks(() => press(0))];
+        await page.evaluate(() => document.removeEventListener('click', window.__count, true));
+        const once = presses.every(n => n === 1);
 
         // --- One Joy-Con held sideways: no D-pad — its stick moves the focus, one step per push ---
-        await page.evaluate(async () => { (await import('./src/ui/startFlow.js')).showStep('fly'); }); // Start is on the last step
         await focusOn('start', 12);
         const jcStart = await press(null, PAD_IDS.joyConR);
         const down1 = await stick(1, 1);          // start → hangar
@@ -4834,14 +4832,14 @@ const probes = {
         const pass = nintendo && xbox && escOnce && hangar && chooser && adjust && group && once && joycon;
         return {
             nintendo, xbox, escOnce, hangar, chooser, adjust, group, once, joycon, pass,
-            switchPro: [atStart.focus, bAtStart.awaiting, aStarts.awaiting, aOpens.settings, plusInSettings.paused, bCloses.settings, bResumes.paused],
+            switchPro: [opened.focus, onMode.brief, nextMode.brief, withPlot, atStart.focus, bAtStart.awaiting, aStarts.awaiting, aOpens.settings, plusInSettings.paused, bCloses.settings, bResumes.paused],
             xinput: [bottomOpens.settings, rightCloses.settings, bottomResumes.paused, rightResumes.paused],
             esc: [pausedAgain.paused, backThenEsc.paused, escAlone.paused, escThenBack.paused],
             tabs: [hangarOpens.tab, tabRight.tab, tabLeft.tab, intoPanel.focus, hangarBack.focus],
             cards: [chooserOpen.focus, nextCard.focus, chooserBack.preset],
             volumes: [inSettings.volume, volUp.volume, volDown.volume, stickRight.volume], difficulty: [harder.difficulty, hardest.difficulty, normalAgain.difficulty],
             folded: [inSettings.focus, onDisplay.focus, onSummary.focus, onSummary.group, folded.group, pastFolded.focus, unfolded.group, intoGroup.focus, onSlot.focus, waiting.capturing, cancelled.capturing, cancelled.settings],
-            presses: [confirmThenEnter, enterThenConfirm, enterAlone, confirmAlone].map(r => `${r.step}/${r.focus}/${r.toggles}`),
+presses,
             sticks: [down1.focus, held.focus, pushedAgain.focus, down2.focus, thrownUp.focus, thrownDown.focus],
         };
     }, { query: '?invulnerable', init: PAD_INIT, initArg: [PAD_IDS.switchPro] }),
@@ -4898,7 +4896,7 @@ const probes = {
         await page.mouse.move(400, 370);
         const moused = await look();
         const kbmTouch = atLoad.kind === 'kbm' && atLoad.family === null && atLoad.pause === 'Esc resume · Tab move · Enter select' && atLoad.settings === 'Esc back'
-            && atLoad.start.startsWith('Enter to continue') && atLoad.gamepad.startsWith('Gamepad: Arcade layout') && atLoad.gamepad.includes('RT gun')
+            && atLoad.start.startsWith('Enter to fly') && atLoad.gamepad.startsWith('Gamepad: Arcade layout') && atLoad.gamepad.includes('RT gun')
             && atLoad.touch.startsWith('Touch: Arcade stick') && atLoad.touch.includes('BOOST') && atLoad.padHints.length === 0
             && afterKey.kind === 'kbm' && afterKey.pause.includes('Esc')
             && touched.kind === 'touch' && touched.start.includes('Tap') && touched.pause === 'Tap to choose' && touched.settings === ''
@@ -4939,7 +4937,7 @@ const probes = {
         await unfoldSettings(page); // Button prompts is in the Display group
         await page.selectOption('[data-setting="promptStyle"]', 'nintendo');
         const picked = await look();
-        await page.evaluate(async () => { (await import('./src/game/session.js')).closeSettings(); (await import('./src/ui/startFlow.js')).showStep('fly'); document.querySelector('#start-menu [data-action="start"]').focus(); });
+        await page.evaluate(async () => { (await import('./src/game/session.js')).closeSettings(); document.querySelector('#start-menu [data-action="start"]').focus(); });
         const bottom = await press(0);                   // the bottom button is B now: back, the flight does not start
         const right = await press(1);                    // the right button is A: Start is pressed
         const override = xinput.style === 'xbox' && xinput.pause === 'B resume · D-pad move · A select' && xinput.gamepad.includes('RT gun') && xinput.gamepad.includes('A napalm')
@@ -5410,8 +5408,8 @@ const probes = {
         }
         return { samples: counts, pass: true };
     }, { query: '?seed=4242&invulnerable&terrain=old' }), // = TRACE_MAP_SEED, on the ground the fixture was recorded over; no autostart: the world waits for Start until the probe drives it
-    // The start menu's steps (ui/startFlow.js): the map first, then the modes that map has — the Plot (Freaky mode) only on
-    // a page that is no room — then Start. A room page opens on the last step, locked there.
+    // The start menu (ui/startFlow.js), one screen: looking at an entry shows its brief, a click chooses it, another one or
+    // Start flies it. A Toybox place is loaded only then, straight into the flight. A room page has only Start.
     startFlow: Object.assign(async page => {
         const ready = async ({ units = true } = {}) => {
             if (units) await worldReady(page); // the Toybox has no enemies yet
@@ -5420,48 +5418,60 @@ const probes = {
         const look = () => page.evaluate(async () => {
             const menu = document.getElementById('start-menu'), { settings } = await import('./src/core/settings.js'), { state } = await import('./src/state.js');
             return {
-                step: menu.dataset.step, focus: document.activeElement?.dataset?.action ?? null, freaky: settings.freakyMode, awaiting: state.awaitingStart,
+                focus: document.activeElement?.dataset?.action ?? null, freaky: settings.freakyMode, awaiting: state.awaitingStart, search: location.search,
                 map: [...menu.querySelectorAll('[data-action="map-kind"][aria-pressed="true"]')].map(b => b.dataset.value).join(),
-                modes: [...menu.querySelectorAll('.mode-card')].map(b => b.dataset.value).join(),
-                pressed: [...menu.querySelectorAll('.mode-card[aria-pressed="true"]')].map(b => b.dataset.value).join(),
-                summary: menu.querySelector('.start-summary').textContent, stepsShown: menu.querySelector('.start-steps').offsetParent !== null,
-                plotShown: menu.querySelector('.mode-card[data-value="plot"]')?.offsetParent != null,
+                entries: [...menu.querySelectorAll('[data-action="entry"]')].map(b => b.dataset.value).join(),
+                pressed: [...menu.querySelectorAll('[data-action="entry"][aria-pressed="true"]')].map(b => b.dataset.value).join(),
+                brief: menu.querySelector('.brief-name').textContent, facts: Object.fromEntries([...menu.querySelectorAll('.brief-facts dt')].map(dt => [dt.textContent, dt.nextElementSibling.textContent])),
+                start: menu.querySelector('[data-action="start"]').textContent, picker: menu.querySelector('.map-pick').offsetParent !== null, note: menu.querySelector('.mode-note').textContent,
+                summary: menu.querySelector('.start-summary').textContent, listShown: menu.querySelector('.entry-list').offsetParent !== null,
             };
         });
+        const entry = id => `#start-menu [data-action="entry"][data-value="${id}"]`;
         await ready();
-        const first = await look();                                    // the map step, on Next
-        await page.click('#start-menu .start-next');
-        const modes = await look();
-        await page.click('#start-menu [data-action="mode"][data-value="plot"]');
-        const plot = await look();                                     // the Plot: Freaky mode on, the last step, on Start
-        await page.click('#start-menu .start-steps [data-value="mode"]');
-        await page.click('#start-menu [data-action="mode"][data-value="conquest"]');
-        const conquest = await look();
-        await page.click('#start-menu .start-back');
-        const back = await look();
+        const first = await look();                                    // on Start, Conquest chosen
+        await page.hover(entry('plot'));
+        const over = await look();                                     // only looked at
+        await page.mouse.move(2, 2);
+        const away = await look();
+        await page.click(entry('plot'));
+        const plot = await look();                                     // chosen: Freaky mode on
+        await page.click(entry('tdm'));
+        const online = await look();                                   // an online mode is chosen like any other: nothing is asked of a server yet
+        await page.click('#start-menu [data-action="map-kind"][data-value="toybox"]');
+        const toys = await look();                                     // the same page, the other list
+        await page.hover(entry('lake'));
+        const lake = await look();
+        await page.click(entry('gamer'));
+        const gamer = await look();
+        const islands = first.focus === 'start' && first.map === 'islands' && first.entries === 'conquest,plot,tdm,ctf,coop,pvp,skies,rotation' && first.pressed === 'conquest' && first.brief === 'Conquest' && first.picker
+            && over.brief === 'Plot' && !over.freaky && over.pressed === 'conquest' && away.brief === 'Conquest'
+            && plot.freaky && plot.pressed === 'plot' && plot.brief === 'Plot' && online.pressed === 'tdm' && online.start === 'Rooms ▶' && online.awaiting && !online.note;
+        const toybox = toys.map === 'toybox' && toys.search === first.search && !toys.picker && toys.entries.startsWith('room,sandbox,')
+            && lake.brief === 'The lake jetty' && lake.facts['You are in'] === 'SubmarineMotor boatJet' && !!lake.facts.Goal && !!lake.facts.Against && lake.facts.Best === 'Not flown yet'
+            && gamer.pressed === 'gamer' && gamer.start === 'Start' && gamer.search === first.search;
+
+        // Another click on the chosen place: its page, already in the air. From there "Main menu" comes back to it
+        await Promise.all([page.waitForURL(/toybox=gamer/), page.click(entry('gamer'))]);
+        await page.waitForFunction(async () => (await import('./src/state.js')).state.awaitingStart === false, null, { timeout: 30000 });
+        const flown = await look();
+        await page.goto(page.url().replace(/\?.*$/, ''), { waitUntil: 'load' }); // a page without a map: the one used last
+        await ready();
+        const again = await look();
+        await page.click('#start-menu [data-action="map-kind"][data-value="islands"]');
+        await page.click(entry('conquest'));
         await startFlight(page);
         const flying = await look();
-        const islands = first.step === 'map' && first.focus === 'step' && first.map === 'islands' && first.awaiting
-            && modes.step === 'mode' && modes.focus === 'mode' && modes.modes === 'conquest,plot,tdm,ctf,coop,pvp,skies,rotation' && modes.pressed === 'conquest'
-            && plot.freaky === true && plot.step === 'fly' && plot.focus === 'start' && plot.pressed === 'plot' && plot.summary.endsWith('· Plot')
-            && conquest.freaky === false && conquest.pressed === 'conquest' && conquest.summary.endsWith('· Conquest')
-            && back.step === 'mode' && flying.awaiting === false;
+        const flights = !flown.awaiting && !/seed/.test(flown.search) && again.awaiting && again.map === 'toybox' && again.pressed === 'gamer' && again.focus === 'start'
+            && flying.awaiting === false && !flying.freaky && !/toybox/.test(flying.search);
 
-        // The Bedroom is a Toybox place: its mission alone — no online mode, no Free flight, no map button of its own
-        await page.goto(page.url().replace('?', '?toybox=gamer&'), { waitUntil: 'load' });
-        await ready({ units: false });
-        const bedroom = await look();
-        const room = bedroom.map === 'toybox' && bedroom.modes === 'mission' && bedroom.pressed === 'mission' && bedroom.summary === 'Gamer\'s bedroom · Mission'
-            && await page.evaluate(() => [...document.querySelectorAll('[data-action="map-kind"]')].map(b => b.dataset.value).join()) === 'islands,toybox';
-
-        // A room page (nothing listens on port 9): only the last step, the room's own line, no way to the Plot
-        await page.goto(page.url().replace(/\?.*$/, '?mp=ws://127.0.0.1:9/&mode=ctf&room=probe'), { waitUntil: 'load' });
-        await page.waitForFunction(() => document.getElementById('start-menu').dataset.step === 'fly', null, { timeout: 30000 });
-        await page.evaluate(async () => { (await import('./src/ui/startFlow.js')).showStep('mode'); });
+        // A room page (nothing listens on port 9): only Start and the room's own line, no way to the Plot
+        await page.goto(page.url().replace(/\?.*$/, '') + '?mp=ws://127.0.0.1:9/&mode=ctf&room=probe', { waitUntil: 'load' });
+        await page.waitForFunction(() => document.querySelector('#start-menu .start-summary').textContent.includes('probe'), null, { timeout: 30000 });
         const locked = await look();
-        const roomPage = locked.step === 'fly' && !locked.stepsShown && !locked.plotShown && locked.summary === 'Capture the flag · room probe';
+        const roomPage = !locked.listShown && locked.start === 'Start' && locked.summary === 'Capture the flag · room probe';
 
-        return { islands, room, roomPage, pass: islands && room && roomPage, first, modes, plot, conquest, bedroom, locked };
+        return { islands, toybox, flights, roomPage, pass: islands && toybox && flights && roomPage, first, over, plot, online, toys, lake, gamer, flown, again, flying, locked };
     }, { query: '?seed=42' }),
 };
 

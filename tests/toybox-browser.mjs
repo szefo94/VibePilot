@@ -46,16 +46,21 @@ async function menu() {
     const page = await open('toybox=sandbox', { flying: false });
     await page.waitForSelector('.place-card');
     const seen = await page.evaluate(() => ({ cards: [...document.querySelectorAll('.place-card')].map(b => [b.dataset.value, b.getAttribute('aria-pressed'), b.querySelector('.place-stars').textContent]), kind: document.querySelector('[data-action="map-kind"][aria-pressed="true"]').dataset.value,
-        difficulty: getComputedStyle(document.querySelector('.difficulty-toggle')).display, summary: document.querySelector('.start-summary').textContent }));
+        difficulty: getComputedStyle(document.querySelector('.difficulty-toggle')).display, brief: document.querySelector('.brief-name').textContent, facts: [...document.querySelectorAll('.brief-facts dt')].map(dt => dt.textContent).join() }));
     check('menu: every place, the page\'s one pressed, no stars yet', seen.cards.length === PLACES.length && seen.cards[1][1] === 'true' && seen.cards.every(c => c[2] === '☆☆☆') && seen.kind === 'toybox', seen);
-    check('menu: no difficulty to choose, the summary names the place', seen.difficulty === 'none' && seen.summary === 'Farm sandbox · Mission', seen.summary);
-    const out = await page.evaluate(() => { const l = document.querySelector('.place-list'), a = l.getBoundingClientRect(); return [...l.children].filter(c => { c.scrollIntoView({ inline: 'nearest', block: 'nearest' }); const r = c.getBoundingClientRect(); return r.left < a.left - 1 || r.right > a.right + 1 || r.left < 0 || r.right > innerWidth; }).map(c => c.dataset.value); });
+    check('menu: no difficulty to choose, the brief is about the place', seen.difficulty === 'none' && seen.brief === 'Farm sandbox' && seen.facts === 'Goal,Against,You are in,Best', seen);
+    const out = await page.evaluate(() => { const l = document.querySelector('.entry-list'), a = l.getBoundingClientRect(); return [...l.children].filter(c => { c.scrollIntoView({ inline: 'nearest', block: 'nearest' }); const r = c.getBoundingClientRect(); return r.top < a.top - 1 || r.bottom > a.bottom + 1 || r.left < a.left - 1 || r.right > a.right + 1 || r.left < 0 || r.right > innerWidth; }).map(c => c.dataset.value); });
     check('menu: every place can be brought onto the screen', !out.length, out);
-    await Promise.all([page.waitForURL(/toybox=playground/), page.click('.place-card[data-value="playground"]')]);
+    await page.click('.place-card[data-value="playground"]');
+    check('menu: choosing a place stays on the page and shows its brief', /toybox=sandbox/.test(page.url()) && await page.textContent('.brief-name') === 'Village playground');
+    await Promise.all([page.waitForURL(/toybox=playground.*autostart/), page.click('#start-menu [data-action="start"]')]);
+    await ready(page);
+    check('menu: Start flies it straight away', await page.evaluate(async () => !(await import('/src/state.js')).state.awaitingStart && document.getElementById('start-menu').hidden));
+    await page.goto(`${BASE}?toybox=playground`);
     await page.waitForSelector('.place-card');
     await Promise.all([page.waitForURL(u => !u.search.includes('toybox')), page.click('[data-action="map-kind"][data-value="islands"]')]);
-    await page.waitForSelector('.map-pick');
-    check('menu: back on the islands there are no places and the difficulty returns', await page.evaluate(() => document.querySelector('.place-list').hidden && !document.querySelector('.difficulty-toggle').hidden && !performance.getEntriesByType('resource').some(r => /toybox\/(index|places|scenery)\.js/.test(r.name))));
+    await page.waitForSelector('.map-pick:visible');
+    check('menu: back on the islands there are no places and the difficulty returns', await page.evaluate(() => !document.querySelector('.place-card') && !document.querySelector('.difficulty-toggle').hidden && !performance.getEntriesByType('resource').some(r => /toybox\/(index|places|scenery)\.js/.test(r.name))));
     await page.context().close();
 }
 
