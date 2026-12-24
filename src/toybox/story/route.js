@@ -5,6 +5,7 @@
  *               next: the chapter the main way out leads to, null at the end,
  *               exits: { place: { at: [x, y above the floor, z], r, door } }: where the hidden ways are, the main one first; door: what marks it, where
  *                      the place has nothing of its own to look at (doors.js),
+ *               water: how high it stands, where one falls into it on arrival (arrive.js),
  *               gain: what the boss gives up (PIECES), guest: { name, dish }: who comes to supper for it, from a side (eleven of them have one) }
  * ORDER       every chapter, each side after the one it leaves · MAIN  the main road
  * PIECES      the parts of the music box in the order they are found; a tooth has its `note`, as a pitch class (0 = C)
@@ -18,8 +19,8 @@ export const PIECES = Object.freeze({
 const guest = (name, dish) => ({ name, dish });
 
 export const ROUTE = Object.freeze({
-    room: { title: 'The tune that broke off', part: 0, next: 'rug', gain: 'spring', exits: { rug: { at: [130, 70, 595], r: 40, door: { kind: 'hole', at: [130, 0, 648], ry: Math.PI } }, aquarium: { at: [405, 50, -560], r: 40, door: { kind: 'hole', at: [448, 0, -560], ry: -Math.PI / 2, glow: 0x6ad8e8 } } } },
-    aquarium: { title: 'The green soup', part: 0, side: true, from: 'room', next: 'rug', guest: guest('MR PLECO', 'mushroom soup'), exits: { rug: { at: [90, 85, 0], r: 44 } } },
+    room: { title: 'The tune that broke off', part: 0, next: 'rug', gain: 'spring', exits: { rug: { at: [130, 70, 595], r: 40, door: { kind: 'hole', at: [130, 0, 648], ry: Math.PI } }, aquarium: { at: [385, 16, -545], r: 38, door: { kind: 'leak', at: [385, 0, -545], ry: 0.12, glow: 0x6ad8e8 } } } },
+    aquarium: { title: 'The green soup', part: 0, side: true, from: 'room', next: 'rug', guest: guest('MR PLECO', 'mushroom soup'), water: 620, exits: { rug: { at: [90, 85, 0], r: 44 } } },
     rug: { title: 'A march played backwards', part: 0, next: 'sandbox', gain: 'cylinder', exits: { sandbox: { at: [200, 14, 660], r: 40, door: { kind: 'slit', at: [200, 0, 690], ry: Math.PI } } } },
     sandbox: { title: 'The first tooth', part: 1, next: 'workshop', gain: 'g', exits: { workshop: { at: [-480, 40, -250], r: 44, door: { kind: 'pit', at: [-480, 0, -250] } }, bathroom: { at: [-450, 55, 200], r: 40 } } },
     bathroom: { title: 'The Admiral\'s last watch', part: 1, side: true, from: 'sandbox', next: 'workshop', guest: guest('ADMIRAL QUACK', 'herring in oil'), exits: { workshop: { at: [250, 124, -500], r: 42 } } },

@@ -31,7 +31,7 @@ export const CHAPTERS = Object.freeze({
             jack: [['jack', 'angry', 'Sleep? SLEEP? I have a new spring! A lady gave it to me. She said: from today, no more bedtime!']],
         },
         outro: [['jack', 'sad', 'Take it. It never lets me sit down. She hopped off on one leg… only on one. Good night.'], ['teddy', 'glad', 'The spring of our music box! So she took it apart and gave the pieces away. Find the way she left by.']],
-        clues: { rug: 'Homework is done up on the desk. Nobody ever looks down below it', aquarium: 'And I keep hearing bubbles in the corner behind Jack. I am a bear, I may be wrong.' },
+        clues: { rug: 'Homework is done up on the desk. Nobody ever looks down below it', aquarium: 'And I keep hearing bubbles under the floor, in the corner behind Jack. I am a bear, I may be wrong.' },
     },
     aquarium: {
         draw: ['pearls'],

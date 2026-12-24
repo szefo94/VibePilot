@@ -1,6 +1,6 @@
 // The Toybox's story (src/toybox/story) in a browser: every chapter opens with its own stages and speakers, goes on searching after its boss, and lets
 // the player out by each of its hidden ways; the first evening, the finale and the menu. Run with `npm run test:toybox-story`; BROWSER_PATH as in browser-probes.mjs.
-//   --only=room,lake   these chapters alone · --only=chapters, menu, finale   one part
+//   --only=room,lake   these chapters alone · --only=chapters, arrival, menu, finale   one part
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright-core';
 import { CHAPTERS } from '../src/toybox/story/script.js';
@@ -64,6 +64,14 @@ if (part('evening')) jobs.push(async () => {
     check('the first evening: the lullaby is started, breaks off, and the marbles begin', r.first === 'lullaby' && r.goal && r.now === 'plays' && r.task === 1 && r.t < 20, r);
     check('who does not find the way is shown it after a minute and a half', !r.first30 && r.shown, r);
     await page.context().close();
+});
+if (part('arrival')) jobs.push(async () => {
+    const at = { at: 'aquarium', done: ['room'], found: ['aquarium'] }, page = await open('toybox=aquarium&story&via=room&autostart', at), r = await page.evaluate(() => {
+        const { B } = window, { T } = B, out = { on: !!T.arrival(), hidden: !B.plane.visible, high: 0 }; for (let i = 0; i < 40 && T.arrival(); i++) { B.run(0.1); if (B.plane.visible) out.high = Math.max(out.high, B.plane.position.y - T.map.arena.floor); if (T.run.t && T.arrival()) out.early = true; }
+        B.run(0.5); return { ...out, over: !T.arrival(), craft: T.run.t > 0, y: B.plane.position.y - T.map.arena.floor };
+    });
+    check('out of the hole in the floor the jet turns into the submarine over the water and falls in, before the clock starts', r.on && r.hidden && r.high > 620 && !r.early && r.over && r.craft && Math.abs(r.y - 230) < 20, r); await page.context().close();
+    const plain = await open('toybox=aquarium&story&autostart', at); check('from the menu the chapter begins at once', await plain.evaluate(() => !window.B.T.arrival())); await plain.context().close();
 });
 if (part('finale')) for (const guests of [0, 11]) jobs.push(async () => {
     const page = await open('toybox=christmas&story&autostart', { at: 'christmas', done: [...MAIN.slice(0, -1), ...GUESTS.slice(0, guests)], found: GUESTS.slice(0, guests) });

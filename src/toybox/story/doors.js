@@ -4,10 +4,12 @@
  *
  *   furnish(ways)   ways: route.js waysOut(place) with a `door`: { kind, at: [x, y above the floor, z], ry, glow }
  *       hole    an arched mouse hole in a wall · pit: a hole in the ground · slit: light under a door · whirl: water going round
+ *       leak    floorboards broken through, with water shining and bubbling up from below
  *       screen  a small television showing a game that nobody plays
  */
 import { groundLevel } from '../../config.js';
 import { scene } from '../../core/scene.js';
+import { RING, emit } from '../../effects/particles.js';
 import { cushion } from '../../world/roomKit.js';
 import { ball, cyl, p } from '../models.js';
 import { smooth as kit } from '../rooms/spaceKit.js';
@@ -21,6 +23,14 @@ const KINDS = {
         g.add(smooth('crumbs', () => Array.from({ length: 9 }, (_, i) => p(ball(1.4 + i % 3 * 0.6, 7), [0xe8c87a, 0xc8a058, 0xf0dca0][i % 3], Math.sin(i * 2.3) * 24, 1, 6 + (i * 7) % 26)))); return g;
     },
     pit(glow) { const g = new THREE.Group(), dark = glowing(new THREE.CircleGeometry(30, 32).rotateX(-Math.PI / 2), DARK, 1), light = glowing(new THREE.CircleGeometry(17, 28).rotateX(-Math.PI / 2), glow, 0.45); dark.position.y = 0.9; light.position.y = 1.3; dark.material.depthWrite = true; g.add(dark, light, smooth('rubble', () => Array.from({ length: 16 }, (_, i) => p(ball(3 + i % 4, 7), [0x8a6a44, 0x6a5034, 0xa88458][i % 3], Math.sin(i * 0.393) * (32 + i % 3 * 3), 1, Math.cos(i * 0.393) * (32 + i % 3 * 3), { sy: 0.6 })))); return g; },
+    leak(glow) {
+        const g = new THREE.Group(), edge = (r, k) => { const s = new THREE.Shape(); for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2, q = r * (1 + (i % 2 ? 0.16 : -0.1) * k + 0.06 * Math.sin(i * 2.7)); s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * q * 1.12, Math.sin(a) * q); } return new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2); };
+        const rim = new THREE.Mesh(edge(40, 1), new THREE.MeshStandardMaterial({ color: 0x4a2c16, roughness: 0.9 })), water = glowing(edge(33, 0.8), 0x0e4a5c, 1), light = glowing(edge(24, 0.5), glow, 0.55), core = glowing(edge(12, 0.4), 0xe8ffff, 0.5);
+        rim.position.y = 0.7; water.position.y = 1.1; light.position.y = 1.5; core.position.y = 1.9; water.material.depthWrite = true; g.add(rim, water, light, core);
+        g.add(smooth('splinters', () => Array.from({ length: 13 }, (_, i) => { const a = i / 13 * Math.PI * 2 + 0.2 * Math.sin(i * 5); return p(cushion(5 + i % 3 * 2, 2.2, 20 + i % 4 * 6, 0.6), [0xb4763c, 0xc98a4c, 0x9a6230][i % 3], Math.cos(a) * 42, 5 + i % 3 * 2, Math.sin(a) * 38, { ry: Math.PI / 2 - a, rx: -0.45 - i % 3 * 0.14 }); })));
+        let next = 0; light.onBeforeRender = () => { const t = performance.now() / 1000, k = 1 + 0.07 * Math.sin(t * 2.1); light.scale.set(k, 1, 2 - k); core.scale.setScalar(1 + 0.25 * Math.sin(t * 1.3)); core.rotation.y = t * 0.3; if (t > next) { next = t + 0.16; const a = Math.random() * 6.283, q = Math.random() * 24; emit(RING, g.position.x + Math.cos(a) * q, g.position.y + 3, g.position.z + Math.sin(a) * q, { vy: 26, life: 1.3, s0: 1.6, s1: 3.4, color: [0.75, 0.97, 1], a: 0.8 }); } };
+        return g;
+    },
     slit(glow) { const g = new THREE.Group(), strip = glowing(new THREE.PlaneGeometry(210, 9), glow, 0.95), floor = glowing(new THREE.PlaneGeometry(210, 60).rotateX(-Math.PI / 2), glow, 0.22); strip.position.set(0, 5, 1); floor.position.set(0, 1.2, 31); g.add(strip, floor); return g; },
     whirl(glow) { const g = new THREE.Group(); for (let i = 0; i < 5; i++) { const r = glowing(new THREE.RingGeometry(8 + i * 9, 12.5 + i * 9, 40, 1, i * 1.3, 4.6).rotateX(-Math.PI / 2), glow, 0.95 - i * 0.12); r.position.y = 1 + i * 0.7; r.onBeforeRender = () => { r.rotation.y = performance.now() / (260 + i * 160); }; g.add(r); } return g; },
     screen(glow) {

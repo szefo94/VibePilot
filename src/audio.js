@@ -489,6 +489,11 @@ export function playThud(vol = 1) {
     play(t => { burst(t, 'lowpass', 900, 90, 0.7, 0.5 * vol, 0.4); burst(t + 0.02, 'bandpass', 1900, 500, 1.2, 0.1 * vol, 0.12); return sweep(t, 'sine', 110, 34, 0.22, 0.6 * vol, 0.55); });
 }
 
+/** One toy turns into another: a cork, and a cloud. */
+export function playPoof(vol = 1) { counted('poof'); play(t => { sweep(t, 'sine', 210, 720, 0.07, 0.3 * vol, 0.1); burst(t, 'bandpass', 900, 2600, 1.4, 0.2 * vol, 0.12); return burst(t + 0.03, 'lowpass', 2400, 260, 0.6, 0.42 * vol, 0.5); }); }
+/** Something falls into the water. */
+export function playSplash(vol = 1) { counted('splash'); play(t => { sweep(t, 'sine', 190, 52, 0.16, 0.4 * vol, 0.22); burst(t, 'lowpass', 1500, 300, 0.6, 0.5 * vol, 0.35); return burst(t + 0.08, 'bandpass', 3200, 1100, 0.8, 0.2 * vol, 0.8); }); }
+
 /** The phoenix's nova: a rising whoosh as the ring of fire bursts out. */
 export function playNova(vol = 1) {
     counted('nova');

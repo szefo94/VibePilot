@@ -56,8 +56,12 @@ function chaseVehicle(dt, v) {
     camera.lookAt(_at.copy(plane.position).addScaledVector(_dir, c.ahead).setY(plane.position.y + _dir.y * c.ahead + c.up * k * 0.35));
 }
 
+/** A scene with a camera of its own (toybox/story/arrive.js): `now(camera)` writes its place and turns it; null: behind the player. */
+export const filming = { now: null };
+
 export function updateCamera(dt) {
     camera.up.set(0, 1, 0);
+    if (filming.now) { filming.now(camera); return; }
     if (state.isGameOver || state._playerDown) { // game over or waiting to respawn: orbit the crash site
         const ORBIT_SPEED = 0.025 * dt; // radians per 60 fps frame
         if (keys.rollLeft  || keys.yawLeft)  state._goOrbitYaw   -= ORBIT_SPEED;

@@ -38,7 +38,7 @@ export const TALE = {
     'Take it. It never lets me sit down. She hopped off on one leg… only on one. Good night.': 'Weź ją. Nie daje mi usiąść. A ona odskakała na jednej nodze… cały czas na jednej. Dobranoc.',
     'The spring of our music box! So she took it apart and gave the pieces away. Find the way she left by.': 'Sprężyna z naszej pozytywki! Czyli rozebrała ją i rozdała części. Znajdź drogę, którą wyszła.',
     'Homework is done up on the desk. Nobody ever looks down below it': 'Lekcje odrabia się na biurku. Nikt nigdy nie zagląda pod spód',
-    'And I keep hearing bubbles in the corner behind Jack. I am a bear, I may be wrong.': 'I ciągle słyszę bąbelki w kącie za pajacem. Ale jestem misiem, mogę się mylić.',
+    'And I keep hearing bubbles under the floor, in the corner behind Jack. I am a bear, I may be wrong.': 'I ciągle słyszę bąbelki pod podłogą, w kącie za pajacem. Ale jestem misiem, mogę się mylić.',
     'Nobody has slept, nobody has cleaned, and the water is soup. Follow the hose: three snails are sitting on it': 'Nikt nie spał, nikt nie sprzątał i woda to zupa. Płyń wzdłuż wężyka: siedzą na nim trzy ślimaki',
     'He has been scraping the glass for three nights and dreams of nothing but dirt': 'Od trzech nocy skrobie szybę i śni mu się tylko brud',
     'So it was bubbles! The living-room aquarium. The lullaby used to come down through the floor to them.': 'A jednak bąbelki! Akwarium w salonie. Kołysanka dochodziła do nich przez podłogę.',
