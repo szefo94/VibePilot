@@ -88,9 +88,11 @@ export function wear(name) {
     // The results, the hangar and the feedback window are made when they are asked for
     new MutationObserver(changes => { for (const c of changes) for (const n of c.addedNodes) if (n.classList?.contains('menu-screen')) panelled(n); }).observe(document.body, { childList: true });
     tiles(look);
-    // The boss's bar hangs on the mission strip, however many lines that has
-    const strip = document.getElementById('toybox-hud');
-    new ResizeObserver(() => { if (strip.offsetHeight) root.style.setProperty('--sk-strip', `${strip.offsetHeight}px`); }).observe(strip);
+    // The boss's bar hangs on the mission strip, however many lines that has, and on a phone the talking heads come below both
+    for (const [part, id] of [['strip', 'toybox-hud'], ['boss', 'boss-frame']]) {
+        const el = document.getElementById(id);
+        new ResizeObserver(() => { if (el.offsetHeight) root.style.setProperty(`--sk-${part}`, `${el.offsetHeight}px`); }).observe(el);
+    }
     // The pictures, one at a time: the page goes on loading between them
     (async () => {
         for (const [weapon, kind] of Object.entries(look.icons)) await show(weapon, icon(kind));

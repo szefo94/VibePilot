@@ -49,6 +49,8 @@
 .skin :is(.menu-hint, .menu-controls, .mode-hint) { font-size: 14px; letter-spacing: 0; }
 .skin .mode-title { font-size: 20px; letter-spacing: 0; text-transform: none; color: var(--gold); }
 .skin .mode-list > .mode-card { flex-basis: 400px; }
+.skin .base-choice .mode-list { flex-flow: row nowrap; align-items: stretch; width: min(780px, 86vw); } /* a place's bases, side by side: Start stays on the screen */
+.skin .base-choice .mode-card { flex: 1 1 0; min-width: 0; }
 .skin .mode-group { font-size: 14px; letter-spacing: 0; text-transform: none; text-align: center; }
 .skin .place-list { width: min(1500px, 88vw); }
 .skin .place-card { background: rgba(0, 0, 0, 0.32); border: 1px solid var(--hud-border); border-radius: 3px; font-family: var(--sk-text); }
@@ -157,6 +159,13 @@
 .skin.touch #player-stats { background: none; border: 0; padding: 0; font-size: 15px; box-shadow: none; }
 .skin.touch #boss-frame { top: calc(max(6px, env(safe-area-inset-top)) + var(--sk-strip, 64px) - 5px); }
 .skin.touch.boss-up #toybox-hud::before { background: var(--sk-tl) 0 0 / var(--sk-c), var(--sk-tr) 100% 0 / var(--sk-c); background-repeat: no-repeat; }
+.skin.touch #quest-comms { top: calc(max(6px, env(safe-area-inset-top)) + var(--sk-strip, 64px) + 8px); grid-template-columns: 50px 1fr; font-size: 12.5px; line-height: 1.2; }
+.skin.touch.boss-up:has(#quest-comms:not([hidden])) #toybox-hud .tb-note { display: none; } /* a boss, a hint and a speaker at once would fill the screen */
+.skin.touch.boss-up #quest-comms { top: calc(max(6px, env(safe-area-inset-top)) + var(--sk-strip, 64px) + var(--sk-boss, 40px) + 2px); }
+.skin.touch #quest-comms .qc-face { width: 50px; height: 58px; }
+.skin.touch #quest-comms .qc-who { margin-bottom: 1px; }
+.skin.touch #quest-comms .qc-name { font-size: 16px; }
+.skin.touch.boss-up :is(#toybox-hud, #boss-frame) { box-sizing: border-box; width: min(350px, 44vw); }
 .skin.touch #boss-frame .bf-name { font-size: 15px; }
 .skin.touch #first-flight-hint { font-size: 12px; }
 .skin #touch-controls { --ink: var(--gold); }
