@@ -5464,7 +5464,7 @@ presses,
         const islands = first.focus === 'start' && first.map === 'islands' && first.entries === 'conquest,plot,tdm,ctf,coop,pvp,skies,rotation' && first.pressed === 'conquest' && first.brief === 'Conquest' && first.picker
             && over.brief === 'Plot' && !over.freaky && over.pressed === 'conquest' && away.brief === 'Conquest'
             && plot.freaky && plot.pressed === 'plot' && plot.brief === 'Plot' && online.pressed === 'tdm' && online.start === 'Rooms ▶' && online.awaiting && !online.note;
-        const toybox = toys.map === 'toybox' && toys.search === first.search && !toys.picker && toys.entries.startsWith('room,sandbox,')
+        const toybox = toys.map === 'toybox' && toys.search === first.search && !toys.picker && toys.entries.startsWith('tale,room,sandbox,')
             && lake.brief === 'The lake jetty' && lake.facts['You are in'] === 'SubmarineMotor boatJet' && !!lake.facts.Goal && !!lake.facts.Against && lake.facts.Best === 'Not flown yet'
             && gamer.pressed === 'gamer' && gamer.start === 'Start' && gamer.search === first.search;
 

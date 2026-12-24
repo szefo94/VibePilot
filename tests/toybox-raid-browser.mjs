@@ -124,7 +124,7 @@ async function bases() {
     await page.click('.base-choice [data-value="grove"]');
     const there = await page.evaluate(() => ({ url: location.search, on: document.querySelector('.base-choice [aria-pressed="true"]').dataset.value, best: document.querySelector('.brief-facts dd:last-of-type').textContent })); if (shots) { await wait(4000); await page.screenshot({ path: `${shots}/wybor-bazy.png` }); }
     check('menu: a camp is chosen on the page, with its own best result', !/from=/.test(there.url) && there.on === 'grove' && /92/.test(there.best), there);
-    await Promise.all([page.waitForURL(/toybox=raid.*from=grove.*autostart/), page.click('#start-menu [data-action="start"]')]); check('menu: Start flies from that camp', true); await page.context().close();
+    await Promise.all([page.waitForURL(/from=grove.*toybox=raid.*autostart/), page.click('#start-menu [data-action="start"]')]); check('menu: Start flies from that camp', true); await page.context().close();
     for (const [from, n, camp] of [['drums', 6, 1], ['grove', 3, 2]]) { const { page: p } = await open('', from), r = await p.evaluate(async () => { const { CAMPS } = await import('/src/toybox/rooms/raidMap.js'); const at = B.plane.position.clone(), c = B.raid().camp; return { n: B.T.list.length, points: B.T.list.reduce((k, s) => k + s.points, 0), camp: c, way: B.T.stage().way, far: Math.round(Math.hypot(at.x - CAMPS[c].at[0], at.z - CAMPS[c].at[1])) }; }); check(`from=${from}: that camp's first phase at once, 100 points for what is left`, r.n === n && r.camp === camp && r.points === 100 && !r.way && r.far < 800, r); await p.context().close(); }
 }
 

@@ -46,9 +46,9 @@ const debug = (page, fn, arg) => page.evaluate(`import('/src/toybox/index.js').t
 async function menu() {
     const page = await open('toybox=sandbox', { flying: false });
     await page.waitForSelector('.place-card');
-    const seen = await page.evaluate(() => ({ cards: [...document.querySelectorAll('.place-card')].map(b => [b.dataset.value, b.getAttribute('aria-pressed'), b.querySelector('.place-stars').textContent]), kind: document.querySelector('[data-action="map-kind"][aria-pressed="true"]').dataset.value,
+    const seen = await page.evaluate(() => ({ first: document.querySelector('.place-card').dataset.value, cards: [...document.querySelectorAll('.place-card:not([data-value="tale"])')].map(b => [b.dataset.value, b.getAttribute('aria-pressed'), b.querySelector('.place-stars').textContent]), kind: document.querySelector('[data-action="map-kind"][aria-pressed="true"]').dataset.value,
         difficulty: getComputedStyle(document.querySelector('.difficulty-toggle')).display, brief: document.querySelector('.brief-name').textContent, facts: [...document.querySelectorAll('.brief-facts dt')].map(dt => dt.textContent).join() }));
-    check('menu: every place, the page\'s one pressed, no stars yet', seen.cards.length === PLACES.length && seen.cards[1][1] === 'true' && seen.cards.every(c => c[2] === '☆☆☆') && seen.kind === 'toybox', seen);
+    check('menu: every place, the page\'s one pressed, no stars yet', seen.cards.length === PLACES.length && seen.cards[1][1] === 'true' && seen.cards.every(c => c[2] === '☆☆☆') && seen.kind === 'toybox' && seen.first === 'tale', seen);
     check('menu: no difficulty to choose, the brief is about the place', seen.difficulty === 'none' && seen.brief === 'Farm sandbox' && seen.facts === 'Goal,Against,You are in,Best', seen);
     const out = await page.evaluate(() => { const l = document.querySelector('.entry-list'), a = l.getBoundingClientRect(); return [...l.children].filter(c => { c.scrollIntoView({ inline: 'nearest', block: 'nearest' }); const r = c.getBoundingClientRect(); return r.top < a.top - 1 || r.bottom > a.bottom + 1 || r.left < a.left - 1 || r.right > a.right + 1 || r.left < 0 || r.right > innerWidth; }).map(c => c.dataset.value); });
     check('menu: every place can be brought onto the screen', !out.length, out);
