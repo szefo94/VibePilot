@@ -123,6 +123,8 @@ const TOY_GUN = {
     cork(t, k) { burst(t, 'bandpass', 1500 * k, 420 * k, 1.6, 0.16, 0.045); return sweep(t, 'sine', 640 * k, 210 * k, 0.045, 0.2, 0.08); },
     ray(t, k) { sweep(t, 'square', 1750 * k, 260 * k, 0.11, 0.045, 0.13); return sweep(t, 'triangle', 2300 * k, 330 * k, 0.12, 0.13, 0.14); },
     spit(t, k) { burst(t, 'lowpass', 1500 * k, 260 * k, 0.6, 0.24, 0.13); return sweep(t, 'sawtooth', 300 * k, 90 * k, 0.1, 0.06, 0.14); }, // a gob of cold fire
+    /** A mouthful of acid: a wet cough, and what bubbles after it. */
+    acid(t, k) { burst(t, 'bandpass', 620 * k, 1500 * k, 1.1, 0.26, 0.09); burst(t + 0.03, 'highpass', 3400 * k, 5200, 0.7, 0.05, 0.2); sweep(t + 0.05, 'sine', 210 * k, 520 * k, 0.05, 0.09, 0.07); return sweep(t + 0.1, 'sine', 260 * k, 700 * k, 0.045, 0.06, 0.13); },
     glass(t, k) { sweep(t, 'sine', 1320 * k, 880 * k, 0.07, 0.13, 0.1); return sweep(t + 0.028, 'triangle', 1980 * k, 990 * k, 0.07, 0.07, 0.1); },
 };
 export function _playToyGun(kind) { play(t => TOY_GUN[kind](t, fxRange(0.93, 1.07))); }
@@ -386,6 +388,40 @@ export function playThunder(vol = 1) {
 export function playWingbeat(vol = 1) {
     counted('wingbeat');
     play(t => { const k = fxRange(0.9, 1.1); sweep(t, 'sine', 92 * k, 44, 0.16, 0.1 * vol, 0.22); burst(t, 'bandpass', 240 * k, 620 * k, 0.7, 0.16 * vol, 0.24); return burst(t + 0.05, 'bandpass', 900 * k, 300, 0.8, 0.05 * vol, 0.2); });
+}
+/** What a beast's rider lets go of, and what comes of it (toybox/crafts/wyvern.js): nothing here has an engine or a fuse. */
+const BEAST = {
+    /** Acid on stone, wood or armour: it spits, sizzles and gives off a last bubble. */
+    sizzle(t, k, v) { burst(t, 'bandpass', 900 * k, 380, 1.2, 0.2 * v, 0.07); burst(t + 0.02, 'highpass', 5200 * k, 2600, 0.8, 0.13 * v, 0.55); return sweep(t + 0.12, 'sine', 300 * k, 820 * k, 0.05, 0.05 * v, 0.45); },
+    /** The beast heaves: a grunt from deep in the chest, and claws that let go of rock. */
+    heave(t, k, v) {
+        const o = ctx.createOscillator(), q = ctx.createBiquadFilter(), g = ctx.createGain(); o.type = 'sawtooth';
+        o.frequency.setValueAtTime(74 * k, t); o.frequency.linearRampToValueAtTime(112 * k, t + 0.1); o.frequency.exponentialRampToValueAtTime(52 * k, t + 0.42);
+        q.type = 'bandpass'; q.Q.value = 1.4; q.frequency.setValueAtTime(330, t); q.frequency.linearRampToValueAtTime(620, t + 0.12); q.frequency.linearRampToValueAtTime(260, t + 0.42);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5 * v, t + 0.05); g.gain.exponentialRampToValueAtTime(0.001, t + 0.45); o.connect(q); q.connect(g); g.connect(master); o.start(t); o.stop(t + 0.46);
+        burst(t, 'bandpass', 480, 700, 0.8, 0.12 * v, 0.35); burst(t + 0.1, 'bandpass', 1500 * k, 700, 1.6, 0.22 * v, 0.1); return burst(t + 0.2, 'bandpass', 1100 * k, 500, 1.8, 0.14 * v, 0.1);
+    },
+    /** A boulder comes down: the ground gives, the rock breaks, and the pieces roll. */
+    rockfall(t, k, v) {
+        sweep(t, 'sine', 88 * k, 27, 0.3, 0.75 * v, 0.6); burst(t, 'lowpass', 1300, 110, 0.7, 0.6 * v, 0.4); burst(t, 'bandpass', 2100 * k, 600, 0.9, 0.3 * v, 0.13); let last = null;
+        for (let i = 0; i < 9; i++) { const at = t + 0.12 + i * 0.075 + fxRange(0, 0.05), s = (1 - i / 11) * v; last = burst(at, 'bandpass', fxRange(700, 2200), 420, 2.4, 0.26 * s, 0.07); }
+        return last;
+    },
+    /** An arm goes over, and a long shaft cuts the air. */
+    hurl(t, k, v) { burst(t, 'bandpass', 380 * k, 900, 1, 0.16 * v, 0.12); burst(t + 0.06, 'bandpass', 900 * k, 3200 * k, 2.2, 0.3 * v, 0.2); return burst(t + 0.2, 'bandpass', 2900 * k, 1100, 3, 0.13 * v, 0.4); },
+    /** The point goes in, and the shaft hums. */
+    impale(t, k, v) { burst(t, 'bandpass', 1700 * k, 500, 1.3, 0.4 * v, 0.07); sweep(t, 'sine', 170 * k, 60, 0.07, 0.5 * v, 0.16); sweep(t + 0.02, 'triangle', 118 * k, 112 * k, 0.4, 0.16 * v, 0.42); return sweep(t + 0.02, 'triangle', 126 * k, 119 * k, 0.4, 0.13 * v, 0.42); },
+    /** Breath through a long throat, in or out. */
+    breath(t, k, v) { heldNoise(t, 0.75, v, 'bandpass', 340 * k, 620 * k, 1.3, 0.12); return heldNoise(t + 0.7, 0.95, v, 'bandpass', 560 * k, 210 * k, 1.1, 0.15); },
+    /** Claws and shoulder against stone. */
+    scrape(t, k, v) { burst(t, 'lowpass', 700, 120, 0.7, 0.45 * v, 0.2); return burst(t + 0.03, 'bandpass', 2600 * k, 1500 * k, 5, 0.3 * v, 0.28); },
+};
+let sizzled = 0;
+/** One of them, `dist` world units from the player. */
+export function playBeast(kind, dist = 0) {
+    if (dist > 900) return;
+    if (kind === 'sizzle') { const now = ctx?.currentTime ?? 0; if (now - sizzled < 0.07) return; sizzled = now; } // a mouthful is heard as a few
+    counted(`beast.${kind}`); play(t => BEAST[kind](t + dist / SOUND_SPEED, fxRange(0.92, 1.08), (1 - dist / 950) ** 2));
 }
 /** The shriek of the Ashen Rider: two voices that slide past each other, and a cold breath under them. */
 export function playShriek(vol = 1) {

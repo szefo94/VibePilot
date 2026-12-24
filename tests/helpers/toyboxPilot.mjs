@@ -10,7 +10,7 @@
 export async function flyMission({ limit = 600, skill = 1, only = 99 } = {}) {
     const [{ _toyboxDebug: T }, { simulate }, { state }, { plane }, { keys }, { solidWorld }, { tryDropBomb, tryFireMissile }, { losFrom }, { airUnits }, { aimAt }, { arcade }, { sight, vehicle }] = await Promise.all(
         ['toybox/index.js', 'game/simulation.js', 'state.js', 'player/plane.js', 'input.js', 'world/solidWorld.js', 'combat/weapons.js', 'sim/planeContact.js', 'entities/registry.js', 'player/arcade.js', 'player/flightMode.js', 'player/vehicle.js'].map(m => import(`/src/${m}`)));
-    const S = solidWorld().solids, V = THREE.Vector3, to = new V(), dir = new V(), probe = new V(), local = new V(), best = new V(), fwd = new V(), q = new THREE.Quaternion(), hit = {};
+    const S = solidWorld().solids, V = THREE.Vector3, to = new V(), dir = new V(), probe = new V(), local = new V(), best = new V(), fwd = new V(), q = new THREE.Quaternion(), hit = {}, gun = new V(), muzzle = new V();
     let seed = 7; const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
     const reasons = [], movers = T.map.movers ?? [], fighting = () => T.stage().fight?.() ?? false; // shoot at the goal, or fly through it?
     // How far the way is free along `d`, up to `reach` (walls, furniture, and the space the moving pieces sweep)
@@ -144,8 +144,8 @@ export async function flyMission({ limit = 600, skill = 1, only = 99 } = {}) {
                 const ahead = free(fwd, 260); // (it sees a wall in time to brake)
                 keys.throttleDown = off > 0.45 || ahead < 0.6; keys.throttleUp = !fight && off < 0.12 && ahead === 1 && dist > 200;
             } else { keys.throttleUp = state.speed < want; keys.throttleDown = state.speed > want + 0.06; }
-            // Fire along the nose at what is in front of it
-            const aimed = fight && target && target === g && fwd.angleTo(probe.subVectors(g, p)) < 0.05 + 22 / dist && dist < 420 && losFrom(S, p.x, p.y, p.z, fwd.x, fwd.y, fwd.z, g.x, g.y, g.z, 0);
+            // Fire along the nose, or where a beast looks (player/mount.js), at what is in front of it
+            sight(gun, muzzle); const aimed = fight && target && target === g && muzzle.angleTo(probe.subVectors(g, p)) < 0.05 + 22 / dist && dist < 420 && losFrom(S, p.x, p.y, p.z, muzzle.x, muzzle.y, muzzle.z, g.x, g.y, g.z, 0);
             keys.fire = aimed;
             if (T.stage().aimed?.()) tryDropBomb();
             if (aimed && --cool <= 0 && rnd() < skill * 0.5 && dist > 120) { tryFireMissile(); cool = 20; }

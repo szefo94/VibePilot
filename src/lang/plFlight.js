@@ -9,6 +9,11 @@ export const FLIGHT = {
     // Notifications of key Y
     'Arcade flight is for single-player': 'Latanie arcade działa tylko w grze solo', 'Flight: ARCADE': 'Latanie: ARCADE', 'Flight: CLASSIC': 'Latanie: KLASYCZNE',
     // The first-flight hint
+    // A beast that is ridden (player/mount.js)
+    '{0} climb, dive · {1} tight turn': '{0} w górę, w dół · {1} ciasny skręt', '{0} turn · {1} beat hard · {2} hover': '{0} skręt · {1} mocne machanie · {2} zawis',
+    'Mouse steers · click {0} · right-click {1}': 'Mysz steruje · klik: {0} · prawy klik: {1}',
+    'Climb / dive': 'Wznoszenie / nurkowanie', 'Throw it on its side: a tight turn': 'Połóż bestię na bok: ciasny skręt', 'A flat turn': 'Łagodny skręt', 'Beat the wings hard': 'Mocno machaj skrzydłami',
+    'Spread the wings: slow down, hover': 'Rozłóż skrzydła: zwolnij, zawiśnij', 'Point where to fly and spit': 'Wskaż, dokąd lecieć i pluć',
     '{0} yaw · {1} boost · {2} brake': '{0} odchylenie · {1} dopalacz · {2} hamulec', 'Esc pause · {0} all keys': 'Esc pauza · {0} wszystkie klawisze', 'Esc pause · {0} all keys · {1} flight model': 'Esc pauza · {0} klawisze · {1} model lotu',
     // The list of all keys
     'Hide': 'Ukryj', '{0} / LMB': '{0} / LPM', '{0} / RMB': '{0} / PPM',

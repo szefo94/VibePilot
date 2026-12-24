@@ -52,13 +52,13 @@ export const WHITEBELL = {
     sky: { dome: true, fogDensity: 0.00052, horizon: 0xa07a62, background: 0xa07a62, light: { fogDensity: 0.00052, zenith: 0x20232f, horizon: 0xb98a66, haze: 0x6d5a55, mountain: 0x3c3a44, cloud: 0x4a4650, clouds: 1.15, stars: 0, disc: 0xffd9a0, glow: 0xff9a4a, discSize: 0.9984, ambient: 0.34, hemi: [0xa0a6bc, 0x6a543e, 0.85], sun: [0xffcf9a, 1.3], sunDir: [-0.62, 0.36, 0.55] } },
     starts: [[0, 150, 430, Math.PI], [-650, 210, 180, 2.2], [650, 220, -60, -1.9]].map(([x, y, z, a]) => [x, F + y, z, a]),
     stages: [
-        { kind: 'beacons', points: 25, target: 60, why: 'They are calling for help. Fire does not put out fire, but the beat of your wings does: fly through the flames' },
+        { kind: 'beacons', points: 25, target: 65, why: 'They are calling for help. Fire does not put out fire, but the beat of your wings does: fly through the flames' },
         { extra: [
             { id: 'drums', kind: 'drums', points: 25, target: 40, step: 'Wake the war drums', why: 'The drummers have dozed off, and the ram is pulled to their beat' },
-            { id: 'banners', kind: 'banners', points: 25, target: 45, step: 'Burn the white banners', why: 'As long as they fly, the men at the trebuchets do not tire' },
+            { id: 'banners', kind: 'banners', points: 25, target: 55, step: 'Eat the white banners away', why: 'As long as they fly, the men at the trebuchets do not tire' },
         ] },
         { kind: 'ram', points: 35, target: 80, why: 'Two trolls, one tree trunk. See that they get there: without the ram the assault is over' },
-        { kind: 'boss', points: 40, target: 95, why: 'He built the city, and he still stands on the top of it. The alarm bell has woken him', boss: { kind: 'king', wait: { at: [KING.at[0], F + KING.at[1], KING.at[2]], r: 26, h: 134 } } },
+        { kind: 'boss', points: 40, target: 120, why: 'He built the city, and he still stands on the top of it. The alarm bell has woken him', boss: { kind: 'king', wait: { at: [KING.at[0], F + KING.at[1], KING.at[2]], r: 26, h: 134 } } },
     ],
     fightFrom: 230,
     toys: [[-250, 40, 520], [46, 234, -356], [0, 50, -764]].map(([x, y, z]) => [x, F + y, z]),

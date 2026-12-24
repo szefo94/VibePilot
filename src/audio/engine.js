@@ -21,7 +21,7 @@ onAudio(() => want([['turbine', 0], ['roar', 0], ['wind', 0]]));
  * and after the run; `feel`: { power: throttle 0…1.25, g: how hard the plane turns 0…1 } (player/exhaust.js);
  * the last one a craft's own voice beside the jet's (player/craft.js `engine`).
  */
-export function updateEngineSound(speedFraction, active, { power = 0.5, g = 0 } = {}, { turbine = 1, roar = 1, rate = 1 } = {}) {
+export function updateEngineSound(speedFraction, active, { power = 0.5, g = 0 } = {}, { turbine = 1, roar = 1, rate = 1, wind = 1 } = {}) {
     if (!audible('effects')) return;
     const now = ctx.currentTime;
     if (now < updateAt) return; // ~12 automation updates per second is plenty
@@ -36,6 +36,6 @@ export function updateEngineSound(speedFraction, active, { power = 0.5, g = 0 } 
     to(beds.turbine.src.playbackRate, rate * (0.62 + 0.42 * f + 0.1 * burn), 0.3); to(beds.turbine.filter.frequency, 1100 + 1700 * f, 0.3); to(beds.turbine.gain.gain, on * turbine * (0.02 + 0.014 * f), 0.25);
     to(beds.roar.filter.frequency, 260 + 330 * f, 0.25); to(beds.roar.gain.gain, on * roar * (0.1 + 0.07 * f), 0.25);
     to(beds.burner.gain.gain, on * roar * 0.2 * burn, 0.12);
-    to(beds.wind.src.playbackRate, 0.75 + 0.4 * f + 0.2 * g, 0.2); to(beds.wind.gain.gain, on * Math.min(0.2, 0.09 * Math.max(0, f - 0.45) + 0.13 * Math.max(0, g - 0.3) * Math.min(1, f)), 0.15);
+    to(beds.wind.src.playbackRate, 0.75 + 0.4 * f + 0.2 * g, 0.2); to(beds.wind.gain.gain, on * wind * Math.min(0.2, 0.09 * Math.max(0, f - 0.45) + 0.13 * Math.max(0, g - 0.3) * Math.min(1, f)), 0.15);
 }
 export const engineSoundStarted = () => !!beds;

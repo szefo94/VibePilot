@@ -358,6 +358,7 @@ canvas {
     gap: 8px;
 }
 
+.ammo-row.own .ammo-label { width: 62px; } /* a craft's or a vehicle's own names are longer */
 .ammo-label {
     width: 36px;
     color: var(--hud-amber);

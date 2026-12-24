@@ -7,6 +7,7 @@ import { _sv1 } from '../core/scratch.js';
 import { _playCollectCyan, _playCollectGreen, _playCollectYellow, _playPlayerHit } from '../audio.js';
 import { hpElement, scoreElement } from '../ui/dom.js';
 import { plane, planePartBoxes, planeSphereRadius } from '../player/plane.js';
+import { craft } from '../player/craft.js';
 import { vehicle } from '../player/vehicle.js';
 import { airUnits, bullets, collectibles, enemies, enemyBullets, groundUnits, markers, obstacles } from '../entities/registry.js';
 import { constellations, corridors } from '../entities/names.js';
@@ -68,6 +69,7 @@ const bulletDistSq = (b, c) => b.prevPosition ? segmentDistSq(b.prevPosition, b.
 
 // Return a player bullet to the pool
 export function removeBullet(b, index) {
+    if (!b.own && !vehicle()) craft.now?.hits?.gun?.(b.position);
     scene.remove(b); if (!b.own) _playerBulletPool.push(b); bullets.splice(index, 1);
 }
 
@@ -367,7 +369,8 @@ export function resolveCollisions() {
         if (sw) {
             const p0 = b.prevPosition ?? b.position;
             if (sw.solids.segment(p0.x, p0.y, p0.z, b.position.x, b.position.y, b.position.z, BULLET_SOLID_R, sw.now(), _shotHit) !== 0) {
-                createExplosion(_shotAt.set(_shotHit.px, _shotHit.py, _shotHit.pz), 0.3); // small impact spark on the surface
+                _shotAt.set(_shotHit.px, _shotHit.py, _shotHit.pz);
+                if (craft.now?.hits?.gun && !vehicle()) b.position.copy(_shotAt); else createExplosion(_shotAt, 0.3); // small impact spark on the surface
                 removeBullet(b, i);
                 continue;
             }
