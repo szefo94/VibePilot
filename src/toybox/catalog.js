@@ -5,6 +5,7 @@
  *   planOf(place)          what this page's flight there asks for: the place's own steps, or what was drawn (setPlan, by index.js)
  *   lastDraw(id), keepDraw(id, ids)   what was drawn there for the flight before
  *   placeOf(id)            the place of that id, else the first
+ *   baseOf(place, id), resultId(place, i)   a place with `bases` can be begun at any of them: which one it is, and what its results are kept under
  *   bestOf(id)             { stars, points, seconds, toys } of the best flight there, or null
  *   saveResult(id, r)      keep `r` where it beats the best: → { record, starsUp }
  *   totalStars()           stars earned over all places
@@ -40,8 +41,14 @@ export const PLACES = Object.freeze([
     { id: 'belfry', icon: '⛪', name: 'The church tower', hint: 'She is never late, and never early', steps: ['Shoo the pigeons out', 'Mend the clock', 'Beat Her Punctuality'] },
     { id: 'fair', icon: '🎡', name: 'The church fair', hint: 'By helicopter, before mass is over', steps: ['Catch the runaway balloons', 'Start the merry-go-round', 'Save the candy floss stall', 'Tame the Devil\'s Wheel'] },
     { id: 'whitebell', icon: '🐉', name: 'The siege of Whitebell', hint: 'For once, the wicked have to win', steps: ['Put out the beacons', 'Bring the ram to the gate', 'Topple the First King'] },
+    { id: 'raid', icon: '🌳', name: 'The raid under the World Tree', hint: 'Nine phases, three camps, one light', steps: ['Hold the tin gate', 'Save the banner', 'Thaw Frostislav', 'Free the drummers', 'Bring down the giants', 'Throw the Rocking Khan', 'Put out the roots', 'Free the fireflies', 'Stop Archimoth'],
+        bases: [{ id: 'tin', name: 'The tin soldiers\' camp', hint: 'The whole raid, from the first phase' }, { id: 'drums', name: 'The monkeys\' camp', hint: 'From the fourth phase on' }, { id: 'grove', name: 'The gnomes\' grove', hint: 'The last three phases, and Archimoth' }] },
 ]);
 export const placeOf = id => PLACES.find(p => p.id === id) ?? PLACES[0];
+/** Where in the place the flight begins: one of its `bases` (the page's `from`), as a number; 0, the first, is the whole mission. */
+export const baseOf = (place, id) => Math.max(0, (place.bases ?? []).findIndex(b => b.id === id));
+/** The name a result is kept under: a flight from a later base has a record of its own. */
+export const resultId = (place, base = 0) => (base ? `${place.id}.${place.bases[base].id}` : place.id);
 
 const KEY = 'vibepilot_toybox';
 const whole = (v, max) => (Number.isFinite(v) ? Math.max(0, Math.min(max, Math.round(v))) : 0);
@@ -51,11 +58,11 @@ function load() {
     let raw = null;
     try { raw = JSON.parse(storageGet(KEY) ?? 'null'); } catch { /* damaged: start again */ }
     const out = {};
-    for (const { id } of PLACES) { const r = clean(raw?.[id]); if (r?.stars) out[id] = r; }
+    for (const p of PLACES) for (let i = 0; i < (p.bases?.length ?? 1); i++) { const id = resultId(p, i), r = clean(raw?.[id]); if (r?.stars) out[id] = r; }
     return out;
 }
 export const bestOf = id => load()[id] ?? null;
-export const totalStars = () => Object.values(load()).reduce((n, r) => n + r.stars, 0);
+export const totalStars = () => { const all = load(); return PLACES.reduce((n, { id }) => n + (all[id]?.stars ?? 0), 0); }; // (whole missions only)
 
 export function saveResult(id, result) {
     const all = load(), old = all[id], r = clean(result);

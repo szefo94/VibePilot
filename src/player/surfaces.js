@@ -9,6 +9,7 @@ import { keys, _gpAxes } from '../input.js';
 import { state } from '../state.js';
 import { craft } from './craft.js';
 import { flightFeel } from './exhaust.js';
+import { wings } from './mountState.js';
 import { corePlaneComponents } from './plane.js';
 
 const [, wingR, wingL, tailR, tailL] = corePlaneComponents; // −X is the pilot's right
@@ -28,7 +29,7 @@ function setSweep(a) {
 }
 setSweep(0);
 
-const feel = { pitch: 0, roll: 0, yaw: 0, turn: 0, speed: 0, power: 0, brake: 0 }, unit = v => Math.max(-1, Math.min(1, v));
+const feel = { pitch: 0, roll: 0, yaw: 0, turn: 0, speed: 0, power: 0, brake: 0, wings }, unit = v => Math.max(-1, Math.min(1, v));
 /** Another craft moves parts of its own. */
 function moveCraft(c, dt, turn) {
     if (c.tips) { const [x, y, z] = c.tips; ownTipR.set(x, y, z); ownTipL.set(-x, y, z); }

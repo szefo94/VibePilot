@@ -99,6 +99,7 @@
     <link rel="modulepreload" href="src/core/meshkit.js">
     <link rel="modulepreload" href="src/entities/fighterModel.js">
     <link rel="modulepreload" href="src/player/wingTrails.js">
+    <link rel="modulepreload" href="src/player/mountState.js">
     <link rel="modulepreload" href="src/career/catalog.js">
     <link rel="modulepreload" href="src/entities/models.js">
     <link rel="modulepreload" href="src/effects/fire.js">
@@ -127,6 +128,7 @@
     <link rel="modulepreload" href="src/entities/bases.js">
     <link rel="modulepreload" href="src/entities/looks/aircraft.js">
     <link rel="modulepreload" href="src/entities/obstacles.js">
+    <link rel="modulepreload" href="src/player/mount.js">
     <link rel="modulepreload" href="src/controls/assist.js">
     <link rel="modulepreload" href="src/ui/touch.js">
     <link rel="modulepreload" href="src/controls/schema.js">
@@ -166,6 +168,7 @@
     <link rel="modulepreload" href="src/lang/plCafe.js">
     <link rel="modulepreload" href="src/lang/plAquarium.js">
     <link rel="modulepreload" href="src/lang/plFair.js">
+    <link rel="modulepreload" href="src/lang/plRaid.js">
     <link rel="modulepreload" href="src/lang/plRug.js">
     <link rel="modulepreload" href="src/lang/plSandbox.js">
     <link rel="modulepreload" href="src/lang/plToyshop.js">
@@ -219,6 +222,7 @@
     <link rel="modulepreload" href="src/audio/rugSongs.js">
     <link rel="modulepreload" href="src/audio/shopSongs.js">
     <link rel="modulepreload" href="src/audio/streamSong.js">
+    <link rel="modulepreload" href="src/audio/raidSong.js">
     <link rel="modulepreload" href="src/audio/waterSongs.js">
     <link rel="modulepreload" href="src/audio/aquariumSong.js">
     <link rel="modulepreload" href="src/audio/whitebellSong.js">
@@ -404,6 +408,8 @@
                 <button type="button" data-action="difficulty" data-value="normal">Normal</button>
                 <button type="button" data-action="difficulty" data-value="hard">Hard</button>
             </div>
+            <!-- A Toybox place with bases (the raid): where to begin -->
+            <div class="base-choice" role="group" aria-label="Where to begin" hidden><p class="menu-sub"></p><div class="mode-list"></div></div>
             <!-- Start sits right above Hangar and Settings in focus order (a pad moves Start → Hangar → Settings) -->
             <div class="menu-buttons menu-row start-go">
                 <button type="button" class="start-back" data-action="step" data-value="mode">◀ Mode</button>

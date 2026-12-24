@@ -13,7 +13,11 @@ import { shapeHits } from './hitShapes.js';
 import { igniteAirUnit } from '../effects/fire.js';
 import { gelLands, gelTrail, goesUnder, motorLights, napalmBurns, smokeTrail } from '../effects/ordnanceFx.js';
 import { fxRandom } from '../core/offSeed.js';
+import { craft } from '../player/craft.js';
+import { vehicle } from '../player/vehicle.js';
 const _bossAt = new THREE.Vector3();
+/** What a craft's own weapon does where it lands (player/craft.js `hits`), or null: it blows up. */
+const ownHit = weapon => (vehicle() ? null : craft.now?.hits?.[weapon] ?? null);
 const BOMB_ON_BOSS = 2; // a bomb that bursts on a boss's body hits it twice as hard: the reward for flying over it
 /** A live boss whose body (its hit shape) is within `r` of `p` — bombs and napalm strike bosses, not just the ground. */
 const bossAt = (p, r) => { const at = au => au.hp > 0 && !au.friendly && shapeHits(au.group, p, r); return airUnits.find(au => au.isBossPart && !au.noLock && at(au)) ?? airUnits.find(au => au.type === 'boss' && at(au)) ?? null; }; // an open part of it first
@@ -52,13 +56,14 @@ function addNapalmPatch(x, y, z, v) {
 
 export function updateProjectiles(dt) {
     const sw = solidWorld(); // null on the islands: every room branch below is skipped there
+    const edge = sw ? Infinity : MAP_BOUNDARY; // (a room has walls or hills of its own, and may be longer than the islands)
     // Player bullets
     for (let i = bullets.length - 1; i >= 0; i--) {
         const b = bullets[i];
         (b.prevPosition || (b.prevPosition = new THREE.Vector3())).copy(b.position); // swept collision segment start
         b.position.addScaledVector(b.velocity, dt); b.life -= dt;
         goesUnder(b); // dust or a spout where it goes in (visual: what it can hit is combat/collision.js's business)
-        if (b.life <= 0 || Math.abs(b.position.x) > MAP_BOUNDARY || Math.abs(b.position.z) > MAP_BOUNDARY) {
+        if (b.life <= 0 || Math.abs(b.position.x) > edge || Math.abs(b.position.z) > edge) {
             scene.remove(b); _playerBulletPool.push(b); bullets.splice(i, 1);
         }
     }
@@ -70,7 +75,7 @@ export function updateProjectiles(dt) {
         if (b.velocity.lengthSq() > 0.001) b.quaternion.setFromUnitVectors(_sv1.set(0, 0, 1), _sv2.copy(b.velocity).normalize());
         const onBoss = bossAt(b.position, b.userData.collisionRadius + 1.5); // a bomb that strikes a boss bursts on it
         if (onBoss || b.position.y <= surfaceAt(b.position) + b.userData.collisionRadius || (sw && roomHit(sw, b.prevPosition, b.position, b.userData.collisionRadius))) {
-            createExplosion(b.position, 1.4, 'bomb'); // weapon-sized blast
+            if (ownHit('bomb')) ownHit('bomb')(b.position); else createExplosion(b.position, 1.4, 'bomb'); // weapon-sized blast
             const R = b.userData.aoERadius, hits = beginHits('bomb'), rSq = R * R;
             for (const gu of groundUnits) if (groundUnitWorldPos(gu).distanceToSquared(b.position) < rSq) hits.damage(gu, b.userData.damage);
             // Air units by their centre; a boss (or, in multiplayer, the host's boss as the others see it) by its body, so a blast at its feet or on its back reaches it
@@ -91,11 +96,12 @@ export function updateProjectiles(dt) {
         if (m.dropPhase > 0) {
             // Drop phase — fall downward, no homing, slow speed
             m.dropPhase -= dt;
-            m.velocity.y -= 0.045 * dt; // pull down
-            m.scale.setScalar(Math.min(1, 1 - (1 - LAUNCH_SCALE) * m.dropPhase / MISSILE_DROP_PHASE));
+            if (!m.userData.thrown) m.velocity.y -= 0.045 * dt; // pull down
+            if (!m.userData.thrown) m.scale.setScalar(Math.min(1, 1 - (1 - LAUNCH_SCALE) * m.dropPhase / MISSILE_DROP_PHASE));
         } else {
             const flame = m.userData.flame;
-            if (!flame.visible) { flame.visible = true; m.scale.setScalar(1); motorLights(m.position, _sv2.copy(m.velocity).normalize()); }
+            if (m.userData.thrown) m.userData.thrown.trail?.(m.position); // no motor
+            else if (!flame.visible) { flame.visible = true; m.scale.setScalar(1); motorLights(m.position, _sv2.copy(m.velocity).normalize()); }
             flame.scale.set(1, 2.6 + 1.2 * fxRandom(), 1);
             // Cruise phase — speed ramp + homing
             m.speed = Math.min(MISSILE_FINAL_SPEED, m.speed + MISSILE_ACCEL * dt);
@@ -118,8 +124,8 @@ export function updateProjectiles(dt) {
         m.life -= dt;
         _sv2.copy(m.velocity).normalize();
         if (_sv2.length() > 0.001) m.quaternion.setFromUnitVectors(_up3, _sv2);
-        if (m.dropPhase <= 0) smokeTrail(m, _sv1.copy(m.position).addScaledVector(_sv2, -3.2)); // from the nozzle
-        const expired = m.life <= 0 || Math.abs(m.position.x) > MAP_BOUNDARY || Math.abs(m.position.z) > MAP_BOUNDARY;
+        if (m.dropPhase <= 0 && !m.userData.thrown) smokeTrail(m, _sv1.copy(m.position).addScaledVector(_sv2, -3.2)); // from the nozzle
+        const expired = m.life <= 0 || Math.abs(m.position.x) > edge || Math.abs(m.position.z) > edge;
         const groundHit = m.position.y <= surfaceAt(m.position) + 3 || (sw && roomHit(sw, m.prevPosition, m.position, MISSILE_SOLID_R)); // furniture bursts it like the ground
         // Collision check vs ground, air, enemies — remember the directly struck entity
         let struck = null;
@@ -139,7 +145,7 @@ export function updateProjectiles(dt) {
                 // their centre), others when their collision surface lies within missileAoERadius.
                 // Deaths are applied after all scans — removal mutates the arrays being scanned.
                 const dmg = Math.round(missileDamage * state.playerDamageMultiplier);
-                createExplosion(m.position, 1.8);
+                if (m.userData.thrown && ownHit('missile')) ownHit('missile')(m.position); else createExplosion(m.position, 1.8);
                 const inBlast = (pos, radius) => m.position.distanceTo(pos) - radius < missileAoERadius;
                 const hits = beginHits('missile');
                 for (const gu of groundUnits) if (gu === struck || inBlast(groundUnitWorldPos(gu), gu.userData.collisionRadius || 0)) hits.damage(gu, dmg);
@@ -201,7 +207,7 @@ export function updateProjectiles(dt) {
         const b = enemyBullets[i];
         b.position.addScaledVector(b.velocity, dt); b.life -= dt;
         goesUnder(b);
-        if (b.life <= 0 || b.position.y < groundLevel || Math.abs(b.position.x) > MAP_BOUNDARY || Math.abs(b.position.z) > MAP_BOUNDARY) {
+        if (b.life <= 0 || b.position.y < groundLevel || Math.abs(b.position.x) > edge || Math.abs(b.position.z) > edge) {
             scene.remove(b); _enemyBulletPool.push(b); enemyBullets.splice(i, 1);
         }
     }

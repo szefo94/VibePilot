@@ -17,6 +17,7 @@ import { BELFRY } from './plBelfry.js';
 import { CAFE } from './plCafe.js';
 import { AQUARIUM } from './plAquarium.js';
 import { FAIR } from './plFair.js';
+import { RAID } from './plRaid.js';
 import { RUG } from './plRug.js';
 import { SANDBOX } from './plSandbox.js';
 import { TOYSHOP } from './plToyshop.js';
@@ -24,4 +25,4 @@ import { STREAM } from './plStream.js';
 import { WATER } from './plWater.js';
 import { WHITEBELL } from './plWhitebell.js';
 
-export const PL = Object.freeze({ ...NAMES, ...STORY, ...TOYBOX, ...SPACE, ...TOYBOX_POOL, ...WATER, ...STREAM, ...CHRISTMAS, ...BELFRY, ...CAFE, ...FAIR, ...RUG, ...BARN, ...SANDBOX, ...TOYSHOP, ...AQUARIUM, ...WHITEBELL, ...GAME, ...MENUS, ...FLIGHT, ...FEEDBACK });
+export const PL = Object.freeze({ ...NAMES, ...STORY, ...TOYBOX, ...SPACE, ...TOYBOX_POOL, ...WATER, ...STREAM, ...CHRISTMAS, ...BELFRY, ...CAFE, ...FAIR, ...RUG, ...BARN, ...SANDBOX, ...TOYSHOP, ...AQUARIUM, ...WHITEBELL, ...RAID, ...GAME, ...MENUS, ...FLIGHT, ...FEEDBACK });

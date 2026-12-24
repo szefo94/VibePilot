@@ -10,7 +10,7 @@
 export async function flyMission({ limit = 600, skill = 1, only = 99 } = {}) {
     const [{ _toyboxDebug: T }, { simulate }, { state }, { plane }, { keys }, { solidWorld }, { tryDropBomb, tryFireMissile }, { losFrom }, { airUnits }, { aimAt }, { arcade }, { sight, vehicle }] = await Promise.all(
         ['toybox/index.js', 'game/simulation.js', 'state.js', 'player/plane.js', 'input.js', 'world/solidWorld.js', 'combat/weapons.js', 'sim/planeContact.js', 'entities/registry.js', 'player/arcade.js', 'player/flightMode.js', 'player/vehicle.js'].map(m => import(`/src/${m}`)));
-    const S = solidWorld().solids, V = THREE.Vector3, to = new V(), dir = new V(), probe = new V(), local = new V(), best = new V(), fwd = new V(), q = new THREE.Quaternion(), hit = {};
+    const S = solidWorld().solids, V = THREE.Vector3, to = new V(), dir = new V(), probe = new V(), local = new V(), best = new V(), fwd = new V(), q = new THREE.Quaternion(), hit = {}, gun = new V(), muzzle = new V();
     let seed = 7; const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
     const reasons = [], movers = T.map.movers ?? [], fighting = () => T.stage().fight?.() ?? false; // shoot at the goal, or fly through it?
     // How far the way is free along `d`, up to `reach` (walls, furniture, and the space the moving pieces sweep)
@@ -38,7 +38,9 @@ export async function flyMission({ limit = 600, skill = 1, only = 99 } = {}) {
     const hubs = T.map.starts.slice(1).map(([x, y, z]) => new V(x, Math.max(y, T.map.arena.floor + 320), z)); hubs.push(hubs.reduce((a, h) => a.add(h), new V()).divideScalar(hubs.length), new V(0, hubs[0].y, 40), new V(-hubs[0].x * 0.5, hubs[0].y, -hubs[0].z * 0.5));
     const over = h => (T.run.room.hazards?.() ?? []).some(o => Math.hypot(h.x - o.x, h.z - o.z) < o.r + 90); // (right above such a thing there is no way down)
     const flank = new V(), round = new V(); let partly = false; // where to come from for the boss's part in hand
-    let hub = 0, now = 0;
+    let hub = 0, now = 0, base = T.map.starts;
+    /** Where a stage has starts of its own (the raid's three camps), the open middle moves with it. */
+    const moved = () => { const s = T.map.raid && T.stage()?.starts; if (!s || s === base) return; base = s; hubs.splice(0, hubs.length, ...s.map(([x, y, z]) => new V(x, y + 60, z))); hub = 0; };
     /** `g` on the unit `u`, moved to where it will be when a bullet gets there (u's way since the last look). */
     const was = new Map(), led = (u, g) => {
         const w = was.get(u) ?? { at: u.group.position.clone(), n: now, v: new V() }, dn = now - w.n;
@@ -54,7 +56,8 @@ export async function flyMission({ limit = 600, skill = 1, only = 99 } = {}) {
             partly = part || high; if (!part) out.set(c.x, 0, c.z); if (u.blip.label === 'The cuckoo') out.set(0, 0, -1); // (her clock hangs on the end wall)
             if (u.blip.label === 'The First King') out.set(0, 0, 1); // (the open field is before him)
             out.normalize(); const p = plane.position, open = !part || (p.x - c.x) * out.x + (p.z - c.z) * out.z > 0.35 * Math.hypot(p.x - c.x, p.z - c.z), steep = !high || p.y - g.y > 0.27 * p.distanceTo(g);
-            round.copy(g).addScaledVector(out, 330); round.y = T.map.arena.floor + (part ? 170 : Math.max(230, T.map.fightFrom ?? 0)); if (high) { round.copy(g).add(probe.set(p.x > c.x ? 230 : -230, 190, p.z > c.z ? 200 : -200)); }
+            round.copy(g).addScaledVector(out, 330); round.y = T.map.arena.floor + (part ? 170 : Math.max(230, T.map.fightFrom ?? 0)); if (T.map.raid && !part && !sees(g) && S.segment(round.x, round.y, round.z, g.x, g.y, g.z, 11, 0, hit) !== 0) { round.x = 2 * g.x - round.x; round.z = 2 * g.z - round.z; } // (something stands behind him: from the other side)
+            if (high) { round.copy(g).add(probe.set(p.x > c.x ? 230 : -230, 190, p.z > c.z ? 200 : -200)); }
             for (const k of ['x', 'z']) { const [lo, hi] = [T.map.arena.room.min, T.map.arena.room.max].map(v => v[k === 'x' ? 0 : 2]), m = T.map.arena.edge ? 220 : 60; round[k] = Math.max(lo + m, Math.min(hi - m, round[k])); }
             return !open || !steep || !sees(g) ? null : T.boss().trigger?.() ? g : led(u, g);
         }
@@ -100,6 +103,7 @@ export async function flyMission({ limit = 600, skill = 1, only = 99 } = {}) {
         wasDown = false;
         if (vehicle()) { driven = true; helm(n); simulate(1); continue; }
         if (driven) { driven = false; letGo(); }
+        moved();
         const p = plane.position, fight = fighting();
         if (n % (skill > 0.6 ? 3 : 8) === 0) {
             fwd.set(0, 0, 1).applyQuaternion(plane.quaternion);
@@ -140,8 +144,8 @@ export async function flyMission({ limit = 600, skill = 1, only = 99 } = {}) {
                 const ahead = free(fwd, 260); // (it sees a wall in time to brake)
                 keys.throttleDown = off > 0.45 || ahead < 0.6; keys.throttleUp = !fight && off < 0.12 && ahead === 1 && dist > 200;
             } else { keys.throttleUp = state.speed < want; keys.throttleDown = state.speed > want + 0.06; }
-            // Fire along the nose at what is in front of it
-            const aimed = fight && target && target === g && fwd.angleTo(probe.subVectors(g, p)) < 0.05 + 22 / dist && dist < 420 && losFrom(S, p.x, p.y, p.z, fwd.x, fwd.y, fwd.z, g.x, g.y, g.z, 0);
+            // Fire along the nose, or where a beast looks (player/mount.js), at what is in front of it
+            sight(gun, muzzle); const aimed = fight && target && target === g && muzzle.angleTo(probe.subVectors(g, p)) < 0.05 + 22 / dist && dist < 420 && losFrom(S, p.x, p.y, p.z, muzzle.x, muzzle.y, muzzle.z, g.x, g.y, g.z, 0);
             keys.fire = aimed;
             if (T.stage().aimed?.()) tryDropBomb();
             if (aimed && --cool <= 0 && rnd() < skill * 0.5 && dist > 120) { tryFireMissile(); cool = 20; }

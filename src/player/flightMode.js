@@ -6,6 +6,7 @@ import { bulletSpeed, maxSpeed } from '../config.js';
 import { CRUISE } from '../controls/assist.js';
 import { setSetting, settings } from '../core/settings.js';
 import { state } from '../state.js';
+import { craft } from './craft.js';
 
 /** Speeds in world units and rates in radians, per 60 fps frame. */
 export const ARCADE = Object.freeze({
@@ -31,12 +32,14 @@ const params = new URLSearchParams(globalThis.location?.search ?? '');
 export const ONLINE = params.has('mp');
 /** The setting that chooses the model on this page: the Toybox and the islands each keep their own. */
 export const FLIGHT_SETTING = params.has('toybox') ? 'flightToybox' : 'flightIslands';
-/** Is arcade flight in force? */
-export const arcade = () => !ONLINE && settings[FLIGHT_SETTING] === 'arcade';
+/** Is it a beast that is ridden (player/mount.js)? It has one way to fly, whatever the setting says. */
+export const mounted = () => !ONLINE && !!craft.now?.flight;
+/** Does the pilot steer as in arcade flight: the mouse's movement moves an aim, the speed keeps itself? A beast is steered that way, too. */
+export const arcade = () => !ONLINE && (mounted() || settings[FLIGHT_SETTING] === 'arcade');
 /** Switch between the two flight models here, and keep the choice → is it arcade now? */
 export function toggleArcade() { setSetting(FLIGHT_SETTING, arcade() ? 'classic' : 'arcade'); return arcade(); }
 
-/** The top speed an automatic throttle reckons with: it holds CRUISE of it (controls/assist.js). */
-export const throttleTop = () => (arcade() ? ARCADE.cruise / CRUISE : maxSpeed);
+/** The top speed an automatic throttle reckons with: it holds CRUISE of it (controls/assist.js). A beast needs none (NaN): on a brake it would hover. */
+export const throttleTop = () => (mounted() ? NaN : arcade() ? ARCADE.cruise / CRUISE : maxSpeed);
 /** How fast a bullet leaves: in a boost the plane must not catch up with its own. */
 export const muzzleSpeed = () => (arcade() ? Math.max(bulletSpeed, state.speed + 1.2) : bulletSpeed);

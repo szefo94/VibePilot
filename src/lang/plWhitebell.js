@@ -4,17 +4,17 @@ export const WHITEBELL = {
     'Put out the beacons': 'Zgaś ognie sygnałowe', 'Bring the ram to the gate': 'Doprowadź taran pod bramę', 'Topple the First King': 'Obal Pierwszego Króla',
     'They are calling for help. Fire does not put out fire, but the beat of your wings does: fly through the flames': 'Wzywają pomocy. Ogień ognia nie zgasi, ale podmuch twoich skrzydeł tak: przeleć przez płomienie',
     'Wake the war drums': 'Obudź bębny wojenne', 'The drummers have dozed off, and the ram is pulled to their beat': 'Dobosze przysnęli, a taran idzie w rytm ich bębnów',
-    'Burn the white banners': 'Spal białe chorągwie', 'As long as they fly, the men at the trebuchets do not tire': 'Dopóki powiewają, ludzie przy trebuszach nie znają zmęczenia',
+    'Eat the white banners away': 'Przeżryj kwasem białe chorągwie', 'As long as they fly, the men at the trebuchets do not tire': 'Dopóki powiewają, ludzie przy trebuszach nie znają zmęczenia',
     'Two trolls, one tree trunk. See that they get there: without the ram the assault is over': 'Dwa trolle i jeden pień. Dopilnuj, by dotarły: bez tarana nie będzie szturmu',
     'He built the city, and he still stands on the top of it. The alarm bell has woken him': 'Zbudował to miasto i wciąż stoi na jego szczycie. Obudził go dzwon na trwogę',
-    'SHRIEK': 'WRZASK', 'shriek': 'wrzask', 'Shriek: whoever is near loses his nerve': 'Wrzask: kto jest blisko, traci odwagę',
+    'ACID': 'KWAS', 'SPEAR': 'WŁÓCZNIA', 'BOULDER': 'GŁAZ', 'SHRIEK': 'WRZASK', 'shriek': 'wrzask', 'Shriek: whoever is near loses his nerve': 'Wrzask: kto jest blisko, traci odwagę',
     // Beacons
     'beacon': 'ogień', 'Out!': 'Zgaszony!', 'The hills are dark': 'Wzgórza pogrążyły się w mroku', 'One light less that anybody could see': 'O jedno światło mniej, które ktoś mógłby zobaczyć', 'Nobody will come now, or not many': 'Teraz nikt nie przybędzie, a przynajmniej niewielu',
     'A torch-bearer!': 'Jeździec z pochodnią!', 'He carries the fire on to the next beacon. Stop him, or put that one out, too': 'Wiezie ogień do następnego stosu. Zatrzymaj go albo zgaś i tamten', 'And one from the postern': 'I drugi, z bocznej furty', 'To the beacon in the east': 'Do stosu na wschodzie',
     'Fly THROUGH the flames of the beacon: your wings beat them out': 'Przeleć PRZEZ płomienie stosu: zgaszą je twoje skrzydła', 'The rider with the torch: shoot him, or SHRIEK and his horse shies': 'Jeździec z pochodnią: strzelaj albo użyj WRZASKU, a koń się spłoszy', 'Look out for the next torch-bearer': 'Wypatruj następnego jeźdźca z pochodnią',
     // Drums and banners
     'drum': 'bęben', 'Boom. Boom. Boom.': 'Bum. Bum. Bum.', 'Now the trolls pull a third faster': 'Teraz trolle ciągną o jedną trzecią szybciej', 'Sweep low over the great drums, or spit at them: the drummers will wake': 'Przeleć nisko nad wielkimi bębnami albo plunij w nie ogniem: dobosze się obudzą',
-    'White banner': 'Biała chorągiew', 'The walls are bare': 'Mury są nagie', 'The men at the trebuchets hang their heads': 'Ludzie przy trebuszach zwiesili głowy', 'Burn the four white banners on the walls': 'Spal cztery białe chorągwie na murach',
+    'White banner': 'Biała chorągiew', 'The walls are bare': 'Mury są nagie', 'The men at the trebuchets hang their heads': 'Ludzie przy trebuszach zwiesili głowy', 'Spit acid on the four white banners on the walls': 'Opluj kwasem cztery białe chorągwie na murach',
     // The ram
     'chain': 'łańcuch', 'The bridge is down': 'Most opuszczony', 'On with the ram!': 'Taran naprzód!', 'One chain is off': 'Jeden łańcuch zerwany', 'The other wheel, on the other tower': 'Teraz drugie koło, na drugiej wieży',
     'A sally!': 'Wypad!', 'Knights from the posterns, with their lances at the trolls': 'Rycerze z bocznych furt, z kopiami na trolle', 'The ram is matchwood': 'Taran poszedł w drzazgi', 'And the trolls have gone home': 'A trolle wróciły do domu', 'The ram is burning!': 'Taran płonie!', 'Silence whoever is hitting it': 'Ucisz tych, którzy go ostrzeliwują',

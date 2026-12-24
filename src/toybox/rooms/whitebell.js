@@ -12,7 +12,7 @@ import { _playCollectCyan, playGreatBell, playThud } from '../../audio.js';
 import { groundLevel } from '../../config.js';
 import { tr } from '../../core/i18n.js';
 import { scene } from '../../core/scene.js';
-import { FIRE } from '../../effects/particles.js';
+import { PUFF } from '../../effects/particles.js';
 import { onHook } from '../../game/hooks.js';
 import { plane } from '../../player/plane.js';
 import { wyvern } from '../crafts/wyvern.js';
@@ -59,8 +59,8 @@ function drums(stage, { run }) {
 function banners(stage, { run }) {
     const battle = battleOf(run), units = battle.banners.map(b => makeUnit({ group: b.g, name: 'White banner', hp: 40, color: '#ffffff', labelY: 8, radius: 20, think() {} })), guards = [-1, 1].map(s => spawnBallista(battle, [s * GATE.side, GATE.high, GATE.z]));
     return {
-        step() { units.forEach((u, i) => { const b = battle.banners[i]; if (u.hp > 0 || b.burnt) return; b.burnt = true; for (let k = 0; k < 5; k++) burst(V([b.at.x, b.at.y - F - 4 - k * 7, b.at.z]), 7, { kind: FIRE, v: 14, up: 20, s0: 7, s1: 1.5, life: 1.1 }); if (units.every(o => o.hp <= 0)) { battle.weary = true; banner('The walls are bare', 'The men at the trebuchets hang their heads'); } }); },
-        units: () => alive(units), up: -18, fight: () => true, done: () => !alive(units).length, count: () => `${4 - alive(units).length}/4`, goal: () => { const at = nearest(alive(units)); return at && V([at.x, at.y - F - 18, at.z]); }, note: () => 'Burn the four white banners on the walls', end() { clear(guards); },
+        step() { units.forEach((u, i) => { const b = battle.banners[i]; if (u.hp > 0 || b.burnt) return; b.burnt = true; for (let k = 0; k < 5; k++) burst(V([b.at.x, b.at.y - F - 4 - k * 7, b.at.z]), 7, { kind: PUFF, color: [0.62, 0.78, 0.3], a: 0.6, v: 14, up: 20, s0: 3, s1: 9, life: 1.4 }); if (units.every(o => o.hp <= 0)) { battle.weary = true; banner('The walls are bare', 'The men at the trebuchets hang their heads'); } }); },
+        units: () => alive(units), up: -18, fight: () => true, done: () => !alive(units).length, count: () => `${4 - alive(units).length}/4`, goal: () => { const at = nearest(alive(units)); return at && V([at.x, at.y - F - 18, at.z]); }, note: () => 'Spit acid on the four white banners on the walls', end() { clear(guards); },
     };
 }
 

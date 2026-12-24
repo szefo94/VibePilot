@@ -31,6 +31,7 @@ export const ROOMS = {
     stream: () => import('./rooms/stream.js'),
     christmas: () => import('./rooms/christmas.js'),
     toyshop: () => import('./rooms/toyshop.js'),
+    raid: () => import('./rooms/raid.js'),
     cafe: () => import('./rooms/cafe.js'),
     aquarium: () => import('./rooms/aquarium.js'),
     belfry: () => import('./rooms/belfry.js'),

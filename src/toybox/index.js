@@ -9,6 +9,8 @@
  *   lose(title, sub, reset): lost; reset() is called in the dark to set the stage back }. A stage with `starts` of its own, a
  *   getter, says where the player comes back to; else those of its data or the map's.
  *
+ * ?from=<base> begins a place that has bases (the raid) at one of them, and everything after it follows.
+ *
  * ?draw=classic flies the first of every alternative and nothing extra, ?draw=<id>,<id> the ones named; a page with a ?seed is
  * classic unless ?draw says otherwise, so that it is the same every time.
  *
@@ -35,7 +37,7 @@ import { respawnPlayer } from '../game/respawn.js';
 import { setRules } from '../game/rules.js';
 import { offBackGuard, onGameOver } from '../game/session.js';
 import { _gameOverPos } from '../player/camera.js';
-import { ARCADE_PACE, arcade } from '../player/flightMode.js';
+import { ARCADE_PACE, arcade, mounted } from '../player/flightMode.js';
 import { flyCraft } from '../player/flyCraft.js';
 import { plane } from '../player/plane.js';
 import { board, vehicle } from '../player/vehicle.js';
@@ -43,7 +45,7 @@ import { VEHICLES } from '../player/vehicles/index.js';
 import { hideMapPicker } from '../ui/mapPicker.js';
 import { captureBaseline, enterRoom, snapshotWorld } from '../world/bedroom/index.js';
 import { solidWorld } from '../world/solidWorld.js';
-import { PLACES, keepDraw, lastDraw, placeOf, saveResult, setPlan } from './catalog.js';
+import { PLACES, baseOf, keepDraw, lastDraw, placeOf, resultId, saveResult, setPlan } from './catalog.js';
 import { capsOf, drawStages } from './draw.js';
 import { banner, clock, hideHud, pointAt, showResults, updateHud } from './hud.js';
 import { MAPS } from './places.js';
@@ -59,6 +61,8 @@ import { standBy } from './waiting.js';
 
 const PARAMS = new URLSearchParams(location.search), PLACE = placeOf(PARAMS.get('toybox'));
 const ROOM = ROOMS[PLACE.id] ? (await ROOMS[PLACE.id]()).default : { map: MAPS[PLACE.id] }, MAP = ROOM.map;
+/** ?from=<base>: a mission with bases (catalog.js) begun at a later one, and flown from there to its end. The stages before it are left out; the 100 points and the time are those of the rest. */
+const BASE = baseOf(PLACE, PARAMS.get('from')), at = entry => (entry.from ?? entry.extra ?? [entry])[0].camp ?? 0, FROM = BASE ? Math.max(0, MAP.stages.findIndex(e => at(e) >= BASE)) : 0;
 const RESPAWN_S = 1.5, GRACE_S = 2.5, END_S = 1.8, LOST_S = 3.4;
 const PICK_TOY = 22;
 const CYAN = [0.4, 0.85, 1];
@@ -71,7 +75,9 @@ if (ROOM.skin) (await import('./skins/index.js')).wear(ROOM.skin); // menus and 
 for (const k of ['flare', 'napalm']) { state[`${k}MaxAmmo`] = 0; state[`${k}Ammo`] = 0; }
 
 const WANT = PARAMS.get('draw') ?? (PARAMS.has('seed') ? 'classic' : null);
-const LIST = drawStages(MAP, PLACE.steps, { want: WANT === null || WANT === 'classic' ? WANT : WANT.split(','), last: lastDraw(PLACE.id) }), CAPS = capsOf(LIST, MAP.caps), kinds = { ...STAGES, ...TASKS, ...ROOM.stages };
+const LIST = drawStages(FROM ? { ...MAP, stages: MAP.stages.slice(FROM) } : MAP, PLACE.steps.slice(FROM), { want: WANT === null || WANT === 'classic' ? WANT : WANT.split(','), last: lastDraw(PLACE.id) });
+if (FROM) LIST[0].target -= LIST[0].way ?? 0; // (the flight there from the base before is not flown)
+const SHARE = LIST.reduce((n, s) => n + s.target, 0) / (FROM ? drawStages(MAP, PLACE.steps, { want: 'classic' }).reduce((n, s) => n + s.target, 0) : 1), CAPS = capsOf(LIST, FROM ? { soft: Math.round(MAP.caps.soft * SHARE), last: Math.round(MAP.caps.last * SHARE) } : MAP.caps), kinds = { ...STAGES, ...TASKS, ...ROOM.stages };
 setPlan(LIST.map(s => s.step));
 const RIDES = Object.fromEntries(await Promise.all([...new Set([MAP, ...LIST].flatMap(m => [m.vehicle, ...m.rides ?? []]).filter(Boolean))].map(async id => [id, (await VEHICLES[id]()).default])));
 
@@ -139,7 +145,7 @@ function begin(i, there = false) {
     run.task = i; starsAt = null; stage = null;
     change(RIDES[LIST[i].vehicle === undefined ? MAP.vehicle : LIST[i].vehicle] ?? null);
     stage = kinds[LIST[i].kind](LIST[i], { map: MAP, run, extra: ROOM, ride: id => change(RIDES[id] ?? null), lose });
-    if (stage.boss) setRemoteBossStatus(stage.boss.status);
+    setRemoteBossStatus(() => stage.boss?.status() ?? null); // (some come later in their stage)
     banner(tr`${i + 1}. ${LIST[i].step}`, LIST[i].why ?? '');
 }
 function finishTask(skipped = false) {
@@ -174,7 +180,7 @@ onHook('step', dt => {
     if (run.done) { if (run.ending > 0 && (run.ending -= s) <= 0) end(); return; }
     if (run.lost) { state._graceTimer = GRACE_S; stepLost(s); return; }
     run.times[run.task] += s;
-    run.quickRate = arcade() && !vehicle() ? 1 / ARCADE_PACE - 1 : 0; run.quick[run.task] += s * run.quickRate; // score.js
+    run.quickRate = arcade() && !mounted() && !vehicle() ? 1 / ARCADE_PACE - 1 : 0; run.quick[run.task] += s * run.quickRate; // score.js
     ROOM.step?.(dt, s, run);
     if (state._playerDown) { if ((run.down -= s) <= 0) place(_gameOverPos); }
     else {
@@ -211,13 +217,13 @@ onHook('feedback', facts => {
     if (boss) facts.boss = `${boss.name}, ${Math.max(0, Math.round(boss.hp))} hp`;
     facts.time = `${clock(seconds())} · stage ${clock(run.times[run.task])} · crashes ${run.crashes} · stages lost ${run.losses}${run.done ? ' · mission over' : ''}`;
     facts.player = facts.player.replace(/ · score.*/, ''); facts.mode = '';
-    facts.page += ids.length ? `&draw=${ids.join()}` : '';
+    facts.page += BASE && !/[?&]from=/.test(facts.page) ? `&from=${PLACE.bases[BASE].id}` : ''; facts.page += ids.length ? `&draw=${ids.join()}` : '';
 });
 
 /** The mission is over: the results, over the place the plane hangs in. */
 function end() {
     const r = result(), i = PLACES.indexOf(PLACE), next = PLACES[i + 1] ?? null;
-    const { record } = saveResult(PLACE.id, { ...r, toys: run.toys });
+    const { record } = saveResult(resultId(PLACE, BASE), { ...r, toys: run.toys });
     _gameOverPos.copy(plane.position); state._goOrbitYaw = plane.rotation.y + Math.PI; state._goOrbitPitch = 0.3;
     state.isGameOver = true; state.speed = 0;
     hideHud(); setRemoteBossStatus(() => null);
@@ -227,7 +233,7 @@ function end() {
     if (run.losses) rows.push(['Lost and begun again', String(run.losses), `−${run.losses * LOSS}`]);
     showResults({ place: PLACE.name, ...r, rows, record, cap: CAPS.soft, next: next && { name: next.name, go() {
         const u = new URL(location.href);
-        u.searchParams.set('toybox', next.id); u.searchParams.delete('seed'); u.searchParams.delete('draw'); u.searchParams.set('autostart', '');
+        u.searchParams.set('toybox', next.id); u.searchParams.delete('seed'); u.searchParams.delete('draw'); u.searchParams.delete('from'); u.searchParams.set('autostart', '');
         offBackGuard(() => location.replace(u.href));
     } } });
 }

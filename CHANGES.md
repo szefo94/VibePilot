@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+### Toybox: The raid under the World Tree
+- **A new place** (`?toybox=raid`) after the great defences of the raid games: nine short phases in three camps, up a valley to the World Tree. Two waves and a captain in each camp; the survivors march on with you, and what is behind them burns.
+- **A valley more than six thousand units long:** each camp has a country of its own, as large as another whole place: autumn fields round the tin soldiers' fort, the monkeys' village on a table of rock in a gorge, the gnomes' grove between the roots of a tree fifteen hundred units high, in sight from the first second.
+- **You ride a gryphon** (`src/toybox/crafts/gryphon.js`, on the mount's flying model): crossbow, storm hammers that break into lightning, barrels of fire, and a cry that makes whoever is near stand and shiver. Each sounds like what it is; there is no engine.
+- **They come out of holes in the air.** Waves by three roads at once; no captain and no lord is to be seen before his hour: the sky darkens, a portal tears open, he steps out, and only then the fight begins.
+- **Between two camps** a current of warm air carries you up the valley, over the marching column, with moths about you.
+- **Begin at any of the three camps** (the last step of the menu, or `?from=drums`, `?from=grove`), with stars of its own for each.
+- **The tin soldiers' fort:** teddies at the gates and a mender who sews them up again; clothes moths on the banner; Frostislav (fetch an ember) or Baron Nightcap (ring the bell), by lot.
+- **The cymbal monkeys' camp:** yarn spiders wind the drummers in; patchwork giants burst into three, and the great drum throws them back; the Rocking Khan (his mark, the drum) or Cinderbelly (dampers, the open door), by lot.
+- **The grove:** coals on the roots, dew from the spring; coat-hanger wyrms with fireflies in jars; Archimoth: three lanterns, folded wings, a climb up the tree that three horns have to stop, burnt wings.
+- **A camp can fall,** and then only that phase begins again.
+- **Fixed:** in a room longer than the islands bullets and missiles (theirs, too) vanished past the islands' edge.
+- **Talking heads:** eight characters with faces and voices of their own announce every phase and tell one story. A place can now add faces (`addFace` in `src/ui/portraits.js`) and speak through the comms panel (`radioStory` in `src/ui/questHud.js`).
+- **Music** of its own (`src/audio/raidSong.js`). All names, texts and melodies are original.
+- `npm run test:toybox-raid`: the chain by hand, all five bosses, a phone, and whole missions by the scripted pilot.
+
 ### Toybox: The toy shop at night
 - **A new place** (`?toybox=toyshop`, `src/toybox/rooms/toyshop*.js`): an old-fashioned shop with its window on a street in the snow, shelves full of toys and a model railway on a ledge under the ceiling.
 - **Switch the shop on:** a spark runs through each of three neon signs, and the plane has to be at the other end before it. Each sign wakes a part of the shop, the last one the claw machine in the corner. Then the night express wants its two signals green.

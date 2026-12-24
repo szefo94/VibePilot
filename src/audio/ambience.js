@@ -62,6 +62,7 @@ const PLACES = {
     cafe: { beds: ['room'], mix: () => [0.035], now: [clock, drip] },
     fair: { beds: ['wind'], mix: () => [0.02], now: [birds] },
     whitebell: { beds: ['wind'], mix: () => [0.05], now: [horns, moan] },
+    raid: { beds: ['wind'], mix: () => [0.045], now: [birds, moan] },
     workshop: { beds: ['room'], mix: () => [0.035], now: [clock, creak] },
 };
 let beds = null, due = [], updateAt = 0;
