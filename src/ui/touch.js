@@ -52,7 +52,7 @@
 import { tr } from '../core/i18n.js';
 import { TARGET_FPS } from '../config.js';
 import { state } from '../state.js';
-import { throttleTop } from '../player/flightMode.js';
+import { mounted, throttleTop } from '../player/flightMode.js';
 import { craft, onCraft } from '../player/craft.js';
 import { onBoard, vehicle } from '../player/vehicle.js';
 import { onSettingChange, overrideForSession, setSetting, settings } from '../core/settings.js';
@@ -308,12 +308,14 @@ function enable() {
 }
 
 const JET_LABELS = { shoot: 'GUN', missile: 'MSL', flare: 'FLR', bomb: 'BOMB', napalm: 'NAP', boost: 'BOOST', brake: 'BRAKE' };
+/** The jet's buttons under a craft's own names (player/craft.js `names`, `cry`). */
+const craftLabels = c => { const { gun, missile, bomb, flare } = c?.names ?? {}, own = { shoot: gun, missile, bomb, flare: c?.cry?.name ?? flare }; return { ...JET_LABELS, ...Object.fromEntries(Object.entries(own).filter(([, name]) => name)) }; };
 const WEAPON = { shoot: 'gun', missile: 'missile', flare: 'flare', bomb: 'bomb', napalm: 'napalm' }; // button → its rounds in state.js
 /** The buttons of what is flown or driven: those that have both a label (player/vehicle.js `labels`) and a place in the layout. */
 function layButtons(v) {
-    const cry = v ? null : craft.now?.cry, labels = v ? v.labels ?? {} : cry ? { ...JET_LABELS, flare: cry.name } : JET_LABELS, places = touchLayout(v ? v.id : overlay), box = root.querySelector('.tc-weapons');
+    const cry = v ? null : craft.now?.cry, labels = v ? v.labels ?? {} : craftLabels(craft.now), places = touchLayout(v ? v.id : overlay), box = root.querySelector('.tc-weapons');
     if (v) root.dataset.vehicle = v.id; else delete root.dataset.vehicle;
-    root.toggleAttribute('data-cry', !!cry);
+    root.toggleAttribute('data-cry', !!cry); laserButton.hidden = mounted();
     const put = (el, [x, y, w, h = w]) => { for (const [name, value] of Object.entries({ x, y, w, h })) el.style.setProperty(`--${name}`, String(value)); };
     put(box, [0, 0, ...clusterSize(places)]);
     meters = [];
@@ -357,6 +359,7 @@ function releaseAll() {
 function tap(action, button) {
     if (action === 'pause') { togglePause(); return; }
     if (action === 'daynight') { setSetting('timeOfDay', settings.timeOfDay === 'night' ? 'day' : 'night'); return; } // the glyph follows the setting (syncDayNight)
+    if (action === 'laser' && mounted()) return;
     if (action === 'laser') { aimingLaser.visible = !aimingLaser.visible; button.setAttribute('aria-pressed', String(aimingLaser.visible)); return; }
     if (!flying()) return;
     if (action === 'missile') tryFireMissile();

@@ -9,7 +9,8 @@ import { reducedMotion, settings } from '../core/settings.js';
 import { solidWorld } from '../world/solidWorld.js';
 import { cameraBoom } from '../sim/planeContact.js';
 import { aiming, cameraUp } from './arcade.js';
-import { arcade } from './flightMode.js';
+import { arcade, mounted } from './flightMode.js';
+import { mountCamera } from './mount.js';
 import { sight, vehicle } from './vehicle.js';
 import { applyShake } from '../effects/shake.js';
 
@@ -43,7 +44,7 @@ function boomIn(from, point) {
 }
 
 const BEHIND = Object.freeze({ back: 46, up: 20, ahead: 40, ease: 0.1 }), REACH = Object.freeze({ close: 0.75, normal: 1, far: 1.35 });
-const _at = new THREE.Vector3(), _dir = new THREE.Vector3();
+const _beastLook = new THREE.Vector3(), _at = new THREE.Vector3(), _dir = new THREE.Vector3();
 /** A vehicle without a camera of its own (player/vehicle.js `chase`): behind its aim and above it. */
 function chaseVehicle(dt, v) {
     const c = v.chase ?? BEHIND, k = REACH[settings.cameraView] ?? 1;
@@ -80,17 +81,19 @@ export function updateCamera(dt) {
         updateSpeedFov(dt); applyShake(camera);
         return;
     }
-    const chase = CHASE[settings.cameraView] ?? CHASE.normal; // read every frame: a change glides in through the lerp below
+    const chase = CHASE[settings.cameraView] ?? CHASE.normal, beast = mounted(); // read every frame: a change glides in through the lerp below
     _camOffset.set(chase[0], chase[1], chase[2]).applyQuaternion(plane.quaternion);
     const camTarget = _sv1.copy(plane.position).add(_camOffset);
+    if (beast) mountCamera(chase, camTarget, _beastLook, reducedMotion());
     // The boom shortens the point the camera glides to, so it comes in and goes back out through the lerp, steadily (drawn
     // in after the lerp instead, the camera crept into the wall's margin and was thrown back out every other frame) …
     boomIn(plane.position, camTarget);
     _lookAt.set(0, 1, 20).applyQuaternion(plane.quaternion);
     if (aiming()) _lookAt.addScaledVector(aiming(), 20); // half way from the nose to where the mouse points
     _lookAt.add(plane.position);
-    if (arcade()) camera.up.copy(cameraUp(state.isPaused ? 0 : dt, reducedMotion()));
-    if (!state.isPaused) { camera.position.lerp(camTarget, 1 - Math.pow(1 - (arcade() ? 0.11 : 0.06), dt)); updateSpeedFov(dt); } // 6 % per 60 fps frame, frame-rate independent
+    if (beast) _lookAt.copy(_beastLook);
+    if (arcade()) camera.up.copy(cameraUp(state.isPaused ? 0 : dt, reducedMotion() || beast));
+    if (!state.isPaused) { camera.position.lerp(camTarget, 1 - Math.pow(1 - (beast ? 0.1 : arcade() ? 0.11 : 0.06), dt)); updateSpeedFov(dt); } // 6 % per 60 fps frame, frame-rate independent
     boomIn(plane.position, camera.position); // … and the camera itself, on its way there, is never left behind a corner
     camera.lookAt(_lookAt);
     if (!state.isPaused) applyShake(camera); // explosions close by, hits taken (effects/shake.js)

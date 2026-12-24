@@ -10,6 +10,7 @@ import { state } from '../state.js';
 import { bake, part } from '../core/meshkit.js';
 import { NOZZLES } from '../entities/fighterModel.js';
 import { plane } from './plane.js';
+import { mounted } from './flightMode.js';
 
 let tail = NOZZLES[0]; // a hurt engine smokes from here, in the plane's own frame
 const flameMaterial = color => new THREE.ShaderMaterial({
@@ -52,7 +53,7 @@ export function updateExhaust(dt, g) {
     outer.material.uniforms.uPower.value = 0.35 + 0.8 * power; inner.material.uniforms.uPower.value = 0.4 + 0.9 * power;
     const hurt = 1 - state.planeHP / (0.35 * state.maxHP); // below 35 % HP the engine trails smoke, thicker the worse it gets
     if (hurt > 0 && (sooty -= dt) <= 0) { sooty = 4 - 2 * hurt; plane.localToWorld(_at.set(...tail)); smoulder(_at, hurt); }
-    if (g > 0.55 && speed > 0.45) { // condensation along both wings
+    if (g > 0.55 && speed > 0.45 && !mounted()) { // condensation along both wings
         for (const s of [-1, 1]) { const at = _at.set(s * (1.6 + fxRandom() * 3.2), 0.35, -0.6 - fxRandom() * 0.8); plane.localToWorld(at); vapour(at.x, at.y, at.z, 0.32 * Math.min(1, (g - 0.55) * 2.6)); }
     }
 }

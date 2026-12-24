@@ -35,7 +35,7 @@ import { respawnPlayer } from '../game/respawn.js';
 import { setRules } from '../game/rules.js';
 import { offBackGuard, onGameOver } from '../game/session.js';
 import { _gameOverPos } from '../player/camera.js';
-import { ARCADE_PACE, arcade } from '../player/flightMode.js';
+import { ARCADE_PACE, arcade, mounted } from '../player/flightMode.js';
 import { flyCraft } from '../player/flyCraft.js';
 import { plane } from '../player/plane.js';
 import { board, vehicle } from '../player/vehicle.js';
@@ -173,7 +173,7 @@ onHook('step', dt => {
     if (run.done) { if (run.ending > 0 && (run.ending -= s) <= 0) end(); return; }
     if (run.lost) { state._graceTimer = GRACE_S; stepLost(s); return; }
     run.times[run.task] += s;
-    run.quickRate = arcade() && !vehicle() ? 1 / ARCADE_PACE - 1 : 0; run.quick[run.task] += s * run.quickRate; // score.js
+    run.quickRate = arcade() && !mounted() && !vehicle() ? 1 / ARCADE_PACE - 1 : 0; run.quick[run.task] += s * run.quickRate; // score.js
     ROOM.step?.(dt, s, run);
     if (state._playerDown) { if ((run.down -= s) <= 0) place(_gameOverPos); }
     else {
