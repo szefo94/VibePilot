@@ -155,7 +155,7 @@ function coals(stage, tools) {
         const aim = () => { const free = raid.fires.map((f, i) => i).filter(i => !raid.fires[i].lit && !units.some(u => u.hp > 0 && u.root === i)); return free.length ? free[Math.floor(Math.random() * free.length)] : Math.floor(Math.random() * raid.fires.length); };
         const fire = from => { const i = aim(), u = spawnCoal(raid, from, raid.fires[i].at, { land: () => raid.kindle(i) }); u.root = i; n++; units.push(u); }; scuttles = [1, 2].map(k => spawnScuttle(raid, CAMPS[2].roads[k][2], fire, 2 + 3 * (k - 1))); raid.foes = () => scuttles;
     };
-    const left = () => alive(scuttles), burning = () => lit().reduce((a, b) => (a && a.at.distanceTo(plane.position) <= b.at.distanceTo(plane.position) ? a : b), null)?.at, over = q => q && q.clone().setY(q.y + 40);
+    const left = () => alive(scuttles), burning = () => lit().reduce((a, b) => (a && a.at.distanceTo(plane.position) <= b.at.distanceTo(plane.position) ? a : b), null)?.at, over = q => q && q.clone().setY(q.y + 80);
     return phase(stage, tools, () => ({ doors: [], title: 'The roots are burning', sub: 'The gnomes carry water all night. Once more', begin,
         step(dt, s) {
             t += s; bell.step(dt); if (t > 14 && bell.open) bell.rest(); spring.step(dt); if (dew < 3 && !spring.armed && (rest -= s) <= 0) spring.arm();
@@ -163,9 +163,9 @@ function coals(stage, tools) {
             if (dew > 0 && !state._playerDown) { const p = plane.position; if (Math.random() < 0.5) emit(GLOW, p.x + rnd(-6, 6), p.y - 5, p.z + rnd(-6, 6), { vy: -10, life: 0.5, s0: 2 + dew * 1.5, s1: 1, color: [0.6, 0.9, 1], glow: 1 }); if (raid.fires.some(f => f.lit && p.y - f.at.y < 120 && Math.hypot(p.x - f.at.x, p.z - f.at.z) < 75) && raid.douse(p, 75)) { dew--; playWaterJet(0.4); _playCollectCyan(); } }
             if (raid.eager > 0 && lit().length > 2 && Math.random() < s * 0.12) raid.douse(lit()[0].at, 4);
         },
-        done: () => !left().length && !lit().length && !alive(units).length, units: () => [...alive(units), ...left()], up: 24, fight: () => (lit().length < 2 && left().length > 0) || (!lit().length && alive(units).length > 0),
-        goal: () => (bell.open && !n ? bell.at : lit().length && (lit().length > 1 || !left().length) ? (dew ? over(burning()) : at) : nearest(left()) ?? nearest(alive(units)) ?? at), count: () => tr`tree: ${Math.ceil(raid.hold)} % · dew ${dew}/3`,
-        note: () => (bell.open && !n ? 'Through the ring over the DEW BELL: wake the gnomes' : lit().length ? (dew ? tr`Low over the BURNING ROOTS: the dew falls by itself (${lit().length} on fire)` : 'Fetch DEW: fly through the ring over the spring') : left().length ? 'Now silence the COAL SCUTTLES, one on each side. Their coals can be shot in the air, too' : 'One more in the air'),
+        done: () => !left().length && !lit().length && !alive(units).length, units: () => [...alive(units), ...left()], up: 24, fight: () => (lit().length < 3 && left().length > 0) || (!lit().length && alive(units).length > 0),
+        goal: () => (bell.open && !n ? bell.at : lit().length && (lit().length > 2 || !left().length) ? (dew ? over(burning()) : at) : nearest(left()) ?? nearest(alive(units)) ?? at), count: () => tr`tree: ${Math.ceil(raid.hold)} % · dew ${dew}/3`,
+        note: () => (bell.open && !n ? 'Through the ring over the DEW BELL: wake the gnomes' : lit().length > 2 || (lit().length && !left().length) ? (dew ? tr`Low over the BURNING ROOTS: the dew falls by itself (${lit().length} on fire)` : 'Fetch DEW: fly through the ring over the spring') : left().length ? 'Now silence the COAL SCUTTLES, one on each side. Their coals can be shot in the air, too' : 'One more in the air'),
         end() { bell?.dispose(); spring?.dispose(); clear([...units ?? [], ...scuttles ?? []]); for (const f of raid?.fires ?? []) f.lit = false; },
     }));
 }
