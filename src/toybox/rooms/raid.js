@@ -178,7 +178,8 @@ function wyrms(stage, tools) {
 }
 
 export default {
-    map, build: buildRaid, craft: gryphon, stages: { bears, moths, captain, spiders, giants, coals, wyrms, boss: (stage, tools) => there(stage, tools, () => { dark = tools.lose; const raid = raidOf(tools.run); raid.stand(); raid.glow(6); say(stage, 0); return fightOf(stage, tools, STAGES.boss(stage, tools), 'archimoth'); }) },
+    map, build: buildRaid, craft: gryphon, skin: 'grove', // (the look of the HUD: toybox/skins)
+    stages: { bears, moths, captain, spiders, giants, coals, wyrms, boss: (stage, tools) => there(stage, tools, () => { dark = tools.lose; const raid = raidOf(tools.run); raid.stand(); raid.glow(6); say(stage, 0); return fightOf(stage, tools, STAGES.boss(stage, tools), 'archimoth'); }) },
     bosses: {
         frost: { name: 'FROSTISLAV', title: 'forgotten at the bottom of the freezer', make: () => spawnFrost(current) },
         nightcap: { name: 'BARON NIGHTCAP', title: 'he sings you to sleep', make: () => spawnNightcap(current) },
