@@ -23,8 +23,18 @@ export const CAST = Object.freeze({
 const { button, tamtam, moss, frost, nightcap, rogal, stove, archimoth } = CAST;
 
 export const TALK = Object.freeze({
+    way1: [[
+        [button, 'worried', 'Look back once, rider, and then never again. That was our home. Column, by twos: MARCH!'],
+        [moss, 'calm', 'There is a warm wind up the valley tonight. The tree is breathing for you. Lie down on it.'],
+        [tamtam, 'glad', 'I hear boots! Tin boots! One, two, one, two. Drummers, answer them!'],
+    ]],
+    way2: [[
+        [tamtam, 'worried', 'Our bridges are burning. Keep the beat, everybody. As long as we keep the beat we are not running away.'],
+        [button, 'calm', 'We are not running away. We are the rearguard. It is the same thing, but with a better posture.'],
+        [moss, 'calm', 'I see your lights under the great root. Come in, children. It is not far now.'],
+    ]],
     bears: [[
-        [moss, 'worried', 'Pilot, every night lamp a child ever slept by shines in this tree. Tonight the old wardrobe has opened, and what was forgotten in there wants that light.'],
+        [moss, 'worried', 'Rider, every night lamp a child ever slept by shines in this tree. Tonight the old wardrobe has opened, and its moths eat holes in the very air. What was forgotten in there steps out of them, and wants that light.'],
         [button, 'calm', 'Captain Brassbutton, tin infantry! We hold the first gate. Sound the bugle, and mind the seamstress behind them.'],
     ], [[button, 'glad', 'Ha! Stuffing all over the road. Poor devils, though: some of them I knew.']]],
     moths: [[[button, 'worried', 'Moths! They are after the banner. My men will follow it anywhere, but not if it is full of holes!']], [[button, 'calm', 'It still flies. More hole than cloth, but it flies.']]],
@@ -33,22 +43,22 @@ export const TALK = Object.freeze({
         [frost, 'angry', 'Three summers at the bottom of the freezer. THREE. Nobody asked for me. Now I shall ask for you.'],
     ], [[frost, 'sad', 'It is so warm… is that what it is like?'], [button, 'calm', 'This camp is done for. Whoever can still march: up the valley, to the monkeys!']]],
     nightcap: [[
-        [archimoth, 'calm', 'They are tired, little pilot. Let my Baron put them to bed.'],
+        [archimoth, 'calm', 'They are tired, little rider. Let my Baron put them to bed.'],
         [nightcap, 'glad', 'Hush now, hush. Close your eyes, tin men. One little song, and nobody has to be brave any more.'],
     ], [[nightcap, 'sad', 'Only… five more… minutes…'], [button, 'calm', 'This camp is done for. Whoever can still march: up the valley, to the monkeys!']]],
     spiders: [[
-        [tamtam, 'glad', 'Tin men! Come in, come in! Here we fight in four-four time! Beat our drum, pilot, and we wake!'],
+        [tamtam, 'glad', 'Tin men! Come in, come in! Here we fight in four-four time! Beat our drum, rider, and we wake!'],
         [tamtam, 'shock', 'Oh no. Spiders. They wind you in until you cannot clap!'],
     ], [[tamtam, 'glad', 'Clap, clap! All hands free! Did you hear? That was almost music!']]],
     giants: [[[tamtam, 'worried', 'The ground shakes, and it is not me! Thirty bears sewn into three. The great drum will throw them back: fly over it!']], [[button, 'glad', 'That is the last of the big ones. I counted them. Twice.']]],
     rogal: [[
         [archimoth, 'angry', 'You make a noise. I have somebody who likes noise.'],
         [rogal, 'angry', 'Back and forth! Back and forth! Forty years they rode me, and never got anywhere! TODAY WE GET THERE!'],
-    ], [[rogal, 'sad', 'Who… will rock… me now?'], [tamtam, 'worried', 'The tents are burning. Two of us go with you, pilot. To the tree! Quick, before the beat stops!']]],
+    ], [[rogal, 'sad', 'Who… will rock… me now?'], [tamtam, 'worried', 'The tents are burning. Two of us go with you, rider. To the tree! Quick, before the beat stops!']]],
     stove: [[
         [archimoth, 'angry', 'You make a noise. I have somebody who eats noise.'],
         [stove, 'glad', 'Hrrrm. I kept the nursery warm. Do you know with WHAT, that last winter? Come nearer. I will show you.'],
-    ], [[stove, 'sad', 'I am… going… out.'], [tamtam, 'worried', 'The tents are burning. Two of us go with you, pilot. To the tree! Quick, before the beat stops!']]],
+    ], [[stove, 'sad', 'I am… going… out.'], [tamtam, 'worried', 'The tents are burning. Two of us go with you, rider. To the tree! Quick, before the beat stops!']]],
     coals: [[
         [moss, 'calm', 'So you have come all the way. Good. There is nothing behind us now but the tree itself.'],
         [moss, 'worried', 'They throw fire at the roots! My spring is full of dew: fly through it, then low over the flames.'],
@@ -60,7 +70,7 @@ export const TALK = Object.freeze({
         [moss, 'worried', 'Those are our lanterns on his belt! And if he climbs: bugle, drum and dew bell. The fireflies know the tune.'],
     ], [
         [archimoth, 'sad', 'It was… only… so dark in there.'],
-        [moss, 'glad', 'Leave the wardrobe open, pilot. There is room under this tree for the moth-eaten, too. There always was.'],
+        [moss, 'glad', 'Leave the wardrobe open, rider. There is room under this tree for the moth-eaten, too. There always was.'],
     ]],
 });
 export const talk = key => TALK[key] ?? [];

@@ -1271,6 +1271,10 @@ body.touch #quest-comms .qc-face { width: 62px; height: 71.9px; }
 #story-log div { text-transform: none; letter-spacing: normal; text-shadow: none; font-size: 13px; max-height: 28vh; overflow-y: auto; margin-top: 6px; padding: 6px 10px; background: rgba(0, 8, 12, 0.7); border: 1px solid rgba(0, 255, 136, 0.25); }
 #story-log p { margin: 0 0 6px; }
 /* The start menu's chapter (the Plot) */
+.base-choice { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.base-choice[hidden] { display: none; }
+.base-choice .menu-sub { margin: 0; }
+.base-choice .place-stars { font-size: 13px; }
 .story-chapter { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .story-chapter[hidden] { display: none; }
 .story-chapter > div { display: flex; align-items: center; gap: 8px; }

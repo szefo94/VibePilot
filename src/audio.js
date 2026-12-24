@@ -125,6 +125,8 @@ const TOY_GUN = {
     spit(t, k) { burst(t, 'lowpass', 1500 * k, 260 * k, 0.6, 0.24, 0.13); return sweep(t, 'sawtooth', 300 * k, 90 * k, 0.1, 0.06, 0.14); }, // a gob of cold fire
     /** A mouthful of acid: a wet cough, and what bubbles after it. */
     acid(t, k) { burst(t, 'bandpass', 620 * k, 1500 * k, 1.1, 0.26, 0.09); burst(t + 0.03, 'highpass', 3400 * k, 5200, 0.7, 0.05, 0.2); sweep(t + 0.05, 'sine', 210 * k, 520 * k, 0.05, 0.09, 0.07); return sweep(t + 0.1, 'sine', 260 * k, 700 * k, 0.045, 0.06, 0.13); },
+    /** A crossbow: the string slaps, the stock knocks, the bolt is gone. */
+    bolt(t, k) { sweep(t, 'triangle', 196 * k, 138 * k, 0.05, 0.2, 0.13); sweep(t + 0.004, 'sawtooth', 392 * k, 290 * k, 0.03, 0.045, 0.07); burst(t, 'bandpass', 1500 * k, 800, 2.4, 0.3, 0.035); return burst(t + 0.02, 'bandpass', 2600 * k, 5200, 2, 0.07, 0.12); },
     glass(t, k) { sweep(t, 'sine', 1320 * k, 880 * k, 0.07, 0.13, 0.1); return sweep(t + 0.028, 'triangle', 1980 * k, 990 * k, 0.07, 0.07, 0.1); },
 };
 export function _playToyGun(kind) { play(t => TOY_GUN[kind](t, fxRange(0.93, 1.07))); }
@@ -411,6 +413,23 @@ const BEAST = {
     hurl(t, k, v) { burst(t, 'bandpass', 380 * k, 900, 1, 0.16 * v, 0.12); burst(t + 0.06, 'bandpass', 900 * k, 3200 * k, 2.2, 0.3 * v, 0.2); return burst(t + 0.2, 'bandpass', 2900 * k, 1100, 3, 0.13 * v, 0.4); },
     /** The point goes in, and the shaft hums. */
     impale(t, k, v) { burst(t, 'bandpass', 1700 * k, 500, 1.3, 0.4 * v, 0.07); sweep(t, 'sine', 170 * k, 60, 0.07, 0.5 * v, 0.16); sweep(t + 0.02, 'triangle', 118 * k, 112 * k, 0.4, 0.16 * v, 0.42); return sweep(t + 0.02, 'triangle', 126 * k, 119 * k, 0.4, 0.13 * v, 0.42); },
+    /** A bolt goes into wood or straw. */
+    thunk(t, k, v) { burst(t, 'bandpass', 1250 * k, 480, 1.6, 0.2 * v, 0.05); return sweep(t, 'triangle', 240 * k, 150 * k, 0.05, 0.14 * v, 0.1); },
+    /** A storm hammer strikes: iron rings, and a small thunder breaks out of it. */
+    storm(t, k, v) {
+        for (const [f, a, d] of [[523, 0.2, 0.9], [1187, 0.12, 0.6], [1930, 0.07, 0.4]]) sweep(t, 'sine', f * k, f * k * 0.995, d * 0.4, a * v, d);
+        burst(t, 'highpass', 5200, 1900, 0.7, 0.4 * v, 0.07); let last = null; for (let i = 0; i < 5; i++) last = burst(t + 0.03 + i * 0.05 + fxRange(0, 0.02), 'bandpass', fxRange(2200, 5200), 900, 1.4, (0.3 - 0.05 * i) * v, 0.05);
+        sweep(t, 'sine', 110 * k, 34, 0.2, 0.55 * v, 0.4); heldNoise(t + 0.08, 1.1, v, 'lowpass', 420, 80, 0.6, 0.3); return last;
+    },
+    /** A barrel is let go: hoops creak, a strap slaps, and what is in it slops. */
+    barrel(t, k, v) { sweep(t, 'sawtooth', 150 * k, 105 * k, 0.12, 0.07 * v, 0.2); burst(t + 0.05, 'bandpass', 900 * k, 420, 2.2, 0.3 * v, 0.08); return burst(t + 0.14, 'lowpass', 620 * k, 240, 1.4, 0.2 * v, 0.24); },
+    /** It bursts: staves crack, and the fire takes a deep breath and runs out over the ground. */
+    blaze(t, k, v) {
+        burst(t, 'bandpass', 1700 * k, 500, 1.2, 0.5 * v, 0.08); burst(t + 0.05, 'bandpass', 2300 * k, 800, 2, 0.26 * v, 0.06); sweep(t + 0.03, 'sine', 96 * k, 30, 0.26, 0.6 * v, 0.5);
+        heldNoise(t + 0.03, 1.5, v, 'lowpass', 1500, 260, 0.6, 0.42); let last = null; for (let i = 0; i < 9; i++) last = burst(t + 0.3 + i * 0.11 + fxRange(0, 0.07), 'highpass', fxRange(2200, 4200), 1500, 1, 0.1 * v * (1 - i / 11), 0.03); return last;
+    },
+    /** A great bird, content or at work: a low chirr in the throat. */
+    chirr(t, k, v) { let last = null; for (let i = 0; i < 6; i++) last = sweep(t + i * 0.055, 'sawtooth', (230 + 14 * i) * k, (190 + 10 * i) * k, 0.02, 0.035 * v, 0.05); heldNoise(t, 0.6, v, 'bandpass', 620 * k, 380 * k, 1.4, 0.06); return last; },
     /** Breath through a long throat, in or out. */
     breath(t, k, v) { heldNoise(t, 0.75, v, 'bandpass', 340 * k, 620 * k, 1.3, 0.12); return heldNoise(t + 0.7, 0.95, v, 'bandpass', 560 * k, 210 * k, 1.1, 0.15); },
     /** Claws and shoulder against stone. */
@@ -430,6 +449,15 @@ export function playShriek(vol = 1) {
         duckMusic(0.6, t); let last = null;
         for (const [f, d, pan] of [[1480, 1.5, -0.3], [1570, 1.42, 0.3], [740, 1.3, 0]]) { const o = ctx.createOscillator(), q = ctx.createBiquadFilter(), g = ctx.createGain(), p = ctx.createStereoPanner?.() ?? ctx.createGain(); if (p.pan) p.pan.value = pan; o.type = 'sawtooth'; o.frequency.setValueAtTime(f * 0.6, t); o.frequency.exponentialRampToValueAtTime(f * 1.25, t + 0.22); o.frequency.linearRampToValueAtTime(f * 1.1, t + 0.8); o.frequency.exponentialRampToValueAtTime(f * 0.45, t + d); q.type = 'bandpass'; q.frequency.value = 2100; q.Q.value = 0.8; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.11 * vol, t + 0.09); g.gain.setValueAtTime(0.11 * vol, t + 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(q); q.connect(g); g.connect(p); p.connect(master); o.start(t); o.stop(t + d); last ??= o; }
         heldNoise(t, 1.2, vol, 'bandpass', 1400, 3200, 1.6, 0.07); return last;
+    });
+}
+/** The cry of the gryphon: an eagle's, far too large: it falls, breaks twice, and a lion growls under it. */
+export function playGryphonCry(vol = 1) {
+    counted('gryphonCry');
+    play(t => {
+        duckMusic(0.5, t); let last = null;
+        for (const [at, f, d, a] of [[0, 1950, 0.75, 0.15], [0.62, 1750, 0.3, 0.1], [0.9, 1600, 0.45, 0.08]]) for (const off of [1, 1.507]) { const o = ctx.createOscillator(), shake = ctx.createOscillator(), depth = ctx.createGain(), g = ctx.createGain(), q = ctx.createBiquadFilter(), T = t + at; o.type = 'sawtooth'; o.frequency.setValueAtTime(f * off * 0.7, T); o.frequency.exponentialRampToValueAtTime(f * off * 1.15, T + 0.07); o.frequency.exponentialRampToValueAtTime(f * off * 0.62, T + d); shake.frequency.value = 37; depth.gain.value = f * 0.05; shake.connect(depth); depth.connect(o.frequency); q.type = 'bandpass'; q.frequency.value = 2500; q.Q.value = 1.1; g.gain.setValueAtTime(0.0001, T); g.gain.exponentialRampToValueAtTime(a * vol, T + 0.04); g.gain.exponentialRampToValueAtTime(0.0001, T + d); o.connect(q); q.connect(g); g.connect(master); o.start(T); shake.start(T); o.stop(T + d); shake.stop(T + d); last = o; }
+        sweep(t + 0.05, 'sawtooth', 92, 58, 0.7, 0.12 * vol, 1.1); heldNoise(t, 1.1, vol, 'bandpass', 2100, 1200, 1.2, 0.09); return last;
     });
 }
 /** A great bronze bell (toybox/rooms/whitebellPlay.js): its partials, each with a slow beat. */

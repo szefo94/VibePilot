@@ -56,13 +56,14 @@ function addNapalmPatch(x, y, z, v) {
 
 export function updateProjectiles(dt) {
     const sw = solidWorld(); // null on the islands: every room branch below is skipped there
+    const edge = sw ? Infinity : MAP_BOUNDARY; // (a room has walls or hills of its own, and may be longer than the islands)
     // Player bullets
     for (let i = bullets.length - 1; i >= 0; i--) {
         const b = bullets[i];
         (b.prevPosition || (b.prevPosition = new THREE.Vector3())).copy(b.position); // swept collision segment start
         b.position.addScaledVector(b.velocity, dt); b.life -= dt;
         goesUnder(b); // dust or a spout where it goes in (visual: what it can hit is combat/collision.js's business)
-        if (b.life <= 0 || Math.abs(b.position.x) > MAP_BOUNDARY || Math.abs(b.position.z) > MAP_BOUNDARY) {
+        if (b.life <= 0 || Math.abs(b.position.x) > edge || Math.abs(b.position.z) > edge) {
             scene.remove(b); _playerBulletPool.push(b); bullets.splice(i, 1);
         }
     }
@@ -124,7 +125,7 @@ export function updateProjectiles(dt) {
         _sv2.copy(m.velocity).normalize();
         if (_sv2.length() > 0.001) m.quaternion.setFromUnitVectors(_up3, _sv2);
         if (m.dropPhase <= 0 && !m.userData.thrown) smokeTrail(m, _sv1.copy(m.position).addScaledVector(_sv2, -3.2)); // from the nozzle
-        const expired = m.life <= 0 || Math.abs(m.position.x) > MAP_BOUNDARY || Math.abs(m.position.z) > MAP_BOUNDARY;
+        const expired = m.life <= 0 || Math.abs(m.position.x) > edge || Math.abs(m.position.z) > edge;
         const groundHit = m.position.y <= surfaceAt(m.position) + 3 || (sw && roomHit(sw, m.prevPosition, m.position, MISSILE_SOLID_R)); // furniture bursts it like the ground
         // Collision check vs ground, air, enemies — remember the directly struck entity
         let struck = null;
@@ -206,7 +207,7 @@ export function updateProjectiles(dt) {
         const b = enemyBullets[i];
         b.position.addScaledVector(b.velocity, dt); b.life -= dt;
         goesUnder(b);
-        if (b.life <= 0 || b.position.y < groundLevel || Math.abs(b.position.x) > MAP_BOUNDARY || Math.abs(b.position.z) > MAP_BOUNDARY) {
+        if (b.life <= 0 || b.position.y < groundLevel || Math.abs(b.position.x) > edge || Math.abs(b.position.z) > edge) {
             scene.remove(b); _enemyBulletPool.push(b); enemyBullets.splice(i, 1);
         }
     }

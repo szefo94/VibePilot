@@ -34,7 +34,7 @@ const uniforms = {
     uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uHaze: { value: new THREE.Color() },
     uMountain: { value: new THREE.Color() }, uCloud: { value: new THREE.Color() }, uClouds: { value: 0 }, uStars: { value: 0 },
     uSunDir: { value: new THREE.Vector3() }, uDisc: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() }, uDiscSize: { value: 0.999 },
-    uTime: { value: 0 },
+    uTime: { value: 0 }, uDim: { value: 0 },
 };
 const dome = new THREE.Mesh(new THREE.SphereGeometry(3500, 40, 20), new THREE.ShaderMaterial({
     uniforms, side: THREE.BackSide, depthWrite: false, fog: false,
@@ -43,7 +43,7 @@ const dome = new THREE.Mesh(new THREE.SphereGeometry(3500, 40, 20), new THREE.Sh
         void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */`
         uniform vec3 uZenith, uHorizon, uHaze, uMountain, uCloud, uDisc, uGlow, uSunDir;
-        uniform float uClouds, uStars, uDiscSize, uTime;
+        uniform float uClouds, uStars, uDiscSize, uTime, uDim;
         varying vec3 vDir;
         float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -77,7 +77,7 @@ const dome = new THREE.Mesh(new THREE.SphereGeometry(3500, 40, 20), new THREE.Sh
                 vec3 cloud = mix(uCloud * 0.7 + uHaze * 0.12, uCloud, lit) + uGlow * pow(max(sd, 0.0), 8.0) * 0.18 * lit;
                 col = mix(col, cloud, c * uClouds * smoothstep(0.01, 0.2, el));
             }
-            gl_FragColor = vec4(col, 1.0);
+            gl_FragColor = vec4(mix(col, col * vec3(0.34, 0.26, 0.42), uDim), 1.0);
         }`,
 }));
 dome.renderOrder = -1;
@@ -107,6 +107,14 @@ function applyPreset(P) {
     W.uFogColor.value.set(P.horizon); W.uFogDensity.value = P.fogDensity;
 }
 export const timeOfDay = () => current;
+/** Darken a held sky and everything under it by k, 0 … 1: something is coming (toybox/rooms/raidPortal.js). */
+export function dimSky(k) {
+    if (!held?.light) return;
+    const P = { ...PRESETS.day, ...held.light };
+    uniforms.uDim.value = k; sunLight.intensity = P.sun[1] * (1 - 0.72 * k); hemiLight.intensity = P.hemi[2] * (1 - 0.45 * k);
+    scene.fog.color.set(held.horizon).lerp(_dark, 0.7 * k);
+}
+const _dark = new THREE.Color(0x1c1230);
 
 /**
  * Hold the sky of a room (fog, background; the dome is hidden), or null to release it: the Settings' time of day returns.

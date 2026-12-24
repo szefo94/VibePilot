@@ -8,7 +8,7 @@
  *         islands, the Toybox's mission. Online ones are rooms on the multiplayer server: choosing one
  *         opens its room picker (src/mp/rooms.js) with that mode and this map preselected for a new room. The Plot is never a room
  *         mode: the quest story stays single-player (D-18).
- *   fly   What was chosen, the Plot's chapter (any one reached so far, game/storySave.js), the difficulty, Start.
+ *   fly   What was chosen, the Plot's chapter (any one reached so far, game/storySave.js), the base a raid begins at (?from=), the difficulty, Start.
  * Start (Enter, a gamepad's Start) flies the choices shown from any step. A room page has its map and mode from the room:
  * it opens on the last step with no way back to the others (lockStartFlow) — "Rooms" picks another.
  *
@@ -18,7 +18,7 @@
 import { onLanguage, tr } from '../core/i18n.js';
 import { onSettingChange, setSetting, settings } from '../core/settings.js';
 import { offBackGuard } from '../game/session.js';
-import { PLACES, bestOf, placeOf, planOf, totalStars } from '../toybox/catalog.js';
+import { PLACES, baseOf, bestOf, placeOf, planOf, resultId, totalStars } from '../toybox/catalog.js';
 import { ARCS, PARTS } from '../game/questData.js';
 import { chooseChapter, storyStatus } from '../game/quests.js';
 import { mapName } from './mapPicker.js';
@@ -28,7 +28,7 @@ const params = new URLSearchParams(location.search);
 const ROOM_PAGE = params.has('mp');
 /** The page's map: the developer's empty Bedroom (?bedroom, src/debug/bedroom.js), a Toybox place (?toybox=, src/toybox) or the islands of ?seed. */
 const MAP = ROOM_PAGE ? 'islands' : params.has('bedroom') ? 'bedroom' : params.has('toybox') ? 'toybox' : 'islands'; // (src/main.js picks in this order)
-const PLACE = placeOf(params.get('toybox'));
+const PLACE = placeOf(params.get('toybox')), BASE = baseOf(PLACE, params.get('from'));
 
 const MAP_HINT = {
     islands: 'Open sea and island chains · every seed is a different map',
@@ -119,6 +119,30 @@ function renderSummary() {
     if (locked) return; // the room page's own line (lockStartFlow)
     menu.querySelector('.start-summary').textContent = `${mapTitle()} · ${tr(byId(localMode()).label)}`;
     renderChapter();
+    renderBases();
+}
+/** Where to begin, in a place with bases: each with the stars earned from there. */
+function renderBases() {
+    const box = menu.querySelector('.base-choice'), bases = MAP === 'toybox' && !locked ? PLACE.bases : null;
+    box.hidden = !bases;
+    if (!bases) return;
+    box.querySelector('.menu-sub').textContent = tr('Where do you begin?');
+    box.querySelector('.mode-list').replaceChildren(...bases.map((o, i) => {
+        const b = document.createElement('button'), stars = bestOf(resultId(PLACE, i))?.stars ?? 0;
+        b.type = 'button'; b.className = 'mode-card'; b.dataset.action = 'base'; b.dataset.value = o.id;
+        b.setAttribute('aria-pressed', String(i === BASE));
+        b.innerHTML = '<span class="mode-title"></span><span class="place-stars" role="img"></span><span class="mode-hint"></span>';
+        b.querySelector('.mode-title').textContent = `${i + 1}. ${tr(o.name)}`; b.querySelector('.mode-hint').textContent = tr(o.hint);
+        const s = b.querySelector('.place-stars'); s.textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars); s.setAttribute('aria-label', tr`${stars} of 3 stars`);
+        return b;
+    }));
+}
+/** Another base: the page again, at this last step. */
+function chooseBase(id) {
+    if (id === PLACE.bases[BASE].id) return;
+    const u = new URL(location.href);
+    u.searchParams.set('from', id); u.searchParams.delete('autostart');
+    offBackGuard(() => location.replace(u.href));
 }
 /** The Plot's chapter line: where the story goes on, and ◀ ▶ over the chapters already reached. */
 function renderChapter() {
@@ -156,7 +180,7 @@ async function chooseOnline(m) {
 function chooseMap(kind, place = PLACE.id) {
     if (kind === MAP && place === PLACE.id) return;
     const u = new URL(location.href);
-    u.searchParams.delete('bedroom'); u.searchParams.delete('toybox');
+    for (const k of ['bedroom', 'toybox', 'from']) u.searchParams.delete(k);
     if (kind === 'toybox') u.searchParams.set('toybox', place);
     u.searchParams.delete('autostart');
     if (window.__vpSeed != null) u.searchParams.set('seed', window.__vpSeed);
@@ -179,6 +203,7 @@ menu.addEventListener('click', e => {
     if (action === 'step') showStep(value);
     else if (action === 'chapter') { chooseChapter(storyStatus().chapter + Number(value)); renderChapter(); }
     else if (action === 'map-kind') chooseMap(value);
+    else if (action === 'base') chooseBase(value);
     else if (action === 'place') chooseMap('toybox', value);
     else if (action === 'mode') {
         const m = byId(value);
@@ -203,4 +228,4 @@ menu.querySelector('.map-kind-hint').textContent = tr(MAP_HINT[MAP]);
 if (MAP === 'toybox') renderPlaces();
 renderModes(); // the cards exist from the start (their pressed state follows Freaky mode)
 renderSummary();
-showStep('map', { focus: !menu.hidden });
+showStep(MAP === 'toybox' && PLACE.bases && params.has('from') ? 'fly' : 'map', { focus: !menu.hidden });
