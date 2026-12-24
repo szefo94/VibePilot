@@ -3,7 +3,7 @@
 // Run with `npm run test:copilot`; set BROWSER_PATH to a Chromium-based browser (see browser-probes.mjs).
 //   --only=playground,rug   these places · --mode=arcade   the quick mode · --variants   every stage that can be drawn, too
 //   --draw=a,b  --seed=5  --limit=240   seconds for one stage or phase of a boss · --skip   go on after a stage it is stuck in · --trace=60   where it is, every so many steps
-//   --story   as chapters of the story, on through a hidden way · --no-checks   only the flights · --no-flights
+//   --story   as chapters of the story, on through a hidden way (--via=room: come in out of that one) · --no-checks   only the flights · --no-flights
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright-core';
 import { oneKey } from './helpers/oneKey.mjs';
@@ -34,7 +34,7 @@ async function open(query, settings, { hold = true, context = {}, story } = {}) 
     return { page, errors, close: () => ctx.close() };
 }
 async function fly(place, draw) {
-    const { page, errors, close } = await open(`toybox=${place}&seed=${arg('seed', 5)}&autostart${draw ? `&draw=${draw}` : ''}${STORY ? '&story' : ''}`, { copilot: MODE }, STORY ? { story: { at: place, done: ORDER.slice(0, ORDER.indexOf(place)).filter(k => !ROUTE[k].side), found: ROUTE[place].side ? [place] : [] } } : {});
+    const { page, errors, close } = await open(`toybox=${place}&seed=${arg('seed', 5)}&autostart${draw ? `&draw=${draw}` : ''}${STORY ? '&story' : ''}${arg('via') ? `&via=${arg('via')}` : ''}`, { copilot: MODE }, STORY ? { story: { at: place, done: ORDER.slice(0, ORDER.indexOf(place)).filter(k => !ROUTE[k].side), found: ROUTE[place].side ? [place] : [] } } : {});
     if (variants && !draw) { // every other stage there is, a few flights more
         const lists = await page.evaluate(async () => (await import('/src/toybox/index.js'))._toyboxDebug.map.stages.filter(e => e.from || e.extra).map(e => ({ extra: !!e.extra, ids: (e.from ?? e.extra).map(o => o.id) })));
         const most = Math.max(0, ...lists.map(l => (l.extra ? 2 : l.ids.length))); for (let k = 1; k < most; k++) jobs.push([place, lists.flatMap(l => (l.extra ? l.ids : [l.ids[k] ?? l.ids[0]])).join()]);
