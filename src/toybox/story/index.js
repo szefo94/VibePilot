@@ -6,6 +6,7 @@
  *       draw           the stages the chapter wants, as ?draw= has them · stages: kinds of its own
  *       dress(list)    the flight with the story's titles and reasons (and the first chapter's own first stage)
  *       furnish()      what marks the hidden ways, put into the place (doors.js)
+ *       arrives(start) the little scene in which the jet turns into what is driven here, or null
  *       begins(i)      stage i begins: what is said then · ends(): the boss is beaten
  *       step(s)        once a step
  *       search()       after the boss: → { step(dt, s) → the place whose hidden way was entered, or null; goal, count, note }, or null at the end
@@ -18,15 +19,19 @@
 import { playNote, playRebirth } from '../../audio.js';
 import { groundLevel } from '../../config.js';
 import { tr } from '../../core/i18n.js';
+import { reducedMotion } from '../../core/settings.js';
 import { GLOW, emit, sparkle } from '../../effects/particles.js';
 import { offBackGuard } from '../../game/session.js';
 import { copilot } from '../../player/copilot/mode.js';
+import { craft } from '../../player/craft.js';
 import { plane } from '../../player/plane.js';
+import { vehicle } from '../../player/vehicle.js';
 import { state } from '../../state.js';
 import { radioStory } from '../../ui/questHud.js';
 import { placeOf } from '../catalog.js';
 import { bannerUp } from '../hud.js';
 import { CAST } from './cast.js';
+import { arrive } from './arrive.js';
 import { furnish } from './doors.js';
 import './faces.js';
 import { SNAPS_AT, musicBox } from './lullaby.js';
@@ -35,6 +40,7 @@ import { MAIN, PIECES, ROUTE, SIDES, waysOut } from './route.js';
 import { finish, go, guestsOf, pieces, saga } from './save.js';
 import { CHAPTERS } from './script.js';
 
+const PARAMS = new URLSearchParams(location.search);
 const HEAR = 950, HEAR_SIDE = 430, GLINT_SIDE = 260, MOTES_S = 40, POINT_S = 90, KNOWN_S = 6;
 const GOLD = [1, 0.84, 0.45], SILVER = [0.78, 0.9, 1];
 const _d = new THREE.Vector3();
@@ -56,6 +62,8 @@ export function storyOf(place) {
             return list = (place.id === MAIN[0] ? [PROLOGUE] : []).concat(drawn).map(own);
         },
         furnish: () => furnish(waysOut(place.id)),
+        /** Fresh out of a hidden way in the jet (&via=<the chapter it left>), and not in the jet any more: how it comes in (arrive.js), or null. */
+        arrives: start => (PARAMS.get('via') in ROUTE && vehicle() && !reducedMotion() ? arrive(start, { water: road.water === undefined ? null : groundLevel + road.water }) : null),
         begins(i) { const s = list[i]; if (i === 0) say(chapter.intro); say(chapter.before[s.id] ?? chapter.before[s.kind]); },
         ends() {
             finish(place.id); waiting.length = 0; say(chapter.outro);
@@ -100,7 +108,7 @@ export function storyOf(place) {
             };
             const missed = waysOut(place.id).some(w => !w.main && w.to !== to && !s.found.includes(w.to)), next = placeOf(to);
             return { title: road.title, lines, text: missed ? 'There was another way out of here. It hums an octave higher.' : '', next: { name: next.name, go() {
-                const u = new URL(location.href); u.searchParams.set('toybox', to); u.searchParams.set('story', ''); for (const k of ['seed', 'draw']) u.searchParams.delete(k); u.searchParams.set('autostart', '');
+                const u = new URL(location.href); u.searchParams.set('toybox', to); u.searchParams.set('story', ''); if (vehicle() || craft.now) u.searchParams.delete('via'); else u.searchParams.set('via', place.id); for (const k of ['seed', 'draw']) u.searchParams.delete(k); u.searchParams.set('autostart', '');
                 offBackGuard(() => location.replace(u.href));
             } } };
         },

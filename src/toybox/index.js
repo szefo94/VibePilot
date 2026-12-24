@@ -41,6 +41,7 @@ import { respawnPlayer } from '../game/respawn.js';
 import { setRules } from '../game/rules.js';
 import { offBackGuard, onGameOver } from '../game/session.js';
 import { _gameOverPos } from '../player/camera.js';
+import { _mouseLMB, keys } from '../input.js';
 import { ARCADE_PACE, arcade, mounted } from '../player/flightMode.js';
 import { setBrief } from '../player/copilot/brief.js';
 import { copilot, nextHelp } from '../player/copilot/mode.js';
@@ -92,6 +93,7 @@ const RIDES = Object.fromEntries(await Promise.all([...new Set([MAP, ...LIST].fl
 if (copilot()) await loadHints(PLACE.id);
 onSettingChange(() => { if (copilot()) loadHints(PLACE.id); });
 const run = { list: LIST, caps: CAPS, task: 0, times: LIST.map(() => 0), quick: LIST.map(() => 0), quickRate: 0, crashes: 0, losses: 0, lost: null, toys: 0, t: 0, down: 0, ending: 0, done: false, after: null, room: {} };
+let arrival = null; // out of a hidden way, before anything begins (the story)
 let toys = [], stage = null, starsAt = null, waiting = null; // waiting: the boss, before his stage (waiting.js)
 const over = []; // the stages that are done: some leave things behind
 const _at = new THREE.Vector3();
@@ -118,6 +120,7 @@ onHook('worldReady', () => {
     if (figure) waiting = standBy(figure, last.wait);
     begin(0);
     place();
+    arrival = STORY?.arrives([...plane.position.toArray(), (stage.starts ?? LIST[0].starts ?? MAP.starts)[0][3]]) ?? null;
 });
 
 const curtain = Object.assign(document.createElement('div'), { id: 'toybox-fade' });
@@ -199,6 +202,7 @@ function search(dt, s) {
 onHook('step', dt => {
     if (!stage) return; // the place is not entered yet
     const s = dt / TARGET_FPS;
+    if (arrival) { if (keys.fire || _mouseLMB) arrival.skip(); ROOM.step?.(dt, s, run); if (arrival.step(s)) return; arrival = null; place(); }
     if (!run.t && WANT === null) keepDraw(PLACE.id, LIST.map(t => t.id).filter(Boolean)); // it is flown, not only looked at from the menu
     run.t += s;
     placeMovers(MAP, run.t);
@@ -274,5 +278,5 @@ function end(to = null) {
 }
 
 /** For tests/toybox-browser.mjs and its pilot. `skip` ends the stage in hand. */
-export const _toyboxDebug = { run, map: MAP, list: LIST, place: PLACE, stage: () => stage, toys: () => toys, units: () => stage.units?.() ?? [], boss: () => stage.boss ?? null, goal: () => (run.after ?? stage).goal(), story: STORY, result, outlook,
+export const _toyboxDebug = { run, map: MAP, list: LIST, place: PLACE, stage: () => stage, toys: () => toys, units: () => stage.units?.() ?? [], boss: () => stage.boss ?? null, arrival: () => arrival, goal: () => (run.after ?? stage).goal(), story: STORY, result, outlook,
     skip() { for (const u of stage.units?.() ?? []) if (u.hp > 0) { u.hp = 0; u.group.visible = false; } finishTask(true); } };
