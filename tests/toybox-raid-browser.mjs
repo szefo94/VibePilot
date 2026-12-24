@@ -165,10 +165,10 @@ async function lord() {
     check('lord: if he reaches the light it is lost, and he begins his climb again', lost.n === 1 && lost.up < 0.2 && lost.phase === 2 && lost.armed === 3, lost);
     const bound = await page.evaluate(() => { const b = B.T.boss(); B.run(8); const was = b.climbed(); B.to(b.calls[0].trigger.at); B.run(2); return { was, now: b.climbed() }; });
     check('lord: a horn, and the fireflies hold him', bound.now < bound.was, bound); await shot('swietliki', [300, 460, -1850], [0, 440, -2500]);
-    const burnt = await page.evaluate(() => { const b = B.T.boss(); B.to(b.calls[1].trigger.at); B.run(1); B.to(b.calls[2].trigger.at); B.run(4); return { phase: b.fight.index, hurt: B.hit(b.unit, 5) }; });
-    check('lord: three horns bring him down with burnt wings', burnt.phase === 3 && burnt.hurt > 0, burnt); await shot('spalone', [200, 400, -1800], [0, 280, -2250]);
-    const won = await page.evaluate(() => { const b = B.T.boss(); B.until(() => { B.hit(b.unit, 60); return B.T.run.done; }, 40); B.run(4); return { done: B.T.run.done, left: B.airUnits.filter(u => u.hp > 0).map(u => u.name) }; });
-    check('lord: he falls, and the raid is won', won.done && !won.left.length, won);
+    const burnt = await page.evaluate(() => { const b = B.T.boss(); B.to(b.calls[1].trigger.at); B.run(1); B.to(b.calls[2].trigger.at); B.run(4); B.until(() => b.fight.index === 3, 10); const hurt = B.hit(b.unit, 50), was = b.unit.hp; B.run(6); return { phase: b.fight.index, hurt, was, now: Math.round(b.unit.hp), shots: B.hit(b.unit, 50) }; });
+    check('lord: three horns bring him down; shots do nothing now, the fireflies drain him slowly', burnt.phase === 3 && burnt.hurt === 0 && burnt.shots === 0 && burnt.now < burnt.was - 150 && burnt.now > 100, burnt); await shot('uczta', [200, 400, -1800], [0, 280, -2250]);
+    const won = await page.evaluate(() => { B.until(() => B.T.run.done, 40); B.run(4); return { done: B.T.run.done, left: B.airUnits.filter(u => u.hp > 0).map(u => u.name) }; });
+    check('lord: he falls without a shot, and the raid is won', won.done && !won.left.length, won);
     await page.context().close();
 }
 

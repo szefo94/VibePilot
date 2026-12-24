@@ -6,12 +6,13 @@
  *   spawnRogal     his two rockers → he gallops round, and marks you: fly over the great drum before the mark goes off → thrown
  *   spawnStove     the dampers on his three pipes → his door opens only when he breathes fire → the boiler has burst
  *   spawnArchimoth three stolen lanterns → only spread wings can be hurt → he climbs the World Tree: three horns bring the
- *                  fireflies down on him, and if he reaches the light it is lost → his wings are burnt
+ *                  fireflies down on him, and if he reaches the light it is lost → the fireflies finish him by themselves
  *
  * raid.js hands them the raid (raidPlay.js); every one begins behind the hole in the air of his camp (raidPortal.js) and walks to where he fights.
  */
 import { playBossRoar, playFireBreath, playGlass, playNova, playThunder, _playKeyClick } from '../../audio.js';
 import { damagePlayer } from '../../combat/collision.js';
+import { beginHits } from '../../combat/hits.js';
 import { groundLevel, TARGET_FPS } from '../../config.js';
 import { tr } from '../../core/i18n.js';
 import { scene as world } from '../../core/scene.js';
@@ -27,7 +28,6 @@ import { cargo, trigger } from '../triggers.js';
 import * as M from './raidBossModels.js';
 import { CAMPS, GROVE, RIFTS, TIN, TREE, footing, ground } from './raidMap.js';
 import { bugle, dewBell, drum } from './raidModels.js';
-import { flames } from './raidPlay.js';
 import { TAU, V, burst, clamp01, ease, near, rnd } from './spaceKit.js';
 
 const F = groundLevel, ICE = [0.7, 0.92, 1], SMOKE = [0.2, 0.18, 0.2], EMBER = [1, 0.6, 0.25], NIGHT = [0.72, 0.7, 1], DUST = [0.66, 0.58, 0.44], FLY = [1, 0.95, 0.5], FUR = [0.42, 0.36, 0.48];
@@ -141,26 +141,28 @@ export function spawnStove(raid) {
 
 // --- Archimoth ----------------------------------------------------------------------------------------------------------------
 const CLIMB = 62, TOP = TREE.high - CAMPS[2].top - 190; // seconds he needs up to the light, and how high above the grove his feet are then
+const FEAST = 12; // seconds the fireflies need to take the last of him
 export function spawnArchimoth(raid, lose) {
     const o = M.archimoth(), g = o.root, from = raid.meet(), HP = 1150, WINGS = 520, PART = 110, STAND = RIFTS[2].stand, OPEN = [0, -2215], BARK = [TREE.at[0], TREE.at[1] + TREE.r + 52], top = CAMPS[2].top; g.position.copy(from.at); g.rotation.y = from.ry;
-    let t = 0, there = false, wait = 120, spread = 0, cycle = 0, gust = 0, gale = 6, climb = 0, bound = 0, fall = 0, crawl = 5, lost = false; const chest = new THREE.Vector3(), heads = [], push = new THREE.Vector3();
+    let t = 0, there = false, wait = 120, spread = 0, cycle = 0, gust = 0, gale = 6, climb = 0, bound = 0, fall = 0, crawl = 5, lost = false, feast = 0, bite = false; const chest = new THREE.Vector3(), heads = [], push = new THREE.Vector3();
     const parts = M.MOTH.lamps.map(at => mount({ parent: o.body, mesh: M.lantern(), at, scale: 1.1, name: 'Stolen lantern', hp: PART, color: '#aef0ff', radius: 20, labelY: 40 })), share = shaken(parts, 0.2);
     const KINDS = { bugle, drum: () => drum().root, dew: dewBell };
     const calls = GROVE.horns.map(({ at: [x, z], kind }) => { const m = KINDS[kind](), y = ground(x, z); m.traverse(q => { q.userData.noHit = true; }); m.position.set(x, F + y + (kind === 'drum' ? 24 : 0), z); m.rotation.y = Math.atan2(-x, -2140 - z); world.add(m); const at = V([x, y + 86, z]); return { m, kind, done: false, trigger: trigger({ at, r: 40, label: { bugle: 'bugle', drum: 'drum', dew: 'dew bell' }[kind], onSet() { call(at); } }) }; });
     /** One of the three signals: the fireflies come down on him, and he hangs there blind for a while. */
     function call(at) { bound = 6; climb = Math.max(0, climb - 0.1); raid.swarm(chest, 62); for (let k = 0; k < 3; k++) emit(RING, at.x, at.y, at.z, { life: 1, s0: 12, s1: 230, color: FLY, glow: 1 }, k * 0.2); playThunder(0.4); const n = calls.filter(q => !q.trigger.armed).length; if (n === 3) { fall = 0.001; playBossRoar(); } else banner(n === 1 ? 'The fireflies are coming!' : 'Once more!', n === 1 ? 'They dazzle him: he has lost his hold. The next horn!' : 'He can hardly hold on. The last one!'); }
     const again = () => { climb = 0; bound = 0; lost = false; raid.swarm(null); for (const q of calls) q.trigger.arm(); };
-    const unit = named({ group: g, name: 'Archimoth', hp: HP, color: '#ff9a6a', xp: 600, radius: 80, resist: armour(() => fight, () => chest, share), think(au, dt) {
+    const guard = armour(() => fight, () => chest, share), wingY = o.wings.map(w => w.position.y);
+    const unit = named({ group: g, name: 'Archimoth', hp: HP, color: '#ff9a6a', xp: 600, radius: 80, resist: (n, weapon) => (bite ? n : guard(n, weapon)), think(au, dt) {
         const s = dt / TARGET_FPS, i = fight.index; t += s; for (const q of calls) q.trigger.step(dt); stepHeads(s); if (Math.random() < 5 * s) emit(PUFF, g.position.x + rnd(-90, 90), g.position.y + rnd(60, 230), g.position.z + rnd(-20, 20), { vy: -9, life: 3, s0: 2, s1: 7, color: FUR, a: 0.5 });
-        if (i < 2) { if (!there) there = stroll(g, STAND, 56, s); else turnTo(g, headingToPlayer(g), 0.014 * dt); standOn(g); if (!there) g.position.y += Math.abs(Math.sin(t * 4)) * 6; } else if (i === 2) hang(s, dt); else { if (stroll(g, OPEN, 26, s)) turnTo(g, headingToPlayer(g), 0.02 * dt); standOn(g); }
+        if (i < 2) { if (!there) there = stroll(g, STAND, 56, s); else turnTo(g, headingToPlayer(g), 0.014 * dt); standOn(g); if (!there) g.position.y += Math.abs(Math.sin(t * 4)) * 6; } else if (i === 2) hang(s, dt); else { stroll(g, OPEN, 14, s); standOn(g); g.rotation.z = 0.05 * Math.sin(t * 9); }
         // His wings: a cloak while he is safe, spread when he strikes
-        cycle += s; const want = !there && i === 0 ? 0 : i === 0 ? (gust > 0 ? 1 : 0.15) : i === 1 ? (cycle % 7.5 < 4.4 ? 1 : 0) : i === 2 ? 0.8 : 1; spread = near(spread, want, 1.5 * s); const f = Math.sin(t * (gust > 0 ? 13 : 2.2)) * (gust > 0 ? 0.35 : 0.08); o.wings.forEach((w, k) => { w.rotation.y = (k ? -1 : 1) * (0.95 * (1 - ease(spread)) + f); }); o.arms.forEach((a, k) => { a.rotation.x = i === 2 ? -2.3 + 0.5 * Math.sin(t * 2.4 + k * Math.PI) * (bound > 0 ? 0 : 1) : near(a.rotation.x, wait < 34 && k === 1 ? -1.9 : 0.08 * Math.sin(t + k), 3 * s); });
+        cycle += s; const want = !there && i === 0 ? 0 : i === 0 ? (gust > 0 ? 1 : 0.15) : i === 1 ? (cycle % 7.5 < 4.4 ? 1 : 0) : i === 2 ? 0.8 : 1; spread = near(spread, want, 1.5 * s); const f = Math.sin(t * (gust > 0 || i === 3 ? 13 : 2.2)) * (gust > 0 || i === 3 ? 0.35 : 0.08); o.wings.forEach((w, k) => { w.rotation.y = (k ? -1 : 1) * (0.95 * (1 - ease(spread)) + f); }); o.arms.forEach((a, k) => { a.rotation.x = i === 3 ? -1.7 + 0.8 * Math.sin(t * 8 + k * 2) : i === 2 ? -2.3 + 0.5 * Math.sin(t * 2.4 + k * Math.PI) * (bound > 0 ? 0 : 1) : near(a.rotation.x, wait < 34 && k === 1 ? -1.9 : 0.08 * Math.sin(t + k), 3 * s); });
         o.head.rotation.x = i === 2 ? -0.4 : Math.max(-0.5, Math.min(0.5, pitchTo(_v.copy(g.position).setY(g.position.y + 210), plane.position))) * 0.6; g.updateMatrixWorld(true); for (const q of parts) q.seat(); chest.set(0, M.MOTH.chest, 24).applyMatrix4(o.body.matrixWorld);
-        if (i === 3) flames(_v.set(rnd(-50, 50), rnd(130, 190), -20).applyMatrix4(g.matrixWorld), 0.8, s, 10); if (!there || i === 2 || state._playerDown) return;
+        if (!there || i >= 2 || state._playerDown) return;
         // Shards of the light he has eaten; a gale of his wings; fire that crawls over the grass after you
-        if ((wait -= dt) <= 0) { _from.set(46, 150, 60).applyMatrix4(g.matrixWorld); if (sees(_from, 520)) { fan(_from, i === 0 ? 4 : i === 3 ? 7 : 5, 0.09, { toy: i === 3 ? 'spark' : 'moonshard', speed: 0.95, damage: 8, spread: 0.02 }); playNova(0.3); } wait = i === 3 ? 78 : 105; }
-        if (i < 2 && (gale -= s) <= 0 && gust <= 0) { gust = 2.4; gale = 10; playFireBreath(1.6, 0.35); } if (gust > 0) blow(s, dt);
-        if ((crawl -= s) <= 0) { crawl = i === 3 ? 4 : 7; for (const a of [-0.5, 0.5]) heads.push({ x: g.position.x + 40 * Math.sin(g.rotation.y + a), z: g.position.z + 40 * Math.cos(g.rotation.y + a), a: g.rotation.y + a, life: 9, hit: 0 }); }
+        if ((wait -= dt) <= 0) { _from.set(46, 150, 60).applyMatrix4(g.matrixWorld); if (sees(_from, 520)) { fan(_from, i === 0 ? 4 : 5, 0.09, { toy: 'moonshard', speed: 0.95, damage: 8, spread: 0.02 }); playNova(0.3); } wait = 105; }
+        if ((gale -= s) <= 0 && gust <= 0) { gust = 2.4; gale = 10; playFireBreath(1.6, 0.35); } if (gust > 0) blow(s, dt);
+        if ((crawl -= s) <= 0) { crawl = 7; for (const a of [-0.5, 0.5]) heads.push({ x: g.position.x + 40 * Math.sin(g.rotation.y + a), z: g.position.z + 40 * Math.cos(g.rotation.y + a), a: g.rotation.y + a, life: 9, hit: 0 }); }
     } });
     /** The gale: it carries the plane off, though never into anything. */
     function blow(s, dt) { gust = Math.max(0, gust - s); if (gust > 1.7) return; push.subVectors(plane.position, chest); const d = push.length(); push.y *= 0.2; push.normalize(); for (let k = 0; k < 3; k++) { _v.copy(chest).add(_w.set(rnd(-70, 70), rnd(-60, 60), rnd(-20, 20))); emit(PUFF, _v.x, _v.y, _v.z, { vx: push.x * 230, vy: push.y * 230 + rnd(-20, 20), vz: push.z * 230, life: 1.1, s0: 5, s1: 26, color: FUR, a: 0.4 }); } if (d > 330) return; const q = plane.position, n = 0.75 * dt; if (!solidWorld()?.solids.hit(q.x + push.x * 24, q.y, q.z + push.z * 24, 14, 0) && Math.abs(q.x) < 820 && Math.abs(q.z) < 2920) q.addScaledVector(push, n); }
@@ -173,12 +175,22 @@ export function spawnArchimoth(raid, lose) {
         bound = Math.max(0, bound - s); if (bound === 0) { raid.swarm(null); climb += s / CLIMB; } else { g.rotation.z = 0.06 * Math.sin(t * 22); if (Math.random() < 0.5) hint(chest, GLOW, FLY, 1, 40); }
         g.position.x += (BARK[0] - g.position.x) * Math.min(1, 1.6 * s); g.position.z += (BARK[1] - g.position.z) * Math.min(1, 1.6 * s); g.position.y = F + top + TOP * clamp01(climb) + 3 * Math.sin(t * 2.4); if (climb >= 1 && !lost) { lost = true; lose('He has the light', 'And it is dark under the World Tree', again); }
     }
+    /** The end of him: the fireflies dart in and out and take back their light. The player only watches: no shot of his counts any more. */
+    function devour(s) {
+        feast += s; const k = 1 - Math.max(0, unit.hp) / WINGS; raid.swarm(chest, 70 + 110 * Math.abs(Math.sin(feast * 2.1)), 1 + 1.2 * clamp01(feast));
+        o.wings.forEach((w, n) => { w.scale.set(1 - 0.38 * k, 1 - 0.45 * k, 1); w.position.y = wingY[n] + (160 - wingY[n]) * k; });
+        for (let n = 0; n < 3; n++) { const a = rnd(0, TAU), r = rnd(90, 170), y = rnd(-70, 70); _v.set(Math.sin(a) * r, y, Math.cos(a) * r); emit(SPARK, chest.x + _v.x, chest.y + _v.y, chest.z + _v.z, { vx: -_v.x * 2, vy: -_v.y * 2, vz: -_v.z * 2, life: 0.5, s0: 13, s1: 4, color: FLY, glow: 1 }); }
+        if (Math.random() < 9 * s) emit(GLOW, chest.x + rnd(-60, 60), chest.y + rnd(-60, 60), chest.z + rnd(0, 40), { vy: 60, life: 1.6, s0: 16, s1: 4, color: FLY, glow: 1, a: 0.8 });
+        if (feast < 1) return; // they come first, then they bite
+        const n = WINGS / FEAST * s; if (unit.hp > n) { unit.hp -= n; return; }
+        bite = true; const hits = beginHits('missile'); hits.damage(unit, unit.hp + 1); hits.finish(); bite = false;
+    }
     const left = () => calls.filter(q => q.trigger.armed), closest = () => left().reduce((a, b) => (a && a.trigger.at.distanceTo(plane.position) <= b.trigger.at.distanceTo(plane.position) ? a : b), null)?.trigger ?? null;
     const fight = phases(() => unit.hp, [
         { note: () => tr`He lives on three STOLEN LANTERNS: shoot them (${living(parts)} left). Keep off the grass: fire crawls there`, done: () => !living(parts), aim: () => nearest(parts)?.at ?? chest },
         { title: 'He has nothing left to eat', sub: 'He folds his wings about him like a coat. Only when they are open can he be hurt', floor: WINGS, open: () => spread > 0.5, enter() { playBossRoar(); cycle = 0; playGlass(1); }, note: () => (spread > 0.5 ? 'His wings are OPEN: fire!' : 'He has folded his wings: wait until he opens them'), aim: () => chest },
         { title: 'He is climbing the World Tree!', sub: 'Sound all three horns of the grove, and the fireflies will come', enter() { playBossRoar(); heads.length = 0; for (const q of calls) q.trigger.arm(); }, done: () => fall >= 1, trigger: closest, aim: () => closest()?.at ?? chest, note: () => (fall > 0 ? 'He falls!' : tr`Fly through the rings over BUGLE, DRUM and DEW BELL (${left().length} left). He is ${Math.min(99, Math.round(climb * 100))} % of the way up`) },
-        { title: 'His wings are burnt', sub: 'Too near to the light. End it!', floor: 0, enter() { raid.swarm(null); o.wings.forEach(w => { w.scale.set(0.62, 0.55, 1); w.position.y = 160; }); wait = 100; g.rotation.z = 0; }, note: () => 'Nothing protects him now: FIRE!', aim: () => chest },
+        { title: 'The fireflies have him', sub: 'Lay down your weapons. They are taking back their light', enter() { feast = 0; gust = 0; }, step(dt) { devour(dt / TARGET_FPS); }, note: () => 'The FIREFLIES finish him: no shot is needed any more', aim: () => chest },
     ]);
     return { unit, fight, parts, calls, chest, wings: () => spread, climbed: () => climb, climbTo(k) { climb = k; }, tick(dt) { if (unit.hp > 0) { share.step(); fight.step(dt); } }, end() { for (const q of calls) { q.trigger.dispose(); world.remove(q.m); } world.remove(g); raid.swarm(null); burst(chest, 70, { color: FUR, v: 170, s0: 8, s1: 20, life: 2.4 }); burst(chest, 50, { kind: SPARK, color: FLY, v: 220, glow: 1, s0: 5, s1: 1, up: 90 }); emit(RING, chest.x, chest.y, chest.z, { life: 1.4, s0: 20, s1: 420, color: DUST, glow: 1 }); }, maxHp: HP + 3 * PART, hp: () => Math.max(0, unit.hp) + sumHp(parts), angry: () => fight.index > 1 };
 }

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Toybox raid: the fireflies finish Archimoth
+- Once the third horn has brought him down, the fireflies fall upon him and his health runs out by itself, in about twelve seconds. He no longer attacks, and the player's weapons do nothing to him; there is no last shooting phase.
+
 ### Toybox story: the way into the aquarium
 - The way from the bedroom to the aquarium is a hole in the floorboards with water shining up, not a mouse hole.
 - Whoever leaves a place in the jet and goes on in something else sees it happen: the jet flies in, goes *poof*, and the submarine (tank, boat, helicopter) falls to where the chapter begins (`src/toybox/story/arrive.js`). A new press of fire skips it (a key held all along, as with the co-pilot, does not), reduced motion leaves it out.
@@ -15,7 +18,7 @@
 - **Begin at any of the three camps** (in the menu, beside Start, or `?from=drums`, `?from=grove`), with stars of its own for each.
 - **The tin soldiers' fort:** teddies at the gates and a mender who sews them up again; clothes moths on the banner; Frostislav (fetch an ember) or Baron Nightcap (ring the bell), by lot.
 - **The cymbal monkeys' camp:** yarn spiders wind the drummers in; patchwork giants burst into three, and the great drum throws them back; the Rocking Khan (his mark, the drum) or Cinderbelly (dampers, the open door), by lot.
-- **The grove:** coals on the roots, dew from the spring; coat-hanger wyrms with fireflies in jars; Archimoth: three lanterns, folded wings, a climb up the tree that three horns have to stop, burnt wings.
+- **The grove:** coals on the roots, dew from the spring; coat-hanger wyrms with fireflies in jars; Archimoth: three lanterns, folded wings, a climb up the tree that three horns have to stop, and the fireflies, who finish him.
 - **A camp can fall,** and then only that phase begins again.
 - **Fixed:** in a room longer than the islands bullets and missiles (theirs, too) vanished past the islands' edge.
 - **Talking heads:** eight characters with faces and voices of their own announce every phase and tell one story. A place can now add faces (`addFace` in `src/ui/portraits.js`) and speak through the comms panel (`radioStory` in `src/ui/questHud.js`).

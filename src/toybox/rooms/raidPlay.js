@@ -11,7 +11,7 @@
  *     raid.banner               { at, eaten }; raid.players: the drummers { at, wrap() }; raid.beat(): the great drum
  *     raid.nova(o)              a ring that runs over the ground from `at` to `max`: whoever flies lower than `high` is hit
  *     raid.fires                burning roots: { at, lit }; raid.kindle(i), raid.douse(at, r)
- *     raid.glow(n)              n jars' worth of fireflies about the crown; raid.swarm(at) sends them somewhere
+ *     raid.glow(n)              n jars' worth of fireflies about the crown; raid.swarm(at, r, size) sends them somewhere
  *     raid.portals, raid.current   what they come out of (raidPortal.js), and the wind between two camps (raidFlight.js)
  *   spawnTeddy, spawnMender, spawnMoth, spawnSpider, spawnCoal, spawnScuttle, spawnWyrm   the moth-eaten
  *   horn(i, onSet)      the horn of camp i: { trigger, dispose }
@@ -74,7 +74,7 @@ export function createRaid(scene, first = 0) {
     const bell = M.bell(); add(bell, TIN.bell[0], F + CAMPS[0].top + TIN.bellHigh - 6, TIN.bell[1]);
     const fires = GROVE.roots.map(([x, z, y]) => ({ at: V([x, y, z]), lit: false, k: 0 })), coal = M.smoulder(TIN.fire, F + CAMPS[0].top); scene.add(coal);
     // --- Fireflies: about the crown, or wherever they are sent ---
-    const crown = V([0, 900, TREE.at[1] + 120]), heart = crown.clone(), goal = { at: null, r: 330 }, flies = new THREE.InstancedMesh(new THREE.SphereGeometry(1.7, 6, 5), new THREE.MeshBasicMaterial({ color: 0xfff29a }), 96); flies.count = 0; flies.frustumCulled = false; flies.userData.noHit = true; scene.add(flies); let wide = 330;
+    const crown = V([0, 900, TREE.at[1] + 120]), heart = crown.clone(), goal = { at: null, r: 330, size: 1 }, flies = new THREE.InstancedMesh(new THREE.SphereGeometry(1.7, 6, 5), new THREE.MeshBasicMaterial({ color: 0xfff29a }), 96); flies.count = 0; flies.frustumCulled = false; flies.userData.noHit = true; scene.add(flies); let wide = 330;
     // --- What they come out of, and what carries the player from camp to camp ---
     const portals = createPortals(), current = createCurrent(); portals.move(camp);
     const shown = [true, true, true], rings = [], burnt = Array.from({ length: camp }, (_, i) => i);
@@ -93,7 +93,7 @@ export function createRaid(scene, first = 0) {
         nova({ at, max = 260, high = 64, damage = 14, color = DEW, speed = 150 }) { rings.push({ at: at.clone(), r: 10, max, high, damage, color, speed, hit: false }); playNova(0.7); emit(RING, at.x, at.y + 6, at.z, { life: max / speed, s0: 10, s1: max, color, glow: 1, a: 0.8 }); },
         kindle(i) { const f = fires[i]; if (!f.lit) { f.lit = true; f.k = 0.2; } burst(f.at, 14, { kind: FIRE, v: 40, up: 40, s0: 9, s1: 2 }); },
         douse(at, r) { let n = 0; for (const f of fires) if (f.lit && Math.hypot(f.at.x - at.x, f.at.z - at.z) < r) { f.lit = false; n++; burst(f.at, 24, { color: [0.85, 0.92, 1], v: 46, up: 46, s0: 8, s1: 30, life: 2 }); } return n; },
-        glow(n) { raid.flies = n; flies.count = Math.min(96, n * 16); }, swarm(at, r = 210) { goal.at = at; goal.r = r; },
+        glow(n) { raid.flies = n; flies.count = Math.min(96, n * 16); }, swarm(at, r = 210, size = 1) { goal.at = at; goal.r = r; goal.size = size; },
 /** Where the boss of the camp in hand steps out of the air. */
         meet() { const { at: [x, z], a } = RIFTS[camp]; return { at: new THREE.Vector3(x, F + footing(x, z), z), ry: a }; },
         step(dt, s) {
@@ -141,7 +141,7 @@ export function createRaid(scene, first = 0) {
     }
     function stepFlies(s) {
         const to = goal.at ?? crown; heart.lerp(to, Math.min(1, s * (goal.at ? 2.6 : 0.8))); wide = near(wide, goal.at ? goal.r : 330, 260 * s);
-        for (let i = 0; i < flies.count; i++) { const a = t * (0.5 + 0.5 * pick(i)) * (i % 2 ? 1 : -1) * (goal.at ? 3 : 1) + i, r = wide * (0.5 + 0.5 * pick(i + 40)), k = 0.7 + 0.6 * Math.abs(Math.sin(t * 3 + i)); flies.setMatrixAt(i, _m.makeScale(k, k, k).setPosition(heart.x + Math.sin(a) * r, heart.y + Math.sin(t * 0.9 + i * 1.7) * wide * 0.42, heart.z + Math.cos(a) * r)); }
+        for (let i = 0; i < flies.count; i++) { const a = t * (0.5 + 0.5 * pick(i)) * (i % 2 ? 1 : -1) * (goal.at ? 3 : 1) + i, r = wide * (0.5 + 0.5 * pick(i + 40)), k = goal.size * (0.7 + 0.6 * Math.abs(Math.sin(t * 3 + i))); flies.setMatrixAt(i, _m.makeScale(k, k, k).setPosition(heart.x + Math.sin(a) * r, heart.y + Math.sin(t * 0.9 + i * 1.7) * wide * 0.42, heart.z + Math.cos(a) * r)); }
         if (flies.count) { flies.instanceMatrix.needsUpdate = true; const i = Math.floor(Math.random() * flies.count); flies.getMatrixAt(i, _m); _v.setFromMatrixPosition(_m); emit(GLOW, _v.x, _v.y, _v.z, { life: 0.4, s0: 11, s1: 3, color: FLY, glow: 1, a: 0.6 }); }
     }
     return raid;
