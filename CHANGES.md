@@ -25,6 +25,10 @@
 - **The Turnip**, after the rhyme, has four phases: mow the weeds round her while she slaps with her leaves; cut her five roots with the plough; pull, and honk for everybody who was towed out to come and help; then chase her with the loader and tip her into the cart.
 - A song of its own (`src/audio/fieldSong.js`), a slow kujawiak. `npm run test:toybox-field`.
 
+### A clean screen
+- **In flight the screen starts almost empty.** Radar, health, weapons, score and level, the Toybox's stars and clock, target distances and the turn gauge are off until switched on in Settings → On the screen (`src/ui/screenParts.js`). Key 0 shows everything and puts it away again.
+- **What matters still shows by itself:** health after a hit and below half, a weapon while it reloads, the stars and the clock for the last 15 seconds before a star goes, the panel of an ace while there is one. The task, the way to it, the boss, the sights and the warnings always stay.
+
 ### Toybox: The toy shop at night
 - **A new place** (`?toybox=toyshop`, `src/toybox/rooms/toyshop*.js`): an old-fashioned shop with its window on a street in the snow, shelves full of toys and a model railway on a ledge under the ceiling.
 - **Switch the shop on:** a spark runs through each of three neon signs, and the plane has to be at the other end before it. Each sign wakes a part of the shop, the last one the claw machine in the corner. Then the night express wants its two signals green.

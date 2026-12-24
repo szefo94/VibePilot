@@ -38,6 +38,7 @@ import './ui/mapPicker.js'; // the start menu's map chooser
 import './ui/startFlow.js'; // the start menu's steps: map → mode → fly
 import { runSplash, splashActive } from './ui/splash.js';
 import { updateMinimap, updateRadarSnapshot } from './ui/minimap.js';
+import { partShown } from './ui/screenParts.js'; // which panels are on
 import { _searchlights, buildBaseFences, updateBasePerimeters } from './entities/fences.js';
 import { spawnInterceptors } from './entities/airUnits.js';
 import { createAllUnits } from './world/populate.js';
@@ -216,7 +217,7 @@ function animate(now = performance.now()) {
     }
     // Throttled minimap redraw — 15 fps regardless of game frame rate (§2.5)
     state._minimapTimer += rawDelta;
-    if (state._minimapTimer >= MINIMAP_REFRESH_S) { updateMinimap(); state._minimapTimer = 0; }
+    if (state._minimapTimer >= MINIMAP_REFRESH_S) { if (partShown('hudRadar')) updateMinimap(); state._minimapTimer = 0; }
     perf.end('minimap');
     updateSky(rawDelta); // dome follows the camera (world/sky.js)
     const idle = state.isPaused || splashActive || state.awaitingStart; // the world stands still behind a menu

@@ -122,6 +122,7 @@ const tapHandlers = {
     radar: () => stepView('radarRange', RADAR_RANGES, 1),  // the next radar range
     flightModel: () => vehicle() || mounted() || showNotification(ONLINE ? tr('Arcade flight is for single-player') : toggleArcade() ? tr('Flight: ARCADE') : tr('Flight: CLASSIC'), false, { local: true }),
     keyList: () => setSetting('showKeys', !settings.showKeys), // ui/firstFlightHint.js
+    fullHud: () => { setSetting('fullHud', !settings.fullHud); showNotification(settings.fullHud ? 'All panels' : 'Clean screen', false, { local: true }); }, // ui/screenParts.js
 };
 
 window.addEventListener('contextmenu', e => e.preventDefault()); // suppress right-click menu

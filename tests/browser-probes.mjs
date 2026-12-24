@@ -120,7 +120,16 @@ const SETTINGS_AUDIT = [
     { key: 'cameraView', def: 'normal', to: 'close', by: 'select', was: 'normal', now: 'close' },        // what player/camera.js reads every frame (the offsets: probe padDpad)
     { key: 'radarRange', def: 'normal', to: 'far', by: 'select', was: 'normal', now: 'far' },            // what ui/minimap.js reads at every redraw
     { key: 'promptStyle', def: 'auto', to: 'nintendo', by: 'select', was: 'xbox', now: 'nintendo' },     // controls/inputMode.js promptStyleNow()
+    // On the screen — is the panel displayed (ui/screenParts.js); the whole of it: tests/screen-parts-browser.mjs
+    { key: 'hudRadar', def: false, to: true, by: 'check', was: false, now: true },
+    { key: 'hudHealth', def: false, to: true, by: 'check', was: false, now: true },
+    { key: 'hudWeapons', def: false, to: true, by: 'check', was: false, now: true },
+    { key: 'hudStars', def: false, to: true, by: 'check', was: false, now: true },
+    { key: 'hudScore', def: false, to: true, by: 'check', was: false, now: true },
+    { key: 'hudTargets', def: false, to: true, by: 'check', was: false, now: true },
+    { key: 'hudMotion', def: false, to: true, by: 'check', was: false, now: true },
     { key: 'showReferencePanels', def: false, to: true, by: 'check', was: false, now: true },            // #instructions is displayed
+    { key: 'fullHud', def: false, to: true, by: 'check', was: false, now: true },
     // Controls
     { key: 'flightToybox', def: 'arcade', to: 'classic', by: 'select', was: 'arcade', now: 'classic' },  // read only on a Toybox page: tests/arcade-flight.mjs
     { key: 'flightIslands', def: 'classic', to: 'arcade', by: 'select', was: false, now: true },         // player/flightMode.js arcade()
@@ -184,6 +193,8 @@ const AUDIT_PAGE = async () => {
         cameraView: () => S.settings.cameraView,
         radarRange: () => S.settings.radarRange,
         promptStyle: () => mode.promptStyleNow(),
+        ...Object.fromEntries(['hudRadar', 'hudHealth', 'hudWeapons', 'hudStars', 'hudScore', 'hudTargets', 'hudMotion'].map(key => [key, () => !document.body.classList.contains(key.replace('hud', 'hud-no-').toLowerCase())])),
+        fullHud: () => S.settings.fullHud,
         showReferencePanels: () => getComputedStyle(document.getElementById('instructions')).display !== 'none',
         flightToybox: () => S.settings.flightToybox,
         flightIslands: () => flight.arcade(),
@@ -1463,7 +1474,7 @@ const probes = {
         const back = restored.live === true && restored.stored === true && restored.box === true && restoredFlying.cursor === 'block' && restoredFlying.playing;
         return { before, touched, afterVolume, unchecked, rechecked, off, reloaded, restored, restoredFlying, checks: { start, suspended, kept, chosen, persisted, back }, pass: start && suspended && kept && chosen && persisted && back };
     },
-    // POL-03 (research Pitfall 11): Settings fits a phone held sideways, at 844 × 390 and at 667 × 375. Four folding
+    // POL-03 (research Pitfall 11): Settings fits a phone held sideways, at 844 × 390 and at 667 × 375. Five folding
     // groups keep the first screen short; nothing scrolls sideways, folded or with every group open; every setting
     // and control field can be scrolled onto the screen; Done can be reached and tapped. And the touch ☾ / ☀ button
     // agrees with the Time of day select and the T key, whichever of them changed it — also when the page loads at night.
@@ -1485,7 +1496,7 @@ const probes = {
             const folded = sideways();
             for (const g of groups) g.open = true;
             const unfolded = sideways();
-            const fields = [...d.querySelectorAll('[data-setting], [data-control]')], lost = [];
+            const fields = [...d.querySelectorAll('[data-setting], [data-control]')].filter(el => !el.closest('.not-touch')), lost = []; // the weapons' panel is for a desk: a phone's buttons carry their rounds
             for (const el of fields) {
                 el.scrollIntoView({ block: 'center' });
                 if (!onScreen(el.getBoundingClientRect())) lost.push(el.dataset.setting ?? el.dataset.control);
@@ -1500,8 +1511,8 @@ const probes = {
             };
         });
         const shown = () => page.evaluate(() => !document.getElementById('settings-dialog').hidden);
-        const fits = f => f.firstScreen && f.open.sound && f.open.game && !f.open.display && f.folded <= 0 && f.unfolded <= 0 && f.lost.length === 0
-            && f.settings === 21 && f.fields >= 28 && f.headers.length === 4 && f.headers.every(h => h >= 40) && f.done;
+        const fits = f => f.firstScreen && f.open.sound && f.open.game && !f.open.display && !f.open.screen && f.folded <= 0 && f.unfolded <= 0 && f.lost.length === 0
+            && f.settings === 29 && f.fields >= 28 && f.headers.length === 5 && f.headers.every(h => h >= 40) && f.done;
 
         await worldReady(page);
         await openSettings();
@@ -2001,13 +2012,13 @@ const probes = {
         const debugBack = await flags();     // B is free again: the hitbox toggle answers
         await hit('KeyB');
 
-        const NAMES = 'Pitch up|Pitch down|Roll left|Roll right|Yaw left|Yaw right|Throttle up|Throttle down|Fire guns|Missiles|Bomb|Flares|Napalm|Aiming laser|Day / night|Mute|Spawn an ace|Summon a boss|Camera distance|Radar range|Arcade / classic flight|Show the keys|Give feedback';
+        const NAMES = 'Pitch up|Pitch down|Roll left|Roll right|Yaw left|Yaw right|Throttle up|Throttle down|Fire guns|Missiles|Bomb|Flares|Napalm|Aiming laser|Day / night|Mute|Spawn an ace|Summon a boss|Camera distance|Radar range|Arcade / classic flight|Show the keys|Give feedback|All panels / clean screen';
         const has = (text, ...parts) => typeof text === 'string' && parts.every(p => text.includes(p));
         const flagsPass = clean.flagged === '' && clean.count === '0' && clean.names === NAMES
             && clean.labels.flares === 'A' && clean.labels.camera === 'Z' && clean.labels.radar === 'O'
             && has(clean.keyboardList, '↑/↓ pitch', 'A/D yaw', 'W/S throttle', 'Space gun', 'R missiles', 'A flares', 'F laser', 'Esc pause', 'Shift+H Ace Hunt')
             && has(clean.instructions, '↑/↓: Pitch', 'R: Fire Missile', 'A: Deploy Flares', 'F: Toggle Aiming Laser')
-            && clean.settingLabels === 'mute=V,aceSpawn=H,bossSummon=K,dayNight=T,camera=Z,radar=O,flightModel=Y,flightModel=Y,keyList=L' && marked.settingLabels === 'mute=V,aceSpawn=H,bossSummon=K,dayNight=G,camera=J,radar=O,flightModel=Y,flightModel=Y,keyList=L' && unflagged.settingLabels === clean.settingLabels
+            && clean.settingLabels === 'mute=V,aceSpawn=H,bossSummon=K,dayNight=T,camera=Z,radar=O,fullHud=0,flightModel=Y,flightModel=Y,keyList=L' && marked.settingLabels === 'mute=V,aceSpawn=H,bossSummon=K,dayNight=G,camera=J,radar=O,fullHud=0,flightModel=Y,flightModel=Y,keyList=L' && unflagged.settingLabels === clean.settingLabels
             && has(marked.keyboardList, 'G day/night') && has(marked.instructions, 'G: Day/Night')
             && perfOn.perf === !clean.perf && perfOff.perf === clean.perf
             && marked.camera === 'KeyJ' && marked.radar === 'KeyO,KeyJ' && marked.labels.camera === 'J'
@@ -2029,7 +2040,7 @@ const probes = {
             && debugBack.hitboxes === !armed.hitboxes;
 
         const stays = s => s.open && s.paused && s.capturing === 0;
-        const capturePass = opened.open && opened.rows === 23 && opened.slots === 46 && opened.missile === 'Digit7'
+        const capturePass = opened.open && opened.rows === 24 && opened.slots === 48 && opened.missile === 'Digit7'
             && resetFirst.defaults && resetFirst.slot0 === 'R' && resetFirst.slot1 === '—'
             && waiting.capturing === 1 && waiting.slot0 === 'Press a key…' && waiting.msg === 'Esc cancels · Backspace clears' && waiting.focus === 'missile'
             && bound.missile === 'Digit7' && bound.slot0 === '7' && stays(bound)
@@ -3575,7 +3586,7 @@ const probes = {
             for (let i = 0; i < 9 * 60; i++) simulate(1);
             await new Promise(r => setTimeout(r, 300));
             const panel = document.getElementById('objective');
-            const quest = panel.classList.contains('quest') && /QUEST/i.test(panel.innerText), tracker = !!document.getElementById('quest-tracker');
+            const quest = panel.classList.contains('quest') && document.getElementById('objective-units').innerText.trim().length > 3 /* what to do, on a clean screen too */, tracker = !!document.getElementById('quest-tracker');
             setSetting('freakyMode', false);
             const map = terrainMapStats();
             const challenge = tubes.find(t => t.isChallenge), free = tubes.find(t => !t.isChallenge);
@@ -3992,6 +4003,7 @@ const probes = {
     // rotate prompt above every menu.
     phoneHardening: Object.assign(async page => {
         await worldReady(page);
+        await page.evaluate(async () => { (await import('./src/core/settings.js')).setSetting('fullHud', true); }); // every panel there is
         const SAFE = ['.menu-screen', '#player-stats', '#minimap-container', '#objective', '.tc-system', '.tc-wheel', '.tc-weapons'];
         const page0 = await page.evaluate(async selectors => {
             const css = await (await fetch('style.css')).text();
@@ -4770,12 +4782,12 @@ const probes = {
         const normalAgain = await press(14);
         await focusOn('timeOfDay');               // the last control of the Game group
         const onDisplay = await press(13);        // Display starts folded: only its header is in the way …
-        const onSummary = await press(13);        // … and the next press is on the Controls header
+        const onSummary = await focusOn('group:controls');        // … and then the panels, then the Controls header
         const folded = await press(0);            // the group was opened for the pad (06-05); confirm on its header folds it
         const pastFolded = await press(13);       // a folded group's controls are not in the way: next is the button under the group
         const backOnSummary = await press(12);
         const unfolded = await press(0);
-        const intoGroup = await press(13);        // … and an open group's controls come next: Mouse steering is its first
+        const intoGroup = await press(13);        // … and an open group's controls come next: the Toybox's flight is its first
         const onSlot = await focusOn('key:pitchUp');
         const waiting = await press(0);           // a key slot waits for a key
         const cancelled = await press(1);         // back cancels the wait; Settings stays
@@ -4785,7 +4797,7 @@ const probes = {
             && onDifficulty.focus === 'difficulty' && onDifficulty.difficulty === 'normal' && harder.difficulty === 'hard' && hardest.difficulty === 'hard' && normalAgain.difficulty === 'normal';
         const group = onDisplay.focus === 'group:display' && onSummary.focus === 'group:controls' && onSummary.group === true && folded.group === false && folded.focus === 'group:controls'
             && pastFolded.focus === 'reset-hints' && backOnSummary.focus === 'group:controls' // Controls is the last group (06-09): Show controls hint again (06-07) still sits between it and Done
-            && unfolded.group === true && intoGroup.focus === 'mouseSteering' && onSlot.focus === 'key:pitchUp'
+            && unfolded.group === true && intoGroup.focus === 'flightToybox' && onSlot.focus === 'key:pitchUp'
             && waiting.capturing && waiting.settings && !cancelled.capturing && cancelled.settings && cancelled.focus === 'key:pitchUp'
             && !settingsBack.settings && settingsBack.awaiting && settingsBack.focus === 'settings';
 
@@ -5060,7 +5072,7 @@ const probes = {
             const { setControls } = await import('./src/controls/controls.js'), { setSetting } = await import('./src/core/settings.js'), { state } = await import('./src/state.js');
             state.awaitingStart = false; document.getElementById('start-menu').hidden = true; document.body.classList.remove('menu-open');
             setControls({ touch: { preset, tune: { [preset]: { size } } } });
-            setSetting('hintsSeen', ''); // the first-flight hint starts over and shows on the next flight frames
+            setSetting('fullHud', true); setSetting('hintsSeen', ''); // the first-flight hint starts over and shows on the next flight frames
             for (const sensor of [1, 2, 3, 4, 5, 6, 7, 8]) window.dispatchEvent(new DeviceMotionEvent('devicemotion', { accelerationIncludingGravity: { x: 0, y: 0, z: 9.8 + sensor * 0 } }));
             await window.__frames(6);
             const root = document.getElementById('touch-controls');
@@ -5210,6 +5222,7 @@ const probes = {
 
         // --- a phone: the preset's hint, clear of every control, and a tap on it is Got it ---
         const t = await open(PHONE, '?autostart&invulnerable');
+        await t.other.evaluate(async () => { (await import('./src/core/settings.js')).setSetting('fullHud', true); }); // clear of every panel there is
         const phoneHint = await until(t.other, 'h => h.displayed && h.kind === "touch"');
         const onPhone = await t.other.evaluate(async () => {
             const { touchAxes, updateTouchAxes } = await import('./src/ui/touch.js');
