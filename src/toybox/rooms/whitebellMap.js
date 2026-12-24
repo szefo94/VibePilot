@@ -51,6 +51,7 @@ export const WHITEBELL = {
     // The last light under a lid of cloud: the city stands in the sun, everything else in the ash
     sky: { dome: true, fogDensity: 0.00052, horizon: 0xa07a62, background: 0xa07a62, light: { fogDensity: 0.00052, zenith: 0x20232f, horizon: 0xb98a66, haze: 0x6d5a55, mountain: 0x3c3a44, cloud: 0x4a4650, clouds: 1.15, stars: 0, disc: 0xffd9a0, glow: 0xff9a4a, discSize: 0.9984, ambient: 0.34, hemi: [0xa0a6bc, 0x6a543e, 0.85], sun: [0xffcf9a, 1.3], sunDir: [-0.62, 0.36, 0.55] } },
     starts: [[0, 150, 430, Math.PI], [-650, 210, 180, 2.2], [650, 220, -60, -1.9]].map(([x, y, z, a]) => [x, F + y, z, a]),
+    caps: { soft: 360, last: 480 }, // a beast is slower than the jet
     stages: [
         { kind: 'beacons', points: 25, target: 65, why: 'They are calling for help. Fire does not put out fire, but the beat of your wings does: fly through the flames' },
         { extra: [
