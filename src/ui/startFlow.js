@@ -215,7 +215,7 @@ const revealPick = () => { if (!menu.hidden) cardOf(picked[kind])?.scrollIntoVie
 /** Another page: the islands at this menu, or a Toybox `place` in the air, `story`: as a chapter of the story. The islands' seed is kept. */
 function leaveFor(map, place = null, story = false) {
     const u = new URL(location.href);
-    for (const k of ['bedroom', 'toybox', 'draw', 'from', 'story', 'autostart']) u.searchParams.delete(k);
+    for (const k of ['bedroom', 'toybox', 'draw', 'from', 'story', 'via', 'autostart']) u.searchParams.delete(k);
     if (window.__vpSeed != null) u.searchParams.set('seed', window.__vpSeed);
     const base = place && !story ? beginAt(placeOf(place)) : 0;
     if (base) u.searchParams.set('from', placeOf(place).bases[base].id);

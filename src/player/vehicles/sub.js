@@ -20,7 +20,7 @@ import { helm, near, pose } from './helm.js';
 
 const TAU = Math.PI * 2, SPEED = 1.25, ASTERN = 0.6, TURN = 0.034, LIFT = 0.026;
 const YELLOW = 0xf4bd2a, RED = 0xd8412f, BRASS = 0xd6a24a, GLASS = 0x9fe6ff, DARK = 0x2e3238;
-export const SONAR = Object.freeze({ reach: 460, speed: 5.4, wait: 150 });
+export const SONAR = Object.freeze({ reach: 460, speed: 1.8, wait: 270 }); // (the ring takes 4.2 s to its end, and is not cut short by the next ping)
 const aim = helm({ up: 1.05, down: 1.05 }), _d = { v: null }, listeners = [];
 let screw = null, key = null, ring = null, ringR = Infinity, ringWas = 0, roof = Infinity, lean = 0, ringAt = null;
 
