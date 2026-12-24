@@ -1,7 +1,7 @@
 /**
  * What moves in the aquarium. Models only, about the origin with +z ahead; aquariumPlay.js and aquariumBoss.js say what they do.
  *
- *   snail(i)     { group, soft, eyes, shell }: `soft` is drawn into the shell; shell(i) by itself, for one that rolls off
+ *   snail(i)     { group, soft, eyes, shell }: `soft` is drawn into the shell; the shell rolls off by itself
  *   puffer()     { group, ball, spines, fins, eyes }: `ball` swells, `spines` come out with it
  *   crab()       { group, claws, legs, key }: a hermit crab in a thimble
  *   knight()     { group, tail, fins }: Sir Swordtail, a red fish in a tin helmet
@@ -25,7 +25,7 @@ const eye = (x, y, z, r, turn = {}) => [p(ball(r, 18), WHITE, x, y, z, turn), p(
 
 // --- Snails on the hose ---
 const SHELLS = [[0xe8a13a, 0xc26a2a], [0xd86a8a, 0xa03a62], [0x6aa8d8, 0x3a6a9e]];
-export const shell = i => smooth(`shell${i % 3}`, () => { const [a, b] = SHELLS[i % 3], parts = []; for (let k = 0; k < 26; k++) { const t = k / 25, w = t * TAU * 2.2, r = 23 * (1 - t) ** 0.8; parts.push(p(ball(5 + 17 * (1 - t) ** 1.1, 16), k % 3 ? a : b, (t * t) * 5, 26 + Math.cos(w) * r * 0.72, -4 - Math.sin(w) * r * 0.72, { sx: 0.86 })); } return parts; }, { roughness: 0.25 });
+const shell = i => smooth(`shell${i % 3}`, () => { const [a, b] = SHELLS[i % 3], parts = []; for (let k = 0; k < 26; k++) { const t = k / 25, w = t * TAU * 2.2, r = 23 * (1 - t) ** 0.8; parts.push(p(ball(5 + 17 * (1 - t) ** 1.1, 16), k % 3 ? a : b, (t * t) * 5, 26 + Math.cos(w) * r * 0.72, -4 - Math.sin(w) * r * 0.72, { sx: 0.86 })); } return parts; }, { roughness: 0.25 });
 export function snail(i) {
     const group = new THREE.Group(), soft = smooth('snail.soft', () => [p(ball(1, 22), 0xe8cf9a, 0, 7, 4, { sx: 14, sy: 8, sz: 40 }), p(ball(12, 20), 0xe8cf9a, 0, 18, 32), ...SIDES.flatMap(s => [p(rod([[s * 5, 26, 34], [s * 8, 38, 38], [s * 10, 46, 40]], 2.2, 10, 8), 0xe8cf9a), p(rod([[s * 4, 14, 42], [s * 8, 12, 50]], 1.6, 6, 6), 0xd0a86a)]), p(rod([[-6, 13, 43], [0, 10, 45], [6, 13, 43]], 1.1, 10, 6), 0x8a5a3a)], { roughness: 0.4 });
     const eyes = smooth('snail.eyes', () => SIDES.flatMap(s => [p(ball(5.4, 16), WHITE, s * 10, 48, 41), p(ball(2.8, 12), BLACK, s * 10.6, 48.5, 45)])); soft.add(eyes);

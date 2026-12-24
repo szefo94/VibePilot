@@ -36,22 +36,28 @@ let current = null;
 const tankOf = run => (current = run.room.tank ??= createTank(scene));
 const closest = list => list.reduce((a, b) => (a && a.at.distanceToSquared(plane.position) <= b.at.distanceToSquared(plane.position) ? a : b), null);
 
-const SNAIL = 60, OUT = 2.8, IN = 1.3, FRIGHT = 25; // its hp; seconds it looks out and hides; what it takes before it hides
+const SNAIL = 60, OUT = 2.8, IN = 1.3, FRIGHT = 25, ROUND = 30; // its hp; seconds it looks out and hides; what it takes before it hides; how big its shell is
 function air(stage, { run }) {
     const tank = tankOf(run), rolling = []; let now = 0, t = 0, over = 0, running = false;
     const snails = tank.pinch.map(({ at, ry }, i) => {
         const m = M.snail(i); dress(m.group); const group = new THREE.Group(); group.add(m.group); group.position.copy(at).y += 5; group.rotation.y = ry; m.group.scale.setScalar(1.15); let out = i ? 0 : 1, wait = OUT, seen = i === 0, sore = 0;
-        const o = { i, at: group.position, unit: makeUnit({ group, name: 'Snail', hp: SNAIL, color: '#ffb84a', radius: 34, labelY: 66, resist: n => { if (now !== i || running || out < 0.5) { sparkle(group.position, [0.9, 0.9, 1], 3); return 0; } sore += n; if (sore >= FRIGHT) { seen = false; wait = IN; sore = 0; } return n; }, think(au, dt) {
+        const o = { i, m, at: group.position, unit: makeUnit({ group, name: 'Snail', hp: SNAIL, color: '#ffb84a', radius: 34, labelY: 66, resist: n => { if (now !== i || running || out < 0.5) { sparkle(group.position, [0.9, 0.9, 1], 3); return 0; } sore += n; if (sore >= FRIGHT) { seen = false; wait = IN; sore = 0; } return n; }, think(au, dt) {
             const s = dt / TARGET_FPS; if (now === i && !running && (wait -= s) <= 0) { seen = !seen; wait = seen ? OUT : IN; sore = 0; }
             out = near(out, seen && now === i ? 1 : 0, 5 * s); m.soft.scale.set(0.5 + 0.5 * out, 0.6 + 0.4 * out, 0.35 + 0.65 * out); m.soft.position.z = -8 * (1 - out); m.eyes.visible = out > 0.3; m.shell.rotation.x = Math.sin(t * 2 + i) * 0.04; m.shell.position.y = -5 * (1 - out); m.group.rotation.z = Math.sin(t * 1.3 + i) * 0.05;
             if (Math.random() < s * 2.4) bubbles(group.position, 1, { size: 1.6 });
         } }) }; return o;
     });
     function lets(o) {
-        const m = M.shell(o.i); dress(m); m.position.copy(o.at); m.scale.setScalar(1.15); scene.add(m); rolling.push({ m, v: _v.subVectors(o.at, plane.position).setY(0).setLength(1.5).clone(), t: 0 }); o.unit.group.visible = false; burst(o.at, 16, { color: SLIME, v: 70 }); _playToyGun('glass'); heal(10);
+        // Its own shell rolls off, turning about its middle; taken out of the unit, or the unit's wreck would blink on beside it
+        const m = new THREE.Group(), { group, soft, shell } = o.m; shell.localToWorld(m.position.set(0, 26, -4)); scene.add(m); m.attach(group); rolling.push({ m, soft, v: _v.subVectors(o.at, plane.position).setY(0).setLength(1.5).clone(), t: 0 }); burst(o.at, 16, { color: SLIME, v: 70 }); _playToyGun('glass'); heal(10);
         running = true; tank.gulp(o.i, () => { running = false; now++; tank.clear([0, 0.34, 0.62, 1][now]); if (now < 3) { playNote([67, 71][now - 1]); banner(now === 1 ? 'The air runs on…' : 'And on…', now === 1 ? 'As far as the next snail' : 'One more, and the filter has it'); } else { over = 0.01; tank.filter(1); playFanfare('small'); banner('The filter is running!', 'Look: somebody lives out there'); } });
     }
-    const roll = s => { for (const r of rolling) if (r.t < 3) { r.t += s; const k = Math.max(0, 1 - r.t / 3); r.m.position.x = Math.max(-780, Math.min(780, r.m.position.x + r.v.x * k * 60 * s)); r.m.position.z = Math.max(-430, Math.min(430, r.m.position.z + r.v.z * k * 60 * s)); r.m.position.y = Math.max(F + 4, r.m.position.y - 20 * s) + Math.abs(Math.sin(r.t * 5)) * 3 * k; r.m.rotation.y += k * 3 * s; r.m.rotation.x += k * 7 * s; } };
+    const roll = s => { for (const r of rolling) if (r.t < 3) {
+        r.t += s; const { m, soft, v } = r, p = m.position, go = Math.max(0, 1 - r.t / 3) * 60 * s, x = p.x, z = p.z;
+        soft.scale.multiplyScalar(Math.max(0, 1 - 12 * s)); if (r.t > 0.25) soft.visible = false;
+        p.set(Math.max(-780, Math.min(780, x + v.x * go)), Math.max(Math.min(p.y, F + ROUND), p.y - 40 * s), Math.max(-430, Math.min(430, z + v.z * go)));
+        const way = Math.hypot(p.x - x, p.z - z); if (way > 0) m.rotateOnWorldAxis(_v.set(p.z - z, 0, x - p.x).divideScalar(way), way / ROUND);
+    } };
     const left = () => snails.filter(o => o.i === now && o.unit.hp > 0);
     return {
         step(dt, s) { t += s; if (over) { over += s; roll(s); return; } for (const o of snails) if (o.unit.hp <= 0 && !o.gone) { o.gone = true; lets(o); } roll(s); },
