@@ -92,7 +92,7 @@ function ram(stage, { run, lose }) {
 }
 
 export default {
-    map, craft: wyvern, build: buildWhitebell, stages: { beacons, drums, banners, ram, boss: bossStage(run => { const battle = battleOf(run); battle.front = 1; battle.ruin = Math.max(battle.ruin, 0.6); }) },
+    map, craft: wyvern, skin: 'ashen', build: buildWhitebell, stages: { beacons, drums, banners, ram, boss: bossStage(run => { const battle = battleOf(run); battle.front = 1; battle.ruin = Math.max(battle.ruin, 0.6); }) },
     bosses: { king: { name: 'THE FIRST KING', title: 'four hundred years on his feet', figure: statue, make: () => spawnKing(current, tower) } },
     step(dt, s, run) { battleOf(run).step(dt, s); },
 };

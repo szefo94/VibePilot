@@ -1,0 +1,185 @@
+/* The high fantasy maps' menus and flight display (skins/index.js puts body.skin on and draws the pictures: art.js → var(--sk-…)).
+   Comes after style.css and toybox.css, and every rule begins with .skin, so the other maps never see it. */
+@font-face { font-family: 'Almendra'; font-weight: 700; font-display: swap; src: url('../../../assets/fonts/polish-fantasy.woff2') format('woff2'); unicode-range: U+0104-0107, U+0118-0119, U+0141-0144, U+015A-015B, U+0179-017C; }
+
+.skin-ashen { --ink: #f3e4d2; --gold: #f0b46a; --sk-glow: #ff8a3c; --sk-solid: #1c1412; --sk-bar-a: #ffc27a; --sk-bar-b: #b8431a; --sk-hp: #d8402a; }
+.skin-grove { --ink: #e9f3ff; --gold: #f2d694; --sk-glow: #8fe8ff; --sk-solid: #141a30; --sk-bar-a: #8ff0c4; --sk-bar-b: #1f8f77; --sk-hp: #4fd58a; }
+.skin { --hud-primary: var(--ink); --hud-amber: var(--gold); --hud-bg: color-mix(in srgb, var(--sk-solid) 88%, transparent); --hud-border: color-mix(in srgb, var(--gold) 28%, transparent);
+    --hud-border-bright: color-mix(in srgb, var(--gold) 55%, transparent); --hud-glow: none; --text-glow: 0 1px 2px #000;
+    --sk-text: Alegreya, Georgia, 'Times New Roman', serif; --sk-head: Almendra, Alegreya, Georgia, serif; font-family: var(--sk-text); }
+
+/* ── A frame: the panel's grain, a carved border that keeps its thickness, something growing on every corner ── */
+.skin :is(.sk-panel, #paused, #toybox-hud, #boss-frame, #ammo-hud, #first-flight-hint, #quest-comms) {
+    border: var(--sk-b) solid transparent; border-image: var(--sk-frame) 80 / var(--sk-w) / 6px round; border-radius: 12px; box-shadow: none; /* the picture hides the panel's own edge */
+    background: var(--sk-solid) var(--sk-panel) border-box; color: var(--ink); --sk-b: 14px; --sk-w: 20px; --sk-c: 74px; --sk-o: -34px; }
+.skin :is(.sk-panel, #paused) { --sk-b: 22px; --sk-w: 26px; --sk-c: 112px; --sk-o: -56px; }
+.skin :is(.sk-panel, #paused, #toybox-hud, #boss-frame, #ammo-hud)::before { content: ''; position: absolute; inset: var(--sk-o); z-index: 3; pointer-events: none;
+    background: var(--sk-tl) 0 0 / var(--sk-c), var(--sk-tr) 100% 0 / var(--sk-c), var(--sk-bl) 0 100% / var(--sk-c), var(--sk-br) 100% 100% / var(--sk-c); background-repeat: no-repeat; }
+.skin :is(.sk-panel, #paused)::after { content: ''; position: absolute; left: 50%; top: -64px; width: 230px; height: 85px; margin-left: -115px; z-index: 4; pointer-events: none; background: var(--sk-crest) 0 0 / 100% 100% no-repeat; }
+
+/* ── Menus ── */
+.skin .menu-screen { background: radial-gradient(ellipse at 50% 45%, rgba(8, 8, 16, 0.25), rgba(4, 4, 10, 0.8)); color: var(--ink); font-family: var(--sk-text); }
+.skin :is(#settings-dialog, #hangar, #feedback, #preset-chooser) { background: rgba(4, 4, 10, 0.86); }
+.skin .sk-panel { position: relative; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 12px; max-width: 94vw; margin: 40px auto auto; padding: 18px 30px 8px; }
+.skin .menu-screen > .sk-panel:first-child { margin-top: auto; }
+.skin .menu-screen:has(> .sk-panel:first-child) { padding-top: 62px; padding-bottom: 40px; }
+.skin :is(#start-title, #toybox-results h2, #paused-title, #settings-title, #hangar-title, #feedback-title, #preset-chooser-title, #toybox-banner .tb-big, #boss-alert .ba-name, #toybox-lost .tb-big) {
+    font-family: var(--sk-head); font-weight: 700; letter-spacing: 0.01em; text-transform: none; color: var(--gold); text-shadow: 0 2px 0 #000, 0 0 18px color-mix(in srgb, var(--sk-glow) 45%, transparent); }
+.skin #start-title { font-size: clamp(34px, 9.2vh, 68px); line-height: 1; }
+.skin :is(#settings-title, #hangar-title, #feedback-title, #preset-chooser-title) { font-size: 34px; margin: 0; }
+.skin :is(.menu-buttons button, .start-steps button, .mode-card, .skill-toggle button, .hangar-tabs button, .hangar-panel button, .key-slot, .key-reset, .preset-card), .skin #first-flight-hint button {
+    font-family: var(--sk-text); letter-spacing: 0; text-transform: none; color: var(--ink); text-shadow: 0 1px 2px #000; background: none; border-radius: 0; box-shadow: none; outline: none; opacity: 1;
+    border: 10px solid transparent; border-image: var(--sk-btn) 48 fill / 18px / 5px stretch; padding: 0 6px; }
+.skin .menu-buttons button, .skin .mode-card { font-size: 20px; border-width: 14px; border-image-width: 24px; border-image-outset: 6px; padding: 2px 14px; }
+.skin .menu-buttons { gap: 14px; }
+.skin .menu-buttons.menu-row { flex-wrap: wrap; }
+.skin :is(.menu-buttons button, .start-steps button, .mode-card, .skill-toggle button, .hangar-tabs button, .hangar-panel button, .key-slot, .key-reset, .preset-card):is(:hover, :focus-visible, :active, [aria-current="true"], [aria-pressed="true"], [aria-selected="true"], .capturing) {
+    border-image-source: var(--sk-btnon); color: #fff6dc; background: none; outline: none; box-shadow: none; }
+.skin :is(.menu-buttons button, .start-steps button, .mode-card, .place-card, .skill-toggle button, .hangar-tabs button, .hangar-panel button, .key-slot, .key-reset, summary, input, select):focus-visible { outline: 2px solid var(--sk-glow); outline-offset: 3px; }
+.skin :is(.skill-toggle, .hangar-tabs, .cos-items, .cos-band) { gap: 8px; }
+.skin .cos-band-label { font-size: 14px; letter-spacing: 0; text-transform: none; }
+.skin .preset-card { border-width: 14px; border-image-width: 24px; border-image-outset: 4px; padding: 2px 10px; }
+.skin .preset-cards { width: min(720px, 100%); }
+.skin .preset-card-title { font-size: 19px; letter-spacing: 0; text-transform: none; color: var(--gold); }
+.skin .preset-card-line { font-size: 14px; }
+.skin .preset-card-tag { letter-spacing: 0; text-transform: none; }
+.skin .skill-toggle button { margin: 0; }
+.skin .skill-toggle-label { color: var(--gold); letter-spacing: 0; text-transform: none; font-size: 17px; }
+.skin .menu-sub { font-size: 17px; }
+.skin :is(.menu-hint, .menu-controls, .mode-hint) { font-size: 14px; letter-spacing: 0; }
+.skin .mode-title { font-size: 20px; letter-spacing: 0; text-transform: none; color: var(--gold); }
+.skin .mode-list > .mode-card { flex-basis: 400px; }
+.skin .mode-group { font-size: 14px; letter-spacing: 0; text-transform: none; text-align: center; }
+.skin .place-list { width: min(1500px, 88vw); }
+.skin .place-card { background: rgba(0, 0, 0, 0.32); border: 1px solid var(--hud-border); border-radius: 3px; font-family: var(--sk-text); }
+.skin .place-card .mode-title { font-size: 15px; line-height: 1.1; color: var(--ink); }
+.skin .place-card:is([aria-pressed="true"], :hover, :focus-visible) { border-color: var(--gold); box-shadow: 0 0 12px color-mix(in srgb, var(--sk-glow) 45%, transparent); }
+.skin .place-stars { color: var(--gold); }
+.skin :is(.settings-group > summary, .hangar-tabs button, .cos-row h3, .pilot-transfer-title) { letter-spacing: 0; text-transform: none; }
+.skin .settings-group > summary { font: 700 20px var(--sk-head); }
+.skin .settings-group > summary:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--sk-glow) 14%, transparent); }
+.skin #settings-dialog :is(select, input) { font-family: var(--sk-text); accent-color: var(--sk-glow); }
+.skin #settings-dialog .menu-buttons button { letter-spacing: 0; text-transform: none; }
+.skin #settings-dialog select { background: rgba(0, 0, 0, 0.45); border-color: var(--hud-border-bright); }
+.skin #feedback textarea { font: 18px/1.4 var(--sk-text); color: var(--ink); background: rgba(0, 0, 0, 0.45); border-color: var(--hud-border-bright); }
+.skin #paused { box-sizing: border-box; width: 340px; max-width: 94vw; padding: 24px 24px 12px; font: 500 20px var(--sk-text); letter-spacing: 0; text-transform: none; }
+.skin.touch #paused { width: 340px; }
+.skin #paused-title { font-size: 42px; line-height: 1; }
+.skin #story-log { width: auto; font: 15px/1.4 var(--sk-text); color: var(--ink); }
+.skin #story-log summary { letter-spacing: 0; }
+.skin #story-log div { font-size: 15px; background: rgba(0, 0, 0, 0.4); border-color: var(--hud-border); }
+
+/* ── In flight ── */
+.skin .ui-overlay { font-family: var(--sk-text); letter-spacing: 0; text-transform: none; }
+.skin #toybox-hud { font: 16px var(--sk-text); min-width: 330px; padding: 0 8px; }
+.skin:not(.touch) #toybox-hud { top: 14px; box-sizing: border-box; width: 420px; }
+.skin .tb-clock { font-size: 22px; font-variant-numeric: lining-nums tabular-nums; }
+.skin :is(.tb-count, .tb-stars i.on, .tb-final i.on) { color: var(--gold); }
+.skin .tb-toys { color: var(--sk-glow); }
+.skin .tb-left { font-size: 14px; color: var(--gold); font-variant-numeric: lining-nums tabular-nums; }
+.skin .tb-note { font-size: 14px; line-height: 1.2; color: var(--ink); }
+.skin .tb-bar { height: 6px; border: 1px solid #000; border-radius: 0; }
+.skin .tb-bar div { background: linear-gradient(var(--sk-bar-a), var(--sk-bar-b)); }
+.skin .tb-bar div.late { background: #ff5a2a; }
+.skin .tb-bar div.sure { background: rgba(255, 255, 255, 0.3); }
+.skin #toybox-pointer { color: var(--gold); font: 15px var(--sk-text); }
+.skin #toybox-banner .tb-sub, .skin #toybox-lost, .skin #boss-alert .ba-line { font-family: var(--sk-text); letter-spacing: 0; text-transform: none; font-size: 18px; }
+/* The boss's bar shares its upper edge with the mission strip: one panel in two halves */
+.skin:not(.touch) #boss-frame { top: calc(14px + var(--sk-strip, 100px) - 10px); box-sizing: border-box; width: 420px; padding: 0 8px; }
+.skin #boss-frame .bf-name { font: 700 21px var(--sk-head); letter-spacing: 0; color: var(--gold); text-shadow: 0 1px 2px #000; }
+.skin #boss-frame :is(.bf-title, .bf-note, .bf-foot) { font-family: var(--sk-text); letter-spacing: 0; }
+.skin #boss-frame .bf-title { font-size: 14px; }
+.skin #boss-frame :is(.bf-foot, .bf-dist) { font-family: var(--sk-text); font-size: 13px; font-variant-numeric: lining-nums tabular-nums; }
+.skin #boss-frame .bf-foot { margin-top: 1px; }
+.skin #boss-frame .bf-bar { border-color: #000; }
+.skin #boss-frame .bf-fill { background: linear-gradient(var(--sk-bar-a), var(--sk-bar-b)); box-shadow: none; }
+.skin #boss-frame::before { background: var(--sk-bl) 0 100% / var(--sk-c), var(--sk-br) 100% 100% / var(--sk-c); background-repeat: no-repeat; }
+.skin.boss-up:not(.touch) #toybox-hud::before { background: var(--sk-tl) 0 0 / var(--sk-c), var(--sk-tr) 100% 0 / var(--sk-c); background-repeat: no-repeat; }
+.skin #first-flight-hint { font: 14px/1.4 var(--sk-text); letter-spacing: 0; }
+.skin:not(.touch) #first-flight-hint:not(.pinned) { top: 14px; left: 14px; }
+.skin:not(.touch) #first-flight-hint.pinned { top: 140px; left: 14px; }
+.skin #first-flight-hint .ffh-title { font: 700 16px var(--sk-head); letter-spacing: 0; text-transform: none; }
+.skin #first-flight-hint button { font-size: 12px; border-width: 7px; border-image-width: 13px; border-image-outset: 3px; padding: 0 3px; }
+.skin #quest-comms { font: 16px/1.3 var(--sk-text); padding: 2px 4px; }
+.skin #quest-comms .qc-name { font: 700 19px var(--sk-head); letter-spacing: 0; }
+.skin #quest-comms .qc-role { font-size: 13px; }
+
+/* The radar in a wreath. The picture's ring is 146 of 180 wide, so it reaches this far beyond the glass */
+.skin #minimap-container { overflow: visible; border-color: transparent; background-color: color-mix(in srgb, var(--sk-solid) 78%, transparent); }
+.skin #minimap { border-radius: 50%; }
+.skin #minimap-container::after { content: ''; position: absolute; inset: -12.5%; pointer-events: none; background: var(--sk-ring) 0 0 / 100% 100% no-repeat; }
+.skin:not(.touch) #minimap-container { left: 34px; bottom: 34px; width: min(330px, 34vmin); height: min(330px, 34vmin); }
+.skin:not(.touch) #quest-comms { left: 14px; bottom: calc(min(330px, 34vmin) * 1.125 + 48px); }
+.skin.menu-open #minimap-container, .skin.menu-open #ammo-hud, .skin.menu-open #player-stats, .skin.menu-open #lock-reticle { visibility: hidden; }
+
+/* The weapons as tiles, and the mount's health beside them (index.js tiles) */
+.skin:not(.touch) #player-stats { display: none; }
+.skin #ammo-hud { flex-direction: row; align-items: center; gap: 10px; padding: 3px 8px; font: 14px/1.1 var(--sk-text); letter-spacing: 0; text-transform: none; }
+.sk-hp { width: 150px; }
+.sk-hp b { display: flex; justify-content: space-between; font: 700 19px var(--sk-head); color: var(--gold); }
+.sk-hp b span:last-child { font: 700 18px var(--sk-text); font-variant-numeric: lining-nums tabular-nums; }
+.sk-hp i { display: block; height: 13px; margin-top: 4px; border: 1px solid #000; box-shadow: 0 0 0 1px #7a6236; background: #120c0c; }
+.sk-hp u { display: block; height: 100%; transform-origin: left; background: linear-gradient(rgba(255, 255, 255, 0.4), transparent 45%), var(--sk-hp); }
+.sk-hp.low u { background: linear-gradient(rgba(255, 255, 255, 0.4), transparent 45%), #ff3a1a; }
+.sk-hp.low b span:last-child { color: #ff8a6a; }
+.skin .ammo-row { position: relative; display: block; width: 64px; padding-top: 63px; text-align: center; }
+.skin .ammo-row::before, .skin .ammo-row::after { content: ''; position: absolute; left: 50%; top: 0; width: 56px; height: 56px; margin-left: -30px; box-sizing: content-box; border: 2px solid #a98c58; outline: 2px solid #07050a; background-size: 100%; }
+.skin .ammo-row[data-weapon="gun"]::before { background-image: var(--sk-gun); } .skin .ammo-row[data-weapon="bomb"]::before { background-image: var(--sk-bomb); }
+.skin .ammo-row[data-weapon="missile"]::before { background-image: var(--sk-missile); } .skin .ammo-row[data-weapon="flare"]::before { background-image: var(--sk-flare); }
+.skin .ammo-row::after { border-color: transparent; outline: none; opacity: 0; background: conic-gradient(transparent calc(var(--ready, 1) * 360deg), rgba(4, 4, 10, 0.8) 0); }
+.skin .ammo-row.empty::after { opacity: 1; }
+.skin .ammo-row.empty::before { filter: saturate(0.4); }
+.skin :is(.ammo-track, .ammo-status) { display: none; }
+.skin .ammo-label { display: block; width: auto; color: var(--ink); text-shadow: 0 1px 2px #000; white-space: nowrap; }
+.skin .ammo-row :is(kbd, em) { position: absolute; z-index: 1; font: 700 12px var(--sk-text); color: var(--gold); text-shadow: 0 0 3px #000, 0 0 4px #000, 0 0 5px #000; }
+.skin .ammo-row kbd { left: 7px; top: 4px; }
+.skin .ammo-row em { right: 8px; top: 40px; font-size: 17px; font-variant-numeric: lining-nums tabular-nums; color: #fff; }
+.skin .ammo-row.empty em { color: #ffb08a; }
+.skin .mi-ring { background: var(--sk-solid); border-color: #a98c58; }
+.skin:not(.touch) #motion-indicator { left: calc(50% - 345px); }
+
+/* ── Results ── */
+.skin #toybox-results { background: radial-gradient(ellipse at 50% 45%, rgba(8, 8, 16, 0.25), rgba(4, 4, 10, 0.8)); }
+.skin #toybox-results h2 { font-size: clamp(26px, 6vh, 46px); line-height: 1.1; }
+.skin .tb-final i { font-size: clamp(40px, 10vh, 78px); }
+.skin .tb-final i.on { text-shadow: 0 2px 0 #4a2c0a, 0 0 24px var(--sk-glow); }
+.skin #toybox-results table { font-size: 18px; font-variant-numeric: lining-nums tabular-nums; }
+.skin #toybox-results td { border-color: var(--hud-border); }
+.skin #toybox-results td:last-child { color: var(--gold); }
+.skin #toybox-results .menu-hint { margin: 0; }
+.skin #toybox-results .menu-buttons button { font-size: 17px; padding: 0 6px; }
+
+/* ── Phones: the same places and sizes, another look ── */
+.skin.touch :is(#toybox-hud, #boss-frame, #quest-comms, #first-flight-hint) { --sk-b: 7px; --sk-w: 11px; --sk-c: 38px; --sk-o: -16px; border-image-outset: 3px; }
+.skin.touch #toybox-hud { font-size: 12.5px; min-width: 200px; padding: 0 6px; top: max(6px, env(safe-area-inset-top)); }
+.skin.touch #toybox-hud .tb-clock { font-size: 15px; }
+.skin.touch #toybox-hud :is(.tb-note, .tb-left) { font-size: 11.5px; }
+.skin.touch #player-stats { background: none; border: 0; padding: 0; font-size: 15px; box-shadow: none; }
+.skin.touch #boss-frame { top: calc(max(6px, env(safe-area-inset-top)) + var(--sk-strip, 64px) - 5px); }
+.skin.touch.boss-up #toybox-hud::before { background: var(--sk-tl) 0 0 / var(--sk-c), var(--sk-tr) 100% 0 / var(--sk-c); background-repeat: no-repeat; }
+.skin.touch #boss-frame .bf-name { font-size: 15px; }
+.skin.touch #first-flight-hint { font-size: 12px; }
+.skin #touch-controls { --ink: var(--gold); }
+.skin #touch-controls .tc-weapons button { font-family: var(--sk-text); color: #f6ead8; background: radial-gradient(circle at 40% 30%, color-mix(in srgb, var(--sk-solid), #fff 14%), var(--sk-solid)); box-shadow: 0 0 0 2px #07050a, 0 0 0 3.5px #8d7040; }
+.skin #touch-controls .tc-weapons [data-hold="shoot"] { background: var(--sk-gun) 50% / 100%; }
+.skin #touch-controls .tc-weapons [data-tap="missile"] { background: var(--sk-missile) 50% / 100%; }
+.skin #touch-controls .tc-weapons [data-tap="bomb"] { background: var(--sk-bomb) 50% / 100%; }
+.skin #touch-controls .tc-weapons [data-tap="flare"] { background: var(--sk-flare) 50% / 100%; }
+.skin #touch-controls .tc-weapons button:is(.held, :active) { filter: brightness(1.45); color: #fff; }
+.skin #touch-controls .tc-weapons button[data-empty] { background-blend-mode: luminosity; background-color: #333; }
+.skin .tc-weapons button:has(.tc-rounds) svg { display: none; }
+.skin .tc-weapons button:has(.tc-rounds) .tc-name { margin-top: auto; margin-bottom: 4px; }
+.skin .tc-weapons .tc-name { font-size: calc(11px * var(--tc-scale, 1)); letter-spacing: 0; text-shadow: 0 0 3px #000, 0 0 4px #000, 0 1px 2px #000; }
+.skin .tc-weapons [data-tap] .tc-name { font-size: calc(9.5px * var(--tc-scale, 1)); }
+.skin .tc-weapons [data-tap="missile"] .tc-rounds { right: auto; left: -4px; } /* its neighbour's rim would cover it */
+.skin .tc-hint { font-family: var(--sk-text); }
+.skin #touch-controls .tc-system button { width: 44px; height: 44px; border: 7px solid transparent; border-image: var(--sk-btn) 48 fill / 14px / 3px stretch; background: none; padding: 0; color: var(--gold); }
+@media (max-height: 500px) { /* a phone on its side */
+    .skin .sk-panel { --sk-b: 12px; --sk-w: 16px; --sk-c: 64px; --sk-o: -30px; gap: 6px; padding: 8px 18px 2px; margin-top: 16px; }
+    .skin .sk-panel::after { top: -36px; width: 130px; height: 48px; margin-left: -65px; }
+    .skin .menu-screen:has(> .sk-panel:first-child) { padding-top: 34px; padding-bottom: 20px; }
+    .skin #paused { --sk-b: 12px; --sk-w: 16px; padding: 10px 22px 6px; } .skin #paused::before, .skin #paused::after { display: none; } /* it scrolls: nothing may stand out of it */
+    .skin #paused-title { font-size: 26px; }
+    .skin :is(.menu-buttons button, .mode-card) { font-size: 16px; border-width: 10px; border-image-width: 18px; border-image-outset: 4px; }
+    .skin #toybox-results table { font-size: 14px; }
+}

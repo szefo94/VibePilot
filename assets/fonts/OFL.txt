@@ -1,5 +1,6 @@
 polish-mono.woff2: Copyright (c) 2012, Carrois Type Design, Ralph du Carrois (post@carrois.com www.carrois.com), with Reserved Font Name 'Share'
 polish-display-*.woff2: Copyright 2018 The Orbitron Project Authors (https://github.com/theleagueof/orbitron), with Reserved Font Name: "Orbitron"
+polish-fantasy.woff2: Copyright (c) 2011-2012, Ana Sanfelippo (anasanfe@gmail.com), with Reserved Font Name 'Almendra'
 
 The files here hold only the sixteen Polish letters the originals lack, built from their own glyphs by scripts/polish-fonts.py under other names.
 

@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Toybox: The high fantasy maps get menus and a flight display of their own
+- **A look that a place asks for** with `skin: 'ashen'` or `'grove'` (`src/toybox/skins/*`): framed panels, stone buttons and other letters for every menu, the mission strip, the boss's bar, the talking heads and the radar. Whitebell wears iron, thorns and withered leaves; the grove's living branches and moonstones are ready for the raid under the World Tree. No other place loads any of it.
+- **The weapons as pictures** with their key and rounds; an empty one uncovers like a clock while it is reloaded. The mount's health stands beside them. On a phone the buttons keep their places and sizes and get the same pictures.
+- Everything is drawn in code when the place opens, without image files. Letters: Almendra (its missing Polish ones made by `scripts/polish-fonts.py`) and Alegreya.
+- `npm run test:toybox-skins`.
+
 ### Toybox: The toy shop at night
 - **A new place** (`?toybox=toyshop`, `src/toybox/rooms/toyshop*.js`): an old-fashioned shop with its window on a street in the snow, shelves full of toys and a model railway on a ledge under the ceiling.
 - **Switch the shop on:** a spark runs through each of three neon signs, and the plane has to be at the other end before it. Each sign wakes a part of the shop, the last one the claw machine in the corner. Then the night express wants its two signals green.

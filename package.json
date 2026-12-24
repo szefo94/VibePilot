@@ -30,6 +30,7 @@
     "test:toybox-cafe": "node tests/toybox-cafe-browser.mjs",
     "test:toybox-belfry": "node tests/toybox-belfry-browser.mjs",
     "test:toybox-whitebell": "node tests/toybox-whitebell-browser.mjs",
+    "test:toybox-skins": "node tests/toybox-skins-browser.mjs",
     "test:toybox-sandbox": "node tests/toybox-sandbox-browser.mjs",
     "test:toybox-rooms": "node tests/toybox-rooms-browser.mjs",
     "test:toybox-stream": "node tests/toybox-stream-browser.mjs",

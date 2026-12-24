@@ -18,7 +18,7 @@
  *
  *   places.js  the maps, rooms.js  maps in a file of their own · scenery.js  how they look · stages.js  what there is to do
  *   toys.js, bosses.js, phases.js  who fights · waiting.js  the boss before his stage · triggers.js  what is switched on or carried · models.js  their meshes
- *   score.js  the stars · hud.js · catalog.js  the menu's side and the saved results
+ *   skins/  another look for the menus and the display, for a room with `skin` · score.js  the stars · hud.js · catalog.js  the menu's side and the saved results
  */
 import { _playCollectCyan, _playKillConfirm, playDown, playRebirth } from '../audio.js';
 import { TARGET_FPS } from '../config.js';
@@ -59,6 +59,7 @@ import { standBy } from './waiting.js';
 
 const PARAMS = new URLSearchParams(location.search), PLACE = placeOf(PARAMS.get('toybox'));
 const ROOM = ROOMS[PLACE.id] ? (await ROOMS[PLACE.id]()).default : { map: MAPS[PLACE.id] }, MAP = ROOM.map;
+if (ROOM.skin) (await import('./skins/index.js')).wear(ROOM.skin); // menus and display of its own
 const RESPAWN_S = 1.5, GRACE_S = 2.5, END_S = 1.8, LOST_S = 3.4;
 const PICK_TOY = 22;
 const CYAN = [0.4, 0.85, 1];

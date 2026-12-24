@@ -14,6 +14,7 @@ const POT = { red: 'CZERWONYM', blue: 'NIEBIESKIM', green: 'ZIELONYM', steel: 'S
 const POT_NEXT = { red: 'czerwony', blue: 'niebieski', green: 'zielony', steel: 'stalowy' };
 
 export const TOYBOX = {
+    'Wyvern': 'Wiwerna', 'Gryphon': 'Gryf', // whose health the bar shows (toybox/skins)
     // --- The menu: place, hint, stages (catalog.js) ---
     'Attic bedroom': 'Pokój na poddaszu', 'Under the bunk, through the blocks': 'Pod piętrowym łóżkiem, przez klocki',
     'Follow the marbles': 'Leć śladem kulek', 'Knock out the tin soldiers': 'Powal ołowiane żołnierzyki', 'Wind up Jack-in-the-Box': 'Nakręć Pajaca z Pudełka',
