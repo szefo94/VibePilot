@@ -1719,7 +1719,7 @@ const probes = {
         }).then(r => ({
             ...r, pass: /Ace Hunt (on|off) \(Shift\+H\)$/.test(r.defaults.hunt) && /Ace Hunt (on|off) \(Shift\+J\)$/.test(r.rebound) && /^[☠A-Za-z ]+$/.test(r.unbound) && !/Shift/.test(r.unbound)
                 && r.over === 'P respawn here (keep score and level) · Enter restart · Y debrief · W S A D orbit the camera'
-                && r.start === 'Enter to continue · shot down? P respawns you in the same session',
+                && r.start === 'Enter to fly · arrows to choose · shot down? P respawns you in the same session',
         }));
     }, { query: '?autostart', init: () => { Object.defineProperty(navigator, 'keyboard', { configurable: true, value: { getLayoutMap: async () => new Map([['KeyR', 'p'], ['KeyG', 'y']]) } }); } }),
     // WR-04: a keyboard whose key events carry no code (some Android, remote-desktop and TV-box keyboards) still flies with the
@@ -2041,7 +2041,7 @@ const probes = {
             && debugBack.hitboxes === !armed.hitboxes;
 
         const stays = s => s.open && s.paused && s.capturing === 0;
-        const capturePass = opened.open && opened.rows === 24 && opened.slots === 48 && opened.missile === 'Digit7'
+        const capturePass = opened.open && opened.rows === 25 && opened.slots === 50 && opened.missile === 'Digit7'
             && resetFirst.defaults && resetFirst.slot0 === 'R' && resetFirst.slot1 === '—'
             && waiting.capturing === 1 && waiting.slot0 === 'Press a key…' && waiting.msg === 'Esc cancels · Backspace clears' && waiting.focus === 'missile'
             && bound.missile === 'Digit7' && bound.slot0 === '7' && stays(bound)

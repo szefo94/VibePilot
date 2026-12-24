@@ -3,14 +3,15 @@
 // Run with `npm run test:copilot`; set BROWSER_PATH to a Chromium-based browser (see browser-probes.mjs).
 //   --only=playground,rug   these places · --mode=arcade   the quick mode · --variants   every stage that can be drawn, too
 //   --draw=a,b  --seed=5  --limit=240   seconds for one stage or phase of a boss · --skip   go on after a stage it is stuck in · --trace=60   where it is, every so many steps
-//   --no-checks   only the flights · --no-flights
+//   --story   as chapters of the story, on through a hidden way · --no-checks   only the flights · --no-flights
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright-core';
 import { oneKey } from './helpers/oneKey.mjs';
+import { ORDER, ROUTE } from '../src/toybox/story/route.js';
 import { PLACES } from '../src/toybox/catalog.js';
 
 const arg = (name, or) => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1] ?? or;
-const only = arg('only')?.split(','), MODE = arg('mode', 'normal'), PORT = Number(process.env.TEST_PORT ?? 8797), BASE = `http://localhost:${PORT}/index.html`;
+const only = arg('only')?.split(','), STORY = process.argv.includes('--story'), MODE = arg('mode', 'normal'), PORT = Number(process.env.TEST_PORT ?? 8797), BASE = `http://localhost:${PORT}/index.html`;
 const server = spawn(process.execPath, ['scripts/serve.mjs'], { env: { ...process.env, PORT: String(PORT) }, stdio: 'ignore' });
 process.on('exit', () => server.kill());
 let failures = 0; const check = (name, pass, detail) => { if (!pass) failures++; console.log(`${pass ? 'PASS' : 'FAIL'} ${name}${detail === undefined ? '' : ` ${JSON.stringify(detail)}`}`); };
@@ -18,29 +19,30 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 for (let i = 0; i < 50 && !(await fetch(BASE).then(r => r.ok, () => false)); i++) await wait(100);
 const browser = await chromium.launch({ executablePath: process.env.BROWSER_PATH, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const jobs = PLACES.map(p => [p.id, arg('draw')]).filter(([id]) => !only || only.includes(id)), variants = process.argv.includes('--variants');
-async function open(query, settings, { hold = true, context = {} } = {}) {
+async function open(query, settings, { hold = true, context = {}, story } = {}) {
     const ctx = await browser.newContext({ viewport: { width: 900, height: 520 }, ...context }), page = await ctx.newPage(), errors = [];
     page.on('pageerror', e => errors.push(`${e.message} ${e.stack?.split('\n')[1]}`));
-    await page.addInitScript(s => {
+    await page.addInitScript(([s, story]) => {
         const raf = window.requestAnimationFrame.bind(window), waiting = [];
         window.requestAnimationFrame = f => raf(t => { if (window.__hold) waiting.push(f); else f(t); });
         if (!localStorage.getItem('vibepilot_settings')) localStorage.setItem('vibepilot_settings', JSON.stringify({ language: 'en', hintsSeen: 'kbm,touch,pad', ...s }));
-    }, settings);
+        if (story) localStorage.setItem('vibepilot_toybox_story', JSON.stringify(story));
+    }, [settings, story]);
     await page.goto(`${BASE}?${query}`);
     if (query.includes('toybox')) for (let i = 0; i < 150; i++, await wait(200)) if (await page.evaluate(async () => !!(await import('/src/world/solidWorld.js')).solidWorld()).catch(() => false)) break;
     if (hold) await page.evaluate(() => { window.__hold = true; });
     return { page, errors, close: () => ctx.close() };
 }
 async function fly(place, draw) {
-    const { page, errors, close } = await open(`toybox=${place}&seed=${arg('seed', 5)}&autostart${draw ? `&draw=${draw}` : ''}`, { copilot: MODE });
+    const { page, errors, close } = await open(`toybox=${place}&seed=${arg('seed', 5)}&autostart${draw ? `&draw=${draw}` : ''}${STORY ? '&story' : ''}`, { copilot: MODE }, STORY ? { story: { at: place, done: ORDER.slice(0, ORDER.indexOf(place)).filter(k => !ROUTE[k].side), found: ROUTE[place].side ? [place] : [] } } : {});
     if (variants && !draw) { // every other stage there is, a few flights more
         const lists = await page.evaluate(async () => (await import('/src/toybox/index.js'))._toyboxDebug.map.stages.filter(e => e.from || e.extra).map(e => ({ extra: !!e.extra, ids: (e.from ?? e.extra).map(o => o.id) })));
         const most = Math.max(0, ...lists.map(l => (l.extra ? 2 : l.ids.length))); for (let k = 1; k < most; k++) jobs.push([place, lists.flatMap(l => (l.extra ? l.ids : [l.ids[k] ?? l.ids[0]])).join()]);
         if (process.argv.includes('--only-variants')) { await close(); return; }
     }
-    const t = Date.now(), r = await page.evaluate(oneKey, { limit: Number(arg('limit', 240)), skip: process.argv.includes('--skip'), trace: Number(arg('trace', 0)) }).catch(e => ({ error: e.message.slice(0, 600) }));
+    const t = Date.now(), r = await page.evaluate(oneKey, { limit: Number(arg('limit', 240)), skip: process.argv.includes('--skip'), trace: Number(arg('trace', 0)), story: STORY }).catch(e => ({ error: e.message.slice(0, 600) }));
     const { spots, gaveUp, ...rest } = r;
-    check(`${place}${draw ? ` (${draw})` : ''}, ${MODE}: SPACE alone flies the mission, for at least one star`, rest.done && rest.stars > 0 && !gaveUp.length && !errors.length, { s: Math.round((Date.now() - t) / 1000), ...rest, ...(errors.length ? { errors } : {}) });
+    check(`${STORY ? 'story, ' : ''}${place}${draw ? ` (${draw})` : ''}, ${MODE}: SPACE alone flies the mission, for at least one star`, rest.done && rest.stars > 0 && !gaveUp.length && !errors.length && (!STORY || rest.searched !== null), { s: Math.round((Date.now() - t) / 1000), ...rest, ...(errors.length ? { errors } : {}) });
     for (const g of gaveUp ?? []) console.log(`   stuck ${JSON.stringify(g)}`); for (const p of spots ?? []) console.log(`   ${JSON.stringify(p)}`);
     await close();
 }

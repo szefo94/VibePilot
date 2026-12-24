@@ -3,9 +3,10 @@
  * Run inside the page, whose own loop has to be on hold.
  *
  *   await page.evaluate(oneKey, { limit, stage })   → { done, stars, points, times, crashes, losses, reached: [stage, boss phase], at, goal, act, log }
+ *     story   go on after the mission, through the chapter's hidden way (`searched`: the seconds it took, null: not found)
  *     limit   seconds of one stage to give up after · skip: go on to the next stage then, and note it in `gaveUp`
  */
-export async function oneKey({ limit = 240, skip = false, total = 2400, trace = 0 } = {}) {
+export async function oneKey({ limit = 240, skip = false, total = 2400, trace = 0, story = false } = {}) {
     const [{ _toyboxDebug: T }, { simulate }, { state }, { plane }, { keys }, { plan }] = await Promise.all(['toybox/index.js', 'game/simulation.js', 'state.js', 'player/plane.js', 'input.js', 'player/copilot/plan.js'].map(m => import(`/src/${m}`)));
     const gaveUp = [], log = [], spots = [], xyz = v => v && [v.x, v.y, v.z].map(Math.round); let phase = '', stop = false, since = 0, worst = 0;
     keys.fire = true;
@@ -19,6 +20,7 @@ export async function oneKey({ limit = 240, skip = false, total = 2400, trace = 
             since = T.run.t;
         }
     }
+    let searched = null; if (story && T.run.done) for (let n = 0; n < limit * 60 && !state.isGameOver; n++) { simulate(1); if (state.isGameOver) searched = Math.round(n / 60); }
     keys.fire = false; const r = T.result();
-    return { done: T.run.done, stars: r.stars, points: r.points, times: T.run.times.map(Math.round), crashes: T.run.crashes, losses: T.run.losses, hp: Math.round(state.planeHP), worst: Math.round(worst), gaveUp, log, spots };
+    return { done: T.run.done, ...(story ? { searched } : {}), stars: r.stars, points: r.points, times: T.run.times.map(Math.round), crashes: T.run.crashes, losses: T.run.losses, hp: Math.round(state.planeHP), worst: Math.round(worst), gaveUp, log, spots };
 }
