@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### A cone over the goal
+- **What you are to go for has a cone over it** (`src/effects/targetCone.js`): bright yellow, see-through, point down, rising and sinking. On every Toybox map it stands over the same goal as the small pointer, on the Islands over the objective (a base, or the quest's target). It stays readable from far away, shines faintly through walls and furniture, and fades when you are right beside it. With reduced motion it stands still.
+
 ### Toybox: The frozen pond
 - **A new place** (`?toybox=pond`, `src/toybox/rooms/pond*.js`): a winter evening, a hockey match that was to be played, and something large under the ice. You drive Pufek the hovercraft (`src/player/vehicles/hovercraft.js`): he glides and hardly brakes, the arrows let him slip sideways, and his one key is a blower that points backwards. So everything here is done with your back to it. No guns, he cannot be wrecked, nothing can be lost.
 - **Four lanterns** under heaps of snow. Blow them free, and the ice round them is clear: you see who swims there, and he bumps from below now and then.

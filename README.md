@@ -686,6 +686,7 @@ Two particle trails rendered as `THREE.Points` with `vertexColors`, one per wing
 ### Targeting Aids
 
 - Aiming laser — `THREE.Line` attached to plane, toggled with `F`
+- Goal cone — bright, see-through, bobbing over the current goal (Toybox stages, the Islands' objective): `src/effects/targetCone.js`
 - Marker arrow — yellow cone indicator (wing-mounted)
 - Ground target arrow — green cone indicator
 - Enemy arrow — white cone indicator

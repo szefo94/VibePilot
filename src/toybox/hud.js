@@ -4,13 +4,15 @@
  *
  *   updateHud(s)         s: { stars, seconds, overtime, title, note, count, left, share, toys } once per frame; left: seconds
  *                        until the next star is lost, null when none can be; share: that as a part of the bar
- *   pointAt(pos, label)  the pointer at a world position: a ring on it, or an arrow at the edge of the screen; null hides it
+ *   pointAt(pos, label, units)  the pointer at a world position: a ring on it, or an arrow at the edge of the screen, and the
+ *                        cone over it (effects/targetCone.js; units: whose it may be); null hides both
  *   banner(text, sub)    a large line for a moment: a task begun or done
  *   showResults(r)       the results dialog (a .menu-screen, so keyboard and gamepad work: game/session.js)
  */
 import { localize, tr } from '../core/i18n.js';
 import { camera } from '../core/scene.js';
 import { setSetting } from '../core/settings.js';
+import { targetCone } from '../effects/targetCone.js';
 import { plane } from '../player/plane.js';
 import { STARS } from './score.js';
 
@@ -51,10 +53,12 @@ export function updateHud({ stars, seconds, overtime, title, note, count, left, 
     fill.style.transform = `scaleX(${share.toFixed(3)})`;
     fill.classList.toggle('late', left !== null && left <= 15); fill.classList.toggle('sure', left === null);
 }
-export const hideHud = () => { strip.hidden = true; pointer.hidden = true; };
+const cone = targetCone();
+export const hideHud = () => { strip.hidden = true; pointer.hidden = true; cone.hide(); };
 
 const _p = new THREE.Vector3();
-export function pointAt(pos, label = '') {
+export function pointAt(pos, label = '', units = []) {
+    cone.show(pos, units);
     if (!pos) { pointer.hidden = true; return; }
     pointer.hidden = false;
     _p.copy(pos).project(camera);

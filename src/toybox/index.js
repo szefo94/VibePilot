@@ -239,6 +239,8 @@ function outlook() {
     }
     return starsAt;
 }
+/** Whose position the goal may be: the cone stands over such a one's head. */
+const targets = () => [...stage.units?.() ?? [], ...stage.boss?.unit ? [stage.boss.unit] : [], ...waiting ? [waiting] : []];
 onHook('frame', () => {
     if (!stage) return;
     toys.forEach((t, i) => { if (!t.taken) bob(t.mesh, t.at.y, run.t + i); });
@@ -246,7 +248,7 @@ onHook('frame', () => {
     if (run.after) { const { stars } = outlook(), { after } = run; updateHud({ stars, left: null, share: 1, seconds: seconds(), overtime: false, title: after.title, toys: run.toys, count: after.count(), note: after.note() }); pointAt(state._playerDown ? null : after.goal()); return; }
     const total = seconds(), { stars, left, share } = outlook();
     updateHud({ stars, left, share, seconds: total, overtime: total > CAPS.soft, title: `${run.task + 1}/${LIST.length} ${tr(LIST[run.task].step)}`, toys: run.toys, count: stage.count?.() ?? '', note: stage.note?.() ?? '' });
-    pointAt(state._playerDown || run.lost || stage.quiet?.() ? null : stage.goal());
+    pointAt(state._playerDown || run.lost || stage.quiet?.() ? null : stage.goal(), '', targets());
 });
 
 onHook('feedback', facts => {
