@@ -219,6 +219,14 @@ face('drift', [96, 0.2, 520, 980], (c, p) => { // three balls, a hat too small, 
     });
     blob(c, [[20, 84], [50, 93], [80, 84], [82, 95], [50, 104], [18, 95]], '#d23a32'); poly(c, [[60, 96], [72, 94], [76, 122], [62, 122]], '#b82c26'); for (let i = 0; i < 2; i++) line(c, [[63 + i, 104 + i * 9], [74 + i, 103 + i * 9]], '#ffffff', 2.6);
 }, 0.12);
+face('saur', [88, 0.3, 560, 1250], (c, p) => { // a skull with plaster in its hair, and behind it a row of plates
+    c.fillStyle = '#7a4e30'; c.fillRect(-4, -4, 108, 124); for (let i = 0; i < 30; i++) oval(c, (i * 37) % 104, (i * 53) % 122, 2 + i % 3, 1.6, i % 2 ? '#8c5e3c' : '#64402a');
+    for (let i = 0; i < 4; i++) poly(c, [[2 + i * 7, 96 - i * 13], [10 + i * 7, 74 - i * 15], [22 + i * 6, 92 - i * 13]], i % 2 ? '#f0b878' : '#e2a560'); for (let i = 0; i < 4; i++) oval(c, 50 - i * 5, 96 + i * 7, 13, 6, i % 2 ? '#d8c598' : '#f4e8c8');
+    turned(c, p, 0.9, () => {
+        blob(c, [[50, 14], [74, 20], [84, 42], [76, 60], [68, 80], [50, 87], [32, 80], [24, 60], [16, 42], [26, 20]], grad(c, 20, 16, 80, 84, '#fff6dc', '#f0e0b8', '#c4ac78')); for (const s of SIDES) { oval(c, 50 + s * 16, 45, 12, 12, '#3a2c22'); oval(c, 50 + s * 5, 65, 2, 3, '#5a4630'); c.globalAlpha = 0.5; oval(c, 50 + s * 24, 63, 6, 4, '#f2a898'); c.globalAlpha = 1; }
+        eyes(c, p, { x: 16, y: 45, r: 7.4, iris: '#2f7a4a', brow: '#c8b080', thick: 4.4, ring: 0 }); mouth(c, p, { y: 75, w: 13, teeth: '#ffffff' }); blob(c, [[30, 20], [44, 8], [66, 10], [72, 20], [56, 25], [40, 24]], '#ffffff'); line(c, [[40, 14], [46, 20], [55, 15]], '#c8c0b0', 1.2);
+    });
+}, 0.1);
 face('nova', [120, 0.15, 520, 1700], (c, p) => {
     c.fillStyle = '#0a0824'; c.fillRect(-4, -4, 108, 124); for (let i = 0; i < 26; i++) { c.globalAlpha = 0.5 + 0.5 * Math.sin(p.t * 2 + i); oval(c, (i * 41) % 100, (i * 29) % 116, 1, 1, '#ffffff'); } c.globalAlpha = 1; chest(c, '#3a3a5a', '#24243e', '#101022'); poly(c, [[42, 90], [50, 95], [42, 101]], '#ff5a7a'); poly(c, [[58, 90], [50, 95], [58, 101]], '#ff5a7a');
     turned(c, p, 0.8, () => { for (const s of SIDES) { oval(c, 50 + s * 20, 48, 19, 19, '#4a4a6a'); oval(c, 50 + s * 20, 48, 15, 15, '#1a1a38'); for (let i = 0; i < 9; i++) oval(c, 50 + s * 20 + Math.cos(i * 0.7 + p.t * 0.5) * 10, 48 + Math.sin(i * 0.7 + p.t * 0.5) * 10, 1.1, 1.1, '#ffe9a0'); } eyes(c, p, { x: 20, y: 48, r: 7, lamp: '#8a9aff', brow: '#d8d8f0', thick: 4, ring: 0 }); plate(c, 40, 64, 20, 9, 4, '#4a4a6a'); mouth(c, p, { y: 77, w: 9 }); for (const s of SIDES) curve(c, [50 + s * 14, 28], [50 + s * 32, 12], [50 + s * 40, 26 + Math.sin(p.t * 2 + s) * 2], '#d8d8f0', 5); });

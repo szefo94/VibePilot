@@ -8,5 +8,6 @@ export const VEHICLES = {
     combine: () => import('./farm.js').then(m => ({ default: m.combine })),
     loader: () => import('./farm.js').then(m => ({ default: m.loader })),
     plough: () => import('./plough.js').then(m => ({ default: m.snowPlough })),
+    excavator: () => import('./excavator.js').then(m => ({ default: m.helaExcavator })),
     train: () => import('./train.js').then(m => ({ default: m.train })),
 };

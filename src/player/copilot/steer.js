@@ -76,6 +76,7 @@ export function steer(dt, v, input) {
     _d.set(0, 0, 1).applyQuaternion(plane.quaternion); const heading = Math.atan2(_d.x, _d.z), help = helps();
     if (help === 'all' && hand.steer > BACK) drive(dt, v, input, kind, k, flat, heading);
     if (help === 'all' && hand.aim > 45 && plan.brief.special?.side !== undefined) v.set?.(plan.brief.special.side); // a blade that can be set (vehicles/plough.js)
+    if (hand.aim > 45 && plan.brief.special?.arm) v.aimAt?.(plan.brief.special.arm); // an arm with a bucket (vehicles/excavator.js), however much help there is
     // The aim of what has no eye of its own
     if (v.id === 'tank' || v.sticks === 'hover' || hand.aim < 45) return;
     if (plan.foe && plan.at.distanceTo(_eye) < kind.reach * 1.2 && (v.sticks !== 'dive' || plan.seen && (help === 'all' ? hand.steer > BACK : hand.steer > 10 && _nose.angleTo(_d.subVectors(plan.at, _eye)) < 0.5))) point(input, plan.at, 0.12, dt);

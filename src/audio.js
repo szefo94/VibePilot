@@ -218,6 +218,42 @@ const SNOW = {
 };
 export function _playSnow(kind) { counted(`snow.${kind}`); play(t => SNOW[kind](t, fxRange(0.93, 1.07))); }
 
+/** The dig behind the shed (player/vehicles/excavator.js, toybox/rooms/fossil*.js): hydraulics, earth, water, plaster that cracks, three offended ant lions, and one who has slept badly since June. */
+const DIG = {
+    servo: (t, k) => sweep(t, 'sawtooth', 190 * k, 310 * k, 0.28, 0.035, 0.3),
+    dig: (t, k) => { burst(t, 'lowpass', 900 * k, 260, 0.9, 0.5, 0.26); return burst(t + 0.05, 'bandpass', 2200 * k, 900, 0.8, 0.14, 0.24); },
+    tip: (t, k) => { burst(t, 'lowpass', 700 * k, 200, 0.8, 0.4, 0.32); return burst(t + 0.1, 'highpass', 2400 * k, 1600, 0.6, 0.06, 0.3); },
+    clink: (t, k) => { sweep(t, 'triangle', 1900 * k, 1500 * k, 0.05, 0.12, 0.09); return burst(t, 'bandpass', 2600 * k, 1500, 3, 0.16, 0.06); },
+    track: (t, k) => burst(t, 'bandpass', 420 * k, 260, 3, 0.09, 0.05),
+    horn: t => { let last; for (const f of [262, 330, 392]) last = sweep(t, 'square', f, f * 0.99, 0.3, 0.045, 0.4); return last; },
+    turbo: (t, k) => { sweep(t, 'sawtooth', 80 * k, 190 * k, 0.5, 0.13, 0.6); return burst(t, 'lowpass', 320, 1200, 0.8, 0.2, 0.5); },
+    thud: (t, k) => { sweep(t, 'sine', 130 * k, 50, 0.16, 0.4, 0.2); return burst(t, 'lowpass', 500 * k, 160, 0.8, 0.4, 0.16); },
+    boom: (t, k) => { sweep(t, 'sine', 95 * k, 34, 0.4, 0.55, 0.5); return burst(t, 'lowpass', 700 * k, 120, 0.7, 0.55, 0.55); },
+    trickle: (t, k) => { let last; for (let i = 0; i < 4; i++) last = sweep(t + i * 0.09, 'sine', (620 + (i * 173) % 400) * k, (900 + (i * 211) % 420) * k, 0.05, 0.04, 0.07); return last; },
+    soak: (t, k) => { let last; for (let i = 0; i < 3; i++) last = sweep(t + i * 0.1, 'sine', (300 + i * 90) * k, (520 + i * 130) * k, 0.08, 0.16, 0.1); return last; },
+    crack: (t, k) => { burst(t, 'bandpass', 1800 * k, 900, 2.6, 0.4, 0.05); return burst(t + 0.05, 'highpass', 2600 * k, 1500, 0.8, 0.14, 0.12); },
+    slab: (t, k) => { burst(t, 'bandpass', 1500 * k, 600, 1.8, 0.4, 0.08); burst(t + 0.07, 'lowpass', 1000 * k, 260, 0.8, 0.45, 0.3); return sweep(t + 0.08, 'triangle', 330 * k, 150, 0.12, 0.16, 0.16); },
+    snap: (t, k) => { burst(t, 'bandpass', 2400 * k, 1200, 4, 0.35, 0.04); return sweep(t + 0.04, 'square', 300 * k, 130, 0.08, 0.08, 0.1); },
+    huff: (t, k) => { burst(t, 'bandpass', 600 * k, 1100, 1.4, 0.24, 0.22); return sweep(t + 0.24, 'sawtooth', 210 * k, 150 * k, 0.16, 0.06, 0.2); },
+    throw: (t, k) => burst(t, 'bandpass', 600 * k, 1500 * k, 1.4, 0.2, 0.16),
+    swish: (t, k) => burst(t, 'bandpass', 300 * k, 900 * k, 1.2, 0.2, 0.9),
+    sniff: (t, k) => { let last; for (const d of [0, 0.3, 0.6]) last = burst(t + d, 'highpass', (1500 + d * 1500) * k, 2600, 0.8, 0.1, 0.18); return last; },
+    slap: (t, k) => { burst(t, 'lowpass', 1300 * k, 200, 0.8, 0.5, 0.16); return sweep(t, 'sine', 160 * k, 60, 0.12, 0.35, 0.16); },
+    moan: (t, k) => { sweep(t, 'triangle', 240 * k, 330 * k, 0.4, 0.13, 0.5); return sweep(t + 0.42, 'triangle', 330 * k, 170 * k, 0.6, 0.15, 0.7); },
+    huh: (t, k) => sweep(t, 'triangle', 220 * k, 460 * k, 0.2, 0.2, 0.26),
+    hop: (t, k) => sweep(t, 'sine', 210 * k, 480 * k, 0.22, 0.18, 0.26),
+    gallop: (t, k) => { let last; for (let i = 0; i < 8; i++) last = burst(t + i * 0.13 + (i % 2) * 0.03, 'lowpass', 520 * k, 200, 1, 0.3, 0.07); return last; },
+    whoa: (t, k) => sweep(t, 'triangle', 640 * k, 170 * k, 0.5, 0.2, 0.55),
+    bonk: (t, k) => { sweep(t, 'sine', 420 * k, 260 * k, 0.1, 0.35, 0.16); return burst(t, 'lowpass', 900, 260, 0.8, 0.3, 0.1); },
+    grab: (t, k) => sweep(t, 'triangle', 520 * k, 780 * k, 0.09, 0.16, 0.12),
+    slip: (t, k) => sweep(t, 'sine', 900 * k, 300 * k, 0.25, 0.16, 0.3),
+    fit: (t, k) => { burst(t, 'bandpass', 1500 * k, 900, 3, 0.3, 0.05); sweep(t + 0.06, 'triangle', 523 * k, 523 * k, 0.1, 0.14, 0.14); return sweep(t + 0.16, 'triangle', 784 * k, 784 * k, 0.16, 0.14, 0.24); },
+    yawn: (t, k) => { sweep(t, 'triangle', 260 * k, 420 * k, 0.6, 0.15, 0.7); return sweep(t + 0.6, 'triangle', 420 * k, 130 * k, 0.9, 0.15, 1); },
+    snore: (t, k) => { burst(t, 'bandpass', 180 * k, 320 * k, 2, 0.2, 0.8); return sweep(t + 0.95, 'sine', 700 * k, 380 * k, 0.6, 0.05, 0.7); },
+    cheer: t => { let last; for (let i = 0; i < 6; i++) last = sweep(t + i * 0.08, 'triangle', 330 + i * 62, 420 + i * 78, 0.12, 0.11, 0.2); return last; },
+};
+export function _playDig(kind) { counted(`dig.${kind}`); play(t => DIG[kind](t, fxRange(0.93, 1.07))); }
+
 export function _playKeyClick() {
     play(t => {
         const src = noiseSource(0.04, 8);

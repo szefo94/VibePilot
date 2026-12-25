@@ -102,7 +102,14 @@ export const CHAPTERS = Object.freeze({
         intro: [['teddy', 'calm', 'The village playground. The same evening here too, and still not a mother calling anybody in.']],
         before: { queen: [['queen', 'angry', 'Ten thousand children, and not one of them will go to bed! Do you know what that is LIKE?']] },
         outro: [['queen', 'glad', 'A moment\'s peace. I will come on Christmas Eve with gingerbread, filled with jam. Without the children.']],
-        clues: { treehouse: 'Down on one end, up on the other. That is how you get into a tree without a ladder' },
+        clues: { treehouse: 'Down on one end, up on the other. That is how you get into a tree without a ladder', fossil: 'Behind the sandpit somebody has dug a hole, a deep one. Far below a barrel drips' },
+    },
+    fossil: {
+        why: { ditch: 'He cannot sleep, for he cannot turn over. The plaster has to be wet first, and the barrel lies over there', funnels: 'Somebody has taken three bones from the box. He sits on one and says it was always his', boss: 'They promised him Sunday. Which Sunday, they did not say' },
+        intro: [['teddy', 'worried', 'A dig! With a string and little flags, all very proper. Only nobody has dug here since June.']],
+        before: { boss: [['saur', 'angry', 'Forty-two bones, it says on the box! I have counted! In here one has TIME to count!']] },
+        outro: [['saur', 'glad', 'Forty-two. Exactly forty-two. Wake me on Sunday, would you? Any Sunday.'], ['teddy', 'calm', 'He was not angry, you know. He had only been lying on something hard.']],
+        clues: { treehouse: 'A ladder leans on the old apple tree. Up there somebody has built a house' },
     },
     treehouse: {
         why: { ladder: 'The ants smell the gingerbread on you. Pull the ladder up: three turns of the crank', waves: 'She is hiding behind her lodgers. Ring the bell: a shutter opens, and what is behind it comes in', boss: 'Our tooth is in her nest, among everything else that shines' },

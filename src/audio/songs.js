@@ -31,6 +31,7 @@ import { attic } from './hauntedSongs.js';
 import { field } from './fieldSong.js';
 import { railway } from './railwaySong.js';
 import { snow } from './snowSong.js';
+import { fossil } from './fossilSong.js';
 import { fort, garden, planetarium } from './spaceSongs.js';
 import { rug } from './rugSongs.js';
 import { toyshop } from './shopSongs.js';
@@ -307,7 +308,7 @@ const classroom = {
     ] },
 };
 
-export const SONGS = { raid, field, railway, snow, aquarium, belfry, whitebell, cafe, toyshop, fair, lake, deep, barn, stream, rug, kitchen, treehouse, classroom, fort, garden, planetarium, christmas, islands, workshop, room, sandbox, playground, gamer, bathroom, attic };
+export const SONGS = { raid, field, railway, snow, fossil, aquarium, belfry, whitebell, cafe, toyshop, fair, lake, deep, barn, stream, rug, kitchen, treehouse, classroom, fort, garden, planetarium, christmas, islands, workshop, room, sandbox, playground, gamer, bathroom, attic };
 /** The song of a Toybox place; a new place without its own borrows the child's room until it has one. */
 export const songOf = place => (Object.hasOwn(SONGS, place) ? place : place === 'islands' ? 'islands' : 'room');
 /** The section for this moment: the place's own variant of it ('boss_general', 'under') if it has one, else `section`. */

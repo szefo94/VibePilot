@@ -8,7 +8,10 @@
  *     height(x, z)           how high it lies there, smooth from cell to cell
  *     add(x, z, amount, r)   so much volume more, spread over a circle → how much of it found room
  *     take(x, z, r, share)   a share (0 … 1) of what lies in a circle taken up → its volume
+ *     scoop(b)               a bucket drawn through it, down to a level → the volume it holds. b: { x, z, heading, half, long, to, most }:
+ *                            half as wide and half as long as its cut, the height it cuts down to, and as much as it can hold
  *     mean(x, z, r, inner)   how high it lies on average in a circle, or in a ring from `inner` to r
+ *     open(x, z, r, height)  what stood in that circle is gone, and it lies there so high
  *     volume()               all there is
  *     blade(b)               one step of a blade over the ground → { moved, front }: see below
  *     settle(times)          heaps that are too steep slide. Only where something has changed, so it costs nothing while all is quiet
@@ -54,6 +57,16 @@ export function createSnow({ x0, z0, nx, nz, cell }, { depth = () => 0, shut = (
             for (const [i, k] of list) give(i, amount * k / sum / (cell * cell)); return amount;
         },
         take(x, z, r, share) { let sum = 0; within(x, z, r, i => { if (h[i] <= 0) return; const m = h[i] * share; h[i] -= m; if (h[i] < 0.05) h[i] = Math.max(0, h[i]); sum += m; touch(i); }); return sum * cell * cell; },
+        scoop({ x, z, heading, half, long, to, most = Infinity }) {
+            const s = Math.sin(heading), c = Math.cos(heading), cut = []; let sum = 0;
+            within(x, z, Math.hypot(half, long), i => { // (its corners are round, and the cut is a little shallower along its edge)
+                const dx = X(i) - x, dz = Z(i) - z, u = Math.abs(dz * s - dx * c) / half, f = Math.abs(dx * s + dz * c) / long; if (u > 1 || f > 1 || u + f > 1.7) return;
+                const m = h[i] - Math.max(0, to + 10 * Math.max(0, Math.max(u, f) - 0.8)); if (m > 0) { cut.push([i, m]); sum += m; }
+            });
+            const volume = sum * cell * cell, share = volume > most ? most / volume : 1; for (const [i, m] of cut) { h[i] -= m * share; touch(i); } return volume * share;
+        },
+        /** Nothing stands there any more: it can lie there again, so high. */
+        open(x, z, r, height) { for (let i = 0; i < n; i++) if (closed[i] && Math.hypot(X(i) - x, Z(i) - z) < r) { closed[i] = 0; h[i] = height; touch(i); } },
         mean(x, z, r, inner = 0) { let sum = 0, k = 0; within(x, z, r, (i, d) => { if (d >= inner) { sum += h[i]; k++; } }); return k ? sum / k : 0; },
         volume() { let sum = 0; for (let i = 0; i < n; i++) sum += h[i]; return sum * cell * cell; },
 

@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Toybox: The dig behind the shed
+- **A new place** (`?toybox=fossil`, `src/toybox/rooms/fossil*.js`): a dig-out-a-dinosaur kit, forgotten in the garden all summer. You drive Hela the excavator (`src/player/vehicles/excavator.js`): left and right turn her cab, up and down put the bucket out and in, one key digs or tips out. No guns, nothing can be wrecked, nothing can be lost.
+- **Earth and water** (`src/sim/snow.js`, `src/sim/water.js`, pure): what the bucket takes out of the ground lies where it is tipped out; water runs downhill, stands level and stops where a ditch is too shallow. The mesh that draws loose stuff is shared with the snow (`heapMesh.js`), and so are things thrown in an arc (`lobs.js`).
+- **Water to the plaster:** dig a ditch from the rain barrel. Flags turn green where it is deep enough; where the water arrives the plaster gets soft.
+- **The funnels:** three ant lions sit on a bone each. Too near, and the sand takes you down. Fill the funnel, and he leaves, offended.
+- **The Gypsosaur** looks out of his plaster from the first second. Three phases: tear it off slab by slab (the soft ones need one scrape, the hard ones three; a heap of earth stops his tail); he runs round and hops over holes, unless the horn calls him; then he sits in one, and wants his three bones back while he keeps still.
+- In the story it is a side place behind the playground, on the way to the tree house. A song of its own (`src/audio/fossilSong.js`). `npm run test:toybox-fossil`.
+
 ### Toybox: The snowed-in estate
 - **A new place** (`?toybox=snow`, `src/toybox/rooms/snow*.js`): the first morning of the winter holidays among blocks of flats. You drive Bruno the snow plough (`src/player/vehicles/plough.js`): one key lowers and raises the blade, the arrows set it to the left, straight ahead or to the right, the horn brings snow down from a roof. No guns, nothing can be wrecked, nothing can be lost.
 - **Snow that stays** (`src/sim/snow.js`, pure): a field of heights. The blade moves it, nothing vanishes, heaps settle, and every stage begins with what the one before has left behind.

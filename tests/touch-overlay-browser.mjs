@@ -104,6 +104,13 @@ const tests = {
         await t.page.evaluate(() => { V.rig.side = 1; }); await t.frames(1); await t.down(2, 560, 150); await t.move(2, 400, 150); await t.frames(10); const side = await t.page.evaluate(() => V.rig.side); await t.allUp(); check('plough: a drag to the left on the right half sets the blade to the left', side < -0.5, side);
         const [hx, hy] = await t.middle('[data-tap="missile"]'); await t.page.evaluate(() => { window.calls = 0; V.rig.onHorn = () => { window.calls++; }; }); await t.down(3, hx, hy); await t.frames(3); await t.allUp(); const calls = await t.page.evaluate(() => window.calls); check('plough: the small one is the horn', calls >= 1, calls);
     },
+    async excavator() { // drive on the left; the big button is the bucket, a drag on the right moves it
+        const t = await open('toybox=fossil&seed=5'); await tidy(t, 'excavator'); await t.page.evaluate(async () => { window.V = { ...V, ...await import('/src/player/vehicles/excavator.js') }; });
+        await t.down(1, ...LEFT); await t.move(1, LEFT[0], LEFT[1] - 50); await t.frames(50); const go = await t.page.evaluate(() => V.rig.t.v); check('excavator: the left stick up drives ahead', go > 0.6, go); await t.allUp();
+        const cab = () => t.page.evaluate(() => [V.rig.cab, V.rig.reach]), was = await cab(); await t.down(2, 560, 200); await t.move(2, 480, 170); await t.frames(10); const now = await cab(); await t.allUp(); check('excavator: a drag to the left on the right half turns the cab to the left, and up puts the bucket out', now[0] > was[0] + 0.15 && now[1] > was[1] + 3, [was, now]);
+        const [x, y] = await t.middle('.tc-gun'); await t.down(2, x, y); await t.frames(3); await t.allUp(); await t.frames(45); const load = await t.page.evaluate(() => V.rig.load); check('excavator: the big button digs', load > 0.3, load);
+        const [hx, hy] = await t.middle('[data-tap="missile"]'); await t.page.evaluate(() => { window.calls = 0; V.rig.onHorn = () => { window.calls++; }; }); await t.down(3, hx, hy); await t.frames(3); await t.allUp(); const calls = await t.page.evaluate(() => window.calls); check('excavator: the small one is the horn', calls >= 1, calls);
+    },
     async farm() { // three machines, one overlay: the horn, the machine's tool, the turbo
         const t = await open('toybox=field&seed=5'); await tidy(t, 'tractor'); await t.page.evaluate(async () => { window.V = { ...V, ...await import('/src/player/vehicles/farm.js') }; });
         await t.down(1, ...LEFT); await t.move(1, LEFT[0], LEFT[1] - 50); const go = await t.over(50); check('farm: the left stick up drives ahead', go.ahead > 25 && Math.abs(go.turned) < 0.1, go);

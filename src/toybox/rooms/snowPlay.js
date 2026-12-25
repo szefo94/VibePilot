@@ -11,8 +11,7 @@
  *     flags             [[{ on }] × 5] × 3: bank(i) says how many of bend i's five flags stand behind enough snow
  *     party()           the children come out, and the snowmen with them
  *     step(dt, s)       everything that moves by itself
- *   throwBall(from, to, o)      a snowball in an arc, `time` frames long; o.land(x, z) when it comes down
- *   warn(x, z, r, time), stepShots(dt), clearShots()        a ring that closes where one is about to come down
+ *   throwBall(from, to, o)      a snowball in an arc (lobs.js, with its rings: warn, stepShots, clearShots)
  *   puff(x, y, z, n, v)         snow in the air
  */
 import { _playSnow } from '../../audio.js';
@@ -21,6 +20,8 @@ import { camera, scene } from '../../core/scene.js';
 import { PUFF, emit, sparkle } from '../../effects/particles.js';
 import { rig } from '../../player/vehicles/plough.js';
 import { canvasTexture, speckle, stream } from '../../world/roomKit.js';
+import { heapMesh } from './heapMesh.js';
+import { clearLobs, lob, stepLobs, warn } from './lobs.js';
 import { roofs } from './snowLook.js';
 import { BANK, BENDS, GRITTER, HILL, HOUSES, MEN, PLACE, RING, SALT, hillAt, newSnow } from './snowMap.js';
 import * as M from './snowModels.js';
@@ -33,29 +34,12 @@ export const puff = (x, y, z, n, v, more = {}) => { for (let i = 0; i < n; i++) 
 
 // --- The snow as one sees it -----------------------------------------------------------------------------------------------------------------------
 function snowMesh(snow) {
-    const { nx, nz, h, shut, cell } = snow, n = nx * nz, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), uv = new Float32Array(n * 2), ix = new Uint32Array((nx - 1) * (nz - 1) * 6), fixed = new Float32Array(n).fill(-1), flat = new Float32Array(n); let k = 0;
-    for (let i = 0; i < n; i++) { pos[i * 3] = snow.x(i); pos[i * 3 + 2] = snow.z(i); uv[i * 2] = snow.x(i) / 120; uv[i * 2 + 1] = snow.z(i) / 120; if (shut[i] && Math.hypot(snow.x(i) - HILL.x, snow.z(i) - HILL.z) < HILL.r) fixed[i] = hillAt(snow.x(i), snow.z(i)) + 17; }
-    for (let b = 0; b < nz - 1; b++) for (let a = 0; a < nx - 1; a++) { const i = b * nx + a; ix.set([i, i + nx, i + 1, i + 1, i + nx, i + nx + 1], k); k += 6; }
-    const geo = new THREE.BufferGeometry(), P = new THREE.BufferAttribute(pos, 3), N = new THREE.BufferAttribute(nor, 3), C = new THREE.BufferAttribute(col, 3); for (const a of [P, N, C]) a.setUsage(THREE.DynamicDrawUsage);
-    geo.setAttribute('position', P); geo.setAttribute('normal', N); geo.setAttribute('color', C); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setIndex(new THREE.BufferAttribute(ix, 1));
     const map = canvasTexture(256, 256, (c, w, q) => { const r = stream(4); c.fillStyle = '#f7f9fd'; c.fillRect(0, 0, w, q); speckle(c, w, q, r, 1500, ['rgba(180,198,228,0.22)', 'rgba(255,255,255,0.9)', 'rgba(205,216,238,0.25)'], 0.6, 2.4); }, [1, 1]);
-    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.92, metalness: 0, emissive: 0x0c1220 })); mesh.position.y = F; mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = true; mesh.userData.noHit = true;
-    /** What lies against a wall is drawn up to it, and a little into it. */
-    const high = i => { if (fixed[i] >= 0) return fixed[i]; if (!shut[i]) return h[i]; const a = i % nx; let most = 0; for (const j of [a ? i - 1 : -1, a < nx - 1 ? i + 1 : -1, i - nx, i + nx]) if (j >= 0 && j < n && !shut[j] && h[j] > most) most = h[j]; return most; };
-    function draw(b0, b1) {
-        b0 = Math.max(0, b0 - 3); b1 = Math.min(nz - 1, b1 + 3);
-        for (let i = b0 * nx; i < (b1 + 1) * nx; i++) flat[i] = high(i);
-        for (let i = b0 * nx; i < (b1 + 1) * nx; i++) { // (a little smoother than it is, so that no edge shows the cells)
-            const a = i % nx, y = fixed[i] >= 0 ? flat[i] : flat[i] * 0.5 + 0.125 * (flat[a ? i - 1 : i] + flat[a < nx - 1 ? i + 1 : i] + flat[i >= nx ? i - nx : i] + flat[i < n - nx ? i + nx : i]); pos[i * 3 + 1] = y < 5 ? y * 2 - 5 : y;
-        }
-        for (let b = b0; b <= b1; b++) for (let a = 0; a < nx; a++) {
-            const i = b * nx + a, l = pos[(a ? i - 1 : i) * 3 + 1], r = pos[(a < nx - 1 ? i + 1 : i) * 3 + 1], u = pos[(b ? i - nx : i) * 3 + 1], d = pos[(b < nz - 1 ? i + nx : i) * 3 + 1], y = pos[i * 3 + 1], x = l - r, z = u - d, m = 1 / Math.hypot(x, 2 * cell, z);
-            nor[i * 3] = x * m; nor[i * 3 + 1] = 2 * cell * m; nor[i * 3 + 2] = z * m;
-            const hollow = Math.max(-1, Math.min(1, ((l + r + u + d) / 4 - y) / 7)), thin = y < 4 ? 0.86 : 1, q = thin * (0.83 - 0.24 * Math.max(0, hollow) + 0.1 * Math.max(0, -hollow)); col[i * 3] = q * (0.955 - 0.05 * Math.max(0, hollow)); col[i * 3 + 1] = q * 0.98; col[i * 3 + 2] = q * 1.02;
-        }
-        for (const a of [P, N, C]) { a.addUpdateRange(b0 * nx * 3, (b1 - b0 + 1) * nx * 3); a.needsUpdate = true; }
-    }
-    draw(0, nz - 1); for (const a of [P, N, C]) a.clearUpdateRanges(); scene.add(mesh); return { mesh, draw };
+    return heapMesh(snow, {
+        map, look: { roughness: 0.92, emissive: 0x0c1220 }, lift: y => (y < 5 ? y * 2 - 5 : y),
+        fixed: (x, z) => (Math.hypot(x - HILL.x, z - HILL.z) < HILL.r ? hillAt(x, z) + 17 : -1),
+        color(i, y, hollow, out) { const thin = y < 4 ? 0.86 : 1, q = thin * (0.83 - 0.24 * Math.max(0, hollow) + 0.1 * Math.max(0, -hollow)); out[0] = q * (0.955 - 0.05 * Math.max(0, hollow)); out[1] = q * 0.98; out[2] = q * 1.02; },
+    });
 }
 /** Grit: a sheet over the ground that shows wherever there is some. */
 function gritSheet(snow) {
@@ -79,18 +63,9 @@ function flakes() {
 }
 
 // --- What flies ---------------------------------------------------------------------------------------------------------------------------------------
-const rings = [], shots = [], spare = [];
-export function warn(x, z, r, time, color = 0xff5a3a) {
-    const make = (a, b, o) => { const m = new THREE.Mesh(new THREE.RingGeometry(a, b, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: o, depthWrite: false, depthTest: false })); m.position.set(x, F + 3, z); m.scale.setScalar(r); m.renderOrder = 5; m.userData.noHit = true; scene.add(m); return m; };
-    rings.push({ out: make(0.9, 1, 0.95), fill: make(0, 1, 0.3), t: 0, time, r });
-}
-export function throwBall(from, to, { time = 40, size = 1, up = 40, land = null, meets = null } = {}) { const m = spare.pop() ?? M.snowball(); m.visible = true; m.scale.setScalar(size); scene.add(m); shots.push({ m, from: from.clone(), to: to.clone(), t: 0, time, up, land, meets }); _playSnow('throw'); }
-const drop = i => { const [o] = shots.splice(i, 1); o.m.visible = false; scene.remove(o.m); spare.push(o.m); };
-export function stepShots(dt) {
-    for (let i = rings.length - 1; i >= 0; i--) { const o = rings[i]; o.t += dt; o.fill.scale.setScalar(Math.max(0.01, o.r * Math.min(1, o.t / o.time))); if (o.t >= o.time) { scene.remove(o.out, o.fill); rings.splice(i, 1); } }
-    for (let i = shots.length - 1; i >= 0; i--) { const o = shots[i]; o.t += dt; const k = Math.min(1, o.t / o.time); o.m.position.lerpVectors(o.from, o.to, k).y += o.up * 4 * k * (1 - k); o.m.rotation.x += 0.2 * dt; if (o.meets?.(o.m.position)) { drop(i); continue; } if (k >= 1) { const { x, z } = o.to; puff(x, F + 4, z, 6, 40); drop(i); o.land?.(x, z); } }
-}
-export function clearShots() { for (const o of rings.splice(0)) scene.remove(o.out, o.fill); while (shots.length) drop(shots.length - 1); }
+const spare = [];
+export { clearLobs as clearShots, stepLobs as stepShots, warn };
+export function throwBall(from, to, { size = 1, land = null, ...o } = {}) { const m = spare.pop() ?? M.snowball(); m.scale.setScalar(size); lob(m, from, to, { ...o, land(x, z) { puff(x, F + 4, z, 6, 40); land?.(x, z); }, gone: q => spare.push(q) }); _playSnow('throw'); }
 
 // --- Salty --------------------------------------------------------------------------------------------------------------------------------------------
 function makeGritter(estate) {
@@ -179,7 +154,7 @@ export function createEstate() {
     let looks = 0; // (one row of flags in every eighth step)
     estate.step = dt => {
         for (let i = estate.falling.length - 1; i >= 0; i--) { const o = estate.falling[i]; if ((o.t -= dt) > 0) continue; estate.falling.splice(i, 1); snow.add(o.x, o.z, o.amount, 26); puff(o.x, F + 16, o.z, 5, 44); if (Math.hypot(rig.t.x - o.x, rig.t.z - o.z) < 34) rig.shove(0, 0, 80); }
-        snow.settle(2); const d = snow.dirty; if (d) { drawn.draw(d.b0, d.b1); snow.clean(); } grit.step(dt); estate.gritter.step(dt); for (const man of estate.men) man.step(dt); falls(dt); stepShots(dt);
+        snow.settle(2); const d = snow.dirty; if (d) { drawn.draw(d.b0, d.b1); snow.clean(); } grit.step(dt); estate.gritter.step(dt); for (const man of estate.men) man.step(dt); falls(dt); stepLobs(dt);
         roofs.forEach((r, i) => { const want = 0.12 + 0.88 * estate.loads[i] / ROOF.loads; r.scale.y += (want - r.scale.y) * Math.min(1, 0.08 * dt); }); for (const s of sledges) s.g.position.y = F + snow.height(s.x, s.z) + 1;
         for (const k of estate.kids) { k.t += dt; const j = Math.abs(Math.sin(k.t * 0.11)); k.root.position.y = F + 9 * j; k.arms.forEach((a, i) => { a.rotation.z = (i ? 1 : -1) * (2.3 + 0.4 * Math.sin(k.t * 0.3)); }); }
         looks = (looks + 1) % 24; if (looks % 8 === 0) for (const o of estate.flags[looks / 8]) { const on = high(o.f) >= BANK.high; if (on !== o.on) { o.on = on; o.m.cloth.material.color.setHex(on ? 0x39b85a : 0xe8402f); o.m.cloth.material.emissive.setHex(on ? 0x0c4018 : 0x501008); } }
