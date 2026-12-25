@@ -29,6 +29,7 @@ export const ROOMS = {
     railway: () => import('./rooms/railway.js'),
     snow: () => import('./rooms/snow.js'),
     camp: () => import('./rooms/camp.js'),
+    birthday: () => import('./rooms/birthday.js'),
     scrap: () => import('./rooms/scrap.js'),
     fossil: () => import('./rooms/fossil.js'),
     barn: () => import('./rooms/barn.js'),

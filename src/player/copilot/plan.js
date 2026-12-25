@@ -77,7 +77,7 @@ const PLACE_ = Object.freeze({ hp: 1, userData: {} }); // something to aim at th
 
 // --- The key ---------------------------------------------------------------------------------------------------------------
 // (the buttons on a phone are short; here there is room)
-const WORDS = { SHELL: 'Shoot', GUN: 'Shoot', CORK: 'Shoot', WATER: 'Water', ROCKET: 'Rocket', MORTAR: 'Mortar', TORP: 'Torpedo', SONAR: 'Sonar', DROP: 'Let go', MINE: 'Mine', SPRING: 'Jump', LADDER: 'Ladder', MAGNET: 'Magnet' };
+const WORDS = { SHELL: 'Shoot', GUN: 'Shoot', CORK: 'Shoot', WATER: 'Water', ROCKET: 'Rocket', MORTAR: 'Mortar', TORP: 'Torpedo', SONAR: 'Sonar', DROP: 'Let go', MINE: 'Mine', SPRING: 'Jump', LADDER: 'Ladder', MAGNET: 'Magnet', THROW: 'Throw', SQUAD: 'Squad', SHIELDS: 'Shields' };
 const PLANE = { fire: 'Shoot', missile: 'Rocket', bomb: 'Bomb', flares: 'Flares', boost: 'Faster' }, LABEL = { fire: 'shoot', missile: 'missile', bomb: 'bomb', flares: 'flare' };
 /** What an action is called on the big key: by the vehicle's own button, where it has one. */
 export const labelOf = action => { const own = action !== 'boost' && vehicle()?.labels?.[LABEL[action]]; return own ? WORDS[own] ?? own : PLANE[action]; };

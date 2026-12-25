@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Toybox: The birthday table
+- **A new place** (`?toybox=birthday`, `src/toybox/rooms/birthday*.js`): the party was a week ago, and nobody has cut the cake. You command Corporal Button's squad of eight tin soldiers and a catapult made of a teaspoon (`src/player/vehicles/squad.js`). One ring on the table says where the catapult throws sugar and where the squad is sent: green, a throw is worth it; blue, there is work for the men. A third key puts the shields up. Nobody is hurt: whoever falls over gets up again.
+- **Men and catapult need each other** (`src/sim/squad.js`, pure): the more men stand at the catapult, the sooner it is wound up, so sending them away has a price.
+- **Three men at first:** two are fetched from a pile of biscuits with sugar, three from under a glass by lifting it, and all eight push over a bar of chocolate, the bridge over the spilt juice.
+- **The wall of wafers:** two towers squirt cream, jelly bears jump over the wall, and at the end five men pull the bolt out of the gate. The one stage that can be lost, when all eight lie down at once.
+- **Marshal Marzipan** guards the cake from the first second. Three phases: five candles on a turning cake; a glass cover the squad pulls up by its ribbon while the catapult throws under it; a cocktail stick for a lance, which sticks in the table while the squad winds ribbon round him. Then he is the last thing the catapult throws.
+- In the story it is a side place behind the rug, up the corner of a tablecloth. A song of its own (`src/audio/birthdaySong.js`). `npm run test:toybox-birthday`.
+
 ### Toybox: The scrapyard
 - **A new place** (`?toybox=scrap`, `src/toybox/rooms/scrap*.js`): the gate opens at three hundred kilos, and in the yard there are only two hundred. The rest walks about on two legs. You drive Gustaw the crane (`src/player/vehicles/crane.js`): the arrows turn the boom and wind the rope, one key switches the magnet on and off, one is the horn. No guns, he cannot be wrecked, nothing can be lost.
 - **A load that swings** (`src/sim/crane.js`, pure): what hangs on the rope lags behind and swings through, and what is let go in a swing flies on. A ring on the ground shows where it would come down now, green where it belongs.

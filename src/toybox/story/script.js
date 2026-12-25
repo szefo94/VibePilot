@@ -47,7 +47,14 @@ export const CHAPTERS = Object.freeze({
         intro: [['teddy', 'worried', 'The town on the rug. You can hear music, but listen: that is our lullaby, and it is running backwards.'], ['teddy', 'calm', 'No runway here. Take the wind-up tank.']],
         before: { crusher: [['crusher', 'angry', 'LEFT! RIGHT! LEFT! A lady on one leg gave us the tune. She could only do LEFT!']] },
         outro: [['crusher', 'sad', 'On my back at last. So this is what lying down is like…'], ['teddy', 'glad', 'Spring and cylinder! Only the comb is missing, the one that rings the notes. But look: his trucks are driving off with something shiny!']],
-        clues: { sandbox: 'A road does not end where the rug ends. Follow it past the station, to the light under the door' },
+        clues: { sandbox: 'A road does not end where the rug ends. Follow it past the station, to the light under the door', birthday: 'Confetti on the carpet, and the corner of a tablecloth. Somebody up there had a party, and nobody has cleared the table' },
+    },
+    birthday: {
+        why: { muster: 'Corporal Button has three men left. Two are up on the biscuits, three sit under a glass. The bridge needs all eight', siege: 'Jelly bears. They stick to an order as they stick to everything: nobody gets to the cake', boss: 'Five candles, and all of them still burning. He will not lie down before somebody has made the wish' },
+        intro: [['teddy', 'worried', 'Somebody turned five here. A week ago. Look: the cake has not even been cut.']],
+        before: { boss: [['marzipan', 'angry', 'Halt! Nobody touches the cake! First the candles, then the wish, then the knife. Those are the RULES!']] },
+        outro: [['marzipan', 'sad', 'You have put them out… all five. Then somebody can make the wish now. Quickly, I am so… tired…'], ['teddy', 'glad', 'I made it for you, Marshal. One does not say it aloud, but it has a pillow in it.']],
+        clues: { sandbox: 'The party bag at the end of the table: a little spade, a bucket, and sand running out of a hole' },
     },
 
     // --- II. Seven teeth ---------------------------------------------------------------------------------------------

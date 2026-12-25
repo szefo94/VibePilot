@@ -35,6 +35,7 @@ export const PLACES = Object.freeze([
     { id: 'snow', icon: '❄️', name: 'The snowed-in estate', hint: 'A plough, and snow that stays where you push it', steps: ['Dig out the gritter', 'Win the snowball fight', 'Help Mister Drift home'] },
     { id: 'camp', icon: '🚒', name: 'The scout camp', hint: 'A fire engine, and fire that creeps through the grass', steps: ['Put out three campfires', 'Save the tents', 'Calm the Bonfiend'] },
     { id: 'scrap', icon: '🧲', name: 'The scrapyard', hint: 'A crane, a magnet, and a load that swings', steps: ['Put two hundred kilos on the scale', 'Press the nail hedgehogs', 'Weigh Klamot'] },
+    { id: 'birthday', icon: '🎂', name: 'The birthday table', hint: 'Tin soldiers, a catapult and a cake with a guard', steps: ['Gather the squad', 'Storm the wafer wall', 'Put the Marshal to bed'] },
     { id: 'fossil', icon: '🦴', name: 'The dig behind the shed', hint: 'An excavator, and earth that stays where you tip it', steps: ['Lead water to the plaster', 'Fill the ant lions\' funnels', 'Dig out the Gypsosaur'] },
     { id: 'barn', icon: '🌾', name: 'Barn at harvest', hint: 'By tank: bales to roll, grain to guard', steps: ['Out of the straw maze', 'Bring the grain in', 'Stop the Bison'] },
     { id: 'lake', icon: '⛵', name: 'The lake jetty', hint: 'Under the water, on it and over it', steps: ['Dive for the lost parts', 'Tow the seaplane out', 'Reel in the Wobbler'] },
