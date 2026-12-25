@@ -31,6 +31,7 @@ export const ROOMS = {
     camp: () => import('./rooms/camp.js'),
     scrap: () => import('./rooms/scrap.js'),
     yard: () => import('./rooms/yard.js'),
+    blocks: () => import('./rooms/blocks.js'),
     fossil: () => import('./rooms/fossil.js'),
     barn: () => import('./rooms/barn.js'),
     lake: () => import('./rooms/lake.js'),

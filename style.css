@@ -1083,7 +1083,7 @@ body.touch #paused { padding: 14px 30px; font-size: 28px; box-sizing: border-box
 /* The left stick comes to the thumb: .tc-zone is where it may land, below the minimap. .tc-look takes the drags that aim (ui/touch.js) */
 .tc-zone { position: absolute; left: 0; bottom: 0; width: 44%; top: calc(max(10px, env(safe-area-inset-top)) + 34px + 30vmin + 12px); pointer-events: auto; touch-action: none; }
 .tc-look { display: none; position: absolute; right: 0; bottom: 0; width: 54%; top: calc(max(8px, env(safe-area-inset-top)) + 56px); pointer-events: auto; touch-action: none; }
-#touch-controls[data-vehicle="tank"] .tc-look, #touch-controls[data-vehicle="boat"] .tc-look, #touch-controls[data-vehicle="plough"] .tc-look, #touch-controls[data-vehicle="excavator"] .tc-look, #touch-controls[data-vehicle="firetruck"] .tc-look, #touch-controls[data-vehicle="crane"] .tc-look, #touch-controls[data-vehicle="bintruck"] .tc-look { display: block; }
+#touch-controls[data-vehicle="tank"] .tc-look, #touch-controls[data-vehicle="boat"] .tc-look, #touch-controls[data-vehicle="plough"] .tc-look, #touch-controls[data-vehicle="excavator"] .tc-look, #touch-controls[data-vehicle="firetruck"] .tc-look, #touch-controls[data-vehicle="crane"] .tc-look, #touch-controls[data-vehicle="bintruck"] .tc-look, #touch-controls[data-vehicle="wrecker"] .tc-look { display: block; }
 .tc-wheel {
     position: absolute; bottom: max(20px, env(safe-area-inset-bottom)); width: calc(150px * var(--tc-scale, 1)); height: calc(150px * var(--tc-scale, 1)); border-radius: 50%; box-sizing: border-box;
     background: radial-gradient(closest-side, rgba(6, 14, 20, 0.12) 55%, rgba(6, 14, 20, 0.42)); border: 1.5px solid color-mix(in srgb, var(--ink) 55%, transparent);

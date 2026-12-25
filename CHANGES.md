@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Toybox: The block corner
+- **A new place** (`?toybox=blocks`, `src/toybox/rooms/blocks*.js`): a town of building blocks in a nursery school that has to go back into its chest before Monday. You drive Burzymir the wrecking crane (`src/player/vehicles/wrecker.js`): hold the key and a second rope pulls the steel ball back, let go and it swings; another key takes the brake off, and the ball drops straight through a roof. The arrows turn the boom and wind the rope. No guns, he cannot be wrecked, nothing can be lost.
+- **Houses that really come down** (`src/sim/blocks.js`, pure): every block is one of its own. The harder the ball comes, the bigger the hole; what hangs on nothing falls, a storey with too much on it gives way, what leans out topples and strikes its neighbour. The rubble tumbles, lies about, and is pushed aside by the tracks.
+- **Three condemned houses,** and Granny's cottage in between, which is to stay: hit it, and it puts itself together again while you wait.
+- **Two chimneys** do not break, they fall over whole: across the river they make a bridge. One that falls the wrong way gets up again.
+- **The Scraper** stands in the middle from the first second. Three phases: his storeys hang on keystones behind lit windows; he falls flat upon you, and then his back is up; he builds himself up taller than ever out of all that lies about, and sways, until a blow the way he is swaying lays him down.
+- In the story it is a side place under the classroom. A song of its own (`src/audio/blocksSong.js`). `npm run test:toybox-blocks`.
+
 ### Toybox: The tenement yard
 - **A new place** (`?toybox=yard`, `src/toybox/rooms/yard*.js`): five in the morning, six bins, seven rats, and a sack nobody has taken out since Christmas. You drive Stefa the garbage truck (`src/player/vehicles/bintruck.js`): her arm empties what stands beside her by itself, and presses it into a cube. The arrows turn the launcher, one key shoots the cube, one brings another to the front. No guns, she cannot be wrecked, nothing can be lost.
 - **Three kinds of cubes** (`src/sim/cubes.js`, pure): paper flies far and high, metal short and hard, peel stinks and draws rats. The last one loaded flies first, six fit on the roof. A ring on the ground, in the colour of the cube, shows where it comes down.

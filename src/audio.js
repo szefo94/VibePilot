@@ -370,6 +370,33 @@ const YARD = {
 };
 export function _playYard(kind) { counted(`yard.${kind}`); play(t => YARD[kind](t, fxRange(0.93, 1.07))); }
 
+/** The block corner (player/vehicles/wrecker.js, toybox/rooms/blocks*.js): a ball of steel on a rope, wooden blocks that break and tumble, and the Scraper. */
+const WRECK = {
+    winch: (t, k) => { sweep(t, 'sawtooth', 96 * k, 108 * k, 0.12, 0.022, 0.15); return burst(t, 'bandpass', 1900 * k, 1500, 6, 0.03, 0.03); },
+    pull: (t, k) => { sweep(t, 'sawtooth', 70 * k, 170 * k, 0.7, 0.05, 0.76); return burst(t, 'bandpass', 700 * k, 1500 * k, 3, 0.07, 0.7); },
+    swing: (t, k) => { sweep(t, 'sine', 90 * k, 170 * k, 0.3, 0.16, 0.5); return burst(t, 'bandpass', 260 * k, 900 * k, 0.9, 0.3, 0.55); },
+    brake: (t, k) => { burst(t, 'highpass', 2200 * k, 1200, 0.7, 0.16, 0.12); return sweep(t, 'sine', 420 * k, 110 * k, 0.34, 0.16, 0.38); },
+    turbo: (t, k) => { sweep(t, 'sawtooth', 70 * k, 180 * k, 0.5, 0.08, 0.6); return burst(t, 'lowpass', 460, 1500 * k, 0.8, 0.2, 0.5); },
+    thud: (t, k) => { sweep(t, 'sine', 120 * k, 48, 0.14, 0.34, 0.18); return burst(t, 'lowpass', 460 * k, 200, 0.8, 0.2, 0.12); },
+    hit: (t, k) => { sweep(t, 'sine', 140 * k, 40, 0.18, 0.46, 0.24); sweep(t, 'triangle', 380 * k, 230 * k, 0.05, 0.2, 0.1); return burst(t, 'bandpass', 1100 * k, 420, 1.2, 0.42, 0.18); },
+    smash: (t, k) => { sweep(t, 'sine', 130 * k, 32, 0.3, 0.54, 0.4); let last; for (let i = 0; i < 6; i++) last = sweep(t + 0.03 + i * 0.045, 'triangle', (520 - i * 50 + (i % 2) * 90) * k, (300 - i * 20) * k, 0.04, 0.15, 0.08); burst(t, 'lowpass', 2600 * k, 260, 0.7, 0.5, 0.4); return last; },
+    creak: (t, k) => { sweep(t, 'sawtooth', 150 * k, 88 * k, 0.5, 0.05, 0.6); return burst(t, 'bandpass', 640 * k, 380 * k, 9, 0.2, 0.55); },
+    crush: (t, k) => { sweep(t, 'sine', 96 * k, 30, 0.4, 0.52, 0.55); burst(t, 'lowpass', 1500 * k, 180, 0.7, 0.5, 0.6); let last; for (let i = 0; i < 7; i++) last = burst(t + i * 0.06, 'bandpass', (1300 - i * 120) * k, 500, 2.4, 0.2, 0.05); return last; },
+    topple: (t, k) => { sweep(t, 'sawtooth', 118 * k, 54 * k, 0.9, 0.09, 1); return burst(t, 'bandpass', 420 * k, 900 * k, 1.2, 0.22, 0.95); },
+    slam: (t, k) => { sweep(t, 'sine', 92 * k, 26, 0.46, 0.6, 0.6); burst(t, 'lowpass', 1900 * k, 140, 0.6, 0.56, 0.8); return burst(t + 0.08, 'highpass', 1800 * k, 900, 0.6, 0.1, 0.6); },
+    rumble: (t, k) => { sweep(t, 'sine', 84 * k, 40, 0.24, 0.28, 0.3); return burst(t, 'lowpass', 620 * k, 160, 0.8, 0.28, 0.36); },
+    home: (t, k) => { sweep(t, 'triangle', 480 * k, 640 * k, 0.05, 0.13, 0.1); return burst(t, 'bandpass', 1500 * k, 900, 3, 0.12, 0.04); },
+    clack: (t, k) => { sweep(t, 'triangle', 620 * k, 400 * k, 0.03, 0.12, 0.06); return burst(t, 'bandpass', 1700 * k, 900, 3.5, 0.13, 0.035); },
+    ding: t => { sweep(t, 'triangle', 988, 988, 0.08, 0.14, 0.22); return sweep(t + 0.09, 'triangle', 1480, 1480, 0.08, 0.14, 0.42); },
+    wind: (t, k) => { sweep(t, 'sine', 130 * k, 260 * k, 0.6, 0.16, 0.7); return burst(t, 'bandpass', 300 * k, 800 * k, 1.2, 0.16, 0.7); },
+    call: (t, k) => { let last; for (const [i, f] of [262, 330, 392].entries()) last = sweep(t + i * 0.12, 'square', f * k, f * k, 0.1, 0.05, 0.2); return last; },
+    fling: (t, k) => { burst(t, 'bandpass', 420 * k, 1700 * k, 1.2, 0.28, 0.28); return sweep(t, 'triangle', 220 * k, 520 * k, 0.18, 0.12, 0.24); },
+    stomp: (t, k) => { sweep(t, 'sine', 88 * k, 30, 0.26, 0.5, 0.34); burst(t, 'lowpass', 460 * k, 150, 0.7, 0.36, 0.28); return burst(t + 0.05, 'bandpass', 1300 * k, 700, 3, 0.1, 0.05); },
+    roar: (t, k) => { sweep(t, 'sawtooth', 110 * k, 50 * k, 0.9, 0.17, 1); sweep(t, 'square', 165 * k, 74 * k, 0.9, 0.05, 1); return burst(t, 'lowpass', 800 * k, 220, 0.8, 0.4, 0.9); },
+    fanfare: t => { let last; for (const [i, f] of [392, 523, 659, 784].entries()) last = sweep(t + i * 0.14, 'square', f, f, 0.2, 0.06, i === 3 ? 0.7 : 0.22); return last; },
+};
+export function _playWreck(kind) { counted(`wreck.${kind}`); play(t => WRECK[kind](t, fxRange(0.93, 1.07))); }
+
 export function _playKeyClick() {
     play(t => {
         const src = noiseSource(0.04, 8);

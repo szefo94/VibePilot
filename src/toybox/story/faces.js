@@ -228,6 +228,15 @@ face('sack', [82, 0.24, 360, 900], (c, p) => { // black plastic full of dents, t
         eyes(c, p, { x: 14.5, y: 60, r: 9.6, iris: '#2a2430', brow: '#14171d', thick: 5.4, ring: 0 }); mouth(c, p, { y: 86, w: 15, dark: '#0c0c12', lip: '#14171d', teeth: '#f4ead4' });
     });
 }, 0.1);
+face('scraper', [88, 0.18, 400, 1000], (c, p) => { // a head like the top of a tower: a cornice, lit windows, an aerial with a red lamp, and eyes that have not been shut for weeks
+    const g = c.createLinearGradient(0, 0, 0, 116); g.addColorStop(0, '#f6d28a'); g.addColorStop(1, '#58ab5a'); c.fillStyle = g; c.fillRect(-4, -4, 108, 124); plate(c, 2, 62, 16, 60, 1, '#58ab5a', '#3c7a40'); plate(c, 84, 50, 18, 72, 1, '#8a5aa6', '#5c3a72');
+    ['#e2493c', '#f6c23a', '#3f84cc', '#f08a35'].forEach((q, i) => plate(c, 16 + i * 17, 94, 17, 28, 2, q, '#3a3040'));
+    turned(c, p, 1, () => {
+        line(c, [[50, 18], [50, 4]], '#aeb8c2', 2.6); oval(c, 50, 4, 3.4, 3.4, '#ff5a4a'); plate(c, 38, 12, 24, 10, 2, '#5a6fb0', '#2f3d70'); plate(c, 28, 18, 44, 12, 2, '#44568e', '#2f3d70'); plate(c, 16, 32, 68, 60, 4, grad(c, 16, 32, 84, 92, '#7088d0', '#5a6fb0', '#3c4c84'), '#2a3560'); plate(c, 12, 27, 76, 9, 3, '#fff3dc', '#b8a480'); plate(c, 12, 88, 76, 9, 3, '#fff3dc', '#b8a480');
+        for (const s of SIDES) for (let i = 0; i < 2; i++) plate(c, 50 + s * 30 - 2.6, 42 + i * 18, 5.2, 11, 1, '#ffe08a', '#2a3560'); for (const s of SIDES) { oval(c, 50 + s * 13.4, 54, 12, 12, '#33406c'); curve(c, [50 + s * 5, 68], [50 + s * 13, 72], [50 + s * 21, 67], '#8f7ab0', 2.6); }
+        eyes(c, p, { x: 13.4, y: 54, r: 9.4, iris: '#2a2430', brow: '#1f2848', thick: 5.6, ring: 0 }); const o = p.open * 6; plate(c, 34, 76 - p.m.smile, 32, 6 + o, 2, '#22283f', '#fff3dc'); for (let i = 1; i < 5; i++) line(c, [[34 + i * 6.4, 77 - p.m.smile], [34 + i * 6.4, 81 + o - p.m.smile]], '#fff3dc', 1.6);
+    });
+}, 0.08);
 face('klamot', [92, 0.3, 430, 1150], (c, p) => { // a boiler for a head, a headlamp and a hubcap for eyes, a radiator grille for a mouth
     const g = c.createLinearGradient(0, 0, 0, 116); g.addColorStop(0, '#e8b480'); g.addColorStop(1, '#6a5648'); c.fillStyle = g; c.fillRect(-4, -4, 108, 124); for (let i = 0; i < 3; i++) { oval(c, 12 + i * 5, 112 - i * 11, 17, 8, '#2a2828'); oval(c, 12 + i * 5, 110 - i * 11, 8, 3, '#484444'); }
     plate(c, 14, 92, 72, 40, 6, '#c8542e', '#6a2a18'); plate(c, 40, 82, 20, 14, 3, '#7a7f86', '#4a4e54');

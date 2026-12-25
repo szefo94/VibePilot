@@ -21,6 +21,7 @@
  *                  firetruck    the same, and the drag moves the water
  *                  crane        the same, and the drag turns the boom and winds the rope
  *                  bintruck     the same, and the drag aims the launcher
+ *                  wrecker      the same as the crane
  *                  helicopter   left stick ahead, back and turn · right stick climb, sink and bank
  *                  submarine    left stick turns, rises and dives · a lever that stays where it is put is the engine
  *   buttons      places: controls/touchLayouts.js · pictures: ui/touchIcons.js. Each shows its rounds and, empty, its reload.

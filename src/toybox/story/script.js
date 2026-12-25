@@ -185,7 +185,14 @@ export const CHAPTERS = Object.freeze({
         intro: [['teddy', 'calm', 'September. It went by in one tick. The dots lead over the blackboard, and she has written on it.'], ['lady', 'sad', '"Whoever is grown up puts their toys away. You are helping them hurry."']],
         before: { globe: [['globe', 'worried', 'Day here, night there, day here! With something that rings inside me, how is one supposed to turn OVER?']] },
         outro: [['globe', 'calm', 'Ah. Half of me may sleep now. We will take turns.'], ['teddy', 'glad', 'Tooth seven: F sharp! The comb is whole, pilot! Only the key is missing. And… who she is. I have a feeling I know that voice.']],
-        clues: { planetarium: 'School trip today! Whoever wants to come gets in where the sandwiches are', cafe: 'There is a paper cup in the bin, still warm. The teacher has a secret.' },
+        clues: { planetarium: 'School trip today! Whoever wants to come gets in where the sandwiches are', cafe: 'There is a paper cup in the bin, still warm. The teacher has a secret.', blocks: 'Behind the big abacus a floorboard is missing. Down there the little ones have their room, and something heavy goes thump, thump, thump' },
+    },
+    blocks: {
+        why: { wreck: 'Tomorrow is Monday, and everything has to be back in the chest. Three houses stand so crooked that they are marked with a red cross. Granny\'s cottage stays', bridge: 'There is no bridge, because nobody wanted to take apart what they had built. But a chimney that lies down is just as long as the river is wide', boss: 'He was the highest tower they ever built. Since then he has not dared to close his eyes' },
+        intro: [['teddy', 'calm', 'Here she built a house for me once. Four walls and no door, because I was never to go away. In the evening it was all put back in the chest, and I was cross.'], ['teddy', 'glad', 'She only said: then we build another one tomorrow.']],
+        before: { boss: [['scraper', 'angry', 'STOP! Who is that tall crane? Stand up straight! …No. I am still taller. I must not sleep. Whoever sleeps lies down, and whoever lies down is SMALL!']] },
+        outro: [['scraper', 'glad', 'Lying down I am the longest of all… and nobody has to keep watch over that. Good night.'], ['teddy', 'calm', 'Everything we build comes down some day, pilot. That is not the sad part. The sad part is only when nobody builds again.']],
+        clues: { planetarium: 'Behind the green wall it is dark, and somebody is counting stars aloud. The big ones are on their school trip' },
     },
     cafe: {
         why: { coffee: 'Since nobody sleeps, everybody drinks coffee. Three orders are up: by air, on the hook, and do not bump the guests', boss: 'It has not had a break since the lullaby stopped. The ants have rebuilt it, and it wants the castle' },

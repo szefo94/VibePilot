@@ -125,6 +125,13 @@ const tests = {
         const list = () => t.page.evaluate(() => [...V.rig.rack.list]), [hx, hy] = await t.middle('[data-tap="missile"]'); await t.down(3, hx, hy); await t.frames(3); await t.allUp(); const swapped = await list(); check('bintruck: the small one brings another cube to the front', swapped.length === 3 && swapped.at(-1) === 'metal', swapped);
         const [x, y] = await t.middle('.tc-gun'); await t.down(2, x, y); await t.frames(12); await t.allUp(); const left = await list(); check('bintruck: one press of the big button, one cube', left.length === 2 && !left.includes('metal'), left);
     },
+    async wrecker() { // drive on the left; the big button, held, pulls the ball back, the small one drops it; a drag on the right turns the boom and winds the rope
+        const t = await open('toybox=blocks&seed=5'); await tidy(t, 'wrecker'); await t.page.evaluate(async () => { window.V = { ...V, ...await import('/src/player/vehicles/wrecker.js') }; });
+        await t.down(1, ...LEFT); await t.move(1, LEFT[0], LEFT[1] - 50); await t.frames(50); const go = await t.page.evaluate(() => V.rig.t.v); check('wrecker: the left stick up drives ahead', go > 0.6, go); await t.allUp();
+        const aim = () => t.page.evaluate(() => [V.rig.cab, V.rig.rope]), was = await aim(); await t.down(2, 560, 200); await t.move(2, 480, 170); await t.frames(20); const now = await aim(); await t.allUp(); check('wrecker: a drag to the left on the right half turns the boom to the left, and up winds the ball up', now[0] > was[0] + 0.1 && now[1] < was[1] - 3, [was, now]);
+        const [x, y] = await t.middle('.tc-gun'); await t.down(2, x, y); await t.frames(60); const back = await t.page.evaluate(() => V.rig.pull); await t.allUp(); await t.frames(3); const free = await t.page.evaluate(() => V.rig.pull); check('wrecker: the big button pulls the ball back while it is held, and lets it go', back > 0.9 && free === 0, [back, free]);
+        const [hx, hy] = await t.middle('[data-tap="missile"]'); await t.down(3, hx, hy); await t.frames(3); await t.allUp(); const drop = await t.page.evaluate(() => V.rig.drop); check('wrecker: the small one drops it', drop >= 0, drop);
+    },
     async firetruck() { // drive on the left; the big button is the water, held; a drag on the right moves it
         const t = await open('toybox=camp&seed=5'); await tidy(t, 'firetruck'); await t.page.evaluate(async () => { window.V = { ...V, ...await import('/src/player/vehicles/firetruck.js') }; });
         await t.down(1, ...LEFT); await t.move(1, LEFT[0], LEFT[1] - 50); await t.frames(50); const go = await t.page.evaluate(() => V.rig.t.v); check('firetruck: the left stick up drives ahead', go > 0.6, go); await t.allUp();
