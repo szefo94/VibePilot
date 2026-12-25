@@ -219,6 +219,14 @@ face('drift', [96, 0.2, 520, 980], (c, p) => { // three balls, a hat too small, 
     });
     blob(c, [[20, 84], [50, 93], [80, 84], [82, 95], [50, 104], [18, 95]], '#d23a32'); poly(c, [[60, 96], [72, 94], [76, 122], [62, 122]], '#b82c26'); for (let i = 0; i < 2; i++) line(c, [[63 + i, 104 + i * 9], [74 + i, 103 + i * 9]], '#ffffff', 2.6);
 }, 0.12);
+face('marzipan', [128, 0.2, 520, 1250], (c, p) => { // almond paste, half a biscuit for a hat, a moustache of chocolate, three medals
+    chest(c, '#d84a5a', '#b83040', '#7a1c2a'); for (const s of SIDES) { oval(c, 50 + s * 38, 95, 13, 6, '#e8b440', '#8a5a18'); for (let i = -2; i < 3; i++) line(c, [[50 + s * 38 + i * 4.4, 97], [50 + s * 38 + i * 5, 107]], '#e8b440', 2); } line(c, [[24, 90], [74, 118]], '#4a78c8', 6); for (const [i, k] of ['#e8b440', '#f49a2a', '#58b46a'].entries()) { line(c, [[66 + i * 9, 94], [66 + i * 9, 100]], '#fbf7ee', 4); oval(c, 66 + i * 9, 104, 4, 4, k, '#6a4418'); }
+    turned(c, p, 1, () => {
+        for (const s of SIDES) oval(c, 50 + s * 26, 54, 5.4, 7, '#ecc894'); oval(c, 50, 54, 26, 27, grad(c, 26, 28, 76, 84, '#fbeecb', '#f0d6a0', '#c89a5c')); for (const s of SIDES) { c.globalAlpha = 0.5; oval(c, 50 + s * 16, 63, 6.4, 4.4, '#f08a86'); c.globalAlpha = 1; }
+        eyes(c, p, { x: 10.5, y: 48, r: 5.8, iris: '#3a2418', brow: '#7a4a28', thick: 3.6, ring: 0.42 }); mouth(c, p, { y: 73, w: 7 }); oval(c, 50, 58, 5.4, 4.8, '#eeae8c'); for (const s of SIDES) blob(c, [[50, 65], [50 + s * 10, 64], [50 + s * 20, 68], [50 + s * 27, 58 - p.m.smile], [50 + s * 24, 71], [50 + s * 12, 73]], '#5a3220', '#341a10', 1);
+        c.beginPath(); c.moveTo(12, 34); c.bezierCurveTo(14, -4, 86, -4, 88, 34); c.bezierCurveTo(70, 26, 30, 26, 12, 34); c.fillStyle = '#6a3c24'; c.fill(); c.strokeStyle = '#e8b440'; c.lineWidth = 2.6; c.stroke(); for (let i = 0; i < 7; i++) oval(c, 24 + i * 8.6, 16 + Math.abs(i - 3) * 2.6, 1.3, 1.3, '#3a1e12'); oval(c, 50, 17, 6.4, 6.4, '#d23f3a', '#fbf7ee'); oval(c, 50, 17, 2.4, 2.4, '#fbf7ee');
+    });
+}, 0.06);
 face('sack', [82, 0.24, 360, 900], (c, p) => { // black plastic full of dents, tied up on top, a bauble that nobody took off him
     const g = c.createLinearGradient(0, 0, 0, 116); g.addColorStop(0, '#f0b8a0'); g.addColorStop(1, '#7a6a80'); c.fillStyle = g; c.fillRect(-4, -4, 108, 124); for (let i = 0; i < 4; i++) plate(c, 4 + i * 26, 8 + (i % 2) * 6, 13, 20, 2, i === 2 ? '#ffd98a' : '#6a7a98', '#f4ead4');
     turned(c, p, 1, () => {

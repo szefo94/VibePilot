@@ -324,6 +324,41 @@ const SCRAP = {
 };
 export function _playScrap(kind) { counted(`scrap.${kind}`); play(t => SCRAP[kind](t, fxRange(0.93, 1.07))); }
 
+/** The birthday table (player/vehicles/squad.js, toybox/rooms/birthday*.js): boots of tin, a catapult out of a teaspoon, jelly, cream and glass. */
+const PARTY = {
+    step: (t, k) => burst(t, 'bandpass', 2300 * k, 1400, 5, 0.05, 0.03),
+    creak: (t, k) => burst(t, 'bandpass', 620 * k, 480, 9, 0.07, 0.07),
+    ready: (t, k) => { burst(t, 'bandpass', 1900 * k, 1200, 5, 0.12, 0.03); return sweep(t + 0.03, 'triangle', 880 * k, 880 * k, 0.04, 0.07, 0.09); },
+    twang: (t, k) => { sweep(t, 'triangle', 190 * k, 92 * k, 0.12, 0.26, 0.24); burst(t, 'bandpass', 800 * k, 2400 * k, 1.2, 0.24, 0.16); return sweep(t + 0.05, 'triangle', 1480 * k, 1420 * k, 0.05, 0.07, 0.3); },
+    sugar: (t, k) => { sweep(t, 'sine', 240 * k, 90, 0.07, 0.24, 0.1); return burst(t, 'highpass', 3200 * k, 2400, 0.8, 0.2, 0.09); },
+    go: t => { let last; for (const [i, f] of [1568, 2093].entries()) last = sweep(t + i * 0.09, 'square', f, f * 1.02, 0.06, 0.05, i ? 0.24 : 0.09); return last; },
+    back: t => { let last; for (const [i, f] of [2093, 1568, 1568].entries()) last = sweep(t + i * 0.09, 'square', f, f, 0.05, 0.05, i > 1 ? 0.2 : 0.07); return last; },
+    shield: (t, k) => { let last; for (let i = 0; i < 4; i++) last = sweep(t + i * 0.03, 'triangle', (1250 + i * 90) * k, (1210 + i * 90) * k, 0.03, 0.08, 0.14); return last; },
+    ping: (t, k) => { sweep(t, 'triangle', 1700 * k, 1660 * k, 0.04, 0.14, 0.24); return burst(t, 'highpass', 4200 * k, 3200, 1, 0.1, 0.03); },
+    down: (t, k) => { let last; for (let i = 0; i < 3; i++) last = burst(t + i * 0.07, 'bandpass', (2500 - i * 500) * k, 1100, 4, 0.2 - i * 0.05, 0.05); return last; },
+    up: (t, k) => { sweep(t, 'triangle', 660 * k, 990 * k, 0.06, 0.1, 0.1); return sweep(t + 0.08, 'triangle', 1320 * k, 1320 * k, 0.05, 0.09, 0.14); },
+    boing: (t, k) => sweep(t, 'sine', 170 * k, 420 * k, 0.1, 0.13, 0.14),
+    squish: (t, k) => { sweep(t, 'sine', 520 * k, 140 * k, 0.12, 0.24, 0.17); return burst(t, 'lowpass', 1300 * k, 420, 3, 0.24, 0.13); },
+    swell: (t, k) => { sweep(t, 'sine', 130 * k, 260 * k, 0.5, 0.1, 0.55); return burst(t, 'lowpass', 500, 1200 * k, 2, 0.12, 0.5); },
+    squirt: (t, k) => { sweep(t, 'sine', 420 * k, 180 * k, 0.14, 0.18, 0.18); return burst(t, 'bandpass', 900 * k, 2100 * k, 1.6, 0.3, 0.18); },
+    splat: (t, k) => { sweep(t, 'sine', 190 * k, 70, 0.1, 0.26, 0.14); return burst(t, 'lowpass', 1500 * k, 380, 1.4, 0.32, 0.18); },
+    crumble: (t, k) => { let last; for (let i = 0; i < 7; i++) last = burst(t + i * 0.05, 'bandpass', (1500 - i * 130) * k, 600, 1.8, 0.28, 0.08); sweep(t, 'sine', 120 * k, 50, 0.2, 0.26, 0.3); return last; },
+    glass: (t, k) => { sweep(t, 'sine', 2093 * k, 2093 * k, 0.3, 0.12, 0.9); return sweep(t, 'sine', 3140 * k, 3140 * k, 0.2, 0.05, 0.6); },
+    heave: (t, k) => { sweep(t, 'sawtooth', 120 * k, 150 * k, 0.16, 0.05, 0.2); return burst(t, 'lowpass', 700 * k, 500, 1, 0.14, 0.14); },
+    slab: (t, k) => { sweep(t, 'sine', 95 * k, 34, 0.24, 0.5, 0.36); return burst(t, 'lowpass', 900 * k, 200, 0.8, 0.44, 0.3); },
+    flare: (t, k) => { burst(t, 'bandpass', 700 * k, 2600 * k, 1, 0.22, 0.4); return sweep(t, 'triangle', 300 * k, 900 * k, 0.4, 0.05, 0.45); },
+    sizzle: (t, k) => { burst(t, 'highpass', 5200 * k, 2200, 0.8, 0.24, 0.5); return sweep(t, 'sine', 700 * k, 300 * k, 0.12, 0.1, 0.16); },
+    dome: (t, k) => { sweep(t, 'sine', 1046 * k, 1046 * k, 0.6, 0.18, 1.5); sweep(t, 'sine', 2510 * k, 2510 * k, 0.4, 0.07, 1.1); return sweep(t, 'sine', 110 * k, 60, 0.14, 0.3, 0.2); },
+    rope: (t, k) => burst(t, 'bandpass', 420 * k, 760 * k, 6, 0.12, 0.12),
+    lance: (t, k) => { burst(t, 'bandpass', 600 * k, 2600 * k, 1.2, 0.26, 0.24); return sweep(t, 'sawtooth', 160 * k, 320 * k, 0.3, 0.07, 0.36); },
+    stuck: (t, k) => { let last; for (let i = 0; i < 4; i++) last = sweep(t + i * 0.09, 'triangle', (420 - i * 24) * k, (330 - i * 20) * k, 0.05, 0.16 - i * 0.03, 0.1); return last; },
+    grunt: (t, k) => { let last; for (let i = 0; i < 2; i++) last = sweep(t + i * 0.15, 'sawtooth', (170 - i * 26) * k, (118 - i * 14) * k, 0.1, 0.1, 0.14); return last; },
+    yelp: (t, k) => { sweep(t, 'triangle', 330 * k, 720 * k, 0.12, 0.15, 0.16); return sweep(t + 0.16, 'triangle', 720 * k, 380 * k, 0.16, 0.13, 0.2); },
+    snore: (t, k) => { burst(t, 'lowpass', 340 * k, 620 * k, 3, 0.16, 0.6); return sweep(t + 0.75, 'sine', 620 * k, 480 * k, 0.4, 0.04, 0.5); },
+    fanfare: t => { let last; for (const [i, f] of [523, 523, 659, 784, 1046].entries()) last = sweep(t + i * 0.13, 'square', f, f, 0.18, 0.055, i === 4 ? 0.7 : 0.17); return last; },
+};
+export function _playParty(kind) { counted(`party.${kind}`); play(t => PARTY[kind](t, fxRange(0.93, 1.07))); }
+
 /** The yard of the tenement house (player/vehicles/bintruck.js, toybox/rooms/yard*.js): a garbage truck and what she shoots, rats, and the Sack. */
 const YARD = {
     arm: (t, k) => { sweep(t, 'sawtooth', 90 * k, 170 * k, 0.4, 0.05, 0.46); return burst(t, 'highpass', 2600 * k, 1800, 0.6, 0.08, 0.3); },

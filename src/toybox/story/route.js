@@ -21,7 +21,8 @@ const guest = (name, dish) => ({ name, dish });
 export const ROUTE = Object.freeze({
     room: { title: 'The tune that broke off', part: 0, next: 'rug', gain: 'spring', exits: { rug: { at: [130, 70, 595], r: 40, door: { kind: 'hole', at: [130, 0, 648], ry: Math.PI } }, aquarium: { at: [385, 16, -545], r: 38, door: { kind: 'leak', at: [385, 0, -545], ry: 0.12, glow: 0x6ad8e8 } } } },
     aquarium: { title: 'The green soup', part: 0, side: true, from: 'room', next: 'rug', guest: guest('MR PLECO', 'mushroom soup'), water: 620, exits: { rug: { at: [90, 85, 0], r: 44 } } },
-    rug: { title: 'A march played backwards', part: 0, next: 'sandbox', gain: 'cylinder', exits: { sandbox: { at: [200, 14, 660], r: 40, door: { kind: 'slit', at: [200, 0, 690], ry: Math.PI } } } },
+    rug: { title: 'A march played backwards', part: 0, next: 'sandbox', gain: 'cylinder', exits: { sandbox: { at: [200, 14, 660], r: 40, door: { kind: 'slit', at: [200, 0, 690], ry: Math.PI } }, birthday: { at: [430, 14, 655], r: 38, door: { kind: 'cloth', at: [430, 0, 696], ry: Math.PI, glow: 0xffd8a0 } } } },
+    birthday: { title: 'The wish nobody made', part: 0, side: true, from: 'rug', next: 'sandbox', exits: { sandbox: { at: [-440, 14, 548], r: 46 } } },
     sandbox: { title: 'The first tooth', part: 1, next: 'workshop', gain: 'g', exits: { workshop: { at: [-480, 40, -250], r: 44, door: { kind: 'pit', at: [-480, 0, -250] } }, bathroom: { at: [-450, 55, 200], r: 40 } } },
     bathroom: { title: 'The Admiral\'s last watch', part: 1, side: true, from: 'sandbox', next: 'workshop', guest: guest('ADMIRAL QUACK', 'herring in oil'), exits: { workshop: { at: [250, 124, -500], r: 42 } } },
     workshop: { title: 'Grandpa\'s drawing', part: 1, next: 'kitchen', gain: 'd', exits: { kitchen: { at: [-545, 80, -230], r: 42 }, barn: { at: [665, 70, -40], r: 40, door: { kind: 'hole', at: [718, 0, -40], ry: -Math.PI / 2 } } } },

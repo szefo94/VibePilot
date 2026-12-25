@@ -20,6 +20,7 @@
  *                  excavator    the same, and the drag moves the bucket
  *                  firetruck    the same, and the drag moves the water
  *                  crane        the same, and the drag turns the boom and winds the rope
+ *                  squad        the same, and the drag moves the ring the catapult throws at
  *                  bintruck     the same, and the drag aims the launcher
  *                  wrecker      the same as the crane
  *                  helicopter   left stick ahead, back and turn · right stick climb, sink and bank

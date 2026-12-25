@@ -27,6 +27,7 @@ export const TOUCH_LAYOUTS = Object.freeze({
     excavator: farm,
     firetruck: farm,
     crane: farm,
+    squad: farm,
     bintruck: farm,
     wrecker: farm,
     train: Object.freeze({ shoot: [54, 54, 108], missile: [154, 42, 64] }),

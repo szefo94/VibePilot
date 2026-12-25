@@ -10,6 +10,7 @@ export const VEHICLES = {
     plough: () => import('./plough.js').then(m => ({ default: m.snowPlough })),
     firetruck: () => import('./firetruck.js').then(m => ({ default: m.florianFiretruck })),
     crane: () => import('./crane.js').then(m => ({ default: m.gustawCrane })),
+    squad: () => import('./squad.js').then(m => ({ default: m.buttonSquad })),
     bintruck: () => import('./bintruck.js').then(m => ({ default: m.stefaTruck })),
     wrecker: () => import('./wrecker.js').then(m => ({ default: m.burzymirCrane })),
     excavator: () => import('./excavator.js').then(m => ({ default: m.helaExcavator })),

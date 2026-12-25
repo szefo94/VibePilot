@@ -35,6 +35,7 @@ export const PLACES = Object.freeze([
     { id: 'snow', icon: '❄️', name: 'The snowed-in estate', hint: 'A plough, and snow that stays where you push it', steps: ['Dig out the gritter', 'Win the snowball fight', 'Help Mister Drift home'] },
     { id: 'camp', icon: '🚒', name: 'The scout camp', hint: 'A fire engine, and fire that creeps through the grass', steps: ['Put out three campfires', 'Save the tents', 'Calm the Bonfiend'] },
     { id: 'scrap', icon: '🧲', name: 'The scrapyard', hint: 'A crane, a magnet, and a load that swings', steps: ['Put two hundred kilos on the scale', 'Press the nail hedgehogs', 'Weigh Klamot'] },
+    { id: 'birthday', icon: '🎂', name: 'The birthday table', hint: 'Tin soldiers, a catapult and a cake with a guard', steps: ['Gather the squad', 'Storm the wafer wall', 'Put the Marshal to bed'] },
     { id: 'yard', icon: '🚛', name: 'The tenement yard', hint: 'A garbage truck that shoots what it has collected', steps: ['Empty six bins', 'Shake off the rats', 'Take out the Sack'] },
     { id: 'blocks', icon: '🏗️', name: 'The block corner', hint: 'A wrecking ball, and houses that really fall down', steps: ['Knock down three houses', 'Make a bridge of two chimneys', 'Lay the Scraper down'] },
     { id: 'fossil', icon: '🦴', name: 'The dig behind the shed', hint: 'An excavator, and earth that stays where you tip it', steps: ['Lead water to the plaster', 'Fill the ant lions\' funnels', 'Dig out the Gypsosaur'] },

@@ -10,6 +10,14 @@
 - **The Scraper** stands in the middle from the first second. Three phases: his storeys hang on keystones behind lit windows; he falls flat upon you, and then his back is up; he builds himself up taller than ever out of all that lies about, and sways, until a blow the way he is swaying lays him down.
 - In the story it is a side place under the classroom. A song of its own (`src/audio/blocksSong.js`). `npm run test:toybox-blocks`.
 
+### Toybox: The birthday table
+- **A new place** (`?toybox=birthday`, `src/toybox/rooms/birthday*.js`): the party was a week ago, and nobody has cut the cake. You command Corporal Button's squad of eight tin soldiers and a catapult made of a teaspoon (`src/player/vehicles/squad.js`). One ring on the table says where the catapult throws sugar and where the squad is sent: green, a throw is worth it; blue, there is work for the men. A third key puts the shields up. Nobody is hurt: whoever falls over gets up again.
+- **Men and catapult need each other** (`src/sim/squad.js`, pure): the more men stand at the catapult, the sooner it is wound up, so sending them away has a price.
+- **Three men at first:** two are fetched from a pile of biscuits with sugar, three from under a glass by lifting it, and all eight push over a bar of chocolate, the bridge over the spilt juice.
+- **The wall of wafers:** two towers squirt cream, jelly bears jump over the wall, and at the end five men pull the bolt out of the gate. The one stage that can be lost, when all eight lie down at once.
+- **Marshal Marzipan** guards the cake from the first second. Three phases: five candles on a turning cake; a glass cover the squad pulls up by its ribbon while the catapult throws under it; a cocktail stick for a lance, which sticks in the table while the squad winds ribbon round him. Then he is the last thing the catapult throws.
+- In the story it is a side place behind the rug, up the corner of a tablecloth. A song of its own (`src/audio/birthdaySong.js`). `npm run test:toybox-birthday`.
+
 ### Toybox: The tenement yard
 - **A new place** (`?toybox=yard`, `src/toybox/rooms/yard*.js`): five in the morning, six bins, seven rats, and a sack nobody has taken out since Christmas. You drive Stefa the garbage truck (`src/player/vehicles/bintruck.js`): her arm empties what stands beside her by itself, and presses it into a cube. The arrows turn the launcher, one key shoots the cube, one brings another to the front. No guns, she cannot be wrecked, nothing can be lost.
 - **Three kinds of cubes** (`src/sim/cubes.js`, pure): paper flies far and high, metal short and hard, peel stinks and draws rats. The last one loaded flies first, six fit on the roof. A ring on the ground, in the colour of the cube, shows where it comes down.
