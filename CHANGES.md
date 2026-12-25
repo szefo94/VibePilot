@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Toybox: The scrapyard
+- **A new place** (`?toybox=scrap`, `src/toybox/rooms/scrap*.js`): the gate opens at three hundred kilos, and in the yard there are only two hundred. The rest walks about on two legs. You drive Gustaw the crane (`src/player/vehicles/crane.js`): the arrows turn the boom and wind the rope, one key switches the magnet on and off, one is the horn. No guns, he cannot be wrecked, nothing can be lost.
+- **A load that swings** (`src/sim/crane.js`, pure): what hangs on the rope lags behind and swings through, and what is let go in a swing flies on. A ring on the ground shows where it would come down now, green where it belongs.
+- **Two hundred kilos:** a cooker, a fridge and a bath onto the scale. The press gets its current.
+- **Three hedgehogs of nails** come to the magnet by themselves and wriggle on it. Each leaves the press as a cube, a counterweight on the crane's back: the load swings less, and the tug at the end is easier.
+- **Klamot** sleeps against the tyres from the first second. Three phases: he charges behind the bonnet of a car until he is stuck in a stack of tyres and the magnet pulls it off him; he throws spare parts, and runs after his own arms to screw them on again unless they are in the press first; he pulls out a magnet of his own, and whoever lets go when he leans back farthest makes him fall in. What comes out goes onto the scale.
+- In the story it is a side place behind the church fair. A song of its own (`src/audio/scrapSong.js`). `npm run test:toybox-scrap`.
+
 ### Toybox: The scout camp
 - **A new place** (`?toybox=camp`, `src/toybox/rooms/camp*.js`): everybody is asleep, nobody has put out the campfire, and it has got up. You drive Florian the fire engine (`src/player/vehicles/firetruck.js`): the arrows move the water cannon, one key pours, one raises the ladder. The glass drum on his back shows how much water is left. No guns, and he cannot be wrecked.
 - **Fire that creeps** (`src/sim/grassFire.js`, pure): it spreads through dry grass, faster down the wind, and does not cross wet grass. What has burnt or is wet stays so.

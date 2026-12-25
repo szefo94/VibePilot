@@ -107,6 +107,7 @@ function drive(dt, v, input, kind, k, flat, heading) {
         if (Math.hypot(_d.x, _d.z) < 14) input.turn *= 0.3;
         input.forward = Math.max(0, Math.cos(off)) ** 2 * quick * clamp(0.25 + leg / 60, 0.3, 1); return;
     }
+    if (plan.brief.special?.rear && leg < 90 && Math.abs(off) > 1.9) { input.turn = clamp(-wrap(off + Math.PI) * 2.4, -1, 1); input.forward = -clamp(0.35 + leg / 70, 0.4, 1); return; } // a short way back, for whoever has a boom of one length
     // Backwards when that is shorter, forwards else; on the spot round a corner
     input.turn = clamp(-off * 2.4, -1, 1);
     const straight = v.id === 'tank' ? clamp((Math.cos(off) - 0.5) * 2, 0, 1) : clamp(Math.cos(off), 0.3, 1);

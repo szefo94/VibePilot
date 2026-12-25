@@ -219,6 +219,15 @@ face('drift', [96, 0.2, 520, 980], (c, p) => { // three balls, a hat too small, 
     });
     blob(c, [[20, 84], [50, 93], [80, 84], [82, 95], [50, 104], [18, 95]], '#d23a32'); poly(c, [[60, 96], [72, 94], [76, 122], [62, 122]], '#b82c26'); for (let i = 0; i < 2; i++) line(c, [[63 + i, 104 + i * 9], [74 + i, 103 + i * 9]], '#ffffff', 2.6);
 }, 0.12);
+face('klamot', [92, 0.3, 430, 1150], (c, p) => { // a boiler for a head, a headlamp and a hubcap for eyes, a radiator grille for a mouth
+    const g = c.createLinearGradient(0, 0, 0, 116); g.addColorStop(0, '#e8b480'); g.addColorStop(1, '#6a5648'); c.fillStyle = g; c.fillRect(-4, -4, 108, 124); for (let i = 0; i < 3; i++) { oval(c, 12 + i * 5, 112 - i * 11, 17, 8, '#2a2828'); oval(c, 12 + i * 5, 110 - i * 11, 8, 3, '#484444'); }
+    plate(c, 14, 92, 72, 40, 6, '#c8542e', '#6a2a18'); plate(c, 40, 82, 20, 14, 3, '#7a7f86', '#4a4e54');
+    turned(c, p, 1, () => {
+        line(c, [[66, 22], [72, 6]], '#7a7f86', 5); oval(c, 73, 5, 6, 3, '#4a4e54'); plate(c, 22, 20, 56, 66, 14, grad(c, 22, 20, 78, 86, '#8fb0a8', '#6a8f88', '#466660'), '#344c48'); for (const [x, y] of [[28, 26], [72, 26], [28, 80], [72, 80]]) oval(c, x, y, 1.9, 1.9, '#c8d4d0'); blob(c, [[60, 64], [74, 60], [76, 74], [66, 78]], '#a8583a');
+        for (const s of SIDES) { oval(c, 50 + s * 13, 46, 11.6, 11.6, s < 0 ? '#c8ccd0' : '#e8a040'); oval(c, 50 + s * 13, 46, 9.4, 9.4, '#33302e'); }
+        eyes(c, p, { x: 13, y: 46, r: 8.2, iris: '#3a2418', brow: '#3a3a3e', thick: 4.8, ring: 0 }); const o = p.open * 6; plate(c, 33, 66 - p.m.smile, 34, 9 + o, 3, '#22201f', '#aeb4b8'); for (let i = 1; i < 6; i++) line(c, [[33 + i * 5.7, 67 - p.m.smile], [33 + i * 5.7, 74 + o - p.m.smile]], '#aeb4b8', 1.6);
+    });
+}, 0.12);
 face('bonfiend', [105, 0.35, 520, 1300], (c, p) => { // tongues of fire for hair, soot for eyebrows, logs round his neck
     const g = c.createLinearGradient(0, 0, 0, 116); g.addColorStop(0, '#1c2450'); g.addColorStop(1, '#4a2a3a'); c.fillStyle = g; c.fillRect(-4, -4, 108, 124); c.globalAlpha = 0.35; oval(c, 50, 60, 54, 56, '#ff7a20'); c.globalAlpha = 1; for (let i = 0; i < 9; i++) oval(c, (i * 41 + 7) % 100, 110 - (i * 23 + p.t * 22) % 116, 1.2, 1.2, '#ffc060');
     turned(c, p, 1, () => {

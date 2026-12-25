@@ -24,6 +24,7 @@ import { RAID } from './plRaid.js';
 import { RAILWAY } from './plRailway.js';
 import { SNOW } from './plSnow.js';
 import { CAMP } from './plCamp.js';
+import { SCRAP } from './plScrap.js';
 import { FOSSIL } from './plFossil.js';
 import { RUG } from './plRug.js';
 import { SANDBOX } from './plSandbox.js';
@@ -33,4 +34,4 @@ import { STREAM } from './plStream.js';
 import { WATER } from './plWater.js';
 import { WHITEBELL } from './plWhitebell.js';
 
-export const PL = Object.freeze({ ...NAMES, ...STORY, ...TOYBOX, ...SPACE, ...TOYBOX_POOL, ...WATER, ...STREAM, ...CHRISTMAS, ...BELFRY, ...CAFE, ...FAIR, ...RUG, ...BARN, ...FIELD, ...RAILWAY, ...SNOW, ...FOSSIL, ...CAMP, ...SANDBOX, ...TOYSHOP, ...AQUARIUM, ...WHITEBELL, ...RAID, ...TALE, ...GAME, ...MENUS, ...BRIEF, ...FLIGHT, ...COPILOT, ...FEEDBACK });
+export const PL = Object.freeze({ ...NAMES, ...STORY, ...TOYBOX, ...SPACE, ...TOYBOX_POOL, ...WATER, ...STREAM, ...CHRISTMAS, ...BELFRY, ...CAFE, ...FAIR, ...RUG, ...BARN, ...FIELD, ...RAILWAY, ...SNOW, ...FOSSIL, ...CAMP, ...SCRAP, ...SANDBOX, ...TOYSHOP, ...AQUARIUM, ...WHITEBELL, ...RAID, ...TALE, ...GAME, ...MENUS, ...BRIEF, ...FLIGHT, ...COPILOT, ...FEEDBACK });

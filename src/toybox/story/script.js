@@ -170,7 +170,14 @@ export const CHAPTERS = Object.freeze({
         intro: [['teddy', 'glad', 'The church fair! It should have been packed up a hundred years ago. One round. ONE.']],
         before: { boss: [['wheel', 'angry', 'One more time! One more time! Everybody always says: ONE MORE TIME!']] },
         outro: [['wheel', 'glad', 'Stopped… and the world goes on turning by itself. I will roll by on Christmas Eve with a string of pretzels.']],
-        clues: { classroom: 'The first of September. At the toy stall they now sell satchels' },
+        clues: { classroom: 'The first of September. At the toy stall they now sell satchels', scrap: 'Do you hear it humming down there? Every nail in the fairground has moved a little that way' },
+    },
+    scrap: {
+        why: { weigh: 'The gate opens at three hundred kilos, not at two hundred and ninety-nine. A cooker, a fridge and a bath make two hundred', hogs: 'Hedgehogs of nails. They mean no harm, they only stick to everything. The press makes neat little cubes of them', boss: 'A hundred kilos are missing, exactly as many as he weighs. And he has never once let himself be weighed' },
+        intro: [['teddy', 'calm', 'So this is where one goes when nobody wants to repair one any more. Stand up straight. And do not lean on the press.']],
+        before: { boss: [['klamot', 'angry', 'A door from a car, legs from a table, a head from a boiler! I am spare parts for EVERYTHING and I fit NOWHERE!']] },
+        outro: [['klamot', 'glad', 'Three hundred… they needed exactly me? A hundred kilos, not one too many? I fit!'], ['teddy', 'glad', 'He was the missing piece the whole time. It only took somebody to count.']],
+        clues: { classroom: 'The road behind the gate leads past the school. The bell is already ringing' },
     },
     classroom: {
         draw: ['chalk', 'globe'],
