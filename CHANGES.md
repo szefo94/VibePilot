@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Toybox: Grandma's pastry board
+- **A new place** (`?toybox=pastry`, `src/toybox/rooms/pastry*.js`): a winter evening, a yeast cake, and dough that rises again behind you. You drive Walek the tin road roller: the slower he goes, the flatter it gets; with his full weight on he rolls it thin in one go, without it he is fast and pushes. Flour behind him keeps the dough down.
+- **Three stages:** the whole cake thin, before the blisters in it burst · six cutters: from thin dough come gingerbread men who stand and help, a fat one runs away until you roll over him · **Zakwas**, three days by the warm stove.
+- **Zakwas in three phases:** pushed into the frost under the window (knock the spoon out of its handle) · rolled flat he falls into two, and flour and gingerbread men keep the two apart · both flat under the largest cutter, then the peg that holds its string. He becomes a gingerbread man as big as a door, and is proud of it.
+- Nothing can be lost here. In the story it is a side place behind the tiled stove in the kitchen, on the way to the tree house. The dough is `src/sim/dough.js`; a song of its own (`src/audio/pastrySong.js`). `npm run test:toybox-pastry`.
+
 ### Toybox: The tenement yard
 - **A new place** (`?toybox=yard`, `src/toybox/rooms/yard*.js`): five in the morning, six bins, seven rats, and a sack nobody has taken out since Christmas. You drive Stefa the garbage truck (`src/player/vehicles/bintruck.js`): her arm empties what stands beside her by itself, and presses it into a cube. The arrows turn the launcher, one key shoots the cube, one brings another to the front. No guns, she cannot be wrecked, nothing can be lost.
 - **Three kinds of cubes** (`src/sim/cubes.js`, pure): paper flies far and high, metal short and hard, peel stinks and draws rats. The last one loaded flies first, six fit on the roof. A ring on the ground, in the colour of the cube, shows where it comes down.

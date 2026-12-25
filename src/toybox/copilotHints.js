@@ -19,7 +19,7 @@
  * A file in hints/ exports by default { [kind of stage]: c => special }; `boss` for the boss.
  */
 const NONE = Object.freeze([]), around = new WeakMap();
-const FILES = { yard: () => import('./hints/yard.js'), scrap: () => import('./hints/scrap.js'), camp: () => import('./hints/camp.js'), fossil: () => import('./hints/fossil.js'), snow: () => import('./hints/snow.js'), railway: () => import('./hints/railway.js'), field: () => import('./hints/field.js'), barn: () => import('./hints/barn.js'), rug: () => import('./hints/rug.js'), sandbox: () => import('./hints/sandbox.js'), christmas: () => import('./hints/christmas.js'), fair: () => import('./hints/fair.js'), stream: () => import('./hints/water.js'), aquarium: () => import('./hints/water.js'), deep: () => import('./hints/water.js'), planetarium: () => import('./hints/planetarium.js') };
+const FILES = { pastry: () => import('./hints/pastry.js'), yard: () => import('./hints/yard.js'), scrap: () => import('./hints/scrap.js'), camp: () => import('./hints/camp.js'), fossil: () => import('./hints/fossil.js'), snow: () => import('./hints/snow.js'), railway: () => import('./hints/railway.js'), field: () => import('./hints/field.js'), barn: () => import('./hints/barn.js'), rug: () => import('./hints/rug.js'), sandbox: () => import('./hints/sandbox.js'), christmas: () => import('./hints/christmas.js'), fair: () => import('./hints/fair.js'), stream: () => import('./hints/water.js'), aquarium: () => import('./hints/water.js'), deep: () => import('./hints/water.js'), planetarium: () => import('./hints/planetarium.js') };
 let hints = {};
 
 export const loadHints = async id => { hints = FILES[id] ? (await FILES[id]()).default : {}; };

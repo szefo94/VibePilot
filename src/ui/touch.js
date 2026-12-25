@@ -20,6 +20,7 @@
  *                  excavator    the same, and the drag moves the bucket
  *                  firetruck    the same, and the drag moves the water
  *                  crane        the same, and the drag turns the boom and winds the rope
+ *                  roller       the same without the drag: the big button strews flour, the small one puts his full weight on
  *                  bintruck     the same, and the drag aims the launcher
  *                  helicopter   left stick ahead, back and turn · right stick climb, sink and bank
  *                  submarine    left stick turns, rises and dives · a lever that stays where it is put is the engine

@@ -94,7 +94,14 @@ export const CHAPTERS = Object.freeze({
         intro: [['teddy', 'glad', 'Grandma\'s kitchen. I smell gingerbread. We are allowed to save a tooth and lick a spoon, in that order.']],
         before: { mixer: [['mixer', 'glad', 'Faster! FASTER! The lady said: whoever stops, falls asleep! So I am whipping AIR!']] },
         outro: [['mixer', 'shock', 'Oops. Something flew out of the bowl.'], ['teddy', 'shock', 'The tooth! It is on the sill… no! A magpie! She came in by the window. By the window that WE opened.']],
-        clues: { treehouse: 'She went out the way she came in. You opened it for her yourself', playground: 'Behind the fridge it buzzes, and it smells of jam. I would not put my nose in there.' },
+        clues: { treehouse: 'She went out the way she came in. You opened it for her yourself', playground: 'Behind the fridge it buzzes, and it smells of jam. I would not put my nose in there.', pastry: 'There is a gap under the tiled stove. It is warm in there, it smells of yeast, and something is sighing' },
+    },
+    pastry: {
+        why: { rollout: 'She has left the dough to itself and gone to look for her glasses. Dough that is left to itself has ideas of its own', cutters: 'Six cutters, one for every place at the table. A thin man can stand on his own feet. A fat one only runs away', boss: 'He has made three hundred loaves rise, and never once was he allowed to be something himself' },
+        intro: [['teddy', 'glad', 'Grandma\'s board! I once fell asleep on it and was nearly baked. Drive slowly, the dough likes that. It does not like haste.']],
+        before: { boss: [['zakwas', 'angry', 'Three days by the stove! Everybody says: how nicely he RISES. And then they put me into somebody ELSE!']] },
+        outro: [['zakwas', 'glad', 'I have arms. I have BUTTONS! Look, everybody, I have become something!'], ['teddy', 'calm', 'The biggest at the whole table. If anything ever happens to your little ones, up there in the tree, somebody will come for them. I promise.']],
+        clues: { treehouse: 'You have opened the window yourself. Out there, in the tree across the garden, somebody has left a light on' },
     },
     playground: {
         draw: ['rings', 'wasps', 'queen'],

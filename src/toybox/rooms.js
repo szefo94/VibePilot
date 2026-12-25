@@ -30,6 +30,7 @@ export const ROOMS = {
     snow: () => import('./rooms/snow.js'),
     camp: () => import('./rooms/camp.js'),
     scrap: () => import('./rooms/scrap.js'),
+    pastry: () => import('./rooms/pastry.js'),
     yard: () => import('./rooms/yard.js'),
     fossil: () => import('./rooms/fossil.js'),
     barn: () => import('./rooms/barn.js'),

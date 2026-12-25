@@ -24,6 +24,7 @@ export const PLACES = Object.freeze([
     { id: 'attic', icon: '🦇', name: 'Stormy attic', hint: 'Light is your best weapon', steps: ['Bring the power back', 'Light the three lamps', 'Beat Count Brolly'] },
     { id: 'workshop', icon: '🔧', name: 'Grandpa\'s workshop', hint: 'One machine starts the next', steps: ['Charge the crane\'s battery', 'See the train home', 'Stop the Driller'] },
     { id: 'kitchen', icon: '🍲', name: 'Grandma\'s kitchen', hint: 'Turn it off before it boils over', steps: ['Clear the steam', 'Save the soups', 'Unplug the Mixer'] },
+    { id: 'pastry', icon: '🍪', name: 'Grandma\'s pastry board', hint: 'A road roller against dough that rises', steps: ['Roll out the cake', 'Cut six gingerbread men', 'Flatten Zakwas'] },
     { id: 'treehouse', icon: '🌳', name: 'The tree house', hint: 'Pull up the ladder', steps: ['Pull up the ladder', 'Ring them in', 'Rob the Magpie'] },
     { id: 'classroom', icon: '🏫', name: 'The classroom', hint: 'Beat the bell', steps: ['Race the bell', 'Crack the Globe'] },
     { id: 'fort', icon: '🚀', name: 'The blanket fort', hint: 'Friday night, mission control', steps: ['Build the rocket', 'Count it down', 'Stop Titan 3000'] },

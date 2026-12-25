@@ -281,3 +281,12 @@ face('brolly', [125, 0.2, 500, 1350], (c, p) => {
         blob(c, [[2, 40], [10, 16], [30, 2], [50, -4], [70, 2], [90, 16], [98, 40], [86, 33], [74, 39], [62, 32], [50, 38], [38, 32], [26, 39], [14, 33]], grad(c, 4, 0, 96, 40, '#5a4478', '#3a2a52', '#1a1228')); for (const x of [26, 50, 74]) curve(c, [50, -4], [50 + (x - 50) * 0.8, 10], [x, 38], '#8a70a8', 1.2); line(c, [[50, -4], [50, -12]], '#c8b0e0', 2.6); // the umbrella is his hat, and his wings
     });
 }, 0.1);
+face('zakwas', [92, 0.22, 380, 900], (c, p) => { // dough over the rim of his bowl: he swells with every word, and a blister pops now and then
+    const g = c.createLinearGradient(0, 0, 0, 116); g.addColorStop(0, '#5a3420'); g.addColorStop(1, '#2a160e'); c.fillStyle = g; c.fillRect(-4, -4, 108, 124); oval(c, 88, 30, 30, 40, '#7a3a1a'); oval(c, 90, 32, 14, 20, '#e08a3a'); const b = Math.sin(p.t * 1.3) * 2 + p.open * 3;
+    turned(c, p, 0.7, () => {
+        blob(c, [[50, 6 - b], [74, 14 - b], [90, 36], [94, 66], [84, 98], [50, 106], [16, 98], [6, 66], [10, 36], [26, 14 - b]], grad(c, 14, 4, 86, 104, '#fff4d6', '#ecd6a4', '#b8945a')); shine(c, [[28, 18], [44, 11], [48, 17], [34, 26], [24, 32]], 0.55);
+        for (let i = 0; i < 5; i++) { const u = (p.t * 0.35 + i * 0.37) % 1, x = [22, 78, 34, 68, 50][i], y = [40, 34, 80, 84, 22][i]; oval(c, x, y, 5.5 * u, 5 * u, '#fff8e2'); oval(c, x - u, y - u * 1.4, 2 * u, 1.6 * u, '#ffffff'); }
+        eyes(c, p, { x: 14, y: 48, r: 6, iris: '#4a2a14', brow: '#a8804a', thick: 4, ring: 0 }); for (const s of SIDES) { c.globalAlpha = 0.35; oval(c, 50 + s * 27, 62, 7, 5, '#e89a6a'); c.globalAlpha = 1; } mouth(c, p, { y: 70, w: 13, dark: '#7a4a24', lip: '#c8a064' });
+    });
+    blob(c, [[-6, 94], [20, 101], [50, 104], [80, 101], [106, 94], [106, 124], [-6, 124]], grad(c, 0, 94, 100, 122, '#6a98c8', '#4878a8', '#284a70')); for (let i = 0; i < 6; i++) oval(c, 4 + i * 18.4, 111, 3, 3, '#f0f4f8');
+}, 0.14);
