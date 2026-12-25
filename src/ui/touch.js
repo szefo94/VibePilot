@@ -16,6 +16,7 @@
  *                the preset only lends it its sensitivity, button size and opacity. The left thumb always does what W A S D
  *                do, the right one what the arrows do (values: `touchDrive`, read by player/drive.js):
  *                  tank, boat   left stick drives · a drag anywhere on the right, or on the held gun, aims; let alone it aims itself
+ *                  plough       the same, and the drag sets the blade
  *                  helicopter   left stick ahead, back and turn · right stick climb, sink and bank
  *                  submarine    left stick turns, rises and dives · a lever that stays where it is put is the engine
  *   buttons      places: controls/touchLayouts.js · pictures: ui/touchIcons.js. Each shows its rounds and, empty, its reload.

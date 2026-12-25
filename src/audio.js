@@ -196,6 +196,28 @@ const TRAIN = {
 };
 export function _playTrain(kind) { counted(`train.${kind}`); play(t => TRAIN[kind](t, fxRange(0.95, 1.05))); }
 
+/** The snowed-in estate (player/vehicles/plough.js, toybox/rooms/snow*.js): a blade on asphalt, two horns, snow that flies, lands and slides, and children. */
+const SNOW = {
+    blade: (t, k) => { burst(t, 'bandpass', 520 * k, 240, 2, 0.4, 0.14); return sweep(t + 0.04, 'triangle', 300 * k, 170, 0.1, 0.16, 0.14); },
+    scrape: (t, k) => { burst(t, 'highpass', 2600 * k, 1800 * k, 0.6, 0.05, 0.2); return burst(t, 'bandpass', 480 * k, 360 * k, 1.2, 0.12, 0.24); },
+    horn: t => { let last; for (const f of [196, 247]) last = sweep(t, 'sawtooth', f, f * 0.98, 0.35, 0.09, 0.45); return last; },
+    meep: (t, k) => { let last; for (const d of [0, 0.16]) last = sweep(t + d, 'square', 620 * k, 600 * k, 0.09, 0.06, 0.11); return last; },
+    turbo: (t, k) => { sweep(t, 'sawtooth', 70 * k, 170 * k, 0.5, 0.14, 0.6); return burst(t, 'lowpass', 300, 1100, 0.8, 0.22, 0.5); },
+    grit: (t, k) => burst(t, 'highpass', 5200 * k, 4200 * k, 0.8, 0.07, 0.16),
+    throw: (t, k) => burst(t, 'bandpass', 700 * k, 1700 * k, 1.4, 0.2, 0.16),
+    splat: (t, k) => { burst(t, 'lowpass', 1500 * k, 300, 0.8, 0.45, 0.12); return burst(t + 0.02, 'highpass', 3200 * k, 2200, 0.7, 0.12, 0.14); },
+    crunch: (t, k) => { for (const d of [0, 0.05, 0.11]) burst(t + d, 'bandpass', (900 - d * 2600) * k, 420, 2.4, 0.26, 0.05); return burst(t + 0.16, 'lowpass', 800 * k, 240, 1, 0.3, 0.12); },
+    slide: (t, k) => { burst(t, 'lowpass', 500 * k, 1300, 0.7, 0.35, 0.7); return burst(t + 0.55, 'lowpass', 900, 160, 0.8, 0.55, 0.35); },
+    rumble: (t, k) => burst(t, 'lowpass', 240 * k, 170 * k, 1, 0.3, 0.5),
+    giggle: (t, k) => { let last; for (let i = 0; i < 5; i++) last = sweep(t + i * 0.085, 'triangle', (760 - i * 34) * k, (930 - i * 40) * k, 0.05, 0.12, 0.07); return last; },
+    ho: (t, k) => { let last; for (const d of [0, 0.24, 0.48]) last = sweep(t + d, 'sawtooth', 150 * k, 104 * k, 0.16, 0.12, 0.2); return last; },
+    oh: (t, k) => sweep(t, 'triangle', 420 * k, 190 * k, 0.4, 0.2, 0.45),
+    whee: (t, k) => sweep(t, 'triangle', 500 * k, 1250 * k, 0.7, 0.13, 0.8),
+    pop: (t, k) => { sweep(t, 'sine', 240 * k, 700 * k, 0.09, 0.3, 0.12); return burst(t, 'lowpass', 1200, 260, 0.8, 0.4, 0.2); },
+    cheer: t => { let last; for (let i = 0; i < 9; i++) last = sweep(t + i * 0.07, 'triangle', 520 + (i * 197) % 420, 760 + (i * 131) % 460, 0.16, 0.07, 0.24); return last; },
+};
+export function _playSnow(kind) { counted(`snow.${kind}`); play(t => SNOW[kind](t, fxRange(0.93, 1.07))); }
+
 export function _playKeyClick() {
     play(t => {
         const src = noiseSource(0.04, 8);

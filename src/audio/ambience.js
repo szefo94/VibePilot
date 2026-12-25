@@ -56,6 +56,7 @@ const PLACES = {
     stream: { beds: ['surf', 'wind'], mix: () => [0.05, 0.012], now: [birds, drip, bubbles] },
     christmas: { beds: ['room', 'wind'], mix: () => [0.03, 0.01], now: [clock] },
     railway: { beds: ['room'], mix: () => [0.035], now: [drip, creak] }, // (its clock stands still)
+    snow: { beds: ['wind'], mix: () => [0.03], now: [birds] },
     field: { beds: ['wind', 'crickets'], mix: () => [0.02, 0.008], now: [birds] },
     barn: { beds: ['wind', 'crickets'], mix: () => [0.022, 0.012], now: [birds] },
     rug: { beds: ['room'], mix: () => [0.03], now: [clock, birds] },

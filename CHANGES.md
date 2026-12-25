@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Toybox: The snowed-in estate
+- **A new place** (`?toybox=snow`, `src/toybox/rooms/snow*.js`): the first morning of the winter holidays among blocks of flats. You drive Bruno the snow plough (`src/player/vehicles/plough.js`): one key lowers and raises the blade, the arrows set it to the left, straight ahead or to the right, the horn brings snow down from a roof. No guns, nothing can be wrecked, nothing can be lost.
+- **Snow that stays** (`src/sim/snow.js`, pure): a field of heights. The blade moves it, nothing vanishes, heaps settle, and every stage begins with what the one before has left behind.
+- **To the gritter:** dig out Salty; from then on she follows and grits what is clear. Clear her way to the salt store.
+- **The snowball fight:** five snowmen behind their fences. A red ring shows where a ball will land. Bury them up to the hat, or take away the snow they make their balls of.
+- **Mister Drift** stands on the roundabout from the first second. Three phases: he rolls round, grows on snow and shrinks on bare road; his middle throws a hail of snowballs, against which one pushes a wall of snow ahead, and buries him with it; his head runs down the sledging hill and needs banks of snow in three bends, like a bobsleigh run, to get to the school, where the children put him together and give him the broom.
+- In the story it is a side place behind the blanket fort. A song of its own (`src/audio/snowSong.js`). `npm run test:toybox-snow`.
+
 ### Toybox: The cellar railway
 - **A new place** (`?toybox=railway`, `src/toybox/rooms/rail*.js`): Grandpa's model railway on its table in the cellar. You drive Zuzia the engine (`src/player/vehicles/train.js`): gas, brake, and one key that throws the points with the ring round them. No guns, nothing can be wrecked; a collision costs a few seconds.
 - **Real rails** (`src/sim/rails.js`, pure): sixteen sets of points, two passing loops, six sidings, an outer ring and an old line over a viaduct. Every train takes the way the points give it, the enemies too. A plan of the line is in the corner (Settings → On the screen).

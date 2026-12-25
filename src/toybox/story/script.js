@@ -198,7 +198,14 @@ export const CHAPTERS = Object.freeze({
         intro: [['teddy', 'glad', 'A fort of blankets! Here nobody is asleep, and that is quite all right: it is Friday.']],
         before: { boss: [['titan', 'angry', 'TITAN 3000. TWENTY-SIX YEARS IN THE ORIGINAL BOX. "WORTH MORE THAT WAY." WORTH MORE TO WHOM?']] },
         outro: [['titan', 'glad', 'SOMEBODY HAS PLAYED WITH ME. VALUE: ZERO. MOOD: EXCELLENT. ON CHRISTMAS EVE I BRING CABBAGE WITH PEAS. TINNED.']],
-        clues: { toyshop: 'And now a word from our sponsor: the toy shop. The advertisement looks almost real' },
+        clues: { toyshop: 'And now a word from our sponsor: the toy shop. The advertisement looks almost real', snow: 'Under the television the floor is white, and it is cold. Somewhere it has been snowing all night' },
+    },
+    snow: {
+        why: { dig: 'Nobody has slept, so nobody has cleared the snow. The gritter is under there somewhere; you can hear her', snowballs: 'Five snowmen without a bedtime. They have been throwing since yesterday', boss: 'The children built him, and then it grew dark, and they were called in. He is still waiting' },
+        intro: [['teddy', 'worried', 'Look, the holidays! And not one track in the snow. All those children are lying awake up there, and nobody dares to go out.']],
+        before: { boss: [['drift', 'angry', 'Everybody drives round me! Round and round! If I am BIG enough, somebody will have to stop!']] },
+        outro: [['drift', 'glad', 'So this is what it looks like from here. I can see the door they come out of. And I have a broom!'], ['teddy', 'calm', 'He was never too big, you know. He was only standing in the wrong place.']],
+        clues: { toyshop: 'The kiosk is open already. In its window there is a poster for a toy shop, and it is lit from behind' },
     },
     toyshop: {
         why: { express: 'December, and closed. Three neon signs, and each wakes a part of the shop. The last one wakes somebody else', robots: 'Three robots, still in their boxes. Set them free: you will need their hands', boss: 'The key is in there, right at the bottom, under all the plush' },
