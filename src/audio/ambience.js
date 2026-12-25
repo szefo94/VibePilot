@@ -58,6 +58,7 @@ const PLACES = {
     railway: { beds: ['room'], mix: () => [0.035], now: [drip, creak] }, // (its clock stands still)
     snow: { beds: ['wind'], mix: () => [0.03], now: [birds] },
     camp: { beds: ['wind', 'crickets', 'surf'], mix: () => [0.012, 0.03, 0.008], now: [creak] },
+    yard: { beds: ['wind'], mix: () => [0.018], now: [birds, drip] },
     scrap: { beds: ['wind'], mix: () => [0.022], now: [creak, birds] },
     fossil: { beds: ['wind', 'crickets'], mix: () => [0.016, 0.014], now: [birds, drip] },
     field: { beds: ['wind', 'crickets'], mix: () => [0.02, 0.008], now: [birds] },

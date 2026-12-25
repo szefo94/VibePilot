@@ -28,6 +28,7 @@ export const CAST = Object.freeze({
     barista: who('barista', 'THE BARISTA', 'The brick restaurant', '#ffc890'),
     drift: who('drift', 'MISTER DRIFT', 'The snowed-in estate', '#bfe4ff'),
     bonfiend: who('bonfiend', 'THE BONFIEND', 'The scout camp', '#ffb060'),
+    sack: who('sack', 'THE SACK', 'The tenement yard', '#9fc0ea'),
     klamot: who('klamot', 'KLAMOT', 'The scrapyard', '#ffa64a'),
     saur: who('saur', 'THE GYPSOSAUR', 'The dig behind the shed', '#ffe6b0'),
     late: who('late', 'THE LATE ONE', 'The cellar railway', '#8aa0ff'),
