@@ -26,6 +26,9 @@ export const PAD_BUTTONS = Object.freeze({
     joycon: Object.freeze({ bomb: list(1), flares: list(2), napalm: list(3), missile: list(4), pause: list(8, 9) }),
 });
 
+/** … and the one that fires the guns while it is held (padAxes below). */
+export const GUN_BUTTON = Object.freeze({ arcade: 7, classic: 7, joycon: 5 });
+
 const GUN_PULL = 0.1;  // the trigger travel that fires the guns
 const DOWN_PULL = 0.5; // the travel at which an analog button counts as pressed
 
@@ -60,7 +63,7 @@ export function padAxes(gp, layout, tune, speed, maxSpeed, out = {}) {
         yaw = coordinatedYaw(roll);
         if (buttonDown(gp, 0)) throttle = -1;
         else { autoThrottle(speed, maxSpeed, _auto); throttle = _auto.down - _auto.up; }
-        shoot = buttonDown(gp, 5);
+        shoot = buttonDown(gp, GUN_BUTTON.joycon);
     } else if (layout === 'classic') {
         // the dead zone the game has always had: each axis is cut on its own, with no rescale
         const cut = v => (Math.abs(v) > deadzone ? v : 0);
@@ -68,13 +71,13 @@ export function padAxes(gp, layout, tune, speed, maxSpeed, out = {}) {
         throttle = cut(axisAt(gp, l + 1));
         roll = clamp1(cut(axisAt(gp, r)) * sensitivity);
         pitch = clamp1(cut(axisAt(gp, r + 1)) * sensitivity);
-        shoot = buttonValue(gp, 7) > GUN_PULL;
+        shoot = buttonValue(gp, GUN_BUTTON.arcade) > GUN_PULL;
     } else {
         stickRadial(axisAt(gp, l), axisAt(gp, l + 1), deadzone, sensitivity, _stick);
         roll = _stick[0]; pitch = _stick[1];
         yaw = -axis(axisAt(gp, r), deadzone, sensitivity);
         throttle = axis(axisAt(gp, r + 1), deadzone, 1);
-        shoot = buttonValue(gp, 7) > GUN_PULL;
+        shoot = buttonValue(gp, GUN_BUTTON.classic) > GUN_PULL;
     }
     if (t.invertPitch) pitch = -pitch;
     if (t.invertYaw && layout !== 'joycon') yaw = -yaw; // a Joy-Con's yaw is not the player's: it follows the roll

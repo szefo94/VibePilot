@@ -124,7 +124,7 @@ canvas {
     left: 10px;
     max-width: 215px;
     top: 90px;
-    max-height: calc(100vh - 130px - min(400px, 42vmin)); /* ends above the minimap */
+    max-height: calc(100vh - 130px - var(--radar)); /* ends above the minimap */
     overflow: hidden;
     font-size: 11px;
 }
@@ -234,12 +234,17 @@ canvas {
     line-height: 1.8;
 }
 
+/* How wide the radar is: smaller in the plane, which needs the view more than a vehicle on the ground does */
+body { --radar: min(300px, 31vmin); }
+body.own-vehicle { --radar: min(400px, 42vmin); }
+body.touch { --radar: 25vmin; }
+body.touch.own-vehicle { --radar: 30vmin; }
 #minimap-container {
     position: absolute;
     bottom: max(10px, env(safe-area-inset-bottom));
     left: max(10px, env(safe-area-inset-left));
-    width: min(400px, 42vmin);
-    height: min(400px, 42vmin);
+    width: var(--radar);
+    height: var(--radar);
     background-color: rgba(0, 20, 10, 0.75);
     border: 2px solid var(--hud-border-bright);
     border-radius: 50%;
@@ -352,21 +357,23 @@ canvas {
     white-space: nowrap;
 }
 
+/* In the corner across from the radar: the middle belongs to what is flown or driven, and to the objective line */
+body:not(.skin) #ammo-hud { left: auto; right: max(10px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); transform: none; gap: 4px; padding: 6px 10px; }
+
 .ammo-row {
     display: flex;
     align-items: center;
     gap: 8px;
 }
 
-.ammo-row.own .ammo-label { width: 62px; } /* a craft's or a vehicle's own names are longer */
 .ammo-label {
-    width: 36px;
+    width: 62px;
     color: var(--hud-amber);
     text-shadow: 0 0 5px rgba(255, 204, 0, 0.6);
 }
 
 .ammo-track {
-    width: 140px;
+    width: 90px;
     height: 8px;
     background: rgba(0, 255, 136, 0.08);
     border: 1px solid var(--hud-border);
@@ -380,6 +387,22 @@ canvas {
     box-shadow: 0 0 4px rgba(0, 255, 136, 0.6);
     transition: width 0.08s linear, background 0.15s;
 }
+
+/* The key or the pad's button of each weapon (ui/weaponKeys.js); the fantasy maps dress it themselves (toybox/skins) */
+body:not(.skin) #ammo-hud kbd {
+    box-sizing: border-box;
+    min-width: 54px;
+    padding: 1px 5px;
+    font: inherit;
+    font-size: 10px;
+    text-align: center;
+    color: #e8fff4;
+    background: rgba(0, 255, 136, 0.12);
+    border: 1px solid var(--hud-border-bright);
+    border-radius: 3px;
+}
+.ammo-more { display: flex; color: var(--hud-primary); align-items: center; gap: 8px; font-size: 10px; opacity: 0.7; }
+.ammo-more[hidden], .skin .ammo-more, body.hud-no-weapons .ammo-more { display: none; }
 
 .ammo-status {
     min-width: 52px;
@@ -609,8 +632,9 @@ canvas {
     #score-display, #level-display, #xp-display { margin-left: 0; margin-right: 12px; }
     #target-info { font-size: 10px; }
     /* minimap takes the bottom-left corner; move ammo to the bottom-right */
-    #minimap-container { width: min(400px, 38vmin); height: min(400px, 38vmin); }
-    #ammo-hud { left: auto; right: max(10px, env(safe-area-inset-right)); transform: scale(0.72); transform-origin: bottom right; }
+    body.own-vehicle:not(.touch) { --radar: min(400px, 38vmin); }
+    body #ammo-hud { left: auto; right: max(10px, env(safe-area-inset-right)); transform: scale(0.72); transform-origin: bottom right; }
+    body:not(.skin) #ammo-hud { transform: scale(0.72); }
 }
 
 /* ── Menus: start, pause, game over, settings ─────────────────── */
@@ -1081,7 +1105,7 @@ body.touch #paused { padding: 14px 30px; font-size: 28px; box-sizing: border-box
 }
 #touch-controls button.held, #touch-controls button:active { background: var(--ink); color: #06141a; text-shadow: none; }
 /* The left stick comes to the thumb: .tc-zone is where it may land, below the minimap. .tc-look takes the drags that aim (ui/touch.js) */
-.tc-zone { position: absolute; left: 0; bottom: 0; width: 44%; top: calc(max(10px, env(safe-area-inset-top)) + 34px + 30vmin + 12px); pointer-events: auto; touch-action: none; }
+.tc-zone { position: absolute; left: 0; bottom: 0; width: 44%; top: calc(max(10px, env(safe-area-inset-top)) + 34px + var(--radar) + 12px); pointer-events: auto; touch-action: none; }
 .tc-look { display: none; position: absolute; right: 0; bottom: 0; width: 54%; top: calc(max(8px, env(safe-area-inset-top)) + 56px); pointer-events: auto; touch-action: none; }
 #touch-controls[data-vehicle="tank"] .tc-look, #touch-controls[data-vehicle="boat"] .tc-look, #touch-controls[data-vehicle="plough"] .tc-look, #touch-controls[data-vehicle="excavator"] .tc-look, #touch-controls[data-vehicle="firetruck"] .tc-look, #touch-controls[data-vehicle="crane"] .tc-look, #touch-controls[data-vehicle="bintruck"] .tc-look, #touch-controls[data-vehicle="wrecker"] .tc-look, #touch-controls[data-vehicle="squad"] .tc-look { display: block; }
 .tc-wheel {
@@ -1179,7 +1203,7 @@ body.touch { touch-action: none; overscroll-behavior: none; user-select: none; -
 body.touch #ammo-hud, body.touch #instructions, body.touch #debug-info, body.touch #map-constraints, body.touch #target-info { display: none; }
 body.touch #player-stats { font-size: 10px; padding: 4px 8px; max-width: 45vw; }
 body.touch #hp-display { margin-right: 12px; }
-body.touch #minimap-container { top: calc(max(10px, env(safe-area-inset-top)) + 34px); bottom: auto; left: max(8px, env(safe-area-inset-left)); width: 30vmin; height: 30vmin; }
+body.touch #minimap-container { top: calc(max(10px, env(safe-area-inset-top)) + 34px); bottom: auto; left: max(8px, env(safe-area-inset-left)); }
 body.touch #objective { bottom: auto; top: max(4px, env(safe-area-inset-top)); font-size: 10px; pointer-events: auto; cursor: pointer; }
 /* Compact objective (phones): arrow, name, distance; tap to expand */
 body.touch #objective.compact { padding: 3px 10px; font-size: 9px; }
@@ -1287,7 +1311,7 @@ body.touch #parasite-warning { white-space: normal; width: min(420px, 60vw); tex
 
 /* Freaky mode quests (ui/questHud.js): radio comms and banners (the objective is in #objective) */
 /* The talking heads: on the left above the minimap, clear of the plane, the boss frame and the objective */
-#quest-comms { --speaker: #9fe8ff; position: fixed; left: 12px; bottom: calc(max(10px, env(safe-area-inset-bottom)) + min(400px, 42vmin) + 10px); z-index: 115; width: min(430px, 36vw); min-height: 128px; box-sizing: border-box; pointer-events: none;
+#quest-comms { --speaker: #9fe8ff; position: fixed; left: 12px; bottom: calc(max(10px, env(safe-area-inset-bottom)) + var(--radar) + 10px); z-index: 115; width: min(430px, 36vw); min-height: 128px; box-sizing: border-box; pointer-events: none;
     display: grid; grid-template-columns: 104px 1fr; align-items: start; gap: 12px; padding: 7px;
     background: linear-gradient(90deg, rgba(0, 8, 12, 0.9), rgba(0, 8, 12, 0.72)); border: 1px solid var(--speaker); border-left-width: 4px; border-radius: 3px;
     font: 14px/1.35 'Share Tech Mono', 'Courier New', monospace; color: #e8f6ff; box-shadow: 0 0 16px color-mix(in srgb, var(--speaker) 35%, transparent); }
@@ -1312,7 +1336,7 @@ body.menu-open #quest-comms, body.menu-open #quest-banner { display: none; }
 /* Reduced motion: the banner comes without its scale-in */
 @media (prefers-reduced-motion: reduce) { body:not(.motion-on) #quest-banner, body:not(.motion-on) #quest-comms { animation: none; } }
 body.reduced-motion #quest-banner, body.reduced-motion #quest-comms { animation: none; }
-body.touch #quest-comms { left: calc(max(8px, env(safe-area-inset-left)) + 30vmin + 8px); bottom: auto; top: 31%; width: min(400px, 47vw); /* between the radar and the weapon buttons */ min-height: 0; grid-template-columns: 62px 1fr; gap: 9px; padding: 5px; font-size: 12px; }
+body.touch #quest-comms { left: calc(max(8px, env(safe-area-inset-left)) + var(--radar) + 8px); bottom: auto; top: 31%; width: min(400px, 47vw); /* between the radar and the weapon buttons */ min-height: 0; grid-template-columns: 62px 1fr; gap: 9px; padding: 5px; font-size: 12px; }
 body.touch.boss-up #quest-comms { top: calc(max(4px, env(safe-area-inset-top)) + 84px); } /* under the boss frame, which says the objective too */
 body.touch.boss-up:has(#quest-comms:not([hidden])) #objective { visibility: hidden; }
 body.touch #quest-comms .qc-face { width: 62px; height: 71.9px; }
@@ -1405,8 +1429,8 @@ body.touch.hud-no-targets #rival-panel { top: calc(max(8px, env(safe-area-inset-
 /* The objective: one line without a box, and lower, where the weapons stood */
 body.hud-no-targets #objective { background: rgba(0, 12, 8, 0.32); border-radius: 10px; padding-block: 2px; border-color: transparent; box-shadow: none; text-shadow: 0 0 3px #000, 0 1px 4px #000; }
 body.hud-no-targets #objective :is(.objective-label, .objective-progress, #objective-kicker) { display: none; }
-body.hud-no-weapons:not(.touch) #objective { bottom: max(14px, env(safe-area-inset-bottom)); }
-body.hud-no-weapons:not(.touch, .skin) #ammo-hud { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 66px); background: none; border-color: transparent; box-shadow: none; }
+body.hud-no-motion:not(.touch) #objective { bottom: max(14px, env(safe-area-inset-bottom)); }
+body.hud-no-weapons:not(.touch, .skin) #ammo-hud { background: none; border-color: transparent; box-shadow: none; }
 /* Whoever speaks takes the radar's place */
 body.hud-no-radar:not(.touch) #quest-comms { bottom: max(14px, env(safe-area-inset-bottom)); }
 body.touch.hud-no-radar:not(.boss-up) #quest-comms { left: max(8px, env(safe-area-inset-left)); top: calc(max(4px, env(safe-area-inset-top)) + 62px); } /* above the stick, under the task */

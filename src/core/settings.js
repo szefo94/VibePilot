@@ -31,7 +31,7 @@ const DEFAULTS = Object.freeze({
     invertPitch: false,       // keyboard and mouse pitch (touch presets and gamepad types carry their own invert)
     showReferencePanels: false, // controls / debug / coordinates panels: they cover a third of the screen, so they are asked for
     fullHud: false,           // every panel at once (its key: fullHud); off, only the ones switched on below (ui/screenParts.js)
-    hudRadar: false, hudWeapons: false, hudHealth: false, hudScore: false, hudStars: false, hudTargets: false, hudMotion: false, hudRails: true,
+    hudRadar: false, hudWeapons: true, hudHealth: false, hudScore: false, hudStars: false, hudTargets: false, hudMotion: false, hudRails: true,
     difficulty: 'normal',     // key of DIFFICULTY_PRESETS (config.js)
     aceHunt: true,            // Shift+H — hostile aces hunt the player (entities/rival.js)
     freakyMode: false,        // random giant boss events (entities/bosses.js)
@@ -43,7 +43,8 @@ const DEFAULTS = Object.freeze({
     radarRange: 'normal',     // how far the minimap sees: one of RADAR_RANGES (ui/minimap.js)
     padInvertSeeded: false,   // the one-time carry-over of invertPitch to the gamepad types has run (input.js)
     promptStyle: 'auto',      // button names and confirm / back: 'auto' (from the controller in use) or one of PROMPT_STYLES (controls/prompts.js)
-    hintsSeen: '',            // first-flight hint modes already shown on this device: a comma list of HINT_KINDS (ui/firstFlightHint.js)
+    hintsSeen: 'kbm,touch,pad', // the input modes that show no controls hint: a comma list of HINT_KINDS. All of them until Show controls hint again empties it (ui/firstFlightHint.js)
+    screenRenewed: false,     // the one-time change to the panels of December 2026 has run (renewScreen below)
     reducedMotion: 'auto',    // 'auto' follows the system's reduce-motion preference, 'on' / 'off' are the player's own choice (reducedMotion() below)
 });
 /** Every setting with its default (frozen): the settings audit checks each key against its own table (tests/browser-probes.mjs `settings`). */
@@ -66,6 +67,15 @@ const hintList = v => { const parts = v.split(','); return v === '' || (parts.ev
 /** Other constrained settings: each of the four flight axes on exactly one wheel direction; the hint modes seen. */
 const VALID = { touchWheels: v => v.split(',').sort().join() === 'pitch,roll,throttle,yaw', hintsSeen: hintList };
 
+/**
+ * Once per profile from before December 2026: the weapons come on, the aids go off (the turn gauge, the key list, the
+ * controls hint, the reference panels). Whoever had every panel up keeps the others, each by its own switch.
+ */
+function renewScreen(loaded) {
+    if (loaded.fullHud) for (const key of ['hudRadar', 'hudHealth', 'hudScore', 'hudStars', 'hudTargets']) loaded[key] = true;
+    Object.assign(loaded, { fullHud: false, hudWeapons: true, hudMotion: false, showKeys: false, showReferencePanels: false, hintsSeen: DEFAULTS.hintsSeen });
+}
+
 function load() {
     const stored = storageGet(KEY);
     let saved;
@@ -77,6 +87,8 @@ function load() {
     for (const key of VOLUMES) loaded[key] = Math.min(1, Math.max(0, loaded[key]));
     for (const [key, table] of Object.entries(ENUMS)) if (!Object.hasOwn(table, loaded[key])) loaded[key] = DEFAULTS[key];
     for (const [key, ok] of Object.entries(VALID)) if (!ok(loaded[key])) loaded[key] = DEFAULTS[key];
+    if (stored && !loaded.screenRenewed) renewScreen(loaded);
+    loaded.screenRenewed = true;
     return loaded;
 }
 

@@ -131,8 +131,9 @@
 .skin #minimap-container { overflow: visible; border-color: transparent; background-color: color-mix(in srgb, var(--sk-solid) 78%, transparent); }
 .skin #minimap { border-radius: 50%; }
 .skin #minimap-container::after { content: ''; position: absolute; inset: -12.5%; pointer-events: none; background: var(--sk-ring) 0 0 / 100% 100% no-repeat; }
-.skin:not(.touch) #minimap-container { left: 34px; bottom: 34px; width: min(330px, 34vmin); height: min(330px, 34vmin); }
-.skin:not(.touch) #quest-comms { left: 14px; bottom: calc(min(330px, 34vmin) * 1.125 + 48px); }
+.skin:not(.touch) { --radar: min(260px, 27vmin); }
+.skin:not(.touch) #minimap-container { left: 34px; bottom: 34px; }
+.skin:not(.touch) #quest-comms { left: 14px; bottom: calc(var(--radar) * 1.125 + 48px); }
 .skin.menu-open #minimap-container, .skin.menu-open #ammo-hud, .skin.menu-open #player-stats, .skin.menu-open #lock-reticle { visibility: hidden; }
 
 /* The weapons as tiles, and the mount's health beside them (index.js tiles) */
