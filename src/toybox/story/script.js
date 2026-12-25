@@ -138,7 +138,14 @@ export const CHAPTERS = Object.freeze({
         intro: [['grandpa', 'calm', '"The seaplane is for flying to Helena across the lake. It takes four minutes, and I always wish it were longer."'], ['teddy', 'worried', 'And we have sunk it. Quick, before he reads on.']],
         before: { boss: [['wobbler', 'angry', 'Gulp! Bright! Gulp! Brighter! It tinkles in my belly and I cannot SLEEP!']] },
         outro: [['wobbler', 'sad', 'Hic. Out it is. Oh, that is good.'], ['teddy', 'glad', 'Tooth five: A! But do you see the sun? It has been setting since the first day. Somewhere time has stopped.']],
-        clues: { belfry: 'On Sundays grandpa rows across to church. His boat could find the way by itself', deep: 'There is a whirl turning in the middle of the lake. Do not fly too near, it goes down very, very deep.' },
+        clues: { belfry: 'On Sundays grandpa rows across to church. His boat could find the way by itself', deep: 'There is a whirl turning in the middle of the lake. Do not fly too near, it goes down very, very deep.', camp: 'Over there a thread of smoke goes up from a raft. Somebody has let a lantern drift, or a fire' },
+    },
+    camp: {
+        why: { embers: 'Three campfires left burning, and everybody is asleep. Fill the tank at the jetty: it holds enough for two', meadow: 'He shakes himself, and the grass is dry. The tents must not burn, whoever is lying in them has slept so little', boss: 'Nobody said good night to him. So he got up and went to look for wood' },
+        intro: [['teddy', 'worried', 'Scouts! They were to keep watch in turns. By the sound of it they are snoring in turns.']],
+        before: { boss: [['bonfiend', 'angry', 'They sang! They told stories! And then they simply WENT TO BED, and nobody said a word to me!']] },
+        outro: [['bonfiend', 'glad', 'So I may stay? In a circle, with stones? And you are not cold? Then neither am I.'], ['teddy', 'calm', 'He did not want the wood at all. He only did not want to be the last one awake.']],
+        clues: { belfry: 'From the watchtower one sees the church across the water. Its bell has been striking the same hour all night' },
     },
     deep: {
         draw: ['shy', 'lantern'],

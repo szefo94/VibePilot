@@ -219,6 +219,15 @@ face('drift', [96, 0.2, 520, 980], (c, p) => { // three balls, a hat too small, 
     });
     blob(c, [[20, 84], [50, 93], [80, 84], [82, 95], [50, 104], [18, 95]], '#d23a32'); poly(c, [[60, 96], [72, 94], [76, 122], [62, 122]], '#b82c26'); for (let i = 0; i < 2; i++) line(c, [[63 + i, 104 + i * 9], [74 + i, 103 + i * 9]], '#ffffff', 2.6);
 }, 0.12);
+face('bonfiend', [105, 0.35, 520, 1300], (c, p) => { // tongues of fire for hair, soot for eyebrows, logs round his neck
+    const g = c.createLinearGradient(0, 0, 0, 116); g.addColorStop(0, '#1c2450'); g.addColorStop(1, '#4a2a3a'); c.fillStyle = g; c.fillRect(-4, -4, 108, 124); c.globalAlpha = 0.35; oval(c, 50, 60, 54, 56, '#ff7a20'); c.globalAlpha = 1; for (let i = 0; i < 9; i++) oval(c, (i * 41 + 7) % 100, 110 - (i * 23 + p.t * 22) % 116, 1.2, 1.2, '#ffc060');
+    turned(c, p, 1, () => {
+        const lick = (x, top, w, color, k) => { const s = Math.sin(p.t * 5 + k) * 4; blob(c, [[x - w, 84], [x - w * 0.9, 52], [x - w * 0.3 + s, (top + 52) / 2], [x + s * 1.6, top], [x + w * 0.4 + s, (top + 52) / 2], [x + w * 0.9, 52], [x + w, 84]], color); };
+        lick(24, 20, 15, '#e0361a', 0); lick(76, 16, 15, '#e0361a', 1.4); lick(50, -2, 25, '#ee4a1c', 2.2); lick(34, 14, 15, '#ff7a24', 3); lick(66, 18, 15, '#ff7a24', 4.1); blob(c, [[50, 24], [72, 40], [78, 64], [68, 86], [50, 92], [32, 86], [22, 64], [28, 40]], grad(c, 20, 24, 80, 92, '#ff9a34', '#ffb844', '#ffe27a'));
+        eyes(c, p, { x: 13, y: 54, r: 8.4, iris: '#5a2010', brow: '#2a1c1a', thick: 5.4 }); mouth(c, p, { y: 74, w: 13 });
+    });
+    for (let i = 0; i < 6; i++) { line(c, [[4 + i * 17, 118], [13 + i * 15, 96]], i % 2 ? '#6a4630' : '#83583a', 11); oval(c, 13 + i * 15, 95, 5.4, 4.6, '#e2ba84'); }
+}, 0.12);
 face('saur', [88, 0.3, 560, 1250], (c, p) => { // a skull with plaster in its hair, and behind it a row of plates
     c.fillStyle = '#7a4e30'; c.fillRect(-4, -4, 108, 124); for (let i = 0; i < 30; i++) oval(c, (i * 37) % 104, (i * 53) % 122, 2 + i % 3, 1.6, i % 2 ? '#8c5e3c' : '#64402a');
     for (let i = 0; i < 4; i++) poly(c, [[2 + i * 7, 96 - i * 13], [10 + i * 7, 74 - i * 15], [22 + i * 6, 92 - i * 13]], i % 2 ? '#f0b878' : '#e2a560'); for (let i = 0; i < 4; i++) oval(c, 50 - i * 5, 96 + i * 7, 13, 6, i % 2 ? '#d8c598' : '#f4e8c8');

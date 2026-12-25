@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Toybox: The scout camp
+- **A new place** (`?toybox=camp`, `src/toybox/rooms/camp*.js`): everybody is asleep, nobody has put out the campfire, and it has got up. You drive Florian the fire engine (`src/player/vehicles/firetruck.js`): the arrows move the water cannon, one key pours, one raises the ladder. The glass drum on his back shows how much water is left. No guns, and he cannot be wrecked.
+- **Fire that creeps** (`src/sim/grassFire.js`, pure): it spreads through dry grass, faster down the wind, and does not cross wet grass. What has burnt or is wet stays so.
+- **Three campfires** left burning, and a tank that holds enough for two: refill at the jetty.
+- **The dry grass:** sparks hop towards five tents and set the meadow on fire. The only stage that can be lost: when all five have burnt it begins again, and only this stage.
+- **The Bonfiend** dances in the glade from the first second. Three phases: he runs from woodpile to woodpile and grows, but chokes on wet wood; he climbs the watchtower and throws burning branches until water gets him from the top of the ladder; what is left is small and must NOT be put out, but herded into the stone circle with water behind it. Every tent that still stands sends a scout with a bucket.
+- In the story it is a side place on the lake, on the way to the church tower. A song of its own (`src/audio/campSong.js`). `npm run test:toybox-camp`.
+
 ### Toybox: The dig behind the shed
 - **A new place** (`?toybox=fossil`, `src/toybox/rooms/fossil*.js`): a dig-out-a-dinosaur kit, forgotten in the garden all summer. You drive Hela the excavator (`src/player/vehicles/excavator.js`): left and right turn her cab, up and down put the bucket out and in, one key digs or tips out. No guns, nothing can be wrecked, nothing can be lost.
 - **Earth and water** (`src/sim/snow.js`, `src/sim/water.js`, pure): what the bucket takes out of the ground lies where it is tipped out; water runs downhill, stands level and stops where a ditch is too shallow. The mesh that draws loose stuff is shared with the snow (`heapMesh.js`), and so are things thrown in an arc (`lobs.js`).

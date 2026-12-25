@@ -111,6 +111,13 @@ const tests = {
         const [x, y] = await t.middle('.tc-gun'); await t.down(2, x, y); await t.frames(3); await t.allUp(); await t.frames(45); const load = await t.page.evaluate(() => V.rig.load); check('excavator: the big button digs', load > 0.3, load);
         const [hx, hy] = await t.middle('[data-tap="missile"]'); await t.page.evaluate(() => { window.calls = 0; V.rig.onHorn = () => { window.calls++; }; }); await t.down(3, hx, hy); await t.frames(3); await t.allUp(); const calls = await t.page.evaluate(() => window.calls); check('excavator: the small one is the horn', calls >= 1, calls);
     },
+    async firetruck() { // drive on the left; the big button is the water, held; a drag on the right moves it
+        const t = await open('toybox=camp&seed=5'); await tidy(t, 'firetruck'); await t.page.evaluate(async () => { window.V = { ...V, ...await import('/src/player/vehicles/firetruck.js') }; });
+        await t.down(1, ...LEFT); await t.move(1, LEFT[0], LEFT[1] - 50); await t.frames(50); const go = await t.page.evaluate(() => V.rig.t.v); check('firetruck: the left stick up drives ahead', go > 0.6, go); await t.allUp();
+        const cab = () => t.page.evaluate(() => [V.rig.cab, V.rig.reach]), was = await cab(); await t.down(2, 560, 200); await t.move(2, 480, 170); await t.frames(10); const now = await cab(); await t.allUp(); check('firetruck: a drag to the left on the right half turns the cannon to the left, and up sends the water farther', now[0] > was[0] + 0.15 && now[1] > was[1] + 3, [was, now]);
+        await t.page.evaluate(() => { V.rig.water = 1; }); const [x, y] = await t.middle('.tc-gun'); await t.down(2, x, y); await t.frames(60); await t.allUp(); const left = await t.page.evaluate(() => V.rig.water); check('firetruck: the big button pours for as long as it is held', left < 0.97 && left > 0.5, left);
+        const [hx, hy] = await t.middle('[data-tap="missile"]'); await t.down(3, hx, hy); await t.frames(3); await t.allUp(); const up = await t.page.evaluate(() => V.rig.up); check('firetruck: the small one raises the ladder', up === true, up);
+    },
     async farm() { // three machines, one overlay: the horn, the machine's tool, the turbo
         const t = await open('toybox=field&seed=5'); await tidy(t, 'tractor'); await t.page.evaluate(async () => { window.V = { ...V, ...await import('/src/player/vehicles/farm.js') }; });
         await t.down(1, ...LEFT); await t.move(1, LEFT[0], LEFT[1] - 50); const go = await t.over(50); check('farm: the left stick up drives ahead', go.ahead > 25 && Math.abs(go.turned) < 0.1, go);
