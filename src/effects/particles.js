@@ -195,6 +195,12 @@ function impact({ x, y, z }, size) {
     for (let i = many(5); i > 0; i--) { const v = scatter(fxRange(8, 26), 0.3); emit(SPARK, x, y, z, { vx: v.x, vy: v.y, vz: v.z, drag: 1.5, g: 22, life: fxRange(0.2, 0.5), s0: 0.16, s1: 0.04, color: HOT, glow: 1 }); }
     emit(PUFF, x, y, z, { vy: 2, life: 0.6, s0: 0.7 * s, s1: 2.6 * s, color: ASH, a: 0.45 });
 }
+/** A toy tank's shell strikes: a small burst, and flames that lick on for a moment. `v`: the way it flew, for the burst to sit before what it struck. */
+export function shellBurst(p, v) {
+    const x = p.x - v.x * 1.8, y = p.y - v.y * 1.8, z = p.z - v.z * 1.8;
+    explosion({ x, y, z }, 1);
+    for (let i = many(8); i > 0; i--) emit(FIRE, x + fxRange(-7, 7), y + fxRange(-4, 4), z + fxRange(-7, 7), { vx: fxRange(-8, 8), vy: fxRange(14, 28), vz: fxRange(-8, 8), drag: 1.2, life: fxRange(0.7, 1.2), s0: fxRange(4, 6.5), s1: 1.5, a: 0.9 }, fxRange(0.05, 0.35));
+}
 /** An enemy gun fires. */
 export const muzzle = ({ x, y, z }) => emit(GLOW, x, y, z, { life: 0.09, s0: 1.8, s1: 3.4, color: FLASH, glow: 1 });
 /** Something was picked up: `n` glints in `color` fly apart. */

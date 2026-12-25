@@ -68,11 +68,15 @@ function segmentDistSq(a, b, c) {
 // Swept bullet test: the segment travelled since the last update, so fast bullets can't skip thin targets
 const bulletDistSq = (b, c) => b.prevPosition ? segmentDistSq(b.prevPosition, b.position, c) : b.position.distanceToSquared(c);
 
-// Return a player bullet to the pool
+// Return a player bullet to the pool. `landed(at, velocity)` of one that has it: what is seen where it strikes, not where it is spent
 export function removeBullet(b, index) {
+    if (b.life > 0) b.landed?.(b.position, b.velocity);
     if (!b.own && !vehicle()) craft.now?.hits?.gun?.(b.position);
     scene.remove(b); if (!b.own) _playerBulletPool.push(b); bullets.splice(index, 1);
 }
+
+/** What bullet `b` does to `u`: a few slow, hard shots (a beast's, a tank's) have a number of their own, `heavy`, for bosses and whoever has a lot of health. */
+const BIG = 100, bite = (b, u) => (b.userData.heavy && (u.isBoss || u.isBossPart || u.maxHp > BIG) ? b.userData.heavy : b.userData.damage);
 
 // The last hostile ace whose bullet or missile hit the player: { callsign, at } (at = state._gameElapsed, frames)
 let lastAceHit = null;
@@ -372,7 +376,7 @@ export function resolveCollisions() {
             const p0 = b.prevPosition ?? b.position;
             if (sw.solids.segment(p0.x, p0.y, p0.z, b.position.x, b.position.y, b.position.z, BULLET_SOLID_R, sw.now(), _shotHit) !== 0) {
                 _shotAt.set(_shotHit.px, _shotHit.py, _shotHit.pz);
-                if (craft.now?.hits?.gun && !vehicle()) b.position.copy(_shotAt); else createExplosion(_shotAt, 0.3); // small impact spark on the surface
+                if (b.landed || (craft.now?.hits?.gun && !vehicle())) b.position.copy(_shotAt); else createExplosion(_shotAt, 0.3); // small impact spark on the surface
                 removeBullet(b, i);
                 continue;
             }
@@ -398,7 +402,7 @@ export function resolveCollisions() {
                 // The bullet's path this step against the unit's real shape (combat/hitShapes.js)
                 if (segmentHits(au.group, b.prevPosition ?? b.position, b.position, b.userData.collisionRadius + 0.4)) {
                     removeBullet(b, i); hit = true;
-                    const hits = beginHits('bullet'); hits.damage(au.partNear?.(b.prevPosition ?? b.position, b.position, b.userData.collisionRadius + 0.4) ?? au, b.userData.damage); hits.finish(); // beside a boss's open part: the part
+                    const hits = beginHits('bullet'), u = au.partNear?.(b.prevPosition ?? b.position, b.position, b.userData.collisionRadius + 0.4) ?? au; hits.damage(u, bite(b, u)); hits.finish(); // beside a boss's open part: the part
                 }
             } else {
                 // Ground unit — ineligible units (protected, bomb-only) don't stop bullets

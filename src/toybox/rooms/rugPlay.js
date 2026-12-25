@@ -122,8 +122,8 @@ for (const n of nodes) n.next = nodes.filter(m => beside(n, m));
 const closest = p => nodes.reduce((a, b) => (Math.hypot(a.x - p.x, a.z - p.z) <= Math.hypot(b.x - p.x, b.z - p.z) ? a : b));
 export const KINDS = Object.freeze({
     scout: { name: 'Wind-up scout', hp: 40, speed: 1.05, turn: 0.05, every: 120, look: { id: 'scout', hull: 0xe9b52c, trim: 0x2f6fc0, dark: 0x8f6a12, small: true }, color: '#ffd23a', aim: 0.045 },
-    brick: { name: 'Steel-plated tank', hp: 120, speed: 0.55, turn: 0.016, every: 150, look: { id: 'brick', hull: 0x8c3f38, trim: 0xb9c4cf, dark: 0x4a2320, plate: true }, color: '#ff6a5a', aim: 0.03 },
-    howitzer: { name: 'Howitzer', hp: 120, speed: 0.4, turn: 0.02, every: 210, look: { id: 'howitzer', hull: 0x4f6f8f, trim: 0xf2b41c, dark: 0x27384a, howitzer: true }, color: '#8fd0ff', aim: 0.03 },
+    brick: { name: 'Steel-plated tank', hp: 100, speed: 0.55, turn: 0.016, every: 150, look: { id: 'brick', hull: 0x8c3f38, trim: 0xb9c4cf, dark: 0x4a2320, plate: true }, color: '#ff6a5a', aim: 0.03 },
+    howitzer: { name: 'Howitzer', hp: 100, speed: 0.4, turn: 0.02, every: 210, look: { id: 'howitzer', hull: 0x4f6f8f, trim: 0xf2b41c, dark: 0x27384a, howitzer: true }, color: '#8fd0ff', aim: 0.03 },
 });
 
 export function spawnTank(rug, kind, at, { hunt = null, wait = 90 } = {}) {

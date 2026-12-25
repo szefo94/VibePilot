@@ -147,7 +147,7 @@ export function spawnCube(room, { bowl, onKill, onDissolve, i = 0 }) {
     const group = new THREE.Group(), look = M.face(), skin = new THREE.Mesh(new THREE.BoxGeometry(44, 86, 20), new THREE.MeshBasicMaterial({ visible: false })); skin.position.y = 44; look.position.set(0, 80, 9); group.add(skin, look);
     const c = Math.cos(CARTON.yaw), sn = Math.sin(CARTON.yaw), out = 96; group.position.copy(V([CARTON.x - sn * out + rnd(-20, 20), 0, CARTON.z - c * out])); group.rotation.y = Math.PI;
     const own = room.take(EACH), g = group.position; let mode = 'rise', clock = 0, way = 0, wait = 130 + rnd(0, 80), size = 1, brown = 0, jump = null, hitAt = -99, t = 0, whole = true; own.forEach((k, n) => { k.p.set(g.x + rnd(-40, 40), F + 7, g.z + rnd(-30, 30)); k.q.setFromEuler(_e.set(0, rnd(0, 3), 0)); k.s = BODY; k.home = k.p.clone(); k.n = n; }); bowl.taken = group;
-    const u = makeUnit({ group, name: 'Sugar monster', hp: 120, color: '#fff3d0', labelY: 104, radius: 40, resist: n => (mode === 'rise' || mode === 'soak' ? 0 : n), think(au, dt) {
+    const u = makeUnit({ group, name: 'Sugar monster', hp: 100, color: '#fff3d0', labelY: 104, radius: 40, resist: n => (mode === 'rise' || mode === 'soak' ? 0 : n), think(au, dt) {
         const s = dt / TARGET_FPS, p = plane.position; clock += s; t += dt; let speed = 0, heading = group.rotation.y;
         if (mode === 'rise' && clock > 1.1) { mode = 'run'; clock = 0; }
         else if (mode === 'run') {

@@ -1,7 +1,7 @@
 /** Player weapon actions: gun, bombs, missiles, napalm, flares. */
 import { BOMB_RELOAD_TIME, FLARE_DURATION, FLARE_RELOAD_TIME, GUN_RELOAD_TIME, MISSILE_DROP_PHASE, MISSILE_INITIAL_SPEED, MISSILE_RELOAD_TIME, NAPALM_RELOAD_TIME, bombAoERadius, bombCooldownTime, bombDamage, bulletDamage, bulletLife, missileLife, shootCooldownTime } from '../config.js';
 import { mounted, muzzleSpeed } from '../player/flightMode.js';
-import { blown } from '../player/mountState.js';
+import { blown, flightNumbers } from '../player/mountState.js';
 import { state } from '../state.js';
 import { scene } from '../core/scene.js';
 import { _bombDroop, _bombOffset, _sv1, _sv2, _sv3, _up3, _wv1 } from '../core/scratch.js';
@@ -61,8 +61,9 @@ export function pullTrigger(dt, held) {
     state.shootCooldown -= dt;
     if (!held) { state.shootCooldown = Math.max(0, state.shootCooldown); return; }
     if (vehicle() && state.gunMaxAmmo <= 0) return; // it has none
+    const pause = mounted() ? flightNumbers().shots : shootCooldownTime;
     for (let shots = 0; shots < 3 && state.shootCooldown <= 0; shots++) {
-        if (state.gunAmmo > 0) { fireBullet(); state.shootCooldown += shootCooldownTime; if (--state.gunAmmo <= 0) state.gunReloadTimer = reloadOf('gun', GUN_RELOAD_TIME); }
+        if (state.gunAmmo > 0) { fireBullet(); state.shootCooldown += pause; if (--state.gunAmmo <= 0) state.gunReloadTimer = reloadOf('gun', GUN_RELOAD_TIME); }
         else { state._emptyClipFlash = 8; state.shootCooldown = shootCooldownTime; _playEmptyClip(); break; } // V13 / A11
     }
     state.shootCooldown = Math.max(state.shootCooldown, -shootCooldownTime); // don't bank shots past the cap
@@ -73,10 +74,10 @@ export function fireBullet() {
     const b = _playerBulletPool.pop() || offSeed(() => new THREE.Object3D());
     sight(b.position, _sv1); b.position.addScaledVector(_sv1, 3);
     b.velocity = _sv1.clone().multiplyScalar(muzzleSpeed()); // clone needed — velocity persists on bullet
-    if (mounted()) b.velocity.add(blown);
+    const beast = mounted() ? flightNumbers() : null; if (beast) b.velocity.add(blown);
     (b.prevPosition || (b.prevPosition = new THREE.Vector3())).copy(b.position); // pooled bullets: reset swept segment
     b.life = bulletLife; b.under = false;
-    b.userData = { type: 'bullet', collisionRadius: .3, damage: Math.round(bulletDamage * state.playerDamageMultiplier) };
+    b.userData = { type: 'bullet', collisionRadius: .3, damage: Math.round((beast?.shot ?? bulletDamage) * state.playerDamageMultiplier), heavy: beast && Math.round(beast.heavy * state.playerDamageMultiplier) };
     bullets.push(b); scene.add(b);
     // The round flies down the middle of the plane, where the sight is; it is drawn leaving the gun and sliding onto that line
     const own = craft.now, gun = own?.guns?.[barrel++ % own.guns.length];

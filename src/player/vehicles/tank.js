@@ -21,7 +21,7 @@ import { shapeHits } from '../../combat/hitShapes.js';
 import { bulletLife, groundLevel } from '../../config.js';
 import { scene } from '../../core/scene.js';
 import { createExplosion } from '../../effects/effects.js';
-import { GLOW, PUFF, emit, sparkle } from '../../effects/particles.js';
+import { GLOW, PUFF, emit, shellBurst, sparkle } from '../../effects/particles.js';
 import { addShake } from '../../effects/shake.js';
 import { airUnits, bullets } from '../../entities/registry.js';
 import { losFrom } from '../../sim/planeContact.js';
@@ -33,7 +33,7 @@ import { plane } from '../plane.js';
 import { TANK, ahead, bounce, bump, drive, lob, newDrive, springOff } from './tankDrive.js';
 import { MUZZLE, RUDY, TUBE, bigShell, mineModel, shellBall, tankModel } from './tankModel.js';
 
-export const GUN = Object.freeze({ speed: 5, damage: 4, every: 24, banked: 1.5, r: 1.6 }), MORTAR = Object.freeze({ near: 70, far: 470, r: 54, damage: 85 }), MINE = Object.freeze({ r: 30, blast: 62, damage: 90, arm: 36, most: 4 }), RAM = 45;
+export const GUN = Object.freeze({ speed: 5, damage: 5, heavy: 4, every: 24, banked: 1.5, r: 1.6 }), MORTAR = Object.freeze({ near: 70, far: 470, r: 54, damage: 85 }), MINE = Object.freeze({ r: 30, blast: 62, damage: 90, arm: 36, most: 4 }), RAM = 45;
 const RIDE = 14, EYE = Object.freeze({ back: 94, up: 58, ahead: 100 }); // plane.position is RIDE over the ground: the middle of the tank
 const TINTS = [0xffc83a, 0x4aa8ff, 0xff6a4a, 0x6fe07a, 0xffffff], DUST = [0.72, 0.66, 0.56], SPARKS = [1, 0.8, 0.4];
 
@@ -164,8 +164,8 @@ function fire() {
     spend('gun');
     wait = GUN.every; kick = 1; muzzle(_o, _d);
     const b = new THREE.Object3D(), ball = shellBall(TINTS[tint = (tint + 1) % TINTS.length]);
-    b.add(ball); b.position.copy(_o); b.prevPosition = b.position.clone(); b.velocity = _d.clone().multiplyScalar(GUN.speed); b.life = Math.max(bulletLife, 130); b.under = false; b.bounced = false; b.own = true; // (not one for the plane's pool)
-    b.userData = { type: 'bullet', collisionRadius: 2.6, damage: GUN.damage };
+    b.add(ball); b.position.copy(_o); b.prevPosition = b.position.clone(); b.velocity = _d.clone().multiplyScalar(GUN.speed); b.life = Math.max(bulletLife, 130); b.under = false; b.bounced = false; b.own = true; b.landed = shellBurst; // (not one for the plane's pool)
+    b.userData = { type: 'bullet', collisionRadius: 2.6, damage: GUN.damage, heavy: GUN.heavy };
     bullets.push(b); shells.push(b); scene.add(b);
     emit(GLOW, _o.x, _o.y, _o.z, { life: 0.14, s0: 8, s1: 15, color: SPARKS, glow: 1 }); smoke(_o, 4, 22);
     t.vx -= Math.sin(turretYaw) * 0.35; t.vz -= Math.cos(turretYaw) * 0.35; nod -= 0.05; // it kicks
@@ -179,7 +179,7 @@ function bounceShells(S) {
         if (b.bounced || !S || S.segment(a.x, a.y, a.z, b.position.x, b.position.y, b.position.z, GUN.r, 0, _hit) === 0) continue;
         if (_hit.ny > 0.7) continue;
         b.position.lerpVectors(a, b.position, Math.max(0, _hit.t)); b.position.addScaledVector(_w.set(_hit.nx, _hit.ny, _hit.nz), 0.5); b.prevPosition.copy(b.position);
-        bounce(b.velocity, _w, b.velocity); b.bounced = true; b.userData.damage *= GUN.banked; b.life = Math.max(b.life, 90);
+        bounce(b.velocity, _w, b.velocity); b.bounced = true; b.userData.damage *= GUN.banked; b.userData.heavy *= GUN.banked; b.life = Math.max(b.life, 90);
         sparkle(b.position, SPARKS, 5); _playTank('bounce'); field.onBounce?.(b);
     }
 }
