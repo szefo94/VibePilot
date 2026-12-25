@@ -178,6 +178,24 @@ const FARM = {
 };
 export function _playFarm(kind) { counted(`farm.${kind}`); play(t => FARM[kind](t, fxRange(0.94, 1.06))); }
 
+/** The model railway (player/vehicles/train.js, toybox/rooms/rail*.js): steel, steam, two whistles, a station bell and two mice. */
+const TRAIN = {
+    whistle: t => { burst(t, 'bandpass', 2600, 2300, 3, 0.06, 0.5); let last; for (const f of [740, 932, 1108]) last = sweep(t, 'triangle', f * 0.97, f, 0.4, 0.07, 0.5); return last; },
+    'whistle.late': t => { burst(t, 'bandpass', 900, 760, 3, 0.1, 0.9); let last; for (const f of [233, 277, 349]) last = sweep(t, 'sawtooth', f, f * 0.94, 0.8, 0.05, 0.9); return last; },
+    points: (t, k) => { burst(t, 'highpass', 1900 * k, 1200, 0.8, 0.22, 0.05); sweep(t, 'square', 330 * k, 210, 0.05, 0.07, 0.08); return burst(t + 0.07, 'bandpass', 900 * k, 500, 2, 0.4, 0.09); },
+    lever: (t, k) => burst(t, 'bandpass', 1500 * k, 1100, 3, 0.25, 0.06),
+    clank: (t, k) => { burst(t, 'bandpass', 620 * k, 260, 2, 0.5, 0.16); return sweep(t, 'triangle', 190 * k, 95, 0.12, 0.24, 0.2); },
+    couple: (t, k) => { burst(t, 'bandpass', 1300 * k, 700, 2, 0.4, 0.07); sweep(t, 'triangle', 240 * k, 150, 0.08, 0.2, 0.12); return burst(t + 0.09, 'highpass', 2200 * k, 1600, 1, 0.24, 0.06); },
+    bounce: (t, k) => { sweep(t, 'sine', 210 * k, 420 * k, 0.12, 0.28, 0.2); return burst(t, 'bandpass', 500 * k, 300, 2, 0.35, 0.12); },
+    crash: (t, k) => { burst(t, 'lowpass', 1800, 130, 0.7, 0.7, 0.6); burst(t + 0.05, 'highpass', 1500 * k, 700, 0.8, 0.25, 0.3); return sweep(t, 'triangle', 150 * k, 45, 0.4, 0.4, 0.5); },
+    hiss: (t, k) => { burst(t, 'highpass', 3000 * k, 1500, 0.6, 0.35, 1.4); return burst(t, 'lowpass', 700, 200, 0.8, 0.3, 0.9); },
+    sand: (t, k) => burst(t, 'highpass', 4200 * k, 3000 * k, 0.7, 0.16, 0.5),
+    bell: t => { let last; for (const [d, f] of [[0, 1175], [0.22, 1175], [0.44, 1568]]) { sweep(t + d, 'sine', f, f, 0.6, 0.16, 0.7); last = sweep(t + d, 'sine', f * 2.76, f * 2.76, 0.25, 0.05, 0.3); } return last; },
+    tick: (t, k) => burst(t, 'bandpass', 2400 * k, 2000, 5, 0.3, 0.03),
+    squeak: (t, k) => { sweep(t, 'sine', 1300 * k, 2000 * k, 0.06, 0.12, 0.08); return sweep(t + 0.1, 'sine', 1700 * k, 1200 * k, 0.08, 0.1, 0.1); },
+};
+export function _playTrain(kind) { counted(`train.${kind}`); play(t => TRAIN[kind](t, fxRange(0.95, 1.05))); }
+
 export function _playKeyClick() {
     play(t => {
         const src = noiseSource(0.04, 8);

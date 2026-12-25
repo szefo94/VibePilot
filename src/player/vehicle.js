@@ -27,6 +27,7 @@
  *   contact(solids, dt, now) = bump and slide     instead of drive.js's own way with walls (sim/solids.js)
  *   bumped(speed, hit)          it ran into something at that speed (the default contact only)
  *   touch(airUnit) → true       it has dealt with this toy it ran into; else both are shoved apart and it costs a little health
+ *   rails, foot(speed) → gas    it cannot be steered (the co-pilot: copilot/steer.js), and how to press the gas for a speed
  *   camera(dt, camera)          writes camera.position and turns it; else `chase`: { back, up, ahead, ease } behind the aim
  *   use(action) → true          the action is its own affair; false: the plane's weapon fires, from its sight
  *   ammo: { gun, missile, bomb, flare: { max, reload } }     of the plane's weapons it uses; reload in frames

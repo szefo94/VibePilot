@@ -14,7 +14,7 @@ import { state } from '../../state.js';
 import { copilot, pace } from './mode.js';
 import { plan } from './plan.js';
 
-const SETTLE = 50, LEAST = 24, HOLD = 75, SLOW = 0.3, SLOW_FOR = 65; // frames: what is new is seen before time stops · then a press goes on after LEAST, a key held all the time after HOLD
+const SETTLE = 50, LEAST = 24, HOLD = 75, SLOW = 0.3, SLOW_FOR = 65, EASY = 0.4; // frames: what is new is seen before time stops · then a press goes on after LEAST, a key held all the time after HOLD
 const WEAPONS = new Set(['missile', 'bomb']);
 let key = null, fresh = 0, scale = 1, hold = null, shown = 0, held = false, taught = new Set(), last = null;
 
@@ -36,7 +36,7 @@ export function copilotTime(dt) {
         if (pace().stop ? (now && !held && shown > LEAST) || (now && shown > HOLD) : shown > SLOW_FOR) hold = null;
         held = now;
     }
-    const want = hold ? (pace().stop ? 0 : SLOW) : 1;
+    const want = hold ? (pace().stop ? 0 : SLOW) : b.special?.slow ? EASY : 1; // (points that matter: thrown at leisure)
     scale += (want - scale) * (1 - Math.pow(want ? 0.86 : 0.88, dt)); if (Math.abs(want - scale) < 0.03) scale = want;
     return dt * scale;
 }

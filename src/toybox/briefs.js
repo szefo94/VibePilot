@@ -22,6 +22,7 @@ export const BRIEFS = Object.freeze({
     garden: { rides: ['firefly'], foe: 'Flying saucers made of teacups, then the Mother Saucer', about: 'You play a tune to a star on glass bottles. Somebody answers, and they have come for the cows.' },
     planetarium: { rides: ['shuttle'], foe: 'Meteors, then Professor Nova, the old projector', about: 'Set the planets going one by one, and guard them when the show gets out of hand.' },
     rug: { rides: ['tank'], foe: 'Wind-up tanks, then the Crusher or the Nutcracker', about: 'A tank battle on a rug with streets: flank them, bank your shells and win the toy town back.' },
+    railway: { rides: ['train'], foe: 'Two mice on a handcar, then the Late One, a black express without a driver', about: 'Grandpa\'s model railway in the cellar, and no guns: gas, brake, and points to throw behind you. The Late One has been behind time for years.' },
     barn: { rides: ['tank'], foe: 'Scarecrows and crows, then the Bison, a combine harvester', about: 'Roll bales through a straw maze, bring the grain in, and lure the combine out with it.' },
     lake: { rides: ['sub', 'boat', 'jet'], foe: 'Crayfish and paper boats, then the Wobbler, a fishing lure', about: 'One lake, three ways across it: dive for the parts of a seaplane, tow it out, and take off.' },
     deep: { rides: ['sub'], foe: 'A moray made of a sock, then Madame Lantern or Professor Glove', about: 'A slow, dark dive by sonar: find lost toys by ear and bring them to the diving bell.' },

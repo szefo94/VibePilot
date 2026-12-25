@@ -72,6 +72,7 @@ export function steer(dt, v, input) {
     const own = v.ownAim; _eye.copy(p).y += kind.eye;
     think(dt, { eye: _eye, nose: _nose, from: own == null ? null : prefer.set(Math.sin(own), 0, Math.cos(own)), aside: v.id !== 'sub', reach: kind.reach, lead: kind.lead ?? 1.8, lob: kind.lob, search: kind.search, still: plan.brief?.boss && kind.lob });
     if (!plan.brief || state._playerDown) return;
+    if (v.rails) { if (helps() === 'all' && hand.steer > BACK) input.forward = v.foot(plan.brief.special?.speed ?? 0); return; } // on rails: only the gas
     _d.set(0, 0, 1).applyQuaternion(plane.quaternion); const heading = Math.atan2(_d.x, _d.z), help = helps();
     if (help === 'all' && hand.steer > BACK) drive(dt, v, input, kind, k, flat, heading);
     // The aim of what has no eye of its own

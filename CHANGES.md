@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Toybox: The cellar railway
+- **A new place** (`?toybox=railway`, `src/toybox/rooms/rail*.js`): Grandpa's model railway on its table in the cellar. You drive Zuzia the engine (`src/player/vehicles/train.js`): gas, brake, and one key that throws the points with the ring round them. No guns, nothing can be wrecked; a collision costs a few seconds.
+- **Real rails** (`src/sim/rails.js`, pure): sixteen sets of points, two passing loops, six sidings, an outer ring and an old line over a viaduct. Every train takes the way the points give it, the enemies too. A plan of the line is in the corner (Settings → On the screen).
+- **Put the train together:** back up gently to a coal wagon, a sand wagon and a sleeping car, in any order. Coal makes Zuzia faster, the sleeping car makes pursuers drowsy, sand halves the last braking distance.
+- **Keep to the timetable:** three stations in order, while two mice on a handcar try to unhook the last wagon, unless you throw the points behind you and send them to the cheese.
+- **The Late One**, a black express without a driver, runs round the outer ring from the first second. Three phases: he chases you into nothing but sidings and loses a plate in each; he comes at you head-on and has to be sent under the water cranes; then, without brakes, he has to be overtaken, coupled gently and stopped together before the gap in the viaduct. His three plates mend it.
+- In the story it is a side place behind the brick restaurant. A song of its own (`src/audio/railwaySong.js`). `npm run test:toybox-railway`.
+
 ### Toybox raid: the fireflies finish Archimoth
 - Once the third horn has brought him down, the fireflies fall upon him and his health runs out by itself, in about twelve seconds. He no longer attacks, and the player's weapons do nothing to him; there is no last shooting phase.
 

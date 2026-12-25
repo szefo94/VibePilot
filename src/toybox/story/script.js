@@ -171,7 +171,14 @@ export const CHAPTERS = Object.freeze({
         intro: [['teddy', 'worried', 'A restaurant full of people with rings under their eyes. This is what a town looks like without a lullaby.']],
         before: { boss: [['barista', 'angry', 'DOUBLE! TRIPLE! They all want to stay awake, and who makes sure that I may SIT DOWN?']] },
         outro: [['barista', 'glad', 'Closed. What a lovely word. On Christmas Eve I will make the coffee after supper. Decaf.']],
-        clues: { planetarium: 'Look up. That lamp hangs there like a planet, and planets know each other' },
+        clues: { planetarium: 'Look up. That lamp hangs there like a planet, and planets know each other', railway: 'Behind the counter there is a hatch. It smells of coal and jam, and down there something whistles. Always late.' },
+    },
+    railway: {
+        why: { shunt: 'The last train of the evening takes the toys to bed. It stands in three pieces: coal, sand, and the sleeping car', timetable: 'Three platforms full of toys in pyjamas. And two mice who have their eye on the sleeping car', boss: 'He left when the lullaby broke off, and he has been trying to arrive ever since' },
+        intro: [['teddy', 'glad', 'Grandpa\'s railway! Every evening the sleeping car went round once, and then the lamp went off. Look at the clock: it stands.']],
+        before: { boss: [['late', 'angry', 'I leave at eight and arrive at eight! It is STILL eight! So I must only go FASTER!']] },
+        outro: [['late', 'calm', 'I have… stopped. So that is what a station is for. Ladies and gentlemen: all change, and good night.'], ['teddy', 'glad', 'You were not late. You had only never been told that you had arrived. Now sleep, black one.']],
+        clues: { planetarium: 'The old line is whole again. In its tunnel somebody has painted stars, and they are moving' },
     },
     planetarium: {
         draw: ['stars'],

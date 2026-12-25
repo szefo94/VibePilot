@@ -24,6 +24,8 @@ const ICONS = {
     UNLOAD: '<path d="M3 5h11l5 4M19 9v2M19 14v1M17 17h4M3 5v5M4 21h16l-2-4H6z"/>',
     BUCKET: '<path d="M3 5l8 4 3 4M14 9v11h8c-1-5-3-9-8-11zM16 20v2M19 20v2"/>',
     TURBO: '<path d="m4 5 7 7-7 7M12 5l7 7-7 7"/>',
+    POINTS: '<path d="M12 22V13M12 13V3M12 15c0-5 6-4 6-11M8.500 6 12 2.500 15 5.500M5 22h14"/>',
+    WHISTLE: '<path d="M9 21V11h6v10zM9 11l1.500-3h3L15 11M12 6V2M7 6 5 3M17 6l2-3M7 21h10"/>',
     DROP: '<path d="M12 2v7M12 9a3.5 3.5 0 1 1-3.5 3.500M5 19l7 3 7-3"/>',
 };
 ICONS.ROCKET = ICONS.MSL;
