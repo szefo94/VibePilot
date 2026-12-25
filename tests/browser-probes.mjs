@@ -134,6 +134,7 @@ const SETTINGS_AUDIT = [
     { key: 'flightToybox', def: 'arcade', to: 'classic', by: 'select', was: 'arcade', now: 'classic' },  // read only on a Toybox page: tests/arcade-flight.mjs
     { key: 'flightIslands', def: 'classic', to: 'arcade', by: 'select', was: false, now: true },         // player/flightMode.js arcade()
     { key: 'copilot', def: 'off', to: 'arcade', by: 'select', was: null, now: 'arcade' },                 // player/copilot/mode.js copilot(): tests/copilot-browser.mjs
+    { key: 'kids', def: false, to: true, by: 'check', was: false, now: true },                            // game/kids.js kids(): tests/kids-browser.mjs
     { key: 'copilotHelp', def: 'all', to: 'steer', by: 'select', was: 'all', now: 'steer' },
     { key: 'showKeys', def: false, to: true, by: 'check', was: false, now: true },                       // the key list: tests/arcade-flight.mjs
     { key: 'mouseSteering', def: true, to: false, by: 'check', inFlight: true, was: 'block', now: 'none' }, // #steer-cursor while flying
@@ -203,6 +204,7 @@ const AUDIT_PAGE = async () => {
         flightIslands: () => flight.arcade(),
         copilot: () => pilot.copilot(),
         copilotHelp: () => pilot.helps(),
+        kids: () => S.settings.kids,
         showKeys: () => S.settings.showKeys,
         mouseSteering: () => document.getElementById('steer-cursor').style.display,
         invertPitch: pitchSign,
@@ -1309,6 +1311,7 @@ const probes = {
         check(same(before.stored, expected), `storage after every change: ${say(before.stored)}`);
         await page.reload({ waitUntil: 'load' });
         await install();
+        await page.evaluate(async () => { const { goOn } = await import('./src/player/copilot/time.js'); setInterval(goOn, 200); }); // (for kids the first card waits for a key)
         check(await inFlight(), 'no flight after the reload');
         const after = await all();
         check(same(after.settings, expected), `after one reload: ${say(after.settings)}`);

@@ -1,6 +1,7 @@
 /**
  * Named extension points, so optional systems plug in without editing the core loop.
  *   frame       (rawDelta)   every rendered frame, after the scene is drawn (main.js)
+ *   draw        (rawDelta)   just before the scene is drawn: what borrows the renderer goes here (ui/goalModel.js)
  *   step        (dt)         every simulation step (at most one 60 fps frame), after the AI moved (game/simulation.js)
  *   playerDown  ()           the player was shot down or crashed while RULES.respawn is on (game/respawn.js)
  *   feedback    (facts)      a remark is being made: add what you know of where the player is (feedback/window.js; keys: note.js FACTS)

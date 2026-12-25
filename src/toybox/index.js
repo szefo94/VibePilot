@@ -43,6 +43,7 @@ import { offBackGuard, onGameOver } from '../game/session.js';
 import { _gameOverPos } from '../player/camera.js';
 import { firePressed } from '../input.js';
 import { ARCADE_PACE, arcade, mounted } from '../player/flightMode.js';
+import { KID, kids, roomy } from '../game/kids.js';
 import { setBrief } from '../player/copilot/brief.js';
 import { copilot, nextHelp } from '../player/copilot/mode.js';
 import { flyCraft } from '../player/flyCraft.js';
@@ -52,9 +53,11 @@ import { VEHICLES } from '../player/vehicles/index.js';
 import { hideMapPicker } from '../ui/mapPicker.js';
 import { captureBaseline, enterRoom, snapshotWorld } from '../world/bedroom/index.js';
 import { solidWorld } from '../world/solidWorld.js';
+import { byLevel } from './briefs.js';
 import { PLACES, baseOf, keepDraw, lastDraw, placeOf, resultId, saveResult, setPlan } from './catalog.js';
 import { capsOf, drawStages } from './draw.js';
-import { banner, clock, hideHud, pointAt, showResults, updateHud } from './hud.js';
+import { stopped } from '../player/copilot/time.js';
+import { banner, bannerAway, clock, hideHud, pointAt, showResults, updateHud } from './hud.js';
 import { MAPS } from './places.js';
 import { ROOMS } from './rooms.js';
 import { CRASH, LOSS, TOY, score, starLostIn } from './score.js';
@@ -177,7 +180,7 @@ function finishTask(skipped = false) {
 
 function pickUp() {
     for (const t of toys) {
-        if (t.taken || t.at.distanceToSquared(plane.position) > PICK_TOY ** 2) continue;
+        if (t.taken || t.at.distanceToSquared(plane.position) > (PICK_TOY * roomy()) ** 2) continue;
         t.taken = true; run.toys++; scene.remove(t.mesh); t.mesh.material.dispose();
         sparkle(t.at, CYAN, 20); _playCollectCyan(); _playKillConfirm();
         banner(tr`Hidden toy ${run.toys}/${toys.length}`, tr`+${TOY} points`);
@@ -213,7 +216,7 @@ onHook('step', dt => {
     if (run.done) { if (run.ending > 0 && (run.ending -= s) <= 0 && !(run.after = STORY?.search())) end(); return; }
     if (run.lost) { state._graceTimer = GRACE_S; stepLost(s); return; }
     run.times[run.task] += s;
-    run.quickRate = arcade() && !mounted() && !copilot() && !vehicle() ? 1 / ARCADE_PACE - 1 : 0; run.quick[run.task] += s * run.quickRate; // score.js
+    run.quickRate = arcade() && !mounted() && !copilot() && !vehicle() ? 1 / ARCADE_PACE - 1 : 0; if (kids()) run.quickRate -= KID.grace; run.quick[run.task] += s * run.quickRate; // score.js
     ROOM.step?.(dt, s, run);
     if (!fly(s)) return;
     for (const o of over) o.linger?.(dt, s);
@@ -241,6 +244,7 @@ function outlook() {
 }
 onHook('frame', () => {
     if (!stage) return;
+    if (stopped()) bannerAway(); // the card says it, and longer
     toys.forEach((t, i) => { if (!t.taken) bob(t.mesh, t.at.y, run.t + i); });
     if (state.isGameOver || (run.done && !run.after)) return;
     if (run.after) { const { stars } = outlook(), { after } = run; updateHud({ stars, left: null, share: 1, seconds: seconds(), overtime: false, title: after.title, toys: run.toys, count: after.count(), note: after.note() }); pointAt(state._playerDown ? null : after.goal()); return; }
@@ -261,7 +265,7 @@ onHook('feedback', facts => {
 
 /** The mission is over: the results, over the place the plane hangs in. `to`: the place whose hidden way the player has found (the story). */
 function end(to = null) {
-    const r = result(), i = PLACES.indexOf(PLACE), next = PLACES[i + 1] ?? null;
+    const r = result(), places = kids() ? byLevel() : PLACES, next = places[places.indexOf(PLACE) + 1] ?? null;
     const story = STORY?.closing(to), { record } = saveResult(resultId(PLACE, BASE), { ...r, toys: run.toys });
     _gameOverPos.copy(plane.position); state._goOrbitYaw = plane.rotation.y + Math.PI; state._goOrbitPitch = 0.3;
     state.isGameOver = true; state.speed = 0;

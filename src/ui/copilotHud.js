@@ -17,17 +17,21 @@ import { glyph } from '../controls/prompts.js';
 import { tr } from '../core/i18n.js';
 import { camera } from '../core/scene.js';
 import { onHook } from '../game/hooks.js';
+import { kids } from '../game/kids.js';
 import { keys } from '../input.js';
 import { copilot, helps } from '../player/copilot/mode.js';
 import { hand, labelOf, loaded, plan } from '../player/copilot/plan.js';
 import { goOn, stopped } from '../player/copilot/time.js';
 import { vehicle } from '../player/vehicle.js';
 import { state } from '../state.js';
+import { controlLines } from './firstFlightHint.js';
+import { canSay, hush, say } from './readAloud.js';
 
+const met = new Set(); // whose controls a child has been told
 const make = (tag, className, ...kids) => { const el = document.createElement(tag); el.className = className; el.append(...kids); return el; };
 const chip = (className, tag = 'div') => { const key = make('kbd', ''), what = make('span', ''); const el = make(tag, className, key, what); return { el, key, what }; };
 const text = (el, v) => { if (el.textContent !== v) el.textContent = v; };
-const title = make('b', ''), why = make('span', ''), card = make('div', 'cp-card', title, why), big = chip('cp-big'), small = [chip('cp-small'), chip('cp-small'), chip('cp-small')], row = make('div', 'cp-row', ...small.map(c => c.el)), who = make('div', 'cp-who');
+const title = make('b', ''), why = make('span', ''), how = make('ul', 'cp-how'), aloud = Object.assign(make('button', 'cp-say', '🔊'), { type: 'button', tabIndex: -1 }), card = make('div', 'cp-card', title, why, how, aloud), big = chip('cp-big'), small = [chip('cp-small'), chip('cp-small'), chip('cp-small')], row = make('div', 'cp-row', ...small.map(c => c.el)), who = make('div', 'cp-who');
 const hud = Object.assign(make('div', '', card, big.el, row, who), { id: 'copilot-hud', hidden: true }), lock = Object.assign(make('div', '', ...[0, 1, 2, 3].map(() => make('i', ''))), { id: 'copilot-lock', hidden: true });
 card.setAttribute('role', 'status'); card.setAttribute('aria-live', 'polite');
 document.body.append(hud, lock);
@@ -39,6 +43,19 @@ big.el.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') ret
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) big.el.addEventListener(type, release);
 for (const c of small) c.el.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') return; e.preventDefault(); e.stopPropagation(); TAP[c.action]?.(); });
 card.addEventListener('pointerdown', () => goOn());
+const tell = () => say(`${title.textContent}. ${why.textContent}`);
+aloud.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); tell(); }); // (read again, not gone on)
+/** What a child is told about the controls: how to steer and how to shoot, no more (two things at once are the limit at eight). */
+function twoKeys() {
+    if (vehicle()) return controlLines().slice(0, 2);
+    const way = inputMode().kind, stick = { touch: 'Left stick: you steer', pad: 'Left stick: you steer' }[way] ?? `${['pitchUp', 'pitchDown', 'rollLeft', 'rollRight'].map(keyOf).join(' ')}: ${tr('you steer')}`;
+    return [tr(stick), `${way === 'touch' ? tr('GUN') : keyOf('fire')}: ${tr('you shoot')}`];
+}
+/** A new card, for a child: read out, and with a vehicle's first one what its keys do. */
+function forKids() {
+    const id = vehicle()?.id ?? 'plane', lines = met.has(id) ? [] : twoKeys(); met.add(id);
+    how.replaceChildren(...lines.map(line => make('li', '', line))); how.hidden = !lines.length; aloud.setAttribute('aria-label', tr('Read it to me')); aloud.hidden = !canSay(); tell();
+}
 
 /** The name of the key, button or finger that does `action` just now. */
 function keyOf(action) {
@@ -64,11 +81,12 @@ function drawLock() {
 
 onHook('frame', () => {
     const on = copilot(); document.body.classList.toggle('copilot', !!on);
-    hud.hidden = !on || state._playerDown || state.isGameOver || state.awaitingStart || state.isPaused || !plan.brief;
-    if (hud.hidden) { lock.hidden = true; return; }
-    const halt = stopped(), { act } = plan; drawLock();
+    const halt = stopped(), { act } = plan;
+    hud.hidden = (on ? !plan.brief : !halt) || state._playerDown || state.isGameOver || state.awaitingStart || state.isPaused;
+    if (hud.hidden) { lock.hidden = true; document.body.classList.remove('copilot-halt'); return; } drawLock();
     card.hidden = !halt; hud.classList.toggle('halt', !!halt); document.body.classList.toggle('copilot-halt', !!halt);
-    if (halt) { text(title, tr(halt.title)); text(why, tr(halt.why ?? '')); if (was !== halt.title) playUi('open'); } was = halt?.title ?? '';
+    if (halt) { text(title, tr(halt.title)); text(why, tr(halt.why ?? '')); if (was !== halt.title) { playUi('open'); if (kids()) forKids(); else how.hidden = aloud.hidden = true; } } else if (was) hush();
+    was = halt?.title ?? '';
     // The big key
     big.el.hidden = !act && !halt; big.el.classList.toggle('go', !!halt?.ready || (!!act?.ready && act.action !== 'boost')); big.el.classList.toggle('calm', !halt && act?.action === 'boost');
     text(big.key, keyOf('fire')); text(big.what, tr(!act || (halt && act.action === 'boost') ? 'Go on' : act.label)); big.el.classList.toggle('down', !!keys.fire);
@@ -77,5 +95,6 @@ onHook('frame', () => {
     if (!halt && vehicle()?.sticks === 'drive' && plan.foe) list.push(['aim', 'Aim yourself']);
     small.forEach((c, i) => { const it = list[i]; c.el.hidden = !it; if (!it) return; c.action = it[0]; text(c.key, keyOf(it[0])); text(c.what, tr(it[1])); });
     const mine = helps() !== 'all' || hand.steer < 55;
+    who.hidden = !on; if (!on) return;
     text(who, `${tr(on === 'arcade' ? 'Co-pilot: arcade' : 'Co-pilot: normal')} · ${tr(mine ? 'You steer' : hand.aim < 45 && vehicle() ? 'You aim' : 'It steers')}${inputMode().kind === 'kbm' ? ` · ${tr`${keyOf('copilot')} changes it`}` : ''}`);
 });

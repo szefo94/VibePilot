@@ -26,6 +26,7 @@ const DEFAULTS = Object.freeze({
     flightIslands: 'classic',
     copilot: 'off',           // the co-pilot: 'off' or one of COPILOT_MODES (player/copilot/mode.js)
     copilotHelp: 'all',       // how much it does: one of COPILOT_HELP
+    kids: false,              // the game for a child of about eight: few words, no hurry (game/kids.js)
     showKeys: false,          // the full key list stays on the screen in flight (ui/firstFlightHint.js)
     mouseSteering: MOUSE_STEERING,
     invertPitch: false,       // keyboard and mouse pitch (touch presets and gamepad types carry their own invert)

@@ -122,6 +122,9 @@ function follow() {
     if (mode !== kind && (settings.showKeys || !seen(mode))) show(mode);
 }
 
+/** The controls of whatever is flown or driven just now, by the input in use: for the card of ui/copilotHud.js. */
+export const controlLines = () => hintLines(inputMode().kind, context());
+
 /** For probes: is a hint up, for which input mode, and how many flight seconds it has used. */
 export function _hintState() { return { showing: kind !== null, kind, seconds }; }
 

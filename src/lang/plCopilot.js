@@ -6,6 +6,9 @@ export const COPILOT = {
     'This is the moment for it: the same key does it': 'Teraz jest na to pora. Zrobi to ten sam klawisz',
     'The next base': 'Następna baza', 'Free flight': 'Swobodny lot',
     // Key G, the start menu, Settings → Controls
+    'For kids: off': 'Dla dzieci: wyłączone', 'For kids: on': 'Dla dzieci: WŁĄCZONE', 'For children of about eight: few words, no hurry': 'Dla dzieci około 8 lat: mało tekstu, bez pośpiechu', 'For kids: few words, no hurry; single-player': 'Dla dzieci: mało tekstu, bez pośpiechu; tylko gra solo',
+    'Left stick: you steer': 'Lewa gałka: sterujesz', 'you steer': 'sterujesz', 'you shoot': 'strzelasz',
+    'Start here': 'Zacznij tutaj', 'A bit harder': 'Trochę trudniejsze', 'For older ones': 'Dla starszych', 'Read it to me': 'Przeczytaj mi', 'easy': 'łatwe', 'medium': 'średnie', 'hard': 'trudne', 'Fly through them': 'Przeleć przez nie', 'Shoot them down': 'Zestrzel je',
     'Co-pilot: off': 'Drugi pilot: wyłączony', 'Co-pilot: normal': 'Drugi pilot: normalny', 'Co-pilot: arcade': 'Drugi pilot: arcade', 'The co-pilot is for single-player': 'Drugi pilot działa tylko w grze solo',
     'The co-pilot flies its own way': 'Drugi pilot lata po swojemu', 'Easy steering: one key is enough': 'Łatwe sterowanie: wystarczy jeden klawisz',
     'Co-pilot: normal / arcade / off': 'Drugi pilot: normalny / arcade / wył.', '{0} co-pilot': '{0} drugi pilot', '{0}: Arcade/Classic Flight · {1}: Keys · {2}: Co-pilot': '{0}: Arcade/klasyczne · {1}: Klawisze · {2}: Drugi pilot',
