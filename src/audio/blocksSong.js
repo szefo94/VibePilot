@@ -3,7 +3,7 @@
  * the wooden blocks count along, and every fourth bar something falls over. The Scraper gets the same tune in low brass, a storey higher every time.
  */
 const MARCH = 'G4:2 G4:2 C5:4 E5:3 D5:1 C5:4 A4:4 C5:2 A4:2 G4:8 F5:3 E5:1 D5:4 B4:2 C5:2 D5:4 E5:4 C5:4 G4:4 -:4 '
-    + 'G4:2 G4:2 C5:4 E5:3 F5:1 G5:4 A5:4 G5:2 E5:2 F5:8 E5:3 D5:1 C5:4 A4:2 B4:2 D5:4 C5:12 -:4';
+    + 'G4:2 G4:2 C5:4 E5:3 F5:1 G5:4 A5:4 G5:2 E5:2 F5:8 D5:3 C5:1 B4:4 A4:2 B4:2 D5:4 C5:12 -:4';
 
 export const blocks = {
     fly: { bpm: 112, bars: ['C', 'F', 'G', 'C', 'C', 'F', 'G', 'C'], parts: [
