@@ -1124,7 +1124,7 @@ const probes = {
         const pass = check.status === 0 && seen.listed.length >= 90 && seen.fetched.includes('src/main.js') && notListed.length === 0 && notLoaded.length === 0
             && multiplayer.length === 0 && listedTwice.length === 0 && fetchedTwice.length === 0;
         return { check: check.status, said: (check.stdout + check.stderr).trim().split('\n').pop(), listed: seen.listed.length, loaded: loaded.length, notListed, notLoaded, multiplayer, listedTwice, fetchedTwice, pass };
-    }, { query: '' }),
+    }, { query: '', init: () => performance.setResourceTimingBufferSize(2000) }), // browsers keep 250 entries by default, and the game has more files than that
     // POL-02: what the start menu does not show stays off the way to the first frame — the Keyboard rows and the
     // Gamepad fields of Settings → Controls do not exist until Settings is first shown (the start menu's own controls
     // list is there from the load); then they are built once, complete, and stay when Settings closes and opens again.
