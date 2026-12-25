@@ -96,3 +96,8 @@ body.hud-no-stars #toybox-hud:not(.urgent) :is(.tb-row, .tb-keep) { display: non
 body.hud-no-stars:not(.skin) #toybox-hud:not(.urgent) { min-width: 0; background: rgba(38, 24, 12, 0.3); border-color: transparent; }
 body.hud-no-health:not(.hp-matters) #player-stats { display: none; } /* the score has no place here: without the health the box is empty */
 body.hud-no-weapons:not(.touch, .skin) #ammo-hud { bottom: max(14px, env(safe-area-inset-bottom)); } /* no objective line below it */
+
+/* The model railway's plan of the line (rooms/railPlan.js) */
+#rail-plan { position: fixed; right: max(12px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); width: 216px; height: 154px; z-index: 95; pointer-events: none; background: rgba(38, 24, 12, 0.5); border: 1px solid rgba(255, 210, 110, 0.35); border-radius: 12px; }
+body.touch #rail-plan { right: auto; left: max(8px, env(safe-area-inset-left)); width: 151px; height: 108px; }
+body.menu-open #rail-plan, body.hud-no-rails #rail-plan { display: none; }

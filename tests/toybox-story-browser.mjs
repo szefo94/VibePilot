@@ -38,13 +38,13 @@ async function chapter(id) {
     const before = ORDER.slice(0, ORDER.indexOf(id)).filter(k => !ROUTE[k].side), ways = waysOut(id);
     for (const [n, way] of (ways.length ? ways : [null]).entries()) {
         const page = await open(`toybox=${id}&story&autostart`, { at: id, done: before, found: ROUTE[id].side ? [id] : [] });
-        const r = await page.evaluate(way => {
+        const r = await page.evaluate(async way => {
             const { B } = window, { T } = B, F = T.map.arena.floor; B.run(0.5); const said = [...document.querySelectorAll('#story-log p')].length, list = T.list.map(s => s.id ?? s.kind), boss = T.list.at(-1).kind;
             for (let i = 0; i < T.list.length; i++) { T.skip(); B.run(0.2); } B.run(2.2);
             const after = T.run.after, out = { list, boss, said, searching: !!after, over: B.state.isGameOver, lines: [...document.querySelectorAll('#story-log p')].length };
             if (!after) return out;
             B.run(1); out.hums = !!after.heard; out.pointed = !!after.goal(); out.note = after.note(); out.crashes = T.run.crashes;
-            const at = [way.at[0], F + way.at[1], way.at[2]]; if (T.place.id === 'cafe') B.board(null); /* (his last phase does) */ B.put(at); B.stay(at, 4); out.through = B.state.isGameOver; return out;
+            const at = [way.at[0], F + way.at[1], way.at[2]]; if (T.place.id === 'cafe') B.board(null); /* (his last phase does) */ if (T.place.id === 'railway') { const [{ rig }, { keys }] = await Promise.all([import('/src/player/vehicles/train.js'), import('/src/input.js')]); rig.put('v1', 1500); keys.throttleUp = true; B.run(14); keys.throttleUp = false; } /* (it cannot leave its rails) */ else { B.put(at); B.stay(at, 4); } out.through = B.state.isGameOver; return out;
         }, way);
         await page.evaluate(() => { window.__hold = false; }); await wait(300);
         const end = await page.evaluate(() => ({ title: document.querySelector('#toybox-results h2')?.textContent, next: document.querySelector('.tb-next')?.textContent, story: document.querySelector('.tb-story')?.innerText })), kept = await stored(page);

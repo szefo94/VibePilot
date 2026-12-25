@@ -523,7 +523,8 @@ async function aquarium() {
 }
 
 const CHAINS = { bathroom, attic, workshop, kitchen, treehouse, classroom, fort, garden, planetarium, toyshop, lake, deep: () => Promise.all([deep(), glove()]), aquarium, christmas }, only = process.argv.find(a => a.startsWith('--only='))?.slice(7).split(',');
-await Promise.all(Object.entries(CHAINS).filter(([place]) => !only || only.includes(place)).flatMap(([place, chain]) => [...(place === 'christmas' ? [] : [guard(`${place} mission`, mission(place, { classroom: 2, aquarium: 4 }[place] ?? 3))]), guard(`${place} chain`, chain()), ...(['fort', 'garden', 'planetarium', 'toyshop'].includes(place) ? [guard(`${place} craft`, craft(place))] : [])]));
+const jobs = Object.entries(CHAINS).filter(([place]) => !only || only.includes(place)).flatMap(([place, chain]) => [...(place === 'christmas' ? [] : [[`${place} mission`, () => mission(place, { classroom: 2, aquarium: 4 }[place] ?? 3)]]), [`${place} chain`, chain], ...(['fort', 'garden', 'planetarium', 'toyshop'].includes(place) ? [[`${place} craft`, () => craft(place)]] : [])]);
+await Promise.all(Array.from({ length: 4 }, async () => { for (let job; (job = jobs.shift());) await guard(job[0], job[1]()); })); // four at a time, or the pages take too long to load
 check('no page errors', !errors.length, errors.length ? errors.slice(0, 5) : undefined);
 await browser.close();
 console.log(failures ? `${failures} failed` : 'all passed');

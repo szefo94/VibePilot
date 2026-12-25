@@ -31,7 +31,7 @@ const DEFAULTS = Object.freeze({
     invertPitch: false,       // keyboard and mouse pitch (touch presets and gamepad types carry their own invert)
     showReferencePanels: false, // controls / debug / coordinates panels: they cover a third of the screen, so they are asked for
     fullHud: false,           // every panel at once (its key: fullHud); off, only the ones switched on below (ui/screenParts.js)
-    hudRadar: false, hudWeapons: false, hudHealth: false, hudScore: false, hudStars: false, hudTargets: false, hudMotion: false,
+    hudRadar: false, hudWeapons: false, hudHealth: false, hudScore: false, hudStars: false, hudTargets: false, hudMotion: false, hudRails: true,
     difficulty: 'normal',     // key of DIFFICULTY_PRESETS (config.js)
     aceHunt: true,            // Shift+H — hostile aces hunt the player (entities/rival.js)
     freakyMode: false,        // random giant boss events (entities/bosses.js)

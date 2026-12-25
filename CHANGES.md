@@ -2,6 +2,82 @@
 
 ## [Unreleased]
 
+### Toybox: The frozen pond
+- **A new place** (`?toybox=pond`, `src/toybox/rooms/pond*.js`): a winter evening, a hockey match that was to be played, and something large under the ice. You drive Pufek the hovercraft (`src/player/vehicles/hovercraft.js`): he glides and hardly brakes, the arrows let him slip sideways, and his one key is a blower that points backwards. So everything here is done with your back to it. No guns, he cannot be wrecked, nothing can be lost.
+- **Four lanterns** under heaps of snow. Blow them free, and the ice round them is clear: you see who swims there, and he bumps from below now and then.
+- **Three goals** against plush penguins, who guard all together, brace themselves against the wind and take a while to get up. Whoever cannot score has fewer of them before him after a time, and a puck that is stuck is dropped in the middle again.
+- **The Pike,** to be seen from the first second. Three phases: he rams the ice from below, and three boulders are harder than his head · he leaps across the hole, and the blower throws him onto the ice · there is a hook in his mouth: his line twice round the old post, the penguins pull, and he is blown home. In the morning the hole has frozen over.
+- In the story it is a side place under a manhole in the snowed-in estate, on the way to the toy shop. Ice, wind, powder snow and the line are `src/sim/ice.js` (pure); a song of its own (`src/audio/pondSong.js`). `npm run test:toybox-pond`.
+
+### Toybox: Grandma's pastry board
+- **A new place** (`?toybox=pastry`, `src/toybox/rooms/pastry*.js`): a winter evening, a yeast cake, and dough that rises again behind you. You drive Walek the tin road roller: the slower he goes, the flatter it gets; with his full weight on he rolls it thin in one go, without it he is fast and pushes. Flour behind him keeps the dough down.
+- **Three stages:** the whole cake thin, before the blisters in it burst · six cutters: from thin dough come gingerbread men who stand and help, a fat one runs away until you roll over him · **Zakwas**, three days by the warm stove.
+- **Zakwas in three phases:** pushed into the frost under the window (knock the spoon out of its handle) · rolled flat he falls into two, and flour and gingerbread men keep the two apart · both flat under the largest cutter, then the peg that holds its string. He becomes a gingerbread man as big as a door, and is proud of it.
+- Nothing can be lost here. In the story it is a side place behind the tiled stove in the kitchen, on the way to the tree house. The dough is `src/sim/dough.js`; a song of its own (`src/audio/pastrySong.js`). `npm run test:toybox-pastry`.
+### Toybox: The block corner
+- **A new place** (`?toybox=blocks`, `src/toybox/rooms/blocks*.js`): a town of building blocks in a nursery school that has to go back into its chest before Monday. You drive Burzymir the wrecking crane (`src/player/vehicles/wrecker.js`): hold the key and a second rope pulls the steel ball back, let go and it swings; another key takes the brake off, and the ball drops straight through a roof. The arrows turn the boom and wind the rope. No guns, he cannot be wrecked, nothing can be lost.
+- **Houses that really come down** (`src/sim/blocks.js`, pure): every block is one of its own. The harder the ball comes, the bigger the hole; what hangs on nothing falls, a storey with too much on it gives way, what leans out topples and strikes its neighbour. The rubble tumbles, lies about, and is pushed aside by the tracks.
+- **Three condemned houses,** and Granny's cottage in between, which is to stay: hit it, and it puts itself together again while you wait.
+- **Two chimneys** do not break, they fall over whole: across the river they make a bridge. One that falls the wrong way gets up again.
+- **The Scraper** stands in the middle from the first second. Three phases: his storeys hang on keystones behind lit windows; he falls flat upon you, and then his back is up; he builds himself up taller than ever out of all that lies about, and sways, until a blow the way he is swaying lays him down.
+- In the story it is a side place under the classroom. A song of its own (`src/audio/blocksSong.js`). `npm run test:toybox-blocks`.
+
+### Toybox: The birthday table
+- **A new place** (`?toybox=birthday`, `src/toybox/rooms/birthday*.js`): the party was a week ago, and nobody has cut the cake. You command Corporal Button's squad of eight tin soldiers and a catapult made of a teaspoon (`src/player/vehicles/squad.js`). One ring on the table says where the catapult throws sugar and where the squad is sent: green, a throw is worth it; blue, there is work for the men. A third key puts the shields up. Nobody is hurt: whoever falls over gets up again.
+- **Men and catapult need each other** (`src/sim/squad.js`, pure): the more men stand at the catapult, the sooner it is wound up, so sending them away has a price.
+- **Three men at first:** two are fetched from a pile of biscuits with sugar, three from under a glass by lifting it, and all eight push over a bar of chocolate, the bridge over the spilt juice.
+- **The wall of wafers:** two towers squirt cream, jelly bears jump over the wall, and at the end five men pull the bolt out of the gate. The one stage that can be lost, when all eight lie down at once.
+- **Marshal Marzipan** guards the cake from the first second. Three phases: five candles on a turning cake; a glass cover the squad pulls up by its ribbon while the catapult throws under it; a cocktail stick for a lance, which sticks in the table while the squad winds ribbon round him. Then he is the last thing the catapult throws.
+- In the story it is a side place behind the rug, up the corner of a tablecloth. A song of its own (`src/audio/birthdaySong.js`). `npm run test:toybox-birthday`.
+
+### Toybox: The tenement yard
+- **A new place** (`?toybox=yard`, `src/toybox/rooms/yard*.js`): five in the morning, six bins, seven rats, and a sack nobody has taken out since Christmas. You drive Stefa the garbage truck (`src/player/vehicles/bintruck.js`): her arm empties what stands beside her by itself, and presses it into a cube. The arrows turn the launcher, one key shoots the cube, one brings another to the front. No guns, she cannot be wrecked, nothing can be lost.
+- **Three kinds of cubes** (`src/sim/cubes.js`, pure): paper flies far and high, metal short and hard, peel stinks and draws rats. The last one loaded flies first, six fit on the roof. A ring on the ground, in the colour of the cube, shows where it comes down.
+- **Six bins:** three stand there, one is on a balcony (paper), one behind a padlock (metal), one under a fat rat (peel). When a kind has run out the caretaker brings another bin, and a full roof makes room for the cube that is needed.
+- **Rats on skateboards** hang on at the back and pull cubes out. Two sharp turns throw them off, peel lures them away, and their three skateboards make yellow cubes.
+- **The Sack** sits on his skip from the first second. Three phases: peel on his knot, and the rats gnaw the string through; untied he draws in everything, the truck too, until three yellow cubes stop up his open mouth; he bursts, and three small bags have to go into the right containers.
+- In the story it is a side place behind the toy shop, on the way to the attic. A song of its own (`src/audio/yardSong.js`). `npm run test:toybox-yard`.
+
+### Toybox: The scrapyard
+- **A new place** (`?toybox=scrap`, `src/toybox/rooms/scrap*.js`): the gate opens at three hundred kilos, and in the yard there are only two hundred. The rest walks about on two legs. You drive Gustaw the crane (`src/player/vehicles/crane.js`): the arrows turn the boom and wind the rope, one key switches the magnet on and off, one is the horn. No guns, he cannot be wrecked, nothing can be lost.
+- **A load that swings** (`src/sim/crane.js`, pure): what hangs on the rope lags behind and swings through, and what is let go in a swing flies on. A ring on the ground shows where it would come down now, green where it belongs.
+- **Two hundred kilos:** a cooker, a fridge and a bath onto the scale. The press gets its current.
+- **Three hedgehogs of nails** come to the magnet by themselves and wriggle on it. Each leaves the press as a cube, a counterweight on the crane's back: the load swings less, and the tug at the end is easier.
+- **Klamot** sleeps against the tyres from the first second. Three phases: he charges behind the bonnet of a car until he is stuck in a stack of tyres and the magnet pulls it off him; he throws spare parts, and runs after his own arms to screw them on again unless they are in the press first; he pulls out a magnet of his own, and whoever lets go when he leans back farthest makes him fall in. What comes out goes onto the scale.
+- In the story it is a side place behind the church fair. A song of its own (`src/audio/scrapSong.js`). `npm run test:toybox-scrap`.
+
+### Toybox: The scout camp
+- **A new place** (`?toybox=camp`, `src/toybox/rooms/camp*.js`): everybody is asleep, nobody has put out the campfire, and it has got up. You drive Florian the fire engine (`src/player/vehicles/firetruck.js`): the arrows move the water cannon, one key pours, one raises the ladder. The glass drum on his back shows how much water is left. No guns, and he cannot be wrecked.
+- **Fire that creeps** (`src/sim/grassFire.js`, pure): it spreads through dry grass, faster down the wind, and does not cross wet grass. What has burnt or is wet stays so.
+- **Three campfires** left burning, and a tank that holds enough for two: refill at the jetty.
+- **The dry grass:** sparks hop towards five tents and set the meadow on fire. The only stage that can be lost: when all five have burnt it begins again, and only this stage.
+- **The Bonfiend** dances in the glade from the first second. Three phases: he runs from woodpile to woodpile and grows, but chokes on wet wood; he climbs the watchtower and throws burning branches until water gets him from the top of the ladder; what is left is small and must NOT be put out, but herded into the stone circle with water behind it. Every tent that still stands sends a scout with a bucket.
+- In the story it is a side place on the lake, on the way to the church tower. A song of its own (`src/audio/campSong.js`). `npm run test:toybox-camp`.
+
+### Toybox: The dig behind the shed
+- **A new place** (`?toybox=fossil`, `src/toybox/rooms/fossil*.js`): a dig-out-a-dinosaur kit, forgotten in the garden all summer. You drive Hela the excavator (`src/player/vehicles/excavator.js`): left and right turn her cab, up and down put the bucket out and in, one key digs or tips out. No guns, nothing can be wrecked, nothing can be lost.
+- **Earth and water** (`src/sim/snow.js`, `src/sim/water.js`, pure): what the bucket takes out of the ground lies where it is tipped out; water runs downhill, stands level and stops where a ditch is too shallow. The mesh that draws loose stuff is shared with the snow (`heapMesh.js`), and so are things thrown in an arc (`lobs.js`).
+- **Water to the plaster:** dig a ditch from the rain barrel. Flags turn green where it is deep enough; where the water arrives the plaster gets soft.
+- **The funnels:** three ant lions sit on a bone each. Too near, and the sand takes you down. Fill the funnel, and he leaves, offended.
+- **The Gypsosaur** looks out of his plaster from the first second. Three phases: tear it off slab by slab (the soft ones need one scrape, the hard ones three; a heap of earth stops his tail); he runs round and hops over holes, unless the horn calls him; then he sits in one, and wants his three bones back while he keeps still.
+- In the story it is a side place behind the playground, on the way to the tree house. A song of its own (`src/audio/fossilSong.js`). `npm run test:toybox-fossil`.
+
+### Toybox: The snowed-in estate
+- **A new place** (`?toybox=snow`, `src/toybox/rooms/snow*.js`): the first morning of the winter holidays among blocks of flats. You drive Bruno the snow plough (`src/player/vehicles/plough.js`): one key lowers and raises the blade, the arrows set it to the left, straight ahead or to the right, the horn brings snow down from a roof. No guns, nothing can be wrecked, nothing can be lost.
+- **Snow that stays** (`src/sim/snow.js`, pure): a field of heights. The blade moves it, nothing vanishes, heaps settle, and every stage begins with what the one before has left behind.
+- **To the gritter:** dig out Salty; from then on she follows and grits what is clear. Clear her way to the salt store.
+- **The snowball fight:** five snowmen behind their fences. A red ring shows where a ball will land. Bury them up to the hat, or take away the snow they make their balls of.
+- **Mister Drift** stands on the roundabout from the first second. Three phases: he rolls round, grows on snow and shrinks on bare road; his middle throws a hail of snowballs, against which one pushes a wall of snow ahead, and buries him with it; his head runs down the sledging hill and needs banks of snow in three bends, like a bobsleigh run, to get to the school, where the children put him together and give him the broom.
+- In the story it is a side place behind the blanket fort. A song of its own (`src/audio/snowSong.js`). `npm run test:toybox-snow`.
+
+### Toybox: The cellar railway
+- **A new place** (`?toybox=railway`, `src/toybox/rooms/rail*.js`): Grandpa's model railway on its table in the cellar. You drive Zuzia the engine (`src/player/vehicles/train.js`): gas, brake, and one key that throws the points with the ring round them. No guns, nothing can be wrecked; a collision costs a few seconds.
+- **Real rails** (`src/sim/rails.js`, pure): sixteen sets of points, two passing loops, six sidings, an outer ring and an old line over a viaduct. Every train takes the way the points give it, the enemies too. A plan of the line is in the corner (Settings → On the screen).
+- **Put the train together:** back up gently to a coal wagon, a sand wagon and a sleeping car, in any order. Coal makes Zuzia faster, the sleeping car makes pursuers drowsy, sand halves the last braking distance.
+- **Keep to the timetable:** three stations in order, while two mice on a handcar try to unhook the last wagon, unless you throw the points behind you and send them to the cheese.
+- **The Late One**, a black express without a driver, runs round the outer ring from the first second. Three phases: he chases you into nothing but sidings and loses a plate in each; he comes at you head-on and has to be sent under the water cranes; then, without brakes, he has to be overtaken, coupled gently and stopped together before the gap in the viaduct. His three plates mend it.
+- In the story it is a side place behind the brick restaurant. A song of its own (`src/audio/railwaySong.js`). `npm run test:toybox-railway`.
+
 ### Toybox raid: the fireflies finish Archimoth
 - Once the third horn has brought him down, the fireflies fall upon him and his health runs out by itself, in about twelve seconds. He no longer attacks, and the player's weapons do nothing to him; there is no last shooting phase.
 

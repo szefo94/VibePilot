@@ -5,11 +5,13 @@
  *   furnish(ways)   ways: route.js waysOut(place) with a `door`: { kind, at: [x, y above the floor, z], ry, glow }
  *       hole    an arched mouse hole in a wall · pit: a hole in the ground · slit: light under a door · whirl: water going round
  *       leak    floorboards broken through, with water shining and bubbling up from below
+ *       smoke   a raft with a lantern on it, and a thread of smoke going up from it
+ *       cloth   the corner of a tablecloth hanging down from above, with confetti under it and warm light behind it
  *       screen  a small television showing a game that nobody plays
  */
 import { groundLevel } from '../../config.js';
 import { scene } from '../../core/scene.js';
-import { RING, emit } from '../../effects/particles.js';
+import { PUFF, RING, emit } from '../../effects/particles.js';
 import { cushion } from '../../world/roomKit.js';
 import { ball, cyl, p } from '../models.js';
 import { smooth as kit } from '../rooms/spaceKit.js';
@@ -33,6 +35,17 @@ const KINDS = {
     },
     slit(glow) { const g = new THREE.Group(), strip = glowing(new THREE.PlaneGeometry(210, 9), glow, 0.95), floor = glowing(new THREE.PlaneGeometry(210, 60).rotateX(-Math.PI / 2), glow, 0.22); strip.position.set(0, 5, 1); floor.position.set(0, 1.2, 31); g.add(strip, floor); return g; },
     whirl(glow) { const g = new THREE.Group(); for (let i = 0; i < 5; i++) { const r = glowing(new THREE.RingGeometry(8 + i * 9, 12.5 + i * 9, 40, 1, i * 1.3, 4.6).rotateX(-Math.PI / 2), glow, 0.95 - i * 0.12); r.position.y = 1 + i * 0.7; r.onBeforeRender = () => { r.rotation.y = performance.now() / (260 + i * 160); }; g.add(r); } return g; },
+    smoke(glow) {
+        const g = new THREE.Group(), light = glowing(new THREE.CircleGeometry(46, 32).rotateX(-Math.PI / 2), glow, 0.35), flame = glowing(new THREE.SphereGeometry(7, 14, 10), glow, 0.95); light.renderOrder = flame.renderOrder = 2; light.position.y = 1; flame.position.y = 26; flame.scale.y = 1.5;
+        g.add(light, flame, smooth('raft', () => [...Array.from({ length: 6 }, (_, i) => p(cyl(6, 6, 74, 12), [0x7a5538, 0x8a6040, 0x6a4a32][i % 3], (i - 2.5) * 12, 4, 0, { rx: Math.PI / 2 })), ...[-24, 24].map(z => p(cushion(76, 4, 6, 1), 0xc8a878, 0, 10, z)), p(cyl(10, 11, 5, 16), 0x3a3440, 0, 14, 0), p(cyl(11, 9, 5, 16), 0x3a3440, 0, 40, 0), ...[0, 1, 2, 3].map(k => p(cyl(1, 1, 24, 6), 0x3a3440, Math.sin(k * 1.57) * 9, 27, Math.cos(k * 1.57) * 9))]));
+        let next = 0; light.onBeforeRender = () => { const t = performance.now() / 1000; flame.scale.set(1 + 0.1 * Math.sin(t * 7), 1.5 + 0.2 * Math.sin(t * 11), 1); g.rotation.z = 0.03 * Math.sin(t * 0.9); if (t > next) { next = t + 0.35; emit(PUFF, g.position.x, g.position.y + 48, g.position.z, { vx: 4, vy: 26, life: 4, s0: 4, s1: 18, color: [0.62, 0.56, 0.56], a: 0.35 }); } }; return g;
+    },
+    cloth(glow) {
+        const g = new THREE.Group(), n = 16, m = 12, pos = [], col = [], ix = [], W = 78, H = 210; for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) { const v = j / m, u = i / n * 2 - 1, fold = Math.sin(u * 9 + v) * 5 * (0.4 + v), low = 12 + Math.abs(u) * 92, s = 0.8 + 0.2 * Math.cos(u * 9 + v), red = v > 0.86 && v < 0.94; pos.push(u * W * (1 - 0.1 * v), H - (H - low) * v, 9 + fold); col.push(...(red ? [0.62, 0.05, 0.04] : (i >> 1) + (j >> 1) & 1 ? [0.9, 0.84, 0.74] : [0.5, 0.66, 0.7]).map(k => k * s)); if (i < n && j < m) { const a = j * (n + 1) + i; ix.push(a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2); } }
+        const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(ix); geo.computeVertexNormals(); const sheet = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide })); sheet.castShadow = true; sheet.userData.noHit = true;
+        const back = glowing(new THREE.PlaneGeometry(190, 190), glow, 0.28), floor = glowing(new THREE.CircleGeometry(52, 32).rotateX(-Math.PI / 2), glow, 0.4); back.position.set(0, 95, 1); floor.position.set(0, 1.2, 40);
+        g.add(sheet, back, floor, smooth('tabletop', () => [p(cushion(182, 9, 34, 2), WOOD, 0, H + 3, 10), ...[-60, 60].map(x => p(cushion(8, 34, 8, 2), 0x6a4630, x, H - 16, 4))]), smooth('confetti', () => [...Array.from({ length: 46 }, (_, i) => { const a = i * 2.4, r = 8 + i * 1.7; return p(cushion(5, 0.8, 4, 0.3), [0xd23f3a, 0x3a6fc0, 0x3f9a5c, 0xe8b440, 0xf08aa8][i % 5], Math.sin(a) * r, 1.4, 44 + Math.abs(Math.cos(a)) * r, { ry: i }); }), p(cushion(9, 8, 9, 1.4), 0xffffff, 30, 4, 52), p(cushion(9, 8, 9, 1.4), 0xffffff, 40, 4, 62, { ry: 0.6 })])); return g;
+    },
     screen(glow) {
         const g = new THREE.Group(), pic = glowing(new THREE.PlaneGeometry(58, 40), glow, 0.95); pic.position.set(0, 46, 17.4);
         g.add(pic, smooth('tv', () => [p(cushion(76, 58, 32, 5), 0x3a3440, 0, 46, 0), p(cushion(50, 12, 28, 3), 0x5a4a3a, 0, 9, 0), p(cyl(3, 3, 4, 14), 0xffc040, 34, 34, 16.6, { rx: Math.PI / 2 }), p(cushion(26, 6, 14, 3), 0xc8ccd4, -8, 3, 40), p(ball(1.8, 8), 0xd83a4a, -2, 7, 40), p(ball(1.8, 8), 0x3a8ad8, -14, 7, 40)]));

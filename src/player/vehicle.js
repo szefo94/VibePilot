@@ -22,11 +22,13 @@
  *   place(position, heading)    put down somewhere, at rest. The plane stands there already; turrets and speeds are its own
  *   fly(dt, input)              one simulated step: write plane.position and plane.quaternion. player/drive.js has the input
  *   sticks = 'drive'            what the keys and sticks mean (player/drive.js): 'drive' | 'dive' | 'hover'
+ *   flat                        'hover' without a height: it never leaves the ground (ui/touch.js)
  *   aim(origin, dir) = nose     where its gun points; `sight` above asks this
  *   muzzle(out) = origin        where a shot is seen to leave
  *   contact(solids, dt, now) = bump and slide     instead of drive.js's own way with walls (sim/solids.js)
  *   bumped(speed, hit)          it ran into something at that speed (the default contact only)
  *   touch(airUnit) → true       it has dealt with this toy it ran into; else both are shoved apart and it costs a little health
+ *   rails, foot(speed) → gas    it cannot be steered (the co-pilot: copilot/steer.js), and how to press the gas for a speed
  *   camera(dt, camera)          writes camera.position and turns it; else `chase`: { back, up, ahead, ease } behind the aim
  *   use(action) → true          the action is its own affair; false: the plane's weapon fires, from its sight
  *   ammo: { gun, missile, bomb, flare: { max, reload } }     of the plane's weapons it uses; reload in frames

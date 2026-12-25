@@ -120,6 +120,7 @@ const SETTINGS_AUDIT = [
     { key: 'radarRange', def: 'normal', to: 'far', by: 'select', was: 'normal', now: 'far' },            // what ui/minimap.js reads at every redraw
     { key: 'promptStyle', def: 'auto', to: 'nintendo', by: 'select', was: 'xbox', now: 'nintendo' },     // controls/inputMode.js promptStyleNow()
     // On the screen — is the panel displayed (ui/screenParts.js); the whole of it: tests/screen-parts-browser.mjs
+    { key: 'hudRails', def: true, to: false, by: 'check', was: true, now: false },
     { key: 'hudRadar', def: false, to: true, by: 'check', was: false, now: true },
     { key: 'hudHealth', def: false, to: true, by: 'check', was: false, now: true },
     { key: 'hudWeapons', def: false, to: true, by: 'check', was: false, now: true },
@@ -195,6 +196,7 @@ const AUDIT_PAGE = async () => {
         radarRange: () => S.settings.radarRange,
         promptStyle: () => mode.promptStyleNow(),
         ...Object.fromEntries(['hudRadar', 'hudHealth', 'hudWeapons', 'hudStars', 'hudScore', 'hudTargets', 'hudMotion'].map(key => [key, () => !document.body.classList.contains(key.replace('hud', 'hud-no-').toLowerCase())])),
+        hudRails: () => (S.settings.fullHud ? S.settings.hudRails : !document.body.classList.contains('hud-no-rails')), // (on from the start; "show everything", audited too, would hide that it is off)
         fullHud: () => S.settings.fullHud,
         showReferencePanels: () => getComputedStyle(document.getElementById('instructions')).display !== 'none',
         flightToybox: () => S.settings.flightToybox,
@@ -1122,7 +1124,7 @@ const probes = {
         const pass = check.status === 0 && seen.listed.length >= 90 && seen.fetched.includes('src/main.js') && notListed.length === 0 && notLoaded.length === 0
             && multiplayer.length === 0 && listedTwice.length === 0 && fetchedTwice.length === 0;
         return { check: check.status, said: (check.stdout + check.stderr).trim().split('\n').pop(), listed: seen.listed.length, loaded: loaded.length, notListed, notLoaded, multiplayer, listedTwice, fetchedTwice, pass };
-    }, { query: '' }),
+    }, { query: '', init: () => performance.setResourceTimingBufferSize(2000) }), // browsers keep 250 entries by default, and the game has more files than that
     // POL-02: what the start menu does not show stays off the way to the first frame — the Keyboard rows and the
     // Gamepad fields of Settings → Controls do not exist until Settings is first shown (the start menu's own controls
     // list is there from the load); then they are built once, complete, and stay when Settings closes and opens again.
@@ -1513,7 +1515,7 @@ const probes = {
         });
         const shown = () => page.evaluate(() => !document.getElementById('settings-dialog').hidden);
         const fits = f => f.firstScreen && f.open.sound && f.open.game && !f.open.display && !f.open.screen && f.folded <= 0 && f.unfolded <= 0 && f.lost.length === 0
-            && f.settings === 31 && f.fields >= 28 && f.headers.length === 5 && f.headers.every(h => h >= 40) && f.done;
+            && f.settings === 32 && f.fields >= 28 && f.headers.length === 5 && f.headers.every(h => h >= 40) && f.done;
 
         await worldReady(page);
         await openSettings();
