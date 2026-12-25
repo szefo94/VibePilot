@@ -17,7 +17,7 @@ export const MOUNT = Object.freeze({
     neck: 0.5,       // how far off its own way the head can look
     claws: 0.72,     // up to this steepness (sine) a wall is pushed off
     shots: 60,       // frames between two shots of the gun: one a second
-    shot: 3, heavy: 6,              // the damage of one: two for a common enemy; and to the big ones (combat/collision.js)
+    shot: 3, heavy: 8,              // the damage of one: two for a common enemy; and to the big ones (combat/collision.js)
     pace: 6.2, rest: 3.0,           // wingbeats, radians per second: hard and at rest
 });
 let numbers = null, from = null, head = null;

@@ -58,7 +58,7 @@ check('a brush with the ground is pushed off, at a cost', !r.brush.down && r.bru
 check('head-on into it is a crash', r.crash.down, r.crash);
 check('a stick half way over leans it half way, and no automatic throttle brakes it', about(r.stick, 31.5, 3) && r.auto.join() === '0,0', [r.stick, r.auto]);
 check('the arcade / classic setting changes nothing', about(r.either, 0.7), r.either);
-check('one shot a second, and two of them for a common enemy of 60', r.shots.n === 5 && r.shots.damage === 3 && r.shots.heavy === 6, r.shots);
+check('one shot a second, and two of them for a common enemy of 60', r.shots.n === 5 && r.shots.damage === 3 && r.shots.heavy === 8, r.shots);
 check('its weapons go by their own names', Object.values(r.names).join() === 'ACID,BOULDER,SPEAR,SHRIEK', r.names);
 await browser.close(); server.kill();
 console.log(failures ? `${failures} failed` : 'all passed');
