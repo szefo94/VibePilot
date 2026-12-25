@@ -47,7 +47,7 @@ check('everything said in the story is in Polish', said.length > 250 && said.eve
 // --- The ways out: in the open, and to be reached from where the player starts ---
 for (const id of ORDER) {
     const map = await mapOf(id), { arena } = map, S = createSolids(arena), { max } = arena.room, edge = arena.edge, F = arena.floor, last = drawStages(map, PLACES.find(p => p.id === id).steps, { want: CHAPTERS[id].draw ?? [] }).at(-1);
-    const craft = last.vehicle === undefined ? map.vehicle ?? 'jet' : last.vehicle ?? 'jet', STEP = 18, r = craft === 'heli' ? 12 : craft === 'tank' ? 13 : 9, farm = ['tractor', 'combine', 'loader', 'train', 'plough', 'excavator', 'firetruck', 'crane', 'bintruck', 'roller', 'wrecker', 'squad'].includes(craft), ground = craft === 'tank' || craft === 'boat' || farm;
+    const craft = last.vehicle === undefined ? map.vehicle ?? 'jet' : last.vehicle ?? 'jet', STEP = 18, r = craft === 'heli' ? 12 : craft === 'tank' ? 13 : 9, farm = ['tractor', 'combine', 'loader', 'train', 'plough', 'excavator', 'firetruck', 'crane', 'bintruck', 'roller', 'hovercraft', 'wrecker', 'squad'].includes(craft), ground = craft === 'tank' || craft === 'boat' || farm;
     const wide = [edge ? edge.x : max[0] - 10, edge ? edge.z : max[2] - 10], top = edge ? F + edge.top : max[1] - 12;
     const free = (x, y, z) => Math.abs(x) <= wide[0] && Math.abs(z) <= wide[1] && y < top && (craft === 'boat' ? find(x, z).e < -20 : y > F + 8 && S.hit(x, y, z, r, 0) === 0);
     const start = (craft === 'boat' ? map.starts.at(-1) : id === 'raid' ? STARTS[2][0] : map.starts[0]), y0 = craft === 'tank' || farm ? F + 16 : start[1], seen = new Set(), key = (i, j, k) => `${i},${j},${k}`, queue = [[0, 0, 0]], left = new Map(waysOut(id).map(w => [w.to, w]));

@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Toybox: The frozen pond
+- **A new place** (`?toybox=pond`, `src/toybox/rooms/pond*.js`): a winter evening, a hockey match that was to be played, and something large under the ice. You drive Pufek the hovercraft (`src/player/vehicles/hovercraft.js`): he glides and hardly brakes, the arrows let him slip sideways, and his one key is a blower that points backwards. So everything here is done with your back to it. No guns, he cannot be wrecked, nothing can be lost.
+- **Four lanterns** under heaps of snow. Blow them free, and the ice round them is clear: you see who swims there, and he bumps from below now and then.
+- **Three goals** against plush penguins, who guard all together, brace themselves against the wind and take a while to get up. Whoever cannot score has fewer of them before him after a time, and a puck that is stuck is dropped in the middle again.
+- **The Pike,** to be seen from the first second. Three phases: he rams the ice from below, and three boulders are harder than his head · he leaps across the hole, and the blower throws him onto the ice · there is a hook in his mouth: his line twice round the old post, the penguins pull, and he is blown home. In the morning the hole has frozen over.
+- In the story it is a side place under a manhole in the snowed-in estate, on the way to the toy shop. Ice, wind, powder snow and the line are `src/sim/ice.js` (pure); a song of its own (`src/audio/pondSong.js`). `npm run test:toybox-pond`.
+
 ### Toybox: Grandma's pastry board
 - **A new place** (`?toybox=pastry`, `src/toybox/rooms/pastry*.js`): a winter evening, a yeast cake, and dough that rises again behind you. You drive Walek the tin road roller: the slower he goes, the flatter it gets; with his full weight on he rolls it thin in one go, without it he is fast and pushes. Flour behind him keeps the dough down.
 - **Three stages:** the whole cake thin, before the blisters in it burst · six cutters: from thin dough come gingerbread men who stand and help, a fat one runs away until you roll over him · **Zakwas**, three days by the warm stove.

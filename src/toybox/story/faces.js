@@ -219,6 +219,14 @@ face('drift', [96, 0.2, 520, 980], (c, p) => { // three balls, a hat too small, 
     });
     blob(c, [[20, 84], [50, 93], [80, 84], [82, 95], [50, 104], [18, 95]], '#d23a32'); poly(c, [[60, 96], [72, 94], [76, 122], [62, 122]], '#b82c26'); for (let i = 0; i < 2; i++) line(c, [[63 + i, 104 + i * 9], [74 + i, 103 + i * 9]], '#ffffff', 2.6);
 }, 0.12);
+face('pike', [84, 0.24, 420, 760], (c, p) => { // green water, a duck's bill full of teeth, and an old hook in the corner of it
+    c.fillStyle = '#1f5a74'; c.fillRect(-4, -4, 108, 124); for (let i = 0; i < 12; i++) { const y = 118 - (p.t * 14 + i * 27) % 124; c.globalAlpha = 0.5; oval(c, (i * 31 + Math.sin(p.t + i) * 4) % 102, y, 1.4 + i % 3, 1.4 + i % 3, '#bfe8f4'); c.globalAlpha = 1; } blob(c, [[14, 122], [22, 74], [50, 58], [78, 74], [86, 122]], '#4c6b30');
+    turned(c, p, 0.8, () => {
+        blob(c, [[20, 58], [24, 24], [50, 12], [76, 24], [80, 58], [70, 76], [30, 76]], '#56762f'); blob(c, [[28, 34], [50, 18], [72, 34], [66, 52], [34, 52]], '#6d8f3c'); for (const [x, y] of [[26, 48], [32, 60], [74, 48], [68, 60], [44, 24], [58, 25]]) oval(c, x, y, 3, 2, '#d8e08a');
+        eyes(c, p, { x: 17, y: 34, r: 8, white: '#fffbe6', iris: '#c8861a', brow: '#2f4a1c', thick: 5.4, ring: 0 }); const o = 5 + 9 * (p.open ?? 0); blob(c, [[20, 66 + o], [50, 60 + o], [80, 66 + o], [74, 82 + o], [50, 88 + o], [26, 82 + o]], '#f0eac0'); blob(c, [[24, 64], [76, 64], [73, 68 + o], [50, 71 + o], [27, 68 + o]], '#7a2f34'); for (let i = 0; i < 9; i++) poly(c, [[27 + i * 5.4, 70 + o], [31.6 + i * 5.4, 70 + o], [29.3 + i * 5.4, 62 + o]], '#ffffff'); blob(c, [[17, 60], [50, 47], [83, 60], [78, 67], [50, 63], [22, 67]], '#7d9f48'); for (const s of SIDES) oval(c, 50 + s * 5, 55, 1.6, 2.2, '#2f4a1c');
+        line(c, [[80, 58], [84, 68], [82, 76], [76, 76], [75, 71]], '#d9ae5a', 3); line(c, [[80, 58], [92, 40], [104, 34]], '#f4ecd8', 1.4);
+    });
+}, 0.08);
 face('marzipan', [128, 0.2, 520, 1250], (c, p) => { // almond paste, half a biscuit for a hat, a moustache of chocolate, three medals
     chest(c, '#d84a5a', '#b83040', '#7a1c2a'); for (const s of SIDES) { oval(c, 50 + s * 38, 95, 13, 6, '#e8b440', '#8a5a18'); for (let i = -2; i < 3; i++) line(c, [[50 + s * 38 + i * 4.4, 97], [50 + s * 38 + i * 5, 107]], '#e8b440', 2); } line(c, [[24, 90], [74, 118]], '#4a78c8', 6); for (const [i, k] of ['#e8b440', '#f49a2a', '#58b46a'].entries()) { line(c, [[66 + i * 9, 94], [66 + i * 9, 100]], '#fbf7ee', 4); oval(c, 66 + i * 9, 104, 4, 4, k, '#6a4418'); }
     turned(c, p, 1, () => {

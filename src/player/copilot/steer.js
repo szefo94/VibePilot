@@ -74,7 +74,8 @@ export function steer(dt, v, input) {
     if (!plan.brief || state._playerDown) return;
     if (v.rails) { if (helps() === 'all' && hand.steer > BACK) input.forward = v.foot(plan.brief.special?.speed ?? 0); return; } // on rails: only the gas
     _d.set(0, 0, 1).applyQuaternion(plane.quaternion); const heading = Math.atan2(_d.x, _d.z), help = helps();
-    if (help === 'all' && hand.steer > BACK) drive(dt, v, input, kind, k, flat, heading);
+    const { helm } = plan.brief.special ?? {}; // what glides is steered by whoever knows it (toybox/hints/pond.js): { forward, turn, strafe }
+    if (help === 'all' && hand.steer > BACK) { if (helm) Object.assign(input, helm); else drive(dt, v, input, kind, k, flat, heading); }
     if (help === 'all' && hand.aim > 45 && plan.brief.special?.side !== undefined) v.set?.(plan.brief.special.side); // a blade that can be set (vehicles/plough.js)
     if (hand.aim > 45 && plan.brief.special?.cube) v.choose?.(plan.brief.special.cube); // a rack with something to choose from (vehicles/bintruck.js)
     if (hand.aim > 45 && plan.brief.special?.arm) v.aimAt?.(plan.brief.special.arm); // an arm with a bucket (vehicles/excavator.js), however much help there is

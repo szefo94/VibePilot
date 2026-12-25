@@ -22,6 +22,7 @@
  *   place(position, heading)    put down somewhere, at rest. The plane stands there already; turrets and speeds are its own
  *   fly(dt, input)              one simulated step: write plane.position and plane.quaternion. player/drive.js has the input
  *   sticks = 'drive'            what the keys and sticks mean (player/drive.js): 'drive' | 'dive' | 'hover'
+ *   flat                        'hover' without a height: it never leaves the ground (ui/touch.js)
  *   aim(origin, dir) = nose     where its gun points; `sight` above asks this
  *   muzzle(out) = origin        where a shot is seen to leave
  *   contact(solids, dt, now) = bump and slide     instead of drive.js's own way with walls (sim/solids.js)

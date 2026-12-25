@@ -25,6 +25,7 @@
  *                  bintruck     the same, and the drag aims the launcher
  *                  wrecker      the same as the crane
  *                  helicopter   left stick ahead, back and turn · right stick climb, sink and bank
+ *                  hovercraft   left stick ahead, back and turn · right stick slips sideways · the big button blows for as long as it is held
  *                  submarine    left stick turns, rises and dives · a lever that stays where it is put is the engine
  *   buttons      places: controls/touchLayouts.js · pictures: ui/touchIcons.js. Each shows its rounds and, empty, its reload.
  *                A thumb that holds GUN may slide on to BOOST or BRAKE: the gun goes on firing until the thumb is lifted
@@ -535,7 +536,7 @@ function applyPreset() {
     if (v) { // the left thumb is W A S D, the right one the arrows
         const [up, down] = v.sticks === 'dive' ? ['UP', 'DOWN'] : ['FWD', 'BACK'];
         setWheel(wheels.left, { label: v.sticks === 'dive' ? 'Stick: rise and dive, turn' : 'Stick: ahead and back, turn', up, down, side: 'TURN' });
-        if (v.sticks === 'hover') setWheel(wheels.right, { label: 'Right stick: climb and sink, bank', up: 'UP', down: 'DOWN', side: 'BANK' });
+        if (v.sticks === 'hover') setWheel(wheels.right, v.flat ? { label: 'Right stick: slip sideways', side: 'BANK' } : { label: 'Right stick: climb and sink, bank', up: 'UP', down: 'DOWN', side: 'BANK' });
         else setWheel(wheels.right, { off: true });
         return;
     }

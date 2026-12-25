@@ -8,6 +8,7 @@ export const VEHICLES = {
     combine: () => import('./farm.js').then(m => ({ default: m.combine })),
     loader: () => import('./farm.js').then(m => ({ default: m.loader })),
     plough: () => import('./plough.js').then(m => ({ default: m.snowPlough })),
+    hovercraft: () => import('./hovercraft.js').then(m => ({ default: m.pufek })),
     firetruck: () => import('./firetruck.js').then(m => ({ default: m.florianFiretruck })),
     crane: () => import('./crane.js').then(m => ({ default: m.gustawCrane })),
     squad: () => import('./squad.js').then(m => ({ default: m.buttonSquad })),

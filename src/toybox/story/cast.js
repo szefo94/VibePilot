@@ -27,6 +27,7 @@ export const CAST = Object.freeze({
     globe: who('globe', 'THE GLOBE', 'The classroom', '#8ac8ff'),
     barista: who('barista', 'THE BARISTA', 'The brick restaurant', '#ffc890'),
     drift: who('drift', 'MISTER DRIFT', 'The snowed-in estate', '#bfe4ff'),
+    pike: who('pike', 'THE PIKE', 'The frozen pond', '#b8d480'),
     bonfiend: who('bonfiend', 'THE BONFIEND', 'The scout camp', '#ffb060'),
     zakwas: who('zakwas', 'ZAKWAS', 'Grandma\'s pastry board', '#f0d898'),
     marzipan: who('marzipan', 'MARSHAL MARZIPAN', 'The birthday table', '#ff8fa6'),

@@ -34,6 +34,7 @@ export const PLACES = Object.freeze([
     { id: 'field', icon: '🚜', name: 'Grandpa\'s field', hint: 'No guns: a plough, a combine and a horn', steps: ['Plough the strip', 'Bring in the wheat', 'Out of the mud', 'Pull up the Turnip'] },
     { id: 'railway', icon: '🚂', name: 'The cellar railway', hint: 'By train, with one key for the points', steps: ['Put the train together', 'Keep to the timetable', 'Help the Late One stop'] },
     { id: 'snow', icon: '❄️', name: 'The snowed-in estate', hint: 'A plough, and snow that stays where you push it', steps: ['Dig out the gritter', 'Win the snowball fight', 'Help Mister Drift home'] },
+    { id: 'pond', icon: '🐟', name: 'The frozen pond', hint: 'A hovercraft that never stops where it should', steps: ['Blow four lanterns free', 'Score three goals', 'Find out what ails the pike'] },
     { id: 'camp', icon: '🚒', name: 'The scout camp', hint: 'A fire engine, and fire that creeps through the grass', steps: ['Put out three campfires', 'Save the tents', 'Calm the Bonfiend'] },
     { id: 'scrap', icon: '🧲', name: 'The scrapyard', hint: 'A crane, a magnet, and a load that swings', steps: ['Put two hundred kilos on the scale', 'Press the nail hedgehogs', 'Weigh Klamot'] },
     { id: 'birthday', icon: '🎂', name: 'The birthday table', hint: 'Tin soldiers, a catapult and a cake with a guard', steps: ['Gather the squad', 'Storm the wafer wall', 'Put the Marshal to bed'] },

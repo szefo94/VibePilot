@@ -1144,6 +1144,7 @@ button[data-empty] .tc-rounds { color: #ffb02e; }
 .tc-wheel.tc-small { width: calc(110px * var(--tc-scale, 1)); height: calc(110px * var(--tc-scale, 1)); }
 .tc-small .tc-knob { width: calc(46px * var(--tc-scale, 1)); height: calc(46px * var(--tc-scale, 1)); margin: calc(-23px * var(--tc-scale, 1)) 0 0 calc(-23px * var(--tc-scale, 1)); }
 #touch-controls[data-vehicle="heli"] .tc-right { width: calc(132px * var(--tc-scale, 1)); height: calc(132px * var(--tc-scale, 1)); }
+#touch-controls[data-vehicle="hovercraft"] .tc-right { width: calc(120px * var(--tc-scale, 1)); height: calc(120px * var(--tc-scale, 1)); }
 #touch-controls:not([data-preset="pro"]) [data-activate="tilt"] { display: none; }
 /* Menus own the screen; the overlay only shows while flying */
 body.menu-open #touch-controls .tc-wheel, body.menu-open #touch-controls .tc-weapons, body.menu-open #touch-controls .tc-zone, body.menu-open #touch-controls .tc-look { display: none; }

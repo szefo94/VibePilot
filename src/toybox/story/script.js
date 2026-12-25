@@ -247,7 +247,14 @@ export const CHAPTERS = Object.freeze({
         intro: [['teddy', 'worried', 'Look, the holidays! And not one track in the snow. All those children are lying awake up there, and nobody dares to go out.']],
         before: { boss: [['drift', 'angry', 'Everybody drives round me! Round and round! If I am BIG enough, somebody will have to stop!']] },
         outro: [['drift', 'glad', 'So this is what it looks like from here. I can see the door they come out of. And I have a broom!'], ['teddy', 'calm', 'He was never too big, you know. He was only standing in the wrong place.']],
-        clues: { toyshop: 'The kiosk is open already. In its window there is a poster for a toy shop, and it is lit from behind' },
+        clues: { toyshop: 'The kiosk is open already. In its window there is a poster for a toy shop, and it is lit from behind', pond: 'At the edge of the estate somebody has lifted a manhole cover. It is icy down there, and someone is blowing a referee\'s whistle' },
+    },
+    pond: {
+        why: { lanterns: 'There was to be a match tonight. But the lanterns have snowed under, and nobody plays in the dark. Not with a thing like that below', match: 'Nobody has called them in for supper, so they are playing on. Three goals, and then they will listen', boss: 'He never bothered anybody, all those years. Something must have happened to him' },
+        intro: [['teddy', 'worried', 'The pond behind the estate. We came here every winter. Drive carefully, one does not stop where one wants to. And do not look down.']],
+        before: { boss: [['pike', 'angry', 'QUIET up there! Skating, scraping, SHOUTING! My whole head hurts, and nobody asks why!']] },
+        outro: [['pike', 'glad', 'Eleven winters. And one evening with penguins was enough. I can shut my mouth again. I had forgotten how lovely that is.'], ['teddy', 'calm', 'Whoever is always cross mostly has something that hurts. One only has to look closely.']],
+        clues: { toyshop: 'Behind the reeds the ice has melted into a round hole, and out of it comes pink light and the jingle of a till' },
     },
     toyshop: {
         why: { express: 'December, and closed. Three neon signs, and each wakes a part of the shop. The last one wakes somebody else', robots: 'Three robots, still in their boxes. Set them free: you will need their hands', boss: 'The key is in there, right at the bottom, under all the plush' },
