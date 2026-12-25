@@ -13,7 +13,7 @@ import { onHook } from '../game/hooks.js';
 
 export const PARTS = Object.freeze({
     hudRadar: 'hud-no-radar', hudWeapons: 'hud-no-weapons', hudHealth: 'hud-no-health', hudScore: 'hud-no-score',
-    hudStars: 'hud-no-stars', hudTargets: 'hud-no-targets', hudMotion: 'hud-no-motion',
+    hudStars: 'hud-no-stars', hudTargets: 'hud-no-targets', hudMotion: 'hud-no-motion', hudRails: 'hud-no-rails',
 });
 export const partShown = key => settings.fullHud || settings[key];
 

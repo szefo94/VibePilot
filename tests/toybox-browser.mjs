@@ -244,8 +244,12 @@ async function layout(tag, context, place) {
 const phone = { viewport: { width: 800, height: 360 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
 const guard = (name, job) => job.catch(e => check(name, false, String(e.message ?? e).slice(0, 400)));
 const only = process.argv.find(a => a.startsWith('--only='))?.slice(7).split(','); // --only=menu,room   just these parts
-const parts = { menu, crashes, switches, weapons, hose: gardenHose, ...Object.fromEntries(PLACES.map(({ id }) => [id, () => mission(id)])) };
-await Promise.all(Object.entries(parts).filter(([name]) => !only || only.includes(name)).map(([name, part]) => guard(name, part())));
+// the machines without guns are driven by their own suites (tests/toybox-<place>-browser.mjs): the pilots here cannot
+const MACHINES = ['railway', 'snow', 'fossil', 'camp', 'scrap', 'yard', 'birthday', 'blocks', 'pastry', 'pond'];
+const parts = { menu, crashes, switches, weapons, hose: gardenHose, ...Object.fromEntries(PLACES.filter(({ id }) => !MACHINES.includes(id)).map(({ id }) => [id, () => mission(id)])) };
+// four pages at a time: with every place opened at once each of them took longer than Playwright waits
+const queue = Object.entries(parts).filter(([name]) => !only || only.includes(name));
+await Promise.all(Array.from({ length: 4 }, async () => { for (let next; (next = queue.shift());) await guard(next[0], next[1]()); }));
 const layouts = { desktop: () => layout('desktop', { viewport: { width: 1280, height: 720 } }, 'room'), phone: () => layout('phone', phone, 'sandbox') };
 await Promise.all(Object.entries(layouts).filter(([name]) => !only || only.includes(name)).map(([name, part]) => guard(name, part())));
 check('no page errors', !errors.length, errors.length ? errors.slice(0, 5) : undefined);

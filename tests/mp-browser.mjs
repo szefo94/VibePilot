@@ -280,7 +280,10 @@ try {
         check('tdmWorldUnchangedByKeepOut', mp.debugRoom('tdm:probe')?.world.hash === fixtureHash && rules.keepOut === 0 && rules.hostileFire === true,
             { room: mp.debugRoom('tdm:probe')?.world.hash, fixture: fixtureHash, rules });
     }
-    check('tdmGuestSeesBots', b.bots.bots.length >= 8 && b.bots.bots.every(x => x.proxy === (x.team !== b.team)) && !b.bots.hosting, b.bots.bots);
+    // a bot that has just gone down is out of the list until it is back a few seconds later: look when all eight are up
+    await until(B, async () => (await import('./src/mp/bots.js')).botStats().bots.length >= 8, undefined, 20000);
+    const guest = (await stats(B)).bots;
+    check('tdmGuestSeesBots', guest.bots.length >= 8 && guest.bots.every(x => x.proxy === (x.team !== b.team)) && !guest.hosting, guest.bots);
     // D-15: the bots' bullets are the server's; every browser draws them from SNAP.sh as tracers (not from the firing flag)
     const drew = await until(A, async () => (await import('./src/mp/bots.js')).botStats().shotsDrawn > 0, undefined, 60000);
     const fx = await A.evaluate(async () => { const s = (await import('./src/mp/bots.js')).botStats(); return { shotsDrawn: s.shotsDrawn, tracers: s.tracers, firingFlag: s.bots.some(x => x.firing) }; });

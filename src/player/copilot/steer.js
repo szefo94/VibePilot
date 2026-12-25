@@ -72,8 +72,13 @@ export function steer(dt, v, input) {
     const own = v.ownAim; _eye.copy(p).y += kind.eye;
     think(dt, { eye: _eye, nose: _nose, from: own == null ? null : prefer.set(Math.sin(own), 0, Math.cos(own)), aside: v.id !== 'sub', reach: kind.reach, lead: kind.lead ?? 1.8, lob: kind.lob, search: kind.search, still: plan.brief?.boss && kind.lob });
     if (!plan.brief || state._playerDown) return;
+    if (v.rails) { if (helps() === 'all' && hand.steer > BACK) input.forward = v.foot(plan.brief.special?.speed ?? 0); return; } // on rails: only the gas
     _d.set(0, 0, 1).applyQuaternion(plane.quaternion); const heading = Math.atan2(_d.x, _d.z), help = helps();
-    if (help === 'all' && hand.steer > BACK) drive(dt, v, input, kind, k, flat, heading);
+    const { helm } = plan.brief.special ?? {}; // what glides is steered by whoever knows it (toybox/hints/pond.js): { forward, turn, strafe }
+    if (help === 'all' && hand.steer > BACK) { if (helm) Object.assign(input, helm); else drive(dt, v, input, kind, k, flat, heading); }
+    if (help === 'all' && hand.aim > 45 && plan.brief.special?.side !== undefined) v.set?.(plan.brief.special.side); // a blade that can be set (vehicles/plough.js)
+    if (hand.aim > 45 && plan.brief.special?.cube) v.choose?.(plan.brief.special.cube); // a rack with something to choose from (vehicles/bintruck.js)
+    if (hand.aim > 45 && plan.brief.special?.arm) v.aimAt?.(plan.brief.special.arm); // an arm with a bucket (vehicles/excavator.js), however much help there is
     // The aim of what has no eye of its own
     if (v.id === 'tank' || v.sticks === 'hover' || hand.aim < 45) return;
     if (plan.foe && plan.at.distanceTo(_eye) < kind.reach * 1.2 && (v.sticks !== 'dive' || plan.seen && (help === 'all' ? hand.steer > BACK : hand.steer > 10 && _nose.angleTo(_d.subVectors(plan.at, _eye)) < 0.5))) point(input, plan.at, 0.12, dt);
@@ -104,6 +109,7 @@ function drive(dt, v, input, kind, k, flat, heading) {
         if (Math.hypot(_d.x, _d.z) < 14) input.turn *= 0.3;
         input.forward = Math.max(0, Math.cos(off)) ** 2 * quick * clamp(0.25 + leg / 60, 0.3, 1); return;
     }
+    if (plan.brief.special?.rear && leg < 90 && Math.abs(off) > 1.9) { input.turn = clamp(-wrap(off + Math.PI) * 2.4, -1, 1); input.forward = -clamp(0.35 + leg / 70, 0.4, 1); return; } // a short way back, for whoever has a boom of one length
     // Backwards when that is shorter, forwards else; on the spot round a corner
     input.turn = clamp(-off * 2.4, -1, 1);
     const straight = v.id === 'tank' ? clamp((Math.cos(off) - 0.5) * 2, 0, 1) : clamp(Math.cos(off), 0.3, 1);

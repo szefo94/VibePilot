@@ -202,6 +202,83 @@ face('barista', [94, 0.2, 560, 1350], (c, p) => {
     for (const x of [30, 70]) for (let i = 0; i < 3; i++) { c.globalAlpha = 0.3; oval(c, x + Math.sin(p.t * 2 + i) * 5, 10 - ((p.t * 16 + i * 10) % 26), 6 + i, 4 + i, '#ffffff'); } c.globalAlpha = 1; plate(c, 14, 14, 72, 100, 10, grad(c, 14, 14, 86, 112, '#e8ecf0', '#a8b0ba', '#5a626c'), '#3a4048'); plate(c, 10, 8, 80, 12, 4, '#8a5a34');
     turned(c, p, 0.4, () => { for (const s of SIDES) { oval(c, 50 + s * 18, 40, 12.4, 12.4, '#3a4048'); } eyes(c, p, { x: 18, y: 40, r: 10, white: '#fff6dc', iris: '#5a2a0c', brow: '#3a4048', thick: 4, ring: 0.2 }); for (const s of SIDES) line(c, [[50 + s * 18, 40], [50 + s * 18 + Math.cos(p.t * 2 + s) * 7, 40 + Math.sin(p.t * 2) * 7]], '#d83a2a', 1.4); plate(c, 26, 62, 48, 13 + p.open * 6, 5, '#1c1410'); for (let i = 0; i < 6; i++) plate(c, 29 + i * 7.4, 62, 5, 5, 1, '#d8dce0'); blob(c, [[32, 60], [50, 57], [68, 60], [74, 56], [66, 66], [50, 62], [34, 66], [26, 56]], '#3a2010'); line(c, [[50, 78 + p.open * 6], [50, 96]], '#5a2a0c', 3); plate(c, 40, 94, 20, 14, 5, '#ffffff'); });
 }, 0.1);
+face('late', [62, 0.06, 420, 900], (c, p) => {
+    c.fillStyle = '#1c1a24'; c.fillRect(-4, -4, 108, 124); plate(c, 40, -6, 20, 22, 3, '#2a2c38', '#0a0a10'); for (let i = 0; i < 4; i++) { c.globalAlpha = 0.32; oval(c, 50 + Math.sin(p.t * 1.6 + i) * 9 + i * 5, 4 - ((p.t * 15 + i * 9) % 30), 9 + i * 2, 6 + i, '#8a8c98'); } c.globalAlpha = 1;
+    turned(c, p, 0.5, () => {
+        oval(c, 50, 56, 43, 43, '#12141c'); oval(c, 50, 56, 38, 38, grad(c, 16, 18, 84, 94, '#5a70c8', '#34489a', '#161e4a')); for (let i = 0; i < 12; i++) oval(c, 50 + Math.cos(i * 0.524) * 40.500, 56 + Math.sin(i * 0.524) * 40.500, 1.7, 1.7, '#c8a050');
+        eyes(c, p, { x: 15, y: 48, r: 8, iris: '#141a3a', brow: '#0c0e18', thick: 4.6, ring: 0.4 }); oval(c, 50, 60, 4.4, 4, '#2a3a86'); mouth(c, p, { y: 73, w: 13 }); shine(c, [[24, 36], [40, 23], [44, 27], [28, 42]], 0.3);
+    });
+    oval(c, 50, 104, 9, 9, '#c8a050'); oval(c, 50, 104, 6.500, 6.500, '#fff0b8'); for (const s of SIDES) poly(c, [[50 + s * 14, 100], [50 + s * 50, 100], [50 + s * 50, 108], [50 + s * 14, 106]], '#8a1f1c');
+}, 0.14);
+face('drift', [96, 0.2, 520, 980], (c, p) => { // three balls, a hat too small, and a scarf somebody gave up for him
+    c.fillStyle = '#7fb2dc'; c.fillRect(-4, -4, 108, 124); for (let i = 0; i < 22; i++) oval(c, (i * 37 + Math.sin(p.t + i) * 5) % 104, (i * 23 + p.t * 16) % 122, 1.7, 1.7, '#ffffff'); oval(c, 50, 122, 46, 34, '#dbe8f6'); oval(c, 46, 118, 40, 28, '#f4f9ff');
+    turned(c, p, 0.8, () => {
+        oval(c, 50, 55, 35, 33, '#cfe0f2'); oval(c, 48, 53, 32.5, 30.5, '#f6faff'); for (const s of SIDES) { c.globalAlpha = 0.5; oval(c, 50 + s * 23, 64, 6.4, 4.4, '#ff9aa6'); c.globalAlpha = 1; }
+        eyes(c, p, { x: 13, y: 47, r: 5.6, white: '#23242c', iris: '#0c0c12', brow: '#7a5236', thick: 4.4, ring: 0 }); mouth(c, p, { y: 74, w: 11 }); poly(c, [[45, 54], [55, 55], [51 + p.look * 2, 70]], '#f08a30'); for (let i = 0; i < 3; i++) line(c, [[47 + i, 57 + i * 3.4], [52, 58 + i * 3.4]], '#c8661a', 1);
+        blob(c, [[24, 30], [30, 12], [50, 5], [70, 12], [76, 30], [50, 24]], '#2f7fc0'); blob(c, [[21, 32], [50, 22], [79, 32], [77, 39], [50, 29], [23, 39]], '#ffffff'); oval(c, 50, 3, 7, 7, '#ffffff');
+    });
+    blob(c, [[20, 84], [50, 93], [80, 84], [82, 95], [50, 104], [18, 95]], '#d23a32'); poly(c, [[60, 96], [72, 94], [76, 122], [62, 122]], '#b82c26'); for (let i = 0; i < 2; i++) line(c, [[63 + i, 104 + i * 9], [74 + i, 103 + i * 9]], '#ffffff', 2.6);
+}, 0.12);
+face('pike', [84, 0.24, 420, 760], (c, p) => { // green water, a duck's bill full of teeth, and an old hook in the corner of it
+    c.fillStyle = '#1f5a74'; c.fillRect(-4, -4, 108, 124); for (let i = 0; i < 12; i++) { const y = 118 - (p.t * 14 + i * 27) % 124; c.globalAlpha = 0.5; oval(c, (i * 31 + Math.sin(p.t + i) * 4) % 102, y, 1.4 + i % 3, 1.4 + i % 3, '#bfe8f4'); c.globalAlpha = 1; } blob(c, [[14, 122], [22, 74], [50, 58], [78, 74], [86, 122]], '#4c6b30');
+    turned(c, p, 0.8, () => {
+        blob(c, [[20, 58], [24, 24], [50, 12], [76, 24], [80, 58], [70, 76], [30, 76]], '#56762f'); blob(c, [[28, 34], [50, 18], [72, 34], [66, 52], [34, 52]], '#6d8f3c'); for (const [x, y] of [[26, 48], [32, 60], [74, 48], [68, 60], [44, 24], [58, 25]]) oval(c, x, y, 3, 2, '#d8e08a');
+        eyes(c, p, { x: 17, y: 34, r: 8, white: '#fffbe6', iris: '#c8861a', brow: '#2f4a1c', thick: 5.4, ring: 0 }); const o = 5 + 9 * (p.open ?? 0); blob(c, [[20, 66 + o], [50, 60 + o], [80, 66 + o], [74, 82 + o], [50, 88 + o], [26, 82 + o]], '#f0eac0'); blob(c, [[24, 64], [76, 64], [73, 68 + o], [50, 71 + o], [27, 68 + o]], '#7a2f34'); for (let i = 0; i < 9; i++) poly(c, [[27 + i * 5.4, 70 + o], [31.6 + i * 5.4, 70 + o], [29.3 + i * 5.4, 62 + o]], '#ffffff'); blob(c, [[17, 60], [50, 47], [83, 60], [78, 67], [50, 63], [22, 67]], '#7d9f48'); for (const s of SIDES) oval(c, 50 + s * 5, 55, 1.6, 2.2, '#2f4a1c');
+        line(c, [[80, 58], [84, 68], [82, 76], [76, 76], [75, 71]], '#d9ae5a', 3); line(c, [[80, 58], [92, 40], [104, 34]], '#f4ecd8', 1.4);
+    });
+}, 0.08);
+face('marzipan', [128, 0.2, 520, 1250], (c, p) => { // almond paste, half a biscuit for a hat, a moustache of chocolate, three medals
+    chest(c, '#d84a5a', '#b83040', '#7a1c2a'); for (const s of SIDES) { oval(c, 50 + s * 38, 95, 13, 6, '#e8b440', '#8a5a18'); for (let i = -2; i < 3; i++) line(c, [[50 + s * 38 + i * 4.4, 97], [50 + s * 38 + i * 5, 107]], '#e8b440', 2); } line(c, [[24, 90], [74, 118]], '#4a78c8', 6); for (const [i, k] of ['#e8b440', '#f49a2a', '#58b46a'].entries()) { line(c, [[66 + i * 9, 94], [66 + i * 9, 100]], '#fbf7ee', 4); oval(c, 66 + i * 9, 104, 4, 4, k, '#6a4418'); }
+    turned(c, p, 1, () => {
+        for (const s of SIDES) oval(c, 50 + s * 26, 54, 5.4, 7, '#ecc894'); oval(c, 50, 54, 26, 27, grad(c, 26, 28, 76, 84, '#fbeecb', '#f0d6a0', '#c89a5c')); for (const s of SIDES) { c.globalAlpha = 0.5; oval(c, 50 + s * 16, 63, 6.4, 4.4, '#f08a86'); c.globalAlpha = 1; }
+        eyes(c, p, { x: 10.5, y: 48, r: 5.8, iris: '#3a2418', brow: '#7a4a28', thick: 3.6, ring: 0.42 }); mouth(c, p, { y: 73, w: 7 }); oval(c, 50, 58, 5.4, 4.8, '#eeae8c'); for (const s of SIDES) blob(c, [[50, 65], [50 + s * 10, 64], [50 + s * 20, 68], [50 + s * 27, 58 - p.m.smile], [50 + s * 24, 71], [50 + s * 12, 73]], '#5a3220', '#341a10', 1);
+        c.beginPath(); c.moveTo(12, 34); c.bezierCurveTo(14, -4, 86, -4, 88, 34); c.bezierCurveTo(70, 26, 30, 26, 12, 34); c.fillStyle = '#6a3c24'; c.fill(); c.strokeStyle = '#e8b440'; c.lineWidth = 2.6; c.stroke(); for (let i = 0; i < 7; i++) oval(c, 24 + i * 8.6, 16 + Math.abs(i - 3) * 2.6, 1.3, 1.3, '#3a1e12'); oval(c, 50, 17, 6.4, 6.4, '#d23f3a', '#fbf7ee'); oval(c, 50, 17, 2.4, 2.4, '#fbf7ee');
+    });
+}, 0.06);
+face('sack', [82, 0.24, 360, 900], (c, p) => { // black plastic full of dents, tied up on top, a bauble that nobody took off him
+    const g = c.createLinearGradient(0, 0, 0, 116); g.addColorStop(0, '#f0b8a0'); g.addColorStop(1, '#7a6a80'); c.fillStyle = g; c.fillRect(-4, -4, 108, 124); for (let i = 0; i < 4; i++) plate(c, 4 + i * 26, 8 + (i % 2) * 6, 13, 20, 2, i === 2 ? '#ffd98a' : '#6a7a98', '#f4ead4');
+    turned(c, p, 1, () => {
+        poly(c, [[2, 74], [16, 44], [24, 78]], '#3f7a48'); poly(c, [[-4, 90], [12, 58], [24, 92]], '#4a8a54'); for (const [x, y, q] of [[9, 66, '#e0453a'], [15, 80, '#f6c12a']]) oval(c, x, y, 3.4, 3.4, q); blob(c, [[36, 2], [44, 9], [50, 1], [58, 9], [66, 3], [60, 22], [42, 22]], '#3a4250');
+        blob(c, [[44, 20], [58, 20], [76, 34], [90, 62], [92, 96], [84, 122], [16, 122], [8, 96], [12, 62], [28, 34]], grad(c, 14, 20, 88, 120, '#5a6678', '#353d4b', '#1f242e')); shine(c, [[24, 50], [34, 36], [38, 38], [29, 56]], 0.3); shine(c, [[82, 70], [86, 90], [83, 100], [80, 80]], 0.18); for (const [a, b, d] of [[[46, 24], [38, 36], [24, 44]], [[56, 24], [64, 36], [80, 46]], [[30, 100], [40, 106], [56, 104]]]) curve(c, a, b, d, '#1c2028', 1.6);
+        for (let i = 0; i < 3; i++) line(c, [[41, 16 + i * 3], [61, 15 + i * 3]], i % 2 ? '#b0804a' : '#e0b470', 2.8); curve(c, [58, 18], [72, 14], [70, 28], '#e0b470', 2.4);
+        eyes(c, p, { x: 14.5, y: 60, r: 9.6, iris: '#2a2430', brow: '#14171d', thick: 5.4, ring: 0 }); mouth(c, p, { y: 86, w: 15, dark: '#0c0c12', lip: '#14171d', teeth: '#f4ead4' });
+    });
+}, 0.1);
+face('scraper', [88, 0.18, 400, 1000], (c, p) => { // a head like the top of a tower: a cornice, lit windows, an aerial with a red lamp, and eyes that have not been shut for weeks
+    const g = c.createLinearGradient(0, 0, 0, 116); g.addColorStop(0, '#f6d28a'); g.addColorStop(1, '#58ab5a'); c.fillStyle = g; c.fillRect(-4, -4, 108, 124); plate(c, 2, 62, 16, 60, 1, '#58ab5a', '#3c7a40'); plate(c, 84, 50, 18, 72, 1, '#8a5aa6', '#5c3a72');
+    ['#e2493c', '#f6c23a', '#3f84cc', '#f08a35'].forEach((q, i) => plate(c, 16 + i * 17, 94, 17, 28, 2, q, '#3a3040'));
+    turned(c, p, 1, () => {
+        line(c, [[50, 18], [50, 4]], '#aeb8c2', 2.6); oval(c, 50, 4, 3.4, 3.4, '#ff5a4a'); plate(c, 38, 12, 24, 10, 2, '#5a6fb0', '#2f3d70'); plate(c, 28, 18, 44, 12, 2, '#44568e', '#2f3d70'); plate(c, 16, 32, 68, 60, 4, grad(c, 16, 32, 84, 92, '#7088d0', '#5a6fb0', '#3c4c84'), '#2a3560'); plate(c, 12, 27, 76, 9, 3, '#fff3dc', '#b8a480'); plate(c, 12, 88, 76, 9, 3, '#fff3dc', '#b8a480');
+        for (const s of SIDES) for (let i = 0; i < 2; i++) plate(c, 50 + s * 30 - 2.6, 42 + i * 18, 5.2, 11, 1, '#ffe08a', '#2a3560'); for (const s of SIDES) { oval(c, 50 + s * 13.4, 54, 12, 12, '#33406c'); curve(c, [50 + s * 5, 68], [50 + s * 13, 72], [50 + s * 21, 67], '#8f7ab0', 2.6); }
+        eyes(c, p, { x: 13.4, y: 54, r: 9.4, iris: '#2a2430', brow: '#1f2848', thick: 5.6, ring: 0 }); const o = p.open * 6; plate(c, 34, 76 - p.m.smile, 32, 6 + o, 2, '#22283f', '#fff3dc'); for (let i = 1; i < 5; i++) line(c, [[34 + i * 6.4, 77 - p.m.smile], [34 + i * 6.4, 81 + o - p.m.smile]], '#fff3dc', 1.6);
+    });
+}, 0.08);
+face('klamot', [92, 0.3, 430, 1150], (c, p) => { // a boiler for a head, a headlamp and a hubcap for eyes, a radiator grille for a mouth
+    const g = c.createLinearGradient(0, 0, 0, 116); g.addColorStop(0, '#e8b480'); g.addColorStop(1, '#6a5648'); c.fillStyle = g; c.fillRect(-4, -4, 108, 124); for (let i = 0; i < 3; i++) { oval(c, 12 + i * 5, 112 - i * 11, 17, 8, '#2a2828'); oval(c, 12 + i * 5, 110 - i * 11, 8, 3, '#484444'); }
+    plate(c, 14, 92, 72, 40, 6, '#c8542e', '#6a2a18'); plate(c, 40, 82, 20, 14, 3, '#7a7f86', '#4a4e54');
+    turned(c, p, 1, () => {
+        line(c, [[66, 22], [72, 6]], '#7a7f86', 5); oval(c, 73, 5, 6, 3, '#4a4e54'); plate(c, 22, 20, 56, 66, 14, grad(c, 22, 20, 78, 86, '#8fb0a8', '#6a8f88', '#466660'), '#344c48'); for (const [x, y] of [[28, 26], [72, 26], [28, 80], [72, 80]]) oval(c, x, y, 1.9, 1.9, '#c8d4d0'); blob(c, [[60, 64], [74, 60], [76, 74], [66, 78]], '#a8583a');
+        for (const s of SIDES) { oval(c, 50 + s * 13, 46, 11.6, 11.6, s < 0 ? '#c8ccd0' : '#e8a040'); oval(c, 50 + s * 13, 46, 9.4, 9.4, '#33302e'); }
+        eyes(c, p, { x: 13, y: 46, r: 8.2, iris: '#3a2418', brow: '#3a3a3e', thick: 4.8, ring: 0 }); const o = p.open * 6; plate(c, 33, 66 - p.m.smile, 34, 9 + o, 3, '#22201f', '#aeb4b8'); for (let i = 1; i < 6; i++) line(c, [[33 + i * 5.7, 67 - p.m.smile], [33 + i * 5.7, 74 + o - p.m.smile]], '#aeb4b8', 1.6);
+    });
+}, 0.12);
+face('bonfiend', [105, 0.35, 520, 1300], (c, p) => { // tongues of fire for hair, soot for eyebrows, logs round his neck
+    const g = c.createLinearGradient(0, 0, 0, 116); g.addColorStop(0, '#1c2450'); g.addColorStop(1, '#4a2a3a'); c.fillStyle = g; c.fillRect(-4, -4, 108, 124); c.globalAlpha = 0.35; oval(c, 50, 60, 54, 56, '#ff7a20'); c.globalAlpha = 1; for (let i = 0; i < 9; i++) oval(c, (i * 41 + 7) % 100, 110 - (i * 23 + p.t * 22) % 116, 1.2, 1.2, '#ffc060');
+    turned(c, p, 1, () => {
+        const lick = (x, top, w, color, k) => { const s = Math.sin(p.t * 5 + k) * 4; blob(c, [[x - w, 84], [x - w * 0.9, 52], [x - w * 0.3 + s, (top + 52) / 2], [x + s * 1.6, top], [x + w * 0.4 + s, (top + 52) / 2], [x + w * 0.9, 52], [x + w, 84]], color); };
+        lick(24, 20, 15, '#e0361a', 0); lick(76, 16, 15, '#e0361a', 1.4); lick(50, -2, 25, '#ee4a1c', 2.2); lick(34, 14, 15, '#ff7a24', 3); lick(66, 18, 15, '#ff7a24', 4.1); blob(c, [[50, 24], [72, 40], [78, 64], [68, 86], [50, 92], [32, 86], [22, 64], [28, 40]], grad(c, 20, 24, 80, 92, '#ff9a34', '#ffb844', '#ffe27a'));
+        eyes(c, p, { x: 13, y: 54, r: 8.4, iris: '#5a2010', brow: '#2a1c1a', thick: 5.4 }); mouth(c, p, { y: 74, w: 13 });
+    });
+    for (let i = 0; i < 6; i++) { line(c, [[4 + i * 17, 118], [13 + i * 15, 96]], i % 2 ? '#6a4630' : '#83583a', 11); oval(c, 13 + i * 15, 95, 5.4, 4.6, '#e2ba84'); }
+}, 0.12);
+face('saur', [88, 0.3, 560, 1250], (c, p) => { // a skull with plaster in its hair, and behind it a row of plates
+    c.fillStyle = '#7a4e30'; c.fillRect(-4, -4, 108, 124); for (let i = 0; i < 30; i++) oval(c, (i * 37) % 104, (i * 53) % 122, 2 + i % 3, 1.6, i % 2 ? '#8c5e3c' : '#64402a');
+    for (let i = 0; i < 4; i++) poly(c, [[2 + i * 7, 96 - i * 13], [10 + i * 7, 74 - i * 15], [22 + i * 6, 92 - i * 13]], i % 2 ? '#f0b878' : '#e2a560'); for (let i = 0; i < 4; i++) oval(c, 50 - i * 5, 96 + i * 7, 13, 6, i % 2 ? '#d8c598' : '#f4e8c8');
+    turned(c, p, 0.9, () => {
+        blob(c, [[50, 14], [74, 20], [84, 42], [76, 60], [68, 80], [50, 87], [32, 80], [24, 60], [16, 42], [26, 20]], grad(c, 20, 16, 80, 84, '#fff6dc', '#f0e0b8', '#c4ac78')); for (const s of SIDES) { oval(c, 50 + s * 16, 45, 12, 12, '#3a2c22'); oval(c, 50 + s * 5, 65, 2, 3, '#5a4630'); c.globalAlpha = 0.5; oval(c, 50 + s * 24, 63, 6, 4, '#f2a898'); c.globalAlpha = 1; }
+        eyes(c, p, { x: 16, y: 45, r: 7.4, iris: '#2f7a4a', brow: '#c8b080', thick: 4.4, ring: 0 }); mouth(c, p, { y: 75, w: 13, teeth: '#ffffff' }); blob(c, [[30, 20], [44, 8], [66, 10], [72, 20], [56, 25], [40, 24]], '#ffffff'); line(c, [[40, 14], [46, 20], [55, 15]], '#c8c0b0', 1.2);
+    });
+}, 0.1);
 face('nova', [120, 0.15, 520, 1700], (c, p) => {
     c.fillStyle = '#0a0824'; c.fillRect(-4, -4, 108, 124); for (let i = 0; i < 26; i++) { c.globalAlpha = 0.5 + 0.5 * Math.sin(p.t * 2 + i); oval(c, (i * 41) % 100, (i * 29) % 116, 1, 1, '#ffffff'); } c.globalAlpha = 1; chest(c, '#3a3a5a', '#24243e', '#101022'); poly(c, [[42, 90], [50, 95], [42, 101]], '#ff5a7a'); poly(c, [[58, 90], [50, 95], [58, 101]], '#ff5a7a');
     turned(c, p, 0.8, () => { for (const s of SIDES) { oval(c, 50 + s * 20, 48, 19, 19, '#4a4a6a'); oval(c, 50 + s * 20, 48, 15, 15, '#1a1a38'); for (let i = 0; i < 9; i++) oval(c, 50 + s * 20 + Math.cos(i * 0.7 + p.t * 0.5) * 10, 48 + Math.sin(i * 0.7 + p.t * 0.5) * 10, 1.1, 1.1, '#ffe9a0'); } eyes(c, p, { x: 20, y: 48, r: 7, lamp: '#8a9aff', brow: '#d8d8f0', thick: 4, ring: 0 }); plate(c, 40, 64, 20, 9, 4, '#4a4a6a'); mouth(c, p, { y: 77, w: 9 }); for (const s of SIDES) curve(c, [50 + s * 14, 28], [50 + s * 32, 12], [50 + s * 40, 26 + Math.sin(p.t * 2 + s) * 2], '#d8d8f0', 5); });
@@ -229,3 +306,12 @@ face('brolly', [125, 0.2, 500, 1350], (c, p) => {
         blob(c, [[2, 40], [10, 16], [30, 2], [50, -4], [70, 2], [90, 16], [98, 40], [86, 33], [74, 39], [62, 32], [50, 38], [38, 32], [26, 39], [14, 33]], grad(c, 4, 0, 96, 40, '#5a4478', '#3a2a52', '#1a1228')); for (const x of [26, 50, 74]) curve(c, [50, -4], [50 + (x - 50) * 0.8, 10], [x, 38], '#8a70a8', 1.2); line(c, [[50, -4], [50, -12]], '#c8b0e0', 2.6); // the umbrella is his hat, and his wings
     });
 }, 0.1);
+face('zakwas', [92, 0.22, 380, 900], (c, p) => { // dough over the rim of his bowl: he swells with every word, and a blister pops now and then
+    const g = c.createLinearGradient(0, 0, 0, 116); g.addColorStop(0, '#5a3420'); g.addColorStop(1, '#2a160e'); c.fillStyle = g; c.fillRect(-4, -4, 108, 124); oval(c, 88, 30, 30, 40, '#7a3a1a'); oval(c, 90, 32, 14, 20, '#e08a3a'); const b = Math.sin(p.t * 1.3) * 2 + p.open * 3;
+    turned(c, p, 0.7, () => {
+        blob(c, [[50, 6 - b], [74, 14 - b], [90, 36], [94, 66], [84, 98], [50, 106], [16, 98], [6, 66], [10, 36], [26, 14 - b]], grad(c, 14, 4, 86, 104, '#fff4d6', '#ecd6a4', '#b8945a')); shine(c, [[28, 18], [44, 11], [48, 17], [34, 26], [24, 32]], 0.55);
+        for (let i = 0; i < 5; i++) { const u = (p.t * 0.35 + i * 0.37) % 1, x = [22, 78, 34, 68, 50][i], y = [40, 34, 80, 84, 22][i]; oval(c, x, y, 5.5 * u, 5 * u, '#fff8e2'); oval(c, x - u, y - u * 1.4, 2 * u, 1.6 * u, '#ffffff'); }
+        eyes(c, p, { x: 14, y: 48, r: 6, iris: '#4a2a14', brow: '#a8804a', thick: 4, ring: 0 }); for (const s of SIDES) { c.globalAlpha = 0.35; oval(c, 50 + s * 27, 62, 7, 5, '#e89a6a'); c.globalAlpha = 1; } mouth(c, p, { y: 70, w: 13, dark: '#7a4a24', lip: '#c8a064' });
+    });
+    blob(c, [[-6, 94], [20, 101], [50, 104], [80, 101], [106, 94], [106, 124], [-6, 124]], grad(c, 0, 94, 100, 122, '#6a98c8', '#4878a8', '#284a70')); for (let i = 0; i < 6; i++) oval(c, 4 + i * 18.4, 111, 3, 3, '#f0f4f8');
+}, 0.14);

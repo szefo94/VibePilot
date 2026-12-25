@@ -16,7 +16,16 @@
  *                the preset only lends it its sensitivity, button size and opacity. The left thumb always does what W A S D
  *                do, the right one what the arrows do (values: `touchDrive`, read by player/drive.js):
  *                  tank, boat   left stick drives · a drag anywhere on the right, or on the held gun, aims; let alone it aims itself
+ *                  plough       the same, and the drag sets the blade
+ *                  excavator    the same, and the drag moves the bucket
+ *                  firetruck    the same, and the drag moves the water
+ *                  crane        the same, and the drag turns the boom and winds the rope
+ *                  roller       the same without the drag: the big button strews flour, the small one puts his full weight on
+ *                  squad        the same, and the drag moves the ring the catapult throws at
+ *                  bintruck     the same, and the drag aims the launcher
+ *                  wrecker      the same as the crane
  *                  helicopter   left stick ahead, back and turn · right stick climb, sink and bank
+ *                  hovercraft   left stick ahead, back and turn · right stick slips sideways · the big button blows for as long as it is held
  *                  submarine    left stick turns, rises and dives · a lever that stays where it is put is the engine
  *   buttons      places: controls/touchLayouts.js · pictures: ui/touchIcons.js. Each shows its rounds and, empty, its reload.
  *                A thumb that holds GUN may slide on to BOOST or BRAKE: the gun goes on firing until the thumb is lifted
@@ -527,7 +536,7 @@ function applyPreset() {
     if (v) { // the left thumb is W A S D, the right one the arrows
         const [up, down] = v.sticks === 'dive' ? ['UP', 'DOWN'] : ['FWD', 'BACK'];
         setWheel(wheels.left, { label: v.sticks === 'dive' ? 'Stick: rise and dive, turn' : 'Stick: ahead and back, turn', up, down, side: 'TURN' });
-        if (v.sticks === 'hover') setWheel(wheels.right, { label: 'Right stick: climb and sink, bank', up: 'UP', down: 'DOWN', side: 'BANK' });
+        if (v.sticks === 'hover') setWheel(wheels.right, v.flat ? { label: 'Right stick: slip sideways', side: 'BANK' } : { label: 'Right stick: climb and sink, bank', up: 'UP', down: 'DOWN', side: 'BANK' });
         else setWheel(wheels.right, { off: true });
         return;
     }

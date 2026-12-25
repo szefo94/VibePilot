@@ -1,0 +1,26 @@
+// The houses of building blocks (src/sim/blocks.js) as numbers: what a ball breaks, what then still stands, and where everything ends up.
+// Run with `npm run test:sim` or `npm run test:toybox-blocks`.
+import { S, createYard } from '../src/sim/blocks.js';
+
+let failures = 0;
+const check = (name, pass, detail) => { if (!pass) failures++; console.log(`${pass ? 'PASS' : 'FAIL'} ${name}${pass || detail === undefined ? '' : ` ${JSON.stringify(detail)}`}`); };
+const seeded = (a = 7) => () => { a = (a * 1103515245 + 12345) % 2147483648; return a / 2147483648; };
+const cube = { kind: 'cube', color: 0 }, tower = (w, d, h, more) => ({ id: 't', x: 0, z: 0, yaw: 0, legend: { a: cube }, layers: Array.from({ length: h }, () => Array.from({ length: d }, () => 'a'.repeat(w))), ...more });
+const yardOf = () => { const said = [], yard = createYard({ random: seeded(), on: (kind, o) => said.push([kind, o.n]) }); return { yard, said, heard: k => said.filter(([q]) => q === k).length, run(n) { for (let i = 0; i < n; i++) yard.step(1); } }; };
+/** A ball from the south, `v` fast, `y` high. */
+const throwAt = (t, v, y, x = 0) => { const b = { x, y, z: -90, vx: 0, vy: 0, vz: v, r: 17 }; for (let i = 0; i < 60; i++) { b.x += b.vx; b.z += b.vz; t.yard.strike(b); t.yard.step(1); } return b; };
+
+{ const t = yardOf(), h = t.yard.add(tower(3, 3, 5)); t.run(300); check('left alone, a house stands', h.share() === 1 && !t.yard.rubble.length && !t.said.length, t.said); const b = throwAt(t, 0.8, 60); t.run(60); check('a slow ball only knocks', h.share() === 1 && t.heard('bump') > 0 && b.z < -36, [h.share(), b.z]); }
+{ const t = yardOf(), h = t.yard.add(tower(3, 3, 5)), b = throwAt(t, 4.2, 60); check('a fast one breaks blocks out, and loses its speed on them', t.heard('hit') > 0 && h.share() < 0.95 && Math.abs(b.vz) < 4, [h.share(), b.vz]); t.run(900); check('what has come off comes to rest, on the ground and not in it', t.yard.rubble.length > 0 && t.yard.rubble.every(o => o.asleep && o.y > S * 0.4), t.yard.rubble.filter(o => !o.asleep || o.y < S * 0.4).length); check('nothing gets lost', h.cells.size + t.yard.rubble.length + t.yard.houses.filter(q => q !== h).reduce((n, q) => n + q.cells.size, 0) === 45); }
+{ const t = yardOf(), h = t.yard.add(tower(1, 1, 7)); t.yard.loosen(h, [...h.cells.values()].find(c => c.k === 1), 0, 0, 3); t.yard.step(1); h.wait = 1; t.run(700); check('what hangs on nothing falls down', h.height() <= 1, h.height()); }
+{ const t = yardOf(), h = t.yard.add({ ...tower(3, 1, 6), layers: [['a..'], ['aaa'], ['aaa'], ['aaa'], ['aaa'], ['aaa']] }); h.wait = 1; t.run(20); check('what leans out over its supports topples', h.mode === 'topple' || t.heard('topple') > 0, h.mode); t.run(700); check('and lies about afterwards', h.share() < 0.4, h.share()); }
+{ const t = yardOf(), h = t.yard.add(tower(3, 3, 6)); t.yard.pancake(h, 2); t.run(200); check('a storey that gives way brings down what is above it by one', t.heard('slam') > 0 && h.height() <= 5, h.height()); }
+{ const t = yardOf(), one = t.yard.add(tower(1, 1, 8)), two = t.yard.add(tower(2, 2, 4, { x: 0, z: 100 })); t.yard.fell(one, 0, 1, 0.02); t.run(400); check('a tower that falls strikes its neighbour', two.share() < 1 && one.share() < 0.5, [one.share(), two.share()]); }
+{ const stack = () => tower(1, 1, 9, { stiff: true, legend: { a: { ...cube, hp: 9 } } }), t = yardOf(), h = t.yard.add(stack()); throwAt(t, 1.2, 150); t.run(400); check('a chimney that is only nudged rocks and stands', h.mode === 'stand' && h.share() === 1, h.mode); const u = yardOf(), g = u.yard.add(stack()); throwAt(u, 4, 110); u.run(400); const o = u.yard.at(g, [...g.cells.values()].find(c => c.k === 8)); check('hit hard it falls whole, the way it was hit', g.mode === 'lie' && g.share() === 1 && o.z > 150 && Math.abs(o.x) < 30, [g.mode, o.x, o.z]); u.yard.restore(g); u.run(10); check('and can be set up again', g.mode === 'stand' && !g.lean, g.mode); }
+{ const t = yardOf(), h = t.yard.add(tower(2, 2, 3)); throwAt(t, 4.2, 40); t.run(600); const was = h.share(); t.yard.restore(h); for (let i = 0; i < 20; i++) { t.yard.recall(h, 2); t.run(60); } check('its blocks fly home, and it is whole again', was < 1 && h.share() === 1 && [...h.cells.values()].every(c => c.k === c.k0), [was, h.share()]); }
+{ const t = yardOf(), h = t.yard.add(tower(3, 3, 5)); throwAt(t, 4.2, 40); t.run(900); const o = t.yard.rubble[0], x = o.x, n = t.yard.push(o.x, o.z - 20, 30, 0, 2); t.run(20); check('rubble can be pushed aside', n > 0 && Math.hypot(o.x - x, 0) + Math.abs(o.z) > 0 && h.full === 45, n); }
+{ const run = () => { const t = yardOf(), h = t.yard.add(tower(3, 3, 5)); throwAt(t, 4.2, 60); t.run(500); return [h.share(), ...t.yard.rubble.map(o => o.x + o.y + o.z)].join(); }; check('the same blow does the same thing twice', run() === run()); }
+{ const t = yardOf(); for (let i = 0; i < 4; i++) t.yard.add(tower(4, 3, 6, { x: i * 160, z: 0 })); const at = performance.now(); for (let i = 0; i < 4; i++) throwAt(t, 4.4, 50, i * 160); t.run(600); const ms = (performance.now() - at) / 840; check('four houses coming down cost little (ms per step)', ms < 2, ms); }
+
+console.log(failures ? `\n${failures} failure(s)` : '\nAll good');
+process.exit(failures ? 1 : 0);
