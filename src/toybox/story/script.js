@@ -47,7 +47,14 @@ export const CHAPTERS = Object.freeze({
         intro: [['teddy', 'worried', 'The town on the rug. You can hear music, but listen: that is our lullaby, and it is running backwards.'], ['teddy', 'calm', 'No runway here. Take the wind-up tank.']],
         before: { crusher: [['crusher', 'angry', 'LEFT! RIGHT! LEFT! A lady on one leg gave us the tune. She could only do LEFT!']] },
         outro: [['crusher', 'sad', 'On my back at last. So this is what lying down is like…'], ['teddy', 'glad', 'Spring and cylinder! Only the comb is missing, the one that rings the notes. But look: his trucks are driving off with something shiny!']],
-        clues: { sandbox: 'A road does not end where the rug ends. Follow it past the station, to the light under the door' },
+        clues: { sandbox: 'A road does not end where the rug ends. Follow it past the station, to the light under the door', birthday: 'Confetti on the carpet, and the corner of a tablecloth. Somebody up there had a party, and nobody has cleared the table' },
+    },
+    birthday: {
+        why: { muster: 'Corporal Button has three men left. Two are up on the biscuits, three sit under a glass. The bridge needs all eight', siege: 'Jelly bears. They stick to an order as they stick to everything: nobody gets to the cake', boss: 'Five candles, and all of them still burning. He will not lie down before somebody has made the wish' },
+        intro: [['teddy', 'worried', 'Somebody turned five here. A week ago. Look: the cake has not even been cut.']],
+        before: { boss: [['marzipan', 'angry', 'Halt! Nobody touches the cake! First the candles, then the wish, then the knife. Those are the RULES!']] },
+        outro: [['marzipan', 'sad', 'You have put them out… all five. Then somebody can make the wish now. Quickly, I am so… tired…'], ['teddy', 'glad', 'I made it for you, Marshal. One does not say it aloud, but it has a pillow in it.']],
+        clues: { sandbox: 'The party bag at the end of the table: a little spade, a bucket, and sand running out of a hole' },
     },
 
     // --- II. Seven teeth ---------------------------------------------------------------------------------------------
@@ -192,7 +199,14 @@ export const CHAPTERS = Object.freeze({
         intro: [['teddy', 'calm', 'September. It went by in one tick. The dots lead over the blackboard, and she has written on it.'], ['lady', 'sad', '"Whoever is grown up puts their toys away. You are helping them hurry."']],
         before: { globe: [['globe', 'worried', 'Day here, night there, day here! With something that rings inside me, how is one supposed to turn OVER?']] },
         outro: [['globe', 'calm', 'Ah. Half of me may sleep now. We will take turns.'], ['teddy', 'glad', 'Tooth seven: F sharp! The comb is whole, pilot! Only the key is missing. And… who she is. I have a feeling I know that voice.']],
-        clues: { planetarium: 'School trip today! Whoever wants to come gets in where the sandwiches are', cafe: 'There is a paper cup in the bin, still warm. The teacher has a secret.' },
+        clues: { planetarium: 'School trip today! Whoever wants to come gets in where the sandwiches are', cafe: 'There is a paper cup in the bin, still warm. The teacher has a secret.', blocks: 'Behind the big abacus a floorboard is missing. Down there the little ones have their room, and something heavy goes thump, thump, thump' },
+    },
+    blocks: {
+        why: { wreck: 'Tomorrow is Monday, and everything has to be back in the chest. Three houses stand so crooked that they are marked with a red cross. Granny\'s cottage stays', bridge: 'There is no bridge, because nobody wanted to take apart what they had built. But a chimney that lies down is just as long as the river is wide', boss: 'He was the highest tower they ever built. Since then he has not dared to close his eyes' },
+        intro: [['teddy', 'calm', 'Here she built a house for me once. Four walls and no door, because I was never to go away. In the evening it was all put back in the chest, and I was cross.'], ['teddy', 'glad', 'She only said: then we build another one tomorrow.']],
+        before: { boss: [['scraper', 'angry', 'STOP! Who is that tall crane? Stand up straight! …No. I am still taller. I must not sleep. Whoever sleeps lies down, and whoever lies down is SMALL!']] },
+        outro: [['scraper', 'glad', 'Lying down I am the longest of all… and nobody has to keep watch over that. Good night.'], ['teddy', 'calm', 'Everything we build comes down some day, pilot. That is not the sad part. The sad part is only when nobody builds again.']],
+        clues: { planetarium: 'Behind the green wall it is dark, and somebody is counting stars aloud. The big ones are on their school trip' },
     },
     cafe: {
         why: { coffee: 'Since nobody sleeps, everybody drinks coffee. Three orders are up: by air, on the hook, and do not bump the guests', boss: 'It has not had a break since the lullaby stopped. The ants have rebuilt it, and it wants the castle' },
