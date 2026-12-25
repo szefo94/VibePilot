@@ -2,6 +2,8 @@
 //   node tests/ice.mjs       (part of npm run test:sim)
 import { POWDER, away, createPowder, glide, inJet, keepIn, newLine, slide, turnsOf, wind } from '../src/sim/ice.js';
 import { BOULDERS, FACE_OFF, FLOAT, GOAL, HEAP, LANTERNS, LIE, POND, POST, inHole, newPowder, onIce } from '../src/toybox/rooms/pondMap.js';
+import { newSnow } from '../src/toybox/rooms/snowMap.js';
+import { ROUTE } from '../src/toybox/story/route.js';
 
 let failures = 0;
 const check = (name, pass, detail) => { if (!pass) failures++; console.log(`${pass ? 'PASS' : 'FAIL'} ${name}${pass || detail === undefined ? '' : ` ${JSON.stringify(detail)}`}`); };
@@ -28,4 +30,5 @@ check('the line only passes the post: no turn yet', line(0.4) === 0); check('two
 { const d = newPowder(); check('a heap of snow lies on every lantern', LANTERNS.every(l => d.mean(l.x, l.z, HEAP.bare) > HEAP.thin * 3)); check('the rink before the goal is nearly bare', d.mean(300, 0, 80) < 1.5, d.mean(300, 0, 80)); }
 check('everything stands on the ice, away from the shore', [...LANTERNS, ...BOULDERS, FACE_OFF, FLOAT, LIE, POST, GOAL].every(o => onIce(o.x, o.z) < 0.85), [...LANTERNS, ...BOULDERS, FACE_OFF, FLOAT, LIE, POST, GOAL].map(o => +onIce(o.x, o.z).toFixed(2)));
 check('the hole leaves the lanterns, the goal, the post, his bed and the float on the ice', [...LANTERNS, GOAL, POST, LIE, FLOAT].every(o => !inHole(o.x, o.z, 1.15)));
+{ const fields = { pond: newPowder(), snow: newSnow() }, buried = Object.entries(fields).flatMap(([id, f]) => Object.values(ROUTE[id].exits).filter(e => e.door).filter(({ door: { at: [x, , z] } }) => [[0, 0], [28, 0], [-28, 0], [0, 28], [0, -28]].some(([a, b]) => f.height(x + a, z + b) > 0)).map(() => id)); check('no hidden way out lies under the snow, here or on the estate', !buried.length, buried); }
 console.log(failures ? `\n${failures} failure(s)` : '\nAll good'); process.exit(failures ? 1 : 0);

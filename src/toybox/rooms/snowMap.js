@@ -70,7 +70,9 @@ function depth(x, z) {
     d += 24 * (1 - soft(40, 105, Math.hypot(x - GRITTER.x, z - GRITTER.z))); if (Math.hypot(x, z) < RING.in) d += 3;
     return d;
 }
-const shut = (x, z) => walls.some(o => Math.abs(x - o.x) < o.w / 2 && Math.abs(z - o.z) < o.d / 2) || Math.hypot(x - HILL.x, z - HILL.z) < HILL.r - 6 || Math.hypot(x - ROCKET.x, z - ROCKET.z) < ROCKET.r - 6;
+/** A manhole at the edge of the estate: it is warm below, so no snow lies there. In the story it is the way to the pond (story/route.js). */
+export const MANHOLE = Object.freeze({ x: 810, z: -180, r: 54 });
+const shut = (x, z) => Math.hypot(x - MANHOLE.x, z - MANHOLE.z) < MANHOLE.r || walls.some(o => Math.abs(x - o.x) < o.w / 2 && Math.abs(z - o.z) < o.d / 2) || Math.hypot(x - HILL.x, z - HILL.z) < HILL.r - 6 || Math.hypot(x - ROCKET.x, z - ROCKET.z) < ROCKET.r - 6;
 export const newSnow = () => createSnow({ x0: -LAND.x, z0: -LAND.z, nx: 2 * LAND.x / CELL, nz: 2 * LAND.z / CELL, cell: CELL }, { depth, shut });
 
 export const SNOW_MAP = {

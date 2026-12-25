@@ -26,6 +26,8 @@ export const HOLE = Object.freeze({ x: 0, z: 60, a: 250, b: 190 });
 export const POST = spot(-120, -300, { r: 11, h: 96 }), JETTY = Object.freeze({ x: -120, z: -540, w: 66, d: 180, h: 26 });
 /** Where he lies at last: his middle, which way he looks, his mouth; and where the float has rolled to. */
 export const LIE = spot(205, -300, { heading: -Math.PI / 2 }), FLOAT = spot(36, -212);
+/** Where the ice behind the reeds is always bare: in the story there is the hole that leads to the toy shop (story/route.js). */
+export const THAW = spot(-560, 290, { r: 48 });
 /** Willows and alders on the shore, and reeds: [x, z, size]. */
 export const TREES = Object.freeze([[-820, -420, 1.1], [-880, 60, 1], [-760, 520, 1.2], [-300, 740, 1], [240, 760, 1.15], [720, 560, 1], [900, 150, 1.1], [860, -420, 1], [380, -740, 1.1], [-480, -700, 1]].map(Object.freeze));
 
@@ -33,7 +35,7 @@ const wave = (x, z) => Math.sin(x * 0.017 + 0.8) * Math.sin(z * 0.021 - 0.6) + 0
 export const onIce = (x, z) => Math.hypot(x / POND.a, z / POND.b);
 export const inHole = (x, z, k = 1) => Math.hypot((x - HOLE.x) / HOLE.a, (z - HOLE.z) / HOLE.b) < k;
 export const newPowder = () => createPowder({ x0: -POND.a, z0: -POND.b, nx: 124, nz: 97, cell: 12 }, {
-    shut: (x, z) => onIce(x, z) > 1.01,
+    shut: (x, z) => onIce(x, z) > 1.01 || Math.hypot(x - THAW.x, z - THAW.z) < THAW.r,
     depth(x, z) { // drifts in strips, as the wind has left them, a rim along the shore, and a heap on every lantern
         const rink = Math.max(0, 1 - Math.hypot((x - 300) / 330, z / 210)), k = onIce(x, z); let y = Math.max(0, 5 * wave(x, z) - 0.6 - 9 * rink) + Math.max(0, k - 0.9) * 130;
         for (const l of LANTERNS) { const d = Math.hypot(x - l.x, z - l.z) / HEAP.r; if (d < 1) y = Math.max(y, HEAP.h * (1 - d * d) ** 0.7); } return Math.min(24, y);
