@@ -54,7 +54,7 @@ export function createParlour(scene) {
         stage: { box, dancer, winder, idle: true, seated: false, key: load(add(keyModel(), V(ROOM.key)), V([ROOM.key[0], 36, ROOM.key[2]]), { tall: 34, heavy: 0.35, idle: true }) },
         golden: ROOM.golden.map(at => load(add(M.walnut(true), V(at)), V([at[0], at[1] + 10, at[2]]), { tall: 24, heavy: 0.45, idle: true })),
         yarn: load(add(M.yarn(), V(ROOM.yarn)), V([ROOM.yarn[0], 29, ROOM.yarn[2]]), { tall: 29, heavy: 0.25, idle: true }), star: load(M.starTop(), V([ROOM.star[0], 48, ROOM.star[2]]), { tall: 44, heavy: 0.5, idle: true }),
-        gear(kind, length = HANG[kind] ?? 0) { room.kind = kind; room.fill = 0; const tool = tools[kind]; setTool(tool?.group ?? tool ?? null, length); heli.release = kind === 'bucket' ? room.pour : null; if (tool?.water) tool.water.visible = false; },
+        gear(kind, length = HANG[kind] ?? 0) { room.kind = kind; room.fill = 0; const tool = tools[kind]; setTool(tool?.group ?? tool ?? null, length); heli.pours = kind === 'bucket'; heli.release = heli.pours ? room.pour : null; if (tool?.water) tool.water.visible = false; },
         /** The bucket is tipped: all of it goes at once, with the bucket's own speed. */
         pour() {
             if (room.fill < 0.25) return false;

@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### What the keys do, place by place
+- Every place and vehicle was checked against its code, and the texts of the key list (L) and of the short hint were written anew: each row says what a key brings about (what the horn is good for, what the shields protect, that the pump fills the tank), names the mouse buttons as well, and W A S D and the arrows take one row each.
+- The short hint of a vehicle shows **all** it can do; it used to stop after five rows, so sending the squad, the ladder or the mine were missing.
+- **Rows follow the stage:** the helicopter's rope key (nothing, let go, tip the bucket), its trigger with a hose, the sand of the steam engine, the horn and the tool of the farm machines, the sonar's use in each water.
+- **Gamepad:** every action with the name of its button, right for Classic, swapped sticks and a single Joy-Con. The jet in the Toybox no longer lists flares and napalm it does not have.
+- Gone from the Toybox list: day and night (a place holds its own light), and the radar's range while the radar is off.
+- `npm run test:key-hints` checks all vehicles: an action without a row, a vague row or one without Polish fails.
+
 ### Toybox: The frozen pond
 - **A new place** (`?toybox=pond`, `src/toybox/rooms/pond*.js`): a winter evening, a hockey match that was to be played, and something large under the ice. You drive Pufek the hovercraft (`src/player/vehicles/hovercraft.js`): he glides and hardly brakes, the arrows let him slip sideways, and his one key is a blower that points backwards. So everything here is done with your back to it. No guns, he cannot be wrecked, nothing can be lost.
 - **Four lanterns** under heaps of snow. Blow them free, and the ice round them is clear: you see who swims there, and he bumps from below now and then.

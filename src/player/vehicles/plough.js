@@ -89,8 +89,8 @@ function plough() {
             return true;
         },
         ammo: { flare: { max: 1, reload: 5 * TARGET_FPS } }, names: { flare: 'TURBO' },
-        keys: [['throttleUp throttleDown', 'Forward / backward'], ['yawLeft yawRight', 'Turn left / right'], ['fire', 'Blade down / up'], ['rollLeft rollRight', 'Set the blade: snow goes left, ahead or right (or the mouse)'], ['missile', 'Horn: brings snow down from a roof'], ['flares', 'Turbo']],
-        touchHint: ['Stick: drive and turn', 'BLADE: down and up', 'Drag on the right: where the snow goes'], padHint: ['Left stick: drive and turn', 'Trigger: blade · right stick: where the snow goes'],
+        keys: [['throttleUp yawLeft throttleDown yawRight', 'Drive and turn'], ['fire', 'Blade down / up'], ['rollLeft rollRight Mouse', 'The blade throws the snow left, ahead or right'], ['missile', 'Horn: brings snow down from a roof close by'], ['flares', 'Turbo: a short burst of speed']],
+        touchHint: ['Stick: drive and turn', 'BLADE: down and up', 'HORN: brings snow down from a roof close by', 'Drag on the right: where the snow goes'],
         labels: { shoot: 'BLADE', missile: 'HORN', flare: 'TURBO' },
         sound: { wave: 'sawtooth', hz: [30, 64], cut: [170, 640], beat: [8, 21], depth: 0.7, gain: [0.026, 0.055] }, debris: [0xf28a1e, 0x2a2e35, 0xf28a1e, 0xb9c2cc, 0xfff3e0, 0x26282b],
     };

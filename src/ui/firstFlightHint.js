@@ -33,10 +33,11 @@ import { controls, onControlsChange, touchPreset, touchTune } from '../controls/
 import { FLIGHT_SETTING, ONLINE, arcade, mounted } from '../player/flightMode.js';
 import { craft, onCraft } from '../player/craft.js';
 import { onBoard, vehicle } from '../player/vehicle.js';
+import { partShown } from './screenParts.js';
 import { splashActive } from './splash.js';
 import { showNotification } from './notifications.js';
 
-const HINT_SECONDS = 12; // flight seconds before the hint leaves by itself
+const HINT_SECONDS = 12, REREAD = 30; // flight seconds before the hint leaves by itself · frames after which a vehicle's rows are read again
 
 const make = (tag, props) => Object.assign(document.createElement(tag), props);
 const el = make('div', { id: 'first-flight-hint', hidden: true });
@@ -48,6 +49,7 @@ document.body.appendChild(el);
 
 let kind = null;      // the input mode whose hint is showing, or null
 let seconds = 0;      // flight seconds it has shown for
+let frames = 0;       // frames it has shown for in a vehicle (REREAD)
 let lastElapsed = 0;  // state._gameElapsed when the timer last looked
 let shownText = '';   // the lines on screen (the DOM is touched only when they change)
 let drawnPreset = ''; // the phone preset the lines were last made for
@@ -72,7 +74,7 @@ function context() {
     const mode = inputMode(), pads = controls().pad;
     const tune = mode.family !== null && Object.hasOwn(pads, mode.family) ? pads[mode.family] : null;
     return {
-        keys: controls().keys, mouseSteering: settings.mouseSteering, layoutMap, arcade: arcade(), toybox: FLIGHT_SETTING === 'flightToybox', online: ONLINE, vehicle: vehicle(), cry: craft.now?.cry, names: craft.now?.names, mount: mounted(),
+        keys: controls().keys, mouseSteering: settings.mouseSteering, layoutMap, arcade: arcade(), toybox: FLIGHT_SETTING === 'flightToybox', online: ONLINE, vehicle: vehicle(), cry: craft.now?.cry, names: craft.now?.names, does: craft.now?.does, mount: mounted(), radar: partShown('hudRadar'),
         preset: flownPreset(), wheels: settings.touchWheels,
         layout: mode.single ? 'joycon' : tune?.layout ?? 'arcade', // one Joy-Con flies its own compact layout
         swapSticks: !mode.single && tune?.swapSticks === true,
@@ -138,6 +140,7 @@ onHook('frame', () => {
     follow();
     if (kind === null) return;
     if (kind === 'touch' && flownPreset() !== drawnPreset) draw(kind); // tilt came alive, or fell back to the stick
+    if (vehicle() && ++frames % REREAD === 0) draw(kind); // what its keys do changes with the stage (a rope, a hose, sand)
     if (settings.showKeys) return; // it stays
     const elapsed = state._gameElapsed;
     if (elapsed > lastElapsed) seconds += (elapsed - lastElapsed) / TARGET_FPS;

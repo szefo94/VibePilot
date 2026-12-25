@@ -10,6 +10,7 @@ import { FEEDBACK } from './plFeedback.js';
 import { COPILOT } from './plCopilot.js';
 import { FLIGHT } from './plFlight.js';
 import { GAME } from './plGame.js';
+import { KEYS } from './plKeys.js';
 import { MENUS } from './plMenus.js';
 import { NAMES } from './plNames.js';
 import { STORY } from './plStory.js';
@@ -39,4 +40,4 @@ import { STREAM } from './plStream.js';
 import { WATER } from './plWater.js';
 import { WHITEBELL } from './plWhitebell.js';
 
-export const PL = Object.freeze({ ...NAMES, ...STORY, ...TOYBOX, ...SPACE, ...TOYBOX_POOL, ...WATER, ...STREAM, ...CHRISTMAS, ...BELFRY, ...CAFE, ...FAIR, ...RUG, ...BARN, ...FIELD, ...RAILWAY, ...SNOW, ...FOSSIL, ...CAMP, ...SCRAP, ...YARD, ...PASTRY, ...POND, ...BLOCKS, ...BIRTHDAY, ...SANDBOX, ...TOYSHOP, ...AQUARIUM, ...WHITEBELL, ...RAID, ...TALE, ...GAME, ...MENUS, ...BRIEF, ...FLIGHT, ...COPILOT, ...FEEDBACK });
+export const PL = Object.freeze({ ...NAMES, ...STORY, ...TOYBOX, ...SPACE, ...TOYBOX_POOL, ...WATER, ...STREAM, ...CHRISTMAS, ...BELFRY, ...CAFE, ...FAIR, ...RUG, ...BARN, ...FIELD, ...RAILWAY, ...SNOW, ...FOSSIL, ...CAMP, ...SCRAP, ...YARD, ...PASTRY, ...POND, ...BLOCKS, ...BIRTHDAY, ...SANDBOX, ...TOYSHOP, ...AQUARIUM, ...WHITEBELL, ...RAID, ...TALE, ...GAME, ...MENUS, ...BRIEF, ...FLIGHT, ...COPILOT, ...FEEDBACK, ...KEYS });

@@ -33,7 +33,7 @@ import { bubbles, dress, tick } from './waterKit.js';
 
 const F = groundLevel, AIR = [0.82, 0.97, 1], GOLD = [1, 0.85, 0.45], SLIME = [0.85, 0.8, 0.5];
 let current = null;
-const tankOf = run => (current = run.room.tank ??= createTank(scene));
+const tankOf = run => { sonar.means = 'Sonar, close by: calls Sir Swordtail, tickles Mr Pleco'; return (current = run.room.tank ??= createTank(scene)); };
 const closest = list => list.reduce((a, b) => (a && a.at.distanceToSquared(plane.position) <= b.at.distanceToSquared(plane.position) ? a : b), null);
 
 const SNAIL = 60, OUT = 2.8, IN = 1.3, FRIGHT = 25, ROUND = 30; // its hp; seconds it looks out and hides; what it takes before it hides; how big its shell is

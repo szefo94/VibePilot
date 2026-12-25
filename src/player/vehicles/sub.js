@@ -3,6 +3,7 @@
  * drive along it, and it glides to a halt by itself. It shoots corks and torpedoes; the bomb key is its sonar.
  *
  *   sonar.on(fn)     fn(position) at every ping: a room lets it show things (SONAR: how far and how fast the ring runs)
+ *   sonar.means      what it is good for in this place, for the key list: the room writes it
  *   sonar.at, .r     where the ring started and how far it has come
  *   sonar.passes(p)  does the ring go over the point p in this step?
  *   lid(y)           the water's surface: it does not get out of it. Set by the room when it is entered
@@ -27,6 +28,7 @@ let screw = null, key = null, ring = null, ringR = Infinity, ringWas = 0, roof =
 export const lid = y => { roof = y; };
 export const sonar = {
     on: fn => { listeners.push(fn); },
+    means: 'Sonar: shows what is hidden',
     get running() { return ringR < SONAR.reach; }, get at() { return ringAt; }, get r() { return ringR; },
     passes(q) { if (ringR >= SONAR.reach) return false; const d = q.distanceTo(ringAt); return d <= ringR && d > ringWas; },
     ping() {
@@ -90,8 +92,8 @@ const sub = {
     use: action => (action === 'bomb' ? (sonar.ping(), true) : action === 'flares' || action === 'napalm'),
     ammo: { gun: { max: 40, reload: 1.6 * TARGET_FPS }, missile: { max: 2, reload: 6 * TARGET_FPS }, bomb: { max: 1, reload: SONAR.wait } },
     names: { gun: 'CORK', missile: 'TORP', bomb: 'SONAR' },
-    keys: [['throttleUp throttleDown', 'Ahead / astern'], ['Mouse', 'Look where to go'], ['pitchUp pitchDown', 'Up / down'], ['fire', 'Cork gun'], ['bomb', 'Sonar: shows what is hidden'], ['missile', 'Torpedo'], ['yawLeft yawRight', 'Turn left / right']],
-    touchHint: ['Stick: turn, up and down', 'Lever on the right: the engine. It stays where you put it', 'SONAR shows what is hidden'], padHint: ['Left stick: turn, up and down', 'Right stick up: ahead', 'Bomb button: sonar'],
+    get keys() { return [['throttleUp throttleDown', 'Ahead / astern'], ['yawLeft yawRight pitchUp pitchDown Mouse', 'Turn, up and down'], ['fire', 'Cork gun'], ['missile', 'Torpedo: finds its target by itself'], ['bomb', sonar.means]]; },
+    get touchHint() { return ['Stick: turn, up and down', 'Lever on the right: the engine. It stays where you put it', sonar.means]; }, padSticks: ['Turn, up and down', 'Ahead / astern'],
     labels: { shoot: 'CORK', missile: 'TORP', bomb: 'SONAR' },
     sound: { wave: 'triangle', hz: [46, 78], cut: [240, 620], beat: [5, 13], depth: 0.6, gain: [0.05, 0.13] },
     debris: [YELLOW, YELLOW, RED, BRASS, GLASS, RED],

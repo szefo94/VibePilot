@@ -81,27 +81,28 @@ function machine({ id, name, size, points, eye, exhaust, build, ...more }) {
             return true;
         },
         ammo: { flare: { max: 1, reload: 5 * TARGET_FPS } }, names: { flare: 'TURBO' }, ...more,
+        get keys() { return rows(...more.does); }, get touchHint() { return ['Stick: drive and turn', ...(rig.lock ? [] : [more.says[0]]), ...(rig.onHorn ? [more.says[1]] : [])]; },
     };
     me.velocity = new THREE.Vector3(); _v = new THREE.Vector3(); _w = new THREE.Vector3();
     return me;
 }
-const keys = tool => [['throttleUp throttleDown', 'Forward / backward'], ['yawLeft yawRight', 'Turn left / right'], ['missile', tool], ['fire', 'Horn: it has its uses'], ['flares', 'Turbo'], ['rollLeft rollRight', 'Look about (or the mouse)']];
-const hints = tool => ({ touchHint: ['Stick: drive and turn', tool, 'HORN: it has its uses'], padHint: ['Left stick: drive and turn', tool] });
+/** Rows of the key list: what the machine's tool does, and who minds its horn. Out of force for now (rig.lock, nobody to hear it): no row. */
+const rows = (tool, horn) => [['throttleUp yawLeft throttleDown yawRight', 'Drive and turn'], ...(rig.lock ? [] : [['missile', tool]]), ...(rig.onHorn ? [['fire', horn]] : []), ['flares', 'Turbo: a short burst of speed'], ['rollLeft rollRight Mouse', 'Look about']];
 
 export const tractor = machine({
     id: 'tractor', name: 'Ciapek the tractor', size: 0.62, points: [[0, 20, 15], [0, -14, 19]], eye: { back: 128, up: 104, ahead: 46 }, exhaust: [8, 88, 38],
     build() { const m = ciapek(), p = ploughModel(); p.root.position.set(0, 20, -52); m.root.add(p.root); return { ...m, act(k) { p.root.position.y = 20 - 14 * k; p.root.rotation.x = 0.22 * (1 - k); } }; },
-    keys: keys('Plough down / up'), ...hints('PLOUGH: down and up'), labels: { shoot: 'HORN', missile: 'PLOUGH', flare: 'TURBO' },
+    does: ['Plough down / up', 'Horn: startles a mole, calls helpers to the rope'], says: ['PLOUGH: down and up', 'HORN: startles a mole, calls helpers to the rope'], labels: { shoot: 'HORN', missile: 'PLOUGH', flare: 'TURBO' },
     sound: { wave: 'square', hz: [32, 62], cut: [170, 560], beat: [7, 19], depth: 0.9, gain: [0.022, 0.05] }, debris: [0xc8352a, 0xf3e6c6, 0x3a3f46, 0x26282b, 0xb9c2cc, 0xc8352a],
 });
 export const combine = machine({
     id: 'combine', name: 'The Bison, at your service', size: 0.34, points: [[0, 40, 26], [0, 0, 27], [0, -36, 24]], eye: { back: 168, up: 138, ahead: 62 }, exhaust: [40, 206, -110],
     build() { const m = bison(); let reel = 0; return { ...m, act(k, dt, v) { reel += (0.05 + Math.abs(v) * 0.06) * dt; m.reel.rotation.x = reel; m.pipe.rotation.y = Math.PI - Math.PI / 2 * k; m.header.position.y = 30; const b = Math.sin(performance.now() / 260) > 0.2 ? 1 : 0.25; m.beacon.material.color.setRGB(b, 0.55 * b, 0.06); } }; },
-    keys: keys('Unloading pipe out / in'), ...hints('UNLOAD: the pipe, beside the wagon'), labels: { shoot: 'HORN', missile: 'UNLOAD', flare: 'TURBO' },
+    does: ['Unloading pipe out / in: beside the wagon', 'Horn: drives boars out of the wheat'], says: ['UNLOAD: the pipe, beside the wagon', 'HORN: drives boars out of the wheat'], labels: { shoot: 'HORN', missile: 'UNLOAD', flare: 'TURBO' },
     sound: { wave: 'sawtooth', hz: [30, 58], cut: [200, 700], beat: [12, 26], depth: 0.6, gain: [0.03, 0.06] }, debris: [0x2f64a8, 0x21406e, 0xf0b429, 0xc8352a, 0xf3e6c6, 0x2a2e35],
 });
 export const loader = machine({
     id: 'loader', name: 'The loader', size: 0.6, points: [[0, 16, 17], [0, -16, 19]], eye: { back: 124, up: 92, ahead: 60 }, exhaust: [14, 74, -30],
-    build: loaderModel, keys: keys('Bucket down / up'), ...hints('BUCKET: down and up'), labels: { shoot: 'HORN', missile: 'BUCKET', flare: 'TURBO' },
+    build: loaderModel, does: ['Bucket down / up', 'Horn: stops the Turnip for a moment'], says: ['BUCKET: down and up', 'HORN: stops the Turnip for a moment'], labels: { shoot: 'HORN', missile: 'BUCKET', flare: 'TURBO' },
     sound: { wave: 'sawtooth', hz: [44, 96], cut: [240, 820], beat: [10, 24], depth: 0.6, gain: [0.022, 0.05] }, debris: [0xf2b01e, 0x2a2e35, 0xf2b01e, 0xb9c2cc, 0x26282b, 0xc98a12],
 });

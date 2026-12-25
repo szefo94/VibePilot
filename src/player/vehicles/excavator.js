@@ -139,8 +139,8 @@ function excavator() {
             return true;
         },
         ammo: { flare: { max: 1, reload: 5 * TARGET_FPS } }, names: { flare: 'TURBO' },
-        keys: [['throttleUp throttleDown', 'Forward / backward'], ['yawLeft yawRight', 'Turn left / right'], ['rollLeft rollRight', 'Turn the cab (or the mouse)'], ['pitchUp pitchDown', 'Bucket out / in (or the mouse)'], ['fire', 'Dig; with a full bucket: tip it out'], ['missile', 'Horn: it has its uses'], ['flares', 'Turbo']],
-        touchHint: ['Stick: drive and turn', 'BUCKET: dig, or tip it out', 'Drag on the right: where the bucket goes'], padHint: ['Left stick: drive and turn', 'Trigger: dig or tip · right stick: where the bucket goes'],
+        keys: [['throttleUp yawLeft throttleDown yawRight', 'Drive and turn'], ['rollLeft rollRight pitchUp pitchDown Mouse', 'Turn the cab, bucket out and in'], ['fire', 'Dig; with a full bucket: tip it out'], ['missile', 'Horn: the Gypsosaur, once he runs, comes charging at it'], ['flares', 'Turbo: a short burst of speed']],
+        touchHint: ['Stick: drive and turn', 'BUCKET: dig, or tip it out', 'HORN: the Gypsosaur comes charging at it', 'Drag on the right: where the bucket goes'],
         labels: { shoot: 'BUCKET', missile: 'HORN', flare: 'TURBO' },
         sound: { wave: 'sawtooth', hz: [32, 58], cut: [180, 600], beat: [9, 19], depth: 0.75, gain: [0.024, 0.05] }, debris: [0x1f9c98, 0x2a2e35, 0xf6b52a, 0xaeb8c2, 0xfff3dc, 0x26282b],
     };

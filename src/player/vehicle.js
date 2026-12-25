@@ -34,7 +34,12 @@
  *   ammo: { gun, missile, bomb, flare: { max, reload } }     of the plane's weapons it uses; reload in frames
  *   names: { gun, missile, bomb, flare }     on the ammunition display; a row without a name is hidden (default: all hidden)
  *   keys: [[actions or text, what], …]       rows of the key list (key L); an action is one of controls/schema.js
- *   touchHint, padHint: [line, …]            the same for a phone and for a gamepad
+ *                                            in the vehicle's own order, the most important first; 'Mouse' counts as one, and the clicks
+ *                                            (fire, missile) are added by themselves. Say what it does, not what it is called ("Horn: …"),
+ *                                            at most 8 rows: the short panel shows them all. Where the meaning changes, make it a getter
+ *   padSticks: [text, text]                  what the two sticks of a gamepad do (the one that steers first), where the rows about
+ *                                            W A S D and the arrows do not say it; its buttons are read off `keys`
+ *   touchHint: [line, …]                     the same for a phone
  *   labels: { shoot, missile, bomb, flare }            the buttons on a phone; one without a label is hidden (their places: controls/touchLayouts.js, by id)
  *   materials: []               blink when it is hit
  *   sound: { … }                its motor (audio/motor.js); `rev`, 0…1, is read off the vehicle itself

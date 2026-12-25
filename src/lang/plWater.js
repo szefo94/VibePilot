@@ -1,10 +1,9 @@
 /** Polish texts of the vehicles (player/vehicles/sub.js, boat.js) and of the two places in the water (toybox/rooms/lake*.js, deep*.js). */
 const VEHICLES = {
     'Submarine': 'Łódź podwodna', 'Motor boat': 'Motorówka', 'CORK': 'KOREK', 'TORP': 'TORP', 'SONAR': 'SONAR', 'WATER': 'WODA', 'ROCKET': 'RAKIETA',
-    'Ahead / astern': 'Naprzód / wstecz', 'Look where to go': 'Patrz, dokąd płyniesz', 'Turn left / right': 'Skręt w lewo / w prawo', 'Up / down': 'W górę / w dół', 'Cork gun': 'Korkowiec', 'Torpedo': 'Torpeda', 'Sonar: shows what is hidden': 'Sonar: pokazuje, co ukryte',
-    'Rudder left / right': 'Ster w lewo / w prawo', 'Aim the water cannon (or the mouse)': 'Celuj armatką wodną (albo mysz)', 'Water cannon': 'Armatka wodna', 'Firework rocket': 'Rakieta z fajerwerków', 'Menu: pause': 'Menu: pauza',
-    'Stick: turn, up and down': 'Gałka: skręty, w górę i w dół', 'Lever on the right: the engine. It stays where you put it': 'Dźwignia po prawej: silnik. Zostaje tam, gdzie ją ustawisz', 'SONAR shows what is hidden': 'SONAR pokazuje, co ukryte', 'Left stick: turn, up and down': 'Lewa gałka: skręty, w górę i w dół', 'Right stick up: ahead': 'Prawa gałka w górę: naprzód', 'Bomb button: sonar': 'Przycisk bomby: sonar',
-    'Stick: steer the boat': 'Gałka: steruj łódką', 'The cannon aims by itself, or drag on the right': 'Armatka celuje sama albo przeciągnij palcem po prawej', 'WATER: hold to fire, drag to aim': 'WODA: trzymaj, żeby strzelać, przeciągaj, żeby celować', 'Left stick: steer the boat': 'Lewa gałka: steruj łódką', 'Right stick: aim the cannon': 'Prawa gałka: celuj armatką',
+    'Ahead / astern': 'Naprzód / wstecz', 'Cork gun': 'Korkowiec', 'Torpedo': 'Torpeda', 'Sonar: shows what is hidden': 'Sonar: pokazuje, co ukryte',
+    'Stick: turn, up and down': 'Gałka: skręty, w górę i w dół', 'Lever on the right: the engine. It stays where you put it': 'Dźwignia po prawej: silnik. Zostaje tam, gdzie ją ustawisz',
+    'Stick: steer the boat': 'Gałka: steruj łódką', 'The cannon aims by itself, or drag on the right': 'Armatka celuje sama albo przeciągnij palcem po prawej', 'WATER: hold to fire, drag to aim': 'WODA: trzymaj, żeby strzelać, przeciągaj, żeby celować',
 };
 
 const LAKE = {

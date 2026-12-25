@@ -27,6 +27,7 @@
     "test:copilot": "node tests/copilot-browser.mjs",
     "test:touch": "node tests/touch-overlay-browser.mjs",
     "test:vehicle-controls": "node tests/vehicle-controls-browser.mjs",
+    "test:key-hints": "node tests/key-hints-browser.mjs",
     "test:toybox-story": "node tests/toybox-story-browser.mjs",
     "test:toybox-barn": "node tests/toybox-barn-browser.mjs",
     "test:toybox-field": "node tests/field.mjs && node tests/toybox-field-browser.mjs",

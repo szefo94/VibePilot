@@ -107,8 +107,8 @@ function wrecker() {
             return true;
         },
         ammo: { flare: { max: 1, reload: 5 * TARGET_FPS } }, names: { flare: 'TURBO' },
-        keys: [['throttleUp throttleDown', 'Forward / backward'], ['yawLeft yawRight', 'Turn left / right'], ['rollLeft rollRight', 'Turn the boom (or the mouse)'], ['pitchUp pitchDown', 'Ball higher / lower (or the mouse)'], ['fire', 'Hold: pull the ball back. Let go: it swings'], ['missile', 'Drop the ball, straight down'], ['flares', 'Turbo']],
-        touchHint: ['Stick: drive and turn', 'SWING: hold, then let go', 'Drag on the right: boom and rope'], padHint: ['Left stick: drive and turn', 'Trigger: hold and let go · right stick: boom and rope'],
+        keys: [['throttleUp yawLeft throttleDown yawRight', 'Drive and turn'], ['rollLeft rollRight pitchUp pitchDown Mouse', 'Boom left and right, ball higher and lower'], ['fire', 'Hold: pull the ball back, then let go. The longer, the harder'], ['missile', 'Drop the ball straight down, through a roof'], ['flares', 'Turbo: a short burst of speed']],
+        touchHint: ['Stick: drive and turn', 'SWING: hold, then let go. The longer, the harder', 'PLUNGE: straight down, through a roof', 'Drag on the right: boom and rope'],
         labels: { shoot: 'SWING', missile: 'PLUNGE', flare: 'TURBO' },
         sound: { wave: 'sawtooth', hz: [30, 56], cut: [180, 600], beat: [8, 18], depth: 0.7, gain: [0.024, 0.05] }, debris: [0xd8402f, 0x2a2e35, 0xf6c12a, 0xaeb8c2, 0xfff3dc, 0x26282b],
     };
