@@ -17,6 +17,7 @@ import { RAIL_MAP } from '../src/toybox/rooms/railwayMap.js';
 import { CAMP_MAP } from '../src/toybox/rooms/campMap.js';
 import { BIRTHDAY_MAP } from '../src/toybox/rooms/birthdayMap.js';
 import { SCRAP_MAP } from '../src/toybox/rooms/scrapMap.js';
+import { YARD_MAP } from '../src/toybox/rooms/yardMap.js';
 import { FOSSIL_MAP } from '../src/toybox/rooms/fossilMap.js';
 import { SNOW_MAP } from '../src/toybox/rooms/snowMap.js';
 import { STREAM_MAP } from '../src/toybox/rooms/streamMap.js';
@@ -38,7 +39,7 @@ import { capsOf, drawStages, everyStage } from '../src/toybox/draw.js';
 import { SIZES } from '../src/toybox/pools.js';
 import { MIN_HARD_THICKNESS, createSolids } from '../src/sim/solids.js';
 
-const MAPS = { ...FIRST, raid: RAID_MAP, field: FIELD_MAP, railway: RAIL_MAP, snow: SNOW_MAP, fossil: FOSSIL_MAP, camp: CAMP_MAP, scrap: SCRAP_MAP, birthday: BIRTHDAY_MAP, belfry: BELFRY, whitebell: WHITEBELL, bathroom: BATHROOM, attic: ATTIC_MAP, workshop: WORKSHOP, kitchen: KITCHEN, treehouse: TREEHOUSE, classroom: CLASSROOM, fort: LIVING_ROOM, garden: NIGHT_GARDEN, planetarium: PLANETARIUM, christmas: CHRISTMAS, cafe: CAFE_MAP, toyshop: TOYSHOP, fair: FAIR, lake: LAKE_MAP, deep: DEEP_MAP, rug: RUG_MAP, aquarium: AQUARIUM, barn: BARN_MAP, stream: STREAM_MAP }; // rooms in files of their own: their map is data without three.js
+const MAPS = { ...FIRST, raid: RAID_MAP, field: FIELD_MAP, railway: RAIL_MAP, snow: SNOW_MAP, fossil: FOSSIL_MAP, camp: CAMP_MAP, scrap: SCRAP_MAP, yard: YARD_MAP, birthday: BIRTHDAY_MAP, belfry: BELFRY, whitebell: WHITEBELL, bathroom: BATHROOM, attic: ATTIC_MAP, workshop: WORKSHOP, kitchen: KITCHEN, treehouse: TREEHOUSE, classroom: CLASSROOM, fort: LIVING_ROOM, garden: NIGHT_GARDEN, planetarium: PLANETARIUM, christmas: CHRISTMAS, cafe: CAFE_MAP, toyshop: TOYSHOP, fair: FAIR, lake: LAKE_MAP, deep: DEEP_MAP, rug: RUG_MAP, aquarium: AQUARIUM, barn: BARN_MAP, stream: STREAM_MAP }; // rooms in files of their own: their map is data without three.js
 let failures = 0;
 const check = (name, pass, detail) => { if (!pass) failures++; console.log(`${pass ? 'PASS' : 'FAIL'} ${name}${pass || detail === undefined ? '' : ` ${JSON.stringify(detail)}`}`); };
 const at = p => p.slice(0, 3).map(Math.round).join(',');

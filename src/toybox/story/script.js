@@ -240,7 +240,14 @@ export const CHAPTERS = Object.freeze({
         intro: [['teddy', 'calm', 'Look at them all. They are not asleep because they are waiting. Nobody has ever loved them yet. I had forgotten what that was like.']],
         before: { boss: [['grabski', 'glad', 'Step right up! One coin, one try! Nobody has won since 1987, and the key stays down there for ever!']] },
         outro: [['grabski', 'sad', 'Won. Fair and square. Do you know that I have never been allowed to give anybody anything?'], ['teddy', 'worried', 'The key! Now we have everything but the box. It is not on the desk any more, though. Where does one take what nobody needs?']],
-        clues: { attic: 'In the doll\'s house a light is burning at the very top. Under the roof', gamer: 'In the corner a console is running, and nobody is holding the pad.' },
+        clues: { attic: 'In the doll\'s house a light is burning at the very top. Under the roof', gamer: 'In the corner a console is running, and nobody is holding the pad.', yard: 'There is a chute behind the window display, for the empty boxes. It smells of orange peel, and somebody down there is grumbling' },
+    },
+    yard: {
+        why: { round: 'Five in the morning. The truck is always the first one up, and nobody ever says thank you. Six bins, and three of them have a catch', gang: 'Seven rats live behind that wall, and three skateboards. They only want back what they had already counted', boss: 'He has stood there since Christmas because everybody thought: somebody else will take him' },
+        intro: [['teddy', 'calm', 'I have been in one of these before. Between the potato peel and a broken lamp. Somebody ran down in slippers and pulled me out.']],
+        before: { boss: [['sack', 'angry', 'Since CHRISTMAS! Forty-one people have walked past me and held their NOSES! Then I shall simply swallow the lot of you!']] },
+        outro: [['sack', 'glad', 'Blue… yellow… brown. So that is why I was always in such a bad mood. There were three of me.'], ['teddy', 'glad', 'You are not rubbish. You were only badly sorted. It happens to the best of us.']],
+        clues: { attic: 'The door to the stairs is open. Whatever did not go into the bins was carried up there, right under the roof' },
     },
     gamer: {
         draw: ['vacuum'],

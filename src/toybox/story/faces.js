@@ -227,6 +227,15 @@ face('marzipan', [128, 0.2, 520, 1250], (c, p) => { // almond paste, half a bisc
         c.beginPath(); c.moveTo(12, 34); c.bezierCurveTo(14, -4, 86, -4, 88, 34); c.bezierCurveTo(70, 26, 30, 26, 12, 34); c.fillStyle = '#6a3c24'; c.fill(); c.strokeStyle = '#e8b440'; c.lineWidth = 2.6; c.stroke(); for (let i = 0; i < 7; i++) oval(c, 24 + i * 8.6, 16 + Math.abs(i - 3) * 2.6, 1.3, 1.3, '#3a1e12'); oval(c, 50, 17, 6.4, 6.4, '#d23f3a', '#fbf7ee'); oval(c, 50, 17, 2.4, 2.4, '#fbf7ee');
     });
 }, 0.06);
+face('sack', [82, 0.24, 360, 900], (c, p) => { // black plastic full of dents, tied up on top, a bauble that nobody took off him
+    const g = c.createLinearGradient(0, 0, 0, 116); g.addColorStop(0, '#f0b8a0'); g.addColorStop(1, '#7a6a80'); c.fillStyle = g; c.fillRect(-4, -4, 108, 124); for (let i = 0; i < 4; i++) plate(c, 4 + i * 26, 8 + (i % 2) * 6, 13, 20, 2, i === 2 ? '#ffd98a' : '#6a7a98', '#f4ead4');
+    turned(c, p, 1, () => {
+        poly(c, [[2, 74], [16, 44], [24, 78]], '#3f7a48'); poly(c, [[-4, 90], [12, 58], [24, 92]], '#4a8a54'); for (const [x, y, q] of [[9, 66, '#e0453a'], [15, 80, '#f6c12a']]) oval(c, x, y, 3.4, 3.4, q); blob(c, [[36, 2], [44, 9], [50, 1], [58, 9], [66, 3], [60, 22], [42, 22]], '#3a4250');
+        blob(c, [[44, 20], [58, 20], [76, 34], [90, 62], [92, 96], [84, 122], [16, 122], [8, 96], [12, 62], [28, 34]], grad(c, 14, 20, 88, 120, '#5a6678', '#353d4b', '#1f242e')); shine(c, [[24, 50], [34, 36], [38, 38], [29, 56]], 0.3); shine(c, [[82, 70], [86, 90], [83, 100], [80, 80]], 0.18); for (const [a, b, d] of [[[46, 24], [38, 36], [24, 44]], [[56, 24], [64, 36], [80, 46]], [[30, 100], [40, 106], [56, 104]]]) curve(c, a, b, d, '#1c2028', 1.6);
+        for (let i = 0; i < 3; i++) line(c, [[41, 16 + i * 3], [61, 15 + i * 3]], i % 2 ? '#b0804a' : '#e0b470', 2.8); curve(c, [58, 18], [72, 14], [70, 28], '#e0b470', 2.4);
+        eyes(c, p, { x: 14.5, y: 60, r: 9.6, iris: '#2a2430', brow: '#14171d', thick: 5.4, ring: 0 }); mouth(c, p, { y: 86, w: 15, dark: '#0c0c12', lip: '#14171d', teeth: '#f4ead4' });
+    });
+}, 0.1);
 face('klamot', [92, 0.3, 430, 1150], (c, p) => { // a boiler for a head, a headlamp and a hubcap for eyes, a radiator grille for a mouth
     const g = c.createLinearGradient(0, 0, 0, 116); g.addColorStop(0, '#e8b480'); g.addColorStop(1, '#6a5648'); c.fillStyle = g; c.fillRect(-4, -4, 108, 124); for (let i = 0; i < 3; i++) { oval(c, 12 + i * 5, 112 - i * 11, 17, 8, '#2a2828'); oval(c, 12 + i * 5, 110 - i * 11, 8, 3, '#484444'); }
     plate(c, 14, 92, 72, 40, 6, '#c8542e', '#6a2a18'); plate(c, 40, 82, 20, 14, 3, '#7a7f86', '#4a4e54');

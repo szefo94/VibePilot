@@ -10,6 +10,14 @@
 - **Marshal Marzipan** guards the cake from the first second. Three phases: five candles on a turning cake; a glass cover the squad pulls up by its ribbon while the catapult throws under it; a cocktail stick for a lance, which sticks in the table while the squad winds ribbon round him. Then he is the last thing the catapult throws.
 - In the story it is a side place behind the rug, up the corner of a tablecloth. A song of its own (`src/audio/birthdaySong.js`). `npm run test:toybox-birthday`.
 
+### Toybox: The tenement yard
+- **A new place** (`?toybox=yard`, `src/toybox/rooms/yard*.js`): five in the morning, six bins, seven rats, and a sack nobody has taken out since Christmas. You drive Stefa the garbage truck (`src/player/vehicles/bintruck.js`): her arm empties what stands beside her by itself, and presses it into a cube. The arrows turn the launcher, one key shoots the cube, one brings another to the front. No guns, she cannot be wrecked, nothing can be lost.
+- **Three kinds of cubes** (`src/sim/cubes.js`, pure): paper flies far and high, metal short and hard, peel stinks and draws rats. The last one loaded flies first, six fit on the roof. A ring on the ground, in the colour of the cube, shows where it comes down.
+- **Six bins:** three stand there, one is on a balcony (paper), one behind a padlock (metal), one under a fat rat (peel). When a kind has run out the caretaker brings another bin, and a full roof makes room for the cube that is needed.
+- **Rats on skateboards** hang on at the back and pull cubes out. Two sharp turns throw them off, peel lures them away, and their three skateboards make yellow cubes.
+- **The Sack** sits on his skip from the first second. Three phases: peel on his knot, and the rats gnaw the string through; untied he draws in everything, the truck too, until three yellow cubes stop up his open mouth; he bursts, and three small bags have to go into the right containers.
+- In the story it is a side place behind the toy shop, on the way to the attic. A song of its own (`src/audio/yardSong.js`). `npm run test:toybox-yard`.
+
 ### Toybox: The scrapyard
 - **A new place** (`?toybox=scrap`, `src/toybox/rooms/scrap*.js`): the gate opens at three hundred kilos, and in the yard there are only two hundred. The rest walks about on two legs. You drive Gustaw the crane (`src/player/vehicles/crane.js`): the arrows turn the boom and wind the rope, one key switches the magnet on and off, one is the horn. No guns, he cannot be wrecked, nothing can be lost.
 - **A load that swings** (`src/sim/crane.js`, pure): what hangs on the rope lags behind and swings through, and what is let go in a swing flies on. A ring on the ground shows where it would come down now, green where it belongs.
