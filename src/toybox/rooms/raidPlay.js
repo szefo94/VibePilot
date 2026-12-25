@@ -165,7 +165,7 @@ export function spawnTeddy(raid, i, { path, s = 0, side = 0, gate = 0, giant = f
         if (au.there) { hit += k / (giant ? 2.2 : 1.5); const q = hit % 1; arms.forEach((a, n) => { a.rotation.x = -1.9 * Math.sin(Math.min(1, q * 1.4) * Math.PI) - 0.2 * n; }); if (hit >= 1) { hit = 0; raid.hurt(giant ? 6 : 1.7, gate); emit(PUFF, root.position.x + Math.sin(root.rotation.y) * 20, root.position.y + 26, root.position.z + Math.cos(root.rotation.y) * 20, { vy: 10, life: 0.9, s0: 5, s1: 20, color: DUST, a: 0.6 }); if (root.position.distanceTo(plane.position) < 320) _playKeyClick(); } } else arms.forEach((a, n) => { a.rotation.x = Math.sin(t * 6.4 + n * Math.PI) * 0.4; });
         if (!giant || (wait -= dt) > 0 || state._playerDown) { if (giant && wait < 34) arms[1].rotation.x = -2.6 * (1 - wait / 34); return; } _from.set(18, 40, 12).applyMatrix4(root.matrixWorld); if (!sees(_from, 460)) { wait = 40; return; } shoot(_from, aimPoint(_from, 0.8), { toy: 'disc', speed: 0.8, damage: 9, spread: 0.03 }); _playToyGun('cork'); wait = 135 + 60 * Math.random();
     } });
-    unit.aimUp = giant ? 80 : 28; unit.push = n => { back = n; }; return unit;
+    unit.aimUp = giant ? 40 : 28; unit.push = n => { back = n; }; return unit;
 }
 /** The seamstress behind them: she sews up again whoever lies near her road. `heaps`: [{ at, k, back() }] */
 export function spawnMender(raid, i, { path, side = 0, heaps }) {

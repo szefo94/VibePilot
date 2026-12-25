@@ -40,6 +40,8 @@ const r = await page.evaluate(async () => {
     const low = (rise, speed) => { start(new V(-300, groundLevel + 12, 600)); plane.quaternion.setFromEuler(new THREE.Euler(-rise, Math.PI, 0, 'YXZ')); state.speed = speed; state._graceTimer = 0; let least = 100; for (let i = 0; i < 60 && !state._playerDown; i++) { updatePhysics(1); least = Math.min(least, state.planeHP); } const down = !!state._playerDown; return { down, hp: least, y: plane.position.y - groundLevel }; };
     out.brush = low(-0.35, 0.8);
     start(); _gpAxes.roll = 0.5; step(120); out.stick = pose().lean; _gpAxes.roll = 0; const t = autoThrottle(1.2, throttleTop()); out.auto = [t.up, t.down];
+    const { pullTrigger } = await import('/src/combat/weapons.js'), { bullets } = await import('/src/entities/registry.js'); start(); state.shootCooldown = 0; state.gunAmmo = state.gunMaxAmmo; for (let i = 0; i < 290; i++) pullTrigger(1, true);
+    out.shots = { n: bullets.length, damage: bullets[0]?.userData.damage, heavy: bullets[0]?.userData.heavy }; for (const b of bullets.splice(0)) b.removeFromParent();
     toggleArcade(); start(); step(300); out.either = state.speed; toggleArcade();
     out.names = Object.fromEntries(['gun', 'bomb', 'missile', 'flare'].map(w => [w, document.getElementById(`${w}-bar`).closest('.ammo-row').querySelector('.ammo-label').textContent]));
     out.crash = low(-1.1, 1.3); return out;
@@ -56,6 +58,7 @@ check('a brush with the ground is pushed off, at a cost', !r.brush.down && r.bru
 check('head-on into it is a crash', r.crash.down, r.crash);
 check('a stick half way over leans it half way, and no automatic throttle brakes it', about(r.stick, 31.5, 3) && r.auto.join() === '0,0', [r.stick, r.auto]);
 check('the arcade / classic setting changes nothing', about(r.either, 0.7), r.either);
+check('one shot a second, and two of them for a common enemy of 60', r.shots.n === 5 && r.shots.damage === 3 && r.shots.heavy === 8, r.shots);
 check('its weapons go by their own names', Object.values(r.names).join() === 'ACID,BOULDER,SPEAR,SHRIEK', r.names);
 await browser.close(); server.kill();
 console.log(failures ? `${failures} failed` : 'all passed');
