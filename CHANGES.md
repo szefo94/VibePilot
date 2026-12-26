@@ -62,6 +62,9 @@
 - **The Gypsosaur** looks out of his plaster from the first second. Three phases: tear it off slab by slab (the soft ones need one scrape, the hard ones three; a heap of earth stops his tail); he runs round and hops over holes, unless the horn calls him; then he sits in one, and wants his three bones back while he keeps still.
 - In the story it is a side place behind the playground, on the way to the tree house. A song of its own (`src/audio/fossilSong.js`). `npm run test:toybox-fossil`.
 
+### Toybox: The snow plough clears as wide as its blade
+- What the blade pushed aside slid back into the lane, so that a third of its width was left, or nothing in deep snow. The walls beside the lane now stand steeper (`firm` in `src/sim/snow.js`) and the lane is at least as wide as the blade, whichever way it is set. The snowmen and Mister Drift's middle take a higher heap to be buried, so that the mission stays as long as it was.
+
 ### Toybox: The snowed-in estate
 - **A new place** (`?toybox=snow`, `src/toybox/rooms/snow*.js`): the first morning of the winter holidays among blocks of flats. You drive Bruno the snow plough (`src/player/vehicles/plough.js`): one key lowers and raises the blade, the arrows set it to the left, straight ahead or to the right, the horn brings snow down from a roof. No guns, nothing can be wrecked, nothing can be lost.
 - **Snow that stays** (`src/sim/snow.js`, pure): a field of heights. The blade moves it, nothing vanishes, heaps settle, and every stage begins with what the one before has left behind.

@@ -29,7 +29,7 @@ const F = groundLevel, { R } = M, TAU = Math.PI * 2, GOLD = [1, 0.85, 0.4], _a =
 /** His lowest ball: how big he starts (with a clean roundabout, and with all the snow of the first morning on it), and what a unit of the way does to it. */
 export const ROLL = Object.freeze({ clean: 0.75, full: 1.15, most: 1.45, bursts: 0.32, pace: 1.45, grows: 0.0003, bare: 0.0005, grit: 0.0011, sways: 20 });
 /** The middle one: how high he has to be buried, within what circle; his bursts; how high a wall has to be to stop a ball. */
-export const HAIL = Object.freeze({ r: 55, buried: 15, on: 130, off: 110, every: 22, wall: 11, range: 300, digs: 0.04, block: 36 });
+export const HAIL = Object.freeze({ r: 55, buried: 20, on: 130, off: 110, every: 22, wall: 11, range: 300, digs: 0.04, block: 36 });
 export const HEAD = Object.freeze({ pace: 3.3, waits: 380, sheds: 14000, r: 29 });
 
 /** Him, standing: every ball on the one under it. */

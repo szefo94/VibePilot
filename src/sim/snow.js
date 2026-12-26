@@ -17,16 +17,17 @@
  *     settle(times)          heaps that are too steep slide. Only where something has changed, so it costs nothing while all is quiet
  *     dirty                  { a0, a1, b0, b1 } columns and rows changed since clean(), or null
  *
- *   A blade is { x, z, heading, side, half, reach, lift, fling }: its middle, the way it looks, how it is set: −1 throws all to the left,
+ *   A blade is { x, z, heading, side, half, reach, lift, fling, firm }: its middle, the way it looks, how it is set: −1 throws all to the left,
  *   1 to the right, 0 pushes a wall of it ahead; between them both. half: half its width; lift: how high a wall it holds before
- *   it runs over at the ends; fling: how far past its end it throws. `front` is how high the wall before it stands, on average.
+ *   it runs over at the ends; fling: how far past its end it throws;
+ *   firm: how steep the walls beside its lane may stand (the blade has pressed them), until something is thrown into the lane. `front` is how high the wall before it stands, on average.
  *   Right is right for whoever looks along the heading; a heading is atan2(dx, dz).
  */
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const AROUND = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2]];
 
 export function createSnow({ x0, z0, nx, nz, cell }, { depth = () => 0, shut = () => false, slope = 0.85 } = {}) {
-    const n = nx * nz, h = new Float32Array(n), closed = new Uint8Array(n), held = new Uint8Array(n), waits = new Uint8Array(n); let queue = [], next = [], holding = [], turn = 0;
+    const n = nx * nz, h = new Float32Array(n), closed = new Uint8Array(n), held = new Uint8Array(n), waits = new Uint8Array(n), lane = new Float32Array(n); let queue = [], next = [], holding = [], turn = 0;
     const box = { a0: nx, a1: -1, b0: nz, b1: -1 };
     const at = (x, z) => { const a = Math.floor((x - x0) / cell), b = Math.floor((z - z0) / cell); return a < 0 || b < 0 || a >= nx || b >= nz ? -1 : b * nx + a; };
     const X = i => x0 + (i % nx + 0.5) * cell, Z = i => z0 + (Math.floor(i / nx) + 0.5) * cell;
@@ -36,7 +37,7 @@ export function createSnow({ x0, z0, nx, nz, cell }, { depth = () => 0, shut = (
         if (!waits[i]) { waits[i] = 1; next.push(i); }
         for (const [p, q] of AROUND) { const c = a + p, d = b + q, j = d * nx + c; if (c >= 0 && d >= 0 && c < nx && d < nz && !waits[j]) { waits[j] = 1; next.push(j); } }
     }
-    const give = (i, height) => { h[i] += height; touch(i); };
+    const give = (i, height) => { h[i] += height; lane[i] = 0; touch(i); };
     const open = i => i >= 0 && !closed[i];
     /** Calls fn(i, d) for every open cell whose middle is less than r from (x, z). */
     function within(x, z, r, fn) {
@@ -70,11 +71,11 @@ export function createSnow({ x0, z0, nx, nz, cell }, { depth = () => 0, shut = (
         mean(x, z, r, inner = 0) { let sum = 0, k = 0; within(x, z, r, (i, d) => { if (d >= inner) { sum += h[i]; k++; } }); return k ? sum / k : 0; },
         volume() { let sum = 0; for (let i = 0; i < n; i++) sum += h[i]; return sum * cell * cell; },
 
-        blade({ x, z, heading, side = 0, half, reach = cell * 0.9, lift = 34, fling = 20 }) {
+        blade({ x, z, heading, side = 0, half, reach = cell * 0.9, lift = 34, fling = 20, firm = slope }) {
             const s = Math.sin(heading), c = Math.cos(heading), rx = -c, rz = s, far = Math.hypot(half, reach) + cell; let moved = 0, front = 0, cells = 0; // (rx, rz): to the right
             for (const i of holding) held[i] = 0; holding = [];
             const under = []; within(x, z, far, i => { const dx = X(i) - x, dz = Z(i) - z, u = dx * rx + dz * rz, f = dx * s + dz * c; if (Math.abs(u) <= half && Math.abs(f) <= reach) under.push([i, u, f]); });
-            for (const [i] of under) { held[i] = 1; holding.push(i); }
+            for (const [i] of under) { held[i] = 1; holding.push(i); lane[i] = firm; }
             const spot = (u, f) => at(x + rx * u + s * f, z + rz * u + c * f), good = i => open(i) && !held[i];
             /** Past the end on that side, the farther the harder it is flung; no room there: the other end. */
             const aside = (m, to, k) => { for (const q of [to, -to]) for (const out of [cell * 0.7 + fling * k, cell * 0.7]) { const j = spot(q * (half + out), cell * 0.3); if (good(j)) { give(j, m); return true; } } return false; };
@@ -97,7 +98,7 @@ export function createSnow({ x0, z0, nx, nz, cell }, { depth = () => 0, shut = (
                     if (closed[i] || held[i] || h[i] < 0.5) continue; const a = i % nx, b = (i - a) / nx;
                     for (const [p, q, l] of AROUND) {
                         const c = a + p, d = b + q; if (c < 0 || d < 0 || c >= nx || d >= nz) continue; const j = d * nx + c; if (closed[j] || held[j]) continue;
-                        const over = h[i] - h[j] - slope * cell * l; if (over > 0.25) { const m = Math.min(h[i], over * 0.22); h[i] -= m; h[j] += m; touch(i); touch(j); }
+                        const over = h[i] - h[j] - Math.max(slope, lane[j]) * cell * l; if (over > 0.25) { const m = Math.min(h[i], over * 0.22); h[i] -= m; h[j] += m; touch(i); touch(j); }
                     }
                 }
             }
