@@ -13,6 +13,17 @@
 - Gone from the Toybox list: day and night (a place holds its own light), and the radar's range while the radar is off.
 - `npm run test:key-hints` checks all vehicles: an action without a row, a vague row or one without Polish fails.
 
+### For kids: the game for a child of about eight
+- **A switch, "For kids"**, in the start menu and in Settings (`settings.kids`, off by default, single-player only; `src/game/kids.js`). It goes with or without the co-pilot.
+- **Few words:** more than 460 tasks and hints and the sentence of every place said again in four to ten plain Polish words (`src/lang/kids.js`). In English the texts are the usual ones.
+- **No hurry:** time stands still at every new task and boss phase until fire is pressed anew, or the card is tapped. The first card of a vehicle names two controls, no more. The card is read out where the browser has a voice for the language (`src/ui/readAloud.js`). Hints and story lines stay longer.
+- **A picture of what to look for** (`src/ui/goalModel.js`): the model at the goal turns slowly on the card, and small beside the task in flight. Where nothing of its own stands there, the card shows the spot from close by. It is found in the world, so new places need nothing for it.
+- **Kinder:** everything runs at 85 %, half the damage, a wider reach for what is flown through, a second counts for less against the stars.
+- **Less to see:** larger letters, no distances and phase numbers, results without the table, and places sorted from easy to hard (`levelOf` in `src/toybox/briefs.js`: an estimate). Look: `src/ui/kids.css`.
+- **For everybody:** a banner stays as long as it takes to read (2.6 to 6.5 s) · how hard a place is stands in its brief · collecting and shooting stages without a hint have one · the hint about the bale in the barn no longer flickers · the four phone layouts are described in simpler Polish.
+- Polish: "lemiesz" is now "pług" and "zwrotnica" is "tory" or "rozjazd", for everybody.
+- `npm run test:kids`.
+
 ### Toybox: The frozen pond
 - **A new place** (`?toybox=pond`, `src/toybox/rooms/pond*.js`): a winter evening, a hockey match that was to be played, and something large under the ice. You drive Pufek the hovercraft (`src/player/vehicles/hovercraft.js`): he glides and hardly brakes, the arrows let him slip sideways, and his one key is a blower that points backwards. So everything here is done with your back to it. No guns, he cannot be wrecked, nothing can be lost.
 - **Four lanterns** under heaps of snow. Blow them free, and the ice round them is clear: you see who swims there, and he bumps from below now and then.

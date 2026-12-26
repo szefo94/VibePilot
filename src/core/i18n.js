@@ -22,6 +22,9 @@ export const browserLanguage = () => (/^pl\b/i.test(globalThis.navigator?.langua
 
 let current = 'en';
 export const language = () => current;
+let plain = null; // a table that goes before the Polish dictionary: the same said more simply (lang/kids.js)
+export const setPlainWords = words => { plain = words; };
+const polish = key => plain?.[key] ?? PL[key] ?? key;
 const listeners = [];
 /** fn runs after every switch, once the page's own texts have changed. */
 export function onLanguage(fn) { listeners.push(fn); }
@@ -38,14 +41,14 @@ function keyOf(strings) {
 /** A single letter is a key or a button (W, A), never a word: only tr('N') itself translates one. */
 const isText = v => typeof v === 'string' && v.length > 1;
 function fill(key, values) {
-    const entry = current === 'pl' ? PL[key] ?? key : key;
-    if (current === 'pl') values = values.map(v => (isText(v) ? PL[v] ?? v : v));
+    const entry = current === 'pl' ? polish(key) : key;
+    if (current === 'pl') values = values.map(v => (isText(v) ? polish(v) : v));
     return typeof entry === 'function' ? entry(...values) : entry.replace(/\{(\d+)\}/g, (_, i) => values[i]);
 }
 
 /** @param {string | TemplateStringsArray} text plain text, or (as a tag) a template @returns {string} in the player's language */
 export function tr(text, ...values) {
-    if (typeof text === 'string') return current === 'pl' ? PL[text] ?? text : text;
+    if (typeof text === 'string') return current === 'pl' ? polish(text) : text;
     if (!Array.isArray(text)) return text; // nothing to say: null and undefined pass through
     const key = keyOf(text), out = fill(key, values);
     if (!made.has(out)) {

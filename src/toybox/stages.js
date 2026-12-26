@@ -26,6 +26,7 @@ import { scene } from '../core/scene.js';
 import { sparkle } from '../effects/particles.js';
 import { destroyAirUnit } from '../entities/airUnits.js';
 import { plane } from '../player/plane.js';
+import { roomy } from '../game/kids.js';
 import { state } from '../state.js';
 import { solidWorld } from '../world/solidWorld.js';
 import { spawnBoss } from './bosses.js';
@@ -53,13 +54,13 @@ function collect({ at, coins = false, spare = 0 }) {
         for (let i = 0; i < marbles.length; i++) {
             const m = marbles[i];
             if (m.taken) continue;
-            if (state._playerDown || m.at.distanceToSquared(plane.position) > PICK_R ** 2) { if (coins) { mesh.setMatrixAt(i, _m.makeRotationY(t * 2.4 + i * 0.4).setPosition(m.at)); mesh.instanceMatrix.needsUpdate = true; } continue; }
+            if (state._playerDown || m.at.distanceToSquared(plane.position) > (PICK_R * roomy()) ** 2) { if (coins) { mesh.setMatrixAt(i, _m.makeRotationY(t * 2.4 + i * 0.4).setPosition(m.at)); mesh.instanceMatrix.needsUpdate = true; } continue; }
             m.taken = true; got++; last = i;
             mesh.setMatrixAt(i, _m.makeScale(0, 0, 0)); mesh.instanceMatrix.needsUpdate = true;
             sparkle(m.at, GLINT); _playCollectGreen(); heal(5);
         }
     };
-    return { step, linger: step, marbles, done: () => got >= need, count: () => `${Math.min(got, need)}/${need}`, // (later on, a marble left behind is a repair)
+    return { step, linger: step, marbles, note: () => 'Fly through them', done: () => got >= need, count: () => `${Math.min(got, need)}/${need}`, // (later on, a marble left behind is a repair)
         goal: () => (marbles.find((m, i) => !m.taken && i > last) ?? marbles.find(m => !m.taken))?.at ?? null };
 }
 
@@ -74,7 +75,7 @@ function rings({ at, r = 40, gone = null }) {
         step(dt) {
             t += dt;
             hoops.forEach((h, i) => { h.material.emissive.setHex(i === n ? 0xffb020 : 0x000000); h.scale.setScalar(i < n ? h.scale.x * 0.9 : r * (i === n ? 1.06 + 0.06 * Math.sin(t * 0.12) : 0.85)); h.visible = h.scale.x > 1; });
-            if (n >= hoops.length || state._playerDown || plane.position.distanceToSquared(points[n]) > (r * 0.95) ** 2) return;
+            if (n >= hoops.length || state._playerDown || plane.position.distanceToSquared(points[n]) > (r * 0.95 * roomy()) ** 2) return;
             for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; sparkle(_v.set(Math.cos(a), Math.sin(a), 0).applyQuaternion(hoops[n].quaternion).multiplyScalar(r).add(points[n]), GLINT, 2); }
             n++; _playCollectGreen(); heal(5);
         },
@@ -166,7 +167,7 @@ function nearestUnit(units, up = 0) {
     return best ? _v.copy(best.group.position).setY(best.group.position.y + up) : null;
 }
 const STANDING = ['soldier', 'truck']; // their origin is on the ground
-function fight({ targets, tip = '' }) {
+function fight({ targets, tip = 'Shoot them down' }) {
     const units = spawnTargets(targets), up = STANDING.includes(targets.kind) ? 30 : 0, down = () => units.filter(u => u.hp <= 0).length;
     return { step() {}, units: () => units, up, done: () => down() === units.length, fight: () => true, goal: () => nearestUnit(units, up), count: () => `${down()}/${units.length}`, note: () => tip };
 }

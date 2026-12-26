@@ -16,12 +16,12 @@ export const KEYS = {
     'DROP tips the bucket: all of it at once': 'PUŚĆ przechyla wiadro: wylewa wszystko naraz', 'It hovers by itself': 'Sam wisi w miejscu', 'GUN: hold it down, water': 'DZIAŁO: przytrzymaj, leci woda', 'Forward, back, sideways': 'Przód, tył, w bok', 'Turn, climb and sink': 'Obrót, w górę i w dół',
     // Train
     'Gas / brake. Standing still: slowly backwards': 'Gaz / hamulec. Na postoju: powoli wstecz', 'Sand on / off: the brakes bite better': 'Piasek włącz / wyłącz: hamulce lepiej trzymają', 'Whistle: scares off the mice on the handcar': 'Gwizdek: płoszy myszy na drezynie',
-    'POINTS: now it is the sand, on and off': 'ZWROT.: teraz to piasek, włącz i wyłącz', 'WHISTLE: scares off the mice on the handcar': 'GWIZD: płoszy myszy na drezynie',
+    'POINTS: now it is the sand, on and off': 'TORY: teraz to piasek, włącz i wyłącz', 'WHISTLE: scares off the mice on the handcar': 'GWIZD: płoszy myszy na drezynie',
     // Farm
     'Horn: startles a mole, calls helpers to the rope': 'Klakson: płoszy kreta, woła pomocników do liny', 'HORN: startles a mole, calls helpers to the rope': 'KLAKSON: płoszy kreta, woła pomocników do liny', 'Unloading pipe out / in: beside the wagon': 'Rura wysypowa wysuń / schowaj: przy przyczepie',
     'Horn: drives boars out of the wheat': 'Klakson: przepędza dziki ze zboża', 'HORN: drives boars out of the wheat': 'KLAKSON: przepędza dziki ze zboża', 'Horn: stops the Turnip for a moment': 'Klakson: na chwilę zatrzymuje Rzepę', 'HORN: stops the Turnip for a moment': 'KLAKSON: na chwilę zatrzymuje Rzepę',
     // Plough, roller, hovercraft
-    'The blade throws the snow left, ahead or right': 'Lemiesz odrzuca śnieg w lewo, przed siebie albo w prawo', 'Horn: brings snow down from a roof close by': 'Klakson: zrzuca śnieg z pobliskiego dachu', 'HORN: brings snow down from a roof close by': 'KLAKSON: zrzuca śnieg z pobliskiego dachu',
+    'The blade throws the snow left, ahead or right': 'Pług odrzuca śnieg w lewo, przed siebie albo w prawo', 'Horn: brings snow down from a roof close by': 'Klakson: zrzuca śnieg z pobliskiego dachu', 'HORN: brings snow down from a roof close by': 'KLAKSON: zrzuca śnieg z pobliskiego dachu',
     'Drive and turn. The slower, the flatter': 'Jazda i skręt. Im wolniej, tym bardziej płasko', 'Hold: flour behind you, and the dough rises later. The sack fills it up': 'Przytrzymaj: mąka za tobą, ciasto później rośnie. Dosypiesz przy worku', 'FLOUR: hold it down, and the dough rises later': 'MĄKA: przytrzymaj, ciasto później rośnie',
     'Drive and turn. He glides on, so brake early': 'Jazda i skręt. Sunie dalej, więc hamuj wcześnie', 'Drive and slip sideways. He glides on, so brake early': 'Jazda i ślizg w bok. Sunie dalej, więc hamuj wcześnie',
     // Fire engine, garbage truck

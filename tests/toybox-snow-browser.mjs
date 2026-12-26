@@ -63,7 +63,7 @@ async function rules() {
 }
 async function screen() {
     const page = await open('', 'pl'); await page.setViewportSize({ width: 844, height: 390 }); await page.evaluate(() => { window.__hold = false; }); await wait(900);
-    const text = await page.evaluate(() => document.body.innerText); check('what is said on the screen is in Polish', /Lemiesz|Słoniczk|Solniczk|piaskark/i.test(text) && !/Salty|Blade down/.test(text), text.replace(/\s+/g, ' ').slice(0, 160)); await page.context().close();
+    const text = await page.evaluate(() => document.body.innerText); check('what is said on the screen is in Polish', /Pług|Słoniczk|Solniczk|piaskark/i.test(text) && !/Salty|Blade down/.test(text), text.replace(/\s+/g, ' ').slice(0, 160)); await page.context().close();
 }
 const PARTS = { mission, rules, screen };
 try { await Promise.all(Object.entries(PARTS).filter(([name]) => !only || name === only).map(([, part]) => part())); } catch (e) { check('the test ran through', false, String(e).slice(0, 400)); }

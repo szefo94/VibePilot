@@ -37,7 +37,10 @@ export const SPEAKERS = Object.freeze({
 export const speakerOf = key => (Object.hasOwn(SPEAKERS, key) ? SPEAKERS[key] : SPEAKERS.cole);
 
 /** Seconds a line stays up: time to type it out, and to read it once more while flying. */
-export const lineSeconds = text => 2 + text.length / 17;
+export const lineSeconds = text => (2 + text.length / 17) * leisure;
+let leisure = 1;
+/** Slower readers (game/kids.js): every line stays so many times as long. */
+export const readAtLeisure = times => { leisure = times; };
 export const talkSeconds = lines => lines.reduce((s, [, , text]) => s + lineSeconds(text), 0);
 
 export const PARTS = Object.freeze(['The Bell', 'Meridian', 'The Old Guard', 'Ground Control']);

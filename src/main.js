@@ -50,6 +50,7 @@ import { pollGamepad } from './input.js';
 import { simulate } from './game/simulation.js';
 import { copilotTime } from './player/copilot/time.js';
 import './ui/copilotHud.js';
+import './ui/kidsScreen.js';
 import * as perf from './debug/perf.js';
 import { DEBUG_PARAMS } from './debug/params.js';
 import { disableRealLights, updateLightBudget } from './effects/lightBudget.js';
@@ -226,7 +227,7 @@ function animate(now = performance.now()) {
     updateSky(rawDelta); // dome follows the camera (world/sky.js)
     const idle = state.isPaused || splashActive || state.awaitingStart; // the world stands still behind a menu
     if (!idle) adaptResolution(rawDelta);
-    if (drawDue(now, idle)) { perf.renderBegin(); drawScene(); perf.renderEnd(); }
+    if (drawDue(now, idle)) { perf.renderBegin(); runHooks('draw', rawDelta); drawScene(); perf.renderEnd(); }
     perf.begin('reticle'); _drawReticle(); drawLeadMarker(rawDelta); updateComboHud(); updateThreatTone(rawDelta); updateBossHud(rawDelta); updateQuestHud(rawDelta); perf.end('reticle');
     runHooks('frame', rawDelta); // optional systems (game/hooks.js)
     perf.frameEnd();

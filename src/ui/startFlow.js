@@ -25,7 +25,8 @@ import { onSettingChange, setSetting, settings } from '../core/settings.js';
 import { storageGet, storageSet } from '../core/storage.js';
 import { onHook } from '../game/hooks.js';
 import { offBackGuard, setStartMenu, startGame } from '../game/session.js';
-import { BRIEFS } from '../toybox/briefs.js';
+import { kids } from '../game/kids.js';
+import { BRIEFS, byLevel, levelOf } from '../toybox/briefs.js';
 import { PLACES, baseOf, bestOf, placeOf, planOf, resultId, totalStars } from '../toybox/catalog.js';
 import { MAIN, PARTS as TALE_PARTS, PIECES, ROUTE } from '../toybox/story/route.js';
 import { go, guestsOf, pieces, reached, saga } from '../toybox/story/save.js';
@@ -120,8 +121,8 @@ function renderList() {
     menu.dataset.map = kind;
     $('.map-kind-hint').textContent = HINT[kind]();
     const group = (title, entries) => (entries.length ? [Object.assign(document.createElement('div'), { className: 'mode-group', textContent: tr(title) }), ...entries.map(card)] : []);
-    const all = ENTRIES[kind];
-    list.replaceChildren(...(kind === 'toybox' ? all.map(card) : [...group('Solo', all.filter(e => !e.online)), ...group('Online room', all.filter(e => e.online))]));
+    const all = ENTRIES[kind], tale = all[0], level = n => byLevel().filter(p => levelOf(p.id) === n).map(p => entryOf(p.id));
+    list.replaceChildren(...(kind === 'toybox' ? (kids() ? [...group('Start here', level(1)), ...group('A bit harder', [...level(2), tale]), ...group('For older ones', level(3))] : all.map(card)) : [...group('Solo', all.filter(e => !e.online)), ...group('Online room', all.filter(e => e.online))]));
     renderPick();
 }
 function renderPick() {
@@ -140,7 +141,8 @@ function renderBrief() {
     $('.brief-about').textContent = tr(e.about);
     const rides = Object.assign(document.createElement('span'), { className: 'brief-rides', innerHTML: e.rides.map(craftIcon).map(svg => `<span>${svg}<b></b></span>`).join('') });
     rides.querySelectorAll('b').forEach((el, i) => { el.textContent = tr(craftName(e.rides[i])); });
-    const facts = [['Goal', e.goal()], ['Against', e.foe && tr(e.foe)], ['You are in', e.rides.length && rides], ['Best', e.best && (e.best() ?? tr('Not flown yet'))]].filter(([, what]) => what);
+    const few = kids() && e.place, hard = e.place && ['●○○', '●●○', '●●●'][levelOf(e.place.id) - 1]; // (a child gets the one sentence above, and the rest in the flight)
+    const facts = [['Goal', !few && e.goal()], ['Against', !few && e.foe && tr(e.foe)], ['Difficulty', hard && `${hard} ${tr(['easy', 'medium', 'hard'][levelOf(e.place.id) - 1])}`], ['You are in', e.rides.length && rides], ['Best', e.best && (e.best() ?? tr('Not flown yet'))]].filter(([, what]) => what);
     $('.brief-facts').replaceChildren(...facts.flatMap(([label, what]) => {
         const dt = document.createElement('dt'), dd = document.createElement('dd');
         dt.textContent = tr(label); dd.append(what);
@@ -271,6 +273,8 @@ menu.addEventListener('click', e => {
     else if (action === 'base') { const e = shown(); pick(e.id); begin[e.id] = baseOf(e.place, value); renderBrief(); }
     else if (action === 'entry') { if (!e.detail || picked[kind] === value) { hovered = value; startGame(); } else pick(value); } // (no detail: a key or a gamepad)
 });
+
+onSettingChange(key => { if (key === 'kids' && !locked) renderList(); });
 
 // --- Looking: the mouse over an entry, the focus on it ---
 const entryAt = target => target.closest?.('[data-action="entry"]')?.dataset.value ?? null;

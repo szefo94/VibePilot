@@ -71,6 +71,7 @@
     <link rel="modulepreload" href="src/game/simulation.js">
     <link rel="modulepreload" href="src/player/copilot/time.js">
     <link rel="modulepreload" href="src/ui/copilotHud.js">
+    <link rel="modulepreload" href="src/ui/kidsScreen.js">
     <link rel="modulepreload" href="src/debug/perf.js">
     <link rel="modulepreload" href="src/debug/params.js">
     <link rel="modulepreload" href="src/effects/lightBudget.js">
@@ -123,6 +124,7 @@
     <link rel="modulepreload" href="src/game/session.js">
     <link rel="modulepreload" href="src/world/world.js">
     <link rel="modulepreload" href="src/ui/terrainMap.js">
+    <link rel="modulepreload" href="src/game/kids.js">
     <link rel="modulepreload" href="src/toybox/briefs.js">
     <link rel="modulepreload" href="src/toybox/catalog.js">
     <link rel="modulepreload" href="src/toybox/story/route.js">
@@ -156,7 +158,10 @@
     <link rel="modulepreload" href="src/ai.js">
     <link rel="modulepreload" href="src/combat/collision.js">
     <link rel="modulepreload" href="src/combat/projectiles.js">
+    <link rel="modulepreload" href="src/player/copilot/brief.js">
     <link rel="modulepreload" href="src/player/copilot/plan.js">
+    <link rel="modulepreload" href="src/ui/readAloud.js">
+    <link rel="modulepreload" href="src/ui/goalModel.js">
     <link rel="modulepreload" href="src/world/water.js">
     <link rel="modulepreload" href="src/world/forests.js">
     <link rel="modulepreload" href="src/world/groves.js">
@@ -228,6 +233,7 @@
     <link rel="modulepreload" href="src/ui/hangar.js">
     <link rel="modulepreload" href="src/ui/motion.js">
     <link rel="modulepreload" href="src/ui/presetChooser.js">
+    <link rel="modulepreload" href="src/lang/kids.js">
     <link rel="modulepreload" href="src/controls/touchLayouts.js">
     <link rel="modulepreload" href="src/ui/touchIcons.js">
     <link rel="modulepreload" href="src/feedback/note.js">
@@ -236,7 +242,6 @@
     <link rel="modulepreload" href="src/player/drive.js">
     <link rel="modulepreload" href="src/player/copilot/fly.js">
     <link rel="modulepreload" href="src/combat/spatialGrid.js">
-    <link rel="modulepreload" href="src/player/copilot/brief.js">
     <link rel="modulepreload" href="src/player/copilot/route.js">
     <link rel="modulepreload" href="src/audio/score.js">
     <link rel="modulepreload" href="src/audio/synth.js">
@@ -456,6 +461,7 @@
             <button type="button" data-action="hangar" disabled>Hangar</button>
             <button type="button" data-action="settings">Settings</button>
             <button type="button" data-action="copilot" title="Easy steering: one key is enough">Co-pilot: off</button>
+            <button type="button" data-action="kids" title="For children of about eight: few words, no hurry">For kids: off</button>
         </div>
         <details class="menu-controls">
             <summary>Controls</summary>
@@ -570,6 +576,7 @@
         <!-- Controls: on touch devices ui/touch.js puts its Touch controls first and opens the group; ui/controlsSettings.js fills the key bindings (#settings-keys) and the gamepad section (#settings-pad) -->
         <details class="settings-group" id="settings-controls">
             <summary>Controls</summary>
+            <label><span>For kids: few words, no hurry; single-player</span> <input type="checkbox" data-setting="kids"></label>
             <label><span>Co-pilot: easy steering, one key is enough; single-player (<span data-key-label="copilot">G</span>)</span>
                 <select data-setting="copilot">
                     <option value="off">Off</option>
