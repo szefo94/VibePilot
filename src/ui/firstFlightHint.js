@@ -1,6 +1,6 @@
 /**
  * The first-flight controls hint (#first-flight-hint): one small panel that names the controls of the input in use,
- * shown once per input mode on this device.
+ * off until it is asked for (Settings → Show controls hint again), then shown once per input mode on this device.
  *   keyboard and mouse   the pilot's own key bindings (and the mouse, while mouse steering is on)
  *   touch                the phone preset being flown (the stick, while a tilt preset is not live)
  *   gamepad              the layout the pad in use flies — Arcade, Classic, or a single Joy-Con's compact one — with
@@ -145,13 +145,9 @@ onHook('frame', () => {
     if (seconds >= HINT_SECONDS) finish();
 });
 
-/** In or out of a vehicle: other controls, so its hint is shown whether or not the plane's has been seen; once per page. */
-const met = new Set();
+/** In or out of a vehicle: other controls, so what is showing is written anew. */
 onCraft(() => { if (kind) draw(kind); });
-onBoard(v => {
-    if (v && !met.has(v.id)) { met.add(v.id); show(inputMode().kind); }
-    else if (kind !== null) draw(kind);
-});
+onBoard(() => { if (kind !== null) draw(kind); });
 onLanguage(() => { if (kind !== null) draw(kind); });
 window.addEventListener('resize', () => { if (kind !== null) setScale(flownPreset()); });
 onInputModeChange(() => {

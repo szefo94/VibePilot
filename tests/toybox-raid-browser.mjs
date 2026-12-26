@@ -19,15 +19,16 @@ let failures = 0;
 const errors = [], check = (name, pass, detail) => { if (!pass) failures++; console.log(`${pass ? 'PASS' : 'FAIL'} ${name}${detail === undefined ? '' : ` ${JSON.stringify(detail)}`}`); };
 
 /** A page in the valley with its own loop on hold, and helpers in window.B. */
-async function open(draw = '', from = '', context = { ...(shots ? { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 2 } : { viewport: { width: 640, height: 400 } }) }) {
+async function open(draw = '', from = '', context = { ...(shots ? { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 2 } : { viewport: { width: 640, height: 400 } }) }, hint = false) {
     const page = await (await browser.newContext(context)).newPage();
     page.on('pageerror', e => errors.push(e.message));
-    await page.addInitScript(() => {
+    await page.addInitScript(hint => {
         localStorage.setItem('vibepilot_first_flight', '1');
+        if (hint) localStorage.setItem('vibepilot_settings', JSON.stringify({ hintsSeen: '', screenRenewed: true })); // the controls hint, asked for
         const raf = window.requestAnimationFrame.bind(window), waiting = [];
         window.requestAnimationFrame = f => raf(t => { if (window.__hold) waiting.push(f); else f(t); });
         window.__release = () => { window.__hold = false; waiting.splice(0).forEach(f => raf(f)); };
-    });
+    }, hint);
     await page.goto(`${BASE}?toybox=raid&seed=5&autostart${draw && `&draw=${draw}`}${from && `&from=${from}`}`);
     let ready = false; for (let i = 0; i < 200 && !ready; i++, await wait(200)) ready = await page.evaluate(async () => !!(await import('/src/world/solidWorld.js')).solidWorld()).catch(() => false);
     if (!ready) throw new Error('the place was not entered');
@@ -185,7 +186,7 @@ async function talk() {
     check('talk: Grandmother Moss tells what is at stake, in Polish', said.up && said.who === 'BABCIA MECH' && said.text.startsWith('Jeźdźcze'), said);
     if (shots) await page.screenshot({ path: `${shots}/rajd-rozmowa.png` });
     await page.context().close();
-    const { page: small } = await open('frost', '', { ...devices['iPhone 14 landscape'], defaultBrowserType: undefined, locale: 'pl-PL' });
+    const { page: small } = await open('frost', '', { ...devices['iPhone 14 landscape'], defaultBrowserType: undefined, locale: 'pl-PL' }, true);
     await small.evaluate(() => { B.run(0.2); window.__release(); }); await wait(2500);
     const order = await small.evaluate(() => { const up = id => !document.getElementById(id).hidden, was = up('first-flight-hint') && !up('quest-comms'); document.querySelector('#first-flight-hint button').click(); return was; }); await wait(4000);
     check('talk: on a phone nobody speaks behind the controls hint', order);

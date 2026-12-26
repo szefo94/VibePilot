@@ -46,7 +46,7 @@ export const MENUS = {
     'Camera distance (': 'Dystans kamery (', 'Close': 'Bliski', 'Far': 'Daleki', 'Radar range (': 'Zasięg radaru (', 'Near': 'Bliski',
     'Button prompts (gamepad names, confirm / back)': 'Nazwy przycisków pada (oraz zatwierdź / wstecz)', 'Auto — from the controller in use': 'Auto — według używanego pada', 'On the screen': 'Na ekranie', 'Always there: the task, the way to it, the boss and the warnings.': 'Zawsze widać zadanie, drogę do niego, bossa i ostrzeżenia.',
     'Show everything (': 'Pokaż wszystko (', 'Radar': 'Radar', 'Health': 'Zdrowie', '(otherwise only after a hit and when low)': '(bez tego tylko po trafieniu i gdy jest go mało)',
-    'Weapons': 'Uzbrojenie', '(otherwise only while one reloads)': '(bez tego tylko broń, która się przeładowuje)',
+    'Weapons': 'Uzbrojenie', '(rounds and keys; otherwise only while one reloads)': '(amunicja i klawisze; bez tego tylko broń, która się przeładowuje)',
     'Toybox: stars, clock and toys': 'Pudło z zabawkami: gwiazdki, zegar i zabawki', '(otherwise only when a star is about to go)': '(bez tego tylko, gdy gwiazdka zaraz zniknie)',
     'Islands: score, level and combo': 'Wyspy: wynik, poziom i kombo', 'Islands: distances, bases taken and next ace': 'Wyspy: odległości, zdobyte bazy i następny as', 'Turn and speed gauge': 'Wskaźnik obrotu i prędkości',
     'All panels': 'Wszystkie panele', 'Clean screen': 'Czysty ekran', 'All panels / clean screen': 'Wszystkie panele / czysty ekran', '{0} all panels / clean screen': '{0} wszystkie panele / czysty ekran', ' · {0} all panels': ' · {0} wszystkie panele',
@@ -59,7 +59,7 @@ export const MENUS = {
     'BASE': 'BAZY', '★ CNS': '★ GWI', '◆ RNG': '◆ PIE', '⚡ TUB': '⚡ TUN', 'Targets:': 'Cele:', 'Airborne:': 'W powietrzu:', 'Hostile:': 'Wrogie:', 'Marker:': 'Znacznik:', 'Ace Hunt': 'Polowanie asów',
     'B: Toggle Collision Boxes': 'B: hitboksy', '■ Player': '■ Gracz', '■ Obstacles': '■ Przeszkody', '■ Ground Units': '■ Jednostki naziemne', '■ Air Enemies': '■ Wrogowie w powietrzu', 'N: Toggle Wing Trails': 'N: smugi za skrzydłami', 'M: Toggle Mem Debug': 'M: podgląd pamięci', 'C: Toggle Color Lines': 'C: kolorowe linie',
     'Coords:': 'Pozycja:', 'Rotation:': 'Obrót:', 'HDG:': 'KURS:', 'PCH:': 'POCH:', 'BNK:': 'PRZE:', 'Angular Rates:': 'Prędkości kątowe:', 'Speed:': 'Prędkość:',
-    'GUN': 'DZIAŁO', 'BOMB': 'BOMBA', 'MSLE': 'RAK', 'FLRE': 'FLAR', 'NALM': 'NAP', 'Objective': 'Cel', 'Bases conquered': 'Zdobyte bazy', 'Quest': 'Zadanie',
+    'GUN': 'DZIAŁO', 'BOMB': 'BOMBA', 'MISSILE': 'RAKIETA', 'FLARES': 'FLARY', 'NAPALM': 'NAPALM', 'all keys': 'wszystkie klawisze', 'Objective': 'Cel', 'Bases conquered': 'Zdobyte bazy', 'Quest': 'Zadanie',
 
     // --- Controls: names of actions and keys (controls/keymap.js), the key bindings and the gamepad (ui/controlsSettings.js) ---
     'Pitch up': 'Nos w górę', 'Pitch down': 'Nos w dół', 'Roll left': 'Przechył w lewo', 'Roll right': 'Przechył w prawo', 'Yaw left': 'Skręt w lewo', 'Yaw right': 'Skręt w prawo', 'Throttle up': 'Więcej ciągu', 'Throttle down': 'Mniej ciągu', 'Fire guns': 'Działko',

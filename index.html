@@ -60,6 +60,7 @@
     <link rel="modulepreload" href="src/ui/splash.js">
     <link rel="modulepreload" href="src/ui/minimap.js">
     <link rel="modulepreload" href="src/ui/screenParts.js">
+    <link rel="modulepreload" href="src/ui/weaponKeys.js">
     <link rel="modulepreload" href="src/entities/fences.js">
     <link rel="modulepreload" href="src/entities/airUnits.js">
     <link rel="modulepreload" href="src/world/populate.js">
@@ -127,6 +128,10 @@
     <link rel="modulepreload" href="src/toybox/story/route.js">
     <link rel="modulepreload" href="src/toybox/story/save.js">
     <link rel="modulepreload" href="src/ui/craftIcons.js">
+    <link rel="modulepreload" href="src/controls/controls.js">
+    <link rel="modulepreload" href="src/controls/inputMode.js">
+    <link rel="modulepreload" href="src/controls/layoutLabel.js">
+    <link rel="modulepreload" href="src/controls/padLayouts.js">
     <link rel="modulepreload" href="src/entities/compoundPlan.js">
     <link rel="modulepreload" href="src/core/skins.js">
     <link rel="modulepreload" href="src/entities/looks/buildings.js">
@@ -143,11 +148,8 @@
     <link rel="modulepreload" href="src/ui/touch.js">
     <link rel="modulepreload" href="src/controls/schema.js">
     <link rel="modulepreload" href="src/controls/keymap.js">
-    <link rel="modulepreload" href="src/controls/controls.js">
     <link rel="modulepreload" href="src/ui/controlsSettings.js">
     <link rel="modulepreload" href="src/controls/padFamily.js">
-    <link rel="modulepreload" href="src/controls/padLayouts.js">
-    <link rel="modulepreload" href="src/controls/inputMode.js">
     <link rel="modulepreload" href="src/ui/promptHints.js">
     <link rel="modulepreload" href="src/feedback/window.js">
     <link rel="modulepreload" href="src/player/flight.js">
@@ -155,7 +157,6 @@
     <link rel="modulepreload" href="src/combat/collision.js">
     <link rel="modulepreload" href="src/combat/projectiles.js">
     <link rel="modulepreload" href="src/player/copilot/plan.js">
-    <link rel="modulepreload" href="src/controls/layoutLabel.js">
     <link rel="modulepreload" href="src/world/water.js">
     <link rel="modulepreload" href="src/world/forests.js">
     <link rel="modulepreload" href="src/world/groves.js">
@@ -354,17 +355,17 @@
             <span id="bomb-status" class="ammo-status">4/4</span>
         </div>
         <div class="ammo-row">
-            <span class="ammo-label">MSLE</span>
+            <span class="ammo-label">MISSILE</span>
             <div class="ammo-track"><div id="missile-bar" class="ammo-fill"></div></div>
             <span id="missile-status" class="ammo-status">3/3</span>
         </div>
         <div class="ammo-row">
-            <span class="ammo-label">FLRE</span>
+            <span class="ammo-label">FLARES</span>
             <div class="ammo-track"><div id="flare-bar" class="ammo-fill"></div></div>
             <span id="flare-status" class="ammo-status">2/2</span>
         </div>
         <div class="ammo-row">
-            <span class="ammo-label">NALM</span>
+            <span class="ammo-label">NAPALM</span>
             <div class="ammo-track"><div id="napalm-bar" class="ammo-fill"></div></div>
             <span id="napalm-status" class="ammo-status">2/2</span>
         </div>
@@ -550,14 +551,14 @@
                 </select>
             </label>
         </details>
-        <!-- Everything here starts off: the view comes first (ui/screenParts.js) -->
+        <!-- All but the weapons and the railway's plan starts off: the view comes first (ui/screenParts.js) -->
         <details class="settings-group" id="settings-screen">
             <summary>On the screen</summary>
             <p class="settings-note">Always there: the task, the way to it, the boss and the warnings.</p>
             <label><span>Show everything (<span data-key-label="fullHud">0</span>)</span> <input type="checkbox" data-setting="fullHud"></label>
             <label><span>Radar</span> <input type="checkbox" data-setting="hudRadar"></label>
             <label><span>Health <small>(otherwise only after a hit and when low)</small></span> <input type="checkbox" data-setting="hudHealth"></label>
-            <label class="not-touch"><span>Weapons <small>(otherwise only while one reloads)</small></span> <input type="checkbox" data-setting="hudWeapons"></label>
+            <label class="not-touch"><span>Weapons <small>(rounds and keys; otherwise only while one reloads)</small></span> <input type="checkbox" data-setting="hudWeapons"></label>
             <label><span>Toybox: stars, clock and toys <small>(otherwise only when a star is about to go)</small></span> <input type="checkbox" data-setting="hudStars"></label>
             <label><span>Islands: score, level and combo</span> <input type="checkbox" data-setting="hudScore"></label>
             <label><span>Islands: distances, bases taken and next ace</span> <input type="checkbox" data-setting="hudTargets"></label>

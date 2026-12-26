@@ -39,6 +39,7 @@ import './ui/startFlow.js'; // the start menu's steps: map → mode → fly
 import { runSplash, splashActive } from './ui/splash.js';
 import { updateMinimap, updateRadarSnapshot } from './ui/minimap.js';
 import { partShown } from './ui/screenParts.js'; // which panels are on
+import './ui/weaponKeys.js'; // what to press for each weapon
 import { _searchlights, buildBaseFences, updateBasePerimeters } from './entities/fences.js';
 import { spawnInterceptors } from './entities/airUnits.js';
 import { createAllUnits } from './world/populate.js';
