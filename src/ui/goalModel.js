@@ -67,8 +67,10 @@ export function _findModel({ goal, units = [], boss = null } = {}) {
 export function goalModel(canvas) {
     const g = canvas.getContext('2d');
     let stage = null, eye = null, turn = null, key = '', until = 0, angle = 0, on = false, mark = false;
-    const spot = new THREE.PerspectiveCamera(42, 1, 1, 6000), away = new THREE.Vector3();
+    const away = new THREE.Vector3();
+    let spot = null; // made in build(), off the seed: a camera draws random numbers for its id, and the seeded world would shift
     function build() {
+        spot = new THREE.PerspectiveCamera(42, 1, 1, 6000);
         stage = new THREE.Scene(); stage.background = new THREE.Color(BACK); eye = new THREE.PerspectiveCamera(30, 1, 0.1, 100); eye.position.set(0, 1.5, 5); eye.lookAt(0, 0, 0);
         const sun = new THREE.DirectionalLight(0xfff2d8, 0.62); sun.position.set(2, 4, 5);
         turn = new THREE.Group(); stage.add(new THREE.HemisphereLight(0xffffff, 0x8a7a6a, 0.6), sun, turn);
