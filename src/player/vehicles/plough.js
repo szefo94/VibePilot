@@ -48,7 +48,7 @@ function plough() {
     /** The blade through the snow: what it moves flies off to its side. */
     function work(dt) {
         rig.moved = 0; if (!rig.snow) return; const t = rig.t; if (!rig.down) return;
-        if (t.v <= 0.05) { rig.snow.lift(); return; } const b = rig.spot(BLADE.ahead, _v), side = Math.abs(rig.side) < 0.12 ? 0 : rig.side, r = rig.snow.blade({ x: b.x, z: b.z, heading: t.heading, side, half: BLADE.half });
+        if (t.v <= 0.05) { rig.snow.lift(); return; } const b = rig.spot(BLADE.ahead, _v), side = Math.abs(rig.side) < 0.12 ? 0 : rig.side, r = rig.snow.blade({ x: b.x, z: b.z, heading: t.heading, side, half: BLADE.clears, firm: BLADE.firm });
         rig.moved = r.moved; rig.front = near(rig.front, r.front, 0.2, dt); if (r.moved < 700) return;
         if ((scrape -= dt) <= 0) { scrape = 11; _playSnow('scrape'); } const s = Math.sin(t.heading), c = Math.cos(t.heading);
         for (let i = 0; i < 2; i++) if (Math.random() < Math.min(1, r.moved / 5000) * dt) { const q = side ? Math.sign(side) * (BLADE.half - 4) : (Math.random() - 0.5) * 60, out = side * (50 + 50 * Math.random()); emit(PUFF, b.x - c * q, F + 14 + Math.random() * 10, b.z + s * q, { vx: -c * out + s * 40, vz: s * out + c * 40, vy: 26 + Math.random() * 30, g: 70, life: 0.7, s0: 3, s1: 10, color: WHITE, a: 0.75 }); }

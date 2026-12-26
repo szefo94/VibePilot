@@ -28,7 +28,7 @@ import * as M from './snowModels.js';
 import { clamp01, near, rnd } from './spaceKit.js';
 
 const F = groundLevel, WHITE = [0.95, 0.97, 1], SAND = [0.72, 0.55, 0.32], GOLD = [1, 0.85, 0.4], BARE = 6;
-export const TRAIL = Object.freeze({ behind: 96, step: 12, pace: 2.6, crawl: 0.7, deep: 7 }), ROOF = Object.freeze({ loads: 2, reach: 150, high: 13 }), MAN = Object.freeze({ sees: 340, buried: 42, starved: 6, inner: 30, outer: 75, every: 140, warn: 52, flies: 46, hit: 36 });
+export const TRAIL = Object.freeze({ behind: 96, step: 12, pace: 2.6, crawl: 0.7, deep: 7 }), ROOF = Object.freeze({ loads: 2, reach: 150, high: 13 }), MAN = Object.freeze({ sees: 340, buried: 54, starved: 6, inner: 30, outer: 75, every: 140, warn: 52, flies: 46, hit: 36 });
 export const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), turn = (from, to, most) => from + Math.max(-most, Math.min(most, wrap(to - from)));
 export const puff = (x, y, z, n, v, more = {}) => { for (let i = 0; i < n; i++) emit(PUFF, x + rnd(-8, 8), y + rnd(0, 8), z + rnd(-8, 8), { vx: rnd(-v, v), vy: rnd(8, v * 1.3), vz: rnd(-v, v), life: rnd(0.6, 1.2), s0: 3, s1: 12, color: WHITE, a: 0.75, drag: 1, g: 40, ...more }); };
 
