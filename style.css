@@ -1400,7 +1400,7 @@ body.touch #first-flight-hint button { font-size: 10px; }
 
 /* The full key list (Settings → Show the keys, or key L): the same panel, kept open, at the left under the score */
 #first-flight-hint.pinned { top: calc(max(10px, env(safe-area-inset-top)) + 92px); left: 10px; transform: none; max-width: min(620px, 60vw); line-height: 1.4; } /* under the mission panel */
-#first-flight-hint.pinned li:has(.key) { display: grid; grid-template-columns: 7.5em 1fr; }
+#first-flight-hint.pinned li:has(.key) { display: grid; grid-template-columns: 9.8em 1fr; }
 #first-flight-hint.pinned .key { color: var(--hud-amber); }
 @media (max-height: 760px) { #first-flight-hint.pinned ul { columns: 2; column-gap: 18px; } #first-flight-hint.pinned li { break-inside: avoid; } }
 body.touch #first-flight-hint.pinned { left: var(--ffh-left); }

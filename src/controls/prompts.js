@@ -9,7 +9,7 @@
  *   menuHint(screen, kind, style, ctx)  a menu's hint line for the input in use (keyboard, touch, or a pad in `style`)
  *   padControlsLine(layout, style)   what a gamepad layout does, in one sentence, with that style's button names
  *   touchControlsLine(preset)     what a phone preset does, in one sentence
- *   hintLines(kind, ctx)          the first-flight hint for an input mode: 3 to 6 short lines (ui/firstFlightHint.js)
+ *   hintLines(kind, ctx)          the first-flight hint for an input mode: 3 to 6 short lines, in a vehicle one for each thing it can do (ui/firstFlightHint.js)
  * Standard mapping: 0 bottom · 1 right · 2 left · 3 top · 4 / 5 bumpers · 6 / 7 triggers · 8 View · 9 Start.
  * Nintendo prints A on the right button and B on the bottom one, and confirms with A: on the 'nintendo' style (and
  * on a single Joy-Con) the right button confirms and the bottom one goes back. Every other style confirms with the
@@ -153,14 +153,20 @@ function keyNames(ctx) {
         return codes.length ? codeLabel(codes[0], ctx.layoutMap) : UNBOUND;
     };
 }
-/** The rows of a vehicle's own key list (player/vehicle.js `keys`): actions are written as the keys bound to them. */
+/** The rows of a vehicle's own key list (player/vehicle.js `keys`): the keys bound to its actions, and the mouse button or the mouse that does the same. */
 function vehicleRows(ctx) {
-    const key = keyNames(ctx), names = what => what.split(' ').map(a => (Object.hasOwn(ctx.keys ?? {}, a) ? key(a) : tr(a))).join(' ');
-    return ctx.vehicle.keys.map(([what, text]) => [names(what), text]);
+    const key = keyNames(ctx), rows = [];
+    for (const [what, text] of ctx.vehicle.keys) {
+        const actions = what.split(' '), names = actions.filter(a => a !== 'Mouse').map(key).join(' '), mouse = actions.includes('Mouse') && ctx.mouseSteering === true;
+        if (what === 'fire') rows.push([tr`${names} / LMB`, text]);
+        else if (what === 'missile') rows.push([tr`${names} / RMB`, text]);
+        else if (names || mouse) rows.push([[names, mouse && tr('Mouse')].filter(Boolean).join(' / '), text]);
+    }
+    return rows;
 }
 /** Keyboard and mouse: the pilot's own keys. */
 function keyHint(ctx) {
-    if (ctx.vehicle) return [...vehicleRows(ctx).slice(0, 5).map(([k, text]) => `${k}  ${tr(text)}`), tr`Esc pause · ${keyNames(ctx)('keyList')} all keys`];
+    if (ctx.vehicle) return [...vehicleRows(ctx).map(([k, text]) => `${k}  ${tr(text)}`), tr`Esc pause · ${keyNames(ctx)('keyList')} all keys`];
     const key = keyNames(ctx), pair = (a, b) => `${key(a)}/${key(b)}`;
     const own = ctx.names, call = (action, name) => `${key(action)} ${tr(name).toLowerCase()}`;
     const lines = [
@@ -180,13 +186,14 @@ function keyHint(ctx) {
  * Every key of the keyboard and mouse and what it does on this page, for the list that stays open (ui/firstFlightHint.js).
  * @param {object} [ctx] as for hintLines, and
  *   arcade   the arcade flight model flies · toybox  a Toybox place: no flares, napalm, aces or bosses to call · online  multiplayer
- *   cry      what a craft has in place of flares · names  what it calls its weapons (player/craft.js) · mount  it is a beast (player/mount.js)
+ *   cry      what a craft has in place of flares · names  what it calls its weapons, does  what they do (player/craft.js) · mount  it is a beast (player/mount.js)
+ *   radar    false while the radar is off: its range is no use then
  * @returns {[string, string][]} [keys, description] rows
  */
 export function keyTable(ctx) {
     const c = ctx !== null && typeof ctx === 'object' ? ctx : {}, key = keyNames(c), pair = (a, b) => `${key(a)} ${key(b)}`;
-    const { arcade = false, toybox = false, online = false, mouseSteering = false, mount = false, names = {} } = c, word = name => { const w = tr(name).toLowerCase(); return w.charAt(0).toUpperCase() + w.slice(1); };
-    if (c.vehicle) return [...vehicleRows(c), [key('camera'), 'Camera distance'], [key('radar'), 'Radar range'], [key('dayNight'), 'Day / night'], [key('mute'), 'Sound on / off'],
+    const { arcade = false, toybox = false, online = false, mouseSteering = false, mount = false, names = {}, does = {}, radar = true } = c, word = name => { const w = tr(name).toLowerCase(); return w.charAt(0).toUpperCase() + w.slice(1); };
+    if (c.vehicle) return [...vehicleRows(c), [key('camera'), 'Camera distance'], ...(radar ? [[key('radar'), 'Radar range']] : []), [key('mute'), 'Sound on / off'],
         [key('fullHud'), 'All panels / clean screen'], [key('copilot'), 'Co-pilot: normal / arcade / off'], [key('feedback'), 'Say what should change'], [key('keyList'), 'Show / hide this list'], ['Esc', 'Pause, settings, own keys']].map(([keys, what]) => [keys, tr(what)]);
     return [
         [pair('pitchUp', 'pitchDown'), mount ? 'Climb / dive' : 'Nose up / down'],
@@ -195,16 +202,16 @@ export function keyTable(ctx) {
         [key('throttleUp'), mount ? 'Beat the wings hard' : arcade ? 'Boost while held' : 'Speed up'],
         [key('throttleDown'), mount ? 'Spread the wings: slow down, hover' : arcade ? 'Brake: tighter turns' : 'Slow down: tighter turns'],
         mouseSteering && [tr('Mouse'), mount ? 'Point where to fly and spit' : arcade ? 'Point where to fly' : 'Steer'],
-        [tr`${key('fire')} / LMB`, names.gun ? word(names.gun) : 'Guns'],
-        [tr`${key('missile')} / RMB`, names.missile ? word(names.missile) : 'Homing missile'],
-        [key('bomb'), names.bomb ? word(names.bomb) : 'Bomb'],
+        [tr`${key('fire')} / LMB`, does.gun ?? (names.gun ? word(names.gun) : 'Guns')],
+        [tr`${key('missile')} / RMB`, does.missile ?? (names.missile ? word(names.missile) : 'Homing missile')],
+        [key('bomb'), does.bomb ?? (names.bomb ? word(names.bomb) : 'Bomb')],
         !toybox && [key('flares'), 'Flares: shake off missiles'],
         c.cry && [key('flares'), c.cry.text],
         !toybox && [key('napalm'), 'Napalm'],
         !mount && [key('laser'), 'Aiming laser'],
         [key('camera'), 'Camera distance'],
-        [key('radar'), 'Radar range'],
-        [key('dayNight'), 'Day / night'],
+        radar && [key('radar'), 'Radar range'],
+        !toybox && [key('dayNight'), 'Day / night'], // (a Toybox place holds its own sky)
         [key('mute'), 'Sound on / off'],
         [key('fullHud'), 'All panels / clean screen'],
         !toybox && !online && [key('aceSpawn'), 'Call an ace (Shift: hunt)'],
@@ -226,18 +233,42 @@ function wheelAxes(wheels) {
     const list = typeof wheels === 'string' ? wheels.split(',') : [];
     return list.length === 4 && WHEEL_AXES.every(axis => list.includes(axis)) ? list : WHEEL_AXES;
 }
+/** The weapon buttons there are: in the Toybox no flares and no napalm, and a craft calls its own by their names. */
+function touchWeapons({ toybox, names = {}, cry, mount }) {
+    if (toybox !== true) return HINT_WEAPONS;
+    const rest = [names.missile ?? 'MSL', names.bomb ?? 'BOMB', cry?.name, mount !== true && 'LASER'].filter(Boolean).map(name => tr(name)).join(' ');
+    return tr`${names.gun ?? 'GUN'}: hold to fire · ${rest}`;
+}
 /** Touch: the phone preset being flown — BOOST is named only where a preset has that button. */
 function touchHint(ctx) {
-    if (ctx.preset === 'tilt') return [HINT_TILT, HINT_BOOST, HINT_WEAPONS, HINT_TOUCH_PAUSE];
-    if (ctx.preset === 'hybrid') return [HINT_TILT, 'Small stick: yaw and throttle', HINT_WEAPONS, HINT_TOUCH_PAUSE];
+    const weapons = touchWeapons(ctx);
+    if (ctx.preset === 'tilt') return [HINT_TILT, HINT_BOOST, weapons, HINT_TOUCH_PAUSE];
+    if (ctx.preset === 'hybrid') return [HINT_TILT, 'Small stick: yaw and throttle', weapons, HINT_TOUCH_PAUSE];
     if (ctx.preset === 'pro') {
         const w = wheelAxes(ctx.wheels);
-        return [tr`Left wheel: ${w[0]} ↕ · ${w[1]} ↔`, tr`Right wheel: ${w[2]} ↕ · ${w[3]} ↔`, HINT_WEAPONS, 'TILT steers by tilting the phone · LEVEL recentres', HINT_TOUCH_PAUSE];
+        return [tr`Left wheel: ${w[0]} ↕ · ${w[1]} ↔`, tr`Right wheel: ${w[2]} ↕ · ${w[3]} ↔`, weapons, 'TILT steers by tilting the phone · LEVEL recentres', HINT_TOUCH_PAUSE];
     }
-    return ['Left stick: steer', HINT_BOOST, HINT_WEAPONS, HINT_TOUCH_PAUSE];
+    return ['Left stick: steer', HINT_BOOST, weapons, HINT_TOUCH_PAUSE];
 }
 
-const capital = text => text.charAt(0).toUpperCase() + text.slice(1);
+const capital = text => text.charAt(0).toUpperCase() + text.slice(1), small = text => text.charAt(0).toLowerCase() + text.slice(1);
+/**
+ * Gamepad, in a vehicle: what its two sticks do, and a line for each of its actions with the button that fires it, both read off `keys`
+ * (player/vehicle.js), so that no action is missing here. Classic and swapped sticks change which stick is which (player/drive.js).
+ */
+function vehiclePad(ctx) {
+    const v = ctx.vehicle, compact = ctx.layout === 'joycon', classic = ctx.layout === 'classic', b = PAD_BUTTONS[compact ? 'joycon' : classic ? 'classic' : 'arcade'];
+    const s = known(ctx.style) === 'joycon' && !compact ? 'nintendo' : known(ctx.style), of = buttons => capital([...new Set(buttons.map(i => glyph(s, i)))].filter(Boolean).join(' / '));
+    const rows = v.keys, about = action => rows.find(([what]) => what.split(' ').includes(action))?.[1], [steer, other] = v.padSticks ?? [about('throttleUp'), about('rollLeft')];
+    const sides = classic !== (ctx.swapSticks === true) ? ['Right', 'Left'] : ['Left', 'Right'], lines = [];
+    if (compact) lines.push(tr`Stick: ${small(tr(steer))}`); // one Joy-Con has one stick
+    else [steer, other].forEach((text, i) => { if (text) lines.push(tr`${sides[i]} stick: ${small(tr(text))}`); });
+    for (const [what, text] of rows) {
+        const buttons = what === 'fire' ? [compact ? 5 : 7] : b[what];
+        if (buttons) lines.push(`${of(buttons)}  ${tr(text)}`);
+    }
+    return [...lines, capital(tr`${of(b.pause)} pause`)];
+}
 /**
  * Gamepad: the layout the pad flies, with its buttons named in the prompt style. The buttons come from PAD_BUTTONS
  * (padLayouts.js), as in padControlsLine, so a line cannot drift from what the layout really fires.
@@ -257,26 +288,30 @@ function padHint(ctx) {
             capital(tr`${of(b.pause)} pause`),
         ];
     }
-    const [first, second] = ctx.swapSticks === true ? ['Right', 'Left'] : ['Left', 'Right'];
-    if (ctx.layout === 'classic') {
-        const b = PAD_BUTTONS.classic;
+    const [first, second] = ctx.swapSticks === true ? ['Right', 'Left'] : ['Left', 'Right'], classic = ctx.layout === 'classic', b = classic ? PAD_BUTTONS.classic : PAD_BUTTONS.arcade;
+    const { names: own = {}, mount, cry } = ctx, call = (buttons, name) => `${of(buttons)} ${tr(name).toLowerCase()}`;
+    const power = side => (mount === true ? tr`${side} stick: turn · up: beat hard · down: hover` : ctx.arcade === true ? tr`${side} stick: yaw · up: boost · down: brake` : tr`${side} stick: yaw and throttle`);
+    // In the Toybox there are no flares and no napalm, and a craft calls its weapons by names of its own
+    const arms = ctx.toybox !== true ? null : [
+        [call([7], own.gun ?? 'GUN'), call(b.missile, own.missile ?? 'MSL'), call(b.bomb, own.bomb ?? 'BOMB')].join(' · '),
+        [cry && call(b.flares, cry.short), mount !== true && tr`${of(b.laser)} laser`].filter(Boolean).join(' · '),
+    ];
+    const view = tr`D-pad: camera and radar · ${of(b.pause)} pause`;
+    if (classic) {
         return [
-            tr`${first} stick: yaw and throttle`,
+            power(first),
             tr`${second} stick: roll and pitch`,
-            tr`${g(7)} guns · ${of(b.missile)} missiles · ${of(b.bomb)} bombs`,
-            tr`${of(b.flares)} flares · ${of(b.napalm)} napalm · ${of(b.laser)} laser`,
-            tr`D-pad: camera and radar · ${of(b.pause)} pause`,
+            ...(arms ?? [tr`${g(7)} guns · ${of(b.missile)} missiles · ${of(b.bomb)} bombs`, tr`${of(b.flares)} flares · ${of(b.napalm)} napalm · ${of(b.laser)} laser`]),
+            view,
         ];
     }
-    const b = PAD_BUTTONS.arcade;
     return [
         tr`${first} stick: pitch and roll`,
-        tr`${second} stick: yaw and throttle`,
-        tr`${g(7)} guns · ${of(b.missile)} missiles`,
-        tr`${of(b.flares)} flares · ${of(b.bomb)} bombs · ${of(b.napalm)} napalm`,
-        tr`D-pad: camera and radar · ${of(b.pause)} pause`,
+        power(second),
+        ...(arms ?? [tr`${g(7)} guns · ${of(b.missile)} missiles`, tr`${of(b.flares)} flares · ${of(b.bomb)} bombs · ${of(b.napalm)} napalm`]),
+        view,
         'Old layout? Settings → Controls → Gamepad → Classic',
-    ];
+    ].filter(Boolean);
 }
 
 /**
@@ -286,8 +321,8 @@ function padHint(ctx) {
  *   keys           the key bindings (schema.js `keys` shape: action → code list)                   — kbm
  *   layoutMap      the browser's keyboard layout map, when it has one (keymap.js codeLabel)        — kbm
  *   mouseSteering  true while mouse steering is on: adds the mouse line                             — kbm
- *   vehicle        what is driven in place of the plane (player/vehicle.js): its keys, touchHint, padHint
- *   arcade, toybox, online   as for keyTable                                                        — kbm
+ *   vehicle        what is driven in place of the plane (player/vehicle.js): its keys, padSticks, touchHint
+ *   arcade, toybox, online, names, cry, mount   as for keyTable                                     — all
  *   preset         the phone preset being flown; an unknown name reads as the Arcade stick          — touch
  *   wheels         the Pro wheels' axes, "left ↕,left ↔,right ↕,right ↔" (settings.touchWheels)    — touch
  *   layout         'arcade' | 'classic' | 'joycon': what the pad flies; unknown reads as arcade    — pad
@@ -299,7 +334,7 @@ export function hintLines(kind, ctx) {
     const c = ctx !== null && typeof ctx === 'object' ? ctx : {};
     if (kind === 'kbm') return keyHint(c).map(line => tr(line) + (line.startsWith(tr('Esc pause')) ? tr` · ${keyNames(c)('fullHud')} all panels` : ''));
     if (c.vehicle && kind === 'touch') return [...(c.vehicle.touchHint ?? []), HINT_TOUCH_PAUSE].map(line => tr(line));
-    if (c.vehicle && kind === 'pad') return [...(c.vehicle.padHint ?? []), 'Menu: pause'].map(line => tr(line));
+    if (c.vehicle && kind === 'pad') return vehiclePad(c);
     if (kind === 'touch') return touchHint(c).map(line => tr(line));
     if (kind === 'pad') return padHint(c).map(line => tr(line));
     return [];

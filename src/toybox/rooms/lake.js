@@ -22,7 +22,7 @@ import { V, bossStage, clear } from './spaceKit.js';
 import { dive, dress, sunk, tick } from './waterKit.js';
 
 let current = null;
-const lakeOf = run => (current = run.room.lake ??= createLake(scene));
+const lakeOf = run => { sonar.means = 'Sonar: shows where the lost parts lie'; return (current = run.room.lake ??= createLake(scene)); };
 
 const NAMES = ['The propeller', 'The wind-up key', 'The float'], PINGED = [0.5, 1, 0.9];
 function salvage(stage, { run }) {

@@ -92,8 +92,8 @@ function hovercraft() {
             return true;
         },
         ammo: { flare: { max: 1, reload: 5 * TARGET_FPS } }, names: { flare: 'TURBO' },
-        keys: [['throttleUp throttleDown', 'Forward / backward: he glides on, so brake early'], ['yawLeft yawRight', 'Turn left / right'], ['rollLeft rollRight', 'Lean over: slip sideways'], ['fire', 'Hold: the blower, behind you'], ['flares', 'Turbo']],
-        touchHint: ['Left stick: drive and turn. He glides on, so brake early', 'Right stick: slip sideways', 'BLOW: hold it down. The air goes out behind you'], padHint: ['Left stick: drive and slip sideways · right stick: turn', 'Trigger: the blower, behind you'],
+        keys: [['throttleUp yawLeft throttleDown yawRight', 'Drive and turn. He glides on, so brake early'], ['rollLeft rollRight', 'Lean over: slip sideways'], ['fire', 'Hold: the blower, behind you'], ['flares', 'Turbo: a short burst of speed']],
+        touchHint: ['Left stick: drive and turn. He glides on, so brake early', 'Right stick: slip sideways', 'BLOW: hold it down. The air goes out behind you'], padSticks: ['Drive and slip sideways. He glides on, so brake early', 'Turn'],
         labels: { shoot: 'BLOW', flare: 'TURBO' },
         sound: { wave: 'triangle', hz: [58, 104], cut: [260, 900], beat: [17, 31], depth: 0.4, gain: [0.03, 0.058] }, debris: [0xe8542f, 0xfff3e0, 0x2f3a4c, 0xf0b832, 0x4a5464, 0x26282b],
     };

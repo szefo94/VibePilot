@@ -89,8 +89,12 @@ function engine() {
             return true;
         },
         ammo: {}, names: {},
-        keys: [['throttleUp', 'Gas'], ['throttleDown', 'Brake; standing still: slowly backwards'], ['fire', 'Throw the points with the ring round them'], ['missile', 'Whistle'], ['rollLeft rollRight', 'Look about (or the mouse)']],
-        touchHint: ['Stick up: gas · down: brake, then backwards', 'POINTS: throws those with the ring'], padHint: ['Left stick: gas and brake', 'Trigger: the points with the ring'],
+        get keys() {
+            return [['throttleUp throttleDown', 'Gas / brake. Standing still: slowly backwards'], ['fire', rig.sand ? 'Sand on / off: the brakes bite better' : 'Throw the points with the ring round them'],
+                ['missile', 'Whistle: scares off the mice on the handcar'], ['rollLeft rollRight Mouse', 'Look about']];
+        },
+        get touchHint() { return ['Stick up: gas · down: brake, then backwards', rig.sand ? 'POINTS: now it is the sand, on and off' : 'POINTS: throws those with the ring', 'WHISTLE: scares off the mice on the handcar']; },
+        padSticks: ['Gas / brake. Standing still: slowly backwards', 'Look about'],
         labels: { shoot: 'POINTS', missile: 'WHISTLE' },
         sound: { wave: 'triangle', hz: [48, 82], cut: [260, 900], beat: [2.2, 15], depth: 0.95, gain: [0.03, 0.075] }, debris: [0xc8352a, 0x2f7f86, 0xf3e6c6, 0x26282b, 0xd2a552, 0xc8352a],
     };

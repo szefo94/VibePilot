@@ -131,8 +131,8 @@ function bintruck() {
             return true;
         },
         ammo: { flare: { max: 1, reload: 5 * TARGET_FPS } }, names: { flare: 'TURBO' },
-        keys: [['throttleUp throttleDown', 'Forward / backward'], ['yawLeft yawRight', 'Turn left / right'], ['rollLeft rollRight', 'Turn the launcher (or the mouse)'], ['pitchUp pitchDown', 'Cube farther / nearer (or the mouse)'], ['fire', 'Shoot the cube: the last one loaded flies first'], ['missile', 'Another cube to the front'], ['flares', 'Turbo']],
-        touchHint: ['Stick: drive and turn', 'CUBE: shoot · SWAP: another cube to the front', 'Drag on the right: where the cube goes'], padHint: ['Left stick: drive and turn', 'Trigger: cube · right stick: where it goes'],
+        keys: [['throttleUp yawLeft throttleDown yawRight', 'Drive and turn. The arm takes bins and cubes beside her by itself'], ['rollLeft rollRight pitchUp pitchDown Mouse', 'Where the cube flies'], ['fire', 'Shoot the cube: the last one loaded flies first'], ['missile', 'Another cube to the front'], ['flares', 'Turbo: a short burst of speed']],
+        touchHint: ['Stick: drive and turn. The arm works by itself', 'CUBE: shoot · SWAP: another cube to the front', 'Drag on the right: where the cube goes'],
         labels: { shoot: 'CUBE', missile: 'SWAP', flare: 'TURBO' },
         sound: { wave: 'sawtooth', hz: [31, 62], cut: [180, 660], beat: [9, 20], depth: 0.7, gain: [0.024, 0.05] }, debris: [0xf27a1e, 0x2a2e35, 0xfdf6ea, 0xb9c2cc, 0x4aa04a, 0x26282b],
     };
