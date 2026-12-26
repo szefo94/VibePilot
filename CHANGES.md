@@ -2,6 +2,28 @@
 
 ## [Unreleased]
 
+### A cone over the goal
+- **What you are to go for has a cone over it** (`src/effects/targetCone.js`): bright yellow, see-through, point down, rising and sinking. On every Toybox map it stands over the same goal as the small pointer, on the Islands over the objective (a base, or the quest's target). It stays readable from far away, shines faintly through walls and furniture, and fades when you are right beside it. With reduced motion it stands still.
+
+### What the keys do, place by place
+- Every place and vehicle was checked against its code, and the texts of the key list (L) and of the short hint were written anew: each row says what a key brings about (what the horn is good for, what the shields protect, that the pump fills the tank), names the mouse buttons as well, and W A S D and the arrows take one row each.
+- The short hint of a vehicle shows **all** it can do; it used to stop after five rows, so sending the squad, the ladder or the mine were missing.
+- **Rows follow the stage:** the helicopter's rope key (nothing, let go, tip the bucket), its trigger with a hose, the sand of the steam engine, the horn and the tool of the farm machines, the sonar's use in each water.
+- **Gamepad:** every action with the name of its button, right for Classic, swapped sticks and a single Joy-Con. The jet in the Toybox no longer lists flares and napalm it does not have.
+- Gone from the Toybox list: day and night (a place holds its own light), and the radar's range while the radar is off.
+- `npm run test:key-hints` checks all vehicles: an action without a row, a vague row or one without Polish fails.
+
+### For kids: the game for a child of about eight
+- **A switch, "For kids"**, in the start menu and in Settings (`settings.kids`, off by default, single-player only; `src/game/kids.js`). It goes with or without the co-pilot.
+- **Few words:** more than 460 tasks and hints and the sentence of every place said again in four to ten plain Polish words (`src/lang/kids.js`). In English the texts are the usual ones.
+- **No hurry:** time stands still at every new task and boss phase until fire is pressed anew, or the card is tapped. The first card of a vehicle names two controls, no more. The card is read out where the browser has a voice for the language (`src/ui/readAloud.js`). Hints and story lines stay longer.
+- **A picture of what to look for** (`src/ui/goalModel.js`): the model at the goal turns slowly on the card, and small beside the task in flight. Where nothing of its own stands there, the card shows the spot from close by. It is found in the world, so new places need nothing for it.
+- **Kinder:** everything runs at 85 %, half the damage, a wider reach for what is flown through, a second counts for less against the stars.
+- **Less to see:** larger letters, no distances and phase numbers, results without the table, and places sorted from easy to hard (`levelOf` in `src/toybox/briefs.js`: an estimate). Look: `src/ui/kids.css`.
+- **For everybody:** a banner stays as long as it takes to read (2.6 to 6.5 s) · how hard a place is stands in its brief · collecting and shooting stages without a hint have one · the hint about the bale in the barn no longer flickers · the four phone layouts are described in simpler Polish.
+- Polish: "lemiesz" is now "pług" and "zwrotnica" is "tory" or "rozjazd", for everybody.
+- `npm run test:kids`.
+
 ### Toybox: The frozen pond
 - **A new place** (`?toybox=pond`, `src/toybox/rooms/pond*.js`): a winter evening, a hockey match that was to be played, and something large under the ice. You drive Pufek the hovercraft (`src/player/vehicles/hovercraft.js`): he glides and hardly brakes, the arrows let him slip sideways, and his one key is a blower that points backwards. So everything here is done with your back to it. No guns, he cannot be wrecked, nothing can be lost.
 - **Four lanterns** under heaps of snow. Blow them free, and the ice round them is clear: you see who swims there, and he bumps from below now and then.
@@ -61,6 +83,9 @@
 - **The funnels:** three ant lions sit on a bone each. Too near, and the sand takes you down. Fill the funnel, and he leaves, offended.
 - **The Gypsosaur** looks out of his plaster from the first second. Three phases: tear it off slab by slab (the soft ones need one scrape, the hard ones three; a heap of earth stops his tail); he runs round and hops over holes, unless the horn calls him; then he sits in one, and wants his three bones back while he keeps still.
 - In the story it is a side place behind the playground, on the way to the tree house. A song of its own (`src/audio/fossilSong.js`). `npm run test:toybox-fossil`.
+
+### Toybox: The snow plough clears as wide as its blade
+- What the blade pushed aside slid back into the lane, so that a third of its width was left, or nothing in deep snow. The walls beside the lane now stand steeper (`firm` in `src/sim/snow.js`) and the lane is at least as wide as the blade, whichever way it is set. The snowmen and Mister Drift's middle take a higher heap to be buried, so that the mission stays as long as it was.
 
 ### Toybox: The snowed-in estate
 - **A new place** (`?toybox=snow`, `src/toybox/rooms/snow*.js`): the first morning of the winter holidays among blocks of flats. You drive Bruno the snow plough (`src/player/vehicles/plough.js`): one key lowers and raises the blade, the arrows set it to the left, straight ahead or to the right, the horn brings snow down from a roof. No guns, nothing can be wrecked, nothing can be lost.

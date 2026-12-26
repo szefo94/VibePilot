@@ -1,6 +1,6 @@
 /**
- * What stands on the screen in flight. The view comes first: every panel that can be done without is off until the player
- * switches it on (Settings → On the screen), and the key `fullHud` shows all of them at once and puts them away again.
+ * What stands on the screen in flight. The view comes first: but for the weapons, every panel that can be done without is off
+ * until the player switches it on (Settings → On the screen), and the key `fullHud` shows all of them at once and puts them away again.
  *   PARTS          setting → the class on <body> while that part is off; style.css (and toybox.css) hide its panels
  *   partShown(key) is this part switched on, or everything? For work nobody would see (main.js: the radar's picture)
  * A part that is off still speaks up when it matters: health after a hit and while low, a weapon while it reloads, the stars

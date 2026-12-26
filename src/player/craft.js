@@ -23,6 +23,7 @@
  *     engine: { turbine, roar, rate, wind },   its sound beside the jet's (audio/engine.js); each 1 when left out
  *     names: { gun, missile, bomb, flare },    what its weapons are called, English, in capitals: on the HUD, on a phone's buttons and in the list of keys
  *                                              (as player/vehicle.js `names`); what is left out keeps the jet's name, and `cry.name` stands for the flares
+ *     does: { gun, missile, bomb },            their lines in the list of keys: what they do, not only what they are called
  *     sounds: { missile(), bomb() },           what letting go of them sounds like (the gun: `shot.sound`)
  *     hits: { gun(p), missile(p), bomb(p) },   what is seen and heard where they land, in place of an explosion. The damage is the same
  *     thrown: { trail(p) },                    its missiles are thrown: no motor and no smoke, but `trail` at every step

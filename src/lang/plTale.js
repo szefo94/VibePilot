@@ -71,7 +71,7 @@ export const TALE = {
     'Good night, you say? At last. I shall bring herring in oil on Christmas Eve. Do not ask what a duck has to do with herring.': 'Dobranoc, mówisz? No nareszcie. W Wigilię przyniosę śledzie w oleju. Nie pytaj, co kaczka ma do śledzi.',
     'Grandpa\'s overalls are in the wash. Sawdust in the drum: it all goes back to where it came from': 'W pralce kręci się kombinezon dziadka. Trociny z bębna zawsze wracają tam, skąd przyszły',
     'The drawing of the box is up on the crane, and the crane is dead. Shoot the big switch to charge its battery': 'Plan pozytywki wisi na dźwigu, a dźwig nie działa. Naładuj akumulator: strzel w duży wyłącznik',
-    'The train brings the drawing round. All three points are set wrong: shoot each signal before it gets there': 'Pociąg wiezie rysunek. Wszystkie trzy zwrotnice są źle ustawione: strzel w każdy semafor, zanim nadjedzie',
+    'The train brings the drawing round. All three points are set wrong: shoot each signal before it gets there': 'Pociąg wiezie rysunek. Tory są źle przełączone w trzech miejscach: strzel w każdy semafor, zanim nadjedzie',
     'That is not a bit in his chuck, it is a tooth of our comb. The battery at his foot is his weak spot': 'To nie wiertło w jego uchwycie, tylko ząbek naszego grzebienia. Słaby punkt to akumulator przy podstawie',
     '"Music box, for Helena. Spring, cylinder, comb of seven teeth, key. And the little dancer." That is my writing. Look after it.': '„Pozytywka, dla Heleny. Sprężyna, wałek, grzebień o siedmiu ząbkach, kluczyk. I mała tancerka”. To moje pismo. Pilnuj tego.',
     'He is on the road, and home on Christmas Eve. By then it has to play, pilot.': 'Jest w trasie i wróci na Wigilię. Do tego czasu musi grać, pilocie.',

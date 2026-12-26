@@ -1,6 +1,6 @@
 /**
  * The first-flight controls hint (#first-flight-hint): one small panel that names the controls of the input in use,
- * shown once per input mode on this device.
+ * off until it is asked for (Settings → Show controls hint again), then shown once per input mode on this device.
  *   keyboard and mouse   the pilot's own key bindings (and the mouse, while mouse steering is on)
  *   touch                the phone preset being flown (the stick, while a tilt preset is not live)
  *   gamepad              the layout the pad in use flies — Arcade, Classic, or a single Joy-Con's compact one — with
@@ -33,10 +33,11 @@ import { controls, onControlsChange, touchPreset, touchTune } from '../controls/
 import { FLIGHT_SETTING, ONLINE, arcade, mounted } from '../player/flightMode.js';
 import { craft, onCraft } from '../player/craft.js';
 import { onBoard, vehicle } from '../player/vehicle.js';
+import { partShown } from './screenParts.js';
 import { splashActive } from './splash.js';
 import { showNotification } from './notifications.js';
 
-const HINT_SECONDS = 12; // flight seconds before the hint leaves by itself
+const HINT_SECONDS = 12, REREAD = 30; // flight seconds before the hint leaves by itself · frames after which a vehicle's rows are read again
 
 const make = (tag, props) => Object.assign(document.createElement(tag), props);
 const el = make('div', { id: 'first-flight-hint', hidden: true });
@@ -48,6 +49,7 @@ document.body.appendChild(el);
 
 let kind = null;      // the input mode whose hint is showing, or null
 let seconds = 0;      // flight seconds it has shown for
+let frames = 0;       // frames it has shown for in a vehicle (REREAD)
 let lastElapsed = 0;  // state._gameElapsed when the timer last looked
 let shownText = '';   // the lines on screen (the DOM is touched only when they change)
 let drawnPreset = ''; // the phone preset the lines were last made for
@@ -72,7 +74,7 @@ function context() {
     const mode = inputMode(), pads = controls().pad;
     const tune = mode.family !== null && Object.hasOwn(pads, mode.family) ? pads[mode.family] : null;
     return {
-        keys: controls().keys, mouseSteering: settings.mouseSteering, layoutMap, arcade: arcade(), toybox: FLIGHT_SETTING === 'flightToybox', online: ONLINE, vehicle: vehicle(), cry: craft.now?.cry, names: craft.now?.names, mount: mounted(),
+        keys: controls().keys, mouseSteering: settings.mouseSteering, layoutMap, arcade: arcade(), toybox: FLIGHT_SETTING === 'flightToybox', online: ONLINE, vehicle: vehicle(), cry: craft.now?.cry, names: craft.now?.names, does: craft.now?.does, mount: mounted(), radar: partShown('hudRadar'),
         preset: flownPreset(), wheels: settings.touchWheels,
         layout: mode.single ? 'joycon' : tune?.layout ?? 'arcade', // one Joy-Con flies its own compact layout
         swapSticks: !mode.single && tune?.swapSticks === true,
@@ -122,6 +124,9 @@ function follow() {
     if (mode !== kind && (settings.showKeys || !seen(mode))) show(mode);
 }
 
+/** The controls of whatever is flown or driven just now, by the input in use: for the card of ui/copilotHud.js. */
+export const controlLines = () => hintLines(inputMode().kind, context());
+
 /** For probes: is a hint up, for which input mode, and how many flight seconds it has used. */
 export function _hintState() { return { showing: kind !== null, kind, seconds }; }
 
@@ -138,6 +143,7 @@ onHook('frame', () => {
     follow();
     if (kind === null) return;
     if (kind === 'touch' && flownPreset() !== drawnPreset) draw(kind); // tilt came alive, or fell back to the stick
+    if (vehicle() && ++frames % REREAD === 0) draw(kind); // what its keys do changes with the stage (a rope, a hose, sand)
     if (settings.showKeys) return; // it stays
     const elapsed = state._gameElapsed;
     if (elapsed > lastElapsed) seconds += (elapsed - lastElapsed) / TARGET_FPS;
@@ -145,13 +151,9 @@ onHook('frame', () => {
     if (seconds >= HINT_SECONDS) finish();
 });
 
-/** In or out of a vehicle: other controls, so its hint is shown whether or not the plane's has been seen; once per page. */
-const met = new Set();
+/** In or out of a vehicle: other controls, so what is showing is written anew. */
 onCraft(() => { if (kind) draw(kind); });
-onBoard(v => {
-    if (v && !met.has(v.id)) { met.add(v.id); show(inputMode().kind); }
-    else if (kind !== null) draw(kind);
-});
+onBoard(() => { if (kind !== null) draw(kind); });
 onLanguage(() => { if (kind !== null) draw(kind); });
 window.addEventListener('resize', () => { if (kind !== null) setScale(flownPreset()); });
 onInputModeChange(() => {

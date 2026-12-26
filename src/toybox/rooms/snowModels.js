@@ -15,7 +15,8 @@ import { cushion, tube } from '../../world/roomKit.js';
 import { ball, cyl, model, p } from '../models.js';
 
 const TAU = Math.PI * 2, ORANGE = 0xf28a1e, DARK = 0x2a2e35, RUBBER = 0x26282b, STEEL = 0xb9c2cc, GLASS = 0x9fc7d6, WHITE = 0xf6faff, SNOW = 0xf3f8ff, RED = 0xd23a32, COAL = 0x24222a, CARROT = 0xf08a30, WOOD = 0x7a5236, YELLOW = 0xf4c030, TEAL = 0x2f8f8a;
-export const R = Object.freeze({ low: 62, mid: 42, head: 29 }), HAT = 56, BLADE = Object.freeze({ half: 34, ahead: 48, swing: 0.5 });
+export const R = Object.freeze({ low: 62, mid: 42, head: 29 }), HAT = 56, /** The blade. `clears`: half of what it clears, a little more than its own half, so that the lane one sees is no narrower than the blade; firm: how steep the walls beside the lane stand. */
+    BLADE = Object.freeze({ half: 34, clears: 48, firm: 5, ahead: 48, swing: 0.5 });
 const smooth = (key, build, look = {}) => { const m = model(`snow.${key}`, build); Object.assign(m.material, { flatShading: false, roughness: 0.72, metalness: 0.03, side: THREE.DoubleSide, ...look }); m.userData.noHit = true; return m; };
 const hung = (parent, mesh, x = 0, y = 0, z = 0) => { mesh.position.set(x, y, z); parent.add(mesh); return mesh; };
 const wheel = (r, w, hub) => smooth(`wheel${r}`, () => [p(new THREE.TorusGeometry(r - w * 0.42, w * 0.5, 12, 28), RUBBER, 0, 0, 0, { ry: Math.PI / 2 }), p(cyl(r * 0.62, r * 0.62, w * 0.7, 20), hub, 0, 0, 0, { rz: Math.PI / 2 }), ...Array.from({ length: 16 }, (_, k) => { const a = k / 16 * TAU; return p(cushion(w * 0.96, r * 0.16, r * 0.1, 0.6), 0x15171a, 0, Math.cos(a) * r * 0.96, Math.sin(a) * r * 0.96, { rx: a }); }), ...Array.from({ length: 5 }, (_, k) => p(ball(0.8, 6), STEEL, w * 0.38, Math.cos(k * 1.257) * r * 0.36, Math.sin(k * 1.257) * r * 0.36))], { roughness: 0.85 });

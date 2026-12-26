@@ -109,8 +109,8 @@ function crane() {
             return true;
         },
         ammo: { flare: { max: 1, reload: 5 * TARGET_FPS } }, names: { flare: 'TURBO' },
-        keys: [['throttleUp throttleDown', 'Forward / backward'], ['yawLeft yawRight', 'Turn left / right'], ['rollLeft rollRight', 'Turn the boom (or the mouse)'], ['pitchUp pitchDown', 'Rope in / out (or the mouse)'], ['fire', 'Magnet on / off. Let go in a swing and it flies'], ['missile', 'Horn: it makes some people angry'], ['flares', 'Turbo']],
-        touchHint: ['Stick: drive and turn', 'MAGNET: on, and off again', 'Drag on the right: boom and rope'], padHint: ['Left stick: drive and turn', 'Trigger: magnet · right stick: boom and rope'],
+        keys: [['throttleUp yawLeft throttleDown yawRight', 'Drive and turn'], ['rollLeft rollRight pitchUp pitchDown Mouse', 'Boom left and right, rope in and out'], ['fire', 'Magnet on / off. Let go in a swing and it flies'], ['missile', 'Horn: Klamot comes charging at it'], ['flares', 'Turbo: a short burst of speed']],
+        touchHint: ['Stick: drive and turn', 'MAGNET: on, and off again', 'HORN: Klamot comes charging at it', 'Drag on the right: boom and rope'],
         labels: { shoot: 'MAGNET', missile: 'HORN', flare: 'TURBO' },
         sound: { wave: 'sawtooth', hz: [34, 62], cut: [190, 640], beat: [9, 20], depth: 0.7, gain: [0.022, 0.048] }, debris: [0xf08a24, 0x2a2e35, 0xf6c12a, 0xaeb8c2, 0xfff3dc, 0x26282b],
     };

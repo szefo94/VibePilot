@@ -48,7 +48,7 @@ function plough() {
     /** The blade through the snow: what it moves flies off to its side. */
     function work(dt) {
         rig.moved = 0; if (!rig.snow) return; const t = rig.t; if (!rig.down) return;
-        if (t.v <= 0.05) { rig.snow.lift(); return; } const b = rig.spot(BLADE.ahead, _v), side = Math.abs(rig.side) < 0.12 ? 0 : rig.side, r = rig.snow.blade({ x: b.x, z: b.z, heading: t.heading, side, half: BLADE.half });
+        if (t.v <= 0.05) { rig.snow.lift(); return; } const b = rig.spot(BLADE.ahead, _v), side = Math.abs(rig.side) < 0.12 ? 0 : rig.side, r = rig.snow.blade({ x: b.x, z: b.z, heading: t.heading, side, half: BLADE.clears, firm: BLADE.firm });
         rig.moved = r.moved; rig.front = near(rig.front, r.front, 0.2, dt); if (r.moved < 700) return;
         if ((scrape -= dt) <= 0) { scrape = 11; _playSnow('scrape'); } const s = Math.sin(t.heading), c = Math.cos(t.heading);
         for (let i = 0; i < 2; i++) if (Math.random() < Math.min(1, r.moved / 5000) * dt) { const q = side ? Math.sign(side) * (BLADE.half - 4) : (Math.random() - 0.5) * 60, out = side * (50 + 50 * Math.random()); emit(PUFF, b.x - c * q, F + 14 + Math.random() * 10, b.z + s * q, { vx: -c * out + s * 40, vz: s * out + c * 40, vy: 26 + Math.random() * 30, g: 70, life: 0.7, s0: 3, s1: 10, color: WHITE, a: 0.75 }); }
@@ -89,8 +89,8 @@ function plough() {
             return true;
         },
         ammo: { flare: { max: 1, reload: 5 * TARGET_FPS } }, names: { flare: 'TURBO' },
-        keys: [['throttleUp throttleDown', 'Forward / backward'], ['yawLeft yawRight', 'Turn left / right'], ['fire', 'Blade down / up'], ['rollLeft rollRight', 'Set the blade: snow goes left, ahead or right (or the mouse)'], ['missile', 'Horn: brings snow down from a roof'], ['flares', 'Turbo']],
-        touchHint: ['Stick: drive and turn', 'BLADE: down and up', 'Drag on the right: where the snow goes'], padHint: ['Left stick: drive and turn', 'Trigger: blade · right stick: where the snow goes'],
+        keys: [['throttleUp yawLeft throttleDown yawRight', 'Drive and turn'], ['fire', 'Blade down / up'], ['rollLeft rollRight Mouse', 'The blade throws the snow left, ahead or right'], ['missile', 'Horn: brings snow down from a roof close by'], ['flares', 'Turbo: a short burst of speed']],
+        touchHint: ['Stick: drive and turn', 'BLADE: down and up', 'HORN: brings snow down from a roof close by', 'Drag on the right: where the snow goes'],
         labels: { shoot: 'BLADE', missile: 'HORN', flare: 'TURBO' },
         sound: { wave: 'sawtooth', hz: [30, 64], cut: [170, 640], beat: [8, 21], depth: 0.7, gain: [0.026, 0.055] }, debris: [0xf28a1e, 0x2a2e35, 0xf28a1e, 0xb9c2cc, 0xfff3e0, 0x26282b],
     };

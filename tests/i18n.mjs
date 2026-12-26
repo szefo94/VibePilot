@@ -5,6 +5,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fromEnglish, inEnglish, localize, setLanguage, tr } from '../src/core/i18n.js';
 import { count, plural } from '../src/lang/plural.js';
+import { KIDS } from '../src/lang/kids.js';
 import { PL } from '../src/lang/pl.js';
 import { ARCS } from '../src/game/questData.js';
 import { ALT, POOLS } from '../src/toybox/pools.js';
@@ -76,6 +77,13 @@ const wrong = Object.entries(PL).filter(([en, pl]) => typeof pl === 'string' && 
 check('no Polish text asks for a value it does not get', !wrong.length, wrong);
 const dropped = Object.entries(PL).filter(([en, pl]) => typeof pl === 'string' && holes(en) !== holes(pl)).map(([en]) => en);
 check('the only value a text drops is an English ending or a singular', dropped.every(k => /\w\{\d\}|\{0\} (points|times)|\{0\} WIN/.test(k)), dropped);
+
+// The plain words for children (lang/kids.js)
+const plain = Object.entries(KIDS), long = plain.filter(([, pl]) => pl.split(/\s+/).filter(w => /[\p{L}\d]/u.test(w)).length > 11).map(([, pl]) => pl);
+check('the plain words are for texts that exist, and with their values', !plain.some(([en]) => !Object.hasOwn(PL, en)) && plain.every(([en, pl]) => holes(en) === holes(pl) || en.startsWith('Phase {0}')), plain.filter(([en]) => !Object.hasOwn(PL, en)).map(([en]) => en));
+check('and they are short', !long.length, long);
+const unsaid = PLACES.filter(p => !Object.hasOwn(KIDS, BRIEFS[p.id].about)).map(p => p.id);
+check('every place has a plain sentence in the menu', !unsaid.length, unsaid);
 
 // Plurals and values
 check('plurals: 1, 2–4, 5 and more, and the teens', [0, 1, 2, 4, 5, 11, 12, 14, 21, 22, 25, 112].map(n => plural(n, 'a', 'b', 'c')).join('') === 'cabbccccc' + 'bcc', [0, 1, 2, 4, 5, 11, 12, 14, 21, 22, 25, 112].map(n => plural(n, 'a', 'b', 'c')).join(''));

@@ -121,7 +121,7 @@ export function gryphon() {
     return {
         group, materials: [skin], ...stores, bomb: barrel, cry: { name: 'CRY', text: 'Cry: whoever is near loses his nerve', short: 'cry', max: 2, reload: 720 }, nozzles: null, tips, guns,
         shot: { style: { color: BOLT, width: 0.4, length: 3.4 }, light: 0xffe0a0, sound: 'bolt', leaves(p) { for (let i = many(1); i > 0; i--) emit(PUFF, p.x, p.y, p.z, { life: 0.25, s0: 0.3, s1: 1.1, a: 0.2 }); } },
-        names: { gun: 'CROSSBOW', missile: 'HAMMER', bomb: 'BARREL' }, sounds: { missile() { me.throwing = 1; playBeast('hurl'); }, bomb() { me.heave = 1; playBeast('barrel'); } }, hits: { gun: boltHit, missile: hammerHit, bomb: barrelHit },
+        names: { gun: 'CROSSBOW', missile: 'HAMMER', bomb: 'BARREL' }, does: { gun: 'Crossbow: shoots where you look', missile: 'Storm hammer: finds its target by itself', bomb: 'Barrel of fire: falls on what is below you' }, sounds: { missile() { me.throwing = 1; playBeast('hurl'); }, bomb() { me.heave = 1; playBeast('barrel'); } }, hits: { gun: boltHit, missile: hammerHit, bomb: barrelHit },
         thrown: { trail(p) { emit(GLOW, p.x, p.y, p.z, { life: 0.28, s0: 1.9, s1: 0.3, color: FLASH, a: 0.6, glow: 1 }); if (Math.random() < 0.3) emit(SPARK, p.x, p.y, p.z, { vx: fxRange(-9, 9), vy: fxRange(-9, 9), vz: fxRange(-9, 9), life: 0.25, s0: 0.4, s1: 0.1, color: FLASH, glow: 1 }); } },
         flight: { glide: 0.8, beat: 1.2, dive: 1.6, heft: 60, turn: 0.021, pace: 6.8 }, debris: [LION, FUR, WHITE, CREAM, BROWN, RED], engine: { turbine: 0, roar: 0, wind: 1.7 },
         step(dt, s, f) {

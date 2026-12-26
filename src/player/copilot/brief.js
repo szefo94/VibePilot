@@ -28,4 +28,6 @@ function islands() {
     const base = currentObjective();
     return { key: base ? `base ${base.name ?? ''}` : 'sky', title: base ? 'The next base' : 'Free flight', why: '', goal: base?.position ?? null, fight: units.length > 0, units, up: 0, boss: null, aimed: false, hazards: NOTHING, special: null };
 }
+/** What a mission asks for, null where there is none (the islands). */
+export const missionBrief = () => source?.() ?? null;
 export const brief = () => (source ? source() : islands());

@@ -112,8 +112,8 @@ function firetruck() {
             return true;
         },
         ammo: { flare: { max: 1, reload: 5 * TARGET_FPS } }, names: { flare: 'TURBO' },
-        keys: [['throttleUp throttleDown', 'Forward / backward'], ['yawLeft yawRight', 'Turn left / right'], ['rollLeft rollRight', 'Turn the water cannon (or the mouse)'], ['pitchUp pitchDown', 'Water farther / nearer (or the mouse)'], ['fire', 'Hold: water'], ['missile', 'Ladder up / down'], ['flares', 'Siren and turbo']],
-        touchHint: ['Stick: drive and turn', 'WATER: hold it down · LADDER: up and down', 'Drag on the right: where the water goes'], padHint: ['Left stick: drive and turn', 'Trigger: water · right stick: where it goes'],
+        keys: [['throttleUp yawLeft throttleDown yawRight', 'Drive and turn'], ['rollLeft rollRight pitchUp pitchDown Mouse', 'Turn the water cannon, farther and nearer'], ['fire', 'Hold: water. The tank fills up at the pump'], ['missile', 'Ladder: water reaches farther from up there. Driving off folds it'], ['flares', 'Siren and turbo: a short burst of speed']],
+        touchHint: ['Stick: drive and turn', 'WATER: hold it down. The tank fills up at the pump', 'LADDER: water reaches farther from up there', 'Drag on the right: where the water goes'],
         labels: { shoot: 'WATER', missile: 'LADDER', flare: 'TURBO' },
         sound: { wave: 'sawtooth', hz: [36, 70], cut: [200, 720], beat: [10, 22], depth: 0.6, gain: [0.022, 0.048] }, debris: [0xd8322a, 0x2a2e35, 0xfdf6ea, 0xb9c2cc, 0xf7c02c, 0x26282b],
     };

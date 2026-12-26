@@ -7,6 +7,16 @@
  *
  * A new place needs an entry here: tests/toybox.mjs asks for one, and compares `rides` with the vehicles of the map's stages.
  */
+import { PLACES } from './catalog.js';
+
+/**
+ * How hard a place is to understand and to fly for a child of about eight: 1 easy, 2 in between, 3 hard (many rules at once, driving
+ * backwards, or it can be lost). An estimate from reading and flying them all, not yet tried with children: correct it freely.
+ */
+const EASY = ['room', 'playground', 'gamer', 'classroom', 'stream'], HARD = ['sandbox', 'pastry', 'garden', 'rug', 'railway', 'snow', 'pond', 'scrap', 'birthday', 'fossil', 'barn', 'deep', 'cafe', 'belfry', 'whitebell', 'raid'];
+export const levelOf = id => (EASY.includes(id) ? 1 : HARD.includes(id) ? 3 : 2);
+/** The places from the easiest on, otherwise in their order. */
+export const byLevel = () => [1, 2, 3].flatMap(n => PLACES.filter(p => levelOf(p.id) === n));
 export const BRIEFS = Object.freeze({
     room: { rides: ['jet'], foe: 'Tin soldiers, then Jack-in-the-Box or the cymbal monkey', about: 'A toy-sized dogfight under the roof: between the bunk bed, the desk and a gate made of blocks.' },
     sandbox: { rides: ['tank', 'jet'], foe: 'A wind-up convoy and tin soldiers, then the toy digger or the mole', about: 'By tank you hold a sand castle and build turrets round it, then you take the plane against whoever broke the wall down. The castle can be lost.' },

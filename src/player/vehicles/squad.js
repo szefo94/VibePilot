@@ -153,8 +153,8 @@ function squad() {
             return true;
         },
         ammo: { flare: { max: 1, reload: SHIELD.back } }, names: { flare: 'SHIELDS' },
-        keys: [['throttleUp throttleDown', 'Forward / backward'], ['yawLeft yawRight', 'Turn left / right'], ['rollLeft rollRight', 'Move the ring left / right (or the mouse)'], ['pitchUp pitchDown', 'Ring farther / nearer (or the mouse)'], ['fire', 'Catapult: throws at the ring'], ['missile', 'Send the squad to the ring / call it back'], ['flares', 'Shields up']],
-        touchHint: ['Stick: march and turn', 'THROW: the catapult · SQUAD: to the ring and back', 'Drag on the right: move the ring'], padHint: ['Left stick: march and turn', 'Trigger: catapult · right stick: move the ring'],
+        keys: [['throttleUp yawLeft throttleDown yawRight', 'March and turn'], ['rollLeft rollRight pitchUp pitchDown Mouse', 'Move the ring'], ['fire', 'Catapult: throws at the ring. More men wind it up faster'], ['missile', 'Send the squad to the ring / call it back'], ['flares', 'Shields: for a moment nobody by the catapult falls over']],
+        touchHint: ['Stick: march and turn', 'THROW: the catapult · SQUAD: to the ring and back', 'SHIELDS: for a moment nobody falls over', 'Drag on the right: move the ring'],
         labels: { shoot: 'THROW', missile: 'SQUAD', flare: 'SHIELDS' },
         sound: { wave: 'triangle', hz: [40, 62], cut: [160, 420], beat: [5, 11], depth: 0.8, gain: [0.0, 0.03] }, debris: [0xd2a468, 0xd23f3a, 0xe2e7ec, 0x3a6fc0, 0xe8b440, 0xe8893a],
     };

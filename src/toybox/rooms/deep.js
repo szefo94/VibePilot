@@ -29,7 +29,7 @@ import { V, bossStage, burst, clear, near, nearest } from './spaceKit.js';
 import { bubbles, dress, sunk, tick } from './waterKit.js';
 
 let current = null;
-const deepOf = run => (current = run.room.deep ??= createDeep(scene));
+const deepOf = run => { sonar.means = 'Sonar: finds the lost toys. Try it on the boss, too'; return (current = run.room.deep ??= createDeep(scene)); };
 const PINGED = [0.35, 1, 0.85], SHOWN = 14; // seconds a ping lasts on the pointer
 const own = mesh => { dress(mesh); mesh.material = sunk(mesh.material.clone()); return mesh; };
 /** The one of `list` ({ at }) nearest to the submarine, or null. */

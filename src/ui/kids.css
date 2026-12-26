@@ -1,0 +1,52 @@
+/* The game for children (ui/kidsScreen.js): larger letters in a plain face, and no numbers that need explaining */
+[data-action="kids"][aria-pressed="true"] { color: #10240a !important; background: #b8f060 !important; text-shadow: none !important; }
+#copilot-hud .cp-how { margin: 6px 0 0; padding: 8px 0 0; list-style: none; border-top: 1px solid rgba(255, 210, 58, 0.35); text-align: left; }
+#copilot-hud .cp-how[hidden], #copilot-hud .cp-say[hidden] { display: none; }
+#copilot-hud .cp-say { align-self: center; pointer-events: auto; min-width: 76px; min-height: 52px; font-size: 28px; background: rgba(255, 246, 223, 0.16); border: 2px solid rgba(255, 210, 58, 0.55); border-radius: 12px; cursor: pointer; }
+
+body.kids :is(#toybox-hud, #toybox-banner .tb-sub, #copilot-hud, #copilot-hud .cp-card, .brief-text, #boss-frame .bf-note, .tb-story, #toybox-lost) { font-family: 'Trebuchet MS', 'Segoe UI', Verdana, 'DejaVu Sans', sans-serif; letter-spacing: 0.01em; }
+body.kids #toybox-hud { font-size: 20px; line-height: 1.25; max-width: min(620px, 62vw); background: rgba(38, 24, 12, 0.72); }
+body.kids #toybox-hud .tb-note { font-size: 20px; color: #fff; }
+body.kids #toybox-hud .tb-title { color: #ffd98a; }
+body.kids :is(#toybox-pointer .tb-label, #toybox-hud .tb-left) { display: none; } /* a distance without a unit, and "★★ for 0:42" */
+.goal-model { display: block; pointer-events: none; border-radius: 14px; border: 2px solid rgba(255, 210, 58, 0.7); }
+.goal-model[hidden], body:not(.kids) .goal-model { display: none; }
+.cp-card .goal-model { width: clamp(120px, 30vh, 260px); height: clamp(120px, 30vh, 260px); margin: 0 auto 6px; }
+#toybox-hud .goal-model { position: absolute; top: -2px; right: calc(100% + 8px); width: 92px; height: 92px; }
+body.touch #toybox-hud .goal-model { width: 60px; height: 60px; }
+@media (max-height: 480px) { /* a phone: beside the words, not over them */
+    body.kids #copilot-hud .cp-card:has(.goal-model:not([hidden])) { display: grid; grid-template-columns: auto 1fr; column-gap: 14px; align-items: center; max-width: min(560px, 66vw); }
+    body.kids .cp-card .goal-model { grid-row: 1 / span 4; width: 112px; height: 112px; margin: 0; }
+}
+body.kids.copilot-halt #toybox-hud { visibility: hidden; } /* the card says it */
+body.kids #toybox-pointer .tb-ring { width: 46px; height: 46px; margin: -26px 0 0 -26px; border-width: 5px; }
+body.kids #toybox-pointer .tb-arrow { font-size: 46px; }
+body.kids #toybox-banner .tb-big { white-space: normal; }
+body.kids #toybox-banner { width: min(760px, 86vw); }
+body.kids #toybox-banner .tb-sub { font-size: 24px; }
+body.kids #boss-frame { top: calc(max(8px, env(safe-area-inset-top)) + 104px); }
+body.kids #boss-frame :is(.bf-foot, .bf-title, .bf-dist) { display: none; }
+body.kids #boss-frame .bf-note { display: none; } /* the task strip says it already */
+
+body.kids #copilot-hud .cp-card { max-width: min(680px, 82vw); font-size: 26px; line-height: 1.35; }
+body.kids #copilot-hud .cp-card b { font: 700 30px/1.2 'Trebuchet MS', 'Segoe UI', Verdana, 'DejaVu Sans', sans-serif; }
+body.kids #copilot-hud .cp-how { font-size: 21px; }
+body.kids #copilot-hud.halt { top: 50%; transform: translate(-50%, -50%); }
+
+body.kids .place-card .mode-title { font-size: 15px; letter-spacing: 0; text-transform: none; }
+body.kids [data-map="toybox"] .mode-group { grid-column: 1 / -1; font-size: 17px; letter-spacing: 0.02em; text-transform: none; text-align: left; opacity: 1; color: var(--hud-amber); }
+body.kids .brief-about { font-size: 21px; line-height: 1.35; }
+body.kids .brief-facts { font-size: 16px; }
+
+body.kids #toybox-results :is(table, .menu-sub, .menu-hint, [data-action="feedback"]) { display: none; } /* (the key U still takes a remark) */
+body.kids #toybox-results .menu-buttons button { font-size: 21px; padding: 16px 26px; }
+
+/* Phones: as large as the thumbs leave room for */
+body.touch.kids #toybox-hud { font-size: 15px; max-width: calc(100vw - 2 * (222px + env(safe-area-inset-right, 0px))); }
+body.touch.kids #toybox-hud .tb-note { font-size: 15px; }
+body.touch.kids #toybox-banner .tb-sub { font-size: 18px; }
+body.touch.kids #boss-frame { top: calc(max(4px, env(safe-area-inset-top)) + 88px); }
+body.touch.kids #copilot-hud .cp-card { max-width: min(460px, 60vw); font-size: 19px; }
+body.touch.kids #copilot-hud .cp-card b { font-size: 22px; }
+body.touch.kids #copilot-hud .cp-how { font-size: 16px; }
+@media (max-height: 480px) { body.kids .place-card .mode-title { font-size: 14px; } body.kids .brief-about { font-size: 17px; } body.kids #toybox-results .menu-buttons button { font-size: 17px; padding: 14px 18px; } }

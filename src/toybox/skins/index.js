@@ -10,8 +10,6 @@
  */
 import { onLanguage, tr } from '../../core/i18n.js';
 import { TARGET_FPS } from '../../config.js';
-import { controls, onControlsChange } from '../../controls/controls.js';
-import { keyLabel, onLayoutMap } from '../../controls/layoutLabel.js';
 import { onHook } from '../../game/hooks.js';
 import { state } from '../../state.js';
 import { setRadarInk } from '../../ui/minimap.js';
@@ -29,7 +27,7 @@ export const LOOKS = Object.freeze({
         radar: '120,230,240', mount: 'Gryphon', icons: { gun: 'bolt', bomb: 'barrel', missile: 'hammer', flare: 'cry' },
     },
 });
-const KEYS = { gun: 'fire', bomb: 'bomb', missile: 'missile', flare: 'flares' }; // the weapon's action in the player's bindings
+const WEAPONS = ['gun', 'bomb', 'missile', 'flare']; // (what to press for each: ui/weaponKeys.js)
 const root = document.documentElement;
 const make = (tag, className, parent) => { const el = document.createElement(tag); el.className = className; parent.append(el); return el; };
 
@@ -52,13 +50,13 @@ function tiles(look) {
     const deck = document.getElementById('ammo-hud'), hp = document.createElement('div'), list = [];
     hp.className = 'sk-hp'; hp.innerHTML = '<b><span></span><span></span></b><i><u></u></i>'; deck.prepend(hp);
     const [mount, left] = hp.querySelectorAll('span'), bar = hp.querySelector('u');
-    for (const weapon of Object.keys(KEYS)) {
+    for (const weapon of WEAPONS) {
         const row = document.getElementById(`${weapon}-bar`).closest('.ammo-row');
         row.dataset.weapon = weapon;
-        list.push({ weapon, row, key: make('kbd', '', row), rounds: make('em', '', row), shown: '', longest: 0 });
+        list.push({ weapon, row, rounds: make('em', '', row), shown: '', longest: 0 });
     }
-    const words = () => { mount.textContent = tr(look.mount); for (const t of list) { const code = controls().keys[KEYS[t.weapon]]?.[0]; t.key.textContent = code ? keyLabel(code) : ''; } };
-    onLanguage(words); onControlsChange(words); onLayoutMap(words); words();
+    const words = () => { mount.textContent = tr(look.mount); };
+    onLanguage(words); words();
     let health = '';
     onHook('frame', () => {
         const now = `${Math.max(0, Math.round(state.planeHP))}|${state.maxHP}`;

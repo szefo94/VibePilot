@@ -96,8 +96,8 @@ function roller() {
             return true;
         },
         ammo: { flare: { max: 1, reload: 5 * TARGET_FPS } }, names: { flare: 'TURBO' },
-        keys: [['throttleUp throttleDown', 'Forward / backward'], ['yawLeft yawRight', 'Turn left / right'], ['fire', 'Hold: flour behind you'], ['missile', 'Full weight on / off: slow and flat, or fast and pushing'], ['flares', 'Turbo']],
-        touchHint: ['Stick: drive and turn. The slower, the flatter', 'FLOUR: hold it down', 'WEIGHT: slow and flat, or fast and pushing'], padHint: ['Left stick: drive and turn. The slower, the flatter', 'Trigger: flour · rocket button: full weight'],
+        keys: [['throttleUp yawLeft throttleDown yawRight', 'Drive and turn. The slower, the flatter'], ['missile', 'Full weight on / off: slow and flat, or fast and pushing'], ['fire', 'Hold: flour behind you, and the dough rises later. The sack fills it up'], ['flares', 'Turbo: a short burst of speed']],
+        touchHint: ['Stick: drive and turn. The slower, the flatter', 'WEIGHT: slow and flat, or fast and pushing', 'FLOUR: hold it down, and the dough rises later'],
         labels: { shoot: 'FLOUR', missile: 'WEIGHT', flare: 'TURBO' },
         sound: { wave: 'sawtooth', hz: [26, 54], cut: [150, 520], beat: [7, 17], depth: 0.75, gain: [0.026, 0.052] }, debris: [0x3f9a7a, 0x2a2e35, 0xfff3e0, 0xb9c2cc, 0xd9ae5a, 0x26282b],
     };

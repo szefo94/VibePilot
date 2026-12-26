@@ -139,16 +139,16 @@ export function createBarn(scene) {
 // --- Ciapek and his wagon ---------------------------------------------------------------------------------------------------------------
 /**
  *   train.mode    'parked' where he is found · 'backing' to the wagon · 'hitched' under the chute · 'going' · 'there'
- *   train.grain   0 … 100, what is in the wagon · s: how far along the road · stopped: the bale in his way, which he only creeps along with · waits: the tank is
+ *   train.grain   0 … 100, what is in the wagon · s: how far along the road · stopped: the bale in his way, which he only creeps along with; blocked: the same a second longer, for the words on the screen, since he bumps it along step by step · waits: the tank is
  */
 function createTrain(barn) {
     const { scene } = barn, eng = M.ciapek(), cart = M.wagon(), heap = M.heap(); scene.add(eng.root, cart.root, heap); heap.visible = false;
     const lens = ROAD.slice(1).map((q, i) => Math.hypot(q[0] - ROAD[i][0], q[1] - ROAD[i][1])), total = lens.reduce((a, b) => a + b, 0), HITCH = 46, BAR = 94, START = 142;
     const point = s => { let k = Math.max(0, s); for (let i = 0; i < lens.length; i++) { if (k <= lens[i] || i === lens.length - 1) { const f = k / lens[i]; return [ROAD[i][0] + (ROAD[i + 1][0] - ROAD[i][0]) * f, ROAD[i][1] + (ROAD[i + 1][1] - ROAD[i][1]) * f]; } k -= lens[i]; } return ROAD.at(-1); };
     const first = point(START), yaw0 = Math.atan2(first[0] - ROAD[0][0], first[1] - ROAD[0][1]), T = { x: TRACTOR.from[0], z: TRACTOR.from[1], yaw: TRACTOR.from[2] }, W = { x: ROAD[0][0], z: ROAD[0][1], yaw: yaw0 };
-    const discs = [{ x: 0, z: 0, r: 34 }, { x: 0, z: 0, r: 34 }, { x: 0, z: 0, r: 38 }, { x: 0, z: 0, r: 38 }]; barn.blocks.push(...discs); let shown = 0, t = 0, honk = 0;
+    const discs = [{ x: 0, z: 0, r: 34 }, { x: 0, z: 0, r: 34 }, { x: 0, z: 0, r: 38 }, { x: 0, z: 0, r: 38 }]; barn.blocks.push(...discs); let shown = 0, t = 0, honk = 0, since = 0;
     const me = {
-        mode: 'parked', grain: 0, s: START, stopped: null, waits: false, total, engine: T, cart: W, at: new THREE.Vector3(), wagonAt: new THREE.Vector3(),
+        mode: 'parked', grain: 0, s: START, stopped: null, blocked: null, waits: false, total, engine: T, cart: W, at: new THREE.Vector3(), wagonAt: new THREE.Vector3(),
         call() { if (me.mode === 'parked') { me.mode = 'backing'; _playCollectGreen(); } },
         go() { me.mode = 'going'; }, left: () => Math.max(0, total - me.s),
         reset() { me.mode = 'hitched'; me.s = START; [T.x, T.z] = first; T.yaw = yaw0; [W.x, W.z] = ROAD[0]; W.yaw = yaw0; heap.visible = false; pose(1); },
@@ -162,6 +162,7 @@ function createTrain(barn) {
                 const [ax, az] = point(me.s + 104), gap = (x, z, r) => { const dx = x - T.x, dz = z - T.z, s = Math.sin(T.yaw), c = Math.cos(T.yaw), u = dx * s + dz * c; return u > 20 && u < 62 + r && Math.abs(dx * c - dz * s) < 27 + r * 0.8; };
                 me.stopped = barn.rolls.find(b => gap(b.x, b.z, ROLL.r) || Math.hypot(b.x - ax, b.z - az) < 40) ?? null; const inWay = me.waits = gap(tank.drive.x, tank.drive.z, 10);
                 if (me.stopped || inWay) { if ((honk -= dt) <= 0) { honk = 170; playScreech('squid'); } }
+                if (me.stopped) { me.blocked = me.stopped; since = 0; } else if ((since += dt) > 60) me.blocked = null;
                 if (me.stopped && !inWay) { // he shoves it along and aside himself, but at a snail's pace
                     const b = me.stopped, s = Math.sin(T.yaw), c = Math.cos(T.yaw), side = Math.sign((b.x - T.x) * c - (b.z - T.z) * s) || 1, x = s * 0.24 + c * side * 0.2, z = c * 0.24 - s * side * 0.2; if (b.vx * x + b.vz * z < x * x + z * z) { b.vx = x; b.vz = z; }
                 }

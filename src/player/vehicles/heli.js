@@ -12,7 +12,7 @@
  *             (toybox/rooms/christmasPlay.js): a harness, a bucket, a hook with a load.
  *
  *   heli      { heading, vel, landed: the id of what it stands on, or null, wash(p): how hard the rotor blows on the point p, 0 … 1,
- *             release: what the bomb key does here, set by the room,
+ *             release: what the bomb key does here, set by the room, pours: that tips a bucket,
  *             trigger: what the gun does instead of firing, every step it is held → true, marks: points the gun turns to instead of enemies,
  *             muzzleOf(origin, dir): where it points }
  *   rope      { out: length asked for, len, end: the weight's place, vel, heavy: 0 … 1, tool: the mesh on it }
@@ -48,7 +48,7 @@ const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _d = new THREE.Vector3
 
 let model = null, line = null, mark = null, byMouse = false, knock = 0, quiet = 0, pitch = 0, offset = 0, turning = 0, leanX = 0, leanZ = 0, spin = 0, disc = 0, bumped = 0, stood = 0, t = 0;
 export const heli = {
-    heading: 0, vel: new THREE.Vector3(), landed: null, release: null, carrying: null, trigger: null, marks: null,
+    heading: 0, vel: new THREE.Vector3(), landed: null, release: null, pours: false, carrying: null, trigger: null, marks: null,
     muzzleOf(origin, dir) { aim(origin, dir); origin.addScaledVector(dir, 4); },
     /** How hard the rotor blows at p: straight down, fading with the distance below and to the side. */
     wash(p) {
@@ -210,6 +210,8 @@ function use(action) {
     return action !== 'fire' && action !== 'missile';
 }
 
+const drops = () => (heli.pours ? 'Tip the bucket: all of it at once' : 'Let go of what hangs on the rope');
+
 export default {
     id: 'heli', name: 'Rescue helicopter', sticks: 'hover', velocity: heli.vel,
     points: [[0, -1, 1, 6], [0, 4, -11, 2.6], [0, ROTOR.y, 0, 4], ...[-1, 1].map(s => [s * 7, ROTOR.y, 0, 2])],
@@ -217,11 +219,15 @@ export default {
     place, fly, use, aim, camera: follow, contact(solids, dt) { contact(solids, dt); swing(dt); blow(dt); },
     muzzle(out) { aim(out, _d); out.addScaledVector(_d, 4); },
     get rev() { return heli.landed ? 0.15 : 0.45 + 0.3 * ask.lift + 0.25 * Math.min(1, heli.vel.length() / FLY.ahead); },
-    leave() { setTool(null); heli.release = heli.carrying = heli.trigger = heli.marks = null; }, sightAt: 220,
+    leave() { setTool(null); heli.pours = false; heli.release = heli.carrying = heli.trigger = heli.marks = null; }, sightAt: 220,
     ammo: { gun: { max: 90, reload: 1.4 * TARGET_FPS }, missile: { max: 4, reload: 7 * TARGET_FPS } },
     names: { gun: 'GUN', missile: 'ROCKET' },
-    keys: [['throttleUp throttleDown', 'Forward / back'], ['yawLeft yawRight', 'Turn left / right'], ['pitchUp pitchDown', 'Climb / sink'], ['rollLeft rollRight', 'Tilt the rotor: sideways, or a curve'], ['bomb', 'Let go of what hangs on the rope'], ['fire', 'Gun: it aims by itself, or by mouse'], ['missile', 'Rocket'], ['Mouse', 'Turn and aim']],
-    touchHint: ['Left stick: forward, back and turn', 'Right stick: climb, sink and bank', 'It hovers by itself. DROP lets go of the load'], padHint: ['Left stick: forward, back, sideways', 'Right stick: turn, climb and sink', 'Bomb button: let go of the load'],
+    get keys() {
+        return [['throttleUp yawLeft throttleDown yawRight', 'Forward, back, turn'], ['pitchUp pitchDown', 'Climb / sink. It hovers by itself'], ['rollLeft rollRight', 'Tilt the rotor: sideways, or a curve'], ['Mouse', 'Turn and aim'],
+            ...(heli.release ? [['bomb', drops()]] : []), ['fire', heli.trigger ? 'Hold: water' : 'Gun: it aims by itself, or by mouse'], ['missile', 'Rocket: finds its target by itself']];
+    },
+    get touchHint() { return ['Left stick: forward, back and turn', 'Right stick: climb, sink and bank', ...(heli.release ? [heli.pours ? 'DROP tips the bucket: all of it at once' : 'It hovers by itself. DROP lets go of the load'] : ['It hovers by itself']), ...(heli.trigger ? ['GUN: hold it down, water'] : [])]; },
+    padSticks: ['Forward, back, sideways', 'Turn, climb and sink'],
     labels: { shoot: 'GUN', missile: 'ROCKET', bomb: 'DROP' },
     sound: { wave: 'sawtooth', hz: [46, 64], cut: [240, 620], beat: [15, 21], depth: 0.9, gain: [0.05, 0.085] },
     debris: [0xc8242c, 0xf8f6f0, 0x28539c, 0xf0bf48, 0xc8242c, 0xbcc5cc],

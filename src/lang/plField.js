@@ -5,9 +5,9 @@ export const FIELD = {
     'And the moles? A mole does not cross a fresh furrow': 'A krety? Kret nie przejdzie przez świeżą bruzdę', 'Boars hide in the wheat. The less there is left, the less they like it': 'W zbożu siedzą dziki. Im go mniej, tym mniej im się tu podoba',
     'Whoever you pull out of the lane will pull with you later': 'Kogo wyciągniesz z drogi, ten potem pociągnie z tobą', 'Grandpa sowed her in the spring. She has no wish to come out': 'Zasadził dziadek rzepkę w ogrodzie. Rzepka wychodzić nie ma zamiaru',
     // The machines
-    'Ciapek the tractor': 'Traktor Ciapek', 'The Bison, at your service': 'Bizon, do usług', 'The loader': 'Ładowarka', 'Forward / backward': 'Naprzód / wstecz', 'Turn left / right': 'Skręt w lewo / w prawo', 'Plough down / up': 'Opuść / podnieś pług',
-    'Unloading pipe out / in': 'Wysuń / schowaj rurę wysypową', 'Bucket down / up': 'Opuść / podnieś łyżkę', 'Horn: it has its uses': 'Klakson: jeszcze się przyda', 'Turbo': 'Turbo', 'Look about (or the mouse)': 'Rozglądanie się (albo mysz)',
-    'Stick: drive and turn': 'Gałka: jazda i skręt', 'Left stick: drive and turn': 'Lewa gałka: jazda i skręt', 'HORN: it has its uses': 'KLAKSON: jeszcze się przyda', 'PLOUGH: down and up': 'PŁUG: w dół i w górę', 'UNLOAD: the pipe, beside the wagon': 'WYSYP: rura, obok przyczepy', 'BUCKET: down and up': 'ŁYŻKA: w dół i w górę',
+    'Ciapek the tractor': 'Traktor Ciapek', 'The Bison, at your service': 'Bizon, do usług', 'The loader': 'Ładowarka', 'Plough down / up': 'Opuść / podnieś pług',
+    'Bucket down / up': 'Opuść / podnieś łyżkę', 'Turbo': 'Turbo',
+    'Stick: drive and turn': 'Gałka: jazda i skręt', 'PLOUGH: down and up': 'PŁUG: w dół i w górę', 'UNLOAD: the pipe, beside the wagon': 'WYSYP: rura, obok przyczepy', 'BUCKET: down and up': 'ŁYŻKA: w dół i w górę',
     'HORN': 'KLAKSON', 'PLOUGH': 'PŁUG', 'UNLOAD': 'WYSYP', 'BUCKET': 'ŁYŻKA', 'TURBO': 'TURBO',
     // Ploughing
     'Plough down!': 'Pług w dół!', 'Turn the earth. Closed in by furrows, a mole moves out': 'Orz ziemię. Kret zamknięty bruzdami się wyprowadza', 'Close the last moles in with furrows': 'Zamknij ostatnie krety bruzdami',

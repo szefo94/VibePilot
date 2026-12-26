@@ -36,6 +36,8 @@ const LOW_POWER_INIT = () => {
  * window.__pads is what navigator.getGamepads() returns — standard-mapped pads with 4 axes and 17 buttons;
  * __press(button, on = true, pad = 0) and __stick(axis, value, pad = 0) move them.
  */
+/** A profile that has asked for the controls hint (Settings → Show controls hint again): nobody else sees it. */
+const HINT_ASKED = () => { if (!localStorage.getItem('vibepilot_settings')) localStorage.setItem('vibepilot_settings', JSON.stringify({ language: 'en', hintsSeen: '', screenRenewed: true })); };
 const PAD_INIT = ids => {
     const mk = (id, index) => (id === null ? null : {
         id, index, connected: true, mapping: 'standard', timestamp: 0,
@@ -123,7 +125,7 @@ const SETTINGS_AUDIT = [
     { key: 'hudRails', def: true, to: false, by: 'check', was: true, now: false },
     { key: 'hudRadar', def: false, to: true, by: 'check', was: false, now: true },
     { key: 'hudHealth', def: false, to: true, by: 'check', was: false, now: true },
-    { key: 'hudWeapons', def: false, to: true, by: 'check', was: false, now: true },
+    { key: 'hudWeapons', def: true, to: false, by: 'check', was: true, now: false },
     { key: 'hudStars', def: false, to: true, by: 'check', was: false, now: true },
     { key: 'hudScore', def: false, to: true, by: 'check', was: false, now: true },
     { key: 'hudTargets', def: false, to: true, by: 'check', was: false, now: true },
@@ -134,13 +136,15 @@ const SETTINGS_AUDIT = [
     { key: 'flightToybox', def: 'arcade', to: 'classic', by: 'select', was: 'arcade', now: 'classic' },  // read only on a Toybox page: tests/arcade-flight.mjs
     { key: 'flightIslands', def: 'classic', to: 'arcade', by: 'select', was: false, now: true },         // player/flightMode.js arcade()
     { key: 'copilot', def: 'off', to: 'arcade', by: 'select', was: null, now: 'arcade' },                 // player/copilot/mode.js copilot(): tests/copilot-browser.mjs
+    { key: 'kids', def: false, to: true, by: 'check', was: false, now: true },                            // game/kids.js kids(): tests/kids-browser.mjs
     { key: 'copilotHelp', def: 'all', to: 'steer', by: 'select', was: 'all', now: 'steer' },
     { key: 'showKeys', def: false, to: true, by: 'check', was: false, now: true },                       // the key list: tests/arcade-flight.mjs
     { key: 'mouseSteering', def: true, to: false, by: 'check', inFlight: true, was: 'block', now: 'none' }, // #steer-cursor while flying
     { key: 'invertPitch', def: false, to: true, by: 'check', was: -1, now: 1 },                          // sign of the pitch rate after one step with the pitch-up key held
     // No control in the dialog on a desktop page
     { key: 'touchWheels', def: 'pitch,yaw,throttle,roll', to: 'roll,yaw,throttle,pitch', by: 'api' },    // the wheels exist on touch pages only: probes settingsPhone (live), touchTuning (pickers)
-    { key: 'hintsSeen', def: '', to: 'kbm', by: 'hint', was: true, now: false, loaded: true },           // the first-flight hint is showing; after the reload the panel is up for showKeys
+    { key: 'hintsSeen', def: 'kbm,touch,pad', to: 'kbm', by: 'hint', was: false, now: false, loaded: true }, // the first-flight hint is showing; after the reload the panel is up for showKeys
+    { key: 'screenRenewed', def: false, fresh: true, to: true, by: 'load' },                             // a one-time marker (core/settings.js renewScreen; tests/screen-parts-browser.mjs)
     { key: 'padInvertSeeded', def: false, fresh: true, to: true, by: 'load' },                           // a one-time marker (input.js; probe padInvertCarry)
 ];
 const IN_DIALOG = ['range', 'check', 'select'];
@@ -195,14 +199,15 @@ const AUDIT_PAGE = async () => {
         cameraView: () => S.settings.cameraView,
         radarRange: () => S.settings.radarRange,
         promptStyle: () => mode.promptStyleNow(),
-        ...Object.fromEntries(['hudRadar', 'hudHealth', 'hudWeapons', 'hudStars', 'hudScore', 'hudTargets', 'hudMotion'].map(key => [key, () => !document.body.classList.contains(key.replace('hud', 'hud-no-').toLowerCase())])),
-        hudRails: () => (S.settings.fullHud ? S.settings.hudRails : !document.body.classList.contains('hud-no-rails')), // (on from the start; "show everything", audited too, would hide that it is off)
+        ...Object.fromEntries(['hudRadar', 'hudHealth', 'hudStars', 'hudScore', 'hudTargets', 'hudMotion'].map(key => [key, () => !document.body.classList.contains(key.replace('hud', 'hud-no-').toLowerCase())])),
+        ...Object.fromEntries(['hudRails', 'hudWeapons'].map(key => [key, () => (S.settings.fullHud ? S.settings[key] : !document.body.classList.contains(key.replace('hud', 'hud-no-').toLowerCase()))])), // (on from the start; "show everything", audited too, would hide that it is off)
         fullHud: () => S.settings.fullHud,
         showReferencePanels: () => getComputedStyle(document.getElementById('instructions')).display !== 'none',
         flightToybox: () => S.settings.flightToybox,
         flightIslands: () => flight.arcade(),
         copilot: () => pilot.copilot(),
         copilotHelp: () => pilot.helps(),
+        kids: () => S.settings.kids,
         showKeys: () => S.settings.showKeys,
         mouseSteering: () => document.getElementById('steer-cursor').style.display,
         invertPitch: pitchSign,
@@ -1253,10 +1258,6 @@ const probes = {
         check(await inFlight(), 'the flight did not start');
         const was = (await all()).live;
         for (const r of SETTINGS_AUDIT) if (r.was !== undefined) check(same(was[r.key], r.was), `${r.key} at its default: effect ${say(was[r.key])}, expected ${say(r.was)}`);
-        // hintsSeen, first half: the hint of this input was seen (a click on it)
-        await page.click('#first-flight-hint', { timeout: 5000 }).catch(() => {});
-        const hintSeen = await look('hintsSeen');
-        check(hintSeen.value === 'kbm' && hintSeen.stored === 'kbm' && hintSeen.live === false, `a click on the hint: hintsSeen ${say(hintSeen.value)}, stored ${say(hintSeen.stored)}, still showing ${hintSeen.live}`);
 
         // --- Every row changed, in the dialog's order: the new value at once, heard, stored, shown, and doing its work ---
         const changed = {};
@@ -1284,7 +1285,7 @@ const probes = {
             await page.evaluate(async ([key, to]) => { (await import('./src/core/settings.js')).setSetting(key, to); }, [r.key, r.to]);
             judge(r, await look(r.key, from), r.to, r.now, 'set');
         }
-        // hintsSeen, second half: Show controls hint again empties it and the hint is back on the next flight frames;
+        // hintsSeen: Show controls hint again empties it and the hint is back on the next flight frames;
         // seen once more, 'kbm' is the value that has to survive the reload
         const hintRow = rowOf('hintsSeen');
         const fromReset = await mark();
@@ -1309,6 +1310,7 @@ const probes = {
         check(same(before.stored, expected), `storage after every change: ${say(before.stored)}`);
         await page.reload({ waitUntil: 'load' });
         await install();
+        await page.evaluate(async () => { const { goOn } = await import('./src/player/copilot/time.js'); setInterval(goOn, 200); }); // (for kids the first card waits for a key)
         check(await inFlight(), 'no flight after the reload');
         const after = await all();
         check(same(after.settings, expected), `after one reload: ${say(after.settings)}`);
@@ -1322,7 +1324,7 @@ const probes = {
             await install();
             return (await all()).settings;
         };
-        const start = { ...table.defaults, padInvertSeeded: true }; // stored settings without the marker: input.js sets it at load
+        const start = { ...table.defaults, padInvertSeeded: true, screenRenewed: true }; // stored settings without the markers: set at load
         const bad = await loadWith(JSON.stringify({ volume: 'loud', muted: 'yes', difficulty: 'godlike', reducedMotion: 3, hintsSeen: 'kbm,evil', cameraView: 'orbit', touchWheels: 'pitch,pitch,roll,yaw', promptStyle: 'sega', extra: 1, timeOfDay: 'night', aceHunt: false }));
         check(same(bad, { ...start, timeOfDay: 'night', aceHunt: false }), `bad stored values: ${say(bad)}`); // the two good values are kept
         const loud = await loadWith('{"volume": 7}');
@@ -1398,7 +1400,7 @@ const probes = {
             for (const [key, def] of rows) setSetting(key, def);
             return { ...settings };
         }, SETTINGS_AUDIT.filter(r => r.by !== 'load').map(r => [r.key, r.def]));
-        check(same(restored, { ...table.defaults, padInvertSeeded: true }), `defaults restored: ${say(restored)}`);
+        check(same(restored, { ...table.defaults, padInvertSeeded: true, screenRenewed: true }), `defaults restored: ${say(restored)}`);
 
         return {
             rows: SETTINGS_AUDIT.length, controls: table.fields.length, defaults, applied, persisted, malformed, paired, covered: covered.uncovered.length === 0,
@@ -1515,7 +1517,7 @@ const probes = {
         });
         const shown = () => page.evaluate(() => !document.getElementById('settings-dialog').hidden);
         const fits = f => f.firstScreen && f.open.sound && f.open.game && !f.open.display && !f.open.screen && f.folded <= 0 && f.unfolded <= 0 && f.lost.length === 0
-            && f.settings === 32 && f.fields >= 28 && f.headers.length === 5 && f.headers.every(h => h >= 40) && f.done;
+            && f.settings === 33 && f.fields >= 28 && f.headers.length === 5 && f.headers.every(h => h >= 40) && f.done;
 
         await worldReady(page);
         await openSettings();
@@ -5063,10 +5065,11 @@ presses,
         const outOfTheWay = flying.displayed && flying.pitchUp === true && !flying.focusInside && !flying.paused && later.elapsed > flying.elapsed && later.displayed && !later.paused;
         const dismissed = !gone.displayed && !gone.showing && gone.hidden === true && gone.seen === 'kbm' && gone.stored === 'kbm' && !gone.focusInside && !gone.paused;
         const once = menu2.seen === 'kbm' && !menu2.displayed && flew && !next.awaiting && next.elapsed >= 120 && !next.displayed && !next.showing && next.shownAt === null && next.seen === 'kbm';
-        const checked = refused.every(value => value === 'kbm') && menu3.seen === '' && menu3.awaiting;
+        const checked = refused.every(value => value === 'kbm') && menu3.seen === 'kbm,touch,pad' && menu3.awaiting;
         return { first, asText, outOfTheWay, dismissed, once, checked, pass: first && asText && outOfTheWay && dismissed && once && checked, refused, reloaded: menu3.seen,
             lines: shown.lines, shownAt: shown.shownAt, menu: [menu.displayed, menu.seen], gone: [gone.displayed, gone.seen, gone.stored], next: [next.displayed, next.showing, next.elapsed, next.seen] };
-    }, { query: '', init: () => { Object.defineProperty(navigator, 'keyboard', { configurable: true, value: { getLayoutMap: async () => new Map([['KeyE', '<i>E</i>']]) } }); } }),
+    }, { query: '', init: () => { Object.defineProperty(navigator, 'keyboard', { configurable: true, value: { getLayoutMap: async () => new Map([['KeyE', '<i>E</i>']]) } });
+        if (!localStorage.getItem('vibepilot_settings')) localStorage.setItem('vibepilot_settings', JSON.stringify({ language: 'en', hintsSeen: '', screenRenewed: true })); } }), // (as HINT_ASKED)
     // WR-07: at every button size the weapon row keeps clear of the objective line, the Ace Hunt panel and the first-flight hint
     // (and of the pause / system buttons and the wheels), and every weapon button is whole on screen — on a short phone, for
     // every preset. Sizes 1.0, 1.25 and 1.5 on 844 × 390 and 667 × 375. The row wraps; nothing else moves, nothing is capped.
@@ -5168,6 +5171,7 @@ presses,
         const open = async (context, query, padIds = null) => {
             const ctx = await page.context().browser().newContext({ viewport: { width: 1440, height: 900 }, ...context }), other = await ctx.newPage(), errors = [];
             other.on('pageerror', e => errors.push(e.message));
+            await other.addInitScript(HINT_ASKED);
             if (padIds) await other.addInitScript(PAD_INIT, padIds);
             await other.goto(new URL(`/index.html${query}`, gameUrl).href, { waitUntil: 'load' });
             await arm(other);
@@ -5176,6 +5180,7 @@ presses,
         const SETTLE = 300; // ms: a key this long after gamepad input is a key press of its own (inputMode.js)
 
         // --- a desktop with a DualSense: keyboard first, the pad's hint from its first press ---
+        await page.evaluate(async () => { (await import('./src/core/settings.js')).setSetting('hintsSeen', ''); }); // asked for
         await arm(page);
         const kbmFirst = await until(page, 'h => h.displayed && h.kind === "kbm"');
         await tap(page, 1);                              // the right face button: nothing in flight on the Arcade layout

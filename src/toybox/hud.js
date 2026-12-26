@@ -4,14 +4,17 @@
  *
  *   updateHud(s)         s: { stars, seconds, overtime, title, note, count, left, share, toys } once per frame; left: seconds
  *                        until the next star is lost, null when none can be; share: that as a part of the bar
- *   pointAt(pos, label)  the pointer at a world position: a ring on it, or an arrow at the edge of the screen; null hides it
+ *   pointAt(pos, label, units)  the pointer at a world position: a ring on it, or an arrow at the edge of the screen, and the
+ *                        cone over it (effects/targetCone.js; units: whose it may be); null hides both
  *   banner(text, sub)    a large line for a moment: a task begun or done
  *   showResults(r)       the results dialog (a .menu-screen, so keyboard and gamepad work: game/session.js)
  */
 import { localize, tr } from '../core/i18n.js';
 import { camera } from '../core/scene.js';
 import { setSetting } from '../core/settings.js';
+import { targetCone } from '../effects/targetCone.js';
 import { plane } from '../player/plane.js';
+import { KID, kids } from '../game/kids.js';
 import { STARS } from './score.js';
 
 const css = document.createElement('link');
@@ -33,6 +36,15 @@ const arrow = pointer.querySelector('.tb-arrow'), pLabel = pointer.querySelector
 const text = (el, v) => { if (el.textContent !== v) el.textContent = v; };
 export const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
+const words = t => t.split(/\s+/).filter(w => /[\p{L}\d]/u.test(w)).length;
+let noteShown = '', noteUntil = 0;
+/** For a child a hint stays until it can be read, unless the next one is a shout (NOW: …) or very short; one that only counts on is the same hint. */
+function steady(next) {
+    const now = performance.now(), same = next.replace(/\d+/g, '#') === noteShown.replace(/\d+/g, '#');
+    if (!kids() || same || !noteShown || !next || now > noteUntil || /^\p{Lu}{3}/u.test(next) || words(next) < 4) { if (!same) noteUntil = now + Math.min(KID.note, words(next) * KID.word); noteShown = next; }
+    return noteShown;
+}
+
 const WARN_SECONDS = 15, LOST_SECONDS = 4; // with the stars switched off (ui/screenParts.js) they still show this long before and after one goes
 let shownStars = -1, lostAt = -Infinity;
 export function updateHud({ stars, seconds, overtime, title, note, count, left, share, toys }) {
@@ -45,16 +57,18 @@ export function updateHud({ stars, seconds, overtime, title, note, count, left, 
     }
     strip.classList.toggle('urgent', (left !== null && left <= WARN_SECONDS) || (seconds >= lostAt && seconds < lostAt + LOST_SECONDS));
     text(clockEl, clock(seconds)); clockEl.classList.toggle('over', overtime);
-    text(titleEl, tr(title)); text(countEl, count); text(noteEl, tr(note ?? ''));
+    text(titleEl, tr(title)); text(countEl, count); text(noteEl, steady(tr(note ?? '')));
     text(toysEl, '◆'.repeat(toys) + '◇'.repeat(3 - toys));
     text(leftEl, left === null ? tr('★ is yours') : tr`${'★'.repeat(stars)} for ${clock(Math.ceil(left))}`);
     fill.style.transform = `scaleX(${share.toFixed(3)})`;
     fill.classList.toggle('late', left !== null && left <= 15); fill.classList.toggle('sure', left === null);
 }
-export const hideHud = () => { strip.hidden = true; pointer.hidden = true; };
+const cone = targetCone();
+export const hideHud = () => { strip.hidden = true; pointer.hidden = true; cone.hide(); };
 
 const _p = new THREE.Vector3();
-export function pointAt(pos, label = '') {
+export function pointAt(pos, label = '', units = []) {
+    cone.show(pos, units);
     if (!pos) { pointer.hidden = true; return; }
     pointer.hidden = false;
     _p.copy(pos).project(camera);
@@ -73,10 +87,13 @@ export function pointAt(pos, label = '') {
 
 export const bannerUp = () => bannerEl.classList.contains('on');
 let bannerTimer = 0;
+const SHORTEST = 2600, LONGEST = 6500; // ms: as long as it takes to read
+export const bannerAway = () => { clearTimeout(bannerTimer); bannerEl.classList.remove('on'); };
 export function banner(title, sub = '') {
     bannerEl.replaceChildren(Object.assign(document.createElement('div'), { className: 'tb-big', textContent: tr(title) }), Object.assign(document.createElement('div'), { className: 'tb-sub', textContent: tr(sub) }));
     bannerEl.classList.remove('on'); void bannerEl.offsetWidth; bannerEl.classList.add('on');
-    clearTimeout(bannerTimer); bannerTimer = setTimeout(() => bannerEl.classList.remove('on'), 2600);
+    const n = words(bannerEl.textContent) + (sub ? 1 : 0);
+    clearTimeout(bannerTimer); bannerTimer = setTimeout(bannerAway, Math.max(SHORTEST, Math.min(LONGEST, n * (kids() ? KID.word : 300))));
 }
 
 /** What the pilot can take over from the co-pilot next (player/copilot/mode.js): the offer after a good flight. */

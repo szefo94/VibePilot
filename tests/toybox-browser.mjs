@@ -49,7 +49,7 @@ async function menu() {
     const seen = await page.evaluate(() => ({ first: document.querySelector('.place-card').dataset.value, cards: [...document.querySelectorAll('.place-card:not([data-value="tale"])')].map(b => [b.dataset.value, b.getAttribute('aria-pressed'), b.querySelector('.place-stars').textContent]), kind: document.querySelector('[data-action="map-kind"][aria-pressed="true"]').dataset.value,
         difficulty: getComputedStyle(document.querySelector('.difficulty-toggle')).display, brief: document.querySelector('.brief-name').textContent, facts: [...document.querySelectorAll('.brief-facts dt')].map(dt => dt.textContent).join() }));
     check('menu: every place, the page\'s one pressed, no stars yet', seen.cards.length === PLACES.length && seen.cards[1][1] === 'true' && seen.cards.every(c => c[2] === '☆☆☆') && seen.kind === 'toybox' && seen.first === 'tale', seen);
-    check('menu: no difficulty to choose, the brief is about the place', seen.difficulty === 'none' && seen.brief === 'Farm sandbox' && seen.facts === 'Goal,Against,You are in,Best', seen);
+    check('menu: no difficulty to choose, the brief is about the place', seen.difficulty === 'none' && seen.brief === 'Farm sandbox' && seen.facts === 'Goal,Against,Difficulty,You are in,Best', seen);
     const out = await page.evaluate(() => { const l = document.querySelector('.entry-list'), a = l.getBoundingClientRect(); return [...l.children].filter(c => { c.scrollIntoView({ inline: 'nearest', block: 'nearest' }); const r = c.getBoundingClientRect(); return r.top < a.top - 1 || r.bottom > a.bottom + 1 || r.left < a.left - 1 || r.right > a.right + 1 || r.left < 0 || r.right > innerWidth; }).map(c => c.dataset.value); });
     check('menu: every place can be brought onto the screen', !out.length, out);
     await page.click('.place-card[data-value="playground"]');
@@ -185,6 +185,19 @@ async function crashes() {
         return { ahead: look(0, 0, -200)[0], right: look(300, 0, -50), left: look(-300, 0, -50), rightBehind: look(300, 0, 50), above: look(0, 300, -50) };
     }`);
     check('the pointer: a ring ahead, at the edge an arrow the way to turn', !arrows.ahead && ['right', 'left', 'rightBehind', 'above'].every(k => arrows[k][0]) && arrows.right[1] === 90 && arrows.left[1] === -90 && arrows.rightBehind[1] === 90 && arrows.above[1] === 0, arrows);
+    const cone = await debug(page, `async T => {
+        const [{ pointAt }, { camera, scene }, { settings }] = await Promise.all(['toybox/hud.js', 'core/scene.js', 'core/settings.js'].map(m => import('/src/' + m))), V = THREE.Vector3, was = settings.reducedMotion, real = performance.now;
+        const pos = new V(0, 0, -400).applyMatrix4(camera.matrixWorld), mesh = scene.children.find(o => o.name === 'target-cone'), low = m => m.position.y - pos.y;
+        const group = new THREE.Group().add(new THREE.Mesh(new THREE.BoxGeometry(10, 200, 10))); group.position.copy(pos); group.updateMatrixWorld();
+        settings.reducedMotion = 'off'; const heights = [0, 333, 667, 1000].map(ms => { performance.now = () => 1e6 + ms; pointAt(pos); return low(mesh); });
+        settings.reducedMotion = 'on'; const still = [0, 333].map(ms => { performance.now = () => 2e6 + ms; pointAt(pos); return low(mesh); });
+        pointAt(pos, '', [{ group }]); const over = low(mesh) - still[0];
+        performance.now = real; const seen = mesh.visible, alpha = mesh.children[0].material.opacity;
+        pointAt(new V(0, 0, -6).applyMatrix4(camera.matrixWorld)); const near = mesh.visible;
+        pointAt(null); const none = mesh.visible; settings.reducedMotion = was;
+        return { lowest: Math.min(...heights), swing: Math.max(...heights) - Math.min(...heights), still: still[0] === still[1], over, seen, alpha, near, none };
+    }`);
+    check('the cone: over the goal, up and down, see-through; still with reduced motion, over the head of a tall one, gone close by and without a goal', cone.lowest > 0 && cone.swing > 8 && cone.still && Math.abs(cone.over - 100) < 1 && cone.seen && cone.alpha > 0.3 && cone.alpha < 1 && !cone.near && !cone.none, cone);
     const paused = await debug(page, `async T => {
         const { setPaused } = await import('/src/game/session.js'), t = T.run.times[0];
         setPaused(true); window.__release(); await new Promise(r => setTimeout(r, 700));
