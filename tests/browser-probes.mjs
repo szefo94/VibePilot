@@ -1517,7 +1517,7 @@ const probes = {
         });
         const shown = () => page.evaluate(() => !document.getElementById('settings-dialog').hidden);
         const fits = f => f.firstScreen && f.open.sound && f.open.game && !f.open.display && !f.open.screen && f.folded <= 0 && f.unfolded <= 0 && f.lost.length === 0
-            && f.settings === 32 && f.fields >= 28 && f.headers.length === 5 && f.headers.every(h => h >= 40) && f.done;
+            && f.settings === 33 && f.fields >= 28 && f.headers.length === 5 && f.headers.every(h => h >= 40) && f.done;
 
         await worldReady(page);
         await openSettings();
