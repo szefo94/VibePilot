@@ -13,12 +13,13 @@ const browser = await chromium.launch({ executablePath: process.env.BROWSER_PATH
 let failures = 0;
 const errors = [], check = (name, pass, detail) => { if (!pass) failures++; console.log(`${pass ? 'PASS' : 'FAIL'} ${name}${detail === undefined ? '' : ` ${JSON.stringify(detail)}`}`); };
 
-async function open(query, context = { viewport: { width: 1280, height: 720 } }) {
+/** Opens a page and waits for the place; at the `menu` nothing is built before Start (game/worldLoad.js), so there for the skin's wearer. */
+async function open(query, context = { viewport: { width: 1280, height: 720 } }, menu = false) {
     const page = await (await browser.newContext({ locale: 'pl-PL', ...context })).newPage();
     page.on('pageerror', e => errors.push(e.message));
     await page.addInitScript(() => localStorage.setItem('vibepilot_first_flight', '1'));
     await page.goto(`${BASE}?${query}&seed=5`);
-    let ready = false; for (let i = 0; i < 200 && !ready; i++, await wait(200)) ready = await page.evaluate(async () => !!(await import('/src/world/solidWorld.js')).solidWorld()).catch(() => false);
+    let ready = false; for (let i = 0; i < 200 && !ready; i++, await wait(200)) ready = await page.evaluate(async menu => (menu ? document.body.classList.contains('skin') : !!(await import('/src/world/solidWorld.js')).solidWorld()), menu).catch(() => false);
     if (!ready) throw new Error('the place was not entered');
     await page.evaluate(async () => (await import('/src/core/settings.js')).setSetting('fullHud', true)); // every panel there is
     return page;
@@ -34,7 +35,7 @@ const layout = page => page.evaluate(() => {
 const drawn = page => page.waitForSelector('body.skin-drawn', { state: 'attached', timeout: 60000 }).then(() => true, () => false);
 
 async function menus() {
-    const page = await open('toybox=whitebell');
+    const page = await open('toybox=whitebell', undefined, true);
     check('Whitebell wears the ashen skin and its pictures are drawn', await drawn(page) && await page.evaluate(() => document.body.classList.contains('skin-ashen')));
     await page.evaluate(() => document.getElementById('splash-screen')?.click()); await wait(1500);
     const framed = await page.evaluate(() => [...document.querySelectorAll('.menu-screen')].map(m => [m.id, !!m.querySelector(':scope > .sk-panel'), [...m.children].filter(c => !c.matches('.sk-panel, #start-title')).length]));
