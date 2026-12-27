@@ -42,7 +42,7 @@ export const PLACES = Object.freeze([
     { id: 'blocks', icon: '🏗️', name: 'The block corner', hint: 'A wrecking ball, and houses that really fall down', steps: ['Knock down three houses', 'Make a bridge of two chimneys', 'Lay the Scraper down'] },
     { id: 'fossil', icon: '🦴', name: 'The dig behind the shed', hint: 'An excavator, and earth that stays where you tip it', steps: ['Lead water to the plaster', 'Fill the ant lions\' funnels', 'Dig out the Gypsosaur'] },
     { id: 'barn', icon: '🌾', name: 'Barn at harvest', hint: 'By tank: bales to roll, grain to guard', steps: ['Out of the straw maze', 'Bring the grain in', 'Stop the Bison'] },
-    { id: 'desert', icon: '🌪️', name: 'The desert in a sandstorm', hint: 'Four tanks, and nobody sees farther than a few lengths', steps: ['Follow the lamp posts', 'Hold the well', 'Raid the fuel dump', 'Silence the Fennec'] },
+    { id: 'desert', icon: '🌪️', name: 'Sandbox Storm', hint: 'Four tanks, and nobody sees farther than a few lengths', steps: ['Follow the lamp posts', 'Hold the well', 'Raid the fuel dump', 'Silence the Fennec'] },
     { id: 'lake', icon: '⛵', name: 'The lake jetty', hint: 'Under the water, on it and over it', steps: ['Dive for the lost parts', 'Tow the seaplane out', 'Reel in the Wobbler'] },
     { id: 'deep', icon: '🐙', name: 'The deep', hint: 'It is only dark down there', steps: ['Bring the lost toys home', 'Wake the swan\'s searchlight', 'Outshine Madame Lantern'] },
     { id: 'stream', icon: '🦫', name: 'The stream after the storm', hint: 'Somebody is building without a permit', steps: ['Open the stick gate with the frogs', 'Lead the ducklings to the nest', 'Stop the Master Beaver'] },

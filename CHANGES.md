@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-### Toybox: The desert in a sandstorm
+### Toybox: Sandbox Storm, a desert in a sandstorm
 - **A new place** (`?toybox=desert`, `src/toybox/rooms/desert*.js`), the third for the wind-up tank: four toy tanks go north through a valley of sand in which nobody sees farther than a few lengths. Three of them are friends, Cap, Thimble and Screw, who keep formation, shoot, and talk over the radio. One whose spring has run down is wound up again by driving up to it.
 - **You see lamps before you see tanks:** green ones are friends, red ones are not, and a muzzle glows before it fires. The radar and the snapping sight reach no farther than the eye (`field.sight` in `src/player/vehicles/tank.js`; other places are as they were). Nor does the snapping aim on a phone.
 - **The march:** from lamp post to lamp post, through three ambushes. **The well:** five waves, each announced by a flare over the side it comes from, the last from two sides. The well can be lost, and only that stage starts again. **The raid:** four stacks of barrels among sleeping guards and two searchlights. The first shot, or the light, wakes them all and brings the friends.
