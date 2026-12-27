@@ -96,7 +96,7 @@ function convoy(stage, tools) {
     return {
         ...fight, step(dt, s) {
             fight.step(dt, s);
-            for (const u of units) if (u.hp <= 0 && !u.spilt) { u.spilt = true; room.lies.spill(u.group.position, u.name === 'Armoured truck' ? STEEL_LOAD : LOAD); if (!said) { said = true; banner('Your seashells!', 'Drive over them: you will need every one'); } }
+            for (const u of units) if (u.hp <= 0 && !u.spilt) { u.spilt = true; room.lies.spill(u.group.position, u.name === 'Armoured truck' ? STEEL_LOAD : LOAD); if (!said) { said = true; banner('Your seashells!', 'Drive over the shells to collect them: you will need every one.'); } }
         },
         count: () => `${fight.count()}  🐚 ${room.shells}`,
         end() { room.lies.sweep(); room.shells = Math.max(room.shells, PURSE); },
@@ -167,7 +167,7 @@ function siege(stage, { run, lose }) {
             const news = [[5, 'Here they come!', 'Over the plank in the south'], [14, 'And in the north!', 'Two gates, one tank: that is what turrets are for'], [22, 'Out of the drain pipe, too', 'They are heading for the north gate'], [30, 'A drummer!', 'They march faster to his drum: get him first'], [36, 'A grenadier', 'He pulls like three']][said]; if (news && t >= news[0]) { said++; banner(news[1], news[2]); }
             // The flag: down as fast as there are hands on the line, and up again when there are none
             const hands = pulling().reduce((n, u) => n + u.pull * (u.cold > 0 ? 0.4 : 1), 0), was = flag.up; flag.pulled = hands; flag.up = clamp01(flag.up + (hands ? -hands * s / HAUL_S : s / HOIST_S)); alarm -= s;
-            if (hands && was > 0.98 && alarm < 0) { alarm = 12; banner('They are at the flag!', 'Get them off the pole'); } if (flag.up >= 1 && was < 1) { playRebirth(); sparkle(flag.at, GOLD, 20); } if (flag.up <= 0) { lost(); return; }
+            if (hands && was > 0.98 && alarm < 0) { alarm = 12; banner('They are at the flag!', 'Drive to the pole and shoot them.'); } if (flag.up >= 1 && was < 1) { playRebirth(); sparkle(flag.at, GOLD, 20); } if (flag.up <= 0) { lost(); return; }
             // Held: something is at the west wall
             if (queue.length || up().length) return;
             if (!held) { banner(...(digger ? ['What is that rumbling?', 'It comes from the west wall'] : ['Is the ground moving?', 'Something digs under the west wall'])); _playCollectCyan(); } const before = held; held += s;
@@ -178,7 +178,7 @@ function siege(stage, { run, lose }) {
             if (held) return V([-190, 60, 160]); const bad = pulling(); if (bad.length) return over(nearest(bad), 28);
             if (rush()) { const o = shop.spots.filter(q => !q.kind).sort((a, b) => flat(a.at, plane.position) - flat(b.at, plane.position))[0]; return over(o.at, 20); } const at = nearest(up()); return at && over(at, 28);
         },
-        note: () => (held ? 'Look at the west wall…' : pulling().length ? 'THEY ARE HAULING YOUR FLAG DOWN! Get them off the pole' : rush() ? 'Drive onto a price tag to build a turret: juice carton, watering can or catapult' : room.shells >= PRICE.more && shop.spots.some(o => o.kind && o.level < 2) ? 'You have shells to make a turret stronger: the green tag' : 'Keep them off the flagpole. The fallen leave seashells'),
+        note: () => (held ? 'Look at the west wall: they are coming from there…' : pulling().length ? 'THEY ARE HAULING YOUR FLAG DOWN! Drive to the pole and shoot them.' : rush() ? 'Drive onto a price tag to build a turret for shells: a juice carton, a watering can or a catapult.' : room.shells >= PRICE.more && shop.spots.some(o => o.kind && o.level < 2) ? 'You have enough shells to make a turret stronger. Drive onto the green tag beside it.' : 'Do not let them get to the flagpole. The ones you hit leave seashells: drive over them.'),
         end() { clear(out); room.lies.sweep(); room.beat = null; flag.up = 1; shop.open = false; room.breach(true); },
     };
 }

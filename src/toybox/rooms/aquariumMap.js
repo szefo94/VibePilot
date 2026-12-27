@@ -30,9 +30,9 @@ export const AQUA = Object.freeze({
 });
 const { chest, cave, diver, jug, root, jet, filter, lamp, castle } = AQUA;
 
-const pearls = { id: 'pearls', kind: 'pearls', points: 25, target: 70, step: 'Find the pearls of the castle', why: 'Sir Swordtail is locked up in there. Three pearls open his gate' };
-const crab = { id: 'crab', kind: 'crab', points: 25, target: 45, step: 'Catch the crab with the key', why: 'Sir Swordtail is locked up in the castle, and a hermit crab has run off with the key', path: up(AQUA.crab) };
-const bubbles = { id: 'bubbles', kind: 'bubbles', points: 25, target: 60, step: 'Lift the gate with bubbles', why: 'Sir Swordtail is locked up in the castle. Air lifts his gate: catch the big bubbles before they are at the top' };
+const pearls = { id: 'pearls', kind: 'pearls', points: 25, target: 70, step: 'Find the pearls of the castle', why: 'Sir Swordtail is locked up in the castle. Find three pearls and take them to the gate to open it.' };
+const crab = { id: 'crab', kind: 'crab', points: 25, target: 45, step: 'Catch the crab with the key', why: 'Sir Swordtail is locked up in the castle, and a hermit crab has run off with the key. Catch up with the crab and swim through the key on his back.', path: up(AQUA.crab) };
+const bubbles = { id: 'bubbles', kind: 'bubbles', points: 25, target: 60, step: 'Lift the gate with bubbles', why: 'Sir Swordtail is locked up in the castle, and air lifts his gate. Swim into the big bubbles before they reach the surface.' };
 
 export const AQUARIUM = {
     vehicle: 'sub',
@@ -49,10 +49,10 @@ export const AQUARIUM = {
     sky: { fogDensity: 0.001, horizon: 0x7fc4d0, background: 0x2a3a40, light: { ambient: 0.3, hemi: [0xf4f8ff, 0x8a7a60, 0.72], sun: [0xfff2dc, 0.72], sunDir: [0.22, 0.93, -0.28] } },
     starts: up([[230, 230, 290, Math.PI], [-250, 300, 150, 2.6], [300, 330, 250, -2.4], [560, 300, 20, -1.6]]),
     stages: [
-        { kind: 'air', points: 20, target: 40, why: 'The water has gone green, for the filter gets no air. Three snails are sitting on the hose: follow it' },
+        { kind: 'air', points: 20, target: 40, why: 'The water has gone green, for the filter gets no air. Swim along the hose and shoot down the three snails that block it.' },
         { from: [pearls, crab, bubbles] },
-        { kind: 'nets', points: 20, target: 45, why: 'Mr Pleco has shut the fish away in weed, so that nobody eats his. PING at a net, and Sir Swordtail cuts it' },
-        { kind: 'boss', points: 35, target: 85, why: 'He keeps the water green and calls it cleaning. The fish are with you now', boss: { kind: 'pleco' } },
+        { kind: 'nets', points: 20, target: 45, why: 'Mr Pleco has shut the fish away behind nets of weed. Swim up to a net and use the sonar ([bomb]), and Sir Swordtail will cut it.' },
+        { kind: 'boss', points: 35, target: 85, why: 'Mr Pleco grows algae and calls it cleaning. Swim close to him and use the sonar ([bomb]): the fish will tickle him, then shoot.', boss: { kind: 'pleco' } },
     ],
     fightFrom: 260,
     toys: up([[-745, 60, -395], [660, 60, -360], [470, 540, 380]]),

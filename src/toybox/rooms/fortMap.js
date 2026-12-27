@@ -42,10 +42,10 @@ export const LIVING_ROOM = {
     sky: { fogDensity: 0.0001, horizon: 0x2a2f55, background: 0x1c2145, light: { ambient: 0.32, hemi: [0xb8b4e0, 0x8a6a4c, 0.62], sun: [0xffd6a0, 0.85], sunDir: [-0.5, 0.75, 0.35] } },
     starts: [[0, 390, -330, 0], [-360, 420, 330, 2.3], [400, 440, -330, -0.8]].map(([x, y, z, a]) => [x, F + y, z, a]),
     stages: [
-        { kind: 'build', points: 25, target: 65, why: 'A cardboard tube, a can and a party hat: bring them to the launch pad, bottom first' },
+        { kind: 'build', points: 25, target: 65, why: 'The rocket is made of a cardboard tube, a can and a party hat. Find them in the room and bring them to the launch pad, bottom part first.' },
         { extra: POOLS.fort },
-        { kind: 'launch', points: 30, target: 70, why: 'Switch the television on: it counts down. But look what is on tonight' },
-        { kind: 'boss', points: 45, target: 95, why: 'The rocket has knocked a box off the bookcase. It was his', boss: { kind: 'titan' } },
+        { kind: 'launch', points: 30, target: 70, why: 'Switch the television on: it counts down to the start. Keep the Martians off the rocket until then, for tonight\'s film is about them.' },
+        { kind: 'boss', points: 45, target: 95, why: 'The rocket has knocked a box off the bookcase, and somebody lived in it. Fight him: he can be hurt only while his chest is open.', boss: { kind: 'titan' } },
     ],
     fightFrom: 250,
     toys: [[-370, 44, 470], [556, 372, 126], [-410, 48, -410]].map(([x, y, z]) => [x, F + y, z]),

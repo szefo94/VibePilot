@@ -38,10 +38,10 @@ export const NIGHT_GARDEN = {
     sky: { dome: true, fogDensity: 0.00016, horizon: 0x2c3a72, background: 0x2c3a72, light: { fogDensity: 0.00016, zenith: 0x060a26, horizon: 0x34437e, haze: 0x27335f, mountain: 0x1a2348, cloud: 0x4a5a94, clouds: 0.35, stars: 1, disc: 0xfff2cf, glow: 0x8fa0e0, discSize: 0.9982, ambient: 0.3, hemi: [0x9fb2ff, 0x36502e, 0.75], sun: [0xc6d2ff, 0.95], sunDir: [0.5, 0.5, -0.55] } },
     starts: [[0, 270, 420, Math.PI], [-620, 330, -60, 1.3], [600, 330, -480, -0.9]].map(([x, y, z, a]) => [x, F + y, z, a]),
     stages: [
-        { kind: 'call', points: 20, target: 60, why: 'A star is playing a tune. Play it back on the bottles: shoot them, or fly into them' },
+        { kind: 'call', points: 20, target: 60, why: 'A star is playing a tune. Listen, and play it back on the bottles in the same order: shoot them, or fly into them.' },
         { extra: POOLS.garden },
-        { kind: 'herd', points: 35, target: 70, why: 'Somebody has heard you. And they have come for the cows' },
-        { kind: 'boss', points: 45, target: 100, why: 'Each cow they carried off means one more lamp to shoot out', boss: { kind: 'mother' } },
+        { kind: 'herd', points: 35, target: 70, why: 'Somebody has heard your tune and come for the cows. Shoot the saucers down before they carry the cows off.' },
+        { kind: 'boss', points: 45, target: 100, why: 'The mother saucer herself has come. Shoot out the lamps on her rim. Each cow they carried off means one more lamp.', boss: { kind: 'mother' } },
     ],
     fightFrom: 200,
     toys: [[-440, 60, 270], [60, 88, 545], [-560, 190, -330]].map(([x, y, z]) => [x, F + y, z]),

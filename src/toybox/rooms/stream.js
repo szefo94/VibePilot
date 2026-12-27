@@ -29,12 +29,12 @@ function frogs(stage, { run }) {
     return {
         step(dt, s) {
             const n = all.aboard; overboard(units);
-            if (n >= STREAM.need && !lever.armed && !lever.sets) { lever.arm(); banner('Enough frogs for the lever', 'Bring them to its basket, at the gate'); } else if (n < STREAM.need && lever.armed) lever.rest();
+            if (n >= STREAM.need && !lever.armed && !lever.sets) { lever.arm(); banner('Enough frogs for the lever', 'Take the frogs to the basket on the lever, at the gate.'); } else if (n < STREAM.need && lever.armed) lever.rest();
             lever.step(dt); if (lever.sets && all.seated >= STREAM.need) gate.open(); if (gate.up) through += s;
         },
         units: () => units.filter(u => u.hp > 0), done: () => through > 0.8, count: () => `${Math.min(STREAM.need, lever.sets ? STREAM.need : all.aboard)}/${STREAM.need}`, fight: () => false, up: 20,
         goal: () => (lever.sets || all.aboard >= STREAM.need ? lever.at : all.near()?.spots[all.near().k] ?? null),
-        note: () => (gate.up ? 'The gate is open: let the water carry you' : lever.sets ? 'The lever goes down…' : all.aboard >= STREAM.need ? 'To the basket on the gate\'s lever' : 'Steer close to a frog: it jumps aboard'),
+        note: () => (gate.up ? 'The gate is open. Let the current carry you down the stream.' : lever.sets ? 'The frogs are heavy enough, and the lever goes down. Wait a moment…' : all.aboard >= STREAM.need ? 'You have all the frogs. Take them to the basket on the lever of the gate.' : 'Steer the boat close to a frog: it jumps aboard by itself.'),
         end() { all.call(false); all.seat(); gate.open(); lever.dispose(); clear(units); overboard(units); },
     };
 }
@@ -44,9 +44,9 @@ function ducklings(stage, { run }) {
     const stream = streamOf(run), { brood } = stream, units = spawnApprentices(stream, STREAM.rafters, true); let was = 0, home = 0; stream.whirl(true); brood.call(true);
     return {
         starts: BELOW,
-        step() { overboard(units); if (brood.home !== home) { home = brood.home; if (home < 5) banner(tr`${home} of 5 are home`, 'Listen for the others: they cheep'); } if (brood.following < was && brood.home === home && brood.following + brood.home < 5) banner('One has lost you', 'Whirlpools pull them away: lead them round'); was = brood.following; },
+        step() { overboard(units); if (brood.home !== home) { home = brood.home; if (home < 5) banner(tr`${home} of 5 are home`, 'Listen for the others: they cheep'); } if (brood.following < was && brood.home === home && brood.following + brood.home < 5) banner('One has lost you', 'Whirlpools pull the ducklings away. Steer round them, so that none gets lost.'); was = brood.following; },
         units: () => units.filter(u => u.hp > 0), done: () => brood.home === 5, count: () => `${brood.home}/5`, fight: () => false, up: 20,
-        goal: () => brood.near()?.at ?? (brood.following ? stream.nestAt : null), note: () => (brood.near() ? 'Steer past the ducklings: they follow the boat' : 'To the nest, and not too fast'),
+        goal: () => brood.near()?.at ?? (brood.following ? stream.nestAt : null), note: () => (brood.near() ? 'Steer close past the ducklings: they will follow your boat.' : 'The ducklings follow you. Lead them to the nest, and not too fast, or they fall behind.'),
         end() { brood.call(false); stream.whirl(false); clear(units); overboard(units); stream.want.rise = 1; banner('The water is rising!', 'His dam: the nest will be flooded'); },
     };
 }

@@ -88,9 +88,9 @@ export const SNOW_MAP = {
     sky: { dome: true, fogDensity: 0.00026, horizon: 0xf6dccf, background: 0xf6dccf, light: { fogDensity: 0.00026, zenith: 0x5f9fd8, horizon: 0xf6dccf, haze: 0xdfe3f0, mountain: 0xaebfd6, cloud: 0xfff2ea, clouds: 0.55, stars: 0, disc: 0xfff0d0, glow: 0xffc89a, discSize: 0.9994, ambient: 0.2, hemi: [0xcfe2ff, 0x8f9cc0, 0.5], sun: [0xffe2bd, 1.05], sunDir: [0.62, 0.4, -0.52] } },
     starts: [[0, 40, -745, 0]].map(([x, y, z, a]) => [x, F + y, z, a]),
     stages: [
-        { kind: 'dig', points: 28, target: 75, why: 'Snow does not go away: it lies where you push it. What goes onto the roundabout, Mister Drift will eat' },
-        { kind: 'snowballs', points: 28, target: 85, why: 'Bury them up to the hat, or take away the snow they make their balls of' },
-        { kind: 'boss', points: 44, target: 150, why: 'He only wanted to stand where the children are', boss: { kind: 'drift', wait: { at: [0, F, 0], ry: Math.PI, r: 60, h: 190 } } },
+        { kind: 'dig', points: 28, target: 75, why: 'Clear the way to Salty, who is stuck, and then on to the salt store. Snow lies where you push it, and what goes onto the roundabout Mister Drift will eat.' },
+        { kind: 'snowballs', points: 28, target: 85, why: 'The snowmen throw balls at you. Bury each up to the hat, or clear away the snow round him, so that he has nothing to throw.' },
+        { kind: 'boss', points: 44, target: 150, why: 'Mister Drift has grown on the roundabout. He only wanted to stand where the children are. First clear the snow he feeds on.', boss: { kind: 'drift', wait: { at: [0, F, 0], ry: Math.PI, r: 60, h: 190 } } },
     ],
     toys: [[-800, 18, -760], [805, 18, 60], [-800, 18, 480]].map(([x, y, z]) => [x, F + y, z]),
 };

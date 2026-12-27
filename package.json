@@ -31,6 +31,7 @@
     "test:key-hints": "node tests/key-hints-browser.mjs",
     "test:toybox-story": "node tests/toybox-story-browser.mjs",
     "test:toybox-barn": "node tests/toybox-barn-browser.mjs",
+    "test:toybox-desert": "node tests/toybox-desert-browser.mjs",
     "test:toybox-field": "node tests/field.mjs && node tests/toybox-field-browser.mjs",
     "test:toybox-railway": "node tests/rails.mjs && node tests/toybox-railway-browser.mjs",
     "test:toybox-snow": "node tests/snow.mjs && node tests/toybox-snow-browser.mjs",

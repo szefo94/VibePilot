@@ -184,10 +184,10 @@ export function spawnDrill(shop) {
             seat(); motor.visible = i === 2;
         } });
     const fight = phases(() => unit.hp, [
-        { note: () => 'Steel all over: shoot the red battery at its foot', done: () => !pack.alive, aim: () => _w.copy(pack.at), enter() { sparks(group.position.x, F + TOP + 20, group.position.z, 20); } },
-        { title: 'Out of power!', sub: 'It runs on its last reserve. Call the crane: its button hangs over the table', enter() { createExplosion(pack.at, 0.7); playBossRoar(); burst = 0; wait = 70; call.arm(); },
-            note: () => (!taken ? 'CALL THE CRANE: shoot its button or fly into it' : 'The magnet is on its way…'), trigger: () => (call.armed ? call : null), done: () => lifted >= 1, aim: () => (call.armed ? call.at : _w.copy(group.position).setY(group.position.y + 120)), step: dt => call.step(dt) },
-        { title: 'On the hook!', sub: 'The cap is off its motor: copper takes every hit', floor: 0, enter() { wait = 120; kick = 300; swing = 1; }, note: () => (whirl > 0.3 ? 'IT KICKS — KEEP AWAY!' : 'Shoot the copper motor'), aim: () => _w.copy(motor.position) },
+        { note: () => 'It is steel all over, and shots bounce off. Shoot the red battery at its foot.', done: () => !pack.alive, aim: () => _w.copy(pack.at), enter() { sparks(group.position.x, F + TOP + 20, group.position.z, 20); } },
+        { title: 'Out of power!', sub: 'It runs on its last reserve. Call the crane, which will lift it: shoot the button that hangs over the table, or fly into it.', enter() { createExplosion(pack.at, 0.7); playBossRoar(); burst = 0; wait = 70; call.arm(); },
+            note: () => (!taken ? 'CALL THE CRANE: shoot the button that hangs over the table, or fly into it.' : 'The magnet is on its way…'), trigger: () => (call.armed ? call : null), done: () => lifted >= 1, aim: () => (call.armed ? call.at : _w.copy(group.position).setY(group.position.y + 120)), step: dt => call.step(dt) },
+        { title: 'On the hook!', sub: 'The magnet has pulled the cap off its motor. Shoot the bare copper: every hit counts.', floor: 0, enter() { wait = 120; kick = 300; swing = 1; }, note: () => (whirl > 0.3 ? 'IT KICKS — KEEP AWAY!' : 'The copper motor is bare. Shoot at it.'), aim: () => _w.copy(motor.position) },
     ]);
     seat();
     return { unit, fight, body, pack, tick(dt) { if (unit.hp > 0) { packShare.step(); motorShare.step(); fight.step(dt); } }, end() { call.dispose(); for (let i = 0; i < 24; i++) emit(GLOW, group.position.x, group.position.y, group.position.z, { vx: rnd(-90, 90), vy: rnd(-30, 90), vz: rnd(-90, 90), life: 0.8, s0: 6, s1: 2, color: HOT, glow: 1 }); },

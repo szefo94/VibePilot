@@ -163,10 +163,10 @@ export const STREAM_MAP = {
     sky: { dome: true, fogDensity: 0.00021, horizon: 0xd9e4e2, background: 0xd9e4e2, light: { fogDensity: 0.00021, zenith: 0x5a8fb8, horizon: 0xd9e4e2, haze: 0xf0dcb4, mountain: 0x5f7f78, cloud: 0xc9d2dc, clouds: 0.75, stars: 0, disc: 0xfff2cc, glow: 0xffd890, ambient: 0.3, hemi: [0xe2eef4, 0x5f7a48, 0.75], sun: [0xffe9bd, 1.2], sunDir: [-0.55, 0.5, -0.42] } },
     starts: [startAt(120), startAt(890), startAt(1530), startAt(GATE_S - 260)],
     stages: [
-        { kind: 'frogs', points: 30, target: 65, why: 'The storm has jammed the stick gate. Its lever wants weight: take four frogs along' },
-        { kind: 'ducklings', points: 30, target: 65, why: 'The water is back. Five ducklings are lost along the stream: lead them to the nest' },
+        { kind: 'frogs', points: 30, target: 65, why: 'The storm has jammed the gate of sticks. Its lever needs weight: collect four frogs with the boat, and take them to the basket on it.' },
+        { kind: 'ducklings', points: 30, target: 65, why: 'The water is back, but five ducklings are lost along the stream. Steer close past them, and lead them to the nest.' },
         { extra: POOLS.stream },
-        { kind: 'boss', points: 40, target: 95, why: 'His dam holds all the water back, and the nest will be flooded', boss: { kind: 'beaver' } },
+        { kind: 'boss', points: 40, target: 95, why: 'Master Beaver\'s dam holds the water back, and soon it will flood the nest. Shoot the marked posts out of the dam.', boss: { kind: 'beaver' } },
     ],
     toys: [on(26, 30, 9), on(MARK[8] + 20, 84, 9), on(END_S - 20, 130, 9)].map(([x, y, z]) => [x, F + y, z]),
     marks: MARK,

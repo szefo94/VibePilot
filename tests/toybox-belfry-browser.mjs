@@ -61,7 +61,7 @@ async function chain() {
 
     const safe = await page.evaluate(() => { const t = B.tower(); return t.pendulums.map(o => t.hits(o.bob, 4)); });
     check('gears: a tied pendulum harms nobody', safe.every(h => !h), safe);
-    const gears = await page.evaluate(() => { const t = B.tower(), out = []; for (let i = 0; i < 3; i++) { B.go(B.LOFT.gears[i]); const held = B.T.stage().note(); B.go(B.LOFT.fit[i]); B.run(1); out.push([t.fitted.filter(Boolean).length, t.pendulums.filter(o => o.on).length, B.T.units().length, held.startsWith('Into')]); } return { out, deadly: t.pendulums.every(o => t.hits(o.bob, 4)), rod: t.hits({ x: 0, y: B.F + 700, z: 0 }, 4) }; });
+    const gears = await page.evaluate(() => { const t = B.tower(), out = []; for (let i = 0; i < 3; i++) { B.go(B.LOFT.gears[i]); const held = B.T.stage().note(); B.go(B.LOFT.fit[i]); B.run(1); out.push([t.fitted.filter(Boolean).length, t.pendulums.filter(o => o.on).length, B.T.units().length, held.startsWith('You have the gear')]); } return { out, deadly: t.pendulums.every(o => t.hits(o.bob, 4)), rod: t.hits({ x: 0, y: B.F + 700, z: 0 }, 4) }; });
     check('gears: each one fitted sets a pendulum swinging and brings more jackdaws', JSON.stringify(gears.out.map(o => o.slice(0, 3))) === '[[1,1,1],[2,2,3],[3,3,3]]' && gears.out.every(o => o[3]), gears.out);
     check('gears: the bobs are deadly, the rods are not', gears.deadly && !gears.rod);
     const struck = await page.evaluate(async () => { const { simulate } = await import('/src/game/simulation.js'); const n = B.T.run.crashes, o = B.tower().pendulums[1]; B.run(0.1); B.state._graceTimer = 0; B.plane.position.copy(o.bob); simulate(1); return { down: !!B.state._playerDown, crashes: B.T.run.crashes - n }; });

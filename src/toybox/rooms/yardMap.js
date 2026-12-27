@@ -46,9 +46,9 @@ export const YARD_MAP = {
     sky: { dome: true, fogDensity: 0.0002, horizon: 0xf2b8a0, background: 0xd8a0a8, light: { fogDensity: 0.0002, zenith: 0x4a6aa8, horizon: 0xffc8a0, haze: 0xd898a0, mountain: 0x7a7090, cloud: 0xffd0c0, clouds: 0.4, stars: 0.25, disc: 0xfff0c8, glow: 0xffb080, discSize: 0.9994, ambient: 0.34, hemi: [0xd8dcff, 0x7a6a62, 0.72], sun: [0xffd0a4, 1.05], sunDir: [0.5, 0.62, -0.5] } },
     starts: [[0, 40, -345, 0]].map(([x, y, z, a]) => [x, F + y, z, a]),
     stages: [
-        { kind: 'round', points: 30, target: 75, why: 'Five in the morning, six bins. Stop beside one, the arm does the rest. Three of them are not so easy to get at' },
-        { kind: 'gang', points: 30, target: 75, why: 'The rats want their rubbish back. They pull cubes out at the back: shake them off, and take their skateboards away' },
-        { kind: 'boss', points: 40, target: 150, why: 'Nobody has taken him out since Christmas, and he swallows whatever lies about', boss: { kind: 'sack', wait: { at: [SKIP.x, F + SKIP.h, SKIP.z], ry: Math.PI, r: 50, h: 120 } } },
+        { kind: 'round', points: 30, target: 75, why: 'It is five in the morning, and six bins are waiting. Stop beside each: the arm picks it up by itself. Three of them are hard to get at, and you need the right cube.' },
+        { kind: 'gang', points: 30, target: 75, why: 'The rats want their rubbish back, and pull cubes out of the back of the truck. Shake them off in sharp turns, and pick up their skateboards.' },
+        { kind: 'boss', points: 40, target: 150, why: 'Nobody has taken the Sack out since Christmas, and he swallows whatever lies about. Beat him with your cubes: each kind does something else.', boss: { kind: 'sack', wait: { at: [SKIP.x, F + SKIP.h, SKIP.z], ry: Math.PI, r: 50, h: 120 } } },
     ],
     toys: [[600, 18, -480], [-600, 18, 490], [-590, 18, -330]].map(([x, y, z]) => [x, F + y, z]),
 };

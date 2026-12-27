@@ -41,7 +41,7 @@ function rescue(stage, { run }) {
     return {
         people, step(dt, s) { people.step(dt, s); foes.step(); }, linger: people.linger, units: () => foes.left(), fight: () => false, done: () => people.saved() === people.list.length, count: () => `${people.saved()}/${people.list.length}`,
         goal: () => (home() ? over(people.pad, heli.landed ? 0 : 20) : people.next() ? over(people.next().perch, 80) : over(people.pad, 20)),
-        note: () => (people.list.some(o => o.state === 'hangs') ? 'Hold it there: the winch is bringing them up' : home() ? (heli.landed === 'table' ? 'They are getting out…' : 'Cabin full: land on the table, on the big H') : people.below ? 'Hold still: the harness is on its way down' : 'Hover right over a gingerbread man, about a rotor and a half above'),
+        note: () => (people.list.some(o => o.state === 'hangs') ? 'Hold the helicopter still. The winch is bringing the gingerbread man up.' : home() ? (heli.landed === 'table' ? 'They are getting out…' : 'The cabin is full. Land on the table, on the big H, to let them get out.') : people.below ? 'Hold the helicopter still. The harness is on its way down to the gingerbread man.' : 'Hover right over a gingerbread man, about one and a half rotor widths above him. The winch goes down by itself.'),
         end() { foes.end(); room.gear(null); people.below = null; },
     };
 }
@@ -62,7 +62,7 @@ function presents(stage, { run }) {
         },
         units: () => foes.left(), fight: () => false, done: () => n === 3, count: () => `${n}/3`,
         goal() { const h = held(); if (h >= 0) return over(homes[h], size[h] + 38); let best = null; for (const o of list) if (!o.placed && (!best || o.at.distanceTo(plane.position) < best.at.distanceTo(plane.position))) best = o; return best && over(best.at, 38); },
-        note: () => (held() >= 0 ? tr`On the hook: ${tr(NAMES[held()])}. Lower it gently` : 'Lower the hook onto the bow of a parcel'), end() { foes.end(); room.gear(null); },
+        note: () => (held() >= 0 ? tr`You have the ${tr(NAMES[held()])} on the hook. Fly to the place that is marked and lower it gently.` : 'Pick up a parcel: lower the hook onto the bow on top of it.'), end() { foes.end(); room.gear(null); },
     };
 }
 
@@ -70,22 +70,22 @@ function fire(stage, { run }) {
     const room = roomOf(run), blaze = spawnFire(room), { tub } = room; let hurt = 0;
     return {
         blaze, step(dt, s) { hurt -= s; if (blaze.step(dt, s) === 'singe' && hurt <= 0) { hurt = 0.7; damagePlayer(7, plane.position); } }, units: () => blaze.units(), fight: () => false, done: () => !blaze.lit().length, count: () => `🔥 ${blaze.lit().length}`,
-        goal: () => (room.fill < 0.3 ? tub : blaze.lit().length ? over(blaze.next().at, 95) : null), note: () => (blaze.fanned ? 'TOO LOW: your rotor fans the flames!' : room.fill < 0.3 ? 'Dip the bucket in the tub' : room.fill < 1 && flat(plane.position, tub) < 100 ? 'Filling…' : 'Over the flames, then let the water go: from higher up it spreads wider'), end: () => blaze.end(),
+        goal: () => (room.fill < 0.3 ? tub : blaze.lit().length ? over(blaze.next().at, 95) : null), note: () => (blaze.fanned ? 'You are too low, and the wind of your rotor fans the flames. Climb a little.' : room.fill < 0.3 ? 'Your bucket is empty. Fly to the tub with the carp and dip the bucket into the water.' : room.fill < 1 && flat(plane.position, tub) < 100 ? 'The bucket is filling. Stay over the tub for a moment.' : 'You have water. Fly over the flames and tip the bucket with [bomb]. From higher up it spreads wider.'), end: () => blaze.end(),
     };
 }
 function snuff(stage, { run }) {
     roomOf(run); const six = spawnCandles(current);
-    return { six, step: six.step, units: six.units, fight: () => false, done: () => !six.left().length, count: () => `🕯 ${six.left().length}`, goal: () => { const c = six.next(); return c && over(c.at, 34); }, note: () => (six.units().length ? 'A spark is on its way: shoot it down, or it lights one again' : 'Hover low over the flame until it goes out'), end: () => six.end() };
+    return { six, step: six.step, units: six.units, fight: () => false, done: () => !six.left().length, count: () => `🕯 ${six.left().length}`, goal: () => { const c = six.next(); return c && over(c.at, 34); }, note: () => (six.units().length ? 'A flying spark wants to light a candle again. Shoot it down before it gets there.' : 'Hover low over the flame until the wind of the rotor blows it out.'), end: () => six.end() };
 }
 
 function star(stage, { run }) {
     const room = roomOf(run), foes = squadron(), tip = V([TREE.x, TREE.tip + 34, TREE.z]), o = room.star; room.gear('hook', 30); o.idle = false; let told = false; heli.release = () => o.drop();
     return {
         step(dt) {
-            foes.step(); if (o.step(dt) && !told) { told = true; _playCollectGreen(); banner('You have the star', 'On to the top of the tree. It is heavy: brake in time'); foes.send([TREE.x - 90, 470, TREE.z - 110]); foes.send([200, 420, 60]); }
+            foes.step(); if (o.step(dt) && !told) { told = true; _playCollectGreen(); banner('You have the star', 'Take it to the top of the tree. It is heavy, so brake in time.'); foes.send([TREE.x - 90, 470, TREE.z - 110]); foes.send([200, 420, 60]); }
             if (o.held && o.at.distanceTo(tip) < 30 && rope.vel.length() < 1) { o.put(tip); room.shine(); }
         },
-        units: () => foes.left(), fight: () => false, done: () => o.placed, count: () => (o.placed ? '★' : '☆'), goal: () => (o.held ? over(tip, 36) : over(o.at, 36)), note: () => (o.held ? 'Lower it onto the tip of the tree' : 'The star lies in its box on the rug: hook it by its ring'), end() { foes.end(); room.gear(null); },
+        units: () => foes.left(), fight: () => false, done: () => o.placed, count: () => (o.placed ? '★' : '☆'), goal: () => (o.held ? over(tip, 36) : over(o.at, 36)), note: () => (o.held ? 'You have the star on the hook. Lower it onto the tip of the Christmas tree.' : 'The star lies in its box on the rug. Lower the hook onto its ring to pick it up.'), end() { foes.end(); room.gear(null); },
     };
 }
 

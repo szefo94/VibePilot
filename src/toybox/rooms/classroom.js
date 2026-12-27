@@ -48,7 +48,7 @@ function race(stage, { run }) {
     return {
         step(dt) { bell.step(dt); for (const o of shots) o.step(dt); const h = course.length && !over && hoops[course[at]]; if (h) h.step(dt); },
         units: () => targets, fight: () => false, done: () => over, count: () => (lap ? `${(lap - 1) * 6 + at}/${lap === 1 ? 12 : 6 + course.length}` : '0/12'), goal: () => (lap ? hoops[course[Math.min(at, course.length - 1)]].at : bell.at),
-        note() { if (!lap) return 'Fly into the school bell over the blackboard, or shoot it'; const s = Math.round(room.clock), [limit, n] = limits().find(([k]) => room.clock <= k); return tr`Lap ${lap}/2, ${s} s: ${stapler ? limit === Infinity ? tr`the Stapler will have ${n} strips of staples` : tr`${n} strips of staples if you are in by ${limit} s` : limit === Infinity ? tr`the globe will have ${n} plates` : tr`${n} plates if you are in by ${limit} s`}`; },
+        note() { if (!lap) return 'Start the race: fly into the school bell over the blackboard, or shoot at it.'; const s = Math.round(room.clock), [limit, n] = limits().find(([k]) => room.clock <= k); return tr`Lap ${lap}/2, ${s} s: ${stapler ? limit === Infinity ? tr`the Stapler will have ${n} strips of staples` : tr`${n} strips of staples if you are in by ${limit} s` : limit === Infinity ? tr`the globe will have ${n} plates` : tr`${n} plates if you are in by ${limit} s`}`; },
         end() { bell.dispose(); for (const o of [...hoops, ...shots]) o.dispose(); },
     };
 }

@@ -42,11 +42,11 @@ function shunt(stage, { run }) {
                 const g = gap(net, rig.train, -1, w.train, 300); if (g === null || g > 2.5 || rig.v >= 0) continue;
                 rig.train.spot(rig.train.length, _p);
                 if (-rig.v <= SOFT) { w.state = 'hooked'; rig.hook({ kind: w.kind, root: w.m.root, roll: w.m.roll, w }); rig.v = 0; _playTrain('couple'); _playKillConfirm(); heal(5); steam(_p, 14, 5); banner(NAMES[w.kind], GOOD[w.kind]); }
-                else { w.v = rig.v * 0.8; rig.v *= -0.35; addShake(0.2); _playTrain('bounce'); sparks(_p, 8); if (!told) { told = true; banner('It has bounced off', 'Slower: let go of the brake just before you touch'); } }
+                else { w.v = rig.v * 0.8; rig.v *= -0.35; addShake(0.2); _playTrain('bounce'); sparks(_p, 8); if (!told) { told = true; banner('It has bounced off', 'You were too fast. Let go of the brake just before you touch the wagon.'); } }
             }
         },
         next, done: () => !left().length, count: () => `${3 - left().length}/3`, goal: () => { const n = next(); if (!n) return null; n.w.train.spot(33, _p); return _v.set(_p.x, F + 70, _p.z); },
-        note: () => { const n = next(); if (!n) return ''; if (n.in) return -rig.v > SOFT ? 'Too fast: it will bounce off' : 'Slowly backwards, until it clicks'; if (n.back !== null && n.back < 160 && !rig.train.under(n.node)) return n.node.set ? 'Now backwards, slowly' : 'Stop, and throw the points with the ring'; return 'Drive past the wagon\'s points, then back up to it'; },
+        note: () => { const n = next(); if (!n) return ''; if (n.in) return -rig.v > SOFT ? 'You are too fast, and the wagon will bounce off. Slow down.' : 'Go on slowly backwards, until the coupling clicks.'; if (n.back !== null && n.back < 160 && !rig.train.under(n.node)) return n.node.set ? 'The points are right. Now drive slowly backwards to the wagon.' : 'Stop here and press [fire], to throw the points at the ring.'; return 'Drive past the points where the wagon stands, stop, and then back up to it.'; },
         end() {}, linger() {},
     };
 }
@@ -63,7 +63,7 @@ function timetable(stage, { run }) {
             rig.chaser = mice.after ? mice.train : null; const g = rig.chaser ? gap(net, mice.train, 1, rig.train, 900) : null; now.gap = g; if (g === null) rig.chaser = null; rig.view = g !== null && g < 640 ? 'back' : 'near';
         },
         mice, here, next, left, get stood() { return stood; }, done: () => !left.length, count: () => `${3 - left.length}/3`, goal: () => { const n = next(); return n ? _v.set(n.s.at[0], F + 110, n.s.at[1]) : null; },
-        note: unlessLost(() => (rig.pick?.why === 'chaser' ? (rig.armed ? 'The points will fall behind you' : 'NOW: throw the points behind you, and the mice go to the cheese') : here() ? (Math.abs(rig.v) < STANDS ? 'They are getting on' : 'Brake: the engine has to stand at the platform') : mice.mode === 'unhook' ? 'They are unhooking it! Past a siding, and throw its points' : now.gap !== null && now.gap < 640 ? 'The mice are after you. Past a siding, then throw its points behind you' : tr`Next stop: ${left[0]?.name ?? ''}, on the track beside the platform`)),
+        note: unlessLost(() => (rig.pick?.why === 'chaser' ? (rig.armed ? 'You have thrown the points. They will change as soon as you are past them.' : 'NOW press [fire] to throw the points behind you, and the mice will drive off to the cheese!') : here() ? (Math.abs(rig.v) < STANDS ? 'The passengers are getting on. Stand still for a moment.' : 'Brake now: the engine has to stop at the platform.') : mice.mode === 'unhook' ? 'The mice are unhooking your last wagon! Drive past the entry to a siding, and throw its points with [fire].' : now.gap !== null && now.gap < 640 ? 'The mice are after you on their handcar. Drive past the entry to a siding, and then throw its points behind you with [fire].' : tr`The next stop is ${left[0]?.name ?? ''}. Drive in on the track beside the platform and stop there.`)),
         end() { line.next = null; rig.chaser = null; rig.view = 'near'; },
     };
 }

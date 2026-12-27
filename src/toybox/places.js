@@ -63,12 +63,12 @@ const room = {
     sky: { fogDensity: 0.00012, horizon: 0x3a2a24, background: 0x3a2a24, light: { ambient: 0.34, hemi: [0xfff0dc, 0x8a6a50, 0.6], sun: [0xffe4bd, 0.9], sunDir: [0.62, 0.66, -0.25] } },
     starts: up([[0, 84, -615, 0], [-60, 330, 420, Math.PI], [250, 330, 200, -2.3]]),
     stages: [
-        { from: [{ id: 'marbles', kind: 'collect', points: 30, target: 55, why: 'The trail shows you the room', spare: 4,
+        { from: [{ id: 'marbles', kind: 'collect', points: 30, target: 55, why: 'Fly along the trail of marbles and collect them. It will show you round the room.', spare: 4,
             at: up([[0, 78, -500], [0, 66, -410], [0, 62, -330], [0, 62, -250], [0, 70, -110], [0, 74, 40], [40, 120, 170], [150, 210, 310], [200, 290, 450],
                 [90, 330, 560], [-90, 330, 540], [-230, 280, 420], [-270, 230, 250], [-290, 225, -50], [-310, 195, -300], [-310, 185, -420], [-230, 200, -560], [-60, 240, -560]]) }, ALT.room.gate] },
         { extra: POOLS.room },
-        { kind: 'fight', points: 30, target: 80, why: 'They stand guard for Jack', targets: { kind: 'soldier', at: up([[180, 218, 520, 3.1], [290, 218, 520, 3.4], [-385, 440, 390, 1.6], [350, 150, -40, -1.4], [-310, 316, -420, 0.8], [0, 142, -330, 0]]) } },
-        { from: [{ id: 'jack', kind: 'boss', points: 40, target: 95, why: 'Three padlocks hold his lid down', boss: { kind: 'jack', at: up([[230, 0, -330]])[0], wait: { at: up([[230, 0, -330]])[0], r: 82, h: 120 }, crank: up([[-200, 112, 560]])[0] } }, ALT.room.monkey] },
+        { kind: 'fight', points: 30, target: 80, why: 'The tin soldiers guard Jack-in-the-Box. Find them all over the room and shoot them down.', targets: { kind: 'soldier', at: up([[180, 218, 520, 3.1], [290, 218, 520, 3.4], [-385, 440, 390, 1.6], [350, 150, -40, -1.4], [-310, 316, -420, 0.8], [0, 142, -330, 0]]) } },
+        { from: [{ id: 'jack', kind: 'boss', points: 40, target: 95, why: 'Jack-in-the-Box is locked in, and three padlocks hold the lid. Shoot them off to open the box.', boss: { kind: 'jack', at: up([[230, 0, -330]])[0], wait: { at: up([[230, 0, -330]])[0], r: 82, h: 120 }, crank: up([[-200, 112, 560]])[0] } }, ALT.room.monkey] },
     ],
     toys: up([[-385, 210, 425], [215, 90, 560], [-310, 392, -440]]),
 };
@@ -124,9 +124,9 @@ const sandbox = {
     tap: TAP_AT, breach: BREACH, siege: SIEGE, caps: { soft: 360, last: 480 }, // a stage more than there was
     stages: [
         { extra: POOLS.sandbox },
-        { kind: 'convoy', vehicle: 'tank', starts: up([[-60, 20, -440, 0], [540, 20, 225, -2.2], [-560, 20, 480, 2.3], [560, 20, -520, -0.8]]), points: 28, target: 60, why: 'It carries your seashells off, and the digger\'s fuel', tip: 'A steel truck shrugs off shells: use the mortar', targets: { kind: 'truck', count: 5, plated: [2], path: up([[-280, 0, -110], [0, 0, -190], [280, 0, -110], [290, 0, 160], [270, 0, 430], [0, 0, 440], [-270, 0, 430], [-280, 0, 160]]) } },
-        { kind: 'siege', vehicle: 'tank', starts: up([[0, 20, 40, Math.PI], [-60, 20, -400, 0], [60, 20, 540, Math.PI]]), points: 32, target: 90, why: 'The tin soldiers want the castle. If your flag comes down, it is lost' },
-        { from: [{ id: 'digger', kind: 'boss', points: 55, target: 125, why: 'It has broken through the wall, but it is nearly out of fuel', boss: { kind: 'digger', tap: TAP_AT, path: ROAD, wait: { at: up([[-480, 0, -250]])[0], ry: 0.9, r: 60, h: 110, to: ROAD[0], turn: Math.atan2(ROAD[1][0] - ROAD[0][0], ROAD[1][2] - ROAD[0][2]) } } }, mole] },
+        { kind: 'convoy', vehicle: 'tank', starts: up([[-60, 20, -440, 0], [540, 20, 225, -2.2], [-560, 20, 480, 2.3], [560, 20, -520, -0.8]]), points: 28, target: 60, why: 'The convoy is carrying off your seashells and the digger\'s fuel. Follow the trucks by tank and destroy them all.', tip: 'Destroy all the trucks. Shells do nothing to the steel one, so fire at it with the mortar: [missile].', targets: { kind: 'truck', count: 5, plated: [2], path: up([[-280, 0, -110], [0, 0, -190], [280, 0, -110], [290, 0, 160], [270, 0, 430], [0, 0, 440], [-270, 0, 430], [-280, 0, 160]]) } },
+        { kind: 'siege', vehicle: 'tank', starts: up([[0, 20, 40, Math.PI], [-60, 20, -400, 0], [60, 20, 540, Math.PI]]), points: 32, target: 90, why: 'The tin soldiers want to take the castle. Shoot them and build turrets. If they pull your flag down, you lose.' },
+        { from: [{ id: 'digger', kind: 'boss', points: 55, target: 125, why: 'The digger has broken through the castle wall, but it is running out of fuel. Fly up to it and shoot its tracks off.', boss: { kind: 'digger', tap: TAP_AT, path: ROAD, wait: { at: up([[-480, 0, -250]])[0], ry: 0.9, r: 60, h: 110, to: ROAD[0], turn: Math.atan2(ROAD[1][0] - ROAD[0][0], ROAD[1][2] - ROAD[0][2]) } } }, mole] },
     ],
     toys: up([[-100, 60, 265], [430, 215, -330], [560, 40, 560]]),
 };
@@ -172,12 +172,12 @@ const playground = {
     sky: { dome: true, fogDensity: 0.00024, horizon: 0xf2c79a, background: 0xf2c79a, light: { fogDensity: 0.00024, zenith: 0x5c7fb8, horizon: 0xf2c79a, haze: 0xd9a27c, mountain: 0x8a7a86, cloud: 0xffe3c4, glow: 0xffb469, disc: 0xffe2b0, ambient: 0.24, hemi: [0xffe0c0, 0x5d6b3c, 0.6], sun: [0xffcf92, 1.05], sunDir: [-0.7, 0.42, -0.35] } },
     starts: up([[560, 190, -640, -0.9], [-600, 260, 480, 2.5], [120, 330, 600, 3.1]]),
     stages: [
-        { from: [{ id: 'rings', kind: 'rings', points: 20, target: 50, why: 'The last one lets the balloons go', r: 40,
+        { from: [{ id: 'rings', kind: 'rings', points: 20, target: 50, why: 'Fly through all the hoops in order. The last one lets the jam balloons go.', r: 40,
             at: up([[230, 85, -505], [0, 62, -430], [-250, 100, -340], [-540, 200, -150], [-540, 260, 200], [-300, 230, 380], [-40, 190, 385], [130, 210, 400], [410, 360, 400]]) }, ALT.playground.pup] },
-        { kind: 'pop', points: 20, target: 40, why: 'Wasps can\'t resist spilt jam', need: 7,
+        { kind: 'pop', points: 20, target: 40, why: 'Pop the balloons with the jars of jam: shoot them or fly into them. The spilt jam will lure the wasps out.', need: 7,
             at: up([[410, 230, 60], [240, 280, -60], [60, 240, 120], [-120, 290, -40], [-280, 220, 160], [-40, 340, 330], [-260, 260, -220], [80, 220, -240], [540, 260, -160]]) },
-        { from: [{ id: 'wasps', kind: 'fight', points: 25, target: 50, why: 'Here they come for the jam', targets: { kind: 'wasp', at: up([[-280, 220, -60], [-40, 330, 330], [410, 180, 90], [330, 290, -300], [-120, 170, -120], [120, 230, 120]]) } }, ALT.playground.picnic] },
-        { from: [{ id: 'queen', kind: 'boss', points: 35, target: 85, why: 'Her guards will not leave her', boss: { kind: 'queen', at: up([[-40, 250, -20]])[0] } }, ALT.playground.kite] },
+        { from: [{ id: 'wasps', kind: 'fight', points: 25, target: 50, why: 'The wasps have smelt the jam and are flying in. Shoot them all down.', targets: { kind: 'wasp', at: up([[-280, 220, -60], [-40, 330, 330], [410, 180, 90], [330, 290, -300], [-120, 170, -120], [120, 230, 120]]) } }, ALT.playground.picnic] },
+        { from: [{ id: 'queen', kind: 'boss', points: 35, target: 85, why: 'The wasp queen has come for the jam, and her guards protect her. Shoot the guards down first, then the queen.', boss: { kind: 'queen', at: up([[-40, 250, -20]])[0] } }, ALT.playground.kite] },
     ],
     toys: up([[-430, 262, 155], [375, 130, -300], [15, 60, 275]]),
 };
@@ -216,10 +216,10 @@ const gamer = {
     starts: up([[330, 120, -720, 0], [-240, 420, 520, 2.8], [250, 480, -300, -0.6]]),
     stages: [
         { extra: POOLS.gamer },
-        { kind: 'deliver', points: 30, target: 60, why: 'Three cartridges lie about the room', items: up([[-60, 60, -150], [80, 275, 130], [-150, 240, -480]]),
+        { kind: 'deliver', points: 30, target: 60, why: 'Three game cartridges lie about the room. Fly to them one by one and take each to the console on the shelf.', items: up([[-60, 60, -150], [80, 275, 130], [-150, 240, -480]]),
             to: { at: [-300, F + 392, 0], r: 44, ry: Math.PI / 2, slots: [-28, 0, 28].map(z => [-380, F + 380, z]) }, screen: { at: [0, F + 409, 771], w: 214, h: 116 } },
-        { kind: 'fight', points: 30, target: 65, why: 'The game is on, and out of the screen', targets: { kind: 'invader', march: 95, from: [0, F + 409, 750], at: up([[-150, 480, 430], [-50, 480, 430], [50, 480, 430], [150, 480, 430], [-150, 400, 430], [-50, 400, 430], [50, 400, 430], [150, 400, 430]]) } },
-        { from: [{ id: 'vacuum', kind: 'boss', points: 40, target: 95, why: 'The noise woke it up', boss: { kind: 'vacuum', wait: { at: DOCK.stop, ry: Math.atan2(-23, -300), r: 82, h: 98 }, dock: DOCK, socket: SOCKET, path: up([[-320, 0, -290], [0, 0, -285], [-20, 0, -115], [-180, 0, 0], [-180, 0, 275], [-312, 0, 300], [-335, 0, 0]]) } }, ALT.gamer.drone] },
+        { kind: 'fight', points: 30, target: 65, why: 'The game has started, and its pixel invaders have come out of the screen. Shoot them all down.', targets: { kind: 'invader', march: 95, from: [0, F + 409, 750], at: up([[-150, 480, 430], [-50, 480, 430], [50, 480, 430], [150, 480, 430], [-150, 400, 430], [-50, 400, 430], [50, 400, 430], [150, 400, 430]]) } },
+        { from: [{ id: 'vacuum', kind: 'boss', points: 40, target: 95, why: 'The noise has woken the robot vacuum, and it attacks you. Shoot at the batteries on its back to switch its shield off.', boss: { kind: 'vacuum', wait: { at: DOCK.stop, ry: Math.atan2(-23, -300), r: 82, h: 98 }, dock: DOCK, socket: SOCKET, path: up([[-320, 0, -290], [0, 0, -285], [-20, 0, -115], [-180, 0, 0], [-180, 0, 275], [-312, 0, 300], [-335, 0, 0]]) } }, ALT.gamer.drone] },
     ],
     toys: up([[0, 370, 810], [-330, 40, -700], [120, 775, 0]]),
 };

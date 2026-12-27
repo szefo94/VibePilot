@@ -48,7 +48,7 @@ function coffee(stage, { run }) {
         },
         units: () => living(wasps), fight: () => false, done: () => n === 3, count: () => `☕ ${n}/3`,
         goal() { const h = held(); if (h >= 0) return over(homes[h], TRAY.tall + 42); const o = list.filter(q => !q.placed).sort((a, b) => a.at.distanceTo(plane.position) - b.at.distanceTo(plane.position))[0]; return o ? over(o.at, 42) : null; },
-        note: () => (held() >= 0 ? tr`On the hook: ${tr(NAMES[held()])}. Gently: it is hot` : 'Lower the hook onto the ring of a tray. Mind the steam'),
+        note: () => (held() >= 0 ? tr`You have the ${tr(NAMES[held()])} on the hook. Fly gently to the table that is marked, for it is hot.` : 'Lower the hook onto the ring of a tray to pick it up. Keep away from the steam.'),
         end() { clear(wasps); heli.release = null; room.brewing = true; },
     };
 }
@@ -66,7 +66,7 @@ function cubes(stage, { run }) {
         },
         units: up, up: 48, fight: () => true, melted: () => melted, done: () => kills >= STAGES && room.castle.done(), count: () => `🏰 ${Math.min(kills, STAGES)}/${STAGES}  🧊 ${room.sugar}`,
         goal: () => { const at = nearest(up().filter(u => u.mode === 'run').length ? up().filter(u => u.mode === 'run') : up()); return at && over(at, 50); },
-        note: () => (kills >= STAGES ? 'Look at that…' : up().some(u => u.mode === 'rage') ? 'IN A RAGE! Shoot it, or keep away until it dissolves' : 'They run for the coffee: shoot them before they jump in'),
+        note: () => (kills >= STAGES ? 'Look at that…' : up().some(u => u.mode === 'rage') ? 'A sugar monster has drunk coffee and is in a rage. Shoot it, or keep away until it dissolves.' : 'The sugar monsters are running for the cups. Shoot them before they jump into the coffee.'),
         end() { for (const u of out) u.drop(); clear(out); if (kills < STAGES) room.castle.whole(); room.sugar = Math.max(room.sugar, 70); room.clearBowls(); clearDrops(); },
     };
 }
@@ -89,7 +89,7 @@ function ants(stage, { run, lose }) {
         },
         units: up, up: 13, fight: () => true, clock: () => t, done: () => t >= RAID_S && !queue.length && !up().length, count: () => `⏱ ${left()}  🏰 ${Math.round(castle.left * 100)}%  🧊 ${room.sugar}`,
         goal() { const bad = up().filter(u => u.gnaws); if (bad.length) return over(nearest(bad), 16); if (room.sugar >= PRICE.freeze && shop.kinds < 4 && t < 14) { const o = shop.spots.filter(q => !q.kind).sort((a, b) => flat(a.at, plane.position) - flat(b.at, plane.position))[0]; return over(o.at, 20); } const at = nearest(up()); return at && over(at, 16); },
-        note: () => (up().some(u => u.gnaws) ? 'THEY ARE AT THE CASTLE! Get them off it' : t < 14 ? 'Drive onto a price tag to build a turret: grinder, shaker or moka pot' : room.sugar >= PRICE.freeze && shop.kinds < 4 ? 'You have sugar for one more turret' : room.sugar >= PRICE.more && shop.kinds ? 'You have sugar to make a turret stronger: the green tag' : 'Keep them off the sugar'),
+        note: () => (up().some(u => u.gnaws) ? 'The ants are at the castle and are carrying it off! Shoot them quickly.' : t < 14 ? 'Build a turret to defend the castle: drive onto the price tag of the grinder, the shaker or the moka pot.' : room.sugar >= PRICE.freeze && shop.kinds < 4 ? 'You have enough sugar for one more turret. Drive onto a price tag to build it.' : room.sugar >= PRICE.more && shop.kinds ? 'You have enough sugar to make a turret stronger. Drive onto the green tag beside it.' : 'Shoot at the ants and keep them away from the sugar castle.'),
         end() { clear(out); room.seize(1); castle.mend(); },
     };
 }

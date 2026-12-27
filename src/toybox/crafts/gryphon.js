@@ -4,18 +4,21 @@
  *
  * It is ridden, not flown (player/mount.js): the beat drawn here is the beat that carries it, and the head looks where the crossbow will shoot.
  * What moves: the wings, each of an arm and a hand of single feathers that open on the way down and close on the way up, like fingers when it
- * brakes; the neck and the beak; the paws, drawn up in flight and put out to land; the tail; the rider, who turns with his crossbow and swings
- * his arm for a hammer.
+ * brakes; the neck and the beak; the paws, drawn up in flight and put out to land; the tail; the rider, who has in his hands what he
+ * uses: the crossbow at his shoulder, a hammer that he swings and throws, or a barrel over his head.
  * Four things it lets go of, none of them with an engine: bolts, storm hammers that ring and break into lightning, barrels of fire, its cry.
  */
 import { playBeast, playWingbeat } from '../../audio.js';
 import { body, curve } from '../../core/loft.js';
-import { at, ball, BONE as HORN, boxAt, CLOTH, FEATHERS, glowing, HIDE, LAMP, MATT, METAL, P, pipe, PLASTIC, sheet, side, slabX, slabY, smooth, tubeX, tubeY, tubeZ, turned, WOOD } from '../../core/skins.js';
+import { at, ball, BONE as HORN, boxAt, CLOTH, FEATHERS, glowing, HIDE, LAMP, look, MATT, METAL, newLookMaterial, P, pipe, PLASTIC, sheet, side, slabX, slabY, smooth, tubeX, tubeY, tubeZ, turned, WOOD } from '../../core/skins.js';
+import { markShared } from '../../core/utils.js';
 import { onHook } from '../../game/hooks.js';
-import { fxRange } from '../../core/offSeed.js';
+import { fxRange, offSeed } from '../../core/offSeed.js';
 import { emit, FIRE, GLOW, many, PUFF, RING, SPARK } from '../../effects/particles.js';
 import { shakeFrom } from '../../effects/shake.js';
+import { drawnAt } from '../../effects/shots.js';
 import { plane } from '../../player/plane.js';
+import { state } from '../../state.js';
 import { pieces, rack, skinOf, to } from './craftKit.js';
 
 const LION = 0xb9823f, FUR = 0x8f5f2c, BELLY = 0xdcb67c, WHITE = 0xf0e8d6, CREAM = 0xd9c39a, BROWN = 0x7a5230, DARK = 0x4a3020, BEAK = 0xe2a22e, CLAW = 0x2c2622, IRON = 0x98a2ae, LEATHER = 0x5a3822, RED = 0xb5382c, BLUE = 0x35608f, WOOL = 0xc2582a, SKIN = 0xe2ae86, GOLD = 0xd8a843, STORM = 0x9fe4ff, OAK = 0x80552f, BLACK = 0x121014;
@@ -70,20 +73,42 @@ function rider() {
         // The helmet: tin, with a nose guard and two little wings
         P(at(turned([[0.33, 0], [0.32, 0.14], [0.22, 0.3], [0.05, 0.38], [0, 0.44]], 18), 0, 1.1, 0.02), IRON, METAL), P(at(tubeY(0.345, 0.345, 0.075, 18, true), 0, 1.13, 0.02), GOLD, METAL), P(boxAt(0.06, 0.2, 0.05, 0, 1.06, 0.35), IRON, METAL), ...[-1, 1].map(s => P(at(slabX([[0.05, 0], [-0.1, 0.34], [-0.42, 0.5], [-0.3, 0.14], [-0.14, 0]], 0.035).rotateZ(-s * 0.35), s * 0.34, 1.16, 0), WHITE, FEATHERS)),
         ...[-1, 1].flatMap(s => [P(at(ball(0.2, 1.1, 0.8, 1.1), s * 0.45, 0.6, 0), IRON, METAL), P(pipe([[s * 0.3, 0, 0.1], [s * 0.72, -0.16, 0.42], [s * 0.76, -0.62, 0.22]], 0.17, 8), 0x6a5a48, CLOTH), P(at(ball(0.16, 0.85, 0.8, 1.6), s * 0.78, -0.7, 0.34), LEATHER, CLOTH)]),
-        P(pipe([[0.42, 0.56, 0], [0.5, 0.3, 0.34], [0.2, 0.34, 0.74]], 0.12, 8), BLUE, CLOTH), P(at(ball(0.11), 0.18, 0.35, 0.78), SKIN, PLASTIC), // the left arm: it holds the crossbow
         ...[-1, 1].map(s => P(pipe([[s * 0.14, 0.3, 0.7], [s * 0.34, 0.2, 1.4], [s * 0.3, 0.42, 2.3]], 0.022, 5), LEATHER, CLOTH))];
 }
 const hammerParts = (k = 1) => [P(tubeY(0.055 * k, 0.065 * k, 1.5 * k, 8), OAK, WOOD), P(at(tubeY(0.075 * k, 0.075 * k, 0.4 * k, 8), 0, -0.5 * k, 0), LEATHER, CLOTH), P(boxAt(0.85 * k, 0.42 * k, 0.42 * k, 0, 0.8 * k, 0), IRON, METAL), ...[-1, 1].flatMap(s => [P(boxAt(0.09 * k, 0.5 * k, 0.5 * k, s * 0.4 * k, 0.8 * k, 0), 0x6a737e, METAL), P(boxAt(0.02 * k, 0.24 * k, 0.24 * k, s * 0.455 * k, 0.8 * k, 0), STORM, LAMP)]), P(boxAt(0.5 * k, 0.05 * k, 0.45 * k, 0, 0.8 * k, 0), STORM, glowing(PLASTIC, 0.7))];
-const throwArm = () => [P(pipe([[0, 0, 0], [-0.16, -0.24, 0.1], [-0.12, -0.3, 0.46]], 0.12, 8), BLUE, CLOTH), P(at(ball(0.115), -0.12, -0.3, 0.52), SKIN, PLASTIC), ...hammerParts(0.72).map(o => ({ ...o, geo: at(o.geo.rotateX(0.5), -0.12, -0.02, 0.62) }))];
-const crossbow = () => [P(boxAt(0.12, 0.13, 1.5, 0, 0, 0.35), OAK, WOOD), P(slabY([[-0.92, 0.72], [-0.5, 0.98], [0, 1.06], [0.5, 0.98], [0.92, 0.72], [0.5, 0.86], [0, 0.93], [-0.5, 0.86]], 0.08), IRON, METAL), ...[-1, 1].map(s => P(pipe([[s * 0.9, 0.03, 0.74], [0, 0.07, 0.2]], 0.014, 4), CREAM, CLOTH)), P(at(tubeZ(0.025, 0.025, 1.1, 6), 0, 0.09, 0.72), CREAM, WOOD), P(at(turned([[0.05, 0], [0, 0.18]], 6).rotateX(Math.PI / 2), 0, 0.09, 1.26), IRON, METAL)];
+// What he has in his hands is what he uses: `m[…]` below shows one of the three and hides the others. All of it is held high, clear of his back,
+// because the one who plays sees him from behind.
+const sleeve = (...way) => P(pipe(way, 0.12, 8), BLUE, CLOTH), fist = (x, y, z) => P(at(ball(0.125), x, y, z), SKIN, PLASTIC);
+/** The left hand on the reins, while the right one has a hammer. */
+const reinArm = () => [sleeve([0.42, 0.56, 0], [0.5, 0.3, 0.34], [0.2, 0.34, 0.74]), fist(0.18, 0.35, 0.78)];
+const throwArm = () => [sleeve([0, 0, 0], [-0.16, -0.24, 0.1], [-0.12, -0.3, 0.46]), fist(-0.12, -0.3, 0.52)];
+const heldHammer = () => hammerParts(0.95).map(o => ({ ...o, geo: o.geo.rotateX(0.35) }));
+/** The crossbow at his shoulder, both arms with it; its origin is between his shoulders. */
+const crossbow = () => [P(boxAt(0.17, 0.2, 2.1, -0.1, 0.22, 0.95), OAK, WOOD), P(boxAt(0.15, 0.34, 0.42, -0.1, 0.12, 0), OAK, WOOD), P(boxAt(0.2, 0.07, 1.2, -0.1, 0.33, 1.2), GOLD, METAL),
+    P(at(slabY([[-1.6, 1.0], [-1.0, 1.55], [0, 1.78], [1.0, 1.55], [1.6, 1.0], [1.0, 1.28], [0, 1.5], [-1.0, 1.28]], 0.3), -0.1, 0.27, 0), GOLD, METAL),
+    ...[-1, 1].flatMap(s => [P(pipe([[s * 1.55 - 0.1, 0.34, 1.02], [-0.1, 0.38, 0.62]], 0.025, 4), CREAM, CLOTH), P(at(ball(0.13), s * 1.6 - 0.1, 0.3, 1.0), IRON, METAL)]),
+    sleeve([-0.42, -0.05, 0], [-0.72, -0.2, 0.16], [-0.16, 0.06, 0.36]), fist(-0.13, 0.08, 0.38), sleeve([0.42, -0.05, 0], [0.62, -0.16, 0.5], [0.0, 0.1, 1.0]), fist(-0.02, 0.11, 1.02)];
+/** A bolt, its nose along +z: `k` times as thick as it is on the string. The vanes are broad and pale, for from behind they are all one sees of it. */
+const boltParts = (len, k = 1) => [P(tubeZ(0.045 * k, 0.045 * k, len, 6), CREAM, WOOD), P(at(turned([[0.13 * k, 0], [0, 0.42 * k]], 6).rotateX(Math.PI / 2), 0, 0, len / 2), STORM, LAMP), ...[0, 1, 2].map(i => P(at(slabX([[0, 0], [-0.2 * k, 0.27 * k], [-0.62 * k, 0.27 * k], [-0.5 * k, 0]], 0.03 * k), 0, 0, -len / 2 + 0.55 * k).rotateZ(i * 2.094), i ? WHITE : RED, i ? glowing(FEATHERS, 0.5) : FEATHERS))];
+/** A barrel over his head on both hands; its origin is between his shoulders, too. */
+const liftArms = () => [-1, 1].flatMap(s => [sleeve([s * 0.42, -0.05, 0], [s * 0.72, 0.42, 0.06], [s * 0.42, 0.98, 0.12]), fist(s * 0.4, 1.02, 0.12)]);
+const heldBarrel = () => [P(at(tubeY(0.46, 0.46, 1.0, 14).rotateZ(Math.PI / 2), 0, 0, 0), OAK, WOOD), P(at(tubeY(0.54, 0.54, 0.5, 14).rotateZ(Math.PI / 2), 0, 0, 0), 0x8f6238, WOOD), ...[-1, 1].map(s => P(at(tubeX(0.52, 0.52, 0.11, 14), s * 0.33, 0, 0), 0x4a4a50, METAL)), P(at(ball(0.15), 0.58, 0.1, 0), 0xffa030, LAMP)];
 const barrel = () => { const m = new THREE.Group(), looks = [new THREE.MeshStandardMaterial({ color: 0x80552f, roughness: 0.9, flatShading: true }), new THREE.MeshStandardMaterial({ color: 0x4a4a50, roughness: 0.4, metalness: 0.7 }), new THREE.MeshBasicMaterial({ color: 0xffa030 })]; m.add(new THREE.Mesh(turned([[0, -1.35], [0.8, -1.35], [1.02, -0.6], [1.08, 0], [1.02, 0.6], [0.8, 1.35], [0, 1.35]], 12), looks[0])); for (const y of [-0.85, 0.85]) { const h = new THREE.Mesh(tubeY(1.02, 1.02, 0.18, 14, true), looks[1]); h.position.y = y; m.add(h); } const wick = new THREE.Mesh(new THREE.SphereGeometry(0.34, 8, 6), looks[2]); wick.position.y = 1.55; m.add(wick); return m; };
 
 // --- What it does where it lands ---
-const BOLT = [1, 0.86, 0.55], SPLINTER = [0.72, 0.55, 0.36], FLASH = [0.62, 0.9, 1], EMBER = [1, 0.62, 0.22], SMOKE = [0.2, 0.17, 0.17];
+const BOLT = [0.16, 0.62, 1], SPLINTER = [0.72, 0.55, 0.36], FLASH = [0.62, 0.9, 1], EMBER = [1, 0.62, 0.22], SMOKE = [0.2, 0.17, 0.17];
 const far = p => plane.position.distanceTo(p), WATCH = 0.06; let thunked = 0;
 function boltHit(p) {
     for (let i = many(4); i > 0; i--) emit(SPARK, p.x, p.y, p.z, { vx: fxRange(-14, 14), vy: fxRange(2, 18), vz: fxRange(-14, 14), g: 46, life: fxRange(0.25, 0.55), s0: 0.32, s1: 0.1, color: SPLINTER });
     const now = performance.now() / 1000; if (now - thunked > WATCH) { thunked = now; playBeast('thunk', far(p)); }
+}
+const _at = new THREE.Vector3(), _way = new THREE.Vector3(), NOSE = new THREE.Vector3(0, 0, 1);
+/** A bolt on its way: the bolt itself, larger than life, and a line of light behind it that hangs for a moment, so that one sees where it went. */
+function flyBolt(b, age, { geo, skin }) {
+    if (!b.shaft) b.add(b.shaft = offSeed(() => new THREE.Mesh(geo, skin)));
+    drawnAt(b, age, _at); b.shaft.position.copy(_at).sub(b.position); b.shaft.quaternion.setFromUnitVectors(NOSE, _way.copy(b.velocity).normalize());
+    const life = Math.min(0.7, 0.012 * age); // (gone before the gryphon flies into it)
+    if (life > 0.1) for (const back of [2.2, 3.1]) emit(GLOW, _at.x - _way.x * back, _at.y - _way.y * back, _at.z - _way.z * back, { life, s0: 2.1, s1: 0.5, color: BOLT, a: 0.9, glow: 0.3 });
 }
 /** Iron rings, and a small storm breaks out of the hammer: forked lightning over the ground. */
 function hammerHit(p) {
@@ -101,7 +126,7 @@ function barrelHit(p) {
 }
 
 let flown = null; // the one that is flown, for the hook
-onHook('playerFired', weapon => { if (!flown) return; if (weapon === 'gun') flown.kick = 1; if (weapon === 'cry') flown.open = 1.6; });
+onHook('playerFired', weapon => { if (!flown) return; if (weapon === 'gun') { flown.kick = 1; flown.wants = 'gun'; } if (weapon === 'cry') flown.open = 1.6; });
 
 export function gryphon() {
     const group = new THREE.Group(), skin = skinOf(), fan = [];
@@ -111,22 +136,24 @@ export function gryphon() {
         tail0: { parts: tail(1.1, 0.15, 0.11), at: [0, 0.18, -2.6] }, tail1: { parts: tail(1.0, 0.11, 0.09), at: [0, 0, -1.1] }, tail2: { parts: tail(0.8, 0.09, 0.07), at: [0, 0, -1.0] }, tuft: { parts: tuft(), at: [0, 0, -0.8] },
         inL: { parts: inner(1), at: [0.5, 0.42, 0.5] }, inR: { parts: inner(-1), at: [-0.5, 0.42, 0.5] }, outL: { parts: wrist(1), at: [IN, 0.04, 1.05] }, outR: { parts: wrist(-1), at: [-IN, 0.04, 1.05] },
         ...Object.fromEntries([1, -1].flatMap(s => Array.from({ length: FAN }, (_, i) => [`q${s}${i}`, { parts: quill(i, s), at: [s * 0.1, -0.012 * i, -0.06 * i] }]))),
-        rider: { parts: rider(), at: [0, 0.92, 0.1] }, arm: { parts: throwArm(), at: [-0.44, 0.58, 0] }, bow: { parts: crossbow(), at: [0.14, 0.44, 0.62] },
+        rider: { parts: rider(), at: [0, 0.92, 0.1] }, bow: { parts: crossbow(), at: [0, 0.72, 0] }, nock: { parts: boltParts(1.5), at: [-0.1, 0.42, 1.35] },
+        arm: { parts: throwArm(), at: [-0.44, 0.58, 0] }, hammer: { parts: heldHammer(), at: [-0.12, 0.02, 0.62] }, rein: { parts: reinArm() }, lift: { parts: liftArms(), at: [0, 0.62, 0] }, barrel: { parts: heldBarrel(), at: [0, 1.5, 0.12] },
     }), skin, group);
-    for (const [child, parent] of [['neck1', 'neck0'], ['head', 'neck1'], ['beak', 'head'], ['tail1', 'tail0'], ['tail2', 'tail1'], ['tuft', 'tail2'], ['outL', 'inL'], ['outR', 'inR'], ['arm', 'rider'], ['bow', 'rider']]) m[parent].add(m[child]);
+    for (const [child, parent] of [['neck1', 'neck0'], ['head', 'neck1'], ['beak', 'head'], ['tail1', 'tail0'], ['tail2', 'tail1'], ['tuft', 'tail2'], ['outL', 'inL'], ['outR', 'inR'], ['bow', 'rider'], ['nock', 'bow'], ['arm', 'rider'], ['hammer', 'arm'], ['rein', 'rider'], ['lift', 'rider'], ['barrel', 'lift']]) m[parent].add(m[child]);
     for (const s of [1, -1]) for (let i = 0; i < FAN; i++) { const q = m[`q${s}${i}`]; m[s > 0 ? 'outL' : 'outR'].add(q); fan.push({ q, s, i }); }
-    const stores = rack([[0.86, 0.05, -0.55], [0.9, -0.1, -0.95], [0.84, -0.24, -1.35]], [0, 1, 2].map(() => hammerParts(1.5)), skin, group), tips = [5.6, 0.4, 1.2], guns = [[0.14, 1.45, 3.0]], me = flown = { open: 0, kick: 0, throwing: 0, heave: 0 };
-    let t = 0, call = 5, look = 0, rise = 0, swing = 0, nod = 0, was = 0, land = 0;
+    const stores = rack([[0.86, 0.05, -0.55], [0.9, -0.1, -0.95], [0.84, -0.24, -1.35]], [0, 1, 2].map(() => hammerParts(1.5)), skin, group), tips = [5.6, 0.4, 1.2], guns = [[-0.1, 1.95, 2.3]], me = flown = { open: 0, kick: 0, throwing: 0, heave: 0, holds: 'gun', wants: 'gun', raised: 1 };
+    const flying = offSeed(() => ({ geo: markShared(look(boltParts(5, 3.8))), skin: markShared(newLookMaterial()) }));
+    let t = 0, call = 5, gaze = 0, rise = 0, swing = 0, nod = 0, was = 0, land = 0;
     const tails = [m.tail0, m.tail1, m.tail2, m.tuft], _tip = new THREE.Vector3();
     return {
         group, materials: [skin], ...stores, bomb: barrel, cry: { name: 'CRY', text: 'Cry: whoever is near loses his nerve', short: 'cry', max: 2, reload: 720 }, nozzles: null, tips, guns,
-        shot: { style: { color: BOLT, width: 0.4, length: 3.4 }, light: 0xffe0a0, sound: 'bolt', leaves(p) { for (let i = many(1); i > 0; i--) emit(PUFF, p.x, p.y, p.z, { life: 0.25, s0: 0.3, s1: 1.1, a: 0.2 }); } },
-        names: { gun: 'CROSSBOW', missile: 'HAMMER', bomb: 'BARREL' }, does: { gun: 'Crossbow: shoots where you look', missile: 'Storm hammer: finds its target by itself', bomb: 'Barrel of fire: falls on what is below you' }, sounds: { missile() { me.throwing = 1; playBeast('hurl'); }, bomb() { me.heave = 1; playBeast('barrel'); } }, hits: { gun: boltHit, missile: hammerHit, bomb: barrelHit },
+        shot: { style: { color: BOLT, width: 0.95, length: 13 }, light: 0x9fe4ff, sound: 'bolt', fly(b, age) { flyBolt(b, age, flying); }, leaves(p) { for (let i = many(1); i > 0; i--) emit(PUFF, p.x, p.y, p.z, { life: 0.25, s0: 0.3, s1: 1.1, a: 0.2 }); } },
+        names: { gun: 'CROSSBOW', missile: 'HAMMER', bomb: 'BARREL' }, does: { gun: 'Crossbow: shoots where you look', missile: 'Storm hammer: finds its target by itself', bomb: 'Barrel of fire: falls on what is below you' }, sounds: { missile() { me.holds = me.wants = 'missile'; me.raised = me.throwing = 1; playBeast('hurl'); }, bomb() { me.holds = me.wants = 'bomb'; me.raised = me.heave = 1; playBeast('barrel'); } }, hits: { gun: boltHit, missile: hammerHit, bomb: barrelHit },
         thrown: { trail(p) { emit(GLOW, p.x, p.y, p.z, { life: 0.28, s0: 1.9, s1: 0.3, color: FLASH, a: 0.6, glow: 1 }); if (Math.random() < 0.3) emit(SPARK, p.x, p.y, p.z, { vx: fxRange(-9, 9), vy: fxRange(-9, 9), vz: fxRange(-9, 9), life: 0.25, s0: 0.4, s1: 0.1, color: FLASH, glow: 1 }); } },
         flight: { glide: 0.8, beat: 1.2, dive: 1.6, heft: 60, turn: 0.021, pace: 6.8 }, debris: [LION, FUR, WHITE, CREAM, BROWN, RED], engine: { turbine: 0, roar: 0, wind: 1.7 },
         step(dt, s, f) {
             const w = f.wings, glide = w.spread, brake = w.flare, wide = 0.66 * w.wide, beat = w.phase, late = Math.sin(beat - 0.85 + 0.45 * Math.sin(beat - 0.85)), up = Math.max(0, Math.cos(beat));
-            t += s; look = to(look, w.yaw / 0.5 - 0.35 * w.lean, 0.14, dt); rise = to(rise, w.rise / 0.5, 0.14, dt); swing = to(swing, look, 0.035, dt); nod = to(nod, f.pitch, 0.08, dt); land = to(land, brake, 0.07, dt);
+            t += s; gaze = to(gaze, w.yaw / 0.5 - 0.35 * w.lean, 0.14, dt); rise = to(rise, w.rise / 0.5, 0.14, dt); swing = to(swing, gaze, 0.035, dt); nod = to(nod, f.pitch, 0.08, dt); land = to(land, brake, 0.07, dt);
             if (Math.floor((beat - 1.2) / (Math.PI * 2)) !== was) { was = Math.floor((beat - 1.2) / (Math.PI * 2)); if (wide > 0.15) playWingbeat(0.3 + 0.8 * w.wide); }
             if ((call -= s * (0.4 + w.effort)) <= 0) { call = 6 + 3 * Math.random(); playBeast('chirr', 0); }
             const root = 0.14 + wide * w.stroke + 0.4 * brake, hand = -0.08 + wide * late - 0.12 * glide - 0.08 * brake, back = 0.24 * glide * Math.min(1, Math.max(0, f.speed - 0.7) * 1.6) - 0.1 * brake, tilt = -0.34 * brake - 0.13 * wide * Math.cos(beat);
@@ -135,12 +162,20 @@ export function gryphon() {
             const open = 0.72 + 0.2 * brake + 0.14 * glide - 0.3 * up * w.wide; for (const { q, s: k, i } of fan) q.rotation.set(0, k * (-0.16 + i / (FAN - 1) * 1.72 * open), k * (0.05 * (3 - i) * wide * late + 0.07 * brake * Math.sin(t * 17 + i)));
             _tip.set(3.7, 0, 0.3).applyEuler(m.outL.rotation).add(m.outL.position).applyEuler(m.inL.rotation).add(m.inL.position); tips[0] = _tip.x; tips[1] = _tip.y; tips[2] = _tip.z;
             group.position.y = -0.5 * wide * w.stroke; group.rotation.x = -0.32 * brake; me.kick = Math.max(0, me.kick - 0.16 * dt); me.throwing = Math.max(0, me.throwing - 0.04 * dt); me.heave = Math.max(0, me.heave - 0.05 * dt); me.open = Math.max(0, me.open - 0.022 * dt);
-            [m.neck0, m.neck1].forEach((n, i) => n.rotation.set([-0.5, 0.18][i] * (1 - 0.55 * glide) - 0.1 * nod - 0.16 * rise + 0.03 * Math.sin(beat - i), 0.22 * look, 0)); m.head.rotation.set(0.3 * (1 - glide) - 0.14 * nod - 0.2 * rise + 0.3 * brake - 0.3 * Math.min(1, me.open), 0.26 * look, -0.14 * look);
+            [m.neck0, m.neck1].forEach((n, i) => n.rotation.set([-0.5, 0.18][i] * (1 - 0.55 * glide) - 0.1 * nod - 0.16 * rise + 0.03 * Math.sin(beat - i), 0.22 * gaze, 0)); m.head.rotation.set(0.3 * (1 - glide) - 0.14 * nod - 0.2 * rise + 0.3 * brake - 0.3 * Math.min(1, me.open), 0.26 * gaze, -0.14 * gaze);
             m.beak.rotation.x = 0.03 + 0.02 * Math.sin(t * 2) + 0.55 * Math.min(1, me.open);
             // Legs drawn up in flight, put out to brake
             const tuck = 1 - land; m.foreL.rotation.x = m.foreR.rotation.x = 1.15 * tuck - 0.5 * land + 0.05 * Math.sin(beat); m.hindL.rotation.x = m.hindR.rotation.x = 1.2 * tuck - 0.35 * land + 0.06 * Math.sin(beat - 0.6);
             tails.forEach((n, i) => n.rotation.set([0.12, -0.1, -0.14, 0][i] + 0.07 * Math.sin(beat - 1 - i * 0.8) + 0.08 * nod + 0.16 * land, -0.2 * swing + 0.09 * Math.sin(t * 1.9 - i * 0.9), 0));
-            const wind = Math.min(1, f.speed), throwing = Math.sin(Math.PI * Math.min(1, me.throwing)); m.rider.rotation.set(0.08 + 0.16 * wind - 0.12 * brake, 0.3 * look, -0.1 * w.lean); m.arm.rotation.set(-0.35 - 2.5 * throwing + 0.3 * me.heave, 0, -0.3 * throwing); m.bow.rotation.set(-0.16 - 0.25 * rise - 0.12 * me.kick, 0.15 * look, 0); m.bow.position.z = 0.62 - 0.14 * me.kick;
+            const wind = Math.min(1, f.speed), throwing = Math.max(0, (me.throwing - 0.75) * 4); m.rider.rotation.set(0.08 + 0.16 * wind - 0.12 * brake, 0.3 * gaze, -0.1 * w.lean);
+            // His hands: a throw is seen through before he takes up something else, and with no hammer or barrel left he goes back to the crossbow
+            const busy = me.throwing > 0.3 || me.heave > 0.3; if (!busy && !(me.holds === 'missile' ? state.missileAmmo : me.holds === 'bomb' ? state.bombAmmo : 1)) me.wants = 'gun';
+            if (!busy && me.wants !== me.holds) { me.holds = me.wants; me.raised = 0; } me.raised = Math.min(1, me.raised + 0.1 * dt);
+            const low = (1 - me.raised) ** 2, bow = me.holds === 'gun', hammer = me.holds === 'missile', heave = Math.sin(Math.PI / 2 * Math.min(1, 2 * (1 - me.heave))) * (me.heave > 0 ? Math.min(1, me.heave * 3) : 0);
+            m.bow.visible = bow; m.arm.visible = m.rein.visible = hammer; m.lift.visible = me.holds === 'bomb'; m.nock.visible = me.kick < 0.05; m.hammer.visible = !(me.throwing > 0.05 && me.throwing < 0.6); m.barrel.visible = !(me.heave > 0.05 && me.heave < 0.75);
+            // (the hammer: held up, drawn back, and over)
+            m.bow.rotation.set(-0.1 - 0.25 * rise - 0.14 * me.kick + 0.9 * low, 0.15 * gaze, -0.16); m.bow.position.z = -0.22 * me.kick; m.arm.rotation.set(-1.75 - 0.9 * throwing + 2.4 * Math.max(0, Math.min(1, (0.75 - me.throwing) * 5)) * Math.min(1, me.throwing * 4) + 1.6 * low, 0, 0.32);
+            m.lift.rotation.set(-0.1 + 1.3 * heave + 1.6 * low, 0, 0);
         },
     };
 }

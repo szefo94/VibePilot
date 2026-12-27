@@ -42,9 +42,9 @@ export const CAMP_MAP = {
     sky: { dome: true, fogDensity: 0.0002, horizon: 0xe08a5a, background: 0x8a5a78, light: { fogDensity: 0.0002, zenith: 0x1c2558, horizon: 0xf09a60, haze: 0xb0607a, mountain: 0x2c3050, cloud: 0xe8907a, clouds: 0.4, stars: 0.7, disc: 0xffe0a0, glow: 0xff9a50, discSize: 0.9988, ambient: 0.3, hemi: [0xb0aef0, 0x54543c, 0.64], sun: [0xffb888, 0.86], sunDir: [0.62, 0.34, -0.5] } },
     starts: [[0, 40, -470, 0]].map(([x, y, z, a]) => [x, F + y, z, a]),
     stages: [
-        { kind: 'embers', points: 26, target: 70, why: 'Three campfires left burning, and an empty tank. It holds enough for two of them' },
-        { kind: 'meadow', points: 32, target: 95, why: 'Sparks set the dry grass on fire, and the wind blows towards the tents. Fire does not cross wet grass', starts: [[130, F + 40, -190, 0], [-130, F + 40, -150, 0]] },
-        { kind: 'boss', points: 42, target: 155, why: 'Nobody put him out in the evening. So he got up and went to look for wood', boss: { kind: 'bonfiend', wait: { at: [HOME.x, F, HOME.z], ry: Math.PI, r: HOME.r, h: 90 } } },
+        { kind: 'embers', points: 26, target: 70, why: 'Three campfires have been left burning, and your tank is empty. Fill it at the pump and put them out; a full tank is enough for two.' },
+        { kind: 'meadow', points: 32, target: 95, why: 'Sparks set the dry grass on fire, and the wind blows towards the tents. Put them out, and wet the grass so that the fire cannot pass.', starts: [[130, F + 40, -190, 0], [-130, F + 40, -150, 0]] },
+        { kind: 'boss', points: 42, target: 155, why: 'Nobody put the campfire out, so it got up and went looking for wood. Wet the woodpile that it runs to, for wet wood makes it shrink.', boss: { kind: 'bonfiend', wait: { at: [HOME.x, F, HOME.z], ry: Math.PI, r: HOME.r, h: 90 } } },
     ],
     toys: [[570, 18, -470], [-560, 18, 480], [-575, 18, -500]].map(([x, y, z]) => [x, F + y, z]),
 };

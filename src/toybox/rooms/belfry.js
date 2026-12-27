@@ -30,14 +30,14 @@ const closest = (list, at) => list.reduce((a, b) => (a && at(a).distanceToSquare
 
 function pigeons(stage, { run }) {
     const tower = towerOf(run), left = () => tower.flocks.filter(f => f.at < 2), gone = () => 3 - left().length; let said = false, bellWait = 0;
-    const latch = trigger({ at: V(LOFT.shutters.latch), r: 54, by: 'both', label: 'latch', onSet() { tower.open(); banner('Fresh air!', 'Now fly close to the pigeons: they flutter to the window, and out'); } }); latch.arm();
+    const latch = trigger({ at: V(LOFT.shutters.latch), r: 54, by: 'both', label: 'latch', onSet() { tower.open(); banner('Fresh air!', 'Now fly close past the pigeons, and they will flutter out of the window.'); } }); latch.arm();
     const bell = trigger({ at: V(LOFT.bell.ring), r: 52, by: 'both', label: 'bell', onSet() { tower.ring(); bellWait = 5; } });
     return {
         step(dt, s) {
             latch.step(dt); bell.step(dt); if (tower.opening && !bell.armed && (bellWait -= s) <= 0) bell.arm();
-            if (!state._playerDown) for (const f of left()) if (!f.flying && f.birds.some(b => b.at.distanceToSquared(plane.position) < SHY ** 2)) { const shut = f.at === 1 && !tower.opening; if (tower.scare(f)) { _playCollectGreen(); if (shut && !said) { said = true; banner('The shutters are closed', 'They cannot get out: open the latch first'); } } }
+            if (!state._playerDown) for (const f of left()) if (!f.flying && f.birds.some(b => b.at.distanceToSquared(plane.position) < SHY ** 2)) { const shut = f.at === 1 && !tower.opening; if (tower.scare(f)) { _playCollectGreen(); if (shut && !said) { said = true; banner('The shutters are closed', 'The pigeons cannot get out. Open the shutters first: fly through the ring at the latch.'); } } }
         },
-        done: () => !left().length, count: () => `${gone()}/3`, note: () => (!tower.opening ? 'Open the shutters: fly through the ring at the latch' : tr`Scare the pigeons out: fly close (flocks left: ${left().length}). The bell scares them all`),
+        done: () => !left().length, count: () => `${gone()}/3`, note: () => (!tower.opening ? 'Open the shutters, so that the pigeons can get out: fly through the ring at the latch.' : tr`Fly close to the pigeons to scare them out of the tower (flocks left: ${left().length}). If you hit the bell, all of them fly up at once.`),
         goal: () => (!tower.opening ? latch.at : closest(left().filter(f => !f.flying), f => f.middle)?.middle ?? V([300, 360, -400])), end() { latch.dispose(); bell.dispose(); },
     };
 }
@@ -49,11 +49,11 @@ function gears(stage, { run }) {
     const put = i => { things[i].place(V(LOFT.arbors[i])); tower.fit(i); heal(20); banner(...FIRST[n]); n++; if (n < 3) birds.push(...Array.from({ length: n }, (_, k) => spawnJackdaw(tower, birds.length + k))); else { tower.turn(720); over = 0.01; } };
     return {
         step(dt, s) {
-            t += s; if (over) { over += s; return; } const was = held(); for (const [i, c] of things.entries()) { if (was >= 0 && was !== i && !c.placed) continue; if (c.step(t)) { banner('Got a gear', 'Into the clockwork with it, under the dial'); break; } }
+            t += s; if (over) { over += s; return; } const was = held(); for (const [i, c] of things.entries()) { if (was >= 0 && was !== i && !c.placed) continue; if (c.step(t)) { banner('Got a gear', 'Take it into the clockwork: fly through the ring under the dial.'); break; } }
             const now = held(); slots.forEach((o, i) => { if (i === now && !o.armed) o.arm(); else if (i !== now && o.armed) o.rest(); }); if (now >= 0) slots[now].step(dt);
         },
-        units: () => birds.filter(u => u.hp > 0), done: () => over > 2.6, count: () => `${n}/3`, note: () => (over ? 'The hands run on to twelve…' : held() >= 0 ? 'Into the clockwork: through the ring under the dial' : [
-            'Three gears are missing: one is on the organ, one over the angel, one in the jackdaws\' nest', 'Fetch the next gear. The pendulums are deadly, their rods are not', 'One more gear. Shoot the jackdaws if they bother you'][n]),
+        units: () => birds.filter(u => u.hp > 0), done: () => over > 2.6, count: () => `${n}/3`, note: () => (over ? 'The hands run on to twelve…' : held() >= 0 ? 'You have the gear. Take it into the clockwork: fly through the ring under the dial.' : [
+            'Find the three missing gears: one is on the organ, one over the angel and one in the jackdaws\' nest.', 'Fetch the next gear. Keep clear of the swinging pendulum weights, for they destroy your plane.', 'Fetch the last gear. If the jackdaws attack you, shoot at them.'][n]),
         goal() { const k = held(); return k >= 0 ? slots[k].at : closest(things.filter(c => !c.placed), c => c.at)?.at ?? V([0, 400, 200]); },
         end() { for (const o of slots) o.dispose(); clear(birds); },
     };
@@ -70,7 +70,7 @@ function dust(stage, { run }) {
                 if (o.k >= 1) { sparkle(o.at, GLINT, 30); playNote([60, 64, 67, 72, 76][5 - left().length - 1] ?? 60); heal(5); }
             }
         },
-        done: () => !left().length, count: () => `${5 - left().length}/5`, note: () => 'Fly close along the dull windows: your slipstream takes the dust off', goal: () => closest(left(), o => o.at)?.at ?? null,
+        done: () => !left().length, count: () => `${5 - left().length}/5`, note: () => 'Fly close along the dusty stained-glass windows. The wind of your plane blows the dust off them.', goal: () => closest(left(), o => o.at)?.at ?? null,
     };
 }
 

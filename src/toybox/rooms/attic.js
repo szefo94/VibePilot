@@ -29,9 +29,9 @@ function fuses(stage, { run }) {
     const room = atticOf(run), spare = cargo(fuse(), V(ATTIC.fuse)); let t = 0;
     const box = trigger({ at: V(ATTIC.fuseRing), r: 44, label: 'fuse box', onSet() { spare.place(V([662, 304, -130])); room.fused = true; room.power(); banner('Power!', 'The cords of the lamps are showing'); } });
     return {
-        step(dt, s) { t += s; if (spare.step(t)) { banner('Got the fuse', 'The fuse box is on the far gable'); box.arm(); } if (spare.held) box.step(dt); else if (box.armed) box.rest(); if (spare.held && !box.armed) box.arm(); },
+        step(dt, s) { t += s; if (spare.step(t)) { banner('Got the fuse', 'Take it to the fuse box on the opposite wall.'); box.arm(); } if (spare.held) box.step(dt); else if (box.armed) box.rest(); if (spare.held && !box.armed) box.arm(); },
         done: () => room.powered, goal: () => (spare.held ? box.at : spare.at), count: () => `${+spare.held}/2`,
-        note: () => (spare.held ? 'Fly it into the box on the far gable' : 'The spare fuse lies on the big trunk'), end() { box.dispose(); },
+        note: () => (spare.held ? 'You have the fuse. Take it to the fuse box on the opposite wall and fly into the box.' : 'Fly to the big trunk and pick up the spare fuse that lies on it.'), end() { box.dispose(); },
     };
 }
 
@@ -49,7 +49,7 @@ function lamps(stage, { run }) {
         },
         units: moths, fight: () => moths().length > 0, done: () => lit() === 3, count: () => `${lit()}/3`,
         goal: () => nearest(moths().length ? moths().map(u => u.group.position) : cords.filter(c => c.armed).map(c => c.at)) ?? cords[0].at,
-        note: () => (moths().length ? tr`The moths smother the light: shoot them (${moths().length} left)` : 'Fly through the next pull cord'), end() { for (const c of cords) c.dispose(); for (const l of room.lamps) l.smother = 0; },
+        note: () => (moths().length ? tr`Moths are smothering the light of the lamp. Shoot them down before it goes out (${moths().length} left).` : 'Fly through the next pull cord to light the lamp.'), end() { for (const c of cords) c.dispose(); for (const l of room.lamps) l.smother = 0; },
     };
 }
 

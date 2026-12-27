@@ -102,16 +102,16 @@ export function spawnBarista(room, { ride, lose }) {
     for (const l of m.legs) knees.push(mount({ parent: l.knee, mesh: valve(), at: [0, 0, 26], name: 'Knee valve', hp: HP.knee, color: '#ff8a3a', radius: 28, labelY: 0, open: () => scene === 'coffee' }));
     m.dress('machine'); for (const k of knees) k.unit.aimUp = 0;
     const fight = phases(() => unit.hp, [
-        { note: () => (scene === 'wake' ? 'It is getting up…' : 'Shoot the glowing valves on his knees'), aim: () => nearest(knees)?.at ?? m.at(0, 90, 0, _v), done: () => alive(knees) === 0 },
-        { title: 'Down he goes. And up again, on six!', sub: 'Three scientists steer him, under glass: crack them', enter() {
+        { note: () => (scene === 'wake' ? 'It is getting up…' : 'Shoot at the glowing valves on the knees of the robot to stop it.'), aim: () => nearest(knees)?.at ?? m.at(0, 90, 0, _v), done: () => alive(knees) === 0 },
+        { title: 'Down he goes. And up again, on six!', sub: 'Three ant scientists steer the robot from behind glass. Shoot at the glass to break it.', enter() {
             crash(3); clearDrops(); playBossRoar(); scene = 'ant'; shape('ant'); m.body.rotation.set(0, 0, 0); stagger = 1.8; back = 200; charge = 7; m.lamps(0x9aff3a); unit.userData.girth = 84;
             for (const x0 of [-92, 0, 92]) glass.push(mount({ parent: m.body, mesh: capsule(), at: [x0, 112, 62], name: 'Scientist', hp: HP.glass, color: '#c8ff5a', radius: 32, labelY: 0 })); for (const c of glass) c.unit.aimUp = 0;
-        }, note: () => (stagger > 0 ? 'He reels back: at him!' : charge < 0.9 && charge > -1 ? 'HE CHARGES: out of his way!' : 'Crack the glass on his front: each throws him back'), aim: () => nearest(glass)?.at ?? g, done: () => alive(glass) === 0 },
-        { title: 'There is somebody inside!', sub: 'The housing is off, and he flies. Into the jet!', floor: 0, open: () => alive(cuffs) === 0, enter() {
+        }, note: () => (stagger > 0 ? 'He reels back: at him!' : charge < 0.9 && charge > -1 ? 'HE CHARGES: out of his way!' : 'Shoot at the glass on the front of the robot. Each one you break throws it back from the castle.'), aim: () => nearest(glass)?.at ?? g, done: () => alive(glass) === 0 },
+        { title: 'There is somebody inside!', sub: 'The robot has lost its housing, and now it flies. You go after it in the jet: shoot its steam cannons off.', floor: 0, open: () => alive(cuffs) === 0, enter() {
             crash(3); clear(ants); clearDrops(); playBossRoar(); scene = 'android'; for (let i = 0; i < 9; i++) { const o = panel(i); o.position.set(g.x + rnd(-90, 90), F + rnd(50, 170), g.z + rnd(-40, 40)); room.scene.add(o); tumble(o, new THREE.Vector3(rnd(-3, 3), rnd(2, 4.4), rnd(-3, 3)), { life: 5, floor: 10 }); }
             shape('droid'); m.body.rotation.set(0, 0, 0); m.body.position.set(0, 0, 0); m.arms.forEach(a => { a.fore.rotation.set(0, 0, 0); }); up = 40; back = 210; unit.userData.girth = 0; unit.aimUp = HOVER + 74; wait = 160;
             for (const a of m.arms) cuffs.push(mount({ parent: a.fore, mesh: cuff(), at: [0, 0, 40], name: 'Steam cannon', hp: HP.arm, color: '#ffb04a', radius: 30, labelY: 0 })); ride(null);
-        }, note: () => (alive(cuffs) ? 'Shoot his steam cannons off at the wrist' : 'The boiler in his chest lies bare: FIRE!'), aim: () => nearest(cuffs)?.at ?? m.core.getWorldPosition(_v) },
+        }, note: () => (alive(cuffs) ? 'Shoot at the steam cannons of the robot, where they join its wrists, until they come off.' : 'The boiler in his chest lies bare: FIRE!'), aim: () => nearest(cuffs)?.at ?? m.core.getWorldPosition(_v) },
     ]);
     const crippled = new Set();
     return {

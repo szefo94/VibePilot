@@ -35,9 +35,9 @@ export function slalom(stream) {
             const g = gates[n]; if (!g || state._playerDown) return; const [l, c] = through(g);
             if (Math.abs(l) < 90) for (const m of g.poles) emit(GLOW, m.position.x, m.position.y + 74, m.position.z, { life: 0.07, s0: 18, s1: 18, color: GOLD, glow: 1, a: 0.8 });
             if (Math.abs(l) > 60) touched = false;
-            if (!touched && g.poles.some(m => Math.hypot(m.position.x - plane.position.x, m.position.z - plane.position.z) < 13)) { touched = true; g.hit = 1; playUi('click'); banner('A pole!', 'That gate does not count: once more'); }
+            if (!touched && g.poles.some(m => Math.hypot(m.position.x - plane.position.x, m.position.z - plane.position.z) < 13)) { touched = true; g.hit = 1; playUi('click'); banner('A pole!', 'You went through it the wrong way, so it does not count. Turn round and try again.'); }
             if (g.was < 0 && l >= 0 && Math.abs(c) < HALF && !touched) { n++; sparkle(g.at, GOLD, 24); _playCollectGreen(); emit(RING, g.at.x, g.at.y, g.at.z, { life: 0.7, s0: 20, s1: 110, color: GOLD, glow: 1 }); if (gates[n] && gates[n].way !== g.way) banner(gates[n].way > 0 ? 'Green: with the current' : 'Red: from below, against the current', ''); if (gates[n]) gates[n].was = through(gates[n])[0]; return; }
-            if (g.was > 0 && l <= 0 && Math.abs(c) < HALF) banner('Wrong way round', g.way > 0 ? 'Green gates are passed with the current' : 'Red gates are passed against the current');
+            if (g.was > 0 && l <= 0 && Math.abs(c) < HALF) banner('Wrong way round', g.way > 0 ? 'Sail through the green gates with the current.' : 'Sail through the red gates against the current.');
             g.was = l;
         },
         units: () => [], done: () => n === gates.length, count: () => `${n}/${gates.length}`, fight: () => false,
@@ -46,7 +46,7 @@ export function slalom(stream) {
             const g = gates[n]; if (!g) return null; const [l, c] = through(g), to = (f, r) => g.at.clone().add(new THREE.Vector3(Math.sin(g.yaw) * f + Math.cos(g.yaw) * r, 0, Math.cos(g.yaw) * f - Math.sin(g.yaw) * r));
             return l > -20 ? to(-110, Math.sign(c || 1) * 105) : Math.abs(c) > 14 - l ? to(-120, 0) : l < -40 ? to(0, 0) : to(50, 0);
         },
-        note: () => (gates[n]?.way > 0 ? 'Between the green poles, with the current' : 'Between the red poles, against the current'),
+        note: () => (gates[n]?.way > 0 ? 'Steer between the two green poles, with the current.' : 'Steer between the two red poles, against the current: go round them and come back up.'),
         end() { for (const g of gates) for (const m of g.poles) scene.remove(m); },
     };
 }
@@ -55,7 +55,7 @@ export function ferry(stream) {
     const [a, b] = [STREAM.ferry.from, STREAM.ferry.to].map(([s, c]) => { const [x, z] = at(s, c); return new THREE.Vector3(x, 0, z); }), snails = Array.from({ length: SNAILS }, (_, i) => { const m = M.snail(i); m.traverse(o => { o.userData.noHit = true; }); scene.add(m); return { i, m, mode: 'waits', k: 1, from: new THREE.Vector3(), spot: new THREE.Vector3() }; }), pads = [a, b].map((p, i) => { const m = M.lily(); m.scale.set(2.4, 2, 2.4); m.traverse(o => { o.userData.noHit = true; }); m.position.copy(p); m.rotation.y = i; scene.add(m); return m; });
     const aboard = () => snails.filter(o => o.mode === 'aboard'), waits = () => snails.filter(o => o.mode === 'waits'), over = () => snails.filter(o => o.mode === 'over').length; let t = 0;
     const move = (o, mode) => { o.mode = mode; o.k = 0; o.from.copy(o.m.position); };
-    const take = trigger({ at: a, r: 62, label: 'snails', onSet() { waits().slice(0, SEATS).forEach(o => move(o, 'aboard')); _playCollectGreen(); banner('All aboard', 'Slowly does it: they are heavier than they look'); } }), land = trigger({ at: b, r: 62, label: 'the other bank', onSet() { aboard().forEach(o => move(o, 'over')); playCritter('duck', 0.5); if (waits().length) banner('Safely across', 'And back for the others'); } });
+    const take = trigger({ at: a, r: 62, label: 'snails', onSet() { waits().slice(0, SEATS).forEach(o => move(o, 'aboard')); _playCollectGreen(); banner('All aboard', 'Slowly does it: they are heavier than they look'); } }), land = trigger({ at: b, r: 62, label: 'the other bank', onSet() { aboard().forEach(o => move(o, 'over')); playCritter('duck', 0.5); if (waits().length) banner('Safely across', 'Now go back and fetch the others.'); } });
     return {
         step(dt, s) {
             t += s; for (const [m, trig] of [[pads[0], take], [pads[1], land]]) { m.position.y = stream.surface(m.position.x, m.position.z) + 1; trig.at.y = m.position.y + 10; }
@@ -64,7 +64,7 @@ export function ferry(stream) {
             if (n && !land.armed) land.arm(); if (!n && land.armed) land.rest(); if (!n && waits().length && !take.armed) take.arm(); if (n && take.armed) take.rest(); take.step(dt); land.step(dt);
             for (const o of snails) { o.k = Math.min(1, o.k + s / 0.7); const aboardAt = aboard().indexOf(o), pad = o.mode === 'over' ? pads[1] : pads[0]; if (aboardAt >= 0) o.spot.set(aboardAt ? 4 : -4, 21, -2).applyQuaternion(plane.quaternion).add(plane.position); else o.spot.set(Math.sin(o.i * 1.6) * 24, 3, Math.cos(o.i * 1.6) * 24).add(pad.position); o.m.position.lerpVectors(o.from, o.spot, o.k).y += Math.sin(o.k * Math.PI) * 34; o.m.scale.setScalar(near(o.m.scale.x, aboardAt >= 0 ? 0.5 : 1.1, s * 1.4)); o.m.rotation.y = aboardAt >= 0 ? Math.atan2(plane.matrixWorld.elements[8], plane.matrixWorld.elements[10]) : o.i * 1.6 + 0.2 * Math.sin(t + o.i); }
         },
-        units: () => [], done: () => over() === SNAILS && snails.every(o => o.k === 1), count: () => `${over()}/${SNAILS}`, fight: () => false, goal: () => (aboard().length ? land.at : take.at), note: () => (aboard().length ? 'Over to the leaf on the other side' : 'The snails wait on the big leaf'),
+        units: () => [], done: () => over() === SNAILS && snails.every(o => o.k === 1), count: () => `${over()}/${SNAILS}`, fight: () => false, goal: () => (aboard().length ? land.at : take.at), note: () => (aboard().length ? 'You have a snail aboard. Take it over to the big leaf on the other side.' : 'The snails wait on the big leaf. Steer up to it to take one.'),
         end() { take.dispose(); land.dispose(); sea.load = 0; },
     };
 }
@@ -80,6 +80,6 @@ export function webs(stream) {
     const away = s => { for (const o of free) { o.t += s; const g = o.group, a = o.t * 1.9, p = plane.position, r = 46 + o.t * 26; g.position.lerp({ x: p.x + Math.sin(a) * r, y: p.y + 40 + o.t * 22, z: p.z + Math.cos(a) * r }, Math.min(1, s * 2)); g.rotation.y = a + Math.PI / 2; o.wings.forEach((m, n) => { m.rotation.z = (n ? 1 : -1) * 0.7 * Math.sin(o.t * 70); }); if (o.t > 9) { scene.remove(g); free.splice(free.indexOf(o), 1); } } };
     return {
         step(dt, s) { for (const u of units) if (u.hp <= 0 && !u.over) { u.over = true; release(u); } away(s); }, linger(dt, s) { away(s); },
-        units: () => units.filter(u => u.hp > 0), done: () => units.every(u => u.over), count: () => tr`${units.filter(u => u.over).length}/${units.length}`, fight: () => true, goal: () => nearest(units.filter(u => u.hp > 0)), note: () => 'Wash the webs away with the water jet', end() { clear(units); },
+        units: () => units.filter(u => u.hp > 0), done: () => units.every(u => u.over), count: () => tr`${units.filter(u => u.over).length}/${units.length}`, fight: () => true, goal: () => nearest(units.filter(u => u.hp > 0)), note: () => 'Hold [fire] and wash the webs away with the jet of water.', end() { clear(units); },
     };
 }

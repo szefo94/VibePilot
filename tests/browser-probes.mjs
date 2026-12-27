@@ -87,7 +87,7 @@ const enterToFly = async page => {
 };
 const startFlight = async (page, how = 'click') => { await page.locator('#start-menu [data-action="start"]')[how](); };
 const worldReady = async page => {
-    await page.evaluate(async () => { window.__world = await import('./src/entities/registry.js'); });
+    await page.evaluate(async () => { window.__world = await import('./src/entities/registry.js'); (await import('./src/game/worldLoad.js')).loadWorld(); }); // (behind the start menu it waits to be asked)
     await page.waitForFunction(() => window.__world.groundUnits.length > 20, null, { timeout: 60000 });
 };
 
@@ -143,6 +143,7 @@ const SETTINGS_AUDIT = [
     { key: 'invertPitch', def: false, to: true, by: 'check', was: -1, now: 1 },                          // sign of the pitch rate after one step with the pitch-up key held
     // No control in the dialog on a desktop page
     { key: 'touchWheels', def: 'pitch,yaw,throttle,roll', to: 'roll,yaw,throttle,pitch', by: 'api' },    // the wheels exist on touch pages only: probes settingsPhone (live), touchTuning (pickers)
+    { key: 'tankAim', def: 'auto', to: 'stick', by: 'api' },                                             // on a phone in the tank: tests/touch-overlay-browser.mjs
     { key: 'hintsSeen', def: 'kbm,touch,pad', to: 'kbm', by: 'hint', was: false, now: false, loaded: true }, // the first-flight hint is showing; after the reload the panel is up for showKeys
     { key: 'screenRenewed', def: false, fresh: true, to: true, by: 'load' },                             // a one-time marker (core/settings.js renewScreen; tests/screen-parts-browser.mjs)
     { key: 'padInvertSeeded', def: false, fresh: true, to: true, by: 'load' },                           // a one-time marker (input.js; probe padInvertCarry)
@@ -5432,6 +5433,41 @@ presses,
         }
         return { samples: counts, pass: true };
     }, { query: '?seed=4242&invulnerable&terrain=old' }), // = TRACE_MAP_SEED, on the ground the fixture was recorded over; no autostart: the world waits for Start until the probe drives it
+    // The start menu builds no world (game/worldLoad.js): Start does, or "Show map", and a map chosen in the menu shows itself.
+    // However long the menu was open and whatever was looked at there, a seed gives the same map.
+    worldWaitsForStart: Object.assign(async page => {
+        const read = () => page.evaluate(async () => {
+            const { baseMarkers, groundUnits, obstacles } = await import('./src/entities/registry.js'), { islets } = await import('./src/world/world.js'), { state } = await import('./src/state.js');
+            const at = ({ position: p }) => `${p.x.toFixed(2)},${p.z.toFixed(2)}`; // of what stands still: one of these pages is flying
+            return { units: groundUnits.length, islets: islets.length, awaiting: state.awaitingStart, map: `${islets.map(i => `${i.x.toFixed(3)},${i.z.toFixed(3)}`).join(';')}|${[...baseMarkers, ...obstacles].map(at).join(';')}`,
+                button: document.querySelector('[data-map="look"]').offsetParent !== null, meta: document.querySelector('.map-meta').textContent, hangar: !document.querySelector('[data-action="hangar"]').disabled, hidden: document.getElementById('start-menu').hidden };
+        });
+        const built = () => page.waitForFunction(() => document.querySelector('[data-map="look"]').hidden, null, { timeout: 60000 });
+        const hangar = () => page.waitForSelector('#start-menu [data-action="hangar"]:not(:disabled)');
+        await hangar();
+        await page.click('#start-menu [data-action="hangar"]');   // makes three.js objects of its own
+        await page.waitForTimeout(500);
+        await page.evaluate(async () => (await import('./src/ui/hangar.js')).closeHangar());
+        const menu = await read();
+        const said = await page.evaluate(() => { const b = document.querySelector('#start-menu [data-action="start"]'); b.click(); b.click(); return b.textContent; });
+        await page.waitForFunction(() => document.getElementById('start-menu').hidden, null, { timeout: 60000 });
+        const flown = await read();
+        await page.goto(page.url().replace(/\?.*$/, '?seed=4242'), { waitUntil: 'load' });
+        await hangar();
+        await page.click('[data-map="look"]');
+        await built();
+        const shown = await read();
+        await Promise.all([page.waitForURL(/seed=4243/), page.click('[data-map="next"]')]);
+        await built();                                            // chosen here: nobody has to ask
+        const next = await read();
+        await page.reload({ waitUntil: 'load' });
+        await hangar(); await page.waitForTimeout(300);
+        const again = await read();                               // only once
+        const waits = m => m.awaiting && m.units === 0 && m.islets === 0 && m.button && m.hangar, short = m => ({ ...m, map: m.map.length });
+        const pass = waits(menu) && menu.meta === '#4242' && said === 'Loading…' && !flown.awaiting && flown.hidden && flown.units > 20
+            && shown.awaiting && shown.map === flown.map && !shown.button && /islands/.test(shown.meta) && next.awaiting && next.units > 20 && next.map !== shown.map && waits(again);
+        return { menu: short(menu), said, flown: short(flown), sameMap: shown.map === flown.map, shown: short(shown), next: short(next), again: short(again), pass };
+    }, { query: '?seed=4242' }),
     // The start menu (ui/startFlow.js), one screen: looking at an entry shows its brief, a click chooses it, another one or
     // Start flies it. A Toybox place is loaded only then, straight into the flight. A room page has only Start.
     startFlow: Object.assign(async page => {

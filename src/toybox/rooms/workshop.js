@@ -26,12 +26,12 @@ let current = null;
 const shopOf = run => (current = run.room.shop ??= createShop(scene));
 
 function charge(stage, { run }) {
-    const shop = shopOf(run), over = V(SHOP.charger, 30), knife = trigger({ at: V(SHOP.knifeRing), r: 44, by: 'both', label: 'switch', onSet() { shop.power(); nuts = spawnNuts(shop, 4, () => over); banner('Power on', 'The battery is charging. Keep the śrubodrons off it'); } }), target = asTarget(knife);
+    const shop = shopOf(run), over = V(SHOP.charger, 30), knife = trigger({ at: V(SHOP.knifeRing), r: 44, by: 'both', label: 'switch', onSet() { shop.power(); nuts = spawnNuts(shop, 4, () => over); banner('Power on', 'The battery is charging. Shoot the śrubodrons that want to undo its leads.'); } }), target = asTarget(knife);
     let nuts = null; knife.arm();
     const alive = () => (nuts ?? []).filter(u => u.hp > 0);
     return {
         step(dt) { knife.step(dt); shop.brake = nuts?.hold() ?? 0; }, units: () => (nuts ? alive() : [target]), fight: () => true, done: () => shop.charge >= 1, count: () => `${Math.floor(shop.charge * 100)}%`,
-        goal: () => (nuts ? nearest(alive()) : knife.at), note: () => (!nuts ? 'Shoot the big switch on the window wall, or fly into it' : alive().length ? tr`Śrubodrons undo the leads: shoot them (${alive().length} left)` : 'Charging undisturbed…'),
+        goal: () => (nuts ? nearest(alive()) : knife.at), note: () => (!nuts ? 'Switch the power on: shoot the big switch on the window wall, or fly into it.' : alive().length ? tr`Śrubodrons are undoing the leads, and the battery does not charge. Shoot them. Left: ${alive().length}.` : 'Charging undisturbed…'),
         end() { knife.dispose(); shop.brake = 0; scatter(alive()); },
     };
 }
@@ -39,7 +39,7 @@ function charge(stage, { run }) {
 const WAVES = [130, 620, 1120]; // how far the train is when three more nuts come for it
 function convoy(stage, { run }) {
     const shop = shopOf(run), nuts = []; let waves = 0; shop.depart();
-    const points = SHOP.signals.map((at, i) => trigger({ at: V(at, 78), r: 40, by: 'shot', label: LINE.points[i].name, onSet() { shop.set(i); banner(tr`${i + 1}. point set`, points.some(p => p.armed) ? 'On to the next signal' : 'The line is clear'); } })), targets = points.map(asTarget);
+    const points = SHOP.signals.map((at, i) => trigger({ at: V(at, 78), r: 40, by: 'shot', label: LINE.points[i].name, onSet() { shop.set(i); banner(tr`${i + 1}. point set`, points.some(p => p.armed) ? 'The train goes on to the next signal.' : 'The line is clear'); } })), targets = points.map(asTarget);
     for (const p of points) p.arm();
     const alive = () => nuts.flat().filter(u => u.hp > 0), next = () => points.findIndex((p, i) => p.armed && LINE.points[i].s > shop.train.d - 200);
     /** The point ahead comes first, when the train is near it or nothing is at the train. */
@@ -52,7 +52,7 @@ function convoy(stage, { run }) {
         },
         units: () => (urgent() ? [urgent()] : alive()), fight: () => true, done: () => shop.train.home, count: () => `${Math.floor(Math.min(1, shop.train.progress) * 100)}%`,
         goal: () => urgent()?.group.position ?? nearest(alive()) ?? shop.train.at,
-        note: () => (shop.train.branch >= 0 ? tr`Wrong track, into the ${LINE.points[shop.train.branch].name}! Set the point: it backs out` : urgent() ? 'Shoot the red signal before the train gets there' : alive().length ? tr`Śrubodrons hold the train up: shoot them (${alive().length} left)` : 'The line is clear'),
+        note: () => (shop.train.branch >= 0 ? tr`The points are wrong, and the train has run into the ${LINE.points[shop.train.branch].name}. Shoot the signal: the train backs out.` : urgent() ? 'The points ahead are set wrong. Shoot the red signal before the train gets there.' : alive().length ? tr`Śrubodrons are holding the train up. Shoot them. Left: ${alive().length}.` : 'The line is clear'),
         end() { for (const p of points) p.dispose(); shop.brake = 0; scatter(alive()); },
     };
 }

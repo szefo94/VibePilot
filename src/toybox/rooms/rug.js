@@ -67,7 +67,7 @@ function pins(stage, { run }) {
     rugOf(run); const need = 16, racks = rackPins([[MAT.x, MAT.z + 20, 0], [-560, -350, -Math.PI / 2], [440, -380, 0.9]], { onStrike() { banner('STRIKE!', 'All six at once'); _playKillConfirm(); heal(10); } });
     const up = () => racks.units.filter(u => u.hp > 0), sink = () => racks.units.length - up().length;
     return {
-        step() {}, units: up, up: 26, fight: () => true, done: () => sink() >= need && racks.calm(), count: () => `${Math.min(sink(), need)}/${need}`, goal: () => nearest(up()), note: () => 'Shell, mortar or the spring: straight through the middle', end: racks.end,
+        step() {}, units: up, up: 26, fight: () => true, done: () => sink() >= need && racks.calm(), count: () => `${Math.min(sink(), need)}/${need}`, goal: () => nearest(up()), note: () => 'Knock the pins down: hit them in the middle with a shell ([fire]), a mortar bomb ([missile]), or by jumping into them ([flares]).', end: racks.end,
     };
 }
 
@@ -79,7 +79,7 @@ function jumps(stage, { run }) {
             t += dt; hoops.forEach((h, i) => { h.material.emissive.setHex(i === n ? 0xffb020 : 0); h.visible = i >= n; h.scale.setScalar(i === n ? 35 + 1.6 * Math.sin(t * 0.12) : 30); });
             if (n < at.length && !state._playerDown && plane.position.distanceToSquared(at[n].v) < 34 ** 2) { sparkle(at[n].v, [1, 0.85, 0.4], 30); _playCollectGreen(); heal(10); n++; }
         },
-        done: () => n >= at.length, goal: () => at[n]?.v ?? null, count: () => `${n}/${at.length}`, note: () => 'Drive up the ruler and let the spring go at its end', end() { for (const h of hoops) { scene.remove(h); h.material.dispose(); } },
+        done: () => n >= at.length, goal: () => at[n]?.v ?? null, count: () => `${n}/${at.length}`, note: () => 'Drive up the ruler at full speed, and press [flares] at its end to jump.', end() { for (const h of hoops) { scene.remove(h); h.material.dispose(); } },
     };
 }
 
@@ -104,7 +104,7 @@ function town(stage, { run }) {
     return {
         step() { if (!playing() && !late) { late = true; units.push(...tanksOf(rug, [['brick', 160, 570], ['scout', -480, 330], ['scout', 480, 90], ['howitzer', -480, 570]])); } },
         units: () => (playing() ? [music, ...awake(units)] : awake(units)), up: 20, fight: () => true, done: () => !playing() && late && units.every(u => u.hp <= 0), count: () => (playing() ? '♪' : `${units.filter(u => u.hp <= 0).length}/${units.length}`),
-        goal: () => (playing() ? _v.copy(box.root.position).setY(F + 60) : nearest(awake(units))), note: () => (playing() ? (units.some(u => u.asleep) ? 'They are being wound up again! Stop the music box: shoot between its plates' : 'Stop the music box on the square: shoot between its plates') : 'The steel plate is only in front: flank it, bank a shell, or drop one on it'),
+        goal: () => (playing() ? _v.copy(box.root.position).setY(F + 60) : nearest(awake(units))), note: () => (playing() ? (units.some(u => u.asleep) ? 'The music box is winding them up again! Stop it: shoot between its steel plates with [fire].' : 'All the tanks have stopped. Now stop the music box on the square: shoot between its steel plates.') : 'Their steel plate is only in front. Drive round them, bank a shell off a wall, or drop a mortar bomb on them with [missile].'),
         end() { rug.wound = false; rid(units); clearDrops(); music.hp = 0; destroyAirUnit(music, { reward: false }); scene.add(box.root); box.root.visible = true; box.plates.visible = box.crank.visible = false; },
     };
 }
@@ -121,12 +121,12 @@ function flags(stage, { run }) {
                 o.up = Math.max(0, Math.min(1, o.up + (mine && !theirs ? s / 4 : theirs && !mine ? -s / 7 : 0))); o.flag.position.set(2, 30 + 70 * o.up, 0); o.flag.rotation.y = 0.5 + Math.sin(t * 0.05 + o.x) * 0.15;
                 const p = o.flag.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getX(i) * 0.16 - t * 0.14) * p.getX(i) * 0.07); p.needsUpdate = true;
                 if (o.up >= 1 && was < 1 && !o.set) { o.set = true; playRebirth(); heal(25); sparkle(V([o.x, 120, o.z]), [1, 0.85, 0.4], 30); const k = poles.filter(q => q.set).length; units.push(...tanksOf(rug, waves[k - 1], prey)); banner(tr`Flag ${k}/3 is up`, k < 3 ? 'They have seen it: here they come' : 'The town is yours'); }
-                if (o.set && o.up <= 0) { o.set = false; banner('A flag is down!', 'Raise it again'); }
+                if (o.set && o.up <= 0) { o.set = false; banner('A flag is down!', 'Drive back to it and stay beside it, to raise it again.'); }
             }
         },
         units: () => awake(units), up: 20, fight: () => false, done: () => poles.every(o => o.set), count: () => `${poles.filter(o => o.set).length}/3`,
         goal: () => { const o = poles.filter(q => !q.set).sort((a, b) => Math.hypot(a.x - plane.position.x, a.z - plane.position.z) - Math.hypot(b.x - plane.position.x, b.z - plane.position.z))[0]; return o ? V([o.x, 60, o.z]) : null; },
-        note: () => { const o = poles.find(q => !q.set && near(q, tank.drive)); return !o ? 'Drive up to a flag and stay by it' : awake(units).some(u => near(o, u.group.position)) ? 'Not while they are here: drive them off' : tr`Up it goes: ${Math.round(o.up * 100)}%`; },
+        note: () => { const o = poles.find(q => !q.set && near(q, tank.drive)); return !o ? 'Drive up to a flag and stay beside it, until it is all the way up.' : awake(units).some(u => near(o, u.group.position)) ? 'The flag does not go up while the enemy is beside it. Drive them off first.' : tr`The flag is going up: ${Math.round(o.up * 100)}%. Stay beside it.`; },
         end() { rid(units); clearDrops(); for (const o of poles) { o.up = 1; o.flag.position.y = 100; } },
     };
 }

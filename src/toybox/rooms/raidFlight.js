@@ -69,7 +69,7 @@ export function journey(raid, i) {
         done: () => flat() < 640 || t > 75, units: alive,
         /** The next stretch of the current, or a moth that is near. */
         goal: () => { const m = nearest(alive()); if (m && m.distanceTo(plane.position) < 200) return m; const { n } = closest(i - 1, plane.position); return spots[i - 1][Math.min(STEPS, n + 8)]; },
-        note: () => (closest(i - 1, plane.position).d < WIDE ? 'The warm wind carries you: stay in it, up the valley' : 'Fly into the current of WARM AIR over the road: it carries you to the next camp'),
+        note: () => (closest(i - 1, plane.position).d < WIDE ? 'The warm wind carries you. Stay in it, up the valley, to the next camp.' : 'Fly into the stream of WARM AIR over the road: it carries you to the next camp.'),
         end() { raid.current.on = -1; clear(units); },
     };
 }

@@ -33,7 +33,7 @@ function steam(stage, { run }) {
     for (const o of spots) o.arm();
     return {
         step(dt) { for (const o of spots) o.step(dt); }, units: () => targets, fight: () => true, done: () => !left().length && k.clear, count: () => `${3 - left().length}/3`,
-        goal: () => nearest(left()), note: () => (left().length ? 'Shoot them: kettle knob, window latch, hood cord. Each takes a third of the steam' : 'It clears…'), end() { for (const o of spots) o.dispose(); },
+        goal: () => nearest(left()), note: () => (left().length ? 'Shoot the knob of the kettle, the latch of the window and the cord of the hood. Each takes away a third of the steam.' : 'It clears…'), end() { for (const o of spots) o.dispose(); },
     };
 }
 
@@ -48,7 +48,7 @@ function soup(stage, { run }) {
     const urgent = () => { const i = next(); return i !== undefined && (time(i) < 14 || !alive().length) ? i : -1; };
     return {
         step(dt) { for (const o of knobs) o.step(dt); }, units: () => (urgent() >= 0 ? [targets[urgent()]] : alive()), fight: () => true, done: () => !left().length && !alive().length, count: () => `${4 - left().length}/4`,
-        goal: () => (urgent() >= 0 ? knobs[urgent()].at : nearest(alive())), note() { const i = next(); return i === undefined ? tr`Pierogi left: ${alive().length}` : time(i) < 6 ? tr`THE ${POTS[i].name.toUpperCase()} POT IS BOILING OVER!` : tr`Next to boil over: the ${POTS[i].name} pot. Shoot its knob`; },
+        goal: () => (urgent() >= 0 ? knobs[urgent()].at : nearest(alive())), note() { const i = next(); return i === undefined ? tr`Shoot the pierogi that fly about the kitchen. Left: ${alive().length}.` : time(i) < 6 ? tr`THE ${POTS[i].name.toUpperCase()} POT IS BOILING OVER! Shoot its knob quickly!` : tr`The ${POTS[i].name} pot will boil over next. Shoot its knob on the front of the stove.`; },
         end() { k.onSpill = null; for (const o of knobs) o.dispose(); for (const u of alive()) { u.hp = 0; destroyAirUnit(u, { reward: false }); } },
     };
 }

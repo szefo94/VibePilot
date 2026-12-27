@@ -49,7 +49,7 @@ export function spawnWheel(fair) {
     const off = c => { // it comes away, and hangs on the rope: heavy
         const holder = new THREE.Group(); eye(c, holder.position); c.off = true; fair.loosen(c); c.group.position.set(0, -EYE - 1, 0); c.group.rotation.set(0, 0, 0); holder.add(c.group); plane.parent.add(holder);
         const o = load(holder, holder.position, { tall: 56 + EYE, heavy: 0.55 }); o.held = true; heli.carrying = o; rope.heavy = 0.55; falling.push(o); const u = fair.riders.get(c.i); if (u) { u.ride = null; fair.riders.delete(c.i); }
-        free(); playGlass(0.5); sparkle(o.at, SHINE, 26); playBossRoar(); banner(left().length ? 'Off it comes!' : 'That was the last one', left().length ? 'Let it go over the grass, and fetch the next' : '');
+        free(); playGlass(0.5); sparkle(o.at, SHINE, 26); playBossRoar(); banner(left().length ? 'Off it comes!' : 'That was the last one', left().length ? 'Press [bomb] to let the gondola go. Any place will do. Then fetch the next one.' : '');
     };
     /** How hard the rotor blows on the wheel: > 0 on the side that comes up, < 0 on the other. */
     const wind = () => { let up = 0, down = 0; if (state._playerDown) return 0; for (let a = -0.7; a < 1.45; a += 0.18) { const c = Math.cos(a), y = hub.y + Math.sin(a) * WHEEL.r; up = Math.max(up, c * heli.wash(_v.set(hub.x + c * WHEEL.r, y, hub.z))); down = Math.max(down, c * heli.wash(_v.set(hub.x - c * WHEEL.r, y, hub.z))); } return up - down; };
@@ -57,19 +57,19 @@ export function spawnWheel(fair) {
     const fight = phases(() => unit.hp, [
         {
             enter() { fair.gear(true); heli.release = release; }, done: () => !left().length, aim: () => (heli.carrying ? _v.copy(plane.position).setY(F) : eye(next(), _v)), trigger: () => (heli.carrying || hook.held || !left().length ? null : { at: eye(next(), new THREE.Vector3()) }),
-            note: () => (heli.carrying ? 'Let the gondola go: it is heavy' : hook.held ? 'HOOKED — PULL! Climb away' : tr`Hook a golden gondola by its red ring: ${left().length} left`),
+            note: () => (heli.carrying ? 'The gondola hangs on your rope and pulls you down. Press [bomb] to let it go, anywhere you like.' : hook.held ? 'HOOKED! Now climb and fly away from the wheel, until the gondola comes off.' : tr`Hang the end of the rope on the red ring on the roof of a golden gondola. Gondolas left: ${left().length}.`),
             step(dt) {
                 const s = dt / TARGET_FPS; bite -= s; spit(dt, 260);
                 if (jerk >= 0) { jerk = Math.min(1, jerk + s / JERK); wheel.turn = from + TAU / WHEEL.cars * ease(jerk); if (jerk === 1) { jerk = -1; rest = REST; _playKeyClick(); } } else if (!hook.held && (rest -= s) <= 0) { jerk = 0; from = wheel.turn; }
-                if (!hook.held && bite <= 0 && !heli.carrying) for (const c of left()) if (jerk < 0 && hook.take(eye(c, _v))) { target = c; banner('Hooked!', 'Now pull: up and away'); break; }
+                if (!hook.held && bite <= 0 && !heli.carrying) for (const c of left()) if (jerk < 0 && hook.take(eye(c, _v))) { target = c; banner('Hooked!', 'Now climb and fly away from the wheel, until the gondola comes off.'); break; }
                 if (!hook.held) { target = null; return; } hook.step(eye(target, _w)); if (!hook.held) { free(); return; }
                 target.lean = hook.pull ? 0.12 * Math.sin(t * 0.9) : 0.03 * Math.sin(t * 0.4); tug = Math.max(0, tug + (hook.pull ? s : -0.3 * s)); if (hook.pull && Math.random() < 0.3 * dt) sparkle(_w, STEEL, 2); if (tug > TUG) off(target);
             },
         },
         {
-            title: 'It has gone wild!', sub: 'Blow it to a stop: hover over the side that comes UP', enter() { free(); heli.carrying?.drop(); fair.gear(false); playBossRoar(); speed = 1; for (const r of rings) r.m.visible = true; },
+            title: 'It has gone wild!', sub: 'The wind of your rotor can brake the wheel. Hover close over the side that comes UP, until it stops.', enter() { free(); heli.carrying?.drop(); fair.gear(false); playBossRoar(); speed = 1; for (const r of rings) r.m.visible = true; },
             aim: () => V([WHEEL.x + 138, WHEEL.y + 192, WHEEL.z]), done: () => speed <= 0.02,
-            note: () => (blow < -0.15 ? 'WRONG SIDE — you are driving it on!' : blow > 0.15 ? tr`That brakes it! ${Math.round((1 - speed) * 100)}% — hold it there` : 'Hover low over the rim, on the side that comes up'),
+            note: () => (blow < -0.15 ? 'WRONG SIDE! Your wind drives the wheel on. Fly over to the side that comes up.' : blow > 0.15 ? tr`The wheel is slowing down: ${Math.round((1 - speed) * 100)}%. Stay right there until it stops.` : 'Hover low over the rim of the wheel, on the side that comes up. The wind of your rotor will brake it.'),
             step(dt) {
                 const s = dt / TARGET_FPS; blow = near(blow, wind(), 0.06 * dt); speed = clamp01(speed - blow * s / BRAKE + (blow < 0.15 && speed < 1 ? 0.03 * s : 0)); wheel.turn += (0.004 + 0.03 * speed) * dt;
                 if (blow > 0.15 && Math.random() < 0.5 * dt) emit(PUFF, plane.position.x + rnd(-24, 24), plane.position.y - 12, plane.position.z + rnd(-24, 24), { vy: -110, life: 0.6, s0: 4, s1: 14, a: 0.3 });
@@ -79,14 +79,14 @@ export function spawnWheel(fair) {
             },
         },
         {
-            title: 'It stands. But it still glows', sub: 'Pull its plug, by the big brass ring on the box', floor: 0, open: () => false, done: () => false, enter() { fair.gear(true); heli.release = release; for (const r of rings) r.m.visible = false; bite = 0; shock = CALM; },
-            aim: () => plug.position, trigger: () => (hook.held ? null : { at: plug.position }), note: () => (over ? 'Quiet at last' : shock < WARN ? (hook.held ? 'RED LAMP — LET GO!' : 'Wait: it sparks') : hook.held ? tr`Pull! ${Math.round(pull * 100)}%` : 'Hook the ring of the plug. When the lamp turns red, let go'),
+            title: 'It stands. But it still glows', sub: 'The wheel still has current. Hook the plug by the big brass ring on the box, and pull it out.', floor: 0, open: () => false, done: () => false, enter() { fair.gear(true); heli.release = release; for (const r of rings) r.m.visible = false; bite = 0; shock = CALM; },
+            aim: () => plug.position, trigger: () => (hook.held ? null : { at: plug.position }), note: () => (over ? 'Quiet at last' : shock < WARN ? (hook.held ? 'RED LAMP! Let go: press [bomb], or you will get a shock.' : 'The plug is sparking. Wait beside it until the red lamp goes out, then hook it again.') : hook.held ? tr`Climb and pull the plug out: ${Math.round(pull * 100)}%. When the lamp turns red, let go.` : 'Hook the plug by its ring and pull. When the lamp turns red, press [bomb] to let go.'),
             step(dt) {
                 const s = dt / TARGET_FPS; if (over) return; bite -= s; spit(dt, 240); wheel.turn += 0.0016 * Math.sin(t * 0.5) * dt;
                 shock -= s; const warn = shock < WARN; lamp.material.color.set(warn && Math.floor(t / 5) % 2 ? 0xff2a1a : 0x401010);
                 if (warn && Math.random() < 0.4 * dt) emit(GLOW, home.x + rnd(-24, 24), home.y - 30 + rnd(-8, 8), home.z + rnd(-20, 20), { vx: rnd(-50, 50), vy: rnd(20, 70), vz: rnd(-50, 50), life: 0.25, s0: 4, s1: 1, color: SPARK, glow: 1 });
-                if (shock <= 0) { shock = CALM + WARN; burst(home, 18, { kind: GLOW, v: 120, color: SPARK, glow: 1, s0: 6, s1: 1, life: 0.35 }); playGlass(0.4); if (hook.held) { damagePlayer(10, plug.position); heli.vel.y += 0.7; free(); bite = 0.7; banner('Shocked!', 'The red lamp says when to let go'); } }
-                if (!hook.held && bite <= 0 && shock > WARN && hook.take(plug.position)) banner('Got the plug', 'Pull! And keep an eye on the lamp');
+                if (shock <= 0) { shock = CALM + WARN; burst(home, 18, { kind: GLOW, v: 120, color: SPARK, glow: 1, s0: 6, s1: 1, life: 0.35 }); playGlass(0.4); if (hook.held) { damagePlayer(10, plug.position); heli.vel.y += 0.7; free(); bite = 0.7; banner('Shocked!', 'When the red lamp lights up, press [bomb] to let go in time.'); } }
+                if (!hook.held && bite <= 0 && shock > WARN && hook.take(plug.position)) banner('Got the plug', 'Climb and pull it out. When the lamp turns red, press [bomb] to let go.');
                 hook.step(plug.position); if (hook.pull) { pull = Math.min(1, pull + s / PLUG); if (Math.random() < 0.2 * dt) sparkle(plug.position, SHINE, 2); } plug.position.y = home.y + 16 * pull; plug.rotation.z = hook.pull ? 0.08 * Math.sin(t * 0.8) : 0;
                 if (pull < 1) return; over = true; free(); lamp.material.color.set(0x401010); playNova(); burst(home, 40, { kind: GLOW, v: 150, color: SPARK, glow: 1, s0: 8, s1: 1 }); sparkle(plug.position, SHINE, 40); fair.unplugged = { v: new THREE.Vector3(1.1, 1.6, 0.9) };
             },

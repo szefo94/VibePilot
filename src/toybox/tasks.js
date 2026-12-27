@@ -77,7 +77,7 @@ function knock({ what = 'can', stacks }) {
     return {
         step(dt) { for (const o of things) if (!o.gone && (o.unit.hp <= 0 || o.on.some(b => b.gone))) { topple(o); break; } fall(dt); },
         linger: fall, units: () => left().map(o => o.unit), fight: () => true, done: () => !left().length, goal: () => nearest(left())?.at ?? null,
-        count: () => `${things.length - left().length}/${things.length}`, note: () => 'Hit the bottom row, and the rest comes down by itself',
+        count: () => `${things.length - left().length}/${things.length}`, note: () => 'Shoot at the bottom row: when it falls, everything above it comes down as well.',
     };
 }
 
@@ -94,7 +94,7 @@ function chase({ what = 'mouse', path, need = 4, speed = 0.45 }) {
             if (pace > speed * 1.2 && Math.random() < 0.3 * dt) emit(PUFF, body.position.x, body.position.y + 4, body.position.z, { vy: 8, life: 0.6, s0: 3, s1: 11, a: 0.35 });
             ring.at.copy(body.position).y += h + 22; if (!ring.armed && n < need && (rest -= dt) <= 0) ring.arm(); ring.step(dt);
         },
-        done: () => n >= need, goal: () => ring.at, count: () => `${n}/${need}`, note: () => (bolt > 0 ? 'It bolts! Cut it off at the next corner' : 'Fly through the key on its back: each time it runs down a little'), end() { ring.dispose(); },
+        done: () => n >= need, goal: () => ring.at, count: () => `${n}/${need}`, note: () => (bolt > 0 ? 'It is running away! Do not follow it, but cut the corner and meet it.' : 'Catch up with it and fly through the key on its back. Each time its spring runs down a little.'), end() { ring.dispose(); },
     };
 }
 
@@ -118,7 +118,7 @@ function bombs({ what = 'bucket', at, r = 46 }) {
             for (const c of cups) if (c.hit && c.t < 1) { c.t = Math.min(1, c.t + dt / 40); c.mesh.rotation.z = Math.sin(c.t * 18) * 0.18 * (1 - c.t); }
         },
         done: () => !left().length, goal: () => { const c = nearest(left()); return c ? _f.copy(c.at).setY(c.at.y + 95) : null; }, count: () => `${cups.length - left().length}/${cups.length}`, aimed: () => on,
-        note: () => (state.bombAmmo ? on ? 'NOW: drop it!' : 'Bombs only. The yellow ring shows where one would land: green is right' : 'New bombs are on the way: turn round for the next run'),
+        note: () => (state.bombAmmo ? on ? 'NOW press [bomb] to drop it!' : 'Drop bombs, bullets do nothing here. The yellow ring shows where a bomb would land: press [bomb] when the ring turns green.' : 'You have no bombs left, but new ones are on the way. Turn round and fly over the target again.'),
         end() { for (const c of cups) scene.remove(c.mesh); scene.remove(mark); mark.geometry.dispose(); mark.material.dispose(); },
     };
 }
@@ -144,7 +144,7 @@ function guard({ what = 'ant', name = 'Ant', prize = 'cake', at, from, waves = [
         step(dt, s) { t += s; if (wave < waves.length && !alive().length && (wait -= s) <= 0) { come(waves[wave++]); wait = 1.2; if (wave > 1) banner(tr`Wave ${wave} of ${waves.length}`, 'More of them have smelled it'); } },
         units: alive, up: 12, fight: () => true, done: () => wave === waves.length && !alive().length, count: () => `${wave}/${waves.length}`,
         goal: () => { let best = null; for (const u of alive()) if (!best || u.group.position.distanceToSquared(home) < best.distanceToSquared(home)) best = u.group.position; return best ? _f.copy(best).setY(best.y + 12) : _f.copy(home).setY(home.y + 60); },
-        note: () => tr`Keep them off it, the nearest first (${alive().length} left)`, end() { crew.forEach(shut); scene.remove(mesh); },
+        note: () => tr`Shoot at the thieves before they get to the cake, the nearest first (${alive().length} left).`, end() { crew.forEach(shut); scene.remove(mesh); },
     };
 }
 
@@ -168,7 +168,7 @@ function flames({ what, at, relight = 24, r = 44 }, lit) {
             }
         },
         done: () => !open().length, goal: () => nearest(open())?.at ?? null, count: () => `${all.length - open().length}/${all.length}`,
-        note: () => { const s = first(); return s === Infinity ? lit ? 'Fly close past the flames: all have to be out at the same time' : 'Fly close past the wicks: all have to burn at the same time' : tr`The first one is back in ${Math.max(0, Math.ceil(s))} s`; },
+        note: () => { const s = first(); return s === Infinity ? lit ? 'Fly close past the flames to blow them out. The mission goes on when all of them are out at the same time.' : 'Fly close past the lanterns to light them. The mission goes on when all of them burn at the same time.' : tr`Hurry with the rest: the first one is back in ${Math.max(0, Math.ceil(s))} s.`; },
     };
 }
 
@@ -186,7 +186,7 @@ function catching({ what = 'star', at, need = 5, fall = 0.33, low = groundLevel 
             }
         },
         done: () => got >= need, goal: () => { const o = things.reduce((a, b) => (a && a.at.distanceTo(plane.position) - a.at.y < b.at.distanceTo(plane.position) - b.at.y ? a : b), null); return o ? _f.copy(o.at).setY(o.at.y - Math.min(60, fall * o.at.distanceTo(plane.position) / 0.7)) : _f.set(...at[next % at.length]).setY(at[0][1] - 90); },
-        count: () => `${got}/${need}`, note: () => 'Fly into them before they touch the ground', end() { [...things].forEach(gone); },
+        count: () => `${got}/${need}`, note: () => 'Fly into the falling things and catch them before they touch the ground.', end() { [...things].forEach(gone); },
     };
 }
 
@@ -205,7 +205,7 @@ function seek({ what = 'mouse', at, need = 3 }) {
             done1(hidden[n].at); playRebirth(); scene.remove(hidden[n].mesh); n++; t = 0; if (n < hidden.length) { scene.add(hidden[n].mesh); was = dist(); banner(tr`Found: ${n} of ${hidden.length}`, 'And the next one hides already'); }
         },
         quiet: () => t < HELP_S, done: () => n >= hidden.length, goal: () => hidden[Math.min(n, hidden.length - 1)].at, count: () => `${n}/${hidden.length}`,
-        note() { if (n >= hidden.length) return ''; const d = dist(); return d < 110 ? 'HOT! It is right here' : t >= HELP_S ? 'The arrow helps you now' : d < 230 ? trend > 0 ? 'Warm, and getting warmer' : 'Warm, but getting colder' : trend > 0 ? 'Cold, but getting warmer' : 'Cold, and getting colder'; },
+        note() { if (n >= hidden.length) return ''; const d = dist(); return d < 110 ? 'Hot! It is right here, look round carefully.' : t >= HELP_S ? 'The toy is near. Swim where the arrow points.' : d < 230 ? trend > 0 ? 'Warm, and getting warmer: you are flying the right way.' : 'Warm, but getting colder: you have just passed it, so turn back.' : trend > 0 ? 'Cold, but getting warmer: go on this way.' : 'Cold, and getting colder: turn round and look somewhere else.'; },
         end() { for (const o of hidden) scene.remove(o.mesh); },
     };
 }
@@ -225,7 +225,7 @@ function water({ at, secs = 2.2, r = 88, high = 210 }) {
             if (o.k === 1) done1(_v.copy(o.at).setY(o.at.y + 70));
         },
         done: () => !left().length, goal: () => { const o = nearest(left()); return o ? _f.copy(o.at).setY(o.at.y + 115) : null; }, count: () => `${pots.length - left().length}/${pots.length}`,
-        note: () => (wet ? 'It grows: stay over it' : up ? 'Too high: the water does not reach the pot' : 'You carry the watering can: fly over the pots, low and slowly'),
+        note: () => (wet ? 'The flower is growing. Stay over the pot until it is in full bloom.' : up ? 'You are too high, and the water does not reach the pot. Fly lower.' : 'You carry a watering can. Fly low and slowly over each pot to water the flower.'),
     };
 }
 

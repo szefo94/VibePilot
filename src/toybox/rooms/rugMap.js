@@ -77,18 +77,18 @@ export const RUG_MAP = {
     sky: { fogDensity: 0.00012, horizon: 0xf0dfc4, background: 0xf0dfc4, light: { ambient: 0.28, hemi: [0xfff6e6, 0x9a8468, 0.62], sun: [0xffe2b0, 1.0], sunDir: [-0.58, 0.68, -0.3] } },
     starts: [[0, 20, -440, 0], [-300, 20, -300, 0.6], [420, 20, -380, -0.6], [-480, 20, 90, 1.57], [480, 20, 90, -1.57], [0, 20, 330, 3.14]].map(([x, y, z, a]) => [x, F + y, z, a]),
     stages: [
-        { kind: 'dominoes', points: 22, target: 50, why: 'Two rows of dominoes and a clothes peg hold the atlas up' },
+        { kind: 'dominoes', points: 22, target: 50, why: 'Two rows of dominoes and a clothes peg hold the atlas up, which is to be your bridge. Knock them over with shells, and it falls.' },
         { extra: [
-            { id: 'pins', step: 'Bowl them over', kind: 'pins', points: 14, target: 35, why: 'Three racks of six: sixteen will do' },
-            { id: 'jumps', step: 'Jump the rulers', kind: 'jumps', points: 14, target: 45, why: 'Up the ramp, and spring at the top' },
+            { id: 'pins', step: 'Bowl them over', kind: 'pins', points: 14, target: 35, why: 'Three racks of six pins stand on the rug. Knock over sixteen of the eighteen.' },
+            { id: 'jumps', step: 'Jump the rulers', kind: 'jumps', points: 14, target: 45, why: 'Drive up each ramp at full speed, and at the top jump with the spring, to get across.' },
         ], n: 1 },
         { from: [
-            { id: 'town', step: 'Take the town back', kind: 'town', points: 38, target: 90, why: 'As long as the music box plays, every tank you stop is wound up again' },
-            { id: 'flags', step: 'Raise the three flags', kind: 'flags', points: 38, target: 80, why: 'Stand by a flag until it is up. They will try to pull it down' },
+            { id: 'town', step: 'Take the town back', kind: 'town', points: 38, target: 90, why: 'As long as the music box plays, every tank you stop is wound up again. Stop the tanks, and then the music box on the square.' },
+            { id: 'flags', step: 'Raise the three flags', kind: 'flags', points: 38, target: 80, why: 'Raise three flags: stand by each until it is all the way up. The enemy will try to pull them down, so drive him off.' },
         ] },
         { from: [
-            { id: 'crusher', step: 'Turn the Crusher over', kind: 'boss', points: 40, target: 100, why: 'He sees nothing but you. Stand in front of something hard', boss: { kind: 'crusher', wait: { at: [PARKED[0], F, PARKED[1]], r: 48, h: 60 } } },
-            { id: 'nutcracker', step: 'Crack the Nutcracker', kind: 'boss', points: 40, target: 100, why: 'His drum stops everything from the front', boss: { kind: 'nutcracker', wait: { at: [0, F, 655], ry: Math.PI, r: 30, h: 180, to: [0, F, 110], hop: 120 } } },
+            { id: 'crusher', step: 'Turn the Crusher over', kind: 'boss', points: 40, target: 100, why: 'The Crusher sees nothing but you. Stand in front of something hard and get out of the way when he charges.', boss: { kind: 'crusher', wait: { at: [PARKED[0], F, PARKED[1]], r: 48, h: 60 } } },
+            { id: 'nutcracker', step: 'Crack the Nutcracker', kind: 'boss', points: 40, target: 100, why: 'The Nutcracker\'s drum stops everything from the front. Shoot the key in his back: make him turn round first.', boss: { kind: 'nutcracker', wait: { at: [0, F, 655], ry: Math.PI, r: 30, h: 180, to: [0, F, 110], hop: 120 } } },
         ] },
     ],
     toys: [[PILE.x, PILE.h + 18, PILE.z], [600, 18, -64], [-60, 20, -650]].map(([x, y, z]) => [x, F + y, z]),

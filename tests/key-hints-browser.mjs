@@ -30,6 +30,8 @@ const all = await page.evaluate(async () => {
     return out;
 });
 check('every vehicle is here', all.length >= 17, all.map(v => v.id));
+const named = await page.evaluate(async () => { const { withKeys, boundKey } = await import('/src/controls/keyNames.js'); return { told: withKeys('Press [missile], then [fire]. [Not this]'), want: `Press [${boundKey('missile')}], then [${boundKey('fire')}]. [Not this]`, plain: withKeys('No key here'), none: withKeys(undefined) }; });
+check('an instruction names the key that is bound', named.told === named.want && !/\[(missile|fire|—)\]/.test(named.told) && named.plain === 'No key here' && named.none === undefined, named);
 const ACTION = { shoot: 'fire', missile: 'missile', bomb: 'bomb', flare: 'flares' }, BY_STAGE = { heli: ['bomb'], tractor: ['fire'], combine: ['fire'], loader: ['fire'] }; // these rows come and go with what the stage has for them
 for (const v of all) {
     const has = a => v.rows.some(r => r[0].split(' ').includes(a)), missing = v.labels.map(l => ACTION[l]).filter(a => !has(a) && !BY_STAGE[v.id]?.includes(a));

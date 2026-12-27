@@ -34,9 +34,9 @@ export const BATHROOM = {
     starts: [[0, 330, -480, 0], [-420, 380, -120, 1.2], [430, 420, -330, -0.7]].map(([x, y, z, a]) => [x, F + y, z, a]),
     stages: [
         { extra: POOLS.bathroom },
-        { kind: 'taps', points: 20, target: 45, why: 'The pirates are stranded: they fight when they float. Shoot the wheels' },
-        { kind: 'fleet', points: 40, target: 70, why: 'They hide in the foam. The shower lever rinses it off' },
-        { kind: 'boss', points: 40, target: 100, why: 'Rubber throws bullets back: her guns first', boss: { kind: 'duck' } },
+        { kind: 'taps', points: 20, target: 45, why: 'The toy pirates are stranded in the dry tub, and only fight when they float. Shoot at the wheels of the taps to let water in.' },
+        { kind: 'fleet', points: 40, target: 70, why: 'Sink the whole pirate fleet. When the ships hide in the foam, shoot at the shower lever to rinse it off.' },
+        { kind: 'boss', points: 40, target: 100, why: 'Admiral Quack is a rubber duck, and rubber throws bullets back. Shoot at the guns on the deck first.', boss: { kind: 'duck' } },
     ],
     fightFrom: 330, // the scripted pilot of the tests keeps above the tub's rim: from lower down it hides what is in it
     toys: [[250, 124, -452], [590, 604, -150], [520, 110, -228]].map(([x, y, z]) => [x, F + y, z]),

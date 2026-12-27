@@ -43,15 +43,15 @@ function call(stage, { run }) {
         },
         units: () => targets.filter(o => o.hp && (idle < HINT || o === targets[TUNES[round][at]])), fight: () => idle >= HINT, done: () => over > 1.6, count: () => `${Math.min(8, [0, 3, 8][round] + (over ? 0 : at))}/8`,
         goal: () => (!over && idle >= HINT ? hits[TUNES[round][at]].at : before),
-        note: () => (over ? 'They are coming…' : show < TUNES[round].length ? 'Listen, and watch the colours' : tr`Your turn: play the ${TUNES[round].length} notes in the same order`),
+        note: () => (over ? 'Your tune has been heard. Something is coming down from the sky…' : show < TUNES[round].length ? 'Listen to the star and remember in which order its colours light up.' : tr`Now it is your turn. Hit the bottles in the same order of colours. Notes to play: ${TUNES[round].length}.`),
         end() { for (const o of hits) o.dispose(); },
     };
 }
 
 const WAVES = [
-    { title: 'Flying saucers!', sub: 'Real ones, with teacups. They are after the cows: shoot who lifts one, and it falls back on the blanket' },
-    { title: 'Under glass', sub: 'No shot gets through their covers. But they cannot stand water: turn on the tap of the sprinkler' },
-    { title: 'The harvester', sub: 'A teapot. China is hard: the burner under its belly is not. Its beam pulls at you, too' },
+    { title: 'Flying saucers!', sub: 'These saucers are real, and they are after the cows. Shoot whoever lifts one, and the cow falls back on the blanket.' },
+    { title: 'Under glass', sub: 'No shot gets through their glass covers. But they cannot stand water: turn on the tap of the sprinkler by the pool.' },
+    { title: 'The harvester', sub: 'A teapot has flown in. Its china stops your shots, so hit the burner under its belly. Mind its beam, it pulls at you, too.' },
 ];
 function herd(stage, { run }) {
     const garden = gardenOf(run); let n = -1, pause = 0.6, units = []; const alive = () => units.filter(u => u.hp > 0);
@@ -66,7 +66,7 @@ function herd(stage, { run }) {
         },
         units: () => (tap.armed ? [target] : alive().filter(u => u.bare !== false || garden.raining)), up: 14, fight: () => true, done: () => n === 2 && !alive().length, count: () => tr`cows: ${safe()}/6`,
         goal: () => (tap.armed ? tap.at : nearest(alive()) ?? garden.cows[2].home),
-        note: () => (tap.armed ? 'THE TAP by the pool: shoot it or fly into it' : n === 1 && garden.raining ? 'They are wet: the covers are off. FIRE!' : n === 2 ? 'Shoot the burner under the teapot, from below' : garden.cows.some(c => c.state === 'lift') ? 'A cow is going up: shoot who lifts it!' : tr`Teacups: ${alive().length}`),
+        note: () => (tap.armed ? 'Turn on THE TAP by the pool: shoot it or fly into it.' : n === 1 && garden.raining ? 'They are wet: the covers are off. FIRE!' : n === 2 ? 'Fly under the teapot and shoot the burner at the bottom of it.' : garden.cows.some(c => c.state === 'lift') ? 'A cow is going up in a beam. Shoot whoever lifts it, and it will fall back!' : tr`Shoot down the saucers with the teacups. Left: ${alive().length}.`),
         end() { tap.dispose(); for (const u of units) { u.drop?.(); if (u.end && !u.over) u.end(); } clear(units); garden.beams.length = 0; },
     };
 }

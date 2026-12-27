@@ -2,6 +2,28 @@
 
 ## [Unreleased]
 
+### Toybox: The desert in a sandstorm
+- **A new place** (`?toybox=desert`, `src/toybox/rooms/desert*.js`), the third for the wind-up tank: four toy tanks go north through a valley of sand in which nobody sees farther than a few lengths. Three of them are friends, Cap, Thimble and Screw, who keep formation, shoot, and talk over the radio. One whose spring has run down is wound up again by driving up to it.
+- **You see lamps before you see tanks:** green ones are friends, red ones are not, and a muzzle glows before it fires. The radar and the snapping sight reach no farther than the eye (`field.sight` in `src/player/vehicles/tank.js`; other places are as they were). Nor does the snapping aim on a phone.
+- **The march:** from lamp post to lamp post, through three ambushes. **The well:** five waves, each announced by a flare over the side it comes from, the last from two sides. The well can be lost, and only that stage starts again. **The raid:** four stacks of barrels among sleeping guards and two searchlights. The first shot, or the light, wakes them all and brings the friends.
+- **The Fennec**, a command tank with the ears of a desert fox, in three phases: he fires at the place a shot was heard from; deaf, he turns the wind up, and one goes from rock to rock to the switch; then the storm settles, there is a workshop round the desert, and his engine is at the back.
+- In the story it is a side place under the workshop's shelves, on the way to the kitchen. A song of its own (`src/audio/sandstormSong.js`), Polish texts in `src/lang/plDesert.js`, short ones for children, and the co-pilot knows the way (`src/toybox/hints/desert.js`). `npm run test:toybox-desert`.
+
+### The helicopter: a closed hull, a cabin and a pilot
+- **From behind one looked at the inside of the hull**: its faces and the canopy's were wound the wrong way round. It is a closed skin of painted panels now (`src/player/vehicles/heliModel.js`), with see-through windows.
+- Behind the glass there is a lined cabin with seats, dials and a stick, and a pilot in an orange suit. Size, collisions and handling are as they were.
+
+### The menu opens without a world behind it
+- **Nothing is built until you choose.** The start menu used to build the islands of a random seed at once, also when it stood on the Toybox tab, where another place is another page and they were thrown away. Now Start builds what is flown (`src/game/worldLoad.js`), and says "Loading…" while it does.
+- **The map preview** on the Islands tab has a button, "Show map". A map chosen in the menu (◀ ▶, a new one, a typed seed) shows itself.
+- The same seed is still the same map, however long the menu was open: the seeded numbers wait too (`holdSeed` in `src/core/offSeed.js`).
+- A page already in the air (`?autostart`) and multiplayer pages build at once, as before.
+
+### The gryphon rider has in his hands what he uses
+- **Crossbow, hammer or barrel:** the rider holds the weapon that was used last: the crossbow at his shoulder, a hammer held up at his side, a barrel over his head. With no hammers or barrels left he goes back to the crossbow. All three are larger and held clear of his back, where the player looks from.
+- **Bolts one can see:** a large bolt with a blue streak and a short blue trail, in place of a thin pale line. Damage, speed and rate of fire are the same.
+- For other craft: `shot.fly(b, age)` in `src/player/craft.js` hangs a thing on a round in the air, or draws its trail.
+
 ### A cone over the goal
 - **What you are to go for has a cone over it** (`src/effects/targetCone.js`): bright yellow, see-through, point down, rising and sinking. On every Toybox map it stands over the same goal as the small pointer, on the Islands over the objective (a base, or the quest's target). It stays readable from far away, shines faintly through walls and furniture, and fades when you are right beside it. With reduced motion it stands still.
 

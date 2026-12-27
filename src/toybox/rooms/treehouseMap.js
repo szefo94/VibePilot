@@ -34,10 +34,10 @@ export const TREEHOUSE = {
     sky: { fogDensity: 0.0001, horizon: 0xf7c88c, background: 0xf7c88c, light: { ambient: 0.26, hemi: [0xfff0d8, 0x7a7268, 0.62], sun: [0xffcf98, 0.9], sunDir: [-0.7, 0.42, 0.24] } },
     starts: [[-60, 420, -440, -0.2], [-430, 440, -160, 0.7], [380, 420, -330, -1.1]].map(([x, y, z, a]) => [x, F + y, z, a]),
     stages: [
-        { kind: 'ladder', points: 25, target: 60, why: 'The ants climb the rope ladder. Wind it up: three turns of the crank' },
+        { kind: 'ladder', points: 25, target: 60, why: 'The ants climb up the rope ladder. Wind it up: shoot the crank of the winch, or fly through it, three times.' },
         { extra: POOLS.treehouse },
-        { kind: 'waves', points: 35, target: 85, why: 'Ring the bell: a shutter opens, and what is behind it comes in' },
-        { kind: 'boss', points: 40, target: 95, why: 'She has three treasures of yours. What you put back on the shelf helps you', boss: { kind: 'magpie' } },
+        { kind: 'waves', points: 35, target: 85, why: 'Ring the bell, and a shutter opens. Shoot down whatever flies in through it. There are three waves.' },
+        { kind: 'boss', points: 40, target: 95, why: 'The magpie has stolen three of your treasures. Shoot at her until she drops one, and take it to the shelf: there it will help you.', boss: { kind: 'magpie' } },
     ],
     fightFrom: 300, // the scripted pilot of the tests keeps to the upper half of the room
     toys: [[330, 545, 250], [-250, 60, 100], [470, 160, -350]].map(([x, y, z]) => [x, F + y, z]),

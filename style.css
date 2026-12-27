@@ -880,6 +880,10 @@ body:has(#settings-dialog:not([hidden])) #paused { visibility: hidden; }
 .map-pick { display: flex; gap: 14px; align-items: center; justify-content: center; margin: 12px auto 4px; padding: 10px 12px; max-width: 460px; border: 1px solid var(--hud-border, rgba(0,255,120,0.35)); border-radius: 8px; background: rgba(0, 20, 12, 0.55); }
 .map-pick[hidden] { display: none; }
 .map-preview { width: 132px; height: 132px; border-radius: 50%; border: 2px solid var(--hud-border-bright, #2f8); box-shadow: 0 0 10px rgba(0, 255, 120, 0.25); flex: none; }
+.map-view { position: relative; flex: none; line-height: 0; }
+.map-view button { position: absolute; inset: 0; border: 0; border-radius: 50%; font: 13px 'Share Tech Mono', 'Courier New', monospace; line-height: 1.3; color: var(--hud-primary); background: rgba(0, 30, 16, 0.9); cursor: pointer; }
+.map-view button[hidden] { display: none; }
+.map-view button:hover, .map-view button:focus-visible { background: rgba(0, 70, 40, 0.9); outline: 2px solid var(--hud-amber); outline-offset: 1px; }
 .map-info { text-align: left; min-width: 0; }
 .map-kicker { font-size: 10px; letter-spacing: 0.2em; opacity: 0.7; text-transform: uppercase; }
 .map-name { font: bold 18px 'Orbitron', 'Share Tech Mono', sans-serif; color: var(--hud-amber, #ffb000); }
@@ -985,6 +989,13 @@ body:has(#settings-dialog:not([hidden])) #paused { visibility: hidden; }
 /* Phones held sideways: short cards, no hint lines */
 @media (max-height: 500px) { .mode-list > .mode-card { flex-basis: 180px; } .entry-list > .mode-card { flex-basis: 150px; padding: 6px 8px; } .mode-title { font-size: 13px; } .mode-hint { display: none; } }
 #objective.quest { border-color: rgba(255, 210, 58, 0.55); box-shadow: 0 0 14px rgba(255, 170, 0, 0.25); }
+/* The goal is a whole sentence: it has a line of its own, under the title and the distance, and leaves the talking head its corner */
+#objective.quest:where(:not([hidden])) { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 0.6em; white-space: normal; width: max-content; max-width: 30vw; box-sizing: border-box; }
+#objective.quest :is(#objective-kicker, #objective-units, #objective-bar, .objective-progress) { flex-basis: 100%; }
+#objective.quest #objective-kicker { order: -1; }
+#objective.quest #objective-units { order: 1; text-wrap: balance; }
+#objective.quest :is(#objective-bar, .objective-progress) { order: 2; }
+#objective.quest .obj-sep { display: none; }
 #objective.quest #objective-kicker { display: block; font-size: 10px; letter-spacing: 0.16em; color: #ffd23a; text-transform: uppercase; margin-bottom: 2px; }
 #objective.quest #objective-name { color: #fff2b0; font-weight: bold; }
 #objective.quest #objective-bar { display: block; height: 3px; margin: 4px 0 2px; background: rgba(255, 210, 58, 0.18); }
@@ -1161,13 +1172,13 @@ button[data-empty] .tc-rounds { color: #ffb02e; }
 #touch-controls .tc-system button { width: 44px; height: 44px; border-radius: 10px; font-size: 16px; border-color: rgba(255, 255, 255, 0.35); }
 #touch-controls .tc-system [data-activate="tilt"] { width: 58px; font-size: 12px; }
 #touch-controls .tc-system [aria-pressed="true"] { color: var(--ink); border-color: var(--ink); }
-#touch-controls[data-vehicle] [data-tap="laser"], #touch-controls[data-vehicle] .tc-system .tc-level { display: none; }
+#touch-controls:not([data-vehicle="tank"]) [data-tap="aim"], #touch-controls[data-vehicle] [data-tap="laser"], #touch-controls[data-vehicle] .tc-system .tc-level { display: none; }
 @media (max-width: 700px) { .tc-system [data-tap="daynight"] { display: none; } } /* a small phone: the top centre needs the room (Settings has it too) */
 /* Presets (ui/touch.js applyPreset). Tilt: the phone steers, so no wheels. Hybrid: the right wheel shrinks to a small stick
    (yaw, throttle). The helicopter's right stick is in between. The TILT toggle belongs to the Pro wheels */
 .tc-wheel.tc-small { width: calc(110px * var(--tc-scale, 1)); height: calc(110px * var(--tc-scale, 1)); }
 .tc-small .tc-knob { width: calc(46px * var(--tc-scale, 1)); height: calc(46px * var(--tc-scale, 1)); margin: calc(-23px * var(--tc-scale, 1)) 0 0 calc(-23px * var(--tc-scale, 1)); }
-#touch-controls[data-vehicle="heli"] .tc-right { width: calc(132px * var(--tc-scale, 1)); height: calc(132px * var(--tc-scale, 1)); }
+#touch-controls[data-vehicle="heli"] .tc-right, #touch-controls[data-aim-stick] .tc-right { width: calc(132px * var(--tc-scale, 1)); height: calc(132px * var(--tc-scale, 1)); }
 #touch-controls[data-vehicle="hovercraft"] .tc-right { width: calc(120px * var(--tc-scale, 1)); height: calc(120px * var(--tc-scale, 1)); }
 #touch-controls:not([data-preset="pro"]) [data-activate="tilt"] { display: none; }
 /* Menus own the screen; the overlay only shows while flying */
@@ -1208,6 +1219,8 @@ body.touch #objective { bottom: auto; top: max(4px, env(safe-area-inset-top)); f
 /* Compact objective (phones): arrow, name, distance; tap to expand */
 body.touch #objective.compact { padding: 3px 10px; font-size: 9px; }
 body.touch #objective.compact .objective-label, body.touch #objective.compact #objective-units, body.touch #objective.compact .obj-sep, body.touch #objective.compact .objective-progress { display: none; }
+body.touch #objective.quest { max-width: max(30vw, calc(100vw - 2 * (222px + env(safe-area-inset-right, 0px)))); }
+body.touch #objective.quest.compact #objective-units { display: inline; } /* the title alone does not say what to do */
 body.touch #objective.compact #objective-name { max-width: 30vw; overflow: hidden; text-overflow: ellipsis; display: inline-block; vertical-align: bottom; }
 body.touch #rival-panel { top: calc(max(8px, env(safe-area-inset-top)) + 52px); font-size: 10px; min-width: 0; }
 /* Rotate prompt (ui/phoneGuard.js): a layer of its own above every menu, the chooser and the splash, so a phone held
@@ -1329,7 +1342,7 @@ body.touch #parasite-warning { white-space: normal; width: min(420px, 60vw); tex
 #quest-banner[hidden] { display: none; }
 #quest-banner .qb-kicker { font-size: 13px; letter-spacing: 0.35em; color: #ffd23a; }
 #quest-banner .qb-name { font: 900 clamp(20px, 4vw, 34px) 'Orbitron', 'Share Tech Mono', sans-serif; color: #fff2b0; text-shadow: 0 0 12px #ffaa00, 0 2px 0 #000; }
-#quest-banner .qb-line { font-size: 14px; letter-spacing: 0.15em; color: #fff; text-shadow: 0 0 6px #000; }
+#quest-banner .qb-line { max-width: min(640px, 56vw); margin: 0 auto; white-space: normal; text-wrap: balance; font-size: 14px; letter-spacing: 0.08em; color: #fff; text-shadow: 0 0 6px #000; }
 #quest-banner.done .qb-name { color: #9cff6a; text-shadow: 0 0 12px #2a8a00, 0 2px 0 #000; }
 #quest-banner.arc .qb-name { color: #ffd23a; font-size: clamp(24px, 5vw, 44px); }
 body.menu-open #quest-comms, body.menu-open #quest-banner { display: none; }

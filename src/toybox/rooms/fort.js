@@ -43,7 +43,7 @@ function build(stage, { run }) {
         },
         units: () => [target], fight: () => i === 1 && !fort.popped, done: () => fort.placed === 3, count: () => `${Math.min(3, i)}/3`,
         goal: () => (i > 2 ? AWAY() : !free() ? (burst.armed ? burst.at : item().at) : item().held ? pad.at : item().at),
-        note: () => (i > 2 ? '' : item().held ? 'To the launch pad: fly through the ring over it' : i === 1 && fort.popped ? 'It has dropped to the floor beside the sofa: take it along' : FIND[i]),
+        note: () => (i > 2 ? '' : item().held ? 'Take the part to the launch pad and fly through the ring over it.' : i === 1 && fort.popped ? 'The part has dropped to the floor beside the sofa. Fly over it to pick it up again.' : FIND[i]),
         end() { pad.dispose(); burst.dispose(); },
     };
 }
@@ -72,7 +72,7 @@ function launch(stage, { run }) {
         },
         units: () => [...targets.filter(o => o.hp), ...alive()], up: 30, fight: () => !armed() || armed().by !== 'fly' || false, done: () => fort.fallen,
         count: () => (n < 0 ? 'T−10' : lit ? 'T−0' : `T−${shown}`), goal: () => (lit ? AWAY() : armed()?.at ?? nearest(alive()) ?? AWAY()),
-        note: () => (lit ? 'Away from the pad!' : tv.armed ? 'Switch the television on: shoot its knob, or fly into it' : aerial.armed ? 'Fly between the rods of the aerial on the television' : fuse.armed ? 'LIGHT THE FUSE on the toy blocks: shoot its end' : fort.pull ? tr`They tug at the rocket (${fort.pull}): the count runs BACK` : tr`Martians: ${alive().length}`),
+        note: () => (lit ? 'The rocket is about to start. Fly away from the pad, or its flames will catch you!' : tv.armed ? 'Switch the television on: shoot its knob, or fly into it.' : aerial.armed ? 'The picture is gone, and the count has stopped. Fly between the two rods of the aerial on the television.' : fuse.armed ? 'LIGHT THE FUSE! Its end lies on the toy blocks before the rocket: shoot it.' : fort.pull ? tr`Martians tug at the rocket (${fort.pull}), and the count runs BACK. Shoot them off.` : tr`Shoot the Martians before they get to the rocket. In the air now: ${alive().length}.`),
         end() { fort.pull = 0; for (const o of [tv, aerial, fuse]) o.dispose(); clear(units); },
     };
 }

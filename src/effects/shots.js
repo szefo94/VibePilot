@@ -23,6 +23,9 @@ export function streaks(list, style, life = 0) { sources.push({ list, style, lif
 /** Another style for a list already drawn. */
 export function restyle(list, style) { for (const s of sources) if (s.list === list) s.style = style; }
 
+/** Where a shot of that age is drawn: off its path at first, at the gun it left (for whoever hangs something on it). */
+export function drawnAt(s, age, out) { out.copy(s.position); return s.muzzle ? out.addScaledVector(s.muzzle, Math.max(0, 1 - age / SLIDE)) : out; }
+
 const mesh = offSeed(() => {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -0.5, 0, 1, -0.5, 0, 1, 0.5, 0, -1, 0.5, 0], 3));

@@ -48,9 +48,9 @@ export const PASTRY_MAP = {
     sky: { fogDensity: 0.00006, horizon: 0xe8d9c0, background: 0x4a3a34, light: { fogDensity: 0.00006, ambient: 0.22, hemi: [0xf4eee6, 0x86705c, 0.5], sun: [0xffe6c4, 0.86], sunDir: [0.42, 0.8, -0.36] } },
     starts: [[-30, F + 40, -392, 0]],
     stages: [
-        { kind: 'rollout', points: 30, target: 90, why: 'Yeast dough does not stay flat. Roll out the whole cake before it has risen again' },
-        { kind: 'cutters', points: 30, target: 85, why: 'Six cutters. Only from thin dough comes a gingerbread man who can stand, and whoever stands will help you' },
-        { kind: 'boss', points: 40, target: 140, why: 'He has been standing by the warm stove for three days, and nobody has baked anything of him', boss: { kind: 'zakwas', wait: { at: [BOWL.x, F + BOWL.h, BOWL.z], ry: -2.2, r: 50, h: 90 } } },
+        { kind: 'rollout', points: 30, target: 90, why: 'Yeast dough does not stay flat. Drive over the whole cake with the roller, before it has risen again.' },
+        { kind: 'cutters', points: 30, target: 85, why: 'Six cutters lie on the dough. Roll it thin round each, and then drive over the cutter. Only a thin gingerbread man can stand, and he will help you later.' },
+        { kind: 'boss', points: 40, target: 140, why: 'The sourdough has been standing by the warm stove for three days, and nobody has baked him. Push him to the cold window, and he will grow stiff.', boss: { kind: 'zakwas', wait: { at: [BOWL.x, F + BOWL.h, BOWL.z], ry: -2.2, r: 50, h: 90 } } },
     ],
     toys: [[-572, F + 18, 300], [572, F + 18, -300], [330, F + 18, 440]],
 };

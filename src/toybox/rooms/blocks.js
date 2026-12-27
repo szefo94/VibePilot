@@ -25,18 +25,18 @@ const siteOf = run => { if (!run.room.site) { run.room.site = current = createSi
 
 function wreck(stage, { run }) {
     const site = siteOf(run), left = () => site.condemned.filter(o => !o.down); site.arm(); let n = 0;
-    site.onDown = o => { n++; heal(5); _playKillConfirm(); if (n < 3) banner(tr`${o.name}: down!`, n === 1 ? 'The key for the drop sends the ball straight through a roof' : 'One more house'); };
+    site.onDown = o => { n++; heal(5); _playKillConfirm(); if (n < 3) banner(tr`${o.name}: down!`, n === 1 ? 'Bring the ball over the roof and press [missile]: it drops straight through.' : 'One more house'); };
     return {
         step() { const o = nearest(left()); rig.mark = o && site.aims(o.house.x, o.house.z, 44) ? 'good' : null; }, site, left, done: () => !left().length && !site.hurt, count: () => `🏚️ ${3 - left().length}/3`, goal: () => nearest(left())?.at ?? _v.set(site.cottage.x, F + 90, site.cottage.z),
-        note: () => (!left().length ? 'Granny\'s cottage is putting itself together. A moment' : rig.pull ? 'Let go!' : site.hurt ? 'Granny\'s cottage is putting itself together again' : 'Boom towards the red cross. Hold the key, let go: the ball swings'), end() { site.onDown = null; rig.clear(); },
+        note: () => (!left().length ? 'Granny\'s cottage is putting itself together. Wait a moment.' : rig.pull ? 'Let go!' : site.hurt ? 'You have hit Granny\'s cottage. Wait a moment until it has put itself together again.' : 'Turn the boom towards a house with a red cross. Hold [fire] to pull the ball back, then let go to hit.'), end() { site.onDown = null; rig.clear(); },
     };
 }
 function bridge(stage, { run }) {
     const site = siteOf(run), left = () => site.chimneys.filter(o => !o.done); site.arm(); for (const o of site.condemned) o.down = true;
-    site.onSpan = n => { heal(5); _playKillConfirm(); banner(n === 1 ? 'It lies across the river!' : 'A bridge!', n === 1 ? 'Now the other one beside it' : 'The planks come by themselves. Drive over'); };
+    site.onSpan = n => { heal(5); _playKillConfirm(); banner(n === 1 ? 'It lies across the river!' : 'A bridge!', n === 1 ? 'Now knock down the other chimney beside it.' : 'The planks come by themselves. Drive over to the other bank.'); };
     return {
         step() { const o = nearest(left()); rig.mark = o && rig.t.z < o.house.z && site.aims(o.house.x, o.house.z, 18) ? 'good' : null; }, site, left, done: () => site.open && rig.t.z > RIVER.z1 + 96, count: () => `🌉 ${2 - left().length}/2`, goal: () => nearest(left())?.at ?? _v.set(0, F + 50, 340),
-        note: () => (left().length ? (left().some(o => o.house.mode === 'lie') ? 'It fell the wrong way. It gets up again' : rig.t.z > left()[0].house.z - 90 ? 'From the south: it falls the way it is hit' : 'High up is best: hit it towards the river') : site.open ? 'Over the bridge' : 'The planks are coming'), end() { site.onSpan = null; rig.clear(); },
+        note: () => (left().length ? (left().some(o => o.house.mode === 'lie') ? 'The chimney fell the wrong way. Wait until it stands again, then hit it towards the river.' : rig.t.z > left()[0].house.z - 90 ? 'Drive to the south side of the chimney. It falls the way you hit it, and it has to fall across the river.' : 'Hit the chimney towards the river, as high up as you can.') : site.open ? 'The bridge is ready. Drive over it to the other bank.' : 'The planks are coming'), end() { site.onSpan = null; rig.clear(); },
     };
 }
 

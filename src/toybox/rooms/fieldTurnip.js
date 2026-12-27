@@ -78,12 +78,12 @@ export function spawnTurnip(field, ride) {
     }
     function pull(dt) {
         loose -= dt; calling -= dt; const d = gap(-36);
-        if (!hitched) { rope.hide(); if (loose <= 0 && gap() < 128) { hitched = true; _playFarm('tool'); if (!pulled) banner('The rope is on her', 'Drive away from her: pull while she gives, ease off while she holds'); } }
+        if (!hitched) { rope.hide(); if (loose <= 0 && gap() < 128) { hitched = true; _playFarm('tool'); if (!pulled) banner('The rope is on her', 'Drive away from her to pull. Press on while she gives, and ease off while she holds.'); } }
         else {
             const taut = leash(g.x, g.z, HITCH), pulling = taut && rig.t.v > 0.25, k = stalled() ? (pulling ? 0 : tow.step(dt, false)) : tow.step(dt, pulling);
             if (pulling) wheelspin(dt); if (stalled()) { tow.strain = 0; tow.holds = false; }
             if (k === 1) { pulled = Math.min(CAPS[crew], pulled + PULL * dt * (crew === 4 ? 2 : 1)); if (Math.random() < 0.35 * dt) puff(X + rnd(-56, 56), F + 2, Z + rnd(-56, 56), 1, 24, EARTH); shout = Math.max(shout, 0.35); }
-            if (k === -1) { hitched = false; loose = 60; pulled = Math.max(crew ? CAPS[crew - 1] - 0.05 : 0, pulled - 0.1); rig.t.v *= 0.3; rig.shove(Math.sin(rig.t.heading) * 3, Math.cos(rig.t.heading) * 3, 0); shout = 0.8; banner('The rope has slipped off', 'Ease off while it is red, then pull again'); }
+            if (k === -1) { hitched = false; loose = 60; pulled = Math.max(crew ? CAPS[crew - 1] - 0.05 : 0, pulled - 0.1); rig.t.v *= 0.3; rig.shove(Math.sin(rig.t.heading) * 3, Math.cos(rig.t.heading) * 3, 0); shout = 0.8; banner('The rope has slipped off', 'Pull while the rope is green. When it turns red, take your foot off, or it will snap.'); }
             if (hitched) rope.between(_a.set(g.x, F + 90 + m.body.position.y, g.z).addScaledVector(_b.set(rig.t.x - g.x, 0, rig.t.z - g.z).normalize(), 14), rig.spot(-36, _b).setY(F + 15), tow.holds ? 0.35 + 0.65 * tow.strain : tow.strain);
         }
         m.body.position.y = DEEP + 34 * pulled + (hitched && d > 90 && !tow.holds ? Math.sin(t * 0.7) * 0.8 : 0);
@@ -111,13 +111,13 @@ export function spawnTurnip(field, ride) {
                 m.body.rotation.z = 0; let a = d < 300 ? Math.atan2(dx, dz) : yaw + Math.sin(t * 0.02) * 0.3; const mx = g.x / RUN.x, mz = (g.z - (RUN.z0 + RUN.z1) / 2) / ((RUN.z1 - RUN.z0) / 2), edge = Math.max(Math.abs(mx), Math.abs(mz));
                 if (edge > 0.7) { const home = Math.atan2(-g.x, (RUN.z0 + RUN.z1) / 2 - g.z), k = clamp01((edge - 0.7) / 0.3); a += wrap(home + (wrap(home - a) > 0 ? -1 : 1) * 0.8 - a) * k; }
                 yaw = turn(yaw, a, 0.07 * dt); v = d < 300 ? RUN.pace : 0.6;
-                if (near2 < 92 && leapIn <= 0) { side = wrap(rig.t.heading - Math.atan2(dx, dz)) > 0 ? -1 : 1; const b = rig.t.heading + side * 1.45; yaw = b; leap = 30; leapIn = 190; _playFarm('squeak'); shout = 0.5; if (!me.told) { me.told = true; banner('She leaps aside!', 'Honk close behind her: she stops with fright'); } }
+                if (near2 < 92 && leapIn <= 0) { side = wrap(rig.t.heading - Math.atan2(dx, dz)) > 0 ? -1 : 1; const b = rig.t.heading + side * 1.45; yaw = b; leap = 30; leapIn = 190; _playFarm('squeak'); shout = 0.5; if (!me.told) { me.told = true; banner('She leaps aside!', 'Drive up close behind her and honk with [fire]: she stops with fright.'); } }
             }
             g.x = Math.max(-RUN.x, Math.min(RUN.x, g.x + Math.sin(yaw) * v * dt)); g.z = Math.max(RUN.z0, Math.min(RUN.z1, g.z + Math.cos(yaw) * v * dt));
-            if (rig.id === 'loader' && rig.tool && near2 < RUN.scoop && leap <= 0) { mode = 'held'; rig.tool = false; rig.load = 0.2; _playFarm('tool'); _playKillConfirm(); heal(10); shout = 1; banner('In the bucket!', 'To the cart, and tip her in'); }
+            if (rig.id === 'loader' && rig.tool && near2 < RUN.scoop && leap <= 0) { mode = 'held'; rig.tool = false; rig.load = 0.2; _playFarm('tool'); _playKillConfirm(); heal(10); shout = 1; banner('In the bucket!', 'Take her to the cart and tip her in with [missile].'); }
         } else if (mode === 'held') {
             g.x = near(g.x, bx + Math.sin(rig.t.heading) * 8, 6 * dt); g.z = near(g.z, bz + Math.cos(rig.t.heading) * 8, 6 * dt); up = 34; yaw = turn(yaw, rig.t.heading + Math.PI, 0.1 * dt); m.body.rotation.z = Math.sin(t * 0.4) * 0.1;
-            if (rig.tool) { rig.load = 0; if (Math.hypot(bx - CART.x, bz - CART.z) < RUN.tip) { mode = 'cart'; ended = 0; me.from = [g.x, g.z]; } else { mode = 'run'; leap = 30; leapIn = 190; yaw = rig.t.heading; banner('Out she jumps again', 'Tip the bucket over the cart'); } }
+            if (rig.tool) { rig.load = 0; if (Math.hypot(bx - CART.x, bz - CART.z) < RUN.tip) { mode = 'cart'; ended = 0; me.from = [g.x, g.z]; } else { mode = 'run'; leap = 30; leapIn = 190; yaw = rig.t.heading; banner('Out she jumps again', 'You tipped the bucket too early. Do it only when you stand at the cart.'); } }
         } else { // into the cart
             ended = Math.min(1, ended + dt / 36); g.x = me.from[0] + (CART.x - me.from[0]) * ended; g.z = me.from[1] + (CART.z - me.from[1]) * ended; up = 34 + 4 * ended + Math.sin(ended * Math.PI) * 46; yaw = turn(yaw, -Math.PI / 2, 0.1 * dt); m.body.rotation.z = 0;
             if (ended >= 1 && unit.hp > 0) { unit.hp = 0; m.legs.forEach(l => { l.visible = false; }); _playFarm('pop'); addShake(0.3); sparkle(_a.set(g.x, F + 130, g.z), GOLD, 40); for (const o of stuck) o.glad = 200; }
@@ -130,21 +130,21 @@ export function spawnTurnip(field, ride) {
 
     const nearRoot = () => uncut().reduce((a, r) => { const d = Math.hypot(X + Math.sin(r.a) * 140 - rig.t.x, Z + Math.cos(r.a) * 140 - rig.t.z); return a && a.d <= d ? a : { r, d }; }, null)?.r;
     const fight = phases(() => unit.hp, [
-        { note: () => tr`Mow the weeds round her: ${Math.min(100, Math.round(weeds.grid.share / CLEARED * 100))}%. Out of the red rings!`, aim: () => { const i = weeds.grid.nearest(rig.t.x, rig.t.z, 40); return i < 0 ? _a.set(X, F + 60, Z) : _a.set(weeds.grid.x(i), F + 40, weeds.grid.z(i)); },
+        { note: () => tr`Mow the weeds round the turnip: ${Math.min(100, Math.round(weeds.grid.share / CLEARED * 100))}%. Drive out of the red rings, she throws things there.`, aim: () => { const i = weeds.grid.nearest(rig.t.x, rig.t.z, 40); return i < 0 ? _a.set(X, F + 60, Z) : _a.set(weeds.grid.x(i), F + 40, weeds.grid.z(i)); },
             step(dt) { if (rig.id === 'combine') weeds.mow(rig.t); slaps(dt, SLAP.every); }, done: () => weeds.grid.share >= CLEARED },
-        { title: 'There are her roots', sub: 'Across them with the plough down', enter() { still(); slapIn = 160; ouch(1); ride('tractor'); rig.load = 0; },
-            note: () => (rig.tool ? tr`Drive across her roots: ${uncut().length} still hold` : 'Plough down!'), aim: () => { const r = nearRoot(); return r ? _a.set(X + Math.sin(r.a) * 145, F + 24, Z + Math.cos(r.a) * 145) : _a.set(X, F + 60, Z); },
+        { title: 'There are her roots', sub: 'Her roots still hold her. Drive across each of them with the plough down.', enter() { still(); slapIn = 160; ouch(1); ride('tractor'); rig.load = 0; },
+            note: () => (rig.tool ? tr`Lower the plough with [missile] and drive across her roots. Roots that still hold: ${uncut().length}.` : 'The plough is up and does not turn the earth. Press [missile] to lower it.'), aim: () => { const r = nearRoot(); return r ? _a.set(X + Math.sin(r.a) * 145, F + 24, Z + Math.cos(r.a) * 145) : _a.set(X, F + 60, Z); },
             step(dt) {
                 slaps(dt, SLAP.every * 1.4); if (!rig.tool) return; const p = rig.spot(-44, _a), px = p.x - X, pz = p.z - Z; if (Math.abs(rig.t.v) > 0.2) field.soil.furrow(p.x, p.z, rig.t.heading);
                 for (const r of uncut()) { const s = Math.sin(r.a), c = Math.cos(r.a), along = px * s + pz * c, off = Math.abs(px * c - pz * s); if (off < ROOT.wide && along > ROOT.from && along < ROOT.to + 6) { r.cut = true; _playFarm('snap'); _playKillConfirm(); heal(6); shout = 1; puff(p.x, F + 2, p.z, 10, 44, EARTH); sparkle(_b.set(p.x, F + 20, p.z), GOLD, 12); if (uncut().length) banner(tr`Root ${roots.length - uncut().length}/${roots.length}`, ''); } }
             }, done: () => !uncut().length },
-        { title: 'Now pull!', sub: 'Drive up to her with the tractor: the rope goes on by itself', enter() { still(); rig.tool = false; rig.lock = true; },
-            note: () => (!hitched ? 'Drive up to her: the rope goes on by itself' : stalled() ? 'She will not budge. Honk for help!' : tow.holds ? 'She holds: ease off!' : 'She gives: pull!'), aim: () => (stalled() && crew < 3 ? _a.set(stuck[crew].x, F + 60, stuck[crew].z) : _a.set(g.x, F + 110, g.z)),
+        { title: 'Now pull!', sub: 'The roots are cut. Drive up to her with the tractor: the rope ties itself on. Then drive away and pull.', enter() { still(); rig.tool = false; rig.lock = true; },
+            note: () => (!hitched ? 'Drive up close to the turnip. The rope ties itself on.' : stalled() ? 'You are too weak on your own, she will not budge. Honk with [fire] to call the neighbours.' : tow.holds ? 'She holds fast. Ease off now, or the rope will snap!' : 'She gives way. Drive on and pull!'), aim: () => (stalled() && crew < 3 ? _a.set(stuck[crew].x, F + 60, stuck[crew].z) : _a.set(g.x, F + 110, g.z)),
             step: pull, done: () => pulled >= 1 },
-        { title: 'Pop! And off she runs', sub: 'After her with the loader, bucket down', enter() {
+        { title: 'Pop! And off she runs', sub: 'The turnip is out, and she runs! Go after her with the loader and scoop her up in the bucket.', enter() {
             rope.hide(); ropes.forEach(r => r.hide()); rig.lock = false; m.legs.forEach(l => { l.visible = true; }); for (const r of roots) m.root.remove(r.g); _playFarm('pop'); ouch(1); addShake(0.6); puff(X, F + 4, Z, 26, 90, EARTH); sparkle(_a.set(X, F + 60, Z), GOLD, 40); for (const o of stuck) { o.glad = 90; o.slot = { i: 9 }; }
             hole.visible = true; if (mole) scene.remove(mole.root); me.r = 0; ride('loader'); rig.load = 0; },
-            note: () => (mode === 'held' ? 'To the cart, and tip her in with the bucket' : startled > 0 ? 'She has stopped: scoop her up!' : !rig.tool ? 'Bucket down!' : 'Honk close behind her, then scoop her up'), aim: () => (mode === 'held' ? _a.set(CART.x, F + 90, CART.z) : _a.set(g.x, g.y + 100, g.z)),
+            note: () => (mode === 'held' ? 'You have her. Take her to the cart and tip her in with [missile].' : startled > 0 ? 'She has stopped with fright. Drive into her with the bucket down and scoop her up!' : !rig.tool ? 'The bucket is up. Press [missile] to lower it.' : 'Drive up close behind her and honk with [fire]. She stops, and then you can scoop her up.'), aim: () => (mode === 'held' ? _a.set(CART.x, F + 90, CART.z) : _a.set(g.x, g.y + 100, g.z)),
             step: chase, done: () => false },
     ]);
     const hole = new THREE.Mesh(new THREE.CircleGeometry(50, 36).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x24150c, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })); hole.position.set(X, F + 0.8, Z); hole.visible = false; scene.add(hole);

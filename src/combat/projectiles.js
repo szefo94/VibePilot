@@ -1,5 +1,5 @@
 /** Per-frame projectile updates: bullets, bombs, missiles, napalm, flares. */
-import { MAP_BOUNDARY, MISSILE_ACCEL, MISSILE_DROP_PHASE, MISSILE_FINAL_SPEED, NAPALM_TICK_INTERVAL, gravity, groundLevel, missileAoERadius, missileDamage, missileHomingStr, napalmDamage, napalmRadius, waterLevel } from '../config.js';
+import { MAP_BOUNDARY, MISSILE_ACCEL, MISSILE_DROP_PHASE, MISSILE_FINAL_SPEED, NAPALM_TICK_INTERVAL, bulletLife, gravity, groundLevel, missileAoERadius, missileDamage, missileHomingStr, napalmDamage, napalmRadius, waterLevel } from '../config.js';
 import { state } from '../state.js';
 import { scene } from '../core/scene.js';
 import { _sv1, _sv2, _up3 } from '../core/scratch.js';
@@ -62,6 +62,7 @@ export function updateProjectiles(dt) {
         const b = bullets[i];
         (b.prevPosition || (b.prevPosition = new THREE.Vector3())).copy(b.position); // swept collision segment start
         b.position.addScaledVector(b.velocity, dt); b.life -= dt;
+        craft.now?.shot?.fly?.(b, bulletLife - b.life);
         goesUnder(b); // dust or a spout where it goes in (visual: what it can hit is combat/collision.js's business)
         if (b.life <= 0 || Math.abs(b.position.x) > edge || Math.abs(b.position.z) > edge) {
             scene.remove(b); _playerBulletPool.push(b); bullets.splice(i, 1);

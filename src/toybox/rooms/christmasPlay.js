@@ -77,7 +77,7 @@ export function createParlour(scene) {
     function bucket(dt, s) {
         const e = rope.end, wet = !state._playerDown && flat(e, water.position) < ROOM.tubR - 12 && e.y - 14 < F + ROOM.water; tools.bucket.water.visible = room.fill > 0.1;
         if (state._playerDown) { room.fill = rope.heavy = 0; return; }
-        if (wet && room.fill < 1) { room.fill = Math.min(1, room.fill + s / 0.7); rope.heavy = room.fill; if (Math.random() < 0.5 * dt) emit(PUFF, e.x + rnd(-8, 8), F + ROOM.water + 2, e.z + rnd(-8, 8), { vx: rnd(-22, 22), vy: rnd(20, 60), vz: rnd(-22, 22), g: 130, life: 0.6, s0: 2, s1: 4, color: WATER, a: 0.8 }); if (room.fill === 1) { _playCollectGreen(); banner('Bucket full', 'Over the target, then let the water go'); } }
+        if (wet && room.fill < 1) { room.fill = Math.min(1, room.fill + s / 0.7); rope.heavy = room.fill; if (Math.random() < 0.5 * dt) emit(PUFF, e.x + rnd(-8, 8), F + ROOM.water + 2, e.z + rnd(-8, 8), { vx: rnd(-22, 22), vy: rnd(20, 60), vz: rnd(-22, 22), g: 130, life: 0.6, s0: 2, s1: 4, color: WATER, a: 0.8 }); if (room.fill === 1) { _playCollectGreen(); banner('Bucket full', 'Fly over the target, and then tip the bucket with [bomb].'); } }
         else if (room.fill > 0.2 && Math.random() < 0.12 * dt) emit(PUFF, e.x, e.y - 22, e.z, { g: 130, life: 0.8, s0: 1.4, s1: 1, color: WATER, a: 0.8 });
     }
     function fall(d, dt) {
@@ -160,7 +160,7 @@ export function spawnFire(room) {
     const [wx, wy, wz] = ROOM.wreath, N = 8, embers = []; let spread = 12, send = 7, fanned = false;
     const flames = Array.from({ length: N }, (_, i) => { const a = i / N * TAU + 0.4; return { at: V([wx + Math.sin(a) * ROOM.wreathR, wy + 10, wz + Math.cos(a) * ROOM.wreathR]), k: i < 4 ? 0.8 : 0, wet: 0 }; });
     const lit = () => flames.filter(f => f.k > 0), catchFire = i => { for (const d of [1, N - 1]) { const f = flames[(i + d) % N]; if (!f.k && f.wet <= 0) { f.k = 0.3; return true; } } return false; };
-    const splash = (at, r) => { let n = 0; for (const f of flames) if (f.at.distanceTo(at) < r + 12) { if (f.k) { n++; burst(f.at, 7, { v: 22, up: 50, life: 1.4, s0: 6, s1: 22, color: STEAM, a: 0.5 }); } f.k = 0; f.wet = 14; } if (n) banner(['', 'One flame out', 'Two flames out', 'Three flames out'][n] ?? 'A good load!', lit().length ? 'Back to the tub for more' : ''); };
+    const splash = (at, r) => { let n = 0; for (const f of flames) if (f.at.distanceTo(at) < r + 12) { if (f.k) { n++; burst(f.at, 7, { v: 22, up: 50, life: 1.4, s0: 6, s1: 22, color: STEAM, a: 0.5 }); } f.k = 0; f.wet = 14; } if (n) banner(['', 'One flame out', 'Two flames out', 'Three flames out'][n] ?? 'A good load!', lit().length ? 'Fly back to the tub and dip the bucket in once more.' : ''); };
     splash.early = at => flames.some(f => flat(f.at, at) < 26 && Math.abs(at.y - f.at.y) < 14); // the wreath stands out over the edge
     room.onWater.push(splash); room.gear('bucket');
     return {

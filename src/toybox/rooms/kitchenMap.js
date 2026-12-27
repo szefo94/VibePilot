@@ -36,10 +36,10 @@ export const KITCHEN = {
     sky: { fogDensity: 0.0001, horizon: 0xf2ead8, background: 0xf2ead8, light: { ambient: 0.24, hemi: [0xfff3da, 0x9a8a70, 0.52], sun: [0xffe6b8, 0.9], sunDir: [-0.66, 0.6, -0.12] } },
     starts: [[300, 420, -420, -0.6], [-420, 440, 240, 1.7], [380, 430, 330, -2]].map(([x, y, z, a]) => [x, F + y, z, a]),
     stages: [
-        { kind: 'steam', points: 20, target: 45, why: 'You can hardly see the walls. Turn the kettle off, open the window, start the hood' },
+        { kind: 'steam', points: 20, target: 45, why: 'You can hardly see the walls for steam. Shoot the knob of the kettle, the latch of the window and the cord of the hood, to clear it.' },
         { extra: POOLS.kitchen },
-        { kind: 'soup', points: 40, target: 75, why: 'The pot whose lid jumps most boils over first. Shoot its knob' },
-        { from: [{ id: 'mixer', kind: 'boss', points: 40, target: 95, why: 'It mixes with three tools: shoot them off', boss: { kind: 'mixer', wait: { at: [534, F + 425, -440], r: 72, h: 250, to: [TABLE.x, F + TABLE.y, TABLE.z], hop: 130 } } }, ALT.kitchen.toaster] },
+        { kind: 'soup', points: 40, target: 75, why: 'The pots are about to boil over, first the one whose lid jumps most. Shoot its knob on the stove to turn it off.' },
+        { from: [{ id: 'mixer', kind: 'boss', points: 40, target: 95, why: 'The mixer has woken up, and it swings three tools. Shoot them off, one after the other.', boss: { kind: 'mixer', wait: { at: [534, F + 425, -440], r: 72, h: 250, to: [TABLE.x, F + TABLE.y, TABLE.z], hop: 130 } } }, ALT.kitchen.toaster] },
     ],
     fightFrom: 340, // the scripted pilot of the tests keeps above the table and the counter
     toys: [[120, 90, -60], [-430, 666, 555], [-600, 590, -430]].map(([x, y, z]) => [x, F + y, z]),

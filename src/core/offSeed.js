@@ -7,6 +7,7 @@
  * move every base that is placed after it.
  *
  *   offSeed(fn)   run `fn` with Math.random on a private stream: build visual-only three.js objects in here
+ *   holdSeed()   the same until the function it returns is called: the world waits behind the start menu (game/worldLoad.js)
  *   fxRandom()    a number 0…1 from that private stream: particles, shake, flicker
  */
 let s = (window.__vpSeed ?? 1) ^ 0x5bd1e995;
@@ -22,6 +23,11 @@ export function offSeed(fn) {
     const seeded = Math.random;
     Math.random = fxRandom;
     try { return fn(); } finally { Math.random = seeded; }
+}
+export function holdSeed() {
+    const seeded = Math.random;
+    Math.random = fxRandom;
+    return () => { Math.random = seeded; };
 }
 /** What stands in for `n` three.js objects that used to be made on the seeded stream: takes the four draws each of their uuids took. */
 export function keepDraws(n) { for (let i = 0; i < n * 4; i++) Math.random(); }

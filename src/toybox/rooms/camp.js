@@ -29,9 +29,9 @@ const pumpAt = () => _v.set(PUMP.x, F + 60, PUMP.z);
 function embers(stage, { run }) {
     const site = siteOf(run); let said = 0, full = false; site.arm(); rig.water = 0; const left = () => site.left.filter(o => !o.out), outs = () => 3 - left().length;
     return {
-        step() { if (!full && rig.water >= 1) { full = true; heal(4); banner('The tank is full', 'It holds enough for two campfires. Let go as soon as one is out'); } if (outs() > said) { said = outs(); _playKillConfirm(); heal(6); if (said < 3) banner(tr`Campfire ${said}/3 is out`, said === 1 ? 'Properly out: it does not even smoke' : 'One more'); } },
+        step() { if (!full && rig.water >= 1) { full = true; heal(4); banner('The tank is full', 'It holds enough for two campfires. Stop pouring as soon as one is out.'); } if (outs() > said) { said = outs(); _playKillConfirm(); heal(6); if (said < 3) banner(tr`Campfire ${said}/3 is out`, said === 1 ? 'Properly out: it does not even smoke' : 'One more'); } },
         site, left, done: () => outs() === 3, count: () => `🔥 ${outs()}/3 💧 ${pct(rig.water)}%`, goal: () => (rig.water < 0.1 || rig.filling ? pumpAt() : nearest(left())?.at ?? null),
-        note: () => (rig.filling ? 'It is filling up' : rig.water < 0.1 ? 'The tank is empty: drive to the pump at the jetty' : 'Water on the campfire until it is out. Half put out it comes back'),
+        note: () => (rig.filling ? 'The tank is filling with water. Stay at the pump until it is full.' : rig.water < 0.1 ? 'The tank is empty. Drive to the pump at the jetty to fill it with water.' : 'Hold [fire] and pour water on the campfire until it is quite out. If you stop too early, it flares up again.'),
         end() { rig.clear(); },
     };
 }
@@ -49,7 +49,7 @@ function meadow(stage, { run, lose }) {
             if (lost === 5) { over = true; _playCamp('collapse'); lose('All five tents have burnt down', 'The scouts sit in the lake up to their necks. Once more', () => { site.load(kept); start(); }); }
         },
         site, urgent, burning, done: () => !over && quiet(), count: () => `⛺ ${site.saved}/5 ✨ ${site.sparks.length} 💧 ${pct(rig.water)}%`, goal: () => (rig.water < 0.06 || rig.filling && rig.water < 0.9 ? pumpAt() : urgent()),
-        note: () => (grass.tame && !burning().length ? 'It is burning down. Stay near the tents' : rig.filling ? 'It is filling up' : rig.water < 0.06 ? 'The tank is empty: to the pump at the jetty' : burning().length ? 'A tent is burning! Water on it' : site.sparks.length ? 'Put out the sparks, and wet the grass before the tents: fire does not cross it' : grass.burning.length ? 'Now what still burns in the grass' : 'Wet the grass before the tents. More is coming'),
+        note: () => (grass.tame && !burning().length ? 'The fire is burning down. Stay near the tents until it is over.' : rig.filling ? 'The tank is filling with water. Stay at the pump until it is full.' : rig.water < 0.06 ? 'The tank is empty. Drive quickly to the pump at the jetty and fill it.' : burning().length ? 'A tent is on fire! Drive up to it and pour water on it: hold [fire].' : site.sparks.length ? 'Put out the sparks and wet the dry grass in front of the tents. Fire cannot cross wet grass.' : grass.burning.length ? 'No more sparks are coming. Now put out what still burns in the grass.' : 'Use the quiet moment to wet the grass in front of the tents, for more sparks are coming.'),
         end() { site.stop(); rig.clear(); for (const o of tents) if (!o.gone) o.burn = 0; if (site.saved === 5) banner('All five tents are standing', 'Every scout will come with a bucket'); },
     };
 }

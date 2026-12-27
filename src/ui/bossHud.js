@@ -8,6 +8,7 @@
  *             nothing. White marks on the bar: where the stages of the fight meet
  *   endings   "DEFEATED +XP" or "ESCAPED"
  */
+import { withKeys } from '../controls/keyNames.js';
 import { tr } from '../core/i18n.js';
 import { onHook } from '../game/hooks.js';
 import { bossStatus } from '../entities/bosses.js';
@@ -102,7 +103,7 @@ export function updateBossHud(rawDelta) {
     const pct = Math.max(0, (s.hp / s.maxHp) * 100);
     lagPct = Math.max(pct, lagPct - rawDelta * 18); // the lost HP drains behind the fill
     // Its phases (entities/bossPhases.js): what to shoot now, and where on the bar the stages meet
-    const note = tr(s.note ?? '');
+    const note = withKeys(tr(s.note ?? ''));
     if (noteEl.textContent !== note) { noteEl.textContent = note; noteEl.hidden = !note; }
     frame.classList.toggle('guarded', !!s.guarded);
     const key = (s.marks ?? []).join();

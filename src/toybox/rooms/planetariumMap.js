@@ -41,10 +41,10 @@ export const PLANETARIUM = {
     sky: { fogDensity: 0.00008, horizon: 0x0a0e24, background: 0x0a0e24, light: { fogDensity: 0.00008, ambient: 0.36, hemi: [0xa8b4f0, 0x5a466a, 0.95], sun: [0xffe2b0, 0.75], sunDir: [0.25, 0.9, 0.2] } },
     starts: [[0, 240, -560, 0], [520, 250, 190, -1.92], [-520, 250, 190, 1.92]].map(([x, y, z, a]) => [x, F + y, z, a]),
     stages: [
-        { kind: 'orrery', points: 25, target: 75, why: 'The planets have stopped. Light the Sun, then wake them one by one, from the inside out' },
+        { kind: 'orrery', points: 25, target: 75, why: 'The planets have stopped. Light the Sun, then wake the planets one by one, from the inside out: fly through the ring under each.' },
         { extra: POOLS.planetarium },
-        { kind: 'meteors', points: 30, target: 70, why: 'The show begins: meteors! What they knock down will come back to you later' },
-        { kind: 'boss', points: 45, target: 95, why: 'The comet has melted, right into the old projector. It does not like that', boss: { kind: 'nova' } },
+        { kind: 'meteors', points: 30, target: 70, why: 'The show begins with meteors! Shoot them before they hit the planets. What they knock down will come back to trouble you later.' },
+        { kind: 'boss', points: 45, target: 95, why: 'The comet has melted right into the old projector, and Professor Nova has gone mad. Put out the pictures he throws, and then shoot at him.', boss: { kind: 'nova' } },
     ],
     fightFrom: 200, passFrom: 420, // (the scripted pilot's height, and how far out it turns for another pass: the boss stands in the very middle)
     toys: [[-320, 128, -554], [540, 172, 344], [0, 40, 612]].map(([x, y, z]) => [x, F + y, z]),

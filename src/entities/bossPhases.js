@@ -41,49 +41,49 @@ import { invalidateShape, segmentHits } from '../combat/hitShapes.js';
  */
 export const PLANS = Object.freeze({
     kaiju: [
-        { share: 0.36, parts: 3, name: 'Back plate', note: 'Get behind it: shoot the glowing back plates', done: 'ITS PLATES ARE SHATTERED', turn: 0.08 },
+        { share: 0.36, parts: 3, name: 'Back plate', note: 'Fly round behind it and shoot the glowing plates on its back', done: 'ITS PLATES ARE SHATTERED', turn: 0.08 },
         { share: 0.64 },
     ],
     kraken: [
-        { share: 0.4, parts: 4, name: 'Arm', note: 'Cut off the arms that guard it', done: 'ITS GUARD IS GONE' },
+        { share: 0.4, parts: 4, name: 'Arm', note: 'Shoot off the arms, for they guard the body', done: 'ITS GUARD IS GONE' },
         { share: 0.6 },
     ],
     golem: [
-        { share: 0.3, parts: 2, name: 'Fist', note: 'Break its fists', done: 'ITS CORE IS EXPOSED' },
-        { share: 0.7, window: 0.25, note: 'Cooled rock: strike when it glows', open: 'MOLTEN: FIRE!' },
+        { share: 0.3, parts: 2, name: 'Fist', note: 'Shoot at the fists until they break, and the core lies open', done: 'ITS CORE IS EXPOSED' },
+        { share: 0.7, window: 0.25, note: 'The rock has cooled and stops your shots. Wait until it glows, then fire', open: 'MOLTEN: FIRE!' },
     ],
     robot: [
-        { share: 0.25, parts: 2, name: 'Missile pod', note: 'Take out the missile pods', done: 'MISSILES OFFLINE', lose: ['missiles'], gain: ['volley'] },
+        { share: 0.25, parts: 2, name: 'Missile pod', note: 'Shoot at the missile pods first, so that it cannot fire them', done: 'MISSILES OFFLINE', lose: ['missiles'], gain: ['volley'] },
         { share: 0.4 },
-        { share: 0.13, parts: 1, name: 'Reactor', note: 'Shield up: hit the reactor on its back', done: 'REACTOR DOWN', turn: 0.08 },
+        { share: 0.13, parts: 1, name: 'Reactor', note: 'A shield protects it. Fly round behind it and shoot the reactor on its back', done: 'REACTOR DOWN', turn: 0.08 },
         { share: 0.22 },
     ],
     alien: [
-        { share: 0.26, parts: 5, half: 7, name: 'Acid sac', note: 'Burst the acid sacs on its back', done: 'NO MORE BROOD', lose: ['minions'], labels: false },
+        { share: 0.26, parts: 5, half: 7, name: 'Acid sac', note: 'Shoot at the acid sacs on its back until they burst', done: 'NO MORE BROOD', lose: ['minions'], labels: false },
         { share: 0.74 },
     ],
     zombot: [
-        { share: 0.26, parts: 2, name: 'Rocket', note: 'Shoot the rockets on its back', done: 'ITS ROCKETS ARE OUT', turn: 0.25 },
-        { share: 0.16, parts: 1, name: 'Plasma cannon', note: 'Now the cannon arm', done: 'CANNON DESTROYED', lose: ['plasma'], gain: ['volley'] },
+        { share: 0.26, parts: 2, name: 'Rocket', note: 'Shoot at the rockets on its back, so that it cannot fly any more', done: 'ITS ROCKETS ARE OUT', turn: 0.25 },
+        { share: 0.16, parts: 1, name: 'Plasma cannon', note: 'Now shoot at the arm with the plasma cannon', done: 'CANNON DESTROYED', lose: ['plasma'], gain: ['volley'] },
         { share: 0.58 },
     ],
     dragon: [
-        { share: 0.36, parts: 2, name: 'Wing', note: 'Tear its wings', done: 'IT FALLS FROM THE SKY', grounds: true },
+        { share: 0.36, parts: 2, name: 'Wing', note: 'Shoot at both wings, and it will fall to the ground', done: 'IT FALLS FROM THE SKY', grounds: true },
         { share: 0.64 },
     ],
     serpent: [
-        { share: 0.44, parts: 4, name: 'Coil', note: 'Cut the glowing coil, from the tail up', done: 'ONLY THE HEAD IS LEFT', order: true, lose: ['tentacles'] },
+        { share: 0.44, parts: 4, name: 'Coil', note: 'Shoot at the coil that glows, one after the other from the tail up', done: 'ONLY THE HEAD IS LEFT', order: true, lose: ['tentacles'] },
         { share: 0.56 },
     ],
     phoenix: [{ share: 1 }],
     hydra: [
-        { share: 0.44, parts: 2, name: 'Mortal head', note: 'Cut off the two outer heads', done: 'ONE HEAD LEFT, THE IMMORTAL ONE' },
+        { share: 0.44, parts: 2, name: 'Mortal head', note: 'Shoot off the two outer heads first, for the middle one is immortal', done: 'ONE HEAD LEFT, THE IMMORTAL ONE' },
         { share: 0.56 },
     ],
 });
 /** The phoenix's second life: the shares add up to its rebirth HP. */
 export const REBORN_PLAN = Object.freeze([
-    { share: 0.2, parts: 3, name: 'Ember', note: 'Put out the embers that circle it', done: 'ITS FLAME IS DYING', embers: true },
+    { share: 0.2, parts: 3, name: 'Ember', note: 'Shoot at the embers that circle it: they keep its flame alive', done: 'ITS FLAME IS DYING', embers: true },
     { share: 0.3 },
 ]);
 

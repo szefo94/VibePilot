@@ -61,6 +61,7 @@ Development checks (Node 24 LTS, run `npm install` once for ESLint and the brows
 | `npm run test:copilot` | The co-pilot: every Toybox place flown with SPACE alone, the tank's snapping mortar, the stops and the keys on the screen (`tests/copilot-browser.mjs`; `BROWSER_PATH` as below). `-- --only=rug`, `-- --mode=arcade`, `-- --variants` |
 | `npm run test:toybox-browser` | The Toybox missions: menu, a scripted pilot flying all four, results and stars, phone layout (`tests/toybox-browser.mjs`; `BROWSER_PATH` as below). |
 | `npm run test:toybox-story` | The Toybox's story: every chapter opens with its own stages, goes on searching after its boss and lets the player out by each hidden way; the first evening, the menu and the finale (`tests/toybox-story-browser.mjs`; `-- --only=room,finale`) |
+| `npm run test:toybox-desert` | The desert in a sandstorm: a scripted driver takes the tank and its three friends through the whole mission, and the rules of the place by hand (`tests/toybox-desert-browser.mjs`; `-- --only=mission\|rules\|story`). |
 | `npm run test:toybox-barn` | The barn at harvest: a scripted driver takes the tank through both additional tasks to the Bison's end, and the rules of the place by hand (`tests/toybox-barn-browser.mjs`). |
 | `npm run test:toybox-belfry` | The church tower: shutters, pigeons, gears and pendulums, the cuckoo's clock, and a scripted mission to its end (`tests/toybox-belfry-browser.mjs`). |
 | `npm run test:toybox-fair` | The church fair by helicopter: a scripted pilot through both draws, and the rules of the Devil's Wheel (`tests/toybox-fair-browser.mjs`). |
@@ -300,7 +301,8 @@ Every preset keeps the weapon buttons: GUN (hold), MSL, FLR, BOMB and NAP, each 
 
 | Vehicle | Left thumb | Right thumb |
 |---|---|---|
-| **Tank, boat** | Drive and turn | A drag anywhere on the right, or on the held gun, aims; let alone, the gun aims itself |
+| **Tank** | Drive and turn | **Snap to the target** (the default): turret and mortar ring find the target, else the goal of the stage; a drag on the right takes over for a moment. **Second stick**: left and right turn the turret, up and down move the ring. **◎** at the top right changes between the two, and so does Settings → Touch controls |
+| **Boat** | Drive and turn | A drag anywhere on the right, or on the held gun, aims; let alone, the gun aims itself |
 | **Helicopter** | Ahead, back and turn | A second stick: climb, sink and bank |
 | **Submarine** | Turn, rise and dive | A lever for the engine, which stays where it is put |
 

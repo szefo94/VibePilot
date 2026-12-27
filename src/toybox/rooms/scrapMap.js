@@ -43,9 +43,9 @@ export const SCRAP_MAP = {
     sky: { dome: true, fogDensity: 0.00022, horizon: 0xf2c79a, background: 0xf2c79a, light: { fogDensity: 0.00022, zenith: 0x5b93b8, horizon: 0xf5cf9e, haze: 0xe0b48c, mountain: 0x9a8a80, cloud: 0xfff0da, clouds: 0.45, stars: 0, disc: 0xfff0c8, glow: 0xffc070, discSize: 0.9994, ambient: 0.26, hemi: [0xffeedd, 0x7a6a58, 0.6], sun: [0xffdfb0, 1.15], sunDir: [-0.55, 0.5, -0.5] } },
     starts: [[0, 40, -420, 0]].map(([x, y, z, a]) => [x, F + y, z, a]),
     stages: [
-        { kind: 'weigh', points: 28, target: 58, why: 'The gate opens at three hundred kilos. In the yard there are only two hundred. The rest walks about on two legs' },
-        { kind: 'hogs', points: 30, target: 54, why: 'Nails love a magnet. Into the press with them: every cube is a counterweight for the crane' },
-        { kind: 'boss', points: 42, target: 120, why: 'A hundred kilos are missing, and he does not want to be weighed', boss: { kind: 'klamot', wait: { at: [NAP.x, F, NAP.z], ry: Math.PI, r: NAP.r, h: 90 } } },
+        { kind: 'weigh', points: 28, target: 58, why: 'The gate opens at three hundred kilos on the scale, but in the yard lie only two hundred. Carry all the scrap onto it with the magnet. The rest walks about on two legs.' },
+        { kind: 'hogs', points: 30, target: 54, why: 'Nails love a magnet. Catch the nail hedgehogs with it and drop them into the press. Every cube becomes a counterweight for the crane.' },
+        { kind: 'boss', points: 42, target: 120, why: 'A hundred kilos are still missing, and Klamot has them. He does not want to be weighed: lure him into the tyres and take him apart with the magnet.', boss: { kind: 'klamot', wait: { at: [NAP.x, F, NAP.z], ry: Math.PI, r: NAP.r, h: 90 } } },
     ],
     toys: [[548, 18, -470], [-550, 18, 470], [-552, 18, -130]].map(([x, y, z]) => [x, F + y, z]),
 };

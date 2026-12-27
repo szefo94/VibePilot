@@ -33,7 +33,7 @@ async function open(query, { width = 844, height = 340, insets = INSETS } = {}) 
         frames: n => page.evaluate(() => V.state._gameElapsed).then(from => page.waitForFunction(at => V.state._gameElapsed >= at, from + n, { timeout: 60000 })),
         look: () => page.evaluate(() => {
             const v = V.vehicle(), o = new THREE.Vector3(), d = new THREE.Vector3(), q = new THREE.Vector3(0, 0, 1).applyQuaternion(V.plane.quaternion), p = V.plane.position; V.sight(o, d);
-            return { id: v?.id ?? 'plane', hull: Math.atan2(q.x, q.z), gun: v?.turret ?? Math.atan2(d.x, d.z), reach: v?.reach, x: p.x, y: p.y, z: p.z, speed: V.state.speed, rounds: V.state.gunAmmo, axes: { ...V.touchAxes }, drive: { ...V.touchDrive } };
+            return { id: v?.id ?? 'plane', hull: Math.atan2(q.x, q.z), gun: v?.turret ?? Math.atan2(d.x, d.z), reach: v?.reach, snapped: v?.snapped, x: p.x, y: p.y, z: p.z, speed: V.state.speed, rounds: V.state.gunAmmo, axes: { ...V.touchAxes }, drive: { ...V.touchDrive } };
         }),
         /** What happens in n frames → before, after, and the way made ahead and to the right of where it pointed. */
         async over(n) { const a = await t.look(); await t.frames(n); const b = await t.look(), dx = b.x - a.x, dz = b.z - a.z; return { a, b, turned: wrap(b.hull - a.hull), ahead: dx * Math.sin(a.hull) + dz * Math.cos(a.hull), right: dz * Math.sin(a.hull) - dx * Math.cos(a.hull), up: b.y - a.y }; },
@@ -175,8 +175,51 @@ const tests = {
         const [gx, gy] = await t.middle('.tc-gun'), a = await t.look();
         await t.down(2, 560, 150); await t.move(2, 460, 150); await t.frames(30); const b = await t.look(); await t.allUp();
         check('tank: a drag to the left turns the turret left, not the hull', wrap(b.gun - a.gun) > 0.4 && Math.abs(wrap(b.hull - a.hull)) < 0.05 && b.rounds === a.rounds, [a, b]);
-        await t.down(2, gx, gy); await t.move(2, gx + 60, gy - 60); await t.frames(30); const c = await t.look(); await t.allUp();
-        check('tank: a drag on the held gun fires and aims, up is farther', c.rounds < b.rounds && wrap(c.gun - b.gun) < -0.2 && c.reach > b.reach + 10, [b, c]);
+        await t.down(2, 560, 140); await t.move(2, 560, 240); await t.frames(20); const near = await t.look(); await t.move(2, 560, 190); await t.frames(20); const c = await t.look(); await t.allUp();
+        check('tank: a drag down brings the ring nearer, up sends it farther', near.reach < b.reach - 20 && c.reach > near.reach + 10, [b, near, c]);
+        const aim = () => t.page.evaluate(async () => {
+            const { tank, landing } = await import('/src/player/vehicles/tank.js'), { plan, leadPoint } = await import('/src/player/copilot/plan.js'), { lob } = await import('/src/player/vehicles/tankDrive.js'), p = tank.drive, at = plan.foe ? leadPoint(lob(tank.reach).time, new THREE.Vector3()) : plan.brief?.goal, r = landing(new THREE.Vector3()), far = at && Math.hypot(at.x - p.x, at.z - p.z);
+            return { snapped: tank.snapped, foe: !!plan.foe, far, miss: at && Math.hypot(at.x - r.x, at.z - r.z), reach: tank.reach };
+        });
+        const on = s => (s.far > 72 && s.far < 468 ? s.miss < 50 : s.snapped);
+        await t.frames(180); const snap = await aim(); check('tank: a drag has the ring; let alone, it snaps back to the target', !c.snapped && snap.snapped && on(snap), [c, snap]);
+        await t.down(2, gx, gy); await t.move(2, gx + 12, gy - 12); await t.frames(20); const held = await aim(), shot = await t.look(); await t.allUp(); check('tank: a thumb that rolls on the gun fires and leaves the aim alone', held.snapped && shot.rounds < c.rounds, [held, shot.rounds]);
+        const goal = await t.page.evaluate(async () => { // nobody to shoot at: the goal of the stage
+            const { setBrief } = await import('/src/player/copilot/brief.js'), p = V.plane.position; setBrief(() => ({ key: 'x', title: '', why: '', goal: window.goal, fight: false, units: [], up: 0, boss: null, aimed: false, hazards: [], special: null })); window.goal = p.clone().add(new THREE.Vector3(200, 0, 120)); return true; });
+        await t.frames(80); const to = await aim(); check('tank: without a target it snaps to the goal', goal && !to.foe && to.snapped && to.miss < 20, to);
+        await t.close();
+    },
+    async tankWall() { // the clothes peg of the first stage stands behind a tall book: MORTAR alone has to do
+        const t = await open('toybox=rug&seed=5'); await t.page.evaluate(async () => { const { tank } = await import('/src/player/vehicles/tank.js'), { plane } = V; window.tank = tank; tank.place(plane.position.clone().set(40, plane.position.y, -300), 0); window.peg = (await import('/src/player/copilot/plan.js')).plan.brief.units.at(-1); });
+        await t.frames(90); const at = await t.page.evaluate(() => ({ blocked: window.tank.blocked, reach: window.tank.reach })), [x, y] = await t.middle('[data-tap="missile"]'); await t.down(2, x, y); await t.allUp(); await t.frames(110);
+        const hp = await t.page.evaluate(() => window.peg.hp); check('tank: the mortar finds its way over what stands before the target', !at.blocked && hp <= 0, [at, hp]); await t.close();
+    },
+    async tankMoving() { // the mortar at something that drives across: the round comes down where it will be
+        const t = await open('toybox=rug'); await t.page.evaluate(async () => {
+            const { setBrief } = await import('/src/player/copilot/brief.js'), { onHook } = await import('/src/game/hooks.js'), p = V.plane.position, group = new THREE.Object3D(), u = { group, hp: 100, userData: {} }; group.position.set(p.x - 150, p.y, p.z + 250); window.u = u;
+            onHook('step', dt => { group.position.x += dt * 0.9; });
+            setBrief(() => ({ key: 'x', title: '', why: '', goal: null, fight: true, units: [u], up: 0, boss: null, aimed: false, hazards: [], special: null }));
+        });
+        await t.frames(100); const [x, y] = await t.middle('[data-tap="missile"]'); await t.down(2, x, y); await t.allUp();
+        const miss = await t.page.evaluate(async () => { const { tank } = await import('/src/player/vehicles/tank.js'); for (let i = 0; i < 600 && !tank.lobbed.length; i++) await new Promise(requestAnimationFrame); const s = tank.lobbed[0]; if (!s) return null; while (tank.lobbed.includes(s)) await new Promise(requestAnimationFrame); return Math.hypot(s.to.x - window.u.group.position.x, s.to.z - window.u.group.position.z); });
+        check('tank: the mortar meets what drives across', miss !== null && miss < 45, miss); await t.close();
+    },
+    async tankDust() { // a sandstorm (field.sight): it snaps to nobody the eye cannot see
+        const t = await open('toybox=desert'); await t.page.evaluate(async () => {
+            const { setBrief } = await import('/src/player/copilot/brief.js'), p = V.plane.position, group = new THREE.Object3D(); window.u = { group, hp: 100, userData: {} };
+            window.away = d => group.position.set(p.x - d, p.y, p.z); window.away(420);
+            setBrief(() => ({ key: 'x', title: '', why: '', goal: null, fight: true, units: [window.u], up: 0, boss: null, aimed: false, hazards: [], special: null }));
+        });
+        await t.frames(90); const far = await t.look(); await t.page.evaluate(() => window.away(250)); await t.frames(90); const near = await t.look();
+        check('tank in the dust: snaps to who can be seen, not beyond', Math.abs(wrap(far.gun - far.hull)) < 0.1 && Math.abs(wrap(near.gun + Math.PI / 2)) < 0.1, [far, near]); await t.close();
+    },
+    async tankStick() { // the other way to aim: a second stick
+        const t = await open('toybox=rug'), [ax, ay] = await t.middle('[data-tap="aim"]'); await t.down(3, ax, ay); await t.allUp(); await t.frames(4);
+        check('tank: ◎ brings the second stick, and keeps it', await t.page.evaluate(() => JSON.parse(localStorage.getItem('vibepilot_settings')).tankAim) === 'stick' && (await t.middle('.tc-right'))[2] > 100); await tidy(t, 'tank with two sticks');
+        const [x, y] = await t.middle('.tc-right'), a = await t.look(); await t.down(2, x, y); await t.move(2, x - 50, y); await t.frames(20); const b = await t.look(); check('tank: the right stick to the left turns the turret left, not the hull', wrap(b.gun - a.gun) > 0.3 && Math.abs(wrap(b.hull - a.hull)) < 0.05, [a, b]);
+        await t.move(2, x, y + 50); await t.frames(15); const c = await t.look(); await t.move(2, x, y - 50); await t.frames(10); const d = await t.look(); check('tank: down brings the ring nearer, up sends it farther', c.reach < b.reach - 20 && d.reach > c.reach + 20, [b.reach, c.reach, d.reach]);
+        await t.up(2); await t.frames(3); const e = await t.look(); await t.down(1, ...LEFT); await t.move(1, LEFT[0], LEFT[1] - 50); await t.frames(280); const f = await t.look(); await t.allUp(); check('tank: let go it stays there, however far one drives', Math.abs(wrap(f.gun - f.hull - e.gun + e.hull)) < 0.05 && Math.abs(f.reach - e.reach) < 1, [e, f]);
+        const { width, height } = t.page.viewportSize(); await t.page.setViewportSize({ width: 667, height: 331 }); await t.frames(2); await tidy(t, 'small tank with two sticks'); await t.page.setViewportSize({ width, height });
         await t.close();
     },
     async boat() {

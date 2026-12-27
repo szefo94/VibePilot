@@ -37,6 +37,7 @@ export const ROOMS = {
     blocks: () => import('./rooms/blocks.js'),
     fossil: () => import('./rooms/fossil.js'),
     barn: () => import('./rooms/barn.js'),
+    desert: () => import('./rooms/desert.js'),
     lake: () => import('./rooms/lake.js'),
     deep: () => import('./rooms/deep.js'),
     stream: () => import('./rooms/stream.js'),

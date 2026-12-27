@@ -112,6 +112,15 @@ async function ride() {
         const c = craft.now; return { mounted: mounted(), names: c.names, engine: c.engine.turbine + c.engine.roar, reaches, sounds: _audioCounts ? Object.keys(_audioCounts).filter(k => k.startsWith('beast')) : null, bad: (() => { const bad = []; B.plane.traverse(o => { if (o.geometry?.attributes.position.array.some(Number.isNaN)) bad.push(o.name); }); return bad; })() };
     });
     check('the gryphon: ridden, no engine, its own weapons, and bolts that reach beyond the size of the islands', r.mounted && r.names.gun === 'CROSSBOW' && r.names.missile === 'HAMMER' && r.names.bomb === 'BARREL' && !r.engine && r.reaches && !r.bad.length, r);
+    const hands = await page.evaluate(async () => {
+        const [{ fireBullet, tryFireMissile, dropBomb }, { bullets }] = await Promise.all(['combat/weapons.js', 'entities/registry.js'].map(m => import(`/src/${m}`)));
+        const seen = () => ['bow', 'hammer', 'barrel'].filter(n => { let o = B.plane.getObjectByName(n); for (; o && o !== B.plane; o = o.parent) if (!o.visible) return false; return true; }).join(), out = {};
+        B.state.missileAmmo = 2; B.state.bombAmmo = 2; B.state.bombCooldown = 0; B.run(1);
+        fireBullet(); const b = bullets.at(-1); B.run(0.1); out.gun = seen(); out.bolt = !!b.shaft?.visible && b.shaft.parent === b;
+        tryFireMissile(); B.run(0.05); out.throws = seen(); B.run(1); out.missile = seen(); dropBomb(); B.run(1); out.bomb = seen();
+        fireBullet(); B.run(0.5); out.again = seen(); B.state.missileAmmo = 1; tryFireMissile(); B.state.missileAmmo = 0; B.run(1); out.empty = seen(); return out;
+    });
+    check('the rider has in his hands what he uses, one thing at a time, and the crossbow when nothing else is left', hands.gun === 'bow' && hands.bolt && hands.throws === 'hammer' && hands.missile === 'hammer' && hands.bomb === 'barrel' && hands.again === 'bow' && hands.empty === 'bow', hands);
     await page.context().close();
 }
 

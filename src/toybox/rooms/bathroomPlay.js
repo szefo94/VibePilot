@@ -221,11 +221,11 @@ export function spawnDuck(bath) {
             seat(); valve.visible = fight.index === 2;
         } });
     const fight = phases(() => unit.hp, [
-        { note: () => tr`Rubber throws bullets back: shoot her guns (${left()} left)`, done: () => !left(),
+        { note: () => tr`Bullets bounce off the rubber. Shoot at the guns until all of them are gone (${left()} left).`, done: () => !left(),
             aim() { const g = guns.filter(o => o.unit.hp > 0).sort((a, b) => a.g.position.distanceToSquared(plane.position) - b.g.position.distanceToSquared(plane.position))[0]; return g ? _v.copy(g.g.position).setY(g.g.position.y + 16) : _v.copy(group.position); } },
-        { title: 'Disarmed', sub: 'Still rubber, still afloat: pull the plug. Shoot the gold ring', enter() { playBossRoar(); ram = 60; ring.arm(); bath.splash(group.position.x, group.position.z, 2); },
-            note: () => (bath.pulled ? 'Down she goes…' : 'PULL THE PLUG: shoot the gold ring at the end of the tub'), trigger: () => (ring.armed ? ring : null), done: () => bath.drained, aim: () => (ring.armed ? ring.at : _v.copy(group.position).setY(group.position.y + 60)), step: dt => ring.step(dt) },
-        { title: 'Aground', sub: 'Dive into the tub: the valve is in her belly', floor: 0, open, enter() { t = 0; wait = 90; dash = 0; createExplosion(_v.copy(group.position).setY(group.position.y + 40), 0.8); }, note: () => (open() ? 'THE VALVE — FIRE!' : 'She is lying on her valve: wait'), aim: () => _v.copy(valve.position) },
+        { title: 'Disarmed', sub: 'The duck has no guns left, but it still floats. Shoot at the gold ring to pull the plug and let the water out.', enter() { playBossRoar(); ram = 60; ring.arm(); bath.splash(group.position.x, group.position.z, 2); },
+            note: () => (bath.pulled ? 'Down she goes…' : 'Pull the plug to let the water out: shoot at the gold ring at the end of the tub.'), trigger: () => (ring.armed ? ring : null), done: () => bath.drained, aim: () => (ring.armed ? ring.at : _v.copy(group.position).setY(group.position.y + 60)), step: dt => ring.step(dt) },
+        { title: 'Aground', sub: 'The tub is empty, and the duck shows the valve in its belly. Dive into the tub and shoot at the valve.', floor: 0, open, enter() { t = 0; wait = 90; dash = 0; createExplosion(_v.copy(group.position).setY(group.position.y + 40), 0.8); }, note: () => (open() ? 'THE VALVE — FIRE!' : 'The duck is lying on its valve. Wait until it turns over, then shoot at the valve.'), aim: () => _v.copy(valve.position) },
     ]);
     seat(); valve.visible = false;
     let air = 0; const vel = new THREE.Vector3(), way = new THREE.Vector3();
