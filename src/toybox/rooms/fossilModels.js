@@ -85,7 +85,7 @@ export function saur() {
 }
 
 // --- His plaster ------------------------------------------------------------------------------------------------------------------------------------------
-const OUT = 80, SHAPE = [[80, -8], [82, 6], [80, 24], [74, 44], [60, 63], [38, 75], [14, 80], [1, 81]], bump = (x, y, z) => 1 + 0.07 * (noise(x / 22 + 40, z / 22 + y / 30 + 40) - 0.5) + 0.05 * (noise(x / 8 + 90, z / 8 + y / 9 + 90) - 0.5);
+const SHAPE = [[80, -8], [82, 6], [80, 24], [74, 44], [60, 63], [38, 75], [14, 80], [1, 81]], bump = (x, y, z) => 1 + 0.07 * (noise(x / 22 + 40, z / 22 + y / 30 + 40) - 0.5) + 0.05 * (noise(x / 8 + 90, z / 8 + y / 9 + 90) - 0.5);
 /** A piece of the dome round him, `by` how much it stands out; `turn`: which eighth, so that the bumps run on from one to the next. */
 function dome(turn, by = 0, wide = TAU / 8) {
     const g = new THREE.LatheGeometry(new THREE.SplineCurve(SHAPE.map(([r, y]) => new THREE.Vector2(r + by, y + (y > 40 ? by : 0)))).getPoints(18), 10, -wide / 2, wide), P = g.attributes.position, c = Math.cos(turn), s = Math.sin(turn);
@@ -97,4 +97,3 @@ export function slab(i, turn) {
     root.add(mesh); const cracks = [0, 1].map(n => { const m = crack(n); m.visible = false; root.add(m); return m; }); return { root, mesh, cracks };
 }
 export const shard = (k = 0) => smooth(`shard${k % 3}`, () => [p(cushion([26, 19, 13][k % 3], 8, [18, 22, 12][k % 3], 3), PLASTER), p(cushion([20, 13, 9][k % 3], 8.6, [12, 16, 8][k % 3], 2), 0xcfc8ba, 2, -0.6, 1)], { roughness: 0.95 });
-export const LUMP = OUT;

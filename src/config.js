@@ -57,7 +57,7 @@ export const MISSILE_DROP_PHASE    = 22;                 // dt frames of downwar
 export const napalmDamage = 15, napalmRadius = 55;
 export const bombCooldownTime = 45;
 export const gravity = .008;
-export const explosionDuration = 400, explosionMaxSize = 50;
+export const explosionMaxSize = 50;
 
 // --- Enemy setup ---
 export const enemyColors = [16711680, 255, 16711935, 65535, 16747520, 15790320, 8388736];

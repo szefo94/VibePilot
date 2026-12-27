@@ -69,23 +69,6 @@ function _generateIsletPolygon(cx, cz, radius) {
     }
 }
 
-// Ray-polygon intersection: returns distance along ray (ox,oz)+(dx,dz)*t where it exits the polygon.
-// Used by buildBaseFences F1 to hug fence to islet coastline.
-export function _rayPolyIntersect(ox, oz, dx, dz, poly) {
-    let minT = Infinity;
-    for (let i = 0; i < poly.length; i++) {
-        const a = poly[i], b = poly[(i + 1) % poly.length];
-        const ex = b.x - a.x, ez = b.z - a.z;
-        const denom = dx * ez - dz * ex;
-        if (Math.abs(denom) < 1e-10) continue;
-        const tx = a.x - ox, tz = a.z - oz;
-        const t = (tx * ez - tz * ex) / denom;
-        const s = (tx * dz - tz * dx) / denom;
-        if (t > 0.5 && s >= 0 && s <= 1 && t < minT) minT = t;
-    }
-    return minT;
-}
-
 export function _pointInPolygon(px, pz, poly) {
     let inside = false;
     for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {

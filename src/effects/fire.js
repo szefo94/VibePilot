@@ -184,6 +184,3 @@ export function updateFires(dt) {
         c.pos.needsUpdate = c.size.needsUpdate = c.alpha.needsUpdate = c.color.needsUpdate = true;
     }
 }
-
-/** For tests: how much is burning. */
-export const fireStats = () => ({ burning: burning.size, wrecks: wrecks.length, flames: flames.p.length, smoke: smoke.p.length });

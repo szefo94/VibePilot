@@ -241,4 +241,3 @@ export function updateLand(time, camera, sunDir) {
         t.mesh.geometry = t.levels[l];
     }
 }
-export const landStats = () => ({ tiles: tiles.length, levels: [0, 1, 2, 3].map(l => tiles.filter(t => t.mesh.geometry === t.levels[l]).length) });

@@ -47,18 +47,15 @@ let quest = null;        // the current quest: { arc, arcIndex, step, title, tex
 let { chapter: arcPos, act } = loadStory(), stepIdx = 0, fresh = true, wait = QUEST.firstDelay, place = null, returnIn = 0;
 const items = [];        // collect quests: { mesh, pos, taken }
 let beacon = null, nextItemId = 1;
-let authority = true, pilotsFn = () => [plane.position], newBases = true, remote = null;
+let authority = true, pilotsFn = () => [plane.position], remote = null;
 /** Multiplayer: false on the other players (they show the host's quest). */
 export function setQuestAuthority(on) { authority = on; if (!on) { clearItems(); quest = null; } }
 /** Multiplayer: every pilot's position (scouting and pickups count for anyone). */
 export function setQuestPilots(fn) { pilotsFn = fn || (() => [plane.position]); }
-/** newBases: false in multiplayer (a new base would not be shared): an outpost of tanks instead. */
-export function setQuestOptions({ newBases: nb = true } = {}) { newBases = nb; }
 
 const alive = u => (u.group ? u.hp > 0 && airUnits.includes(u) : u.userData.hp > 0 && !!u.parent);
 const posOf = u => (u.group ? u.group.position : groundUnitWorldPos(u));
 const bossHp = g => (g.hpMul ?? 1) * (1 + QUEST.actHp * (act - 1));
-const kindOf = u => (u.group ? u.type : u.userData.type);
 const near = (list, p) => list.sort((a, b) => posOf(a).distanceToSquared(p) - posOf(b).distanceToSquared(p));
 
 // --- Places --------------------------------------------------------------------------------------------------------
@@ -139,7 +136,7 @@ function resolve(v) {
         g.targets.forEach(t => { if (t.group) t.questTarget = true; else t.userData.questTarget = true; });
     } else if (g.type === 'base') {
         let bm = baseMarkers.filter(b => !b.eliminated && b.isHostile && b.alive > 0).sort((a, b) => a.position.distanceToSquared(plane.position) - b.position.distanceToSquared(plane.position))[0];
-        if (!bm && newBases) { const at = landSpot(plane.position), islet = at && getNearestIslet(at.x, at.z); if (islet) { spawnForwardBase(at.x, at.z, islet); bm = baseMarkers[baseMarkers.length - 1]; } } // all gone: a new one
+        if (!bm) { const at = landSpot(plane.position), islet = at && getNearestIslet(at.x, at.z); if (islet) { spawnForwardBase(at.x, at.z, islet); bm = baseMarkers[baseMarkers.length - 1]; } } // all gone: a new one
         if (!bm) return resolve({ goal: { type: 'destroy', unit: 'tank', count: 4 } }); // no base to build here: an outpost of tanks
         g.base = bm;
     } else if (g.type === 'scout') {
@@ -323,8 +320,6 @@ export function questBlips(blips) {
 }
 /** For tests: skip ahead (finish the current goal). */
 export function _debugComplete() { if (quest) { if (quest.goal.type === 'boss') quest.goal.defeated = true; else complete(); } }
-export const questItems = () => items;
-export const kindOfTarget = kindOf;
 
 // --- Multiplayer: the host's quest on the other players' screens ---------------------------------------------------------
 /** Host: the quest as the others need it (null when none). */
@@ -349,5 +344,3 @@ export function applyQuestSnapshot(s) {
     }
     for (let i = items.length - 1; i >= 0; i--) if (!seen.has(items[i].id)) { scene.remove(items[i].mesh); items.splice(i, 1); }
 }
-/** Others: the quest event to show, built from the host's snapshot. */
-export const remoteQuestEvent = s => ({ ...s, speaker: speakerOf(s.speaker) });

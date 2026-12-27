@@ -38,7 +38,6 @@ const units = new Map();   // net id → unit
 const applied = new Map(); // `${id}|${weapon}` → damage already applied here (ours and others')
 const pending = [];        // damage that arrived before the world existed, or while the islands were parked (thunks)
 const PENDING_MAX = 4096;  // … bounded: several times a map's whole unit table; past it the oldest is dropped
-const orphans = new Map(); // net id → [[weapon, damage]] for units not spawned here yet
 const ownHitAt = new Map(); // net id → performance.now() of our last hit on it
 /** How long after our own hit a server hp above ours is not taken: that hit may not have reached the server yet. */
 const OWN_ECHO_MS = 1000;
@@ -72,7 +71,7 @@ function apply(id, weapon, dmg, counted = false) {
     if (!counted) { const key = `${id}|${weapon}`; applied.set(key, (applied.get(key) ?? 0) + dmg); }
     if (waiting()) { later(() => apply(id, weapon, dmg, true)); return; }
     const unit = units.get(id);
-    if (!unit) { (orphans.get(id) ?? orphans.set(id, []).get(id)).push([weapon, dmg]); return; } // a unit spawned later (plot.js): kept for it
+    if (!unit) return;
     const hits = beginHits(weapon, { remote: true });
     hits.damage(unit, dmg);
     hits.finish();
@@ -135,15 +134,3 @@ export function updateCoop(rawDelta) {
 
 /** For tests and debugging: what this client has synced. */
 export const coopStats = () => ({ ready, units: units.size, pending: pending.length, applied: Object.fromEntries(applied) });
-
-/** A unit added after the world was built (a Freaky mode quest spawn, src/mp/plot.js): shared under net id `id`. */
-export function registerSharedUnit(id, unit) {
-    if (unit.group) unit.netId = id; else unit.userData.netId = id;
-    units.set(id, unit);
-    for (const [weapon, dmg] of orphans.get(id) ?? []) { // damage that arrived before it existed here
-        const hits = beginHits(weapon, { remote: true });
-        hits.damage(unit, dmg); hits.finish();
-    }
-    orphans.delete(id);
-}
-export const coopReady = () => ready;
