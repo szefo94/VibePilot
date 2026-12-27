@@ -119,7 +119,7 @@ Small, checkable tasks that take the game from "it works" to "it feels finished"
   - README sections (controls, Freaky mode, menus, minimap), `MULTIPLAYER.md` and `docs/multiplayer/*` match the code.
   - The in-game controls list matches `input.js`.
   - *Done when:* every mismatch found is fixed and listed.
-  - **Result:** the README was split into guides in `docs/` (controls, Islands, Toybox, development) and written again from the code; MULTIPLAYER.md, the multiplayer guides, ROADMAP.md and this file corrected (2026-12-27).
+  - **Result:** the README was split into guides in `docs/` (modes, controls, Toybox, Islands, devices, settings, development) and written again from the code; MULTIPLAYER.md, the multiplayer guides, ROADMAP.md and this file corrected (2026-12-27).
 
 - [x] **P2.2 Tab scoreboard.**
   - Hold Tab for a full-screen scoreboard (teams, players and bots, K/D, level, ping). On touch it opens from the roster chip.

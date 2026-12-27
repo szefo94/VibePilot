@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 ### Documentation written anew
-- The README is a short front page again; the rest moved into guides in `docs/`: `controls.md`, `islands.md`, `toybox.md`, `development.md`. All were checked against the code, and the pictures show the current game.
+- The README is a short front page again; the rest moved into guides in `docs/`: `modes.md` (all ten modes), `controls.md` (one table for each thing you fly or drive), `toybox.md` (every place, stage by stage), `islands.md`, `phone-and-gamepad.md`, `settings.md`, `development.md`. All were checked against the code, and the pictures show the current game.
 - The list of functions by hand is gone: it described files that no longer exist in that form.
 - MULTIPLAYER.md and its guides no longer speak of a `multiplayer` branch; ROADMAP.md and `docs/BACKLOG.md` lost what is done.
 - The old code review (PROJECT_REVIEW.md) moved to `docs/legacy/`, which is kept as a memento and not updated.

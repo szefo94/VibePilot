@@ -19,10 +19,7 @@ The numbers here are the starting values; the source of truth is [`src/config.js
 
 ## Modes
 
-- **Solo Conquest:** eliminate every base. That is **Mission complete** (+1000 score).
-- **Plot** (called Freaky mode in Settings and in the code): one story in ten chapters. Each chapter is four quests and ends with a giant boss. Progress is saved after each chapter, and any chapter already reached can be flown again. After chapter ten the story starts over with tougher bosses. The script is data: `src/game/questData.js`.
-- **Ace Hunt** (Settings → Game): named aces come for you, the first after 90 seconds and the next 25 seconds after each kill. `H` calls one at any time.
-- **Online:** team deathmatch, capture the flag, co-op, free for all, shared skies and a rotation of modes. See [MULTIPLAYER.md](../MULTIPLAYER.md).
+[Conquest and Plot](modes.md#islands-alone) are flown here alone, and [six modes online](modes.md#online). Keys: [Jet over the Islands](controls.md#jet-over-the-islands).
 
 The start menu can draw the map before you fly, step through maps, and take a seed you type.
 

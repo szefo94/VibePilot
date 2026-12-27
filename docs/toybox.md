@@ -5,6 +5,7 @@ Thirty-eight short missions in places from childhood, seen from a toy's height. 
 - [Stars and time](#stars-and-time)
 - [Every flight is a little different](#every-flight-is-a-little-different)
 - [The places](#the-places)
+- [Every place, stage by stage](#every-place-stage-by-stage)
 - [The story: The Broken Lullaby](#the-story-the-broken-lullaby)
 - [Help for beginners and children](#help-for-beginners-and-children)
 - [Adding a place](#adding-a-place)
@@ -35,48 +36,48 @@ After each flight a place draws its next mission: some places add an extra task,
 
 ## The places
 
-The id opens a place directly: `?toybox=desert`. The level is an estimate of how hard the place is for a child of about eight; it has not been checked with children.
+The level is an estimate of how hard the place is for a child of about eight; it has not been checked with children.
 
-| Place | Id | You fly or drive | Level | Against |
-|---|---|---|---|---|
-| 🧸 **Attic bedroom** | `room` | Jet | Easy | Tin soldiers, then Jack-in-the-Box or the cymbal monkey |
-| 🏖️ **Farm sandbox** | `sandbox` | Tank, Jet | Hard | A wind-up convoy and tin soldiers, then the toy digger or the mole |
-| 🛝 **Village playground** | `playground` | Jet | Easy | Wasps or ants, then the wasp queen or the dragon kite |
-| 🎮 **Gamer's bedroom** | `gamer` | Jet | Easy | Pixel invaders, then the robot vacuum or the racing drone |
-| 🛁 **Bathroom** | `bathroom` | Jet | Medium | A tin pirate fleet and Admiral Quack, a rubber duck with guns |
-| 🦇 **Stormy attic** | `attic` | Jet | Medium | Moths, and Count Brolly, the umbrella bat |
-| 🔧 **Grandpa's workshop** | `workshop` | Jet | Medium | Screw drones and the Driller in his steel shell |
-| 🍲 **Grandma's kitchen** | `kitchen` | Jet | Medium | Flying pierogi, then the Mixer or the Toaster |
-| 🍪 **Grandma's pastry board** | `pastry` | Road roller | Hard | Blisters in the dough, then Zakwas, who has stood by the warm stove for three days |
-| 🌳 **The tree house** | `treehouse` | Jet | Medium | Ants, hornets and paper planes, then the Magpie |
-| 🏫 **The classroom** | `classroom` | Jet | Easy | The clock, then the Globe or the Stapler |
-| 🚀 **The blanket fort** | `fort` | Cardboard shuttle | Medium | Martians from the television, then Titan 3000, a toy robot |
-| 🛸 **Garden under the stars** | `garden` | Firefly | Hard | Flying saucers made of teacups, then the Mother Saucer |
-| 🪐 **The planetarium** | `planetarium` | Plastic shuttle | Medium | Meteors, then Professor Nova, the old projector |
-| 🪖 **The road rug** | `rug` | Tank | Hard | Wind-up tanks, then the Crusher or the Nutcracker |
-| 🚜 **Grandpa's field** | `field` | Tractor, Combine harvester, Loader | Medium | Three moles, wild boars and one enormous Turnip |
-| 🚂 **The cellar railway** | `railway` | Train | Hard | Two mice on a handcar, then the Late One, a black express without a driver |
-| ❄️ **The snowed-in estate** | `snow` | Snow plough | Hard | Five snowmen with snowballs, then Mister Drift, who eats snow and grows |
-| 🐟 **The frozen pond** | `pond` | Hovercraft | Hard | A flock of plush penguins, then the pike, who has every reason to be cross |
-| 🚒 **The scout camp** | `camp` | Fire engine | Medium | Sparks in the dry grass, then the Bonfiend, whom nobody put out |
-| 🧲 **The scrapyard** | `scrap` | Magnet crane | Hard | Three hedgehogs of nails, then Klamot, a hundred kilos of odd parts on two legs |
-| 🎂 **The birthday table** | `birthday` | Squad with a catapult | Hard | Jelly bears behind a wall of wafers, then Marshal Marzipan on his cake |
-| 🚛 **The tenement yard** | `yard` | Garbage truck | Medium | Rats on skateboards, then the Sack, not taken out since Christmas |
-| 🏗️ **The block corner** | `blocks` | Wrecking crane | Medium | The Scraper, who must not sleep because somebody might be taller |
-| 🦴 **The dig behind the shed** | `fossil` | Excavator | Hard | Three ant lions in their funnels, then the Gypsosaur, all summer in plaster |
-| 🌾 **Barn at harvest** | `barn` | Tank | Hard | Scarecrows and crows, then the Bison, a combine harvester |
-| 🌪️ **Sandbox Storm** | `desert` | Tank | Hard | Enemy tanks in the dust, then the Fennec, a command tank with big ears |
-| ⛵ **The lake jetty** | `lake` | Submarine, Motor boat, Jet | Medium | Crayfish and paper boats, then the Wobbler, a fishing lure |
-| 🐙 **The deep** | `deep` | Submarine | Hard | A moray made of a sock, then Madame Lantern or Professor Glove |
-| 🦫 **The stream after the storm** | `stream` | Motor boat | Easy | Beaver apprentices, then the Master Beaver on his dam |
-| 🎄 **Christmas Eve** | `christmas` | Helicopter | Medium | Angry baubles and flying sparks, then General Nut or the cat |
-| ☕ **The brick restaurant** | `cafe` | Helicopter, Tank, Jet | Hard | Sugar monsters and ants, then the Barista, an espresso machine on legs |
-| 🪀 **The toy shop at night** | `toyshop` | Tin rocket | Medium | Price guns and Mister Grabski, the claw machine |
-| 🐠 **The living-room aquarium** | `aquarium` | Submarine | Medium | Snails and a pufferfish, then Mr Pleco, the caretaker |
-| ⛪ **The church tower** | `belfry` | Jet | Hard | Pigeons, pendulums and Her Punctuality, the cuckoo |
-| 🎡 **The church fair** | `fair` | Helicopter | Medium | Clay rooster whistles and the Devil's Wheel |
-| 🐉 **The siege of Whitebell** | `whitebell` | Wyvern | Hard | The defenders of the city, then the First King of stone |
-| 🌳 **The raid under the World Tree** | `raid` | Gryphon | Hard | Moth-eaten toys from the old wardrobe, their four captains, and Archimoth |
+| Place | You fly or drive | Level | Stages |
+|---|---|---|---|
+| 🧸 [Attic bedroom](#attic-bedroom) | Jet | Easy | 3 |
+| 🏖️ [Farm sandbox](#farm-sandbox) | Tank, Jet | Hard | 3 |
+| 🛝 [Village playground](#village-playground) | Jet | Easy | 4 |
+| 🎮 [Gamer's bedroom](#gamers-bedroom) | Jet | Easy | 3 |
+| 🛁 [Bathroom](#bathroom) | Jet | Medium | 3 |
+| 🦇 [Stormy attic](#stormy-attic) | Jet | Medium | 3 |
+| 🔧 [Grandpa's workshop](#grandpas-workshop) | Jet | Medium | 3 |
+| 🍲 [Grandma's kitchen](#grandmas-kitchen) | Jet | Medium | 3 |
+| 🍪 [Grandma's pastry board](#grandmas-pastry-board) | Road roller | Hard | 3 |
+| 🌳 [The tree house](#the-tree-house) | Jet | Medium | 3 |
+| 🏫 [The classroom](#the-classroom) | Jet | Easy | 2 |
+| 🚀 [The blanket fort](#the-blanket-fort) | Cardboard shuttle | Medium | 3 |
+| 🛸 [Garden under the stars](#garden-under-the-stars) | Firefly | Hard | 3 |
+| 🪐 [The planetarium](#the-planetarium) | Plastic shuttle | Medium | 3 |
+| 🪖 [The road rug](#the-road-rug) | Tank | Hard | 3 |
+| 🚜 [Grandpa's field](#grandpas-field) | Tractor, Combine harvester, Loader | Medium | 4 |
+| 🚂 [The cellar railway](#the-cellar-railway) | Train | Hard | 3 |
+| ❄️ [The snowed-in estate](#the-snowed-in-estate) | Snow plough | Hard | 3 |
+| 🐟 [The frozen pond](#the-frozen-pond) | Hovercraft | Hard | 3 |
+| 🚒 [The scout camp](#the-scout-camp) | Fire engine | Medium | 3 |
+| 🧲 [The scrapyard](#the-scrapyard) | Magnet crane | Hard | 3 |
+| 🎂 [The birthday table](#the-birthday-table) | Squad with a catapult | Hard | 3 |
+| 🚛 [The tenement yard](#the-tenement-yard) | Garbage truck | Medium | 3 |
+| 🏗️ [The block corner](#the-block-corner) | Wrecking crane | Medium | 3 |
+| 🦴 [The dig behind the shed](#the-dig-behind-the-shed) | Excavator | Hard | 3 |
+| 🌾 [Barn at harvest](#barn-at-harvest) | Tank | Hard | 3 |
+| 🌪️ [Sandbox Storm](#sandbox-storm) | Tank | Hard | 4 |
+| ⛵ [The lake jetty](#the-lake-jetty) | Submarine, Motor boat, Jet | Medium | 3 |
+| 🐙 [The deep](#the-deep) | Submarine | Hard | 3 |
+| 🦫 [The stream after the storm](#the-stream-after-the-storm) | Motor boat | Easy | 3 |
+| 🎄 [Christmas Eve](#christmas-eve) | Helicopter | Medium | 4 |
+| ☕ [The brick restaurant](#the-brick-restaurant) | Helicopter, Tank, Jet | Hard | 4 |
+| 🪀 [The toy shop at night](#the-toy-shop-at-night) | Tin rocket | Medium | 3 |
+| 🐠 [The living-room aquarium](#the-living-room-aquarium) | Submarine | Medium | 4 |
+| ⛪ [The church tower](#the-church-tower) | Jet | Hard | 3 |
+| 🎡 [The church fair](#the-church-fair) | Helicopter | Medium | 4 |
+| 🐉 [The siege of Whitebell](#the-siege-of-whitebell) | Wyvern | Hard | 3 |
+| 🌳 [The raid under the World Tree](#the-raid-under-the-world-tree) | Gryphon | Hard | 9 |
 
 **Stages that can be lost:** the castles in the sandbox and the restaurant, the well in the desert, the tents of the scout camp, the wall on the birthday table, and the camps of the raid. If they fall, the stage starts again.
 
@@ -85,6 +86,478 @@ The id opens a place directly: `?toybox=desert`. The level is an estimate of how
 **Whitebell and the raid** are high fantasy: you ride a beast instead of a machine, and menus and panels are framed to match. In Whitebell you fly for the wrong side.
 
 ![The siege of Whitebell](img/whitebell.jpg)
+
+## Every place, stage by stage
+
+The tasks are the ones the game gives you, in the plain version of each place. The keys are in [Controls](controls.md), one section for each thing you fly or drive; the link beside **You steer** leads there.
+
+### Attic bedroom
+
+A toy-sized dogfight under the roof: between the bunk bed, the desk and a gate made of blocks.
+
+**You steer:** [Jet](controls.md#jet-and-other-aircraft-in-the-toybox) · **Level:** Easy · **Against:** Tin soldiers, then Jack-in-the-Box or the cymbal monkey · **Opens with** `?toybox=room`
+
+1. **Follow the marbles**. Fly along the trail of marbles and collect them. It will show you round the room.
+2. **Knock out the tin soldiers**. The tin soldiers guard Jack-in-the-Box. Find them all over the room and shoot them down.
+3. **Wind up Jack-in-the-Box**. Jack-in-the-Box is locked in, and three padlocks hold the lid. Shoot them off to open the box.
+
+- *Extra task, drawn in some flights:* Win at the shooting gallery · Catch the wind-up mouse · Rescue the parachutists
+- *May take the place of a stage:* Finish the castle gate · Silence the cymbal monkey
+
+### Farm sandbox
+
+By tank you hold a sand castle and build turrets round it, then you take the plane against whoever broke the wall down. The castle can be lost.
+
+**You steer:** [Tank](controls.md#tank), [Jet](controls.md#jet-and-other-aircraft-in-the-toybox) · **Level:** Hard · **Against:** A wind-up convoy and tin soldiers, then the toy digger or the mole · **Opens with** `?toybox=sandbox`
+
+1. **Stop the wind-up convoy** *(tank)*. The convoy is carrying off your seashells and the digger's fuel. Follow the trucks by tank and destroy them all.
+2. **Hold the sand castle** *(tank)*. The tin soldiers want to take the castle. Shoot them and build turrets. If they pull your flag down, you lose.
+3. **Beat the digger** *(jet)*. The digger has broken through the castle wall, but it is running out of fuel. Fly up to it and shoot its tracks off.
+
+- *Extra task, drawn in some flights:* Fill the buckets from the air · Bowl the skittles over · Water the sunflowers
+- *May take the place of a stage:* Drive out the mole
+- *Good to know:* Drive onto a price tag to build a turret with the shells you have collected. The castle can be lost: then the stage starts again.
+
+### Village playground
+
+A race between slide, tyres and swings, until spilt jam brings trouble.
+
+**You steer:** [Jet](controls.md#jet-and-other-aircraft-in-the-toybox) · **Level:** Easy · **Against:** Wasps or ants, then the wasp queen or the dragon kite · **Opens with** `?toybox=playground`
+
+1. **Race through the hoops**. Fly through all the hoops in order. The last one lets the jam balloons go.
+2. **Pop the jam balloons**. Pop the balloons with the jars of jam: shoot them or fly into them. The spilt jam will lure the wasps out.
+3. **Swat the wasps**. The wasps have smelt the jam and are flying in. Shoot them all down.
+4. **Beat the wasp queen**. The wasp queen has come for the jam, and her guards protect her. Shoot the guards down first, then the queen.
+
+- *May take the place of a stage:* Catch the runaway pup · Defend the picnic · Tear down the dragon kite
+
+### Gamer's bedroom
+
+You feed the console its cartridges, and the game climbs out of the screen into the room.
+
+**You steer:** [Jet](controls.md#jet-and-other-aircraft-in-the-toybox) · **Level:** Easy · **Against:** Pixel invaders, then the robot vacuum or the racing drone · **Opens with** `?toybox=gamer`
+
+1. **Load the game console**. Three game cartridges lie about the room. Fly to them one by one and take each to the console on the shelf.
+2. **Shoot down the pixel invaders**. The game has started, and its pixel invaders have come out of the screen. Shoot them all down.
+3. **Beat the robot vacuum**. The noise has woken the robot vacuum, and it attacks you. Shoot at the batteries on its back to switch its shield off.
+
+- *Extra task, drawn in some flights:* Clear away the energy drinks · Stop the remote-controlled car · Catch the reinforcements
+- *May take the place of a stage:* Bring down the racing drone
+
+### Bathroom
+
+Turn on the taps, and the pirates of the bath set sail and fight.
+
+**You steer:** [Jet](controls.md#jet-and-other-aircraft-in-the-toybox) · **Level:** Medium · **Against:** A tin pirate fleet and Admiral Quack, a rubber duck with guns · **Opens with** `?toybox=bathroom`
+
+1. **Turn on the taps**. The toy pirates are stranded in the dry tub, and only fight when they float. Shoot at the wheels of the taps to let water in.
+2. **Sink the tin fleet**. Sink the whole pirate fleet. When the ships hide in the foam, shoot at the shower lever to rinse it off.
+3. **Beat Admiral Quack**. Admiral Quack is a rubber duck, and rubber throws bullets back. Shoot at the guns on the deck first.
+
+- *Extra task, drawn in some flights:* Find the ducklings · Put the socks in the wash · Water the flowers
+
+### Stormy attic
+
+A dark attic in a thunderstorm. Bring the light back: in the dark nothing hurts the Count.
+
+**You steer:** [Jet](controls.md#jet-and-other-aircraft-in-the-toybox) · **Level:** Medium · **Against:** Moths, and Count Brolly, the umbrella bat · **Opens with** `?toybox=attic`
+
+1. **Bring the power back**. The storm has blown the fuse, and there is no light. Find the spare fuse by the lightning and take it to the fuse box.
+2. **Light the three lamps**. Light the three lamps by flying through their pull cords. The light brings moths that smother it, so shoot them down.
+3. **Beat Count Brolly**. In the dark nothing hurts Count Brolly. Lure him to a lamp, fly through its cord and shoot while the light is on him.
+
+- *Extra task, drawn in some flights:* Find the mice · Blow out the birthday candles · Shoot down the old tins
+
+### Grandpa's workshop
+
+A chain of machines: the battery wakes the crane, the crane helps the train, and the train wakes somebody else.
+
+**You steer:** [Jet](controls.md#jet-and-other-aircraft-in-the-toybox) · **Level:** Medium · **Against:** Screw drones and the Driller in his steel shell · **Opens with** `?toybox=workshop`
+
+1. **Charge the crane's battery**. The crane needs its battery, and the battery needs power. Shoot the big switch on the wall, and then guard the battery while it charges.
+2. **See the train home**. A train brings the battery to the crane, but all three points are set wrong. Shoot each red signal before the train gets there.
+3. **Stop the Driller**. The robot's shell is steel, and shots bounce off. The red battery at its foot is not: shoot it.
+
+- *Extra task, drawn in some flights:* Put the spanners away · Run the tin beetle down · Shoot down the paint tins
+
+### Grandma's kitchen
+
+Everything on the stove boils over at once. Clear the steam, save the soups and pull the plug.
+
+**You steer:** [Jet](controls.md#jet-and-other-aircraft-in-the-toybox) · **Level:** Medium · **Against:** Flying pierogi, then the Mixer or the Toaster · **Opens with** `?toybox=kitchen`
+
+1. **Clear the steam**. You can hardly see the walls for steam. Shoot the knob of the kettle, the latch of the window and the cord of the hood, to clear it.
+2. **Save the soups**. The pots are about to boil over, first the one whose lid jumps most. Shoot its knob on the stove to turn it off.
+3. **Unplug the Mixer**. The mixer has woken up, and it swings three tools. Shoot them off, one after the other.
+
+- *Extra task, drawn in some flights:* Guard the cake · Sweeten the tea · Catch the apples
+- *May take the place of a stage:* Pull the plug on the Toaster
+
+### Grandma's pastry board
+
+A winter evening on Grandma's pastry board. No guns, only a tin road roller: the slower he goes, the flatter it gets, but yeast dough rises again. What he rolls thin enough becomes gingerbread men, and they help.
+
+**You steer:** [Road roller](controls.md#road-roller) · **Level:** Hard · **Against:** Blisters in the dough, then Zakwas, who has stood by the warm stove for three days · **Opens with** `?toybox=pastry`
+
+1. **Roll out the cake**. Yeast dough does not stay flat. Drive over the whole cake with the roller, before it has risen again.
+2. **Cut six gingerbread men**. Six cutters lie on the dough. Roll it thin round each, and then drive over the cutter. Only a thin gingerbread man can stand, and he will help you later.
+3. **Flatten Zakwas**. The sourdough has been standing by the warm stove for three days, and nobody has baked him. Push him to the cold window, and he will grow stiff.
+
+### The tree house
+
+A fort in the branches to defend: ladder up, bell rung, and three stolen treasures to win back.
+
+**You steer:** [Jet](controls.md#jet-and-other-aircraft-in-the-toybox) · **Level:** Medium · **Against:** Ants, hornets and paper planes, then the Magpie · **Opens with** `?toybox=treehouse`
+
+1. **Pull up the ladder**. The ants climb up the rope ladder. Wind it up: shoot the crank of the winch, or fly through it, three times.
+2. **Ring them in**. Ring the bell, and a shutter opens. Shoot down whatever flies in through it. There are three waves.
+3. **Rob the Magpie**. The magpie has stolen three of your treasures. Shoot at her until she drops one, and take it to the shelf: there it will help you.
+
+- *Extra task, drawn in some flights:* Shoot down the tins · Catch the apples · Light the lanterns
+
+### The classroom
+
+Two laps through the hoops before the bell. The faster you are, the weaker the boss.
+
+**You steer:** [Jet](controls.md#jet-and-other-aircraft-in-the-toybox) · **Level:** Easy · **Against:** The clock, then the Globe or the Stapler · **Opens with** `?toybox=classroom`
+
+1. **Race the bell**. Ring the bell and fly two laps through the hoops. The faster you are, the thinner the crust of the Globe will be later on.
+2. **Crack the Globe**. The Globe has come alive. Shoot at the plates of its crust first, to get through to its core.
+
+- *Extra task, drawn in some flights:* Find the chalk · Water the class plants · Knock down the towers of cups
+- *May take the place of a stage:* Jam the Stapler
+
+### The blanket fort
+
+Friday night in the living room: build a rocket out of rubbish and get it off the ground.
+
+**You steer:** [Cardboard shuttle](controls.md#jet-and-other-aircraft-in-the-toybox) · **Level:** Medium · **Against:** Martians from the television, then Titan 3000, a toy robot · **Opens with** `?toybox=fort`
+
+1. **Build the rocket**. The rocket is made of a cardboard tube, a can and a party hat. Find them in the room and bring them to the launch pad, bottom part first.
+2. **Count it down**. Switch the television on: it counts down to the start. Keep the Martians off the rocket until then, for tonight's film is about them.
+3. **Stop Titan 3000**. The rocket has knocked a box off the bookcase, and somebody lived in it. Fight him: he can be hurt only while his chest is open.
+
+- *Extra task, drawn in some flights:* Find the cat's toy mice · Light the camp lanterns · Shoot down the space cans
+
+### Garden under the stars
+
+You play a tune to a star on glass bottles. Somebody answers, and they have come for the cows.
+
+**You steer:** [Firefly](controls.md#jet-and-other-aircraft-in-the-toybox) · **Level:** Hard · **Against:** Flying saucers made of teacups, then the Mother Saucer · **Opens with** `?toybox=garden`
+
+1. **Play to the star**. A star is playing a tune. Listen, and play it back on the bottles in the same order: shoot them, or fly into them.
+2. **Save the cows**. Somebody has heard your tune and come for the cows. Shoot the saucers down before they carry the cows off.
+3. **Down with the Mother Saucer**. The mother saucer herself has come. Shoot out the lamps on her rim. Each cow they carried off means one more lamp.
+
+- *Extra task, drawn in some flights:* Catch the falling stars · Water the night flowers · Light the garden lanterns
+
+### The planetarium
+
+Set the planets going one by one, and guard them when the show gets out of hand.
+
+**You steer:** [Plastic shuttle](controls.md#jet-and-other-aircraft-in-the-toybox) · **Level:** Medium · **Against:** Meteors, then Professor Nova, the old projector · **Opens with** `?toybox=planetarium`
+
+1. **Set the planets going**. The planets have stopped. Light the Sun, then wake the planets one by one, from the inside out: fly through the ring under each.
+2. **Weather the meteors**. The show begins with meteors! Shoot them before they hit the planets. What they knock down will come back to trouble you later.
+3. **Put out Professor Nova**. The comet has melted right into the old projector, and Professor Nova has gone mad. Put out the pictures he throws, and then shoot at him.
+
+- *Extra task, drawn in some flights:* Find the lost tickets · Catch the falling stars · Knock down the towers of cups
+
+### The road rug
+
+A tank battle on a rug with streets: flank them, bank your shells and win the toy town back.
+
+**You steer:** [Tank](controls.md#tank) · **Level:** Hard · **Against:** Wind-up tanks, then the Crusher or the Nutcracker · **Opens with** `?toybox=rug`
+
+1. **Topple the dominoes**. Two rows of dominoes and a clothes peg hold the atlas up, which is to be your bridge. Knock them over with shells, and it falls.
+2. **Take the town back**. As long as the music box plays, every tank you stop is wound up again. Stop the tanks, and then the music box on the square.
+3. **Turn the Crusher over**. The Crusher sees nothing but you. Stand in front of something hard and get out of the way when he charges.
+
+- *Extra task, drawn in some flights:* Bowl them over · Jump the rulers
+- *May take the place of a stage:* Raise the three flags · Crack the Nutcracker
+
+### Grandpa's field
+
+A calm day on grandpa's farm, with no guns at all: plough, bring in the wheat, pull the neighbours out of the mud.
+
+**You steer:** [Tractor](controls.md#tractor-combine-and-loader), [Combine harvester](controls.md#tractor-combine-and-loader), [Loader](controls.md#tractor-combine-and-loader) · **Level:** Medium · **Against:** Three moles, wild boars and one enormous Turnip · **Opens with** `?toybox=field`
+
+1. **Plough the strip** *(tractor)*. The field has to be ploughed, and moles live in it. A mole does not cross a fresh furrow: close each one in with furrows, and it moves out.
+2. **Bring in the wheat** *(combine harvester)*. Boars hide in the wheat. Mow it and bring the grain to the wagon. If a boar stands in your way, honk at him.
+3. **Out of the mud** *(tractor)*. There are neighbours stuck in the muddy lane. Pull each of them out with the rope. Whoever you help will pull with you later.
+4. **Pull up the Turnip** *(combine harvester)*. Grandpa sowed the turnip in the spring, and she has no wish to come out. First weaken her, then pull her out with the whole neighbourhood.
+
+- *Good to know:* In the last stage you change from the combine to the tractor and then to the loader.
+
+### The cellar railway
+
+Grandpa's model railway in the cellar, and no guns: gas, brake, and points to throw behind you. The Late One has been behind time for years.
+
+**You steer:** [Train](controls.md#train) · **Level:** Hard · **Against:** Two mice on a handcar, then the Late One, a black express without a driver · **Opens with** `?toybox=railway`
+
+1. **Put the train together**. Your train needs three wagons: coal, sand and a sleeping car. Throw the points, and back up to each of them slowly, until it clicks.
+2. **Keep to the timetable**. Stop at three stations and take the passengers on. The mice on the handcar want your last wagon: throw the points behind you, and they go to a siding.
+3. **Help the Late One stop**. The Late One has been behind time for years, and every lap he runs faster. Lead him onto the sidings until he slows down.
+
+- *Good to know:* In the last stage `Space` can also be the sand, which makes the brakes bite.
+
+### The snowed-in estate
+
+The first morning of the winter holidays, and no guns: you clear the estate with a snow plough. What you push away does not vanish, it lies there until the end.
+
+**You steer:** [Snow plough](controls.md#snow-plough) · **Level:** Hard · **Against:** Five snowmen with snowballs, then Mister Drift, who eats snow and grows · **Opens with** `?toybox=snow`
+
+1. **Dig out the gritter**. Clear the way to Salty, who is stuck, and then on to the salt store. Snow lies where you push it, and what goes onto the roundabout Mister Drift will eat.
+2. **Win the snowball fight**. The snowmen throw balls at you. Bury each up to the hat, or clear away the snow round him, so that he has nothing to throw.
+3. **Help Mister Drift home**. Mister Drift has grown on the roundabout. He only wanted to stand where the children are. First clear the snow he feeds on.
+
+### The frozen pond
+
+A winter evening on a frozen pond, and something large under the ice. No guns, only a hovercraft with a blower that points backwards: he glides, he hardly brakes, and whatever is to fly has to lie behind him.
+
+**You steer:** [Hovercraft](controls.md#hovercraft) · **Level:** Hard · **Against:** A flock of plush penguins, then the pike, who has every reason to be cross · **Opens with** `?toybox=pond`
+
+1. **Blow four lanterns free**. Four lanterns are frozen in under heaps of snow. Pufek blows backwards: turn your back to each heap and blow it away.
+2. **Score three goals**. The penguins have come to play hockey, and all of them stand in goal. Score three goals: push the puck, or blow it in.
+3. **Find out what ails the pike**. A large, cross pike swims under the ice and trails a line behind it. Lure it under the boulders first.
+
+### The scout camp
+
+A scout camp by the lake. Everybody is asleep, and the campfire has got up. No guns, only a fire engine: fire creeps through dry grass and stops where it is wet.
+
+**You steer:** [Fire engine](controls.md#fire-engine) · **Level:** Medium · **Against:** Sparks in the dry grass, then the Bonfiend, whom nobody put out · **Opens with** `?toybox=camp`
+
+1. **Put out three campfires**. Three campfires have been left burning, and your tank is empty. Fill it at the pump and put them out; a full tank is enough for two.
+2. **Save the tents**. Sparks set the dry grass on fire, and the wind blows towards the tents. Put them out, and wet the grass so that the fire cannot pass.
+3. **Calm the Bonfiend**. Nobody put the campfire out, so it got up and went looking for wood. Wet the woodpile that it runs to, for wet wood makes it shrink.
+
+- *Good to know:* The tents can be lost: then the stage starts again.
+
+### The scrapyard
+
+The gate of the scrapyard opens at three hundred kilos, and there are only two hundred. No guns, only a crane with a magnet: the load swings, and flies on when you let go.
+
+**You steer:** [Magnet crane](controls.md#magnet-crane) · **Level:** Hard · **Against:** Three hedgehogs of nails, then Klamot, a hundred kilos of odd parts on two legs · **Opens with** `?toybox=scrap`
+
+1. **Put two hundred kilos on the scale**. The gate opens at three hundred kilos on the scale, but in the yard lie only two hundred. Carry all the scrap onto it with the magnet. The rest walks about on two legs.
+2. **Press the nail hedgehogs**. Nails love a magnet. Catch the nail hedgehogs with it and drop them into the press. Every cube becomes a counterweight for the crane.
+3. **Weigh Klamot**. A hundred kilos are still missing, and Klamot has them. He does not want to be weighed: lure him into the tyres and take him apart with the magnet.
+
+### The birthday table
+
+The party was a week ago, and the cake is still under guard. You command a squad of tin soldiers with a catapult made of a teaspoon: throw sugar, send your men where hands are needed, and call them back in time.
+
+**You steer:** [Squad with a catapult](controls.md#squad-with-a-catapult) · **Level:** Hard · **Against:** Jelly bears behind a wall of wafers, then Marshal Marzipan on his cake · **Opens with** `?toybox=birthday`
+
+1. **Gather the squad**. You have a catapult and three soldiers, and five more are stuck. Free them, for only all eight can push the bridge over.
+2. **Storm the wafer wall**. Two towers that squirt cream guard the wafer wall. Knock them down with the catapult, then send the squad to pull the bolt out of the gate.
+3. **Put the Marshal to bed**. Marshal Marzipan still guards the cake, though the party was a week ago. Put its candles out with sugar from the catapult.
+
+- *Good to know:* Your wall can be lost: then the stage starts again.
+
+### The tenement yard
+
+Five in the morning in the yard of an old tenement house. No guns, only a garbage truck: she presses what is in the bins into cubes and shoots them, the last one first. Paper flies far, metal smashes, peel draws the rats.
+
+**You steer:** [Garbage truck](controls.md#garbage-truck) · **Level:** Medium · **Against:** Rats on skateboards, then the Sack, not taken out since Christmas · **Opens with** `?toybox=yard`
+
+1. **Empty six bins**. It is five in the morning, and six bins are waiting. Stop beside each: the arm picks it up by itself. Three of them are hard to get at, and you need the right cube.
+2. **Shake off the rats**. The rats want their rubbish back, and pull cubes out of the back of the truck. Shake them off in sharp turns, and pick up their skateboards.
+3. **Take out the Sack**. Nobody has taken the Sack out since Christmas, and he swallows whatever lies about. Beat him with your cubes: each kind does something else.
+
+### The block corner
+
+A whole town of building blocks has to go back into its chest before Monday. No guns, only a wrecking crane with a steel ball: walls break, storeys give way, towers topple onto their neighbours.
+
+**You steer:** [Wrecking crane](controls.md#wrecking-crane) · **Level:** Medium · **Against:** The Scraper, who must not sleep because somebody might be taller · **Opens with** `?toybox=blocks`
+
+1. **Knock down three houses**. Three crooked houses are marked with a red cross. Knock them down with the wrecking ball, but do not touch Granny's cottage.
+2. **Make a bridge of two chimneys**. The crane cannot swim across the river. Knock two chimneys down so that they fall across it and make a bridge.
+3. **Lay the Scraper down**. The Scraper cannot sleep for fear that somebody might be taller. Break the gold keystones behind his lit windows to make him shorter.
+
+### The dig behind the shed
+
+A dig-out-a-dinosaur kit, forgotten in the garden all summer, and no guns: only an excavator. Every hole and every heap stays, and is good for something later on.
+
+**You steer:** [Excavator](controls.md#excavator) · **Level:** Hard · **Against:** Three ant lions in their funnels, then the Gypsosaur, all summer in plaster · **Opens with** `?toybox=fossil`
+
+1. **Lead water to the plaster**. Dig a ditch along the string, from the puddle to the plaster block. Water only runs downhill, so it has to be deep all the way. The plaster will turn soft.
+2. **Fill the ant lions' funnels**. Three ant lions sit on the missing bones. Fill the funnel of each with earth, and he leaves in a huff.
+3. **Dig out the Gypsosaur**. The skeleton has been in plaster all summer, and it is alive. Tear off the plaster, and then give it back its three bones.
+
+### Barn at harvest
+
+Roll bales through a straw maze, bring the grain in, and lure the combine out with it.
+
+**You steer:** [Tank](controls.md#tank) · **Level:** Hard · **Against:** Scarecrows and crows, then the Bison, a combine harvester · **Opens with** `?toybox=barn`
+
+1. **Out of the straw maze**. You are in a maze of straw, and straw swallows shells. Break the thin walls with round bales that you shoot at them.
+2. **Bring the grain in**. The hungry combine comes to the smell of grain. Fill the wagon with it, and guard Ciapek on his way to the barn.
+3. **Stop the Bison**. The Bison looks for you with his lamps and eats everything on his way. Shoot the lamps out first.
+
+- *Extra task, drawn in some flights:* Hens to the coop · Bales into the rings
+
+### Sandbox Storm
+
+Lead three friendly tanks through a sandstorm: hold a well, raid a fuel dump, and find out where the storm comes from.
+
+**You steer:** [Tank](controls.md#tank) · **Level:** Hard · **Against:** Enemy tanks in the dust, then the Fennec, a command tank with big ears · **Opens with** `?toybox=desert`
+
+1. **Follow the lamp posts**. You can hardly see anything in this storm. Drive from lamp post to lamp post so that your three tanks do not lose the way, and shoot the tanks that wait in ambush with `Space`.
+2. **Hold the well**. The whole column drinks from this well. Drive round it and shoot the enemy tanks with `Space` before they shoot the well to pieces. A flare shows the side they come from.
+3. **Raid the fuel dump**. The enemy tanks get their fuel here, and the guards are asleep. Keep out of the searchlights, drive up close and shoot all four stacks of barrels with `Space`. They blow up, so keep your distance. Then deal with the tanks that are left.
+4. **Silence the Fennec**. The Fennec sees no more than you do, but he hears every shot and fires at the place it came from. Shoot at one of his big ears with `Space`, and drive on at once.
+
+- *Good to know:* The well can be lost: then the stage starts again. The turret finds its targets only as far as you can see in the storm.
+
+### The lake jetty
+
+One lake, three ways across it: dive for the parts of a seaplane, tow it out, and take off.
+
+**You steer:** [Submarine](controls.md#submarine), [Motor boat](controls.md#motor-boat), [Jet](controls.md#jet-and-other-aircraft-in-the-toybox) · **Level:** Medium · **Against:** Crayfish and paper boats, then the Wobbler, a fishing lure · **Opens with** `?toybox=lake`
+
+1. **Dive for the lost parts** *(submarine)*. Grandpa's toy seaplane has lost three parts in the lake. Find them with the sonar, and bring them one by one to the landing net under the jetty.
+2. **Tow the seaplane out** *(motor boat)*. The seaplane is whole again, but it needs room to take off. Take the rope of its raft and tow it from buoy to buoy to the open water.
+3. **Reel in the Wobbler** *(jet)*. The wobbler on grandpa's line has woken up. Under water nothing reaches it, so shoot off its hooks when it leaps.
+
+- *Extra task, drawn in some flights:* Find the ducklings · Win at the lake's shooting gallery
+- *Good to know:* `E` in the submarine is the sonar that shows where the parts lie.
+
+### The deep
+
+A slow, dark dive by sonar: find lost toys by ear and bring them to the diving bell.
+
+**You steer:** [Submarine](controls.md#submarine) · **Level:** Hard · **Against:** A moray made of a sock, then Madame Lantern or Professor Glove · **Opens with** `?toybox=deep`
+
+1. **Bring the lost toys home**. Three frightened toys have sunk to the bottom. Find them with the sonar and bring each to the diving bell.
+2. **Wake the swan's searchlight**. The old swan has a searchlight, but weed is blocking it. Shoot the weed off the paddle wheel, then swim through the wheel to turn it.
+3. **Outshine Madame Lantern**. Madame Lantern lures her prey with little lights. Use the sonar to see which light is hers, and shoot at it.
+
+- *Extra task, drawn in some flights:* Light up the shy fish · Give the clam its pearl back · Collect the bottle post
+- *May take the place of a stage:* Untie Professor Glove
+- *Good to know:* `E` is the sonar: it finds the lost toys. Try it on the boss, too.
+
+### The stream after the storm
+
+Ride the current after the storm with frogs and ducklings on board, up to a dam without a permit.
+
+**You steer:** [Motor boat](controls.md#motor-boat) · **Level:** Easy · **Against:** Beaver apprentices, then the Master Beaver on his dam · **Opens with** `?toybox=stream`
+
+1. **Open the stick gate with the frogs**. The storm has jammed the gate of sticks. Its lever needs weight: collect four frogs with the boat, and take them to the basket on it.
+2. **Lead the ducklings to the nest**. The water is back, but five ducklings are lost along the stream. Steer close past them, and lead them to the nest.
+3. **Stop the Master Beaver**. Master Beaver's dam holds the water back, and soon it will flood the nest. Shoot the marked posts out of the dam.
+
+- *Extra task, drawn in some flights:* Run the canoe slalom · Ferry the snails across · Rinse the dragonflies free
+
+### Christmas Eve
+
+Christmas Eve by rescue helicopter: with a hook and a bucket over the laid table, until the first star hangs.
+
+**You steer:** [Helicopter](controls.md#helicopter) · **Level:** Medium · **Against:** Angry baubles and flying sparks, then General Nut or the cat · **Opens with** `?toybox=christmas`
+
+1. **Rescue the gingerbread people**. The gingerbread people have climbed up for sweets and cannot get down. Hover right over each, and take them to the table.
+2. **Put out the wreath**. A candle has fallen over, and the wreath is burning. Dip the bucket in the carp's tub and pour the water over the flames.
+3. **Hang up the first star**. Christmas Eve supper begins with the first star. Pick the star up with the hook and set it on the top of the tree.
+4. **Crack General Nut**. The lights have woken General Nut, the nutcracker, and he attacks you. First shoot off his arm with the sabre.
+
+- *May take the place of a stage:* Deliver the presents · Blow the candles out · Put the cat to bed · Dance with the dancer
+- *Good to know:* `E` lets go of what hangs on the rope, or tips the bucket.
+
+### The brick restaurant
+
+Deliver coffee, then defend the sugar castle with turrets. The castle can be lost.
+
+**You steer:** [Helicopter](controls.md#helicopter), [Tank](controls.md#tank), [Jet](controls.md#jet-and-other-aircraft-in-the-toybox) · **Level:** Hard · **Against:** Sugar monsters and ants, then the Barista, an espresso machine on legs · **Opens with** `?toybox=cafe`
+
+1. **Deliver the coffee** *(helicopter)*. Three coffees are ready. Pick each tray up with the hook and take it to its table, without bumping into the guests.
+2. **Fight the sugar monsters** *(tank)*. The sugar has come alive and wants to jump into the coffee. Shoot the sugar monsters before they get to the cups.
+3. **Hold the castle against the ants** *(tank)*. Ants have smelt the sugar and are marching on the castle. Build turrets and shoot. If they get in, the castle is lost.
+4. **Stop the Barista** *(tank)*. The ants have turned the espresso machine into a walking robot. Shoot at the glowing valves on its knees before it reaches the castle.
+
+- *Good to know:* Helicopter in the first stage; `E` lets go of the tray. With the tank, drive onto a price tag to build a turret with the sugar you have collected. The fight against the Barista begins in the tank and ends in the jet.
+
+### The toy shop at night
+
+Wake the shop up neon sign by neon sign, and free three robots who will hold the boss for you.
+
+**You steer:** [Tin rocket](controls.md#jet-and-other-aircraft-in-the-toybox) · **Level:** Medium · **Against:** Price guns and Mister Grabski, the claw machine · **Opens with** `?toybox=toyshop`
+
+1. **Switch the shop on**. The shop is asleep. Light three neon signs: fly through the ring at one end of each, and be at the other end before the spark. The last one wakes somebody else.
+2. **Free the robots**. Three robots are still in their boxes. Shoot the cellophane off, and keep the price guns away from them: you will need their hands.
+3. **Beat Mister Grabski**. The claw machine has been taking children's pocket money since 1987, and nobody has ever won. Shoot the talons off his claw.
+
+- *Extra task, drawn in some flights:* Fly through the hula hoops · Find the missing jigsaw pieces · Catch the runaway test drive
+
+### The living-room aquarium
+
+Clear the green water, free Sir Swordtail and his fish, and give the caretaker something better to do.
+
+**You steer:** [Submarine](controls.md#submarine) · **Level:** Medium · **Against:** Snails and a pufferfish, then Mr Pleco, the caretaker · **Opens with** `?toybox=aquarium`
+
+1. **Give the filter its air**. The water has gone green, for the filter gets no air. Swim along the hose and shoot down the three snails that block it.
+2. **Find the pearls of the castle**. Sir Swordtail is locked up in the castle. Find three pearls and take them to the gate to open it.
+3. **Let the fish out of the weed**. Mr Pleco has shut the fish away behind nets of weed. Swim up to a net and use the sonar (`E`), and Sir Swordtail will cut it.
+4. **Find Mr Pleco another job**. Mr Pleco grows algae and calls it cleaning. Swim close to him and use the sonar (`E`): the fish will tickle him, then shoot.
+
+- *May take the place of a stage:* Catch the crab with the key · Lift the gate with bubbles
+- *Good to know:* `E`, close by, calls Sir Swordtail and tickles Mr Pleco.
+
+### The church tower
+
+Get a clock going that has stood still for a hundred years. Then wind it on: the boss only comes out when it strikes.
+
+**You steer:** [Jet](controls.md#jet-and-other-aircraft-in-the-toybox) · **Level:** Hard · **Against:** Pigeons, pendulums and Her Punctuality, the cuckoo · **Opens with** `?toybox=belfry`
+
+1. **Shoo the pigeons out**. Pigeons nest in the old clock, and it has stood still for a hundred years. Open the shutters and scare the pigeons out.
+2. **Mend the clock**. The clock lacks three gears. Find them and take them to the clockwork one by one. Each sets a pendulum swinging, so keep clear of it.
+3. **Beat Her Punctuality**. You have woken the cuckoo. She only comes out on the hour and the half, so shoot the minute hand on, then shoot at her.
+
+- *Extra task, drawn in some flights:* Find the church mice · Light the candles · Blow the dust off the windows
+
+### The church fair
+
+A village fair before mass is over: runaway balloons, a merry-go-round without fuses and a stall on fire.
+
+**You steer:** [Helicopter](controls.md#helicopter) · **Level:** Medium · **Against:** Clay rooster whistles and the Devil's Wheel · **Opens with** `?toybox=fair`
+
+1. **Catch the runaway balloons**. Mass ends soon, and the balloons have got away! Catch them by their strings and take each to the stall of its own colour. Mind that they pull you up.
+2. **Start the merry-go-round**. Three fuses lie on the counter of the raffle. Carry them on the rope to the merry-go-round and lower each onto a gold ring on its roof. With each it turns faster.
+3. **Save the candy floss stall**. The merry-go-round draws too much power, and the candy floss stall is on fire! Fetch the hose from the fire engine and put the flames out.
+4. **Tame the Devil's Wheel**. All that power has woken the big wheel, and it will not stop. Hook its golden gondolas by the red rings, pull them off, and drop them anywhere.
+
+- *May take the place of a stage:* Win at the shooting gallery · Wind up the candy floss
+- *Good to know:* `E` lets go of what hangs on the rope. With the fire hose, hold `Space` for water.
+
+### The siege of Whitebell
+
+You are the dark rider this time: put out the beacons, bring the ram to the gate and break the white city.
+
+**You steer:** [Wyvern](controls.md#wyvern-and-gryphon) · **Level:** Hard · **Against:** The defenders of the city, then the First King of stone · **Opens with** `?toybox=whitebell`
+
+1. **Put out the beacons**. The city calls for help with burning beacons. Fire does not put out fire, but the beat of your wings does: fly through the flames.
+2. **Bring the ram to the gate**. Two trolls pull the ram to the gate. Shoot whoever attacks them on the way: without the ram the assault is over.
+3. **Topple the First King**. The First King built the city, and his statue still stands on the top of it. The alarm bell has woken him: put out the lamps that feed him.
+
+- *Extra task, drawn in some flights:* Wake the war drums · Eat the white banners away
+
+### The raid under the World Tree
+
+Ride a gryphon beside three camps in one long valley, wave after wave, up to the tree where every night lamp shines. A camp can fall.
+
+**You steer:** [Gryphon](controls.md#wyvern-and-gryphon) · **Level:** Hard · **Against:** Moth-eaten toys from the old wardrobe, their four captains, and Archimoth · **Opens with** `?toybox=raid`
+
+1. **Hold the tin gate**. Moth-eaten toys want the light of the World Tree. The first camp, of tin soldiers, is in their way: wake it with the bugle, and keep the teddies off its gate.
+2. **Save the banner**. A camp without its banner runs away, and clothes moths have smelt the wool. Shoot them before they eat the banner on the mast.
+3. **Thaw Frostislav**. He was forgotten at the bottom of the freezer, and he forgives nobody. First shoot off the three frozen lollies that protect him.
+4. **Free the drummers**. The soldiers who are left march on with you. Wind-up monkeys hold the second camp: call them with the drum, and keep the yarn spiders off them.
+5. **Bring down the giants**. A giant comes up the road, three bears sewn together out of thirty. Shoot him down before he leans on the gate.
+6. **Throw the Rocking Khan**. The rocking horse has been ridden enough, and now he rides others down. Shoot the rockers from under him.
+7. **Put out the roots**. The last camp stands on the roots of the tree, and they will try to burn them. Wake the gnomes with the dew bell, and put the fires out with dew.
+8. **Free the fireflies**. Dragons bent out of coat hangers carry the fireflies off in jars. Shoot the jars off them: each firefly you free will help you at the end.
+9. **Stop Archimoth**. He has sent all the others first, and now he comes himself: a moth, and there is one light left in the world. Shoot the lanterns that give him strength.
+
+- *May take the place of a stage:* Wake Baron Nightcap · Burst Cinderbelly
+- *Good to know:* It can also be begun at the monkeys' camp (from the fourth stage) or at the gnomes' grove (the last three): `?toybox=raid&from=drums`, `&from=grove`. Each start has a record of its own.
 
 ## The story: The Broken Lullaby
 
@@ -103,7 +576,7 @@ The route is `src/toybox/story/route.js`.
 - **For kids**: plain words, no hurry, half the damage, places sorted from easy to hard.
 - Every task names the key and the place, a pointer shows the way, and `L` lists the keys of the craft you are in.
 
-Details: [Controls and settings](controls.md#easy-ways-in).
+Details: [Settings and help](settings.md#easy-ways-in).
 
 ## Adding a place
 

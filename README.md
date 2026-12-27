@@ -1,43 +1,58 @@
 # VibePilot
 
-**▶ Play it in the browser: [szefo94.github.io/VibePilot](https://szefo94.github.io/VibePilot/)** – nothing to install, on a computer or a phone, in English or Polish.
+**▶ Play it in the browser: [szefo94.github.io/VibePilot](https://szefo94.github.io/VibePilot/)** – free, nothing to install, on a computer or a phone, in English or Polish.
 
 ![A jet over the Islands, with a fighter ahead and an enemy base in the lock](docs/img/islands.jpg)
 
-VibePilot is a 3D flight game made of plain JavaScript and Three.js. It began as a dogfight over islands and has grown a second half: thirty-eight short missions in places from childhood, flown and driven at the height of a toy.
+A 3D game about flying, and lately about driving almost anything. One half is air combat over an archipelago. The other is a box of toys: thirty-eight short missions in places from childhood, seen from a toy's height.
 
-## What you can play
+## Game modes
 
-**[The Islands](docs/islands.md)** – air combat over a random archipelago with bases, fleets, interceptors and named aces.
+**Alone**
 
-- *Solo Conquest:* eliminate every base on the map.
-- *Plot:* a story in ten chapters, each ending with a giant boss.
+| Mode | What you do |
+|---|---|
+| ✈️ **[Conquest](docs/modes.md#conquest)** | Fly a jet over a new chain of islands and destroy every enemy base |
+| 🐙 **[Plot](docs/modes.md#plot)** | A story in ten chapters, each ending with a giant boss |
+| 🧸 **[Toybox](docs/modes.md#a-toybox-place)** | 38 missions of about five minutes, each with its own craft, tasks and boss, for up to three stars |
+| 🎼 **[The Broken Lullaby](docs/modes.md#story-the-broken-lullaby)** | One story through all the Toybox's places, with hidden ways between them |
 
-**[The Toybox](docs/toybox.md)** – missions of about five minutes with up to three stars each: a jet under the bunk bed, a tank on the road rug, a submarine in an aquarium, a snow plough, an excavator, a train, a gryphon. A story, *The Broken Lullaby*, leads through all of them.
+**Online**, with bots in the empty seats of the team modes. There is no public server: [start your own](docs/multiplayer/server-hosting-quick-start.md) and share its address.
 
-**[Online rooms](MULTIPLAYER.md)** – team deathmatch, capture the flag, co-op waves, free for all. Bots fill the empty places. This needs a multiplayer server: there is no public one, but you can [run your own](docs/multiplayer/server-hosting-quick-start.md) and share its address.
+| Mode | What you do |
+|---|---|
+| ⚔️ **[Team deathmatch](docs/modes.md#team-deathmatch)** | Red against Blue, first to 30 kills |
+| 🚩 **[Capture the flag](docs/modes.md#capture-the-flag)** | Bring the enemy flag home three times |
+| 🤝 **[Co-op](docs/modes.md#co-op)** | Hold out against 5 to 8 waves, then beat the boss |
+| 🎯 **[PvP](docs/modes.md#pvp)** | Everyone for themselves |
+| 🔁 **[Rotation](docs/modes.md#rotation)** · 🕊️ **[Shared skies](docs/modes.md#shared-skies)** | The team modes in turn · just flying together |
 
 | | | |
 |:-:|:-:|:-:|
-| ![](docs/img/desert.jpg)<br>Sandbox Storm | ![](docs/img/blocks.jpg)<br>The block corner | ![](docs/img/railway.jpg)<br>The cellar railway |
-| ![](docs/img/christmas.jpg)<br>Christmas Eve | ![](docs/img/pond.jpg)<br>The frozen pond | ![](docs/img/raid.jpg)<br>The raid under the World Tree |
+| ![Tank in a sandstorm](docs/img/desert.jpg)<br>Tank, *Sandbox Storm* | ![Wrecking crane among houses of blocks](docs/img/blocks.jpg)<br>Wrecking crane, *The block corner* | ![Toy train in a cellar](docs/img/railway.jpg)<br>Train, *The cellar railway* |
+| ![Helicopter by a Christmas tree](docs/img/christmas.jpg)<br>Helicopter, *Christmas Eve* | ![Hovercraft on ice](docs/img/pond.jpg)<br>Hovercraft, *The frozen pond* | ![Gryphon over a camp](docs/img/raid.jpg)<br>Gryphon, *The raid under the World Tree* |
 
-## First flight
+## Controls
 
-1. Open the game, choose **Islands** or **Toybox**, pick a mission and press **Start**. The attic bedroom is a good first place.
-2. Steer with the arrows, `W` and `S` change the speed, `Space` shoots.
-3. Press **`L`** at any time for the keys of what you are flying or driving.
+**They depend on what you play**, because you do not always fly a jet. **Press `L` in the game** for the keys of the craft and stage you are in.
 
-| Key | Action | Key | Action |
-|---|---|---|---|
-| `↑` `↓` `←` `→` | Pitch and roll | `R` | Missiles |
-| `A` `D` | Yaw | `E` | Bomb |
-| `W` `S` | Speed | `Q` · `X` | Flares · napalm (Islands) |
-| `Space` | Guns | `Esc` | Pause and settings |
+| Playing | Steer | `Space` | `R` | `E` | `Q` |
+|---|---|---|---|---|---|
+| [Islands and online: jet](docs/controls.md#jet-over-the-islands) | Arrows, `A` `D`; speed `W` `S` | Guns | Missiles | Bomb | Flares (`X` napalm) |
+| [Toybox: jet, shuttle, rocket](docs/controls.md#jet-and-other-aircraft-in-the-toybox) | The same; `W` boost, `S` brake | Guns | Missile | Bomb | – |
+| [Wyvern, gryphon](docs/controls.md#wyvern-and-gryphon) | The same; `S` hover | Acid, crossbow | Spear, hammer | Boulder, fire | Cry |
+| [Tank](docs/controls.md#tank) | `W` `A` `S` `D`; turret: arrows | Shell | Mortar | Mine | Leap |
+| [Helicopter](docs/controls.md#helicopter) | `W` `A` `S` `D`; up, down, tilt: arrows | Gun | Rocket | Let go of the load | – |
+| [Submarine](docs/controls.md#submarine) | `W` `S` engine; turn and dive: arrows | Cork gun | Torpedo | Sonar | – |
+| [Train](docs/controls.md#train) | `W` `S` | Points | Whistle | – | – |
+| [Tractor](docs/controls.md#tractor-combine-and-loader) | `W` `A` `S` `D` | Horn | Plough | – | Turbo |
+| [Ten more vehicles](docs/controls.md#vehicles) | `W` `A` `S` `D`; crane, cannon, bucket: arrows | Their tool | Their second tool | – | Mostly turbo |
 
-**Too hard?** The **co-pilot** (`G`) steers for you, so holding one key is enough. **For kids**, in the start menu, is a mode with plain words and no hurry.
+A phone has touch controls and tilt steering, and gamepads work: [Phone, gamepad, Steam Deck](docs/phone-and-gamepad.md). Keys can be changed in Settings.
 
-A phone has touch controls and tilt steering; gamepads work too. Every key and button, all vehicles and the settings: **[Controls and settings](docs/controls.md)**.
+**Too hard?** The co-pilot (`G`) steers for you, so holding one key is enough. **For kids**, in the start menu, is a mode with plain words and no hurry. [More about both](docs/settings.md#easy-ways-in).
+
+**Where to begin:** Toybox → *Attic bedroom* by jet, or *The stream after the storm* by boat.
 
 ## Playing offline
 
@@ -46,46 +61,39 @@ Open the published game once with a network and wait for **Ready to play offline
 - **On an iPhone**, add the page to the Home Screen for a full screen. The icon and Safari may keep separate copies, so open the game once from where you will play it. iOS may clear the copy after a longer time without playing.
 - **Updates come by themselves** the next time the game is opened with a network.
 
-How it works: [The offline copy](docs/development.md#the-offline-copy).
-
 ## Good to know
 
 - **Progress is stored in your browser only.** There are no accounts. An export code in the Hangar moves your pilot to another browser.
 - **It needs WebGL** and a current browser. If it runs slowly, lower Settings → Display → Graphics.
-- **Tested mostly in Chromium.** Phones, the Steam Deck, real gamepads and Safari have had much less testing. Remarks are welcome: `U` in the game writes one down.
+- **Tested mostly in Chromium.** Phones, the Steam Deck, real gamepads and Safari have had much less testing.
+
+## Documentation
+
+**For players**
+
+- [Game modes](docs/modes.md): all ten, with goals and how each is won
+- [Controls](docs/controls.md): one table for each thing you fly or drive
+- [The Toybox](docs/toybox.md): 38 places stage by stage, stars, the story
+- [The Islands](docs/islands.md): weapons, enemies, scoring, bosses
+- [Phone, gamepad, Steam Deck](docs/phone-and-gamepad.md) · [Settings and help](docs/settings.md)
+
+**For those who host or build**
+
+- [Host a server](docs/multiplayer/server-hosting-quick-start.md) · [on a Raspberry Pi](docs/multiplayer/server-setup-raspberry-pi.md) · [online modes in detail](docs/multiplayer/game-modes.md) · [how multiplayer works](MULTIPLAYER.md)
+- [Working on the code](docs/development.md): tests, where things are, rules
+- [Roadmap](ROADMAP.md) · [Backlog](docs/BACKLOG.md) · [Changelog](CHANGES.md)
+- Background: [how the islands are made](docs/LANDSCAPE.md) · [what makes flight games good](docs/design/fighter-game-design.md)
 
 ## Run it yourself
 
 ```sh
 git clone https://github.com/szefo94/VibePilot.git
 cd VibePilot
-npm run serve            # then open http://localhost:8000/
+npm run serve            # single-player: open http://localhost:8000/
 ```
 
-There is no build step. With multiplayer (Node 24 or newer):
+With multiplayer (Node 24 or newer): `npm ci`, then `npm run mp-server`, and open `http://localhost:8787/`.
 
-```sh
-npm ci
-npm run mp-server        # then open http://localhost:8787/
-```
-
-## Documentation
-
-| Document | What is in it |
-|---|---|
-| [Controls and settings](docs/controls.md) | Keyboard, vehicles, phone, gamepad, Steam Deck, settings |
-| [The Islands](docs/islands.md) | Modes, weapons, enemies, scoring, bosses |
-| [The Toybox](docs/toybox.md) | All the places, stars, the story, how to add a place |
-| [Working on the code](docs/development.md) | Tests, where things are, rules, measuring performance |
-| [Multiplayer](MULTIPLAYER.md) | Design, protocol and server reference |
-| [Game modes online](docs/multiplayer/game-modes.md) · [Host a server](docs/multiplayer/server-hosting-quick-start.md) · [On a Raspberry Pi](docs/multiplayer/server-setup-raspberry-pi.md) | Guides |
-| [How the islands are made](docs/LANDSCAPE.md) · [What makes flight games good](docs/design/fighter-game-design.md) | Background |
-| [Roadmap](ROADMAP.md) · [Backlog](docs/BACKLOG.md) · [Changelog](CHANGES.md) | What may come, what is left to polish, what has changed |
-
-## Made with
-
-- [Three.js](https://threejs.org/) r164, vendored in the repository; otherwise no runtime dependency in the browser.
-- Models are built in code, and music and sound effects are synthesised while you play: there are no model files and no recordings.
-- The server uses [ws](https://github.com/websockets/ws).
+Plain JavaScript modules and [Three.js](https://threejs.org/) r164, with no build step. Models are built in code, and music and sounds are synthesised while you play.
 
 The repository has no licence file yet. The fonts in `assets/` are under the SIL Open Font License.

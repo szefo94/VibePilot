@@ -1,282 +1,310 @@
-# Controls and settings
+# Controls
 
-The game is played with keyboard and mouse, a phone's touch screen, or a gamepad. Menu hints and key lists follow whichever was used last.
+**The keys depend on what you play.** The same key is a flare in a jet over the Islands, a spring in the tank and a siren in the fire engine. Find your scenario here, then read one table.
 
-**In the game, press `L`** for the full list of keys. It always fits the plane or vehicle you are in, the stage you are at and your own key bindings, so it is the best reference while playing.
+| You play | You steer | Keys |
+|---|---|---|
+| **Islands:** Conquest, Plot | A fighter jet with every weapon | [Jet over the Islands](#jet-over-the-islands) |
+| **Online:** team deathmatch, capture the flag, co-op, PvP, rotation, shared skies | The same jet, with a few keys fewer and a scoreboard | [Jet online](#jet-online) |
+| **Toybox**, by air: attic bedroom, playground, bathroom, church tower… | A jet, a shuttle, a rocket or a firefly | [Jet and other aircraft in the Toybox](#jet-and-other-aircraft-in-the-toybox) |
+| **Toybox**, high fantasy: Whitebell, the World Tree | A wyvern or a gryphon | [Wyvern and gryphon](#wyvern-and-gryphon) |
+| **Toybox**, by land and water | One of 17 vehicles, sometimes a new one in each stage | [Vehicles](#vehicles) |
 
-- [Easy ways in](#easy-ways-in): co-pilot, "For kids", arcade flight
-- [Keyboard and mouse](#keyboard-and-mouse)
-- [Vehicles](#vehicles)
-- [Phone and tablet](#phone-and-tablet)
-- [Gamepad](#gamepad) · [Steam Deck](#steam-deck) · [Switch controllers](#switch-controllers)
-- [Settings](#settings)
+Which place has which craft: [the list of places](toybox.md#the-places).
 
-## Easy ways in
+**In the game, press `L`.** The list on the screen always fits the craft and the stage you are in, and your own key bindings.
 
-All three are for single-player only.
+These tables show the keys the game starts with; [all but a few can be changed](settings.md#your-own-keys). More about touch controls, tilt and controllers: [Phone, gamepad, Steam Deck](phone-and-gamepad.md).
 
-- **Co-pilot** (`G`, the start menu, or Settings → Controls; off by default). It finds the way, snaps to the next target and picks the weapon, so holding `Space` is enough to finish any Toybox place. *Normal* is calm and stops time at everything new; *Arcade* is quick and circles its targets. Any steering key takes over at once. You can also let it only mind the speed and aim, or only aim.
-- **For kids** (the start menu, or Settings → Controls; off by default). Made for a child of about eight: few and plain words, no hurry, half the damage, larger letters, a picture of what to look for, and cards read aloud where the browser has a voice. The plain wording exists in Polish; in English the usual texts are shown. It goes with or without the co-pilot.
-- **Flight model** (`Y`). *Arcade* is quicker, stays where you steer it and cruises by itself; *Classic* levels itself. The Toybox starts in Arcade, the Islands in Classic, and each remembers your choice. Multiplayer always flies Classic.
+## Everywhere
 
-## Keyboard and mouse
-
-Every key in this table can be changed.
-
-| Default key | In the plane |
+| Key | What it does |
 |---|---|
-| `↑` / `↓` | Nose up / down |
-| `←` / `→` | Roll |
-| `A` / `D` | Nose left / right |
-| `W` / `S` | Faster / slower (Arcade: boost / brake, while held) |
-| `Space` or left mouse button | Guns |
-| `R` or right mouse button | Homing missiles |
-| `E` | Bomb |
-| `Q` | Flares (Islands) |
-| `X` | Napalm (Islands) |
-| `F` | Aiming laser |
-| Mouse | Steer toward the cursor (Settings → Controls → Mouse steering) |
+| `Esc` | Pause · settings · back |
+| `L` | Show / hide the list of keys |
 | `Z` | Camera distance: close, normal, far |
-| `O` | Radar range: near, normal, far |
-| `T` | Day / night (Islands) |
+| `O` | Radar range, when the radar is on |
 | `V` | Sound on / off |
 | `0` | Show every panel / clean screen |
-| `L` | Show / hide the list of keys |
-| `G` | Co-pilot: off, normal, arcade |
-| `Y` | Flight model: classic / arcade |
+| `G` | [Co-pilot](settings.md#easy-ways-in): off, normal, arcade (not online) |
 | `U` | Say what should change in the game |
-| `H` | Call an ace · `Shift`+`H` switches Ace Hunt (Islands) |
-| `K` | Summon a boss (Islands) |
+| `Enter` | In menus: start · after a flight: restart |
 
-**Flying tips**
+After being shot down over the Islands, `R` flies on in the same session and `G` shows the charts of the flight.
 
-- **High-G turn:** brake while turning at speed and the turn tightens, at the cost of speed.
-- **Edge of the map:** the autopilot turns the plane back, then gives the controls back.
+## Jet over the Islands
 
-**Fixed keys**
+*Conquest and Plot.* The jet starts in the **Classic** flight model: it levels itself, and the throttle stays where you put it.
 
-| Key | Action |
-|---|---|
-| `Esc` | Pause · close Settings · back |
-| `Enter` | Start, in the start menu · restart, after game over |
-| `R` | Respawn in the same session, after being shot down |
-| `G` | Show / hide the charts of the flight, after game over |
-| `Tab` (hold) | Scoreboard, in multiplayer |
-| `B` `N` `M` `C` `I` `P` | For developers: hit boxes, wing trails, memory, wireframe colours, call interceptors, profiler |
+| Keyboard and mouse | Gamepad (Xbox) | Phone | What it does |
+|---|---|---|---|
+| `↑` `↓` | Left stick | Left stick | Nose up / down |
+| `←` `→` | Left stick | Left stick | Roll |
+| `A` `D` | Right stick, sideways | By itself, into the turn | Nose left / right |
+| `W` `S` | Right stick, up and down | **BOOST**, **BRAKE** | Faster / slower |
+| `Space` or left click | RT | **GUN** | Guns |
+| `R` or right click | LT | **MSL** | Homing missiles |
+| `E` | RB | **BOMB** | Bomb: the only thing besides napalm that breaks hangars |
+| `Q` | LB | **FLR** | Flares: shake off missiles |
+| `X` | A | **NAP** | Napalm |
+| `F` | X | **⌖** | Aiming laser |
+| `T` | Y | – | Day / night |
+| `H` | – | – | Call an ace; `Shift`+`H` switches Ace Hunt |
+| `K` | – | – | Summon a boss |
+| `Y` | – | – | Flight model: Classic / Arcade |
 
-**Changing keys:** Settings → Controls.
+The mouse can steer, too: Settings → Controls → Mouse steering.
 
-- Click a key slot, then press the new key. Each action has two slots. `Backspace` or `Delete` clears a slot, `Esc` cancels.
-- `Esc`, `Enter` and `Tab` are reserved. A key bound to two actions does both, and both rows are marked.
-- A binding belongs to a physical key, so it stays in the same place on any keyboard layout.
-- Bindings are saved with the pilot and travel in the pilot's export code (Hangar → Pilot).
+- **Tight turn (high-G):** brake at speed while turning. It costs speed.
+- **Edge of the map:** the autopilot turns you back, then hands the controls over again.
+
+## Jet online
+
+*Team deathmatch, capture the flag, co-op, PvP, rotation, shared skies.* As over the Islands, with these differences:
+
+- **Always the Classic flight model.** No `Y`, no co-pilot, no "For kids".
+- **No aces or bosses to call**, except for the host of a PvP room: `H` and `K` work for the one who opened it.
+- **You come back by yourself** 3 seconds after being shot down.
+
+| Key | Mode | What it does |
+|---|---|---|
+| Hold `Tab` (phone: **⊞**) | All | Scoreboard |
+| `Enter`, or **READY** in the banner | Co-op, between waves | Ready for the next wave |
+| `1` · `2` | Co-op, after a lost run | Vote: from wave 1 · the lost wave again |
+
+Flags and medkits need no key: fly through them.
+
+## Jet and other aircraft in the Toybox
+
+*Jet, cardboard shuttle, Firefly, plastic shuttle, tin rocket.* Rooms are small, so here the aircraft starts in the **Arcade** flight model: it stays where you steer it and cruises by itself.
+
+| Keyboard and mouse | Gamepad (Xbox) | Phone | What it does |
+|---|---|---|---|
+| `↑` `↓` | Left stick | Left stick | Nose up / down |
+| `←` `→` | Left stick | Left stick | Lean and turn |
+| `A` `D` | Right stick, sideways | By itself, into the turn | Nose left / right |
+| `W` | Right stick, up | **BOOST** | Boost while held |
+| `S` | Right stick, down | **BRAKE** | Brake while held: tighter turns |
+| `Space` or left click | RT | **GUN** | Guns |
+| `R` or right click | LT | **MSL** | Homing missile |
+| `E` | RB | **BOMB** | Bomb |
+| `F` | X | **⌖** | Aiming laser |
+| `Y` | – | – | Flight model: Arcade / Classic |
+
+There are no flares, no napalm, no day and night, and no aces or bosses to call. Things to carry are picked up by flying into them; switches, cords and rings are shot or flown through, as the task says.
+
+## Wyvern and gryphon
+
+*The siege of Whitebell; the raid under the World Tree.* A beast, not a machine: it beats its wings and can hover.
+
+| Keyboard and mouse | Gamepad (Xbox) | Wyvern | Gryphon |
+|---|---|---|---|
+| `↑` `↓` | Left stick | Climb / dive | Climb / dive |
+| `←` `→` | Left stick | On its side: a tight turn | On its side: a tight turn |
+| `A` `D` | Right stick | A flat turn | A flat turn |
+| `W` | Right stick, up | Beat the wings hard | Beat the wings hard |
+| `S` | Right stick, down | Spread the wings: slow down, hover | Spread the wings: slow down, hover |
+| `Space` or left click | RT | Acid: spits where you look | Crossbow: shoots where you look |
+| `R` or right click | LT | Spear: finds its target | Storm hammer: finds its target |
+| `E` | RB | Boulder: falls on what is below | Barrel of fire: falls on what is below |
+| `Q` | LB | Shriek: whoever is near loses his nerve | Cry: whoever is near loses his nerve |
 
 ## Vehicles
 
-In the Toybox you often drive something else than a plane. `W A S D` always drive, and the arrows or the mouse are a second hand: a turret, a boom, a bucket. This is what the keys do beyond driving, with the default keys:
+`W` `A` `S` `D` usually drive, and the arrows or the mouse are the second hand: a turret, a boom, a bucket. Everything else is different in each:
 
-| Vehicle | Keys |
-|---|---|
-| **Tank** | `Space` shell, bounces off a wall once · `R` mortar, over walls into the ring · `Q` spring: leap and ram · `E` mine behind you · arrows: turret and mortar range |
-| **Helicopter** | `Space` gun, aims by itself or by mouse · `R` rocket · `↑` `↓` climb and sink · `←` `→` tilt sideways |
-| **Submarine** | `Space` cork gun · `R` torpedo · `E` sonar, shows what is hidden · arrows or `A` `D`: turn, rise, dive |
-| **Motor boat** | `Space` water cannon (hold) · `R` firework rocket · arrows aim |
-| **Tractor, combine, loader** | `R` plough, unloading pipe or bucket · `Q` turbo |
-| **Train** | `W` `S` gas and brake · `Space` throws the points with the ring · `R` whistle |
-| **Snow plough** | `Space` blade down / up · `←` `→` which way it throws the snow · `R` horn, brings snow off a roof · `Q` turbo |
-| **Hovercraft** | `Space` blower, points backwards (hold) · `←` `→` slip sideways · `Q` turbo |
-| **Fire engine** | `Space` water (hold) · arrows aim · `R` ladder · `Q` siren and turbo |
-| **Magnet crane** | `Space` magnet on / off · arrows: boom and rope · `R` horn · `Q` turbo |
-| **Squad with a catapult** | arrows move the ring · `Space` catapult · `R` send the squad / call it back · `Q` shields |
-| **Garbage truck** | `Space` shoots the last cube · arrows aim · `R` another cube to the front · `Q` turbo |
-| **Road roller** | `R` full weight on / off · `Space` flour (hold) · `Q` turbo |
-| **Wrecking crane** | `Space` pull the ball back, then let go · `R` drop it straight down · arrows: boom and rope · `Q` turbo |
-| **Excavator** | `Space` dig / tip out · arrows: cab and bucket · `R` horn · `Q` turbo |
+[Tank](#tank) · [Helicopter](#helicopter) · [Submarine](#submarine) · [Motor boat](#motor-boat) · [Train](#train) · [Tractor, combine and loader](#tractor-combine-and-loader) · [Snow plough](#snow-plough) · [Hovercraft](#hovercraft) · [Fire engine](#fire-engine) · [Magnet crane](#magnet-crane) · [Wrecking crane](#wrecking-crane) · [Excavator](#excavator) · [Road roller](#road-roller) · [Garbage truck](#garbage-truck) · [Squad with a catapult](#squad-with-a-catapult)
 
-A few places change this with the stage: the helicopter, for example, gets a key for its hook or bucket (`E`). The two winged beasts, the wyvern and the gryphon, are flown like a plane that beats its wings: `W` beats hard, `S` slows down to a hover, and `Q` is a cry.
+### Tank
 
-The jet, the cardboard shuttle, the Firefly, the plastic shuttle and the tin rocket all fly like the plane. None of them has flares or napalm in the Toybox.
+**Where:** [Farm sandbox](toybox.md#farm-sandbox) · [The road rug](toybox.md#the-road-rug) · [Barn at harvest](toybox.md#barn-at-harvest) · [Sandbox Storm](toybox.md#sandbox-storm) · [The brick restaurant](toybox.md#the-brick-restaurant)
 
-## Phone and tablet
+| Keyboard and mouse | Gamepad (Xbox) | Phone | What it does |
+|---|---|---|---|
+| `W` `A` `S` `D` | Left stick | Left stick | Drive and turn |
+| `←` `→` `↑` `↓` or mouse | Right stick | Drag on the right | Turret, and how far the mortar throws. Left alone, the turret aims by itself |
+| `Space` or left click | RT | **SHELL** | Shell: bounces off a wall once |
+| `R` or right click | LT | **MORTAR** | Mortar: over walls, into the ring |
+| `Q` | LB | **SPRING** | Spring: leap and ram |
+| `E` | RB | **MINE** | Mine, laid behind you |
 
-On a touch screen the game shows on-screen controls. There are four presets:
+Left alone, the turret follows the nearest target. On a phone the turret and the mortar snap to the target; **◎** at the top right changes to a second stick.
 
-| Preset | Steering | Throttle |
-|---|---|---|
-| **Arcade stick** (the default) | One left stick: pitch and roll, with a little yaw into the turn | Automatic; hold **BOOST** for full throttle, **BRAKE** to slow down |
-| **Tilt** | Tilt the phone: pitch and roll; **LEVEL** makes the current hold level | Automatic; hold **BOOST** or **BRAKE** |
-| **Pro dual-wheels** | Two wheels: pitch, yaw, throttle and roll (Settings can rearrange them) | On a wheel |
-| **Hybrid** | Tilt for pitch and roll, a small right stick for yaw | On the small stick |
+### Helicopter
 
-Every preset keeps the weapon buttons: GUN (hold), MSL, FLR, BOMB and NAP, each with its rounds and a ring that shows the reload; the laser (⌖) is at the top. The left stick comes to wherever the thumb lands on the left side. A thumb that holds GUN may slide on to BOOST or BRAKE: the gun goes on firing.
+**Where:** [Christmas Eve](toybox.md#christmas-eve) · [The brick restaurant](toybox.md#the-brick-restaurant) · [The church fair](toybox.md#the-church-fair)
 
-**Vehicles** (Toybox) have layouts of their own, whichever preset is chosen. The left thumb does what `W A S D` do, the right one what the arrows do. Four examples:
+| Keyboard and mouse | Gamepad (Xbox) | Phone | What it does |
+|---|---|---|---|
+| `W` `A` `S` `D` | Left stick; right stick turns | Left stick | Forward, back, turn |
+| `↑` `↓` | Right stick | Right stick | Climb / sink. It hovers by itself |
+| `←` `→` | Left stick, sideways | Right stick | Tilt the rotor: sideways, or a curve |
+| Mouse | – | – | Turn and aim |
+| `Space` or left click | RT | **GUN** | Gun: it aims by itself, or by mouse |
+| `R` or right click | LT | **ROCKET** | Rocket: finds its target by itself |
 
-| Vehicle | Left thumb | Right thumb |
-|---|---|---|
-| **Tank** | Drive and turn | **Snap to the target** (the default): turret and mortar ring find the target, else the goal of the stage; a drag on the right takes over for a moment. **Second stick**: left and right turn the turret, up and down move the ring. **◎** at the top right changes between the two, and so does Settings → Touch controls |
-| **Boat** | Drive and turn | A drag anywhere on the right, or on the held gun, aims; let alone, the gun aims itself |
-| **Helicopter** | Ahead, back and turn | A second stick: climb, sink and bank |
-| **Submarine** | Turn, rise and dive | A lever for the engine, which stays where it is put |
+With something on the rope there is one more key: `E` (RB, **DROP**) lets it go or tips the bucket. With a fire hose, `Space` is water.
 
-**Full screen on an iPhone:** Safari → Share → Add to Home Screen. Opened from there the game has no browser bars. (An iPhone may keep the saves of that app apart from Safari's: carry them over with the export code.)
+### Submarine
 
-**Without a network:** see [Playing offline](../README.md#playing-offline).
+**Where:** [The lake jetty](toybox.md#the-lake-jetty) · [The deep](toybox.md#the-deep) · [The living-room aquarium](toybox.md#the-living-room-aquarium)
 
-**On a phone before it is published:** `npm run serve:phone` on a computer in the same Wi-Fi prints the address to open.
+| Keyboard and mouse | Gamepad (Xbox) | Phone | What it does |
+|---|---|---|---|
+| `W` `S` | Right stick | Lever on the right | Ahead / astern |
+| `A` `D` `↑` `↓` or mouse | Left stick | Left stick | Turn, up and down |
+| `Space` or left click | RT | **CORK** | Cork gun |
+| `R` or right click | LT | **TORP** | Torpedo: finds its target by itself |
+| `E` | RB | **SONAR** | Sonar: shows what is hidden |
 
-**Choosing a preset:**
+The sonar does something else in each place: it shows lost parts in the lake, finds toys in the deep, and calls your friend in the aquarium.
 
-- **First launch on a phone:** a chooser with four cards, "How do you want to fly?". One tap picks a preset. Closing it keeps the Arcade stick.
-- **Pause menu:** a one-tap switch — Stick, Tilt, Wheels, Hybrid.
-- **Settings → Controls → Touch controls:** the preset, and for each preset its own sensitivity, dead zone, invert pitch, button size and opacity. Changes apply at once.
+### Motor boat
 
-The preset and its tuning are stored with the pilot and travel in the export code.
+**Where:** [The lake jetty](toybox.md#the-lake-jetty) · [The stream after the storm](toybox.md#the-stream-after-the-storm)
 
-**Tilt and the motion permission:**
+| Keyboard and mouse | Gamepad (Xbox) | Phone | What it does |
+|---|---|---|---|
+| `W` `A` `S` `D` | Left stick | Left stick | Steer the boat |
+| `←` `→` `↑` `↓` or mouse | Right stick | Drag on the right | Aim the water cannon. Left alone, it aims by itself |
+| `Space` or left click | RT | **WATER** | Hold: water cannon |
+| `R` or right click | LT | **ROCKET** | Firework rocket: finds its target by itself |
 
-- Tilt needs the phone's motion sensor. On an iPhone the browser asks for permission, and only from a tap that needs tilt: the Tilt or Hybrid card, **Start**, the pause-menu switch, **LEVEL**, the Pro wheels' **TILT** button, or the preset list in Settings.
-- If permission is refused, or the page is not `https://`, or no sensor data arrives, the game flies the Arcade stick and says why. The saved preset stays as chosen.
-- To be asked again, tap **LEVEL**. If the iPhone no longer asks, the game's message names the setting to check: Settings → Safari → Motion & Orientation Access.
+The cannon aims by itself until you aim it.
 
-**Other phone behaviour:**
+### Train
 
-- **Safe areas:** the HUD, the controls and the menus keep clear of the notch and the home indicator.
-- **Going back pauses:** a back swipe or the back button during a flight opens the pause menu. Going back at the pause menu (however it was opened) or at game over leaves the game on the first press.
-- **Rotate prompt:** the game is played sideways. Held upright, the phone shows "Turn your phone sideways".
-- **Low Power Mode:** an iPhone in Low Power Mode draws 30 frames a second. The game keeps its normal speed and shows one notice: "Low frame rate — Low Power Mode may be on. Game speed is normal."
-- **Mouse steering** is off while the touch controls are active. The saved choice is kept for the next visit with a mouse.
+**Where:** [The cellar railway](toybox.md#the-cellar-railway)
 
-**Testing tilt on a phone over the local network** — tilt and the motion permission need a secure (`https://`) page:
+| Keyboard and mouse | Gamepad (Xbox) | Phone | What it does |
+|---|---|---|---|
+| `W` `S` | Left stick | Left stick | Gas / brake. Standing still: slowly backwards |
+| `Space` or left click | RT | **POINTS** | Throw the points with the ring round them |
+| `R` or right click | LT | **WHISTLE** | Whistle: scares off the mice on the handcar |
+| `←` `→` or mouse | Right stick | Drag on the right | Look about |
 
-```sh
-npm run mp-server -- --tls --host 0.0.0.0
-# on the phone, on the same network: https://<PC address>:8787/?sp
-```
+In the last stage `Space` can also switch the sand on and off, which makes the brakes bite better.
 
-The certificate is self-signed, so the browser warns once; choose to continue. `?sp` opens single-player; without it the address opens multiplayer.
+### Tractor, combine and loader
 
-## Gamepad
+**Where:** [Grandpa's field](toybox.md#grandpas-field)
 
-Any controller the browser reports with the standard mapping works. The pad in use is the one that was pressed or moved most recently, so a second controller takes over by using it.
+| Keyboard and mouse | Gamepad (Xbox) | Phone | What it does |
+|---|---|---|---|
+| `W` `A` `S` `D` | Left stick | Left stick | Drive and turn |
+| `R` or right click | LT | **PLOUGH**, **UNLOAD**, **BUCKET** | Tractor: plough down / up. Combine: unloading pipe out / in, beside the wagon. Loader: bucket down / up |
+| `Space` or left click | RT | **HORN** | Horn, when somebody is there to hear it: startles a mole, drives boars out of the wheat, calls helpers to the rope, stops the Turnip for a moment |
+| `Q` | LB | **TURBO** | A short burst of speed |
+| `←` `→` or mouse | Right stick | Drag on the right | Look about |
 
-**Arcade layout** — the default for every controller:
+### Snow plough
 
-| Action | Xbox | PlayStation | Switch | Steam Deck |
-|---|---|---|---|---|
-| Pitch and roll | Left stick | Left stick | Left stick | Left stick |
-| Yaw (left / right) and throttle (up / down) | Right stick | Right stick | Right stick | Right stick |
-| Shoot (hold) | RT | R2 | ZR | R2 |
-| Missiles | LT | L2 | ZL | L2 |
-| Flares | LB | L1 | L | L1 |
-| Bombs | RB | R1 | R | R1 |
-| Napalm (bottom button) | A | ✕ | B | A |
-| Aiming laser (left button) | X | □ | Y | X |
-| Day / night (top button, or View) | Y or View | △ or Create | X or − | Y or View |
-| Camera distance | D-pad ↑ / ↓ | D-pad ↑ / ↓ | D-pad ↑ / ↓ | D-pad ↑ / ↓ |
-| Radar range | D-pad ← / → | D-pad ← / → | D-pad ← / → | D-pad ← / → |
-| Start · Pause / Resume · Restart on game over | Menu | Options | + | Menu |
+**Where:** [The snowed-in estate](toybox.md#the-snowed-in-estate)
 
-The right face button does nothing in flight.
+| Keyboard and mouse | Gamepad (Xbox) | Phone | What it does |
+|---|---|---|---|
+| `W` `A` `S` `D` | Left stick | Left stick | Drive and turn |
+| `Space` or left click | RT | **BLADE** | Blade down / up |
+| `←` `→` or mouse | Right stick | Drag on the right | The blade throws the snow left, ahead or right |
+| `R` or right click | LT | **HORN** | Horn: brings snow down from a roof close by |
+| `Q` | LB | **TURBO** | Turbo: a short burst of speed |
 
-**Classic layout** — the mapping the game had before:
+### Hovercraft
 
-| Action | Input (Xbox names) |
-|---|---|
-| Yaw and throttle | Left stick |
-| Roll and pitch | Right stick |
-| Shoot (hold) | RT |
-| Bomb | A or B |
-| Missiles | X |
-| Flares | Y |
-| Napalm | LB |
-| Aiming laser | RB |
-| Camera distance · radar range | D-pad ↑ / ↓ · ← / → |
-| Start · Pause | Menu |
+**Where:** [The frozen pond](toybox.md#the-frozen-pond)
 
-**Tuning** — Settings → Controls → Gamepad shows the controller in use and tunes its type:
+| Keyboard and mouse | Gamepad (Xbox) | Phone | What it does |
+|---|---|---|---|
+| `W` `A` `S` `D` | Left stick; right stick turns | Left stick | Drive and turn. He glides on, so brake early |
+| `←` `→` | Left stick | Right stick | Lean over: slip sideways |
+| `Space` or left click | RT | **BLOW** | Hold: the blower, behind you |
+| `Q` | LB | **TURBO** | Turbo: a short burst of speed |
 
-- layout (Arcade or Classic), swap sticks, invert pitch, invert yaw, sensitivity, dead zone;
-- each controller type keeps its own tuning: Xbox-style, PlayStation, Nintendo Switch, Steam Input / Steam Deck, Other;
-- with no controller in use, a **Controller type** picker chooses whose tuning is shown;
-- the tuning is stored with the pilot and travels in the export code. The controller's name is shown and never stored.
+It glides on after you let go.
 
-There is no per-button editor. On a Steam Deck, Steam Input can remap single buttons.
+### Fire engine
 
-**Menus by gamepad:**
+**Where:** [The scout camp](toybox.md#the-scout-camp)
 
-- D-pad or left stick ↑ / ↓ moves between controls. ← / → changes a slider, a list or a Hangar tab.
-- The bottom button confirms and the right button goes back (A and B on Xbox, ✕ and ○ on PlayStation).
-- **Switch controllers:** A (the right button) confirms and B (the bottom button) goes back, as on the console.
-- Back does what `Esc` does: it closes Settings and the Hangar, and resumes from pause.
-- Every menu can be driven this way, including the multiplayer room picker and its create-room form. A text field needs the device's on-screen keyboard.
+| Keyboard and mouse | Gamepad (Xbox) | Phone | What it does |
+|---|---|---|---|
+| `W` `A` `S` `D` | Left stick | Left stick | Drive and turn |
+| `←` `→` `↑` `↓` or mouse | Right stick | Drag on the right | Turn the water cannon, farther and nearer |
+| `Space` or left click | RT | **WATER** | Hold: water. The tank fills up at the pump |
+| `R` or right click | LT | **LADDER** | Ladder: water reaches farther from up there. Driving off folds it |
+| `Q` | LB | **TURBO** | Siren and turbo: a short burst of speed |
 
-**Button prompts** — the game names buttons the way the controller in use prints them. Settings → Display → **Button prompts** overrides the guess: Auto, Xbox, PlayStation, Nintendo or Steam Deck. The choice also sets which button confirms and which goes back. Use it when the names are wrong:
+### Magnet crane
 
-- **Windows:** Chrome and Edge see most controllers as an Xbox pad. A DualSense or a Switch Pro Controller connected through Steam or a driver tool shows Xbox names.
-- **Steam Input:** every controller is presented as an Xbox pad.
-- **Safari with a Nintendo controller:** the confirm button may be the wrong one.
+**Where:** [The scrapyard](toybox.md#the-scrapyard)
 
-Stick deflection is analog: a partly moved stick steers gently. Keyboard and controller work at the same time.
+| Keyboard and mouse | Gamepad (Xbox) | Phone | What it does |
+|---|---|---|---|
+| `W` `A` `S` `D` | Left stick | Left stick | Drive and turn |
+| `←` `→` `↑` `↓` or mouse | Right stick | Drag on the right | Boom left and right, rope in and out |
+| `Space` or left click | RT | **MAGNET** | Magnet on / off. Let go in a swing and it flies |
+| `R` or right click | LT | **HORN** | Horn: Klamot comes charging at it |
+| `Q` | LB | **TURBO** | Turbo: a short burst of speed |
 
-## Steam Deck
+### Wrecking crane
 
-The Deck's built-in controls work in the browser as a gamepad, with the Arcade layout and Deck button names.
+**Where:** [The block corner](toybox.md#the-block-corner)
 
-**Game Mode:**
+| Keyboard and mouse | Gamepad (Xbox) | Phone | What it does |
+|---|---|---|---|
+| `W` `A` `S` `D` | Left stick | Left stick | Drive and turn |
+| `←` `→` `↑` `↓` or mouse | Right stick | Drag on the right | Boom left and right, ball higher and lower |
+| `Space` or left click | RT | **SWING** | Hold: pull the ball back, then let go. The longer, the harder |
+| `R` or right click | LT | **PLUNGE** | Drop the ball straight down, through a roof |
+| `Q` | LB | **TURBO** | Turbo: a short burst of speed |
 
-1. Add Chrome to Steam as a non-Steam game.
-2. In its controller settings choose the **Gamepad with Mouse Trackpad** template. The **Web Browser** template sends only keyboard and mouse, and the game then sees no controller.
-3. Chrome installed as a Flatpak needs access to controllers once. In Desktop Mode run:
+### Excavator
 
-   ```sh
-   flatpak --user override --filesystem=/run/udev:ro com.google.Chrome
-   ```
+**Where:** [The dig behind the shed](toybox.md#the-dig-behind-the-shed)
 
-**Desktop Mode** works too. There Steam also types keys for some buttons, so B sends `Esc`: in flight, B pauses.
+| Keyboard and mouse | Gamepad (Xbox) | Phone | What it does |
+|---|---|---|---|
+| `W` `A` `S` `D` | Left stick | Left stick | Drive and turn |
+| `←` `→` `↑` `↓` or mouse | Right stick | Drag on the right | Turn the cab, bucket out and in |
+| `Space` or left click | RT | **BUCKET** | Dig; with a full bucket: tip it out |
+| `R` or right click | LT | **HORN** | Horn: the Gypsosaur, once he runs, comes charging at it |
+| `Q` | LB | **TURBO** | Turbo: a short burst of speed |
 
-**Button names:** the game shows Deck names (A, B, X, Y, L1, R1, L2, R2, View, Menu) when it recognises the Deck. If it shows other names, set Settings → Display → Button prompts → Steam Deck.
+### Road roller
 
-**Gyro:** browsers do not give a page the controller's gyro, so the game has no gyro code. Use Steam Input instead:
+**Where:** [Grandma's pastry board](toybox.md#grandmas-pastry-board)
 
-- **Gyro → As Joystick**, on the right stick. In the Arcade layout the right stick is yaw and throttle; in the Classic layout it is roll and pitch. Or
-- **Gyro → As Mouse**, with Mouse steering on in Settings → Controls: the plane then steers toward where the gyro moves the cursor.
+| Keyboard and mouse | Gamepad (Xbox) | Phone | What it does |
+|---|---|---|---|
+| `W` `A` `S` `D` | Left stick | Left stick | Drive and turn. The slower, the flatter |
+| `R` or right click | LT | **WEIGHT** | Full weight on / off: slow and flat, or fast and pushing |
+| `Space` or left click | RT | **FLOUR** | Hold: flour behind you, and the dough rises later. The sack fills it up |
+| `Q` | LB | **TURBO** | Turbo: a short burst of speed |
 
-In both cases pick an activation that suits you, for example "right trackpad touch", so the gyro steers only while you want it.
+### Garbage truck
 
-## Switch controllers
+**Where:** [The tenement yard](toybox.md#the-tenement-yard)
 
-- A **Pro Controller** and a **pair of Joy-Cons** fly the same layouts as other gamepads, button for button by position. The names shown are Nintendo's (see the Switch column above).
-- **One Joy-Con held sideways** flies a compact layout of its own:
+| Keyboard and mouse | Gamepad (Xbox) | Phone | What it does |
+|---|---|---|---|
+| `W` `A` `S` `D` | Left stick | Left stick | Drive and turn. The arm takes bins and cubes beside her by itself |
+| `←` `→` `↑` `↓` or mouse | Right stick | Drag on the right | Where the cube flies |
+| `Space` or left click | RT | **CUBE** | Shoot the cube: the last one loaded flies first |
+| `R` or right click | LT | **SWAP** | Another cube to the front |
+| `Q` | LB | **TURBO** | Turbo: a short burst of speed |
 
-  | Action | Input |
-  |---|---|
-  | Pitch and roll (yaw follows the roll) | Stick |
-  | Throttle | Automatic; hold the bottom button to boost |
-  | Shoot (hold) | SR |
-  | Missiles | SL |
-  | Bombs | Right button |
-  | Flares | Left button |
-  | Napalm | Top button |
-  | Pause | + or − |
+### Squad with a catapult
 
-  Its buttons are named by position, because the printed letters point the wrong way when it is held sideways. In menus its stick moves the focus and its right button confirms.
-- In menus, A confirms and B goes back (see [Gamepad](#gamepad)).
+**Where:** [The birthday table](toybox.md#the-birthday-table)
 
-## Settings
+| Keyboard and mouse | Gamepad (Xbox) | Phone | What it does |
+|---|---|---|---|
+| `W` `A` `S` `D` | Left stick | Left stick | March and turn |
+| `←` `→` `↑` `↓` or mouse | Right stick | Drag on the right | Move the ring |
+| `Space` or left click | RT | **THROW** | Catapult: throws at the ring. More men wind it up faster |
+| `R` or right click | LT | **SQUAD** | Send the squad to the ring / call it back |
+| `Q` | LB | **SHIELDS** | Shields: for a moment nobody by the catapult falls over |
 
-Settings are saved in the browser and apply at once. **Language** (Polski or English) is at the top; until you choose, the browser's language decides. The rest are five folding groups:
+## For developers
 
-| Group | What is in it |
-|---|---|
-| **Sound** | Volume · Music · Effects and engine · Mute |
-| **Game** | Difficulty (Easy, Normal, Hard) · Ace Hunt · Freaky mode · Time of day · whether the game is saved for offline play |
-| **Display** | Graphics · Frame limit · Reduced motion · Camera distance · Radar range · Button prompts |
-| **On the screen** | Which panels are shown in flight |
-| **Controls** | For kids · Co-pilot and how much it does · Flight model for the Toybox and for the Islands · Show the keys in flight · Mouse steering · Invert pitch · key bindings · gamepad tuning · on a phone: Touch controls |
-
-- **On the screen:** the view comes first. Only the weapons (and the railway's plan) are on at the start; the radar, health, score, stars, distances and the turn gauge are off. What matters still shows by itself: health after a hit, the stars when one is about to go. `0` shows everything at once.
-- **Graphics:** Auto, Low, Medium or High. Auto fits the device and lowers the resolution while the frame rate stays low. The levels never change the map or the flight.
-- **Frame limit:** Off, 60 or 30, to save battery and heat.
-- **Reduced motion:** Auto follows the system. It stills drifting tubes and hearts, calms the zoom and the alerts, and switches off camera shake.
-- **Difficulty** sets enemy damage, their rate of fire, how soon interceptors come, and how good the aces are.
+`B` hit boxes · `N` wing trails · `M` memory · `C` wireframe colours · `I` interceptors now · `P` profiler

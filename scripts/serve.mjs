@@ -55,6 +55,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         const own = Object.values(networkInterfaces()).flat().filter(n => n.family === 'IPv4' && !n.internal).map(n => n.address);
         console.log('On a phone in the same Wi-Fi open one of these (Ctrl+C here ends it):');
         for (const name of [...own, hostname().endsWith('.local') ? hostname() : `${hostname()}.local`]) console.log(`    http://${name}:${at}/`);
-        console.log('Steering by tilting the phone needs https://: docs/controls.md, Phone and tablet, says how.');
+        console.log('Steering by tilting the phone needs https://: docs/phone-and-gamepad.md says how.');
     }
 }
