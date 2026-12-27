@@ -123,7 +123,7 @@ export function spawnBalloons() {
             if (state._playerDown) for (const o of h) { o.state = 'free'; o.at.copy(o.home); }
             if (h.length && !state._playerDown && !heli.landed) heli.vel.y += LIFT * h.length * dt; // (they want up, and the machine with them)
             for (const o of list) {
-                if (o.state === 'free') { o.at.set(o.home.x + Math.sin(t * 0.7 + o.i) * 14, o.home.y + Math.sin(t * 1.1 + o.i * 2) * 8, o.home.z + Math.cos(t * 0.6 + o.i) * 14); if (h.length < HOLDS && !state._playerDown && Math.hypot(p.x - o.at.x, p.z - o.at.z) < 30 && p.y > o.at.y - 74 && p.y < o.at.y + 54) { o.state = 'held'; h.push(o); _playCollectGreen(); sparkle(o.at, GOLD, 12); if (h.length === HOLDS) banner('Three balloons', 'You cannot hold more: down to the stalls, each to its colour'); } }
+                if (o.state === 'free') { o.at.set(o.home.x + Math.sin(t * 0.7 + o.i) * 14, o.home.y + Math.sin(t * 1.1 + o.i * 2) * 8, o.home.z + Math.cos(t * 0.6 + o.i) * 14); if (h.length < HOLDS && !state._playerDown && Math.hypot(p.x - o.at.x, p.z - o.at.z) < 30 && p.y > o.at.y - 74 && p.y < o.at.y + 54) { o.state = 'held'; h.push(o); _playCollectGreen(); sparkle(o.at, GOLD, 12); if (h.length === HOLDS) banner('Three balloons', 'You cannot hold more. Fly down to the stalls and take each to its colour.'); } }
                 else if (o.state === 'held') { const k = h.indexOf(o); _v.set(p.x - sn * 4 * k + cs * (k - 1) * 20, p.y + 44 + 5 * k, p.z - cs * 4 * k - sn * (k - 1) * 20); o.at.lerp(_v, Math.min(1, 0.16 * dt)); }
                 else { o.at.lerp(tiedAt(o), Math.min(1, 0.07 * dt)); }
                 show(o); o.mesh.rotation.z = 0.12 * Math.sin(t * 1.7 + o.i); o.mesh.rotation.x = o.state === 'held' ? -0.5 * clamp01(heli.vel.length()) * cs : 0;
@@ -165,7 +165,7 @@ const JET = 4.4, FALL = 0.034, NODES = 26; // the water's speed and its pull dow
 export function spawnFire(fair) {
     const [rx, ry, rz] = TRUCK.reel, reel = V(TRUCK.reel), end = reel.clone(), points = Array.from({ length: NODES }, () => reel.clone()), line = flexTube(points, i => Math.min(2, 0.5 + 0.007 * points[i].distanceTo(end)), new THREE.MeshStandardMaterial({ color: 0xc9b98a, roughness: 0.9 })), nozzle = M.nozzle(); line.mesh.castShadow = true; nozzle.userData.noHit = true; nozzle.scale.setScalar(1.6); plane.parent.add(line.mesh, nozzle);
     const flames = CANDY.flames.map((at, i) => ({ at: V(at), k: i < 5 ? 0.9 : 0, wet: 0, mark: new THREE.Vector3() })); let held = false, spread = 9, sound = 0, hurt = 0, hiss = 0, fanned = false, on = 0; const muzzle = new THREE.Vector3(), way = new THREE.Vector3(), q = new THREE.Vector3();
-    const lit = () => flames.filter(f => f.k > 0), take = trigger({ at: reel, r: 40, label: 'hose', onSet() { held = true; heli.trigger = spray; setTool(null); banner('Water on!', 'Hold the trigger. Stay a little way off: your rotor fans the flames'); } }); take.arm();
+    const lit = () => flames.filter(f => f.k > 0), take = trigger({ at: reel, r: 40, label: 'hose', onSet() { held = true; heli.trigger = spray; setTool(null); banner('Water on!', 'Hold [fire] to pour water. Stay a little way off, for your rotor fans the flames.'); } }); take.arm();
     /** One step of the jet: along its way, whatever burns goes out bit by bit. */
     function spray() {
         on = 5; heli.muzzleOf(muzzle, way); const dt = 1; if ((sound -= dt) <= 0) { sound = 55; playWaterJet(1.1, 0.5); }
@@ -207,7 +207,7 @@ export function spawnFloss(fair) {
         step(dt) {
             t += dt; const e = rope.end, d = flat(e, bowl), a = Math.atan2(e.x - bowl.x, e.z - bowl.z); winding = false; if (state._playerDown) { wound = Math.max(0, wound - 0.01 * dt); was = null; }
             blown = !state._playerDown && heli.wash(bowl) > 0.55; const ok = !state._playerDown && !blown && wound < TURNS && d < 92 && d > 14 && e.y - 34 < bowl.y + 60 && e.y > bowl.y - 40;
-            if (ok && was !== null) { const by = Math.atan2(Math.sin(a - was), Math.cos(a - was)); wound = Math.min(TURNS, wound + Math.min(0.03 * dt, Math.abs(by)) / TAU); winding = Math.abs(by) > 0.004 * dt; if (wound >= TURNS) { _playCollectGreen(); sparkle(e, GOLD, 22); banner('A fine big one', 'Now lower it onto a stand by the tables'); } } was = ok ? a : null;
+            if (ok && was !== null) { const by = Math.atan2(Math.sin(a - was), Math.cos(a - was)); wound = Math.min(TURNS, wound + Math.min(0.03 * dt, Math.abs(by)) / TAU); winding = Math.abs(by) > 0.004 * dt; if (wound >= TURNS) { _playCollectGreen(); sparkle(e, GOLD, 22); banner('A fine big one', 'Now lower it onto a stand by the tables.'); } } was = ok ? a : null;
             const k = Math.sqrt(wound / TURNS); ball.visible = k > 0.05; ball.scale.setScalar(3 + 17 * k); rope.heavy = 0.35 * k;
             for (let i = 0; i < 2; i++) if (Math.random() < 0.5 * dt) { const b = t * 0.3 + i * Math.PI, r = 16 + 24 * Math.random(); emit(PUFF, bowl.x + Math.sin(b) * r, bowl.y - 8, bowl.z + Math.cos(b) * r, { vx: Math.cos(b) * 60, vy: rnd(14, 34), vz: -Math.sin(b) * 60, life: 1.1, s0: 4, s1: 12, color: PINK, a: 0.4 }); }
             if (winding) { _v.set(e.x, e.y - 34, e.z); emit(PUFF, bowl.x, bowl.y, bowl.z, { vx: (_v.x - bowl.x) * 2.4, vy: (_v.y - bowl.y) * 2.4, vz: (_v.z - bowl.z) * 2.4, life: 0.42, s0: 3, s1: 7, color: PINK, a: 0.7 }); }

@@ -28,28 +28,28 @@ function hallOf(run) {
 
 function orrery(stage, { run }) {
     const hall = hallOf(run), pluto = cargo(planet(6).userData.ball, V([HALL.basket[0], 104, HALL.basket[2]])); let n = -1, over = 0, t = 0;
-    const under = (o, out) => out.copy(o.at).setY(o.at.y - o.def.r - 32), sun = trigger({ at: V([0, SUN.y - SUN.r - 34, 0]), r: 42, label: 'Sun', onSet() { hall.shine(); n = 0; banner('Let there be light', 'Now the planets, from the inside out: under each hangs the ring that winds it up'); next(); } });
+    const under = (o, out) => out.copy(o.at).setY(o.at.y - o.def.r - 32), sun = trigger({ at: V([0, SUN.y - SUN.r - 34, 0]), r: 42, label: 'Sun', onSet() { hall.shine(); n = 0; banner('Let there be light', 'Now wake the planets from the inside out. Fly through the ring under each: it winds the planet up.'); next(); } });
     const ring = trigger({ at: V([0, 0, 0]), r: 46, label: 'planet', onSet() {
         if (n === 6) { hall.home(); hall.light(6); pluto.dispose(); over = 0.01; banner('Pluto is back', 'A planet or not: he belongs here'); return; }
-        hall.light(n); n++; if (n < 6) next(); else banner('One arm is empty', 'Somebody has thrown Pluto away. Look in the waste-paper basket');
+        hall.light(n); n++; if (n < 6) next(); else banner('One arm is empty', 'Somebody has thrown Pluto away. Fetch him from the waste-paper basket by the wall.');
     } });
     const next = () => { under(hall.planets[n], ring.at); ring.arm(); }; sun.arm();
     return {
         step(dt, s) {
             t += s; if (over) { over += s; return; } sun.step(dt); if (n < 0) return;
-            under(hall.planets[n], ring.at); if (n === 6) { const o = hall.planets[6]; ring.at.set(Math.sin(o.a) * o.def.orbit, V([0, o.def.y - 10, 0]).y, Math.cos(o.a) * o.def.orbit); if (pluto.step(t)) { banner('Got Pluto', 'Hang him on the empty arm, right outside'); ring.arm(); } if (!pluto.held && ring.armed) ring.rest(); else if (pluto.held && !ring.armed) ring.arm(); }
+            under(hall.planets[n], ring.at); if (n === 6) { const o = hall.planets[6]; ring.at.set(Math.sin(o.a) * o.def.orbit, V([0, o.def.y - 10, 0]).y, Math.cos(o.a) * o.def.orbit); if (pluto.step(t)) { banner('Got Pluto', 'Hang him on the empty arm, the outermost of all.'); ring.arm(); } if (!pluto.held && ring.armed) ring.rest(); else if (pluto.held && !ring.armed) ring.arm(); }
             ring.step(dt);
         },
         done: () => over > 1.4, count: () => `${Math.max(0, n) + (over ? 1 : 0)}/7`, goal: () => (n < 0 ? sun.at : n === 6 && !pluto.held && !over ? pluto.at : ring.at),
-        note: () => (n < 0 ? 'Light the Sun: fly through the ring under it' : over ? 'Everything turns' : n < 6 ? tr`Wake ${tr(PLANETS[n].id)}: through the ring under it` : pluto.held ? 'Hang Pluto on the empty arm, right outside' : 'Pluto is in the waste-paper basket by the wall'),
+        note: () => (n < 0 ? 'Light the Sun: fly through the ring that hangs under it.' : over ? 'Everything turns' : n < 6 ? tr`Now wake ${tr(PLANETS[n].id)}: fly through the ring that hangs under the planet.` : pluto.held ? 'You carry Pluto. Hang him on the empty arm, the outermost of all: fly up to its end.' : 'One planet is missing. Pluto lies in the waste-paper basket by the wall: fly there and pick him up.'),
         end() { sun.dispose(); ring.dispose(); if (!over) pluto.dispose(); },
     };
 }
 
 const WAVES = [
-    { title: 'Meteors!', sub: 'Plaster ones: each breaks in two, and in two again. Keep them off the planets' },
-    { title: 'Iron ones', sub: 'No shot breaks them. But shots push: shove them into the wall' },
-    { title: 'A comet', sub: 'Ice all round, until the Sun melts it. Fire when she is near the Sun' },
+    { title: 'Meteors!', sub: 'These are of plaster: each breaks in two, and each half in two again. Shoot them all before they hit the planets.' },
+    { title: 'Iron ones', sub: 'These are of iron, and no shot breaks them. But every hit pushes them: shoot them outwards, into the wall.' },
+    { title: 'A comet', sub: 'The comet is ice all round, and shots do nothing. The Sun melts the ice, so fire when she flies close to it.' },
 ];
 function meteors(stage, { run }) {
     const hall = hallOf(run); let n = -1, pause = 0.6, units = []; const alive = () => units.filter(u => u.hp > 0);
@@ -61,7 +61,7 @@ function meteors(stage, { run }) {
         },
         units: () => alive().filter(u => u.bare !== false), fight: () => true, done: () => n === 2 && !alive().length, count: () => tr`planets: ${hall.up().length}/7`,
         goal: () => nearest(alive()) ?? hall.planets[2].at,
-        note: () => (n === 1 ? tr`PUSH the iron ones into the wall: shoot them outwards (${alive().length} left)` : n === 2 ? (alive()[0]?.bare ? 'Her ice has melted: FIRE!' : 'Wait until the comet comes near the Sun') : tr`Meteors: ${alive().length}. They are after the planets`),
+        note: () => (n === 1 ? tr`PUSH the iron meteors into the wall: fly to the middle of the hall and shoot them outwards. Left: ${alive().length}.` : n === 2 ? (alive()[0]?.bare ? 'Her ice has melted: FIRE!' : 'The comet is covered in ice. Wait until she flies close to the Sun and it melts.') : tr`Shoot down the meteors, they are flying at the planets. Left: ${alive().length}.`),
         end() { for (const u of units) u.over = true; clear(units); },
     };
 }

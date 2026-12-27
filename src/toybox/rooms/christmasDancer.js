@@ -48,21 +48,21 @@ export function spawnDancer(room, { mirrors = 4, turns = 8 } = {}) {
     const lidRing = () => ringOf(lid, _ring).add(box.group.position);
     const letGo = () => { if (!holding) return false; holding = false; heli.carrying = null; rope.heavy = 0; slipped = 40; return true; };
     const fight = phases(() => unit.hp, [
-        { note: () => (list.some(m => m.alive && m.back > 0.6) ? 'A mirror shows its painted back: NOW!' : 'The glass throws your shots back: wait until a mirror turns round'), aim: () => (nearest(list.filter(m => m.back > 0.6)) ?? nearest(list))?.at ?? _v.copy(p),
+        { note: () => (list.some(m => m.alive && m.back > 0.6) ? 'A mirror shows its painted back: NOW!' : 'The mirrors throw your shots back. Wait until one of them turns its painted back to you, then shoot at it.'), aim: () => (nearest(list.filter(m => m.back > 0.6)) ?? nearest(list))?.at ?? _v.copy(p),
             step(dt) { spin = near(spin, 0.05, 0.001 * dt); sing(190, 1); heli.marks = list.filter(m => m.alive && m.back > 0.5).map(m => m.at); }, done: () => !alive(list) }, // the gun turns to what can be hit
-        { title: 'Pirouette!', sub: 'She whirls over the rug: hover right above her, your wind slows her down', enter() { mode = 'whirl'; heli.marks = null; way = Math.PI; jump(V([FLOOR.x, 3, FLOOR.z - FLOOR.r]), 60); },
-            note: () => (wash > 0.3 ? tr`She is getting dizzy: ${Math.round(100 * clamp01(wind / turns))}%` : 'Right above her, about a rotor and a half up'), aim: () => _v.copy(p).setY(p.y + 135),
+        { title: 'Pirouette!', sub: 'The dancer whirls over the rug. Hover right above her, and the wind of your rotor will slow her down.', enter() { mode = 'whirl'; heli.marks = null; way = Math.PI; jump(V([FLOOR.x, 3, FLOOR.z - FLOOR.r]), 60); },
+            note: () => (wash > 0.3 ? tr`She is getting dizzy (${Math.round(100 * clamp01(wind / turns))}%). Stay right above her.` : 'Hover right above the dancer, about one and a half rotor widths up.'), aim: () => _v.copy(p).setY(p.y + 135),
             step(dt) { if (hop) return; spin = near(spin, 0.42 * (1 - 0.7 * wind / turns), 0.006 * dt); arms = near(arms, 1, 0.03 * dt); gale(dt); sing(170, 3); }, done: () => wind >= turns },
-        { title: 'Dizzy, and offended', sub: 'She has shut herself in. The key lies on the floor: hook it', enter() { mode = 'hides'; room.gear('hook', 40); key.idle = false; jump(home, 90, () => { mode = 'shut'; _playKeyClick(); }); },
-            note: () => (wound > 0 ? 'Crick, crack, crick…' : key.held ? 'Bring the key to the keyhole, on the side of the box' : 'The key glitters on the floor: hook it'), aim: () => (key.held ? _v.copy(hole).setY(hole.y + 34) : _v.copy(key.at).setY(key.at.y + 36)), trigger: () => (key.held || key.placed ? null : key),
+        { title: 'Dizzy, and offended', sub: 'The dancer has shut herself in the music box. Pick up its key from the floor with the hook and take it to the keyhole.', enter() { mode = 'hides'; room.gear('hook', 40); key.idle = false; jump(home, 90, () => { mode = 'shut'; _playKeyClick(); }); },
+            note: () => (wound > 0 ? 'Crick, crack, crick…' : key.held ? 'You have the key. Take it to the keyhole on the side of the music box.' : 'The key glitters on the floor. Lower the hook onto it to pick it up.'), aim: () => (key.held ? _v.copy(hole).setY(hole.y + 34) : _v.copy(key.at).setY(key.at.y + 36)), trigger: () => (key.held || key.placed ? null : key),
             step(dt) {
-                spin = near(spin, 0.02, 0.004 * dt); if (mode === 'shut') lid = near(lid, 0, 0.04 * dt); if (key.step(dt)) banner('You have the key', 'To the keyhole on the side of the box');
+                spin = near(spin, 0.02, 0.004 * dt); if (mode === 'shut') lid = near(lid, 0, 0.04 * dt); if (key.step(dt)) banner('You have the key', 'Take it to the keyhole on the side of the box.');
                 if (key.held && mode === 'shut' && flat(key.at, hole) < 24 && Math.abs(key.at.y - hole.y) < 30) { key.put(hole.clone().setY(F - 200)); key.mesh.visible = false; box.crank.add(room.stage.winder); room.stage.winder.visible = true; _playCollectGreen(); wound = 0.01; }
                 if (wound > 0) { const was = Math.floor(wound * 6); wound += dt / TARGET_FPS / 2.2; box.crank.rotation.x = wound * 14; if (Math.floor(wound * 6) !== was) _playKeyClick(); }
                 if (mode === 'shut' && wound <= 0) sing(210, 2);
             }, done: () => wound >= 1 },
-        { title: 'The lullaby. To the end, this time', sub: 'The lid is coming down: hook the ring on its edge and hold it open', enter() { mode = 'lid'; asked = 1; music = musicBox(playNote, { beat: 0.5, vol: () => 0.9 }); heli.release = letGo; playRebirth(); },
-            floor: 0, open: () => false, done: () => false, note: () => (mode !== 'lid' ? 'There is a place laid for her' : holding ? tr`Hold it open: ${Math.ceil(Math.max(0, HOLD_S - held))}` : 'Hook the ring on the lid, and pull it up'),
+        { title: 'The lullaby. To the end, this time', sub: 'The lid of the music box is closing. Hook the ring on its edge and hold the lid up.', enter() { mode = 'lid'; asked = 1; music = musicBox(playNote, { beat: 0.5, vol: () => 0.9 }); heli.release = letGo; playRebirth(); },
+            floor: 0, open: () => false, done: () => false, note: () => (mode !== 'lid' ? 'There is a place laid for her' : holding ? tr`Hold the lid open for ${Math.ceil(Math.max(0, HOLD_S - held))} more seconds.` : 'Lower the hook onto the ring on the lid, then climb to pull the lid open.'),
             aim: () => (mode !== 'lid' ? _v.copy(p).setY(p.y + 60) : holding ? _v.copy(box.group.position).add(_w.set(0, 205, 0)) : _v.copy(lidRing()).setY(_ring.y + 40)), trigger: () => (mode === 'lid' && !holding ? { at: lidRing() } : null),
             step(dt) { spin = near(spin, 0.05, 0.002 * dt); arms = near(arms, 0.75, 0.01 * dt); if (mode === 'lid') play(dt); } },
     ]);
@@ -84,7 +84,7 @@ export function spawnDancer(room, { mirrors = 4, turns = 8 } = {}) {
             else { lid = near(lid, Math.asin(Math.max(0, Math.min(1, (rope.end.y - box.group.position.y - BOX.h) / BOX.lid))) / BOX.open, 0.02 * dt); if (lid > 0.5) held += s; }
         } else {
             lid = near(lid, 0, s / SHUT_S);
-            if (slipped <= 0 && !state._playerDown && !heli.carrying && rope.tool && rope.len > 12 && rope.end.distanceTo(_ring) < 19) { holding = true; heli.carrying = { drop: letGo }; rope.heavy = 0.5; _playCollectGreen(); sparkle(_ring, GOLD, 18); banner('You have the lid', 'Up with it, and hold it until the last note'); }
+            if (slipped <= 0 && !state._playerDown && !heli.carrying && rope.tool && rope.len > 12 && rope.end.distanceTo(_ring) < 19) { holding = true; heli.carrying = { drop: letGo }; rope.heavy = 0.5; _playCollectGreen(); sparkle(_ring, GOLD, 18); banner('You have the lid', 'Climb to pull the lid up, and hold it until the last note.'); }
             else if (lid <= 0.02) { lid = 0.02; if (held > 0) held = Math.max(0, held - s * 0.5); } // shut: she can wait, the ring is still there
         }
         if (held >= HOLD_S) { letGo(); mode = 'steps'; lid = 1; music = musicBox(playNote, { beat: 0.42, vol: () => 0.7, from: LULLABY.length - 9 }); room.gear(null); banner('Come out. There is a place for you', 'It is always laid for one more'); jump(V([-60, 3, -120]), 50, () => jump(chair, 150, () => { mode = 'sits'; asked = 0; playRebirth(); burst(_v.copy(p).setY(p.y + 60), 46, { kind: GLOW, v: 90, color: ROSE, glow: 1, s0: 6, s1: 1 }); })); }

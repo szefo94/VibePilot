@@ -10,6 +10,7 @@ import { playUi } from '../audio.js';
 import { tryDeployFlares, tryDropBomb, tryFireMissile } from '../combat/weapons.js';
 import { controls } from '../controls/controls.js';
 import { inputMode, promptStyleNow } from '../controls/inputMode.js';
+import { withKeys } from '../controls/keyNames.js';
 import { bindable, codeLabel } from '../controls/keymap.js';
 import { layoutMap } from '../controls/layoutLabel.js';
 import { PAD_BUTTONS } from '../controls/padLayouts.js';
@@ -43,7 +44,7 @@ big.el.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') ret
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) big.el.addEventListener(type, release);
 for (const c of small) c.el.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') return; e.preventDefault(); e.stopPropagation(); TAP[c.action]?.(); });
 card.addEventListener('pointerdown', () => goOn());
-const tell = () => say(`${title.textContent}. ${why.textContent}`);
+const tell = () => say(`${title.textContent}. ${why.textContent.replace(/[[\]]/g, '')}`);
 aloud.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); tell(); }); // (read again, not gone on)
 /** What a child is told about the controls: how to steer and how to shoot, no more (two things at once are the limit at eight). */
 function twoKeys() {
@@ -88,7 +89,7 @@ onHook('frame', () => {
     hud.hidden = (on ? !plan.brief : !halt) || state._playerDown || state.isGameOver || state.awaitingStart || state.isPaused;
     if (hud.hidden) { lock.hidden = true; document.body.classList.remove('copilot-halt'); return; } drawLock();
     card.hidden = !halt; hud.classList.toggle('halt', !!halt); document.body.classList.toggle('copilot-halt', !!halt);
-    if (halt) { text(title, tr(halt.title)); text(why, tr(halt.why ?? '')); if (was !== halt.title) { playUi('open'); if (kids()) forKids(); else how.hidden = aloud.hidden = true; } } else if (was) hush();
+    if (halt) { text(title, tr(halt.title)); text(why, withKeys(tr(halt.why ?? ''))); if (was !== halt.title) { playUi('open'); if (kids()) forKids(); else how.hidden = aloud.hidden = true; } } else if (was) hush();
     was = halt?.title ?? '';
     // The big key
     big.el.hidden = !act && !halt; big.el.classList.toggle('go', !!halt?.ready || (!!act?.ready && act.action !== 'boost')); big.el.classList.toggle('calm', !halt && act?.action === 'boost');

@@ -71,13 +71,13 @@ export const BARN_MAP = {
     sky: { dome: true, fogDensity: 0.00022, horizon: 0xf6d9a4, background: 0xf6d9a4, light: { fogDensity: 0.00022, zenith: 0x5b93c9, horizon: 0xf6d9a4, haze: 0xe9b87a, mountain: 0x8b9a72, cloud: 0xffeccb, clouds: 0.62, stars: 0, disc: 0xfff0c4, glow: 0xffc06a, discSize: 0.9994, ambient: 0.27, hemi: [0xfff3e0, 0x9a8458, 0.62], sun: [0xffe9c4, 1.12], sunDir: [-0.62, 0.52, -0.44] } },
     starts: [[0, 20, -970, 0], [-640, 20, -250, 0], [655, 20, -280, 0], [-640, 20, 560, 1.57], [500, 20, 440, -1.57], [0, 20, 980, Math.PI]].map(([x, y, z, a]) => [x, F + y, z, a]),
     stages: [
-        { kind: 'maze', points: 26, target: 60, why: 'Straw swallows shells. A round bale at full roll goes through it', starts: [[0, F + 20, -970, 0]] },
+        { kind: 'maze', points: 26, target: 60, why: 'You are in a maze of straw, and straw swallows shells. Break the thin walls with round bales that you shoot at them.', starts: [[0, F + 20, -970, 0]] },
         { extra: [
-            { id: 'hens', step: 'Hens to the coop', kind: 'hens', points: 14, target: 45, why: 'They run from the tank: come from the other side' },
-            { id: 'billiards', step: 'Bales into the rings', kind: 'billiards', points: 14, target: 45, why: 'Straw billiards: a shell for a cue' },
+            { id: 'hens', step: 'Hens to the coop', kind: 'hens', points: 14, target: 45, why: 'The hens have run away. They flee from the tank, so drive up behind them and herd them into the coop.' },
+            { id: 'billiards', step: 'Bales into the rings', kind: 'billiards', points: 14, target: 45, why: 'Play billiards with bales of straw: shoot at them or push them, until there is one in every ring.' },
         ], n: 1 },
-        { kind: 'grain', points: 34, target: 90, why: 'The combine is hungry. This is what lures him out' },
-        { kind: 'boss', points: 40, target: 90, why: 'He finds you by his lamps, eats all he drives over, and chokes on one thing', boss: { kind: 'bison', wait: { at: [WAITS[0], F, WAITS[1]], ry: Math.PI, r: 96, h: 190 } } },
+        { kind: 'grain', points: 34, target: 90, why: 'The hungry combine comes to the smell of grain. Fill the wagon with it, and guard Ciapek on his way to the barn.' },
+        { kind: 'boss', points: 40, target: 90, why: 'The Bison looks for you with his lamps and eats everything on his way. Shoot the lamps out first.', boss: { kind: 'bison', wait: { at: [WAITS[0], F, WAITS[1]], ry: Math.PI, r: 96, h: 190 } } },
     ],
     toys: [[-484, 18, 330], [-396, 18, -1040], [840, 18, 1040]].map(([x, y, z]) => [x, F + y, z]),
 };

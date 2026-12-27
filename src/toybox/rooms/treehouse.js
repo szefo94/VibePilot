@@ -31,7 +31,7 @@ function ladder(stage, { run }) {
     const hut = hutOf(run), ants = spawnAnts(hut, 3), alive = () => ants.filter(u => u.hp > 0); let wait = 0, best = 0;
     const crank = trigger({ at: V(HUT.crank), r: 44, by: 'both', label: 'crank', onSet() {
         hut.wind(); wait = 3.5; const more = hut.level > best && hut.level < 3; best = Math.max(best, hut.level); if (more) ants.push(...spawnAnts(hut, 2)); // (none for a turn done twice)
-        banner(['', 'One turn', 'Two turns', 'Ladder up, lid shut!'][hut.level], more ? 'More ants jump across: keep them off the winch' : hut.level < 3 ? 'Keep the ants off the winch' : 'Nobody else gets in. Now those inside');
+        banner(['', 'One turn', 'Two turns', 'Ladder up, lid shut!'][hut.level], more ? 'More ants jump across. Shoot them off the winch, or they will bite through its rope.' : hut.level < 3 ? 'Shoot the ants off the winch, or they will bite through its rope.' : 'Nobody else gets in. Now those inside');
     } }), target = asTarget(crank); crank.arm();
     return {
         step(dt, s) {
@@ -40,15 +40,15 @@ function ladder(stage, { run }) {
         },
         units: () => [...(crank.armed ? [target] : []), ...alive()], up: 16, fight: () => true, done: () => hut.shut && !alive().length, count: () => `${hut.level}/3`,
         goal: () => (crank.armed && alive().length < 5 ? crank.at : nearest(alive())),
-        note: () => (hut.level === 3 ? tr`Ants inside: ${alive().length}` : hut.gnawed > 0.5 && hut.level ? 'THEY GNAW AT THE ROPE: shoot them off the winch!' : crank.armed ? 'Shoot the crank of the winch, or fly through it' : 'The ladder comes up… keep the ants off'),
+        note: () => (hut.level === 3 ? tr`Shoot the ants that have got inside. Left: ${alive().length}.` : hut.gnawed > 0.5 && hut.level ? 'THEY GNAW AT THE ROPE of the ladder: shoot them off the winch!' : crank.armed ? 'Turn the winch to pull the ladder up: shoot its crank, or fly through it.' : 'The ladder is coming up. Shoot the ants on the winch meanwhile.'),
         end() { crank.dispose(); clear(ants); },
     };
 }
 
 const WAVES = [
-    { title: 'From the west: hornets', sub: 'The setting sun is behind them', come: () => spawnHornets(0, [[-330, 420, -60], [-300, 470, 130], [-360, 340, 200]]) },
-    { title: 'From the garden: paper planes', sub: 'Shoot them, or fly right into them', come: () => spawnDarts(1, 5) },
-    { title: 'From the east: all of them', sub: 'The last shutter', come: () => [...spawnHornets(2, [[360, 420, -300], [300, 470, -90]]), ...spawnDarts(2, 4)] },
+    { title: 'From the west: hornets', sub: 'They come in with the setting sun behind them, so they are hard to see. Shoot them all.', come: () => spawnHornets(0, [[-330, 420, -60], [-300, 470, 130], [-360, 340, 200]]) },
+    { title: 'From the garden: paper planes', sub: 'They fly in through the open shutter. Shoot them, or fly right into them.', come: () => spawnDarts(1, 5) },
+    { title: 'From the east: all of them', sub: 'The last shutter is opening. Shoot whatever comes in.', come: () => [...spawnHornets(2, [[360, 420, -300], [300, 470, -90]]), ...spawnDarts(2, 4)] },
 ];
 function waves(stage, { run }) {
     const hut = hutOf(run), units = []; hut.level = 3; let n = 0, coming = 0;
@@ -61,7 +61,7 @@ function waves(stage, { run }) {
             if (!state._playerDown) for (const u of alive()) if (u.maxHp === 20 && u.group.position.distanceToSquared(plane.position) < 62 ** 2) clear([u]);
         },
         units: () => (bell.armed ? [target] : alive()), fight: () => true, done: () => n === 3 && !alive().length, count: () => `${n}/3`,
-        goal: () => (bell.armed ? bell.at : nearest(alive())), note: () => (bell.armed ? tr`Ring the bell for ${['the first', 'the second', 'the last'][n]} wave: that shutter stays open` : tr`Left of this wave: ${alive().length}`),
+        goal: () => (bell.armed ? bell.at : nearest(alive())), note: () => (bell.armed ? tr`Ring the bell to call ${['the first', 'the second', 'the last'][n]} wave: shoot it or fly into it. That shutter stays open.` : tr`Shoot down everything that has flown in. Left of this wave: ${alive().length}.`),
         end() { bell.dispose(); clear(units); },
     };
 }

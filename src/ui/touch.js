@@ -67,6 +67,7 @@ import { onBoard, vehicle } from '../player/vehicle.js';
 import { onSettingChange, overrideForSession, setSetting, settings } from '../core/settings.js';
 import { controls, onControlsChange, setControls, touchPreset, touchTune } from '../controls/controls.js';
 import { TOUCH_LIMITS, TOUCH_PRESETS } from '../controls/schema.js';
+import { craftLabels } from '../controls/keyNames.js';
 import { autoThrottle, axis, coordinatedYaw, fitTouchSize, stickRadial } from '../controls/assist.js';
 import { NOTCHES, clusterSize, notchAt, touchLayout } from '../controls/touchLayouts.js';
 import { touchIcon } from './touchIcons.js';
@@ -316,9 +317,6 @@ function enable() {
     document.addEventListener('fullscreenchange', () => root.querySelector('[data-activate="fullscreen"]').setAttribute('aria-pressed', String(!!document.fullscreenElement)));
 }
 
-const JET_LABELS = { shoot: 'GUN', missile: 'MSL', flare: 'FLR', bomb: 'BOMB', napalm: 'NAP', boost: 'BOOST', brake: 'BRAKE' };
-/** The jet's buttons under a craft's own names (player/craft.js `names`, `cry`). */
-const craftLabels = c => { const { gun, missile, bomb, flare } = c?.names ?? {}, own = { shoot: gun, missile, bomb, flare: c?.cry?.name ?? flare }; return { ...JET_LABELS, ...Object.fromEntries(Object.entries(own).filter(([, name]) => name)) }; };
 const WEAPON = { shoot: 'gun', missile: 'missile', flare: 'flare', bomb: 'bomb', napalm: 'napalm' }; // button → its rounds in state.js
 /** The buttons of what is flown or driven: those that have both a label (player/vehicle.js `labels`) and a place in the layout. */
 function layButtons(v) {

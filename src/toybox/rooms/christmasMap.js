@@ -53,18 +53,18 @@ export const CHRISTMAS = {
     starts: [[-230, 330, -330, 0.35], [110, 330, 300, Math.PI], [-430, 380, -60, 1.2]].map(([x, y, z, a]) => [x, F + y, z, a]),
     stages: [
         { from: [
-            { id: 'rescue', step: 'Rescue the gingerbread people', kind: 'rescue', points: 28, target: 70, why: 'They climbed for sweets and cannot get down. Hover right over one: the winch goes down by itself' },
-            { id: 'presents', step: 'Deliver the presents', kind: 'presents', points: 28, target: 72, why: 'Three small presents lie about. Pick them up with the hook and set each down where it belongs' },
+            { id: 'rescue', step: 'Rescue the gingerbread people', kind: 'rescue', points: 28, target: 70, why: 'The gingerbread people have climbed up for sweets and cannot get down. Hover right over each, and take them to the table.' },
+            { id: 'presents', step: 'Deliver the presents', kind: 'presents', points: 28, target: 72, why: 'Three small presents lie in the wrong places. Pick each up with the hook and put it down where the marker shows.' },
         ] },
         { from: [
-            { id: 'fire', step: 'Put out the wreath', kind: 'fire', points: 22, target: 50, why: 'A candle has fallen over! Dip the bucket in the carp\'s tub and pour it over the flames' },
-            { id: 'candles', step: 'Blow the candles out', kind: 'snuff', points: 22, target: 54, why: 'Six candles burn where they should not. Hover low over each: your rotor blows it out' },
+            { id: 'fire', step: 'Put out the wreath', kind: 'fire', points: 22, target: 50, why: 'A candle has fallen over, and the wreath is burning. Dip the bucket in the carp\'s tub and pour the water over the flames.' },
+            { id: 'candles', step: 'Blow the candles out', kind: 'snuff', points: 22, target: 54, why: 'Six candles burn where they should not. Hover low over each until the wind of the rotor blows it out.' },
         ] },
-        { kind: 'star', step: 'Hang up the first star', points: 15, target: 30, why: 'Supper begins with the first star. Hook it up and set it on the top of the tree' },
+        { kind: 'star', step: 'Hang up the first star', points: 15, target: 30, why: 'Christmas Eve supper begins with the first star. Pick the star up with the hook and set it on the top of the tree.' },
         { from: [
-            { id: 'general', step: 'Crack General Nut', kind: 'boss', points: 35, target: 80, why: 'The lights have woken the nutcracker. He takes the tree for his parade ground', boss: { kind: 'general' } },
-            { id: 'cat', step: 'Put the cat to bed', kind: 'boss', points: 35, target: 80, why: 'The lights have woken the cat. He wants the fish. Or you', boss: { kind: 'cat' } },
-            { id: 'dancer', step: 'Dance with the dancer', kind: 'boss', points: 35, target: 80, why: 'The lights have woken the dancer in the music box. She is porcelain: shoot the mirrors, not her', boss: { kind: 'dancer' } },
+            { id: 'general', step: 'Crack General Nut', kind: 'boss', points: 35, target: 80, why: 'The lights have woken General Nut, the nutcracker, and he attacks you. First shoot off his arm with the sabre.', boss: { kind: 'general' } },
+            { id: 'cat', step: 'Put the cat to bed', kind: 'boss', points: 35, target: 80, why: 'The lights have woken the cat, and he wants the fish. Pick up the ball of wool with the hook and tire him out with it.', boss: { kind: 'cat' } },
+            { id: 'dancer', step: 'Dance with the dancer', kind: 'boss', points: 35, target: 80, why: 'The lights have woken the dancer in the music box. She is made of porcelain, so shoot at the mirrors round her and not at her.', boss: { kind: 'dancer' } },
         ] },
     ],
     toys: [[-630, 60, -40], [-230, 110, 130], [440, 40, -400]].map(([x, y, z]) => [x, F + y, z]), // in the cold hearth, under the table, behind the armchair

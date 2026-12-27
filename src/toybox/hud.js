@@ -9,6 +9,7 @@
  *   banner(text, sub)    a large line for a moment: a task begun or done
  *   showResults(r)       the results dialog (a .menu-screen, so keyboard and gamepad work: game/session.js)
  */
+import { withKeys } from '../controls/keyNames.js';
 import { localize, tr } from '../core/i18n.js';
 import { camera } from '../core/scene.js';
 import { setSetting } from '../core/settings.js';
@@ -28,6 +29,7 @@ const strip = make('toybox-hud', `
     <div class="tb-keep"><span class="tb-left"></span><div class="tb-bar"><div></div></div></div>
     <div class="tb-note"></div>`);
 const pointer = make('toybox-pointer', '<span class="tb-ring"></span><span class="tb-arrow">▲</span><span class="tb-label"></span>');
+new ResizeObserver(() => { if (strip.offsetHeight) document.documentElement.style.setProperty('--tb-strip', `${strip.offsetHeight}px`); }).observe(strip); // the boss's bar hangs below it
 const bannerEl = make('toybox-banner'); bannerEl.setAttribute('aria-live', 'polite');
 const $ = c => strip.querySelector(c);
 const starsEl = $('.tb-stars'), starEls = [...starsEl.children], clockEl = $('.tb-clock'), toysEl = $('.tb-toys'), titleEl = $('.tb-title'), countEl = $('.tb-count'), fill = $('.tb-bar div'), noteEl = $('.tb-note'), leftEl = $('.tb-left');
@@ -57,7 +59,7 @@ export function updateHud({ stars, seconds, overtime, title, note, count, left, 
     }
     strip.classList.toggle('urgent', (left !== null && left <= WARN_SECONDS) || (seconds >= lostAt && seconds < lostAt + LOST_SECONDS));
     text(clockEl, clock(seconds)); clockEl.classList.toggle('over', overtime);
-    text(titleEl, tr(title)); text(countEl, count); text(noteEl, steady(tr(note ?? '')));
+    text(titleEl, tr(title)); text(countEl, count); text(noteEl, steady(withKeys(tr(note ?? ''))));
     text(toysEl, '◆'.repeat(toys) + '◇'.repeat(3 - toys));
     text(leftEl, left === null ? tr('★ is yours') : tr`${'★'.repeat(stars)} for ${clock(Math.ceil(left))}`);
     fill.style.transform = `scaleX(${share.toFixed(3)})`;
@@ -87,10 +89,10 @@ export function pointAt(pos, label = '', units = []) {
 
 export const bannerUp = () => bannerEl.classList.contains('on');
 let bannerTimer = 0;
-const SHORTEST = 2600, LONGEST = 6500; // ms: as long as it takes to read
+const SHORTEST = 2600, LONGEST = 9500; // ms: as long as it takes to read
 export const bannerAway = () => { clearTimeout(bannerTimer); bannerEl.classList.remove('on'); };
 export function banner(title, sub = '') {
-    bannerEl.replaceChildren(Object.assign(document.createElement('div'), { className: 'tb-big', textContent: tr(title) }), Object.assign(document.createElement('div'), { className: 'tb-sub', textContent: tr(sub) }));
+    bannerEl.replaceChildren(Object.assign(document.createElement('div'), { className: 'tb-big', textContent: tr(title) }), Object.assign(document.createElement('div'), { className: 'tb-sub', textContent: withKeys(tr(sub)) }));
     bannerEl.classList.remove('on'); void bannerEl.offsetWidth; bannerEl.classList.add('on');
     const n = words(bannerEl.textContent) + (sub ? 1 : 0);
     clearTimeout(bannerTimer); bannerTimer = setTimeout(bannerAway, Math.max(SHORTEST, Math.min(LONGEST, n * (kids() ? KID.word : 300))));

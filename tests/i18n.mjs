@@ -78,6 +78,12 @@ check('no Polish text asks for a value it does not get', !wrong.length, wrong);
 const dropped = Object.entries(PL).filter(([en, pl]) => typeof pl === 'string' && holes(en) !== holes(pl)).map(([en]) => en);
 check('the only value a text drops is an English ending or a singular', dropped.every(k => /\w\{\d\}|\{0\} (points|times)|\{0\} WIN/.test(k)), dropped);
 
+// "Press [bomb]": the names that controls/keyNames.js puts in when the text is shown
+const keysOf = t => [...new Set(t.match(/\[[a-z]+\]/g) ?? [])].sort().join(), known = t => /^(\[(fire|missile|bomb|flares)\],?)*$/.test(keysOf(t));
+const keyed = Object.entries(PL).filter(([en, pl]) => typeof pl === 'string' && (keysOf(en) || keysOf(pl)));
+check('a text that names a key names the same one in Polish, and one there is', keyed.length > 50 && keyed.every(([en, pl]) => keysOf(en) === keysOf(pl) && known(en)), keyed.filter(([en, pl]) => keysOf(en) !== keysOf(pl) || !known(en)));
+check('and so do the plain words', Object.values(KIDS).every(known), Object.values(KIDS).filter(t => !known(t)));
+
 // The plain words for children (lang/kids.js)
 const plain = Object.entries(KIDS), long = plain.filter(([, pl]) => pl.split(/\s+/).filter(w => /[\p{L}\d]/u.test(w)).length > 11).map(([, pl]) => pl);
 check('the plain words are for texts that exist, and with their values', !plain.some(([en]) => !Object.hasOwn(PL, en)) && plain.every(([en, pl]) => holes(en) === holes(pl) || en.startsWith('Phase {0}')), plain.filter(([en]) => !Object.hasOwn(PL, en)).map(([en]) => en));

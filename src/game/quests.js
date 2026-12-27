@@ -179,10 +179,10 @@ function focus(g) {
 }
 /** What the tracker says. */
 export function goalText(g, p) {
-    if (g.type === 'destroy') return tr`Destroy ${g.unit === 'ac130' ? 'AC-130' : g.unit}${g.count > 1 ? 's' : ''} ${p.done}/${p.need}`;
-    if (g.type === 'base') return tr`Eliminate ${g.base?.name ?? 'the base'}${g.base ? ` ${g.base.total - g.base.alive}/${g.base.total}` : ''}`;
-    if (g.type === 'scout') return g.where === 'high' ? 'Climb to the ceiling over the beacon' : 'Fly to the beacon';
-    if (g.type === 'collect') return tr`Collect ${g.item}s ${p.done}/${p.need}`;
+    if (g.type === 'destroy') return tr`Destroy the ${g.unit === 'ac130' ? 'AC-130' : g.unit}${g.count > 1 ? 's' : ''} under the beam of light: ${p.done} of ${p.need}`;
+    if (g.type === 'base') return tr`Destroy every unit of ${g.base?.name ?? 'the base'}${g.base ? ` ${g.base.total - g.base.alive}/${g.base.total}` : ''}`;
+    if (g.type === 'scout') return g.where === 'high' ? 'Fly to the beam of light and climb as high as you can above it' : 'Fly into the beam of light that marks the place';
+    if (g.type === 'collect') return tr`Fly into the ${g.item}s to collect them: ${p.done} of ${p.need}`;
     return tr`Defeat ${bossStatus()?.name ?? 'the boss'}${returnIn > 0 ? ' — it will return' : ''}`;
 }
 

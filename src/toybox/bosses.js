@@ -109,15 +109,15 @@ function jack({ at, crank: crankAt }) {
     };
     const face = () => _v.set(x, y + (isOpen ? 170 : 60), z);
     const fight = phases(() => unit.hp, [
-        { note: () => tr`Shoot the padlocks off his lid (${alive(locks)} left)`, aim: () => { const c = nearest(locks); return c ? _v.copy(c.at) : face(); }, done: () => !alive(locks),
+        { note: () => tr`Shoot the padlocks on his box until they fall off (${alive(locks)} left). Only then can the lid open.`, aim: () => { const c = nearest(locks); return c ? _v.copy(c.at) : face(); }, done: () => !alive(locks),
             step(dt) { rattle = 1 + 3 - alive(locks); spit(dt, 150); } },
-        { title: 'The lid is loose!', sub: 'He only hurts while he is up', floor: HIDES, open: () => isOpen, aim: face, note: () => (isOpen ? 'OPEN — FIRE!' : 'Lid shut: wait for him'),
+        { title: 'The lid is loose!', sub: 'Shoot him when he jumps out of the box. While the lid is shut, nothing hurts him.', floor: HIDES, open: () => isOpen, aim: face, note: () => (isOpen ? 'OPEN — FIRE!' : 'The lid is shut and stops your shots. Wait until he jumps out, then shoot.'),
             enter() { rattle = 0; clock = 30; },
             step(dt) {
                 if ((clock -= dt) <= 0) { isOpen = !isOpen; clock = isOpen ? 520 : 140; wait = 40; if (isOpen) playBossRoar(); }
                 fan(dt, 5, 105);
             } },
-        { title: 'He shut himself in!', sub: 'His crank flew off: fetch it and wind him up', note: () => (loose.held ? 'Bring the crank to the box' : winding ? 'Winding…' : 'Fetch the crank'),
+        { title: 'He shut himself in!', sub: 'The crank has flown off his box. Fly to it, pick it up and bring it back to the box to wind him up.', note: () => (loose.held ? 'You have the crank. Now fly with it to the box to wind him up.' : winding ? 'Winding…' : 'Fly to the crank that fell off and pick it up. You need it to wind up the box.'),
             aim: () => (loose.held || winding ? slot.at : loose.at), trigger: () => (winding ? null : loose.held ? slot : loose),
             enter() {
                 isOpen = false; group.remove(crank); wait = 120;
@@ -136,7 +136,7 @@ function jack({ at, crank: crankAt }) {
                 if (loose.held && !slot.armed) slot.arm(); else if (!loose.held && slot.armed) slot.rest();
                 slot.step(dt); spit(dt, 170);
             }, done: () => winding === 1 },
-        { title: 'Wound up!', sub: 'The lid is off: he can\'t hide any more', floor: 0, aim: face, note: 'NOWHERE TO HIDE — FIRE!',
+        { title: 'Wound up!', sub: 'The lid has come off, so he can\'t hide any more. Shoot him all the time.', floor: 0, aim: face, note: 'NOWHERE TO HIDE — FIRE!',
             enter() { isOpen = gone = true; wait = 50; playBossRoar(); explosion(_v.set(x, y + S, z), 1.2); lid.userData.v = [1.6, 3.4, -1.2]; },
             step(dt) {
                 if (lid.parent) { // the lid flies off over his shoulder
@@ -200,7 +200,7 @@ function digger({ path, tap }) {
         if (arm >= HOME) arm = 0;
     };
     const mid = () => _v.set(0, 60, 0).applyQuaternion(group.quaternion).add(group.position);
-    const water = hose(tap, { onTake() { banner('Got the hose!', 'Fly over the digger and keep the water on the sand'); } });
+    const water = hose(tap, { onTake() { banner('Got the hose!', 'Fly over the digger and hold the water on the sand until it is washed away.'); } });
     /** The water has the heap of sand to wash away: `wash` goes from 0 to 1, and slowly back when it stays dry. */
     const rinse = dt => {
         if (water.wets(group.position, WASH_R)) { wash = Math.min(1, wash + dt / SOAK); dry = 0; } else if ((dry += dt) > 120) wash = Math.max(0, wash - dt / DIGS_IN);
@@ -213,12 +213,12 @@ function digger({ path, tap }) {
         const a = Math.random() * Math.PI * 2, r = 70 + Math.random() * 60; // mud runs off
         emit(PUFF, group.position.x + Math.sin(a) * r, group.position.y + 12, group.position.z + Math.cos(a) * r, { vx: Math.sin(a) * 30, vy: 12, vz: Math.cos(a) * 30, g: 40, life: 0.8, s0: 3, s1: 11, color: Math.random() < 0.5 ? WATER : EARTH, a: 0.5 });
     };
-    const washNote = () => (!water.held ? 'Behind sand: fetch the garden hose from the tap' : water.high ? 'Too high: the water does not reach the ground' : !dry ? tr`Keep the water on the sand: ${Math.floor(wash * 100)}% washed away` : tr`Fly over the digger with the hose: ${Math.floor(wash * 100)}% washed away`);
+    const washNote = () => (!water.held ? 'The digger hides behind sand. Fly to the tap and take the garden hose.' : water.high ? 'You are too high, and the water does not reach the sand. Fly lower.' : !dry ? tr`Stay over the digger, so that the water washes the sand away (${Math.floor(wash * 100)}% done).` : tr`You have the hose. Fly over the digger, and the water washes the sand away (${Math.floor(wash * 100)}% done).`);
     const over = { at: new THREE.Vector3(), label: 'Digger' }; // where to fly with the hose
     const fight = phases(() => unit.hp, [
-        { note: () => tr`Armoured: shoot off its tracks (${alive(tracks)} left)`, aim: () => { const c = nearest(tracks); return c ? _v.copy(c.at) : mid(); }, done: () => !alive(tracks),
+        { note: () => tr`Its armour stops your shots. Shoot at its tracks until they come off (${alive(tracks)} left).`, aim: () => { const c = nearest(tracks); return c ? _v.copy(c.at) : mid(); }, done: () => !alive(tracks),
             step(dt) { s += (alive(tracks) === 2 ? 0.24 : 0.12) * dt; for (const b of belts) b.run(s); const way = along(path, s, group.position); turnTo(group, way + (alive(tracks) === 1 ? (tracks[0].alive ? -0.3 : 0.3) : 0), 0.03 * dt); sling(dt, 6, 135); } },
-        { title: 'It is stuck, and digs itself in!', sub: 'Fetch the garden hose from the tap and wash the sand away', note: washNote,
+        { title: 'It is stuck, and digs itself in!', sub: 'It has dug itself in. Fly to the tap, take the garden hose and wash the sand away with water.', note: washNote,
             aim: () => (water.held ? over.at : water.valve.at), trigger: () => (water.held ? over : water.valve), done: () => wash === 1,
             enter() {
                 heap = sandHeap(); heap.position.copy(group.position); heap.scale.y = 0.01; over.at.copy(group.position).y += 150;
@@ -229,9 +229,9 @@ function digger({ path, tap }) {
                 rinse(dt); ring.mesh.visible = water.held; sling(dt, water.held ? 4 : 5, water.held ? 200 : 150);
                 if (wash === 1) { scene.remove(heap); ring.dispose(); water.close(); }
             } },
-        { title: 'Washed out!', sub: 'Its engine is at the back', note: 'Stuck in the mud: get behind it, hit the engine', aim: () => (engine[0].alive ? _v.set(0, 50, -52).applyQuaternion(group.quaternion).add(group.position) : mid()), done: () => !engine[0].alive,
+        { title: 'Washed out!', sub: 'It is stuck in the mud. Fly round behind it and shoot at the engine at its back.', note: 'It is stuck in the mud and cannot turn. Get behind it and shoot at the engine.', aim: () => (engine[0].alive ? _v.set(0, 50, -52).applyQuaternion(group.quaternion).add(group.position) : mid()), done: () => !engine[0].alive,
             step(dt) { sling(dt, 6, 130); } },
-        { title: 'Engine out!', sub: 'No armour left: hit it anywhere', floor: 0, aim: mid, note: 'NO ARMOUR — FIRE!',
+        { title: 'Engine out!', sub: 'Its armour is gone. Shoot at any part of it, every hit counts now.', floor: 0, aim: mid, note: 'NO ARMOUR — FIRE!',
             enter() { playBossRoar(); wait = 60; arm = 0; },
             step(dt) { // the arm goes mad: it whirls round with a full bucket, and earth flies all the way round
                 group.rotation.y += (whirl > 0 ? 0.11 : 0.035) * dt;
@@ -323,11 +323,11 @@ function queen({ at }, map) {
         swarm.instanceMatrix.needsUpdate = true;
     };
     const fight = phases(() => unit.hp, [
-        { note: () => tr`Her guards take every shot: ${alive(guards)} left`, aim: () => { const c = nearest(guards); return c ? _v.copy(c.at) : her(); }, done: () => !alive(guards),
+        { note: () => tr`Her guards catch every shot meant for the queen. Shoot the guards down first (${alive(guards)} left).`, aim: () => { const c = nearest(guards); return c ? _v.copy(c.at) : her(); }, done: () => !alive(guards),
             step(dt) { fly(dt, { pace: 0.75, turn: 0.0038 }); sting(dt, 3, 140); } },
-        { title: 'Her guards are down!', sub: 'Now the queen herself', floor: HIDES, aim: her, note: () => (dive > 0 ? 'DIVING — BREAK!' : 'Follow her round and lead your shots'),
+        { title: 'Her guards are down!', sub: 'Her guards are gone. Now shoot at the queen herself.', floor: HIDES, aim: her, note: () => (dive > 0 ? 'DIVING — BREAK!' : 'Fly after the queen and aim a little ahead of her, so that your shots meet her on the way.'),
             step(dt) { fly(dt, { pace: 0.9, turn: 0.0045, dives: 470 }); call(dt, 660); sting(dt, 3, 115); } },
-        { title: 'A swarm covers her!', sub: 'Spin up the merry-go-round: wind scatters wasps', note: () => (blown ? 'The wind takes the swarm…' : 'Behind her swarm: fly to the merry-go-round'),
+        { title: 'A swarm covers her!', sub: 'The queen hides behind a swarm. Fly to the merry-go-round and spin it up: its wind will blow the wasps apart.', note: () => (blown ? 'The wind takes the swarm…' : 'The swarm keeps the queen safe. Fly to the merry-go-round and set it spinning, so that the wind blows the wasps away.'),
             aim: () => (blown ? her() : roof.at), trigger: () => (blown ? null : roof), done: () => blown === 1,
             enter() { dive = 0; const one = swarmWasp(); swarm = new THREE.InstancedMesh(one.geometry, one.material, SWARM); swarm.frustumCulled = false; scene.add(swarm); drawSwarm(); roof.arm(); },
             step(dt) {
@@ -336,7 +336,7 @@ function queen({ at }, map) {
                 drawSwarm();
                 if (blown === 1) { scene.remove(swarm); swarm.dispose(); }
             } },
-        { title: 'Blown away!', sub: 'She is dazed: now!', floor: 0, aim: her, note: () => (dazed > 0 ? 'DAZED — FIRE!' : dive > 0 ? 'DIVING — BREAK!' : 'She is furious: finish her'),
+        { title: 'Blown away!', sub: 'The wind has dazed the queen. Shoot at her now, before she comes to.', floor: 0, aim: her, note: () => (dazed > 0 ? 'DAZED — FIRE!' : dive > 0 ? 'DIVING — BREAK!' : 'The queen is furious and almost beaten. Keep shooting at her until she falls.'),
             enter() { dazed = 300; diveIn = 420; barbs.rest(); },
             step(dt) {
                 if (dazed > 0) { dazed -= dt; group.rotation.z = Math.sin(t * 0.11) * 0.35; group.position.y += (home.y - 30 - group.position.y) * 0.01 * dt; if (dazed <= 0) { group.rotation.z = 0; playBossRoar(); } return; }
@@ -405,10 +405,10 @@ function vacuum({ path, dock, socket }) {
     } });
     const spinNote = text => () => (spinning > 0 ? 'SPINNING UP — KEEP AWAY!' : typeof text === 'function' ? text() : text);
     const fight = phases(() => unit.hp, [
-        { note: spinNote(() => tr`Shielded: shoot the batteries on its back (${alive(cells)} left)`), aim: () => { const c = nearest(cells); return c ? _v.copy(c.at).setY(c.at.y + 25) : back(); }, done: () => !alive(cells),
+        { note: spinNote(() => tr`A shield protects the vacuum. Shoot at the batteries on its back until they fall off (${alive(cells)} left).`), aim: () => { const c = nearest(cells); return c ? _v.copy(c.at).setY(c.at.y + 25) : back(); }, done: () => !alive(cells),
             step(dt) { drive(dt, CELLS - alive(cells)); } }, // it gets worse with every battery it loses
-        { title: 'Shield down!', sub: 'Its core is open', floor: RUNS, aim: back, note: spinNote('SHIELD DOWN — FIRE!'), step(dt) { drive(dt, 3); } },
-        { title: 'It runs for its dock!', sub: 'Switch the socket off before it is charged', note: () => (docked ? 'CHARGING: switch the socket off' : 'Going to charge: switch the socket off'), aim: () => power.at, trigger: () => power, done: () => power.sets > 0,
+        { title: 'Shield down!', sub: 'The shield is down and its core is open. Shoot at the core now.', floor: RUNS, aim: back, note: spinNote('SHIELD DOWN — FIRE!'), step(dt) { drive(dt, 3); } },
+        { title: 'It runs for its dock!', sub: 'The vacuum is driving to its dock to recharge. Fly to the wall socket and switch it off before it is full.', note: () => (docked ? 'The vacuum is charging! Fly to the wall socket and switch it off.' : 'The vacuum is on its way to its dock. Fly to the wall socket and switch it off before it charges.'), aim: () => power.at, trigger: () => power, done: () => power.sets > 0,
             enter() { spinning = 0; power.arm(); if (dock.lamp) dock.lamp.material.emissive.set(0x35ff6a); },
             step(dt) {
                 power.step(dt);
@@ -418,7 +418,7 @@ function vacuum({ path, dock, socket }) {
                 unit.hp = Math.min(CHARGED, unit.hp + 0.12 * dt);
                 if (Math.random() < 0.12) sparkle(_v.set(...dock.at).setY(_v.y + 26), [0.5, 1, 0.6], 2);
             } },
-        { title: 'Power cut!', sub: 'It has stalled: now!', floor: 0, aim: back, note: spinNote(() => (stalled > 0 ? 'STALLED — FIRE!' : 'On its last charge: finish it')),
+        { title: 'Power cut!', sub: 'Without power it has stopped. Shoot at it now, while it stands still.', floor: 0, aim: back, note: spinNote(() => (stalled > 0 ? 'STALLED — FIRE!' : 'The vacuum is running on its last charge. Keep shooting at it until it breaks down.')),
             enter() { stalled = 420; spin = 160; wait = 60; },
             step(dt) { if (stalled > 0) { stalled -= dt; group.rotation.z = Math.sin(t * 0.9) * 0.012; if (stalled <= 0) playBossRoar(); } else drive(dt, 4); } },
     ]);

@@ -5,11 +5,10 @@
  */
 import { onLanguage, tr } from '../core/i18n.js';
 import { onSettingChange } from '../core/settings.js';
-import { controls, onControlsChange } from '../controls/controls.js';
-import { inputMode, onInputModeChange, promptStyleNow } from '../controls/inputMode.js';
-import { keyLabel, onLayoutMap } from '../controls/layoutLabel.js';
-import { GUN_BUTTON, PAD_BUTTONS } from '../controls/padLayouts.js';
-import { glyph } from '../controls/prompts.js';
+import { onControlsChange } from '../controls/controls.js';
+import { inputMode, onInputModeChange } from '../controls/inputMode.js';
+import { boundKey, padButton } from '../controls/keyNames.js';
+import { onLayoutMap } from '../controls/layoutLabel.js';
 
 const ACTION = Object.freeze({ gun: 'fire', bomb: 'bomb', missile: 'missile', flare: 'flares', napalm: 'napalm' });
 const make = (tag, parent) => parent.appendChild(document.createElement(tag));
@@ -21,18 +20,10 @@ const rows = Object.keys(ACTION).map(weapon => {
 const more = make('div', document.getElementById('ammo-hud')), moreKey = make('kbd', more), moreText = make('span', more);
 more.className = 'ammo-more';
 
-const bound = action => { const code = controls().keys[action]?.[0]; return code ? keyLabel(code) : '—'; };
-/** The button of the pad in use: a single Joy-Con flies its own layout, any other the one chosen for its family. */
-function padButton(weapon) {
-    const { family, single } = inputMode(), pads = controls().pad;
-    const chosen = family !== null && Object.hasOwn(pads, family) ? pads[family].layout : 'arcade', layout = single ? 'joycon' : Object.hasOwn(PAD_BUTTONS, chosen) ? chosen : 'arcade';
-    const button = weapon === 'gun' ? GUN_BUTTON[layout] : PAD_BUTTONS[layout][ACTION[weapon]]?.[0];
-    return glyph(promptStyleNow(), button) || '—';
-}
 function write() {
     const pad = inputMode().kind === 'pad';
-    for (const { weapon, key } of rows) key.textContent = pad ? padButton(weapon) : bound(ACTION[weapon]);
-    more.hidden = pad; moreKey.textContent = bound('keyList'); moreText.textContent = tr('all keys');
+    for (const { weapon, key } of rows) key.textContent = pad ? padButton(ACTION[weapon]) : boundKey(ACTION[weapon]);
+    more.hidden = pad; moreKey.textContent = boundKey('keyList'); moreText.textContent = tr('all keys');
 }
 onLanguage(write); onControlsChange(write); onLayoutMap(write); onInputModeChange(write);
 onSettingChange(key => { if (key === 'promptStyle') write(); });

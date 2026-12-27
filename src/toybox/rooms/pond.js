@@ -33,7 +33,7 @@ function lanterns(stage, { run }) {
     site.onLit = () => { heal(4); _playKillConfirm(); const n = 4 - left().length; if (n === 1) banner('It burns!', 'The ice round it is clear. And something large swims below'); else if (n < 4) banner(tr`Lantern ${n}/4`, ''); }; site.onStrike = () => site.say('strike', 'Something comes from below', 'Out of the blue ring: he bumps against the ice');
     return {
         step() {}, site, left, next, done: () => !left().length, count: () => `${4 - left().length}/4`, goal: () => { const l = next(); return l ? _v.set(l.x, F + 60, l.z) : null; },
-        note: () => { const l = next(); if (!l) return ''; const d = mine(l); return d > 240 ? 'To the next heap of snow. He glides on, so brake early' : rig.jet ? tr`Blow! Still ${Math.max(0, Math.round(100 * (l.thick - HEAP.thin) / (HEAP.h * 0.9 - HEAP.thin)))}% of the snow` : 'Turn your back to the heap, and blow'; },
+        note: () => { const l = next(); if (!l) return ''; const d = mine(l); return d > 240 ? 'Drive to the next heap of snow. Pufek glides on for a long way, so brake early.' : rig.jet ? tr`Keep blowing with [fire] until the lantern is free. Snow left: ${Math.max(0, Math.round(100 * (l.thick - HEAP.thin) / (HEAP.h * 0.9 - HEAP.thin)))}%.` : 'Turn your back to the heap and hold [fire]: Pufek blows backwards.'; },
         end() { rig.clear(); banner('Now one can see him', 'As long as a rowing boat, and he trails a line. But first there is a match'); },
     };
 }
@@ -50,7 +50,7 @@ function match(stage, { run }) {
     return {
         step(dt) { if (puck.on) { unstick(dt); long += dt; const n = GOALS.guards[site.goals], out = Math.min(n - 1, Math.floor(long / GOALS.tires)); if (site.flock.filter(o => o.plays).length > n - out) { site.guards(n - out); site.say('tired', 'One of them is out of breath', 'Plush is warm. The gap before the goal grows'); } } if (puck.on || site.goals >= GOALS.wanted) { pause = site.goals >= GOALS.wanted ? pause - dt : pause; return; } if ((pause -= dt) <= 0) { site.guards(GOALS.guards[site.goals]); long = lies = round = 0; puck.drop(); } },
         site, done: () => site.goals >= GOALS.wanted && pause < 80, count: () => `${site.goals}/${GOALS.wanted}`, goal: () => (puck.on ? _v.set(puck.x, F + 60, puck.z) : null),
-        note: () => (!puck.on ? 'The puck comes from above' : puck.x > 300 ? 'Your back to the goal, and blow: puck, penguins and all' : 'Push the puck with your bumper, or blow it before you'),
+        note: () => (!puck.on ? 'The puck comes from above' : puck.x > 300 ? 'Turn your back to the goal and hold [fire]: you blow the puck in, and the penguins with it.' : 'Get the puck into the goal. Push it with your bumper, or turn your back to it and blow with [fire].'),
         end() { site.joins(); for (const o of site.flock) o.cheers(200); rig.clear(); puck.gone(); puck.m.visible = false; banner('Well played', 'They are on your side now. And below somebody has had enough of the noise'); },
     };
 }

@@ -80,9 +80,9 @@ function bears(stage, tools) {
      let raid, bugle, units, heaps, t, sent, over;
     const begin = r => { raid = r; units = []; heaps = []; t = sent = 0; over = 0; raid.foes = () => units; bugle?.dispose(); bugle = call(raid, 0, 'The tin soldiers load faster now'); };
     const bear = (i, o) => { const u = spawnTeddy(raid, i, { path: roads[o.gate], ...o }); u.lane = o; u.look = i; units.push(u); return u; };
-    const fell = u => { const mesh = heap(), at = u.group.position.clone(); at.y = F + ground(at.x, at.z); mesh.position.copy(at); scene.add(mesh); const h = { at, mesh, k: 0, t: 0, done: false, back() { gone(h); bear(u.look, { ...u.lane, s: u.s, hp: 40 }); burst(at, 12, { color: [0.92, 0.88, 0.78], v: 46 }); if (!raid.told) { raid.told = true; banner('She has sewn him up again!', 'Get the MENDER with the needle first'); } } }; heaps.push(h); };
+    const fell = u => { const mesh = heap(), at = u.group.position.clone(); at.y = F + ground(at.x, at.z); mesh.position.copy(at); scene.add(mesh); const h = { at, mesh, k: 0, t: 0, done: false, back() { gone(h); bear(u.look, { ...u.lane, s: u.s, hp: 40 }); burst(at, 12, { color: [0.92, 0.88, 0.78], v: 46 }); if (!raid.told) { raid.told = true; banner('She has sewn him up again!', 'Shoot the MENDER with the needle first.'); } } }; heaps.push(h); };
     const gone = h => { h.done = true; scene.remove(h.mesh); }, menders = () => units.filter(u => u.hp > 0 && u.name === 'Mender'), close = () => menders().filter(u => u.group.position.distanceTo(plane.position) < 420), beating = () => units.filter(u => u.hp > 0 && u.there); // (at a gate)
-    return phase(stage, tools, () => ({ title: 'The tin gate has fallen', sub: 'The soldiers wind each other up and try again', begin,
+    return phase(stage, tools, () => ({ title: 'The tin gate has fallen', sub: 'The soldiers wind each other up and defend the gate once more. Help them again.', begin,
         step(dt, s) {
             t += s; bugle.step(dt); if (t > 16 && bugle.open) bugle.rest(); if (sent === 0 && !bugle.blown() && t < 9) return;
             if (sent && sent < WAVES.length && !alive(units).length) t = Math.max(t, WAVES[sent][0] - 1); // (nobody left: the next at once)
@@ -92,24 +92,24 @@ function bears(stage, tools) {
             if (sent === WAVES.length && !alive(units).length) over += s; else over = 0;
         },
         done: () => over > 0.6, units: () => { const m = close(); return m.length ? m : alive(units); }, goal: () => (bugle.open && !alive(units).length ? bugle.at : nearest(close()) ?? nearest(beating()) ?? foremost(units.filter(u => u.hp > 0 && u.name !== 'Mender')) ?? nearest(menders()) ?? bugle.at), fight: () => alive(units).length > 0,
-        note: () => (bugle.open && !alive(units).length ? 'Fly through the ring over the BUGLE: the camp will wake up' : beating().length && !close().length ? 'They are at the GATE: off with them' : menders().length ? 'The MENDER sews the fallen up again: get her first' : 'Teddies on the road: keep them off the gate'),
+        note: () => (bugle.open && !alive(units).length ? 'Fly through the ring over the BUGLE: it calls the soldiers, and the camp wakes up.' : beating().length && !close().length ? 'They are at the GATE already. Shoot them before they break it down.' : menders().length ? 'The MENDER sews the fallen up again. Shoot her first.' : 'Teddies come up the road. Shoot them before they get to the gate.'),
         end() { bugle?.dispose(); for (const h of heaps ?? []) if (!h.done) gone(h); clear(units ?? []); },
     }));
 }
 // --- 2: clothes moths on the banner --------------------------------------------------------------------------------------------
 function moths(stage, tools) {
     let raid, units, t, sent; const N = [5, 6], begin = r => { raid = r; units = []; t = sent = 0; raid.foes = () => units.filter(u => u.sat); };
-    return phase(stage, tools, () => ({ title: 'The banner is gone', sub: 'Eaten to the last thread. They hang up the spare one', begin, up: 0,
+    return phase(stage, tools, () => ({ title: 'The banner is gone', sub: 'The moths have eaten the banner to the last thread. The camp hangs up its spare one: guard this one better.', begin, up: 0,
         step(dt, s) { t += s; if (sent < 2 && t > [1, 13][sent]) { for (let i = 0; i < N[sent]; i++) units.push(spawnMoth(raid, i + sent * 5)); sent++; } },
         done: () => sent === 2 && !alive(units).length, units: () => alive(units), goal: () => nearest(alive(units)) ?? raid.banner.at, count: () => tr`banner: ${Math.ceil(current.hold)} %`,
-        note: () => (units.some(u => u.hp > 0 && u.sat) ? 'They are EATING the banner: shoot them, or fly past so close that they are blown off' : 'Clothes moths, straight for the banner on the mast'), end() { clear(units ?? []); },
+        note: () => (units.some(u => u.hp > 0 && u.sat) ? 'They are EATING the banner! Shoot them, or fly past so close that your wind blows them off.' : 'Clothes moths are flying at the banner on the mast. Shoot them on the way.'), end() { clear(units ?? []); },
     }));
 }
 // --- 3 and 6: a captain of the moth-eaten ---------------------------------------------------------------------------------------
 /** The fight itself, behind the hole he steps out of. */
 function fightOf(stage, tools, fight, kind) {
     const raid = current, { boss } = fight, comes = entrance(raid, boss, stage.camp), status = boss.status; foe = { unit: boss.unit, fight: boss.fight, kind }; boss.status = () => (comes.out ? status() : null);
-    return { ...fight, starts: STARTS[stage.camp], step(dt, s) { comes.step(s); if (!comes.out) return; fight.step(dt, s); boss.tick(dt); }, done: () => comes.out && fight.done(), fight: () => comes.out && fight.fight(), goal: () => (comes.out ? fight.goal() : raid.portals.rift.at), note: () => (comes.out ? fight.note() : 'Moths are eating a HOLE in the sky: keep your distance and see who comes out'), end() { fight.end(); comes.end(); say(stage, 1); } };
+    return { ...fight, starts: STARTS[stage.camp], step(dt, s) { comes.step(s); if (!comes.out) return; fight.step(dt, s); boss.tick(dt); }, done: () => comes.out && fight.done(), fight: () => comes.out && fight.fight(), goal: () => (comes.out ? fight.goal() : raid.portals.rift.at), note: () => (comes.out ? fight.note() : 'Moths are eating a HOLE in the sky. Keep your distance: somebody big will come out of it.'), end() { fight.end(); comes.end(); say(stage, 1); } };
 }
 const captain = (stage, tools) => there(stage, tools, () => { raidOf(tools.run).stand(); say(stage, 0); return fightOf(stage, tools, STAGES.boss({ boss: stage.captain }, tools), stage.captain.kind); });
 // --- 4: yarn spiders and the drummers -------------------------------------------------------------------------------------------
@@ -119,16 +119,16 @@ function spiders(stage, tools) {
     const WAVES = [[0, [[0, -10], [0, 10], [1, 0]]], [12, [[1, -10], [1, 10], [2, 0]]], [25, [[2, -10], [2, 10], [0, 0], [1, 0]]]], roads = CAMPS[1].roads.map((r, i) => [...r, GATES[1][i].on(0, -40).filter((_, k) => k !== 1)]); let raid, bongo, units, skins, t, sent, big, rest;
     const begin = r => { raid = r; units = []; skins = []; t = sent = rest = 0; raid.foes = () => units; bongo?.dispose(); bongo = call(raid, 1, 'The monkeys beat their cymbals to pieces'); big?.dispose(); big = bigDrum(raid, () => { rest = 9; for (const u of alive(units)) u.stun(5); banner('BOOM!', 'The spiders have forgotten which leg comes next'); }); big.arm(); };
     const free = () => raid.players.filter(d => !d.wrapped).length;
-    return phase(stage, tools, () => ({ title: 'Not a cymbal to be heard', sub: 'All wound in. They cut each other out, and begin again', begin, up: 22,
+    return phase(stage, tools, () => ({ title: 'Not a cymbal to be heard', sub: 'All the drummers are wound in yarn. They cut each other out and begin again: shoot the spiders sooner.', begin, up: 22,
         step(dt, s) {
             t += s; bongo.step(dt); if (t > 16 && bongo.open) bongo.rest(); big.step(dt); if (!big.armed && (rest -= s) <= 0) big.arm(); if (sent === 0 && !bongo.blown() && t < 9) return;
             while (sent < WAVES.length && t > WAVES[sent][0] + 1) { const lanes = WAVES[sent++][1]; lanes.forEach(([gate, side], i) => units.push(spawnSpider(raid, sent * 3 + i, { path: roads[gate], side }))); }
-            for (const d of raid.players) if (d.wrapped && !skins.some(u => u.of === d && u.hp > 0)) { const u = spawnCocoon(raid, d); skins.push(u); banner('A drummer is wound in!', 'Shoot the yarn off him'); }
+            for (const d of raid.players) if (d.wrapped && !skins.some(u => u.of === d && u.hp > 0)) { const u = spawnCocoon(raid, d); skins.push(u); banner('A drummer is wound in!', 'Shoot the yarn off him, and he will drum again.'); }
             for (const u of skins) if (u.hp <= 0 && !u.over) { u.over = true; u.of.wrapped = false; u.of.k = 0; playGlass(0.2); burst(u.of.at, 26, { color: [0.85, 0.3, 0.4], v: 90, s0: 3, s1: 7 }); }
             raid.hold = 100 * free() / raid.players.length;
         },
         done: () => sent === WAVES.length && !alive(units).length, units: () => [...alive(units), ...alive(skins)], fight: () => alive(units).length > 0, goal: () => (bongo.open && !alive(units).length ? bongo.at : nearest(alive(skins)) ?? nearest(alive(units)) ?? bongo.at), count: () => tr`drummers: ${free()}/${raid.players.length}`,
-        note: () => (bongo.open && !alive(units).length ? 'Through the ring over the little DRUM: call the monkeys' : alive(skins).length ? 'Shoot the YARN off the drummer who is wound in' : big.armed ? 'Yarn spiders! The GREAT DRUM on its tower makes them stagger: fly over it' : 'Yarn spiders are after the drummers: shoot them'),
+        note: () => (bongo.open && !alive(units).length ? 'Fly through the ring over the little DRUM: it calls the monkeys to the camp.' : alive(skins).length ? 'A drummer is wound in yarn. Shoot the YARN off him, and he will drum again.' : big.armed ? 'Yarn spiders are coming! Fly over the GREAT DRUM on its tower: its boom makes them stagger. Then shoot them.' : 'Yarn spiders are after the drummers. Shoot them before they wind them in.'),
         end() { bongo?.dispose(); big?.dispose(); clear([...units ?? [], ...skins ?? []]); },
     }));
 }
@@ -137,14 +137,14 @@ function giants(stage, tools) {
     const roads = CAMPS[1].roads, near = u => u.s > lengthOf(roads[u.gate]) - 250; let raid, units, t, sent, big, rest, t0; // (each of the three by a road of his own)
     const begin = r => { raid = r; units = []; t = sent = rest = 0; t0 = 0; raid.foes = () => units; big?.dispose(); big = bigDrum(raid, () => { rest = 11; for (const u of alive(units)) u.push?.(u.name === 'Patchwork giant' ? 105 : 160); banner('BOOM!', 'That has thrown them back down the road'); }); big.arm(); };
     const large = () => alive(units).filter(u => u.name === 'Patchwork giant');
-    return phase(stage, tools, () => ({ title: 'The gate is firewood', sub: 'The monkeys build it up again, faster this time', begin,
+    return phase(stage, tools, () => ({ title: 'The gate is firewood', sub: 'The gate has fallen. The monkeys build it up again: this time shoot the bears further from it.', begin,
         step(dt, s) {
             t += s; big.step(dt); if (!big.armed && (rest -= s) <= 0) big.arm();
             while (sent < 3 && t > [1, 13, 26][sent]) { units.push(Object.assign(spawnTeddy(raid, sent, { path: roads[sent], gate: sent, giant: true }), { gate: sent })); sent++; }
             for (const u of [...units]) if (u.hp <= 0 && !u.over) { u.over = true; if (u.name !== 'Patchwork giant') continue; const at = u.group.position.clone().setY(u.group.position.y + 70); burst(at, 40, { color: [0.92, 0.88, 0.78], v: 130, s0: 6, s1: 18 }); for (let i = 0; i < 3; i++) units.push(Object.assign(spawnTeddy(raid, t0++, { path: roads[u.gate], gate: u.gate, s: Math.max(0, u.s - 20 + i * 14), side: (i - 1) * 14, hp: 40, fall: at }), { gate: u.gate })); if (t0 < 4) banner('He was only stitched together', 'And now there are three of them'); }
         },
         done: () => sent === 3 && !alive(units).length, units: () => alive(units), up: 30, goal: () => { const g = large().find(near); return (g && big.armed ? big.at : null) ?? foremost(alive(units)) ?? V([GATES[1][0].x, 180, GATES[1][0].z]); },
-        note: () => (big.armed && alive(units).some(near) ? 'They are close: beat the GREAT DRUM on its tower, it throws them back' : large().length ? 'Three bears in one: bring the GIANT down on the road, far from the gate' : 'The small ones, quickly'), end() { big?.dispose(); clear(units ?? []); },
+        note: () => (big.armed && alive(units).some(near) ? 'They are close to the gate. Fly over the GREAT DRUM on its tower: the boom throws them back.' : large().length ? 'The GIANT is three bears in one. Shoot him down on the road, as far from the gate as you can.' : 'The giant has fallen apart into small bears. Shoot them quickly, before they get to the gate.'), end() { big?.dispose(); clear(units ?? []); },
     }));
 }
 // --- 7: coals on the roots ----------------------------------------------------------------------------------------------------------
@@ -156,7 +156,7 @@ function coals(stage, tools) {
         const fire = from => { const i = aim(), u = spawnCoal(raid, from, raid.fires[i].at, { land: () => raid.kindle(i) }); u.root = i; n++; units.push(u); }; scuttles = [1, 2].map(k => spawnScuttle(raid, CAMPS[2].roads[k][2], fire, 2 + 3 * (k - 1))); raid.foes = () => scuttles;
     };
     const left = () => alive(scuttles), burning = () => lit().reduce((a, b) => (a && a.at.distanceTo(plane.position) <= b.at.distanceTo(plane.position) ? a : b), null)?.at, over = q => q && q.clone().setY(q.y + 80);
-    return phase(stage, tools, () => ({ doors: [], title: 'The roots are burning', sub: 'The gnomes carry water all night. Once more', begin,
+    return phase(stage, tools, () => ({ doors: [], title: 'The roots are burning', sub: 'The roots have burnt. The gnomes carry water all night, and you try once more: put the fires out sooner.', begin,
         step(dt, s) {
             t += s; bell.step(dt); if (t > 14 && bell.open) bell.rest(); spring.step(dt); if (dew < 3 && !spring.armed && (rest -= s) <= 0) spring.arm();
             for (const u of units) if (u.spent && u.hp > 0) clear([u]); raid.hold = Math.max(0, raid.hold - lit().length * 0.6 * s);
@@ -165,7 +165,7 @@ function coals(stage, tools) {
         },
         done: () => !left().length && !lit().length && !alive(units).length, units: () => [...alive(units), ...left()], up: 24, fight: () => (lit().length < 3 && left().length > 0) || (!lit().length && alive(units).length > 0),
         goal: () => (bell.open && !n ? bell.at : lit().length && (lit().length > 2 || !left().length) ? (dew ? over(burning()) : at) : nearest(left()) ?? nearest(alive(units)) ?? at), count: () => tr`tree: ${Math.ceil(raid.hold)} % · dew ${dew}/3`,
-        note: () => (bell.open && !n ? 'Through the ring over the DEW BELL: wake the gnomes' : lit().length > 2 || (lit().length && !left().length) ? (dew ? tr`Low over the BURNING ROOTS: the dew falls by itself (${lit().length} on fire)` : 'Fetch DEW: fly through the ring over the spring') : left().length ? 'Now silence the COAL SCUTTLES, one on each side. Their coals can be shot in the air, too' : 'One more in the air'),
+        note: () => (bell.open && !n ? 'Fly through the ring over the DEW BELL: it wakes the gnomes.' : lit().length > 2 || (lit().length && !left().length) ? (dew ? tr`You carry dew. Fly low over the BURNING ROOTS, and it falls by itself. Roots on fire: ${lit().length}.` : 'The roots are burning. Fetch DEW to put them out: fly through the ring over the spring.') : left().length ? 'Now shoot the two COAL SCUTTLES, one on each side: they throw burning coals at the roots. You can shoot the coals in the air, too.' : 'One more dragon is in the air. Shoot the jars off it.'),
         end() { bell?.dispose(); spring?.dispose(); clear([...units ?? [], ...scuttles ?? []]); for (const f of raid?.fires ?? []) f.lit = false; },
     }));
 }
@@ -174,7 +174,7 @@ function wyrms(stage, tools) {
     let raid, units, jars; const begin = r => { raid = r; jars = 0; units = [0, 1].map(i => spawnWyrm(raid, i, () => { jars++; raid.glow(jars); if (jars === 3) banner('Half of them are free', 'They fly up to the crown and wait'); })); raid.foes = () => []; };
     const parts = () => units.flatMap(u => (u.hp > 0 ? (u.left() ? u.jars.filter(j => j.alive).map(j => j.unit) : [u]) : []));
     return phase(stage, tools, () => ({ doors: [], title: '', sub: '', begin, up: 0, step() {}, done: () => !alive(units).length, units: parts, goal: () => nearest(parts()), count: () => tr`fireflies: ${jars}/6`,
-        note: () => (jars < 6 ? 'Every shot goes through the wire. Shoot the JARS off its hangers' : 'Nothing left to hold it together: shoot the WYRMS themselves'), end() { for (const u of units) clear([...u.jars.map(j => j.unit), u]); raid.glow(6); } }));
+        note: () => (jars < 6 ? 'The dragons are of wire, and every shot goes through. Shoot the JARS off the hangers, to free the fireflies.' : 'The jars are gone, and nothing holds them together. Now shoot the DRAGONS themselves.'), end() { for (const u of units) clear([...u.jars.map(j => j.unit), u]); raid.glow(6); } }));
 }
 
 export default {

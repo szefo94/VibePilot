@@ -53,13 +53,13 @@ export const WHITEBELL = {
     starts: [[0, 150, 430, Math.PI], [-650, 210, 180, 2.2], [650, 220, -60, -1.9]].map(([x, y, z, a]) => [x, F + y, z, a]),
     caps: { soft: 360, last: 480 }, // a beast is slower than the jet
     stages: [
-        { kind: 'beacons', points: 25, target: 65, why: 'They are calling for help. Fire does not put out fire, but the beat of your wings does: fly through the flames' },
+        { kind: 'beacons', points: 25, target: 65, why: 'The city calls for help with burning beacons. Fire does not put out fire, but the beat of your wings does: fly through the flames.' },
         { extra: [
-            { id: 'drums', kind: 'drums', points: 25, target: 40, step: 'Wake the war drums', why: 'The drummers have dozed off, and the ram is pulled to their beat' },
-            { id: 'banners', kind: 'banners', points: 25, target: 55, step: 'Eat the white banners away', why: 'As long as they fly, the men at the trebuchets do not tire' },
+            { id: 'drums', kind: 'drums', points: 25, target: 40, step: 'Wake the war drums', why: 'The drummers have dozed off, and the ram is pulled to their beat. Wake them: fly low over their drums, or shoot at them.' },
+            { id: 'banners', kind: 'banners', points: 25, target: 55, step: 'Eat the white banners away', why: 'As long as the white banners fly, the men at the trebuchets do not tire. Shoot acid at all four.' },
         ] },
-        { kind: 'ram', points: 35, target: 80, why: 'Two trolls, one tree trunk. See that they get there: without the ram the assault is over' },
-        { kind: 'boss', points: 40, target: 120, why: 'He built the city, and he still stands on the top of it. The alarm bell has woken him', boss: { kind: 'king', wait: { at: [KING.at[0], F + KING.at[1], KING.at[2]], r: 26, h: 134 } } },
+        { kind: 'ram', points: 35, target: 80, why: 'Two trolls pull the ram to the gate. Shoot whoever attacks them on the way: without the ram the assault is over.' },
+        { kind: 'boss', points: 40, target: 120, why: 'The First King built the city, and his statue still stands on the top of it. The alarm bell has woken him: put out the lamps that feed him.', boss: { kind: 'king', wait: { at: [KING.at[0], F + KING.at[1], KING.at[2]], r: 26, h: 134 } } },
     ],
     fightFrom: 230,
     toys: [[-250, 40, 520], [46, 234, -356], [0, 50, -764]].map(([x, y, z]) => [x, F + y, z]),

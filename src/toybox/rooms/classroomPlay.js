@@ -106,9 +106,9 @@ export function spawnGlobe(room) {
         } });
     const lost = plates.map(() => false);
     const fight = phases(() => unit.hp, [
-        { note: () => tr`Crack the crust: ${left()} of ${n} plates left`, done: () => !left(), aim: () => (nearest(plates)?.at ?? group.position) },
-        { title: 'The mantle', sub: 'One slot leads in. It turns, then stands for a while: shoot into it', floor: LEFT, open: faces, enter() { createExplosion(group.position, 1.1); caps.visible = false; caps.userData.noHit = true; invalidateShape(group); beat = 0; wait = 90; playBossRoar(); }, note: () => (faces() ? 'THE SLOT — FIRE!' : 'Wait for the slot, or fly round to it'), aim: () => group.position },
-        { title: 'It gapes!', sub: 'Shots do nothing now: fly into the core while it is open', floor: 0, open: () => struck, enter() { beat = 0; group.userData.through = true; group.traverse(o => { o.userData.noHit = true; }); invalidateShape(group); playBossRoar(); }, note: () => (target.armed ? 'FLY INTO THE CORE!' : 'Closed: turn round for the next run'), trigger: () => (target.armed ? target : null), aim: () => group.position },
+        { note: () => tr`Shoot at the crust of the Globe until all its plates are gone (${left()} of ${n} left).`, done: () => !left(), aim: () => (nearest(plates)?.at ?? group.position) },
+        { title: 'The mantle', sub: 'There is only one slot in the mantle of the Globe. It turns, then stands still for a while: shoot into it then.', floor: LEFT, open: faces, enter() { createExplosion(group.position, 1.1); caps.visible = false; caps.userData.noHit = true; invalidateShape(group); beat = 0; wait = 90; playBossRoar(); }, note: () => (faces() ? 'THE SLOT — FIRE!' : 'The slot is on the other side. Wait until it comes round, or fly round to it.'), aim: () => group.position },
+        { title: 'It gapes!', sub: 'Shots do nothing to the core. Fly into it yourself while it is open.', floor: 0, open: () => struck, enter() { beat = 0; group.userData.through = true; group.traverse(o => { o.userData.noHit = true; }); invalidateShape(group); playBossRoar(); }, note: () => (target.armed ? 'FLY INTO THE CORE!' : 'The core is closed. Turn round and fly at it again when it opens.'), trigger: () => (target.armed ? target : null), aim: () => group.position },
     ]);
     return { unit, fight, body: unit, plates, open: () => target.armed, faces,
         tick(dt) {

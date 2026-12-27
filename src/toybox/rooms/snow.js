@@ -31,11 +31,11 @@ function dig(stage, { run }) {
     const far = () => Math.hypot(rig.t.x - GRITTER.x, rig.t.z - GRITTER.z);
     return {
         step() {
-            if (!gritter.free && gritter.share() <= FREE) { gritter.out(); _playKillConfirm(); heal(10); banner('Salty is free!', 'She follows you, and grits whatever you clear. To the salt store with her'); }
+            if (!gritter.free && gritter.share() <= FREE) { gritter.out(); _playKillConfirm(); heal(10); banner('Salty is free!', 'Salty follows you and grits whatever you clear. Clear a way to the salt store for her.'); }
             if (gritter.free && !here && estate.atSalt()) { here = true; _playSnow('meep'); _playSnow('grit'); }
         },
         estate, done: () => here, count: () => (gritter.free ? tr`roundabout ${pct(estate.onRing())}%` : tr`${shares(gritter.share())}% · roundabout ${pct(estate.onRing())}%`), goal: () => (gritter.free ? _v.set(SALT.x, F + 90, SALT.z) : _v.set(GRITTER.x, F + 80, GRITTER.z)),
-        note: () => (!rig.down ? 'Blade down!' : !gritter.free ? (far() < 210 ? 'Round her, and throw the snow outwards' : 'Dig your way through to Salty. The arrows set the blade') : gritter.slow ? 'Salty is stuck in deep snow: clear her way once more' : 'Clear a way to the salt store. Not onto the roundabout!'),
+        note: () => (!rig.down ? 'The blade is up. Press [fire] to lower it.' : !gritter.free ? (far() < 210 ? 'Drive round Salty with the blade down, and throw the snow outwards. The arrows set the blade.' : 'Salty is stuck in the snow. Clear the way to her. The arrows set to which side the snow goes.') : gritter.slow ? 'Salty is stuck in deep snow again. Drive back and clear the way in front of her once more.' : 'Clear a way for Salty to the salt store. Do not push the snow onto the roundabout!'),
         end() { gritter.out(); rig.clear(); },
     };
 }
@@ -45,7 +45,7 @@ function snowballs(stage, { run }) {
     horn(estate); for (const m of men) { m.awake = true; rig.blocks.push(m.block); }
     return {
         step() { if (out() > said) { said = out(); _playKillConfirm(); heal(6); const last = men.filter(m => m.out).at(-1); banner(tr`Snowman ${said}/5`, last.out === 'buried' ? 'Up to the hat. He takes it well' : 'Nothing left to throw. He takes it well'); } },
-        estate, left, close, done: () => out() === 5, count: () => `${out()}/5`, goal: () => close()?.at ?? null, note: () => { const m = close(); return m && Math.hypot(m.x - rig.t.x, m.z - rig.t.z) < 190 ? tr`Bury him up to the hat: ${pct(m.nearly())}%` : 'Out of the red rings! The snowmen want to be buried, or to have no snow left'; },
+        estate, left, close, done: () => out() === 5, count: () => `${out()}/5`, goal: () => close()?.at ?? null, note: () => { const m = close(); return m && Math.hypot(m.x - rig.t.x, m.z - rig.t.z) < 190 ? tr`Push snow onto the snowman with the blade, up to his hat: ${pct(m.nearly())}%.` : 'Drive out of the red rings, snowballs land there. Bury each snowman, or clear away all the snow round him.'; },
         end() { for (const m of men) { m.awake = false; if (!m.out) m.yields('starved'); } rig.clear(); },
     };
 }

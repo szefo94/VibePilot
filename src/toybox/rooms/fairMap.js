@@ -71,15 +71,15 @@ export const FAIR = {
     starts: [[0, 280, 470, Math.PI], [-640, 300, 60, 1.9], [560, 320, 20, -1.9], [120, 380, -200, 0]].map(([x, y, z, a]) => [x, F + y, z, a]),
     stages: [
         { from: [
-            { id: 'balloons', step: 'Catch the runaway balloons', kind: 'balloons', points: 24, target: 65, why: 'Mass ends soon, and the balloons have got away! Take each to the stall of its colour. They pull you up' },
-            { id: 'gallery', step: 'Win at the shooting gallery', kind: 'gallery', points: 24, target: 45, why: 'First prize: three fuses for the merry-go-round. The tin ducks do not stand still' },
+            { id: 'balloons', step: 'Catch the runaway balloons', kind: 'balloons', points: 24, target: 65, why: 'Mass ends soon, and the balloons have got away! Catch them by their strings and take each to the stall of its own colour. Mind that they pull you up.' },
+            { id: 'gallery', step: 'Win at the shooting gallery', kind: 'gallery', points: 24, target: 45, why: 'First prize in the shooting gallery: three fuses for the merry-go-round. Shoot the tin ducks, which do not stand still.' },
         ] },
-        { kind: 'merry', step: 'Start the merry-go-round', points: 24, target: 55, why: 'Three fuses lie on the raffle stall. Drop them into the sockets on its roof: with each it turns faster' },
+        { kind: 'merry', step: 'Start the merry-go-round', points: 24, target: 55, why: 'Three fuses lie on the counter of the raffle. Carry them on the rope to the merry-go-round and lower each onto a gold ring on its roof. With each it turns faster.' },
         { from: [
-            { id: 'fire', step: 'Save the candy floss stall', kind: 'fire', points: 22, target: 40, why: 'The merry-go-round draws too much power, and the stall is on fire! Fetch the hose from the fire engine' },
-            { id: 'floss', step: 'Wind up the candy floss', kind: 'floss', points: 22, target: 55, why: 'With so much power the machine spins like mad. Circle round it with the stick and wind the floss up' },
+            { id: 'fire', step: 'Save the candy floss stall', kind: 'fire', points: 22, target: 40, why: 'The merry-go-round draws too much power, and the candy floss stall is on fire! Fetch the hose from the fire engine and put the flames out.' },
+            { id: 'floss', step: 'Wind up the candy floss', kind: 'floss', points: 22, target: 55, why: 'With so much power the machine spins like mad. Hang the stick beside the bowl and circle round it, until the floss is wound up. Then put it on the stand.' },
         ] },
-        { kind: 'boss', step: 'Tame the Devil\'s Wheel', points: 35, target: 70, why: 'All that power has woken the big wheel, and it will not stop. First take its gondolas away', boss: { kind: 'wheel' } },
+        { kind: 'boss', step: 'Tame the Devil\'s Wheel', points: 35, target: 70, why: 'All that power has woken the big wheel, and it will not stop. Hook its golden gondolas by the red rings, pull them off, and drop them anywhere.', boss: { kind: 'wheel' } },
     ],
     toys: [[WHEEL.x, 60, WHEEL.z], [-560, 100, 250], [-770, 60, -640]].map(([x, y, z]) => [x, F + y, z]), // under the wheel, in the toy stall, behind the lime tree
 };

@@ -53,10 +53,10 @@ export const WORKSHOP = {
     sky: { fogDensity: 0.0001, horizon: 0xe8d9bc, background: 0xe8d9bc, light: { ambient: 0.2, hemi: [0xffefd2, 0x7a6248, 0.5], sun: [0xffd9a0, 0.95], sunDir: [-0.62, 0.62, 0.2] } },
     starts: [[-150, 400, -480, 0.3], [-560, 440, 420, 2.2], [420, 440, 430, -2]].map(([x, y, z, a]) => [x, F + y, z, a]),
     stages: [
-        { kind: 'charge', points: 20, target: 45, why: 'The crane needs its battery, and the battery needs power: shoot the big switch' },
+        { kind: 'charge', points: 20, target: 45, why: 'The crane needs its battery, and the battery needs power. Shoot the big switch on the wall, and then guard the battery while it charges.' },
         { extra: POOLS.workshop },
-        { kind: 'convoy', points: 40, target: 70, why: 'All three points are set wrong. Shoot each signal before the train gets there' },
-        { kind: 'boss', points: 40, target: 100, why: 'Its shell is steel. The battery at its foot is not', boss: { kind: 'drill', wait: { at: [-130, F + 251, 525], ry: Math.PI / 2, r: 45, h: 200, to: [A, F + RAIL, 0], turn: Math.PI, hop: 130 } } },
+        { kind: 'convoy', points: 40, target: 70, why: 'A train brings the battery to the crane, but all three points are set wrong. Shoot each red signal before the train gets there.' },
+        { kind: 'boss', points: 40, target: 100, why: 'The robot\'s shell is steel, and shots bounce off. The red battery at its foot is not: shoot it.', boss: { kind: 'drill', wait: { at: [-130, F + 251, 525], ry: Math.PI / 2, r: 45, h: 200, to: [A, F + RAIL, 0], turn: Math.PI, hop: 130 } } },
     ],
     fightFrom: 300, // the scripted pilot of the tests keeps above the table: what it hunts is on it
     toys: [[0, 60, 60], [668, 440, -30], [-640, 260, -350]].map(([x, y, z]) => [x, F + y, z]),

@@ -31,14 +31,14 @@ function bathOf(run) {
 
 function taps(stage, { run }) {
     const { bath } = bathOf(run), wheels = BATH.wheels.map((z, i) => trigger({ at: V(BATH.tap[0], BATH.tap[1] + 62, z), r: 34, by: 'shot', label: i ? 'cold' : 'hot', onSet() {
-        bath.open(i === 0); banner(i ? 'Cold water' : 'Hot water', bath.taps[0] && bath.taps[1] ? 'The tub is filling: here they come' : i ? 'Now the red wheel' : 'Now the blue wheel');
+        bath.open(i === 0); banner(i ? 'Cold water' : 'Hot water', bath.taps[0] && bath.taps[1] ? 'The tub is filling: here they come' : i ? 'Now shoot at the red wheel of the tap.' : 'Now shoot at the blue wheel of the tap.');
     } })), targets = wheels.map(asTarget), left = () => wheels.filter(w => w.armed);
     for (const w of wheels) w.arm();
     return {
         step(dt) { for (const w of wheels) w.step(dt); }, units: () => targets, fight: () => true,
         done: () => bath.afloat && !left().length, count: () => `${bath.taps[0] + bath.taps[1]}/2`,
         goal: () => left().sort((a, b) => a.at.distanceToSquared(plane.position) - b.at.distanceToSquared(plane.position))[0]?.at ?? null,
-        note: () => (left().length ? 'Turned over, their keels are armour: shoot the wheels of the tap' : 'The water lifts them…'),
+        note: () => (left().length ? 'The ships lie on the dry bottom, and their keels stop shots. Shoot at the wheels of the taps to fill the tub.' : 'The water lifts them…'),
         end() { for (const w of wheels) w.dispose(); },
     };
 }
@@ -57,7 +57,7 @@ function fleet(stage, { run }) {
         units: () => [...bare(), ...(bare().length < 2 || lever.armed && !bare().length ? [pull] : [])], up: 26, fight: () => true,
         done: () => !alive().length, count: () => `${boats.length - alive().length}/${boats.length}`,
         goal() { const near = bare().map(u => u.group.position).sort((a, b) => a.distanceToSquared(plane.position) - b.distanceToSquared(plane.position))[0]; return near ? near.clone().setY(near.y + 26) : lever.armed ? lever.at : null; },
-        note: () => (bath.rinsing ? 'The shower is on: sink them while they are bare' : bare().length ? 'Foam swallows bullets. Missiles and bombs blow it off' : 'All in the foam: shoot the red shower lever'),
+        note: () => (bath.rinsing ? 'The shower has rinsed the foam off. Shoot at the ships now, before they hide again.' : bare().length ? 'Foam protects the ships from bullets. Blow it off with missiles or bombs, or turn the shower on.' : 'All the ships have hidden in the foam. Shoot at the red shower lever to rinse it off.'),
         end() { boats.tidy(); lever.dispose(); },
     };
 }

@@ -36,8 +36,8 @@ export const CLASSROOM = {
     starts: [[0, 400, 60, Math.PI], [-470, 440, 330, 2.4], [470, 440, 300, -2.4]].map(([x, y, z, a]) => [x, F + y, z, a]),
     stages: [
         { extra: POOLS.classroom },
-        { kind: 'race', points: 45, target: 115, why: 'The bell starts it: two laps through the hoops. Your time says how thick the globe\'s crust is' },
-        { from: [{ id: 'globe', kind: 'boss', points: 55, target: 115, why: 'Crust, mantle, core: from the outside in', boss: { kind: 'globe' } }, ALT.classroom.stapler] },
+        { kind: 'race', points: 45, target: 115, why: 'Ring the bell and fly two laps through the hoops. The faster you are, the thinner the crust of the Globe will be later on.' },
+        { from: [{ id: 'globe', kind: 'boss', points: 55, target: 115, why: 'The Globe has come alive. Shoot at the plates of its crust first, to get through to its core.', boss: { kind: 'globe' } }, ALT.classroom.stapler] },
     ],
     fightFrom: 280, // the scripted pilot of the tests keeps to the upper half of the room
     toys: [[-315, 80, 40], [-560, 420, -200], [500, 60, 380]].map(([x, y, z]) => [x, F + y, z]),

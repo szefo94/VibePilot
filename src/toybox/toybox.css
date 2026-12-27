@@ -19,7 +19,7 @@ body.reduced-motion .tb-stars.lost { animation: none; }
 .tb-bar div { height: 100%; background: #7fe08a; transform-origin: left; }
 .tb-bar div.late { background: #ff9a4a; }
 .tb-bar div.sure { background: rgba(255, 255, 255, 0.3); }
-.tb-note { font-size: 12px; color: #ffe2a0; margin-top: 3px; }
+.tb-note { font-size: 14px; line-height: 1.3; text-shadow: 0 1px 3px #000, 0 0 6px #000; color: #ffe2a0; margin: 3px auto 0; max-width: 480px; text-wrap: balance; } /* a whole sentence or two (lang/pl*.js) */
 .tb-note:empty { display: none; }
 
 #toybox-pointer { position: fixed; left: 0; top: 0; z-index: 90; pointer-events: none; color: #ffd23a; font: 12px 'Share Tech Mono', 'Courier New', monospace; text-shadow: 0 1px 2px #000; will-change: transform; }
@@ -33,10 +33,14 @@ body.reduced-motion .tb-stars.lost { animation: none; }
 #toybox-banner { position: fixed; top: 25%; left: 50%; transform: translate(-50%, 8px); z-index: 120; text-align: center; pointer-events: none; opacity: 0; transition: opacity 0.35s, transform 0.35s; color: #fff6df; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8); }
 #toybox-banner.on { opacity: 1; transform: translate(-50%, 0); }
 #toybox-banner .tb-big { font: 900 clamp(20px, 3.4vw, 40px) 'Orbitron', 'Share Tech Mono', sans-serif; color: #ffd23a; white-space: nowrap; }
-#toybox-banner .tb-sub { font: 16px 'Share Tech Mono', 'Courier New', monospace; margin-top: 4px; }
+#toybox-banner .tb-sub { font: 17px/1.35 'Share Tech Mono', 'Courier New', monospace; margin: 4px auto 0; width: max-content; max-width: min(500px, 86vw); text-wrap: balance; }
+#toybox-banner .tb-sub:not(:empty) { padding: 4px 14px 6px; border-radius: 10px; background: rgba(20, 16, 12, 0.55); } /* two or three lines have to be read over a busy room */
+body.touch.boss-up #toybox-banner { top: max(25%, calc(var(--tb-strip, 60px) + 58px)); } /* not across the boss's bar */
+body.touch #toybox-banner .tb-sub { font-size: 14px; max-width: min(480px, 46vw); } /* clear of the buttons */
+body.touch:has(#quest-comms:not([hidden])) #toybox-banner .tb-sub { display: none; } /* a talking head has that place on a phone; the strip says what to do */
 
 /* The boss's own bar goes under the strip; the combo meter has no place in a mission scored by time */
-#boss-frame { top: calc(max(8px, env(safe-area-inset-top)) + 84px); width: min(480px, 52vw); }
+#boss-frame { top: calc(max(8px, env(safe-area-inset-top)) + var(--tb-strip, 76px) + 8px); /* right under the strip, however long the note is (hud.js) */ width: min(480px, 52vw); }
 #combo-meter { display: none; }
 /* No levels, no score, no bases, no flares (but a craft may have a cry), no napalm: their readouts go too */
 #target-info, #score-display, #level-display, #xp-display, .ammo-row:has(#flare-bar):not(.own), .ammo-row:has(#napalm-bar):not(.own) { display: none; }
@@ -72,8 +76,8 @@ body.touch #toybox-hud { top: max(4px, env(safe-area-inset-top)); min-width: 200
 body.touch #toybox-hud .tb-stars i { font-size: 15px; }
 body.touch #toybox-hud .tb-clock { font-size: 14px; }
 body.touch #toybox-hud .tb-left { font-size: 10px; }
-body.touch #toybox-hud .tb-note { font-size: 10px; margin-top: 1px; }
-body.touch #boss-frame { top: calc(max(4px, env(safe-area-inset-top)) + 64px); width: min(300px, 38vw); padding: 2px 8px 4px; }
+body.touch #toybox-hud .tb-note { font-size: 12px; line-height: 1.2; margin-top: 1px; }
+body.touch #boss-frame { top: calc(max(4px, env(safe-area-inset-top)) + var(--tb-strip, 60px) + 4px); width: min(300px, 38vw); padding: 2px 8px 4px; }
 body.touch #boss-frame .bf-foot, body.touch #boss-frame .bf-title { display: none; }
 body.touch #boss-frame .bf-name { font-size: 12px; flex: 1; text-align: left; }
 body.touch #boss-frame .bf-bar { height: 8px; margin-top: 2px; }
@@ -86,6 +90,7 @@ body.touch #first-flight-hint { top: 130px; }
     font: 17px 'Share Tech Mono', 'Courier New', monospace; color: #ffe2a0; background: radial-gradient(circle, rgba(40, 8, 4, 0.72), rgba(10, 2, 2, 0.97)); animation: tb-dark 1s; }
 #toybox-lost[hidden] { display: none; }
 #toybox-lost .tb-big { font-size: clamp(26px, 6vw, 54px); color: #ff6a4a; text-shadow: 0 2px 12px #000; }
+#toybox-lost .tb-sub { max-width: min(640px, 86vw); line-height: 1.4; text-wrap: balance; }
 #toybox-lost .tb-again { margin-top: 14px; color: #fff6df; opacity: 0.85; }
 @keyframes tb-dark { from { opacity: 0; } }
 /* A phone: the line at the top keeps clear of the four buttons in the corner (.tc-system), on both sides since it is centred */
@@ -93,7 +98,7 @@ body.touch #first-flight-hint { top: 130px; }
 
 /* The stars, the clock and the toys switched off (ui/screenParts.js): the task alone, until a star is about to go */
 body.hud-no-stars #toybox-hud:not(.urgent) :is(.tb-row, .tb-keep) { display: none; }
-body.hud-no-stars:not(.skin) #toybox-hud:not(.urgent) { min-width: 0; background: rgba(38, 24, 12, 0.3); border-color: transparent; }
+body.hud-no-stars:not(.skin) #toybox-hud:not(.urgent) { min-width: 0; background: rgba(38, 24, 12, 0.55); border-color: transparent; }
 body.hud-no-health:not(.hp-matters) #player-stats { display: none; } /* the score has no place here: without the health the box is empty */
 
 /* The model railway's plan of the line (rooms/railPlan.js) */

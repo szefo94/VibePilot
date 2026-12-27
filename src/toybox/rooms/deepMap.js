@@ -28,9 +28,9 @@ export const DEEP = Object.freeze({
 });
 const [wx, wz] = DEEP.wreck;
 
-const shy = { id: 'shy', kind: 'shy', points: 25, target: 60, step: 'Light up the shy fish', why: 'They have forgotten how to glow. Keep your lamp on each of them for a moment' };
-const pearl = { id: 'pearl', kind: 'pearl', points: 25, target: 50, step: 'Give the clam its pearl back', why: 'It snaps at everybody, and no wonder. The pearl has rolled off to the wreck' };
-const post = { id: 'post', kind: 'seek', what: 'bottle', points: 25, target: 60, step: 'Collect the bottle post', why: 'Three letters that never got anywhere. Listen: warmer means nearer', at: up(DEEP.bottles) };
+const shy = { id: 'shy', kind: 'shy', points: 25, target: 60, step: 'Light up the shy fish', why: 'The fish have forgotten how to glow. Turn your lamp on each of them and hold it there for a moment.' };
+const pearl = { id: 'pearl', kind: 'pearl', points: 25, target: 50, step: 'Give the clam its pearl back', why: 'The clam snaps at everybody because it has lost its pearl. Find the pearl by the wreck and put it back into the clam.' };
+const post = { id: 'post', kind: 'seek', what: 'bottle', points: 25, target: 60, step: 'Collect the bottle post', why: 'Three lost letters lie on the bottom. Look for them: "warmer" means that you are getting nearer.', at: up(DEEP.bottles) };
 export const DEEP_MAP = {
     vehicle: 'sub',
     arena: {
@@ -44,11 +44,11 @@ export const DEEP_MAP = {
     sky: { fogDensity: 0.0052, horizon: 0x05202b, background: 0x05202b, light: { ambient: 0.3, hemi: [0x5f9fb8, 0x1a3a48, 0.8], sun: [0x8fd0e0, 0.35], sunDir: [0.1, 0.95, 0.2] } },
     starts: up([[0, 190, 380, Math.PI], [-330, 210, 60, -2.2], [330, 220, -60, -0.6], [-60, 260, -120, 0]]),
     stages: [
-        { kind: 'home', points: 35, target: 110, why: 'Three toys have sunk down here and are afraid. Ping, listen, and bring them to the diving bell' },
+        { kind: 'home', points: 35, target: 110, why: 'Three frightened toys have sunk to the bottom. Find them with the sonar and bring each to the diving bell.' },
         { extra: [shy, pearl, post] },
-        { kind: 'wreck', points: 25, target: 45, why: 'The old swan has a searchlight. Cut the weed off its paddle wheel and set it turning' },
-        { from: [{ id: 'lantern', kind: 'boss', points: 40, target: 80, why: 'Not every light in the dark is a friend', boss: { kind: 'lantern' } },
-            { id: 'glove', step: 'Untie Professor Glove', kind: 'boss', points: 40, target: 80, why: 'Something with five fingers has taken a liking to the light', boss: { kind: 'glove' } }] },
+        { kind: 'wreck', points: 25, target: 45, why: 'The old swan has a searchlight, but weed is blocking it. Shoot the weed off the paddle wheel, then swim through the wheel to turn it.' },
+        { from: [{ id: 'lantern', kind: 'boss', points: 40, target: 80, why: 'Madame Lantern lures her prey with little lights. Use the sonar to see which light is hers, and shoot at it.', boss: { kind: 'lantern' } },
+            { id: 'glove', step: 'Untie Professor Glove', kind: 'boss', points: 40, target: 80, why: 'Professor Glove has come for your light. Shoot at his glowing fingertips.', boss: { kind: 'glove' } }] },
     ],
     fightFrom: 200,
     toys: up([[-250, 40, -560], [700, 50, -330], [0, 330, 600]]),

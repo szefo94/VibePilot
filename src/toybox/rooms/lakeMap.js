@@ -38,10 +38,10 @@ export const LAKE_MAP = {
     sky: { dome: true, fogDensity: 0.00026, horizon: 0xcfe3e6, background: 0xcfe3e6, light: { fogDensity: 0.00026, zenith: 0x4f93c4, horizon: 0xcfe3e6, haze: 0xe9e2c8, mountain: 0x54786a, cloud: 0xffffff, clouds: 0.55, stars: 0, disc: 0xfff4d0, glow: 0xffd9a0, ambient: 0.3, hemi: [0xdff0f6, 0x5a6f52, 0.75], sun: [0xffedc8, 1.15], sunDir: [0.5, 0.42, -0.5] } },
     starts: [[0, 560, 420, Math.PI], [-560, 560, 100, 1.4], [560, 560, 60, -1.4]].map(([x, y, z, a]) => [x, F + y, z, a]),
     stages: [
-        { kind: 'salvage', vehicle: 'sub', points: 30, target: 100, starts: [[0, 200, -120, 0], [-120, 200, 330, -1.9], [330, 200, 330, 0.4]].map(([x, y, z, a]) => [x, F + y, z, a]), why: 'Grandpa\'s toy seaplane has lost three parts in the lake. Bring them to the landing net' },
+        { kind: 'salvage', vehicle: 'sub', points: 30, target: 100, starts: [[0, 200, -120, 0], [-120, 200, 330, -1.9], [330, 200, 330, 0.4]].map(([x, y, z, a]) => [x, F + y, z, a]), why: 'Grandpa\'s toy seaplane has lost three parts in the lake. Find them with the sonar, and bring them one by one to the landing net under the jetty.' },
         { extra: POOLS.lake },
-        { kind: 'tow', vehicle: 'boat', points: 30, target: 55, starts: [[260, WATER, -400, 0.4], [40, WATER, 60, 0], [-380, WATER, 260, 2]].map(([x, y, z, a]) => [x, F + y, z, a]), why: 'It is whole again. Tow its raft out to where there is room to take off' },
-        { kind: 'boss', vehicle: null, points: 40, target: 75, why: 'Something on grandpa\'s line has woken up', boss: { kind: 'wobbler' } },
+        { kind: 'tow', vehicle: 'boat', points: 30, target: 55, starts: [[260, WATER, -400, 0.4], [40, WATER, 60, 0], [-380, WATER, 260, 2]].map(([x, y, z, a]) => [x, F + y, z, a]), why: 'The seaplane is whole again, but it needs room to take off. Take the rope of its raft and tow it from buoy to buoy to the open water.' },
+        { kind: 'boss', vehicle: null, points: 40, target: 75, why: 'The wobbler on grandpa\'s line has woken up. Under water nothing reaches it, so shoot off its hooks when it leaps.', boss: { kind: 'wobbler' } },
     ],
     fightFrom: 430,
     toys: [[300, 24, -30], [LAKE.rowboat[0] + 92, 338, LAKE.rowboat[1] + 10], [0, 440, -800]].map(([x, y, z]) => [x, F + y, z]),

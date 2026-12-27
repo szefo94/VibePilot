@@ -30,7 +30,7 @@ function ditch(stage, { run }) {
     return {
         step() { if (!said && site.softs() > 0) { said = true; _playKillConfirm(); heal(6); banner('The water is there!', 'The plaster drinks it, and turns dark and soft'); } },
         site, done: () => site.softs() >= SOFT, count: () => tr`${site.softs()}/${SOFT} soft`, goal: () => { const p = site.next(); return p ? _v.set(p.x, F + 40, p.z) : _v.set(BLOCK.x, F + 120, BLOCK.z); },
-        note: () => (site.next() ? (rig.load > 0 ? 'Tip the earth out beside the string, not into the ditch' : site.next().s < 60 ? 'Open the puddle: dig where the red flags are' : 'A red flag: there the ditch is still too shallow for the water') : 'The ditch is deep enough all the way. Let it run'),
+        note: () => (site.next() ? (rig.load > 0 ? 'Do not put the earth back into the ditch. Turn the arm and tip it out beside the string with [fire].' : site.next().s < 60 ? 'The ditch is ready. Now open the puddle: dig with [fire] where the red flags stand.' : 'Dig with [fire] where the red flags stand: there the ditch is still too shallow for the water.') : 'The ditch is deep enough all the way. Wait until the water has run through it.'),
         end() { rig.clear(); },
     };
 }
@@ -40,7 +40,7 @@ function funnels(stage, { run }) {
     return {
         step() { for (const o of lions) if (!o.out && o.nearly() >= 1) o.leaves(); if (site.outs() > said) { said = site.outs(); _playKillConfirm(); heal(6); banner(tr`Funnel ${said}/3 is full`, ['He leaves in a huff. The bone stays', 'The second one goes, too. With his nose in the air', 'And the last. All three bones are there'][said - 1]); } },
         site, left, close, done: () => site.outs() === 3, count: () => `${site.outs()}/3`, goal: () => close()?.at ?? null,
-        note: () => { const o = close(); return !o ? '' : far(o) < 96 ? 'Too close: the sand slides. Back, full throttle!' : rig.load > 0 ? tr`Reach out over the funnel and tip it in: ${pct(o.nearly())}%` : 'Fetch earth, a heap from the ditch will do. Not too near the funnels'; },
+        note: () => { const o = close(); return !o ? '' : far(o) < 96 ? 'You are too close, and the sand slides down under you. Reverse at full throttle!' : rig.load > 0 ? tr`Reach out with the arm over the funnel and tip the earth in with [fire]: ${pct(o.nearly())}% full.` : 'Scoop up some earth with [fire], a heap beside the ditch will do. Do not drive too near the funnels.'; },
         end() { for (const o of lions) { o.awake = false; if (!o.out) o.leaves(); } rig.clear(); },
     };
 }

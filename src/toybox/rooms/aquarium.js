@@ -50,7 +50,7 @@ function air(stage, { run }) {
     function lets(o) {
         // Its own shell rolls off, turning about its middle; taken out of the unit, or the unit's wreck would blink on beside it
         const m = new THREE.Group(), { group, soft, shell } = o.m; shell.localToWorld(m.position.set(0, 26, -4)); scene.add(m); m.attach(group); rolling.push({ m, soft, v: _v.subVectors(o.at, plane.position).setY(0).setLength(1.5).clone(), t: 0 }); burst(o.at, 16, { color: SLIME, v: 70 }); _playToyGun('glass'); heal(10);
-        running = true; tank.gulp(o.i, () => { running = false; now++; tank.clear([0, 0.34, 0.62, 1][now]); if (now < 3) { playNote([67, 71][now - 1]); banner(now === 1 ? 'The air runs on…' : 'And on…', now === 1 ? 'As far as the next snail' : 'One more, and the filter has it'); } else { over = 0.01; tank.filter(1); playFanfare('small'); banner('The filter is running!', 'Look: somebody lives out there'); } });
+        running = true; tank.gulp(o.i, () => { running = false; now++; tank.clear([0, 0.34, 0.62, 1][now]); if (now < 3) { playNote([67, 71][now - 1]); banner(now === 1 ? 'The air runs on…' : 'And on…', now === 1 ? 'Now swim on to the next snail.' : 'One more, and the filter has it'); } else { over = 0.01; tank.filter(1); playFanfare('small'); banner('The filter is running!', 'Look: somebody lives out there'); } });
     }
     const roll = s => { for (const r of rolling) if (r.t < 3) {
         r.t += s; const { m, soft, v } = r, p = m.position, go = Math.max(0, 1 - r.t / 3) * 60 * s, x = p.x, z = p.z;
@@ -63,7 +63,7 @@ function air(stage, { run }) {
         step(dt, s) { t += s; if (over) { over += s; roll(s); return; } for (const o of snails) if (o.unit.hp <= 0 && !o.gone) { o.gone = true; lets(o); } roll(s); },
         linger: (dt, s) => roll(s), up: 24, units: () => left().map(o => o.unit), fight: () => left().length > 0, done: () => over > 2.6, count: () => `${now}/3`,
         goal: () => { const o = snails[Math.min(now, 2)]; return over ? null : _g.copy(o.at).setY(o.at.y + 24); },
-        note: () => (over ? 'The water is clearing' : running ? 'There goes the air: after it!' : 'Shoot the snail off the hose while it looks out of its shell'),
+        note: () => (over ? 'The water is clearing' : running ? 'The hose is free and the bubbles are moving. Swim after them to the next snail.' : 'A snail is blocking the air hose. Shoot it when it looks out of its shell, for the shell stops your shots.'),
         end() { for (const o of snails) if (o.unit.hp > 0) leave(o.unit); tank.clear(1); if (!tank.power) tank.filter(1); },
     };
 }
@@ -82,11 +82,11 @@ function pearls(stage, { run }) {
     return {
         step(dt, s) {
             t += s; foes.drift(s); way.step(s); if (way.over) return;
-            if (!held()) { if (door.armed) door.rest(); for (const o of left()) { const closed = shut(o); o.c.mesh.visible = !closed; if (!closed && o.c.step(t)) { banner('A pearl!', 'To the castle gate with it'); break; } } } else { for (const o of things) o.c.step(t); if (held() && !door.armed) door.arm(); door.step(dt); }
+            if (!held()) { if (door.armed) door.rest(); for (const o of left()) { const closed = shut(o); o.c.mesh.visible = !closed; if (!closed && o.c.step(t)) { banner('A pearl!', 'Take it to the castle gate and put it into the lock.'); break; } } } else { for (const o of things) o.c.step(t); if (held() && !door.armed) door.arm(); door.step(dt); }
             for (const o of left()) if (o.c.mesh.visible && !o.c.held) emit(GLOW, o.at.x, o.at.y, o.at.z, { life: 0.06, s0: 40, s1: 62, color: [1, 0.85, 0.97], glow: 1, a: 0.45 });
         },
         linger: (dt, s) => foes.drift(s), units: () => foes, fight: () => false, done: way.done, count: () => `${n}/3`, goal: () => (way.over ? tank.knight.at : held() ? door.at : closest(left())?.at ?? null),
-        note: () => (way.over ? 'The gate is up' : held() ? 'To the gate: the pearl goes into the lock above it' : closest(left())?.i === 2 ? (tank.lid.open > 0.6 ? 'The chest is open: get the pearl!' : 'Air lifts the lid of the chest every few seconds: wait for it') : 'One on the tallest tower, one in the cave, one in the chest'),
+        note: () => (way.over ? 'The gate is up' : held() ? 'You have the pearl. Take it to the castle gate and put it into the lock above it.' : closest(left())?.i === 2 ? (tank.lid.open > 0.6 ? 'The chest is open. Swim in quickly and take the pearl before the lid shuts.' : 'A pearl lies in the chest. Wait beside it: every few seconds air lifts the lid, and you can take the pearl.') : 'Find three pearls and take each to the castle gate: one is on the tallest tower, one in the cave and one in the chest.'),
         end() { door.dispose(); way.end(); },
     };
 }
@@ -102,7 +102,7 @@ function crab(stage, { run }) {
     return {
         step(dt, s) { run_(dt); foes.drift(s); way.step(s); if (way.over) return; ring.at.copy(body.position).y += 66; if (!ring.armed && n < TAKES && (rest -= dt) <= 0) ring.arm(); ring.step(dt); },
         linger(dt, s) { run_(dt); foes.drift(s); }, units: () => foes, fight: () => false, done: way.done, count: () => `${n}/${TAKES}`, goal: () => (way.over ? tank.knight.at : ring.at),
-        note: () => (way.over ? 'The gate is up' : bolt > 0 ? 'He bolts! Cut him off at the next corner' : 'Fly through the key on his back: he lets go of it bit by bit'), end() { ring.dispose(); key.visible = false; way.end(); },
+        note: () => (way.over ? 'The gate is up' : bolt > 0 ? 'The hermit crab is running away! Cut the corner and get in front of him.' : 'Catch up with the hermit crab and swim through the key on his back. Each time his grip gets weaker.'), end() { ring.dispose(); key.visible = false; way.end(); },
     };
 }
 
@@ -120,7 +120,7 @@ function lifts(stage, { run }) {
             if (!state._playerDown) for (const o of list) if (!o.gone && o.at.distanceToSquared(plane.position) < 46 * 46) pop(o, true);
         },
         linger(dt, s) { drift(s); foes.drift(s); }, units: () => foes, fight: () => false, done: way.done, count: () => `${n}/${NEED}`, goal: () => (way.over ? tank.knight.at : ahead() ?? _g.copy(V(AQUA.springs[from % 3])).setY(F + 200)),
-        note: () => (way.over ? 'The gate is up' : 'Into the big bubbles, before they are at the top: chest, diver, jug, in turn'), end() { for (const o of list) if (!o.gone) pop(o, false); way.end(); },
+        note: () => (way.over ? 'The gate is up' : 'Swim into the big bubbles before they reach the surface. They rise in turn from the chest, the diver and the jug.'), end() { for (const o of list) if (!o.gone) pop(o, false); way.end(); },
     };
 }
 
@@ -132,14 +132,14 @@ function nets(stage, { run }) {
     return {
         step(dt, s) {
             foes.drift(s); if (over) { over += s; return; }
-            for (const o of left()) if (!call(o) && sonar.passes(o.at)) { if (sonar.r < HEARS) queue.push(o); else if (++tried === 2) banner('Too far away', 'Sir Swordtail cannot hear you from there: PING close to a net'); }
+            for (const o of left()) if (!call(o) && sonar.passes(o.at)) { if (sonar.r < HEARS) queue.push(o); else if (++tried === 2) banner('Too far away', 'Sir Swordtail cannot hear you from there. Use the sonar with [bomb] close to a net.'); }
             if (queue.length && !knight.busy) { const o = queue[0]; knight.charge(o.at, () => loose(o)); playNote(79, 0.8); }
             for (const o of queue) emit(RING, o.at.x, o.at.y, o.at.z, { life: 0.3, s0: 60, s1: 110, color: [0.3, 1, 0.85], glow: 1, a: 0.4 });
             if ((spit -= s) <= 0) { spit = 5.5; if (!state._playerDown) idle.spit(); }
             if (!left().length) { over = 0.01; playFanfare('small'); banner('All the fish are free', 'And they know where he is ticklish'); }
         },
         linger: (dt, s) => foes.drift(s), units: () => foes, fight: () => false, done: () => over > 1.8, count: () => `${free()}/3`, aimed: calling, goal: () => closest(left().filter(o => !call(o)))?.at ?? closest(left())?.at ?? null,
-        note: () => (over ? 'Forty-two friends' : queue.length ? 'He saws it open' : calling() ? 'NOW: PING, and Sir Swordtail comes' : 'To the net of weed. The PING of your sonar is his signal'), end() { for (const o of left()) o.state = 'free'; clear(foes); },
+        note: () => (over ? 'Forty-two friends' : queue.length ? 'Sir Swordtail is sawing the net open. Wait a moment until the fish are free.' : calling() ? 'You are close enough. Use the sonar ([bomb]) now, and Sir Swordtail will cut the net.' : 'Swim up to the net of weed and use the sonar ([bomb]). That tells Sir Swordtail to cut the net.'), end() { for (const o of left()) o.state = 'free'; clear(foes); },
     };
 }
 

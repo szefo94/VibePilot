@@ -65,9 +65,9 @@ export const RAIL_MAP = {
     sky: { fogDensity: 0.00008, horizon: 0x1d1a22, background: 0x1d1a22, light: { fogDensity: 0.00008, ambient: 0.3, hemi: [0xffe6c4, 0x4a3c38, 0.62], sun: [0xffdcaa, 1.05], sunDir: [-0.24, 0.9, -0.32] } },
     starts: [[START.s - 330, F + 40, -Z, Math.PI / 2]],
     stages: [
-        { kind: 'shunt', points: 28, target: 60, why: 'Coal, sand and a sleeping car. Back up to each of them slowly' },
-        { kind: 'timetable', points: 28, target: 75, why: 'Three stations. The mice on the handcar are after your last wagon' },
-        { kind: 'boss', points: 44, target: 150, why: 'He has been late for years. Every lap he runs faster', boss: { kind: 'late' } },
+        { kind: 'shunt', points: 28, target: 60, why: 'Your train needs three wagons: coal, sand and a sleeping car. Throw the points, and back up to each of them slowly, until it clicks.' },
+        { kind: 'timetable', points: 28, target: 75, why: 'Stop at three stations and take the passengers on. The mice on the handcar want your last wagon: throw the points behind you, and they go to a siding.' },
+        { kind: 'boss', points: 44, target: 150, why: 'The Late One has been behind time for years, and every lap he runs faster. Lead him onto the sidings until he slows down.', boss: { kind: 'late' } },
     ],
     toys: [[-480, F + 16, 122], [0, F + 16, Z - OUT], [710, F + 34, 220]],
 };

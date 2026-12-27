@@ -79,10 +79,10 @@ export const CAFE_MAP = {
     sky: { fogDensity: 0.0001, horizon: 0x5a3a26, background: 0x5a3a26, light: { ambient: 0.27, hemi: [0xe9e6e2, 0x6a412a, 0.62], sun: [0xf4efe6, 1.05], sunDir: [-0.72, 0.6, 0.2] } },
     starts: [[60, 320, 60, 0], [-140, 360, -440, 0], [400, 320, -60, -0.6]].map(([x, y, z, a]) => [x, F + y, z, a]),
     stages: [
-        { kind: 'coffee', points: 18, target: 100, why: 'Three orders are up. By air, on the hook, and do not bump the guests' },
-        { kind: 'cubes', vehicle: 'tank', starts: tank, points: 22, target: 90, why: 'The sugar has come alive, and it wants into the coffee. Get it before it gets there' },
-        { kind: 'ants', vehicle: 'tank', starts: tank, points: 26, target: 100, why: 'They smell sugar. If they get into the castle, it is lost' },
-        { kind: 'boss', vehicle: 'tank', rides: [null], starts: tank, points: 34, target: 150, why: 'The ants have rebuilt the espresso machine. It wants the castle, and it must not get there', boss: { kind: 'barista' } },
+        { kind: 'coffee', points: 18, target: 100, why: 'Three coffees are ready. Pick each tray up with the hook and take it to its table, without bumping into the guests.' },
+        { kind: 'cubes', vehicle: 'tank', starts: tank, points: 22, target: 90, why: 'The sugar has come alive and wants to jump into the coffee. Shoot the sugar monsters before they get to the cups.' },
+        { kind: 'ants', vehicle: 'tank', starts: tank, points: 26, target: 100, why: 'Ants have smelt the sugar and are marching on the castle. Build turrets and shoot. If they get in, the castle is lost.' },
+        { kind: 'boss', vehicle: 'tank', rides: [null], starts: tank, points: 34, target: 150, why: 'The ants have turned the espresso machine into a walking robot. Shoot at the glowing valves on its knees before it reaches the castle.', boss: { kind: 'barista' } },
     ],
     toys: [[-750, 720, 560], [870, 40, -740], [-60, 60, 845]].map(([x, y, z]) => [x, F + y, z]),
 };

@@ -64,9 +64,9 @@ export const FOSSIL_MAP = {
     sky: { dome: true, fogDensity: 0.00022, horizon: 0xf6d9a8, background: 0xf6d9a8, light: { fogDensity: 0.00022, zenith: 0x5a9fd4, horizon: 0xf6d9a8, haze: 0xecc88c, mountain: 0x8fa074, cloud: 0xfff0d8, clouds: 0.4, stars: 0, disc: 0xfff0c0, glow: 0xffc070, discSize: 0.9993, ambient: 0.24, hemi: [0xf6f2ff, 0x94805a, 0.5], sun: [0xffe6c0, 0.98], sunDir: [-0.6, 0.5, -0.5] } },
     starts: [[-20, 40, -430, 0]].map(([x, y, z, a]) => [x, F + y, z, a]),
     stages: [
-        { kind: 'ditch', points: 30, target: 80, why: 'Water only runs downhill, so the ditch has to be deep all the way. Where it gets to, the plaster turns soft' },
-        { kind: 'funnels', points: 28, target: 90, why: 'Each of them sits on a bone. Fill his funnel with earth, and he leaves in a huff' },
-        { kind: 'boss', points: 42, target: 150, why: 'All summer in plaster, and three bones short', boss: { kind: 'saur', wait: { at: [BLOCK.x, F, BLOCK.z], ry: Math.PI, r: BLOCK.r, h: 90 } } },
+        { kind: 'ditch', points: 30, target: 80, why: 'Dig a ditch along the string, from the puddle to the plaster block. Water only runs downhill, so it has to be deep all the way. The plaster will turn soft.' },
+        { kind: 'funnels', points: 28, target: 90, why: 'Three ant lions sit on the missing bones. Fill the funnel of each with earth, and he leaves in a huff.' },
+        { kind: 'boss', points: 42, target: 150, why: 'The skeleton has been in plaster all summer, and it is alive. Tear off the plaster, and then give it back its three bones.', boss: { kind: 'saur', wait: { at: [BLOCK.x, F, BLOCK.z], ry: Math.PI, r: BLOCK.r, h: 90 } } },
     ],
     toys: [[555, 18, -110], [-540, 18, 470], [190, 18, 515]].map(([x, y, z]) => [x, F + y, z]),
 };

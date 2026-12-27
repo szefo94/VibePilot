@@ -52,9 +52,9 @@ export const BIRTHDAY_MAP = {
     sky: { fogDensity: 0.00008, horizon: 0x3a3358, background: 0x3a3358, light: { ambient: 0.32, hemi: [0xffe6c8, 0x7a5a6a, 0.72], sun: [0xffd6a0, 1.1], sunDir: [-0.42, 0.78, -0.42] } },
     starts: [[0, 40, -600, 0]].map(([x, y, z, a]) => [x, F + y, z, a]),
     stages: [
-        { kind: 'muster', points: 26, target: 75, why: 'Three men and a catapult. The other five are stuck, and the squad is needed whole to push the bridge over' },
-        { kind: 'siege', points: 32, target: 85, why: 'Two towers squirt cream. Bring them down, then pull the bolt out of the gate', starts: [[0, F + 40, -30, 0]] },
-        { kind: 'boss', points: 42, target: 130, why: 'The party was a week ago. He still guards a cake that nobody came to cut', starts: [[0, F + 40, 60, 0]], boss: { kind: 'marzipan', wait: { at: [CAKE.x, F + TOP, CAKE.z], ry: Math.PI, r: 18, h: 74 } } },
+        { kind: 'muster', points: 26, target: 75, why: 'You have a catapult and three soldiers, and five more are stuck. Free them, for only all eight can push the bridge over.' },
+        { kind: 'siege', points: 32, target: 85, why: 'Two towers that squirt cream guard the wafer wall. Knock them down with the catapult, then send the squad to pull the bolt out of the gate.', starts: [[0, F + 40, -30, 0]] },
+        { kind: 'boss', points: 42, target: 130, why: 'Marshal Marzipan still guards the cake, though the party was a week ago. Put its candles out with sugar from the catapult.', starts: [[0, F + 40, 60, 0]], boss: { kind: 'marzipan', wait: { at: [CAKE.x, F + TOP, CAKE.z], ry: Math.PI, r: 18, h: 74 } } },
     ],
     toys: [[515, 18, -655], [-515, 18, 120], [510, 18, 440]].map(([x, y, z]) => [x, F + y, z]),
 };

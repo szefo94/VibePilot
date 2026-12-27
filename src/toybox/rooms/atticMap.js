@@ -45,10 +45,10 @@ export const ATTIC_MAP = {
     sky: { fogDensity: 0.00012, horizon: 0x0a0f1c, background: 0x0a0f1c, light: { ambient: 0.2, hemi: [0x7a96dc, 0x3a3850, 0.85], sun: [0x8fa8ff, 0.4], sunDir: [0.2, 0.75, 0.6] } },
     starts: [[60, 320, 90, -Math.PI / 2], [540, 300, -10, -Math.PI / 2], [-560, 330, 48, Math.PI / 2]].map(([x, y, z, a]) => [x, F + y, z, a]),
     stages: [
-        { kind: 'fuses', points: 20, target: 45, why: 'The storm blew the fuse. The lightning shows where the spare one lies' },
-        { kind: 'lamps', points: 35, target: 75, why: 'Fly through the pull cords. Light brings the moths, and they smother it' },
+        { kind: 'fuses', points: 20, target: 45, why: 'The storm has blown the fuse, and there is no light. Find the spare fuse by the lightning and take it to the fuse box.' },
+        { kind: 'lamps', points: 35, target: 75, why: 'Light the three lamps by flying through their pull cords. The light brings moths that smother it, so shoot them down.' },
         { extra: POOLS.attic },
-        { kind: 'boss', points: 45, target: 105, why: 'In the dark nothing hurts him. Lure him to a lamp', boss: { kind: 'bat' } },
+        { kind: 'boss', points: 45, target: 105, why: 'In the dark nothing hurts Count Brolly. Lure him to a lamp, fly through its cord and shoot while the light is on him.', boss: { kind: 'bat' } },
     ],
     toys: [[-640, 356, -160], [-440, 50, -90], [600, 44, 400]].map(([x, y, z]) => [x, F + y, z]),
 };

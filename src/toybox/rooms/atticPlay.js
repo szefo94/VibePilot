@@ -179,17 +179,17 @@ export function spawnBat(room) {
     const goCord = () => closest(cords.filter(c => c.armed));
     const fight = phases(() => unit.hp, [
         { floor: LURED, open: () => stun > 0, done: () => unit.hp <= LURED || (!left() && stun <= 0), enter() { playScreech('gull'); for (const l of room.lamps) l.out(); room.cut(); },
-            note: () => (stun > 0 ? 'The light holds him — FIRE!' : lampS > 0 ? 'He is too far from the lamp' : tr`Lure him to a lamp and pull its cord (${left()} left)`),
+            note: () => (stun > 0 ? 'The light holds him — FIRE!' : lampS > 0 ? 'He is too far from the lamp for its light to reach him. Lure him closer.' : tr`Lure the Count to a lamp, then fly through its cord to switch it on (${left()} left).`),
             trigger: () => (stun > 0 ? null : goCord()), aim: () => (stun > 0 ? _w.copy(group.position) : goCord()?.at ?? _w.copy(group.position)),
             step(dt) {
                 for (const c of cords) c.step(dt);
                 if (lampS > 0 && stun <= 0) { lampS -= dt / TARGET_FPS; if (latest && rise >= 1 && latest.at.distanceToSquared(group.position) < REACH * REACH) { lampS = 0; dazzle(STUN_LAMP, latest.at); } else if (lampS <= 0) { latest?.out(); latest = null; } }
                 if (stun <= 0 && lampS <= 0) cords.forEach((c, i) => { if (!c.armed && !room.lamps[i].broken) c.arm(); });
             } },
-        { title: 'He smashed the lamps', sub: 'One light is left: shoot the cloth off the mirror ball', floor: SPOTTED, open: () => stun > 0, enter() { stun = 0; latest = null; for (const c of cords) c.rest(); for (const l of room.lamps) l.smash(); knot.arm(); playBossRoar(); },
-            note: () => (stun > 0 ? 'A spot has caught him — FIRE!' : room.uncovered ? 'Wait until a spot of light touches him' : 'Shoot the red knot under the cloth in the middle'), trigger: () => (knot.armed ? knot : null), aim: () => (knot.armed ? knot.at : _w.copy(group.position)), step: dt => knot.step(dt) },
-        { title: 'Lights out', sub: 'The storm is over outside: open the skylight', floor: 0, open, enter() { stun = 0; wait = 60; knot.rest(); room.drop(); latch.arm(); playBossRoar(); },
-            note: () => (room.opened ? 'Nowhere left to hide — FIRE!' : 'OPEN THE SKYLIGHT: shoot its latch or fly into it'), trigger: () => (latch.armed ? latch : null), aim: () => (latch.armed ? latch.at : _w.copy(group.position)), step: dt => latch.step(dt) },
+        { title: 'He smashed the lamps', sub: 'One light is left: the mirror ball under the cloth. Shoot at the red knot to pull the cloth off.', floor: SPOTTED, open: () => stun > 0, enter() { stun = 0; latest = null; for (const c of cords) c.rest(); for (const l of room.lamps) l.smash(); knot.arm(); playBossRoar(); },
+            note: () => (stun > 0 ? 'A spot has caught him — FIRE!' : room.uncovered ? 'Spots of light wander about the attic. Wait until one of them touches the Count, then shoot.' : 'Shoot at the red knot in the middle under the cloth to uncover the mirror ball.'), trigger: () => (knot.armed ? knot : null), aim: () => (knot.armed ? knot.at : _w.copy(group.position)), step: dt => knot.step(dt) },
+        { title: 'Lights out', sub: 'The storm is over, and it is light outside. Open the skylight to let the light in.', floor: 0, open, enter() { stun = 0; wait = 60; knot.rest(); room.drop(); latch.arm(); playBossRoar(); },
+            note: () => (room.opened ? 'Nowhere left to hide — FIRE!' : 'Open the skylight to let the light in: shoot at its latch or fly into it.'), trigger: () => (latch.armed ? latch : null), aim: () => (latch.armed ? latch.at : _w.copy(group.position)), step: dt => latch.step(dt) },
     ]);
     return { unit, fight, tick(dt) { if (unit.hp > 0) fight.step(dt); }, end() { for (const c of [...cords, knot, latch]) c.dispose(); }, maxHp: HP, hp: () => Math.max(0, unit.hp), angry: () => fight.index > 0, get stunned() { return stun > 0; } };
 }

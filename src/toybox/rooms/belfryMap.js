@@ -64,14 +64,14 @@ export const BELFRY = {
     sky: { fogDensity: 0.00012, horizon: 0xcfdcec, background: 0xcfdcec, light: { ambient: 0.3, hemi: [0xe6e8f6, 0x9a8468, 0.72], sun: [0xffe2b4, 0.85], sunDir: [0.74, 0.62, -0.08] } },
     starts: up([[-190, 230, -470, 0.25], [380, 230, 20, -0.9], [-400, 230, -60, 0.5]]),
     stages: [
-        { kind: 'pigeons', points: 25, target: 50, why: 'The clock has stood still for a hundred years, and pigeons nest in it. Open the shutters and shoo them out' },
+        { kind: 'pigeons', points: 25, target: 50, why: 'Pigeons nest in the old clock, and it has stood still for a hundred years. Open the shutters and scare the pigeons out.' },
         { extra: [
             extra('mice', 'seek', 40, 'Find the church mice', 'As poor as they are, they hide well. Warmer means nearer', { what: 'mouse', at: up([[-390, 114, 230], [-450, 86, -110], [300, 104, -474], [300, 108, 370], [-470, 64, 470], [-200, 4, -540], [440, 4, -90]]) }),
             extra('candles', 'light', 45, 'Light the candles', 'The wind has blown them out: all four have to burn at once', { what: 'candle', relight: 30, at: up([[-390, 110, 280], [-450, 82, -80], [320, 100, -480], [300, 104, 370]]) }),
             extra('dust', 'dust', 45, 'Blow the dust off the windows', 'A hundred years of it. Your slipstream will do: fly close along the glass', {}),
         ] },
-        { kind: 'gears', points: 35, target: 75, why: 'Three gears are missing. Each one you put back sets a pendulum swinging: mind your head' },
-        { kind: 'boss', points: 40, target: 110, why: 'You have woken her, and she only ever comes out on the hour. So move the hands', boss: { kind: 'cuckoo' } },
+        { kind: 'gears', points: 35, target: 75, why: 'The clock lacks three gears. Find them and take them to the clockwork one by one. Each sets a pendulum swinging, so keep clear of it.' },
+        { kind: 'boss', points: 40, target: 110, why: 'You have woken the cuckoo. She only comes out on the hour and the half, so shoot the minute hand on, then shoot at her.', boss: { kind: 'cuckoo' } },
     ],
     fightFrom: 260,
     toys: up([[0, 470, -560], [-300, 40, 540], [470, 60, 270]]),

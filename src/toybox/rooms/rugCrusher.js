@@ -76,10 +76,10 @@ export function spawnCrusher(rug, remote) {
     } });
     unit.userData.decoy = true; unit.aimUp = 0;
     const fight = phases(() => unit.hp, [
-        { note: () => (mode === 'dazed' ? 'DAZED! His battery is open: get behind him' : mode === 'charge' || mode === 'aim' ? 'HE CHARGES: out of the way!' : 'Lure him into something hard'), aim: () => (mode === 'dazed' ? pack.at : _v.copy(g).setY(F + 60)), done: () => !pack.alive },
-        { title: 'Spare battery!', sub: 'Somebody has left the remote control by the sofa', enter() { createExplosion(pack.at, 0.8); playBossRoar(); call.arm(); }, step: dt => call.step(dt), trigger: () => (call.armed ? call : null), aim: () => (call.armed ? call.at : _v.copy(g).setY(F + 60)), done: () => mode === 'over',
-            note: () => (call.armed ? 'Drive over the red key of the remote control' : 'REVERSE!') },
-        { title: 'Wheels up!', sub: 'His motor lies open to the sky: use the mortar', floor: 0, enter() { unit.userData.decoy = false; }, note: () => 'Mortar into his belly; shells only scratch him', aim: () => motor.position },
+        { note: () => (mode === 'dazed' ? 'He is DAZED, and his battery is open. Drive behind him and shoot it!' : mode === 'charge' || mode === 'aim' ? 'HE CHARGES! Drive out of his way at the last moment, and he hits what is behind you.' : 'His drum stops your shells. Stand in front of something hard, and he will charge into it.'), aim: () => (mode === 'dazed' ? pack.at : _v.copy(g).setY(F + 60)), done: () => !pack.alive },
+        { title: 'Spare battery!', sub: 'Somebody has left his remote control by the sofa. Drive over its red key, and he will go into reverse.', enter() { createExplosion(pack.at, 0.8); playBossRoar(); call.arm(); }, step: dt => call.step(dt), trigger: () => (call.armed ? call : null), aim: () => (call.armed ? call.at : _v.copy(g).setY(F + 60)), done: () => mode === 'over',
+            note: () => (call.armed ? 'Drive over the red key of the remote control by the sofa.' : 'REVERSE!') },
+        { title: 'Wheels up!', sub: 'His motor lies open to the sky. Drop mortar bombs into it from above with [missile].', floor: 0, enter() { unit.userData.decoy = false; }, note: () => 'Fire the mortar into his belly with [missile]. Ordinary shells only scratch him.', aim: () => motor.position },
     ]);
     return { unit, fight, body, pack, mode: () => mode, tick(dt) { if (unit.hp <= 0) return; scratch.step(); fight.step(dt); }, end() { call.dispose(); for (let i = 0; i < 30; i++) emit(GLOW, g.x, F + 60, g.z, { vx: rnd(-110, 110), vy: rnd(0, 120), vz: rnd(-110, 110), life: 0.9, s0: 7, s1: 2, color: HOT, glow: 1 }); },
         maxHp: HP.pack + HP.motor, hp: () => Math.max(0, unit.hp) + Math.max(0, pack.unit.hp), angry: () => fight.index > 0 };

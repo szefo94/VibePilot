@@ -61,17 +61,17 @@ export function spawnGeneral(room) {
     };
     const held = () => room.golden.find(o => o.held), nextNut = () => held() ?? room.golden.filter(o => !o.placed).reduce((a, b) => (a && flat(a.at, plane.position) < flat(b.at, plane.position) ? a : b), null);
     const fight = phases(() => unit.hp, [
-        { note: () => (slash >= 0 && slash < 54 ? 'SABRE UP — GET AWAY!' : 'Lacquered from head to foot: shoot off his sabre arm'), aim: () => (arm.alive ? arm.at : mouth(_v)), done: () => !arm.alive, step(dt) { march(dt, 0.5); fence(dt); chew(dt, 170, 2, 0.12); } },
-        { title: 'Disarmed!', sub: 'His jaw cracks anything. Almost anything: hook a golden walnut', enter() { room.gear('hook'); for (const o of room.golden) o.idle = false; burst(arm.at, 24, { color: SPLINTER, v: 110, g: 140 }); playBossRoar(); },
-            note: () => (!held() ? 'Hook a golden walnut: they glitter on the floor' : wide ? 'MOUTH OPEN — hang the walnut into it!' : 'Hang it before his mouth, and wait until he opens it'), aim: () => (held() ? mouth(_v) : nextNut().at), trigger: () => (held() ? null : nextNut()),
+        { note: () => (slash >= 0 && slash < 54 ? 'SABRE UP — GET AWAY!' : 'Lacquer protects General Nut from your shots. Shoot at the arm with the sabre until it comes off.'), aim: () => (arm.alive ? arm.at : mouth(_v)), done: () => !arm.alive, step(dt) { march(dt, 0.5); fence(dt); chew(dt, 170, 2, 0.12); } },
+        { title: 'Disarmed!', sub: 'The General cracks everything with his jaw, but a golden walnut is too hard for him. Pick one up with the hook and take it to his mouth.', enter() { room.gear('hook'); for (const o of room.golden) o.idle = false; burst(arm.at, 24, { color: SPLINTER, v: 110, g: 140 }); playBossRoar(); },
+            note: () => (!held() ? 'Golden walnuts glitter on the floor. Lower the hook onto one of them to pick it up.' : wide ? 'His mouth is open! Put the walnut on the hook into it now.' : 'Hang the walnut in front of the General\'s mouth and wait until he opens it.'), aim: () => (held() ? mouth(_v) : nextNut().at), trigger: () => (held() ? null : nextNut()),
             step(dt) {
                 march(dt, held() && flat(plane.position, unitPos) < 210 ? 0.08 : 0.4); chew(dt, 150, 3, 0.16);
-                for (const o of room.golden) if (o.step(dt)) banner('Got a golden walnut', 'Now into the General\'s mouth, when he opens it');
+                for (const o of room.golden) if (o.step(dt)) banner('Got a golden walnut', 'Now hang it before the General\'s mouth, and put it in when he opens it.');
                 const o = held(); if (!o) return; if (o.at.distanceTo(mouth(_v)) > 40) { told = false; return; }
                 if (open > 0.6) { o.placed = true; o.held = false; heli.carrying = null; rope.heavy = 0; nut = o; jammed = true; playGlass(0.8); sparkle(o.at, GOLD, 34); }
                 else if (!told) { told = true; rope.vel.addScaledVector(_w.subVectors(rope.end, unitPos).setY(0).normalize(), 1.4); ring(o.at); _playKeyClick(); banner('Clack!', 'His jaw is shut: wait until he spits'); }
             }, done: () => jammed },
-        { title: 'Jammed!', sub: 'His mouth stands open: shoot into it', floor: 0, open: front, aim: () => mouth(_v), note: () => (front() ? 'INTO THE OPEN MOUTH — FIRE!' : 'Get in front of him: his back is lacquer'),
+        { title: 'Jammed!', sub: 'The walnut keeps his mouth open. Shoot into it.', floor: 0, open: front, aim: () => mouth(_v), note: () => (front() ? 'INTO THE OPEN MOUTH — FIRE!' : 'Lacquer protects his back. Fly round in front of him and shoot into his open mouth.'),
             enter() { room.gear(null); wide = 1; mad = 1; wait = 60; playBossRoar(); },
             step(dt) { // he hops about and throws nuts by the handful
                 const slow = 1 + (unit.hp < JAW / 2 ? 0.5 : 0); march(dt, 0.6 * slow); hop += dt * 0.12 * slow; turnTo(group, headingToPlayer(group), 0.012 * dt); if ((wait -= dt) > 0) return; wait = 95 / slow;
@@ -112,19 +112,19 @@ export function spawnTom(room) {
     const lure = () => yarn.held && !state._playerDown && rope.end.y < p.y + 150 && flat(rope.end, p) < 330;
     /** Has he got the wool? Then it flies off, and he with it for a moment. */
     const caught = () => { if (!yarn.held || flat(yarn.at, p) > 46 || yarn.at.y > p.y + 105) return false; yarn.drop(); const a = Math.random() * TAU; yarn.at.set(ROOM.rug[0] + Math.sin(a) * 130, F + 60, ROOM.rug[1] - 60 + Math.cos(a) * 130); burst(p, 14, { color: WOOL, v: 60 }); playCat('meow'); daze = 80; return true; };
-    const fetch = dt => { if (yarn.step(dt)) banner('The wool is on the hook', fight.index ? 'Slowly now, to the basket by the hearth: he follows' : 'Tow it low before his nose, and keep ahead of him'); };
+    const fetch = dt => { if (yarn.step(dt)) banner('The wool is on the hook', fight.index ? 'Now fly slowly to the basket by the hearth, and the cat will follow.' : 'Tow it low before the cat\'s nose, and do not let him catch it.'); };
     const splash = (at, r) => {
         if (fight.index !== 1 || mode !== 'eat' || flat(at, p) > r + 34 || at.y < p.y - 20) return; wet++; playCat('hiss'); burst(_v.copy(p).setY(p.y + 70), 30, { color: WATER, v: 120, g: 160, s0: 3, s1: 6 }); seat = (seat + 1) % SEATS.length; const [x, z] = SEATS[seat];
         if (wet < SOAKED) { leap(V([x, TABLE.top, z]), 'eat', 60); banner('Bullseye!', 'He has only changed his seat: once more'); }
     };
     splash.early = at => fight.index === 1 && mode === 'eat' && flat(at, p) < 58 && at.y < p.y + 105 && at.y > p.y; room.onWater.push(splash);
     const fight = phases(() => unit.hp, [
-        { note: () => (!yarn.held ? 'Hook the ball of wool on the floor' : lure() ? tr`He is after it! Keep ahead: ${Math.round(100 * Math.max(0, 1 - breath / TIRED))}% breath left` : 'Lower, and nearer to him: he must see the wool'), aim: () => (yarn.held ? _v.copy(p).setY(p.y + 100) : yarn.at), trigger: () => (yarn.held ? null : yarn),
+        { note: () => (!yarn.held ? 'The ball of wool lies on the floor. Lower the hook onto it to pick it up.' : lure() ? tr`The cat is running after the wool. Fly on and do not let him catch it until he is tired (${Math.round(100 * Math.max(0, 1 - breath / TIRED))}% breath left).` : 'The cat does not see the wool. Lower it and bring it nearer to him.'), aim: () => (yarn.held ? _v.copy(p).setY(p.y + 100) : yarn.at), trigger: () => (yarn.held ? null : yarn),
             enter() { room.gear('hook', 44); yarn.idle = false; }, step(dt) { fetch(dt); }, done: () => breath >= TIRED && mode === 'hunt' },
-        { title: 'Out of breath. And hungry!', sub: 'He goes for the fish on the table: fetch water', enter() { yarn.drop(); room.gear('bucket'); breath = 0; paw = -1; leap(V([SEATS[0][0], TABLE.top, SEATS[0][1]]), 'eat', 120); playCat('meow'); },
-            note: () => (room.fill < 0.25 ? 'Fill the bucket in the carp\'s tub' : 'Over the cat, and let the water go'), aim: () => (room.fill < 0.25 ? room.tub : _v.copy(p).setY(p.y + 150)), trigger: () => (room.fill < 0.25 ? { at: room.tub } : null), done: () => wet >= SOAKED },
-        { title: 'Wet, cold and sorry', sub: 'Lead him with the wool to his basket by the hearth', enter() { room.gear('hook', 44); yarn.home.copy(V([-250, 29, -330])); yarn.back(); leap(V([-330, 0, -130]), 'follow', 40); playCat('meow'); }, step(dt) { fetch(dt); }, floor: 0, open: () => false, done: () => false,
-            note: () => (home ? 'Good night, cat' : !yarn.held ? 'Hook the ball of wool once more' : lure() ? 'He follows: lower the wool over the basket' : 'Lower, and nearer to him'), aim: () => (yarn.held && lure() ? _v.copy(basket).setY(F + 110) : yarn.held ? _v.copy(p).setY(p.y + 110) : yarn.at), trigger: () => (yarn.held ? null : yarn) },
+        { title: 'Out of breath. And hungry!', sub: 'The cat wants the fish on the table. Fetch a bucket of water and pour it over him.', enter() { yarn.drop(); room.gear('bucket'); breath = 0; paw = -1; leap(V([SEATS[0][0], TABLE.top, SEATS[0][1]]), 'eat', 120); playCat('meow'); },
+            note: () => (room.fill < 0.25 ? 'Fly to the tub with the carp and dip the bucket into the water.' : 'You have water. Fly over the cat and tip the bucket with [bomb].'), aim: () => (room.fill < 0.25 ? room.tub : _v.copy(p).setY(p.y + 150)), trigger: () => (room.fill < 0.25 ? { at: room.tub } : null), done: () => wet >= SOAKED },
+        { title: 'Wet, cold and sorry', sub: 'The cat is wet and tired. Lead him with the ball of wool to his basket by the hearth.', enter() { room.gear('hook', 44); yarn.home.copy(V([-250, 29, -330])); yarn.back(); leap(V([-330, 0, -130]), 'follow', 40); playCat('meow'); }, step(dt) { fetch(dt); }, floor: 0, open: () => false, done: () => false,
+            note: () => (home ? 'Good night, cat' : !yarn.held ? 'Pick up the ball of wool once more: lower the hook onto it.' : lure() ? 'The cat follows you. Fly to the basket and hold the wool low over it.' : 'The cat has lost sight of the wool. Lower it and bring it nearer to him.'), aim: () => (yarn.held && lure() ? _v.copy(basket).setY(F + 110) : yarn.held ? _v.copy(p).setY(p.y + 110) : yarn.at), trigger: () => (yarn.held ? null : yarn) },
     ]);
     const act = {
         leap(dt) { k = Math.min(1, k + dt / 42); p.lerpVectors(from, to, ease(k)); p.y = from.y + (to.y - from.y) * ease(k) + Math.sin(k * Math.PI) * high; if (k === 1) { mode = next; speed = 0; _playKeyClick(); } },

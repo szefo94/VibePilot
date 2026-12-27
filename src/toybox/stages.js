@@ -60,7 +60,7 @@ function collect({ at, coins = false, spare = 0 }) {
             sparkle(m.at, GLINT); _playCollectGreen(); heal(5);
         }
     };
-    return { step, linger: step, marbles, note: () => 'Fly through them', done: () => got >= need, count: () => `${Math.min(got, need)}/${need}`, // (later on, a marble left behind is a repair)
+    return { step, linger: step, marbles, note: () => 'Fly into the shining things one after the other to collect them.', done: () => got >= need, count: () => `${Math.min(got, need)}/${need}`, // (later on, a marble left behind is a repair)
         goal: () => (marbles.find((m, i) => !m.taken && i > last) ?? marbles.find(m => !m.taken))?.at ?? null };
 }
 
@@ -79,7 +79,7 @@ function rings({ at, r = 40, gone = null }) {
             for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; sparkle(_v.set(Math.cos(a), Math.sin(a), 0).applyQuaternion(hoops[n].quaternion).multiplyScalar(r).add(points[n]), GLINT, 2); }
             n++; _playCollectGreen(); heal(5);
         },
-        done: () => n >= hoops.length, goal: () => points[n] ?? null, count: () => `${n}/${hoops.length}`, note: () => gone ?? 'In order: the next one glows',
+        done: () => n >= hoops.length, goal: () => points[n] ?? null, count: () => `${n}/${hoops.length}`, note: () => gone ?? 'Fly through the hoops in order. The next one always glows.',
         end() { for (const h of hoops) { scene.remove(h); h.material.dispose(); } },
     };
 }
@@ -124,7 +124,7 @@ function pop({ at, need = at.length, reach = 32 }) {
             }
             fall(dt);
         },
-        done: () => popped() >= need, units: () => balloons.map(b => b.unit), fight: () => true, count: () => `${Math.min(need, popped())}/${need}`, note: () => 'Shoot them or fly into them',
+        done: () => popped() >= need, units: () => balloons.map(b => b.unit), fight: () => true, count: () => `${Math.min(need, popped())}/${need}`, note: () => 'Pop the balloons: shoot at them or fly into them.',
         goal: () => nearestUnit(balloons.map(b => b.unit)),
         linger(dt) { // what is left of them flies away
             fall(dt);
@@ -150,7 +150,7 @@ function deliver({ items, to, screen, what = 'cartridge', where = 'console', mak
             else { for (const c of things) c.step(t); if (held() && !slot.armed) slot.arm(); }
             if (held()) slot.step(dt);
         },
-        done: () => n === things.length, count: () => `${n}/${things.length}`, note: () => (held() ? tr`Carrying a ${what}: to the ${where}` : tr`Fetch a ${what}: one at a time`),
+        done: () => n === things.length, count: () => `${n}/${things.length}`, note: () => (held() ? tr`You are carrying a ${what}. Fly with it to the place that is marked: the ${where}.` : tr`Fly to a ${what} and pick it up. You can carry only one at a time.`),
         goal() {
             if (held()) return slot.at;
             let best = null; for (const c of things) if (!c.placed && (!best || c.at.distanceToSquared(plane.position) < best.distanceToSquared(plane.position))) best = c.at;
@@ -167,7 +167,7 @@ function nearestUnit(units, up = 0) {
     return best ? _v.copy(best.group.position).setY(best.group.position.y + up) : null;
 }
 const STANDING = ['soldier', 'truck']; // their origin is on the ground
-function fight({ targets, tip = 'Shoot them down' }) {
+function fight({ targets, tip = 'Shoot them all down. The pointer shows the nearest one.' }) {
     const units = spawnTargets(targets), up = STANDING.includes(targets.kind) ? 30 : 0, down = () => units.filter(u => u.hp <= 0).length;
     return { step() {}, units: () => units, up, done: () => down() === units.length, fight: () => true, goal: () => nearestUnit(units, up), count: () => `${down()}/${units.length}`, note: () => tip };
 }

@@ -65,22 +65,22 @@ function monkey({ at, drum }) {
     };
     const burst = trigger({ at: toyDrum, r: 46, by: 'both', label: 'drum', onSet() { explosion(toyDrum, 0.9); playGlass(0.8); for (let i = 0; i < 16; i++) emit(PUFF, toyDrum.x, toyDrum.y, toyDrum.z, { vx: rnd(-70, 70), vy: rnd(10, 90), vz: rnd(-70, 70), g: 90, life: 1.2, s0: 5, s1: 12, color: [0.85, 0.3, 0.25], a: 0.8 }); } });
     const fight = phases(() => unit.hp, [
-        { note: () => tr`Behind his cymbals: shoot them out of his hands (${alive(plates)} left)`, aim: () => { const c = nearest(plates); return c ? _w.copy(c.at) : chest(); }, done: () => !alive(plates),
+        { note: () => tr`He shields himself with his cymbals. Shoot at them until he drops them (${alive(plates)} left).`, aim: () => { const c = nearest(plates); return c ? _w.copy(c.at) : chest(); }, done: () => !alive(plates),
             step(dt) { turnTo(group, headingToPlayer(group), 0.008 * dt); strike(dt, 3 + 2 * (2 - alive(plates)), 130); } },
-        { title: 'No more cymbals!', sub: 'The key in his back keeps him going: get behind him', note: 'Get behind him and shoot the key', aim: () => (key.alive ? _w.copy(key.at) : chest()), done: () => !key.alive,
+        { title: 'No more cymbals!', sub: 'He is driven by the wind-up key in his back. Fly round behind him and shoot at the key.', note: 'Fly round behind him and shoot at the wind-up key in his back.', aim: () => (key.alive ? _w.copy(key.at) : chest()), done: () => !key.alive,
             enter() { wait = 90; playBossRoar(); },
             step(dt) { // he turns after the plane for a while, then stands and drums
                 still -= dt; if (still < -260) still = 110; if (still > 0) turnTo(group, headingToPlayer(group), 0.006 * dt);
                 strike(dt, 5, 105, true);
             } },
-        { title: 'The drum beats time for him!', sub: 'Burst the toy drum on the other side of the room, or it mends him', note: 'BURST THE DRUM: shoot it or fly into it', aim: () => burst.at, trigger: () => (burst.armed ? burst : null), done: () => burst.sets > 0,
+        { title: 'The drum beats time for him!', sub: 'The beat of the toy drum mends him. Fly to the other side of the room and burst the drum.', note: 'Burst the toy drum that mends him: shoot at it or fly into it.', aim: () => burst.at, trigger: () => (burst.armed ? burst : null), done: () => burst.sets > 0,
             enter() { burst.arm(); beat = 30; wait = 80; },
             step(dt) {
                 burst.step(dt); turnTo(group, headingToPlayer(group), 0.008 * dt); strike(dt, 5, 120, true);
                 if ((beat -= dt) > 0) return;
                 beat = 46; unit.hp = Math.min(HP + 90, unit.hp + 5); playGlass(0.12); emit(RING, toyDrum.x, toyDrum.y - 30, toyDrum.z, { life: 0.7, s0: 14, s1: 90, color: BLUE, a: 0.7 }); sparkle(chest(), BLUE, 4);
             } },
-        { title: 'Out of time!', sub: 'No key, no drum: now', floor: 0, aim: chest, note: 'OUT OF TIME — FIRE!', enter() { wait = 60; explosion(chest(), 0.8); },
+        { title: 'Out of time!', sub: 'He has neither key nor drum now. Shoot at him anywhere until he stops.', floor: 0, aim: chest, note: 'OUT OF TIME — FIRE!', enter() { wait = 60; explosion(chest(), 0.8); },
             step(dt) { // he reels about his place and claps at random
                 group.rotation.y += 0.02 * dt; group.rotation.z = Math.sin(t * 0.09) * 0.14; group.position.x = home.x + Math.sin(t * 0.017) * 46; group.position.z = home.z + Math.sin(t * 0.023) * 30;
                 if ((wait -= dt) <= 0) { _from.copy(chest()); circle(_from, 11, { speed: 0.7, toy: 'note' }); clap = 1; playGlass(0.4); wait = 95; } else clap = toward(clap, 0, 0.03 * dt);
@@ -117,16 +117,16 @@ function mole({ hills, tap, path }) {
     };
     const valve = trigger({ at: new THREE.Vector3(...tap.ring), r: 46, by: 'both', label: 'Tap', onSet() { flood = 0.01; playWaterJet(3, 1); } });
     const fight = phases(() => unit.hp, [
-        { note: () => (up > 0.7 ? 'HE IS UP: knock his helmet off!' : 'Under the sand: follow the running heap'), aim: () => (up > 0.3 && helmet.alive ? _w.copy(helmet.at) : face()), done: () => !helmet.alive, step(dt) { dig(dt, { stay: 330, n: 4, every: 95 }); } },
-        { title: 'Off with his helmet!', sub: 'Now it hurts, but only while he is up. A bomb on the running heap brings him up', floor: DEEP, open: () => up > 0.7, note: () => (dazed > 0 ? 'DIZZY — FIRE!' : up > 0.7 ? 'HE IS UP — FIRE!' : 'Under the sand: bomb the running heap'), aim: face, step(dt) { dig(dt, { stay: 270, n: 5, every: 80 }); } },
-        { title: 'He digs in deep!', sub: 'Turn on the garden tap: the water runs into his tunnels', note: () => (flood ? 'The water rises in his tunnels…' : 'TURN ON THE TAP: shoot it or fly into it'), aim: () => (flood ? face() : valve.at), trigger: () => (valve.armed ? valve : null), done: () => flood >= 150,
+        { note: () => (up > 0.7 ? 'HE IS UP: knock his helmet off!' : 'The mole is under the sand. Follow the running heap, and shoot when he comes up.'), aim: () => (up > 0.3 && helmet.alive ? _w.copy(helmet.at) : face()), done: () => !helmet.alive, step(dt) { dig(dt, { stay: 330, n: 4, every: 95 }); } },
+        { title: 'Off with his helmet!', sub: 'He has lost his helmet, so your shots hurt him now, but only above ground. Drop a bomb with [bomb] on the running heap to drive him out.', floor: DEEP, open: () => up > 0.7, note: () => (dazed > 0 ? 'DIZZY — FIRE!' : up > 0.7 ? 'HE IS UP — FIRE!' : 'The mole is under the sand. Drop a bomb with [bomb] on the running heap to drive him out.'), aim: face, step(dt) { dig(dt, { stay: 270, n: 5, every: 80 }); } },
+        { title: 'He digs in deep!', sub: 'The mole hides in his tunnels. Fly to the garden tap and turn it on: the water will drive him out.', note: () => (flood ? 'The water rises in his tunnels…' : 'Turn on the garden tap to flood his tunnels: shoot at it or fly into it.'), aim: () => (flood ? face() : valve.at), trigger: () => (valve.armed ? valve : null), done: () => flood >= 150,
             enter() { isUp = false; group.rotation.z = 0; valve.arm(); run.visible = false; },
             step(dt) {
                 valve.step(dt); if (!flood) { if (Math.random() < 0.06 * dt) crumbs(holes[Math.floor(Math.random() * holes.length)].position, 8); return; }
                 flood += dt; if (tap.wheel) tap.wheel.rotation.y += 0.12 * dt;
                 holes.forEach((h, i) => { if (flood > 30 + i * 14) for (let k = 0; k < 2; k++) emit(PUFF, h.position.x + rnd(-10, 10), h.position.y + 16, h.position.z + rnd(-10, 10), { vx: rnd(-24, 24), vy: rnd(90, 170), vz: rnd(-24, 24), g: 190, life: 1.3, s0: 4, s1: 11, color: WATER, a: 0.65 }); });
             } },
-        { title: 'Flushed out!', sub: 'Wet through, and nowhere to dig: after him', floor: 0, note: 'OUT IN THE OPEN — FIRE!', aim: face,
+        { title: 'Flushed out!', sub: 'The mole is wet and has nowhere to dig. Follow him and shoot until he gives up.', floor: 0, note: 'OUT IN THE OPEN — FIRE!', aim: face,
             enter() { free = isUp = true; wait = 60; let best = Infinity; for (let k = 0; k < 2600; k += 20) { along(path, k, _v); const d = _v.distanceToSquared(group.position); if (d < best) { best = d; s = k; } } playBossRoar(); crumbs(group.position, 30, 90); },
             step(dt) {
                 walk = (walk + dt) % 440; const pace = walk < 130 ? 0.9 : 0; s += pace * dt; const way = along(path, s, _v); group.position.x += (_v.x - group.position.x) * Math.min(1, 0.03 * dt); group.position.z += (_v.z - group.position.z) * Math.min(1, 0.03 * dt); turnTo(group, pace ? way : headingToPlayer(group), 0.07 * dt); // a run, then he stops to throw
@@ -162,9 +162,9 @@ function kite({ at, knot }) {
     const spit = (dt, n, every) => { if ((wait -= dt) > 0) return; _from.set(0, -20, 16).applyQuaternion(group.quaternion).add(group.position); wait = volley(_from, n, 0.09, { speed: 0.85, toy: 'dart' }) ? every : 15; };
     const cut = trigger({ at: tie, r: 46, by: 'both', label: 'knot', onSet() { sparkle(tie, [1, 0.9, 0.7], 20); } });
     const fight = phases(() => unit.hp, [
-        { note: () => tr`Paper: shots go straight through. Shoot the bows off its tail (${alive(bows)} left)`, aim: () => { const c = nearest(bows); return c ? _w.copy(c.at) : heart(); }, done: () => !alive(bows), step(dt) { fly(dt, { pace: 0.7, turn: 0.005 }); spit(dt, 3, 125); } },
-        { title: 'It cannot steer any more!', sub: 'But its string still holds it up: cut the knot on the climbing frame', note: 'CUT THE STRING: shoot the knot or fly through it', aim: () => cut.at, trigger: () => (cut.armed ? cut : null), done: () => cut.sets > 0, enter() { cut.arm(); }, step(dt) { cut.step(dt); fly(dt, { pace: 0.9, turn: 0.007, dives: 330 }); spit(dt, 5, 110); } },
-        { title: 'On the loose!', sub: 'Without its string it tears wherever you hit it', floor: 0, aim: heart, note: () => (dive > 0 ? 'DIVING — BREAK!' : 'IT TEARS — FIRE!'), enter() { loose = true; line.visible = false; playBossRoar(); }, step(dt) { fly(dt, { pace: 0.85, turn: 0.008, dives: 300, wide: 1.15 }); spit(dt, 7, 95); if (Math.random() < 0.15 * dt) emit(PUFF, group.position.x, group.position.y, group.position.z, { vx: rnd(-30, 30), vy: rnd(-10, 20), vz: rnd(-30, 30), g: 14, life: 2, s0: 3, s1: 4, color: Math.random() < 0.5 ? [0.9, 0.25, 0.2] : [1, 0.8, 0.3], a: 0.9 }); } },
+        { note: () => tr`The kite is made of paper, so your shots go straight through it. Shoot the bows off its tail (${alive(bows)} left).`, aim: () => { const c = nearest(bows); return c ? _w.copy(c.at) : heart(); }, done: () => !alive(bows), step(dt) { fly(dt, { pace: 0.7, turn: 0.005 }); spit(dt, 3, 125); } },
+        { title: 'It cannot steer any more!', sub: 'The kite is still held up by its string. Fly to the climbing frame and cut the knot there: shoot at it or fly through it.', note: 'Cut the string of the kite: shoot at the knot on the climbing frame, or fly through it.', aim: () => cut.at, trigger: () => (cut.armed ? cut : null), done: () => cut.sets > 0, enter() { cut.arm(); }, step(dt) { cut.step(dt); fly(dt, { pace: 0.9, turn: 0.007, dives: 330 }); spit(dt, 5, 110); } },
+        { title: 'On the loose!', sub: 'Without its string the kite tears easily. Shoot at any part of it.', floor: 0, aim: heart, note: () => (dive > 0 ? 'DIVING — BREAK!' : 'IT TEARS — FIRE!'), enter() { loose = true; line.visible = false; playBossRoar(); }, step(dt) { fly(dt, { pace: 0.85, turn: 0.008, dives: 300, wide: 1.15 }); spit(dt, 7, 95); if (Math.random() < 0.15 * dt) emit(PUFF, group.position.x, group.position.y, group.position.z, { vx: rnd(-30, 30), vy: rnd(-10, 20), vz: rnd(-30, 30), g: 14, life: 2, s0: 3, s1: 4, color: Math.random() < 0.5 ? [0.9, 0.25, 0.2] : [1, 0.8, 0.3], a: 0.9 }); } },
     ]);
     const unit = makeUnit({ group, name: 'Dragon kite', hp: HP, color: '#ff5a3a', xp: 400, boss: true, radius: 75, resist: armour(() => fight, () => _v.copy(group.position)),
         think(au, dt) {
@@ -201,10 +201,10 @@ function drone({ at, remote }) {
     };
     const off = trigger({ at: new THREE.Vector3(...remote.ring), r: 46, by: 'both', label: 'remote control', onSet() { beacon.material.color.setHex(0x331111); sparkle(off.at, VOLT, 30); playBeamHum(0.8, 1); explosion(off.at, 0.5); } });
     const fight = phases(() => unit.hp, [
-        { note: () => tr`Shoot its rotors off (${alive(mounts)} left)`, aim: () => { const c = nearest(mounts); return c ? _w.copy(c.at) : mid(); }, done: () => !alive(mounts), step(dt) { fly(dt, 0.0055 + 0.0012 * (4 - alive(mounts)), home.y); guns(dt, 4 + 4 - alive(mounts), 100); } },
-        { title: 'It flies on without them!', sub: 'Somebody holds it up by remote control: it lies on the bed', note: 'SWITCH OFF THE REMOTE CONTROL on the bed: shoot it or fly into it', aim: () => off.at, trigger: () => (off.armed ? off : null), done: () => off.sets > 0, enter() { off.arm(); playBossRoar(); },
+        { note: () => tr`Shoot at the rotors of the drone until they come off (${alive(mounts)} left).`, aim: () => { const c = nearest(mounts); return c ? _w.copy(c.at) : mid(); }, done: () => !alive(mounts), step(dt) { fly(dt, 0.0055 + 0.0012 * (4 - alive(mounts)), home.y); guns(dt, 4 + 4 - alive(mounts), 100); } },
+        { title: 'It flies on without them!', sub: 'The drone is still steered by remote control, and that lies on the bed. Fly there and switch it off.', note: 'Switch off the remote control on the bed to stop the drone: shoot at it or fly into it.', aim: () => off.at, trigger: () => (off.armed ? off : null), done: () => off.sets > 0, enter() { off.arm(); playBossRoar(); },
             step(dt) { off.step(dt); fly(dt, 0.008, home.y + 20); guns(dt, 7, 85); if ((hum -= dt) <= 0) { hum = 8; const k = Math.random(); _v.lerpVectors(off.at, group.position, k); emit(RING, _v.x, _v.y, _v.z, { life: 0.5, s0: 4, s1: 18, color: [0.4, 1, 0.5], a: 0.5 }); } } },
-        { title: 'No signal!', sub: 'It staggers through the air: now', floor: 0, aim: mid, note: 'NO SIGNAL — FIRE!', enter() { lost = true; wait = 70; explosion(group.position, 0.7); },
+        { title: 'No signal!', sub: 'Without its signal the drone staggers through the air. Shoot at it now.', floor: 0, aim: mid, note: 'NO SIGNAL — FIRE!', enter() { lost = true; wait = 70; explosion(group.position, 0.7); },
             step(dt) { fly(dt, 0.0075, home.y - 30 + Math.sin(t * 0.05) * 34); group.rotation.y += 0.05 * dt; if ((drop -= dt) <= 0) { drop = 100; circle(group.position, 12, { speed: 0.72 }); } if (Math.random() < 0.35 * dt) emit(PUFF, group.position.x, group.position.y + 12, group.position.z, { vy: 20, life: 1.3, s0: 5, s1: 20, color: SMOKE, a: 0.5 }); if (Math.random() < 0.1 * dt) sparkle(group.position, VOLT, 4); } },
     ]);
     const unit = makeUnit({ group, name: 'Racing drone', hp: HP, color: '#ff3d9a', xp: 400, boss: true, radius: 80, resist: armour(() => fight, () => _v.copy(group.position), { add: n => { if (fight.index === 0) shake.add(n); } }),

@@ -75,9 +75,9 @@ export const TOYSHOP = {
     starts: up([[0, 300, -430, 0], [-540, 320, -300, 0.95], [560, 320, -300, -0.95], [-560, 320, 330, 2.1]]),
     stages: [
         { extra: POOLS.toyshop },
-        { kind: 'express', points: 40, target: 95, why: 'The shop is asleep. Three neon signs, and each wakes a part of it. The last one wakes somebody else' },
-        { kind: 'robots', points: 20, target: 50, why: 'Three robots, still in their boxes. Set them free: you will need their hands' },
-        { kind: 'boss', points: 40, target: 90, why: 'He has been taking children\'s pocket money since 1987, and nobody has ever won', boss: { kind: 'claw', wait: { at: up([MACHINE.home])[0], ry: MACHINE.ry, r: MACHINE.r, h: MACHINE.h } } },
+        { kind: 'express', points: 40, target: 95, why: 'The shop is asleep. Light three neon signs: fly through the ring at one end of each, and be at the other end before the spark. The last one wakes somebody else.' },
+        { kind: 'robots', points: 20, target: 50, why: 'Three robots are still in their boxes. Shoot the cellophane off, and keep the price guns away from them: you will need their hands.' },
+        { kind: 'boss', points: 40, target: 90, why: 'The claw machine has been taking children\'s pocket money since 1987, and nobody has ever won. Shoot the talons off his claw.', boss: { kind: 'claw', wait: { at: up([MACHINE.home])[0], ry: MACHINE.ry, r: MACHINE.r, h: MACHINE.h } } },
     ],
     fightFrom: 230, passFrom: 380,
     toys: up([[-600, 372, 420], [215, 208, -440], [-590, 250, 430]]),

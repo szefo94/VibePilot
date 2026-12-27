@@ -156,7 +156,7 @@ export function createSite() {
         for (const q of tosses.slice()) { q.t += dt; const k = Math.min(1, q.t / q.time), { o } = q; o.x = q.x + (q.to.x - q.x) * k; o.z = q.z + (q.to.z - q.z) * k; o.y = q.y * (1 - k) + q.up * 4 * k * (1 - k); o.yaw += 0.08 * dt; o.seat(); if (k >= 1) { tosses.splice(tosses.indexOf(q), 1); o.y = 0; o.mode = 'lie'; _playScrap('clang'); puffs(o.x, o.z, 8); q.then?.(); } }
         for (const c of couriers.slice()) { c.t += dt; const k = Math.min(1, c.t / 52); gustawCrane.seat(rig.cubes + couriers.indexOf(c), _v); c.mesh.position.set(PRESS.x + (_v.x - PRESS.x) * k, F + 30 + (_v.y - F - 30) * k + 90 * 4 * k * (1 - k), PRESS.z + (_v.z - PRESS.z) * k); c.mesh.rotation.x += 0.16 * dt; if (k >= 1) { couriers.splice(couriers.indexOf(c), 1); scene.remove(c.mesh); rig.cubes++; gustawCrane.shows(rig.cubes); _playScrap('clank'); sparkle(_v, GOLD, 14); site.onCube?.(rig.cubes); } }
         site.press.step(dt); board(dt); stepLobs(dt); marks();
-        const on = onScale(rig.t.x, rig.t.z, 0); if (on && !odd && !site.told.crane) { site.told.crane = true; banner('Cranes do not count', tr`It has to be ${FULL} kilos of scrap`); } odd = on;
+        const on = onScale(rig.t.x, rig.t.z, 0); if (on && !odd && !site.told.crane) { site.told.crane = true; banner('Cranes do not count', tr`It has to be ${FULL} kilos of scrap.`); } odd = on;
     };
     return site;
 }

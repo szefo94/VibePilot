@@ -42,7 +42,7 @@ function plough(stage, { run }) {
         step(dt) { rig.load = rig.tool ? 0.22 : 0; if (rig.tool) soil.plough(rig.t, dt); for (const m of moles) m.step(dt); if (out() > said) { said = out(); banner(tr`Mole ${said}/3 moves out`, said < 3 ? 'He takes his suitcase and goes' : 'The strip is yours'); } },
         moles, done: () => soil.grid.share >= ENOUGH && out() === 3, count: () => `${Math.min(pct(soil.grid.share), pct(ENOUGH))}/${pct(ENOUGH)}% · ${out()}/3`,
         goal: () => { const m = closest(inside()); return m && (soil.grid.share >= ENOUGH || Math.hypot(m.x - rig.t.x, m.z - rig.t.z) < 260) ? _v.set(m.x, F + 56, m.z) : cell(soil.grid); },
-        note: () => (!rig.tool ? 'Plough down!' : soil.grid.share >= ENOUGH ? 'Close the last moles in with furrows' : 'Turn the earth. Closed in by furrows, a mole moves out'),
+        note: () => (!rig.tool ? 'The plough is up and does not turn the earth. Press [missile] to lower it.' : soil.grid.share >= ENOUGH ? 'Only a few moles are left. Close them in with furrows on every side, and they will move out.' : 'Drive over the field with the plough down. A mole closed in by furrows on every side moves out.'),
         end() { for (const m of moles) m.catch(); rig.clear(); }, linger(dt) { for (const m of moles) m.step(dt); },
     };
 }
@@ -53,19 +53,19 @@ function harvest(stage, { run }) {
     const by = () => Math.hypot(rig.t.x - WAGON.x, rig.t.z - WAGON.z) < BESIDE, full = () => tank >= TANK, enough = () => wheat.grid.done >= need;
     return {
         step(dt) {
-            if (!full()) { tank = Math.min(TANK, tank + wheat.mow(rig.t)); if (full()) { _playEmptyClip(); banner('The tank is full', 'To the wagon by the yard, and out with the pipe'); } }
+            if (!full()) { tank = Math.min(TANK, tank + wheat.mow(rig.t)); if (full()) { _playEmptyClip(); banner('The tank is full', 'Drive to the wagon by the yard, stop beside it, and press [missile] to swing out the pipe.'); } }
             else if ((shut -= dt) <= 0 && wheat.grid.open(wheat.grid.at(rig.spot(HEADER.at, _w).x, _w.z))) { shut = 90; _playEmptyClip(); }
             rig.load = 0.18 * tank / TANK;
             if (rig.tool && tank > 0 && by() && Math.abs(rig.t.v) < 0.9) {
                 const k = Math.min(tank, POUR * dt); tank -= k; field.wagon += k / need; const a = rig.spot(-4, _w).setY(F + 58), b = _v.set(WAGON.x, F + 48, WAGON.z);
                 for (let i = 0; i < 3; i++) { const q = Math.random(); emit(SPARK, a.x + (b.x - a.x) * q, a.y + 26 * Math.sin(q * Math.PI) + (b.y - a.y) * q, a.z + (b.z - a.z) * q, { vx: rnd(-6, 6), vy: 6, vz: rnd(-6, 6), g: 60, life: 0.4, s0: 3, color: GRAIN }); }
-                if ((pours -= dt) <= 0) { pours = 9; _playFarm('pour'); } if (tank <= 0) { _playCollectGreen(); told = true; if (!enough()) banner('Empty again', 'Back into the wheat'); }
+                if ((pours -= dt) <= 0) { pours = 9; _playFarm('pour'); } if (tank <= 0) { _playCollectGreen(); told = true; if (!enough()) banner('Empty again', 'Drive back into the wheat and mow on.'); }
             }
             for (const b of boars) b.step(dt);
         },
         boars, tank: () => tank, full, by, enough, done: () => enough() && tank < 1, count: () => tr`${Math.min(pct(wheat.grid.share), pct(ENOUGH))}/${pct(ENOUGH)}% · tank ${pct(tank / TANK)}%`,
         goal: () => (full() || (enough() && tank >= 1) ? _v.set(WAGON.x, F + 90, WAGON.z) : cell(wheat.grid, 50, 60)),
-        note: () => (boars.some(b => b.mode === 'snort') ? 'A boar digs in his heels: honk!' : full() || enough() ? (!by() ? 'To the wagon with the grain' : !rig.tool ? 'Out with the pipe!' : 'Stand still: it is running') : told ? 'On through the wheat' : 'Mow the wheat. If a boar stands in the way, honk'),
+        note: () => (boars.some(b => b.mode === 'snort') ? 'A boar stands in your way and will not move. Honk at him with [fire].' : full() || enough() ? (!by() ? 'The tank is full. Take the grain to the wagon by the yard.' : !rig.tool ? 'You are beside the wagon. Press [missile] to swing out the pipe and unload the grain.' : 'The grain is running into the wagon. Stand still until the tank is empty.') : told ? 'Drive back into the wheat and go on mowing.' : 'Drive through the wheat to mow it. If a boar stands in the way, honk at him with [fire].'),
         end() { for (const b of boars) b.bolt(); if (boars.length) _playKillConfirm(); field.wagon = 1; rig.clear(); }, linger(dt) { for (const b of boars) b.step(dt); },
     };
 }
@@ -82,13 +82,13 @@ function mud(stage, { run }) {
             const taut = leash(on.x, on.z, ROPE), pulling = taut && rig.t.v > 0.25, k = tow.step(dt, pulling), h = rig.spot(-36, _w); if (pulling) wheelspin(dt);
             const dx = h.x - on.x, dz = h.z - on.z, d = Math.hypot(dx, dz) || 1; on.yaw = Math.atan2(dx, dz);
             if (k === 1) { on.x += dx / d * COMES * dt; on.z += dz / d * COMES * dt; }
-            if (k === -1) { const bx = on.x0 - on.x, bz = on.z0 - on.z, b = Math.hypot(bx, bz) || 1, s = Math.min(b, BACK); on.x += bx / b * s; on.z += bz / b * s; on = null; loose = 60; rig.t.v *= 0.3; banner('The rope has slipped off', 'Ease off while it is red, then pull again'); return; }
+            if (k === -1) { const bx = on.x0 - on.x, bz = on.z0 - on.z, b = Math.hypot(bx, bz) || 1, s = Math.min(b, BACK); on.x += bx / b * s; on.z += bz / b * s; on = null; loose = 60; rig.t.v *= 0.3; banner('The rope has slipped off', 'Pull while the rope is green. When it turns red, take your foot off, or it will snap.'); return; }
             rope.between(_v.set(on.x, F + 20, on.z), h.setY(F + 15), tow.holds ? 0.35 + 0.65 * tow.strain : tow.strain);
             if (Math.hypot(on.x - on.x0, on.z - on.z0) > on.r + 8) { const o = on; on = null; loose = 40; rope.hide(); rig.blocks.splice(rig.blocks.findIndex(b => b.o === o), 1); field.release(o); banner(who[o.who], left().length ? 'He will wait for you by the vegetable patch' : 'Everybody is waiting by the vegetable patch'); }
             else if (tow.holds) glint(on.x, F + 60, on.z);
         },
         tow, on: () => on, left, done: () => !left().length, count: () => `${3 - left().length}/3`, goal: () => { const o = on ?? closest(left()); return o ? _v.set(o.x, F + 80, o.z) : null; },
-        note: () => (!on ? 'Drive up close: the rope goes on by itself' : tow.holds ? 'It holds: ease off!' : 'It gives: pull!'), end() { rope.hide(); for (const o of left()) field.release(o); rig.clear(); },
+        note: () => (!on ? 'Drive up close to the one who is stuck. The rope ties itself on.' : tow.holds ? 'The mud holds fast. Ease off now, or the rope will snap!' : 'The mud gives way. Drive on and pull!'), end() { rope.hide(); for (const o of left()) field.release(o); rig.clear(); },
     };
 }
 

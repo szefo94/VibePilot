@@ -33,8 +33,8 @@ function rollout(stage, { run }) {
     const thick = () => { let best = null, most = 0; for (let i = 0; i < 40; i++) { const a = i * 2.4, q = Math.sqrt((i + 0.5) / 40) * 0.98, x = CAKE.x + Math.sin(a) * q * CAKE.a, z = CAKE.z + Math.cos(a) * q * CAKE.b, h = dough.mean(x, z, 40); if (h <= 8.5) continue; const v = h - mine({ x, z }) * 0.02; if (!best || v > most) { most = v; best = { x, z }; } } return best; };
     return {
         step(dt) { if ((look -= dt) > 0) return; look = 12; share = dough.thin(); spot = thick(); }, site, share: () => share, done: () => share >= DONE.share, count: () => tr`${pct(share)}% of ${pct(DONE.share)}%`, goal: () => { const b = nearest(site.bubbles.filter(o => o.late)) ?? spot; return b ? _v.set(b.x, F + 60, b.z) : null; },
-        note: () => (site.bubbles.some(b => b.late) ? 'A blister is about to burst: over it, quickly!' : rig.heavy ? 'Slow and flat. Flour behind you keeps it down longer' : Math.abs(rig.t.v) > 1.5 ? 'Too fast to get it flat: slower, or with your full weight' : 'The slower, the flatter. And it rises again!'),
-        end() { rig.clear(); banner('The whole cake is thin', 'Quick, the cutters, before it rises'); },
+        note: () => (site.bubbles.some(b => b.late) ? 'A blister in the dough is about to burst. Drive over it quickly to flatten it!' : rig.heavy ? 'Roll slowly, and the dough gets flat. Hold [fire] to strew flour behind you: on flour it rises more slowly.' : Math.abs(rig.t.v) > 1.5 ? 'You are too fast to get the dough flat. Slow down, or press [missile] to put your full weight on it.' : 'Drive over the whole cake. The slower you go, the flatter it gets. Hurry, for it rises again!'),
+        end() { rig.clear(); banner('The whole cake is thin', 'The dough is flat. Now drive over the cutters quickly, before it rises.'); },
     };
 }
 function cutters(stage, { run }) {
@@ -44,7 +44,7 @@ function cutters(stage, { run }) {
     site.onMended = () => { heal(3); _playKillConfirm(); banner('Now he is thin enough', 'And not even cross with you'); }; site.onFled = () => site.say('fled', 'He has jumped off the board', 'One guard fewer for later');
     return {
         step() {}, site, left, fat, done: () => used() === 6 && !fat().length && !men.some(o => o.mode === 'rises'), count: () => tr`${used()}/6 · standing: ${site.good().length}`, goal: () => { const o = fat()[0] ?? nearest(left()); return o ? _v.set(o.x, F + 60, o.z) : null; },
-        note: () => { if (fat().length) return 'After the fat one: roll over him'; const c = nearest(left()); return !c ? '' : c.thin ? 'Its ring is green: now over the middle of the cutter' : tr`Too thick round it. Roll beside it first: ${pct(Math.min(1, 8.6 / c.thick))}%`; },
+        note: () => { if (fat().length) return 'The fat gingerbread man is running away. Drive after him and roll over him.'; const c = nearest(left()); return !c ? '' : c.thin ? 'The dough is thin enough and the ring is green. Now drive over the middle of the cutter.' : tr`The dough is still too thick round this cutter. Roll it flat beside it first: ${pct(Math.min(1, 8.6 / c.thick))}%.`; },
         end() { rig.clear(); banner(tr`${site.good().length} of six can stand`, 'They will hold the border for you. And in the bowl something wakes up'); },
     };
 }

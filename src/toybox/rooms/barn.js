@@ -48,7 +48,7 @@ function maze(stage, { run }) {
         step() { const w = where(); if (w > said && w < 3) { said = w; if (w) { banner(...lines[w]); heal(10); } } if (barn.wayOut() && !found && !state._playerDown && Math.hypot(tank.drive.x - TRACTOR.from[0], tank.drive.z - TRACTOR.from[1]) < 105) found = true; },
         units: () => living(units).filter(u => u.group.position.z > (WALLS[where() - 1]?.z ?? -9999) && u.group.position.z < (WALLS[where()]?.z ?? 9999)), up: 60, fight: () => false, done: () => found, count: () => `${WALLS.filter((_, w) => barn.walls.open(w)).length}/3`,
         goal: () => { const w = wall(); if (w === 3) return _v.copy(barn.train.at); const b = bale(w), g = gate(w); return b && Math.hypot(tank.drive.x - b.x, tank.drive.z - b.z) > 150 ? _v.set(b.x, F + 90, b.z) : g; },
-        note: () => { const w = wall(); return w === 3 ? 'There is old Ciapek! Drive up to the tractor' : w === 0 ? 'Shoot the round bale: rolling fast, it goes through the wall' : 'Roll a round bale to the thin place with the flag, then shoot it through'; },
+        note: () => { const w = wall(); return w === 3 ? 'The way out is free. Drive up to old Ciapek the tractor to leave the maze.' : w === 0 ? 'Now shoot at the round bale. When it rolls fast, it will break through the wall.' : 'Look for the thin place in the wall with the flag on it. Roll a round bale in front of it and shoot the bale through.'; },
         end() { clear(units); clearDrops(); barn.hooks.splice(barn.hooks.indexOf(hook), 1); barn.clearWay(); barn.train.call(); },
     };
 }
@@ -74,7 +74,7 @@ function hens(stage, { run }) {
             }
         },
         units: () => [], fight: () => false, done: () => !out().length, count: () => `${need - out().length}/${need}`, goal: () => { const h = out().reduce((a, b) => (a && Math.hypot(a.x - tank.drive.x, a.z - tank.drive.z) < Math.hypot(b.x - tank.drive.x, b.z - tank.drive.z) ? a : b), null); return h ? _v.set(h.x, F + 50, h.z) : null; },
-        flock: out, note: () => 'Get behind a hen and she runs ahead of you: into the coop with the ramp', end() { for (const h of flock) scene.remove(h.root); },
+        flock: out, note: () => 'Drive up behind a hen, and she will run ahead of you. Herd her like that up the ramp into the coop.', end() { for (const h of flock) scene.remove(h.root); },
     };
 }
 
@@ -94,7 +94,7 @@ function billiards(stage, { run }) {
         },
         units: () => [], fight: () => false, done: () => !away().length, count: () => `${3 - away().length}/3`, rings: away, loose,
         goal: () => { const r = away()[0]; if (!r) return null; const b = loose().reduce((a, c) => (a && Math.hypot(a.x - r.x, a.z - r.z) <= Math.hypot(c.x - r.x, c.z - r.z) ? a : c), null); return b && Math.hypot(tank.drive.x - b.x, tank.drive.z - b.z) > 140 ? _v.set(b.x, F + 90, b.z) : _v.set(r.x, F + 60, r.z); },
-        note: () => 'A shell sends a bale rolling, the tank pushes it gently: one into every ring', end() { for (const r of rings) { scene.remove(r.m); r.m.material.dispose(); } for (const b of balls) { b.held = false; b.home = null; } },
+        note: () => 'Put one bale into every ring. A shell sends it rolling fast, and the tank can push it gently.', end() { for (const r of rings) { scene.remove(r.m); r.m.material.dispose(); } for (const b of balls) { b.held = false; b.home = null; } },
     };
 }
 
@@ -120,7 +120,7 @@ function grain(stage, { run, lose }) {
         },
         units: () => (going ? living(birds) : [...shut(), ...living([cock])]), up: 14, fight: () => birds.some(u => u.hp > 0 && u.sits), done: () => train.mode === 'there', count: () => (going ? `${Math.max(0, Math.round(train.grain))}%` : `${3 - shut().length}/3`), quiet: () => false, going: () => going, cock,
         goal: () => { if (!going) return shut().length ? _v.copy(shut()[0].group.position).setY(shut()[0].group.position.y + 20) : _v.copy(train.wagonAt); const b = nearest(living(birds).filter(u => u.sits)); return train.blocked ? _v.set(train.blocked.x, F + 90, train.blocked.z) : b ?? _v.copy(train.wagonAt); },
-        note: () => (!going ? (shut().length ? 'Mortar onto the three hatches in the granary roof: the grain has stuck' : 'It runs into the wagon…') : train.blocked ? 'A bale lies in Ciapek\'s way: shoot it aside' : train.waits ? 'You are in Ciapek\'s way: he is waiting for you' : birds.some(u => u.hp > 0 && u.sits) ? 'Crows at the grain! Shoot them off the wagon' : robbed ? 'Stay by the wagon' : 'Go ahead of him and clear the road'),
+        note: () => (!going ? (shut().length ? 'The grain has stuck in the granary. Fire the mortar ([missile]) at the three hatches in its roof to get it moving.' : 'The grain is running into the wagon. Wait a moment until it is full.') : train.blocked ? 'A bale is blocking Ciapek\'s way. Shoot at it to push it aside.' : train.waits ? 'You are standing in Ciapek\'s way. Drive aside so that he can go on.' : birds.some(u => u.hp > 0 && u.sits) ? 'Crows are eating the grain! Shoot them off the wagon.' : robbed ? 'Stay by the wagon and guard the grain until Ciapek has arrived.' : 'Drive ahead of Ciapek and shoot the bales off his road.'),
         end() {
             clear(birds); clear([cock]); clear(lids); lids.forEach((_, i) => barn.openHatch(i)); const left = going ? Math.max(12, train.grain) : 60; train.finish(); train.grain = left; train.tip(left / 100); playRebirth(); straw(train.heap.position, 20);
         },

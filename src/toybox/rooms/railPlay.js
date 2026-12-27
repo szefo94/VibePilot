@@ -82,7 +82,7 @@ function createMice(room) {
             else if (me.mode === 'chase') {
                 const g = gap(net, train, 1, rig.train, 2600); if ((me.held -= dt) > 0) want = 0; else if (f[0] === 'f') want = 3.4; else want = g === null ? 4.6 : g > 520 ? 5 : Math.min(5, Math.max(1.4, rig.v + 0.62));
                 if (g !== null && g < 300 && squeak <= 0) { squeak = 90; _playTrain('squeak'); }
-                if (g !== null && g < 5 && f[0] !== 'f' && rig.cars.length) { me.mode = 'unhook'; me.unhooked = 0; banner('The mice have hold of your last wagon!', 'Throw the points behind you while they are at it'); }
+                if (g !== null && g < 5 && f[0] !== 'f' && rig.cars.length) { me.mode = 'unhook'; me.unhooked = 0; banner('The mice have hold of your last wagon!', 'Throw the points behind you with [fire], while they are busy with the wagon.'); }
             } else if (me.mode === 'unhook') { // they hang on to it and work the hook
                 want = rig.v; if (f[0] === 'f') { me.mode = 'chase'; } else if ((me.unhooked += dt) > UNHOOK) steal();
             } else if (me.mode === 'away') {

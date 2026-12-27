@@ -51,9 +51,9 @@ export const POND_MAP = {
     sky: { dome: true, fogDensity: 0.0003, horizon: 0xe59a86, background: 0xe59a86, light: { fogDensity: 0.0003, zenith: 0x27407e, horizon: 0xf2a88c, haze: 0xa58cb0, mountain: 0x5d6694, cloud: 0xf0b8b0, clouds: 0.4, stars: 0.5, disc: 0xffd8a0, glow: 0xff9a70, discSize: 0.9992, ambient: 0.24, hemi: [0xa9bdf2, 0x6a76a8, 0.62], sun: [0xffc09a, 0.95], sunDir: [-0.66, 0.34, 0.5] } },
     starts: [[60, F + 34, -470, 0]],
     stages: [
-        { kind: 'lanterns', points: 26, target: 60, why: 'Four lanterns are frozen in under the snow. Turn your back on them, and blow' },
-        { kind: 'match', points: 30, target: 115, why: 'The penguins have come to play, and they guard their goal all together. Three goals' },
-        { kind: 'boss', points: 44, target: 130, why: 'It is large, it is cross, and it trails a line behind it', boss: { kind: 'pike' } },
+        { kind: 'lanterns', points: 26, target: 60, why: 'Four lanterns are frozen in under heaps of snow. Pufek blows backwards: turn your back to each heap and blow it away.' },
+        { kind: 'match', points: 30, target: 115, why: 'The penguins have come to play hockey, and all of them stand in goal. Score three goals: push the puck, or blow it in.' },
+        { kind: 'boss', points: 44, target: 130, why: 'A large, cross pike swims under the ice and trails a line behind it. Lure it under the boulders first.', boss: { kind: 'pike' } },
     ],
     toys: [[-640, F + 18, 120], [-60, F + 18, 505], [648, F + 18, 40]],
 };

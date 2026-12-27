@@ -51,9 +51,9 @@ export const BLOCKS_MAP = {
     sky: { dome: true, fogDensity: 0.00016, horizon: 0xf6dcb0, background: 0xf6dcb0, light: { fogDensity: 0.00016, zenith: 0x9fc4dc, horizon: 0xf8dfb4, haze: 0xf0d8b0, mountain: 0xe0c8a0, cloud: 0xffffff, clouds: 0, stars: 0, disc: 0xfff0c8, glow: 0xffd890, discSize: 0.9999, ambient: 0.34, hemi: [0xfff6e6, 0x9a8468, 0.72], sun: [0xffe6bc, 1.2], sunDir: [-0.62, 0.62, -0.34] } },
     starts: [[0, 40, -520, 0]].map(([x, y, z, a]) => [x, F + y, z, a]),
     stages: [
-        { kind: 'wreck', points: 30, target: 80, why: 'Tomorrow is Monday, and three houses stand so crooked that they are marked with a red cross. Granny\'s cottage stays' },
-        { kind: 'bridge', points: 28, target: 50, why: 'The crane does not swim. But two chimneys stand on the bank, and each is just as long as the river is wide' },
-        { kind: 'boss', points: 42, target: 130, why: 'He cannot sleep, because somebody might be taller than he is in the meantime', boss: { kind: 'scraper', wait: { at: [HOME.x, F, HOME.z], ry: Math.PI, r: HOME.r, h: 168 } } },
+        { kind: 'wreck', points: 30, target: 80, why: 'Three crooked houses are marked with a red cross. Knock them down with the wrecking ball, but do not touch Granny\'s cottage.' },
+        { kind: 'bridge', points: 28, target: 50, why: 'The crane cannot swim across the river. Knock two chimneys down so that they fall across it and make a bridge.' },
+        { kind: 'boss', points: 42, target: 130, why: 'The Scraper cannot sleep for fear that somebody might be taller. Break the gold keystones behind his lit windows to make him shorter.', boss: { kind: 'scraper', wait: { at: [HOME.x, F, HOME.z], ry: Math.PI, r: HOME.r, h: 168 } } },
     ],
     toys: [[-560, 18, -560], [575, 18, 100], [565, 18, 740]].map(([x, y, z]) => [x, F + y, z]),
 };

@@ -27,6 +27,7 @@
  */
 import { _playCollectCyan, _playKillConfirm, playDown, playRebirth } from '../audio.js';
 import { TARGET_FPS } from '../config.js';
+import { withKeys } from '../controls/keyNames.js';
 import { tr } from '../core/i18n.js';
 import { onSettingChange } from '../core/settings.js';
 import { state } from '../state.js';
@@ -142,7 +143,7 @@ document.body.appendChild(dark);
 function lose(title, sub, reset) {
     if (run.lost || run.done) return;
     run.losses++; run.lost = { t: LOST_S, reset }; playDown(); pointAt(null); banner('');
-    dark.replaceChildren(...[title, sub, 'Once more from here'].map((line, i) => Object.assign(document.createElement('div'), { className: ['tb-big', 'tb-sub', 'tb-again'][i], textContent: tr(line) }))); dark.hidden = false;
+    dark.replaceChildren(...[title, sub, 'Once more from here'].map((line, i) => Object.assign(document.createElement('div'), { className: ['tb-big', 'tb-sub', 'tb-again'][i], textContent: withKeys(tr(line)) }))); dark.hidden = false;
 }
 /** In the dark after a stage was lost: nothing goes on until it has been set back. */
 function stepLost(s) {

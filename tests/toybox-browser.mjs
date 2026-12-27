@@ -152,9 +152,9 @@ async function gardenHose() {
         let n = 0; while (B.fight.index === 1 && n < 900) { stay(over(170), 1); n++; } out.frames = n; out.next = B.fight.index;
         return out;
     }`);
-    check('the hose: nothing to take before the digger is stuck, nothing washed without it or beside the digger', r.early === 0 && r.phase === 1 && /fetch/.test(r.without) && r.taken === 0 && r.beside === 0, r);
-    check('the hose: over the digger the sand goes bit by bit, not from too high up', r.some > 20 && r.some < 50 && /Too high/.test(r.high), r);
-    check('the hose: a crash drops it; fetched again, it goes on where it was', /fetch/.test(r.dropped) && r.kept > r.some - 15 && r.kept <= r.some && r.next === 2 && r.frames > 150 && r.frames < 400, r);
+    check('the hose: nothing to take before the digger is stuck, nothing washed without it or beside the digger', r.early === 0 && r.phase === 1 && /take the garden hose/.test(r.without) && r.taken === 0 && r.beside === 0, r);
+    check('the hose: over the digger the sand goes bit by bit, not from too high up', r.some > 20 && r.some < 50 && /too high/.test(r.high), r);
+    check('the hose: a crash drops it; fetched again, it goes on where it was', /take the garden hose/.test(r.dropped) && r.kept > r.some - 15 && r.kept <= r.some && r.next === 2 && r.frames > 150 && r.frames < 400, r);
     await page.context().close();
 }
 
@@ -226,7 +226,7 @@ async function switches() {
         t.dispose();
         return out;
     }`);
-    check('a cartridge is carried, lost in a crash, and three of them start the game', /^Carrying/.test(r.held) && /^Fetch/.test(r.lost) && r.next === 1, r);
+    check('a cartridge is carried, lost in a crash, and three of them start the game', /^You are carrying/.test(r.held) && /^Fly to a/.test(r.lost) && r.next === 1, r);
     check('a trigger: set off from outside, once for each arming', r.trigger.join() === '0,0,0,1,1,1,1,2', r.trigger);
     const stars = await debug(page, `T => {
         const seen = []; T.run.toys = 0; T.run.crashes = 0;

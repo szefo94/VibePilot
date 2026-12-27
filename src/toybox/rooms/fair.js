@@ -33,7 +33,7 @@ function balloons(stage, { run }) {
     return {
         all, step(dt, s) { all.step(dt, s); }, linger: (dt, s) => all.linger(dt, s), units: () => fair.fliers(), fight: () => false, done: () => all.tied() === all.list.length, count: () => `🎈 ${all.tied()}/${all.list.length}`,
         goal() { const o = target(); return o && (o.mesh ? over(o.at, -30) : _g.copy(o.at)); },
-        note() { const h = all.held().length, o = target(); return o?.mesh ? (h ? tr`${h} on the string: they pull you up. Another, or down to the stalls` : 'Fly into the string under a balloon') : o ? tr`Down to ${tr(COLOR[o.c])}: over its roof, into the ring` : ''; }, end: () => all.end(),
+        note() { const h = all.held().length, o = target(); return o?.mesh ? (h ? tr`You carry on your string: ${h}. They pull you up. Fly into one more, or bring them down to the stalls of their colours.` : 'Fly into the string that hangs under a balloon, and the helicopter will take it along.') : o ? tr`Take the balloon down to ${tr(COLOR[o.c])}. Hover over the roof and sink into the ring: it ties itself on.` : ''; }, end: () => all.end(),
     };
 }
 
@@ -41,7 +41,7 @@ function gallery(stage, { run }) {
     const fair = fairOf(run), ducks = spawnDucks(), front = V([DUCKS.x, 150, DUCKS.front - 190]); let woke = false; fair.gear(false);
     return {
         ducks, step(dt, s) { ducks.step(dt, s); if (ducks.round === 1 && !woke) { woke = true; fair.wake(2); } }, units: () => [...ducks.up().map(o => o.unit), ...fair.fliers()], fight: () => true, done: () => ducks.done(), count: () => `🦆 ${ducks.all.filter(o => o.down).length}/${ducks.total}`,
-        goal: () => (flat(plane.position, front) > 260 ? front : ducks.up().find(o => o.group.visible)?.group.position ?? front), note: () => (ducks.round === ROUNDS.length - 1 ? 'The golden duck: several hits' : 'Hover before the wagon and shoot the ducks. The gun aims by itself'), end: () => ducks.end(),
+        goal: () => (flat(plane.position, front) > 260 ? front : ducks.up().find(o => o.group.visible)?.group.position ?? front), note: () => (ducks.round === ROUNDS.length - 1 ? 'The golden duck is out. It takes several hits before it falls.' : 'Hover in front of the wagon and shoot the tin ducks with [fire]. The gun aims by itself.'), end: () => ducks.end(),
     };
 }
 
@@ -53,14 +53,14 @@ function merry(stage, { run }) {
     return {
         step(dt) {
             for (const o of fair.fuses) {
-                if (o.placed) continue; if (o.step(dt)) banner('Hooked!', !fair.power ? 'Lower it onto a gold ring on the roof of the merry-go-round' : 'Hold it low over the rim of the turning roof: a gold ring comes round under it'); const foot = o.at.y - FUSE, d = Math.hypot(o.at.x - MERRY.x, o.at.z - MERRY.z);
+                if (o.placed) continue; if (o.step(dt)) banner('Hooked!', !fair.power ? 'Take it to the merry-go-round and lower it onto a gold ring on the roof.' : 'Hold it low over the rim of the turning roof, and a gold ring will come round under it.'); const foot = o.at.y - FUSE, d = Math.hypot(o.at.x - MERRY.x, o.at.z - MERRY.z);
                 if (!o.held && Math.abs(foot - top) < 4 && d < MERRY.canopy[0]) { const a = Math.atan2(o.at.x - MERRY.x, o.at.z - MERRY.z) + fair.rate * dt; o.at.x = MERRY.x + Math.sin(a) * d; o.at.z = MERRY.z + Math.cos(a) * d; } // (it lies there and turns with it)
-                if (!o.held && d < 140 && foot < map.arena.floor + 60) { o.at.copy(o.home); banner('Under the seats', 'The raffle man has put it back on his counter'); continue; }
+                if (!o.held && d < 140 && foot < map.arena.floor + 60) { o.at.copy(o.home); banner('Under the seats', 'The raffle man has put the fuse back on his counter. Fetch it from there again.'); continue; }
                 const i = foot < top + 20 && foot > top - 16 ? open().find(k => flat(fair.socket(k), o.at) < 24) : undefined; if (i === undefined) continue;
                 o.put(fair.socket(i)); seats[i] = fair.seated[i] = o; playRebirth(); heal(12); sparkle(o.at, SHINE, 30); banner(...SAID[fair.power]); fair.power++; if (fair.power === 1) fair.wake(2);
             }
         },
-        units: () => fair.fliers(), fight: () => false, done: () => fair.power >= 3, count: () => `⚡ ${fair.power}/3`, goal: () => (held() ? over(socket(), FUSE + 40) : loose() && over(loose().at, 36)), note: () => (held() ? (!fair.power ? 'Lower it onto a gold ring on the roof of the merry-go-round' : 'Low over the turning roof: wait there until a gold ring comes round') : 'Hook a fuse by its ring, on the counter of the raffle'), end() { fair.gear(false); heli.release = null; },
+        units: () => fair.fliers(), fight: () => false, done: () => fair.power >= 3, count: () => `⚡ ${fair.power}/3`, goal: () => (held() ? over(socket(), FUSE + 40) : loose() && over(loose().at, 36)), note: () => (held() ? (!fair.power ? 'Take it to the merry-go-round and lower it onto a gold ring on the roof.' : 'Hang low over the edge of the turning roof and wait there, until a gold ring comes round under the fuse.') : 'Fly over the counter of the raffle and lower the rope, until it hooks a fuse by its ring.'), end() { fair.gear(false); heli.release = null; },
     };
 }
 
@@ -68,7 +68,7 @@ function fire(stage, { run }) {
     const fair = fairOf(run), blaze = spawnFire(fair); let t = 0; fair.gear(false);
     return {
         blaze, step(dt, s) { t += s; blaze.step(dt, s); if (t > 5) fair.pop(dt, s); }, units: () => fair.fliers(), fight: () => blaze.held, done: () => !blaze.lit().length, count: () => `🔥 ${blaze.lit().length}`, goal: () => (blaze.held ? blaze.next()?.at ?? null : blaze.take.at),
-        note: () => (!blaze.held ? 'Take the hose: the gold ring at the fire engine' : blaze.fanned ? 'TOO CLOSE: your rotor fans the flames!' : fair.lid > 0.5 ? 'The popcorn kettle shoots: give it some water, too' : 'Hold the trigger: water! It aims at the flames by itself'), end: () => blaze.end(),
+        note: () => (!blaze.held ? 'Fly to the fire engine and lower the rope onto the gold ring: there you pick up the hose.' : blaze.fanned ? 'TOO CLOSE! Your rotor fans the flames. Back off a little and pour from there.' : fair.lid > 0.5 ? 'The popcorn kettle shoots at you. Pour water on it, too: hold [fire].' : 'Hold [fire] to pour water on the stall. The hose aims at the flames by itself.'), end: () => blaze.end(),
     };
 }
 
@@ -76,7 +76,7 @@ function floss(stage, { run }) {
     const fair = fairOf(run); fair.gear(false); const pink = spawnFloss(fair); let t = 0;
     return {
         pink, step(dt, s) { t += s; pink.step(dt, s); if (t > 5) fair.pop(dt, s); }, units: () => fair.fliers(), fight: () => false, done: () => pink.done(), count: () => `🍭 ${pink.n()}/3`, goal: () => (pink.full() ? over(pink.stand(), 36) : over(pink.bowl, 54)),
-        note: () => (pink.full() ? 'Lower the stick onto the stand by the tables' : pink.blown ? 'TOO LOW: your wind blows the sugar away' : pink.winding ? tr`Round and round: ${Math.round(pink.wound * 100)}%` : 'Hang the stick beside the bowl and fly round it in a circle'), end: () => pink.end(),
+        note: () => (pink.full() ? 'The candy floss is ready. Lower the stick onto the stand by the tables.' : pink.blown ? 'TOO LOW! The wind of your rotor blows the sugar away. Climb a little.' : pink.winding ? tr`Good. Go on flying round the bowl in the same circle, until the floss is wound up: ${Math.round(pink.wound * 100)}%.` : 'Lower the stick to the rim of the bowl and fly round the bowl in a circle: the floss winds itself up.'), end: () => pink.end(),
     };
 }
 

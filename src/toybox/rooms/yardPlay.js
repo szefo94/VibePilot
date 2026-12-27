@@ -135,7 +135,7 @@ function makeKeeper(site) {
 /** The grate before the shed: a padlock that only metal impresses. */
 function makeGrate(site) {
     const m = M.grate(); m.root.position.set(GRATE.x, F, GRATE.z); scene.add(m.root); let t = 0;
-    const me = { broken: false, breaks() { me.broken = true; for (const b of site.bins) if (b.lock === 'grate') b.lock = null; _playYard('smash'); addShake(0.35); sparks(GRATE.x, 34, GRATE.z, 30); puffs(GRATE.x, GRATE.z, 8, 60); banner('The padlock is no more', 'Now to the bin behind it'); }, step(dt) { if (me.broken && t < 1) { t = Math.min(1, t + 0.03 * dt); m.bars.rotation.x = 1.52 * t * t; m.bars.position.z = 22 * t; if (t >= 1) { _playYard('crash'); puffs(GRATE.x, GRATE.z + 40, 8); } } } };
+    const me = { broken: false, breaks() { me.broken = true; for (const b of site.bins) if (b.lock === 'grate') b.lock = null; _playYard('smash'); addShake(0.35); sparks(GRATE.x, 34, GRATE.z, 30); puffs(GRATE.x, GRATE.z, 8, 60); banner('The padlock is no more', 'Now drive to the bin behind it.'); }, step(dt) { if (me.broken && t < 1) { t = Math.min(1, t + 0.03 * dt); m.bars.rotation.x = 1.52 * t * t; m.bars.position.z = 22 * t; if (t >= 1) { _playYard('crash'); puffs(GRATE.x, GRATE.z + 40, 8); } } } };
     return me;
 }
 
