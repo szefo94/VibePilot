@@ -5467,7 +5467,7 @@ presses,
         await page.click('[data-map="look"]');
         await built();
         const shown = await read();
-        await page.evaluate(async () => (await import('./src/game/session.js')).restart({ sameMap: true })); // "Replay this map"
+        await page.evaluate(async () => { const { restart } = await import('./src/game/session.js'); setTimeout(() => restart({ sameMap: true })); }); // "Replay this map"
         await page.waitForURL(/autostart/); await built();
         const replayed = await read();
         await page.goto(page.url().replace(/\?.*$/, '?seed=4242'), { waitUntil: 'load' });
