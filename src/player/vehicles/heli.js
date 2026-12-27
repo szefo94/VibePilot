@@ -8,7 +8,7 @@
  *             Only 0 HP brings it down.
  *   gun       in the chin, on a mount of its own: it turns by itself, a little way, to what is in front of the nose. With the mouse
  *             the pilot points it.
- *   rope      a weight on a line under the belly, a pendulum with a length: `rope`. What hangs on it is the room's business
+ *   rope      a weight on a line under the belly, a pendulum with a length that soon comes to rest: `rope`. What hangs on it is the room's business
  *             (toybox/rooms/christmasPlay.js): a harness, a bucket, a hook with a load.
  *
  *   heli      { heading, vel, landed: the id of what it stands on, or null, wash(p): how hard the rotor blows on the point p, 0 … 1,
@@ -43,10 +43,12 @@ export const FLY = Object.freeze({
     bump: 0.34, hurt: 26,               // a touch slower than `bump` is free; above it, HP per unit of speed
     seek: 0.32, reach: 430,             // how far off the nose the gun looks for a target by itself, and how far away
 });
+/** The rope: its weight, the share of its swing it loses in a frame, and when a caught hook slips free (radians off the plumb line, frames). */
+const ROPE = Object.freeze({ pull: 0.09, calm: 0.06, snag: 0.6, wait: 24, free: 0.2 }), TOOL_R = 5;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), share = (k, dt) => 1 - Math.pow(1 - k, dt), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _d = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _hit = {}, UP = new THREE.Vector3(0, 1, 0);
 
-let model = null, line = null, mark = null, byMouse = false, knock = 0, quiet = 0, pitch = 0, offset = 0, turning = 0, leanX = 0, leanZ = 0, spin = 0, disc = 0, bumped = 0, stood = 0, t = 0;
+let model = null, line = null, mark = null, byMouse = false, knock = 0, quiet = 0, pitch = 0, offset = 0, turning = 0, leanX = 0, leanZ = 0, spin = 0, disc = 0, bumped = 0, stood = 0, t = 0, snagged = 0, slipping = false;
 export const heli = {
     heading: 0, vel: new THREE.Vector3(), landed: null, release: null, pours: false, carrying: null, trigger: null, marks: null,
     muzzleOf(origin, dir) { aim(origin, dir); origin.addScaledVector(dir, 4); },
@@ -153,13 +155,21 @@ function swing(dt) {
     rope.len += clamp(rope.out - rope.len, -1.1 * dt, 1.1 * dt);
     line ??= scene.add(ropeModel()) && scene.children.at(-1);
     const shown = !!rope.tool && !state._playerDown && (rope.len >= 5 || rope.out > 0); line.visible = shown; spot(shown && rope.len > 10); if (rope.tool) rope.tool.visible = shown;
+    // No more line out than there is room for under the belly: the rest would lie about somewhere to the side
+    _d.set(p.x, p.y - 6, p.z); const l = Math.min(rope.len, S ? Math.max(1, _d.y - S.floorAt(p.x, p.z, _d.y) - TOOL_R) : Infinity);
+    if (shown && rope.len >= 4 && l < 4) { e.copy(_d).y -= l; rope.vel.copy(heli.vel); snagged = 0; slipping = false; hang(); return; }
     if (rope.len < 4 || !shown) { e.copy(p).y -= 7 + rope.len; rope.vel.copy(heli.vel); if (shown) hang(); return; }
-    rope.vel.y -= 0.03 * dt; rope.vel.multiplyScalar(Math.pow(0.987, dt)); _v.copy(e); e.addScaledVector(rope.vel, dt);
-    if (S?.hit(e.x, e.y, e.z, 5, 0, _hit)) e.addScaledVector(_d.set(_hit.nx, _hit.ny, _hit.nz), _hit.depth);
-    _d.set(p.x, p.y - 6, p.z); _w.subVectors(e, _d); const far = _w.length();
-    rope.slack = far < rope.len * 0.97;
-    if (far > rope.len) e.copy(_d).addScaledVector(_w, rope.len / far);
-    rope.vel.subVectors(e, _v).divideScalar(Math.max(0.2, dt)); if (rope.vel.length() > 2.2) rope.vel.setLength(2.2);
+    // It loses its swing against the machine, not against the room: in steady flight it hangs straight down
+    const keep = Math.pow(1 - ROPE.calm, dt);
+    rope.vel.sub(heli.vel).multiplyScalar(keep).add(heli.vel); rope.vel.y -= ROPE.pull * dt;
+    _v.copy(e); e.addScaledVector(rope.vel, dt);
+    const touch = !!S?.hit(e.x, e.y, e.z, TOOL_R, 0, _hit); if (touch && !slipping) e.addScaledVector(_w.set(_hit.nx, _hit.ny, _hit.nz), _hit.depth);
+    _w.subVectors(e, _d); const far = _w.length(), aside = Math.atan2(Math.hypot(_w.x, _w.z), -_w.y);
+    rope.slack = far < l * 0.97;
+    if (far > l) e.copy(_d).addScaledVector(_w, l / far);
+    // Caught on a shelf or a roof and dragged along: after a moment it slips off, through the thing, back under the belly
+    snagged = touch && aside > ROPE.snag ? snagged + dt : 0; if (snagged > ROPE.wait) slipping = true; else if (aside < ROPE.free) slipping = false;
+    rope.vel.subVectors(e, _v).divideScalar(Math.max(0.01, dt)); if (rope.vel.length() > 2.2) rope.vel.setLength(2.2);
     hang();
 }
 /** A thin ring on whatever is right under the load: from behind and above nobody can tell how far down that is. */
@@ -188,7 +198,7 @@ function follow(dt, camera) {
 function place(position, heading) {
     plane.position.copy(position); plane.quaternion.setFromAxisAngle(UP, heading); heli.heading = heading;
     heli.vel.set(0, 0, 0); heli.landed = null; pitch = offset = turning = leanX = leanZ = 0; byMouse = false;
-    rope.len = Math.min(rope.len, 4); rope.end.copy(plane.position).y -= 10; rope.vel.set(0, 0, 0);
+    rope.len = Math.min(rope.len, 4); rope.end.copy(plane.position).y -= 10; rope.vel.set(0, 0, 0); snagged = 0; slipping = false;
 }
 
 /** Dust, or whatever lies there, blown outward by the rotor when it is low over something: a few puffs a second. */
