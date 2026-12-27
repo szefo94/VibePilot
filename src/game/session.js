@@ -22,6 +22,7 @@ import { motionQuery, onSettingChange, reducedMotion, savedSetting, setSetting, 
 import { _steerCursorEl, gameOverElement, pausedElement } from '../ui/dom.js';
 import { _deathGraphEl } from '../ui/debrief.js';
 import { onHook } from './hooks.js';
+import { loadWorld, worldLoaded } from './worldLoad.js';
 import { requestPersist } from '../career/career.js';
 import { closeHangar, openHangar } from '../ui/hangar.js';
 import { controls, onControlsChange, setControls, touchPreset } from '../controls/controls.js';
@@ -86,16 +87,17 @@ const tiltNeedsAsk = preset => document.body.classList.contains('touch') && (pre
 /** Is a tap, click or key press under way (the browser's transient user activation)? Where the browser cannot say, assume so. */
 const inGesture = () => navigator.userActivation ? navigator.userActivation.isActive : true;
 
-let startMenuParts = { launch: () => false, arrows: () => false };
+let startMenuParts = { launch: () => false, arrows: () => false, loading() {} };
 /**
  * The start menu's own part in it (ui/startFlow.js). `launch(asked)`: Start was given; true when what is chosen is not flown on
  * this page and it has taken over (asked: the promise of a motion permission under way, or null). `arrows(el, key)`: an arrow
- * key or the D-pad on its control `el`; true when it has moved the focus.
+ * key or the D-pad on its control `el`; true when it has moved the focus. `loading()`: the world is built first, say so.
  */
 export function setStartMenu(parts) { startMenuParts = parts; }
 
+let starting = false; // Start was given, the world is being built
 export function startGame() {
-    if (!state.awaitingStart) return;
+    if (!state.awaitingStart || starting) return;
     // The Start tap is the gesture a tilt preset needs: ask before anything else — the browser refuses a later ask.
     // Start on a gamepad is no gesture: iOS would refuse and the refusal would read as "denied", so nothing is asked;
     // the stick flies, "Tap Start or LEVEL" stands, and the tap on LEVEL asks (ui/touch.js)
@@ -104,6 +106,13 @@ export function startGame() {
     closePresetChooser(); // Start on a gamepad while the chooser is up: fly the Arcade stick
     closeHangar();
     if (startMenuParts.launch(asked)) return;
+    if (worldLoaded()) { begin(); return; }
+    starting = true;
+    startMenuParts.loading();
+    loadWorld().then(begin);
+}
+function begin() {
+    starting = false;
     state.awaitingStart = false;
     startMenu.hidden = true;
     closeSettings();
@@ -332,8 +341,7 @@ applyMotionClasses(); // at module load, before the first frame: a stored On nev
 syncDifficultyToggle();
 syncCopilot();
 syncPresetSwitch();
-// The Hangar opens once the world exists (03-06 builds its plane preview then)
-onHook('worldReady', () => document.querySelectorAll('[data-action="hangar"]').forEach(b => { b.disabled = false; }));
+onHook('menuReady', () => document.querySelectorAll('[data-action="hangar"]').forEach(b => { b.disabled = false; }));
 if (DEBUG_PARAMS.autostart) {
     state.awaitingStart = false;
     startMenu.hidden = true;

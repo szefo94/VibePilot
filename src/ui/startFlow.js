@@ -12,7 +12,7 @@
  * The brief shows the entry under the mouse or the focus, and otherwise the chosen one. A click or a tap chooses, another one on
  * the same entry flies; Enter and a gamepad's confirm fly at once, for the focus has shown the brief already. Start (also
  * Enter anywhere, a gamepad's Start) flies what the brief shows. Another place is another page (?toybox=): it is loaded only
- * then, straight into the flight (?autostart). The islands are loaded by their tab, since their map is chosen by looking at it.
+ * then, straight into the flight (?autostart). Nothing of the world is built behind the menu: this page's own is, on Start (game/worldLoad.js).
  * The tab and the place last used are where a page without a map of its own in the address opens.
  *
  * A room page has its map and mode from the room: only Start and the room's line (lockStartFlow); "Rooms" picks another.
@@ -92,7 +92,7 @@ const LAST = 'vibepilot_menu';
 function last() { try { return JSON.parse(storageGet(LAST) ?? 'null') ?? {}; } catch { return {}; } }
 const remember = more => storageSet(LAST, JSON.stringify({ ...last(), ...more }));
 
-let kind = MAP, locked = false, hovered = null, focused = null;
+let kind = MAP, locked = false, loading = false, hovered = null, focused = null;
 const picked = { islands: localMode(), bedroom: 'free', toybox: TALE || (MAP !== 'toybox' && last().place === 'tale') ? 'tale' : MAP === 'toybox' ? PLACE.id : placeOf(last().place).id };
 const list = $('.entry-list'), note = $('.mode-note'), startButton = $('[data-action="start"]');
 const entryOf = id => ENTRIES[kind].find(e => e.id === id);
@@ -150,7 +150,7 @@ function renderBrief() {
     }));
     $('.difficulty-toggle').hidden = !e.difficulty;
     renderBases(e.place);
-    startButton.textContent = tr(e.online ? 'Rooms ▶' : 'Start');
+    startButton.textContent = tr(loading ? 'Loading…' : e.online ? 'Rooms ▶' : 'Start');
     renderChapter(e);
 }
 /** Where to begin, in a place with bases: each with the stars earned from there. */
@@ -318,10 +318,10 @@ onSettingChange(key => {
     picked.islands = localMode();
     if (kind === 'islands') renderPick();
 });
-onHook('worldReady', renderBrief); // what the mission has drawn is known by now (setPlan)
+onHook('menuReady', renderBrief); // what the mission has drawn is known by now (setPlan)
 
 // --- Initial state ---
-setStartMenu({ launch, arrows });
+setStartMenu({ launch, arrows, loading() { loading = true; startButton.textContent = tr('Loading…'); } });
 if (MAP === 'toybox') remember({ map: 'toybox', place: TALE ? 'tale' : PLACE.id });
 else if (MAP === 'islands' && !ROOM_PAGE && !params.has('seed') && last().map === 'toybox') kind = 'toybox';
 renderList();

@@ -2,7 +2,7 @@
  * The Hangar (D-06): a modal dialog opened from the start menu's Hangar button, with one tab per page — Plane (a
  * rotating preview and the cosmetic pickers, PROF-04) and Pilot (rank, lifetime stats, export/import:
  * ui/careerStats.js). Single-player code: no src/mp or src/net import, nothing built at module load (the preview's
- * renderer, scene and models are made when the Plane tab opens — after worldReady, since the Hangar button is enabled
+ * renderer, scene and models are made when the Plane tab opens — after menuReady, since the Hangar button is enabled
  * only then — and the renderer is disposed with its WebGL context when the tab closes: phones allow few contexts).
  * Opening asks the browser to keep the career (a user gesture); closing saves a changed look and flushes the career.
  *   openHangar({ tab })   show it (a Promise that resolves when it is closed) · closeHangar() · hangarOpen()
