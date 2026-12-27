@@ -10,12 +10,12 @@ More detail:
 
 ## 1. Start in 3 steps
 
-**Needs:** Node.js 24 LTS (24 or newer; check with `node -v`) and a copy of the `multiplayer` branch.
+**Needs:** Node.js 24 LTS (24 or newer; check with `node -v`) and a copy of the repository.
 
 ```sh
-git switch multiplayer      # 1. the multiplayer code
-npm ci                      # 2. dependencies (once, and after pulling updates)
-npm run mp-server           # 3. start on the default port 8787
+git switch master && git pull   # 1. the newest version
+npm ci                          # 2. dependencies (once, and after pulling updates)
+npm run mp-server               # 3. start on the default port 8787
 ```
 
 Open `http://localhost:8787/`. The bare address goes straight into multiplayer: team deathmatch (`?mp=tdm`, room `lobby`), Red against Blue with five pilots a side, where bots fill any place a player hasn't taken. The server itself flies those bots, so they keep fighting when the first player leaves. Other modes are `?mp=pvp` (everyone for themselves), `?mp=coop` and `?mp=skies`; [game-modes.md](game-modes.md) explains each mode and every address. You play under a random callsign such as "Ghost Hornet" (remembered); change it with **Callsign** in the start or pause menu. Stop the server with **Ctrl+C**.

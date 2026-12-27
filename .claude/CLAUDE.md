@@ -25,7 +25,7 @@ VibePilot is a browser-based 3D flight-combat game (vanilla JS, vendored Three.j
 
 ## Runtime
 
-- Node.js 18+ (required for multiplayer server)
+- Node.js 24+ (checks, tests and the multiplayer server)
 - npm
 - Lockfile: `package-lock.json` present
 
@@ -33,7 +33,7 @@ VibePilot is a browser-based 3D flight-combat game (vanilla JS, vendored Three.j
 
 - Three.js r164 — Vendored as `three.module.min.js` (ES module build). Entry: `src/core/three.js` publishes global `THREE`.
 - ws ^8.22.0 — WebSocket server and client for real-time multiplayer synchronization. Used in `src/net/net.js` and `server/server.mjs`.
-- Playwright Core ^1.63.0 — Browser automation for testing. Used in `tests/mp-browser.mjs` and `tests/browser-probes.mjs`.
+- Playwright Core ^1.63.0 — Browser automation for testing. Used by every browser suite in `tests/`.
 - ESLint ^10.10.0 — Code linting
 - @eslint/js ^10.0.1 — ESLint recommended config
 - globals ^17.12.0 — Global variables for ESLint (browser, node)
@@ -54,7 +54,7 @@ VibePilot is a browser-based 3D flight-combat game (vanilla JS, vendored Three.j
 
 ## Platform Requirements
 
-- Node.js 18 or newer
+- Node.js 24 or newer
 - npm (or compatible package manager)
 - Bash or PowerShell for scripts
 - WebGL support (Three.js renderer)
@@ -62,7 +62,7 @@ VibePilot is a browser-based 3D flight-combat game (vanilla JS, vendored Three.j
 - LocalStorage for settings persistence
 - Gamepad API (optional, for controller support)
 - Fetch API (client-side, for room picker)
-- Node.js 18+ runtime
+- Node.js 24+ runtime
 - Port availability (default 8787)
 - Optional: public IP/hostname for HTTPS certificates
 - Optional: network reachability for multiplayer
@@ -73,11 +73,13 @@ VibePilot is a browser-based 3D flight-combat game (vanilla JS, vendored Three.j
 |--------|---------|
 | `npm run serve` | Serve the single-player game locally (HTTP only) |
 | `npm run mp-server` | Start multiplayer server (HTTP + WebSocket, configurable port/host) |
-| `npm run lint` | Run ESLint on `src`, `scripts`, `tests`, `server` |
+| `npm run lint` | Run ESLint on `sw.js`, `src`, `scripts`, `tests`, `server` |
 | `npm run test:browser` | Headless browser tests with Playwright |
 | `npm run test:mp` | Test multiplayer server in Node.js |
 | `npm run test:mp-browser` | Test multiplayer in browser with Playwright |
-| `npm run check` | Validation script (unknown payload) |
+| `npm run check` | Syntax and imports of every module; the generated file lists are current; the menu does not load three.js |
+| `npm run preload` | Rewrite the generated file lists (`index.html`, `offline-files.json`) after adding, removing or renaming a module |
+| `npm run test:sim` | Rules without a browser (Node only): physics, vehicles, Toybox catalogue, story, translations |
 | `npm run bench` | Performance benchmarks |
 | `npm run balance` | Game balance testing for bosses |
 
@@ -124,7 +126,7 @@ VibePilot is a browser-based 3D flight-combat game (vanilla JS, vendored Three.j
 
 - Single-line comments for units of work: `// Release every held input`
 - Sections marked with `// --- Section Name ---`
-- Reference design sections with pilcrow: `// §5.1 mission loop:` links to PROJECT_REVIEW.md
+- Reference design sections with pilcrow: `// §5.1 mission loop:` links to docs/legacy/PROJECT_REVIEW.md
 - Example from `src/input.js`:
 - Used for functions with non-obvious contracts
 - Includes `@param` and `@returns` tags
@@ -186,7 +188,7 @@ VibePilot is a browser-based 3D flight-combat game (vanilla JS, vendored Three.j
 - Global `state` object is the only module-crossing mutable state
 - Everything else imported explicitly
 - No module-level side effects beyond imports and constant definitions
-- Initialization happens at page load: `src/main.js` calls setup functions
+- Initialization happens when `src/main.js` is loaded: it calls the setup functions
 - Three.js global is injected by `src/core/three.js` before any game code runs
 
 
@@ -205,7 +207,14 @@ VibePilot is a browser-based 3D flight-combat game (vanilla JS, vendored Three.j
 |-----------|----------------|------|
 | **Scene/Renderer** | Three.js scene, camera, lights, output colorspace | `src/core/scene.js` |
 | **Global State** | Mutable session data: player stats, flight rates, ammo, timers | `src/state.js` |
+| **Start menu** | The page's entry; loads the game only when something is to be flown, without three.js | `src/boot.js`, `src/game/worldLoad.js` |
 | **Main Loop** | Frame update orchestration, initialization, hooks invocation | `src/main.js` |
+| **Toybox** | 38 missions in places from childhood, their stages, stars and story | `src/toybox/` (guide: `docs/toybox.md`) |
+| **Vehicles** | Tank, submarine, helicopter, machines and mounts; co-pilot | `src/player/vehicles/`, `src/player/copilot/` |
+| **Pure rules** | Rules as numbers, shared with tests and the server | `src/sim/` |
+| **Sound** | Synthesised effects, engines and music | `src/audio.js`, `src/audio/` |
+| **Languages** | English text is the key; Polish entries | `src/core/i18n.js`, `src/lang/` |
+| **Offline copy** | Service worker and its file list (`npm run preload`) | `sw.js`, `src/ui/offline.js` |
 | **Simulation** | Bounded sub-step physics integration (60 fps capped) | `src/game/simulation.js` |
 | **Flight Physics** | Throttle, rotation rates, mouse steering, altitude constraints | `src/player/flight.js` |
 | **Player Plane** | 3D model, part boxes (hit detection), trails, aiming laser | `src/player/plane.js` |
@@ -303,8 +312,8 @@ VibePilot is a browser-based 3D flight-combat game (vanilla JS, vendored Three.j
 
 ## Entry Points
 
-- Location: `src/main.js`
-- Triggers: Page load (HTML script tag)
+- Location: `src/boot.js` (page load: the menu), then `src/main.js`
+- Triggers: Start in the menu, or a page opened with `?autostart`, `?mp` or `?bedroom`
 - Responsibilities: Initialize world, start render loop, orchestrate all per-frame updates
 - Location: `server/server.mjs`
 - Triggers: `npm run mp-server`

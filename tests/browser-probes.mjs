@@ -1,4 +1,4 @@
-// Focused browser regression probes (see PROJECT_REVIEW.md). Each probe loads the game in a fresh page,
+// Focused browser regression probes (see docs/legacy/PROJECT_REVIEW.md). Each probe loads the game in a fresh page,
 // imports the live ES modules with dynamic import() and checks one behaviour.
 // A probe may carry { init, initArg, query, context }: an init script (and its argument), the page's query string
 // (default '?autostart') and Playwright context options (e.g. a phone: { viewport, hasTouch: true, isMobile: true }).

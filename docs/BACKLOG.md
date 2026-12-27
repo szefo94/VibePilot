@@ -5,15 +5,11 @@ Small, checkable tasks that take the game from "it works" to "it feels finished"
 ## Rules for every run
 
 1. **Pick:** take the first unchecked item in the highest open priority. Skip items marked *(human)*.
-2. **Branch:**
-   - Single-player and shared code: commit on `master` (worktree `C:\Programowanie\VibePilot-master`), then merge `master` into `multiplayer` (main folder `C:\Programowanie\VibePilot`).
-   - Multiplayer-only code (`src/mp`, `src/net`, `server/`): commit on `multiplayer`.
-3. **Verify before committing.** The relevant suites must pass:
-   - always: `npx eslint src server tests` (`server` exists on `multiplayer` only)
-   - single-player: `tests/browser-probes.mjs`
-   - multiplayer: `npm run test:mp` and `tests/mp-browser.mjs`
-
-   The browser suites run directly on Node 24 with `BROWSER_PATH` set (pointing to Chrome).
+2. **Branch:** work on a branch of its own from `master`, which holds everything: the game, the multiplayer client and the server.
+3. **Verify before committing.** The relevant suites must pass ([which ones](development.md#checks-and-tests)):
+   - always: `npm run check`, `npm run lint`, `npm run test:sim`
+   - single-player: the browser suites that touch the change
+   - multiplayer: `npm run test:mp` and `npm run test:mp-browser`
 4. **Measure, don't guess.** For anything tuned (performance, balance, layout), record the before and after numbers or screenshots in the item's notes.
 5. **Commit locally. Never push.** Marcin reviews the local build and pushes himself. Pushing `master` updates the live game on GitHub Pages.
 6. **Untouched files:** leave `VibePilot.7z` and `backup/` alone.
@@ -32,18 +28,8 @@ Small, checkable tasks that take the game from "it works" to "it feels finished"
   - The dragon's and hydra's heads are two boxes, and the serpent's jaw is a plain cone.
   - Give them tapered snouts, brow ridges and nostrils, in the same flat-shaded style, under the boss triangle budget (match the existing bosses' counts).
   - *Done when:* close-up renders before and after are listed for review.
-- [ ] **P2.4 Reduced motion.**
-  - With the reduced-motion setting on, tubes stop drifting and hearts stop swirling (they still bob).
-  - Also check the speed FOV, the vignettes and the boss alerts.
-  - *Done when:* a probe toggles the setting and checks the motion.
-- [ ] **P2.5 Loading and first run.**
-  - Measure the time to first frame and to playable.
-  - Defer what isn't needed for the start menu.
-  - Add a one-time "first flight" controls hint (keyboard, mouse or touch, whichever is in use) that can be dismissed.
-  - *Done when:* the timings are recorded before and after, and the hint shows once.
 - [ ] **P2.6 Sharing basics.**
   - Page title, description, Open Graph / Twitter preview image (a rendered screenshot), favicon check.
-  - `package.json` still says Three.js r128: it is r164.
   - *Done when:* the meta tags are present and a preview image is committed.
 - [ ] **P2.7 Settings audit.**
   - Every setting applies immediately, persists, and has a sensible default, and the settings dialog fits on a phone.
@@ -58,10 +44,6 @@ Small, checkable tasks that take the game from "it works" to "it feels finished"
 
   Behaviour unchanged.
   - *Done when:* all suites pass and line counts are recorded before and after.
-- [ ] **P3.2 Docs sync.**
-  - README sections (controls, Freaky mode, menus, minimap), `MULTIPLAYER.md` and `docs/multiplayer/*` match the code.
-  - The in-game controls list matches `input.js`.
-  - *Done when:* every mismatch found is fixed and listed.
 - [ ] **P3.3 Dead code and leftovers.**
   - Remove unused exports, functions and CSS rules (check with grep and lint).
   - Remove the old r128 references.
@@ -100,7 +82,7 @@ Small, checkable tasks that take the game from "it works" to "it feels finished"
   - kraken: squidling squelch
 
   Too loud, too quiet, or wrong in character?
-- **Team deathmatch match length (P2.1):** first to 25, with 15 s between matches. Is 25 right for 5 v 5 with bots (most kills are bots shooting bots), or should it be higher, or time-limited?
+- **Team deathmatch match length (P2.1):** first to 30 or 8 minutes, with 20 s of results between matches. Is 30 right for 5 v 5 with bots (most kills are bots shooting bots)?
 - **Missiles from low over the sea (P1.8):** a salvo fired within about 30 m of the water falls into it before it ignites. Is that a fair skill rule (climb before firing), or should missiles keep clear of the surface?
 - **Portrait on phones (P1.4):** the game asks you to turn the phone sideways. Played upright anyway, the HUD still overlaps: the ammo panel over the pause and tilt buttons, the boss frame over the minimap and the Ace Hunt panel. All menus are usable upright.
   - Should portrait be a supported way to fly (a separate compact HUD), or is the rotate prompt enough?
@@ -113,12 +95,31 @@ Small, checkable tasks that take the game from "it works" to "it feels finished"
   - Candidate fix: keep the drop phase above the surface.
   - It's a feel decision, so it's also listed for Marcin.
 
-- **P1.4 follow-up:** the multiplayer room picker and roster chip were not audited at phone size: needs a server, so do it on `multiplayer`.
+- **P1.4 follow-up:** the multiplayer room picker and roster chip were not audited at phone size: it needs a server.
   - Also, the radio briefing CSS bug fixed in P1.4 is live on GitHub Pages until the next push.
 
 ## Done
 
 *(Ticked items move here with their one-line result and commit.)*
+
+- [x] **P2.4 Reduced motion.**
+  - With the reduced-motion setting on, tubes stop drifting and hearts stop swirling (they still bob).
+  - Also check the speed FOV, the vignettes and the boss alerts.
+  - *Done when:* a probe toggles the setting and checks the motion.
+  - **Result:** Settings → Display → Reduced motion (Auto follows the system); it also switches off camera shake.
+
+- [x] **P2.5 Loading and first run.**
+  - Measure the time to first frame and to playable.
+  - Defer what isn't needed for the start menu.
+  - Add a one-time "first flight" controls hint (keyboard, mouse or touch, whichever is in use) that can be dismissed.
+  - *Done when:* the timings are recorded before and after, and the hint shows once.
+  - **Result:** `npm run bench:startup` records both times, the start menu loads without three.js and the game, and hints appear on the first flight.
+
+- [x] **P3.2 Docs sync.**
+  - README sections (controls, Freaky mode, menus, minimap), `MULTIPLAYER.md` and `docs/multiplayer/*` match the code.
+  - The in-game controls list matches `input.js`.
+  - *Done when:* every mismatch found is fixed and listed.
+  - **Result:** the README was split into guides in `docs/` (modes, controls, Toybox, Islands, devices, settings, development) and written again from the code; MULTIPLAYER.md, the multiplayer guides, ROADMAP.md and this file corrected (2026-12-27).
 
 - [x] **P2.2 Tab scoreboard.**
   - Hold Tab for a full-screen scoreboard (teams, players and bots, K/D, level, ping). On touch it opens from the roster chip.

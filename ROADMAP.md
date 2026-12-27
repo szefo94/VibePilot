@@ -2,9 +2,9 @@
 
 > Active feature ideas and design direction.
 > Completed items are removed — see git log and CHANGES.md for history.
-> Last pruned 2026-10-01: removed the win condition (mission complete), named boss aircraft (the aces, with levels), the
-> hit-direction arc, engine hum and wind, explosion scale by weapon and saved settings, which all exist now.
-> Multiplayer plans live in MULTIPLAYER.md on the `multiplayer` branch.
+> Last pruned 2026-12-27: removed explosion particles, screen shake, the combo display, the close-range bonus, explosion rumble, the
+> level-up and base fanfares, the flare sound, the missile warning, instanced scenery, pooled particles and unit tests, which all exist now.
+> Small checkable tasks: docs/BACKLOG.md. Multiplayer: MULTIPLAYER.md.
 > Design research on what makes fighter-plane games good, with a recommended order for VibePilot: docs/design/fighter-game-design.md.
 
 ---
@@ -16,11 +16,23 @@ The best arcade flying games (Ace Combat, Luftrausers, Sky Force, StarFox) conve
 - **Speed is felt, not just shown** — FOV widen, speed lines, engine pitch. Without audio+visual feedback, fast feels like slow.
 - **Threat hierarchy matters** — cannon fodder → elites → named boss. The player needs to immediately read danger levels.
 - **Altitude is a mechanic** — diving low for strafing runs = risk. High altitude = safe but weak. Low altitude should feel tense.
-- **Clear "what next"** — the biggest problem in empty-world games. Conquest ticker, radar blips, base count down all help but a narrative hook seals it.
+- **Clear "what next"** — the biggest problem in empty-world games. The objective panel, conquest ticker, radar blips, base count down all help but a narrative hook seals it.
 - **Risk/reward score loops** — Luftrausers proved that getting close to enemies should *pay*. Safe standoff farming = boring.
 - **Weapon feel over weapon count** — 3 well-differentiated weapons (guns, bombs, missiles, napalm ✓) beats 10 samey ones.
 - **Instant restart** — any death-to-flying time over 3 seconds kills momentum. Current flow is already good here.
-- **Audio does 50 % of the work** — the single highest-ROI addition to this project.
+- **Audio does 50 % of the work** — music and effects are in; keep giving every new thing its sound.
+
+---
+
+## Where the game is now
+
+The Islands, the Toybox with 38 places and its story, and six online modes are all playable. Open, larger than a table row:
+
+- **Real devices:** a pass on phones, Safari, gamepads and the Steam Deck, and on frame rates with a real graphics card. Tests so far ran in Chromium with a software renderer.
+- **Playtests:** difficulty and star times in the Toybox come from scripted pilots and need people.
+- **A public multiplayer server:** none is set, so the published game has no online rooms.
+- **Old islands online:** multiplayer still flies the earlier terrain.
+- **Boss tuning:** P1.2b in docs/BACKLOG.md.
 
 ---
 
@@ -28,12 +40,9 @@ The best arcade flying games (Ace Combat, Luftrausers, Sky Force, StarFox) conve
 
 | # | Idea | Why it matters |
 |---|---|---|
-| G2  | **Difficulty / wave progression** | Scale HP, speed, unit mix with time/kills — currently flat forever |
+| G2  | **Difficulty that grows with time** | Interceptor waves grow and bring elites; the bases and ground units stay as strong as at the start |
 | G7  | **Carrier launches aircraft** | Dynamic threat; bases feel alive rather than static turret farms |
 | G8  | **Ammo drop system** | Encourages aggressive play; solves ammo starvation loop |
-| G19 | **Score multiplier for close-range kills** | Gun kills at <100 m = 2×, strafe runs over a base = 1.5× — rewards risk |
-| V1  | **Explosion particles** | Radial burst replaces scaling sphere; biggest visual upgrade per hour |
-| A13 | **Missile proximity warning** | Rising pulsed tone when missile tracks player |
 
 ---
 
@@ -41,7 +50,7 @@ The best arcade flying games (Ace Combat, Luftrausers, Sky Force, StarFox) conve
 
 | # | Idea | Impact | Effort |
 |---|---|---|---|
-| G2  | **Difficulty / wave progression** — scale HP, speed, unit mix with kills / time | High | Medium |
+| G2  | **Difficulty that grows with time** — interceptor waves already do; scale the HP and mix of the other units too | High | Medium |
 | G3  | **Player invincibility frames** — ~30 frame window after hit prevents chained deaths | Medium | Low |
 | G7  | **Carrier launches aircraft** — periodically spawns 1–2 fighters while alive | High | Medium |
 | G8  | **Ammo drop system** — ~10 % chance enemies drop a floating ammo sphere on death | High | Medium |
@@ -52,19 +61,6 @@ The best arcade flying games (Ace Combat, Luftrausers, Sky Force, StarFox) conve
 | G15 | **Afterburner boost** — temporary 2× speed burst, limited uses | Medium | Low |
 | G16 | **Stealth mechanic** — low altitude + active flares = reduced detection range | Medium | Medium |
 | G17 | **Terrain collision damage** — hills (once added) damage on impact rather than instant kill | Medium | Low |
-| G19 | **Risk/reward score multiplier** — gun kills close range / strafe passes multiply score | High | Low |
-
----
-
-## Audio
-
-| # | Idea | Impact | Effort |
-|---|---|---|---|
-| A8  | **Explosion rumble** — low-frequency noise burst on bomb/missile detonation | High | Low |
-| A9  | **Level-up chime** — short rising arpeggio on level gain | Medium | Low |
-| A10 | **Base conquered fanfare** — brief chord burst on full base elimination | Medium | Low |
-| A12 | **Flare deploy swoosh** — ascending noise arc on flare deploy | Low | Low |
-| A13 | **Missile proximity warning** — rising pulsed tone when a missile is tracking the player | High | Medium |
 
 ---
 
@@ -72,14 +68,11 @@ The best arcade flying games (Ace Combat, Luftrausers, Sky Force, StarFox) conve
 
 | # | Idea | Impact | Effort |
 |---|---|---|---|
-| V1  | **Explosion particles** — replace scaling sphere with 12–20 radial burst particles | Medium | Medium |
 | V3  | **Damage-state tinting** — lerp unit material toward red as HP drops | Medium | Low |
 | V7  | **Speed lines** — radial particles at camera near-plane, fade with throttle | Low | Medium |
-| V8  | **Screen shake** — camera jitter on nearby explosion or player hit | Medium | Low |
 | V10 | **Smoke trails from damage** — units below 30 % HP emit rising dark particles | Medium | Medium |
 | V11 | **Water splash** — ring of white particles when projectile hits water level | Low | Low |
 | V12 | **Dynamic fog / weather** — periodically increase fog density; forces radar reliance | Medium | Medium |
-| V14 | **Kill-streak display** — streak counter in HUD after 3+ kills in 5 s | Medium | Low |
 | V15 | **Minimap unit trail** — moving blips leave a fading ghost over 2–3 radar cycles | Low | Medium |
 
 ---
@@ -99,10 +92,7 @@ The best arcade flying games (Ace Combat, Luftrausers, Sky Force, StarFox) conve
 | T2 | **Unit-type constants** — `UNIT.AIRPORT` etc. instead of bare strings | Low | Low |
 | T3 | **Build step (Vite/esbuild)** — optional now that the game runs as native ES modules; would add tree-shaking and an npm-managed Three.js | Medium | High |
 | T4 | **Prettier** — consistent formatting (ESLint already runs via `npm run lint`) | Low | Low |
-| T5 | **Unit tests for pure functions** — `randomRange`, collision math, spawn helpers | Low | Medium |
 | P2 | **Cheaper materials for distant scenery** — MeshLambert/MeshBasic for fences, hills, small props; fewer per-fragment light evaluations | Medium | Low |
-| P3 | **Instance repeated scenery** — fence posts, sandbags, rails, hills as `InstancedMesh` (~930 draw calls today) | Medium | Medium |
-| P4 | **Pool tracer geometries and burst particles** — no per-shot `BufferGeometry` allocation | Low | Low |
 
 ---
 
@@ -111,8 +101,4 @@ The best arcade flying games (Ace Combat, Luftrausers, Sky Force, StarFox) conve
 | # | Idea | Why now |
 |---|---|---|
 | G3  | **Invincibility frames** | 30-frame guard on `takeDamage`; stops frustrating chain deaths |
-| G19 | **Close-range score multiplier** | ~5 lines in bullet hit handler; immediately rewards aggressive flying |
-| A8  | **Explosion rumble** | Reuse bomb-drop synthesis pattern; ~10 lines |
-| A9  | **Level-up chime** | Rising arpeggio; pairs with level banner |
-| V8  | **Screen shake** | `camera.position` jitter on hit; ~15 lines |
 | F7  | **Fence colour by faction** | Material colour swap at spawn time; ~1 line per base type |
