@@ -30,34 +30,37 @@ async function open(more = '') {
 
 
 async function mission() {
-    const page = await open(), r = await page.evaluate(driveMission, { limit: 420, skill: 0.7, more: '/tests/helpers/desertPlans.js' });
-    check('the scripted driver finishes with stars', r.done && r.stars >= 1 && r.times.length === 4, r); await page.context().close();
+    const page = await open(), r = await page.evaluate(driveMission, { limit: 700, skill: 0.7, more: '/tests/helpers/desertPlans.js' });
+    check('the scripted driver finishes with stars', r.done && r.stars >= 1 && r.times.length === 4, r);
+    const drives = (await page.evaluate(() => window.drives)).slice(1); check('fifteen seconds of driving or more from every fight to the next', drives.length === 5 && drives.every(s => s >= 15), drives); await page.context().close();
 }
 async function rules() {
     const page = await open();
     const start = await page.evaluate(async () => {
         const { scene } = await import('/src/core/scene.js'), { PL } = await import('/src/lang/pl.js'), { LINES, PLATOON_CAST } = await import('/src/toybox/rooms/desertTalk.js'), { WAVES } = await import('/src/toybox/rooms/desert.js'), d = B.T.run.room.desert;
-        window.D = d; window.UNSAID = [...Object.values(LINES).flat(), ...PLATOON_CAST.flatMap(c => [c.name, c.role])].filter(t => !Object.hasOwn(PL, t)); return { friends: d.allies.length, fog: scene.fog.density, sight: B.T.run.room.desert.allies.every(a => a.hp > 0), unsaid: window.UNSAID, waves: WAVES.length };
+        window.D = d; window.M = await import('/src/toybox/rooms/desertMap.js'); window.UNSAID = [...Object.values(LINES).flat(), ...PLATOON_CAST.flatMap(c => [c.name, c.role])].filter(t => !Object.hasOwn(PL, t)); return { friends: d.allies.length, fog: scene.fog.density, sight: B.T.run.room.desert.allies.every(a => a.hp > 0), unsaid: window.UNSAID, waves: WAVES.length };
     });
     check('three friends, a storm, and all they say is in Polish', start.friends === 3 && start.fog > 0.004 && start.sight && !start.unsaid.length, start);
     const march = await page.evaluate(() => {
-        const g = B.T.goal().clone(), was = D.allies.map(a => a.group.position.z), out = {}; B.put(g.x, g.z - 60, 0); B.run(0.5); out.lit = B.T.stage().count(); out.foes = D.living().length; B.put(g.x, g.z + 20, 0); B.run(6); out.followed = D.allies.every((a, i) => a.group.position.z > was[i] + 30); return out;
+        let g = B.T.goal().clone(); B.put(g.x, g.z - 60, 0); B.run(0.5); const alone = D.living().length === 0; g = B.T.goal().clone(); const out = { alone }; B.put(g.x, g.z - 60, 0); B.run(0.5); out.lit = B.T.stage().count(); out.foes = D.living().length; B.put(g.x, g.z + 20, 0); B.run(6); out.followed = D.allies.every(a => Math.hypot(a.group.position.x - B.tank.drive.x, a.group.position.z - B.tank.drive.z) < 260); return out;
     });
-    check('march: a lamp post lights up, somebody waits behind it, and the friends keep up', march.lit === '1/5' && march.foes > 0 && march.followed, march);
+    check('march: lamp posts light up, somebody waits behind the second, and the friends keep up', march.lit === '2/14' && march.alone && march.foes > 0 && march.followed, march);
     const friend = await page.evaluate(() => { for (const u of D.living()) u.hp = 0; B.run(1); const a = D.allies[0]; a.take(999); B.put(a.group.position.x + 400, a.group.position.z, 0); B.run(2); const down = a.down; const p = a.group.position; B.put(p.x + 46, p.z, 0); B.run(5); return { down, up: !a.down }; });
     check('a friend whose spring has run down stands until he is wound up', friend.down && friend.up, friend);
     const well = await page.evaluate(() => {
-        B.T.skip(); B.run(0.2); const s = B.T.stage(), task = B.T.run.task; B.run(5); const full = s.water(), wave = s.wave(), came = D.living().length; s.spoil(60); const spoilt = s.water(); s.spoil(999); B.run(0.2); let i = 0; while (B.T.stage().water() <= 0 && i++ < 20) B.run(1); return { full, wave, came, spoilt, again: B.T.stage().water(), first: B.T.stage().wave() <= 0, same: B.T.run.task === task };
+        B.T.skip(); B.run(5); const s = B.T.stage(), task = B.T.run.task, early = s.here() || s.wave() >= 0 || D.living().length > 0, [x, z] = window.M.ROAD.at(window.M.STOPS.well - 300); B.put(x, z, 0); B.run(5.2); const full = s.water(), wave = s.wave(), came = D.living().length; s.spoil(60); const spoilt = s.water(); s.spoil(999); B.run(0.2); let i = 0; while (B.T.stage().water() <= 0 && i++ < 20) B.run(1); return { early, full, wave, came, spoilt, again: B.T.stage().water(), first: B.T.stage().wave() <= 0, same: B.T.run.task === task };
     });
-    check('well: waves come, it can be lost, and only that stage starts again', well.came > 0 && well.wave === 0 && well.spoilt === well.full - 60 && well.again === well.full && well.first && well.same, well);
+    check('well: nobody comes before the column is there; then waves come, it can be lost, and only that stage starts again', !well.early && well.came > 0 && well.wave === 0 && well.spoilt === well.full - 60 && well.again === well.full && well.first && well.same, well);
     const raid = await page.evaluate(() => {
-        B.T.skip(); B.run(0.3); B.put(0, 40, 0); B.run(2); const s = B.T.stage(), slept = s.sleeping(), quiet = D.living().every(u => u.asleep), dumps = s.units().length; s.units()[0].hp = 0; B.run(0.5); return { slept, quiet, dumps, awake: !s.sleeping() && D.living().every(u => !u.asleep), count: s.count() };
+        B.T.skip(); B.run(0.3); const [x, z] = window.M.ROAD.at(window.M.STOPS.raid - 380); B.put(x, z, 0); B.run(2); const s = B.T.stage(), slept = s.sleeping(), quiet = D.living().every(u => u.asleep), dumps = s.units().length; s.units()[0].hp = 0; B.run(0.5); return { slept, quiet, dumps, awake: !s.sleeping() && D.living().every(u => !u.asleep), count: s.count() };
     });
     check('raid: the guards sleep until something blows up', raid.slept && raid.quiet && raid.dumps === 4 && raid.awake && raid.count === '1/4', raid);
+    const on = await page.evaluate(() => { const s = B.T.stage(), task = B.T.run.task; for (let i = 0; i < 3; i++) { for (const u of s.units()) u.hp = 0; B.run(0.5); } for (const u of D.living()) u.hp = 0; B.run(1); const waits = B.T.run.task === task && !!B.T.goal() && !B.T.boss(), [x, z] = window.M.ROAD.at(window.M.STOPS.den - 380); B.put(x, z, 0); B.run(1); return { waits, boss: !!B.T.boss() }; });
+    check('the Fennec waits until somebody has driven up to his den', on.waits && on.boss, on);
     const boss = await page.evaluate(async () => {
         const { beginHits } = await import('/src/combat/hits.js'), { scene } = await import('/src/core/scene.js'), { sheltered } = await import('/src/toybox/rooms/desertFennec.js'), { DEN } = await import('/src/toybox/rooms/desertMap.js');
-        const hit = (u, n, w) => { const was = u.hp, h = beginHits(w); h.damage(u, n); h.finish(); return was - u.hp; }; B.T.skip(); B.run(1); const b = B.T.boss(), engine = hit(b.unit, 50, 'missile'), out = [b.fight.index]; for (const e of b.ears) e.unit.hp = 0; B.run(0.5); out.push(b.fight.index);
-        const [rx, rz] = DEN.rocks[2], behind = sheltered(rx, rz - 60), open = sheltered(DEN.x + 90, 1000); const { at } = b.press; B.put(at.x, at.z, 0); B.run(1); out.push(b.fight.index); B.run(8); return { engine, out, behind, open, fog: scene.fog.density, after: hit(b.unit, 50, 'missile') };
+        const hit = (u, n, w) => { const was = u.hp, h = beginHits(w); h.damage(u, n); h.finish(); return was - u.hp; }; const b = B.T.boss(), engine = hit(b.unit, 50, 'missile'), out = [b.fight.index]; for (const e of b.ears) e.unit.hp = 0; B.run(0.5); out.push(b.fight.index);
+        const [rx, rz] = DEN.rocks[2], behind = sheltered(rx, rz - 60), open = sheltered(DEN.x + 90, DEN.z - 120); const { at } = b.press; B.put(at.x, at.z, 0); B.run(1); out.push(b.fight.index); B.run(8); return { engine, out, behind, open, fog: scene.fog.density, after: hit(b.unit, 50, 'missile') };
     });
     check('Fennec: his ears, then the switch, and only then his engine; a rock keeps the wind off, and the storm settles', boss.engine === 0 && boss.out.join() === '0,1,2' && boss.behind && !boss.open && boss.fog < 0.001 && boss.after > 0, boss); await page.context().close();
 }
