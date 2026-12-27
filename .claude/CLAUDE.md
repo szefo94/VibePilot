@@ -126,7 +126,7 @@ VibePilot is a browser-based 3D flight-combat game (vanilla JS, vendored Three.j
 
 - Single-line comments for units of work: `// Release every held input`
 - Sections marked with `// --- Section Name ---`
-- Reference design sections with pilcrow: `// §5.1 mission loop:` links to PROJECT_REVIEW.md
+- Reference design sections with pilcrow: `// §5.1 mission loop:` links to docs/legacy/PROJECT_REVIEW.md
 - Example from `src/input.js`:
 - Used for functions with non-obvious contracts
 - Includes `@param` and `@returns` tags

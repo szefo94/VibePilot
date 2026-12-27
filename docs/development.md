@@ -176,7 +176,7 @@ Options:
 | Option | Effect |
 |---|---|
 | `--compare "<ref>,WORKTREE"` | The builds to load, in that order. A ref is exported to a temporary folder and removed afterwards |
-| `--latency MS` | Every request waits `MS` longer, at 10 Mbit/s (Chrome's network emulation). `150` is the profile used for the recorded numbers |
+| `--latency MS` | Every request waits `MS` longer, at 10 Mbit/s (Chrome's network emulation). `150` resembles a slow connection |
 | `--runs N` | Measured loads per build (default 3). The builds take turns, after one unmeasured load each |
 | `--json FILE` | Write the medians and every run |
 | `--assert-faster` | With two builds: exit 1 unless the last one's median first frame and median playable are both lower |
@@ -185,7 +185,5 @@ Options:
 | `--gpu` | Render on the real GPU instead of the software renderer |
 
 The bench's host answers the way GitHub Pages serves the game: HTTP/2 and gzip. Requests to other hosts (the web fonts) are blocked.
-
-**Recorded startup numbers** are in `docs/legacy/phases/06-controls-and-first-run-polish/startup-before.json` and `startup-after.json`. They show what the preload list won (first frame 1790 → 1197 ms at 150 ms latency over HTTP/2). They are historical: the start menu now loads without the game, and it has not been measured the same way since. A real phone on mobile data was never measured.
 
 Chrome's network emulation can stall a load for over a minute when a page asks an HTTP/2 host for more than about 100 files at once. The bench's own host allows 1000; the stall may still show when the published page is tested with throttling in DevTools.

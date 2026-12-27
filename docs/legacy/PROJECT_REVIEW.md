@@ -1,6 +1,6 @@
 # VibePilot — project review and upgrade plan
 
-> **Historical document.** It describes the game as it was in September 2026, before the Toybox, the new islands and most of today's features. It is kept because code comments refer to its sections (§). For the current state see [README.md](README.md) and [docs/](docs/).
+> **Historical document.** It describes the game as it was in September 2026, before the Toybox, the new islands and most of today's features. It is kept because code comments refer to its sections (§). For the current state see [README.md](../../README.md) and [docs/](../).
 
 Reviewed on **2026-09-15**, against commit **`edc4f4b`**.
 

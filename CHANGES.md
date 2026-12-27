@@ -6,6 +6,7 @@
 - The README is a short front page again; the rest moved into guides in `docs/`: `controls.md`, `islands.md`, `toybox.md`, `development.md`. All were checked against the code, and the pictures show the current game.
 - The list of functions by hand is gone: it described files that no longer exist in that form.
 - MULTIPLAYER.md and its guides no longer speak of a `multiplayer` branch; ROADMAP.md and `docs/BACKLOG.md` lost what is done.
+- The old code review (PROJECT_REVIEW.md) moved to `docs/legacy/`, which is kept as a memento and not updated.
 
 ### The menu alone, the game when it is chosen
 - **The page opens as a menu and nothing else.** It used to fetch all of the game's code, some 270 files with three.js, and to draw the sky and the plane behind the menu, with the weapon panel, the radar and the sight showing through. Now the menu comes by itself (`src/boot.js`, 95 small files, a good part of them texts), and the game (`src/main.js`) with Start.

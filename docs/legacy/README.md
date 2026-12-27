@@ -1,12 +1,14 @@
-# Legacy planning documents (to be reviewed)
+# Legacy documents
 
 From 2026-10-02 to 2026-10-15 the project was planned and built with the GSD workflow, whose files lived in
 `.planning/`. GSD was removed on 2026-10-15. This folder keeps the parts worth reading again: the project's
 intent, research, the decisions behind each phase, and the checks that were still open. Everything else (plans,
 per-plan summaries, pattern maps, discussion logs, code reviews, config) is in git history before that commit.
 
-Nothing here is kept up to date. Treat it as input for deciding where the project goes next, then keep, fold into
-the live docs (`README.md`, `MULTIPLAYER.md`, `docs/`) or delete each file.
+`PROJECT_REVIEW.md` is older: the code review of September 2026 and what came of it. It joined this folder on 2026-12-27, when nearly all of its points had been dealt with; section marks such as `§5.1` in code comments refer to it.
+
+**Kept as a memento.** Nothing here is kept up to date, and nothing here is a plan or a source of facts about the game: for those see
+[README.md](../../README.md), [ROADMAP.md](../../ROADMAP.md) and the guides in [docs/](../).
 
 ## Project
 
@@ -44,6 +46,5 @@ Each phase folder keeps its `CONTEXT.md` (the decisions taken before building), 
 | 08.1 Bedroom in the browser (greybox) | human checks needed | open, 7 checks not started |
 | 08.2 Bedroom looks and effects | not started | none |
 
-Phase 06 also keeps `startup-before.json` and `startup-after.json`, the startup bench runs quoted in
-`docs/development.md`.
+Phase 06 also keeps `startup-before.json` and `startup-after.json`, two startup bench runs of that time.
 Phases 08 and 08.1 keep their `RESEARCH.md`, since 8.2 would build on them.
