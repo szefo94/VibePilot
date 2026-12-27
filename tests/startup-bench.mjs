@@ -2,7 +2,8 @@
 // Reports the time to the first frame and to playable, and how many requests the page made.
 //
 //   first frame   the first animation frame the page asked for runs (the game's first frames)
-//   playable      the start menu's Hangar button loses `disabled` — the worldReady hook has run: Start flies a full world
+//   playable      the start menu's Hangar button loses `disabled`: the menu can be used. The world is built on Start (src/game/worldLoad.js);
+//                 before 2026-12-27 it was built by then, so older builds count it in
 //
 //   npm run bench:startup                                     # the working tree, localhost
 //   npm run bench:startup -- --compare 86b88f6,WORKTREE       # a git commit / branch (exported to a temp dir) beside the working tree
@@ -106,7 +107,7 @@ function instrument() {
         if (S.firstFrame === null) { S.firstFrame = performance.now(); window.requestAnimationFrame = raf; }
         return cb(t);
     });
-    // playable: the Hangar button, disabled in the markup, is enabled by the worldReady hook
+    // playable: the Hangar button, disabled in the markup, is enabled by the menuReady hook
     const watch = new MutationObserver(() => {
         const button = document.querySelector('[data-action="hangar"]');
         if (!button) return;

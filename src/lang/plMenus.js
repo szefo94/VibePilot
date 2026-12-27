@@ -25,7 +25,7 @@ export const MENUS = {
     'Co-op': 'Kooperacja', 'Waves of bots · a shared pool · a boss at the end': 'Fale botów · wspólna pula żyć · boss na końcu', 'PvP': 'PvP', 'Everyone for themselves · bases and aces': 'Każdy na własny rachunek · bazy i asy',
     'Shared skies': 'Wspólne niebo', 'Just flying together · no enemies': 'Po prostu wspólne latanie · bez wrogów', 'Rotation': 'Rotacja', 'TDM → CTF → Co-op, round and round': 'TDM → CTF → Kooperacja, w kółko',
     'Bedroom': 'Sypialnia', 'Solo': 'Solo', 'Online room': 'Pokój online', 'Looking for the server…': 'Szukam serwera…', 'No multiplayer server for this page · open the server\'s own link to fly online': 'Ta strona nie ma serwera multiplayer · żeby latać online, otwórz link do serwera',
-    'Map preview': 'Podgląd mapy', 'Previous map': 'Poprzednia mapa', '🎲 New map': '🎲 Nowa mapa', 'Next map': 'Następna mapa', 'Seed': 'Ziarno', 'Map seed': 'Ziarno mapy', 'Go': 'Otwórz',
+    'Map preview': 'Podgląd mapy', 'Show map': 'Pokaż mapę', 'Previous map': 'Poprzednia mapa', '🎲 New map': '🎲 Nowa mapa', 'Next map': 'Następna mapa', 'Seed': 'Ziarno', 'Map seed': 'Ziarno mapy', 'Go': 'Otwórz',
     '#{0} · {1} islands · {2} bases{3}': (seed, i, b, top) => `#${seed} · ${count(i, 'wyspa', 'wyspy', 'wysp')} · ${count(b, 'baza', 'bazy', 'baz')}${top}`, ' · summit {0} m': ' · szczyt {0} m',
     'Objective: Crush enemies': 'Cel: zniszczyć wrogów', '— press any key —': '— naciśnij dowolny klawisz —',
     'GAME OVER!': 'KONIEC GRY!', 'MISSION COMPLETE': 'MISJA WYKONANA', '★ NEW BEST': '★ NOWY REKORD', '  ★ NEW BEST': '  ★ NOWY REKORD', 'Respawn': 'Wróć do gry', 'Replay this map': 'Jeszcze raz ta mapa', 'Mission complete': 'Misja wykonana', 'Shot down': 'Zestrzelenie',

@@ -59,6 +59,7 @@ import { updateSky } from './world/sky.js';
 import { updateMotionIndicator } from './ui/motionIndicator.js';
 import { updateCivilianCollisions } from './entities/civilians.js';
 import { runHooks } from './game/hooks.js';
+import { setWorld } from './game/worldLoad.js';
 import './audio/director.js'; // music, the place's own sound, fanfares and warnings (hooks only)
 import './game/chatter.js'; // radio small talk in single-player (hooks only)
 import './career/career.js'; // the pilot career (src/career): hooks only, no three.js at load
@@ -78,8 +79,7 @@ const clock = new THREE.Clock();
 
 // --- Initialization ---
 hpElement.textContent = state.planeHP; updateDamageUI();
-// Defer heavy world init to after the first frame renders — avoids blocking the splash screen
-requestAnimationFrame(() => requestAnimationFrame(() => {
+function buildWorld() {
     const t0 = performance.now();
     createAllUnits();
     const t1 = performance.now();
@@ -87,10 +87,18 @@ requestAnimationFrame(() => requestAnimationFrame(() => {
     perf.record('init.createAllUnits', t1 - t0);
     perf.record('init.buildBaseFences', performance.now() - t1);
     runHooks('worldReady'); // every unit exists now (game/hooks.js)
-    perf.record('startup.playableAt', performance.now()); // time to playable: Start flies a full world, the Hangar is enabled
+    perf.record('startup.playableAt', performance.now()); // the world stands: Start flies at once
     // ?disable=… cost experiments: hidden lights drop out of every lit shader; hidden sprites skip their draws
     if (DEBUG_PARAMS.disable.has('searchlights')) disableRealLights();
     if (DEBUG_PARAMS.disable.has('labels')) scene.traverse(o => { if (o.isSprite) o.visible = false; });
+}
+// After the first frame, so that the menu is on the screen before anything heavy. At the start menu the world waits until it is
+// asked for (game/worldLoad.js); a page in the air and a multiplayer page need it now
+const WAITS = !DEBUG_PARAMS.autostart && !new URLSearchParams(location.search).has('mp');
+requestAnimationFrame(() => requestAnimationFrame(() => {
+    setWorld(buildWorld, WAITS);
+    runHooks('menuReady');
+    perf.record('startup.menuAt', performance.now()); // the menu can be used, the Hangar too
 }));
 scene.matrixWorldAutoUpdate = false; // drawScene does it, before the instanced copies are placed
 /** Draw the world: world matrices, then the instanced copies that follow them (core/batches.js), then one render. */

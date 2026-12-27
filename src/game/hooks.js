@@ -8,6 +8,7 @@
  *   radarBlips  (blips)      push extra minimap blips at each radar sweep (ui/minimap.js)
  *   notification (text, highlight)  a gameplay notification was shown (ui/notifications.js; device-only ones are not)
  *   worldReady  ()           the world is populated: every unit exists (main.js)
+ *   menuReady   ()           the start menu can be used (main.js): at once where the world waits for Start (game/worldLoad.js), else after worldReady
  *   unitHit     (target, amount, weapon, shooter)  a unit was damaged here: by the player (shooter null) or an ace (combat/hits.js; not for remote-applied hits)
  *   rivalDown   (ace)        an ace left the sky: shot down or crashed (entities/rival.js)
  *   aceSpawned  (ace)        an Ace Hunt ace launched (entities/rival.js spawnRival); ace.nemesis marks the pilot's nemesis

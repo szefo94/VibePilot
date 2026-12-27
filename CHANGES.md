@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### The menu opens without a world behind it
+- **Nothing is built until you choose.** The start menu used to build the islands of a random seed at once, also when it stood on the Toybox tab, where another place is another page and they were thrown away. Now Start builds what is flown (`src/game/worldLoad.js`), and says "Loading…" while it does.
+- **The map preview** on the Islands tab has a button, "Show map". A map chosen in the menu (◀ ▶, a new one, a typed seed) shows itself.
+- The same seed is still the same map, however long the menu was open: the seeded numbers wait too (`holdSeed` in `src/core/offSeed.js`).
+- A page already in the air (`?autostart`) and multiplayer pages build at once, as before.
+
 ### A cone over the goal
 - **What you are to go for has a cone over it** (`src/effects/targetCone.js`): bright yellow, see-through, point down, rising and sinking. On every Toybox map it stands over the same goal as the small pointer, on the Islands over the objective (a base, or the quest's target). It stays readable from far away, shines faintly through walls and furniture, and fades when you are right beside it. With reduced motion it stands still.
 
