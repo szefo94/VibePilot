@@ -18,7 +18,7 @@ const LEVEL = { X: 1, x: 0.72, o: 0.42 };
 export function score(section) {
     const steps = section.steps ?? 16, bars = section.bars.map(() => []);
     for (const part of section.parts) {
-        const put = (bar, step, len, midi, vel) => bars[bar].push({ step, len, name: part.i, midi, vel: vel * part.v * (section.gain ?? 1), part });
+        const put = (bar, step, len, midi, vel) => bars[bar].push({ step, len, name: part.i, midi, vel: vel * part.v * (section.gain ?? 1) * (section.dyn?.[bar] ?? 1), part });
         if (part.tune) {
             let at = 0;
             for (const word of part.tune.trim().split(/\s+/)) {
