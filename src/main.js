@@ -59,7 +59,7 @@ import { updateSky } from './world/sky.js';
 import { updateMotionIndicator } from './ui/motionIndicator.js';
 import { updateCivilianCollisions } from './entities/civilians.js';
 import { runHooks } from './game/hooks.js';
-import { setWorld } from './game/worldLoad.js';
+import { holdWorld, setWorld } from './game/worldLoad.js';
 import './audio/director.js'; // music, the place's own sound, fanfares and warnings (hooks only)
 import './game/chatter.js'; // radio small talk in single-player (hooks only)
 import './career/career.js'; // the pilot career (src/career): hooks only, no three.js at load
@@ -95,6 +95,7 @@ function buildWorld() {
 // After the first frame, so that the menu is on the screen before anything heavy. At the start menu the world waits until it is
 // asked for (game/worldLoad.js); a page in the air and a multiplayer page need it now
 const WAITS = !DEBUG_PARAMS.autostart && !new URLSearchParams(location.search).has('mp');
+holdWorld(); // from here to the build nothing may draw from the map's numbers: a page in the air makes objects in its first frame, a menu does not
 requestAnimationFrame(() => requestAnimationFrame(() => {
     setWorld(buildWorld, WAITS);
     runHooks('menuReady');
