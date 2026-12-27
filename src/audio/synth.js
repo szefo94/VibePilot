@@ -136,6 +136,10 @@ export const INSTRUMENTS = {
         const q = filter(rate), body = skin(178, 330, 45, 17)(f, rate, n, R);
         return body.map((x, i) => { const t = i / rate, gate = t < 0.2 ? 0.42 + 0.58 * fall(t, 22) : 0.42 * fall(t - 0.2, 60); q.run(R(), 900, 1.2); return Math.tanh(0.9 * x + 1.1 * q.high * gate); });
     } },
+    fieldDrum: { seconds: 0.36, make: (f, rate, n, R) => { // the side drum of a marching band: a tight skin, and wires that rattle on
+        const q = filter(rate), w = filter(rate);
+        return Float32Array.from({ length: n }, (_, i) => { const t = i / rate, r = R(); q.run(r, 1700, 1.1); w.run(r, 5200, 1.2); return Math.tanh(1.3 * (0.7 * Math.sin(TAU * (182 + 60 * fall(t, 60)) * t) * fall(t, 26) + 1.1 * q.band * fall(t, 30) + 0.8 * w.band * fall(t, 13))); });
+    } },
     snareSoft: { seconds: 0.22, make: (f, rate, n, R) => { const q = filter(rate); return Float32Array.from({ length: n }, (_, i) => { const t = i / rate; q.run(R(), 2600, 1); return 0.7 * q.band * fall(t, 24) + 0.5 * Math.sin(TAU * 200 * t) * fall(t, 38); }); } },
     clap: { seconds: 0.3, make: hiss('band', 1350, 0.6, t => (t < 0.03 ? fall(t % 0.011, 190) : fall(t - 0.03, 19))) },
     hat: { seconds: 0.09, make: metal(7600, 52, 1.4) },
@@ -170,6 +174,7 @@ export const INSTRUMENTS = {
         return raw.map(x => q.reduce((sum, { v, hz, a }) => { v.run(x, hz, 0.35); return sum + a * v.band * 0.4; }, 0.8 * body.run(x, f * 1.3, 1)));
     } },
     horn: { zones: [38, 82, 4], seconds: 3.6, make: saws(3, 0.0025, (t, f) => f * 1.4 + 900 * attack(t, 0.14) * (0.5 + 0.5 * fall(t, 1.8)), held(0.07, 0.8, 1.5), { damp: 1.3, drive: 1.1 }) },
+    cellos: { zones: [36, 72, 4], seconds: 4.6, rate: 24000, make: saws(5, 0.005, (t, f) => 700 + f * 3.6 * (0.6 + 0.4 * attack(t, 0.5)), t => attack(t, 0.26) * (0.86 + 0.14 * Math.sin(TAU * 0.31 * t)), { vibrato: 0.003, damp: 1 }) }, // many bows, drawn slowly
     strings: { zones: [45, 89, 4], seconds: 0.5, make: saws(5, 0.006, (t, f) => 1500 + f * 2, t => attack(t, 0.014) * fall(Math.max(0, t - 0.05), 7)) },
     brass: { zones: [33, 77, 4], seconds: 3.2, make: saws(4, 0.004, (t, f) => f * 1.5 + 2600 * attack(t, 0.09) * (0.45 + 0.55 * fall(t, 2.2)), held(0.03, 0.75, 2), { drive: 1.7, damp: 1 }) },
     lead: { zones: [57, 93, 4], seconds: 2.6, make: saws(3, 0.004, (t, f) => 1700 + f * 2, held(0.012, 0.8, 2), { vibrato: 0.006, damp: 1 }) },
