@@ -8,6 +8,7 @@ export const DESERT = {
     'Ambush!': 'Zasadzka!', 'Watch for the red lamps in the dust. A muzzle glows before it fires.': 'Wypatruj czerwonych lamp w pyle. Lufa żarzy się, zanim wystrzeli.',
     'Enemy tanks! Shoot at the red lamps in the dust with [fire]. Your three tanks shoot as well.': 'Wrogie czołgi! Strzelaj w czerwone lampy w pyle: [fire]. Twoje trzy czołgi też strzelają.',
     'Drive up to the blinking lamp post. It lights up and shows your column the way.': 'Podjedź do migającej latarni. Zapali się i pokaże drogę twojej kolumnie.',
+    'Follow the road between the dunes, from one lamp post to the next.': 'Jedź drogą między wydmami, od jednej latarni do następnej.',
     // The well
     'The whole column drinks from this well. Drive round it and shoot the enemy tanks with [fire] before they shoot the well to pieces. A flare shows the side they come from.': 'Z tej studni pije cała kolumna. Krąż wokół niej i niszcz wrogie czołgi, zanim rozstrzelają studnię: [fire]. Raca pokazuje, z której strony nadjeżdżają.',
     'They come from both sides!': 'Jadą z obu stron!', 'The last wave: one flare in the west, one in the east. Take one side, your friends take the other.': 'Ostatnia fala: jedna raca na zachodzie, druga na wschodzie. Weź jedną stronę, przyjaciele wezmą drugą.',

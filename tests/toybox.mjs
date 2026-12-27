@@ -12,7 +12,8 @@ import { NIGHT_GARDEN } from '../src/toybox/rooms/gardenMap.js';
 import { DEEP_MAP } from '../src/toybox/rooms/deepMap.js';
 import { LAKE_MAP } from '../src/toybox/rooms/lakeMap.js';
 import { BARN_MAP } from '../src/toybox/rooms/barnMap.js';
-import { DESERT_MAP } from '../src/toybox/rooms/desertMap.js';
+import { TANK } from '../src/player/vehicles/tankDrive.js';
+import * as desert from '../src/toybox/rooms/desertMap.js';
 import { FIELD_MAP } from '../src/toybox/rooms/fieldMap.js';
 import { RAIL_MAP } from '../src/toybox/rooms/railwayMap.js';
 import { CAMP_MAP } from '../src/toybox/rooms/campMap.js';
@@ -43,7 +44,7 @@ import { capsOf, drawStages, everyStage } from '../src/toybox/draw.js';
 import { SIZES } from '../src/toybox/pools.js';
 import { MIN_HARD_THICKNESS, createSolids } from '../src/sim/solids.js';
 
-const MAPS = { ...FIRST, raid: RAID_MAP, field: FIELD_MAP, desert: DESERT_MAP, railway: RAIL_MAP, snow: SNOW_MAP, pond: POND_MAP, fossil: FOSSIL_MAP, camp: CAMP_MAP, scrap: SCRAP_MAP, yard: YARD_MAP, pastry: PASTRY_MAP, blocks: BLOCKS_MAP, birthday: BIRTHDAY_MAP, belfry: BELFRY, whitebell: WHITEBELL, bathroom: BATHROOM, attic: ATTIC_MAP, workshop: WORKSHOP, kitchen: KITCHEN, treehouse: TREEHOUSE, classroom: CLASSROOM, fort: LIVING_ROOM, garden: NIGHT_GARDEN, planetarium: PLANETARIUM, christmas: CHRISTMAS, cafe: CAFE_MAP, toyshop: TOYSHOP, fair: FAIR, lake: LAKE_MAP, deep: DEEP_MAP, rug: RUG_MAP, aquarium: AQUARIUM, barn: BARN_MAP, stream: STREAM_MAP }; // rooms in files of their own: their map is data without three.js
+const MAPS = { ...FIRST, raid: RAID_MAP, field: FIELD_MAP, desert: desert.DESERT_MAP, railway: RAIL_MAP, snow: SNOW_MAP, pond: POND_MAP, fossil: FOSSIL_MAP, camp: CAMP_MAP, scrap: SCRAP_MAP, yard: YARD_MAP, pastry: PASTRY_MAP, blocks: BLOCKS_MAP, birthday: BIRTHDAY_MAP, belfry: BELFRY, whitebell: WHITEBELL, bathroom: BATHROOM, attic: ATTIC_MAP, workshop: WORKSHOP, kitchen: KITCHEN, treehouse: TREEHOUSE, classroom: CLASSROOM, fort: LIVING_ROOM, garden: NIGHT_GARDEN, planetarium: PLANETARIUM, christmas: CHRISTMAS, cafe: CAFE_MAP, toyshop: TOYSHOP, fair: FAIR, lake: LAKE_MAP, deep: DEEP_MAP, rug: RUG_MAP, aquarium: AQUARIUM, barn: BARN_MAP, stream: STREAM_MAP }; // rooms in files of their own: their map is data without three.js
 let failures = 0;
 const check = (name, pass, detail) => { if (!pass) failures++; console.log(`${pass ? 'PASS' : 'FAIL'} ${name}${pass || detail === undefined ? '' : ` ${JSON.stringify(detail)}`}`); };
 const at = p => p.slice(0, 3).map(Math.round).join(',');
@@ -135,6 +136,15 @@ for (const [id, map] of Object.entries(MAPS)) {
         if (s.kind === 'guard') { look(tall(s.at, 120, 16), 'no air over it', s.at); for (const p of s.from) look(clear(lift(p, 26), lift(s.at, 26), 18), 'the way is blocked', p); }
         check(`${id}: ${s.id}: everything stands where it can`, !wrong.length, wrong);
     }
+}
+
+// --- The desert: a quarter of a minute at full speed from every fight to the next, on a road with dunes on both sides ---
+{
+    const { AMBUSHES, DRIVE, LAMPS, ROAD, STOPS, ground, outside } = desert, speed = TANK.speed * 60, last = desert.WAITING.map(list => Math.max(...list.map(w => w[2]))), from = [...AMBUSHES.map((a, i) => a + last[i]), STOPS.well + 350, STOPS.raid + 250], to = [AMBUSHES[1], AMBUSHES[2], STOPS.well - STOPS.near, STOPS.raid - STOPS.near, STOPS.den - STOPS.near];
+    const drives = to.map((s, i) => Math.round((s - from[i]) / speed * 10) / 10), high = [], low = [];
+    check(`desert: ${DRIVE} seconds or more from fight to fight`, drives.every(s => s >= DRIVE), drives);
+    for (let s = 100; s < STOPS.den - 500; s += 50) for (const side of [-1, 1]) { let d = 90; while (d < 460 && outside(...ROAD.at(s, side * d)) < 0) d += 10; if (d >= 460) continue; high.push(Math.max(...[60, 90, 120].map(o => ground(...ROAD.at(s, side * (d + o)))))); } for (const { at: [x, z] } of LAMPS) if (outside(x, z) > -20) low.push([x, z]);
+    check('desert: dunes on both sides all the way, some low and some high, and every lamp post on the road', high.length > 300 && Math.min(...high) > 30 && Math.min(...high) < 70 && Math.max(...high) > 150 && !low.length, [high.length, Math.min(...high), Math.max(...high), low]);
 }
 
 // --- Scoring ---

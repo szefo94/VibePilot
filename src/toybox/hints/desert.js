@@ -4,7 +4,7 @@ import { plane } from '../../player/plane.js';
 import { seen } from '../../player/copilot/route.js';
 import { tank } from '../../player/vehicles/tank.js';
 import { state } from '../../state.js';
-import { DEN, WELL, mid } from '../rooms/desertMap.js';
+import { DEN, WELL } from '../rooms/desertMap.js';
 
 const F = groundLevel, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), V = (x, z) => new THREE.Vector3(x, F + 20, z);
 const nearest = (list, p) => list.reduce((a, b) => (a && far(a.group.position, p) <= far(b.group.position, p) ? a : b), null);
@@ -18,12 +18,14 @@ const fight = u => { const t = tank.drive, p = u.group.position, d = far(p, t); 
 
 export default {
     march({ run }) { const u = awake(run, 330); return u ? fight(u) : null; },
-    well({ run }) {
+    well({ stage, run }) {
+        if (!stage.here()) return null; // on the way there: from lamp to lamp
         const u = awake(run, 420), t = tank.drive; if (u) return fight(u);
         const a = run.room.desert.allies.find(o => o.down && far(o.group.position, t) < 420); if (a) return { ...go(a.group.position.x, a.group.position.z, 50), linger: true };
         return run.room.desert.living().length ? null : go(WELL.x - 92, WELL.z - 100, 40);
     },
     raid({ stage, run }) {
+        if (!stage.here()) return null;
         const t = tank.drive, foe = awake(run, 240); if (foe) return fight(foe);
         const u = nearest(stage.units().filter(o => o.kind === 'dump'), t); if (!u) return null; const p = u.group.position, d = far(p, t);
         if (stage.sleeping()) { const l = stage.lights().find(q => far(q, t) < 120); if (l) { const a = Math.atan2(t.x - l.x, t.z - l.z); return go(t.x + Math.sin(a) * 90, t.z + Math.cos(a) * 90, 6, d < 250 ? shot(u, d) : {}); } }
@@ -39,6 +41,6 @@ export default {
             return !boss.blowing() || far(at, t) < 120 || !rock ? go(at.x, at.z, 4) : go(rock.x, rock.z, 10);
         }
         const off = wrap(boss.yaw() + Math.PI - a), q = a + Math.max(-0.7, Math.min(0.7, off)), x = g.x + Math.sin(q) * 190, z = g.z + Math.cos(q) * 190;
-        return { ...go(Math.max(mid(z) - 350, Math.min(mid(z) + 350, x)), z, 10), ...(Math.abs(off) < 1.2 ? { face: boss.unit.group.position, unit: boss.unit, act: state.missileAmmo > 0 && d > 110 ? 'missile' : 'fire' } : {}) };
+        return { ...go(Math.max(DEN.x - 340, Math.min(DEN.x + 340, x)), z, 10), ...(Math.abs(off) < 1.2 ? { face: boss.unit.group.position, unit: boss.unit, act: state.missileAmmo > 0 && d > 110 ? 'missile' : 'fire' } : {}) };
     },
 };
