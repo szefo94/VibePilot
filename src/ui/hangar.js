@@ -2,8 +2,8 @@
  * The Hangar (D-06): a modal dialog opened from the start menu's Hangar button, with one tab per page — Plane (a
  * rotating preview and the cosmetic pickers, PROF-04) and Pilot (rank, lifetime stats, export/import:
  * ui/careerStats.js). Single-player code: no src/mp or src/net import, nothing built at module load (the preview's
- * renderer, scene and models are made when the Plane tab opens — after menuReady, since the Hangar button is enabled
- * only then — and the renderer is disposed with its WebGL context when the tab closes: phones allow few contexts).
+ * renderer, scene and models are made when the Plane tab opens, which at the start menu loads the game first (its models are
+ * the game's: game/worldLoad.js) — and the renderer is disposed with its WebGL context when the tab closes: phones allow few contexts).
  * Opening asks the browser to keep the career (a user gesture); closing saves a changed look and flushes the career.
  *   openHangar({ tab })   show it (a Promise that resolves when it is closed) · closeHangar() · hangarOpen()
  *   _hangarDebug()        { open, previewing, contextLost } for the browser probes
@@ -12,7 +12,7 @@ import { COSMETICS, RANKS, cleanCosmetics } from '../career/catalog.js';
 import { careerRank, careerView, flush, requestPersist, setCosmetics } from '../career/career.js';
 import { localize, tr } from '../core/i18n.js';
 import { runHooks } from '../game/hooks.js';
-import { applyOwnCosmetics, buildPaintedPlane } from '../player/paint.js';
+import { loadGame } from '../game/worldLoad.js';
 import { renderPilotTab } from './careerStats.js';
 
 // --- The look being chosen (Plane tab) ---
@@ -41,15 +41,23 @@ function commitDraft() {
     if (sameLook(draft, before)) return;
     setCosmetics(draft);
     flush();
-    applyOwnCosmetics();
-    runHooks('cosmeticsChanged', careerView().cosmetics); // 03-10: rejoin a multiplayer room so others see it
+    runHooks('cosmeticsChanged', careerView().cosmetics); // player/paint.js dresses the own plane; 03-10: rejoin a multiplayer room so others see it
 }
 
 // --- Preview: its own small renderer, scene and turntable, alive only while the Plane tab is shown ---
 let preview = null; // { renderer, canvas, scene, camera, turntable, raf, w, h }
+let paint = null;   // player/paint.js, once it was needed
 let lastGl = null;  // the last preview's context, so a probe can check it was really released
 
-function startPreview(host) {
+/** The preview on `host`; while the game's models are fetched a line stands in for it. */
+async function startPreview(host) {
+    if (!paint) {
+        const wait = Object.assign(document.createElement('span'), { className: 'plane-preview-wait', textContent: tr('Loading…') });
+        host.prepend(wait);
+        try { await loadGame(); paint = await import('../player/paint.js'); } catch (e) { console.warn('hangar preview:', e); wait.textContent = tr('Preview unavailable'); return; }
+        wait.remove();
+        if (!host.isConnected || preview) return; // the tab was left meanwhile
+    }
     const canvas = document.createElement('canvas');
     canvas.className = 'plane-preview-canvas';
     canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', tr('Your plane'));
@@ -89,7 +97,7 @@ function startPreview(host) {
 function showModel() {
     if (!preview) return;
     preview.turntable.clear();
-    preview.turntable.add(buildPaintedPlane(draft, { band: band === null ? null : TEAM_BANDS[band].color }));
+    preview.turntable.add(paint.buildPaintedPlane(draft, { band: band === null ? null : TEAM_BANDS[band].color }));
 }
 function stopPreview() {
     if (!preview) return;

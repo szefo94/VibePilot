@@ -4,12 +4,13 @@
  *   music     the start menu · calm flight in two layers · a fight · a boss, louder once it is angry · how it ended
  *   heat      0…1, how hot the fight is: shots given and taken, hits and missile locks raise it, quiet cools it. The fight's
  *             music starts at HOT and ends at COOL, so that it does not flicker
- *   effects   fanfares, the ground warning, a heart that struggles, what flies past, menu clicks, radio voices
+ *   effects   fanfares, the ground warning, a heart that struggles, what flies past, radio voices
  *
+ * The orchestra itself, the start menu's music and the menus' clicks are audio/band.js, which is there before the game.
  * The place is the song: ?toybox=<place> has its own, everything else is the islands' (songs.js).
  */
 import { ceilingLevel, waterLevel } from '../config.js';
-import { playDown, playFanfare, playFlyby, playHeartbeat, playPullUp, playSyllable, playUi, playWhizz } from '../audio.js';
+import { playDown, playFanfare, playFlyby, playHeartbeat, playPullUp, playSyllable, playWhizz } from '../audio.js';
 import { settings } from '../core/settings.js';
 import { bossStatus } from '../entities/bosses.js';
 import { airUnits, enemyBullets } from '../entities/registry.js';
@@ -22,10 +23,9 @@ import { flightWarning } from '../ui/threats.js';
 import { heightAt } from '../world/terrain.js';
 import { timeOfDay } from '../world/sky.js';
 import { updateAmbience } from './ambience.js';
-import { audible, ctx, music, onAudio } from './mixer.js';
-import { createPlayer } from './player.js';
+import { player, setScene, tone } from './band.js';
+import { audible, ctx } from './mixer.js';
 import { takeOf, variantOf } from './songs.js';
-import { setTuning } from './tuning.js';
 import { panOf } from './where.js';
 
 const params = new URLSearchParams(location.search), TOYBOX = params.get('toybox') ?? (params.has('bedroom') ? 'room' : null); // the ?bedroom fly-through is a child's room too
@@ -33,9 +33,8 @@ const PLACE = TOYBOX === null ? 'islands' : TOYBOX, ASKED = params.get('song');
 const draw = () => takeOf(PLACE, crypto.getRandomValues(new Uint8Array(1))[0] / 256, ASKED); // (not from the seeded numbers: they are the map's)
 let SONG = draw(), flown = false;
 const HOT = 0.55, COOL = 0.2, COOLING = 0.045; // heat a second: a lone fight's music lasts some ten seconds past the last shot
-const AHEAD = 0.35; // seconds of music handed over in advance: a slow frame is not heard
 
-let player = null, tone = null, heat = 0, fighting = false, ended = false, wasOver = false;
+let heat = 0, fighting = false, ended = false, wasOver = false;
 const flying = () => !state.awaitingStart && !state.isPaused && !state.isGameOver;
 const diving = () => vehicle()?.id === 'sub';
 const warm = (amount, most = 1) => { if (heat < most) heat = Math.min(most, heat + amount); };
@@ -49,18 +48,7 @@ function wanted() {
     if (fighting) return { song: SONG, section: 'fight', level: 2 };
     return { song: SONG, section: diving() ? variantOf(SONG, 'under', 'fly') : 'fly', level: heat > 0.08 || TOYBOX !== null ? 1 : 0 };
 }
-/** Hands over the next notes; a timer runs it, so the music does not depend on the frame rate. */
-function conduct() {
-    if (!audible('music')) return;
-    player.want(wanted());
-    player.run(ctx.currentTime + AHEAD);
-    setTuning(player.key());
-}
-onAudio(() => {
-    tone = ctx.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = 18000; tone.Q.value = 0.3; tone.connect(music);
-    player = createPlayer(ctx, tone);
-    setInterval(conduct, 60);
-});
+setScene(wanted);
 
 // --- What raises the heat, and what is worth a call ---
 onHook('unitHit', (target, amount, weapon, shooter) => { if (!shooter) warm(0.09); });
@@ -128,12 +116,6 @@ onHook('frame', rawDelta => {
     const p = plane.position, ground = SONG === 'islands' ? heightAt(p.x, p.z) : 0;
     updateAmbience(PLACE, on, { low: Math.max(0, 1 - (p.y - Math.max(waterLevel, ground)) / (ceilingLevel * 0.45)), water: ground <= waterLevel ? 1 : 0.15, night: timeOfDay() === 'night', under: diving() });
 });
-
-// --- Menus: every button is heard, whatever made it (mouse, touch, keys, gamepad) ---
-const CONTROL = 'button, summary, select, input[type="checkbox"], [role="tab"]';
-document.addEventListener('click', e => { if (e.target.closest?.(CONTROL) && !e.target.closest('[data-hold], [data-activate]')) playUi('click'); });
-document.addEventListener('focusin', e => { if (!flying() && e.target.matches?.(CONTROL)) playUi('move'); });
-document.addEventListener('pointerover', e => { if (e.pointerType === 'mouse' && !flying()) { const el = e.target.closest?.('button'); if (el && !el.contains(e.relatedTarget)) playUi('move'); } });
 
 /** For tests and ?perf: the state of the music. */
 export const _soundDebug = { status: () => ({ ...player?.status(), heat, fighting, wanted: wanted(), volume: settings.musicVolume }), warm };

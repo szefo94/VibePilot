@@ -12,7 +12,7 @@
  * The brief shows the entry under the mouse or the focus, and otherwise the chosen one. A click or a tap chooses, another one on
  * the same entry flies; Enter and a gamepad's confirm fly at once, for the focus has shown the brief already. Start (also
  * Enter anywhere, a gamepad's Start) flies what the brief shows. Another place is another page (?toybox=): it is loaded only
- * then, straight into the flight (?autostart). Nothing of the world is built behind the menu: this page's own is, on Start (game/worldLoad.js).
+ * then, straight into the flight (?autostart). Nothing of a game is there behind the menu: it is fetched and its world built on Start (game/worldLoad.js).
  * The tab and the place last used are where a page without a map of its own in the address opens.
  *
  * A room page has its map and mode from the room: only Start and the room's line (lockStartFlow); "Rooms" picks another.
@@ -31,7 +31,7 @@ import { PLACES, baseOf, bestOf, placeOf, planOf, resultId, totalStars } from '.
 import { MAIN, PARTS as TALE_PARTS, PIECES, ROUTE } from '../toybox/story/route.js';
 import { go, guestsOf, pieces, reached, saga } from '../toybox/story/save.js';
 import { ARCS, PARTS } from '../game/questData.js';
-import { chooseChapter, storyStatus } from '../game/quests.js';
+import { loadStory, pickChapter } from '../game/storySave.js';
 import { state } from '../state.js';
 import { craftIcon, craftName } from './craftIcons.js';
 
@@ -177,7 +177,7 @@ function renderChapter(e = shown()) {
     box.hidden = !['plot', 'tale'].includes(e.id);
     if (box.hidden) return;
     if (e.id === 'tale') { renderTale(box); return; }
-    const { chapter, best, act } = storyStatus(), arc = ARCS[chapter];
+    const { chapter, best, act } = loadStory(), arc = ARCS[chapter];
     box.querySelector('.chapter-name').textContent = tr`Chapter ${chapter + 1} · ${arc.name}`;
     box.querySelector('.chapter-part').textContent = tr`Part ${arc.part + 1}: ${PARTS[arc.part]}${act > 1 ? tr` · round ${act}` : ''}`;
     const [prev, next] = box.querySelectorAll('button');
@@ -192,7 +192,7 @@ function renderTale(box) {
     prev.disabled = at <= 0; next.disabled = at >= open.length - 1;
 }
 function leaf(by) {
-    if (shown().id !== 'tale') { chooseChapter(storyStatus().chapter + by); renderChapter(); return; }
+    if (shown().id !== 'tale') { pickChapter(loadStory().chapter + by); renderChapter(); return; }
     const open = reached(); pick('tale');
     turned = open[Math.max(0, Math.min(open.length - 1, open.indexOf(turned) + by))];
     renderBrief();
@@ -267,7 +267,7 @@ export function lockStartFlow(summary) {
 
 menu.addEventListener('click', e => {
     const b = e.target.closest('[data-action]');
-    if (!b || b.disabled) return;
+    if (!b || b.disabled || loading) return; // (Start was given: what was chosen is on its way)
     const { action, value } = b.dataset;
     if (action === 'chapter') leaf(Number(value));
     else if (action === 'map-kind') showMap(value);
@@ -319,10 +319,14 @@ onSettingChange(key => {
     picked.islands = localMode();
     if (kind === 'islands') renderPick();
 });
-onHook('menuReady', renderBrief); // what the mission has drawn is known by now (setPlan)
+onHook('gameReady', renderBrief); // what the mission has drawn is known by now (setPlan)
 
 // --- Initial state ---
-setStartMenu({ launch, arrows, loading() { loading = true; startButton.textContent = tr('Loading…'); } });
+setStartMenu({
+    launch, arrows,
+    loading() { loading = true; note.textContent = ''; startButton.textContent = tr('Loading…'); },
+    failed() { loading = false; note.textContent = tr('A part of the game did not arrive. Check the network and press Start again.'); renderBrief(); },
+});
 if (MAP === 'toybox') remember({ map: 'toybox', place: TALE ? 'tale' : PLACE.id });
 else if (MAP === 'islands' && !ROOM_PAGE && !params.has('seed') && last().map === 'toybox') kind = 'toybox';
 renderList();

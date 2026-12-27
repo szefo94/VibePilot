@@ -53,7 +53,8 @@
  * chooser card, LEVEL (which stays on screen while a tap can still turn tilt on). The same happens when access is
  * refused, the page isn't https://, or no motion data arrives. The saved preset is never changed by that.
  *
- * It switches on for touch screens (coarse pointer) or at the first touch anywhere. Values land in `touchAxes`,
+ * It switches on for touch screens (coarse pointer) or at the first touch anywhere: ui/touchScreen.js, which is part of the start menu
+ * and also builds Settings → Touch controls and offers the presets at the first launch. Values land in `touchAxes`,
  * which input.js adds to the gamepad axes, so flight.js needs no touch-specific code. Mouse steering is turned
  * off for the session (not saved: core/settings.js overrideForSession), since taps would otherwise move the
  * steering cursor; Settings keeps showing the player's own choice.
@@ -67,16 +68,15 @@ import { state } from '../state.js';
 import { mounted, throttleTop } from '../player/flightMode.js';
 import { craft, onCraft } from '../player/craft.js';
 import { onBoard, vehicle } from '../player/vehicle.js';
-import { onSettingChange, overrideForSession, setSetting, settings } from '../core/settings.js';
-import { controls, onControlsChange, setControls, touchPreset, touchTune } from '../controls/controls.js';
-import { TOUCH_LIMITS, TOUCH_PRESETS } from '../controls/schema.js';
+import { onSettingChange, setSetting, settings } from '../core/settings.js';
+import { onControlsChange, touchPreset, touchTune } from '../controls/controls.js';
 import { craftLabels } from '../controls/keyNames.js';
 import { autoThrottle, axis, coordinatedYaw, fitTouchSize, stickRadial } from '../controls/assist.js';
 import { NOTCHES, clusterSize, notchAt, touchLayout } from '../controls/touchLayouts.js';
 import { touchIcon } from './touchIcons.js';
 import { inputMode } from '../controls/inputMode.js';
 import { askMotion, motionNeedsTap, motionPermission, onMotionPermission } from './motion.js';
-import { maybeOfferChooser } from './presetChooser.js';
+import { AXES, SLOTS, needsTilt, onTouch, wheelMap as layout } from './touchScreen.js';
 import { _steerCursorEl } from './dom.js';
 import { aimingLaser } from '../player/plane.js';
 import { tryDeployFlares, tryDropBomb, tryDropNapalm, tryFireMissile } from '../combat/weapons.js';
@@ -120,20 +120,10 @@ let overlay = 'arcade', settled = false;                // the preset being flow
 const noticed = new Set();                              // TILT_NOTICE reasons already shown on this page
 const _stick = [0, 0], _throttle = { up: 0, down: 0 };  // scratch for the shaping helpers (no per-frame garbage)
 const wheels = {};         // name → { id, x, y, release, lockX, lockY, travel, el }
-// Wheel directions, in the order of settings.touchWheels
-const SLOTS = [['left', 'y', 'Left wheel ↕'], ['left', 'x', 'Left wheel ↔'], ['right', 'y', 'Right wheel ↕'], ['right', 'x', 'Right wheel ↔']];
-const AXES = { pitch: 'Pitch', yaw: 'Yaw', roll: 'Roll', throttle: 'Throttle' };
-const layout = () => settings.touchWheels.split(',');
-// Settings → Touch controls: the preset names, and the sliders as [data-control name, label, step]. The names are
-// what the probes and the settings audit select on; the part after 'touch.' is the tune key (limits: schema.js TOUCH_LIMITS)
-const PRESET_NAMES = { arcade: 'Arcade stick', tilt: 'Tilt', pro: 'Pro dual-wheels', hybrid: 'Hybrid' };
-const TUNE_SLIDERS = [['touch.sensitivity', 'Sensitivity', 0.05], ['touch.deadzone', 'Dead zone', 0.01], ['touch.size', 'Button size', 0.05], ['touch.opacity', 'Opacity', 0.05]];
-const tuneKey = name => name.slice('touch.'.length);
 
 const flying = () => !state.awaitingStart && !state.isPaused && !state.isGameOver && !document.getElementById('splash-screen');
 const clamp1 = v => Math.max(-1, Math.min(1, v));
 const local = text => showNotification(text, false, { local: true }); // device messages are never shared
-const needsTilt = preset => preset === 'tilt' || preset === 'hybrid';
 
 /**
  * A wheel follows one finger: x, y in -1…1 (y down = +1), back to 0 when released. lockX: only up/down; lockY: only
@@ -245,8 +235,6 @@ function makeHold(b) {
 function enable() {
     if (enabled) return;
     enabled = true;
-    document.body.classList.add('touch');
-    overrideForSession('mouseSteering', false); // this page only — taps must not steer; the saved choice is untouched
     _steerCursorEl.style.display = 'none';
 
     root = document.createElement('div');
@@ -292,7 +280,6 @@ function enable() {
     const syncDayNight = () => { dayNight.textContent = settings.timeOfDay === 'night' ? '☀' : '☾'; };
     onSettingChange(key => { if (key === 'timeOfDay') syncDayNight(); });
     syncDayNight();
-    buildTouchSettings();
     applyPreset();
     onBoard(applyPreset); onCraft(applyPreset);
     window.addEventListener('resize', applyScale); // a turned or resized phone: the size that fits changes (nothing is let go)
@@ -303,9 +290,8 @@ function enable() {
     const touchFirst = matchMedia('(pointer: coarse)').matches;
     autoThrottleOn = touchFirst;
     root.addEventListener('touchstart', () => { autoThrottleOn = true; }, { capture: true, passive: true });
-    // Once every module has loaded and the start menu is up: the tilt message if one is due, and the first-launch
-    // chooser — on touch-first devices only, so the tap that woke the overlay on a laptop can't land on a card
-    requestAnimationFrame(() => { settled = true; tiltNotice(); if (touchFirst) maybeOfferChooser(); });
+    // Once every module has loaded: the tilt message if one is due
+    requestAnimationFrame(() => { settled = true; tiltNotice(); });
     // Objective panel: one compact line on phones; tap to expand or collapse
     const objective = document.getElementById('objective');
     objective?.classList.add('compact');
@@ -519,11 +505,7 @@ function applyScale() {
     root.style.setProperty('--tc-scale', String(size));
     for (const w of Object.values(wheels)) w.travel = WHEEL_TRAVEL * size;
     wheels.right.travel *= (touchLayout(layoutName(vehicle())).stick?.[2] ?? WHEEL) / WHEEL;
-    for (const fn of scaleListeners) fn(size);
 }
-const scaleListeners = [];
-/** fn(size) whenever the drawn button size is set (the first-flight hint keeps clear of the weapons at it). */
-export function onTouchScale(fn) { scaleListeners.push(fn); }
 function applyPreset() {
     if (!root) return;
     const saved = touchPreset(), allowed = motionPermission() === 'granted', v = vehicle();
@@ -578,87 +560,6 @@ function applyLayout() {
         side.textContent = w.lockX ? '' : tr(h.toUpperCase());
         w.release();
     }
-}
-/**
- * Settings → Touch controls (touch devices only): the preset, the saved preset's sensitivity, dead zone, invert
- * pitch, button size and opacity, and — for the Pro wheels — four pickers that put an axis on a wheel direction
- * (picking one swaps it with the direction that had it). Every change is stored at once (controls/controls.js;
- * the wheel directions stay a device setting) and the overlay follows on the next frame. Fixed text only, set
- * with textContent.
- */
-function buildTouchSettings() {
-    const dialog = document.getElementById('settings-dialog');
-    if (!dialog) return;
-    const make = (tag, props, ...children) => { const node = Object.assign(document.createElement(tag), props); node.append(...children); return node; };
-    const row = (text, control) => make('label', {}, `${text} `, control);
-    const control = (node, name) => { node.dataset.control = name; return node; };
-    const options = entries => entries.map(([value, text]) => make('option', { value, textContent: text }));
-
-    const presetSelect = control(make('select', {}, ...options(TOUCH_PRESETS.map(p => [p, PRESET_NAMES[p]]))), 'touch.preset');
-    const sliders = Object.fromEntries(TUNE_SLIDERS.map(([name, label, step]) => {
-        const [min, max] = TOUCH_LIMITS[tuneKey(name)];
-        return [tuneKey(name), row(label, control(make('input', { type: 'range', min, max, step }), name))];
-    }));
-    const invert = row('Invert pitch', control(make('input', { type: 'checkbox' }), 'touch.invert'));
-    const wheelPickers = make('div', { className: 'tc-wheel-slots' }, ...SLOTS.map(([, , label], i) => {
-        const select = make('select', {}, ...options(Object.entries(AXES)));
-        select.dataset.wheelSlot = String(i);
-        return row(label, select);
-    }));
-    const tankAim = make('select', {}, ...options([['auto', 'Snap to the target'], ['stick', 'Second stick']]));
-    tankAim.dataset.touchSetting = 'tankAim';
-    tankAim.addEventListener('change', () => setSetting('tankAim', tankAim.value));
-    // Says so when this screen cannot hold the chosen size (fitTouchSize): the slider keeps the choice, the overlay draws less
-    const sizeNote = make('p', { className: 'menu-hint', hidden: true });
-    onTouchScale(size => {
-        const chosen = touchTune(touchPreset()).size, drawn = fitTouchSize(chosen, window.innerWidth, window.innerHeight);
-        sizeNote.hidden = drawn >= chosen;
-        sizeNote.textContent = drawn < chosen ? tr`Button size ${chosen} is drawn at ${drawn} on this screen — it is the most that fits beside the other controls` : '';
-    });
-    const box = make('fieldset', { className: 'tc-layout' }, make('legend', { textContent: 'Touch controls' }),
-        row('Preset', presetSelect), sliders.sensitivity, sliders.deadzone, invert, sliders.size, sizeNote, sliders.opacity, row('Tank turret and mortar', tankAim), wheelPickers);
-    // First in the Controls group, which starts open on a touch device (it is what a phone player comes here for)
-    const group = dialog.querySelector('#settings-controls');
-    if (group) { group.querySelector('summary')?.after(box); group.open = true; } else dialog.querySelector('.menu-buttons')?.before(box);
-
-    /** The fields show the saved preset (the Arcade stick while none is chosen) and its tuning. */
-    const sync = () => {
-        const preset = touchPreset(), tune = touchTune(preset), map = layout();
-        presetSelect.value = preset;
-        for (const input of box.querySelectorAll('input[data-control]')) {
-            const key = tuneKey(input.dataset.control);
-            if (input.type === 'checkbox') input.checked = tune[key]; else input.value = String(tune[key]);
-        }
-        tankAim.value = settings.tankAim;
-        wheelPickers.hidden = preset !== 'pro';
-        wheelPickers.querySelectorAll('select').forEach((s, i) => { s.value = map[i]; });
-    };
-    // Sliders report on 'input' while they move; a select may only report 'change'. A value that is already stored is skipped.
-    const store = e => {
-        const name = e.target.dataset?.control;
-        if (!name) return;
-        const key = tuneKey(name);
-        if (key === 'preset') {
-            const preset = e.target.value;
-            if (preset === controls().touch.preset) return;
-            if (needsTilt(preset) && motionNeedsTap()) askMotion(); // first, inside this gesture (ui/motion.js)
-            setControls({ touch: { preset } });
-            return;
-        }
-        const preset = touchPreset(), value = e.target.type === 'checkbox' ? e.target.checked : Number(e.target.value);
-        if (touchTune(preset)[key] !== value) setControls({ touch: { tune: { [preset]: { [key]: value } } } });
-    };
-    box.addEventListener('input', store);
-    box.addEventListener('change', store);
-    box.addEventListener('change', e => {
-        if (!('wheelSlot' in e.target.dataset)) return;
-        const i = Number(e.target.dataset.wheelSlot), map = layout(), j = map.indexOf(e.target.value);
-        [map[i], map[j]] = [map[j], map[i]];
-        setSetting('touchWheels', map.join());
-    });
-    onSettingChange(key => { if (key === 'touchWheels' || key === 'tankAim') { sync(); applyPreset(); } });
-    onControlsChange(sync);
-    sync();
 }
 /** The Pro wheels' TILT button. Turning it on asks for motion access first, inside the tap (ui/motion.js). */
 function toggleTilt(button) {
@@ -745,6 +646,5 @@ export function updateTouchAxes() {
     touchAxes.throttleDown = Math.max(0, -at.throttle);
 }
 
-// Switch on for touch-first devices, or at the first touch on anything else (e.g. a touch-screen laptop)
-if (matchMedia('(pointer: coarse)').matches) enable();
-else window.addEventListener('touchstart', enable, { once: true, passive: true });
+onSettingChange(key => { if (key === 'touchWheels' || key === 'tankAim') applyPreset(); });
+onTouch(enable); // a touch-first device: now; anything else: at the first touch

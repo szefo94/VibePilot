@@ -10,26 +10,23 @@
  */
 import { localize, tr } from '../core/i18n.js';
 import { settings } from '../core/settings.js';
-import { camera } from '../core/scene.js';
 import { inputMode } from '../controls/inputMode.js';
 import { onHook, runHooks } from '../game/hooks.js';
 import { sessionPhase, setPaused } from '../game/session.js';
-import { craft } from '../player/craft.js';
-import { ONLINE, arcade, mounted } from '../player/flightMode.js';
-import { plane } from '../player/plane.js';
-import { vehicle } from '../player/vehicle.js';
+import { ONLINE } from '../player/online.js';
 import { state } from '../state.js';
 import { showNotification } from '../ui/notifications.js';
 import { TEXT_MAX, cleanNote, noteText } from './note.js';
-import { takePicture } from './picture.js';
 
 const DESK = 'feedback', ASK_MS = 1500, SEND_MS = 10000;
 let current = null, draft = ''; // the open window · words that were not sent: they are there the next time
 let fps = 0;
 onHook('frame', s => { if (s > 0 && sessionPhase() === 'playing') fps += (1 / s - fps) * (fps ? 0.05 : 1); });
 
-const round = v => v.toArray().map(n => Math.round(n)).join(', ');
-const degrees = v => Math.round((Math.atan2(v.x, v.z) * 180 / Math.PI + 360) % 360);
+let sight = { picture: () => ({ picture: null, words: '' }), where: () => ({}) };
+/** feedback/sight.js, once the game is there: how a picture is taken, and where the player is. At the start menu there is neither. */
+export function setSight(parts) { sight = parts; }
+
 /** The address that opens the same place again: with the map's seed, without what only starts it. */
 function pageAddress() {
     const p = new URLSearchParams(location.search);
@@ -38,12 +35,9 @@ function pageAddress() {
     return `${location.pathname}?${p}`;
 }
 function facts() {
-    const v = vehicle(), nose = new THREE.Vector3(0, 0, 1).applyQuaternion(plane.quaternion), eye = camera.getWorldDirection(new THREE.Vector3());
     const out = {
         place: ONLINE ? 'Multiplayer' : 'Islands',
-        craft: v ? `${v.name} (${v.id})` : mounted() ? 'a beast (player/mount.js)' : `${craft.now ? 'plane in another shape' : 'jet'}, ${arcade() ? 'arcade' : 'classic'} flight`,
-        position: `${round(plane.position)} · heading ${degrees(nose)}°`,
-        camera: `${round(camera.position)} · looks ${degrees(eye)}°, ${Math.round(Math.asin(eye.y) * 180 / Math.PI)}° up`,
+        ...sight.where(), // craft, position, camera
         time: `${Math.round(state._gameElapsed / 60)} s in flight`,
         player: `${sessionPhase()} · health ${Math.round(state.planeHP)}/${state.maxHP} · score ${state.score} · level ${state.level}`,
         mode: `${settings.difficulty}${settings.freakyMode ? ', the Plot' : ''}, ${settings.timeOfDay}`,
@@ -88,7 +82,7 @@ async function handOver(picture) {
 
 export function openFeedback() {
     if (current || document.getElementById('splash-screen')) return;
-    const { picture, words } = takePicture(), known = facts(), resume = sessionPhase() === 'playing', returnFocus = document.activeElement;
+    const { picture, words } = sight.picture(), known = facts(), resume = sessionPhase() === 'playing', returnFocus = document.activeElement;
     setPaused(true); // does nothing in a menu
     const covered = [...document.querySelectorAll('.menu-screen, #paused, #game-over')].filter(m => !m.inert && getComputedStyle(m).display !== 'none');
     const before = covered.map(m => m.style.visibility);

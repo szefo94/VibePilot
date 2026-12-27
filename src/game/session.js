@@ -7,13 +7,12 @@
  * focus (menuNavigate), left / right adjusts a slider, a select or a tab (menuAdjust), confirm clicks the focused
  * control (menuActivate), back sends Esc (menuBack), Start begins, pauses or resumes (menuStart). Nothing here can
  * do what a click or Esc cannot, so every dialog keeps its own checks. Restart reloads the page with
- * ?autostart (world init takes ~30 ms); "Replay this map" also keeps the current ?seed. "Main menu" goes back to the
+ * ?autostart; "Replay this map" also keeps the current ?seed. "Main menu" goes back to the
  * start menu on the current map, where another map and mode can be chosen (ui/startFlow.js); multiplayer replaces it with its
  * room picker (setMainMenuAction). Each of these replaces the page's history entry (offBackGuard), so going back
  * never lands on an earlier sortie.
  */
 import { tr } from '../core/i18n.js';
-import { respawnHere } from './gameOver.js';
 import { state } from '../state.js';
 import { DEBUG_PARAMS } from '../debug/params.js';
 import { ONLINE } from '../player/online.js';
@@ -78,6 +77,7 @@ function refresh() {
     const playing = sessionPhase() === 'playing' && settingsDialog.hidden;
     _steerCursorEl.style.display = playing && settings.mouseSteering ? 'block' : 'none';
     document.body.classList.toggle('menu-open', !playing);
+    document.body.classList.toggle('at-menu', state.awaitingStart); // the start menu alone, without what belongs to a flight (style.css)
     if (!playing) releaseHandlers.forEach(fn => fn());
 }
 
@@ -87,15 +87,17 @@ const tiltNeedsAsk = preset => document.body.classList.contains('touch') && (pre
 /** Is a tap, click or key press under way (the browser's transient user activation)? Where the browser cannot say, assume so. */
 const inGesture = () => navigator.userActivation ? navigator.userActivation.isActive : true;
 
-let startMenuParts = { launch: () => false, arrows: () => false, loading() {} };
+let startMenuParts = { launch: () => false, arrows: () => false, loading() {}, failed() {} };
 /**
  * The start menu's own part in it (ui/startFlow.js). `launch(asked)`: Start was given; true when what is chosen is not flown on
  * this page and it has taken over (asked: the promise of a motion permission under way, or null). `arrows(el, key)`: an arrow
- * key or the D-pad on its control `el`; true when it has moved the focus. `loading()`: the world is built first, say so.
+ * key or the D-pad on its control `el`; true when it has moved the focus. `loading()`: the game is fetched and the world built first,
+ * say so. `failed()`: a file of the game did not arrive.
  */
 export function setStartMenu(parts) { startMenuParts = parts; }
 
-let starting = false; // Start was given, the world is being built
+let starting = false; // Start was given, the game is being fetched or its world built
+let broken = false;   // a file of it did not arrive
 export function startGame() {
     if (!state.awaitingStart || starting) return;
     // The Start tap is the gesture a tilt preset needs: ask before anything else — the browser refuses a later ask.
@@ -107,13 +109,19 @@ export function startGame() {
     closeHangar();
     if (startMenuParts.launch(asked)) return;
     if (worldLoaded()) { begin(); return; }
+    if (broken) { restart({ sameMap: true }); return; } // a browser may never ask for that file again on this page, so on another one (core/startGuard.js watches it)
     starting = true;
     startMenuParts.loading();
-    loadWorld().then(begin);
+    loadWorld().then(begin, e => {
+        console.warn('game:', e);
+        starting = false; broken = true;
+        startMenuParts.failed();
+    });
 }
 function begin() {
     starting = false;
     state.awaitingStart = false;
+    closeHangar();
     startMenu.hidden = true;
     closeSettings();
     document.activeElement?.blur?.();
@@ -264,7 +272,6 @@ document.addEventListener('click', e => {
     const button = e.target.closest('[data-action]'), action = button?.dataset.action;
     if (action === 'start') startGame();
     else if (action === 'resume') setPaused(false);
-    else if (action === 'respawn') respawnHere();
     else if (action === 'restart') restart();
     else if (action === 'replay') restart({ sameMap: true });
     else if (action === 'menu') goToMainMenu();

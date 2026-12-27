@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+### The menu alone, the game when it is chosen
+- **The page opens as a menu and nothing else.** It used to fetch all of the game's code, some 270 files with three.js, and to draw the sky and the plane behind the menu, with the weapon panel, the radar and the sight showing through. Now the menu comes by itself (`src/boot.js`, 95 small files, a good part of them texts), and the game (`src/main.js`) with Start.
+- **What still fetches it earlier, because it shows something of it:** "Show map" (also after a map was chosen in the menu) and the Hangar's Plane tab. Even then nothing of the flight shows behind the menu. The copy for playing offline is still saved in the background.
+- Settings, "For kids", the co-pilot, a remark (U), the gamepad and the phone's presets work in the menu without the game: `src/ui/menuInput.js`, `src/ui/touchScreen.js`, `src/ui/kidsSwitch.js`, `src/audio/band.js`.
+- If a file of the game does not arrive after Start, the menu says so, and Start tries again on a new page.
+- The same seed is still the same map. A page already in the air (`?autostart`) and multiplayer pages fetch the game at once, as before.
+- `npm run check` fails when three.js finds its way into the menu. Probe `menuAlone`.
+
+### Helicopter: the hook hangs where it belongs
+- **The rope hangs down again.** It trailed 40 degrees and more behind in flight, swung for six seconds after a stop, and lay about to the side when the machine was low. It now loses its swing against the machine, so in steady flight it hangs nearly straight and is still two seconds after a stop; the winch lets out no more line than there is room for; a hook caught on a shelf or a roof slips free after about half a second (`ROPE` in `src/player/vehicles/heli.js`). Christmas Eve, the church fair and the restaurant.
+
 ### No more black, dead page
 - **"Fly it again" could stop for good.** The page first steps back off a history entry of its own; when the browser answered that late (about half a second), the step called the new page off, and every further press was ignored (`offBackGuard` in `src/game/session.js`). The same way is used by Restart, Next, Main menu and a change of map.
 - **A game that does not come up says so.** One file that did not arrive used to leave a dark page with a dead display and no word, also after "Fly it again". Now the page loads itself once more, and if that does not help, a panel with a button does (`src/core/startGuard.js`). The same panel offers itself when loading takes over 15 seconds.

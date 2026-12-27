@@ -38,7 +38,7 @@ import { scoreElement } from '../ui/dom.js';
 import { onHook, runHooks } from './hooks.js';
 import { RULES } from './rules.js';
 import { ARCS, ECHO, speakerOf, talkSeconds } from './questData.js';
-import { loadStory, saveStory } from './storySave.js';
+import { followChapter, loadStory, saveStory } from './storySave.js';
 
 export const QUEST = Object.freeze({ firstDelay: 8 * 60, nextDelay: 6 * 60, bossReturn: 45 * 60, questXp: 220, arcXp: 600, pickupRadius: 16, actHp: 0.35 });
 const AIR = new Set(['helicopter', 'fighter', 'ac130', 'tanker']);
@@ -297,6 +297,7 @@ export function chooseChapter(n) {
     saveStory({ chapter: n, act });
     return true;
 }
+followChapter(chooseChapter);
 
 /** The quest in progress (for the HUD, the minimap and tests), or null. */
 export function questStatus() {

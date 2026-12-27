@@ -25,6 +25,7 @@ async function open(query, saved = null) {
         const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = f => raf(t => { if (!window.__hold) f(t); });
     }, [KEY, saved]);
     await page.goto(`${BASE}?${query}`);
+    await page.evaluate(async () => { await (await import('/src/game/worldLoad.js')).loadGame(); }); // (the start menu opens without it)
     for (let i = 0; i < 200; i++, await wait(200)) if (await page.evaluate(async () => !!(await import('/src/world/solidWorld.js')).solidWorld()).catch(() => false)) break;
     await page.evaluate(async () => {
         window.__hold = true; const [{ _toyboxDebug: T }, { simulate }, { plane }, { state }, { board, vehicle }, { respawnPlayer }] = await Promise.all(['toybox/index.js', 'game/simulation.js', 'player/plane.js', 'state.js', 'player/vehicle.js', 'game/respawn.js'].map(m => import(`/src/${m}`)));

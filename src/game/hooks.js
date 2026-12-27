@@ -8,7 +8,8 @@
  *   radarBlips  (blips)      push extra minimap blips at each radar sweep (ui/minimap.js)
  *   notification (text, highlight)  a gameplay notification was shown (ui/notifications.js; device-only ones are not)
  *   worldReady  ()           the world is populated: every unit exists (main.js)
- *   menuReady   ()           the start menu can be used (main.js): at once where the world waits for Start (game/worldLoad.js), else after worldReady
+ *   menuReady   ()           the start menu can be used (boot.js), long before there is a game; on a page that opens in the air or in a room: after gameReady
+ *   gameReady   ()           the game has been fetched and has run (main.js); its world stands, unless that waits for Start (game/worldLoad.js)
  *   unitHit     (target, amount, weapon, shooter)  a unit was damaged here: by the player (shooter null) or an ace (combat/hits.js; not for remote-applied hits)
  *   rivalDown   (ace)        an ace left the sky: shot down or crashed (entities/rival.js)
  *   aceSpawned  (ace)        an Ace Hunt ace launched (entities/rival.js spawnRival); ace.nemesis marks the pilot's nemesis
@@ -26,7 +27,7 @@
  *   playerKill  (target, weapon, kind)  a rewarded kill by this player, after it is applied: kind 'unit' | 'ace'
  *                            (combat/hits.js; not for remote-applied hits or an ace's kills) — career stats listen
  *   interceptors (wave, count, elites)  a wave of interceptors was launched at the player (entities/airUnits.js)
- *   baseDown    (base)       the last unit of a base or wing was destroyed by this player (ui/notifications.js)
+ *   baseDown    (base)       the last unit of a base or wing was destroyed by this player (entities/baseLoss.js)
  *   gameOver    ({ victory, aces })  a single-player run ended: shot down or mission complete; aces = aces downed
  *                            on this page so far (game/gameOver.js)
  *   cosmeticsChanged (cosmetics)  the Hangar saved a new look for the pilot (ui/hangar.js, 03-06)

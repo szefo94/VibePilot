@@ -1,5 +1,5 @@
 /**
- * The islands' seed chooser, on the start menu's map step (ui/startFlow.js): a north-up preview of the current map (the minimap's baked relief, ui/terrainMap.js),
+ * The islands' seed chooser, on the start menu's map step (ui/startFlow.js): a north-up preview of the current map (drawn by ui/mapPreview.js, which comes with the game),
  * its name and seed, islands, bases and the highest summit, and ways to fly a different one — the previous or next
  * seed, a random new map, or a typed seed. Every map comes from its seed (debug/seed-random.js), so choosing one
  * reloads the page onto it and comes back to this menu. The preview needs the world, so it is made when asked for ("Show map"), and
@@ -9,9 +9,6 @@ import { tr } from '../core/i18n.js';
 import { onHook } from '../game/hooks.js';
 import { offBackGuard } from '../game/session.js';
 import { loadWorld } from '../game/worldLoad.js';
-import { islets } from '../world/world.js';
-import { baseMarkers } from '../entities/registry.js';
-import { drawMapPreview, highestSummit } from './terrainMap.js';
 
 const ADJ = ['Amber', 'Azure', 'Broken', 'Cinder', 'Coral', 'Crimson', 'Drifting', 'Emerald', 'Frozen', 'Golden', 'Hollow', 'Iron', 'Jade', 'Misty', 'Silent', 'Storm'];
 const NOUN = ['Archipelago', 'Atoll', 'Bay', 'Cays', 'Coast', 'Isles', 'Keys', 'Reach', 'Reef', 'Shallows', 'Shoals', 'Sound', 'Straits', 'Tides', 'Waters', 'Spires'];
@@ -55,7 +52,7 @@ menu.querySelector('.map-kind-hint')?.after(box);
 box.querySelector('.map-name').textContent = tr(mapName(seed()));
 box.querySelector('.map-meta').textContent = `#${seed()}`;
 const lookButton = box.querySelector('[data-map="look"]');
-function look() { lookButton.textContent = tr('Loading…'); loadWorld(); }
+function look() { lookButton.textContent = tr('Loading…'); loadWorld().catch(() => { lookButton.textContent = tr('Show map'); }); }
 
 box.addEventListener('click', e => {
     const which = e.target.closest('[data-map]')?.dataset.map;
@@ -70,13 +67,13 @@ box.querySelector('.map-seed').addEventListener('submit', e => {
     if (Number.isInteger(v) && v > 0) goToMap(v);
 });
 
-onHook('worldReady', () => {
+/** The world stands (ui/mapPreview.js): draw(canvas) puts the map on it, `facts` is the line under its name. */
+export function showMapPreview(draw, facts) {
     if (document.activeElement === lookButton) document.querySelector('#start-menu [data-action="start"]').focus({ preventScroll: true });
     lookButton.hidden = true;
-    drawMapPreview(box.querySelector('.map-preview'));
-    const peak = highestSummit();
-    box.querySelector('.map-meta').textContent = tr`#${seed()} · ${islets.length} islands · ${baseMarkers.length} bases${peak ? tr` · summit ${peak} m` : ''}`;
-});
+    draw(box.querySelector('.map-preview'));
+    box.querySelector('.map-meta').textContent = facts;
+}
 
 onHook('menuReady', () => {
     let chosen = null;

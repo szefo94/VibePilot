@@ -6,7 +6,7 @@
 //   something failed, and the game is not up after WAIT_MS  → the page is loaded again by itself, once
 //   again so within AGAIN_MS                                → a panel says so, with a button
 //   nothing failed, but it is still not up after SLOW_MS    → the same panel, gone as soon as the game is there
-// src/main.js calls window.__vpUp() when the menu or the flight is there. Time counts only while the page is seen (a hidden one draws no frames).
+// src/boot.js calls window.__vpUp() when the menu or the flight is there. (What is fetched on Start is looked after by game/session.js.) Time counts only while the page is seen (a hidden one draws no frames).
 (function () {
     const WAIT_MS = 1500, SLOW_MS = 15000, AGAIN_MS = 60000, TICK_MS = 250, KEY = 'vibepilot_reloaded';
     const WORDS = {

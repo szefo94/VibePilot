@@ -2,6 +2,7 @@
 import { BOMB_MAX_AMMO, FLARE_MAX_AMMO, GUN_MAX_AMMO, HP_PER_LEVEL, MISSILE_MAX_AMMO, NAPALM_MAX_AMMO, PLAYER_BASE_HP } from '../config.js';
 import { state } from '../state.js';
 import { RULES } from './rules.js';
+import { tellXp } from './xpFeed.js';
 import { hpElement, levelElement, scoreElement, xpElement, xpToNextLevelElement } from '../ui/dom.js';
 import { showLevelUpBanner, showNotification } from '../ui/notifications.js';
 import { updateDamageUI } from '../ui/hud.js';
@@ -18,9 +19,7 @@ export function comboState() {
 /** combat/hits.js: the next rewarded kill was a gun kill up close (or not). */
 export function markCloseKill(close) { closeNext = close; }
 
-/** Career listeners (src/career/career.js): called with (amount, source) for every XP gain that counts. */
-const xpListeners = [];
-export function onXp(fn) { xpListeners.push(fn); }
+export { onXp } from './xpFeed.js';
 
 /**
  * In-flight XP and levelling; `source` tells listeners where it came from ('kill' from awardKill, else 'other').
@@ -28,7 +27,7 @@ export function onXp(fn) { xpListeners.push(fn); }
  */
 export function addXP(a, source = 'other') {
     if (state.isGameOver) return;
-    for (const fn of xpListeners) fn(a, source);
+    tellXp(a, source);
     if (!RULES.levels) return;
     state.xp += a;
     while (state.xp >= state.xpToNextLevel) {

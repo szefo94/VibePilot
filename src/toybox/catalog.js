@@ -2,6 +2,7 @@
  * The Toybox missions as the start menu knows them, and the pilot's best results.
  *
  *   PLACES                 id, name, one line about it, and the things to do there, in order: one for each of the map's stages
+ *                          and `skin`, the look of its menus and display (skins/)
  *   planOf(place)          what this page's flight there asks for: the place's own steps, or what was drawn (setPlan, by index.js)
  *   lastDraw(id), keepDraw(id, ids)   what was drawn there for the flight before
  *   placeOf(id)            the place of that id, else the first
@@ -52,8 +53,8 @@ export const PLACES = Object.freeze([
     { id: 'aquarium', icon: '🐠', name: 'The living-room aquarium', hint: 'By submarine, and the cat is watching', steps: ['Give the filter its air', 'Free Sir Swordtail', 'Let the fish out of the weed', 'Find Mr Pleco another job'] },
     { id: 'belfry', icon: '⛪', name: 'The church tower', hint: 'She is never late, and never early', steps: ['Shoo the pigeons out', 'Mend the clock', 'Beat Her Punctuality'] },
     { id: 'fair', icon: '🎡', name: 'The church fair', hint: 'By helicopter, before mass is over', steps: ['Catch the runaway balloons', 'Start the merry-go-round', 'Save the candy floss stall', 'Tame the Devil\'s Wheel'] },
-    { id: 'whitebell', icon: '🐉', name: 'The siege of Whitebell', hint: 'For once, the wicked have to win', steps: ['Put out the beacons', 'Bring the ram to the gate', 'Topple the First King'] },
-    { id: 'raid', icon: '🌳', name: 'The raid under the World Tree', hint: 'Nine phases, three camps, one light', steps: ['Hold the tin gate', 'Save the banner', 'Thaw Frostislav', 'Free the drummers', 'Bring down the giants', 'Throw the Rocking Khan', 'Put out the roots', 'Free the fireflies', 'Stop Archimoth'],
+    { id: 'whitebell', skin: 'ashen', icon: '🐉', name: 'The siege of Whitebell', hint: 'For once, the wicked have to win', steps: ['Put out the beacons', 'Bring the ram to the gate', 'Topple the First King'] },
+    { id: 'raid', skin: 'grove', icon: '🌳', name: 'The raid under the World Tree', hint: 'Nine phases, three camps, one light', steps: ['Hold the tin gate', 'Save the banner', 'Thaw Frostislav', 'Free the drummers', 'Bring down the giants', 'Throw the Rocking Khan', 'Put out the roots', 'Free the fireflies', 'Stop Archimoth'],
         bases: [{ id: 'tin', name: 'The tin soldiers\' camp', hint: 'The whole raid, from the first phase' }, { id: 'drums', name: 'The monkeys\' camp', hint: 'From the fourth phase on' }, { id: 'grove', name: 'The gnomes\' grove', hint: 'The last three phases, and Archimoth' }] },
 ]);
 export const placeOf = id => PLACES.find(p => p.id === id) ?? PLACES[0];
