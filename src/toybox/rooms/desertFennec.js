@@ -62,7 +62,7 @@ export function spawnFennec(desert) {
     };
     const blow = (dt, sec) => { // the fan at full: gusts and lulls
         gust += sec; const now = gust % (GUST.blow + GUST.lull) > GUST.lull; if (now !== blowing) { blowing = now; if (now) playSiren(); } storm.wind += ((blowing ? 1 : 0.25) - storm.wind) * Math.min(1, 0.06 * dt); storm.want = blowing ? THICK * 1.35 : THICK * 0.95;
-        const d = tank.drive, k = Math.max(0, storm.wind - 0.4) / 0.6; if (k > 0 && !state._playerDown && d.z > DEN.z - 330 && !sheltered(d.x, d.z)) { d.vz -= GUST.push * k * dt; d.vx += Math.sin(t * 0.2) * 0.02 * k * dt; if (Math.random() < 0.02 * dt) addShake(0.08); }
+        const d = tank.drive, k = Math.max(0, storm.wind - 0.4) / 0.6; if (k > 0 && !state._playerDown && Math.hypot(d.x - DEN.x, d.z - DEN.z) < 460 && !sheltered(d.x, d.z)) { d.vz -= GUST.push * k * dt; d.vx += Math.sin(t * 0.2) * 0.02 * k * dt; if (Math.random() < 0.02 * dt) addShake(0.08); }
         const [x, z] = DEN.guard, away = Math.hypot(x - g.x, z - g.z); if (away > 30) body.drive(Math.atan2(x - g.x, z - g.z), 1.5, 0.03, dt, others()); else body.drive(Math.PI, 0, 0.03, dt, []);
         const p = plane.position; swing(m, Math.atan2(p.x - g.x, p.z - g.z), 0.03, dt); load -= dt; if (gun(dt, p, 12)) { load = 190; return; } if (load <= 0 && warned <= 0 && away < 60 && sees(_v.set(g.x, g.y + 50, g.z), SIGHT)) warned = 40;
     };

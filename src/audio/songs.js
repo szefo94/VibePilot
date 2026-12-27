@@ -25,6 +25,7 @@ import { fel, playground, treehouse } from './ancientSongs.js';
 import { belfry } from './belfrySong.js';
 import { barn } from './barnSong.js';
 import { desert } from './sandstormSong.js';
+import { desertWind } from './sandWindSong.js';
 import { cafe } from './cafeSongs.js';
 import { christmas } from './christmasSong.js';
 import { fair } from './fairSong.js';
@@ -317,8 +318,12 @@ const classroom = {
     ] },
 };
 
-export const SONGS = { raid, field, railway, snow, fossil, camp, scrap, yard, pastry, pond, birthday, blocks, aquarium, belfry, whitebell, cafe, toyshop, fair, lake, deep, barn, desert, stream, rug, kitchen, treehouse, classroom, fort, garden, planetarium, christmas, islands, workshop, room, sandbox, playground, gamer, bathroom, attic };
+export const SONGS = { raid, field, railway, snow, fossil, camp, scrap, yard, pastry, pond, birthday, blocks, aquarium, belfry, whitebell, cafe, toyshop, fair, lake, deep, barn, desert, desertWind, stream, rug, kitchen, treehouse, classroom, fort, garden, planetarium, christmas, islands, workshop, room, sandbox, playground, gamer, bathroom, attic };
 /** The song of a Toybox place; a new place without its own borrows the child's room until it has one. */
 export const songOf = place => (Object.hasOwn(SONGS, place) ? place : place === 'islands' ? 'islands' : 'room');
+/** Places with more than one song: each flight has one of them. */
+export const TAKES = { desert: ['desert', 'desertWind'] };
+/** The song for one flight there; `r` 0…1 decides, `asked` (?song=) wins if it is one of the place's own. */
+export function takeOf(place, r, asked = null) { const song = songOf(place), takes = Object.hasOwn(TAKES, song) ? TAKES[song] : [song]; return takes.includes(asked) ? asked : takes[Math.min(takes.length - 1, Math.floor(r * takes.length))]; }
 /** The section for this moment: the place's own variant of it ('boss_general', 'under') if it has one, else `section`. */
 export const variantOf = (song, variant, section) => (Object.hasOwn(SONGS[song], variant) ? variant : section);

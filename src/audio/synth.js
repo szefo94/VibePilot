@@ -188,6 +188,7 @@ export const INSTRUMENTS = {
         return raw.map(x => q.reduce((sum, { v, hz, a }) => { v.run(x, hz, 0.35); return sum + a * v.band * 0.4; }, 0.8 * body.run(x, f * 1.3, 1)));
     } },
     horn: { zones: [38, 82, 4], seconds: 3.6, make: saws(3, 0.0025, (t, f) => f * 1.4 + 900 * attack(t, 0.14) * (0.5 + 0.5 * fall(t, 1.8)), held(0.07, 0.8, 1.5), { damp: 1.3, drive: 1.1 }) },
+    bows: { zones: [36, 72, 4], seconds: 4.6, rate: 24000, make: saws(5, 0.005, (t, f) => 700 + f * 3.6 * (0.6 + 0.4 * attack(t, 0.5)), t => attack(t, 0.26) * (0.86 + 0.14 * Math.sin(TAU * 0.31 * t)), { vibrato: 0.003, damp: 1 }) }, // many bows, drawn slowly
     // An orchestra: many players each, slow to speak (`players`)
     cellos: { zones: [33, 69, 4], seconds: 4.6, rate: 24000, make: players(7, { spread: 0.0045, cut: (t, f) => 1500 + f * 4.5 * (0.6 + 0.4 * attack(t, 0.6)), amp: t => attack(t, 0.2) * (0.8 + 0.2 * attack(t, 1.4)), vibrato: [0.0045, 5.1], air: 0.07, body: [[230, 0.45], [480, 0.35], [1150, 0.2]] }) },
     violins: { zones: [55, 91, 4], seconds: 4.2, rate: 32000, make: players(9, { spread: 0.005, cut: (t, f) => 2200 + f * 3 * (0.6 + 0.4 * attack(t, 0.4)), amp: t => attack(t, 0.13) * (0.82 + 0.18 * attack(t, 1)), vibrato: [0.007, 5.7], air: 0.06, body: [[480, 0.3], [1100, 0.3], [2700, 0.25]] }) },

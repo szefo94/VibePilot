@@ -477,7 +477,7 @@ const probes = {
             return { arena: sw.arena.id, start, dbg, registries, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, children: scene.children.length };
         });
         const [x, y, z] = room.start, r = room.registries;
-        const inRoom = Math.abs(x) < 412.5 && y > -50 && y < 775 && Math.abs(z) < 825 && Math.hypot(x, y - 450, z + 720) < 40;
+        const inRoom = Math.abs(x) < 412.5 && y > -50 && y < 775 && Math.abs(z) < 825 && Math.hypot(x, y - 450, z + 720) < 120; // the plane has flown on from Red's start by then, further on a busy machine
         const parked = r.groundUnits === 0 && r.enemies === 0 && r.tubes === 0 && r.islandAirUnits === 0 && r.obstacles === 0 && room.dbg.parked.obstacles > 0 // a sea stack left in that list is solid to the plane in the room
             && room.dbg.deltaLength > 100 && room.dbg.deltaInScene === 0 && room.children <= 20;
         const cheap = room.calls <= 40 && room.triangles < 78000 && room.dbg.drawGroupChildren === 14; // floor, carpet, four walls, ceiling, the solids, fabric, lights, pictures, contact shadows, glow, blades; triangles: half of what the islands draw (156 756)

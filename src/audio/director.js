@@ -25,11 +25,13 @@ import { timeOfDay } from '../world/sky.js';
 import { updateAmbience } from './ambience.js';
 import { player, setScene, tone } from './band.js';
 import { audible, ctx } from './mixer.js';
-import { songOf, variantOf } from './songs.js';
+import { takeOf, variantOf } from './songs.js';
 import { panOf } from './where.js';
 
 const params = new URLSearchParams(location.search), TOYBOX = params.get('toybox') ?? (params.has('bedroom') ? 'room' : null); // the ?bedroom fly-through is a child's room too
-const PLACE = TOYBOX === null ? 'islands' : TOYBOX, SONG = songOf(PLACE);
+const PLACE = TOYBOX === null ? 'islands' : TOYBOX, ASKED = params.get('song');
+const draw = () => takeOf(PLACE, crypto.getRandomValues(new Uint8Array(1))[0] / 256, ASKED); // (not from the seeded numbers: they are the map's)
+let SONG = draw(), flown = false;
 const HOT = 0.55, COOL = 0.2, COOLING = 0.045; // heat a second: a lone fight's music lasts some ten seconds past the last shot
 
 let heat = 0, fighting = false, ended = false, wasOver = false;
@@ -40,6 +42,7 @@ const warm = (amount, most = 1) => { if (heat < most) heat = Math.min(most, heat
 function wanted() {
     if (state.awaitingStart) return { song: 'islands', section: 'menu', level: 1 };
     if (state.isGameOver) return SONG === 'islands' ? { song: SONG, section: 'menu', level: 1 } : { song: SONG, section: 'fly', level: 0 };
+    if (flown) { flown = false; SONG = draw(); } // another flight
     const boss = bossStatus();
     if (boss && boss.phase !== 'leave') return { song: SONG, section: variantOf(SONG, `boss_${boss.kind}`, 'boss'), level: boss.enraged || boss.hp < boss.maxHp * 0.4 ? 2 : 1 };
     if (fighting) return { song: SONG, section: 'fight', level: 2 };
@@ -57,7 +60,7 @@ onHook('baseDown', () => playFanfare('big'));
 onHook('questEvent', event => { if (event === 'complete' || event === 'arcComplete') playFanfare(event === 'complete' ? 'small' : 'big'); });
 onHook('bossEvent', event => { if (event === 'defeat') sting('win'); });
 onHook('matchPhase', phase => { if (phase === 'results') sting('win'); });
-onHook('gameOver', ({ victory }) => { ended = true; sting(victory ? 'win' : 'lose'); });
+onHook('gameOver', ({ victory }) => { ended = flown = true; sting(victory ? 'win' : 'lose'); });
 onHook('talk', (event, face) => { if (event === 'syllable') playSyllable(face); });
 function sting(section) { heat = 0; fighting = false; if (audible('music')) player.sting(SONG, section); }
 
