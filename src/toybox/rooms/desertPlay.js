@@ -25,6 +25,7 @@ import { _playCollectGreen, _playKeyClick, _playTank } from '../../audio.js';
 import { invalidateShape, shapeHits } from '../../combat/hitShapes.js';
 import { TARGET_FPS, groundLevel } from '../../config.js';
 import { quality } from '../../core/quality.js';
+import { camera } from '../../core/scene.js';
 import { colorModeEnabled } from '../../effects/colorMode.js';
 import { createExplosion } from '../../effects/effects.js';
 import { FIRE, GLOW, PUFF, SPARK, emit, sparkle } from '../../effects/particles.js';
@@ -53,7 +54,7 @@ function haloTexture() {
     if (halo) return halo; const c = document.createElement('canvas'), n = c.width = c.height = 64, x = c.getContext('2d'), g = x.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
     for (const [k, a] of [[0, 1], [0.14, 0.9], [0.3, 0.32], [0.65, 0.08], [1, 0]]) g.addColorStop(k, `rgba(255,255,255,${a})`); x.fillStyle = g; x.fillRect(0, 0, n, n); return halo = new THREE.CanvasTexture(c);
 }
-export function lampSprite(color, size) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTexture(), color, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending })); m.scale.setScalar(size); m.userData.noHit = true; return m; }
+export function lampSprite(color, size) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTexture(), color, transparent: true, depthWrite: false, fog: false, blending: color === RED ? THREE.NormalBlending : THREE.AdditiveBlending })); /* (red light added to sand is only orange) */ m.scale.setScalar(size); m.userData.noHit = true; return m; }
 
 export const PLATOON = Object.freeze([
     { name: 'Cap', id: 'cap', hull: 0x4f7a6a, trim: 0xe0b356, dark: 0x2f4c42, number: '103', slot: [98, 34] },
@@ -171,7 +172,7 @@ export function spawnFoe(desert, kind, [x, z], { asleep = false, still = false, 
     const K = KINDS[kind], m = tankModel(K.look), group = m.root, body = chassis(m), steel = kind === 'plate', lobs = kind === 'howitzer';
     group.rotation.order = 'YXZ'; group.position.set(x, sandAt(x, z), z); group.rotation.y = heading ?? Math.atan2(plane.position.x - x, plane.position.z - z);
     let load = wait + rnd(0, 40), warned = 0, look = 0, prey = null, seen = false, kick = 0, side = Math.random() < 0.5 ? -1 : 1, turnIn = rnd(120, 260), t = rnd(0, 90);
-    const lamp = desert.lamp(m.turret, RED, 40, [0, 15, -3]), glare = desert.lamp(m.barrel, 0xffa040, 1, [0, 0, 27]); glare.level = 0;
+    const lamp = desert.lamp(m.turret, RED, 54, [0, 15, -3]), glare = desert.lamp(m.barrel, 0xffa040, 1, [0, 0, 27]); glare.level = 0;
     const facing = v => -(v.x * Math.sin(group.rotation.y) + v.z * Math.cos(group.rotation.y)) / (Math.hypot(v.x, v.z) || 1), PLATE = 0.55;
     /** Whom to shoot at: the player, a friend of his, or what they have come for. */
     function choose() {
@@ -212,6 +213,7 @@ export function spawnAlly(desert, i) {
     const place = () => { const z = plane.position.z + P.slot[1], x = mid(z) + P.slot[0]; p.set(x, sandAt(x, z), z); group.rotation.y = tank.drive.heading; }; place();
     const au = makeUnit({ group, name: P.name, hp: SPRING, color: '#5dffc0', labelY: 50, radius: 26, think(self, dt) {
         t += dt; kick = Math.max(0, kick - 0.07 * dt); m.barrel.position.z = 11 - 5 * kick; const near = far(p, plane.position); if (spare > 0) spare -= dt;
+        group.visible = camera.position.distanceTo(p) > 92; // right before the lens he would hide what shoots
         if (au.down) { // run down: whoever drives up to him winds him up again
             m.turret.rotation.x += (0.14 - m.turret.rotation.x) * 0.1; lamp.level = Math.sin(t * 0.14) > 0 ? 1 : 0.1; if (Math.random() < 0.1 * dt) emit(PUFF, p.x, p.y + 26, p.z, { vy: 16, vz: -16, life: 1.3, s0: 4, s1: 14, color: SMOKE, a: 0.4 });
             if (near < 64 && !state._playerDown) { if (Math.floor(wound * 5) !== Math.floor((wound + dt / TARGET_FPS) * 5)) _playKeyClick(); wound += dt / TARGET_FPS; m.key.rotation.z += 0.32 * dt; if (wound > NEEDS) au.wind(); } else wound = Math.max(0, wound - dt / TARGET_FPS); return;
