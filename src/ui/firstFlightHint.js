@@ -167,7 +167,7 @@ onSettingChange(key => {
         if (settings.showKeys) hide(); // the next frame of flight shows it in its new form
         else finish();                 // the full list was read: the short hint does not come back after it
     }
-    else if (kind !== null && (key === 'promptStyle' || key === 'mouseSteering' || key === 'touchWheels' || key === FLIGHT_SETTING)) draw(kind);
+    else if (kind !== null && (key === 'promptStyle' || key === 'mouseSteering' || key === 'touchWheels' || key === 'tankAim' || key === FLIGHT_SETTING)) draw(kind);
 });
 
 // Settings → Show controls hint again

@@ -143,6 +143,7 @@ const SETTINGS_AUDIT = [
     { key: 'invertPitch', def: false, to: true, by: 'check', was: -1, now: 1 },                          // sign of the pitch rate after one step with the pitch-up key held
     // No control in the dialog on a desktop page
     { key: 'touchWheels', def: 'pitch,yaw,throttle,roll', to: 'roll,yaw,throttle,pitch', by: 'api' },    // the wheels exist on touch pages only: probes settingsPhone (live), touchTuning (pickers)
+    { key: 'tankAim', def: 'auto', to: 'stick', by: 'api' },                                             // on a phone in the tank: tests/touch-overlay-browser.mjs
     { key: 'hintsSeen', def: 'kbm,touch,pad', to: 'kbm', by: 'hint', was: false, now: false, loaded: true }, // the first-flight hint is showing; after the reload the panel is up for showKeys
     { key: 'screenRenewed', def: false, fresh: true, to: true, by: 'load' },                             // a one-time marker (core/settings.js renewScreen; tests/screen-parts-browser.mjs)
     { key: 'padInvertSeeded', def: false, fresh: true, to: true, by: 'load' },                           // a one-time marker (input.js; probe padInvertCarry)

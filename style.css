@@ -1168,13 +1168,13 @@ button[data-empty] .tc-rounds { color: #ffb02e; }
 #touch-controls .tc-system button { width: 44px; height: 44px; border-radius: 10px; font-size: 16px; border-color: rgba(255, 255, 255, 0.35); }
 #touch-controls .tc-system [data-activate="tilt"] { width: 58px; font-size: 12px; }
 #touch-controls .tc-system [aria-pressed="true"] { color: var(--ink); border-color: var(--ink); }
-#touch-controls[data-vehicle] [data-tap="laser"], #touch-controls[data-vehicle] .tc-system .tc-level { display: none; }
+#touch-controls:not([data-vehicle="tank"]) [data-tap="aim"], #touch-controls[data-vehicle] [data-tap="laser"], #touch-controls[data-vehicle] .tc-system .tc-level { display: none; }
 @media (max-width: 700px) { .tc-system [data-tap="daynight"] { display: none; } } /* a small phone: the top centre needs the room (Settings has it too) */
 /* Presets (ui/touch.js applyPreset). Tilt: the phone steers, so no wheels. Hybrid: the right wheel shrinks to a small stick
    (yaw, throttle). The helicopter's right stick is in between. The TILT toggle belongs to the Pro wheels */
 .tc-wheel.tc-small { width: calc(110px * var(--tc-scale, 1)); height: calc(110px * var(--tc-scale, 1)); }
 .tc-small .tc-knob { width: calc(46px * var(--tc-scale, 1)); height: calc(46px * var(--tc-scale, 1)); margin: calc(-23px * var(--tc-scale, 1)) 0 0 calc(-23px * var(--tc-scale, 1)); }
-#touch-controls[data-vehicle="heli"] .tc-right { width: calc(132px * var(--tc-scale, 1)); height: calc(132px * var(--tc-scale, 1)); }
+#touch-controls[data-vehicle="heli"] .tc-right, #touch-controls[data-aim-stick] .tc-right { width: calc(132px * var(--tc-scale, 1)); height: calc(132px * var(--tc-scale, 1)); }
 #touch-controls[data-vehicle="hovercraft"] .tc-right { width: calc(120px * var(--tc-scale, 1)); height: calc(120px * var(--tc-scale, 1)); }
 #touch-controls:not([data-preset="pro"]) [data-activate="tilt"] { display: none; }
 /* Menus own the screen; the overlay only shows while flying */

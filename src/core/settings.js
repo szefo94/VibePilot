@@ -40,6 +40,7 @@ const DEFAULTS = Object.freeze({
     graphics: 'auto',         // 'auto' or a level of GRAPHICS_LEVELS (core/quality.js)
     frameLimit: 'off',        // frames per second at most: 'off', '60' or '30' (core/quality.js frameDue)
     touchWheels: 'pitch,yaw,throttle,roll', // phone wheels (ui/touch.js): left ↕, left ↔, right ↕, right ↔
+    tankAim: 'auto',          // the tank's turret and mortar on a phone: one of TANK_AIMS, snapping by themselves or on a second stick (ui/touch.js)
     cameraView: 'normal',     // chase camera distance: one of CAMERA_VIEWS (player/camera.js)
     radarRange: 'normal',     // how far the minimap sees: one of RADAR_RANGES (ui/minimap.js)
     padInvertSeeded: false,   // the one-time carry-over of invertPitch to the gamepad types has run (input.js)
@@ -55,9 +56,10 @@ export const CAMERA_VIEWS = Object.freeze(['close', 'normal', 'far']);
 export const RADAR_RANGES = Object.freeze(['near', 'normal', 'far']);
 export const FLIGHT_MODELS = Object.freeze(['classic', 'arcade']);
 export const COPILOT_MODES = Object.freeze(['normal', 'arcade']), COPILOT_HELP = Object.freeze(['all', 'steer', 'speed']);
+export const TANK_AIMS = Object.freeze(['auto', 'stick']);
 const VOLUMES = ['volume', 'musicVolume', 'effectsVolume'];
 const members = list => Object.freeze(Object.fromEntries(list.map(name => [name, true])));
-const ENUMS = { copilot: members(['off', ...COPILOT_MODES]), copilotHelp: members(COPILOT_HELP), language: members(LANGUAGES), difficulty: DIFFICULTY_PRESETS, timeOfDay: TIME_OF_DAY, cameraView: members(CAMERA_VIEWS), flightToybox: members(FLIGHT_MODELS), flightIslands: members(FLIGHT_MODELS), radarRange: members(RADAR_RANGES), promptStyle: members(['auto', ...PROMPT_STYLES]),
+const ENUMS = { copilot: members(['off', ...COPILOT_MODES]), copilotHelp: members(COPILOT_HELP), language: members(LANGUAGES), difficulty: DIFFICULTY_PRESETS, timeOfDay: TIME_OF_DAY, cameraView: members(CAMERA_VIEWS), tankAim: members(TANK_AIMS), flightToybox: members(FLIGHT_MODELS), flightIslands: members(FLIGHT_MODELS), radarRange: members(RADAR_RANGES), promptStyle: members(['auto', ...PROMPT_STYLES]),
     reducedMotion: members(['auto', 'on', 'off']), graphics: members(['auto', 'low', 'medium', 'high']), frameLimit: members(['off', '60', '30']) };
 /** Difficulty also sets how the aces fly and fight (config.js RIVAL_SKILL). */
 const ACE_TIER = Object.freeze({ easy: 'easy', normal: 'medium', hard: 'hard' });
