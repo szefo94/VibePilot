@@ -2,7 +2,7 @@
 
 **Goal:** fly two planes in one room on your own PC and confirm they see each other, then play a team deathmatch against the server's bots and check that the bots keep going when the first player leaves. Sections 6 to 8 add the three Phase 4 modes: capture the flag, the co-op wave run and the rotation room.
 **Time:** about 20 minutes for sections 1 to 5; allow another 30 to 40 for sections 6 to 8 (a co-op run and a rotation loop take real time).
-**Needs:** the `multiplayer` branch, Node.js 24 LTS (24 or newer; `node -v` shows `v24.…`), and Chrome or Edge.
+**Needs:** a copy of the repository (`master`), Node.js 24 LTS (24 or newer; `node -v` shows `v24.…`), and Chrome or Edge.
 
 Part of the [multiplayer plan](../../MULTIPLAYER.md) (test stage 1).
 
@@ -109,7 +109,7 @@ What happens:
 
 | # | Check | Expected |
 |---|---|---|
-| 1 | Roster | `RED 0 : BLUE 0 · first to 25`, then each team: players, plus bots such as `Viper Kite BOT ★★ · LV 1 · N HP · 0K/0D`. Bots have random callsigns, never the same as a player's. |
+| 1 | Roster | `RED 0 : BLUE 0 · first to 30`, then each team: players, plus bots such as `Viper Kite BOT ★★ · LV 1 · N HP · 0K/0D`. Bots have random callsigns, never the same as a player's. |
 | 2 | Bot tiers | A team of five bots is 1 ace `★★★`, 2 average `★★` and 2 weak `★`. A player takes a weak bot's place first, so with Alpha on Red and Bravo on Blue each team has 1 `★★★`, 2 `★★` and 1 `★`. |
 | 3 | Same bots in both windows | The same callsigns, in the same places. A bot's name tag is its name in white, a small grey **BOT** badge and gold stars. Hold **Tab** for the scoreboard: bot rows show `BOT ★★`. |
 | 4 | Bots fly and fight | They fly to the big flag in the middle (⚑ on the minimap), patrol there, and attack enemy pilots, players or bots, once they see them. You see their tracers and missiles. Flares decoy their missiles. At most two bots chase one player at a time. |

@@ -2,6 +2,8 @@
 
 A design study for VibePilot. It covers what the well-loved fighter-plane games do (Ace Combat, Project Wingman, Luftrausers, War Thunder's arcade mode, Star Fox, Rogue Squadron, Crimson Skies, Sky Rogue), why each of their "gimmicks" works, and what that means for this game.
 
+> Written in autumn 2026; marks updated 2026-12-27 for the high-G turn, the edge turn and what else has shipped since. The table of recommendations keeps its original order.
+
 Legend for the VibePilot column: ✅ have it · ◐ partly · ✗ missing.
 
 ---
@@ -25,11 +27,11 @@ The good arcade flight games share a few traits:
 | Gimmick | Who does it | Why it works | VibePilot |
 |---|---|---|---|
 | **Arcade flight with weight** | Ace Combat, Project Wingman | No stalls or spins to fight, but planes carry momentum: turning bleeds speed, diving gains it. Simple to learn, with something left to master | ✅ Rate-limited flight, a speed boost when diving |
-| **High-G turn** (brake and pull together) | Ace Combat | A tighter turn that costs a lot of speed. It is the panic button against missiles and for reversals, and it rewards timing | ✗ |
+| **High-G turn** (brake and pull together) | Ace Combat | A tighter turn that costs a lot of speed. It is the panic button against missiles and for reversals, and it rewards timing | ✅ `HIGH_G` in `src/config.js` |
 | **Post-stall manoeuvres** (Cobra, Kulbit) | Ace Combat 7 | Flick the nose round to get behind a chaser, at the price of nearly all your energy, so you are a sitting duck afterwards. High risk, high reward, spectacular | ✗ |
 | **Stunt moves on a meter** | Crimson Skies | Barrel rolls and Immelmann turns from a stick gesture, limited by a recharging meter. They look flashy at first, then become essential for dodging fire and quick 180° turns | ✗ |
 | **Energy (speed + height) as the real resource** | Ace Combat, Project Wingman (which removed the high-G turn to force throttle control) | Gives dogfights a layer of strategy beyond pointing at the enemy | ◐ The physics has it; nothing on the HUD teaches it |
-| **Automatic U-turn at the arena edge** | Star Fox all-range mode | No death by invisible wall: at the edge the plane loops back into the fight | ✗ Leaving the map counts as a crash |
+| **Automatic U-turn at the arena edge** | Star Fox all-range mode | No death by invisible wall: at the edge the plane loops back into the fight | ✅ The autopilot turns the plane back (`EDGE_TURN`) |
 
 **For VibePilot:**
 - **High-G turn:** an "air brake and pull" that doubles the pitch rate for about 1.5 s and costs about 40% of speed. It would give the existing missiles and flares a second, skill-based answer.
@@ -150,8 +152,8 @@ Picked for the most effect per hour of work, building on systems that already ex
 | 3 | **Lead marker** on the locked target | High: gunnery learnable | Low | `leadPoint()` logic, reticle |
 | 4 | **Visible combo bar + close-kill bonus** | Medium-high: risk and reward | Low | `progression.js` streak |
 | 5 | **Radio callouts** (text comms box) | Medium-high: personality | Medium | notifications, hooks |
-| 6 | **High-G turn** | Medium: skill and evasion | Medium | `flight.js` rates |
-| 7 | **Edge U-turn instead of crash** | Medium: fewer cheap deaths | Low | boundary warning |
+| 6 | **High-G turn** ✅ done | Medium: skill and evasion | Medium | `flight.js` rates |
+| 7 | **Edge U-turn instead of crash** ✅ done | Medium: fewer cheap deaths | Low | boundary warning |
 | 8 | **TDM match end + ★ bounties** | High in multiplayer | Medium | server score and stats |
 | 9 | **Debrief medals** | Medium: replay value | Low | debrief, seeds |
 | 10 | **Cloud banks that block sight and locks** | High: new tactics | High | sky, `acquire()` |

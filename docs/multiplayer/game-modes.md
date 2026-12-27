@@ -1,8 +1,10 @@
 # Multiplayer game modes
 
+The online modes in detail. A short overview of every mode, those for one player included: [Game modes](../modes.md).
+
 The multiplayer server offers six game modes. You pick one with the address you open. Every mode runs on the same server, port and certificate; only the address changes.
 
-GitHub Pages (https://szefo94.github.io/VibePilot/) is always single-player. Multiplayer needs the server: see [server-hosting-quick-start.md](server-hosting-quick-start.md).
+The game on GitHub Pages (https://szefo94.github.io/VibePilot/) opens in single-player, and no public server is set up for it. Multiplayer needs a server; a page on Pages can join one through `?mp=wss://host/`. To run one: see [server-hosting-quick-start.md](server-hosting-quick-start.md).
 
 ## How to open each mode
 
@@ -51,7 +53,7 @@ Each mode keeps its own rooms, so `?mp=pvp&room=x` and `?mp=coop&room=x` are two
 | Teams | Red and Blue, 5 a side; the server puts each new player on the smaller team | Red and Blue, 5 a side, as TDM | — | One: the **Wing** against the enemy waves | Red and Blue in TDM and CTF steps, the Wing in the co-op step | — |
 | Bots | Up to 9, flown by the server: they fill each team to 5 and leave when a player takes their place | The same, and they play the flags: attack, defend, hunt | Ace Hunt aces, flown by the host | Allied bots fill the wing (none in lone wolf); the waves are server bots too | The step's own | — |
 | Enemy bases (XP, objectives) | Yes, shared | Scenery: none within 400 of a flag, and they hold their fire | Yes, shared | Yes; waves 3 and 6 ask you to destroy one | Armed in every step but capture the flag | No |
-| Score | Team kills in the roster (`RED 3 : BLUE 1 · first to 30`) | Team captures (`RED 1 : BLUE 0 · first to 3`); kills never score | — | No team score: the wave and the run's grade | The step's own, plus a cycle table | — |
+| Score | Team kills in the roster (`RED 3 : BLUE 1 · first to 30`) | Team captures (`RED 1 : BLUE 0 · first to 3`); kills never score | Each pilot's kills: first to 30, or the leader after 8 minutes | No team score: the wave and the run's grade | The step's own, plus a cycle table | — |
 | Kills / deaths | Every player and bot (`3K/1D`), best first in each team | The same | Every player and ace | Every pilot of the wing | The step's own | — |
 | Being shot down | Respawn near your team's start | Respawn near your start; a carried flag drops | Respawn near your start | Costs a life from the shared pool; with none left you watch until the breather | The step's own | Respawn near your start |
 | Max players | 10 | 10 | 10 | 5 | The current step's | 10 |
@@ -64,7 +66,7 @@ Each mode keeps its own rooms, so `?mp=pvp&room=x` and `?mp=coop&room=x` are two
 - **Scoreboard:** hold **Tab** (on a phone, tap **⊞** next to pause) for every pilot and bot in both teams, with kills, deaths and K/D. It works in the other modes too, as one list.
 - **Matches:** the first team to **30** kills wins, or the leader after **8 minutes** (a tie goes to sudden death, the next kill wins, and a draw after two more minutes). The Create-room dialog can change both limits.
   - **Match end:** a screen shows the winner, the final score and the five best pilots by kills and deaths. Nothing scores during it.
-  - **Restart:** 15 s later a fresh match starts: scores and kills/deaths are reset, and everyone is put back at their team's start.
+  - **Restart:** 20 s later a fresh match starts with a short warm-up: scores and kills/deaths are reset, and everyone is put back at their team's start.
   - The server keeps the score, so a player who joins at that moment sees the end screen too.
 - **Kills and deaths:** every pilot, player or bot, shows `kills K / deaths D` in the roster. The server keeps the records, so every player sees the same numbers. A crash or collision counts as a death with no kill. A bot keeps its record between lives; it drops off the list when a player takes its place, and a player's record is dropped when they leave.
 - **Bots (server-run):**
