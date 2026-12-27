@@ -19,6 +19,11 @@
 - The same seed is still the same map, however long the menu was open: the seeded numbers wait too (`holdSeed` in `src/core/offSeed.js`).
 - A page already in the air (`?autostart`) and multiplayer pages build at once, as before.
 
+### The gryphon rider has in his hands what he uses
+- **Crossbow, hammer or barrel:** the rider holds the weapon that was used last: the crossbow at his shoulder, a hammer held up at his side, a barrel over his head. With no hammers or barrels left he goes back to the crossbow. All three are larger and held clear of his back, where the player looks from.
+- **Bolts one can see:** a large bolt with a blue streak and a short blue trail, in place of a thin pale line. Damage, speed and rate of fire are the same.
+- For other craft: `shot.fly(b, age)` in `src/player/craft.js` hangs a thing on a round in the air, or draws its trail.
+
 ### A cone over the goal
 - **What you are to go for has a cone over it** (`src/effects/targetCone.js`): bright yellow, see-through, point down, rising and sinking. On every Toybox map it stands over the same goal as the small pointer, on the Islands over the objective (a base, or the quest's target). It stays readable from far away, shines faintly through walls and furniture, and fades when you are right beside it. With reduced motion it stands still.
 

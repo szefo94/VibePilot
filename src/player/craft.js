@@ -13,6 +13,7 @@
  *     tips: [x, y, z],        the left wing tip, where the trail starts (the right one mirrors it)
  *     guns: [[x, y, z]…],     muzzles, fired in turn
  *     shot: { style, light, sound, leaves(p, d, speed) },   `leaves`: in place of the muzzle flash; as effects/shots.js STREAK, the colour of the flash, audio.js TOY_GUN's name
+ *                             `fly(b, age)`: at every step of a round b in the air, and at 0 as it leaves, to hang a thing on it or draw a trail (effects/shots.js drawnAt)
  *     stores: [{ at, meshes }…],       up to three pairs of missiles in the order they are fired; `at` on the left side
  *     debris: [colour × 6],   what is left of it in a crash
  *     missile(i),             what is fired from stores[i], nose along +Y (default: the jet's missile)

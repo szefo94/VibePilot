@@ -86,6 +86,7 @@ export function fireBullet() {
     if (own?.shot?.leaves) own.shot.leaves(_sv2, _sv1, state.speed); else muzzleBlast(_sv2, _sv1, state.speed);
     (b.muzzle ??= new THREE.Vector3()).copy(_sv2).sub(b.position);
     b.muzzle.addScaledVector(_sv1, -b.muzzle.dot(_sv1));
+    own?.shot?.fly?.(b, 0);
     if (own?.shot?.sound) _playToyGun(own.shot.sound); else _playGunShot();
     _playerMuzzleLight.color.setHex(own?.shot?.light ?? GUN_LIGHT); _playerMuzzleLight.intensity = 2.5; // V13
     runHooks('playerFired', 'gun', { p: b.position, d: _sv1 });
