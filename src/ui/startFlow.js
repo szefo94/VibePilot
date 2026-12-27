@@ -227,6 +227,7 @@ function leaveFor(map, place = null, story = false) {
 }
 /** An online mode: the server's room picker for it, carrying this map (a room created there is made on it). */
 async function openRooms(e) {
+    if (navigator.onLine === false) { note.textContent = tr('Online rooms need a network. The solo missions work without one.'); return; }
     note.textContent = tr('Looking for the server…');
     let url = '';
     try {

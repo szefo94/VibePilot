@@ -63,6 +63,20 @@ const saws = (count, spread, cut, amp, { damp = 1.2, drive = 0, vibrato = 0, sub
     }
     return out;
 };
+/**
+ * A section of an orchestra: `count` players, each with an instrument of his own. They start a little apart, sway at different speeds, and are never quite in tune
+ * with each other; `air` is the bow or the breath, `body` the wood or the bell they all sound through: [Hz, level], ….
+ */
+const players = (count, { spread, cut, amp, vibrato = [0.004, 5], late = 0.03, air = 0.05, body = [], damp = 1.1 }) => (f, rate, n, R) => {
+    const all = Array.from({ length: count }, (_, i) => ({ o: sawOsc((R() + 1) / 2), k: 1 + spread * (count > 1 ? 2 * i / (count - 1) - 1 : 0), hz: vibrato[1] * (1 + 0.14 * R()), at: R() * 3, from: late * (R() + 1) / 2 }));
+    const lp = filter(rate), hiss = filter(rate), box = body.map(([hz, a]) => ({ hz, a, q: filter(rate) }));
+    return Float32Array.from({ length: n }, (_, i) => {
+        const t = i / rate, deep = vibrato[0] * Math.min(1, Math.max(0, (t - 0.25) * 2)); let x = 0;
+        for (const p of all) if (t >= p.from) x += p.o(f * p.k * (1 + deep * Math.sin(TAU * p.hz * t + p.at)) / rate) * attack(t - p.from, 0.05);
+        x = lp.run(x / Math.sqrt(count), cut(t, f), damp); hiss.run(R(), Math.min(5000, f * 5), 0.9); x += air * hiss.band * (0.6 + 0.8 * fall(t, 9));
+        let y = x * 0.6; for (const b of box) { b.q.run(x, b.hz, 0.5); y += b.a * b.q.band; } return y * amp(t);
+    });
+};
 /** Struck bars, tines and music boxes: partials [ratio, level, decay per second]. */
 const struck = (partials, { hit = 0, tremolo = 0 } = {}) => (f, rate, n, R) => {
     const out = new Float32Array(n), lp = filter(rate);
@@ -136,6 +150,10 @@ export const INSTRUMENTS = {
         const q = filter(rate), body = skin(178, 330, 45, 17)(f, rate, n, R);
         return body.map((x, i) => { const t = i / rate, gate = t < 0.2 ? 0.42 + 0.58 * fall(t, 22) : 0.42 * fall(t - 0.2, 60); q.run(R(), 900, 1.2); return Math.tanh(0.9 * x + 1.1 * q.high * gate); });
     } },
+    fieldDrum: { seconds: 0.36, make: (f, rate, n, R) => { // the side drum of a marching band: a tight skin, and wires that rattle on
+        const q = filter(rate), w = filter(rate);
+        return Float32Array.from({ length: n }, (_, i) => { const t = i / rate, r = R(); q.run(r, 1700, 1.1); w.run(r, 5200, 1.2); return Math.tanh(1.3 * (0.7 * Math.sin(TAU * (182 + 60 * fall(t, 60)) * t) * fall(t, 26) + 1.1 * q.band * fall(t, 30) + 0.8 * w.band * fall(t, 13))); });
+    } },
     snareSoft: { seconds: 0.22, make: (f, rate, n, R) => { const q = filter(rate); return Float32Array.from({ length: n }, (_, i) => { const t = i / rate; q.run(R(), 2600, 1); return 0.7 * q.band * fall(t, 24) + 0.5 * Math.sin(TAU * 200 * t) * fall(t, 38); }); } },
     clap: { seconds: 0.3, make: hiss('band', 1350, 0.6, t => (t < 0.03 ? fall(t % 0.011, 190) : fall(t - 0.03, 19))) },
     hat: { seconds: 0.09, make: metal(7600, 52, 1.4) },
@@ -170,6 +188,13 @@ export const INSTRUMENTS = {
         return raw.map(x => q.reduce((sum, { v, hz, a }) => { v.run(x, hz, 0.35); return sum + a * v.band * 0.4; }, 0.8 * body.run(x, f * 1.3, 1)));
     } },
     horn: { zones: [38, 82, 4], seconds: 3.6, make: saws(3, 0.0025, (t, f) => f * 1.4 + 900 * attack(t, 0.14) * (0.5 + 0.5 * fall(t, 1.8)), held(0.07, 0.8, 1.5), { damp: 1.3, drive: 1.1 }) },
+    // An orchestra: many players each, slow to speak (`players`)
+    cellos: { zones: [33, 69, 4], seconds: 4.6, rate: 24000, make: players(7, { spread: 0.0045, cut: (t, f) => 1500 + f * 4.5 * (0.6 + 0.4 * attack(t, 0.6)), amp: t => attack(t, 0.2) * (0.8 + 0.2 * attack(t, 1.4)), vibrato: [0.0045, 5.1], air: 0.07, body: [[230, 0.45], [480, 0.35], [1150, 0.2]] }) },
+    violins: { zones: [55, 91, 4], seconds: 4.2, rate: 32000, make: players(9, { spread: 0.005, cut: (t, f) => 2200 + f * 3 * (0.6 + 0.4 * attack(t, 0.4)), amp: t => attack(t, 0.13) * (0.82 + 0.18 * attack(t, 1)), vibrato: [0.007, 5.7], air: 0.06, body: [[480, 0.3], [1100, 0.3], [2700, 0.25]] }) },
+    trombones: { zones: [33, 69, 4], seconds: 4.2, rate: 24000, make: players(4, { spread: 0.0025, cut: (t, f) => f * 2 + 2300 * attack(t, 0.12) * (0.55 + 0.45 * fall(t, 1.6)), amp: held(0.075, 0.82, 1.2), vibrato: [0.0015, 4.6], late: 0.018, air: 0.03, body: [[380, 0.4], [820, 0.3]] }) },
+    trumpets: { zones: [50, 82, 4], seconds: 3.6, rate: 32000, make: players(3, { spread: 0.002, cut: (t, f) => f * 2 + 2600 * attack(t, 0.07) * (0.6 + 0.4 * fall(t, 2)), amp: held(0.04, 0.82, 1.5), vibrato: [0.003, 5.2], late: 0.014, air: 0.03, body: [[1200, 0.35], [2300, 0.2]] }) },
+    timpani: { zones: [36, 57, 3], seconds: 2.2, rate: 24000, ring: true, make: struck([[1, 1, 2.1], [1.5, 0.55, 2.8], [1.99, 0.35, 3.6], [2.44, 0.2, 5], [0.5, 0.18, 9]], { hit: 0.5 }) },
+    warDrum: { seconds: 1.9, rate: 24000, make: skin(47, 82, 16, 2.6, { noise: 0.55, noiseHz: 240, noiseDecay: 9, drive: 1.3 }) }, // the great drum, felt more than heard
     strings: { zones: [45, 89, 4], seconds: 0.5, make: saws(5, 0.006, (t, f) => 1500 + f * 2, t => attack(t, 0.014) * fall(Math.max(0, t - 0.05), 7)) },
     brass: { zones: [33, 77, 4], seconds: 3.2, make: saws(4, 0.004, (t, f) => f * 1.5 + 2600 * attack(t, 0.09) * (0.45 + 0.55 * fall(t, 2.2)), held(0.03, 0.75, 2), { drive: 1.7, damp: 1 }) },
     lead: { zones: [57, 93, 4], seconds: 2.6, make: saws(3, 0.004, (t, f) => 1700 + f * 2, held(0.012, 0.8, 2), { vibrato: 0.006, damp: 1 }) },

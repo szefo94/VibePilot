@@ -13,6 +13,7 @@
 - [Project Structure](#project-structure)
 - [Controls](#controls)
   - [Keyboard and mouse](#keyboard-and-mouse)
+  - [Playing offline](#playing-offline)
   - [Phone controls](#phone-controls)
   - [Gamepad](#gamepad)
   - [Steam Deck](#steam-deck)
@@ -57,11 +58,12 @@ Development checks (Node 24 LTS, run `npm install` once for ESLint and the brows
 | `npm run bench` | Performance benchmark in a real browser (see [Performance Tooling](#performance-tooling)) |
 | `npm run bench:startup` | Startup bench: time to the first frame and to playable (see [Performance Tooling](#performance-tooling)) |
 | `npm run serve:phone` | The game for a phone in the same Wi-Fi: prints the address to open on it |
+| `npm run test:offline` | The game without a network: the copy, every Toybox place with the server gone, updates (`tests/offline-browser.mjs`; `--quick` flies one place; `BROWSER_PATH` as below) |
 | `npm run test:touch` | The phone overlay with real fingers: every craft is driven with it, and nothing may cover anything (`tests/touch-overlay-browser.mjs`; `BROWSER_PATH` as below) |
 | `npm run test:copilot` | The co-pilot: every Toybox place flown with SPACE alone, the tank's snapping mortar, the stops and the keys on the screen (`tests/copilot-browser.mjs`; `BROWSER_PATH` as below). `-- --only=rug`, `-- --mode=arcade`, `-- --variants` |
 | `npm run test:toybox-browser` | The Toybox missions: menu, a scripted pilot flying all four, results and stars, phone layout (`tests/toybox-browser.mjs`; `BROWSER_PATH` as below). |
 | `npm run test:toybox-story` | The Toybox's story: every chapter opens with its own stages, goes on searching after its boss and lets the player out by each hidden way; the first evening, the menu and the finale (`tests/toybox-story-browser.mjs`; `-- --only=room,finale`) |
-| `npm run test:toybox-desert` | The desert in a sandstorm: a scripted driver takes the tank and its three friends through the whole mission, and the rules of the place by hand (`tests/toybox-desert-browser.mjs`; `-- --only=mission\|rules\|story`). |
+| `npm run test:toybox-desert` | Sandbox Storm, the desert in a sandstorm: a scripted driver takes the tank and its three friends through the whole mission, and the rules of the place by hand (`tests/toybox-desert-browser.mjs`; `-- --only=mission\|rules\|story`). |
 | `npm run test:toybox-barn` | The barn at harvest: a scripted driver takes the tank through both additional tasks to the Bison's end, and the rules of the place by hand (`tests/toybox-barn-browser.mjs`). |
 | `npm run test:toybox-belfry` | The church tower: shutters, pigeons, gears and pendulums, the cuckoo's clock, and a scripted mission to its end (`tests/toybox-belfry-browser.mjs`). |
 | `npm run test:toybox-fair` | The church fair by helicopter: a scripted pilot through both draws, and the rules of the Devil's Wheel (`tests/toybox-fair-browser.mjs`). |
@@ -284,6 +286,16 @@ The game is flown with keyboard and mouse, a phone's touch screen, or a gamepad.
 - **On the local server** (`npm run serve`) each remark is saved in `feedback/` as a Markdown file with a JPEG of the same name. The folder is not in git. Move a remark to `feedback/done/` once it has been dealt with.
 - **Anywhere else** (GitHub Pages, the multiplayer server) nothing can be saved: **Copy** puts the remark on the clipboard for a chat, **Picture** shares or downloads the picture.
 
+### Playing offline
+
+Open the published game once with a network and wait for **Ready to play offline** in the start menu (also in Settings → Game). From then on the Islands, the Toybox and the story start without one. The online rooms do not.
+
+- **On an iPhone** the icon on the Home Screen and Safari may keep separate copies: open the game once from where you will play it. iOS may clear the copy after a longer time without playing; opening the game with a network makes it again.
+- **Updates come by themselves.** Each opening with a network asks for the newest version and shows it; the copy is renewed behind it. When the network does not answer in 4 seconds, the copy opens.
+- **How it works:** `sw.js` (its rules are at the top of the file) and `src/ui/offline.js`. The version is the ETag of `index.html`, which GitHub Pages changes for every deploy. `offline-files.json` names the files: after adding, removing or renaming one run `npm run preload`.
+- **On `localhost` it is off**, so that a changed file always shows; `?offline` turns it on there. The multiplayer server does not offer it.
+- **If it ever has to be switched off:** publish an `sw.js` that deletes the caches named `vibepilot-…` and calls `registration.unregister()`. Removing the file is not enough to rely on.
+
 ### Phone controls
 
 On a touch screen the game shows on-screen controls. There are four presets:
@@ -307,6 +319,8 @@ Every preset keeps the weapon buttons: GUN (hold), MSL, FLR, BOMB and NAP, each 
 | **Submarine** | Turn, rise and dive | A lever for the engine, which stays where it is put |
 
 **Full screen on an iPhone:** Safari → Share → Add to Home Screen. Opened from there the game has no browser bars. (An iPhone may keep the saves of that app apart from Safari's: carry them over with the export code.)
+
+**Without a network:** see [Playing offline](#playing-offline).
 
 **On a phone before it is published:** `npm run serve:phone` on a computer in the same Wi-Fi prints the address to open.
 

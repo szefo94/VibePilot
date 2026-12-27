@@ -7,7 +7,8 @@
  *   fight  a fight (level 2)                                 boss         a boss: level 1, and 2 once it is angry
  *   boss_<kind>  that boss only, where a place has several    under        instead of `fly` while the player is in the submarine
  *
- * A section: { bpm, gain, steps, swing, bars: ['Dm', …] one chord a bar, parts: [ … ] }. `gain` evens out the songs' loudness;
+ * A section: { bpm, gain, steps, swing, bars: ['Dm', …] one chord a bar, parts: [ … ] }. `gain` evens out the songs' loudness, `dyn` is how
+ * loud each bar is (1: as written), for what grows;
  * a bar has `steps` sixteenths (16; 12 is a waltz).
  * A part: { i: instrument (synth.js), v: volume, pan, from / to: levels it plays at, on: which rounds of the section ('01' = every
  * second one), rev / dly: how much goes to the reverb and the echo,

@@ -942,6 +942,8 @@ body:has(#settings-dialog:not([hidden])) #paused { visibility: hidden; }
 .start-locked .start-tabs, .start-locked .start-choice, .start-locked .brief-head, .start-locked .brief-text { display: none; }
 .start-locked .start-board { display: block; width: min(480px, 100%); }
 .start-locked .start-brief { align-items: center; }
+/* How far the copy for playing without a network is (ui/offline.js): a corner line, over nothing that can be pressed */
+.offline-note { position: fixed; z-index: 1; left: max(10px, env(safe-area-inset-left)); bottom: max(6px, env(safe-area-inset-bottom)); margin: 0; font-size: 12px; letter-spacing: 0.05em; text-transform: none; opacity: 0.8; pointer-events: none; }
 /* A desktop window: the board takes what is left of the height, and only the list scrolls in it */
 @media (min-width: 701px) { #start-menu:not(.start-locked) { max-height: 100dvh; box-sizing: border-box; } #start-menu:not(.start-locked) .start-board { flex: 0 1 620px; } }
 @media (min-width: 701px) and (min-height: 501px) { [data-map="islands"] .start-board, .start-board { min-height: 380px !important; } }
@@ -970,7 +972,9 @@ body:has(#settings-dialog:not([hidden])) #paused { visibility: hidden; }
     .brief-about { margin-bottom: 6px; font-size: 12.5px; line-height: 1.3; } .brief-facts { font-size: 12px; gap: 3px 8px; line-height: 1.25; }
     .start-go [data-action="start"] { padding: 8px; font-size: 18px; }
     .map-preview { width: 84px; height: 84px; }
+    .offline-note { padding: 1px 6px; font-size: 10px; background: rgba(4, 16, 20, 0.85); } .offline-note[data-state="ready"] { animation: offline-ready 6s forwards; } /* (no room for it to stay: Settings → Game has it) */
 }
+@keyframes offline-ready { 80% { opacity: 0.9; } to { opacity: 0; } }
 /* Upright and narrow: the brief first, so that Start is on the screen */
 @media (max-width: 700px) and (min-height: 431px) { .start-board { grid-template-columns: minmax(0, 1fr); } .start-brief { order: -1; } }
 .mode-list { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: min(680px, 92vw); }
