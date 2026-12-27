@@ -2,7 +2,7 @@
 
 The multiplayer server offers six game modes. You pick one with the address you open. Every mode runs on the same server, port and certificate; only the address changes.
 
-GitHub Pages (https://szefo94.github.io/VibePilot/) is always single-player. Multiplayer needs the server: see [server-hosting-quick-start.md](server-hosting-quick-start.md).
+The game on GitHub Pages (https://szefo94.github.io/VibePilot/) opens in single-player, and no public server is set up for it. Multiplayer needs a server; a page on Pages can join one through `?mp=wss://host/`. To run one: see [server-hosting-quick-start.md](server-hosting-quick-start.md).
 
 ## How to open each mode
 
@@ -64,7 +64,7 @@ Each mode keeps its own rooms, so `?mp=pvp&room=x` and `?mp=coop&room=x` are two
 - **Scoreboard:** hold **Tab** (on a phone, tap **⊞** next to pause) for every pilot and bot in both teams, with kills, deaths and K/D. It works in the other modes too, as one list.
 - **Matches:** the first team to **30** kills wins, or the leader after **8 minutes** (a tie goes to sudden death, the next kill wins, and a draw after two more minutes). The Create-room dialog can change both limits.
   - **Match end:** a screen shows the winner, the final score and the five best pilots by kills and deaths. Nothing scores during it.
-  - **Restart:** 15 s later a fresh match starts: scores and kills/deaths are reset, and everyone is put back at their team's start.
+  - **Restart:** 20 s later a fresh match starts with a short warm-up: scores and kills/deaths are reset, and everyone is put back at their team's start.
   - The server keeps the score, so a player who joins at that moment sees the end screen too.
 - **Kills and deaths:** every pilot, player or bot, shows `kills K / deaths D` in the roster. The server keeps the records, so every player sees the same numbers. A crash or collision counts as a death with no kill. A bot keeps its record between lives; it drops off the list when a player takes its place, and a player's record is dropped when they leave.
 - **Bots (server-run):**

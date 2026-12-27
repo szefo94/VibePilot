@@ -1,6 +1,6 @@
 # VibePilot Multiplayer
 
-Multiplayer development happens on the **`multiplayer`** branch. This file is the plan and reference. The step-by-step guides are:
+Multiplayer is part of `master`, together with the single-player game. This file is the plan and reference. The step-by-step guides are:
 
 - [Game modes](docs/multiplayer/game-modes.md): what each mode does and the address that opens it
 - [Server hosting quick start](docs/multiplayer/server-hosting-quick-start.md): run the server on any port, locally, on your LAN or on the internet
@@ -31,43 +31,27 @@ Multiplayer development happens on the **`multiplayer`** branch. This file is th
 
 Principles:
 
-- **Single-player stays static on GitHub Pages** (`master`). Multiplayer never ships there.
+- **Single-player stays static on GitHub Pages.** The multiplayer client is published there too, but it is loaded only with `?mp` and needs a server; none is set for Pages (`PUBLIC_SERVER` in `src/net/servers.js`).
 - **Multiplayer reuses the whole game** (flight, weapons, map, HUD) and only swaps the rules.
 - **The server owns the session state.** Clients only fly their own plane and report it.
 
 ## 2. Branches
 
+Everything lives on **`master`**: single-player, the multiplayer client and the server. (Until autumn 2026 multiplayer had a branch of its own, `multiplayer`; older entries in the [log](#8-log) still speak of it.)
+
 ```text
-master        single-player: GitHub Pages serves it
-  │  merge master → multiplayer (one direction only)
-  ▼
-multiplayer   master + src/mp/, src/net/, server/, docs/multiplayer/
+master   GitHub Pages serves it as it is; a server checks it out (server/deploy/update.sh)
+work     a branch of its own from master, then a pull request
 ```
 
 **Rules**
 
-1. Game features and fixes that both versions need go to **`master`** first, then get merged into `multiplayer`.
-2. **Never merge `multiplayer` into `master`.**
-3. Keep multiplayer code in its own folders. It changes shared files as little as possible:
+1. **Single-player never loads multiplayer code.** `src/mp/` and `src/net/` are fetched only by a page with `?mp`; `npm run check` and the `spNoMp` probe watch over it.
+2. Keep multiplayer code in its own folders. When it needs something from the game, add a neutral hook point (below) that leaves single-player as it was.
+3. The server imports `src/sim/` as it is, so a change there must keep single-player's golden ace trace (`npm run test:browser`, `aceTrace`) exact.
+4. After a merge, a running server must be updated and restarted, or its players get a version mismatch when the protocol has changed.
 
-   | Shared file | Change on `multiplayer` |
-   |---|---|
-   | `src/main.js` | One line: `import './mp/index.js'` |
-   | `package.json` / lock | Adds the `ws` dependency and the multiplayer scripts |
-   | `eslint.config.js` | Lints `server/` |
-
-4. If multiplayer needs a new hook point in the game, add it to `master` as a neutral seam (see §3), then merge.
-5. `src/sim/`, `src/entities/`, `src/world/` and `src/combat/` change on `master` only. The server imports `src/sim/` as-is, so a change there must keep single-player's golden ace trace (`npm run test:browser`, `aceTrace`) exact.
-
-**Day to day**
-
-```sh
-git switch master          # single-player work, as before
-git switch multiplayer     # multiplayer work
-git merge master           # bring single-player changes in (conflicts: only the lines above)
-```
-
-**Seams on `master`.** These are neutral hook points; single-player behaves exactly as before.
+**Seams.** These are neutral hook points; single-player behaves exactly as before.
 
 | Seam | File | Used by multiplayer for |
 |---|---|---|
@@ -464,7 +448,7 @@ Each stage must pass before moving to the next.
 | 3 | **Through the Raspberry Pi** | The Pi runs the server behind a tunnel; everyone opens `https://<your-address>/?mp` | Works over `https`/`wss`; the server restarts by itself after a reboot; `/health` responds |
 | 4 | **Friends over the internet** | 3–8 players on different networks | Smooth at 50–150 ms ping; reconnects after a network drop; 8 players stay stable for 15 minutes |
 
-**Automated checks** (run before each push to `multiplayer`):
+**Automated checks** (run before a change to multiplayer is merged):
 
 ```sh
 npm run check           # every module parses, every import resolves
@@ -482,7 +466,7 @@ Every suite runs on Node.js 24. The browser tests need a Chromium-based browser 
 
 ## 7. Reference
 
-**URL parameters** (multiplayer branch; [game-modes.md](docs/multiplayer/game-modes.md) has every address):
+**URL parameters** ([game-modes.md](docs/multiplayer/game-modes.md) has every address):
 
 | Parameter | Meaning | Default |
 |---|---|---|
@@ -659,7 +643,7 @@ Every suite runs on Node.js 24. The browser tests need a Chromium-based browser 
 | `src/net/arena.js` | `ARENAS` (the capture-the-flag arena as data), zones, flag poles, starts, respawns, the bots' patrol areas and the keep-out sites |
 | `src/net/coopRun.js` | `COOP` and the wave run's pure rules: the budget curve, `composeWave`, `gradeRun`, the announcements' words |
 | `src/net/rotation.js` | The rotation room's `rot` string (`encodeRotation`, `decodeRotation`, `cleanRotation`), `STEP_MODES`, `MAX_STEPS`, `CYCLE_POINTS`, `CYCLE_BONUS_XP`, `cycleWinners` |
-| `src/sim/` (from master) | The shared, DOM-free ace brain, missile, height field, rng and combat rules |
+| `src/sim/` | The shared, DOM-free ace brain, missile, height field, rng and combat rules |
 | `src/mp/index.js` | Entry point: rules, hooks, PvP, kill feed, roster |
 | `src/mp/remotePlanes.js` | Other players' planes |
 | `src/mp/remoteFx.js` | Other players' (and bots') shots |

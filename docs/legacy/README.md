@@ -44,5 +44,6 @@ Each phase folder keeps its `CONTEXT.md` (the decisions taken before building), 
 | 08.1 Bedroom in the browser (greybox) | human checks needed | open, 7 checks not started |
 | 08.2 Bedroom looks and effects | not started | none |
 
-Phase 06 also keeps `startup-before.json` and `startup-after.json`, the startup bench runs quoted in `README.md`.
+Phase 06 also keeps `startup-before.json` and `startup-after.json`, the startup bench runs quoted in
+`docs/development.md`.
 Phases 08 and 08.1 keep their `RESEARCH.md`, since 8.2 would build on them.
