@@ -13,6 +13,7 @@
  *       plain        set by the steering: the lead has not helped, aim at the thing itself for a while
  *       snappedAt, t when the aim last snapped to something new, and the time now, both in steps }
  *   trigger(dt, held, aligned)   the one big key → is the gun to fire in this step? The other actions it sets off by itself
+ *   leadPoint(frames, out)   where the snapped thing will be by then: for what flies slower than the gun's shot
  *   snapPoint()      where the snapped aim lies, or null
  *   hand             what the pilot does himself: { steer, aim }: frames since he last touched it; touched(what)
  */
@@ -30,9 +31,11 @@ export const plan = { brief: null, to: null, linger: false, near: 0, foe: null, 
 export const hand = { steer: Infinity, aim: Infinity };
 export const touched = what => { hand[what] = 0; };
 export const snapPoint = () => (plan.foe ? plan.at : null);
+const LEAD = 110; // no farther ahead of it than this
+export function leadPoint(frames, out) { return out.copy(raw).add(_w.copy(way).setY(0).multiplyScalar(calm ? 0 : frames).clampLength(0, LEAD)); }
 export function clearPlan() { Object.assign(plan, { brief: null, to: null, foe: null, act: null, seen: false, body: null }); hand.steer = hand.aim = Infinity; lost = 0; cool = 0; }
 
-let lost = 0, look = 0, cool = 0, wasHeld = false, repeat = 0;
+let calm = false, lost = 0, look = 0, cool = 0, wasHeld = false, repeat = 0;
 const pointOf = (u, up, out) => { out.copy(entityPosition(u)); out.y += u.aimUp ?? up; return out; };
 
 /** The unit that takes the least turning and flying: { u, ok: in sight }, or null. */
@@ -49,7 +52,7 @@ function pick(b, eye, o) {
 }
 
 export function think(dt, o) {
-    const b = plan.brief = brief(), { eye } = o; plan.t += dt; hand.steer += dt; hand.aim += dt; cool -= dt;
+    const b = plan.brief = brief(), { eye } = o; calm = !!o.still; plan.t += dt; hand.steer += dt; hand.aim += dt; cool -= dt;
     if (!b) { clearPlan(); return plan; }
     const s = b.special, target = b.boss && b.fight ? b.boss : null;
     plan.linger = !!s?.linger; plan.near = s?.near ?? 0; plan.body = null;

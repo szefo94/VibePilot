@@ -3,6 +3,8 @@
  * into the input that player/drive.js has just read, so a vehicle behaves as it always does.
  *
  *   steer(dt, v, input)       one simulated step, before v.fly(). The pilot's own keys win: driving and aiming each for itself
+ *   lookOut(dt, v)            without the co-pilot: only finds what the aim is to snap to (the tank on a phone, settings.tankAim).
+ *                             What the vehicle drives at comes first
  *   steerTrigger(dt, held)    the big key → does the gun fire in this step?
  *
  * The tank's turret and mortar snap in vehicles/tank.js, the helicopter's gun looks for its target anyway; the boat's cannon is led
@@ -82,6 +84,10 @@ export function steer(dt, v, input) {
     // The aim of what has no eye of its own
     if (v.id === 'tank' || v.sticks === 'hover' || hand.aim < 45) return;
     if (plan.foe && plan.at.distanceTo(_eye) < kind.reach * 1.2 && (v.sticks !== 'dive' || plan.seen && (help === 'all' ? hand.steer > BACK : hand.steer > 10 && _nose.angleTo(_d.subVectors(plan.at, _eye)) < 0.5))) point(input, plan.at, 0.12, dt);
+}
+export function lookOut(dt, v) {
+    const kind = kindOf(v); sight(_eye, _nose); _eye.copy(plane.position).y += kind.eye;
+    think(dt, { eye: _eye, nose: _nose, from: prefer.set(0, 0, 1).applyQuaternion(plane.quaternion), aside: true, reach: kind.reach, lead: kind.lead ?? 1.8, lob: kind.lob, still: plan.brief?.boss && kind.lob });
 }
 /** Turns the aim to `at` as the mouse would. */
 function point(input, at, gain, dt) {

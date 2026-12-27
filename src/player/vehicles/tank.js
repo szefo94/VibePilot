@@ -20,15 +20,17 @@ import { beginHits } from '../../combat/hits.js';
 import { shapeHits } from '../../combat/hitShapes.js';
 import { bulletLife, groundLevel } from '../../config.js';
 import { scene } from '../../core/scene.js';
+import { settings } from '../../core/settings.js';
 import { createExplosion } from '../../effects/effects.js';
 import { GLOW, PUFF, emit, shellBurst, sparkle } from '../../effects/particles.js';
 import { addShake } from '../../effects/shake.js';
 import { airUnits, bullets } from '../../entities/registry.js';
 import { losFrom } from '../../sim/planeContact.js';
 import { state } from '../../state.js';
+import { touchAim } from '../../ui/touch.js';
 import { solidWorld } from '../../world/solidWorld.js';
 import { copilot } from '../copilot/mode.js';
-import { snapPoint } from '../copilot/plan.js';
+import { leadPoint, plan, snapPoint } from '../copilot/plan.js';
 import { plane } from '../plane.js';
 import { TANK, ahead, bounce, bump, drive, lob, newDrive, springOff } from './tankDrive.js';
 import { MUZZLE, RUDY, TUBE, bigShell, mineModel, shellBall, tankModel } from './tankModel.js';
@@ -76,24 +78,55 @@ const ALONE = 240, WAKE = 0.035; // WAKE: a real movement of the mouse, not a kn
  * With the co-pilot (player/copilot) turret and mortar ring snap to its target. The arrows, the mouse or the right stick have them
  * back at once: they return to where the pilot last put them and go on from there. REST frames after his hand has gone they snap again;
  * after FORGET frames his place is forgotten, and he would take over from where they point.
+ * On a phone (settings.tankAim 'auto') they snap as well, `thumb`: to a target, else to the goal of the stage. A drag takes over from
+ * where they point, and has them for longer, THUMB: the same thumb still has to get to the button. The ring goes ahead of what moves.
  */
-const REST = 45, FORGET = 300, own = { yaw: 0, reach: 200 };
-let snapped = false, free = Infinity;
-function snapTurret(input, dt) {
+const REST = 45, THUMB = 100, FORGET = 300, NEAR = 60, own = { yaw: 0, reach: 200 };
+let snapped = false, free = Infinity, slant = 0, blocked = false, past = 0, check = 0; // slant: the ring beside the barrel's line, ahead of a target · blocked: no round gets there from here · past: how far beyond it to throw
+/** Where a round thrown `far` along `yaw` comes down, or bursts on something in its way. */
+function comesDown(yaw, far, out) {
+    const S = solidWorld()?.solids, { height } = lob(far), to = _to.set(t.x + Math.sin(yaw) * far, 0, t.z + Math.cos(yaw) * far); to.y = ground(to.x, to.z, t.y + 400);
+    const from = model.mortar.localToWorld(_from.set(...TUBE)); _was.copy(from);
+    for (let i = 1; i <= ARC; i++) {
+        const k = i / ARC; out.lerpVectors(from, to, k).y += 4 * height * k * (1 - k);
+        if (k > 0.06 && S && S.segment(_was.x, _was.y, _was.z, out.x, out.y, out.z, 3, 0, _hit) !== 0) return out.lerpVectors(_was, out, Math.max(0, _hit.t));
+        _was.copy(out);
+    }
+    return out;
+}
+const ARC = 18, PAST = [0, 14, 28, 42, -14, -28], _from = new THREE.Vector3(), _to = new THREE.Vector3(), _was = new THREE.Vector3(), _end = new THREE.Vector3();
+/** Over what stands before `foe`: straight at `at` if that hurts it, else a little farther or nearer, by the edge of the blast. */
+function overWall(foe, at, yaw, far) {
+    const moves = !foe.group || Math.hypot(at.x - foe.group.position.x, at.z - foe.group.position.z) > 6;
+    for (const more of PAST) {
+        const d = far + more; if (d < MORTAR.near || d > MORTAR.far) continue;
+        comesDown(yaw, d, _end); if (moves ? _end.distanceTo(at) < MORTAR.r * 0.9 : shapeHits(foe.group, _end, MORTAR.r * 0.9)) { past = more; blocked = false; return; }
+    }
+    past = 0; blocked = true;
+}
+const goalPoint = () => { const g = plan.brief?.goal; return g && Math.hypot(g.x - t.x, g.z - t.z) > NEAR ? g : null; };
+function snapTurret(input, dt, thumb = false) {
+    const rest = thumb ? THUMB : REST; let aside = 0;
     const mx = input.mouseX, my = input.mouseY; knock = knock * Math.pow(0.9, dt) + Math.hypot(mx, my);
     if (input.byKeys || knock > WAKE) {
-        if (snapped || free > FORGET) { if (free > FORGET) { own.yaw = turretYaw; own.reach = reach; } snapped = false; }
+        if (snapped || free > FORGET) { if (thumb || free > FORGET) { own.yaw = wrap(turretYaw + slant); own.reach = reach; } snapped = false; }
         free = 0; own.yaw = wrap(own.yaw - mx); own.reach = clamp(own.reach * Math.exp(my * 1.6), MORTAR.near, MORTAR.far);
     } else free += dt;
-    const at = free > REST ? snapPoint() : null; let far = own.reach; still = free > REST ? 999 : 0;
+    const at = free > rest ? snapPoint() ?? (thumb ? goalPoint() : null) : null; let far = own.reach; still = free > rest ? 999 : 0;
     if (at) { snapped = true; aimYaw = Math.atan2(at.x - t.x, at.z - t.z); far = clamp(Math.hypot(at.x - t.x, at.z - t.z), MORTAR.near, MORTAR.far); }
-    else if (free > FORGET) aimYaw = t.heading; else { snapped = false; aimYaw = own.yaw; }
-    reach += (far - reach) * ease(0.2, dt); turretYaw = wrap(turretYaw + clamp(wrap(aimYaw - turretYaw), -0.075 * dt, 0.075 * dt));
+    if (at && thumb && plan.foe) { // a round from the mortar is a second and more on its way
+        leadPoint(lob(far).time, _w); far = Math.hypot(_w.x - t.x, _w.z - t.z); if ((check -= dt) <= 0) { check = 8; overWall(plan.foe, _w, Math.atan2(_w.x - t.x, _w.z - t.z), far); } far = clamp(far + past, MORTAR.near, MORTAR.far); aside = clamp(wrap(Math.atan2(_w.x - t.x, _w.z - t.z) - aimYaw), -0.7, 0.7);
+    }
+    else { past = check = 0; blocked = false; }
+    if (at) { /* it points there */ } else if (free > FORGET) aimYaw = t.heading; else { snapped = false; aimYaw = own.yaw; }
+    slant = free === 0 ? 0 : slant + (aside - slant) * ease(0.2, dt); reach += (far - reach) * ease(0.2, dt); turretYaw = wrap(turretYaw + clamp(wrap(aimYaw - turretYaw), -0.075 * dt, 0.075 * dt));
     let up = 0; if (at) up = clamp(Math.atan2(at.y - (t.y + 22), Math.hypot(at.x - t.x, at.z - t.z)), -0.14, 0.8);
-    tip += (up - tip) * ease(0.2, dt); locked = null;
+    tip += (up - tip) * ease(0.2, dt); locked = thumb && at && plan.foe?.group ? plan.foe : null;
 }
 function steerTurret(input, dt) {
-    if (copilot()) { snapTurret(input, dt); return; }
+    const thumbs = touchAim();
+    if (copilot() || thumbs === 'auto') { snapTurret(input, dt, !copilot()); return; }
+    slant = 0; past = check = 0; blocked = false; if (thumbs === 'stick') still = 0; // a stick of its own: it stays where it is put
     let mx = input.mouseX, my = input.mouseY;
     if (still > ALONE && !input.byKeys && (knock = knock * Math.pow(0.9, dt) + Math.hypot(mx, my)) < WAKE) mx = my = 0;
     if (mx || my) {
@@ -113,7 +146,7 @@ function steerTurret(input, dt) {
     tip += (up - tip) * ease(0.2, dt);
 }
 /** Where the ring lies: the mortar's landing place. */
-export function landing(out) { out.set(t.x + Math.sin(turretYaw) * reach, 0, t.z + Math.cos(turretYaw) * reach); out.y = ground(out.x, out.z, Infinity > t.y ? t.y + 400 : t.y); return out; }
+export function landing(out) { const yaw = turretYaw + slant; out.set(t.x + Math.sin(yaw) * reach, 0, t.z + Math.cos(yaw) * reach); out.y = ground(out.x, out.z, Infinity > t.y ? t.y + 400 : t.y); return out; }
 
 // --- Dots along the shell's path, its bounce included, and the ring of the mortar -------------------------------------------
 const DOTS = 44, GAP = 13, FACING = new THREE.Vector3(0, 0, 1), LINE = { straight: 0xfff0b8, banked: 0x62e6ff, hit: 0xff4a1e, sealed: 0x93a4b8, empty: 0x8a8f96 }, _c = new THREE.Color(); let dots = null, ghost = null, ring = null, spot = null;
@@ -151,7 +184,7 @@ function sight() {
     const flat = !(state.gunAmmo > 0) ? LINE.empty : !end ? 0 : end.sealed?.(_d) ? LINE.sealed : LINE.hit; // red: this one will hurt; grey: it will ring off
     for (let i = 0; i < DOTS; i++) dots.setColorAt(i, _c.setHex(flat || (i >= bounced ? LINE.banked : LINE.straight)));
     dots.instanceMatrix.needsUpdate = dots.instanceColor.needsUpdate = true; ghost.instanceColor = dots.instanceColor; spot.material.color.setHex(flat || LINE.banked);
-    landing(ring.position).y += 1.2; const ready = state.missileAmmo > 0; ring.scale.setScalar(MORTAR.r * (ready ? 0.72 : 0.5)); ring.material.color.setHex(ready ? 0xffc83a : 0x8a8f96); ring.material.opacity = ready ? 0.85 : 0.35;
+    landing(ring.position).y += 1.2; const ready = state.missileAmmo > 0 && !blocked; ring.scale.setScalar(MORTAR.r * (ready ? 0.72 : 0.5)); ring.material.color.setHex(ready ? 0xffc83a : 0x8a8f96); ring.material.opacity = ready ? 0.85 : 0.35;
 }
 
 // --- What it fires ------------------------------------------------------------------------------------------------------------
@@ -251,14 +284,14 @@ export const tank = {
     mesh() { if (!model) { model = tankModel(RUDY); model.root.position.y = -RIDE; model.root.traverse(o => { if (o.material?.emissive && !tank.materials.includes(o.material)) tank.materials.push(o.material); }); } return model.root; },
     get drive() { return t; }, get turret() { return turretYaw; },     /** How high its body is there, or null where it cannot climb to (player/copilot/steer.js). */
     rideAt(x, z) { const y = ground(x, z, t.y + 13); return Math.abs(y - t.y) > 14 ? null : y + 31; },
-    get reach() { return reach; }, get snapped() { return snapped; },
+    get reach() { return reach; }, get snapped() { return snapped; }, get blocked() { return blocked; },
     /** Where the pilot last had it pointed, while that is remembered (player/copilot/steer.js). */
     get ownAim() { return free < FORGET ? own.yaw : null; }, get locked() { return locked; }, mines, shells, lobbed,
     /** For the tests and the scripted driver: point the turret as the mouse would. */
     aimAt(yaw, distance = reach) { aimYaw = wrap(yaw); reach = clamp(distance, MORTAR.near, MORTAR.far); still = 0; },
     place(position, heading) {
         Object.assign(t, newDrive(position.x, ground(position.x, position.z, position.y + TANK.step), position.z, heading));
-        aimYaw = turretYaw = eyeYaw = heading; knock = 0; tip = lean = nod = kick = 0; locked = null; still = 999; free = Infinity; snapped = false; snap = true; tank.velocity.set(0, 0, 0); pose(1);
+        aimYaw = turretYaw = eyeYaw = heading; knock = 0; tip = lean = nod = kick = 0; locked = null; still = 999; free = Infinity; slant = 0; snapped = false; snap = true; tank.velocity.set(0, 0, 0); pose(1);
     },
     fly(dt, input) {
         wait = Math.max(0, wait - dt); const S = solidWorld()?.solids;
@@ -291,7 +324,7 @@ export const tank = {
     ammo: { gun: { max: 5, reload: 80 }, missile: { max: 2, reload: 260 }, bomb: { max: 3, reload: 420 }, flare: { max: 1, reload: 170 } },
     names: { gun: 'SHELL', missile: 'MORTAR', bomb: 'MINE', flare: 'SPRING' },
     keys: [['throttleUp yawLeft throttleDown yawRight', 'Drive and turn'], ['rollLeft rollRight pitchUp pitchDown Mouse', 'Turret, and how far the mortar throws. Left alone, the turret aims by itself'], ['fire', 'Shell: bounces off a wall once'], ['missile', 'Mortar: over walls, into the ring'], ['flares', 'Spring: leap and ram'], ['bomb', 'Mine, laid behind you']],
-    touchHint: ['Stick: drive and turn', 'The turret aims by itself, or drag on the right', 'MORTAR: over walls, into the ring', 'SPRING: leap and ram', 'MINE: laid behind you'],
+    get touchHint() { return ['Stick: drive and turn', settings.tankAim === 'stick' ? 'Right stick: turret, and how far the mortar throws' : 'Turret and mortar snap to the target, or drag on the right', 'MORTAR: over walls, into the ring', 'SPRING: leap and ram', 'MINE: laid behind you']; },
     labels: { shoot: 'SHELL', missile: 'MORTAR', bomb: 'MINE', flare: 'SPRING' },
     sound: { wave: 'square', hz: [44, 88], cut: [180, 620], beat: [9, 26], depth: 0.8, gain: [0.012, 0.04] },
     debris: [0x5f7a3a, 0x43572a, 0xd8552b, 0xdcae52, 0x2a2e35, 0xf5ead0],

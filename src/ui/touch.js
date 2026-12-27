@@ -15,7 +15,10 @@
  *   vehicles     what is driven in place of the plane (player/vehicle.js) has a layout of its own, whichever preset is chosen;
  *                the preset only lends it its sensitivity, button size and opacity. The left thumb always does what W A S D
  *                do, the right one what the arrows do (values: `touchDrive`, read by player/drive.js):
- *                  tank, boat   left stick drives · a drag anywhere on the right, or on the held gun, aims; let alone it aims itself
+ *                  tank         left stick drives · turret and mortar ring (settings.tankAim, `touchAim()`): 'auto' snaps to the target or
+ *                               the goal, and a drag on the right takes over for a moment; 'stick' has a second stick for them.
+ *                               ◎ at the top right changes it, and so does Settings
+ *                  boat         left stick drives · a drag anywhere on the right, or on the held gun, aims; let alone it aims itself
  *                  plough       the same, and the drag sets the blade
  *                  excavator    the same, and the drag moves the bucket
  *                  firetruck    the same, and the drag moves the water
@@ -70,6 +73,7 @@ import { TOUCH_LIMITS, TOUCH_PRESETS } from '../controls/schema.js';
 import { autoThrottle, axis, coordinatedYaw, fitTouchSize, stickRadial } from '../controls/assist.js';
 import { NOTCHES, clusterSize, notchAt, touchLayout } from '../controls/touchLayouts.js';
 import { touchIcon } from './touchIcons.js';
+import { inputMode } from '../controls/inputMode.js';
 import { askMotion, motionNeedsTap, motionPermission, onMotionPermission } from './motion.js';
 import { maybeOfferChooser } from './presetChooser.js';
 import { _steerCursorEl } from './dom.js';
@@ -80,8 +84,12 @@ import { showNotification } from './notifications.js';
 import { openFeedback } from '../feedback/window.js';
 
 export const touchAxes = { push: 0, pitch: 0, roll: 0, yaw: 0, throttleUp: 0, throttleDown: 0, shoot: false };
-/** The same for a vehicle, as player/drive.js `input` has it; aimX, aimY add up until they are read. All 0 in the plane. */
-export const touchDrive = { forward: 0, turn: 0, strafe: 0, lift: 0, aimX: 0, aimY: 0 };
+/** The same for a vehicle, as player/drive.js `input` has it; aimX, aimY add up until they are read, gunX, gunY are a stick's −1…1. All 0 in the plane. */
+export const touchDrive = { forward: 0, turn: 0, strafe: 0, lift: 0, aimX: 0, aimY: 0, gunX: 0, gunY: 0 };
+/** How the tank's turret and mortar are aimed with thumbs, one of TANK_AIMS; null in anything else, and while a pad or keys are used. */
+export const touchAim = () => (enabled && vehicle()?.id === 'tank' && inputMode().kind === 'touch' ? settings.tankAim : null);
+const onStick = v => v?.id === 'tank' && settings.tankAim === 'stick';
+const layoutName = v => (onStick(v) ? 'tankStick' : v ? v.id : overlay);
 
 const WHEEL_TRAVEL = 56;      // px — knob travel from the centre, at button size 1
 const WHEEL = 150;            // px — a full wheel (style.css .tc-wheel); a smaller stick's knob travels less
@@ -189,7 +197,7 @@ function drawNotch() {
 }
 
 /** Aiming by dragging, where the vehicle's gun is not fixed to its nose: how far the finger has gone since the last look. */
-const aims = () => vehicle()?.sticks === 'drive';
+const aims = () => vehicle()?.sticks === 'drive' && !onStick(vehicle());
 const dragged = new Map(); // finger → where it was
 function drag(e) {
     for (const t of e.changedTouches) {
@@ -214,8 +222,9 @@ function holdNow() {
     const on = name => [...held].some(b => b?.dataset.hold === name);
     touchAxes.shoot = on('shoot'); boost = on('boost'); brake = on('brake');
 }
+// (on the tank's gun a finger that rolls a little would take the aim off its target)
 function makeHold(b) {
-    b.addEventListener('touchstart', e => { e.preventDefault(); for (const t of e.changedTouches) thumbs.set(t.identifier, [b.dataset.hold === 'shoot' ? b : null, b]); dragStart(e); holdNow(); }, { passive: false });
+    b.addEventListener('touchstart', e => { e.preventDefault(); for (const t of e.changedTouches) thumbs.set(t.identifier, [b.dataset.hold === 'shoot' ? b : null, b]); if (vehicle()?.id !== 'tank') dragStart(e); holdNow(); }, { passive: false });
     b.addEventListener('touchmove', e => {
         e.preventDefault(); drag(e);
         for (const t of e.changedTouches) {
@@ -260,6 +269,7 @@ function enable() {
             <button type="button" data-activate="tilt" aria-pressed="false">TILT</button>
             <button type="button" data-activate="level" class="tc-level" aria-label="Recentre tilt">LEVEL</button>
             <button type="button" data-tap="laser" aria-pressed="true" aria-label="Aiming laser">⌖</button>
+            <button type="button" data-tap="aim" aria-label="Turret and mortar: snap to the target, or a second stick">◎</button>
             <button type="button" data-tap="daynight" aria-label="Day or night">☾</button>
             <button type="button" data-activate="feedback" aria-label="Give feedback">✎</button>
             <button type="button" data-activate="fullscreen" aria-label="Fullscreen">⛶</button>
@@ -322,9 +332,10 @@ const craftLabels = c => { const { gun, missile, bomb, flare } = c?.names ?? {},
 const WEAPON = { shoot: 'gun', missile: 'missile', flare: 'flare', bomb: 'bomb', napalm: 'napalm' }; // button → its rounds in state.js
 /** The buttons of what is flown or driven: those that have both a label (player/vehicle.js `labels`) and a place in the layout. */
 function layButtons(v) {
-    const cry = v ? null : craft.now?.cry, labels = v ? v.labels ?? {} : craftLabels(craft.now), places = touchLayout(v ? v.id : overlay), box = root.querySelector('.tc-weapons');
+    const cry = v ? null : craft.now?.cry, labels = v ? v.labels ?? {} : craftLabels(craft.now), places = touchLayout(layoutName(v)), box = root.querySelector('.tc-weapons');
     if (v) root.dataset.vehicle = v.id; else delete root.dataset.vehicle;
     root.toggleAttribute('data-cry', !!cry); laserButton.hidden = mounted();
+    root.toggleAttribute('data-aim-stick', onStick(v)); root.querySelector('[data-tap="aim"]').setAttribute('aria-pressed', String(onStick(v)));
     const put = (el, [x, y, w, h = w]) => { for (const [name, value] of Object.entries({ x, y, w, h })) el.style.setProperty(`--${name}`, String(value)); };
     put(box, [0, 0, ...clusterSize(places)]);
     meters = [];
@@ -368,6 +379,7 @@ function releaseAll() {
 function tap(action, button) {
     if (action === 'pause') { togglePause(); return; }
     if (action === 'daynight') { setSetting('timeOfDay', settings.timeOfDay === 'night' ? 'day' : 'night'); return; } // the glyph follows the setting (syncDayNight)
+    if (action === 'aim') { setSetting('tankAim', settings.tankAim === 'stick' ? 'auto' : 'stick'); local(settings.tankAim === 'stick' ? 'Right stick: turret and mortar' : 'Turret and mortar snap to the target'); return; }
     if (action === 'laser' && mounted()) return;
     if (action === 'laser') { aimingLaser.visible = !aimingLaser.visible; button.setAttribute('aria-pressed', String(aimingLaser.visible)); return; }
     if (!flying()) return;
@@ -508,7 +520,7 @@ function applyScale() {
     const size = drawnSize();
     root.style.setProperty('--tc-scale', String(size));
     for (const w of Object.values(wheels)) w.travel = WHEEL_TRAVEL * size;
-    wheels.right.travel *= (touchLayout(vehicle()?.id ?? overlay).stick?.[2] ?? WHEEL) / WHEEL;
+    wheels.right.travel *= (touchLayout(layoutName(vehicle())).stick?.[2] ?? WHEEL) / WHEEL;
     for (const fn of scaleListeners) fn(size);
 }
 const scaleListeners = [];
@@ -537,6 +549,7 @@ function applyPreset() {
         const [up, down] = v.sticks === 'dive' ? ['UP', 'DOWN'] : ['FWD', 'BACK'];
         setWheel(wheels.left, { label: v.sticks === 'dive' ? 'Stick: rise and dive, turn' : 'Stick: ahead and back, turn', up, down, side: 'TURN' });
         if (v.sticks === 'hover') setWheel(wheels.right, v.flat ? { label: 'Right stick: slip sideways', side: 'BANK' } : { label: 'Right stick: climb and sink, bank', up: 'UP', down: 'DOWN', side: 'BANK' });
+        else if (onStick(v)) setWheel(wheels.right, { label: 'Right stick: turret, and how far the mortar throws', up: 'FAR', down: 'NEAR', side: 'AIM' });
         else setWheel(wheels.right, { off: true });
         return;
     }
@@ -594,6 +607,9 @@ function buildTouchSettings() {
         select.dataset.wheelSlot = String(i);
         return row(label, select);
     }));
+    const tankAim = make('select', {}, ...options([['auto', 'Snap to the target'], ['stick', 'Second stick']]));
+    tankAim.dataset.touchSetting = 'tankAim';
+    tankAim.addEventListener('change', () => setSetting('tankAim', tankAim.value));
     // Says so when this screen cannot hold the chosen size (fitTouchSize): the slider keeps the choice, the overlay draws less
     const sizeNote = make('p', { className: 'menu-hint', hidden: true });
     onTouchScale(size => {
@@ -602,7 +618,7 @@ function buildTouchSettings() {
         sizeNote.textContent = drawn < chosen ? tr`Button size ${chosen} is drawn at ${drawn} on this screen — it is the most that fits beside the other controls` : '';
     });
     const box = make('fieldset', { className: 'tc-layout' }, make('legend', { textContent: 'Touch controls' }),
-        row('Preset', presetSelect), sliders.sensitivity, sliders.deadzone, invert, sliders.size, sizeNote, sliders.opacity, wheelPickers);
+        row('Preset', presetSelect), sliders.sensitivity, sliders.deadzone, invert, sliders.size, sizeNote, sliders.opacity, row('Tank turret and mortar', tankAim), wheelPickers);
     // First in the Controls group, which starts open on a touch device (it is what a phone player comes here for)
     const group = dialog.querySelector('#settings-controls');
     if (group) { group.querySelector('summary')?.after(box); group.open = true; } else dialog.querySelector('.menu-buttons')?.before(box);
@@ -615,6 +631,7 @@ function buildTouchSettings() {
             const key = tuneKey(input.dataset.control);
             if (input.type === 'checkbox') input.checked = tune[key]; else input.value = String(tune[key]);
         }
+        tankAim.value = settings.tankAim;
         wheelPickers.hidden = preset !== 'pro';
         wheelPickers.querySelectorAll('select').forEach((s, i) => { s.value = map[i]; });
     };
@@ -641,7 +658,7 @@ function buildTouchSettings() {
         [map[i], map[j]] = [map[j], map[i]];
         setSetting('touchWheels', map.join());
     });
-    onSettingChange(key => { if (key === 'touchWheels') { sync(); applyPreset(); } });
+    onSettingChange(key => { if (key === 'touchWheels' || key === 'tankAim') { sync(); applyPreset(); } });
     onControlsChange(sync);
     sync();
 }
@@ -677,7 +694,10 @@ function driveAxes(v) {
     stickRadial(wheels.left.x, wheels.left.y, deadzone, sensitivity, _stick);
     d.turn = _stick[0];
     if (v.sticks === 'dive') { d.lift = -_stick[1] * (invert ? -1 : 1); d.forward = NOTCHES[notch][1]; return; }
-    d.forward = -_stick[1];
+    d.forward = -_stick[1]; d.gunX = d.gunY = 0;
+    if (onStick(v)) { // squared: a little of it aims finely
+        stickRadial(wheels.right.x, wheels.right.y, deadzone, sensitivity, _stick); const k = Math.hypot(..._stick); d.gunX = _stick[0] * k; d.gunY = -_stick[1] * k;
+    }
     if (v.sticks !== 'hover') return;
     stickRadial(wheels.right.x, wheels.right.y, deadzone, sensitivity, _stick);
     d.strafe = _stick[0]; d.lift = -_stick[1];

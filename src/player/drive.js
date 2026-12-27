@@ -5,7 +5,7 @@
  *             the aim by since the last step, + is right and up (the mouse, a finger's drag, the arrows of 'drive', and the right stick where it is free);
  *             byKeys: the arrows are moving it;
  *             fire: the trigger is held }
- *   sticks  'drive'   W S ahead and back, A D turn, the arrows aim · left stick the same, right stick aims · phone: left stick, a drag on the right aims
+ *   sticks  'drive'   W S ahead and back, A D turn, the arrows aim · left stick the same, right stick aims · phone: left stick, a drag on the right aims, or a second stick (tank)
  *           'dive'    W S ahead and back, A D or ← → turn, ↑ ↓ lift · left stick turns and lifts, right stick goes ahead and back · phone: left stick, a lever for the engine
  *           'hover'   W S ahead and back, A D turn, ← → bank (sideways), ↑ ↓ lift · left stick ahead and sideways, right stick turns and lifts · phone: left stick
  *                     ahead and turn, right stick lifts and banks (ui/touch.js touchDrive)
@@ -16,12 +16,12 @@ import { camera } from '../core/scene.js';
 import { pullTrigger } from '../combat/weapons.js';
 import { onHook } from '../game/hooks.js';
 import { _gpAxes, _mouseLMB, keys } from '../input.js';
-import { touchDrive } from '../ui/touch.js';
+import { touchAim, touchDrive } from '../ui/touch.js';
 import { roomHold, solidWorld } from '../world/solidWorld.js';
 import { plane, planePartBoxes } from './plane.js';
 import { hideJet, sight, vehicle } from './vehicle.js';
 import { copilot } from './copilot/mode.js';
-import { steer, steerTrigger } from './copilot/steer.js';
+import { lookOut, steer, steerTrigger } from './copilot/steer.js';
 
 const MOUSE = 0.0028, PAD_AIM = 0.032, KEY_AIM = [0.034, 0.022], TAP = 0.3, RAMP = 14; // radians per pixel, and per frame at full stick, and at a held arrow, which starts at TAP of it for fine aiming and takes RAMP frames
 const input = { forward: 0, turn: 0, strafe: 0, lift: 0, mouseX: 0, mouseY: 0, byKeys: false, fire: false };
@@ -40,7 +40,7 @@ function readInput(sticks, dt) {
     } else if (sticks === 'hover') {
         input.lift += nose + gas; input.forward += g.push; input.strafe += side + g.roll; input.turn -= g.yaw;
     } else {
-        input.forward += g.push; input.turn += g.roll; aimX = -g.yaw; aimY = gas;
+        input.forward += g.push; input.turn += g.roll; aimX = -g.yaw + t.gunX; aimY = gas + t.gunY;
     }
     input.byKeys = sticks === 'drive' && !!(side || nose);
     heldAim = input.byKeys ? heldAim + dt : 0;
@@ -74,6 +74,7 @@ export function drive(dt) {
     const v = vehicle(), sw = solidWorld();
     readInput(v.sticks, dt);
     if (copilot()) { steer(dt, v, input); input.fire = steerTrigger(dt, input.fire); } // it presses what the pilot leaves alone
+    else if (touchAim() === 'auto') lookOut(dt, v);
     v.fly(dt, input);
     if (sw && !roomHold()) {
         const { edge } = sw.arena, p = plane.position;
