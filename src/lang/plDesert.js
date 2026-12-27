@@ -1,6 +1,6 @@
 /** Polish: the desert in a sandstorm (toybox/rooms/desert*.js) and its chapter of the story. */
 export const DESERT = {
-    'The desert in a sandstorm': 'Pustynia w burzy piaskowej', 'Four tanks, and nobody sees farther than a few lengths': 'Cztery czołgi, a widać tylko na kilka długości', 'Follow the lamp posts': 'Jedź od latarni do latarni', 'Hold the well': 'Obroń studnię', 'Raid the fuel dump': 'Rajd na skład paliwa', 'Silence the Fennec': 'Ucisz Fenka',
+    'Sandbox Storm': 'Zawierucha w piaskownicy', 'Four tanks, and nobody sees farther than a few lengths': 'Cztery czołgi, a widać tylko na kilka długości', 'Follow the lamp posts': 'Jedź od latarni do latarni', 'Hold the well': 'Obroń studnię', 'Raid the fuel dump': 'Rajd na skład paliwa', 'Silence the Fennec': 'Ucisz Fenka',
     'Enemy tanks in the dust, then the Fennec, a command tank with big ears': 'Wrogie czołgi w pyle, a potem Fenek, czołg dowodzenia z wielkimi uszami',
     'Lead three friendly tanks through a sandstorm: hold a well, raid a fuel dump, and find out where the storm comes from.': 'Przeprowadź trzy przyjazne czołgi przez burzę piaskową: obroń studnię, wysadź skład paliwa i sprawdź, skąd bierze się ta burza.',
     // The march

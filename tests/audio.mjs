@@ -50,6 +50,7 @@ for (const [song, sections] of Object.entries(SONGS)) {
     for (const s of ['fly', 'boss', 'win']) if (!sections[s]) missing.push(`${song}/${s}`);
     for (const [name, sec] of Object.entries(sections)) {
         const steps = sec.steps ?? 16, at = `${song}/${name}`;
+        if (sec.dyn && sec.dyn.length !== sec.bars.length) form.push(`${at}: ${sec.dyn.length} loudnesses for ${sec.bars.length} bars`);
         for (const p of sec.parts) {
             if (!INSTRUMENTS[p.i]) { form.push(`${at}: no instrument ${p.i}`); continue; }
             if (p.tune) { const n = p.tune.trim().split(/\s+/).reduce((sum, w) => sum + Number(w.split(':')[1]), 0); if (n !== steps * sec.bars.length) form.push(`${at} ${p.i}: a tune of ${n} steps for ${steps * sec.bars.length}`); }

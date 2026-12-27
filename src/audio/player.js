@@ -90,7 +90,8 @@ export function createPlayer(context, out) {
             if (w && !same(w, wanted)) wantSamples(kit(w.song, w.section));
             wanted = w;
         },
-        sting(song, section) { if (scoreOf(song, section)) { wantSamples(kit(song, section)); queue = { song, section, level: 2, once: true }; } },
+        /** Once, and then on with what is wanted. (A boss beaten and the mission won are one ending, not two.) */
+        sting(song, section) { if (scoreOf(song, section) && !(now?.once && same(now, { song, section })) && !same(queue, { song, section })) { wantSamples(kit(song, section)); queue = { song, section, level: 2, once: true }; } },
         run(until) {
             const start = context.currentTime;
             if (time < start) { time = start + 0.06; if (now) step = 0; } // the first note, or back from a sleep: from the top of the bar
