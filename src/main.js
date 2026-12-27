@@ -63,6 +63,7 @@ import { setWorld } from './game/worldLoad.js';
 import './audio/director.js'; // music, the place's own sound, fanfares and warnings (hooks only)
 import './game/chatter.js'; // radio small talk in single-player (hooks only)
 import './career/career.js'; // the pilot career (src/career): hooks only, no three.js at load
+import './ui/offline.js'; // a copy of the game for playing without a network (hooks only)
 import './ui/phoneGuard.js'; // phone hardening: back guard, edge guard, low-power notice (no three.js at load)
 import './ui/firstFlightHint.js'; // one-time controls hint for the input in use
 // Multiplayer: the only core edit; everything else registers via game/hooks.js. Imported only with ?mp, so
