@@ -6,12 +6,14 @@
  * the map is to be seen (ui/mapPicker.js). A page already in the air (?autostart) and a multiplayer page (a room has chosen
  * its map) build at once.
  *
+ *   holdWorld()              main.js, once every module has run: the map's numbers wait from here to the build
  *   setWorld(build, waits)   main.js: how the world is built, and whether that waits for loadWorld()
  *   loadWorld()              build it now, once; resolves when it stands and has been drawn. The menu gets a frame first, to say so
  *   worldLoaded()            does it stand?
  *
- * The map must not depend on how long the menu was open: while the world waits, Math.random runs on the private stream (core/offSeed.js),
- * and the build goes on in the seeded one exactly where it would have begun.
+ * The map is its seed's alone, not how the page was opened or how long the menu was: until the build, Math.random runs on the private
+ * stream (core/offSeed.js), and the build goes on in the seeded one where the modules left it. So "Replay this map" (?autostart, whose
+ * first frame already flies and makes three.js objects) gives the map that was started from the menu.
  */
 import { holdSeed } from '../core/offSeed.js';
 
@@ -20,11 +22,12 @@ const known = new Promise(done => { set = done; });
 const frames = () => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
 
 export const worldLoaded = () => loaded;
-function make() { release?.(); build(); loaded = true; }
+function make() { release(); build(); loaded = true; }
 
+export function holdWorld() { release = holdSeed(); }
 export function setWorld(how, waits) {
     build = how;
-    if (waits) release = holdSeed(); else make();
+    if (!waits) make();
     set();
 }
 export function loadWorld() {

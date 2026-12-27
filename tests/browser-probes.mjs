@@ -5457,6 +5457,11 @@ presses,
         await page.click('[data-map="look"]');
         await built();
         const shown = await read();
+        await page.evaluate(async () => (await import('./src/game/session.js')).restart({ sameMap: true })); // "Replay this map"
+        await page.waitForURL(/autostart/); await built();
+        const replayed = await read();
+        await page.goto(page.url().replace(/\?.*$/, '?seed=4242'), { waitUntil: 'load' });
+        await hangar();
         await Promise.all([page.waitForURL(/seed=4243/), page.click('[data-map="next"]')]);
         await built();                                            // chosen here: nobody has to ask
         const next = await read();
@@ -5465,8 +5470,8 @@ presses,
         const again = await read();                               // only once
         const waits = m => m.awaiting && m.units === 0 && m.islets === 0 && m.button && m.hangar, short = m => ({ ...m, map: m.map.length });
         const pass = waits(menu) && menu.meta === '#4242' && said === 'Loading…' && !flown.awaiting && flown.hidden && flown.units > 20
-            && shown.awaiting && shown.map === flown.map && !shown.button && /islands/.test(shown.meta) && next.awaiting && next.units > 20 && next.map !== shown.map && waits(again);
-        return { menu: short(menu), said, flown: short(flown), sameMap: shown.map === flown.map, shown: short(shown), next: short(next), again: short(again), pass };
+            && shown.awaiting && shown.map === flown.map && replayed.map === flown.map && !replayed.awaiting && !shown.button && /islands/.test(shown.meta) && next.awaiting && next.units > 20 && next.map !== shown.map && waits(again);
+        return { menu: short(menu), said, flown: short(flown), sameMap: [shown.map === flown.map, replayed.map === flown.map], shown: short(shown), next: short(next), again: short(again), pass };
     }, { query: '?seed=4242' }),
     // The start menu (ui/startFlow.js), one screen: looking at an entry shows its brief, a click chooses it, another one or
     // Start flies it. A Toybox place is loaded only then, straight into the flight. A room page has only Start.
