@@ -204,6 +204,15 @@ const tests = {
         const miss = await t.page.evaluate(async () => { const { tank } = await import('/src/player/vehicles/tank.js'); for (let i = 0; i < 600 && !tank.lobbed.length; i++) await new Promise(requestAnimationFrame); const s = tank.lobbed[0]; if (!s) return null; while (tank.lobbed.includes(s)) await new Promise(requestAnimationFrame); return Math.hypot(s.to.x - window.u.group.position.x, s.to.z - window.u.group.position.z); });
         check('tank: the mortar meets what drives across', miss !== null && miss < 45, miss); await t.close();
     },
+    async tankDust() { // a sandstorm (field.sight): it snaps to nobody the eye cannot see
+        const t = await open('toybox=desert'); await t.page.evaluate(async () => {
+            const { setBrief } = await import('/src/player/copilot/brief.js'), p = V.plane.position, group = new THREE.Object3D(); window.u = { group, hp: 100, userData: {} };
+            window.away = d => group.position.set(p.x - d, p.y, p.z); window.away(420);
+            setBrief(() => ({ key: 'x', title: '', why: '', goal: null, fight: true, units: [window.u], up: 0, boss: null, aimed: false, hazards: [], special: null }));
+        });
+        await t.frames(90); const far = await t.look(); await t.page.evaluate(() => window.away(250)); await t.frames(90); const near = await t.look();
+        check('tank in the dust: snaps to who can be seen, not beyond', Math.abs(wrap(far.gun - far.hull)) < 0.1 && Math.abs(wrap(near.gun + Math.PI / 2)) < 0.1, [far, near]); await t.close();
+    },
     async tankStick() { // the other way to aim: a second stick
         const t = await open('toybox=rug'), [ax, ay] = await t.middle('[data-tap="aim"]'); await t.down(3, ax, ay); await t.allUp(); await t.frames(4);
         check('tank: ◎ brings the second stick, and keeps it', await t.page.evaluate(() => JSON.parse(localStorage.getItem('vibepilot_settings')).tankAim) === 'stick' && (await t.middle('.tc-right'))[2] > 100); await tidy(t, 'tank with two sticks');

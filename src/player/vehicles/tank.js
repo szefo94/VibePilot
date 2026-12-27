@@ -113,16 +113,17 @@ function snapTurret(input, dt, thumb = false) {
         if (snapped || free > FORGET) { if (thumb || free > FORGET) { own.yaw = wrap(turretYaw + slant); own.reach = reach; } snapped = false; }
         free = 0; own.yaw = wrap(own.yaw - mx); own.reach = clamp(own.reach * Math.exp(my * 1.6), MORTAR.near, MORTAR.far);
     } else free += dt;
-    const at = free > rest ? snapPoint() ?? (thumb ? goalPoint() : null) : null; let far = own.reach; still = free > rest ? 999 : 0;
+    const hidden = thumb && plan.foe && Math.hypot(plan.at.x - t.x, plan.at.z - t.z) > (field.sight ?? Infinity); // in the dust the thumb finds nobody the eye cannot
+    const at = free > rest ? (hidden ? null : snapPoint()) ?? (thumb ? goalPoint() : null) : null; let far = own.reach; still = free > rest ? 999 : 0;
     if (at) { snapped = true; aimYaw = Math.atan2(at.x - t.x, at.z - t.z); far = clamp(Math.hypot(at.x - t.x, at.z - t.z), MORTAR.near, MORTAR.far); }
-    if (at && thumb && plan.foe) { // a round from the mortar is a second and more on its way
+    if (at && thumb && plan.foe && !hidden) { // a round from the mortar is a second and more on its way
         leadPoint(lob(far).time, _w); far = Math.hypot(_w.x - t.x, _w.z - t.z); if ((check -= dt) <= 0) { check = 8; overWall(plan.foe, _w, Math.atan2(_w.x - t.x, _w.z - t.z), far); } far = clamp(far + past, MORTAR.near, MORTAR.far); aside = clamp(wrap(Math.atan2(_w.x - t.x, _w.z - t.z) - aimYaw), -0.7, 0.7);
     }
     else { past = check = 0; blocked = false; }
     if (at) { /* it points there */ } else if (free > FORGET) aimYaw = t.heading; else { snapped = false; aimYaw = own.yaw; }
     slant = free === 0 ? 0 : slant + (aside - slant) * ease(0.2, dt); reach += (far - reach) * ease(0.2, dt); turretYaw = wrap(turretYaw + clamp(wrap(aimYaw - turretYaw), -0.075 * dt, 0.075 * dt));
     let up = 0; if (at) up = clamp(Math.atan2(at.y - (t.y + 22), Math.hypot(at.x - t.x, at.z - t.z)), -0.14, 0.8);
-    tip += (up - tip) * ease(0.2, dt); locked = thumb && at && plan.foe?.group ? plan.foe : null;
+    tip += (up - tip) * ease(0.2, dt); locked = thumb && at && !hidden && plan.foe?.group ? plan.foe : null;
 }
 function steerTurret(input, dt) {
     const thumbs = touchAim();
