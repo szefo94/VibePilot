@@ -641,6 +641,9 @@ body:not(.skin) #ammo-hud kbd {
 [hidden] { display: none !important; }
 body.menu-open, body.menu-open * { cursor: auto; }
 body.menu-open button, body.menu-open summary, body.menu-open input { cursor: pointer; }
+/* The start menu is the menu alone: the displays, the sight and, once the game is there (the map or the Hangar were opened), its picture stay
+   out of sight until the flight begins. (visibility, not display: whatever measures itself while the game loads finds its size) */
+body.at-menu > :not(.menu-screen, .kill-notif, #rotate-prompt), body.at-menu > :not(.menu-screen, .kill-notif, #rotate-prompt) * { visibility: hidden !important; }
 .menu-screen {
     position: fixed;
     inset: 0;

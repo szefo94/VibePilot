@@ -19,3 +19,15 @@ export function saveStory({ chapter, act }) {
     const best = act > 1 ? LAST : Math.max(loadStory().best, chapter);
     storageSet(KEY, JSON.stringify({ chapter, best, act }));
 }
+
+let follow = null;
+/** game/quests.js, once the game is there: a chosen chapter is its business (fn: chapter → was it taken?). */
+export function followChapter(fn) { follow = fn; }
+/** The start menu: fly chapter `n` next, one already reached. */
+export function pickChapter(n) {
+    if (follow) return follow(n);
+    const { best, act } = loadStory();
+    if (!Number.isInteger(n) || n < 0 || n > best) return false;
+    saveStory({ chapter: n, act });
+    return true;
+}

@@ -15,6 +15,7 @@ async function open(query, start = false) {
     await page.goto(`http://127.0.0.1:${site.address().port}/?${query}${start ? '' : '&autostart'}`);
     await page.waitForFunction(() => document.querySelector('canvas'), null, { timeout: 60000 });
     await page.evaluate(async () => {
+        await (await import('/src/game/worldLoad.js')).loadGame(); // (the start menu opens without it)
         window.V = { ...await import('/src/state.js'), ...await import('/src/player/vehicle.js'), ...await import('/src/player/plane.js'), ...await import('/src/core/scene.js'), ...await import('/src/player/vehicles/heli.js') };
         window.look = () => {
             const v = V.vehicle(), e = V.camera.getWorldDirection(new THREE.Vector3()), o = new THREE.Vector3(), d = new THREE.Vector3(), q = new THREE.Vector3(0, 0, 1).applyQuaternion(V.plane.quaternion); V.sight(o, d);

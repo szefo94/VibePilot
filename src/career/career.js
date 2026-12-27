@@ -18,7 +18,7 @@
 import { tr } from '../core/i18n.js';
 import { state } from '../state.js';
 import { onHook } from '../game/hooks.js';
-import { onXp } from '../game/progression.js';
+import { onXp } from '../game/xpFeed.js';
 import { showNotification } from '../ui/notifications.js';
 import { MEDALS, MP_BONUS, RANKS, cleanCosmetics, cleanPilot, rankForXp, rankInfo } from './catalog.js';
 import { mergeControls } from '../controls/schema.js';

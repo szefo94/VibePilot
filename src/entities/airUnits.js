@@ -11,7 +11,7 @@ import { hoverWingNames, strikeWingNames } from './names.js';
 import { _dyingAirUnits, _dyingEnemies, createExplosion } from '../effects/effects.js';
 import { createUnitLabel, destroyLabel, updateUnitLabel } from '../ui/labels.js';
 import { runHooks } from '../game/hooks.js';
-import { notifyBase } from '../ui/notifications.js';
+import { notifyBase } from './baseLoss.js';
 import { awardKill } from '../game/progression.js';
 import { finaliseBase } from './bases.js';
 import { kitMaterial } from '../core/meshkit.js';

@@ -2,15 +2,12 @@
 import { NOTIF_DURATION_MS, NOTIF_MAX_SLOTS, NOTIF_SLOT_HEIGHT } from '../config.js';
 import { inEnglish, tr } from '../core/i18n.js';
 import { state } from '../state.js';
-import { scoreElement } from './dom.js';
-import { basesById } from '../entities/registry.js';
-import { addXP } from '../game/progression.js';
-import { _searchlights, _updateFenceDamageState } from '../entities/fences.js';
-import { isAlive } from '../entities/contract.js';
 import { runHooks } from '../game/hooks.js';
 
 let notifSlot = 0, quiet = 0;
 
+/** Is a `quietly` under way? */
+export const isQuiet = () => quiet > 0;
 /** Run `fn` without notifications or base-elimination rewards (e.g. applying another player's synced kill). */
 export function quietly(fn) { quiet++; try { return fn(); } finally { quiet--; } }
 
@@ -39,7 +36,7 @@ export function showNotification(text, isEliminated = false, { local = false } =
     requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('slide')));
     setTimeout(() => el.remove(), NOTIF_DURATION_MS);
 }
-function showCongratsBanner(bmName) {
+export function showCongratsBanner(bmName) {
     if (state.isGameOver) return;
     const el = document.createElement('div');
     el.className = 'congrats-banner';
@@ -63,28 +60,4 @@ export function addToConqueredRow(text, scrollId) {
             requestAnimationFrame(() => { scroll.style.animation = `conquered-ticker ${duration}s ease-in-out infinite alternate`; });
         } else { scroll.style.animation = 'none'; }
     });
-}
-function addToConqueredPanel(bmName) { addToConqueredRow(tr`✓ ${bmName}`, 'row1-scroll'); }
-export function notifyBase(baseId) { // (§2.2) unified signature — pass baseId string directly
-    if (!baseId) return;
-    const bm = basesById[baseId];
-    if (!bm || bm.eliminated) return;
-    bm.alive = bm.units.filter(isAlive).length; // ground and air units alike (entities/contract.js)
-    _updateFenceDamageState(bm.id); // F10
-    if (bm.alive === 0) {
-        if (!quiet) { // the bonus belongs to whoever eliminated it
-            showNotification(tr`◆ ${bm.name} ELIMINATED  +${bm.bonusXp} XP`, true);
-            showCongratsBanner(bm.name);
-            runHooks('baseDown', bm);
-            if (!state.isGameOver) { addXP(bm.bonusXp); state.score += Math.floor(bm.bonusXp / 2); scoreElement.textContent = state.score; }
-        }
-        bm.eliminated = true; addToConqueredPanel(bm.name);
-        // Silence any searchlights owned by this base (intensity=0, not scene.remove — avoids shader recompile)
-        if (bm._spotLight) { bm._spotLight.intensity = 0; }
-        for (let _si = _searchlights.length - 1; _si >= 0; _si--) {
-            if (_searchlights[_si].baseIds && _searchlights[_si].baseIds.includes(bm.id)) _searchlights.splice(_si, 1);
-        }
-    } else {
-        showNotification(tr`▶ ${bm.name}  ${bm.alive}/${bm.total}`);
-    }
 }

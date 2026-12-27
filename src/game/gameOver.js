@@ -92,3 +92,4 @@ export function respawnHere() {
     showNotification(tr`Back in the air — respawn ${state.respawns} (score and level kept)`, false, { local: true });
     return true;
 }
+document.addEventListener('click', e => { if (e.target.closest('[data-action="respawn"]')) respawnHere(); });

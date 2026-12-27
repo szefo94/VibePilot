@@ -1,5 +1,9 @@
-/** Entry point: world initialisation and the per-frame update loop. */
-import './core/three.js'; // first: publishes the global THREE every other module uses
+/**
+ * The game: world initialisation and the per-frame update loop. The page's entry is src/boot.js, which shows the start menu; this module
+ * and all it needs are fetched when something is to be flown (game/worldLoad.js loadGame).
+ */
+import './core/seedGate.js'; // before all: the map's numbers, held behind the start menu, are the modules' now
+import './core/three.js'; // then this: publishes the global THREE every other module uses
 import { MINIMAP_REFRESH_S, SPLASH_ENABLED, STEER_CURSOR_RADIUS, STEER_RETURN_DECAY, TARGET_FPS, maxSpeed } from './config.js';
 import { localize } from './core/i18n.js';
 import { difficulty, settings } from './core/settings.js';
@@ -14,6 +18,7 @@ import { updateBatches } from './core/batches.js';
 import { drawParticles } from './effects/particles.js';
 import { drawShots } from './effects/shots.js';
 import './player/stores.js';
+import './player/paint.js'; // the pilot's own paint, emblem and trails, once the world stands
 import { flightFeel } from './player/exhaust.js';
 import { drawMarks } from './effects/groundMarks.js';
 import { offSeed } from './core/offSeed.js';
@@ -34,8 +39,7 @@ import { updateComboHud } from './ui/comboHud.js';
 import { updateThreatTone } from './ui/threatTone.js';
 import { updateBossHud } from './ui/bossHud.js';
 import { updateQuestHud } from './ui/questHud.js';
-import './ui/mapPicker.js'; // the start menu's map chooser
-import './ui/startFlow.js'; // the start menu's steps: map → mode → fly
+import './ui/mapPreview.js'; // the map on the start menu's map chooser
 import { runSplash, splashActive } from './ui/splash.js';
 import { updateMinimap, updateRadarSnapshot } from './ui/minimap.js';
 import { partShown } from './ui/screenParts.js'; // which panels are on
@@ -62,10 +66,8 @@ import { runHooks } from './game/hooks.js';
 import { holdWorld, setWorld } from './game/worldLoad.js';
 import './audio/director.js'; // music, the place's own sound, fanfares and warnings (hooks only)
 import './game/chatter.js'; // radio small talk in single-player (hooks only)
-import './career/career.js'; // the pilot career (src/career): hooks only, no three.js at load
-import './ui/offline.js'; // a copy of the game for playing without a network (hooks only)
+import './feedback/sight.js'; // what a remark knows of the flight
 import './ui/pictureGuard.js'; // the graphics context: lost, or given back on leaving
-import './ui/phoneGuard.js'; // phone hardening: back guard, edge guard, low-power notice (no three.js at load)
 import './ui/firstFlightHint.js'; // one-time controls hint for the input in use
 // Multiplayer: the only core edit; everything else registers via game/hooks.js. Imported only with ?mp, so
 // single-player never fetches or evaluates src/mp/ or src/net/. With ?mp it runs here, before this module's body,
@@ -94,15 +96,14 @@ function buildWorld() {
     if (DEBUG_PARAMS.disable.has('searchlights')) disableRealLights();
     if (DEBUG_PARAMS.disable.has('labels')) scene.traverse(o => { if (o.isSprite) o.visible = false; });
 }
-// After the first frame, so that the menu is on the screen before anything heavy. At the start menu the world waits until it is
-// asked for (game/worldLoad.js); a page in the air and a multiplayer page need it now
+// After the first frame, so that something is on the screen before anything heavy. Behind the start menu the world waits until
+// it is asked for (game/worldLoad.js); a page in the air and a multiplayer page need it now
 const WAITS = !DEBUG_PARAMS.autostart && !new URLSearchParams(location.search).has('mp');
 holdWorld(); // from here to the build nothing may draw from the map's numbers: a page in the air makes objects in its first frame, a menu does not
 requestAnimationFrame(() => requestAnimationFrame(() => {
     setWorld(buildWorld, WAITS);
-    runHooks('menuReady');
-    window.__vpUp?.(); // core/startGuard.js: the page is up
-    perf.record('startup.menuAt', performance.now()); // the menu can be used, the Hangar too
+    runHooks('gameReady');
+    perf.record('startup.menuAt', performance.getEntriesByName('vibepilot-menu')[0]?.startTime ?? performance.now()); // the menu could be used, the Hangar too (boot.js)
 }));
 scene.matrixWorldAutoUpdate = false; // drawScene does it, before the instanced copies are placed
 /** Draw the world: world matrices, then the instanced copies that follow them (core/batches.js), then one render. */

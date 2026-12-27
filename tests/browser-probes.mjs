@@ -86,8 +86,13 @@ const enterToFly = async page => {
     for (let i = 0; i < 4 && await page.evaluate(async () => (await import('./src/state.js')).state.awaitingStart); i++) await page.keyboard.press('Enter');
 };
 const startFlight = async (page, how = 'click') => { await page.locator('#start-menu [data-action="start"]')[how](); };
+/**
+ * Have the game there, also behind the start menu, which opens without it (src/boot.js): a probe may import any module of it only then. One that
+ * looks at the menu as it opens has `menuAlone: true`.
+ */
+const gameReady = page => page.evaluate(async () => { await (await import('./src/game/worldLoad.js')).loadGame(); });
 const worldReady = async page => {
-    await page.evaluate(async () => { window.__world = await import('./src/entities/registry.js'); (await import('./src/game/worldLoad.js')).loadWorld(); }); // (behind the start menu it waits to be asked)
+    await page.evaluate(async () => { await (await import('./src/game/worldLoad.js')).loadWorld(); window.__world = await import('./src/entities/registry.js'); }); // (behind the start menu it waits to be asked)
     await page.waitForFunction(() => window.__world.groundUnits.length > 20, null, { timeout: 60000 });
 };
 
@@ -1113,6 +1118,7 @@ const probes = {
     // fetched again — none is multiplayer code, and none is listed twice.
     preloadList: Object.assign(async page => {
         const check = spawnSync(process.execPath, [fileURLToPath(new URL('../scripts/preload-list.mjs', import.meta.url)), '--check'], { encoding: 'utf8' });
+        const menuOnly = await page.evaluate(() => ({ three: 'THREE' in window, files: performance.getEntriesByType('resource').filter(e => /\/src\/.+\.js$/.test(e.name)).length }));
         await worldReady(page);
         const seen = await page.evaluate(() => {
             const file = url => new URL(url, location.href).pathname.replace(/^\//, '');
@@ -1121,16 +1127,16 @@ const probes = {
                 fetched: performance.getEntriesByType('resource').map(e => file(e.name)).filter(f => /^src\/.+\.js$/.test(f) || f === 'three.module.min.js'),
             };
         });
-        const NOT_MODULES = ['src/main.js', 'src/debug/seed-random.js', 'src/core/startGuard.js']; // the entry itself, and the classic scripts before it
+        const NOT_MODULES = ['src/boot.js', 'src/debug/seed-random.js', 'src/core/startGuard.js']; // the entry itself, and the classic scripts before it
         const loaded = [...new Set(seen.fetched)].filter(f => !NOT_MODULES.includes(f));
         const twice = list => [...new Set(list.filter((f, i) => list.indexOf(f) !== i))];
         const notListed = loaded.filter(f => !seen.listed.includes(f)), notLoaded = seen.listed.filter(h => !loaded.includes(h));
         const multiplayer = [...seen.listed, ...loaded].filter(f => /(^|\/)src\/(mp|net)\//.test(f));
         const listedTwice = twice(seen.listed), fetchedTwice = twice(seen.fetched);
-        const pass = check.status === 0 && seen.listed.length >= 90 && seen.fetched.includes('src/main.js') && notListed.length === 0 && notLoaded.length === 0
+        const pass = check.status === 0 && seen.listed.length >= 90 && !menuOnly.three && menuOnly.files < 160 && seen.fetched.includes('src/main.js') && notListed.length === 0 && notLoaded.length === 0
             && multiplayer.length === 0 && listedTwice.length === 0 && fetchedTwice.length === 0;
-        return { check: check.status, said: (check.stdout + check.stderr).trim().split('\n').pop(), listed: seen.listed.length, loaded: loaded.length, notListed, notLoaded, multiplayer, listedTwice, fetchedTwice, pass };
-    }, { query: '', init: () => performance.setResourceTimingBufferSize(2000) }), // browsers keep 250 entries by default, and the game has more files than that
+        return { check: check.status, said: (check.stdout + check.stderr).trim().split('\n').pop(), menuOnly, listed: seen.listed.length, loaded: loaded.length, notListed, notLoaded, multiplayer, listedTwice, fetchedTwice, pass };
+    }, { query: '', menuAlone: true, init: () => performance.setResourceTimingBufferSize(2000) }), // browsers keep 250 entries by default, and the game has more files than that
     // POL-02: what the start menu does not show stays off the way to the first frame — the Keyboard rows and the
     // Gamepad fields of Settings → Controls do not exist until Settings is first shown (the start menu's own controls
     // list is there from the load); then they are built once, complete, and stay when Settings closes and opens again.
@@ -5011,6 +5017,7 @@ presses,
         /** The start menu is up and the world exists; then the page gets its own look at the hint. */
         const arm = async () => {
             await page.waitForFunction(() => !document.getElementById('splash-screen') && document.querySelector('[data-action="hangar"]')?.disabled === false, null, { timeout: 30000 });
+            await gameReady(page);
             await page.evaluate(async () => {
                 const { state } = await import('./src/state.js'), { settings } = await import('./src/core/settings.js');
                 const { _hintState } = await import('./src/ui/firstFlightHint.js'), { keys } = await import('./src/input.js'), { onHook } = await import('./src/game/hooks.js');
@@ -5437,6 +5444,7 @@ presses,
     // However long the menu was open and whatever was looked at there, a seed gives the same map.
     worldWaitsForStart: Object.assign(async page => {
         const read = () => page.evaluate(async () => {
+            if (!('THREE' in window)) return { alone: true, awaiting: true, units: 0, islets: 0, map: '', button: document.querySelector('[data-map="look"]').offsetParent !== null, meta: document.querySelector('.map-meta').textContent, hangar: !document.querySelector('[data-action="hangar"]').disabled };
             const { baseMarkers, groundUnits, obstacles } = await import('./src/entities/registry.js'), { islets } = await import('./src/world/world.js'), { state } = await import('./src/state.js');
             const at = ({ position: p }) => `${p.x.toFixed(2)},${p.z.toFixed(2)}`; // of what stands still: one of these pages is flying
             return { units: groundUnits.length, islets: islets.length, awaiting: state.awaitingStart, map: `${islets.map(i => `${i.x.toFixed(3)},${i.z.toFixed(3)}`).join(';')}|${[...baseMarkers, ...obstacles].map(at).join(';')}`,
@@ -5445,7 +5453,9 @@ presses,
         const built = () => page.waitForFunction(() => document.querySelector('[data-map="look"]').hidden, null, { timeout: 60000 });
         const hangar = () => page.waitForSelector('#start-menu [data-action="hangar"]:not(:disabled)');
         await hangar();
-        await page.click('#start-menu [data-action="hangar"]');   // makes three.js objects of its own
+        const bare = await read();
+        await page.click('#start-menu [data-action="hangar"]');   // fetches the game, and makes three.js objects of its own
+        await page.waitForSelector('#hangar .plane-preview-canvas', { timeout: 60000 });
         await page.waitForTimeout(500);
         await page.evaluate(async () => (await import('./src/ui/hangar.js')).closeHangar());
         const menu = await read();
@@ -5469,10 +5479,61 @@ presses,
         await hangar(); await page.waitForTimeout(300);
         const again = await read();                               // only once
         const waits = m => m.awaiting && m.units === 0 && m.islets === 0 && m.button && m.hangar, short = m => ({ ...m, map: m.map.length });
-        const pass = waits(menu) && menu.meta === '#4242' && said === 'Loading…' && !flown.awaiting && flown.hidden && flown.units > 20
-            && shown.awaiting && shown.map === flown.map && replayed.map === flown.map && !replayed.awaiting && !shown.button && /islands/.test(shown.meta) && next.awaiting && next.units > 20 && next.map !== shown.map && waits(again);
+        const pass = bare.alone && waits(bare) && !menu.alone && waits(menu) && menu.meta === '#4242' && said === 'Loading…' && !flown.awaiting && flown.hidden && flown.units > 20
+            && shown.awaiting && shown.map === flown.map && replayed.map === flown.map && !replayed.awaiting && !shown.button && /islands/.test(shown.meta) && next.awaiting && next.units > 20 && next.map !== shown.map && waits(again) && again.alone;
         return { menu: short(menu), said, flown: short(flown), sameMap: [shown.map === flown.map, replayed.map === flown.map], shown: short(shown), next: short(next), again: short(again), pass };
-    }, { query: '?seed=4242' }),
+    }, { query: '?seed=4242', menuAlone: true }),
+    // The start menu without a game behind it (src/boot.js): no three.js, no canvas, none of the flight's displays in sight, also once the
+    // game has come (the Hangar's plane needs it); Settings, a remark (U), "For kids", the co-pilot and the gamepad work there all the same.
+    // Then a file of the game that does not arrive: the menu says so and stays, and the next Start tries on a new page
+    menuAlone: Object.assign(async page => {
+        const up = () => page.waitForSelector('#start-menu [data-action="hangar"]:not(:disabled)');
+        const seen = () => page.evaluate(() => {
+            const shown = el => { const r = el.getBoundingClientRect(), s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility === 'visible' && s.display !== 'none' && Number(s.opacity) > 0; };
+            return { game: 'THREE' in window, canvases: document.querySelectorAll('body > canvas').length, displays: [...document.body.children].filter(el => !el.matches('.menu-screen, script, #rotate-prompt') && [el, ...el.querySelectorAll('*')].some(shown)).map(el => el.id || el.className || el.tagName) };
+        });
+        const open = id => page.evaluate(id => { const el = document.getElementById(id); return !!el && !el.hidden; }, id);
+        /** Press one button of the fake pad and let it go, over some of the page's own frames. */
+        const press = b => page.evaluate(async b => {
+            const frames = () => new Promise(r => { let n = 0; const f = () => (++n < 5 ? requestAnimationFrame(f) : r()); f(); }), pad = window.__pads[0];
+            for (const on of [true, false]) { pad.buttons[b].pressed = on; pad.buttons[b].value = on ? 1 : 0; pad.timestamp = performance.now(); await frames(); }
+            return document.activeElement?.dataset.action ?? document.activeElement?.dataset.value ?? null;
+        }, b);
+        await up();
+        const bare = await seen();
+        await page.click('#start-menu [data-action="settings"]');
+        const settings = await open('settings-dialog') && await page.locator('#settings-keys [data-key-row]').count() > 10;
+        await page.keyboard.press('Escape');
+        const settingsShut = !(await open('settings-dialog'));
+        await page.keyboard.press('u');
+        const remark = await open('feedback');
+        await page.keyboard.press('Escape');
+        await page.click('#start-menu [data-action="kids"]'); await page.click('#start-menu [data-action="copilot"]');
+        const switches = await page.evaluate(() => ({ kids: document.body.classList.contains('kids'), copilot: document.querySelector('[data-action="copilot"]').textContent }));
+        await page.click('#start-menu [data-action="kids"]');
+        await page.evaluate(() => { window.__pads = [{ index: 0, id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', connected: true, mapping: 'standard', timestamp: 1, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }]; document.querySelector('#start-menu [data-action="start"]').focus(); });
+        const pad = [await press(14), (await press(15), await press(15))];  // the D-pad: to Conquest, over Plot, and back to Start
+        const still = await seen();
+        await page.click('#start-menu [data-action="hangar"]');
+        await page.waitForSelector('#hangar .plane-preview-canvas', { timeout: 60000 });
+        await page.keyboard.press('Escape');
+        const behind = await seen();                                    // the game is there now, and nothing of it shows
+        await page.evaluate(() => { window.__pads = []; });
+
+        await page.route('**/src/player/flight.js', route => route.abort());
+        await page.reload({ waitUntil: 'load' }); await up();
+        await page.click('#start-menu [data-action="start"]');
+        await page.waitForFunction(() => document.querySelector('#start-menu .mode-note').textContent !== '', null, { timeout: 30000 });
+        const lost = await page.evaluate(() => ({ note: document.querySelector('#start-menu .mode-note').textContent, start: document.querySelector('#start-menu [data-action="start"]').textContent, shown: !document.getElementById('start-menu').hidden }));
+        await page.unroute('**/src/player/flight.js');
+        await Promise.all([page.waitForURL(/autostart/), page.click('#start-menu [data-action="start"]')]);
+        const flies = await page.waitForFunction(() => 'THREE' in window && document.getElementById('start-menu').hidden && !document.body.classList.contains('at-menu'), null, { timeout: 60000 }).then(() => true, () => false);
+
+        const alone = m => !m.game && m.canvases === 0 && m.displays.length === 0;
+        const pass = alone(bare) && settings && settingsShut && remark && switches.kids && switches.copilot === 'Co-pilot: normal' && pad[0] !== 'start' && pad[1] === 'start' && alone(still)
+            && behind.game && behind.displays.length === 0 && /did not arrive/.test(lost.note) && lost.start === 'Start' && lost.shown && flies;
+        return { bare, settings, settingsShut, remark, switches, pad, still, behind, lost, flies, pass };
+    }, { query: '?seed=4242', menuAlone: true, init: () => { window.__pads = []; navigator.getGamepads = () => window.__pads; } }),
     // The start menu (ui/startFlow.js), one screen: looking at an entry shows its brief, a click chooses it, another one or
     // Start flies it. A Toybox place is loaded only then, straight into the flight. A room page has only Start.
     startFlow: Object.assign(async page => {
@@ -5537,7 +5598,7 @@ presses,
         const roomPage = !locked.listShown && locked.start === 'Start' && locked.summary === 'Capture the flag · room probe';
 
         return { islands, toybox, flights, roomPage, pass: islands && toybox && flights && roomPage, first, over, plot, online, toys, lake, gamer, flown, again, flying, locked };
-    }, { query: '?seed=42' }),
+    }, { query: '?seed=42', menuAlone: true }),
 };
 
 const unknown = only.filter(name => !probes[name]);
@@ -5562,6 +5623,7 @@ try {
         page.on('pageerror', e => errors.push(e.message));
         if (probe.init) await page.addInitScript(probe.init, probe.initArg);
         await page.goto(`${base}/index.html${probe.query ?? '?autostart'}`, { waitUntil: 'load' }); // most probes skip the start menu
+        if (!probe.menuAlone) await gameReady(page);
         await page.waitForTimeout(1200);
         let result, broke = '';
         try { result = await probe(page); } catch (e) { result = { error: e.message, pass: false }; broke = ' (probe error)'; }

@@ -5,7 +5,7 @@ import { randomRange } from '../core/utils.js';
 import { groundUnits } from './registry.js';
 import { _dyingGround, createExplosion } from '../effects/effects.js';
 import { createUnitLabel, destroyLabel } from '../ui/labels.js';
-import { notifyBase } from '../ui/notifications.js';
+import { notifyBase } from './baseLoss.js';
 import { awardKill } from '../game/progression.js';
 import { groundUnitWorldPos, refreshGroundUnitWorldPos } from '../combat/damage.js';
 import { kitMaterial } from '../core/meshkit.js';

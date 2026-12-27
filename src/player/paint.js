@@ -17,6 +17,7 @@
 import { COSMETICS } from '../career/catalog.js';
 import { careerView } from '../career/career.js';
 import { onHook } from '../game/hooks.js';
+import { worldLoaded } from '../game/worldLoad.js';
 import { bake, kitMaterial, part } from '../core/meshkit.js';
 import { offSeed } from '../core/offSeed.js';
 import { markShared } from '../core/utils.js';
@@ -169,3 +170,4 @@ export function applyOwnCosmetics() {
 }
 
 onHook('worldReady', () => requestAnimationFrame(applyOwnCosmetics));
+onHook('cosmeticsChanged', () => { if (worldLoaded()) applyOwnCosmetics(); }); // the Hangar's choice (before the world stands, worldReady does it)
