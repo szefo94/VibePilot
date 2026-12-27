@@ -1121,7 +1121,7 @@ const probes = {
                 fetched: performance.getEntriesByType('resource').map(e => file(e.name)).filter(f => /^src\/.+\.js$/.test(f) || f === 'three.module.min.js'),
             };
         });
-        const NOT_MODULES = ['src/main.js', 'src/debug/seed-random.js']; // the entry itself, and the classic script before it
+        const NOT_MODULES = ['src/main.js', 'src/debug/seed-random.js', 'src/core/startGuard.js']; // the entry itself, and the classic scripts before it
         const loaded = [...new Set(seen.fetched)].filter(f => !NOT_MODULES.includes(f));
         const twice = list => [...new Set(list.filter((f, i) => list.indexOf(f) !== i))];
         const notListed = loaded.filter(f => !seen.listed.includes(f)), notLoaded = seen.listed.filter(h => !loaded.includes(h));

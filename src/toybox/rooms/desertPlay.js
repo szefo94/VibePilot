@@ -39,7 +39,7 @@ import { state } from '../../state.js';
 import { updateUnitLabel } from '../../ui/labels.js';
 import { solidWorld } from '../../world/solidWorld.js';
 import { makeUnit, shoot, turnTo } from '../toys.js';
-import { half, mid, ground, outside } from './desertMap.js';
+import { ROAD, ground, inward, outside } from './desertMap.js';
 import { clank, drop, hurt, shove, stepFlying } from './rugPlay.js';
 
 const F = groundLevel, DRIFT = [0.86, 0.68, 0.45], SAND = [0.79, 0.6, 0.37], SMOKE = [0.26, 0.23, 0.2], GOLD = [1, 0.8, 0.4];
@@ -86,8 +86,8 @@ export function createDesert(scene, look) {
         living: () => desert.foes.filter(u => u.hp > 0), near: (p, r) => desert.living().filter(u => far(u.group.position, p) < r),
         step(s, dt) {
             storm.t += s; desert.foes = desert.foes.filter(u => u.hp > 0); stepFlying(dt, s); stepShells(dt); stepStorm(dt); stepLights(s, dt); stops(); listen();
-            // Nobody leaves the valley: the sand on its banks runs down with him
-            const t = tank.drive, o = outside(t.x, t.z); if (o > 6 && !state._playerDown) { const k = Math.min(3, (o - 6) * 0.05) * dt; if (Math.abs(t.z) - 1470 >= o - 0.01) t.z -= Math.sign(t.z) * k; else t.x -= Math.sign(t.x - mid(t.z)) * k; if (Math.random() < 0.3 * dt) emit(PUFF, t.x, t.y + 3, t.z, { vy: 5, life: 0.8, s0: 3, s1: 9, color: SAND, a: 0.4 }); }
+            // Nobody leaves the road: the sand of the dunes runs down with him
+            const t = tank.drive, o = outside(t.x, t.z); if (o > 6 && !state._playerDown) { const k = Math.min(3, (o - 6) * 0.05) * dt, [x, z] = inward(t.x, t.z); t.x += x * k; t.z += z * k; if (Math.random() < 0.3 * dt) emit(PUFF, t.x, t.y + 3, t.z, { vy: 5, life: 0.8, s0: 3, s1: 9, color: SAND, a: 0.4 }); }
         },
     };
     function stepShells(dt) {
@@ -149,7 +149,7 @@ export function chassis(m, r = 17) {
             turnTo(g, want, turn * dt); const off = Math.abs(wrap(want - g.rotation.y)); v += ((off > 0.8 ? speed * 0.25 : speed) - v) * Math.min(1, 0.07 * dt); run += v * dt;
             const x0 = p.x, z0 = p.z; p.x += Math.sin(g.rotation.y) * v * dt; p.z += Math.cos(g.rotation.y) * v * dt;
             for (const o of others) { const dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz), least = (o.r ?? 50) + r - 17; if (d < least && d > 0.1) { p.x += dx / d * Math.min(1.1 * dt, least - d); p.z += dz / d * Math.min(1.1 * dt, least - d); } }
-            const o = outside(p.x, p.z) + r; if (o > 0 && Math.abs(p.z) < 1450) p.x -= Math.sign(p.x - mid(p.z)) * Math.min(o, 1.6 * dt);
+            const o = outside(p.x, p.z) + r; if (o > 0) { const k = Math.min(o, 1.6 * dt), [x, z] = inward(p.x, p.z); p.x += x * k; p.z += z * k; }
             if (solidWorld().solids.hit(p.x, F + 34, p.z, r, 0) !== 0) { p.x = x0; p.z = z0; if ((held += dt) > 40) { held = 0; dodge = 50; side = -side; } }
             p.y = sandAt(p.x, p.z); const s = Math.sin(g.rotation.y), c = Math.cos(g.rotation.y); g.rotation.x += (-Math.atan2(sandAt(p.x + s * 15, p.z + c * 15) - sandAt(p.x - s * 15, p.z - c * 15), 30) - g.rotation.x) * Math.min(1, 0.2 * dt);
             m.run(run, run); m.key.rotation.z += (0.03 + 0.05 * Math.abs(v)) * dt; if (Math.abs(v) > 0.5 && Math.random() < 0.1 * dt) emit(PUFF, p.x - s * 20, p.y + 3, p.z - c * 20, { vy: 4, life: 0.9, s0: 3, s1: 9, color: SAND, a: 0.3 });
@@ -210,7 +210,9 @@ export function spawnFoe(desert, kind, [x, z], { asleep = false, still = false, 
 export function spawnAlly(desert, i) {
     const P = PLATOON[i], m = tankModel(P), group = m.root, body = chassis(m); let load = 60 + i * 50, look = 0, foe = null, kick = 0, wound = 0, t = i * 40, spare = 0;
     group.rotation.order = 'YXZ'; const p = group.position, lamp = desert.lamp(m.turret, GREEN, 36, [0, 15, -3], 640);
-    const place = () => { const z = plane.position.z + P.slot[1], x = mid(z) + P.slot[0]; p.set(x, sandAt(x, z), z); group.rotation.y = tank.drive.heading; }; place();
+    /** His place beside the player, as the road goes; on a narrow stretch they close up. */
+    const beside = () => { const h = ROAD.where(plane.position.x, plane.position.z), s = h.s + P.slot[1], room = -outside(...ROAD.at(s)) - 40; return ROAD.at(s - (Math.abs(P.slot[0]) > room ? 70 : 0), clamp(h.d + P.slot[0], -room, room)); };
+    const place = () => { const [x, z] = beside(); p.set(x, sandAt(x, z), z); group.rotation.y = tank.drive.heading; }; place();
     const au = makeUnit({ group, name: P.name, hp: SPRING, color: '#5dffc0', labelY: 50, radius: 26, think(self, dt) {
         t += dt; kick = Math.max(0, kick - 0.07 * dt); m.barrel.position.z = 11 - 5 * kick; const near = far(p, plane.position); if (spare > 0) spare -= dt;
         group.visible = camera.position.distanceTo(p) > 92; // right before the lens he would hide what shoots
@@ -218,7 +220,7 @@ export function spawnAlly(desert, i) {
             m.turret.rotation.x += (0.14 - m.turret.rotation.x) * 0.1; lamp.level = Math.sin(t * 0.14) > 0 ? 1 : 0.1; if (Math.random() < 0.1 * dt) emit(PUFF, p.x, p.y + 26, p.z, { vy: 16, vz: -16, life: 1.3, s0: 4, s1: 14, color: SMOKE, a: 0.4 });
             if (near < 64 && !state._playerDown) { if (Math.floor(wound * 5) !== Math.floor((wound + dt / TARGET_FPS) * 5)) _playKeyClick(); wound += dt / TARGET_FPS; m.key.rotation.z += 0.32 * dt; if (wound > NEEDS) au.wind(); } else wound = Math.max(0, wound - dt / TARGET_FPS); return;
         }
-        lamp.level = 0.85; const want = desert.post(i), ahead = Math.abs(tank.drive.vz) > 0.4 || !want ? 1 : 0, slot = want ?? [clamp(plane.position.x + P.slot[0], mid(plane.position.z) - half(plane.position.z) + 40, mid(plane.position.z) + half(plane.position.z) - 40), plane.position.z + P.slot[1]];
+        lamp.level = 0.85; const want = desert.post(i), ahead = Math.hypot(tank.drive.vx, tank.drive.vz) > 0.4 || !want ? 1 : 0, slot = want ?? beside();
         if (near > 760) { place(); return; } // he was lost in the storm, and has found the way
         if ((look -= dt) <= 0) { look = 14; const eye = new THREE.Vector3(p.x, p.y + 24, p.z); foe = desert.living().concat(desert.marks?.filter(u => u.hp > 0) ?? []).filter(u => !u.asleep && far(u.group.position, p) < SIGHT - 20).sort((a, b) => far(a.group.position, p) - far(b.group.position, p)).find(u => seesTo(eye, u.group.position.x, u.group.position.y + (u.aimUp ?? 15), u.group.position.z)) ?? null; }
         const dx = slot[0] - p.x, dz = slot[1] - p.z, d = Math.hypot(dx, dz), hold = d < 34 || (foe && d < 130 && !want);

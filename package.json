@@ -21,6 +21,7 @@
     "test:mp-browser": "node tests/mp-browser.mjs",
     "test:toybox-browser": "node tests/toybox-browser.mjs",
     "test:offline": "node tests/offline-browser.mjs",
+    "test:start": "node tests/start-guard-browser.mjs",
     "test:screen": "node tests/screen-parts-browser.mjs",
     "test:feedback": "node tests/feedback-browser.mjs",
     "test:arcade-flight": "node tests/arcade-flight.mjs",

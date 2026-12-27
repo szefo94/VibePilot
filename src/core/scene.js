@@ -21,8 +21,10 @@ import { onQualityChange, onResolutionChange, pixelRatio, quality } from './qual
             + '• Install/update GPU drivers (mesa: <code>sudo apt install mesa-utils</code>)'
             + '</div></div>';
         localize(document.body);
+        window.__vpUp?.(); // (core/startGuard.js: loading it again would not help)
         throw new Error('WebGL not available');
     }
+    gl.getExtension('WEBGL_lose_context')?.loseContext(); // browsers allow only a few live contexts
 })();
 export const scene = new THREE.Scene();
 // Background and fog colours come from world/sky.js (time of day)

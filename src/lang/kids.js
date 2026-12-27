@@ -935,6 +935,7 @@ export const KIDS = Object.freeze({
     'Lead three friendly tanks through a sandstorm: hold a well, raid a fuel dump, and find out where the storm comes from.': 'Prowadź cztery czołgi przez burzę piaskową',
     'You can hardly see anything in this storm. Drive from lamp post to lamp post so that your three tanks do not lose the way, and shoot the tanks that wait in ambush with [fire].': 'Jedź od latarni do latarni. Strzelaj w czerwone lampy',
     'Drive up to the blinking lamp post. It lights up and shows your column the way.': 'Podjedź do migającej latarni',
+    'Follow the road between the dunes, from one lamp post to the next.': 'Jedź od latarni do latarni',
     'Enemy tanks! Shoot at the red lamps in the dust with [fire]. Your three tanks shoot as well.': 'Strzelaj w czerwone lampy: [fire]',
     'The whole column drinks from this well. Drive round it and shoot the enemy tanks with [fire] before they shoot the well to pieces. A flare shows the side they come from.': 'Obroń studnię. Raca pokaże, skąd jadą czołgi',
     'Stay near the well and shoot the enemy tanks with [fire] before they shoot at it.': 'Stój przy studni i strzelaj do czołgów: [fire]',

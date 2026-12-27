@@ -1,7 +1,7 @@
 // Headless checks of the soundtrack and the instruments (src/audio/synth.js, songs.js, score.js): no browser, no sound card.
 // Run with `npm run test:audio`.
 import { INSTRUMENTS, render, zoneOf } from '../src/audio/synth.js';
-import { SONGS, songOf } from '../src/audio/songs.js';
+import { SONGS, TAKES, songOf, takeOf } from '../src/audio/songs.js';
 import { chordOf, noteOf, score, voicing } from '../src/audio/score.js';
 import { inTune, setTuning } from '../src/audio/tuning.js';
 
@@ -68,6 +68,7 @@ check('songsAreWrittenOut', form);
 check('songsStayInRange', range);
 check('songsHaveNoWrongNotes', rubs);
 check('placesHaveSongs', [['islands', 'islands'], ['gamer', 'gamer'], ['bathroom', 'bathroom'], ['a new room', 'room'], ['toString', 'room']].filter(([p, s]) => songOf(p) !== s));
+check('placesWithTwoSongsPlayBoth', [Object.values(TAKES).flat().every(s => Object.hasOwn(SONGS, s)), takeOf('desert', 0) === 'desert', takeOf('desert', 0.99) === 'desertWind', takeOf('desert', 0, 'desertWind') === 'desertWind', takeOf('barn', 0.99) === 'barn', takeOf('barn', 0, 'desertWind') === 'barn'].map((ok, i) => (ok ? null : i)).filter(x => x !== null));
 check('notesAndChords', [noteOf('A4') === 69, noteOf('C#5') === 73, noteOf('Bb4') === 70, same(voicing(chordOf('Dm'), 60), [57, 62, 65])].map((ok, i) => (ok ? null : i)).filter(x => x !== null));
 
 // --- Pickups follow the music's chord ---
