@@ -98,12 +98,9 @@ export function surface({ y, size = 5200, deep = 0x1d5560, shallow = 0x4f9a94, u
     return mesh;
 }
 
-let below = null;
-export const isBelow = () => !!below;
 /** `under`, `over`: { color, density }. */
 export function dive(under, over) {
     const now = camera.position.y < level(camera.position.x, camera.position.z), look = now ? under : over;
-    below = now;
     scene.fog.color.set(look.color); scene.fog.density = look.density;
     if (scene.background?.isColor) scene.background.set(look.color);
 }

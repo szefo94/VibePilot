@@ -280,6 +280,3 @@ export function finalizeTerrain() {
     bakeShore((x, z) => heightAtFields(fields, x, z));
     plantForests(fields, { cell: T.cell, surface: T.surface });
 }
-
-/** Sea level for convenience (the water plane). */
-export const seaLevel = waterLevel;

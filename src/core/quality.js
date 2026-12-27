@@ -92,6 +92,3 @@ const frames = pacer(), draws = pacer();
 export const frameDue = now => frames(now, LIMIT[settings.frameLimit] ?? 0);
 /** Should this frame draw the scene? While nothing moves (`idle`: menus, pause) only IDLE_FPS times a second. */
 export const drawDue = (now, idle) => draws(now, idle ? IDLE_FPS : 0);
-
-/** For the profiler and tests. */
-export const qualityStats = () => ({ level: level.name, detected, scale: +scale.toFixed(2), pixelRatio: +pixelRatio().toFixed(2) });

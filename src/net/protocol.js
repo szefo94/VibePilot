@@ -232,8 +232,6 @@ export function cleanRules(raw, { caps = ROOM_CAPS, defaults = MATCH, overrides 
     if (row?.rotation) rules.steps = []; // no rotation module loaded: nothing can read a step list
     return rules;
 }
-/** A room's rules when its creator set none (and every default 'lobby' room): the defaults within the caps. */
-export const defaultRules = (caps = ROOM_CAPS, defaults = MATCH, mode, overrides = null) => cleanRules({}, { caps, defaults, overrides }, mode);
 /**
  * GET /rooms row `rules`: the wire form { sl, tl (minutes, 0: none), ts, mh } of a room's rules; a wave-run room's also
  * { wv, lw: 0 | 1, df }, and the room of a mode with maps (ctf) also { map } — the arena's name, as cleanRules reads it back.

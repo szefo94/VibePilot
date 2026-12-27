@@ -41,7 +41,6 @@ const straws = () => (looks ??= (() => {
     const wrapped = strawMap(512, 512, { lie: 0.16, n: 6000, seed: 5, ink(c, w, h) { for (let i = 0; i < 16; i++) { c.fillStyle = 'rgba(255,250,232,0.4)'; c.fillRect(0, 16 + i * 32, w, 2); } } });
     return { square: mat(strawMap(256, 160, { strings: [0.27, 0.73], n: 1500 })), round: mat(wrapped), end: mat(spiral), hay: mat(strawMap(512, 256, { lie: 0.8, n: 4200, seed: 21 })) };
 })());
-export const strawLook = () => straws().square;
 let baleGeo = null;
 const squareGeo = () => { // pressed by a machine, but not a brick: its sides belly out and its edges are worn
     if (baleGeo) return baleGeo; const g = new THREE.BoxGeometry(BALE.w - 1.5, BALE.h - 0.8, BALE.d - 1.5, 6, 3, 4), P = g.attributes.position, half = [BALE.w / 2, BALE.h / 2, BALE.d / 2], r = stream(2), seen = new Map();
