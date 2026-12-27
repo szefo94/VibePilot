@@ -15,6 +15,7 @@ import './career/career.js'; // the pilot career (src/career)
 import './audio/mixer.js'; // the first press on the page opens the sound
 import './ui/mapPicker.js'; // the start menu's map chooser
 import './ui/startFlow.js'; // the start menu's steps: map → mode → fly
+import { placeOf } from './toybox/catalog.js';
 import { runMenuPad } from './ui/menuInput.js';
 import './ui/promptHints.js'; // hints and button names that follow the input in use
 import './ui/touchScreen.js';
@@ -22,6 +23,7 @@ import './ui/kidsSwitch.js';
 import './ui/offline.js'; // a copy of the game for playing without a network
 import './ui/phoneGuard.js'; // phone hardening: rotate prompt, back guard, edge guard, low-power notice
 
+const params = new URLSearchParams(location.search);
 function ready() {
     performance.mark('vibepilot-menu');
     runHooks('menuReady');
@@ -35,5 +37,7 @@ if (window.__vpGameNow) { // (index.html)
 } else {
     holdMenu();
     runMenuPad();
+    const { skin } = placeOf(params.get('toybox'));
+    if (skin) import('./toybox/skins/index.js').then(({ wear }) => wear(skin), () => {}); // the menu of a place with a look of its own
     requestAnimationFrame(() => requestAnimationFrame(ready));
 }

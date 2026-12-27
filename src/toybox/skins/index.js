@@ -1,9 +1,10 @@
 /**
  * The high fantasy maps' own menus and flight display, over the same page and the same controls: carved frames, leaves, stone
- * buttons, the weapons as pictures. A place asks for one with `skin: '<name>'` beside its `craft` (toybox/rooms/*.js); only then does
- * toybox/index.js load this file. Everything a skin changes hangs on body.skin (skins.css), so no other map can be touched by it.
+ * buttons, the weapons as pictures. A place asks for one with `skin: '<name>'` (toybox/catalog.js); only then is this
+ * file loaded, by the start menu (src/boot.js) or by toybox/index.js: nothing here may import a part of the game. Everything a skin changes hangs on body.skin (skins.css), so no other map can be touched by it.
  *
- *   wear(name)   put a look on, for as long as the page lives
+ *   wear(name)   put a look on the menus, for as long as the page lives
+ *   wearInFlight(name)   and on the display, once that is there
  *   LOOKS        ashen   iron, thorns and withered leaves: the wicked, at Whitebell
  *                grove   living branches and moonstones: the defenders of the World Tree
  *                as art.js draws them, and here also `radar` (r,g,b of its lines), `mount` (whose health the bar shows) and `icons` by weapon
@@ -12,7 +13,6 @@ import { onLanguage, tr } from '../../core/i18n.js';
 import { TARGET_FPS } from '../../config.js';
 import { onHook } from '../../game/hooks.js';
 import { state } from '../../state.js';
-import { setRadarInk } from '../../ui/minimap.js';
 import { draw, icon } from './art.js';
 
 export const LOOKS = Object.freeze({
@@ -81,20 +81,21 @@ export function wear(name) {
         const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = href; document.head.append(css);
     }
     document.body.classList.add('skin', `skin-${name}`);
-    setRadarInk(look.radar);
     for (const menu of document.querySelectorAll('.menu-screen')) panelled(menu, document.getElementById('start-title'));
     // The results, the hangar and the feedback window are made when they are asked for
     new MutationObserver(changes => { for (const c of changes) for (const n of c.addedNodes) if (n.classList?.contains('menu-screen')) panelled(n); }).observe(document.body, { childList: true });
-    tiles(look);
-    // The boss's bar hangs on the mission strip, however many lines that has, and on a phone the talking heads come below both
-    for (const [part, id] of [['strip', 'toybox-hud'], ['boss', 'boss-frame']]) {
-        const el = document.getElementById(id);
-        new ResizeObserver(() => { if (el.offsetHeight) root.style.setProperty(`--sk-${part}`, `${el.offsetHeight}px`); }).observe(el);
-    }
     // The pictures, one at a time: the page goes on loading between them
     (async () => {
         for (const [weapon, kind] of Object.entries(look.icons)) await show(weapon, icon(kind));
         for (const [part, canvas] of draw(look)) await show(part, canvas);
         document.body.classList.add('skin-drawn');
     })();
+}
+export function wearInFlight(name) {
+    tiles(LOOKS[name]);
+    // The boss's bar hangs on the mission strip, however many lines that has, and on a phone the talking heads come below both
+    for (const [part, id] of [['strip', 'toybox-hud'], ['boss', 'boss-frame']]) {
+        const el = document.getElementById(id);
+        new ResizeObserver(() => { if (el.offsetHeight) root.style.setProperty(`--sk-${part}`, `${el.offsetHeight}px`); }).observe(el);
+    }
 }

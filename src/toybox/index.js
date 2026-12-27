@@ -23,7 +23,7 @@
  *
  *   places.js  the maps, rooms.js  maps in a file of their own · scenery.js  how they look · stages.js  what there is to do
  *   toys.js, bosses.js, phases.js  who fights · waiting.js  the boss before his stage · triggers.js  what is switched on or carried · models.js  their meshes
- *   skins/  another look for the menus and the display, for a room with `skin` · score.js  the stars · hud.js · catalog.js  the menu's side and the saved results
+ *   skins/  another look for the menus and the display, for a place with `skin` (catalog.js) · score.js  the stars · hud.js · catalog.js  the menu's side and the saved results
  */
 import { _playCollectCyan, _playKillConfirm, playDown, playRebirth } from '../audio.js';
 import { TARGET_FPS } from '../config.js';
@@ -52,6 +52,7 @@ import { plane } from '../player/plane.js';
 import { board, vehicle } from '../player/vehicle.js';
 import { VEHICLES } from '../player/vehicles/index.js';
 import { hideMapPicker } from '../ui/mapPicker.js';
+import { setRadarInk } from '../ui/minimap.js';
 import { captureBaseline, enterRoom, snapshotWorld } from '../world/bedroom/index.js';
 import { solidWorld } from '../world/solidWorld.js';
 import { byLevel } from './briefs.js';
@@ -82,7 +83,7 @@ const CYAN = [0.4, 0.85, 1];
 setRules({ enemies: false, roamingFighters: false, interceptors: false, ace: false, bosses: false, mission: false, respawn: true, levels: false });
 captureBaseline();
 hideMapPicker(); // the place is the map
-if (ROOM.skin) (await import('./skins/index.js')).wear(ROOM.skin); // menus and display of its own
+if (PLACE.skin) { const { LOOKS, wear, wearInFlight } = await import('./skins/index.js'); wear(PLACE.skin); wearInFlight(PLACE.skin); setRadarInk(LOOKS[PLACE.skin].radar); } // menus and display of its own
 // Three weapons are plenty here: no flares, no napalm (an ammo of 0 with nothing to reload)
 for (const k of ['flare', 'napalm']) { state[`${k}MaxAmmo`] = 0; state[`${k}Ammo`] = 0; }
 
