@@ -78,7 +78,14 @@ export const CHAPTERS = Object.freeze({
         intro: [['grandpa', 'calm', '"Music box, for Helena. Spring, cylinder, comb of seven teeth, key. And the little dancer." That is my writing. Look after it.'], ['teddy', 'calm', 'He is on the road, and home on Christmas Eve. By then it has to play, pilot.']],
         before: { boss: [['driller', 'angry', 'Finest steel I ever held! Sings when it turns! And as long as it sings, I do not nod off!']] },
         outro: [['driller', 'sad', 'Pull the plug. Please. My ears are ringing.'], ['teddy', 'glad', 'Tooth two: D! And there is flour on the floor, with small round dots in it. The tips of one shoe. Always one.']],
-        clues: { kitchen: 'One chimney, two stoves. It smells of soup in here, and nobody is cooking', barn: 'Under the shelves there is straw. Now who carries straw into a workshop?' },
+        clues: { kitchen: 'One chimney, two stoves. It smells of soup in here, and nobody is cooking', barn: 'Under the shelves there is straw. Now who carries straw into a workshop?', desert: 'Sand is running out of the wall at the bottom, and behind it something hums like a fan' },
+    },
+    desert: {
+        why: { march: 'Four wind-up tanks set out to look for the tune, and nobody told them the way back. Light the lamp posts one after the other, and shoot whoever waits between them with [fire].', well: 'Nobody here has slept, and everybody is thirsty. Then people quarrel over a well. Keep them away from it with [fire] until they have had enough.', raid: 'At last somebody who sleeps, and we have to wake them. I am sorry, truly. Without fuel they will go home to bed. Shoot all four stacks of barrels with [fire].', boss: 'With ears like that one hears every clock in the house. He only wants it to be quiet. Shoot at his ears with [fire], and do not stay where you fired.' },
+        intro: [['teddy', 'worried', 'Grandpa\'s sand tray. He tried out his tanks here. I do not remember any wind, though.']],
+        before: { boss: [['fennec', 'angry', 'WHO is ticking there? Since the tune broke off I hear every clock in this house! I turned the fan on so that I hear NOTHING!']] },
+        outro: [['fennec', 'calm', 'It is quiet. Is it really quiet? Then I shall fold my ears and lie down. Leave the fan off, please.'], ['teddy', 'sad', 'So that is where the storm came from. Somebody only wanted not to hear anything. I know that well.']],
+        clues: { kitchen: 'The sand is dry, but over there it smells of soup. The four tanks have already set off' },
     },
     barn: {
         draw: ['hens'],

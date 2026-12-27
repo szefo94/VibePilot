@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Toybox: The desert in a sandstorm
+- **A new place** (`?toybox=desert`, `src/toybox/rooms/desert*.js`), the third for the wind-up tank: four toy tanks go north through a valley of sand in which nobody sees farther than a few lengths. Three of them are friends, Cap, Thimble and Screw, who keep formation, shoot, and talk over the radio. One whose spring has run down is wound up again by driving up to it.
+- **You see lamps before you see tanks:** green ones are friends, red ones are not, and a muzzle glows before it fires. The radar and the snapping sight reach no farther than the eye (`field.sight` in `src/player/vehicles/tank.js`; other places are as they were).
+- **The march:** from lamp post to lamp post, through three ambushes. **The well:** five waves, each announced by a flare over the side it comes from, the last from two sides. The well can be lost, and only that stage starts again. **The raid:** four stacks of barrels among sleeping guards and two searchlights. The first shot, or the light, wakes them all and brings the friends.
+- **The Fennec**, a command tank with the ears of a desert fox, in three phases: he fires at the place a shot was heard from; deaf, he turns the wind up, and one goes from rock to rock to the switch; then the storm settles, there is a workshop round the desert, and his engine is at the back.
+- In the story it is a side place under the workshop's shelves, on the way to the kitchen. A song of its own (`src/audio/sandstormSong.js`), Polish texts in `src/lang/plDesert.js`, short ones for children, and the co-pilot knows the way (`src/toybox/hints/desert.js`). `npm run test:toybox-desert`.
+
 ### A cone over the goal
 - **What you are to go for has a cone over it** (`src/effects/targetCone.js`): bright yellow, see-through, point down, rising and sinking. On every Toybox map it stands over the same goal as the small pointer, on the Islands over the objective (a base, or the quest's target). It stays readable from far away, shines faintly through walls and furniture, and fades when you are right beside it. With reduced motion it stands still.
 

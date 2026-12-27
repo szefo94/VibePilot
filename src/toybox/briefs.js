@@ -13,7 +13,7 @@ import { PLACES } from './catalog.js';
  * How hard a place is to understand and to fly for a child of about eight: 1 easy, 2 in between, 3 hard (many rules at once, driving
  * backwards, or it can be lost). An estimate from reading and flying them all, not yet tried with children: correct it freely.
  */
-const EASY = ['room', 'playground', 'gamer', 'classroom', 'stream'], HARD = ['sandbox', 'pastry', 'garden', 'rug', 'railway', 'snow', 'pond', 'scrap', 'birthday', 'fossil', 'barn', 'deep', 'cafe', 'belfry', 'whitebell', 'raid'];
+const EASY = ['room', 'playground', 'gamer', 'classroom', 'stream'], HARD = ['sandbox', 'pastry', 'garden', 'rug', 'railway', 'snow', 'pond', 'scrap', 'birthday', 'fossil', 'barn', 'desert', 'deep', 'cafe', 'belfry', 'whitebell', 'raid'];
 export const levelOf = id => (EASY.includes(id) ? 1 : HARD.includes(id) ? 3 : 2);
 /** The places from the easiest on, otherwise in their order. */
 export const byLevel = () => [1, 2, 3].flatMap(n => PLACES.filter(p => levelOf(p.id) === n));
@@ -43,6 +43,7 @@ export const BRIEFS = Object.freeze({
     blocks: { rides: ['wrecker'], foe: 'The Scraper, who must not sleep because somebody might be taller', about: 'A whole town of building blocks has to go back into its chest before Monday. No guns, only a wrecking crane with a steel ball: walls break, storeys give way, towers topple onto their neighbours.' },
     fossil: { rides: ['excavator'], foe: 'Three ant lions in their funnels, then the Gypsosaur, all summer in plaster', about: 'A dig-out-a-dinosaur kit, forgotten in the garden all summer, and no guns: only an excavator. Every hole and every heap stays, and is good for something later on.' },
     barn: { rides: ['tank'], foe: 'Scarecrows and crows, then the Bison, a combine harvester', about: 'Roll bales through a straw maze, bring the grain in, and lure the combine out with it.' },
+    desert: { rides: ['tank'], foe: 'Enemy tanks in the dust, then the Fennec, a command tank with big ears', about: 'Lead three friendly tanks through a sandstorm: hold a well, raid a fuel dump, and find out where the storm comes from.' },
     lake: { rides: ['sub', 'boat', 'jet'], foe: 'Crayfish and paper boats, then the Wobbler, a fishing lure', about: 'One lake, three ways across it: dive for the parts of a seaplane, tow it out, and take off.' },
     deep: { rides: ['sub'], foe: 'A moray made of a sock, then Madame Lantern or Professor Glove', about: 'A slow, dark dive by sonar: find lost toys by ear and bring them to the diving bell.' },
     stream: { rides: ['boat'], foe: 'Beaver apprentices, then the Master Beaver on his dam', about: 'Ride the current after the storm with frogs and ducklings on board, up to a dam without a permit.' },

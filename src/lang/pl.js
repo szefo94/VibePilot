@@ -3,6 +3,7 @@
  * A text missing from it shows in English; tests/i18n.mjs lists the missing ones.
  */
 import { BARN } from './plBarn.js';
+import { DESERT } from './plDesert.js';
 import { BRIEF } from './plBriefs.js';
 import { CHRISTMAS } from './plChristmas.js';
 import { FIELD } from './plField.js';
@@ -40,4 +41,4 @@ import { STREAM } from './plStream.js';
 import { WATER } from './plWater.js';
 import { WHITEBELL } from './plWhitebell.js';
 
-export const PL = Object.freeze({ ...NAMES, ...STORY, ...TOYBOX, ...SPACE, ...TOYBOX_POOL, ...WATER, ...STREAM, ...CHRISTMAS, ...BELFRY, ...CAFE, ...FAIR, ...RUG, ...BARN, ...FIELD, ...RAILWAY, ...SNOW, ...FOSSIL, ...CAMP, ...SCRAP, ...YARD, ...PASTRY, ...POND, ...BLOCKS, ...BIRTHDAY, ...SANDBOX, ...TOYSHOP, ...AQUARIUM, ...WHITEBELL, ...RAID, ...TALE, ...GAME, ...MENUS, ...BRIEF, ...FLIGHT, ...COPILOT, ...FEEDBACK, ...KEYS });
+export const PL = Object.freeze({ ...NAMES, ...STORY, ...TOYBOX, ...SPACE, ...TOYBOX_POOL, ...WATER, ...STREAM, ...CHRISTMAS, ...BELFRY, ...CAFE, ...FAIR, ...RUG, ...BARN, ...DESERT, ...FIELD, ...RAILWAY, ...SNOW, ...FOSSIL, ...CAMP, ...SCRAP, ...YARD, ...PASTRY, ...POND, ...BLOCKS, ...BIRTHDAY, ...SANDBOX, ...TOYSHOP, ...AQUARIUM, ...WHITEBELL, ...RAID, ...TALE, ...GAME, ...MENUS, ...BRIEF, ...FLIGHT, ...COPILOT, ...FEEDBACK, ...KEYS });

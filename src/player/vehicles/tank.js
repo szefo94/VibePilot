@@ -7,7 +7,8 @@
  *   bomb      a mine behind the tank; whoever drives over it finds out
  *   flares    the spring: a leap ahead that jumps gaps and rams what is in the way
  *
- *   field     what the place tells the tank: { floorAt(x, z, y), grip(x, z), onBlast(at, r), onRam(t), onBounce(b) }, all optional
+ *   field     what the place tells the tank: { floorAt(x, z, y), grip(x, z), onBlast(at, r), onRam(t), onBounce(b), sight }, all optional;
+ *             sight: how far the turret finds targets by itself (a sandstorm)
  *   struck(group)   the way the shell flew that hits this unit just now, or null when it is hit by something else: armour asks
  *   blast(at, r, damage, weapon)   an explosion of the tank's kind, for whoever needs one
  *                blastAt is where one is going off, while it deals its damage
@@ -101,7 +102,7 @@ function steerTurret(input, dt) {
         still = knock = 0; aimYaw = wrap(aimYaw - mx); reach = clamp(reach * Math.exp(my * 1.6), MORTAR.near, MORTAR.far);
     } else if (input.fire && still <= ALONE) still = 0; else if (input.forward || still > ALONE) still += dt;
     const alone = still > ALONE;
-    if ((look -= dt) <= 0) { look = 8; _o.copy(plane.position).y += 8; locked = targetNear(_o, alone ? t.heading : aimYaw, alone ? 1.1 : 0.1, 620); }
+    if ((look -= dt) <= 0) { look = 8; _o.copy(plane.position).y += 8; locked = targetNear(_o, alone ? t.heading : aimYaw, alone ? 1.1 : 0.1, field.sight ?? 620); }
     if (alone) {
         const g = locked?.group.position, want = g ? Math.atan2(g.x - t.x, g.z - t.z) : t.heading;
         aimYaw = wrap(aimYaw + clamp(wrap(want - aimYaw), -0.045 * dt, 0.045 * dt));
