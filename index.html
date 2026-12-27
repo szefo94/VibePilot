@@ -84,6 +84,7 @@
     <link rel="modulepreload" href="src/audio/director.js">
     <link rel="modulepreload" href="src/game/chatter.js">
     <link rel="modulepreload" href="src/career/career.js">
+    <link rel="modulepreload" href="src/ui/offline.js">
     <link rel="modulepreload" href="src/ui/phoneGuard.js">
     <link rel="modulepreload" href="src/ui/firstFlightHint.js">
     <link rel="modulepreload" href="three.module.min.js">
@@ -476,6 +477,8 @@
             <p data-controls-list="gamepad"><b>Gamepad</b> (Arcade layout): left stick pitch/roll · right stick yaw/throttle · RT gun · LT missiles · LB flares · RB bombs · bottom button napalm · left button laser · top button day/night · D-pad ↕ camera distance, ↔ radar range · Start pause — the old Classic layout and per-controller tuning are in Settings → Controls → Gamepad</p>
         </details>
         <p class="menu-hint"><span data-prompts="start">Enter to fly · arrows to choose</span></p>
+        <!-- How far the copy for playing without a network is (ui/offline.js) -->
+        <p class="offline-note" data-offline="menu" aria-live="off" hidden></p>
     </div>
 
     <!-- Settings (persisted) -->
@@ -513,6 +516,7 @@
                     <option value="night">Night</option>
                 </select>
             </label>
+            <p class="menu-hint" data-offline="settings" hidden></p>
         </details>
         <details class="settings-group" id="settings-display">
             <summary>Display</summary>

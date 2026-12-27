@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Playing offline
+- **Opened once with a network, the published game plays without one:** the Islands, every Toybox place and the story. Only the online rooms need a network. A service worker (`sw.js`) keeps one whole copy in the browser, about 3 MB to download; a line in the start menu and in Settings → Game says how far it is.
+- **The newest game still wins.** Each opening asks the network which version is out: a merge is seen at the first opening, and the copy follows in the background. One page never mixes two versions, and a download broken off never replaces a whole copy.
+- While the version is the same, the files come from the copy, so a mission no longer downloads anything.
+- `offline-files.json` lists the files; `npm run preload` writes it, `npm run check` fails while it is stale. `npm run test:offline`.
+
 ### Toybox: Sandbox Storm, a desert in a sandstorm
 - **A new place** (`?toybox=desert`, `src/toybox/rooms/desert*.js`), the third for the wind-up tank: four toy tanks go north through a valley of sand in which nobody sees farther than a few lengths. Three of them are friends, Cap, Thimble and Screw, who keep formation, shoot, and talk over the radio. One whose spring has run down is wound up again by driving up to it.
 - **You see lamps before you see tanks:** green ones are friends, red ones are not, and a muzzle glows before it fires. The radar and the snapping sight reach no farther than the eye (`field.sight` in `src/player/vehicles/tank.js`; other places are as they were). Nor does the snapping aim on a phone.

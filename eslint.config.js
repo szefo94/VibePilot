@@ -82,6 +82,10 @@ export default [
         },
     },
     {
+        files: ['sw.js'], // the service worker (playing offline)
+        languageOptions: { ecmaVersion: 2022, sourceType: 'script', globals: globals.serviceworker },
+    },
+    {
         files: ['scripts/**/*.mjs', 'tests/**/*.mjs', 'server/**/*.mjs', 'eslint.config.js'],
         languageOptions: {
             ecmaVersion: 2022,
