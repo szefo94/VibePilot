@@ -9,6 +9,10 @@
 - **The Fennec**, a command tank with the ears of a desert fox, in three phases: he fires at the place a shot was heard from; deaf, he turns the wind up, and one goes from rock to rock to the switch; then the storm settles, there is a workshop round the desert, and his engine is at the back.
 - In the story it is a side place under the workshop's shelves, on the way to the kitchen. A song of its own (`src/audio/sandstormSong.js`), Polish texts in `src/lang/plDesert.js`, short ones for children, and the co-pilot knows the way (`src/toybox/hints/desert.js`). `npm run test:toybox-desert`.
 
+### The helicopter: a closed hull, a cabin and a pilot
+- **From behind one looked at the inside of the hull**: its faces and the canopy's were wound the wrong way round. It is a closed skin of painted panels now (`src/player/vehicles/heliModel.js`), with see-through windows.
+- Behind the glass there is a lined cabin with seats, dials and a stick, and a pilot in an orange suit. Size, collisions and handling are as they were.
+
 ### A cone over the goal
 - **What you are to go for has a cone over it** (`src/effects/targetCone.js`): bright yellow, see-through, point down, rising and sinking. On every Toybox map it stands over the same goal as the small pointer, on the Islands over the objective (a base, or the quest's target). It stays readable from far away, shines faintly through walls and furniture, and fades when you are right beside it. With reduced motion it stands still.
 
