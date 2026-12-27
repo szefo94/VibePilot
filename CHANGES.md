@@ -18,6 +18,7 @@
 - **The map preview** on the Islands tab has a button, "Show map". A map chosen in the menu (◀ ▶, a new one, a typed seed) shows itself.
 - The same seed is still the same map, however long the menu was open: the seeded numbers wait too (`holdSeed` in `src/core/offSeed.js`).
 - A page already in the air (`?autostart`) and multiplayer pages build at once, as before.
+- **"Replay this map" gives the same map** after a flight begun from the menu. A page in the air makes a few objects in its first frame, and they took numbers meant for the map; now those wait on every page. A seed opened with `?autostart` is now the map the menu shows for it.
 
 ### The gryphon rider has in his hands what he uses
 - **Crossbow, hammer or barrel:** the rider holds the weapon that was used last: the crossbow at his shoulder, a hammer held up at his side, a barrel over his head. With no hammers or barrels left he goes back to the crossbow. All three are larger and held clear of his back, where the player looks from.
