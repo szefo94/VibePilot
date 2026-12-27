@@ -40,6 +40,7 @@
   "src/audio/railwaySong.js",
   "src/audio/rugSongs.js",
   "src/audio/samples.js",
+  "src/audio/sandWindSong.js",
   "src/audio/sandstormSong.js",
   "src/audio/score.js",
   "src/audio/scrapSong.js",
