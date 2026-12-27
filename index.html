@@ -85,6 +85,7 @@
     <link rel="modulepreload" href="src/game/chatter.js">
     <link rel="modulepreload" href="src/career/career.js">
     <link rel="modulepreload" href="src/ui/offline.js">
+    <link rel="modulepreload" href="src/ui/pictureGuard.js">
     <link rel="modulepreload" href="src/ui/phoneGuard.js">
     <link rel="modulepreload" href="src/ui/firstFlightHint.js">
     <link rel="modulepreload" href="three.module.min.js">
@@ -641,6 +642,8 @@
 
     <!-- ?seed=N makes Math.random deterministic (debug/profiling); no-op otherwise -->
     <script src="src/debug/seed-random.js"></script>
+    <!-- If the game does not come up: load it once more, then say so -->
+    <script src="src/core/startGuard.js"></script>
     <!-- External library for 3D graphics -->
     <!-- Game logic (native ES modules; serve over HTTP, file:// will not load modules) -->
     <script type="module" src="src/main.js"></script>

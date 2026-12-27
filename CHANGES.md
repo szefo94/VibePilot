@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### No more black, dead page
+- **"Fly it again" could stop for good.** The page first steps back off a history entry of its own; when the browser answered that late (about half a second), the step called the new page off, and every further press was ignored (`offBackGuard` in `src/game/session.js`). The same way is used by Restart, Next, Main menu and a change of map.
+- **A game that does not come up says so.** One file that did not arrive used to leave a dark page with a dead display and no word, also after "Fly it again". Now the page loads itself once more, and if that does not help, a panel with a button does (`src/core/startGuard.js`). The same panel offers itself when loading takes over 15 seconds.
+- **A picture taken away by the graphics card** pauses the flight. If it does not come back within two seconds, a panel offers to load the game again (`src/ui/pictureGuard.js`).
+- A page that is left gives its graphics memory back at once instead of when the browser gets round to it. `npm run test:start`.
+
 ### Playing offline
 - **Opened once with a network, the published game plays without one:** the Islands, every Toybox place and the story. Only the online rooms need a network. A service worker (`sw.js`) keeps one whole copy in the browser, about 3 MB to download; a line in the start menu and in Settings → Game says how far it is.
 - **The newest game still wins.** Each opening asks the network which version is out: a merge is seen at the first opening, and the copy follows in the background. One page never mixes two versions, and a download broken off never replaces a whole copy.

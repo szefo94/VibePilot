@@ -160,6 +160,7 @@ export function onRespawnHere() {
  * sortie would add another old game page to swipe back into; so step back off it first, then replace.
  */
 let steppingOff = false;
+const STEP_MS = 2500, STILL_HERE_MS = 5000;
 /** Is a page replace on its way (offBackGuard stepping off the guard entry)? ui/phoneGuard.js must not read that popstate as the player's back. */
 export const leavingPage = () => steppingOff;
 export function offBackGuard(go) {
@@ -168,15 +169,19 @@ export function offBackGuard(go) {
     try { onGuard = !!history.state?.vpFlight; } catch { /* no history access: just go */ }
     if (!onGuard) { go(); return; }
     steppingOff = true;
-    let gone = false;
-    const once = () => { if (!gone) { gone = true; go(); } };
-    window.addEventListener('popstate', once, { once: true });
-    setTimeout(once, 500); // the step back takes a few ms; if it never arrives, go anyway
+    // The step back takes a few ms. A busy browser may answer late, though, and a step and a new page under way at the same time
+    // can call each other off: so go when the step arrives, however late, and go again as long as this page is still here
+    let timer = 0, wait = STILL_HERE_MS;
+    const goOn = () => { timer = setTimeout(goOn, wait); wait = Math.min(wait * 2, 40000); go(); }; // (rarer and rarer: going again starts a slow network's answer anew)
+    const arrived = () => { clearTimeout(timer); wait = STILL_HERE_MS; goOn(); };
+    timer = setTimeout(arrived, STEP_MS); // it never arrives: go anyway
+    window.addEventListener('popstate', arrived);
+    window.addEventListener('pageshow', () => { clearTimeout(timer); window.removeEventListener('popstate', arrived); steppingOff = false; }, { once: true }); // shown again by the back button
     try {
         history.replaceState(null, ''); // the entry left ahead is no guard any more
         history.back();
     } catch {
-        once();
+        arrived();
     }
 }
 

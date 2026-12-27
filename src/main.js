@@ -64,6 +64,7 @@ import './audio/director.js'; // music, the place's own sound, fanfares and warn
 import './game/chatter.js'; // radio small talk in single-player (hooks only)
 import './career/career.js'; // the pilot career (src/career): hooks only, no three.js at load
 import './ui/offline.js'; // a copy of the game for playing without a network (hooks only)
+import './ui/pictureGuard.js'; // the graphics context: lost, or given back on leaving
 import './ui/phoneGuard.js'; // phone hardening: back guard, edge guard, low-power notice (no three.js at load)
 import './ui/firstFlightHint.js'; // one-time controls hint for the input in use
 // Multiplayer: the only core edit; everything else registers via game/hooks.js. Imported only with ?mp, so
@@ -100,6 +101,7 @@ holdWorld(); // from here to the build nothing may draw from the map's numbers: 
 requestAnimationFrame(() => requestAnimationFrame(() => {
     setWorld(buildWorld, WAITS);
     runHooks('menuReady');
+    window.__vpUp?.(); // core/startGuard.js: the page is up
     perf.record('startup.menuAt', performance.now()); // the menu can be used, the Hangar too
 }));
 scene.matrixWorldAutoUpdate = false; // drawScene does it, before the instanced copies are placed
