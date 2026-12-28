@@ -15,6 +15,13 @@
 - **Islands:** every map (seed) keeps a best score of its own, one for Conquest and one for the Plot, for the 200 maps flown last (`src/game/islandBests.js`). It shows in the brief, on the game-over screen and beside the score in flight (with the score switched on in Settings). The old best score lives on as the best of all maps.
 - **Back to a good map:** the map chooser has buttons for the three maps with the highest scores.
 
+### The Garage: looks for everything that is flown or driven
+- **The Hangar's first page is now a garage** with the jet and all 23 vehicles of the Toybox, each on a turntable. It opens at the machine of the mission chosen in the menu (`src/ui/garage.js`).
+- **Every machine takes a paint, a decal and an extra of its own:** a cat on the tank, a duck on the submarine, a snowman on the plough, three for each (`src/career/garage.js`, models in `src/player/props.js`, put on by `src/player/dress.js`). Four paints (Mint, Bubblegum, Tangerine, Tin Soldier) and three decals (Paw, Heart, Smile) are new.
+- **The Toybox opens looks as the Islands do:** a paint, decal, title or trail opens by rank or by Toybox stars, five for a rank. Extras are earned in the machine that wears them.
+- Looks only: nothing changes how a machine fights. The career record has a new section, `garage`; the export code carries it.
+- Test: `npm run test:garage`.
+
 ### Remarks from playing the story
 - **Barn: the hatches in the granary's roof can be seen and hit.** Near them the camera rises over the eaves, the mortar's ring catches on a hatch and turns green, and the bomb goes off on the roof instead of under it. A turret that aims by itself (left alone, on a phone, with the co-pilot) goes for a hatch while there is a round in the mortar, and for the weathercock while it is loaded. A unit marked `lobOnly` gets all this (`src/player/vehicles/tank.js`).
 - **The cymbal monkey winds himself up.** Without his key he leaps across the attic bedroom to the toy drum, takes the sticks that have lain on it from the start, and every beat goes from the drum into him. Burst the drum and he drops them. It used to mend him from the other side of the room, with nobody playing it.

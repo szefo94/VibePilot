@@ -121,7 +121,7 @@ export function wyvern() {
     let t = 0, wind = 0, puff = 2, look = 0, rise = 0, swing = 0, nod = 0, was = 0;
     const neck = [m.neck0, m.neck1, m.neck2], tail = [m.tail0, m.tail1, m.tail2, m.barb], _tip = new THREE.Vector3();
     return {
-        group, materials: [skin], ...stores, bomb: boulder, cry: { name: 'SHRIEK', text: 'Shriek: whoever is near loses his nerve', short: 'shriek', max: 2, reload: 720 }, nozzles: null, tips, guns,
+        id: 'wyvern', group, materials: [skin], ...stores, bomb: boulder, cry: { name: 'SHRIEK', text: 'Shriek: whoever is near loses his nerve', short: 'shriek', max: 2, reload: 720 }, nozzles: null, tips, guns,
         shot: { style: { color: ACID, width: 0.78, length: 2.4 }, light: 0xb6ff3c, sound: 'acid', leaves(p, d, speed) { for (let i = many(2); i > 0; i--) emit(SPARK, p.x, p.y, p.z, { vx: d.x * (speed * 60 + 26) + fxRange(-6, 6), vy: d.y * (speed * 60 + 26) + fxRange(-6, 4), vz: d.z * (speed * 60 + 26) + fxRange(-6, 6), g: 40, life: 0.4, s0: 0.3, s1: 0.1, color: ACID, glow: 0.7 }); } },
         names: { gun: 'ACID', missile: 'SPEAR', bomb: 'BOULDER' }, does: { gun: 'Acid: spits where you look', missile: 'Spear: finds its target by itself', bomb: 'Boulder: falls on what is below you' }, sounds: { missile() { me.throwing = 1; playBeast('hurl'); }, bomb() { me.heave = 1; playBeast('heave'); } }, hits: { gun: acidHit, missile: spearHit, bomb: rockHit },
         thrown: { trail(p) { emit(GLOW, p.x, p.y, p.z, { life: 0.22, s0: 1.3, s1: 0.3, color: GHOSTLY, a: 0.5, glow: 1 }); } }, flight: {}, debris: [SKIN, BACK, WEB, RAG, CLAW, BELLY], engine: { turbine: 0, roar: 0, wind: 1.7 },

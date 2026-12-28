@@ -7,6 +7,7 @@
  *   countKill · countDeath · countMedal · recordMatch · recordRun · noteRun · tallyDowned   stats inputs
  *     (recordRun: a co-op wave run — the match counters, a mission for a won run, the best grade per run length)
  *   nemesis() · careerPilot() · setCosmetics(c)   the most-downed-by callsign, the public look, the Hangar choice
+ *   careerStars() · setLook(machine, look)   the Toybox stars that open looks, and the Hangar's choice for one machine (garage.js)
  *   setCareerControls(patch)               control choices (src/controls/controls.js is the store the game reads)
  *   setCareerMode('sp' | 'mp-match' | 'mp-free')  sp: XP 1:1 · mp-free: XP × MP_BONUS · mp-match: the server pays
  *   flush() · scheduleFlush() · requestPersist() · onCareerChange(fn) · careerReadOnly()
@@ -20,6 +21,7 @@ import { state } from '../state.js';
 import { onHook } from '../game/hooks.js';
 import { onXp } from '../game/xpFeed.js';
 import { showNotification } from '../ui/notifications.js';
+import { totalStars } from '../toybox/catalog.js';
 import { MEDALS, MP_BONUS, RANKS, cleanCosmetics, cleanPilot, rankForXp, rankInfo } from './catalog.js';
 import { mergeControls } from '../controls/schema.js';
 import { CAREER_KEY, KILL_KINDS, NEWER_NOTICE, WEAPON_KEYS, addRunToDelta, applyDelta, cleanCallsign, decodeCode, exportCode, flushDelta, loadRecord, preImportRecord, replaceRecord, restorePreImport, writePrimary } from './save.js';
@@ -30,7 +32,7 @@ const FLUSH_EVERY_S = 60, SCHEDULE_MS = 1000, MAX_FRAME_S = 0.25; // a frame aft
 const newDelta = () => ({
     xp: 0, bestScore: 0,
     stats: { flownS: 0, sorties: 0, missions: 0, aces: 0, deaths: 0, kills: {}, weapons: {}, matches: {}, medals: {}, coop: [] }, // coop: finished runs, one a run length (save.js addRunToDelta)
-    tally: {}, cosmetics: null, controls: null, seen: null,
+    tally: {}, cosmetics: null, controls: null, garage: null, seen: null,
 });
 
 const loaded = loadRecord();
@@ -132,15 +134,29 @@ export function nemesis() {
     const top = Object.entries(careerView().nemesis.tally)[0]; // sanitize sorts by n, then most recent
     return top ? { callsign: top[0], ...top[1] } : null;
 }
-/** The pilot's public look: { rank, paint, decal, title, trail }. */
+/** The pilot's public look: { rank, paint, decal, title, trail, stars? }. */
 export function careerPilot() {
     const view = careerView();
-    return cleanPilot({ rank: rankForXp(view.xp), ...view.cosmetics });
+    return cleanPilot({ rank: rankForXp(view.xp), ...view.cosmetics, stars: view.garage.stars });
+}
+const looks = () => (pending.garage ??= { stars: 0, looks: {} });
+/** All stars of the Toybox: this browser's results, or more where an imported pilot brought them. The record learns of them here. */
+export function careerStars() {
+    const now = totalStars(), had = careerView().garage.stars;
+    if (now > had) looks().stars = now;
+    return Math.max(now, had);
+}
+/** The Hangar's choice for a machine of career/garage.js: { paint, decal, extra }, what is left out as the factory's. */
+export function setLook(id, look) {
+    careerStars();
+    looks().looks[id] = { ...look };
+    emit();
+    scheduleFlush();
 }
 /** The Hangar choice; locked or unknown ids fall back to the defaults. */
 export function setCosmetics(c) {
-    const view = careerView();
-    pending.cosmetics = cleanCosmetics({ ...view.cosmetics, ...(c && typeof c === 'object' ? c : {}) }, rankForXp(view.xp));
+    const stars = careerStars(), view = careerView();
+    pending.cosmetics = cleanCosmetics({ ...view.cosmetics, ...(c && typeof c === 'object' ? c : {}) }, rankForXp(view.xp), stars);
     emit();
     scheduleFlush();
 }

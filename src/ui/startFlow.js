@@ -144,6 +144,7 @@ function renderPick() {
 function renderBrief() {
     if (locked) return;
     const e = shown(), stars = $('.start-brief .place-stars');
+    menu.dataset.ride = e.rides[0] ?? 'jet'; // the Hangar opens at it (ui/hangar.js)
     $('.brief-icon').textContent = e.icon ?? '';
     $('.brief-name').textContent = e.id === 'tale' ? tr(e.tag) : tr(e.name);
     stars.hidden = !e.stars;

@@ -51,7 +51,7 @@ export function tinRocket() {
     const crackers = rack([[1.9, -0.72, -0.6], [2.7, -0.72, -1.1], [3.5, -0.72, -1.6]], [RED, 0x2f9e4a, BLUE].map(cracker), skin, group);
     let t = 0, roll = 0, pitch = 0, yaw = 0, wound = 0;
     return {
-        group, materials: [skin], ...crackers, tips: [5.4, -0.3, -2.1], guns: [[1.3, -0.1, 3.35], [-1.3, -0.1, 3.35]],
+        id: 'rocket', group, materials: [skin], ...crackers, tips: [5.4, -0.3, -2.1], guns: [[1.3, -0.1, 3.35], [-1.3, -0.1, 3.35]],
         nozzles: { at: NOZZLE.map(([x, y]) => [x, y, -4.5]), cones: [[0.42, 0xffa030], [0.24, 0xfff0b0]] },
         shot: { style: { color: [1, 0.8, 0.3], width: 0.42, length: 5 }, light: 0xffe08a, sound: 'cork' }, debris: [RED, CREAM, BLUE, YELLOW, STEEL, BRASS], engine: { turbine: 0.25, roar: 0.8, rate: 1.5 },
         step(dt, s, f) {

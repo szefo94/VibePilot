@@ -27,7 +27,9 @@ import { solidWorld } from '../../world/solidWorld.js';
 import { plane } from '../plane.js';
 import { GEAR, keepOut, newRide, roll } from './farmDrive.js';
 
-const RIDE = 12, F = groundLevel, HONK = 40, TURBO_FOR = 2 * TARGET_FPS, REACH = { close: 0.8, normal: 1, far: 1.3 };
+/** How far the plane flies over the ground its machine stands on. */
+export const RIDE = 12;
+const F = groundLevel, HONK = 40, TURBO_FOR = 2 * TARGET_FPS, REACH = { close: 0.8, normal: 1, far: 1.3 };
 const SMOKE = [0.22, 0.22, 0.24], DUST = [0.72, 0.62, 0.46], MUD = [0.34, 0.24, 0.15];
 const near = (a, b, k, dt) => a + (b - a) * (1 - Math.pow(1 - k, dt)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 

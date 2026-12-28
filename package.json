@@ -56,6 +56,7 @@
     "test:toybox-rooms": "node tests/toybox-rooms-browser.mjs",
     "test:toybox-stream": "node tests/toybox-stream-browser.mjs",
     "test:toybox-pool": "node tests/toybox-pool-browser.mjs",
+    "test:garage": "node tests/garage-browser.mjs",
     "test:toybox-wreck": "node tests/toybox-wreck-browser.mjs",
     "test:toybox-skins": "node tests/toybox-skins-browser.mjs",
     "balance": "node tests/boss-balance.mjs",

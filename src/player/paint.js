@@ -5,6 +5,7 @@
  * stripes tinted by a team colour; trails colour the wing trails.
  *   paintGeos(id)          the paint's six pieces, in corePlaneComponents order
  *   decalMesh(id, mat?)    a new mesh of the decal's shared geometry, or null for 'none'
+ *   badgeMesh(id)          the decal on a round badge, a unit in radius, facing +z: for whatever has no fin (player/dress.js)
  *   bandMesh(color)        a new mesh of the shared band geometry in a team colour (one material per colour)
  *   buildPaintedPlane(pilot, { band })  a Group: the paint's pieces (one shared untinted material), decal, band —
  *                          the Hangar preview, and other players' planes in multiplayer (03-10)
@@ -40,6 +41,9 @@ const scalePts = (pts, k) => pts.map(([u, v]) => [u * k, v * k]);
 const BOLT = scalePts([[-0.1, 1], [0.5, 1], [0.1, 0.15], [0.45, 0.15], [-0.45, -1], [-0.05, -0.1], [-0.45, -0.1]], 0.8);
 const SKULL = [...Array.from({ length: 9 }, (_, i) => { const a = (i / 8) * Math.PI; return [0.6 * Math.cos(a), 0.2 + 0.6 * Math.sin(a)]; }),
     [-0.45, -0.2], [-0.3, -0.25], [-0.3, -0.55], [0.3, -0.55], [0.3, -0.25], [0.45, -0.2]];
+const HEART = Array.from({ length: 24 }, (_, i) => { const a = i / 24 * Math.PI * 2; return [0.043 * 16 * Math.sin(a) ** 3, 0.043 * (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) + 0.08]; });
+const arc = (r, n = 9) => Array.from({ length: n }, (_, i) => { const a = Math.PI * (1.12 + 0.76 * i / (n - 1)); return [r * Math.cos(a), r * Math.sin(a)]; });
+const SMILE = [...arc(0.68), ...arc(0.5).reverse()];
 const BONE = [[-0.9, -0.09], [0.9, -0.09], [0.9, 0.09], [-0.9, 0.09]];
 const rot = (pts, a) => pts.map(([u, v]) => [u * Math.cos(a) - v * Math.sin(a), u * Math.sin(a) + v * Math.cos(a)]);
 const EAGLE = [[0, 0.55], [0.12, 0.42], [0.1, 0.25], [0.45, 0.4], [1, 0.55], [0.8, 0.3], [0.95, 0.2], [0.7, 0.05], [0.8, -0.05], [0.35, -0.05],
@@ -77,6 +81,9 @@ const DECALS = {
             [SKULL, 0xf2efe6, [circle(0.16, 8, -0.25, 0.12), circle(0.16, 8, 0.25, 0.12), [[0, -0.05], [-0.08, -0.2], [0.08, -0.2]]], 2],
         ],
     },
+    paw: { at: FIN, size: 0.32, layers: [[circle(1), 0xf6ecd2], [circle(0.42, 14, 0, -0.28), 0x6a4226, null, 1], ...[[-0.52, 0.12], [-0.2, 0.5], [0.2, 0.5], [0.52, 0.12]].map(([u, v]) => [circle(0.19, 10, u, v), 0x6a4226, null, 1])] },
+    heart: { at: FIN, size: 0.32, layers: [[circle(1), 0xf7f5ef], [HEART, 0xe0304a]] },
+    smile: { at: FIN, size: 0.32, layers: [[circle(1), 0xf8cf2e], ...[-0.33, 0.33].map(u => [circle(0.13, 10, u, 0.28), 0x22242a, null, 1]), [SMILE, 0x22242a, null, 1]] },
     eagle: { at: FIN, size: 0.3, layers: [[EAGLE, 0xd8a520]] },
 };
 const LAYER_GAP = 0.008; // between stacked layers: no z-fighting at the chase camera's range (near plane 0.5)
@@ -121,6 +128,24 @@ export function decalMesh(decalId, material = paintMaterial()) {
     if (!geo) return null;
     const m = new THREE.Mesh(geo, material);
     m.name = 'decal';
+    return m;
+}
+
+const badges = new Map(); // id → geometry
+export function badgeMesh(id) {
+    const d = DECALS[id];
+    if (!d) return null;
+    if (!badges.has(id)) {
+        const flat = ([pts, color, holes, depth], i) => {
+            const shape = new THREE.Shape(pts.map(([u, v]) => new THREE.Vector2(u, v)));
+            for (const h of holes ?? []) shape.holes.push(new THREE.Path(h.map(([u, v]) => new THREE.Vector2(u, v))));
+            return part(new THREE.ShapeGeometry(shape, 1), color, { z: 0.1 + 0.03 * (depth ?? i), s: 0.92 });
+        };
+        const disc = (r, z, color) => part(new THREE.CylinderGeometry(r, r, 0.14, 28), color, { z, rx: Math.PI / 2 });
+        badges.set(id, markShared(bake([disc(1.14, 0, 0xd8dde2), disc(1.03, 0.015, id === 'eagle' ? 0x1f2f52 : id === 'shark_mouth' ? 0x4fa8c8 : 0xf0ede2), ...d.layers.map(flat)])));
+    }
+    const m = new THREE.Mesh(badges.get(id), paintMaterial());
+    m.userData.noHit = true;
     return m;
 }
 
