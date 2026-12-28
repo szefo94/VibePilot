@@ -42,10 +42,11 @@ const pointOf = (u, up, out) => { out.copy(entityPosition(u)); out.y += u.aimUp 
 function pick(b, eye, o) {
     let best = null, least = Infinity;
     for (const u of b.units) {
-        if (!isAlive(u) || u.friendly || u.userData?.decoy) continue;
+        if (!isAlive(u) || u.friendly || (u.userData?.decoy && !u.lobOnly)) continue;
+        if (u.lobOnly && !(o.lob && state.missileAmmo > 0)) continue; // (on a roof: something else while the mortar is loaded)
         pointOf(u, b.up, _v); const d = _v.distanceTo(eye); if (o.aside && !b.fight && d > o.reach) continue;
         const ok = seen(eye, _v), turn = _w.subVectors(_v, eye).normalize().angleTo(o.from ?? o.nose);
-        const cost = d + turn * (o.from ? 420 : 90) + (ok ? 0 : o.lob && d < o.lob.far ? 200 : 700) + (u === plan.foe ? -70 : 0) - (u.pulls || u.gnaws ? 500 : 0); // (first whoever is at what has to be guarded)
+        const cost = d + turn * (o.from ? 420 : 90) + (ok ? 0 : o.lob && d < o.lob.far ? 200 : 700) + (u === plan.foe ? -70 : 0) - (u.pulls || u.gnaws || u.lobOnly ? 500 : 0); // (first whoever is at what has to be guarded)
         if (cost < least) { least = cost; best = { u, ok }; }
     }
     return best;
@@ -96,7 +97,7 @@ function propose(b, o) {
     const d = plan.foe ? plan.at.distanceTo(o.eye) : Infinity;
     if (plan.foe && o.lob) { // behind a wall, or behind armour a shell rings off: over it
         const armour = plan.foe.sealed?.(_v.subVectors(plan.at, o.eye).normalize());
-        if ((!plan.seen || armour) && d > o.lob.near && d < o.lob.far) return say('missile');
+        if ((!plan.seen || armour || plan.foe.lobOnly) && d > o.lob.near && d < o.lob.far) return say('missile');
     }
     if (plan.foe && plan.seen && d < o.reach) {
         if (!o.lob && cool <= 0 && tough(plan.foe) && state.missileAmmo > 0 && state.missileMaxAmmo > 0 && d > 60) return say('missile');

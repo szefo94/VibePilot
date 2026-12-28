@@ -128,7 +128,7 @@ There are no flares, no napalm, no day and night, and no aces or bosses to call.
 | `Q` | LB | **SPRING** | Spring: leap and ram |
 | `E` | RB | **MINE** | Mine, laid behind you |
 
-Left alone, the turret follows the nearest target. On a phone the turret and the mortar snap to the target; **◎** at the top right changes to a second stick.
+Left alone, the turret follows the nearest target. Near something only the mortar can reach, such as a hatch in a roof, the camera rises and the ring catches on it and turns green. On a phone the turret and the mortar snap to the target; **◎** at the top right changes to a second stick.
 
 ### Helicopter
 

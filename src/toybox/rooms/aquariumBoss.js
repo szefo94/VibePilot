@@ -15,6 +15,7 @@ import { damagePlayer } from '../../combat/collision.js';
 import { TARGET_FPS, groundLevel } from '../../config.js';
 import { tr } from '../../core/i18n.js';
 import { GLOW, RING, emit, sparkle } from '../../effects/particles.js';
+import { clearWreck } from '../../entities/airUnits.js';
 import { sonar } from '../../player/vehicles/sub.js';
 import { plane } from '../../player/plane.js';
 import { vehicle } from '../../player/vehicle.js';
@@ -102,7 +103,7 @@ export function spawnPleco(tank) {
         end() {
             pull.dispose(); tank.tickle(0); tank.lamp(true); tank.filter(1); tank.clear(1); tank.cat(5);
             // Through the hose with him, and into the canister, where all the algae of the tank end up
-            const m = M.pleco(), badge = M.badge(); dress(m.group); tank.scene.add(m.group); m.group.position.copy(group.position); m.group.quaternion.copy(group.quaternion); badge.scale.setScalar(1.5); dress(badge); badge.position.set(AQUA.filter.x - 47, F + AQUA.filter.y + 150, AQUA.filter.z - 55); badge.rotation.y = Math.PI + 0.7; badge.visible = false; tank.scene.add(badge);
+            const m = M.pleco(), badge = M.badge(); clearWreck(unit); dress(m.group); tank.scene.add(m.group); m.group.position.copy(group.position); m.group.quaternion.copy(group.quaternion); badge.scale.setScalar(1.5); dress(badge); badge.position.set(AQUA.filter.x - 47, F + AQUA.filter.y + 150, AQUA.filter.z - 55); badge.rotation.y = Math.PI + 0.7; badge.visible = false; tank.scene.add(badge);
             const from = group.position.clone(), home = new THREE.Vector3(AQUA.filter.x, F + AQUA.filter.y + 210, AQUA.filter.z); let k = 0; playWaterJet(1.4, 1);
             tank.after = s => {
                 k += s; if (k < 1.1) { const e = ease(clamp01(k / 1.1)); m.group.position.lerpVectors(from, pit, e); m.group.scale.setScalar(1 - 0.72 * e); m.group.rotation.z += 9 * s; bubbles(m.group.position, 3, { spread: 30, size: 3 }); return; }

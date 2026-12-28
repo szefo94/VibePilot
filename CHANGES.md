@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Remarks from playing the story
+- **Barn: the hatches in the granary's roof can be seen and hit.** Near them the camera rises over the eaves, the mortar's ring catches on a hatch and turns green, and the bomb goes off on the roof instead of under it. A turret that aims by itself (left alone, on a phone, with the co-pilot) goes for a hatch while there is a round in the mortar, and for the weathercock while it is loaded. A unit marked `lobOnly` gets all this (`src/player/vehicles/tank.js`).
+- **The cymbal monkey winds himself up.** Without his key he leaps across the attic bedroom to the toy drum, takes the sticks that have lain on it from the start, and every beat goes from the drum into him. Burst the drum and he drops them. It used to mend him from the other side of the room, with nobody playing it.
+- **The toy drum and the bookshelf no longer flicker:** two surfaces lay at the same height.
+- **What is shot down is there once.** Cups, tins and skittles fell while their wrecks blinked on beside them; so did jam jars, beavers, kegs, paper boats, Mr Pleco, Madame Lantern and Professor Glove (`clearWreck` in `src/entities/airUnits.js`; `npm run test:toybox-wreck`).
+
 ### Toybox bosses leave time to answer
 - **The Sack (garbage truck) attacks less often.** Untied, he now rests 5 seconds instead of 2 between two breaths, and rests once before the first, so there is time to fetch a yellow cube and bring it to the front. He takes his breath a little longer before he draws. Tied up, he throws about every 3.5 seconds instead of 2, and the ring on the ground warns for 1.5 seconds. The time for the stars of this fight is 15 seconds longer.
 - **All other bosses that fired more often than about every 2.7 seconds are slower**, the fastest the most: what came every second now comes every 2 seconds. Damage, health, the shots in a volley and their speed are unchanged. One curve does it (`src/sim/bossPace.js`); the original numbers stay in the bosses' files for a later hard mode. The Islands' bosses are as they were.

@@ -3,7 +3,8 @@
  * phases that open one another, and one thing to find out in each.
  *
  *   monkey  the wind-up monkey: his cymbals take every hit → without them he drums with his fists, and the key in his back keeps
- *           him going: get behind him → the toy drum across the room beats time for him and mends him: burst it → out of time
+ *           him going: get behind him → without it he runs down, so he leaps to the toy drum and
+ *           winds himself up with every beat on it: burst it → out of time
  *   mole    he looks out of one molehill after another, a heap of sand runs ahead of him: his helmet → himself, while he is up; a
  *           bomb on the hill he is under brings him up at once → he digs in deep: turn the tap on and flood his tunnels → washed out
  *   kite    the dragon kite on its string: paper lets shots through, but it steers by the bows on its tail → it still hangs on
@@ -11,7 +12,7 @@
  *   drone   a quadcopter: its four rotors → it lands on nothing, it hovers on: somebody's remote control on the bed holds it up,
  *           switch that off → without a signal
  */
-import { _playKeyClick, playBeamHum, playBossRoar, playGlass, playWaterJet } from '../audio.js';
+import { _playKeyClick, playBeamHum, playBossRoar, playGlass, playThud, playToyDrum, playWaterJet } from '../audio.js';
 import { invalidateShape, shapeOf } from '../combat/hitShapes.js';
 import { groundLevel } from '../config.js';
 import { tr } from '../core/i18n.js';
@@ -44,13 +45,16 @@ export function circle(from, n, o) {
     for (let i = 0; i < n; i++) shoot(from, at, { damage: 7, spread: 0.01, ...o, turn: (i + 0.5) / n * TAU });
 }
 
-function monkey({ at, drum }) {
-    const group = new THREE.Group(), head = new THREE.Group(), PLATE = 110, KEY = 150, HP = 400, home = new THREE.Vector3(...at), toyDrum = new THREE.Vector3(...drum); group.position.copy(home);
+/** The sticks as they lie on the toy drum until he comes for them; `at`: the middle of its skin. */
+const lying = (at, off = null) => [-1, 1].map(s => { const m = M.drumStick(); m.position.set(at[0] - s * 16, at[1] + 5, at[2] - 21); if (off) m.position.sub(_v.set(...off)); m.rotation.y = s * 0.55; return m; });
+const BEAT = 46, WARN = 26; // frames from beat to beat; how long he holds both sticks up before a strong one
+function monkey({ at, drum, stand, reel }) {
+    const group = new THREE.Group(), head = new THREE.Group(), PLATE = 110, KEY = 150, HP = 400, home = new THREE.Vector3(...at), skin = new THREE.Vector3(...drum), sticks = lying(drum), hole = M.tornSkin(); group.position.copy(home); scene.add(...sticks);
     ownShot('note', { r: 5.4, make: M.note, straight: true });
     head.position.set(...M.MONKEY.head); head.add(M.monkeyHead());
     const arms = [-1, 1].map(s => { const g = new THREE.Group(), [x, y, z] = M.MONKEY.shoulder; g.position.set(s * x, y, z); g.add(M.monkeyArm(s)); return g; });
     group.add(M.monkeyBody(), head, ...arms); shapeOf(group);
-    let t = 0, clap = 0, wait = 100, still = 200, beat = 60, thrown = 0;
+    let t = 0, clap = 0, wait = 100, still = 200, beat = BEAT, thrown = 0, hand = 0, drums = false, wound = 0, jump = null, stop = false, over = reel, t0 = 0; const raised = [0, 0];
     const plates = arms.map((arm, i) => mount({ parent: arm, mesh: M.cymbal(), at: [0, -4, M.MONKEY.reach], ry: i ? Math.PI : 0, scale: 1.15, name: 'Cymbal', hp: PLATE, color: '#ffc928', radius: 38, labelY: 44 })), shake = shaken(plates, SHAKE);
     const key = mount({ parent: group, mesh: windKey(), at: M.MONKEY.key, ry: Math.PI, scale: 1.7, name: 'Key', hp: KEY, color: '#ffc928', radius: 30, labelY: 40, open: () => fight.index === 1 });
     const chest = () => _v.copy(group.position).setY(group.position.y + 92);
@@ -64,7 +68,30 @@ function monkey({ at, drum }) {
         if (volley(_from, n, 0.13, { speed: 0.78, toy: 'note' })) thrown = 1;
         wait = every;
     };
-    const burst = trigger({ at: toyDrum, r: 46, by: 'both', label: 'drum', onSet() { explosion(toyDrum, 0.9); playGlass(0.8); for (let i = 0; i < 16; i++) emit(PUFF, toyDrum.x, toyDrum.y, toyDrum.z, { vx: rnd(-70, 70), vy: rnd(10, 90), vz: rnd(-70, 70), g: 90, life: 1.2, s0: 5, s1: 12, color: [0.85, 0.3, 0.25], a: 0.8 }); } });
+    /** In one leap to `to`, `high` over the ground on the way → is he there? */
+    const leap = (dt, to, high, frames) => {
+        jump ??= { from: group.position.clone(), k: 0 }; if (jump.k >= 1) return true;
+        jump.k = Math.min(1, jump.k + dt / frames); const { k } = jump, y = to[1]; home.lerpVectors(jump.from, _w.set(...to), k); home.y = y + (jump.from.y - y) * (1 - k) + high * 4 * k * (1 - k);
+        group.position.copy(home); turnTo(group, Math.atan2(to[0] - jump.from.x, to[2] - jump.from.z), 0.1 * dt);
+        if (k < 1) return false; playThud(0.7); for (let i = 0; i < 12; i++) emit(PUFF, to[0] + rnd(-50, 50), to[1] + 6, to[2] + rnd(-50, 50), { vx: rnd(-40, 40), vy: rnd(4, 24), vz: rnd(-40, 40), life: 0.8, s0: 6, s1: 18, a: 0.4 }); return true;
+    };
+    const grab = () => { drums = true; sticks.forEach((m, i) => { arms[i].add(m); m.position.set(0, -4, 54); m.rotation.set(0, 0, 0); }); _playKeyClick(); };
+    /** Stick by stick he beats the drum, and each beat winds him up; now and then both at once, and the notes fly out of it. */
+    const drumming = dt => {
+        turnTo(group, Math.atan2(skin.x - group.position.x, skin.z - group.position.z), 0.12 * dt); const strong = wait < WARN; wait -= dt; beat -= dt;
+        for (let i = 0; i < 2; i++) raised[i] = toward(raised[i], strong || (i === hand && beat < BEAT * 0.6) ? 1 : 0, (strong ? 0.07 : 0.05) * dt);
+        if (strong ? wait > 0 : beat > 0) return;
+        beat = BEAT; raised[0] = strong ? 0 : raised[0]; raised[1] = strong ? 0 : raised[1]; raised[hand] = 0; hand = 1 - hand; playToyDrum(strong);
+        emit(RING, skin.x, skin.y + 6, skin.z, { life: 0.7, s0: 14, s1: strong ? 120 : 80, color: BLUE, a: 0.7 });
+        if (strong) { volley(_from.copy(skin).setY(skin.y + 26), 5, 0.13, { speed: 0.78, toy: 'note' }); wait = between(120); }
+        unit.hp = Math.min(HP + 90, unit.hp + 5); wound = 1; // the beat goes from the drum into him
+        for (let i = 1; i < 9; i++) { _w.lerpVectors(skin, chest(), i / 9); emit(SPARK, _w.x, _w.y + 34 * Math.sin(i / 9 * Math.PI), _w.z, { life: 0.35 + i * 0.05, s0: 6, s1: 2, color: BLUE, glow: 1 }); } sparkle(chest(), BLUE, 6);
+    };
+    const burst = trigger({ at: skin.clone().setY(skin.y + 24), r: 58, by: 'both', label: 'drum', onSet() {
+        explosion(burst.at, 0.9); playGlass(0.8); hole.position.copy(skin).y += 0.8; scene.add(hole); drums = false;
+        for (const m of sticks) { scene.attach(m); m.position.set(skin.x + rnd(66, 90), groundLevel + 3, skin.z - rnd(66, 100)); m.rotation.set(0, rnd(0, TAU), 0); } // he drops them
+        for (let i = 0; i < 16; i++) emit(PUFF, skin.x, skin.y, skin.z, { vx: rnd(-70, 70), vy: rnd(10, 90), vz: rnd(-70, 70), g: 90, life: 1.2, s0: 5, s1: 12, color: [0.95, 0.92, 0.85], a: 0.8 });
+    } });
     const fight = phases(() => unit.hp, [
         { note: () => tr`He shields himself with his cymbals. Shoot at them until he drops them (${alive(plates)} left).`, aim: () => { const c = nearest(plates); return c ? _w.copy(c.at) : chest(); }, done: () => !alive(plates),
             step(dt) { turnTo(group, headingToPlayer(group), 0.008 * dt); strike(dt, 3 + 2 * (2 - alive(plates)), between(130)); } },
@@ -74,16 +101,13 @@ function monkey({ at, drum }) {
                 still -= dt; if (still < -260) still = 110; if (still > 0) turnTo(group, headingToPlayer(group), 0.006 * dt);
                 strike(dt, 5, between(105), true);
             } },
-        { title: 'The drum beats time for him!', sub: 'The beat of the toy drum mends him. Fly to the other side of the room and burst the drum.', note: 'Burst the toy drum that mends him: shoot at it or fly into it.', aim: () => burst.at, trigger: () => (burst.armed ? burst : null), done: () => burst.sets > 0,
-            enter() { burst.arm(); beat = 30; wait = 80; },
-            step(dt) {
-                burst.step(dt); turnTo(group, headingToPlayer(group), 0.008 * dt); strike(dt, 5, between(120), true);
-                if ((beat -= dt) > 0) return;
-                beat = 46; unit.hp = Math.min(HP + 90, unit.hp + 5); playGlass(0.12); emit(RING, toyDrum.x, toyDrum.y - 30, toyDrum.z, { life: 0.7, s0: 14, s1: 90, color: BLUE, a: 0.7 }); sparkle(chest(), BLUE, 4);
-            } },
-        { title: 'Out of time!', sub: 'He has neither key nor drum now. Shoot at him anywhere until he stops.', floor: 0, aim: chest, note: 'OUT OF TIME — FIRE!', enter() { wait = 60; explosion(chest(), 0.8); },
-            step(dt) { // he reels about his place and claps at random
-                group.rotation.y += 0.02 * dt; group.rotation.z = Math.sin(t * 0.09) * 0.14; group.position.x = home.x + Math.sin(t * 0.017) * 46; group.position.z = home.z + Math.sin(t * 0.023) * 30;
+        { title: 'He winds himself up!', sub: 'Without his key he runs down, so he jumps to the toy drum: every beat on it winds him up again. Burst the drum.', note: () => (drums ? 'Every beat on the drum winds him up. Burst the drum: shoot at it or fly into it.' : 'He is jumping to the toy drum. Follow him!'), aim: () => burst.at, trigger: () => (burst.armed ? burst : null), done: () => burst.sets > 0,
+            enter() { jump = null; wait = 200; clap = 0.2; playBossRoar(); },
+            step(dt) { if (!drums) { if (!leap(dt, over, stop ? 60 : 250, stop ? 40 : 80)) return; if (!stop) { stop = true; over = stand; jump = null; return; } grab(); burst.arm(); wait = 110; return; } burst.step(dt); if (burst.armed) drumming(dt); } },
+        { title: 'Out of time!', sub: 'He has neither key nor drum now, and nothing winds him up any more. Shoot at him anywhere until he stops.', floor: 0, aim: chest, note: 'OUT OF TIME — FIRE!', enter() { wait = 110; jump = null; explosion(chest(), 0.8); },
+            step(dt) { // away from the broken drum, and there he reels about and claps at random
+                if (!leap(dt, reel, 50, 60)) { t0 = t; return; }
+                group.rotation.y += 0.02 * dt; group.rotation.z = Math.sin(t * 0.09) * 0.14; group.position.x = home.x + Math.sin((t - t0) * 0.017) * 46; group.position.z = home.z + Math.sin((t - t0) * 0.023) * 30;
                 if ((wait -= dt) <= 0) { _from.copy(chest()); circle(_from, 11, { speed: 0.7, toy: 'note' }); clap = 1; playGlass(0.4); wait = between(95); } else clap = toward(clap, 0, 0.03 * dt);
                 if (Math.random() < 0.2 * dt) emit(PUFF, group.position.x, group.position.y + 80, group.position.z, { vy: 26, life: 1.2, s0: 4, s1: 16, color: SMOKE, a: 0.45 });
             } },
@@ -91,11 +115,11 @@ function monkey({ at, drum }) {
     const unit = makeUnit({ group, name: 'Cymbal monkey', hp: HP, color: '#ffb01e', xp: 400, boss: true, radius: 85, resist: armour(() => fight, () => _v.copy(group.position).setY(group.position.y + 90), { add: n => { if (fight.index === 0) shake.add(n); } }),
         think(au, dt) {
             t += dt; shake.step(); fight.step(dt); thrown = Math.max(0, thrown - 0.05 * dt);
-            const open = 1 - clap; arms.forEach((a, i) => { const s = i ? 1 : -1; a.rotation.set(-0.12 + 0.2 * thrown, s * (open * 1.05 - 0.42), 0); });
-            head.rotation.set(Math.sin(t * 0.12) * 0.07 - thrown * 0.18, Math.sin(t * 0.05) * 0.12, Math.sin(t * 0.21) * 0.05); group.position.y = home.y + Math.abs(Math.sin(t * 0.14)) * 2;
-            for (const c of plates) c.seat(); key.seat(); key.unit.group.children[0].rotation.z += (fight.index < 2 ? 0.05 : 0) * dt;
+            const open = 1 - clap; arms.forEach((a, i) => { const s = i ? 1 : -1; if (drums) a.rotation.set(0.22 - 0.85 * raised[i], -s * 0.12, 0); else a.rotation.set(-0.12 + 0.2 * thrown, s * (open * 1.05 - 0.42), 0); });
+            head.rotation.set(Math.sin(t * 0.12) * 0.07 - thrown * 0.18, Math.sin(t * 0.05) * 0.12, Math.sin(t * 0.21) * 0.05); group.position.y = home.y + Math.abs(Math.sin(t * 0.14)) * 2; group.scale.setScalar(1 + 0.05 * wound);
+            for (const c of plates) c.seat(); key.seat(); key.unit.group.children[0].rotation.z += (fight.index < 2 ? 0.05 : 0) * dt; wound = Math.max(0, wound - 0.04 * dt);
         } });
-    return { unit, fight, maxHp: HP + 2 * PLATE + KEY, hp: () => unit.hp + sumHp(plates) + sumHp([key]), angry: () => fight.index === 3, end() { burst.dispose(); } };
+    return { unit, fight, maxHp: HP + 2 * PLATE + KEY, hp: () => unit.hp + sumHp(plates) + sumHp([key]), angry: () => fight.index === 3, end() { burst.dispose(); for (const m of sticks) m.removeFromParent(); } };
 }
 
 function mole({ hills, tap, path }) {
@@ -215,9 +239,9 @@ function drone({ at, remote }) {
 
 const put = (mesh, [x, y, z], ry = 0, scale = 1) => { mesh.position.set(x, y, z); mesh.rotation.y = ry; mesh.scale.setScalar(scale); return mesh; };
 /** As they stand before their stage (waiting.js), put together as they are above. */
-function stillMonkey() {
+function stillMonkey({ wait, drum }) {
     const [x, y, z] = M.MONKEY.shoulder;
-    return new THREE.Group().add(M.monkeyBody(), put(M.monkeyHead(), M.MONKEY.head), put(windKey(), M.MONKEY.key, Math.PI, 1.7), ...[-1, 1].map((s, i) => put(new THREE.Group(), [s * x, y, z], s * 0.55).add(M.monkeyArm(s), put(M.cymbal(), [0, -4, M.MONKEY.reach], i ? Math.PI : 0, 1.15))));
+    return new THREE.Group().add(M.monkeyBody(), put(M.monkeyHead(), M.MONKEY.head), put(windKey(), M.MONKEY.key, Math.PI, 1.7), ...[-1, 1].map((s, i) => put(new THREE.Group(), [s * x, y, z], s * 0.55).add(M.monkeyArm(s), put(M.cymbal(), [0, -4, M.MONKEY.reach], i ? Math.PI : 0, 1.15))), ...lying(drum, wait.at));
 }
 function stillDrone() {
     const A = M.DRONE.arm, group = new THREE.Group(); group.scale.setScalar(1.15);

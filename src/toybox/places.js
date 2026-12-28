@@ -51,8 +51,8 @@ const room = {
             box('desk.drawers', 340, 60, 560, 150, 140, 160, WOOD), box('desk.books', 392, 218, 600, 84, 70, 60, BLUE), box('desk.books2', 386, 288, 600, 70, 22, 56, RED),
             cyl('desk.pot', 60, 218, 610, 22, 52, GREEN),
             // Bookshelf on the west wall
-            ...[190, 390, 590].map((z, i) => box(`shelf.side.${i}`, -390, 0, z, 120, 440, 14, WOOD_DARK)),
-            ...[0, 140, 280, 426].map((y, i) => box(`shelf.board.${i}`, -390, y, 390, 120, 14, 414, WOOD)),
+            ...[190, 390, 590].map((z, i) => box(`shelf.side.${i}`, -390, 0, z, 120, 438, 14, WOOD_DARK)),
+            ...[0, 140, 280, 426].map((y, i) => box(`shelf.board.${i}`, i === 3 ? -389 : -390, y, 390, i === 3 ? 122 : 118, 14, i === 3 ? 416 : 412, WOOD)),
             box('shelf.books.0', -410, 14, 250, 70, 100, 90, GREEN), box('shelf.books.1', -410, 154, 520, 70, 96, 100, RED), box('shelf.books.2', -410, 294, 240, 70, 104, 70, BLUE),
             // Loose toys
             ball('teddy.body', -330, 52, 60, 58, 0xb07b4a, soft), ball('teddy.head', -330, 132, 60, 40, 0xb98553, soft),

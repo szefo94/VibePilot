@@ -21,6 +21,7 @@ import { shapeOf } from '../../combat/hitShapes.js';
 import { TARGET_FPS, groundLevel } from '../../config.js';
 import { scene as world } from '../../core/scene.js';
 import { GLOW, PUFF, RING, emit, sparkle } from '../../effects/particles.js';
+import { clearWreck } from '../../entities/airUnits.js';
 import { bullets, enemyBullets } from '../../entities/registry.js';
 import { plane } from '../../player/plane.js';
 import { sea } from '../../player/vehicles/boat.js';
@@ -221,7 +222,7 @@ export function spawnApprentices(stream, list, afloat = false) {
             arm.raise(0); if ((wait -= dt) > 0) return; if (sees(from, 380)) wind = 0.01; else wait = 25;
         } });
         /** He is in the water: his cap goes down the stream, and he after it. */
-        unit.drop = () => { const w = M.beaver({ i }), p = at(find(group.position.x, group.position.z, _q).s, _q.c * 0.6); w.group.position.set(p[0], group.position.y, p[1]); calmly(w.group); world.add(w.group); stream.washed.push({ b: w, t: 0 }); splash(w.group.position, 0.9); playCritter('beaver'); };
+        unit.drop = () => { const w = M.beaver({ i }), p = at(find(group.position.x, group.position.z, _q).s, _q.c * 0.6); w.group.position.set(p[0], group.position.y, p[1]); calmly(w.group); world.add(w.group); stream.washed.push({ b: w, t: 0 }); splash(w.group.position, 0.9); playCritter('beaver'); clearWreck(unit); };
         return unit;
     });
 }

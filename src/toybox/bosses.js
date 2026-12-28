@@ -460,7 +460,7 @@ const BOSSES = {
     vacuum: { name: 'ROBOT VACUUM', title: 'shielded by its batteries', make: vacuum, figure: stillVacuum },
 };
 const kindOf = (boss, more = {}) => more[boss.kind] ?? BOSSES[boss.kind] ?? RIVALS[boss.kind];
-export const figureOf = (boss, more) => kindOf(boss, more).figure;
+export const figureOf = (boss, more) => { const { figure } = kindOf(boss, more); return figure && (() => figure(boss)); };
 export function spawnBoss(boss, map, more = {}) {
     const { name, title, make } = kindOf(boss, more), made = make(boss, map), { unit, fight } = made;
     playSiren();

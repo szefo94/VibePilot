@@ -22,6 +22,7 @@ import { tr } from '../../core/i18n.js';
 import { scene as world } from '../../core/scene.js';
 import { createExplosion } from '../../effects/effects.js';
 import { GLOW, PUFF, RING, SPARK, emit, sparkle } from '../../effects/particles.js';
+import { clearWreck } from '../../entities/airUnits.js';
 import { sea } from '../../player/vehicles/boat.js';
 import { lid } from '../../player/vehicles/sub.js';
 import { plane } from '../../player/plane.js';
@@ -126,7 +127,7 @@ export function spawnFleet(lake, n, from = 0) {
             if (hold > 0) { emit(GLOW, group.position.x, group.position.y + 52, group.position.z, { life: 0.07, s0: 8 + 14 * (1 - hold), s1: 20, color: PAPER, a: 0.9 }); if ((hold -= 0.03 * dt) > 0) return; _from.copy(group.position).y += 52; const at = aimPoint(_from, 0.78); shoot(_from, at, { toy: 'wad', speed: 0.78, damage: 7, spread: 0.04 }); _playToyGun('cork'); wait = 170 + rnd(0, 60); return; }
             if ((wait -= dt) > 0) return; _from.copy(group.position).y += 52; if (sees(_from, 400)) hold = 1; else wait = 25;
         } });
-        unit.drop = () => { const m = soaked; m.position.copy(group.position); m.rotation.y = group.rotation.y; m.scale.setScalar(1.15); world.add(m); burst(group.position, 16, { color: PAPER, v: 60 }); splash(group.position.x, group.position.z, 0.5); let k = 0; unit.sink = s => { if (k > 7) return; k += s; m.position.y = level(m.position.x, m.position.z) - k * k * 0.9; if (k > 7) world.remove(m); }; };
+        unit.drop = () => { const m = soaked; m.position.copy(group.position); m.rotation.y = group.rotation.y; m.scale.setScalar(1.15); world.add(m); clearWreck(unit); burst(group.position, 16, { color: PAPER, v: 60 }); splash(group.position.x, group.position.z, 0.5); let k = 0; unit.sink = s => { if (k > 7) return; k += s; m.position.y = level(m.position.x, m.position.z) - k * k * 0.9; if (k > 7) world.remove(m); }; };
         return unit;
     });
 }
