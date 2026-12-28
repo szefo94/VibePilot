@@ -30,6 +30,8 @@ import { losFrom } from '../sim/planeContact.js';
 import { SOLDIER, TRUCK, barb, clod, invaderModel, juggleBall, soldierModel, truckModel, wasp } from './models.js';
 
 export const BULLET = 10;
+/** On while a boss lies staggered (hardmode.js): nothing here fires. */
+export const hush = { on: false };
 const UP = new THREE.Vector3(0, 1, 0);
 const _to = new THREE.Vector3(), _dir = new THREE.Vector3(), _from = new THREE.Vector3(), _aim = new THREE.Vector3();
 
@@ -73,6 +75,7 @@ function dress(b, kind, tint) {
 }
 /** One shot from `from` towards `at`, turned by up to `spread` radians and by `turn` about the vertical. */
 export function shoot(from, at, { speed = 0.8, damage = 8, spread = 0.03, turn = 0, rise = 0, toy = null, tint = 0 } = {}) {
+    if (hush.on) return;
     _dir.subVectors(at, from).normalize();
     _dir.x += (Math.random() - 0.5) * 2 * spread; _dir.y += (Math.random() - 0.5) * 2 * spread + rise; _dir.z += (Math.random() - 0.5) * 2 * spread;
     if (turn) _dir.applyAxisAngle(UP, turn);

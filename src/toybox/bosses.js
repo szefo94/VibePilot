@@ -25,11 +25,13 @@ import { tr } from '../core/i18n.js';
 import { emit, explosion, PUFF, sparkle } from '../effects/particles.js';
 import { invalidateShape, shapeOf } from '../combat/hitShapes.js';
 import { groundLevel } from '../config.js';
+import { flight } from '../game/hardmode.js';
 import { scene } from '../core/scene.js';
 import { plane } from '../player/plane.js';
 import { between } from '../sim/bossPace.js';
 import { state } from '../state.js';
 import { JACK, VACUUM, diggerBody, diggerBoom, diggerEngine, diggerLoad, diggerStick, diggerTrack, jackBox, jackCrank, jackGlove, jackHead, jackLatch, jackLid, jackSpring, juggleBall, queenCrown, sandHeap, swarmWasp, vacuumBody, vacuumCell, vacuumCore, vacuumLidar, vacuumRing, vacuumTable, wasp } from './models.js';
+import { arm, duelStatus } from './hardmode.js';
 import { hose, washRing } from './hose.js';
 import { banner } from './hud.js';
 import { SHAKE, alive, armour, mount, nearest, phases, shaken, sumHp } from './phases.js';
@@ -463,7 +465,8 @@ const kindOf = (boss, more = {}) => more[boss.kind] ?? BOSSES[boss.kind] ?? RIVA
 export const figureOf = (boss, more) => { const { figure } = kindOf(boss, more); return figure && (() => figure(boss)); };
 export function spawnBoss(boss, map, more = {}) {
     const { name, title, make } = kindOf(boss, more), made = make(boss, map), { unit, fight } = made;
+    if (flight.hard) arm(boss.kind, made);
     playSiren();
     return { aim: fight?.aim, note: fight?.note, trigger: fight?.trigger ?? (() => null), end() {}, ...made, name,
-        status: () => (unit.hp > 0 ? { kind: boss.kind, name, title, color: unit.blip.color, hp: Math.max(0, made.hp?.() ?? unit.hp), maxHp: made.maxHp ?? unit.maxHp, enraged: made.angry?.() ?? unit.hp < unit.maxHp / 2, phase: 'fight', position: unit.group.position } : null) };
+        status: () => (unit.hp > 0 ? { kind: boss.kind, name, title, color: unit.blip.color, hp: Math.max(0, made.hp?.() ?? unit.hp), maxHp: made.maxHp ?? unit.maxHp, enraged: made.angry?.() ?? unit.hp < unit.maxHp / 2, phase: 'fight', position: unit.group.position, duel: duelStatus() } : null) };
 }

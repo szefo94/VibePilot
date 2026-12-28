@@ -975,6 +975,13 @@ body:has(#settings-dialog:not([hidden])) #paused { visibility: hidden; }
 .brief-rides b { font-weight: normal; }
 .brief-rides .craft-icon { width: 30px; height: 19px; }
 .start-brief .difficulty-toggle, .start-brief .story-chapter, .start-brief .mode-note { margin: 0 auto; text-align: center; }
+.start-brief .boss-mode { text-align: center; }
+.start-brief .boss-toggle { flex-wrap: wrap; justify-content: center; row-gap: 4px; margin: 0 auto; }
+.start-brief .boss-toggle .skill-toggle-label { flex: 1 0 100%; margin: 0; font-size: 12px; }
+.start-brief .boss-mode-note { margin: 4px auto 0; font-size: 12px; }
+.boss-toggle button[data-value="hard"][aria-pressed="true"] { color: #fff; background: #b3261e; border-color: #ff5a4a; }
+.boss-toggle button:disabled { opacity: 0.4; cursor: default; }
+.hard-tag { display: inline-block; margin: 0; padding: 1px 8px; color: #fff; background: #b3261e; border: 1px solid #ff5a4a; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; }
 .start-brief .difficulty-toggle { flex-wrap: wrap; justify-content: center; row-gap: 4px; }
 .start-brief .difficulty-toggle .skill-toggle-label { flex: 1 0 100%; margin: 0; font-size: 12px; }
 .start-brief .story-chapter > div { width: 100%; justify-content: space-between; }
@@ -1326,6 +1333,20 @@ body.reduced-motion #combo-meter .cm-close.flash { animation: combo-close-still 
 #boss-frame .bf-mark { position: absolute; left: 50%; top: -2px; bottom: -2px; width: 2px; background: #ffdd33; box-shadow: 0 0 6px #ffdd33; z-index: 2; }
 #boss-frame .bf-stage { position: absolute; top: -2px; bottom: -2px; width: 3px; margin-left: -1px; background: #fff; box-shadow: 0 0 5px #000; z-index: 2; }
 #boss-frame.guarded .bf-fill { filter: saturate(0.35) brightness(1.15); }
+#boss-frame .bf-guard { position: relative; height: 6px; margin-top: 3px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.3); }
+#boss-frame .bf-guard[hidden], #boss-frame .bf-call[hidden] { display: none; }
+#boss-frame .bf-left, #boss-frame .bf-cracks { position: absolute; inset: 0 auto 0 0; background: #e8e2cf; }
+#boss-frame .bf-cracks { background: repeating-linear-gradient(115deg, #ff9a2a 0 4px, #7a3200 4px 6px); }
+#boss-frame .bf-guard.ripe { box-shadow: 0 0 8px #ff9a2a; }
+#boss-frame .bf-call { margin-top: 5px; font-size: 16px; font-weight: bold; letter-spacing: 0.04em; text-align: center; color: #fff; text-shadow: 0 0 4px #000, 0 1px 3px #000; }
+#boss-frame .bf-call:is([data-tone="lance"], [data-tone="fan"]) { color: #ffa066; }
+#boss-frame .bf-call[data-tone="marks"] { color: #d9a4ff; }
+#boss-frame .bf-call[data-tone="wave"] { color: #8fd0ff; }
+#boss-frame .bf-call[data-tone="nova"] { color: #ffd966; }
+#boss-frame .bf-call[data-tone="now"] { color: #000; background: #fff; text-shadow: none; }
+#boss-frame .bf-call[data-tone="open"] { color: #000; background: #7dff8a; text-shadow: none; }
+#boss-frame.open .bf-bar { border-color: #7dff8a; box-shadow: 0 0 10px #7dff8a; }
+body.touch #boss-frame .bf-call { font-size: 13px; margin-top: 3px; }
 #boss-frame .bf-note { margin-top: 4px; font-size: 13px; color: #ffe2a0; text-align: center; }
 #boss-frame .bf-note[hidden] { display: none; }
 #boss-frame .bf-note.flash { animation: boss-note 0.5s ease-out; }

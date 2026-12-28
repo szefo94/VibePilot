@@ -56,6 +56,7 @@ GitHub Pages publishes the `master` branch as it is: a push to `master` changes 
 | `npm run test:toybox-story` | Every chapter of the story; `-- --only=room,finale` |
 | `npm run test:toybox-pool` | The random draw: extra tasks and other bosses |
 | `npm run test:garage` | The Hangar's Garage: every machine on the turntable, dressed and undressed, and worn in flight |
+| `npm run test:hardmode` | Hardmode: the choice in the menu, the blows against pilots who dodge and who do not, every boss with a duel in his room (`--places=`, `--part=1/3`), the giants of the islands |
 | `npm run test:toybox-wreck` | What is shot down does not blink on beside what becomes of it |
 | `npm run test:toybox-skins` | The high fantasy look |
 | `npm run test:toybox-<place>` | One place played by a script, and its rules: `barn` `belfry` `birthday` `blocks` `cafe` `camp` `desert` `fair` `field` `fossil` `pastry` `pond` `raid` `railway` `sandbox` `scrap` `snow` `stream` `wheat` `whitebell` `yard`; `tank` covers the road rug |

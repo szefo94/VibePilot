@@ -144,6 +144,15 @@ How they fight:
 - **Bombs and napalm** work on bosses too. More napalm burns hotter.
 - **Below half health** a boss becomes enraged, and **after 5 minutes** it escapes. In a quest it comes back later.
 
+### Hardmode
+
+With **Boss fights: Hardmode** in the start menu, the giants of the Plot also fight a duel: announced blows, poise, stagger and parry, as in the [Toybox](toybox.md#hardmode). It works in single-player only, and not with "For kids" or the co-pilot.
+
+- Their own attacks go on between the combos, in a fixed order.
+- Nothing gives cover from their blows.
+- A crash does not give a giant back anything he has lost.
+- A giant escapes after 8 minutes instead of 5.
+
 ## Pilot and hangar
 
 Flights add to a career: 20 ranks from Cadet to Air Marshal. The Hangar has two pages:

@@ -315,6 +315,7 @@ export function createPhases(au, model, { reborn = false, send = null, on = () =
         marks: () => stages.slice(0, -1).map(s => s.floor / au.maxHp),
         get guarded() { return guarded(); },
         get parts() { return live(); },
+        get index() { return at; },
         get stage() { return at; },
         get broken() { return brokenHere; },
         /** Parts of the model's stage 0 that are gone (all of them once it is over). */

@@ -47,6 +47,7 @@
     <link rel="modulepreload" href="src/game/islandBests.js">
     <link rel="modulepreload" href="src/game/session.js">
     <link rel="modulepreload" href="src/core/storage.js">
+    <link rel="modulepreload" href="src/game/hardmode.js">
     <link rel="modulepreload" href="src/game/kids.js">
     <link rel="modulepreload" href="src/toybox/briefs.js">
     <link rel="modulepreload" href="src/toybox/story/route.js">
@@ -107,6 +108,7 @@
     <link rel="modulepreload" href="src/lang/plWater.js">
     <link rel="modulepreload" href="src/lang/plWhitebell.js">
     <link rel="modulepreload" href="src/lang/plGarage.js">
+    <link rel="modulepreload" href="src/lang/plHardmode.js">
     <link rel="modulepreload" href="src/config.js">
     <link rel="modulepreload" href="src/career/garage.js">
     <link rel="modulepreload" href="src/debug/params.js">
@@ -215,6 +217,7 @@ src/entities/contract.js
 src/game/progression.js
 src/controls/keyNames.js
 src/entities/bosses.js
+src/sim/duel.js
 src/ui/portraits.js
 src/world/world.js
 src/ui/terrainMap.js
@@ -266,6 +269,7 @@ src/sim/combatRules.js
 src/entities/minions.js
 src/entities/bossModels.js
 src/entities/mythModels.js
+src/entities/bossDuels.js
 src/entities/bossPhases.js
 src/controls/touchLayouts.js
 src/ui/touchIcons.js
@@ -312,6 +316,7 @@ src/entities/looks/creature.js
 src/entities/looks/minions.js
 src/entities/looks/bosses.js
 src/entities/looks/myths.js
+src/combat/duel.js
 src/player/copilot/steer.js
 src/audio/score.js
             `.trim().split(/\s+/)) document.head.append(Object.assign(document.createElement('link'), { rel: 'modulepreload', href }));
@@ -487,6 +492,15 @@ src/audio/score.js
                     <button type="button" data-action="difficulty" data-value="easy">Easy</button>
                     <button type="button" data-action="difficulty" data-value="normal">Normal</button>
                     <button type="button" data-action="difficulty" data-value="hard">Hard</button>
+                </div>
+                <!-- How bosses fight (game/hardmode.js): in every mission with one who can be shot at -->
+                <div class="boss-mode" hidden>
+                    <div class="skill-toggle boss-toggle" role="group" aria-label="Boss fights">
+                        <span class="skill-toggle-label">Boss fights</span>
+                        <button type="button" data-action="boss-mode" data-value="normal">Normal</button>
+                        <button type="button" data-action="boss-mode" data-value="hard">Hardmode</button>
+                    </div>
+                    <p class="menu-hint boss-mode-note" aria-live="polite"></p>
                 </div>
                 <p class="menu-hint mode-note" aria-live="polite"></p>
                 <!-- Start sits right above Hangar and Settings in focus order (a pad moves Start → Hangar → Settings) -->

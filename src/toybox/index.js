@@ -44,6 +44,7 @@ import { offBackGuard, onGameOver } from '../game/session.js';
 import { _gameOverPos } from '../player/camera.js';
 import { firePressed } from '../input.js';
 import { ARCADE_PACE, arcade, mounted } from '../player/flightMode.js';
+import { canBeHard, flight, hardMode } from '../game/hardmode.js';
 import { KID, kids, roomy } from '../game/kids.js';
 import { setBrief } from '../player/copilot/brief.js';
 import { copilot, nextHelp } from '../player/copilot/mode.js';
@@ -55,6 +56,7 @@ import { hideMapPicker } from '../ui/mapPicker.js';
 import { setRadarInk } from '../ui/minimap.js';
 import { captureBaseline, enterRoom, snapshotWorld } from '../world/bedroom/index.js';
 import { solidWorld } from '../world/solidWorld.js';
+import { HARD_PACE, setPace } from '../sim/bossPace.js';
 import { byLevel } from './briefs.js';
 import { PLACES, baseOf, bestOf, keepDraw, lastDraw, placeOf, resultId, saveResult, setPlan } from './catalog.js';
 import { capsOf, drawStages } from './draw.js';
@@ -76,6 +78,8 @@ const PARAMS = new URLSearchParams(location.search), PLACE = placeOf(PARAMS.get(
 const ROOM = ROOMS[PLACE.id] ? (await ROOMS[PLACE.id]()).default : { map: MAPS[PLACE.id] }, MAP = ROOM.map;
 /** ?from=<base>: a mission with bases (catalog.js) begun at a later one, and flown from there to its end. The stages before it are left out; the 100 points and the time are those of the rest. */
 const BASE = baseOf(PLACE, PARAMS.get('from')), at = entry => (entry.from ?? entry.extra ?? [entry])[0].camp ?? 0, FROM = BASE ? Math.max(0, MAP.stages.findIndex(e => at(e) >= BASE)) : 0;
+flight.hard = hardMode() && canBeHard(PLACE.id); // settled for this page: the draw, the times and the record hang on it
+if (flight.hard) setPace(HARD_PACE);
 const RESPAWN_S = 1.5, GRACE_S = 2.5, END_S = 1.8, LOST_S = 3.4;
 const PICK_TOY = 22;
 const CYAN = [0.4, 0.85, 1];
@@ -89,9 +93,9 @@ for (const k of ['flare', 'napalm']) { state[`${k}MaxAmmo`] = 0; state[`${k}Ammo
 
 const STORY = PARAMS.has('story') ? (await import('./story/index.js')).storyOf(PLACE) : null;
 const WANT = PARAMS.get('draw') ?? STORY?.draw.join() ?? (PARAMS.has('seed') ? 'classic' : null);
-const DRAWN = drawStages(FROM ? { ...MAP, stages: MAP.stages.slice(FROM) } : MAP, PLACE.steps.slice(FROM), { want: WANT === null || WANT === 'classic' ? WANT : WANT.split(','), last: lastDraw(PLACE.id) }), LIST = STORY?.dress(DRAWN) ?? DRAWN;
+const DRAWN = drawStages(FROM ? { ...MAP, stages: MAP.stages.slice(FROM) } : MAP, PLACE.steps.slice(FROM), { want: WANT === null || WANT === 'classic' ? WANT : WANT.split(','), last: lastDraw(PLACE.id), hard: flight.hard }), LIST = STORY?.dress(DRAWN) ?? DRAWN;
 if (FROM) LIST[0].target -= LIST[0].way ?? 0; // (the flight there from the base before is not flown)
-const SHARE = LIST.reduce((n, s) => n + s.target, 0) / (FROM ? drawStages(MAP, PLACE.steps, { want: 'classic' }).reduce((n, s) => n + s.target, 0) : 1), CAPS = capsOf(LIST, FROM ? { soft: Math.round(MAP.caps.soft * SHARE), last: Math.round(MAP.caps.last * SHARE) } : MAP.caps), kinds = { ...STAGES, ...TASKS, ...ROOM.stages, ...STORY?.stages };
+const SHARE = LIST.reduce((n, s) => n + s.target, 0) / (FROM ? drawStages(MAP, PLACE.steps, { want: 'classic', hard: flight.hard }).reduce((n, s) => n + s.target, 0) : 1), CAPS = capsOf(LIST, FROM ? { soft: Math.round(MAP.caps.soft * SHARE), last: Math.round(MAP.caps.last * SHARE) } : MAP.caps), kinds = { ...STAGES, ...TASKS, ...ROOM.stages, ...STORY?.stages };
 setPlan(LIST.map(s => s.step));
 const RIDES = Object.fromEntries(await Promise.all([...new Set([MAP, ...LIST].flatMap(m => [m.vehicle, ...m.rides ?? []]).filter(Boolean))].map(async id => [id, (await VEHICLES[id]()).default])));
 
@@ -123,7 +127,7 @@ onHook('worldReady', () => {
     if (ROOM.craft) { const own = ROOM.craft(); flyCraft(own); if (own.cry) state.flareMaxAmmo = state.flareAmmo = own.cry.max; } // not the jet, but something that belongs here
     const last = LIST.at(-1).boss, figure = last?.wait && figureOf(last, ROOM.bosses);
     if (figure) waiting = standBy(figure, last.wait);
-    showBest(bestOf(resultId(PLACE, BASE)));
+    showBest(bestOf(resultId(PLACE, BASE, flight.hard)));
     begin(0);
     place();
     arrival = STORY?.arrives([...plane.position.toArray(), (stage.starts ?? LIST[0].starts ?? MAP.starts)[0][3]]) ?? null;
@@ -270,8 +274,8 @@ onHook('feedback', facts => {
 
 /** The mission is over: the results, over the place the plane hangs in. `to`: the place whose hidden way the player has found (the story). */
 function end(to = null) {
-    const r = result(), places = kids() ? byLevel() : PLACES, next = places[places.indexOf(PLACE) + 1] ?? null;
-    const story = STORY?.closing(to), { record, before } = saveResult(resultId(PLACE, BASE), { ...r, toys: run.toys });
+    const r = result(), places = kids() ? byLevel() : PLACES, next = places[places.indexOf(PLACE) + 1] ?? null, hard = flight.hard && hardMode(); // (the co-pilot, called on the way, makes a normal flight of it)
+    const story = STORY?.closing(to), { record, before } = saveResult(resultId(PLACE, BASE, hard), { ...r, toys: run.toys });
     _gameOverPos.copy(plane.position); state._goOrbitYaw = plane.rotation.y + Math.PI; state._goOrbitPitch = 0.3;
     state.isGameOver = true; state.speed = 0;
     hideHud(); setRemoteBossStatus(() => null);
@@ -279,7 +283,7 @@ function end(to = null) {
     const rows = LIST.map((t, k) => [t.step, tr`${clock(run.times[k])} / target ${clock(t.target * run.times[k] / (run.times[k] + run.quick[k] || 1))}`, `${r.parts[k]} / ${t.points}`]);
     rows.push(['Hidden toys', `${run.toys} / ${toys.length}`, `+${run.toys * TOY}`], ['Crashes', String(run.crashes), run.crashes ? `−${run.crashes * CRASH}` : '0']);
     if (run.losses) rows.push(['Lost and begun again', String(run.losses), `−${run.losses * LOSS}`]);
-    showResults({ place: PLACE.name, ...r, rows, record, before, cap: CAPS.soft, story, grow: copilot() && r.stars > 1 ? nextHelp() : null, next: story ? story.next : next && { name: next.name, go() {
+    showResults({ place: PLACE.name, hard, ...r, rows, record, before, cap: CAPS.soft, story, grow: copilot() && r.stars > 1 ? nextHelp() : null, next: story ? story.next : next && { name: next.name, go() {
         const u = new URL(location.href);
         u.searchParams.set('toybox', next.id); u.searchParams.delete('seed'); u.searchParams.delete('draw'); u.searchParams.delete('from'); u.searchParams.set('autostart', '');
         offBackGuard(() => location.replace(u.href));

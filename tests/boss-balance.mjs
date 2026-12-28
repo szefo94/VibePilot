@@ -11,6 +11,7 @@
 // bursts with AIM.jitter of aim error per round while it has the boss in its sights (AIM.on s of every AIM.on + AIM.off)
 // and launches missiles then whenever they are loaded. It takes every real
 // boss attack (nothing else shoots: aces, waves and ground fire are held); HP lost is summed (the plane is refilled so it never goes down) and shown as a share of its max HP.
+// --hard fights them in hardmode (src/entities/bossDuels.js): this pilot does not dodge the duel's blows.
 // --ordnance instead measures, per boss and level, what one bomb, one napalm drop and one missile salvo take off it
 // (dropped from straight above / fired from 200 m, the boss holding its fire), as a share of its HP.
 // Set BROWSER_PATH to a Chromium-based browser (see browser-probes.mjs). Difficulty: Normal (the default).
@@ -32,6 +33,7 @@ await page.goto(`http://127.0.0.1:${web.address().port}/index.html?autostart&see
 await page.waitForFunction(async () => (await import('./src/entities/registry.js')).groundUnits.length > 20, null, { timeout: 120000 });
 await page.waitForTimeout(1000);
 
+if (process.argv.includes('--hard')) await page.evaluate(async () => { const { setSetting } = await import('./src/core/settings.js'); setSetting('freakyMode', true); setSetting('bossMode', 'hard'); });
 const ORDNANCE = process.argv.includes('--ordnance');
 const kinds = ONLY ? ONLY.split(',') : await page.evaluate(async () => Object.keys((await import('./src/entities/bosses.js')).BOSS_TYPES));
 await page.evaluate(async () => { // the level-1 baseline every level starts from; only the boss fights (no aces, waves or ground fire)

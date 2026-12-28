@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Hardmode: bosses as duels
+- **A second way to fight a boss**, chosen in the start menu beside the mission (**Boss fights: Normal / Hardmode**). Normal stays the default. Hardmode is for single-player, and is off with "For kids" or the co-pilot.
+- **Every blow is announced:** a lance, a fan, marks, a wave or a nova, each with its colour and its answer. It follows you, flashes, stands still, and then strikes.
+- **Poise:** quick shots crack his guard and a heavy hit breaks along the cracks. A staggered boss stands open and takes 220% damage. A heavy hit on good cracks while a blow stands still is a parry.
+- **Where:** the bosses of the Toybox, except in the 12 machine missions and the cat on Christmas Eve, and the giants of the Plot.
+- **Records of its own** for every Toybox place. A crash gives a Toybox boss back what he lost in the phase.
+- Rules in `src/sim/duel.js`, the fight in `src/combat/duel.js`, the scripts in `src/toybox/duels.js` and `src/entities/bossDuels.js`. Tests: `node tests/duel.mjs`, `npm run test:hardmode`.
+
 ### The field at noon: protecting the wheat from fire
 - **A new place** (`?toybox=wheat`): the neighbour's wheat is on fire at noon. Four machines and no guns: a combine and a tractor mow and plough a belt across the field, an excavator digs an old ditch free so that pond water stops the fire in the stony meadow, and a fire engine saves the wheat and the thatched barn from burning straw.
 - **Fire that has to be starved, not shot:** it goes where there is something to burn. Bare earth, water in the ditch and wet straw stop it. Quails sit in the wheat, and the combine's horn sends them off.

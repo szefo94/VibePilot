@@ -7,6 +7,7 @@ Thirty-nine short missions in places from childhood, seen from a toy's height. A
 - [The places](#the-places)
 - [Every place, stage by stage](#every-place-stage-by-stage)
 - [The story: The Broken Lullaby](#the-story-the-broken-lullaby)
+- [Hardmode](#hardmode)
 - [Help for beginners and children](#help-for-beginners-and-children)
 - [Adding a place](#adding-a-place)
 
@@ -586,6 +587,70 @@ The story leads through the places in four parts. A music box has been broken an
 - Progress is saved in the browser. A single place flown from the menu keeps its own mission and boss, without the story.
 
 The route is `src/toybox/story/route.js`.
+
+## Hardmode
+
+Hardmode turns the fight with a boss into a duel. You choose it in the start menu, beside the mission: **Boss fights: Normal / Hardmode**. Normal is the default. Hardmode is off while the game is set for kids, and while the co-pilot is on. If you call the co-pilot during a flight, the duel ends and the flight counts as a normal one.
+
+The 12 machine missions have no hardmode, because nobody shoots there: the pastry board, Grandpa's field, the field at noon, the cellar railway, the snowed-in estate, the frozen pond, the scout camp, the scrapyard, the birthday table, the tenement yard, the block corner and the dig behind the shed. The cat on Christmas Eve has no duel either, so Hardmode draws General Nut.
+
+### Rounds
+
+The boss rests, strikes a combo of blows, and is then out of breath for about 2 seconds. After that he rests again. Each boss has his own combos. They come in the same order every time, so you can learn them. Every new phase of the fight has new combos.
+
+### The five blows
+
+Each blow is announced. First it follows you. Then it flashes and stands still, and only now does a dodge count. A line under the boss's health bar tells you what to do.
+
+| Blow | Colour | What it does | Your answer |
+|---|---|---|---|
+| Lance | Orange | A line aimed at you | Move aside |
+| Fan | Orange | Three lines | Move a little aside, not far |
+| Marks | Violet | Three balls on your way, one after the other | Change course |
+| Wave | Blue | A ring runs out from him at your height | Fly over it or under it. On the ground, drive through its gap |
+| Nova | Gold | A ball swells around him | Get away from him, or get behind something |
+
+Furniture stops every blow except the marks.
+
+### Poise, stagger and parry
+
+A second bar under his health shows his poise.
+
+- **Quick shots** make cracks in it. They take little poise themselves.
+- **A heavy hit** (a missile, a bomb, a mortar shell and the like) breaks along the cracks and empties them. Napalm counts as a quick shot.
+- **A dodge** takes some of his poise. A blow that hits you gives some back and halves the cracks.
+- **Cracks fade** after 4 seconds without quick shots. Poise comes back after 7 seconds without hits.
+- **Stagger:** with no poise left he drops his blow and stands open for about 4 seconds. Then his poise is full again.
+- **Parry:** when the cracks reach a little over half of the bar, a heavy hit while a blow stands still staggers him at once.
+
+What your hits do to him depends on what he is doing:
+
+| He is | Damage |
+|---|---|
+| Resting or striking | 50% |
+| Out of breath | 150% |
+| Staggered | 220% |
+
+In a phase that is work and not a fight, such as carrying a key, there is no poise bar and he does not slow down.
+
+### What a crash costs
+
+A crash costs the same 4 points as elsewhere. It also gives the boss back the health he lost in this phase. His parts that are still there are whole again, and so is his poise. Parts you have shot off stay off.
+
+### Records
+
+Hardmode keeps a record of its own for every place. Stars won in Hardmode also count for the normal record. The boss's small attacks come a little quicker, and the target time for his fight is 1.6 times longer.
+
+### Adding a duel for a new boss
+
+Add a line to `DUELS` in [`src/toybox/duels.js`](../src/toybox/duels.js), under the boss's `kind`: `d(up, script, size)`.
+
+- `up` is how high above his unit's origin his blows begin. `size` is how large the blows are, and is 1 if left out.
+- `script` has one text for each phase. The last text goes on if there are more phases.
+- `L` is a lance, `F` a fan, `M` marks, `W` a wave and `N` a nova. A `~` after a letter makes him wait longer before he strikes. A `|` separates combos.
+- Give him at least three texts, and a script that no other boss has. `node tests/duel.mjs` checks this.
+
+A boss without a line has no hardmode.
 
 ## Help for beginners and children
 
