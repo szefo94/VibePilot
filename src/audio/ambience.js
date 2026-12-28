@@ -66,6 +66,7 @@ const PLACES = {
     scrap: { beds: ['wind'], mix: () => [0.022], now: [creak, birds] },
     fossil: { beds: ['wind', 'crickets'], mix: () => [0.016, 0.014], now: [birds, drip] },
     field: { beds: ['wind', 'crickets'], mix: () => [0.02, 0.008], now: [birds] },
+    wheat: { beds: ['wind', 'crickets'], mix: () => [0.026, 0.02], now: [birds] },
     desert: { beds: ['wind'], mix: () => [0.075], now: [creak, moan] },
     barn: { beds: ['wind', 'crickets'], mix: () => [0.022, 0.012], now: [birds] },
     rug: { beds: ['room'], mix: () => [0.03], now: [clock, birds] },

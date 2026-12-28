@@ -76,14 +76,14 @@ function meadow(grass) {
     };
 }
 /** Every cell that burns has a flame, and a glow on the ground under it. */
-function blaze(grass) {
+export function blaze(grass, big = 1) {
     const flames = new THREE.InstancedMesh(M.flame(), M.flameLook(), FLAMES), glows = new THREE.InstancedMesh(M.glow(), M.glowLook(), FLAMES), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), s = new THREE.Vector3(), none = new THREE.Quaternion(); let t = 0, crack = 0;
     for (const o of [flames, glows]) { o.frustumCulled = false; o.userData.noHit = true; o.count = 0; scene.add(o); } glows.renderOrder = 1;
     return dt => {
         t += dt; const hot = grass.burning, n = Math.min(FLAMES, hot.length);
         for (let k = 0; k < n; k++) {
-            const i = hot[k], f = grass.fire[i], size = Math.min(1, f / 60) * Math.min(1, (430 - f) / 110), a = i * 2.399, x = grass.x(i) + Math.sin(a) * 4.5, z = grass.z(i) + Math.cos(a * 1.7) * 4.5, h = Math.max(0.05, size) * (27 + (i * 37) % 17) * (1 + 0.2 * Math.sin(t * 0.21 + a)), w = 15 + 9 * size;
-            flames.setMatrixAt(k, m.compose(_v.set(x, F, z), q.setFromAxisAngle(up, a + 0.5 * Math.sin(t * 0.07 + a)), s.set(w * 1.15, h, w * 1.15))); glows.setMatrixAt(k, m.compose(_v.set(x, F + 1.2, z), none, s.set(40 * size + 4, 1, 40 * size + 4)));
+            const i = hot[k], f = grass.fire[i], size = Math.min(1, f / 60) * Math.min(1, (430 - f) / 110), a = i * 2.399, x = grass.x(i) + Math.sin(a) * 4.5, z = grass.z(i) + Math.cos(a * 1.7) * 4.5, h = Math.max(0.05, size) * (27 + (i * 37) % 17) * (1 + 0.2 * Math.sin(t * 0.21 + a)), w = (15 + 9 * size) * big;
+            flames.setMatrixAt(k, m.compose(_v.set(x, F, z), q.setFromAxisAngle(up, a + 0.5 * Math.sin(t * 0.07 + a)), s.set(w * 1.15, h * big, w * 1.15))); glows.setMatrixAt(k, m.compose(_v.set(x, F + 1.2, z), none, s.set(40 * size + 4, 1, 40 * size + 4)));
         }
         flames.count = glows.count = n; if (!n) return; flames.instanceMatrix.needsUpdate = glows.instanceMatrix.needsUpdate = true;
         if (Math.random() < Math.min(0.7, 0.08 + n / 160) * dt) { const i = hot[Math.floor(Math.random() * hot.length)]; smoke(grass.x(i), F + 24, grass.z(i)); } if (Math.random() < Math.min(0.4, n / 200) * dt) { const i = hot[Math.floor(Math.random() * hot.length)]; emit(SPARK, grass.x(i), F + 20, grass.z(i), { vx: rnd(-14, 14), vy: rnd(30, 60), vz: rnd(0, 30), life: 1.1, s0: 2.2, s1: 0.6, color: [1, 0.6, 0.2], a: 0.9 }); }

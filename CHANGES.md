@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### The field at noon: protecting the wheat from fire
+- **A new place** (`?toybox=wheat`): the neighbour's wheat is on fire at noon. Four machines and no guns: a combine and a tractor mow and plough a belt across the field, an excavator digs an old ditch free so that pond water stops the fire in the stony meadow, and a fire engine saves the wheat and the thatched barn from burning straw.
+- **Fire that has to be starved, not shot:** it goes where there is something to burn. Bare earth, water in the ditch and wet straw stop it. Quails sit in the wheat, and the combine's horn sends them off.
+- **The first three stages can be lost** and begin again by themselves; what you have mown, ploughed and dug stays so.
+- **Lady Midday** (the Południca of Polish folklore) is the boss: push the whirlwind into the ditch with water, find the real one among four by her shadow, then mow round the last sheaf and leave it standing. Then it rains.
+- **In the story** it is a side chapter off Grandpa's field, "Nobody rested at noon", through an old cellar pit; it leads on to the kitchen. An oberek plays.
+- Reusable code: `src/toybox/rooms/wheat*.js`; a horn of its own for the farm machines (`horn`), an excavator without one (`quiet`), a fire engine that fills at a ditch (`ditch`), and a height `y` for the rings of `warn()` in `src/toybox/rooms/lobs.js`.
+
 ### Toybox bosses leave time to answer
 - **The Sack (garbage truck) attacks less often.** Untied, he now rests 5 seconds instead of 2 between two breaths, and rests once before the first, so there is time to fetch a yellow cube and bring it to the front. He takes his breath a little longer before he draws. Tied up, he throws about every 3.5 seconds instead of 2, and the ring on the ground warns for 1.5 seconds. The time for the stars of this fight is 15 seconds longer.
 - **All other bosses that fired more often than about every 2.7 seconds are slower**, the fastest the most: what came every second now comes every 2 seconds. Damage, health, the shots in a volley and their speed are unchanged. One curve does it (`src/sim/bossPace.js`); the original numbers stay in the bosses' files for a later hard mode. The Islands' bosses are as they were.

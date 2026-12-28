@@ -11,7 +11,7 @@
  *     tool      is its tool down (out)?          lock   true: the tool stays as it is
  *     load      0 … 1, what slows it down; mud: frames for which its wheels are clogged
  *     blocks    [{ x, z, r }] what it cannot drive through besides the solids
- *     onHorn(t), onTool(down)       told of it
+ *     onHorn(t), onTool(down)       told of it · horn: { does, says }, what the horn is for in another place than Grandpa's field
  *     spot(ahead, out)              the point on the ground so far ahead of its middle (behind: negative)
  *     shove(dx, dz, mud)            somebody pushes it, and leaves mud on it
  */
@@ -32,10 +32,10 @@ const SMOKE = [0.22, 0.22, 0.24], DUST = [0.72, 0.62, 0.46], MUD = [0.34, 0.24, 
 const near = (a, b, k, dt) => a + (b - a) * (1 - Math.pow(1 - k, dt)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 export const rig = {
-    t: newRide(), id: null, tool: false, lock: false, load: 0, mud: 0, blocks: [], onHorn: null, onTool: null,
+    t: newRide(), id: null, tool: false, lock: false, load: 0, mud: 0, blocks: [], onHorn: null, onTool: null, horn: null,
     spot: (ahead, out) => out.set(rig.t.x + Math.sin(rig.t.heading) * ahead, F, rig.t.z + Math.cos(rig.t.heading) * ahead),
     shove(dx, dz, mud = 0) { rig.t.px += dx; rig.t.pz += dz; rig.mud = Math.max(rig.mud, mud); addShake(0.25); },
-    clear() { rig.onHorn = rig.onTool = null; rig.load = rig.mud = 0; rig.lock = false; rig.blocks.length = 0; },
+    clear() { rig.onHorn = rig.onTool = rig.horn = null; rig.load = rig.mud = 0; rig.lock = false; rig.blocks.length = 0; },
 };
 
 /** One machine: its model is `build()` → { root, body, wheels, act(tool 0 … 1, dt, v) }. */
@@ -81,13 +81,13 @@ function machine({ id, name, size, points, eye, exhaust, build, ...more }) {
             return true;
         },
         ammo: { flare: { max: 1, reload: 5 * TARGET_FPS } }, names: { flare: 'TURBO' }, ...more,
-        get keys() { return rows(...more.does); }, get touchHint() { return ['Stick: drive and turn', ...(rig.lock ? [] : [more.says[0]]), ...(rig.onHorn ? [more.says[1]] : [])]; },
+        get keys() { return rows(...more.does); }, get touchHint() { return ['Stick: drive and turn', ...(rig.lock ? [] : [more.says[0]]), ...(rig.onHorn ? [rig.horn?.says ?? more.says[1]] : [])]; },
     };
     me.velocity = new THREE.Vector3(); _v = new THREE.Vector3(); _w = new THREE.Vector3();
     return me;
 }
 /** Rows of the key list: what the machine's tool does, and who minds its horn. Out of force for now (rig.lock, nobody to hear it): no row. */
-const rows = (tool, horn) => [['throttleUp yawLeft throttleDown yawRight', 'Drive and turn'], ...(rig.lock ? [] : [['missile', tool]]), ...(rig.onHorn ? [['fire', horn]] : []), ['flares', 'Turbo: a short burst of speed'], ['rollLeft rollRight Mouse', 'Look about']];
+const rows = (tool, horn) => [['throttleUp yawLeft throttleDown yawRight', 'Drive and turn'], ...(rig.lock ? [] : [['missile', tool]]), ...(rig.onHorn ? [['fire', rig.horn?.does ?? horn]] : []), ['flares', 'Turbo: a short burst of speed'], ['rollLeft rollRight Mouse', 'Look about']];
 
 export const tractor = machine({
     id: 'tractor', name: 'Ciapek the tractor', size: 0.62, points: [[0, 20, 15], [0, -14, 19]], eye: { back: 128, up: 104, ahead: 46 }, exhaust: [8, 88, 38],

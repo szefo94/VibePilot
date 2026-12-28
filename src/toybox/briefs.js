@@ -13,7 +13,7 @@ import { PLACES } from './catalog.js';
  * How hard a place is to understand and to fly for a child of about eight: 1 easy, 2 in between, 3 hard (many rules at once, driving
  * backwards, or it can be lost). An estimate from reading and flying them all, not yet tried with children: correct it freely.
  */
-const EASY = ['room', 'playground', 'gamer', 'classroom', 'stream'], HARD = ['sandbox', 'pastry', 'garden', 'rug', 'railway', 'snow', 'pond', 'scrap', 'birthday', 'fossil', 'barn', 'desert', 'deep', 'cafe', 'belfry', 'whitebell', 'raid'];
+const EASY = ['room', 'playground', 'gamer', 'classroom', 'stream'], HARD = ['sandbox', 'pastry', 'garden', 'rug', 'railway', 'snow', 'pond', 'scrap', 'birthday', 'fossil', 'wheat', 'barn', 'desert', 'deep', 'cafe', 'belfry', 'whitebell', 'raid'];
 export const levelOf = id => (EASY.includes(id) ? 1 : HARD.includes(id) ? 3 : 2);
 /** The places from the easiest on, otherwise in their order. */
 export const byLevel = () => [1, 2, 3].flatMap(n => PLACES.filter(p => levelOf(p.id) === n));
@@ -32,6 +32,7 @@ export const BRIEFS = Object.freeze({
     garden: { rides: ['firefly'], foe: 'Flying saucers made of teacups, then the Mother Saucer', about: 'You play a tune to a star on glass bottles. Somebody answers, and they have come for the cows.' },
     planetarium: { rides: ['shuttle'], foe: 'Meteors, then Professor Nova, the old projector', about: 'Set the planets going one by one, and guard them when the show gets out of hand.' },
     rug: { rides: ['tank'], foe: 'Wind-up tanks, then the Crusher or the Nutcracker', about: 'A tank battle on a rug with streets: flank them, bank your shells and win the toy town back.' },
+    wheat: { rides: ['combine', 'tractor', 'excavator', 'firetruck'], foe: 'Fire in the wheat, then Lady Midday', about: 'The wheat is on fire, and there are no guns. Take away what the fire feeds on: with a mown and ploughed belt, with a ditch full of water, and with wet straw. The first three stages can be lost.' },
     railway: { rides: ['train'], foe: 'Two mice on a handcar, then the Late One, a black express without a driver', about: 'Grandpa\'s model railway in the cellar, and no guns: gas, brake, and points to throw behind you. The Late One has been behind time for years.' },
     snow: { rides: ['plough'], foe: 'Five snowmen with snowballs, then Mister Drift, who eats snow and grows', about: 'The first morning of the winter holidays, and no guns: you clear the estate with a snow plough. What you push away does not vanish, it lies there until the end.' },
     pond: { rides: ['hovercraft'], foe: 'A flock of plush penguins, then the pike, who has every reason to be cross', about: 'A winter evening on a frozen pond, and something large under the ice. No guns, only a hovercraft with a blower that points backwards: he glides, he hardly brakes, and whatever is to fly has to lie behind him.' },

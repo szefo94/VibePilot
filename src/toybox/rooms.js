@@ -26,6 +26,7 @@ export const ROOMS = {
     planetarium: () => import('./rooms/planetarium.js'),
     rug: () => import('./rooms/rug.js'),
     field: () => import('./rooms/field.js'),
+    wheat: () => import('./rooms/wheat.js'),
     railway: () => import('./rooms/railway.js'),
     snow: () => import('./rooms/snow.js'),
     pond: () => import('./rooms/pond.js'),
