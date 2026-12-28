@@ -11,6 +11,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { listDeck, readDeck } from './hidraw.mjs';
+import { newVersion, update } from './updates.mjs';
 
 const HERE = import.meta.dirname, HOME = 'vibepilot://app/index.html';
 const GAME = process.env.VIBEPILOT_URL || 'https://szefo94.github.io/VibePilot/'; // (another address: for tests)
@@ -81,6 +82,8 @@ forHome('save', text => {
     }
     return null;
 });
+forHome('newVersion', newVersion);
+forHome('update', () => update(percent => win?.webContents.send('percent', percent)));
 ipcMain.on('home', e => { if (isGame(e.senderFrame?.url ?? '')) goHome(); }); // View and Menu held in the game (preload.cjs)
 
 app.on('second-instance', () => { win?.show(); win?.focus(); });

@@ -32,9 +32,23 @@ function translate() {
     words = WORDS[language];
     document.documentElement.lang = language;
     for (const el of document.querySelectorAll('[data-text]')) el.textContent = words[el.dataset.text];
+    showNews();
     steam.translate(words.steamTitle, words); raw.translate(words.rawTitle, words);
     if (new URLSearchParams(location.search).get('note') === 'network') { $('note').textContent = words.offline; $('note').hidden = false; }
 }
+
+// --- A new version of the app ---
+const news = { version: null, percent: null }; // the version that waits · how much of it is here, once asked for
+function showNews() {
+    $('update').hidden = !news.version;
+    $('update').textContent = news.percent === null ? words.update.replace('{}', news.version) : words.updating.replace('{}', news.percent);
+}
+deck.onPercent(percent => { news.percent = percent; showNews(); });
+$('update').onclick = async () => {
+    if (news.percent !== null) return;
+    news.percent = 0; showNews();
+    try { await deck.update(); } catch { news.percent = null; showNews(); $('note').textContent = words.updateFailed; $('note').hidden = false; }
+};
 
 // --- The raw controller ---
 function receive(view) {
@@ -133,7 +147,7 @@ $('quit').onclick = () => deck.quit();
 $('language').onclick = () => { language = language === 'pl' ? 'en' : 'pl'; localStorage.setItem(LANGUAGE, language); translate(); };
 
 function step(by) {
-    const all = [...document.querySelectorAll('#home nav button')], at = all.indexOf(document.activeElement);
+    const all = [...document.querySelectorAll('#home nav button:not([hidden])')], at = all.indexOf(document.activeElement);
     all[(at + by + all.length) % all.length].focus();
 }
 addEventListener('keydown', e => {
@@ -165,4 +179,5 @@ function frame(now) {
 translate();
 show(false);
 deck.about().then(got => { about = got; $('version').textContent = `VibePilot ${got.version} · Electron ${got.electron}`; });
+deck.newVersion().then(version => { news.version = version; showNews(); });
 requestAnimationFrame(frame);

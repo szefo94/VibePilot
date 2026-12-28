@@ -43,7 +43,7 @@ try {
     const shot = async name => { if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, `${name}.png`) }); };
 
     check('Play is chosen at the start', await at() === 'play');
-    check('the page has no Node and only its own calls', await page.evaluate(() => typeof require === 'undefined' && Object.keys(window.deck).sort().join() === 'about,onReport,play,quit,read,save'));
+    check('the page has no Node and only its own calls', await page.evaluate(() => typeof require === 'undefined' && Object.keys(window.deck).sort().join() === 'about,newVersion,onPercent,onReport,play,quit,read,save,update'));
     if (await page.evaluate(() => document.documentElement.lang) !== 'pl') { await page.click('#language'); }
     check('the texts are in Polish', await page.textContent('#play') === 'Graj');
     await shot('start');

@@ -4,8 +4,9 @@ const { contextBridge, ipcRenderer } = require('electron');
 if (location.protocol === 'vibepilot:') {
     const ask = channel => (...args) => ipcRenderer.invoke(channel, ...args);
     contextBridge.exposeInMainWorld('deck', {
-        play: ask('play'), quit: ask('quit'), about: ask('about'), read: ask('read'), save: ask('save'),
+        play: ask('play'), quit: ask('quit'), about: ask('about'), read: ask('read'), save: ask('save'), newVersion: ask('newVersion'), update: ask('update'),
         onReport: fn => { ipcRenderer.on('report', (e, bytes) => fn(bytes)); },
+        onPercent: fn => { ipcRenderer.on('percent', (e, percent) => fn(percent)); },
     });
 } else {
     const VIEW = 8, MENU = 9, HOLD_MS = 2000, LOOK_MS = 100;
