@@ -29,6 +29,7 @@ import { FIRE, GLOW, PUFF, RING, SPARK, emit, sparkle } from '../../effects/part
 import { airUnits } from '../../entities/registry.js';
 import { scene as world } from '../../core/scene.js';
 import { plane } from '../../player/plane.js';
+import { between } from '../../sim/bossPace.js';
 import { state } from '../../state.js';
 import { mount, nearest, phases, shaken } from '../phases.js';
 import { aimPoint, headingToPlayer, makeUnit, ownShot, sees, shoot, turnTo } from '../toys.js';
@@ -146,7 +147,7 @@ export function spawnMother(garden) {
             const s = dt / TARGET_FPS, i = fight.index; t += s; spin.rotation.y += s * [0.5, 0.9, 2.4, 0][i]; holes.material.emissiveIntensity = i > 2 ? 0 : 0.7 + 0.5 * Math.sin(t * (3 + 3 * i));
             if (rise < 1) { rise = Math.min(1, rise + s * 0.28); group.position.lerpVectors(_v.set(0, F + 640, -900), _w.set(0, F + D.height, -60), ease(rise)); seat(); if (rise >= 1) playBossRoar(); return; }
             if (i === 0) { a += s * 0.35; chase(Math.sin(a) * 210, 20 + Math.cos(a) * 170, 0.8, dt); group.position.y = near(group.position.y, F + D.height - 40 + 24 * Math.sin(t * 0.8), 0.5 * dt); for (const o of lamps) { o.lit = Math.max(0, o.lit - 0.02 * dt); if (o.alive && o.lit > 0) emit(GLOW, o.at.x, o.at.y + 8, o.at.z, { life: 0.08, s0: 22 + 40 * (1 - o.lit), s1: 30, color: GREEN, glow: 1, a: 0.6 }); }
-                if ((wait -= dt) <= 0 && !state._playerDown) { const o = nearest(lamps); if (!o) return; if (!o.charge) { o.charge = true; o.lit = 1; wait = 26; } else { o.charge = false; _from.copy(o.at).y += 8; const at = aimPoint(_from, 0.95), n = ++volley % 3 ? 2 : 4; for (let k = 0; k < n; k++) shoot(_from, at, { ...SUGAR, speed: 0.95, spread: 0.02, turn: (k - (n - 1) / 2) * 0.09 }); _playKeyClick(); wait = 70 + 8 * left(); } }
+                if ((wait -= dt) <= 0 && !state._playerDown) { const o = nearest(lamps); if (!o) return; if (!o.charge) { o.charge = true; o.lit = 1; wait = 26; } else { o.charge = false; _from.copy(o.at).y += 8; const at = aimPoint(_from, 0.95), n = ++volley % 3 ? 2 : 4; for (let k = 0; k < n; k++) shoot(_from, at, { ...SUGAR, speed: 0.95, spread: 0.02, turn: (k - (n - 1) / 2) * 0.09 }); _playKeyClick(); wait = between(70 + 8 * left(), 26); } }
             } else if (i === 1) greed(s, dt);
             else if (i === 2) wreck(s, dt);
             else flee(s, dt);
@@ -159,20 +160,20 @@ export function spawnMother(garden) {
         if (victim >= 0) { if (garden.gnomes[victim].state === 'gone') { victim = -1; eaten++; swoon = 2.6; createExplosion(_v.copy(group.position).setY(group.position.y - 20), 1.1); playGlass(1); burst(_v, 30, { color: [0.6, 0.6, 0.58], v: 150, g: 160, s0: 7, s1: 4 }); } group.position.addScaledVector(v, dt * 0.2); return; }
         if (state._playerDown) chase(0, 20, 0.5, dt); else chase(plane.position.x, plane.position.z, 0.66, dt);
         const under = gnomesLeft().find(({ o }) => Math.hypot(o.at.x - group.position.x, o.at.z - group.position.z) < 74); if (under) { if ((hang += s) > 0.35) { hang = 0; victim = under.i; garden.lure(victim, () => _w.copy(group.position).setY(group.position.y - 40)); playBeamHum(1, 1); } } else hang = 0;
-        if ((wait -= dt) <= 0 && !state._playerDown) { const b = t * 2; _from.set(Math.sin(b) * 120, -6, Math.cos(b) * 120).add(group.position); const at = aimPoint(_from, 0.75, 0.4); for (let k = -1; k <= 1; k++) shoot(_from, at, { ...SUGAR, speed: 0.75, spread: 0.03, turn: k * 0.16 }); wait = 100; }
+        if ((wait -= dt) <= 0 && !state._playerDown) { const b = t * 2; _from.set(Math.sin(b) * 120, -6, Math.cos(b) * 120).add(group.position); const at = aimPoint(_from, 0.75, 0.4); for (let k = -1; k <= 1; k++) shoot(_from, at, { ...SUGAR, speed: 0.75, spread: 0.03, turn: k * 0.16 }); wait = between(100); }
     }
     function wreck(s, dt) {
         ray.visible = false;
         if (fall >= 0 && fall < 1) { fall = Math.min(1, fall + s / 1.9); group.position.lerpVectors(crash, _v.set(px, F + 62, pz), fall); group.position.y += Math.sin(fall * Math.PI) * 60; group.rotation.set(0.2 * fall, 0, 0.9 * Math.sin(fall * 7) * (1 - fall) + 0.24 * fall); emit(PUFF, group.position.x, group.position.y, group.position.z, { vy: 20, life: 2, s0: 20, s1: 60, color: SMOKE, a: 0.5 });
             if (fall >= 1) { playWaterJet(2, 1); createExplosion(group.position, 1.4); for (let k = 0; k < 90; k++) { const b = rnd(0, TAU), w = rnd(60, 210); emit(PUFF, px + Math.sin(b) * 90, F + 50, pz + Math.cos(b) * 90, { vx: Math.sin(b) * w, vy: rnd(120, 300), vz: Math.cos(b) * w, g: 260, life: 1.8, s0: 7, s1: 15, color: SPRAY, a: 0.6, glow: 1 }); } } return; }
         group.position.y = F + 62 + Math.sin(t * 2.2) * 4; group.rotation.x = 0.2 + Math.sin(t * 1.7) * 0.05; if (Math.random() < s * 20) emit(SPARK, group.position.x + rnd(-60, 60), group.position.y + 60, group.position.z + rnd(-60, 60), { vx: rnd(-60, 60), vy: rnd(40, 110), vz: rnd(-60, 60), g: 160, life: 0.7, s0: 3, s1: 1, color: GOLD, glow: 1 }); if (Math.random() < s * 14) { const b = spin.rotation.y; emit(PUFF, px + Math.sin(b) * 140, F + 60, pz + Math.cos(b) * 140, { vx: Math.sin(b) * 120, vy: 90, vz: Math.cos(b) * 120, g: 150, life: 1.4, s0: 5, s1: 14, color: SPRAY, a: 0.6 }); }
-        if ((wait -= dt) <= 0 && !state._playerDown) { _from.copy(group.position).y += 84; const at = aimPoint(_from, 0.75, 0.4), n = ++volley % 3 ? 3 : 10; for (let k = 0; k < n; k++) shoot(_from, at, { ...SUGAR, speed: 0.75, spread: 0.03, turn: n > 3 ? k / n * TAU : (k - 1) * 0.15 }); wait = n > 3 ? 95 : 65; }
+        if ((wait -= dt) <= 0 && !state._playerDown) { _from.copy(group.position).y += 84; const at = aimPoint(_from, 0.75, 0.4), n = ++volley % 3 ? 3 : 10; for (let k = 0; k < n; k++) shoot(_from, at, { ...SUGAR, speed: 0.75, spread: 0.03, turn: n > 3 ? k / n * TAU : (k - 1) * 0.15 }); wait = between(n > 3 ? 95 : 65); }
     }
     /** Round the garden in his jar, and sugar lumps behind him for whoever follows. */
     function flee(s, dt) {
         fly = Math.min(1, fly + s * 0.7); path += s * 0.17; const b = path * TAU / 3, r = 300 + 60 * Math.sin(path * 5); _v.set(60 + Math.sin(b) * r, F + 265 + 60 * Math.sin(path * 7), 20 + Math.cos(b) * r * 0.9); _w.lerpVectors(out, _v, ease(fly)); const vx = _w.x - jar.position.x, vz = _w.z - jar.position.z; jar.position.copy(_w); jar.rotation.set(vz * 0.25, Math.atan2(vx, vz), -vx * 0.25 + Math.sin(t * 5) * 0.12);
         emit(FIRE, jar.position.x, jar.position.y - 20, jar.position.z, { vx: rnd(-10, 10), vy: -60, vz: rnd(-10, 10), life: 0.4, s0: 12, s1: 3, a: 0.9 }); if (Math.random() < s * 12) emit(PUFF, jar.position.x, jar.position.y - 26, jar.position.z, { vy: -10, life: 1.8, s0: 8, s1: 26, color: SMOKE, a: 0.4 });
-        if ((wait -= dt) <= 0 && !state._playerDown) { _from.copy(jar.position); const at = aimPoint(_from, 0.8); for (const k of [-1, 1]) shoot(_from, at, { ...SUGAR, spread: 0.05, turn: k * 0.05 }); wait = 85; }
+        if ((wait -= dt) <= 0 && !state._playerDown) { _from.copy(jar.position); const at = aimPoint(_from, 0.8); for (const k of [-1, 1]) shoot(_from, at, { ...SUGAR, spread: 0.05, turn: k * 0.05 }); wait = between(85); }
     }
     const hurt = shaken([{ at: jar.position, get alive() { return unit.hp > 0 && fight.index === 2; }, get unit() { return unit; } }], 0.6);
     const fight = phases(() => unit.hp, [

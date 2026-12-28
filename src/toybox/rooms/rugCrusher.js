@@ -15,6 +15,7 @@ import { GLOW, PUFF, SPARK, emit } from '../../effects/particles.js';
 import { addShake } from '../../effects/shake.js';
 import { plane } from '../../player/plane.js';
 import { tank } from '../../player/vehicles/tank.js';
+import { between } from '../../sim/bossPace.js';
 import { state } from '../../state.js';
 import { solidWorld } from '../../world/solidWorld.js';
 import { mount, phases, shaken } from '../phases.js';
@@ -68,7 +69,7 @@ export function spawnCrusher(rug, remote) {
         } else if (mode === 'flip') { const k = Math.min(1, clock / 1.1); tip = Math.PI * k; group.rotation.x = -tip; g.y = F + Math.sin(k * Math.PI) * 120 + 84 * k; if (k >= 1) { addShake(0.6); createExplosion(_v.copy(g).setY(F + 6), 1); playBossRoar(); to('over'); throwIn = 130; } }
         else if (mode === 'over') { // on his roof, his wheels in the air
             spin = near(spin, 0.012 + 0.045 * (1 - unit.hp / HP.motor), 0.0006 * dt); group.rotation.y += spin * dt; wheel(rnd(3, 6) * dt); g.x += Math.sin(t * 0.011) * 0.7 * dt; g.z += Math.cos(t * 0.014) * 0.55 * dt; smoke(0.25 * dt, 80);
-            if ((throwIn -= dt) <= 0) { throwIn = 190 - 70 * (1 - unit.hp / HP.motor); const n = unit.hp < HP.motor / 2 ? 5 : 3; for (const [x, z] of spiral(n, rnd(60, 130))) drop(_v.set(g.x, F + 90, g.z), _v.clone().set(p.x + x + tank.drive.vx * 40, F, p.z + z + tank.drive.vz * 40), { r: 36, damage: 12, time: 85 + rnd(0, 20), height: 150 }); drop(_v.set(g.x, F + 90, g.z), new THREE.Vector3(p.x + tank.drive.vx * 40, F, p.z + tank.drive.vz * 40), { r: 36, damage: 12, height: 150 }); }
+            if ((throwIn -= dt) <= 0) { throwIn = between(190 - 70 * (1 - unit.hp / HP.motor)); const n = unit.hp < HP.motor / 2 ? 5 : 3; for (const [x, z] of spiral(n, rnd(60, 130))) drop(_v.set(g.x, F + 90, g.z), _v.clone().set(p.x + x + tank.drive.vx * 40, F, p.z + z + tank.drive.vz * 40), { r: 36, damage: 12, time: 85 + rnd(0, 20), height: 150 }); drop(_v.set(g.x, F + 90, g.z), new THREE.Vector3(p.x + tank.drive.vx * 40, F, p.z + tank.drive.vz * 40), { r: 36, damage: 12, height: 150 }); }
         }
         if (d < 66 && !state._playerDown && t - hitAt > 50 && ((mode === 'charge' && speed > 1.5) || mode === 'reverse' || (mode === 'over' && d < 58))) { hitAt = t; hurt(mode === 'over' ? 8 : 26, g); shove(dx / d * 4.5, dz / d * 4.5); addShake(0.3); }
         if (fight.index < 2 && mode === 'dazed' && !pack.alive) to('back');

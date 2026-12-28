@@ -24,6 +24,7 @@ import { groundLevel, TARGET_FPS } from '../../config.js';
 import { tr } from '../../core/i18n.js';
 import { PUFF, SPARK, emit, sparkle } from '../../effects/particles.js';
 import { plane } from '../../player/plane.js';
+import { between } from '../../sim/bossPace.js';
 import { state } from '../../state.js';
 import { banner } from '../hud.js';
 import { phases } from '../phases.js';
@@ -143,7 +144,7 @@ export function spawnMagpie(hut) {
             head.rotation.y = near(head.rotation.y, Math.max(-1, Math.min(1, Math.atan2(Math.sin(headingToPlayer(group) - group.rotation.y), Math.cos(headingToPlayer(group) - group.rotation.y)))), 0.06 * dt); head.rotation.z = dazzled > 0 ? Math.sin(t * 9) * 0.4 : 0; loot[held].rotation.z = Math.sin(t * 5) * 0.2;
             if (shown < 1 || dazzled > 0 || fetch || (wait -= dt) > 0) return;
             _from.set(0, 0, 60).applyQuaternion(head.getWorldQuaternion(_q)).add(group.position); if (!sees(_from, 520)) { wait = 20; return; }
-            const at = aimPoint(_from, 0.85), n = 3 + 2 * i; for (let k = 0; k < n; k++) shoot(_from, at, { speed: 0.85, damage: 6, spread: 0.02, turn: (k - (n - 1) / 2) * 0.13 }); _playMissileLaunch(); wait = item ? 230 : 170 - 20 * i;
+            const at = aimPoint(_from, 0.85), n = 3 + 2 * i; for (let k = 0; k < n; k++) shoot(_from, at, { speed: 0.85, damage: 6, spread: 0.02, turn: (k - (n - 1) / 2) * 0.13 }); _playMissileLaunch(); wait = item ? 230 : between(170 - 20 * i);
         } });
     group.parent.add(beam, ...spare);
     /** The torch turns after her, slower than she flies; full in its beam she sees nothing. */

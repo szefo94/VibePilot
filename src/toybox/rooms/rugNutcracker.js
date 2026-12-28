@@ -15,6 +15,7 @@ import { canvasTexture } from '../../world/roomKit.js';
 import { addShake } from '../../effects/shake.js';
 import { plane } from '../../player/plane.js';
 import { tank } from '../../player/vehicles/tank.js';
+import { between } from '../../sim/bossPace.js';
 import { state } from '../../state.js';
 import { solidWorld } from '../../world/solidWorld.js';
 import { mount, phases } from '../phases.js';
@@ -60,7 +61,7 @@ export function spawnNutcracker(rug) {
             m.head.rotation.x = -0.75 * open * (i === 1 ? 1 : 0.2); m.jaw.position.y = 14 - 13 * open; m.jaw.rotation.x = 0.3 * open; m.lever.rotation.x = -0.9 * open;
             if (i === 1 && open > 0.6 && Math.random() < 0.1 * dt) sparkle(_v.copy(g).setY(F + 150), [1, 0.9, 0.5], 1);
             if (state._playerDown) return; wait -= dt;
-            if (i === 0 && wait <= 0) { _from.set(Math.sin(group.rotation.y) * 62, 26, Math.cos(group.rotation.y) * 62).add(g).setY(F + 26); if (sees(_from, 560) && Math.abs(wrap(way - group.rotation.y)) < 0.7) { beat = 1; for (const a of [-0.22, 0, 0.22]) shoot(_from, _v.set(p.x, F + 16, p.z), { speed: 1.75, damage: 11, spread: 0.02, turn: a, toy: 'walnut' }); wait = 150; } else wait = 20; }
+            if (i === 0 && wait <= 0) { _from.set(Math.sin(group.rotation.y) * 62, 26, Math.cos(group.rotation.y) * 62).add(g).setY(F + 26); if (sees(_from, 560) && Math.abs(wrap(way - group.rotation.y)) < 0.7) { beat = 1; for (const a of [-0.22, 0, 0.22]) shoot(_from, _v.set(p.x, F + 16, p.z), { speed: 1.75, damage: 11, spread: 0.02, turn: a, toy: 'walnut' }); wait = between(150); } else wait = 20; }
             if (i === 1 && open < 0.1 && wait <= 0) { for (const [x, z] of [[0, 0], ...spiral(3, 95)]) drop(_v.set(g.x, F + 130, g.z), new THREE.Vector3(p.x + x + tank.drive.vx * 45, F, p.z + z + tank.drive.vz * 45), { r: 38, damage: 13, time: rnd(88, 104), height: 120, mesh: bigNut(), spin: 0.14 }); wait = 190; }
             if (i === 2) {
                 if (leap) { leap.t += dt; const k = Math.min(1, leap.t / 62); g.x = leap.x + (leap.to.x - leap.x) * k; g.z = leap.z + (leap.to.z - leap.z) * k; leap.h = 150 * 4 * k * (1 - k); if (k >= 1) { addShake(0.5); createExplosion(_v.copy(g).setY(F + 6), 0.9); if (d < 84) { hurt(18, g); shove(dx / Math.max(8, d) * 3.6, dz / Math.max(8, d) * 3.6); } leap = null; wait = 120; } }

@@ -32,6 +32,7 @@ import { FIRE, GLOW, PUFF, RING, SPARK, emit, sparkle } from '../../effects/part
 import { destroyAirUnit } from '../../entities/airUnits.js';
 import { airUnits } from '../../entities/registry.js';
 import { plane } from '../../player/plane.js';
+import { between } from '../../sim/bossPace.js';
 import { state } from '../../state.js';
 import { mount, nearest, phases, shaken } from '../phases.js';
 import { aimPoint, headingToPlayer, makeUnit, ownShot, pitchTo, sees, shoot, turnTo } from '../toys.js';
@@ -143,27 +144,27 @@ export function spawnNova(hall) {
         for (const [p, q, m] of rods) m.visible = stars[p].alive && stars[q].alive; for (const o of stars) if (o.alive && Math.random() < s * 3) emit(GLOW, o.at.x, o.at.y, o.at.z, { life: 0.3, s0: 50, s1: 20, color: STAR, glow: 1, a: 0.35 });
         for (let k = 0; k < 2; k++) { const q = Math.random(); emit(GLOW, head.position.x + (bear.position.x - head.position.x) * q, head.position.y + (bear.position.y - head.position.y) * q, head.position.z + (bear.position.z - head.position.z) * q, { life: 0.4, s0: 6 + 40 * q, s1: 6 + 44 * q, color: [0.4, 0.6, 1], glow: 1, a: 0.12 }); } // the light he throws her with
         if ((wait -= dt) > 0 || state._playerDown) return; _from.set(...M.BEAR.mouth).applyMatrix4(bear.matrixWorld); const dead = hall.fallen()[0];
-        if (dead && ++volley % 2) { dead.state = 'gone'; dead.mesh.visible = false; shoot(_from, aimPoint(_from, 0.75), { toy: 'planet', tint: dead.i, speed: 0.75, damage: 16, spread: 0.01 }); playBossRoar(); burst(dead.at, 10, { color: DUST, v: 60 }); wait = 110; return; }
-        const o = nearest(stars); if (!o) return; _from.copy(o.at); const at = aimPoint(_from, 0.85); for (const k of [-1, 0, 1]) shoot(_from, at, { toy: 'star', speed: 0.85, damage: 7, spread: 0.03, turn: k * 0.12 }); _playKeyClick(); wait = 95;
+        if (dead && ++volley % 2) { dead.state = 'gone'; dead.mesh.visible = false; shoot(_from, aimPoint(_from, 0.75), { toy: 'planet', tint: dead.i, speed: 0.75, damage: 16, spread: 0.01 }); playBossRoar(); burst(dead.at, 10, { color: DUST, v: 60 }); wait = between(110); return; }
+        const o = nearest(stars); if (!o) return; _from.copy(o.at); const at = aimPoint(_from, 0.85); for (const k of [-1, 0, 1]) shoot(_from, at, { toy: 'star', speed: 0.85, damage: 7, spread: 0.03, turn: k * 0.12 }); _playKeyClick(); wait = between(95);
     }
     /** What the hole takes does not come back: no shot reaches him. Light is all it cannot stand. */
     function swallow(s, dt) {
         hole.disc.rotation.z += s * 1.6; hole.halo.quaternion.copy(camera.quaternion); const k = hole.group.scale.x; for (let n = 0; n < 2; n++) { const b = rnd(0, TAU), r = rnd(160, 420); emit(GLOW, Math.sin(b) * r, F + HOLE + rnd(-60, 60), Math.cos(b) * r, { vx: -Math.sin(b) * r * 0.8 + Math.cos(b) * 90, vy: 0, vz: -Math.cos(b) * r * 0.8 - Math.sin(b) * 90, life: 1.1, s0: 9 * k, s1: 2, color: VIOLET, glow: 1, a: 0.7 }); }
         for (const o of switches) { o.step(dt); if (o.armed) emit(GLOW, o.at.x, o.at.y, o.at.z, { life: 0.08, s0: 60 + 16 * Math.sin(t * 6), s1: 60, color: [1, 0.35, 0.25], glow: 1, a: 0.5 }); }
-        if ((wait -= dt) > 0 || state._playerDown) return; _from.copy(head.position); const at = aimPoint(_from, 0.8); for (const n of [-1, 1]) shoot(_from, at, { toy: 'star', speed: 0.8, damage: 7, spread: 0.04, turn: n * 0.08 }); wait = 120;
+        if ((wait -= dt) > 0 || state._playerDown) return; _from.copy(head.position); const at = aimPoint(_from, 0.8); for (const n of [-1, 1]) shoot(_from, at, { toy: 'star', speed: 0.8, damage: 7, spread: 0.04, turn: n * 0.08 }); wait = between(120);
     }
     /** All his holes ajar: spokes of light turn through the hall. They glow faintly before they burn. */
     function glare(s, dt) {
         rays.visible = true; group.position.y = near(group.position.y, F + 60, 0.6 * dt); burn = Math.min(1, burn + s / 2.4); rays.position.copy(top); rays.rotation.y += s * 0.42 * burn; sore = Math.max(0, sore - s); turn.rotation.z = Math.sin(t * 19) * 0.03; for (const m of beams) { m.material.opacity = burn < 1 ? 0.1 + 0.08 * Math.sin(t * 20) : 0.55 + 0.1 * Math.sin(t * 31); }
         if (Math.random() < s * 16) emit(PUFF, top.x + rnd(-30, 30), top.y + 30, top.z + rnd(-30, 30), { vy: 40, life: 1.6, s0: 8, s1: 26, color: [0.4, 0.4, 0.45], a: 0.5 });
         if (burn >= 1 && sore <= 0 && !state._playerDown && state._graceTimer <= 0) for (const m of beams) { m.parent.getWorldDirection(_v); _w.subVectors(plane.position, top); const d = _w.dot(_v); if (d > 40 && _w.addScaledVector(_v, -d).length() < 13) { damagePlayer(12, top); sparkle(plane.position, HOT, 12); sore = 0.8; break; } }
-        if ((wait -= dt) > 0 || state._playerDown) return; _from.copy(head.position); shoot(_from, aimPoint(_from, 0.8), { toy: 'star', speed: 0.8, damage: 7, spread: 0.05 }); wait = 80;
+        if ((wait -= dt) > 0 || state._playerDown) return; _from.copy(head.position); shoot(_from, aimPoint(_from, 0.8), { toy: 'star', speed: 0.8, damage: 7, spread: 0.05 }); wait = between(80);
     }
     /** His head, off its neck, in hops round the hall. */
     function flee(s, dt) {
         if (hop < 0) hop = 0; const was = Math.floor(hop); hop += s * 0.72; path += s * 0.34; const b = path, r = 262 + 34 * Math.sin(path * 2.3); _v.set(Math.sin(b) * r, F + 60 + 205 * Math.sin((hop % 1) * Math.PI), Math.cos(b) * r); jump.lerpVectors(out, _v, clamp01(hop / 0.6)); head.position.copy(jump); head.rotation.set(Math.sin(hop * Math.PI * 2) * 0.35, headingToPlayer(head), Math.sin(t * 7) * 0.15, 'YXZ'); const land = 1 - 0.25 * Math.max(0, 1 - Math.abs((hop % 1) - 0.02) * 14); head.scale.set(2 - land, land, 2 - land);
         if (Math.floor(hop) > was) { burst(head.position, 12, { color: DUST, v: 90 }); emit(RING, head.position.x, F + 6, head.position.z, { life: 0.6, s0: 20, s1: 170, color: STAR, glow: 1 }); if (!state._playerDown && ++volley % 2) { _from.copy(head.position); for (let k = 0; k < 9; k++) shoot(_from, _w.set(Math.sin(k / 9 * TAU) * 300, 120, Math.cos(k / 9 * TAU) * 300).add(_from), { toy: 'star', speed: 0.8, damage: 7 }); playGlass(0.4); } }
-        if ((wait -= dt) > 0 || state._playerDown) return; _from.copy(head.position); shoot(_from, aimPoint(_from, 0.85), { toy: 'star', speed: 0.85, damage: 7, spread: 0.04 }); wait = 75;
+        if ((wait -= dt) > 0 || state._playerDown) return; _from.copy(head.position); shoot(_from, aimPoint(_from, 0.85), { toy: 'star', speed: 0.85, damage: 7, spread: 0.04 }); wait = between(75);
     }
     const share = shaken(stars, 0.25), hurt = shaken([{ at: head.position, get alive() { return unit.hp > 0 && fight.index === 2; }, get unit() { return unit; } }], 1);
     const fight = phases(() => unit.hp, [

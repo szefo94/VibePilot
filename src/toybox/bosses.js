@@ -27,6 +27,7 @@ import { invalidateShape, shapeOf } from '../combat/hitShapes.js';
 import { groundLevel } from '../config.js';
 import { scene } from '../core/scene.js';
 import { plane } from '../player/plane.js';
+import { between } from '../sim/bossPace.js';
 import { state } from '../state.js';
 import { JACK, VACUUM, diggerBody, diggerBoom, diggerEngine, diggerLoad, diggerStick, diggerTrack, jackBox, jackCrank, jackGlove, jackHead, jackLatch, jackLid, jackSpring, juggleBall, queenCrown, sandHeap, swarmWasp, vacuumBody, vacuumCell, vacuumCore, vacuumLidar, vacuumRing, vacuumTable, wasp } from './models.js';
 import { hose, washRing } from './hose.js';
@@ -110,12 +111,12 @@ function jack({ at, crank: crankAt }) {
     const face = () => _v.set(x, y + (isOpen ? 170 : 60), z);
     const fight = phases(() => unit.hp, [
         { note: () => tr`Shoot the padlocks on his box until they fall off (${alive(locks)} left). Only then can the lid open.`, aim: () => { const c = nearest(locks); return c ? _v.copy(c.at) : face(); }, done: () => !alive(locks),
-            step(dt) { rattle = 1 + 3 - alive(locks); spit(dt, 150); } },
+            step(dt) { rattle = 1 + 3 - alive(locks); spit(dt, between(150)); } },
         { title: 'The lid is loose!', sub: 'Shoot him when he jumps out of the box. While the lid is shut, nothing hurts him.', floor: HIDES, open: () => isOpen, aim: face, note: () => (isOpen ? 'OPEN — FIRE!' : 'The lid is shut and stops your shots. Wait until he jumps out, then shoot.'),
             enter() { rattle = 0; clock = 30; },
             step(dt) {
                 if ((clock -= dt) <= 0) { isOpen = !isOpen; clock = isOpen ? 520 : 140; wait = 40; if (isOpen) playBossRoar(); }
-                fan(dt, 5, 105);
+                fan(dt, 5, between(105));
             } },
         { title: 'He shut himself in!', sub: 'The crank has flown off his box. Fly to it, pick it up and bring it back to the box to wind him up.', note: () => (loose.held ? 'You have the crank. Now fly with it to the box to wind him up.' : winding ? 'Winding…' : 'Fly to the crank that fell off and pick it up. You need it to wind up the box.'),
             aim: () => (loose.held || winding ? slot.at : loose.at), trigger: () => (winding ? null : loose.held ? slot : loose),
@@ -143,7 +144,7 @@ function jack({ at, crank: crankAt }) {
                     const v = lid.userData.v; v[1] -= 0.07 * dt; lid.position.x += v[0] * dt; lid.position.y += v[1] * dt; lid.position.z += v[2] * dt; lid.rotation.x -= 0.14 * dt; lid.rotation.z += 0.09 * dt;
                     if (lid.position.y < -20) { group.remove(lid); invalidateShape(group); }
                 }
-                fan(dt, 7, 70);
+                fan(dt, 7, between(70));
             } },
     ]);
     const unit = makeUnit({ group, name: 'Jack-in-the-Box', hp: HP, color: '#ff5a4a', xp: 400, boss: true, radius: 90, resist: armour(() => fight, () => _v.set(x, y + S * 0.7, z), shake),
@@ -217,7 +218,7 @@ function digger({ path, tap }) {
     const over = { at: new THREE.Vector3(), label: 'Digger' }; // where to fly with the hose
     const fight = phases(() => unit.hp, [
         { note: () => tr`Its armour stops your shots. Shoot at its tracks until they come off (${alive(tracks)} left).`, aim: () => { const c = nearest(tracks); return c ? _v.copy(c.at) : mid(); }, done: () => !alive(tracks),
-            step(dt) { s += (alive(tracks) === 2 ? 0.24 : 0.12) * dt; for (const b of belts) b.run(s); const way = along(path, s, group.position); turnTo(group, way + (alive(tracks) === 1 ? (tracks[0].alive ? -0.3 : 0.3) : 0), 0.03 * dt); sling(dt, 6, 135); } },
+            step(dt) { s += (alive(tracks) === 2 ? 0.24 : 0.12) * dt; for (const b of belts) b.run(s); const way = along(path, s, group.position); turnTo(group, way + (alive(tracks) === 1 ? (tracks[0].alive ? -0.3 : 0.3) : 0), 0.03 * dt); sling(dt, 6, between(135)); } },
         { title: 'It is stuck, and digs itself in!', sub: 'It has dug itself in. Fly to the tap, take the garden hose and wash the sand away with water.', note: washNote,
             aim: () => (water.held ? over.at : water.valve.at), trigger: () => (water.held ? over : water.valve), done: () => wash === 1,
             enter() {
@@ -226,11 +227,11 @@ function digger({ path, tap }) {
                 ring = washRing(WASH_R); scene.add(heap, puddle); water.arm(); wait = 90;
             },
             step(dt) {
-                rinse(dt); ring.mesh.visible = water.held; sling(dt, water.held ? 4 : 5, water.held ? 200 : 150);
+                rinse(dt); ring.mesh.visible = water.held; sling(dt, water.held ? 4 : 5, water.held ? 200 : between(150));
                 if (wash === 1) { scene.remove(heap); ring.dispose(); water.close(); }
             } },
         { title: 'Washed out!', sub: 'It is stuck in the mud. Fly round behind it and shoot at the engine at its back.', note: 'It is stuck in the mud and cannot turn. Get behind it and shoot at the engine.', aim: () => (engine[0].alive ? _v.set(0, 50, -52).applyQuaternion(group.quaternion).add(group.position) : mid()), done: () => !engine[0].alive,
-            step(dt) { sling(dt, 6, 130); } },
+            step(dt) { sling(dt, 6, between(130)); } },
         { title: 'Engine out!', sub: 'Its armour is gone. Shoot at any part of it, every hit counts now.', floor: 0, aim: mid, note: 'NO ARMOUR — FIRE!',
             enter() { playBossRoar(); wait = 60; arm = 0; },
             step(dt) { // the arm goes mad: it whirls round with a full bucket, and earth flies all the way round
@@ -249,7 +250,7 @@ function digger({ path, tap }) {
                 if ((wait -= dt) > 0) return;
                 _from.set(0, 118, 0).add(group.position);
                 if (!sees(_from, 560)) { wait = 15; return; }
-                whirl = WHIRL; flung = 0; wait = 85 - WHIRL;
+                whirl = WHIRL; flung = 0; wait = between(85 - WHIRL, WHIRL);
             } },
     ]);
     const unit = makeUnit({ group, name: 'Toy digger', hp: HP, color: '#ffb01e', xp: 400, boss: true, radius: 80, resist: armour(() => fight, () => _v.copy(group.position).setY(group.position.y + 60), shake),
@@ -324,14 +325,14 @@ function queen({ at }, map) {
     };
     const fight = phases(() => unit.hp, [
         { note: () => tr`Her guards catch every shot meant for the queen. Shoot the guards down first (${alive(guards)} left).`, aim: () => { const c = nearest(guards); return c ? _v.copy(c.at) : her(); }, done: () => !alive(guards),
-            step(dt) { fly(dt, { pace: 0.75, turn: 0.0038 }); sting(dt, 3, 140); } },
+            step(dt) { fly(dt, { pace: 0.75, turn: 0.0038 }); sting(dt, 3, between(140)); } },
         { title: 'Her guards are down!', sub: 'Her guards are gone. Now shoot at the queen herself.', floor: HIDES, aim: her, note: () => (dive > 0 ? 'DIVING — BREAK!' : 'Fly after the queen and aim a little ahead of her, so that your shots meet her on the way.'),
-            step(dt) { fly(dt, { pace: 0.9, turn: 0.0045, dives: 470 }); call(dt, 660); sting(dt, 3, 115); } },
+            step(dt) { fly(dt, { pace: 0.9, turn: 0.0045, dives: 470 }); call(dt, 660); sting(dt, 3, between(115)); } },
         { title: 'A swarm covers her!', sub: 'The queen hides behind a swarm. Fly to the merry-go-round and spin it up: its wind will blow the wasps apart.', note: () => (blown ? 'The wind takes the swarm…' : 'The swarm keeps the queen safe. Fly to the merry-go-round and set it spinning, so that the wind blows the wasps away.'),
             aim: () => (blown ? her() : roof.at), trigger: () => (blown ? null : roof), done: () => blown === 1,
             enter() { dive = 0; const one = swarmWasp(); swarm = new THREE.InstancedMesh(one.geometry, one.material, SWARM); swarm.frustumCulled = false; scene.add(swarm); drawSwarm(); roof.arm(); },
             step(dt) {
-                roof.step(dt); fly(dt, { pace: 0.6, turn: 0.003 }); sting(dt, 3, 130);
+                roof.step(dt); fly(dt, { pace: 0.6, turn: 0.003 }); sting(dt, 3, between(130));
                 if (blown) { blown = Math.max(1, blown - dt); if (Math.random() < 0.6) emit(PUFF, round.x + (Math.random() - 0.5) * 300, groundLevel + 150 + Math.random() * 150, round.z + (Math.random() - 0.5) * 300, { vx: (group.position.x - round.x) * 0.4, vz: (group.position.z - round.z) * 0.4, vy: 10, life: 1.2, s0: 4, s1: 16, a: 0.25 }); }
                 drawSwarm();
                 if (blown === 1) { scene.remove(swarm); swarm.dispose(); }
@@ -340,7 +341,7 @@ function queen({ at }, map) {
             enter() { dazed = 300; diveIn = 420; barbs.rest(); },
             step(dt) {
                 if (dazed > 0) { dazed -= dt; group.rotation.z = Math.sin(t * 0.11) * 0.35; group.position.y += (home.y - 30 - group.position.y) * 0.01 * dt; if (dazed <= 0) { group.rotation.z = 0; playBossRoar(); } return; }
-                fly(dt, { pace: 1, turn: 0.006, dives: 330 }); call(dt, 520); sting(dt, 5, 80);
+                fly(dt, { pace: 1, turn: 0.006, dives: 330 }); call(dt, 520); sting(dt, 5, between(80));
             } },
     ]);
     const unit = makeUnit({ group, name: 'Wasp queen', hp: HP, color: '#ff8a1e', xp: 400, boss: true, radius: 80, resist: armour(() => fight, her),
@@ -392,7 +393,7 @@ function vacuum({ path, dock, socket }) {
         if (!sees(_from, 560)) { wait = 15; return; }
         const at = aimPoint(_from, 0.85, 0.7);
         for (let i = -1; i <= 1; i++) shoot(_from, at, { speed: 0.85, damage: 8, spread: 0.02, turn: i * 0.1 });
-        wait = 105 - 10 * mad;
+        wait = between(105 - 10 * mad);
     };
     const atDock = new THREE.Vector3(...dock.stop), total = () => path.lengths.reduce((x, y) => x + y, 0);
     let dockS = 0, near = Infinity;

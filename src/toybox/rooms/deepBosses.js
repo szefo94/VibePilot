@@ -22,6 +22,7 @@ import { airUnits } from '../../entities/registry.js';
 import { sonar } from '../../player/vehicles/sub.js';
 import { plane } from '../../player/plane.js';
 import { vehicle } from '../../player/vehicle.js';
+import { between } from '../../sim/bossPace.js';
 import { state } from '../../state.js';
 import { banner } from '../hud.js';
 import { mount, nearest, phases, shaken } from '../phases.js';
@@ -116,15 +117,15 @@ export function spawnGlove(deep) {
         if (sonar.passes(group.position) && !deaf && i === 1) { stun = 11; deaf = 12; playScreech('squid'); banner('His poor ears!', 'He cannot turn now. Swim round behind him.'); burst(group.position, 16, { color: [0.4, 1, 0.9], v: 80, glow: 1 }); }
         if (i === 2) { rocket(s, dt); wave(s); seat(); return; }
         _w.set(Math.sin(t * 0.22) * 190, F + 250 + 30 * Math.sin(t * 0.6), Math.cos(t * 0.17) * 170); if (!stun) { _v.subVectors(_w, group.position); const d = _v.length(); _v.multiplyScalar(Math.min(0.6, d * 0.02) / Math.max(1, d)); v.lerp(_v, 0.04 * dt); group.position.addScaledVector(v, dt); group.rotation.y = turnBy(group.rotation.y, toPlayer(group), (i ? 0.034 : 0.022) * dt); } group.rotation.z = stun ? Math.sin(t * 14) * 0.08 : Math.sin(t * 0.8) * 0.06; monocle.position.y = 14 - (stun ? 26 * clamp01(stun) : 0);
-        if (i === 0) { if (lash >= 0) { reach = near(reach, wait > 0 ? 1 : 0, 0.028 * dt); wait -= dt; if (reach > 0.85 && tips[lash].alive && tips[lash].at.distanceTo(plane.position) < 40 && !state._playerDown) { damagePlayer(10, group.position); bubbles(plane.position, 12); wait = 0; } if (wait <= 0 && reach < 0.05) { lash = -1; wait = 100; } } else if ((wait -= dt) <= 0) { const o = nearest(tips); if (o && sees(group.position, 330)) { lash = tips.indexOf(o); wait = 85; } else if (sees(group.position, 460)) { squirt(3); wait = 130; } else wait = 25; } }
-        else if (!stun && (wait -= dt) <= 0) { if (sees(group.position, 460)) { squirt(++puff % 3 ? 3 : 8); wait = 120; } else wait = 25; }
+        if (i === 0) { if (lash >= 0) { reach = near(reach, wait > 0 ? 1 : 0, 0.028 * dt); wait -= dt; if (reach > 0.85 && tips[lash].alive && tips[lash].at.distanceTo(plane.position) < 40 && !state._playerDown) { damagePlayer(10, group.position); bubbles(plane.position, 12); wait = 0; } if (wait <= 0 && reach < 0.05) { lash = -1; wait = 100; } } else if ((wait -= dt) <= 0) { const o = nearest(tips); if (o && sees(group.position, 330)) { lash = tips.indexOf(o); wait = 85; } else if (sees(group.position, 460)) { squirt(3); wait = between(130); } else wait = 25; } }
+        else if (!stun && (wait -= dt) <= 0) { if (sees(group.position, 460)) { squirt(++puff % 3 ? 3 : 8); wait = between(120); } else wait = 25; }
         wave(s); seat(); if (!deep.lit(group.position, 420)) { _w.set(0, 17, 60).applyMatrix4(group.matrixWorld); deep.eyes(_w, 26, 17, 0.6); }
     } });
     /** Ink out of the cuff on top of him. */
     const squirt = n => { _from.set(0, 112, 10).applyMatrix4(group.matrixWorld); const at = aimPoint(_from, 0.7, 0.6); for (let k = 0; k < n; k++) shoot(_from, at, { toy: 'ink', speed: 0.7, damage: 7, spread: 0.03, turn: (k - (n - 1) / 2) * 0.17 }); burst(_from, 12, { color: INK, v: 50, s1: 18 }); _playToyGun('cork'); };
     function rocket(s, dt) {
         path += s; const a = path * 0.9, r = 230 + 90 * Math.sin(path * 1.7); _w.set(Math.sin(a) * r, F + 240 + 110 * Math.sin(path * 1.3), Math.cos(a) * r * 0.9); _v.subVectors(_w, group.position); group.position.lerp(_w, Math.min(1, 2.2 * s)); group.rotation.set(Math.sin(path * 4) * 0.6, Math.atan2(_v.x, _v.z), path * 5); group.scale.setScalar(1.25 * (0.62 + 0.38 * unit.hp / FLIGHT)); _from.set(0, 14, -56).applyMatrix4(group.matrixWorld); bubbles(_from, Math.random() < 30 * s ? 3 : 1, { size: 3, spread: 12 });
-        if ((wait -= dt) <= 0 && !state._playerDown) { shoot(group.position, plane.position, { toy: 'ink', speed: 0.65, damage: 7, spread: 0.05 }); wait = 80; }
+        if ((wait -= dt) <= 0 && !state._playerDown) { shoot(group.position, plane.position, { toy: 'ink', speed: 0.65, damage: 7, spread: 0.05 }); wait = between(80); }
     }
     const share = shaken(tips, 0.3), hurt = shaken([{ at: group.position, get alive() { return unit.hp > 0 && fight.index > 0; }, get unit() { return unit; } }], 0);
     const left = () => tips.filter(o => o.alive).length;

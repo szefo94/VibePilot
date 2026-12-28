@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Toybox bosses leave time to answer
+- **The Sack (garbage truck) attacks less often.** Untied, he now rests 5 seconds instead of 2 between two breaths, and rests once before the first, so there is time to fetch a yellow cube and bring it to the front. He takes his breath a little longer before he draws. Tied up, he throws about every 3.5 seconds instead of 2, and the ring on the ground warns for 1.5 seconds. The time for the stars of this fight is 15 seconds longer.
+- **All other bosses that fired more often than about every 2.7 seconds are slower**, the fastest the most: what came every second now comes every 2 seconds. Damage, health, the shots in a volley and their speed are unchanged. One curve does it (`src/sim/bossPace.js`); the original numbers stay in the bosses' files for a later hard mode. The Islands' bosses are as they were.
+
 ### Documentation written anew
 - The README is a short front page again; the rest moved into guides in `docs/`: `modes.md` (all ten modes), `controls.md` (one table for each thing you fly or drive), `toybox.md` (every place, stage by stage), `islands.md`, `phone-and-gamepad.md`, `settings.md`, `development.md`. All were checked against the code, and the pictures show the current game.
 - The list of functions by hand is gone: it described files that no longer exist in that form.

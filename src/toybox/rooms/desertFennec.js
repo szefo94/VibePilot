@@ -17,6 +17,7 @@ import { GLOW, PUFF, emit } from '../../effects/particles.js';
 import { addShake } from '../../effects/shake.js';
 import { plane } from '../../player/plane.js';
 import { struck, tank } from '../../player/vehicles/tank.js';
+import { between } from '../../sim/bossPace.js';
 import { state } from '../../state.js';
 import { solidWorld } from '../../world/solidWorld.js';
 import { alive, mount, nearest, phases, sumHp } from '../phases.js';
@@ -71,7 +72,7 @@ export function spawnFennec(desert) {
         if ((preyIn -= sec) <= 0 || (prey && (prey.down || (prey === tank && state._playerDown)))) { const list = [...desert.allies.filter(a => !a.down), ...(state._playerDown ? [] : [tank, tank])].filter(o => o !== prey); prey = list[Math.floor(Math.random() * list.length)] ?? tank; preyIn = rnd(4.5, 7); }
         const at = prey === tank ? plane.position : prey?.group.position; if (!at) return; const d = far(at, g), way = Math.atan2(at.x - g.x, at.z - g.z), mad = unit.hp < HP.engine / 2;
         body.drive(way, warned > 0 || d < 150 ? 0 : mad ? 0.95 : 0.75, mad ? 0.014 : 0.0115, dt, others()); const off = swing(m, way, 0.026, dt); load -= dt;
-        if (gun(dt, _v.set(at.x, sandAt(at.x, at.z) + 15, at.z).clone(), 16)) { load = mad ? 85 : 120; if (++volley % 3 === 0 && prey === tank) salvo(at.x + tank.drive.vx * 50, at.z + tank.drive.vz * 50, 92); return; } if (load <= 0 && off < 0.1 && warned <= 0) warned = 40;
+        if (gun(dt, _v.set(at.x, sandAt(at.x, at.z) + 15, at.z).clone(), 16)) { load = between(mad ? 85 : 120, 40); if (++volley % 3 === 0 && prey === tank) salvo(at.x + tank.drive.vx * 50, at.z + tank.drive.vz * 50, 92); return; } if (load <= 0 && off < 0.1 && warned <= 0) warned = 40;
     };
     const unit = makeUnit({ group: rear, name: 'Fennec', hp: HP.engine, color: '#ffb02a', xp: 400, boss: true, radius: 40, resist(n, weapon) { const v = weapon === 'bullet' ? struck(rear) : null; if (v && facing(v) > -0.1) { clank(rear.position); return 0; } return fight.take(n); }, think(au, dt) {
         const sec = dt / TARGET_FPS; t += dt; clock += sec; kick = Math.max(0, kick - 0.06 * dt); m.barrel.position.z = 11 - 5 * kick; m.tail.rotation.z = 0.25 * Math.sin(t * 0.05); m.tail.rotation.x = 0.1 * Math.sin(t * 0.031);

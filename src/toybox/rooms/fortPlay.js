@@ -28,6 +28,7 @@ import { groundLevel, TARGET_FPS } from '../../config.js';
 import { createExplosion } from '../../effects/effects.js';
 import { FIRE, PUFF, RING, SPARK, emit, sparkle } from '../../effects/particles.js';
 import { plane } from '../../player/plane.js';
+import { between } from '../../sim/bossPace.js';
 import { state } from '../../state.js';
 import { canvasTexture } from '../../world/roomKit.js';
 import { mount, phases } from '../phases.js';
@@ -185,7 +186,7 @@ export function spawnTitan(fort) {
         group.rotation.x = 0;
         if (i === 0) { // round the rug; stands, opens, fires, shuts
             cycle += s; const c = cycle % 8.5, stands = c > 3.4; open = near(open, stands && c < 7.7 ? 1 : 0, s * 2.6);
-            if (!stands) { a += s * 0.55; walk(_w.set(rug.x + Math.sin(a) * 125, 0, rug.z + Math.cos(a) * 105).clone(), 0.95, dt); } else { turnTo(group, headingToPlayer(group), 0.03 * dt); stride = near(stride, Math.round(stride / Math.PI) * Math.PI, 0.1 * dt); if (open > 0.9 && (wait -= dt) <= 0 && !state._playerDown) { salvo(); wait = ++volley % 4 ? 16 : 70; } }
+            if (!stands) { a += s * 0.55; walk(_w.set(rug.x + Math.sin(a) * 125, 0, rug.z + Math.cos(a) * 105).clone(), 0.95, dt); } else { turnTo(group, headingToPlayer(group), 0.03 * dt); stride = near(stride, Math.round(stride / Math.PI) * Math.PI, 0.1 * dt); if (open > 0.9 && (wait -= dt) <= 0 && !state._playerDown) { salvo(); wait = ++volley % 4 ? 16 : between(70); } }
             march();
         } else if (i === 1) { open = near(open, 0, s * 3); a += s * 0.4; walk(_w.set(rug.x + Math.sin(a) * 90, 0, rug.z + Math.cos(a) * 90).clone(), 0.5, dt); march(); turnTo(group, headingToPlayer(group), 0.03 * dt); if (Math.random() < s * 5) emit(RING, mast.at.x, mast.at.y + 38, mast.at.z, { life: 0.7, s0: 6, s1: 44, color: [1, 0.4, 0.3], glow: 1, a: 0.7 }); }
         else if (i === 2) { // to and fro across the rug; stops in the middle to listen for his television
@@ -196,7 +197,7 @@ export function spawnTitan(fort) {
         } else { // torn open: round and round
             whirl = near(whirl, 1, s * 0.6); torso.rotation.y += (0.03 + 0.05 * whirl) * dt; head.rotation.z = 0.35; a += s * 0.5; walk(_w.set(rug.x + Math.sin(a) * 105, 0, rug.z + Math.cos(a) * 90).clone(), 0.7, dt); march(); arms.forEach((m, k) => { m.rotation.z = (k ? 1 : -1) * 1.2 * whirl; m.rotation.x = 0; });
             if (Math.random() < s * 16) { _from.set(rnd(-20, 20), 70, 20).applyMatrix4(torso.matrixWorld); emit(FIRE, _from.x, _from.y, _from.z, { vy: 40, life: 0.5, s0: 8, s1: 3, a: 0.9 }); }
-            if ((wait -= dt) <= 0 && !state._playerDown) { _from.set(0, 70, 0).applyMatrix4(torso.matrixWorld); const at = aimPoint(_from, 0.75, 0.5), spray = ++volley % 4 === 0; for (let k = 0; k < (spray ? 9 : 3); k++) shoot(_from, at, { speed: 0.75, damage: 7, spread: 0.04, turn: spray ? k / 9 * TAU : (k - 1) * 0.2, toy: 'cog' }); _playKeyClick(); wait = spray ? 90 : 62; }
+            if ((wait -= dt) <= 0 && !state._playerDown) { _from.set(0, 70, 0).applyMatrix4(torso.matrixWorld); const at = aimPoint(_from, 0.75, 0.5), spray = ++volley % 4 === 0; for (let k = 0; k < (spray ? 9 : 3); k++) shoot(_from, at, { speed: 0.75, damage: 7, spread: 0.04, turn: spray ? k / 9 * TAU : (k - 1) * 0.2, toy: 'cog' }); _playKeyClick(); wait = between(spray ? 90 : 62); }
         }
         seat(dt);
     }

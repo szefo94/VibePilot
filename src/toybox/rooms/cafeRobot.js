@@ -17,6 +17,7 @@ import { FIRE, GLOW, PUFF, SPARK, emit, sparkle } from '../../effects/particles.
 import { addShake } from '../../effects/shake.js';
 import { plane } from '../../player/plane.js';
 import { tank } from '../../player/vehicles/tank.js';
+import { between } from '../../sim/bossPace.js';
 import { state } from '../../state.js';
 import { ball, cyl, p as part } from '../models.js';
 import { alive, armour, mount, nearest, phases, sumHp } from '../phases.js';
@@ -79,7 +80,7 @@ export function spawnBarista(room, { ride, lose }) {
             trample(96, 10); spitCoffee(dt, 270, 2); if (!state._playerDown && (brood -= dt) < 0) { brood = 330; if (count() < 5) { m.port(_from); playScreech('ant'); ants.push(spawnAnt(room, Math.random() < 0.25 ? 'soldier' : 'worker', 2, { from: _from, onLost: gone })); burst(_from, 10, { v: 40, color: BROWN }); } }
         },
         android(dt) {
-            if (back > 0) { back -= dt; z = near(z, MARCH.z0, 4.6 * dt); x = near(x, MARCH.x, 1.5 * dt); up = near(up, HOVER, 1.4 * dt); warmed = 0; } else { z -= pace(PACE.android) * dt; x = MARCH.x * near_() + Math.sin(t * 0.011) * 90 * near_(); cannons(dt, 95);
+            if (back > 0) { back -= dt; z = near(z, MARCH.z0, 4.6 * dt); x = near(x, MARCH.x, 1.5 * dt); up = near(up, HOVER, 1.4 * dt); warmed = 0; } else { z -= pace(PACE.android) * dt; x = MARCH.x * near_() + Math.sin(t * 0.011) * 90 * near_(); cannons(dt, between(95, 45));
                 if ((ring -= dt) < 0 && !state._playerDown) { ring = alive(cuffs) ? 300 : 170; m.core.getWorldPosition(_from); for (let i = 0; i < 9; i++) shoot(_from, aimPoint(_from, 1.25, 0.7), { speed: 1.25, damage: 9, spread: 0.01, turn: (i - 4) * 0.13, toy: 'coffee' }); burst(_from, 12, { v: 80, color: BROWN }); } }
             if (unit.userData.decoy && !alive(cuffs)) { unit.userData.decoy = false; } m.droid.position.y = up + Math.sin(t * 0.04) * 7; const way_ = state._playerDown ? Math.PI : Math.atan2(plane.position.x - g.x, plane.position.z - g.z); m.droid.rotation.y = 0; turnTo(root, way_, 0.02 * dt); aimArms(dt, 0.12);
             m.core.material.emissiveIntensity = alive(cuffs) ? 0.5 : 1.3 + 0.6 * Math.sin(t * 0.25); m.droid.rotation.x = -0.06 + 0.04 * Math.sin(t * 0.03);
