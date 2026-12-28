@@ -10,6 +10,11 @@
 - **In the story** it is a side chapter off Grandpa's field, "Nobody rested at noon", through an old cellar pit; it leads on to the kitchen. An oberek plays.
 - Reusable code: `src/toybox/rooms/wheat*.js`; a horn of its own for the farm machines (`horn`), an excavator without one (`quiet`), a fire engine that fills at a ditch (`ditch`), and a height `y` for the rings of `warn()` in `src/toybox/rooms/lobs.js`.
 
+### The best result on every map
+- **Toybox:** a place that has been finished shows its best points and time in the corner of its card in the menu. The results after a flight name the record to beat, or the one just beaten. In flight the record stands under the clock (with the stars and the clock switched on in Settings).
+- **Islands:** every map (seed) keeps a best score of its own, one for Conquest and one for the Plot, for the 200 maps flown last (`src/game/islandBests.js`). It shows in the brief, on the game-over screen and beside the score in flight (with the score switched on in Settings). The old best score lives on as the best of all maps.
+- **Back to a good map:** the map chooser has buttons for the three maps with the highest scores.
+
 ### Remarks from playing the story
 - **Barn: the hatches in the granary's roof can be seen and hit.** Near them the camera rises over the eaves, the mortar's ring catches on a hatch and turns green, and the bomb goes off on the roof instead of under it. A turret that aims by itself (left alone, on a phone, with the co-pilot) goes for a hatch while there is a round in the mortar, and for the weathercock while it is loaded. A unit marked `lobOnly` gets all this (`src/player/vehicles/tank.js`).
 - **The cymbal monkey winds himself up.** Without his key he leaps across the attic bedroom to the toy drum, takes the sticks that have lain on it from the start, and every beat goes from the drum into him. Burst the drum and he drops them. It used to mend him from the other side of the room, with nobody playing it.

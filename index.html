@@ -44,6 +44,7 @@
     <link rel="modulepreload" href="src/controls/schema.js">
     <link rel="modulepreload" href="src/career/save.js">
     <link rel="modulepreload" href="src/core/settings.js">
+    <link rel="modulepreload" href="src/game/islandBests.js">
     <link rel="modulepreload" href="src/game/session.js">
     <link rel="modulepreload" href="src/core/storage.js">
     <link rel="modulepreload" href="src/game/kids.js">
@@ -243,6 +244,7 @@ src/audio/samples.js
 src/world/landMode.js
 src/world/landscape.js
 src/sim/heightField.js
+src/ui/scoreBest.js
 src/game/respawn.js
 src/entities/groundUnits.js
 src/sim/solids.js
@@ -316,7 +318,7 @@ src/audio/score.js
 </head><body class="at-menu">
     <div id="player-stats" class="ui-overlay">
         <span id="hp-display">HP: <span id="hp">100</span></span>
-        <span id="score-display">Score: <span id="score">0</span></span>
+        <span id="score-display">Score: <span id="score">0</span><small id="score-best"></small></span>
         <span id="level-display">Level: <span id="level">1</span></span>
         <span id="xp-display">XP: <span id="xp">0</span> / <span id="xp-to-next-level">100</span></span>
     </div>

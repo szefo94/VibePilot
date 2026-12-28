@@ -141,6 +141,8 @@ canvas {
     margin-left: 16px;
 }
 
+#score-best { opacity: 0.75; }
+
 #hp-display {
     color: var(--hud-amber);
     text-shadow: 0 0 5px rgba(255, 204, 0, 0.6);
@@ -894,6 +896,7 @@ body:has(#settings-dialog:not([hidden])) #paused { visibility: hidden; }
 .map-row { display: flex; gap: 6px; margin-top: 4px; }
 .map-row button { padding: 4px 9px; font: 12px 'Share Tech Mono', 'Courier New', monospace; color: var(--hud-primary); background: rgba(0, 30, 16, 0.9); border: 1px solid var(--hud-border-bright); border-radius: 4px; }
 .map-row button:hover, .map-row button:focus-visible { background: rgba(0, 255, 136, 0.18); outline: 2px solid var(--hud-amber); outline-offset: 1px; }
+.map-best { flex-wrap: wrap; } .map-best:empty { display: none; } .map-best button { color: #ffd23a; } .map-best button:disabled { opacity: 0.6; }
 .map-seed input { width: 120px; padding: 3px 6px; font: inherit; font-size: 12px; background: rgba(0,0,0,0.4); color: inherit; border: 1px solid rgba(0,255,120,0.35); border-radius: 4px; }
 @media (max-width: 520px) { .map-pick { flex-direction: column; } .map-info { text-align: center; } .map-row { justify-content: center; } }
 /* The start menu (ui/startFlow.js): tabs, what can be flown, and beside it the brief with Start. A room page shows only Start (.start-locked). */
@@ -916,6 +919,8 @@ body:has(#settings-dialog:not([hidden])) #paused { visibility: hidden; }
 .place-card .mode-title { font-size: 13px; line-height: 1.15; letter-spacing: 0.04em; }
 .place-icon { font-size: 25px; line-height: 1.15; text-shadow: none; }
 .place-rides { position: absolute; top: 6px; right: 6px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px; width: 48px; opacity: 0.75; }
+.place-best { position: absolute; top: 6px; left: 7px; display: flex; flex-direction: column; align-items: flex-start; font-size: 11px; line-height: 1.2; opacity: 0.85; font-variant-numeric: tabular-nums; } /* the best flight: points over time */
+.place-best b { color: #ffd23a; font-size: 13px; }
 .place-stars { color: #ffd23a; font-size: 15px; letter-spacing: 3px; line-height: 1; }
 .craft-icon { display: block; width: 22px; height: 14px; fill: currentColor; }
 .start-brief { display: flex; flex-direction: column; gap: 8px; box-sizing: border-box; min-height: 0; padding: 12px 16px 14px; text-align: left; background: rgba(0, 20, 12, 0.75); border: 1px solid var(--hud-border-bright); border-radius: 8px; }
@@ -970,6 +975,7 @@ body:has(#settings-dialog:not([hidden])) #paused { visibility: hidden; }
     #start-menu:not(.start-locked) > .menu-controls, #start-menu:not(.start-locked) > .menu-hint, #start-menu .map-kind-hint { display: none; }
     [data-map="islands"] .start-choice { overflow-y: auto; }
     [data-map="toybox"] .entry-list { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
+    .place-best { top: 4px; left: 6px; font-size: 10px; line-height: 1.05; } .place-best b { font-size: 12px; }
     .place-icon { font-size: 21px; } .place-card .mode-title { font-size: 12px; } .place-stars { font-size: 13px; } .place-rides .craft-icon { width: 18px; height: 11px; }
     .start-brief { padding: 8px 12px 10px; gap: 6px; } .brief-icon { font-size: 26px; } .brief-name { font-size: 15px; } .brief-head .place-stars { font-size: 14px; }
     .brief-about { margin-bottom: 6px; font-size: 12.5px; line-height: 1.3; } .brief-facts { font-size: 12px; gap: 3px 8px; line-height: 1.25; }

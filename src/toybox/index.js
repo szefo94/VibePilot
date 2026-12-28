@@ -56,10 +56,10 @@ import { setRadarInk } from '../ui/minimap.js';
 import { captureBaseline, enterRoom, snapshotWorld } from '../world/bedroom/index.js';
 import { solidWorld } from '../world/solidWorld.js';
 import { byLevel } from './briefs.js';
-import { PLACES, baseOf, keepDraw, lastDraw, placeOf, resultId, saveResult, setPlan } from './catalog.js';
+import { PLACES, baseOf, bestOf, keepDraw, lastDraw, placeOf, resultId, saveResult, setPlan } from './catalog.js';
 import { capsOf, drawStages } from './draw.js';
 import { stopped } from '../player/copilot/time.js';
-import { banner, bannerAway, clock, hideHud, pointAt, showResults, updateHud } from './hud.js';
+import { banner, bannerAway, clock, hideHud, pointAt, showBest, showResults, updateHud } from './hud.js';
 import { MAPS } from './places.js';
 import { ROOMS } from './rooms.js';
 import { CRASH, LOSS, TOY, score, starLostIn } from './score.js';
@@ -123,6 +123,7 @@ onHook('worldReady', () => {
     if (ROOM.craft) { const own = ROOM.craft(); flyCraft(own); if (own.cry) state.flareMaxAmmo = state.flareAmmo = own.cry.max; } // not the jet, but something that belongs here
     const last = LIST.at(-1).boss, figure = last?.wait && figureOf(last, ROOM.bosses);
     if (figure) waiting = standBy(figure, last.wait);
+    showBest(bestOf(resultId(PLACE, BASE)));
     begin(0);
     place();
     arrival = STORY?.arrives([...plane.position.toArray(), (stage.starts ?? LIST[0].starts ?? MAP.starts)[0][3]]) ?? null;
@@ -270,7 +271,7 @@ onHook('feedback', facts => {
 /** The mission is over: the results, over the place the plane hangs in. `to`: the place whose hidden way the player has found (the story). */
 function end(to = null) {
     const r = result(), places = kids() ? byLevel() : PLACES, next = places[places.indexOf(PLACE) + 1] ?? null;
-    const story = STORY?.closing(to), { record } = saveResult(resultId(PLACE, BASE), { ...r, toys: run.toys });
+    const story = STORY?.closing(to), { record, before } = saveResult(resultId(PLACE, BASE), { ...r, toys: run.toys });
     _gameOverPos.copy(plane.position); state._goOrbitYaw = plane.rotation.y + Math.PI; state._goOrbitPitch = 0.3;
     state.isGameOver = true; state.speed = 0;
     hideHud(); setRemoteBossStatus(() => null);
@@ -278,7 +279,7 @@ function end(to = null) {
     const rows = LIST.map((t, k) => [t.step, tr`${clock(run.times[k])} / target ${clock(t.target * run.times[k] / (run.times[k] + run.quick[k] || 1))}`, `${r.parts[k]} / ${t.points}`]);
     rows.push(['Hidden toys', `${run.toys} / ${toys.length}`, `+${run.toys * TOY}`], ['Crashes', String(run.crashes), run.crashes ? `−${run.crashes * CRASH}` : '0']);
     if (run.losses) rows.push(['Lost and begun again', String(run.losses), `−${run.losses * LOSS}`]);
-    showResults({ place: PLACE.name, ...r, rows, record, cap: CAPS.soft, story, grow: copilot() && r.stars > 1 ? nextHelp() : null, next: story ? story.next : next && { name: next.name, go() {
+    showResults({ place: PLACE.name, ...r, rows, record, before, cap: CAPS.soft, story, grow: copilot() && r.stars > 1 ? nextHelp() : null, next: story ? story.next : next && { name: next.name, go() {
         const u = new URL(location.href);
         u.searchParams.set('toybox', next.id); u.searchParams.delete('seed'); u.searchParams.delete('draw'); u.searchParams.delete('from'); u.searchParams.set('autostart', '');
         offBackGuard(() => location.replace(u.href));

@@ -37,6 +37,7 @@ export const TOYBOX = {
     // --- The HUD and the results (hud.js, index.js, stages.js, phases.js) ---
     '{0} of 3 stars within reach': 'W zasięgu gwiazdki: {0} z 3', '{0} for {1}': '{0} jeszcze {1}', '★ is yours': '★ już jest twoja',
     '{0} of 3 stars': 'Gwiazdki: {0} z 3',
+    'Best: {0} points · {1}': (n, time) => `Rekord: ${count(n, 'punkt', 'punkty', 'punktów')} · ${time}`, 'Best before: {0} points · {1}': (n, time) => `Poprzedni rekord: ${count(n, 'punkt', 'punkty', 'punktów')} · ${time}`,
     '{0} points · {1}{2}': (n, time, best) => `${count(n, 'punkt', 'punkty', 'punktów')} · ${time}${best}`, '· new best': '· nowy rekord', ' · new best': ' · nowy rekord',
     '{0} points · ★★★ only within {1}': '{0} punktów · ★★★ tylko w czasie do {1}', '★★ from {0}': '★★ od {0}', '★★★ from {0}': '★★★ od {0}',
     'All three stars!': 'Wszystkie trzy gwiazdki!', 'Next: {0}': 'Dalej: {0}', 'Fly it again': 'Leć jeszcze raz',

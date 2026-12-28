@@ -8,7 +8,7 @@
  *   placeOf(id)            the place of that id, else the first
  *   baseOf(place, id), resultId(place, i)   a place with `bases` can be begun at any of them: which one it is, and what its results are kept under
  *   bestOf(id)             { stars, points, seconds, toys } of the best flight there, or null
- *   saveResult(id, r)      keep `r` where it beats the best: → { record, starsUp }
+ *   saveResult(id, r)      keep `r` where it beats the best: → { record, starsUp, before: the best until now, or null }
  *   totalStars()           stars earned over all places
  *
  * Results have a storage key of their own, not a section of the career record: an older build drops the sections it does
@@ -86,7 +86,7 @@ export function saveResult(id, result) {
     const best = record ? { ...r } : { ...old };
     best.stars = Math.max(r.stars, old?.stars ?? 0);
     storageSet(KEY, JSON.stringify({ ...all, [id]: best }));
-    return { record, starsUp };
+    return { record, starsUp, before: old ?? null };
 }
 
 // --- What is drawn for a flight (draw.js) ---
