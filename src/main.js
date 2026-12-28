@@ -19,6 +19,7 @@ import { drawParticles } from './effects/particles.js';
 import { drawShots } from './effects/shots.js';
 import './player/stores.js';
 import './player/paint.js'; // the pilot's own paint, emblem and trails, once the world stands
+import './player/dress.js'; // and what they put on the other machines
 import { flightFeel } from './player/exhaust.js';
 import { drawMarks } from './effects/groundMarks.js';
 import { offSeed } from './core/offSeed.js';

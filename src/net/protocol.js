@@ -330,8 +330,8 @@ export const MSG = Object.freeze({
                           //   one string — src/net/rotation.js, e.g. 'tdm.30.8.5.10,ctf.3.10.5.10.1,coop.6.0.0.5.5')
                           //   only count on the HELLO that creates a non-default room; nem: the pilot's nemesis callsign (career),
                           //   honoured only when it is a pool or single-player ace callsign (callsigns.js cleanNemesis); pilot: the
-                          //   career's public look { rank, paint, decal, title, trail } (catalog.js cleanPilot on the server: rank 1..20,
-                          //   catalog ids unlocked at that rank, anything else the default) — relayed in JOIN and WELCOME.players
+                          //   career's public look { rank, paint, decal, title, trail, stars? } (catalog.js cleanPilot on the server: rank 1..20,
+                          //   catalog ids unlocked at that rank or with so many Toybox stars, anything else the default) — relayed in JOIN and WELCOME.players
     WELCOME: 'welcome',   // S→C  { units: { n: { weapon: damage } }, id, slot, team, score, mode, room, seed, hostId, spawn: {p, q}, players: [{ id, name, slot, team, pilot }],
                           //        rules: { scoreLimit, timeLimitMs, teamSize, maxHumans } (the room's, cleanRules; a co-op room's also waves, loneWolf, difficulty;
                           //        a ctf room's also map, the name of its arena),

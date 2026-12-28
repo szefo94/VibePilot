@@ -13,6 +13,7 @@ import { BRIEFS } from '../src/toybox/briefs.js';
 import { PLACES } from '../src/toybox/catalog.js';
 import { craftName } from '../src/ui/craftIcons.js';
 import { COSMETICS, MEDALS, RANKS } from '../src/career/catalog.js';
+import { GARAGE } from '../src/career/garage.js';
 import { MODES, TEAMS } from '../src/net/protocol.js';
 import { keyTable } from '../src/controls/prompts.js';
 
@@ -67,7 +68,7 @@ for (const file of FILES) (function walk(n, key) {
     for (const k in n) walk(n[k], key);
 })(acorn.parse(readFileSync(new URL(`../src/toybox/${file}.js`, import.meta.url), 'utf8'), { ecmaVersion: 'latest', sourceType: 'module' }));
 check('the tasks and bosses that may be drawn are in Polish', drawn.length > 150 && !missing(drawn).length, missing(drawn));
-const career = [...RANKS.map(r => r.name), ...MEDALS.flatMap(m => [m.name, m.desc]), ...Object.values(COSMETICS).flat().map(c => c.name)];
+const career = [...RANKS.map(r => r.name), ...MEDALS.flatMap(m => [m.name, m.desc]), ...Object.values(COSMETICS).flat().map(c => c.name), ...GARAGE.flatMap(m => [craftName(m.id), ...m.extras.map(e => e.name)]), 'Islands and Toybox', 'Toybox: armed', 'Toybox: toy craft', 'Toybox: machines', 'Extra', 'None'];
 check('ranks, medals and looks are in Polish', !missing(career).length, missing(career));
 check('modes and teams are in Polish', !missing([...Object.values(MODES).map(m => m.label), ...TEAMS.map(t => t.name)]).length);
 const rows = [true, false].flatMap(arcade => [true, false].flatMap(mouseSteering => keyTable({ arcade, mouseSteering }).map(([, what]) => what)));

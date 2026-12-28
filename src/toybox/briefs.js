@@ -5,9 +5,11 @@
  *   foe     against whom: the usual crowd, then the boss; where the boss is drawn (draw.js), both of them
  *   rides   what is flown or driven there, in the order it comes: ids of ui/craftIcons.js
  *
+ *   placesOf(ride)     where that is flown or driven · rideStars(ride)   the most stars earned in one of those places: what opens its trinkets
+ *
  * A new place needs an entry here: tests/toybox.mjs asks for one, and compares `rides` with the vehicles of the map's stages.
  */
-import { PLACES } from './catalog.js';
+import { PLACES, bestOf } from './catalog.js';
 
 /**
  * How hard a place is to understand and to fly for a child of about eight: 1 easy, 2 in between, 3 hard (many rules at once, driving
@@ -57,3 +59,5 @@ export const BRIEFS = Object.freeze({
     raid: { rides: ['gryphon'], foe: 'Moth-eaten toys from the old wardrobe, their four captains, and Archimoth', about: 'Ride a gryphon beside three camps in one long valley, wave after wave, up to the tree where every night lamp shines. A camp can fall.' },
     field: { rides: ['tractor', 'combine', 'loader'], foe: 'Three moles, wild boars and one enormous Turnip', about: 'A calm day on grandpa\'s farm, with no guns at all: plough, bring in the wheat, pull the neighbours out of the mud.' },
 });
+export const placesOf = ride => PLACES.filter(p => BRIEFS[p.id]?.rides.includes(ride));
+export const rideStars = ride => Math.max(0, ...placesOf(ride).map(p => bestOf(p.id)?.stars ?? 0));

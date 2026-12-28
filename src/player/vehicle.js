@@ -8,6 +8,7 @@
  *   vehicle()          the vehicle in force, or null: the plane
  *   board(v)           get into `v`; null: back into the plane. The caller places the player afterwards (game/respawn.js)
  *   onBoard(fn)        fn(v or null) after every change
+ *   modelOf(v)         its model: the one that is boarded, made the first time somebody asks
  *   sight(origin, dir) where the guns point from and to: both are written to (the plane: its middle and its nose; a beast, player/mount.js: where its head looks)
  *   arms()             what its shots look and sound like, or the craft's
  *   velocity(out)      how the player moves, world units per 60 fps frame
@@ -80,6 +81,11 @@ export function hideJet() {
 }
 function showJet() { for (const c of plane.children) c.traverse(o => { if (o.layers.mask === 1 << HIDDEN) o.layers.set(0); }); }
 
+export function modelOf(v) {
+    if (!models.has(v)) models.set(v, v.mesh());
+    return models.get(v);
+}
+
 function magazines(ammo) {
     jet ??= Object.fromEntries(WEAPONS.map(w => [w, state[`${w}MaxAmmo`]]));
     for (const w of WEAPONS) {
@@ -94,8 +100,7 @@ export function board(v) {
     if (now) { plane.remove(model); for (const m of now.materials ?? []) { m.emissive?.setHex(0); _planeMaterials.splice(_planeMaterials.indexOf(m), 1); } now.leave?.(); }
     now = v; model = null;
     if (v) {
-        if (!models.has(v)) models.set(v, v.mesh());
-        model = models.get(v); plane.add(model); _planeMaterials.push(...(v.materials ?? []));
+        model = modelOf(v); plane.add(model); _planeMaterials.push(...(v.materials ?? []));
         hideJet();
     } else showJet();
     wingTrailL.pts.visible = wingTrailR.pts.visible = !v;

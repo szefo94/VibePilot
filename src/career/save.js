@@ -1,6 +1,6 @@
 /**
  * The pilot career record: one versioned JSON object in browser storage, with a backup copy and a migration chain.
- *   CAREER_KEY 'vibepilot_career'          the record (format 1): v, xp, stats, nemesis, cosmetics, controls, seen, updatedAt
+ *   CAREER_KEY 'vibepilot_career'          the record (format 1): v, xp, stats, nemesis, cosmetics, controls, garage, seen, updatedAt
  *   BACKUP_KEY 'vibepilot_career_bak'      the previous good record, written before every primary write
  *   CORRUPT_KEY 'vibepilot_career_corrupt' a damaged primary kept for recovery before it is repaired
  *   PREIMPORT_KEY 'vibepilot_career_preimport' the pilot the last import replaced — no save rotates it, so it can be restored
@@ -20,9 +20,12 @@
  * `stats.coop` (04-08, D-29) joined the same way, inside format 1: { best: { '5' | '6' | '7' | '8': { grade, lone } } } — the
  * best grade of a co-op wave run for each run length, with the lone-wolf mark. A record without it loads with an empty
  * section (no run flown yet) and everything else as it was; an older VibePilot drops the section on its next write.
+ * `garage` joined the same way: { stars, looks: { machine: { paint, decal, extra } } }, the looks of every machine but the jet's paint and
+ * decal (those are `cosmetics`), and the Toybox stars that opened them, so that an exported pilot keeps what they earned.
  */
 import { storageGet, storageSet } from '../core/storage.js';
-import { MAX_RANK, MEDALS, cleanCosmetics, rankForXp } from './catalog.js';
+import { MAX_RANK, MEDALS, clampStars, cleanCosmetics, rankForXp, unlocked } from './catalog.js';
+import { GARAGE, cleanLook } from './garage.js';
 import { cleanControls, mergeControls } from '../controls/schema.js';
 
 export const CAREER_KEY = 'vibepilot_career', BACKUP_KEY = 'vibepilot_career_bak', CORRUPT_KEY = 'vibepilot_career_corrupt';
@@ -81,6 +84,7 @@ export function emptyRecord() {
         nemesis: { tally: {} },
         cosmetics: cleanCosmetics(null, 1),
         controls: cleanControls(undefined),
+        garage: { stars: 0, looks: {} },
         seen: { rank: 1 },
         updatedAt: 0,
     };
@@ -135,13 +139,23 @@ export function addRunToDelta(delta, run) {
     if (i < 0) s.coop.push(entry); else s.coop[i] = entry;
 }
 
+/** The garage as stored: the Toybox stars seen so far, and for each known machine a look that is open and not the factory's (career/garage.js). */
+function cleanGarage(g, xp) {
+    const stars = clampStars(own(g, 'stars')), rank = rankForXp(xp), looks = {};
+    for (const { id } of GARAGE) {
+        const l = own(own(g, 'looks'), id), look = isObj(l) && cleanLook(id, { paint: own(l, 'paint'), decal: own(l, 'decal'), extra: own(l, 'extra') }, it => unlocked(it, rank, stars));
+        if (look) looks[id] = look;
+    }
+    return { stars, looks };
+}
+
 /** A fresh record from known keys only: every number clamped, medal ids from MEDALS, locked cosmetics reset, controls whitelisted, co-op grades whitelisted. */
 export function sanitize(raw) {
     const r = obj(raw), s = obj(own(r, 'stats'));
     const xp = count(own(r, 'xp'), XP_MAX);
     const medals = {};
     for (const m of MEDALS) { const n = count(own(own(s, 'medals'), m.id)); if (n > 0) medals[m.id] = n; }
-    const seenRank = count(own(own(r, 'seen'), 'rank'));
+    const seenRank = count(own(own(r, 'seen'), 'rank')), garage = cleanGarage(own(r, 'garage'), xp);
     return {
         v: FORMAT, xp,
         stats: {
@@ -154,8 +168,9 @@ export function sanitize(raw) {
             coop: { best: cleanBest(own(own(s, 'coop'), 'best')) },
         },
         nemesis: { tally: cleanTally(own(own(r, 'nemesis'), 'tally')) },
-        cosmetics: cleanCosmetics(own(r, 'cosmetics'), rankForXp(xp)),
+        cosmetics: cleanCosmetics(own(r, 'cosmetics'), rankForXp(xp), garage.stars),
         controls: cleanControls(own(r, 'controls')),
+        garage,
         seen: { rank: Math.min(MAX_RANK, Math.max(1, seenRank)) },
         updatedAt: count(own(r, 'updatedAt')),
     };
@@ -187,7 +202,8 @@ export function migrate(raw, legacy = { bestScore: 0 }) {
  * The record with a delta added (a fresh, sanitized object; the input is not changed). A delta may carry
  * xp, bestScore (max), stats counters (kills/weapons/matches/medals sub-counts), tally ({ callsign: { n, at } }:
  * n adds, at = max), cosmetics (replaces the given kinds), controls (schema.js mergeControls: the given parts replace
- * the current ones, so a whole section replaces all of it and a partial one leaves the rest alone) and seen ({ rank }: max).
+ * the current ones, so a whole section replaces all of it and a partial one leaves the rest alone), garage ({ stars: max,
+ * looks: { machine: look }: each replaces that machine's) and seen ({ rank }: max).
  * stats.coop is a finished co-op run { waves, grade, lone } — or a short list of them, one a run length: the better grade
  * is kept for that length (at the same grade a lone-wolf run marks it); anything that is not such a run changes nothing.
  */
@@ -219,6 +235,11 @@ export function applyDelta(record, delta) {
     if (isObj(cos)) for (const kind of Object.keys(r.cosmetics)) if (typeof own(cos, kind) === 'string') r.cosmetics[kind] = cos[kind];
     const ctl = own(d, 'controls');
     if (isObj(ctl)) r.controls = mergeControls(r.controls, ctl);
+    const garage = own(d, 'garage');
+    if (isObj(garage)) {
+        r.garage.stars = Math.max(r.garage.stars, clampStars(own(garage, 'stars')));
+        for (const { id } of GARAGE) if (isObj(own(own(garage, 'looks'), id))) r.garage.looks[id] = garage.looks[id];
+    }
     const seen = own(own(d, 'seen'), 'rank');
     if (typeof seen === 'number' && Number.isFinite(seen)) r.seen.rank = Math.max(r.seen.rank, seen);
     return sanitize(r);
