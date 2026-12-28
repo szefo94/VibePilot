@@ -124,6 +124,8 @@ Stick deflection is analog: a partly moved stick steers gently. Keyboard and con
 
 ## Steam Deck
 
+There are two ways to play: [the app](../deck/README.md), one file that Steam starts like any other game (new, and not yet tried on a real Deck), or a browser, as below. The app also has a test screen for the controls.
+
 The Deck's built-in controls work in the browser as a gamepad, with the Arcade layout and Deck button names.
 
 **Game Mode:**
@@ -140,7 +142,7 @@ The Deck's built-in controls work in the browser as a gamepad, with the Arcade l
 
 **Button names:** the game shows Deck names (A, B, X, Y, L1, R1, L2, R2, View, Menu) when it recognises the Deck. If it shows other names, set Settings → Display → Button prompts → Steam Deck.
 
-**Gyro:** browsers do not give a page the controller's gyro, so the game has no gyro code. Use Steam Input instead:
+**Gyro:** the gamepad a page gets has no gyro, so the game has no gyro code yet. Use Steam Input instead:
 
 - **Gyro → As Joystick**, on the right stick. In the Arcade layout the right stick is yaw and throttle; in the Classic layout it is roll and pitch. Or
 - **Gyro → As Mouse**, with Mouse steering on in Settings → Controls: the plane then steers toward where the gyro moves the cursor.

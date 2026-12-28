@@ -1,0 +1,35 @@
+{
+  "name": "vibepilot-deck",
+  "productName": "VibePilot",
+  "version": "0.1.0",
+  "private": true,
+  "description": "VibePilot in a window of its own, for the Steam Deck",
+  "homepage": "https://szefo94.github.io/VibePilot/",
+  "author": "szefo94",
+  "type": "module",
+  "main": "main.mjs",
+  "scripts": {
+    "start": "electron . --ozone-platform=x11",
+    "test:reports": "node test/deck-report.mjs",
+    "test": "node test/deck-report.mjs && node test/app.mjs",
+    "build": "electron-builder --linux AppImage --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "playwright-core": "^1.63.0"
+  },
+  "build": {
+    "appId": "io.github.szefo94.vibepilot",
+    "files": ["main.mjs", "hidraw.mjs", "preload.cjs", "app/**"],
+    "electronLanguages": ["en-US", "pl"],
+    "directories": { "output": "dist" },
+    "afterPack": "after-pack.mjs",
+    "publish": null,
+    "toolsets": { "appimage": "1.0.3" },
+    "linux": { "icon": "../assets/icon-512.png", "category": "Game", "target": "AppImage" },
+    "appImage": {
+      "artifactName": "VibePilot-Deck-${version}.AppImage"
+    }
+  }
+}

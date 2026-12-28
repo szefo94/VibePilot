@@ -1,6 +1,8 @@
 ideas.txt
 refactor.md
 node_modules/
+# The built Steam Deck app
+deck/dist/
 # Raw capacity bench runs stay local (docs/multiplayer/capacity.md)
 bench/*.ndjson
 bench/*.log

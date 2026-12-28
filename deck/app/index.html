@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'">
+<title>VibePilot</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main id="home">
+    <h1>VIBE PILOT</h1>
+    <p id="note" role="status" hidden></p>
+    <nav>
+        <button id="play" data-text="play"></button>
+        <button id="controls" data-text="controls"></button>
+        <button id="language" data-text="language"></button>
+        <button id="quit" data-text="quit"></button>
+    </nav>
+    <p class="hint" data-text="homeHint"></p>
+    <p class="hint" id="version"></p>
+</main>
+<main id="test" hidden>
+    <header><h2 data-text="controls"></h2><p data-text="testHint"></p></header>
+    <section id="steam"></section>
+    <section id="raw"></section>
+    <footer>
+        <div id="machine"></div>
+        <div class="actions">
+            <button id="shakeSteam" data-text="shakeSteam"></button>
+            <button id="shakeRaw" data-text="shakeRaw"></button>
+            <button id="save" data-text="save"></button>
+            <button id="back" data-text="back"></button>
+        </div>
+        <p id="said" role="status"></p>
+    </footer>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
