@@ -2,6 +2,26 @@
 
 ## [Unreleased]
 
+### The field at noon: protecting the wheat from fire
+- **A new place** (`?toybox=wheat`): the neighbour's wheat is on fire at noon. Four machines and no guns: a combine and a tractor mow and plough a belt across the field, an excavator digs an old ditch free so that pond water stops the fire in the stony meadow, and a fire engine saves the wheat and the thatched barn from burning straw.
+- **Fire that has to be starved, not shot:** it goes where there is something to burn. Bare earth, water in the ditch and wet straw stop it. Quails sit in the wheat, and the combine's horn sends them off.
+- **The first three stages can be lost** and begin again by themselves; what you have mown, ploughed and dug stays so.
+- **Lady Midday** (the Południca of Polish folklore) is the boss: push the whirlwind into the ditch with water, find the real one among four by her shadow, then mow round the last sheaf and leave it standing. Then it rains.
+- **In the story** it is a side chapter off Grandpa's field, "Nobody rested at noon", through an old cellar pit; it leads on to the kitchen. An oberek plays.
+- Reusable code: `src/toybox/rooms/wheat*.js`; a horn of its own for the farm machines (`horn`), an excavator without one (`quiet`), a fire engine that fills at a ditch (`ditch`), and a height `y` for the rings of `warn()` in `src/toybox/rooms/lobs.js`.
+
+### The best result on every map
+- **Toybox:** a place that has been finished shows its best points and time in the corner of its card in the menu. The results after a flight name the record to beat, or the one just beaten. In flight the record stands under the clock (with the stars and the clock switched on in Settings).
+- **Islands:** every map (seed) keeps a best score of its own, one for Conquest and one for the Plot, for the 200 maps flown last (`src/game/islandBests.js`). It shows in the brief, on the game-over screen and beside the score in flight (with the score switched on in Settings). The old best score lives on as the best of all maps.
+- **Back to a good map:** the map chooser has buttons for the three maps with the highest scores.
+
+### The Garage: looks for everything that is flown or driven
+- **The Hangar's first page is now a garage** with the jet and all 23 vehicles of the Toybox, each on a turntable. It opens at the machine of the mission chosen in the menu (`src/ui/garage.js`).
+- **Every machine takes a paint, a decal and an extra of its own:** a cat on the tank, a duck on the submarine, a snowman on the plough, three for each (`src/career/garage.js`, models in `src/player/props.js`, put on by `src/player/dress.js`). Four paints (Mint, Bubblegum, Tangerine, Tin Soldier) and three decals (Paw, Heart, Smile) are new.
+- **The Toybox opens looks as the Islands do:** a paint, decal, title or trail opens by rank or by Toybox stars, five for a rank. Extras are earned in the machine that wears them.
+- Looks only: nothing changes how a machine fights. The career record has a new section, `garage`; the export code carries it.
+- Test: `npm run test:garage`.
+
 ### Remarks from playing the story
 - **Barn: the hatches in the granary's roof can be seen and hit.** Near them the camera rises over the eaves, the mortar's ring catches on a hatch and turns green, and the bomb goes off on the roof instead of under it. A turret that aims by itself (left alone, on a phone, with the co-pilot) goes for a hatch while there is a round in the mortar, and for the weathercock while it is loaded. A unit marked `lobOnly` gets all this (`src/player/vehicles/tank.js`).
 - **The cymbal monkey winds himself up.** Without his key he leaps across the attic bedroom to the toy drum, takes the sticks that have lain on it from the start, and every beat goes from the drum into him. Burst the drum and he drops them. It used to mend him from the other side of the room, with nobody playing it.

@@ -44,6 +44,7 @@
     <link rel="modulepreload" href="src/controls/schema.js">
     <link rel="modulepreload" href="src/career/save.js">
     <link rel="modulepreload" href="src/core/settings.js">
+    <link rel="modulepreload" href="src/game/islandBests.js">
     <link rel="modulepreload" href="src/game/session.js">
     <link rel="modulepreload" href="src/core/storage.js">
     <link rel="modulepreload" href="src/game/kids.js">
@@ -71,6 +72,7 @@
     <link rel="modulepreload" href="src/lang/plBriefs.js">
     <link rel="modulepreload" href="src/lang/plChristmas.js">
     <link rel="modulepreload" href="src/lang/plField.js">
+    <link rel="modulepreload" href="src/lang/plWheat.js">
     <link rel="modulepreload" href="src/lang/plFeedback.js">
     <link rel="modulepreload" href="src/lang/plCopilot.js">
     <link rel="modulepreload" href="src/lang/plFlight.js">
@@ -104,7 +106,9 @@
     <link rel="modulepreload" href="src/lang/plStream.js">
     <link rel="modulepreload" href="src/lang/plWater.js">
     <link rel="modulepreload" href="src/lang/plWhitebell.js">
+    <link rel="modulepreload" href="src/lang/plGarage.js">
     <link rel="modulepreload" href="src/config.js">
+    <link rel="modulepreload" href="src/career/garage.js">
     <link rel="modulepreload" href="src/debug/params.js">
     <link rel="modulepreload" href="src/player/copilot/mode.js">
     <link rel="modulepreload" href="src/ui/dom.js">
@@ -115,6 +119,7 @@
     <link rel="modulepreload" href="src/lang/plural.js">
     <link rel="modulepreload" href="src/entities/names.js">
     <link rel="modulepreload" href="src/ui/careerStats.js">
+    <link rel="modulepreload" href="src/ui/garage.js">
     <link rel="modulepreload" href="src/ui/insignia.js">
     <script>
         window.__vpFetchGame = () => { // every other module of the game, once
@@ -134,6 +139,7 @@ src/effects/particles.js
 src/effects/shots.js
 src/player/stores.js
 src/player/paint.js
+src/player/dress.js
 src/player/exhaust.js
 src/effects/groundMarks.js
 src/core/scratch.js
@@ -195,6 +201,7 @@ src/core/meshkit.js
 src/core/utils.js
 src/entities/fighterModel.js
 src/player/wingTrails.js
+src/player/props.js
 src/player/mountState.js
 src/entities/models.js
 src/effects/fire.js
@@ -242,6 +249,7 @@ src/audio/samples.js
 src/world/landMode.js
 src/world/landscape.js
 src/sim/heightField.js
+src/ui/scoreBest.js
 src/game/respawn.js
 src/entities/groundUnits.js
 src/sim/solids.js
@@ -278,6 +286,7 @@ src/audio/fairSong.js
 src/audio/desertSong.js
 src/audio/hauntedSongs.js
 src/audio/fieldSong.js
+src/audio/wheatSong.js
 src/audio/railwaySong.js
 src/audio/snowSong.js
 src/audio/campSong.js
@@ -314,7 +323,7 @@ src/audio/score.js
 </head><body class="at-menu">
     <div id="player-stats" class="ui-overlay">
         <span id="hp-display">HP: <span id="hp">100</span></span>
-        <span id="score-display">Score: <span id="score">0</span></span>
+        <span id="score-display">Score: <span id="score">0</span><small id="score-best"></small></span>
         <span id="level-display">Level: <span id="level">1</span></span>
         <span id="xp-display">XP: <span id="xp">0</span> / <span id="xp-to-next-level">100</span></span>
     </div>

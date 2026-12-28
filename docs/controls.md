@@ -187,13 +187,13 @@ In the last stage `Space` can also switch the sand on and off, which makes the b
 
 ### Tractor, combine and loader
 
-**Where:** [Grandpa's field](toybox.md#grandpas-field)
+**Where:** [Grandpa's field](toybox.md#grandpas-field) · [The field at noon](toybox.md#the-field-at-noon) (combine harvester and tractor)
 
 | Keyboard and mouse | Gamepad (Xbox) | Phone | What it does |
 |---|---|---|---|
 | `W` `A` `S` `D` | Left stick | Left stick | Drive and turn |
 | `R` or right click | LT | **PLOUGH**, **UNLOAD**, **BUCKET** | Tractor: plough down / up. Combine: unloading pipe out / in, beside the wagon. Loader: bucket down / up |
-| `Space` or left click | RT | **HORN** | Horn, when somebody is there to hear it: startles a mole, drives boars out of the wheat, calls helpers to the rope, stops the Turnip for a moment |
+| `Space` or left click | RT | **HORN** | Horn, when somebody is there to hear it: startles a mole, drives boars out of the wheat, calls helpers to the rope, stops the Turnip for a moment, sends the quails out of the wheat |
 | `Q` | LB | **TURBO** | A short burst of speed |
 | `←` `→` or mouse | Right stick | Drag on the right | Look about |
 
@@ -224,13 +224,13 @@ It glides on after you let go.
 
 ### Fire engine
 
-**Where:** [The scout camp](toybox.md#the-scout-camp)
+**Where:** [The scout camp](toybox.md#the-scout-camp) · [The field at noon](toybox.md#the-field-at-noon)
 
 | Keyboard and mouse | Gamepad (Xbox) | Phone | What it does |
 |---|---|---|---|
 | `W` `A` `S` `D` | Left stick | Left stick | Drive and turn |
 | `←` `→` `↑` `↓` or mouse | Right stick | Drag on the right | Turn the water cannon, farther and nearer |
-| `Space` or left click | RT | **WATER** | Hold: water. The tank fills up at the pump |
+| `Space` or left click | RT | **WATER** | Hold: water. The tank fills up at the pump; in the field at noon, beside the ditch |
 | `R` or right click | LT | **LADDER** | Ladder: water reaches farther from up there. Driving off folds it |
 | `Q` | LB | **TURBO** | Siren and turbo: a short burst of speed |
 
@@ -260,7 +260,7 @@ It glides on after you let go.
 
 ### Excavator
 
-**Where:** [The dig behind the shed](toybox.md#the-dig-behind-the-shed)
+**Where:** [The dig behind the shed](toybox.md#the-dig-behind-the-shed) · [The field at noon](toybox.md#the-field-at-noon) (no horn there)
 
 | Keyboard and mouse | Gamepad (Xbox) | Phone | What it does |
 |---|---|---|---|

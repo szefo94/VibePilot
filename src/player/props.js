@@ -1,0 +1,100 @@
+/**
+ * The things that can be put on a machine (career/garage.js says which, where and how big): toys and trinkets, about ten
+ * units high, standing on their origin with their face to +z. Baked on first use, one geometry and one material for all.
+ *
+ *   prop(name)     a new Group with the thing in it. No shot hits it (noHit), and nothing collides with it
+ *   PROPS          the names there are
+ *   stepProps(root, t)   what turns (a propeller) and what sways (a flag, balloons), t in seconds
+ */
+import { bake, kitMaterial, part, profile } from '../core/meshkit.js';
+import { offSeed } from '../core/offSeed.js';
+import { markShared } from '../core/utils.js';
+
+const TAU = Math.PI * 2, SIDES = [-1, 1];
+const GOLD = 0xf2b632, CREAM = 0xf6ecd2, WHITE = 0xf7f5ef, BLACK = 0x25262b, RED = 0xd8392e, GREEN = 0x3f8f4a, BLUE = 0x2f6fc0, WOOD = 0x9a6a3c, STEEL = 0xb4bec8, PINK = 0xf08fb0, ORANGE = 0xf08a2a, NAVY = 0x22345c;
+const p = (geo, color, x = 0, y = 0, z = 0, t = {}) => part(geo, color, { x, y, z, ...t });
+const ball = (r, n = 16) => new THREE.SphereGeometry(r, n, Math.round(n * 0.7)), cyl = (a, b, h, n = 18) => new THREE.CylinderGeometry(a, b, h, n), box = (w, h, d) => new THREE.BoxGeometry(w, h, d), ring = (r, tube, n = 24) => new THREE.TorusGeometry(r, tube, 8, n);
+const turned = (points, n = 22) => new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(x, y)), n);
+const around = (n, fn) => Array.from({ length: n }, (_, i) => fn(i / n * TAU, i)).flat();
+const eyes = (x, y, z, r = 0.45) => SIDES.map(s => p(ball(r, 8), BLACK, s * x, y, z));
+const starShape = (r, k = 0.45) => Array.from({ length: 10 }, (_, i) => { const a = Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * k : r; return [q * Math.cos(a), q * Math.sin(a)]; });
+const pole = (h, color = WOOD) => [p(cyl(0.28, 0.36, h, 8), color, 0, h / 2), p(ball(0.6, 10), GOLD, 0, h + 0.3)];
+
+const bear = (fur, light) => () => [
+    p(ball(2.7), fur, 0, 2.7, 0, { sy: 1.05 }), p(ball(1.8), light, 0, 2.7, 1.3), p(ball(2.3), fur, 0, 6.6, 0.2), p(ball(1), light, 0, 6.1, 2.1), p(ball(0.42, 8), BLACK, 0, 6.5, 3), ...eyes(0.85, 7.2, 2.1, 0.32),
+    ...SIDES.flatMap(s => [p(ball(0.95, 12), fur, s * 1.8, 8.4, 0), p(ball(0.55, 10), light, s * 1.8, 8.4, 0.6), p(ball(1.05, 12), fur, s * 2.7, 3.8, 0.8, { sy: 1.5, rz: s * 0.7 }), p(ball(1.2, 12), fur, s * 1.9, 1, 2.4, { sz: 1.5 }), p(ball(0.7, 10), light, s * 1.9, 1.1, 4)]),
+];
+const cap = (crown, band, peak) => () => [p(turned([[0, 4.6], [3, 4.4], [4.2, 3.6], [3.4, 2.2], [3.3, 0], [0, 0]]), crown), p(cyl(3.45, 3.45, 1.3), band, 0, 0.75), p(cyl(3.6, 3.7, 0.35), peak, 0, 0.15, 1.7, { sz: 0.9, rx: 0.16 }), p(cyl(0.95, 0.95, 0.4, 14), GOLD, 0, 2.4, 3.55, { rx: Math.PI / 2 - 0.3 })];
+const bird = (coat, wing, beak) => () => [p(ball(2.3), coat, 0, 3.6, 0, { sz: 1.55, rx: -0.25 }), p(ball(1.5), coat, 0, 6.3, 2.5), p(cyl(0, 0.55, 2, 8), beak, 0, 6.1, 4.6, { rx: Math.PI / 2 }), ...eyes(0.95, 6.8, 3.4, 0.3), p(box(1.8, 0.4, 3), wing, 0, 3.7, -4.1, { rx: 0.2 }),
+    ...SIDES.flatMap(s => [p(ball(1.7), wing, s * 1.7, 3.9, -0.6, { sx: 0.45, sz: 1.9, rx: -0.2 }), p(cyl(0.18, 0.18, 1.7, 6), beak, s * 0.8, 0.9, 0), p(box(0.9, 0.2, 1.4), beak, s * 0.8, 0.1, 0.4)])];
+const bellParts = (metal, strap) => [p(turned([[0, 8], [1.6, 7.8], [2.4, 6.4], [2.7, 4], [3.8, 2], [4.1, 1.4], [3.7, 1.4], [0, 3]]), metal), p(ball(0.95, 12), BLACK, 0, 1.5), p(ring(1, 0.32, 16), strap, 0, 8.8)];
+
+/** name → { parts(), and what moves: spin (turns about y), nod (turns about z), sway (leans): each { parts(), at } } */
+const KIT = {
+    flag: { parts: () => pole(11), sway: { at: [0, 10.4, 0], parts: () => [p(profile([[0, 0.4], [-7.5, -1.6], [0, -3.8]], 0.25), RED, 0, 0, 0, { ry: -Math.PI / 2 })] } },
+    jolly: { parts: () => pole(11, BLACK), sway: { at: [0, 10.4, 0], parts: () => [p(box(0.25, 4.8, 7), BLACK, 0, -2.2, -3.6), ...SIDES.flatMap(s => [p(cyl(1.15, 1.15, 0.14, 14), WHITE, s * 0.14, -1.9, -3.6, { rz: Math.PI / 2 }), p(box(0.14, 0.9, 1.2), WHITE, s * 0.14, -3, -3.6), ...SIDES.flatMap(k => [p(cyl(0.3, 0.3, 0.2, 8), BLACK, s * 0.17, -1.8, -3.6 + k * 0.45, { rz: Math.PI / 2 }), p(box(0.13, 0.4, 4.4), WHITE, s * 0.12, -3.3, -3.6, { rx: k * 0.5 })])])] } },
+    banner: { parts: () => [...pole(13, BLACK), p(cyl(0.2, 0.2, 6, 8), WOOD, 0, 12, 0, { rz: Math.PI / 2 })], sway: { at: [0, 12, 0], parts: () => [p(profile([[-2.7, 0], [2.7, 0], [2.7, -7], [0, -8.8], [-2.7, -7]], 0.25), 0x7a2430, 0, -0.1), ...SIDES.map(s => p(profile(starShape(1.7), 0.1), GOLD, 0, -3.6, s * 0.18))] } },
+    star: { parts: () => [p(cyl(0.3, 0.3, 4, 8), STEEL, 0, 2)], spin: { at: [0, 6.8, 0], parts: () => [p(profile(starShape(3.6), 0.9, 0.3), GOLD)] } },
+    planet: { parts: () => around(10, (a, i) => p(ball(0.32, 6), STEEL, Math.cos(a * 3) * 0.8, 0.4 * i + 0.3, Math.sin(a * 3) * 0.8)), sway: { at: [0, 4, 0], parts: () => [p(ball(2.6), 0xe0a050, 0, 2.6), p(ring(3.9, 0.42, 30), CREAM, 0, 2.6, 0, { rx: Math.PI / 2 - 0.35, sz: 0.4 })] } },
+    balloons: { parts: () => [p(ball(0.6, 10), STEEL, 0, 0.4)], sway: { at: [0, 0.5, 0], parts: () => [[-2.6, 10, 0, RED], [2.4, 11.4, 0.6, BLUE], [0.1, 13.6, -1.2, GOLD]].flatMap(([x, y, z, c]) => [p(ball(2.3), c, x, y, z, { sy: 1.18 }), p(cyl(0, 0.5, 0.7, 8), c, x, y - 2.9, z), p(cyl(0.08, 0.08, y - 2.8, 5), CREAM, x / 2, (y - 3) / 2, z / 2, { rz: -Math.atan2(x, y - 3), rx: Math.atan2(z, y - 3) })]) } },
+    beanie: { parts: () => [...around(6, (a, i) => p(new THREE.SphereGeometry(3.4, 6, 8, a, TAU / 6, 0, Math.PI / 2), [RED, GOLD, BLUE][i % 3])), p(cyl(3.5, 3.5, 0.7), WHITE, 0, 0.35), p(cyl(0.2, 0.2, 1.6, 8), STEEL, 0, 4.1)], spin: { at: [0, 5, 0], parts: () => [p(ball(0.5, 10), RED), ...SIDES.map(s => p(box(3.6, 0.2, 1), GOLD, s * 2, 0, 0, { rx: s * 0.35 }))] } },
+    dish: { parts: () => [p(cyl(1.6, 2, 0.8), STEEL, 0, 0.4), p(cyl(0.4, 0.4, 4, 10), STEEL, 0, 2.4)], spin: { at: [0, 5, 0], parts: () => [p(turned([[0, 0], [2, 0.4], [3.6, 1.5], [3.8, 1.8], [3.4, 1.7], [1.9, 0.7], [0, 0.35]]), WHITE, 0, 0, 0, { rx: 1.1 }), p(cyl(0.12, 0.12, 3, 6), STEEL, 0, 0.7, 1.3, { rx: 1.1 }), p(ball(0.5, 10), RED, 0, 1.4, 2.7)] } },
+    duck: { parts: () => [p(ball(3), 0xf8cf2e, 0, 2.6, -0.4, { sz: 1.25, sy: 0.85 }), p(ball(2), 0xf8cf2e, 0, 6, 1.4), p(cyl(0, 1.2, 2, 10), 0xf8cf2e, 0, 4, -4, { rx: -0.9 }), p(ball(1), ORANGE, 0, 5.7, 3.4, { sy: 0.4, sz: 1.1 }), ...eyes(0.95, 6.7, 2.9, 0.36), ...SIDES.map(s => p(ball(1.5), 0xf0bd20, s * 2.6, 3, -0.6, { sx: 0.4, sz: 1.4 }))] },
+    cat: { parts: () => [p(ball(3.4), ORANGE, 0, 1.9, 0, { sy: 0.6, sx: 1.25 }), p(ball(1.8), ORANGE, 2.9, 1.9, 2), p(ring(3.6, 0.75, 20), 0xd06e1c, 0, 0.9, 0.4, { rx: Math.PI / 2, sy: 0.9 }), ...SIDES.flatMap(s => [p(cyl(0, 0.75, 1.5, 6), 0xd06e1c, 2.9 + s * 1, 3.7, 1.9), p(box(0.8, 0.14, 0.14), BLACK, 2.9 + s * 0.7, 2.2, 3.66)]), p(ball(0.3, 8), PINK, 2.9, 1.7, 3.8), ...[-1.4, 0, 1.4].map(x => p(ring(2, 0.24, 16), 0xd06e1c, x, 1.9, 0, { ry: Math.PI / 2 }))] },
+    teddy: { parts: bear(0xa86a38, 0xe2bd8a) }, bear: { parts: bear(0xf2f4f6, 0xd6e2ea) },
+    dog: { parts: () => [p(ball(2.3), WHITE, 0, 2.6, -0.6, { sy: 1.3 }), p(ball(1.9), WHITE, 0, 6.8, 0.5), p(ball(1.1), WHITE, 0, 6.2, 2.3, { sz: 1.2 }), p(ball(0.45, 8), BLACK, 0, 6.6, 3.5), ...eyes(0.75, 7.4, 2, 0.3), p(cyl(2.05, 2.05, 0.6), RED, 0, 5, 0), ...SIDES.flatMap(s => [p(ball(0.85, 12), BLACK, s * 1.9, 6.8, 0.3, { sy: 1.7, sx: 0.5 }), p(cyl(0.6, 0.7, 3.4, 10), WHITE, s * 1.1, 1.7, 1.6), p(ball(1.1, 12), WHITE, s * 1.9, 1, 0.2, { sz: 1.4 })]), ...[[1.9, 3.8, 0.1], [-2, 2.9, -0.4], [0.6, 2.4, 1.72], [-0.7, 4, 1.4], [1, 8.4, 0.6], [0.9, 3, -2.7], [-0.8, 4.2, -2.4]].map(([x, y, z]) => p(ball(0.55, 8), BLACK, x, y, z))] },
+    penguin: { parts: () => [p(ball(3), BLACK, 0, 3.8, 0, { sy: 1.3 }), p(ball(2.5), WHITE, 0, 3.5, 0.8, { sy: 1.25 }), p(ball(2), BLACK, 0, 8, 0), p(ball(1.5), WHITE, 0, 7.8, 0.75), p(cyl(0, 0.6, 1.6, 8), ORANGE, 0, 7.6, 2.8, { rx: Math.PI / 2 }), ...eyes(0.7, 8.4, 1.95, 0.32), p(ring(2, 0.55, 20), RED, 0, 6.5, 0.1, { rx: Math.PI / 2 }), ...SIDES.flatMap(s => [p(ball(1), BLACK, s * 3, 4.2, 0, { sy: 2.4, sx: 0.4, rz: s * 0.35 }), p(ball(1), ORANGE, s * 1.3, 0.3, 1.4, { sy: 0.35, sz: 1.5 })])] },
+    gull: { parts: bird(WHITE, 0xa8b4c0, ORANGE) }, raven: { parts: bird(BLACK, 0x34363f, 0x6b6f78) },
+    snowman: { parts: () => [p(ball(3), WHITE, 0, 2.6), p(ball(2.2), WHITE, 0, 6.6), p(ball(1.6), WHITE, 0, 9.6), p(cyl(0, 0.4, 2, 8), ORANGE, 0, 9.6, 2.4, { rx: Math.PI / 2 }), ...eyes(0.6, 10.2, 1.4, 0.26), p(ring(1.7, 0.5, 18), RED, 0, 8.2, 0, { rx: Math.PI / 2 }), p(cyl(2.1, 2.1, 0.3), BLACK, 0, 10.9), p(cyl(1.3, 1.4, 2.2), BLACK, 0, 12), ...[5.8, 7].map(y => p(ball(0.3, 8), BLACK, 0, y, 2.2)), ...SIDES.map(s => p(cyl(0.16, 0.2, 3.6, 6), WOOD, s * 3.2, 7.4, 0, { rz: -s * 1.05 }))] },
+    gnome: { parts: () => [p(cyl(1.5, 2.6, 4.4), BLUE, 0, 2.9), p(cyl(2.1, 2.2, 0.6), BLACK, 0, 2.6), p(ball(1.6), 0xf0bd94, 0, 6, 0.2), p(ball(1.7), WHITE, 0, 5, 0.9, { sy: 1.4, sz: 0.7 }), p(ball(0.45, 8), 0xe89a80, 0, 6.1, 2), ...eyes(0.6, 6.6, 1.6, 0.24), p(cyl(0, 1.95, 5.4), RED, 0, 9.4, -0.2, { rx: -0.1 }), ...SIDES.flatMap(s => [p(ball(0.9, 10), BLACK, s * 1.1, 0.5, 0.8, { sz: 1.5 }), p(cyl(0.6, 0.7, 2.8, 10), BLUE, s * 2, 3.6, 0.6, { rz: s * 0.4, rx: -0.5 })])] },
+    robot: { parts: () => [p(box(4.4, 4.6, 3), STEEL, 0, 4.4), p(box(3, 2.4, 2.6), RED, 0, 8.4), ...SIDES.flatMap(s => [p(cyl(0.5, 0.5, 0.4, 12), 0x9ff0ff, s * 0.75, 8.6, 1.4, { rx: Math.PI / 2 }), p(box(1.3, 2.4, 1.8), RED, s * 1.2, 1.2), p(cyl(0.5, 0.5, 3.8, 10), RED, s * 2.9, 4.6, 0.4, { rx: -0.35 })]), p(cyl(0.12, 0.12, 1.6, 6), STEEL, 0, 10.3), p(ball(0.45, 10), GOLD, 0, 11.2), p(cyl(1, 1, 0.3, 16), GOLD, 0, 5, 1.55, { rx: Math.PI / 2 }), p(box(2.4, 0.5, 0.2), BLACK, 0, 7.6, 1.32)] },
+    dino: { parts: () => [p(ball(2.5), GOLD, 0, 4.2, -0.6, { sz: 1.35, rx: -0.35 }), p(cyl(1, 1.5, 3.4, 12), GOLD, 0, 6.8, 1.7, { rx: 0.3 }), p(ball(1.4), GOLD, 0, 9, 2.8, { sz: 1.4 }), p(cyl(0.1, 1.5, 6.4, 12), GOLD, 0, 2.6, -5.2, { rx: -1.25 }), ...eyes(0.95, 9.5, 3.3, 0.3), ...SIDES.flatMap(s => [p(cyl(1.1, 0.75, 3.6, 10), GOLD, s * 1.5, 1.8, -0.4), p(ball(0.9, 10), GOLD, s * 1.5, 0.4, 0.4, { sy: 0.5, sz: 1.4 }), p(cyl(0.3, 0.25, 1.6, 8), GOLD, s * 1.2, 5.4, 2.6, { rx: 1 })]), ...[[8.6, 0.4], [7.2, -1], [6, -2.6], [4.4, -4.4]].map(([y, z]) => p(cyl(0, 0.7, 1.4, 4), RED, 0, y, z, { rx: -0.7 }))] },
+    rooster: { parts: () => [p(cyl(0.25, 0.35, 3.4, 8), STEEL, 0, 1.7)], spin: { slow: true, at: [0, 3.4, 0], parts: () => [p(cyl(0.16, 0.16, 8, 6), STEEL, 0, 0, 0, { rx: Math.PI / 2 }), p(cyl(0, 0.8, 1.6, 4), GOLD, 0, 0, 4.4, { rx: Math.PI / 2 }), p(profile([[-3.6, 4.6], [-1.4, 2.6], [0.6, 3.2], [1.4, 5.6], [2.6, 5.8], [3.6, 5], [2.7, 4.8], [2.4, 2.4], [1, 0.9], [-1, 0.9], [-2.4, 2], [-4.4, 2.4], [-4.8, 4]], 0.6, 0.12), GOLD, 0, 0, 0, { ry: -Math.PI / 2 }), p(profile([[1.3, 5.6], [1.3, 6.8], [1.9, 6.2], [2.2, 7], [2.6, 6.2], [2.7, 5.7]], 0.5), RED, 0, 0, 0, { ry: -Math.PI / 2 })] } },
+    crown: { parts: () => [p(turned([[3.4, 0], [3.7, 0], [4, 3], [3.7, 3], [3.4, 0]], 24), GOLD), p(cyl(3.75, 3.75, 0.9, 24), GOLD, 0, 0.45), p(ball(3.2), RED, 0, 1.6, 0, { sy: 0.7 }), ...around(6, a => [p(cyl(0, 1.3, 3, 4), GOLD, Math.sin(a) * 3.8, 4.2, Math.cos(a) * 3.8, { ry: a }), p(ball(0.5, 8), WHITE, Math.sin(a) * 3.8, 5.8, Math.cos(a) * 3.8), p(ball(0.5, 8), BLUE, Math.sin(a) * 3.85, 1.2, Math.cos(a) * 3.85)])] },
+    captain: { parts: cap(WHITE, NAVY, BLACK) }, conductor: { parts: cap(NAVY, RED, BLACK) },
+    hardhat: { parts: () => [p(new THREE.SphereGeometry(3.6, 22, 10, 0, TAU, 0, Math.PI / 2), GOLD, 0, 0.5, 0, { sy: 1.1, sz: 1.15 }), p(cyl(4.1, 4.3, 0.5, 24), GOLD, 0, 0.35, 0.5, { sz: 1.15 }), ...[-1.3, 0, 1.3].map(x => p(ring(3.75 - Math.abs(x) * 0.25, 0.32, 24), 0xd99a1c, x, 0.5, 0, { ry: Math.PI / 2, sx: 1.12, sy: 1.08 }))] },
+    bobble: { parts: () => [p(turned([[0, 5.6], [1.6, 5.2], [3, 3.6], [3.5, 1.4], [3.5, 0], [0, 0]]), RED), p(ring(3.5, 0.85, 26), WHITE, 0, 0.7, 0, { rx: Math.PI / 2 }), p(ring(3.05, 0.4, 26), WHITE, 0, 3.3, 0, { rx: Math.PI / 2 }), p(ball(1.4, 12), WHITE, 0, 6.4)] },
+    chef: { parts: () => [p(cyl(2.7, 2.6, 3.4), WHITE, 0, 1.7), ...around(6, a => p(ball(1.9, 12), WHITE, Math.sin(a) * 2, 4.6, Math.cos(a) * 2)), p(ball(2.4), WHITE, 0, 5.4), p(cyl(2.75, 2.75, 0.5), RED, 0, 0.5)] },
+    wreath: { parts: () => [...around(18, (a, i) => p(ball(1.15, 8), i % 2 ? GREEN : 0x2f7440, Math.cos(a) * 3.6, Math.sin(a) * 3.6)), ...around(6, a => p(ball(0.55, 8), RED, Math.cos(a + 0.3) * 3.6, Math.sin(a + 0.3) * 3.6, 1)), p(ball(0.7, 10), GOLD, 0, -3.5, 1.3), ...SIDES.map(s => p(ball(1.1, 12), RED, s * 1.3, -3.5, 1.1, { sx: 1.4, sz: 0.5, rz: s * 0.4 }))] },
+    bow: { parts: () => [p(ball(1.1, 12), RED, 0, 1.6), ...SIDES.flatMap(s => [p(ring(1.9, 0.75, 18), RED, s * 2.6, 2.3, 0, { rz: s * 0.4, sy: 0.75, sz: 1.5 }), p(box(1.4, 0.3, 4.6), GOLD, s * 1.2, 0.3, 2, { ry: s * 0.4 })])] },
+    luggage: { parts: () => [[8, 2.6, 5, 0x8a4f2c, 0, 1.3, 0.05], [6.6, 2.2, 4.4, 0x2f7a7a, 0.3, 3.7, -0.12], [4.6, 1.8, 3.6, 0xc9a04a, -0.4, 5.7, 0.15]].flatMap(([w, h, d, c, x, y, ry]) => [p(box(w, h, d), c, x, y, 0, { ry }), ...SIDES.map(s => p(box(0.5, h + 0.16, d + 0.16), CREAM, x + s * w * 0.3, y, 0, { ry })), p(ring(0.7, 0.18, 12), BLACK, x, y, d / 2 + 0.1, { sy: 0.7 })]) },
+    lantern: { parts: () => [p(cyl(2, 2.3, 0.9, 12), BLACK, 0, 0.45), p(cyl(1.5, 1.5, 4, 14), 0xffd873, 0, 2.9), p(cyl(0.5, 2.2, 1.6, 12), BLACK, 0, 5.6), p(ring(1.2, 0.2, 16), BLACK, 0, 7.2), ...around(4, a => p(cyl(0.16, 0.16, 4.2, 6), BLACK, Math.cos(a) * 1.75, 2.9, Math.sin(a) * 1.75))] },
+    anchor: { parts: () => [p(cyl(0.55, 0.55, 8, 12), GOLD, 0, 5), p(ring(1.1, 0.36, 18), GOLD, 0, 10), p(cyl(0.42, 0.42, 5, 10), GOLD, 0, 7.8, 0, { rz: Math.PI / 2 }), p(new THREE.TorusGeometry(3.8, 0.6, 8, 24, Math.PI), GOLD, 0, 4.4, 0, { rz: Math.PI }), ...SIDES.map(s => p(cyl(0, 1.2, 2.2, 4), GOLD, s * 3.9, 5, 0, { rz: s * 0.2 }))] },
+    flowers: { parts: () => [p(cyl(2.7, 2, 3.4), 0xc4683c, 0, 1.7), p(cyl(3, 3, 0.8), 0xd67a48, 0, 3.3), ...[[-1.5, 7.2, 0.4, RED], [1.5, 7.8, 0.2, GOLD], [0, 9.2, -0.7, PINK], [0.3, 6.6, 1.5, WHITE]].flatMap(([x, y, z, c]) => [p(cyl(0.16, 0.16, y - 3, 6), GREEN, x * 0.8, 3 + (y - 3) / 2, z * 0.8), ...around(6, a => p(ball(0.72, 8), c, x + Math.cos(a) * 0.95, y + Math.sin(a) * 0.95, z, { sz: 0.5 })), p(ball(0.6, 8), c === GOLD ? 0x7a4a20 : GOLD, x, y, z + 0.3)]), ...SIDES.map(s => p(ball(1.2, 10), GREEN, s * 1.6, 4.6, 0, { sy: 0.4, rz: s * 0.6 }))] },
+    sunflower: { parts: () => [p(cyl(0.3, 0.36, 7, 8), GREEN, 0, 3.5), ...SIDES.map(s => p(ball(1.5, 10), GREEN, s * 1.5, 2.6 + s * 0.6, 0, { sy: 0.3, sz: 0.6, rz: s * 0.6 }))], sway: { at: [0, 7, 0], parts: () => [...around(14, a => p(ball(1.15, 8), GOLD, Math.cos(a) * 2.6, 1 + Math.sin(a) * 2.6, 0, { sx: 1.5, sy: 0.6, sz: 0.3, rz: a })), p(cyl(1.9, 1.9, 0.8, 20), 0x5c3a1c, 0, 1, 0, { rx: Math.PI / 2 }), ...[0.35, -0.35].map(z => p(ball(1.5), 0x6e4824, 0, 1, z, { sz: 0.35 }))] } },
+    pumpkin: { parts: () => [...around(9, a => p(ball(2.2, 12), ORANGE, Math.cos(a) * 1.7, 2.6, Math.sin(a) * 1.7, { sy: 1.15 })), p(cyl(0.35, 0.6, 1.8, 8), GREEN, 0, 5.5, 0, { rz: 0.2 }), ...SIDES.map(s => p(profile([[-0.7, -0.5], [0.7, -0.5], [0, 0.8]], 0.5), BLACK, s * 1.3, 3.5, 3.55)), p(box(2.6, 0.5, 0.5), BLACK, 0, 1.9, 3.65)] },
+    cactus: { parts: () => [p(cyl(2.6, 2, 3), 0xc4683c, 0, 1.5), p(cyl(2.8, 2.8, 0.7), 0xd67a48, 0, 2.9), p(new THREE.CapsuleGeometry(1.5, 5, 6, 14), GREEN, 0, 6.6), ...SIDES.flatMap(s => [p(cyl(0.7, 0.7, 2, 10), GREEN, s * 2, 6 + s, 0, { rz: Math.PI / 2 }), p(new THREE.CapsuleGeometry(0.75, 1.6, 5, 10), GREEN, s * 2.9, 7.1 + s, 0)]), p(ball(0.9, 10), PINK, 0, 10.9), p(ball(0.4, 8), GOLD, 0, 11.6)] },
+    tree: { parts: () => [p(cyl(0.7, 0.8, 1.6, 10), WOOD, 0, 0.8), ...[[4, 4, 3.2], [3.1, 3.6, 5.8], [2.1, 3.2, 8.2]].map(([r, h, y]) => p(cyl(0, r, h), GREEN, 0, y)), ...around(9, (a, i) => { const k = i % 3; return p(ball(0.5, 8), [RED, GOLD, BLUE][k], Math.cos(a * 1.0) * (3.6 - k), 1.7 + k * 2.6, Math.sin(a) * (3.6 - k)); }), p(profile(starShape(1.2), 0.4), GOLD, 0, 10.4)] },
+    cone: { parts: () => [p(box(6, 0.7, 6), ORANGE, 0, 0.35), p(cyl(0.5, 2.3, 8, 20), ORANGE, 0, 4.6), p(cyl(1.28, 1.72, 1.7, 20), WHITE, 0, 4.4), p(cyl(0.75, 1.05, 1.1, 20), WHITE, 0, 6.9)] },
+    cup: { parts: () => [p(cyl(2.2, 2.4, 1.6), BLACK, 0, 0.8), p(turned([[1.4, 0], [1.5, 0.4], [0.5, 1.2], [0.5, 2.4], [2, 3.4], [3, 5.6], [3.2, 7.4], [2.8, 7.4], [2.5, 5.6], [0, 3.9]]), GOLD, 0, 1.6), ...SIDES.map(s => p(ring(1.5, 0.3, 18), GOLD, s * 3.4, 7, 0, { sx: 0.8 })), p(profile(starShape(1), 0.3), WHITE, 0, 7.2, 3)] },
+    cupcake: { parts: () => [p(cyl(2.9, 2.1, 3.4, 14), 0xd98a4a, 0, 1.7), ...[[2.9, 3.8], [2.2, 5.2], [1.3, 6.5]].map(([r, y]) => p(ring(r * 0.62, r * 0.5, 20), PINK, 0, y, 0, { rx: Math.PI / 2 })), p(ball(1.8), PINK, 0, 4.6), p(cyl(0.35, 0.35, 2.6, 8), WHITE, 0, 8.2), p(ball(0.45, 8), GOLD, 0, 9.9, 0, { sy: 1.6 }), ...around(8, (a, i) => p(ball(0.3, 6), [BLUE, GOLD, GREEN, RED][i % 4], Math.cos(a) * 2.5, 4.5, Math.sin(a) * 2.5))] },
+    gingerbread: { parts: () => { const c = 0xb5713a; return [p(cyl(2.2, 2.2, 1, 22), c, 0, 8.2, 0, { rx: Math.PI / 2 }), p(box(3.2, 4.4, 1), c, 0, 4.6), ...SIDES.flatMap(s => [p(new THREE.CapsuleGeometry(0.95, 2.4, 5, 12), c, s * 2.6, 5.6, 0, { rz: s * 1.15, sz: 0.52 }), p(new THREE.CapsuleGeometry(1.05, 2.4, 5, 12), c, s * 1.1, 1.8, 0, { rz: s * 0.2, sz: 0.48 }), p(ball(0.32, 8), WHITE, s * 0.8, 8.7, 0.6), p(box(1.7, 0.3, 0.2), WHITE, s * 3.4, 5.2, 0.52, { rz: -s * 0.45 })]), p(new THREE.TorusGeometry(1, 0.16, 6, 14, Math.PI), WHITE, 0, 7.9, 0.55, { rz: Math.PI }), ...[3.6, 5].map(y => p(ball(0.42, 8), RED, 0, y, 0.6))]; } },
+    pin: { parts: () => [p(cyl(1.7, 1.7, 7.4, 24), GOLD, 0, 1.8, 0, { rz: Math.PI / 2 }), ...SIDES.flatMap(s => [p(cyl(0.6, 0.6, 2.4, 14), RED, s * 5, 1.8, 0, { rz: Math.PI / 2 }), p(ball(0.85, 12), RED, s * 6.2, 1.8)])] },
+    bone: { parts: () => [p(cyl(0.95, 0.95, 7, 14), CREAM, 0, 1.6, 0, { rz: Math.PI / 2 }), ...SIDES.flatMap(s => SIDES.map(k => p(ball(1.4, 14), CREAM, s * 3.9, 1.6, k * 1.05)))] },
+    nut: { parts: () => { const hex = new THREE.Shape(Array.from({ length: 6 }, (_, i) => new THREE.Vector2(3.8 * Math.cos(i * TAU / 6), 3.8 * Math.sin(i * TAU / 6)))); hex.holes.push(new THREE.Path(Array.from({ length: 20 }, (_, i) => new THREE.Vector2(1.9 * Math.cos(i * TAU / 20), 1.9 * Math.sin(i * TAU / 20))))); return [p(new THREE.ExtrudeGeometry(hex, { depth: 2, bevelEnabled: true, bevelSize: 0.25, bevelThickness: 0.25, bevelSegments: 1 }), GOLD, 0, 3.5, -1)]; } },
+    bell: { parts: () => bellParts(GOLD, WOOD) }, cowbell: { parts: () => bellParts(0xc98f3c, RED) },
+    mug: { parts: () => [p(cyl(2.4, 2.5, 5), WOOD, 0, 2.5), ...[0.8, 4].map(y => p(cyl(2.6, 2.6, 0.6), STEEL, 0, y)), p(ring(1.5, 0.4, 16), WOOD, 3.1, 2.6), ...around(6, a => p(ball(1.1, 10), WHITE, Math.cos(a) * 1.4, 5.4, Math.sin(a) * 1.4)), p(ball(1.4, 10), WHITE, 0, 5.8)] },
+};
+export const PROPS = Object.freeze(Object.keys(KIT));
+
+let skin = null;
+const baked = new Map();
+function piece(key, parts) {
+    if (!baked.has(key)) baked.set(key, markShared(bake(parts())));
+    const m = new THREE.Mesh(baked.get(key), skin ??= markShared(kitMaterial({ flatShading: false, roughness: 0.45, metalness: 0.08, side: THREE.DoubleSide })));
+    m.castShadow = m.userData.noHit = true;
+    return m;
+}
+export const prop = name => offSeed(() => {
+    const kit = KIT[name], g = new THREE.Group();
+    if (!kit) return g;
+    g.userData.noHit = true; g.add(piece(name, kit.parts));
+    for (const way of ['spin', 'sway']) if (kit[way]) { const m = piece(`${name}.${way}`, kit[way].parts); m.name = kit[way].slow ? 'slow' : way; m.position.set(...kit[way].at); g.add(m); }
+    return g;
+});
+export function stepProps(root, t) {
+    for (const m of root.children) {
+        if (m.name === 'spin') m.rotation.y = t * 2.2; else if (m.name === 'slow') m.rotation.y = 0.5 * Math.sin(t * 0.8);
+        else if (m.name === 'sway') { m.rotation.z = 0.07 * Math.sin(t * 2.3); m.rotation.y = 0.16 * Math.sin(t * 3.1); }
+    }
+}

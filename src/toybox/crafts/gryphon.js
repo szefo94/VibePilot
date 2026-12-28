@@ -146,7 +146,7 @@ export function gryphon() {
     let t = 0, call = 5, gaze = 0, rise = 0, swing = 0, nod = 0, was = 0, land = 0;
     const tails = [m.tail0, m.tail1, m.tail2, m.tuft], _tip = new THREE.Vector3();
     return {
-        group, materials: [skin], ...stores, bomb: barrel, cry: { name: 'CRY', text: 'Cry: whoever is near loses his nerve', short: 'cry', max: 2, reload: 720 }, nozzles: null, tips, guns,
+        id: 'gryphon', group, materials: [skin], ...stores, bomb: barrel, cry: { name: 'CRY', text: 'Cry: whoever is near loses his nerve', short: 'cry', max: 2, reload: 720 }, nozzles: null, tips, guns,
         shot: { style: { color: BOLT, width: 0.95, length: 13 }, light: 0x9fe4ff, sound: 'bolt', fly(b, age) { flyBolt(b, age, flying); }, leaves(p) { for (let i = many(1); i > 0; i--) emit(PUFF, p.x, p.y, p.z, { life: 0.25, s0: 0.3, s1: 1.1, a: 0.2 }); } },
         names: { gun: 'CROSSBOW', missile: 'HAMMER', bomb: 'BARREL' }, does: { gun: 'Crossbow: shoots where you look', missile: 'Storm hammer: finds its target by itself', bomb: 'Barrel of fire: falls on what is below you' }, sounds: { missile() { me.holds = me.wants = 'missile'; me.raised = me.throwing = 1; playBeast('hurl'); }, bomb() { me.holds = me.wants = 'bomb'; me.raised = me.heave = 1; playBeast('barrel'); } }, hits: { gun: boltHit, missile: hammerHit, bomb: barrelHit },
         thrown: { trail(p) { emit(GLOW, p.x, p.y, p.z, { life: 0.28, s0: 1.9, s1: 0.3, color: FLASH, a: 0.6, glow: 1 }); if (Math.random() < 0.3) emit(SPARK, p.x, p.y, p.z, { vx: fxRange(-9, 9), vy: fxRange(-9, 9), vz: fxRange(-9, 9), life: 0.25, s0: 0.4, s1: 0.1, color: FLASH, glow: 1 }); } },

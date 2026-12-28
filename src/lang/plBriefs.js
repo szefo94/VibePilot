@@ -3,7 +3,8 @@ import { count } from './plural.js';
 
 export const BRIEF = {
     'Missions': 'Misje', 'About the mission': 'O misji', 'Goal': 'Cel', 'Against': 'Przeciwnik', 'You are in': 'Pojazd', 'Best': 'Rekord', 'Loading…': 'Wczytuję…', 'Rooms ▶': 'Pokoje ▶', 'Not flown yet': 'Jeszcze bez wyniku',
-    '{0} points · {1} · toys {2}/3': (n, time, toys) => `${count(n, 'punkt', 'punkty', 'punktów')} · ${time} · zabawki ${toys}/3`, '{0} points · Conquest and Plot share it': n => `${count(n, 'punkt', 'punkty', 'punktów')} · wspólny dla Podboju i Fabuły`,
+    '{0} points · {1} · toys {2}/3': (n, time, toys) => `${count(n, 'punkt', 'punkty', 'punktów')} · ${time} · zabawki ${toys}/3`, '{0} points on this map · {1} on all maps': (n, all) => `${count(n, 'punkt', 'punkty', 'punktów')} na tej mapie · ${all} na wszystkich`, 'None on this map yet · {0} on all maps': 'Na tej mapie jeszcze brak · {0} na wszystkich',
+    'Best on this map: {0} points': n => `Rekord na tej mapie: ${count(n, 'punkt', 'punkty', 'punktów')}`,
     'A mission of a few minutes in each place · tasks and bosses change from flight to flight · ★ {0} / {1}': 'W każdym miejscu misja na kilka minut · zadania i bossowie zmieniają się z lotu na lot · ★ {0} / {1}',
     'Enter to fly · arrows to choose · shot down? {0} respawns you in the same session': 'Enter, by lecieć · strzałki wybierają · po zestrzeleniu {0} wraca do tej samej gry', 'Enter to fly · arrows to choose': 'Enter, by lecieć · strzałki wybierają',
     'Tap a mission to read about it, Start to fly': 'Dotknij misji, by o niej przeczytać, i Start, by lecieć',

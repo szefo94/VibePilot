@@ -100,7 +100,14 @@ export const CHAPTERS = Object.freeze({
         intro: [['teddy', 'glad', 'Grandpa\'s field! Put the guns away, pilot. Nobody shoots here. Here we plough.']],
         before: { boss: [['teddy', 'worried', 'Shh. The Turnip. She has slept since the spring, and now we have to get her out of bed. I am ashamed of myself.']] },
         outro: [['grandpa', 'calm', '"If you cannot do it alone, call the others. It worked for the turnip, too." That is on the back of the drawing.'], ['teddy', 'glad', 'She is not coming to supper as a guest, she says. She is coming as a turnip, and she will be in every dish.']],
-        clues: { kitchen: 'The cart with the Turnip stops in front of the cottage. Whoever is at home there is making soup' },
+        clues: { kitchen: 'The cart with the Turnip stops in front of the cottage. Whoever is at home there is making soup', wheat: 'Smoke stands over the neighbour\'s wheat, and a warm draught comes out of the old cellar in the field.' },
+    },
+    wheat: {
+        why: { belt: 'It is so hot because it has been noon for days, just as it has been evening in the barn. Now the wheat is burning. Mow a belt across it, and then plough that belt with the tractor.', ditch: 'Grandpa\'s father dug that ditch, for a day like this one. Dig out with [fire] what has silted up, and the pond will do the rest.', barn: 'All the hay for Christmas Eve lies in that barn. Fill the tank at the ditch, and pour water with [fire] wherever burning straw comes down.', boss: 'I know who that is. She walks through the corn at noon and sends everybody into the shade to sleep. And this year nobody can sleep. Cool her down first, then we shall talk to her.' },
+        intro: [['teddy', 'worried', 'Smoke, pilot! Grandpa\'s neighbour has the ripest wheat far and wide, and it is on fire.']],
+        before: { boss: [['midday', 'angry', 'NOON is for RESTING! I walk and I walk, and nobody lies down! And who has kept a sheaf for me? NOBODY!']] },
+        outro: [['midday', 'calm', 'A sheaf. With the quails still in it. So you have not forgotten me after all. I shall close my eyes, only for a moment…'], ['teddy', 'glad', 'It is raining! And that sheaf goes into the corner of the room on Christmas Eve, just as it did when Grandpa was small.']],
+        clues: { kitchen: 'They have set the table in the cottage for everybody who helped, and there is fresh bread. The door stands open' },
     },
     kitchen: {
         draw: ['mixer'],

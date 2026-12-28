@@ -97,7 +97,7 @@ export function giftShopShuttle() {
     const rockets = rack([[2.0, -0.95, -1.2], [2.85, -0.92, -1.8], [3.7, -0.88, -2.4]], [RED, BLUE, ORANGE].map(rocket), skin, group);
     let t = 0, open = 0, hold = 0, bombs = state.bombAmmo, roll = 0, pitch = 0, yaw = 0, brake = 0, gas = 0;
     return {
-        group, materials: [skin], ...rockets, tips: [4.95, -0.4, -3.1], guns: [[0.62, -0.16, 5.0], [-0.62, -0.16, 5.0]],
+        id: 'shuttle', group, materials: [skin], ...rockets, tips: [4.95, -0.4, -3.1], guns: [[0.62, -0.16, 5.0], [-0.62, -0.16, 5.0]],
         nozzles: { at: BELLS.map(([x, y]) => [x, y, -4.86]), cones: [[0.33, 0x5aa8ff], [0.2, 0xeaf6ff]] },
         shot: { style: { color: [0.35, 0.85, 1], width: 0.4, length: 7 }, light: 0x7fd8ff, sound: 'glass' }, debris: [WHITE, WHITE, TILE, WHITE, RED, BLUE],
         engine: { turbine: 0.5, roar: 1.25, rate: 0.7 }, open: () => open,

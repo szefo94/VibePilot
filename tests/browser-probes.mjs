@@ -2774,7 +2774,8 @@ const probes = {
             state.score = 1234;
             triggerGameOver();
             const shown = getComputedStyle(document.getElementById('game-over')).display;
-            return { highScore: state._highScore, shown, pass: state.isGameOver && shown === 'block' && state._highScore === 1234 };
+            const { islandBest } = await import('./src/game/islandBests.js'), here = islandBest(window.__vpSeed, 'conquest'), beat = document.getElementById('score-best').textContent; // the best on this map
+            return { highScore: state._highScore, here, beat, shown, pass: state.isGameOver && shown === 'block' && state._highScore === 1234 && here === 1234 && beat.includes('1234') };
         });
     }, { init: () => Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('denied', 'SecurityError'); } }) }),
     // PROF-01/03: single-player XP lands in the saved career, survives a reload and gives a rank (src/career)
@@ -2930,7 +2931,7 @@ const probes = {
             startInert: document.getElementById('start-menu').inert, stored: JSON.parse(localStorage.getItem('vibepilot_career') ?? '{}').xp,
         }));
         await clearCareer();
-        const pass = enabled && firstTab === 'Plane' && !!open && open.text.includes('Aircraftman') && open.text.includes('Rank 2 of 20') && open.canvas
+        const pass = enabled && firstTab === 'Garage' && !!open && open.text.includes('Aircraftman') && open.text.includes('Rank 2 of 20') && open.canvas
             && open.modal === 'true' && open.tab === 'Pilot' && open.startInert
             && closed.gone && closed.awaiting && closed.focus === 'hangar' && !closed.startInert && closed.stored === 7000; // closing flushes
         return { enabled, firstTab, open: open && { ...open, text: open.text.slice(0, 160) }, closed, pass };
@@ -3140,7 +3141,7 @@ const probes = {
             && restored.xp === 7000 && restored.stored === 7000 && restored.header === names.from && restored.msg.includes('restored') && restored.restoreText.includes('20,000');
         return { codeStart: code.slice(0, 8), names, bad, asked, cancelled, replaced, restored, pass };
     }, { query: '' }),
-    // PROF-04 / D-05 / D-06: the Hangar's Plane tab — paints locked by rank (the rank number and name shown), a rank-20
+    // PROF-04 / D-05 / D-06: the Hangar's Garage at the jet — paints locked by rank or stars (both numbers shown), a rank-20
     // pilot picks Gold Leaf, a skull decal, a title and a gold trail and previews the Red band; Done saves the look and
     // runs cosmeticsChanged, the own plane wears paint, decal and trail, the preview's WebGL context is released, a reload
     // keeps it; every decal stays under 200 triangles
@@ -3201,10 +3202,10 @@ const probes = {
             };
         });
         await clearCareer();
-        const pass = fresh.tab === 'Plane' && fresh.paints.length === 8
-            && fresh.paints.filter(p => p.disabled).length === 7 && fresh.paints.filter(p => p.disabled).every(p => p.text.includes('Rank'))
+        const pass = fresh.tab === 'Garage' && fresh.paints.length === 12
+            && fresh.paints.filter(p => p.disabled).length === 11 && fresh.paints.filter(p => p.disabled).every(p => p.text.includes('Rank'))
             && fresh.paints.find(p => p.id === 'factory')?.pressed === 'true' && previewing.previewing
-            && ranked.length === 8 && ranked.every(p => !p.disabled) && pressed
+            && ranked.length === 12 && ranked.every(p => !p.disabled) && pressed
             && done.look.paint === 'gold_leaf' && done.look.decal === 'skull' && done.look.title === 'top_gun' && done.look.trail === 'gold'
             && done.stored.paint === 'gold_leaf' && done.stored.trail === 'gold' && done.hook?.decal === 'skull'
             && done.painted && done.decal === 1 && done.trails && !done.debug.open && done.debug.contextLost === true && !done.canvasLeft

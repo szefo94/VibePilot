@@ -31,6 +31,7 @@ import { PLACES, baseOf, bestOf, placeOf, planOf, resultId, totalStars } from '.
 import { MAIN, PARTS as TALE_PARTS, PIECES, ROUTE } from '../toybox/story/route.js';
 import { go, guestsOf, pieces, reached, saga } from '../toybox/story/save.js';
 import { ARCS, PARTS } from '../game/questData.js';
+import { islandBest } from '../game/islandBests.js';
 import { loadStory, pickChapter } from '../game/storySave.js';
 import { state } from '../state.js';
 import { craftIcon, craftName } from './craftIcons.js';
@@ -54,18 +55,22 @@ const HINT = {
     bedroom: () => tr('The empty Bedroom · a developer page'),
     toybox: () => tr`A mission of a few minutes in each place · tasks and bosses change from flight to flight · ★ ${totalStars()} / ${PLACES.length * 3}`,
 };
-const islandsBest = () => (state._highScore ? tr`${state._highScore} points · Conquest and Plot share it` : null);
+/** The best on this map in that mode, and on all maps. */
+const islandsBest = id => () => {
+    const here = islandBest(window.__vpSeed, id), all = state._highScore;
+    return here ? tr`${here} points on this map · ${Math.max(here, all)} on all maps` : all ? tr`None on this map yet · ${all} on all maps` : null;
+};
 /**
  * What the list holds. An entry: { id, name, hint, about, foe, goal(): its text, rides: ids of ui/craftIcons.js } and, where it has them, icon,
- * stars(), best(): the best result as a text, null before the first (no best(): no such line), tag, online, difficulty: it can be
+ * stars(), top(): the best flight, for the card's corner, best(): the best result as a text, null before the first (no best(): no such line), tag, online, difficulty: it can be
  * chosen. An online mode's id is its MODES key in src/net/protocol.js (the names are that table's).
  */
 const mode = (id, name, hint, about, goal, foe, more) => ({ id, name, hint, about, foe, goal: () => tr(goal), rides: ['jet'], ...more });
 const online = (...entry) => mode(...entry, { online: true });
 const ENTRIES = {
     islands: [
-        mode('conquest', 'Conquest', 'Take the hostile bases one by one', 'War over a chain of islands: hunt the bases down one after another, with enemy fighters and aces in the air.', 'Conquer every hostile base on the map', 'Bases with flak, fighters and enemy aces', { best: islandsBest, difficulty: true }),
-        mode('plot', 'Plot', 'A story in ten chapters · each one ends with a giant boss', 'The islands with a story: characters, quests and a giant monster at the end of every chapter.', 'Play through ten chapters, quest by quest', 'Enemy bases and fighters, then a giant boss', { best: islandsBest, difficulty: true, tag: 'Freaky mode' }),
+        mode('conquest', 'Conquest', 'Take the hostile bases one by one', 'War over a chain of islands: hunt the bases down one after another, with enemy fighters and aces in the air.', 'Conquer every hostile base on the map', 'Bases with flak, fighters and enemy aces', { best: islandsBest('conquest'), difficulty: true }),
+        mode('plot', 'Plot', 'A story in ten chapters · each one ends with a giant boss', 'The islands with a story: characters, quests and a giant monster at the end of every chapter.', 'Play through ten chapters, quest by quest', 'Enemy bases and fighters, then a giant boss', { best: islandsBest('plot'), difficulty: true, tag: 'Freaky mode' }),
         online('tdm', 'Team deathmatch', 'Red vs Blue · bots fill the teams', 'Two teams over the islands. Bots take the empty seats, so there is always a full match.', 'Shoot down more than the other team', 'The other team: players and bots'),
         online('ctf', 'Capture the flag', 'Bring the enemy flag home · bots fill the teams', 'Fetch the flag from the enemy base and bring it home before they get yours.', 'Bring the enemy flag home more often than they do', 'The other team: players and bots'),
         online('coop', 'Co-op', 'Waves of bots · a shared pool · a boss at the end', 'All players on one side, against wave after wave, with one pool of lives for everybody.', 'Survive the waves and beat the boss', 'Waves of bots and a boss'),
@@ -81,7 +86,7 @@ const ENTRIES = {
     }, ...PLACES.map(p => ({ // (a place without a brief of its own has its hint)
         rides: [], about: p.hint, ...BRIEFS[p.id], id: p.id, icon: p.icon, name: p.name, hint: p.hint, place: p,
         goal: () => (onPage(p) ? planOf(p) : p.steps).map(step => tr(step)).join(' → '),
-        stars: () => bestOf(p.id)?.stars ?? 0,
+        stars: () => bestOf(p.id)?.stars ?? 0, top: () => bestOf(p.id),
         best() { const b = bestOf(resultId(p, beginAt(p))); return b && tr`${b.points} points · ${clock(b.seconds)} · toys ${b.toys}/3`; },
     }))],
 };
@@ -112,6 +117,11 @@ function card(e) {
     b.innerHTML = e.icon ? `<span class="place-icon" aria-hidden="true">${e.icon}</span><span class="place-rides">${e.rides.map(craftIcon).join('')}</span><span class="mode-title"></span><span class="place-stars" role="img"></span>` : '<span class="mode-title"></span><span class="mode-hint"></span>';
     b.querySelector('.mode-title').textContent = tr(e.name);
     if (e.stars) setStars(b.querySelector('.place-stars'), e.stars()); else b.querySelector('.place-stars')?.remove();
+    const top = e.top?.();
+    if (top) {
+        const el = Object.assign(document.createElement('span'), { className: 'place-best', title: tr`Best: ${top.points} points · ${clock(top.seconds)}` });
+        el.append(Object.assign(document.createElement('b'), { textContent: top.points }), clock(top.seconds)); b.append(el);
+    }
     if (!e.icon) b.querySelector('.mode-hint').textContent = tr(e.hint);
     if ((e.tag && !e.icon) || e.online) b.querySelector('.mode-title').append(Object.assign(document.createElement('span'), { className: 'mode-tag', textContent: tr(e.tag ?? 'online') }));
     return b;
@@ -134,6 +144,7 @@ function renderPick() {
 function renderBrief() {
     if (locked) return;
     const e = shown(), stars = $('.start-brief .place-stars');
+    menu.dataset.ride = e.rides[0] ?? 'jet'; // the Hangar opens at it (ui/hangar.js)
     $('.brief-icon').textContent = e.icon ?? '';
     $('.brief-name').textContent = e.id === 'tale' ? tr(e.tag) : tr(e.name);
     stars.hidden = !e.stars;

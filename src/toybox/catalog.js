@@ -8,7 +8,7 @@
  *   placeOf(id)            the place of that id, else the first
  *   baseOf(place, id), resultId(place, i)   a place with `bases` can be begun at any of them: which one it is, and what its results are kept under
  *   bestOf(id)             { stars, points, seconds, toys } of the best flight there, or null
- *   saveResult(id, r)      keep `r` where it beats the best: → { record, starsUp }
+ *   saveResult(id, r)      keep `r` where it beats the best: → { record, starsUp, before: the best until now, or null }
  *   totalStars()           stars earned over all places
  *
  * Results have a storage key of their own, not a section of the career record: an older build drops the sections it does
@@ -33,6 +33,7 @@ export const PLACES = Object.freeze([
     { id: 'planetarium', icon: '🪐', name: 'The planetarium', hint: 'A school trip to the stars', steps: ['Set the planets going', 'Weather the meteors', 'Put out Professor Nova'] },
     { id: 'rug', icon: '🪖', name: 'The road rug', hint: 'In a wind-up tank, for once', steps: ['Topple the dominoes', 'Take the town back', 'Turn the Crusher over'] },
     { id: 'field', icon: '🚜', name: 'Grandpa\'s field', hint: 'No guns: a plough, a combine and a horn', steps: ['Plough the strip', 'Bring in the wheat', 'Out of the mud', 'Pull up the Turnip'] },
+    { id: 'wheat', icon: '🔥', name: 'The field at noon', hint: 'Fire in the wheat: a combine, an excavator and a fire engine', steps: ['Cut a belt across the wheat', 'Lead water down the old ditch', 'Save the thatched roof', 'Give Lady Midday her due'] },
     { id: 'railway', icon: '🚂', name: 'The cellar railway', hint: 'By train, with one key for the points', steps: ['Put the train together', 'Keep to the timetable', 'Help the Late One stop'] },
     { id: 'snow', icon: '❄️', name: 'The snowed-in estate', hint: 'A plough, and snow that stays where you push it', steps: ['Dig out the gritter', 'Win the snowball fight', 'Help Mister Drift home'] },
     { id: 'pond', icon: '🐟', name: 'The frozen pond', hint: 'A hovercraft that never stops where it should', steps: ['Blow four lanterns free', 'Score three goals', 'Find out what ails the pike'] },
@@ -85,7 +86,7 @@ export function saveResult(id, result) {
     const best = record ? { ...r } : { ...old };
     best.stars = Math.max(r.stars, old?.stars ?? 0);
     storageSet(KEY, JSON.stringify({ ...all, [id]: best }));
-    return { record, starsUp };
+    return { record, starsUp, before: old ?? null };
 }
 
 // --- What is drawn for a flight (draw.js) ---

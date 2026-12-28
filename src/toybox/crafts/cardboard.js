@@ -92,7 +92,7 @@ export function cardboardShuttle() {
     const pens = rack([[2.1, -0.72, -1.4], [2.85, -0.72, -1.9], [3.6, -0.72, -2.4]], [RED, 0x2f9e4a, BLUE].map(pen), skin, group);
     let t = 0, bend = 0, roll = 0, pitch = 0, yaw = 0;
     return {
-        group, materials: [skin], ...pens, tips: [5.35, -0.4, -2.7], guns: [[1.32, 0, 3.7], [-1.32, 0, 3.7]],
+        id: 'cardboard', group, materials: [skin], ...pens, tips: [5.35, -0.4, -2.7], guns: [[1.32, 0, 3.7], [-1.32, 0, 3.7]],
         nozzles: { at: POTS.map(([x, y]) => [x, y, -4.7]), cones: [[0.36, 0xff7a26], [0.23, 0xffd257]] },
         shot: { style: { color: [1, 0.72, 0.38], width: 0.5, length: 3.2 }, light: 0xffd9a0, sound: 'cork' }, debris: [CARD, PALE, CARD, RED, BLUE, PALE],
         engine: { turbine: 0.35, roar: 1.15, rate: 0.8 },

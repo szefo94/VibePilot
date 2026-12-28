@@ -4,7 +4,7 @@
 
 ![A jet over the Islands, with a fighter ahead and an enemy base in the lock](docs/img/islands.jpg)
 
-A 3D game about flying, and lately about driving almost anything. One half is air combat over an archipelago. The other is a box of toys: thirty-eight short missions in places from childhood, seen from a toy's height.
+A 3D game about flying, and lately about driving almost anything. One half is air combat over an archipelago. The other is a box of toys: thirty-nine short missions in places from childhood, seen from a toy's height.
 
 ## Game modes
 
@@ -14,7 +14,7 @@ A 3D game about flying, and lately about driving almost anything. One half is ai
 |---|---|
 | ✈️ **[Conquest](docs/modes.md#conquest)** | Fly a jet over a new chain of islands and destroy every enemy base |
 | 🐙 **[Plot](docs/modes.md#plot)** | A story in ten chapters, each ending with a giant boss |
-| 🧸 **[Toybox](docs/modes.md#a-toybox-place)** | 38 missions of about five minutes, each with its own craft, tasks and boss, for up to three stars |
+| 🧸 **[Toybox](docs/modes.md#a-toybox-place)** | 39 missions of about five minutes, each with its own craft, tasks and boss, for up to three stars |
 | 🎼 **[The Broken Lullaby](docs/modes.md#story-the-broken-lullaby)** | One story through all the Toybox's places, with hidden ways between them |
 
 **Online**, with bots in the empty seats of the team modes. There is no public server: [start your own](docs/multiplayer/server-hosting-quick-start.md) and share its address.
@@ -73,7 +73,7 @@ Open the published game once with a network and wait for **Ready to play offline
 
 - [Game modes](docs/modes.md): all ten, with goals and how each is won
 - [Controls](docs/controls.md): one table for each thing you fly or drive
-- [The Toybox](docs/toybox.md): 38 places stage by stage, stars, the story
+- [The Toybox](docs/toybox.md): 39 places stage by stage, stars, the story
 - [The Islands](docs/islands.md): weapons, enemies, scoring, bosses
 - [Phone, gamepad, Steam Deck](docs/phone-and-gamepad.md) · [Settings and help](docs/settings.md)
 

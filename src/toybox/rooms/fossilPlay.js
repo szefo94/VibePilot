@@ -61,7 +61,7 @@ function tufts(earth, first, green) {
     return (b0, b1) => { const lo = b0 * earth.nx, hi = (b1 + 1) * earth.nx; let any = false; for (let k = 0; k < at.length; k++) { const o = at[k]; if (!o.on || o.i < lo || o.i >= hi || Math.abs(first[o.i] - earth.h[o.i]) < 2) continue; o.on = false; set(o, k); any = true; } if (any) mesh.instanceMatrix.needsUpdate = true; };
 }
 /** The water: a sheet over the same cells, clear where there is none. */
-function waterMesh(earth, water) {
+export function waterMesh(earth, water) {
     const { nx, nz, h } = earth, { w, box } = water, n = nx * nz, pos = new Float32Array(n * 3), col = new Float32Array(n * 4), nor = new Float32Array(n * 3), ix = []; for (let i = 0; i < n; i++) { pos[i * 3] = earth.x(i); pos[i * 3 + 2] = earth.z(i); pos[i * 3 + 1] = -4; nor[i * 3 + 1] = 1; } for (let b = 0; b < nz - 1; b++) for (let a = 0; a < nx - 1; a++) { const i = b * nx + a; ix.push(i, i + nx, i + 1, i + 1, i + nx, i + nx + 1); }
     const geo = new THREE.BufferGeometry(), P = new THREE.BufferAttribute(pos, 3), C = new THREE.BufferAttribute(col, 4), N = new THREE.BufferAttribute(nor, 3); for (const a of [P, C, N]) a.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('position', P); geo.setAttribute('normal', N); geo.setAttribute('color', C); geo.setIndex(ix);
     const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, depthWrite: false, roughness: 0.12, metalness: 0.1, emissive: 0x0a2a34 })); mesh.position.y = F - BASE; mesh.frustumCulled = false; mesh.renderOrder = 2; mesh.userData.noHit = true; scene.add(mesh); let t = 0;

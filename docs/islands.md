@@ -146,4 +146,16 @@ How they fight:
 
 ## Pilot and hangar
 
-Flights add to a career: 20 ranks from Cadet to Air Marshal. Ranks unlock paint, decals, titles and trails, never an advantage. The Hangar shows the pilot's record, and an export code carries the pilot, records and settings to another browser. Everything is stored in this browser only.
+Flights add to a career: 20 ranks from Cadet to Air Marshal. The Hangar has two pages:
+
+- **Garage:** the looks of the jet and of the 23 vehicles of the Toybox. It opens at whatever the mission chosen in the menu is flown in. Drag the picture to turn the machine.
+- **Pilot:** the pilot's record. An export code carries the pilot, records, looks and settings to another browser.
+
+| Look | For | Opens with |
+| --- | --- | --- |
+| 12 paints | every machine | a rank **or** a number of Toybox stars, whichever comes first (rank 2 or 5 stars, rank 3 or 10 stars, and so on) |
+| Decals | all but the wyvern and the gryphon | the same |
+| Titles and trails | the jet; other players see them | the same |
+| Extras, three for each machine | that machine only | the first is free, the second takes a finished Toybox mission in that machine, the third a mission with three stars. For the jet, one and three finished missions on the Islands count as well |
+
+Looks never change how a machine fights. Online, others see the jet's paint, decal, title and trail, but not its extra. Everything is stored in this browser only.
