@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### The best result on every map
+- **Toybox:** a place that has been finished shows its best points and time in the corner of its card in the menu. The results after a flight name the record to beat, or the one just beaten. In flight the record stands under the clock (with the stars and the clock switched on in Settings).
+- **Islands:** every map (seed) keeps a best score of its own, one for Conquest and one for the Plot, for the 200 maps flown last (`src/game/islandBests.js`). It shows in the brief, on the game-over screen and beside the score in flight (with the score switched on in Settings). The old best score lives on as the best of all maps.
+- **Back to a good map:** the map chooser has buttons for the three maps with the highest scores.
+
 ### Toybox bosses leave time to answer
 - **The Sack (garbage truck) attacks less often.** Untied, he now rests 5 seconds instead of 2 between two breaths, and rests once before the first, so there is time to fetch a yellow cube and bring it to the front. He takes his breath a little longer before he draws. Tied up, he throws about every 3.5 seconds instead of 2, and the ring on the ground warns for 1.5 seconds. The time for the stars of this fight is 15 seconds longer.
 - **All other bosses that fired more often than about every 2.7 seconds are slower**, the fastest the most: what came every second now comes every 2 seconds. Damage, health, the shots in a volley and their speed are unchanged. One curve does it (`src/sim/bossPace.js`); the original numbers stay in the bosses' files for a later hard mode. The Islands' bosses are as they were.

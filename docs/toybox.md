@@ -26,6 +26,7 @@ Every mission is worth up to 100 points, and the points become stars: 3 × 38 = 
 - **A cap on slow flights:** after 5 minutes two stars are the most you can get, after 7 minutes one. The caps move back when extra tasks were drawn.
 - **A crash** costs 4 points, **losing a stage** 6. A lost stage starts again; the mission does not end.
 - **Three hidden toys** in every place give 4 points each.
+- **The record** of a place is the flight with the most points, and of two with the same points the quicker one. Its points and time are in the corner of the place's card in the menu.
 
 ## Every flight is a little different
 

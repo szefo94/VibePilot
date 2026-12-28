@@ -2774,7 +2774,8 @@ const probes = {
             state.score = 1234;
             triggerGameOver();
             const shown = getComputedStyle(document.getElementById('game-over')).display;
-            return { highScore: state._highScore, shown, pass: state.isGameOver && shown === 'block' && state._highScore === 1234 };
+            const { islandBest } = await import('./src/game/islandBests.js'), here = islandBest(window.__vpSeed, 'conquest'), beat = document.getElementById('score-best').textContent; // the best on this map
+            return { highScore: state._highScore, here, beat, shown, pass: state.isGameOver && shown === 'block' && state._highScore === 1234 && here === 1234 && beat.includes('1234') };
         });
     }, { init: () => Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('denied', 'SecurityError'); } }) }),
     // PROF-01/03: single-player XP lands in the saved career, survives a reload and gives a rank (src/career)

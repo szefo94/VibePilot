@@ -4,13 +4,14 @@
  *
  *   updateHud(s)         s: { stars, seconds, overtime, title, note, count, left, share, toys } once per frame; left: seconds
  *                        until the next star is lost, null when none can be; share: that as a part of the bar
+ *   showBest(best)       the result to beat there, under the clock: { points, seconds }; null before the first
  *   pointAt(pos, label, units)  the pointer at a world position: a ring on it, or an arrow at the edge of the screen, and the
  *                        cone over it (effects/targetCone.js; units: whose it may be); null hides both
  *   banner(text, sub)    a large line for a moment: a task begun or done
  *   showResults(r)       the results dialog (a .menu-screen, so keyboard and gamepad work: game/session.js)
  */
 import { withKeys } from '../controls/keyNames.js';
-import { localize, tr } from '../core/i18n.js';
+import { localize, onLanguage, tr } from '../core/i18n.js';
 import { camera } from '../core/scene.js';
 import { setSetting } from '../core/settings.js';
 import { targetCone } from '../effects/targetCone.js';
@@ -25,6 +26,7 @@ document.head.appendChild(css);
 const make = (id, html = '') => { const el = document.createElement('div'); el.id = id; el.innerHTML = html; document.body.appendChild(el); return el; };
 const strip = make('toybox-hud', `
     <div class="tb-row"><span class="tb-stars" role="img"><i>★</i><i>★</i><i>★</i></span><span class="tb-clock"></span><span class="tb-toys" title="Hidden toys"></span></div>
+    <div class="tb-best"></div>
     <div class="tb-task"><span class="tb-title"></span> <b class="tb-count"></b></div>
     <div class="tb-keep"><span class="tb-left"></span><div class="tb-bar"><div></div></div></div>
     <div class="tb-note"></div>`);
@@ -46,6 +48,10 @@ function steady(next) {
     if (!kids() || same || !noteShown || !next || now > noteUntil || /^\p{Lu}{3}/u.test(next) || words(next) < 4) { if (!same) noteUntil = now + Math.min(KID.note, words(next) * KID.word); noteShown = next; }
     return noteShown;
 }
+
+let toBeat = null;
+export function showBest(best) { toBeat = best; $('.tb-best').textContent = best ? tr`Best: ${best.points} points · ${clock(best.seconds)}` : ''; }
+onLanguage(() => showBest(toBeat));
 
 const WARN_SECONDS = 15, LOST_SECONDS = 4; // with the stars switched off (ui/screenParts.js) they still show this long before and after one goes
 let shownStars = -1, lostAt = -Infinity;
@@ -100,13 +106,14 @@ export function banner(title, sub = '') {
 
 /** What the pilot can take over from the co-pilot next (player/copilot/mode.js): the offer after a good flight. */
 const GROW = { steer: ['Well flown! Will you steer yourself next time?', 'Yes, I steer'], speed: ['Well flown! Will you mind the speed, too?', 'Yes, I fly'], off: ['You hardly need the co-pilot any more. Alone next time?', 'Yes, alone'] };
-/** r: { place, stars, points, seconds, rows: [[label, detail, points]], record, starsUp, best, next: { name, go } | null, grow: 'steer' | 'speed' | 'off' | null,
+/** r: { place, stars, points, seconds, rows: [[label, detail, points]], record, before: the best until this flight or null, next: { name, go } | null, grow: 'steer' | 'speed' | 'off' | null,
  *  story: { title, text, lines: [[who, what]] }: a chapter of the story, told above the figures, which fold away } */
-export function showResults({ place, stars, points, seconds, rows, record, next, cap, story, grow }) {
+export function showResults({ place, stars, points, seconds, rows, record, before, next, cap, story, grow }) {
     const el = make('toybox-results', `
         <h2 id="toybox-results-title"></h2>
         <div class="tb-final" role="img" aria-label="${stars} of 3 stars">${[0, 1, 2].map(i => `<i class="${i < stars ? 'on' : ''}" style="--i:${i}">★</i>`).join('')}</div>
         <p class="menu-sub"></p>
+        <p class="tb-before"></p>
         <div class="tb-story" hidden><dl></dl><p></p></div>
         <table><tbody></tbody></table>
         <p class="menu-hint"></p>
@@ -121,6 +128,7 @@ export function showResults({ place, stars, points, seconds, rows, record, next,
     localize(el);
     el.querySelector('h2').textContent = tr(place);
     el.querySelector('.menu-sub').textContent = tr`${points} points · ${clock(seconds)}${record ? ' · new best' : ''}`;
+    if (before) el.querySelector('.tb-before').textContent = record ? tr`Best before: ${before.points} points · ${clock(before.seconds)}` : tr`Best: ${before.points} points · ${clock(before.seconds)}`;
     if (story) {
         el.classList.add('told'); el.querySelector('h2').textContent = tr(story.title);
         const box = el.querySelector('.tb-story'); box.hidden = false; box.querySelector('p').textContent = tr(story.text);

@@ -38,7 +38,9 @@ import { TREEHOUSE } from '../src/toybox/rooms/treehouseMap.js';
 import { WHITEBELL } from '../src/toybox/rooms/whitebellMap.js';
 import { RAID_MAP } from '../src/toybox/rooms/raidMap.js';
 import { BRIEFS } from '../src/toybox/briefs.js';
-import { PLACES } from '../src/toybox/catalog.js';
+import { bestMaps, islandBest, saveIslandBest } from '../src/game/islandBests.js';
+import { PLACES, bestOf, saveResult } from '../src/toybox/catalog.js';
+import { storageSet } from '../src/core/storage.js';
 import { craftIcon } from '../src/ui/craftIcons.js';
 import { capsOf, drawStages, everyStage } from '../src/toybox/draw.js';
 import { SIZES } from '../src/toybox/pools.js';
@@ -171,6 +173,19 @@ check('draw: classic is the first of every choice and nothing extra; named ones 
 let again = 0, rr = 5; for (let i = 0, last = []; i < 3000; i++) { const now = drawStages(pool, steps0, { last, random: () => (rr = (rr * 48271) % 2147483647) / 2147483647 }).map(s => s.id); again += last.includes(now[1]); last = now; }
 check('draw: the same task comes twice running once in four with a pool of two', Math.abs(again / 3000 - 0.25) < 0.04, again / 3000);
 check('draw: what is extra has its own time on top', capsOf(drawStages(pool, steps0, { want: ['e'] })).soft === SOFT_CAP + 40 && starsFor(100, SOFT_CAP + 30, { soft: SOFT_CAP + 40, last: 999 }) === 3);
+
+// --- The best results (storage falls back to memory here) ---
+const flight = (points, seconds, stars = 2) => ({ points, seconds, stars, toys: 0 });
+const first = saveResult('room', flight(70, 200)), worse = saveResult('room', flight(60, 100)), quicker = saveResult('room', flight(70, 180));
+check('best: a first flight is a record, a worse one is not, the same points in less time are', first.record && first.before === null && !worse.record && worse.before.points === 70 && quicker.record && quicker.before.seconds === 200 && bestOf('room').seconds === 180 && bestOf('sandbox') === null, [first, worse, quicker]);
+const a = saveIslandBest(7, 'conquest', 500), b = saveIslandBest(7, 'conquest', 400), c = saveIslandBest(7, 'plot', 300), none = saveIslandBest(8, 'plot', 0);
+check('islands: every map has a best for each mode; nothing scored is no record', a.record && !b.record && b.before === 500 && c.record && !none.record && islandBest(7, 'conquest') === 500 && islandBest(7, 'plot') === 300 && islandBest(8, 'plot') === 0, [a, b, c, none]);
+saveIslandBest(4294967295, 'plot', 900);
+check('islands: the best maps come in order', JSON.stringify(bestMaps(3)) === '[{"seed":4294967295,"score":900},{"seed":7,"score":500}]', bestMaps(3));
+for (let s = 100; s < 299; s++) saveIslandBest(s, 'conquest', 1);
+check('islands: the maps flown last are kept, the oldest go', islandBest(7, 'conquest') === 0 && islandBest(4294967295, 'plot') === 900 && islandBest(100, 'conquest') === 1);
+storageSet('vibepilot_island_bests', '[null,["x",3],[5,-2,"9"],{"a":1}]');
+check('islands: a damaged record reads as no result', islandBest(5, 'conquest') === 0 && saveIslandBest(5, 'conquest', 10).record && bestMaps(1)[0].score === 10);
 
 console.log(failures ? `${failures} failed` : 'all passed');
 process.exit(failures ? 1 : 0);

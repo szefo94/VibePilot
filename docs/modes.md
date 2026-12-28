@@ -27,7 +27,7 @@ A new archipelago every time: airbases, forward bases, carrier groups and destro
 - **Won:** *Mission complete*, +1000 points.
 - **Shot down:** respawn there and then with your score and level (`R`), or start again.
 - **While you fly** you gain levels: more health, damage and ammunition. They last for one flight.
-- **Kept:** the high score, which Conquest and Plot share, and your pilot's career.
+- **Kept:** the best score on this map, one for Conquest and one for the Plot, the best of all maps, and your pilot's career. The map chooser has buttons for your three best maps.
 
 The enemies, weapons and scoring: [The Islands](islands.md).
 
