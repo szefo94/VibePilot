@@ -31,6 +31,7 @@ import { createExplosion } from '../../effects/effects.js';
 import { FIRE, GLOW, PUFF, RING, SPARK, emit } from '../../effects/particles.js';
 import { HARD } from '../../sim/solids.js';
 import { plane } from '../../player/plane.js';
+import { between } from '../../sim/bossPace.js';
 import { state } from '../../state.js';
 import { solidWorld } from '../../world/solidWorld.js';
 import { movables } from '../movables.js';
@@ -217,11 +218,11 @@ export function spawnKing(battle, tower) {
     /** The lamps shoot: each glows up first. */
     function shine(dt) {
         for (const o of lamps) if (o.alive && o.charge > 0) { o.charge -= dt; emit(GLOW, o.at.x, o.at.y, o.at.z, { life: 0.07, s0: 40 - o.charge * 0.7, s1: 30, color: GOLD, glow: 1, a: 0.6 }); if (o.charge <= 0) { const q = aimPoint(_from.copy(o.at), 1, 0.8); for (let k = -1; k <= 1; k++) shoot(_from, q, { toy: 'light', speed: 1, damage: 7, spread: 0.02, turn: k * 0.07 }); _playKeyClick(); } }
-        if ((wait -= dt) <= 0 && !state._playerDown) { const o = lamps[++volley % 3]; if (o.alive && sees(o.at, 460)) o.charge = 40; wait = 45 + 15 * lit(); }
+        if ((wait -= dt) <= 0 && !state._playerDown) { const o = lamps[++volley % 3]; if (o.alive && sees(o.at, 460)) o.charge = 40; wait = between(45 + 15 * lit()); }
     }
     /** On his knee he tears stones out of the court. */
     function hail(dt) {
-        bash = Math.max(0, bash - 0.03 * dt); if (kneel < 1 || (wait -= dt) > 0 || state._playerDown) return; if (group.position.distanceTo(plane.position) > 480) { wait = 20; return; } bash = 1; const many = ++volley % 3 === 0; _from.copy(heart).y += 26; const q = aimPoint(_from, 0.85, 0.6), n = many ? 12 : 4; for (let k = 0; k < n; k++) shoot(_from, q, { toy: 'rock', speed: 0.85, damage: 8, spread: many ? 0.02 : 0.07, turn: many ? k / n * TAU : (k - 1.5) * 0.1 }); playThud(0.6); burst(_v.set(group.position.x, F + 218, group.position.z), 12, { color: STONE, v: 60, s0: 5, s1: 16 }); wait = many ? 110 : 78;
+        bash = Math.max(0, bash - 0.03 * dt); if (kneel < 1 || (wait -= dt) > 0 || state._playerDown) return; if (group.position.distanceTo(plane.position) > 480) { wait = 20; return; } bash = 1; const many = ++volley % 3 === 0; _from.copy(heart).y += 26; const q = aimPoint(_from, 0.85, 0.6), n = many ? 12 : 4; for (let k = 0; k < n; k++) shoot(_from, q, { toy: 'rock', speed: 0.85, damage: 8, spread: many ? 0.02 : 0.07, turn: many ? k / n * TAU : (k - 1.5) * 0.1 }); playThud(0.6); burst(_v.set(group.position.x, F + 218, group.position.z), 12, { color: STONE, v: 60, s0: 5, s1: 16 }); wait = between(many ? 110 : 78);
     }
     function seat() {
         group.updateMatrixWorld(true); for (const o of lamps) o.seat(); for (const o of clasps) o.seat(); heart.set(...H.heart).sub(_v.set(0, H.hips, 0)).applyMatrix4(king.torso.matrixWorld); blade[0].set(0, -50, 3).applyMatrix4(king.sword.matrixWorld); blade[1].set(0, -110, 3).applyMatrix4(king.sword.matrixWorld);

@@ -23,6 +23,7 @@ import { tr } from '../../core/i18n.js';
 import { FIRE, PUFF, SPARK, emit, sparkle } from '../../effects/particles.js';
 import { shapeOf } from '../../combat/hitShapes.js';
 import { createExplosion } from '../../effects/effects.js';
+import { between } from '../../sim/bossPace.js';
 import { state } from '../../state.js';
 import { solidWorld } from '../../world/solidWorld.js';
 import { mount, nearest, phases, shaken } from '../phases.js';
@@ -140,13 +141,13 @@ export function spawnMixer(kitchen) {
             const sec = dt / TARGET_FPS, i = fight.index; t += sec;
             const fast = i === 1 ? 0.3 : i === 2 ? 0.02 : 0.03 + 0.015 * (3 - left()); spin = near(spin, fast, 0.003 * dt); carrier.rotation.z += spin * dt; for (const o of tools) if (o.alive) o.unit.group.children[0].rotation.y -= 0.3 * dt;
             if (i < 2) { turnTo(group, headingToPlayer(group), (i ? 0.03 : 0.018) * dt); group.position.set(home.x + (i ? Math.sin(t * 47) * 2.4 : 0), home.y, home.z + (i ? Math.cos(t * 41) * 2.4 : 0)); }
-            if (i === 0) { if ((wait -= dt) <= 0) wait = spit(3 + (3 - left()), 0.1) ? 130 : 15; if ((slam += dt) > 420) { slam = 0; ring(9); playBossRoar(); } }
-            if (i === 1) { if ((wait -= dt) <= 0) { ring(11); wait = 120; } if (Math.random() < sec * 14) emit(FIRE, group.position.x + rnd(-20, 20), group.position.y + 200, group.position.z + rnd(-20, 20), { vy: 20, life: 0.5, s0: 6, s1: 2, a: 0.9 }); }
+            if (i === 0) { if ((wait -= dt) <= 0) wait = spit(3 + (3 - left()), 0.1) ? between(130) : 15; if ((slam += dt) > 420) { slam = 0; ring(9); playBossRoar(); } }
+            if (i === 1) { if ((wait -= dt) <= 0) { ring(11); wait = between(120); } if (Math.random() < sec * 14) emit(FIRE, group.position.x + rnd(-20, 20), group.position.y + 200, group.position.z + rnd(-20, 20), { vy: 20, life: 0.5, s0: 6, s1: 2, a: 0.9 }); }
             if (i === 2) { // hop, hop, stop and open to cool
                 cooling -= dt; if (cooling < -230) cooling = 250; const cool = cooling > 0; lift = near(lift, cool ? 1 : 0, sec * 1.8);
                 if (!cool && lift < 0.1) { hop += dt / 34; const j = hop % 1; a += dt * 0.014; group.position.set(home.x + Math.sin(a) * 86, home.y + Math.sin(j * Math.PI) * 34, home.z + Math.cos(a) * 86); turnTo(group, a + Math.PI / 2, 0.06 * dt); } else group.position.y = near(group.position.y, home.y, 1.4 * dt);
                 if (cool && Math.random() < sec * 18) emit(PUFF, motor.position.x + rnd(-16, 16), motor.position.y + 20, motor.position.z + rnd(-16, 16), { vy: rnd(30, 60), life: 1.1, s0: 5, s1: 18, color: STEAM, a: 0.4 });
-                if ((wait -= dt) <= 0) { if (cool) ring(7); else spit(4, 0.12); wait = 105; }
+                if ((wait -= dt) <= 0) { if (cool) ring(7); else spit(4, 0.12); wait = between(105); }
             }
             head.rotation.x = -1.15 * lift + (i === 1 ? Math.sin(t * 31) * 0.05 : 0); group.rotation.z = i === 1 ? Math.sin(t * 37) * 0.03 : 0; bowl.rotation.y = t; seat(); motor.visible = i === 2;
         } });

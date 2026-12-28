@@ -19,6 +19,7 @@ import { scene as world } from '../../core/scene.js';
 import { createExplosion } from '../../effects/effects.js';
 import { FIRE, GLOW, PUFF, RING, SPARK, emit } from '../../effects/particles.js';
 import { plane } from '../../player/plane.js';
+import { between } from '../../sim/bossPace.js';
 import { state } from '../../state.js';
 import { solidWorld } from '../../world/solidWorld.js';
 import { banner } from '../hud.js';
@@ -53,7 +54,7 @@ export function spawnFrost(raid) {
             if (ember.held && plane.position.distanceTo(chest) < 170) { ember.place(chest); ember.dispose(); cold = 1; playGlass(1.2); burst(chest, 50, { color: ICE, v: 150, g: 140, s0: 7, s1: 4 }); burst(chest, 16, { kind: FIRE, v: 60, up: 50, s0: 10, s1: 2 }); }
             if ((stomp -= s) <= 0) { stomp = 7; raid.nova({ at: g.position, max: 300, high: 60, damage: 12, color: ICE }); } return; }
         turnTo(g, headingToPlayer(g), 0.02 * dt); wait -= dt; o.arms[1].rotation.x = wait < 30 ? -1.7 * (1 - Math.max(0, wait) / 30) : near(o.arms[1].rotation.x, 0, 2 * s); o.arms[0].rotation.x = 0.1 * Math.sin(t * 1.4);
-        if (wait <= 0 && !state._playerDown) { hand.set(46, 96, 40).applyMatrix4(o.body.matrixWorld); if (sees(hand, 470)) { fan(hand, i === 2 ? 5 : 3, 0.09, { toy: 'icicle', speed: 0.95, damage: 7, spread: 0.015 }); playGlass(0.25); } wait = i === 2 ? 95 : 120; }
+        if (wait <= 0 && !state._playerDown) { hand.set(46, 96, 40).applyMatrix4(o.body.matrixWorld); if (sees(hand, 470)) { fan(hand, i === 2 ? 5 : 3, 0.09, { toy: 'icicle', speed: 0.95, damage: 7, spread: 0.015 }); playGlass(0.25); } wait = between(i === 2 ? 95 : 120); }
         if ((stomp -= s) <= 0) { stomp = i === 2 ? 6 : 8; raid.nova({ at: g.position, max: 300, high: 60, damage: 12, color: ICE }); }
         if (i === 2 && Math.random() < 10 * s) emit(PUFF, chest.x + rnd(-24, 24), chest.y + rnd(-50, 50), chest.z + 20, { vy: -40, life: 0.8, s0: 3, s1: 2, color: [0.5, 0.8, 1], a: 0.9 });
     } });
@@ -77,7 +78,7 @@ export function spawnNightcap(raid) {
         const f = Math.sin(t * (i === 2 ? 9 : 6)) * 0.6; o.wings.forEach((w, k) => { w.rotation.y = (k ? -1 : 1) * (f * (1 - asleep) + 1.75 * asleep); w.position.z = -4 + 10 * asleep; }); mouth.copy(g.position).y += 44;
         if (asleep > 0.9) { if ((zz -= s) <= 0) { zz = 0.9; emit(RING, g.position.x + 14, g.position.y - 30, g.position.z + 20, { vx: 6, vy: 24, life: 1.8, s0: 3, s1: 12, color: NIGHT, glow: 1, a: 0.7 }); unit.hp = Math.min(SLEEPS + 90, unit.hp + 3); } return; }
         if (i === 1 || (wait -= dt) > 0 || state._playerDown) return; if (!sees(g.position, 430)) { wait = 25; return; }
-        fan(mouth, i === 2 ? 5 : 3, 0.11, { toy: 'moonshard', speed: i === 2 ? 1 : 0.85, damage: 7, spread: 0.02 }); emit(RING, mouth.x, mouth.y, mouth.z, { life: 0.8, s0: 8, s1: 70, color: NIGHT, glow: 1 }); wait = i === 2 ? 80 : 105;
+        fan(mouth, i === 2 ? 5 : 3, 0.11, { toy: 'moonshard', speed: i === 2 ? 1 : 0.85, damage: 7, spread: 0.02 }); emit(RING, mouth.x, mouth.y, mouth.z, { life: 0.8, s0: 8, s1: 70, color: NIGHT, glow: 1 }); wait = between(i === 2 ? 80 : 105);
     } });
     const fight = phases(() => unit.hp, [
         { floor: SLEEPS, note: () => 'His lullaby puts the soldiers to sleep. Shoot him while he sings, to break it off.', aim: () => g.position },
@@ -99,7 +100,7 @@ export function spawnRogal(raid) {
         if (!there) there = stroll(g, STAND, 52, s); else if (i === 1) { s0 += 0.34 * s; const a = s0, x = STAND[0] + 60 * Math.sin(a), z = STAND[1] + 56 * Math.sin(2 * a); turnTo(g, Math.atan2(x - g.position.x, z - g.position.z), 0.05 * dt); g.position.x = x; g.position.z = z; } else turnTo(g, headingToPlayer(g), (i === 2 ? 0.006 : 0.018) * dt);
         standOn(g); o.sway.rotation.x = (i === 2 ? 0.05 : 0.2) * beat; o.sway.rotation.z = 0.32 * off; o.torso.position.set(-64 * off, 70 - 44 * ease(off), 28 + 26 * off); o.torso.rotation.z = -0.36 * off; g.updateMatrixWorld(true); for (const q of parts) q.seat(); chest.set(0, 34, 6).applyMatrix4(o.torso.matrixWorld);
         if (!there) return; wait -= dt; spear = near(spear, wait < 34 ? 1 : 0, 2.6 * s); o.arm.rotation.x = -0.9 * spear; o.arm.position.z = 2 - 18 * spear;
-        if (wait <= 0 && !state._playerDown) { tip.set(34, 46, 110).applyMatrix4(o.torso.matrixWorld); if (sees(tip, 460)) { fan(tip, i === 0 ? 3 : 4, 0.08, { toy: 'spark', speed: 0.95, damage: 7, spread: 0.02 }); _playKeyClick(); } wait = i === 2 ? 85 : 115; spear = 0; }
+        if (wait <= 0 && !state._playerDown) { tip.set(34, 46, 110).applyMatrix4(o.torso.matrixWorld); if (sees(tip, 460)) { fan(tip, i === 0 ? 3 : 4, 0.08, { toy: 'spark', speed: 0.95, damage: 7, spread: 0.02 }); _playKeyClick(); } wait = between(i === 2 ? 85 : 115); spear = 0; }
         if (i === 0 && (stomp -= s) <= 0) { stomp = 6.5; raid.nova({ at: g.position, max: 280, high: 58, damage: 12, color: DUST }); playThunder(0.3); }
         if (i !== 1) { if (mark) { mark = 0; skin.rest(); } return; }
         // His mark: a burning ring about the plane. It goes off after a while, unless the drum shakes it loose
@@ -160,7 +161,7 @@ export function spawnArchimoth(raid, lose) {
         o.head.rotation.x = i === 2 ? -0.4 : Math.max(-0.5, Math.min(0.5, pitchTo(_v.copy(g.position).setY(g.position.y + 210), plane.position))) * 0.6; g.updateMatrixWorld(true); for (const q of parts) q.seat(); chest.set(0, M.MOTH.chest, 24).applyMatrix4(o.body.matrixWorld);
         if (!there || i >= 2 || state._playerDown) return;
         // Shards of the light he has eaten; a gale of his wings; fire that crawls over the grass after you
-        if ((wait -= dt) <= 0) { _from.set(46, 150, 60).applyMatrix4(g.matrixWorld); if (sees(_from, 520)) { fan(_from, i === 0 ? 4 : 5, 0.09, { toy: 'moonshard', speed: 0.95, damage: 8, spread: 0.02 }); playNova(0.3); } wait = 105; }
+        if ((wait -= dt) <= 0) { _from.set(46, 150, 60).applyMatrix4(g.matrixWorld); if (sees(_from, 520)) { fan(_from, i === 0 ? 4 : 5, 0.09, { toy: 'moonshard', speed: 0.95, damage: 8, spread: 0.02 }); playNova(0.3); } wait = between(105); }
         if ((gale -= s) <= 0 && gust <= 0) { gust = 2.4; gale = 10; playFireBreath(1.6, 0.35); } if (gust > 0) blow(s, dt);
         if ((crawl -= s) <= 0) { crawl = 7; for (const a of [-0.5, 0.5]) heads.push({ x: g.position.x + 40 * Math.sin(g.rotation.y + a), z: g.position.z + 40 * Math.cos(g.rotation.y + a), a: g.rotation.y + a, life: 9, hit: 0 }); }
     } });

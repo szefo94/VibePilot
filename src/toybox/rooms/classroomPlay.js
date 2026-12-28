@@ -23,6 +23,7 @@ import { tr } from '../../core/i18n.js';
 import { FIRE, PUFF, SPARK, emit, sparkle } from '../../effects/particles.js';
 import { createExplosion } from '../../effects/effects.js';
 import { plane } from '../../player/plane.js';
+import { between } from '../../sim/bossPace.js';
 import { state } from '../../state.js';
 import { mount, nearest, phases, shaken } from '../phases.js';
 import { aimPoint, makeUnit, sees, shoot } from '../toys.js';
@@ -101,8 +102,8 @@ export function spawnGlobe(room) {
             if (rise < 1 || state._playerDown || (wait -= dt) > 0) return;
             const ring = (m, speed) => { const at = aimPoint(group.position, speed, 0.3); for (let k = 0; k < m; k++) shoot(group.position, at, { speed, damage: 7, spread: 0.01, turn: (k + 0.5) / m * TAU }); };
             if (i === 0) { const o = nearest(plates); if (o && sees(o.at, 600)) { const at = aimPoint(o.at, 0.8); for (const k of [-1, 0, 1]) shoot(o.at, at, { speed: 0.8, damage: 7, spread: 0.03, turn: k * 0.14 }); for (let k = 0; k < 8; k++) emit(PUFF, o.at.x, o.at.y, o.at.z, { vx: rnd(-30, 30), vy: rnd(10, 60), vz: rnd(-30, 30), life: 0.9, s0: 5, s1: 16, color: ROCK, a: 0.6 }); } wait = 150; }
-            else if (i === 1) { if (faces()) { _from.copy(group.position).addScaledVector(slotDir(_v), 86); shoot(_from, aimPoint(_from, 0.9), { speed: 0.9, damage: 7, spread: 0.05 }); wait = 34; } else { wait = 20; if ((beat += 20) > 260) { beat = 0; ring(8, 0.7); } } }
-            else { if (gape < 0.2) ring(9, 0.75); wait = 120; }
+            else if (i === 1) { if (faces()) { _from.copy(group.position).addScaledVector(slotDir(_v), 86); shoot(_from, aimPoint(_from, 0.9), { speed: 0.9, damage: 7, spread: 0.05 }); wait = between(34); } else { wait = 20; if ((beat += 20) > 260) { beat = 0; ring(8, 0.7); } } }
+            else { if (gape < 0.2) ring(9, 0.75); wait = between(120); }
         } });
     const lost = plates.map(() => false);
     const fight = phases(() => unit.hp, [

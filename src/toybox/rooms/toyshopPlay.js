@@ -28,6 +28,7 @@ import { scene as world } from '../../core/scene.js';
 import { FIRE, GLOW, PUFF, RING, SPARK, emit, sparkle } from '../../effects/particles.js';
 import { destroyAirUnit } from '../../entities/airUnits.js';
 import { plane } from '../../player/plane.js';
+import { between } from '../../sim/bossPace.js';
 import { state } from '../../state.js';
 import { solidWorld } from '../../world/solidWorld.js';
 import { banner } from '../hud.js';
@@ -159,7 +160,7 @@ export function spawnGrabski(shop) {
             if (k < 1 || state._playerDown || o.mesh.position.distanceTo(plane.position) > 38) continue;
             got++; sparkle(o.mesh.position, GOLD, 18); _playCollectYellow(); world.remove(o.mesh); tokens.splice(tokens.indexOf(o), 1);
         }
-        throwing(dt, 115, 3);
+        throwing(dt, between(115), 3);
     }
     /** The express thunders over him: he jumps, and out come four of his tokens. */
     shop.onRattle = () => {
@@ -170,7 +171,7 @@ export function spawnGrabski(shop) {
     function tilt(s, dt) {
         const crew = shop.robots.filter(o => o.state === 'post'); left -= s; const n = Math.min(3, Math.floor((1 - unit.hp / BODY) * 4)); if (n > cracks) { cracks = n; me.cracks(n); playGlass(0.8); burst(_w.copy(group.position).setY(group.position.y + 200), 16, { kind: SPARK, color: GLASS, v: 140, s0: 5, s1: 2, glow: 1 }); }
         if (act === 'held') { // the blind is up
-            blind = near(blind, 0, s * 4); for (const o of crew) o.hold = true; group.rotation.z = Math.sin(t * 11) * 0.05; group.rotation.x = Math.sin(t * 8.3) * 0.03; throwing(dt, 95, 3); if (left <= 0) { act = 'crouch'; left = 0.45; for (const o of crew) o.hold = false; }
+            blind = near(blind, 0, s * 4); for (const o of crew) o.hold = true; group.rotation.z = Math.sin(t * 11) * 0.05; group.rotation.x = Math.sin(t * 8.3) * 0.03; throwing(dt, between(95), 3); if (left <= 0) { act = 'crouch'; left = 0.45; for (const o of crew) o.hold = false; }
         } else if (act === 'crouch') { blind = near(blind, 1, s * 5); group.scale.y = near(group.scale.y, 0.86, s * 0.6); if (left <= 0) { act = 'hop'; left = HOP_S; from.copy(group.position); to.copy(V(MACHINE.spots[spot])); shop.spot.copy(to); gather(); playBeamHum(0.5, 0.6); burst(group.position, 10, { v: 80 }); } }
         else if (act === 'hop') {
             group.scale.y = near(group.scale.y, 1.04, s * 2); const k = 1 - Math.max(0, left) / HOP_S; group.position.lerpVectors(from, to, k).y += 4 * 95 * k * (1 - k); turnTo(group, headingToPlayer(group), 0.03 * dt); group.rotation.z = 0.12 * Math.sin(k * Math.PI);

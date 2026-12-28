@@ -26,6 +26,7 @@ import { sea } from '../../player/vehicles/boat.js';
 import { lid } from '../../player/vehicles/sub.js';
 import { plane } from '../../player/plane.js';
 import { vehicle } from '../../player/vehicle.js';
+import { between } from '../../sim/bossPace.js';
 import { state } from '../../state.js';
 import { banner } from '../hud.js';
 import { mount, nearest, phases, shaken } from '../phases.js';
@@ -158,7 +159,7 @@ export function spawnWobbler(lake) {
             const s = dt / TARGET_FPS; t += s; was.copy(group.position);
             if (rise < 1) { rise = Math.min(1, rise + s / 2.2); swim(s, dt); if (rise >= 1) { leapFrom(); playBossRoar(); } }
             else if (fight.index === 2) skip(s, dt);
-            else if (mode === 'swim') { swim(s, dt); if (state._playerDown) wait = Math.max(wait, 60); if (fight.index === 0 && wait < 50) boil(dt); if ((wait -= dt) <= 0 && fight.index === 0) { leapFrom(); wait = 120; } else if (fight.index === 1 && wait <= 0 && !state._playerDown) { spitUp(); wait = 130; } }
+            else if (mode === 'swim') { swim(s, dt); if (state._playerDown) wait = Math.max(wait, 60); if (fight.index === 0 && wait < 50) boil(dt); if ((wait -= dt) <= 0 && fight.index === 0) { leapFrom(); wait = 120; } else if (fight.index === 1 && wait <= 0 && !state._playerDown) { spitUp(); wait = between(130); } }
             else if (mode === 'leap') { const before = k; k = Math.min(1, k + s / 3.1); group.position.lerpVectors(from, to, k); group.position.y += Math.sin(k * Math.PI) * 300; const tilt = face(dt, 0.09); group.rotation.x = near(group.rotation.x, -tilt * 0.8, 0.06 * dt); group.rotation.z = Math.sin(t * 3) * 0.25; if (before < 0.42 && k >= 0.42 && !state._playerDown) spit(3, 0.13); if (Math.random() < s * 40) emit(PUFF, group.position.x + rnd(-20, 20), group.position.y - 20, group.position.z + rnd(-20, 20), { vy: -30, g: 200, life: 0.9, s0: 3, s1: 7, color: FOAM, a: 0.6 }); if (k >= 1) { splash(group.position.x, group.position.z, 1.7); mode = 'swim'; } }
             else if (mode === 'haul' || mode === 'hang') hang(s, dt);
             bend(); lake.lineTo = fight.index < 2 && (mode === 'haul' || mode === 'hang') ? _hook.set(...D.line).applyMatrix4(head.matrixWorld) : null; seat();
@@ -170,7 +171,7 @@ export function spawnWobbler(lake) {
         const top = _w.copy(lake.rodTip).setY(lake.rodTip.y - 128);
         if (mode === 'haul') { k = Math.min(1, k + s / 1.7); const e = ease(k); group.position.lerpVectors(from, top, e); group.rotation.x = -Math.PI / 2 * e; if (Math.random() < s * 60) emit(PUFF, group.position.x + rnd(-24, 24), group.position.y - 90 * e, group.position.z + rnd(-24, 24), { vy: -20, g: 230, life: 1, s0: 3, s1: 8, color: FOAM, a: 0.7 }); if (k >= 1) { mode = 'hang'; hung = HANG; lake.reel(0); wait = 60; } return; }
         hung -= s; group.position.set(top.x + Math.sin(t * 2) * 14, top.y + Math.sin(t * 3.1) * 6, top.z + Math.cos(t * 1.7) * 12); group.rotation.set(-Math.PI / 2 + Math.sin(t * 2.6) * 0.12, group.rotation.y + s * 0.5, 0);
-        if ((wait -= dt) <= 0 && !state._playerDown) { _from.copy(group.position).y += 70; const at = aimPoint(_from, 0.75, 0.5), n = ++volley % 3 ? 2 : 7; for (let i = 0; i < n; i++) shoot(_from, at, { toy: 'lead', speed: 0.75, damage: 7, spread: 0.04, turn: (i - (n - 1) / 2) * 0.16 }); _playToyGun('cork'); wait = 85; }
+        if ((wait -= dt) <= 0 && !state._playerDown) { _from.copy(group.position).y += 70; const at = aimPoint(_from, 0.75, 0.5), n = ++volley % 3 ? 2 : 7; for (let i = 0; i < n; i++) shoot(_from, at, { toy: 'lead', speed: 0.75, damage: 7, spread: 0.04, turn: (i - (n - 1) / 2) * 0.16 }); _playToyGun('cork'); wait = between(85); }
         if (hung > 0) return; mode = 'swim'; wait = 70; group.rotation.x = 0; splash(group.position.x, group.position.z, 1.6); group.position.y = W - 60; banner('It has torn itself loose', 'Ring the bell on the rod again.');
     }
     /** The head by itself: long hops after the plane, and at the top of each its mouth is open. */

@@ -24,6 +24,7 @@ import { tr } from '../../core/i18n.js';
 import { GLOW, RING, SPARK, emit, sparkle } from '../../effects/particles.js';
 import { airUnits } from '../../entities/registry.js';
 import { plane } from '../../player/plane.js';
+import { between } from '../../sim/bossPace.js';
 import { state } from '../../state.js';
 import { phases } from '../phases.js';
 import { aimPoint, headingToPlayer, makeUnit, ownShot, pitchTo, sees, shoot, turnTo } from '../toys.js';
@@ -149,7 +150,7 @@ export function spawnCuckoo(tower) {
         const due = tower.minute >= tower.goal - 0.01 && tower.goal % 30 === 0;
         if (stay > 0 && due) { // she is out
             hand.rest(); tower.doors(1); if (wake < 1 && k < 0.4) k = 0.36; k = near(k, 1, s / 0.55); stay -= s; tower.seat(k); body.rotation.x = 0.12 * Math.sin(t * 9) * k; if (k < 1) return; cry(s);
-            if ((wait -= dt) <= 0 && !state._playerDown) { fan(volley % 2 ? 5 : 3, 0.13); wait = 88; }
+            if ((wait -= dt) <= 0 && !state._playerDown) { fan(volley % 2 ? 5 : 3, 0.13); wait = between(88); }
             if (stay <= 0) { slow = tower.goal; called++; peek = 170; } return;
         }
         k = near(k, 0, s / 0.5); peek -= dt; const look = peek < 60 ? 0.24 : 0; if (k <= look) k = near(k, look, s / 0.25); if (peek < 60 && k < look) k = Math.min(look, k + s / 0.3); tower.seat(k); tower.doors(k > 0.04 ? 0.9 : 0);
@@ -179,7 +180,7 @@ export function spawnCuckoo(tower) {
         if (dazed > 0) { dazed -= s; group.rotation.y += s * 5; body.rotation.z = 0.25 * Math.sin(t * 8); if (Math.random() < s * 12) sparkle(_v.copy(p).setY(p.y + 90), GOLD, 1); return; }
         path += s * 0.28; _w.set(Math.sin(path) * 300, F + 385 + 62 * Math.sin(path * 1.7), 300 * Math.cos(path)); _v.copy(p); p.lerpVectors(start, _w, ease(loose)); if (loose >= 1) p.copy(_w); turnTo(group, Math.atan2(p.x - _v.x, p.z - _v.z), 0.09 * dt); body.rotation.x = near(body.rotation.x, 0.22, s); body.rotation.z = -0.25;
         for (const o of tower.pendulums) if (o.on && Math.abs(p.z - o.z) < 46 && Math.hypot(p.x - o.bob.x, p.y - o.bob.y) < 82) { dazed = 3.6; playGlass(0.7); burst(p, 20, { color: FEATHER, v: 130 }); path += 0.35; start.copy(p); loose = 0.001; return; }
-        if ((wait -= dt) <= 0 && !state._playerDown) { fan(volley % 3 === 2 ? 5 : 3, 0.12, 0.9); wait = 96; }
+        if ((wait -= dt) <= 0 && !state._playerDown) { fan(volley % 3 === 2 ? 5 : 3, 0.12, 0.9); wait = between(96); }
     }
     /** She has been out long enough. Back to bed. */
     function sleepy(s) {

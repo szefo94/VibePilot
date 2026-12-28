@@ -27,9 +27,9 @@ import { clearOf, far, puffs, sparks, turn, wrap } from './yardPlay.js';
 
 const F = groundLevel, GOLD = [1, 0.8, 0.35], WIND = [0.85, 0.88, 0.95], GOOD = 0x6dff9a, _a = new THREE.Vector3(), _b = new THREE.Vector3();
 /** Tied up: how far the knot sways and how fast, from how near a cube hits it, how long the rats gnaw; how often he throws, how long the ring warns, how wide it hits. */
-export const KNOT = Object.freeze({ sways: 30, pace: 0.03, hit: 38, gnaws: 170, y: 94 }), THROWS = Object.freeze({ every: 135, warn: 78, hit: 40 });
-/** Untied: how long he takes a breath, draws (and how long until he is wide open), chokes and rests, how much stronger he draws after each cube; how near his mouth a cube has to come; from how near he bites, how many cubes that costs; how near he draws what lies about. */
-export const MAW = Object.freeze({ breath: 62, opens: 92, draws: 270, chokes: 84, rests: 120, grows: 0.12, hit: 54, bites: 92, costs: 2, stops: 104, ahead: 40, y: 52, plugs: 3 });
+export const KNOT = Object.freeze({ sways: 30, pace: 0.03, hit: 38, gnaws: 170, y: 94 }), THROWS = Object.freeze({ every: 230, warn: 90, hit: 40 });
+/** Untied: how long he takes a breath (jaw half open: the warning), draws (and how long until he is wide open), chokes and rests (long enough to fetch a yellow cube and bring it to the front), how much stronger he draws after each cube; how near his mouth a cube has to come; from how near he bites, how many cubes that costs; how near he draws what lies about. */
+export const MAW = Object.freeze({ breath: 80, opens: 92, draws: 270, chokes: 84, rests: 300, grows: 0.12, hit: 54, bites: 92, costs: 2, stops: 104, ahead: 40, y: 52, plugs: 3 });
 /** The small ones: from how near they run, how fast; how long until they are out of breath, and for how long; how long a cube dazes them. */
 export const BAG = Object.freeze({ fears: 240, runs: 2.15, strolls: 0.8, wind: 250, pants: 105, dazed: 200, hit: 40 });
 /** Where he sits, one after the other. */
@@ -97,7 +97,7 @@ export function spawnSack(site) {
     // --- 2: the maw -------------------------------------------------------------------------------------------------------------------------------
     function maw(dt) {
         clock += dt; rats(dt); now.open = now.mode === 'draws' && clock > MAW.opens; ring.visible = false; if (hop) return; const d = far(rig.t, now);
-        if (now.mode === 'loose') { if (clock > 70) to('breath'); }
+        if (now.mode === 'loose') { if (clock > 70) to('rests'); } // (first a rest: the cubes for the string were brown ones)
         else if (now.mode === 'breath') { looks(dt, 0.06); press = near(press, 0.9, 0.05 * dt); jaw = near(jaw, 0.5, 0.02 * dt); if (clock < dt * 1.5) _playYard('breath'); if (clock > MAW.breath) { to('draws'); howl = 0; } }
         else if (now.mode === 'draws') {
             looks(dt, 0.02); jaw = near(jaw, 1, 0.5 / MAW.opens * dt); press = 0; shake = 0.35; if ((howl -= dt) <= 0) { howl = 34; _playYard('suck'); } marks(now.maw.x, MAW.y + 26, now.maw.z, now.open ? 34 : 20, now.open ? GOOD : 0xff5a4a); if (now.open && clock - dt <= MAW.opens) _playYard('ready');

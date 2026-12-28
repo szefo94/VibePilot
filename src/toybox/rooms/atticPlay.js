@@ -23,6 +23,7 @@ import { reducedMotion } from '../../core/settings.js';
 import { FIRE, GLOW, PUFF, SPARK, emit, sparkle } from '../../effects/particles.js';
 import { shapeOf } from '../../combat/hitShapes.js';
 import { plane } from '../../player/plane.js';
+import { between } from '../../sim/bossPace.js';
 import { state } from '../../state.js';
 import { solidWorld } from '../../world/solidWorld.js';
 import { phases } from '../phases.js';
@@ -174,7 +175,7 @@ export function spawnBat(room) {
             if ((wait -= dt) > 0 || rise < 1) return;
             _from.set(0, 0, 62).applyQuaternion(group.quaternion).add(group.position); if (!sees(_from, 520)) { wait = 15; return; }
             const at = aimPoint(_from, 0.85, 0.6), n = i === 1 ? 5 : 3; for (let k = 0; k < n; k++) shoot(_from, at, { speed: 0.85, damage: 7, spread: 0.02, turn: (k - (n - 1) / 2) * 0.13 }); // a shriek
-            sparkle(_from, NIGHT, 8); wait = i === 2 ? 95 : 165;
+            sparkle(_from, NIGHT, 8); wait = between(i === 2 ? 95 : 165);
         } });
     const goCord = () => closest(cords.filter(c => c.armed));
     const fight = phases(() => unit.hp, [

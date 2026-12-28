@@ -17,6 +17,7 @@ import { GLOW, PUFF, emit, explosion, sparkle } from '../../effects/particles.js
 import { airUnits } from '../../entities/registry.js';
 import { plane } from '../../player/plane.js';
 import { heli, rope } from '../../player/vehicles/heli.js';
+import { between } from '../../sim/bossPace.js';
 import { state } from '../../state.js';
 import { solidWorld } from '../../world/solidWorld.js';
 import { banner } from '../hud.js';
@@ -74,7 +75,7 @@ export function spawnGeneral(room) {
         { title: 'Jammed!', sub: 'The walnut keeps his mouth open. Shoot into it.', floor: 0, open: front, aim: () => mouth(_v), note: () => (front() ? 'INTO THE OPEN MOUTH — FIRE!' : 'Lacquer protects his back. Fly round in front of him and shoot into his open mouth.'),
             enter() { room.gear(null); wide = 1; mad = 1; wait = 60; playBossRoar(); },
             step(dt) { // he hops about and throws nuts by the handful
-                const slow = 1 + (unit.hp < JAW / 2 ? 0.5 : 0); march(dt, 0.6 * slow); hop += dt * 0.12 * slow; turnTo(group, headingToPlayer(group), 0.012 * dt); if ((wait -= dt) > 0) return; wait = 95 / slow;
+                const slow = 1 + (unit.hp < JAW / 2 ? 0.5 : 0); march(dt, 0.6 * slow); hop += dt * 0.12 * slow; turnTo(group, headingToPlayer(group), 0.012 * dt); if ((wait -= dt) > 0) return; wait = between(95 / slow);
                 _from.set(-GENERAL.shoulder[0] - 10, 200, 20).applyQuaternion(group.quaternion).add(unitPos); if (sees(_from, 640)) { const at = aimPoint(_from, 0.75, 0.6); for (let i = -2; i <= 2; i++) shoot(_from, at, { speed: 0.75, damage: 8, spread: 0.03, turn: i * 0.17, toy: 'walnut' }); kick = 1; }
             } },
     ]);

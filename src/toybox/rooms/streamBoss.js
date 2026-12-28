@@ -18,6 +18,7 @@ import { GLOW, PUFF, RING, SPARK, emit, sparkle } from '../../effects/particles.
 import { airUnits, bullets } from '../../entities/registry.js';
 import { destroyAirUnit } from '../../entities/airUnits.js';
 import { plane } from '../../player/plane.js';
+import { between } from '../../sim/bossPace.js';
 import { state } from '../../state.js';
 import { destroyLabel } from '../../ui/labels.js';
 import { banner } from '../hud.js';
@@ -28,7 +29,7 @@ import { DAM_S, END_S, STREAM, at, find, startAt, wayAt } from './streamMap.js';
 import * as M from './streamModels.js';
 import { splash, thrower } from './streamPlay.js';
 
-const POST = 300, KEG = 220, HULL = 850, MEND = 24, OPEN_S = 4.6, SHUT_S = 2.6, SINK_S = 3.2, FOAM = [0.9, 0.97, 1], GOLD = [1, 0.85, 0.4];
+const POST = 300, KEG = 220, HULL = 850, MEND = 24, OPEN_S = 4.6, SHUT_S = 2.6, SINK_S = 3.2, WINDS = 48, FOAM = [0.9, 0.97, 1], GOLD = [1, 0.85, 0.4];
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = {}, _c = {};
 
 export function spawnChief(stream) {
@@ -72,10 +73,10 @@ export function spawnChief(stream) {
     /** Wind up in plain sight, then let go. → true while he is busy with it */
     function throwing(dt, pace, every) {
         if (wind > 0) {
-            wind = Math.min(1, wind + 0.021 * dt); arm.raise(wind); if (wind < 1) return true;
+            wind = Math.min(1, wind + dt / WINDS); arm.raise(wind); if (wind < 1) return true;
             arm.hand(hand); const target = aimPoint(hand, 0.82), n = ++throws % 3 === 0 ? 3 : 1;
             for (let i = 0; i < n; i++) shoot(hand, target, { toy: 'mud', speed: 0.82, damage: 8, spread: 0.03, turn: (i - (n - 1) / 2) * 0.17 });
-            _playToyGun('cork'); arm.loose(); wind = 0; wait = pace + rnd(0, 40); if (throws % every === 0) heave(); return false;
+            _playToyGun('cork'); arm.loose(); wind = 0; wait = between(pace, WINDS) + rnd(0, 40); if (throws % every === 0) heave(); return false;
         }
         arm.raise(0); if ((wait -= dt) > 0 || state._playerDown || him.position.distanceTo(plane.position) > 430) return false; wind = 0.01; return true;
     }

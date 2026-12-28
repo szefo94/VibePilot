@@ -48,7 +48,7 @@ export const YARD_MAP = {
     stages: [
         { kind: 'round', points: 30, target: 75, why: 'It is five in the morning, and six bins are waiting. Stop beside each: the arm picks it up by itself. Three of them are hard to get at, and you need the right cube.' },
         { kind: 'gang', points: 30, target: 75, why: 'The rats want their rubbish back, and pull cubes out of the back of the truck. Shake them off in sharp turns, and pick up their skateboards.' },
-        { kind: 'boss', points: 40, target: 150, why: 'Nobody has taken the Sack out since Christmas, and he swallows whatever lies about. Beat him with your cubes: each kind does something else.', boss: { kind: 'sack', wait: { at: [SKIP.x, F + SKIP.h, SKIP.z], ry: Math.PI, r: 50, h: 120 } } },
+        { kind: 'boss', points: 40, target: 165, why: 'Nobody has taken the Sack out since Christmas, and he swallows whatever lies about. Beat him with your cubes: each kind does something else.', boss: { kind: 'sack', wait: { at: [SKIP.x, F + SKIP.h, SKIP.z], ry: Math.PI, r: 50, h: 120 } } },
     ],
     toys: [[600, 18, -480], [-600, 18, 490], [-590, 18, -330]].map(([x, y, z]) => [x, F + y, z]),
 };

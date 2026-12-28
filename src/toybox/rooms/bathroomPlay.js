@@ -24,6 +24,7 @@ import { createExplosion } from '../../effects/effects.js';
 import { shapeOf } from '../../combat/hitShapes.js';
 import { airUnits } from '../../entities/registry.js';
 import { plane } from '../../player/plane.js';
+import { between } from '../../sim/bossPace.js';
 import { state } from '../../state.js';
 import { aimPoint, along, headingToPlayer, makeUnit, sees, shoot, turnTo } from '../toys.js';
 import { phases, shaken } from '../phases.js';
@@ -204,11 +205,11 @@ export function spawnDuck(bath) {
                     _from.set(0, 20, 56).applyQuaternion(g.g.quaternion).add(g.g.position);
                     if (Math.abs(d) > 0.4 || !sees(_from, 620)) { g.wait = 12; continue; }
                     const at = aimPoint(_from, 0.9, 0.7); for (const side of [-1, 1]) shoot(_from, at, { speed: 0.9, damage: 8, spread: 0.02, turn: side * 0.035 });
-                    g.barrel.position.z = -9; g.wait = 175 - 40 * angry;
+                    g.barrel.position.z = -9; g.wait = between(175 - 40 * angry);
                 }
             } else if (phase === 'plug') {
                 if ((ram -= dt) <= 0 && !state._playerDown) { ram = 250; dash = 130; dashTo.set(Math.max(-300, Math.min(300, plane.position.x)), 0, Math.max(300, Math.min(410, plane.position.z))); playScreech('gull'); }
-                if ((wait -= dt) <= 0) { splashFan(7, 0.12); wait = 130; }
+                if ((wait -= dt) <= 0) { splashFan(7, 0.12); wait = between(130); }
             } else if (phase === 'drain') { // round and round, down with the water
                 spin += dt * (0.02 + 0.05 * (1 - (bath.level - BATH.dry) / (BATH.full - BATH.dry))); const far = Math.max(0, (bath.level - BATH.dry) / (BATH.full - BATH.dry)) * 130, x = BATH.drain[0] - 60 + Math.cos(spin) * far, z = BATH.drain[2] + Math.sin(spin) * far * 0.6;
                 group.position.x += (x - group.position.x) * Math.min(1, 0.05 * dt); group.position.z += (z - group.position.z) * Math.min(1, 0.05 * dt); group.position.y = F + Math.max(BATH.dry + 14, bath.level - 14); group.rotation.y += 0.05 * dt; rock(group, t, 3); head.rotation.y = Math.sin(t * 9) * 0.5;
@@ -216,7 +217,7 @@ export function spawnDuck(bath) {
                 const down = t % 8.5 > 6.3; roll = near(roll, down ? 0 : 1, sec * (down ? 1.3 : 0.9));
                 const e = roll * roll * (3 - 2 * roll); group.rotation.y = near(group.rotation.y % TAU, Math.PI / 2, sec * 3); group.rotation.x = Math.sin(t * 7) * 0.04 * e; group.rotation.z = 2.6 * e + Math.sin(t * 5) * 0.05; group.position.y = F + BATH.dry + 14 + 122 * e;
                 head.rotation.y = Math.sin(t * 6) * 0.35;
-                if ((wait -= dt) <= 0) { wait = au.hp < VALVE_HP / 2 ? 85 : 120; _from.copy(group.position); _from.y += 110; if (sees(_from, 640)) { const at = aimPoint(_from, 0.7, 0.4); for (let i = 0; i < 6; i++) shoot(_from, at, { speed: 0.6 + Math.random() * 0.3, damage: 7, spread: 0.14 }); } }
+                if ((wait -= dt) <= 0) { wait = between(au.hp < VALVE_HP / 2 ? 85 : 120); _from.copy(group.position); _from.y += 110; if (sees(_from, 640)) { const at = aimPoint(_from, 0.7, 0.4); for (let i = 0; i < 6; i++) shoot(_from, at, { speed: 0.6 + Math.random() * 0.3, damage: 7, spread: 0.14 }); } }
             }
             seat(); valve.visible = fight.index === 2;
         } });

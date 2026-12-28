@@ -21,6 +21,7 @@ import { groundLevel, TARGET_FPS } from '../../config.js';
 import { GLOW, PUFF, SPARK, emit, sparkle } from '../../effects/particles.js';
 import { shapeOf } from '../../combat/hitShapes.js';
 import { createExplosion } from '../../effects/effects.js';
+import { between } from '../../sim/bossPace.js';
 import { state } from '../../state.js';
 import { glows } from '../../world/roomKit.js';
 import { solidWorld } from '../../world/solidWorld.js';
@@ -170,7 +171,7 @@ export function spawnDrill(shop) {
                 if (!shop.holding) top.rotation.set(0, yaw, 0);
             }
             if (i === 0) { if (burst > 0) { const was = Math.floor(burst / 12); burst -= dt; if (Math.floor(burst / 12) !== was) screws(2, 0.07); } else if ((wait -= dt) <= 0) { if (sees(_from.copy(bit()), 640)) { burst = 48; wait = 150; } else wait = 15; } }
-            if (i === 1) { if (Math.random() < sec * 16) emit(PUFF, group.position.x + rnd(-14, 14), group.position.y + 60, group.position.z + rnd(-14, 14), { vy: rnd(20, 40), life: 1.4, s0: 6, s1: 22, color: SMOKE, a: 0.4 }); if (!taken && (wait -= dt) <= 0) { round(9); wait = 140; }
+            if (i === 1) { if (Math.random() < sec * 16) emit(PUFF, group.position.x + rnd(-14, 14), group.position.y + 60, group.position.z + rnd(-14, 14), { vy: rnd(20, 40), life: 1.4, s0: 6, s1: 22, color: SMOKE, a: 0.4 }); if (!taken && (wait -= dt) <= 0) { round(9); wait = between(140); }
                 if (taken) { if (!shop.holding && shop.lift(_v.copy(bit()).setY(_w.y + 6), sec)) hold(); } }
             if (shop.holding) { // by its bit, nose up, off the truck: a pendulum that turns on its cable
                 shop.hoist(sec); lifted = Math.min(1, (shop.where.y - from0) / (CARRY - 2 - from0)); // the nose goes up as it rises
