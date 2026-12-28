@@ -16,7 +16,7 @@ import { tr } from '../../core/i18n.js';
 import { scene } from '../../core/scene.js';
 import { GLOW, PUFF, RING, SPARK, emit, sparkle } from '../../effects/particles.js';
 import { airUnits, bullets } from '../../entities/registry.js';
-import { destroyAirUnit } from '../../entities/airUnits.js';
+import { clearWreck, destroyAirUnit } from '../../entities/airUnits.js';
 import { plane } from '../../player/plane.js';
 import { between } from '../../sim/bossPace.js';
 import { state } from '../../state.js';
@@ -121,7 +121,7 @@ export function spawnChief(stream) {
         }
     }
     /** What has been shot off swims away. */
-    function castOff(o) { const m = kegs[o].unit.group, n = M.keg(); scene.add(n); swims.push({ m: n, t: 0 }); n.position.copy(m.position); n.quaternion.copy(m.quaternion); n.userData.noHit = true; splash(m.position, 1); playGlass(0.3); }
+    function castOff(o) { const m = kegs[o].unit.group, n = M.keg(); scene.add(n); swims.push({ m: n, t: 0 }); n.position.copy(m.position); n.quaternion.copy(m.quaternion); n.userData.noHit = true; splash(m.position, 1); playGlass(0.3); clearWreck(kegs[o].unit); }
 
     const boss = {
         unit, fight, posts, kegs, logs, gentle: true, get hatch() { return hatch; }, get mode() { return mode; }, get sinking() { return sinking; }, get mending() { return !!mending; }, get s() { return s; }, chief: him,

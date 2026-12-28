@@ -1,6 +1,6 @@
 /** Polish texts of the vehicles (player/vehicles/sub.js, boat.js) and of the two places in the water (toybox/rooms/lake*.js, deep*.js). */
 const VEHICLES = {
-    'Submarine': 'Łódź podwodna', 'Motor boat': 'Motorówka', 'CORK': 'KOREK', 'TORP': 'TORP', 'SONAR': 'SONAR', 'WATER': 'WODA', 'ROCKET': 'RAKIETA',
+    'Submarine': 'Łódź podwodna', 'Motor boat': 'Motorówka', 'CORK': 'KOREK', 'TORP': 'TORP', 'SONAR': 'SONAR', 'WATER': 'WODA', 'ROCKET': 'RAKIETA', 'ACORN': 'ŻOŁĄDŹ',
     'Ahead / astern': 'Naprzód / wstecz', 'Cork gun': 'Korkowiec', 'Torpedo': 'Torpeda', 'Sonar: shows what is hidden': 'Sonar: pokazuje, co ukryte',
     'Stick: turn, up and down': 'Gałka: skręty, w górę i w dół', 'Lever on the right: the engine. It stays where you put it': 'Dźwignia po prawej: silnik. Zostaje tam, gdzie ją ustawisz',
     'Stick: steer the boat': 'Gałka: steruj łódką', 'The cannon aims by itself, or drag on the right': 'Armatka celuje sama albo przeciągnij palcem po prawej', 'WATER: hold to fire, drag to aim': 'WODA: trzymaj, żeby strzelać, przeciągaj, żeby celować',

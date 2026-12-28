@@ -30,9 +30,10 @@ export const LINE = Object.freeze({
     points: [{ s: side + bend + front, to: [1, 0], name: 'saw' }, { s: side + 2 * bend + front + 2 * side, to: [0, -1], name: 'paint' }, { s: side + 3 * bend + 2 * front + 2 * side, to: [-1, 0], name: 'vice' }],
     siding: [165, 130, 165], stop: 4 * side + 4 * bend + 2 * front - 45,
 });
-/** What is switched and where: the knife switch on the west wall, the signal beside each of the points, the crane's push-button. */
+/** What is switched and where: the fuses and their box, the knife switch on the west wall, the signal beside each of the points, the crane's push-button. */
 export const SHOP = Object.freeze({
-    knife: [-706, 330, 195], knifeRing: [-664, 330, 195], charger: [-415, TOP, 0], signals: [[212, TOP, 232], [388, TOP, -62], [-212, TOP, -232]], button: [150, 330, -330], magnet: [-150, 548, 0],
+    knife: [-706, 330, 195], knifeRing: [-664, 330, 195], charger: [-415, TOP, 0], fuseBox: [-710, 330, 350], fuseRing: [-655, 330, 350], fuses: [[330, 385, 520], [270, 140, -490], [648, 440, -40]], signals: [[212, TOP, 232], [388, TOP, -62], [-212, TOP, -232]], button: [150, 330, -330], magnet: [-150, 548, 0],
+    irons: [['weight', -225, 326, 522], ['weight', -35, 326, 522], ['plate', -130, 400, 470]], bin: [-600, 222, -460], // what the Driller hides behind, by the point the magnet takes it at; the scrap barrel's rim
 });
 
 const T = 26;
@@ -52,11 +53,13 @@ export const WORKSHOP = {
     },
     sky: { fogDensity: 0.0001, horizon: 0xe8d9bc, background: 0xe8d9bc, light: { ambient: 0.2, hemi: [0xffefd2, 0x7a6248, 0.5], sun: [0xffd9a0, 0.95], sunDir: [-0.62, 0.62, 0.2] } },
     starts: [[-150, 400, -480, 0.3], [-560, 440, 420, 2.2], [420, 440, 430, -2]].map(([x, y, z, a]) => [x, F + y, z, a]),
+    caps: { soft: 530, last: 700 }, // five stages
     stages: [
-        { kind: 'charge', points: 20, target: 45, why: 'The crane needs its battery, and the battery needs power. Shoot the big switch on the wall, and then guard the battery while it charges.' },
-        { extra: POOLS.workshop },
-        { kind: 'convoy', points: 40, target: 70, why: 'A train brings the battery to the crane, but all three points are set wrong. Shoot each red signal before the train gets there.' },
-        { kind: 'boss', points: 40, target: 100, why: 'The robot\'s shell is steel, and shots bounce off. The red battery at its foot is not: shoot it.', boss: { kind: 'drill', wait: { at: [-130, F + 251, 525], ry: Math.PI / 2, r: 45, h: 200, to: [A, F + RAIL, 0], turn: Math.PI, hop: 130 } } },
+        { from: [{ id: 'fuses', kind: 'fuses', points: 15, target: 85, why: 'There is no power in the workshop: the śrubodrons have unscrewed the fuses. Fly to a fuse to pick it up, and take all three to the fuse box beside the big switch.' }, ...POOLS.workshop] },
+        { kind: 'charge', points: 15, target: 45, why: 'The crane needs its battery, and the battery needs power. Shoot the big switch on the wall, and then guard the battery while it charges.' },
+        { kind: 'convoy', points: 25, target: 65, why: 'A train brings the battery to the crane, but all three points are set wrong. Shoot each red signal before the train gets there.' },
+        { kind: 'hoist', points: 15, target: 95, why: 'The Driller hides behind two weights and a steel plate. The crane has power now, and its magnet follows you: fly over each piece of iron to lift it, and then over the blue barrel to drop it in.' },
+        { kind: 'boss', points: 30, target: 110, why: 'The robot\'s shell is steel, and shots bounce off. The red battery at its foot is not: shoot it.', boss: { kind: 'drill', wait: { at: [-130, F + 251, 525], ry: Math.PI / 2, r: 45, h: 200, to: [A, F + RAIL, 0], turn: Math.PI, hop: 130 } } },
     ],
     fightFrom: 300, // the scripted pilot of the tests keeps above the table: what it hunts is on it
     toys: [[0, 60, 60], [668, 440, -30], [-640, 260, -350]].map(([x, y, z]) => [x, F + y, z]),

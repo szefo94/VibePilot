@@ -59,8 +59,9 @@ function knock({ what = 'can', stacks }) {
     });
     /** It flies off its place, over and over, and lies where it comes down. */
     const topple = o => {
-        o.gone = true; o.unit.group.visible = false; shut(o.unit);
-        const mesh = ware(what, o.i), away = _v.subVectors(o.at, plane.position).setY(0).normalize(); mesh.position.copy(o.at); scene.add(mesh);
+        o.gone = true; shut(o.unit);
+        // It is the thing itself that falls, turning about its middle; taken out of the unit, or the unit's wreck would blink on beside it
+        const mesh = new THREE.Group(), away = _v.subVectors(o.at, plane.position).setY(0).normalize(); mesh.position.copy(o.at); mesh.rotation.y = o.unit.group.rotation.y; scene.add(mesh); mesh.attach(o.unit.group.children[0]);
         loose.push({ mesh, v: new THREE.Vector3(away.x * (0.5 + Math.random() * 0.6), 0.5 + Math.random() * 0.9, away.z * (0.5 + Math.random() * 0.6)), spin: 0.06 + Math.random() * 0.12 }); _playKeyClick();
     };
     const fall = dt => {

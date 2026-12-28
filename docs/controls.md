@@ -128,7 +128,7 @@ There are no flares, no napalm, no day and night, and no aces or bosses to call.
 | `Q` | LB | **SPRING** | Spring: leap and ram |
 | `E` | RB | **MINE** | Mine, laid behind you |
 
-Left alone, the turret follows the nearest target. On a phone the turret and the mortar snap to the target; **◎** at the top right changes to a second stick.
+Left alone, the turret follows the nearest target. Near something only the mortar can reach, such as a hatch in a roof, the camera rises and the ring catches on it and turns green. On a phone the turret and the mortar snap to the target; **◎** at the top right changes to a second stick.
 
 ### Helicopter
 
@@ -168,7 +168,7 @@ The sonar does something else in each place: it shows lost parts in the lake, fi
 | `W` `A` `S` `D` | Left stick | Left stick | Steer the boat |
 | `←` `→` `↑` `↓` or mouse | Right stick | Drag on the right | Aim the water cannon. Left alone, it aims by itself |
 | `Space` or left click | RT | **WATER** | Hold: water cannon |
-| `R` or right click | LT | **ROCKET** | Firework rocket: finds its target by itself |
+| `R` or right click | LT | **ACORN** | Acorn from the slingshot: finds its target by itself |
 
 The cannon aims by itself until you aim it.
 

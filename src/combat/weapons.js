@@ -7,7 +7,7 @@ import { scene } from '../core/scene.js';
 import { _bombDroop, _bombOffset, _sv1, _sv2, _sv3, _up3, _wv1 } from '../core/scratch.js';
 import { _playBombDrop, _playEmptyClip, _playFlare, _playGunShot, _playToyGun, _playMissileLaunch, _playNapalmDrop } from '../audio.js';
 import { craft } from '../player/craft.js';
-import { reloadOf, sight, uses, vehicle } from '../player/vehicle.js';
+import { arms, reloadOf, sight, uses, vehicle } from '../player/vehicle.js';
 import { _playerMuzzleLight, plane } from '../player/plane.js';
 import { bombs, bullets, missiles, napalmBombs } from '../entities/registry.js';
 import { entityPosition, isAlive, lockTarget } from '../entities/contract.js';
@@ -80,7 +80,7 @@ export function fireBullet() {
     b.userData = { type: 'bullet', collisionRadius: .3, damage: Math.round((beast?.shot ?? bulletDamage) * state.playerDamageMultiplier), heavy: beast && Math.round(beast.heavy * state.playerDamageMultiplier) };
     bullets.push(b); scene.add(b);
     // The round flies down the middle of the plane, where the sight is; it is drawn leaving the gun and sliding onto that line
-    const own = craft.now, gun = own?.guns?.[barrel++ % own.guns.length];
+    const own = arms(), gun = own?.guns?.[barrel++ % own.guns.length]; b.thrown = !!own?.shot?.own;
     if (vehicle()) { _sv2.copy(b.position); vehicle().muzzle?.(_sv2); }
     else (gun ? _sv2.set(...gun) : _sv2.copy(GUN_PORT)).applyMatrix4(plane.matrixWorld);
     if (own?.shot?.leaves) own.shot.leaves(_sv2, _sv1, state.speed); else muzzleBlast(_sv2, _sv1, state.speed);
@@ -117,9 +117,9 @@ export function fireMissile() {
     const i = MISSILE_PAIRS.length - Math.max(1, pairsLeft()), [x, y, z] = craft.now?.stores?.[i]?.at ?? MISSILE_PAIRS[i];
     if (v) { v.muzzle?.(_wv1); _sv3.copy(_wv1); } // (a vehicle fires them one by one)
     else { _wv1.set(-x, y, z).applyMatrix4(plane.matrixWorld); _sv3.set(x, y, z).applyMatrix4(plane.matrixWorld); }
-    const thrown = v ? null : craft.now?.thrown;
+    const own = arms(), thrown = own?.thrown;
     const spawnOne = (origin) => {
-        const m = craft.now?.missile?.(i) ?? createMissileMesh();
+        const m = own?.missile?.(i) ?? createMissileMesh();
         m.position.copy(origin);
         m.scale.setScalar(LAUNCH_SCALE); // it hangs at the plane's scale and grows to its own as it drops
         // Initial velocity: slow forward + downward drop
@@ -136,7 +136,7 @@ export function fireMissile() {
     };
     spawnOne(_wv1); // lTip
     if (!v) spawnOne(_sv3); // rTip
-    if (!v && craft.now?.sounds?.missile) craft.now.sounds.missile(); else _playMissileLaunch();
+    if (own?.sounds?.missile) own.sounds.missile(); else _playMissileLaunch();
     runHooks('playerFired', 'missile', { origins: [_wv1, _sv3], d: _sv1, target: entity });
 }
 export function dropNapalm() {

@@ -95,7 +95,7 @@ function pop({ at, need = at.length, reach = 32 }) {
             group.position.y += (home.y + Math.sin(t * 0.03) * 7 - group.position.y) * 0.025 * dt; // they go up from the grass
             group.position.x = home.x + Math.sin(t * 0.017) * 9; group.position.z = home.z + Math.cos(t * 0.013) * 9;
         } });
-        return { unit, dropped: false };
+        return { unit, jam, dropped: false };
     });
     const popped = () => balloons.filter(b => b.unit.hp <= 0).length;
     const fall = dt => {
@@ -119,8 +119,8 @@ function pop({ at, need = at.length, reach = 32 }) {
                     if ((p.x - g.x) ** 2 + (p.y - y) ** 2 + (p.z - g.z) ** 2 < reach ** 2) { u.hp = 0; destroyAirUnit(u, { reward: false }); }
                 }
                 if (u.hp > 0 || b.dropped) continue;
-                b.dropped = true; u.group.visible = false; heal(3);
-                const mesh = jamModel(); mesh.position.copy(g).setY(g.y - 66); scene.add(mesh); jars.push({ mesh, v: 0, lies: false });
+                b.dropped = true; heal(3);
+                const mesh = b.jam; scene.attach(mesh); u.group.clear(); jars.push({ mesh, v: 0, lies: false });
             }
             fall(dt);
         },

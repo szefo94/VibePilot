@@ -18,6 +18,7 @@ import { groundLevel, TARGET_FPS } from '../../config.js';
 import { tr } from '../../core/i18n.js';
 import { scene as world } from '../../core/scene.js';
 import { GLOW, PUFF, RING, emit, sparkle } from '../../effects/particles.js';
+import { clearWreck } from '../../entities/airUnits.js';
 import { airUnits } from '../../entities/registry.js';
 import { sonar } from '../../player/vehicles/sub.js';
 import { plane } from '../../player/plane.js';
@@ -88,7 +89,7 @@ export function spawnLady(deep) {
     return { unit, fight, light, decoys, beam, open, round: () => round, dazed: () => dazed, bites: () => bites, shine: () => shine, tick(dt) { if (unit.hp > 0) { hurt.step(); fight.step(dt); } },
         end() { beam.dispose(); deep.eye.beam(false); deep.dim(0); deep.more(1); deep.all(true); for (const o of decoys.splice(0)) if (o.unit.hp > 0) leave(o.unit); if (light.alive) leave(light.unit);
             // Nobody dies down here: somebody gives her a night lamp, and she falls asleep
-            const m = M.lady(); dress(m.group); m.group.position.copy(group.position); m.group.rotation.y = group.rotation.y; for (const l of m.lids) l.rotation.x = 0.75; m.heart.visible = false; world.add(m.group); deep.lamp(_w.set(...M.LADY.lamp).applyEuler(m.group.rotation).add(group.position), 1); deep.sleeper = s => { m.group.position.y = near(m.group.position.y, F + 95, 24 * s); m.body.rotation.z = Math.sin(t += s) * 0.03; deep.lamp(_w.set(...M.LADY.lamp).applyEuler(m.group.rotation).add(m.group.position), 1); if (Math.random() < s * 2) bubbles(_w, 1, { size: 3 }); };
+            const m = M.lady(); clearWreck(unit); dress(m.group); m.group.position.copy(group.position); m.group.rotation.y = group.rotation.y; for (const l of m.lids) l.rotation.x = 0.75; m.heart.visible = false; world.add(m.group); deep.lamp(_w.set(...M.LADY.lamp).applyEuler(m.group.rotation).add(group.position), 1); deep.sleeper = s => { m.group.position.y = near(m.group.position.y, F + 95, 24 * s); m.body.rotation.z = Math.sin(t += s) * 0.03; deep.lamp(_w.set(...M.LADY.lamp).applyEuler(m.group.rotation).add(m.group.position), 1); if (Math.random() < s * 2) bubbles(_w, 1, { size: 3 }); };
             banner('She was only afraid of the dark', 'And now she has a night lamp of her own'); playNote(72); playNote(76, 0.7); },
         maxHp: HEART + LAMP, hp: () => Math.max(0, unit.hp) + Math.max(0, light.unit.hp), angry: () => fight.index > 0 };
 }
@@ -137,7 +138,7 @@ export function spawnGlove(deep) {
     wave(0); seat();
     return { unit, fight, tips, stun: () => stun, tick(dt) { if (unit.hp > 0) { share.step(); hurt.step(); fight.step(dt); } },
         end() { for (const o of tips) if (o.alive) leave(o.unit); deep.dim(0); deep.more(1); deep.all(true); burst(group.position, 40, { color: RED, v: 150 });
-            const m = M.glove(), b = M.bow(); m.group.add(b); b.position.set(0, 72, 40); b.scale.setScalar(1.6); m.valve.visible = false; dress(m.group); m.fingers.forEach((links, f) => links.forEach((o, k) => { const a = (f - 2) * 0.5; o.position.set(Math.sin(a) * (58 + k * 22), -Math.cos(a) * (58 + k * 22), 10 * Math.sin(k)); o.rotation.set(Math.PI / 2, 0, 0); o.scale.setScalar(0.7); })); m.group.position.copy(group.position); m.group.rotation.y = toPlayer(group); m.group.scale.setScalar(0.85); world.add(m.group); let w = 0; deep.sleeper = s => { w += s; m.group.position.y = near(m.group.position.y, F + 150, 30 * s); m.group.rotation.z = Math.sin(w * 1.4) * 0.1; };
+            const m = M.glove(), b = M.bow(); clearWreck(unit); m.group.add(b); b.position.set(0, 72, 40); b.scale.setScalar(1.6); m.valve.visible = false; dress(m.group); m.fingers.forEach((links, f) => links.forEach((o, k) => { const a = (f - 2) * 0.5; o.position.set(Math.sin(a) * (58 + k * 22), -Math.cos(a) * (58 + k * 22), 10 * Math.sin(k)); o.rotation.set(Math.PI / 2, 0, 0); o.scale.setScalar(0.7); })); m.group.position.copy(group.position); m.group.rotation.y = toPlayer(group); m.group.scale.setScalar(0.85); world.add(m.group); let w = 0; deep.sleeper = s => { w += s; m.group.position.y = near(m.group.position.y, F + 150, 30 * s); m.group.rotation.z = Math.sin(w * 1.4) * 0.1; };
             banner('He only wanted to shake hands', 'With a bow on he is quite presentable'); playNote(72); playNote(79, 0.7); },
         maxHp: VALVE + 5 * TIP, hp: () => Math.max(0, unit.hp) + tips.reduce((n, o) => n + Math.max(0, o.unit.hp), 0), angry: () => fight.index > 0 };
 }
