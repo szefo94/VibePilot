@@ -16,6 +16,7 @@ export const CAST = Object.freeze({
     driller: who('driller', 'THE DRILLER', 'Grandpa\'s workshop', '#7fd0ff'),
     fennec: who('fennec', 'THE FENNEC', 'Sandbox Storm', '#ffb84a'),
     bison: who('bison', 'THE BISON', 'Barn at harvest', '#ff8a5a'),
+    midday: who('midday', 'LADY MIDDAY', 'The field at noon', '#ffcf5a'),
     mixer: who('mixer', 'THE MIXER', 'Grandma\'s kitchen', '#ffb0b0'),
     queen: who('queen', 'WASP QUEEN', 'Village playground', '#ffd23a'),
     magpie: who('magpie', 'THE MAGPIE', 'The tree house', '#a8c8ff'),

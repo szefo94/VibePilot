@@ -1,6 +1,6 @@
 # The Toybox
 
-Thirty-eight short missions in places from childhood, seen from a toy's height. A place takes about five minutes, has two to four stages (the raid has nine) and usually ends with a boss that fights in phases. Each is meant to be easy to finish and hard to finish with three stars.
+Thirty-nine short missions in places from childhood, seen from a toy's height. A place takes about five minutes, has two to four stages (the raid has nine) and usually ends with a boss that fights in phases. Each is meant to be easy to finish and hard to finish with three stars.
 
 - [Stars and time](#stars-and-time)
 - [Every flight is a little different](#every-flight-is-a-little-different)
@@ -14,7 +14,7 @@ Thirty-eight short missions in places from childhood, seen from a toy's height. 
 
 ## Stars and time
 
-Every mission is worth up to 100 points, and the points become stars: 3 × 38 = 114 in all.
+Every mission is worth up to 100 points, and the points become stars: 3 × 39 = 117 in all.
 
 | Stars | What it takes |
 |---|---|
@@ -56,6 +56,7 @@ The level is an estimate of how hard the place is for a child of about eight; it
 | 🪐 [The planetarium](#the-planetarium) | Plastic shuttle | Medium | 3 |
 | 🪖 [The road rug](#the-road-rug) | Tank | Hard | 3 |
 | 🚜 [Grandpa's field](#grandpas-field) | Tractor, Combine harvester, Loader | Medium | 4 |
+| 🔥 [The field at noon](#the-field-at-noon) | Combine harvester, Tractor, Excavator, Fire engine | Hard | 4 |
 | 🚂 [The cellar railway](#the-cellar-railway) | Train | Hard | 3 |
 | ❄️ [The snowed-in estate](#the-snowed-in-estate) | Snow plough | Hard | 3 |
 | 🐟 [The frozen pond](#the-frozen-pond) | Hovercraft | Hard | 3 |
@@ -79,7 +80,7 @@ The level is an estimate of how hard the place is for a child of about eight; it
 | 🐉 [The siege of Whitebell](#the-siege-of-whitebell) | Wyvern | Hard | 3 |
 | 🌳 [The raid under the World Tree](#the-raid-under-the-world-tree) | Gryphon | Hard | 9 |
 
-**Stages that can be lost:** the castles in the sandbox and the restaurant, the well in the desert, the tents of the scout camp, the wall on the birthday table, and the camps of the raid. If they fall, the stage starts again.
+**Stages that can be lost:** the castles in the sandbox and the restaurant, the well in the desert, the tents of the scout camp, the wall on the birthday table, the first three stages of the field at noon, and the camps of the raid. If they fall, the stage starts again.
 
 **The raid** can begin at any of its three camps, chosen in the start menu.
 
@@ -290,6 +291,19 @@ A calm day on grandpa's farm, with no guns at all: plough, bring in the wheat, p
 4. **Pull up the Turnip** *(combine harvester)*. Grandpa sowed the turnip in the spring, and she has no wish to come out. First weaken her, then pull her out with the whole neighbourhood.
 
 - *Good to know:* In the last stage you change from the combine to the tractor and then to the loader.
+
+### The field at noon
+
+The wheat is on fire, and there are no guns. Take away what the fire feeds on: with a mown and ploughed belt, with a ditch full of water, and with wet straw. The first three stages can be lost.
+
+**You steer:** [Combine harvester](controls.md#tractor-combine-and-loader), [Tractor](controls.md#tractor-combine-and-loader), [Excavator](controls.md#excavator), [Fire engine](controls.md#fire-engine) · **Level:** Hard · **Against:** Fire in the wheat, then Lady Midday · **Opens with** `?toybox=wheat`
+
+1. **Cut a belt across the wheat** *(combine harvester, then tractor)*. Fire needs something to burn. Mow a belt right across the field, then plough one strip through the stubble from end to end. The horn of the combine sends the quails out of the wheat.
+2. **Lead water down the old ditch** *(excavator)*. No plough gets through the stony meadow. Dig the ditch free at the five places where it has silted up, and the water from the pond will run through and hold the fire.
+3. **Save the thatched roof** *(fire engine)*. Six gusts carry burning straw over the belt, to the wheat and to the barn. Red rings show where it lands, and wet straw does not catch. The tank fills at the ditch you have dug.
+4. **Give Lady Midday her due** *(fire engine, then combine harvester)*. Push her whirlwind into the ditch with water, three times. Then there are four of her: only the real one has a shadow, and she has to be found three times. Last, mow the green corner round the last sheaf and leave the sheaf standing.
+
+- *Good to know:* A lost stage begins again by itself, and what has been mown, ploughed and dug stays so. The third stage is lost when the barn burns down or less than 40% of the wheat is left.
 
 ### The cellar railway
 
@@ -565,7 +579,7 @@ Ride a gryphon beside three camps in one long valley, wave after wave, up to the
 
 The story leads through the places in four parts. A music box has been broken and its melody has gone missing; you look for its eleven pieces, from the attic bedroom to Christmas Eve.
 
-- **Fourteen main chapters** make the way to the end; **twenty-four side chapters** can be flown when you like.
+- **Fourteen main chapters** make the way to the end; **twenty-five side chapters** can be flown when you like.
 - After its boss a chapter goes on: you may look around for a **hidden way** to the next place.
 - Guests met on the way come to the last supper.
 - Progress is saved in the browser. A single place flown from the menu keeps its own mission and boss, without the story.
