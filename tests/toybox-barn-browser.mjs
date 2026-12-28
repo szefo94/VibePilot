@@ -38,8 +38,18 @@ async function rules() {
         const [r] = b.rolls; B.run(1); r.x = 0; r.z = -900; r.vx = 0; r.vz = 4; B.run(1.5); return { all, shells, bale: all - there(), open: b.walls.open(0) };
     });
     check('maze: shells stay in the straw, a rolling bale goes through it', straw.shells === 0 && straw.bale > 0 && straw.open, straw);
+    const roof = await page.evaluate(async () => {
+        const { landing } = await import('/src/player/vehicles/tank.js'), { camera } = await import('/src/core/scene.js'), out = []; B.T.skip(); B.run(1); B.state.missileAmmo = 2;
+        for (const [x, z, off] of [[250, -190, 25], [60, -190, -25], [560, 40, 0]]) {
+            const u = B.T.stage().units().find(o => o.kind === 'hatch'), g = u.group.position, yaw = Math.atan2(g.x - x, g.z - z), d = Math.hypot(g.x - x, g.z - z) + off, seen = new THREE.Vector3(); u.hp = 1e6;
+            B.put(x, z, yaw, d); B.run(2, () => { B.tank.aimAt(yaw, d); B.tank.camera(1, camera); }); camera.updateMatrixWorld(true); seen.copy(g).project(camera);
+            const on = landing(new THREE.Vector3()).distanceTo(g); B.state.missileAmmo = 2; B.tank.use('missile'); B.run(1.6, () => B.tank.aimAt(yaw, d)); out.push({ caught: B.tank.caught, on, hit: u.hp < 1e6, above: camera.position.y > g.y, seen: Math.abs(seen.x) < 0.8 && Math.abs(seen.y) < 0.8 }); u.hp = 60;
+        }
+        B.put(-640, 560, 1.57); B.run(0.2); return { out, elsewhere: B.tank.roof === null };
+    });
+    check('grain: near a hatch the mortar\'s ring catches on it, the camera sees the roof, and the bomb hits', roof.out.every(o => o.caught && o.on < 1 && o.hit && o.above && o.seen) && roof.elsewhere, roof);
     const grain = await page.evaluate(async () => {
-        const { beginHits } = await import('/src/combat/hits.js'), hit = (u, n, w) => { const was = u.hp, h = beginHits(w); h.damage(u, n); h.finish(); return was - u.hp; }; B.T.skip(); B.run(1);
+        const { beginHits } = await import('/src/combat/hits.js'), hit = (u, n, w) => { const was = u.hp, h = beginHits(w); h.damage(u, n); h.finish(); return was - u.hp; }; B.run(0.1);
         const s = B.T.stage(), train = B.T.run.room.barn.train, lid = s.units().find(u => u.kind === 'hatch'), shell = hit(lid, 40, 'cannon'), mortar = hit(lid, 85, 'missile'); for (const u of s.units()) if (u.kind === 'hatch') u.hp = 0;
         let i = 0; while (!s.going() && i++ < 60) B.run(1); const started = s.going(), full = train.grain; train.grain = 0.01; const task = B.T.run.task; B.put(700, -100, 0); for (i = 0; i < 40 && train.grain > 0 && train.grain < 50; i++) B.run(1); const empty = train.grain <= 0; B.run(8); const again = train.grain;
         return { shell, mortar, started, full, empty, again, same: B.T.run.task === task, going: B.T.stage().going() };

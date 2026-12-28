@@ -84,7 +84,7 @@ function bedroom(group, still) {
     still.push(put(ball(16), 0xe2bd8e, -330, 124, 94, { sy: 0.8 }), put(ball(5, 8), 0x1d1a18, -330, 130, 109), put(cyl(26, 26, 5, 5), 0xd8413a, -330, 92, 102, { rx: Math.PI / 2 }));
     for (let i = 0; i < 9; i++) { const a = i * 2.4; still.push(put(new THREE.ConeGeometry(7, 60, 5), i % 2 ? 0x5aa95f : 0x3f8d4b, 60 + Math.cos(a) * 12, 290, 610 + Math.sin(a) * 12, { rz: -Math.cos(a) * 0.5, rx: Math.sin(a) * 0.5 })); }
     still.push(put(block(90, 1.5, 64), 0xffffff, 170, 219, 540, { ry: 0.2 }), put(cyl(3, 3, 60, 6), 0xf0b92e, 230, 222, 530, { rx: Math.PI / 2, ry: 0.6, order: 'YXZ' }));
-    still.push(put(cyl(53, 53, 8, 24), 0xf1ead9, -200, 70, 560), put(cyl(54, 54, 8, 24), 0xf0b92e, -200, 8, 560)); // the drum's hoops
+    still.push(put(cyl(53, 53, 10, 32), 0xf1ead9, -200, 71, 560), put(new THREE.TorusGeometry(53, 2.4, 8, 32), 0xf0b92e, -200, 75, 560, { rx: Math.PI / 2 }), put(cyl(54, 54, 8, 32), 0xf0b92e, -200, 8, 560)); // the drum's skin, over the top of the solid one and not level with it, and its hoops
 }
 // --- Out of doors: what both yards share ---
 function grassTexture(rnd, tone, repeat) {

@@ -9,6 +9,8 @@
  *
  *   field     what the place tells the tank: { floorAt(x, z, y), grip(x, z), onBlast(at, r), onRam(t), onBounce(b), sight }, all optional;
  *             sight: how far the turret finds targets by itself (a sandstorm)
+ *   A unit with `lobOnly` is one only the mortar can hurt, up on a roof: the ring catches on it and turns green, the camera rises until the roof can be
+ *   seen, and a turret that aims by itself goes for it while there is a round in the mortar (`tank.roof`).
  *   struck(group)   the way the shell flew that hits this unit just now, or null when it is hit by something else: armour asks
  *   blast(at, r, damage, weapon)   an explosion of the tank's kind, for whoever needs one
  *                blastAt is where one is going off, while it deals its damage
@@ -42,7 +44,7 @@ const TINTS = [0xffc83a, 0x4aa8ff, 0xff6a4a, 0x6fe07a, 0xffffff], DUST = [0.72, 
 
 export const field = { floorAt: null, grip: null, onBlast: null };
 const t = newDrive();
-let model = null, aimYaw = 0, eyeYaw = 0, knock = 0, reach = 200, turretYaw = 0, tip = 0, runL = 0, runR = 0, wait = 0, tint = 0, kick = 0, cough = 0, still = 999, lean = 0, nod = 0, jolt = 0, locked = null, look = 0, snap = true, tall = 0;
+let model = null, aimYaw = 0, eyeYaw = 0, knock = 0, reach = 200, turretYaw = 0, tip = 0, runL = 0, runR = 0, wait = 0, tint = 0, kick = 0, cough = 0, still = 999, lean = 0, nod = 0, jolt = 0, locked = null, look = 0, snap = true, tall = 0, lift = 0, deep = 100, aloft = 170; // lift: how far the camera has risen to see a roof; aloft, deep: how high that is, and how far away
 const shells = [], lobbed = [], mines = [];
 export let blastAt = null;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _o = new THREE.Vector3(), _d = new THREE.Vector3(), _m = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0);
@@ -51,6 +53,22 @@ const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, lo, hi) => M
 
 const ground = (x, z, y = Infinity) => field.floorAt?.(x, z, y) ?? solidWorld()?.solids.floorAt(x, z, y) ?? groundLevel;
 const world = { floorAt: ground, grip: (x, z) => field.grip?.(x, z) ?? 1 };
+
+// --- What only the mortar reaches ------------------------------------------------------------------------------------------
+const CATCH = 52, VIEW = 0.75; let roof = null, caught = false; // the one looked at · does the ring lie on it?
+/** Of the units only the mortar can hurt, the one nearest to where the ring would lie, or null. */
+function roofNear(yaw, far, cone = VIEW) {
+    let best = null, least = Infinity; const x = t.x + Math.sin(yaw) * far, z = t.z + Math.cos(yaw) * far;
+    for (const u of airUnits) {
+        if (!u.lobOnly || !(u.hp > 0)) continue; const g = u.group.position, d = Math.hypot(g.x - t.x, g.z - t.z); if (d > MORTAR.far || d < MORTAR.near || Math.abs(wrap(Math.atan2(g.x - t.x, g.z - t.z) - yaw)) > cone) continue;
+        const off = Math.hypot(g.x - x, g.z - z); if (off < least) { least = off; best = u; }
+    }
+    return best;
+}
+function lookUp() {
+    const yaw = turretYaw + slant; roof = roofNear(yaw, reach); caught = false; if (!roof) return;
+    const g = roof.group.position; caught = Math.hypot(g.x - t.x - Math.sin(yaw) * reach, g.z - t.z - Math.cos(yaw) * reach) < CATCH;
+}
 
 // --- Aim -------------------------------------------------------------------------------------------------------------------
 export function targetNear(from, yaw, cone, range) {
@@ -138,7 +156,7 @@ function steerTurret(input, dt) {
     const alone = still > ALONE;
     if ((look -= dt) <= 0) { look = 8; _o.copy(plane.position).y += 8; locked = targetNear(_o, alone ? t.heading : aimYaw, alone ? 1.1 : 0.1, field.sight ?? 620); }
     if (alone) {
-        const g = locked?.group.position, want = g ? Math.atan2(g.x - t.x, g.z - t.z) : t.heading;
+        const g = (state.missileAmmo > 0 && roofNear(t.heading, 200, 1.1) || locked)?.group.position, want = g ? Math.atan2(g.x - t.x, g.z - t.z) : t.heading;
         aimYaw = wrap(aimYaw + clamp(wrap(want - aimYaw), -0.045 * dt, 0.045 * dt));
         if (g) reach += (clamp(Math.hypot(g.x - t.x, g.z - t.z), MORTAR.near, MORTAR.far) - reach) * ease(0.1, dt);
     }
@@ -148,7 +166,7 @@ function steerTurret(input, dt) {
     tip += (up - tip) * ease(0.2, dt);
 }
 /** Where the ring lies: the mortar's landing place. */
-export function landing(out) { const yaw = turretYaw + slant; out.set(t.x + Math.sin(yaw) * reach, 0, t.z + Math.cos(yaw) * reach); out.y = ground(out.x, out.z, Infinity > t.y ? t.y + 400 : t.y); return out; }
+export function landing(out) { if (caught && roof.hp > 0) return out.copy(roof.group.position); const yaw = turretYaw + slant; out.set(t.x + Math.sin(yaw) * reach, 0, t.z + Math.cos(yaw) * reach); out.y = ground(out.x, out.z, Infinity > t.y ? t.y + 400 : t.y); return out; }
 
 // --- Dots along the shell's path, its bounce included, and the ring of the mortar -------------------------------------------
 const DOTS = 44, GAP = 13, FACING = new THREE.Vector3(0, 0, 1), LINE = { straight: 0xfff0b8, banked: 0x62e6ff, hit: 0xff4a1e, sealed: 0x93a4b8, empty: 0x8a8f96 }, _c = new THREE.Color(); let dots = null, ghost = null, ring = null, spot = null;
@@ -183,10 +201,10 @@ function sight() {
         if (!left && (end = met(_o))) left = 1; // as far as it flies
         dots.setMatrixAt(i, _m.makeScale(s, s, s).setPosition(_o));
     }
-    const flat = !(state.gunAmmo > 0) ? LINE.empty : !end ? 0 : end.sealed?.(_d) ? LINE.sealed : LINE.hit; // red: this one will hurt; grey: it will ring off
+    const on_ = caught && roof.hp > 0, flat = !(state.gunAmmo > 0) ? LINE.empty : !end ? 0 : end.sealed?.(_d) ? LINE.sealed : LINE.hit; // red: this one will hurt; grey: it will ring off
     for (let i = 0; i < DOTS; i++) dots.setColorAt(i, _c.setHex(flat || (i >= bounced ? LINE.banked : LINE.straight)));
     dots.instanceMatrix.needsUpdate = dots.instanceColor.needsUpdate = true; ghost.instanceColor = dots.instanceColor; spot.material.color.setHex(flat || LINE.banked);
-    landing(ring.position).y += 1.2; const ready = state.missileAmmo > 0 && !blocked; ring.scale.setScalar(MORTAR.r * (ready ? 0.72 : 0.5)); ring.material.color.setHex(ready ? 0xffc83a : 0x8a8f96); ring.material.opacity = ready ? 0.85 : 0.35;
+    landing(ring.position).y += on_ ? 9 : 1.2; const ready = state.missileAmmo > 0 && !blocked; ring.scale.setScalar(MORTAR.r * (ready ? on_ ? 0.95 : 0.72 : 0.5)); ring.material.color.setHex(!ready ? 0x8a8f96 : on_ ? 0x5dff7a : 0xffc83a); ring.material.opacity = ready ? 0.85 : 0.35;
 }
 
 // --- What it fires ------------------------------------------------------------------------------------------------------------
@@ -230,7 +248,7 @@ export function blast(at, r, damage, weapon) {
 }
 function mortar() {
     const mesh = bigShell(), from = model.mortar.localToWorld(_o.set(...TUBE)).clone(), to = landing(new THREE.Vector3()); scene.add(mesh); mesh.position.copy(from);
-    lobbed.push({ mesh, from, to, t: 0, ...lob(reach) }); nod -= 0.12; cough = 1; smoke(from, 8, 26); emit(GLOW, from.x, from.y, from.z, { life: 0.12, s0: 7, s1: 12, color: SPARKS, glow: 1 }); _playTank('mortar');
+    lobbed.push({ mesh, from, to, t: 0, ...lob(Math.hypot(to.x - t.x, to.z - t.z)) }); nod -= 0.12; cough = 1; smoke(from, 8, 26); emit(GLOW, from.x, from.y, from.z, { life: 0.12, s0: 7, s1: 12, color: SPARKS, glow: 1 }); _playTank('mortar');
 }
 function stepLobbed(dt, S) {
     for (let i = lobbed.length - 1; i >= 0; i--) {
@@ -286,7 +304,7 @@ export const tank = {
     mesh() { if (!model) { model = tankModel(RUDY); model.root.position.y = -RIDE; model.root.traverse(o => { if (o.material?.emissive && !tank.materials.includes(o.material)) tank.materials.push(o.material); }); } return model.root; },
     get drive() { return t; }, get turret() { return turretYaw; },     /** How high its body is there, or null where it cannot climb to (player/copilot/steer.js). */
     rideAt(x, z) { const y = ground(x, z, t.y + 13); return Math.abs(y - t.y) > 14 ? null : y + 31; },
-    get reach() { return reach; }, get snapped() { return snapped; }, get blocked() { return blocked; },
+    get reach() { return reach; }, get snapped() { return snapped; }, get blocked() { return blocked; }, get roof() { return roof; }, get caught() { return caught; },
     /** Where the pilot last had it pointed, while that is remembered (player/copilot/steer.js). */
     get ownAim() { return free < FORGET ? own.yaw : null; }, get locked() { return locked; }, mines, shells, lobbed,
     /** For the tests and the scripted driver: point the turret as the mouse would. */
@@ -297,7 +315,7 @@ export const tank = {
     },
     fly(dt, input) {
         wait = Math.max(0, wait - dt); const S = solidWorld()?.solids;
-        steerTurret(input, dt); turning.forward = input.forward; turning.turn = -input.turn;
+        steerTurret(input, dt); lookUp(); turning.forward = input.forward; turning.turn = -input.turn;
         const was = t.heading; drive(t, turning, dt, world); const by = t.heading - was; aimYaw = wrap(aimYaw + by); turretYaw = wrap(turretYaw + by); own.yaw = wrap(own.yaw + by); eyeYaw = wrap(eyeYaw + by); // it rides on the hull
         eyeYaw = wrap(eyeYaw + wrap((still > ALONE ? t.heading + 0.35 * wrap(aimYaw - t.heading) : aimYaw) - eyeYaw) * ease(0.16, dt)); // by itself it does not drag the view along
         if (t.landed > 0.5) { smoke(_o.set(t.x, t.y + 3, t.z), 8, 40); addShake(0.12); _playKeyClick(); }
@@ -312,9 +330,11 @@ export const tank = {
     camera(dt, camera) {
         const s = Math.sin(eyeYaw), c = Math.cos(eyeYaw), far = (reach - MORTAR.near) / (MORTAR.far - MORTAR.near), up = EYE.up + 16 * far, k = snap ? 1 : ease(0.2, dt); snap = false;
         tall += ((locked?.hp > 0 && locked.aimUp > 60 && locked.group.position.distanceTo(plane.position) < 320 ? 1 : 0) - tall) * ease(0.05, dt); // a giant: farther back, and up to his face
-        const back = EYE.back + 50 * tall;
-        _v.set(t.x - s * back, t.y + up - 14 * tall, t.z - c * back); camera.position.lerp(_v, k);
-        _w.set(t.x + s * EYE.ahead, t.y + 20 - 10 * (1 - far) + 44 * tall, t.z + c * EYE.ahead); camera.lookAt(_w);
+        lift += ((roof?.hp > 0 ? 1 : 0) - lift) * (k === 1 ? 1 : ease(0.05, dt)); // over the eaves, to see what lies on the roof and the ring with it
+        const back = EYE.back + 50 * tall + 40 * lift, d = roof?.hp > 0 ? (aloft = roof.group.position.y - t.y, Math.hypot(roof.group.position.x - t.x, roof.group.position.z - t.z)) : EYE.ahead;
+        deep += (d - deep) * ease(0.05, dt); const ahead = EYE.ahead + (deep - EYE.ahead) * lift, low = 20 - 10 * (1 - far) + 44 * tall;
+        _v.set(t.x - s * back, t.y + up - 14 * tall + (aloft + 60 - up) * lift, t.z - c * back); camera.position.lerp(_v, k);
+        _w.set(t.x + s * ahead, t.y + low + (aloft * 0.72 - low) * lift, t.z + c * ahead); camera.lookAt(_w);
         sight();
     },
     aim(origin, dir) { muzzle(origin, dir); }, sightAt: 0,

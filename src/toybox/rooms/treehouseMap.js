@@ -37,7 +37,7 @@ export const TREEHOUSE = {
         { kind: 'ladder', points: 25, target: 60, why: 'The ants climb up the rope ladder. Wind it up: shoot the crank of the winch, or fly through it, three times.' },
         { extra: POOLS.treehouse },
         { kind: 'waves', points: 35, target: 85, why: 'Ring the bell, and a shutter opens. Shoot down whatever flies in through it. There are three waves.' },
-        { kind: 'boss', points: 40, target: 95, why: 'The magpie has stolen three of your treasures. Shoot at her until she drops one, and take it to the shelf: there it will help you.', boss: { kind: 'magpie' } },
+        { kind: 'boss', points: 40, target: 95, why: 'The magpie is afraid of the dark, so she carries everything that shines off to her nest: three of your treasures, too. Shoot at her until she drops one, and take it to the shelf. There it will help you.', boss: { kind: 'magpie' } },
     ],
     fightFrom: 300, // the scripted pilot of the tests keeps to the upper half of the room
     toys: [[330, 545, 250], [-250, 60, 100], [470, 160, -350]].map(([x, y, z]) => [x, F + y, z]),

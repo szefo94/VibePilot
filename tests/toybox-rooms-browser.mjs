@@ -156,21 +156,37 @@ async function workshop() {
     await page.evaluate(() => { Object.assign(B, { shop: () => B.T.run.room.shop, swat() { for (const u of B.airUnits) if (!u.isBoss && u.hp > 0) B.hit(u, 99); },
         clear(sec) { for (let i = 0; i < sec * 4; i++) { B.swat(); B.run(0.25); } }, // the same with every śrubodron shot as it comes
         async fire(at) { const { bullets } = await import('/src/entities/registry.js'), s = Object.assign(new THREE.Object3D(), { life: 5, velocity: new THREE.Vector3(), userData: {} }); s.position.copy(at); bullets.push(s); B.T.boss().tick(1); bullets.splice(bullets.indexOf(s), 1); } }); B.park = [-560, 440, 420]; });
+    const put = await page.evaluate(() => {
+        const S = B.shop(), box = [-655, 280, 350], out = [], to = (p, sec) => { B.park = p; B.run(sec); };
+        for (let i = 0; i < 3; i++) { to(B.T.goal().toArray(), 0.1); to([-200, 430, 0], 5.5); const sat = B.T.units().length; const shut = Math.hypot(B.T.goal().x - box[0], B.T.goal().z - box[2]) > 20; B.clear(0.75); to(box, 0.3); out.push([sat, shut, S.fused]); }
+        B.park = [-560, 440, 420]; B.run(3); return { out, task: B.T.run.task };
+    });
+    check('workshop: the fuses go in one by one, and not while śrubodrons sit on the box', put.task === 1 && put.out.every(([sat, shut, n], i) => sat === 2 && shut && n === i + 1), put);
     const off = await page.evaluate(() => { B.run(4); return { on: B.shop().on, charge: B.shop().charge, units: B.airUnits.length }; });
     check('workshop: nothing charges before the switch is thrown', !off.on && off.charge === 0 && off.units === 0, off);
     await shot('workshop-1-off', [-560, 460, 440], [200, 180, -100]);
     const charge = await page.evaluate(async () => { await B.shoot(B.T.goal().clone()); B.run(8); const n = B.airUnits.length, brake = B.shop().brake, was = B.shop().charge; B.run(1); const slow = B.shop().charge - was; B.swat(); B.run(0.2); const then = B.shop().charge; B.run(1); return { on: B.shop().on, n, brake, slow, fast: B.shop().charge - then }; });
     await page.evaluate(() => { B.clear(0.1); });
     check('workshop: śrubodrons at the charger hold it up, and without them it is quick', charge.on && charge.n === 4 && charge.brake > 0.6 && charge.fast > 2 * charge.slow, charge);
-    const lost = await page.evaluate(() => { for (let i = 0; i < 200 && B.T.run.task === 0; i++) B.clear(0.25); const task = B.T.run.task; for (let i = 0; i < 160 && B.shop().train.branch < 0; i++) B.clear(0.25); B.clear(2.5); return { task, branch: B.shop().train.branch, x: B.shop().engine.position.x }; });
+    const lost = await page.evaluate(() => { for (let i = 0; i < 200 && B.T.run.task === 1; i++) B.clear(0.25); const task = B.T.run.task; for (let i = 0; i < 160 && B.shop().train.branch < 0; i++) B.clear(0.25); B.clear(2.5); return { task, branch: B.shop().train.branch, x: B.shop().engine.position.x }; });
     await shot('workshop-2-siding', [300, 330, 20], [390, 225, 180]);
     const back = await page.evaluate(async () => { await B.shoot(B.T.goal().clone()); for (let i = 0; i < 80 && B.shop().train.branch >= 0; i++) B.clear(0.25); const d = B.shop().train.d; B.clear(3); return { set: B.shop().route[0], branch: B.shop().train.branch, went: B.shop().train.d - d }; });
-    check('workshop: at a point set wrong the train runs into the siding, backs out, and then takes the loop', lost.task === 1 && lost.branch === 0 && lost.x > 250 && back.set && back.branch === -1 && back.went > 100, { ...lost, ...back });
+    check('workshop: at a point set wrong the train runs into the siding, backs out, and then takes the loop', lost.task === 2 && lost.branch === 0 && lost.x > 250 && back.set && back.branch === -1 && back.went > 100, { ...lost, ...back });
     const held = await page.evaluate(async () => { for (let i = 0; i < 2; i++) { while (!B.T.units().some(u => !u.label)) B.clear(0.25); await B.shoot(B.T.goal().clone()); } for (let i = 0; i < 160 && !B.T.units().some(u => u.label); i++) B.run(0.25); B.run(9); const d = B.shop().train.d; B.run(1); return { brake: B.shop().brake, slow: B.shop().train.d - d }; });
     await shot('workshop-3-nuts', [190, 330, 30], [300, 240, -160]);
     check('workshop: śrubodrons hold the train up', held.brake > 0.6 && held.slow < 35, held);
-    const home = await page.evaluate(() => { for (let i = 0; i < 200 && B.T.run.task === 1; i++) B.clear(0.25); B.run(1.5); return { task: B.T.run.task, armed: B.shop().armed, route: B.shop().route}; });
-    check('workshop: with the points set the train brings the battery to the crane', home.task === 2 && home.armed && home.route.every(Boolean), home);
+    const home = await page.evaluate(() => { for (let i = 0; i < 200 && B.T.run.task === 2; i++) B.clear(0.25); B.run(1.5); return { task: B.T.run.task, armed: B.shop().armed, route: B.shop().route}; });
+    check('workshop: with the points set the train brings the battery to the crane', home.task === 3 && home.armed && home.route.every(Boolean), home);
+    const clear = await page.evaluate(() => {
+        const S = B.shop(), out = []; let slow = 0;
+        for (let i = 0; i < 3; i++) {
+            const o = B.T.goal(); B.park = [o.x, 420, o.z]; for (let k = 0; k < 80 && !S.load; k++) B.clear(0.25);
+            const took = S.load?.kind; if (i === 0) { B.run(9); slow = S.brake; }
+            B.park = [-560, 420, -420]; for (let k = 0; k < 80 && S.load; k++) B.clear(0.25); out.push([took, S.irons.filter(q => !q.gone).length]);
+        }
+        const solid = S.irons.some(q => q.solid); B.park = [-560, 440, 420]; B.run(2); return { out, slow, solid, task: B.T.run.task };
+    });
+    check('workshop: the magnet follows the plane and clears the barricade, and śrubodrons slow it down', clear.task === 4 && clear.slow > 0.5 && !clear.solid && clear.out.map(q => q[0]).sort().join() === 'plate,weight,weight' && clear.out.map(q => q[1]).join() === '2,1,0', clear);
     const steel = await page.evaluate(() => { B.run(3); const b = B.T.boss(); return { phase: b.fight.index, shell: B.hit(b.body, 5), motor: B.hit(b.unit, 5), pack: B.hit(b.pack.unit, 5), trigger: !!b.trigger() }; });
     check('workshop: the Driller is steel, his battery is not', steel.phase === 0 && steel.shell === 0 && steel.motor === 0 && steel.pack === 50 && !steel.trigger, steel);
     await shot('workshop-4-driller', [-60, 400, 120], [260, 310, -40]);
@@ -240,8 +256,8 @@ async function treehouse() {
     const sling = await back(1), pelted = await page.evaluate(() => { const u = B.T.boss().unit, hp = u.hp; B.run(9); return hp - u.hp; });
     check('tree house: the slingshot back on its peg shoots at her by itself', sling.held && sling.phase === 2 && sling.fixed && pelted >= 16, { sling, pelted });
     await shot('treehouse-4-shelf', [-180, 350, -240], [-440, 300, -540]);
-    const over = await page.evaluate(() => { B.hit(B.T.boss().unit, 999); B.run(1); return { done: B.T.run.done, left: B.airUnits.length }; });
-    check('tree house: the mission ends with her', over.done && over.left === 0, over);
+    const over = await page.evaluate(() => { B.hit(B.T.boss().unit, 999); B.run(1); const { hut } = B.T.run.room, shut = hut.lid.rotation.x, steps = n => { for (let i = 0; i < n; i++) hut.step(1 / 60); return hut.lid.rotation.x; }; return { done: B.T.run.done, left: B.airUnits.length, shut, soon: steps(60), open: steps(300) }; }); // (the room goes on by itself only in the story, where the lid is the way out)
+    check('tree house: the mission ends with her, and the lid slowly swings open again', over.done && over.left === 0 && over.shut === 0 && over.soon < 0 && over.soon > -0.8 && over.open < -1.5, over);
     await page.context().close();
 }
 
@@ -523,7 +539,7 @@ async function aquarium() {
 }
 
 const CHAINS = { bathroom, attic, workshop, kitchen, treehouse, classroom, fort, garden, planetarium, toyshop, lake, deep: () => Promise.all([deep(), glove()]), aquarium, christmas }, only = process.argv.find(a => a.startsWith('--only='))?.slice(7).split(',');
-const jobs = Object.entries(CHAINS).filter(([place]) => !only || only.includes(place)).flatMap(([place, chain]) => [...(place === 'christmas' ? [] : [[`${place} mission`, () => mission(place, { classroom: 2, aquarium: 4 }[place] ?? 3)]]), [`${place} chain`, chain], ...(['fort', 'garden', 'planetarium', 'toyshop'].includes(place) ? [[`${place} craft`, () => craft(place)]] : [])]);
+const jobs = Object.entries(CHAINS).filter(([place]) => !only || only.includes(place)).flatMap(([place, chain]) => [...(place === 'christmas' ? [] : [[`${place} mission`, () => mission(place, { classroom: 2, aquarium: 4, workshop: 5 }[place] ?? 3)]]), [`${place} chain`, chain], ...(['fort', 'garden', 'planetarium', 'toyshop'].includes(place) ? [[`${place} craft`, () => craft(place)]] : [])]);
 await Promise.all(Array.from({ length: 4 }, async () => { for (let job; (job = jobs.shift());) await guard(job[0], job[1]()); })); // four at a time, or the pages take too long to load
 check('no page errors', !errors.length, errors.length ? errors.slice(0, 5) : undefined);
 await browser.close();

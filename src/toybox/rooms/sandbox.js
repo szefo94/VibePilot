@@ -4,14 +4,16 @@
  *   convoy   the wind-up trucks (tank). They carry seashells, which lie about where a truck was stopped: drive over them
  *   siege    tin soldiers come over the frame and out of the drain pipe for the castle's flag (tank). Seashells buy turrets (turretShop.js).
  *            Whoever stands at the pole hauls the flag down; it goes up again by itself when nobody does. All the way down, the stage
- *            is lost and begins again. Held, the castle loses its west wall to the boss who was drawn
+ *            is lost and begins again. The pole is the aerial of the castle's radio: over it goes the call for the plane, while nobody
+ *            pulls at it (`call`, 0 … 1: the bar on the display). When it is through, the plane comes, the soldiers run, and the noise
+ *            brings the boss who was drawn, through the west wall
  *   boss     as before, by plane, before the hole in the wall. The turrets stand where they were built, and help a little
  * sandboxModels.js has what moves.
  */
 import { _playCollectCyan, _playCollectGreen, _playKeyClick, _playKillConfirm, playBossRoar, playExplosion, playRebirth } from '../../audio.js';
 import { groundLevel } from '../../config.js';
 import { scene } from '../../core/scene.js';
-import { GLOW, PUFF, emit, sparkle } from '../../effects/particles.js';
+import { GLOW, PUFF, RING, emit, sparkle } from '../../effects/particles.js';
 import { addShake } from '../../effects/shake.js';
 import { destroyAirUnit } from '../../entities/airUnits.js';
 import { airUnits } from '../../entities/registry.js';
@@ -152,11 +154,12 @@ const RAIDS = [
     [5, 'soldier', 0, 4, 1.4], [14, 'soldier', 1, 5, 1.2], [22, 'soldier', 2, 5, 1.1], [30, 'drummer', 0, 1, 1], [30.6, 'soldier', 0, 6, 0.8], [36, 'grenadier', 1, 1, 1], [37, 'soldier', 1, 4, 1], [42, 'soldier', 2, 6, 0.9],
     [50, 'drummer', 1, 1, 1], [50.6, 'soldier', 1, 7, 0.8], [52, 'soldier', 0, 6, 0.8], [56, 'grenadier', 0, 1, 1], [58, 'grenadier', 2, 1, 1], [59, 'soldier', 2, 7, 0.8], [62, 'soldier', 0, 5, 0.8],
 ];
-const ALL = RAIDS.reduce((n, r) => n + r[3], 0), RUMBLE = 1.9, GAPES = 1.1; // the end of it: the wall shakes, falls, and there is the hole
+const CALL_S = 76, FLYBY = 2.6, RUMBLE = FLYBY + 1.9, GAPES = 1.1; // seconds of undisturbed calling · the end of it: the plane is over the castle, the wall shakes, falls, and there is the hole
+const bar = k => '▰'.repeat(Math.round(k * 8)).padEnd(8, '▱');
 function siege(stage, { run, lose }) {
     const room = roomOf(run), { shop, flag } = room, digger = run.list.at(-1).boss.kind === 'digger'; room.shells = Math.max(room.shells, PURSE); shop.open = true; const kept = shop.save();
-    let t = 0, out = [], queue = [], said = 0, held = 0, alarm = 0;
-    const start = () => { t = said = held = alarm = 0; clear(out); out = []; room.lies.drop(); flag.up = 1; queue = RAIDS.flatMap(([at, kind, lane, n, gap]) => Array.from({ length: n }, (_, i) => ({ at: at + i * gap, kind, lane }))).sort((a, b) => a.at - b.at); }; start();
+    let t = 0, out = [], queue = [], said = 0, held = 0, alarm = 0, call = 0, wave = 0, plane2 = null;
+    const start = () => { t = said = held = alarm = call = wave = 0; clear(out); out = []; room.lies.drop(); flag.up = 1; queue = RAIDS.flatMap(([at, kind, lane, n, gap]) => Array.from({ length: n }, (_, i) => ({ at: at + i * gap, kind, lane }))).sort((a, b) => a.at - b.at); }; start();
     room.beat = at => out.some(u => u.kind === 'drummer' && u.hp > 0 && flat(u.group.position, at) < BEAT);
     const up = () => living(out), pulling = () => up().filter(u => u.pulls), rush = () => room.shells >= PRICE.freeze && shop.kinds < SIEGE.pads.length && !pulling().length && !up().some(u => flat(u.group.position, SIEGE.pole) < 260);
     const lost = () => { _playKeyClick(); playBossRoar(); lose('The flag is down!', 'The tin soldiers have the castle', () => { shop.load(kept); start(); }); };
@@ -164,22 +167,26 @@ function siege(stage, { run, lose }) {
         shop, flag, step(dt, s) {
             t += s; while (queue.length && queue[0].at <= t) { const { kind, lane } = queue.shift(); out.push(spawnTrooper(room, kind, lane)); }
             shop.step(dt, s, up());
-            const news = [[5, 'Here they come!', 'Over the plank in the south'], [14, 'And in the north!', 'Two gates, one tank: that is what turrets are for'], [22, 'Out of the drain pipe, too', 'They are heading for the north gate'], [30, 'A drummer!', 'They march faster to his drum: get him first'], [36, 'A grenadier', 'He pulls like three']][said]; if (news && t >= news[0]) { said++; banner(news[1], news[2]); }
+            const news = [[0.4, 'Calling the plane…', 'The flagpole is the aerial of your radio. Hold the castle until your plane is here.'], [5, 'Here they come!', 'Over the plank in the south'], [14, 'And in the north!', 'Two gates, one tank: that is what turrets are for'], [22, 'Out of the drain pipe, too', 'They are heading for the north gate'], [30, 'A drummer!', 'They march faster to his drum: get him first'], [36, 'A grenadier', 'He pulls like three']][said]; if (news && t >= news[0]) { said++; banner(news[1], news[2]); }
             // The flag: down as fast as there are hands on the line, and up again when there are none
             const hands = pulling().reduce((n, u) => n + u.pull * (u.cold > 0 ? 0.4 : 1), 0), was = flag.up; flag.pulled = hands; flag.up = clamp01(flag.up + (hands ? -hands * s / HAUL_S : s / HOIST_S)); alarm -= s;
             if (hands && was > 0.98 && alarm < 0) { alarm = 12; banner('They are at the flag!', 'Drive to the pole and shoot them.'); } if (flag.up >= 1 && was < 1) { playRebirth(); sparkle(flag.at, GOLD, 20); } if (flag.up <= 0) { lost(); return; }
-            // Held: something is at the west wall
-            if (queue.length || up().length) return;
-            if (!held) { banner(...(digger ? ['What is that rumbling?', 'It comes from the west wall'] : ['Is the ground moving?', 'Something digs under the west wall'])); _playCollectCyan(); } const before = held; held += s;
-            if (held < RUMBLE) { if (Math.random() < 0.6 * dt) emit(PUFF, -190 + rnd(-24, 24), F + rnd(20, 112), 160 + rnd(-62, 62), { vy: -14, life: 0.9, s0: 4, s1: 16, color: SAND, a: 0.7 }); BREACH.mesh.position.x = Math.sin(held * 60) * 1.6 * held; addShake(0.012 * dt); } else if (before < RUMBLE) room.breach();
+            // The call goes out in rings from the top of the pole; not while somebody shakes it. With nobody left it is soon through
+            if (!held && !hands) { const was2 = call; call = Math.min(1, call + s / CALL_S * (queue.length || up().length ? 1 : 6)); if (was2 < 0.5 && call >= 0.5) banner('Your plane has answered', 'It has taken off. Hold out until it is here.'); if ((wave -= s) <= 0) { wave = 1.1; emit(RING, SIEGE.pole.x, F + SIEGE.pole.high + 22, SIEGE.pole.z, { life: 1.1, s0: 6, s1: 90, color: WATER, a: 0.7 }); } }
+            if (call < 1 || queue.length) return;
+            if (!held) { plane2 = M.relief(); scene.add(plane2); banner('Your plane is here!', 'The tin soldiers run for it'); playRebirth(); }
+            // It comes in low from the south, over the castle and away: whoever is still about goes over in its wind
+            if (held < FLYBY) { const k = held / FLYBY; plane2.position.set(SIEGE.pole.x + 40 * Math.sin(k * 3), F + 190 + 220 * (2 * k - 1) ** 2, SIEGE.pole.z - 760 + 1520 * k); plane2.rotation.set(0.5 * (1 - 2 * k), 0, Math.sin(k * Math.PI) * 0.5, 'YXZ'); for (const u of up()) if (u.group.position.z < plane2.position.z + 60) { u.cheatDeath(); } } else if (plane2) { scene.remove(plane2); plane2 = null; for (const u of up()) u.cheatDeath(); }
+            if (held < FLYBY && held + s >= FLYBY) { banner(...(digger ? ['What is that rumbling?', 'It comes from the west wall'] : ['Is the ground moving?', 'Something digs under the west wall'])); _playCollectCyan(); } const before = held; held += s;
+            if (held < FLYBY) return; if (held < RUMBLE) { if (Math.random() < 0.6 * dt) emit(PUFF, -190 + rnd(-24, 24), F + rnd(20, 112), 160 + rnd(-62, 62), { vy: -14, life: 0.9, s0: 4, s1: 16, color: SAND, a: 0.7 }); BREACH.mesh.position.x = Math.sin(held * 60) * 1.6 * (held - FLYBY); addShake(0.012 * dt); } else if (before < RUMBLE) room.breach();
         },
-        units: up, up: 28, fight: () => !held, done: () => held > RUMBLE + GAPES, count: () => `🪖 ${queue.length + up().length}/${ALL}  🚩 ${Math.round(flag.up * 100)}%  🐚 ${room.shells}`,
+        units: up, up: 28, fight: () => !held, done: () => held > RUMBLE + GAPES, get call() { return call; }, count: () => `📻 ${bar(call)} ${Math.floor(call * 100)}%  🚩 ${Math.round(flag.up * 100)}%  🐚 ${room.shells}`,
         goal() {
-            if (held) return V([-190, 60, 160]); const bad = pulling(); if (bad.length) return over(nearest(bad), 28);
+            if (held) return held < FLYBY ? null : V([-190, 60, 160]); const bad = pulling(); if (bad.length) return over(nearest(bad), 28);
             if (rush()) { const o = shop.spots.filter(q => !q.kind).sort((a, b) => flat(a.at, plane.position) - flat(b.at, plane.position))[0]; return over(o.at, 20); } const at = nearest(up()); return at && over(at, 28);
         },
-        note: () => (held ? 'Look at the west wall: they are coming from there…' : pulling().length ? 'THEY ARE HAULING YOUR FLAG DOWN! Drive to the pole and shoot them.' : rush() ? 'Drive onto a price tag to build a turret for shells: a juice carton, a watering can or a catapult.' : room.shells >= PRICE.more && shop.spots.some(o => o.kind && o.level < 2) ? 'You have enough shells to make a turret stronger. Drive onto the green tag beside it.' : 'Do not let them get to the flagpole. The ones you hit leave seashells: drive over them.'),
-        end() { clear(out); room.lies.sweep(); room.beat = null; flag.up = 1; shop.open = false; room.breach(true); },
+        note: () => (held && held < FLYBY ? 'Your plane is here!' : held ? 'Look at the west wall: they are coming from there…' : pulling().length ? 'THEY ARE HAULING YOUR FLAG DOWN, and the call is cut off! Drive to the pole and shoot them.' : rush() ? 'Drive onto a price tag to build a turret for shells: a juice carton, a watering can or a catapult.' : room.shells >= PRICE.more && shop.spots.some(o => o.kind && o.level < 2) ? 'You have enough shells to make a turret stronger. Drive onto the green tag beside it.' : 'Hold the castle until your plane is here, and keep them away from the flagpole. The ones you hit leave seashells: drive over them.'),
+        end() { clear(out); if (plane2) scene.remove(plane2); plane2 = null; room.lies.sweep(); room.beat = null; flag.up = 1; shop.open = false; room.breach(true); },
     };
 }
 

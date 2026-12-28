@@ -7,6 +7,8 @@
  *   engine, wagon, battery   the train: origins on the rails; the battery stands on the wagon, or in the charger, or in the crane
  *   signal, arm              a post beside the points and its disc on top (the origin of `arm` is the disc's middle)
  *   bridge, trolley, hook    the crane: its beam along z, the trolley under it, the magnet; button: its push-button, hanging from the origin
+ *   fuse, fuseBox, fuseLamp  a screw-in fuse, origin in its middle; the box it goes into, facing +x; the lamp over one of its three seats
+ *   weight, plate            what the Driller hides behind: a ten-kilo weight and a sheet of steel, both hanging from the origin; IRON their heights
  *   nutBody, nutWings        a śrubodron, a flying wing nut: a bolt with eyes, and what it flies with
  *   drillBody, drillChuck, drillPack, drillMotor, drillCart     the boss in its parts, `DRILL` says where they sit
  * Baked once per kind and shared (toybox/models.js model). Nothing three.js is built when this module loads.
@@ -23,6 +25,17 @@ const hex = (r, h) => new THREE.CylinderGeometry(r, r, h, 6);
 const wheel = (r, w, c, x, y, z) => [p(cyl(r, r, w, 20), c, x, y, z, { rz: Math.PI / 2 }), p(cyl(r * 0.6, r * 0.6, w + 1, 16), DARK, x, y, z, { rz: Math.PI / 2 }), p(cyl(r * 0.25, r * 0.25, w + 3, 10), BRASS, x, y, z, { rz: Math.PI / 2 })];
 
 export const knife = () => smooth('knife', () => [...[-1, 1].map(s => p(cushion(5, 62, 9, 2), 0xd98a4a, 0, 31, s * 14)), p(cushion(10, 10, 46, 4), DARK, 2, 62, 0), p(cyl(6, 7, 34, 14), RED, 8, 62, 0, { rz: Math.PI / 2 }), p(ball(8), RED, 26, 62, 0), p(cyl(4, 4, 40, 10), STEEL, 0, 0, 0, { rx: Math.PI / 2 })], { metalness: 0.4 });
+
+// --- The fuses ---
+export const fuse = () => { const m = smooth('fuse', () => [p(lathe([[0, -13], [7, -13], [8, -9], [8, -1], [15, 1], [16, 5], [16, 14], [12, 17], [0, 17]], 28), CREAM), p(cyl(8.6, 8.6, 9, 24), BRASS, 0, -8), p(cyl(4, 4, 5, 14), BRASS, 0, -15), p(cyl(7.5, 7.5, 2, 20), RED, 0, 17), p(cyl(3, 3, 3, 12), 0xffffff, 0, 17.5)], { roughness: 0.25 }); m.material.emissive.set(0x4a3a18); return m; };
+/** Three seats beside each other along z at x = 12, their lamps over them. */
+export const fuseBox = () => smooth('fuse.box', () => [p(cushion(20, 92, 150, 5), 0x3a4148, 0, 0), p(cushion(6, 78, 136, 3), CREAM, 9, 0), ...[-44, 0, 44].flatMap(z => [p(cyl(17, 17, 5, 26), DARK, 13, -8, z, { rz: Math.PI / 2 }), p(cyl(9, 9, 6, 20), BRASS, 13, -8, z, { rz: Math.PI / 2 })]), p(cushion(5, 10, 60, 2), YELLOW, 11, -34), ...[-1, 1].map(s => p(cyl(4, 4, 320, 10), 0x8d959c, -4, 206, s * 40))]);
+export const fuseLamp = () => { const m = smooth('fuse.lamp', () => [p(ball(6, 14), 0xffffff)]); m.material.color.set(0x5a2420); return m; };
+
+// --- What the Driller hides behind ---
+export const IRON = Object.freeze({ weight: 76, plate: 210 });
+export const weight = () => smooth('weight', () => [p(lathe([[0, -76], [30, -76], [33, -72], [33, -34], [28, -28], [13, -24], [11, -18], [0, -18]], 30), 0x4a525b), p(cyl(9, 9, 12, 18), 0x4a525b, 0, -16), p(cyl(17, 19, 9, 24), 0x4a525b, 0, -5), p(cyl(33.6, 33.6, 9, 30), YELLOW, 0, -54), p(cyl(12, 12, 1.6, 20), 0x7c8792, 0, -0.6)], { metalness: 0.35 });
+export const plate = () => smooth('plate', () => [p(cushion(128, 200, 7, 2), 0x7c8792, 0, -110), ...[-1, 1].flatMap(s => [p(tube([[s * 40, -12, 0], [s * 40, 0, 3], [s * 40, 0, 16], [s * 40, -8, 18]], 3.6, 10), DARK), ...[-26, -194].map(y => p(cyl(5, 5, 10, 12), STEEL, s * 54, y, 0, { rx: Math.PI / 2 }))]), ...[-2, -1, 0, 1, 2].map(i => p(cushion(12, 40, 8, 1), i % 2 ? DARK : YELLOW, i * 25, -178, 0, { rz: 0.6 })), p(cushion(60, 12, 14, 3), STEEL, 0, -6)], { metalness: 0.35 });
 
 // --- The train and what it carries ---
 /** 46 wide, 34 tall, its contacts on top: the yellow kind that fits every tool in the shop. */

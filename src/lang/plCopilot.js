@@ -1,7 +1,7 @@
 /** Polish: the co-pilot (player/copilot, ui/copilotHud.js), its settings and what it says. */
 export const COPILOT = {
     // The keys by the middle of the screen
-    'Shoot': 'Strzelaj', 'Rocket': 'Rakieta', 'Water': 'Woda', 'Mortar': 'Moździerz', 'Torpedo': 'Torpeda', 'Sonar': 'Sonar', 'Let go': 'Puść', 'Mine': 'Mina', 'Jump': 'Skok', 'Faster': 'Szybciej', 'Go on': 'Dalej', 'Aim yourself': 'Celuj po swojemu', 'right stick': 'prawa gałka',
+    'Shoot': 'Strzelaj', 'Rocket': 'Rakieta', 'Acorn': 'Żołądź', 'Water': 'Woda', 'Mortar': 'Moździerz', 'Torpedo': 'Torpeda', 'Sonar': 'Sonar', 'Let go': 'Puść', 'Mine': 'Mina', 'Jump': 'Skok', 'Faster': 'Szybciej', 'Go on': 'Dalej', 'Aim yourself': 'Celuj po swojemu', 'right stick': 'prawa gałka',
     'You steer': 'Ty sterujesz', 'You aim': 'Ty celujesz', 'It steers': 'On steruje', '{0} changes it': '{0} zmienia tryb',
     'This is the moment for it: the same key does it': 'Teraz jest na to pora. Zrobi to ten sam klawisz',
     'The next base': 'Następna baza', 'Free flight': 'Swobodny lot',

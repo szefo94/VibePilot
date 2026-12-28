@@ -67,6 +67,13 @@ export function destroyAirUnit(au, { reward = true } = {}) {
     _dyingAirUnits.push({ group: au.group, timer: 50 });
 }
 
+/** The wreck of a unit shot down goes at once instead of blinking on: something else shows what becomes of it (a boat that sinks, a beaver who swims off). */
+export function clearWreck(au) {
+    const idx = _dyingAirUnits.findIndex(d => d.group === au.group);
+    if (idx >= 0) _dyingAirUnits.splice(idx, 1);
+    scene.remove(au.group);
+}
+
 /** Off the list of units without a bang; what it looked like stays in the scene, for whoever goes on with it (a skittle that falls over). */
 export function retireAirUnit(au) {
     const idx = airUnits.indexOf(au);
