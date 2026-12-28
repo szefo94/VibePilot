@@ -58,6 +58,7 @@ const CRAFT = { fort: 'cardboard', garden: 'firefly', planetarium: 'shuttle', to
 const misled = Object.entries(MAPS).map(([id, map]) => [id, [...new Set(everyStage(map).flatMap(s => [s.vehicle === undefined ? map.vehicle : s.vehicle, ...s.rides ?? []]).map(v => v ?? CRAFT[id] ?? 'jet'))].sort().join(), [...BRIEFS[id]?.rides ?? []].sort().join()]).filter(([, a, b]) => a !== b);
 check('the briefs name the vehicles of the stages', !misled.length, misled);
 
+const most = (id, map) => (map.raid ? 9 : id === 'workshop' ? 5 : 4); // the workshop's chain is longer: with three it was over too soon
 for (const [id, map] of Object.entries(MAPS)) {
     const { arena } = map, steps = PLACES.find(p => p.id === id).steps, classic = drawStages(map, steps, { want: 'classic' }), all = everyStage(map), S = createSolids(arena), free = (p, r) => S.hit(p[0], p[1], p[2], r, 0) === 0;
     const ids = arena.solids.map(s => s.id);
@@ -68,7 +69,7 @@ for (const [id, map] of Object.entries(MAPS)) {
     const outside = arena.solids.filter(s => s.k === 'box' && (s.min[0] < min[0] - 0.01 || s.max[0] > max[0] + 0.01 || s.min[2] < min[2] - 0.01 || s.max[2] > max[2] + 0.01 || s.max[1] > max[1]));
     check(`${id}: everything stands inside the place`, !outside.length, outside.map(s => s.id));
 
-    check(`${id}: a line in the menu for every stage of the classic flight, two to four of them (nine in a raid), the boss last`, classic.length === steps.length && classic.length >= 2 && classic.length <= (map.raid ? 9 : 4) && classic.at(-1).kind === 'boss' && all.every(s => s.why) && classic.every(s => s.step));
+    check(`${id}: a line in the menu for every stage of the classic flight, two to four of them (five in the workshop, nine in a raid), the boss last`, classic.length === steps.length && classic.length >= 2 && classic.length <= most(id, map) && classic.at(-1).kind === 'boss' && all.every(s => s.why) && classic.every(s => s.step));
     // The boss who waits in the place from the start stands on something, in nothing, and in nobody's way
     for (const { kind, wait: w } of all.map(s => s.boss).filter(b => b?.wait)) {
         const waiting = createSolids({ ...arena, solids: [{ k: 'cyl', id: 'waiting', cx: w.at[0], cz: w.at[2], r: w.r, y0: w.at[1], y1: w.at[1] + w.h, m: 2 }] }), meets = (a, b) => waiting.segment(...a.slice(0, 3), ...b.slice(0, 3), 14, 0) !== 0;
@@ -120,9 +121,9 @@ for (const [id, map] of Object.entries(MAPS)) {
     let r = 1; const random = () => (r = (r * 48271) % 2147483647) / 2147483647;
     for (let i = 0, last = []; i < 200; i++) {
         const list = drawStages(map, steps, { last, random }), sum = list.reduce((n, t) => n + t.target, 0), caps = capsOf(list, map.caps); last = list.map(s => s.id); last.forEach(k => seen.add(k));
-        if (list.reduce((n, t) => n + t.points, 0) !== 100 || list.length < 2 || list.length > (map.raid ? 9 : 4) || list.at(-1).kind !== 'boss' || !list.every(s => s.step && s.points > 0) || sum > caps.soft * 0.85 || score(list, list.map(s => s.target), { caps }).stars !== 3) bad.push([list.map(s => s.id ?? s.kind), sum, caps.soft]);
+        if (list.reduce((n, t) => n + t.points, 0) !== 100 || list.length < 2 || list.length > most(id, map) || list.at(-1).kind !== 'boss' || !list.every(s => s.step && s.points > 0) || sum > caps.soft * 0.85 || score(list, list.map(s => s.target), { caps }).stars !== 3) bad.push([list.map(s => s.id ?? s.kind), sum, caps.soft]);
     }
-    check(`${id}: every draw is a mission: 100 points, two to four stages, the boss last, three stars on target`, !bad.length, bad.slice(0, 3));
+    check(`${id}: every draw is a mission: 100 points, at most so many stages, the boss last, three stars on target`, !bad.length, bad.slice(0, 3));
     check(`${id}: what can be drawn has an id and a title of its own, and comes up`, ids2.every(Boolean) && new Set(ids2).size === ids2.length && map.stages.every(e => !e.extra || e.extra.every(s => s.step)) && map.stages.every(e => !e.from || e.from.slice(1).every(s => s.step)) && ids2.every(k => seen.has(k)), ids2.filter(k => !seen.has(k)));
     // The additional tasks: their things stand on something, and the plane gets at them
     const tall = (p, h, r) => { for (let y = r + 2; y < h; y += r) if (!free([p[0], p[1] + y, p[2]], r)) return false; return true; }, solid = p => p[1] < arena.floor + 0.5 || S.hit(p[0], p[1] - 3, p[2], 4, 0) !== 0;

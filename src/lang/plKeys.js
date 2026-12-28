@@ -9,7 +9,7 @@ export const KEYS = {
     // Tank
     'Turret, and how far the mortar throws. Left alone, the turret aims by itself': 'Wieża i zasięg moździerza. Nieruszana wieża celuje sama', 'MINE: laid behind you': 'MINA: zostaje za tobą',
     // Boat, submarine
-    'Steer the boat': 'Sterowanie łódką', 'Aim the water cannon. Left alone, it aims by itself': 'Celowanie armatką. Nieruszana celuje sama', 'Hold: water cannon': 'Przytrzymaj: armatka wodna', 'Firework rocket: finds its target by itself': 'Rakieta z fajerwerków: sama trafia do celu', 'ROCKET: finds its target by itself': 'RAKIETA: sama trafia do celu',
+    'Steer the boat': 'Sterowanie łódką', 'Aim the water cannon. Left alone, it aims by itself': 'Celowanie armatką. Nieruszana celuje sama', 'Hold: water cannon': 'Przytrzymaj: armatka wodna', 'Acorn from the slingshot: finds its target by itself': 'Żołądź z procy: sam trafia do celu', 'ACORN: finds its target by itself': 'ŻOŁĄDŹ: sam trafia do celu',
     'Turn, up and down': 'Skręt, w górę i w dół', 'Torpedo: finds its target by itself': 'Torpeda: sama trafia do celu', 'Sonar: shows where the lost parts lie': 'Sonar: pokazuje, gdzie leżą zgubione części', 'Sonar: finds the lost toys. Try it on the boss, too': 'Sonar: znajduje zgubione zabawki. Wypróbuj go też na bossie', 'Sonar, close by: calls Sir Swordtail, tickles Mr Pleco': 'Sonar, z bliska: woła Sir Mieczyka, łaskocze Pana Glonojada',
     // Helicopter
     'Forward, back, turn': 'Przód, tył, obrót', 'Climb / sink. It hovers by itself': 'W górę / w dół. W miejscu wisi sam', 'Tip the bucket: all of it at once': 'Przechyl wiadro: wylewa wszystko naraz', 'Hold: water': 'Przytrzymaj: woda', 'Rocket: finds its target by itself': 'Rakieta: sama trafia do celu',

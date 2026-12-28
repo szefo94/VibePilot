@@ -5,7 +5,7 @@
  *   ladder               the rope ladder, its top at the origin, 260 long · rope: 1 long, up from the origin · drum, lid: the winch's drum with its crank, the hatch's lid lying shut, its hinges at the origin along x
  *   bell                 hanging from the origin · shutter(i): one window's shutter, facing +z
  *   treasure(i)          0 torch (its beam along +z), 1 slingshot, 2 alarm clock · acorn · beam: a cone of light along +z, 1 long
- *   ant(k)               { body, legs: [two sets] } · dart(i): a paper plane
+ *   ant()                { body, legs: [two sets], jaws: [left, right] } · dart(i): a paper plane
  *   birdBody, birdHead, birdWing, birdHand, birdTail      the Magpie: a wing (for +x; mirror it) has its shoulder at the origin, and
  *                        a hand that folds about `BIRD.wrist`
  * Baked once per kind and shared (toybox/models.js model). Nothing three.js is built when this module loads.
@@ -39,8 +39,11 @@ export function beam() {
 }
 
 // --- Ants and paper planes ---
+export const ANT_JAWS = Object.freeze([3.4, 10.5, 22]);
 export const ant = () => ({
-    body: smooth('ant.body', () => [p(ball(12, 16), 0x8a2f1c, 0, 15, -17, { sz: 1.35 }), p(ball(6.6, 12), 0x6d2414, 0, 13, 0, { sz: 1.3 }), p(ball(9.4, 14), 0x9a3822, 0, 15, 15), ...[-1, 1].flatMap(s => [p(ball(4.2, 12), 0xffffff, s * 5.4, 19, 21), p(ball(2, 8), 0x120808, s * 5.4, 19, 24.6), p(cushion(8, 2.2, 3, 1), 0x3a1008, s * 5.4, 23.6, 22, { rz: s * 0.4 }), p(tube([[s * 4, 23, 17], [s * 9, 34, 22], [s * 13, 33, 31]], 1.1, 8), 0x3a1008), p(tube([[s * 3, 10, 22], [s * 7, 9, 29], [s * 2, 9, 32]], 1.6, 6), 0x3a1008)]), p(cyl(5, 6, 4, 14), 0xecb430, 0, 24.6, 13), p(cyl(9, 9, 1.6, 18), 0xecb430, 0, 23, 13)], { roughness: 0.25 }), // (a tin helmet: they came for war)
+    body: smooth('ant.body', () => [p(ball(12, 16), 0x8a2f1c, 0, 15, -17, { sz: 1.35 }), p(ball(6.6, 12), 0x6d2414, 0, 13, 0, { sz: 1.3 }), p(ball(9.4, 14), 0x9a3822, 0, 15, 15), ...[-1, 1].flatMap(s => [p(ball(4.2, 12), 0xffffff, s * 5.4, 19, 21), p(ball(2, 8), 0x120808, s * 5.4, 19, 24.6), p(cushion(8, 2.2, 3, 1), 0x3a1008, s * 5.4, 23.6, 22, { rz: s * 0.4 }), p(tube([[s * 4, 23, 17], [s * 9, 34, 22], [s * 13, 33, 31]], 1.1, 8), 0x3a1008)]), p(cyl(5, 6, 4, 14), 0xecb430, 0, 24.6, 13), p(cyl(9, 9, 1.6, 18), 0xecb430, 0, 23, 13)], { roughness: 0.25 }), // (a tin helmet: they came for war)
+    /** Its two jaws, hinged at ANT_JAWS on the body: turned by ±y they open and snap shut. */
+    jaws: [-1, 1].map(s => smooth(`ant.jaw${s}`, () => [p(tube([[0, 0, 0], [s * 5.5, -0.5, 6], [s * 4.5, -0.5, 12], [-s * 0.6, -0.5, 16]], 1.9, 10), 0x2a0c06), p(new THREE.ConeGeometry(1.5, 4, 8), 0xf3e2c0, s * 2.6, -0.5, 11, { rz: s * 1.5 })])),
     legs: [0, 1].map(k => smooth(`ant.legs${k}`, () => [-1, 1].flatMap(s => [-1, 0, 1].filter(i => (i + s + k + 8) % 2 === 0).map(i => p(tube([[s * 4, 12, i * 6], [s * 17, 20, i * 13], [s * 26, 0, i * 18]], 1.5, 8), 0x4a170c))))),
 });
 export const dart = i => smooth(`dart${i % 3}`, () => { const fold = (pts, c) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([...pts, ...[pts[0], pts[1], pts[2], pts[6], pts[7], pts[8], pts[3], pts[4], pts[5]].map((v, k) => v + (k % 3 === 1 ? -0.5 : 0))], 3)); g.computeVertexNormals(); return p(g, c); }, C = [WHITE, 0xf7e7a0, 0xbfe0f4][i % 3]; return [...[-1, 1].flatMap(s => [fold(s > 0 ? [0, 2, 44, 0, 4, -30, 34, 8, -30] : [0, 2, 44, -34, 8, -30, 0, 4, -30], C), fold(s > 0 ? [0, 2, 44, 0, -13, -30, 1.5, 4, -30] : [0, 2, 44, -1.5, 4, -30, 0, -13, -30], new THREE.Color(C).multiplyScalar(0.84).getHex())]), ...[-1, 1].map(s => p(box(17, 0.6, 2), 0x3d74b4, s * 15, 7.2, -18)), ...[-1, 1].map(s => p(ball(2.6, 8), DARK, s * 7, 5.4, 6))]; }, { side: 2 });

@@ -13,11 +13,10 @@ import { shapeHits } from './hitShapes.js';
 import { igniteAirUnit } from '../effects/fire.js';
 import { gelLands, gelTrail, goesUnder, motorLights, napalmBurns, smokeTrail } from '../effects/ordnanceFx.js';
 import { fxRandom } from '../core/offSeed.js';
-import { craft } from '../player/craft.js';
-import { vehicle } from '../player/vehicle.js';
+import { arms } from '../player/vehicle.js';
 const _bossAt = new THREE.Vector3();
 /** What a craft's own weapon does where it lands (player/craft.js `hits`), or null: it blows up. */
-const ownHit = weapon => (vehicle() ? null : craft.now?.hits?.[weapon] ?? null);
+const ownHit = weapon => arms()?.hits?.[weapon] ?? null;
 const BOMB_ON_BOSS = 2; // a bomb that bursts on a boss's body hits it twice as hard: the reward for flying over it
 /** A live boss whose body (its hit shape) is within `r` of `p` — bombs and napalm strike bosses, not just the ground. */
 const bossAt = (p, r) => { const at = au => au.hp > 0 && !au.friendly && shapeHits(au.group, p, r); return airUnits.find(au => au.isBossPart && !au.noLock && at(au)) ?? airUnits.find(au => au.type === 'boss' && at(au)) ?? null; }; // an open part of it first
@@ -62,7 +61,7 @@ export function updateProjectiles(dt) {
         const b = bullets[i];
         (b.prevPosition || (b.prevPosition = new THREE.Vector3())).copy(b.position); // swept collision segment start
         b.position.addScaledVector(b.velocity, dt); b.life -= dt;
-        craft.now?.shot?.fly?.(b, bulletLife - b.life);
+        arms()?.shot?.fly?.(b, bulletLife - b.life);
         goesUnder(b); // dust or a spout where it goes in (visual: what it can hit is combat/collision.js's business)
         if (b.life <= 0 || Math.abs(b.position.x) > edge || Math.abs(b.position.z) > edge) {
             scene.remove(b); _playerBulletPool.push(b); bullets.splice(i, 1);

@@ -21,8 +21,8 @@ async function open(draw) {
     if (!ready) throw new Error('the place was not entered');
     await page.evaluate(async () => {
         window.__hold = true;
-        const [{ _toyboxDebug: T }, { simulate }, { state }, { plane }, { keys }, { tank }, W] = await Promise.all(['toybox/index.js', 'game/simulation.js', 'state.js', 'player/plane.js', 'input.js', 'player/vehicles/tank.js', 'combat/weapons.js'].map(m => import(`/src/${m}`)));
-        window.B = { T, state, tank, keys, W, run(s, f) { for (let i = 0; i < s * 60; i++) { f?.(); state.planeHP = 100; simulate(1); } }, put(x, z, yaw, far) { plane.position.set(x, -36, z); tank.place(plane.position, yaw); tank.aimAt(yaw, far); B.run(0.1); }, fire(s) { keys.fire = true; B.run(s); keys.fire = false; } };
+        const [{ _toyboxDebug: T }, { simulate }, { state }, { plane }, { keys }, { tank }, W, { solidWorld }, { beginHits }] = await Promise.all(['toybox/index.js', 'game/simulation.js', 'state.js', 'player/plane.js', 'input.js', 'player/vehicles/tank.js', 'combat/weapons.js', 'world/solidWorld.js', 'combat/hits.js'].map(m => import(`/src/${m}`)));
+        window.B = { solid: (x, z) => solidWorld().solids.hit(x, -30, z, 10, 0) > 0, hurt(u) { const h = beginHits('missile'); h.damage(u, 9999); h.finish(); }, T, state, tank, keys, W, run(s, f) { for (let i = 0; i < s * 60; i++) { f?.(); state.planeHP = 100; simulate(1); } }, put(x, z, yaw, far) { plane.position.set(x, -36, z); tank.place(plane.position, yaw); tank.aimAt(yaw, far); B.run(0.1); }, fire(s) { keys.fire = true; B.run(s); keys.fire = false; } };
     });
     return page;
 }
@@ -41,9 +41,9 @@ async function rules() {
     check('gate: a shell off the wall gets round the corner, only the mortar gets the peg, and three make the atlas fall', gate.bank && gate.low === 10 && gate.over && gate.shut && gate.last && gate.open && gate.task === 1, gate);
     const town = await page.evaluate(() => {
         const scout = B.T.units().find(u => u.kind === 'scout'), kill = () => { scout.hp = 0; return scout.cheatDeath(); }, slept = kill() && scout.asleep; B.put(0, -300, 0); B.run(14); const back = !scout.asleep && scout.hp > 1;
-        const box = B.T.units().find(u => u.kind === 'box'); box.cheatDeath(); kill(); return { slept, back, still: B.T.run.room.rug.wound };
+        const box = B.T.units().find(u => u.kind === 'box'); const stood = B.solid(0, 210); B.hurt(box); B.run(0.2); const gone = stood && !B.solid(0, 210); kill(); return { gone, slept, back, still: B.T.run.room.rug.wound };
     });
-    check('town: a stopped tank is wound up again while the music plays, and not after', town.slept && town.back && !town.still, town); await page.context().close();
+    check('town: a stopped tank is wound up again while the music plays, and not after; where the music box stood there is room again', town.gone && town.slept && town.back && !town.still, town); await page.context().close();
     page = await open('pins,nutcracker');
     const nut = await page.evaluate(async () => {
         const cross = [430, -255], [, east] = B.T.units(); B.put(...cross, Math.atan2(697 - cross[0], -142 - cross[1])); B.fire(1.5); const bank = east.hp <= 0;

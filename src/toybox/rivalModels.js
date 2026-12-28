@@ -4,6 +4,7 @@
  *
  *   monkeyBody, monkeyHead, monkeyArm(s), cymbal     the wind-up monkey: arms hinge at the shoulder and reach along +z, the cymbal's
  *                                                    face looks along x. MONKEY says where they sit
+ *   drumStick, tornSkin                              what he drums with, along +z from his fist; the hole in the toy drum, flat on y = 0
  *   mole, moleHand(s), moleHelmet, molehill          the mole, from the waist up
  *   kite, kiteBow(i)                                 the dragon kite, flat across z, its face to +z
  *   droneBody, droneRotor(i), remote                 the quadcopter; DRONE.arm: how far out its rotors sit
@@ -32,6 +33,8 @@ export const monkeyHead = () => smooth('monkey.head', () => [
     p(cyl(17, 19, 18, 22), RED, 0, 56, -2), p(cyl(25, 25, 3, 22), RED, 0, 47, -2), p(cyl(17.4, 17.4, 3, 22), GOLD, 0, 60, -2), p(tube([[0, 65, -2], [14, 66, 4], [18, 54, 8]], 1.4, 10, 6), GOLD), p(ball(4), GOLD, 18, 52, 8)]);
 export const monkeyArm = s => smooth(`monkey.arm${s}`, () => [p(ball(12, 16), GOLD, 0, 0, 0), p(tube([[0, 0, 0], [s * 9, -9, 24], [0, -4, 50]], 8, 16, 10), FUR), p(ball(10, 14), SKIN, 0, -4, 54)]);
 export const cymbal = () => smooth('cymbal', () => [p(lathe([[0, 9], [9, 8], [13, 3], [32, 0], [33, -1.4], [12, 0.6], [0, 6]], 36), GOLD, 0, 0, 0, { rz: TAU / 4 }), ...[17, 24].map(r => p(ring(r, 0.7, 36), 0xc48a18, -2.4, 0, 0, { ry: TAU / 4 })), p(ball(4), RED, -9, 0, 0)], { metalness: 0.55, roughness: 0.28 });
+export const drumStick = () => smooth('drumStick', () => [p(cyl(2.6, 1.9, 58, 12), 0xd9a866, 0, 0, 21, { rx: TAU / 4 }), p(ball(4.6, 14), WHITE, 0, 0, 52)]);
+export const tornSkin = () => smooth('tornSkin', () => [p(cyl(38, 38, 0.8, 26), DARK), ...Array.from({ length: 9 }, (_, i) => { const a = i * TAU / 9 + (i % 2) * 0.12; return p(new THREE.ConeGeometry(12, 22 + i % 3 * 6, 3), WHITE, Math.cos(a) * 36, 7, Math.sin(a) * 36, { sz: 0.18, ry: -a + TAU / 4, rx: -0.5, order: 'YXZ' }); })], { side: THREE.DoubleSide });
 export const note = () => smooth('note', () => [p(ball(0.62, 12), 0x3a7bff, 0, -0.5, 0, { sx: 1.2, sy: 0.85 }), p(box(0.16, 1.6, 0.16), 0x3a7bff, 0.62, 0.3), p(cushion(0.7, 0.4, 0.2, 0.08), 0x3a7bff, 0.95, 0.95)], { emissive: 0x16357a });
 
 export const mole = () => smooth('mole.body', () => [

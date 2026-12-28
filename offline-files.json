@@ -119,6 +119,7 @@
   "src/effects/shake.js",
   "src/effects/shots.js",
   "src/effects/targetCone.js",
+  "src/effects/waterJet.js",
   "src/entities/airUnits.js",
   "src/entities/baseLoss.js",
   "src/entities/bases.js",
