@@ -24,7 +24,7 @@ export const BRIEFS = Object.freeze({
     gamer: { rides: ['jet'], foe: 'Pixel invaders, then the robot vacuum or the racing drone', about: 'You feed the console its cartridges, and the game climbs out of the screen into the room.' },
     bathroom: { rides: ['jet'], foe: 'A tin pirate fleet and Admiral Quack, a rubber duck with guns', about: 'Turn on the taps, and the pirates of the bath set sail and fight.' },
     attic: { rides: ['jet'], foe: 'Moths, and Count Brolly, the umbrella bat', about: 'A dark attic in a thunderstorm. Bring the light back: in the dark nothing hurts the Count.' },
-    workshop: { rides: ['jet'], foe: 'Screw drones and the Driller in his steel shell', about: 'A chain of machines: the battery wakes the crane, the crane helps the train, and the train wakes somebody else.' },
+    workshop: { rides: ['jet'], foe: 'Screw drones and the Driller in his steel shell', about: 'A chain of machines: the fuses bring the power back, the power charges a battery, the train takes it to the crane, and the crane gets at whoever hides on the bench.' },
     kitchen: { rides: ['jet'], foe: 'Flying pierogi, then the Mixer or the Toaster', about: 'Everything on the stove boils over at once. Clear the steam, save the soups and pull the plug.' },
     treehouse: { rides: ['jet'], foe: 'Ants, hornets and paper planes, then the Magpie', about: 'A fort in the branches to defend: ladder up, bell rung, and three stolen treasures to win back.' },
     classroom: { rides: ['jet'], foe: 'The clock, then the Globe or the Stapler', about: 'Two laps through the hoops before the bell. The faster you are, the weaker the boss.' },

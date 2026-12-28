@@ -109,7 +109,19 @@ export function crusher() {
             out.push(p(cyl(6, 6, 3, 20), CREAM, s * 17, 46, 52, { rx: Math.PI / 2 }), p(cushion(14, 3, 5, 1), DARK, s * 17, 53, 53, { rz: s * 0.4 })); // angry lamps
         }
         for (let i = 0; i < 6; i++) out.push(p(new THREE.ConeGeometry(3, 8, 4), CREAM, -12.5 + i * 5, 38, 54.5, { rx: Math.PI }));
-        for (let i = 0; i < 4; i++) out.push(p(ball(3.4, 10), YELLOW, -12 + i * 8, 77, 4)); // roof lamps
+        for (let i = 0; i < 4; i++) out.push(p(ball(3.4, 10), YELLOW, -12 + i * 8, 82, 4)); // roof lamps
+        // Armour, bolted on over the paint: whoever sees it knows that a shell will only ring on it
+        const IRON = 0x6d7680, EDGE = 0x8e98a3, rivet = (x, y, z) => out.push(p(ball(1.3, 8), 0xc3ccd4, x, y, z));
+        for (const s of [-1, 1]) {
+            for (const [z, l] of [[-30, 34], [6, 34], [38, 26]]) { out.push(p(cushion(3.4, 20, l, 1), IRON, s * 27.4, 41, z)); for (const y of [34, 48]) for (const e of [-1, 1]) rivet(s * 29.4, y, z + e * (l / 2 - 4)); } // three plates a side, with a gap between them
+            out.push(p(cushion(3.2, 18, 30, 1), IRON, s * 22.4, 64, 7, { rz: s * 0.12 }), p(cushion(3.6, 3.2, 20, 0.6), 0x0e1318, s * 23, 66, 8, { rz: s * 0.12 })); for (const z of [-5, 19]) for (const y of [58, 70]) rivet(s * (24.8 - (y - 58) * 0.1), y, z); // the cabin's side, a slit to see through
+            for (const z of [-CRUSHER.base, CRUSHER.base]) { out.push(p(cushion(20, 3.4, 40, 1.2), EDGE, s * 38, 45.5, z), p(cushion(20, 12, 3.4, 1), IRON, s * 38, 40, z + Math.sign(z) * 19.5, { rx: Math.sign(z) * -0.35 })); for (const e of [-14, 0, 14]) rivet(s * 38, 47.6, z + e); } // a lid over each wheel
+            for (const y of [57, 63]) out.push(p(cushion(17, 2.6, 2.6, 0.8), EDGE, s * 9, y, 23.4 - (y - 57) * 0.5, { rx: -0.5 })); // bars before the windscreen
+        }
+        out.push(p(cushion(42, 3.4, 27, 1), IRON, 0, 76, 3)); for (const x of [-17, 17]) for (const z of [-7, 13]) rivet(x, 78, z); // a plate on the roof
+        out.push(p(cushion(48, 3.4, 26, 1), IRON, 0, 53.4, 38, { rx: 0.06 })); for (const x of [-20, 0, 20]) rivet(x, 55.4, 46); // and on the bonnet
+        out.push(p(cushion(66, 17, 4.5, 1.4), IRON, 0, 24, 62, { rx: 0.22 }), p(cushion(66, 3, 5.4, 1), EDGE, 0, 33, 60.4)); // a ram in front, with teeth
+        for (let i = 0; i < 5; i++) out.push(p(new THREE.ConeGeometry(3.6, 13, 8), EDGE, -26 + i * 13, 24, 70, { rx: Math.PI / 2 }));
         return out;
     }, { roughness: 0.28, metalness: 0.3 }));
     const lamps = [-1, 1].map(s => { const m = new THREE.Mesh(new THREE.SphereGeometry(5.6, 14, 10).scale(1, 1, 0.4), new THREE.MeshBasicMaterial({ color: 0xfff1b0 })); m.position.set(s * 17, 46, 54); m.userData.noHit = true; body.add(m); return m; });

@@ -127,6 +127,8 @@ const TOY_GUN = {
     acid(t, k) { burst(t, 'bandpass', 620 * k, 1500 * k, 1.1, 0.26, 0.09); burst(t + 0.03, 'highpass', 3400 * k, 5200, 0.7, 0.05, 0.2); sweep(t + 0.05, 'sine', 210 * k, 520 * k, 0.05, 0.09, 0.07); return sweep(t + 0.1, 'sine', 260 * k, 700 * k, 0.045, 0.06, 0.13); },
     /** A crossbow: the string slaps, the stock knocks, the bolt is gone. */
     bolt(t, k) { sweep(t, 'triangle', 196 * k, 138 * k, 0.05, 0.2, 0.13); sweep(t + 0.004, 'sawtooth', 392 * k, 290 * k, 0.03, 0.045, 0.07); burst(t, 'bandpass', 1500 * k, 800, 2.4, 0.3, 0.035); return burst(t + 0.02, 'bandpass', 2600 * k, 5200, 2, 0.07, 0.12); },
+    /** A water cannon: a short hiss, for they follow one another closely. */
+    water(t, k) { burst(t, 'bandpass', 2300 * k, 1500 * k, 0.8, 0.075, 0.12); return burst(t, 'lowpass', 640 * k, 420, 0.9, 0.07, 0.1); },
     glass(t, k) { sweep(t, 'sine', 1320 * k, 880 * k, 0.07, 0.13, 0.1); return sweep(t + 0.028, 'triangle', 1980 * k, 990 * k, 0.07, 0.07, 0.1); },
 };
 export function _playToyGun(kind) { play(t => TOY_GUN[kind](t, fxRange(0.93, 1.07))); }

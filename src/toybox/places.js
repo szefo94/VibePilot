@@ -62,13 +62,14 @@ const room = {
     },
     sky: { fogDensity: 0.00012, horizon: 0x3a2a24, background: 0x3a2a24, light: { ambient: 0.34, hemi: [0xfff0dc, 0x8a6a50, 0.6], sun: [0xffe4bd, 0.9], sunDir: [0.62, 0.66, -0.25] } },
     starts: up([[0, 84, -615, 0], [-60, 330, 420, Math.PI], [250, 330, 200, -2.3]]),
+    caps: { soft: 330, last: 450 },
     stages: [
-        { from: [{ id: 'marbles', kind: 'collect', points: 30, target: 55, why: 'Fly along the trail of marbles and collect them. It will show you round the room.', spare: 4,
+        { from: [{ id: 'marbles', kind: 'collect', points: 30, target: 60, why: 'Fly along the trail of marbles and collect them. It will show you round the room.', spare: 4,
             at: up([[0, 78, -500], [0, 66, -410], [0, 62, -330], [0, 62, -250], [0, 70, -110], [0, 74, 40], [40, 120, 170], [150, 210, 310], [200, 290, 450],
                 [90, 330, 560], [-90, 330, 540], [-230, 280, 420], [-270, 230, 250], [-290, 225, -50], [-310, 195, -300], [-310, 185, -420], [-230, 200, -560], [-60, 240, -560]]) }, ALT.room.gate] },
         { extra: POOLS.room },
-        { kind: 'fight', points: 30, target: 80, why: 'The tin soldiers guard Jack-in-the-Box. Find them all over the room and shoot them down.', targets: { kind: 'soldier', at: up([[180, 218, 520, 3.1], [290, 218, 520, 3.4], [-385, 440, 390, 1.6], [350, 150, -40, -1.4], [-310, 316, -420, 0.8], [0, 142, -330, 0]]) } },
-        { from: [{ id: 'jack', kind: 'boss', points: 40, target: 95, why: 'Jack-in-the-Box is locked in, and three padlocks hold the lid. Shoot them off to open the box.', boss: { kind: 'jack', at: up([[230, 0, -330]])[0], wait: { at: up([[230, 0, -330]])[0], r: 82, h: 120 }, crank: up([[-200, 112, 560]])[0] } }, ALT.room.monkey] },
+        { kind: 'fight', points: 30, target: 87, why: 'The tin soldiers guard Jack-in-the-Box. Find them all over the room and shoot them down.', targets: { kind: 'soldier', at: up([[180, 218, 520, 3.1], [290, 218, 520, 3.4], [-385, 440, 390, 1.6], [350, 150, -40, -1.4], [-310, 316, -420, 0.8], [0, 142, -330, 0]]) } },
+        { from: [{ id: 'jack', kind: 'boss', points: 40, target: 103, why: 'Jack-in-the-Box is locked in, and three padlocks hold the lid. Shoot them off to open the box.', boss: { kind: 'jack', at: up([[230, 0, -330]])[0], wait: { at: up([[230, 0, -330]])[0], r: 82, h: 120 }, crank: up([[-200, 112, 560]])[0] } }, ALT.room.monkey] },
     ],
     toys: up([[-385, 210, 425], [215, 90, 560], [-310, 392, -440]]),
 };
@@ -125,8 +126,8 @@ const sandbox = {
     stages: [
         { extra: POOLS.sandbox },
         { kind: 'convoy', vehicle: 'tank', starts: up([[-60, 20, -440, 0], [540, 20, 225, -2.2], [-560, 20, 480, 2.3], [560, 20, -520, -0.8]]), points: 28, target: 60, why: 'The convoy is carrying off your seashells and the digger\'s fuel. Follow the trucks by tank and destroy them all.', tip: 'Destroy all the trucks. Shells do nothing to the steel one, so fire at it with the mortar: [missile].', targets: { kind: 'truck', count: 5, plated: [2], path: up([[-280, 0, -110], [0, 0, -190], [280, 0, -110], [290, 0, 160], [270, 0, 430], [0, 0, 440], [-270, 0, 430], [-280, 0, 160]]) } },
-        { kind: 'siege', vehicle: 'tank', starts: up([[0, 20, 40, Math.PI], [-60, 20, -400, 0], [60, 20, 540, Math.PI]]), points: 32, target: 90, why: 'The tin soldiers want to take the castle. Shoot them and build turrets. If they pull your flag down, you lose.' },
-        { from: [{ id: 'digger', kind: 'boss', points: 55, target: 125, why: 'The digger has broken through the castle wall, but it is running out of fuel. Fly up to it and shoot its tracks off.', boss: { kind: 'digger', tap: TAP_AT, path: ROAD, wait: { at: up([[-480, 0, -250]])[0], ry: 0.9, r: 60, h: 110, to: ROAD[0], turn: Math.atan2(ROAD[1][0] - ROAD[0][0], ROAD[1][2] - ROAD[0][2]) } } }, mole] },
+        { kind: 'siege', vehicle: 'tank', starts: up([[0, 20, 40, Math.PI], [-60, 20, -400, 0], [60, 20, 540, Math.PI]]), points: 32, target: 90, why: 'You are calling your plane from the castle, and the flagpole is the aerial. The tin soldiers want to pull it down. Shoot them and build turrets, until the plane is here.' },
+        { from: [{ id: 'digger', kind: 'boss', points: 55, target: 125, why: 'The digger wants its fuel back, and it has broken through the castle wall. You have your plane now: fly up to it and shoot its tracks off.', boss: { kind: 'digger', tap: TAP_AT, path: ROAD, wait: { at: up([[-480, 0, -250]])[0], ry: 0.9, r: 60, h: 110, to: ROAD[0], turn: Math.atan2(ROAD[1][0] - ROAD[0][0], ROAD[1][2] - ROAD[0][2]) } } }, mole] },
     ],
     toys: up([[-100, 60, 265], [430, 215, -330], [560, 40, 560]]),
 };

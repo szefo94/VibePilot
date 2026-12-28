@@ -9,6 +9,7 @@
  *   board(v)           get into `v`; null: back into the plane. The caller places the player afterwards (game/respawn.js)
  *   onBoard(fn)        fn(v or null) after every change
  *   sight(origin, dir) where the guns point from and to: both are written to (the plane: its middle and its nose; a beast, player/mount.js: where its head looks)
+ *   arms()             what its shots look and sound like, or the craft's
  *   velocity(out)      how the player moves, world units per 60 fps frame
  *   uses(action)       'fire' (every step while held), 'missile', 'bomb', 'flares', 'napalm' → true when the vehicle has seen to it
  *
@@ -32,6 +33,8 @@
  *   camera(dt, camera)          writes camera.position and turns it; else `chase`: { back, up, ahead, ease } behind the aim
  *   use(action) → true          the action is its own affair; false: the plane's weapon fires, from its sight
  *   ammo: { gun, missile, bomb, flare: { max, reload } }     of the plane's weapons it uses; reload in frames
+ *   arms: { shot, missile, thrown, sounds, hits }     what it fires, where that is not the jet's: as player/craft.js; shot.own: the rounds are
+ *                               drawn by the vehicle itself (effects/waterJet.js), not as streaks of light
  *   names: { gun, missile, bomb, flare }     on the ammunition display; a row without a name is hidden (default: all hidden)
  *   keys: [[actions or text, what], …]       rows of the key list (key L); an action is one of controls/schema.js
  *                                            in the vehicle's own order, the most important first; 'Mouse' counts as one, and the clicks
@@ -48,6 +51,7 @@
  */
 import { state } from '../state.js';
 import { wingTrailL, wingTrailR } from './wingTrails.js';
+import { craft } from './craft.js';
 import { mounted } from './flightMode.js';
 import { look } from './mountState.js';
 import { _planeMaterials, aimingLaser, plane } from './plane.js';
@@ -59,6 +63,8 @@ let now = null, jet = null, model = null;
 export const vehicle = () => now;
 export const onBoard = fn => { listeners.push(fn); };
 export const uses = action => !!now?.use?.(action);
+/** What sets its shots apart from the jet's: craft.js has the fields. Of the vehicle, else of the craft; null: as the jet's. */
+export const arms = () => (now ? now.arms ?? null : craft.now);
 /** Frames the weapon's reload takes: the vehicle's own number, else the plane's. */
 export const reloadOf = (weapon, frames) => now?.ammo?.[weapon]?.reload ?? frames;
 

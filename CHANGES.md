@@ -8,6 +8,13 @@
 - **The toy drum and the bookshelf no longer flicker:** two surfaces lay at the same height.
 - **What is shot down is there once.** Cups, tins and skittles fell while their wrecks blinked on beside them; so did jam jars, beavers, kegs, paper boats, Mr Pleco, Madame Lantern and Professor Glove (`clearWreck` in `src/entities/airUnits.js`; `npm run test:toybox-wreck`).
 
+- **Attic bedroom:** three stars are 20 seconds easier.
+- **The road rug:** where the music box stood there is room for the tank once it is shot (it used to leave a wall nobody could see), and the flattened box stays on the rug. The Crusher looks as hard as he is: riveted plates, steel lids on his wheels, a ram with teeth.
+- **The stream:** the boat's gun shoots a jet of water that breaks into drops (`src/effects/waterJet.js`), and instead of firework rockets it has a slingshot whose acorns find their target. A vehicle can give its weapons looks of their own with `arms` (`src/player/vehicle.js`).
+- **The tree house:** the ants rear up at the winch and bite, with jaws that open and shut. The Magpie's part is told: she hoards what shines, so she cannot look away from a torch, and it stays in her nest as a night lamp. When she is beaten the hatch swings open slowly.
+- **The farm sandbox:** the castle has a reason. Its flagpole is the aerial that calls your plane, a bar shows how far the call has got, and it stops while the soldiers pull at the flag. When it is through, the plane flies over the castle, the soldiers run, and then the wall falls and the boss is there.
+- **Grandpa's workshop has five tasks instead of three**, about seven minutes for a scripted pilot. New: carry three fuses to the fuse box, past the screw drones that sit on it; and clear the Driller's barricade with the crane, whose magnet follows the plane. The battery takes longer to charge and is attacked twice; the Driller has 60 to 70 percent more health.
+
 ### Toybox bosses leave time to answer
 - **The Sack (garbage truck) attacks less often.** Untied, he now rests 5 seconds instead of 2 between two breaths, and rests once before the first, so there is time to fetch a yellow cube and bring it to the front. He takes his breath a little longer before he draws. Tied up, he throws about every 3.5 seconds instead of 2, and the ring on the ground warns for 1.5 seconds. The time for the stars of this fight is 15 seconds longer.
 - **All other bosses that fired more often than about every 2.7 seconds are slower**, the fastest the most: what came every second now comes every 2 seconds. Damage, health, the shots in a volley and their speed are unchanged. One curve does it (`src/sim/bossPace.js`); the original numbers stay in the bosses' files for a later hard mode. The Islands' bosses are as they were.

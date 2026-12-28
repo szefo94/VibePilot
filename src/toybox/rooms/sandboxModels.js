@@ -8,8 +8,11 @@
  *                      cherry stones · 'freeze' a watering can · 'bomb' a catapult out of the spare spade
  *   scallop(c, m), drop(c, m)   the shell and the drop of water painted on a price tag
  *   stone(), clump()  what a carton spits, what the catapult throws · flag()   → { mesh, wave(t) }   the castle's flag, its hoist at the origin
+ *   relief()          the player's own jet as it comes to help, at the size of a real toy plane over the castle; its nose to +z
  * Nothing three.js is built when this module loads.
  */
+import { careerView } from '../../career/career.js';
+import { buildPaintedPlane } from '../../player/paint.js';
 import { cushion, tube } from '../../world/roomKit.js';
 import { ball, cyl, p, soldierModel } from '../models.js';
 import { TAU, smooth as smoothOf } from './spaceKit.js';
@@ -71,3 +74,5 @@ export function flag() {
     const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.8, emissive: 0x2a2a2a })); mesh.castShadow = true; mesh.userData.noHit = true;
     return { mesh, wave(t) { for (let i = 0; i < at.count; i++) { const x = at.getX(i); at.setZ(i, Math.sin(x * 0.11 - t * 0.12) * x * 0.09); } at.needsUpdate = true; } };
 }
+
+export function relief() { const { paint, decal } = careerView().cosmetics, g = buildPaintedPlane({ paint, decal }); g.scale.setScalar(11); g.traverse(o => { o.castShadow = o.isMesh; o.userData.noHit = true; }); return g; }

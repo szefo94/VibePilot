@@ -54,7 +54,7 @@ export const POOLS = {
     workshop: [
         task('spanners', 'tidy', 60, 'Put the spanners away', 'Grandpa\'s spanners lie all over the workshop. Pick them up one by one and take each to the top of the toolbox.', { thing: 'spanner', what: 'spanner', where: 'toolbox', items: up([[-60, 266, 40], [-560, 186, 330], [560, 196, -480]]), to: { at: up([[600, 505, -160]])[0], r: 46, slots: up([[668, 464, -200], [668, 464, -160], [668, 464, -120]]) } }),
         task('beetle', 'chase', 30, 'Run the tin beetle down', 'The tin beetle has been running since grandpa wound it up in 1962. Catch up with it and fly through the key on its back until it stops.', { what: 'beetle', path: up([[-500, 0, -340], [500, 0, -340], [540, 0, 330], [-460, 0, 390]]) }),
-        task('paint', 'knock', 40, 'Shoot down the paint tins', 'Tins of paint stand in the way on the workbench. Shoot them all down, starting with the bottom row.', { what: 'tin', stacks: stacks([[-300, 250, 530], [226, 250, 520, 2], [-600, 222, -460]]) }),
+        task('paint', 'knock', 45, 'Shoot down the paint tins', 'Tins of paint stand in the way on the workbench. Shoot them all down, starting with the bottom row.', { what: 'tin', stacks: stacks([[-340, 250, 530], [226, 250, 520, 2], [-200, 144, -460]]) }),
     ],
     kitchen: [
         task('mice', 'guard', 60, 'Guard the cake', 'Mice have smelt the cake and are coming to eat it. Shoot them before they get to it, the nearest first.', { what: 'mouse', name: 'Mouse', prize: 'cake', at: up([[0, 250, -110]])[0], from: up([[195, 250, -110], [-195, 250, -110], [0, 250, 85], [0, 250, -305]]), waves: [2, 3, 3] }),

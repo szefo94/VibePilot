@@ -60,7 +60,7 @@ export const CHAPTERS = Object.freeze({
     // --- II. Seven teeth ---------------------------------------------------------------------------------------------
     sandbox: {
         draw: ['digger'],
-        why: { convoy: 'The Crusher\'s last trucks are carrying off a tooth of the comb, and the digger\'s fuel. Follow them by tank and destroy them all.', siege: 'They followed us from the bedroom, and now they want the tooth back. If your flag comes down, it is lost. Shoot the tin soldiers, and build turrets for seashells.', digger: 'It has dug all night because it cannot stop. Now it has broken through the wall and taken the tooth. Fly up to it and shoot its tracks off.' },
+        why: { convoy: 'The Crusher\'s last trucks are carrying off a tooth of the comb, and the digger\'s fuel. Follow them by tank and destroy them all.', siege: 'The tooth is safe in the castle, but something big is digging out there, and a tank is no match for it. I am calling your plane over the flagpole. The tin soldiers want to cut us off: hold the castle until the plane is here.', digger: 'It has dug all night because it cannot stop. Now it has broken into the castle and taken the tooth. Good that your plane is here: fly up to it and shoot its tracks off.' },
         intro: [['teddy', 'calm', 'Grandpa\'s farm! We drove further than I thought. Under a door, everything is a little nearer than it is by car.'], ['teddy', 'worried', 'Stop those trucks. A comb without teeth cannot play.']],
         before: { digger: [['digger', 'angry', 'She said: bury it so deep that nobody finds it. How deep is that? I shall just keep going!']] },
         outro: [['digger', 'sad', 'Out of fuel. Oh. Is it always this quiet?'], ['teddy', 'glad', 'The first tooth: G! Listen, the lullaby has one note again. The comb had seven, and grandpa will know where to look.']],
@@ -74,7 +74,7 @@ export const CHAPTERS = Object.freeze({
         clues: { workshop: 'Grandpa\'s overalls are in the wash. Sawdust in the drum: it all goes back to where it came from' },
     },
     workshop: {
-        why: { charge: 'The drawing of the box is up on the crane, and the crane is dead. Shoot the big switch to charge its battery', convoy: 'The train brings the drawing round. All three points are set wrong: shoot each signal before it gets there', boss: 'That is not a bit in his chuck, it is a tooth of our comb. The battery at his foot is his weak spot. Shoot at it.' },
+        why: { fuses: 'Grandpa\'s drawing of the box hangs on the crane, and there is no power. Pick up the three fuses one by one, and take each to the fuse box beside the big switch', charge: 'The fuses are in, but the crane\'s battery is flat. Shoot the big switch to charge it, and shoot whatever comes for the leads', convoy: 'The train takes the battery to the crane. All three points are set wrong: shoot each signal before it gets there', hoist: 'The drawing says who has the second tooth: the Driller, behind his weights and his steel plate. The magnet follows you, so lift them off the bench and drop them into the blue barrel', boss: 'That is not a bit in his chuck, it is a tooth of our comb. The battery at his foot is his weak spot. Shoot at it.' },
         intro: [['grandpa', 'calm', '"Music box, for Helena. Spring, cylinder, comb of seven teeth, key. And the little dancer." That is my writing. Look after it.'], ['teddy', 'calm', 'He is on the road, and home on Christmas Eve. By then it has to play, pilot.']],
         before: { boss: [['driller', 'angry', 'Finest steel I ever held! Sings when it turns! And as long as it sings, I do not nod off!']] },
         outro: [['driller', 'sad', 'Pull the plug. Please. My ears are ringing.'], ['teddy', 'glad', 'Tooth two: D! And there is flour on the floor, with small round dots in it. The tips of one shoe. Always one.']],
@@ -133,10 +133,10 @@ export const CHAPTERS = Object.freeze({
         clues: { treehouse: 'A ladder leans on the old apple tree. Up there somebody has built a house' },
     },
     treehouse: {
-        why: { ladder: 'The ants smell the gingerbread on you. Pull the ladder up: three turns of the crank. Shoot the crank or fly through it.', waves: 'She is hiding behind her lodgers. Ring the bell: a shutter opens, and what is behind it comes in. Shoot down everything that flies in.', boss: 'Our tooth is in her nest, among everything else that shines. Shoot at her until she drops something, and take it to the shelf.' },
+        why: { ladder: 'The ants smell the gingerbread on you. Pull the ladder up: three turns of the crank. Shoot the crank or fly through it.', waves: 'She is hiding behind her lodgers. Ring the bell: a shutter opens, and what is behind it comes in. Shoot down everything that flies in.', boss: 'She is afraid of the dark, and what shines keeps her company: your torch, your alarm clock, our tooth. Shoot at her until she drops something, and take it to the shelf. If you shine the torch at her, she will stop and stare.' },
         intro: [['teddy', 'worried', 'There is her nest, up in the corner. Do not be cross with her. She collects bright things because she is afraid of the dark.']],
         before: { boss: [['magpie', 'angry', 'Mine! What shines is mine! I swapped with the lady too: a tooth for a feather, a tooth for a feather!']] },
-        outro: [['magpie', 'sad', 'Take it. The other one I dropped in the stream, in the storm. The beaver has it. He says it makes a splendid nail.'], ['teddy', 'glad', 'Tooth three: B! Now it nearly sounds like something. And down to the stream.']],
+        outro: [['magpie', 'sad', 'Take it. The other one I dropped in the stream, in the storm. The beaver has it. He says it makes a splendid nail.'], ['teddy', 'glad', 'Tooth three: B! We will leave her the torch. With a light on, she need not steal any more. And look, the hatch is opening: down to the stream.']],
         clues: { stream: 'We pulled the ladder up. But the hole the ladder came through is still there', garden: 'Somebody has left the telescope pointing at the garden. In the garden it is already night. How can that be?' },
     },
     garden: {

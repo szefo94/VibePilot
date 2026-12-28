@@ -46,7 +46,7 @@ The level is an estimate of how hard the place is for a child of about eight; it
 | 🎮 [Gamer's bedroom](#gamers-bedroom) | Jet | Easy | 3 |
 | 🛁 [Bathroom](#bathroom) | Jet | Medium | 3 |
 | 🦇 [Stormy attic](#stormy-attic) | Jet | Medium | 3 |
-| 🔧 [Grandpa's workshop](#grandpas-workshop) | Jet | Medium | 3 |
+| 🔧 [Grandpa's workshop](#grandpas-workshop) | Jet | Medium | 5 |
 | 🍲 [Grandma's kitchen](#grandmas-kitchen) | Jet | Medium | 3 |
 | 🍪 [Grandma's pastry board](#grandmas-pastry-board) | Road roller | Hard | 3 |
 | 🌳 [The tree house](#the-tree-house) | Jet | Medium | 3 |
@@ -111,7 +111,7 @@ By tank you hold a sand castle and build turrets round it, then you take the pla
 **You steer:** [Tank](controls.md#tank), [Jet](controls.md#jet-and-other-aircraft-in-the-toybox) · **Level:** Hard · **Against:** A wind-up convoy and tin soldiers, then the toy digger or the mole · **Opens with** `?toybox=sandbox`
 
 1. **Stop the wind-up convoy** *(tank)*. The convoy is carrying off your seashells and the digger's fuel. Follow the trucks by tank and destroy them all.
-2. **Hold the sand castle** *(tank)*. The tin soldiers want to take the castle. Shoot them and build turrets. If they pull your flag down, you lose.
+2. **Hold the sand castle** *(tank)*. The flagpole is the aerial that calls your plane. Shoot the tin soldiers and build turrets until the call has got through and the plane is there: they cut it off when they pull at your flag, and if it comes down, you lose.
 3. **Beat the digger** *(jet)*. The digger has broken through the castle wall, but it is running out of fuel. Fly up to it and shoot its tracks off.
 
 - *Extra task, drawn in some flights:* Fill the buckets from the air · Bowl the skittles over · Water the sunflowers
@@ -170,15 +170,17 @@ A dark attic in a thunderstorm. Bring the light back: in the dark nothing hurts 
 
 ### Grandpa's workshop
 
-A chain of machines: the battery wakes the crane, the crane helps the train, and the train wakes somebody else.
+A chain of machines: the fuses bring the power back, the power charges a battery, the train takes it to the crane, and the crane gets at whoever hides on the bench.
 
 **You steer:** [Jet](controls.md#jet-and-other-aircraft-in-the-toybox) · **Level:** Medium · **Against:** Screw drones and the Driller in his steel shell · **Opens with** `?toybox=workshop`
 
-1. **Charge the crane's battery**. The crane needs its battery, and the battery needs power. Shoot the big switch on the wall, and then guard the battery while it charges.
-2. **See the train home**. A train brings the battery to the crane, but all three points are set wrong. Shoot each red signal before the train gets there.
-3. **Stop the Driller**. The robot's shell is steel, and shots bounce off. The red battery at its foot is not: shoot it.
+1. **Put the fuses back**. The screw drones have unscrewed the three fuses. Carry them one by one to the fuse box beside the big switch; shoot the drones that sit on it.
+2. **Charge the crane's battery**. The crane needs its battery, and the battery needs power. Shoot the big switch on the wall, and then guard the battery while it charges.
+3. **See the train home**. A train brings the battery to the crane, but all three points are set wrong. Shoot each red signal before the train gets there.
+4. **Clear the Driller's barricade**. He hides behind two weights and a steel plate. The crane's magnet follows you: fly over each piece to lift it, and then over the blue barrel to drop it in.
+5. **Stop the Driller**. The robot's shell is steel, and shots bounce off. The red battery at its foot is not: shoot it.
 
-- *Extra task, drawn in some flights:* Put the spanners away · Run the tin beetle down · Shoot down the paint tins
+- *May take the place of the first stage:* Put the spanners away · Run the tin beetle down · Shoot down the paint tins
 
 ### Grandma's kitchen
 
@@ -211,7 +213,7 @@ A fort in the branches to defend: ladder up, bell rung, and three stolen treasur
 
 1. **Pull up the ladder**. The ants climb up the rope ladder. Wind it up: shoot the crank of the winch, or fly through it, three times.
 2. **Ring them in**. Ring the bell, and a shutter opens. Shoot down whatever flies in through it. There are three waves.
-3. **Rob the Magpie**. The magpie has stolen three of your treasures. Shoot at her until she drops one, and take it to the shelf: there it will help you.
+3. **Rob the Magpie**. The magpie is afraid of the dark, so she carries everything that shines off to her nest: three of your treasures, too. Shoot at her until she drops one, and take it to the shelf. There it will help you.
 
 - *Extra task, drawn in some flights:* Shoot down the tins · Catch the apples · Light the lanterns
 

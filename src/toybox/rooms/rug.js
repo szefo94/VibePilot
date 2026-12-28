@@ -37,7 +37,7 @@ const PLACE = {}; let current = null;
 const rugOf = run => {
     if (run.room.rug) return run.room.rug;
     const rug = run.room.rug = current = createRug(scene), remote = M.remoteModel(); remote.root.position.set(REMOTE.x, F, REMOTE.z); remote.root.rotation.y = REMOTE.yaw; scene.add(remote.root);
-    const box = M.musicBox(); box.root.position.copy(V([BOX.x, 0, BOX.z])); scene.add(box.root); rug.solids.add({ k: 'cyl', id: 'music', cx: BOX.x, cz: BOX.z, r: 38, y0: F, y1: F + 90, m: 2 });
+    const box = M.musicBox(); box.root.position.copy(V([BOX.x, 0, BOX.z])); scene.add(box.root); rug.music = rug.solids.add({ k: 'cyl', id: 'music', cx: BOX.x, cz: BOX.z, r: 38, y0: F, y1: F + 90, m: 2 });
     Object.assign(PLACE, { box, remote: Object.assign(remote, { press: 0 }) }); rug.tanks = [];
     return rug;
 };
@@ -87,6 +87,9 @@ function jumps(stage, { run }) {
 const TUNE = [[67, 1], [64, 1], [64, 1], [65, 1], [62, 1], [62, 1], [60, 0.5], [64, 0.5], [67, 2], [67, 1], [64, 1], [64, 1], [65, 1], [62, 1], [62, 1], [60, 0.5], [64, 0.5], [60, 2]];
 const tanksOf = (rug, list, hunt) => { const units = list.map(([kind, x, z], i) => spawnTank(rug, kind, { x, z }, { hunt, wait: 100 + i * 40 })); rug.tanks.push(...units); return units; };
 
+/** What is left of the music box is a crushed tin on the square: nothing to drive into any more. */
+function silence(rug) { rug.solids.remove(rug.music); PLACE.box.root.scale.set(1.15, 0.07, 1.15); invalidateShape(PLACE.box.root); }
+
 function town(stage, { run }) {
     const rug = rugOf(run), { box } = PLACE; rug.unlock(); rug.wound = true;
     let wait = 0, note = 0, late = false; const units = tanksOf(rug, [['scout', -160, 330], ['scout', 160, 330], ['brick', -160, 570], ['howitzer', 480, 570]]);
@@ -98,14 +101,14 @@ function town(stage, { run }) {
         if (weapon !== 'bullet') return n * 0.7; const v = struck(box.root); if (!v) return n;
         if (plated(v)) { clank(_v.copy(box.root.position).setY(F + 30)); return 0; } return n;
     } });
-    music.kind = 'box'; music.aimUp = 30; music.sealed = v => music.userData.decoy || plated(v); invalidateShape(box.root);
-    music.cheatDeath = () => { music.hp = 0.001; music.userData.decoy = true; music.resist = () => 0; music.think = () => {}; music.label.sprite.visible = false; rug.wound = false; createExplosion(_v.copy(box.root.position).setY(F + 40), 0.8); box.plates.visible = false; box.crank.visible = false; _playKillConfirm(); banner('The music has stopped', 'Nobody winds them up any more'); return true; };
+    music.kind = 'box'; music.aimUp = 30; music.sealed = plated; invalidateShape(box.root);
+    music.cheatDeath = () => { music.hp = 0; destroyAirUnit(music, { reward: false }); scene.add(box.root); rug.wound = false; silence(rug); createExplosion(_v.copy(box.root.position).setY(F + 40), 0.8); box.plates.visible = false; box.crank.visible = false; _playKillConfirm(); banner('The music has stopped', 'Nobody winds them up any more'); return true; };
     const playing = () => rug.wound;
     return {
         step() { if (!playing() && !late) { late = true; units.push(...tanksOf(rug, [['brick', 160, 570], ['scout', -480, 330], ['scout', 480, 90], ['howitzer', -480, 570]])); } },
         units: () => (playing() ? [music, ...awake(units)] : awake(units)), up: 20, fight: () => true, done: () => !playing() && late && units.every(u => u.hp <= 0), count: () => (playing() ? '♪' : `${units.filter(u => u.hp <= 0).length}/${units.length}`),
         goal: () => (playing() ? _v.copy(box.root.position).setY(F + 60) : nearest(awake(units))), note: () => (playing() ? (units.some(u => u.asleep) ? 'The music box is winding them up again! Stop it: shoot between its steel plates with [fire].' : 'All the tanks have stopped. Now stop the music box on the square: shoot between its steel plates.') : 'Their steel plate is only in front. Drive round them, bank a shell off a wall, or drop a mortar bomb on them with [missile].'),
-        end() { rug.wound = false; rid(units); clearDrops(); music.hp = 0; destroyAirUnit(music, { reward: false }); scene.add(box.root); box.root.visible = true; box.plates.visible = box.crank.visible = false; },
+        end() { rug.wound = false; rid(units); clearDrops(); if (music.hp > 0) { music.hp = 0; destroyAirUnit(music, { reward: false }); } scene.add(box.root); box.root.visible = true; box.plates.visible = box.crank.visible = false; silence(rug); },
     };
 }
 
