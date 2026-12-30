@@ -172,7 +172,7 @@ function kite({ at, knot }) {
     let t = 0, a = 0, wait = 110, dive = 0, diveIn = 420, loose = false, spin = 0; const target = new THREE.Vector3(), prev = new THREE.Vector3();
     const line = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(LINE * 3), 3)), new THREE.LineBasicMaterial({ color: 0xf6f1e4 })); line.frustumCulled = false; line.userData.noHit = true; scene.add(line);
     const tail = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(BOWS * 8 * 3), 3)), line.material); tail.frustumCulled = false; tail.userData.noHit = true; scene.add(tail);
-    const bows = Array.from({ length: BOWS }, (_, i) => { const g = new THREE.Group(); g.add(M.kiteBow(i)); g.scale.setScalar(1.35); g.position.copy(group.position); const one = makeUnit({ group: g, name: 'Bow', hp: BOW, color: '#6ab0ff', radius: 30, labelY: 22, think() {} }); return { unit: one, at: g.position, get alive() { return one.hp > 0; } }; });
+    const bows = Array.from({ length: BOWS }, (_, i) => { const g = new THREE.Group(); g.add(M.kiteBow(i)); g.scale.setScalar(1.35); g.position.copy(group.position); const one = makeUnit({ group: g, name: 'Bow', part: true, hp: BOW, color: '#6ab0ff', radius: 30, labelY: 22, think() {} }); return { unit: one, at: g.position, get alive() { return one.hp > 0; } }; });
     for (let i = 0; i < BOWS * 8 + 8; i++) trail.push(group.position.clone().add(new THREE.Vector3(0, -80 - i * 2, 0)));
     const heart = () => _w.copy(group.position).setY(group.position.y + 8);
     const fly = (dt, { pace, turn, dives, wide = 1 }) => {

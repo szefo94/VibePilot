@@ -30,12 +30,14 @@ import { losFrom } from '../sim/planeContact.js';
 import { SOLDIER, TRUCK, barb, clod, invaderModel, juggleBall, soldierModel, truckModel, wasp } from './models.js';
 
 export const BULLET = 10;
+/** On while a boss lies staggered (hardmode.js): nothing here fires. */
+export const hush = { on: false };
 const UP = new THREE.Vector3(0, 1, 0);
 const _to = new THREE.Vector3(), _dir = new THREE.Vector3(), _from = new THREE.Vector3(), _aim = new THREE.Vector3();
 
-export function makeUnit({ group, name, hp, color, xp = 60, think, resist = null, boss = false, radius = 24, level = '', labelY = 0 }) {
+export function makeUnit({ group, name, hp, color, xp = 60, think, resist = null, boss = false, radius = 24, level = '', labelY = 0, part = false }) {
     const au = {
-        id: THREE.MathUtils.generateUUID(), type: boss ? 'boss' : 'toy', isBoss: boss, group, hp, maxHp: hp, xpValue: xp, isHostile: true, collisionRadius: radius,
+        id: THREE.MathUtils.generateUUID(), type: boss ? 'boss' : 'toy', isBoss: boss, isPart: part, group, hp, maxHp: hp, xpValue: xp, isHostile: true, collisionRadius: radius,
         label: createUnitLabel(name, level, hp, hp), baseId: null, userData: { baseId: null }, blip: { color, shape: boss ? 'ace' : 'triangle', label: boss ? name : undefined },
         think, resist: (amount, weapon) => { const n = weapon === 'bullet' ? amount * BULLET : amount; return resist ? resist(n, weapon) : n; },
     };
@@ -73,6 +75,7 @@ function dress(b, kind, tint) {
 }
 /** One shot from `from` towards `at`, turned by up to `spread` radians and by `turn` about the vertical. */
 export function shoot(from, at, { speed = 0.8, damage = 8, spread = 0.03, turn = 0, rise = 0, toy = null, tint = 0 } = {}) {
+    if (hush.on) return;
     _dir.subVectors(at, from).normalize();
     _dir.x += (Math.random() - 0.5) * 2 * spread; _dir.y += (Math.random() - 0.5) * 2 * spread + rise; _dir.z += (Math.random() - 0.5) * 2 * spread;
     if (turn) _dir.applyAxisAngle(UP, turn);

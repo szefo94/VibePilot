@@ -42,5 +42,6 @@ import { STREAM } from './plStream.js';
 import { WATER } from './plWater.js';
 import { WHITEBELL } from './plWhitebell.js';
 import { GARAGE } from './plGarage.js';
+import { HARDMODE } from './plHardmode.js';
 
-export const PL = Object.freeze({ ...NAMES, ...STORY, ...TOYBOX, ...SPACE, ...TOYBOX_POOL, ...WATER, ...STREAM, ...CHRISTMAS, ...BELFRY, ...CAFE, ...FAIR, ...RUG, ...BARN, ...DESERT, ...FIELD, ...WHEAT, ...RAILWAY, ...SNOW, ...FOSSIL, ...CAMP, ...SCRAP, ...YARD, ...PASTRY, ...POND, ...BLOCKS, ...BIRTHDAY, ...SANDBOX, ...TOYSHOP, ...AQUARIUM, ...WHITEBELL, ...RAID, ...TALE, ...GAME, ...MENUS, ...BRIEF, ...GARAGE, ...FLIGHT, ...COPILOT, ...FEEDBACK, ...KEYS });
+export const PL = Object.freeze({ ...NAMES, ...STORY, ...TOYBOX, ...SPACE, ...TOYBOX_POOL, ...WATER, ...STREAM, ...CHRISTMAS, ...BELFRY, ...CAFE, ...FAIR, ...RUG, ...BARN, ...DESERT, ...FIELD, ...WHEAT, ...RAILWAY, ...SNOW, ...FOSSIL, ...CAMP, ...SCRAP, ...YARD, ...PASTRY, ...POND, ...BLOCKS, ...BIRTHDAY, ...SANDBOX, ...TOYSHOP, ...AQUARIUM, ...WHITEBELL, ...RAID, ...TALE, ...GAME, ...MENUS, ...BRIEF, ...GARAGE, ...FLIGHT, ...COPILOT, ...FEEDBACK, ...KEYS, ...HARDMODE });

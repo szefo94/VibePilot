@@ -162,7 +162,7 @@ export function spawnDuck(bath) {
         resist: amount => { if (open()) { belly.add(amount); return 0; } glance(_v.copy(group.position).setY(group.position.y + 70), [1, 0.85, 0.3], 7); if (quack <= 0) { quack = 0.5; } return 0; } }); // rubber
     const guns = GUNS.map(([x, y, z, a], i) => {
         const g = new THREE.Group(), barrel = M.duckBarrel(); g.add(M.duckTurret(), barrel); g.rotation.order = 'YXZ';
-        return { g, barrel, x, y, z, a, wait: 120 + i * 45, unit: makeUnit({ group: g, name: 'Gun turret', hp: GUN_HP, color: '#ff5a5a', labelY: 48, radius: 24, think() {}, resist: amount => (rise < 1 ? 0 : amount) }) };
+        return { g, barrel, x, y, z, a, wait: 120 + i * 45, unit: makeUnit({ group: g, name: 'Gun turret', part: true, hp: GUN_HP, color: '#ff5a5a', labelY: 48, radius: 24, think() {}, resist: amount => (rise < 1 ? 0 : amount) }) };
     });
     const valve = new THREE.Group(); valve.add(M.duckValve()); valve.scale.setScalar(1.35);
     const belly = shaken([{ at: valve.position, get alive() { return unit.hp > 0; }, get unit() { return unit; } }], 0.5); // a shot at her belly beside the valve does half
