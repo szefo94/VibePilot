@@ -152,6 +152,21 @@ With **Boss fights: Hardmode** in the start menu, the giants of the Plot also fi
 - Nothing gives cover from their blows.
 - A crash does not give a giant back anything he has lost.
 - A giant escapes after 8 minutes instead of 5.
+- A giant has up to four times its usual strength, so the fight lasts longer. The number shown on the bar is the real one.
+- Each giant also does two things with its island. The first comes in the first phase, the second in the second phase, then they take turns, one after every two combos. The kinds are explained in the [Toybox](toybox.md#what-he-does-with-the-room).
+
+| Giant | First | Second |
+|---|---|---|
+| GORGAZON | Jets: geysers from the sea | Sweep: a beam in a circle |
+| KRAKOTH | Floor: a tidal wave, climb | Pull: a whirlpool |
+| MAGMAROK | Jets: rock from the hills | Helpers: boulders that roll back |
+| TITAN-9 | Feed: plugs over the buildings | Sweep: its searchlight |
+| SPECIMEN 47 | Pull: its tractor beam | Feed: plugs over the buildings |
+| STAHLMOND ZOMBOT | Helpers: scrap from the buildings | Jets: burning oil |
+| VYRMATHRAX | Pull: it draws in air | Floor: smoke over the burning island, climb |
+| LEVIATHAN | Pull: the sea turns | Floor: the sea rises, climb |
+| PYRRHAX | Floor: the sky burns, dive | Jets: pillars of fire |
+| THE HYDRA | Jets: venom from the ground | Helpers: its young |
 
 ## Pilot and hangar
 

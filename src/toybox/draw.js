@@ -24,7 +24,7 @@
 import { DUELS } from './duels.js';
 import { LAST_CALL, SOFT_CAP } from './score.js';
 
-const AGAIN = 1 / 3, HARD_TIME = 1.6, foe = o => o.boss ?? o.captain;
+const AGAIN = 1 / 3, HARD_TIME = 2.6, foe = o => o.boss ?? o.captain;
 const optionsOf = entry => entry.from ?? entry.extra ?? [entry];
 export const everyStage = map => map.stages.flatMap(optionsOf);
 

@@ -35,9 +35,9 @@ export const hush = { on: false };
 const UP = new THREE.Vector3(0, 1, 0);
 const _to = new THREE.Vector3(), _dir = new THREE.Vector3(), _from = new THREE.Vector3(), _aim = new THREE.Vector3();
 
-export function makeUnit({ group, name, hp, color, xp = 60, think, resist = null, boss = false, radius = 24, level = '', labelY = 0 }) {
+export function makeUnit({ group, name, hp, color, xp = 60, think, resist = null, boss = false, radius = 24, level = '', labelY = 0, part = false }) {
     const au = {
-        id: THREE.MathUtils.generateUUID(), type: boss ? 'boss' : 'toy', isBoss: boss, group, hp, maxHp: hp, xpValue: xp, isHostile: true, collisionRadius: radius,
+        id: THREE.MathUtils.generateUUID(), type: boss ? 'boss' : 'toy', isBoss: boss, isPart: part, group, hp, maxHp: hp, xpValue: xp, isHostile: true, collisionRadius: radius,
         label: createUnitLabel(name, level, hp, hp), baseId: null, userData: { baseId: null }, blip: { color, shape: boss ? 'ace' : 'triangle', label: boss ? name : undefined },
         think, resist: (amount, weapon) => { const n = weapon === 'bullet' ? amount * BULLET : amount; return resist ? resist(n, weapon) : n; },
     };

@@ -5,9 +5,12 @@
  *       step     once per simulation step, whether he may strike now or not
  *       blow     goes on every unit of his as `unit.blow` (combat/hits.js): counts the hit and gives back what it does
  *       tempo    how fast he goes on with everything else; busy: a combo is on, or he is open
- *       status   { state, poise, cracks, call, tone } for ui/bossHud.js
+ *       status   { state, poise, cracks, call, tone, task, count, tough } for ui/bossHud.js; task: what he is doing with the place
+ *       feat     what he is doing with the place now (feats.js), or null
  *   host: { at(out)  where his blows come from      phase()  the phase of the fight, 0 …      script  a text of combos for each phase (sim/duel.js); the last goes on
  *           velocity(out)  the player's, per frame  flat()   does the player drive on the ground?     range, size   how far he strikes, how large (1: a room)
+ *           tough    how many times his HP he has: every hit is divided by it, and the HUD shows it multiplied
+ *           feats    the two things he does with the place, and what they need: shelter, free, box, heal (feats.js)   fights()  can he be hurt in this phase?   harm  how hard they hit (1)
  *           clear(from, to)  nothing solid between  alive()  is there somebody to strike at?  ready()  may he begin?    hurt(damage, from) }
  *
  * What the blows look like is the same for all of them, so that what was learnt from one helps with the next:
@@ -23,7 +26,9 @@ import { GLOW, SPARK, emit, sparkle } from '../effects/particles.js';
 import { addShake } from '../effects/shake.js';
 import { plane } from '../player/plane.js';
 import { state } from '../state.js';
-import { DUEL, ballHits, bandHits, createPoise, factor, lanceHits, lockFor, needs, reach, script } from '../sim/duel.js';
+import { glowing, shapeOf } from './duelShapes.js';
+import { createFeat } from './feats.js';
+import { DUEL, ballHits, bandHits, createPoise, factor, FEATS, featAt, lanceHits, lockFor, needs, reach, script } from '../sim/duel.js';
 
 const TONE = { lance: 0xff7a2a, fan: 0xff7a2a, marks: 0xc06aff, wave: 0x4ab4ff, nova: 0xffc93a }, WHITE = 0xffffff;
 const HURT = { lance: 30, fan: 28, marks: 26, wave: 26, nova: 36 };
@@ -35,23 +40,15 @@ const CALLS = {
 const GROUND_WAVE = 'THROUGH THE GAP';
 const UP = new THREE.Vector3(0, 1, 0), _v = new THREE.Vector3(), _w = new THREE.Vector3(), _from = new THREE.Vector3();
 
-let shapes = null;
-/** One of each shape, made with the first duel: a material draws from the seeded map stream (core/offSeed.js). */
-const shapeOf = kind => (shapes ??= {
-    rod: new THREE.CylinderGeometry(1, 1, 1, 12, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5), // from its origin along +z
-    ball: new THREE.IcosahedronGeometry(1, 3), disc: new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), hoop: new THREE.RingGeometry(0.93, 1, 48).rotateX(-Math.PI / 2),
-})[kind];
-function glowing(geometry, color, opacity) {
-    const m = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
-    m.userData.noHit = true; m.frustumCulled = false; m.renderOrder = 4; scene.add(m); return m;
-}
+const AIMED = Object.freeze([{ kind: 'lance', late: false }]); // what he strikes with while he can be lured
 
 export function createDuel(host) {
     const poise = createPoise(), combos = host.script.map(script), size = host.size ?? 1, target = new THREE.Vector3(), speed = new THREE.Vector3();
-    let mode = 'rest', clock = DUEL.first, turn = 0, seen = 0, combo = null, nth = 0, now = null, top = 0.45;
+    let mode = 'rest', clock = DUEL.first, turn = 0, seen = 0, combo = null, nth = 0, now = null, top = 0.45, since = 0, begun = 0, feat = null;
+    const tough = host.tough ?? 1, feats = host.feats ?? [];
     const me = {
         get state() { return mode; }, get busy() { return mode !== 'rest'; }, get blowNow() { return now; },
-        get tempo() { return DUEL.tempo[mode]; }, poise,
+        get tempo() { return DUEL.tempo[mode]; }, poise, tough, get feat() { return feat; },
         /** `echo`: the armour passes a hit on to a part, which was counted before. `shooter`: somebody else's */
         blow(amount, weapon, { echo = false, shooter = null } = {}) {
             if (echo) return amount;
@@ -59,30 +56,45 @@ export function createDuel(host) {
                 const down = weapon === 'bullet' || weapon === 'napalm' ? poise.quick() : poise.heavy(now?.stage === 'lock');
                 if (down) stagger();
             }
-            return amount * factor(mode);
+            return amount * factor(mode) * (feat?.fed && mode !== 'stagger' ? FEATS.feed.leaves : 1) / tough;
         },
-        status: () => ({ state: mode, poise: poise.left, cracks: poise.cracks, call: call(), tone: mode === 'stagger' || mode === 'winded' ? 'open' : now ? now.stage === 'lock' ? 'now' : now.kind : '' }),
+        status: () => ({ tough, task: feat?.say ?? '', count: feat?.count ?? '', state: mode, poise: poise.left, cracks: poise.cracks, call: call(), tone: mode === 'stagger' || mode === 'winded' ? 'open' : now ? now.stage === 'lock' ? 'now' : now.kind : '' }),
         /** The player has gone down: he collects himself. */
-        rest() { drop(); poise.whole(); to('rest', DUEL.first); },
-        stop() { drop(); mode = 'rest'; },
+        rest() { drop(); leave(); poise.whole(); to('rest', DUEL.first); },
+        stop() { drop(); leave(); mode = 'rest'; },
         step(dt) {
             poise.step(dt);
             top = Math.max(0.35, Math.min(1.5, Math.max(top * (1 - 0.0004 * dt), host.velocity(_v).length())));
-            const p = host.phase(); if (p !== seen) { seen = p; turn = 0; drop(); if (mode !== 'stagger') to('rest', 130); } // (a new phase, a new script)
-            if (!host.alive()) { if (now) { drop(); to('rest', DUEL.first); } return; }
+            const p = host.phase(); if (p !== seen) { seen = p; turn = since = begun = 0; drop(); leave(); if (mode !== 'stagger') to('rest', 130); } // (a new phase, a new script)
+            if (!host.alive()) { if (now || feat) { drop(); leave(); to('rest', DUEL.first); } return; }
+            if (feat && mode !== 'stagger') { const f = feat; f.step(dt); if (feat !== f) return; if (f.over) { leave(); if (f.alone) { to('winded', f.won ? FEATS.winded : DUEL.winded); return; } } if (f.alone) return; }
             if (mode === 'blow') { step(dt); return; }
             if ((clock -= dt) > 0) return;
             if (mode !== 'rest') { if (mode === 'stagger') { poise.whole(); playBossRoar(); } to('rest', restOf()); return; }
             if (!host.ready() || host.at(_from).distanceTo(plane.position) > host.range) { clock = 20; return; }
-            const list = combos[Math.min(seen, combos.length - 1)]; combo = list[turn++ % list.length]; nth = 0; mode = 'blow'; next();
+            if (!feat && begin()) return;
+            const list = combos[Math.min(seen, combos.length - 1)]; combo = feat?.lances ? AIMED : list[turn++ % list.length]; since++; nth = 0; mode = 'blow'; next();
         },
     };
     const restOf = () => DUEL.rest[Math.min(seen, DUEL.rest.length - 1)], to = (m, frames) => { mode = m; clock = frames; };
     const call = () => (mode === 'stagger' ? 'STAGGERED — FIRE!' : mode === 'winded' ? 'OUT OF BREATH — FIRE!' : now ? now.stage === 'lock' && now.kind === 'wave' && now.gap !== null ? GROUND_WAVE : CALLS[now.kind][now.stage === 'lock' ? 1 : 0]
         : poise.cracks > 0.85 ? 'The guard is cracked: now a heavy hit with [missile] or [bomb]' : '');
     function drop() { now?.end(); now = null; }
+    function leave() { feat?.end(); feat = null; }
+    /** One of his two feats; where that cannot be done, the other. → does it take all of him? */
+    function begin(which = since < FEATS.after ? null : featAt(seen, begun)) {
+        if (which === null || !feats.length || !(host.fights?.() ?? true)) return false;
+        since = 0; begun++;
+        for (const i of [which, 1 - which]) if (feats[i] && (feat = createFeat(host.resolve?.(feats[i]) ?? feats[i], on))) break;
+        if (feat?.alone) mode = 'feat'; return !!feat?.alone;
+    }
+    const on = { at: host.at, size, range: host.range, top: () => top, velocity: host.velocity, flat: host.flat, shelter: host.shelter ?? ((a, b) => !host.clear(a, b)), free: host.free ?? (() => true), box: host.box, heal: n => { host.heal?.(n); poise.whole(); },
+        stagger: () => stagger(), shake: n => { if (poise.lose(n)) stagger(); },
+        hit(damage, from) { if (!damage) { hit(null, from, 1); return; } if (damage > 20) { poise.struck(); addShake(0.3); } host.hurt(Math.ceil(damage * (host.harm ?? 1)), from.clone()); } };
+    /** (for tests) */
+    me.begin = which => { drop(); leave(); to('rest', 30); begin(which); return feat; };
     function stagger() {
-        drop(); poise.left = 0; to('stagger', DUEL.stagger); playGlass(1); addShake(0.5); host.at(_from);
+        drop(); leave(); poise.left = 0; to('stagger', DUEL.stagger); playGlass(1); addShake(0.5); host.at(_from);
         for (let i = 0; i < 40; i++) { _v.randomDirection().multiplyScalar(90 * size); emit(SPARK, _from.x, _from.y, _from.z, { vx: _v.x, vy: _v.y, vz: _v.z, g: 60, life: 1.1, s0: 4 * size, s1: 1, color: [1, 0.9, 0.55], glow: 1 }); }
     }
     function next() { const { kind, late } = combo[nth++]; now = MAKE[kind](late); }
@@ -124,6 +136,7 @@ export function createDuel(host) {
             if (!struck && k >= 1) {
                 struck = it.t; open = host.clear(at, plane.position); playBeamHum(0.3, 1); addShake(0.12);
                 for (const m of rods) m.material.color.setHex(TONE[kind]);
+                feat?.struck?.(at, dirs[0], len); if (now !== it) return;
                 hit(open && dirs.some(d => lanceHits(at, d, len, r, plane.position)) ? kind : null, at, open ? 1 : 0);
             }
             if (struck && it.t - struck > 16) it.over = true;

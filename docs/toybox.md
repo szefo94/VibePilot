@@ -633,13 +633,78 @@ What your hits do to him depends on what he is doing:
 
 In a phase that is work and not a fight, such as carrying a key, there is no poise bar and he does not slow down.
 
+### His strength
+
+In Hardmode a boss has up to four times his usual strength, so the fight lasts two to four times as long. The number shown on his bar is the real one.
+
+### What he does with the room
+
+Every boss also does two things with the place he is in. You meet the first in the first phase and the second in the second phase. Then they take turns, one after every two combos. The line under his health bar says what is happening and what to do.
+
+| Kind | What happens | How to get out of it | From the game |
+|---|---|---|---|
+| Cover | A blast fills the whole room | Get behind something solid. Green rings show where | The cymbal monkey: hide behind the bunk bed or the desk |
+| Sweep | Two beams turn about a thing in the room, at your height | Fly over or under them, or keep something solid in between | Jack-in-the-Box: the ceiling lamp swings round |
+| Pull | Everything is drawn to one point | Fly away from it | The robot vacuum sucks in everything |
+| Floor | The place fills up from the floor, or from the ceiling down | Get above it, or below it | Hot steam fills the bathroom |
+| Wires | Fences of light stretch between things in the room | Do not touch them | The Globe stretches meridians across the classroom |
+| Jets | Columns burst from things in the room, those nearest to you | Keep away from the marked spots | Flames shoot up from the pots on the Toaster's stove |
+| Feed | Things in the room give him strength, and hardly anything hurts him | Shoot each one, or fly through it, before the time is up. Then he staggers. If you are too slow, he gets some health back | The Driller draws power from the charger, the saw and the radio |
+| Helpers | Little ones come out of the furniture and make for him | Shoot them before they reach him, or they mend him | Sparrows bring shiny things to the Magpie |
+| Lure | His next blows are single lances | Stand so that a marked thing is in the line of the lance. He brings it down on himself | The vice jams the Driller's bit |
+
+After a cover, a sweep or a pull he is out of breath. He does nothing else while one of these is on. The other kinds go on beside his combos.
+
+| Boss | First | Second |
+|---|---|---|
+| Jack-in-the-Box | Lure: the block gate | Sweep: the ceiling lamp |
+| Cymbal monkey | Cover: bunk bed or desk | Helpers: wind-up mice |
+| Toy digger | Jets: sand from the castle towers | Lure: the tin bucket |
+| Mole | Floor: sand up to the castle walls | Helpers: little moles |
+| Wasp queen | Helpers: nurse wasps with jelly | Wires: threads of honey |
+| Dragon kite | Lure: the swing | Pull: wind into the merry-go-round |
+| Robot vacuum | Pull: he sucks everything in | Floor: a cloud of dust |
+| Racing drone | Wires: laser racing gates | Feed: PC, amplifier and console |
+| Rubber duck | Jets: hot water from taps and shower | Floor: hot steam |
+| Count Brolly | Cover: lightning, chimney or wardrobe | Helpers: moths |
+| The Driller | Feed: charger, saw and radio | Lure: the vice |
+| The Mixer | Cover: cloud of flour, fridge or under the table | Floor: steam from the pots |
+| The Toaster | Lure: kettle or tap | Jets: flames from the pots |
+| The Magpie | Helpers: sparrows | Cover: storm of leaves, the trunk |
+| The Globe | Pull: its own gravity | Wires: meridians |
+| The Stapler | Feed: books, cabinet and satchel | Cover: all his staples, cabinet or desk |
+| Mister Grabski | Lure: a shop lamp | Helpers: coins |
+| Mr Pleco | Jets: bubbles from caves and chest | Pull: the filter intake |
+| Titan 3000 | Feed: television, lamp and speaker | Cover: a burst, sofa or bookcase |
+| Mother Saucer | Sweep: her searchlight | Feed: the garden lanterns |
+| Professor Nova | Sweep: the projector beams | Pull: the Sun as a black hole |
+| The Crusher | Cover: shock wave, houses or books | Jets: the rug burns at the crossings |
+| The Nutcracker | Lure: fire station or hotel | Helpers: nuts from the houses |
+| The Bison | Cover: burning chaff, granary or oak | Jets: burning stubble |
+| The Fennec | Cover: wall of sand, a rock | Helpers: scarabs with water |
+| The Barista | Feed: the sugar bowls | Jets: boiling coffee |
+| The Wobbler | Lure: jetty or rowing boat | Helpers: little fish |
+| Madame Lantern | Cover: her lamp flashes, a pillar | Pull: current to her mouth |
+| Professor Glove | Wires: threads between pillars | Lure: wreck or swan |
+| Master Beaver | Helpers: young beavers with sticks | Jets: water between the stones |
+| General Nut | Helpers: nuts from the presents | Cover: a salute, tree, clock or armchair |
+| The dancer | Feed: the candles | Sweep: the chandelier |
+| The Devil's Wheel | Jets: fireworks on the stall roofs | Sweep: two beams across the fair |
+| Her Punctuality, the cuckoo | Cover: the great bell, angel or organ | Wires: shafts of sunlight |
+| The First King | Feed: the beacons | Cover: his sword, a tower, ruin or mill |
+| Frostislav | Helpers: snowballs | Cover: blizzard, keep or tower |
+| Baron Nightcap | Feed: dreams from the camp towers | Pull: his pillow |
+| The Rocking Khan | Lure: totem or drum tower | Jets: burning drums |
+| Cinderbelly | Jets: embers from the drum towers | Pull: air drawn to his door |
+| Archimoth | Feed: the glowing mushrooms | Cover: wing dust, World Tree or a root |
+
 ### What a crash costs
 
 A crash costs the same 4 points as elsewhere. It also gives the boss back the health he lost in this phase. His parts that are still there are whole again, and so is his poise. Parts you have shot off stay off.
 
 ### Records
 
-Hardmode keeps a record of its own for every place. Stars won in Hardmode also count for the normal record. The boss's small attacks come a little quicker, and the target time for his fight is 1.6 times longer.
+Hardmode keeps a record of its own for every place. Stars won in Hardmode also count for the normal record. The boss's small attacks come a little quicker, and the target time for his fight is 2.6 times longer.
 
 ### Adding a duel for a new boss
 
@@ -649,6 +714,7 @@ Add a line to `DUELS` in [`src/toybox/duels.js`](../src/toybox/duels.js), under 
 - `script` has one text for each phase. The last text goes on if there are more phases.
 - `L` is a lance, `F` a fan, `M` marks, `W` a wave and `N` a nova. A `~` after a letter makes him wait longer before he strikes. A `|` separates combos.
 - Give him at least three texts, and a script that no other boss has. `node tests/duel.mjs` checks this.
+- Give him two feats in `FEATS_OF` in [`src/toybox/duelPlaces.js`](../src/toybox/duelPlaces.js). Its header explains the fields.
 
 A boss without a line has no hardmode.
 

@@ -7,10 +7,11 @@
  * who stands still strikes far (L, W), who dives strikes where the player is going (M), who is large bursts when somebody comes near (N).
  * The first phase shows his blows one or two at a time, the last strings them together, with one held back to catch whoever dodges too soon.
  *
+ * works: he is never shot at (the Devil's Wheel is taken apart with a hook), and does things with his room all the same.
  * Bosses without an entry have no hardmode: the machine missions, where nobody shoots, and the cat, who is not to be hurt.
  * Pure data: tests/duel.mjs.
  */
-const d = (up, script, size = 1) => Object.freeze({ up, size, script: Object.freeze(script) });
+const d = (up, script, size = 1, works = false) => Object.freeze({ up, size, works, script: Object.freeze(script) });
 
 export const DUELS = Object.freeze({
     // The attic bedroom, the sandbox, the playground, the gamer's bedroom
@@ -51,7 +52,7 @@ export const DUELS = Object.freeze({
     // By helicopter, and in the tower
     general: d(120, ['L | F', 'W | L L~', 'F L~ | W N | L L L~']),
     dancer: d(40, ['W | L~', 'W L | M', 'W W~ | F L~ | M']),
-    wheel: d(0, ['F | W~', 'F L | M', 'W F~ | L L L~']),
+    wheel: d(0, ['F | W~', 'F L | M', 'W F~ | L L L~'], 1, true),
     cuckoo: d(0, ['L | L', 'L~ L | W', 'W L~ | F | L L L L~']),
     // High fantasy
     king: d(90, ['L~ | W', 'W | L L~', 'N~ | W W | F L~', 'L W~ | F N | L L L~'], 1.25),

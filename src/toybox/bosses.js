@@ -279,7 +279,7 @@ function queen({ at }, map) {
     const guards = Array.from({ length: GUARDS }, (_, i) => {
         const guard = wasp({ body: 0xd8413a, stripe: 0x241c14 }), spot = guard.root.position;
         guard.root.scale.setScalar(1.45);
-        const one = makeUnit({ group: guard.root, name: 'Royal guard', hp: GUARD, color: '#ff5a3a', labelY: 20, radius: 30, think() {} });
+        const one = makeUnit({ group: guard.root, name: 'Royal guard', hp: GUARD, color: '#ff5a3a', labelY: 20, radius: 30, part: true, think() {} });
         return { unit: one, at: spot, get alive() { return one.hp > 0; }, place() {
             if (one.hp <= 0) return;
             const b = t * 0.022 + i / GUARDS * Math.PI * 2; guard.flap(t + i * 9);

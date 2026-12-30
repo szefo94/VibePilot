@@ -1,6 +1,6 @@
 // Hardmode in a browser (src/game/hardmode.js, src/combat/duel.js): the choice in the menu, the blows against a pilot who dodges and one who
 // does not, every Toybox boss with a duel armed in his own room, his guard broken, and the giants of the islands.
-//   BROWSER_PATH=… node tests/hardmode-browser.mjs [--only=menu,blows,bosses,giants] [--places=room,whitebell] [--part=1/3] [--shots=DIR]
+//   BROWSER_PATH=… node tests/hardmode-browser.mjs [--only=menu,blows,bosses,feats,islands,giants] [--places=room,whitebell] [--part=1/3] [--shots=DIR]
 // The page's own loop is on hold: the simulation is stepped, so a run is the same on every machine.
 import { spawn } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -8,6 +8,11 @@ import { chromium } from 'playwright-core';
 import { PLACES } from '../src/toybox/catalog.js';
 import { canBeHard } from '../src/game/hardmode.js';
 import { DUELS } from '../src/toybox/duels.js';
+import { flyFair } from './helpers/fairPilot.mjs';
+import { flyHeli } from './helpers/heliPilot.mjs';
+import { sailStream } from './helpers/streamPilot.mjs';
+import { driveMission } from './helpers/toyboxDriver.mjs';
+import { flyMission } from './helpers/toyboxPilot.mjs';
 
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1], only = arg('only')?.split(','), places = arg('places')?.split(','), shots = arg('shots');
 const PORT = Number(process.env.TEST_PORT ?? 8841), BASE = `http://localhost:${PORT}/index.html`;
@@ -31,6 +36,7 @@ async function open(query, saved = { bossMode: 'hard' }, flying = true) {
         window.__release = () => { window.__hold = false; waiting.splice(0).forEach(f => raf(f)); };
         if (blind) for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) WebGL2RenderingContext.prototype[k] = () => {}; // (nobody looks: a large map takes many seconds a frame in software)
     }, [saved, flying]);
+    await page.addInitScript(`window.__tryFeats = ${tryFeats}`);
     await page.goto(`${BASE}?${query}`);
     if (flying) await until(page, async () => (location.search.includes('toybox=') ? !!(await import('/src/toybox/index.js'))._toyboxDebug.stage() : (await import('/src/entities/registry.js')).groundUnits.length > 20));
     if (flying) await page.evaluate(() => { window.__hold = true; });
@@ -104,11 +110,24 @@ async function blows() {
     await page.context().close();
 }
 
+/** `each` for every boss of every place that has a duel; two pages at a time. */
+async function everyBoss(each, whole = false) {
+    const met = new Set();
+    const queue = PLACES.map(p => p.id).filter(id => canBeHard(id) && (!places || places.includes(id))), few = arg('part')?.split('/').map(Number); // --part=1/3
+    const mine = few ? queue.filter((_, i) => i % few[1] === few[0] - 1) : queue;
+    await Promise.all(Array.from({ length: 2 }, async () => { while (mine.length) {
+        const place = mine.shift(); let page = await open(`toybox=${place}&seed=5&autostart`);
+        const { drawn, jobs } = await page.evaluate(async () => { const { _toyboxDebug: T } = await import('/src/toybox/index.js'), { everyStage } = await import('/src/toybox/draw.js'), foe = s => s.boss ?? s.captain; return { drawn: T.list.filter(foe).map(s => foe(s).kind), jobs: everyStage(T.map).filter(foe).map(s => ({ id: s.id ?? null, needs: s.needs ?? null, kind: foe(s).kind })) }; });
+        jobs.sort((a, b) => drawn.includes(b.kind) - drawn.includes(a.kind));
+        for (const j of jobs) { met.add(j.kind); if (!DUELS[j.kind]) { check(`${j.kind} (${place}): the only one without a duel is the cat`, j.kind === 'cat'); continue; } await each({ place, ...j }, page).catch(e => check(`${j.kind} (${place})`, false, e.message.slice(0, 200))); page = undefined; }
+    } }));
+    if (whole && !few && !places) check('no duel is without its boss', Object.keys(DUELS).every(k => met.has(k)), Object.keys(DUELS).filter(k => !met.has(k)));
+}
+
 /** Every boss in his own room: armed, sees the player from somewhere, strikes; gun and missile bring him down on his knees; a crash gives him back his phase. */
 async function bosses() {
     const machines = PLACES.filter(p => !canBeHard(p.id)).map(({ id }) => { const dir = new URL('../src/toybox/rooms/', import.meta.url), text = readdirSync(dir).filter(f => f.startsWith(id)).map(f => readFileSync(new URL(f, dir), 'utf8')).join(); return [id, text.match(/boss: \{ kind: '(\w+)'/)?.[1]]; });
     check('the bosses of the machine missions have no duel', machines.length === 12 && machines.every(([, kind]) => kind && !DUELS[kind]), machines);
-    const met = new Set();
     const one = async ({ place, id, needs, kind }, page) => {
         page ??= await open(`toybox=${place}&seed=5&autostart&draw=${[needs, id].filter(Boolean).join() || 'classic'}`);
         const r = await page.evaluate(async kind => {
@@ -135,15 +154,75 @@ async function bosses() {
         check(`${kind} (${place}): he strikes from where he can be seen, and gun and missile break his guard`, r.armed && r.blows.length >= 1 && r.hurt > 0 && r.fell !== null && r.open === 'open', r);
         if (process.argv.includes('--verbose')) console.log(performance.now() | 0, kind, JSON.stringify(r));
     };
-    const queue = PLACES.map(p => p.id).filter(id => canBeHard(id) && (!places || places.includes(id))), few = arg('part')?.split('/').map(Number); // --part=1/3
-    const mine = few ? queue.filter((_, i) => i % few[1] === few[0] - 1) : queue;
-    await Promise.all(Array.from({ length: 2 }, async () => { while (mine.length) {
-        const place = mine.shift(); let page = await open(`toybox=${place}&seed=5&autostart`);
-        const { drawn, jobs } = await page.evaluate(async () => { const { _toyboxDebug: T } = await import('/src/toybox/index.js'), { everyStage } = await import('/src/toybox/draw.js'), foe = s => s.boss ?? s.captain; return { drawn: T.list.filter(foe).map(s => foe(s).kind), jobs: everyStage(T.map).filter(foe).map(s => ({ id: s.id ?? null, needs: s.needs ?? null, kind: foe(s).kind })) }; });
-        jobs.sort((a, b) => drawn.includes(b.kind) - drawn.includes(a.kind));
-        for (const j of jobs) { met.add(j.kind); if (!DUELS[j.kind]) { check(`${j.kind} (${place}): the only one without a duel is the cat`, j.kind === 'cat'); continue; } await one({ place, ...j }, page).catch(e => check(`${j.kind} (${place})`, false, e.message.slice(0, 200))); page = undefined; }
-    } }));
-    if (!few && !places) check('no duel is without its boss', Object.keys(DUELS).every(k => met.has(k)), Object.keys(DUELS).filter(k => !met.has(k)));
+    await everyBoss(one, true);
+}
+
+/** Both things each boss does with his room: they can be done there, they hurt whoever does nothing about them, and there is a way out. */
+async function feats() {
+    await everyBoss(async ({ place, id, needs, kind }, page) => {
+        page ??= await open(`toybox=${place}&seed=5&autostart&draw=${[needs, id].filter(Boolean).join() || 'classic'}`);
+        const r = await page.evaluate(async kind => {
+            const { _toyboxDebug: T } = await import('/src/toybox/index.js'), { clear, duelNow } = await import('/src/toybox/hardmode.js'), { simulate } = await import('/src/game/simulation.js'), { state } = await import('/src/state.js');
+            for (let i = 0; i < 30; i++) simulate(1);
+            const at = () => T.list.findIndex(s => (s.boss ?? s.captain)?.kind === kind);
+            for (let i = 0; i < 12 && T.run.task < at(); i++) { T.skip(); for (let k = 0; k < 20; k++) simulate(1); }
+            for (let i = 0; i < 1500 && !duelNow(); i++) { state.planeHP = state.maxHP; simulate(1); }
+            for (let i = 0; i < 400; i++) { state.planeHP = state.maxHP; simulate(1); }
+            const duel = duelNow(), { solidWorld } = await import('/src/world/solidWorld.js'), { DUELS } = await import('/src/toybox/duels.js'), { FEATS_OF } = await import('/src/toybox/duelPlaces.js'); if (!duel) return { armed: false };
+            return { armed: true, two: await window.__tryFeats({ duel, mouth: o => { const g = T.boss().unit.group.position; return o.copy(g).setY(g.y + DUELS[kind].up); }, free: (p, r) => solidWorld().solids.hit(p.x, p.y, p.z, r, 0) === 0, box: solidWorld().arena.room, kinds: FEATS_OF[kind].map(f => f.kind), open: clear, range: 600 * DUELS[kind].size }) };
+        }, kind).catch(e => ({ error: e.message.slice(0, 300) }));
+        await page.context().close();
+        for (const [i, f] of (r.two ?? [{}]).entries()) check(`${kind} (${place}): ${f.kind ?? 'feat'} ${i + 1} hurts who does nothing, and can be got out of`, f.ok, { ...f, error: r.error });
+        if (process.argv.includes('--verbose')) console.log(kind, JSON.stringify(r));
+    });
+}
+/** Runs in the page: each feat against somebody who stands where it hurts, and against somebody who knows the way out. */
+const tryFeats = async ({ duel, mouth, free, box, kinds, open = () => true, range = 1e9 }) => {
+    const { simulate } = await import('/src/game/simulation.js'), { state } = await import('/src/state.js'), { plane } = await import('/src/player/plane.js'), { vehicle } = await import('/src/player/vehicle.js'), { airUnits } = await import('/src/entities/registry.js'), { respawnPlayer } = await import('/src/game/respawn.js');
+    const V = THREE.Vector3, m = new V(), out = [], flat = vehicle()?.sticks === 'drive', inBox = p => p.x > box.min[0] + 20 && p.x < box.max[0] - 20 && p.z > box.min[2] + 20 && p.z < box.max[2] - 20 && p.y > box.min[1] + 10 && p.y < box.max[1] - 10;
+    const ground = plane.position.y, put = p => { state._graceTimer = 0; state._playerDown = false; state.isGameOver = false; state.speed = 0; vehicle()?.velocity?.set(0, 0, 0); if (flat && plane.position.distanceTo(p) > 3) respawnPlayer(p.clone(), new THREE.Quaternion()); plane.position.copy(p); state._graceTimer = 0; };
+    /** Free places round `c`. */
+    const about = (c, far) => { const list = []; for (let i = 0; i < 240; i++) { const w = i * 2.4, r = far * (0.6 + 0.4 * (i % 7) / 6), p = new V(c.x + Math.sin(w) * r, flat ? ground : Math.max(c.y, box.min[1] + 130) + (i % 5 - 2) * 45, c.z + Math.cos(w) * r); if (inBox(p) && free(p, flat ? 6 : 14)) list.push(p); } return list; };
+    for (const [i, kind] of kinds.entries()) {
+        const r = { kind }; out.push(r);
+        const start = [260, 420, 600].flatMap(far => about(mouth(m), far)).find(p => { if (!open(m.clone(), p)) return false; put(p); simulate(1); const well = !state._playerDown && !state.isGameOver; state._playerDown = state.isGameOver = false; return well; }); if (!start) { r.why = 'nowhere to stand'; r.mouth = mouth(m).toArray(); continue; } put(start); simulate(1);
+        const begin = () => { for (const u of [...airUnits]) if (u.helper) u.hp = 0; put(start); simulate(1); return duel.begin(i); };
+        const watch = (feat, where, n = 1500) => { let hurt = 0, t = 0; for (; t < n && duel.feat === feat; t++) { put(where(t) ?? start); state.planeHP = state.maxHP; const blow = duel.blowNow; duel.step(1); if (!blow && state.planeHP < state.maxHP) hurt++; } state.planeHP = state.maxHP; return { hurt, won: feat.won, state: duel.state, t }; };
+        let feat = begin(); if (!feat || feat.kind !== kind) { r.why = 'did not begin'; r.got = feat?.kind; continue; }
+        const at = feat.spec.at, spots = feat.spots; r.at = at.length; r.say = !!feat.say;
+        if (kind === 'cover') { const a = watch(feat, () => start), f2 = begin(), b = watch(f2, () => f2.spots?.[0]); r.ok = a.hurt > 0 && !b.hurt && f2.won; Object.assign(r, { a, b, spots: spots.length }); }
+        else if (kind === 'floor') { const y = feat.spec.y, a = watch(feat, () => new V(start.x, feat.spec.down ? y + 25 : y - 25, start.z)), f2 = begin(), b = watch(f2, () => new V(start.x, f2.spec.down ? y - 25 : y + 25, start.z)); r.ok = a.hurt > 1 && !b.hurt && y > box.min[1] + 60 && y < box.max[1] - 60; Object.assign(r, { a, b }); }
+        else if (kind === 'jets') { const a = watch(feat, () => at[0].clone().setY(flat ? ground : at[0].y + 40)), f2 = begin(), away = about(mouth(m), 300).find(p => f2.spec.at.every(q => Math.hypot(p.x - q.x, p.z - q.z) > 90)), b = watch(f2, () => away); r.ok = a.hurt > 0 && !!away && !b.hurt; Object.assign(r, { a, b }); }
+        else if (kind === 'wires') { const mid = at[0].clone().add(at[1]).multiplyScalar(0.5), a = watch(feat, () => mid), f2 = begin(), b = watch(f2, () => mid.clone().setY(mid.y + 90)); r.ok = a.hurt > 0 && !b.hurt; Object.assign(r, { a, b }); }
+        else if (kind === 'sweep') { const a = watch(feat, () => start), f2 = begin(), b = watch(f2, t => new V(start.x, start.y + 34 * Math.sin(t / 26), start.z)); r.ok = a.hurt > 0 && b.hurt <= 2; Object.assign(r, { a, b }); }
+        else if (kind === 'pull') { let p = null; const near = about(at[0] ?? mouth(m), 150)[0] ?? start, f1 = feat; let n = 0, hurt = 0; put(near); for (; n < 900 && duel.feat === f1; n++) { state._graceTimer = 0; state.speed = 0; state.planeHP = state.maxHP; p = plane.position.clone(); duel.step(1); if (state.planeHP < state.maxHP) hurt++; } const f2 = begin(), b = watch(f2, () => start); r.ok = (hurt > 0 || p.distanceTo(at[0] ?? mouth(m)) < near.distanceTo(at[0] ?? m) - 20) && !b.hurt && f2.won; Object.assign(r, { hurt, n, b }); }
+        else if (kind === 'feed') { const open = at.every(q => about(q, 170).some(p => p.distanceTo(q) > 60 && [0.25, 0.5, 0.75].every(k => free(p.clone().lerp(q, k), 2)))), fed = duel.blow(1, 'bullet', { echo: false }); let k = 0; const a = watch(feat, t => (t % 30 < 15 ? start : at[Math.floor(t / 30) % at.length]), 400); const f2 = begin(), b = watch(f2, () => start, 3200); r.ok = open && fed < 0.2 && a.won && a.state === 'stagger' && !f2.won; Object.assign(r, { open, fed, a, b, k }); if (flat || !a.won) r.note = 'flown through'; }
+        else if (kind === 'helpers') { const run = (f, kill) => { let t = 0; for (; t < 2600 && duel.feat === f; t++) { put(start); state.planeHP = state.maxHP; simulate(1); if (kill) for (const u of airUnits) if (u.helper && t % 40 === 0) { u.hp = 0; u.group.visible = false; } } return { t, won: f.won }; }; const a = run(feat, true), f2 = begin(), b = run(f2, false); r.ok = a.won && !f2.won && b.t < 2600; Object.assign(r, { a, b }); }
+        else if (kind === 'lure') { const stand = q => { mouth(m); const d = q.clone().sub(m); for (const k of [1.35, 1.6, 2, 0.6, 0.8, 2.6]) for (const dy of [0, 15, -15, 30, -30]) { const p = m.clone().addScaledVector(d, k); p.y += dy; if (flat) p.y = ground; if (inBox(p) && p.distanceTo(m) < range && free(p, flat ? 6 : 12)) return p; } return null; }; const where = () => at.map(stand).find(Boolean); r.can = !!where(); const a = watch(feat, () => where()); r.ok = r.can && a.won && a.state === 'stagger'; Object.assign(r, { a }); }
+    }
+    return out;
+};
+
+/** The same for the giants: each on the island he comes up from. */
+async function islands() {
+    const page = await open('seed=4242&autostart', { bossMode: 'hard', freakyMode: true });
+    const out = await page.evaluate(async () => {
+        const B = await import('/src/entities/bosses.js'), { ISLAND_FEATS } = await import('/src/entities/bossDuels.js'), { simulate } = await import('/src/game/simulation.js'), { state } = await import('/src/state.js'), { plane } = await import('/src/player/plane.js'), { airUnits } = await import('/src/entities/registry.js'), { setRules } = await import('/src/game/rules.js'), { heightAt } = await import('/src/world/terrain.js');
+        setRules({ ace: false, interceptors: false, roamingFighters: false }); const all = {};
+        const safe = () => { state.isGameOver = state._playerDown = false; state.planeHP = state.maxHP; state.speed = 0.01; };
+        for (const kind of Object.keys(ISLAND_FEATS)) {
+            let u = null; for (let k = 0; k < 8 && !u; k++) { safe(); plane.position.set((k % 3 - 1) * 1500, 140, (k % 2 - 0.5) * 2400); u = B.spawnBoss(kind); } if (!u) { all[kind] = [{ note: 'no spot on this map' }]; continue; }
+            for (let k = 0; k < 400; k++) { safe(); plane.position.set(u.group.position.x + 500, 140, u.group.position.z); simulate(1); }
+            const ground = (x, z) => Math.max(heightAt(x, z), -49.5); const hidden = (a, b) => { for (let i = 1; i < 30; i++) { const k = i / 30; if (ground(a.x + (b.x - a.x) * k, a.z + (b.z - a.z) * k) > a.y + (b.y - a.y) * k) return true; } return false; };
+            const mouth = o => (u.boss.model.emitters?.[0] ?? u.boss.model.emitter).getWorldPosition(o);
+            try { all[kind] = await window.__tryFeats({ duel: u.boss.duel, mouth, free: (p, r) => p.y - r > ground(p.x, p.z) && p.y < 147, box: { min: [-1900, -50, -1900], max: [1900, 150, 1900] }, kinds: ISLAND_FEATS[kind].map(f => f.kind), open: (a, b) => !hidden(a, b) }); } catch (e) { all[kind] = [{ note: e.message }]; }
+            u.boss.phases._debugFinish?.(); u.hp = 0; const i = airUnits.indexOf(u); if (i >= 0) airUnits.splice(i, 1); u.group.removeFromParent(); for (let k = 0; k < 150; k++) { safe(); simulate(1); }
+        }
+        return all;
+    });
+    for (const [kind, two] of Object.entries(out)) for (const [i, f] of two.entries()) if (f.note === 'no spot on this map') console.log(`     ${kind}: ${f.note}`); else check(`${kind}: ${f.kind} ${i + 1} hurts who does nothing, and can be got out of`, f.ok, f);
+    if (process.argv.includes('--verbose')) console.log(JSON.stringify(out));
+    await page.context().close();
 }
 
 /** The giants of the Plot: each strikes, is broken by gun and missile, and is a normal one without the mode. */
@@ -172,7 +251,26 @@ async function giants() {
     await page.context().close();
 }
 
-const PARTS = { menu, blows, bosses, giants };
+/** Not a test: how long a scripted pilot takes for each boss, normal and hard. It cannot be shot down, dodges nothing and does nothing about the feats. --only=bench */
+async function bench() {
+    const PILOTS = { christmas: flyHeli, fair: flyFair, rug: driveMission, barn: driveMission, desert: driveMission, stream: sailStream }, rows = [];
+    const queue = PLACES.map(p => p.id).filter(id => canBeHard(id) && (!places || places.includes(id))).flatMap(place => ['normal', 'hard'].map(mode => ({ place, mode })));
+    await Promise.all(Array.from({ length: 4 }, async () => { while (queue.length) {
+        const { place, mode } = queue.shift(), page = await open(`toybox=${place}&seed=5&autostart&draw=classic`, { bossMode: mode });
+        const r = await page.evaluate(async () => {
+            const { _toyboxDebug: T } = await import('/src/toybox/index.js'), { simulate } = await import('/src/game/simulation.js'), { state } = await import('/src/state.js'), { onHook } = await import('/src/game/hooks.js'), { bossStatus } = await import('/src/entities/bosses.js');
+            const is = s => s.boss ?? s.captain; for (let i = 0; i < 30; i++) simulate(1); for (let i = 0; i < 12 && !is(T.list[T.run.task]); i++) { T.skip(); for (let k = 0; k < 20; k++) simulate(1); }
+            const { airUnits } = await import('/src/entities/registry.js'); let left = []; onHook('playerDown', () => { for (const [u, hp] of left) if (u.hp > 0) u.hp = hp; }); // (its own crashes do not count: hardmode gives him back his phase)
+            window.__lost = 0; onHook('step', () => { left = airUnits.filter(u => u.isBoss || u.isPart).map(u => [u, u.hp]); if (state.planeHP < 5000) state.planeHP = state.maxHP = 1e4; window.__lost += Math.max(0, 1e4 - state.planeHP); state.planeHP = state.maxHP = 1e4; if (!window.__hp && bossStatus()) window.__hp = bossStatus().maxHp; }); return { kind: is(T.list[T.run.task]).kind, t: T.run.t, task: T.run.task };
+        });
+        const f = await page.evaluate(PILOTS[place] ?? flyMission, { limit: 420, skill: 0.7, only: r.task, more: ['barn', 'desert'].includes(place) ? `/tests/helpers/${place}Plans.js` : undefined }).catch(e => ({ error: e.message.slice(0, 90) }));
+        const { hp, lost, t } = await page.evaluate(async () => ({ hp: window.__hp, lost: window.__lost, t: (await import('/src/toybox/index.js'))._toyboxDebug.run.t }));
+        rows.push({ place, mode, kind: r.kind, seconds: Math.round(t - r.t), done: f.done, hp, lost: Math.round(lost), crashes: f.crashes, error: f.error }); console.log(JSON.stringify(rows.at(-1))); await page.context().close();
+    } }));
+}
+
+const PARTS = { menu, blows, bosses, feats, islands, giants };
+if (only?.includes('bench')) await bench();
 for (const [name, run] of Object.entries(PARTS)) if (!only || only.includes(name)) await run().catch(e => check(name, false, e.message.slice(0, 300)));
 check('no errors on any page', !errors.length, errors.slice(0, 5));
 await browser.close(); console.log(failures ? `\n${failures} failure(s)` : '\nAll good'); process.exit(failures ? 1 : 0);

@@ -13,16 +13,33 @@
  *   reach(v, frames)               how far aside somebody at that speed gets in that time, turning into it
  *   lockFor(v), needs(r)           frames a lance stands locked for a player of that speed; how far aside is out of it
  *   lanceHits, bandHits, ballHits  is p in it?
+ *   featAt(phase, nth)             which of his two feats of the place (combat/feats.js) is the nth of this phase: 0 or 1
  * Times in frames at 60 fps, angles in radians, distances in world units.
  */
 export const DUEL = Object.freeze({
     first: 150, rest: [140, 115, 90], gap: 20, winded: 130, stagger: 260,
     hold: 0.5, open: 1.5, down: 2.2,               // × damage: on his guard, out of breath, staggered
-    tempo: { rest: 1, blow: 0.7, winded: 0.4, stagger: 0.06 }, // how fast he goes on with everything else
+    tempo: { rest: 1, blow: 0.7, feat: 0.35, winded: 0.4, stagger: 0.06 }, // how fast he goes on with everything else
     parry: 0.55,                                   // cracks a parry needs
     body: 5,                                       // the player, as a ball
 });
 export const POISE = Object.freeze({ fill: 150, pause: 66, single: 0.22, worn: 0.05, heavy: 0.1, along: 0.42, dodge: 0.07, struck: 0.15, calm: 420, back: 1 / 1500, heals: 240, fades: 1 / 400 });
+
+/** The feats of the place (combat/feats.js): how long each takes, how large and how hard it is. */
+export const FEATS = Object.freeze({
+    after: 2, again: 60, winded: 190,              // combos between two of them; frames between two hits of the same fire; how long he is out of breath after one that took all of him
+    cover: { warn: [230, 480], slack: 110, damage: 46, spots: 3 },
+    sweep: { warn: 90, turn: 520, turns: 1.4, r: 8, follow: 0.22, damage: 28 },
+    pull: { warn: 80, long: 420, force: 0.5, reach: 900, r: 62, damage: 34 },
+    floor: { warn: 150, long: 420, every: 45, damage: 9 },
+    wires: { warn: 110, long: 960, r: 6, apart: 46, damage: 22 },
+    jets: { warn: 78, long: 48, every: 165, volleys: 5, r: 36, damage: 24 },
+    feed: { long: [1500, 3000], slack: 700, leaves: 0.25, heals: 0.06, r: 38 },
+    helpers: { n: 4, every: 55, hp: 40, speed: 0.42, heals: 0.04, shakes: 0.42 },
+    lure: { tries: 4, long: 1500, r: 44 },
+});
+/** His first feat is learnt in the first phase, the second in the next one; after that they take turns. */
+export const featAt = (phase, nth) => (phase === 0 ? 0 : (nth + 1) % 2);
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 

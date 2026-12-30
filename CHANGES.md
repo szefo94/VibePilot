@@ -7,6 +7,8 @@
 - **Every blow is announced:** a lance, a fan, marks, a wave or a nova, each with its colour and its answer. It follows you, flashes, stands still, and then strikes.
 - **Poise:** quick shots crack his guard and a heavy hit breaks along the cracks. A staggered boss stands open and takes 220% damage. A heavy hit on good cracks while a blow stands still is a parry.
 - **Where:** the bosses of the Toybox, except in the 12 machine missions and the cat on Christmas Eve, and the giants of the Plot.
+- **Longer fights with more in them:** in Hardmode a boss has up to four times his usual strength, and the number on his bar is the real one.
+- **The place takes part:** each Toybox boss does two things with his room, and each giant two things with its island, of nine kinds (cover, sweep, pull, floor, wires, jets, feed, helpers, lure). The first is learnt in the first phase, the second in the next, then they take turns.
 - **Records of its own** for every Toybox place. A crash gives a Toybox boss back what he lost in the phase.
 - Rules in `src/sim/duel.js`, the fight in `src/combat/duel.js`, the scripts in `src/toybox/duels.js` and `src/entities/bossDuels.js`. Tests: `node tests/duel.mjs`, `npm run test:hardmode`.
 

@@ -298,7 +298,7 @@ export function updateBoss(au, dt) {
     } else if (b.phase === 'fight') {
         move(au, dt);
         if (!b.enraged && au.hp < au.maxHp / 2) { b.enraged = true; runHooks('bossEvent', 'enrage', au); }
-        if (!b.noEscape && b.frames > BOSS.life * (b.duel ? 1.6 : 1)) { b.duel?.stop(); b.phase = 'leave'; b.leaveAt = b.frames; clearAttack(b); runHooks('bossEvent', 'leaving', au); }
+        if (!b.noEscape && b.frames > BOSS.life * (b.duel ? 3 : 1)) { b.duel?.stop(); b.phase = 'leave'; b.leaveAt = b.frames; clearAttack(b); runHooks('bossEvent', 'leaving', au); }
         else attack(au, dt);
     } else { // leave: sink back / fly off, then vanish (an escape)
         g.position.y += (def.flies ? 1.2 : -0.5) * dt;

@@ -1,11 +1,12 @@
 // The rules of a hardmode boss fight as numbers (src/sim/duel.js), the scripts of all bosses and the records, without a browser.
 //   node tests/duel.mjs       (part of npm run test:sim)
-import { DUEL, POISE, ballHits, bandHits, createPoise, factor, lanceHits, lockFor, needs, reach, script } from '../src/sim/duel.js';
+import { DUEL, FEATS, POISE, ballHits, bandHits, createPoise, factor, featAt, lanceHits, lockFor, needs, reach, script } from '../src/sim/duel.js';
+import { FEATS_OF, TOUGH } from '../src/toybox/duelPlaces.js';
 import { DUELS } from '../src/toybox/duels.js';
 import { drawStages } from '../src/toybox/draw.js';
 import { HARD_PACE, PACE, between, setPace } from '../src/sim/bossPace.js';
 const kept = {}; globalThis.localStorage = { getItem: k => kept[k] ?? null, setItem(k, v) { kept[k] = String(v); }, removeItem(k) { delete kept[k]; } };
-const { PLACES, bestOf, resultId, saveResult, totalStars } = await import('../src/toybox/catalog.js');
+const { PLACES, bestOf, resultId, saveResult, totalStars } = await import('../src/toybox/catalog.js'), { MAPS } = await import('../src/toybox/places.js');
 
 let failures = 0; const check = (name, pass, detail) => { if (!pass) failures++; console.log(`${pass ? 'PASS' : 'FAIL'} ${name}${pass || detail === undefined ? '' : ` ${JSON.stringify(detail)}`}`); };
 /** So many frames of a rotation: `every` frames a quick shot (0: none), at `heavies` a missile. → the frame he staggered at, or null */
@@ -41,10 +42,23 @@ check('every script can be read, one for each of three phases or more', !odd.len
 check('no two bosses strike alike', new Set(Object.values(DUELS).map(p => p.script.join('/'))).size === Object.keys(DUELS).length);
 check('nobody holds a blow back in his very first combo, except those who are known for it', Object.values(DUELS).filter(p => p.script[0].split('|')[0].includes('~')).length < 10);
 
+// --- What he does with his room ---
+const places = Object.fromEntries(await Promise.all(PLACES.map(async p => [p.id, MAPS[p.id] ?? Object.values(await import(new URL(`../src/toybox/rooms/${p.id}Map.js`, import.meta.url)).catch(() => ({}))).find(v => v?.arena)])));
+const lost = [], seenKinds = new Set();
+for (const map of Object.values(places)) for (const s of map?.stages.flatMap(e => e.from ?? e.extra ?? [e]) ?? []) {
+    const kind = (s.boss ?? s.captain)?.kind, ids = map.arena.solids.map(q => q.id ?? ''); if (!FEATS_OF[kind]) continue; seenKinds.add(kind);
+    for (const q of FEATS_OF[kind]) { for (const id of [...(q.at ?? []), ...(q.behind ?? [])]) if (typeof id === 'string' && !ids.includes(id)) lost.push(`${kind}: ${id}`); for (const by of [q.near, q.nearBehind]) if (by && ids.filter(id => id.startsWith(by[0])).length < by[1]) lost.push(`${kind}: ${by[0]} × ${by[1]}`); }
+}
+check('every thing a boss uses stands in his room', !lost.length && seenKinds.size === Object.keys(FEATS_OF).length, { lost, missing: Object.keys(FEATS_OF).filter(k => !seenKinds.has(k)) });
+check('every boss with a duel does two different things with his room, and says what to do', Object.keys(DUELS).every(k => FEATS_OF[k]?.length === 2 && FEATS_OF[k][0].kind !== FEATS_OF[k][1].kind && FEATS_OF[k].every(q => FEATS[q.kind] && q.say)));
+check('no two bosses say the same', new Set(Object.values(FEATS_OF).flat().map(q => q.say)).size === 2 * Object.keys(FEATS_OF).length);
+check('a boss is stronger than usual, but not without end', Object.entries(TOUGH).every(([k, n]) => DUELS[k] && n > 1 && n <= 4));
+check('his first feat is learnt first, his second next, then they take turns', featAt(0, 0) === 0 && featAt(0, 1) === 0 && featAt(1, 0) === 1 && featAt(1, 1) === 0 && featAt(2, 0) === 1);
+
 // --- The draw, the pace and the records ---
 const map = { stages: [{ kind: 'task', points: 50, target: 60 }, { from: [{ id: 'cat', kind: 'boss', boss: { kind: 'cat' }, points: 50, target: 100 }, { id: 'jack', kind: 'boss', boss: { kind: 'jack' }, points: 50, target: 100 }] }] };
 const boss = o => drawStages(map, ['a', 'b'], o)[1];
-check('hardmode draws a boss with a duel, and gives the fight more time', Array.from({ length: 30 }, () => boss({ hard: true })).every(s => s.id === 'jack' && s.target === 160) && boss({ want: 'classic' }).target === 100 && boss({ hard: true, want: ['cat'] }).id === 'cat');
+check('hardmode draws a boss with a duel, and gives the fight more time', Array.from({ length: 30 }, () => boss({ hard: true })).every(s => s.id === 'jack' && s.target === 260) && boss({ want: 'classic' }).target === 100 && boss({ hard: true, want: ['cat'] }).id === 'cat');
 setPace(HARD_PACE); const quick = between(60); setPace(PACE);
 check('his small attacks come a little quicker in hardmode', quick < between(60) && quick >= 80);
 const place = PLACES[0], hard = resultId(place, 0, true);

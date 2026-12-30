@@ -75,10 +75,10 @@ import { figureOf } from './bosses.js';
 import { standBy } from './waiting.js';
 
 const PARAMS = new URLSearchParams(location.search), PLACE = placeOf(PARAMS.get('toybox'));
+flight.hard = hardMode() && canBeHard(PLACE.id); // settled for this page: the draw, the times and the record hang on it, and the rooms' own files ask
 const ROOM = ROOMS[PLACE.id] ? (await ROOMS[PLACE.id]()).default : { map: MAPS[PLACE.id] }, MAP = ROOM.map;
 /** ?from=<base>: a mission with bases (catalog.js) begun at a later one, and flown from there to its end. The stages before it are left out; the 100 points and the time are those of the rest. */
 const BASE = baseOf(PLACE, PARAMS.get('from')), at = entry => (entry.from ?? entry.extra ?? [entry])[0].camp ?? 0, FROM = BASE ? Math.max(0, MAP.stages.findIndex(e => at(e) >= BASE)) : 0;
-flight.hard = hardMode() && canBeHard(PLACE.id); // settled for this page: the draw, the times and the record hang on it
 if (flight.hard) setPace(HARD_PACE);
 const RESPAWN_S = 1.5, GRACE_S = 2.5, END_S = 1.8, LOST_S = 3.4;
 const PICK_TOY = 22;
