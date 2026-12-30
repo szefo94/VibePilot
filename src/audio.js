@@ -288,6 +288,24 @@ const CAMP = {
 };
 export function _playCamp(kind) { counted(`camp.${kind}`); play(t => CAMP[kind](t, fxRange(0.93, 1.07))); }
 
+/** The plush clinic (player/vehicles/ambulance.js, toybox/rooms/clinic*.js): Pola's siren, care pulse, medical aid stations and Baron Fever's chimes. */
+const CLINIC_SFX = {
+    care: (t, k) => { sweep(t, 'triangle', 520 * k, 780 * k, 0.09, 0.14, 0.18); return sweep(t + 0.08, 'sine', 780 * k, 1040 * k, 0.12, 0.11, 0.22); },
+    pulse: (t, k) => { sweep(t, 'sine', 660 * k, 660 * k, 0.06, 0.14, 0.1); return sweep(t + 0.12, 'sine', 880 * k, 880 * k, 0.08, 0.14, 0.16); },
+    siren: t => { sweep(t, 'triangle', 587, 587, 0.18, 0.08, 0.22); return sweep(t + 0.22, 'triangle', 784, 784, 0.22, 0.08, 0.26); },
+    pickup: (t, k) => { let last; for (const [i, f] of [523, 659, 784].entries()) last = sweep(t + i * 0.07, 'triangle', f * k, f * k, 0.09, 0.13, 0.16); return last; },
+    build: (t, k) => { sweep(t, 'sine', 240 * k, 420 * k, 0.09, 0.18, 0.14); return sweep(t + 0.09, 'triangle', 660 * k, 880 * k, 0.12, 0.14, 0.22); },
+    calm: (t, k) => sweep(t, 'sine', 440 * k, 880 * k, 0.12, 0.1, 0.16),
+    puff: (t, k) => burst(t, 'bandpass', 2200 * k, 1200, 1.4, 0.1, 0.12),
+    chime: (t, k) => sweep(t, 'triangle', 988 * k, 988 * k, 0.12, 0.1, 0.28),
+    cough: (t, k) => { sweep(t, 'sawtooth', 190 * k, 110 * k, 0.12, 0.12, 0.16); return burst(t + 0.04, 'bandpass', 900 * k, 450, 1.5, 0.18, 0.14); },
+    shiver: (t, k) => { let last; for (let i = 0; i < 4; i++) last = sweep(t + i * 0.07, 'triangle', (260 + (i % 2) * 50) * k, (240 + (i % 2) * 50) * k, 0.05, 0.09, 0.08); return last; },
+    note: (t, k, hz = 523.25) => { sweep(t, 'triangle', hz, hz, 0.18, 0.16, 0.34); return sweep(t, 'sine', hz * 2, hz * 2, 0.1, 0.07, 0.22); },
+    wrong: t => { sweep(t, 'square', 220, 185, 0.14, 0.07, 0.18); return sweep(t + 0.16, 'square', 175, 145, 0.18, 0.07, 0.22); },
+    cured: t => { let last; for (const [i, f] of [523, 659, 784, 1046].entries()) last = sweep(t + i * 0.11, 'triangle', f, f, 0.2, 0.15, 0.45); return last; },
+};
+export function _playClinic(kind, hz) { counted(`clinic.${kind}`); play(t => CLINIC_SFX[kind](t, fxRange(0.95, 1.05), hz)); }
+
 /** The scrapyard (player/vehicles/crane.js, toybox/rooms/scrap*.js): a magnet, what sticks to it, a press, and a heap of odd parts that walks. */
 const SCRAP = {
     on: (t, k) => { sweep(t, 'square', 110 * k, 220 * k, 0.12, 0.07, 0.16); return burst(t, 'bandpass', 2600 * k, 900, 3, 0.2, 0.05); },

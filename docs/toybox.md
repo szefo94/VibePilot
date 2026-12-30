@@ -1,6 +1,6 @@
 # The Toybox
 
-Thirty-nine short missions in places from childhood, seen from a toy's height. A place takes about five minutes, has two to four stages (the raid has nine) and usually ends with a boss that fights in phases. Each is meant to be easy to finish and hard to finish with three stars.
+Forty short missions in places from childhood, seen from a toy's height. A place takes about five minutes, has two to four stages (the raid has nine) and usually ends with a boss that fights in phases. Each is meant to be easy to finish and hard to finish with three stars.
 
 - [Stars and time](#stars-and-time)
 - [Every flight is a little different](#every-flight-is-a-little-different)
@@ -15,7 +15,7 @@ Thirty-nine short missions in places from childhood, seen from a toy's height. A
 
 ## Stars and time
 
-Every mission is worth up to 100 points, and the points become stars: 3 × 39 = 117 in all.
+Every mission is worth up to 100 points, and the points become stars: 3 × 40 = 120 in all.
 
 | Stars | What it takes |
 |---|---|
@@ -64,6 +64,7 @@ The level is an estimate of how hard the place is for a child of about eight; it
 | ❄️ [The snowed-in estate](#the-snowed-in-estate) | Snow plough | Hard | 3 |
 | 🐟 [The frozen pond](#the-frozen-pond) | Hovercraft | Hard | 3 |
 | 🚒 [The scout camp](#the-scout-camp) | Fire engine | Medium | 3 |
+| 🚑 [The plush clinic](#the-plush-clinic) | Ambulance | Medium | 3 |
 | 🧲 [The scrapyard](#the-scrapyard) | Magnet crane | Hard | 3 |
 | 🎂 [The birthday table](#the-birthday-table) | Squad with a catapult | Hard | 3 |
 | 🚛 [The tenement yard](#the-tenement-yard) | Garbage truck | Medium | 3 |
@@ -83,7 +84,7 @@ The level is an estimate of how hard the place is for a child of about eight; it
 | 🐉 [The siege of Whitebell](#the-siege-of-whitebell) | Wyvern | Hard | 3 |
 | 🌳 [The raid under the World Tree](#the-raid-under-the-world-tree) | Gryphon | Hard | 9 |
 
-**Stages that can be lost:** the castles in the sandbox and the restaurant, the well in the desert, the tents of the scout camp, the wall on the birthday table, the first three stages of the field at noon, and the camps of the raid. If they fall, the stage starts again.
+**Stages that can be lost:** the castles in the sandbox and the restaurant, the well in the desert, the tents of the scout camp, the clinic tent in the plush clinic, the wall on the birthday table, the first three stages of the field at noon, and the camps of the raid. If they fall, the stage starts again.
 
 **The raid** can begin at any of its three camps, chosen in the start menu.
 
@@ -352,6 +353,24 @@ A scout camp by the lake. Everybody is asleep, and the campfire has got up. No g
 
 - *Good to know:* The tents can be lost: then the stage starts again.
 
+### The plush clinic
+
+A winter cold has swept through the nursery, and there are no guns: drive an ambulance, build medical aid stations to guard the clinic tent, and cure Baron Fever with care sequences.
+
+![Pola the ambulance rescuing plushies in the plush clinic](img/clinic.jpg)
+
+**You steer:** [Ambulance](controls.md#ambulance) · **Level:** Medium · **Against:** Sniffle germs and fever blobs, then Baron Fever, shivering at 41 degrees · **Opens with** `?toybox=clinic`
+
+1. **Rescue the four plushies**. Four plush toys have caught a cold around the nursery. Drive up to each and press `Space` (`CARE`) to load up to two at a time and take them to the clinic tent.
+2. **Guard the clinic**. Sniffle germs and fever blobs march down three toy-road lanes toward the clinic tent. Drive onto the marked floor pads and press `Space` (`CARE`) to build or upgrade Tea Dispensers, Mint Diffusers, and Lullaby Bells; press `R` (`PULSE`) nearby to recharge and boost them, `Q` (`SIREN`) to scatter and stun germs, and pick up supply crates at the Pharmacy on the east.
+3. **Cure Baron Fever**. Baron Fever shivers at 41.0°C and cannot be attacked. Drive onto the lit care pads in exact order and press each pad's tool (`CARE`, `PULSE`, or `SIREN`) across three escalating care sequences — a 3-step triage, a 4-step musical echo, and a 5-step grand remedy finishing right in front of him — until his fever drops to 36.6°C.
+
+![Ambulance tower defence in the plush clinic](img/clinic-ward.jpg)
+
+![Baron Fever sequence protocol](img/clinic-boss.jpg)
+
+- *Good to know:* The clinic can catch a cold in Stage 2: then only Stage 2 starts again. In Stage 3, pressing the wrong tool or pad in Phase 2–3 resets the current sequence.
+
 ### The scrapyard
 
 The gate of the scrapyard opens at three hundred kilos, and there are only two hundred. No guns, only a crane with a magnet: the load swings, and flies on when you let go.
@@ -582,7 +601,7 @@ Ride a gryphon beside three camps in one long valley, wave after wave, up to the
 
 The story leads through the places in four parts. A music box has been broken and its melody has gone missing; you look for its eleven pieces, from the attic bedroom to Christmas Eve.
 
-- **Fourteen main chapters** make the way to the end; **twenty-five side chapters** can be flown when you like.
+- **Fourteen main chapters** make the way to the end; **twenty-six side chapters** can be flown when you like.
 - After its boss a chapter goes on: you may look around for a **hidden way** to the next place.
 - Guests met on the way come to the last supper.
 - Progress is saved in the browser. A single place flown from the menu keeps its own mission and boss, without the story.
@@ -593,7 +612,7 @@ The route is `src/toybox/story/route.js`.
 
 Hardmode turns the fight with a boss into a duel. You choose it in the start menu, beside the mission: **Boss fights: Normal / Hardmode**. Normal is the default. Hardmode is off while the game is set for kids, and while the co-pilot is on. If you call the co-pilot during a flight, the duel ends and the flight counts as a normal one.
 
-The 12 machine missions have no hardmode, because nobody shoots there: the pastry board, Grandpa's field, the field at noon, the cellar railway, the snowed-in estate, the frozen pond, the scout camp, the scrapyard, the birthday table, the tenement yard, the block corner and the dig behind the shed. The cat on Christmas Eve has no duel either, so Hardmode draws General Nut.
+The 13 machine missions have no hardmode, because nobody shoots there: the pastry board, Grandpa's field, the field at noon, the cellar railway, the snowed-in estate, the frozen pond, the scout camp, the plush clinic, the scrapyard, the birthday table, the tenement yard, the block corner and the dig behind the shed. The cat on Christmas Eve has no duel either, so Hardmode draws General Nut.
 
 ### Rounds
 

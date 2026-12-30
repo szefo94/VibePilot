@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Toybox: The plush clinic — an ambulance, medical tower defence, and a sequence boss
+- **A 40th Toybox place (`?toybox=clinic`):** a winter cold has swept through the nursery, with **Pola the ambulance** (`src/player/vehicles/ambulance.js`) and no guns at all.
+- **Stage 1 (Quests — Rescue the four plushies):** pick up four sneezing plush toys (up to two aboard at once) with `Space` (`CARE`) and bring them to the red-cross Clinic Tent.
+- **Stage 2 (Ambulance tower defence — Guard the clinic):** defend the clinic along three toy-road lanes against three waves of Sniffle Germs and Fever Blobs. Drive Pola onto marked pads to build and upgrade three non-violent medical aid stations (**Tea Dispenser**, **Mint Diffuser**, **Lullaby Bell**), press `R` (`PULSE`) to recharge and boost stations, `Q` (`SIREN`) to scatter and stun germs, and fetch supply crates at the Pharmacy. The clinic can catch a cold and restart the stage cleanly.
+- **Stage 3 (Non-combat sequence boss — Baron Fever):** a giant shivering thermometer golem at 41.0°C whom you never attack. Perform three escalating treatment sequences across glowing care pads (**Ice pack**, **Monitor**, **Warm tea**, **Blanket**, and **Tuck in**) using the matching ambulance tool (`CARE`, `PULSE`, `SIREN`) to bring his temperature down to 36.6°C.
+- **Integrated everywhere:** original soundtrack (`src/audio/clinicSong.js`) and SFX (`_playClinic`), side story chapter (*Thirty-six and six*, branching off Grandma's pastry board), Hangar Garage turntable entry with paints/badges/extras (`src/career/garage.js`), touch controls, co-pilot hints (`src/toybox/hints/clinic.js`), Polish and "For kids" texts (`src/lang/plClinic.js`, `src/lang/kids.js`), and pure simulation + browser test suites (`tests/clinic.mjs`, `npm run test:toybox-clinic`).
+
 ### A gamepad's buttons can be changed
 - **Settings → Controls → Gamepad buttons:** any button can have any action, two for each, with the controller alone: choose a field, press the button. Before, only the keyboard's keys could be changed. Also new on a pad: co-pilot, flight model, mute, all panels, the key list, an ace and a boss.
 - **Nothing is lost by accident:** if the button already did something, that action gets the button the field had before. Menu (Start) is always pause.

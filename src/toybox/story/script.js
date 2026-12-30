@@ -122,7 +122,14 @@ export const CHAPTERS = Object.freeze({
         intro: [['teddy', 'glad', 'Grandma\'s board! I once fell asleep on it and was nearly baked. Drive slowly, the dough likes that. It does not like haste.']],
         before: { boss: [['zakwas', 'angry', 'Three days by the stove! Everybody says: how nicely he RISES. And then they put me into somebody ELSE!']] },
         outro: [['zakwas', 'glad', 'I have arms. I have BUTTONS! Look, everybody, I have become something!'], ['teddy', 'calm', 'The biggest at the whole table. If anything ever happens to your little ones, up there in the tree, somebody will come for them. I promise.']],
-        clues: { treehouse: 'You have opened the window yourself. Out there, in the tree across the garden, somebody has left a light on' },
+        clues: { treehouse: 'You have opened the window yourself. Out there, in the tree across the garden, somebody has left a light on', clinic: 'Somebody left the window open too long, and now the nursery smells of raspberry tea and eucalyptus' },
+    },
+    clinic: {
+        why: { triage: 'Four plushies caught a chill from the open window. Pick them up with [fire] and bring them to the clinic tent.', ward: 'The sniffles are marching down the toy roads! Build aid stations on the pads with [fire], boost them with [missile], and keep the clinic calm.', boss: 'Baron Fever is shivering at 41 degrees. Do not fight him — follow the care sequences on the lit pads until he reaches 36.6.' },
+        intro: [['teddy', 'worried', 'Achoo! That open kitchen window let a draught into the whole house. Good thing Pola the ambulance is on duty.']],
+        before: { boss: [['fever', 'angry', 'Brrr! Forty-one degrees and THREE blankets! Do not come near me with cannons — bring me tea, ice, and some peace!']] },
+        outro: [['fever', 'glad', 'Thirty-six point six... oh, that is lovely. Thank you, little ambulance. I think I can finally sleep now.'], ['teddy', 'calm', 'No cannons, no bruised noses — just warm tea and the right order. Up in the tree house, somebody is still waiting.']],
+        clues: { treehouse: 'The nursery window opens onto the garden. Up in the branches, a lantern still burns in the tree house' },
     },
     playground: {
         draw: ['rings', 'wasps', 'queen'],
