@@ -214,7 +214,7 @@ async function crashes() {
 
 /** What is carried and switched on, in the gamer's bedroom: the plane is set down at each spot. */
 async function switches() {
-    const page = await open('toybox=gamer&seed=5&autostart&invulnerable');
+    const page = await open('toybox=gamer&seed=5&rest=3&autostart&invulnerable');
     await page.evaluate(() => { window.__hold = true; });
     const r = await debug(page, `async T => {
         const [{ simulate }, { plane }, { state }, { trigger }, { _gameOverPos }] = await Promise.all(['game/simulation.js', 'player/plane.js', 'state.js', 'toybox/triggers.js', 'player/camera.js'].map(m => import('/src/' + m)));

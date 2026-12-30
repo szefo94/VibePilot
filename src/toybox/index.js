@@ -11,6 +11,8 @@
  *
  * ?from=<base> begins a place that has bases (the raid) at one of them, and everything after it follows.
  *
+ * ?rest=<seconds> sets the breather between tasks (3; none on a page with a ?seed).
+ *
  * ?draw=classic flies the first of every alternative and nothing extra, ?draw=<id>,<id> the ones named; a page with a ?seed is
  * classic unless ?draw says otherwise, so that it is the same every time.
  *
@@ -75,9 +77,10 @@ import { standBy } from './waiting.js';
 const PARAMS = new URLSearchParams(location.search), PLACE = placeOf(PARAMS.get('toybox'));
 const ROOM = ROOMS[PLACE.id] ? (await ROOMS[PLACE.id]()).default : { map: MAPS[PLACE.id] }, MAP = ROOM.map;
 /** ?from=<base>: a mission with bases (catalog.js) begun at a later one, and flown from there to its end. The stages before it are left out; the 100 points and the time are those of the rest. */
+/** Seconds of breather between one task and the next: nothing hurts and the clock stands still. A page with a ?seed (the tests' pilots) has none unless ?rest= says otherwise. */
+const REST_S = Number(PARAMS.get('rest') ?? (PARAMS.has('seed') ? 0 : 3));
 const BASE = baseOf(PLACE, PARAMS.get('from')), at = entry => (entry.from ?? entry.extra ?? [entry])[0].camp ?? 0, FROM = BASE ? Math.max(0, MAP.stages.findIndex(e => at(e) >= BASE)) : 0;
 const RESPAWN_S = 1.5, GRACE_S = 2.5, END_S = 1.8, LOST_S = 3.4;
-const REST_S = 3; // the breather between one task and the next: nothing hurts and the clock stands still
 const PICK_TOY = 22;
 const CYAN = [0.4, 0.85, 1];
 
@@ -173,7 +176,7 @@ function begin(i, there = false) {
 function finishTask(skipped = false) {
     playRebirth(); heal(state.maxHP);
     stage.end?.(); over.push(stage);
-    if (run.task < LIST.length - 1) { if (skipped) begin(run.task + 1, true); else rest(); return; }
+    if (run.task < LIST.length - 1) { if (skipped || !(REST_S > 0)) begin(run.task + 1, skipped); else rest(); return; }
     run.done = true; run.ending = END_S; STORY?.ends();
     for (const au of [...airUnits]) if (!au.proxy && au.hp > 0) { au.hp = 0; createExplosion(au.group.position, 0.6); scene.remove(au.group); airUnits.splice(airUnits.indexOf(au), 1); } // the boss's brood goes too
     for (const b of enemyBullets) b.life = 0;
