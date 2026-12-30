@@ -8,9 +8,15 @@
  * Gamepad section (#settings-pad): the controller in use (its name and type) and that controller type's tuning —
  * layout, swap sticks, invert pitch / yaw, sensitivity, dead zone. Tuning is kept per type (Xbox-style, PlayStation,
  * Nintendo Switch, Steam Input, other), never per device: the pad's name is shown and nothing more. With no pad in
- * use a "Controller type" picker chooses whose tuning is shown. There is no per-button editor. input.js reports the
- * pad in use through setActivePadInfo(); when Settings opens with a pad in use, the Controls group is opened, so
- * the section can be reached without a mouse.
+ * use a "Controller type" picker chooses whose tuning is shown. menuInput.js reports the pad in use through
+ * setActivePadInfo(); when Settings opens with a pad in use, the Controls group is opened and this section comes
+ * before the keyboard's, so it can be reached without a mouse.
+ *
+ * Gamepad buttons (in the same place): one row per action with two slots, as for the keys. A slot waits for the next
+ * button that goes down on the pad (menuInput.js asks waitsForPadButton and gives it to takePadButton), and no menu
+ * sees that press. A pad has few buttons, so one button never does two things: the action that had it gets the
+ * button this slot had. The same button again clears the slot; Start and Esc cancel. The first change copies the
+ * layout's buttons into the pilot's own (tuning `buttons`); the reset takes them away again.
  *
  * While a slot waits for a key, one capture-phase listener on `document` takes the next keydown and stops it there
  * (preventDefault + stopImmediatePropagation), so neither a game shortcut nor the dialog's own Esc sees it:
@@ -35,9 +41,12 @@
  * markup. This module never imports input.js (input.js imports it).
  */
 import { controls, onControlsChange, setControls } from '../controls/controls.js';
-import { inputMode } from '../controls/inputMode.js';
-import { ACTIONS, DEFAULT_BINDINGS, MAX_CODES, PAD_FAMILIES, PAD_LIMITS } from '../controls/schema.js';
+import { ACTIONS, DEFAULT_BINDINGS, MAX_CODES, PAD_ACTIONS, PAD_BINDABLE, PAD_FAMILIES, PAD_LIMITS } from '../controls/schema.js';
 import { RESERVED, actionLabel, bindable, codeLabel, codeOf, conflicts } from '../controls/keymap.js';
+import { inputMode, onInputModeChange, promptStyleNow } from '../controls/inputMode.js';
+import { PAD_BUTTONS, padButtons } from '../controls/padLayouts.js';
+import { glyph, styleFor } from '../controls/prompts.js';
+import { onSettingChange, settings } from '../core/settings.js';
 import { localize, onLanguage, tr } from '../core/i18n.js';
 
 const UNBOUND = '—';
@@ -242,13 +251,11 @@ function buildGamepadSection() {
         row('Swap sticks', check('swapSticks')), row('Invert pitch', check('invertPitch')), row('Invert yaw', check('invertYaw')),
         row('Sensitivity', range('sensitivity', 0.05)), row('Dead zone', range('deadzone', 0.01)), note);
     host.append(box);
+    const family = editedFamily, renderButtons = buildPadButtons(host);
 
-    let picked = PAD_FAMILIES[0]; // whose tuning is shown while no pad is in use
-    /** The controller type the fields edit: the pad in use, else the picked type. */
-    const family = () => padInUse?.family ?? picked;
-
-    /** The pad's name and type, and the tuning of the type being edited. */
+    /** The pad's name and type, and the tuning and the buttons of the type being edited. */
     function render() {
+        renderButtons();
         const f = family(), tune = controls().pad[f];
         // device text: cut short and set as text
         name.textContent = padInUse ? tr`Controller: ${String(padInUse.id).slice(0, PAD_NAME_MAX)}` : tr(MSG_NO_PAD);
@@ -278,6 +285,122 @@ function buildGamepadSection() {
     return render;
 }
 
+// --- Settings → Controls → Gamepad buttons ---
+const TWICE_MS = 150; // a Steam Deck in Desktop Mode types Enter for A and Esc for B besides: two reports this close are one press
+let picked = PAD_FAMILIES[0]; // whose tuning is shown while no pad is in use
+/** The controller type the fields edit: the pad in use, else the picked type. */
+const editedFamily = () => padInUse?.family ?? picked;
+let padWait = null; // { action, slot, button, family, at, take, end } while a slot waits for a button of the pad
+/** Does a slot wait for a button? Then the pad drives no menu (menuInput.js). */
+export const waitsForPadButton = () => padWait !== null;
+/** A button of the pad in use went down while a slot waited (menuInput.js). */
+export function takePadButton(index) {
+    if (padWait && performance.now() - padWait.at > TWICE_MS) padWait.take(index); // sooner, it is the very press that chose the slot
+}
+
+/** Build the rows of a pad's buttons and return their render function. */
+function buildPadButtons(host) {
+    const message = make('p', { className: 'key-msg' }), about = make('p', { className: 'key-about' });
+    message.setAttribute('role', 'status');
+    const reset = make('button', { type: 'button', className: 'key-reset', textContent: 'Reset buttons to defaults' });
+    reset.dataset.padReset = '';
+    const rows = PAD_ACTIONS.map(action => {
+        const slots = Array.from({ length: MAX_CODES }, (_, slot) => {
+            const button = make('button', { type: 'button', className: 'key-slot' });
+            button.dataset.padAction = action;
+            button.dataset.padSlot = String(slot);
+            return button;
+        });
+        return { action, slots, row: make('div', { className: 'key-row' }, make('span', { className: 'key-name', textContent: actionLabel(action) }), ...slots) };
+    });
+    const box = make('fieldset', { className: 'key-list' }, make('legend', { textContent: 'Gamepad buttons' }), about, ...rows.map(r => r.row), message, reset);
+    host.append(box);
+
+    const tuneOf = f => controls().pad[f];
+    /** A button's name on the controller being edited. */
+    const nameOf = index => {
+        const f = editedFamily(), style = padInUse && inputMode().family === f ? promptStyleNow() : styleFor({ family: f, deck: f === 'steam' }, settings.promptStyle);
+        return glyph(style, index) || UNBOUND;
+    };
+    /** The buttons as they are, as lists of their own that may be changed and stored. */
+    const copyOf = f => { const now = padButtons(tuneOf(f).layout, tuneOf(f)); return Object.fromEntries(PAD_ACTIONS.map(action => [action, [...(now[action] ?? [])]])); };
+    const store = (f, buttons) => setControls({ pad: { [f]: { buttons } } });
+
+    /** The wait is over; `text` says how it went. */
+    function end(text = '') {
+        if (!padWait) return;
+        const { button } = padWait;
+        padWait = null;
+        document.removeEventListener('keydown', onKey, true);
+        button.removeEventListener('blur', endSoon);
+        button.classList.remove('capturing');
+        render();
+        message.textContent = text;
+    }
+    /** … unless the pad's own report of the same press arrives in a moment (TWICE_MS). */
+    function endSoon() { const mine = padWait; setTimeout(() => { if (padWait === mine) end(); }, TWICE_MS); }
+    function clear(f, action, slot) {
+        const buttons = copyOf(f);
+        end();
+        if (slot < buttons[action].length) { buttons[action].splice(slot, 1); store(f, buttons); }
+    }
+    function onKey(e) {
+        if (box.closest('[hidden]')) { end(); return; } // Settings closed under the wait: the key is not ours
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (e.repeat || !padWait) return;
+        if (e.key === 'Escape') endSoon();
+        else if (e.key === 'Backspace' || e.key === 'Delete') clear(padWait.family, padWait.action, padWait.slot);
+    }
+    /** The one button a waiting slot gets. */
+    function take(index) {
+        const { action, slot, family: f } = padWait;
+        if (PAD_BUTTONS.arcade.pause.includes(index)) { end(); return; }
+        if (!PAD_BINDABLE.includes(index)) { end(tr("That button can't be used")); return; }
+        const buttons = copyOf(f), mine = buttons[action], old = mine[slot];
+        if (old === index) { clear(f, action, slot); return; }
+        const loser = PAD_ACTIONS.find(a => a !== action && buttons[a].includes(index));
+        for (const a of PAD_ACTIONS) if (a !== action) buttons[a] = buttons[a].flatMap(b => (b !== index ? [b] : a === loser && old !== undefined ? [old] : []));
+        if (old === undefined) mine.push(index); else mine[slot] = index;
+        buttons[action] = mine.filter((b, i) => mine.indexOf(b) === i); // one button once per action
+        end();
+        store(f, buttons);
+        if (loser) message.textContent = buttons[loser].length ? tr`${actionLabel(loser)}: now ${buttons[loser].map(nameOf).join(' / ')}` : tr`${actionLabel(loser)}: no button now`;
+    }
+    box.addEventListener('click', e => {
+        const button = e.target.closest?.('[data-pad-action]');
+        if (button) {
+            end();
+            padWait = { action: button.dataset.padAction, slot: Number(button.dataset.padSlot), button, family: editedFamily(), at: performance.now(), take, end };
+            button.classList.add('capturing');
+            button.textContent = tr('Press a button…');
+            button.focus(); // some browsers don't focus a clicked button; losing focus is what ends the wait
+            button.addEventListener('blur', endSoon);
+            document.addEventListener('keydown', onKey, true);
+            message.textContent = tr`The same button again clears · ${nameOf(9)} cancels`;
+        } else if (e.target.closest?.('[data-pad-reset]')) {
+            end();
+            store(editedFamily(), null);
+            message.textContent = tr('Default buttons restored');
+        }
+    });
+    new MutationObserver(() => { if (settingsDialog.hidden) end(); }).observe(settingsDialog, { attributes: true, attributeFilter: ['hidden'] });
+
+    /** Every slot shows its button (or —); a waiting slot keeps its prompt. */
+    function render() {
+        const f = editedFamily(), now = padButtons(tuneOf(f).layout, tuneOf(f));
+        box.hidden = padInUse?.layout === 'joycon'; // it keeps its own layout
+        about.textContent = tr`Choose a field, then press a button on the controller. The D-pad changes the camera distance and the radar range where it has no action here. ${nameOf(9)} is always pause.`;
+        for (const { action, slots } of rows) slots.forEach((button, slot) => {
+            if (padWait?.button === button) return;
+            const index = now[action]?.[slot], label = index === undefined ? UNBOUND : nameOf(index);
+            button.textContent = label;
+            button.setAttribute('aria-label', tr`${actionLabel(action)}, button ${slot + 1}: ${index === undefined ? 'none' : label}`);
+        });
+    }
+    return render;
+}
+
 // --- Built when Settings is first shown ---
 let renderKeys = null, renderPad = null; // each section's render function, once it is built
 let built = false;
@@ -298,6 +421,9 @@ function onSettingsShown() {
     buildSections();
     const group = document.getElementById('settings-controls');
     if (padInUse && group) group.open = true;
+    // With a pad in hand its own section is the nearer one: the keyboard's rows are not to be walked through first
+    const keys = document.getElementById('settings-keys'), pad = document.getElementById('settings-pad');
+    if (keys && pad) { if (padInUse) pad.after(keys); else keys.after(pad); }
 }
 if (settingsDialog) {
     new MutationObserver(onSettingsShown).observe(settingsDialog, { attributes: true, attributeFilter: ['hidden'] });
@@ -310,6 +436,7 @@ if (settingsDialog) {
  */
 export function setActivePadInfo(info) {
     padInUse = info && PAD_FAMILIES.includes(info.family) ? { id: info.id, family: info.family, layout: info.layout } : null;
+    if (padWait && (padWait.family !== editedFamily() || padInUse?.layout === 'joycon')) padWait.end(); // another controller took over
     renderPad?.();
 }
 /** The bindings, the tuning or the labels changed: the rows and the fields (once built) and the lists follow. */
@@ -320,6 +447,8 @@ function renderAll() {
 }
 onControlsChange(renderAll);
 onLanguage(renderAll);
+onInputModeChange(() => renderPad?.()); // another pad: other button names
+onSettingChange(key => { if (key === 'promptStyle') renderPad?.(); });
 renderAll();
 // The printed letters, asked for once; a browser without a layout map (or one that refuses) keeps the built-in labels
 try {

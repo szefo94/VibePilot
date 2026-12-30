@@ -80,7 +80,7 @@ Any controller the browser reports with the standard mapping works. The pad in u
 | Radar range | D-pad ← / → | D-pad ← / → | D-pad ← / → | D-pad ← / → |
 | Start · Pause / Resume · Restart on game over | Menu | Options | + | Menu |
 
-The right face button does nothing in flight. In the Toybox there are no flares, napalm or day and night; in a vehicle the four shoulder buttons do what its [table](controls.md#vehicles) says.
+The right face button does nothing in flight, until you [give it an action](#your-own-buttons). In the Toybox there are no flares, napalm or day and night; in a vehicle the four shoulder buttons do what its [table](controls.md#vehicles) says.
 
 **Classic layout** — the mapping the game had before:
 
@@ -104,7 +104,21 @@ The right face button does nothing in flight. In the Toybox there are no flares,
 - with no controller in use, a **Controller type** picker chooses whose tuning is shown;
 - the tuning is stored with the pilot and travels in the export code. The controller's name is shown and never stored.
 
-There is no per-button editor. On a Steam Deck, Steam Input can remap single buttons.
+### Your own buttons
+
+Settings → Controls → Gamepad buttons gives any button another action. It works with the controller alone:
+
+1. Choose a field (two for each action) and confirm.
+2. Press the button you want. No menu reacts to that press.
+
+- Actions: guns, missiles, bombs, flares, napalm, laser, day / night, camera distance, radar range, flight model, co-pilot, mute, all panels, key list, call an ace, summon a boss.
+- One button does one thing. If the button already had an action, that action gets the button this field had before, and the game says so.
+- The same button again clears the field. Menu (Start) or `Esc` cancels. Menu itself is always pause.
+- A D-pad direction can have an action too; the others go on changing the camera distance and the radar range.
+- Your buttons count in every craft and in both layouts, for that controller type. The hints, the weapons' panel and the instructions show them.
+- **Reset buttons to defaults** brings the layout's own buttons back. A single Joy-Con keeps its compact layout.
+
+On a Steam Deck the back buttons, the trackpads and the gyro do not reach the game: map those in Steam Input.
 
 **Menus by gamepad:**
 

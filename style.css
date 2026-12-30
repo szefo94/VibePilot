@@ -760,6 +760,7 @@ body.touch .settings-group > summary { min-height: 40px; line-height: 40px; padd
 .key-slot.capturing { color: #000; background: var(--hud-amber); border-color: var(--hud-amber); text-shadow: none; }
 /* A key that drives two actions, or sits on a debug shortcut: the row is marked and says why */
 .key-note { grid-column: 1 / -1; font-size: 11px; color: var(--hud-amber); }
+.key-about { margin: 4px 0 8px; font-size: 12px; text-align: left; }
 .key-note:empty, .key-conflicts:empty { display: none; }
 .key-row.ctl-conflict .key-name { color: var(--hud-amber); }
 .key-row.ctl-conflict .key-slot { border-color: var(--hud-amber); }

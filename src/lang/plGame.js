@@ -21,7 +21,7 @@ export const GAME = {
     'N': 'N', 'S': 'S', 'E': 'E', 'W': 'W',
     'PULL UP': 'W GÓRĘ', 'ALTITUDE LIMIT': 'PUŁAP', 'OBSTACLE AHEAD': 'PRZESZKODA', 'LOW HP': 'MAŁO HP', 'EDGE OF THE MAP — AUTOPILOT TURNING BACK': 'KRAWĘDŹ MAPY — AUTOPILOT ZAWRACA', 'BOUNDARY — TURN BACK': 'GRANICA — ZAWRÓĆ',
     'LOCK': 'NAMIAR', 'LOCK · NON-HOSTILE': 'NAMIAR · NIE WRÓG', 'FIRE': 'OGNIA', 'SPLASH!': 'TRAFIONY!', '×{0} COMBO': '×{0} SERIA', 'CLOSE KILL ×1.5': 'Z BLISKA ×1.5',
-    '⚠ MISSILE — FLARES (Q) / BREAK TURN': '⚠ RAKIETA — FLARY (Q) / UNIK', '⚠ ACE LOCKING ON': '⚠ AS CIĘ NAMIERZA',
+    '⚠ MISSILE — FLARES [flares] / BREAK TURN': '⚠ RAKIETA — FLARY [flares] / UNIK', '⚠ ACE LOCKING ON': '⚠ AS CIĘ NAMIERZA',
     // --- Units, bases, bonuses ---
     '{0} {1}/{2}': '{0} {1}/{2}', 'village': 'wioska', 'Tank': 'Czołg', 'Turret': 'Wieżyczka', 'Truck': 'Ciężarówka', 'Airbase': 'Lotnisko', 'Destroyer': 'Niszczyciel', 'Carrier': 'Lotniskowiec', 'Helicopter': 'Śmigłowiec', 'Balloon': 'Balon', 'Fighter': 'Myśliwiec', 'Tanker': 'Cysterna powietrzna', 'AC-130': 'AC-130', 'Elite': 'Elitarny',
     '◆ {0} — ALL RINGS  +75 XP': '◆ {0} — WSZYSTKIE PIERŚCIENIE  +75 XP', '◆ {0}': '◆ {0}', '◆ {0}  {1}/{2}': '◆ {0}  {1}/{2}', '★ {0} Constellation — COMPLETE  +50 XP': '★ Gwiazdozbiór {0} — KOMPLET  +50 XP', '★ {0}': '★ {0}', '★ {0}  {1}/{2}': '★ {0}  {1}/{2}', '{0}  {1} / {2}': '{0}  {1} / {2}',

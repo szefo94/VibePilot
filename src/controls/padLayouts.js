@@ -3,6 +3,7 @@
  * PURE — sibling imports only, no DOM; the pad objects, the speed and the caller's memo come in as arguments.
  *   padAxes(gp, layout, tune, speed, maxSpeed, out)   a pad's sticks and trigger → the flight axes
  *   PAD_BUTTONS                                       layout → action → the button indices that fire it
+ *   padButtons(layout, tune)                          the same for one pad: the pilot's own buttons, where there are any
  *   buttonDown(gp, i)                                 a button counts as down: pressed, or pulled past half
  *   pickActivePad(pads, memo)                         the connected pad whose inputs changed most recently
  * Standard mapping: buttons 0 bottom · 1 right · 2 left · 3 top · 4 LB · 5 RB · 6 LT · 7 RT · 8 View · 9 Start ·
@@ -21,15 +22,26 @@ import { autoThrottle, axis, coordinatedYaw, stickRadial } from './assist.js';
 import { DEFAULT_PAD_TUNE } from './schema.js';
 
 const list = (...items) => Object.freeze(items);
-/** Which buttons fire an action, per layout (one press each; `pause` is Start / pause / restart). */
+/** Which buttons fire an action, per layout (one press each, `fire` while held; `pause` is Start / pause / restart). */
 export const PAD_BUTTONS = Object.freeze({
-    arcade: Object.freeze({ missile: list(6), flares: list(4), bomb: list(5), napalm: list(0), laser: list(2), dayNight: list(3, 8), pause: list(9) }),
-    classic: Object.freeze({ bomb: list(0, 1), missile: list(2), flares: list(3), napalm: list(4), laser: list(5), pause: list(9) }),
-    joycon: Object.freeze({ bomb: list(1), flares: list(2), napalm: list(3), missile: list(4), pause: list(8, 9) }),
+    arcade: Object.freeze({ fire: list(7), missile: list(6), flares: list(4), bomb: list(5), napalm: list(0), laser: list(2), dayNight: list(3, 8), pause: list(9) }),
+    classic: Object.freeze({ fire: list(7), bomb: list(0, 1), missile: list(2), flares: list(3), napalm: list(4), laser: list(5), pause: list(9) }),
+    joycon: Object.freeze({ fire: list(5), bomb: list(1), flares: list(2), napalm: list(3), missile: list(4), pause: list(8, 9) }),
 });
 
-/** … and the one that fires the guns while it is held (padAxes below). */
-export const GUN_BUTTON = Object.freeze({ arcade: 7, classic: 7, joycon: 5 });
+const NONE = list(), made = new WeakMap(); // a pilot's buttons → the same with the pause button
+/**
+ * The buttons a pad really has: the pilot's own (tune.buttons, Settings → Controls → Gamepad), else the layout's.
+ * Pause cannot be moved, and one Joy-Con always keeps its compact layout. The same object as long as nothing changes.
+ * @returns {Record<string, readonly number[]>} action → button indices; an action may be missing or have none
+ */
+export function padButtons(layout, tune) {
+    const table = Object.hasOwn(PAD_BUTTONS, layout) ? PAD_BUTTONS[layout] : PAD_BUTTONS.arcade, own = tune?.buttons;
+    if (!own || layout === 'joycon') return table;
+    let all = made.get(own);
+    if (!all) made.set(own, all = Object.freeze({ ...own, pause: table.pause }));
+    return all;
+}
 
 /** Do the sticks change places? The pilot's "Swap sticks", turned round for the Arcade layout on a Steam Deck's own controls. */
 export function sticksSwapped(tune, layout, deck) { return (tune?.swapSticks === true) !== (deck === true && layout !== 'classic' && layout !== 'joycon'); }
@@ -62,6 +74,7 @@ export function padAxes(gp, layout, tune, speed, maxSpeed, out = {}, deck = fals
     const t = tune ?? DEFAULT_PAD_TUNE;
     const deadzone = num(t.deadzone), sensitivity = typeof t.sensitivity === 'number' && Number.isFinite(t.sensitivity) ? t.sensitivity : 1;
     const swapped = sticksSwapped(t, layout, deck), l = swapped ? 2 : 0, r = swapped ? 0 : 2; // first axis of the left / right stick
+    const guns = padButtons(layout, t).fire ?? NONE, pulled = i => buttonValue(gp, i) > GUN_PULL;
     let pitch, roll, yaw, throttle, shoot; // throttle: < 0 = up (stick up), > 0 = down
     if (layout === 'joycon') {
         stickRadial(axisAt(gp, 0), axisAt(gp, 1), deadzone, sensitivity, _stick);
@@ -69,7 +82,7 @@ export function padAxes(gp, layout, tune, speed, maxSpeed, out = {}, deck = fals
         yaw = coordinatedYaw(roll);
         if (buttonDown(gp, 0)) throttle = -1;
         else { autoThrottle(speed, maxSpeed, _auto); throttle = _auto.down - _auto.up; }
-        shoot = buttonDown(gp, GUN_BUTTON.joycon);
+        shoot = guns.some(i => buttonDown(gp, i));
     } else if (layout === 'classic') {
         // the dead zone the game has always had: each axis is cut on its own, with no rescale
         const cut = v => (Math.abs(v) > deadzone ? v : 0);
@@ -77,13 +90,13 @@ export function padAxes(gp, layout, tune, speed, maxSpeed, out = {}, deck = fals
         throttle = cut(axisAt(gp, l + 1));
         roll = clamp1(cut(axisAt(gp, r)) * sensitivity);
         pitch = clamp1(cut(axisAt(gp, r + 1)) * sensitivity);
-        shoot = buttonValue(gp, GUN_BUTTON.arcade) > GUN_PULL;
+        shoot = guns.some(pulled);
     } else {
         stickRadial(axisAt(gp, l), axisAt(gp, l + 1), deadzone, sensitivity, _stick);
         roll = _stick[0]; pitch = _stick[1];
         yaw = -axis(axisAt(gp, r), deadzone, sensitivity);
         throttle = axis(axisAt(gp, r + 1), deadzone, 1);
-        shoot = buttonValue(gp, GUN_BUTTON.classic) > GUN_PULL;
+        shoot = guns.some(pulled);
     }
     if (t.invertPitch) pitch = -pitch;
     if (t.invertYaw && layout !== 'joycon') yaw = -yaw; // a Joy-Con's yaw is not the player's: it follows the roll

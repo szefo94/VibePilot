@@ -1157,7 +1157,7 @@ const probes = {
         await page.click('#start-menu [data-action="settings"]');
         const again = await look();
         const { ACTIONS, MAX_CODES } = await page.evaluate(async () => { const S = await import('./src/controls/schema.js'); return { ACTIONS: S.ACTIONS.length, MAX_CODES: S.MAX_CODES }; });
-        const built = l => l.rows === ACTIONS && l.slots === ACTIONS * MAX_CODES && l.padFields === 7 && l.lists === 2;
+        const built = l => l.rows === ACTIONS && l.slots === ACTIONS * MAX_CODES && l.padFields === 7 && l.lists === 3;
         const pass = !atLoad.shown && atLoad.rows === 0 && atLoad.slots === 0 && atLoad.padFields === 0 && atLoad.lists === 0 && atLoad.startList > 100
             && opened.shown && built(opened) && !closed.shown && built(closed) && again.shown && built(again);
         return { atLoad, opened, closed, again, actions: ACTIONS, pass };
@@ -4373,7 +4373,7 @@ const probes = {
                 familyRow: !!q('[data-control="pad.family"]') && q('[data-control="pad.family"]').offsetParent !== null,
                 fields: { family: shown('family'), layout: shown('layout'), swapSticks: shown('swapSticks'), invertPitch: shown('invertPitch'), invertYaw: shown('invertYaw'), sensitivity: shown('sensitivity'), deadzone: shown('deadzone') },
                 note: box.textContent.includes('A single Joy-Con uses its own compact layout.'),
-                perButton: box.querySelectorAll('button').length, // no per-button editor (D-06)
+                perButton: box.querySelectorAll('button').length, // two slots for each of the 16 actions, and the reset
                 tune: JSON.parse(JSON.stringify(controls().pad)),
             };
         }, axes);
@@ -4463,11 +4463,11 @@ const probes = {
             };
         });
 
-        const DEF = { layout: 'arcade', swapSticks: false, invertPitch: false, invertYaw: false, sensitivity: 1, deadzone: 0.15 };
+        const DEF = { layout: 'arcade', swapSticks: false, invertPitch: false, invertYaw: false, sensitivity: 1, deadzone: 0.15, buttons: null };
         const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
         const XBOX = { ...DEF, layout: 'classic', invertYaw: true, sensitivity: 1.5 };
         const ui = start.open === true && start.legend === 'Gamepad' && start.active === 'xbox'
-            && start.name === `Controller: ${PAD_IDS.xinput}` && start.type === 'Type: Xbox-style' && !start.familyRow && start.note && start.perButton === 0
+            && start.name === `Controller: ${PAD_IDS.xinput}` && start.type === 'Type: Xbox-style' && !start.familyRow && start.note && start.perButton === 33
             && same(start.fields, { family: 'xbox', layout: 'arcade', swapSticks: false, invertPitch: false, invertYaw: false, sensitivity: '1', deadzone: '0.15' });
         const tuning = start.axes.pitch === 1 && startRoll.axes.roll > 0
             && inverted.axes.pitch === -1 && inverted.fields.invertPitch === true
@@ -4488,6 +4488,45 @@ const probes = {
             && reloaded.v === 1 && reloaded.padKeys === 'xbox,playstation,switch,steam,generic' && reloaded.xboxKeys === Object.keys(DEF).join() && reloaded.leaks.length === 0;
         return { ui, tuning, text, none, kept, start, inverted: inverted.axes, halved: halved.axes, wideDead: wideDead.axes, swapped: swapped.axes, classic: classic.axes, stored: stored.axes, sameClick, hostile, noPad: { name: noPad.name, fields: noPad.fields }, otherType: otherType.fields, bombs, reloaded, pass: ui && tuning && text && none && kept };
     }, { query: '?autostart&invulnerable', init: PAD_INIT, initArg: [PAD_IDS.xinput] }),
+    // The pad's buttons can be given other actions, with the pad alone (Settings → Controls → Gamepad buttons): a slot takes
+    // the next press, no menu sees it, the action that had the button gets the old one, and the names follow everywhere.
+    padButtons: Object.assign(async page => {
+        await worldReady(page);
+        const poll = () => page.evaluate(async () => (await import('./src/input.js')).pollGamepad());
+        const press = async (button, hold = 60) => { await page.evaluate(b => window.__press(b), button); await poll(); await wait(hold); await page.evaluate(b => window.__press(b, false), button); await poll(); await wait(60); };
+        const look = () => page.evaluate(async () => {
+            const { controls } = await import('./src/controls/controls.js'), el = document.activeElement, slots = a => [...document.querySelectorAll(`[data-pad-action="${a}"]`)].map(b => b.textContent).join();
+            return { own: controls().pad.steam.buttons, focus: `${el.dataset.padAction}.${el.dataset.padSlot}`, waiting: !!document.querySelector('.key-slot.capturing'), open: !document.getElementById('settings-dialog').hidden,
+                bomb: slots('bomb'), missile: slots('missile'), mute: slots('mute'), fire: slots('fire'), said: document.querySelector('#settings-pad .key-msg').textContent, first: document.getElementById('settings-pad').nextElementSibling?.id };
+        });
+        const choose = (action, slot = 0) => page.focus(`[data-pad-action="${action}"][data-pad-slot="${slot}"]`);
+        await press(9); await page.click('#paused [data-action="settings"]');
+        const start = await look();
+        await choose('fire'); await press(13); const down = await look(); await press(15); const right = await look(); await press(14); // the D-pad walks the slots
+        await choose('bomb'); await press(0); const waiting = await look(); await wait(200);
+        await press(6); const swapped = await look();            // bombs on L2; the missiles get R1
+        await press(0); await wait(200); await press(1); const onBack = await look(); // B is taken as a button, it does not close Settings
+        await press(0); await wait(200); await press(9); const cancelled = await look();
+        await choose('mute'); await press(0); await wait(200); await press(10);
+        await choose('missile'); await press(0); await wait(200); await press(5); const cleared = await look(); // the same button again
+        await choose('laser'); await press(0); await wait(200); await page.keyboard.press('Escape'); await wait(300); const byKey = await look();
+        await choose('missile'); await press(0); await wait(200); await press(12); const dpad = await look(); // a D-pad direction
+        await page.click('#settings-dialog [data-action="close-settings"]'); await press(9); await wait(300);
+        const flown = await page.evaluate(async () => {
+            const { state } = await import('./src/state.js'), { settings } = await import('./src/core/settings.js'), { pollGamepad } = await import('./src/input.js');
+            const now = () => [state.bombAmmo, state.missileAmmo, settings.cameraView], tap = b => { const was = now(); window.__press(b); pollGamepad(); window.__press(b, false); pollGamepad(); const is = now(); return [is[0] - was[0], is[1] - was[1], is[2] === was[2]]; };
+            const out = { paused: state.isPaused, b: tap(1), r1: tap(5), up: tap(12), down: tap(13), keys: [...document.querySelectorAll('#ammo-hud kbd')].map(k => k.textContent).join() };
+            (await import('./src/career/career.js')).flush();
+            return out;
+        });
+        await press(9); await page.click('#paused [data-action="settings"]'); await page.click('[data-pad-reset]');
+        const reset = await look();
+        const walk = start.own === null && start.first === 'settings-keys' && start.bomb === 'R1,—' && down.focus === 'missile.0' && right.focus === 'missile.1' && waiting.waiting;
+        const change = swapped.bomb === 'L2,—' && swapped.missile === 'R1,—' && swapped.said === 'Missiles: now R1' && !swapped.waiting && onBack.open && onBack.bomb === 'B,—' && cancelled.open && !cancelled.waiting && cancelled.bomb === 'B,—'
+            && cleared.mute === 'L3,—' && cleared.missile === '—,—' && byKey.open && !byKey.waiting && dpad.missile === 'D-pad ↑,—';
+        const flies = !flown.paused && JSON.stringify([flown.b, flown.r1, flown.up, flown.down]) === '[[-1,0,true],[0,0,true],[0,-1,true],[0,0,false]]' && flown.keys.startsWith('R2,B,D-pad ↑,');
+        return { pass: walk && change && flies && reset.own === null && reset.bomb === 'R1,—', walk, change, flies, start, down, right, swapped, onBack, cancelled, cleared, byKey, dpad, flown, reset };
+    }, { query: '?autostart&invulnerable', init: PAD_INIT, initArg: [PAD_IDS.deck], context: DECK }),
     // D-09 / D-13: in flight the D-pad changes the view — up / down the camera distance (close · normal · far),
     // left / right the radar range (near · normal · far). Both are saved settings with a select in Settings and a
     // rebindable key (Z and O). In a menu the D-pad moves the focus and nothing changes a setting.
@@ -4685,7 +4724,7 @@ const probes = {
         /** D-pad `button` until the focus is on `want` (thirty presses at most). */
         const focusOn = async (want, button = 13) => {
             let now = await press(null);
-            for (let i = 0; i < 30 && now.focus !== want; i++) now = await press(button);
+            for (let i = 0; i < 70 && now.focus !== want; i++) now = await press(button);
             return now;
         };
         const letGo = button => page.evaluate(button => { window.__press(button, false); window.__poll(); return window.__look(); }, button);
@@ -4805,7 +4844,7 @@ const probes = {
         const pastFolded = await press(13);       // a folded group's controls are not in the way: next is the button under the group
         const backOnSummary = await press(12);
         const unfolded = await press(0);
-        const intoGroup = await press(13);        // … and an open group's controls come next: the Toybox's flight is its first
+        const intoGroup = await press(13);        // … and an open group's controls come next: For kids is its first
         const onSlot = await focusOn('key:pitchUp');
         const waiting = await press(0);           // a key slot waits for a key
         const cancelled = await press(1);         // back cancels the wait; Settings stays
@@ -4815,7 +4854,7 @@ const probes = {
             && onDifficulty.focus === 'difficulty' && onDifficulty.difficulty === 'normal' && harder.difficulty === 'hard' && hardest.difficulty === 'hard' && normalAgain.difficulty === 'normal';
         const group = onDisplay.focus === 'group:display' && onSummary.focus === 'group:controls' && onSummary.group === true && folded.group === false && folded.focus === 'group:controls'
             && pastFolded.focus === 'reset-hints' && backOnSummary.focus === 'group:controls' // Controls is the last group (06-09): Show controls hint again (06-07) still sits between it and Done
-            && unfolded.group === true && intoGroup.focus === 'flightToybox' && onSlot.focus === 'key:pitchUp'
+            && unfolded.group === true && intoGroup.focus === 'kids' && onSlot.focus === 'key:pitchUp'
             && waiting.capturing && waiting.settings && !cancelled.capturing && cancelled.settings && cancelled.focus === 'key:pitchUp'
             && !settingsBack.settings && settingsBack.awaiting && settingsBack.focus === 'settings';
 

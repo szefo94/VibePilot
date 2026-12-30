@@ -29,10 +29,10 @@ import { toggleMute } from './audio.js';
 import { showNotification } from './ui/notifications.js';
 import { onInputRelease, restart, settingsOpen, togglePause } from './game/session.js';
 // controls.js reads the career when it loads: keep these after entities/rival.js (which loads the career)
-import { HELD_ACTIONS } from './controls/schema.js';
+import { HELD_ACTIONS, PAD_ACTIONS } from './controls/schema.js';
 import { codeLabel, codeMap, codeOf } from './controls/keymap.js';
 import { controls, onControlsChange } from './controls/controls.js';
-import { PAD_BUTTONS, padAxes } from './controls/padLayouts.js';
+import { padAxes } from './controls/padLayouts.js';
 import { inputMode } from './controls/inputMode.js';
 import { DOUBLE_MS, menuKey, onControl, pollMenuPad, setFlight } from './ui/menuInput.js';
 import { copilot, nextCopilot } from './player/copilot/mode.js';
@@ -216,12 +216,14 @@ function addTouch() {
     _gpAxes.shoot = _gpAxes.shoot || touchAxes.shoot;
 }
 
-// One press of a pad button bound to an action by the layout in use (PAD_BUTTONS)
+// One press of a pad button that has this action, by the layout in use or as the pilot set it (padLayouts.js padButtons)
 const padTaps = Object.freeze({
-    missile: tapHandlers.missile, flares: tapHandlers.flares, bomb: tapHandlers.bomb, napalm: tapHandlers.napalm, laser: tapHandlers.laser,
+    ...tapHandlers,
     dayNight: () => toggleDayNight(),
+    mute: () => showNotification(toggleMute() ? 'Sound off' : 'Sound on', false, { local: true }),
+    aceSpawn: () => spawnRival(),
 });
-const PAD_TAPS = Object.freeze(Object.keys(padTaps));
+const PAD_TAPS = Object.freeze(PAD_ACTIONS.filter(action => action !== 'fire'));
 const PAD_VIEW = Object.freeze([[12, 'cameraView', CAMERA_VIEWS, 1], [13, 'cameraView', CAMERA_VIEWS, -1], [15, 'radarRange', RADAR_RANGES, 1], [14, 'radarRange', RADAR_RANGES, -1]]);
 export { _activePad } from './ui/menuInput.js'; // (for probes)
 setFlight({
@@ -237,11 +239,12 @@ setFlight({
         _gpAxes.push = _gpAxes.pitch * (tune.invertPitch ? 1 : -1) || 0;
         addTouch();
     },
-    taps(gp, layout, pressedAny, wentDown) {
+    taps(gp, buttons, pressedAny, wentDown) {
         if (!canAct()) return;
-        for (const action of PAD_TAPS) if (pressedAny(gp, PAD_BUTTONS[layout][action])) padTaps[action]();
-        // The D-pad changes the view in every layout: up / down the camera distance, left / right the radar range
-        for (const [button, key, steps, delta] of PAD_VIEW) if (wentDown(gp, button)) stepView(key, steps, delta);
+        for (const action of PAD_TAPS) if (pressedAny(gp, buttons[action])) padTaps[action]();
+        // The D-pad changes the view in every layout: up / down the camera distance, left / right the radar range.
+        // A direction the pilot gave something else to do does only that
+        for (const [button, key, steps, delta] of PAD_VIEW) if (wentDown(gp, button) && !PAD_ACTIONS.some(action => buttons[action]?.includes(button))) stepView(key, steps, delta);
     },
 });
 /** Once a frame (main.js): the mouse, then the pad in use, in the menus and in flight. */

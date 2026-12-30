@@ -24,6 +24,7 @@
  *             the host. BOT_FIRE damages this player (flares stop missiles); BOT_DOWN pays the shooter its XP.
  *             If the host leaves, the next host starts its own aces (the old ones vanish with it).
  */
+import { withKeys } from '../controls/keyNames.js';
 import { tr } from '../core/i18n.js';
 import { scene, camera } from '../core/scene.js';
 import { createExplosion } from '../effects/effects.js';
@@ -238,7 +239,7 @@ function clearGuestBots() {
 }
 function setWarning(text) {
     if (!warnEl || text === warned) return;
-    warned = text; warnEl.textContent = tr(text); warnEl.hidden = !text;
+    warned = text; warnEl.textContent = withKeys(tr(text)); warnEl.hidden = !text;
 }
 
 /** tdm: the server's roster (WELCOME.bots, BOT_ROSTER); a bot no longer in it is gone. */
@@ -423,7 +424,7 @@ function updateGuestBots(dt) {
         s.mesh.userData.animate(now * 0.003); // flame and smoke
         if (s.target === net.id) { threat = true; nearest = Math.min(nearest, s.mesh.position.distanceTo(plane.position)); }
     }
-    setWarning(threat && !state._playerDown ? '⚠ MISSILE — FLARES (Q) / BREAK TURN' : '');
+    setWarning(threat && !state._playerDown ? '⚠ MISSILE — FLARES [flares] / BREAK TURN' : '');
     reportThreat('bots', threat ? (nearest < MISSILE_CLOSE ? THREAT.missile : THREAT.locked) : THREAT.none); // the warning tone (ui/threatTone.js)
     for (const [key, { dmg, p }] of outgoing) {
         const [bot, w] = key.split('|');

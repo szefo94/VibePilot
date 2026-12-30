@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### A gamepad's buttons can be changed
+- **Settings → Controls → Gamepad buttons:** any button can have any action, two for each, with the controller alone: choose a field, press the button. Before, only the keyboard's keys could be changed. Also new on a pad: co-pilot, flight model, mute, all panels, the key list, an ace and a boss.
+- **Nothing is lost by accident:** if the button already did something, that action gets the button the field had before. Menu (Start) is always pause.
+- The buttons are kept for each controller type, with the pilot (`pad.<type>.buttons` in `src/controls/schema.js`, null = the layout's own; `padButtons` in `src/controls/padLayouts.js`).
+- **The names follow:** hints, the weapons' panel, the co-pilot and the instructions show the button that is set. The missile warning named `Q` for flares whatever the key was; it names the real key or button now.
+- **Settings by gamepad:** with a pad in use its section comes before the keyboard's; up / down goes from row to row, left / right between the two fields.
+- Tests: `padOwnButtons` in `tests/controls.mjs`, the browser probe `padButtons`.
+
 ### Steam Deck: the sticks changed places
 - On a Deck's own controls the **left stick does what W A S D do** and the **right stick what the arrows do**, in the jet and in every vehicle. Settings → Controls → Gamepad → Swap sticks exchanges them. Other controllers are as they were.
 

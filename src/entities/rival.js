@@ -53,6 +53,7 @@ import { ACE_CALLSIGNS } from '../career/catalog.js';
 import { nemesis } from '../career/career.js';
 import '../career/nemesis.js'; // the single-player nemesis: tally, radio callout, bonus (hooks only)
 import { controls } from '../controls/controls.js';
+import { withKeys } from '../controls/keyNames.js';
 import { keyLabel } from '../controls/layoutLabel.js';
 
 // --- Targets: who the aces hunt ----------------------------------------------------------------------------
@@ -362,7 +363,7 @@ function banner(text, kind) {
 
 function setWarning(text) {
     if (text === warnText) return;
-    warnText = text; warnEl.textContent = tr(text); warnEl.hidden = !text;
+    warnText = text; warnEl.textContent = withKeys(tr(text)); warnEl.hidden = !text;
 }
 
 function updateWarnings() {
@@ -372,7 +373,7 @@ function updateWarnings() {
     const lockTime = rivalSkill().mslLockTime || 1;
     for (const r of rivals) if (r.wpn.lock > 0 && r.ai.targetId === 'local') lock = Math.max(lock, r.wpn.lock / lockTime);
     const missile = missileDist < Infinity;
-    setWarning(state.isGameOver ? '' : missile ? '⚠ MISSILE — FLARES (Q) / BREAK TURN' : lock > 0 ? '⚠ ACE LOCKING ON' : '');
+    setWarning(state.isGameOver ? '' : missile ? '⚠ MISSILE — FLARES [flares] / BREAK TURN' : lock > 0 ? '⚠ ACE LOCKING ON' : '');
     // The warning tone: slow beeps while an ace locks, fast once (almost) locked or a missile is up, solid when it's close
     reportThreat('aces', missile ? (missileDist < MISSILE_CLOSE ? THREAT.missile : THREAT.locked) : lock > 0.6 ? THREAT.locked : lock > 0 ? THREAT.locking : THREAT.none);
 }
