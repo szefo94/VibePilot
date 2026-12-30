@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Bots that play like people (a tool, no change in the game)
+- `npm run players`: a child, a teenager and an experienced adult fly the Toybox missions, each with limited hands, eyes and attention. It reports who gets through, how long it takes and where they stop, and can film the flights with the pressed keys shown. See `docs/development.md`.
+
 ### A gamepad's buttons can be changed
 - **Settings → Controls → Gamepad buttons:** any button can have any action, two for each, with the controller alone: choose a field, press the button. Before, only the keyboard's keys could be changed. Also new on a pad: co-pilot, flight model, mute, all panels, the key list, an ace and a boss.
 - **Nothing is lost by accident:** if the button already did something, that action gets the button the field had before. Menu (Start) is always pause.
