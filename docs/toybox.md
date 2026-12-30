@@ -22,6 +22,7 @@ Every mission is worth up to 100 points, and the points become stars: 3 × 39 = 
 | ★★ | 60 points |
 | ★★★ | 85 points |
 
+- **Between two tasks** there are three quiet seconds: the clock stands still, nothing hurts, and the screen says what comes next.
 - **Time** counts most. Each place has a target time; up to it the pay is full, after it the pay falls.
 - **A cap on slow flights:** after 5 minutes two stars are the most you can get, after 7 minutes one. The caps move back when extra tasks were drawn.
 - **A crash** costs 4 points, **losing a stage** 6. A lost stage starts again; the mission does not end.

@@ -224,7 +224,10 @@ async function switches() {
         state._playerDown = true; T.run.down = 0.05; _gameOverPos.copy(plane.position); for (let i = 0; i < 6; i++) simulate(1); // a wreck loses it
         out.lost = note();
         for (const at of items) { go(new V(...at), 2); go(new V(0, 380, 0)); go(new V(...to.at), 2); }
-        out.next = T.run.task;
+        const clocked = T.run.times[0];
+        state.planeHP = 50; go(new V(0, 380, 0), 60); // the breather between two tasks
+        out.rest = { task: T.run.task, left: T.run.rest, counted: T.run.times[0] - clocked, safe: state._graceTimer > 0 };
+        go(new V(0, 380, 0), 180); out.next = T.run.task;
         // A trigger by itself: from outside only, once for each arming, by a flight or not at all
         let n = 0; const at = new V(0, 300, 200), t = trigger({ at, r: 30, onSet: () => n++ }), step = p => { plane.position.copy(p); t.step(1); return n; }, far = new V(0, 300, 300);
         out.trigger = [step(at), (t.arm(), step(at)), step(far), step(at), step(far), step(at), (t.arm(), step(far)), step(at)];
@@ -232,6 +235,7 @@ async function switches() {
         return out;
     }`);
     check('a cartridge is carried, lost in a crash, and three of them start the game', /^You are carrying/.test(r.held) && /^Fly to a/.test(r.lost) && r.next === 1, r);
+    check('between two tasks a breather: the next waits, the clock stands, nothing hurts', r.rest.task === 0 && r.rest.left > 0 && r.rest.counted === 0 && r.rest.safe, r.rest);
     check('a trigger: set off from outside, once for each arming', r.trigger.join() === '0,0,0,1,1,1,1,2', r.trigger);
     const stars = await debug(page, `T => {
         const seen = []; T.run.toys = 0; T.run.crashes = 0;
