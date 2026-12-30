@@ -11,20 +11,20 @@
  *
  *   menuKey(e, actions)   a key while a menu is open; true: it was the menu's
  *   pollMenuPad()         once a frame: reads the pad in use, and drives the menu that is open
- *   setFlight(parts)      input.js: { axes(gp, kind, layout, tune), rest(), taps(gp, layout, pressedAny, wentDown) }
+ *   setFlight(parts)      input.js: { axes(gp, kind, layout, tune), rest(), taps(gp, buttons, pressedAny, wentDown) }
  */
 import { codeMap, codeOf } from '../controls/keymap.js';
 import { controls, setControls } from '../controls/controls.js';
 import { notePadInput } from '../controls/inputMode.js';
 import { isSingleJoyCon, isSteamDeck, padFamily } from '../controls/padFamily.js';
-import { PAD_BUTTONS, buttonDown, pickActivePad } from '../controls/padLayouts.js';
+import { buttonDown, padButtons, pickActivePad } from '../controls/padLayouts.js';
 import { menuButtons, styleFor } from '../controls/prompts.js';
 import { PAD_FAMILIES } from '../controls/schema.js';
 import { setSetting, settings } from '../core/settings.js';
 import { openFeedback } from '../feedback/window.js';
 import { closeSettings, menuActivate, menuAdjust, menuBack, menuNavigate, menuOpen, menuStart, settingsOpen, startGame } from '../game/session.js';
 import { state } from '../state.js';
-import { setActivePadInfo } from './controlsSettings.js'; // Settings → Controls (keyboard and gamepad sections)
+import { setActivePadInfo, takePadButton, waitsForPadButton } from './controlsSettings.js'; // Settings → Controls (keyboard and gamepad sections)
 
 let flight = null;
 export function setFlight(parts) { flight = parts; }
@@ -153,7 +153,7 @@ export function pollMenuPad() {
         return;
     }
     const kind = padKind(gp), tune = controls().pad[kind.family]; // the cached controls: a tuning change applies on the next frame
-    const layout = kind.single ? 'joycon' : tune.layout;
+    const layout = kind.single ? 'joycon' : tune.layout, buttons = padButtons(layout, tune);
     if (!active || active.index !== gp.index || active.id !== gp.id || active.layout !== layout) {
         if (active?.index !== gp.index) { _gpPrev.length = 0; stickLatch.fill(0); } // another pad took over: its held buttons count as fresh presses
         active = { index: gp.index, id: gp.id, family: kind.family, layout };
@@ -167,11 +167,15 @@ export function pollMenuPad() {
     const { confirm, back } = menuButtons(styleFor(kind, settings.promptStyle));
     // One press, one action: a real Enter / Esc a moment ago has already done this press's job
     const now = performance.now();
-    if (now - keyMenuAt.Enter < DOUBLE_MS && buttonDown(gp, confirm)) _gpPrev[confirm] = true;
-    if (now - keyMenuAt.Escape < DOUBLE_MS && buttonDown(gp, back)) _gpPrev[back] = true;
-    if (!splashActive()) {
+    const waiting = waitsForPadButton(); // Settings waits for a button to give an action to
+    if (!waiting && now - keyMenuAt.Enter < DOUBLE_MS && buttonDown(gp, confirm)) _gpPrev[confirm] = true;
+    if (!waiting && now - keyMenuAt.Escape < DOUBLE_MS && buttonDown(gp, back)) _gpPrev[back] = true;
+    if (waiting) { // whatever goes down now is that button, and no menu's
+        const button = gp.buttons.findIndex((_, i) => wentDown(gp, i));
+        if (button >= 0) { padMenuAt.Enter = padMenuAt.Escape = now; takePadButton(button); } // (the Enter or Esc a Deck types with it is dropped)
+    } else if (!splashActive()) {
         // Start → begin / pause / resume / restart after game over (never underneath an open dialog)
-        if (pressedAny(gp, PAD_BUTTONS[layout].pause)) menuStart();
+        if (pressedAny(gp, buttons.pause)) menuStart();
         if (menuOpen()) {
             if (wentDown(gp, 12) || stepY < 0) menuNavigate(-1);           // D-pad or left stick up
             if (wentDown(gp, 13) || stepY > 0) menuNavigate(1);            // D-pad or left stick down
@@ -179,7 +183,7 @@ export function pollMenuPad() {
             if (wentDown(gp, 15) || stepX > 0) menuAdjust(1);              // D-pad or left stick right
             if (wentDown(gp, confirm)) { padMenuAt.Enter = now; menuActivate(); }   // confirm → click the focused control
             else if (wentDown(gp, back)) { padMenuAt.Escape = now; menuBack(); }    // back → what Esc does
-        } else flight?.taps(gp, layout, pressedAny, wentDown);
+        } else flight?.taps(gp, buttons, pressedAny, wentDown);
     }
     // Save button states for next frame edge detection
     const n = gp.buttons?.length ?? 0;

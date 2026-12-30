@@ -9,12 +9,10 @@
 import { playUi } from '../audio.js';
 import { tryDeployFlares, tryDropBomb, tryFireMissile } from '../combat/weapons.js';
 import { controls } from '../controls/controls.js';
-import { inputMode, promptStyleNow } from '../controls/inputMode.js';
-import { withKeys } from '../controls/keyNames.js';
+import { inputMode } from '../controls/inputMode.js';
+import { padButton, withKeys } from '../controls/keyNames.js';
 import { bindable, codeLabel } from '../controls/keymap.js';
 import { layoutMap } from '../controls/layoutLabel.js';
-import { PAD_BUTTONS } from '../controls/padLayouts.js';
-import { glyph } from '../controls/prompts.js';
 import { tr } from '../core/i18n.js';
 import { camera } from '../core/scene.js';
 import { onHook } from '../game/hooks.js';
@@ -64,10 +62,7 @@ function forKids() {
 /** The name of the key, button or finger that does `action` just now. */
 function keyOf(action) {
     const mode = inputMode();
-    if (mode.kind === 'pad') {
-        const layout = mode.single ? 'joycon' : controls().pad[mode.family]?.layout ?? 'arcade'; if (action === 'aim') return tr('right stick');
-        return glyph(promptStyleNow(), action === 'fire' ? (layout === 'joycon' ? 5 : 7) : PAD_BUTTONS[layout][action]?.[0]);
-    }
+    if (mode.kind === 'pad') return action === 'aim' ? tr('right stick') : padButton(action);
     if (mode.kind === 'touch') return action === 'aim' ? '☝' : '👆';
     if (action === 'aim') return '← ↑ ↓ →';
     const code = controls().keys[action]?.find(bindable); return code ? codeLabel(code, layoutMap()) : '—';

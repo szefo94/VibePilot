@@ -10,7 +10,7 @@ import { vehicle } from '../player/vehicle.js';
 import { controls } from './controls.js';
 import { inputMode, promptStyleNow } from './inputMode.js';
 import { keyLabel } from './layoutLabel.js';
-import { GUN_BUTTON, PAD_BUTTONS } from './padLayouts.js';
+import { padButtons } from './padLayouts.js';
 import { glyph } from './prompts.js';
 
 const NAMED = /\[(fire|missile|bomb|flares)\]/g;
@@ -22,8 +22,8 @@ const BUTTON = { fire: 'shoot', missile: 'missile', bomb: 'bomb', flares: 'flare
 /** The button of the pad in use: a single Joy-Con flies its own layout, any other the one chosen for its family. */
 export function padButton(action) {
     const { family, single } = inputMode(), pads = controls().pad;
-    const chosen = family !== null && Object.hasOwn(pads, family) ? pads[family].layout : 'arcade', layout = single ? 'joycon' : Object.hasOwn(PAD_BUTTONS, chosen) ? chosen : 'arcade';
-    return glyph(promptStyleNow(), action === 'fire' ? GUN_BUTTON[layout] : PAD_BUTTONS[layout][action]?.[0]) || '—';
+    const tune = family !== null && Object.hasOwn(pads, family) ? pads[family] : null;
+    return glyph(promptStyleNow(), padButtons(single ? 'joycon' : tune?.layout, tune)[action]?.[0]) || '—';
 }
 export const boundKey = action => { const code = controls().keys[action]?.[0]; return code ? keyLabel(code) : '—'; };
 

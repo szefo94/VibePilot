@@ -287,7 +287,9 @@ export function menuNavigate(delta) {
     const menu = activeMenu();
     if (!menu) return;
     if (menu === startMenu && startMenuParts.arrows(document.activeElement, delta > 0 ? 'ArrowDown' : 'ArrowUp')) return;
-    const items = focusables(menu);
+    // Settings → Controls: the two slots of a key or a button stand side by side (menuAdjust), so up / down goes on to the next row
+    const column = el => (el?.classList.contains('key-slot') ? (el.previousElementSibling?.classList.contains('key-slot') ? 1 : 0) : -1), own = Math.max(0, column(document.activeElement));
+    const items = focusables(menu).filter(el => column(el) < 0 || column(el) === own);
     if (!items.length) return;
     const i = items.indexOf(document.activeElement);
     items[i < 0 ? (delta > 0 ? 0 : items.length - 1) : (i + delta + items.length) % items.length].focus();
@@ -312,7 +314,7 @@ export function menuBack() {
 /**
  * Change the focused control by one step (D-pad or stick left / right): a slider or a number field steps down / up,
  * a select moves to its previous / next option, a tab hands over to its neighbour (through the tab bar's own arrow
- * keys). The control reports the change itself (input + change events), so its dialog reacts as it would to a
+ * keys), and so does a key's or a button's slot (Settings → Controls). The control reports the change itself (input + change events), so its dialog reacts as it would to a
  * mouse or a key. Anything else — a button, a checkbox, a text field — is left alone.
  * @param {number} delta below 0 = left / down, above 0 = right / up
  */
@@ -330,6 +332,9 @@ export function menuAdjust(delta) {
         let i = el.selectedIndex + dir;
         while (el.options[i]?.disabled) i += dir;
         if (el.options[i]) { el.selectedIndex = i; changed(); } // no wrapping: the ends stay the ends
+    } else if (el.classList.contains('key-slot')) {
+        const next = delta > 0 ? el.nextElementSibling : el.previousElementSibling;
+        if (next?.classList.contains('key-slot')) next.focus();
     } else if (el.getAttribute('role') === 'tab') {
         const key = delta > 0 ? 'ArrowRight' : 'ArrowLeft';
         el.dispatchEvent(new KeyboardEvent('keydown', { key, code: key, bubbles: true, cancelable: true }));

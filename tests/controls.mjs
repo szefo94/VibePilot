@@ -191,9 +191,9 @@ guard('padAxesClassicExact', () => {
         && same(small, ZERO) && same(edge, ZERO) && brake.throttleDown === 0.7 && brake.throttleUp === 0
         && trigger(0.11) === true && trigger(0.1) === false && trigger(1) === true
         && same(Object.keys(L.PAD_BUTTONS), ['arcade', 'classic', 'joycon'])
-        && same(L.PAD_BUTTONS.classic, { bomb: [0, 1], missile: [2], flares: [3], napalm: [4], laser: [5], pause: [9] })
-        && same(L.PAD_BUTTONS.arcade, { missile: [6], flares: [4], bomb: [5], napalm: [0], laser: [2], dayNight: [3, 8], pause: [9] })
-        && same(L.PAD_BUTTONS.joycon, { bomb: [1], flares: [2], napalm: [3], missile: [4], pause: [8, 9] })
+        && same(L.PAD_BUTTONS.classic, { fire: [7], bomb: [0, 1], missile: [2], flares: [3], napalm: [4], laser: [5], pause: [9] })
+        && same(L.PAD_BUTTONS.arcade, { fire: [7], missile: [6], flares: [4], bomb: [5], napalm: [0], laser: [2], dayNight: [3, 8], pause: [9] })
+        && same(L.PAD_BUTTONS.joycon, { fire: [5], bomb: [1], flares: [2], napalm: [3], missile: [4], pause: [8, 9] })
         && Object.isFrozen(L.PAD_BUTTONS) && Object.isFrozen(L.PAD_BUTTONS.arcade) && Object.isFrozen(L.PAD_BUTTONS.arcade.dayNight)
         && !Object.values(L.PAD_BUTTONS.arcade).flat().includes(1); // the right face button does nothing in Arcade flight
     check('padAxesClassicExact', ok, { a, small, edge });
@@ -314,7 +314,8 @@ guard('promptsGlyphs', () => {
         && P.glyph('nintendo', P.menuButtons('nintendo').confirm) === 'A' && P.glyph('nintendo', P.menuButtons('nintendo').back) === 'B'
         && P.glyph('playstation', P.menuButtons('playstation').confirm) === '✕' && P.glyph('deck', P.menuButtons('deck').back) === 'B'
         && ['nope', 'constructor', '__proto__', undefined, null, 3].every(style => P.glyph(style, 0) === '')
-        && [10, 16, -1, 'toString', 'constructor', undefined, 0.5].every(index => P.glyph('xbox', index) === '');
+        && P.PROMPT_STYLES.every(style => row(style, 10, 15).every(Boolean)) && P.glyph('deck', 10) === 'L3' && P.glyph('xbox', 12) === 'D-pad ↑'
+        && [16, 17, -1, 'toString', 'constructor', undefined, 0.5].every(index => P.glyph('xbox', index) === '');
     check('promptsGlyphs', ok, { face, rest, joycon });
 });
 guard('promptsMenuHint', () => {
@@ -339,6 +340,22 @@ guard('promptsMenuHintJoyCon', () => {
         && dialog === 'bottom button back · stick move · right button select' && start.startsWith('+ or − button to fly')
         && [pause, settings, start, dialog].every(line => !line.includes('D-pad')); // one Joy-Con has no D-pad
     check('promptsMenuHintJoyCon', ok, { pause, settings, start, dialog });
+});
+guard('padOwnButtons', () => {
+    // the pilot's own buttons: cleaned, flown, and named wherever a button is named
+    const buttons = v => C.cleanControls({ pad: { steam: { buttons: v } } }).pad.steam.buttons;
+    const own = buttons({ fire: [5, 5, 'x', 9, 16, -1, 1.5, 0, 6], missile: 'no', camera: [12], mute: [10], copilot: [11], nope: [1] });
+    const clean = same(own.fire, [5, 0]) && same(own.missile, []) && same(Object.keys(own), C.PAD_ACTIONS) && [undefined, 7, 'x', [], null].every(v => buttons(v) === null);
+    const merged = C.mergeControls(C.mergeControls(C.defaultControls(), { pad: { steam: { buttons: own } } }), { pad: { steam: { sensitivity: 2 } } });
+    const kept = same(merged.pad.steam.buttons, own) && merged.pad.xbox.buttons === null && C.mergeControls(merged, { pad: { steam: { buttons: null } } }).pad.steam.buttons === null;
+    const t = tune({ buttons: own }), all = L.padButtons('arcade', t);
+    const table = same(all.pause, [9]) && same(all.fire, [5, 0]) && L.padButtons('arcade', t) === all && L.padButtons('joycon', t) === L.PAD_BUTTONS.joycon && L.padButtons('classic', TUNE) === L.PAD_BUTTONS.classic && L.padButtons('nope') === L.PAD_BUTTONS.arcade;
+    const shoots = (i, layout) => L.padAxes(pad([0, 0, 0, 0], [i]), layout, t, 0.5, MAX).shoot;
+    const flown = ['arcade', 'classic'].every(l => shoots(5, l) && shoots(0, l) && !shoots(7, l)) && L.padAxes(pad([0, 0, 0, 0], [5]), 'joycon', t, 0.5, MAX).shoot;
+    const line = P.padControlsLine('arcade', 'deck', all), hint = P.hintLines('pad', { layout: 'arcade', style: 'deck', buttons: all }).join('\n');
+    const named = ['R1 / A gun', '— missiles', 'L3 Mute', 'R3 Co-pilot', 'D-pad ↑ Camera distance', 'D-pad as you set it', 'Menu pause'].every(part => line.includes(part)) && !line.includes('↕')
+        && ['R1 / A guns · — missiles', 'D-pad: as you set it · Menu pause'].every(part => hint.includes(part));
+    check('padOwnButtons', clean && kept && table && flown && named, { clean, kept, table, flown, named, own, line, hint });
 });
 guard('promptsPadLine', () => {
     const line = (layout, style) => P.padControlsLine(layout, style);

@@ -48,7 +48,7 @@ A 3D game about flying, and lately about driving almost anything. One half is ai
 | [Tractor](docs/controls.md#tractor-combine-and-loader) | `W` `A` `S` `D` | Horn | Plough | – | Turbo |
 | [Ten more vehicles](docs/controls.md#vehicles) | `W` `A` `S` `D`; crane, cannon, bucket: arrows | Their tool | Their second tool | – | Mostly turbo |
 
-A phone has touch controls and tilt steering, and gamepads work: [Phone, gamepad, Steam Deck](docs/phone-and-gamepad.md). Keys can be changed in Settings.
+A phone has touch controls and tilt steering, and gamepads work: [Phone, gamepad, Steam Deck](docs/phone-and-gamepad.md). Keys and gamepad buttons can be changed in Settings.
 
 **Too hard?** The co-pilot (`G`) steers for you, so holding one key is enough. **For kids**, in the start menu, is a mode with plain words and no hurry. [More about both](docs/settings.md#easy-ways-in).
 
