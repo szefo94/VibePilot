@@ -635,7 +635,7 @@ In a phase that is work and not a fight, such as carrying a key, there is no poi
 
 ### His strength
 
-In Hardmode a boss has up to four times his usual strength, so the fight lasts two to four times as long. The number shown on his bar is the real one.
+In Hardmode a boss has up to four times his usual strength, so the fight usually lasts one and a half to four times as long. The number shown on his bar is the real one.
 
 ### What he does with the room
 

@@ -74,7 +74,7 @@ export const FEATS_OF = f({
 });
 /**
  * How many times his usual strength each has in hardmode (not named: 2), and on top of that half of every hit stops at his guard. Set so that a scripted pilot who
- * neither dodges nor breaks guards needs two to four times as long as in the normal mode (tests/hardmode-browser.mjs --only=bench); a good player is quicker.
+ * neither dodges nor breaks guards needs one and a half to four times as long as in the normal mode (tests/hardmode-browser.mjs --only=bench); a good player is quicker.
  */
 export const TOUGH = f({
     duck: 1.5, bat: 1.5, drill: 1.5, titan: 1.4, wobbler: 1.5, barista: 1.5, king: 1.6, queen: 1.8, mother: 1.8, frost: 1.8,
