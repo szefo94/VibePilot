@@ -40,7 +40,7 @@ import { plane } from '../plane.js';
 import { keepOut, newRide, roll } from './farmDrive.js';
 
 const F = groundLevel, RIDE = 12, TURBO_FOR = 2.5 * TARGET_FPS, SEAT = { close: 0.82, normal: 1, far: 1.28 }, POINTS = [[0, 21, 17], [0, 0, 17], [0, -21, 17]], EYE = { back: 186, up: 132, ahead: 150 };
-export const GEAR = Object.freeze({ speed: 2.45, back: 1.7, ease: 0.07, brake: 0.14, round: 37, creep: 0.026 });
+export const GEAR = Object.freeze({ speed: 2.45, back: 1.7, ease: 0.07, brake: 0.14, round: 37 });
 export const HAND = Object.freeze({ turn: 0.085, out: 5, near: 56, far: 360 });
 /** The arm: how far to the side and ahead it reaches, how many frames it takes for a bin and for what it keeps, how many to give it away. */
 export const ARM = Object.freeze({ side: [20, 80], ahead: 40, bin: 74, keeps: 26, gives: 30 });
@@ -87,7 +87,7 @@ function bintruck() {
         spot(side * SHOULDER.x, SHOULDER.y, SHOULDER.z, _w); m.reach(_g, _w, side);
     }
     const me = {
-        id: 'bintruck', name: 'Stefa the garbage truck', sticks: 'drive', points: POINTS.map(([x, z, r]) => [x, r - RIDE + 4, z, r]).concat([[0, 32, -8, 20]]), velocity: null, rev: 0, materials: [], sightAt: 0,
+        id: 'bintruck', name: 'Stefa the garbage truck', sticks: 'drive', gear: GEAR, points: POINTS.map(([x, z, r]) => [x, r - RIDE + 4, z, r]).concat([[0, 32, -8, 20]]), velocity: null, rev: 0, materials: [], sightAt: 0,
         mesh() {
             m = truck(); m.root.position.y = -RIDE; const flat = (shape, o) => { const g = new THREE.Mesh(new THREE.ShapeGeometry(shape, 26).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: EMPTY, transparent: true, opacity: o, depthWrite: false, depthTest: false, side: THREE.DoubleSide })); g.renderOrder = 6; g.userData.noHit = true; return g; };
             const a = new THREE.Shape(), hole = new THREE.Path(), b = new THREE.Shape(); a.absarc(0, 0, 25, 0, Math.PI * 2); hole.absarc(0, 0, 21, 0, Math.PI * 2); a.holes.push(hole); b.moveTo(-8, -8); b.lineTo(8, -8); b.lineTo(8, 8); b.lineTo(-8, 8); ring = flat(a, 0.95); dot = flat(b, 0.7); return m.root;

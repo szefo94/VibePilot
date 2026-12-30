@@ -33,7 +33,7 @@ import { plane } from '../plane.js';
 import { keepOut, newRide, roll } from './farmDrive.js';
 
 const F = groundLevel, RIDE = 12, TURBO_FOR = 2.5 * TARGET_FPS, SEAT = { close: 0.82, normal: 1, far: 1.28 }, POINTS = [[0, 20, 16], [0, 0, 16], [0, -20, 16]], EYE = { back: 178, up: 158, ahead: 84 };
-export const GEAR = Object.freeze({ speed: 2.5, back: 1.7, ease: 0.07, brake: 0.14, round: 38, creep: 0.026 });
+export const GEAR = Object.freeze({ speed: 2.5, back: 1.7, ease: 0.07, brake: 0.14, round: 38 });
 /** The tank: how many frames of water it holds, how many it takes to fill. The cannon: how near and far, how wide it wets; from the ladder a little farther. */
 export const TANK = Object.freeze({ lasts: 600, fills: 190 }), JET = Object.freeze({ near: 66, far: 250, ladder: 285, r: 32, drops: 16 }), HAND = Object.freeze({ turn: 0.08, out: 4.2 });
 const RAISE = 52, WATER = [0.68, 0.88, 1], AIM = 0x7fd4ff, DRY = 0xb0a8a0;
@@ -69,7 +69,7 @@ function firetruck() {
     }
     function toggle() { if (rig.up) rig.up = false; else { rig.up = true; released = false; rig.t.v = 0; } _playCamp('ladder'); }
     const me = {
-        id: 'firetruck', name: 'Florian the fire engine', sticks: 'drive', points: POINTS.map(([x, z, r]) => [x, r - RIDE + 4, z, r]).concat([[0, 30, 20, 16]]), velocity: null, rev: 0, materials: [], sightAt: 0,
+        id: 'firetruck', name: 'Florian the fire engine', sticks: 'drive', gear: GEAR, points: POINTS.map(([x, z, r]) => [x, r - RIDE + 4, z, r]).concat([[0, 30, 20, 16]]), velocity: null, rev: 0, materials: [], sightAt: 0,
         mesh() {
             m = engine(); m.root.position.y = -RIDE; drops = Array.from({ length: JET.drops }, () => new THREE.Vector3());
             jet = flexTube(drops, i => 1.5 + 5.2 * (i / JET.drops) ** 1.6, new THREE.MeshStandardMaterial({ color: 0xa8dcff, transparent: true, opacity: 0.66, roughness: 0.08, emissive: 0x2a6690, depthWrite: false })); jet.mesh.visible = false; jet.mesh.renderOrder = 4;
@@ -81,7 +81,8 @@ function firetruck() {
         place(position, heading) { rig.t = newRide(position.x, position.z, heading); rig.up = false; rig.ladder = 0; turbo = 0; flow = 0; snap = true; pose(); aim(); rig.land.x = rig.at.x; rig.land.z = rig.at.z; },
         aimAt(p) { want = p; }, aimed: (x, z) => Math.hypot(rig.at.x - x, rig.at.z - z),
         fly(dt, input) {
-            const t = rig.t, asks = Math.abs(input.forward) > 0.3 || Math.abs(input.turn) > 0.5; turbo -= dt; if (!asks) released = true;
+            const t = rig.t, asks = Math.abs(input.forward) > 0.3; // (turning alone moves nothing)
+            turbo -= dt; if (!asks) released = true;
             if (rig.up && asks && released) { rig.up = false; _playCamp('ladder'); }
             rig.ladder = clamp(rig.ladder + (rig.up ? 1 : -1.6) * dt / RAISE, 0, 1); const stands = rig.up || rig.ladder > 0.02;
             roll(t, GEAR, stands ? { forward: 0, turn: 0 } : input, dt, { load: 0.08 * rig.water + (pressed && rig.water > 0 ? 0.16 : 0), turbo: turbo > 0 });

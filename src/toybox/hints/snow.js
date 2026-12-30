@@ -37,9 +37,9 @@ export default {
         }
         if (b.fight.index === 1) {
             if (push && push.on && (d < 96 || (push.t += 1) > 420)) push = null;
-            if (!push) { let best = -1; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.2832, s = Math.sin(a), c = Math.cos(a); let sum = -26 * Math.abs(wrap(a - mine - 1.2)); if (LAMPS.some(([x, z]) => Math.abs(x * c - z * s) < 44 && x * s + z * c > 0 && Math.hypot(x, z) < 285)) continue; for (let r = 70; r < 215; r += 10) for (const q of [-22, 0, 22]) sum += Math.min(30, snow.height(s * r + c * q, c * r - s * q)); if (sum > best) { best = sum; push = { a, on: false, t: 0 }; } } }
-            const off = wrap(push.a - mine); if (!push.on) { if (Math.abs(off) < 0.14 && d > 195) { push.on = true; } else return Math.abs(off) > 0.5 ? round(0, 0, 205, Math.sign(off), 0, false) : go(Math.sin(push.a) * 236, Math.cos(push.a) * 236, 0, false); }
-            return go(0, 0, 0, true);
+            if (!push) { let best = -1; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.2832, s = Math.sin(a), c = Math.cos(a); let sum = -120 * Math.abs(wrap(a - mine - 0.3)); if (LAMPS.some(([x, z]) => Math.abs(x * c - z * s) < 44 && x * s + z * c > 0 && Math.hypot(x, z) < 285)) continue; for (let r = 70; r < 215; r += 10) for (const q of [-22, 0, 22]) sum += Math.min(30, snow.height(s * r + c * q, c * r - s * q)); if (sum > best) { best = sum; push = { a, on: false, t: 0 }; } } }
+            const off = wrap(push.a - mine); if (!push.on) { if (Math.abs(off) < 0.14 && d > 215) { push.on = true; } else return Math.abs(off) > 0.9 ? round(0, 0, 205, Math.sign(off), 0, false) : { ...go(Math.sin(push.a) * 262, Math.cos(push.a) * 262, 0, false), rear: 300 }; } // backwards out from him, so that the blade already faces him
+            push.low ||= Math.cos(mine + Math.PI - rig.t.heading) > 0.94; const r = Math.max(0, d - 80); return go(Math.sin(push.a) * r, Math.cos(push.a) * r, 0, !!push.low); // (he turns up there first: a blade that is down in the bend throws the snow aside)
         }
         const open = now.mode === 'home' ? -1 : now.open; if (open === undefined || open < 0) return stay(0);
         const w = BENDS[open]; if (lane?.open !== open) lane = { open, k: 0, dir: 1, go: false }; const offset = [22, -34, 12, -20][lane.k % 4], from = w.mid - lane.dir * 150, spot = (s, o) => { runAt(s, _p); const c = -Math.cos(_p.h) * w.side, q = Math.sin(_p.h) * w.side; return [_p.x + c * o, _p.z + q * o]; };

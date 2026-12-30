@@ -35,7 +35,7 @@ import { plane } from '../plane.js';
 import { keepOut, newRide, roll } from './farmDrive.js';
 
 const F = groundLevel, RIDE = 12, HONK = 40, TURBO_FOR = 2.5 * TARGET_FPS, SEAT = { close: 0.84, normal: 1, far: 1.26 }, POINTS = [[0, 19, 20], [0, -19, 20]], EYE = { back: 200, up: 186, ahead: 96, side: 74 };
-export const GEAR = Object.freeze({ speed: 2.2, back: 1.7, ease: 0.07, brake: 0.13, round: 38, creep: 0.026 });
+export const GEAR = Object.freeze({ speed: 2.2, back: 1.7, ease: 0.07, brake: 0.13, round: 38 });
 /** The boom: how fast it turns at most and how softly it starts; the rope: shortest, longest, how fast it is wound. */
 export const BOOM = Object.freeze({ out: TIP.out, up: TIP.up, turn: 0.044, soft: 0.16 }), ROPE = Object.freeze({ min: 46, max: 147, wind: 80, most: 2.1, start: 84 });
 /** What the swing loses in a frame: by itself, by every cube on his back, by the co-pilot, and for every radian beyond 0.55. What a load costs in speed, for every kilo. */
@@ -72,7 +72,7 @@ function crane() {
         if (rig.on && (hum -= dt) <= 0) { hum = 46; _playScrap('hum'); }
     }
     const me = {
-        id: 'crane', name: 'Gustaw the crane', sticks: 'drive', points: POINTS.map(([x, z, r]) => [x, r - RIDE + 4, z, r]).concat([[0, 34, -6, 22]]), velocity: null, rev: 0, materials: [], sightAt: 0,
+        id: 'crane', name: 'Gustaw the crane', sticks: 'drive', gear: GEAR, points: POINTS.map(([x, z, r]) => [x, r - RIDE + 4, z, r]).concat([[0, 34, -6, 22]]), velocity: null, rev: 0, materials: [], sightAt: 0,
         mesh() {
             m = craneModel(); m.root.position.y = -RIDE; thread = m.rope; const shape = new THREE.Shape(), hole = new THREE.Path(), dot = new THREE.Shape(); shape.absarc(0, 0, 21, 0, Math.PI * 2); hole.absarc(0, 0, 17.6, 0, Math.PI * 2); shape.holes.push(hole); dot.absarc(0, 0, 3, 0, Math.PI * 2);
             ring = new THREE.Mesh(new THREE.ShapeGeometry([shape, dot], 26).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: IDLE, transparent: true, opacity: 0.9, depthWrite: false, depthTest: false, side: THREE.DoubleSide })); ring.renderOrder = 6; ring.userData.noHit = true; return m.root;
