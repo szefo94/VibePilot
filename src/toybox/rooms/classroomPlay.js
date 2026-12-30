@@ -115,7 +115,7 @@ export function spawnGlobe(room) {
         tick(dt) {
             if (unit.hp <= 0) return; share.step(); plates.forEach((o, i) => { if (lost[i] || o.alive) return; lost[i] = true; for (let k = 0; k < 18; k++) emit(PUFF, o.at.x + rnd(-24, 24), o.at.y + rnd(-50, 50), o.at.z + rnd(-24, 24), { vx: rnd(-90, 90), vy: rnd(-10, 90), vz: rnd(-90, 90), g: 160, life: 1.1, s0: 7, s1: 5, color: ROCK, a: 0.95 }); });
             fight.step(dt); if (target.armed) target.step(dt);
-            if (struck) { const h = beginHits('missile'); h.damage(unit, 9999); h.finish(); }
+            if (struck) { const h = beginHits('missile', { echo: true }); h.damage(unit, 9999); h.finish(); }
         },
         end() { target.dispose(); for (let k = 0; k < 60; k++) emit(k % 2 ? SPARK : PUFF, group.position.x, group.position.y, group.position.z, { vx: rnd(-190, 190), vy: rnd(-60, 190), vz: rnd(-190, 190), drag: 1.1, g: 60, life: 2.2, s0: 8, s1: 14, color: [LAVA, PALE, ROCK][k % 3], glow: k % 2, a: 0.9 }); sparkle(group.position, PALE, 40); },
         maxHp: HP + n * PLATE_HP, hp: () => Math.max(0, unit.hp) + plates.reduce((m, o) => m + Math.max(0, o.unit.hp), 0), angry: () => fight.index > 0 };

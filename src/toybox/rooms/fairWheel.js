@@ -18,6 +18,7 @@ import { airUnits } from '../../entities/registry.js';
 import { plane } from '../../player/plane.js';
 import { heli, rope } from '../../player/vehicles/heli.js';
 import { state } from '../../state.js';
+import { flight } from '../../game/hardmode.js';
 import { banner } from '../hud.js';
 import { phases } from '../phases.js';
 import { aimPoint, headingToPlayer, makeUnit, sees, shoot } from '../toys.js';
@@ -27,7 +28,9 @@ import { EYE, bagel } from './fairModels.js';
 import { SHINE, tether } from './fairPlay.js';
 import { TAU, V, burst, clamp01, ease, near, rnd } from './spaceKit.js';
 
-const F = groundLevel, PART = 100, REST = 5.2, JERK = 1.5, TUG = 1.1, BRAKE = 6, PLUG = 4.6, CALM = 3, WARN = 1.1, STEEL = [0.8, 0.88, 1], SPARK = [0.6, 0.85, 1], DUST = [0.6, 0.52, 0.4];
+/** Seconds: pulling a gondola off, braking the wheel, pulling the plug. Nobody shoots at him, so in hardmode it is these that take longer. */
+const LONGER = flight.hard ? 2 : 1, TUG = 1.1 * LONGER, BRAKE = 6 * LONGER, PLUG = 4.6 * LONGER;
+const F = groundLevel, PART = 100, REST = 5.2, JERK = 1.5, CALM = 3, WARN = 1.1, STEEL = [0.8, 0.88, 1], SPARK = [0.6, 0.85, 1], DUST = [0.6, 0.52, 0.4];
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _from = new THREE.Vector3();
 
 export function spawnWheel(fair) {

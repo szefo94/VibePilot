@@ -147,6 +147,7 @@ const SETTINGS_AUDIT = [
     { key: 'mouseSteering', def: true, to: false, by: 'check', inFlight: true, was: 'block', now: 'none' }, // #steer-cursor while flying
     { key: 'invertPitch', def: false, to: true, by: 'check', was: -1, now: 1 },                          // sign of the pitch rate after one step with the pitch-up key held
     // No control in the dialog on a desktop page
+    { key: 'bossMode', def: 'normal', to: 'hard', by: 'api', was: 'normal', now: 'hard' },                // chosen in the start menu's brief: tests/hardmode-browser.mjs
     { key: 'touchWheels', def: 'pitch,yaw,throttle,roll', to: 'roll,yaw,throttle,pitch', by: 'api' },    // the wheels exist on touch pages only: probes settingsPhone (live), touchTuning (pickers)
     { key: 'tankAim', def: 'auto', to: 'stick', by: 'api' },                                             // on a phone in the tank: tests/touch-overlay-browser.mjs
     { key: 'hintsSeen', def: 'kbm,touch,pad', to: 'kbm', by: 'hint', was: false, now: false, loaded: true }, // the first-flight hint is showing; after the reload the panel is up for showKeys
@@ -196,6 +197,7 @@ const AUDIT_PAGE = async () => {
         musicVolume: () => S.settings.musicVolume,
         effectsVolume: () => S.settings.effectsVolume,
         difficulty: () => `${Object.keys(DIFFICULTY_PRESETS).find(k => DIFFICULTY_PRESETS[k] === S.difficulty())}/${[...document.querySelectorAll('#start-menu [data-action="difficulty"][aria-pressed="true"]')].map(b => b.dataset.value).join()}`,
+        bossMode: () => S.settings.bossMode,
         aceHunt: () => rival.rivalStatus().hunt,
         freakyMode: () => ['plot', 'conquest'].map(m => document.querySelector(`#start-menu [data-action="entry"][data-value="${m}"]`)?.getAttribute('aria-pressed')).join('/'), // the start menu's Plot / Conquest cards
         timeOfDay: () => sky.timeOfDay(),

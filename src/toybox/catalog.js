@@ -61,8 +61,8 @@ export const PLACES = Object.freeze([
 export const placeOf = id => PLACES.find(p => p.id === id) ?? PLACES[0];
 /** Where in the place the flight begins: one of its `bases` (the page's `from`), as a number; 0, the first, is the whole mission. */
 export const baseOf = (place, id) => Math.max(0, (place.bases ?? []).findIndex(b => b.id === id));
-/** The name a result is kept under: a flight from a later base has a record of its own. */
-export const resultId = (place, base = 0) => (base ? `${place.id}.${place.bases[base].id}` : place.id);
+/** The name a result is kept under: a flight from a later base has a record of its own, and so has one in hardmode. */
+export const resultId = (place, base = 0, hard = false) => `${place.id}${base ? `.${place.bases[base].id}` : ''}${hard ? '.hard' : ''}`;
 
 const KEY = 'vibepilot_toybox';
 const whole = (v, max) => (Number.isFinite(v) ? Math.max(0, Math.min(max, Math.round(v))) : 0);
@@ -72,11 +72,11 @@ function load() {
     let raw = null;
     try { raw = JSON.parse(storageGet(KEY) ?? 'null'); } catch { /* damaged: start again */ }
     const out = {};
-    for (const p of PLACES) for (let i = 0; i < (p.bases?.length ?? 1); i++) { const id = resultId(p, i), r = clean(raw?.[id]); if (r?.stars) out[id] = r; }
+    for (const p of PLACES) for (let i = 0; i < (p.bases?.length ?? 1); i++) for (const hard of [false, true]) { const id = resultId(p, i, hard), r = clean(raw?.[id]); if (r?.stars) out[id] = r; }
     return out;
 }
 export const bestOf = id => load()[id] ?? null;
-export const totalStars = () => { const all = load(); return PLACES.reduce((n, { id }) => n + (all[id]?.stars ?? 0), 0); }; // (whole missions only)
+export const totalStars = () => { const all = load(); return PLACES.reduce((n, { id }) => n + (all[id]?.stars ?? 0), 0); }; // (whole missions only; a star of hardmode is one here too, see saveResult)
 
 export function saveResult(id, result) {
     const all = load(), old = all[id], r = clean(result);
@@ -86,6 +86,7 @@ export function saveResult(id, result) {
     const best = record ? { ...r } : { ...old };
     best.stars = Math.max(r.stars, old?.stars ?? 0);
     storageSet(KEY, JSON.stringify({ ...all, [id]: best }));
+    if (id.endsWith('.hard')) saveResult(id.slice(0, -5), result); // whoever got through that has got through the easier one
     return { record, starsUp, before: old ?? null };
 }
 

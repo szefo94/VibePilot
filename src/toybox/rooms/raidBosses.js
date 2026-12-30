@@ -184,7 +184,7 @@ export function spawnArchimoth(raid, lose) {
         if (Math.random() < 9 * s) emit(GLOW, chest.x + rnd(-60, 60), chest.y + rnd(-60, 60), chest.z + rnd(0, 40), { vy: 60, life: 1.6, s0: 16, s1: 4, color: FLY, glow: 1, a: 0.8 });
         if (feast < 1) return; // they come first, then they bite
         const n = WINGS / FEAST * s; if (unit.hp > n) { unit.hp -= n; return; }
-        bite = true; const hits = beginHits('missile'); hits.damage(unit, unit.hp + 1); hits.finish(); bite = false;
+        bite = true; const hits = beginHits('missile', { echo: true }); hits.damage(unit, unit.hp + 1); hits.finish(); bite = false;
     }
     const left = () => calls.filter(q => q.trigger.armed), closest = () => left().reduce((a, b) => (a && a.trigger.at.distanceTo(plane.position) <= b.trigger.at.distanceTo(plane.position) ? a : b), null)?.trigger ?? null;
     const fight = phases(() => unit.hp, [

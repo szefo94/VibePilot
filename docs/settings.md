@@ -34,6 +34,7 @@ Settings are saved in the browser and apply at once. **Language** (Polski or Eng
 | **On the screen** | Which panels are shown in flight |
 | **Controls** | For kids · Co-pilot and how much it does · Flight model for the Toybox and for the Islands · Show the keys in flight · Mouse steering · Invert pitch · key bindings · gamepad tuning · on a phone: Touch controls |
 
+- **Boss fights** (`bossMode`) is chosen in the start menu beside the mission: Normal (the default) or [Hardmode](toybox.md#hardmode). It is for single-player, and is off with "For kids" or the co-pilot.
 - **On the screen:** the view comes first. Only the weapons (and the railway's plan) are on at the start; the radar, health, score, stars, distances and the turn gauge are off. What matters still shows by itself: health after a hit, the stars when one is about to go. `0` shows everything at once.
 - **Graphics:** Auto, Low, Medium or High. Auto fits the device and lowers the resolution while the frame rate stays low. The levels never change the map or the flight.
 - **Frame limit:** Off, 60 or 30, to save battery and heat.

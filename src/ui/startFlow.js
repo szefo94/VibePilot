@@ -7,7 +7,7 @@
  *           and this map preselected. The Plot is never a room mode: the quest story stays single-player (D-18). Toybox: its
  *           story (toybox/story, ?story), a road through all the places, and the places.
  *   brief   What is chosen: what it is, the goal, against whom, in what, the best result, and its own choices (a story's
- *           chapter, any one reached so far; the camp a raid begins at, ?from=; the difficulty), then Start.
+ *           chapter, any one reached so far; the camp a raid begins at, ?from=; the difficulty; how the bosses fight), then Start.
  *
  * The brief shows the entry under the mouse or the focus, and otherwise the chosen one. A click or a tap chooses, another one on
  * the same entry flies; Enter and a gamepad's confirm fly at once, for the focus has shown the brief already. Start (also
@@ -21,10 +21,11 @@
  * imported only when an online mode is flown.
  */
 import { onLanguage, tr } from '../core/i18n.js';
-import { onSettingChange, setSetting, settings } from '../core/settings.js';
+import { onSettingChange, savedSetting, setSetting, settings } from '../core/settings.js';
 import { storageGet, storageSet } from '../core/storage.js';
 import { onHook } from '../game/hooks.js';
 import { offBackGuard, setStartMenu, startGame } from '../game/session.js';
+import { canBeHard, flight, hardMode, held } from '../game/hardmode.js';
 import { kids } from '../game/kids.js';
 import { BRIEFS, byLevel, levelOf } from '../toybox/briefs.js';
 import { PLACES, baseOf, bestOf, placeOf, planOf, resultId, totalStars } from '../toybox/catalog.js';
@@ -46,8 +47,10 @@ const PLACE = placeOf(params.get('toybox')), BASE = MAP === 'toybox' ? baseOf(PL
 const begin = { [PLACE.id]: BASE }, beginAt = p => begin[p.id] ?? 0;
 /** The chapter of the Toybox's story that Start flies. */
 let turned = TALE ? PLACE.id : saga().at;
-/** Is this entry of the Toybox what the page has loaded? */
-const onPage = e => (e.id === 'tale' ? TALE && turned === PLACE.id : MAP === 'toybox' && !TALE && e.id === PLACE.id && beginAt(PLACE) === BASE);
+/** Does the flight of that place go to its hardmode record? */
+const hardAt = p => hardMode() && canBeHard(p.id);
+/** Is this entry of the Toybox what the page has loaded? Not if its mission has been drawn for the other mode. */
+const onPage = e => (flight.hard === null || flight.hard === hardAt(PLACE)) && (e.id === 'tale' ? TALE && turned === PLACE.id : MAP === 'toybox' && !TALE && e.id === PLACE.id && beginAt(PLACE) === BASE);
 
 const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const HINT = {
@@ -86,8 +89,8 @@ const ENTRIES = {
     }, ...PLACES.map(p => ({ // (a place without a brief of its own has its hint)
         rides: [], about: p.hint, ...BRIEFS[p.id], id: p.id, icon: p.icon, name: p.name, hint: p.hint, place: p,
         goal: () => (onPage(p) ? planOf(p) : p.steps).map(step => tr(step)).join(' → '),
-        stars: () => bestOf(p.id)?.stars ?? 0, top: () => bestOf(p.id),
-        best() { const b = bestOf(resultId(p, beginAt(p))); return b && tr`${b.points} points · ${clock(b.seconds)} · toys ${b.toys}/3`; },
+        hard: () => hardAt(p), stars: () => bestOf(resultId(p, 0, hardAt(p)))?.stars ?? 0, top: () => bestOf(resultId(p, 0, hardAt(p))),
+        best() { const b = bestOf(resultId(p, beginAt(p), hardAt(p))); return b && tr`${b.points} points · ${clock(b.seconds)} · toys ${b.toys}/3`; },
     }))],
 };
 const localMode = () => (settings.freakyMode ? 'plot' : 'conquest');
@@ -113,7 +116,7 @@ function setStars(el, stars) {
 function card(e) {
     const b = document.createElement('button');
     b.type = 'button'; b.className = e.icon ? 'place-card' : `mode-card${e.online ? ' online' : ''}`;
-    b.dataset.action = 'entry'; b.dataset.value = e.id;
+    b.dataset.action = 'entry'; b.dataset.value = e.id; b.classList.toggle('hard', !!e.hard?.());
     b.innerHTML = e.icon ? `<span class="place-icon" aria-hidden="true">${e.icon}</span><span class="place-rides">${e.rides.map(craftIcon).join('')}</span><span class="mode-title"></span><span class="place-stars" role="img"></span>` : '<span class="mode-title"></span><span class="mode-hint"></span>';
     b.querySelector('.mode-title').textContent = tr(e.name);
     if (e.stars) setStars(b.querySelector('.place-stars'), e.stars()); else b.querySelector('.place-stars')?.remove();
@@ -160,9 +163,17 @@ function renderBrief() {
         return [dt, dd];
     }));
     $('.difficulty-toggle').hidden = !e.difficulty;
-    renderBases(e.place);
+    renderBases(e.place); renderBossMode(e);
     startButton.textContent = tr(loading ? 'Loading…' : e.online ? 'Rooms ▶' : 'Start');
     renderChapter(e);
+}
+const HELD = { kids: 'Hardmode is off while the game is set for kids.', copilot: 'In hardmode you steer by yourself: switch the co-pilot off first.' };
+/** How the bosses fight: where there is one, and whether he knows hardmode. */
+function renderBossMode(e) {
+    const box = $('.boss-mode'), can = !e.place || canBeHard(e.place.id), why = held(), hard = savedSetting('bossMode') === 'hard';
+    box.hidden = !(e.place || e.id === 'tale' || e.id === 'plot'); if (box.hidden) return;
+    for (const b of box.querySelectorAll('button')) { const its = b.dataset.value === 'hard'; b.disabled = its && !can; b.setAttribute('aria-pressed', String(its === (hard && can && !why))); }
+    box.querySelector('.boss-mode-note').textContent = tr(!can ? 'No hardmode here: nobody shoots on this mission.' : hard && why ? HELD[why] : hard ? 'Bosses announce every blow. Dodge on the flash, crack the guard with quick shots, break it with a heavy hit, then strike.' : 'Easier fights, without the duel.');
 }
 /** Where to begin, in a place with bases: each with the stars earned from there. */
 function renderBases(place) {
@@ -177,7 +188,7 @@ function renderBases(place) {
         b.setAttribute('aria-pressed', String(i === beginAt(place)));
         b.innerHTML = '<span class="mode-title"></span><span class="place-stars" role="img"></span><span class="mode-hint"></span>';
         b.querySelector('.mode-title').textContent = tr(o.name); b.querySelector('.mode-hint').textContent = tr(o.hint);
-        setStars(b.querySelector('.place-stars'), bestOf(resultId(place, i))?.stars ?? 0);
+        setStars(b.querySelector('.place-stars'), bestOf(resultId(place, i, hardAt(place)))?.stars ?? 0);
         return b;
     }));
     if (had) box.querySelector(`[data-value="${had}"]`).focus({ preventScroll: true });
@@ -271,7 +282,7 @@ export function lockStartFlow(summary) {
     locked = true;
     menu.classList.add('start-locked');
     $('.start-summary').textContent = summary; $('.start-summary').hidden = false;
-    $('.story-chapter').hidden = $('.base-choice').hidden = true; $('.difficulty-toggle').hidden = false;
+    $('.story-chapter').hidden = $('.base-choice').hidden = $('.boss-mode').hidden = true; $('.difficulty-toggle').hidden = false;
     startButton.textContent = tr('Start');
     if (!menu.hidden) startButton.focus({ preventScroll: true });
 }
@@ -282,11 +293,12 @@ menu.addEventListener('click', e => {
     const { action, value } = b.dataset;
     if (action === 'chapter') leaf(Number(value));
     else if (action === 'map-kind') showMap(value);
+    else if (action === 'boss-mode') { pick(shown().id); setSetting('bossMode', value); }
     else if (action === 'base') { const e = shown(); pick(e.id); begin[e.id] = baseOf(e.place, value); renderBrief(); }
     else if (action === 'entry') { if (!e.detail || picked[kind] === value) { hovered = value; startGame(); } else pick(value); } // (no detail: a key or a gamepad)
 });
 
-onSettingChange(key => { if (key === 'kids' && !locked) renderList(); });
+onSettingChange(key => { if (['kids', 'bossMode', 'copilot'].includes(key) && !locked) renderList(); });
 
 // --- Looking: the mouse over an entry, the focus on it ---
 const entryAt = target => target.closest?.('[data-action="entry"]')?.dataset.value ?? null;

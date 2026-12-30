@@ -108,7 +108,7 @@ export function banner(title, sub = '') {
 const GROW = { steer: ['Well flown! Will you steer yourself next time?', 'Yes, I steer'], speed: ['Well flown! Will you mind the speed, too?', 'Yes, I fly'], off: ['You hardly need the co-pilot any more. Alone next time?', 'Yes, alone'] };
 /** r: { place, stars, points, seconds, rows: [[label, detail, points]], record, before: the best until this flight or null, next: { name, go } | null, grow: 'steer' | 'speed' | 'off' | null,
  *  story: { title, text, lines: [[who, what]] }: a chapter of the story, told above the figures, which fold away } */
-export function showResults({ place, stars, points, seconds, rows, record, before, next, cap, story, grow }) {
+export function showResults({ place, hard, stars, points, seconds, rows, record, before, next, cap, story, grow }) {
     const el = make('toybox-results', `
         <h2 id="toybox-results-title"></h2>
         <div class="tb-final" role="img" aria-label="${stars} of 3 stars">${[0, 1, 2].map(i => `<i class="${i < stars ? 'on' : ''}" style="--i:${i}">★</i>`).join('')}</div>
@@ -129,6 +129,7 @@ export function showResults({ place, stars, points, seconds, rows, record, befor
     el.querySelector('h2').textContent = tr(place);
     el.querySelector('.menu-sub').textContent = tr`${points} points · ${clock(seconds)}${record ? ' · new best' : ''}`;
     if (before) el.querySelector('.tb-before').textContent = record ? tr`Best before: ${before.points} points · ${clock(before.seconds)}` : tr`Best: ${before.points} points · ${clock(before.seconds)}`;
+    if (hard) el.querySelector('h2').after(Object.assign(document.createElement('p'), { className: 'hard-tag', textContent: tr('Hardmode') }));
     if (story) {
         el.classList.add('told'); el.querySelector('h2').textContent = tr(story.title);
         const box = el.querySelector('.tb-story'); box.hidden = false; box.querySelector('p').textContent = tr(story.text);
