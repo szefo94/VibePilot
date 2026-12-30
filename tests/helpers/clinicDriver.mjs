@@ -26,7 +26,7 @@ export async function driveClinic({ limit = 400, only = 99, until = 99 } = {}) {
             if (still > 1) { back = 40; turn = -turn; still = 0; log.push(`${(now / 60).toFixed(1)}s stuck ${Math.round(t.x)} ${Math.round(t.z)}`); }
         }
         back--;
-        const run = on && (Math.abs(o) < 0.7 || (d > 65 && now % 3 > 0));
+        const run = on && (Math.abs(o) < 1.1 || d > 55 || now % 2 === 0);
         keys.throttleUp = back <= 0 && run && !rear;
         keys.throttleDown = back > 0 || (back <= 0 && run && rear);
         keys.yawLeft = back > 0 ? turn > 0 : on && o > 0.06;

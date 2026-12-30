@@ -32,20 +32,22 @@ const PAD_ICON = { ice: '🟢', ecg: '🔵', tea: '🟡', quilt: '🟣', heart: 
 /** Animates Baron Fever's joints & mercury thermometer column according to fever progress (0 sick .. 1 cured). */
 function poseBaron(m, t, { walk = null, calm = 0, shiver = 1, happy = 0 }) {
     const s = walk === null ? 0 : Math.sin(walk);
+    // Occasional gentle chill sway instead of constant rapid vibration
+    const chill = shiver > 0.05 && (t % 240) < 32 ? Math.sin(((t % 240) / 32) * Math.PI) * shiver : 0;
     m.legs.forEach((g, i) => { g.rotation.x = (i ? -1 : 1) * 0.65 * s; });
-    m.body.position.y = 22 + (walk === null ? Math.sin(t * 0.06) * 2 : Math.abs(Math.cos(walk)) * 5);
-    m.body.position.x = shiver * Math.sin(t * 1.45) * 2.2;
-    m.body.rotation.z = walk === null ? Math.sin(t * 0.05) * 0.03 : 0.06 * s;
+    m.body.position.y = 22 + (walk === null ? Math.sin(t * 0.055) * 1.8 : Math.abs(Math.cos(walk)) * 5);
+    m.body.position.x = chill * Math.sin(t * 0.38) * 1.2;
+    m.body.rotation.z = walk === null ? Math.sin(t * 0.045) * 0.035 + chill * Math.sin(t * 0.38) * 0.04 : 0.06 * s;
     m.arms.forEach((g, i) => {
-        g.rotation.x = happy > 0.5 ? -1.4 + 0.2 * Math.sin(t * 0.14 + i) : -0.45 + 0.18 * Math.sin(t * 0.12 + i);
-        g.rotation.z = (i ? -1 : 1) * (0.25 + 0.18 * shiver);
+        g.rotation.x = happy > 0.5 ? -1.4 + 0.18 * Math.sin(t * 0.12 + i) : -0.45 + 0.14 * Math.sin(t * 0.08 + i);
+        g.rotation.z = (i ? -1 : 1) * (0.24 + 0.14 * chill);
     });
     m.eyes.forEach(e => { e.scale.y = happy > 0.7 ? 0.22 : t % 170 < 6 ? 0.12 : 1; });
     m.brows.forEach((b, i) => {
         b.rotation.z = (i ? 1 : -1) * (0.45 - 0.8 * happy);
         b.position.y = 10.5 + happy * 2.5;
     });
-    m.mouth.scale.set(1 + 0.25 * happy, happy > 0.5 ? 0.35 : 0.6 + 0.3 * Math.sin(t * 0.2), 1);
+    m.mouth.scale.set(1 + 0.25 * happy, happy > 0.5 ? 0.35 : 0.55 + 0.2 * Math.sin(t * 0.1), 1);
 
     // Mercury column drops from full hot red (calm=0) to calm emerald green (calm=1)
     const frac = Math.max(0.22, 1 - 0.74 * calm);

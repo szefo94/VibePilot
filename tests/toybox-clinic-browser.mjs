@@ -71,6 +71,16 @@ async function rules() {
     });
     check('starts with 4 sick plushies, Baron Fever in his armchair, ambulance empty', start.sick === 4 && start.baronX === -470 && start.carrying === 0, start);
 
+    // Steering: Pola does not spin in place while parked, and turns cleanly once moving
+    const steer = await page.evaluate(() => {
+        B.put(0, -300, 0);
+        B.keys.yawLeft = true; B.run(0.6); B.keys.yawLeft = false;
+        const stillTurn = Math.abs(B.rig.t.heading);
+        B.keys.throttleUp = true; B.keys.yawLeft = true; B.run(0.6); B.keys.throttleUp = false; B.keys.yawLeft = false;
+        return { stillTurn, movingTurn: B.rig.t.heading };
+    });
+    check('ambulance does not turn in place when stopped, and turns smoothly while rolling', steer.stillTurn < 0.001 && steer.movingTurn > 0.25, steer);
+
     // Stage 1: pick up 2 plushies, verify max 2 aboard, deliver to clinic
     const rescue = await page.evaluate(() => {
         const { PATIENTS, CLINIC } = B.map;

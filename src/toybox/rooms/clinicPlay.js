@@ -103,18 +103,23 @@ function makePatient(i) {
             if (me.mode === 'sick') {
                 m.root.position.set(me.x, F, me.z);
                 m.root.rotation.y = turn(m.root.rotation.y, Math.atan2(rig.t.x - me.x, rig.t.z - me.z), 0.06 * dt);
-                m.body.position.x = Math.sin(t * 0.65) * 1.1; // shivering!
-                m.head.rotation.x = 0.14 * Math.sin(t * 0.25);
-                ring.scale.setScalar(1 + 0.09 * Math.sin(t * 0.14));
+                m.body.position.x = 0;
+                // Gentle breathing bob, with a brief tilt right before sneezing
+                const windup = sneeze < 18 ? Math.sin((1 - sneeze / 18) * Math.PI) : 0;
+                m.body.position.y = 14 + Math.sin(t * 0.06) * 0.8;
+                m.head.rotation.x = 0.08 * Math.sin(t * 0.06) - windup * 0.28;
+                ring.scale.setScalar(1 + 0.08 * Math.sin(t * 0.1));
                 if ((sneeze -= dt) <= 0) {
-                    sneeze = 95 + rnd(0, 60);
+                    sneeze = 120 + rnd(0, 70);
                     emit(PUFF, me.x, F + 34, me.z, { vx: rnd(-12, 12), vy: 20, vz: rnd(-12, 12), life: 0.9, s0: 3, s1: 14, color: BLUE_RGB, a: 0.65 });
                 }
             } else if (me.mode === 'clinic' || me.mode === 'cheer') {
-                const hop = me.mode === 'cheer' ? Math.abs(Math.sin(t * 0.18)) * 10 : Math.abs(Math.sin(t * 0.08)) * 2.5;
+                const hop = me.mode === 'cheer' ? Math.abs(Math.sin(t * 0.14)) * 9 : Math.abs(Math.sin(t * 0.06)) * 2;
                 m.body.position.x = 0;
+                m.body.position.y = 14;
+                m.head.rotation.x = 0;
                 m.root.position.set(me.x, F + hop, me.z);
-                m.head.rotation.z = 0.12 * Math.sin(t * 0.12 + i);
+                m.head.rotation.z = 0.1 * Math.sin(t * 0.09 + i);
             }
         },
     };
@@ -244,10 +249,10 @@ export function createSite() {
             alive.add(g.id);
             let m = germMeshes.get(g.id);
             if (!m) { m = M.germModel(g.kind); scene.add(m.root); germMeshes.set(g.id, m); }
-            const hop = g.stun > 0 ? 0 : Math.abs(Math.sin(t * 0.24 + g.id)) * 7;
+            const hop = g.stun > 0 ? 0 : Math.abs(Math.sin(t * 0.16 + g.id)) * 6;
             m.root.position.set(g.x, F + hop, g.z);
             m.root.rotation.y = g.yaw;
-            m.body.rotation.z = g.stun > 0 ? Math.sin(t * 0.6) * 0.35 : Math.sin(t * 0.24 + g.id) * 0.12;
+            m.body.rotation.z = g.stun > 0 ? Math.sin(t * 0.14) * 0.22 : Math.sin(t * 0.16 + g.id) * 0.1;
             const scale = 0.72 + 0.34 * (g.hp / g.maxHp);
             m.root.scale.setScalar(scale);
             if (g.slow > 0 && Math.random() < 0.15 * dt) {
