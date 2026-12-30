@@ -35,6 +35,7 @@
  * markup. This module never imports input.js (input.js imports it).
  */
 import { controls, onControlsChange, setControls } from '../controls/controls.js';
+import { inputMode } from '../controls/inputMode.js';
 import { ACTIONS, DEFAULT_BINDINGS, MAX_CODES, PAD_FAMILIES, PAD_LIMITS } from '../controls/schema.js';
 import { RESERVED, actionLabel, bindable, codeLabel, codeOf, conflicts } from '../controls/keymap.js';
 import { localize, onLanguage, tr } from '../core/i18n.js';
@@ -255,6 +256,8 @@ function buildGamepadSection() {
         type.hidden = !padInUse;
         familyRow.hidden = !!padInUse;
         familySelect.value = f;
+        // on a Steam Deck's own controls both layouts steer with the right stick
+        box.querySelector('[data-control="pad.layout"] option').textContent = tr(inputMode().deck && padInUse ? 'Arcade — right stick steers' : LAYOUT_NAMES[0][1]);
         for (const input of box.querySelectorAll('[data-control]')) {
             const key = input.dataset.control.slice(4); // after "pad."
             if (key === 'family') continue;

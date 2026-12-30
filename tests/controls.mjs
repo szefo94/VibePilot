@@ -216,6 +216,14 @@ guard('padAxesArcade', () => {
         && ax([0, 0, 0, 0], {}, [7]).shoot === true && ax([0, 0, 0, 0], {}, [6]).shoot === false;
     check('padAxesArcade', ok, { lsDown, rsRight, rsUp, swapped, inverted, half, fast, justPast });
 });
+guard('padAxesDeck', () => {
+    // a Deck's sticks: the left one does what W A S D do, the right one the arrows; Swap sticks exchanges them again
+    const ax = (layout, axes, patch) => L.padAxes(pad(axes), layout, tune(patch), 0.5, MAX, {}, true);
+    const left = ax('arcade', [1, -1, 0, 0]), right = ax('arcade', [0, 0, 0, 1]), swapped = ax('arcade', [0, 1, 0, 0], { swapSticks: true }), classic = ax('classic', [0, -0.6, 0, 0.8]);
+    const ok = same(left, { ...ZERO, yaw: -1, throttleUp: 1 }) && same(right, { ...ZERO, pitch: 1 }) && same(swapped, { ...ZERO, pitch: 1 })
+        && same(classic, { ...ZERO, pitch: 0.8, throttleUp: 0.6 });
+    check('padAxesDeck', ok, { left, right, swapped, classic });
+});
 guard('padAxesJoyCon', () => {
     const joy = (axes, down, speed, patch) => L.padAxes(pad(axes, down), 'joycon', tune(patch), speed, MAX);
     const right = joy([1, 0, 0, 0], [], 0.75 * MAX), down = joy([0, 1, 0, 0], [], 0.75 * MAX);

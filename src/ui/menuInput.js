@@ -82,7 +82,7 @@ function padKind(gp) {
     let kind = padKinds.get(gp.index);
     if (!kind || kind.id !== gp.id) {
         const family = padFamily(gp.id);
-        // deck: a Steam Input pad on what looks like a Steam Deck (a guess, for button names only)
+        // deck: a Steam Input pad on what looks like a Steam Deck (a guess: button names, and which stick does what)
         const deck = isSteamDeck({ family, ua: navigator.userAgent, screenW: screen.width, screenH: screen.height });
         padKinds.set(gp.index, kind = { id: gp.id, family, single: isSingleJoyCon(gp.id), deck });
     }

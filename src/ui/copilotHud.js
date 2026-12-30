@@ -52,7 +52,8 @@ function twoKeys() {
         const lines = controlLines(), rows = vehicle().keys.map(r => r[0]), fire = rows.indexOf('fire');
         return inputMode().kind === 'kbm' && fire > 0 && /throttleUp.*yawLeft/.test(rows[0]) ? [lines[0], lines[fire]] : lines.slice(0, 2); // (a line for every row, in their order)
     }
-    const way = inputMode().kind, stick = { touch: 'Left stick: you steer', pad: 'Left stick: you steer' }[way] ?? `${['pitchUp', 'pitchDown', 'rollLeft', 'rollRight'].map(keyOf).join(' ')}: ${tr('you steer')}`;
+    const mode = inputMode(), way = mode.kind, right = mode.deck && controls().pad[mode.family]?.swapSticks !== true;
+    const stick = { touch: 'Left stick: you steer', pad: right ? 'Right stick: you steer' : 'Left stick: you steer' }[way] ?? `${['pitchUp', 'pitchDown', 'rollLeft', 'rollRight'].map(keyOf).join(' ')}: ${tr('you steer')}`;
     return [tr(stick), `${way === 'touch' ? tr('GUN') : keyOf('fire')}: ${tr('you shoot')}`];
 }
 /** A new card, for a child: read out, and with a vehicle's first one what its keys do. */

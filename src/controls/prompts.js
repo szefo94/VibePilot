@@ -17,7 +17,7 @@
  * pick always wins, for the names and for confirm / back alike.
  */
 import { tr } from '../core/i18n.js';
-import { PAD_BUTTONS } from './padLayouts.js';
+import { PAD_BUTTONS, sticksSwapped } from './padLayouts.js';
 import { bindable, codeLabel } from './keymap.js';
 
 /** The styles offered in Settings → Button prompts, after Auto. */
@@ -105,7 +105,7 @@ const VIEW_STEPS = 'D-pad ↕ camera distance, ↔ radar range';
  * @param {'arcade' | 'classic' | 'joycon'} layout an unknown name is described as arcade
  * @param {string} [style] the prompt style (styleFor); 'joycon' names buttons by position
  */
-export function padControlsLine(layout, style) {
+export function padControlsLine(layout, style, deck = false) {
     const compact = layout === 'joycon';
     // position names fit only the pad they describe: a full pad shown "by position" gets Nintendo letters instead
     const s = known(style) === 'joycon' && !compact ? 'nintendo' : known(style);
@@ -122,7 +122,8 @@ export function padControlsLine(layout, style) {
             + tr` · ${of(b.flares)} flares · ${of(b.napalm)} napalm · ${of(b.laser)} laser · ${VIEW_STEPS} · ${of(b.pause)} pause — ${SETTINGS_POINTER}`;
     }
     const b = PAD_BUTTONS.arcade;
-    return tr`Arcade layout — left stick pitch / roll · right stick yaw / throttle · ${g(7)} gun · ${of(b.missile)} missiles · ${of(b.flares)} flares`
+    return (deck ? tr`Arcade layout — left stick yaw / throttle · right stick pitch / roll · ${g(7)} gun · ${of(b.missile)} missiles · ${of(b.flares)} flares`
+        : tr`Arcade layout — left stick pitch / roll · right stick yaw / throttle · ${g(7)} gun · ${of(b.missile)} missiles · ${of(b.flares)} flares`)
         + tr` · ${of(b.bomb)} bombs · ${of(b.napalm)} napalm · ${of(b.laser)} laser · ${of(b.dayNight)} day / night · ${VIEW_STEPS} · ${of(b.pause)} pause — ${SETTINGS_POINTER}`;
 }
 
@@ -259,8 +260,8 @@ const capital = text => text.charAt(0).toUpperCase() + text.slice(1), small = te
 function vehiclePad(ctx) {
     const v = ctx.vehicle, compact = ctx.layout === 'joycon', classic = ctx.layout === 'classic', b = PAD_BUTTONS[compact ? 'joycon' : classic ? 'classic' : 'arcade'];
     const s = known(ctx.style) === 'joycon' && !compact ? 'nintendo' : known(ctx.style), of = buttons => capital([...new Set(buttons.map(i => glyph(s, i)))].filter(Boolean).join(' / '));
-    const rows = v.keys, about = action => rows.find(([what]) => what.split(' ').includes(action))?.[1], [steer, other] = v.padSticks ?? [about('throttleUp'), about('rollLeft')];
-    const sides = classic !== (ctx.swapSticks === true) ? ['Right', 'Left'] : ['Left', 'Right'], lines = [];
+    const rows = v.keys, about = action => rows.find(([what]) => what.split(' ').includes(action))?.[1], [steer, other] = (ctx.deck === true && v.deckSticks) || (v.padSticks ?? [about('throttleUp'), about('rollLeft')]);
+    const swapped = ctx.swapSticks === true, sides = (ctx.deck === true ? swapped : classic !== swapped) ? ['Right', 'Left'] : ['Left', 'Right'], lines = [];
     if (compact) lines.push(tr`Stick: ${small(tr(steer))}`); // one Joy-Con has one stick
     else [steer, other].forEach((text, i) => { if (text) lines.push(tr`${sides[i]} stick: ${small(tr(text))}`); });
     for (const [what, text] of rows) {
@@ -288,7 +289,7 @@ function padHint(ctx) {
             capital(tr`${of(b.pause)} pause`),
         ];
     }
-    const [first, second] = ctx.swapSticks === true ? ['Right', 'Left'] : ['Left', 'Right'], classic = ctx.layout === 'classic', b = classic ? PAD_BUTTONS.classic : PAD_BUTTONS.arcade;
+    const [first, second] = sticksSwapped({ swapSticks: ctx.swapSticks === true }, ctx.layout, ctx.deck) ? ['Right', 'Left'] : ['Left', 'Right'], classic = ctx.layout === 'classic', b = classic ? PAD_BUTTONS.classic : PAD_BUTTONS.arcade;
     const { names: own = {}, mount, cry } = ctx, call = (buttons, name) => `${of(buttons)} ${tr(name).toLowerCase()}`;
     const power = side => (mount === true ? tr`${side} stick: turn · up: beat hard · down: hover` : ctx.arcade === true ? tr`${side} stick: yaw · up: boost · down: brake` : tr`${side} stick: yaw and throttle`);
     // In the Toybox there are no flares and no napalm, and a craft calls its weapons by names of its own
@@ -328,6 +329,7 @@ function padHint(ctx) {
  *   layout         'arcade' | 'classic' | 'joycon': what the pad flies; unknown reads as arcade    — pad
  *   style          the prompt style (styleFor); 'joycon' names buttons by position                  — pad
  *   swapSticks     true when that controller type has its sticks swapped                            — pad
+ *   deck           true on a Steam Deck's own controls, where the sticks go the other way round     — pad
  * @returns {string[]} plain text, one entry per line (a new list each time); empty for a kind that is no input mode
  */
 export function hintLines(kind, ctx) {
