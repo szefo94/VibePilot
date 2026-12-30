@@ -151,7 +151,7 @@ With **Boss fights: Hardmode** in the start menu, the giants of the Plot also fi
 - Their own attacks go on between the combos, in a fixed order.
 - Nothing gives cover from their blows.
 - A crash does not give a giant back anything he has lost.
-- A giant escapes after 8 minutes instead of 5.
+- A giant escapes only after 15 minutes or more instead of 5 (his clock slows down with him while he is open).
 - A giant has up to four times its usual strength, so the fight lasts longer. The number shown on the bar is the real one.
 - Each giant also does two things with its island. The first comes in the first phase, the second in the second phase, then they take turns, one after every two combos. The kinds are explained in the [Toybox](toybox.md#what-he-does-with-the-room).
 
