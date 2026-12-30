@@ -5,6 +5,8 @@
  *   step        (dt)         every simulation step (at most one 60 fps frame), after the AI moved (game/simulation.js)
  *   playerDown  ()           the player was shot down or crashed while RULES.respawn is on (game/respawn.js)
  *   feedback    (facts)      a remark is being made: add what you know of where the player is (feedback/window.js; keys: note.js FACTS)
+ *   playlog     (view)       a step is being recorded: say what the player is at (playlog/record.js view; toybox/index.js)
+ *   missionEnd  (result)     a Toybox mission is over: { stars, points, seconds, times, crashes, losses, toys } (toybox/index.js)
  *   radarBlips  (blips)      push extra minimap blips at each radar sweep (ui/minimap.js)
  *   notification (text, highlight)  a gameplay notification was shown (ui/notifications.js; device-only ones are not)
  *   worldReady  ()           the world is populated: every unit exists (main.js)

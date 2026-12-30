@@ -34,6 +34,7 @@
     <link rel="modulepreload" href="src/ui/touchScreen.js">
     <link rel="modulepreload" href="src/ui/kidsSwitch.js">
     <link rel="modulepreload" href="src/ui/offline.js">
+    <link rel="modulepreload" href="src/playlog/store.js">
     <link rel="modulepreload" href="src/ui/phoneGuard.js">
     <link rel="modulepreload" href="src/lang/pl.js">
     <link rel="modulepreload" href="src/core/offSeed.js">
@@ -75,6 +76,7 @@
     <link rel="modulepreload" href="src/lang/plField.js">
     <link rel="modulepreload" href="src/lang/plWheat.js">
     <link rel="modulepreload" href="src/lang/plFeedback.js">
+    <link rel="modulepreload" href="src/lang/plPlaylog.js">
     <link rel="modulepreload" href="src/lang/plCopilot.js">
     <link rel="modulepreload" href="src/lang/plFlight.js">
     <link rel="modulepreload" href="src/lang/plGame.js">
@@ -184,6 +186,7 @@ src/entities/civilians.js
 src/audio/director.js
 src/game/chatter.js
 src/feedback/sight.js
+src/playlog/record.js
 src/ui/pictureGuard.js
 src/ui/firstFlightHint.js
 three.module.min.js
@@ -248,6 +251,7 @@ src/audio/band.js
 src/audio/songs.js
 src/audio/where.js
 src/feedback/picture.js
+src/playlog/format.js
 src/audio/samples.js
 src/world/landMode.js
 src/world/landscape.js
@@ -568,6 +572,17 @@ src/toybox/looks.js
                 </select>
             </label>
             <p class="menu-hint" data-offline="settings" hidden></p>
+            <label><span>Record how I play (it stays on this device)</span>
+                <select data-setting="playLog">
+                    <option value="auto">Auto — only with the local server</option>
+                    <option value="on">On</option>
+                    <option value="off">Off</option>
+                </select>
+            </label>
+            <div class="menu-buttons menu-row" id="playlog-kept" hidden>
+                <button type="button" data-playlog="save">Save the recordings</button>
+                <button type="button" data-playlog="delete">Delete them</button>
+            </div>
         </details>
         <details class="settings-group" id="settings-display">
             <summary>Display</summary>

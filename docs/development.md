@@ -5,6 +5,7 @@
 - [Where things are](#where-things-are)
 - [Rules worth knowing](#rules-worth-knowing)
 - [Remarks made in the game](#remarks-made-in-the-game)
+- [Recordings of how somebody plays](#recordings-of-how-somebody-plays)
 - [The offline copy](#the-offline-copy)
 - [Measuring performance](#measuring-performance)
 
@@ -50,6 +51,7 @@ GitHub Pages publishes the `master` branch as it is: a push to `master` changes 
 | `npm run test:kids` | The "For kids" mode |
 | `npm run test:offline` | The game without a network; `-- --quick` flies one place |
 | `npm run test:feedback` | Remarks made in the game |
+| `npm run test:playlog` | Recordings of flights: on the local server, in the browser, and their export |
 | `npm run test:audio`, `test:audio-browser` | The sound, as numbers and in the page |
 | `npm run test:toybox-browser` | The Toybox menu, scripted missions, results and stars |
 | `npm run test:toybox-rooms` | The missions of many places; `-- --only=attic,kitchen` |
@@ -92,6 +94,7 @@ Good to know:
 | `src/ui/`, `src/effects/` | Panels, menus, radar; explosions, fire, shake |
 | `src/audio.js`, `src/audio/` | Sound effects; music and engines, all synthesised, with no recordings |
 | `src/career/`, `src/feedback/` | The pilot's record; remarks made in the game |
+| `src/playlog/` | Recordings of flights, and the metrics read out of them |
 | `src/lang/` | Polish texts |
 | `src/mp/`, `src/net/` | The multiplayer client: fetched only with `?mp` |
 | `server/` | The multiplayer server, its simulation and the files to deploy it |
@@ -114,6 +117,22 @@ Good to know:
 
 - **On the local server** each remark is saved in `feedback/` as a Markdown file with a picture beside it. The folder is not in git. Move a remark to `feedback/done/` once it is dealt with.
 - **Anywhere else** nothing can be saved: **Copy** puts the remark on the clipboard, **Picture** shares or downloads the picture.
+
+## Recordings of how somebody plays
+
+A single-player flight can be recorded: keys, sticks and mouse, position and aim, the goal, a boss's announced blows, damage, crashes and stage times. It is for tuning difficulty and for comparing the test bots with a real player. Nothing is ever sent to anyone.
+
+- **On the local server** (`npm run serve`) every flight is recorded by itself, as one JSON-lines file in `playlog/`. The folder is not in git.
+- **Anywhere else** (GitHub Pages, the Steam Deck app) nothing is recorded until Settings → Game → *Record how I play* is **On**. The flights stay in that browser, the newest 80 of them; **Save the recordings** gives them out as one file.
+- **Who is playing:** `&who=<name>` in the address is written into the recording. A page driven by a test is recorded only with `?playlog`.
+
+```sh
+npm run playlog                    # a table by place: presses a minute, reaction to a flash, time to find the goal, hits, crashes
+npm run playlog -- saved.jsonl     # the same for a saved file
+npm run playlog -- --flights       # a line for every flight; --json gives all the numbers
+```
+
+The events are described in `src/playlog/format.js`, the numbers in `src/playlog/metrics.js`. Reaction to a flash exists only in hardmode, the only mode in which a boss announces his blows.
 
 ## The offline copy
 

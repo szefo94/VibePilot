@@ -119,6 +119,7 @@ const SETTINGS_AUDIT = [
     { key: 'aceHunt', def: true, to: false, by: 'check', was: true, now: false },                        // entities/rival.js rivalStatus().hunt
     { key: 'freakyMode', def: false, to: true, by: 'check', was: 'false/true', now: 'true/false' },     // the start menu's Plot / Conquest mode cards
     { key: 'timeOfDay', def: 'day', to: 'night', by: 'select', was: 'day', now: 'night' },               // world/sky.js timeOfDay()
+    { key: 'playLog', def: 'auto', to: 'on', by: 'select', was: 'auto', now: 'on' },                      // playlog/store.js openSink (tests/playlog-browser.mjs)
     // Display
     { key: 'graphics', def: 'auto', to: 'low', by: 'select', was: 'auto', now: 'low' },                    // core/quality.js quality(), or 'auto'
     { key: 'frameLimit', def: 'off', to: '60', by: 'select', was: [true, true], now: [true, false] },      // core/quality.js frameDue: a frame, and another 4 ms after it
@@ -198,6 +199,7 @@ const AUDIT_PAGE = async () => {
         effectsVolume: () => S.settings.effectsVolume,
         difficulty: () => `${Object.keys(DIFFICULTY_PRESETS).find(k => DIFFICULTY_PRESETS[k] === S.difficulty())}/${[...document.querySelectorAll('#start-menu [data-action="difficulty"][aria-pressed="true"]')].map(b => b.dataset.value).join()}`,
         bossMode: () => S.settings.bossMode,
+        playLog: () => S.settings.playLog,
         aceHunt: () => rival.rivalStatus().hunt,
         freakyMode: () => ['plot', 'conquest'].map(m => document.querySelector(`#start-menu [data-action="entry"][data-value="${m}"]`)?.getAttribute('aria-pressed')).join('/'), // the start menu's Plot / Conquest cards
         timeOfDay: () => sky.timeOfDay(),
@@ -1526,7 +1528,7 @@ const probes = {
         });
         const shown = () => page.evaluate(() => !document.getElementById('settings-dialog').hidden);
         const fits = f => f.firstScreen && f.open.sound && f.open.game && !f.open.display && !f.open.screen && f.folded <= 0 && f.unfolded <= 0 && f.lost.length === 0
-            && f.settings === 33 && f.fields >= 28 && f.headers.length === 5 && f.headers.every(h => h >= 40) && f.done;
+            && f.settings === 34 && f.fields >= 28 && f.headers.length === 5 && f.headers.every(h => h >= 40) && f.done;
 
         await worldReady(page);
         await openSettings();
