@@ -238,6 +238,7 @@ export default {
     },
     get touchHint() { return ['Left stick: forward, back and turn', 'Right stick: climb, sink and bank', ...(heli.release ? [heli.pours ? 'DROP tips the bucket: all of it at once' : 'It hovers by itself. DROP lets go of the load'] : ['It hovers by itself']), ...(heli.trigger ? ['GUN: hold it down, water'] : [])]; },
     padSticks: ['Forward, back, sideways', 'Turn, climb and sink'],
+    deckSticks: ['Forward, back, turn', 'Sideways, climb and sink'],
     labels: { shoot: 'GUN', missile: 'ROCKET', bomb: 'DROP' },
     sound: { wave: 'sawtooth', hz: [46, 64], cut: [240, 620], beat: [15, 21], depth: 0.9, gain: [0.05, 0.085] },
     debris: [0xc8242c, 0xf8f6f0, 0x28539c, 0xf0bf48, 0xc8242c, 0xbcc5cc],

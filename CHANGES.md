@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Steam Deck: the sticks changed places
+- On a Deck's own controls the **left stick does what W A S D do** and the **right stick what the arrows do**, in the jet and in every vehicle. Settings → Controls → Gamepad → Swap sticks exchanges them. Other controllers are as they were.
+
 ### Hardmode: bosses as duels
 - **A second way to fight a boss**, chosen in the start menu beside the mission (**Boss fights: Normal / Hardmode**). Normal stays the default. Hardmode is for single-player, and is off with "For kids" or the co-pilot.
 - **Every blow is announced:** a lance, a fan, marks, a wave or a nova, each with its colour and its answer. It follows you, flashes, stands still, and then strikes.

@@ -41,6 +41,7 @@
  *                                            in the vehicle's own order, the most important first; 'Mouse' counts as one, and the clicks
  *                                            (fire, missile) are added by themselves. Say what it does, not what it is called ("Horn: …"),
  *                                            at most 8 rows: the short panel shows them all. Where the meaning changes, make it a getter
+ *   deckSticks: [text, text]                 padSticks for a Steam Deck (left stick, right stick), where they differ
  *   padSticks: [text, text]                  what the two sticks of a gamepad do (the one that steers first), where the rows about
  *                                            W A S D and the arrows do not say it; its buttons are read off `keys`
  *   touchHint: [line, …]                     the same for a phone

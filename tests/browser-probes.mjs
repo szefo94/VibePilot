@@ -4196,7 +4196,7 @@ const probes = {
         return { verdicts, first, second, desktop, windows, otherPageErrors: [...desk.errors, ...menu.errors], pass };
     }, { query: '?autostart&invulnerable&seed=4242', context: PHONE, init: LOW_POWER_INIT }),
     // PAD-01 (D-05, D-09): a Steam Deck's built-in controls (Steam Input's virtual pad, vendor 28de) fly the Arcade
-    // layout — left stick pitch + roll, right stick yaw + throttle, RT guns, LT missiles, LB flares, RB bombs, bottom
+    // layout with the sticks changed places — left stick yaw + throttle (A D, W S), right stick pitch + roll (the arrows), RT guns, LT missiles, LB flares, RB bombs, bottom
     // napalm, left laser, top and View night / day, right nothing, Start pause.
     padDeck: Object.assign(async page => {
         await worldReady(page);
@@ -4229,13 +4229,13 @@ const probes = {
             return { family, deck, active, rest, lsDown, lsRight, rsRight, rsUp, rsDown, rt, rtLight, rtOff, taps, paused: state.isPaused };
         });
         // Through the real frame loop: the stick pitches the plane, Start pauses
-        await page.evaluate(() => window.__stick(1, 1));
+        await page.evaluate(() => window.__stick(3, 1));
         const stickSeen = await seenByFrames(page, state => state.pitchRate > 0);
         const flown = await page.evaluate(async () => {
             const { state } = await import('./src/state.js');
             const { _gpAxes } = await import('./src/input.js');
             const got = { pitch: _gpAxes.pitch, pitchRate: state.pitchRate };
-            window.__stick(1, 0);
+            window.__stick(3, 0);
             return got;
         });
         await page.evaluate(() => window.__press(9));
@@ -4246,10 +4246,10 @@ const probes = {
         const pass = direct.family === 'steam' && direct.deck === true
             && direct.active.index === 0 && direct.active.family === 'steam' && direct.active.layout === 'arcade'
             && zero(direct.rest)
-            && direct.lsDown.pitch === 1 && direct.lsDown.roll === 0 && direct.lsDown.yaw === 0
-            && direct.lsRight.roll === 1 && direct.lsRight.pitch === 0
-            && direct.rsRight.yaw === -1 && direct.rsRight.roll === 0
-            && direct.rsUp.throttleUp === 1 && direct.rsUp.throttleDown === 0 && direct.rsDown.throttleDown === 1 && direct.rsDown.throttleUp === 0
+            && direct.lsDown.throttleDown === 1 && direct.lsDown.pitch === 0 && direct.lsDown.roll === 0
+            && direct.lsRight.yaw === -1 && direct.lsRight.roll === 0
+            && direct.rsRight.roll === 1 && direct.rsRight.yaw === 0
+            && direct.rsUp.pitch === -1 && direct.rsUp.throttleUp === 0 && direct.rsDown.pitch === 1 && direct.rsDown.throttleDown === 0
             && direct.rt === true && direct.rtLight === false && direct.rtOff === false
             && t.lt === '-1,0,0,0,0,0' && t.lb === '0,-1,0,0,0,0' && t.rb === '0,0,-1,0,0,0' && t.bottom === '0,0,0,-1,0,0'
             && t.left === '0,0,0,0,1,0' && t.top === '0,0,0,0,0,1' && t.view === '0,0,0,0,0,1' && t.right === '0,0,0,0,0,0'
