@@ -44,10 +44,10 @@ async function rules() {
     });
     check('sugar monsters: a dead one builds a lot of the castle and pays; an enraged one dissolves and leaves nothing', cubes.paid === 16 && cubes.lot === 1 && cubes.raged && cubes.melted && cubes.after === cubes.before, cubes);
     const ants = await page.evaluate(() => {
-        B.T.skip(); const C = B.T.run.room.cafe, had = C.sugar, tag = C.shop.spots[0].tags[0].mesh.position, points = B.T.result().points; B.run(1); B.put(tag.x, tag.z); B.run(1.2); const bought = [C.shop.spots[0].kind, had - C.sugar]; C.shop.build(0, null); C.sugar = 5; B.put(tag.x, tag.z); B.run(1.2); const poor = C.shop.spots[0].kind;
-        B.put(-840, -560); const lost = B.until(() => B.T.run.lost, 70), left = C.castle.left; B.run(4); return { bought, poor, lost: !!lost, left, again: [B.T.run.task, C.castle.left, C.sugar === had, B.T.run.losses], fewer: points - B.T.result().points };
+        B.T.skip(); const C = B.T.run.room.cafe, had = C.sugar, tag = C.shop.spots[0].tags[0].mesh.position, points = B.T.result().points; B.run(1); B.put(tag.x, tag.z); B.run(1.2); const bought = [C.shop.spots[0].kind, had - C.sugar]; const circle = [C.shop.spots[0].ring.radius(), C.shop.spots[0].ring.material.color.getHex()]; C.shop.build(0, null); C.sugar = 5; B.put(tag.x, tag.z); B.run(1.2); circle.push(C.shop.spots[0].ring.radius()); const poor = C.shop.spots[0].kind;
+        B.put(-840, -560); const lost = B.until(() => B.T.run.lost, 70), left = C.castle.left; B.run(4); return { bought, circle, poor, lost: !!lost, left, again: [B.T.run.task, C.castle.left, C.sugar === had, B.T.run.losses], fewer: points - B.T.result().points };
     });
-    check('ants: a turret costs sugar; whoever does nothing loses the castle, and begins the stage again', ants.bought[0] && ants.bought[1] >= 25 && ants.poor === null && ants.lost && ants.left === 0 && ants.again.join() === '2,1,true,1' && ants.fewer > 0, ants); await page.context().close();
+    check('ants: a turret costs sugar; whoever does nothing loses the castle, and begins the stage again', ants.bought[0] && ants.bought[1] >= 25 && ants.poor === null && ants.lost && ants.left === 0 && ants.again.join() === '2,1,true,1' && ants.fewer > 0, ants); check('the turret shows how far it reaches: a dashed circle that goes with it', ants.circle[0] > 200 && ants.circle[1] > 0 && ants.circle[2] === 0, ants.circle); await page.context().close();
     page = await open();
     const boss = await page.evaluate(() => {
         B.T.skip(); B.T.skip(); B.T.skip(); B.run(5); const b = B.T.boss(), was = b.unit.hp; B.hit(b.unit, 60); const armour = b.unit.hp === was, from = b.left(); B.put(-840, -560); B.run(8); const nearer = b.left() < from;

@@ -3,16 +3,17 @@
  * nothing in the plush clinic can wreck her.
  *
  *   W A S D           drive and turn
- *   fire (Space)      CARE: pick up patients, build or upgrade aid stations, soothe germs, or apply care on sequence pads
- *   missile (R)       PULSE: send a cyan rhythm wave that recharges nearby aid stations and syncs the heart monitor
- *   flares (Q)        SIREN: sound the two-tone siren (and turbo burst when ready), scatter germs, or pour warm tea on the tea pad
+ *   fire (Space)      CARE: pick up patients, soothe the germs near her, or use what stands at a care pad
+ *   missile (R)       PULSE: a wave that fills up the aid stations near her, or starts the heart monitor
+ *   flares (Q)        SIREN: when it is charged it drives germs back and she goes faster for a while; on the tea pad it always pours tea
  *
  *   rig               what Pola and the clinic tell each other:
  *     t               where she is and how she moves (farmDrive.js)
  *     carrying        how many plushies ride in the back just now (0..2)
  *     door            0..1 how wide the rear doors swing open (animates on load/unload)
+ *     high            true: seen from higher up, to look over the whole floor
  *     blocks          [{ x, z, r }] extra obstacles besides the map solids
- *     onCare, onPulse, onSiren   callbacks registered by the active stage
+ *     onCare(), onPulse(), onSiren(strong)   callbacks of the stage; `strong`: the siren was charged
  *     pulse(color)    expand a visible ring around Pola
  *     shove(dx, dz), flashDoor(), clear()
  */
@@ -29,12 +30,12 @@ import { plane } from '../plane.js';
 import { keepOut, newRide, roll } from './farmDrive.js';
 
 const F = groundLevel, RIDE = 12, TURBO_FOR = 2.2 * TARGET_FPS, SEAT = { close: 0.82, normal: 1, far: 1.28 };
-const POINTS = [[0, 20, 16], [0, 0, 16], [0, -20, 16]], EYE = { back: 175, up: 152, ahead: 86 };
+const POINTS = [[0, 20, 16], [0, 0, 16], [0, -20, 16]], EYE = { back: 175, up: 152, ahead: 86 }, ABOVE = { back: 232, up: 262, ahead: 104 };
 export const GEAR = Object.freeze({ speed: 2.95, back: 1.9, ease: 0.085, brake: 0.16, round: 30, creep: 0 });
 const near = (a, b, k, dt) => a + (b - a) * (1 - Math.pow(1 - k, dt)), clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 export const rig = {
-    t: newRide(), carrying: 0, door: 0, blocks: [], onCare: null, onPulse: null, onSiren: null,
+    t: newRide(), carrying: 0, high: false, door: 0, blocks: [], onCare: null, onPulse: null, onSiren: null,
     _waves: [], _doorHold: 0,
     pulse(color = 0x52e0a0, maxR = 115) { rig._waves.push({ color, r: 22, maxR, t: 0, life: 24 }); },
     flashDoor() { rig._doorHold = 42; },
@@ -43,7 +44,7 @@ export const rig = {
 };
 
 function makeAmbulance() {
-    let m = null, snap = true, turbo = 0, wail = 0, lift = 0, lean = 0, careCool = 0, pulseCool = 0, sirenCool = 0, fireHeld = false;
+    let m = null, snap = true, turbo = 0, wail = 0, lift = 0, lean = 0, careCool = 0, pulseCool = 0, sirenCool = 0, height = 0, fireHeld = false;
     let ringPool = null, _v = null, _w = null, _e = null;
     const pose = () => { const t = rig.t; plane.position.set(t.x, F + RIDE, t.z); plane.quaternion.setFromEuler(_e.set(0, t.heading, 0)); plane.updateMatrixWorld(true); };
 
@@ -146,11 +147,14 @@ function makeAmbulance() {
         },
         touch: () => true,
         camera(dt, camera) {
-            const t = rig.t, k = SEAT[settings.cameraView] ?? 1, s = Math.sin(t.heading), c = Math.cos(t.heading);
-            _v.set(t.x - s * EYE.back * k, F + EYE.up * k, t.z - c * EYE.back * k);
+            const t = rig.t, k = SEAT[settings.cameraView] ?? 1, s = Math.sin(t.heading), c = Math.cos(t.heading); height = near(height, rig.high ? 1 : 0, 0.03, dt); const at = key => EYE[key] + (ABOVE[key] - EYE[key]) * height;
+            // Never through a wall: with one at her back the camera comes nearer and climbs, so that it does not look into her roof.
+            const { min, max } = solidWorld().arena.room, back = at('back') * k;
+            _v.set(clamp(t.x - s * back, min[0] + 14, max[0] - 14), F + at('up') * k, clamp(t.z - c * back, min[2] + 14, max[2] - 14));
+            const short = Math.hypot(_v.x - t.x, _v.z - t.z) / back; _v.y += (1 - short) * 40;
             camera.position.lerp(_v, snap ? 1 : 1 - Math.pow(0.91, dt));
             snap = false;
-            camera.lookAt(_w.set(t.x + s * EYE.ahead, F + 16, t.z + c * EYE.ahead));
+            camera.lookAt(_w.set(t.x + s * at('ahead'), F + 16, t.z + c * at('ahead')));
         },
         aim(origin, dir) {
             origin.copy(plane.position);
@@ -176,32 +180,33 @@ function makeAmbulance() {
                 sirenCool = 24;
                 rig.pulse(0xf4b63c, 165);
                 _playClinic('siren');
-                if (state.flareAmmo > 0) {
+                const strong = state.flareAmmo > 0;
+                if (strong) {
                     state.flareAmmo = 0;
                     state.flareReloadTimer = me.ammo.flare.reload;
                     turbo = TURBO_FOR;
                     wail = 46;
                 }
-                rig.onSiren?.();
+                rig.onSiren?.(strong);
             }
             return true;
         },
-        ammo: { flare: { max: 1, reload: 3.2 * TARGET_FPS } },
+        ammo: { flare: { max: 1, reload: 6 * TARGET_FPS } },
         names: { flare: 'SIREN' },
         get keys() {
             return [
                 ['throttleUp yawLeft throttleDown yawRight', 'Drive and turn'],
-                ['fire', 'Care: rescue plushies, build or upgrade stations, or apply bandages and ice'],
-                ['missile', 'Pulse: recharge nearby stations or sync the heart monitor'],
-                ['flares', 'Siren: scatter germs, pour warm tea, and burst forward'],
+                ['fire', 'Care: pick up plushies, soothe the germs near you, or use a care pad'],
+                ['missile', 'Pulse: fill up the aid stations near you, or start the heart monitor'],
+                ['flares', 'Siren: drive the germs back and go faster, or pour warm tea'],
             ];
         },
         get touchHint() {
             return [
-                'Stick: drive and turn',
-                'CARE: rescue plushies, build stations, apply bandages',
-                'PULSE: recharge stations and sync the monitor',
-                'SIREN: scatter germs, pour tea, and speed boost',
+                'Stick: drive and turn. Drive onto a price tag to buy',
+                'CARE: pick up plushies, soothe germs, use a care pad',
+                'PULSE: fill up stations, start the monitor',
+                'SIREN: drive germs back, pour tea, go faster',
             ];
         },
         labels: { shoot: 'CARE', missile: 'PULSE', flare: 'SIREN' },

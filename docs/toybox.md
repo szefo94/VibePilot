@@ -121,7 +121,7 @@ By tank you hold a sand castle and build turrets round it, then you take the pla
 
 - *Extra task, drawn in some flights:* Fill the buckets from the air · Bowl the skittles over · Water the sunflowers
 - *May take the place of a stage:* Drive out the mole
-- *Good to know:* Drive onto a price tag to build a turret with the shells you have collected. The castle can be lost: then the stage starts again.
+- *Good to know:* Drive onto a price tag to build a turret with the shells you have collected. A dashed circle in the turret's colour shows how far it reaches. The castle can be lost: then the stage starts again.
 
 ### Village playground
 
@@ -355,21 +355,37 @@ A scout camp by the lake. Everybody is asleep, and the campfire has got up. No g
 
 ### The plush clinic
 
-A winter cold has swept through the nursery, and there are no guns: drive an ambulance, build medical aid stations to guard the clinic tent, and cure Baron Fever with care sequences.
+A winter cold has swept through the nursery, and there are no guns: drive an ambulance over a patchwork quilt, put up aid stations along the bandages the germs come by, and cure Baron Fever.
 
-![Pola the ambulance rescuing plushies in the plush clinic](img/clinic.jpg)
+![Pola the ambulance on the quilt in the plush clinic](img/clinic.jpg)
 
-**You steer:** [Ambulance](controls.md#ambulance) · **Level:** Medium · **Against:** Sniffle germs and fever blobs, then Baron Fever, shivering at 41 degrees · **Opens with** `?toybox=clinic`
+**You steer:** [Ambulance](controls.md#ambulance) · **Level:** Medium · **Against:** Six kinds of germs, then Baron Fever, shivering at 41 degrees · **Opens with** `?toybox=clinic`
 
-1. **Rescue the four plushies**. Four plush toys have caught a cold around the nursery. Drive up to each and press `Space` (`CARE`) to load up to two at a time and take them to the clinic tent.
-2. **Guard the clinic**. Sniffle germs and fever blobs march down three toy-road lanes toward the clinic tent. Drive onto the marked floor pads and press `Space` (`CARE`) to build or upgrade Tea Dispensers, Mint Diffusers, and Lullaby Bells; press `R` (`PULSE`) nearby to recharge and boost them, `Q` (`SIREN`) to scatter and stun germs, and pick up supply crates at the Pharmacy on the east.
-3. **Cure Baron Fever**. Baron Fever shivers at 41.0°C and cannot be attacked. Drive onto the lit care pads in exact order and press each pad's tool (`CARE`, `PULSE`, or `SIREN`) across three escalating care sequences — a 3-step triage, a 4-step musical echo, and a 5-step grand remedy finishing right in front of him — until his fever drops to 36.6°C.
+1. **Rescue the four plushies**. Four plush toys have caught a cold around the nursery. Drive up to each and press `Space` (`CARE`) to load up to two at a time and take them to the clinic tent. Each one brings a few supplies for the next stage.
+2. **Guard the clinic**. Five waves of germs come from the door, the window and the tissues, along a net of bandages with crossings, and no two waves come the same way. Arrows on the bandages show the roads of the next wave. Drive onto a price tag to put up an aid station; its dashed circle shows how far it reaches, before you buy it too. Drive onto a lever plate to turn a barrier, which sends the germs round the other way.
+3. **Cure Baron Fever**. He cannot be attacked. Drive onto the care pads in the right order and press each pad's key. The first three are shown; after that the order is played once and has to be remembered. He sneezes germs onto the pads: soothe a germ with `Space` before the pad works. The cure is done at 36.6°C.
 
-![Ambulance tower defence in the plush clinic](img/clinic-ward.jpg)
+![Aid stations, barriers and germs on the quilt](img/clinic-ward.jpg)
 
-![Baron Fever sequence protocol](img/clinic-boss.jpg)
+| Aid station | Price | What it does | Good place |
+|---|---|---|---|
+| 🟠 Teapot | 30 | Splashes a group and leaves a warm puddle | A crossing |
+| 🟢 Pot of mint | 25 | Slows everything within reach | A long stretch that other stations see |
+| 🟣 Bell | 40 | A note that jumps from germ to germ | The middle, between several roads |
+| 🔴 Plaster roll | 45 | Goes through everything in a line, and far | The end of a straight road |
 
-- *Good to know:* The clinic can catch a cold in Stage 2: then only Stage 2 starts again. In Stage 3, pressing the wrong tool or pad in Phase 2–3 resets the current sequence.
+| Germ | Its habit |
+|---|---|
+| Sneezer | None, but they come in numbers |
+| Sniffle | Fast, and slips under a closed barrier |
+| Bubble | The bubble takes four hits before the germ feels anything |
+| Cougher | Silences the nearest station for a while; the bell works best on it |
+| Fever | Hardly minds tea; mint works best on it |
+| King Flu | Very strong, and leaves four sniffles behind |
+
+![Baron Fever and his care pads](img/clinic-boss.jpg)
+
+- *Good to know:* Every station has three levels. Stations run out of medicine: press `R` (`PULSE`) near one to fill it up. `Q` (`SIREN`) sends germs back a little. A tin of supplies appears on the quilt now and then. The clinic can catch a cold in stage 2: then only this stage starts again. A mistake at Baron Fever's starts the current order again, and shows the next pad.
 
 ### The scrapyard
 
@@ -512,7 +528,7 @@ Deliver coffee, then defend the sugar castle with turrets. The castle can be los
 3. **Hold the castle against the ants** *(tank)*. Ants have smelt the sugar and are marching on the castle. Build turrets and shoot. If they get in, the castle is lost.
 4. **Stop the Barista** *(tank)*. The ants have turned the espresso machine into a walking robot. Shoot at the glowing valves on its knees before it reaches the castle.
 
-- *Good to know:* Helicopter in the first stage; `E` lets go of the tray. With the tank, drive onto a price tag to build a turret with the sugar you have collected. The fight against the Barista begins in the tank and ends in the jet.
+- *Good to know:* A dashed circle in the turret's colour shows how far it reaches. Helicopter in the first stage; `E` lets go of the tray. With the tank, drive onto a price tag to build a turret with the sugar you have collected. The fight against the Barista begins in the tank and ends in the jet.
 
 ### The toy shop at night
 

@@ -241,9 +241,11 @@ It glides on after you let go.
 | Keyboard and mouse | Gamepad (Xbox) | Phone | What it does |
 |---|---|---|---|
 | `W` `A` `S` `D` | Left stick | Left stick | Drive and turn |
-| `Space` or left click | RT | **CARE** | Rescue plushies, build or upgrade aid stations, soothe germs, or apply bandages and ice |
-| `R` or right click | LT | **PULSE** | Recharge and boost nearby aid stations, or sync the heart monitor |
-| `Q` | LB | **SIREN** | Scatter and stun germs, pour warm tea on the tea pad, and burst forward with siren |
+| `Space` or left click | RT | **CARE** | Pick up plushies, soothe the germs near you, use a care pad |
+| `R` or right click | LT | **PULSE** | Fill up the aid stations near you, or start the heart monitor |
+| `Q` | LB | **SIREN** | Send germs back and stun them, pour the tea on its pad, and a short burst of speed |
+
+Aid stations have no key: drive onto a price tag and stay for half a second. Driving onto a lever plate turns its barrier.
 
 ### Magnet crane
 

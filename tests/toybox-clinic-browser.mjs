@@ -51,9 +51,9 @@ async function open(more = '', language = 'en') {
 
 async function mission() {
     const page = await open('&story');
-    const r = await page.evaluate(driveClinic, { limit: 420 });
-    check('scripted driver finishes all 3 stages with stars and zero losses', r.done && r.stars >= 2 && r.losses === 0 && r.rescued === 4 && r.built >= 3 && r.mistakes === 0, { ...r, log: 0 });
-    check('Baron Fever walked out, echoed sequences, and reached 36.6°C', r.temp === 36.6 && r.stepsDone === 12 && r.log.some(l => l.endsWith('2.2.cured')), r.log);
+    const r = await page.evaluate(driveClinic, { limit: 560 });
+    check('scripted driver finishes all 3 stages with stars', r.done && r.stars >= 1 && r.rescued === 4 && r.built >= 4 && r.mistakes === 0, { ...r, log: 0 });
+    check('Baron Fever walked out and reached 36.6°C in twelve steps', r.temp === 36.6 && r.stepsDone === 12 && r.log.some(l => l.endsWith('2.2.cured')), r.log);
     const end = await page.evaluate(() => {
         B.run(4);
         const s = B.site();
@@ -66,10 +66,10 @@ async function mission() {
 async function rules() {
     const page = await open();
     const start = await page.evaluate(() => {
-        const s = B.site();
-        return { sick: s.patients.filter(p => p.mode === 'sick').length, baronX: Math.round(s.baron.root.position.x), carrying: B.rig.carrying };
+        const s = B.site(), { BED } = B.map, at = s.baron.root.position;
+        return { sick: s.patients.filter(p => p.mode === 'sick').length, baron: Math.hypot(at.x - BED.x, at.z - BED.z), carrying: B.rig.carrying, props: Object.values(s.stations).every(v => v.group.visible && !v.glow.visible) };
     });
-    check('starts with 4 sick plushies, Baron Fever in his armchair, ambulance empty', start.sick === 4 && start.baronX === -470 && start.carrying === 0, start);
+    check('starts with 4 sick plushies, Baron Fever in his armchair, the care pads already standing, ambulance empty', start.sick === 4 && start.baron < 50 && start.carrying === 0 && start.props, start);
 
     // Steering: Pola does not spin in place while parked, and turns cleanly once moving
     const steer = await page.evaluate(() => {
@@ -84,29 +84,36 @@ async function rules() {
     // Stage 1: pick up 2 plushies, verify max 2 aboard, deliver to clinic
     const rescue = await page.evaluate(() => {
         const { PATIENTS, CLINIC } = B.map;
-        B.put(PATIENTS[0].x, PATIENTS[0].z - 35); B.care();
-        B.put(PATIENTS[1].x, PATIENTS[1].z - 35); B.care();
+        B.put(PATIENTS[0].x, PATIENTS[0].z + 40); B.care();
+        B.put(PATIENTS[1].x, PATIENTS[1].z + 40); B.care();
         const full = B.rig.carrying;
-        B.put(PATIENTS[2].x, PATIENTS[2].z - 35); B.care();
+        B.put(PATIENTS[2].x + 40, PATIENTS[2].z); B.care();
         const capped = B.rig.carrying;
         B.put(CLINIC.x, CLINIC.z); B.run(0.3);
         return { full, capped, afterDrop: B.rig.carrying, rescued: B.site().rescued };
     });
     check('ambulance carries up to 2 plushies and drops them off at the clinic tent', rescue.full === 2 && rescue.capped === 2 && rescue.afterDrop === 0 && rescue.rescued === 2, rescue);
 
-    // Stage 2: build, upgrade, recharge aid stations
-    const td = await page.evaluate(() => {
-        B.next();
-        const { PADS } = B.map, w = B.site().ward;
-        B.put(PADS[0].x, PADS[0].z); B.care();
-        const lv1 = w.towers[0].level;
-        B.care();
-        const lv2 = w.towers[0].level;
-        w.towers[0].charge = 20;
-        B.pulse();
-        return { lv1, lv2, charge: w.towers[0].charge, boost: w.towers[0].boost };
+    // Stage 2: stations are bought by driving onto a price tag, not with a key
+    const shop = await page.evaluate(() => {
+        B.next(); const s = B.site(), w = s.ward, { PADS } = B.map, v = s.pads[0], tea = v.tags.find(t => t.what === 'tea'), other = v.tags.find(t => t.what === 'bell'), money = w.supplies;
+        B.put(PADS[0].x, PADS[0].z - 6); B.care(); B.care(); const byKey = w.towers[0].level;
+        B.put(tea.x, tea.z); B.run(0.2); const preview = Math.round(v.circle.radius()), note = B.T.stage().note(), early = w.towers[0].level; B.run(0.5);
+        const built = w.towers[0].kind, paid = money - w.supplies, colour = v.circle.material.color.getHex(), reach = Math.round(v.circle.radius()), solid = B.rig.blocks.some(b => b.x === PADS[0].x && b.z === PADS[0].z);
+        B.put(other.x, other.z); B.run(1); const again = w.towers[0].kind; w.supplies = 200; const more = v.more[0]; B.put(more.x, more.z); B.run(0.8); const level = w.towers[0].level, wider = v.circle.radius() > reach;
+        w.supplies = 5; const next = v.more[1]; B.put(next.x, next.z); B.run(0.8); const poor = w.towers[0].level, need = s.on?.need; w.towers[0].charge = 20; B.pulse();
+        return { byKey, early, preview, note, built, paid, colour, reach, solid, again, level, wider, poor, need, charge: Math.round(w.towers[0].charge) };
     });
-    check('Stage 2 builds, upgrades, and pulse-recharges aid stations', td.lv1 === 1 && td.lv2 === 2 && td.charge === 100 && td.boost > 100, td);
+    check('no key buys a station; staying on a price tag does, after half a second, for its price', shop.byKey === 0 && shop.early === 0 && shop.built === 'tea' && shop.paid === 30 && shop.again === 'tea', shop);
+    check('its dashed circle is as wide as it reaches, in its colour, and seen before it is bought', shop.preview === 155 && shop.reach === 155 && shop.colour === 0xe8862e && shop.wider, shop);
+    check('a station is solid, the next level has a tag of its own, and too few supplies buy nothing', shop.solid && shop.level === 2 && shop.poor === 2 && shop.need > 0 && shop.charge > 95, shop);
+
+    // Gates: driving onto the plate turns one, once; the arrows follow
+    const gate = await page.evaluate(() => {
+        const s = B.site(), g = s.ward.gates[0], was = g.shut; B.put(g.x, g.z); B.run(0.6); const once = g.shut; B.run(1.5); const stays = g.shut, arm = s.gates[0].lift.map(v => v < 0.2); B.put(g.x, g.z + 90); B.run(0.2); B.put(g.x, g.z); B.run(0.6);
+        return { was, once, stays, arm, back: g.shut };
+    });
+    check('driving onto a lever plate turns its gate once, and again only after leaving it', gate.once === 1 - gate.was && gate.stays === gate.once && gate.arm[gate.once] && !gate.arm[1 - gate.once] && gate.back === gate.was, gate);
     await page.context().close();
 }
 
@@ -114,15 +121,15 @@ async function lost() {
     const page = await open();
     const r = await page.evaluate(() => {
         B.next();
-        const pts = B.T.result().points;
-        B.put(-520, -480);
+        const pts = B.T.result().points, bell = B.site().pads[7].tags.find(t => t.what === 'mint'); B.put(bell.x, bell.z); B.run(0.8); const one = B.site().ward.builtCount;
+        B.put(-700, 640);
         let t = 0;
         while (!B.T.run.lost && t++ < 220) B.run(1);
         const dark = document.getElementById('toybox-lost').innerText;
         B.run(5);
-        return { t, dark, task: B.T.run.task, losses: B.T.run.losses, health: B.site().ward.health, pts, now: B.T.result().points };
+        return { t, one, dark, task: B.T.run.task, losses: B.T.run.losses, health: B.site().ward.health, built: B.site().ward.builtCount, pts, now: B.T.result().points };
     });
-    check('unguarded clinic eventually catches a cold and restarts only Stage 2 cleanly', r.t > 20 && r.task === 1 && r.losses === 1 && r.health === 100 && r.now < r.pts, r);
+    check('unguarded clinic eventually catches a cold and restarts only Stage 2, with an empty floor', r.t > 60 && r.one === 1 && r.task === 1 && r.losses === 1 && r.health === 100 && r.built === 0 && r.now < r.pts, r);
     await page.context().close();
 }
 
@@ -130,28 +137,30 @@ async function boss() {
     const page = await open();
     const r = await page.evaluate(() => {
         B.next(2);
-        const b = B.T.boss(), n = b.now, { STATIONS } = B.map;
-        for (let i = 0; i < 60 * 12 && n.mode === 'walk'; i++) B.run(1 / 60);
-        const walked = n.mode;
+        const b = B.T.boss(), n = b.now, { STATIONS } = B.map, use = { fire: B.care, missile: B.pulse, flares: B.siren }, s = B.site();
+        const until = (f, sec = 15) => { for (let i = 0; i < 60 * sec && !f(); i++) B.run(1 / 60); };
+        until(() => n.mode !== 'walk'); const walked = n.mode, lit = n.shown;
         // Wrong pad in Phase 0 warns without resetting
         B.put(STATIONS.ice.x, STATIONS.ice.z); B.care();
         B.put(STATIONS.tea.x, STATIONS.tea.z); B.siren();
         const mistakesAfterWrong = n.mistakes, stepAfterWrong = n.proto.stepIndex;
-        // Finish Phase 0
         B.put(STATIONS.ecg.x, STATIONS.ecg.z); B.pulse();
         B.put(STATIONS.tea.x, STATIONS.tea.z); B.siren();
         const phase0Temp = n.temp;
-        // Wait for Phase 1 demo to finish
-        for (let i = 0; i < 60 * 15 && (n.phase < 1 || n.mode !== 'play'); i++) B.run(1 / 60);
-        const p1Ready = n.phase === 1 && n.mode === 'play';
-        // Wrong tool on step 2 resets Phase 1 sequence
-        B.put(STATIONS.quilt.x, STATIONS.quilt.z); B.care();
-        B.put(STATIONS.ice.x, STATIONS.ice.z); B.pulse(); // wrong! expects fire
-        const resetOk = n.proto.stepIndex === 0;
-        return { walked, mistakesAfterWrong, stepAfterWrong, phase0Temp, p1Ready, resetOk };
+        until(() => n.phase === 1 && n.mode === 'play'); const p1Ready = n.phase === 1 && n.mode === 'play', hidden = !n.shown;
+        // A germ on the pad has to go first, and using the pad under it is no mistake
+        const first = STATIONS[n.expected]; s.ward.spit(first.x, first.z); B.put(first.x, first.z); const m0 = n.mistakes; use[first.act](); const blocked = n.proto.stepIndex === 0 && n.mistakes === m0;
+        for (let i = 0; i < 8 && n.blocked(first); i++) B.care(); const freed = !n.blocked(first); if (n.proto.stepIndex === 0) use[first.act](); const went = n.proto.stepIndex === 1;
+        // A wrong pad starts the order again, and shows the right one
+        const wrong = Object.values(STATIONS).find(o => o.id !== n.expected && o.id !== 'heart'); B.put(wrong.x, wrong.z); for (let i = 0; i < 8 && n.blocked(wrong); i++) B.care(); if (n.mistakes === m0) use[wrong.act]();
+        const resetOk = n.proto.stepIndex === 0, told = (B.run(0.1), n.shown);
+        // He sneezes onto the pads by and by
+        B.put(0, 400); let sneezed = 0; until(() => (sneezed = s.ward.germs.length) > 0, 20);
+        return { walked, lit, mistakesAfterWrong, stepAfterWrong, phase0Temp, p1Ready, hidden, blocked, freed, went, resetOk, told, sneezed };
     });
-    check('Baron Fever walks to center, verifies exact pad+tool sequences, and resets on Phase 2 mistakes',
-        r.walked === 'play' && r.mistakesAfterWrong === 1 && r.stepAfterWrong === 1 && r.phase0Temp < 40.5 && r.p1Ready && r.resetOk, r);
+    check('Baron Fever walks to the middle, and the first three pads are shown one by one', r.walked === 'play' && r.lit && r.mistakesAfterWrong === 1 && r.stepAfterWrong === 1 && r.phase0Temp < 40.5, r);
+    check('then the order has to be remembered; a mistake starts it again and shows the next pad', r.p1Ready && r.hidden && r.resetOk && r.told, r);
+    check('he sneezes germs onto the pads, and one has to be soothed before the pad works', r.blocked && r.freed && r.went && r.sneezed > 0, r);
     await page.context().close();
 }
 

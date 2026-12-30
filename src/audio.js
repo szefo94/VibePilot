@@ -302,6 +302,11 @@ const CLINIC_SFX = {
     shiver: (t, k) => { let last; for (let i = 0; i < 4; i++) last = sweep(t + i * 0.07, 'triangle', (260 + (i % 2) * 50) * k, (240 + (i % 2) * 50) * k, 0.05, 0.09, 0.08); return last; },
     note: (t, k, hz = 523.25) => { sweep(t, 'triangle', hz, hz, 0.18, 0.16, 0.34); return sweep(t, 'sine', hz * 2, hz * 2, 0.1, 0.07, 0.22); },
     wrong: t => { sweep(t, 'square', 220, 185, 0.14, 0.07, 0.18); return sweep(t + 0.16, 'square', 175, 145, 0.18, 0.07, 0.22); },
+    pop: (t, k) => { sweep(t, 'sine', 420 * k, 1500 * k, 0.05, 0.2, 0.07); return burst(t, 'highpass', 3400 * k, 2600, 1, 0.12, 0.05); },
+    rip: (t, k) => burst(t, 'bandpass', 1500 * k, 3600 * k, 1.4, 0.16, 0.16),
+    gate: (t, k) => { sweep(t, 'triangle', 330 * k, 494 * k, 0.1, 0.16, 0.14); return burst(t + 0.13, 'bandpass', 1500 * k, 700, 3, 0.26, 0.05); },
+    wave: t => { let last; for (const [i, f] of [392, 330, 262].entries()) last = sweep(t + i * 0.16, 'triangle', f, f * 0.97, 0.16, 0.16, 0.26); return last; },
+    sneeze: (t, k) => { sweep(t, 'sine', 300 * k, 620 * k, 0.3, 0.12, 0.34); burst(t + 0.36, 'bandpass', 2400 * k, 700, 1, 0.36, 0.22); return sweep(t + 0.36, 'sawtooth', 320 * k, 120 * k, 0.12, 0.12, 0.18); },
     cured: t => { let last; for (const [i, f] of [523, 659, 784, 1046].entries()) last = sweep(t + i * 0.11, 'triangle', f, f, 0.2, 0.15, 0.45); return last; },
 };
 export function _playClinic(kind, hz) { counted(`clinic.${kind}`); play(t => CLINIC_SFX[kind](t, fxRange(0.95, 1.05), hz)); }

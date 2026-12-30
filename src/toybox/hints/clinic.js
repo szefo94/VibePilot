@@ -1,13 +1,12 @@
 /**
- * What the co-pilot knows about the plush clinic (toybox/copilotHints.js): where to pick up plushies, which aid stations to
- * build, recharge or upgrade during the ward defence, and which treatment pad and tool Baron Fever's sequence asks for next.
+ * What the co-pilot knows about the plush clinic (toybox/copilotHints.js): where to pick up plushies, which price tags to drive
+ * onto and when to help the stations during the ward defence, and which care pad and tool Baron Fever's sequence asks for next.
  * tests/helpers/clinicDriver.mjs drives by the same head, with the keys a player has.
  */
 import { groundLevel } from '../../config.js';
 import { rig } from '../../player/vehicles/ambulance.js';
-import { TOWER_KINDS } from '../../sim/clinic.js';
 import { state } from '../../state.js';
-import { CLINIC, PADS, PHARMACY, STATIONS } from '../rooms/clinicMap.js';
+import { CLINIC, PHARMACY, STATIONS } from '../rooms/clinicMap.js';
 
 const _to = new THREE.Vector3();
 const far = (o, p = rig.t) => Math.hypot(o.x - p.x, o.z - p.z);
@@ -36,7 +35,13 @@ function go(x, z, near = 16, more = {}) {
 }
 const stay = (more = {}) => ({ to: _to.set(rig.t.x, groundLevel + 12, rig.t.z), near: 40, straight: true, ...more });
 
-const BUILD_ORDER = [0, 1, 4, 5, 2, 3];
+/** A plan that holds, not the best one: [pad, what] in the order of buying. It leaves the gates as they are. */
+const PLAN = [[9, 'bell'], [0, 'plaster'], [1, 'bell'], [2, 'bell'], [9, 'more'], [3, 'mint'], [0, 'more'], [1, 'more'], [2, 'more'], [4, 'tea'], [9, 'more'], [1, 'more'], [2, 'more']];
+/** What is bought next: the first of the plan that is not there yet. */
+function nextBuy(ward) {
+    const has = {}; for (const [i, what] of PLAN) { has[i] = (has[i] ?? 0) + 1; if (ward.towers[i].level < has[i]) return { i, what }; }
+    return null;
+}
 
 export default {
     triage({ stage }) {
@@ -47,60 +52,37 @@ export default {
         }
         const p = nearest(sick);
         if (!p) return go(CLINIC.x, CLINIC.z, 26);
-        const d = far(p);
-        if (d < 66) return stay({ act: 'fire', ready: true, tap: true });
+        if (far(p) < 66) return stay({ act: 'fire', ready: true, tap: true });
         return go(p.x, p.z, 46, { act: 'boost', ready: true });
     },
 
     ward({ stage }) {
-        const { ward, site } = stage;
-        // 1. Build core stations along the corridors first
-        for (const i of BUILD_ORDER) {
-            const t = ward.towers[i], spec = TOWER_KINDS[t.kind];
-            if (t.level === 0 && ward.supplies >= spec.cost) {
-                const d = far(t);
-                if (d < PADS[i].r + 20) return stay({ act: 'fire', ready: true, tap: true });
-                return go(t.x, t.z, 18);
-            }
+        const { ward, site } = stage, front = ward.germs.filter(g => !g.hidden).reduce((a, b) => (a && a.left <= b.left ? a : b), null);
+        // 1. Somebody is nearly there: help in person
+        if (front && front.left < 240) {
+            const d = far(front); if (d > 84) return go(front.x, front.z, 62);
+            return stay({ act: state.flareAmmo > 0 && front.stun <= 0 ? 'flares' : 'fire', ready: true, tap: true });
         }
-        // 2. If any station is low on charge, pulse-recharge it
-        const low = ward.towers.find(t => t.level > 0 && t.charge < 55);
-        if (low) {
-            if (far(low) < 170) return stay({ act: 'missile', ready: true, tap: true });
-            return go(low.x, low.z, 130);
+        // 2. Drive onto the next price tag of the plan, and stay there
+        const buy = nextBuy(ward);
+        if (buy && ward.supplies >= ward.price(buy.what, buy.i)) {
+            const v = site.pads[buy.i], tag = buy.what === 'more' ? v.more[ward.towers[buy.i].level - 1] : v.tags.find(o => o.what === buy.what);
+            return far(tag) < 14 ? stay() : go(tag.x, tag.z, 10);
         }
-        // 3. Upgrade built stations when supplies allow and no germ is right at the clinic
-        const front = ward.germs.slice().sort((a, b) => b.progress - a.progress)[0];
-        if (!front || front.progress < 620) {
-            const up = ward.towers.find(t => t.level === 1 && ward.supplies >= TOWER_KINDS[t.kind].upCost);
-            if (up) {
-                if (far(up) < PADS[up.i].r + 20) return stay({ act: 'fire', ready: true, tap: true });
-                return go(up.x, up.z, 18);
-            }
-        }
-        // 4. Directly assist against the furthest germ (siren scatter + care pulse)
-        if (front) {
-            const d = far(front);
-            if (d < 105) {
-                const act = state.flareAmmo > 0 && front.stun <= 0 ? 'flares' : 'fire';
-                return stay({ act, ready: true, tap: true });
-            }
-            return go(front.x, front.z, 68);
-        }
-        // 5. Fetch fresh supplies from the pharmacy crate between waves
-        if (site.crateReady && ward.supplies < 120) return go(PHARMACY.x, PHARMACY.z, 34);
-        return go(0, 120, 48);
+        // 3. A station that has run dry or been silenced
+        const low = nearest(ward.towers.filter(o => o.level && (o.charge < 40 || o.hushed > 60)));
+        if (low) return far(low) < 170 ? stay({ act: 'missile', ready: true, tap: true }) : go(low.x, low.z, 140);
+        // 4. Supplies, or wait where everybody has to pass
+        if (site.crateReady) return go(PHARMACY.x, PHARMACY.z, 34);
+        return front && far(front) < 90 ? stay({ act: 'fire', ready: true, tap: true }) : go(60, 300, 48);
     },
 
     boss({ stage }) {
-        const b = stage.boss, now = b?.now;
+        const now = stage.boss?.now;
         if (!now || now.mode === 'cured') return null;
-        if (now.mode === 'walk') return go(0, -180, 26);
-        if (now.mode !== 'play' || !now.expected) return stay();
-        const st = STATIONS[now.expected];
-        if (!st) return stay();
-        const d = far(st);
-        if (d <= st.r + 12) return stay({ act: st.act, ready: true, tap: true });
-        return go(st.x, st.z, Math.max(12, st.r - 12));
+        if (now.mode === 'walk') return go(0, -210, 26);
+        const st = now.mode === 'play' ? STATIONS[now.expected] : null; if (!st) return stay();
+        if (far(st) > st.r - 4) return go(st.x, st.z, Math.max(12, st.r - 14));
+        return stay({ act: now.blocked(st) ? 'fire' : st.act, ready: true, tap: true });
     },
 };
