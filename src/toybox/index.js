@@ -1,7 +1,7 @@
 /**
  * ?toybox=<place> — a Toybox mission: a small place from childhood, two to four things to do, one to three stars (single-player).
  *
- *   The stages of the map run in order (stages.js, tasks.js), some of them drawn anew for every flight (draw.js), each against a target time (score.js); three hidden toys are worth a few
+ *   The stages of the map run in order (stages.js, tasks.js) with a few quiet seconds between them, some of them drawn anew for every flight (draw.js), each against a target time (score.js); three hidden toys are worth a few
  *   points more. The mission cannot be failed: a crash costs points and a moment, and past five minutes only stars are lost.
  *   A stage can be, where it says so (`lose`): the screen goes dark, it costs points, and the stage is taken up again.
  *
@@ -10,6 +10,8 @@
  *   getter, says where the player comes back to; else those of its data or the map's.
  *
  * ?from=<base> begins a place that has bases (the raid) at one of them, and everything after it follows.
+ *
+ * ?rest=<seconds> sets the breather between tasks (3; none on a page with a ?seed).
  *
  * ?draw=classic flies the first of every alternative and nothing extra, ?draw=<id>,<id> the ones named; a page with a ?seed is
  * classic unless ?draw says otherwise, so that it is the same every time.
@@ -78,6 +80,8 @@ const PARAMS = new URLSearchParams(location.search), PLACE = placeOf(PARAMS.get(
 flight.hard = hardMode() && canBeHard(PLACE.id); // settled for this page: the draw, the times and the record hang on it, and the rooms' own files ask
 const ROOM = ROOMS[PLACE.id] ? (await ROOMS[PLACE.id]()).default : { map: MAPS[PLACE.id] }, MAP = ROOM.map;
 /** ?from=<base>: a mission with bases (catalog.js) begun at a later one, and flown from there to its end. The stages before it are left out; the 100 points and the time are those of the rest. */
+/** Seconds of breather between one task and the next: nothing hurts and the clock stands still. A page with a ?seed (the tests' pilots) has none unless ?rest= says otherwise. */
+const REST_S = Number(PARAMS.get('rest') ?? (PARAMS.has('seed') ? 0 : 3));
 const BASE = baseOf(PLACE, PARAMS.get('from')), at = entry => (entry.from ?? entry.extra ?? [entry])[0].camp ?? 0, FROM = BASE ? Math.max(0, MAP.stages.findIndex(e => at(e) >= BASE)) : 0;
 if (flight.hard) setPace(HARD_PACE);
 const RESPAWN_S = 1.5, GRACE_S = 2.5, END_S = 1.8, LOST_S = 3.4;
@@ -101,7 +105,7 @@ const RIDES = Object.fromEntries(await Promise.all([...new Set([MAP, ...LIST].fl
 
 if (copilot()) await loadHints(PLACE.id);
 onSettingChange(() => { if (copilot()) loadHints(PLACE.id); });
-const run = { list: LIST, caps: CAPS, task: 0, times: LIST.map(() => 0), quick: LIST.map(() => 0), quickRate: 0, crashes: 0, losses: 0, lost: null, toys: 0, t: 0, down: 0, ending: 0, done: false, after: null, room: {} };
+const run = { list: LIST, caps: CAPS, task: 0, times: LIST.map(() => 0), quick: LIST.map(() => 0), quickRate: 0, crashes: 0, losses: 0, lost: null, toys: 0, t: 0, down: 0, ending: 0, done: false, rest: 0, after: null, room: {} };
 let arrival = null, fireHeld = true; // out of a hidden way, before anything begins (the story) · only a new press of fire skips that
 let toys = [], stage = null, starsAt = null, waiting = null; // waiting: the boss, before his stage (waiting.js)
 const over = []; // the stages that are done: some leave things behind
@@ -166,7 +170,7 @@ function comes(i) {
 /** `there`: whoever fights in it is in his place already. */
 function begin(i, there = false) {
     if (LIST[i].boss && waiting) { if (waiting.travels && !there) { comes(i); return; } waiting.leave(); waiting = null; }
-    run.task = i; starsAt = null; stage = null;
+    run.task = i; run.rest = 0; starsAt = null; stage = null;
     change(RIDES[LIST[i].vehicle === undefined ? MAP.vehicle : LIST[i].vehicle] ?? null);
     stage = kinds[LIST[i].kind](LIST[i], { map: MAP, run, extra: ROOM, ride: id => change(RIDES[id] ?? null), lose });
     setRemoteBossStatus(() => stage.boss?.status() ?? null); // (some come later in their stage)
@@ -176,13 +180,29 @@ function begin(i, there = false) {
 function finishTask(skipped = false) {
     playRebirth(); heal(state.maxHP);
     stage.end?.(); over.push(stage);
-    if (run.task < LIST.length - 1) { begin(run.task + 1, skipped); return; }
+    if (run.task < LIST.length - 1) { if (skipped || !(REST_S > 0)) begin(run.task + 1, skipped); else rest(); return; }
     run.done = true; run.ending = END_S; STORY?.ends();
     for (const au of [...airUnits]) if (!au.proxy && au.hp > 0) { au.hp = 0; createExplosion(au.group.position, 0.6); scene.remove(au.group); airUnits.splice(airUnits.indexOf(au), 1); } // the boss's brood goes too
     for (const b of enemyBullets) b.life = 0;
     if (stage.boss && !stage.boss.gentle) for (let k = 0; k < 5; k++) createExplosion(_at.copy(stage.boss.unit.group.position).add(new THREE.Vector3((Math.random() - 0.5) * 90, 20 + Math.random() * 90, (Math.random() - 0.5) * 90)), 1.4);
     pointAt(null);
     banner(tr`${PLACE.name}: done!`, clock(seconds()));
+}
+
+/** Between two tasks: a few quiet seconds to look round, and word of what is next. */
+function rest() {
+    run.rest = REST_S;
+    stage = { step() {}, done: () => false, goal: () => null, count: () => '✓' };
+    for (const b of enemyBullets) b.life = 0;
+    state._graceTimer = Math.max(state._graceTimer, REST_S);
+    banner(tr`Task ${run.task + 1} done!`, tr`Next: ${tr(LIST[run.task + 1].step)}`);
+}
+/** One step of it: the player flies on, and what is left of the tasks before goes on lying about. */
+function breathe(dt, s) {
+    ROOM.step?.(dt, s, run);
+    if (!fly(s)) return;
+    for (const o of over) o.linger?.(dt, s);
+    if ((run.rest -= s) <= 0) begin(run.task + 1);
 }
 
 function pickUp() {
@@ -222,6 +242,7 @@ onHook('step', dt => {
     if (run.after) { search(dt, s); return; }
     if (run.done) { if (run.ending > 0 && (run.ending -= s) <= 0 && !(run.after = STORY?.search())) end(); return; }
     if (run.lost) { state._graceTimer = GRACE_S; stepLost(s); return; }
+    if (run.rest > 0) { breathe(dt, s); return; }
     run.times[run.task] += s;
     run.quickRate = arcade() && !mounted() && !copilot() && !vehicle() ? 1 / ARCADE_PACE - 1 : 0; if (kids()) run.quickRate -= KID.grace; run.quick[run.task] += s * run.quickRate; // score.js
     ROOM.step?.(dt, s, run);
@@ -233,7 +254,7 @@ onHook('step', dt => {
 /** What the co-pilot is to do (player/copilot/brief.js). */
 setBrief(() => {
     if (run.after && !state.isGameOver) return { key: 'after', title: run.after.title, why: run.after.clue, goal: run.after.goal(), fight: false, units: [], up: 0, boss: null, aimed: false, hazards: standing(MAP, run), special: null }; // the story's hidden way
-    if (!stage || run.done || run.lost) return null;
+    if (!stage || run.done || run.lost || run.rest > 0) return null;
     const now = LIST[run.task], fight = stage.boss?.fight, phase = fight?.now, goal = stage.goal();
     const b = { key: `${run.task}.${fight?.index ?? 0}`, title: phase?.title ?? now.step, why: phase?.title ? phase.sub ?? '' : now.why ?? '', goal, fight: stage.fight?.() ?? false,
         units: stage.units?.() ?? (stage.boss ? [stage.boss.unit] : []), up: stage.up ?? 0, boss: stage.boss?.unit ?? null, aimed: !!stage.aimed?.(), hazards: standing(MAP, run), special: null };

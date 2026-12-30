@@ -41,7 +41,7 @@ export const TOYBOX = {
     '{0} points · {1}{2}': (n, time, best) => `${count(n, 'punkt', 'punkty', 'punktów')} · ${time}${best}`, '· new best': '· nowy rekord', ' · new best': ' · nowy rekord',
     '{0} points · ★★★ only within {1}': '{0} punktów · ★★★ tylko w czasie do {1}', '★★ from {0}': '★★ od {0}', '★★★ from {0}': '★★★ od {0}',
     'All three stars!': 'Wszystkie trzy gwiazdki!', 'Next: {0}': 'Dalej: {0}', 'Fly it again': 'Leć jeszcze raz',
-    '{0}. {1}': '{0}. {1}', '{0}: done!': '{0}: gotowe!', 'Hidden toy {0}/{1}': 'Ukryta zabawka {0}/{1}', '+{0} points': n => `+${count(n, 'punkt', 'punkty', 'punktów')}`,
+    '{0}. {1}': '{0}. {1}', '{0}: done!': '{0}: gotowe!', 'Task {0} done!': 'Zadanie {0} wykonane!', 'Hidden toy {0}/{1}': 'Ukryta zabawka {0}/{1}', '+{0} points': n => `+${count(n, 'punkt', 'punkty', 'punktów')}`,
     '{0} / target {1}': '{0} / cel {1}', 'Hidden toys': 'Ukryte zabawki', 'Crashes': 'Kraksy',
     'Phase {0}/{1}: {2}': 'Faza {0}/{1}: {2}', 'Fly through the hoops in order. The next one always glows.': 'Przelatuj przez obręcze po kolei. Następna zawsze świeci.', 'Pop the balloons: shoot at them or fly into them.': 'Przebijaj balony: strzelaj w nie albo w nie wlatuj.',
     'Got the {0}': what => `Masz ${cargo(loot(what, 0), 0)}`, 'Take it to the {0}': where => `Zanieś: ${where}`,
