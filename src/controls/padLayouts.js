@@ -13,6 +13,8 @@
  *   classic  left stick x yaw and y throttle, right stick roll + pitch, RT guns                    — the old mapping
  *   joycon   one Joy-Con held sideways: its stick steers, yaw follows the roll, the throttle holds a cruise speed
  *            (bottom button held = full throttle), SR guns
+ * A Steam Deck's own sticks go the other way round in the Arcade layout: the left one does what W A S D do, the right one what
+ * the arrows do (player/drive.js reads vehicles the same way). "Swap sticks" exchanges them again.
  * Axis signs follow flight.js: +pitch = nose down (stick down), +roll = right, +yaw = left.
  * Reads are defensive: a missing axis is 0 and a missing button is up, so a short or empty pad gives no input.
  */
@@ -41,6 +43,9 @@ export function padButtons(layout, tune) {
     return all;
 }
 
+/** Do the sticks change places? The pilot's "Swap sticks", turned round for the Arcade layout on a Steam Deck's own controls. */
+export function sticksSwapped(tune, layout, deck) { return (tune?.swapSticks === true) !== (deck === true && layout !== 'classic' && layout !== 'joycon'); }
+
 const GUN_PULL = 0.1;  // the trigger travel that fires the guns
 const DOWN_PULL = 0.5; // the travel at which an analog button counts as pressed
 
@@ -62,12 +67,13 @@ const _stick = [0, 0], _auto = { up: 0, down: 0 };
  * @param {number} [speed] the plane's speed, for the Joy-Con's automatic throttle (not a number → no automatic throttle)
  * @param {number} [maxSpeed]
  * @param {object} [out] an object to fill (pass one to avoid a per-frame allocation)
+ * @param {boolean} [deck] the pad is a Steam Deck's own controls (sticksSwapped)
  * @returns {{ pitch: number, roll: number, yaw: number, throttleUp: number, throttleDown: number, shoot: boolean }}
  */
-export function padAxes(gp, layout, tune, speed, maxSpeed, out = {}) {
+export function padAxes(gp, layout, tune, speed, maxSpeed, out = {}, deck = false) {
     const t = tune ?? DEFAULT_PAD_TUNE;
     const deadzone = num(t.deadzone), sensitivity = typeof t.sensitivity === 'number' && Number.isFinite(t.sensitivity) ? t.sensitivity : 1;
-    const l = t.swapSticks ? 2 : 0, r = t.swapSticks ? 0 : 2; // first axis of the left / right stick
+    const swapped = sticksSwapped(t, layout, deck), l = swapped ? 2 : 0, r = swapped ? 0 : 2; // first axis of the left / right stick
     const guns = padButtons(layout, t).fire ?? NONE, pulled = i => buttonValue(gp, i) > GUN_PULL;
     let pitch, roll, yaw, throttle, shoot; // throttle: < 0 = up (stick up), > 0 = down
     if (layout === 'joycon') {

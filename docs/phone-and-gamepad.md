@@ -67,8 +67,8 @@ Any controller the browser reports with the standard mapping works. The pad in u
 
 | Action | Xbox | PlayStation | Switch | Steam Deck |
 |---|---|---|---|---|
-| Pitch and roll | Left stick | Left stick | Left stick | Left stick |
-| Yaw (left / right) and throttle (up / down) | Right stick | Right stick | Right stick | Right stick |
+| Pitch and roll | Left stick | Left stick | Left stick | **Right** stick |
+| Yaw (left / right) and throttle (up / down) | Right stick | Right stick | Right stick | **Left** stick |
 | Shoot (hold) | RT | R2 | ZR | R2 |
 | Missiles | LT | L2 | ZL | L2 |
 | Flares | LB | L1 | L | L1 |
@@ -140,6 +140,8 @@ Stick deflection is analog: a partly moved stick steers gently. Keyboard and con
 
 The Deck's built-in controls work in the browser as a gamepad, with the Arcade layout and Deck button names.
 
+**The sticks are the other way round from other controllers:** the left one does what W A S D do on a keyboard, the right one what the arrows do. In the jet that is yaw and throttle on the left, pitch and roll on the right. A tank or a boat drives with the left stick and aims with the right one, the submarine has its engine and turning on the left and its depth on the right, the helicopter flies ahead, back and turns with the left and banks, climbs and sinks with the right. Settings → Controls → Gamepad → **Swap sticks** exchanges them. The game has to recognise the Deck by its own 1280 × 800 screen, so on an external screen the sticks are those of an ordinary controller.
+
 **Game Mode:**
 
 1. Add Chrome to Steam as a non-Steam game.
@@ -156,7 +158,7 @@ The Deck's built-in controls work in the browser as a gamepad, with the Arcade l
 
 **Gyro:** browsers do not give a page the controller's gyro, so the game has no gyro code. Use Steam Input instead:
 
-- **Gyro → As Joystick**, on the right stick. In the Arcade layout the right stick is yaw and throttle; in the Classic layout it is roll and pitch. Or
+- **Gyro → As Joystick**, on the right stick. On the Deck the right stick is pitch and roll, in both layouts. Or
 - **Gyro → As Mouse**, with Mouse steering on in Settings → Controls: the plane then steers toward where the gyro moves the cursor.
 
 In both cases pick an activation that suits you, for example "right trackpad touch", so the gyro steers only while you want it.

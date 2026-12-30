@@ -7,7 +7,7 @@
  *   styleFor(pad, promptStyle)    the style to show: the player's pick, else a guess from the pad
  *   menuButtons(style)            { confirm, back } as standard button indices
  *   menuHint(screen, kind, style, ctx)  a menu's hint line for the input in use (keyboard, touch, or a pad in `style`)
- *   padControlsLine(layout, style, buttons)   what a gamepad layout does, in one sentence, with that style's button names
+ *   padControlsLine(layout, style, deck, buttons)   what a gamepad layout does, in one sentence, with that style's button names
  *   touchControlsLine(preset)     what a phone preset does, in one sentence
  *   hintLines(kind, ctx)          the first-flight hint for an input mode: 3 to 6 short lines, in a vehicle one for each thing it can do (ui/firstFlightHint.js)
  * Standard mapping: 0 bottom · 1 right · 2 left · 3 top · 4 / 5 bumpers · 6 / 7 triggers · 8 View · 9 Start.
@@ -17,7 +17,7 @@
  * pick always wins, for the names and for confirm / back alike.
  */
 import { tr } from '../core/i18n.js';
-import { padButtons } from './padLayouts.js';
+import { padButtons, sticksSwapped } from './padLayouts.js';
 import { PAD_ACTIONS } from './schema.js';
 import { actionLabel, bindable, codeLabel } from './keymap.js';
 
@@ -111,7 +111,7 @@ const buttonNames = (style, buttons) => [...new Set((buttons ?? []).map(i => gly
  * @param {string} [style] the prompt style (styleFor); 'joycon' names buttons by position
  * @param {object} [buttons] the pad's buttons (padLayouts.js padButtons); left out, the layout's own
  */
-export function padControlsLine(layout, style, buttons = padButtons(layout)) {
+export function padControlsLine(layout, style, deck = false, buttons = padButtons(layout)) {
     const compact = layout === 'joycon';
     // position names fit only the pad they describe: a full pad shown "by position" gets Nintendo letters instead
     const s = known(style) === 'joycon' && !compact ? 'nintendo' : known(style);
@@ -128,7 +128,8 @@ export function padControlsLine(layout, style, buttons = padButtons(layout)) {
         return tr`Classic layout — left stick yaw / throttle · right stick roll / pitch · ${of(b.fire)} gun · ${of(b.bomb)} bomb · ${of(b.missile)} missiles`
             + more + tr` · ${of(b.flares)} flares · ${of(b.napalm)} napalm · ${of(b.laser)} laser · ${view} · ${of(b.pause)} pause — ${SETTINGS_POINTER}`;
     }
-    return tr`Arcade layout — left stick pitch / roll · right stick yaw / throttle · ${of(b.fire)} gun · ${of(b.missile)} missiles · ${of(b.flares)} flares`
+    return (deck ? tr`Arcade layout — left stick yaw / throttle · right stick pitch / roll · ${of(b.fire)} gun · ${of(b.missile)} missiles · ${of(b.flares)} flares`
+        : tr`Arcade layout — left stick pitch / roll · right stick yaw / throttle · ${of(b.fire)} gun · ${of(b.missile)} missiles · ${of(b.flares)} flares`)
         + more + tr` · ${of(b.bomb)} bombs · ${of(b.napalm)} napalm · ${of(b.laser)} laser · ${of(b.dayNight)} day / night · ${view} · ${of(b.pause)} pause — ${SETTINGS_POINTER}`;
 }
 
@@ -265,8 +266,8 @@ const capital = text => text.charAt(0).toUpperCase() + text.slice(1), small = te
 function vehiclePad(ctx) {
     const v = ctx.vehicle, compact = ctx.layout === 'joycon', classic = ctx.layout === 'classic', b = ctx.buttons ?? padButtons(ctx.layout);
     const s = known(ctx.style) === 'joycon' && !compact ? 'nintendo' : known(ctx.style), of = list => capital(buttonNames(s, list));
-    const rows = v.keys, about = action => rows.find(([what]) => what.split(' ').includes(action))?.[1], [steer, other] = v.padSticks ?? [about('throttleUp'), about('rollLeft')];
-    const sides = classic !== (ctx.swapSticks === true) ? ['Right', 'Left'] : ['Left', 'Right'], lines = [];
+    const rows = v.keys, about = action => rows.find(([what]) => what.split(' ').includes(action))?.[1], [steer, other] = (ctx.deck === true && v.deckSticks) || (v.padSticks ?? [about('throttleUp'), about('rollLeft')]);
+    const swapped = ctx.swapSticks === true, sides = (ctx.deck === true ? swapped : classic !== swapped) ? ['Right', 'Left'] : ['Left', 'Right'], lines = [];
     if (compact) lines.push(tr`Stick: ${small(tr(steer))}`); // one Joy-Con has one stick
     else [steer, other].forEach((text, i) => { if (text) lines.push(tr`${sides[i]} stick: ${small(tr(text))}`); });
     for (const [what, text] of rows) {
@@ -292,7 +293,7 @@ function padHint(ctx) {
             capital(tr`${of(b.pause)} pause`),
         ];
     }
-    const [first, second] = ctx.swapSticks === true ? ['Right', 'Left'] : ['Left', 'Right'], classic = ctx.layout === 'classic';
+    const [first, second] = sticksSwapped({ swapSticks: ctx.swapSticks === true }, ctx.layout, ctx.deck) ? ['Right', 'Left'] : ['Left', 'Right'], classic = ctx.layout === 'classic';
     const { names: own = {}, mount, cry } = ctx, call = (buttons, name) => `${of(buttons)} ${tr(name).toLowerCase()}`;
     const power = side => (mount === true ? tr`${side} stick: turn · up: beat hard · down: hover` : ctx.arcade === true ? tr`${side} stick: yaw · up: boost · down: brake` : tr`${side} stick: yaw and throttle`);
     // In the Toybox there are no flares and no napalm, and a craft calls its weapons by names of its own
@@ -333,6 +334,7 @@ function padHint(ctx) {
  *   style          the prompt style (styleFor); 'joycon' names buttons by position                  — pad
  *   buttons        the pad's buttons (padLayouts.js padButtons); left out, the layout's own         — pad
  *   swapSticks     true when that controller type has its sticks swapped                            — pad
+ *   deck           true on a Steam Deck's own controls, where the sticks go the other way round     — pad
  * @returns {string[]} plain text, one entry per line (a new list each time); empty for a kind that is no input mode
  */
 export function hintLines(kind, ctx) {

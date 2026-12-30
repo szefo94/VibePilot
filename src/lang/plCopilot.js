@@ -7,7 +7,7 @@ export const COPILOT = {
     'The next base': 'Następna baza', 'Free flight': 'Swobodny lot',
     // Key G, the start menu, Settings → Controls
     'For kids: off': 'Dla dzieci: wyłączone', 'For kids: on': 'Dla dzieci: WŁĄCZONE', 'For children of about eight: few words, no hurry': 'Dla dzieci około 8 lat: mało tekstu, bez pośpiechu', 'For kids: few words, no hurry; single-player': 'Dla dzieci: mało tekstu, bez pośpiechu; tylko gra solo',
-    'Left stick: you steer': 'Lewa gałka: sterujesz', 'you steer': 'sterujesz', 'you shoot': 'strzelasz',
+    'Left stick: you steer': 'Lewa gałka: sterujesz', 'Right stick: you steer': 'Prawa gałka: sterujesz', 'you steer': 'sterujesz', 'you shoot': 'strzelasz',
     'Start here': 'Zacznij tutaj', 'A bit harder': 'Trochę trudniejsze', 'For older ones': 'Dla starszych', 'Read it to me': 'Przeczytaj mi', 'easy': 'łatwe', 'medium': 'średnie', 'hard': 'trudne', 'Fly into the shining things one after the other to collect them.': 'Wlatuj po kolei w świecące przedmioty, żeby je zebrać.', 'Shoot them all down. The pointer shows the nearest one.': 'Zestrzel wszystkie cele. Znacznik pokazuje najbliższy.',
     'Co-pilot: off': 'Drugi pilot: wyłączony', 'Co-pilot: normal': 'Drugi pilot: normalny', 'Co-pilot: arcade': 'Drugi pilot: arcade', 'The co-pilot is for single-player': 'Drugi pilot działa tylko w grze solo',
     'The co-pilot flies its own way': 'Drugi pilot lata po swojemu', 'Easy steering: one key is enough': 'Łatwe sterowanie: wystarczy jeden klawisz',

@@ -79,7 +79,7 @@ function context() {
         keys: controls().keys, mouseSteering: settings.mouseSteering, layoutMap, arcade: arcade(), toybox: FLIGHT_SETTING === 'flightToybox', online: ONLINE, vehicle: vehicle(), cry: craft.now?.cry, names: craft.now?.names, does: craft.now?.does, mount: mounted(), radar: partShown('hudRadar'),
         preset: flownPreset(), wheels: settings.touchWheels,
         layout, buttons: padButtons(layout, tune),
-        swapSticks: !mode.single && tune?.swapSticks === true,
+        swapSticks: !mode.single && tune?.swapSticks === true, deck: mode.deck,
         style: promptStyleNow(),
     };
 }

@@ -1157,7 +1157,7 @@ const probes = {
         await page.click('#start-menu [data-action="settings"]');
         const again = await look();
         const { ACTIONS, MAX_CODES } = await page.evaluate(async () => { const S = await import('./src/controls/schema.js'); return { ACTIONS: S.ACTIONS.length, MAX_CODES: S.MAX_CODES }; });
-        const built = l => l.rows === ACTIONS && l.slots === ACTIONS * MAX_CODES && l.padFields === 7 && l.lists === 2;
+        const built = l => l.rows === ACTIONS && l.slots === ACTIONS * MAX_CODES && l.padFields === 7 && l.lists === 3;
         const pass = !atLoad.shown && atLoad.rows === 0 && atLoad.slots === 0 && atLoad.padFields === 0 && atLoad.lists === 0 && atLoad.startList > 100
             && opened.shown && built(opened) && !closed.shown && built(closed) && again.shown && built(again);
         return { atLoad, opened, closed, again, actions: ACTIONS, pass };
@@ -4196,7 +4196,7 @@ const probes = {
         return { verdicts, first, second, desktop, windows, otherPageErrors: [...desk.errors, ...menu.errors], pass };
     }, { query: '?autostart&invulnerable&seed=4242', context: PHONE, init: LOW_POWER_INIT }),
     // PAD-01 (D-05, D-09): a Steam Deck's built-in controls (Steam Input's virtual pad, vendor 28de) fly the Arcade
-    // layout — left stick pitch + roll, right stick yaw + throttle, RT guns, LT missiles, LB flares, RB bombs, bottom
+    // layout with the sticks changed places — left stick yaw + throttle (A D, W S), right stick pitch + roll (the arrows), RT guns, LT missiles, LB flares, RB bombs, bottom
     // napalm, left laser, top and View night / day, right nothing, Start pause.
     padDeck: Object.assign(async page => {
         await worldReady(page);
@@ -4229,13 +4229,13 @@ const probes = {
             return { family, deck, active, rest, lsDown, lsRight, rsRight, rsUp, rsDown, rt, rtLight, rtOff, taps, paused: state.isPaused };
         });
         // Through the real frame loop: the stick pitches the plane, Start pauses
-        await page.evaluate(() => window.__stick(1, 1));
+        await page.evaluate(() => window.__stick(3, 1));
         const stickSeen = await seenByFrames(page, state => state.pitchRate > 0);
         const flown = await page.evaluate(async () => {
             const { state } = await import('./src/state.js');
             const { _gpAxes } = await import('./src/input.js');
             const got = { pitch: _gpAxes.pitch, pitchRate: state.pitchRate };
-            window.__stick(1, 0);
+            window.__stick(3, 0);
             return got;
         });
         await page.evaluate(() => window.__press(9));
@@ -4246,10 +4246,10 @@ const probes = {
         const pass = direct.family === 'steam' && direct.deck === true
             && direct.active.index === 0 && direct.active.family === 'steam' && direct.active.layout === 'arcade'
             && zero(direct.rest)
-            && direct.lsDown.pitch === 1 && direct.lsDown.roll === 0 && direct.lsDown.yaw === 0
-            && direct.lsRight.roll === 1 && direct.lsRight.pitch === 0
-            && direct.rsRight.yaw === -1 && direct.rsRight.roll === 0
-            && direct.rsUp.throttleUp === 1 && direct.rsUp.throttleDown === 0 && direct.rsDown.throttleDown === 1 && direct.rsDown.throttleUp === 0
+            && direct.lsDown.throttleDown === 1 && direct.lsDown.pitch === 0 && direct.lsDown.roll === 0
+            && direct.lsRight.yaw === -1 && direct.lsRight.roll === 0
+            && direct.rsRight.roll === 1 && direct.rsRight.yaw === 0
+            && direct.rsUp.pitch === -1 && direct.rsUp.throttleUp === 0 && direct.rsDown.pitch === 1 && direct.rsDown.throttleDown === 0
             && direct.rt === true && direct.rtLight === false && direct.rtOff === false
             && t.lt === '-1,0,0,0,0,0' && t.lb === '0,-1,0,0,0,0' && t.rb === '0,0,-1,0,0,0' && t.bottom === '0,0,0,-1,0,0'
             && t.left === '0,0,0,0,1,0' && t.top === '0,0,0,0,0,1' && t.view === '0,0,0,0,0,1' && t.right === '0,0,0,0,0,0'
@@ -4724,7 +4724,7 @@ const probes = {
         /** D-pad `button` until the focus is on `want` (thirty presses at most). */
         const focusOn = async (want, button = 13) => {
             let now = await press(null);
-            for (let i = 0; i < 30 && now.focus !== want; i++) now = await press(button);
+            for (let i = 0; i < 70 && now.focus !== want; i++) now = await press(button);
             return now;
         };
         const letGo = button => page.evaluate(button => { window.__press(button, false); window.__poll(); return window.__look(); }, button);
@@ -4844,7 +4844,7 @@ const probes = {
         const pastFolded = await press(13);       // a folded group's controls are not in the way: next is the button under the group
         const backOnSummary = await press(12);
         const unfolded = await press(0);
-        const intoGroup = await press(13);        // … and an open group's controls come next: the Toybox's flight is its first
+        const intoGroup = await press(13);        // … and an open group's controls come next: For kids is its first
         const onSlot = await focusOn('key:pitchUp');
         const waiting = await press(0);           // a key slot waits for a key
         const cancelled = await press(1);         // back cancels the wait; Settings stays
@@ -4854,7 +4854,7 @@ const probes = {
             && onDifficulty.focus === 'difficulty' && onDifficulty.difficulty === 'normal' && harder.difficulty === 'hard' && hardest.difficulty === 'hard' && normalAgain.difficulty === 'normal';
         const group = onDisplay.focus === 'group:display' && onSummary.focus === 'group:controls' && onSummary.group === true && folded.group === false && folded.focus === 'group:controls'
             && pastFolded.focus === 'reset-hints' && backOnSummary.focus === 'group:controls' // Controls is the last group (06-09): Show controls hint again (06-07) still sits between it and Done
-            && unfolded.group === true && intoGroup.focus === 'flightToybox' && onSlot.focus === 'key:pitchUp'
+            && unfolded.group === true && intoGroup.focus === 'kids' && onSlot.focus === 'key:pitchUp'
             && waiting.capturing && waiting.settings && !cancelled.capturing && cancelled.settings && cancelled.focus === 'key:pitchUp'
             && !settingsBack.settings && settingsBack.awaiting && settingsBack.focus === 'settings';
 

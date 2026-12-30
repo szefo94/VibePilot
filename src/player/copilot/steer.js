@@ -10,7 +10,7 @@
  * The tank's turret and mortar snap in vehicles/tank.js, the helicopter's gun looks for its target anyway; the boat's cannon is led
  * from here, and the submarine shoots where it looks.
  */
-import { _gpAxes, keys } from '../../input.js';
+import { _asKeys, _gpAxes, keys } from '../../input.js';
 import { state } from '../../state.js';
 import { touchDrive } from '../../ui/touch.js';
 import { plane } from '../plane.js';
@@ -36,7 +36,7 @@ function hands(input, dt) {
     const g = _gpAxes, t = touchDrive;
     if (keys.throttleUp || keys.throttleDown || keys.yawLeft || keys.yawRight || Math.abs(input.forward) > 0.15 || Math.abs(input.turn) > 0.15 || Math.abs(input.strafe) > 0.15 || Math.abs(input.lift) > 0.15) touched('steer');
     const m = Math.hypot(input.mouseX, input.mouseY); nudge = nudge * Math.pow(0.9, dt) + m;
-    if (input.byKeys || Math.abs(g.yaw) > 0.2 || t.aimX || t.aimY || nudge > 0.035) touched('aim'); else input.mouseX = input.mouseY = 0; // (a mouse that is only brushed)
+    if (input.byKeys || Math.abs(_asKeys ? g.roll : g.yaw) > 0.2 || t.aimX || t.aimY || nudge > 0.035) touched('aim'); else input.mouseX = input.mouseY = 0; // (a mouse that is only brushed)
 }
 
 /** Where to drive to, and how close is close enough: { near } or null to stay. */

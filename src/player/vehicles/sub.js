@@ -93,7 +93,7 @@ const sub = {
     ammo: { gun: { max: 40, reload: 1.6 * TARGET_FPS }, missile: { max: 2, reload: 6 * TARGET_FPS }, bomb: { max: 1, reload: SONAR.wait } },
     names: { gun: 'CORK', missile: 'TORP', bomb: 'SONAR' },
     get keys() { return [['throttleUp throttleDown', 'Ahead / astern'], ['yawLeft yawRight pitchUp pitchDown Mouse', 'Turn, up and down'], ['fire', 'Cork gun'], ['missile', 'Torpedo: finds its target by itself'], ['bomb', sonar.means]]; },
-    get touchHint() { return ['Stick: turn, up and down', 'Lever on the right: the engine. It stays where you put it', sonar.means]; }, padSticks: ['Turn, up and down', 'Ahead / astern'],
+    get touchHint() { return ['Stick: turn, up and down', 'Lever on the right: the engine. It stays where you put it', sonar.means]; }, padSticks: ['Turn, up and down', 'Ahead / astern'], deckSticks: ['Ahead / astern, and turn', 'Turn, up and down'],
     labels: { shoot: 'CORK', missile: 'TORP', bomb: 'SONAR' },
     sound: { wave: 'triangle', hz: [46, 78], cut: [240, 620], beat: [5, 13], depth: 0.6, gain: [0.05, 0.13] },
     debris: [YELLOW, YELLOW, RED, BRASS, GLASS, RED],

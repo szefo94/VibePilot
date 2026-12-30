@@ -57,7 +57,7 @@ function renderPadHints(mode, style) {
 function render() {
     const mode = inputMode(), style = promptStyleNow(), layout = padLayout(mode), buttons = padButtons(layout, controls().pad[mode.family]);
     for (const el of document.querySelectorAll('[data-prompts]')) setText(el, menuHint(el.dataset.prompts, mode.kind, style, { layoutMap: layoutMap() }));
-    for (const el of document.querySelectorAll('[data-controls-list="gamepad"]')) setLine(el, tr('Gamepad'), padControlsLine(layout, style, buttons));
+    for (const el of document.querySelectorAll('[data-controls-list="gamepad"]')) setLine(el, tr('Gamepad'), padControlsLine(layout, style, mode.deck && controls().pad[mode.family]?.swapSticks !== true, buttons));
     for (const el of document.querySelectorAll('[data-controls-list="touch"]')) setLine(el, tr('Touch'), touchControlsLine(touchPreset()));
     renderPadHints(mode, style);
 }

@@ -205,6 +205,7 @@ document.addEventListener('keyup', e => release(codeOf(e)));
 // Continuous analog state read each frame: the active pad's layout (controls/padLayouts.js) plus the touch overlay
 // `push`: the stick that pitches, up = 1, whatever is inverted: for what drives and does not fly (player/drive.js)
 export const _gpAxes = { push: 0, pitch: 0, roll: 0, yaw: 0, throttleUp: 0, throttleDown: 0, shoot: false };
+export let _asKeys = false; // the pad in use is a Steam Deck's: a vehicle reads its sticks as W A S D and the arrows (player/drive.js)
 /** Phone / tablet overlay (ui/touch.js) adds to the gamepad axes, so flight.js reads one set of analog inputs. */
 function addTouch() {
     updateTouchAxes();
@@ -227,13 +228,14 @@ const PAD_VIEW = Object.freeze([[12, 'cameraView', CAMERA_VIEWS, 1], [13, 'camer
 export { _activePad } from './ui/menuInput.js'; // (for probes)
 setFlight({
     rest() {
-        _gpAxes.push = _gpAxes.pitch = _gpAxes.roll = _gpAxes.yaw = _gpAxes.throttleUp = _gpAxes.throttleDown = 0; _gpAxes.shoot = false;
+        _gpAxes.push = _gpAxes.pitch = _gpAxes.roll = _gpAxes.yaw = _gpAxes.throttleUp = _gpAxes.throttleDown = 0; _gpAxes.shoot = false; _asKeys = false;
         addTouch();
     },
     axes(gp, kind, layout, tune) {
         // One Joy-Con holds a cruise speed by itself — but only while it is what the pilot flies with: connected and
         // put down, it would take the throttle from the keyboard (no speed → no automatic throttle)
-        padAxes(gp, layout, tune, (kind.single && inputMode().kind !== 'pad') || vehicle() ? NaN : state.speed, throttleTop(), _gpAxes);
+        padAxes(gp, layout, tune, (kind.single && inputMode().kind !== 'pad') || vehicle() ? NaN : state.speed, throttleTop(), _gpAxes, kind.deck);
+        _asKeys = kind.deck;
         _gpAxes.push = _gpAxes.pitch * (tune.invertPitch ? 1 : -1) || 0;
         addTouch();
     },

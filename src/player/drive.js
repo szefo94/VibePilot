@@ -5,7 +5,7 @@
  *             the aim by since the last step, + is right and up (the mouse, a finger's drag, the arrows of 'drive', and the right stick where it is free);
  *             byKeys: the arrows are moving it;
  *             fire: the trigger is held }
- *   sticks  'drive'   W S ahead and back, A D turn, the arrows aim · left stick the same, right stick aims · phone: left stick, a drag on the right aims, or a second stick (tank)
+ *   sticks  'drive'   W S ahead and back, A D turn, the arrows aim · left stick the same, right stick aims (on a pad that is not a Deck, the lines below; a Deck: left stick W A S D, right the arrows) · phone: left stick, a drag on the right aims, or a second stick (tank)
  *           'dive'    W S ahead and back, A D or ← → turn, ↑ ↓ lift · left stick turns and lifts, right stick goes ahead and back · phone: left stick, a lever for the engine
  *           'hover'   W S ahead and back, A D turn, ← → bank (sideways), ↑ ↓ lift · left stick ahead and sideways, right stick turns and lifts · phone: left stick
  *                     ahead and turn, right stick lifts and banks (ui/touch.js touchDrive)
@@ -15,7 +15,7 @@ import { state } from '../state.js';
 import { camera } from '../core/scene.js';
 import { pullTrigger } from '../combat/weapons.js';
 import { onHook } from '../game/hooks.js';
-import { _gpAxes, _mouseLMB, keys } from '../input.js';
+import { _asKeys, _gpAxes, _mouseLMB, keys } from '../input.js';
 import { touchAim, touchDrive } from '../ui/touch.js';
 import { roomHold, solidWorld } from '../world/solidWorld.js';
 import { plane, planePartBoxes } from './plane.js';
@@ -34,11 +34,14 @@ function readInput(sticks, dt) {
     let aimX = 0, aimY = 0;
     input.strafe = t.strafe; input.lift = t.lift;
     input.forward = key('throttleUp', 'throttleDown') + t.forward; input.turn = key('yawRight', 'yawLeft') + t.turn;
+    // (_asKeys, a Steam Deck: yaw and throttle are its left stick and mean A D and W S; roll and push are the right one and mean the arrows)
     if (sticks === 'dive') {
-        input.forward += gas; input.turn += side + g.roll;
+        input.forward += gas; input.turn += side + g.roll - (_asKeys ? g.yaw : 0);
         input.lift += nose * (settings.invertPitch ? -1 : 1) - g.pitch;
     } else if (sticks === 'hover') {
-        input.lift += nose + gas; input.forward += g.push; input.strafe += side + g.roll; input.turn -= g.yaw;
+        input.lift += nose + (_asKeys ? g.push : gas); input.forward += _asKeys ? gas : g.push; input.strafe += side + g.roll; input.turn -= g.yaw;
+    } else if (_asKeys) {
+        input.forward += gas; input.turn -= g.yaw; aimX = g.roll + t.gunX; aimY = g.push + t.gunY;
     } else {
         input.forward += g.push; input.turn += g.roll; aimX = -g.yaw + t.gunX; aimY = gas + t.gunY;
     }
