@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Toybox: Grandpa's workshop has new looks
+- **The room is redone:** painted brick with the plaster fallen off in places, beams and planks under the roof, a garage door with panes, a window with an orchard behind it and the evening sun coming through. Tools hang on the board, and the bench has drawers, a lamp, a radio and jars of screws.
+- **The table is a small country:** sleepers and gravel under the rails, a station, houses, a road, a pond with a boat, cows, a field with sheaves, trees and grass.
+- **The Driller has teeth, vents and a number plate;** the śrubodrons, the train, the signals, the crane and the fuses are drawn finer. All of them are hit exactly as before.
+- **Things move:** the clock tells the real time, a cat sleeps in the tyres, the stove burns, dust floats in the sunbeam. The lamp, the radio and the village light up once the switch is thrown.
+- **Nothing to fly round has changed:** the solids, tasks, boss and times are the same.
+- **Lighter pictures on lower graphics:** about 17 MB on high, 10 on medium and 5 on low, instead of 13 on all three.
+- **Code:** `src/toybox/rooms/workshopShell.js`, `workshopTable.js`, `workshopThings.js`, `workshopPaint.js`; the furniture stays in `workshopLook.js`. `capture()` in `bathroomShine.js` can now be told where to stand.
+
 ### Toybox: the tree house has new looks
 - **Every piece is drawn anew:** boards the children found, some still painted, with the evening shining between them; an oak with ridged bark, moss and a heart cut into it; a chest, a telescope, a patchwork quilt with a bear, a birthday cake, comics, drawings and the rules of the club on the walls.
 - **Windows and hatch are real holes:** hills, a village with its church and the garden far below shift as you fly. Each shutter that opens lets its own light in; through the west one the sun falls in shafts with dust in them.
@@ -25,6 +34,7 @@
 - **Light on phones:** the pictures take less memory than before on the medium and low graphics levels (15 and 10 MB instead of 21), as their size now follows the level. Only brass, paint and china glint.
 - **Code:** `src/toybox/rooms/atticLook.js`, `atticClutter.js`, `atticThings.js`, `atticPaint.js`; `grainKit.js` gives baked parts a wood grain or a weave.
 
+
 ### Toybox: the gamer's bedroom has new looks
 - **The room is drawn anew:** panelled walls and wallpaper with signs from old games, a deep window on a town at night whose near houses pass the far ones as you fly by, a wall of walnut slats behind the desk, a door with a hooded jumper on it, an arcade carpet, framed posters, a pin board and a shelf of games with their titles on the spines. The amplifier, guitar, skateboard, speakers, bin, toy car and football are modelled instead of being plain boxes.
 - **Things move:** the game on the monitor plays by itself, colours run through the strips and the six-sided panels of light, the PC's fans turn, a neon sign flickers, two model jets turn on their threads and an airliner crosses the sky.
@@ -38,6 +48,7 @@
 - **New things to look at:** labels on the bottles, prints, a clock, a dressing gown on the door, a crest on the tub, a fuller fern, a towel on the floor. Nothing solid was added or moved, and the mission plays as before.
 - **Light for a phone:** the pictures are small and repeat, so the room needs about as much graphics memory as the old one did.
 - **Code:** `src/toybox/rooms/bathroomShell.js`, `bathroomPaint.js`, `bathroomShine.js`; the furniture stays in `bathroomLook.js`.
+
 
 ### Toybox: the attic bedroom has new looks
 - **Every piece is drawn anew:** a pine bunk with bedding and a patchwork blanket, a desk with drawers and homework, books and toys on the shelf, painted letter blocks, a printed shoe box, a tin drum, and Teddy Oatmeal as the story knows him, nightcap, tie and torch included. The walls have panelling, a door, pictures, a blackboard and a window with fields and an apple branch behind it.
