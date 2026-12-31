@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### The farm sandbox looks like a sandbox
+- **New looks for `?toybox=sandbox`, the same game:** the solids, stages and numbers are untouched. A castle out of bucket moulds with brick walls and scallops over the gates, planks with grain and nails, sand with ruts, rake marks, footprints and finger drawings, heaps that run out into the sand, and new models of the bucket, spade, watering can, drain pipe and biscuit tins.
+- **Grandpa's yard:** a barn, two cottages, apple trees and a hedge, bales, a tricycle, a deck chair, wellingtons, a wheelbarrow, daisies and tall grass.
+- **What moves:** grass, leaves, sunflowers, the washing and the paper flags in the wind, two pinwheels, butterflies, sparrows, and a stork that claps. All of it stands still with reduced motion.
+- **Code:** `src/toybox/rooms/sandboxLook.js` and `sandboxKit.js` (sand, brick, timber and leaf surfaces, a wind shader); the old look left `src/toybox/scenery.js`. About twice the triangles of before; the sun's shadow, the surface relief and the rounder trees follow Settings → Graphics.
+
 ### Pressed billiards and snooker: a mole in the pockets
 - **Szufla the mole** (`src/toybox/rooms/cueMole.js`) lives under both tables. Whatever goes down a pocket he shoots out again, **into the trough of the player who potted it**: red rags for Tryk, blue ones for Kostek.
 - **A ball that comes back into the game** (a colour in snooker, the white, the 8 on the break) he throws straight onto its place on the table. The next turn waits until it lies there.
