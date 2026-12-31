@@ -5,7 +5,7 @@
  *
  * Not in multiplayer yet: a multiplayer room's server rebuilds the 12-unit fields from the World Manifest, so with ?mp
  * every page keeps the old islands whatever the URL says.
- * Pages that fly in a room (?bedroom, ?toybox) keep them as well: nobody sees the islands there, and the old ones are built faster.
+ * The empty bedroom (?bedroom) keeps them as well: nobody sees the islands there, and the old ones are built faster. A Toybox place (?toybox) builds none (RULES.islands).
  */
 const params = new URLSearchParams(location.search);
 export const NEW_LAND = params.get('terrain') !== 'old' && !['mp', 'bedroom', 'toybox'].some(p => params.has(p));

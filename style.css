@@ -1501,6 +1501,11 @@ body.touch #first-flight-hint.pinned ul { columns: 1; }
 /* How the plane pitches, rolls and yaws: nothing to do with a vehicle */
 body.own-vehicle #motion-indicator { display: none; }
 /* The moment between two craft (toybox/index.js) */
+/* A Toybox place on its way (src/boot.js): over the display, under the menus and startGuard's panel */
+#place-cover { position: fixed; inset: 0; z-index: 640; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 20px; background: #0b1210; color: #e8f4ec; text-align: center; }
+#place-cover .cover-icon { font-size: 64px; line-height: 1.2; }
+#place-cover .cover-name { font-size: 26px; }
+#place-cover .cover-note { font-size: 14px; opacity: 0.7; }
 #toybox-fade { position: fixed; inset: 0; z-index: 98; background: #04121a; opacity: 0; pointer-events: none; }
 
 /* ── A clean screen (ui/screenParts.js): each hud-no-… is a part switched off; what matters right now shows all the same ── */
