@@ -1028,14 +1028,16 @@ export const KIDS = Object.freeze({
     'Now any colour: the number on it is its points. Then it comes back to its spot.': 'Teraz wbij dowolną bilę, która nie jest czerwona',
     'Kostek is playing. You may drive about, or hold [fire] to speed it up.': 'Teraz gra Kostek. Możesz sobie pojeździć',
     'Let go of [fire] when the bar is as long as you want. Another key takes the shot back.': 'Puść [fire], żeby uderzyć',
-    // Hockey against Mrozek
-    'One against one on the rink behind the school. Take the puck along on your bumper, shoot it into the blue goal, and blow Mrozek out of your way. Nobody is hurt, and nothing breaks.': 'Wbij krążek do niebieskiej bramki',
-    'A match against Mrozek, one against one. Get the puck into the blue goal, and keep it out of the orange one.': 'Strzelaj do niebieskiej bramki, pilnuj pomarańczowej',
+    // Hockey two against two, with Iskra
+    'Two against two on the rink behind the school, with Iskra at your side. Take the puck along on your bumper, pass it to Iskra or shoot it into the blue goal, and mind the rivals: they catch passes and take the puck from you. Nobody is hurt, and nothing breaks.': 'Graj z Iskrą i strzelaj do niebieskiej bramki',
+    'A match two against two: you and Iskra against Mrozek and Szron. Get the puck into the blue goal, and keep it out of the orange one.': 'Strzelaj do niebieskiej bramki, pilnuj pomarańczowej',
     'Face-off: the puck drops in the middle.': 'Czekaj, krążek spada na środek',
     'Press [fire] to shoot at the blue goal.': 'Teraz strzelaj: [fire]',
     'Turn towards the blue goal. Slowly, or the puck slips off your bumper.': 'Skręć powoli do niebieskiej bramki',
-    'Mrozek is coming! Get between him and the orange goal.': 'Broń pomarańczowej bramki! Mrozek jedzie',
-    'Mrozek has the puck. Ram him, shove him with [fire], or turn your back and blow with [missile].': 'Zabierz mu krążek: popchnij go · [fire]',
+    'The blue side is coming! Get between the puck and the orange goal.': 'Broń pomarańczowej bramki! Niebiescy jadą',
+    'A rival has the puck. Put your bumper to it, or shove him with [fire].': 'Zabierz krążek zderzakiem albo popchnij: [fire]',
+    'Iskra is open. Point your nose there and press [fire] to pass.': 'Podaj do Iskry: [fire]',
+    'Iskra has the puck. Drive ahead to the blue goal and wait for a pass.': 'Jedź do niebieskiej bramki i czekaj na krążek',
     'The puck is right before your goal. Get it away!': 'Wybij krążek spod swojej bramki!',
     'Drive into the puck with your bumper, to take it along.': 'Jedź do krążka i popchnij go',
 });

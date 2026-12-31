@@ -242,8 +242,8 @@ It glides on after you let go.
 |---|---|---|---|
 | `W` `A` `S` `D` | Left stick; right stick turns | Left stick | Drive and turn. He glides on, so brake early |
 | `←` `→` | Left stick | Right stick | Lean over: slip sideways |
-| `Space` or left click | RT | **SHOT** | Kicks the puck where your nose points, or shoves Mrozek. Ready again after about 1 s |
-| `R` or right click | LT | **BLOW** | One gust of 0.7 s behind you: blows away the puck and Mrozek. Ready again after 3.5 s |
+| `Space` or left click | RT | **SHOT** | Kicks the puck where your nose points (at the goal or to Iskra), or shoves a rival. Ready again after about 1 s |
+| `R` or right click | LT | **BLOW** | One gust of 0.7 s behind you: blows away the puck and the rivals. Ready again after 3.5 s |
 | `Q` | LB | **TURBO** | A burst of speed for 1.3 s. Ready again after 5.5 s |
 | `E` | RB | **CAMERA** | Look ahead, or always at the puck |
 

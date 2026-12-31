@@ -55,7 +55,7 @@ In Settings this mode is called *Freaky mode*.
 
 A mission in a place from childhood, at the height of a toy: under a bunk bed, on a pastry board, in an aquarium.
 
-- **Goal:** two to four tasks in a row (the raid has nine), usually with a boss at the end. [Three places](toybox.md#pressed-billiards) are a game against a bot instead: billiards, snooker and [hovercraft hockey](toybox.md#hovercraft-hockey).
+- **Goal:** two to four tasks in a row (the raid has nine), usually with a boss at the end. [Three places](toybox.md#pressed-billiards) are a game against bots instead: billiards, snooker and [hovercraft hockey](toybox.md#hovercraft-hockey).
 - **Won:** one to three [stars](toybox.md#stars-and-time), for time, crashes and lost stages.
 - **You steer** whatever belongs there: a jet, a tank, a submarine, a train, a gryphon. **The keys change with it:** [Controls](controls.md).
 - **The next flight is a little different:** an extra task or another boss may be drawn.

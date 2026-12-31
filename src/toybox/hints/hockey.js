@@ -1,5 +1,5 @@
 /**
- * What the co-pilot knows about hockey (toybox/copilotHints.js): it plays with the same head as Mrozek (sim/hockeyBot.js), one level above him, and drives. The
+ * What the co-pilot knows about hockey (toybox/copilotHints.js): it plays with the same head as the rivals (sim/hockeyBot.js), one level above them, and drives. The
  * player shoots: the key is ready when the head would press it.
  */
 import { LEVELS, createBot } from '../../sim/hockeyBot.js';
