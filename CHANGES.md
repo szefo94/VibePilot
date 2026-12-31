@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Bathroom: a new look
+- **The room is redone:** hand-made tiles that each have their own shade, a painted frieze of fish and boats, seaweed wallpaper, patterned floor tiles, a real window with a garden behind it, curtains that stir and dust in the sunbeam.
+- **Things reflect the room:** the mirror shows it, and so do the bath water, the chrome, the brass and the enamel. The picture is taken once, when the room is built; on Low graphics there is none.
+- **New things to look at:** labels on the bottles, prints, a clock, a dressing gown on the door, a crest on the tub, a fuller fern, a towel on the floor. Nothing solid was added or moved, and the mission plays as before.
+- **Light for a phone:** the pictures are small and repeat, so the room needs about as much graphics memory as the old one did.
+- **Code:** `src/toybox/rooms/bathroomShell.js`, `bathroomPaint.js`, `bathroomShine.js`; the furniture stays in `bathroomLook.js`.
+
 ### Toybox: the attic bedroom has new looks
 - **Every piece is drawn anew:** a pine bunk with bedding and a patchwork blanket, a desk with drawers and homework, books and toys on the shelf, painted letter blocks, a printed shoe box, a tin drum, and Teddy Oatmeal as the story knows him, nightcap, tie and torch included. The walls have panelling, a door, pictures, a blackboard and a window with fields and an apple branch behind it.
 - **Things move:** a wooden train goes round the rug, paper planes turn over the bunk, a cuckoo clock tells the real time, curtains sway, clouds pass and dust drifts through the evening sun.
