@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### The farm sandbox looks like a sandbox
+- **New looks for `?toybox=sandbox`, the same game:** the solids, stages and numbers are untouched. A castle out of bucket moulds with brick walls and scallops over the gates, planks with grain and nails, sand with ruts, rake marks, footprints and finger drawings, heaps that run out into the sand, and new models of the bucket, spade, watering can, drain pipe and biscuit tins.
+- **Grandpa's yard:** a barn, two cottages, apple trees and a hedge, bales, a tricycle, a deck chair, wellingtons, a wheelbarrow, daisies and tall grass.
+- **What moves:** grass, leaves, sunflowers, the washing and the paper flags in the wind, two pinwheels, butterflies, sparrows, and a stork that claps. All of it stands still with reduced motion.
+- **Code:** `src/toybox/rooms/sandboxLook.js` and `sandboxKit.js` (sand, brick, timber and leaf surfaces, a wind shader); the old look left `src/toybox/scenery.js`. About twice the triangles of before; the sun's shadow, the surface relief and the rounder trees follow Settings → Graphics.
+
 ### Toybox: Pressed billiards and Pressed snooker — two games against a bot
 - **Two new places (`?toybox=billiards`, `?toybox=snooker`), 42 in all:** eight-ball in a farmyard and a frame of snooker with six reds on a meadow by lantern light. The balls are pressed cubes of dyed straw, and the tank is the cue. No boss and no shooting: the first Toybox places that are a game **against** somebody.
 - **Kostek**, a tank of pressed straw, plays by the same rules and with the same balls. He thinks a shot through on the real table and then misses a little, less with every level; the level follows your stars.

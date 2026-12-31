@@ -566,6 +566,8 @@
   "src/toybox/rooms/rugPins.js",
   "src/toybox/rooms/rugPlay.js",
   "src/toybox/rooms/sandbox.js",
+  "src/toybox/rooms/sandboxKit.js",
+  "src/toybox/rooms/sandboxLook.js",
   "src/toybox/rooms/sandboxModels.js",
   "src/toybox/rooms/scrap.js",
   "src/toybox/rooms/scrapKlamot.js",

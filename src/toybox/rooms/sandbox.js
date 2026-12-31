@@ -1,5 +1,5 @@
 /**
- * The farm sandbox's own stages (toybox/rooms.js). Its map is with the first four places (toybox/places.js, scenery.js), its bosses in
+ * The farm sandbox's own stages (toybox/rooms.js). Its map is with the first four places (toybox/places.js), its bosses in
  * toybox/bosses.js and rivals.js; what is here is what happens in the tank before them, and how one leads to the other:
  *   convoy   the wind-up trucks (tank). They carry seashells, which lie about where a truck was stopped: drive over them
  *   siege    tin soldiers come over the frame and out of the drain pipe for the castle's flag (tank). Seashells buy turrets (turretShop.js).
@@ -8,7 +8,7 @@
  *            pulls at it (`call`, 0 … 1: the bar on the display). When it is through, the plane comes, the soldiers run, and the noise
  *            brings the boss who was drawn, through the west wall
  *   boss     as before, by plane, before the hole in the wall. The turrets stand where they were built, and help a little
- * sandboxModels.js has what moves.
+ * sandboxLook.js has what stands there, sandboxModels.js what moves.
  */
 import { _playCollectCyan, _playCollectGreen, _playKeyClick, _playKillConfirm, playBossRoar, playExplosion, playRebirth } from '../../audio.js';
 import { groundLevel } from '../../config.js';
@@ -30,6 +30,7 @@ import { STAGES as KINDS, heal } from '../stages.js';
 import { aimPoint, makeUnit, pitchTo, sees, shoot, turnTo } from '../toys.js';
 import { PRICE, createShop, thrower } from '../turretShop.js';
 import { hurt, stepFlying, tumble } from './rugPlay.js';
+import { buildYard, stepYard } from './sandboxLook.js';
 import * as M from './sandboxModels.js';
 import { TAU, V, burst, clamp01, clear, ease, near, nearest, rnd } from './spaceKit.js';
 
@@ -200,4 +201,4 @@ function boss(stage, tools) {
     return { ...fight, step(dt, s) { fight.step(dt, s); room.shop.step(dt, s, foes()); } };
 }
 
-export default { map, stages: { convoy, siege, boss }, step(dt, s, run) { roomOf(run).step(dt, s); } };
+export default { map, build: buildYard, stages: { convoy, siege, boss }, step(dt, s, run) { roomOf(run).step(dt, s); stepYard(s); } };

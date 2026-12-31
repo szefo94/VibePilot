@@ -14,8 +14,8 @@ import { bake, kitMaterial, part, profile } from '../core/meshkit.js';
 import { groundLevel } from '../config.js';
 import { drawCan } from '../world/bedroom/furniture.js';
 import { buildBedroom } from '../world/bedroom/look.js';
-import { TAP, dockModel, switchPlate, switchRocker, tapPost, tapWheel } from './models.js';
-import { ball, block, canvasTexture, contactShadows, cyl, groundShade, mix, put, sheet, solidPart, speckle, star, stream, surface } from '../world/roomKit.js';
+import { dockModel, switchPlate, switchRocker } from './models.js';
+import { ball, block, canvasTexture, contactShadows, cyl, groundShade, mix, put, sheet, solidPart, star, stream, surface } from '../world/roomKit.js';
 
 const F = groundLevel, TAU = Math.PI * 2;
 
@@ -86,7 +86,7 @@ function bedroom(group, still) {
     still.push(put(block(90, 1.5, 64), 0xffffff, 170, 219, 540, { ry: 0.2 }), put(cyl(3, 3, 60, 6), 0xf0b92e, 230, 222, 530, { rx: Math.PI / 2, ry: 0.6, order: 'YXZ' }));
     still.push(put(cyl(53, 53, 10, 32), 0xf1ead9, -200, 71, 560), put(new THREE.TorusGeometry(53, 2.4, 8, 32), 0xf0b92e, -200, 75, 560, { rx: Math.PI / 2 }), put(cyl(54, 54, 8, 32), 0xf0b92e, -200, 8, 560)); // the drum's skin, over the top of the solid one and not level with it, and its hoops
 }
-// --- Out of doors: what both yards share ---
+// --- Out of doors ---
 function grassTexture(rnd, tone, repeat) {
     return canvasTexture(512, 512, (ctx, w, h) => {
         ctx.fillStyle = `hsl(${tone}, 34%, 54%)`; ctx.fillRect(0, 0, w, h);
@@ -111,79 +111,8 @@ function pickets(still, x0, z0, x1, z1, color, gap = 40) {
     for (let i = 0; i <= n; i++) still.push(put(profile([[-9, 0], [9, 0], [9, 120], [0, 136], [-9, 120]], 6), color, mix(x0, x1, i / n), 0, mix(z0, z1, i / n), { ry }));
     for (const y of [38, 92]) still.push(put(new THREE.BoxGeometry(len, 10, 5), color, (x0 + x1) / 2, y, (z0 + z1) / 2, { ry }));
 }
-function sunflower(still, x, z, h, rnd) {
-    const ry = rnd(-0.6, 0.6) + Math.atan2(-x, -z);
-    still.push(put(cyl(3, 4, h, 5), 0x5c8a3a, x, h / 2, z), put(cyl(26, 26, 4, 12), 0xf5c02f, x, h, z, { rx: Math.PI / 2 - 0.2, ry, order: 'YXZ' }), put(cyl(12, 12, 7, 10), 0x5b3a1e, x, h, z, { rx: Math.PI / 2 - 0.2, ry, order: 'YXZ' }));
-    for (const s of [-1, 1]) still.push(put(ball(14, 6), 0x5c8a3a, x + s * 14, h * 0.5, z, { sy: 0.25, sx: 1.4 }));
-}
-
-function sandpit(group, still, { tap, breach, siege }) {
-    const post = stand(group, tapPost(), tap.at, tap.ry);
-    tap.wheel = tapWheel(); tap.wheel.position.set(...TAP.wheel); post.add(tap.wheel);
-    const rnd = stream(23);
-    const grass = surface(grassTexture(rnd, 88, [22, 22]), 1);
-    group.add(sheet(7000, 7000, grass, 0, -1, 0));
-    const sand = canvasTexture(1024, 1024, (ctx, w, h) => {
-        ctx.fillStyle = '#d9c39a'; ctx.fillRect(0, 0, w, h);
-        for (let i = 0; i < 60; i++) { ctx.strokeStyle = `rgba(${i % 2 ? '176,148,100' : '255,236,184'},0.22)`; ctx.lineWidth = rnd(3, 9); ctx.beginPath(); const y = rnd(0, h), a = rnd(4, 16), f = rnd(0.006, 0.014); for (let x = 0; x <= w; x += 12) ctx.lineTo(x, y + Math.sin(x * f + i) * a); ctx.stroke(); }
-        speckle(ctx, w, h, rnd, 9000, ['rgba(120,86,38,0.35)', 'rgba(255,244,208,0.4)', 'rgba(170,128,66,0.35)'], 0.6, 1.8);
-        // The convoy's road round the castle, its ruts pressed into the sand
-        ctx.translate(w / 2, h / 2); ctx.scale(w / 1240, h / 1240); ctx.lineJoin = 'round';
-        for (const [lw, color] of [[78, 'rgba(140,112,70,0.28)'], [58, 'rgba(236,216,172,0.55)'], [40, 'rgba(140,112,70,0.32)'], [26, 'rgba(226,205,160,0.8)']]) {
-            ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.beginPath();
-            [[-283, -120], [0, -190], [283, -120], [290, 160], [278, 440], [0, 452], [-278, 440], [-285, 160]].forEach(([x, z]) => ctx.lineTo(x, z)); ctx.closePath(); ctx.stroke();
-        }
-    });
-    group.add(sheet(1240, 1210, surface(sand, 1), 0, 0, 0));
-    // The castle's battlements, flags and doors' shadow
-    [[-190, -30, 52, 190], [190, -30, 52, 190], [-190, 350, 52, 190], [190, 350, 52, 190], [95, 200, 46, 250]].forEach(([x, z, r, h], flag) => {
-        for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; still.push(put(block(18, 18, 14), 0xe2bd77, x + Math.cos(a) * (r - 8), h + 8, z + Math.sin(a) * (r - 8), { ry: -a + Math.PI / 2 })); }
-        still.push(put(cyl(r + 3, r + 6, 10, 24), 0xc99c54, x, h - 14, z), put(cyl(1.6, 1.6, 74, 5), 0x8d5d36, x, h + 36, z), put(profile([[0, 0], [34, 11], [0, 22]], 1.5), [0xd8413a, 0x3b78c9, 0xf0b92e, 0x4ea45a, 0xffffff][flag], x, h + 50, z));
-    });
-    for (const z of [-30, 350]) for (const x of [-150, -112, -74, 74, 112, 150]) still.push(put(block(18, 16, 30), 0xe2bd77, x, 118, z));
-    for (const x of [-190, 190]) for (let z = 50; z < 300; z += 40) if (x > 0 || z < 95 || z > 225) still.push(put(block(30, 16, 18), 0xe2bd77, x, 118, z));
-    // The piece of wall that will fall, by itself; the flagpole's knob and foot; the soldiers' tins and their planks over the frame
-    breach.mesh = new THREE.Mesh(groundShade(bake([solidPart(breach), ...[130, 170, 210].map(z => put(block(30, 16, 18), 0xe2bd77, -190, 118, z))])), kitMaterial({ roughness: 0.72, metalness: 0 }));
-    breach.mesh.castShadow = breach.mesh.receiveShadow = true; group.add(breach.mesh);
-    still.push(put(ball(9), 0xf0b92e, siege.pole.x, 196, siege.pole.z), put(new THREE.ConeGeometry(30, 22, 20), 0xe2bd77, siege.pole.x, 11, siege.pole.z));
-    for (const [x, z, ry] of siege.tins) biscuitTin(still, x, z, ry);
-    for (const { x, z, s } of siege.planks) for (const [from, to, y0, y1] of [[160, 24, 0, 60], [24, -24, 60, 60], [-24, -132, 60, 0]]) {
-        const len = Math.hypot(to - from, y1 - y0) + 3, mid = z + s * (from + to) / 2, tilt = Math.atan2(y1 - y0, to - from); // up, across the frame, and down into the sand
-        still.push(put(new THREE.BoxGeometry(58, 5, len), 0xc08a55, x, (y0 + y1) / 2, mid, { rx: -s * tilt })); for (let k = 0.15; y0 !== y1 && k < 1; k += 0.18) still.push(put(new THREE.BoxGeometry(50, 3, 5), 0x8d5d36, x, y0 + (y1 - y0) * k + 4, z + s * (from + (to - from) * k), { rx: -s * tilt }));
-    }
-    // Bucket, half pipe, spade, watering can: drawn over their simple solids
-    still.push(put(cyl(90, 72, 158, 24), 0xe2473d, 430, 79, -330), put(new THREE.TorusGeometry(90, 5, 6, 28), 0xf4ead2, 430, 158, -330, { rx: Math.PI / 2 }), put(cyl(80, 80, 6, 24), 0xd9b26a, 430, 158, -330), put(new THREE.TorusGeometry(88, 3.5, 6, 20, Math.PI), 0xf4ead2, 430, 158, -330, { ry: 0.5, rx: -0.5 }));
-    still.push(...pipeParts(-450, 200, 240));
-    still.push(put(cyl(9, 11, 250, 10), 0xb9824f, -330, 165, -360), put(block(84, 72, 10), 0x3f86d6, -330, 30, -360));
-    still.push(put(cyl(66, 80, 130, 20), 0x4ea45a, 420, 65, 380), put(new THREE.TorusGeometry(44, 6, 6, 18, Math.PI * 1.1), 0x3f8d4b, 490, 80, 380, { rz: -1.7 }), put(cyl(10, 14, 120, 8), 0x3f8d4b, 330, 100, 380, { rz: 0.8 }), put(cyl(24, 12, 16, 10), 0xf0b92e, 284, 142, 380, { rz: 0.8 }));
-    for (let i = 0; i < 26; i++) { const x = rnd(-580, 580), z = rnd(-560, 560); if (Math.abs(x) > 330 || z < -240 || z > 490) still.push(put(new THREE.IcosahedronGeometry(rnd(3, 9), 0), i % 3 ? 0xb4b1a8 : 0x8b8a86, x, 2, z)); }
-    // The yard: a fence with sunflowers, a barn, cottages, bales, and a stork's nest on its pole
-    pickets(still, -1500, 1250, 1500, 1250, 0xefe8d8, 52); pickets(still, -1400, -1400, -1400, 1250, 0xefe8d8, 52); pickets(still, 1400, -1400, 1400, 1250, 0xefe8d8, 52);
-    for (let i = 0; i < 26; i++) sunflower(still, -1240 + i * 100 + rnd(-24, 24), 1160 + rnd(-40, 40), rnd(190, 280), rnd);
-    house(still, -900, 2000, 5, 2.9, 0xf3ead4, 0xa94a38); house(still, 1500, 1900, 4.4, 3.6, 0xbfd3dc, 0x7a4a34); house(still, 2100, -300, 4.6, -1.5, 0xb8573f, 0x5b4a42);
-    for (let i = 0; i < 7; i++) still.push(put(cyl(90, 90, 150, 18), i % 2 ? 0xd9b858 : 0xcdaa4b, -2100 + (i % 3) * 230, 90, -900 + i * 330, { rx: Math.PI / 2, ry: i, order: 'YXZ' }));
-    for (let i = 0; i < 16; i++) { const a = i / 16 * TAU + 0.2, r = rnd(2300, 3000); tree(still, rnd, Math.cos(a) * r, Math.sin(a) * r, rnd(3, 4.4)); }
-    still.push(put(cyl(12, 16, 900, 8), 0x7d7f80, 600, 450, 1700), put(cyl(130, 80, 60, 12), 0x7a5a38, 600, 920, 1700), put(ball(44, 10), 0xffffff, 600, 1010, 1700, { sx: 1.5 }), put(cyl(9, 9, 110, 6), 0xffffff, 545, 1060, 1700, { rz: 0.3 }), put(ball(20, 8), 0xffffff, 527, 1118, 1700), put(new THREE.ConeGeometry(8, 90, 6), 0xd8412f, 475, 1106, 1700, { rz: Math.PI / 2 + 0.2 }));
-}
-/** A biscuit tin on its side, open to the front (+z turned by ry), its lid leaning on it: big enough to house a company. */
-function biscuitTin(still, x, z, ry) {
-    const c = Math.cos(ry), n = Math.sin(ry), at = (geo, color, dx, y, dz, t = {}) => still.push(put(geo, color, x + dx * c + dz * n, y, z - dx * n + dz * c, { ry, order: 'YXZ', ...t }));
-    for (const s of [-1, 1]) at(block(6, 110, 130), 0x2f5fa8, s * 80, 55, 0); at(block(166, 6, 130), 0x2f5fa8, 0, 110, 0); at(block(166, 110, 6), 0x24487f, 0, 55, -62); at(block(154, 104, 2), 0x141a26, 0, 54, -57);
-    for (const s of [-1, 1]) at(block(8, 114, 6), 0xf0b92e, s * 80, 57, 64); at(block(168, 8, 6), 0xf0b92e, 0, 111, 64);
-    for (let i = 0; i < 3; i++) for (const s of [-1, 1]) at(cyl(15, 15, 3, 18), i % 2 ? 0xf1ead9 : 0xd8a860, s * 84, 55, -40 + i * 40, { rz: Math.PI / 2 });
-    at(cyl(62, 62, 8, 32), 0xd8413a, 142, 58, 20, { rx: 1.35 }); at(cyl(44, 44, 10, 32), 0xf1ead9, 142, 58, 20, { rx: 1.35 });
-}
 /** Stand a model from models.js in the place. */
 function stand(group, mesh, [x, y, z], ry = 0) { mesh.position.set(x, y, z); mesh.rotation.y = ry; mesh.receiveShadow = true; group.add(mesh); return mesh; }
-/** The drain pipe: a ribbed half tunnel over the solids of its walls and roof. */
-function pipeParts(x, z, d) {
-    const out = [];
-    const arch = (r, w, len, color, dz) => { const pts = []; for (let i = 0; i <= 14; i++) { const a = i / 14 * Math.PI; pts.push([Math.cos(a) * r, Math.sin(a) * r * 1.74]); } for (let i = 14; i >= 0; i--) { const a = i / 14 * Math.PI; pts.push([Math.cos(a) * (r - w), Math.sin(a) * (r * 1.74 - w)]); } out.push(put(profile(pts, len), color, x, 0, z + dz)); };
-    arch(72, 13, d, 0xd2694a, 0);
-    for (let i = 0; i < 7; i++) arch(76, 13, 8, 0xb9543a, -d / 2 + 12 + i * (d - 24) / 6);
-    return out;
-}
-
 function playground(group, still, map) {
     const rnd = stream(37);
     group.add(sheet(7000, 7000, surface(grassTexture(rnd, 82, [22, 22]), 1), 0, -1, 0));
@@ -279,7 +208,7 @@ function gamerRoom(arena, map) {
     return { group, blades };
 }
 
-const BUILD = { room: bedroom, sandbox: sandpit, playground };
+const BUILD = { room: bedroom, playground }; // (the sandbox: rooms/sandboxLook.js)
 export const buildPlace = (id, map) => (id === 'gamer' ? arena => gamerRoom(arena, map) : arena => {
     const group = new THREE.Group(), still = arena.solids.filter(s => !s.hidden).map(solidPart);
     group.name = `toybox:${id}`;
