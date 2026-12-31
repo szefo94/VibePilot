@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Toybox: Harvest in Roztocze — a day's work without a boss
+- **A new place (`?toybox=roztocze`), 43 in all:** wheat over two hills of Roztocze, three kurgans nobody drives over, a field road, a wooden church, stone crosses from Brusno, a gorge in the loess. The first place on real slopes: machines lean with the ground, go slower uphill, and the slower the fuller the tank.
+- **Three stages, each on what the last one has left:** mow and empty the tank into a horse-drawn wagon that comes when you honk; press the straw, which lies exactly where the combine has driven, into small square or big round bales; load them with a fork on the tractor or with the **Cyclops**, a new machine with a long arm and a grab (`src/player/vehicles/cyclops.js`), and change over between the two as you like.
+- **No boss and no way to lose** (`calm` in `src/toybox/catalog.js`). A storm comes up while you work; with the last bale come the harvest wreath, the rain, and small blue lights on the kurgans. In the story it is a side chapter after the field at noon.
+- **Fixed: the combine's unloading pipe swung inwards**, over its own cab. It now swings out to the right, and the grain falls from its end, in Grandpa's field and the field at noon too.
+- **For other places:** `rig.ground`, `rig.fit` and `rig.spout()` in `src/player/vehicles/farm.js` (slopes, another tool behind the tractor, the end of the pipe), `setMood()` in `src/audio/director.js`, `rainFalls()` in `src/audio/ambience.js`.
+- **Tests:** `npm run test:toybox-roztocze`; `node tests/roztocze.mjs` runs in `npm run test:sim` too.
+
 ### Wheels that drive the way they point
 - **What has wheels turns as a real vehicle does:** `A` and `D` turn the wheels, up to 34° (roller 38°, plough 39°, combine 40°), and the circle follows from that angle and from how far apart the axles are (`wheeled()` in `src/player/vehicles/farmDrive.js`). Before, the circle was a number of its own, 26 to 40 units; now it is about 48 to 69 (see `GEAR` of each). The machine turns about the axle that is not steered, so the tail follows the nose and the combine, steered at the back, swings its tail out.
 - **The wheels you see go where the vehicle goes:** each one stands across the line to the middle of the circle, the inner ones more than the outer ones, and rolls as fast as its own way is long (`turnWheels()`). Both drums of the roller are steered, each in a yoke of its own that turns with it, and each rolls the dough the way it points.

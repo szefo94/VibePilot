@@ -177,6 +177,13 @@ const FARM = {
     snap: (t, k) => { burst(t, 'highpass', 1600 * k, 900, 0.7, 0.3, 0.05); return sweep(t, 'triangle', 420 * k, 110, 0.07, 0.24, 0.12); },
     pop: (t, k) => { burst(t, 'lowpass', 900, 90, 0.7, 0.5, 0.4); return sweep(t, 'sine', 130 * k, 640 * k, 0.12, 0.42, 0.18); },
     pour: (t, k) => burst(t, 'bandpass', 3200 * k, 2600 * k, 0.8, 0.06, 0.2),
+    // The harvest in Roztocze (toybox/rooms/roztocze*.js): the loader's horn, Kasztan the horse, the press at work, a knot tied, a bale that comes down
+    'horn.cyclops': t => { honk(t, [277, 349], 0.16); return honk(t + 0.22, [277, 349], 0.3); },
+    neigh: (t, k) => { for (let i = 0; i < 5; i++) sweep(t + i * 0.09, 'sawtooth', (900 - i * 90) * k, (700 - i * 90) * k, 0.05, 0.05, 0.09); return burst(t + 0.5, 'bandpass', 420 * k, 240, 3, 0.25, 0.18); },
+    press: (t, k) => { burst(t, 'lowpass', 420 * k, 120, 1, 0.22, 0.1); return burst(t + 0.09, 'bandpass', 1500 * k, 900, 1.4, 0.07, 0.07); },
+    knot: (t, k) => { burst(t, 'bandpass', 2300 * k, 1500, 4, 0.2, 0.04); return sweep(t + 0.07, 'triangle', 620 * k, 930 * k, 0.05, 0.16, 0.12); },
+    bale: (t, k) => { burst(t, 'lowpass', 340 * k, 90, 0.9, 0.5, 0.16); return burst(t + 0.02, 'highpass', 3000 * k, 2200, 0.7, 0.08, 0.14); },
+    grab: (t, k) => { sweep(t, 'triangle', 170 * k, 240 * k, 0.1, 0.14, 0.18); return burst(t + 0.12, 'bandpass', 1200 * k, 700, 2.4, 0.24, 0.06); },
 };
 export function _playFarm(kind) { counted(`farm.${kind}`); play(t => FARM[kind](t, fxRange(0.94, 1.06))); }
 

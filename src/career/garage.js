@@ -55,6 +55,8 @@ export const GARAGE = Object.freeze([
         extras: [extra('cowbell', 'Cowbell', 'cowbell', [0, 43, 41], 0.8), extra('sunflower', 'Sunflower', 'sunflower', [-9, 54.4, 24], 1), extra('crown', 'Golden crown', 'crown', [0, 54.6, 34], 1.1)] },
     { id: 'loader', group: 'machine', on: 0, body: [0xf2b01e, 0xc98a12], trim: [0x2a2e35], badges: [[0, 15, -36, 3.6, 180]],
         extras: [extra('cone', 'Traffic cone', 'cone', [5, 46, -4], 0.9), extra('hardhat', 'Hard hat', 'hardhat', [0, 46.1, -4], 1.2), extra('cup', 'Golden cup', 'cup', [0, 46.1, -4], 1)] },
+    { id: 'cyclops', group: 'machine', view: [34, 58], body: [0x4f7ea8], trim: [0xf0b32a], badges: [[0, 20, 40, 3, 0]],
+        extras: [extra('flowers', 'Pot of flowers', 'flowers', [0, 40, 24], 1), extra('gnome', 'Garden gnome', 'gnome', [0, 40, 24], 1), extra('rooster', 'Golden rooster', 'rooster', [0, 40, 24], 1)] },
     { id: 'plough', group: 'machine', on: 0, body: [0xf28a1e, 0xc86a10, 0xd97410], trim: [0xd23a32], badges: sides(17.2, -17.2, 16, 6, 3.2),
         extras: [extra('snowman', 'Snowman', 'snowman', [0, 26.3, -22], 1.2), extra('tree', 'Christmas tree', 'tree', [0, 26.3, -24], 1.3), extra('bear', 'Polar bear', 'bear', [0, 26.3, -22], 1.3)] },
     { id: 'hovercraft', group: 'machine', on: 0, body: [0xe8542f, 0xb83a1c], trim: [0xf0b832], badges: sides(28.1, -28.1, 8, -18, 2.4),

@@ -36,6 +36,10 @@ const creak = { every: [7, 18], play(t) { const f = fxRange(150, 260); chirp(t, 
 const moan = { every: [9, 20], play(t) { const f = fxRange(70, 120); chirp(t, [[0, f], [0.9, f * 1.7], [2.2, f * 0.8]], 0.05, side()); } }; // something large, far away
 const horns = { every: [11, 24], play(t) { const f = fxRange(150, 190); chirp(t, [[0, f], [0.35, f * 1.01], [1.5, f]], 0.022, side(), [0, 1.7].slice(0, 1 + Math.floor(fxRandom() * 2))); } }; // of an army
 
+let wet = 0;
+/** How hard it rains there, 0 … 1 (toybox/rooms/roztoczePlay.js). */
+export const rainFalls = k => { wet = k; };
+
 const PLACES = {
     islands: { beds: ['surf', 'crickets'], mix: ({ low, water, night }) => [0.13 * low * water, night ? 0.02 * low * (1 - water) : 0] },
     room: { beds: ['room'], mix: () => [0.03], now: [clock] },
@@ -68,6 +72,7 @@ const PLACES = {
     fossil: { beds: ['wind', 'crickets'], mix: () => [0.016, 0.014], now: [birds, drip] },
     field: { beds: ['wind', 'crickets'], mix: () => [0.02, 0.008], now: [birds] },
     wheat: { beds: ['wind', 'crickets'], mix: () => [0.026, 0.02], now: [birds] },
+    roztocze: { beds: ['wind', 'crickets', 'rain'], mix: () => [0.022 + 0.03 * wet, 0.014 * (1 - wet), 0.09 * wet], now: [only(() => wet < 0.2, birds)] },
     desert: { beds: ['wind'], mix: () => [0.075], now: [creak, moan] },
     billiards: { beds: ['wind', 'crickets'], mix: () => [0.018, 0.01], now: [birds] },
     snooker: { beds: ['crickets', 'wind'], mix: () => [0.03, 0.01], now: [creak] },

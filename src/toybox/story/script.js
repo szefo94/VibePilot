@@ -107,7 +107,14 @@ export const CHAPTERS = Object.freeze({
         intro: [['teddy', 'worried', 'Smoke, pilot! Grandpa\'s neighbour has the ripest wheat far and wide, and it is on fire.']],
         before: { boss: [['midday', 'angry', 'NOON is for RESTING! I walk and I walk, and nobody lies down! And who has kept a sheaf for me? NOBODY!']] },
         outro: [['midday', 'calm', 'A sheaf. With the quails still in it. So you have not forgotten me after all. I shall close my eyes, only for a moment…'], ['teddy', 'glad', 'It is raining! And that sheaf goes into the corner of the room on Christmas Eve, just as it did when Grandpa was small.']],
-        clues: { kitchen: 'They have set the table in the cottage for everybody who helped, and there is fresh bread. The door stands open' },
+        clues: { kitchen: 'They have set the table in the cottage for everybody who helped, and there is fresh bread. The door stands open', roztocze: 'At the edge of the field a small blue light goes down into the ground. Grandpa used to say that it leads over the hills, to Roztocze.' },
+    },
+    roztocze: {
+        why: { mow: 'Kasztan the horse is waiting in the yard, and the wheat has to come in before the storm. Mow it, and when the tank is full, call him with [fire]. Keep off the kurgans: somebody has been asleep there for four thousand years.', press: 'The straw lies just where you drove. Press it into bales with the tractor: small square ones or big round ones, [missile] changes over. We need the hay and the straw for Christmas Eve.', load: 'Do you hear it rumble? The bales go on the wagon now. Take the fork, or honk with [fire] beside the Cyclops. He has only one eye, but a very long arm.' },
+        intro: [['teddy', 'glad', 'Hills, storks, and wheat up to the sky! This is Roztocze, pilot. Grandpa came here for the harvest every summer.'], ['grandpa', 'calm', '"Whoever sleeps under a kurgan sleeps well. Do not plough there, and do not shout." That is what it says beside the drawing of three hills.']],
+        before: {},
+        outro: [['teddy', 'glad', 'The last bale is up, and there comes the rain! The wreath goes to the house, and one sheaf of straw goes under the tablecloth on Christmas Eve.'], ['teddy', 'calm', 'Look at the kurgans, pilot. Small blue lights. Grandpa said they show the way to whoever has left them in peace.']],
+        clues: { kitchen: 'The blue lights dance behind the kurgan just east of the road. It smells of bread there, and somebody is laughing in a kitchen' },
     },
     kitchen: {
         draw: ['mixer'],

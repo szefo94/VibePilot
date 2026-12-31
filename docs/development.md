@@ -61,8 +61,9 @@ GitHub Pages publishes the `master` branch as it is: a push to `master` changes 
 | `npm run test:hardmode` | Hardmode: the choice in the menu, the blows against pilots who dodge and who do not, every boss with a duel in his room (`--places=`, `--part=1/3`), the giants of the islands |
 | `npm run test:toybox-wreck` | What is shot down does not blink on beside what becomes of it |
 | `npm run test:toybox-skins` | The high fantasy look |
-| `npm run test:toybox-<place>` | One place played by a script, and its rules: `barn` `belfry` `birthday` `blocks` `cafe` `camp` `clinic` `cue` `desert` `fair` `field` `fossil` `pastry` `pond` `raid` `railway` `sandbox` `scrap` `snow` `stream` `wheat` `whitebell` `yard`; `tank` covers the road rug, `cue` pressed billiards and snooker (`-- --only=` `billiards`, `snooker`, `lost` or `help`) |
+| `npm run test:toybox-<place>` | One place played by a script, and its rules: `barn` `belfry` `birthday` `blocks` `cafe` `camp` `clinic` `cue` `desert` `fair` `field` `fossil` `pastry` `pond` `raid` `railway` `roztocze` `sandbox` `scrap` `snow` `stream` `wheat` `whitebell` `yard`; `tank` covers the road rug, `cue` pressed billiards and snooker (`-- --only=` `billiards`, `snooker`, `lost` or `help`) |
 | `npm run test:toybox-wheat` | The field at noon in the browser; `-- --only=` `mission`, `rules`, `lost`, `boss` or `screen`. Its rules without a browser: `node tests/wheat.mjs` |
+| `npm run test:toybox-roztocze` | The harvest in Roztocze in the browser; `-- --only=` `mission`, `fork`, `mow`, `press`, `load` or `screen`. Its hills without a browser: `node tests/roztocze.mjs` |
 | `npm run test:mp` | The multiplayer server and its simulation (Node only) |
 | `npm run test:mp-browser` | Multiplayer with real pages; about 20 minutes |
 
