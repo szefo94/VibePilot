@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Toybox: Harvest in Roztocze — a day's work without a boss
+- **A new place (`?toybox=roztocze`), 44 in all:** wheat over two hills of Roztocze, three kurgans nobody drives over, a field road, a wooden church, stone crosses from Brusno, a gorge in the loess. The first place on real slopes: machines lean with the ground, go slower uphill, and the slower the fuller the tank.
+- **Three stages, each on what the last one has left:** mow and empty the tank into a horse-drawn wagon that comes when you honk; press the straw, which lies exactly where the combine has driven, into small square or big round bales; load them with a fork on the tractor or with the **Cyclops**, a new machine with a long arm and a grab (`src/player/vehicles/cyclops.js`), and change over between the two as you like.
+- **No boss and no way to lose** (`calm` in `src/toybox/catalog.js`). A storm comes up while you work; with the last bale come the harvest wreath, the rain, and small blue lights on the kurgans. In the story it is a side chapter after the field at noon.
+- **Fixed: the combine's unloading pipe swung inwards**, over its own cab. It now swings out to the right, and the grain falls from its end, in Grandpa's field and the field at noon too.
+- **Kasztan, the horse before the wagon** (`src/toybox/rooms/kasztan.js`): one skin over 26 bones, a pale mane and tail, feathered hooves and full harness. He walks, trots and steps round in a turn, and a hoof on the ground stays where it is. Standing, he rests a leg, chases flies, looks at whoever is near and grazes; called, he neighs. The wagon now starts and stops gently.
+- **For other places:** `rig.ground`, `rig.fit` and `rig.spout()` in `src/player/vehicles/farm.js` (slopes, another tool behind the tractor, the end of the pipe), `setMood()` in `src/audio/director.js`, `rainFalls()` in `src/audio/ambience.js`.
+- **Tests:** `npm run test:toybox-roztocze`; `node tests/roztocze.mjs` runs in `npm run test:sim` too.
+
 ### Birthday table: the co-pilot no longer waits for ever at the gate
 - If some men were lying down when the squad was sent to the bolt, too few pulled and the co-pilot waited for the rest. It now calls them back and sends all of them.
 

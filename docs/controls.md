@@ -219,15 +219,27 @@ In the last stage `Space` can also switch the sand on and off, which makes the b
 
 ### Tractor, combine and loader
 
-**Where:** [Grandpa's field](toybox.md#grandpas-field) · [The field at noon](toybox.md#the-field-at-noon) (combine harvester and tractor)
+**Where:** [Grandpa's field](toybox.md#grandpas-field) · [The field at noon](toybox.md#the-field-at-noon) (combine harvester and tractor) · [Harvest in Roztocze](toybox.md#harvest-in-roztocze) (combine harvester and tractor)
 
 | Keyboard and mouse | Gamepad (Xbox) | Phone | What it does |
 |---|---|---|---|
 | `W` `A` `S` `D` | Left stick | Left stick | Drive and turn |
-| `R` or right click | LT | **PLOUGH**, **UNLOAD**, **BUCKET** | Tractor: plough down / up. Combine: unloading pipe out / in, beside the wagon. Loader: bucket down / up |
-| `Space` or left click | RT | **HORN** | Horn, when somebody is there to hear it: startles a mole, drives boars out of the wheat, calls helpers to the rope, stops the Turnip for a moment, sends the quails out of the wheat |
+| `R` or right click | LT | **PLOUGH**, **BALES**, **FORK**, **UNLOAD**, **BUCKET** | Tractor: plough down / up; in Roztocze small or big bales with the press, and the fork down / up. Combine: unloading pipe out / in, beside the wagon. Loader: bucket down / up |
+| `Space` or left click | RT | **HORN** | Horn, when somebody is there to hear it: startles a mole, drives boars out of the wheat, calls helpers to the rope, stops the Turnip for a moment, sends the quails out of the wheat, calls the wagon in Roztocze |
 | `Q` | LB | **TURBO** | A short burst of speed |
 | `←` `→` or mouse | Right stick | Drag on the right | Look about |
+
+### Cyclops
+
+**Where:** [Harvest in Roztocze](toybox.md#harvest-in-roztocze)
+
+| Keyboard and mouse | Gamepad (Xbox) | Phone | What it does |
+|---|---|---|---|
+| `W` `A` `S` `D` | Left stick | Left stick | Drive and turn |
+| `←` `→` `↑` `↓` or mouse | Right stick | Drag on the right | The arm: left and right, out and in |
+| `Space` or left click | RT | **GRAB** | Takes the bales in the ring, up to three small ones or one round one, and lets go of them |
+| `R` or right click | LT | **HORN** | Calls the wagon; beside the tractor you change over to it |
+| `Q` | LB | **TURBO** | A short burst of speed |
 
 ### Snow plough
 

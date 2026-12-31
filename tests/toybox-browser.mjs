@@ -273,7 +273,7 @@ const phone = { viewport: { width: 800, height: 360 }, hasTouch: true, isMobile:
 const guard = (name, job) => job.catch(e => check(name, false, String(e.message ?? e).slice(0, 400)));
 const only = process.argv.find(a => a.startsWith('--only='))?.slice(7).split(','); // --only=menu,room   just these parts
 // the machines without guns are driven by their own suites (tests/toybox-<place>-browser.mjs): the pilots here cannot
-const MACHINES = ['wheat', 'railway', 'snow', 'fossil', 'camp', 'scrap', 'yard', 'birthday', 'blocks', 'pastry', 'pond', 'clinic', 'billiards', 'snooker', 'hockey'];
+const MACHINES = ['wheat', 'roztocze', 'railway', 'snow', 'fossil', 'camp', 'scrap', 'yard', 'birthday', 'blocks', 'pastry', 'pond', 'clinic', 'billiards', 'snooker', 'hockey'];
 const parts = { menu, crashes, switches, weapons, hose: gardenHose, ...Object.fromEntries(PLACES.filter(({ id }) => !MACHINES.includes(id)).map(({ id }) => [id, () => mission(id)])) };
 // four pages at a time: with every place opened at once each of them took longer than Playwright waits
 const queue = Object.entries(parts).filter(([name]) => !only || only.includes(name));

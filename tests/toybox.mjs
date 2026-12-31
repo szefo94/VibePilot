@@ -16,6 +16,7 @@ import { TANK } from '../src/player/vehicles/tankDrive.js';
 import * as desert from '../src/toybox/rooms/desertMap.js';
 import { FIELD_MAP } from '../src/toybox/rooms/fieldMap.js';
 import { WHEAT_MAP } from '../src/toybox/rooms/wheatMap.js';
+import { ROZTOCZE_MAP } from '../src/toybox/rooms/roztoczeMap.js';
 import { RAIL_MAP } from '../src/toybox/rooms/railwayMap.js';
 import { CAMP_MAP } from '../src/toybox/rooms/campMap.js';
 import { BILLIARDS_MAP } from '../src/toybox/rooms/billiardsMap.js';
@@ -51,7 +52,7 @@ import { capsOf, drawStages, everyStage } from '../src/toybox/draw.js';
 import { SIZES } from '../src/toybox/pools.js';
 import { MIN_HARD_THICKNESS, createSolids } from '../src/sim/solids.js';
 
-const MAPS = { ...FIRST, raid: RAID_MAP, field: FIELD_MAP, wheat: WHEAT_MAP, desert: desert.DESERT_MAP, railway: RAIL_MAP, snow: SNOW_MAP, pond: POND_MAP, fossil: FOSSIL_MAP, camp: CAMP_MAP, clinic: CLINIC_MAP, billiards: BILLIARDS_MAP, snooker: SNOOKER_MAP, hockey: HOCKEY_MAP, scrap: SCRAP_MAP, yard: YARD_MAP, pastry: PASTRY_MAP, blocks: BLOCKS_MAP, birthday: BIRTHDAY_MAP, belfry: BELFRY, whitebell: WHITEBELL, bathroom: BATHROOM, attic: ATTIC_MAP, workshop: WORKSHOP, kitchen: KITCHEN, treehouse: TREEHOUSE, classroom: CLASSROOM, fort: LIVING_ROOM, garden: NIGHT_GARDEN, planetarium: PLANETARIUM, christmas: CHRISTMAS, cafe: CAFE_MAP, toyshop: TOYSHOP, fair: FAIR, lake: LAKE_MAP, deep: DEEP_MAP, rug: RUG_MAP, aquarium: AQUARIUM, barn: BARN_MAP, stream: STREAM_MAP }; // rooms in files of their own: their map is data without three.js
+const MAPS = { ...FIRST, raid: RAID_MAP, field: FIELD_MAP, wheat: WHEAT_MAP, roztocze: ROZTOCZE_MAP, desert: desert.DESERT_MAP, railway: RAIL_MAP, snow: SNOW_MAP, pond: POND_MAP, fossil: FOSSIL_MAP, camp: CAMP_MAP, clinic: CLINIC_MAP, billiards: BILLIARDS_MAP, snooker: SNOOKER_MAP, hockey: HOCKEY_MAP, scrap: SCRAP_MAP, yard: YARD_MAP, pastry: PASTRY_MAP, blocks: BLOCKS_MAP, birthday: BIRTHDAY_MAP, belfry: BELFRY, whitebell: WHITEBELL, bathroom: BATHROOM, attic: ATTIC_MAP, workshop: WORKSHOP, kitchen: KITCHEN, treehouse: TREEHOUSE, classroom: CLASSROOM, fort: LIVING_ROOM, garden: NIGHT_GARDEN, planetarium: PLANETARIUM, christmas: CHRISTMAS, cafe: CAFE_MAP, toyshop: TOYSHOP, fair: FAIR, lake: LAKE_MAP, deep: DEEP_MAP, rug: RUG_MAP, aquarium: AQUARIUM, barn: BARN_MAP, stream: STREAM_MAP }; // rooms in files of their own: their map is data without three.js
 let failures = 0;
 const check = (name, pass, detail) => { if (!pass) failures++; console.log(`${pass ? 'PASS' : 'FAIL'} ${name}${pass || detail === undefined ? '' : ` ${JSON.stringify(detail)}`}`); };
 const at = p => p.slice(0, 3).map(Math.round).join(',');
@@ -66,7 +67,7 @@ check('the briefs name the vehicles of the stages', !misled.length, misled);
 
 const most = (id, map) => (map.raid ? 9 : id === 'workshop' ? 5 : 4); // the workshop's chain is longer: with three it was over too soon
 for (const [id, map] of Object.entries(MAPS)) {
-    const versus = !!PLACES.find(p => p.id === id).versus, fewest = versus ? 1 : 2, ends = list => versus || list.at(-1).kind === 'boss'; // a game against somebody is one stage without a boss
+    const { versus = false, calm = false } = PLACES.find(p => p.id === id), fewest = versus ? 1 : 2, ends = list => versus || calm ? list.every(s => s.kind !== 'boss') : list.at(-1).kind === 'boss'; // a game against somebody is one stage without a boss, and a calm place has a day's work and none
     const { arena } = map, steps = PLACES.find(p => p.id === id).steps, classic = drawStages(map, steps, { want: 'classic' }), all = everyStage(map), S = createSolids(arena), free = (p, r) => S.hit(p[0], p[1], p[2], r, 0) === 0;
     const ids = arena.solids.map(s => s.id);
     check(`${id}: solid ids are unique`, new Set(ids).size === ids.length);

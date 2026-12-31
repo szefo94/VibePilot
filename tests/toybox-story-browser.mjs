@@ -1,6 +1,7 @@
 // The Toybox's story (src/toybox/story) in a browser: every chapter opens with its own stages and speakers, goes on searching after its boss, and lets
 // the player out by each of its hidden ways; the first evening, the finale and the menu. Run with `npm run test:toybox-story`; BROWSER_PATH as in browser-probes.mjs.
 //   --only=room,lake   these chapters alone · --only=chapters, arrival, menu, finale   one part
+import { PLACES } from '../src/toybox/catalog.js';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright-core';
 import { CHAPTERS } from '../src/toybox/story/script.js';
@@ -49,7 +50,7 @@ async function chapter(id) {
         }, way);
         await page.evaluate(() => { window.__hold = false; }); await wait(300);
         const end = await page.evaluate(() => ({ title: document.querySelector('#toybox-results h2')?.textContent, next: document.querySelector('.tb-next')?.textContent, story: document.querySelector('.tb-story')?.innerText })), kept = await stored(page);
-        if (!n) check(`${id}: the chapter has its stages, the boss last, and somebody speaks`, r.boss === 'boss' && (CHAPTERS[id].draw ?? []).every(d => r.list.includes(d)) && r.said >= 1 && r.lines > r.said && end.title === ROUTE[id].title, { ...r, ...end });
+        if (!n) check(`${id}: the chapter has its stages, the boss last, and somebody speaks`, (r.boss === 'boss' || PLACES.find(p => p.id === id).calm) && (CHAPTERS[id].draw ?? []).every(d => r.list.includes(d)) && r.said >= 1 && r.lines > r.said && end.title === ROUTE[id].title, { ...r, ...end });
         if (way) check(`${id}: the hidden way leads to ${way.to}`, r.searching && !r.pointed && r.through && kept.at === way.to && kept.done.includes(id) && !!end.next, { kept: kept.at, next: end.next, note: r.note, through: r.through, story: end.story });
         else check(`${id}: the story ends here`, !r.searching && r.over && kept.done.includes(id) && !end.next?.trim().length, [r, kept.done.length, end.story]);
         await page.context().close();

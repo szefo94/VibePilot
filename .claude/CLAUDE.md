@@ -209,7 +209,7 @@ VibePilot is a browser-based 3D flight-combat game (vanilla JS, vendored Three.j
 | **Global State** | Mutable session data: player stats, flight rates, ammo, timers | `src/state.js` |
 | **Start menu** | The page's entry; loads the game only when something is to be flown, without three.js | `src/boot.js`, `src/game/worldLoad.js` |
 | **Main Loop** | Frame update orchestration, initialization, hooks invocation | `src/main.js` |
-| **Toybox** | 43 missions in places from childhood, their stages, stars and story | `src/toybox/` (guide: `docs/toybox.md`) |
+| **Toybox** | 44 missions in places from childhood, their stages, stars and story | `src/toybox/` (guide: `docs/toybox.md`) |
 | **Vehicles** | Tank, submarine, helicopter, machines and mounts; co-pilot | `src/player/vehicles/`, `src/player/copilot/` |
 | **Pure rules** | Rules as numbers, shared with tests and the server | `src/sim/` |
 | **Sound** | Synthesised effects, engines and music | `src/audio.js`, `src/audio/` |
