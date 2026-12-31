@@ -38,6 +38,7 @@ export const PLACES = Object.freeze([
     { id: 'snow', icon: '❄️', name: 'The snowed-in estate', hint: 'A plough, and snow that stays where you push it', steps: ['Dig out the gritter', 'Win the snowball fight', 'Help Mister Drift home'] },
     { id: 'pond', icon: '🐟', name: 'The frozen pond', hint: 'A hovercraft that never stops where it should', steps: ['Blow four lanterns free', 'Score three goals', 'Find out what ails the pike'] },
     { id: 'camp', icon: '🚒', name: 'The scout camp', hint: 'A fire engine, and fire that creeps through the grass', steps: ['Put out three campfires', 'Save the tents', 'Calm the Bonfiend'] },
+    { id: 'clinic', icon: '🚑', name: 'The plush clinic', hint: 'An ambulance, a cold going round, and no guns', steps: ['Rescue the four plushies', 'Guard the clinic', 'Cure Baron Fever'] },
     { id: 'scrap', icon: '🧲', name: 'The scrapyard', hint: 'A crane, a magnet, and a load that swings', steps: ['Put two hundred kilos on the scale', 'Press the nail hedgehogs', 'Weigh Klamot'] },
     { id: 'birthday', icon: '🎂', name: 'The birthday table', hint: 'Tin soldiers, a catapult and a cake with a guard', steps: ['Gather the squad', 'Storm the wafer wall', 'Put the Marshal to bed'] },
     { id: 'yard', icon: '🚛', name: 'The tenement yard', hint: 'A garbage truck that shoots what it has collected', steps: ['Empty six bins', 'Shake off the rats', 'Take out the Sack'] },

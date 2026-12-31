@@ -113,7 +113,7 @@ There are no flares, no napalm, no day and night, and no aces or bosses to call.
 
 `W` `A` `S` `D` usually drive, and the arrows or the mouse are the second hand: a turret, a boom, a bucket. Everything else is different in each:
 
-[Tank](#tank) · [Helicopter](#helicopter) · [Submarine](#submarine) · [Motor boat](#motor-boat) · [Train](#train) · [Tractor, combine and loader](#tractor-combine-and-loader) · [Snow plough](#snow-plough) · [Hovercraft](#hovercraft) · [Fire engine](#fire-engine) · [Magnet crane](#magnet-crane) · [Wrecking crane](#wrecking-crane) · [Excavator](#excavator) · [Road roller](#road-roller) · [Garbage truck](#garbage-truck) · [Squad with a catapult](#squad-with-a-catapult)
+[Tank](#tank) · [Helicopter](#helicopter) · [Submarine](#submarine) · [Motor boat](#motor-boat) · [Train](#train) · [Tractor, combine and loader](#tractor-combine-and-loader) · [Snow plough](#snow-plough) · [Hovercraft](#hovercraft) · [Fire engine](#fire-engine) · [Ambulance](#ambulance) · [Magnet crane](#magnet-crane) · [Wrecking crane](#wrecking-crane) · [Excavator](#excavator) · [Road roller](#road-roller) · [Garbage truck](#garbage-truck) · [Squad with a catapult](#squad-with-a-catapult)
 
 ### Tank
 
@@ -233,6 +233,19 @@ It glides on after you let go.
 | `Space` or left click | RT | **WATER** | Hold: water. The tank fills up at the pump; in the field at noon, beside the ditch |
 | `R` or right click | LT | **LADDER** | Ladder: water reaches farther from up there. Driving off folds it |
 | `Q` | LB | **TURBO** | Siren and turbo: a short burst of speed |
+
+### Ambulance
+
+**Where:** [The plush clinic](toybox.md#the-plush-clinic)
+
+| Keyboard and mouse | Gamepad (Xbox) | Phone | What it does |
+|---|---|---|---|
+| `W` `A` `S` `D` | Left stick | Left stick | Drive and turn |
+| `Space` or left click | RT | **CARE** | Pick up plushies, soothe the germs near you, use a care pad |
+| `R` or right click | LT | **PULSE** | Fill up the aid stations near you, or start the heart monitor |
+| `Q` | LB | **SIREN** | Send germs back and stun them, pour the tea on its pad, and a short burst of speed |
+
+Aid stations have no key: drive onto a price tag and stay for half a second. Driving onto a lever plate turns its barrier.
 
 ### Magnet crane
 

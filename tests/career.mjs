@@ -70,7 +70,7 @@ guard('garageList', () => { // every machine something is flown or driven in, an
     const rides = [...new Set(Object.values(BRIEFS).flatMap(b => b.rides))].sort(), ids = G.GARAGE.map(m => m.id).sort();
     const extras = G.GARAGE.every(m => m.extras.length === 3 && new Set(m.extras.map(e => e.id)).size === 3 && m.extras.every(e => e.at.length === 3 && e.s > 0));
     const colours = G.GARAGE.every(m => m.id === 'jet' || (m.body.length && m.trim.length));
-    check('garageList', ids.join() === [...new Set([...rides, 'jet'])].sort().join() && ids.length === 24 && extras && colours, { rides, ids });
+    check('garageList', ids.join() === [...new Set([...rides, 'jet'])].sort().join() && ids.length === 25 && extras && colours, { rides, ids });
 });
 guard('medalsCount', () => {
     const ids = K.MEDALS.map(m => m.id);

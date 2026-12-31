@@ -61,6 +61,8 @@ export const GARAGE = Object.freeze([
         extras: [extra('penguin', 'Plush penguin', 'penguin', [7, 35, 14], 1), extra('bobble', 'Bobble hat', 'bobble', [0, 35, 17], 1.5), extra('cup', 'Golden cup', 'cup', [0, 35, 17], 1.1)] },
     { id: 'firetruck', group: 'machine', body: [0xd8322a, 0xa82420], trim: [0xf7c02c, 0xe2b04a], badges: sides(16.4, -16.4, 17, 24, 3.2),
         extras: [extra('dog', 'Dalmatian', 'dog', [-13, 39.7, 9], 1.1), extra('teddy', 'Teddy bear', 'teddy', [13, 39.7, 9], 1.1), extra('bell', 'Golden bell', 'bell', [-14, 39.8, 12], 0.9)] },
+    { id: 'ambulance', group: 'machine', body: [0xf7f5ef, 0xe4e0d6], trim: [0xd8322a, 0xb82620], badges: sides(16.6, -16.6, 23, 2, 3.4),
+        extras: [extra('teddy', 'Teddy bear', 'teddy', [0, 38.2, -12], 1.05), extra('flowers', 'Pot of flowers', 'flowers', [-7, 38.2, -14], 0.95), extra('cup', 'Golden cup', 'cup', [0, 38.2, -12], 0.95)] },
     { id: 'crane', group: 'machine', on: 0, view: [34, 58], body: [0xf08a24, 0xc4641a], trim: [0xf6c12a, 0xd23f30], badges: sides(-2.4, -18.3, 28, -14, 3.6),
         extras: [extra('hardhat', 'Hard hat', 'hardhat', [-10, 41.5, -12], 1.4), extra('cat', 'Sleeping cat', 'cat', [-10, 41.5, -12], 1.4, 60), extra('nut', 'Golden nut', 'nut', [-10, 41.5, -12], 1.4)] },
     { id: 'squad', group: 'machine', body: [0xd2a468, 0xb98a52], trim: [0xd23f3a], badges: sides(13, -13, 17.5, 4, 3),

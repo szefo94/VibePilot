@@ -31,6 +31,7 @@ export const ROOMS = {
     snow: () => import('./rooms/snow.js'),
     pond: () => import('./rooms/pond.js'),
     camp: () => import('./rooms/camp.js'),
+    clinic: () => import('./rooms/clinic.js'),
     birthday: () => import('./rooms/birthday.js'),
     scrap: () => import('./rooms/scrap.js'),
     pastry: () => import('./rooms/pastry.js'),
