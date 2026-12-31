@@ -8,6 +8,7 @@
  * Two rams are the cues: Tryk for the player, Kostek, pressed out of straw, against him. When it is his turn Tryk leaps behind the white by
  * himself and stays there, up on the cushion or a ball where one is in the way, going round the white as the player aims. Holding fire sends him
  * back for a run-up, longer and shorter as the strength swings: letting go, he charges and butts the white. How he holds his head tells the spin.
+ * Whatever is potted Szufla the mole (cueMole.js) shoots out of the pocket again: into the trough of whoever potted it, or onto its spot.
  * While Kostek plays the player may walk about round the table. With the co-pilot the aim, the strength and the place of the white are found for him: one key, held, plays. The clock runs only while the player is at the table.
  *
  *   mode   'hop'    whoever is next goes to the white            'put'   the player puts the white down where he likes
@@ -25,13 +26,14 @@ import { KOSTEK, NOSE, ramModel } from '../../player/vehicles/ramModel.js';
 import { addShake } from '../../effects/shake.js';
 import { LEAN, SPIN, STRONGEST, WEAKEST, advance, newLog, sightLine, stacked, strike } from '../../sim/billiards.js';
 import { LEVELS, think } from '../../sim/cueBot.js';
-import { baulk, begin, groupOf, judge, legal, mayPut, newGame, settle } from '../../sim/cueRules.js';
+import { baulk, begin, isRed, judge, legal, mayPut, newGame, settle } from '../../sim/cueRules.js';
 import { state } from '../../state.js';
 import { bestOf } from '../catalog.js';
 import { banner } from '../hud.js';
-import { FACE, chalk, hoops, pressedBall } from './cueModels.js';
+import { mole } from './cueMole.js';
+import { BED, FACE, chalk, hoops, pressedBall } from './cueModels.js';
 import { panel } from './cuePanel.js';
-import { RAIL, crateAt, parkOf, tableOf } from './cuePlace.js';
+import { RAIL, troughAt, parkOf, tableOf } from './cuePlace.js';
 import { ending, onNow, verdict } from './cueTexts.js';
 
 const F = groundLevel, clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), ease = (k, dt) => 1 - (1 - k) ** dt, smooth = k => k * k * (3 - 2 * k);
@@ -62,9 +64,9 @@ function under(s, x, z) {
 }
 /** Behind the white, looking along `angle`, `gap` between his brow and the ball. */
 function dock(s, angle, gap = REST, w = s.game.balls[0]) { const d = s.game.table.r * 0.9 + NOSE + gap, x = w.x - Math.sin(angle) * d, z = w.z - Math.cos(angle) * d; return { x, z, y: under(s, x, z), yaw: angle }; }
-/** The longest run-up there is behind the white: over the cushion and beyond, but not into the box with the potted balls. */
+/** The longest run-up there is behind the white: over the cushion and beyond, but not into the trough with the potted balls. */
 function room(s, angle) {
-    let gap = REST + 14; for (; gap < RUN; gap += 6) { const { x, z } = dock(s, angle, gap + 6); if ([0, 1].some(i => { const [cx, cz, cw] = crateAt(s.kind, i); return Math.abs(x - cx) < cw / 2 + 24 && Math.abs(z - cz) < 50; })) break; }
+    let gap = REST + 14; for (; gap < RUN; gap += 6) { const { x, z } = dock(s, angle, gap + 6); if ([0, 1].some(i => { const [cx, cz, cw] = troughAt(s.kind, i); return Math.abs(x - cx) < cw / 2 + 24 && Math.abs(z - cz) < 50; })) break; }
     return gap;
 }
 const runUp = (s, angle, p) => REST + (room(s, angle) - REST) * p;
@@ -81,6 +83,7 @@ export function furnish(kind) {
         kind, game: null, mode: 'wait', t: 0, me: actor(parkOf(kind)[0]), him: actor(parkOf(kind)[1]), rival, balls: new Map(), falling: [], angle: 0, view: 0.32, spin: 'plain', charge: null, held: true, input: null, advice: null, mark: null, log: null, acc: 0, shot: null, free: 0, eye: new THREE.Vector3(0, F + 700, -900), look: new THREE.Vector3(0, F, 0),
         line: chalk(90), ghost: hoops(3), rings: hoops(18), panel: panel(kind), tips: new Set(), quick: false, ran: 0, gap: REST, far: 0, after: 0, striker: null, clop: 0, last: { x: 0, z: 0 },
     };
+    s.mole = mole(root => scene.add(root), tableOf(kind).r / 17);
     scene.add(rival.root, s.line.mesh, s.ghost.mesh, s.rings.mesh);
     field.game = {
         fly: (t, dt, input) => flyRam(s, t, dt, input), camera: (dt, cam) => film(s, dt, cam), use: action => press(s, action), get held() { return atTable(s); }, pose: s.me.pose,
@@ -95,7 +98,7 @@ const level = run => { const best = bestOf(run.place)?.stars ?? 0, base = kids()
 
 /** A new game: everything back where it begins. */
 function deal(s, run) {
-    for (const b of s.balls.values()) scene.remove(b.mesh); s.balls.clear(); s.falling.length = 0; s.crates = [0, 0];
+    for (const b of s.balls.values()) scene.remove(b.mesh); s.balls.clear(); s.falling.length = 0; s.potted = [0, 0]; s.mole.clear();
     s.level = level(run); s.game = newGame(s.kind, { first: 0, reds: clamp(Number(PARAMS.get('reds')) || 15, 1, 15) });
     for (const o of s.game.balls) { const b = pressedBall(s.kind, o.id, s.game.table.r); if (o.base || o.set) b.lay(-Math.PI / 4 - LEAN); b.show(o.x, o.z, (o.h ?? 0) * FACE); scene.add(b.mesh); s.balls.set(o.id, b); }
     state.flareAmmo = state.flareMaxAmmo = ADVICE; s.wait = 0; s.over = null; s.done = false; s.shot = null; s.log = null; next(s);
@@ -201,22 +204,26 @@ function roll(s, dt) {
 function judged(s) {
     const { game, log } = s, who = game.turn, v = judge(game, log), says = verdict(game, v, who); s.verdict = v; s.mode = 'said'; s.t = says || v.over !== null ? (says && v.foul ? 150 : 80) : 30;
     if (v.over !== null) { s.over = v; s.why = ending(game, v); }
-    const back = new Set([...v.spots, 0]); for (const id of log.potted) if (!back.has(id)) { const o = game.kind === 'pool' ? (id === 8 ? who : game.groups[0] || v.group ? ((game.groups[who] ?? v.group) === groupOf(id) ? who : 1 - who) : who) : who; crateUp(s, id, o); }
-    const white = game.balls[0].down; settle(game, v); for (const id of v.spots) drop(s, id); if (white || v.hand) drop(s, 0);
-    if (v.group) for (const o of game.balls) if (o.down && o.id !== 8 && o.crate !== undefined && o.crate !== (game.groups[0] === groupOf(o.id) ? 0 : 1)) crateUp(s, o.id, 1 - o.crate);
+    const { potted } = log, from = new Map(game.balls.map(o => [o.id, o.pocket])); for (const id of potted) if (id && !v.spots.includes(id) && !staysDown(s, id)) toTrough(s, game.balls.find(o => o.id === id));
+    settle(game, v); for (const id of [0, ...v.spots]) if (potted.includes(id)) { const o = game.balls.find(q => q.id === id), { x, z } = from.get(id); s.mole.give(s.balls.get(id), x, z, () => ({ x: o.x, z: o.z, y: 0 }), true); } else if (id || v.hand) drop(s, id);
     if (s.over) { if (v.over === 0) { playRebirth(); banner('You have won!', s.why); for (let i = 0; i < 60; i++) emit(GLOW, (Math.random() - 0.5) * 900, F + 60 + Math.random() * 160, (Math.random() - 0.5) * 500, { vy: 60 + Math.random() * 90, life: 1.8, s0: 7, s1: 2, color: [[1, 0.8, 0.3], [1, 0.4, 0.3], [0.5, 0.9, 1]][i % 3], a: 1, g: 60 }); s.t = 150; } else { banner('Kostek has won', s.why); s.t = 130; } return; }
     if (says) banner(...says); if (v.foul) playDown(); else if (v.keep) _playCue(who ? 'tick' : 'good');
 }
-/** Into the box of whoever has potted it. */
-function crateUp(s, id, who) { const { r } = s.game.table, [x, z, w] = crateAt(s.kind, who), n = s.crates[who]++, row = Math.floor(w / (2 * r + 1)), o = s.game.balls.find(q => q.id === id), b = s.balls.get(id); o.crate = who; b.mesh.visible = true; b.show(x + (who ? 1 : -1) * (w / 2 - r - 4 - (n % row) * (2 * r + 0.5)), z, 5 + Math.floor(n / row) * r * 1.7); b.sits = true; }
-function drop(s, id) { const b = s.balls.get(id); b.mesh.visible = true; b.high = 110; b.sits = false; }
+/** Is it sure, before the shot is judged, that this ball will not come back? */
+const staysDown = (s, id) => (s.kind === 'pool' ? id !== 0 && id !== 8 : isRed(id));
+/** The mole shoots it into the trough of whoever has potted it, a row along it and the next on top. */
+function toTrough(s, o) {
+    const who = s.game.turn, { r } = s.game.table, [x, z, w] = troughAt(s.kind, who), n = s.potted[who]++, row = Math.floor((w - 12) / (2 * r + 0.5)), up = Math.floor(n / row), dir = who ? 1 : -1; o.trough = who;
+    const goal = { x: x + dir * (w / 2 - r - 7 - (n % row + (up % 2) * 0.5) * (2 * r + 0.5)), z, y: BED + up * r * 1.76, yaw: who ? 0 : Math.PI }; s.mole.give(s.balls.get(o.id), o.pocket.x, o.pocket.z, () => goal);
+}
+function drop(s, id) { const b = s.balls.get(id); b.mesh.visible = true; b.high = 110; }
 
 // --- Every step -------------------------------------------------------------------------------------------------------------------------------------------
 function draw(s, dt) {
     const { game } = s; for (let i = s.falling.length - 1; i >= 0; i--) { // down the pocket
-        const f = s.falling[i], k = Math.min(1, (f.t += dt) / 20); f.b.show(f.x + (f.o.pocket.x - f.x) * Math.min(1, k * 2), f.z + (f.o.pocket.z - f.z) * Math.min(1, k * 2), -70 * k * k); if (k >= 1) { f.b.mesh.visible = false; s.falling.splice(i, 1); }
+        const f = s.falling[i], k = Math.min(1, (f.t += dt) / 20); f.b.show(f.x + (f.o.pocket.x - f.x) * Math.min(1, k * 2), f.z + (f.o.pocket.z - f.z) * Math.min(1, k * 2), -70 * k * k); if (k >= 1) { f.b.mesh.visible = false; s.falling.splice(i, 1); if (staysDown(s, f.o.id)) toTrough(s, f.o); }
     }
-    const on = s.mode === 'roll' ? s.acc : 0; for (const o of game.balls) { if (o.down) continue; const b = s.balls.get(o.id); if (b.high > 0) { b.high = Math.max(0, b.high - 5 * dt); if (!b.high) _playCue('land'); } if (s.mode !== 'roll') b.roll(0, 0, dt); b.show(o.x + o.vx * on, o.z + o.vz * on, (b.high ?? 0) + (o.h ?? 0) * FACE); }
+    const on = s.mode === 'roll' ? s.acc : 0; for (const o of game.balls) { const b = s.balls.get(o.id); if (o.down || b.held) continue; if (b.high > 0) { b.high = Math.max(0, b.high - 5 * dt); if (!b.high) _playCue('land'); } if (s.mode !== 'roll') b.roll(0, 0, dt); b.show(o.x + o.vx * on, o.z + o.vz * on, (b.high ?? 0) + (o.h ?? 0) * FACE); }
     if (game.turn === 1 && (s.mode === 'sight' || s.mode === 'push')) { if (s.mode === 'push') push(s, s.him, dt); } else if (s.him.k < 1) stepHop(s.him, dt); else if (s.striker === 1 && (s.mode === 'roll' || s.mode === 'said')) recoil(s, s.him, dt);
     const { rival, him, last } = s, gone = Math.hypot(him.x - last.x, him.z - last.z), fore = (him.x - last.x) * Math.sin(him.yaw) + (him.z - last.z) * Math.cos(him.yaw); last.x = him.x; last.z = him.z; if (s.mode === 'think' && him.k >= 1) him.pose.paw = true;
     rival.root.position.set(him.x, F + him.y, him.z); rival.root.rotation.y = him.yaw; rival.step(dt, him.pose.air || gone > 60 ? 0 : Math.sign(fore || 1) * gone, him.pose); if (!him.pose.air) s.clop = hooves(rival.beat, s.clop, him.x, him.y, him.z, gone / dt);
@@ -243,7 +250,7 @@ function film(s, dt, cam) {
     else if (s.game.turn === 1 && ((s.mode === 'sight' && s.him.k >= 1) || s.mode === 'push' || (s.mode === 'roll' && s.leave > 0 && !heap))) { // Kostek's charge, from beside and behind him
         const q = (s.shot?.angle ?? s.angle) + 0.5, sx = Math.sin(q), sz = Math.cos(q); _to.set(w.x - sx * 330, F + 215, w.z - sz * 330); _at.set(w.x + Math.sin(q - 0.5) * 60, F + 10, w.z + Math.cos(q - 0.5) * 60); k = 0.055; if (s.mode === 'roll') { _to.copy(s.eye); _at.copy(s.look); }
     } else if (heap) { _to.set(a / 2 - 330, F + 215, -210); _at.set(a / 2 + 60, F + 45, 0); k = 0.13; // the pile comes down
-    } else { const wide = Math.tan(cam.fov * Math.PI / 360) * cam.aspect, far = Math.max((a + 130) / wide + b * 0.55, (b + 260) / Math.tan(cam.fov * Math.PI / 360) * 0.86); _to.set(0, F + far * 0.8, -far * 0.62); _at.set(0, F, -b * 0.12); }
+    } else { const wide = Math.tan(cam.fov * Math.PI / 360) * cam.aspect, far = Math.max((a + 130) / wide + b * 0.55, (b + 260) / Math.tan(cam.fov * Math.PI / 360) * 0.86); _to.set(0, F + far * 0.86, -far * 0.66); _at.set(0, F, -b * 0.2); }
     s.eye.lerp(_to, ease(k, dt)); s.look.lerp(_at, ease(k * 1.2, dt)); cam.position.copy(s.eye); cam.lookAt(s.look); return true;
 }
 
@@ -254,11 +261,11 @@ export function frame(stage, { run, lose }) {
     return {
         step(dt, sec) {
             const { game } = s, mine = game.turn === 0 && (s.mode === 'put' || (s.mode === 'aim' && s.me.k >= 1)); if (!mine) { run.times[run.task] -= sec; run.quick[run.task] -= sec * run.quickRate; } // the clock is the player's own
-            s.quick = !mine && !!s.input?.fire && !s.held; if (!s.input?.fire && s.mode !== 'aim' && s.mode !== 'put') s.held = false; const go = s.quick ? dt * 2.6 : dt;
+            s.quick = !mine && !!s.input?.fire && !s.held; if (!s.input?.fire && s.mode !== 'aim' && s.mode !== 'put') s.held = false; const go = s.quick ? dt * 2.6 : dt; s.mole.step(go);
             if (s.done) { draw(s, dt); return; }
             if (game.turn === 1 && s.mode !== 'roll' && s.mode !== 'said') rivalTurn(s, go);
             if (s.mode === 'roll') { roll(s, go); if (s.mode === 'roll' && s.ran > STAY) home(s, game.turn ? s.him : s.me, game.turn); }
-            else if (s.mode === 'said' && (s.t -= go) <= 0) {
+            else if (s.mode === 'said' && (s.t -= go) <= 0 && !s.mole.busy(!!s.over)) {
                 home(s, s.me, 0); home(s, s.him, 1);
                 if (s.over?.over === 0) s.done = true; else if (s.over) { const why = s.why; s.t = Infinity; lose('Kostek has won', why, again); } else next(s);
             }

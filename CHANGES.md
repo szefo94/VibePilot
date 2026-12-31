@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Pressed billiards and snooker: a mole in the pockets
+- **Szufla the mole** (`src/toybox/rooms/cueMole.js`) lives under both tables. Whatever goes down a pocket he shoots out again, **into the trough of the player who potted it**: red rags for Tryk, blue ones for Kostek.
+- **A ball that comes back into the game** (a colour in snooker, the white, the 8 on the break) he throws straight onto its place on the table. The next turn waits until it lies there.
+- The flat boxes are now mangers with hay, one on each side, and the view over the table shows both.
+- In billiards a ball lies with whoever potted it, also when it belongs to the other one's group.
+
 ### Toybox: Harvest in Roztocze — a day's work without a boss
 - **A new place (`?toybox=roztocze`), 44 in all:** wheat over two hills of Roztocze, three kurgans nobody drives over, a field road, a wooden church, stone crosses from Brusno, a gorge in the loess. The first place on real slopes: machines lean with the ground, go slower uphill, and the slower the fuller the tank.
 - **Three stages, each on what the last one has left:** mow and empty the tank into a horse-drawn wagon that comes when you honk; press the straw, which lies exactly where the combine has driven, into small square or big round bales; load them with a fork on the tractor or with the **Cyclops**, a new machine with a long arm and a grab (`src/player/vehicles/cyclops.js`), and change over between the two as you like.

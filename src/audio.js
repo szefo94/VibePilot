@@ -320,6 +320,8 @@ const CUE_SFX = {
     no: t => run(t, [60, 57], 0.1, 0.12, 0.25),
     hop(t, k) { burst(t, 'bandpass', 400 * k, 1500, 1.2, 0.1, 0.16); return sweep(t, 'triangle', 170 * k, 470 * k, 0.16, 0.1, 0.2); },
     land(t, k) { burst(t, 'lowpass', 900 * k, 200, 0.6, 0.12, 0.1); return sweep(t, 'sine', 130 * k, 60, 0.06, 0.13, 0.12); },
+    dig(t, k) { let last; for (let i = 0; i < 3; i++) last = burst(t + i * 0.05, 'bandpass', (420 + i * 90) * k, 180, 1.1, 0.13, 0.06); return last; },
+    pop(t, k) { burst(t, 'bandpass', 700 * k, 1700, 1.2, 0.14, 0.1); return sweep(t, 'sine', 170 * k, 620 * k, 0.09, 0.24, 0.12); },
     tumble(t, k) { let last; for (let i = 0; i < 7; i++) { burst(t + i * 0.06, 'bandpass', (900 - i * 70) * k, 240, 0.9, 0.13 - i * 0.01, 0.12); last = sweep(t + i * 0.06, 'triangle', (190 - i * 14) * k, 62, 0.06, 0.12, 0.12); } return last; },
     hoof(t, k, v) { burst(t, 'bandpass', 620 * k, 240, 1.4, 0.03 + 0.09 * v, 0.05); return sweep(t, 'sine', 120 * k, 62, 0.04, 0.03 + 0.1 * v, 0.07); },
     baa(t, k, v) { let last; for (let i = 0; i < 9; i++) last = sweep(t + i * 0.055, 'sawtooth', (i % 2 ? 268 : 312) * k, (i % 2 ? 290 : 284) * k * (1 - 0.012 * i), 0.05, (0.028 + 0.03 * v) * Math.min(1, (i + 1) / 2) * (1 - i / 12), 0.075); return last; }, // the ram, trembling as they do

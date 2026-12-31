@@ -7,7 +7,7 @@
  *       DYES[kind][id]           [hue, saturation, lightness] of the straw; in 'pool' 9 to 15 are plain straw with a dyed belt
  *   chalk(n)                     { set(i, x, z, angle, length, width), end(n) }: n strokes on the cloth, one mesh
  *   hoops(n)                     { set(i, x, z, r), end(n) }: n rings on it
- *   crate()                      where the balls lie that have been potted
+ *   trough(w, cloth)             where the balls lie that one of the two has potted; BED: how high its bottom is
  * Nothing three.js is built when this module loads.
  */
 import { groundLevel } from '../../config.js';
@@ -97,8 +97,17 @@ function many(geo, n, color, opacity) {
 export function chalk(n, color = 0xffffff, opacity = 0.85) { const o = many(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5), n, color, opacity); return { mesh: o.mesh, set: (i, x, z, angle, length, width = 2.6, hex) => o.put(i, x, z, angle, width, length, hex), end: o.end }; }
 export function hoops(n, color = 0xffffff, opacity = 0.9) { const o = many(new THREE.RingGeometry(0.86, 1, 40).rotateX(-Math.PI / 2), n, color, opacity); return { mesh: o.mesh, set: (i, x, z, r, hex) => o.put(i, x, z, 0, r, r, hex), end: o.end }; }
 
-/** A flat box of boards, open above, along x. */
-export function crate(w, d = 52) {
-    const wood = [0xa67c4c, 0x94693c], out = []; for (const s of [-1, 1]) { out.push(part(cushion(w, 9, 3, 1), wood[0], { y: 10, z: s * d / 2 }), part(cushion(3, 14, d, 1), wood[1], { x: s * w / 2, y: 8 })); } for (let i = 0; i < 4; i++) out.push(part(cushion(w, 2.4, d / 4 - 1.5, 0.8), wood[i % 2], { y: 3, z: (i - 1.5) * d / 4 }));
+/** From the ground to the bottom of a trough. */
+export const BED = 15;
+/** A manger, `w` long along x: slanting boards on crossed legs, hay in it, a rag of its owner's colour at both ends. */
+export function trough(w, cloth) {
+    const wood = [0xa67c4c, 0x94693c, 0x86602f], out = [], r = stream(w);
+    out.push(part(cushion(w, 3, 36, 1), wood[2], { y: BED - 2 }));
+    for (const s of [-1, 1]) {
+        for (const k of [0, 1]) out.push(part(cushion(w + 4, 12, 3, 1), wood[k], { y: BED + 5 + k * 11.5, z: s * (20.5 + k * 4.6), rx: s * 0.38 }));
+        out.push(part(cushion(3.4, 27, 44, 1), wood[1], { x: s * w / 2, y: BED + 9 }), part(cushion(6, 8, 9, 2), cloth, { x: s * (w / 2 + 2), y: BED + 25, z: -14 }), part(cushion(1.6, 17, 7, 0.7), cloth, { x: s * (w / 2 + 3.4), y: BED + 14, z: -12, rx: 0.2 }));
+        for (const x of [-w / 2 + 14, 0, w / 2 - 14]) out.push(part(cushion(4, 38, 4, 1), wood[2], { x: x + s * 2.4, y: 14, z: 0, rx: s * 0.86 }));
+    }
+    for (let i = 0; i < w * 0.7; i++) out.push(part(new THREE.BoxGeometry(r(10, 24), 0.8, 0.9), r() > 0.5 ? 0xe3bd62 : 0xc99a3e, { x: r(-w / 2 + 12, w / 2 - 12), y: BED + r(-0.5, 2), z: r(-16, 16), ry: r(-1.2, 1.2), rz: r(-0.12, 0.12) }));
     const m = new THREE.Mesh(bake(out), kitMaterial({ flatShading: false, roughness: 0.9 })); m.castShadow = m.receiveShadow = true; return m;
 }
