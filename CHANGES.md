@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Toybox: the attic bedroom has new looks
+- **Every piece is drawn anew:** a pine bunk with bedding and a patchwork blanket, a desk with drawers and homework, books and toys on the shelf, painted letter blocks, a printed shoe box, a tin drum, and Teddy Oatmeal as the story knows him, nightcap, tie and torch included. The walls have panelling, a door, pictures, a blackboard and a window with fields and an apple branch behind it.
+- **Things move:** a wooden train goes round the rug, paper planes turn over the bunk, a cuckoo clock tells the real time, curtains sway, clouds pass and dust drifts through the evening sun.
+- **Nothing to fly round has changed:** the solids, tasks, bosses and times are the same. What is new is not solid, and lies flat, hangs on a wall or stands at the back of a shelf.
+- **Code:** `src/toybox/rooms/room.js`, `roomLook.js`, `roomThings.js`, `roomPaint.js`; `grainKit.js` gives baked parts a wood grain or a weave and can be used by other places.
+
 ### Toybox: the village playground looks new
 - **Only the looks of `?toybox=playground` changed.** Solids, moving pieces, stages, toys and scoring are the ones it had.
 - **Equipment with small parts:** a steel slide with worn paint, swings on chains, a merry-go-round with carved horses, mirrors and lamps, painted tyres with tread, a climbing frame with clamps and a forgotten cardigan, a bench with a jam jar, a book and a satchel.
