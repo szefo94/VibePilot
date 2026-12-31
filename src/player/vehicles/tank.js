@@ -9,6 +9,9 @@
  *
  *   field     what the place tells the tank: { floorAt(x, z, y), grip(x, z), onBlast(at, r), onRam(t), onBounce(b), sight }, all optional;
  *             sight: how far the turret finds targets by itself (a sandstorm)
+ *   field.game   a place where it is not a tank of war but a cue (toybox/rooms/cuePlay.js), set before it is boarded; all but `use` optional:
+ *             { fly(t, dt, input) → true: it has been moved, camera(dt, camera, t) → true: it has been turned, use(action),
+ *               ammo, names, keys, touchHint, labels: in place of the tank's own (player/vehicle.js) }. It has no sight and no weapons then
  *   A unit with `lobOnly` is one only the mortar can hurt, up on a roof: the ring catches on it and turns green, the camera rises until the roof can be
  *   seen, and a turret that aims by itself goes for it while there is a round in the mortar (`tank.roof`).
  *   struck(group)   the way the shell flew that hits this unit just now, or null when it is hit by something else: armour asks
@@ -42,7 +45,7 @@ export const GUN = Object.freeze({ speed: 5, damage: 5, heavy: 4, every: 24, ban
 const RIDE = 14, EYE = Object.freeze({ back: 94, up: 58, ahead: 100 }); // plane.position is RIDE over the ground: the middle of the tank
 const TINTS = [0xffc83a, 0x4aa8ff, 0xff6a4a, 0x6fe07a, 0xffffff], DUST = [0.72, 0.66, 0.56], SPARKS = [1, 0.8, 0.4];
 
-export const field = { floorAt: null, grip: null, onBlast: null };
+export const field = { floorAt: null, grip: null, onBlast: null, game: null };
 const t = newDrive();
 let model = null, aimYaw = 0, eyeYaw = 0, knock = 0, reach = 200, turretYaw = 0, tip = 0, runL = 0, runR = 0, wait = 0, tint = 0, kick = 0, cough = 0, still = 999, lean = 0, nod = 0, jolt = 0, locked = null, look = 0, snap = true, tall = 0, lift = 0, deep = 100, aloft = 170; // lift: how far the camera has risen to see a roof; aloft, deep: how high that is, and how far away
 const shells = [], lobbed = [], mines = [];
@@ -297,6 +300,12 @@ function ram(unit) {
     rammed.set(unit, state._gameElapsed); const hits = beginHits('missile'); hits.damage(unit, RAM); hits.finish();
     t.vx *= -0.4; t.vz *= -0.4; t.spring = 0; addShake(0.2); _playKeyClick();
 }
+const OWN = Object.freeze({ // what field.game may replace
+    ammo: { gun: { max: 5, reload: 80 }, missile: { max: 2, reload: 260 }, bomb: { max: 3, reload: 420 }, flare: { max: 1, reload: 170 } },
+    names: { gun: 'SHELL', missile: 'MORTAR', bomb: 'MINE', flare: 'SPRING' },
+    keys: [['throttleUp yawLeft throttleDown yawRight', 'Drive and turn'], ['rollLeft rollRight pitchUp pitchDown Mouse', 'Turret, and how far the mortar throws. Left alone, the turret aims by itself'], ['fire', 'Shell: bounces off a wall once'], ['missile', 'Mortar: over walls, into the ring'], ['flares', 'Spring: leap and ram'], ['bomb', 'Mine, laid behind you']],
+    labels: { shoot: 'SHELL', missile: 'MORTAR', bomb: 'MINE', flare: 'SPRING' },
+});
 const rammed = new WeakMap(); // when each was last run into
 
 export const tank = {
@@ -314,6 +323,7 @@ export const tank = {
         aimYaw = turretYaw = eyeYaw = heading; knock = 0; tip = lean = nod = kick = 0; locked = null; still = 999; free = Infinity; slant = 0; snapped = false; snap = true; tank.velocity.set(0, 0, 0); pose(1);
     },
     fly(dt, input) {
+        if (field.game?.fly?.(t, dt, input)) { aimYaw = turretYaw = eyeYaw = own.yaw = t.heading; tip = field.game.tip ?? 0; pose(dt); settle(dt, input); return; }
         wait = Math.max(0, wait - dt); const S = solidWorld()?.solids;
         steerTurret(input, dt); lookUp(); turning.forward = input.forward; turning.turn = -input.turn;
         const was = t.heading; drive(t, turning, dt, world); const by = t.heading - was; aimYaw = wrap(aimYaw + by); turretYaw = wrap(turretYaw + by); own.yaw = wrap(own.yaw + by); eyeYaw = wrap(eyeYaw + by); // it rides on the hull
@@ -322,12 +332,13 @@ export const tank = {
         bounceShells(S); stepLobbed(dt, S); stepMines(dt); pose(dt); settle(dt, input);
     },
     contact(solids, dt, now) {
-        const hard = Math.max(bump(t, solids, now), pushOff());
+        const hard = field.game?.held ? 0 : Math.max(bump(t, solids, now), pushOff());
         if (hard > 1.3 && jolt < 0.1) { jolt = 1; addShake(Math.min(0.3, hard * 0.07)); _playKeyClick(); field.onRam?.(t, hard); }
         plane.position.set(t.x, t.y + RIDE, t.z); tank.velocity.set(t.vx, 0, t.vz);
     },
     touch: () => true, // pushOff above has seen to it
     camera(dt, camera) {
+        if (field.game?.camera?.(dt, camera, t)) return;
         const s = Math.sin(eyeYaw), c = Math.cos(eyeYaw), far = (reach - MORTAR.near) / (MORTAR.far - MORTAR.near), up = EYE.up + 16 * far, k = snap ? 1 : ease(0.2, dt); snap = false;
         tall += ((locked?.hp > 0 && locked.aimUp > 60 && locked.group.position.distanceTo(plane.position) < 320 ? 1 : 0) - tall) * ease(0.05, dt); // a giant: farther back, and up to his face
         lift += ((roof?.hp > 0 ? 1 : 0) - lift) * (k === 1 ? 1 : ease(0.05, dt)); // over the eaves, to see what lies on the roof and the ring with it
@@ -339,15 +350,16 @@ export const tank = {
     },
     aim(origin, dir) { muzzle(origin, dir); }, sightAt: 0,
     use(action) {
+        if (field.game) { field.game.use(action); return true; }
         if (action === 'fire') fire();
         const own = LOADED[action]; if (own && state[`${own[0]}Ammo`] > 0) { spend(own[0]); own[1](); }
         return true;
     },
-    ammo: { gun: { max: 5, reload: 80 }, missile: { max: 2, reload: 260 }, bomb: { max: 3, reload: 420 }, flare: { max: 1, reload: 170 } },
-    names: { gun: 'SHELL', missile: 'MORTAR', bomb: 'MINE', flare: 'SPRING' },
-    keys: [['throttleUp yawLeft throttleDown yawRight', 'Drive and turn'], ['rollLeft rollRight pitchUp pitchDown Mouse', 'Turret, and how far the mortar throws. Left alone, the turret aims by itself'], ['fire', 'Shell: bounces off a wall once'], ['missile', 'Mortar: over walls, into the ring'], ['flares', 'Spring: leap and ram'], ['bomb', 'Mine, laid behind you']],
-    get touchHint() { return ['Stick: drive and turn', settings.tankAim === 'stick' ? 'Right stick: turret, and how far the mortar throws' : 'Turret and mortar snap to the target, or drag on the right', 'MORTAR: over walls, into the ring', 'SPRING: leap and ram', 'MINE: laid behind you']; },
-    labels: { shoot: 'SHELL', missile: 'MORTAR', bomb: 'MINE', flare: 'SPRING' },
+    get ammo() { return field.game?.ammo ?? OWN.ammo; },
+    get names() { return field.game?.names ?? OWN.names; },
+    get keys() { return field.game?.keys ?? OWN.keys; },
+    get touchHint() { return field.game?.touchHint ?? ['Stick: drive and turn', settings.tankAim === 'stick' ? 'Right stick: turret, and how far the mortar throws' : 'Turret and mortar snap to the target, or drag on the right', 'MORTAR: over walls, into the ring', 'SPRING: leap and ram', 'MINE: laid behind you']; },
+    get labels() { return field.game?.labels ?? OWN.labels; },
     sound: { wave: 'square', hz: [44, 88], cut: [180, 620], beat: [9, 26], depth: 0.8, gain: [0.012, 0.04] },
     debris: [0x5f7a3a, 0x43572a, 0xd8552b, 0xdcae52, 0x2a2e35, 0xf5ead0],
     leave() { if (dots) dots.visible = ghost.visible = ring.visible = spot.visible = false; for (const list of [lobbed, mines]) for (const o of list.splice(0)) scene.remove(o.mesh); shells.length = 0; },

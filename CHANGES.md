@@ -5,6 +5,13 @@
 ### Sandbox Storm: a lost well starts again beside the well
 - **The bug:** after "The well is lost!" the tank came back far down the road and had to drive to the well again. It now comes back beside the well; the same happens when the tank is destroyed during the defence.
 
+### Toybox: Pressed billiards and Pressed snooker — two games against a bot
+- **Two new places (`?toybox=billiards`, `?toybox=snooker`), 42 in all:** eight-ball in a farmyard and a frame of snooker with six reds on a meadow by lantern light. The balls are pressed cubes of dyed straw, and the tank is the cue. No boss and no shooting: the first Toybox places that are a game **against** somebody.
+- **Kostek**, a tank of pressed straw, plays by the same rules and with the same balls. He thinks a shot through on the real table and then misses a little, less with every level; the level follows your stars.
+- **The rules are told as you play:** a card with six lines (`E`), one sentence about what to do now, an explanation of every foul, and three pieces of advice in a game (`Q`).
+- **Code:** the table, the rules and the bot are plain numbers (`src/sim/billiards.js`, `cueRules.js`, `cueBot.js`), ready for a second player later. `field.game` in `src/player/vehicles/tank.js` lets a place turn the tank into something else. Outside the story, without hardmode.
+- **Tests:** `npm run test:toybox-cue`; the rules run in `npm run test:sim` too.
+
 ### What has wheels turns only while it rolls
 - **The bug:** with A or D held and no gas, the fire engine, garbage truck, snow plough, tractor, combine, loader, crane, roller and catapult turned on the spot, some of them by 90° a second. Now they stand still, and driving they turn on the same circle as before.
 - **Backwards the nose goes the other way**, as in a car. The tank, the excavator and the wrecking crane run on tracks: they still turn on the spot, and backwards their nose goes the way the key says.
